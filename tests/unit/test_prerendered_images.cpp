@@ -13,6 +13,7 @@
 #include "../../include/lvgl_image_writer.h"
 #include "../../include/prerendered_images.h"
 #include "../../include/printer_image_manager.h"
+#include "core/data_root_resolver.h"
 #include "helix_fs.h"
 
 #include <array>
@@ -20,6 +21,7 @@
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <string>
 #include <unistd.h>
 #include <vector>
@@ -27,6 +29,69 @@
 #include "../catch_amalgamated.hpp"
 
 using namespace helix;
+
+TEST_CASE("A full filament palette still names a cache file the filesystem accepts",
+          "[assets][printer][cache][filament_image]") {
+    PrinterImageFilamentPalette palette{};
+    for (size_t i = 0; i < PrinterImageFilamentPalette::kMaxSlots; ++i) {
+        REQUIRE(palette.set(i, {0xabcdef, true, true}));
+    }
+    const std::string path = get_cached_printer_image_path(
+        "A:assets/images/printers/flashforge-adventurer-5x.png", 9999, 9999, palette);
+    const std::string name = path.substr(path.rfind('/') + 1);
+    REQUIRE(name.find("-filament-") != std::string::npos);
+    // NAME_MAX is 255 on every filesystem the cache lives on; a printer
+    // basename 32 bytes longer than this one must still fit.
+    CHECK(name.size() + 32 <= 255);
+}
+
+TEST_CASE("A broken filament mask still builds the plain exact-size cache",
+          "[assets][printer][cache][filament_image]") {
+    const auto tmp =
+        std::filesystem::temp_directory_path() / ("helix_bad_mask_" + std::to_string(::getpid()));
+    struct Cleanup {
+        std::string root = helix::asset_root();
+        std::filesystem::path dir;
+        ~Cleanup() {
+            helix::set_asset_root(root);
+            std::error_code ec;
+            std::filesystem::remove_all(dir, ec);
+        }
+    } cleanup{helix::asset_root(), tmp};
+    const auto printers = tmp / "assets/images/printers";
+    const auto masks = tmp / "assets/images/printer_filament";
+    std::filesystem::create_directories(printers);
+    std::filesystem::create_directories(masks);
+    const auto fixture = std::filesystem::path("tests/fixtures/printer_images/blue_source.png");
+    std::filesystem::copy_file(fixture, printers / "testbot.png",
+                               std::filesystem::copy_options::overwrite_existing);
+    const auto mask = masks / "testbot.png";
+    SECTION("decode failure") {
+        std::ofstream(mask, std::ios::binary) << "not a PNG";
+    }
+    SECTION("decoded mask has invalid lane labels") {
+        std::filesystem::copy_file(fixture, mask,
+                                   std::filesystem::copy_options::overwrite_existing);
+    }
+    SECTION("mask aspect no longer matches the source") {
+        std::filesystem::copy_file("tests/fixtures/printer_images/wide_filament_mask.png", mask,
+                                   std::filesystem::copy_options::overwrite_existing);
+    }
+    helix::set_asset_root(tmp.string());
+    PrinterImageFilamentPalette palette{};
+    palette.set(0, {0xff0000, true, true});
+    const std::string source = "A:" + (printers / "testbot.png").string();
+    REQUIRE_FALSE(helix::printer_image_filament_mask(source).empty());
+    const auto plain = (tmp / "plain.bin").string();
+    const auto fallback = (tmp / "fallback.bin").string();
+    REQUIRE(generate_cached_printer_image(source, 60, 60, plain));
+    REQUIRE(generate_cached_printer_image(source, 60, 60, fallback, palette));
+    const auto bytes = [](const std::string& path) {
+        std::ifstream input(path, std::ios::binary);
+        return std::vector<char>(std::istreambuf_iterator<char>(input), {});
+    };
+    CHECK(bytes(fallback) == bytes(plain));
+}
 
 namespace helix {
 class PrinterImageManagerTestAccess {
@@ -37,9 +102,7 @@ class PrinterImageManagerTestAccess {
 };
 } // namespace helix
 
-// ============================================================================
 // Splash Screen Size Selection Tests
-// ============================================================================
 
 TEST_CASE("get_splash_size_name returns correct size category", "[assets][splash]") {
     // Classes are UiBreakpoint tiers selected from the narrow axis, so a
@@ -114,9 +177,7 @@ TEST_CASE("get_prerendered_splash_path generates correct paths", "[assets][splas
     }
 }
 
-// ============================================================================
 // Printer Image Size Selection Tests
-// ============================================================================
 
 TEST_CASE("get_printer_image_size returns correct target size", "[assets][printer]") {
     SECTION("Small displays (< 600px) get 150px images") {
@@ -183,9 +244,7 @@ TEST_CASE("get_prerendered_printer_path generates correct paths", "[assets][prin
     }
 }
 
-// ============================================================================
 // Fallback Behavior Tests
-// ============================================================================
 
 TEST_CASE("Prerendered paths fall back to PNG when .bin missing", "[assets][fallback]") {
     SECTION("Splash fallback is PNG") {
@@ -208,9 +267,56 @@ TEST_CASE("Prerendered paths fall back to PNG when .bin missing", "[assets][fall
     }
 }
 
-// ============================================================================
+// An install that carries one prerendered tier still draws on a display that asks for the other.
+TEST_CASE("Printer art falls back to the tier that is installed", "[assets][printer][fallback]") {
+    const auto tmp = std::filesystem::temp_directory_path() /
+                     ("helix_tier_fallback_" + std::to_string(::getpid()));
+    struct Cleanup {
+        std::string root = helix::asset_root();
+        std::filesystem::path dir;
+        ~Cleanup() {
+            helix::set_asset_root(root);
+            std::error_code ec;
+            std::filesystem::remove_all(dir, ec);
+        }
+    } cleanup{helix::asset_root(), tmp};
+    const auto printers = tmp / "assets/images/printers";
+    std::filesystem::create_directories(printers / "prerendered");
+    helix::set_asset_root(tmp.string());
+    const auto touch = [&](const std::filesystem::path& rel) {
+        std::ofstream(printers / rel) << "x";
+    };
+    const auto ends_with = [](const std::string& s, const std::string& tail) {
+        return s.size() >= tail.size() && s.compare(s.size() - tail.size(), tail.size(), tail) == 0;
+    };
+
+    SECTION("a printer with only the 150px tier, asked for 300px") {
+        touch("prerendered/testbot-150.bin");
+        touch("testbot.png");
+        CHECK(ends_with(get_prerendered_printer_path("testbot", 800), "testbot-150.bin"));
+    }
+
+    SECTION("a printer with only the 300px tier, asked for 150px") {
+        touch("prerendered/testbot-300.bin");
+        CHECK(ends_with(get_prerendered_printer_path("testbot", 480), "testbot-300.bin"));
+    }
+
+    SECTION("the requested tier wins over the other") {
+        touch("prerendered/testbot-150.bin");
+        touch("prerendered/testbot-300.bin");
+        CHECK(ends_with(get_prerendered_printer_path("testbot", 480), "testbot-150.bin"));
+        CHECK(ends_with(get_prerendered_printer_path("testbot", 800), "testbot-300.bin"));
+    }
+
+    SECTION("a printer with no art draws the generic frame from the tier that is installed") {
+        touch("prerendered/generic-corexy-150.bin");
+        touch("generic-corexy.png");
+        CHECK(ends_with(get_prerendered_printer_path("no-such-printer", 800),
+                        "generic-corexy-150.bin"));
+    }
+}
+
 // Edge Cases
-// ============================================================================
 
 TEST_CASE("Prerendered image edge cases", "[assets][edge]") {
     SECTION("Zero width defaults sensibly") {
@@ -242,9 +348,7 @@ TEST_CASE("Prerendered image edge cases", "[assets][edge]") {
     }
 }
 
-// ============================================================================
 // LZ4 Compression Validation Tests
-// ============================================================================
 
 // LVGL binary image header layout (little-endian):
 //   byte 0:    magic (0x19)
@@ -372,9 +476,7 @@ TEST_CASE("LZ4-compressed prerendered images have valid headers", "[assets][lz4]
     }
 }
 
-// ============================================================================
 // Cache source selection (sharpness)
-// ============================================================================
 
 namespace {
 
@@ -460,9 +562,7 @@ TEST_CASE("Cache larger than the prerendered tier is sourced from the PNG",
     std::filesystem::remove_all(tmp, ec);
 }
 
-// ============================================================================
 // Cache naming and invalidation
-// ============================================================================
 
 // Every navigation back to the home panel refreshes the printer image, and a
 // cache entry it can no longer name is rebuilt by a decode-and-resize costing

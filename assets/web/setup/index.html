@@ -1,0 +1,219 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- HelixScreen Web Setup: the home layout editor, served by the printer's own screen server.
+     Layout editor design based on DIEHARDave's helixscreen-layout-editor (GPL-3.0). -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HelixScreen Setup</title>
+<link rel="stylesheet" href="editor.css">
+<link rel="stylesheet" href="settings.css">
+<link rel="stylesheet" href="files.css">
+</head>
+<body>
+<header id="top">
+  <h1>HelixScreen Setup</h1>
+  <span id="version" class="dim"></span>
+  <nav id="tabs" role="tablist">
+    <button id="tabBtnLayout" role="tab" class="tab active" aria-selected="true">Layout</button>
+    <button id="tabBtnSettings" role="tab" class="tab" aria-selected="false">Settings<span id="tabDot" hidden title="Unsent changes"> &bull;</span></button>
+    <button id="tabBtnFiles" role="tab" class="tab" aria-selected="false">Files</button>
+  </nav>
+  <span class="spacer"></span>
+  <span id="layoutTools" class="tools">
+  <button id="btnUndo" disabled title="Undo (Ctrl+Z)">Undo</button>
+  <button id="btnRedo" disabled title="Redo (Ctrl+Shift+Z)">Redo</button>
+  <button id="btnRevert" disabled title="Restore the layout the last apply replaced">Revert</button>
+  <button id="btnImport" title="Load a layout file">Import</button>
+  <button id="btnExport" title="Save this layout as a file">Export</button>
+  <button id="btnApply" class="primary" disabled>Apply</button>
+  <input id="fileIn" type="file" accept=".json,application/json" hidden>
+  </span>
+  <span id="settingsTools" class="tools" hidden>
+    <button id="btnSDiscard" disabled title="Drop the changes that have not been sent">Discard</button>
+    <button id="btnSRevert" disabled title="Put back the values the last apply replaced">Revert</button>
+    <button id="btnSApply" class="primary" disabled>Apply</button>
+  </span>
+</header>
+
+<div id="tabLayout">
+<div id="notices">
+  <div id="printing" class="notice" hidden>A print is running. Applying only rebuilds the home screen; the print is not touched.</div>
+  <div id="editing" class="notice warn" hidden>The layout editor is open on the printer's screen. Close it there before applying.</div>
+</div>
+<div id="msgs"></div>
+
+<main id="main">
+  <aside id="palette">
+    <h2>Widgets</h2>
+    <div id="paletteList"></div>
+  </aside>
+
+  <section id="center">
+    <div id="pages"></div>
+    <div id="stage"><div id="panel"><div id="navbar"></div><div id="grid"></div></div></div>
+    <div id="gridInfo" class="dim"></div>
+  </section>
+
+  <aside id="side">
+    <h2>On the screen now</h2>
+    <div id="live"><img id="liveImg" alt="The printer's screen" draggable="false" title="Click to enlarge"><div id="liveNote" class="dim">Waiting for the screen...</div></div>
+    <div id="inspector"></div>
+  </aside>
+</main>
+
+<footer>Layout editor design based on
+  <a href="https://github.com/DIEHARDave/helixscreen-layout-editor" target="_blank" rel="noopener">DIEHARDave's helixscreen-layout-editor</a>
+</footer>
+</div>
+
+<div id="tabSettings" hidden>
+  <div id="smsgs"></div>
+  <div id="sbody"><div class="dim">Loading settings...</div></div>
+  <section id="materials" class="card">
+    <h3 id="mtitle">Material Temperatures</h3>
+    <div id="mmsgs"></div>
+    <div id="mbody"></div>
+  </section>
+  <section id="zoffset" class="card">
+    <h3 id="ztitle">Z Offset by Material</h3>
+    <div id="zmsgs"></div>
+    <div id="zbody"></div>
+  </section>
+  <section id="devices" class="card">
+    <h3>Fans and sensors</h3>
+    <div id="dmsgs"></div>
+    <div id="dbody"></div>
+  </section>
+  <section id="leds" class="card">
+    <h3 id="ltitle">LED Settings</h3>
+    <div id="lmsgs"></div>
+    <div id="lbody"></div>
+  </section>
+  <section id="labels" class="card">
+    <h3 id="btitle">Label Printer</h3>
+    <div id="bmsgs"></div>
+    <div id="bbody"></div>
+  </section>
+  <section id="themes" class="card">
+    <h3 id="ttitle">Theme</h3>
+    <div id="tmsgs"></div>
+    <div id="thbody"></div>
+    <input id="themeFile" type="file" accept=".json,application/json" hidden>
+  </section>
+</div>
+
+<div id="tabFiles" hidden>
+  <div id="fmsgs"></div>
+  <div id="fbody">
+    <section class="card">
+      <h3>HelixScreen log</h3>
+      <div class="body">
+        <div class="row">
+          <label for="logLines">Newest</label>
+          <select id="logLines">
+            <option value="200">200 lines</option>
+            <option value="500" selected>500 lines</option>
+            <option value="2000">2000 lines</option>
+          </select>
+          <button id="btnLogRefresh">Refresh</button>
+          <span class="spacer"></span>
+          <button id="btnLogDownload" title="The whole log file">Download log</button>
+        </div>
+        <pre id="logText" class="dim">Loading the log...</pre>
+        <div class="dim">Passwords, tokens, API keys, e-mail and hardware addresses are removed on the printer before the log is sent.</div>
+      </div>
+    </section>
+    <section class="card">
+      <h3>Plugins</h3>
+      <div class="body">
+        <div id="pluginList" class="dim">Loading plugins...</div>
+      </div>
+    </section>
+    <section class="card">
+      <h3>Sound themes</h3>
+      <div class="body">
+        <div id="soundList"></div>
+        <div class="row">
+          <input id="soundFile" type="file" accept=".json,application/json">
+          <label for="soundName">Name</label>
+          <input id="soundName" type="text" maxlength="32" pattern="[a-z0-9_-]{1,32}" placeholder="my-theme">
+          <button id="btnSoundUpload" class="primary">Upload theme</button>
+        </div>
+        <div class="dim">A sound theme is a JSON file in the same form as the themes HelixScreen ships. The printer checks that it can play it before keeping it.</div>
+      </div>
+    </section>
+    <section class="card">
+      <h3>Custom icons</h3>
+      <div class="body">
+        <div id="iconList"></div>
+        <div class="row">
+          <input id="iconFile" type="file" accept=".png,.jpg,.jpeg,.bmp,image/png,image/jpeg,image/bmp">
+          <label for="iconName">Name</label>
+          <input id="iconName" type="text" maxlength="32" pattern="[a-z0-9_-]{1,32}" placeholder="my-icon">
+          <button id="btnIconUpload" class="primary">Upload icon</button>
+          <span class="spacer"></span>
+          <button id="btnIconRevert" title="Undo the last upload or delete">Revert</button>
+        </div>
+        <div class="dim">A PNG, JPG or BMP of at most 512 KB and 512 x 512 pixels. Transparent pixels, or light ones in a picture with none, become the background; the rest takes the tile's color. Pick an icon from a tile's Configure on the printer. Files you put in the icons folder of HelixScreen's config folder show here too.</div>
+      </div>
+    </section>
+    <section class="card">
+      <h3>Calibration results</h3>
+      <div class="body"><div id="calibrationList" class="dim">Loading...</div></div>
+    </section>
+    <section class="card">
+      <h3>Hardware health</h3>
+      <div class="body">
+        <div id="hardwareList" class="dim">Loading...</div>
+        <div class="dim">To set up, ignore or accept hardware, use Settings &rsaquo; Hardware Health on the printer.</div>
+      </div>
+    </section>
+    <section class="card">
+      <h3>Debug bundle</h3>
+      <div class="body">
+        <div>Everything a developer needs to look into a problem: HelixScreen's log, the Klipper and Moonraker logs, settings and system details, with secrets removed. The same bundle Settings &rsaquo; Help makes on the printer, saved to this computer instead of uploaded.</div>
+        <div class="row">
+          <button id="btnBundleMake" class="primary">Make bundle</button>
+          <button id="btnBundleGet" hidden>Download bundle</button>
+          <span id="bundleState" class="dim"></span>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<div id="pair" hidden>
+  <form id="pair-form">
+    <h1>Pair this browser</h1>
+    <div>Enter the six-digit code the printer shows under Settings &rsaquo; Connection &rsaquo; Screen Sharing &rsaquo; Pairing Code. Keep that page open on the printer while you pair.</div>
+    <input id="pair-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required>
+    <div id="pair-error"></div>
+    <button type="submit" class="primary">Pair</button>
+  </form>
+</div>
+<div id="pin" hidden>
+  <form id="pin-form">
+    <h1>Enter the screen lock PIN</h1>
+    <div>This printer's screen is locked with a PIN. Enter it to change the printer's setup from this browser.</div>
+    <input id="pin-code" type="password" inputmode="numeric" autocomplete="off" maxlength="16" pattern="[0-9]{1,16}" required>
+    <div id="pin-error"></div>
+    <button type="submit" class="primary">Unlock</button>
+  </form>
+</div>
+<div id="zoom" hidden><img id="zoomImg" alt="The printer's screen"></div>
+<div id="fatal" hidden></div>
+
+<script src="tabs.js"></script>
+<script src="editor.js"></script>
+<script src="settings.js"></script>
+<script src="materials.js"></script>
+<script src="zoffset.js"></script>
+<script src="devices.js"></script>
+<script src="leds.js"></script>
+<script src="labels.js"></script>
+<script src="themes.js"></script>
+<script src="files.js"></script>
+</body>
+</html>

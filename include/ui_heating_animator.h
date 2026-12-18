@@ -110,6 +110,11 @@ class HeatingIconAnimator {
         return icon_ != nullptr;
     }
 
+    /// The attached icon, or nullptr once detached or deleted.
+    lv_obj_t* icon() const {
+        return icon_;
+    }
+
   private:
     /// Temperature tolerance for "at target" detection in decidegrees (2°C = 20)
     static constexpr int kTempTolerance = 20;

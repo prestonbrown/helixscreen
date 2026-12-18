@@ -20,6 +20,8 @@
 #include "../include/moonraker_client_mock.h"
 #include "../include/printer_state.h"
 #include "lvgl_test_fixture.h"
+#include "printer_calibration_state.h"
+#include "printer_print_state.h"
 #include "test_helpers/printer_state_test_access.h"
 
 #include <chrono>

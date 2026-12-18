@@ -59,10 +59,36 @@ TEST_CASE("resolve_chamber_light: spelling order is preference order", "[led][de
     CHECK(resolve_chamber_light(both, "fb") == "neopixel chamber_light");
 }
 
-TEST_CASE("resolve_chamber_light: only whole object names match", "[led][devices]") {
+TEST_CASE("resolve_chamber_light: only whole object names are chamber spellings",
+          "[led][devices]") {
+    // chamber_light_bar names a light by its words, so the exact spelling still wins.
     CHECK(resolve_chamber_light({dev("neopixel chamber_light_bar", LedBackendType::NATIVE),
-                                 dev("neopixel my_caselight", LedBackendType::NATIVE)},
-                                "fb") == "fb");
+                                 dev("led case_light", LedBackendType::NATIVE)},
+                                "fb") == "led case_light");
+    CHECK(resolve_chamber_light({dev("neopixel my_caselight", LedBackendType::NATIVE)}, "fb") ==
+          "fb");
+}
+
+TEST_CASE("resolve_chamber_light: a light named by its words beats a status strip",
+          "[led][devices][2244]") {
+    CHECK(resolve_chamber_light({SB, dev("led Frame_Light", LedBackendType::NATIVE)},
+                                "neopixel sb_leds") == "led Frame_Light");
+    CHECK(
+        resolve_chamber_light({SB, dev("output_pin enclosure-lights", LedBackendType::OUTPUT_PIN)},
+                              "fb") == "output_pin enclosure-lights");
+    // WLED and macro devices are not Klipper objects for this tier either.
+    CHECK(resolve_chamber_light({SB, dev("frame_light", LedBackendType::WLED)}, "fb") == "fb");
+}
+
+TEST_CASE("resolve_chamber_light: the user's auto-state choice before the first strip",
+          "[led][devices][2244]") {
+    const LedStripInfo bar = dev("neopixel bar", LedBackendType::NATIVE);
+    CHECK(resolve_chamber_light({SB, bar}, "neopixel sb_leds", {"neopixel gone", "neopixel bar"}) ==
+          "neopixel bar");
+    // A named light still outranks it.
+    CHECK(resolve_chamber_light({SB, bar, dev("led Frame_Light", LedBackendType::NATIVE)}, "fb",
+                                {"neopixel bar"}) == "led Frame_Light");
+    CHECK(resolve_chamber_light({SB, bar}, "fb", {"neopixel gone"}) == "fb");
 }
 
 TEST_CASE("resolve_chamber_light: macros and WLED are not Klipper objects", "[led][devices]") {
@@ -218,8 +244,9 @@ TEST_CASE_METHOD(HelixTestFixture, "macro_device_note: what each macro type runs
 
     m.type = MacroLedType::PRESET;
     CHECK(macro_device_note(m) == "No presets configured");
+    // The G-code each preset runs, as ON/OFF and TOGGLE show theirs.
     m.presets = {"LED_PARTY"};
-    CHECK(macro_device_note(m) == "1 preset");
-    m.presets = {"LED_PARTY", "LED_RAINBOW"};
-    CHECK(macro_device_note(m) == "2 presets");
+    CHECK(macro_device_note(m) == "PRESETS: LED_PARTY");
+    m.presets = {"LED_PARTY", "", "LED_RAINBOW"};
+    CHECK(macro_device_note(m) == "PRESETS: LED_PARTY, —, LED_RAINBOW");
 }

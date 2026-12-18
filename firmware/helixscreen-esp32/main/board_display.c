@@ -1,17 +1,64 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "board_display.h"
 
+#include "backlight_ramp.h"
 #include "driver/gpio.h"
 #include "driver/ledc.h"
 #include "esp_heap_caps.h"
 #include "esp_lcd_panel_rgb.h"
 #include "esp_log.h"
+#include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
 #include "freertos/task.h"
 #include "ktouch.h"
 
 static const char* TAG = "board_display";
 static bool s_backlight_ok;
+
+#define BACKLIGHT_DUTY_MAX ((1u << 11) - 1)
+// Ten steps 20ms apart raise the panel over about 200ms. A rise of a quarter of the
+// range or less is written at once.
+#define BACKLIGHT_RAMP_PERIOD_US (20 * 1000)
+#define BACKLIGHT_RAMP_MIN_RISE (BACKLIGHT_DUTY_MAX / 4)
+
+// The UI thread, the presenter and the esp_timer task write the duty, each under this lock.
+static SemaphoreHandle_t s_backlight_lock;
+static esp_timer_handle_t s_ramp_timer;
+static backlight_ramp s_ramp;
+// The panel stays dark until the first frame reaches it (board_display_reveal): lit any
+// earlier it shows whatever the panel holds before that frame, and the backlight's surge
+// lands in the middle of bring-up. Until then a set only records the level the reveal
+// lights at.
+static bool s_revealed;
+static uint8_t s_level = 100;
+// No level ever goes past this (board_display_set_ceiling).
+static uint8_t s_ceiling = 100;
+// What the panel lights at goes no higher than this until the hold is released
+// (board_display_hold); s_level keeps the level asked for.
+static uint8_t s_hold = 100;
+
+static uint8_t held(uint8_t percent) {
+    return percent < s_hold ? percent : s_hold;
+}
+
+static void write_duty(uint32_t duty) {
+    ledc_set_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0, duty);
+    ledc_update_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0);
+}
+
+static void ramp_tick(void* arg) {
+    (void)arg;
+    xSemaphoreTake(s_backlight_lock, portMAX_DELAY);
+    uint32_t duty;
+    if (backlight_ramp_tick(&s_ramp, &duty)) {
+        write_duty(duty);
+    }
+    if (!s_ramp.ramping) {
+        esp_timer_stop(s_ramp_timer);
+    }
+    xSemaphoreGive(s_backlight_lock);
+}
 
 esp_lcd_panel_handle_t board_display_init(void) {
     gpio_config_t rst = {.pin_bit_mask = 1ULL << BOARD_LCD_PIN_RESET, .mode = GPIO_MODE_OUTPUT};
@@ -50,7 +97,10 @@ esp_lcd_panel_handle_t board_display_init(void) {
         // scan-out desyncs under redraw PSRAM-bandwidth contention, the Task-1
         // trap below). So double-FB is closed on this hardware; tearing is handled
         // in software instead (per-refresh-cycle vsync-gated flush, lvgl_glue.c).
-        .num_fbs = 1,
+        // The driver keeps no framebuffer: lvgl_glue owns the one PSRAM frame and
+        // refills the bounce buffers itself (on_bounce_empty), so it can feed the
+        // panel from internal RAM while flash is written and the cache is off.
+        .num_fbs = 0,
         // 20-line bounce buffers (two 32KB internal buffers). Sizing is
         // measured, not guessed — A/B'd on-device with the [scanout] underrun
         // tripwire (lvgl_glue.c) at verified 80MHz octal PSRAM:
@@ -73,7 +123,7 @@ esp_lcd_panel_handle_t board_display_init(void) {
         .pclk_gpio_num = BOARD_LCD_PIN_PCLK,
         .disp_gpio_num = -1,
         .data_gpio_nums = BOARD_LCD_DATA_PINS,
-        .flags = {.fb_in_psram = 1},
+        .flags = {.no_fb = 1},
     };
     esp_lcd_panel_handle_t panel = NULL;
     // Allocation gate #2 (one-shot, every boot): esp_lcd_new_rgb_panel allocates
@@ -111,7 +161,7 @@ esp_lcd_panel_handle_t board_display_init(void) {
         .speed_mode = LEDC_LOW_SPEED_MODE,
         .channel = LEDC_CHANNEL_0,
         .timer_sel = LEDC_TIMER_1,
-        .duty = (1 << 11) - 1,
+        .duty = 0,
         .hpoint = 0,
     };
     err = ledc_channel_config(&channel);
@@ -120,16 +170,82 @@ esp_lcd_panel_handle_t board_display_init(void) {
                  esp_err_to_name(err));
         return panel;
     }
+    s_backlight_lock = xSemaphoreCreateMutex();
+    const esp_timer_create_args_t ramp_args = {.callback = ramp_tick, .name = "bl_ramp"};
+    if (!s_backlight_lock || esp_timer_create(&ramp_args, &s_ramp_timer) != ESP_OK) {
+        ESP_LOGE(TAG, "backlight ramp setup failed - brightness control disabled");
+        write_duty(BACKLIGHT_DUTY_MAX);
+        return panel;
+    }
     s_backlight_ok = true;
     return panel;
+}
+
+// Under s_backlight_lock.
+static void apply_level_locked(uint8_t percent) {
+    uint32_t duty = ((uint32_t)percent * BACKLIGHT_DUTY_MAX) / 100;
+    // Stopping a timer that is not running fails harmlessly; a tick already
+    // dispatched finds the ramp ended or replaced once it takes the lock.
+    esp_timer_stop(s_ramp_timer);
+    write_duty(backlight_ramp_set(&s_ramp, duty, BACKLIGHT_RAMP_MIN_RISE));
+    if (s_ramp.ramping) {
+        esp_timer_start_periodic(s_ramp_timer, BACKLIGHT_RAMP_PERIOD_US);
+    }
+}
+
+void board_display_set_ceiling(uint8_t percent) {
+    s_ceiling = percent > 100 ? 100 : percent;
+    if (s_level > s_ceiling)
+        s_level = s_ceiling;
 }
 
 void board_display_backlight(uint8_t percent) {
     if (!s_backlight_ok)
         return;
+    if (percent > s_ceiling)
+        percent = s_ceiling;
+    xSemaphoreTake(s_backlight_lock, portMAX_DELAY);
+    s_level = percent;
+    if (s_revealed) {
+        apply_level_locked(held(percent));
+    }
+    xSemaphoreGive(s_backlight_lock);
+}
+
+void board_display_reveal(void) {
+    if (!s_backlight_ok)
+        return;
+    xSemaphoreTake(s_backlight_lock, portMAX_DELAY);
+    if (!s_revealed) {
+        s_revealed = true;
+        apply_level_locked(held(s_level));
+    }
+    xSemaphoreGive(s_backlight_lock);
+}
+
+static void set_hold(uint8_t percent) {
     if (percent > 100)
         percent = 100;
-    uint32_t duty = ((uint32_t)percent * ((1 << 11) - 1)) / 100;
-    ledc_set_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0, duty);
-    ledc_update_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0);
+    if (!s_backlight_ok) {
+        s_hold = percent;
+        return;
+    }
+    xSemaphoreTake(s_backlight_lock, portMAX_DELAY);
+    s_hold = percent;
+    if (s_revealed) {
+        apply_level_locked(held(s_level));
+    }
+    xSemaphoreGive(s_backlight_lock);
+}
+
+void board_display_hold(uint8_t percent) {
+    set_hold(percent);
+}
+
+void board_display_release_hold(void) {
+    set_hold(100);
+}
+
+bool board_display_backlight_available(void) {
+    return s_backlight_ok;
 }

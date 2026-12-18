@@ -1,12 +1,15 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "../test_helpers/sample_checks.h"
+#include "screensaver_fast_math.h"
 #include "screensaver_pixel_writer.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
+#include <limits>
 #include <utility>
 #include <vector>
 
@@ -159,6 +162,85 @@ TEST_CASE("PixelWriter dithers RGB565 with a 4x4 ordered pattern and writes XRGB
     CHECK(PixelWriter(exact.target).get(0, 0) == Rgb{70, 71, 72});
 }
 
+TEST_CASE("the RGB565 dither tables give dither_channel's level for every value and threshold",
+          "[screensaver][pixel_writer]") {
+    helix::test::SampleChecks samples;
+    for (int t = 0; t < 16; t++) {
+        for (int c = 0; c < 256; c++) {
+            const auto th = static_cast<uint8_t>(t);
+            const auto v = static_cast<uint8_t>(c);
+            const auto expect = static_cast<uint16_t>(helix::ui::dither_channel(v, 31, th) << 11 |
+                                                      helix::ui::dither_channel(v, 63, th) << 5 |
+                                                      helix::ui::dither_channel(v, 31, th));
+            SAMPLE_REQUIRE(samples, helix::ui::dither_rgb565(Rgb{v, v, v}, th) == expect,
+                           t * 256 + c);
+        }
+    }
+    samples.done(16 * 256);
+    // Each channel reads its own table column.
+    CHECK(helix::ui::dither_rgb565(Rgb{255, 0, 0}, 0) == 0xF800);
+    CHECK(helix::ui::dither_rgb565(Rgb{0, 255, 0}, 0) == 0x07E0);
+    CHECK(helix::ui::dither_rgb565(Rgb{0, 0, 255}, 0) == 0x001F);
+}
+
+TEST_CASE("saver_floor and saver_ceil round like std::floor and std::ceil",
+          "[screensaver][pixel_writer]") {
+    const float values[] = {
+        0.0f,        0.25f,      0.5f,        0.999f,     1.0f,        1.5f,     -0.25f,
+        -0.5f,       -1.0f,      -1.5f,       -2.0001f,   123.75f,     -123.75f, 4194303.5f,
+        -4194303.5f, 8388607.0f, -8388607.0f, 8388608.0f, -8388608.0f, 1.0e9f,   -1.0e9f};
+    for (const float v : values) {
+        CAPTURE(v);
+        CHECK(helix::ui::saver_floor(v) == std::floor(v));
+        CHECK(helix::ui::saver_ceil(v) == std::ceil(v));
+    }
+    CHECK(std::isnan(helix::ui::saver_floor(std::numeric_limits<float>::quiet_NaN())));
+    CHECK(std::isnan(helix::ui::saver_ceil(std::numeric_limits<float>::quiet_NaN())));
+    const float inf = std::numeric_limits<float>::infinity();
+    CHECK(helix::ui::saver_floor(-inf) == -inf);
+    CHECK(helix::ui::saver_ceil(inf) == inf);
+}
+
+TEST_CASE("saver_low_bits keeps a float's low bits as the int64 conversion does",
+          "[screensaver][pixel_writer]") {
+    for (const float v : {0.0f, 5.0f, 1023.0f, 1024.0f, 1029.0f, -1.0f, -3.0f, -1025.0f, 2.0e9f,
+                          -2.0e9f, 3.0e9f, -3.0e9f, 1.0e12f, -1.0e12f}) {
+        CAPTURE(v);
+        CHECK(helix::ui::saver_low_bits(v, 1023) ==
+              static_cast<int32_t>(static_cast<int64_t>(v) & 1023));
+        CHECK(helix::ui::saver_low_bits(v, 63) ==
+              static_cast<int32_t>(static_cast<int64_t>(v) & 63));
+    }
+}
+
+TEST_CASE("fast_log2 stays within 2e-5 of std::log2 and is exact at powers of two",
+          "[screensaver][pixel_writer]") {
+    float worst = 0.0f;
+    for (float v = 1.0e-4f; v < 64.0f; v *= 1.0137f) {
+        worst = std::max(worst, std::fabs(helix::ui::fast_log2(v) - std::log2(v)));
+    }
+    CHECK(worst < 2.0e-5f);
+    for (const float v : {0.0078125f, 0.5f, 1.0f, 2.0f, 1024.0f}) {
+        CAPTURE(v);
+        CHECK(helix::ui::fast_log2(v) == std::log2(v));
+    }
+}
+
+TEST_CASE("fast_atan2 stays within 2e-5 of std::atan2 all the way round",
+          "[screensaver][pixel_writer]") {
+    float worst = 0.0f;
+    for (int i = 0; i < 3600; i++) {
+        const float a = static_cast<float>(i) * 0.1f * helix::ui::kSaverPi / 180.0f;
+        for (const float rad : {0.01f, 1.0f, 300.0f}) {
+            const float x = rad * std::cos(a);
+            const float y = rad * std::sin(a);
+            worst = std::max(worst, std::fabs(helix::ui::fast_atan2(y, x) - std::atan2(y, x)));
+        }
+    }
+    CHECK(worst < 2.0e-5f);
+    CHECK(helix::ui::fast_atan2(0.0f, 0.0f) == 0.0f);
+}
+
 TEST_CASE("PixelWriter max blending brightens each channel and leaves a dimmer colour alone",
           "[screensaver][pixel_writer]") {
     SECTION("XRGB8888") {
@@ -268,9 +350,7 @@ TEST_CASE("an RGB565 add finer than one level shows as an ordered pattern",
     CHECK(white == 0xFFFF);
 }
 
-// ============================================================================
 // Shared colour helpers: where each one rounds, clamps or truncates.
-// ============================================================================
 
 TEST_CASE("to_u8 rounds half up and clamps to a byte", "[screensaver][pixel_writer]") {
     CHECK(helix::ui::to_u8(0.49f) == 0);

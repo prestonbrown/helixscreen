@@ -5,7 +5,6 @@
 
 #include "ui_callback_helpers.h"
 #include "ui_fonts.h"
-#include "ui_format_utils.h"
 #include "ui_modal.h"
 #include "ui_nav.h"
 #include "ui_notification.h"
@@ -23,6 +22,7 @@
 #include "core/temperature_units.h"
 #include "core/text_io.h"
 #include "core/update_queue.h"
+#include "display_format.h"
 #include "display_settings_manager.h"
 #include "filament_accounting.h"
 #include "filament_chip_model.h"
@@ -32,8 +32,12 @@
 #include "i_moonraker_client.h"
 #include "json_utils.h"
 #include "print_history_manager.h"
+#include "printer_network_state.h"
+#include "printer_plugin_status_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "spoolman_manager.h"
+#include "system/usage_actions.h"
 #include "thumbnail_cache.h"
 #include "ui/ui_cleanup_helpers.h"
 #include "ui/ui_widget_helpers.h"
@@ -52,9 +56,7 @@ using helix::ui::find_required;
 // MDI chevron-down symbol for dropdown arrows (replaces FontAwesome LV_SYMBOL_DOWN)
 static const char* kMdiChevronDown = "\xF3\xB0\x85\x80"; // F0140
 
-// ============================================================================
 // Constructor
-// ============================================================================
 
 HistoryListPanel::HistoryListPanel()
     : history_manager_(get_print_history_manager()),
@@ -70,9 +72,7 @@ HistoryListPanel::~HistoryListPanel() {
     }
 }
 
-// ============================================================================
 // Subject Initialization
-// ============================================================================
 
 void HistoryListPanel::init_subjects() {
     // Initialize subject for panel state binding (0=LOADING, 1=EMPTY, 2=HAS_JOBS)
@@ -85,7 +85,6 @@ void HistoryListPanel::init_subjects() {
     // The XML binds two <style>s to this via bind_style; C++ only sets the value.
     UI_MANAGED_SUBJECT_INT(subject_filter_active_, 0, "history_filter_active", subjects_);
 
-    // Initialize empty state message subjects
     UI_MANAGED_SUBJECT_STRING(subject_empty_message_, empty_message_buf_, "No print history found",
                               "history_empty_message", subjects_);
     UI_MANAGED_SUBJECT_STRING(subject_empty_hint_, empty_hint_buf_,
@@ -106,9 +105,7 @@ void HistoryListPanel::deinit_subjects() {
     spdlog::debug("[HistoryListPanel] Subjects deinitialized");
 }
 
-// ============================================================================
 // Callback Registration
-// ============================================================================
 
 void HistoryListPanel::register_callbacks() {
     register_xml_callbacks({
@@ -135,21 +132,17 @@ void HistoryListPanel::register_callbacks() {
     });
 }
 
-// ============================================================================
 // Create
-// ============================================================================
 
 lv_obj_t* HistoryListPanel::create(lv_obj_t* parent) {
     if (!OverlayBase::create(parent)) {
         return nullptr;
     }
 
-    // Get widget references - list containers
     list_content_ = find_required(overlay_root_, "overlay_content", get_name());
     list_rows_ = find_required(overlay_root_, "list_rows", get_name());
     empty_state_ = find_required(overlay_root_, "empty_state", get_name());
 
-    // Get widget references - filter controls
     search_box_ = find_required(overlay_root_, "search_box", get_name());
     filter_status_ = find_required(overlay_root_, "filter_status", get_name());
     sort_dropdown_ = find_required(overlay_root_, "sort_dropdown", get_name());
@@ -202,12 +195,9 @@ lv_obj_t* HistoryListPanel::create(lv_obj_t* parent) {
     return overlay_root_;
 }
 
-// ============================================================================
 // Lifecycle Hooks
-// ============================================================================
 
 void HistoryListPanel::on_activate() {
-    // Call base class first
     OverlayBase::on_activate();
 
     is_active_ = true;
@@ -226,14 +216,11 @@ void HistoryListPanel::on_activate() {
         return;
     }
 
-    // Clear flags after checking
     detail_overlay_open_ = false;
     history_changed_while_detail_open_ = false;
 
-    // Register as history manager observer if manager available
     if (history_manager_ && !history_observer_) {
         history_observer_ = [this]() {
-            // If detail overlay is open, just mark that history changed - will refresh on return
             if (detail_overlay_open_) {
                 history_changed_while_detail_open_ = true;
                 spdlog::debug("[{}] History changed while detail open, deferring refresh",
@@ -251,22 +238,18 @@ void HistoryListPanel::on_activate() {
         history_manager_->add_observer(&history_observer_);
     }
 
-    // Try to use manager data first (shared cache - DRY)
     if (history_manager_ && history_manager_->is_loaded(HistoryScope::COMPLETE)) {
         jobs_ = history_manager_->get_jobs();
         jobs_received_ = true;
         spdlog::debug("[{}] Using {} jobs from shared manager cache", get_name(), jobs_.size());
         apply_filters_and_sort();
     } else if (!jobs_received_) {
-        // Show loading state while fetching from API
         lv_subject_set_int(&subject_panel_state_, 0); // LOADING
 
-        // Trigger manager fetch if available, otherwise direct API call
         if (history_manager_) {
             spdlog::debug("[{}] Manager not loaded, triggering load", get_name());
             history_manager_->ensure_loaded(HistoryScope::COMPLETE);
         } else {
-            // Fallback: Jobs weren't set by dashboard, fetch from API
             refresh_from_api();
         }
     } else {
@@ -300,7 +283,6 @@ void HistoryListPanel::on_deactivating(DeactivateReason reason) {
 
     is_active_ = false;
 
-    // Cancel any pending search timer
     search_debounce_.cancel();
 
     // Covered by its own detail overlay: Back returns here, to the rows,
@@ -314,7 +296,6 @@ void HistoryListPanel::on_deactivating(DeactivateReason reason) {
     // detail's Back; that return has to take the full refresh.
     detail_overlay_open_ = false;
 
-    // Remove history manager observer
     if (history_manager_ && history_observer_) {
         history_manager_->remove_observer(&history_observer_);
         history_observer_ = nullptr;
@@ -345,7 +326,6 @@ void HistoryListPanel::reset_view_state() {
         lv_dropdown_set_selected(sort_dropdown_, 0);
     }
 
-    // Reset pagination state
     load_more_guard_.release();
     has_more_data_ = true;
 
@@ -354,9 +334,7 @@ void HistoryListPanel::reset_view_state() {
     }
 }
 
-// ============================================================================
 // Public API
-// ============================================================================
 
 void HistoryListPanel::set_jobs(const std::vector<PrintHistoryJob>& jobs) {
     jobs_ = jobs;
@@ -380,7 +358,6 @@ void HistoryListPanel::refresh_from_api() {
         return;
     }
 
-    // Reset pagination state for fresh fetch
     jobs_.clear();
     has_more_data_ = true;
     load_more_guard_.release();
@@ -426,7 +403,6 @@ void HistoryListPanel::load_more() {
         return;
     }
 
-    // Check if WebSocket is connected
     ConnectionState state = api->get_connection_state();
     if (state != ConnectionState::CONNECTED) {
         spdlog::debug("[{}] Cannot load more: not connected", get_name());
@@ -467,11 +443,9 @@ void HistoryListPanel::load_more() {
                             // Only a short page says there is no more.
                             has_more_data_ = (new_jobs.size() == static_cast<size_t>(kJobsPerPage));
 
-                            // Re-apply filters to the full job list
+                            // apply_filters_and_sort() repopulates the whole list, so a
+                            // page of older jobs rebuilds every row rather than appending.
                             apply_filters_and_sort();
-
-                            // Note: apply_filters_and_sort calls populate_list which rebuilds UI
-                            // For smoother infinite scroll, we could optimize this to only append
                         }),
         lifetime_.bg_cb("HistoryListPanel::load_more_error", [this](const MoonrakerError& error) {
             load_more_guard_.release();
@@ -486,7 +460,6 @@ void HistoryListPanel::fetch_timelapse_files() {
         return;
     }
 
-    // List files in the timelapse directory
     api->files().list_files(
         "timelapse", // root
         "",          // path (root)
@@ -511,7 +484,7 @@ void HistoryListPanel::associate_timelapse_files(const std::vector<FileInfo>& ti
         return;
     }
 
-    // Build a map of base filename (without extension) -> timelapse file path
+    // Build a map of file name (extension included) -> timelapse file path
     // Timelapse files are typically named like "print_name_timestamp.mp4"
     std::map<std::string, std::string> timelapse_map;
     for (const auto& tf : timelapse_files) {
@@ -542,11 +515,9 @@ void HistoryListPanel::associate_timelapse_files(const std::vector<FileInfo>& ti
         // the video's name, so the match below would silently never fire.
         std::string job_base = helix::gcode::get_display_filename(job.filename);
 
-        // Convert to lowercase for comparison
         std::string job_base_lower = job_base;
         job_base_lower = helix::text_io::to_lower(job_base_lower);
 
-        // Search for a timelapse file that contains this job's base name
         for (const auto& [tf_name, tf_path] : timelapse_map) {
             std::string tf_lower = tf_name;
             tf_lower = helix::text_io::to_lower(tf_lower);
@@ -562,9 +533,7 @@ void HistoryListPanel::associate_timelapse_files(const std::vector<FileInfo>& ti
     }
 }
 
-// ============================================================================
 // Internal Methods
-// ============================================================================
 
 void HistoryListPanel::refresh_from_manager() {
     if (history_manager_ && history_manager_->is_loaded(HistoryScope::COMPLETE)) {
@@ -623,17 +592,14 @@ void HistoryListPanel::update_empty_state() {
 
     lv_subject_set_int(&subject_panel_state_, state);
 
-    // Update empty state message based on whether filters are active
     if (!has_filtered_jobs) {
         bool filters_active = !search_query_.empty() || status_filter_ != HistoryStatusFilter::ALL;
 
         if (filters_active) {
-            // Filters are active but yielded no results
             lv_subject_set_string(&subject_empty_message_, lv_tr("No matching prints"));
             lv_subject_set_string(&subject_empty_hint_,
                                   lv_tr("Try adjusting your search or filters"));
         } else if (jobs_.empty()) {
-            // No jobs at all
             lv_subject_set_string(&subject_empty_message_, lv_tr("No print history found"));
             lv_subject_set_string(&subject_empty_hint_, lv_tr("Completed prints will appear here"));
         }
@@ -658,9 +624,7 @@ const char* HistoryListPanel::get_status_color(PrintJobStatus status) {
     }
 }
 
-// ============================================================================
 // Click Handlers
-// ============================================================================
 
 void HistoryListPanel::attach_row_click_handler(lv_obj_t* row, size_t index) {
     // Store index in user data (cast to void* for LVGL)
@@ -670,15 +634,12 @@ void HistoryListPanel::attach_row_click_handler(lv_obj_t* row, size_t index) {
 }
 
 void HistoryListPanel::on_row_clicked_static(lv_event_t* e) {
-    // Get panel instance from event user data
     HistoryListPanel* panel = static_cast<HistoryListPanel*>(lv_event_get_user_data(e));
-    // Get the row that was clicked (target of the event)
     lv_obj_t* row = static_cast<lv_obj_t*>(lv_event_get_target(e));
 
     if (!panel || !row)
         return;
 
-    // Get the index stored in the row's user data
     size_t index = reinterpret_cast<size_t>(lv_obj_get_user_data(row));
     panel->handle_row_click(index);
 }
@@ -697,9 +658,7 @@ void HistoryListPanel::handle_row_click(size_t index) {
     show_detail_overlay(job);
 }
 
-// ============================================================================
 // Filter/Sort Implementation
-// ============================================================================
 
 void HistoryListPanel::apply_filters_and_sort(bool preserve_scroll) {
     spdlog::debug("[{}] Applying filters - search: '{}', status: {}, sort: {} {}", get_name(),
@@ -709,7 +668,6 @@ void HistoryListPanel::apply_filters_and_sort(bool preserve_scroll) {
     // Keep the funnel accent in sync with the active-filter state.
     refresh_filter_indicator();
 
-    // Chain: search -> status -> sort
     auto result = apply_search_filter(jobs_);
     result = apply_status_filter(result);
     apply_sort(result);
@@ -728,7 +686,6 @@ HistoryListPanel::apply_search_filter(const std::vector<PrintHistoryJob>& source
         return source;
     }
 
-    // Case-insensitive search
     std::string query_lower = search_query_;
     query_lower = helix::text_io::to_lower(query_lower);
 
@@ -808,9 +765,7 @@ void HistoryListPanel::apply_sort(std::vector<PrintHistoryJob>& jobs) {
               });
 }
 
-// ============================================================================
 // Filter/Sort Event Handlers
-// ============================================================================
 
 void HistoryListPanel::on_search_changed() {
     if (!search_box_) {
@@ -847,12 +802,6 @@ void HistoryListPanel::on_status_filter_changed(int index) {
 }
 
 void HistoryListPanel::on_sort_changed(int index) {
-    // Map dropdown indices to sort settings:
-    // 0: Date (newest) -> DATE, DESC
-    // 1: Date (oldest) -> DATE, ASC
-    // 2: Duration      -> DURATION, DESC
-    // 3: Filename      -> FILENAME, ASC
-
     switch (index) {
     case 0: // Date (newest)
         sort_column_ = HistorySortColumn::DATE;
@@ -898,12 +847,9 @@ void HistoryListPanel::refresh_filter_indicator() {
     lv_subject_set_int(&subject_filter_active_, active ? 1 : 0);
 }
 
-// ============================================================================
 // Detail Overlay Implementation
-// ============================================================================
 
 void HistoryListPanel::init_detail_subjects() {
-    // Initialize all string subjects with buffers using managed macros
     UI_MANAGED_SUBJECT_STRING(detail_filename_, detail_filename_buf_, "", "history_detail_filename",
                               subjects_);
     UI_MANAGED_SUBJECT_STRING(detail_status_, detail_status_buf_, "", "history_detail_status",
@@ -935,7 +881,6 @@ void HistoryListPanel::init_detail_subjects() {
     UI_MANAGED_SUBJECT_STRING(detail_filament_type_, detail_filament_type_buf_, "",
                               "history_detail_filament_type", subjects_);
 
-    // Initialize int subjects
     UI_MANAGED_SUBJECT_INT(detail_can_reprint_, 1, "history_detail_can_reprint", subjects_);
     UI_MANAGED_SUBJECT_INT(detail_status_code_, 0, "history_detail_status_code", subjects_);
     UI_MANAGED_SUBJECT_INT(detail_has_timelapse_, 0, "history_detail_has_timelapse", subjects_);
@@ -953,11 +898,9 @@ void HistoryListPanel::show_detail_overlay(const PrintHistoryJob& job) {
     detail_overlay_open_ = true;
     history_changed_while_detail_open_ = false;
 
-    // Update subjects with job data first
     update_detail_subjects(job);
     fetch_spool_usage(job);
 
-    // Create overlay if not exists (lazy init)
     if (!detail_overlay_) {
         detail_overlay_ = helix::ui::create_xml_hidden(parent_screen_, "history_detail_overlay");
 
@@ -1065,12 +1008,13 @@ static void set_date_time_subjects(double timestamp, lv_subject_t* date, lv_subj
         return;
     }
     const time_t ts = static_cast<time_t>(timestamp);
-    lv_subject_set_string(date, helix::ui::format_month_day(ts).c_str());
-    lv_subject_set_string(time, helix::ui::format_time(ts).c_str());
+    lv_subject_set_string(date, helix::display_format::format_month_day(ts).c_str());
+    lv_subject_set_string(time, helix::display_format::format_time(ts).c_str());
 }
 
 void HistoryListPanel::update_detail_subjects(const PrintHistoryJob& job) {
     // Update string subjects using lv_subject_set_string (LVGL 9.4 API)
+    // The detail view shows the full name; the list rows show it without the slicer suffix.
     helix::gcode::note_displayed_filename(job.filename);
     lv_subject_set_string(&detail_filename_, job.filename.c_str());
     lv_subject_set_string(&detail_status_, lv_tr(status_to_label(job.status)));
@@ -1124,7 +1068,6 @@ void HistoryListPanel::update_detail_subjects(const PrintHistoryJob& job) {
     lv_subject_set_string(&detail_filament_type_,
                           materials.empty() ? lv_tr("Unknown") : materials.c_str());
 
-    // Set reprint availability based on file existence
     lv_subject_set_int(&detail_can_reprint_, job.exists ? 1 : 0);
 
     // Set timelapse availability
@@ -1187,7 +1130,7 @@ void HistoryListPanel::fetch_spool_usage(const PrintHistoryJob& job) {
                 if (usage.empty()) {
                     return;
                 }
-                const AmsBackend* backend = AmsState::instance().get_backend(0);
+                const AmsBackend* backend = AmsState::instance().get_backend();
                 const ui::LaneNoun noun = backend ? backend->lane_noun() : ui::LaneNoun::Slot;
                 const std::string text = describe_spool_usage(
                     usage,
@@ -1223,6 +1166,7 @@ void HistoryListPanel::handle_reprint() {
     }
 
     spdlog::info("[{}] Reprint requested for: {}", get_name(), job.filename);
+    helix::usage::count(helix::usage::Action::ReprintFromHistory);
 
     // Copied out before navigating: a queue drain during the panel switch runs
     // the pops below inline, and closing the list re-filters filtered_jobs_,
@@ -1233,16 +1177,14 @@ void HistoryListPanel::handle_reprint() {
         helix::PrinterPrintState::start_record_printer_id(), filename);
     const int archive_plate = job.archive_plate > 0 ? job.archive_plate : recorded.value_or(0);
 
-    // Navigate to the Print Select file detail view (DRY - reuse existing UI)
-    // Step 1: Close all history overlays (detail → list → dashboard)
+    // Navigate to the Print Select file detail view.
+    // Close all history overlays (detail → list → dashboard)
     helix::nav::go_back(); // Close history detail overlay
     helix::nav::go_back(); // Close history list panel
     helix::nav::go_back(); // Close history dashboard
 
-    // Step 2: Switch to Print Select panel
     helix::nav::set_active(PanelId::PrintSelect);
 
-    // Step 3: Get PrintSelectPanel and navigate to file details
     PrintSelectPanel* print_panel =
         get_print_select_panel(get_printer_state(), get_moonraker_api());
     if (print_panel) {
@@ -1327,7 +1269,6 @@ void HistoryListPanel::confirm_delete() {
                                     history_manager_->forget_job(job_id);
                                 }
 
-                                // Close detail overlay and refresh list
                                 helix::nav::go_back();
                                 apply_filters_and_sort();
 
@@ -1365,9 +1306,7 @@ void HistoryListPanel::handle_view_timelapse() {
     helix::ui::open_timelapse_video(job.timelapse_filename);
 }
 
-// ============================================================================
 // Infinite Scroll Implementation
-// ============================================================================
 
 void HistoryListPanel::on_scroll_static(lv_event_t* e) {
     auto* panel = static_cast<HistoryListPanel*>(lv_event_get_user_data(e));
@@ -1389,7 +1328,6 @@ void HistoryListPanel::check_scroll_position() {
         return;
     }
 
-    // Get scroll position and content height
     int32_t scroll_y = lv_obj_get_scroll_y(list_content_);
     int32_t content_height = lv_obj_get_scroll_bottom(list_content_);
 

@@ -7,10 +7,17 @@
 
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <string>
 #include <vector>
 
 #include "hv/json.hpp" // JSON_HPP_OK: json values held by value
+
+class HttpRequest;
+
+namespace helix::standalone_dryer {
+class IStandaloneDryerSink;
+} // namespace helix::standalone_dryer
 
 namespace helix::plugin {
 
@@ -63,6 +70,9 @@ struct PluginBackend {
     /// Plays a named cue of the active sound theme through the app's sound manager, which
     /// applies the user's sound settings. Main thread only.
     std::function<void(const std::string& name, SoundPriority priority)> play_sound;
+    /// The standalone-dryer registry helix.dryer registers into. Null: every helix.dryer call
+    /// raises "helix.dryer is not available". Main thread only.
+    standalone_dryer::IStandaloneDryerSink* dryers = nullptr;
 };
 
 PluginBackend make_app_backend();
@@ -91,5 +101,16 @@ struct HttpTarget {
 /// interfaces and the printer host): those carry the control the gcode and moonraker_write
 /// permissions gate. Blocks on DNS, so call it off the main thread.
 HttpTarget plan_http_target(const std::string& url, const std::vector<std::string>& forbidden_ips);
+
+/// What a body-capped request brought back.
+struct CappedHttpResult {
+    bool ok = false; ///< false when the request failed
+    int status = 0;
+    std::string body; ///< at most the cap
+};
+
+/// Sends `req` and keeps at most `max_body` bytes of its body, ending the transfer there
+/// instead of reading the rest. Blocks, so call it off the main thread.
+CappedHttpResult send_capped(const std::shared_ptr<HttpRequest>& req, size_t max_body);
 
 } // namespace helix::plugin

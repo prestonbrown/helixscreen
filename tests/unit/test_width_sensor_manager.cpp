@@ -39,7 +39,6 @@ class WidthSensorManagerTestAccess {
         obj.set_sync_mode(true);
         if (obj.subjects_initialized()) {
             lv_subject_set_int(&obj.diameter_, -1);
-            lv_subject_set_string(&obj.diameter_text_, "--");
         }
     }
 };
@@ -102,9 +101,7 @@ class WidthSensorTestFixture : public LVGLTestFixture {
 
 } // namespace
 
-// ============================================================================
 // Type Helper Tests (width_sensor_types.h)
-// ============================================================================
 
 TEST_CASE("WidthSensorTypes - role string conversion", "[width][types]") {
     SECTION("width_role_to_string") {
@@ -140,9 +137,7 @@ TEST_CASE("WidthSensorTypes - type string conversion", "[width][types]") {
     }
 }
 
-// ============================================================================
 // Sensor Discovery Tests
-// ============================================================================
 
 TEST_CASE_METHOD(WidthSensorTestFixture, "WidthSensorManager - discovery", "[width][discovery]") {
     SECTION("Discovers TSL1401CL sensor") {
@@ -243,9 +238,7 @@ TEST_CASE_METHOD(WidthSensorTestFixture,
     CHECK(role_of(kTsl) == kNone);
 }
 
-// ============================================================================
 // Role Assignment Tests
-// ============================================================================
 
 TEST_CASE_METHOD(WidthSensorTestFixture, "WidthSensorManager - role assignment", "[width][roles]") {
     discover_test_sensors();
@@ -273,9 +266,7 @@ TEST_CASE_METHOD(WidthSensorTestFixture, "WidthSensorManager - role assignment",
     }
 }
 
-// ============================================================================
 // State Update Tests
-// ============================================================================
 
 TEST_CASE_METHOD(WidthSensorTestFixture, "WidthSensorManager - state updates", "[width][state]") {
     discover_test_sensors();
@@ -314,9 +305,7 @@ TEST_CASE_METHOD(WidthSensorTestFixture, "WidthSensorManager - state updates", "
     }
 }
 
-// ============================================================================
 // Subject Value Tests
-// ============================================================================
 
 TEST_CASE_METHOD(WidthSensorTestFixture, "WidthSensorManager - subject values",
                  "[width][subjects]") {
@@ -352,9 +341,7 @@ TEST_CASE_METHOD(WidthSensorTestFixture, "WidthSensorManager - subject values",
     }
 }
 
-// ============================================================================
 // Config Persistence Tests
-// ============================================================================
 
 namespace {
 json& width_slot() {
@@ -428,9 +415,7 @@ TEST_CASE_METHOD(WidthSensorTestFixture, "WidthSensorManager - unknown saved sen
     CHECK(role_of(kHall) == kNone);
 }
 
-// ============================================================================
 // Lifetime
-// ============================================================================
 
 // Outside sync mode a status update reaches the subject only through the queue,
 // and a deferral queued before deinit_subjects() is dropped.

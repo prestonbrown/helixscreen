@@ -21,7 +21,7 @@ void open_motion_controls(lv_obj_t* parent_screen);
 /// page (FullPageHost) on another can both exist; the compact one jumps there.
 class MotionWidget : public TiledPanelWidget {
   public:
-    explicit MotionWidget(const std::string& instance_id = "motion");
+    explicit MotionWidget(const std::string& instance_id);
     ~MotionWidget() override;
 
     void attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) override;
@@ -34,13 +34,6 @@ class MotionWidget : public TiledPanelWidget {
     void on_hooked_root_deleted() override;
 
   public:
-    std::string get_component_name() const override {
-        return "panel_widget_motion";
-    }
-    const char* id() const override {
-        return instance_id_.c_str();
-    }
-
     const FullPageHost& full_page() const {
         return full_page_;
     }
@@ -48,7 +41,6 @@ class MotionWidget : public TiledPanelWidget {
     static void clicked_cb(lv_event_t* e);
 
   private:
-    std::string instance_id_;
     FullPageHost full_page_;
     lv_obj_t* widget_obj_ = nullptr;
     lv_obj_t* parent_screen_ = nullptr;

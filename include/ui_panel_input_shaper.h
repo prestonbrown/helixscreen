@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "ui_calibration_holds.h"
 #include "ui_frequency_response_chart.h"
 #include "ui_shaper_sweep_chart.h"
 #include "ui_widget_ref.h"
@@ -90,7 +91,7 @@ class InputShaperPanel : public OverlayBase {
     ~InputShaperPanel() override;
 
     //
-    // === OverlayBase Interface ===
+    // OverlayBase Interface
     //
 
     /**
@@ -129,6 +130,11 @@ class InputShaperPanel : public OverlayBase {
     bool destroy_on_close() const override {
         return true;
     }
+    /// The calibration screens run for minutes and are drawn full width beside
+    /// the nav bar, with no gap showing the panel beneath. #1178
+    [[nodiscard]] bool is_destination() const override {
+        return true;
+    }
 
     const char* get_name() const override {
         return "Input Shaper";
@@ -162,7 +168,7 @@ class InputShaperPanel : public OverlayBase {
     void on_ui_destroyed() override;
 
     //
-    // === Public API ===
+    // Public API
     //
 
     /**
@@ -184,7 +190,7 @@ class InputShaperPanel : public OverlayBase {
     }
 
     //
-    // === Event Handlers (public for XML event_cb callbacks) ===
+    // Event Handlers (public for XML event_cb callbacks)
     //
 
     void handle_calibrate_x_clicked();
@@ -197,10 +203,18 @@ class InputShaperPanel : public OverlayBase {
     void handle_save_clicked();
     void handle_print_test_pattern_clicked();
     void handle_help_clicked();
+    /// The intro's axis choice: 0 both axes, 1 X only, 2 Y only.
+    void handle_axis_choice(int choice);
+    /// The intro's primary: measures the chosen axes.
+    void handle_measure_clicked();
     void handle_chip_x_clicked(int index);
     void handle_chip_y_clicked(int index);
 
+    /// What a state holds: MEASURING shakes the machine, so the E-stop shows.
+    [[nodiscard]] static helix::calibration::StageNeeds stage_needs(State state);
+
   private:
+    helix::calibration::StageHolds holds_;
     friend class InputShaperPanelTestAccess;
 
     // Subject manager for RAII cleanup
@@ -215,6 +229,9 @@ class InputShaperPanel : public OverlayBase {
     void start_calibration(char axis);
     /// Ask the printer for klippy's socket and [resonance_tester] (preview_facts_).
     void query_preview_facts();
+
+    /// The intro's accelerometer line: the [resonance_tester] chip(s), else the sensor count.
+    void refresh_accel_detail();
     /// Start `axis`'s live chart in the MEASURING view when live_sweep_target() allows.
     void begin_axis_preview(char axis);
     /// Stop the live chart's stream and hide its host.
@@ -257,6 +274,8 @@ class InputShaperPanel : public OverlayBase {
 
     // UI update helpers
     void populate_current_config(const InputShaperConfig& config);
+    /// Fills the intro caption and accelerometer line from history and discovery.
+    void refresh_intro_facts();
     void clear_results();
 
     // Analysis-phase display: spinner + elapsed-seconds step label. Shared
@@ -370,8 +389,15 @@ class InputShaperPanel : public OverlayBase {
     helix::Subject is_results_has_x_{};
     helix::Subject is_results_has_y_{};
 
-    // Header button disabled state (1 = disabled, 0 = enabled)
-    helix::Subject is_calibrate_all_disabled_{};
+    // Intro: the axis choice, its duration badge, the caption under the
+    // current shapers and the accelerometer line.
+    helix::Subject is_axis_choice_{};
+    char is_intro_duration_buf_[128] = {};
+    helix::Subject is_intro_duration_{};
+    char is_intro_caption_buf_[128] = {};
+    helix::Subject is_intro_caption_{};
+    char is_accel_detail_buf_[96] = {};
+    helix::Subject is_accel_detail_{};
 
     // Recommended row index per axis (for table highlight)
     helix::Subject is_x_recommended_row_{};

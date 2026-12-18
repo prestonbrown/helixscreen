@@ -6,15 +6,22 @@
 #include "../test_helpers/toolchanger_test_helper.h"
 #include "../ui_test_utils.h"
 #include "ams_remap.h"
+#include "core/update_queue.h"
 #include "filament_op_dispatch.h"
 #include "filament_op_execute.h"
 #include "filament_op_slot_resolver.h"
 #include "lane_source_store.h"
+#include "print_lifecycle_state.h"
 #include "printer_discovery.h"
 #include "standard_macros.h"
 #include "test_helpers/registered_backend.h"
 #include "test_helpers/toolchanger_test_access.h"
+#include "test_helpers/zmod_c5_wiring.h"
+#include "tool_offset_calibration.h"
 #include "toolchanger_addon.h"
+
+#include <chrono>
+#include <fstream>
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
@@ -22,27 +29,10 @@
 using json = nlohmann::json;
 using namespace helix;
 using helix::test::ToolChangerHelper;
+using helix::test::wire_zmod;
+using helix::test::zmod_c5_discovery;
 
 namespace {
-
-/// Objects a Creator 5 Pro on Z-Mod reports (ghzserg/z_c5pro 1.7: c5pro_generic.cfg,
-/// zmod_color.py lookups, stock heaters).
-PrinterDiscovery zmod_c5_discovery() {
-    json objects = json::array({"zmod", "zmod_color", "save_variables", "extruder", "extruder1",
-                                "extruder2", "extruder3", "heater_bed", "toolhead", "gcode_move",
-                                "configfile", "gcode_macro OPEN_DOOR"});
-    for (int i = 1; i <= 4; ++i) {
-        objects.push_back("gcode_button extruder_pos" + std::to_string(i));
-        objects.push_back("gcode_button extruder_grab" + std::to_string(i));
-    }
-    for (int i = 0; i < 4; ++i) {
-        objects.push_back("filament_switch_sensor fd_ex" + std::to_string(i));
-        objects.push_back("filament_motion_sensor fm_ex" + std::to_string(i));
-    }
-    PrinterDiscovery hw;
-    hw.parse_objects(objects);
-    return hw;
-}
 
 /// The C5 with Z-Mod 1.7.4's afclite shim: the AFC objects it registers, with a
 /// lane per head. `lanes` names the AFC_lane objects it publishes.
@@ -85,13 +75,6 @@ PrinterDiscovery zmod_ad5x_discovery() {
     hw.parse_objects(json::array({"zmod", "zmod_color", "zmod_ifs", "save_variables", "extruder",
                                   "heater_bed", "toolhead", "gcode_move", "configfile"}));
     return hw;
-}
-
-/// The backend holds a mutex, so the helper is built in place and wired here.
-void wire_zmod(ToolChangerHelper& tc) {
-    auto hw = zmod_c5_discovery();
-    tc.set_tool_commands(toolchanger_addon::resolve_tool_commands(hw));
-    tc.set_tool_sensor(toolchanger_addon::resolve_tool_sensor(hw));
 }
 
 /// wire_zmod() plus the feed this discovery offers.
@@ -445,6 +428,30 @@ TEST_CASE("Z-Mod's swap narration classifies into phase words", "[toolchanger][z
     CHECK_FALSE(toolchanger_addon::parse_zmod_marker("// T0: home").has_value());
     CHECK_FALSE(toolchanger_addon::parse_zmod_marker("// Slot 1 Config (PLA):").has_value());
     CHECK_FALSE(toolchanger_addon::parse_zmod_marker("// Door: Close").has_value());
+
+    // The COLOR dialog's buttons name `_T_IN_ZCOLOR` as their gcode (verbatim
+    // from a Creator 5's console). Showing a button starts no swap.
+    CHECK_FALSE(toolchanger_addon::parse_zmod_marker(
+                    "// action:prompt_button Grab|_T_IN_ZCOLOR SLOT=1 NAPR=0 HIDE=1|primary")
+                    .has_value());
+    CHECK_FALSE(toolchanger_addon::parse_zmod_marker(
+                    "// action:prompt_button Load|_T_IN_ZCOLOR SLOT=2 NAPR=1 HIDE=1|primary")
+                    .has_value());
+}
+
+TEST_CASE("Z-Mod's COLOR dialog buttons leave the changer idle", "[toolchanger][zmod][steps]") {
+    ToolChangerHelper tc(4);
+    wire_zmod(tc);
+    tc.feed(json{{"zmod_color", {{"active_tool_id", -1}}}});
+    REQUIRE_FALSE(tc.get_system_info().is_busy());
+
+    ToolChangerTestAccess::feed_zmod_marker(
+        tc, "// action:prompt_button Grab|_T_IN_ZCOLOR SLOT=1 NAPR=0 HIDE=1|primary");
+    ToolChangerTestAccess::feed_zmod_marker(
+        tc, "// action:prompt_button Load|_T_IN_ZCOLOR SLOT=1 NAPR=1 HIDE=1|primary");
+
+    CHECK_FALSE(tc.get_system_info().is_busy());
+    CHECK(tc.get_system_info().action == AmsAction::IDLE);
 }
 
 TEST_CASE("Z-Mod's markers light the swap step bar", "[toolchanger][zmod][steps]") {
@@ -485,27 +492,6 @@ TEST_CASE("Z-Mod's markers light the swap step bar", "[toolchanger][zmod][steps]
     // The markers are a phase source, not a tool sensor: the carriage reading
     // is still zmod_color's alone.
     CHECK(tc.get_current_tool() == 1);
-}
-
-TEST_CASE("A Z-Mod marker with no operation running still names a real swap",
-          "[toolchanger][zmod][steps]") {
-    // An _T_IN typed into Mainsail is a genuine swap the screen did not start;
-    // the marker reports it the same way.
-    ToolChangerHelper tc(4);
-    wire_zmod(tc);
-    tc.feed(json{{"zmod_color", {{"active_tool_id", -1}}}});
-
-    struct RestoreStepOperation {
-        ~RestoreStepOperation() {
-            AmsState::instance().set_active_step_operation(StepOperationType::LOAD_SWAP);
-        }
-    } restore_step_operation;
-    AmsState::instance().set_active_step_operation(StepOperationType::LOAD_FRESH);
-
-    ToolChangerTestAccess::feed_zmod_marker(tc, "// Grab attempt for T0: 1 of 5...");
-    CHECK(tc.get_system_info().action == AmsAction::SELECTING);
-    // Fresh mount: picking is the only step.
-    CHECK(tc.get_system_info().operation_phase == 0);
 }
 
 TEST_CASE("Z-Mod's endless spool is firmware-managed and always on", "[toolchanger][zmod]") {
@@ -654,9 +640,7 @@ TEST_CASE("An unknown afclite activity word changes nothing", "[toolchanger][zmo
     CHECK(tc.get_current_tool() == 1);
 }
 
-// ---------------------------------------------------------------------------
 // No automatic unload: the user cuts the filament at the head and pulls it out.
-// ---------------------------------------------------------------------------
 
 namespace {
 
@@ -754,9 +738,7 @@ TEST_CASE("An explicit park still unmounts on Z-Mod, and Unload never does",
     CHECK(tc.sent().back() == "_T_OUT");
 }
 
-// ---------------------------------------------------------------------------
 // Load feeds through the afclite shim's CHANGE_TOOL.
-// ---------------------------------------------------------------------------
 
 TEST_CASE("Each head's feed command names its lane in the AFC that publishes it",
           "[toolchanger][zmod][feed][2033]") {
@@ -773,6 +755,14 @@ TEST_CASE("Each head's feed command names its lane in the AFC that publishes it"
               (builtin ? "CHANGE_TOOL LANE=lane" + std::to_string(head + 1)
                        : "CHANGE_TOOL LANE=E" + std::to_string(head)));
     }
+}
+
+TEST_CASE("A C5 feed leaves the carriage alone, so a paused print may still load",
+          "[toolchanger][zmod][feed]") {
+    ToolChangerHelper tc(4);
+    wire_zmod_with(tc, zmod_c5_afclite_discovery());
+    REQUIRE(tc.traits().load_feeds_filament);
+    CHECK_FALSE(helix::print_blocks_filament_op(PrintState::Paused, tc.filament_ops_self_home()));
 }
 
 TEST_CASE("Without the afclite shim there is no feed", "[toolchanger][zmod][feed]") {
@@ -1046,4 +1036,463 @@ TEST_CASE("A rejected Z-Mod swap ends: its markers never say idle",
     tc.reject_last_send(MoonrakerErrorType::JSON_RPC_ERROR, "Grab failed");
     CHECK(tc.get_current_action() == AmsAction::IDLE);
     CHECK_FALSE(tc.get_system_info().is_busy());
+}
+
+// Lines are verbatim from zmod_color.py cmd_T_CALIBRATE_EXTRUDERS (Z-Mod 1.7.5,
+// read off a Creator 5 Pro), with the respond_info framing the wire adds.
+TEST_CASE("Z-Mod's extruder calibration lines classify into steps",
+          "[toolchanger][zmod][calibration]") {
+    using Kind = toolchanger_addon::ChangerCalibrationStep::Kind;
+
+    auto station_start = toolchanger_addon::parse_changer_calibration_line("// [CALIB] TS: ...");
+    REQUIRE(station_start.has_value());
+    CHECK(station_start->kind == Kind::Started);
+    CHECK(station_start->station);
+
+    auto station = toolchanger_addon::parse_changer_calibration_line(
+        "// [CALIB] TS: X=120.1234 Y=-3.5000 Z=2.0010");
+    REQUIRE(station.has_value());
+    CHECK(station->kind == Kind::Measured);
+    CHECK(station->station);
+    CHECK(station->x_um == 120123);
+    CHECK(station->y_um == -3500);
+    CHECK(station->z_um == 2001);
+
+    auto started = toolchanger_addon::parse_changer_calibration_line("// [CALIB] T2: ...");
+    REQUIRE(started.has_value());
+    CHECK(started->kind == Kind::Started);
+    CHECK(started->tool == 2);
+    CHECK_FALSE(started->station);
+
+    auto measured = toolchanger_addon::parse_changer_calibration_line(
+        "// [CALIB] T3: X=0.250000 Y=-0.125000 Z=0.040000");
+    REQUIRE(measured.has_value());
+    CHECK(measured->kind == Kind::Measured);
+    CHECK(measured->tool == 3);
+    CHECK(measured->x_um == 250);
+    CHECK(measured->y_um == -125);
+    CHECK(measured->z_um == 40);
+
+    auto skipped = toolchanger_addon::parse_changer_calibration_line(
+        "// [CALIB] T1: Skipped (parameter T1=0)");
+    REQUIRE(skipped.has_value());
+    CHECK(skipped->kind == Kind::Skipped);
+    CHECK(skipped->tool == 1);
+
+    // The Russian build words it "Пропущен (параметр T0=0)".
+    auto ru = toolchanger_addon::parse_changer_calibration_line(
+        "// [CALIB] T0: Пропущен (параметр T0=0)");
+    REQUIRE(ru.has_value());
+    CHECK(ru->kind == Kind::Skipped);
+    CHECK(ru->tool == 0);
+
+    auto done = toolchanger_addon::parse_changer_calibration_line("// Calibration complete.");
+    REQUIRE(done.has_value());
+    CHECK(done->kind == Kind::Complete);
+
+    // The closing summary repeats every head's stored position as plain
+    // "// T<n>: X=" lines, T3 last; other console chatter says nothing about a step.
+    auto stored = toolchanger_addon::parse_changer_calibration_line(
+        "// T0: X=0.250000 Y=-0.125000 Z=0.040000");
+    REQUIRE(stored.has_value());
+    CHECK(stored->kind == Kind::Stored);
+    CHECK(stored->tool == 0);
+    CHECK(stored->x_um == 250);
+    CHECK(stored->y_um == -125);
+    CHECK(stored->z_um == 40);
+    CHECK_FALSE(stored->closes_summary);
+    auto last = toolchanger_addon::parse_changer_calibration_line(
+        "// T3: X=1.000000 Y=2.000000 Z=3.000000");
+    REQUIRE(last.has_value());
+    CHECK(last->closes_summary);
+    CHECK_FALSE(toolchanger_addon::parse_changer_calibration_line(
+        "// T4: X=1.000000 Y=2.000000 Z=3.000000"));
+    CHECK_FALSE(toolchanger_addon::parse_changer_calibration_line("// T1: HEAD"));
+    // Shaped like a summary line but not readable: still one, with the axis left empty.
+    auto unreadable =
+        toolchanger_addon::parse_changer_calibration_line("// T1: X=1.000000 Y=2.000000");
+    REQUIRE(unreadable.has_value());
+    CHECK(unreadable->kind == Kind::Stored);
+    CHECK_FALSE(unreadable->z_um.has_value());
+    CHECK_FALSE(
+        toolchanger_addon::parse_changer_calibration_line("// Grab attempt for T0: 1 of 5..."));
+    CHECK_FALSE(toolchanger_addon::parse_changer_calibration_line("// [CALIB] garbage"));
+}
+
+TEST_CASE("Z-Mod calibration console lines reach the progress sink",
+          "[toolchanger][zmod][calibration]") {
+    namespace cal = helix::tool_offset_calibration;
+    std::vector<cal::ProgressEvent> heard;
+    cal::set_progress_sink([&heard](const cal::ProgressEvent& e) { heard.push_back(e); });
+
+    // The pre-filter lets progress lines through and nothing else.
+    CHECK(cal::is_progress_line("// [CALIB] T0: ..."));
+    CHECK(cal::is_progress_line("// Calibration complete."));
+    CHECK_FALSE(cal::is_progress_line("// echo: ok"));
+
+    // The completion sentence is untagged, so only a run in progress owns it.
+    CHECK_FALSE(cal::report_progress_line("// Calibration complete."));
+    cal::report_progress_line("// [CALIB] T3: X=0.250000 Y=-0.125000 Z=0.040000");
+    cal::report_progress_line("// [CALIB] T1: Skipped (parameter T1=0)");
+    CHECK(cal::report_progress_line("// Calibration complete."));
+    CHECK_FALSE(cal::report_progress_line("// Calibration complete."));
+    cal::report_progress_line("// echo: ok");
+    cal::set_progress_sink(nullptr);
+
+    REQUIRE(heard.size() == 3);
+    CHECK(heard[0].kind == cal::ProgressEvent::Kind::Measured);
+    CHECK(heard[0].tool == 3);
+    CHECK(heard[0].z_um == 40);
+    CHECK(heard[1].kind == cal::ProgressEvent::Kind::Skipped);
+    CHECK(heard[2].kind == cal::ProgressEvent::Kind::Complete);
+}
+
+TEST_CASE("Z-Mod's Russian completion sentence and garbled coordinates",
+          "[toolchanger][zmod][calibration]") {
+    using Kind = toolchanger_addon::ChangerCalibrationStep::Kind;
+    auto done = toolchanger_addon::parse_changer_calibration_line("// Калибровка завершена.");
+    REQUIRE(done.has_value());
+    CHECK(done->kind == Kind::Complete);
+
+    CHECK_FALSE(toolchanger_addon::parse_changer_calibration_line(
+        "// [CALIB] T0: X=nan Y=0.000000 Z=0.000000"));
+    CHECK_FALSE(toolchanger_addon::parse_changer_calibration_line(
+        "// [CALIB] T0: X=1e30 Y=0.000000 Z=0.000000"));
+}
+
+TEST_CASE("A Z-Mod calibration run that went quiet or ended no longer owns the completion line",
+          "[toolchanger][zmod][calibration]") {
+    namespace cal = helix::tool_offset_calibration;
+    using Clock = std::chrono::steady_clock;
+    cal::set_progress_sink(nullptr);
+    const Clock::time_point start{};
+
+    // Silent past the idle bound: aborted, so the sentence is not a completion.
+    CHECK(cal::report_progress_line("// [CALIB] TS: ...", start));
+    CHECK_FALSE(
+        cal::report_progress_line("// Calibration complete.", start + std::chrono::minutes(16)));
+
+    // A line inside the bound keeps the run alive.
+    CHECK(cal::report_progress_line("// [CALIB] T0: ...", start));
+    CHECK(cal::report_progress_line("// [CALIB] T1: ...", start + std::chrono::minutes(10)));
+    CHECK(cal::report_progress_line("// Calibration complete.", start + std::chrono::minutes(20)));
+
+    // Stopping the backend ends the run.
+    CHECK(cal::report_progress_line("// [CALIB] T0: ...", start));
+    cal::end_progress_run();
+    CHECK_FALSE(cal::report_progress_line("// Calibration complete.", start));
+    // The ended run's Ended event is posted to the main thread; run it here.
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+}
+
+namespace {
+
+/// Every console line of a checked-in Z-Mod transcript, comments and blanks left out.
+std::vector<std::string> zmod_console_fixture(const std::string& name) {
+    std::string dir = __FILE__;
+    const auto pos = dir.rfind("/tests/unit/");
+    dir = pos != std::string::npos ? dir.substr(0, pos) + "/tests/fixtures/" : "tests/fixtures/";
+    std::ifstream file(dir + name);
+    std::vector<std::string> lines;
+    std::string line;
+    while (std::getline(file, line)) {
+        if (!line.empty() && line.front() != '#') {
+            lines.push_back(line);
+        }
+    }
+    return lines;
+}
+
+} // namespace
+
+TEST_CASE("A finished Z-Mod calibration reports every head's offset from the stored summary",
+          "[toolchanger][zmod][calibration]") {
+    namespace cal = helix::tool_offset_calibration;
+    cal::end_progress_run();
+    std::vector<cal::ProgressEvent> results;
+    cal::set_progress_sink([&results](const cal::ProgressEvent& e) {
+        if (e.kind == cal::ProgressEvent::Kind::Results) {
+            results.push_back(e);
+        }
+    });
+    struct QuietAfter {
+        ~QuietAfter() {
+            cal::set_progress_sink(nullptr);
+            cal::end_progress_run();
+        }
+    } quiet_after;
+
+    const auto lines = zmod_console_fixture("c5_zmod_calibrate_extruders_console.txt");
+    REQUIRE(lines.size() > 4);
+    for (const std::string& line : lines) {
+        cal::report_progress_line(line);
+    }
+
+    // One alert's worth, from the last summary line: T2 was left out of the run
+    // and keeps the position extruder.json already held.
+    REQUIRE(results.size() == 1);
+    const auto& offsets = results[0].offsets;
+    REQUIRE(offsets.size() == 4);
+    struct Expected {
+        int tool, x, y, z;
+        bool skipped;
+    };
+    const Expected expected[] = {
+        {0, 0, 0, 0, false},
+        {1, 73, -444, -158, false},
+        {2, 111, -349, -190, true},
+        {3, 243, -445, 1, false},
+    };
+    for (size_t i = 0; i < offsets.size(); ++i) {
+        INFO("head " << i);
+        CHECK(offsets[i].tool == expected[i].tool);
+        CHECK(offsets[i].x_um == expected[i].x);
+        CHECK(offsets[i].y_um == expected[i].y);
+        CHECK(offsets[i].z_um == expected[i].z);
+        CHECK(offsets[i].skipped == expected[i].skipped);
+    }
+}
+
+TEST_CASE("Z-Mod's stored summary counts only right after a completed run",
+          "[toolchanger][zmod][calibration]") {
+    namespace cal = helix::tool_offset_calibration;
+    using Clock = std::chrono::steady_clock;
+    cal::end_progress_run();
+    int results = 0;
+    cal::set_progress_sink([&results](const cal::ProgressEvent& e) {
+        if (e.kind == cal::ProgressEvent::Kind::Results) {
+            ++results;
+        }
+    });
+    struct QuietAfter {
+        ~QuietAfter() {
+            cal::set_progress_sink(nullptr);
+            cal::end_progress_run();
+        }
+    } quiet_after;
+    const Clock::time_point start{};
+    const auto summary = [](Clock::time_point at) {
+        bool all = true;
+        for (int t = 0; t < 4; ++t) {
+            all = cal::report_progress_line(
+                      "// T" + std::to_string(t) + ": X=1.000000 Y=2.000000 Z=3.000000", at) &&
+                  all;
+        }
+        return all;
+    };
+
+    // No run: the lines are someone else's.
+    CHECK(cal::is_progress_line("// T0: X=1.000000 Y=2.000000 Z=3.000000"));
+    CHECK_FALSE(summary(start));
+
+    // Long after the completion sentence: no longer this run's summary.
+    cal::report_progress_line("// [CALIB] T0: ...", start);
+    REQUIRE(cal::report_progress_line("// Calibration complete.", start));
+    CHECK_FALSE(summary(start + std::chrono::minutes(1)));
+
+    // A run that ended before its summary arrived reports nothing.
+    cal::report_progress_line("// [CALIB] T0: ...", start);
+    REQUIRE(cal::report_progress_line("// Calibration complete.", start));
+    cal::end_progress_run();
+    CHECK_FALSE(summary(start));
+    CHECK(results == 0);
+
+    // A garbled line leaves a head out: nothing is shown rather than a partial table.
+    cal::report_progress_line("// [CALIB] T0: ...", start);
+    REQUIRE(cal::report_progress_line("// Calibration complete.", start));
+    cal::report_progress_line("// T0: X=1.000000 Y=2.000000 Z=3.000000", start);
+    cal::report_progress_line("// T1: X=1.000000 Y=2.000000 Z=3.000000", start);
+    CHECK(cal::report_progress_line("// T2: X=nan Y=2.000000 Z=3.000000", start));
+    CHECK_FALSE(cal::report_progress_line("// T3: X=1.000000 Y=2.000000 Z=3.000000", start));
+    CHECK(results == 0);
+
+    // Right after completion it is, once.
+    cal::report_progress_line("// [CALIB] T0: ...", start);
+    REQUIRE(cal::report_progress_line("// Calibration complete.", start));
+    CHECK(summary(start + std::chrono::seconds(1)));
+    CHECK(results == 1);
+    CHECK_FALSE(summary(start + std::chrono::seconds(2)));
+    CHECK(results == 1);
+}
+
+TEST_CASE("Z-Mod's stored summary gives offsets only when every head is there once",
+          "[toolchanger][zmod][calibration]") {
+    using Step = toolchanger_addon::ChangerCalibrationStep;
+    const auto stored = [](int tool, int x, int y, int z) {
+        Step s;
+        s.kind = Step::Kind::Stored;
+        s.tool = tool;
+        s.x_um = x;
+        s.y_um = y;
+        s.z_um = z;
+        return s;
+    };
+    std::vector<Step> lines = {stored(1, 1100, 2200, 300), stored(0, 1000, 2000, 500),
+                               stored(2, 900, 2000, 500), stored(3, 1000, 1500, 450)};
+    const auto offsets = toolchanger_addon::changer_calibration_offsets(lines);
+    REQUIRE(offsets.has_value());
+    REQUIRE(offsets->size() == 4);
+    CHECK((*offsets)[0].tool == 0);
+    CHECK((*offsets)[0].x_um == 0);
+    CHECK((*offsets)[0].reference);
+    CHECK_FALSE((*offsets)[1].reference);
+    CHECK((*offsets)[1].tool == 1);
+    CHECK((*offsets)[1].x_um == 100);
+    CHECK((*offsets)[1].y_um == 200);
+    CHECK((*offsets)[1].z_um == -200);
+    CHECK((*offsets)[3].y_um == -500);
+
+    auto missing = lines;
+    missing.pop_back();
+    CHECK_FALSE(toolchanger_addon::changer_calibration_offsets(missing).has_value());
+    auto twice = lines;
+    twice.push_back(stored(2, 0, 0, 0));
+    CHECK_FALSE(toolchanger_addon::changer_calibration_offsets(twice).has_value());
+}
+
+namespace {
+
+/// Every Results event a sink hears, until it goes out of scope.
+struct ResultsCapture {
+    std::vector<helix::tool_offset_calibration::ProgressEvent> results;
+    ResultsCapture() {
+        namespace cal = helix::tool_offset_calibration;
+        cal::end_progress_run();
+        cal::set_progress_sink([this](const cal::ProgressEvent& e) {
+            if (e.kind == cal::ProgressEvent::Kind::Results) {
+                results.push_back(e);
+            }
+        });
+    }
+    ~ResultsCapture() {
+        namespace cal = helix::tool_offset_calibration;
+        cal::set_progress_sink(nullptr);
+        cal::end_progress_run();
+        // Ending a run posts its Ended event to the main thread; run it here, with
+        // no sink left to hear it, so nothing this case queued outlives it.
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+    }
+    ResultsCapture(const ResultsCapture&) = delete;
+    ResultsCapture& operator=(const ResultsCapture&) = delete;
+};
+
+void report_lines(std::initializer_list<const char*> lines) {
+    for (const char* line : lines) {
+        helix::tool_offset_calibration::report_progress_line(line);
+    }
+}
+
+} // namespace
+
+TEST_CASE("A Z-Mod run seen only in part marks no head as kept from before",
+          "[toolchanger][zmod][calibration]") {
+    namespace cal = helix::tool_offset_calibration;
+    ResultsCapture capture;
+
+    // The connection drops after T0 and T1 report; the run carries on and the
+    // screen sees only its second half.
+    report_lines({"// [CALIB] TS: ...", "// [CALIB] T0: ...",
+                  "// [CALIB] T0: X=14.816852 Y=213.866394 Z=1.751736", "// [CALIB] T1: ...",
+                  "// [CALIB] T1: X=14.890363 Y=213.422256 Z=1.594444"});
+    cal::end_progress_run();
+    report_lines({"// [CALIB] T2: Skipped (parameter T2=0)", "// [CALIB] T3: ...",
+                  "// [CALIB] T3: X=15.059766 Y=213.420853 Z=1.753472", "// Calibration complete.",
+                  "// T0: X=14.816852 Y=213.866394 Z=1.751736",
+                  "// T1: X=14.890363 Y=213.422256 Z=1.594444",
+                  "// T2: X=14.928038 Y=213.516876 Z=1.562153",
+                  "// T3: X=15.059766 Y=213.420853 Z=1.753472"});
+
+    REQUIRE(capture.results.size() == 1);
+    const auto& offsets = capture.results[0].offsets;
+    REQUIRE(offsets.size() == 4);
+    // Only the head the run said it skipped is kept from before; T0 and T1,
+    // whose measurements the screen missed, carry no such mark.
+    CHECK_FALSE(offsets[0].skipped);
+    CHECK_FALSE(offsets[1].skipped);
+    CHECK(offsets[2].skipped);
+    CHECK_FALSE(offsets[3].skipped);
+}
+
+TEST_CASE("A skipped T0 is still the reference, and says it was skipped",
+          "[toolchanger][zmod][calibration]") {
+    ResultsCapture capture;
+    report_lines(
+        {"// [CALIB] TS: ...", "// [CALIB] T0: Skipped (parameter T0=0)",
+         "// [CALIB] T1: X=1.100000 Y=2.000000 Z=3.000000", "// Calibration complete.",
+         "// T0: X=1.000000 Y=2.000000 Z=3.000000", "// T1: X=1.100000 Y=2.000000 Z=3.000000",
+         "// T2: X=1.200000 Y=2.000000 Z=3.000000", "// T3: X=1.300000 Y=2.000000 Z=3.000000"});
+    REQUIRE(capture.results.size() == 1);
+    const auto& offsets = capture.results[0].offsets;
+    REQUIRE(offsets.size() == 4);
+    CHECK(offsets[0].reference);
+    CHECK(offsets[0].skipped);
+    CHECK_FALSE(offsets[1].skipped);
+}
+
+TEST_CASE("A Z-Mod summary with a garbled line is not completed by a later look-alike",
+          "[toolchanger][zmod][calibration]") {
+    ResultsCapture capture;
+    report_lines({"// [CALIB] TS: ...", "// [CALIB] T0: X=1.000000 Y=2.000000 Z=3.000000",
+                  "// Calibration complete.", "// T0: X=1.000000 Y=2.000000 Z=3.000000",
+                  "// T1: X=1.100000 Y=2.000000 Z=3.000000",
+                  "// T2: X=1.200000 Y=2.000000 Z=3.000000", "// T3: X=nan Y=2.000000 Z=3.000000",
+                  "// T3: X=9.000000 Y=9.000000 Z=9.000000"});
+    CHECK(capture.results.empty());
+}
+
+TEST_CASE("A Z-Mod summary out of order, or cut into by another line, shows nothing",
+          "[toolchanger][zmod][calibration]") {
+    ResultsCapture capture;
+    report_lines(
+        {"// [CALIB] TS: ...", "// Calibration complete.",
+         "// T0: X=1.000000 Y=2.000000 Z=3.000000", "// T2: X=1.000000 Y=2.000000 Z=3.000000",
+         "// T1: X=1.000000 Y=2.000000 Z=3.000000", "// T3: X=1.000000 Y=2.000000 Z=3.000000"});
+    CHECK(capture.results.empty());
+
+    report_lines({"// [CALIB] TS: ...", "// Calibration complete.",
+                  "// T0: X=1.000000 Y=2.000000 Z=3.000000",
+                  "// T1: X=1.000000 Y=2.000000 Z=3.000000", "// _T_IN T=1",
+                  "// T2: X=1.000000 Y=2.000000 Z=3.000000",
+                  "// T3: X=1.000000 Y=2.000000 Z=3.000000"});
+    CHECK(capture.results.empty());
+}
+
+TEST_CASE("A Z-Mod calibration line is progress for the run, never a swap marker",
+          "[toolchanger][zmod][calibration]") {
+    namespace cal = helix::tool_offset_calibration;
+    cal::end_progress_run();
+    std::vector<cal::ProgressEvent> heard;
+    cal::set_progress_sink([&heard](const cal::ProgressEvent& e) { heard.push_back(e); });
+    struct QuietAfter {
+        ~QuietAfter() {
+            cal::set_progress_sink(nullptr);
+            cal::end_progress_run();
+        }
+    } quiet_after;
+
+    ToolChangerHelper tc(4);
+    wire_zmod(tc);
+    tc.feed(json{{"zmod_color", {{"active_tool_id", 1}}}});
+    REQUIRE(tc.get_current_tool() == 1);
+    const std::string word_before = ToolChangerTestAccess::last_operation_word(tc);
+    const auto action_before = tc.get_current_action();
+
+    // One line that is both: a calibration step whose narration carries a
+    // swap token. Read as a marker, it opens a pick.
+    ToolChangerTestAccess::feed_zmod_marker(tc, "// [CALIB] T2: Grab attempt for T3 ...");
+
+    REQUIRE(heard.size() == 1);
+    CHECK(heard[0].kind == cal::ProgressEvent::Kind::Started);
+    CHECK(heard[0].tool == 2);
+    // The run is live from that line on, so its completion sentence is a step.
+    CHECK(cal::report_progress_line("// Calibration complete."));
+    // The line says which tool is being measured, not which is on the carriage,
+    // and it opens no pick.
+    CHECK(tc.get_current_tool() == 1);
+    CHECK(ToolChangerTestAccess::last_operation_word(tc) == word_before);
+    CHECK(tc.get_current_action() == action_before);
+
+    // The token alone does latch a pick, so the marker path is live here.
+    ToolChangerTestAccess::feed_zmod_marker(tc, "// Grab attempt for T3");
+    CHECK(ToolChangerTestAccess::last_operation_word(tc) == "picking");
 }

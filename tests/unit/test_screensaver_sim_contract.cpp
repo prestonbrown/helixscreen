@@ -4,13 +4,16 @@
 #if HELIX_ENABLE_SCREENSAVER
 
 #include "../test_helpers/screensaver_sim_kit.h"
+#include "screensaver_analog_clock_sim.h"
 #include "screensaver_aqua_sim.h"
+#include "screensaver_eyes_sim.h"
 #include "screensaver_fireflies_sim.h"
 #include "screensaver_fireworks_sim.h"
 #include "screensaver_flip_clock_sim.h"
 #include "screensaver_highfly_sim.h"
 #include "screensaver_hyperspace_sim.h"
 #include "screensaver_maze_sim.h"
+#include "screensaver_nixie_clock_sim.h"
 #include "screensaver_pipes_sim.h"
 #include "screensaver_starfield_sim.h"
 
@@ -36,9 +39,11 @@ using helix::test::hms;
 using helix::test::kUnevenFrameMs;
 using helix::test::print_reading_for;
 using helix::test::SimRun;
+using helix::ui::AnalogClockSim;
 using helix::ui::AquaSim;
 using helix::ui::ClockMode;
 using helix::ui::ClockReading;
+using helix::ui::EyesSim;
 using helix::ui::FirefliesSim;
 using helix::ui::FireworksSim;
 using helix::ui::FlipClockSim;
@@ -46,6 +51,7 @@ using helix::ui::HighFlySim;
 using helix::ui::HyperspaceSim;
 using helix::ui::MazeArt;
 using helix::ui::MazeSim;
+using helix::ui::NixieClockSim;
 using helix::ui::PipesSim;
 using helix::ui::PixelFormat;
 using helix::ui::StarfieldSim;
@@ -57,6 +63,16 @@ constexpr uint32_t W = 321;
 constexpr uint32_t H = 203;
 
 constexpr PixelFormat kFormats[] = {PixelFormat::XRGB8888, PixelFormat::RGB565};
+
+/// Whether a run at `format` and `level` of `levels` belongs to the contract. A clock run covers
+/// every format at every level, so each sim's pixel path is checked in both. A print run (`mode`
+/// not CLOCK) differs from it in what the scene draws, not in how a pixel is written: it covers
+/// every level in XRGB8888, and RGB565 at the first and last rung, where the print scene is
+/// widest and where it is narrowest.
+bool in_contract(ClockMode mode, PixelFormat format, size_t level, size_t levels) {
+    return mode == ClockMode::CLOCK || format == PixelFormat::XRGB8888 || level == 0 ||
+           level + 1 == levels;
+}
 
 /// Progress of the print a print run reads.
 constexpr int32_t kContractPrintPct = 40;
@@ -123,6 +139,20 @@ template <> void ContractRun<FlipClockSim>::step_with_inputs(uint32_t dt_ms) {
     run.step(dt_ms, helix::ui::clock_face(seconds_of_day(), true));
 }
 
+template <> void ContractRun<NixieClockSim>::init(size_t level) {
+    run.init(level, helix::ui::clock_face(seconds_of_day(), true));
+}
+template <> void ContractRun<NixieClockSim>::step_with_inputs(uint32_t dt_ms) {
+    run.step(dt_ms, helix::ui::clock_face(seconds_of_day(), true));
+}
+
+template <> void ContractRun<AnalogClockSim>::init(size_t level) {
+    run.init(level, helix::ui::AnalogFace{helix::ui::AnalogStyle::CHRONOGRAPH, reading()});
+}
+template <> void ContractRun<AnalogClockSim>::step_with_inputs(uint32_t dt_ms) {
+    run.step(dt_ms, helix::ui::AnalogFace{helix::ui::AnalogStyle::CHRONOGRAPH, reading()});
+}
+
 template <typename Sim> constexpr size_t level_count() {
     return std::size(Sim::kLevels);
 }
@@ -137,6 +167,9 @@ template <typename Sim> void check_dirty_contract(ClockMode mode) {
     size_t changed = 0;
     for (const PixelFormat format : kFormats) {
         for (size_t level = 0; level < level_count<Sim>(); level++) {
+            if (!in_contract(mode, format, level, level_count<Sim>())) {
+                continue;
+            }
             INFO("format " << static_cast<int>(format) << " level " << level);
             ContractRun<Sim> r(7, W, H, format, mode);
             r.init(level);
@@ -187,6 +220,9 @@ template <typename Sim> void check_replays_by_seed(ClockMode mode, bool seed_sho
 template <typename Sim> void check_heap_contract(ClockMode mode) {
     for (const PixelFormat format : kFormats) {
         for (size_t start = 0; start < level_count<Sim>(); start++) {
+            if (!in_contract(mode, format, start, level_count<Sim>())) {
+                continue;
+            }
             INFO("format " << static_cast<int>(format) << " start " << start);
             ContractRun<Sim> r(5, W, H, format, mode);
             r.init(start);
@@ -217,11 +253,12 @@ template <typename Sim> void check_heap_contract(ClockMode mode) {
 
 #define HELIX_EVERY_SIM                                                                            \
     StarfieldSim, PipesSim, FireworksSim, MazeSim, HyperspaceSim, FlipClockSim, FirefliesSim,      \
-        AquaSim, HighFlySim
+        AquaSim, HighFlySim, NixieClockSim, AnalogClockSim, EyesSim
 
 /// The sims whose init() and step() take a ClockReading, run again on a print counting down.
 #define HELIX_EVERY_PRINT_SIM                                                                      \
-    PipesSim, FireworksSim, AquaSim, HighFlySim, StarfieldSim, HyperspaceSim, FirefliesSim
+    PipesSim, FireworksSim, AquaSim, HighFlySim, StarfieldSim, HyperspaceSim, FirefliesSim,        \
+        AnalogClockSim
 
 TEMPLATE_TEST_CASE("a sim's dirty boxes cover what it changes, inside its rows and opaque, at "
                    "every level in both formats",

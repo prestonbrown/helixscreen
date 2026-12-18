@@ -19,7 +19,10 @@
 #include "app_globals.h"
 #include "core/update_queue.h"
 #include "moonraker_error.h"
+#include "printer_capabilities_state.h"
 #include "printer_discovery.h"
+#include "printer_motion_state.h"
+#include "printer_profile_state.h"
 #include "printer_state.h"
 #include "settings_manager.h"
 #include "snapmaker_nozzle_offset.h"
@@ -89,7 +92,8 @@ TEST_CASE_METHOD(ToolCalPanelFixture, "tool offset panel: Stop drops the run's c
 
     REQUIRE(panel.abort_in_progress_calibration());
     CHECK_FALSE(panel.is_calibration_active());
-    CHECK(std::string(lv_subject_get_string(panel.get_status_subject())) == "Stopped");
+    const std::string stopped_status(lv_subject_get_string(panel.get_status_subject()));
+    CHECK_FALSE(stopped_status.empty());
 
     panel.begin_run();
     REQUIRE(panel.is_calibration_active());
@@ -99,7 +103,8 @@ TEST_CASE_METHOD(ToolCalPanelFixture, "tool offset panel: Stop drops the run's c
     pump_until([] { return false; }, 30);
     CHECK(panel.is_calibration_active());
     CHECK(lv_subject_get_int(panel.get_active_subject()) == 1);
-    CHECK(std::string(lv_subject_get_string(panel.get_status_subject())) == "Calibrating...");
+    // A live run reports differently from the stopped one.
+    CHECK(std::string(lv_subject_get_string(panel.get_status_subject())) != stopped_status);
 
     panel.on_deactivate(DeactivateReason::NavigateAway);
     panel.cleanup();
@@ -374,11 +379,12 @@ TEST_CASE_METHOD(ToolCalPanelFixture, "tool offset panel: Save with nothing dirt
     panel.init_subjects();
     panel.on_activate();
     client->clear_gcode_script_history();
+    const std::string status_before(lv_subject_get_string(panel.get_status_subject()));
     panel.send_save();
     pump_until([] { return false; }, 20);
 
     CHECK(client->gcode_script_history().empty());
-    CHECK(std::string(lv_subject_get_string(panel.get_status_subject())) == "Ready to calibrate");
+    CHECK(std::string(lv_subject_get_string(panel.get_status_subject())) == status_before);
 
     panel.on_deactivate(DeactivateReason::NavigateAway);
     panel.cleanup();

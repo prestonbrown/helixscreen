@@ -22,15 +22,17 @@ bool is_utf8_continuation(unsigned char c) {
     return (c & 0xC0) == 0x80;
 }
 
-#ifdef HELIX_DISPLAY_SDL
-/// The OS clipboard needs SDL's video subsystem; tests and the headless
-/// paths never start it, and then the in-app string is the whole clipboard.
-bool os_clipboard_available() {
-    return SDL_WasInit(SDL_INIT_VIDEO) != 0;
-}
-#endif
-
 } // namespace
+
+// The OS clipboard needs SDL's video subsystem; tests and the headless paths
+// never start it, and then the in-app string is the whole clipboard.
+bool os_clipboard_available() {
+#ifdef HELIX_DISPLAY_SDL
+    return SDL_WasInit(SDL_INIT_VIDEO) != 0;
+#else
+    return false;
+#endif
+}
 
 std::string clip_to_limit(std::string_view text, std::size_t max_bytes) {
     if (text.size() <= max_bytes) {

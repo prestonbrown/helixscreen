@@ -143,6 +143,8 @@
       "image": "flashforge-adventurer-5m.png",
       "preset": "ad5m",
       "print_start_profile": "ad5m",
+      "z_offset_calibration_strategy": "probe_calibrate",
+      "_z_offset_comment": "Z homes on a Z-max switch (position_endstop 220), but the bed mesh has no zero reference, so the nozzle probe sets Z0: a position_endstop change is cancelled by the next BED_MESH_CALIBRATE, while the probe z_offset survives it. ZMOD and Forge-X still own the offset through their SET_GCODE_OFFSET stores.",
       "heuristics": [
         {
           "type": "macro_exclude",
@@ -181,7 +183,7 @@
         },
         {
           "type": "sensor_match",
-          "field": "sensors",
+          "field": "printer_objects",
           "pattern": "weightValue",
           "confidence": 80,
           "reason": "Spool weight sensor (stock firmware name)"
@@ -298,7 +300,7 @@
         },
         {
           "type": "sensor_match",
-          "field": "sensors",
+          "field": "printer_objects",
           "pattern": "weightValue",
           "confidence": 80,
           "reason": "Spool weight sensor (stock firmware name)"
@@ -363,6 +365,8 @@
       "image": "flashforge-adventurer-5m-pro.png",
       "preset": "ad5m_pro",
       "print_start_profile": "ad5m",
+      "z_offset_calibration_strategy": "probe_calibrate",
+      "_z_offset_comment": "Z homes on a Z-max switch (position_endstop 220), but the bed mesh has no zero reference, so the nozzle probe sets Z0: a position_endstop change is cancelled by the next BED_MESH_CALIBRATE, while the probe z_offset survives it. ZMOD and Forge-X still own the offset through their SET_GCODE_OFFSET stores.",
       "heuristics": [
         {
           "type": "macro_exclude",
@@ -408,7 +412,7 @@
         },
         {
           "type": "sensor_match",
-          "field": "sensors",
+          "field": "printer_objects",
           "pattern": "weightValue",
           "confidence": 80,
           "reason": "Spool weight sensor (stock firmware name)"
@@ -547,7 +551,7 @@
         },
         {
           "type": "sensor_match",
-          "field": "sensors",
+          "field": "printer_objects",
           "pattern": "weightValue",
           "confidence": 80,
           "reason": "Spool weight sensor (stock firmware name)"
@@ -681,7 +685,7 @@
         },
         {
           "type": "sensor_match",
-          "field": "sensors",
+          "field": "printer_objects",
           "pattern": "weightValue",
           "confidence": 80,
           "reason": "Spool weight sensor (FlashForge signature)"
@@ -696,8 +700,8 @@
         },
         {
           "type": "sensor_match",
-          "field": "sensors",
-          "pattern": "weight",
+          "field": "printer_objects",
+          "pattern": "temperature_sensor weight",
           "confidence": 70,
           "reason": "Weight sensor detected (FlashForge-like)"
         },
@@ -803,13 +807,6 @@
           "pattern": "zmod_ifs",
           "confidence": 0,
           "reason": "Exclude AD5X Z-Mod IFS (object form of the SET_EXTRUDER_SLOT macro exclude)"
-        },
-        {
-          "type": "object_exclude",
-          "field": "printer_objects",
-          "pattern": "heater_generic chamber_heater",
-          "confidence": 0,
-          "reason": "The chamber heater is the Pro's hardware; a machine carrying one is a Creator 5 Pro, not a Creator 5"
         }
       ]
     },
@@ -891,7 +888,23 @@
           "field": "printer_objects",
           "pattern": "heater_generic chamber_heater",
           "confidence": 0,
-          "reason": "The chamber heater is the only hardware that separates a Creator 5 Pro from a Creator 5; a machine reporting none is a Creator 5, and the name itself is shared with other enclosed printers so it never scores on its own"
+          "reason": "Every Creator 5 Pro config declares the chamber heater, so a machine reporting none is a Creator 5"
+        },
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "heater_generic chamber_heater",
+          "confidence": 5,
+          "corroborating": true,
+          "separator": true,
+          "reason": "Without a model codename the chamber heater leans to the Pro: OpenCreator declares it only in its Pro config. Rooted non-Pros publish it too (#1881), so it only separates, never identifies"
+        },
+        {
+          "type": "os_codename_exclude",
+          "field": "os_codename",
+          "pattern": "^Creator5 ",
+          "confidence": 0,
+          "reason": "Z-Mod's distribution codename carries the stock firmware's MACHINE= model; 'Creator5 <version>' is the non-Pro, which can publish the chamber heater too (#1881)"
         }
       ]
     },
@@ -1286,6 +1299,13 @@
       "enclosed": true,
       "name": "Creality K1",
       "manufacturer": "Creality",
+      "heater_power": {
+        "extruder": {
+          "watts": 60,
+          "source": "https://ca.robotshop.com/products/3d-printing-canada-usa-creality-official-k1c-ceramic-heating-block-hotend-kit",
+          "confidence": "medium"
+        }
+      },
       "toolhead_style": "creality_k1",
       "image": "creality-k1.png",
       "probe_type": "prtouch_v2",
@@ -1424,6 +1444,13 @@
       "enclosed": true,
       "name": "Creality K1 (with CFS)",
       "manufacturer": "Creality",
+      "heater_power": {
+        "extruder": {
+          "watts": 60,
+          "source": "https://ca.robotshop.com/products/3d-printing-canada-usa-creality-official-k1c-ceramic-heating-block-hotend-kit",
+          "confidence": "medium"
+        }
+      },
       "toolhead_style": "creality_k1",
       "image": "creality-k1.png",
       "probe_type": "prtouch_v2",
@@ -1573,6 +1600,13 @@
       "enclosed": true,
       "name": "Creality K1 Max",
       "manufacturer": "Creality",
+      "heater_power": {
+        "extruder": {
+          "watts": 60,
+          "source": "https://www.3djake.com/creality-3d-printers-spare-parts/ceramic-hotend?sai=34145",
+          "confidence": "medium"
+        }
+      },
       "toolhead_style": "creality_k1",
       "image": "creality-k1-max.png",
       "probe_type": "prtouch_v2",
@@ -1681,6 +1715,13 @@
       "enclosed": true,
       "name": "Creality K1 Max (with CFS)",
       "manufacturer": "Creality",
+      "heater_power": {
+        "extruder": {
+          "watts": 60,
+          "source": "https://www.3djake.com/creality-3d-printers-spare-parts/ceramic-hotend?sai=34145",
+          "confidence": "medium"
+        }
+      },
       "toolhead_style": "creality_k1",
       "image": "creality-k1-max.png",
       "probe_type": "prtouch_v2",
@@ -1802,6 +1843,13 @@
       "enclosed": true,
       "name": "Creality K2 Plus",
       "manufacturer": "Creality",
+      "heater_power": {
+        "extruder": {
+          "watts": 100,
+          "source": "https://www.creality.com/products/k2-series-3d-printer",
+          "confidence": "high"
+        }
+      },
       "toolhead_style": "creality_k2",
       "image": "creality-k2-plus.png",
       "image_variants": [
@@ -1864,7 +1912,7 @@
           "field": "printer_objects",
           "pattern": "^extended_zone_transform$",
           "confidence": 0,
-          "reason": "Exclude Jacobean's K2 Plus firmware (separate entry), a replacement for Creality's firmware"
+          "reason": "Exclude Jacobean's K2 firmware (separate entry), a replacement for Creality's firmware"
         },
         {
           "type": "kinematics_match",
@@ -1972,6 +2020,13 @@
       "enclosed": true,
       "name": "Creality K2 Plus (k2-improvements)",
       "manufacturer": "Creality",
+      "heater_power": {
+        "extruder": {
+          "watts": 100,
+          "source": "https://www.creality.com/products/k2-series-3d-printer",
+          "confidence": "high"
+        }
+      },
       "toolhead_style": "creality_k2",
       "image": "creality-k2-plus.png",
       "image_variants": [
@@ -2153,10 +2208,23 @@
       "id": "creality_k2_plus_jacobean",
       "variant_of": "creality_k2_plus",
       "variant_label": "Jacobean firmware",
-      "_comment": "Jacobean's K2 Plus firmware (github.com/Jacob10383/k2-plus-custom-firmware): a replacement Linux system running Jacob10383's Kalico fork with its own CFS, motor, probe and power-loss modules, not a mod of Creality's firmware. Its configs ship in that Kalico fork's config/k2. No preset: its fans (fan, heater_fan heatbreak_fan, fan_generic aux_fans, temperature_fan chamber_exhaust_fans), its missing chamber_temp sensor, load_ai and filament_rack, and its BOX_LOAD/BOX_UNLOAD macros all differ from the stock k2 preset. No probe_type: its probe is Cartographer or its own prtouch module, never prtouch_v3, and both type themselves from their objects. No pre_print_options: it has no PRINT_PREPARED or LOAD_AI_RUN",
+      "_comment": "Jacobean's K2 Plus firmware (github.com/Jacob10383/k2-plus-custom-firmware): a replacement Linux system running Jacob10383's Kalico fork with its own CFS, motor, probe and power-loss modules, not a mod of Creality's firmware. Its configs ship in that Kalico fork's config/k2. No preset: its fans (fan, heater_fan heatbreak_fan, fan_generic aux_fans, temperature_fan chamber_exhaust_fans), its missing chamber_temp sensor, load_ai and filament_rack, and its BOX_LOAD/BOX_UNLOAD macros all differ from the stock k2 preset. No probe_type: its probe is Cartographer or its own prtouch module, never prtouch_v3, and both type themselves from their objects. No pre_print_options: it has no PRINT_PREPARED or LOAD_AI_RUN. No hostname heuristic: one rootfs serves the K2 Plus and the K2 Pro and names every host K2Plus, so the hostname names no model; the travel window and creality_k2_pro_jacobean's are all that separate the two (#2148)",
       "enclosed": true,
+      "_build_volume_comment": "Nominal build volume for the display. The firmware declares no product_param bed, so stepper travel (bed plus overtravel) is all the app can measure; detection heuristics keep reading the travel.",
+      "build_volume": {
+        "x": 350,
+        "y": 350,
+        "z": 350
+      },
       "name": "Creality K2 Plus (Jacobean firmware)",
       "manufacturer": "Creality",
+      "heater_power": {
+        "extruder": {
+          "watts": 100,
+          "source": "https://www.creality.com/products/k2-series-3d-printer",
+          "confidence": "high"
+        }
+      },
       "toolhead_style": "creality_k2",
       "image": "creality-k2-plus.png",
       "image_variants": [
@@ -2168,6 +2236,20 @@
         }
       ],
       "print_start_profile": "k2_jacobean",
+      "_calibration_comment": "calibration.steps: how much each calibration step matters on this printer (required, recommended, optional, on_request), keyed by the step ids in include/calibration_catalog.h. A step the printer lacks never shows, whatever its tier; a step not named here keeps its default tier.",
+      "calibration": {
+        "steps": {
+          "cutter": "required",
+          "heaters": "required",
+          "bed_mesh": "required",
+          "z_offset": "recommended",
+          "belt_tension": "recommended",
+          "input_shaper": "recommended",
+          "pressure_advance": "optional"
+        }
+      },
+      "_error_heaters_comment": "The firmware's on_error_gcode turns the heaters off itself when a print errors.",
+      "firmware_owns_error_heaters": true,
       "plr": {
         "tier": 0,
         "backend": "vendor",
@@ -2234,11 +2316,15 @@
           "reason": "Active chamber heater"
         },
         {
-          "type": "hostname_match",
-          "field": "hostname",
-          "pattern": "k2plus",
-          "confidence": 90,
-          "reason": "The firmware's rootfs ships hostname K2Plus"
+          "type": "build_volume_range",
+          "field": "bed_mesh",
+          "min_x": 345,
+          "max_x": 365,
+          "min_y": 345,
+          "max_y": 365,
+          "confidence": 55,
+          "reason": "Stepper travel ~357mm (K2 Plus); separates this entry from its K2 Pro sibling (#2148). Measures travel, not a declared bed: the firmware declares no product_param bed. Its K2 Plus config travels -4 to 352.5 in X and -6.2 to 352 in Y, as two real units report; a Cartographer spacer moves Y's minimum to -0.4",
+          "separator": true
         }
       ]
     },
@@ -2309,7 +2395,7 @@
           "field": "printer_objects",
           "pattern": "^extended_zone_transform$",
           "confidence": 0,
-          "reason": "Exclude Jacobean's K2 Plus firmware (separate entry), a replacement for Creality's firmware"
+          "reason": "Exclude Jacobean's K2 firmware (separate entry), a replacement for Creality's firmware"
         },
         {
           "type": "kinematics_match",
@@ -2595,10 +2681,122 @@
       ]
     },
     {
+      "id": "creality_k2_pro_jacobean",
+      "variant_of": "creality_k2_pro",
+      "variant_label": "Jacobean firmware",
+      "_comment": "Jacobean's firmware on a K2 Pro (github.com/Jacob10383/k2-plus-custom-firmware; configs in Jacob10383's Kalico fork, config/k2-pro). The same replacement system as creality_k2_plus_jacobean, with the same heuristics apart from its stepper travel window, which is what tells the two apart (#2148). No preset, probe_type, pre_print_options or hostname heuristic, for the reasons creality_k2_plus_jacobean gives",
+      "enclosed": true,
+      "_build_volume_comment": "Nominal build volume for the display. The firmware declares no product_param bed, so stepper travel (bed plus overtravel) is all the app can measure; detection heuristics keep reading the travel.",
+      "build_volume": {
+        "x": 300,
+        "y": 300,
+        "z": 300
+      },
+      "name": "Creality K2 Pro (Jacobean firmware)",
+      "manufacturer": "Creality",
+      "toolhead_style": "creality_k2",
+      "image": "creality-k2-pro.png",
+      "image_variants": [
+        {
+          "when": {
+            "filament_system": "cfs"
+          },
+          "image": "creality-k2-pro-cfs.png"
+        }
+      ],
+      "print_start_profile": "k2_jacobean",
+      "_error_heaters_comment": "The firmware's on_error_gcode turns the heaters off itself when a print errors.",
+      "firmware_owns_error_heaters": true,
+      "plr": {
+        "tier": 0,
+        "backend": "vendor",
+        "reason": "firmware_recovery",
+        "note": "The firmware runs its own power-loss recovery, which the app drives; the plugin saves and offers nothing."
+      },
+      "heuristics": [
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "^extended_zone_transform$",
+          "confidence": 99,
+          "reason": "[extended_zone_transform] is the firmware's own extra (its box.cfg) routing moves into the K2's rear purge zone; neither Creality's firmware nor k2-improvements has it - definitive"
+        },
+        {
+          "type": "object_required",
+          "field": "printer_objects",
+          "pattern": "^extended_zone_transform$",
+          "confidence": 0,
+          "reason": "A K2 Pro without it runs Creality's firmware, stock or modded, and belongs to those entries"
+        },
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "^power_loss_recovery$",
+          "confidence": 80,
+          "reason": "The firmware's own power-loss recovery module (printer.cfg)"
+        },
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "^danger_options$",
+          "confidence": 50,
+          "reason": "[danger_options] is Kalico's own section, which the firmware's printer.cfg sets. Every Kalico install can carry it, so it supports the identification and never makes one",
+          "corroborating": true
+        },
+        {
+          "type": "kinematics_match",
+          "field": "kinematics",
+          "pattern": "corexy",
+          "confidence": 40,
+          "reason": "CoreXY kinematics"
+        },
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "^box$",
+          "confidence": 45,
+          "reason": "The firmware's own CFS module keeps Creality's box object name",
+          "corroborating": true
+        },
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "motor_control",
+          "confidence": 75,
+          "reason": "The firmware's own closed-loop motor module keeps Creality's motor_control object name"
+        },
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "heater_generic chamber_heater",
+          "confidence": 70,
+          "reason": "Active chamber heater"
+        },
+        {
+          "type": "build_volume_range",
+          "field": "bed_mesh",
+          "min_x": 295,
+          "max_x": 315,
+          "min_y": 295,
+          "max_y": 315,
+          "confidence": 55,
+          "reason": "Stepper travel ~307mm (K2 Pro); separates this entry from its K2 Plus sibling (#2148). Measures travel, not a declared bed: the firmware declares no product_param bed. Its K2 Pro config travels -4 to 302 in X and -6.5 to 302 in Y; no real unit has been captured",
+          "separator": true
+        }
+      ]
+    },
+    {
       "id": "creality_k2",
       "enclosed": true,
       "name": "Creality K2",
       "manufacturer": "Creality",
+      "heater_power": {
+        "extruder": {
+          "watts": 70,
+          "source": "https://www.creality.com/products/k2-series-3d-printer",
+          "confidence": "medium"
+        }
+      },
       "toolhead_style": "creality_k2",
       "image": "creality-k2.png",
       "_image_comment": "creality-k2.png is a byte copy of creality-k2-plus.png until a photo of the base K2 exists. It keeps its own filename because detection tells machines apart by image: a shared file would make the base K2 and the K2 Plus one machine to the tie rules",
@@ -2665,7 +2863,7 @@
           "field": "printer_objects",
           "pattern": "^extended_zone_transform$",
           "confidence": 0,
-          "reason": "Exclude Jacobean's K2 Plus firmware (separate entry), a replacement for Creality's firmware"
+          "reason": "Exclude Jacobean's K2 firmware (separate entry), a replacement for Creality's firmware"
         },
         {
           "type": "kinematics_match",
@@ -2757,6 +2955,13 @@
       "enclosed": true,
       "name": "Creality K1C",
       "manufacturer": "Creality",
+      "heater_power": {
+        "extruder": {
+          "watts": 60,
+          "source": "https://ca.robotshop.com/products/3d-printing-canada-usa-creality-official-k1c-ceramic-heating-block-hotend-kit",
+          "confidence": "medium"
+        }
+      },
       "toolhead_style": "creality_k1",
       "image": "creality-k1c.png",
       "probe_type": "prtouch_v2",
@@ -2846,6 +3051,13 @@
       "enclosed": true,
       "name": "Creality K1C (with CFS)",
       "manufacturer": "Creality",
+      "heater_power": {
+        "extruder": {
+          "watts": 60,
+          "source": "https://ca.robotshop.com/products/3d-printing-canada-usa-creality-official-k1c-ceramic-heating-block-hotend-kit",
+          "confidence": "medium"
+        }
+      },
       "toolhead_style": "creality_k1",
       "image": "creality-k1c.png",
       "probe_type": "prtouch_v2",
@@ -2945,6 +3157,13 @@
       "id": "creality_k1_se",
       "name": "Creality K1 SE",
       "manufacturer": "Creality",
+      "heater_power": {
+        "extruder": {
+          "watts": 60,
+          "source": "https://www.3djake.com/creality-3d-printers-spare-parts/ceramic-hotend?sai=34145",
+          "confidence": "medium"
+        }
+      },
       "toolhead_style": "creality_k1",
       "image": "creality-k1-se.png",
       "probe_type": "prtouch_v2",
@@ -3025,6 +3244,13 @@
       "id": "creality_hi",
       "name": "Creality Hi",
       "manufacturer": "Creality",
+      "heater_power": {
+        "extruder": {
+          "watts": 50,
+          "source": "https://www.3djake.com/creality-3d-printers-spare-parts/ceramic-hotend?sai=34145",
+          "confidence": "medium"
+        }
+      },
       "toolhead_style": "creality_k1",
       "image": "creality-hi.png",
       "probe_type": "prtouch_v3",
@@ -3100,6 +3326,13 @@
       "toolhead_style": "ender3",
       "name": "Creality Ender-3 V3",
       "manufacturer": "Creality",
+      "heater_power": {
+        "extruder": {
+          "watts": 60,
+          "source": "https://www.3djake.com/creality/ender-3-v3",
+          "confidence": "medium"
+        }
+      },
       "image": "creality-ender-3.png",
       "display": {
         "resolution": "800x480",
@@ -3173,7 +3406,19 @@
       "id": "creality_ender_3_v3_ke",
       "toolhead_style": "ender3",
       "name": "Creality Ender-3 V3 KE",
+      "aliases": [
+        "Ender 3 V3 KE",
+        "Ender-3 V3 KE",
+        "creality_ender_3_v3_ke"
+      ],
       "manufacturer": "Creality",
+      "heater_power": {
+        "extruder": {
+          "watts": 60,
+          "source": "https://www.creality.com/br/products/creality-ender-3-v3-ke",
+          "confidence": "high"
+        }
+      },
       "image": "creality-ender-3-v3-ke.png",
       "display": {
         "resolution": "480x272",
@@ -3219,6 +3464,13 @@
         {
           "type": "hostname_match",
           "field": "hostname",
+          "pattern": "ender-3-v3-ke",
+          "confidence": 95,
+          "reason": "Hostname contains 'ender-3-v3-ke'"
+        },
+        {
+          "type": "hostname_match",
+          "field": "hostname",
           "pattern": "ender3-v3-ke",
           "confidence": 95,
           "reason": "Hostname contains 'ender3-v3-ke'"
@@ -3229,13 +3481,6 @@
           "pattern": "ender_3_v3_ke",
           "confidence": 95,
           "reason": "Hostname contains 'ender_3_v3_ke'"
-        },
-        {
-          "type": "hostname_match",
-          "field": "hostname",
-          "pattern": "ender-3-v3-ke",
-          "confidence": 95,
-          "reason": "Hostname contains 'ender-3-v3-ke'"
         },
         {
           "type": "hostname_match",
@@ -3267,6 +3512,13 @@
       "toolhead_style": "ender3",
       "name": "Creality Ender-3 S1",
       "manufacturer": "Creality",
+      "heater_power": {
+        "extruder": {
+          "watts": 40,
+          "source": "https://ca.robotshop.com/products/3d-printing-canada-usa-creality-ender-3-s1-hotend-heater-cartridge-40w-24v",
+          "confidence": "medium"
+        }
+      },
       "image": "creality-ender-3.png",
       "heuristics": [
         {
@@ -3311,6 +3563,13 @@
       "toolhead_style": "ender3",
       "name": "Creality Ender 3",
       "manufacturer": "Creality",
+      "heater_power": {
+        "extruder": {
+          "watts": 40,
+          "source": "https://www.3djake.com/creality-3d-printers-spare-parts/cartridge-heater-kit",
+          "confidence": "medium"
+        }
+      },
       "image": "creality-ender-3.png",
       "heuristics": [
         {
@@ -3396,6 +3655,13 @@
       "toolhead_style": "ender3",
       "name": "Creality Ender 5",
       "manufacturer": "Creality",
+      "heater_power": {
+        "extruder": {
+          "watts": 40,
+          "source": "https://www.3djake.com/creality-3d-printers-spare-parts/cartridge-heater-kit",
+          "confidence": "medium"
+        }
+      },
       "image": "creality-ender-5.png",
       "heuristics": [
         {
@@ -3450,6 +3716,13 @@
       "toolhead_style": "ender3",
       "name": "Creality Ender 5 Max",
       "manufacturer": "Creality",
+      "heater_power": {
+        "extruder": {
+          "watts": 70,
+          "source": "https://www.3djake.com/creality-3d-printers-spare-parts/ceramic-hotend?sai=34145",
+          "confidence": "medium"
+        }
+      },
       "image": "creality-ender-5-max.png",
       "heuristics": [
         {
@@ -3565,8 +3838,17 @@
       "enclosed": true,
       "name": "Elegoo Centauri Carbon",
       "manufacturer": "Elegoo",
+      "heater_power": {
+        "extruder": {
+          "watts": 60,
+          "source": "https://github.com/OpenCentauri/OpenCentauri/blob/main/docs/hardware/CC1/toolhead.md",
+          "confidence": "high"
+        }
+      },
       "image": "elegoo-centauri-carbon.png",
       "preset": "cc1",
+      "z_offset_calibration_strategy": "endstop",
+      "_z_offset_comment": "COSMOS homes Z on the PG8 switch with a zero-referenced mesh, and its own CALIBRATE_Z_OFFSET saves with Z_OFFSET_APPLY_ENDSTOP. With nozzle_z_homing on, the load cell sets Z0 instead and Z_OFFSET_APPLY_ENDSTOP refuses.",
       "_calibration_comment": "COSMOS's BED_MESH_CALIBRATE is a macro that heats the bed to BED_TEMP, homes, cleans the nozzle, tares the load cell, probes, then measures the Z offset. It needs nothing sent ahead of it (bed_mesh_self_prepares); its M190/M109 wait for a hot bed to cool, so BED_TEMP never asks for less than a bed above 60C already has, even when a lower target is set. {profile_arg} stores the mesh under the chosen name as it completes; the Z-offset step clears the active mesh right after, so it cannot be saved from there.",
       "_screws_tilt_comment": "COSMOS replaces SCREWS_TILT_CALCULATE with a macro (rename_existing: SCREWS_TILT_CALCULATE_BASE) that tares the load cell, runs Klipper's calculation, parks, then opens a Manual Leveling prompt measuring every screw against a fixed bed height (z_bed_level + position_endstop - 4) rather than against a base screw. The shipped sequence is that macro without its prompt, so the Bed Screws panel shows Klipper's base-relative turns. Firmware without the wrapper runs the stock command, and the cosmos_load_cell_tare rule tares ahead of it.",
       "calibration": {
@@ -3611,6 +3893,19 @@
           "max_y": 275,
           "confidence": 50,
           "reason": "256×270 build volume"
+        },
+        {
+          "type": "object_exclude",
+          "field": "printer_objects",
+          "pattern": "^gcode_macro M6211$",
+          "reason": "COSMOS centauri-carbon-2 macros.cfg guard macro: a Centauri Carbon 2"
+        },
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "^AFC_canvas ",
+          "confidence": 85,
+          "reason": "Elegoo CANVAS unit (COSMOS AFC), fitted to the Centauri Carbon range"
         },
         {
           "type": "object_exists",
@@ -3677,20 +3972,88 @@
       "enclosed": true,
       "name": "Elegoo Centauri Carbon 2",
       "manufacturer": "Elegoo",
+      "heater_power": {
+        "extruder": {
+          "watts": 60,
+          "source": "https://github.com/OpenCentauri/OpenCentauri/blob/main/docs/hardware/CC2/toolhead.md",
+          "confidence": "high"
+        }
+      },
       "image": "elegoo-centauri-carbon-2.png",
-      "_heuristics_comment": "No Klipper capture of a CC2 exists yet, so only a hostname that spells the model out identifies one. The COSMOS macros are what a Klipper Centauri Carbon reports, so a machine carrying them stays on the elegoo_centauri_carbon entry whatever its hostname says.",
+      "_heuristics_comment": "No Klipper capture of a CC2 exists yet; these heuristics are read from COSMOS's own config (OpenCentauri/cosmos meta-opencentauri/recipes-apps/klipper/files/centauri-carbon-2/machine.cfg and macros.cfg, against centauri-carbon-1/). The COSMOS macros (_COSMOS_SETTINGS, ELEGOO_PURGE) ship on both models, so they only say Centauri Carbon. What separates them: the CC2's macros.cfg defines M6211 and G180, and its machine.cfg [canvas_filament_sensor] (removed again when CANVAS is enabled); the CC1's machine.cfg defines [led hotend], which the CC2 has none of. COSMOS sets no model in the hostname: the real CC1 capture reports the image default, cosmos, so the hostname rows below only catch a user-named machine. The open-frame Centauri 2 runs the same image with enclosed=False, reports the same objects and identifies as this entry: only the enclosed model's enclosed.cfg objects (servo case_servo, fan_generic aux_fan / case_fan, led case, temperature_sensor chamber) tell them apart, by their absence, which no exclude can express.",
       "heuristics": [
         {
-          "type": "object_exclude",
-          "field": "printer_objects",
-          "pattern": "gcode_macro _COSMOS_SETTINGS",
-          "reason": "COSMOS macro: an original Centauri Carbon"
+          "type": "kinematics_exclude",
+          "field": "kinematics",
+          "pattern": "cartesian",
+          "reason": "Centauri Carbon 2 is CoreXY; the Elegoo cartesians are not it"
         },
         {
           "type": "object_exclude",
           "field": "printer_objects",
-          "pattern": "gcode_macro ELEGOO_PURGE",
-          "reason": "COSMOS kamp.cfg macro: an original Centauri Carbon"
+          "pattern": "^led hotend$",
+          "reason": "COSMOS centauri-carbon-1 machine.cfg's hotend LED: an original Centauri Carbon"
+        },
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "^gcode_macro M6211$",
+          "confidence": 95,
+          "reason": "COSMOS centauri-carbon-2 macros.cfg guard macro M6211"
+        },
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "^gcode_macro G180$",
+          "confidence": 90,
+          "reason": "COSMOS centauri-carbon-2 macros.cfg guard macro G180"
+        },
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "^canvas_filament_sensor$",
+          "confidence": 90,
+          "reason": "COSMOS centauri-carbon-2 machine.cfg filament sensor (absent with CANVAS enabled)"
+        },
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "^AFC_canvas ",
+          "confidence": 85,
+          "reason": "Elegoo CANVAS unit (COSMOS AFC), fitted to the Centauri Carbon range"
+        },
+        {
+          "type": "macro_match",
+          "field": "macros",
+          "pattern": "_COSMOS_SETTINGS",
+          "confidence": 85,
+          "reason": "COSMOS firmware settings macro (OpenCentauri)"
+        },
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "load_cell_probe",
+          "confidence": 70,
+          "corroborating": true,
+          "reason": "Strain-gauge load cell probe"
+        },
+        {
+          "type": "kinematics_match",
+          "field": "kinematics",
+          "pattern": "corexy",
+          "confidence": 40,
+          "corroborating": true,
+          "reason": "CoreXY kinematics"
+        },
+        {
+          "type": "build_volume_range",
+          "field": "bed_mesh",
+          "min_x": 250,
+          "max_x": 260,
+          "min_y": 260,
+          "max_y": 275,
+          "confidence": 50,
+          "reason": "256.5×270 build volume"
         },
         {
           "type": "hostname_match",
@@ -3978,6 +4341,13 @@
       "id": "prusa_mk4",
       "name": "Prusa MK4",
       "manufacturer": "Prusa Research",
+      "heater_power": {
+        "extruder": {
+          "watts": 40,
+          "source": "https://www.prusa3d.com/product/mk4-heater-40-w-120-mm",
+          "confidence": "high"
+        }
+      },
       "image": "prusa-mk4.png",
       "heuristics": [
         {
@@ -4103,6 +4473,7 @@
     },
     {
       "id": "qidi_x_max_3",
+      "toolhead_style": "qidi_x3",
       "enclosed": true,
       "name": "Qidi X-Max 3",
       "manufacturer": "Qidi",
@@ -4208,6 +4579,13 @@
       "enclosed": true,
       "name": "Qidi Plus 4",
       "manufacturer": "Qidi",
+      "heater_power": {
+        "extruder": {
+          "watts": 80,
+          "source": "https://www.igorslab.de/qidi-tech-plus4-3d-printer-test/7/",
+          "confidence": "medium"
+        }
+      },
       "image": "qidi-plus-4.png",
       "print_start_profile": "qidi",
       "ams_type": "qidi_box",
@@ -4263,6 +4641,13 @@
           "reason": "Hostname contains 'plus-4'"
         },
         {
+          "type": "object_exclude",
+          "field": "printer_objects",
+          "pattern": "probe_air",
+          "confidence": 0,
+          "reason": "Exclude the newer QIDI generation (Q2, Max 4, Plus 5): their probe_air probe; the Plus 4 probes with qdprobe and smart_effector"
+        },
+        {
           "type": "mcu_match",
           "field": "mcu",
           "pattern": "STM32F402",
@@ -4311,9 +4696,17 @@
     },
     {
       "id": "qidi_x_plus_3",
+      "toolhead_style": "qidi_x3",
       "enclosed": true,
       "name": "Qidi X-Plus 3",
       "manufacturer": "Qidi",
+      "heater_power": {
+        "extruder": {
+          "watts": 60,
+          "source": "https://qidi3d.com/en-br/pages/x-plus3-learn-more",
+          "confidence": "medium"
+        }
+      },
       "image": "qidi-x-plus-3.png",
       "print_start_profile": "qidi",
       "notes": "Stock display is a TJC HMI on serial bus. Not supported without screen replacement (HDMI/DSI touchscreen required).",
@@ -4497,6 +4890,7 @@
     },
     {
       "id": "qidi_x_smart_3",
+      "toolhead_style": "qidi_x3",
       "enclosed": true,
       "name": "Qidi X-Smart 3",
       "manufacturer": "Qidi",
@@ -4753,6 +5147,13 @@
           "reason": "Hostname contains 'q2'"
         },
         {
+          "type": "object_exclude",
+          "field": "printer_objects",
+          "pattern": "smart_effector",
+          "confidence": 0,
+          "reason": "Exclude the older QIDI generation (Plus 4, Q1 Pro): their smart_effector probe; the Q2 probes with probe_air"
+        },
+        {
           "type": "macro_match",
           "field": "macros",
           "pattern": "M141",
@@ -4799,9 +5200,10 @@
       "image": "qidi-plus-5.png",
       "enclosed": true,
       "preset": "qidi_plus5",
+      "toolhead_style": "qidi",
       "print_start_profile": "qidi",
       "ams_type": "qidi_box",
-      "notes": "New-generation QIDI board (RK3308 host, STM32F407 main MCU) with a 480x800 Linux framebuffer display, so HelixScreen runs on-device. Same generation as the Q2 and Max 4. Compatible with the QIDI Box filament changer (4-slot hub-style, chainable to 16). The panel is a portrait 480x800 mounted sideways; HelixScreen's rotation is set by the preset.",
+      "notes": "RK3308 host with an STM32F407 main MCU. The 480x800 Linux framebuffer display lets HelixScreen run on the printer itself. Same hardware generation as the Q2 and Max 4. Compatible with the QIDI Box filament changer (4-slot, chainable to 16). The panel is portrait, mounted sideways; the preset sets the rotation.",
       "plr": {
         "tier": 0,
         "backend": "vendor",
@@ -4813,7 +5215,7 @@
           "type": "kinematics_exclude",
           "field": "kinematics",
           "pattern": "cartesian",
-          "reason": "Qidi Plus 5 is corexy; a cartesian printer is never a Qidi (telemetry: 100% of Qidi report corexy)"
+          "reason": "A cartesian printer is never a Qidi (telemetry: 100% of Qidi report corexy)"
         },
         {
           "type": "kinematics_match",
@@ -4826,7 +5228,7 @@
           "type": "sensor_required",
           "field": "sensors",
           "pattern": "Chamber_Thermal_Protection",
-          "reason": "Exclude any machine lacking the QIDI chamber thermal protection sensor - the QIDI family marker - so bed size alone never identifies a Plus 5"
+          "reason": "Only QIDI firmware ships this sensor; without it a corexy machine of this bed size is not a Plus 5"
         },
         {
           "type": "hostname_match",
@@ -4857,72 +5259,72 @@
           "min_y": 336,
           "max_y": 354,
           "confidence": 92,
-          "identifying": true,
-          "reason": "Stepper travel ~333x345mm: the unique Qidi Plus 5 bed (Q2 ~275, Max 4 ~390). Identified by size but gated: the entry requires the QIDI-only Chamber_Thermal_Protection sensor (sensor_required), so a nameless corexy of this size without it is excluded rather than saved as a Plus 5."
+          "reason": "Bed mesh spans about 333x345 mm, the Plus 5 size; stock firmware reports the same machine name for every QIDI, so size is what names the model",
+          "identifying": true
         },
         {
           "type": "object_exists",
           "field": "printer_objects",
           "pattern": "heater_generic chamber",
           "confidence": 80,
-          "corroborating": true,
-          "reason": "Active chamber heater (QIDI enclosed range; class evidence)"
-        },
-        {
-          "type": "sensor_match",
-          "field": "sensors",
-          "pattern": "Chamber_Thermal_Protection",
-          "confidence": 50,
-          "corroborating": true,
-          "reason": "Chamber thermal protection sensor (QIDI stock config)"
-        },
-        {
-          "type": "fan_match",
-          "field": "fans",
-          "pattern": "auxiliary_cooling_fan",
-          "confidence": 80,
-          "corroborating": true,
-          "reason": "Auxiliary cooling fan (QIDI new-gen layout)"
+          "reason": "Active chamber heater (QIDI enclosed printer)",
+          "corroborating": true
         },
         {
           "type": "object_exists",
           "field": "printer_objects",
           "pattern": "multi_color_controller",
           "confidence": 45,
-          "corroborating": true,
-          "reason": "QIDI multi-color controller object (QIDI Box host; shared by the Q2/Plus 4/Max 4)"
+          "reason": "QIDI Box host object, shared across the range",
+          "corroborating": true
         },
         {
           "type": "object_exists",
           "field": "printer_objects",
           "pattern": "probe_air",
           "confidence": 40,
-          "corroborating": true,
-          "reason": "probe_air object (QIDI stock firmware, shared across the range)"
+          "reason": "probe_air object, shared across QIDI stock firmware",
+          "corroborating": true
+        },
+        {
+          "type": "sensor_match",
+          "field": "sensors",
+          "pattern": "Chamber_Thermal_Protection",
+          "confidence": 50,
+          "reason": "Chamber thermal protection sensor (QIDI stock config)",
+          "corroborating": true
+        },
+        {
+          "type": "fan_match",
+          "field": "fans",
+          "pattern": "auxiliary_cooling_fan",
+          "confidence": 80,
+          "reason": "Single auxiliary cooling fan (the Max 4 has two)",
+          "corroborating": true
         },
         {
           "type": "macro_match",
           "field": "macros",
           "pattern": "M4029",
           "confidence": 65,
-          "corroborating": true,
-          "reason": "M4029 calibration macro (QIDI stock firmware, shared across the range)"
+          "reason": "M4029 calibration macro (QIDI stock firmware)",
+          "corroborating": true
         },
         {
           "type": "macro_match",
           "field": "macros",
           "pattern": "CLEAR_NOZZLE",
           "confidence": 60,
-          "corroborating": true,
-          "reason": "CLEAR_NOZZLE macro (common on QIDI printers)"
+          "reason": "CLEAR_NOZZLE macro (common on QIDI printers)",
+          "corroborating": true
         },
         {
           "type": "mcu_match",
           "field": "mcu",
           "pattern": "STM32F407",
           "confidence": 35,
-          "corroborating": true,
-          "reason": "STM32F407 main MCU (QIDI new-generation board)"
+          "reason": "STM32F407 main MCU (QIDI new-generation board)",
+          "corroborating": true
         }
       ]
     },
@@ -4930,6 +5332,13 @@
       "id": "flsun_v400",
       "name": "FLSUN V400",
       "manufacturer": "FLSUN",
+      "heater_power": {
+        "extruder": {
+          "watts": 60,
+          "source": "https://wiki.flsun3d.com/en/home/FAQ/FLSUNV400",
+          "confidence": "medium"
+        }
+      },
       "image": "flsun-delta.png",
       "plr": {
         "tier": 0,
@@ -4991,6 +5400,13 @@
       "id": "flsun_sr",
       "name": "FLSUN Super Racer",
       "manufacturer": "FLSUN",
+      "heater_power": {
+        "extruder": {
+          "watts": 40,
+          "source": "https://wiki.flsun3d.com/en/home/FAQ/FLSUNSR",
+          "confidence": "medium"
+        }
+      },
       "image": "flsun-delta.png",
       "plr": {
         "tier": 0,
@@ -5114,6 +5530,13 @@
       "enclosed": true,
       "name": "FLSUN S1 / S1 Pro",
       "manufacturer": "FLSUN",
+      "heater_power": {
+        "extruder": {
+          "watts": 80,
+          "source": "https://www.3djake.com/flsun/s1",
+          "confidence": "medium"
+        }
+      },
       "image": "flsun-s1.png",
       "z_offset_calibration_strategy": "endstop",
       "plr": {
@@ -5804,9 +6227,16 @@
     },
     {
       "id": "sovol_sv08_max",
-      "toolhead_style": "sovol_sv08",
+      "toolhead_style": "sovol_zero",
       "name": "Sovol SV08 Max",
       "manufacturer": "Sovol",
+      "heater_power": {
+        "extruder": {
+          "watts": 85,
+          "source": "https://www.sovol3d.com/products/extruder-hotend-kit-for-sovol-sv08-max",
+          "confidence": "medium"
+        }
+      },
       "image": "sovol-sv08-max.png",
       "plr": {
         "tier": 1,
@@ -5884,6 +6314,7 @@
     },
     {
       "id": "sovol_zero",
+      "toolhead_style": "sovol_zero",
       "name": "Sovol Zero",
       "manufacturer": "Sovol",
       "image": "sovol-zero.png",
@@ -5933,6 +6364,13 @@
       "id": "sovol_sv06",
       "name": "Sovol SV06",
       "manufacturer": "Sovol",
+      "heater_power": {
+        "extruder": {
+          "watts": 50,
+          "source": "https://github.com/Sovol3d/SV06-Fully-Open-Source/blob/main/SV06%20Mechanical%20PDF/Nozzle%20high%20temperature%20heating%20tube.pdf",
+          "confidence": "medium"
+        }
+      },
       "image": "sovol-sv06.png",
       "heuristics": [
         {
@@ -5991,6 +6429,13 @@
       },
       "note": "Distinct SKU from the plain Sovol SV06 but shares the i3 Cartesian platform and 220x220x250 build volume. The load-cell fingerprint is smart_effector + hx711 + lis2dw: mainline 'smart_effector' is the reliable signal, while 'hx711' is a Sovol fork extra whose object-list enumeration is unconfirmed. ACE vs Plus-ACE is distinguished only by build volume (<=240 vs >=280). Hosts without an 'ace' token may still resolve to 'Sovol SV06' if the load-cell objects are absent.",
       "heuristics": [
+        {
+          "type": "object_exclude",
+          "field": "printer_objects",
+          "pattern": "qdprobe",
+          "confidence": 0,
+          "reason": "Exclude QIDI (Plus 4, Q1 Pro): their qdprobe; the SV06 ACE probes with smart_effector on an hx711 load cell, with no qdprobe"
+        },
         {
           "type": "kinematics_match",
           "field": "kinematics",
@@ -6122,6 +6567,13 @@
       },
       "note": "Distinct SKU from the plain Sovol SV06 Plus but shares its 300x300x350 Cartesian platform. The load-cell fingerprint is smart_effector + hx711 + lis2dw: mainline 'smart_effector' is the reliable signal, while 'hx711' is a Sovol fork extra whose object-list enumeration is unconfirmed. ACE vs Plus-ACE is distinguished only by build volume (<=240 vs >=280). Hosts without an 'ace' token may still resolve to 'Sovol SV06 Plus' if the load-cell objects are absent.",
       "heuristics": [
+        {
+          "type": "object_exclude",
+          "field": "printer_objects",
+          "pattern": "qdprobe",
+          "confidence": 0,
+          "reason": "Exclude QIDI (Plus 4, Q1 Pro): their qdprobe; the SV06 ACE probes with smart_effector on an hx711 load cell, with no qdprobe"
+        },
         {
           "type": "kinematics_match",
           "field": "kinematics",
@@ -6289,6 +6741,13 @@
       "id": "anycubic_kobra_2",
       "name": "Anycubic Kobra 2",
       "manufacturer": "Anycubic",
+      "heater_power": {
+        "extruder": {
+          "watts": 60,
+          "source": "https://1coderookie.github.io/Kobra2Insights/hardware/printhead/",
+          "confidence": "medium"
+        }
+      },
       "image": "anycubic-kobra-2.png",
       "heuristics": [
         {
@@ -6339,6 +6798,13 @@
       "id": "anycubic_kobra_2_max",
       "name": "Anycubic Kobra 2 Max",
       "manufacturer": "Anycubic",
+      "heater_power": {
+        "extruder": {
+          "watts": 60,
+          "source": "https://1coderookie.github.io/Kobra2MaxInsights/hardware/printhead/",
+          "confidence": "medium"
+        }
+      },
       "image": "anycubic-kobra-2-max.png",
       "heuristics": [
         {
@@ -6392,6 +6858,13 @@
       "id": "anycubic_kobra_2_pro",
       "name": "Anycubic Kobra 2 Pro",
       "manufacturer": "Anycubic",
+      "heater_power": {
+        "extruder": {
+          "watts": 60,
+          "source": "https://1coderookie.github.io/Kobra2ProInsights/hardware/printhead/",
+          "confidence": "medium"
+        }
+      },
       "image": "anycubic-kobra-2-pro.png",
       "preset": "anycubic_kobra_2_pro",
       "print_start_profile": "anycubic_kobra",
@@ -6858,6 +7331,7 @@
     },
     {
       "id": "anycubic_kobra_s1",
+      "toolhead_style": "anycubic_kobra_s1",
       "enclosed": true,
       "name": "Anycubic Kobra S1",
       "manufacturer": "Anycubic",
@@ -7108,6 +7582,13 @@
       "toolhead_style": "artillery_m1",
       "name": "Artillery M1 Pro",
       "manufacturer": "Artillery",
+      "heater_power": {
+        "extruder": {
+          "watts": 80,
+          "source": "https://www.geekbuying.com/item/Artillery-M1-Pro-3D-Printer-528271.html",
+          "confidence": "medium"
+        }
+      },
       "image": "artillery-m1-pro.png",
       "preset": "artillery-m1-pro",
       "print_start_profile": "artillery_m1",
@@ -7520,6 +8001,7 @@
       "preset": "snapmaker_u1",
       "z_offset_calibration_strategy": "firmware_managed",
       "z_offset_persists": false,
+      "z_offset_save": "probe",
       "tool_change_resets_z_offset": true,
       "print_start_profile": "snapmaker_u1",
       "plr": {
@@ -7765,6 +8247,7 @@
     },
     {
       "id": "zerog_mercury_one",
+      "toolhead_style": "eva",
       "name": "Zero G Mercury One.1",
       "manufacturer": "Zero G",
       "image": "zerog-hydra-255.png",
@@ -7790,6 +8273,7 @@
     },
     {
       "id": "zerog_mercury_one_plus",
+      "toolhead_style": "eva",
       "name": "Zero G Mercury One.1 Plus",
       "manufacturer": "Zero G",
       "image": "zerog-hydra-370.png",
@@ -7815,7 +8299,11 @@
     },
     {
       "id": "zerog_mercury_one_hydra",
+      "toolhead_style": "eva",
       "name": "Zero G Mercury One.1 Hydra",
+      "aliases": [
+        "ZeroG Mercury Hydra 255"
+      ],
       "manufacturer": "Zero G",
       "image": "zerog-hydra-255.png",
       "heuristics": [
@@ -7854,6 +8342,7 @@
     },
     {
       "id": "zerog_mercury_one_plus_hydra",
+      "toolhead_style": "eva",
       "name": "Zero G Mercury One.1 Plus Hydra",
       "manufacturer": "Zero G",
       "image": "zerog-hydra-370.png",
@@ -7893,6 +8382,7 @@
     },
     {
       "id": "zerog_nebula_255",
+      "toolhead_style": "eva",
       "name": "Zero G Mercury One.1 Nebula",
       "aliases": [
         "Zero G Nebula 255"
@@ -7943,6 +8433,7 @@
     },
     {
       "id": "zerog_nebula_370",
+      "toolhead_style": "eva",
       "name": "Zero G Mercury One.1 Plus Nebula",
       "aliases": [
         "Zero G Nebula 370"
@@ -8041,6 +8532,7 @@
     },
     {
       "id": "duender_medusahc",
+      "toolhead_style": "medusahc",
       "variant_of": "duender",
       "variant_label": "MedusaHC",
       "name": "Duender (MedusaHC)",
@@ -8087,6 +8579,7 @@
     },
     {
       "id": "ducr10_medusahc",
+      "toolhead_style": "medusahc",
       "variant_of": "ducr10",
       "variant_label": "MedusaHC",
       "name": "DuCR10 (MedusaHC)",
@@ -8149,6 +8642,7 @@
     },
     {
       "id": "duender",
+      "toolhead_style": "dragonburner",
       "name": "Duender",
       "manufacturer": "Irbis3D",
       "image": "duender.png",
@@ -8160,6 +8654,102 @@
           "pattern": "duender",
           "confidence": 80,
           "reason": "Hostname contains 'duender'"
+        }
+      ]
+    },
+    {
+      "id": "wondermaker_zr_ultra_s",
+      "name": "WonderMaker ZR Ultra-S",
+      "aliases": [
+        "WonderMaker ZR Ultra S"
+      ],
+      "manufacturer": "WonderMaker",
+      "image": "wondermaker-zr-ultra-s.png",
+      "preset": "wondermaker_zr_ultra_s",
+      "enclosed": true,
+      "toolhead_style": "default",
+      "print_start_profile": "wondermaker_zr",
+      "z_offset_calibration_strategy": "probe_calibrate",
+      "tool_change_resets_z_offset": true,
+      "calibration": {
+        "bed_mesh_gcode": "G28\nG29",
+        "bed_mesh_self_prepares": true
+      },
+      "plr": {
+        "tier": 0,
+        "note": "Four-head tool changer. The stock touchscreen program has its own power-loss recovery; HelixScreen's resume is not evaluated for a tool-changer resume yet."
+      },
+      "heuristics": [
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "^custom_hall$",
+          "confidence": 99,
+          "reason": "[custom_hall] carriage hall sensor, an extra only the WonderMaker/Makerbase Klipper ships"
+        },
+        {
+          "type": "hostname_match",
+          "field": "hostname",
+          "pattern": "TM-T1",
+          "confidence": 90,
+          "reason": "Stock hostname TM-T1"
+        },
+        {
+          "type": "object_required",
+          "field": "printer_objects",
+          "pattern": "heater_generic chamber",
+          "confidence": 0,
+          "reason": "The S has the heated chamber (zru-s.cfg), whose heater_generic chamber is also its chamber temperature reading; a ZR Ultra without it is not an S"
+        }
+      ]
+    },
+    {
+      "id": "wondermaker_zr_ultra",
+      "name": "WonderMaker ZR Ultra",
+      "manufacturer": "WonderMaker",
+      "image": "wondermaker-zr-ultra.png",
+      "preset": "wondermaker_zr_ultra",
+      "enclosed": false,
+      "toolhead_style": "default",
+      "print_start_profile": "wondermaker_zr",
+      "z_offset_calibration_strategy": "probe_calibrate",
+      "tool_change_resets_z_offset": true,
+      "calibration": {
+        "bed_mesh_gcode": "G28\nG29",
+        "bed_mesh_self_prepares": true
+      },
+      "plr": {
+        "tier": 0,
+        "note": "Four-head tool changer. The stock touchscreen program has its own power-loss recovery; HelixScreen's resume is not evaluated for a tool-changer resume yet."
+      },
+      "heuristics": [
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "^custom_hall$",
+          "confidence": 99,
+          "reason": "[custom_hall] carriage hall sensor, an extra only the WonderMaker/Makerbase Klipper ships"
+        },
+        {
+          "type": "hostname_match",
+          "field": "hostname",
+          "pattern": "TM-T1",
+          "confidence": 90,
+          "reason": "Stock hostname TM-T1"
+        },
+        {
+          "type": "object_exclude",
+          "field": "printer_objects",
+          "pattern": "heater_generic chamber",
+          "confidence": 0,
+          "reason": "The heated chamber is the ZR Ultra-S's (zru-s.cfg); the open-frame ZR Ultra has none"
+        },
+        {
+          "type": "object_exclude",
+          "field": "printer_objects",
+          "pattern": "fan_generic air_fan",
+          "confidence": 0,
+          "reason": "The air filter fan comes with the S's chamber (zru-s.cfg; the stock macros test for it); the open-frame ZR Ultra has none"
         }
       ]
     }

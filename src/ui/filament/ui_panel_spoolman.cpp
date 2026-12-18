@@ -7,19 +7,21 @@
 #include "ui_modal.h"
 #include "ui_panel_common.h"
 #include "ui_spool_canvas.h"
-#include "ui_subject_registry.h"
+#include "ui_spoolman_overlay.h"
 #include "ui_toast_manager.h"
 
 #include "ams_state.h"
 #include "app_globals.h"
 #include "core/static_panel_registry.h"
 #include "core/update_queue.h"
+#include "system/subject_registry.h"
 #include "ui/ui_widget_helpers.h"
 #if HELIX_HAS_LABEL_PRINTER
 #include "ipp_print_modal.h"
 #include "label_printer_settings.h"
 #include "label_printer_utils.h"
 #endif
+#include "filament_op_execute.h"
 #include "format_utils.h"
 #include "i18n_plural.h"
 #include "i_moonraker_api.h"
@@ -35,9 +37,7 @@
 #include <cstdio>
 #include <cstring>
 
-// ============================================================================
 // Constructor
-// ============================================================================
 
 SpoolmanPanel::SpoolmanPanel()
     : search_debounce_([this](const std::string&) { populate_spool_list(); }) {
@@ -48,13 +48,10 @@ SpoolmanPanel::~SpoolmanPanel() {
     deinit_subjects();
 }
 
-// ============================================================================
 // Subject Initialization
-// ============================================================================
 
 void SpoolmanPanel::init_subjects() {
     init_subjects_guarded([this]() {
-        // Initialize panel state subject (starts in LOADING state)
         UI_MANAGED_SUBJECT_INT(panel_state_subject_,
                                static_cast<int32_t>(SpoolmanPanelState::LOADING),
                                "spoolman_panel_state", subjects_);
@@ -75,9 +72,7 @@ void SpoolmanPanel::deinit_subjects() {
     spdlog::debug("[SpoolmanPanel] Subjects deinitialized");
 }
 
-// ============================================================================
 // Callback Registration
-// ============================================================================
 
 void SpoolmanPanel::register_callbacks() {
     register_xml_callbacks({
@@ -95,6 +90,8 @@ void SpoolmanPanel::register_callbacks() {
                  get_global_spoolman_panel().handle_spool_clicked(row);
              }
          }},
+        {"on_spoolman_settings_header_clicked",
+         [](lv_event_t*) { helix::ui::open_spoolman_settings(lv_screen_active()); }},
         {"on_spoolman_refresh_clicked",
          [](lv_event_t*) {
              spdlog::debug("[Spoolman] Refresh clicked");
@@ -120,7 +117,6 @@ void SpoolmanPanel::register_callbacks() {
 
              auto& panel = get_global_spoolman_panel();
 
-             // Store the new query text
              const char* text = lv_textarea_get_text(textarea);
              panel.search_query_ = text ? text : "";
 
@@ -164,16 +160,13 @@ void SpoolmanPanel::register_callbacks() {
     });
 }
 
-// ============================================================================
 // Create
-// ============================================================================
 
 lv_obj_t* SpoolmanPanel::create(lv_obj_t* parent) {
     if (!OverlayBase::create(parent)) {
         return nullptr;
     }
 
-    // Find widget references
     spool_list_ = helix::ui::find_required(overlay_root_, "spool_list", get_name());
     if (!spool_list_) {
         return nullptr;
@@ -198,9 +191,7 @@ lv_obj_t* SpoolmanPanel::create(lv_obj_t* parent) {
     return overlay_root_;
 }
 
-// ============================================================================
 // Lifecycle Hooks
-// ============================================================================
 
 void SpoolmanPanel::on_activate() {
     // Call base class first
@@ -208,7 +199,6 @@ void SpoolmanPanel::on_activate() {
 
     spdlog::debug("[{}] on_activate()", get_name());
 
-    // Clear search and location filter on activation
     search_query_.clear();
     selected_location_.clear();
     lv_obj_t* search_box = helix::ui::find_required(overlay_root_, "search_box", get_name());
@@ -231,7 +221,6 @@ void SpoolmanPanel::on_ui_destroyed() {
 void SpoolmanPanel::on_deactivating(DeactivateReason) {
     SpoolmanManager::instance().stop_spoolman_polling();
 
-    // Clean up debounce timer
     search_debounce_.cancel();
 
     // Reset visible state but keep pool intact for reactivation
@@ -240,9 +229,7 @@ void SpoolmanPanel::on_deactivating(DeactivateReason) {
     spdlog::debug("[{}] on_deactivating()", get_name());
 }
 
-// ============================================================================
 // Data Loading
-// ============================================================================
 
 void SpoolmanPanel::refresh_spools() {
     // A queued archive/delete/duplicate completion refetches the GLOBAL panel
@@ -280,6 +267,14 @@ void SpoolmanPanel::refresh_spools() {
 
     std::string name = get_name();
 
+    api->spoolman().get_spoolman_currency(
+        [this, tok](const std::string& currency) {
+            tok.defer([this, currency]() { currency_ = currency; });
+        },
+        [name](const MoonrakerError& err) {
+            spdlog::debug("[{}] No Spoolman currency: {}", name, err.message);
+        });
+
     api->spoolman().get_spoolman_spools(
         [name, apply_spools, tok](const std::vector<SpoolInfo>& spools) {
             // L081_OK: skips the active-spool RPC for a dead panel; apply_spools defers.
@@ -316,9 +311,7 @@ void SpoolmanPanel::refresh_spools() {
         });
 }
 
-// ============================================================================
 // UI State Management
-// ============================================================================
 
 void SpoolmanPanel::show_loading_state() {
     lv_subject_set_int(&panel_state_subject_, static_cast<int32_t>(SpoolmanPanelState::LOADING));
@@ -355,9 +348,7 @@ void SpoolmanPanel::update_spool_count() {
     }
 }
 
-// ============================================================================
 // Cache Lookup
-// ============================================================================
 
 const SpoolInfo* SpoolmanPanel::find_cached_spool(int spool_id) const {
     auto it = std::find_if(cached_spools_.begin(), cached_spools_.end(),
@@ -365,9 +356,7 @@ const SpoolInfo* SpoolmanPanel::find_cached_spool(int spool_id) const {
     return it != cached_spools_.end() ? &(*it) : nullptr;
 }
 
-// ============================================================================
 // Spool List Population
-// ============================================================================
 
 void SpoolmanPanel::populate_spool_list() {
     // An archive or delete answering after close refetches with no tree to fill.
@@ -388,7 +377,6 @@ void SpoolmanPanel::populate_spool_list() {
         search_query_ = text ? text : "";
     }
 
-    // Apply current search filter
     apply_filter();
     update_location_filter_dropdown();
 
@@ -493,15 +481,12 @@ void SpoolmanPanel::update_active_indicators() {
     list_view_.update_active_indicators(filtered_spools_, active_spool_id_);
 }
 
-// ============================================================================
 // Spool Selection
-// ============================================================================
 
 void SpoolmanPanel::handle_spool_clicked(lv_obj_t* row) {
     if (!row)
         return;
 
-    // Get spool ID from user_data
     void* user_data = lv_obj_get_user_data(row);
     int spool_id = static_cast<int>(reinterpret_cast<intptr_t>(user_data));
 
@@ -513,13 +498,13 @@ void SpoolmanPanel::handle_spool_clicked(lv_obj_t* row) {
         return;
     }
 
-    // Set up context menu action handler
     context_menu_.set_action_callback([this](helix::ui::SpoolmanContextMenu::MenuAction action,
                                              int id) { handle_context_action(action, id); });
 
     // Show the context menu around the row. Archive is withheld for the
     // active spool — it is feeding the printer.
-    context_menu_.show_for_spool(lv_screen_active(), *spool, row, spool_id != active_spool_id_);
+    context_menu_.show_for_spool(lv_screen_active(), *spool, row, spool_id != active_spool_id_,
+                                 currency_);
 }
 
 void SpoolmanPanel::handle_context_action(helix::ui::SpoolmanContextMenu::MenuAction action,
@@ -533,6 +518,14 @@ void SpoolmanPanel::handle_context_action(helix::ui::SpoolmanContextMenu::MenuAc
 
     case MenuAction::EDIT:
         show_edit_modal(spool_id);
+        break;
+
+    case MenuAction::NEXT_LOAD:
+        // The record in hand names the spool in the next-load line.
+        if (const SpoolInfo* spool = find_cached_spool(spool_id)) {
+            SpoolmanManager::cache_identity(*spool);
+        }
+        helix::ui::assign_next_load(spool_id);
         break;
 
 #if HELIX_HAS_LABEL_PRINTER
@@ -606,9 +599,7 @@ void SpoolmanPanel::set_active_spool(int spool_id) {
         });
 }
 
-// ============================================================================
 // Edit Spool Modal
-// ============================================================================
 
 void SpoolmanPanel::show_edit_modal(int spool_id) {
     const SpoolInfo* spool = find_cached_spool(spool_id);
@@ -629,9 +620,7 @@ void SpoolmanPanel::show_edit_modal(int spool_id) {
     edit_modal_.show_for_spool(lv_screen_active(), *spool, api);
 }
 
-// ============================================================================
 // Delete Spool
-// ============================================================================
 
 void SpoolmanPanel::duplicate_spool(int spool_id) {
     helix::IMoonrakerAPI* api = get_moonraker_api();
@@ -773,9 +762,7 @@ void SpoolmanPanel::delete_spool(int spool_id) {
         });
 }
 
-// ============================================================================
 // Scroll Handler
-// ============================================================================
 
 void SpoolmanPanel::on_scroll(lv_event_t* e) {
     auto* self = static_cast<SpoolmanPanel*>(lv_event_get_user_data(e));
@@ -811,7 +798,8 @@ void SpoolmanPanel::print_label_for_spool(int spool_id) {
     };
 
     if (!helix::maybe_show_ipp_print_modal(*spool, print_cb)) {
-        ToastManager::instance().show(ToastSeverity::INFO, lv_tr("Printing label..."), 2000);
+        ToastManager::instance().show(ToastSeverity::INFO, helix::printing_label_message().c_str(),
+                                      2000);
         helix::print_spool_label(*spool, print_cb);
     }
 }

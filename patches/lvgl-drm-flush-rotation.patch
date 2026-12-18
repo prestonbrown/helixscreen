@@ -54,7 +54,7 @@ index a08c47507..c936cb741 100644
   * Get the underlying DRM mode object.
   * @param mode pointer to the DRM mode object
 diff --git a/src/drivers/display/drm/lv_linux_drm.c b/src/drivers/display/drm/lv_linux_drm.c
-index 7da121785..f67b49bba 100644
+index 6697cff5c..f67b49bba 100644
 --- a/src/drivers/display/drm/lv_linux_drm.c
 +++ b/src/drivers/display/drm/lv_linux_drm.c
 @@ -75,6 +75,7 @@ typedef struct {
@@ -156,7 +156,7 @@ index 7da121785..f67b49bba 100644
  static int drm_dmabuf_set_plane(drm_dev_t * drm_dev, drm_buffer_t * buf)
  {
      int ret;
-@@ -481,16 +545,80 @@ static int drm_dmabuf_set_plane(drm_dev_t * drm_dev, drm_buffer_t * buf)
+@@ -481,17 +545,80 @@ static int drm_dmabuf_set_plane(drm_dev_t * drm_dev, drm_buffer_t * buf)
      drm_add_plane_property(drm_dev, "CRTC_W", drm_dev->width);
      drm_add_plane_property(drm_dev, "CRTC_H", drm_dev->height);
  
@@ -178,6 +178,7 @@ index 7da121785..f67b49bba 100644
      if(ret) {
 -        LV_LOG_ERROR("drmModeAtomicCommit failed: %s (%d)", strerror(errno), errno);
 -        drmModeAtomicFree(drm_dev->req);
+-        drm_dev->req = NULL;
 +        int err = errno;
 +        atomic_fail_count++;
 +
@@ -239,7 +240,7 @@ index 7da121785..f67b49bba 100644
  static int find_plane(drm_dev_t * drm_dev, unsigned int fourcc, uint32_t * plane_id, uint32_t crtc_id,
                        uint32_t crtc_idx)
  {
-@@ -500,6 +628,8 @@ static int find_plane(drm_dev_t * drm_dev, unsigned int fourcc, uint32_t * plane
+@@ -501,6 +628,8 @@ static int find_plane(drm_dev_t * drm_dev, unsigned int fourcc, uint32_t * plane
      unsigned int i;
      unsigned int j;
      int ret = 0;
@@ -248,7 +249,7 @@ index 7da121785..f67b49bba 100644
  
      planes = drmModeGetPlaneResources(drm_dev->fd);
      if(!planes) {
-@@ -507,7 +637,10 @@ static int find_plane(drm_dev_t * drm_dev, unsigned int fourcc, uint32_t * plane
+@@ -508,7 +637,10 @@ static int find_plane(drm_dev_t * drm_dev, unsigned int fourcc, uint32_t * plane
          return -1;
      }
  
@@ -260,7 +261,7 @@ index 7da121785..f67b49bba 100644
  
      for(i = 0; i < planes->count_planes; ++i) {
          plane = drmModeGetPlane(drm_dev->fd, planes->planes[i]);
-@@ -518,6 +651,8 @@ static int find_plane(drm_dev_t * drm_dev, unsigned int fourcc, uint32_t * plane
+@@ -519,6 +651,8 @@ static int find_plane(drm_dev_t * drm_dev, unsigned int fourcc, uint32_t * plane
          }
  
          if(!(plane->possible_crtcs & (1 << crtc_idx))) {
@@ -269,7 +270,7 @@ index 7da121785..f67b49bba 100644
              drmModeFreePlane(plane);
              continue;
          }
-@@ -528,21 +663,43 @@ static int find_plane(drm_dev_t * drm_dev, unsigned int fourcc, uint32_t * plane
+@@ -529,21 +663,43 @@ static int find_plane(drm_dev_t * drm_dev, unsigned int fourcc, uint32_t * plane
          }
  
          if(j == plane->count_formats) {
@@ -287,8 +288,7 @@ index 7da121785..f67b49bba 100644
 +                    ptype == DRM_PLANE_TYPE_PRIMARY ? "PRIMARY" :
 +                    ptype == DRM_PLANE_TYPE_OVERLAY ? "OVERLAY" :
 +                    ptype == DRM_PLANE_TYPE_CURSOR  ? "CURSOR"  : "UNKNOWN");
- 
--        LV_LOG_TRACE("found plane %d", *plane_id);
++
 +        if(ptype == DRM_PLANE_TYPE_PRIMARY) {
 +            *plane_id = plane->plane_id;
 +            drmModeFreePlane(plane);
@@ -296,16 +296,17 @@ index 7da121785..f67b49bba 100644
 +            LV_LOG_INFO("drm: selected PRIMARY plane %d", *plane_id);
 +            goto out;
 +        }
- 
--        /* Success */
++
 +        /* Remember first suitable non-primary plane as fallback */
 +        if(!fallback_plane_id && ptype != DRM_PLANE_TYPE_CURSOR) {
 +            fallback_plane_id = plane->plane_id;
 +        }
-+
+ 
+-        LV_LOG_TRACE("found plane %d", *plane_id);
 +        drmModeFreePlane(plane);
 +    }
-+
+ 
+-        /* Success */
 +    /* No primary plane found — use fallback overlay if available */
 +    if(fallback_plane_id) {
 +        *plane_id = fallback_plane_id;
@@ -319,7 +320,7 @@ index 7da121785..f67b49bba 100644
  out:
      drmModeFreePlaneResources(planes);
      return ret;
-@@ -578,16 +735,16 @@ static int drm_find_connector(drm_dev_t * drm_dev, int64_t connector_id)
+@@ -579,16 +735,16 @@ static int drm_find_connector(drm_dev_t * drm_dev, int64_t connector_id)
          }
  
          if(conn->connection == DRM_MODE_CONNECTED) {
@@ -340,7 +341,7 @@ index 7da121785..f67b49bba 100644
          }
  
          if(conn->connection == DRM_MODE_CONNECTED && conn->count_modes > 0)
-@@ -603,7 +760,7 @@ static int drm_find_connector(drm_dev_t * drm_dev, int64_t connector_id)
+@@ -604,7 +760,7 @@ static int drm_find_connector(drm_dev_t * drm_dev, int64_t connector_id)
      }
  
      drm_dev->conn_id = conn->connector_id;
@@ -349,7 +350,7 @@ index 7da121785..f67b49bba 100644
      drm_dev->mmWidth = conn->mmWidth;
      drm_dev->mmHeight = conn->mmHeight;
  
-@@ -634,9 +791,8 @@ static int drm_find_connector(drm_dev_t * drm_dev, int64_t connector_id)
+@@ -635,9 +791,8 @@ static int drm_find_connector(drm_dev_t * drm_dev, int64_t connector_id)
  
      if(enc) {
          drm_dev->enc_id = enc->encoder_id;
@@ -360,7 +361,7 @@ index 7da121785..f67b49bba 100644
          drmModeFreeEncoder(enc);
          enc = NULL;
      }
-@@ -697,7 +853,7 @@ static int drm_find_connector(drm_dev_t * drm_dev, int64_t connector_id)
+@@ -698,7 +853,7 @@ static int drm_find_connector(drm_dev_t * drm_dev, int64_t connector_id)
          goto free_res;
      }
  
@@ -369,7 +370,7 @@ index 7da121785..f67b49bba 100644
      ret = 0;
  
  free_res:
-@@ -1051,11 +1207,18 @@ static void drm_flush_wait(lv_display_t * disp)
+@@ -1052,11 +1207,18 @@ static void drm_flush_wait(lv_display_t * disp)
      while(drm_dev->req) {
          int ret;
          do {
@@ -390,7 +391,7 @@ index 7da121785..f67b49bba 100644
          else {
              LV_LOG_ERROR("poll failed: %s", strerror(errno));
              return;
-@@ -1071,7 +1234,41 @@ static void drm_flush(lv_display_t * disp, const lv_area_t * area, uint8_t * px_
+@@ -1072,7 +1234,41 @@ static void drm_flush(lv_display_t * disp, const lv_area_t * area, uint8_t * px_
      LV_UNUSED(px_map);
      drm_dev_t * drm_dev = lv_display_get_driver_data(disp);
  

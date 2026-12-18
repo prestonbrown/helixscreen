@@ -58,7 +58,7 @@ class NotificationHistoryPanel : public PanelBase {
     ~NotificationHistoryPanel() override;
 
     //
-    // === PanelBase Implementation ===
+    // PanelBase Implementation
     //
 
     void init_subjects() override;
@@ -86,7 +86,7 @@ class NotificationHistoryPanel : public PanelBase {
     }
 
     //
-    // === Public API ===
+    // Public API
     //
 
     /**
@@ -100,18 +100,21 @@ class NotificationHistoryPanel : public PanelBase {
     /// A tap on row @p index: runs that entry's action, if it has one.
     void handle_item_clicked(size_t index);
 
+    /// The header's Clear All: empties the history and the list.
+    void handle_clear_clicked();
+
     /// The row component's severity index (0 info, 1 success, 2 warning, 3 error).
     static int severity_index(ToastSeverity severity);
 
   private:
     //
-    // === Injected Dependencies ===
+    // Injected Dependencies
     //
 
     NotificationHistory& history_;
 
     //
-    // === Subjects ===
+    // Subjects
     //
 
     /// RAII subject manager for automatic cleanup
@@ -147,19 +150,13 @@ class NotificationHistoryPanel : public PanelBase {
     int32_t last_applied_history_version_ = 0;
 
     //
-    // === Private Helpers ===
+    // Private Helpers
     //
 
     /**
      * @brief Format timestamp as relative time string
      */
     static std::string format_timestamp(uint64_t timestamp_ms);
-
-    //
-    // === Button Handlers ===
-    //
-
-    void handle_clear_clicked();
 
     /**
      * @brief Handle a history revision change observed from NotificationManager
@@ -172,13 +169,6 @@ class NotificationHistoryPanel : public PanelBase {
      */
     void handle_history_version_change(int32_t version);
 
-    //
-    // === Static Trampolines ===
-    //
-
-    static void on_clear_clicked(lv_event_t* e);
-
-    // Action dispatch
     void dispatch_action(const char* action);
 };
 

@@ -16,6 +16,8 @@
 #include "ams_backend_cfs.h"
 #include "ams_cfs_calibration.h"
 #include "ams_state.h"
+#include "app_globals.h"
+#include "calibration_history_store.h"
 #include "core/static_panel_registry.h"
 #include "core/subject.h"
 #include "lvgl.h"
@@ -105,6 +107,9 @@ void confirm_cutter_calibration() {
                 } else {
                     text = fmt::format(lv_tr("Cutter calibration failed: {}"), line);
                 }
+                if (ok) {
+                    record_cfs_calibration_run("cutter", text);
+                }
                 set_cutter_row_state(text.c_str(), false);
             });
             if (result.success()) {
@@ -146,6 +151,9 @@ void confirm_belt_tension() {
                 const std::string text =
                     ok ? std::string(lv_tr("Belt tensioning completed"))
                        : fmt::format(lv_tr("Belt tensioning failed: {}"), detail);
+                if (ok) {
+                    record_cfs_calibration_run("belt_tension", text);
+                }
                 set_cutter_row_state(text.c_str(), false);
             });
             if (result.success()) {
@@ -159,6 +167,13 @@ void confirm_belt_tension() {
 }
 
 } // namespace
+
+void record_cfs_calibration_run(const std::string& step_id, const std::string& summary) {
+    if (IMoonrakerAPI* api = get_moonraker_api()) {
+        calibration::CalibrationHistory::instance().record(*api, step_id, summary,
+                                                           nlohmann::json::object());
+    }
+}
 
 void register_cfs_device_flows() {
     // The chute flow is a guided overlay with its own step machine.
@@ -183,6 +198,7 @@ void register_cfs_device_flows() {
 
 namespace helix::ui {
 void register_cfs_device_flows() {}
+void record_cfs_calibration_run(const std::string&, const std::string&) {}
 } // namespace helix::ui
 
 #endif

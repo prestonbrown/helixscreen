@@ -37,6 +37,7 @@
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
 #include "moonraker_file_api.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "thumbnail_processor.h"
 
@@ -530,9 +531,11 @@ TEST_CASE_METHOD(ActivePrintThumbnailFixture,
     REQUIRE(ActivePrintMediaManagerTestAccess::thumbnail_loaded(media()));
     REQUIRE(api.transfers().partial_downloads() == 1);
 
-    // Upstream-gated routes (pin those guards too).
+    // Upstream-gated routes (pin those guards too). A change to the file
+    // itself is a re-upload and reloads by design, so the filelist route here
+    // is a root rescan.
     fire_notification("notify_filelist_changed",
-                      {{"params", json::array({{{"action", "modify_file"},
+                      {{"params", json::array({{{"action", "root_update"},
                                                 {"item", {{"path", "3DBenchy.gcode"}}}}})}});
     settle();
     fire_notification("notify_klippy_ready", {{"params", json::array({})}});

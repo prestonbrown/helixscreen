@@ -1,0 +1,247 @@
+diff --git a/include/lvgl/drivers/display/lv_linux_drm.h b/include/lvgl/drivers/display/lv_linux_drm.h
+--- a/include/lvgl/drivers/display/lv_linux_drm.h
++++ b/include/lvgl/drivers/display/lv_linux_drm.h
+@@ -92,6 +92,20 @@
+ void lv_linux_drm_set_preferred_mode(lv_display_t * disp, uint32_t hdisplay, uint32_t vdisplay);
+ 
+ /**
++ * @brief Render at a logical size below the mode's and upscale each frame into the dumb buffers
++ *
++ * LVGL draws into one logical canvas (direct mode); every frame its dirty areas, and the
++ * previous frame's, are upscaled and rotated into the dumb buffer that is flipped on screen.
++ * Sets the display's resolution and buffers. Dumb-buffer driver only, after
++ * lv_linux_drm_set_file(); an invalid or native size leaves the display as it is.
++ *
++ * @param disp       display set up by lv_linux_drm_set_file()
++ * @param logical_w  logical width, unrotated
++ * @param logical_h  logical height, unrotated
++ */
++void lv_linux_drm_set_render_scale(lv_display_t * disp, int32_t logical_w, int32_t logical_h);
++
++/**
+  * @brief Automatically find a suitable DRM device path
+  *
+  * Scans the system for available DRM devices and returns the path to a suitable
+diff --git a/src/drivers/display/drm/lv_linux_drm.c b/src/drivers/display/drm/lv_linux_drm.c
+--- a/src/drivers/display/drm/lv_linux_drm.c
++++ b/src/drivers/display/drm/lv_linux_drm.c
+@@ -34,6 +34,10 @@
+ #include <xf86drmMode.h>
+ #include <drm_fourcc.h>
+ 
++/* HelixScreen's render-scale blit (include/render_scale.h, src/platform/render_scale.cpp):
++ * the upscale and the rotation in one pass, where the desktop unit tests run it. */
++#include "render_scale.h"
++
+ #if LV_USE_LINUX_DRM_GBM_BUFFERS
+     #include <gbm.h>
+     #include <linux/dma-buf.h>
+@@ -52,6 +56,7 @@
+ #endif
+ 
+ #define BUFFER_CNT 2
++#define HELIX_RENDER_AREAS_MAX 16
+ 
+ /**********************
+  *      TYPEDEFS
+@@ -90,6 +95,21 @@
+     uint64_t plane_rotation; /* DRM_MODE_ROTATE_* bitmask, 0 = unset */
+     uint32_t preferred_hdisplay; /* requested hdisplay for mode override, 0 = unset (#766) */
+     uint32_t preferred_vdisplay; /* requested vdisplay for mode override, 0 = unset (#766) */
++    /* Render scale: LVGL draws render_logical_w x render_logical_h into render_buf and
++     * each frame's areas are upscaled into the dumb buffer that goes on screen. Each
++     * dumb buffer is two frames behind, so a frame also repaints the last one's areas.
++     * 0 = off. */
++    int32_t render_logical_w;
++    int32_t render_logical_h;
++    int32_t * render_cols;
++    uint8_t * render_buf;
++    int render_next;
++    int render_cur_cnt;
++    int render_prev_cnt;
++    bool render_cur_full;
++    bool render_prev_full;
++    lv_area_t render_cur[HELIX_RENDER_AREAS_MAX];
++    lv_area_t render_prev[HELIX_RENDER_AREAS_MAX];
+ #if LV_USE_LINUX_DRM_GBM_BUFFERS
+     struct gbm_device * gbm_device;
+ #endif
+@@ -188,7 +208,10 @@
+     drm_dev = (drm_dev_t *) lv_display_get_driver_data(disp);
+     act_buf = lv_display_get_buf_active(disp);
+ 
+-    if(drm_dev->act_buf == NULL) {
++    if(drm_dev->act_buf == NULL && drm_dev->render_logical_w > 0) {
++        drm_dev->act_buf = &drm_dev->drm_bufs[drm_dev->render_next];
++    }
++    else if(drm_dev->act_buf == NULL) {
+ 
+         for(i = 0; i < BUFFER_CNT; i++) {
+             if(act_buf->unaligned_data == drm_dev->drm_bufs[i].map) {
+@@ -286,6 +309,51 @@
+     LV_LOG_INFO("DRM preferred mode set to %ux%u", (unsigned)hdisplay, (unsigned)vdisplay);
+ }
+ 
++void lv_linux_drm_set_render_scale(lv_display_t * disp, int32_t logical_w, int32_t logical_h)
++{
++#if LV_USE_LINUX_DRM_GBM_BUFFERS
++    LV_UNUSED(disp);
++    LV_UNUSED(logical_w);
++    LV_UNUSED(logical_h);
++    LV_LOG_WARN("DRM render scale needs dumb buffers; drawing at the native size");
++#else
++    LV_CHECK_ARG(disp != NULL, return);
++    drm_dev_t * drm_dev = lv_display_get_driver_data(disp);
++    const int32_t native_w = (int32_t)drm_dev->width;
++    const int32_t native_h = (int32_t)drm_dev->height;
++    if(logical_w <= 0 || logical_h <= 0 || logical_w > native_w || logical_h > native_h ||
++       (logical_w == native_w && logical_h == native_h) || drm_dev->render_logical_w > 0) {
++        return;
++    }
++    const lv_color_format_t cf = lv_display_get_color_format(disp);
++    const uint32_t stride = lv_draw_buf_width_to_stride(logical_w, cf);
++    const size_t size = (size_t)stride * (size_t)logical_h;
++    uint8_t * buf = lv_malloc(size + LV_DRAW_BUF_ALIGN - 1);
++    int32_t * cols = lv_malloc(sizeof(int32_t) * (size_t)native_w);
++    if(buf == NULL || cols == NULL) {
++        LV_LOG_ERROR("DRM render scale: no memory for a %" LV_PRId32 "x%" LV_PRId32 " canvas", logical_w, logical_h);
++        lv_free(buf);
++        lv_free(cols);
++        return;
++    }
++    drm_dev->render_buf = buf;
++    drm_dev->render_cols = cols;
++    drm_dev->render_logical_w = logical_w;
++    drm_dev->render_logical_h = logical_h;
++    drm_dev->render_next = 0;
++    drm_dev->render_cur_cnt = 0;
++    drm_dev->render_prev_cnt = 0;
++    drm_dev->render_cur_full = false;
++    drm_dev->render_prev_full = true;
++    drm_dev->act_buf = NULL;
++    lv_display_set_resolution(disp, logical_w, logical_h);
++    lv_display_set_buffers_with_stride(disp, lv_draw_buf_align(buf, cf), NULL, size, stride,
++                                       LV_DISPLAY_RENDER_MODE_DIRECT);
++    LV_LOG_INFO("Render scale: %" LV_PRId32 "x%" LV_PRId32 " logical on a %" LV_PRId32 "x%" LV_PRId32 " panel",
++                logical_w, logical_h, native_w, native_h);
++#endif
++}
++
+ uint64_t lv_linux_drm_get_plane_rotation_mask(lv_display_t * disp)
+ {
+     drm_dev_t * drm_dev = lv_display_get_driver_data(disp);
+@@ -1310,8 +1378,103 @@
+     }
+ }
+ 
++#if !LV_USE_LINUX_DRM_GBM_BUFFERS
++
++static void drm_render_note_area(drm_dev_t * drm_dev, const lv_area_t * area)
++{
++    if(drm_dev->render_cur_full) return;
++    if(drm_dev->render_cur_cnt >= HELIX_RENDER_AREAS_MAX) {
++        drm_dev->render_cur_full = true;
++        return;
++    }
++    drm_dev->render_cur[drm_dev->render_cur_cnt++] = *area;
++}
++
++static void drm_render_blit_area(lv_display_t * disp, drm_dev_t * drm_dev, const lv_area_t * area)
++{
++    lv_draw_buf_t * canvas = lv_display_get_buf_active(disp);
++    const uint32_t px_size = lv_color_format_get_size(lv_display_get_color_format(disp));
++    const int32_t stride = (int32_t)canvas->header.stride;
++    helix_render_blit_t b;
++    b.src = canvas->data + area->y1 * stride + area->x1 * (int32_t)px_size;
++    b.src_stride = stride;
++    b.area.x1 = area->x1;
++    b.area.y1 = area->y1;
++    b.area.x2 = area->x2;
++    b.area.y2 = area->y2;
++    b.quarter_turns = (int)lv_display_get_rotation(disp);
++    b.logical_w = drm_dev->render_logical_w;
++    b.logical_h = drm_dev->render_logical_h;
++    b.native_w = (int32_t)drm_dev->width;
++    b.native_h = (int32_t)drm_dev->height;
++    b.dst = drm_dev->act_buf->map;
++    b.dst_stride = (int32_t)drm_dev->act_buf->pitch;
++    b.px_size = px_size;
++    b.swap_rb = false;
++    b.col_scratch = drm_dev->render_cols;
++    helix_render_blit(&b);
++}
++
++/* Paints this frame's areas and the previous frame's into the dumb buffer about to go
++ * on screen, which last showed the frame before that. */
++static void drm_render_present(lv_display_t * disp, drm_dev_t * drm_dev)
++{
++    if(drm_dev->render_cur_full || drm_dev->render_prev_full) {
++        lv_area_t all;
++        lv_area_set(&all, 0, 0, lv_display_get_horizontal_resolution(disp) - 1,
++                    lv_display_get_vertical_resolution(disp) - 1);
++        drm_render_blit_area(disp, drm_dev, &all);
++    }
++    else {
++        for(int i = 0; i < drm_dev->render_prev_cnt; i++) drm_render_blit_area(disp, drm_dev, &drm_dev->render_prev[i]);
++        for(int i = 0; i < drm_dev->render_cur_cnt; i++) drm_render_blit_area(disp, drm_dev, &drm_dev->render_cur[i]);
++    }
++}
++
++/* After a frame's commit: this frame's areas become the ones the other buffer lacks,
++ * and that buffer is drawn next. A failed commit leaves the frame in the same buffer,
++ * whose previous areas are then unknown, so the next frame repaints all of it. */
++static void drm_render_after_commit(drm_dev_t * drm_dev, bool committed)
++{
++    if(committed) {
++        lv_memcpy(drm_dev->render_prev, drm_dev->render_cur, sizeof(lv_area_t) * (size_t)drm_dev->render_cur_cnt);
++        drm_dev->render_prev_cnt = drm_dev->render_cur_cnt;
++        drm_dev->render_prev_full = drm_dev->render_cur_full;
++        drm_dev->render_next ^= 1;
++    }
++    else {
++        drm_dev->render_prev_full = true;
++    }
++    drm_dev->render_cur_cnt = 0;
++    drm_dev->render_cur_full = false;
++}
++#endif
++
+ static void drm_flush(lv_display_t * disp, const lv_area_t * area, uint8_t * px_map)
+ {
++#if !LV_USE_LINUX_DRM_GBM_BUFFERS
++    {
++        drm_dev_t * scaled = lv_display_get_driver_data(disp);
++        if(scaled != NULL && scaled->render_logical_w > 0) {
++            drm_render_note_area(scaled, area);
++            if(!lv_display_flush_is_last(disp)) return;
++            if(scaled->act_buf == NULL) {
++                LV_LOG_ERROR("drm_flush: no active buffer, skipping frame");
++                lv_display_flush_ready(disp);
++                return;
++            }
++            drm_render_present(disp, scaled);
++            if(drm_dmabuf_set_plane(scaled, scaled->act_buf)) {
++                LV_LOG_ERROR("Flush fail");
++                drm_render_after_commit(scaled, false);
++                return;
++            }
++            drm_render_after_commit(scaled, true);
++            scaled->act_buf = NULL;
++            return;
++        }
++    }
++#endif
+     if(!lv_display_flush_is_last(disp)) return;
+ 
+     LV_UNUSED(area);
+@@ -1414,6 +1577,10 @@
+     }
+ 
+ #else /* dumb buffers */
++    lv_free(drm_dev->render_buf);
++    drm_dev->render_buf = NULL;
++    lv_free(drm_dev->render_cols);
++    drm_dev->render_cols = NULL;
+     for(int i = 0; i < BUFFER_CNT; ++i) {
+         drm_buffer_t * b = &drm_dev->drm_bufs[i];
+ 

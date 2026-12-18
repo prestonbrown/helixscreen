@@ -28,7 +28,9 @@
 #include "led/ui_led_control_overlay.h"
 #include "lvgl.h"
 #include "printer_capabilities_state.h"
+#include "printer_discovery.h"
 #include "printer_fan_state.h"
+#include "printer_profile_state.h"
 #include "printer_state.h"
 #include "probe_sensor_manager.h"
 #include "probe_sensor_types.h"
@@ -127,7 +129,7 @@ void open_advanced() {
 
 #if !defined(HELIX_PLATFORM_ESP32)
 void open_bed_mesh() {
-    ui::open_bed_mesh_panel(screen());
+    ui::open_bed_mesh_panel(screen(), /*profiles=*/true);
 }
 
 void open_input_shaper() {
@@ -372,14 +374,15 @@ CapabilityChipFacts gather_capability_chip_facts() {
 
     f.kinematics = hw.kinematics();
     f.build_volume = hw.build_volume();
+    PrinterDetector::apply_nominal_build_volume(ps.profile_state().printer_type(), f.build_volume);
     f.mcus = hw.mcu_list();
     f.fan_count = PrinterFanState::count_extra_controllable_fans(hw.fans());
     f.led_count = static_cast<int>(hw.leds().size());
     f.led_effect_count = static_cast<int>(hw.led_effects().size());
 
-    const auto probes = sensors::ProbeSensorManager::instance().get_sensors();
-    if (!probes.empty() && probes.front().type != sensors::ProbeSensorType::STANDARD) {
-        f.probe_type = sensors::probe_type_to_display_string(probes.front().type);
+    const auto probe = sensors::ProbeSensorManager::instance().active_probe();
+    if (probe && probe->type != sensors::ProbeSensorType::STANDARD) {
+        f.probe_type = sensors::probe_type_to_display_string(probe->type);
     }
 
     f.accel_count = static_cast<int>(sensors::AccelSensorManager::instance().sensor_count());
@@ -392,14 +395,10 @@ CapabilityChipFacts gather_capability_chip_facts() {
     f.has_tool_changer = hw.has_tool_changer();
 
     auto& ams = AmsState::instance();
-    for (int i = 0; i < ams.backend_count(); ++i) {
-        const auto info = ams.system_info(i);
-        if (!info || !info->presents_filament_system()) {
-            continue;
-        }
+    if (const auto info = ams.system_info(); info && info->presents_filament_system()) {
         const bool tool_changer = is_tool_changer(info->type);
         f.has_tool_changer = f.has_tool_changer || tool_changer;
-        const AmsBackend* backend = ams.get_backend(i);
+        const AmsBackend* backend = ams.get_backend();
         const auto noun = backend ? backend->lane_noun() : helix::ui::LaneNoun::Slot;
         f.filament_systems.push_back({info->type_name, tool_changer,
                                       info->total_slots > 0

@@ -4,30 +4,27 @@
 <component>
   <view name="console_panel" extends="overlay_panel" title="Console">
     <!-- Content Area -->
-    <lv_obj name="overlay_content"
-            width="100%" flex_grow="1" style_pad_all="#space_md" style_pad_top="0" scrollable="false" flex_flow="column"
-            style_pad_gap="#space_sm">
+    <overlay_panel-overlay_content style_pad_all="#space_md"
+                                   style_pad_top="0" scrollable="false" flex_flow="column" style_pad_gap="#space_sm">
       <!-- Disable content when printer not connected or klippy not ready -->
       <bind_state_if_not_eq subject="nav_buttons_enabled" state="disabled" ref_value="1"/>
       <!-- Status message (hidden when empty to avoid dead space) -->
       <text_small name="status_message" width="100%" text="" bind_text="console_status" style_text_align="center">
         <bind_flag_if_eq subject="console_status_visible" flag="hidden" ref_value="0"/>
       </text_small>
-      <!-- Console output (transparent — entries sit directly on the panel card) -->
+      <!-- Console output (transparent — entries sit directly on the panel card).
+           height="0": flex_grow alone sizes the log. A timestamped line re-measures itself
+           on every state change, a press included, and LVGL then sizes its parent from its
+           own height style for one layout pass; a content height there is the whole log,
+           and that pass resets the scroll to the top (#2270). -->
       <lv_obj name="console_container"
-              width="100%" flex_grow="1" style_bg_opa="0" style_pad_all="0" style_pad_right="#space_xs"
+              width="100%" height="0" flex_grow="1" style_bg_opa="0" style_pad_all="0" style_pad_right="#space_xs"
               scrollable="true" flex_flow="column" style_pad_gap="#space_xxs">
         <!-- Console entries populated dynamically by C++ (text_small labels) -->
         <!-- Empty state (shown when no history available, inside console bg) -->
-        <lv_obj name="empty_state"
-                width="100%" height="100%" flex_flow="column" style_flex_main_place="center"
-                style_flex_cross_place="center" style_flex_track_place="center" style_pad_gap="#space_md"
-                scrollable="false">
-          <bind_flag_if_eq subject="console_has_entries" flag="hidden" ref_value="1"/>
-          <icon src="console" size="xl" variant="secondary"/>
-          <text_heading width="content" text="No History" style_text_align="center"/>
-          <text_muted width="content" text="G-code commands will appear here" style_text_align="center"/>
-        </lv_obj>
+        <empty_state name="empty_state"
+                     icon="console" icon_size="xl" title="No History" text="G-code commands will appear here"
+                     shown_subject="console_has_entries"/>
       </lv_obj>
       <!-- G-code composer: one recessed field with the actions living inside it.
            The row itself carries the input background; the textarea is transparent
@@ -62,6 +59,6 @@
           <event_cb trigger="clicked" callback="on_console_send_clicked"/>
         </ui_button>
       </lv_obj>
-    </lv_obj>
+    </overlay_panel-overlay_content>
   </view>
 </component>

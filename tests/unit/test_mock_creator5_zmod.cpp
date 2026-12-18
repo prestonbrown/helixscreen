@@ -2,17 +2,20 @@
 
 #include "ams_backend.h"
 #include "ams_types.h"
+#include "mock/moonraker_client_mock_impl.h"
 #include "moonraker_client_mock.h"
 #include "printer_discovery.h"
 #include "test_helpers/scoped_env.h"
 #include "test_helpers/scoped_runtime_config.h"
 #include "toolchanger_addon.h"
 
+#include <algorithm>
 #include <chrono>
 #include <condition_variable>
 #include <functional>
 #include <mutex>
 #include <optional>
+#include <string>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
@@ -97,7 +100,7 @@ TEST_CASE("The Z-Mod C5 persona reports Z-Mod's objects", "[mock][creator5][zmod
     CHECK(helix::toolchanger_addon::machine_name(hw) == "Creator 5 Pro");
     CHECK(helix::toolchanger_addon::resolve_material_source(hw).present);
     // The firmware reports the head count here, not the 24-entry palette size.
-    CHECK(mock.zmod_color_status().value("color_limit", -1) == 4);
+    CHECK(mock.impl().zmod_color_status().value("color_limit", -1) == 4);
     CHECK_FALSE(hw.has_tool_changer());
     CHECK(hw.tool_names().size() == 4);
 
@@ -206,15 +209,64 @@ TEST_CASE("The mock persona and HELIX_MOCK_AMS pick the mock AMS's type",
     config->use_real_ams = false;
     REQUIRE(config->should_mock_ams());
 
-    // The AFC topology still simulated by the mock backend; `afc` itself is mock hardware.
-    auto [variable, value, type] = GENERATE(table<const char*, const char*, helix::AmsType>(
-        {{"HELIX_MOCK_AMS", "quattro_box", helix::AmsType::AFC},
-         {"HELIX_MOCK_AMS", "quattrobox", helix::AmsType::AFC}}));
-    CAPTURE(variable, value);
-    helix::ScopedEnv env{variable, value};
+    // Every AFC unit and the ACE Pro are mock hardware: the mock backend declines them.
+    const char* mode = GENERATE("afc", "quattro_box", "quattrobox", "afc_bmcu", "ace");
+    CAPTURE(mode);
+    helix::ScopedEnv env{"HELIX_MOCK_AMS", mode};
+    CHECK(helix::AmsBackend::create(helix::AmsType::NONE, nullptr, nullptr) == nullptr);
+}
+
+TEST_CASE("A Happy Hare unit mode on a persona with no mmu draws that unit on the mock backend",
+          "[mock][creator5][ams]") {
+    MockTopologyGuards guards;
+    helix::ScopedEnv zmod{"HELIX_MOCK_PRINTER", "creator5_zmod"};
+    ScopedRuntimeConfig scoped_config;
+    auto* config = get_runtime_config();
+    config->test_mode = true;
+    config->use_real_ams = false;
+    REQUIRE(config->should_mock_ams());
+
+    struct Row {
+        const char* mode;
+        const char* model;
+        helix::PathTopology topology;
+    };
+    const Row row = GENERATE(Row{"hh_vivid", "VVD", helix::PathTopology::LINEAR},
+                             Row{"hh_night_owl", "NightOwl", helix::PathTopology::HUB});
+    CAPTURE(row.mode);
+    helix::ScopedEnv env{"HELIX_MOCK_AMS", row.mode};
     auto backend = helix::AmsBackend::create(helix::AmsType::NONE, nullptr, nullptr);
     REQUIRE(backend != nullptr);
-    CHECK(backend->get_system_info().type == type);
+    const auto info = backend->get_system_info();
+    REQUIRE_FALSE(info.units.empty());
+    CHECK(info.units[0].model == row.model);
+    CHECK(info.units[0].topology == row.topology);
+}
+
+TEST_CASE("A Happy Hare unit mode builds the lanes the unit is sold with",
+          "[mock][creator5][ams][2044]") {
+    struct Row {
+        const char* mode;
+        int gates;
+        int lanes;
+    };
+    for (const Row& row : {Row{"hh_night_owl", 6, 2}, Row{"hh_qidi", 2, 4}}) {
+        MockTopologyGuards guards;
+        helix::ScopedEnv zmod{"HELIX_MOCK_PRINTER", "creator5_zmod"};
+        ScopedRuntimeConfig scoped_config;
+        auto* config = get_runtime_config();
+        config->test_mode = true;
+        config->use_real_ams = false;
+        config->mock_ams_gate_count = row.gates;
+        REQUIRE(config->should_mock_ams());
+
+        helix::ScopedEnv env{"HELIX_MOCK_AMS", row.mode};
+        auto backend = helix::AmsBackend::create(helix::AmsType::NONE, nullptr, nullptr);
+        INFO(row.mode);
+        REQUIRE(backend != nullptr);
+        // HELIX_AMS_GATES cannot give a real product lanes it is not built with.
+        CHECK(backend->get_system_info().total_slots == row.lanes);
+    }
 }
 
 TEST_CASE("A mock-hardware persona declines the mock AMS backend", "[mock][creator5][zmod]") {
@@ -319,4 +371,42 @@ TEST_CASE("An older Z-Mod AD5X without an AFC surface keeps the IFS backend",
                                   "filament_motion_sensor ifs_motion_sensor", "extruder"}));
     CHECK_FALSE(hw.has_zmod_afc());
     CHECK(hw.mmu_type() == helix::AmsType::AD5X_IFS);
+}
+
+// A Creator 5 Pro has one part fan (fanM106, the one M106 drives) and a
+// heater_fan per head (heat_fan, heat_fan1..3), as assets/config/presets/
+// creator5_pro.json lists them. The toolchanger mock's generic per-tool fans
+// model klipper-toolchanger configs, not this machine.
+TEST_CASE("The Reforge persona carries the Creator 5's own fans, not generic tool fans",
+          "[mock][creator5][fan]") {
+    MockTopologyGuards guards;
+
+    SECTION("creator5 under its default toolchanger mock") {
+        helix::ScopedEnv reforge{"HELIX_MOCK_PRINTER", "creator5"};
+        MoonrakerClientMock mock(MoonrakerClientMock::PrinterType::FLASHFORGE_CREATOR5);
+        const helix::PrinterDiscovery hw = mock.hardware();
+        REQUIRE(hw.has_tool_changer());
+        const auto& fans = hw.fans();
+        for (const auto& fan : fans) {
+            INFO(fan);
+            CHECK(fan.find("_part_fan") == std::string::npos);
+            CHECK(fan.find("_hotend_fan") == std::string::npos);
+        }
+        for (const char* own :
+             {"fan_generic fanM106", "heater_fan heat_fan", "heater_fan heat_fan1",
+              "heater_fan heat_fan2", "heater_fan heat_fan3"}) {
+            INFO(own);
+            CHECK(std::find(fans.begin(), fans.end(), own) != fans.end());
+        }
+    }
+
+    SECTION("another persona under the toolchanger mock keeps the per-tool fans") {
+        helix::ScopedEnv tc{"HELIX_MOCK_AMS", "toolchanger"};
+        MoonrakerClientMock mock(MoonrakerClientMock::PrinterType::VORON_24);
+        const auto fans = mock.hardware().fans();
+        for (const char* tool_fan : {"fan_generic T0_part_fan", "heater_fan T3_hotend_fan"}) {
+            INFO(tool_fan);
+            CHECK(std::find(fans.begin(), fans.end(), tool_fan) != fans.end());
+        }
+    }
 }

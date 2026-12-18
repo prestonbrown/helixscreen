@@ -40,9 +40,7 @@ using json = nlohmann::json;
 
 using namespace helix;
 
-// ============================================================================
 // Test Fixture
-// ============================================================================
 
 class FilamentSensorTestFixture : public LVGLTestFixture {
   public:
@@ -85,9 +83,7 @@ class FilamentSensorTestFixture : public LVGLTestFixture {
 
 // Static members
 
-// ============================================================================
 // Type Helper Tests (filament_sensor_types.h)
-// ============================================================================
 
 TEST_CASE("FilamentSensorTypes - role string conversion", "[filament][types]") {
     SECTION("role_to_display_string") {
@@ -131,9 +127,7 @@ TEST_CASE("FilamentSensorTypes - type string conversion", "[filament][types]") {
     }
 }
 
-// ============================================================================
 // Sensor Discovery Tests
-// ============================================================================
 
 TEST_CASE_METHOD(FilamentSensorTestFixture, "FilamentSensorManager - discovery",
                  "[filament][discovery]") {
@@ -225,9 +219,7 @@ TEST_CASE_METHOD(FilamentSensorTestFixture, "FilamentSensorManager - discovery",
     }
 }
 
-// ============================================================================
 // Role Assignment Tests
-// ============================================================================
 
 TEST_CASE_METHOD(FilamentSensorTestFixture, "FilamentSensorManager - role assignment",
                  "[filament][roles]") {
@@ -287,19 +279,24 @@ TEST_CASE_METHOD(FilamentSensorTestFixture, "FilamentSensorManager - role assign
     }
 
     SECTION("Assigning role to unknown sensor does nothing") {
+        std::vector<FilamentSensorRole> before;
+        for (const auto& config : mgr().get_sensors()) {
+            before.push_back(config.role);
+        }
         mgr().set_role("filament_switch_sensor nonexistent",
                        static_cast<uint8_t>(FilamentSensorRole::RUNOUT));
 
-        // No sensor should have RUNOUT assigned
+        // The sensor holding RUNOUT keeps it: an unknown name takes nothing from it.
+        std::vector<FilamentSensorRole> after;
         for (const auto& config : mgr().get_sensors()) {
-            REQUIRE(config.role == FilamentSensorRole::NONE);
+            after.push_back(config.role);
         }
+        REQUIRE(std::count(before.begin(), before.end(), FilamentSensorRole::RUNOUT) == 1);
+        CHECK(after == before);
     }
 }
 
-// ============================================================================
 // Enable/Disable Tests
-// ============================================================================
 
 TEST_CASE_METHOD(FilamentSensorTestFixture, "FilamentSensorManager - enable/disable",
                  "[filament][enable]") {
@@ -349,9 +346,7 @@ TEST_CASE_METHOD(FilamentSensorTestFixture, "FilamentSensorManager - enable/disa
     }
 }
 
-// ============================================================================
 // State Update Tests
-// ============================================================================
 
 TEST_CASE_METHOD(FilamentSensorTestFixture, "FilamentSensorManager - state updates",
                  "[filament][state]") {
@@ -430,9 +425,7 @@ TEST_CASE_METHOD(FilamentSensorTestFixture, "FilamentSensorManager - state updat
     }
 }
 
-// ============================================================================
 // State Query Tests
-// ============================================================================
 
 TEST_CASE_METHOD(FilamentSensorTestFixture, "FilamentSensorManager - state queries",
                  "[filament][queries]") {
@@ -507,9 +500,7 @@ TEST_CASE_METHOD(FilamentSensorTestFixture, "FilamentSensorManager - state queri
     }
 }
 
-// ============================================================================
 // Subject Value Tests
-// ============================================================================
 
 TEST_CASE_METHOD(FilamentSensorTestFixture, "FilamentSensorManager - subject values",
                  "[filament][subjects]") {
@@ -583,9 +574,7 @@ TEST_CASE_METHOD(FilamentSensorTestFixture, "FilamentSensorManager - subject val
     }
 }
 
-// ============================================================================
 // Initial Status Update Tests
-// ============================================================================
 
 TEST_CASE_METHOD(FilamentSensorTestFixture,
                  "FilamentSensorManager - first status update always fires subjects",
@@ -633,9 +622,7 @@ TEST_CASE_METHOD(FilamentSensorTestFixture,
     }
 }
 
-// ============================================================================
 // Motion Sensor Tests
-// ============================================================================
 
 TEST_CASE_METHOD(FilamentSensorTestFixture, "FilamentSensorManager - motion sensors",
                  "[filament][motion]") {
@@ -652,9 +639,7 @@ TEST_CASE_METHOD(FilamentSensorTestFixture, "FilamentSensorManager - motion sens
     }
 }
 
-// ============================================================================
 // Edge Cases and Error Handling
-// ============================================================================
 
 TEST_CASE_METHOD(FilamentSensorTestFixture, "FilamentSensorManager - edge cases",
                  "[filament][edge]") {
@@ -706,9 +691,7 @@ TEST_CASE_METHOD(FilamentSensorTestFixture, "FilamentSensorManager - edge cases"
     }
 }
 
-// ============================================================================
 // Thread Safety Tests (basic validation)
-// ============================================================================
 
 TEST_CASE_METHOD(FilamentSensorTestFixture, "FilamentSensorManager - thread safety basics",
                  "[filament][threading]") {
@@ -737,9 +720,7 @@ TEST_CASE_METHOD(FilamentSensorTestFixture, "FilamentSensorManager - thread safe
     }
 }
 
-// ============================================================================
 // Saved Settings
-// ============================================================================
 
 namespace {
 

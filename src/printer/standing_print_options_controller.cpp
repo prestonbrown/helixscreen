@@ -11,6 +11,7 @@
 #include "i_moonraker_client.h"
 #include "json_utils.h"
 #include "moonraker_db_item.h"
+#include "printer_plugin_status_state.h"
 #include "printer_state.h"
 #include "settings_manager.h"
 #include "standing_print_options.h"
@@ -60,12 +61,7 @@ StandingPrintOptionsController::StandingPrintOptionsController(IMoonrakerAPI* ap
 }
 
 std::string StandingPrintOptionsController::render_now() {
-    auto& ams = AmsState::instance();
-    std::vector<const AmsBackend*> backends;
-    for (int i = 0; i < ams.backend_count(); ++i) {
-        backends.push_back(ams.get_backend(i));
-    }
-    return render_standing_gcode(backends);
+    return render_standing_gcode(AmsState::instance().get_backend());
 }
 
 void StandingPrintOptionsController::on_plugin_probed() {

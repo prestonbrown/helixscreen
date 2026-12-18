@@ -7,7 +7,9 @@
 #include "json_fwd.h"
 #include "memory_monitor.h"
 #include "screensaver_usage.h"
+#include "system/alert_outcomes.h"
 #include "system/telemetry_manager.h"
+#include "system/usage_actions.h"
 #include "telemetry_manager_test_access.h"
 
 #include <chrono>
@@ -26,6 +28,9 @@
  */
 class TelemetryTestFixture {
   public:
+    /// The UTC day every test starts on: 2026-12-08.
+    static constexpr int64_t kFixtureDay = 20795;
+
     TelemetryTestFixture() {
         // Create unique temp directory per test run
         temp_dir_ = std::filesystem::temp_directory_path() /
@@ -59,6 +64,7 @@ class TelemetryTestFixture {
         // Frozen before init() so every window starts on the manual clock and
         // holds only the time a test steps, however slowly the test runs.
         TelemetryManagerTestAccess::freeze_clock(tm);
+        TelemetryManagerTestAccess::set_today(tm, kFixtureDay);
         tm.init(temp_dir_.string());
         tm.set_enabled(false);
         tm.clear_queue();
@@ -73,6 +79,8 @@ class TelemetryTestFixture {
 
         TelemetryManager::instance().shutdown();
         TelemetryManagerTestAccess::unfreeze_clock(TelemetryManager::instance());
+        TelemetryManagerTestAccess::set_today(TelemetryManager::instance(), std::nullopt);
+        TelemetryManagerTestAccess::set_wall_time(TelemetryManager::instance(), std::nullopt);
 
         // Clean up temp directory - best effort
         std::error_code ec;
@@ -120,9 +128,28 @@ inline std::map<std::string, nlohmann::json> record_one_of_every_event(Telemetry
         tm.clear_queue();
     };
 
+    // The renderer and the top overlay are process-wide; set here so the session
+    // and hang events show every field they can carry, and forgotten at the end.
+    // The session event is sent before a first 3D preview, so it carries the identity
+    // the previous run stored; the hang and performance events carry this run's.
+    helix::telemetry_context::GlRenderer prior;
+    prior.name = "llvmpipe";
+    prior.software = true;
+    prior.driver = "LLVM 15.0.6";
+    prior.version = "OpenGL ES 3.2 Mesa 22.3.6";
+    helix::telemetry_context::seed_persisted_gl_renderer(prior);
+    helix::telemetry_context::set_top_overlay("print_file_detail");
+
     tm.record_session();
     collect();
-    tm.record_print_outcome("completed", 600, 5, 300.0f, "PLA", 200, 60);
+    helix::telemetry_context::set_gl_renderer("llvmpipe (LLVM 15.0.6, 128 bits)",
+                                              "OpenGL ES 3.2 Mesa 22.3.6");
+    helix::PrintOutcomeDetail outcome_detail;
+    outcome_detail.progress_pct = 42;
+    outcome_detail.cancel_origin = "in_app";
+    outcome_detail.failure_class = "none";
+    outcome_detail.cancelled_first_layer = 1;
+    tm.record_print_outcome("cancelled", 600, 5, 300.0f, "PLA", 200, 60, outcome_detail);
     collect();
     TelemetryManager::UpdateFailureDetail update_detail;
     update_detail.transfer_error = "http";
@@ -141,6 +168,7 @@ inline std::map<std::string, nlohmann::json> record_one_of_every_event(Telemetry
     helix::MemoryWarningEvent warning;
     warning.level = helix::MemoryPressureLevel::warning;
     warning.reason = "rss_growth";
+    warning.reason_code = "growth";
     tm.record_memory_warning(warning);
     collect();
     tm.record_hardware_profile();
@@ -152,7 +180,24 @@ inline std::map<std::string, nlohmann::json> record_one_of_every_event(Telemetry
     TelemetryManagerTestAccess::advance_clock(tm, 90s);
     tm.notify_panel_changed("controls");
     tm.notify_overlay_opened("fan_control_overlay");
+    tm.notify_top_overlay_changed("fan_control_overlay");
     tm.notify_widget_interaction("temperature");
+    tm.notify_modal_opened("job_queue_modal");
+    tm.notify_modal_closed("job_queue_modal", true);
+    tm.notify_tap();
+    tm.notify_disabled_tap("back_button");
+    tm.notify_touch_miss("medium:auto:8-24");
+    helix::camera_telemetry::Summary camera;
+    camera.fps_bucket = 2;
+    tm.notify_camera_session("ustreamer", camera);
+    helix::alerts::record(helix::alerts::Alert::UpdateAvailable, helix::alerts::Outcome::Shown);
+    helix::alerts::record(helix::alerts::Alert::UpdateAvailable, helix::alerts::Outcome::Acted);
+    tm.notify_overlay_closed("fan_control_overlay", true);
+    helix::usage::count(helix::usage::Action::CoachRunStarted);
+    TelemetryManagerTestAccess::advance_clock(tm, 10s);
+    tm.notify_screen_idle(true);
+    TelemetryManagerTestAccess::advance_clock(tm, 5s);
+    tm.notify_screen_idle(false);
     tm.record_panel_usage();
     collect();
 
@@ -194,7 +239,27 @@ inline std::map<std::string, nlohmann::json> record_one_of_every_event(Telemetry
     collect();
     tm.record_print_start_context("local", true, 5000000, 3600, "PrusaSlicer", 1, false);
     collect();
-    tm.record_error("moonraker_api", "timeout", "get_printer_objects");
+    tm.record_filament_op("afc", helix::telemetry::FilamentOp::ToolChange,
+                          helix::telemetry::FilamentOpOutcome::Failed,
+                          helix::telemetry::FilamentOpError::Hub, 45, true);
+    collect();
+    tm.record_calibration_outcome("input_shaper", helix::telemetry::CalibrationOutcome::Failed,
+                                  helix::telemetry::FailureClass::Accelerometer, 400);
+    collect();
+    TelemetryManagerTestAccess::set_wall_time(tm, 1000);
+    tm.notify_wizard_step("wifi", 4);
+    TelemetryManagerTestAccess::set_wall_time(tm, 1240);
+    TelemetryManagerTestAccess::advance_clock(tm, 240s);
+    tm.notify_wizard_finished();
+    TelemetryManagerTestAccess::set_wall_time(tm, std::nullopt);
+    collect();
+    // error_encountered's richest shape: a hang adds the screen, the renderer
+    // and what its main thread was waiting on.
+    helix::HangMemoryContext hang_memory;
+    hang_memory.mem_available_mb = 19;
+    hang_memory.pressure = helix::MemoryPressureLevel::critical;
+    hang_memory.major_faults = 81234;
+    tm.record_main_loop_hang(92000, hang_memory, {"S", "futex_do_wait"});
     collect();
     fx.write_file(
         "crash.txt",
@@ -210,11 +275,16 @@ inline std::map<std::string, nlohmann::json> record_one_of_every_event(Telemetry
         "reg_sp:0x7ffc0000\n"
         "reg_lr:0x401200\n"
         "reg_bp:0x7ffc0040\n"
+        "reg_x19:0x7ffc0100\n"
         "load_base:0x400000\n"
         "bt:0x401000\n"
         "bt:0x401200\n"
         "map:00400000-00500000 r-xp 00000000 00:00 0 /opt/helixscreen/bin/helix-screen\n");
     tm.check_previous_crash();
     collect();
+
+    helix::telemetry_context::set_gl_renderer(nullptr);
+    helix::telemetry_context::seed_persisted_gl_renderer({});
+    helix::telemetry_context::set_top_overlay("");
     return by_name;
 }

@@ -16,6 +16,8 @@
 #include "app_globals.h"
 #include "connection_state.h"
 #include "core/update_queue.h"
+#include "printer_network_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "test_helpers/afc_test_access.h"
 #include "test_helpers/registered_backend.h"
@@ -39,9 +41,7 @@ nlohmann::json status_frame(const nlohmann::json& status, double eventtime) {
             {"params", nlohmann::json::array({status, eventtime})}};
 }
 
-// ---------------------------------------------------------------------------
 // Link loss during a print
-// ---------------------------------------------------------------------------
 
 class LinkLossFixture : public LVGLTestFixture {
   public:
@@ -130,9 +130,7 @@ TEST_CASE_METHOD(LinkLossFixture,
     CHECK(lv_subject_get_int(state().print_state().get_print_progress_subject()) == 80);
 }
 
-// ---------------------------------------------------------------------------
 // AMS: the hardware disagrees with what the UI holds
-// ---------------------------------------------------------------------------
 
 namespace {
 

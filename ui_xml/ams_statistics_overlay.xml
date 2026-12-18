@@ -1,0 +1,38 @@
+<?xml version="1.0"?>
+<!-- Copyright (C) 2026 356C LLC -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Filament system statistics: lifetime totals, average swap time, each slot's
+     health and the service counters. Rows are built by AmsStatisticsOverlay from
+     what the system keeps; a group with nothing to show is hidden. -->
+<component>
+  <view name="ams_statistics_overlay"
+        extends="overlay_panel" z_offset_save_subject="" title="Statistics" bg_color="#screen_bg">
+    <overlay_panel-overlay_content style_pad_all="#space_md"
+                                   scrollable="true" flex_flow="column" style_pad_gap="#space_sm">
+      <setting_group_header name="header_counters" title="SERVICE COUNTERS" icon="wrench" hide_icon="false">
+        <bind_flag_if_eq subject="ams_stats_has_counters" flag="hidden" ref_value="0"/>
+      </setting_group_header>
+      <setting_group name="group_counters">
+        <bind_flag_if_eq subject="ams_stats_has_counters" flag="hidden" ref_value="0"/>
+      </setting_group>
+      <setting_group_header name="header_totals" title="TOTALS" icon="chart_line" hide_icon="false">
+        <bind_flag_if_eq subject="ams_stats_has_totals" flag="hidden" ref_value="0"/>
+      </setting_group_header>
+      <setting_group name="group_totals">
+        <bind_flag_if_eq subject="ams_stats_has_totals" flag="hidden" ref_value="0"/>
+      </setting_group>
+      <setting_group_header name="header_swap_times" title="AVERAGE SWAP TIME" icon="clock" hide_icon="false">
+        <bind_flag_if_eq subject="ams_stats_has_swap_times" flag="hidden" ref_value="0"/>
+      </setting_group_header>
+      <setting_group name="group_swap_times">
+        <bind_flag_if_eq subject="ams_stats_has_swap_times" flag="hidden" ref_value="0"/>
+      </setting_group>
+      <setting_group_header name="header_lanes" title="LOADING HEALTH" icon="filament" hide_icon="false">
+        <bind_flag_if_eq subject="ams_stats_has_lanes" flag="hidden" ref_value="0"/>
+      </setting_group_header>
+      <setting_group name="group_lanes">
+        <bind_flag_if_eq subject="ams_stats_has_lanes" flag="hidden" ref_value="0"/>
+      </setting_group>
+    </overlay_panel-overlay_content>
+  </view>
+</component>

@@ -20,14 +20,26 @@ A level given on the command line wins over the settings file. The order is `--l
 
 ---
 
+## G-code console
+
+These two keys are at the top level of the `console` section and are **per screen**. They are the toggles in the console's own settings: open **Advanced > G-code Console** and tap the gear icon.
+
+| Key | Default | Values | What it does |
+|-----|---------|--------|--------------|
+| `console.filter_temps` | `true` | `true` or `false` | Hides the periodic temperature status lines from the console. **Hide Temperature Reports**. |
+| `console.filter_firmware_noise` | `true` | `true` or `false` | Hides routine firmware chatter from the console. **Hide Firmware Noise**. |
+
+---
+
 ## Updates
 
 The update channel is in the `update` section. **Settings > Updates > Update Channel** changes it.
 
 | Key | Default | Values | What it does |
 |-----|---------|--------|--------------|
-| `update.channel` | `0` | `0` Stable, `1` Beta, `2` Dev | Which releases HelixScreen offers. Stable and Beta come from HelixScreen's release servers and fall back to GitHub releases. Dev needs a dev address (below) and is offered only when `beta_features` is on. |
-| `beta_features` (top level) | `false` | `true` or `false` | Turns on beta features, including the **Dev** entry in the channel list. Always on under `--test`. You can also switch it by tapping the version button seven times in **Settings > Help & About > About**. See [Beta Features](../guide/beta-features.md). |
+| `update.channel` | `0` | `0` Stable, `1` Beta, `2` Dev | Which releases HelixScreen offers. Stable and Beta come from HelixScreen's release servers and fall back to GitHub releases. Dev reads the dev channel from the same servers, with no GitHub fallback. |
+| `beta_features` (top level) | `false` | `true` or `false` | Turns on beta features. Always on under `--test`. You can also switch it by tapping the version button seven times in **Settings > Help & About > About**. See [Beta Features](../guide/beta-features.md). |
+| `update.auto_mode` | `1` | `0` Off, `1` Download and ask, `2` Install overnight | How HelixScreen handles a new release. `0` leaves it to you, `1` downloads it and asks before installing, and `2` also installs it overnight. **Settings > Updates > Automatic Updates**, where **Install overnight** is offered only on screens that can roll back a failed install. |
 
 The server addresses are **not** in `settings.json`. The updater installs whatever those addresses serve, and `settings.json` can be edited from the web, so they live in a separate file that only root can write: `/var/lib/helixscreen/update_urls.json`. HelixScreen ignores `r2_url` and `dev_url` in `settings.json` and logs a warning if it finds them.
 
@@ -41,7 +53,7 @@ The server addresses are **not** in `settings.json`. The updater installs whatev
 | Key | Default | What it does |
 |-----|---------|--------------|
 | `r2_url` | `""` (HelixScreen's own server, `https://releases.helixscreen.org`) | The base address for update manifests. Every channel reads `<r2_url>/<channel>/manifest.json`. Self-hosters can point this at their own server. A trailing slash is removed. |
-| `dev_url` | `""` | The address of the Dev channel. When set and the channel is Dev, HelixScreen reads `<dev_url>/manifest.json` directly. It must start with `http://` or `https://`. Choosing Dev in the menu while this is empty is refused with the message "Dev channel requires dev_url in update_urls.json". |
+| `dev_url` | `""` | The address of the Dev channel. When set and the channel is Dev, HelixScreen reads `<dev_url>/manifest.json` directly. It must start with `http://` or `https://`. Empty, the Dev channel reads `https://releases.helixscreen.org/dev/manifest.json` (or `<r2_url>/dev/manifest.json`), and unlike Beta it has no GitHub fallback. |
 
 The file is used only when it is owned by root or the user HelixScreen runs as, and neither the group nor others can write to it. The folder `/var/lib/helixscreen` is created by the service unit or init script on every platform. Where it is missing:
 
@@ -49,6 +61,16 @@ The file is used only when it is owned by root or the user HelixScreen runs as, 
 sudo mkdir -p /var/lib/helixscreen && sudo chown root:root /var/lib/helixscreen && sudo chmod 755 /var/lib/helixscreen
 sudo install -o root -g root -m 644 update_urls.json /var/lib/helixscreen/update_urls.json
 ```
+
+### Set by HelixScreen, leave alone
+
+These top-level keys remember your answer to the offer to install the HelixScreen plugin. They have no menu row, and HelixScreen rewrites them itself.
+
+| Key | Default | What it does |
+|-----|---------|--------------|
+| `plugin_install_declined` | `false` | Set to `true` when you decline the offer for good, so it is not shown again. |
+| `plugin_prompt_snoozed_at` | `0` | The time, in Unix seconds, when you postponed the offer. The offer returns after 7 days. |
+| `plugin_prompt_unmeasured_starts` | `0` | Counts starts while the screen's clock is not trusted, so a postponed offer still returns after enough starts when 7 days cannot be measured. |
 
 ### Update reminders
 

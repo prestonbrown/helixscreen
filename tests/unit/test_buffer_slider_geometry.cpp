@@ -21,10 +21,10 @@ using namespace helix::ui;
 constexpr int kW = 24;
 constexpr int kH = 114;
 
-TEST_CASE("buffer_slider_geometry: loose up, tight down", "[buffer][slider][geometry]") {
+TEST_CASE("buffer_slider_geometry: expanded up, compressed down", "[buffer][slider][geometry]") {
     CHECK(buffer_slider_geometry(0.0f, kW, kH).block.y == 49);
-    CHECK(buffer_slider_geometry(1.0f, kW, kH).block.y == 9);
-    CHECK(buffer_slider_geometry(-1.0f, kW, kH).block.y == 89);
+    CHECK(buffer_slider_geometry(-1.0f, kW, kH).block.y == 9);
+    CHECK(buffer_slider_geometry(1.0f, kW, kH).block.y == 89);
     CHECK(buffer_slider_geometry(0.0f, kW, kH).block.h == 16);
     CHECK(buffer_slider_y(0.0f, kH) == 57);
 }
@@ -63,17 +63,17 @@ TEST_CASE("buffer_slider_geometry: the target window holds the block while on ta
         CHECK(b.y > g.target.y);
         CHECK(b.y + b.h < g.target.y + g.target.h);
     }
-    const auto off = buffer_slider_geometry(-0.5f, kW, kH).block;
+    const auto off = buffer_slider_geometry(0.5f, kW, kH).block;
     CHECK(off.y + off.h > g.target.y + g.target.h);
 }
 
-TEST_CASE("buffer_slider_geometry: the end stops cover block centres past the fault band",
+TEST_CASE("buffer_slider_geometry: the end stops cover block centres past the end-stop band",
           "[buffer][slider][geometry]") {
     const auto g = buffer_slider_geometry(0.0f, kW, kH);
     CHECK(g.danger_top.y == 9);
-    CHECK(g.danger_top.h == 20); // down to the centre at +0.7
-    CHECK(g.danger_bottom.y == 85);
-    CHECK(g.danger_bottom.h == 20);
+    CHECK(g.danger_top.h == 12); // down to the centre at -0.9 (expanded end)
+    CHECK(g.danger_bottom.y == 93);
+    CHECK(g.danger_bottom.h == 12);
     CHECK(g.danger_top.x == 2);
     CHECK(g.danger_top.w == 20);
 }
@@ -92,8 +92,8 @@ TEST_CASE("buffer_slider_geometry: grip lines across a chunky block, none on a t
 
 TEST_CASE("buffer_slider_geometry: out-of-range bias stays in the housing",
           "[buffer][slider][geometry]") {
-    CHECK(buffer_slider_geometry(3.0f, kW, kH).block.y == 9);
-    CHECK(buffer_slider_geometry(-3.0f, kW, kH).block.y == 89);
+    CHECK(buffer_slider_geometry(-3.0f, kW, kH).block.y == 9);
+    CHECK(buffer_slider_geometry(3.0f, kW, kH).block.y == 89);
     CHECK(buffer_slider_geometry(std::nanf(""), kW, kH).block.y == 49);
 }
 
@@ -106,18 +106,18 @@ TEST_CASE("buffer_slider_geometry: small and empty boxes", "[buffer][slider][geo
     CHECK(buffer_slider_geometry(0.5f, 24, 0).target.h == 0);
 }
 
-TEST_CASE("buffer_trace_y: the full height, loose at the top", "[buffer][trace][geometry]") {
-    CHECK(buffer_trace_y(1.0f, 101) == 0);
+TEST_CASE("buffer_trace_y: the full height, expanded at the top", "[buffer][trace][geometry]") {
+    CHECK(buffer_trace_y(-1.0f, 101) == 0);
     CHECK(buffer_trace_y(0.0f, 101) == 50);
-    CHECK(buffer_trace_y(-1.0f, 101) == 100);
-    CHECK(buffer_trace_y(-3.0f, 101) == 100);
+    CHECK(buffer_trace_y(1.0f, 101) == 100);
+    CHECK(buffer_trace_y(3.0f, 101) == 100);
     CHECK(buffer_trace_y(0.5f, 0) == 0);
 }
 
 TEST_CASE("buffer_trace_polylines: newest at x = 0, each reading a step",
           "[buffer][trace][geometry]") {
     // now = 100 s, 120 px wide: 60 s of history is 120 px, 2 px per second.
-    const std::vector<BufferTracePoint> w = {{40000, 0.0f, true}, {70000, 0.5f, true}};
+    const std::vector<BufferTracePoint> w = {{40000, 0.0f, true}, {70000, -0.5f, true}};
     const auto lines = buffer_trace_polylines(w, 100000, 120, 100);
     REQUIRE(lines.size() == 1);
     const auto& l = lines[0];
@@ -130,32 +130,31 @@ TEST_CASE("buffer_trace_polylines: newest at x = 0, each reading a step",
     CHECK(l[2].y == 50);
     CHECK(l[3].x == 120); // ... held back to 40 s, the window's start
     CHECK(l[3].y == 50);
-    CHECK(l[0].y == buffer_trace_y(0.5f, 100));
+    CHECK(l[0].y == buffer_trace_y(-0.5f, 100));
 }
 
 TEST_CASE("buffer_trace_polylines: each reading carries its own band",
           "[buffer][trace][geometry]") {
-    // Oldest to newest: danger, warning, ok. Each step is judged by its own
-    // reading, not by the newest one.
+    // Oldest to newest: at the end stop, off center, near center. Each step is judged by
+    // its own reading, not by the newest one.
     const std::vector<BufferTracePoint> w = {
-        {10000, -0.9f, true}, {40000, 0.5f, true}, {70000, 0.1f, true}};
+        {10000, -0.95f, true}, {40000, 0.5f, true}, {70000, 0.1f, true}};
     const auto lines = buffer_trace_polylines(w, 100000, 120, 100);
     REQUIRE(lines.size() == 1);
     const auto& l = lines[0];
     REQUIRE(l.size() == 6);
     CHECK(l[0].status == ClogMeterStatus::Ok);
     CHECK(l[1].status == ClogMeterStatus::Ok);
-    CHECK(l[2].status == ClogMeterStatus::Warning);
-    CHECK(l[3].status == ClogMeterStatus::Warning);
-    CHECK(l[4].status == ClogMeterStatus::Fault);
-    CHECK(l[5].status == ClogMeterStatus::Fault);
+    CHECK(l[2].status == ClogMeterStatus::Ok);
+    CHECK(l[3].status == ClogMeterStatus::Ok);
+    CHECK(l[4].status == ClogMeterStatus::Warning);
+    CHECK(l[5].status == ClogMeterStatus::Warning);
     // The hold at each reading takes that reading's band; the step between two
     // takes the worse.
     CHECK(buffer_trace_segment_status(l[0], l[1]) == ClogMeterStatus::Ok);
-    CHECK(buffer_trace_segment_status(l[1], l[2]) == ClogMeterStatus::Warning);
-    CHECK(buffer_trace_segment_status(l[2], l[3]) == ClogMeterStatus::Warning);
-    CHECK(buffer_trace_segment_status(l[3], l[4]) == ClogMeterStatus::Fault);
-    CHECK(buffer_trace_segment_status(l[4], l[5]) == ClogMeterStatus::Fault);
+    CHECK(buffer_trace_segment_status(l[2], l[3]) == ClogMeterStatus::Ok);
+    CHECK(buffer_trace_segment_status(l[3], l[4]) == ClogMeterStatus::Warning);
+    CHECK(buffer_trace_segment_status(l[4], l[5]) == ClogMeterStatus::Warning);
 }
 
 TEST_CASE("buffer_trace_polylines: a gap breaks the line", "[buffer][trace][geometry]") {
@@ -268,4 +267,14 @@ TEST_CASE("buffer_trace_polylines: a fill point plots pressure with its own seve
     CHECK(l[2].y == buffer_fill_trace_y(20, 101));
     // Pressure 20 would be a Fault on the bias scale; here it is Ok.
     CHECK(l[2].status == ClogMeterStatus::Ok);
+}
+
+TEST_CASE("buffer_display_position: expanded shows positive, compressed negative",
+          "[buffer][slider][geometry]") {
+    CHECK(buffer_display_position(1.0f) == -1.0f); // +1 bias is compressed
+    CHECK(buffer_display_position(-0.4f) == 0.4f); // tension is expanded
+    CHECK(buffer_display_position(0.0f) == 0.0f);
+    // The slider agrees: a compressed block sits below the expanded one.
+    CHECK(buffer_slider_y(0.8f, kH) > buffer_slider_y(0.0f, kH));
+    CHECK(buffer_slider_y(-0.8f, kH) < buffer_slider_y(0.0f, kH));
 }

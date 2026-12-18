@@ -8,9 +8,11 @@
 #include "ui_temperature_utils.h"
 
 #include "app_globals.h"
+#include "core/breakpoint.h"
 #include "core/observer_factory.h"
 #include "core/subject.h"
 #include "core/temp_unit_subject.h"
+#include "core/text_io.h"
 #include "core/timer_guard.h"
 #include "display_numbering.h"
 #include "display_settings_manager.h"
@@ -19,10 +21,15 @@
 #include "light_button_config.h"
 #include "lvgl.h"
 #include "moonraker_manager.h"
+#include "panel_widget_size.h"
 #include "plate_glow.h"
 #include "print_start_collector.h"
 #include "print_start_phase_label.h"
+#include "printer_capabilities_state.h"
+#include "printer_fan_state.h"
 #include "printer_image_manager.h"
+#include "printer_print_state.h"
+#include "printer_profile_state.h"
 #include "printer_state.h"
 #include "src/ui/panel_widgets/callout_chip.h"
 #include "tool_state.h"
@@ -83,16 +90,32 @@ void set_int(lv_subject_t* s, int v) {
     }
 }
 
+/// A value longer than the buffer is cut on a codepoint boundary, so a
+/// translated string never ends in half a character.
 void set_string(lv_subject_t* s, char* buf, size_t size, const std::string& v) {
-    if (v == buf) {
+    const std::string_view fit = helix::text_io::utf8_prefix(v, size - 1);
+    if (fit == buf) {
         return;
     }
-    std::snprintf(buf, size, "%s", v.c_str());
+    std::snprintf(buf, size, "%.*s", static_cast<int>(fit.size()), fit.data());
     lv_subject_set_string(s, buf);
 }
 
 bool lined_or_pinned(CalloutMode m) {
-    return m == CalloutMode::BothSides || m == CalloutMode::OneSide || m == CalloutMode::Pinned;
+    return m == CalloutMode::BothSides || m == CalloutMode::OneSide || m == CalloutMode::Pinned ||
+           m == CalloutMode::Staggered || m == CalloutMode::RowBelow;
+}
+
+/// Portrait at micro or tiny with the tiles side by side: the tiles are too
+/// narrow for chips beside the picture, so the chips may take a row under both.
+bool row_below_offered() {
+    const auto value = [](const char* name) {
+        lv_subject_t* s = lv_xml_get_subject(nullptr, name);
+        return s ? lv_subject_get_int(s) : -1;
+    };
+    const int bp = value(helix::kBreakpointSubjectName);
+    return value("ui_is_portrait") == 1 && bp >= 0 && bp <= static_cast<int>(UiBreakpoint::Tiny) &&
+           value("ps_arrangement") == 0;
 }
 
 /// A fan chip names the role its slot fills, whichever fan fills it.
@@ -220,6 +243,8 @@ void PrintStatusTiles::init_subjects(SubjectManager& subjects) {
         [](PrintStatusTiles* self, const char*) { self->request_update(); },
         tools.get_subjects_lifetime());
     const SubjectLifetime ps = printer_state_.get_subjects_lifetime();
+    print_active_observer_ =
+        observe<int>(printer_state_.print_state().get_print_active_subject(), this, update, ps);
     const auto heaters = [](PrintStatusTiles* self, int) { self->request_heater_update(); };
     nozzle_power_observer_ = observe<int>(
         printer_state_.get_heater_power_subject(HeaterType::Nozzle), this, heaters, ps);
@@ -259,7 +284,15 @@ void PrintStatusTiles::init_subjects(SubjectManager& subjects) {
         },
         ps));
     for (const auto& in : PrinterImageManager::detection_inputs()) {
-        image_observers_.push_back(observe<int>(in.subject, this, image_changed, in.lifetime));
+        image_observers_.push_back(observe<int>(
+            in.subject, this,
+            [](PrintStatusTiles* self, int) {
+                if (self->detection_watch_.changed()) {
+                    self->image_stale_ = true;
+                    self->request_update();
+                }
+            },
+            in.lifetime));
     }
 }
 
@@ -275,6 +308,7 @@ void PrintStatusTiles::deinit() {
     bed_power_observer_.reset();
     chamber_power_observer_.reset();
     temp_unit_observer_.reset();
+    print_active_observer_.reset();
     extruder_version_observer_.reset();
     tools_version_observer_.reset();
     extruder_watches_.clear();
@@ -302,6 +336,39 @@ void PrintStatusTiles::request_update() {
 
 void PrintStatusTiles::request_heater_update() {
     schedule_update(false);
+}
+
+void PrintStatusTiles::request_extruder_update() {
+    schedule_update(others_shown_);
+}
+
+const PrintStatusTiles::Widgets& PrintStatusTiles::widgets_for(lv_obj_t* root) {
+    if (widgets_.root == root) {
+        return widgets_;
+    }
+    widgets_ = {};
+    widgets_.root = root;
+    if (!root) {
+        return widgets_;
+    }
+    Widgets& w = widgets_;
+    w.area = lv_obj_find_by_name(root, "ps_printer_area");
+    // From the root: in the row-below mode the chips live outside the area.
+    for (size_t i = 0; i < kPrintStatusChipCount; ++i) {
+        const std::string key = kChips[i].key;
+        w.chip[i] = w.area ? lv_obj_find_by_name(root, ("ps_chip_" + key).c_str()) : nullptr;
+        if (w.area) {
+            w.line[i] = lv_obj_find_by_name(w.area, ("ps_line_" + key).c_str());
+            w.glow[i] = lv_obj_find_by_name(w.area, ("ps_glow_" + key).c_str());
+        }
+    }
+    if (w.area) {
+        w.image = lv_obj_find_by_name(w.area, "ps_printer_image");
+        w.layer = lv_obj_find_by_name(w.area, "ps_callout_layer");
+    }
+    w.row = lv_obj_find_by_name(root, "ps_chip_row");
+    w.toolhead = lv_obj_find_by_name(root, "ps_chip_toolhead");
+    return widgets_;
 }
 
 void PrintStatusTiles::schedule_update(bool full) {
@@ -341,6 +408,8 @@ void PrintStatusTiles::on_tree_destroyed() {
     exact_image_.forget_displayed();
     last_mode_ = CalloutMode::ImageOnly;
     laid_out_ = {};
+    widgets_ = {};
+    others_shown_ = false;
     for (auto& c : chips_) {
         c.painted.valid = false;
     }
@@ -374,7 +443,8 @@ const ChipContent& heater_shown(const ChipContent& plain, const ChipContent& wit
                                 const CalloutChipMetrics& m, int icons, int column_w,
                                 CalloutMode mode) {
     if (with_power.text != plain.text &&
-        heater_power_fits(mode, m.chip_w(icons, with_power.text), column_w)) {
+        heater_power_fits(mode, widget_size::current_breakpoint(), m.chip_w(icons, with_power.text),
+                          column_w)) {
         return with_power;
     }
     return plain;
@@ -399,13 +469,13 @@ std::vector<OtherToolReading> PrintStatusTiles::other_tool_readings() {
     auto& temps = printer_state_.temperature_state();
     std::vector<OtherToolReading> out;
     const ui::ToolNumberStyle style = ui::active_tool_number_style();
-    for (const OtherHead& head : other_heads(tools.physical_heads(), tools.active_tool_index(),
-                                             tools.heads_share_heater())) {
-        const auto& all = tools.tools();
-        const auto t = static_cast<size_t>(head.tool);
+    for (const OtherHead& head :
+         other_heads(tools.physical_heads(), tools.active_tool_index(), tools.heads_share_heater(),
+                     temps.active_extruder_name())) {
         OtherToolReading r = other_tool_label(
-            style, t < all.size() ? all[t].name : tool_label(head.tool), head.tool);
-        r.current_deci = subject_int_or_zero(temps.get_extruder_temp_subject(head.extruder));
+            style, tools.head_identity(tools.physical_heads()[static_cast<size_t>(head.head)]));
+        r.current_deci =
+            temperature::displayed_reading_deci(temps.get_extruder_temp_subject(head.extruder));
         r.target_deci = subject_int_or_zero(temps.get_extruder_target_subject(head.extruder));
         r.start_deci =
             track_heat_start(other_heat_starts_[head.extruder], r.current_deci, r.target_deci);
@@ -418,7 +488,7 @@ void PrintStatusTiles::watch_extruders() {
     extruder_watches_.clear();
     auto& temps = printer_state_.temperature_state();
     extruder_watches_.reserve(temps.extruders().size());
-    const auto update = [](PrintStatusTiles* self, int) { self->request_update(); };
+    const auto update = [](PrintStatusTiles* self, int) { self->request_extruder_update(); };
     for (const auto& [name, info] : temps.extruders()) {
         ExtruderWatch& w = extruder_watches_.emplace_back();
         if (lv_subject_t* t = temps.get_extruder_temp_subject(name, w.temp_lifetime)) {
@@ -439,7 +509,7 @@ std::string PrintStatusTiles::tool_badge() const {
     return t ? t : "";
 }
 
-ChipContent PrintStatusTiles::heater(PrintStatusChip chip, bool show_power) {
+ChipContent PrintStatusTiles::heater(PrintStatusChip chip, bool show_power, bool target_shows) {
     auto& temps = printer_state_.temperature_state();
     bool present = true;
     int current = 0, target = 0;
@@ -448,21 +518,21 @@ ChipContent PrintStatusTiles::heater(PrintStatusChip chip, bool show_power) {
     std::string badge;
     switch (chip) {
     case PrintStatusChip::Nozzle: {
-        current = subject_int_or_zero(temps.get_active_extruder_temp_subject());
+        current = temperature::displayed_reading_deci(temps.get_active_extruder_temp_subject());
         target = subject_int_or_zero(temps.get_active_extruder_target_subject());
         badge = tool_badge();
         break;
     }
     case PrintStatusChip::Bed:
         type = HeaterType::Bed;
-        current = subject_int_or_zero(temps.get_bed_temp_subject());
+        current = temperature::displayed_reading_deci(temps.get_bed_temp_subject());
         target = subject_int_or_zero(temps.get_bed_target_subject());
         break;
     default: {
         type = HeaterType::Chamber;
         auto& caps = printer_state_.capabilities_state();
         present = subject_int_or_zero(caps.subject(Capability::HasChamber)) != 0;
-        current = subject_int_or_zero(temps.get_chamber_temp_subject());
+        current = temperature::displayed_reading_deci(temps.get_chamber_temp_subject());
         // The effective setpoint: a parked chamber holds its target on the fan.
         target = subject_int_or_zero(temps.get_chamber_effective_target_subject());
         mode = static_cast<ChamberMode>(subject_int_or_zero(temps.get_chamber_mode_subject()));
@@ -473,9 +543,9 @@ ChipContent PrintStatusTiles::heater(PrintStatusChip chip, bool show_power) {
         current, target, subject_int_or_zero(printer_state_.get_heater_power_subject(type)), mode);
     const bool printing = host_.printing && host_.printing();
     // A chamber's temperature matters to the print whether or not its heater runs.
-    ChipContent c =
-        heater_chip(present, current, target, status, printing, show_power, badge,
-                    heat_start(chip, current, target), chip == PrintStatusChip::Chamber);
+    ChipContent c = heater_chip(present, current, target, status, printing, show_power, badge,
+                                heat_start(chip, current, target), chip == PrintStatusChip::Chamber,
+                                target_shows);
     // The plate and the chamber glow by how hot they are, at target or cooling as
     // much as climbing.
     if (chip == PrintStatusChip::Bed && present)
@@ -517,9 +587,12 @@ std::array<ChipContent, kPrintStatusChipCount> PrintStatusTiles::decide_chips(bo
         light_chip(subject_int_or_zero(
                        helix::led::LedController::instance().get_led_controllable_subject()) != 0,
                    helix::home_light_buttons_lit());
-    out[index_of(PrintStatusChip::SpeedFlow)] =
-        speed_flow_chip(host_.speed_pct ? host_.speed_pct() : 100,
-                        host_.flow_pct ? host_.flow_pct() : 100, host_.speed_text());
+    // Speed and flow say nothing while no job runs.
+    if (subject_int_or_zero(printer_state_.print_state().get_print_active_subject()) != 0) {
+        out[index_of(PrintStatusChip::SpeedFlow)] =
+            speed_flow_chip(host_.speed_pct ? host_.speed_pct() : 100,
+                            host_.flow_pct ? host_.flow_pct() : 100, host_.speed_text());
+    }
     // Unmeasured here: update_now() sizes it to the room the layout gives it.
     out[index_of(PrintStatusChip::OtherTools)] =
         other_tools_chip(other_tool_readings(), [](const std::string&) { return true; });
@@ -648,16 +721,12 @@ void PrintStatusTiles::update_now() {
     // The same chips with their labels left off, for a layout that sheds them.
     auto bare = decide_chips(false, false);
     lv_obj_t* root = host_.root ? host_.root() : nullptr;
-    lv_obj_t* area = root ? lv_obj_find_by_name(root, "ps_printer_area") : nullptr;
-    std::array<lv_obj_t*, kPrintStatusChipCount> chip_objs{};
+    const Widgets& w = widgets_for(root);
+    lv_obj_t* area = w.area;
+    const auto& chip_objs = w.chip;
     lv_obj_t* probe = nullptr;
-    for (size_t i = 0; i < kPrintStatusChipCount; ++i) {
-        chip_objs[i] =
-            area ? lv_obj_find_by_name(area, ("ps_chip_" + std::string(kChips[i].key)).c_str())
-                 : nullptr;
-        if (!probe && chip_objs[i]) {
-            probe = chip_objs[i];
-        }
+    for (size_t i = 0; i < kPrintStatusChipCount && !probe; ++i) {
+        probe = chip_objs[i];
     }
 
     laid_out_ = {};
@@ -682,6 +751,7 @@ void PrintStatusTiles::update_now() {
     // holding, a fan at full speed, labeled and not, speed and flow at 100%.
     const std::string badge = tool_badge();
     const std::vector<OtherToolReading> others = other_tool_readings();
+    others_shown_ = !others.empty();
     const auto worst = [&](PrintStatusChip c, bool labeled) -> std::string {
         switch (c) {
         case PrintStatusChip::Nozzle:
@@ -733,6 +803,8 @@ void PrintStatusTiles::update_now() {
     std::array<int, kPrintStatusChipCount> icons{}, budget_w{}, budget_bare_w{};
     // The worst case of a chip budgeted from its ChipContent; its lines set the chip's height.
     std::array<std::string, kPrintStatusChipCount> budget_text;
+    // The worst case in a compact mode: bare text, as a pinned or staggered chip shows it.
+    std::array<std::string, kPrintStatusChipCount> compact_budget_text;
     int column_w = 0;
     const auto width_of = [&](size_t i, const ChipContent& c) {
         return m.chip_w(icons[i], c.text);
@@ -746,8 +818,10 @@ void PrintStatusTiles::update_now() {
             const ChipContent b = speed_flow_budget_chip();
             budget_w[i] = width_of(i, b);
             budget_text[i] = b.text;
+            compact_budget_text[i] = b.text;
         } else {
             budget_w[i] = m.chip_w(icons[i], worst(chip, true));
+            compact_budget_text[i] = worst(chip, false);
         }
         if (in_budget(chip) && is_fan(chip)) {
             budget_bare_w[i] = m.chip_w(icons[i], worst(chip, false));
@@ -758,8 +832,10 @@ void PrintStatusTiles::update_now() {
     // The other-tools chip says as much as the column it shares holds.
     {
         const size_t i = index_of(PrintStatusChip::OtherTools);
+        // A count of the heads left off only means something beside a labeled list.
         contents[i] = other_tools_chip(
-            others, [&](const std::string& t) { return m.chip_w(icons[i], t) <= column_w; });
+            others, [&](const std::string& t) { return m.chip_w(icons[i], t) <= column_w; },
+            !callout_mode_is_compact(last_mode_));
         bare[i] = contents[i];
     }
 
@@ -773,14 +849,14 @@ void PrintStatusTiles::update_now() {
     const bool printing = host_.printing && host_.printing();
     CalloutPresenter::Parts parts;
     parts.area = area;
-    parts.image = lv_obj_find_by_name(area, "ps_printer_image");
+    parts.image = w.image;
     for (size_t i = 0; i < kPrintStatusChipCount; ++i) {
         const auto chip = static_cast<PrintStatusChip>(i);
         CalloutPresenter::Chip part;
         part.kind = kChips[i].kind;
         part.chip = chip_objs[i];
-        part.line = lv_obj_find_by_name(area, ("ps_line_" + std::string(kChips[i].key)).c_str());
-        part.glow = lv_obj_find_by_name(area, ("ps_glow_" + std::string(kChips[i].key)).c_str());
+        part.line = w.line[i];
+        part.glow = w.glow[i];
         part.in_budget = in_budget(chip);
         part.active = contents[i].shown;
         part.expendable = contents[i].expendable;
@@ -794,9 +870,30 @@ void PrintStatusTiles::update_now() {
             part.w_budget_unlabeled = budget_bare_w[i];
             part.w_full_unlabeled = part.active ? m.chip_w(icons[i], bare[i].text) : 0;
         }
-        // Pinned chips sit on their parts and carry no labels.
+        // Compact chips carry no labels. Their icons hide, except a heater's
+        // status glyph; an icon-only chip keeps its icon.
+        const auto compact_beside = [&](const std::string& text) {
+            return text.empty() ? icons[i] : is_heater(chip) ? heater_status_px(m) : 0;
+        };
         const ChipContent& b = bare[i];
-        part.w_compact = part.active ? compact_callout_chip_w(probe, b.text, icons[i]) : 0;
+        part.icons_compact = compact_beside(b.text);
+        part.w_compact =
+            part.active ? compact_callout_chip_w(probe, b.text, part.icons_compact) : 0;
+        part.w_compact_budget = part.in_budget
+                                    ? compact_callout_chip_w(probe, compact_budget_text[i],
+                                                             compact_beside(compact_budget_text[i]))
+                                    : 0;
+        if (is_heater(chip)) {
+            const ChipContent row = heater(chip, false, false);
+            laid_out_.row[i] = row;
+            const std::string row_budget =
+                heater_budget_text(chip == PrintStatusChip::Nozzle ? badge : "", false);
+            const int plain_icons = icons[i] - heater_status_px(m);
+            part.w_row = part.active ? m.chip_w(icons[i], row.text) : 0;
+            part.w_row_plain = part.active ? m.chip_w(plain_icons, row.text) : 0;
+            part.w_row_budget = part.in_budget ? m.chip_w(icons[i], row_budget) : 0;
+            part.w_row_plain_budget = part.in_budget ? m.chip_w(plain_icons, row_budget) : 0;
+        }
         if (const int lines = text_line_count(budget_text[i]); lines > 1) {
             part.h = m.chip_h_for(budget_text[i]);
             part.h_compact = compact_callout_chip_h(
@@ -805,11 +902,12 @@ void PrintStatusTiles::update_now() {
         parts.chips.push_back(part);
     }
     const std::string th_text = toolhead_text(contents[index_of(PrintStatusChip::Nozzle)].text);
-    if (lv_obj_t* th_obj = lv_obj_find_by_name(area, "ps_chip_toolhead")) {
+    if (lv_obj_t* th_obj = w.toolhead) {
         CalloutPresenter::Chip th;
         th.kind = CalloutKind::Toolhead;
         th.chip = th_obj;
-        th.w_compact = compact_callout_chip_w(probe, th_text, heater_status_px(m));
+        th.icons_compact = heater_status_px(m);
+        th.w_compact = compact_callout_chip_w(probe, th_text, th.icons_compact);
         parts.toolhead = th;
     }
 
@@ -820,6 +918,16 @@ void PrintStatusTiles::update_now() {
     cfg.gap = theme_manager_get_spacing("space_xs");
     cfg.min_line = theme_manager_get_spacing("space_md");
     cfg.leader_min_distance = theme_manager_get_spacing("space_lg");
+    // Portrait at the two smallest breakpoints offers the chips a row under
+    // both tiles, which keeps the printer picture clean of them. The row and
+    // layer are handed over whenever they exist, so a resize that withdraws
+    // the offer brings the chips back to the picture.
+    parts.row = w.row;
+    parts.layer = w.layer;
+    cfg.offer_row = row_below_offered();
+    if (parts.row && lv_obj_get_parent(parts.row)) {
+        cfg.row_gap = lv_obj_get_style_pad_row(lv_obj_get_parent(parts.row), LV_PART_MAIN);
+    }
 
     laid_out_.valid = true;
     laid_out_.probe = probe;
@@ -852,7 +960,13 @@ void PrintStatusTiles::place_and_publish(const std::string& th_text) {
                 line = c.has_line;
             }
         }
-        const ChipContent& shown = out.unlabeled && is_fan(chip) ? lo.bare[i] : lo.contents[i];
+        ChipContent shown = out.mode == CalloutMode::RowBelow && is_heater(chip) ? lo.row[i]
+                            : out.unlabeled && is_fan(chip)                      ? lo.bare[i]
+                                                                                 : lo.contents[i];
+        // A plain row leaves the status glyph off; state 0 hides it.
+        if (out.mode == CalloutMode::RowBelow && out.row_plain && is_heater(chip)) {
+            shown.status_state = 0;
+        }
         // A warm chamber's glow covers the same windows as the light's, and heat wins.
         const bool yields = chip == PrintStatusChip::Light &&
                             light_glow_yields(lo.contents[index_of(PrintStatusChip::Chamber)]);
@@ -904,9 +1018,14 @@ void PrintStatusTiles::update_heater_chips() {
         part.glowing = shown.glow;
         part.w_full = part.active ? m.chip_w(icons, shown.text) : 0;
         part.w_compact =
-            part.active ? compact_callout_chip_w(laid_out_.probe, plain.text, icons) : 0;
+            part.active ? compact_callout_chip_w(laid_out_.probe, plain.text, part.icons_compact)
+                        : 0;
         laid_out_.contents[i] = shown;
         laid_out_.bare[i] = plain;
+        laid_out_.row[i] = heater(c, false, false);
+        part.w_row = part.active ? m.chip_w(icons, laid_out_.row[i].text) : 0;
+        part.w_row_plain =
+            part.active ? m.chip_w(icons - heater_status_px(m), laid_out_.row[i].text) : 0;
     }
     const std::string th_text =
         toolhead_text(laid_out_.contents[index_of(PrintStatusChip::Nozzle)].text);

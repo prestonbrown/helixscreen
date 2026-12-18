@@ -18,6 +18,7 @@
 #include "gcode_layer_renderer.h"
 #include "gcode_parser.h"
 #include "helix-xml/src/xml/lv_xml.h"
+#include "printer_excluded_objects_state.h"
 #include "printer_state.h"
 #include "theme_manager.h"
 

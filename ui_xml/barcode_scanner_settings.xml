@@ -5,9 +5,9 @@
 <!-- input-device selection and keyboard layout. Replaces ScannerPickerModal.-->
 <component>
   <view name="barcode_scanner_settings" extends="overlay_panel" title="Barcode Scanner" bg_color="#screen_bg">
-    <lv_obj name="overlay_content"
-            width="100%" flex_grow="1" style_pad_top="0" style_pad_left="0" style_pad_right="0"
-            style_pad_bottom="#space_lg" scrollable="true" flex_flow="column">
+    <overlay_panel-overlay_content style_pad_top="0"
+                                   style_pad_left="0" style_pad_right="0" style_pad_bottom="#space_lg" scrollable="true"
+                                   flex_flow="column">
 
       <!-- Current Selection -->
       <setting_group name="group_current_selection">
@@ -29,7 +29,7 @@
                 height="content" flex_flow="row" style_flex_cross_place="center" style_pad_left="#space_lg"
                 style_pad_right="#space_lg" style_pad_top="#space_sm" style_pad_bottom="#space_sm"
                 style_pad_gap="#space_sm" style_bg_opa="0" style_border_width="0" scrollable="false">
-          <text_body text="Layout" flex_grow="1"/>
+          <text_body name="keymap_label" text="Layout" flex_grow="1"/>
           <lv_dropdown name="keymap_dropdown"
                        width="45%" height="content" options="US QWERTY&#10;German QWERTZ&#10;French AZERTY"
                        bind_value="scanner_keymap_index" style_radius="#border_radius">
@@ -83,6 +83,6 @@
         </setting_group>
       </lv_obj>
 
-    </lv_obj>
+    </overlay_panel-overlay_content>
   </view>
 </component>

@@ -14,15 +14,18 @@
 #include "core/observer_factory.h"
 #include "core/subject.h"
 #include "core/temperature_units.h"
-#include "filament_database.h"
+#include "display_numbering.h"
 #include "i18n_plural.h"
 #include "i_moonraker_api.h"
+#include "json_utils.h"
 #include "lvgl.h"
 #include "macro_executor.h"
 #include "material_settings_manager.h"
 #include "observe_language.h"
 #include "panel_widget_registry.h"
 #include "preset_materials.h"
+#include "printer_discovery.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "temperature_controller.h"
 #include "tool_state.h"
@@ -44,9 +47,9 @@ static constexpr int kPresetCount = helix::presets::kPresetCount;
 namespace helix {
 
 void register_preheat_widget() {
-    register_widget_factory("preheat", [](const std::string&) {
+    register_widget_factory("preheat", [](const std::string& instance_id) {
         auto& ps = get_printer_state();
-        return std::make_unique<PreheatWidget>(ps);
+        return std::make_unique<PreheatWidget>(instance_id, ps);
     });
 
     lv_xml_register_event_cb(nullptr, "preheat_widget_apply_cb", PreheatWidget::preheat_apply_cb);
@@ -57,12 +60,11 @@ void register_preheat_widget() {
     lv_xml_register_event_cb(nullptr, "preheat_tool_target_cb", PreheatWidget::tool_target_cb);
 }
 
-PreheatWidget::PreheatWidget(PrinterState& printer_state) : printer_state_(printer_state) {
+PreheatWidget::PreheatWidget(const std::string& instance_id, PrinterState& printer_state)
+    : PanelWidget(instance_id), printer_state_(printer_state) {
     // Published before the manager parses the component, which drops a binding
     // whose subject is missing at parse time.
-    tool_target_text_.init_string(tool_target_text_buf_, nullptr, sizeof(tool_target_text_buf_),
-                                  "");
-    subjects_.publish("preheat_tool_target_text", &tool_target_text_);
+    tool_target_text_ = instance_subjects().add_string("tool_target_text", 64, "");
 }
 
 PreheatWidget::~PreheatWidget() {
@@ -71,8 +73,8 @@ PreheatWidget::~PreheatWidget() {
 
 void PreheatWidget::set_config(const nlohmann::json& config) {
     config_ = config;
-    if (config_.contains("material_index") && config_["material_index"].is_number_integer()) {
-        selected_material_ = config_["material_index"].get<int>();
+    if (auto index = helix::json_util::read_integer_field(config_, "material_index")) {
+        selected_material_ = *index;
         if (selected_material_ < 0 || selected_material_ >= kPresetCount) {
             selected_material_ = 0;
         }
@@ -169,13 +171,13 @@ void PreheatWidget::detach() {
 }
 
 PreheatWidget::PreheatTargets PreheatWidget::targets_for_slot(int slot) {
-    // Slot identity comes from the user's configured presets, and find_material()
-    // folds in any MaterialSettingsManager temperature override for it.
-    auto mat = filament::find_material(presets::name(slot));
-    if (!mat) {
+    // What the slot prints at: its branded product, otherwise its material with
+    // the user's override folded in.
+    const auto temps = presets::slot_temps(slot);
+    if (!temps) {
         return {};
     }
-    return {mat->nozzle_recommended(), mat->bed_temp};
+    return {temps->nozzle, temps->bed, temps->chamber};
 }
 
 std::string PreheatWidget::label_for_slot(int slot, bool heaters_active, int32_t width_px) {
@@ -229,22 +231,21 @@ void PreheatWidget::sync_tool_target() {
 }
 
 void PreheatWidget::update_tool_target_label() {
-    // Holds ToolInfo::display_label, a translated noun plus a number:
-    // Russian renders LaneNoun::Toolhead as "Печатающая головка 16" at 40 bytes.
+    // Holds a head's name, a translated noun plus a number:
+    // Russian renders LaneNoun::Toolhead as "Печатающая головка 16" at 38 bytes.
     char label[64];
-    const auto& tools = ToolState::instance().tools();
     if (tool_target_ == -1) {
         // The number of nozzles "All" will heat, which is what
         // collect_preheat_heaters() resolves to once lanes sharing a heater
         // collapse, not the lane count.
         std::snprintf(label, sizeof(label), "%s (%d)", lv_tr("All"),
                       ToolState::instance().extruder_count());
-    } else if (const int tool = target_tool_index(); tool >= 0) {
-        std::snprintf(label, sizeof(label), "%s", tools[tool].display_label.c_str());
+    } else if (const std::string head = target_head_label(); !head.empty()) {
+        std::snprintf(label, sizeof(label), "%s", head.c_str());
     } else {
         label[0] = '\0';
     }
-    lv_subject_set_string(&tool_target_text_, label);
+    lv_subject_set_string(tool_target_text_, label);
 }
 
 void PreheatWidget::handle_selection_changed() {
@@ -256,7 +257,6 @@ void PreheatWidget::handle_selection_changed() {
         selected_material_ = static_cast<int>(idx);
         update_button_label();
 
-        // Persist selection
         nlohmann::json new_config = config_;
         new_config["material_index"] = selected_material_;
         save_widget_config(new_config);
@@ -266,7 +266,7 @@ void PreheatWidget::handle_selection_changed() {
     }
 }
 
-void PreheatWidget::set_temperatures(int nozzle, int bed) {
+void PreheatWidget::set_temperatures(int nozzle, int bed, int chamber) {
     auto* c = get_temperature_controller();
     if (!c)
         return;
@@ -275,11 +275,33 @@ void PreheatWidget::set_temperatures(int nozzle, int bed) {
                        NOTIFY_SUCCESS(lv_tr("Nozzle target set to {}"),
                                       helix::units::format_display_temp(nozzle));
                    }});
-    c->set_target(helix::HeaterType::Bed, static_cast<double>(bed),
-                  {.toast = true, .on_success = [bed]() {
-                       NOTIFY_SUCCESS(lv_tr("Bed target set to {}"),
-                                      helix::units::format_display_temp(bed));
-                   }});
+    send_bed_and_chamber(bed, chamber);
+}
+
+bool PreheatWidget::send_bed_and_chamber(int bed, int chamber) {
+    auto* c = get_temperature_controller();
+    if (!c) {
+        return false;
+    }
+    // With "Material presets heat the bed and chamber" off, a preset heats the
+    // nozzle alone.
+    const auto targets = presets::heater_targets(
+        bed, presets::chamber_request(chamber, printer_state_.temperature_state()));
+    if (targets.bed) {
+        c->set_target(helix::HeaterType::Bed, static_cast<double>(*targets.bed),
+                      {.toast = true, .on_success = [t = *targets.bed]() {
+                           NOTIFY_SUCCESS(lv_tr("Bed target set to {}"),
+                                          helix::units::format_display_temp(t));
+                       }});
+    }
+    if (targets.chamber) {
+        c->set_target(helix::HeaterType::Chamber, static_cast<double>(*targets.chamber),
+                      {.toast = true, .on_success = [t = *targets.chamber]() {
+                           NOTIFY_SUCCESS(lv_tr("Chamber target set to {}"),
+                                          helix::units::format_display_temp(t));
+                       }});
+    }
+    return targets.bed.has_value();
 }
 
 void PreheatWidget::handle_apply() {
@@ -289,8 +311,7 @@ void PreheatWidget::handle_apply() {
     }
 
     const std::string material_name = presets::name(selected_material_);
-    auto mat = filament::find_material(material_name);
-    if (!mat) {
+    if (!presets::slot_temps(selected_material_)) {
         spdlog::error("[PreheatWidget] Material '{}' not found", material_name);
         return;
     }
@@ -304,20 +325,23 @@ void PreheatWidget::handle_apply() {
     const auto& hw = printer_state_.get_discovery();
     execute_material_preheat(
         api,
-        plan_material_preheat(
-            MaterialSettingsManager::instance().find_override_for_material(material_name), hw),
+        // The row a preset's macro is read from, which is not always the
+        // preset's own material: the generic ABS button stands for ASA too.
+        plan_material_preheat(MaterialSettingsManager::instance().find_override_for_material(
+                                  presets::macro_material(selected_material_)),
+                              hw, printer_state_.print_state().get_print_lifecycle()),
         [this, &material_name]() {
             // Use the same targets as the label, including material overrides.
             const PreheatTargets t = targets_for_slot(selected_material_);
             // Multiple lanes sharing one hotend still use the active nozzle.
             if (ToolState::instance().has_multiple_extruders()) {
-                set_temperatures_multi(t.nozzle, t.bed);
+                set_temperatures_multi(t.nozzle, t.bed, t.chamber);
             } else {
-                set_temperatures(t.nozzle, t.bed);
+                set_temperatures(t.nozzle, t.bed, t.chamber);
             }
-            spdlog::info(
-                "[PreheatWidget] Preheat {} applied (nozzle={}°C, bed={}°C, tool_target={})",
-                material_name, t.nozzle, t.bed, tool_target_);
+            spdlog::info("[PreheatWidget] Preheat {} applied (nozzle={}°C, bed={}°C, "
+                         "chamber={}°C, tool_target={})",
+                         material_name, t.nozzle, t.bed, t.chamber, tool_target_);
         },
         "[PreheatWidget]", hw);
 }
@@ -333,9 +357,9 @@ void PreheatWidget::handle_cooldown() {
         helix::ui::temperature::resolve_cooldown_gcode(printer_state_.temperature_state());
     spdlog::info("[PreheatWidget] Cooldown requested - executing: {}", gcode);
     api->execute_gcode(
-        gcode, []() { helix::ui::notify_tr(ToastSeverity::SUCCESS, TR_NOOP("Heaters off")); },
+        gcode, []() { helix::notify_tr(ToastSeverity::SUCCESS, TR_NOOP("Heaters off")); },
         [](const MoonrakerError& error) {
-            helix::ui::notify_error_tr(TR_NOOP("Failed to cool down: {}"), error);
+            helix::notify_error_tr(TR_NOOP("Failed to cool down: {}"), error);
         });
 }
 
@@ -349,9 +373,7 @@ void PreheatWidget::handle_bed_tap() {
     get_global_temp_graph_overlay().open(TempGraphOverlay::Mode::Bed, parent_screen_);
 }
 
-// ============================================================================
 // Multi-tool preheat logic
-// ============================================================================
 
 std::vector<std::string> PreheatWidget::collect_preheat_heaters(const std::vector<ToolInfo>& tools,
                                                                 int tool_target) {
@@ -366,7 +388,7 @@ std::vector<std::string> PreheatWidget::collect_preheat_heaters(const std::vecto
         std::set<std::string> seen;
         for (const auto& tool : tools) {
             if (!tool.extruder_name && !tool.heater_name) {
-                continue; // Skip tools with no valid heater
+                continue;
             }
             std::string heater = tool.effective_heater();
             if (seen.insert(heater).second) {
@@ -383,7 +405,7 @@ std::vector<std::string> PreheatWidget::collect_preheat_heaters(const std::vecto
     return heaters;
 }
 
-void PreheatWidget::set_temperatures_multi(int nozzle, int bed) {
+void PreheatWidget::set_temperatures_multi(int nozzle, int bed, int chamber) {
     auto* c = get_temperature_controller();
     if (!c)
         return;
@@ -397,37 +419,40 @@ void PreheatWidget::set_temperatures_multi(int nozzle, int bed) {
     auto refused = std::make_shared<bool>(false);
     for (const auto& heater : heaters) {
         spdlog::debug("[PreheatWidget] Setting {} to {}°C", heater, nozzle);
-        c->set_target(heater, static_cast<double>(nozzle),
-                      {.toast = false,
-                       .on_success =
-                           [heater, nozzle]() {
-                               spdlog::info("[PreheatWidget] {} target set to {}°C", heater,
-                                            nozzle);
-                           },
-                       .on_error =
-                           [heater, refused](const MoonrakerError& error) {
-                               *refused = true;
-                               helix::ui::notify_error_tr(TR_NOOP("Failed to set {} temp: {}"),
-                                                          heater, error);
-                           }});
+        c->set_target(
+            heater, static_cast<double>(nozzle),
+            {.toast = false,
+             .on_success =
+                 [heater, nozzle]() {
+                     spdlog::info("[PreheatWidget] {} target set to {}°C", heater, nozzle);
+                 },
+             .on_error =
+                 [heater, refused](const MoonrakerError& error) {
+                     *refused = true;
+                     helix::notify_error_tr(TR_NOOP("Failed to set {} temp: {}"), heater, error);
+                 }});
     }
 
-    c->set_target(helix::HeaterType::Bed, static_cast<double>(bed),
-                  {.toast = true, .on_success = [bed]() {
-                       NOTIFY_SUCCESS(lv_tr("Bed target set to {}"),
-                                      helix::units::format_display_temp(bed));
-                   }});
+    const bool bed_sent = send_bed_and_chamber(bed, chamber);
 
     if (*refused) {
         return;
     }
     int tool_count = static_cast<int>(heaters.size());
-    if (tool_target_ == -1) {
+    // One literal per message: the extractor cannot see keys chosen inside a
+    // ternary.
+    if (tool_target_ == -1 && bed_sent) {
         NOTIFY_SUCCESS(fmt::runtime(helix::ui::tr_plural(nullptr, "Preheat: all {} tools + bed set",
                                                          static_cast<uint64_t>(tool_count))),
                        tool_count);
+    } else if (tool_target_ == -1) {
+        NOTIFY_SUCCESS(fmt::runtime(helix::ui::tr_plural(nullptr, "Preheat: all {} tools set",
+                                                         static_cast<uint64_t>(tool_count))),
+                       tool_count);
+    } else if (target_tool >= 0 && bed_sent) {
+        NOTIFY_SUCCESS(lv_tr("Preheat: {} + bed set"), target_head_label());
     } else if (target_tool >= 0) {
-        NOTIFY_SUCCESS(lv_tr("Preheat: {} + bed set"), tools[target_tool].display_label);
+        NOTIFY_SUCCESS(lv_tr("Preheat: {} set"), target_head_label());
     }
 }
 
@@ -441,6 +466,17 @@ int PreheatWidget::target_tool_index() const {
     // head heats and announces through the lane it holds.
     return heads[static_cast<size_t>(tool_target_)].representative_tool(
         ToolState::instance().active_tool_index());
+}
+
+std::string PreheatWidget::target_head_label() const {
+    if (tool_target_ < 0)
+        return {};
+    const auto& ts = ToolState::instance();
+    const auto heads = ts.heated_heads();
+    if (tool_target_ >= static_cast<int>(heads.size()))
+        return {};
+    return helix::ui::active_head_name_label(
+        ts.head_identity(heads[static_cast<size_t>(tool_target_)]));
 }
 
 void PreheatWidget::cycle_tool_target() {
@@ -472,7 +508,6 @@ void PreheatWidget::tool_target_cb(lv_event_t* e) {
     LVGL_SAFE_EVENT_CB_END();
 }
 
-// Static callbacks
 void PreheatWidget::preheat_apply_cb(lv_event_t* e) {
     LVGL_SAFE_EVENT_CB_BEGIN("[PreheatWidget] preheat_apply_cb");
     if (auto* self = panel_widget_from_event<PreheatWidget>(e)) {

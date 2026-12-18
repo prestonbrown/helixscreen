@@ -46,6 +46,22 @@ struct FilamentSlotOverride {
     // color_set to false.
     uint32_t color_rgb = 0;
     bool color_set = false;
+    // A multi-color filament: every color, comma-separated (#RRGGBB), first
+    // equal to color_rgb, and how they run ("gradient" or "coaxial",
+    // filament_color_mode.h). Both empty for one color. Persisted as the
+    // record's `colors` list and `color_mode`.
+    std::string multi_color_hexes;
+    std::string color_mode;
+    // The record states how many colors the lane holds: a write that knew the
+    // count (a user's edit, a mirror replacing a stale list) sets it, and it
+    // persists as a string `color_mode`. With an empty list it states one
+    // color and clears a list another source holds; a record with a null or
+    // missing `color_mode` (a firmware mirror's) says nothing about it.
+    bool colors_stated = false;
+    // A clear or see-through filament (SlotInfo::translucent). Unset on a
+    // record that says nothing about it. Persisted as `helix_translucent`,
+    // since the record's `color` stays #RRGGBB for every other reader.
+    std::optional<bool> translucent;
     std::string color_name;
     std::string material;
     // Catalog product identity, mirroring SlotInfo::catalog_id / product_name
@@ -88,7 +104,11 @@ struct FilamentSlotOverride {
     // This record is the bypass (external) spool's, not a slot's. Persistence:
     // `lane_name: "bypass"` in the record.
     bool external_mirror = false;
-    // Whether a spool is in the lane, the record's `loaded` (RFC 0001 §5).
+    // The record's spool came from a link set outside this app (a tag reader
+    // or the firmware), not from a user edit, so a later outside relink
+    // replaces it. Persistence: `helix_spool_link: "adopted"`.
+    bool spool_link_adopted = false;
+    // Whether a spool is in the lane, the record's `loaded` (Lane Status Surface §5).
     // Unset is unknown and writes null.
     std::optional<bool> loaded;
 };
@@ -114,9 +134,9 @@ ResolvedTemps resolved_temps(const FilamentSlotOverride& o);
 
 // Populate the override's temp fields from a SlotInfo carrying user/Spoolman
 // values. Called from each backend's apply_user_edit to centralize the SlotInfo
-// → FilamentSlotOverride temp wiring. nozzle_temp is the midpoint of
-// nozzle_temp_min/max when both differ, else nozzle_temp_min when set, else
-// 0 (which signals to resolved_temps that the material-DB default should win).
+// → FilamentSlotOverride temp wiring. nozzle_temp is SlotInfo::nozzle_print_temp():
+// 0 when the slot states none, which signals to resolved_temps that the
+// picked product's or the material-DB default should win.
 void populate_temps_from_slot_info(FilamentSlotOverride& ovr, const SlotInfo& info);
 
 // The record a backend writes for a user's edit that left the lane at

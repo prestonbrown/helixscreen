@@ -29,9 +29,11 @@ CODEPOINTS_FILE="include/ui_icon_codepoints.h"
 FONT_FILES=(
     "assets/fonts/mdi_icons_32.c"
     "firmware/helixscreen-esp32/components/helixcore/fonts/mdi_icons_32.c"
+    "assets/web/setup/icons.ttf"
 )
 declare -A REGEN_SCRIPT=(
     ["assets/fonts/mdi_icons_32.c"]="./scripts/regen_mdi_fonts.sh"
+    ["assets/web/setup/icons.ttf"]="./scripts/regen_mdi_fonts.sh"
     ["firmware/helixscreen-esp32/components/helixcore/fonts/mdi_icons_32.c"]="./scripts/esp32_regen_compressed_fonts.sh"
 )
 
@@ -60,6 +62,12 @@ extract_font_codepoints() {
         echo "ERROR: Font file not found: $font_file" >&2
         echo "Run '${REGEN_SCRIPT[$font_file]}' to generate fonts" >&2
         exit 2
+    fi
+
+    # The Web Setup page's TTF lists its glyphs in its cmap table.
+    if [[ "$font_file" == *.ttf ]]; then
+        python3 scripts/font_cmap_codepoints.py "$font_file"
+        return
     fi
 
     sed -n '1,/\*\//p' "$font_file" |
@@ -114,9 +122,7 @@ if [[ ${#STALE_SCRIPTS[@]} -gt 0 ]]; then
 fi
 echo "✓ All defined icons are present in compiled fonts"
 
-# =============================================================================
 # REVERSE CHECK: XML icon="" → codepoints.h
-# =============================================================================
 echo ""
 echo "Validating XML icon references..."
 
@@ -167,8 +173,9 @@ if [[ $UNDEFINED_COUNT -gt 0 ]]; then
     echo ""
     echo "$UNDEFINED" | while IFS= read -r icon; do
         if [[ -n "$icon" ]]; then
-            # Find which XML file uses this icon
-            FILES=$(grep -rl "icon=\"$icon\"" "$XML_DIR" 2>/dev/null | sed 's|.*/||' | tr '\n' ', ' | sed 's/, $//')
+            # The XML files that use this icon, by name: a directory hands its
+            # entries back in a different order on every filesystem.
+            FILES=$(grep -rl "icon=\"$icon\"" "$XML_DIR" 2>/dev/null | sed 's|.*/||' | sort | paste -sd, - | sed 's/,/, /g')
             echo "   $icon (used in: $FILES)"
         fi
     done
@@ -182,15 +189,17 @@ else
     echo "✓ All XML icon references are defined"
 fi
 
-# =============================================================================
 # SORTED CHECK: kIconMap must be alphabetically sorted for binary search
-# =============================================================================
 echo ""
 echo "Validating kIconMap sort order..."
 
 # Extract icon names in order (as they appear in the file)
 ICON_NAMES_ACTUAL=$(grep -E '\{"[^"]+",\s*"\\x' "$CODEPOINTS_FILE" | sed -E 's/.*\{"([^"]+)".*/\1/')
-ICON_NAMES_SORTED=$(echo "$ICON_NAMES_ACTUAL" | env LANG=en_EN.UTF-8 sort)
+
+# The same names in byte order, which is how the C++ side compares them. The
+# locale is pinned so a host's collation (case folding, punctuation skipping)
+# cannot reorder the names and report a sorted map as broken.
+ICON_NAMES_SORTED=$(printf '%s\n' "$ICON_NAMES_ACTUAL" | LC_ALL=C sort)
 
 # Compare actual order with sorted order
 if [[ "$ICON_NAMES_ACTUAL" != "$ICON_NAMES_SORTED" ]]; then

@@ -16,7 +16,9 @@
 #include "../test_helpers/modal_answer.h"
 #include "../test_helpers/print_state_test_drivers.h"
 #include "../test_helpers/tool_switcher_rig.h"
+#include "printer_print_state.h"
 #include "safety_settings_manager.h"
+#include "tool_change_request.h"
 #include "tool_state.h"
 
 #include "../catch_amalgamated.hpp"
@@ -25,13 +27,11 @@ using namespace helix;
 using helix::ui::parallel_tap_at;
 using helix::ui::ParallelTapTarget;
 
-// ============================================================================
 // parallel_tap_at(): pure
 //
 // Three columns at x = 100, 200, 300, each lane 30 px either side of its x and
 // owning everything above sensor_y 250. Each head glyph spans x -12..+12 of
 // its column and y 380..430.
-// ============================================================================
 
 namespace {
 constexpr int32_t kSlotX[] = {100, 200, 300};
@@ -111,9 +111,7 @@ TEST_CASE("parallel_tap_at: overlapping columns answer the nearest", "[ams][path
     }
 }
 
-// ============================================================================
 // AmsPanel: what each tap does
-// ============================================================================
 
 namespace {
 
@@ -195,7 +193,8 @@ TEST_CASE_METHOD(ToolheadTapFixture, "the mounted head's tap opens the slot menu
     CHECK(AmsPanelTestAccess::context_menu_open(*panel));
 }
 
-TEST_CASE_METHOD(ToolheadTapFixture, "a head tap while the filament system is busy is ignored",
+TEST_CASE_METHOD(ToolheadTapFixture,
+                 "a head tap while the filament system is busy is ignored, with a toast",
                  "[ams][path][toolhead_tap]") {
     set_confirm(false);
     rig.backend->report_action = GENERATE(AmsAction::LOADING, AmsAction::CHECKING);
@@ -203,7 +202,8 @@ TEST_CASE_METHOD(ToolheadTapFixture, "a head tap while the filament system is bu
     CHECK(rig.backend->change_tool_calls == 0);
     CHECK(ModalStack::instance().stack_empty());
     CHECK_FALSE(AmsPanelTestAccess::context_menu_open(*panel));
-    CHECK(rig.warnings.empty());
+    REQUIRE(rig.warnings.size() == 1);
+    CHECK(rig.warnings[0].find(ui::busy_refusal().user_msg) != std::string::npos);
 }
 
 TEST_CASE_METHOD(ToolheadTapFixture, "a head tap while printing is refused with a reason",

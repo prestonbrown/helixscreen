@@ -49,7 +49,42 @@ struct MaterialOverride {
     std::optional<int> chamber_temp; ///< 0 = deliberate "no chamber heat" for this material
     std::optional<std::string> preheat_macro;  ///< Klipper macro name (uppercase canonical form)
     std::optional<bool> macro_handles_heating; ///< true = macro replaces SET_HEATER_TEMPERATURE
+    std::optional<float> max_flow_mm3_s;       ///< The most this material melts, mm³/s
+
+    /// Whether a preheat macro is named. The plan for a tap on a preset and the
+    /// mark on that preset both ask this.
+    [[nodiscard]] bool names_a_macro() const {
+        return preheat_macro && !preheat_macro->empty();
+    }
+
+    /// Whether a tap heats through the macro alone: the stored choice of the
+    /// macro it names, and yes when it names none, as the edit view then opens
+    /// its switch. The hold's row, the edit view and the plan read this.
+    [[nodiscard]] bool macro_heats() const {
+        return !names_a_macro() || macro_handles_heating.value_or(true);
+    }
 };
+
+/**
+ * @brief The one nozzle temperature a range states: @p recommended when it is
+ *        set and inside [@p min_temp, @p max_temp], else the midpoint of the
+ *        range, else the one end that is set; 0 when nothing is.
+ *
+ * An unset end (0) does not bound @p recommended. A recommendation outside the
+ * range is not trusted over the range itself: the range is what the material
+ * can take.
+ */
+// NAMESPACE_OK: extends filament::, the material table's existing namespace
+[[nodiscard]] constexpr int temp_for_window(int min_temp, int max_temp, int recommended = 0) {
+    if (recommended > 0 && (min_temp <= 0 || recommended >= min_temp) &&
+        (max_temp <= 0 || recommended <= max_temp)) {
+        return recommended;
+    }
+    if (min_temp > 0 && max_temp > 0) {
+        return (min_temp + max_temp) / 2;
+    }
+    return std::max({min_temp, max_temp, 0});
+}
 
 /**
  * @brief Material information with temperature recommendations
@@ -74,11 +109,22 @@ struct MaterialInfo {
 
     bool user_defined = false; ///< Defined by the user overlay, no shipped row
 
+    /// The loaded spool's own print temperature (the picked product's, else
+    /// its lane's), resolved by build_active_material(); 0 = none, and the
+    /// material's rows never carry one. The range above stays the limits.
+    int print_temp = 0;
+
+    /// The most this material melts, mm³/s: OrcaSlicer's generic profile
+    /// `filament_max_volumetric_speed` for a shipped row, the user's value where
+    /// the overlay sets one. 0 = unknown. helix::max_flow resolves the limit.
+    float max_flow_mm3_s = 0.0f;
+
     /**
-     * @brief Get recommended nozzle temperature (midpoint of range)
+     * @brief Recommended nozzle temperature: print_temp when one is known,
+     *        else the midpoint of the range
      */
     [[nodiscard]] constexpr int nozzle_recommended() const {
-        return (nozzle_min + nozzle_max) / 2;
+        return print_temp > 0 ? print_temp : temp_for_window(nozzle_min, nozzle_max);
     }
 
     /**
@@ -265,21 +311,30 @@ inline const char* get_compatibility_group(std::string_view material) {
 
 /**
  * @brief Check if two materials are compatible for endless spool
+ *
+ * Materials in one compatibility group stand in for each other, except a
+ * material whose category is "Support" (HIPS, PVA, BVOH, or a user type
+ * declaring it): a support interface stands in only for itself, though it
+ * shares a group with a model material for drying.
+ *
  * @param mat1 First material name
  * @param mat2 Second material name
- * @return true if materials are compatible (same group or either unknown)
+ * @return true if materials are compatible (see above, or either unknown)
  */
 inline bool are_materials_compatible(std::string_view mat1, std::string_view mat2) {
-    const char* group1 = get_compatibility_group(mat1);
-    const char* group2 = get_compatibility_group(mat2);
+    const auto m1 = find_material(mat1);
+    const auto m2 = find_material(mat2);
 
     // Unknown materials are compatible with anything
-    if (group1 == nullptr || group2 == nullptr) {
+    if (!m1 || !m2) {
         return true;
     }
 
-    // Same group = compatible
-    return std::string_view(group1) == std::string_view(group2);
+    constexpr std::string_view kSupportCategory = "Support";
+    if (m1->category == kSupportCategory || m2->category == kSupportCategory) {
+        return std::string_view(m1->name) == std::string_view(m2->name);
+    }
+    return std::string_view(m1->compat_group) == std::string_view(m2->compat_group);
 }
 
 /**
@@ -416,9 +471,30 @@ inline float length_to_weight_g(float length_mm, float density,
     return (volume_mm3 / 1000.0f) * density;
 }
 
-// ============================================================================
+/**
+ * @brief The grams a file prints: its stated weight, else its length at
+ *        @p material's density
+ * @param stated_g The file's own weight (metadata filament_weight_total), 0 when unstated
+ * @param length_mm The file's filament length (metadata filament_total)
+ * @return 0 when neither yields a weight (no length, or a material with no density)
+ */
+// NAMESPACE_OK: extends filament::, the material table's existing namespace
+inline float file_weight_g(double stated_g, double length_mm, std::string_view material,
+                           float diameter_mm = kDefaultDiameterMm) {
+    if (stated_g > 0.0) {
+        return static_cast<float>(stated_g);
+    }
+    if (!(length_mm > 0.0)) {
+        return 0.0f;
+    }
+    const auto mat = find_material(material);
+    if (!mat.has_value() || !(mat->density_g_cm3 > 0.0f)) {
+        return 0.0f;
+    }
+    return length_to_weight_g(static_cast<float>(length_mm), mat->density_g_cm3, diameter_mm);
+}
+
 // Material Comfort Ranges (humidity thresholds for storage quality indicators)
-// ============================================================================
 
 /**
  * @brief Humidity thresholds for a given material type
@@ -490,8 +566,8 @@ inline constexpr GroupHumidityRange kMaterialHumidityOverrides[] = {
     // tighter band than the PLA group they print alongside and are grouped with.
     {"PVA",            15.0f, 30.0f},
     {"BVOH",           15.0f, 30.0f},
-    // HIPS is styrenic and only mildly hygroscopic; it groups with ABS/ASA for
-    // endless-spool interchange (same chamber/bed regime), not for moisture.
+    // HIPS is styrenic and only mildly hygroscopic; it shares ABS/ASA's group
+    // for drying, and as a support material stands in for no other.
     {"HIPS",           40.0f, 55.0f},
 };
 // clang-format on
@@ -555,9 +631,7 @@ inline std::optional<MaterialComfortRange> get_comfort_range(const std::string& 
     return result;
 }
 
-// ============================================================================
 // Picker reachability
-// ============================================================================
 
 /**
  * @brief Material types that intentionally have NO catalog product

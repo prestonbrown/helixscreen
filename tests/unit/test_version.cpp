@@ -1,6 +1,7 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "../test_helpers/sample_checks.h"
 #include "helix_version.h"
 #include "version.h"
 
@@ -13,9 +14,7 @@
 
 using namespace helix::version;
 
-// ============================================================================
 // parse_version() tests
-// ============================================================================
 
 TEST_CASE("parse_version() handles valid version strings", "[version][parse]") {
     SECTION("full semver") {
@@ -24,6 +23,16 @@ TEST_CASE("parse_version() handles valid version strings", "[version][parse]") {
         REQUIRE(v->major == 1);
         REQUIRE(v->minor == 2);
         REQUIRE(v->patch == 3);
+    }
+
+    SECTION("prerelease identifiers may be words") {
+        auto v = parse_version("1.0.0-alpha.beta");
+        REQUIRE(v.has_value());
+        REQUIRE(v->prerelease == "alpha.beta");
+
+        auto rc = parse_version("1.2.0-rc.x");
+        REQUIRE(rc.has_value());
+        REQUIRE(rc->prerelease == "rc.x");
     }
 
     SECTION("major only") {
@@ -117,11 +126,64 @@ TEST_CASE("parse_version() handles invalid version strings", "[version][parse]")
         auto v = parse_version("v");
         REQUIRE_FALSE(v.has_value());
     }
+
+    SECTION("only whitespace") {
+        REQUIRE_FALSE(parse_version("  \n").has_value());
+    }
+
+    SECTION("a number too large for its component") {
+        REQUIRE_FALSE(parse_version("99999999999.0.0").has_value());
+        REQUIRE_FALSE(parse_version("1.99999999999.0").has_value());
+        // The largest component there is still parses.
+        REQUIRE(parse_version("2147483647.0.0").has_value());
+    }
+
+    SECTION("a dot with no number after it") {
+        REQUIRE_FALSE(parse_version("1.").has_value());
+        REQUIRE_FALSE(parse_version("1.2.").has_value());
+        REQUIRE_FALSE(parse_version("1.2.3.").has_value());
+    }
+
+    SECTION("whitespace inside the version") {
+        REQUIRE_FALSE(parse_version("1.2.3 -beta").has_value());
+        REQUIRE_FALSE(parse_version("1. 2.3").has_value());
+    }
 }
 
-// ============================================================================
+TEST_CASE("parse_version() ignores whitespace at either end", "[version][parse]") {
+    // A version read from a file or a command's output carries its line end,
+    // and a JSON field can carry a blank.
+    auto plain = parse_version("\n 1.2.3\r\n");
+    REQUIRE(plain.has_value());
+    REQUIRE(plain->major == 1);
+    REQUIRE(plain->minor == 2);
+    REQUIRE(plain->patch == 3);
+
+    auto pre = parse_version("\t1.1.0-beta.1\n");
+    REQUIRE(pre.has_value());
+    REQUIRE(pre->prerelease == "beta.1");
+
+    REQUIRE(parse_version(" v1.2.3+sha.abc\n").has_value());
+}
+
+TEST_CASE("parse_version() rejects trailing garbage and a fourth number", "[version][parse]") {
+    // After the numbers comes a prerelease, build metadata or nothing.
+    CHECK_FALSE(parse_version("1abc").has_value());
+    CHECK_FALSE(parse_version("1.2abc").has_value());
+    CHECK_FALSE(parse_version("1.2.3abc").has_value());
+    CHECK_FALSE(parse_version("1..2").has_value());
+    // A fourth number is not a semantic version.
+    CHECK_FALSE(parse_version("1.2.3.4").has_value());
+    CHECK_FALSE(parse_version("1.2.3.4-beta").has_value());
+
+    // The forms the header lists still parse.
+    REQUIRE(parse_version("1").has_value());
+    REQUIRE(parse_version("1.2").has_value());
+    REQUIRE(parse_version("1.2.3-beta.1+sha.abc").has_value());
+    REQUIRE(parse_version("1.2.3  ").has_value());
+}
+
 // Version comparison tests
-// ============================================================================
 
 TEST_CASE("Version comparison operators", "[version][comparison]") {
     SECTION("equality") {
@@ -185,9 +247,7 @@ TEST_CASE("Version comparison operators", "[version][comparison]") {
     }
 }
 
-// ============================================================================
 // check_version_constraint() tests
-// ============================================================================
 
 TEST_CASE("check_version_constraint() with >= operator", "[version][constraint]") {
     SECTION("exact match") {
@@ -315,9 +375,7 @@ TEST_CASE("check_version_constraint() edge cases", "[version][constraint][edge]"
     }
 }
 
-// ============================================================================
 // to_string() tests
-// ============================================================================
 
 TEST_CASE("to_string() formats versions correctly", "[version][to_string]") {
     SECTION("regular version") {
@@ -336,9 +394,7 @@ TEST_CASE("to_string() formats versions correctly", "[version][to_string]") {
     }
 }
 
-// ============================================================================
 // Real-world constraint examples from task spec
-// ============================================================================
 
 TEST_CASE("Version constraint examples from spec", "[version][constraint][spec]") {
     // Examples from the task specification table
@@ -363,9 +419,7 @@ TEST_CASE("Version constraint examples from spec", "[version][constraint][spec]"
     }
 }
 
-// ============================================================================
 // Precedence corpus
-// ============================================================================
 //
 // tests/fixtures/version_precedence.txt is the single ordering corpus. The bats
 // test for scripts/version-compare.sh reads the same file, so the two
@@ -420,20 +474,21 @@ TEST_CASE("Precedence corpus orders strictly ascending", "[version][precedence][
     INFO("corpus entries loaded: " << corpus.size());
     REQUIRE(corpus.size() >= 15);
 
+    helix::test::SampleChecks samples;
     for (size_t i = 0; i < corpus.size(); ++i) {
         const std::string& text_i = corpus[i].first;
         const Version& vi = corpus[i].second;
 
         {
             INFO("reflexive: " << text_i);
-            CHECK(vi == vi);
-            CHECK_FALSE(vi != vi);
-            CHECK_FALSE(vi < vi);
-            CHECK(vi <= vi);
-            CHECK(vi >= vi);
+            SAMPLE_CHECK(samples, vi == vi, text_i);
+            SAMPLE_CHECK_FALSE(samples, vi != vi, text_i);
+            SAMPLE_CHECK_FALSE(samples, vi < vi, text_i);
+            SAMPLE_CHECK(samples, vi <= vi, text_i);
+            SAMPLE_CHECK(samples, vi >= vi, text_i);
             // The corpus carries no v prefix and no build metadata, so each line
             // is also the canonical spelling of what it parsed to.
-            CHECK(to_string(vi) == text_i);
+            SAMPLE_CHECK(samples, to_string(vi) == text_i, text_i);
         }
 
         // Every later entry outranks this one, not just the adjacent line.
@@ -441,20 +496,21 @@ TEST_CASE("Precedence corpus orders strictly ascending", "[version][precedence][
             const std::string& text_j = corpus[j].first;
             const Version& vj = corpus[j].second;
             INFO(text_i << " must precede " << text_j);
-            CHECK(vi < vj);
-            CHECK(vj > vi);
-            CHECK_FALSE(vj < vi);
-            CHECK_FALSE(vi == vj);
-            CHECK(vi != vj);
-            CHECK(vi <= vj);
-            CHECK(vj >= vi);
+            SAMPLE_CHECK(samples, vi < vj, text_i + " < " + text_j);
+            SAMPLE_CHECK(samples, vj > vi, text_i + " < " + text_j);
+            SAMPLE_CHECK_FALSE(samples, vj < vi, text_i + " < " + text_j);
+            SAMPLE_CHECK_FALSE(samples, vi == vj, text_i + " < " + text_j);
+            SAMPLE_CHECK(samples, vi != vj, text_i + " < " + text_j);
+            SAMPLE_CHECK(samples, vi <= vj, text_i + " < " + text_j);
+            SAMPLE_CHECK(samples, vj >= vi, text_i + " < " + text_j);
         }
     }
+    // Six reflexive checks per entry, seven per ordered pair.
+    const size_t n = corpus.size();
+    samples.done(6 * n + 7 * (n * (n - 1) / 2));
 }
 
-// ============================================================================
 // check_version_constraint() ignores the prerelease on purpose
-// ============================================================================
 
 TEST_CASE("check_version_constraint() compares the core triple only",
           "[version][constraint][prerelease]") {
@@ -493,9 +549,7 @@ TEST_CASE("check_version_constraint() compares the core triple only",
     }
 }
 
-// ============================================================================
 // Prerelease parsing and validation
-// ============================================================================
 
 TEST_CASE("parse_version() captures prerelease identifiers", "[version][parse][prerelease]") {
     SECTION("multiple identifiers") {
@@ -588,9 +642,7 @@ TEST_CASE("parse_version() rejects malformed prereleases", "[version][parse][pre
     }
 }
 
-// ============================================================================
 // Prerelease precedence
-// ============================================================================
 
 TEST_CASE("A prerelease ranks below the release of its triple", "[version][precedence]") {
     const Version beta{1, 1, 0, "beta.1"};
@@ -664,9 +716,7 @@ TEST_CASE("Build metadata does not affect precedence", "[version][precedence]") 
     REQUIRE(*pre_a < *a);
 }
 
-// ============================================================================
 // core() drops the prerelease
-// ============================================================================
 
 TEST_CASE("core() keeps the triple and drops the prerelease", "[version][core]") {
     const Version beta{1, 1, 0, "beta.5"};
@@ -678,9 +728,7 @@ TEST_CASE("core() keeps the triple and drops the prerelease", "[version][core]")
     REQUIRE(release.core() == release);
 }
 
-// ============================================================================
 // to_string() round-trips the prerelease
-// ============================================================================
 
 TEST_CASE("to_string() round-trips a prerelease", "[version][to_string][prerelease]") {
     REQUIRE(to_string(Version{1, 1, 0, "beta.1"}) == "1.1.0-beta.1");
@@ -695,9 +743,7 @@ TEST_CASE("to_string() round-trips a prerelease", "[version][to_string][prerelea
     }
 }
 
-// ============================================================================
 // helix::docs_url() tests
-// ============================================================================
 
 TEST_CASE("helix::docs_url() opens the running release line's docs", "[version][docs_url]") {
     REQUIRE(helix::docs_url(1, 1, "guide/") == "https://helixscreen.org/1.1/guide/");

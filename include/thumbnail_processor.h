@@ -41,6 +41,12 @@ enum class ThumbnailSize {
     Detail ///< Larger detail/status view (200–400px depending on display)
 };
 
+/// How a source of another shape meets the target box.
+enum class ThumbnailFit {
+    Contain, ///< the whole image, scaled to fit inside the box: one side may fall short
+    Cover,   ///< exactly the box: scaled to cover it, centered, the overflow cropped
+};
+
 /**
  * @brief Target dimensions and format for pre-scaled thumbnails
  *
@@ -58,10 +64,27 @@ struct ThumbnailTarget {
      */
     uint8_t color_format = 0x10; // LV_COLOR_FORMAT_ARGB8888
 
+    ThumbnailFit fit = ThumbnailFit::Contain;
+
     bool operator==(const ThumbnailTarget& other) const {
-        return width == other.width && height == other.height && color_format == other.color_format;
+        return width == other.width && height == other.height &&
+               color_format == other.color_format && fit == other.fit;
     }
 };
+
+/// The part of a source image that is scaled, and the size it is scaled to.
+struct ThumbnailScalePlan {
+    int crop_x = 0; ///< source rectangle, in source pixels
+    int crop_y = 0;
+    int crop_w = 0;
+    int crop_h = 0;
+    int out_w = 0; ///< output size
+    int out_h = 0;
+};
+
+/// How a @p src_w x @p src_h image (both positive) is scaled into @p target.
+[[nodiscard]] ThumbnailScalePlan plan_thumbnail_scale(int src_w, int src_h,
+                                                      const ThumbnailTarget& target);
 
 /**
  * @brief Result of thumbnail processing operation

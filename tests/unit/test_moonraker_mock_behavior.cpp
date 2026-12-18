@@ -62,17 +62,24 @@
 #include "../../include/moonraker_api_mock.h"
 #include "../../include/moonraker_client_mock.h"
 #include "../../include/printer_hardware.h"
+#include "../../include/printer_network_state.h"
 #include "../../include/printer_state.h"
 #include "../../include/runtime_config.h"
 #include "../helix_test_fixture.h"
+#include "../lvgl_test_fixture.h"
 #include "../test_helpers/scoped_env.h"
 #include "../test_helpers/scoped_runtime_config.h"
+#include "json_utils.h"
+#include "mock/moonraker_client_mock_impl.h"
 #include "moonraker_api.h"
+#include "printer_discovery.h"
+#include "test_helpers/mock_client_subclass.h"
 
 #include <atomic>
 #include <chrono>
 #include <cmath>
 #include <condition_variable>
+#include <functional>
 #include <mutex>
 #include <set>
 #include <thread>
@@ -84,12 +91,6 @@ using namespace helix;
 // Suppress deprecated warnings for testing mock behavior
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wdeprecated-declarations"
-
-// ============================================================================
-// Test Fixture for Mock Behavior Testing
-// ============================================================================
-// Test Fixture for Mock Behavior Testing
-// ============================================================================
 
 /**
  * @brief Test fixture that captures notifications from MoonrakerClientMock
@@ -220,17 +221,15 @@ const json& frame_status(const json& n) {
  * This allows tests to directly call dispatch_status_update() to verify
  * the parse_bed_mesh() behavior without going through the full connection flow.
  */
-class TestableMoonrakerMock : public MoonrakerClientMock {
+class TestableMoonrakerMock : public helix::testing::MockClientSubclass {
   public:
-    using MoonrakerClientMock::MoonrakerClientMock;
+    using MockClientSubclass::MockClientSubclass;
 
     // Expose protected method for testing
     using MoonrakerClient::dispatch_status_update;
 };
 
-// ============================================================================
 // Initial State Dispatch Tests
-// ============================================================================
 
 TEST_CASE("MoonrakerClientMock records the connection URL like the real client",
           "[connection][slow][url]") {
@@ -341,7 +340,6 @@ TEST_CASE("MoonrakerClientMock initial state dispatch", "[connection][slow][init
         // Should receive initial state callback
         REQUIRE(fixture.wait_for_callback(500));
 
-        // Verify we got at least one notification
         REQUIRE(!fixture.get_notifications().empty());
 
         // Stop simulation to avoid interference
@@ -402,7 +400,6 @@ TEST_CASE("MoonrakerClientMock initial state dispatch", "[connection][slow][init
                     return false;
                 }
 
-                // Check extruder structure (matches real Moonraker)
                 if (!status.contains("extruder"))
                     return false;
                 const json& extruder = status["extruder"];
@@ -411,7 +408,6 @@ TEST_CASE("MoonrakerClientMock initial state dispatch", "[connection][slow][init
                 if (!extruder["temperature"].is_number() || !extruder["target"].is_number())
                     return false;
 
-                // Check heater bed structure
                 if (!status.contains("heater_bed"))
                     return false;
                 const json& heater_bed = status["heater_bed"];
@@ -592,19 +588,17 @@ TEST_CASE("MoonrakerClientMock object snapshots report the mock's own homed_axes
         return homed;
     };
 
-    REQUIRE(mock.get_homed_axes().empty());
+    REQUIRE(mock.impl().get_homed_axes().empty());
     CHECK(snapshot("printer.objects.query") == "");
     CHECK(snapshot("printer.objects.subscribe") == "");
 
     REQUIRE(mock.gcode_script("G28 X") == 0);
-    REQUIRE(mock.get_homed_axes() == "x");
+    REQUIRE(mock.impl().get_homed_axes() == "x");
     CHECK(snapshot("printer.objects.query") == "x");
     CHECK(snapshot("printer.objects.subscribe") == "x");
 }
 
-// ============================================================================
 // Notification Format Tests
-// ============================================================================
 
 TEST_CASE("MoonrakerClientMock notification format matches real Moonraker", "[connection][slow]") {
     MockBehaviorTestFixture fixture;
@@ -679,9 +673,7 @@ TEST_CASE("MoonrakerClientMock notification format matches real Moonraker", "[co
     }
 }
 
-// ============================================================================
 // Callback Invocation Tests
-// ============================================================================
 
 TEST_CASE("MoonrakerClientMock callback invocation", "[connection][slow][callbacks]") {
     MockBehaviorTestFixture fixture1;
@@ -752,9 +744,7 @@ TEST_CASE("MoonrakerClientMock callback invocation", "[connection][slow][callbac
     }
 }
 
-// ============================================================================
 // G-code Temperature Parsing Tests
-// ============================================================================
 
 TEST_CASE("MoonrakerClientMock G-code temperature parsing", "[connection][slow][gcode]") {
     MockBehaviorTestFixture fixture;
@@ -803,7 +793,6 @@ TEST_CASE("MoonrakerClientMock G-code temperature parsing", "[connection][slow][
         int result = mock.gcode_script("SET_HEATER_TEMPERATURE HEATER=extruder TARGET=200");
         REQUIRE(result == 0);
 
-        // Verify the target actually changed in status notifications
         REQUIRE(verify_extruder_target(200.0));
 
         mock.stop_temperature_simulation();
@@ -818,7 +807,6 @@ TEST_CASE("MoonrakerClientMock G-code temperature parsing", "[connection][slow][
         int result = mock.gcode_script("SET_HEATER_TEMPERATURE HEATER=heater_bed TARGET=60");
         REQUIRE(result == 0);
 
-        // Verify the target actually changed in status notifications
         REQUIRE(verify_bed_target(60.0));
 
         mock.stop_temperature_simulation();
@@ -833,7 +821,6 @@ TEST_CASE("MoonrakerClientMock G-code temperature parsing", "[connection][slow][
         int result = mock.gcode_script("M104 S210");
         REQUIRE(result == 0);
 
-        // Verify the target actually changed in status notifications
         REQUIRE(verify_extruder_target(210.0));
 
         mock.stop_temperature_simulation();
@@ -851,7 +838,6 @@ TEST_CASE("MoonrakerClientMock G-code temperature parsing", "[connection][slow][
         int result = mock.gcode_script("m104 S220");
         REQUIRE(result == 0);
 
-        // Verify the target actually changed in status notifications
         REQUIRE(verify_extruder_target(220.0));
 
         mock.stop_temperature_simulation();
@@ -866,7 +852,6 @@ TEST_CASE("MoonrakerClientMock G-code temperature parsing", "[connection][slow][
         int result = mock.gcode_script("M109 S215");
         REQUIRE(result == 0);
 
-        // Verify the target actually changed in status notifications
         REQUIRE(verify_extruder_target(215.0));
 
         mock.stop_temperature_simulation();
@@ -881,7 +866,6 @@ TEST_CASE("MoonrakerClientMock G-code temperature parsing", "[connection][slow][
         int result = mock.gcode_script("M140 S55");
         REQUIRE(result == 0);
 
-        // Verify the target actually changed in status notifications
         REQUIRE(verify_bed_target(55.0));
 
         mock.stop_temperature_simulation();
@@ -896,7 +880,6 @@ TEST_CASE("MoonrakerClientMock G-code temperature parsing", "[connection][slow][
         int result = mock.gcode_script("M190 S65");
         REQUIRE(result == 0);
 
-        // Verify the target actually changed in status notifications
         REQUIRE(verify_bed_target(65.0));
 
         mock.stop_temperature_simulation();
@@ -918,7 +901,6 @@ TEST_CASE("MoonrakerClientMock G-code temperature parsing", "[connection][slow][
         int result = mock.gcode_script("SET_HEATER_TEMPERATURE HEATER=extruder TARGET=0");
         REQUIRE(result == 0);
 
-        // Verify the target changed to 0 in status notifications
         REQUIRE(verify_extruder_target(0.0));
 
         mock.stop_temperature_simulation();
@@ -926,9 +908,7 @@ TEST_CASE("MoonrakerClientMock G-code temperature parsing", "[connection][slow][
     }
 }
 
-// ============================================================================
 // Hardware Discovery Tests
-// ============================================================================
 
 TEST_CASE_METHOD(HelixTestFixture, "MoonrakerClientMock hardware discovery",
                  "[connection][hardware_discovery]") {
@@ -1076,9 +1056,7 @@ TEST_CASE_METHOD(HelixTestFixture, "MoonrakerClientMock hardware discovery",
     }
 }
 
-// ============================================================================
 // Connection State Tests
-// ============================================================================
 
 TEST_CASE("MoonrakerClientMock connection state", "[connection][slow][connection_state]") {
     SECTION("initial state is DISCONNECTED") {
@@ -1133,9 +1111,7 @@ TEST_CASE("MoonrakerClientMock connection state", "[connection][slow][connection
     }
 }
 
-// ============================================================================
 // Temperature Simulation Tests
-// ============================================================================
 
 TEST_CASE("MoonrakerClientMock temperature simulation", "[connection][slow]") {
     MockBehaviorTestFixture fixture;
@@ -1209,9 +1185,7 @@ TEST_CASE("MoonrakerClientMock temperature simulation", "[connection][slow]") {
     }
 }
 
-// ============================================================================
 // Bed Mesh Tests
-// ============================================================================
 
 TEST_CASE("MoonrakerClientMock bed mesh", "[slow][mock][calibration]") {
     SECTION("bed mesh is generated on construction") {
@@ -1299,17 +1273,14 @@ TEST_CASE("MoonrakerClientMock bed mesh", "[slow][mock][calibration]") {
         REQUIRE(bed_mesh_data.contains("profiles"));
         REQUIRE(bed_mesh_data.contains("mesh_params"));
 
-        // Verify profile_name
         REQUIRE(bed_mesh_data["profile_name"].is_string());
         REQUIRE(bed_mesh_data["profile_name"].get<std::string>() == "default");
 
-        // Verify probed_matrix is 2D array
         REQUIRE(bed_mesh_data["probed_matrix"].is_array());
         REQUIRE(bed_mesh_data["probed_matrix"].size() == 7); // 7x7 mesh
         REQUIRE(bed_mesh_data["probed_matrix"][0].is_array());
         REQUIRE(bed_mesh_data["probed_matrix"][0].size() == 7);
 
-        // Verify mesh bounds
         REQUIRE(bed_mesh_data["mesh_min"].is_array());
         REQUIRE(bed_mesh_data["mesh_min"].size() >= 2);
         REQUIRE(bed_mesh_data["mesh_max"].is_array());
@@ -1319,7 +1290,6 @@ TEST_CASE("MoonrakerClientMock bed mesh", "[slow][mock][calibration]") {
         REQUIRE(bed_mesh_data["profiles"].is_object());
         REQUIRE(bed_mesh_data["profiles"].contains("default"));
 
-        // Verify mesh_params
         REQUIRE(bed_mesh_data["mesh_params"].is_object());
         REQUIRE(bed_mesh_data["mesh_params"].contains("algo"));
         REQUIRE(bed_mesh_data["mesh_params"]["algo"].get<std::string>() == "lagrange");
@@ -1327,10 +1297,10 @@ TEST_CASE("MoonrakerClientMock bed mesh", "[slow][mock][calibration]") {
 
     SECTION("bed mesh is parsed correctly from initial notification") {
         // Test that dispatch_status_update correctly parses bed_mesh
-        // (previously this was broken - bed_mesh was in notification but never parsed)
+        // (bed_mesh arrives in the notification and must be parsed)
         MoonrakerClientMock mock(MoonrakerClientMock::PrinterType::VORON_24);
 
-        // Connect (triggers initial state dispatch which should now parse bed_mesh)
+        // Connect (triggers initial state dispatch, which parses bed_mesh)
         mock.connect("ws://mock/websocket", []() {}, []() {});
 
         // After connect, the mock should have parsed the bed mesh from its own notification
@@ -1343,7 +1313,6 @@ TEST_CASE("MoonrakerClientMock bed mesh", "[slow][mock][calibration]") {
         REQUIRE(mesh.y_count == 7);
         REQUIRE(mesh.algo == "lagrange");
 
-        // Verify profiles were also parsed
         const auto& profiles = mock.get_bed_mesh_profiles();
         REQUIRE(profiles.size() == 2);
         REQUIRE(std::find(profiles.begin(), profiles.end(), "default") != profiles.end());
@@ -1352,7 +1321,8 @@ TEST_CASE("MoonrakerClientMock bed mesh", "[slow][mock][calibration]") {
 
     SECTION("parse_bed_mesh handles rectangular mesh (5x7)") {
         // Test that non-square meshes parse correctly
-        TestableMoonrakerMock mock(MoonrakerClientMock::PrinterType::VORON_24);
+        helix::testing::ShutdownFirst<TestableMoonrakerMock> mock(
+            MoonrakerClientMock::PrinterType::VORON_24);
         MockBehaviorTestFixture fixture;
 
         // Create a 5x7 rectangular mesh (5 columns, 7 rows)
@@ -1375,7 +1345,6 @@ TEST_CASE("MoonrakerClientMock bed mesh", "[slow][mock][calibration]") {
         mock.register_notify_update(fixture.create_capture_callback());
         mock.dispatch_status_update(status);
 
-        // Verify rectangular dimensions
         REQUIRE(mock.has_bed_mesh());
         const auto& mesh = mock.get_active_bed_mesh();
         REQUIRE(mesh.name == "rectangular");
@@ -1390,7 +1359,8 @@ TEST_CASE("MoonrakerClientMock bed mesh", "[slow][mock][calibration]") {
 
     SECTION("parse_bed_mesh handles empty probed_matrix") {
         // An empty matrix should result in has_bed_mesh() == false
-        TestableMoonrakerMock mock(MoonrakerClientMock::PrinterType::VORON_24);
+        helix::testing::ShutdownFirst<TestableMoonrakerMock> mock(
+            MoonrakerClientMock::PrinterType::VORON_24);
 
         // First, verify mock starts with a bed mesh
         mock.connect("ws://mock/websocket", []() {}, []() {});
@@ -1409,7 +1379,8 @@ TEST_CASE("MoonrakerClientMock bed mesh", "[slow][mock][calibration]") {
 
     SECTION("parse_bed_mesh handles missing optional fields") {
         // Test that missing fields don't crash or produce incorrect state
-        TestableMoonrakerMock mock(MoonrakerClientMock::PrinterType::VORON_24);
+        helix::testing::ShutdownFirst<TestableMoonrakerMock> mock(
+            MoonrakerClientMock::PrinterType::VORON_24);
 
         // Minimal bed_mesh: only profile_name and probed_matrix
         json bed_mesh = {
@@ -1434,7 +1405,8 @@ TEST_CASE("MoonrakerClientMock bed mesh", "[slow][mock][calibration]") {
 
     SECTION("parse_bed_mesh handles null profile_name") {
         // Real Moonraker can send null profile_name when no mesh is loaded
-        TestableMoonrakerMock mock(MoonrakerClientMock::PrinterType::VORON_24);
+        helix::testing::ShutdownFirst<TestableMoonrakerMock> mock(
+            MoonrakerClientMock::PrinterType::VORON_24);
 
         json bed_mesh = {
             {"profile_name", nullptr}, // JSON null
@@ -1450,7 +1422,8 @@ TEST_CASE("MoonrakerClientMock bed mesh", "[slow][mock][calibration]") {
 
     SECTION("parse_bed_mesh verifies Z heights are numbers") {
         // Test that non-numeric values in probed_matrix are handled gracefully
-        TestableMoonrakerMock mock(MoonrakerClientMock::PrinterType::VORON_24);
+        helix::testing::ShutdownFirst<TestableMoonrakerMock> mock(
+            MoonrakerClientMock::PrinterType::VORON_24);
 
         // Mixed valid/invalid values
         json bed_mesh = {
@@ -1548,9 +1521,7 @@ TEST_CASE("MoonrakerClientMock bed mesh profiles store their heights", "[bed_mes
     }
 }
 
-// ============================================================================
 // send_jsonrpc Tests
-// ============================================================================
 
 TEST_CASE("MoonrakerClientMock send_jsonrpc methods", "[connection][jsonrpc]") {
     SECTION("send_jsonrpc without params returns success") {
@@ -1575,13 +1546,11 @@ TEST_CASE("MoonrakerClientMock send_jsonrpc methods", "[connection][jsonrpc]") {
             received_response = response;
         });
 
-        // Verify valid request ID returned
         REQUIRE(id != kInvalidRequestId);
 
         // Verify callback was invoked (printer.info is a registered handler)
         REQUIRE(callback_invoked);
 
-        // Verify the response contains expected fields
         REQUIRE(received_response.contains("result"));
         REQUIRE(received_response["result"].contains("state"));
         REQUIRE(received_response["result"]["state"].get<std::string>() == "ready");
@@ -1605,22 +1574,17 @@ TEST_CASE("MoonrakerClientMock send_jsonrpc methods", "[connection][jsonrpc]") {
             },
             [&](const MoonrakerError&) { error_invoked = true; }, 5000);
 
-        // Verify valid request ID returned
         REQUIRE(id != kInvalidRequestId);
 
-        // Verify success callback was invoked, not error callback
         REQUIRE(success_invoked);
         REQUIRE_FALSE(error_invoked);
 
-        // Verify the response contains expected printer info
         REQUIRE(received_response.contains("result"));
         REQUIRE(received_response["result"]["state"].get<std::string>() == "ready");
     }
 }
 
-// ============================================================================
 // Guessing Methods Tests (Use PrinterHardware with mock hardware data)
-// ============================================================================
 
 TEST_CASE_METHOD(HelixTestFixture, "PrinterHardware guessing methods work with mock hardware data",
                  "[printer]") {
@@ -1657,9 +1621,7 @@ TEST_CASE_METHOD(HelixTestFixture, "PrinterHardware guessing methods work with m
     }
 }
 
-// ============================================================================
-// G-code Motion Simulation Tests (Phase 1.6a)
-// ============================================================================
+// G-code Motion Simulation Tests
 
 TEST_CASE("MoonrakerClientMock G28 homing updates homed_axes", "[api][homing][slow]") {
     MockBehaviorTestFixture fixture;
@@ -1683,7 +1645,6 @@ TEST_CASE("MoonrakerClientMock G28 homing updates homed_axes", "[api][homing][sl
 
         mock.stop_temperature_simulation();
 
-        // Verify position is at 0,0,0 after homing
         bool found_zero_position = fixture.wait_for_matching(
             [](const json& n) {
                 const json& status = frame_status(n);
@@ -2005,9 +1966,7 @@ TEST_CASE("MoonrakerClientMock homed_axes in notifications", "[api][notification
     }
 }
 
-// ============================================================================
-// Print Job Simulation Tests (Phase 1.6b)
-// ============================================================================
+// Print Job Simulation Tests
 
 TEST_CASE("MoonrakerClientMock SDCARD_PRINT_FILE starts print", "[slow][print][start]") {
     MockBehaviorTestFixture fixture;
@@ -2028,7 +1987,6 @@ TEST_CASE("MoonrakerClientMock SDCARD_PRINT_FILE starts print", "[slow][print][s
                     return false;
                 }
                 const json& ps = status["print_stats"];
-                // Check both state and filename exist before accessing
                 if (!ps.contains("state") || !ps.contains("filename")) {
                     return false;
                 }
@@ -2344,7 +2302,6 @@ TEST_CASE("MoonrakerClientMock print completion triggers complete state", "[prin
         mock.register_notify_update(fixture.create_capture_callback());
         mock.connect("ws://mock/websocket", []() {}, []() {});
 
-        // Verify initial state is IDLE
         REQUIRE(mock.get_print_phase() == MoonrakerClientMock::MockPrintPhase::IDLE);
 
         // Start a print - transitions to PREHEAT or PRINTING
@@ -2510,13 +2467,12 @@ TEST_CASE("MoonrakerClientMock M112 reports Klipper's shutdown reason until a re
 
     mock.stop_temperature_simulation();
     mock.disconnect();
-    // M112 also reports the shutdown to the global PrinterState from the UI thread.
-    helix::ui::UpdateQueue::instance().drain();
+    // M112 also reports the shutdown to the global PrinterState from the UI thread, and
+    // the observers of that state queue their own updates on the pass that delivers it.
+    helix::ui::UpdateQueue::instance().drain_until_empty();
 }
 
-// ============================================================================
-// Bed Mesh G-code Simulation Tests (Task 5)
-// ============================================================================
+// Bed Mesh G-code Simulation Tests
 
 TEST_CASE("MoonrakerClientMock BED_MESH_CALIBRATE generates new mesh",
           "[mock][calibration][gcode][slow]") {
@@ -2574,7 +2530,6 @@ TEST_CASE("MoonrakerClientMock BED_MESH_CALIBRATE generates new mesh",
             },
             2000));
 
-        // Verify profile name was updated
         REQUIRE(mock.get_active_bed_mesh().name == "custom_profile");
 
         mock.stop_temperature_simulation();
@@ -2626,7 +2581,6 @@ TEST_CASE("MoonrakerClientMock BED_MESH_CLEAR clears active mesh", "[mock][calib
         mock.register_notify_update(fixture.create_capture_callback());
         mock.connect("ws://mock/websocket", []() {}, []() {});
 
-        // Verify we have a bed mesh initially
         REQUIRE(mock.has_bed_mesh());
 
         fixture.reset();
@@ -2650,9 +2604,7 @@ TEST_CASE("MoonrakerClientMock BED_MESH_CLEAR clears active mesh", "[mock][calib
     }
 }
 
-// ============================================================================
 // Filament Type in Metadata Response Tests
-// ============================================================================
 
 TEST_CASE("MoonrakerClientMock - file metadata includes filament_type",
           "[mock][api][metadata][filament_type]") {
@@ -2791,9 +2743,7 @@ TEST_CASE("MoonrakerClientMock - file metadata with success/error callbacks",
     }
 }
 
-// ============================================================================
 // Fan Control Tests
-// ============================================================================
 
 namespace {
 
@@ -2885,9 +2835,7 @@ TEST_CASE("MoonrakerClientMock fan control", "[slow][mock][fan]") {
     (void)sub_id; // Callback auto-unregisters when mock destructs
 }
 
-// ============================================================================
 // Z Offset Tracking Tests
-// ============================================================================
 
 namespace {
 /// True when `n` is a gcode_move notification whose Z homing_origin equals `want`.
@@ -2985,11 +2933,10 @@ TEST_CASE("MoonrakerClientMock Z offset tracking", "[slow][mock][offset]") {
     (void)sub_id; // Callback auto-unregisters when mock destructs
 }
 
-// ============================================================================
 // RESTART / FIRMWARE_RESTART Tests
-// ============================================================================
 
-TEST_CASE("MoonrakerClientMock restart simulation", "[slow][mock][restart]") {
+TEST_CASE_METHOD(HelixTestFixture, "MoonrakerClientMock restart simulation",
+                 "[slow][mock][restart]") {
     // Use 100x speedup so restart delay is 20-30ms instead of 2-3 seconds
     // IMPORTANT: fixture must be declared BEFORE mock so it's destroyed AFTER mock.
     // This prevents use-after-free when restart thread dispatches to callbacks.
@@ -3000,7 +2947,7 @@ TEST_CASE("MoonrakerClientMock restart simulation", "[slow][mock][restart]") {
     auto sub_id = mock.register_notify_update(fixture.create_capture_callback());
     fixture.reset();
 
-    SECTION("RESTART sets klippy_state to startup temporarily") {
+    SECTION("RESTART sends no webhooks frame until the reloaded Klippy's ready one") {
         mock.gcode_script("RESTART");
 
         // Wait for the "ready" state notification to arrive
@@ -3021,9 +2968,7 @@ TEST_CASE("MoonrakerClientMock restart simulation", "[slow][mock][restart]") {
             }
         }
 
-        REQUIRE(states.size() >= 2);
-        REQUIRE(states[0] == "startup");
-        REQUIRE(states.back() == "ready");
+        CHECK(states == std::vector<std::string>{"ready"});
     }
 
     SECTION("RESTART clears active print") {
@@ -3031,7 +2976,6 @@ TEST_CASE("MoonrakerClientMock restart simulation", "[slow][mock][restart]") {
         mock.gcode_script("SDCARD_PRINT_FILE FILENAME=test.gcode");
         std::this_thread::sleep_for(std::chrono::milliseconds(50));
 
-        // Verify print is active (not IDLE)
         REQUIRE(mock.get_print_phase() != MoonrakerClientMock::MockPrintPhase::IDLE);
 
         fixture.reset();
@@ -3085,9 +3029,167 @@ TEST_CASE("MoonrakerClientMock restart simulation", "[slow][mock][restart]") {
     (void)sub_id; // Callback auto-unregisters when mock destructs
 }
 
-// ============================================================================
+// A Klipper restart drops Klippy's process: Moonraker sends notify_klippy_disconnected,
+// then notify_klippy_ready once it is back, and the client reruns discovery on ready.
+// The fixture drains what the notifications queue for PrinterState after the mock is gone.
+TEST_CASE_METHOD(
+    HelixTestFixture,
+    "MoonrakerClientMock restart reaches the client as Moonraker's klippy notifications",
+    "[mock][restart]") {
+    MoonrakerClientMock mock(MoonrakerClientMock::PrinterType::VORON_24, 100.0);
+
+    std::mutex order_mutex;
+    std::vector<std::string> order;
+    std::atomic<int> connected{0};
+    auto record = [&](const char* what) {
+        std::lock_guard<std::mutex> lock(order_mutex);
+        order.emplace_back(what);
+    };
+    mock.register_method_callback("notify_klippy_disconnected", "restart_test",
+                                  [&](const json&) { record("disconnected"); });
+    mock.register_method_callback("notify_klippy_ready", "restart_test",
+                                  [&](const json&) { record("ready"); });
+    mock.connect("ws://test", [&]() { connected.fetch_add(1); }, []() {});
+    REQUIRE(connected.load() == 1);
+    auto seen = [&]() {
+        std::lock_guard<std::mutex> lock(order_mutex);
+        return order;
+    };
+    auto wait_until = [](const std::function<bool()>& done, int timeout_ms) {
+        const auto deadline =
+            std::chrono::steady_clock::now() + std::chrono::milliseconds(timeout_ms);
+        while (!done()) {
+            if (std::chrono::steady_clock::now() > deadline) {
+                return false;
+            }
+            std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        }
+        return true;
+    };
+
+    SECTION("a restart that comes back ready reruns discovery") {
+        mock.gcode_script("FIRMWARE_RESTART");
+        REQUIRE(wait_until([&]() { return connected.load() == 2; }, 2000));
+        CHECK(seen() == std::vector<std::string>{"disconnected", "ready"});
+    }
+
+    SECTION("a restart that ends in a config error never announces ready") {
+        mock.set_restart_outcome(MoonrakerClientMock::KlippyState::ERROR);
+        mock.gcode_script("RESTART");
+        REQUIRE(wait_until(
+            [&]() { return mock.get_klippy_state() == MoonrakerClientMock::KlippyState::ERROR; },
+            2000));
+        CHECK(seen() == std::vector<std::string>{"disconnected"});
+        CHECK(connected.load() == 1);
+    }
+
+    mock.disconnect();
+}
+
+// The rediscovery a restart's notify_klippy_ready starts runs on the mock's restart
+// thread, as the real client's runs on its socket thread, while the app keeps
+// sending from its own. A TSan run of this case reports any send bookkeeping the
+// two share unguarded.
+TEST_CASE_METHOD(HelixTestFixture, "MoonrakerClientMock rediscovery sends beside the caller's",
+                 "[mock][restart]") {
+    MoonrakerClientMock mock(MoonrakerClientMock::PrinterType::VORON_24, 100.0);
+    std::atomic<int> discovered{0};
+    mock.connect(
+        "ws://test", [&]() { mock.discover_printer([&]() { discovered.fetch_add(1); }); }, []() {});
+    REQUIRE(discovered.load() == 1);
+
+    mock.gcode_script("FIRMWARE_RESTART");
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+    int sends = 0;
+    bool recorded = true;
+    while (discovered.load() < 2 && std::chrono::steady_clock::now() < deadline) {
+        mock.send_jsonrpc(
+            "printer.gcode.script", json{{"script", "M115"}}, [](const json&) {},
+            [](const MoonrakerError&) {}, 0, /*silent=*/true);
+        recorded = recorded && !mock.last_send_method().empty();
+        ++sends;
+    }
+    CHECK(discovered.load() == 2);
+    CHECK(sends > 0);
+    CHECK(recorded);
+    mock.disconnect();
+}
+
+// Klippy's SHUTDOWN from the disconnect and the ERROR the restart ends in reach
+// PrinterState through one queue, in that order, as the real client's
+// notification and printer.info poll do; a status frame beside them can be
+// applied first and then lose to the queued SHUTDOWN.
+TEST_CASE_METHOD(LVGLTestFixture, "A mock restart into a config error ends in ERROR",
+                 "[mock][restart]") {
+    get_printer_state().init_subjects(false);
+    MoonrakerClientMock mock(MoonrakerClientMock::PrinterType::VORON_24, 100.0);
+    mock.connect("ws://test", []() {}, []() {});
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    get_printer_state().set_klippy_state_sync(helix::KlippyState::READY);
+    auto global_state = []() {
+        return static_cast<helix::KlippyState>(
+            lv_subject_get_int(get_printer_state().network_state().get_klippy_state_subject()));
+    };
+
+    mock.set_restart_outcome(MoonrakerClientMock::KlippyState::ERROR);
+    mock.gcode_script("RESTART");
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+    while (global_state() != helix::KlippyState::ERROR &&
+           std::chrono::steady_clock::now() < deadline) {
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    }
+    REQUIRE(global_state() == helix::KlippyState::ERROR);
+    // Nothing still queued may overwrite it.
+    for (int i = 0; i < 10; ++i) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+    }
+    CHECK(global_state() == helix::KlippyState::ERROR);
+    mock.disconnect();
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+}
+
+// Moonraker cannot tell a client whose socket is closed that Klippy went away.
+TEST_CASE_METHOD(HelixTestFixture, "A mock restart after disconnect() sends no klippy notification",
+                 "[mock][restart]") {
+    MoonrakerClientMock mock(MoonrakerClientMock::PrinterType::VORON_24, 100.0);
+    std::atomic<int> notified{0};
+    mock.register_method_callback("notify_klippy_disconnected", "link_down_test",
+                                  [&](const json&) { notified.fetch_add(1); });
+    mock.connect("ws://test", []() {}, []() {});
+    mock.disconnect();
+
+    mock.gcode_script("RESTART");
+    CHECK(notified.load() == 0);
+}
+
+// While Klippy restarts its subscription is gone, so the simulation tick's status
+// carries no webhooks state for it; the client's SHUTDOWN from the disconnect stands.
+TEST_CASE_METHOD(HelixTestFixture, "The mock's status tick says nothing of a restarting Klippy",
+                 "[mock][restart][slow]") {
+    MoonrakerClientMock mock(MoonrakerClientMock::PrinterType::VORON_24, 100.0);
+    std::mutex frames_mutex;
+    std::vector<std::string> webhooks_states;
+    mock.connect("ws://test", []() {}, []() {});
+    mock.register_notify_update([&](const json& n) {
+        if (n.contains("params") && n["params"][0].contains("webhooks")) {
+            std::lock_guard<std::mutex> lock(frames_mutex);
+            webhooks_states.push_back(n["params"][0]["webhooks"].value("state", ""));
+        }
+    });
+
+    mock.set_klippy_state(MoonrakerClientMock::KlippyState::STARTUP);
+    // The tick publishes once a second of real time, whatever the speedup.
+    std::this_thread::sleep_for(std::chrono::milliseconds(1300));
+    {
+        std::lock_guard<std::mutex> lock(frames_mutex);
+        CHECK(webhooks_states.empty());
+    }
+    mock.disconnect();
+}
+
 // EXCLUDE_OBJECT G-code Parsing Tests
-// ============================================================================
 
 /**
  * @brief Tests for EXCLUDE_OBJECT command parsing in gcode_script()
@@ -3099,7 +3201,8 @@ TEST_CASE("MoonrakerClientMock restart simulation", "[slow][mock][restart]") {
  *   EXCLUDE_OBJECT NAME=Part_1
  *   EXCLUDE_OBJECT NAME="Part With Spaces"
  */
-TEST_CASE("MoonrakerClientMock parses EXCLUDE_OBJECT command", "[slow][mock][gcode][print]") {
+TEST_CASE_METHOD(HelixTestFixture, "MoonrakerClientMock parses EXCLUDE_OBJECT command",
+                 "[slow][mock][gcode][print]") {
     MoonrakerClientMock mock(MoonrakerClientMock::PrinterType::VORON_24);
     mock.connect("ws://test", []() {}, []() {});
 
@@ -3177,9 +3280,7 @@ TEST_CASE("MoonrakerClientMock parses EXCLUDE_OBJECT command", "[slow][mock][gco
     }
 }
 
-// ============================================================================
 // Emergency Stop and Restart Handler Tests
-// ============================================================================
 
 /**
  * @brief Tests for emergency stop and restart mock handlers
@@ -3196,6 +3297,9 @@ TEST_CASE("MoonrakerClientMock handles emergency_stop", "[mock][emergency][slow]
         MoonrakerClientMock& m;
         ~Cleanup() {
             m.disconnect();
+            // The stop reports Klipper's shutdown to the global PrinterState from the UI
+            // thread.
+            helix::ui::UpdateQueue::instance().drain_until_empty();
         }
     } cleanup{mock};
 
@@ -3213,7 +3317,8 @@ TEST_CASE("MoonrakerClientMock handles emergency_stop", "[mock][emergency][slow]
     }
 }
 
-TEST_CASE("MoonrakerClientMock handles printer restart commands", "[mock][restart][slow]") {
+TEST_CASE_METHOD(HelixTestFixture, "MoonrakerClientMock handles printer restart commands",
+                 "[mock][restart][slow]") {
     MoonrakerClientMock mock(MoonrakerClientMock::PrinterType::VORON_24);
     mock.connect("ws://test", []() {}, []() {});
 
@@ -3245,22 +3350,18 @@ TEST_CASE("MoonrakerClientMock handles printer restart commands", "[mock][restar
     }
 }
 
-// ============================================================================
 // Idle Timeout Simulation Tests
-// ============================================================================
 
 TEST_CASE("MoonrakerClientMock idle_timeout simulation", "[mock][idle_timeout][slow]") {
     SECTION("idle_timeout triggers after configured duration") {
         MoonrakerClientMock mock(MoonrakerClientMock::PrinterType::VORON_24);
         MockBehaviorTestFixture fixture;
 
-        // Set 1 second timeout for testing
-        mock.set_idle_timeout_seconds(1);
-        REQUIRE(mock.get_idle_timeout_seconds() == 1);
+        mock.impl().set_idle_timeout_seconds(1);
+        REQUIRE(mock.impl().get_idle_timeout_seconds() == 1);
 
-        // Verify initial state
-        REQUIRE_FALSE(mock.is_idle_timeout_triggered());
-        REQUIRE(mock.are_motors_enabled());
+        REQUIRE_FALSE(mock.impl().is_idle_timeout_triggered());
+        REQUIRE(mock.impl().are_motors_enabled());
 
         mock.register_notify_update(fixture.create_capture_callback());
         mock.connect("ws://mock/websocket", []() {}, []() {});
@@ -3269,8 +3370,8 @@ TEST_CASE("MoonrakerClientMock idle_timeout simulation", "[mock][idle_timeout][s
         std::this_thread::sleep_for(std::chrono::milliseconds(2500));
 
         // Should be triggered now
-        REQUIRE(mock.is_idle_timeout_triggered());
-        REQUIRE_FALSE(mock.are_motors_enabled());
+        REQUIRE(mock.impl().is_idle_timeout_triggered());
+        REQUIRE_FALSE(mock.impl().are_motors_enabled());
 
         // Look for a notification with idle_timeout state = "Idle"
         bool found_idle_notification = fixture.wait_for_matching(
@@ -3294,14 +3395,13 @@ TEST_CASE("MoonrakerClientMock idle_timeout simulation", "[mock][idle_timeout][s
     SECTION("activity resets idle timeout") {
         MoonrakerClientMock mock(MoonrakerClientMock::PrinterType::VORON_24);
 
-        // Set 2 second timeout
-        mock.set_idle_timeout_seconds(2);
+        mock.impl().set_idle_timeout_seconds(2);
 
         mock.connect("ws://mock/websocket", []() {}, []() {});
 
         // Wait 1 second (less than timeout)
         std::this_thread::sleep_for(std::chrono::milliseconds(1000));
-        REQUIRE_FALSE(mock.is_idle_timeout_triggered());
+        REQUIRE_FALSE(mock.impl().is_idle_timeout_triggered());
 
         // Send G28 to reset the timeout
         mock.gcode_script("G28");
@@ -3310,8 +3410,8 @@ TEST_CASE("MoonrakerClientMock idle_timeout simulation", "[mock][idle_timeout][s
         std::this_thread::sleep_for(std::chrono::milliseconds(1000));
 
         // Should NOT be triggered because G28 reset the timer
-        REQUIRE_FALSE(mock.is_idle_timeout_triggered());
-        REQUIRE(mock.are_motors_enabled());
+        REQUIRE_FALSE(mock.impl().is_idle_timeout_triggered());
+        REQUIRE(mock.impl().are_motors_enabled());
 
         mock.stop_temperature_simulation();
         mock.disconnect();
@@ -3320,8 +3420,7 @@ TEST_CASE("MoonrakerClientMock idle_timeout simulation", "[mock][idle_timeout][s
     SECTION("printing state prevents idle timeout") {
         MoonrakerClientMock mock(MoonrakerClientMock::PrinterType::VORON_24);
 
-        // Set 1 second timeout
-        mock.set_idle_timeout_seconds(1);
+        mock.impl().set_idle_timeout_seconds(1);
 
         mock.connect("ws://mock/websocket", []() {}, []() {});
 
@@ -3332,8 +3431,8 @@ TEST_CASE("MoonrakerClientMock idle_timeout simulation", "[mock][idle_timeout][s
         std::this_thread::sleep_for(std::chrono::milliseconds(2500));
 
         // Should NOT be triggered during printing (phase != IDLE)
-        REQUIRE_FALSE(mock.is_idle_timeout_triggered());
-        REQUIRE(mock.are_motors_enabled());
+        REQUIRE_FALSE(mock.impl().is_idle_timeout_triggered());
+        REQUIRE(mock.impl().are_motors_enabled());
 
         mock.stop_temperature_simulation();
         mock.disconnect();
@@ -3342,8 +3441,7 @@ TEST_CASE("MoonrakerClientMock idle_timeout simulation", "[mock][idle_timeout][s
     SECTION("temperature commands reset idle timeout") {
         MoonrakerClientMock mock(MoonrakerClientMock::PrinterType::VORON_24);
 
-        // Set 2 second timeout
-        mock.set_idle_timeout_seconds(2);
+        mock.impl().set_idle_timeout_seconds(2);
 
         mock.connect("ws://mock/websocket", []() {}, []() {});
 
@@ -3357,7 +3455,7 @@ TEST_CASE("MoonrakerClientMock idle_timeout simulation", "[mock][idle_timeout][s
         std::this_thread::sleep_for(std::chrono::milliseconds(1000));
 
         // Should NOT be triggered because M104 reset the timer
-        REQUIRE_FALSE(mock.is_idle_timeout_triggered());
+        REQUIRE_FALSE(mock.impl().is_idle_timeout_triggered());
 
         mock.stop_temperature_simulation();
         mock.disconnect();
@@ -3366,8 +3464,7 @@ TEST_CASE("MoonrakerClientMock idle_timeout simulation", "[mock][idle_timeout][s
     SECTION("movement commands reset idle timeout") {
         MoonrakerClientMock mock(MoonrakerClientMock::PrinterType::VORON_24);
 
-        // Set 2 second timeout
-        mock.set_idle_timeout_seconds(2);
+        mock.impl().set_idle_timeout_seconds(2);
 
         mock.connect("ws://mock/websocket", []() {}, []() {});
 
@@ -3381,8 +3478,8 @@ TEST_CASE("MoonrakerClientMock idle_timeout simulation", "[mock][idle_timeout][s
         std::this_thread::sleep_for(std::chrono::milliseconds(1000));
 
         // Should NOT be triggered because G1 reset the timer
-        REQUIRE_FALSE(mock.is_idle_timeout_triggered());
-        REQUIRE(mock.are_motors_enabled());
+        REQUIRE_FALSE(mock.impl().is_idle_timeout_triggered());
+        REQUIRE(mock.impl().are_motors_enabled());
 
         mock.stop_temperature_simulation();
         mock.disconnect();
@@ -3391,8 +3488,7 @@ TEST_CASE("MoonrakerClientMock idle_timeout simulation", "[mock][idle_timeout][s
     SECTION("idle_timeout state is returned in objects.query") {
         MoonrakerClientMock mock(MoonrakerClientMock::PrinterType::VORON_24);
 
-        // Set 1 second timeout
-        mock.set_idle_timeout_seconds(1);
+        mock.impl().set_idle_timeout_seconds(1);
 
         mock.connect("ws://mock/websocket", []() {}, []() {});
 
@@ -3440,9 +3536,7 @@ TEST_CASE("MoonrakerClientMock idle_timeout simulation", "[mock][idle_timeout][s
     }
 }
 
-// ============================================================================
 // gcode_script return value contract: 0 = success, non-zero = error
-// ============================================================================
 
 TEST_CASE("MoonrakerClientMock gcode_script returns 0 on success", "[mock][gcode]") {
     MockBehaviorTestFixture fixture;
@@ -3506,7 +3600,7 @@ TEST_CASE("MoonrakerClientMock gcode_script returns non-zero on error", "[mock][
 }
 
 TEST_CASE("MoonrakerClientMock: M117 sets display_status.message", "[mock][display_message]") {
-    TestableMoonrakerMock mock;
+    helix::testing::ShutdownFirst<TestableMoonrakerMock> mock;
 
     json captured;
     mock.register_notify_update([&captured](const json& notif) {
@@ -3592,7 +3686,7 @@ TEST_CASE("MoonrakerClientMock: M117 sets display_status.message", "[mock][displ
 
 TEST_CASE("MoonrakerClientMock: print-start steps show the macro chatter a printer would",
           "[mock][display_message]") {
-    using Mock = MoonrakerClientMock;
+    using Mock = MoonrakerClientMock::Impl;
     CHECK(std::string(Mock::print_start_display_message(0)) == "Heating...");
     CHECK(std::string(Mock::print_start_display_message(1)) == "Homing...");
     CHECK(std::string(Mock::print_start_display_message(2)) == "Homing...");
@@ -3605,21 +3699,47 @@ TEST_CASE("MoonrakerClientMock: print-start steps show the macro chatter a print
     CHECK(std::string(Mock::print_start_display_message(9)) == "Purging nozzle");
 }
 
+namespace {
+/// The section names configfile.settings reports, as discovery reads them.
+json configfile_settings(TestableMoonrakerMock& mock) {
+    json settings;
+    mock.send_jsonrpc(
+        "printer.objects.query", {{"objects", {{"configfile", {"settings"}}}}},
+        [&settings](json response) {
+            if (const json* s = helix::json_util::find_path(response, "result", "status",
+                                                            "configfile", "settings")) {
+                settings = *s;
+            }
+        },
+        nullptr);
+    return settings;
+}
+} // namespace
+
 TEST_CASE("MoonrakerClientMock: HELIX_MOCK_OBJECTS adds motors-sync to a persona",
-          "[mock][motor_sync]") {
-    SECTION("without it the printer has no motors_sync object") {
+          "[mock][motor_sync][awd]") {
+    SECTION("without it the printer has no motors_sync object and two belt motors") {
         helix::ScopedEnv env("HELIX_MOCK_OBJECTS", nullptr);
-        TestableMoonrakerMock mock(MoonrakerClientMock::PrinterType::VORON_24);
+        helix::testing::ShutdownFirst<TestableMoonrakerMock> mock(
+            MoonrakerClientMock::PrinterType::VORON_24);
         mock.connect("ws://mock/websocket", []() {}, []() {});
-        CHECK_FALSE(mock.has_motors_sync());
+        CHECK_FALSE(mock.impl().has_motors_sync());
+        const json settings = configfile_settings(mock);
+        REQUIRE(settings.contains("stepper_x"));
+        CHECK_FALSE(settings.contains("stepper_x1"));
+        CHECK_FALSE(settings.contains("stepper_y1"));
         mock.disconnect();
     }
 
-    SECTION("with it the printer reports motors_sync") {
+    SECTION("with it the printer reports motors_sync and all-wheel drive's four") {
         helix::ScopedEnv env("HELIX_MOCK_OBJECTS", "motors_sync");
-        TestableMoonrakerMock mock(MoonrakerClientMock::PrinterType::VORON_24);
+        helix::testing::ShutdownFirst<TestableMoonrakerMock> mock(
+            MoonrakerClientMock::PrinterType::VORON_24);
         mock.connect("ws://mock/websocket", []() {}, []() {});
-        CHECK(mock.has_motors_sync());
+        CHECK(mock.impl().has_motors_sync());
+        const json settings = configfile_settings(mock);
+        CHECK(settings.contains("stepper_x1"));
+        CHECK(settings.contains("stepper_y1"));
         mock.disconnect();
     }
 }
@@ -3628,29 +3748,33 @@ TEST_CASE("MoonrakerClientMock: HELIX_MOCK_DISPLAY_MESSAGE presets the display m
           "[mock][display_message]") {
     SECTION("idle with no knob and no M117 publishes no message") {
         helix::ScopedEnv env("HELIX_MOCK_DISPLAY_MESSAGE", nullptr);
-        TestableMoonrakerMock mock(MoonrakerClientMock::PrinterType::VORON_24);
-        CHECK(mock.current_display_message().is_null());
+        helix::testing::ShutdownFirst<TestableMoonrakerMock> mock(
+            MoonrakerClientMock::PrinterType::VORON_24);
+        CHECK(mock.impl().current_display_message().is_null());
     }
 
     SECTION("the knob's text is published while idle") {
         helix::ScopedEnv env("HELIX_MOCK_DISPLAY_MESSAGE", "Nozzle wiped, ready");
-        TestableMoonrakerMock mock(MoonrakerClientMock::PrinterType::VORON_24);
-        REQUIRE(mock.current_display_message().is_string());
-        CHECK(mock.current_display_message().get<std::string>() == "Nozzle wiped, ready");
+        helix::testing::ShutdownFirst<TestableMoonrakerMock> mock(
+            MoonrakerClientMock::PrinterType::VORON_24);
+        REQUIRE(mock.impl().current_display_message().is_string());
+        CHECK(mock.impl().current_display_message().get<std::string>() == "Nozzle wiped, ready");
     }
 
     SECTION("an M117 replaces the preset, and a bare M117 clears it") {
         helix::ScopedEnv env("HELIX_MOCK_DISPLAY_MESSAGE", "Nozzle wiped, ready");
-        TestableMoonrakerMock mock(MoonrakerClientMock::PrinterType::VORON_24);
+        helix::testing::ShutdownFirst<TestableMoonrakerMock> mock(
+            MoonrakerClientMock::PrinterType::VORON_24);
         mock.gcode_script("M117 Calibrating");
-        CHECK(mock.current_display_message().get<std::string>() == "Calibrating");
+        CHECK(mock.impl().current_display_message().get<std::string>() == "Calibrating");
         mock.gcode_script("M117");
-        CHECK(mock.current_display_message().get<std::string>() == "");
+        CHECK(mock.impl().current_display_message().get<std::string>() == "");
     }
 
     SECTION("the subscription snapshot carries the preset message") {
         helix::ScopedEnv env("HELIX_MOCK_DISPLAY_MESSAGE", "Nozzle wiped, ready");
-        TestableMoonrakerMock mock(MoonrakerClientMock::PrinterType::VORON_24);
+        helix::testing::ShutdownFirst<TestableMoonrakerMock> mock(
+            MoonrakerClientMock::PrinterType::VORON_24);
         json message;
         bool answered = false;
         mock.send_jsonrpc(
@@ -3667,8 +3791,9 @@ TEST_CASE("MoonrakerClientMock: HELIX_MOCK_DISPLAY_MESSAGE presets the display m
 
     SECTION("an empty knob presets nothing") {
         helix::ScopedEnv env("HELIX_MOCK_DISPLAY_MESSAGE", "");
-        TestableMoonrakerMock mock(MoonrakerClientMock::PrinterType::VORON_24);
-        CHECK(mock.current_display_message().is_null());
+        helix::testing::ShutdownFirst<TestableMoonrakerMock> mock(
+            MoonrakerClientMock::PrinterType::VORON_24);
+        CHECK(mock.impl().current_display_message().is_null());
     }
 }
 
@@ -3710,11 +3835,9 @@ TEST_CASE("MoonrakerClientMock: periodic broadcasts carry each print-start step'
     mock.disconnect();
 }
 
-// ============================================================================
 // M117 precedence over periodic status broadcasts
-// ============================================================================
 //
-// Commit 959bb0140's central design property: once a user sends M117, that
+// Central design property: once a user sends M117, that
 // message must survive the mock's own periodic status broadcast (fired every
 // kNotificationIntervalTicks ticks from temperature_simulation_loop()) even
 // while the print is in a phase that would otherwise emit a canned string
@@ -3780,9 +3903,7 @@ TEST_CASE("MoonrakerClientMock: M117 message survives periodic status broadcasts
     mock.disconnect();
 }
 
-// ============================================================================
 // LED effect model: dispatch fan-out, STOP=1, and query truthfulness
-// ============================================================================
 //
 // A Lua plugin subscribes to printer objects as a notify_status_update METHOD
 // callback, so the mock's synthetic status updates must reach that registrant

@@ -15,7 +15,7 @@ scripts/helix-claim check worktree:main        # FREE | LIVE | STALE  (exit 1 if
 if scripts/helix-claim take device:k2plus deploy --pid $$ --note 192.168.1.50; then  # gate on the exit code; never pipe take
     trap 'scripts/helix-claim release-if-owned-by $$ device:k2plus' EXIT; make deploy-k2 K2_HOST=192.168.1.50; fi
 scripts/helix-claim take worktree:main edit --session   # owner = this session's `claude` process (--pid auto); errors if none is an ancestor
-scripts/helix-claim take worktree:main edit --ack-red-main   # worktree:main is refused while Build / Code Quality is red on origin/main; fails open without gh; the merge hook always acks
+scripts/helix-claim take worktree:main edit --ack-red-main   # worktree:main is refused while Build / Code Quality is red on origin/main (Build by its Build Status job); fails open without gh; the merge hook always acks
 scripts/helix-claim list                       # everything, with derived liveness
 scripts/helix-claim resources                  # memory, load, claims, top RSS, test host: before heavy work
 scripts/helix-claim run heavy:sweep -- make unit-sweep   # claimed while it runs
@@ -67,9 +67,9 @@ ninja or GNU parallel work with `helix-claim hold` or `scripts/pool-docker.sh`
 | Hook | Behaviour |
 |------|-----------|
 | `pre-commit` | If `MERGE_HEAD` exists (a merge that stopped to be resolved), claims this tree under the **git process's** pid so the merge announces itself. Prints nothing unless another session already holds the tree. Then runs the staged-only quality checks. |
-| `pre-merge-commit` | The same claim for a clean `git merge`, which never runs `pre-commit`. |
+| `pre-merge-commit` | The same claim for a clean `git merge`, which never runs `pre-commit`. Then the translation-pack freshness check: a merge that left the packs behind the YAML stops before its commit, with `make translations && git add ui_xml/translations && git commit` to finish it. No hook ever makes a commit. |
 | `post-merge` | Mirror of `post-commit` for the merge path: drops only the claim this merge's own git process took. |
-| `pre-push` | The full quality sweep over the commits being pushed (a throwaway worktree when the tree is dirty), skipped for a commit that carries a land-gate stamp. See `BUILD_SYSTEM.md`. |
+| `pre-push` | The full quality sweep over the commits being pushed (a throwaway worktree when the tree is dirty). A commit that carries a land-gate stamp skips the sweep and runs only patch drift, in seconds. No ESP32 firmware compile: CI's `esp32-build` is that check. See `BUILD_SYSTEM.md`. |
 | `post-commit` | Points any committed path's stale index entry back at HEAD's blob (`.githooks/lib/sync-index-to-head.sh`), then releases that claim **only if the claim names this commit's own pid**, so a session claim spanning several commits survives. |
 
 Ordinary human git use stays silent: the hooks speak only on a real conflict. They are advisory

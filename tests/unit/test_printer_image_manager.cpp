@@ -10,15 +10,18 @@
 #include "../../include/printer_image_manager.h"
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/config_dir_guard.h"
+#include "../test_helpers/icon_test_images.h"
 #include "../test_helpers/printer_image_regions_test_access.h"
 #include "../test_helpers/typed_mock_backend.h"
 #include "ams_state.h"
 #include "app_globals.h"
 #include "config.h"
 #include "lvgl/lvgl.h"
+#include "printer_capabilities_state.h"
 #include "printer_detector.h"
 #include "printer_image_regions.h"
 #include "printer_state.h"
+#include "stb_alloc_budget.h"
 #include "wizard_config_paths.h"
 
 #include <cstdint>
@@ -34,12 +37,10 @@
 using namespace helix;
 namespace fs = std::filesystem;
 
-// ============================================================================
 // Helper: Create a minimal valid PNG file (4x4 RGBA, all red)
 //
 // PNG format: signature + IHDR + IDAT (raw stored) + IEND
 // This creates a valid but tiny PNG that stbi can decode.
-// ============================================================================
 static void write_test_png(const std::string& path, int width = 4, int height = 4) {
     // For simplicity, write a raw RGBA buffer and use stbi to confirm it loads.
     // We'll use a minimal valid PNG. The easiest approach: write the raw bytes
@@ -162,9 +163,7 @@ static std::vector<uint8_t> read_file_bytes(const std::string& path) {
     return buf;
 }
 
-// ============================================================================
 // Scoped temp directory for test isolation
-// ============================================================================
 namespace {
 struct TempDir {
     fs::path path;
@@ -183,9 +182,7 @@ struct TempDir {
 };
 } // namespace
 
-// ============================================================================
 // Tests
-// ============================================================================
 
 TEST_CASE("PrinterImageManager init creates custom_images dir", "[printer_image_manager]") {
     TempDir tmp;
@@ -707,6 +704,7 @@ TEST_CASE_METHOD(DetectedK2Fixture,
         {"Creality K2 Plus (k2-improvements)", "creality-k2-plus-cfs"},
         {"Creality K2 Pro (k2-improvements)", "creality-k2-pro-cfs"},
         {"Creality K2 Plus (Jacobean firmware)", "creality-k2-plus-cfs"},
+        {"Creality K2 Pro (Jacobean firmware)", "creality-k2-pro-cfs"},
     };
     std::vector<std::string> k2_family;
     for (const auto& name : PrinterDetector::get_list_names()) {
@@ -804,4 +802,19 @@ TEST_CASE_METHOD(DetectedK2Fixture,
     CHECK(pim.get_detected_image_path(800).find("snapmaker-u1-tophat") != std::string::npos);
     caps.set_has_chamber_heater(false);
     CHECK(pim.get_detected_image_path(800) == plain);
+}
+
+TEST_CASE("PrinterImageManager import of a PNG that inflates without end fails within a budget",
+          "[printer_image_manager][stb_budget]") {
+    TempDir tmp;
+    auto& pim = helix::PrinterImageManager::instance();
+    pim.init(tmp.str());
+    const std::string bomb_path = tmp.str() + "/bomb.png";
+    const std::string bomb = helix::test::png_bomb(256, 256, 64u * 1024 * 1024);
+    helix::test::write_bytes(bomb_path, bomb.data(), bomb.size());
+
+    helix::StbAllocBudget outer(SIZE_MAX / 2); // sees every stb allocation the import makes
+    const auto result = pim.import_image(bomb_path);
+    CHECK_FALSE(result.success);
+    CHECK(outer.peak() < 8u * 1024 * 1024);
 }

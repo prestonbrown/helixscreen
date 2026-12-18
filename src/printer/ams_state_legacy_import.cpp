@@ -10,7 +10,7 @@
 #include "ams_state.h"
 #include "ams_state_internal.h"
 #include "config.h"
-#include "core/text_io.h"
+#include "core/file_io.h"
 #include "core/update_queue.h"
 #include "helix_fs.h"
 #include "i_moonraker_api.h"
@@ -95,7 +95,7 @@ void AmsState::start_legacy_spool_import(const std::string& tool_spools_path) {
 
 void AmsState::run_legacy_spool_import() {
     assert_main_thread();
-    AmsBackend* backend = get_backend(0);
+    AmsBackend* backend = get_backend();
     const uint64_t generation = legacy_import_.generation;
     auto token = async_lifetime_.token();
 
@@ -112,7 +112,7 @@ void AmsState::run_legacy_spool_import() {
         if (backend->supports_per_tool_spool_assignment()) {
             for (const auto& [tool, spool_id] : links) {
                 const auto lane = lane_feeding_tool(tool);
-                if (!lane || lane->backend_index != 0) {
+                if (!lane) {
                     spdlog::info("{} tool {} spool {}: no lane feeds it, kept", kTag, tool,
                                  spool_id);
                     legacy_import_.owed[tool] = spool_id;
@@ -223,8 +223,13 @@ void AmsState::finish_legacy_tool_import() {
         }
     }
     if (owed.empty() && !legacy_import_.file_unreadable) {
-        if (Config* config = Config::get_instance()) {
-            config->set<bool>(config->df() + legacy::kLegacyToolImportDonePath, true);
+        // Every connect reaches here, and a settings write costs a flash erase on
+        // the K-Touch, so a mark already recorded is not written again.
+        Config* config = Config::get_instance();
+        const std::string done_path =
+            config ? config->df() + legacy::kLegacyToolImportDonePath : std::string();
+        if (config && !config->get<bool>(done_path, false)) {
+            config->set<bool>(done_path, true);
             config->save();
         }
     }

@@ -8,13 +8,14 @@
 #include "async_lifetime_guard.h"
 #include "bed_mesh_calibration_plan.h"
 #include "bed_mesh_probe_temp.h"
+#include "bed_mesh_stats.h"
 #include "calibration_owned_heat.h"
 #include "core/observer_guard.h"
+#include "core/operation_timeout_guard.h"
 #include "core/static_panel_registry.h"
 #include "core/subject.h"
 #include "i_moonraker_api.h"
 #include "moonraker_types.h" // For BedMeshProfile
-#include "operation_timeout_guard.h"
 #include "overlay_base.h"
 #include "save_config_restart.h"
 #include "subject_managed_panel.h"
@@ -23,6 +24,7 @@
 #include <array>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -70,7 +72,7 @@ class BedMeshPanel : public OverlayBase {
         api_ = api;
     }
 
-    // === OverlayBase interface ===
+    // OverlayBase interface
     void init_subjects() override;
     void deinit_subjects();
     void register_callbacks() override;
@@ -79,15 +81,25 @@ class BedMeshPanel : public OverlayBase {
     bool destroy_on_close() const override {
         return true;
     }
+    /// The calibration screens run for minutes and are drawn full width beside
+    /// the nav bar, with no gap showing the panel beneath. #1178
+    [[nodiscard]] bool is_destination() const override {
+        return true;
+    }
 
     const char* get_name() const override {
         return "Bed Mesh Panel";
+    }
+
+    /// The 3D mesh viewer uses all the room it is given.
+    [[nodiscard]] bool uses_full_content_width() const override {
+        return true;
     }
     const char* xml_component() const override {
         return "bed_mesh_panel";
     }
 
-    // === Lifecycle hooks ===
+    // Lifecycle hooks
     void on_activate() override;
     void on_deactivating(DeactivateReason reason) override;
     void on_ui_destroyed() override;
@@ -101,11 +113,61 @@ class BedMeshPanel : public OverlayBase {
     /** @brief Force redraw of bed mesh visualization */
     void redraw();
 
+    /// Where a guided calibration run hears how its mesh calibration ended. Both
+    /// run on the main thread, and at most one of them once per calibration.
+    struct RunHooks {
+        /// @p range: the stored mesh's flatness, when its points could be read.
+        std::function<void(const std::string& profile, std::optional<double> range)> stored;
+        /// @p staged_profile: a profile the calibration left pending that could
+        /// not be removed again, which a save would write; empty when none.
+        /// @p cause: the firmware's untranslated words (StepOutcome::cause).
+        std::function<void(const std::string& why, const std::string& staged_profile,
+                           const std::string& cause)>
+            failed;
+        /// Each probed point: how many so far, of @p total (0 when the firmware does not say).
+        std::function<void(int current, int total)> probed;
+    };
+    /// Calibrate into the default profile for a guided run: the same plan,
+    /// preheat, homing and probing as the panel's own, without the panel's
+    /// questions, its toasts or its SAVE_CONFIG prompt. The panel need not be open.
+    void calibrate_for_run(helix::IMoonrakerAPI* api, RunHooks hooks);
+    /// How a guided run let go of its calibration.
+    enum class RunEnd {
+        Finished,  ///< it reported; nothing more to do
+        Cancelled, ///< stopped before BED_MESH_CALIBRATE was sent: end the preparation, heaters off
+        Stopped,   ///< stopped with M112, which already turned every heater off
+    };
+    void end_run(RunEnd how);
+    /// The calibration's BED_MESH_CALIBRATE has been sent.
+    [[nodiscard]] bool calibration_command_sent() const {
+        return command_sent_;
+    }
+
     // Profile operations (called from XML event callbacks)
     void load_profile(int index);
     void delete_profile(int index);
     void rename_profile(int index);
     void start_calibration();
+    /// The intro (0) or the profiles view (1).
+    void show_view(int view);
+    /// The view the next activation opens on.
+    void set_opening_view(int view) {
+        opening_view_ = view;
+    }
+    /// Back from the profiles view returns to the intro; from the intro it leaves.
+    void handle_back();
+    /// Shows the intro's bed temperature choice: 0 cold, 1 PLA, 2 PETG, 3 ABS / ASA.
+    void set_heat_choice(int choice);
+    /// Minutes the probing itself takes, from the probe type and the grid size.
+    [[nodiscard]] int probing_minutes_estimate() const;
+    /// The intro's duration chip for the picked choice: probing plus the bed's
+    /// heat-up from where it is now, priced by ThermalRateManager.
+    void refresh_intro_duration();
+    /// The user's tap on a bed temperature: shows it and probes at it.
+    void pick_heat_choice(int choice);
+    /// The bed temperature a probe heats to: the intro's choice once the user
+    /// has picked one since the panel opened (0 for a cold bed), else the default.
+    [[nodiscard]] int chosen_probe_bed_c() const;
     /// start_calibration() once the bed is known clear: the profile name dialog.
     void ask_calibration_name();
 
@@ -175,6 +237,10 @@ class BedMeshPanel : public OverlayBase {
                             std::function<void(const std::string&)> on_failed);
     void copy_calibrated_mesh(const std::string& from, const std::string& to);
     void finish_calibration(const std::string& profile);
+    /// With Z offset by material on, offer to keep the fresh mesh as the
+    /// material's too, then go on to the SAVE_CONFIG prompt. False when there
+    /// is nothing to offer.
+    bool offer_material_mesh();
 
     /// BED_MESH_PROFILE SAVE under @p name. Klipper declines a save on the console
     /// and still answers the request ok, so a refusal there is reported through
@@ -183,14 +249,14 @@ class BedMeshPanel : public OverlayBase {
                          std::function<void(const std::string&)> on_failed);
 
     void launch_calibration(helix::IMoonrakerAPI* api, int expected_probes, int probe_samples = 1);
-    // ========== Subject Manager (RAII cleanup) ==========
+    // Subject Manager (RAII cleanup)
     SubjectManager subjects_;
 
     // The current-mesh stats subjects (bed_mesh_available, _profile_name, _dimensions,
     // _max_value, _min_value, _variance and their coordinates, _profile_count) belong to
     // helix::BedMeshState, which exists from connect; the panel's XML binds them there.
 
-    // ========== Profile List Subjects (5 profiles max) ==========
+    // Profile List Subjects (5 profiles max)
     std::array<helix::Subject, BED_MESH_MAX_PROFILES> profile_name_subjects_{};
     std::array<helix::Subject, BED_MESH_MAX_PROFILES> profile_range_subjects_{};
     std::array<helix::Subject, BED_MESH_MAX_PROFILES> profile_active_subjects_{};
@@ -201,12 +267,12 @@ class BedMeshPanel : public OverlayBase {
     // Profile names stored for operations
     std::array<std::string, BED_MESH_MAX_PROFILES> profile_names_;
 
-    // ========== Modal State Subjects (NOT visibility - internal state) ==========
+    // Modal State Subjects (NOT visibility - internal state)
     helix::Subject bed_mesh_rename_old_name_{}; // Display the old name in rename modal
 
     char rename_old_name_buf_[64];
 
-    // ========== Calibration Progress Subjects ==========
+    // Calibration Progress Subjects
     helix::Subject bed_mesh_calibrate_state_{}; ///< CalibrationState enum value
     helix::Subject bed_mesh_probe_progress_{};  ///< 0-100 percentage
     helix::Subject bed_mesh_probe_text_{};      ///< "Probing point 5 of 25"
@@ -219,13 +285,36 @@ class BedMeshPanel : public OverlayBase {
     char error_message_buf_[256]; ///< Buffer for error_message_ subject
     char calibrate_name_buf_[64]; ///< Buffer for calibrate_name_ subject
 
-    // ========== Modal Widget Pointers (ComponentModal dialogs) ==========
+    // Intro: which view shows, the bed temperature choice, each material's
+    // bed temperature and the caption and badges.
+    helix::Subject bed_mesh_view_{};
+    int opening_view_ = 0;
+    /// The user picked a bed temperature on the intro since the panel opened.
+    /// Until then a probe keeps the bed target the printer already has.
+    bool heat_choice_picked_ = false;
+    helix::Subject bed_mesh_heat_choice_{};
+    std::array<helix::Subject, 3> bed_mesh_heat_temp_{};
+    std::array<std::array<char, 16>, 3> heat_temp_bufs_{};
+    /// Bed temperature per heat choice; index 0 is the cold bed.
+    std::array<int, 4> heat_choice_bed_c_{0, 60, 80, 100};
+    helix::Subject bed_mesh_intro_duration_{};
+    char intro_duration_buf_[128] = {};
+    helix::Subject bed_mesh_intro_heat_{};
+    char intro_heat_buf_[48] = {};
+    helix::Subject bed_mesh_intro_points_{};
+    char intro_points_buf_[64] = {};
+    helix::Subject bed_mesh_intro_caption_{};
+    char intro_caption_buf_[96] = {};
+    /// Fills the caption and points badge from the shown mesh and history.
+    void refresh_intro_caption(const helix::MeshStats& stats);
+
+    // Modal Widget Pointers (ComponentModal dialogs)
     helix::ui::WidgetRef calibrate_modal_widget_;
     helix::ui::WidgetRef rename_modal_widget_;
     helix::ui::WidgetRef save_config_modal_widget_;
     helix::ui::WidgetRef delete_modal_widget_;
 
-    // ========== UI Widget Pointers ==========
+    // UI Widget Pointers
     helix::ui::WidgetRef canvas_;
     // The overlay_content wire_canvas_and_content() last registered
     // on_content_size_changed on. Tracked rather than re-derived from
@@ -236,7 +325,7 @@ class BedMeshPanel : public OverlayBase {
     lv_obj_t* profile_dropdown_ = nullptr;
     lv_obj_t* rename_name_input_ = nullptr;
 
-    // ========== State ==========
+    // State
     std::string pending_delete_profile_;
     std::string pending_rename_old_;
     std::string pending_rename_new_;
@@ -293,6 +382,18 @@ class BedMeshPanel : public OverlayBase {
     std::vector<std::vector<float>> pending_mesh_data_;
     bool has_pending_mesh_data_ = false;
 
+    /// Set while a guided run's calibration is under way.
+    RunHooks run_hooks_;
+    bool in_run_ = false;
+    bool command_sent_ = false;
+    /// A stopped run's calibration: every later link of its chain does nothing.
+    bool calibration_cancelled_ = false;
+    /// The points of the mesh the last calibration stored, for the run's result.
+    nlohmann::json calibrated_points_;
+    /// A calibration that probed but stored nothing usable: tell the run, or
+    /// the owner. @p user_message is translated.
+    void report_store_failure(const std::string& user_message);
+
     /// What begin_calibration() planned: launch_calibration() sends its command,
     /// and on_calibration_complete() finishes where it says the mesh went.
     helix::bed_mesh::CalibrationPlan calibration_plan_;
@@ -307,7 +408,7 @@ class BedMeshPanel : public OverlayBase {
     // self-preparing sequence turns them on; cooldown_after_probing() turns them off.
     helix::CalibrationOwnedHeat heat_{"BedMeshPanel", &BedMeshPanel::send_heater_off};
 
-    // ========== Private Methods ==========
+    // Private Methods
     /// Record which heaters are off now, for cooldown_after_probing() to restore.
     /// @param nozzle_c, bed_c The targets probing sets; 0 when a sequence chooses them
     void remember_heaters_probing_turns_on(int nozzle_c, int bed_c);
@@ -319,7 +420,7 @@ class BedMeshPanel : public OverlayBase {
     void setup_build_volume_observer();
     void refresh_bed_bounds();
 
-    // ========== Canvas / content wiring (create(), and rebuild survival) ==========
+    // Canvas / content wiring (create(), and rebuild survival)
     // Finds bed_mesh_canvas under overlay_content, guards canvas_ against
     // dangling by nulling it on the widget's own LV_EVENT_DELETE (fires
     // whether the deletion is full panel teardown or an XML <if> rebuild
@@ -379,7 +480,8 @@ class BedMeshPanel : public OverlayBase {
 // Defined out of line: the ESP32 build, which excludes this panel, supplies its own.
 BedMeshPanel& get_global_bed_mesh_panel();
 
-/// Open the Bed Mesh panel over @p parent_screen.
+/// Open the Bed Mesh panel over @p parent_screen: on its calibration intro, or
+/// with @p profiles on the mesh and its profiles (a tap on the home tile).
 namespace helix::ui {
-void open_bed_mesh_panel(lv_obj_t* parent_screen);
+void open_bed_mesh_panel(lv_obj_t* parent_screen, bool profiles = false);
 } // namespace helix::ui

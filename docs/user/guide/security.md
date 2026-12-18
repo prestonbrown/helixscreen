@@ -58,6 +58,8 @@ When locked, a full-screen overlay covers the UI with a numeric keypad:
 - Use the **backspace** key to correct a mistake.
 - If the PIN is wrong, a brief error message appears and you can try again.
 
+**Too many wrong PINs.** The first four wrong PINs cost nothing. The fifth makes the screen wait 30 seconds before it takes another PIN, and each wrong PIN after that doubles the wait, up to 15 minutes. The lock screen counts the wait down and ignores the keypad until it ends, even for the right PIN. Your next right PIN clears the count. PINs typed on the printer's own screen and PINs typed from a browser (Screen Sharing, or Web Setup) are counted apart, so someone guessing from a browser never makes you wait at the printer. A right PIN from either place clears both counts. The counts cover every place a PIN is asked for: the lock screen, Change PIN and Remove PIN, and Web Setup. Restarting HelixScreen does not clear it: the wait starts over from the beginning. Because the wait never goes past 15 minutes, you can always get back in with the right PIN.
+
 Entering fewer than 4 digits and tapping the checkmark shows a "PIN must be at least 4 digits" reminder rather than counting it as a wrong attempt.
 
 **Emergency Stop stays available.** Whenever a print is running or paused, a red Emergency Stop button appears in the top-right corner of the lock screen, so you can always halt the printer in an emergency without unlocking it first. When the printer is idle there's nothing to stop, so the button isn't shown.
@@ -70,11 +72,18 @@ Both **Change PIN** and **Remove PIN** require you to enter your current PIN fir
 
 Because of this, pick a PIN you'll remember. There's no recovery code and no "reset by email" — this is a local lock on a printer touchscreen, not an online account.
 
+**Right PIN refused after moving back to an older HelixScreen, or after the settings file was damaged?** HelixScreen stores the PIN salted, and builds from before that change can't read a PIN stored that way; a damaged stored PIN can't be read by any build (the log then says the stored PIN is corrupt). Either way, clear the PIN by hand, then set it again:
+
+1. Connect to the printer over SSH.
+2. Open `settings.json` in HelixScreen's config folder (usually `~/helixscreen/config/`) in an editor.
+3. In the `"security"` section, delete the `"pin_hash"`, `"pin_misses"` and `"pin_misses_remote"` lines (keep the JSON valid: no comma left before the closing brace).
+4. Restart HelixScreen. The screen is no longer locked, and you can set a PIN again in **Security**.
+
 ---
 
 ## Storage & Factory Reset
 
-Your PIN is never stored in plain text — only a one-way hash of it is saved, so the actual digits can't be read back out of your settings. **Don't try to edit this value by hand** in the settings file; set, change, or clear the PIN through the Security screen, which handles the hashing for you.
+Your PIN is never stored in plain text. HelixScreen saves a salted, deliberately slow one-way hash of it (PBKDF2-HMAC-SHA512 with a random salt), so the digits can't be read back out of your settings and working them out from the saved value takes far longer than with a plain hash. A PIN saved by an older version is moved to this form the next time you enter it correctly. **Don't try to edit this value by hand** in the settings file; set, change, or clear the PIN through the Security screen, which handles the hashing for you.
 
 A **Factory Reset** (**Settings > System > Factory Reset**) clears all HelixScreen settings, which includes your security PIN and the auto-lock preference. After a reset, the screen lock is disabled until you set a new PIN. A factory reset only touches HelixScreen's own settings — it doesn't change anything in Klipper, Moonraker, or the files on your printer.
 

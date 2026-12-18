@@ -8,6 +8,7 @@
 #include "audio_settings_manager.h"
 #include "config.h"
 #include "core/update_queue.h"
+#include "discovery_wiring.h"
 #include "printer_discovery.h"
 #include "printer_state.h"
 #include "sound_manager.h"

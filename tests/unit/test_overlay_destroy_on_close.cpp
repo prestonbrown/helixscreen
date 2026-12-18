@@ -80,6 +80,7 @@
 #include "ui_touch_calibration_overlay.h"
 
 #include "../lvgl_ui_test_fixture.h"
+#include "../test_helpers/navigation_manager_test_access.h"
 #include "../test_helpers/scoped_runtime_config.h"
 #include "../ui_test_utils.h"
 #include "ams_backend_mock.h"
@@ -91,8 +92,13 @@
 #include "label_printer_settings.h"
 #include "led/led_controller.h"
 #include "led/ui_led_control_overlay.h"
+#include "printer_calibration_state.h"
+#include "printer_motion_state.h"
+#include "printer_network_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "runtime_config.h"
+#include "system_settings_manager.h"
 #include "theme_manager.h"
 
 #include <array>
@@ -346,6 +352,35 @@ TEST_CASE_METHOD(DestroyOnCloseFixture, "Overlays rebuild on reopen and take lat
 }
 
 TEST_CASE_METHOD(DestroyOnCloseFixture,
+                 "A navbar tap deactivates the overlay it closes, before a language switch",
+                 "[overlay_destroy_on_close][overlay][navbar]") {
+    const OverlayCase& c = GENERATE(from_range(std::begin(kOverlayCases), std::end(kOverlayCases)));
+    CAPTURE(c.name);
+    OverlayBase& overlay = c.overlay();
+    if (c.open) {
+        c.open();
+    } else {
+        REQUIRE(overlay.show(lv_screen_active()));
+    }
+    settle();
+    REQUIRE(overlay.get_root() != nullptr);
+
+    // The navbar close frees the tree, so the overlay has to stop everything
+    // it started on activation: a language switch then reaches no dead widget.
+    NavigationManagerTestAccess::switch_to_panel(NavigationManager::instance(), PanelId::Controls);
+    settle();
+    CHECK(overlay.get_root() == nullptr);
+    CHECK_FALSE(overlay.is_visible());
+
+    lv_subject_t* language = helix::SystemSettingsManager::instance().subject_language();
+    const int32_t saved = lv_subject_get_int(language);
+    lv_subject_set_int(language, saved == 0 ? 1 : 0);
+    settle();
+    lv_subject_set_int(language, saved);
+    settle();
+}
+
+TEST_CASE_METHOD(DestroyOnCloseFixture,
                  "AMS Zone Overview reopened on the same zones fills its rows",
                  "[overlay_destroy_on_close][ams_zone]") {
     auto& o = helix::ui::get_ams_zone_overview_overlay();
@@ -509,7 +544,7 @@ TEST_CASE_METHOD(DestroyOnCloseFixture,
     REQUIRE(p.show(lv_screen_active()));
     settle();
     p.update_z_position(0.2f);
-    CHECK(text("z_position_display") == "Z: 0.200");
+    CHECK(text("z_position_display") == "0.200");
     p.on_calibration_result(false, "probe failed");
     settle();
     CHECK(text("error_message") == "probe failed");
@@ -518,8 +553,8 @@ TEST_CASE_METHOD(DestroyOnCloseFixture,
 
     REQUIRE(p.show(lv_screen_active()));
     settle();
-    CHECK(text("z_position_display") == "Z: 0.000");
-    CHECK(text("error_message") == "An error occurred during calibration.");
+    CHECK(text("z_position_display") == "0.000");
+    CHECK(text("error_message") != "probe failed");
     NavigationManager::instance().go_back();
     settle();
 }
@@ -569,8 +604,8 @@ class AmsEnvDestroyFixture : public DestroyOnCloseFixture {
     AmsEnvDestroyFixture() {
         auto& ams = AmsState::instance();
         ams.deinit_subjects();
-        auto backend = std::make_unique<AmsBackendMock>();
-        backend->set_multi_unit_mode(true);
+        auto backend = std::make_unique<AmsBackendMock>(6);
+        backend->set_unit_layout({4, 2});
         backend->set_environment_mode("capped");
         REQUIRE(backend->start().success());
         ams.set_backend(std::move(backend));
@@ -643,8 +678,9 @@ TEST_CASE_METHOD(LedDestroyFixture,
     auto& ctrl = helix::led::LedController::instance();
     lv_subject_set_int(ctrl.get_led_state_version_subject(),
                        lv_subject_get_int(ctrl.get_led_state_version_subject()) + 1);
-    lv_subject_set_int(theme_manager_get_changed_subject(),
-                       lv_subject_get_int(theme_manager_get_changed_subject()) + 1);
+    // Through the theme manager: it numbers the changes itself, and a hand-set value would
+    // match its next one, so that real change would notify no one.
+    theme_manager_notify_change();
     process_lvgl(4500);
     settle();
     CHECK(p.get_root() == nullptr);

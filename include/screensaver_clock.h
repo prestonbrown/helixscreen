@@ -97,8 +97,15 @@ std::string clock_meridiem_text(ClockMeridiem meridiem);
 /// "21:41", per the Time Format setting.
 std::string clock_minute_text(int32_t minute_of_day);
 
-/// Largest breakpoint text font no taller than `height` px, or the smallest when none fits.
-const lv_font_t* clock_font_fitting(int32_t height);
+/// Largest breakpoint text font no taller than `height` px and, when `text` is given, no wider
+/// than `width` px on one line; the smallest when none fits. With `display`, the bold display
+/// face clock digits use is tried first.
+const lv_font_t* clock_font_fitting(int32_t height, int32_t width = 0, const char* text = nullptr,
+                                    bool display = false);
+
+/// True when `font` shows `text` on one line inside `width` x `height` px. A host too small for
+/// a clock's text (a home tile) leaves out a line clock_font_fitting() could only overflow.
+bool clock_text_fits(const lv_font_t* font, const char* text, int32_t width, int32_t height);
 
 /**
  * @brief One line of text a saver keeps on its canvas over pixels it redraws itself
@@ -130,10 +137,11 @@ class SaverLabel {
                     const std::vector<DirtyRect>& under) const;
 
     /// Draws `text` into `box` if needed and adds `box` to `dirty` when it does. Returns true
-    /// when it drew.
+    /// when it drew. The text takes `font`, or without one clock_font_fitting() for the box; a
+    /// changed font draws again.
     bool draw(SaverCanvas& canvas, const std::string& text, const DirtyRect& box, Rgb color,
               lv_opa_t opa, lv_text_align_t align, const std::vector<DirtyRect>& under,
-              std::vector<DirtyRect>& dirty);
+              std::vector<DirtyRect>& dirty, const lv_font_t* font = nullptr);
 
     /// The box last drawn into, empty when nothing is drawn.
     const DirtyRect& box() const {
@@ -148,6 +156,7 @@ class SaverLabel {
   private:
     std::string text_;
     DirtyRect box_;
+    const lv_font_t* font_ = nullptr;
     SaverLabelHalo halo_;
 };
 

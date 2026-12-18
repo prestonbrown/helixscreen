@@ -8,12 +8,17 @@
 #include "ui_notification_manager.h"
 #include "ui_printer_status_icon.h"
 #include "ui_toast_manager.h"
+#if HELIX_HAS_IMAGE_ICONS
+#include "ui_user_icons.h"
+#endif
 
 #include "abort_manager.h"
 #include "app_globals.h"
+#include "calibration_history_store.h"
 #include "core/data_root_resolver.h"
 #include "core/update_queue.h"
 #include "discovery_steps.h"
+#include "discovery_wiring.h"
 #include "display_settings_manager.h"
 #include "filament_consumption_tracker.h"
 #include "first_run_tour.h"
@@ -63,8 +68,8 @@ void wire_discovery(IMoonrakerAPI& api, IMoonrakerClient& client, DiscoveryHooks
 
     client.set_on_hardware_discovered([a, c, shared](const PrinterDiscovery& hardware) {
         // Copied on the WebSocket thread so the queued callback owns a stable, unaliased
-        // snapshot, and moved on the UI thread so no copy-assign iterates hash-table nodes
-        // there (#761, #789).
+        // snapshot (#761, #789). The subsystems read this objects-only stage directly:
+        // PrinterState's discovery keeps the last completed pass until set_hardware().
         auto snapshot = std::make_shared<PrinterDiscovery>(hardware);
         // Read on the WebSocket thread. A switch stops the previous printer's socket before
         // the next connect moves the epoch, so the previous printer's work carries the old
@@ -80,21 +85,21 @@ void wire_discovery(IMoonrakerAPI& api, IMoonrakerClient& client, DiscoveryHooks
             if (shared->begin_cycle) {
                 shared->begin_cycle();
             }
-            a->hardware() = std::move(*snapshot);
-            init_subsystems_from_hardware(a->hardware(), a, c);
+            init_subsystems_from_hardware(*snapshot, a, c);
             laps.lap("subsystems");
         });
     });
 
     client.set_on_discovery_complete([a, c, shared](const PrinterDiscovery& hardware,
-                                                    const nlohmann::json& initial_status) {
+                                                    const nlohmann::json& initial_status,
+                                                    uint64_t status_generation) {
         spdlog::debug("[Discovery] complete, WebSocket-thread entry (status keys: {})",
                       initial_status.is_object() ? initial_status.size() : 0);
         auto snapshot = std::make_shared<PrinterDiscovery>(hardware);
         auto status = std::make_shared<const nlohmann::json>(initial_status);
         const uint64_t epoch = http_epoch::current();
         ui::queue_update("wire_discovery::discovery_complete", [a, c, shared, snapshot, status,
-                                                                epoch]() {
+                                                                epoch, status_generation]() {
             if (!still_current(*shared, epoch)) {
                 spdlog::info("[Discovery] dropping a pass queued for a previous printer or a "
                              "closed session");
@@ -106,17 +111,11 @@ void wire_discovery(IMoonrakerAPI& api, IMoonrakerClient& client, DiscoveryHooks
             crash_handler::breadcrumb::note("disc", "cb_begin", n);
             LapLog laps("discovery");
 
-            // A copy, not a move: set_hardware moves the snapshot into PrinterState, and
-            // nothing else aliases it (#789, #799).
-            crash_handler::breadcrumb::note("disc", "pre_api_hw",
-                                            static_cast<long>(snapshot->macros().size()));
-            a->hardware() = *snapshot;
-            crash_handler::breadcrumb::note("disc", "post_api_hw", n);
-
             // A reconnect with the same hardware shape skips the steps that are pure
-            // functions of it (hardware_fingerprint.h). Computed from a->hardware(): the
-            // snapshot is empty once set_hardware has run.
-            const size_t fingerprint = compute_hardware_fingerprint(a->hardware());
+            // functions of it (hardware_fingerprint.h). Computed before the steps run:
+            // set_hardware moves the snapshot into PrinterState, which a->hardware()
+            // reads from then on (#789, #799).
+            const size_t fingerprint = compute_hardware_fingerprint(*snapshot);
             const bool hw_changed = shared->changes.note(fingerprint);
             crash_handler::breadcrumb::note("disc", "hw_changed", hw_changed ? 1L : 0L);
             spdlog::info("[Discovery] pass #{}: hardware shape {} (fingerprint=0x{:x})", n,
@@ -140,6 +139,7 @@ void wire_discovery(IMoonrakerAPI& api, IMoonrakerClient& client, DiscoveryHooks
                     lv_subject_get_int(
                         get_printer_state().print_state().get_print_active_subject()) != 0,
                     *status)};
+            ctx.status_generation = status_generation;
             run_discovery_steps(discovery_core_steps(), ctx);
             laps.lap("core steps");
 
@@ -150,10 +150,13 @@ void wire_discovery(IMoonrakerAPI& api, IMoonrakerClient& client, DiscoveryHooks
             if (auto* history = get_print_history_manager()) {
                 history->on_discovery_complete();
             }
-            // The last motor ripple sweep is this printer's: a switch or a
-            // reconnect drops the old one and reads it back from Moonraker.
+            // The last motor ripple sweep and the calibration history are this
+            // printer's: a switch or a reconnect drops them and reads them back
+            // from Moonraker.
             calibration::ripple::RippleResultCache::instance().clear();
             calibration::ripple::RippleResultCache::instance().load(*a);
+            calibration::CalibrationHistory::instance().clear();
+            calibration::CalibrationHistory::instance().load(*a);
             tour::FirstRunTour::instance().on_printer_ready();
             spdlog::info("[Discovery] applied: {} heaters, {} fans, {} sensors, {} initial-status "
                          "keys",
@@ -198,6 +201,9 @@ void init_session_services(IMoonrakerAPI* api, lv_obj_t* screen) {
         });
 
     PrinterImageManager::instance().init(get_user_config_dir());
+#if HELIX_HAS_IMAGE_ICONS
+    ui::user_icons::init(writable_path("icons"), get_helix_cache_dir("icons"));
+#endif
     DisplaySettingsManager::instance().on_theme_changed();
     PostOpCooldownManager::instance().init();
     FilamentConsumptionTracker::instance().start();

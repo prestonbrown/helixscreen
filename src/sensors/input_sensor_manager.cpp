@@ -10,6 +10,7 @@
 #include "print_lifecycle_state.h"
 #include "print_start_checks.h"
 #include "printer_discovery.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "spdlog/fmt/fmt.h"
 #include "spdlog/spdlog.h"
@@ -64,11 +65,11 @@ bool firmware_reacts_to_opening(const InputConfigReaction& reaction, bool invert
 
 InputConfigReaction input_config_reaction(const nlohmann::json& section) {
     const auto acts = [&section](const char* key) {
-        const auto it = section.find(key);
-        if (it == section.end() || !it->is_string()) {
+        const auto it = helix::json_util::read_field<std::string>(section, key);
+        if (!it) {
             return false;
         }
-        const auto& text = it->get_ref<const std::string&>();
+        const auto& text = *it;
         return std::any_of(text.begin(), text.end(),
                            [](char c) { return !std::isspace(static_cast<unsigned char>(c)); });
     };
@@ -110,9 +111,7 @@ InputSensorManager& InputSensorManager::instance() {
 
 InputSensorManager::InputSensorManager() : SensorManager(make_options()) {}
 
-// ============================================================================
 // Discovery and status
-// ============================================================================
 
 void InputSensorManager::on_entries_changed() {
     prune_vanished_locked(readings_);
@@ -166,9 +165,7 @@ bool InputSensorManager::parse_status(const nlohmann::json& status) {
     return changed;
 }
 
-// ============================================================================
 // Reads
-// ============================================================================
 
 const InputReading& InputSensorManager::reading_locked(const std::string& klipper_name) const {
     static const InputReading kUnreported;
@@ -257,9 +254,7 @@ InputSensorManager::mid_print_door_warnings(const std::vector<std::string>& newl
     return warn;
 }
 
-// ============================================================================
 // Edits and settings
-// ============================================================================
 
 void InputSensorManager::set_option(std::string_view klipper_name, bool inverted) {
     {
@@ -286,9 +281,8 @@ void InputSensorManager::set_door_check_enabled(bool enabled) {
 }
 
 void InputSensorManager::read_entry_extra(SensorEntry& entry, const nlohmann::json& saved) {
-    const auto inverted = saved.find("inverted");
-    if (inverted != saved.end() && inverted->is_boolean()) {
-        readings_[entry.klipper_name].inverted = json_util::as_bool(*inverted, false);
+    if (const auto inverted = json_util::read_field<bool>(saved, "inverted")) {
+        readings_[entry.klipper_name].inverted = *inverted;
     }
 }
 
@@ -298,9 +292,8 @@ void InputSensorManager::write_entry_extra(const SensorEntry& entry, nlohmann::j
 
 void InputSensorManager::read_extra_settings(const nlohmann::json& saved) {
     door_check_.reset();
-    const auto check = saved.find("door_check");
-    if (check != saved.end() && check->is_boolean()) {
-        door_check_ = json_util::as_bool(*check, false);
+    if (const auto check = json_util::read_field<bool>(saved, "door_check")) {
+        door_check_ = *check;
     }
 }
 
@@ -310,9 +303,7 @@ void InputSensorManager::write_extra_settings(nlohmann::json& out) const {
     }
 }
 
-// ============================================================================
 // Subjects
-// ============================================================================
 
 void InputSensorManager::register_subjects(SubjectManager& subjects) {
     UI_MANAGED_SUBJECT_INT(door_check_subject_, 0, "input_door_check", subjects);

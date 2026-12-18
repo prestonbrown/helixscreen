@@ -8,7 +8,6 @@
 #include "ui_nav.h"
 #include "ui_next_tick.h"
 #include "ui_panel_home.h"
-#include "ui_subject_registry.h"
 #include "ui_utils.h"
 #include "ui_widget_ref.h"
 #include "ui_wizard_ams_identify.h"
@@ -16,7 +15,6 @@
 #include "ui_wizard_fan_select.h"
 #include "ui_wizard_filament_sensor_select.h"
 #include "ui_wizard_heater_select.h"
-#include "ui_wizard_input_shaper.h"
 #include "ui_wizard_language_chooser.h"
 #include "ui_wizard_led_select.h"
 #include "ui_wizard_printer_identify.h"
@@ -44,6 +42,8 @@
 #include "runtime_config.h"
 #include "subject_managed_panel.h"
 #include "system/crash_handler.h"
+#include "system/subject_registry.h"
+#include "system/telemetry_manager.h"
 #include "theme_manager.h"
 #include "ui/ui_widget_helpers.h"
 #include "wizard_config_paths.h"
@@ -65,11 +65,12 @@ using namespace helix;
 static helix::Subject current_step;
 static helix::Subject total_steps;
 static helix::Subject wizard_title;
-static helix::Subject wizard_step_current;  // String for display, e.g., "1"
-static helix::Subject wizard_step_total;    // String for display, e.g., "7"
-static helix::Subject wizard_total_visible; // Int: 0 until the denominator is settled
+static helix::Subject wizard_step_text; // "Step 3 of 9", or "Step 3" while the total is unsettled
 static helix::Subject wizard_is_final_step; // Int: 0=not final, 1=final (for button visibility)
 static helix::Subject wizard_back_visible;
+static helix::Subject wizard_back_text; // "Back", or "Cancel" on an add-printer run's first step
+static helix::Subject wizard_next_text; // "Next", or "Finish" on the last step
+static helix::Subject wizard_skip_text; // "Skip", or "Skip for now" on the last step
 
 // Non-static: accessible from other wizard step files
 helix::Subject connection_test_passed{}; // Global: 0=connection not validated, 1=validated or N/A
@@ -81,12 +82,37 @@ static SubjectManager wizard_subjects_;
 
 // String buffers (must be persistent)
 static char wizard_title_buffer[64];
-static char wizard_step_current_buffer[8];
-static char wizard_step_total_buffer[8];
+static char wizard_step_text_buffer[64];
 static char wizard_subtitle_buffer[128];
+static char wizard_back_text_buffer[32];
+static char wizard_next_text_buffer[32];
+static char wizard_skip_text_buffer[48];
+
+// What the frame's texts were last composed from, so a language change can
+// recompose them.
+namespace {
+struct WizardChromeState {
+    int display_step = 1;
+    int display_total = 1;
+    bool total_visible = true;
+    bool is_last_step = false;
+    bool back_is_cancel = false;
+};
+} // namespace
+static WizardChromeState g_chrome;
 
 // Wizard container instance
 static helix::ui::WidgetRef wizard_container;
+// The right padding wizard_container was built with: what the content cap adds to.
+static int32_t wizard_base_pad_right = 0;
+
+// Header and footer span the screen; the step content between is capped
+// (helix::apply_content_cap()). Re-run on every resize by a layout refresh hook.
+static void apply_wizard_content_cap() {
+    if (wizard_container) {
+        helix::apply_content_cap(wizard_container, wizard_base_pad_right, /*capped=*/true);
+    }
+}
 
 // Track current screen for proper cleanup (nullopt = no screen loaded yet)
 static std::optional<helix::wizard::StepId> current_screen_step;
@@ -110,6 +136,8 @@ static std::optional<helix::wizard::StepId> s_left_step;
 // branch is gated on !g_step_subset.empty()).
 static std::vector<helix::wizard::StepId> g_step_subset;
 static std::function<void()> g_targeted_on_complete;
+/// What ui_wizard_complete_then() runs once Home is up.
+static std::function<void()> g_after_complete;
 
 namespace helix {
 
@@ -177,6 +205,12 @@ void helix::WizardCompletionTimers::arm_home_navigation() {
 
             spdlog::info("[Wizard] Deferred navigation to Home panel");
             helix::nav::set_active(PanelId::Home);
+            if (auto then = std::move(g_after_complete)) {
+                g_after_complete = nullptr;
+                // The tour is held until what this opens lets it go.
+                then();
+                return;
+            }
             // Home is already the active panel here, so set_active() returns
             // without running on_activate(), which is the tour's only other
             // entry point. Finishing the wizard is what opens the tour's gate,
@@ -231,10 +265,12 @@ static bool wizard_discovery_succeeded(IMoonrakerAPI* api) {
 
 // Forward declarations
 static void on_back_clicked(lv_event_t* e);
+static void on_wizard_key(lv_event_t* e);
 static void on_next_clicked(lv_event_t* e);
 static void ui_wizard_load_screen(helix::wizard::StepId step);
 static void ui_wizard_cleanup_current_screen();
 static void dismiss_wizard_container();
+static void publish_chrome_texts();
 static const char* get_step_title_from_xml(const char* comp_name);
 static const char* get_step_subtitle_from_xml(const char* comp_name);
 static void ui_wizard_purge_subtree_anims(lv_obj_t* root);
@@ -250,10 +286,10 @@ static void ui_wizard_purge_subtree_anims(lv_obj_t* root);
 //      the matching style-transition animation. Style transitions set
 //      `var = tr` (a `trans_t*`, see `lv_obj_style_create_transition` in
 //      `lv_obj_style.c:465`) — `lv_anim_delete(obj, NULL)` cannot match
-//      them. The previous fix relied on (1) alone, leaving transition
-//      anims live; a delayed `trans_anim_start_cb` then SEGVs in
-//      `lv_obj_get_style_prop` on the freed `trans_t` after the next
-//      step rebuilds the tree (#871, #880, bundle XBPDDJVK on v0.99.45).
+//      them. (1) alone leaves transition anims live, and a delayed
+//      `trans_anim_start_cb` then SEGVs in `lv_obj_get_style_prop` on the
+//      freed `trans_t` after the next step rebuilds the tree
+//      (#871, #880, bundle XBPDDJVK on v0.99.45).
 //
 // Mirror `lv_obj_destructor`'s pattern: disable style refresh around the
 // `remove_style_all` call so we don't kick off invalidations on widgets
@@ -263,9 +299,8 @@ static void ui_wizard_purge_subtree_anims(lv_obj_t* root);
 // about to be deleted by `lv_obj_clean`. The root container itself
 // SURVIVES the clean and must keep its flex/layout styles, otherwise
 // the next step's widgets are added to a styleless container and the
-// layout collapses (regression caught on AD5M after the first attempt
-// at this fix). The recursion descends through children only; for the
-// initial call we visit the root just for `lv_anim_delete`.
+// layout collapses. The recursion descends through children only; for
+// the initial call we visit the root just for `lv_anim_delete`.
 static void ui_wizard_purge_subtree_anims_recursive(lv_obj_t* obj) {
     if (!obj)
         return;
@@ -300,9 +335,7 @@ static void schedule_navigate_to_step(helix::wizard::StepId step) {
     helix::ui::run_next_tick([step]() { ui_wizard_navigate_to_step(step); });
 }
 
-// ============================================================================
 // Step Metadata (read from XML <consts>)
-// ============================================================================
 
 /**
  * Get step title from XML component's <consts> block
@@ -384,7 +417,6 @@ void ui_wizard_init_subjects() {
                      cfg->get_preset());
     }
 
-    // Initialize subjects with defaults using managed macros for RAII cleanup
     UI_MANAGED_SUBJECT_INT(current_step, 1, "current_step", wizard_subjects_);
     UI_MANAGED_SUBJECT_INT(total_steps, 10, "total_steps",
                            wizard_subjects_); // 10 steps: WiFi, Connection, Printer, Heater,
@@ -392,11 +424,14 @@ void ui_wizard_init_subjects() {
 
     UI_MANAGED_SUBJECT_STRING(wizard_title, wizard_title_buffer, "Welcome", "wizard_title",
                               wizard_subjects_);
-    UI_MANAGED_SUBJECT_STRING(wizard_step_current, wizard_step_current_buffer, "1",
-                              "wizard_step_current", wizard_subjects_);
-    UI_MANAGED_SUBJECT_STRING(wizard_step_total, wizard_step_total_buffer, "9", "wizard_step_total",
+    UI_MANAGED_SUBJECT_STRING(wizard_step_text, wizard_step_text_buffer, "", "wizard_step_text",
                               wizard_subjects_);
-    UI_MANAGED_SUBJECT_INT(wizard_total_visible, 1, "wizard_total_visible", wizard_subjects_);
+    UI_MANAGED_SUBJECT_STRING(wizard_back_text, wizard_back_text_buffer, "Back", "wizard_back_text",
+                              wizard_subjects_);
+    UI_MANAGED_SUBJECT_STRING(wizard_next_text, wizard_next_text_buffer, "Next", "wizard_next_text",
+                              wizard_subjects_);
+    UI_MANAGED_SUBJECT_STRING(wizard_skip_text, wizard_skip_text_buffer, "Skip", "wizard_skip_text",
+                              wizard_subjects_);
     UI_MANAGED_SUBJECT_INT(wizard_is_final_step, 0, "wizard_is_final_step", wizard_subjects_);
     UI_MANAGED_SUBJECT_STRING(wizard_subtitle, wizard_subtitle_buffer, "", "wizard_subtitle",
                               wizard_subjects_);
@@ -458,109 +493,35 @@ void ui_wizard_deinit_subjects() {
     g_step_subset.clear();
     g_targeted_on_complete = nullptr;
 
-    // Use SubjectManager for RAII cleanup - handles all registered subjects
     wizard_subjects_.deinit_all();
     wizard_subjects_initialized = false;
     spdlog::debug("[Wizard] Subjects deinitialized");
 }
 
-// Helper type for constant name/value pairs
-struct WizardConstant {
-    const char* name;
-    const char* value;
-};
-
-// Helper: Register array of constants to a scope
-static void register_constants_to_scope(lv_xml_component_scope_t* scope,
-                                        const WizardConstant* constants) {
-    if (!scope)
+// Compose the frame's texts (step counter, Back, Next, Skip) from g_chrome in the
+// current language.
+static void publish_chrome_texts() {
+    if (!wizard_subjects_initialized) {
         return;
-    for (int i = 0; constants[i].name != nullptr; i++) {
-        lv_xml_register_const(scope, constants[i].name, constants[i].value);
     }
-}
-
-void ui_wizard_container_register_responsive_constants() {
-    spdlog::debug("[Wizard] Registering responsive constants to wizard_container scope");
-
-    // Detect screen size using custom breakpoints
-    lv_display_t* display = lv_display_get_default();
-    int32_t hor_res = lv_display_get_horizontal_resolution(display);
-    int32_t ver_res = lv_display_get_vertical_resolution(display);
-    int32_t greater_res = LV_MAX(hor_res, ver_res);
-
-    // Determine button width based on breakpoint (only responsive constant remaining)
-    const char* button_width;
-    const char* size_label;
-
-    if (greater_res <= UI_BREAKPOINT_MICRO_MAX) { // ≤272: 480x272
-        button_width = "90";
-        size_label = "MICRO";
-    } else if (greater_res <= UI_BREAKPOINT_SMALL_MAX) { // 273-460
-        // TINY/SMALL share presets — button widths are too similar to warrant separate tiers
-        button_width = "110";
-        size_label = "TINY/SMALL";
-    } else if (greater_res <= UI_BREAKPOINT_MEDIUM_MAX) { // 481-800: 800x480
-        button_width = "140";
-        size_label = "MEDIUM";
-    } else { // >800: 1024x600+
-        button_width = "160";
-        size_label = "LARGE";
-    }
-
-    spdlog::debug("[Wizard] Screen size: {} (greater_res={}px)", size_label, greater_res);
-
-    // Register button width constant
-    WizardConstant constants[] = {
-        {"wizard_button_width", button_width}, {nullptr, nullptr} // Sentinel
-    };
-
-    // Register to wizard_container scope (parent)
-    lv_xml_component_scope_t* parent_scope = lv_xml_component_get_scope("wizard_container");
-    register_constants_to_scope(parent_scope, constants);
-    if (parent_scope)
-        helix::keep_xml_component_registered("wizard_container");
-
-    // Define child components that inherit this constant
-    const char* children[] = {
-        "wizard_touch_calibration",
-        "wizard_wifi_setup",
-        "wizard_connection",
-        "wizard_printer_identify",
-        "wizard_heater_select",
-        "wizard_fan_select",
-        "wizard_ams_identify",
-        "wizard_led_select",
-        "wizard_filament_sensor_select",
-        "wizard_input_shaper",
-        "wizard_language_chooser",
-        "wizard_appearance",
-        "wizard_preferences",
-        "wizard_summary",
-        "wizard_telemetry",
-        nullptr // Sentinel
-    };
-
-    // Propagate to all children
-    int child_count = 0;
-    for (int i = 0; children[i] != nullptr; i++) {
-        lv_xml_component_scope_t* child_scope = lv_xml_component_get_scope(children[i]);
-        if (child_scope) {
-            register_constants_to_scope(child_scope, constants);
-            helix::keep_xml_component_registered(children[i]);
-            child_count++;
-        }
-    }
-
-    spdlog::debug(
-        "[Wizard] Registered wizard_button_width={} to wizard_container and {} child components",
-        button_width, child_count);
+    const std::string step_text =
+        g_chrome.total_visible ? fmt::format("{} {} {} {}", lv_tr("Step"), g_chrome.display_step,
+                                             lv_tr("of"), g_chrome.display_total)
+                               : fmt::format("{} {}", lv_tr("Step"), g_chrome.display_step);
+    lv_subject_set_string(&wizard_step_text, step_text.c_str());
+    lv_subject_set_string(&wizard_back_text,
+                          g_chrome.back_is_cancel ? lv_tr("Cancel") : lv_tr("Back"));
+    lv_subject_set_string(&wizard_next_text,
+                          g_chrome.is_last_step ? lv_tr("Finish") : lv_tr("Next"));
+    lv_subject_set_string(&wizard_skip_text,
+                          g_chrome.is_last_step ? lv_tr("Skip for now") : lv_tr("Skip"));
 }
 
 void ui_wizard_register_event_callbacks() {
     spdlog::debug("[Wizard] Registering event callbacks");
     lv_xml_register_event_cb(nullptr, "on_back_clicked", on_back_clicked);
     lv_xml_register_event_cb(nullptr, "on_next_clicked", on_next_clicked);
+    lv_xml_register_event_cb(nullptr, "on_wizard_key", on_wizard_key);
 }
 
 lv_obj_t* ui_wizard_create(lv_obj_t* parent) {
@@ -582,6 +543,14 @@ lv_obj_t* ui_wizard_create(lv_obj_t* parent) {
 
     // Background color applied automatically by LVGL theme (uses theme->color_card)
     // No explicit styling needed - theme patching in ui_theme.cpp handles this
+
+    wizard_base_pad_right = helix::content_cap_base_pad(wizard_container);
+    static const bool cap_hook_registered = [] {
+        theme_manager_add_layout_refresh_hook([](lv_display_t*) { apply_wizard_content_cap(); });
+        return true;
+    }();
+    (void)cap_hook_registered;
+    apply_wizard_content_cap();
 
     // Update layout to ensure SIZE_CONTENT calculates correctly
     lv_obj_update_layout(wizard_container);
@@ -623,15 +592,13 @@ void ui_wizard_navigate_to_step(helix::wizard::StepId step) {
     // leading steps (touch calibration, language, WiFi) that should be skipped.
     // Per-step should_skip(ctx) already folds in fbdev/already-calibrated,
     // language-already-set, Android, and subsequent-printer logic, so a single
-    // wizard_next() over the live skip vector replaces the old hand-rolled
-    // cascade.
+    // wizard_next() over the live skip vector does the forwarding.
     //
     // Targeted (subset) sessions run an explicit step list and must never
     // auto-skip out of it, so this leading-step forwarding is gated off.
     if (g_step_subset.empty() && step == StepId::TouchCalibration) {
         auto ctx = helix::wizard::build_context();
         auto skips = helix::wizard::skip_vector(ctx);
-        // If the first step itself is skipped, advance to the first visible one.
         if (!skips.empty() && skips.front().id == StepId::TouchCalibration &&
             skips.front().skipped) {
             auto nxt = helix::wizard_next(StepId::TouchCalibration, skips);
@@ -644,6 +611,11 @@ void ui_wizard_navigate_to_step(helix::wizard::StepId step) {
     }
 
     const int step_idx = static_cast<int>(step);
+    // The setup funnel follows full runs; a targeted reconfiguration is not one.
+    if (g_step_subset.empty()) {
+        TelemetryManager::instance().notify_wizard_step(helix::wizard::telemetry_key(step),
+                                                        step_idx);
+    }
 
     // Recompute the skip vector for progress + button state. should_skip(ctx)
     // queries live hardware/config state, so the vector is always current.
@@ -683,8 +655,6 @@ void ui_wizard_navigate_to_step(helix::wizard::StepId step) {
     // Update current_step subject (internal step index for UI bindings)
     crash_handler::breadcrumb::note("wiz", "notify_current", static_cast<long>(step_idx));
     lv_subject_set_int(&current_step, step_idx);
-    crash_handler::breadcrumb::note("wiz", "notify_total_vis", static_cast<long>(step_idx));
-    lv_subject_set_int(&wizard_total_visible, total_visible ? 1 : 0);
 
     // Back button: visible when there is a previous non-skipped step, or when an
     // add-printer cancel callback is registered (shown as "Cancel" on step one).
@@ -692,42 +662,16 @@ void ui_wizard_navigate_to_step(helix::wizard::StepId step) {
     crash_handler::breadcrumb::note("wiz", "notify_back_vis", static_cast<long>(step_idx));
     lv_subject_set_int(&wizard_back_visible, (!at_first_visible || has_cancel) ? 1 : 0);
 
-    // Show "Cancel" instead of "Back" on the first step when add-printer cancel is available
-    if (wizard_container) {
-        lv_obj_t* btn_back = helix::ui::find_required(wizard_container, "btn_back", "Wizard");
-        if (btn_back) {
-            bool is_first_step = at_first_visible;
-            const char* btn_label_text = (is_first_step && has_cancel) ? "Cancel" : "Back";
-            // ui_button stores label as lv_label child — find it by type
-            lv_obj_t* lbl = nullptr;
-            uint32_t child_count = lv_obj_get_child_count(btn_back);
-            for (uint32_t i = 0; i < child_count; i++) {
-                lv_obj_t* child = lv_obj_get_child(btn_back, i);
-                if (lv_obj_check_type(child, &lv_label_class)) {
-                    lbl = child;
-                    break;
-                }
-            }
-            if (lbl) {
-                lv_label_set_text(lbl, btn_label_text);
-            }
-        }
-    }
-
     // Update final step flag for button visibility binding
     crash_handler::breadcrumb::note("wiz", "notify_final", static_cast<long>(step_idx));
     lv_subject_set_int(&wizard_is_final_step, is_last_step ? 1 : 0);
 
-    // Update progress display - step numbers as strings for bind_text
-    snprintf(wizard_step_current_buffer, sizeof(wizard_step_current_buffer), "%d", display_step);
-    crash_handler::breadcrumb::note("wiz", "notify_step_cur", static_cast<long>(step_idx));
-    lv_subject_set_string(&wizard_step_current, wizard_step_current_buffer);
+    // "Cancel" replaces "Back" on the first step when add-printer cancel is available.
+    g_chrome = {display_step, display_total, total_visible, is_last_step,
+                at_first_visible && has_cancel};
+    crash_handler::breadcrumb::note("wiz", "notify_chrome_text", static_cast<long>(step_idx));
+    publish_chrome_texts();
 
-    snprintf(wizard_step_total_buffer, sizeof(wizard_step_total_buffer), "%d", display_total);
-    crash_handler::breadcrumb::note("wiz", "notify_step_tot", static_cast<long>(step_idx));
-    lv_subject_set_string(&wizard_step_total, wizard_step_total_buffer);
-
-    // Load screen content
     ui_wizard_load_screen(step);
 
     // Force layout update on entire wizard after screen is loaded
@@ -753,12 +697,9 @@ void ui_wizard_set_title(const char* title) {
 }
 
 void ui_wizard_refresh_header_translations() {
-    // Re-translate and set the title/subtitle for the current step
-    // Called after language changes to update bound subjects with new translations
-    //
-    // Note: Progress text ("Step X of Y") and buttons (Next/Finish) now use
-    // translation_tag in XML, so they auto-refresh. Only title/subtitle need
-    // manual refresh since they're step-specific and loaded from XML consts.
+    // Re-translate the frame's bound texts after a language change: the step's
+    // title and subtitle (from its XML consts), the step counter and the
+    // Back/Next/Skip captions.
     int step_idx = lv_subject_get_int(&current_step);
     helix::wizard::Step* s =
         helix::wizard::step_by_id(static_cast<helix::wizard::StepId>(step_idx));
@@ -768,6 +709,7 @@ void ui_wizard_refresh_header_translations() {
 
     lv_subject_set_string(&wizard_title, lv_tr(title));
     lv_subject_set_string(&wizard_subtitle, lv_tr(subtitle));
+    publish_chrome_texts();
 
     spdlog::debug("[Wizard] Refreshed header translations for step {}", step_idx);
 }
@@ -789,9 +731,7 @@ static void ui_wizard_ensure_filament_sensors_discovered() {
     }
 }
 
-// ============================================================================
 // Screen Cleanup
-// ============================================================================
 
 /**
  * Cleanup the current wizard screen before navigating to a new one
@@ -814,9 +754,7 @@ static void ui_wizard_cleanup_current_screen() {
     s->cleanup();
 }
 
-// ============================================================================
 // Screen Loading
-// ============================================================================
 
 static void ui_wizard_load_screen(helix::wizard::StepId step) {
     using helix::wizard::StepId;
@@ -829,9 +767,9 @@ static void ui_wizard_load_screen(helix::wizard::StepId step) {
         return;
     }
 
-    // Find wizard_content container
-    lv_obj_t* content = helix::ui::find_required(wizard_container, "wizard_content", "Wizard");
+    lv_obj_t* content = lv_xml_component_get_slot(wizard_container, "wizard_content");
     if (!content) {
+        spdlog::error("[Wizard] wizard_container has no wizard_content slot");
         return;
     }
 
@@ -892,7 +830,6 @@ static void ui_wizard_load_screen(helix::wizard::StepId step) {
         auto ctx = helix::wizard::build_context();
         auto skips = helix::wizard::skip_vector(ctx);
         StepId redirected = step;
-        // If the requested step is now skipped, walk forward to the first visible.
         for (const auto& entry : skips) {
             if (entry.id == redirected && entry.skipped) {
                 auto nxt = helix::wizard_next(redirected, skips);
@@ -915,8 +852,7 @@ static void ui_wizard_load_screen(helix::wizard::StepId step) {
         }
     }
 
-    // Set title and subtitle from XML metadata (no more hardcoded strings!)
-    // Use lv_tr() to translate the title/subtitle dynamically based on current language
+    // Set title and subtitle from XML metadata, translated by lv_tr().
     // Per-notify breadcrumbs pin which subject observer is faulty if #848/#843 recurs.
     const char* comp_name = s->component_name();
     const char* title = get_step_title_from_xml(comp_name);
@@ -951,7 +887,6 @@ static void ui_wizard_load_screen(helix::wizard::StepId step) {
         get_wizard_wifi_step()->init_wifi_manager();
         break;
     case StepId::PrinterIdentify:
-        // Override subtitle with dynamic detection status
         lv_subject_set_string(&wizard_subtitle,
                               get_wizard_printer_identify_step()->get_detection_status());
         break;
@@ -966,14 +901,11 @@ static void ui_wizard_load_screen(helix::wizard::StepId step) {
     }
     crash_handler::breadcrumb::note("wiz", "create_end", static_cast<long>(step_idx));
 
-    // Update current screen step tracking
     current_screen_step = step;
     s_left_step.reset();
 }
 
-// ============================================================================
 // Wizard Completion
-// ============================================================================
 
 // Shared container teardown used by BOTH completion paths (DRY).
 //
@@ -982,11 +914,10 @@ static void ui_wizard_load_screen(helix::wizard::StepId step) {
 // (ui_wizard_complete_targeted): clean up the active step, dismiss the
 // keyboard, async-delete the container, and clear the global active flag.
 //
-// It deliberately does NOT touch config flags, expected-hardware, the
+// It deliberately does NOT touch config flags, the hardware inventory, the
 // post-wizard re-discovery, or the deferred Home navigation — those are
 // completion-mode specific and remain in ui_wizard_complete().
 static void dismiss_wizard_container() {
-    // Cleanup current wizard screen
     ui_wizard_cleanup_current_screen();
 
     // Dismiss any on-screen keyboard left over from wizard text inputs
@@ -1004,7 +935,6 @@ static void dismiss_wizard_container() {
         wizard_container = nullptr;
     }
 
-    // Clear global wizard state
     set_wizard_active(false);
 }
 
@@ -1016,7 +946,7 @@ std::vector<helix::wizard::StepId> ui_wizard_deferred_hardware_steps() {
     return helix::wizard_deferred_hardware_steps(helix::wizard::skip_vector(ctx));
 }
 
-size_t ui_wizard_record_expected_hardware(helix::Config* config) {
+size_t ui_wizard_record_hardware(helix::Config* config) {
     if (!config) {
         return 0;
     }
@@ -1038,7 +968,6 @@ size_t ui_wizard_record_expected_hardware(helix::Config* config) {
         }
     }
 
-    // User-selected runout sensor.
     {
         auto& sensor_mgr = helix::FilamentSensorManager::instance();
         auto sensors = sensor_mgr.get_sensors();
@@ -1066,15 +995,35 @@ size_t ui_wizard_record_expected_hardware(helix::Config* config) {
         }
     }
 
+    // The picks are in use; the inventory records them as seen in use, and a
+    // filament system as accepted, since it stays in use only while detected.
+    helix::inventory::Inventory inventory = helix::inventory::Inventory::load(*config);
     for (const auto& name : names) {
-        HardwareValidator::add_expected_hardware(config, name);
-        spdlog::debug("[Wizard] Added '{}' to expected_hardware", name);
+        const auto kind = helix::inventory::kind_of(name);
+        if (kind && !inventory.stored(name)) {
+            inventory.set(name, kind == helix::inventory::Kind::FilamentSystem
+                                    ? helix::inventory::Stored::Acknowledged
+                                    : helix::inventory::Stored::Seen);
+            spdlog::debug("[Wizard] Recorded '{}' in the hardware inventory", name);
+        }
     }
-    return names.size();
+    inventory.store(*config);
+
+    // Everything else the printer reported was on screen during setup, so none of
+    // it is news at the next discovery.
+    size_t discovered = 0;
+    if (IMoonrakerAPI* api = get_moonraker_api()) {
+        const auto& hw = api->hardware();
+        discovered = helix::inventory::discovered_items(hw).size();
+        HardwareValidator::acknowledge_discovered_hardware(config, hw);
+    }
+    return names.size() + discovered;
 }
 
 void ui_wizard_complete() {
     spdlog::info("[Wizard] Completing wizard and transitioning to main UI");
+
+    TelemetryManager::instance().notify_wizard_finished();
 
     // Any full completion ends targeted mode unconditionally (defense in depth):
     // guarantees the next wizard run is never accidentally a subset session.
@@ -1090,7 +1039,7 @@ void ui_wizard_complete() {
 
     // 1b. Populate expected_hardware from wizard selections so later
     // discoveries don't report already-present hardware as newly appeared.
-    const size_t recorded = ui_wizard_record_expected_hardware(config);
+    const size_t recorded = ui_wizard_record_hardware(config);
 
     // 1c. A run that never reached Klipper had empty pickers and recorded
     // nothing. Committing that emptiness as the final snapshot makes the
@@ -1118,6 +1067,7 @@ void ui_wizard_complete() {
     // etc.) were registered in PrinterSession::init_moonraker() via setup_discovery_callbacks().
     IMoonrakerClient* client = get_moonraker_client();
     if (client && client->get_connection_state() == ConnectionState::CONNECTED) {
+        helix::inventory::push_non_tool_extruders(*client, *config);
         client->discover_printer([]() { spdlog::info("[Wizard] Post-wizard discovery complete"); });
     } else {
         spdlog::warn("[Wizard] Not connected after wizard - subsystems will initialize on restart");
@@ -1128,11 +1078,10 @@ void ui_wizard_complete() {
     get_global_home_panel().apply_printer_config();
 
     // Defer navigation to Home panel — discovery callbacks queue deferred subject updates
-    // via ui_queue_update() that can override panel state. A short timer ensures we
+    // via queue_update() that can override panel state. A short timer ensures we
     // navigate AFTER those queued updates have been processed.
     g_completion_timers.arm_home_navigation();
 
-    // Show success toast when adding a subsequent printer
     if (config->get_printer_ids().size() > 1) {
         NOTIFY_SUCCESS(lv_tr("New printer successfully added"));
     }
@@ -1140,12 +1089,24 @@ void ui_wizard_complete() {
     spdlog::info("[Wizard] Wizard complete, transitioning to main UI");
 }
 
+void helix::wizard::complete_then(std::function<void()> then) {
+    // Held before completion opens the tour's wizard gate, so neither the Home
+    // navigation below nor a printer-ready can start it over what @p then opens.
+    helix::tour::FirstRunTour::instance().hold_auto_start();
+    ui_wizard_complete();
+    g_after_complete = std::move(then);
+}
+
+void helix::wizard::set_finish_skips(bool skips) {
+    lv_subject_set_int(&wizard_show_skip, skips ? 1 : 0);
+}
+
 void ui_wizard_complete_targeted() {
     spdlog::info("[Wizard] Targeted reconfiguration complete");
 
     // NOTE: do NOT set wizard_completed here — targeted sessions reconfigure
     // specific hardware step(s) without re-running / re-finishing the full
-    // first-run wizard, so the completion flag and expected-hardware population
+    // first-run wizard, so the completion flag and hardware inventory recording
     // done by ui_wizard_complete() are intentionally skipped.
 
     // Capture + clear the callback and subset BEFORE tearing down / firing, so
@@ -1164,9 +1125,7 @@ void ui_wizard_complete_targeted() {
     }
 }
 
-// ============================================================================
 // Event Handlers
-// ============================================================================
 
 static void on_back_clicked(lv_event_t* e) {
     using helix::wizard::StepId;
@@ -1214,10 +1173,16 @@ static void on_back_clicked(lv_event_t* e) {
     navigating = false;
 }
 
-/// True if the filament-sensor step is being skipped purely because of sparse
-/// standalone sensors (not because a preset covers the hardware). Task 16: when
-/// exactly one standalone sensor exists in that case, auto-configure it as the
-/// runout sensor before we pass over the step.
+/// Escape, a remote's Back included, does what the wizard's Back button does.
+static void on_wizard_key(lv_event_t* e) {
+    if (lv_event_get_key(e) == LV_KEY_ESC) {
+        on_back_clicked(e);
+    }
+}
+
+/// Configures the one standalone sensor as the runout sensor when the
+/// filament-sensor step is skipped for having too few sensors. A preset that
+/// skips the hardware, or a step that will be shown, configures nothing.
 static void ui_wizard_maybe_auto_configure_single_sensor(const helix::wizard::StepContext& ctx) {
     if (ctx.preset.skip_hardware) {
         return; // Skipped due to preset, not sparse sensors — do not auto-configure.
@@ -1268,7 +1233,6 @@ static void on_next_clicked(lv_event_t* e) {
     auto ctx = helix::wizard::build_context();
     auto skips = helix::wizard::skip_vector(ctx);
 
-    // Check if this is the last step (no more non-skipped steps after this)
     if (helix::wizard_is_last(current, skips)) {
         spdlog::info("[Wizard] Finish button clicked, completing wizard");
         ui_wizard_complete();
@@ -1315,7 +1279,7 @@ static void on_next_clicked(lv_event_t* e) {
         }
     }
 
-    // Task 16: if the forward jump passes OVER a sparse-skipped filament step,
+    // If the forward jump passes OVER a sparse-skipped filament step,
     // auto-configure a lone standalone sensor as RUNOUT before we move on.
     // wizard_next already excluded the (skipped) filament step from *next, so
     // detect the pass-over by index range [current, next).

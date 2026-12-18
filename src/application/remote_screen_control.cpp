@@ -3,11 +3,15 @@
 
 #include "remote_screen_control.h"
 
+#include "core/secret_compare.h"
+#include "core/text_io.h"
 #include "random_bytes.h"
 
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
+#include <arpa/inet.h>
+#include <cctype>
 #include <cstdio>
 #include <utility>
 
@@ -58,11 +62,134 @@ std::string origin_authority(const std::string& origin) {
     return slash == std::string::npos ? rest : rest.substr(0, slash);
 }
 
+/// The text before the first comma of a comma-separated header value.
+std::string_view first_list_entry(std::string_view value) {
+    return value.substr(0, value.find(','));
+}
+
 } // namespace
 
-TouchGate check_touch_request(bool control_allowed, bool lan_mode, const std::string& content_type,
-                              const std::string& x_helix_touch, const std::string& origin,
-                              const std::string& host, bool paired) {
+std::string trusted_forwarded_host(bool behind_nginx, const std::string& x_forwarded_host,
+                                   const std::string& forwarded) {
+    if (!behind_nginx) {
+        return {};
+    }
+    // Each proxy on the way appends its own entry; the first is what the browser used.
+    if (const auto first = text_io::trim(first_list_entry(x_forwarded_host)); !first.empty()) {
+        return std::string(first);
+    }
+    // RFC 7239: `Forwarded: for=...;host=...;proto=..., <next proxy's element>`.
+    const std::string_view element = first_list_entry(forwarded);
+    size_t pos = 0;
+    while (pos <= element.size()) {
+        const size_t semi = std::min(element.find(';', pos), element.size());
+        const std::string_view pair = text_io::trim(element.substr(pos, semi - pos));
+        const size_t eq = pair.find('=');
+        if (eq != std::string_view::npos &&
+            text_io::equals_ignore_case(text_io::trim(pair.substr(0, eq)), "host")) {
+            std::string_view value = text_io::trim(pair.substr(eq + 1));
+            if (value.size() >= 2 && value.front() == '"' && value.back() == '"') {
+                value = value.substr(1, value.size() - 2);
+            }
+            return std::string(value);
+        }
+        pos = semi + 1;
+    }
+    return {};
+}
+
+bool is_safe_attachment_name(const std::string& name) {
+    return !name.empty() && name.size() <= 255 &&
+           std::all_of(name.begin(), name.end(), [](unsigned char c) {
+               return c >= 0x20 && c < 0x7F && c != '"' && c != '\\';
+           });
+}
+
+bool is_setup_upload_route(bool is_post, const std::string& path) {
+    return is_post && (path == kSoundUploadPath || path == kIconUploadPath);
+}
+
+bool request_body_allowed(bool is_post, const std::string& content_length,
+                          const std::string& transfer_encoding, size_t max_bytes) {
+    if (!transfer_encoding.empty()) {
+        return false;
+    }
+    if (content_length.empty()) {
+        return !is_post;
+    }
+    const auto length = text_io::parse_int<unsigned long long>(content_length);
+    return length && *length <= max_bytes;
+}
+
+namespace {
+
+bool is_port(std::string_view s) {
+    return !s.empty() && s.size() <= 5 &&
+           std::all_of(s.begin(), s.end(), [](unsigned char c) { return std::isdigit(c); });
+}
+
+} // namespace
+
+bool host_addresses_device(const std::string& host, const std::string& device_hostname) {
+    std::string_view h = text_io::trim(host);
+    if (!h.empty() && h.front() == '[') {
+        const size_t close = h.find(']');
+        if (close == std::string_view::npos) {
+            return false;
+        }
+        const std::string_view rest = h.substr(close + 1);
+        if (!rest.empty() && (rest.front() != ':' || !is_port(rest.substr(1)))) {
+            return false;
+        }
+        const std::string literal(h.substr(1, close - 1));
+        in6_addr a6{};
+        return inet_pton(AF_INET6, literal.c_str(), &a6) == 1;
+    }
+    if (const size_t colon = h.find(':'); colon != std::string_view::npos) {
+        // One colon separates the port; more is an unbracketed IPv6 address, which no
+        // browser sends as Host.
+        if (h.find(':', colon + 1) != std::string_view::npos || !is_port(h.substr(colon + 1))) {
+            return false;
+        }
+        h = h.substr(0, colon);
+    }
+    if (!h.empty() && h.back() == '.') {
+        h.remove_suffix(1);
+    }
+    if (h.empty()) {
+        return false;
+    }
+    const std::string name = text_io::to_lower(h);
+    in_addr a4{};
+    if (inet_pton(AF_INET, name.c_str(), &a4) == 1 || name == "localhost") {
+        return true;
+    }
+    std::string own = text_io::to_lower(text_io::trim(device_hostname));
+    if (!own.empty() && own.back() == '.') {
+        own.pop_back();
+    }
+    if (own.empty()) {
+        return false;
+    }
+    return name == own.substr(0, own.find('.')) + ".local";
+}
+
+TouchPairing touch_pairing(bool pairing_required, bool token_paired, const std::string& host,
+                           const std::string& device_hostname) {
+    if (token_paired) {
+        return TouchPairing::Paired;
+    }
+    if (pairing_required) {
+        return TouchPairing::NotPaired;
+    }
+    return host_addresses_device(host, device_hostname) ? TouchPairing::Paired
+                                                        : TouchPairing::HostNotAllowed;
+}
+
+TouchGate check_touch_request(bool control_allowed, bool require_paired,
+                              const std::string& content_type, const std::string& x_helix_touch,
+                              const std::string& origin, const std::string& host,
+                              const std::string& forwarded_host, TouchPairing pairing) {
     if (!control_allowed) {
         return TouchGate::ControlOff;
     }
@@ -72,18 +199,20 @@ TouchGate check_touch_request(bool control_allowed, bool lan_mode, const std::st
     if (x_helix_touch != "1") {
         return TouchGate::MissingHeader;
     }
-    if (!origin.empty() && origin_authority(origin) != host) {
+    if (!origin.empty() && origin_authority(origin) != host &&
+        (forwarded_host.empty() || origin_authority(origin) != forwarded_host)) {
         return TouchGate::OriginMismatch;
     }
-    if (lan_mode && !paired) {
+    if (require_paired && pairing == TouchPairing::NotPaired) {
         return TouchGate::NotPaired;
+    }
+    if (require_paired && pairing == TouchPairing::HostNotAllowed) {
+        return TouchGate::HostNotAllowed;
     }
     return TouchGate::Allowed;
 }
 
-// ---------------------------------------------------------------------------
 // PairingStore
-// ---------------------------------------------------------------------------
 
 std::string PairingStore::generate_code() {
     // Rejection sampling keeps every code equally likely.
@@ -148,7 +277,7 @@ PairingStore::PairResult PairingStore::try_pair(const std::string& code, std::st
     if (static_cast<int>(recent_failures_.size()) >= kPairAttemptsPerWindow) {
         return PairResult::RateLimited;
     }
-    if (code.size() != code_.size() || code != code_) {
+    if (!secret_equal(code, code_)) {
         recent_failures_.push_back(t);
         if (++total_failures_ >= kPairFailuresBeforeRotate) {
             spdlog::warn("[RemoteScreen] {} wrong pairing codes; the code has been changed",
@@ -176,15 +305,7 @@ bool PairingStore::is_paired(const std::string& token) {
     }
     std::lock_guard<std::mutex> lock(mutex_);
     for (auto it = tokens_.begin(); it != tokens_.end(); ++it) {
-        if (it->size() != token.size()) {
-            continue;
-        }
-        // Compare every byte, so timing says nothing about how much matched.
-        unsigned char diff = 0;
-        for (size_t i = 0; i < token.size(); ++i) {
-            diff |= static_cast<unsigned char>((*it)[i] ^ token[i]);
-        }
-        if (diff == 0) {
+        if (secret_equal(*it, token)) {
             if (std::next(it) != tokens_.end()) {
                 std::string used = *it;
                 tokens_.erase(it);
@@ -194,6 +315,33 @@ bool PairingStore::is_paired(const std::string& token) {
         }
     }
     return false;
+}
+
+bool PairingStore::holds(const std::string& token) const {
+    if (token.empty()) {
+        return false;
+    }
+    std::lock_guard<std::mutex> lock(mutex_);
+    return std::any_of(tokens_.begin(), tokens_.end(),
+                       [&token](const std::string& t) { return secret_equal(t, token); });
+}
+
+bool PairingStore::revoke(const std::string& token) {
+    if (token.empty()) {
+        return false;
+    }
+    std::lock_guard<std::mutex> lock(mutex_);
+    const auto it = std::find_if(tokens_.begin(), tokens_.end(),
+                                 [&token](const std::string& t) { return secret_equal(t, token); });
+    if (it == tokens_.end()) {
+        return false;
+    }
+    tokens_.erase(it);
+    if (persist_.save_tokens) {
+        persist_.save_tokens(tokens_);
+    }
+    spdlog::info("[RemoteScreen] Forgot one paired browser");
+    return true;
 }
 
 void PairingStore::forget_all() {
@@ -230,9 +378,7 @@ bool remote_control_active(std::optional<std::chrono::steady_clock::time_point> 
     return last_touch && now - *last_touch < std::chrono::milliseconds(kRemoteControlActiveMs);
 }
 
-// ---------------------------------------------------------------------------
 // TouchSession
-// ---------------------------------------------------------------------------
 
 bool TouchSession::on_event(const TouchEvent& e, std::chrono::steady_clock::time_point now) {
     std::lock_guard<std::mutex> lock(mutex_);

@@ -73,7 +73,7 @@ class TouchCalibrationOverlay : public OverlayBase, public helix::ui::ITouchCali
     TouchCalibrationOverlay& operator=(const TouchCalibrationOverlay&) = delete;
 
     //
-    // === OverlayBase Interface ===
+    // OverlayBase Interface
     //
 
     /**
@@ -134,7 +134,7 @@ class TouchCalibrationOverlay : public OverlayBase, public helix::ui::ITouchCali
     void cleanup() override;
 
     //
-    // === Public API ===
+    // Public API
     //
 
     /// Freed on close; the next open rebuilds it. The capture surface, crosshair and
@@ -160,7 +160,7 @@ class TouchCalibrationOverlay : public OverlayBase, public helix::ui::ITouchCali
     void hide();
 
     //
-    // === Event Handlers (called from the XML callback table) ===
+    // Event Handlers (called from the XML callback table)
     //
 
     // helix::ui::ITouchCalibrationView - what the controller asks this view to draw
@@ -215,7 +215,7 @@ class TouchCalibrationOverlay : public OverlayBase, public helix::ui::ITouchCali
     void handle_hold_abort();
 
     //
-    // === Accessors ===
+    // Accessors
     //
 
     /**
@@ -289,7 +289,7 @@ class TouchCalibrationOverlay : public OverlayBase, public helix::ui::ITouchCali
     void abort_session(const char* reason);
 
     //
-    // === State Machine ===
+    // State Machine
     //
 
     /// Panel, session, sink resolution, capture, retry and commit. Shared with
@@ -297,7 +297,7 @@ class TouchCalibrationOverlay : public OverlayBase, public helix::ui::ITouchCali
     helix::ui::TouchCalibrationController controller_;
 
     //
-    // === Subjects (managed by SubjectManager) ===
+    // Subjects (managed by SubjectManager)
     //
 
     SubjectManager subjects_;
@@ -310,14 +310,14 @@ class TouchCalibrationOverlay : public OverlayBase, public helix::ui::ITouchCali
     char accept_text_buffer_[32] = "Accept";
 
     //
-    // === Callbacks ===
+    // Callbacks
     //
 
     CompletionCallback completion_callback_;
     bool callback_invoked_ = false; ///< Guard against double-invoke
 
     //
-    // === Widget References ===
+    // Widget References
     //
 
     lv_obj_t* crosshair_ = nullptr;
@@ -340,7 +340,7 @@ class TouchCalibrationOverlay : public OverlayBase, public helix::ui::ITouchCali
     helix::ui::RaisedControl raised_cancel_;
 
     //
-    // === State Constants ===
+    // State Constants
     //
 
     static constexpr int kStateIdle = 0;
@@ -354,7 +354,7 @@ class TouchCalibrationOverlay : public OverlayBase, public helix::ui::ITouchCali
     static constexpr int kCrosshairHalfSize = kCrosshairSize / 2;
 
     //
-    // === Unattended-loop Guards ===
+    // Unattended-loop Guards
     //
 
     /// VERIFY rounds this session has left on its own — a countdown expiry or a
@@ -379,9 +379,7 @@ class TouchCalibrationOverlay : public OverlayBase, public helix::ui::ITouchCali
     friend class TouchCalibrationOverlayTestAccess;
 };
 
-// ============================================================================
 // Global Instance Access
-// ============================================================================
 
 /**
  * @brief Get the global TouchCalibrationOverlay instance

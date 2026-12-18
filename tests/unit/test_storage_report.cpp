@@ -41,9 +41,7 @@ constexpr uint64_t kMb = 1024ULL * 1024ULL;
 
 } // namespace
 
-// ============================================================================
 // Where the report comes from
-// ============================================================================
 
 TEST_CASE("Storage reads the plugin's report only when its feature is ready",
           "[plugin_storage][plugin_feature]") {
@@ -75,9 +73,7 @@ TEST_CASE("Automatic cleanup is plugin-only: greyed with Install without the plu
                              false) == PluginSwitchMode::Switch);
 }
 
-// ============================================================================
 // The plugin's report
-// ============================================================================
 
 TEST_CASE("A plugin storage report parses per consumer", "[plugin_storage]") {
     const json result = {
@@ -129,9 +125,7 @@ TEST_CASE("A reply that is not a storage report is refused", "[plugin_storage]")
     CHECK_FALSE(no_volume->total.has_value());
 }
 
-// ============================================================================
 // File-API fallback
-// ============================================================================
 
 TEST_CASE("The fallback sorts gcodes files into the plugin's consumers", "[plugin_storage]") {
     gcode::set_plugin_link_dir("");
@@ -294,9 +288,7 @@ TEST_CASE("An upload must leave the free-space floor", "[plugin_storage]") {
     CHECK(upload_space(std::nullopt, 10) == UploadSpace::Unknown);
 }
 
-// ============================================================================
 // The service
-// ============================================================================
 
 namespace {
 
@@ -344,7 +336,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "The fallback lists the known roots and sums t
 
     // gcodes root: one file, two folders; the volume rides along.
     auto root = take_call(client, "server.files.get_directory");
-    CHECK(root.params["path"] == "gcodes");
+    CHECK(root.params == json{{"path", "gcodes"}});
     json root_reply = listing(json::array({{{"filename", "benchy.gcode"}, {"size", 1000}}}),
                               json::array({{{"dirname", ".helix_temp"}}, {{"dirname", "sub"}}}));
     root_reply["result"]["disk_usage"] = {{"total", 9000}, {"free", 4000}};
@@ -352,29 +344,29 @@ TEST_CASE_METHOD(LVGLTestFixture, "The fallback lists the known roots and sums t
     pump();
 
     auto timelapse = take_call(client, "server.files.get_directory");
-    CHECK(timelapse.params["path"] == "timelapse");
+    CHECK(timelapse.params == json{{"path", "timelapse"}});
     timelapse.error_cb(MoonrakerError::unknown("Not Found", "server.files.get_directory"));
     pump();
 
     auto logs = take_call(client, "server.files.get_directory");
-    CHECK(logs.params["path"] == "logs");
+    CHECK(logs.params == json{{"path", "logs"}});
     logs.success_cb(listing(json::array({{{"filename", "klippy.log"}, {"size", 50}},
                                          {{"filename", "klippy.log.1"}, {"size", 5}}})));
     pump();
 
     auto temp = take_call(client, "server.files.get_directory");
-    CHECK(temp.params["path"] == "gcodes/.helix_temp");
+    CHECK(temp.params == json{{"path", "gcodes/.helix_temp"}});
     temp.success_cb(listing(json::array({{{"filename", "mod.gcode"}, {"size", 300}}})));
     pump();
 
     auto sub = take_call(client, "server.files.get_directory");
-    CHECK(sub.params["path"] == "gcodes/sub");
+    CHECK(sub.params == json{{"path", "gcodes/sub"}});
     sub.success_cb(listing(json::array({{{"filename", "part.gcode"}, {"size", 20}}}),
                            json::array({{{"dirname", ".thumbs"}}})));
     pump();
 
     auto thumbs = take_call(client, "server.files.get_directory");
-    CHECK(thumbs.params["path"] == "gcodes/sub/.thumbs");
+    CHECK(thumbs.params == json{{"path", "gcodes/sub/.thumbs"}});
     thumbs.success_cb(listing(json::array({{{"filename", "part-32x32.png"}, {"size", 2}}})));
     pump();
 
@@ -434,7 +426,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "The fallback cleanup deletes only old timelap
     service.cleanup(ReportSource::FileApi, consumer_at("timelapse"),
                     [&](const CleanupOutcome& o) { outcome = o; });
     auto del = take_call(client, "server.files.delete_file");
-    CHECK(del.params["path"] == "timelapse/benchy.mp4");
+    CHECK(del.params == json{{"path", "timelapse/benchy.mp4"}});
     CHECK(del.timeout_ms == kCleanupRpcTimeoutMs);
     del.success_cb(json{{"result", json::object()}});
     pump();
@@ -483,6 +475,30 @@ TEST_CASE_METHOD(LVGLTestFixture, "Without the plugin print copies are never del
 
     std::optional<CleanupOutcome> outcome;
     service.cleanup(ReportSource::FileApi, consumer_at("helix_temp"),
+                    [&](const CleanupOutcome& o) { outcome = o; });
+    pump();
+    CHECK(client.rpc_calls.empty());
+    REQUIRE(outcome.has_value());
+    CHECK(outcome->refused);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "Without the plugin old logs are never deleted",
+                 "[plugin_storage]") {
+    test::FakeMoonrakerClient client;
+    StorageReportService service(&client);
+    const auto pump = [] { helix::ui::UpdateQueue::instance().drain(); };
+    service.fetch(ReportSource::FileApi, true, [](ReportSource, std::optional<StorageReport>) {});
+    answer_roots(client, "/home/pi/timelapse");
+    take_call(client, "server.files.get_directory").success_cb(listing(json::array()));
+    pump();
+    take_call(client, "server.files.get_directory").success_cb(listing(json::array()));
+    pump();
+    take_call(client, "server.files.get_directory")
+        .success_cb(listing(json::array({{{"filename", "klippy.log.2024-01-01"}, {"size", 9}}})));
+    pump();
+
+    std::optional<CleanupOutcome> outcome;
+    service.cleanup(ReportSource::FileApi, consumer_at("logs"),
                     [&](const CleanupOutcome& o) { outcome = o; });
     pump();
     CHECK(client.rpc_calls.empty());
@@ -544,7 +560,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "An upload check reads the gcodes volume", "[p
                        [&](UploadSpace s) { verdict = s; });
     // The target directory, not the whole gcodes root: disk use is per volume.
     auto call = take_call(client, "server.files.get_directory");
-    CHECK(call.params["path"] == "gcodes/.helix_temp");
+    CHECK(call.params == json{{"path", "gcodes/.helix_temp"}});
     json reply = listing(json::array());
     reply["result"]["disk_usage"] = {{"total", 10 * kFreeSpaceFloorBytes},
                                      {"free", kFreeSpaceFloorBytes + 49}};
@@ -564,7 +580,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "An upload check falls back to the root for a 
         .error_cb(MoonrakerError::unknown("Not Found", "server.files.get_directory"));
     helix::ui::UpdateQueue::instance().drain();
     auto root = take_call(client, "server.files.get_directory");
-    CHECK(root.params["path"] == "gcodes");
+    CHECK(root.params == json{{"path", "gcodes"}});
     json reply = listing(json::array());
     reply["result"]["disk_usage"] = {{"total", 10 * kFreeSpaceFloorBytes},
                                      {"free", 5 * kFreeSpaceFloorBytes}};

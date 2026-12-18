@@ -28,6 +28,8 @@
 #include "lane_source_store.h"
 #include "lvgl.h"
 #include "notice.h"
+#include "printer_capabilities_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "runtime_config.h"
 
@@ -43,6 +45,14 @@ using namespace helix;
 std::atomic<bool> SpoolmanManager::s_shutdown_flag{false};
 
 namespace {
+
+/// Whether a failed Spoolman request says anything about Spoolman. A request that
+/// never reached Moonraker (connection lost, transport queue full) is silent on it;
+/// a Spoolman outage answers with a JSON-RPC error or a timeout.
+bool counts_against_spoolman(const MoonrakerError& err) {
+    return err.type != MoonrakerErrorType::CONNECTION_LOST &&
+           err.type != MoonrakerErrorType::QUEUE_FULL;
+}
 
 /**
  * @brief Project a Spoolman spool record onto the identity the label needs.
@@ -68,11 +78,8 @@ helix::SpoolIdentity identity_from_spool(const SpoolInfo& spool) {
 /// still name the spool the fetch asked for. An answer describes the binding
 /// its request was made for, so a slot re-bound while the request was in
 /// flight takes nothing from it.
-AmsBackend* slot_still_bound_to(int backend_index, int slot_index, int spoolman_id) {
-    // The backend this slot belongs to - NOT get_backend(0). A slot index is
-    // meaningful only within its own backend, so writing a second AMS's answer
-    // onto the primary's same-numbered bay corrupts both.
-    AmsBackend* owner = AmsState::instance().get_backend(backend_index);
+AmsBackend* slot_still_bound_to(int slot_index, int spoolman_id) {
+    AmsBackend* owner = AmsState::instance().get_backend();
     if (!owner) {
         return nullptr;
     }
@@ -93,7 +100,7 @@ struct LinkedLane {
     AmsBackend* owner;
 };
 
-std::optional<LinkedLane> lane_still_linked(int backend_index, int slot_index, int spoolman_id) {
+std::optional<LinkedLane> lane_still_linked(int slot_index, int spoolman_id) {
     if (slot_index == helix::ams::kBypassSlotIndex) {
         if (AmsState::instance().raw_external_spool_info().value_or(SlotInfo{}).spoolman_id !=
             spoolman_id) {
@@ -102,7 +109,7 @@ std::optional<LinkedLane> lane_still_linked(int backend_index, int slot_index, i
         }
         return LinkedLane{helix::ams::kBypassLaneId, nullptr};
     }
-    AmsBackend* owner = slot_still_bound_to(backend_index, slot_index, spoolman_id);
+    AmsBackend* owner = slot_still_bound_to(slot_index, spoolman_id);
     if (owner == nullptr) {
         return std::nullopt;
     }
@@ -111,10 +118,10 @@ std::optional<LinkedLane> lane_still_linked(int backend_index, int slot_index, i
 
 /// Show what a filing moved on @p linked's lane: repaint the slot, or the
 /// external spool, and tell the version-keyed consumers.
-void show_lane_filing(const LinkedLane& linked, int backend_index, int slot_index) {
+void show_lane_filing(const LinkedLane& linked, int slot_index) {
     if (linked.owner != nullptr) {
         linked.owner->repaint_slot_from_lane(slot_index);
-        AmsState::instance().update_slot_for_backend(backend_index, slot_index);
+        AmsState::instance().update_slot(slot_index);
     } else {
         AmsState::instance().refresh_external_spool();
     }
@@ -266,10 +273,10 @@ void SpoolmanManager::set_api(IMoonrakerAPI* api) {
     reset_circuit_breaker();
 }
 
-void SpoolmanManager::fetch_linked_slot(int backend_index, int slot_index, int spoolman_id) {
+void SpoolmanManager::fetch_linked_slot(int slot_index, int spoolman_id) {
     api_->spoolman().get_spoolman_spool(
         spoolman_id,
-        [slot_index, spoolman_id, backend_index](const std::optional<SpoolInfo>& spool_opt) {
+        [slot_index, spoolman_id](const std::optional<SpoolInfo>& spool_opt) {
             if (!spool_opt.has_value()) {
                 spdlog::warn("[SpoolmanManager] Spoolman spool {} not found", spoolman_id);
                 // "No such spool" is an answer, not a transport
@@ -280,14 +287,12 @@ void SpoolmanManager::fetch_linked_slot(int backend_index, int slot_index, int s
                 // server proves nothing about the record and takes
                 // the error path instead, leaving it standing.
                 helix::ui::queue_update(
-                    "SpoolmanManager::slot_unresolvable",
-                    [spoolman_id, slot_index, backend_index]() {
+                    "SpoolmanManager::slot_unresolvable", [spoolman_id, slot_index]() {
                         note_identity_unresolvable(spoolman_id);
                         if (s_shutdown_flag.load(std::memory_order_acquire)) {
                             return;
                         }
-                        if (const auto linked =
-                                lane_still_linked(backend_index, slot_index, spoolman_id)) {
+                        if (const auto linked = lane_still_linked(slot_index, spoolman_id)) {
                             const bool had_record =
                                 helix::ams::lane_sources(linked->lane).spoolman.has_value();
                             helix::ams::drop_lane_source(linked->lane,
@@ -296,7 +301,7 @@ void SpoolmanManager::fetch_linked_slot(int backend_index, int slot_index, int s
                                 // The details stop filling the lane; what the
                                 // firmware and record state stays. The polling for
                                 // this spool already stopped above.
-                                show_lane_filing(*linked, backend_index, slot_index);
+                                show_lane_filing(*linked, slot_index);
                             }
                         }
                     });
@@ -308,7 +313,6 @@ void SpoolmanManager::fetch_linked_slot(int backend_index, int slot_index, int s
             // Data to pass to UI thread
             struct WeightUpdate {
                 int slot_index;
-                int backend_index;        // Which AMS owns that slot index
                 int expected_spoolman_id; // To verify slot wasn't reassigned
                 // Whole record, carried so the identity cache and
                 // the lane's Spoolman record are filled on the UI
@@ -317,8 +321,8 @@ void SpoolmanManager::fetch_linked_slot(int backend_index, int slot_index, int s
                 SpoolInfo spool;
             };
 
-            auto update_data = std::make_unique<WeightUpdate>(
-                WeightUpdate{slot_index, backend_index, spoolman_id, spool});
+            auto update_data =
+                std::make_unique<WeightUpdate>(WeightUpdate{slot_index, spoolman_id, spool});
 
             helix::ui::queue_update<WeightUpdate>(std::move(update_data), [](WeightUpdate* d) {
                 if (s_shutdown_flag.load(std::memory_order_acquire)) {
@@ -340,8 +344,7 @@ void SpoolmanManager::fetch_linked_slot(int backend_index, int slot_index, int s
                         spdlog::info("[SpoolmanManager] Spoolman recovered after {} failures",
                                      mgr.consecutive_failures_);
                     }
-                    mgr.consecutive_failures_ = 0;
-                    mgr.unavailable_notified_ = false;
+                    mgr.note_fetch_succeeded();
 
                     // Identity side channel. Must happen BEFORE the
                     // slot-reassignment and weights-unchanged early
@@ -361,17 +364,16 @@ void SpoolmanManager::fetch_linked_slot(int backend_index, int slot_index, int s
                     ams.bump_slots_version();
                 }
                 if (d->slot_index == helix::ams::kBypassSlotIndex) {
-                    if (const auto linked = lane_still_linked(d->backend_index, d->slot_index,
-                                                              d->expected_spoolman_id)) {
+                    if (const auto linked =
+                            lane_still_linked(d->slot_index, d->expected_spoolman_id)) {
                         if (file_spool_on_lane(linked->lane, d->spool)) {
                             AmsState::instance().persist_external_spool_identity();
-                            show_lane_filing(*linked, d->backend_index, d->slot_index);
+                            show_lane_filing(*linked, d->slot_index);
                         }
                     }
                     return;
                 }
-                AmsBackend* owner =
-                    slot_still_bound_to(d->backend_index, d->slot_index, d->expected_spoolman_id);
+                AmsBackend* owner = slot_still_bound_to(d->slot_index, d->expected_spoolman_id);
                 if (!owner) {
                     return;
                 }
@@ -390,10 +392,16 @@ void SpoolmanManager::fetch_linked_slot(int backend_index, int slot_index, int s
                 // repaint below. Writing the weights onto the slot as
                 // well would file them a second time under Metered and
                 // put two producers on one source.
-                apply_fetched_spool(*owner, d->backend_index, d->slot_index, d->spool);
+                apply_fetched_spool(*owner, d->slot_index, d->spool);
             });
         },
         [spoolman_id](const MoonrakerError& err) {
+            if (!counts_against_spoolman(err)) {
+                spdlog::warn("[SpoolmanManager] Failed to fetch Spoolman spool {}: {} "
+                             "(transport error, not counted for the circuit breaker)",
+                             spoolman_id, err.message);
+                return;
+            }
             spdlog::warn("[SpoolmanManager] Failed to fetch Spoolman spool {}: {}", spoolman_id,
                          err.message);
 
@@ -408,6 +416,7 @@ void SpoolmanManager::fetch_linked_slot(int backend_index, int slot_index, int s
                 std::lock_guard<std::recursive_mutex> lock(mgr.mutex_);
 
                 mgr.consecutive_failures_++;
+                mgr.healthy_since_set_ = false;
 
                 if (mgr.consecutive_failures_ >= kCbFailureThreshold) {
                     mgr.cb_open_ = true;
@@ -424,10 +433,12 @@ void SpoolmanManager::fetch_linked_slot(int backend_index, int slot_index, int s
                         auto* subj = lv_xml_get_subject(nullptr, "printer_has_spoolman");
                         if (subj && lv_subject_get_int(subj) == 1) {
                             // i18n: Spoolman is a product name, do not translate
-                            publish_notice({NoticeSeverity::WARNING,
-                                            lv_tr("Spoolman unavailable — filament weights "
-                                                  "may be stale"),
-                                            6000});
+                            Notice notice{NoticeSeverity::WARNING,
+                                          lv_tr("Spoolman unavailable — filament weights "
+                                                "may be stale"),
+                                          6000};
+                            notice.keep_in_history = true;
+                            publish_notice(notice);
                         }
                     }
                 }
@@ -443,16 +454,7 @@ void SpoolmanManager::refresh_spool(int spool_id) {
 
     // AmsState first, then mutex_: the one-way lock order refresh_spoolman_weights()
     // documents, for the same reason.
-    std::vector<std::pair<int, AmsBackend*>> backends;
-    {
-        const int count = AmsState::instance().backend_count();
-        backends.reserve(static_cast<size_t>(count > 0 ? count : 0));
-        for (int bi = 0; bi < count; ++bi) {
-            if (auto* b = AmsState::instance().get_backend(bi)) {
-                backends.emplace_back(bi, b);
-            }
-        }
-    }
+    AmsBackend* const backend = AmsState::instance().get_backend();
     const int ext_spoolman_id =
         AmsState::instance().raw_external_spool_info().value_or(SlotInfo{}).spoolman_id;
 
@@ -466,17 +468,16 @@ void SpoolmanManager::refresh_spool(int spool_id) {
         return;
     }
 
-    for (const auto& entry : backends) {
-        AmsBackend* backend = entry.second;
+    if (backend != nullptr) {
         const int slot_count = backend->get_system_info().total_slots;
         for (int i = 0; i < slot_count; ++i) {
             if (backend->get_slot_info(i).spoolman_id == spool_id) {
-                mgr.fetch_linked_slot(entry.first, i, spool_id);
+                mgr.fetch_linked_slot(i, spool_id);
             }
         }
     }
     if (ext_spoolman_id == spool_id) {
-        mgr.fetch_linked_slot(-1, helix::ams::kBypassSlotIndex, spool_id);
+        mgr.fetch_linked_slot(helix::ams::kBypassSlotIndex, spool_id);
     }
 }
 
@@ -486,20 +487,7 @@ void SpoolmanManager::refresh_spoolman_weights() {
     // order is AmsState -> SpoolmanManager and AmsState is never entered with mutex_
     // held. Hoisting costs a vector index and a settings read on the early-return
     // paths and buys a one-way order.
-    // Every backend, not just the primary. A second AMS's lanes carry their own
-    // spoolman_id links and were simply never polled, so their weights sat at
-    // whatever the last manual edit left and the low-filament checks read them
-    // as fact. Resolved here, above the lock, for the same lock-order reason.
-    std::vector<std::pair<int, AmsBackend*>> backends;
-    {
-        const int count = AmsState::instance().backend_count();
-        backends.reserve(static_cast<size_t>(count > 0 ? count : 0));
-        for (int bi = 0; bi < count; ++bi) {
-            if (auto* b = AmsState::instance().get_backend(bi)) {
-                backends.emplace_back(bi, b);
-            }
-        }
-    }
+    AmsBackend* const backend = AmsState::instance().get_backend();
     auto ext_spool = AmsState::instance().get_external_spool_info();
 
     std::lock_guard<std::recursive_mutex> lock(mutex_);
@@ -548,9 +536,7 @@ void SpoolmanManager::refresh_spoolman_weights() {
 
     // Refresh AMS backend slots (if a backend is active); `backend` was resolved
     // above the lock.
-    for (const auto& entry : backends) {
-        const int backend_index = entry.first;
-        AmsBackend* backend = entry.second;
+    if (backend != nullptr) {
         int slot_count = backend->get_system_info().total_slots;
 
         for (int i = 0; i < slot_count; ++i) {
@@ -569,7 +555,7 @@ void SpoolmanManager::refresh_spoolman_weights() {
                 int slot_index = i;
                 int spoolman_id = slot.spoolman_id;
 
-                fetch_linked_slot(backend_index, slot_index, spoolman_id);
+                fetch_linked_slot(slot_index, spoolman_id);
             }
         }
     } // if (backend)
@@ -579,7 +565,7 @@ void SpoolmanManager::refresh_spoolman_weights() {
     if (ext_spool.has_value() && ext_spool->spoolman_id > 0 &&
         !is_identity_unresolvable(ext_spool->spoolman_id)) {
         ++linked_count;
-        fetch_linked_slot(-1, helix::ams::kBypassSlotIndex, ext_spool->spoolman_id);
+        fetch_linked_slot(helix::ams::kBypassSlotIndex, ext_spool->spoolman_id);
     }
 
     if (linked_count > 0) {
@@ -588,8 +574,8 @@ void SpoolmanManager::refresh_spoolman_weights() {
     }
 }
 
-bool SpoolmanManager::apply_fetched_spool(helix::AmsBackend& owner, int backend_index,
-                                          int slot_index, const SpoolInfo& spool) {
+bool SpoolmanManager::apply_fetched_spool(helix::AmsBackend& owner, int slot_index,
+                                          const SpoolInfo& spool) {
     // Spoolman's details are a lookup keyed by the spool the lane links, so
     // they are filed only for that spool, and a lane that links another (or
     // none) loses the details it held.
@@ -615,7 +601,7 @@ bool SpoolmanManager::apply_fetched_spool(helix::AmsBackend& owner, int backend_
     // it stood before the filing, and the slot's subjects follow backend events,
     // of which a filing raises none.
     owner.repaint_slot_from_lane(slot_index);
-    AmsState::instance().update_slot_for_backend(backend_index, slot_index);
+    AmsState::instance().update_slot(slot_index);
     // Version-keyed consumers (the pre-print filament check) need the weight
     // change the filing carried, which no backend event raises.
     AmsState::instance().bump_slots_version();
@@ -642,14 +628,12 @@ bool SpoolmanManager::file_spool_on_lane(helix::ams::LaneId lane, const SpoolInf
     return before.has_value() && before->fields() != after->fields();
 }
 
-// ============================================================================
 // Spoolman identity side channel
 //
 // Every entry point below is static and checks s_shutdown_flag BEFORE touching
 // the singleton: the flag has its own storage and stays readable after the
 // instance is gone, which is what makes these callable from an HTTP-thread
 // completion during teardown. None of them calls into LVGL.
-// ============================================================================
 
 std::optional<helix::SpoolIdentity> SpoolmanManager::find_identity(int spool_id) {
     if (spool_id <= 0 || s_shutdown_flag.load(std::memory_order_acquire)) {
@@ -759,6 +743,22 @@ void SpoolmanManager::clear_identity_cache() {
     mgr.identity_unresolvable_.clear();
 }
 
+void SpoolmanManager::note_fetch_succeeded() {
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
+    consecutive_failures_ = 0;
+    if (!unavailable_notified_) {
+        return;
+    }
+    const uint32_t now = lv_tick_get();
+    if (!healthy_since_set_) {
+        healthy_since_set_ = true;
+        healthy_since_ms_ = now;
+    } else if (now - healthy_since_ms_ >= kUnavailableRearmMs) {
+        unavailable_notified_ = false;
+        healthy_since_set_ = false;
+    }
+}
+
 void SpoolmanManager::reset_circuit_breaker() {
     std::lock_guard<std::recursive_mutex> lock(mutex_);
     last_refresh_ms_ = 0;
@@ -766,6 +766,7 @@ void SpoolmanManager::reset_circuit_breaker() {
     cb_tripped_at_ms_ = 0;
     cb_open_ = false;
     unavailable_notified_ = false;
+    healthy_since_set_ = false;
 }
 
 void SpoolmanManager::start_spoolman_polling() {

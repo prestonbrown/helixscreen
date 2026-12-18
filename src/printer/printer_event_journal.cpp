@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "printer_event_journal.h"
 
-#include "core/text_io.h"
+#include "core/file_io.h"
+#include "error_wording.h"
+#include "firmware_error_envelope.h"
 #include "json_utils.h"
+#include "pause_descriptor.h"
 #include "translation_loader.h"
 
 #include <spdlog/spdlog.h>
@@ -17,13 +20,6 @@ namespace helix {
 
 namespace {
 
-std::string lowercase(std::string s) {
-    for (auto& c : s) {
-        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-    }
-    return s;
-}
-
 std::string trim(const std::string& s) {
     const auto first = s.find_first_not_of(" \t\r\n");
     if (first == std::string::npos) {
@@ -33,15 +29,6 @@ std::string trim(const std::string& s) {
     return s.substr(first, last - first + 1);
 }
 
-bool contains_any(const std::string& haystack, std::initializer_list<const char*> needles) {
-    for (const char* needle : needles) {
-        if (haystack.find(needle) != std::string::npos) {
-            return true;
-        }
-    }
-    return false;
-}
-
 bool is_firmware_envelope(const std::string& text) {
     if (text.empty() || text.front() != '{') {
         return false;
@@ -49,25 +36,6 @@ bool is_firmware_envelope(const std::string& text) {
     const auto parsed = nlohmann::json::parse(text, nullptr, false);
     return parsed.is_object() && parsed.contains("code");
 }
-
-struct ClassMarkers {
-    const char* cls;
-    std::initializer_list<const char*> markers;
-};
-
-// Ordered: the first class with a matching marker wins. Heater faults come
-// before MCU ones because Klipper reports an ADC fault as an MCU shutdown.
-const ClassMarkers kClassMarkers[] = {
-    {"heater",
-     {"heater", "adc out of range", "thermocouple", "thermistor", "not heating at expected rate",
-      "thermal runaway"}},
-    {"mcu", {"mcu", "timer too close", "missed scheduling", "rescheduled timer"}},
-    {"homing", {"must home", "no trigger", "endstop", "probe triggered", "homing"}},
-    {"move",
-     {"move out of range", "move exceeds", "extrude below minimum", "extrude only move too long"}},
-    {"filament", {"filament", "runout"}},
-    {"command", {"unknown command", "error evaluating", "malformed command"}},
-};
 
 double latest_occurrence(const JournalEntry& e) {
     return e.count > 1 && e.last_time > e.time ? e.last_time : e.time;
@@ -99,9 +67,7 @@ std::optional<double> number_at(const std::string& s, std::size_t pos) {
 
 } // namespace
 
-// ---------------------------------------------------------------------------
 // Classification
-// ---------------------------------------------------------------------------
 
 std::string journal_error_text(const std::string& line) {
     std::string text = trim(line);
@@ -112,25 +78,18 @@ std::string journal_error_text(const std::string& line) {
 }
 
 bool is_mcu_disconnect(const std::string& line) {
-    return contains_any(lowercase(journal_error_text(line)),
-                        {"lost communication with mcu", "unable to connect"});
+    const auto c = error_wording::classify(journal_error_text(line));
+    return c && (c->category == error_wording::Category::McuLost ||
+                 c->category == error_wording::Category::McuConnect);
 }
 
-std::string classify_journal_error(const std::string& line) {
+std::string classify_journal_error(const std::string& line, const PrinterDiscovery* hw) {
     const std::string text = journal_error_text(line);
     if (is_firmware_envelope(text)) {
         return "firmware";
     }
-    if (is_mcu_disconnect(text)) {
-        return "mcu";
-    }
-    const std::string lowered = lowercase(text);
-    for (const auto& entry : kClassMarkers) {
-        if (contains_any(lowered, entry.markers)) {
-            return entry.cls;
-        }
-    }
-    return "other";
+    const auto c = error_wording::classify(text, hw);
+    return c ? error_wording::journal_class(c->category) : "other";
 }
 
 double wall_now_s() {
@@ -159,9 +118,7 @@ std::string journal_pause_cause(const std::vector<JournalEntry>& entries, double
     return error ? "error" : "unknown";
 }
 
-// ---------------------------------------------------------------------------
 // Source decision
-// ---------------------------------------------------------------------------
 
 JournalPlan decide_journal_source(PluginFeatureState state, bool recorder_built) {
     if (state == PluginFeatureState::Ready) {
@@ -173,9 +130,7 @@ JournalPlan decide_journal_source(PluginFeatureState state, bool recorder_built)
     return {JournalSource::Screen, true};
 }
 
-// ---------------------------------------------------------------------------
 // Wire format
-// ---------------------------------------------------------------------------
 
 std::optional<std::size_t> journal_repeat_of(const std::vector<JournalEntry>& entries,
                                              const JournalEntry& e) {
@@ -227,6 +182,10 @@ std::optional<JournalEntry> journal_entry_from_json(const nlohmann::json& j) {
     e.text = safe_string(j, "text");
     e.cls = safe_string(j, "class");
     e.detail = safe_string(j, "detail");
+    if (const nlohmann::json* exc = find_member(j, "exception");
+        exc != nullptr && exc->is_object() && !exc->empty()) {
+        e.exception_json = exc->dump();
+    }
     e.recovered = safe_bool(j, "recovered");
     e.count = std::max(1, safe_int(j, "count", 1));
     if (e.count > 1) {
@@ -242,17 +201,28 @@ std::optional<JournalEntry> journal_entry_from_json(const nlohmann::json& j) {
 }
 
 nlohmann::json journal_entry_to_json(const JournalEntry& e) {
-    nlohmann::json j = {{"id", e.id},     {"time", e.time},          {"kind", e.kind},
-                        {"text", e.text}, {"class", e.cls},          {"detail", e.detail},
-                        {"job", nullptr}, {"recovered", e.recovered}};
+    json_util::ObjectBuilder j;
+    j.add("id", e.id)
+        .add("time", e.time)
+        .add("kind", e.kind)
+        .add("text", e.text)
+        .add("class", e.cls)
+        .add("detail", e.detail)
+        .add("recovered", e.recovered);
     if (!e.job_id.empty() || !e.filename.empty()) {
-        j["job"] = {{"job_id", e.job_id}, {"filename", e.filename}};
+        json_util::ObjectBuilder job;
+        job.add("job_id", e.job_id).add("filename", e.filename);
+        j.add("job", job.build());
+    } else {
+        j.add("job", nullptr);
+    }
+    if (!e.exception_json.empty()) {
+        j.add("exception", nlohmann::json::parse(e.exception_json, nullptr, false));
     }
     if (e.count > 1) {
-        j["count"] = e.count;
-        j["last_time"] = latest_occurrence(e);
+        j.add("count", e.count).add("last_time", latest_occurrence(e));
     }
-    return j;
+    return j.build();
 }
 
 std::vector<JournalEntry> parse_journal_result(const nlohmann::json& result) {
@@ -261,11 +231,11 @@ std::vector<JournalEntry> parse_journal_result(const nlohmann::json& result) {
     if (entries == nullptr || !entries->is_array()) {
         return out;
     }
-    for (const auto& item : *entries) {
+    json_util::for_each_element(*entries, [&](const nlohmann::json& item) {
         if (auto e = journal_entry_from_json(item)) {
             out.push_back(std::move(*e));
         }
-    }
+    });
     return out;
 }
 
@@ -275,18 +245,19 @@ nlohmann::json build_event_journal_section(JournalSource source,
     for (const auto& e : entries) {
         list.push_back(journal_entry_to_json(e));
     }
-    return {{"source", source == JournalSource::Plugin   ? "plugin"
+    json_util::ObjectBuilder section;
+    section
+        .add("source", source == JournalSource::Plugin   ? "plugin"
                        : source == JournalSource::Screen ? "screen"
-                                                         : "none"},
-            {"entries", std::move(list)}};
+                                                         : "none")
+        .add("entries", std::move(list));
+    return section.build();
 }
 
-// ---------------------------------------------------------------------------
 // Backfill
-// ---------------------------------------------------------------------------
 
 std::vector<JournalEntry> backfill_from_gcode_store(const std::vector<GcodeStoreEntry>& store,
-                                                    double since) {
+                                                    double since, const PrinterDiscovery* hw) {
     std::vector<JournalEntry> out;
     for (const auto& item : store) {
         if (item.type != "response" || item.time <= since || item.message.rfind("!!", 0) != 0) {
@@ -296,7 +267,7 @@ std::vector<JournalEntry> backfill_from_gcode_store(const std::vector<GcodeStore
         e.time = item.time;
         e.kind = journal_kind::kGcodeError;
         e.text = journal_error_text(item.message);
-        e.cls = classify_journal_error(item.message);
+        e.cls = classify_journal_error(item.message, hw);
         out.push_back(std::move(e));
     }
     return out;
@@ -309,11 +280,11 @@ std::vector<JournalEntry> backfill_from_history(const nlohmann::json& result, do
     if (jobs == nullptr || !jobs->is_array()) {
         return out;
     }
-    for (const auto& job : *jobs) {
+    for_each_element(*jobs, [&](const nlohmann::json& job) {
         const std::string status = safe_string(job, "status");
         const double end_time = safe_double(job, "end_time");
         if (status.empty() || status == "in_progress" || end_time <= since) {
-            continue;
+            return;
         }
         JournalEntry e;
         e.time = end_time;
@@ -324,13 +295,14 @@ std::vector<JournalEntry> backfill_from_history(const nlohmann::json& result, do
         }
         e.filename = safe_string(job, "filename");
         out.push_back(std::move(e));
-    }
+    });
     std::sort(out.begin(), out.end(),
               [](const JournalEntry& a, const JournalEntry& b) { return a.time < b.time; });
     return out;
 }
 
-std::vector<JournalEntry> backfill_from_klippy_log(const std::string& log, double since) {
+std::vector<JournalEntry> backfill_from_klippy_log(const std::string& log, double since,
+                                                   const PrinterDiscovery* hw) {
     static constexpr const char* kStart = "Start printer at ";
     static constexpr const char* kStats = "Stats ";
     static constexpr const char* kShutdown = "Transition to shutdown state: ";
@@ -374,7 +346,7 @@ std::vector<JournalEntry> backfill_from_klippy_log(const std::string& log, doubl
             e.kind =
                 is_mcu_disconnect(message) ? journal_kind::kMcuDisconnect : journal_kind::kShutdown;
             e.text = message;
-            e.cls = classify_journal_error(message);
+            e.cls = classify_journal_error(message, hw);
             out.push_back(std::move(e));
         }
     }
@@ -391,9 +363,7 @@ bool backfill_needs_klippy_log(bool klippy_shutdown_now,
     });
 }
 
-// ---------------------------------------------------------------------------
 // LocalEventJournal
-// ---------------------------------------------------------------------------
 
 LocalEventJournal& LocalEventJournal::instance() {
     static LocalEventJournal journal;
@@ -483,7 +453,9 @@ nlohmann::json LocalEventJournal::to_json() const {
     for (const auto& e : entries_) {
         list.push_back(journal_entry_to_json(e));
     }
-    return {{"entries", std::move(list)}};
+    json_util::ObjectBuilder out;
+    out.add("entries", std::move(list));
+    return out.build();
 }
 
 bool LocalEventJournal::load_json(const nlohmann::json& j, double now) {
@@ -493,11 +465,11 @@ bool LocalEventJournal::load_json(const nlohmann::json& j, double now) {
     }
     std::lock_guard<std::mutex> lock(mutex_);
     entries_.clear();
-    for (const auto& item : *list) {
+    json_util::for_each_element(*list, [&](const nlohmann::json& item) {
         if (auto e = journal_entry_from_json(item)) {
             insert_sorted_locked(std::move(*e));
         }
-    }
+    });
     prune_locked(now);
     ++version_;
     return true;
@@ -531,18 +503,19 @@ void LocalEventJournal::clear() {
     ++version_;
 }
 
-// ---------------------------------------------------------------------------
 // Presentation
-// ---------------------------------------------------------------------------
 
 JournalRow describe_journal_entry(const JournalEntry& e) {
     using namespace journal_kind;
     JournalRow row;
     const std::string& k = e.kind;
+    // A firmware that wraps what it reports in a JSON envelope: the row reads
+    // the message, where the entry keeps what the printer said.
+    const std::string text = helix::decode_firmware_error_text(e.text);
     if (k == kShutdown) {
-        row = {JournalSeverity::Error, TR_NOOP("Klipper shut down"), e.text};
+        row = {JournalSeverity::Error, TR_NOOP("Klipper shut down"), text};
     } else if (k == kMcuDisconnect) {
-        row = {JournalSeverity::Error, TR_NOOP("MCU disconnected"), e.text};
+        row = {JournalSeverity::Error, TR_NOOP("MCU disconnected"), text};
     } else if (k == kDisconnect) {
         row = {JournalSeverity::Warning, TR_NOOP("Klipper disconnected"), {}};
     } else if (k == kReady) {
@@ -550,7 +523,7 @@ JournalRow describe_journal_entry(const JournalEntry& e) {
     } else if (k == kFirmwareRestart) {
         row = {JournalSeverity::Info, TR_NOOP("Firmware restart"), {}};
     } else if (k == kGcodeError) {
-        row = {JournalSeverity::Error, TR_NOOP("Printer error"), e.text};
+        row = {JournalSeverity::Error, TR_NOOP("Printer error"), text};
     } else if (k == kRunout) {
         row = {JournalSeverity::Warning, TR_NOOP("Filament runout"), e.detail};
     } else if (k == kPause) {
@@ -561,6 +534,16 @@ JournalRow describe_journal_entry(const JournalEntry& e) {
             row.message_tag = TR_NOOP("After an error");
         } else if (e.detail == "command") {
             row.message_tag = TR_NOOP("Paused by a command");
+        }
+        // The firmware's own cause, in the print status's wording, outranks
+        // the plugin's guess; a descriptor with no words leaves the guess.
+        if (!e.exception_json.empty()) {
+            const auto descriptor = nlohmann::json::parse(e.exception_json, nullptr, false);
+            if (std::string reason = helix::pause_descriptor::reason_of(descriptor);
+                !reason.empty()) {
+                row.message = std::move(reason);
+                row.message_tag = nullptr;
+            }
         }
     } else if (k == kJobEnd) {
         if (e.detail == "completed") {
@@ -578,7 +561,7 @@ JournalRow describe_journal_entry(const JournalEntry& e) {
             }
         }
     } else {
-        row = {JournalSeverity::Info, TR_NOOP("Printer event"), e.text};
+        row = {JournalSeverity::Info, TR_NOOP("Printer event"), text};
     }
     row.repeat_count = std::max(1, e.count);
     return row;

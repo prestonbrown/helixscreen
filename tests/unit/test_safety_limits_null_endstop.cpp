@@ -3,7 +3,7 @@
 
 /**
  * @file test_safety_limits_null_endstop.cpp
- * @brief Regression tests for update_safety_limits_from_printer() null handling
+ * @brief update_safety_limits_from_printer(): null handling, and the build volume it sets
  *
  * Klipper emits `position_endstop: null` in configfile.settings for any printer
  * configured with `endstop_pin: probe:z_virtual_endstop` — i.e. most
@@ -31,6 +31,8 @@
 #include "../../lvgl/lvgl.h"
 #include "../lvgl_test_fixture.h"
 #include "../ui_test_utils.h"
+#include "printer_discovery.h"
+#include "printer_profile_state.h"
 
 #include <atomic>
 #include <chrono>
@@ -68,7 +70,7 @@ class SafetyLimitsFixture : public LVGLTestFixture {
         api_.reset();
 
         // update_safety_limits_from_printer() lands its results through
-        // ui_queue_update(); those callbacks capture state_'s subjects, which
+        // queue_update(); those callbacks capture state_'s subjects, which
         // die the moment this body returns.
         helix::ui::UpdateQueue::instance().drain();
         state_.deinit_subjects();
@@ -99,10 +101,23 @@ TEST_CASE_METHOD(SafetyLimitsFixture, "numeric position_endstop parses the tempe
     // loop, so this passes even with a null-endstop bug. It exists to prove the assertion
     // below is measuring the null case specifically and not a broken harness.
     mock_client_.set_stepper_z_endstop_null(false);
+    // A probe printer whose discovery saw no Z switch: the probe is the reference
+    // until this read finds a numeric position_endstop.
+    helix::PrinterDiscovery hw;
+    hw.parse_objects(nlohmann::json::array({"gcode_move", "toolhead", "probe"}));
+    hw.parse_config_keys(nlohmann::json{{"printer", {{"kinematics", "corexy"}}}});
+    state_.set_hardware(hw);
+    state_.set_printer_type_sync("Unknown Printer");
+    REQUIRE(state_.profile_state().z_offset_calibration_strategy() ==
+            ZOffsetCalibrationStrategy::PROBE_CALIBRATE);
     REQUIRE(run_update());
+    helix::ui::UpdateQueue::instance().drain();
 
     CHECK(api_->get_safety_limits().max_temperature_celsius ==
           Catch::Approx(kProbeExtruderMaxTemp));
+    // The Z switch saves the offset, not the probe.
+    CHECK(state_.profile_state().z_offset_calibration_strategy() ==
+          ZOffsetCalibrationStrategy::ENDSTOP);
 }
 
 TEST_CASE_METHOD(SafetyLimitsFixture,
@@ -119,12 +134,24 @@ TEST_CASE_METHOD(SafetyLimitsFixture,
           Catch::Approx(kProbeExtruderMaxTemp));
 }
 
-TEST_CASE_METHOD(SafetyLimitsFixture, "null position_endstop still reports success",
-                 "[safety_limits]") {
-    // Documents the trap that made the original bug invisible: the catch calls
-    // on_success() too, so a firing success callback never proved the parse
-    // completed. Kept so nobody mistakes success for correctness again — this
-    // one passes with or without the null-endstop handling, by design.
-    mock_client_.set_stepper_z_endstop_null(true);
-    CHECK(run_update());
+// The ESP32 firmware's discovery reads no configfile, so this read is where its build
+// volume comes from. It lands in PrinterState's discovery and keeps what discovery
+// derived beyond the travel.
+TEST_CASE_METHOD(SafetyLimitsFixture,
+                 "the configfile's stepper travel becomes the discovery's build volume",
+                 "[safety_limits][discovery_owner]") {
+    BuildVolume declared{};
+    declared.plate_x_max = 123.0f;
+    helix::PrinterDiscovery hw;
+    hw.set_build_volume(declared);
+    state_.set_hardware(hw);
+
+    REQUIRE(run_update());
+    helix::ui::UpdateQueue::instance().drain();
+
+    const BuildVolume& vol = state_.get_discovery().build_volume();
+    CHECK(vol.x_max > 0.0f);
+    CHECK(vol.y_max > 0.0f);
+    CHECK(vol.z_max > 0.0f);
+    CHECK(vol.plate_x_max == Catch::Approx(123.0f));
 }

@@ -7,6 +7,7 @@
 // theme_manager.h. Nothing here is public API: callers outside those files go
 // through include/theme_manager.h.
 
+#include "active_theme.h"
 #include "core/subject.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "lvgl/lvgl.h"
@@ -16,7 +17,7 @@
 #include <cstdint>
 #include <string>
 
-namespace helix::theme_detail {
+namespace helix::theme::detail {
 
 /// Canonical ui_xml directory for token discovery, resolved once through the
 /// asset-root seam. On CWD-less targets (ESP-IDF VFS) this is an absolute path
@@ -37,6 +38,10 @@ inline constexpr const char* kSizeSuffixes[] = {"_micro", "_tiny",   "_small",  
                                                 "_large", "_xlarge", "_xxlarge"};
 inline constexpr int kSizeSuffixCount = sizeof(kSizeSuffixes) / sizeof(kSizeSuffixes[0]);
 
+/// Drop the live recolor's memo of the faces the muted text tokens name, so the
+/// next recolor reads them again; called whenever those tokens are re-pointed.
+void invalidate_muted_text_fonts();
+
 /// Tier number of a size suffix, or -1 when `suffix` is not on the ladder.
 int tier_for_suffix(const char* suffix);
 
@@ -45,19 +50,41 @@ int tier_for_suffix(const char* suffix);
 /// A name that is only the suffix does not count.
 bool has_dynamic_suffix(const std::string& name);
 
-/// Apply the high-DPI UI scale to one authored px token. Opacities (`*_opacity`)
-/// and anything that is not a bare positive integer pass through unchanged.
+/// The face a font token holding @p face resolves to under the UI scale: the
+/// tier's face stepped up by DisplayMetrics::scaled_font_name() when that face is
+/// linked, else @p face itself. Every path that turns a tier's font name into a
+/// font goes through here, so none is left at the authored size.
+std::string scaled_linked_face(lv_xml_component_scope_t* scope, const char* face);
+
+/// @p display, or the default LVGL display when @p display is null; nullptr when
+/// neither exists. The one place the "null means default" rule for display
+/// arguments is written.
+lv_display_t* display_or_default(lv_display_t* display);
+
+/// Emit the trace line that reports a registration pass: the kind of token
+/// registered ("fonts", "spacing"), the tier label picked, the cramped-axis
+/// dimension that picked it and how many tokens were auto-registered.
+void trace_tier_registration(const char* kind, const char* tier_label, int32_t cramped_px,
+                             int registered);
+
+/// Apply the high-DPI UI scale to one authored px token. Opacities (`*_opacity`,
+/// `*_opa`), zero and anything that is not a bare integer pass through unchanged.
 /// Shared by the responsive resolver and the static-constant registration so a
 /// fixed-size box and the scaled glyph inside it cannot disagree.
 std::string scale_px_token(const std::string& name, const std::string& value, double scale);
 
-/// Core theme state: which display, which mode, which theme, and what the
-/// repeat guard in theme_manager_init() last built. Main-thread only.
+/// Core theme state: which display, which mode, and what the repeat guard in
+/// theme_manager_init() last built; the applied theme is helix::active_theme().
+/// Main-thread only.
 struct ThemeRuntime {
     lv_theme_t* current_theme = nullptr;
     bool dark = true;
     lv_display_t* display = nullptr;
-    helix::ThemeData active_theme;
+    /// The theme on screen came from theme_manager_preview() and is not yet applied.
+    bool previewing = false;
+    /// Applies and previews that reached the screen. The change notification
+    /// also fires when a preview ends, so it cannot count applies.
+    int apply_count = 0;
 
     // Repeat-guard state for theme_manager_init(): the display pointer, its
     // resolution and the mode of the last FULL rebuild, plus a count of
@@ -136,9 +163,9 @@ struct ThemeSubjects {
     static constexpr size_t kSwatchCount = 16;
     static constexpr size_t kSwatchBufSize = 32;
 
-    /// Monotonic generation counter; observers re-read colours when it moves.
+    /// The theme generation, moved by every theme change; observers re-read
+    /// colours when it moves.
     helix::Subject changed{};
-    int32_t generation = 0;
 
     /// Cramped-axis tier (0=MICRO..6=XXLARGE) for reactive responsive visibility.
     helix::Subject breakpoint{};
@@ -169,4 +196,4 @@ struct ThemeSubjects {
 
 ThemeSubjects& subjects();
 
-} // namespace helix::theme_detail
+} // namespace helix::theme::detail

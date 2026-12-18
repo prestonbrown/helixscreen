@@ -13,15 +13,12 @@ class LedControlsWidget : public TiledPanelWidget {
     // The widget only opens the LED overlay, which reaches LedController and
     // NavigationManager through their own singletons — it needs no printer state
     // or API handle of its own.
-    LedControlsWidget()
-        : TiledPanelWidget("led_controls", TileSizing::Content{"", "", "LEDs", false}) {}
+    explicit LedControlsWidget(const std::string& instance_id)
+        : TiledPanelWidget(instance_id, TileSizing::Content{"", "", "LEDs", false}) {}
     ~LedControlsWidget() override;
 
     void attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) override;
     void detach() override;
-    const char* id() const override {
-        return "led_controls";
-    }
 
     static void on_led_controls_clicked(lv_event_t* e);
 

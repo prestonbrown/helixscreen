@@ -4,10 +4,14 @@
 #include "ui_print_tune_overlay.h"
 
 #include "ui_callback_helpers.h"
+
+#include "printer_discovery.h"
+#include "printer_motion_state.h"
+#include "printer_profile_state.h"
+#include "printer_temperature_state.h"
 #if !defined(HELIX_PLATFORM_ESP32)
 #include "ui_overlay_pa_tuning.h"
 #endif
-#include "ui_z_offset_indicator.h"
 
 #include "core/observer_factory.h"
 #include "display_numbering.h"
@@ -32,9 +36,7 @@
 
 using namespace helix;
 
-// ============================================================================
 // CONSTRUCTOR / DESTRUCTOR
-// ============================================================================
 
 PrintTuneOverlay::~PrintTuneOverlay() {
     // Clean up observers before subjects
@@ -58,15 +60,17 @@ void PrintTuneOverlay::release_observers() {
     extruder_vel_observer_.reset();
     units_observer_.reset();
     pa_observer_.reset();
+    pending_z_observer_.reset();
+    per_head_z_observer_.reset();
 }
 
 void PrintTuneOverlay::on_ui_destroyed() {
-    release_observers();
+    // The overlay's tree is gone; an inline section may still show the readouts.
+    overlay_active_ = false;
+    update_observers();
 }
 
-// ============================================================================
 // SHOW / CREATE
-// ============================================================================
 
 void PrintTuneOverlay::show(lv_obj_t* parent_screen, IMoonrakerAPI* api,
                             PrinterState& printer_state) {
@@ -83,9 +87,7 @@ lv_obj_t* PrintTuneOverlay::create(lv_obj_t* parent) {
     return overlay_root_;
 }
 
-// ============================================================================
 // INITIALIZATION
-// ============================================================================
 
 void PrintTuneOverlay::init_subjects() {
     UI_MANAGED_SUBJECT_STRING(tune_speed_subject_, tune_speed_buf_, "100%", "tune_speed_display",
@@ -105,22 +107,18 @@ void PrintTuneOverlay::init_subjects() {
     UI_MANAGED_SUBJECT_STRING(tune_pa_subject_, tune_pa_buf_, "--", "tune_pa_display", subjects_);
     UI_MANAGED_SUBJECT_INT(tune_pa_session_subject_, 0, "tune_pa_session_active", subjects_);
 
-    // Z-offset direction button icons (kinematic-aware, like motion panel)
-    UI_MANAGED_SUBJECT_STRING(z_closer_icon_subject_, z_closer_icon_buf_, "arrow_down",
-                              "tune_z_closer_icon", subjects_);
-    UI_MANAGED_SUBJECT_STRING(z_farther_icon_subject_, z_farther_icon_buf_, "arrow_up",
-                              "tune_z_farther_icon", subjects_);
-
     // Which z-step amount is selected. Seeded from the last-persisted choice
     // rather than a hardcoded default so the panel reopens on the step the
     // user left it on.
     selected_z_step_idx_ = helix::zoffset::persisted_step_index();
     UI_MANAGED_SUBJECT_INT(z_step_selected_subject_, selected_z_step_idx_, "z_step_selected_idx",
                            subjects_);
+    UI_MANAGED_SUBJECT_INT(z_step_microns_subject_,
+                           helix::zoffset::step_microns(selected_z_step_idx_),
+                           "tune_z_step_microns", subjects_);
 
     // Which z-offset the direction buttons drive. Always starts machine-wide:
-    // that is the only target every printer has, and it is what the panel meant
-    // before a tool changer was in the picture.
+    // that is the only target every printer has.
     UI_MANAGED_SUBJECT_INT(z_tune_target_subject_, 0, "z_tune_target", subjects_);
     UI_MANAGED_SUBJECT_STRING(tune_z_other_subject_, tune_z_other_buf_, "", "tune_z_other_display",
                               subjects_);
@@ -177,12 +175,12 @@ void PrintTuneOverlay::register_callbacks() {
     });
 }
 
-// ============================================================================
 // LIFECYCLE HOOKS
-// ============================================================================
 
 void PrintTuneOverlay::on_activate() {
     OverlayBase::on_activate();
+    overlay_active_ = true;
+    update_observers();
     sync_to_state();
 #if !defined(HELIX_PLATFORM_ESP32)
     lv_subject_set_int(&tune_pa_session_subject_,
@@ -192,13 +190,56 @@ void PrintTuneOverlay::on_activate() {
 }
 
 void PrintTuneOverlay::on_deactivating(DeactivateReason) {
+    overlay_active_ = false;
+    update_observers();
     spdlog::debug("[PrintTuneOverlay] Deactivated");
 }
 
 void PrintTuneOverlay::setup_panel() {
-    // Update Z-offset icons based on printer kinematics
-    update_z_offset_icons(overlay_root_);
+    spdlog::debug("[PrintTuneOverlay] Panel setup complete");
+}
 
+void PrintTuneOverlay::prepare_inline(helix::IMoonrakerAPI* api, helix::PrinterState& printer_state,
+                                      lv_obj_t* parent_screen) {
+    api_ = api;
+    printer_state_ = &printer_state;
+    if (parent_screen) {
+        parent_screen_ = parent_screen;
+    }
+    if (!subjects_initialized_) {
+        init_subjects();
+        subjects_initialized_ = true;
+    }
+    register_callbacks();
+}
+
+void PrintTuneOverlay::activate_inline(lv_obj_t* section) {
+    if (!subjects_initialized_) {
+        return; // prepare_inline() never ran: nothing binds the section
+    }
+    inline_root_ = section;
+    update_observers();
+    sync_to_state();
+#if !defined(HELIX_PLATFORM_ESP32)
+    lv_subject_set_int(&tune_pa_session_subject_,
+                       helix::ui::get_global_pa_tuning_overlay().session_active() ? 1 : 0);
+#endif
+}
+
+void PrintTuneOverlay::deactivate_inline() {
+    inline_root_.reset();
+    update_observers();
+}
+
+void PrintTuneOverlay::update_observers() {
+    if (overlay_active_ || inline_root_.get()) {
+        install_observers();
+    } else {
+        release_observers();
+    }
+}
+
+void PrintTuneOverlay::install_observers() {
     // Observe speed-related subjects for the live speed/flow readouts
     if (printer_state_) {
         speed_observer_ = helix::ui::observe<int>(
@@ -216,6 +257,16 @@ void PrintTuneOverlay::setup_panel() {
         extruder_vel_observer_ = helix::ui::observe<int>(
             printer_state_->motion_state().get_live_extruder_velocity_subject(), this,
             [](PrintTuneOverlay* self, int /*value*/) { self->update_display(); },
+            printer_state_->get_subjects_lifetime());
+        // The babystep total moves without the live offset at a print start
+        // and after a save, and the readout leads with it on some printers.
+        pending_z_observer_ = helix::ui::observe<int>(
+            printer_state_->motion_state().get_pending_z_offset_delta_subject(), this,
+            [](PrintTuneOverlay* self, int /*value*/) { self->update_tool_z_displays(); },
+            printer_state_->get_subjects_lifetime());
+        per_head_z_observer_ = helix::ui::observe<int>(
+            printer_state_->profile_state().get_z_offset_reapplied_per_head_subject(), this,
+            [](PrintTuneOverlay* self, int /*value*/) { self->update_tool_z_displays(); },
             printer_state_->get_subjects_lifetime());
         pa_observer_ = helix::ui::observe<int>(
             printer_state_->temperature_state().get_active_extruder_pressure_advance_subject(),
@@ -247,8 +298,6 @@ void PrintTuneOverlay::setup_panel() {
             [](PrintTuneOverlay* self, int /*value*/) { self->update_tool_z_displays(); },
             ts_lifetime);
     }
-
-    spdlog::debug("[PrintTuneOverlay] Panel setup complete");
 }
 
 void PrintTuneOverlay::sync_to_state() {
@@ -256,11 +305,9 @@ void PrintTuneOverlay::sync_to_state() {
         return;
     }
 
-    // Get current values from PrinterState
     int speed = lv_subject_get_int(printer_state_->motion_state().get_speed_factor_subject());
     int flow = lv_subject_get_int(printer_state_->motion_state().get_flow_factor_subject());
 
-    // Update our cached values and displays
     speed_percent_ = speed;
     flow_percent_ = flow;
     update_display();
@@ -273,47 +320,12 @@ void PrintTuneOverlay::sync_to_state() {
     // Opening the overlay starts a new tuning session; travel is bounded from here.
     session_base_z_offset_ = current_z_offset_;
 
-    lv_subject_set_int(&tune_z_offset_microns_subject_, z_offset_microns);
-
     update_pa_display();
 
     spdlog::debug("[PrintTuneOverlay] Synced to state: speed={}%, flow={}%", speed, flow);
 }
 
-// ============================================================================
-// ICON UPDATES
-// ============================================================================
-
-void PrintTuneOverlay::update_z_offset_icons(lv_obj_t* /*panel*/) {
-    if (!printer_state_) {
-        spdlog::warn("[PrintTuneOverlay] Cannot update icons - no printer_state_");
-        return;
-    }
-
-    // Get kinematics type from PrinterState
-    // 0 = unknown, 1 = bed moves Z (CoreXY), 2 = head moves Z (Cartesian/Delta)
-    int kin =
-        lv_subject_get_int(printer_state_->capabilities_state().subject(Capability::BedMoves));
-    bool bed_moves_z = (kin == 1);
-
-    // Set icon names via string subjects (bind_icon in XML)
-    // Closer = more squish. On bed-moves-Z (CoreXY): bed rises (expand_up).
-    // On head-moves-Z (Cartesian): head descends (arrow_down).
-    const char* closer_icon = bed_moves_z ? "arrow_expand_up" : "arrow_down";
-    const char* farther_icon = bed_moves_z ? "arrow_expand_down" : "arrow_up";
-
-    std::strncpy(z_closer_icon_buf_, closer_icon, sizeof(z_closer_icon_buf_) - 1);
-    lv_subject_set_string(&z_closer_icon_subject_, z_closer_icon_buf_);
-    std::strncpy(z_farther_icon_buf_, farther_icon, sizeof(z_farther_icon_buf_) - 1);
-    lv_subject_set_string(&z_farther_icon_subject_, z_farther_icon_buf_);
-
-    spdlog::debug("[PrintTuneOverlay] Z-offset icons: closer={}, farther={}", closer_icon,
-                  farther_icon);
-}
-
-// ============================================================================
 // DISPLAY UPDATES
-// ============================================================================
 
 void PrintTuneOverlay::update_display() {
     if (!subjects_initialized_) {
@@ -399,18 +411,24 @@ void PrintTuneOverlay::update_z_offset_display(int microns) {
                   current_z_offset_);
 }
 
-// ============================================================================
 // EVENT HANDLERS
-// ============================================================================
 
 void PrintTuneOverlay::handle_speed_adjust(int delta) {
-    speed_percent_ = helix::tune::clamp_speed_percent(speed_percent_ + delta);
+    const int next = helix::tune::step_speed_percent(speed_percent_, delta);
+    if (next == speed_percent_) {
+        return;
+    }
+    speed_percent_ = next;
     update_display();
     helix::tune::set_speed_percent(api_, speed_percent_);
 }
 
 void PrintTuneOverlay::handle_flow_adjust(int delta) {
-    flow_percent_ = helix::tune::clamp_flow_percent(flow_percent_ + delta);
+    const int next = helix::tune::step_flow_percent(flow_percent_, delta);
+    if (next == flow_percent_) {
+        return;
+    }
+    flow_percent_ = next;
     update_display();
     helix::tune::set_flow_percent(api_, flow_percent_);
 }
@@ -448,6 +466,12 @@ void PrintTuneOverlay::handle_pa_adjust(int steps) {
                                       *current + steps * helix::tune::kPaTuneStep);
 }
 
+void PrintTuneOverlay::set_pa_session_active(bool active) {
+    if (subjects_initialized_) {
+        lv_subject_set_int(&tune_pa_session_subject_, active ? 1 : 0);
+    }
+}
+
 void PrintTuneOverlay::handle_open_pa_tuner() {
 #if !defined(HELIX_PLATFORM_ESP32)
     auto& tuner = helix::ui::get_global_pa_tuning_overlay();
@@ -474,13 +498,6 @@ void PrintTuneOverlay::handle_z_offset_changed(double delta) {
     }
     current_z_offset_ = r.new_offset_mm;
     update_tool_z_displays();
-
-    lv_subject_set_int(&tune_z_offset_microns_subject_,
-                       static_cast<int>(std::lround(current_z_offset_ * 1000.0)));
-    if (lv_obj_t* indicator =
-            helix::ui::find_required(overlay_root_, "z_offset_indicator", get_name())) {
-        ui_z_offset_indicator_flash_direction(indicator, r.applied_delta_mm > 0 ? 1 : -1);
-    }
 }
 
 void PrintTuneOverlay::handle_z_step_select(int idx) {
@@ -491,6 +508,7 @@ void PrintTuneOverlay::handle_z_step_select(int idx) {
     selected_z_step_idx_ = idx;
     helix::zoffset::set_persisted_step_index(idx);
     lv_subject_set_int(&z_step_selected_subject_, idx);
+    lv_subject_set_int(&z_step_microns_subject_, helix::zoffset::step_microns(idx));
 
     spdlog::debug("[PrintTuneOverlay] Z-offset step selected: {}mm",
                   helix::zoffset::kZStepAmountsMm[idx]);
@@ -518,25 +536,34 @@ void PrintTuneOverlay::update_tool_z_displays() {
     const int tool_index = lv_subject_get_int(ts.get_active_tool_subject());
     const bool per_tool =
         lv_subject_get_int(ts.get_per_tool_axis_supported_subject(helix::Axis::Z)) == 1;
-    const bool tool_known = ts.tool_offset_known(tool_index, helix::Axis::Z);
+    const int offset_tool = ts.offset_tool_for(tool_index);
+    const bool tool_known = ts.tool_offset_known(offset_tool, helix::Axis::Z);
 
-    // A per-tool Z offset belongs to a physical toolhead, so the label is the
-    // tool's physical position, not its gcode identity.
-    const auto* active_tool_info = ts.active_tool();
-    const std::string tool_display_label =
-        active_tool_info ? active_tool_info->display_label
-                         : helix::ui::lane_label(helix::ui::active_tool_noun(), tool_index);
+    // A per-tool Z offset belongs to a physical toolhead, so the label names
+    // the head.
+    const std::string tool_display_label = helix::ui::active_head_name_label_for_tool(tool_index);
     std::snprintf(tune_z_tool_label_buf_, sizeof(tune_z_tool_label_buf_), "%s",
                   tool_display_label.c_str());
     lv_subject_set_string(&tune_z_tool_label_subject_, tune_z_tool_label_buf_);
 
+    const int live_microns = static_cast<int>(std::lround(current_z_offset_ * 1000.0));
+    const int headline_microns = helix::zoffset::headline_offset_microns(live_microns);
+    lv_subject_set_int(&tune_z_offset_microns_subject_, headline_microns);
+
     char global_mm[16];
-    helix::format::format_distance_mm(current_z_offset_, 3, global_mm, sizeof(global_mm));
+    if (helix::zoffset::headline_is_babystep()) {
+        // Signed, so a raise reads as "+": the mounted head's own calibrated
+        // offset is not part of this number.
+        std::snprintf(global_mm, sizeof(global_mm), headline_microns == 0 ? "%.3f mm" : "%+.3f mm",
+                      headline_microns / 1000.0);
+    } else {
+        helix::format::format_distance_mm(current_z_offset_, 3, global_mm, sizeof(global_mm));
+    }
 
     char tool_mm[16] = {};
     if (tool_known) {
-        helix::format::format_distance_mm(ts.tool_offset_mm(tool_index, helix::Axis::Z), 3, tool_mm,
-                                          sizeof(tool_mm));
+        helix::format::format_distance_mm(ts.tool_offset_mm(offset_tool, helix::Axis::Z), 3,
+                                          tool_mm, sizeof(tool_mm));
     }
 
     // The HEADING carries whichever target the buttons drive. Showing the
@@ -594,9 +621,4 @@ void PrintTuneOverlay::handle_tool_z_offset_changed(double delta) {
         return;
     }
     update_tool_z_displays();
-
-    if (lv_obj_t* indicator =
-            helix::ui::find_required(overlay_root_, "z_offset_indicator", get_name())) {
-        ui_z_offset_indicator_flash_direction(indicator, delta > 0 ? 1 : -1);
-    }
 }

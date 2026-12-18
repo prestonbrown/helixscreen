@@ -4,11 +4,11 @@
 # Pre-push: the full, ungated quality sweep - run against THE COMMITS BEING
 # PUSHED, not against whatever happens to be sitting in the working tree.
 #
-# pre-commit runs --staged-only, which skips any gate that inspects nothing you
-# staged (see qc_trigger_re in scripts/quality-checks.sh). That keeps a one-file
-# commit near a second, but it means a commit can pass locally while a repo-wide
-# invariant it never ran is broken. This hook is where that gets caught, before
-# anything leaves the machine.
+# pre-commit runs --staged-only: the per-file gates (QC_PER_FILE in
+# scripts/quality-checks.sh), each on what is staged. The whole-tree gates
+# (QC_WHOLE_TREE) never run at a commit, so a commit can pass locally while a
+# repo-wide invariant is broken. A push to main, release/* or a tag is where that
+# gets caught, before anything leaves the machine.
 #
 # Why it does not just sweep the working tree: quality-checks.sh reads file
 # CONTENT off disk (CI mode walks src/ and include/ with find). A dirty tree
@@ -40,18 +40,24 @@
 # another clone on this host, or from a gate host named in HELIX_LAND_GATE_HOSTS
 # (build-hosts.env), asked over ssh when nothing here matches. A stamp names a
 # commit, not a tree, so it counts the same from a dirty tree, whose push is
-# swept in a throwaway checkout of that commit. The ESP32 syntax check and
-# patch drift still run; the gate has no ESP32 check, and drift describes this
-# tree's lib/, not the commit.
+# swept in a throwaway checkout of that commit. Patch drift still runs: it
+# describes this tree's lib/, not the commit.
 #
-# Doc anchors are not checked here: `make check-doc-anchors` is advisory, takes
-# over a minute, and blocks nothing, so a push would wait on a report it ignores.
+# A gated tip needs nothing from its own checkout, so it runs patch drift
+# alone, in seconds, with no throwaway checkout.
 #
-# A push that only updates work branches runs the commit-level gates and leaves
-# the push-only ones (QC_PUSH_ONLY in scripts/quality-checks.sh) and the clang
-# divergence gate to make land-gate and CI: nothing reaches main without both.
-# A push that touches main, release/* or a tag, or any ref this hook cannot
-# read, runs the full sweep as before.
+# No ESP32 firmware compile runs here or in make land-gate: CI's esp32-build
+# job is the ESP32 check.
+#
+# Doc anchors are not checked here: the commit hook already checks the docs a
+# change touches or cites, and CI sweeps the whole tree.
+#
+# A push that only updates work branches runs no quality sweep. Each commit's hook
+# judged its staged files, and make land-gate and CI run every gate before anything
+# reaches main: nothing reaches main without both. Patch drift still runs, since it
+# describes this tree's lib/ and no gate on another host can see it. A push that
+# touches main, release/* or a tag, or any ref this hook cannot read, runs the full
+# sweep as before.
 #
 # Escape hatches: HELIX_PREPUSH_IN_PLACE=1 forces the old in-place behaviour,
 # HELIX_PREPUSH_FULL=1 sweeps a gated tip anyway, and `git push --no-verify`
@@ -72,7 +78,11 @@ PROTECTED_SHAS=""
 while read -r _local_ref local_sha remote_ref remote_sha; do
     # All zeros is a branch deletion: it publishes no content to gate.
     case "$local_sha" in
-        "" | *[!0]*) TARGET="$local_sha" REMOTE_SHA="$remote_sha" ;;
+        "" | *[!0]*)
+            # An annotated tag pushes its tag object; the stamp names the commit.
+            local_sha=$(git rev-parse --verify -q "${local_sha}^{commit}" || echo "$local_sha")
+            TARGET="$local_sha" REMOTE_SHA="$remote_sha"
+            ;;
         *) continue ;;
     esac
     case "$remote_ref" in
@@ -92,17 +102,20 @@ for protected_sha in $PROTECTED_SHAS; do
     exit 1
 done
 [ -z "${HELIX_PREPUSH_FULL:-}" ] || WORK_BRANCHES_ONLY=""
-# Set both ways, so a value the caller exported never reaches a full sweep.
-SWEEP_ENV="HELIX_QC_SKIP_PUSH_ONLY=0 HELIX_QC_LOG_DIR=$REPO_ROOT/build/qc-logs"
+SWEEP_ENV="HELIX_QC_LOG_DIR=$REPO_ROOT/build/qc-logs"
 SWEEP_NOTE="full quality sweep (pre-commit only checked what you staged)"
-if [ -n "$WORK_BRANCHES_ONLY" ]; then
-    SWEEP_ENV="HELIX_QC_SKIP_PUSH_ONLY=1 HELIX_QC_LOG_DIR=$REPO_ROOT/build/qc-logs"
-    SWEEP_NOTE="work-branch sweep: the commit-level gates; make land-gate and CI run the rest before main (HELIX_PREPUSH_FULL=1 runs everything)"
-fi
 
 # shellcheck source=lib/push-range.sh
 . "$(dirname "$0")/lib/push-range.sh"
 BASE="$(push_base "$REMOTE_SHA" "$TARGET")" || BASE=""
+
+if [ -n "$WORK_BRANCHES_ONLY" ]; then
+    echo "🚦 pre-push: a work-branch push runs no quality sweep here."
+    echo "   The commit hook judged each commit's staged files; make land-gate and CI"
+    echo "   run every gate before anything reaches main (HELIX_PREPUSH_FULL=1 runs everything)."
+    prepush_patch_drift "$REPO_ROOT" "$BASE" "$TARGET" || exit 1
+    exit 0
+fi
 
 # shellcheck source=lib/land-gate-stamp.sh
 . "$(dirname "$0")/lib/land-gate-stamp.sh"
@@ -119,21 +132,9 @@ gate_passed_note() {
     echo "⏭️  pre-push: make land-gate passed ${TARGET:0:9}${GATE_HOST:+ on $GATE_HOST}; skipping the quality sweep it ran (HELIX_PREPUSH_FULL=1 runs it)"
 }
 
-# Code that compiles on the host can still fail on the ESP32 image: int32_t is
-# long on Xtensa and the image builds -fno-exceptions. This syntax-checks the
-# firmware units the pushed commits reach, measured from what the remote has;
-# a new branch measures from its merge-base with origin/main.
-esp32_syntax_check() {
-    local tree="$1"
-    [ -f "$tree/scripts/esp32_syntax_check.py" ] || return 0
-    [ -n "$BASE" ] || return 0
-    echo ""
-    python3 "$tree/scripts/esp32_syntax_check.py" --tree "$tree" --base "$BASE" --head "$TARGET"
-}
-
 TREE_DIFFERS="$(git diff --name-only "$TARGET" -- . | head -1)"
 
-if [ -n "${HELIX_PREPUSH_IN_PLACE:-}" ] || [ -z "$TREE_DIFFERS" ]; then
+if [ -n "${HELIX_PREPUSH_IN_PLACE:-}" ] || [ -z "$TREE_DIFFERS" ] || [ -n "$GATE_PASSED" ]; then
     STATUS=0
     if [ -n "$GATE_PASSED" ]; then
         gate_passed_note
@@ -144,7 +145,6 @@ if [ -n "${HELIX_PREPUSH_IN_PLACE:-}" ] || [ -z "$TREE_DIFFERS" ]; then
         env $SWEEP_ENV HELIX_QC_SKIP_PATCH_DRIFT=1 ./scripts/quality-checks.sh || STATUS=$?
     fi
     prepush_patch_drift "$REPO_ROOT" "$BASE" "$TARGET" || STATUS=1
-    esp32_syntax_check "$REPO_ROOT" || STATUS=1
     exit "$STATUS"
 fi
 
@@ -209,16 +209,10 @@ done
 # never built. Reporting green off an unbuilt tree would be a vacuous pass, so
 # the gate declines - correctly - and the question moves below with patch drift.
 STATUS=0
-if [ -n "$GATE_PASSED" ]; then
-    gate_passed_note
-else
-    echo "🚦 pre-push: $SWEEP_NOTE"
-    ( cd "$ISOLATED/tree" \
-        && env $SWEEP_ENV HELIX_QC_SKIP_PATCH_DRIFT=1 HELIX_QC_SKIP_CLANG_DIVERGENCE=1 \
-           ./scripts/quality-checks.sh ) || STATUS=$?
-fi
-
-esp32_syntax_check "$ISOLATED/tree" || STATUS=1
+echo "🚦 pre-push: $SWEEP_NOTE"
+( cd "$ISOLATED/tree" \
+    && env $SWEEP_ENV HELIX_QC_SKIP_PATCH_DRIFT=1 HELIX_QC_SKIP_CLANG_DIVERGENCE=1 \
+       ./scripts/quality-checks.sh ) || STATUS=$?
 
 if [ "$STATUS" -ne 0 ]; then
     echo ""
@@ -228,7 +222,7 @@ fi
 
 prepush_patch_drift "$REPO_ROOT" "$BASE" "$TARGET" || STATUS=1
 
-if [ -z "$GATE_PASSED" ] && [ -z "$WORK_BRANCHES_ONLY" ] &&
+if [ -z "$WORK_BRANCHES_ONLY" ] &&
     [ -f "$REPO_ROOT/scripts/check_clang_diagnostics.py" ]; then
     echo ""
     echo "🐉 Checking clang/GCC divergence in your working tree (it has the compile database)..."

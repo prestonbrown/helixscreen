@@ -13,12 +13,14 @@
 #include "../../src/ui/panel_widgets/callout_chip.h"
 #include "../../src/ui/panel_widgets/host_health_layout.h"
 #include "../lvgl_ui_test_fixture.h"
+#include "../test_helpers/xml_stand_in_subject.h"
 #include "ams_error.h"
 #include "config.h"
 #include "core/subject.h"
 #include "core/temperature_units.h"
 #include "core/update_queue.h"
 #include "display_settings_manager.h"
+#include "dryer_text.h"
 #include "fit_check.h"
 #include "locale_formats.h"
 #include "preset_materials.h"
@@ -83,9 +85,7 @@ void erase_display_key(const char* key) {
 
 } // namespace
 
-// ============================================================================
 // The conversion and its one rounding rule
-// ============================================================================
 
 TEST_CASE("temperature units: Celsius converts to the display unit", "[temp_units]") {
     CHECK(units::celsius_to_unit(0, kF) == Catch::Approx(32.0));
@@ -142,9 +142,7 @@ TEST_CASE("temperature units: a Celsius axis ticks on round values of the unit s
     CHECK(units::temp_axis_ticks(0, 300, 0, kF).empty());
 }
 
-// ============================================================================
 // Every shared route in °F
-// ============================================================================
 
 TEST_CASE("temperature units: the shared readouts show °F", "[temp_units]") {
     FahrenheitScope f;
@@ -157,8 +155,10 @@ TEST_CASE("temperature units: the shared readouts show °F", "[temp_units]") {
     CHECK(std::string(temperature::format_temperature_range(200, 230, buf, sizeof(buf))) ==
           "392-446°F");
     // The compact rule applies to the shown number: 40°C is 104°F, three digits.
-    CHECK(std::string(temperature::format_temp_number(40.0f, buf, sizeof(buf))) == "104");
-    CHECK(std::string(temperature::format_temperature_f(37.5f, buf, sizeof(buf))) == "99.5°F");
+    CHECK(std::string(helix::temperature_rules::format_temp_number(40.0f, buf, sizeof(buf))) ==
+          "104");
+    CHECK(std::string(helix::temperature_rules::format_temperature_f(37.5f, buf, sizeof(buf))) ==
+          "99.5°F");
     CHECK(temperature::heater_display(2100, 2200).temp == "410 / 428°F");
     CHECK(std::string(temperature::get_extrusion_safety_status(160, 170)) ==
           "Heating (18°F below minimum)");
@@ -181,12 +181,8 @@ TEST_CASE("temperature units: notices and status text name °F", "[temp_units]")
     CHECK(helix::fit_finding_text(over) ==
           "Heats the bed to 248°F, above this printer's 230°F limit.");
 
-    helix::DryerInfo dryer;
-    dryer.active = true;
-    dryer.phase = helix::DryingPhase::Heating;
-    dryer.target_temp_c = 55;
-    dryer.remaining_min = 90;
-    CHECK(helix::ui::drying_status_text(dryer) == "Heating to 131°F: 1:30 left");
+    CHECK(helix::drying_cycle_text(50.0f, 55.0f, 90) == "122/131°F \xC2\xB7 1:30 left");
+    CHECK(helix::drying_preset_label("PLA", 55.0f, 240) == "PLA \xC2\xB7 131°F \xC2\xB7 4h");
 }
 
 TEST_CASE("temperature units: the keypad takes °F and hands back whole Celsius", "[temp_units]") {
@@ -196,11 +192,13 @@ TEST_CASE("temperature units: the keypad takes °F and hands back whole Celsius"
     config.max_value = 287;
     config.unit_label = "°C";
     config.temperature = true;
+    config.default_value = 287; // 548.6°F rounds to 549, past the narrowed range
 
     const ui_keypad_config_t shown = helix::ui::keypad_config_in_unit(config, kF);
     CHECK(shown.initial_value == 410.0f);
     CHECK(shown.min_value == 32.0f);
     CHECK(shown.max_value == 548.0f); // 548.6, narrowed inside the Celsius range
+    CHECK(shown.default_value == 548.0f);
     CHECK(std::string(shown.unit_label) == "°F");
 
     CHECK(helix::ui::keypad_value_to_celsius(410, 0, 287, kF) == 210.0f);
@@ -214,9 +212,7 @@ TEST_CASE("temperature units: the keypad takes °F and hands back whole Celsius"
     CHECK(std::string(plain.unit_label) == "°C");
 }
 
-// ============================================================================
 // Region defaults
-// ============================================================================
 
 TEST_CASE("temperature units: region defaults follow the zone, then the language", "[temp_units]") {
     using helix::region_defaults;
@@ -232,41 +228,44 @@ TEST_CASE("temperature units: region defaults follow the zone, then the language
     CHECK(region_defaults("de", "").date_format == DateFormat::DMY);
     CHECK(helix::default_date_format_for_language("xx") == DateFormat::MDY);
     CHECK(region_defaults("ja", "Asia/Tokyo").date_format == DateFormat::YMD);
+    // British English writes the day first with no zone; a US zone still wins.
+    CHECK(region_defaults("en-GB", "").date_format == DateFormat::DMY);
+    CHECK(region_defaults("en-GB", "").temp_unit == kC);
+    CHECK(region_defaults("en-GB", "America/Chicago").date_format == DateFormat::MDY);
+    // A variant with no row of its own takes its base language's.
+    CHECK(helix::default_date_format_for_language("zh-TW") == DateFormat::YMD);
+    CHECK(helix::default_date_format_for_language("en-US") == DateFormat::MDY);
 }
 
-// ============================================================================
 // The date formatter, for each order
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "temperature units: dates follow the chosen order",
                  "[temp_units][date_format]") {
     auto& display = helix::DisplaySettingsManager::instance();
-    helix::ui::locale_set_language("en");
+    helix::locale::locale_set_language("en");
     const std::tm now_year = date(this_year(), 3, 9);
     const std::tm old_year = date(2024, 3, 9);
 
     display.set_date_format(DateFormat::MDY);
-    CHECK(helix::ui::format_localized_month_day(&now_year) == "Mar 9");
-    CHECK(helix::ui::format_localized_short_date(&old_year) == "Mar 09 '24");
-    CHECK(helix::ui::format_localized_long_date(&now_year).find("March 9, ") == 0);
+    CHECK(helix::locale::format_localized_month_day(&now_year) == "Mar 9");
+    CHECK(helix::locale::format_localized_short_date(&old_year) == "Mar 09 '24");
+    CHECK(helix::locale::format_localized_long_date(&now_year).find("March 9, ") == 0);
 
     display.set_date_format(DateFormat::DMY);
-    CHECK(helix::ui::format_localized_month_day(&now_year) == "9 Mar");
-    CHECK(helix::ui::format_localized_short_date(&old_year) == "09 Mar '24");
-    CHECK(helix::ui::format_localized_long_date(&old_year) == "9 March 2024");
+    CHECK(helix::locale::format_localized_month_day(&now_year) == "9 Mar");
+    CHECK(helix::locale::format_localized_short_date(&old_year) == "09 Mar '24");
+    CHECK(helix::locale::format_localized_long_date(&old_year) == "9 March 2024");
 
     display.set_date_format(DateFormat::YMD);
-    CHECK(helix::ui::format_localized_month_day(&now_year) == "3/9");
-    CHECK(helix::ui::format_localized_short_date(&old_year) == "2024/3/9");
-    CHECK(helix::ui::format_localized_long_date(&old_year) == "2024 March 9");
-    CHECK(helix::ui::format_localized_date(&now_year) == "3/9 (Mon)");
+    CHECK(helix::locale::format_localized_month_day(&now_year) == "3/9");
+    CHECK(helix::locale::format_localized_short_date(&old_year) == "2024/3/9");
+    CHECK(helix::locale::format_localized_long_date(&old_year) == "2024 March 9");
+    CHECK(helix::locale::format_localized_date(&now_year) == "3/9 (Mon)");
 
     erase_display_key("date_format");
 }
 
-// ============================================================================
 // Settings persistence
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "temperature units: both settings persist",
                  "[temp_units][settings]") {
@@ -302,6 +301,26 @@ TEST_CASE_METHOD(LVGLTestFixture, "temperature units: both settings persist",
         helix::SystemSettingsManager::instance().set_language("ja");
         CHECK(display.get_date_format() == DateFormat::YMD);
         CHECK_FALSE(config->exists("/display/date_format"));
+    }
+
+    SECTION("an unsaved clock follows the language") {
+        erase_display_key("time_format");
+        helix::SystemSettingsManager::instance().set_language("en-GB");
+        CHECK(display.get_time_format() == helix::TimeFormat::HOUR_24);
+        CHECK(lv_subject_get_int(display.subject_time_format()) == 1);
+        helix::SystemSettingsManager::instance().set_language("en");
+        CHECK(display.get_time_format() == helix::TimeFormat::HOUR_12);
+        CHECK_FALSE(config->exists("/display/time_format"));
+    }
+
+    SECTION("a saved clock wins over the language's") {
+        display.set_time_format(helix::TimeFormat::HOUR_12);
+        helix::SystemSettingsManager::instance().set_language("en-GB");
+        CHECK(display.get_time_format() == helix::TimeFormat::HOUR_12);
+        display.set_time_format(helix::TimeFormat::HOUR_24);
+        helix::SystemSettingsManager::instance().set_language("en");
+        CHECK(display.get_time_format() == helix::TimeFormat::HOUR_24);
+        erase_display_key("time_format");
     }
 }
 
@@ -419,15 +438,15 @@ TEST_CASE_METHOD(LVGLUITestFixture,
 TEST_CASE_METHOD(LVGLTestFixture,
                  "temperature units: a date formats off the main thread from the saved order alone",
                  "[temp_units][date_format]") {
-    helix::ui::locale_set_language("en");
+    helix::locale::locale_set_language("en");
     const std::tm day = date(2024, 3, 9);
     // Config alone does not change the order: formatting never reads it.
     helix::Config::get_instance()->set<int>("/display/date_format", 2);
-    CHECK(helix::ui::format_localized_short_date(&day) == "Mar 09 '24");
+    CHECK(helix::locale::format_localized_short_date(&day) == "Mar 09 '24");
 
     helix::set_saved_date_format(DateFormat::YMD);
     std::string from_thread;
-    std::thread([&] { from_thread = helix::ui::format_localized_short_date(&day); }).join();
+    std::thread([&] { from_thread = helix::locale::format_localized_short_date(&day); }).join();
     CHECK(from_thread == "2024/3/9");
 
     helix::set_saved_date_format(std::nullopt);
@@ -446,13 +465,8 @@ TEST_CASE_METHOD(LVGLUITestFixture,
                  "temperature units: a reading with a unit of its own is never converted",
                  "[temp_units][temp_display]") {
     FahrenheitScope f;
-    // Registered once for the process: the XML scope keeps the name.
-    static helix::Subject raw;
-    if (!lv_xml_get_subject(nullptr, "test_temp_units_raw")) {
-        raw.init_int(0);
-        lv_xml_register_subject(nullptr, "test_temp_units_raw", &raw);
-    }
-    lv_subject_set_int(&raw, 0);
+    lv_subject_t* raw = helix::test::xml_stand_in("test_temp_units_raw", 0);
+    lv_subject_set_int(raw, 0);
     const char* attrs[] = {"show_target", "true", "bind_raw", "test_temp_units_raw", nullptr};
     auto* td = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "temp_display", attrs));
     REQUIRE(td != nullptr);
@@ -461,11 +475,12 @@ TEST_CASE_METHOD(LVGLUITestFixture,
         return std::string(lv_label_get_text(lv_obj_get_child(td, child)));
     };
     REQUIRE(text(0) == "104");
-    lv_subject_set_int(&raw, 1);
+    lv_subject_set_int(raw, 1);
     CHECK(text(0) == "40.0");
     CHECK(text(2) == "50");
 
     char buf[16];
-    CHECK(std::string(temperature::format_number_compact(40.0, buf, sizeof(buf))) == "40.0");
+    CHECK(std::string(helix::temperature_rules::format_number_compact(40.0, buf, sizeof(buf))) ==
+          "40.0");
     lv_obj_delete(td);
 }

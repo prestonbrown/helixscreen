@@ -183,6 +183,18 @@ void set_test_toast_hook(std::function<void(ToastSeverity, const std::string&, u
 bool fire_last_toast_action();
 
 /**
+ * @brief Press the second button of the most recent toast, as fire_last_toast_action()
+ *        presses its action button. False when that toast had no second button.
+ */
+bool fire_last_toast_second_action();
+
+/**
+ * @brief Press the action button of the @p index-th action toast shown since
+ *        set_test_toast_hook(), oldest first. False when there is none.
+ */
+bool fire_toast_action(size_t index);
+
+/**
  * @brief True when the most recent action toast was dismissed through
  *        ToastManager::hide(action_callback, user_data) with its own pair.
  *
@@ -214,6 +226,13 @@ void init(lv_obj_t* screen);
  * @brief Cleanup UI test system and remove virtual input device
  */
 void cleanup();
+
+/**
+ * @brief The pointer device click_at() and press_at() drive, or nullptr before init().
+ * Other pointer devices may exist (an earlier case's, the app's), so a test that watches
+ * the pointer watches this one.
+ */
+lv_indev_t* pointer_indev();
 
 /**
  * @brief Simulate click/touch on widget at its center

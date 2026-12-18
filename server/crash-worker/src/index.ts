@@ -29,7 +29,8 @@ import {
   addDuplicateComment,
   isKnownRelease,
 } from "./github-app";
-import { resolveBacktrace } from "./symbol-resolver";
+import { appShareOfMemory, isAppOom, oomKill, oomKillSummary, oomPlatform, oomScopeSummary } from "./oom-kill";
+import { resolveBacktrace, symbolMapName } from "./symbol-resolver";
 import type { CrashReport, ResolvedBacktrace } from "./symbol-resolver";
 
 /** Worker environment bindings. */
@@ -233,7 +234,7 @@ export function isVersionShapeValid(version: string): boolean {
  * Every platform key a HelixScreen build can report.
  *
  * This mirrors the return values of UpdateChecker::get_platform_key() in
- * src/system/update_checker.cpp, plus the retired keys below, which stay for
+ * src/update/update_checker.cpp, plus the retired keys below, which stay for
  * as long as old binaries exist in the field: a deployed binary keeps sending
  * its compile-time key forever, and the worker refusing it silently drops
  * that platform's crash reports. Removing a retired key is a fleet decision
@@ -249,8 +250,9 @@ const KNOWN_PLATFORMS = new Set([
   // Current keys (get_platform_key()).
   "ad5m",
   "android",
-  "cc1",
+  "armv7",
   "esp32",
+  "ios",
   "k2",
   "mips",
   "pi",
@@ -261,6 +263,7 @@ const KNOWN_PLATFORMS = new Set([
   // Retired keys, accepted while pre-unify binaries remain deployed.
   "k1", // k1 -> mips (unified MIPS package); k1-series builds report it
   "ad5x", // ad5x -> mips (unified MIPS package); AD5X builds report it
+  "cc1", // cc1 -> armv7 (unified armv7 binary); Centauri Carbon builds report it
 ]);
 
 export function isKnownPlatform(platform: string): boolean {
@@ -278,6 +281,16 @@ function titleField(value: string): string {
  * {@link isVersionShapeValid}.
  */
 export function crashIssueTitle(report: CrashReport): string {
+  const kill = oomKill(report);
+  if (kill) {
+    // Every field in the summary and the platform passed a shape check, and
+    // app_version passed isVersionShapeValid().
+    if (isAppOom(kill)) {
+      const pct = Math.round(100 * (appShareOfMemory(kill) ?? 0));
+      return `HelixScreen used ${pct}% of memory: ${oomKillSummary(kill)} in v${report.app_version} on ${oomPlatform(report)}`;
+    }
+    return `${oomKillSummary(kill)} on ${oomPlatform(report)}`;
+  }
   const signal = titleField(report.signal_name || `SIG${report.signal}`);
   const version = titleField(report.app_version || "unknown");
 
@@ -596,6 +609,38 @@ export function formatIssueBody(r: CrashReport, fingerprint: string, resolved: R
 | **Timestamp** | ${timestamp} |
 `;
 
+  const kill = oomKill(r);
+  if (kill) {
+    md += `| **Cause** | ${oomKillSummary(kill)} |\n`;
+    const scope = oomScopeSummary(kill);
+    if (scope) md += `| **OOM scope** | ${scope} |\n`;
+    if (kill.peakRssKb !== undefined && kill.memTotalKb) {
+      const share = ((100 * kill.peakRssKb) / kill.memTotalKb).toFixed(1);
+      md += `| **Peak RSS** | ${kill.peakRssKb} kB of ${kill.memTotalKb} kB (${share}%) |\n`;
+    }
+    if (kill.memAvailableKb !== undefined) {
+      md += `| **Available after the kill** | ${kill.memAvailableKb} kB |\n`;
+    }
+    if (kill.cmaFreeKb !== undefined && kill.cmaTotalKb) {
+      md += `| **CMA free after the kill** | ${kill.cmaFreeKb} kB of ${kill.cmaTotalKb} kB |\n`;
+    }
+    const after = [
+      kill.memFreeKb !== undefined ? `free ${kill.memFreeKb} kB` : "",
+      kill.shmemKb !== undefined ? `shmem ${kill.shmemKb} kB` : "",
+      kill.anonKb !== undefined ? `anon ${kill.anonKb} kB` : "",
+    ].filter(Boolean);
+    if (after.length) {
+      md += `| **Memory after the kill** | ${after.join(", ")} |\n`;
+    }
+    if (kill.gpuDrivers) {
+      const mem =
+        kill.gpuMemKb !== undefined
+          ? `${kill.gpuMemKb} kB at the last sample, peak ${kill.gpuMemPeakKb ?? kill.gpuMemKb} kB`
+          : "memory not reported by the driver";
+      md += `| **GPU (${kill.gpuDrivers})** | ${mem} |\n`;
+    }
+  }
+
   // Fault info (Phase 2)
   if (r.fault_code_name && r.fault_addr) {
     md += `| **Fault** | ${mdEscape(r.fault_code_name)} at ${mdEscape(r.fault_addr)} |\n`;
@@ -603,6 +648,10 @@ export function formatIssueBody(r: CrashReport, fingerprint: string, resolved: R
 
   if (r.exception) {
     md += `| **Exception** | ${mdEscape(r.exception)} |\n`;
+  }
+
+  if (typeof r.thread === "string" && r.thread) {
+    md += `| **Thread** | \`${mdEscape(r.thread)}\` |\n`;
   }
 
   if (r.queue_callback) {
@@ -723,7 +772,7 @@ export function formatIssueBody(r: CrashReport, fingerprint: string, resolved: R
             : `load_base: ${resolved.loadBase}`
         );
       }
-      parts.push(`symbol file: v${r.app_version}/${r.platform || r.app_platform}.sym`);
+      parts.push(`symbol file: v${r.app_version}/${symbolMapName(r)}.sym`);
       if (r.bt_source === "stack_scan") {
         parts.push("frames below crash_signal_handler are stack-scanned, not live (may be stale)");
       }
@@ -732,7 +781,7 @@ export function formatIssueBody(r: CrashReport, fingerprint: string, resolved: R
       // Unresolved: raw addresses in code block (original format)
       md += `\`\`\`\n${r.backtrace.join("\n")}\n\`\`\`\n`;
       if (resolved?.symbolFileFound === false) {
-        md += `\n<sub>No symbol file found for v${r.app_version}/${r.platform || r.app_platform || "unknown"}</sub>\n`;
+        md += `\n<sub>No symbol file found for v${r.app_version}/${symbolMapName(r) ?? "unknown"}</sub>\n`;
       }
     }
   }

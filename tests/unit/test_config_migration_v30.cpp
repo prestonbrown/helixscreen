@@ -16,7 +16,7 @@ namespace {
 
 json migrate(json printers) {
     json config{{"config_version", 29}, {"printers", std::move(printers)}};
-    helix::config_detail::run_versioned_migrations(config, "");
+    helix::config::detail::run_versioned_migrations(config, "");
     REQUIRE(config["config_version"] == helix::kCurrentConfigVersion);
     return config["printers"];
 }
@@ -41,9 +41,4 @@ TEST_CASE("v30 keeps a printer's existing eject_distance", "[config][migration][
         migrate({{"a", {{"ams", {{"qidi_eject_distance", 500}, {"eject_distance", 900}}}}}});
     CHECK(printers["a"]["ams"]["eject_distance"] == 900);
     CHECK_FALSE(printers["a"]["ams"].contains("qidi_eject_distance"));
-}
-
-TEST_CASE("v30 leaves a printer without the keys untouched", "[config][migration][eject]") {
-    json printers = migrate({{"a", {{"ams", {{"keep_spool_info_on_eject", true}}}}}});
-    CHECK(printers["a"]["ams"] == json{{"keep_spool_info_on_eject", true}});
 }

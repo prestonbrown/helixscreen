@@ -28,7 +28,9 @@
 #include "moonraker_api.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
+#include "print_start_phase.h"
 #include "printer_capabilities_state.h"
+#include "printer_plugin_status_state.h"
 #include "printer_print_state.h"
 #include "printer_state.h"
 
@@ -37,9 +39,7 @@
 using namespace helix;
 using namespace helix::ui;
 
-// ============================================================================
 // PrinterPrintState — setters defer their subject writes
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture,
                  "PrinterPrintState drops queued setter callbacks once subjects are deinited",
@@ -98,9 +98,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK(UpdateQueue::instance().pending_count() == 0);
 }
 
-// ============================================================================
 // SpoolWizardOverlay — Spoolman responses land after the overlay is dismissed
-// ============================================================================
 
 namespace {
 
@@ -173,9 +171,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "SpoolWizard vendor load applies while the ove
     CHECK_FALSE(wizard.all_vendors().empty());
 }
 
-// ============================================================================
 // PrinterCapabilitiesState — async capability setters
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture,
                  "PrinterCapabilitiesState drops queued setters once subjects are deinited",
@@ -232,9 +228,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK(lv_subject_get_int(caps.subject(Capability::PowerDeviceCount)) == 3);
 }
 
-// ============================================================================
 // PrinterState — setters that defer aggregate recomputation
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "PrinterState drops queued setters once subjects are deinited",
                  "[printer_state][lifetime][queue_update]") {
@@ -277,9 +271,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "PrinterState applies setters while subjects a
     CHECK(state.plugin_status_state().service_has_helix_plugin());
 }
 
-// ============================================================================
 // MoonrakerAPI — the literal #1146 culprit
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "MoonrakerAPI build-volume notify survives destruction",
                  "[moonraker_api][lifetime][queue_update]") {
@@ -321,7 +313,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "MoonrakerAPI build-volume notify applies whil
     CHECK(lv_subject_get_int(api.get_build_volume_version_subject()) == 1);
 }
 
-// ============================================================================
 // Calibration panels — async results applied after the panel is dismissed
 //
 // Both panels are process-lifetime singletons (get_global_*_panel()), so the
@@ -329,7 +320,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "MoonrakerAPI build-volume notify applies whil
 // written and repainted from a reply that arrived too late. The tests use the
 // real global instances, because their subjects are what the XML-registered
 // names resolve to.
-// ============================================================================
 
 namespace {
 
@@ -491,9 +481,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK(lv_subject_get_int(configured) == 0);
 }
 
-// ============================================================================
 // AmsState — deferred slot setters
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "AmsState drops the pending-slot setter after deinit",
                  "[ams][lifetime][queue_update]") {
@@ -533,9 +521,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "AmsState applies the pending-slot setter whil
     CHECK(lv_subject_get_int(ams.get_pending_target_slot_subject()) == 5);
 }
 
-// ============================================================================
 // InputShaperPanel — subject teardown joins the ordered shutdown pass (#1180)
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture,
                  "InputShaperPanel registers its subject teardown with StaticSubjectRegistry",

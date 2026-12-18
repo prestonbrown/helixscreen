@@ -41,6 +41,18 @@ endif
 		git config core.hooksPath .githooks; \
 		echo "$(GREEN)✓ Git pre-commit hooks enabled (auto-format with clang-format)$(RESET)"; \
 	fi
+	@$(HELIX_GIT_MERGE_DRIVER)
+
+# The merge driver .gitattributes names for generated files: a merge keeps this
+# side's copy, and the freshness gates (qc_translation_packs_fresh, qc_cjk_fonts)
+# fail it until it is regenerated.
+# Git reads drivers only from config, so each clone sets it once.
+define HELIX_GIT_MERGE_DRIVER
+if [ "$$(git config merge.helix-generated.driver 2>/dev/null)" != true ]; then \
+	git config merge.helix-generated.name "keep this side; qc_translation_packs_fresh flags stale packs" && \
+	git config merge.helix-generated.driver true; \
+fi
+endef
 
 # Auto-install missing dependencies (interactive, requires confirmation)
 install-deps:
@@ -257,13 +269,12 @@ install-deps:
 
 # Build libhv (configure + compile)
 # Supports native and cross-compilation via CROSS_COMPILE variable
-# Output: $(BUILD_DIR)/lib/libhv.a for architecture isolation
+# Output: $(LIBHV_ARCHIVE) ($(BUILD_DIR)/lib/libhv.a, or libhv-asan.a/libhv-tsan.a
+# for a sanitizer flavour) for architecture isolation
 # Note: libhv builds in-tree, so we must clean before cross-compilation
 # to avoid mixing object files from different architectures
 
-# =============================================================================
 # Library Clean Targets
-# =============================================================================
 # Individual clean targets for forcing rebuilds after flag changes or
 # architecture switches. The main 'clean' target calls these automatically,
 # but they're useful for targeted rebuilds without full clean.
@@ -274,7 +285,8 @@ libhv-clean:
 	# -L follows symlinks so worktrees (where $(LIBHV_DIR) may be a symlink to
 	# the main repo's lib/libhv) also get their stale artifacts cleaned.
 	$(Q)find -L $(LIBHV_DIR) -type f \( -name '*.o' -o -name '*.a' -o -name '*.so' -o -name '*.dylib' \) -delete 2>/dev/null || true
-	$(Q)rm -f $(BUILD_DIR)/lib/libhv.a 2>/dev/null || true
+	$(Q)rm -f $(BUILD_DIR)/lib/libhv.a $(BUILD_DIR)/lib/libhv-asan.a $(BUILD_DIR)/lib/libhv-tsan.a 2>/dev/null || true
+	$(Q)rm -rf $(BUILD_DIR)/libhv-objs $(BUILD_DIR)/libhv-objs-asan $(BUILD_DIR)/libhv-objs-tsan 2>/dev/null || true
 	$(ECHO) "$(GREEN)✓ libhv cleaned$(RESET)"
 
 # Clean SDL2 build artifacts (CMake build directory)
@@ -320,9 +332,7 @@ endif
 libs-clean: libhv-clean sdl2-clean lvgl-clean libnl-clean wpa-clean
 	$(ECHO) "$(GREEN)✓ All library artifacts cleaned$(RESET)"
 
-# =============================================================================
 # Library Build Targets
-# =============================================================================
 
 # Per-arch out-of-tree libhv objects + archive (prestonbrown/helixscreen#1058).
 # libhv's own build compiles objects IN-TREE (lib/libhv/base/hsocket.o etc.) and
@@ -331,8 +341,9 @@ libs-clean: libhv-clean sdl2-clean lvgl-clean libnl-clean wpa-clean
 # Makefile.in honors OBJDIR/LIBDIR, so each arch's objects land under its own
 # $(BUILD_DIR): build/libhv-objs/ (native), build/pi/libhv-objs/ (pi), etc.
 # That makes the stomping structurally impossible, with no in-tree clean step
-# or cross-compile lock needed.
-LIBHV_OBJDIR := $(abspath $(BUILD_DIR)/libhv-objs)
+# or cross-compile lock needed. A sanitizer flavour (LIBHV_FLAVOUR, Makefile)
+# adds its suffix: build/libhv-objs-tsan/ next to build/libhv-objs/.
+LIBHV_OBJDIR := $(abspath $(BUILD_DIR)/libhv-objs$(LIBHV_FLAVOUR))
 
 # libhv's `make libhv` copies every header into include/hv/ on each run, and
 # $(LIBHV_JSON_HEADER) is a prerequisite of every C++ object, so a fresh mtime
@@ -346,48 +357,45 @@ LIBHV_KEEP_MTIMES := scripts/keep-unchanged-mtimes.sh $(LIBHV_DIR)/include/hv --
 LIBHV_DRY_RUN = $(if $(findstring n,$(firstword -$(MAKEFLAGS))),-n)
 
 # libhv's Makefile takes `CXXFLAGS ?=` and `CFLAGS ?=`, so any flags reaching it
-# replace its own. test-asan/test-tsan re-invoke make with a sanitizer CXXFLAGS
-# on the command line, and make hands a command-line variable to every sub-make
-# twice: in MAKEFLAGS and as an exported environment variable. Either one alone
-# instruments $(BUILD_DIR)/lib/libhv.a, which is shared by every flavour, and a
-# plain build then fails to link on undefined __asan_* symbols. The empty
-# MAKEOVERRIDES drops the MAKEFLAGS copy while keeping the jobserver; `env -u`
-# on the native recipes drops the environment copy.
+# replace its own. test-asan/test-tsan re-invoke make with the project's whole
+# CXXFLAGS on the command line, and make hands a command-line variable to every
+# sub-make twice: in MAKEFLAGS and as an exported environment variable. The
+# empty MAKEOVERRIDES drops the MAKEFLAGS copy while keeping the jobserver;
+# `env -u` on the native recipes drops the environment copy. A sanitizer flavour
+# then sets libhv's flags itself: libhv's own release default (-O2), -g so a
+# report names lines inside libhv, and LIBHV_SANITIZE_FLAGS, compiled into that
+# flavour's own archive. libhv's Makefile appends -fPIC, -std and -MMD to either.
+LIBHV_FLAVOUR_FLAGS := $(if $(LIBHV_SANITIZE_FLAGS),CFLAGS="-O2 -g $(LIBHV_SANITIZE_FLAGS)" CXXFLAGS="-O2 -g $(LIBHV_SANITIZE_FLAGS)")
 libhv-build: MAKEOVERRIDES :=
 libhv-build:
 	$(ECHO) "$(CYAN)Building libhv...$(RESET)"
 	$(Q)mkdir -p $(BUILD_DIR)/lib $(LIBHV_OBJDIR)/lib
 ifneq ($(CROSS_COMPILE),)
-	# Cross-compilation mode.
-	# Pass cross-compiler to configure and make.
-	# When SSL is enabled, map target -> toolchain OpenSSL prefix.
-	$(Q)OPENSSL_PREFIX=""; \
-	OPENSSL_INC=""; \
-	OPENSSL_LIB_DIR=""; \
+	# Cross-compilation mode. OpenSSL lives in the toolchain image, at a prefix that
+	# depends on the target; a compiler that does not search it by default needs the
+	# -I/-L pair added here.
+	$(Q)SSL_PREFIX=""; \
 	if [ "$(ENABLE_SSL)" = "yes" ]; then \
 		case "$(PLATFORM_TARGET)" in \
-			ad5m|cc1) OPENSSL_PREFIX="/opt/arm-toolchain/arm-none-linux-gnueabihf" ;; \
-			mips|k1|ad5x) OPENSSL_PREFIX="/opt/k1-toolchain/mipsel-k1-linux-musl/sysroot/usr" ;; \
-			k2) OPENSSL_PREFIX="/opt/arm-musl-toolchain/arm-buildroot-linux-musleabihf/sysroot/usr" ;; \
+			armv7|ad5m|cc1) SSL_PREFIX="/opt/arm-toolchain/arm-none-linux-gnueabihf" ;; \
+			mips|k1|ad5x) SSL_PREFIX="/opt/k1-toolchain/mipsel-k1-linux-musl/sysroot/usr" ;; \
+			k2) SSL_PREFIX="/opt/arm-musl-toolchain/arm-buildroot-linux-musleabihf/sysroot/usr" ;; \
 		esac; \
-		if [ -n "$$OPENSSL_PREFIX" ]; then \
-			OPENSSL_INC=" -I$$OPENSSL_PREFIX/include"; \
-			OPENSSL_LIB_DIR="-L$$OPENSSL_PREFIX/lib"; \
-		fi; \
 	fi; \
-	(cd $(LIBHV_DIR) && \
-		CC="$(CC)" CXX="$(CXX)" AR="$(AR)" \
-		CFLAGS="$(TARGET_CFLAGS) $(SANITIZE_FLAGS)$$OPENSSL_INC" \
-		CXXFLAGS="$(TARGET_CFLAGS) $(SANITIZE_FLAGS)$$OPENSSL_INC" \
-		LDFLAGS="$$OPENSSL_LIB_DIR $(SANITIZE_FLAGS)" \
-		./configure --with-http-client $(if $(filter yes,$(ENABLE_SSL)),--with-openssl))
-	# libhv's nested make has been flaky under cross toolchains when run with
-	# inherited/parallel jobserver flags; keep only this sub-build serialized.
-	# LDFLAGS= override prevents the parent's link flags (which on this project
-	# include positional paths like `build/lib/libhv.a` and
-	# `build/lib/libwpa_client.a`) from leaking in via the environment — those
-	# paths resolve relative to libhv's own working directory, where they don't
-	# exist, breaking libhv's internal example/test links under test-asan/tsan.
+	SSL_INC=""; SSL_LIB=""; \
+	if [ -n "$$SSL_PREFIX" ]; then SSL_INC="-I$$SSL_PREFIX/include"; SSL_LIB="-L$$SSL_PREFIX/lib"; fi; \
+	cd $(LIBHV_DIR) && \
+	CC="$(CC)" CXX="$(CXX)" AR="$(AR)" \
+	CFLAGS="$(TARGET_CFLAGS) $(SANITIZE_FLAGS) $$SSL_INC" \
+	CXXFLAGS="$(TARGET_CFLAGS) $(SANITIZE_FLAGS) $$SSL_INC" \
+	LDFLAGS="$$SSL_LIB $(SANITIZE_FLAGS)" \
+	./configure --with-http-client $(if $(filter yes,$(ENABLE_SSL)),--with-openssl)
+	# The nested make is serialized (-j1): libhv's build is flaky under cross
+	# toolchains when it inherits the parent's jobserver flags.
+	# LDFLAGS= keeps the parent's link flags, which include positional paths like
+	# `build/lib/libhv.a` and `build/lib/libwpa_client.a`, out of libhv's own
+	# example/test links (they break under test-asan/tsan, where those paths do not
+	# resolve from libhv's working directory).
 	# OpenSSL reaches the binary at the app link (-lssl -lcrypto in the
 	# Makefile); a STATIC libhv is an `ar` of objects and links nothing.
 	$(Q)CC="$(CC)" CXX="$(CXX)" AR="$(AR)" MAKEFLAGS= $(LIBHV_KEEP_MTIMES) $(MAKE) -j1 $(LIBHV_DRY_RUN) -C $(LIBHV_DIR) OBJDIR="$(LIBHV_OBJDIR)" LIBDIR="$(LIBHV_OBJDIR)/lib" LDFLAGS= LIBHV_TARGET_TYPE=STATIC libhv
@@ -401,21 +409,26 @@ else ifeq ($(UNAME_S),Darwin)
 	# because libhv's Makefile doesn't pass `-framework CoreFoundation -framework
 	# Security` (needed by ssl/appletls.o). We only consume libhv as a static
 	# archive anyway, so the dylib is just dead weight that breaks the build.
-	$(Q)$(LIBHV_KEEP_MTIMES) env -u CFLAGS -u CXXFLAGS MACOSX_DEPLOYMENT_TARGET=$(MACOS_MIN_VERSION) $(MAKE) -C $(LIBHV_DIR) OBJDIR="$(LIBHV_OBJDIR)" LIBDIR="$(LIBHV_OBJDIR)/lib" LDFLAGS= LIBHV_TARGET_TYPE=STATIC libhv
+	$(Q)$(LIBHV_KEEP_MTIMES) env -u CFLAGS -u CXXFLAGS $(LIBHV_FLAVOUR_FLAGS) MACOSX_DEPLOYMENT_TARGET=$(MACOS_MIN_VERSION) $(MAKE) -C $(LIBHV_DIR) OBJDIR="$(LIBHV_OBJDIR)" LIBDIR="$(LIBHV_OBJDIR)/lib" LDFLAGS= LIBHV_TARGET_TYPE=STATIC libhv
 else
 	$(Q)cd $(LIBHV_DIR) && env -u CFLAGS -u CXXFLAGS ./configure --with-http-client $(if $(filter yes,$(ENABLE_SSL)),--with-openssl)
 	# LDFLAGS= override: see cross-compile branch above for rationale. Critical
 	# for test-asan/test-tsan where the parent invokes us with the project's
 	# full LDFLAGS containing `build/lib/lib*.a` paths.
-	$(Q)$(LIBHV_KEEP_MTIMES) env -u CFLAGS -u CXXFLAGS $(MAKE) -C $(LIBHV_DIR) OBJDIR="$(LIBHV_OBJDIR)" LIBDIR="$(LIBHV_OBJDIR)/lib" LDFLAGS= libhv
+	$(Q)$(LIBHV_KEEP_MTIMES) env -u CFLAGS -u CXXFLAGS $(LIBHV_FLAVOUR_FLAGS) $(MAKE) -C $(LIBHV_DIR) OBJDIR="$(LIBHV_OBJDIR)" LIBDIR="$(LIBHV_OBJDIR)/lib" LDFLAGS= libhv
 endif
 	# Copy built library from the per-arch out-of-tree objdir to the architecture-
-	# specific output directory. Falls back to the legacy in-tree locations so an
-	# unexpected build path still resolves.
-	$(Q)cp $(LIBHV_OBJDIR)/lib/libhv.a $(BUILD_DIR)/lib/libhv.a 2>/dev/null || \
-		cp $(LIBHV_DIR)/lib/libhv.a $(BUILD_DIR)/lib/libhv.a 2>/dev/null || \
-		cp $(LIBHV_DIR)/libhv.a $(BUILD_DIR)/lib/libhv.a
-	$(ECHO) "$(GREEN)✓ libhv built: $(BUILD_DIR)/lib/libhv.a$(RESET)"
+	# specific output directory. The plain flavour falls back to the in-tree
+	# locations so an unexpected build path still resolves; a sanitizer flavour
+	# never does, since an in-tree archive is uninstrumented.
+ifeq ($(LIBHV_FLAVOUR),)
+	$(Q)cp $(LIBHV_OBJDIR)/lib/libhv.a $(LIBHV_ARCHIVE) 2>/dev/null || \
+		cp $(LIBHV_DIR)/lib/libhv.a $(LIBHV_ARCHIVE) 2>/dev/null || \
+		cp $(LIBHV_DIR)/libhv.a $(LIBHV_ARCHIVE)
+else
+	$(Q)cp $(LIBHV_OBJDIR)/lib/libhv.a $(LIBHV_ARCHIVE)
+endif
+	$(ECHO) "$(GREEN)✓ libhv built: $(LIBHV_ARCHIVE)$(RESET)"
 
 # Build libnl from submodule (autotools)
 # Required for WiFi backend on Linux/embedded targets
@@ -439,19 +452,20 @@ ifneq ($(CROSS_COMPILE),)
 	$(Q)if [ -f "$(LIBNL_DIR)/Makefile" ]; then \
 		$(MAKE) -C $(LIBNL_DIR) distclean 2>/dev/null || true; \
 	fi
-	@# Apply patches for GCC 14+ compatibility (implicit function declaration is now an error)
+	@# Apply patches for GCC 14+ compatibility (implicit function declaration is now an error).
+	@# The shared helper also patches a source tree with no .git (a packager's tarball).
 	$(Q)for p in patches/libnl-*.patch; do \
-		[ -f "$$p" ] && git -C $(LIBNL_DIR) apply --check "../../$$p" 2>/dev/null && \
-			git -C $(LIBNL_DIR) apply "../../$$p" && \
-			echo "$(CYAN)→ Applied $$(basename $$p)$(RESET)" || true; \
+		[ -f "$$p" ] || continue; \
+		$(APPLY_PATCH) $(LIBNL_DIR) "$$p" "libnl $$(basename $$p)" || exit 1; \
 	done
 	$(Q)cd $(LIBNL_DIR) && \
 		CC="$(CC)" \
 		AR="$(AR)" \
 		RANLIB="$(RANLIB)" \
 		CFLAGS="$(TARGET_CFLAGS)" \
+		LDFLAGS= \
 		./configure \
-			--host=$(patsubst %-,%,$(CROSS_COMPILE)) \
+			--host=$(patsubst %-,%,$(notdir $(CROSS_COMPILE))) \
 			--prefix=$(LIBNL_PREFIX) \
 			--enable-static \
 			--disable-shared \
@@ -658,13 +672,12 @@ venv-setup:
 $(VENV_PYTHON):
 	$(Q)$(MAKE) venv-setup
 
-# ============================================================================
 # Git Hooks Setup
-# ============================================================================
 
 .PHONY: setup-hooks
 setup-hooks:
 	$(ECHO) "$(CYAN)Setting up git hooks...$(RESET)"
+	$(Q)$(HELIX_GIT_MERGE_DRIVER)
 	$(Q)if [ -f ".githooks/pre-commit" ]; then \
 		git config core.hooksPath .githooks; \
 		echo "$(GREEN)✓ Git hooks enabled (.githooks/pre-commit)$(RESET)"; \
@@ -674,9 +687,7 @@ setup-hooks:
 		exit 1; \
 	fi
 
-# ============================================================================
 # Build/Dependency Help
-# ============================================================================
 
 .PHONY: libhv-clean sdl2-clean lvgl-clean libnl-clean wpa-clean libs-clean distclean help-build
 help-build:

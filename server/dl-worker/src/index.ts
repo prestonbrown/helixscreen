@@ -8,23 +8,49 @@
 //   GET  /health      - Health check
 //   GET  /install.sh  - Install script
 //   GET  /{channel}/manifest.json                    - Release manifest
+//   GET  /{channel}/manifest.json.minisig            - The manifest's minisign signature
+//   GET  /verify/{platform}/{sha256}/helix-verify    - install.sh's pinned signature checker
 //   GET  /{channel}/helixscreen-*.tar.gz             - Release tarball (by channel)
 //   GET  /releases/{version}/helixscreen-*.tar.gz    - Release tarball (by version)
+//   GET  /releases/{version}/helixscreen-*.zip       - Release zip (by version)
+//   GET  /releases/{version}/helixscreen-esp32-*.bin - An ESP32 board's over-the-air app or
+//                                                      storage image (by version)
 //   HEAD (same paths) - Metadata without body
 
 /** Valid release channels. */
 const VALID_CHANNELS = new Set(["stable", "beta", "dev"]);
 
+/** A release platform key, as in helixscreen-{platform}.zip. */
+const PLATFORM_PATTERN = /^[a-z0-9][a-z0-9-]*$/;
+
+/** A lowercase hex SHA-256. */
+const SHA256_PATTERN = /^[0-9a-f]{64}$/;
+
 /** Pattern for allowed tarball filenames. */
 const TARBALL_PATTERN = /^helixscreen-[a-zA-Z0-9._-]+\.tar\.gz$/;
+
+/**
+ * Pattern for allowed zip filenames. Releases ship only zips, so an
+ * HTTPS-incapable installer (BusyBox wget on the AD5M) has nothing else to
+ * fetch here. The k1/ad5x zips are real objects in R2, so they need no alias.
+ */
+const ZIP_PATTERN = /^helixscreen-[a-zA-Z0-9._-]+\.zip$/;
+
+/**
+ * Pattern for an ESP32 board's over-the-air images (helixscreen-esp32-<board>-{app,main,storage}-
+ * v<version>.bin: `app` for a two-slot layout, `main` for the single-slot one with a recovery app). The board has no TLS, so it fetches them here; the hashes in the signed
+ * channel manifest (or, for storage, built into the app) are what it trusts, never the
+ * transport.
+ */
+const ESP32_IMAGE_PATTERN = /^helixscreen-esp32-[a-z0-9-]+-(app|main|storage)-v[a-zA-Z0-9._+-]+\.bin$/;
 
 /**
  * Retired board keys whose tarballs became the unified MIPS package. A
  * deployed binary keeps requesting helixscreen-{k1,ad5x}-v*.tar.gz until the
  * fleet turns over, so those URLs rewrite to the single mips object instead
  * of R2 carrying byte-identical copies under three keys. The version's 'v'
- * anchors the split: helixscreen-k1-dynamic-* is a genuinely different
- * artifact and must NOT be rewritten.
+ * anchors the split: a longer key that starts with k1- or ad5x- names a
+ * different artifact and must NOT be rewritten.
  */
 function rewriteRetiredMipsAlias(filename: string): string {
   const match = /^helixscreen-(k1|ad5x)-(v[0-9][a-zA-Z0-9.+-]*\.tar\.gz)$/.exec(
@@ -148,6 +174,17 @@ function resolvePath(path: string): ResolvedPath | null {
       };
     }
 
+    // {channel}/manifest.json.minisig: replaced with the manifest, so cached no longer than it.
+    // install.sh fetches it over the same transport as the manifest and refuses a manifest
+    // whose signature is present and wrong.
+    if (filename === "manifest.json.minisig") {
+      return {
+        r2Key: trimmed,
+        contentType: "text/plain",
+        cacheControl: "public, max-age=300",
+      };
+    }
+
     // {channel}/helixscreen-*.tar.gz
     if (TARBALL_PATTERN.test(filename)) {
       return {
@@ -160,7 +197,7 @@ function resolvePath(path: string): ResolvedPath | null {
     return null;
   }
 
-  // releases/{version}/{filename} — tarball by version
+  // releases/{version}/{filename} — release archive by version
   // The HTTPS CDN (releases.helixscreen.org) uses this path structure.
   // Mirror it here so BusyBox wget (K1, AD5M) can download via plain HTTP.
   if (parts.length === 3 && parts[0] === "releases") {
@@ -179,7 +216,37 @@ function resolvePath(path: string): ResolvedPath | null {
       };
     }
 
+    if (ZIP_PATTERN.test(filename)) {
+      return {
+        r2Key: trimmed,
+        contentType: "application/zip",
+        cacheControl: "public, max-age=86400, immutable",
+      };
+    }
+
+    if (ESP32_IMAGE_PATTERN.test(filename)) {
+      return {
+        r2Key: trimmed,
+        contentType: "application/octet-stream",
+        cacheControl: "public, max-age=86400, immutable",
+      };
+    }
+
     return null;
+  }
+
+  // verify/{platform}/{sha256}/helix-verify: content-addressed, so immutable. install.sh pins
+  // the hash and refuses to run a binary that does not match, so the mirror only has to
+  // deliver the bytes.
+  if (parts.length === 4 && parts[0] === "verify" && parts[3] === "helix-verify") {
+    if (!PLATFORM_PATTERN.test(parts[1]) || !SHA256_PATTERN.test(parts[2])) {
+      return null;
+    }
+    return {
+      r2Key: trimmed,
+      contentType: "application/octet-stream",
+      cacheControl: "public, max-age=31536000, immutable",
+    };
   }
 
   return null;

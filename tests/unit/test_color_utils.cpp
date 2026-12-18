@@ -6,6 +6,7 @@
  * @brief Unit tests for color_utils parsing and naming functions
  */
 
+#include "../test_helpers/sample_checks.h"
 #include "color_utils.h"
 
 #include <map>
@@ -14,9 +15,7 @@
 
 #include "../catch_amalgamated.hpp"
 
-// ============================================================================
 // parse_hex_color Tests
-// ============================================================================
 
 TEST_CASE("parse_hex_color: valid 6-digit formats", "[color][parse]") {
     uint32_t rgb;
@@ -159,9 +158,7 @@ TEST_CASE("parse_hex_color: invalid inputs", "[color][parse]") {
     }
 }
 
-// ============================================================================
 // 8-digit #RRGGBBAA (prestonbrown/helixscreen#1419)
-// ============================================================================
 
 TEST_CASE("parse_hex_color: 8-digit #RRGGBBAA drops alpha", "[color][parse]") {
     uint32_t rgb = 0;
@@ -219,9 +216,7 @@ TEST_CASE("parse_hex_color: 8-digit through the optional overload", "[color][par
     REQUIRE(*purple == 0x800080);
 }
 
-// ============================================================================
 // parse_hex_color optional overload Tests
-// ============================================================================
 
 TEST_CASE("parse_hex_color optional overload", "[color]") {
     SECTION("parses standard 6-digit hex with #") {
@@ -254,9 +249,7 @@ TEST_CASE("parse_hex_color optional overload", "[color]") {
     }
 }
 
-// ============================================================================
 // describe_color Tests
-// ============================================================================
 
 TEST_CASE("describe_color: basic colors", "[color][describe]") {
     SECTION("Pure red") {
@@ -301,9 +294,34 @@ TEST_CASE("describe_color: near-whites read as White", "[color][describe]") {
     REQUIRE(helix::describe_color(0xE8E8E8) == "Pale Gray");
 }
 
-// ============================================================================
+TEST_CASE("is_derived_color_name: describe_color's own names", "[color][describe]") {
+    for (const char* name :
+         {"Black", "Deep Black", "White", "Gray", "Dark Gray", "Pale Gray", "Red", "Vibrant Red",
+          "Deep Muted Teal", "Light Soft Blue", "Medium Grayish Lime", "Pale Pink"}) {
+        INFO(name);
+        CHECK(helix::is_derived_color_name(name));
+    }
+    for (const char* name :
+         {"Galaxy Black", "Navy", "Warm Grey", "", "Red Dark", "Gray Gray", "Dark", "Vibrant",
+          "Dark  Gray", " Black", "black", "Vibrant Gray", "Dark Black"}) {
+        INFO('"' << name << '"');
+        CHECK_FALSE(helix::is_derived_color_name(name));
+    }
+}
+
+TEST_CASE("is_derived_color_name accepts every name describe_color gives", "[color][describe]") {
+    helix::test::SampleChecks samples;
+    for (uint32_t r = 0; r <= 0xFF; r += 0x11)
+        for (uint32_t g = 0; g <= 0xFF; g += 0x11)
+            for (uint32_t b = 0; b <= 0xFF; b += 0x11) {
+                const std::string name = helix::describe_color((r << 16) | (g << 8) | b);
+                INFO(name);
+                SAMPLE_REQUIRE(samples, helix::is_derived_color_name(name), name);
+            }
+    samples.done(16 * 16 * 16);
+}
+
 // nearest_palette_key Tests
-// ============================================================================
 
 TEST_CASE("nearest_palette_key picks the closest entry by RGB distance", "[color_utils][palette]") {
     const std::vector<std::pair<int, uint32_t>> palette = {

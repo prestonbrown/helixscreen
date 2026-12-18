@@ -139,7 +139,6 @@ TEST_CASE_METHOD(PersistedZOffsetFixture,
     REQUIRE(persisted() == -150);
 }
 
-// ============================================================================
 // Regression: the sequence Negan reported on AD5X/AD5M running ZMOD.
 //
 // "When the printer is idle, the screen shows 0.000 even though that's not the
@@ -148,7 +147,6 @@ TEST_CASE_METHOD(PersistedZOffsetFixture,
 // ZMOD applies the stored offset in START_PRINT and zeroes gcode_move's live
 // offset again in END_PRINT, so across a whole print cycle the live reading is
 // only truthful mid-print, so the row must not read the live value always.
-// ============================================================================
 
 TEST_CASE_METHOD(PersistedZOffsetFixture,
                  "Regression: ZMOD z-offset stays truthful across a whole print cycle",

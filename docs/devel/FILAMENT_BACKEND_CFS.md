@@ -58,6 +58,34 @@ one top-level pair, which goes to the box `load_path.box_addr` names, else the l
 box. The per-box `fault` object is not read: no per-unit status or error surface exists
 to show its `title` and `message`.
 
+**Clog detection.** `load_path.clog_detection` is the module's own detector: it pauses once
+the extruder has fed `extruder_threshold_mm` while the CFS encoder saw no refill. It feeds
+the clog meter's encoder reading (`AmsSystemInfo::encoder_info`): the headroom is the
+threshold less `extruder_delta_mm`, and `triggered` is the warning. A detector with state
+`inactive` or `disabled`, or no extruder delta, is not counting, which the meter shows as Off
+("Disarmed"). The module stops counting for an external spool and for the tube's tail after a
+slot runs out, and starts again from a fresh baseline when that runout ends. A build without `enabled` reports its detector as on
+(`src/printer/ams_backend_cfs.cpp#flat_clog_detection`).
+
+**Runout mid-print.** When a slot runs dry box.py keeps printing on the filament left in the
+tube and says so only as a console echo (`[BOX]: Box 1, slot 2 ran out. The print carries on
+with the filament left in the tube.`). While a print runs and is not paused, `classify_error`
+turns that line into the same warning toast the stock box's `filament_useup` edge raises,
+naming the slot from its box and 1-based slot number, kept in notification history. box.py
+repeats the line while the tube runs down, so a slot warns once per runout: it re-arms when
+box.py echoes `Loading Box <n>, slot <m>` for it, and every slot re-arms when the job ends. It
+claims nothing, so the line reaches the console as before
+(`src/printer/ams_backend_cfs.cpp#classify_error`).
+
+box.py's status shows a runout open while its clog detector stands down (`enabled` with state
+`disabled`) or `runout.leftover_mm` counts the tube. A faulty inlet sensor flaps the box's
+status RUNOUT and OK inside one such runout, so the flap warns once. When the runout closes
+with `load_path.tracking_active` still set for a warned slot, box.py ended it with the slot
+still feeding: the slot re-arms and an info notice says the runout cleared and printing
+continues normally. A runout that closes with the slot no longer tracked (its tail ran out,
+or became the external spool) keeps its warning
+(`src/printer/ams_backend_cfs.cpp#watch_flat_runout_episode`).
+
 **Tool remap.** `BOX_PRINT_MAP MAP=<tool>:<slot>,...` sets the map for the next print
 only, so a revision 4 box declares `RemapStrategy::PrePrintSend` and
 `requires_preprint_send()`, and `build_preprint_gcode()` emits the line before the print
@@ -79,6 +107,18 @@ file's tools: the same line a start with no remap sends, overwriting any map a f
 start left pending, or the clear when the file's tools are unknown. A restart from the
 beginning (`restart_print_from_beginning()`) carries no routing and sends the clear
 after its cancel.
+
+**External spool in the map.** box.py loads an unmapped `T<n>` from slot `n`, so a print
+reaches the external spool only through the map, at the `index` of the `external: true`
+entry (`external_slot_index_`: 4 with one box, 8 with two). The remap names it with the
+`kExternalSpoolSlot` (-2) sentinel and `print_map_gcode()` sends that index in its place.
+`print_map_reaches_external_spool()` answers true only with `BOX_PRINT_MAP` and a reported
+external entry; without the entry a remap to -2 is refused by `check_preprint_remap()`.
+With the external spool engaged (`loaded_slot` naming the entry), a print whose file uses
+one known tool runs from that spool (`helix::external_spool_print_remap()`), and the normal
+start, the reprint and the restart from the beginning all send that tool at the external
+index; the restart reads the file's tools for it. A stock box has no print map and is
+unchanged.
 
 A `Flat` box whose module we cannot identify still has its control paths refused by `reject_if_flat_schema()`. Full field mapping, command signatures and remaining gaps: `printer-research/CREALITY_CFS_K2_INTERNALS.md` § "Community Kalico port".
 
@@ -144,6 +184,16 @@ Both dialects cut with `BOX_CUT_MATERIAL`, the firmware's positioned cut. The K2
 toolhead stands, and Creality's own tool change moves to `[box]` `pre_cut_pos` before it.
 The envelope leaves the head at the purge chute (`extrude_pos`), and on a K2 Pro a strike
 from there runs into the frame, so no HelixScreen script emits `CR_BOX_CUT`.
+
+An unload whose spool the box reports used up (`box.filament_useup`) still runs the usual
+script: the latch is set by a runout and cleared only by a successful extrude, so it can be
+stale, and refusing on it would block a valid unload. When the strand really has left the
+box, `BOX_RETRUDE_MATERIAL` / `CR_BOX_RETRUDE`, which retract through the box, cannot pull it
+back, and phase verification raises `UnloadLeftFilament` with the switch still reading
+filament. With the latch set, that fault tells the user to remove the leftover filament by
+hand instead of suggesting the cut or retract may not have completed
+(`src/printer/ams_backend_cfs.cpp#phase_verdict_message`). Every other `UnloadLeftFilament`
+keeps the generic wording.
 
 The K1 envelope is shorter only because `BOX_MODE_WAIT` does not exist on K1 — verified by
 symbol grep, which finds it nowhere in the extension. `BOX_SAVE_FAN`/`BOX_RESTORE_FAN` are
@@ -219,7 +269,11 @@ edit is refused (a box write changes the same-material refill groups under the p
 - **Fork:** `_BOX_SLOT_SET` with every field the module holds (material, colour, brand,
   name, Spoolman id); the material is uppercased as box.py stores it, and that spelling is
   what the lane waits for and the record carries. An edit that empties the material sends
-  `_BOX_SLOT_CLEAR`, since `_BOX_SLOT_SET` requires one.
+  `_BOX_SLOT_CLEAR`, since `_BOX_SLOT_SET` requires one. A material outside
+  `is_safe_material_param()`'s set (letters, digits, space and `+ - _ . ( ) /`) refuses the
+  whole write. A brand or name `is_safe_text_param()` refuses is sent as an empty value,
+  which clears the brand or name the firmware holds, while HelixScreen keeps and shows its
+  own record.
 - **Unidentified flat module:** no write command, so an edit is refused.
 
 The colour/material mirror into the record (`converge_box_lanes_locked`) waits for the first
@@ -342,6 +396,35 @@ the module's own setter for `runout_swap_enabled`; an unidentified flat module i
 again. It is not an endless-spool *edit* in the
 `set_endless_spool_backup()` sense, which is why editability stays `ReadOnly`.
 
+**A job that ends after a box fault clears it (#2250).** The stock box wrapper's `BoxSave`
+holds one error until `BOX_ERROR_CLEAR`; a later fault that finds it set returns early
+without `SET_FILAMENT_SENSOR ... ENABLE=1`, so the next print's runout is never caught and
+auto-refill never runs. Creality's master-server clears it on a cancel, and HelixScreen's
+install stops master-server, so the backend does it: it watches the print lifecycle, and when
+a job ends (any move out of Preparing, Printing or Paused) after the box reported a fault (a
+`filament_useup` rising edge, or a `key8xx` `!!` line) it sends `reset_gcode()`
+(`AmsBackendCfs::on_print_lifecycle_changed`). A job with no fault sends nothing, and the Fork
+dialect has no clear to send.
+
+**A runout with no box fault still gets guidance.** The CFS declares
+`raises_runout_fault_during_job`, so HelixScreen's runout guidance waits for the box's own
+fault on a paused print. The box speaks only from `BOX_CHECK_MATERIAL_REFILL`, which runs
+after Klipper's `PAUSE`; a `PAUSE` macro that errors (a K2's stock `PAUSE_EXTERNAL` reading
+`printer.fan` on a machine with no `[fan]`) ends the script before it, and the box says
+nothing. When no CFS fault dialog is on screen or has appeared within the CFS's
+`runout_fault_grace_s` (30 s) of the pause, and the box is not moving filament or holding
+an auto-refill backup for the loaded lane, the guidance shows
+(`include/runout_surface_ownership.h`). A gcode or macro error dialog is not the box's
+fault and does not hold the guidance back.
+
+The 30 s grace (`AmsBackendCfs::kTraits`) is the K2's time from the pause sample to the box's give-up line, read from
+the stock `printer.cfg` and `gcode_macro.cfg`: Klipper waits `pause_delay` (0.5 s, unset so
+default), then `PAUSE_EXTERNAL` waits out the queued print moves (`M400`, up to 2 s of
+lookahead), retracts 3 mm (0.7 s), lifts Z to 50 mm at 10 mm/s (up to 5 s) and runs
+`BOX_GO_TO_EXTRUDE_POS`, `BOX_NOZZLE_CLEAN` and `BOX_MOVE_TO_SAFE_POS`; the runout gcode
+then purges 30 mm at F600 (3 s). That is 11.2 s before the park and wipe, which have not
+been timed on hardware, so the grace leaves them more than half of it.
+
 ### Bypass / external spool
 
 Supported, with a different mechanism per dialect. `supports_bypass` starts `false`
@@ -391,8 +474,10 @@ The declaration lives in Moonraker, as the `cfs_bypass_declared` key in HelixScr
 every value OrcaSlicer reads as a record), because the box cannot
 hold it: on a K2 Plus `enable` returned to 1 by itself across a restart, with no host command,
 while the external spool was still feeding, so `enable` is not read as the declaration.
-`enable_bypass`/`disable_bypass` write and delete the key, a lane load that re-arms the box
-deletes it, and so does the drift guard below (a bay named active). It is read beside the lane
+`enable_bypass`/`disable_bypass` write it true and false, a lane load that re-arms the box
+writes it false, and so does the drift guard below (a bay named active). It is written false
+rather than deleted, and a poll that finds it missing writes it false once while no write of
+this client's is pending, because Moonraker logs every get of a missing key as a request error. It is read beside the lane
 records on every refresh and poll (`AmsBackendCfs::refresh_backend_keys`), so a restart
 and every other HelixScreen on the printer see the same declaration. A value this client wrote holds
 until a read returns it or the write fails (`bypass_declared_unconfirmed_`), so a read that

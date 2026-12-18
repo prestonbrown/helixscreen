@@ -21,12 +21,9 @@ namespace helix::plugin {
 /// the check safe: a live host can hand out a NEW runtime under the same plugin id.
 class LuaPanelWidget : public helix::PanelWidget {
   public:
-    LuaPanelWidget(std::string plugin_id, std::string widget_id, std::string component,
+    LuaPanelWidget(const std::string& instance_id, std::string plugin_id, std::string component,
                    LifetimeToken runtime);
     ~LuaPanelWidget() override;
-    const char* id() const override {
-        return widget_id_.c_str();
-    }
     std::string get_component_name() const override {
         return component_;
     }
@@ -47,7 +44,6 @@ class LuaPanelWidget : public helix::PanelWidget {
   private:
     void run(WidgetHook hook, const LuaRuntime::PushFn& args = {});
     std::string plugin_id_;
-    std::string widget_id_;
     std::string component_;
     LifetimeToken runtime_;
     helix::ui::PluginItemsMenu tile_menu_;

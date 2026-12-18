@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "ui_breakpoint.h"
+#include "core/breakpoint.h"
 
 #include <array>
 #include <functional>
@@ -22,7 +22,8 @@
 ///
 /// - a fixed anchor `{"id", "placements": {tier: {col,row,colspan,rowspan}}}`,
 ///   placed wherever its tier key says;
-/// - a slot `{"slot", "placements": {tier: region}, "alternatives": [...]}`,
+/// - a slot `{"slot", "placements": {tier: region}, "alternatives": [...]}` (a null region
+///   leaves it off that key's grid),
 ///   whose region is filled by the first alternative whose lead cell has a
 ///   qualifying candidate; the last alternative needs none. Each alternative is `{"cells":
 ///   [{"candidates", "at"}]}`, `at` being `[col, row, colspan, rowspan]` relative to the region,
@@ -68,17 +69,33 @@ struct ResolvedDefault {
     /// subject, sorted, then |table=<version> when the table carries a positive
     /// `version`, so changing the shipped table re-resolves every unedited default.
     std::string signature;
-    bool ok = false; // false: table unusable (missing, no anchors for this tier); caller falls back
+    bool ok = false; // false: table unusable (missing, no tier it authors fits); caller falls back
 };
 
 /// Resolve @p table (with @p overlay applied when non-null) for one tier and
 /// grid. @p variant_chain is most-specific first, as LayoutManager orders it;
 /// the first variant with a non-empty `anchors` wins, else the top-level table.
+/// A table that places nothing at @p tier, even through its fallback chain,
+/// resolves as a whole at the nearest tier it authors whose every placement
+/// fits the grid, the smaller tier on a tie.
+///
+/// @p layout_template, a layout template's overlay, is applied after @p overlay;
+/// its @p template_name and its `version` join the signature, so changing the
+/// template file re-resolves every page built from it.
 ResolvedDefault resolve_default_layout(const nlohmann::json& table,
                                        const nlohmann::json* overlay, // preset seed or nullptr
                                        std::string_view tier, int cols, int rows,
                                        const std::vector<std::string>& variant_chain,
-                                       std::string_view preset, const CapabilitySnapshot& caps);
+                                       std::string_view preset, const CapabilitySnapshot& caps,
+                                       const nlohmann::json* layout_template = nullptr,
+                                       std::string_view template_name = {});
+
+/// @p table with @p overlay applied, as resolve_default_layout() sees it: an
+/// entry replaces the table's by id or slot, is appended, or is deleted with
+/// `"remove": true`; `disabled` and `candidate_lists` merge per key; variants
+/// merge. An overlay with `"whole": true` replaces the anchors, `disabled`,
+/// `gaps` and variants outright and merges only the candidate lists.
+nlohmann::json overlaid_table(const nlohmann::json& table, const nlohmann::json& overlay);
 
 /// Registry gate subjects of every widget id @p table names (base, variants,
 /// slots and candidate lists), every `requires` subject and every subject a

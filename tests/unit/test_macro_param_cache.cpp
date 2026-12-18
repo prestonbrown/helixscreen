@@ -11,9 +11,7 @@ using helix::find_printer_stop_call;
 using helix::MacroParamCache;
 using helix::MacroParamKnowledge;
 
-// ============================================================================
 // MacroParamCache Tests
-// ============================================================================
 
 TEST_CASE("MacroParamCache populate categorizes params correctly", "[macro_param_cache]") {
     auto& cache = MacroParamCache::instance();
@@ -145,9 +143,7 @@ TEST_CASE("MacroParamCache handles missing gcode field", "[macro_param_cache]") 
     REQUIRE(info.knowledge == MacroParamKnowledge::KNOWN_NO_PARAMS);
 }
 
-// ============================================================================
 // variable_* fields are intentionally ignored (internal macro state)
-// ============================================================================
 
 TEST_CASE("MacroParamCache ignores variable_* fields", "[macro_param_cache]") {
     auto& cache = MacroParamCache::instance();
@@ -204,9 +200,7 @@ TEST_CASE("MacroParamCache variable-only macro is KNOWN_NO_PARAMS", "[macro_para
     REQUIRE(info.params.empty());
 }
 
-// ============================================================================
 // Macros that stop the printer
-// ============================================================================
 
 TEST_CASE("find_printer_stop_call reads an action_emergency_stop call",
           "[macro_param_cache][printer_stop]") {
@@ -304,9 +298,7 @@ TEST_CASE("MacroParamCache generation moves whenever the macro set may have chan
     cache.clear();
 }
 
-// ============================================================================
 // Which temperature targets a macro sets
-// ============================================================================
 
 using helix::template_temperature_use;
 

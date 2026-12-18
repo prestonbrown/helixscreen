@@ -9,6 +9,8 @@ There are two ways to print labels:
 
 > Label printing is not available on the Adventurer 5M and 5M Pro builds or on the BigTreeTech K-Touch (ESP32) screen. The K-Touch hides the **Label Printer** row. On the Adventurer 5M builds the row and the spool menu's **Print Label** can still appear, but they do nothing.
 
+> **From a computer:** with Screen Sharing on, the **Label Printer** card in [Web Setup](web-setup/leds-and-labels.md#label-printer) changes the connection type, address, label size and preset from a browser. Choosing a USB or Bluetooth printer stays on the printer's screen.
+
 ---
 
 ## Supported Printers
@@ -29,7 +31,7 @@ Bluetooth printing needs a Bluetooth adapter on the device running HelixScreen (
 
 ### Step 1: Open Label Printer settings
 
-Go to **Settings > Devices > Spoolman > Label Printer**.
+Go to **Settings > Printing > Spoolman > Label Printer**.
 
 ![Label Printer Settings](../../images/user/settings-label-printer.png)
 
@@ -95,9 +97,16 @@ Once a printer is set up, **Print Label** appears in three places:
 
 - The menu you get when you tap a spool in the Spoolman spool list (reached from **Advanced > Spoolman**).
 - The spool editor for a Spoolman spool.
-- The slot editor on the filament system screen, for a slot linked to a Spoolman spool.
+- The slot editor on the filament system screen, for a slot linked to a Spoolman spool: on its **Spoolman Details** page, and on the message that appears after you save the slot.
 
 A message confirms **Label printed**, or names what went wrong. Until a printer is configured, **Print Label** in the spool menu says "Set up your label printer in Settings".
+
+### Labels for New Spools
+
+When a label printer is set up, a spool you add to Spoolman from a slot's spool editor prints its label right away. That happens both ways the editor adds one:
+
+- **Saving a new spool with Add to Spoolman ticked** closes the editor with one message: it names the slot and the new spool, says **Label printed** or why the label didn't print, and has a **Print Label** button to print it again. If the label printer is slow to answer (a Bluetooth printer that has gone to sleep can take half a minute), that message doesn't wait for it. It shows after a moment without the label line, and the label's own **Label printed** or error message follows when the printer answers.
+- **Add to Spoolman on a slot's summary** keeps the editor open, so the label reports in its own message: **Label printed**, or why it didn't print.
 
 ---
 
@@ -107,7 +116,7 @@ If you have no thermal label printer, HelixScreen can print spool labels onto Av
 
 ### Set it up
 
-1. Go to **Settings > Devices > Spoolman > Label Printer** and set **Type** to **Network**.
+1. Go to **Settings > Printing > Spoolman > Label Printer** and set **Type** to **Network**.
 2. Open the **Printer** dropdown under **Discovered Printers**. Office printers that support driverless printing show **[IPP]** after their name, for example `Office HP LaserJet (192.168.1.40) [IPP]`. Pick one of those. The port is set to 631 for you.
 3. Set **Label Size** to the sheet you loaded:
 

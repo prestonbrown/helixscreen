@@ -3,6 +3,7 @@
 #include "filament_accounting_controller.h"
 
 #include "ams_backend.h"
+#include "ams_shared_spool_lanes.h"
 #include "ams_state.h"
 #include "app_globals.h"
 #include "connection_state.h"
@@ -12,6 +13,10 @@
 #include "i_moonraker_api.h"
 #include "macro_param_cache.h"
 #include "moonraker_db_item.h"
+#include "printer_discovery.h"
+#include "printer_network_state.h"
+#include "printer_plugin_status_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "spoolman_manager.h"
 #include "tool_state.h"
@@ -80,7 +85,9 @@ int spool_to_activate(const AmsBackend* backend, int slot) {
     if (backend == nullptr || slot < 0 || !helix_sets_active_spool(backend)) {
         return 0;
     }
-    return std::max(backend->get_slot_info(slot).spoolman_id, 0);
+    // A lane fed from another lane shows that lane's spool, linked where it lives.
+    const int lane = helix::upstream_slot(*backend, slot).value_or(slot);
+    return std::max(backend->get_slot_info(lane).spoolman_id, 0);
 }
 
 bool helix_sets_active_spool_on_edit(const AmsBackend* backend, bool external_spool) {
@@ -131,11 +138,52 @@ FilamentAccountingController::FilamentAccountingController() {
         tools.get_active_tool_subject(), this,
         [](FilamentAccountingController* self, int tool) { self->on_active_tool_changed(tool); },
         tools.get_subjects_lifetime());
+    print_active_observer_ = observe<int>(
+        ps.print_state().get_print_active_subject(), this,
+        [](FilamentAccountingController* self, int active) {
+            if (active != 0) {
+                self->read_opt_ins();
+            }
+        },
+        ps.get_subjects_lifetime());
+}
+
+void FilamentAccountingController::read_opt_ins() {
+    IMoonrakerAPI* api = get_moonraker_api();
+    if (api == nullptr || !api->is_connected()) {
+        return;
+    }
+    api->database_get_item(
+        kPluginFeaturesNamespace, kPluginFeaturesKey,
+        [this, token = lifetime_.token()](const nlohmann::json& record) {
+            const bool on = filament_accounting_opted_in(record);
+            token.defer("FilamentAccounting::opt_ins", [this, on] { opted_in_ = on; });
+        },
+        [this, token = lifetime_.token()](const MoonrakerError& err) {
+            std::optional<nlohmann::json> record = opt_ins_after_failed_read(err);
+            if (!record) {
+                // A transient failure keeps the last good read; with none yet,
+                // the fallback stays off.
+                spdlog::warn("[FilamentAccounting] Reading plugin_features failed, keeping the "
+                             "last read: {}",
+                             err.message);
+                return;
+            }
+            const bool on = filament_accounting_opted_in(*record);
+            token.defer("FilamentAccounting::opt_ins_absent", [this, on] { opted_in_ = on; });
+        });
+}
+
+FilamentAccountingSender
+FilamentAccountingController::fallback_sender(PluginFeatureState accounting, ActiveSpoolOwner owner,
+                                              FallbackSenderRole role) const {
+    const bool opted_in = opted_in_.value_or(false);
+    return filament_accounting_sender(accounting, opted_in, owner, role);
 }
 
 FeedEntry FilamentAccountingController::feed_for_tool(int tool_index) {
     if (const auto lane = AmsState::instance().lane_feeding_tool(tool_index)) {
-        if (const AmsBackend* backend = AmsState::instance().get_backend(lane->backend_index)) {
+        if (const AmsBackend* backend = AmsState::instance().get_backend()) {
             FeedEntry feed = feed_for_slot(*backend, lane->slot);
             feed.tool = tool_index;
             return feed;
@@ -149,11 +197,7 @@ FeedEntry FilamentAccountingController::feed_for_tool(int tool_index) {
 std::vector<FeedSignal> FilamentAccountingController::signals_now() {
     std::vector<FeedSignal> signals;
     auto& ams = AmsState::instance();
-    for (int i = 0; i < ams.backend_count(); ++i) {
-        const AmsBackend* backend = ams.get_backend(i);
-        if (backend == nullptr) {
-            continue;
-        }
+    if (const AmsBackend* backend = ams.get_backend()) {
         for (const AmsBackend::FeedSlotSignal& source : backend->feed_slot_signals()) {
             FeedSignal sig{source.object, source.path, {}};
             for (const auto& [value, slot] : source.value_slots) {
@@ -181,14 +225,8 @@ std::vector<FeedSignal> FilamentAccountingController::signals_now() {
 }
 
 bool FilamentAccountingController::backends_manage_active_spool() {
-    auto& ams = AmsState::instance();
-    for (int i = 0; i < ams.backend_count(); ++i) {
-        const AmsBackend* backend = ams.get_backend(i);
-        if (backend != nullptr && backend->manages_active_spool()) {
-            return true;
-        }
-    }
-    return false;
+    const AmsBackend* backend = AmsState::instance().get_backend();
+    return backend != nullptr && backend->manages_active_spool();
 }
 
 bool FilamentAccountingController::macros_set_active_spool() {
@@ -206,12 +244,14 @@ void FilamentAccountingController::on_plugin_probed() {
     written_.reset();
     considered_.reset();
     role_pending_ = false;
+    read_opt_ins();
     refresh_record();
 }
 
 void FilamentAccountingController::on_connection_changed(int state) {
     if (state != static_cast<int>(ConnectionState::CONNECTED)) {
         armed_ = false;
+        opted_in_.reset();
     }
 }
 
@@ -299,21 +339,18 @@ void FilamentAccountingController::on_active_tool_changed(int tool_index) {
     auto& status = ps.plugin_status_state();
     const PluginFeatureState state =
         status.plugin_feature(kFilamentAccountingFeature, kFilamentAccountingMinVersion);
-    const bool opted_in =
-        plugin_feature_opted_in(status.stored_opt_ins(), kFilamentAccountingFeature, /*acts=*/true);
     const ActiveSpoolOwner owner =
         active_spool_owner_now(ps.is_spoolman_available(), backends_manage_active_spool());
     // Only a switch this instance would make needs to know who else is here.
-    if (filament_accounting_sender(state, opted_in, owner, FallbackSenderRole::Sender) !=
+    if (fallback_sender(state, owner, FallbackSenderRole::Sender) !=
         FilamentAccountingSender::App) {
         return;
     }
     FeedEntry feed = feed_for_tool(tool_index);
     std::vector<int> mapped = mapped_spools(signals_now());
     resolve_fallback_sender_role(
-        lifetime_.token(), [this, state, opted_in, owner, feed, mapped](FallbackSenderRole role) {
-            if (filament_accounting_sender(state, opted_in, owner, role) !=
-                FilamentAccountingSender::App) {
+        lifetime_.token(), [this, state, owner, feed, mapped](FallbackSenderRole role) {
+            if (fallback_sender(state, owner, role) != FilamentAccountingSender::App) {
                 spdlog::debug("[FilamentAccounting] A local screen switches the spool");
                 return;
             }

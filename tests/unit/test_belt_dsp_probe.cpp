@@ -1,21 +1,19 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "belt_dsp_probe.h"
-#include "pitch_estimator.h"
 #include "platform_info.h"
 
 #include "../catch_amalgamated.hpp"
 
 using helix::calibration::cached_dsp_probe;
 using helix::calibration::dsp_ms_is_capable;
-using helix::calibration::kMaxPsdMs;
-using helix::calibration::kProbeBandwidthHz;
+using helix::calibration::kMaxReadMs;
 using helix::calibration::probe_dsp_throughput;
 
 TEST_CASE("dsp_ms_is_capable brackets the threshold", "[belt][dsp_probe]") {
     CHECK(dsp_ms_is_capable(1.0));
-    CHECK(dsp_ms_is_capable(kMaxPsdMs - 0.001));
-    CHECK_FALSE(dsp_ms_is_capable(kMaxPsdMs + 0.001));
+    CHECK(dsp_ms_is_capable(kMaxReadMs - 0.001));
+    CHECK_FALSE(dsp_ms_is_capable(kMaxReadMs + 0.001));
     CHECK_FALSE(dsp_ms_is_capable(10000.0));
 }
 
@@ -29,24 +27,23 @@ TEST_CASE("dsp_ms_is_capable rejects a nonsense measurement", "[belt][dsp_probe]
 
 TEST_CASE("probe measures a positive elapsed time", "[belt][dsp_probe]") {
     const auto r = probe_dsp_throughput();
-    CHECK(r.psd_ms > 0.0);
-    CHECK(r.capable == dsp_ms_is_capable(r.psd_ms));
+    CHECK(r.read_ms > 0.0);
+    CHECK(r.capable == dsp_ms_is_capable(r.read_ms));
 }
 
 TEST_CASE("the printer's own board clears the DSP budget", "[belt][dsp_probe]") {
-    // kMaxPsdMs is a budget for the board the pluck path actually runs on, so
+    // kMaxReadMs is a budget for the board the pluck path actually runs on, so
     // this measurement only means something when the binary is running there.
     // Off the printer it times the host instead: a dev laptop or CI runner
     // answers a different question, and answers it wrong the moment anything
-    // else on the box is compiling — a parallel shard run has measured 89.9 ms
-    // against this 60 ms threshold with the code unchanged.
+    // else on the box is compiling.
     if (!helix::is_printer_embedded()) {
         SKIP("Not running on the printer: this would measure the host, not the "
-             "board MAX_PSD_MS is a budget for.");
+             "board kMaxReadMs is a budget for.");
     }
 
     const auto r = probe_dsp_throughput();
-    INFO("measured psd_ms = " << r.psd_ms << ", threshold = " << kMaxPsdMs);
+    INFO("measured read_ms = " << r.read_ms << ", threshold = " << kMaxReadMs);
     CHECK(r.capable);
 }
 
@@ -54,16 +51,5 @@ TEST_CASE("cached probe returns a stable result", "[belt][dsp_probe]") {
     const auto& a = cached_dsp_probe();
     const auto& b = cached_dsp_probe();
     CHECK(&a == &b);
-    CHECK(a.psd_ms == b.psd_ms);
-}
-
-TEST_CASE("the probe measures at least the bandwidth production requests", "[belt][dsp_probe]") {
-    // If the search window or harmonic count ever widens, the probe must not
-    // silently start timing a cheaper transform than the pluck path runs -
-    // the gate would still pass while the real work no longer fits the budget.
-    float lo = 0.0f, hi = 0.0f;
-    REQUIRE(
-        helix::calibration::search_window_for_span(helix::calibration::kReferenceSpanMm, &lo, &hi));
-    CHECK(kProbeBandwidthHz >=
-          helix::calibration::required_bandwidth_hz(hi, helix::calibration::kDefaultHarmonics));
+    CHECK(a.read_ms == b.read_ms);
 }

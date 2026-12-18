@@ -5,7 +5,6 @@
 
 #include "ui_callback_helpers.h"
 #include "ui_effects.h"
-#include "ui_subject_registry.h"
 #include "ui_utils.h"
 
 #include "config.h"
@@ -14,6 +13,7 @@
 #include "display_manager.h"
 #include "lvgl.h"
 #include "settings_manager.h"
+#include "system/subject_registry.h"
 #include "theme_manager.h"
 #include "touch_calibration_layout.h"
 #include "touch_calibration_wrapper.h"
@@ -24,9 +24,7 @@
 using namespace helix;
 using helix::ui::create_ripple;
 
-// ============================================================================
 // Constants
-// ============================================================================
 
 // Crosshair widget size in pixels (defined in XML as 50x50)
 constexpr int kCrosshairSize = 50;
@@ -37,9 +35,27 @@ extern helix::Subject connection_test_passed;
 extern helix::Subject wizard_show_skip;
 extern helix::Subject wizard_subtitle;
 
-// ============================================================================
 // Global Instance
-// ============================================================================
+
+// Center the wizard header's bound subtitle labels (wizard_subtitle: the one-line
+// label and the two-line one portrait shows), or hand their alignment back to the header.
+static void center_wizard_subtitle(bool centered) {
+    lv_obj_t* header = lv_obj_find_by_name(lv_screen_active(), "wizard_header");
+    if (!header) {
+        return;
+    }
+    for (const char* name : {"cal_header_subtitle_bound", "cal_header_subtitle_bound_tall"}) {
+        lv_obj_t* label = lv_obj_find_by_name(header, name);
+        if (!label) {
+            continue;
+        }
+        if (centered) {
+            lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_CENTER, 0);
+        } else {
+            lv_obj_remove_local_style_prop(label, LV_STYLE_TEXT_ALIGN, 0);
+        }
+    }
+}
 
 // Flag to force touch calibration step to show (for visual testing on SDL)
 static bool g_force_touch_calibration_step = false;
@@ -55,9 +71,7 @@ WizardTouchCalibrationStep* get_wizard_touch_calibration_step() {
     return &helix::lazy_global<WizardTouchCalibrationStep>("WizardTouchCalibrationStep");
 }
 
-// ============================================================================
 // Constructor / Destructor
-// ============================================================================
 
 WizardTouchCalibrationStep::WizardTouchCalibrationStep() {
     controller_.attach(*this);
@@ -66,7 +80,6 @@ WizardTouchCalibrationStep::WizardTouchCalibrationStep() {
     // crosshair at the wrong ratio. The controller re-samples on each begin().
     helix::TouchCalibrationPanel* panel = controller_.panel();
 
-    // Set completion callback
     panel->set_completion_callback(
         [this](const helix::TouchCalibration* cal) { on_calibration_complete(cal); });
 
@@ -83,16 +96,15 @@ WizardTouchCalibrationStep::WizardTouchCalibrationStep() {
         }
     });
 
-    // Set up sample progress callback for UI updates
     panel->set_sample_progress_callback([this]() { update_instruction_text(); });
 
     // Auto-accept the instant the panel enters VERIFY. Wired to the panel's
     // verify-entry hook (NOT the press handler) so it fires on whichever commit
     // path actually reaches VERIFY — release event, 600ms stall timer, or legacy
-    // sample-on-press. The #943 debounce moved the POINT_3->VERIFY transition off
-    // the press edge to on_release()/stall; the old press-handler-only check then
-    // never ran on clean capacitive panels (Goodix/Q2), hanging the wizard forever
-    // on "Computing calibration..." (#1029).
+    // sample-on-press. The #943 debounce moves the POINT_3 to VERIFY transition to
+    // on_release() or the stall timer, not the press edge, so a check wired only to
+    // the press handler never runs on clean capacitive panels (Goodix/Q2) and the
+    // wizard hangs on "Computing calibration..." (#1029).
     panel->set_verify_entry_callback([this]() { on_verify_entered(); });
 
     // Note: No countdown/timeout/fast-revert callbacks needed for wizard mode.
@@ -103,22 +115,16 @@ WizardTouchCalibrationStep::WizardTouchCalibrationStep() {
 }
 
 WizardTouchCalibrationStep::~WizardTouchCalibrationStep() {
-    // Deinit subjects before memory is freed — removes observers from LVGL widgets
-    if (subjects_initialized_ && lv_is_initialized()) {
-        calibration_valid_.reset();
-        current_step_.reset();
-        cal_state_.reset();
-        subjects_initialized_ = false;
-    }
+    // Deinit subjects before memory is freed: removes observers from LVGL widgets and
+    // withdraws their names.
+    subjects_.deinit_all();
+    subjects_initialized_ = false;
     screen_root_ = nullptr;
 }
 
-// ============================================================================
 // Subject Initialization
-// ============================================================================
 
 void WizardTouchCalibrationStep::init_subjects() {
-    // Guard against double initialization
     if (subjects_initialized_) {
         spdlog::debug("[{}] Subjects already initialized, skipping", get_name());
         return;
@@ -127,17 +133,15 @@ void WizardTouchCalibrationStep::init_subjects() {
     spdlog::debug("[{}] Initializing subjects", get_name());
 
     // Instruction text uses wizard_subtitle (in the header), not a local subject.
-    UI_SUBJECT_INIT_AND_REGISTER_INT(current_step_, 0, "touch_cal_current_step");
-    UI_SUBJECT_INIT_AND_REGISTER_INT(calibration_valid_, 0, "touch_cal_valid");
-    UI_SUBJECT_INIT_AND_REGISTER_INT(cal_state_, 0, "touch_cal_wizard_state");
+    UI_MANAGED_SUBJECT_INT(current_step_, 0, "touch_cal_current_step", subjects_);
+    UI_MANAGED_SUBJECT_INT(calibration_valid_, 0, "touch_cal_valid", subjects_);
+    UI_MANAGED_SUBJECT_INT(cal_state_, 0, "touch_cal_wizard_state", subjects_);
 
     subjects_initialized_ = true;
     spdlog::debug("[{}] Subjects initialized", get_name());
 }
 
-// ============================================================================
 // Callback Registration
-// ============================================================================
 
 void WizardTouchCalibrationStep::register_callbacks() {
     spdlog::debug("[{}] Registering callbacks", get_name());
@@ -154,9 +158,7 @@ void WizardTouchCalibrationStep::register_callbacks() {
     });
 }
 
-// ============================================================================
 // Screen Creation
-// ============================================================================
 
 lv_obj_t* WizardTouchCalibrationStep::create(lv_obj_t* parent) {
     spdlog::debug("[{}] Creating touch calibration screen", get_name());
@@ -168,7 +170,6 @@ lv_obj_t* WizardTouchCalibrationStep::create(lv_obj_t* parent) {
         screen_root_ = nullptr;
     }
 
-    // Create screen from XML
     screen_root_ =
         static_cast<lv_obj_t*>(lv_xml_create(parent, "wizard_touch_calibration", nullptr));
     if (!screen_root_) {
@@ -188,18 +189,17 @@ lv_obj_t* WizardTouchCalibrationStep::create(lv_obj_t* parent) {
         return screen_root_;
     }
 
-    // Lift the Next/Skip button group above the full-screen capture surface so it
-    // remains clickable during calibration. The group holds both Next and Skip
-    // (toggled by wizard_show_skip), so lifting the group keeps both accessible.
-    raised_skip_ = helix::ui::raise_control_above_capture(lv_screen_active(), "next_skip_group");
+    // Lift the footer's button row above the full-screen capture surface so it
+    // remains clickable during calibration. The row holds both Next and Skip
+    // (toggled by wizard_show_skip), so lifting the row keeps both accessible;
+    // Back is hidden on this first step.
+    raised_skip_ = helix::ui::raise_control_above_capture(
+        lv_obj_find_by_name(lv_screen_active(), "wizard_footer"), "cal_footer_row");
 
     test_touch_area_ = helix::ui::find_required(screen_root_, "test_touch_area", get_name());
 
     // Center the wizard subtitle for this step (keeps it clear of crosshair targets)
-    lv_obj_t* subtitle = lv_obj_find_by_name(lv_screen_active(), "wizard_subtitle");
-    if (subtitle) {
-        lv_obj_set_style_text_align(subtitle, LV_TEXT_ALIGN_CENTER, 0);
-    }
+    center_wizard_subtitle(true);
 
     // Re-set callbacks (cleanup() clears completion callback to prevent
     // updates to destroyed UI, so we must restore it for each create cycle)
@@ -232,7 +232,6 @@ lv_obj_t* WizardTouchCalibrationStep::create(lv_obj_t* parent) {
     lv_subject_set_int(&connection_test_passed, 1);
     lv_subject_set_int(&wizard_show_skip, 1);
 
-    // Update UI for calibration state
     update_instruction_text();
     update_crosshair_position();
     update_button_visibility();
@@ -241,9 +240,7 @@ lv_obj_t* WizardTouchCalibrationStep::create(lv_obj_t* parent) {
     return screen_root_;
 }
 
-// ============================================================================
 // Cleanup
-// ============================================================================
 
 void WizardTouchCalibrationStep::cleanup() {
     spdlog::debug("[{}] Cleaning up resources", get_name());
@@ -251,11 +248,8 @@ void WizardTouchCalibrationStep::cleanup() {
     // Reset button text to "Next" (in case user skipped without completing)
     lv_subject_set_int(&wizard_show_skip, 0);
 
-    // Reset wizard subtitle alignment back to left (was centered for this step)
-    lv_obj_t* subtitle = lv_obj_find_by_name(lv_screen_active(), "wizard_subtitle");
-    if (subtitle) {
-        lv_obj_set_style_text_align(subtitle, LV_TEXT_ALIGN_LEFT, 0);
-    }
+    // Hand the subtitle's alignment back to the header (it was centered for this step)
+    center_wizard_subtitle(false);
 
     // Restore Next/Skip group to its original parent before deleting reparented widgets
     helix::ui::restore_raised_control(raised_skip_);
@@ -288,9 +282,7 @@ void WizardTouchCalibrationStep::cleanup() {
     controller_.clear_pending();
 }
 
-// ============================================================================
 // Commit Calibration (called when user clicks 'Next')
-// ============================================================================
 
 bool WizardTouchCalibrationStep::commit_calibration() {
     if (!controller_.has_pending()) {
@@ -314,7 +306,6 @@ bool WizardTouchCalibrationStep::should_skip() const {
         return false;
     }
 
-    // Skip if not on framebuffer display
 #ifndef HELIX_DISPLAY_FBDEV
     spdlog::debug("[{}] Skipping touch calibration: not a framebuffer build", get_name());
     return true;
@@ -334,7 +325,6 @@ bool WizardTouchCalibrationStep::should_skip() const {
         return true;
     }
 
-    // Skip if already calibrated
     Config* config = Config::get_instance();
     if (config->get<bool>("/input/calibration/valid", false)) {
         spdlog::debug("[{}] Skipping touch calibration: already calibrated", get_name());
@@ -345,9 +335,7 @@ bool WizardTouchCalibrationStep::should_skip() const {
     return false;
 }
 
-// ============================================================================
 // Instance Event Handlers
-// ============================================================================
 
 void WizardTouchCalibrationStep::handle_retry_clicked() {
     spdlog::info("[{}] Retry calibration clicked", get_name());
@@ -459,9 +447,7 @@ void WizardTouchCalibrationStep::create_ripple_at(int32_t x, int32_t y) {
     create_ripple(test_touch_area_, x, y);
 }
 
-// ============================================================================
 // Calibration Complete Callback
-// ============================================================================
 
 void WizardTouchCalibrationStep::on_calibration_complete(const helix::TouchCalibration* cal) {
     // Guard against callback during cleanup (screen_root_ is nulled first in cleanup())
@@ -471,7 +457,6 @@ void WizardTouchCalibrationStep::on_calibration_complete(const helix::TouchCalib
     }
 
     if (cal && cal->valid) {
-        // Additional validation: check coefficients are finite and within bounds
         if (!helix::is_calibration_valid(*cal)) {
             spdlog::error("[{}] Calibration coefficients failed validation (NaN/Inf/out of bounds)",
                           get_name());
@@ -509,7 +494,6 @@ void WizardTouchCalibrationStep::on_calibration_complete(const helix::TouchCalib
 
         lv_subject_set_int(&calibration_valid_, 1);
 
-        // Update header subtitle to show success
         lv_subject_set_string(&wizard_subtitle,
                               lv_tr("Calibration complete! Press 'Next' to continue."));
 
@@ -524,9 +508,7 @@ void WizardTouchCalibrationStep::on_calibration_complete(const helix::TouchCalib
     update_button_visibility();
 }
 
-// ============================================================================
 // UI Update Helpers
-// ============================================================================
 
 void WizardTouchCalibrationStep::update_instruction_text() {
     if (!controller_.panel()) {
@@ -564,7 +546,6 @@ void WizardTouchCalibrationStep::update_instruction_text() {
              lv_tr("Touch the target (point %1$d of 3) \xe2\x80\x94 touch %2$d of %3$d"),
              p.point_num, p.current_sample + 1, p.total_samples);
 
-    // Prepend error message if calibration just failed
     if (calibration_failed_ && p.state == helix::TouchCalibrationPanel::State::POINT_1) {
         char combined[256];
         snprintf(combined, sizeof(combined), "%s %s",

@@ -14,6 +14,7 @@
   "private_dirty_kb": 0,
   "pss_kb": 0,
   "reason": "rss_growth",
+  "reason_code": "growth",
   "rss_kb": 0,
   "schema_version": 3,
   "shared_clean_kb": 0,
@@ -22,6 +23,12 @@
   "system_available_mb": 0,
   "system_total_mb": 0,
   "timestamp": "<timestamp>",
+  "top_processes": [
+    {
+      "name": "<host>",
+      "rss_mb": 0
+    }
+  ],
   "uptime_sec": 0,
   "vm_hwm_kb": 0,
   "vm_size_kb": 0,

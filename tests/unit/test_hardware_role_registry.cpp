@@ -1,7 +1,7 @@
 // Copyright (C) 2025-2026 356C LLC
-// SPDX-License-Identifier: GPL-3.0-or-later
-#include "config.h"
+// SPDX-License-Identifier: GPL-3.0-or-later#include "config.h"
 #include "hardware_role_registry.h"
+#include "hardware_validator.h"
 #include "moonraker_client_mock.h"
 #include "printer_discovery.h"
 #include "printer_fan_state.h"
@@ -189,11 +189,7 @@ TEST_CASE("resolve_role_from_config: no persist leaves config untouched", "[hwro
     cfg->set<std::string>(key, orig); // restore
 }
 
-// ---------------------------------------------------------------------------
-// unresolved_guided_steps: routes unresolvable guided roles to the targeted wizard
-// ---------------------------------------------------------------------------
-
-// Save/restore helper for the seven guided role keys so each [reconfig] test starts
+// Save/restore helper for the seven guided role keys so each test below starts
 // from a known clean slate regardless of residual singleton Config state.
 namespace {
 struct GuidedKeyStash {
@@ -224,170 +220,7 @@ struct GuidedKeyStash {
 };
 } // namespace
 
-TEST_CASE("unresolved_guided_steps: present stale part fan with no candidate yields exactly "
-          "{FanSelect}",
-          "[hwrole][reconfig]") {
-    Config* cfg = Config::get_instance();
-    GuidedKeyStash stash(cfg);
-    stash.clear_all();
-
-    // PRESENT stale role: a part fan that no longer exists. Discovered fans exist but
-    // none are a part-fan candidate (controller_fan/heater_fan are excluded), so neither
-    // the canonical default nor the heuristic guess can resolve it. All other guided keys
-    // are "" (unconfigured) → must be skipped, so the result is EXACTLY {FanSelect}.
-    stash.set(helix::wizard::PART_FAN, "output_pin fan0");
-
-    MoonrakerClientMock client;
-    client.set_fans({"controller_fan Case_Fan", "heater_fan hotend_fan"});
-    client.set_heaters({}); // no heaters → heater roles (all "") contribute nothing
-
-    auto steps = helix::unresolved_guided_steps(cfg, client.hardware());
-    std::vector<helix::wizard::StepId> expected = {helix::wizard::StepId::FanSelect};
-    REQUIRE(steps == expected);
-}
-
-TEST_CASE("unresolved_guided_steps: bed-less printer (absent bed key) does NOT yield HeaterSelect",
-          "[hwrole][reconfig]") {
-    Config* cfg = Config::get_instance();
-    GuidedKeyStash stash(cfg);
-    stash.clear_all();
-
-    // Bed-less printer: heaters/bed is "" (absent/declined) and discovery has no bed.
-    // The hotend heater resolves; fans/part is "" (absent). Neither HeaterSelect nor
-    // FanSelect must appear — an absent key is legitimate, not a reconfig prompt.
-    stash.set(helix::wizard::HOTEND_HEATER, "extruder");
-    stash.set(helix::wizard::BED_HEATER, ""); // explicit: no bed configured
-    stash.set(helix::wizard::PART_FAN, "");   // explicit: no part fan configured
-
-    MoonrakerClientMock client;
-    client.set_heaters({"extruder"}); // bed-less
-    client.set_fans({});
-
-    auto steps = helix::unresolved_guided_steps(cfg, client.hardware());
-    REQUIRE(std::find(steps.begin(), steps.end(), helix::wizard::StepId::HeaterSelect) ==
-            steps.end());
-    REQUIRE(std::find(steps.begin(), steps.end(), helix::wizard::StepId::FanSelect) == steps.end());
-}
-
-TEST_CASE("unresolved_guided_steps: empty when every guided role resolves", "[hwrole][reconfig]") {
-    Config* cfg = Config::get_instance();
-    struct KV {
-        std::string key;
-        std::string orig;
-    };
-    std::vector<KV> stash;
-    auto save = [&](const char* suffix) {
-        std::string k = cfg->df() + suffix;
-        stash.push_back({k, cfg->get<std::string>(k, "")});
-    };
-    save(helix::wizard::PART_FAN);
-    save(helix::wizard::HOTEND_FAN);
-    save(helix::wizard::CHAMBER_FAN);
-    save(helix::wizard::EXHAUST_FAN);
-    save(helix::wizard::HOTEND_HEATER);
-    save(helix::wizard::BED_HEATER);
-
-    cfg->set<std::string>(cfg->df() + helix::wizard::PART_FAN, std::string("fan"));
-    cfg->set<std::string>(cfg->df() + helix::wizard::HOTEND_FAN, std::string(""));
-    cfg->set<std::string>(cfg->df() + helix::wizard::CHAMBER_FAN, std::string(""));
-    cfg->set<std::string>(cfg->df() + helix::wizard::EXHAUST_FAN, std::string(""));
-    cfg->set<std::string>(cfg->df() + helix::wizard::HOTEND_HEATER, std::string("extruder"));
-    cfg->set<std::string>(cfg->df() + helix::wizard::BED_HEATER, std::string("heater_bed"));
-
-    MoonrakerClientMock client;
-    client.set_fans({"fan"});
-    client.set_heaters({"extruder", "heater_bed"});
-
-    auto steps = helix::unresolved_guided_steps(cfg, client.hardware());
-    REQUIRE(steps.empty());
-
-    for (const auto& kv : stash)
-        cfg->set<std::string>(kv.key, kv.orig); // restore
-}
-
-TEST_CASE("unresolved_guided_steps: dedups multiple unresolved fan roles to one FanSelect",
-          "[hwrole][reconfig]") {
-    Config* cfg = Config::get_instance();
-    const std::string pkey = cfg->df() + helix::wizard::PART_FAN;
-    const std::string hkey = cfg->df() + helix::wizard::HOTEND_FAN;
-    const std::string porig = cfg->get<std::string>(pkey, "");
-    const std::string horig = cfg->get<std::string>(hkey, "");
-
-    // Two distinct fan roles both unresolvable (no fans discovered). Heaters resolve
-    // so only FAN-category steps can appear.
-    cfg->set<std::string>(pkey, std::string("output_pin fan0"));
-    cfg->set<std::string>(hkey, std::string("heater_fan gone_fan"));
-
-    MoonrakerClientMock client;
-    client.set_fans({});
-    client.set_heaters({"extruder", "heater_bed"});
-
-    auto steps = helix::unresolved_guided_steps(cfg, client.hardware());
-    long fan_count = std::count(steps.begin(), steps.end(), helix::wizard::StepId::FanSelect);
-    REQUIRE(fan_count == 1);
-
-    cfg->set<std::string>(pkey, porig); // restore
-    cfg->set<std::string>(hkey, horig);
-}
-
-TEST_CASE("decline_unresolved_guided_roles: present unsatisfiable role becomes \"\", resolvable "
-          "untouched",
-          "[hwrole][reconfig]") {
-    Config* cfg = Config::get_instance();
-    GuidedKeyStash stash(cfg);
-    stash.clear_all();
-
-    // PART_FAN: present but unsatisfiable (no candidate fan discovered) → must be declined.
-    // HOTEND_HEATER: present and resolvable (extruder is live) → must be left untouched.
-    stash.set(helix::wizard::PART_FAN, "output_pin fan0");
-    stash.set(helix::wizard::HOTEND_HEATER, "extruder");
-
-    MoonrakerClientMock client;
-    client.set_fans({"controller_fan Case_Fan"}); // no part-fan candidate
-    client.set_heaters({"extruder", "heater_bed"});
-
-    bool changed = helix::decline_unresolved_guided_roles(cfg, client.hardware());
-    REQUIRE(changed);
-    // Stale unsatisfiable role was written to "" (declined sentinel).
-    REQUIRE(cfg->get<std::string>(cfg->df() + helix::wizard::PART_FAN, "MISSING").empty());
-    // Resolvable role left exactly as configured.
-    REQUIRE(cfg->get<std::string>(cfg->df() + helix::wizard::HOTEND_HEATER, "") == "extruder");
-
-    // Idempotent: a second pass with the role now declined ("") changes nothing.
-    REQUIRE_FALSE(helix::decline_unresolved_guided_roles(cfg, client.hardware()));
-}
-
-TEST_CASE("settle_targeted_reconfig: finishing declines guided roles the session's steps "
-          "cannot show",
-          "[hwrole][reconfig]") {
-    // A preset can save a role the current printer cannot satisfy (ForgeX/zmod
-    // AD5M Pro: fans/aux = "fan_generic internal_fan" with no such fan live).
-    // FanSelect has no aux dropdown, so finishing the session can never resolve
-    // the aux role — without the settlement the wizard relaunches every boot.
-    Config* cfg = Config::get_instance();
-    GuidedKeyStash stash(cfg);
-    stash.clear_all();
-    stash.set(helix::wizard::kAuxFan, "fan_generic internal_fan");
-    stash.set(helix::wizard::PART_FAN, "fan"); // resolvable: the step has a control for it
-
-    MoonrakerClientMock client;
-    client.set_fans({"fan"}); // live part fan; nothing matches the aux vocabulary
-    client.set_heaters({});
-
-    // Discovery routes the unresolved aux role into a FanSelect session...
-    std::vector<helix::wizard::StepId> expected = {helix::wizard::StepId::FanSelect};
-    REQUIRE(helix::unresolved_guided_steps(cfg, client.hardware()) == expected);
-
-    // ...the user finishes it (the app's on_complete runs the settlement)...
-    REQUIRE(helix::settle_targeted_reconfig(cfg, client.hardware()));
-
-    // ...and the next boot must not relaunch the wizard.
-    REQUIRE(helix::unresolved_guided_steps(cfg, client.hardware()).empty());
-}
-
-// ---------------------------------------------------------------------------
 // heal_heater_roles: the discovery-time batch over the hotend and bed roles.
-// ---------------------------------------------------------------------------
 
 namespace {
 
@@ -470,4 +303,62 @@ TEST_CASE("guess never returns a non-candidate", "[hwrole][guess]") {
             CHECK((g.empty() || desc->is_candidate(g)));
         }
     }
+}
+
+// settle_unreported_roles: only a role naming hardware never reported is settled
+
+// A K1C on a modded Klipper config keeps the k1c preset's stock exhaust name,
+// output_pin fan1, which this printer never had. Every boot() validates as
+// discovery does, which records the hardware into the inventory.
+TEST_CASE("settle_unreported_roles: settles only hardware this printer never reported",
+          "[hwrole][settle]") {
+    Config* cfg = Config::get_instance();
+    const std::string hw_key = cfg->df() + "hardware";
+    const nlohmann::json* hw_node = cfg->try_get_json(hw_key);
+    const nlohmann::json saved_hw = hw_node ? *hw_node : nlohmann::json::object();
+    cfg->set<nlohmann::json>(hw_key, nlohmann::json::object());
+    GuidedKeyStash stash(cfg);
+    stash.clear_all();
+    stash.set(helix::wizard::EXHAUST_FAN, "output_pin fan1");
+    stash.set(helix::wizard::PART_FAN, "fan");
+    stash.set(helix::wizard::HOTEND_HEATER, "extruder");
+    stash.set(helix::wizard::BED_HEATER, "heater_bed");
+    const std::vector<std::string> fans = {"fan", "fan_generic chamber", "heater_fan hotend"};
+    MoonrakerClientMock client;
+    client.set_fans(fans);
+    client.set_heaters({"extruder", "heater_bed"});
+    const auto boot = [&] { return HardwareValidator().validate(cfg, client.hardware()); };
+    const auto role = [&](const char* suffix) {
+        return cfg->get<std::string>(cfg->df() + suffix, "?");
+    };
+    const auto reports_missing = [](const HardwareValidationResult& r, const std::string& name) {
+        return std::any_of(r.expected_missing.begin(), r.expected_missing.end(),
+                           [&](const HardwareIssue& i) { return i.hardware_name == name; });
+    };
+
+    SECTION("a preset fan the printer never had is settled") {
+        boot(); // records the fans: the inventory now knows this printer's fans
+        boot();
+        CHECK(role(helix::wizard::EXHAUST_FAN).empty());
+    }
+    SECTION("a fan that went away keeps its role and is reported") {
+        client.set_fans({"fan", "output_pin fan1"});
+        boot();
+        client.set_fans(fans);
+        CHECK(reports_missing(boot(), "output_pin fan1"));
+        CHECK(role(helix::wizard::EXHAUST_FAN) == "output_pin fan1");
+    }
+    SECTION("a bed heater that went away keeps its role and is reported") {
+        boot();
+        client.set_heaters({"extruder"});
+        CHECK(reports_missing(boot(), "heater_bed"));
+        CHECK(role(helix::wizard::BED_HEATER) == "heater_bed");
+    }
+    SECTION("with no record of this printer's fans nothing is settled") {
+        client.set_fans({"fan"});
+        CHECK_FALSE(helix::settle_unreported_roles(cfg, client.hardware(),
+                                                   HardwareValidator::load_seen_hardware(cfg)));
+        CHECK(role(helix::wizard::EXHAUST_FAN) == "output_pin fan1");
+    }
+    cfg->set<nlohmann::json>(hw_key, saved_hw);
 }

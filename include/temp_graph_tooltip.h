@@ -20,7 +20,7 @@
 #include <cstdint>
 #include <optional>
 
-namespace helix::temp_graph_internal {
+namespace helix::temp_graph::detail {
 
 /// Tap radius in pixels. Trades "hard to hit a 2px line with a fingertip"
 /// against "hard to dismiss because nothing is ever a miss". Tune on a real
@@ -116,4 +116,4 @@ lv_area_t temp_graph_tooltip_box_area(const temp_graph_geometry_t& geo, int32_t 
 /// LV_EVENT_DRAW_POST handler. No-op unless a sample is pinned.
 void temp_graph_tooltip_draw_cb(lv_event_t* e);
 
-} // namespace helix::temp_graph_internal
+} // namespace helix::temp_graph::detail

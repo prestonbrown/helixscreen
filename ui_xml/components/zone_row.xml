@@ -15,6 +15,7 @@
     <prop name="reading_subject" type="string" default=""/>
     <prop name="status_subject" type="string" default=""/>
     <prop name="verdict_subject" type="string" default=""/>
+    <prop name="slots_hidden_subject" type="string" default=""/>
     <prop name="group_hidden_subject" type="string" default=""/>
     <prop name="group_text_subject" type="string" default=""/>
     <prop name="row_index" type="string" default=""/>
@@ -35,7 +36,10 @@
               scrollable="false" clickable="false">
         <lv_obj flex_grow="1" flex_flow="column" style_pad_gap="#space_xs" scrollable="false" clickable="false">
           <text_body name="zone_label" bind_text="$label_subject"/>
-          <text_small name="zone_slots" bind_text="$slots_subject" style_text_color="#text_muted"/>
+          <!-- Hidden for a zone with no slots to name (a standalone dryer), so the row has no blank line. -->
+          <text_small name="zone_slots" bind_text="$slots_subject" style_text_color="#text_muted">
+            <bind_flag_if_eq subject="$slots_hidden_subject" flag="hidden" ref_value="1"/>
+          </text_small>
         </lv_obj>
         <text_body name="zone_reading" width="content" bind_text="$reading_subject"/>
         <!-- The bind_style_if_eq elements must nest INSIDE zone_status, not beside it:

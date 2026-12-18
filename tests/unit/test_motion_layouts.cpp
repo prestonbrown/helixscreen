@@ -20,12 +20,15 @@
 #include "ui_settings_motion.h"
 
 #include "../lvgl_ui_test_fixture.h"
+#include "../test_helpers/keypad_reset_key.h"
 #include "app_globals.h"
 #include "config.h"
 #include "core/static_panel_registry.h"
 #include "core/update_queue.h"
 #include "moonraker_api.h"
 #include "moonraker_client_mock.h"
+#include "printer_capabilities_state.h"
+#include "printer_network_state.h"
 #include "printer_state.h"
 #include "settings_manager.h"
 
@@ -42,9 +45,7 @@ using helix::Axis;
 using helix::JogButtonStep;
 using helix::MotionLayout;
 
-// ============================================================================
 // Pure helpers
-// ============================================================================
 
 TEST_CASE("jog steps: distances sort ascending and duplicates merge", "[motion-layout]") {
     // The shipped table: Coarse inner repeats Fine outer, Turbo inner Coarse outer.
@@ -137,13 +138,12 @@ TEST_CASE_METHOD(HelixTestFixture, "motion layout setting defaults to the pad an
     s.set_motion_layout(MotionLayout::Pad);
 }
 
-// ============================================================================
 // Panel
-// ============================================================================
 
 namespace {
 
-/// Records every relative move and home, acking at once.
+/// Records every move as the travel it makes, and every home, acking at once. A Z jog goes
+/// out as an absolute target; its travel is the target less the Z it starts from.
 class RecordingMotionAPI : public MoonrakerMotionAPI {
   public:
     using MoonrakerMotionAPI::MoonrakerMotionAPI;
@@ -153,6 +153,16 @@ class RecordingMotionAPI : public MoonrakerMotionAPI {
     void move_relative(double dx, double dy, double dz, double, double, SuccessCallback on_success,
                        ErrorCallback) override {
         moves.push_back({dx, dy, dz});
+        if (on_success)
+            on_success();
+    }
+    void move_to(const helix::AxisTarget& target, double, double, SuccessCallback on_success,
+                 ErrorCallback, std::optional<double> start_z) override {
+        REQUIRE(target.z.has_value());
+        REQUIRE(start_z.has_value());
+        REQUIRE_FALSE(target.x.has_value());
+        REQUIRE_FALSE(target.y.has_value());
+        moves.push_back({0.0, 0.0, *target.z - *start_z});
         if (on_success)
             on_success();
     }
@@ -482,6 +492,26 @@ TEST_CASE_METHOD(LayoutFixture, "motion layout: the settings dropdown picks the 
     helix::SettingsManager::instance().set_motion_layout(MotionLayout::AxisRows);
     drain();
     CHECK(lv_dropdown_get_selected(dropdown) == 3);
+}
+
+TEST_CASE_METHOD(LayoutFixture, "motion settings: each field's keypad resets to its shipped value",
+                 "[motion-layout][keypad]") {
+    ui_keypad_init(lv_screen_active());
+    helix::settings::show_motion_settings_overlay();
+    drain();
+    helix::test::keypad_open_from("jog_speed_z_field");
+    CHECK(helix::test::keypad_press_reset() == "10");
+    helix::test::keypad_open_from("fine_inner_row");
+    CHECK(helix::test::keypad_press_reset() == "0.1");
+    helix::test::keypad_open_from("bed_map_clearance_row");
+    CHECK(helix::test::keypad_press_reset() == "5");
+
+    // An inner step stays below its outer one, so a shipped inner past it cannot be set.
+    helix::SettingsManager::instance().set_jog_distance(helix::JogMode::Fine, true, 0.05f);
+    helix::test::keypad_open_from("fine_inner_row");
+    CHECK_FALSE(helix::test::keypad_reset_key_shown());
+    ui_keypad_hide();
+    NavigationManager::instance().shutdown();
 }
 
 namespace {

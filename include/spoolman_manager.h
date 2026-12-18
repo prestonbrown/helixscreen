@@ -24,7 +24,6 @@ class IMoonrakerAPI;
 /**
  * @brief Centralized Spoolman weight polling, circuit breaker, and identity cache
  *
- * Extracted from AmsState to decouple Spoolman from AMS hardware.
  * Spoolman works independently — printers without AMS can still use
  * Spoolman for filament tracking.
  *
@@ -37,8 +36,7 @@ class IMoonrakerAPI;
  * - Each fetched spool record, filed as its lane's Spoolman record
  *   (`file_spool_on_lane()`)
  *
- * @note The charter used to be "polling + circuit breaker, holds no spool data".
- *       It is deliberately wider now: this class also owns a per-`spool_id`
+ * @note Beyond polling and the circuit breaker, this class also owns a per-`spool_id`
  *       cache of `helix::SpoolIdentity` (vendor / filament name / material).
  *       That data lives here rather than on `SlotInfo` on purpose — the weight
  *       poll files lane records and never writes a slot (a slot write would
@@ -121,18 +119,15 @@ class SpoolmanManager {
      * refresh_spool() walks the slots linked to one id.
      *
      * The bypass spool is a lane like any other: @p slot_index
-     * helix::ams::kBypassSlotIndex names it (@p backend_index is then unused),
-     * and its answer is filed on the bypass lane and written to the bypass
-     * record.
+     * helix::ams::kBypassSlotIndex names it, and its answer is filed on the
+     * bypass lane and written to the bypass record.
      *
      * Called with mutex_ held, which is what makes api_ safe to read.
      */
-    void fetch_linked_slot(int backend_index, int slot_index, int spoolman_id);
+    void fetch_linked_slot(int slot_index, int spoolman_id);
 
   public:
-    // ========================================================================
     // Spoolman identity side channel
-    // ========================================================================
 
     /**
      * @brief Look up the cached identity for a spool id
@@ -194,13 +189,12 @@ class SpoolmanManager {
      * cached slot and the slot's subjects. A filing that changes nothing stops
      * at the lane.
      *
-     * @param owner         The backend holding the slot
-     * @param backend_index Its index in AmsState
-     * @param slot_index    Slot the spool is linked on (0-based, global)
-     * @param spool         The record Spoolman returned
+     * @param owner      The backend holding the slot
+     * @param slot_index Slot the spool is linked on (0-based, global)
+     * @param spool      The record Spoolman returned
      * @return whether the lane's Spoolman record changed
      */
-    static bool apply_fetched_spool(helix::AmsBackend& owner, int backend_index, int slot_index,
+    static bool apply_fetched_spool(helix::AmsBackend& owner, int slot_index,
                                     const SpoolInfo& spool);
 
     /// Mark a spool id as unresolvable (Spoolman answered "no such spool").
@@ -238,12 +232,19 @@ class SpoolmanManager {
     static constexpr uint32_t kCbBackoffMs = 30000;
     static constexpr uint32_t kDebounceMs = 5000;
     static constexpr uint32_t kPollIntervalMs = 30000;
+    /// How long Spoolman must keep answering before another outage warns again,
+    /// so a server that keeps dropping out and coming back warns once.
+    static constexpr uint32_t kUnavailableRearmMs = 10 * 60 * 1000;
 
     uint32_t last_refresh_ms_ = 0;
     int consecutive_failures_ = 0;
     uint32_t cb_tripped_at_ms_ = 0;
     bool cb_open_ = false;
     bool unavailable_notified_ = false;
+    bool healthy_since_set_ = false;
+    uint32_t healthy_since_ms_ = 0;
+
+    void note_fetch_succeeded();
 
     void reset_circuit_breaker();
 

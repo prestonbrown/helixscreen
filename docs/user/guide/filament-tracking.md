@@ -27,7 +27,7 @@ Nothing needs to be turned on.
 
 **A single spool (no multi-filament system):** tap the spool icon on the Filament panel to set up the **external spool**: material, color and brand. Once it is set, the preset heat buttons, the purge temperature and the **Active Spool** widget on the Home panel all use it. See [External Spool Configuration](filament.md#external-spool-configuration).
 
-**A multi-filament system:** each slot has its own material, color, brand and remaining weight. Systems that read a spool's tag (Creality CFS, Snapmaker U1) fill these in when you seat a spool. On other systems, tap a slot and choose **Edit Spool** to enter them yourself. See [Editing Filament Properties](filament.md#editing-filament-properties).
+**A multi-filament system:** each slot has its own material, color, brand and remaining weight. Systems that read a spool's tag (Creality CFS, Snapmaker U1) fill these in when you seat a spool. On other systems, tap a slot and choose **Edit Spool** to enter them yourself. See [Editing Filament Properties](filament-ams-panel.md#editing-filament-properties).
 
 ### Where a lane's details come from
 
@@ -40,7 +40,7 @@ HelixScreen keeps no private copy of your lanes. A lane shows, in this order of 
 Because everything lives on the printer:
 
 - **A second screen agrees with this one.** Another HelixScreen, Mainsail or Fluidd showing the same printer sees the same lanes, and a change made on any of them shows up here within about ten seconds.
-- **Saving waits for the printer.** The spool editor shows **Saving...** and closes once the printer has the new details. If the printer cannot take them, the editor stays open, keeps what you typed and shows a line under Save, for example **Not saved: the printer did not confirm it. Try again.** Nothing is queued to retry later.
+- **Saving waits for the printer.** The spool editor shows **Saving...** and closes once the printer has the new details. While the filament system is busy loading or unloading, it says the save waits for that instead, for example **Saves when the load on Lane 2 finishes.** If the printer cannot take the details, the editor stays open, keeps what you typed and shows a line above the spool, for example **Not saved: the printer did not confirm it. Try again.** Nothing is queued to retry later.
 - **Editing waits for the connection.** While HelixScreen is connecting or reading the lanes for the first time, **Edit Spool** is unavailable and the editor shows **Loading lane details...**. While the printer is disconnected, edits are refused.
 
 ### How remaining weight is estimated
@@ -74,22 +74,22 @@ HelixScreen talks to Spoolman **through Moonraker**. You give HelixScreen your S
 
 You need a running Spoolman server on your network. Then, on the printer:
 
-1. Open **Settings > Devices > Spoolman**.
+1. Open **Settings > Printing > Spoolman**.
 2. Under **Server Setup**, enter your server's **IP Address / Hostname** and **Port** (the port starts as `7912`).
 3. Tap **Connect**.
 
 HelixScreen checks that the server is reachable and sets up Moonraker for you; you do not edit `moonraker.conf` by hand. Once connected, the page shows **Spoolman Server** with **Change** and **Remove** buttons. **Remove** asks you to confirm, then takes the Spoolman setting out of Moonraker and restarts that service.
 
-Every setting on that page is described in [Settings > Devices > Spoolman](settings/devices.md#spoolman).
+Every setting on that page is described in [Settings > Printing > Spoolman](settings/printing.md#spoolman).
 
 ### Weight sync
 
 With Spoolman connected, HelixScreen does not subtract weight itself for linked spools. Spoolman does, against the **active spool**, as the print runs. HelixScreen reads the new weight back so the screen stays current:
 
-- **Sync with Spoolman**, under **Settings > Devices > Spoolman > Weight Sync**, is on by default. In 1.1 the switch is saved but does not stop the reading: the Home, Filament and Spoolman screens still read weights while they are open, and the switch only affects the reading while the Spoolman settings page itself is open.
+- **Sync with Spoolman**, under **Settings > Printing > Spoolman > Weight Sync**, is on by default. In 1.1 the switch is saved but does not stop the reading: the Home, Filament and Spoolman screens still read weights while they are open, and the switch only affects the reading while the Spoolman settings page itself is open.
 - Weights are also read again whenever a print starts, pauses or completes.
 - **Refresh Interval** offers 30 s, 1 min, 2 min and 5 min. In 1.1 the choice is saved but the screen still checks every 30 seconds whichever you pick.
-- On a printer with several tools or lanes, turn on **Switch spools at each tool change** (same page) so each tool's filament is charged to that tool's spool. See [Switch spools at each tool change](settings/devices.md#switch-spools-at-each-tool-change).
+- On a printer with several tools or lanes, HelixScreen switches the active spool at each tool change, so each tool's filament is charged to that tool's spool. Nothing to turn on; see [Spool switching at each tool change](settings/printing.md#spool-switching-at-each-tool-change).
 
 HelixScreen writes to Spoolman only when you make a change (linking a spool, editing a spool, creating one, saving a pressure advance value), and when it switches the active spool as described below.
 
@@ -99,7 +99,6 @@ HelixScreen writes to Spoolman only when you make a change (linking a spool, edi
 
 1. Sync with Spoolman.
 2. Refresh Interval.
-3. Switch spools at each tool change.
 
 ### Browsing and linking spools
 
@@ -109,21 +108,43 @@ With Spoolman connected, **Advanced > Spoolman** opens the spool inventory:
 
 - **The list.** Every spool in your Spoolman database, each with a color-coded spool picture, its weight and the percentage left. A warning icon marks any spool under 100 g. The title shows how many spools there are.
 - **Search and filter.** Type in **Search spools...** to find a spool by vendor, material, filament name, location or ID number. When any spool has a storage location, a location dropdown appears beside the search box.
-- **Refresh and add.** The round refresh button in the header reloads the list. **+ Add** creates a spool (below).
-- **The spool menu.** Tap a spool for **Set Active**, **Edit**, **Print Label** (which asks you to set up a label printer first if you have none), **Duplicate**, **Archive** and **Delete**. Archive asks you to confirm and can be undone from Spoolman's own web page. It is not offered for the active spool.
+- **Header buttons.** **+** creates a spool (below), the refresh button reloads the list, and the gear opens [Spoolman settings](settings/printing.md#spoolman).
+- **The spool menu.** Tap a spool for **Set Active**, **Edit**, **Print Label** (which asks you to set up a label printer first if you have none), **Duplicate**, **Archive** and **Delete**, plus **Use for Next Load** on Happy Hare and AFC (see [Next load](filament-ams-panel.md#sidebar)). Archive asks you to confirm and can be undone from Spoolman's own web page. It is not offered for the active spool.
 - **Set Active** tells Spoolman and HelixScreen that this is the spool feeding the printer. The Home panel's **Active Spool** widget shows it.
-- **Link a spool to a slot.** Tap a slot and choose **Select Spool**, or tap the Spoolman button in the spool editor's header, to pick from Spoolman and fill in that slot's brand, material, color and temperatures. A spool already linked to another slot is grayed out. See [Editing Filament Properties](filament.md#editing-filament-properties).
+- **Link a spool to a slot.** Tap a slot and choose **Select Spool**, or tap **New Spool** at the top of the slot's spool editor, then tap **Use** on a spool. The slot takes that spool's brand, material, color and temperatures. A spool already in another slot moves to this one, unless it is feeding the current print. See [Putting in a different spool](filament-ams-panel.md#putting-in-a-different-spool).
 - **Scan to link.** Scan a QR-coded spool label to look the spool up and link it. See [Barcode Scanner](barcode-scanner.md) and [Label Printing](label-printing.md).
 
 ### Adding a spool
 
-Tap **+ Add** to start **New Spool**, which has three steps:
+Tap **+** to start **New Spool**, which has three steps:
 
 1. **Vendor.** Search your vendors or tap **+ New**. When your Spoolman server offers it, matches from SpoolmanDB (Spoolman's public catalog) are listed under **From SpoolmanDB**.
 2. **Filament.** Choose an existing filament or tap **+ New** to create one with its material, color, temperature ranges and weight.
 3. **Spool details.** Set **Remaining Weight (g)**, **Price**, an optional lot number and optional notes, then tap **Create Spool**.
 
 HelixScreen creates the vendor, filament and spool in Spoolman together, so the new spool is ready to link right away.
+
+### Adding a slot's spool to Spoolman
+
+A slot you set up by hand, or one whose spool came from a tag, isn't in Spoolman until you add it. When Spoolman is set up, the slot's spool editor offers this in one tap:
+
+1. Tap the slot and choose **Edit Spool**.
+2. Tap **Add to Spoolman** (**Track this spool's weight there**).
+3. HelixScreen adds the spool to Spoolman with the slot's brand, material, color and weight, and links the slot to it. If Spoolman already has that brand's filament in a close color, it asks whether to use it or add a new one.
+
+From then on Spoolman tracks the spool's weight. Spoolman needs a brand, a material and a color; if one is missing, a message says which, so you can pick it on the editor's Filament page and try again. See [Adding a slot's spool to Spoolman](filament-ams-panel.md#adding-a-slots-spool-to-spoolman).
+
+Putting a new spool in an empty slot adds it to Spoolman too: **Same Filament, New Spool** on the empty slot does it in one tap, and **Not Listed? Add New Spool** in the spool list does it while **Add to Spoolman** is ticked. The spool tiles there start with your [favorite filaments](filament-ams-panel.md#favorite-filaments), so a spool you buy often is one tap to describe.
+
+### Archiving a spool when you clear its slot
+
+When a Spoolman spool runs out, clearing its slot can archive it in Spoolman at the same time:
+
+1. Tap the slot, choose **Edit Spool**, and tap **Clear Lane**.
+2. Leave **Spool is empty, archive it in Spoolman** ticked. It is ticked for you when the spool ran out or has less than 20 g left; untick it to keep the spool in your inventory.
+3. Tap **Clear**.
+
+The spool is archived only once the slot has really been cleared, and only the spool that was in that slot. An archived spool can be brought back from Spoolman's own web page.
 
 ### Which spool Spoolman charges on a multi-filament system
 
@@ -143,6 +164,10 @@ Some systems set the active spool themselves, and HelixScreen leaves it to them:
 
 On systems that read a spool's tag, a tag that names a Spoolman spool links the slot to that spool, just as picking it by hand would. A tag naming a spool Spoolman does not have gets a short notice and leaves the slot alone. **Link Spools from Tags** in the filament system's settings turns this off.
 
+Per-lane tag readers (systems that publish a Lane Status interface) can also hold a tag that names no spool at all. Pick a spool for that lane while the tag is seated, and HelixScreen pairs the tag with your pick. The next time that tag is seated, the lane links to that spool by itself. Your own pick always wins, and picking a different spool while the tag is seated re-pairs it. A link made any other way, such as by the firmware or another screen, never creates a pairing, and a reader that serves several lanes is never paired.
+
+Pairings need Spoolman. With Spoolman 0.27.0 or newer they live in Spoolman's own tag table, shared by every printer and tool on that Spoolman. With an older Spoolman they live in Moonraker's database on the printer, and move into Spoolman's tag table on their own after you upgrade Spoolman.
+
 ### Pressure advance per filament
 
 > Added in 1.1.
@@ -161,14 +186,14 @@ However it is tracked, remaining filament shows in the same places:
 
 | Where | What it shows |
 |---|---|
-| **Active Spool** widget (Home panel) | The loaded spool's color, material, brand and, at wider sizes, remaining and total weight, for example 750g / 1000g. Works with or without Spoolman |
-| **Multi-filament system screens** | Remaining weight of the loaded slot and of each slot |
-| **Edit Spool** editor | The slot's remaining weight, and its full weight when known |
+| **Active Spool** widget (Home panel) | The loaded spool's color, material, brand and, at wider sizes, what is left, for example 750 g · 75%. Works with or without Spoolman |
+| **Multi-filament system screens** | What is left on the loaded slot and on each slot, as grams and a percent (850 g · 85%), or the percent alone where space is tight |
+| **Edit Spool** editor | The slot's remaining weight, its spool size and the percent left, for example 850 g of 1 kg · 85% |
 | **Spoolman inventory** | Weight and percentage left for every spool, with a warning icon under 100 g |
 
 **Running out** mid-print is caught by your filament sensors and multi-filament hardware, not by the weight number. The printer's firmware pauses the print and HelixScreen guides you through reloading. On **AFC** and **Happy Hare**, a backup slot you configured can take over automatically (Endless Spool). On the **Creality CFS**, **Auto-Refill** is run by the box and always pauses first: it switches only when Auto-Refill is on and another slot holds the exact same material and color. See [Reading Error States](filament.md#reading-error-states), [Slot Context Menu](filament.md#slot-context-menu) and [Sensors](sensors.md).
 
-> **Tip:** The remaining weight is only as good as the starting number. When you load a fresh spool, set its weight (enter the grams in the Edit Spool editor, or link a fresh Spoolman spool) so the estimate starts from the right place.
+> **Tip:** The remaining weight is only as good as the starting number. When you load a fresh spool, set its weight (in the Edit Spool editor, or by linking a fresh Spoolman spool) so the estimate starts from the right place. A spool whose weight HelixScreen doesn't know shows as full: a full spool of its size, or 1 kg when the size isn't known either.
 
 ---
 
@@ -182,7 +207,7 @@ However it is tracked, remaining filament shows in the same places:
 ## See Also
 
 - [Filament Management](filament.md): load and unload, AMS slots, drying and humidity, and the spool editors
-- [Settings > Devices > Spoolman](settings/devices.md#spoolman): every Spoolman setting in one place
+- [Settings > Printing > Spoolman](settings/printing.md#spoolman): every Spoolman setting in one place
 - [Sensors](sensors.md): filament runout and motion sensors
 - [Barcode Scanner](barcode-scanner.md): scan Spoolman QR codes
 - [Label Printing](label-printing.md): print spool labels that link back to Spoolman

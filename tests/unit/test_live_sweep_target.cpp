@@ -31,6 +31,7 @@ void check_plan(const std::optional<SweepPlan>& plan, float start, float end, fl
 
 LiveSweepFacts reachable_facts() {
     LiveSweepFacts facts;
+    // FIXED_TMP_OK: read-only input: nothing listens at this socket
     facts.socket_path = "/tmp/k.sock";
     facts.socket_reachable = true;
     facts.cfg.accel_chip = "adxl345";
@@ -222,5 +223,19 @@ TEST_CASE("parse_klippy_uds_address reads /server/config", "[sweep_preview][targ
     CHECK(parse_klippy_uds_address(json::parse(R"({"config":{"server":{"klippy_uds_address":7}}})"))
               .empty());
     CHECK(parse_klippy_uds_address(json::parse(R"(["/tmp/k"])")).empty());
+    // FIXED_TMP_OK: read-only input: a JSON value for the parser
     CHECK(parse_klippy_uds_address(json("/tmp/k")).empty());
+}
+
+TEST_CASE("the intro names the chip the shaper sweeps record with",
+          "[sweep_preview][target][input_shaper][2265]") {
+    // One accel_chip serves both axes.
+    CHECK(accel_chips_label(chips("lis2dw", "", "")) == "lis2dw");
+    // Per-axis chips: both names when they differ, one when they agree.
+    CHECK(accel_chips_label(chips("", "adxl345 x", "adxl345 y")) == "X: adxl345 x, Y: adxl345 y");
+    CHECK(accel_chips_label(chips("", "adxl345 a", "adxl345 a")) == "adxl345 a");
+    // A per-axis chip wins over accel_chip for its axis.
+    CHECK(accel_chips_label(chips("lis2dw", "adxl345 x", "")) == "X: adxl345 x, Y: lis2dw");
+    // No chip named: the caller falls back to the sensor count.
+    CHECK(accel_chips_label(chips("", "", "")).empty());
 }

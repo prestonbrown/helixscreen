@@ -16,6 +16,7 @@
 
 #include "../test_helpers/print_status_preview_fixture.h"
 #include "config.h"
+#include "gcode_preview_cache.h"
 
 #include <fstream>
 
@@ -30,7 +31,7 @@ constexpr const char* kPrintA = "pause_markers_demo.gcode";
 std::filesystem::path cached_copy(const std::filesystem::path& cache_root) {
     std::error_code ec;
     for (const auto& entry : std::filesystem::directory_iterator(cache_root / "gcode_temp", ec)) {
-        if (entry.path().filename().string().rfind("print_view_", 0) == 0) {
+        if (entry.path().filename().string().rfind(helix::gcode::kPreviewCachePrefix, 0) == 0) {
             return entry.path();
         }
     }
@@ -175,4 +176,56 @@ TEST_CASE_METHOD(PrintStatusPreviewFixture,
     drain();
 
     CHECK(transfers_.held_count() == held_before + 1);
+}
+
+TEST_CASE_METHOD(PrintStatusPreviewFixture,
+                 "Print status: a tree rebuilt for a layout change adopts the parsed preview",
+                 "[print_status][preview_fetch][runtime-rotation][slow]") {
+    report_print(kPrintA);
+    start_fetch(kPrintA);
+    land(kPrintA);
+    REQUIRE(helix::ui::gcode_viewer_has_content(viewer_));
+
+    PrintStatusPanelTestAccess::tear_down_preview_for_rebuild(*panel_);
+    lv_obj_t* rebuilt = helix::ui::gcode_viewer_create(test_screen());
+    REQUIRE(rebuilt != nullptr);
+    lv_obj_set_size(rebuilt, 240, 240);
+    lv_obj_update_layout(rebuilt);
+    PrintStatusPanelTestAccess::set_gcode_viewer(*panel_, rebuilt);
+
+    const size_t held_before = transfers_.held_count();
+    PrintStatusPanelTestAccess::load_gcode_for_viewing(*panel_, kPrintA);
+    drain();
+
+    // No second download: the new viewer holds the file the old one parsed.
+    CHECK(transfers_.held_count() == held_before);
+    CHECK(helix::ui::gcode_viewer_has_content(rebuilt));
+    CHECK(gcode_displayed_file() == kPrintA);
+
+    PrintStatusPanelTestAccess::set_gcode_viewer(*panel_, viewer_);
+    helix::ui::gcode_viewer_clear(rebuilt);
+    lv_obj_delete(rebuilt);
+    helix::ui::gcode_viewer_discard_handoff();
+}
+
+TEST_CASE_METHOD(PrintStatusPreviewFixture,
+                 "Print status: a rebuild leaves another file's parked handoff in place",
+                 "[print_status][preview_fetch][runtime-rotation][slow]") {
+    report_print(kPrintA);
+    start_fetch(kPrintA);
+    land(kPrintA);
+    REQUIRE(helix::ui::gcode_viewer_has_content(viewer_));
+
+    // The detail view parked another file while its start awaits confirmation.
+    const std::string other = "other_print.gcode";
+    const std::string other_path = (cache_.dir / "other_print.gcode").string();
+    { std::ofstream(other_path) << "G1 X1\n"; }
+    REQUIRE(helix::ui::gcode_viewer_park_file_handoff(other, other_path));
+    REQUIRE(helix::ui::gcode_viewer_has_handoff_for(other));
+
+    PrintStatusPanelTestAccess::tear_down_preview_for_rebuild(*panel_);
+
+    CHECK(helix::ui::gcode_viewer_has_handoff_for(other));
+    CHECK_FALSE(helix::ui::gcode_viewer_has_handoff_for(kPrintA));
+    helix::ui::gcode_viewer_discard_handoff();
 }

@@ -28,6 +28,7 @@
 #include "moonraker_api.h"
 #include "moonraker_client_mock.h"
 #include "printer_motion_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "settings_manager.h"
 #include "theme_manager.h"
@@ -69,17 +70,45 @@ TEST_CASE("keypad params seed the commanded value and bound by the envelope", "[
     CHECK(x->max_value == Catch::Approx(350.0f));
     CHECK_FALSE(x->allow_negative);
 
-    // Z's minimum is below zero, so negative input is allowed there.
-    const auto z = helix::keypad_params_for_axis(bounds, helix::Axis::Z, -1.25);
+    // Z stops at 0 even where position_min reaches below it.
+    const auto z = helix::keypad_params_for_axis(bounds, helix::Axis::Z, 10.0);
     REQUIRE(z.has_value());
-    CHECK(z->seed == Catch::Approx(-1.25f));
-    CHECK(z->min_value == Catch::Approx(-5.0f));
+    CHECK(z->min_value == Catch::Approx(0.0f));
     CHECK(z->max_value == Catch::Approx(200.0f));
-    CHECK(z->allow_negative);
+    CHECK_FALSE(z->allow_negative);
+
+    // A head left below 0 (Z-offset calibration) can confirm where it is, and
+    // negative input is allowed to type it.
+    const auto below = helix::keypad_params_for_axis(bounds, helix::Axis::Z, -1.25);
+    REQUIRE(below.has_value());
+    CHECK(below->seed == Catch::Approx(-1.25f));
+    CHECK(below->min_value == Catch::Approx(-1.25f));
+    CHECK(below->allow_negative);
 
     // Y has no known envelope: an absolute move would have nothing to clamp
     // against, so there is nothing to open a keypad with.
     CHECK_FALSE(helix::keypad_params_for_axis(bounds, helix::Axis::Y, 10.0).has_value());
+}
+
+TEST_CASE("keypad params accept the seed of a head parked past the limit", "[motion][coords]") {
+    // Y 370 at the brush, past a 352 print-area limit: confirming the shown
+    // value, or typing one between it and the limit, must not be refused.
+    helix::AxisBounds bounds;
+    bounds.has_y = true;
+    bounds.y_min = -6.2f;
+    bounds.y_max = 352.0f;
+
+    const auto y = helix::keypad_params_for_axis(bounds, helix::Axis::Y, 370.0);
+    REQUIRE(y.has_value());
+    CHECK(y->seed == Catch::Approx(370.0f));
+    CHECK(y->seed <= y->max_value);
+    CHECK(y->max_value == Catch::Approx(370.0f));
+    CHECK(y->min_value == Catch::Approx(-6.2f));
+
+    // Inside the envelope the range is the envelope.
+    const auto inside = helix::keypad_params_for_axis(bounds, helix::Axis::Y, 100.0);
+    REQUIRE(inside.has_value());
+    CHECK(inside->max_value == Catch::Approx(352.0f));
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture, "coordinate readouts follow the commanded/actual preference",
@@ -149,11 +178,9 @@ TEST_CASE_METHOD(LVGLUITestFixture, "coordinate readouts follow the commanded/ac
     helix::ui::UpdateQueue::instance().drain();
 }
 
-// ============================================================================
 // G-code space: the panel clamps against machine bounds shifted by
 // gcode_move.homing_origin, because every position it shows and every value
 // it types is gcode_move.gcode_position.
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLUITestFixture, "motion bounds follow the gcode origin, not the machine",
                  "[motion][coords][xml]") {
@@ -207,7 +234,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "motion bounds follow the gcode origin, not 
         get_printer_state().motion_state().get_gcode_axis_bounds(), helix::Axis::Z, 274.94);
     REQUIRE(params.has_value());
     CHECK(params->max_value == Catch::Approx(274.94f));
-    CHECK(params->min_value == Catch::Approx(-0.06f));
+    CHECK(params->min_value == Catch::Approx(0.0f));
 
     // A +1 jog from 274.5 clamps to the 0.44 left before the ceiling.
     MoonrakerClientMock client{MoonrakerClientMock::PrinterType::VORON_24};

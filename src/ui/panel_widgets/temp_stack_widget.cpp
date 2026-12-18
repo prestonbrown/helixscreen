@@ -14,22 +14,27 @@
 #include "app_globals.h"
 #include "core/update_queue.h"
 #include "grid_layout.h"
+#include "json_utils.h"
 #include "panel_widget_manager.h"
 #include "panel_widget_registry.h"
 #include "panel_widget_size.h"
 #include "printer_state.h"
 #include "stacked_row_layout.h"
 #include "temperature_service.h"
+#include "text_measure.h"
 #include "theme_manager.h"
+#include "ui/ui_widget_helpers.h"
 
 #include <spdlog/spdlog.h>
 
+#include <algorithm>
+
 namespace helix {
 void register_temp_stack_widget() {
-    register_widget_factory("temp_stack", [](const std::string&) {
+    register_widget_factory("temp_stack", [](const std::string& instance_id) {
         auto& ps = get_printer_state();
         auto* tcp = PanelWidgetManager::instance().shared_resource<TemperatureService>();
-        return std::make_unique<TempStackWidget>(ps, tcp);
+        return std::make_unique<TempStackWidget>(instance_id, ps, tcp);
     });
 
     // Register XML event callbacks at startup (before any XML is parsed)
@@ -49,6 +54,13 @@ namespace {
 // never drift apart.
 constexpr const char* kSizeStacked = "md";
 
+// Text tiers side-by-side columns try, largest first.
+constexpr const char* kColumnTiers[] = {"xl", "lg", "md", "sm"};
+
+// Widest value a heater column ever shows, measured instead of the live number
+// so the columns do not reflow as a temperature climbs.
+constexpr const char* kWidestValueText = "88.8\u00B0C";
+
 // Make all children of a page pass events through (not clickable, bubble to parent)
 void make_children_passthrough(lv_obj_t* parent) {
     if (!parent)
@@ -66,9 +78,19 @@ void make_children_passthrough(lv_obj_t* parent) {
 } // namespace
 
 using namespace helix;
+using helix::ui::measure_text_px;
 
-TempStackWidget::TempStackWidget(PrinterState& printer_state, TemperatureService* temp_panel)
-    : printer_state_(printer_state), temp_control_panel_(temp_panel) {}
+TempStackWidget::TempStackWidget(const std::string& instance_id, PrinterState& printer_state,
+                                 TemperatureService* temp_panel)
+    : PanelWidget(instance_id), printer_state_(printer_state), temp_control_panel_(temp_panel) {
+    // Published before the manager parses the component, which drops a
+    // binding whose subject is missing at parse time.
+    shape_.publish(subjects_, std::string(id()) + "_shape", attr_storage_, true);
+    for (const auto& a : attr_storage_) {
+        attrs_.push_back(a.c_str());
+    }
+    attrs_.push_back(nullptr);
+}
 
 TempStackWidget::~TempStackWidget() {
     detach();
@@ -100,10 +122,7 @@ bool TempStackWidget::on_edit_configure() {
 }
 
 bool TempStackWidget::is_carousel_mode() const {
-    if (config_.contains("display_mode") && config_["display_mode"].is_string()) {
-        return config_["display_mode"].get<std::string>() == "carousel";
-    }
-    return false;
+    return helix::json_util::read_field<std::string>(config_, "display_mode") == "carousel";
 }
 
 void TempStackWidget::attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) {
@@ -135,93 +154,32 @@ void TempStackWidget::attach_carousel(lv_obj_t* widget_obj) {
         return;
     }
 
-    // Use carousel itself as temporary parent (ui_carousel_add_item reparents into tiles)
-    lv_obj_t* page_parent = carousel;
-
-    // Helper to create a carousel page with icon + temp_display
-    auto create_temp_page = [&](const char* icon_src, const char* icon_name,
-                                const char* bind_current, const char* bind_target,
-                                const char* page_name) -> lv_obj_t* {
-        lv_obj_t* page = lv_obj_create(page_parent); // reparented by ui_carousel_add_item
-        lv_obj_set_size(page, LV_PCT(100), LV_PCT(100));
-        lv_obj_set_style_pad_all(page, 0, 0);
-        lv_obj_set_style_bg_opa(page, LV_OPA_TRANSP, 0);
-        lv_obj_set_scrollable(page, false);
-        lv_obj_set_flex_flow(page, LV_FLEX_FLOW_COLUMN);
-        lv_obj_set_flex_align(page, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
-                              LV_FLEX_ALIGN_CENTER);
-        lv_obj_set_style_pad_gap(page, theme_manager_get_spacing("space_xs"), 0);
-        lv_obj_set_clickable(page, true);
-        lv_obj_set_name(page, page_name);
-
-        // Click callback to open temp overlay
-        lv_obj_add_event_cb(page, temp_carousel_page_cb, LV_EVENT_CLICKED, nullptr);
-
-        // Icon
-        const char* icon_attrs[] = {"src",       icon_src, "size",    "md",   "variant",
-                                    "secondary", "name",   icon_name, nullptr};
-        lv_xml_create(page, "icon", icon_attrs);
-
-        // Temp display (larger, with target shown)
-        const char* td_attrs[] = {"size",        "md",           "show_target",
-                                  "true",        "bind_current", bind_current,
-                                  "bind_target", bind_target,    nullptr};
-        lv_xml_create(page, "temp_display", td_attrs);
-
-        // Make children pass events through to the page (clicks + long-press)
-        make_children_passthrough(page);
-
-        return page;
+    // The pages are the component's; their children pass taps and long-presses
+    // to the page. Each icon binder binds from its own page root, which keeps it
+    // immune to any other same-named icon in the tree.
+    auto page = [carousel](const char* name) {
+        lv_obj_t* p = helix::ui::find_required(carousel, name, "TempStackWidget");
+        make_children_passthrough(p);
+        return p;
     };
+    if (lv_obj_t* nozzle_page = page("nozzle")) {
+        nozzle_icon_binder_.bind(nozzle_page, printer_state_, HeaterType::Nozzle);
+    }
+    // The bed glyph is named "bed_icon_glyph" so the binder's default lookup
+    // finds it directly: it is a leaf label with no wrapper child.
+    if (lv_obj_t* bed_page = page("bed")) {
+        bed_icon_binder_.bind(bed_page, printer_state_, HeaterType::Bed);
+    }
 
-    // Nozzle page (use nozzle_icon component for the icon instead)
-    lv_obj_t* nozzle_page = lv_obj_create(page_parent);
-    lv_obj_set_size(nozzle_page, LV_PCT(100), LV_PCT(100));
-    lv_obj_set_style_pad_all(nozzle_page, 0, 0);
-    lv_obj_set_style_bg_opa(nozzle_page, LV_OPA_TRANSP, 0);
-    lv_obj_set_scrollable(nozzle_page, false);
-    lv_obj_set_flex_flow(nozzle_page, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_flex_align(nozzle_page, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
-                          LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_gap(nozzle_page, theme_manager_get_spacing("space_xs"), 0);
-    lv_obj_set_clickable(nozzle_page, true);
-    lv_obj_set_name(nozzle_page, "nozzle");
-    lv_obj_add_event_cb(nozzle_page, temp_carousel_page_cb, LV_EVENT_CLICKED, nullptr);
-
-    const char* nozzle_icon_attrs[] = {
-        "size", "md", "badge_subject", "", "name", "carousel_nozzle_icon", nullptr};
-    lv_xml_create(nozzle_page, "nozzle_icon", nozzle_icon_attrs);
-
-    const char* nozzle_td_attrs[] = {
-        "size",          "md",          "show_target",     "true", "bind_current",
-        "extruder_temp", "bind_target", "extruder_target", nullptr};
-    lv_xml_create(nozzle_page, "temp_display", nozzle_td_attrs);
-    make_children_passthrough(nozzle_page);
-    ui_carousel_add_item(carousel, nozzle_page);
-
-    // Bind nozzle heating icon from its own page root. Carousel pages are
-    // separate subtrees under widget_obj_ — binding from the page (rather than
-    // widget_obj_) keeps this immune to any other same-named icon in the tree.
-    nozzle_icon_binder_.bind(nozzle_page, printer_state_, HeaterType::Nozzle);
-
-    // Bed page — glyph named "bed_icon_glyph" so the binder's default lookup
-    // finds it directly (it is a leaf label; there is no wrapper child to dig
-    // into, unlike the old lv_obj_get_child(bed_glyph, 0) attempt).
-    lv_obj_t* bed_page =
-        create_temp_page("radiator", "bed_icon_glyph", "bed_temp", "bed_target", "bed");
-    ui_carousel_add_item(carousel, bed_page);
-    bed_icon_binder_.bind(bed_page, printer_state_, HeaterType::Bed);
-
-    // Chamber page (only if sensor present). Target is the effective target
-    // subject (heater target while heating, cooling-fan ceiling while
-    // maintaining), never "chamber_temp", so the displayed target reflects the
-    // real setpoint.
+    // The chamber page, last, is in reach only on a printer with a chamber. Its
+    // target is the effective target subject (heater target while heating,
+    // cooling-fan ceiling while maintaining), so it shows the real setpoint.
+    lv_obj_t* chamber_page = page("chamber");
     lv_subject_t* chamber_gate = lv_xml_get_subject(nullptr, "printer_has_chamber");
-    if (chamber_gate && lv_subject_get_int(chamber_gate) != 0) {
-        lv_obj_t* chamber_page =
-            create_temp_page("fridge_industrial", "chamber_icon_glyph", "chamber_temp",
-                             "chamber_effective_target", "chamber");
-        ui_carousel_add_item(carousel, chamber_page);
+    const bool has_chamber = chamber_gate && lv_subject_get_int(chamber_gate) != 0;
+    helix::ui::carousel_set_trailing_tiles_reachable(carousel, has_chamber);
+    ui_carousel_set_real_page_count(carousel, has_chamber ? -1 : 2);
+    if (has_chamber && chamber_page) {
         chamber_icon_binder_.bind(chamber_page, printer_state_, HeaterType::Chamber);
     }
 
@@ -229,25 +187,31 @@ void TempStackWidget::attach_carousel(lv_obj_t* widget_obj) {
     spdlog::debug("[TempStackWidget] Attached carousel with {} pages", page_count);
 }
 
-void TempStackWidget::on_size_changed(int /*colspan*/, int rowspan, int /*width_px*/,
-                                      int height_px) {
+void TempStackWidget::on_size_changed(int colspan, int rowspan, int width_px, int height_px) {
     if (!widget_obj_ || is_carousel_mode())
         return;
 
     static_assert(kIconAboveMinRowspan == GridLayout::TRACKS_PER_CELL + 1,
                   "The stacked layout starts one track above a whole authored cell");
+    static_assert(kColumnsMinColspan == GridLayout::TRACKS_PER_CELL + 1,
+                  "The side-by-side layout starts one track above a whole authored cell");
 
     // Collect the rows up front: the layout decision needs the visible count
     // before anything can be applied. A hidden row - chamber on a printer with
     // no sensor - takes up no height, so it must not be budgeted for.
     lv_obj_t* rows[3] = {};
+    lv_obj_t* labels[3] = {};
     int row_count = 0;
     int visible_rows = 0;
-    for (const char* row_name :
-         {"temp_stack_nozzle_row", "temp_stack_bed_row", "temp_stack_chamber_row"}) {
-        lv_obj_t* row = lv_obj_find_by_name(widget_obj_, row_name);
+    const char* row_names[] = {"temp_stack_nozzle_row", "temp_stack_bed_row",
+                               "temp_stack_chamber_row"};
+    const char* label_names[] = {"temp_stack_nozzle_label", "temp_stack_bed_label",
+                                 "temp_stack_chamber_label"};
+    for (size_t n = 0; n < 3; n++) {
+        lv_obj_t* row = lv_obj_find_by_name(widget_obj_, row_names[n]);
         if (!row)
             continue;
+        labels[row_count] = lv_obj_find_by_name(row, label_names[n]);
         rows[row_count++] = row;
         if (!lv_obj_is_hidden(row))
             visible_rows++;
@@ -260,48 +224,118 @@ void TempStackWidget::on_size_changed(int /*colspan*/, int rowspan, int /*width_
     // buys its vertical room back as type, so the question is whether the
     // LARGER text fits - asking it at the current font would promote sizes
     // that then overflow the moment the type grows with them.
-    const lv_font_t* tall_text_font =
-        theme_manager_get_font(theme_manager_size_to_font_token(kSizeStacked, "xs"));
-    const StackedRowMetrics tall_row{
-        static_cast<int>(mdi_icons_24.line_height),
-        tall_text_font ? static_cast<int>(tall_text_font->line_height) : 0, icon_gap_px};
+    const lv_font_t* caption_font =
+        theme_manager_get_font(theme_manager_size_to_font_token("xs", "xs"));
+    const int caption_px = caption_font ? static_cast<int>(caption_font->line_height) : 0;
 
+    // One candidate arrangement: the text tier and the glyph font it is
+    // measured with.
+    auto decide = [&](const char* tier, const lv_font_t* icon) {
+        const lv_font_t* font =
+            theme_manager_get_font(theme_manager_size_to_font_token(tier, "xs"));
+        const int icon_px = static_cast<int>(icon->line_height);
+        const StackedRowMetrics row{icon_px, font ? static_cast<int>(font->line_height) : 0,
+                                    icon_gap_px, caption_px};
+        // Width one column needs: the widest of the glyph, the value at its
+        // widest, and (captioned) the caption.
+        ColumnWidths cols;
+        // width_px is measured inside the widget's side padding, the band outside it.
+        const int pad_px = 2 * static_cast<int>(theme_manager_get_spacing("space_xs"));
+        cols.min_box_px = widget_size::w_normal() - pad_px;
+        if (font && caption_font) {
+            cols.plain_px = std::max(icon_px, measure_text_px(kWidestValueText, font));
+            int widest_caption = 0;
+            for (int r = 0; r < row_count; r++) {
+                const char* text = labels[r] ? lv_label_get_text(labels[r]) : nullptr;
+                if (text && !lv_obj_is_hidden(rows[r]))
+                    widest_caption = std::max(widest_caption, measure_text_px(text, caption_font));
+            }
+            cols.captioned_px = std::max(cols.plain_px, widest_caption);
+            // Rows: the glyph, then the value, then the caption, along one line.
+            cols.beside_plain_px = icon_px + row_gap_px + measure_text_px(kWidestValueText, font);
+            cols.beside_captioned_px = cols.beside_plain_px + row_gap_px + widest_caption;
+        }
+        // Keep a visible margin above the first row and below the last: big
+        // glyphs that fit to the pixel read as clipped against the box.
+        cols.margin_px = 2 * static_cast<int>(theme_manager_get_spacing("space_sm"));
+        return classify_stack_layout(colspan, rowspan, width_px - pad_px, height_px, visible_rows,
+                                     row, row_gap_px, cols);
+    };
+
+    // The vertical answer (or Beside) is the fallback, measured at the stacked
+    // tier. Side by side, then big rows, each take the largest text tier whose
+    // arrangement fits the width and height, with the largest glyph that suits
+    // that text, so a wider or taller box reads bigger.
+    const lv_font_t* icon_16 = helix::theme_scaled_face("mdi_icons_16", &mdi_icons_16);
+    const lv_font_t* icon_24 = helix::theme_scaled_face("mdi_icons_24", &mdi_icons_24);
+    const lv_font_t* icon_32 = helix::theme_scaled_face("mdi_icons_32", &mdi_icons_32);
+    const lv_font_t* icon_48 = helix::theme_scaled_face("mdi_icons_48", &mdi_icons_48);
+    const char* big_size = kSizeStacked;
+    const lv_font_t* big_icon = icon_24;
+    StackLayout layout = decide(kSizeStacked, icon_24);
+    // The stacked tier says which side-by-side shape the box takes, if any; the
+    // search below then only decides how big it can be drawn.
+    const bool big_shape = layout.shape == StackShape::Columns || layout.shape == StackShape::Rows;
+    if (big_shape) {
+        const StackShape want = layout.shape;
+        bool found = false;
+        for (const char* tier : kColumnTiers) {
+            const lv_font_t* font =
+                theme_manager_get_font(theme_manager_size_to_font_token(tier, "xs"));
+            if (!font)
+                continue;
+            for (const lv_font_t* icon : {icon_48, icon_32, icon_24}) {
+                // A glyph more than twice the text's height reads as a pictogram
+                // with a caption, not a temperature with a label.
+                if (icon->line_height > 2 * font->line_height && icon != icon_24)
+                    continue;
+                const StackLayout candidate = decide(tier, icon);
+                if (candidate.shape == want) {
+                    layout = candidate;
+                    big_size = tier;
+                    big_icon = icon;
+                    found = true;
+                    break;
+                }
+            }
+            if (found)
+                break;
+        }
+    }
+    const bool rows_big = layout.shape == StackShape::Rows;
+    const bool columns = layout.shape == StackShape::Columns;
     const bool icon_above =
-        wants_icon_above(rowspan, height_px, visible_rows, tall_row, row_gap_px);
+        layout.shape == StackShape::IconAbove || layout.shape == StackShape::Columns;
 
     // Text tier. Stacking goes a rung further than the two-cell height band
     // does on its own - the point of putting the icon on its own line is the
     // room it frees for the number underneath it.
     const bool tall_pixels = height_px >= widget_size::h_tall();
-    const char* size = icon_above ? kSizeStacked : (tall_pixels ? "sm" : "xs");
+    const char* size = (columns || rows_big)
+                           ? big_size
+                           : (icon_above ? kSizeStacked : (tall_pixels ? "sm" : "xs"));
 
-    // Get text font for this size tier
     const char* font_token = theme_manager_size_to_font_token(size, "xs");
     const lv_font_t* text_font = theme_manager_get_font(font_token);
     if (!text_font)
         return;
 
-    // Icon font: xs=16px, sm/md=24px. The glyph does not follow the text a
-    // third rung up - a 32px icon over a body-size number reads as an icon
-    // with a caption, not a temperature with a label.
-    const lv_font_t* icon_font = (icon_above || tall_pixels) ? &mdi_icons_24 : &mdi_icons_16;
+    // Icon font: 16px beside the text of a one-cell box, 24px for the stacked
+    // rows, and in columns or big rows the largest glyph (48, 32 or 24px) that
+    // is at most twice the text's height and fits the box.
+    const lv_font_t* icon_font =
+        (columns || rows_big) ? big_icon : ((icon_above || tall_pixels) ? icon_24 : icon_16);
+
+    // The component binds the flow, column sharing and captions to these.
+    shape_.apply(layout);
 
     for (int r = 0; r < row_count; r++) {
         lv_obj_t* row = rows[r];
-
-        // DECLARATIVE_OK: measured layout. Which way a row flows depends on
-        // the resolved font line heights and the pixel height the grid handed
-        // us, neither of which XML can express - the same exception
-        // decide_nozzle_layout() runs under. The row-mode values here restore
-        // exactly what panel_widget_temp_stack.xml authors.
-        lv_obj_set_flex_flow(row, icon_above ? LV_FLEX_FLOW_COLUMN : LV_FLEX_FLOW_ROW);
-        lv_obj_set_style_pad_gap(row, icon_above ? icon_gap_px : row_gap_px, 0);
 
         // Update temp_display fonts and icon fonts in this row
         for (uint32_t i = 0; i < lv_obj_get_child_count(row); i++) {
             lv_obj_t* child = lv_obj_get_child(row, static_cast<int32_t>(i));
             if (ui_temp_display_is_valid(child)) {
-                // Update all labels inside the temp_display container
                 for (uint32_t j = 0; j < lv_obj_get_child_count(child); j++) {
                     lv_obj_t* label = lv_obj_get_child(child, static_cast<int32_t>(j));
                     lv_obj_set_style_text_font(label, text_font, 0);
@@ -317,10 +351,12 @@ void TempStackWidget::on_size_changed(int /*colspan*/, int rowspan, int /*width_
         }
     }
 
-    spdlog::debug("[TempStackWidget] on_size_changed rowspan={} height_px={} visible_rows={} "
-                  "-> size {} layout {}",
-                  rowspan, height_px, visible_rows, size,
-                  icon_above ? "icon-above" : "icon-beside");
+    spdlog::debug("[TempStackWidget] on_size_changed {}x{} tracks {}x{}px visible_rows={} "
+                  "-> size {} layout {}{}",
+                  colspan, rowspan, width_px, height_px, visible_rows, size,
+                  columns ? "columns"
+                          : (rows_big ? "big-rows" : (icon_above ? "icon-above" : "icon-beside")),
+                  (columns || rows_big) && layout.captions ? " +captions" : "");
 }
 
 void TempStackWidget::detach() {
@@ -336,16 +372,19 @@ void TempStackWidget::detach() {
 }
 
 void TempStackWidget::handle_nozzle_clicked() {
+    record_interaction();
     spdlog::info("[TempStackWidget] Nozzle clicked - opening temp graph overlay");
     get_global_temp_graph_overlay().open(TempGraphOverlay::Mode::Nozzle, parent_screen_);
 }
 
 void TempStackWidget::handle_bed_clicked() {
+    record_interaction();
     spdlog::info("[TempStackWidget] Bed clicked - opening temp graph overlay");
     get_global_temp_graph_overlay().open(TempGraphOverlay::Mode::Bed, parent_screen_);
 }
 
 void TempStackWidget::handle_chamber_clicked() {
+    record_interaction();
     spdlog::info("[TempStackWidget] Chamber clicked - opening temp graph overlay");
     get_global_temp_graph_overlay().open(TempGraphOverlay::Mode::Chamber, parent_screen_);
 }

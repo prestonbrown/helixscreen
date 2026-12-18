@@ -10,7 +10,9 @@
 #include "app_globals.h"
 #include "core/update_queue.h"
 #include "moonraker_client_mock.h"
+#include "printer_network_state.h"
 #include "printer_state.h"
+#include "test_helpers/mock_client_subclass.h"
 
 #include <chrono>
 #include <string>
@@ -23,9 +25,9 @@ namespace {
 
 /// Answers printer.info from a scripted result and counts the requests; every
 /// other method goes to the mock as usual.
-class PrinterInfoClient : public MoonrakerClientMock {
+class PrinterInfoClient : public helix::testing::MockClientSubclass {
   public:
-    using MoonrakerClientMock::MoonrakerClientMock;
+    using MockClientSubclass::MockClientSubclass;
 
     RequestId
     send_jsonrpc(const std::string& method, const json& params,
@@ -94,7 +96,7 @@ class KlippyPollFixture : public LVGLTestFixture {
         helix::ui::UpdateQueue::instance().drain();
     }
 
-    PrinterInfoClient client_;
+    helix::testing::ShutdownFirst<PrinterInfoClient> client_;
 };
 
 } // namespace

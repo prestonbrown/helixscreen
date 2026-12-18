@@ -13,7 +13,7 @@
   </styles>
   <view name="settings_sound_overlay" extends="overlay_panel" title="Sound" bg_color="#screen_bg">
     <!-- Content Area - no padding, rows handle their own -->
-    <lv_obj name="overlay_content" width="100%" flex_grow="1" scrollable="true" flex_flow="column">
+    <overlay_panel-overlay_content scrollable="true" flex_flow="column">
       <bind_style_if_eq name="content_micro" subject="ui_breakpoint" ref_value="0"/>
       <bind_style_if_ge name="content_standard" subject="ui_breakpoint" ref_value="1"/>
       <setting_group name="group_sound">
@@ -45,6 +45,7 @@
           <bind_flag_if_eq subject="settings_sounds_enabled" flag="hidden" ref_value="0"/>
           <setting_dropdown_row name="row_sound_theme"
                                 label="Sound Theme" icon="tune" description="Choose sound style"
+                                bind_options="settings_sound_theme_options" bind_selected="settings_sound_theme"
                                 callback="on_sound_theme_changed"/>
         </lv_obj>
         <!-- Output Device Dropdown: shown only when sounds are on AND an ALSA
@@ -54,7 +55,8 @@
           <bind_flag_if cond="settings_sounds_enabled eq 0 or settings_audio_device_available eq 0" flag="hidden"/>
           <setting_dropdown_row name="row_audio_device"
                                 label="Output Device" icon="volume_high" description="Where UI sounds play"
-                                callback="on_audio_device_changed"/>
+                                bind_options="settings_audio_device_options" bind_selected="settings_audio_device"
+                                disabled="settings_audio_device_locked" callback="on_audio_device_changed"/>
         </lv_obj>
         <!-- Preview Sounds (hidden when master sounds off) -->
         <lv_obj name="container_preview_sounds" width="100%" style_pad_all="0" scrollable="false">
@@ -76,6 +78,6 @@
         <bind_style_if_eq name="spacer_micro" subject="ui_breakpoint" ref_value="0"/>
         <bind_style_if_ge name="spacer_standard" subject="ui_breakpoint" ref_value="1"/>
       </lv_obj>
-    </lv_obj>
+    </overlay_panel-overlay_content>
   </view>
 </component>

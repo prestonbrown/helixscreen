@@ -10,7 +10,6 @@
 #include "ui_nav.h"
 #include "ui_overlay_ipv4_settings.h"
 #include "ui_step_progress.h"
-#include "ui_subject_registry.h"
 #include "ui_toast_manager.h"
 #include "ui_utils.h"
 
@@ -21,8 +20,10 @@
 #include "core/timer_guard.h"
 #include "ethernet_manager.h"
 #include "network_tester.h"
+#include "panel_widget_size.h"
 #include "settings_root_status.h"
 #include "sort_small.h"
+#include "system/subject_registry.h"
 #include "system_settings_manager.h"
 #include "ui/ui_widget_helpers.h"
 #include "wifi_country.h"
@@ -41,9 +42,7 @@
 
 using namespace helix;
 
-// ============================================================================
 // Helper Types
-// ============================================================================
 
 /**
  * @brief Per-instance network item data for click handling
@@ -57,6 +56,7 @@ using namespace helix;
 struct NetworkSettingsItemData {
     std::string ssid;
     bool is_secured;
+    bool saved; ///< The backend holds a key for this network
     char ssid_buffer[64];
     char band_buffer[16];
     /// String subject bound to ssid_label. An SSID may begin with '#', which a
@@ -65,9 +65,11 @@ struct NetworkSettingsItemData {
     helix::Subject band_text{};    ///< String subject bound to band_label's text
     helix::Subject band_visible{}; ///< 1 when the badge should be shown, else 0
 
-    NetworkSettingsItemData(const std::string& ssid_, bool secured, const std::string& band)
-        : ssid(ssid_), is_secured(secured) {
-        std::snprintf(ssid_buffer, sizeof(ssid_buffer), "%s", ssid_.c_str());
+    NetworkSettingsItemData(const std::string& ssid_, bool secured, bool saved_,
+                            const std::string& band)
+        : ssid(ssid_), is_secured(secured), saved(saved_) {
+        std::snprintf(ssid_buffer, sizeof(ssid_buffer), "%s",
+                      helix::ui::wifi::display_ssid(ssid_).c_str());
         ssid_text.init_string(ssid_buffer, nullptr, sizeof(ssid_buffer), ssid_buffer);
         std::snprintf(band_buffer, sizeof(band_buffer), "%s", band.c_str());
         band_text.init_string(band_buffer, nullptr, sizeof(band_buffer), band_buffer);
@@ -97,9 +99,7 @@ static void network_item_delete_cb(lv_event_t* e) {
     }
 }
 
-// ============================================================================
 // Constructor / Destructor
-// ============================================================================
 
 NetworkSettingsOverlay::NetworkSettingsOverlay() {
     std::memset(ssid_buffer_, 0, sizeof(ssid_buffer_));
@@ -151,9 +151,7 @@ NetworkSettingsOverlay::~NetworkSettingsOverlay() {
     // NOTE: Do NOT use spdlog here - it may be destroyed during exit
 }
 
-// ============================================================================
 // Subject Initialization
-// ============================================================================
 
 void NetworkSettingsOverlay::init_subjects() {
     spdlog::debug("[NetworkSettingsOverlay] Initializing subjects");
@@ -193,8 +191,8 @@ void NetworkSettingsOverlay::init_subjects() {
 
     UI_MANAGED_SUBJECT_INT(any_network_connected_, 0, "any_network_connected", subjects_);
     UI_MANAGED_SUBJECT_INT(test_running_, 0, "test_running", subjects_);
-    UI_MANAGED_SUBJECT_INT(test_gateway_status_, 0, "test_gateway_status", subjects_);
-    UI_MANAGED_SUBJECT_INT(test_internet_status_, 0, "test_internet_status", subjects_);
+    UI_MANAGED_SUBJECT_STRING(test_result_message_, test_result_message_buffer_, "",
+                              "test_result_message", subjects_);
 
     // Network test modal subject (controls close button enabled state)
     UI_MANAGED_SUBJECT_INT(test_complete_, 0, "test_complete", subjects_);
@@ -213,9 +211,7 @@ void NetworkSettingsOverlay::init_subjects() {
     spdlog::debug("[NetworkSettingsOverlay] Subjects initialized");
 }
 
-// ============================================================================
 // Callback Registration
-// ============================================================================
 
 void NetworkSettingsOverlay::register_callbacks() {
     register_xml_callbacks({
@@ -229,6 +225,12 @@ void NetworkSettingsOverlay::register_callbacks() {
          [](lv_event_t*) { get_network_settings_overlay().handle_add_other_clicked(); }},
         {"on_network_settings_item_clicked",
          [](lv_event_t* e) { get_network_settings_overlay().handle_network_item_clicked(e); }},
+        {"on_network_settings_item_long_pressed",
+         [](lv_event_t* e) {
+             // A hold that opens the password entry is not also a tap that joins.
+             if (get_network_settings_overlay().handle_network_item_long_pressed(e))
+                 helix::ui::end_press(e);
+         }},
         // Scoped name: the XML callback namespace is flat and other overlays have forget flows.
         {"on_network_settings_forget",
          [](lv_event_t*) { get_network_settings_overlay().handle_network_settings_forget(); }},
@@ -253,9 +255,7 @@ void NetworkSettingsOverlay::register_callbacks() {
     });
 }
 
-// ============================================================================
 // Screen Creation
-// ============================================================================
 
 lv_obj_t* NetworkSettingsOverlay::create(lv_obj_t* parent_screen) {
     // Register wifi_network_item component first
@@ -297,7 +297,6 @@ lv_obj_t* NetworkSettingsOverlay::create(lv_obj_t* parent_screen) {
         spdlog::debug("[NetworkSettingsOverlay] WiFiManager obtained from global singleton");
     }
 
-    // Check WiFi hardware availability and update subject
     const bool hw_available = wifi_manager_ && wifi_manager_->has_hardware();
     lv_subject_set_int(&wifi_hardware_available_, hw_available ? 1 : 0);
     lv_subject_set_int(&wifi_toggle_locked_, hw_available ? 0 : 1);
@@ -305,20 +304,17 @@ lv_obj_t* NetworkSettingsOverlay::create(lv_obj_t* parent_screen) {
         spdlog::info("[NetworkSettingsOverlay] WiFi hardware not available - controls disabled");
     }
 
-    // Initialize Ethernet manager
     if (!ethernet_manager_) {
         ethernet_manager_ = std::make_unique<EthernetManager>();
         spdlog::debug("[NetworkSettingsOverlay] EthernetManager initialized");
     }
 
-    // Initialize NetworkTester
     if (!network_tester_) {
         network_tester_ = std::make_shared<NetworkTester>();
         network_tester_->init_self_reference(network_tester_);
         spdlog::debug("[NetworkSettingsOverlay] NetworkTester initialized");
     }
 
-    // Update initial connection status
     update_wifi_status();
     update_ethernet_status();
     update_any_network_connected();
@@ -327,9 +323,7 @@ lv_obj_t* NetworkSettingsOverlay::create(lv_obj_t* parent_screen) {
     return overlay_root_;
 }
 
-// ============================================================================
 // Lifecycle Hooks
-// ============================================================================
 
 void NetworkSettingsOverlay::on_activate() {
     OverlayBase::on_activate();
@@ -393,6 +387,8 @@ void NetworkSettingsOverlay::on_activate() {
                 populate_network_list(networks);
             });
         });
+    } else {
+        show_no_networks();
     }
 }
 
@@ -410,9 +406,7 @@ void NetworkSettingsOverlay::on_deactivating(DeactivateReason) {
     }
 }
 
-// ============================================================================
 // Cleanup
-// ============================================================================
 
 void NetworkSettingsOverlay::on_ui_destroyed() {
     detach_country_dropdown();
@@ -462,9 +456,7 @@ void NetworkSettingsOverlay::cleanup() {
     spdlog::debug("[NetworkSettingsOverlay] Cleanup complete");
 }
 
-// ============================================================================
 // Helper Functions
-// ============================================================================
 
 void NetworkSettingsOverlay::refresh_transport_status() {
     update_wifi_status();
@@ -564,14 +556,16 @@ void NetworkSettingsOverlay::show_country_choice(int index, bool hint_5ghz) {
     if (!country_dropdown_) {
         return;
     }
-    // The closed dropdown shows the code alone, which fits the narrowest
-    // card; the open list carries the names. Unset on a 5 GHz radio, it says
-    // what that costs.
+    // The closed dropdown carries its own caption ("Country: DE"); the open
+    // list carries the names. Unset on a 5 GHz radio, it says what that
+    // costs, where the card is wide enough to hold the longer text.
     if (index == 0) {
-        country_button_text_ = hint_5ghz ? lv_tr("2.4 GHz only") : lv_tr("Not set");
+        const bool roomy = helix::widget_size::current_breakpoint() >= helix::UiBreakpoint::Medium;
+        country_button_text_ = (hint_5ghz && roomy) ? lv_tr("Not set (limited)") : lv_tr("Not set");
     } else {
         country_button_text_ = helix::wifi::country::code_at_dropdown_index(index);
     }
+    country_button_text_ = fmt::format(fmt::runtime(lv_tr("Country: {}")), country_button_text_);
     // lv_dropdown keeps the pointer, so the text lives in a member.
     lv_dropdown_set_text(country_dropdown_, country_button_text_.c_str());
 }
@@ -625,7 +619,8 @@ void NetworkSettingsOverlay::apply_wifi_status(const WifiBackend::ConnectionStat
         const std::string& ip = status.ip_address;
         const std::string& mac = status.mac_address;
 
-        strncpy(ssid_buffer_, ssid.c_str(), sizeof(ssid_buffer_) - 1);
+        strncpy(ssid_buffer_, helix::ui::wifi::display_ssid(ssid).c_str(),
+                sizeof(ssid_buffer_) - 1);
         ssid_buffer_[sizeof(ssid_buffer_) - 1] = '\0';
         lv_subject_notify(&connected_ssid_);
 
@@ -673,8 +668,7 @@ void NetworkSettingsOverlay::update_ethernet_status() {
     // Kick off an async probe — the callback fires on the UI thread via
     // tok.defer() so it's safe to touch subjects there. No bare expired()
     // check on the bg thread: defer's own guard skips when the owner is
-    // gone, and dropping the bare check silences the bg_tok_expired_check
-    // detector for this site (3XNZQB2R audit).
+    // gone, so the bg_tok_expired_check detector has nothing to flag here.
     auto tok = lifetime_.token();
     eth_probe_token_ = tok;
     ethernet_manager_->get_info_async([this, tok](const EthernetInfo& info) {
@@ -720,47 +714,93 @@ void NetworkSettingsOverlay::update_any_network_connected() {
     lv_subject_set_int(&any_network_connected_, (wifi_conn || eth_conn) ? 1 : 0);
 }
 
+std::array<StepState, 3>
+NetworkSettingsOverlay::test_step_states(NetworkTester::TestState state,
+                                         const NetworkTester::TestResult& result) {
+    using TS = NetworkTester::TestState;
+    switch (state) {
+    case TS::IDLE:
+        return {StepState::Pending, StepState::Pending, StepState::Pending};
+    case TS::TESTING_GATEWAY:
+        return {StepState::Completed, StepState::Active, StepState::Pending};
+    case TS::TESTING_INTERNET:
+        return {StepState::Completed, result.gateway_ok ? StepState::Completed : StepState::Failed,
+                StepState::Active};
+    case TS::COMPLETED:
+    case TS::FAILED:
+        if (result.gateway_ip.empty()) {
+            return {StepState::Failed, StepState::Pending, StepState::Pending};
+        }
+        return {StepState::Completed, result.gateway_ok ? StepState::Completed : StepState::Failed,
+                result.internet_ok ? StepState::Completed : StepState::Failed};
+    }
+    return {StepState::Pending, StepState::Pending, StepState::Pending};
+}
+
+void NetworkSettingsOverlay::apply_test_steps(lv_obj_t* widget,
+                                              const std::array<StepState, 3>& steps) {
+    // The active step first: set_current() marks every earlier step done and the
+    // later ones pending, and the rest then overwrite what they name.
+    for (int i = 0; i < 3; ++i) {
+        if (steps[static_cast<size_t>(i)] == StepState::Active)
+            ui_step_progress_set_current(widget, i);
+    }
+    for (int i = 0; i < 3; ++i) {
+        switch (steps[static_cast<size_t>(i)]) {
+        case StepState::Completed:
+            ui_step_progress_set_completed(widget, i);
+            break;
+        case StepState::Failed:
+            ui_step_progress_set_failed(widget, i);
+            break;
+        case StepState::Pending:
+            ui_step_progress_set_pending(widget, i);
+            break;
+        case StepState::Active:
+            break;
+        }
+    }
+}
+
+std::string NetworkSettingsOverlay::test_result_message(NetworkTester::TestState state,
+                                                        const NetworkTester::TestResult& result) {
+    if (state == NetworkTester::TestState::COMPLETED && !result.warning_message.empty()) {
+        return lv_tr("The gateway does not answer ping, but the internet works");
+    }
+    if (state != NetworkTester::TestState::FAILED) {
+        return "";
+    }
+    if (result.gateway_ip.empty()) {
+        return lv_tr("No default gateway found");
+    }
+    return result.gateway_ok ? lv_tr("Internet unreachable (gateway OK)")
+                             : lv_tr("No reply from the gateway or the internet");
+}
+
 void NetworkSettingsOverlay::update_test_state(NetworkTester::TestState state,
                                                const NetworkTester::TestResult& result) {
     spdlog::debug("[NetworkSettingsOverlay] Test state: {}", static_cast<int>(state));
 
-    switch (state) {
-    case NetworkTester::TestState::IDLE:
-        lv_subject_set_int(&test_running_, 0);
-        lv_subject_set_int(&test_gateway_status_, 0);
-        lv_subject_set_int(&test_internet_status_, 0);
-        break;
+    using TS = NetworkTester::TestState;
+    lv_subject_set_int(&test_running_,
+                       (state == TS::TESTING_GATEWAY || state == TS::TESTING_INTERNET) ? 1 : 0);
+    lv_subject_set_string(&test_result_message_, test_result_message(state, result).c_str());
 
-    case NetworkTester::TestState::TESTING_GATEWAY:
-        lv_subject_set_int(&test_running_, 1);
-        lv_subject_set_int(&test_gateway_status_, 1);  // active
-        lv_subject_set_int(&test_internet_status_, 0); // pending
-        break;
-
-    case NetworkTester::TestState::TESTING_INTERNET:
-        lv_subject_set_int(&test_running_, 1);
-        lv_subject_set_int(&test_gateway_status_, result.gateway_ok ? 2 : 3); // success/failed
-        lv_subject_set_int(&test_internet_status_, 1);                        // active
-        break;
-
-    case NetworkTester::TestState::COMPLETED:
-        lv_subject_set_int(&test_running_, 0);
-        lv_subject_set_int(&test_gateway_status_, result.gateway_ok ? 2 : 3);
-        lv_subject_set_int(&test_internet_status_, result.internet_ok ? 2 : 3);
+    if (state == TS::COMPLETED) {
         spdlog::info("[NetworkSettingsOverlay] Test complete - Gateway: {}, Internet: {}",
-                     result.gateway_ok ? "OK" : "FAIL", result.internet_ok ? "OK" : "FAIL");
-        break;
-
-    case NetworkTester::TestState::FAILED:
-        lv_subject_set_int(&test_running_, 0);
-        lv_subject_set_int(&test_gateway_status_, 3);  // failed
-        lv_subject_set_int(&test_internet_status_, 3); // failed
-        spdlog::warn("[NetworkSettingsOverlay] Test failed: {}", result.error_message);
-        break;
+                     result.gateway_ok ? "OK" : "no ping reply",
+                     result.internet_ok ? "OK" : "FAIL");
+    } else if (state == TS::FAILED) {
+        spdlog::warn("[NetworkSettingsOverlay] Test failed: {}",
+                     helix::redact::names_in_text(result.error_message));
     }
 }
 
 void NetworkSettingsOverlay::populate_network_list(const std::vector<WiFiNetwork>& networks) {
+    // A scan that finishes after Wi-Fi was turned off lists nothing.
+    if (wifi_manager_ && !wifi_manager_->is_enabled()) {
+        return;
+    }
     cached_networks_ = networks;
     refresh_band_capability();
     if (!wifi_manager_) {
@@ -792,7 +832,6 @@ void NetworkSettingsOverlay::build_network_list(const std::vector<WiFiNetwork>& 
 
     clear_network_list();
 
-    // Update count
     snprintf(count_buffer_, sizeof(count_buffer_), "(%zu)", networks.size());
     lv_subject_notify(&network_count_);
 
@@ -810,17 +849,20 @@ void NetworkSettingsOverlay::build_network_list(const std::vector<WiFiNetwork>& 
     // on a 2.4GHz-only radio every row would read "2.4G" (helixscreen#1189).
     const bool show_bands = helix::ui::wifi::wifi_scan_spans_multiple_bands(sorted_networks);
 
-    // Create network items
     static int item_counter = 0;
     for (const auto& network : sorted_networks) {
         const int icon_state = helix::ui::wifi::wifi_compute_signal_icon_state(
             network.signal_strength, network.is_secured);
         const std::string signal_state = std::to_string(icon_state);
-        const char* item_attrs[] = {
-            "click_callback", "on_network_settings_item_clicked",
-            "signal_state",   signal_state.c_str(),
-            "security",       network.is_secured ? network.security_type.c_str() : "",
-            nullptr};
+        const char* item_attrs[] = {"click_callback",
+                                    "on_network_settings_item_clicked",
+                                    "long_press_callback",
+                                    "on_network_settings_item_long_pressed",
+                                    "signal_state",
+                                    signal_state.c_str(),
+                                    "security",
+                                    network.is_secured ? network.security_type.c_str() : "",
+                                    nullptr};
         lv_obj_t* item =
             static_cast<lv_obj_t*>(lv_xml_create(networks_list_, "wifi_network_item", item_attrs));
         if (!item) {
@@ -844,7 +886,8 @@ void NetworkSettingsOverlay::build_network_list(const std::vector<WiFiNetwork>& 
         // Store network data for click handler; also owns the band subjects
         std::string band_text =
             show_bands ? helix::ui::wifi::wifi_format_band_label(network.band_mask) : std::string();
-        auto* data = new NetworkSettingsItemData(network.ssid, network.is_secured, band_text);
+        auto* data =
+            new NetworkSettingsItemData(network.ssid, network.is_secured, network.saved, band_text);
         lv_obj_set_user_data(item, data);
 
         // Bind the SSID and band badge to this row's own subjects
@@ -871,6 +914,13 @@ void NetworkSettingsOverlay::build_network_list(const std::vector<WiFiNetwork>& 
     lv_obj_scroll_to_y(networks_list_, scroll_y, LV_ANIM_OFF);
 
     spdlog::debug("[NetworkSettingsOverlay] Populated {} network items", sorted_networks.size());
+}
+
+void NetworkSettingsOverlay::show_no_networks() {
+    cached_networks_.clear();
+    clear_network_list();
+    snprintf(count_buffer_, sizeof(count_buffer_), "(0)");
+    lv_subject_notify(&network_count_);
 }
 
 void NetworkSettingsOverlay::clear_network_list() {
@@ -920,9 +970,7 @@ void NetworkSettingsOverlay::show_password_status(const std::string& text) {
     lv_subject_set_int(&password_status_shown_, text.empty() ? 0 : 1);
 }
 
-// ============================================================================
 // Event Handler Implementations
-// ============================================================================
 
 void NetworkSettingsOverlay::handle_wlan_toggle_changed(lv_event_t* e) {
     lv_obj_t* sw = static_cast<lv_obj_t*>(lv_event_get_target(e));
@@ -947,7 +995,7 @@ void NetworkSettingsOverlay::handle_wlan_toggle_changed(lv_event_t* e) {
     // Turning WiFi off on a device with no other network path is a one-way
     // door FROM THIS SCREEN — once the radio is off there is no wired
     // fallback to reach it and re-enable it remotely. This is the live-toggle
-    // twin of the startup no-strand guard (Task 15/CC1 incident): that guard
+    // twin of the startup no-strand guard: that guard
     // only covers the backend reasserting a stored "off" on boot, not the
     // user flipping the switch right here. Warn and let the user back out
     // before actually applying it.
@@ -1017,7 +1065,7 @@ void NetworkSettingsOverlay::apply_wlan_toggle(bool enabled) {
         // Off is immediate feedback: nothing here waits on the radio.
         wifi_manager_->stop_scan();
         lv_subject_set_int(&wifi_scanning_, 0);
-        clear_network_list();
+        show_no_networks();
     }
 
     arm_wlan_toggle_backstop();
@@ -1075,9 +1123,8 @@ void NetworkSettingsOverlay::finish_wlan_toggle(bool requested, bool success, bo
             wifi_manager_->stop_scan();
         }
         lv_subject_set_int(&wifi_scanning_, 0);
-        clear_network_list();
+        show_no_networks();
 
-        // Update connection status
         lv_subject_set_int(&wifi_connected_, 0);
         ssid_buffer_[0] = '\0';
         ip_buffer_[0] = '\0';
@@ -1094,7 +1141,6 @@ void NetworkSettingsOverlay::finish_wlan_toggle(bool requested, bool success, bo
     // still costs one write.
     SystemSettingsManager::instance().set_wifi_enabled(outcome.enabled);
 
-    // Update combined network status
     update_any_network_connected();
 }
 
@@ -1185,7 +1231,6 @@ void NetworkSettingsOverlay::handle_test_network_clicked() {
         return;
     }
 
-    // Find the step_container and create the step widget
     lv_obj_t* step_container = lv_obj_find_by_name(test_modal_, "step_container");
     if (!step_container) {
         spdlog::error("[NetworkSettingsOverlay] step_container not found in modal");
@@ -1202,7 +1247,7 @@ void NetworkSettingsOverlay::handle_test_network_clicked() {
                          {"Gateway", StepState::Pending},
                          {"Internet access", StepState::Pending}};
 
-    step_widget_ = ui_step_progress_create(step_container, steps, 3, false, "network_test");
+    step_widget_ = ui_step_progress_create(step_container, steps, 3, false);
     if (!step_widget_) {
         spdlog::error("[NetworkSettingsOverlay] Failed to create step widget");
         helix::ui::modal_hide(test_modal_);
@@ -1216,8 +1261,7 @@ void NetworkSettingsOverlay::handle_test_network_clicked() {
     ui_step_progress_set_current(step_widget_, 0);
 
     // Reset test status
-    lv_subject_set_int(&test_gateway_status_, 0);
-    lv_subject_set_int(&test_internet_status_, 0);
+    lv_subject_set_string(&test_result_message_, "");
     lv_subject_set_int(&test_running_, 1);
 
     auto token = lifetime_.token();
@@ -1227,37 +1271,11 @@ void NetworkSettingsOverlay::handle_test_network_clicked() {
             token.defer([this, state, result]() {
                 update_test_state(state, result);
 
-                // Update step widget based on state (3 steps: Local, Gateway, Internet)
                 if (step_widget_) {
-                    switch (state) {
-                    case NetworkTester::TestState::TESTING_GATEWAY:
-                        // Gateway IP found (local connection OK), now pinging gateway
-                        ui_step_progress_set_completed(step_widget_, 0);
-                        ui_step_progress_set_current(step_widget_, 1);
-                        break;
-                    case NetworkTester::TestState::TESTING_INTERNET:
-                        // Gateway ping succeeded, now testing internet
-                        ui_step_progress_set_completed(step_widget_, 0);
-                        if (result.gateway_ok) {
-                            ui_step_progress_set_completed(step_widget_, 1);
-                        }
-                        ui_step_progress_set_current(step_widget_, 2);
-                        break;
-                    case NetworkTester::TestState::COMPLETED:
-                    case NetworkTester::TestState::FAILED:
-                        // Mark all steps based on results
-                        ui_step_progress_set_completed(step_widget_, 0);
-                        if (result.gateway_ok) {
-                            ui_step_progress_set_completed(step_widget_, 1);
-                        }
-                        if (result.internet_ok) {
-                            ui_step_progress_set_completed(step_widget_, 2);
-                        }
-                        // Enable close button
+                    apply_test_steps(step_widget_, test_step_states(state, result));
+                    if (state == NetworkTester::TestState::COMPLETED ||
+                        state == NetworkTester::TestState::FAILED) {
                         lv_subject_set_int(&test_complete_, 1);
-                        break;
-                    default:
-                        break;
                     }
                 }
             });
@@ -1310,7 +1328,6 @@ void NetworkSettingsOverlay::handle_network_test_close() {
         lv_subject_set_int(&test_running_, 0);
     }
 
-    // Hide the modal
     if (test_modal_) {
         helix::ui::modal_hide(test_modal_);
         test_modal_ = nullptr;
@@ -1340,39 +1357,82 @@ void NetworkSettingsOverlay::handle_network_item_clicked(lv_event_t* e) {
     current_ssid_[sizeof(current_ssid_) - 1] = '\0';
     current_network_is_secured_ = item_data->is_secured;
 
-    if (item_data->is_secured) {
-        // Show password modal for secured networks
+    switch (helix::ui::wifi::wifi_join_action(item_data->is_secured, item_data->saved)) {
+    case helix::ui::wifi::JoinAction::AskPassword:
         show_password_modal(item_data->ssid.c_str());
-    } else {
-        // Connect to open network
-        if (!wifi_manager_) {
-            spdlog::error("[NetworkSettingsOverlay] WiFiManager not initialized");
-            return;
-        }
+        break;
+    case helix::ui::wifi::JoinAction::ConnectSaved:
+        join_without_password(item_data->ssid, /*saved=*/true);
+        break;
+    case helix::ui::wifi::JoinAction::ConnectOpen:
+        join_without_password(item_data->ssid, /*saved=*/false);
+        break;
+    }
+}
 
-        ++status_generation_;
-        auto token = lifetime_.token();
-        wifi_manager_->connect(
-            item_data->ssid, "",
-            [this, token](bool success, const std::string& error, WiFiResult result) {
-                token.defer([this, success, error, result]() {
-                    if (success) {
-                        spdlog::info("[NetworkSettingsOverlay] Connected to {}",
-                                     helix::redact::ssid(current_ssid_));
-                        refresh_transport_status();
-                    } else {
-                        spdlog::error("[NetworkSettingsOverlay] Failed to connect: {}", error);
-                        // An open network opens no modal, so a toast is the
-                        // only surface this branch has. Without it the user
-                        // taps a network and nothing whatsoever happens.
-                        NOTIFY_ERROR("{}", helix::connect_failure_message(
-                                               result, error,
-                                               lv_tr("Connection failed. Check credentials.")));
-                        // The join's start dropped any status answer in flight.
-                        update_wifi_status();
-                    }
-                });
-            });
+bool NetworkSettingsOverlay::handle_network_item_long_pressed(lv_event_t* e) {
+    lv_obj_t* item = static_cast<lv_obj_t*>(lv_event_get_current_target(e));
+    auto* item_data =
+        item ? static_cast<NetworkSettingsItemData*>(lv_obj_get_user_data(item)) : nullptr;
+    // Only a secured network has a password to enter or change.
+    if (!item_data || !item_data->is_secured)
+        return false;
+
+    strncpy(current_ssid_, item_data->ssid.c_str(), sizeof(current_ssid_) - 1);
+    current_ssid_[sizeof(current_ssid_) - 1] = '\0';
+    current_network_is_secured_ = true;
+    show_password_modal(item_data->ssid.c_str());
+    return true;
+}
+
+void NetworkSettingsOverlay::join_without_password(const std::string& ssid, bool saved) {
+    if (!wifi_manager_) {
+        spdlog::error("[NetworkSettingsOverlay] WiFiManager not initialized");
+        return;
+    }
+
+    ++status_generation_;
+    auto token = lifetime_.token();
+    auto on_complete = [this, token, saved](bool success, const std::string& error,
+                                            WiFiResult result) {
+        token.defer([this, success, error, result, saved]() {
+            if (success) {
+                spdlog::info("[NetworkSettingsOverlay] Connected to {}",
+                             helix::redact::ssid(current_ssid_));
+                refresh_transport_status();
+                return;
+            }
+            spdlog::error("[NetworkSettingsOverlay] Failed to connect: {}",
+                          helix::redact::names_in_text(error, current_ssid_));
+            if (saved && helix::ui::wifi::wifi_saved_join_needs_password(result)) {
+                // The stored key no longer works (or is gone): ask for a new one.
+                // The modal is the one surface for this failure.
+                show_password_modal(current_ssid_);
+                show_password_status(helix::ui::wifi::wifi_saved_join_retry_message(result));
+                update_wifi_status();
+                return;
+            }
+            // Stalled WiFi control already has the manager's warning, and no
+            // prompt can help.
+            if (result == WiFiResult::UNRESPONSIVE) {
+                update_wifi_status();
+                return;
+            }
+            // A join without a password opens no modal, so a toast is the only
+            // surface this branch has. Without it the user taps a network and
+            // nothing whatsoever happens. NOTIFY_ERROR logs what it shows, so
+            // the toast carries the scrubbed reason too.
+            NOTIFY_ERROR("{}", helix::connect_failure_message(
+                                   result, helix::redact::names_in_text(error, current_ssid_),
+                                   lv_tr("Connection failed. Check credentials.")));
+            // The join's start dropped any status answer in flight.
+            update_wifi_status();
+        });
+    };
+    if (saved) {
+        wifi_manager_->connect_saved(ssid, std::move(on_complete));
+    } else {
+        wifi_manager_->connect(ssid, "", std::move(on_complete));
     }
 }
 
@@ -1474,9 +1534,7 @@ void NetworkSettingsOverlay::handle_network_forget_cancel() {
     pending_forget_ssid_.clear();
 }
 
-// ============================================================================
 // Password Modal Implementation
-// ============================================================================
 
 void NetworkSettingsOverlay::show_password_modal(const char* ssid) {
     spdlog::debug("[NetworkSettingsOverlay] Showing password modal for: {}",
@@ -1493,7 +1551,6 @@ void NetworkSettingsOverlay::show_password_modal(const char* ssid) {
     // No error line from a previous attempt
     show_password_status("");
 
-    // Show modal
     const char* modal_attrs[] = {"cancel_callback",
                                  "on_network_settings_password_cancel",
                                  "connect_callback",
@@ -1509,7 +1566,6 @@ void NetworkSettingsOverlay::show_password_modal(const char* ssid) {
         return;
     }
 
-    // Clear password input and register keyboard
     lv_obj_t* password_input = lv_obj_find_by_name(password_modal_, "password_input");
     if (password_input) {
         lv_textarea_set_text(password_input, "");
@@ -1547,7 +1603,6 @@ void NetworkSettingsOverlay::handle_password_connect_clicked() {
         return;
     }
 
-    // Get password from input
     lv_obj_t* password_input = lv_obj_find_by_name(password_modal_, "password_input");
     if (!password_input) {
         spdlog::error("[NetworkSettingsOverlay] Password input not found");
@@ -1565,7 +1620,6 @@ void NetworkSettingsOverlay::handle_password_connect_clicked() {
         return;
     }
 
-    // Show connecting state (hides form, shows spinner)
     lv_subject_set_int(&wifi_connecting_, 1);
 
     spdlog::info("[NetworkSettingsOverlay] Connecting to secured network: {}",
@@ -1599,7 +1653,8 @@ void NetworkSettingsOverlay::handle_password_connect_clicked() {
                             });
                     }
                 } else {
-                    spdlog::error("[NetworkSettingsOverlay] Connection failed: {}", error);
+                    spdlog::error("[NetworkSettingsOverlay] Connection failed: {}",
+                                  helix::redact::names_in_text(error, ssid));
 
                     // Show what actually went wrong. Only a credential rejection
                     // gets the canned password text - everything else carries a

@@ -16,9 +16,11 @@
 
 #include "lvgl/lvgl.h"
 #include "settings_manager.h"
+#include "unit_colors.h"
 
 #include <cstdint>
 #include <optional>
+#include <string>
 
 namespace helix::ui {
 
@@ -39,11 +41,21 @@ struct ToolheadFit {
 [[nodiscard]] ToolheadFit fit_toolhead(ToolheadStyle style, const lv_area_t& box,
                                        int32_t max_scale = 1000);
 
+/// The extruder a head is saved under: @p extruder, or for an empty one the active tool's
+/// extruder ("extruder" with none).
+[[nodiscard]] std::string toolhead_extruder_key(const std::string& extruder);
+
+/// The colors the user picked for the head that heats @p extruder (empty: the active tool's
+/// head), saved under that extruder (SettingsManager::get_toolhead_colors), when @p style's art
+/// bakes color regions; none for a stock head, which keeps its real colors.
+[[nodiscard]] UnitColors toolhead_colors_for(ToolheadStyle style, const std::string& extruder = {});
+
 /// Toolhead glyph in the user's configured style. Applies the A4T style's 6/5
 /// scale boost internally: pass the base scale. @p filament is the colour at
-/// the nozzle, or nullopt when nothing is loaded there.
+/// the nozzle, or nullopt when nothing is loaded there. @p extruder names the head drawn, for
+/// its colors; empty for the active tool's head.
 void draw_toolhead(lv_layer_t* layer, int32_t cx, int32_t cy, std::optional<lv_color_t> filament,
-                   int32_t scale, lv_opa_t opa = LV_OPA_COVER);
+                   int32_t scale, lv_opa_t opa = LV_OPA_COVER, const std::string& extruder = {});
 
 /// Drawn bounds of draw_toolhead()'s glyph at (@p cx, @p cy) for the
 /// configured style, at the same base scale.

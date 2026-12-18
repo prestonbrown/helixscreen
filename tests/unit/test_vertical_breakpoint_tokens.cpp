@@ -53,6 +53,7 @@ constexpr HeightToken kHeightTokens[] = {
     {"button_height", "44", "52", "72", "96"},
     {"button_height_sm", "28", "40", "40", "56"},
     {"button_height_lg", "40", "70", "96", "128"},
+    {"modal_button_height", "44", "52", "72", "96"},
     {"header_height", "33", "56", "60", "80"},
     // The wizard dropdowns carry header_height's ladder under their own name, so
     // the four rows on a 272px-tall fan step fit; the same axis, the same values.
@@ -89,9 +90,7 @@ std::string resolved(const std::unordered_map<std::string, std::string>& m, cons
 
 } // namespace
 
-// ============================================================================
 // Stage 1 — the vertical accessor
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "responsive_vertical_dimension returns the vertical axis",
                  "[theme][breakpoints][1209]") {
@@ -133,9 +132,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "responsive_vertical_dimension returns the ver
     }
 }
 
-// ============================================================================
 // Stage 2 — which tokens follow which ladder
-// ============================================================================
 
 TEST_CASE("Only the declared height tokens follow the vertical ladder",
           "[theme][breakpoints][1209]") {
@@ -231,10 +228,8 @@ TEST_CASE_METHOD(XMLTestFixture, "Landscape token resolution is byte-identical t
     }
 }
 
-// ============================================================================
 // Both registration sites must agree — a token that gets the vertical tier at
 // startup and the cramped tier on resize is worse than not doing this at all.
-// ============================================================================
 
 TEST_CASE_METHOD(XMLTestFixture, "Startup registration matches the shared resolver",
                  "[theme][breakpoints][1209]") {

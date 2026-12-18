@@ -15,16 +15,18 @@
 
 #include <atomic>
 #include <chrono>
+#include <cstdlib>
+#include <cstring>
+#include <functional>
 #include <string>
 #include <thread>
+#include <vector>
 
 #include "../catch_amalgamated.hpp"
 
 using namespace helix;
 
-// =============================================================================
 // MemoryThresholds::for_device()
-// =============================================================================
 
 TEST_CASE("MemoryThresholds for constrained device", "[memory_monitor]") {
     MemoryInfo info;
@@ -42,7 +44,11 @@ TEST_CASE("MemoryThresholds for constrained device", "[memory_monitor]") {
     REQUIRE(t.critical_rss_kb == 55u * 1024);
     REQUIRE(t.warn_available_kb == 15 * 1024);
     REQUIRE(t.critical_available_kb == 8 * 1024);
-    REQUIRE(t.growth_5min_kb == 1 * 1024);
+    // Growth is a share of RAM too, over the 1MB floor: 110MB * 3% = 3379KB.
+    REQUIRE(t.growth_5min_kb == 3379);
+    // A constrained board's free arena never reaches the large-host trim threshold.
+    REQUIRE(t.heap_trim_free_bytes == kHeapTrimFreeThresholdConstrainedBytes);
+    REQUIRE(t.heap_trim_free_bytes < kHeapTrimFreeThresholdBytes);
 
     // Hysteresis: clear at 90% for RSS, 110% for available
     REQUIRE(t.clear_warn_rss_kb == t.warn_rss_kb * 90 / 100);
@@ -63,6 +69,8 @@ TEST_CASE("MemoryThresholds for normal device", "[memory_monitor]") {
     REQUIRE(t.warn_rss_kb == 160u * 1024);
     REQUIRE(t.critical_rss_kb == info.total_kb * 50 / 100);
     REQUIRE(t.critical_rss_kb == 200u * 1024);
+    REQUIRE(t.growth_5min_kb == 3u * 1024);
+    REQUIRE(t.heap_trim_free_bytes == kHeapTrimFreeThresholdBytes);
 }
 
 TEST_CASE("MemoryThresholds for good device", "[memory_monitor]") {
@@ -78,6 +86,8 @@ TEST_CASE("MemoryThresholds for good device", "[memory_monitor]") {
     // At 2GB total, the scaled values win.
     REQUIRE(t.warn_rss_kb == info.total_kb * 30 / 100);
     REQUIRE(t.critical_rss_kb == info.total_kb * 50 / 100);
+    REQUIRE(t.growth_5min_kb == 5u * 1024);
+    REQUIRE(t.heap_trim_free_bytes == kHeapTrimFreeThresholdBytes);
 }
 
 TEST_CASE("MemoryThresholds for good device honors RSS floor on small good devices",
@@ -111,11 +121,9 @@ TEST_CASE("MemoryThresholds: 512MB-class AD5X classifies as good, not normal", "
     REQUIRE(t.growth_5min_kb == 5u * 1024);
 }
 
-// =============================================================================
-// compute_pressure_level() — pure function tests
-// =============================================================================
+// assess_memory_pressure(): the level it lands on
 
-TEST_CASE("compute_pressure_level: no pressure when under thresholds", "[memory_monitor]") {
+TEST_CASE("assess_memory_pressure level: no pressure when under thresholds", "[memory_monitor]") {
     MemoryStats stats;
     stats.vm_rss_kb = 10 * 1024; // 10MB — well under any threshold
 
@@ -125,11 +133,12 @@ TEST_CASE("compute_pressure_level: no pressure when under thresholds", "[memory_
 
     auto t = MemoryThresholds::for_device(sys);
 
-    auto level = compute_pressure_level(stats, t, MemoryPressureLevel::none, sys, 0);
+    auto level = assess_memory_pressure(stats, t, MemoryPressureLevel::none, sys, 0).level;
     REQUIRE(level == MemoryPressureLevel::none);
 }
 
-TEST_CASE("compute_pressure_level: warning when RSS exceeds warn threshold", "[memory_monitor]") {
+TEST_CASE("assess_memory_pressure level: warning when RSS exceeds warn threshold",
+          "[memory_monitor]") {
     MemoryInfo sys;
     sys.total_kb = 2048 * 1024;
     sys.available_kb = 1500 * 1024;
@@ -138,11 +147,11 @@ TEST_CASE("compute_pressure_level: warning when RSS exceeds warn threshold", "[m
     MemoryStats stats;
     stats.vm_rss_kb = t.warn_rss_kb + 1024; // Above warn
 
-    auto level = compute_pressure_level(stats, t, MemoryPressureLevel::none, sys, 0);
+    auto level = assess_memory_pressure(stats, t, MemoryPressureLevel::none, sys, 0).level;
     REQUIRE(level == MemoryPressureLevel::warning);
 }
 
-TEST_CASE("compute_pressure_level: critical when RSS exceeds critical threshold",
+TEST_CASE("assess_memory_pressure level: critical when RSS exceeds critical threshold",
           "[memory_monitor]") {
     MemoryInfo sys;
     sys.total_kb = 2048 * 1024;
@@ -152,11 +161,12 @@ TEST_CASE("compute_pressure_level: critical when RSS exceeds critical threshold"
     MemoryStats stats;
     stats.vm_rss_kb = t.critical_rss_kb + 1024;
 
-    auto level = compute_pressure_level(stats, t, MemoryPressureLevel::none, sys, 0);
+    auto level = assess_memory_pressure(stats, t, MemoryPressureLevel::none, sys, 0).level;
     REQUIRE(level == MemoryPressureLevel::critical);
 }
 
-TEST_CASE("compute_pressure_level: elevated from growth when near RSS limit", "[memory_monitor]") {
+TEST_CASE("assess_memory_pressure level: elevated from growth when near RSS limit",
+          "[memory_monitor]") {
     MemoryInfo sys;
     sys.total_kb = 2048 * 1024;
     sys.available_kb = 1500 * 1024;
@@ -168,11 +178,12 @@ TEST_CASE("compute_pressure_level: elevated from growth when near RSS limit", "[
 
     int64_t growth = static_cast<int64_t>(t.growth_5min_kb) + 1024;
 
-    auto level = compute_pressure_level(stats, t, MemoryPressureLevel::none, sys, growth);
+    auto level = assess_memory_pressure(stats, t, MemoryPressureLevel::none, sys, growth).level;
     REQUIRE(level == MemoryPressureLevel::elevated);
 }
 
-TEST_CASE("compute_pressure_level: growth ignored when device is healthy", "[memory_monitor]") {
+TEST_CASE("assess_memory_pressure level: growth ignored when device is healthy",
+          "[memory_monitor]") {
     // The AD5X print-start regression: 512MB-class device, RSS ~48MB, ~360MB
     // free, +13MB/5min from the 3D viewer load. RSS is far below warn_rss/2 and
     // available is far above 2x warn_available, so growth must NOT escalate.
@@ -187,11 +198,11 @@ TEST_CASE("compute_pressure_level: growth ignored when device is healthy", "[mem
     int64_t growth = 13 * 1024; // +13MB over 5min — exceeds the threshold
 
     REQUIRE(growth > static_cast<int64_t>(t.growth_5min_kb));
-    auto level = compute_pressure_level(stats, t, MemoryPressureLevel::none, sys, growth);
+    auto level = assess_memory_pressure(stats, t, MemoryPressureLevel::none, sys, growth).level;
     REQUIRE(level == MemoryPressureLevel::none);
 }
 
-TEST_CASE("compute_pressure_level: growth still warns constrained device under load",
+TEST_CASE("assess_memory_pressure level: growth still warns constrained device under load",
           "[memory_monitor]") {
     // AD5M 128MB: RSS climbing during a print sits above warn_rss/2 (15MB), so
     // rapid growth correctly escalates — this is where it actually matters.
@@ -205,8 +216,94 @@ TEST_CASE("compute_pressure_level: growth still warns constrained device under l
 
     int64_t growth = static_cast<int64_t>(t.growth_5min_kb) + 512;
 
-    auto level = compute_pressure_level(stats, t, MemoryPressureLevel::none, sys, growth);
+    auto level = assess_memory_pressure(stats, t, MemoryPressureLevel::none, sys, growth).level;
     REQUIRE(level == MemoryPressureLevel::elevated);
+}
+
+namespace {
+// A constrained board mid-print: RSS at its steady state, which sits above
+// warn_rss/2 on both boards, so the growth check is armed by RSS alone.
+struct ConstrainedBoard {
+    const char* name;
+    size_t total_kb;
+    size_t rss_kb;
+    size_t available_kb;
+};
+const ConstrainedBoard kConstrainedBoards[] = {
+    {"AD5M", 114 * 1024, 20 * 1024, 40 * 1024},
+    {"K1", 209 * 1024, 35 * 1024, 124 * 1024},
+};
+
+MemoryInfo board_info(const ConstrainedBoard& board) {
+    MemoryInfo sys;
+    sys.total_kb = board.total_kb;
+    sys.available_kb = board.available_kb;
+    return sys;
+}
+} // namespace
+
+TEST_CASE("assess_memory_pressure level: a constrained board's print-start warm-up stays quiet",
+          "[memory_monitor][2215]") {
+    // Caches warming at print start add 1-4MB inside one window on these boards,
+    // and their steady-state RSS keeps near_rss_limit true, so the growth budget
+    // alone decides. Two weeks of field telemetry put the constrained-tier growth
+    // events at a 1.3MB median and a 2.7MB 90th percentile, every one on a board
+    // whose RSS oscillates in a fixed band for days: a warm-up, not a leak.
+    struct Case {
+        const char* name;
+        ConstrainedBoard board;
+        int64_t growth_kb;
+    };
+    const Case cases[] = {
+        {"AD5M, +1.5MB", kConstrainedBoards[0], 1536},
+        {"AD5M, +2.5MB", kConstrainedBoards[0], 2560},
+        {"K1, +1.5MB", kConstrainedBoards[1], 1536},
+    };
+
+    for (const Case& c : cases) {
+        INFO(c.name);
+        const MemoryInfo sys = board_info(c.board);
+        REQUIRE(sys.is_constrained_device());
+        const auto t = MemoryThresholds::for_device(sys);
+
+        MemoryStats stats;
+        stats.vm_rss_kb = c.board.rss_kb;
+        // The setup reaches the branch: RSS alone arms the growth check, no
+        // other band is breached, and the growth is over the old flat 1MB line.
+        REQUIRE(stats.vm_rss_kb >= t.warn_rss_kb / 2);
+        REQUIRE(stats.vm_rss_kb < t.warn_rss_kb);
+        REQUIRE(sys.available_kb > t.warn_available_kb * 2);
+        REQUIRE(c.growth_kb > 1024);
+
+        const auto a =
+            assess_memory_pressure(stats, t, MemoryPressureLevel::none, sys, c.growth_kb, 0);
+        CHECK(a.level == MemoryPressureLevel::none);
+        CHECK(a.cause == MemoryPressureCause::none);
+    }
+}
+
+TEST_CASE(
+    "assess_memory_pressure level: growth that is a real share of a constrained board's RAM still "
+    "escalates",
+    "[memory_monitor][2215]") {
+    // 5% of RAM in five minutes is 68MB/h on an AD5M: it spends the board's
+    // free memory inside half an hour, so it is a leak on any board.
+    for (const ConstrainedBoard& board : kConstrainedBoards) {
+        INFO(board.name);
+        const MemoryInfo sys = board_info(board);
+        const auto t = MemoryThresholds::for_device(sys);
+
+        MemoryStats stats;
+        stats.vm_rss_kb = board.rss_kb;
+        REQUIRE(stats.vm_rss_kb >= t.warn_rss_kb / 2);
+        REQUIRE(stats.vm_rss_kb < t.warn_rss_kb);
+        REQUIRE(sys.available_kb > t.warn_available_kb * 2);
+
+        const int64_t growth = static_cast<int64_t>(board.total_kb) * 5 / 100;
+        const auto a = assess_memory_pressure(stats, t, MemoryPressureLevel::none, sys, growth, 0);
+        CHECK(a.level == MemoryPressureLevel::elevated);
+        CHECK(a.cause == MemoryPressureCause::growth);
+    }
 }
 
 TEST_CASE("MemoryThresholds: a 209MB K1 does not warn at its own steady-state RSS",
@@ -233,20 +330,20 @@ TEST_CASE("MemoryThresholds: a 209MB K1 does not warn at its own steady-state RS
     stats.vm_rss_kb = 30 * 1024; // top of the observed 27-30MB steady range
 
     // Cold: no warning.
-    REQUIRE(compute_pressure_level(stats, t, MemoryPressureLevel::none, sys, 0) ==
+    REQUIRE(assess_memory_pressure(stats, t, MemoryPressureLevel::none, sys, 0).level ==
             MemoryPressureLevel::none);
 
     // And critically, it does not HOLD one either. Passing warning as the
     // current level is what the latch looked like in the field: every 5-minute
     // sample re-entered with warning and the hold arm handed it straight back.
-    REQUIRE(compute_pressure_level(stats, t, MemoryPressureLevel::warning, sys, 0) ==
+    REQUIRE(assess_memory_pressure(stats, t, MemoryPressureLevel::warning, sys, 0).level ==
             MemoryPressureLevel::none);
 
     // The growth gate must be shut too. near_rss_limit = RSS >= warn_rss/2 was
     // permanently true at 15MB, so any 1MB drift escalated to elevated.
     REQUIRE(stats.vm_rss_kb < t.warn_rss_kb / 2);
     const int64_t drift = static_cast<int64_t>(t.growth_5min_kb) + 512;
-    REQUIRE(compute_pressure_level(stats, t, MemoryPressureLevel::none, sys, drift) ==
+    REQUIRE(assess_memory_pressure(stats, t, MemoryPressureLevel::none, sys, drift).level ==
             MemoryPressureLevel::none);
 }
 
@@ -277,7 +374,7 @@ TEST_CASE("MemoryThresholds: scaling never lowers a threshold below its band flo
     }
 }
 
-TEST_CASE("compute_pressure_level: available memory triggers warning", "[memory_monitor]") {
+TEST_CASE("assess_memory_pressure level: available memory triggers warning", "[memory_monitor]") {
     MemoryInfo sys_init;
     sys_init.total_kb = 2048 * 1024;
     sys_init.available_kb = 1500 * 1024;
@@ -291,11 +388,11 @@ TEST_CASE("compute_pressure_level: available memory triggers warning", "[memory_
     MemoryStats stats;
     stats.vm_rss_kb = 50 * 1024; // Under RSS threshold
 
-    auto level = compute_pressure_level(stats, t, MemoryPressureLevel::none, sys, 0);
+    auto level = assess_memory_pressure(stats, t, MemoryPressureLevel::none, sys, 0).level;
     REQUIRE(level == MemoryPressureLevel::warning);
 }
 
-TEST_CASE("compute_pressure_level: available memory triggers critical", "[memory_monitor]") {
+TEST_CASE("assess_memory_pressure level: available memory triggers critical", "[memory_monitor]") {
     MemoryInfo sys;
     sys.total_kb = 2048 * 1024;
     sys.available_kb = 10 * 1024; // Below critical_available_kb (24MB for good tier)
@@ -304,15 +401,13 @@ TEST_CASE("compute_pressure_level: available memory triggers critical", "[memory
     MemoryStats stats;
     stats.vm_rss_kb = 50 * 1024;
 
-    auto level = compute_pressure_level(stats, t, MemoryPressureLevel::none, sys, 0);
+    auto level = assess_memory_pressure(stats, t, MemoryPressureLevel::none, sys, 0).level;
     REQUIRE(level == MemoryPressureLevel::critical);
 }
 
-// =============================================================================
 // Hysteresis tests
-// =============================================================================
 
-TEST_CASE("compute_pressure_level: RSS hysteresis holds a level until it falls below clear",
+TEST_CASE("assess_memory_pressure level: RSS hysteresis holds a level until it falls below clear",
           "[memory_monitor]") {
     MemoryInfo sys;
     sys.total_kb = 2048 * 1024;
@@ -339,11 +434,11 @@ TEST_CASE("compute_pressure_level: RSS hysteresis holds a level until it falls b
         CAPTURE(step.rss_kb);
         MemoryStats stats;
         stats.vm_rss_kb = step.rss_kb;
-        CHECK(compute_pressure_level(stats, t, step.current, sys, 0) == step.expected);
+        CHECK(assess_memory_pressure(stats, t, step.current, sys, 0).level == step.expected);
     }
 }
 
-TEST_CASE("compute_pressure_level: available memory hysteresis", "[memory_monitor]") {
+TEST_CASE("assess_memory_pressure level: available memory hysteresis", "[memory_monitor]") {
     MemoryInfo sys;
     sys.total_kb = 2048 * 1024;
     auto t = MemoryThresholds::for_device(sys);
@@ -355,36 +450,32 @@ TEST_CASE("compute_pressure_level: available memory hysteresis", "[memory_monito
         // Available above trigger (so wouldn't freshly trigger) but below clear
         sys.available_kb = (t.warn_available_kb + t.clear_warn_available_kb) / 2;
 
-        auto level = compute_pressure_level(stats, t, MemoryPressureLevel::warning, sys, 0);
+        auto level = assess_memory_pressure(stats, t, MemoryPressureLevel::warning, sys, 0).level;
         REQUIRE(level == MemoryPressureLevel::warning);
     }
 
     SECTION("clears warning when available rises above clear threshold") {
         sys.available_kb = t.clear_warn_available_kb + 1024;
 
-        auto level = compute_pressure_level(stats, t, MemoryPressureLevel::warning, sys, 0);
+        auto level = assess_memory_pressure(stats, t, MemoryPressureLevel::warning, sys, 0).level;
         REQUIRE(level == MemoryPressureLevel::none);
     }
 }
 
-// =============================================================================
 // Zero-stats guard (non-Linux)
-// =============================================================================
 
-TEST_CASE("compute_pressure_level: zero stats produce no pressure", "[memory_monitor]") {
+TEST_CASE("assess_memory_pressure level: zero stats produce no pressure", "[memory_monitor]") {
     MemoryStats stats; // All zeros
     MemoryInfo sys;
     sys.total_kb = 0;
     sys.available_kb = 0;
     auto t = MemoryThresholds::for_device(sys);
 
-    auto level = compute_pressure_level(stats, t, MemoryPressureLevel::none, sys, 0);
+    auto level = assess_memory_pressure(stats, t, MemoryPressureLevel::none, sys, 0).level;
     REQUIRE(level == MemoryPressureLevel::none);
 }
 
-// =============================================================================
 // Pressure responder registry
-// =============================================================================
 
 TEST_CASE("MemoryMonitor pressure responder registration", "[memory_monitor]") {
     auto& monitor = MemoryMonitor::instance();
@@ -412,9 +503,7 @@ TEST_CASE("MemoryMonitor pressure responder registration", "[memory_monitor]") {
     }
 }
 
-// =============================================================================
 // pressure_level_to_string
-// =============================================================================
 
 TEST_CASE("pressure_level_to_string", "[memory_monitor]") {
     REQUIRE(std::string(pressure_level_to_string(MemoryPressureLevel::none)) == "none");
@@ -423,11 +512,9 @@ TEST_CASE("pressure_level_to_string", "[memory_monitor]") {
     REQUIRE(std::string(pressure_level_to_string(MemoryPressureLevel::critical)) == "critical");
 }
 
-// =============================================================================
 // Additional edge case tests
-// =============================================================================
 
-TEST_CASE("compute_pressure_level: critical drops directly to none", "[memory_monitor]") {
+TEST_CASE("assess_memory_pressure level: critical drops directly to none", "[memory_monitor]") {
     MemoryInfo sys;
     sys.total_kb = 2048 * 1024;
     sys.available_kb = 1500 * 1024;
@@ -437,11 +524,11 @@ TEST_CASE("compute_pressure_level: critical drops directly to none", "[memory_mo
     MemoryStats stats;
     stats.vm_rss_kb = t.clear_warn_rss_kb - 1024;
 
-    auto level = compute_pressure_level(stats, t, MemoryPressureLevel::critical, sys, 0);
+    auto level = assess_memory_pressure(stats, t, MemoryPressureLevel::critical, sys, 0).level;
     REQUIRE(level == MemoryPressureLevel::none);
 }
 
-TEST_CASE("compute_pressure_level: RSS warning + available critical escalates to critical",
+TEST_CASE("assess_memory_pressure level: RSS warning + available critical escalates to critical",
           "[memory_monitor]") {
     MemoryInfo sys;
     sys.total_kb = 2048 * 1024;
@@ -453,11 +540,11 @@ TEST_CASE("compute_pressure_level: RSS warning + available critical escalates to
     stats.vm_rss_kb = t.warn_rss_kb + 1024;
     sys.available_kb = t.critical_available_kb - 1024;
 
-    auto level = compute_pressure_level(stats, t, MemoryPressureLevel::none, sys, 0);
+    auto level = assess_memory_pressure(stats, t, MemoryPressureLevel::none, sys, 0).level;
     REQUIRE(level == MemoryPressureLevel::critical);
 }
 
-TEST_CASE("compute_pressure_level: a warning that never clears escalates to critical",
+TEST_CASE("assess_memory_pressure level: a warning that never clears escalates to critical",
           "[memory_monitor]") {
     // A 117MB box whose steady state sits between the two available-memory
     // bands: permanently in warning, never critical, so every responder gated
@@ -473,24 +560,26 @@ TEST_CASE("compute_pressure_level: a warning that never clears escalates to crit
     stats.vm_rss_kb = 12 * 1024; // below every RSS band
 
     SECTION("a fresh dip is only a warning") {
-        auto level = compute_pressure_level(stats, t, MemoryPressureLevel::none, sys, 0, 0);
+        auto level = assess_memory_pressure(stats, t, MemoryPressureLevel::none, sys, 0, 0).level;
         REQUIRE(level == MemoryPressureLevel::warning);
     }
 
     SECTION("still only a warning just before the escalation point") {
-        auto level = compute_pressure_level(stats, t, MemoryPressureLevel::warning, sys, 0,
-                                            t.sustained_warning_secs_to_critical - 1);
+        auto level = assess_memory_pressure(stats, t, MemoryPressureLevel::warning, sys, 0,
+                                            t.sustained_warning_secs_to_critical - 1)
+                         .level;
         REQUIRE(level == MemoryPressureLevel::warning);
     }
 
     SECTION("sustained at the floor becomes critical") {
-        auto level = compute_pressure_level(stats, t, MemoryPressureLevel::warning, sys, 0,
-                                            t.sustained_warning_secs_to_critical);
+        auto level = assess_memory_pressure(stats, t, MemoryPressureLevel::warning, sys, 0,
+                                            t.sustained_warning_secs_to_critical)
+                         .level;
         REQUIRE(level == MemoryPressureLevel::critical);
     }
 }
 
-TEST_CASE("compute_pressure_level: sustained time cannot invent pressure that is not there",
+TEST_CASE("assess_memory_pressure level: sustained time cannot invent pressure that is not there",
           "[memory_monitor]") {
     MemoryInfo sys;
     sys.total_kb = 2048 * 1024;
@@ -502,14 +591,13 @@ TEST_CASE("compute_pressure_level: sustained time cannot invent pressure that is
 
     // No band is breached, so a large sustained count must stay at none rather
     // than escalating a device that is simply healthy.
-    auto level = compute_pressure_level(stats, t, MemoryPressureLevel::none, sys, 0,
-                                        t.sustained_warning_secs_to_critical * 10);
+    auto level = assess_memory_pressure(stats, t, MemoryPressureLevel::none, sys, 0,
+                                        t.sustained_warning_secs_to_critical * 10)
+                     .level;
     REQUIRE(level == MemoryPressureLevel::none);
 }
 
-// =============================================================================
 // assess_memory_pressure() / describe_memory_pressure()
-// =============================================================================
 
 namespace {
 // A ~415MB Pi driving a printer mid-print: RSS 127MB flat, ~165MB free.
@@ -586,9 +674,17 @@ TEST_CASE("describe_memory_pressure: the reason names the band that set the leve
     }
 }
 
-// =============================================================================
+TEST_CASE("memory_pressure_cause_code: every cause has its own measurement-free id",
+          "[memory_monitor]") {
+    CHECK(std::string(memory_pressure_cause_code(MemoryPressureCause::rss_warning)) ==
+          "rss_warning");
+    CHECK(std::string(memory_pressure_cause_code(MemoryPressureCause::sustained_low_available)) ==
+          "sustained_low_available");
+    CHECK(std::string(memory_pressure_cause_code(MemoryPressureCause::growth)) == "growth");
+    CHECK(std::string(memory_pressure_cause_code(MemoryPressureCause::none)) == "none");
+}
+
 // should_report_memory_pressure()
-// =============================================================================
 
 TEST_CASE("should_report_memory_pressure: a held level reports once", "[memory_monitor]") {
     MemoryReportState state;
@@ -637,9 +733,7 @@ TEST_CASE("should_report_memory_pressure: the interval floor defers without cons
 }
 
 #ifdef __linux__
-// =============================================================================
 // Pressure-response completion ordering
-// =============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture,
                  "MemoryMonitor: pressure completion sample runs after async widget deletes",
@@ -700,6 +794,23 @@ TEST_CASE_METHOD(LVGLTestFixture,
 #endif
 
 #ifdef __linux__
+TEST_CASE_METHOD(LVGLTestFixture, "a reported memory warning carries its cause's reason code",
+                 "[memory_monitor]") {
+    auto& monitor = MemoryMonitor::instance();
+    const auto previous = MemoryMonitorTestAccess::warning_callback(monitor);
+    std::string code;
+    monitor.set_warning_callback(
+        [&code](const MemoryWarningEvent& event) { code = event.reason_code; });
+    MemoryMonitorTestAccess::fire_warning(monitor, MemoryPressureLevel::warning, "test pressure",
+                                          MemoryStats{}, MemoryInfo{}, 0, "available_warning");
+    // The warning also queues its pressure response; it runs before the callback is restored.
+    helix::ui::UpdateQueue::instance().drain();
+    monitor.set_warning_callback(previous);
+    CHECK(code == "available_warning");
+}
+#endif
+
+#ifdef __linux__
 TEST_CASE("MemoryMonitor sleeps between samples and still stops at once", "[memory_monitor]") {
     auto& monitor = MemoryMonitor::instance();
     monitor.stop();
@@ -716,3 +827,166 @@ TEST_CASE("MemoryMonitor sleeps between samples and still stops at once", "[memo
     CHECK(std::chrono::steady_clock::now() - t0 < std::chrono::seconds(1));
 }
 #endif
+
+// Both spellings of each sanitizer guard are required: __SANITIZE_ADDRESS__ and
+// __SANITIZE_THREAD__ are GCC's, clang answers only __has_feature, and the
+// sanitizer jobs build with clang. Under either sanitizer the allocator is
+// replaced and reports no free arena, so this test's setup cannot hold.
+#if defined(__linux__) && defined(__GLIBC__) && !defined(__UCLIBC__) &&                            \
+    !defined(__SANITIZE_ADDRESS__) && !defined(__SANITIZE_THREAD__) &&                             \
+    !(defined(__has_feature) && __has_feature(address_sanitizer)) &&                               \
+    !(defined(__has_feature) && __has_feature(thread_sanitizer))
+TEST_CASE(
+    "MemoryMonitor's deep sample trims a stranded heap, holds the floor, and forgets a trim on "
+    "restart",
+    "[memory_monitor][heap-trim][2215]") {
+    // The real allocator is the input and the periodic trim's own log line is
+    // the output. The block is allocated whole before every other chunk is
+    // freed: a chunk freed while it is the newest one merges back into the top
+    // of the heap at once, and nothing is stranded. With the halves held, the
+    // freed 64 kB chunks wait in the bins until a trim.
+    constexpr size_t kChunkBytes = 64 * 1024;
+    constexpr size_t kChunksPerBlock = 128u * 1024 * 1024 / kChunkBytes;
+    std::vector<void*> chunks;
+    chunks.reserve(2 * kChunksPerBlock);
+    bool allocated = true;
+    auto strand = [&]() {
+        const size_t base = chunks.size();
+        for (size_t i = 0; i < kChunksPerBlock && allocated; i++) {
+            void* chunk = std::malloc(kChunkBytes);
+            if (!chunk) {
+                allocated = false;
+                break;
+            }
+            std::memset(chunk, 1, kChunkBytes);
+            chunks.push_back(chunk);
+        }
+        for (size_t i = base; i < chunks.size(); i += 2) {
+            std::free(chunks[i]);
+            chunks[i] = nullptr;
+        }
+    };
+
+    LogCapture log(4096);
+    // The monitor's own trace line, one per tick, is its progress. No public
+    // API exposes a tick or drives a sample, so the test waits on these; the
+    // clock only bounds a monitor that never ticks.
+    auto ticks = [&log]() { return log.count_containing("[MemoryMonitor] RSS="); };
+    auto wait_ticks = [&](int at_least) {
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(20);
+        while (ticks() < at_least && std::chrono::steady_clock::now() < deadline) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        }
+        return ticks() >= at_least;
+    };
+    auto trims = [&log]() { return log.count_containing("[Memory] Heap trim (periodic):"); };
+
+    auto& monitor = MemoryMonitor::instance();
+    // The heap is stranded before the monitor runs: a run's first deep sample
+    // reads the allocator whatever the RSS says, and it must find the heap
+    // stranded already, not part way there.
+    strand();
+    // The freed halves wait in the allocator's bins, where the sample reads them.
+    const size_t free_after_strand = allocator_free_bytes().value_or(0);
+    monitor.stop();
+    // 50 ms ticks put a deep sample every 300 ms.
+    monitor.start(50);
+
+    // A deep sample runs on every sixth tick, and its trim line is written
+    // before the next tick's trace line: seven tick lines mean one has run.
+    const bool ticked = wait_ticks(7);
+    const int trims_first = trims();
+
+    // 64 MB more free clears the level; inside the floor it must not trim.
+    strand();
+    const int ticks_before = ticks();
+    const bool sampled = wait_ticks(ticks_before + 13);
+    const int trims_after = trims();
+
+    // A run that starts after a trim remembers none of it: with the heap
+    // stranded again it trims at its first deep sample, not 30 s after the last.
+    strand();
+    const int ticks_mid = ticks();
+    monitor.stop();
+    monitor.start(50);
+    const bool restarted = wait_ticks(ticks_mid + 7);
+    const int trims_on_restart = trims();
+
+    monitor.stop();
+    for (void* chunk : chunks) {
+        std::free(chunk);
+    }
+
+    REQUIRE(allocated);
+    REQUIRE(free_after_strand >= kHeapTrimFreeThresholdBytes);
+    INFO("monitor ticks seen: " << ticks() << ", periodic trim lines: " << trims_on_restart);
+    REQUIRE(ticked);
+    REQUIRE(trims_first == 1); // the deep sample trimmed
+    REQUIRE(sampled);          // at least two deep samples ran inside the floor
+    CHECK(trims_after == 1);
+    REQUIRE(restarted);
+    CHECK(trims_on_restart == 2); // the new run forgot the last trim's cooldown
+}
+#endif
+
+// should_release_heap_on_pressure()
+
+TEST_CASE("should_release_heap_on_pressure: each rise releases once, a held level never",
+          "[memory_monitor][heap-trim]") {
+    using L = MemoryPressureLevel;
+    constexpr int64_t kMin = 60 * 1000;
+    HeapReleaseState state;
+
+    SECTION("below warning never releases") {
+        CHECK_FALSE(should_release_heap_on_pressure(state, L::none, 0));
+        CHECK_FALSE(should_release_heap_on_pressure(state, L::elevated, 5 * kMin));
+    }
+
+    SECTION("warning, held, then critical, held") {
+        CHECK(should_release_heap_on_pressure(state, L::warning, 0));
+        CHECK_FALSE(should_release_heap_on_pressure(state, L::warning, 5 * kMin));
+        CHECK_FALSE(should_release_heap_on_pressure(state, L::warning, 10 * kMin));
+        CHECK(should_release_heap_on_pressure(state, L::critical, 10 * kMin + 5000));
+        CHECK_FALSE(should_release_heap_on_pressure(state, L::critical, 15 * kMin + 5000));
+        // Critical eases to warning: no new rise.
+        CHECK_FALSE(should_release_heap_on_pressure(state, L::warning, 16 * kMin));
+    }
+
+    SECTION("straight to critical releases once, and warning after it does not") {
+        CHECK(should_release_heap_on_pressure(state, L::critical, 0));
+        CHECK_FALSE(should_release_heap_on_pressure(state, L::warning, 1 * kMin));
+        CHECK_FALSE(should_release_heap_on_pressure(state, L::critical, 5 * kMin));
+    }
+
+    SECTION("a dispatch below warning ends the episode") {
+        CHECK(should_release_heap_on_pressure(state, L::warning, 0));
+        CHECK_FALSE(should_release_heap_on_pressure(state, L::elevated, 1 * kMin));
+        CHECK(should_release_heap_on_pressure(state, L::warning, 2 * kMin));
+    }
+
+    SECTION("a gap longer than the re-arm window ends the episode") {
+        CHECK(should_release_heap_on_pressure(state, L::critical, 0));
+        CHECK_FALSE(should_release_heap_on_pressure(state, L::critical, kHeapReleaseRearmMs));
+        CHECK(should_release_heap_on_pressure(state, L::warning, 2 * kHeapReleaseRearmMs + 1));
+    }
+}
+
+TEST_CASE("keeps_closed_ui_trees: only a good-tier board with memory to spare",
+          "[memory_monitor]") {
+    MemoryInfo info;
+    info.available_kb = 300 * 1024;
+
+    info.total_kb = 128 * 1024; // CC1, AD5M
+    CHECK_FALSE(info.keeps_closed_ui_trees());
+    info.total_kb = 400 * 1024; // normal tier
+    CHECK_FALSE(info.keeps_closed_ui_trees());
+    info.total_kb = 470 * 1024; // 512 MB class
+    CHECK(info.keeps_closed_ui_trees());
+
+    info.available_kb = 40 * 1024; // the same board while memory is low
+    CHECK_FALSE(info.keeps_closed_ui_trees());
+
+    info.total_kb = 0; // unreadable
+    info.available_kb = 0;
+    CHECK_FALSE(info.keeps_closed_ui_trees());
+}

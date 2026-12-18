@@ -430,3 +430,18 @@ esac"
     contains "=== checksums.txt" "$output"
     contains "+[helix_print]" "$output"
 }
+
+@test "--diff-files compares only the named section files" {
+    local r="$BATS_TEST_TMPDIR/pi"
+    setup_pi "$r"
+    snap "$r" a
+    snap "$r" b
+    echo "print_state=printing" >>"$(snap_dir b)/summary.txt"
+    run "$SNAP" --diff "$(snap_dir a)" "$(snap_dir b)"
+    [ "$status" -eq 1 ]
+    run "$SNAP" --diff-files "paths.txt components_ls.txt checksums.txt" --diff "$(snap_dir a)" "$(snap_dir b)"
+    [ "$status" -eq 0 ] || fail "$output"
+    echo "extra" >>"$(snap_dir b)/checksums.txt"
+    run "$SNAP" --diff-files "paths.txt components_ls.txt checksums.txt" --diff "$(snap_dir a)" "$(snap_dir b)"
+    [ "$status" -eq 1 ]
+}

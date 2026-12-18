@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <functional>
 #include <mutex>
 #include <string>
 #include <string_view>
@@ -32,6 +33,9 @@ struct SensorEntry {
     uint8_t role = 0;         ///< the manager's role enum value; 0 is always "none"
     bool enabled = true;
     bool available = false;
+    /// The user chose this role (set_role, including clearing it by giving its role to another
+    /// sensor). Persisted, so a preset's later passes leave the role alone.
+    bool role_user_set = false;
 };
 
 /// One role a manager has.
@@ -54,6 +58,7 @@ enum class RowToggle : uint8_t { None, Enabled, Invert };
 
 /// What one Settings row shows. Plain data: no LVGL.
 struct SensorRowView {
+    std::string klipper_name; ///< the entry this row edits
     std::string name;
     std::string detail;    ///< type label or a static reading
     std::string state;     ///< live state text; empty hides it
@@ -102,6 +107,12 @@ class SensorManager {
     /// Whether discover() runs again on the configfile pass (Options::rediscover_on_config).
     [[nodiscard]] bool rediscovers_on_config() const;
 
+    /// The active printer changed: drop every entry and the state kept beside
+    /// them, so nothing the previous printer reported speaks for the next one
+    /// before its own discovery lands. No-op when the manager is not fed by
+    /// PrinterDiscovery. Fired through PrinterCacheRegistry on every switch.
+    void forget_printer();
+
     /// Default: lock, parse_status(), unlock, publish() if it changed anything.
     virtual void update_from_status(const nlohmann::json& status);
 
@@ -120,15 +131,28 @@ class SensorManager {
 
     [[nodiscard]] size_t sensor_count() const;
     [[nodiscard]] std::vector<SensorEntry> entries() const;
+
+    /// Saved sensors that hold a role but that this printer's discovery does not
+    /// list, available false. Kept, persisted and shown as not found until the
+    /// sensor comes back or the user moves the role: a sensor may return after a
+    /// Klipper restart. Empty until discover() has run for this printer.
+    [[nodiscard]] std::vector<SensorEntry> missing_role_holders() const;
+
+    /// Translation key of role @p id's label; nullptr for an unknown role.
+    [[nodiscard]] const char* role_label_key(uint8_t id) const;
     [[nodiscard]] bool find(std::string_view klipper_name, SensorEntry& out) const;
 
-    /// Exclusive roles are taken from every other holder.
+    /// Exclusive roles are taken from every other holder, missing ones included.
+    /// A missing holder's role changes only its own saved role, none dropping it:
+    /// it never takes a role from a live sensor.
     virtual void set_role(std::string_view klipper_name, uint8_t role);
     void set_enabled(std::string_view klipper_name, bool enabled);
     virtual void set_option(std::string_view klipper_name, bool value);
 
     /// Role ids in dropdown order (offered roles only).
     [[nodiscard]] std::vector<uint8_t> offered_roles() const;
+    /// Indices past entries() name missing_role_holders() in order: a row that
+    /// says not found, its role still editable.
     [[nodiscard]] virtual SensorRowView row(size_t index) const;
 
     [[nodiscard]] lv_subject_t* count_subject();
@@ -181,6 +205,9 @@ class SensorManager {
     /// Mutex held, lifetime already invalidated: tear down subjects kept outside
     /// the SubjectManager (a DynamicSubjectMap's clear()).
     virtual void on_deinit_subjects() {}
+    /// Mutex held, entries already cleared: drop per-printer state kept
+    /// outside them (readings keyed by klipper_name, edge trackers).
+    virtual void on_printer_forgotten() {}
 
     /// Sync mode: refresh now. Otherwise defer refresh_subjects() through the
     /// lifetime token; dropped once deinit_subjects() has run.
@@ -195,6 +222,16 @@ class SensorManager {
     [[nodiscard]] std::vector<SensorEntry>& entries_locked();
     [[nodiscard]] const std::vector<SensorEntry>& entries_locked() const;
     [[nodiscard]] const Options& options() const;
+
+    /// Mutex held: give missing holder @p klipper_name @p role, dropping it for
+    /// none. False when no missing holder has that name.
+    bool set_missing_role_locked(std::string_view klipper_name, uint8_t role);
+    /// Mutex held: drop every missing holder of @p role except @p keep for which
+    /// @p conflicts (given the holder and its saved settings object, dumped) holds;
+    /// every one of them when @p conflicts is empty.
+    using MissingConflict = std::function<bool(const SensorEntry&, const std::string& saved)>;
+    void drop_missing_holders_locked(uint8_t role, std::string_view keep,
+                                     const MissingConflict& conflicts = {});
 
     /// Mutex held: erase every key of @p by_name (a reading map keyed by
     /// klipper_name) that no entry has, so a vanished sensor's reading cannot
@@ -227,16 +264,28 @@ class SensorManager {
     [[nodiscard]] const TypeSpec* type_spec(uint8_t id) const;
     [[nodiscard]] nlohmann::json settings_json_locked() const;
     void apply_settings_locked(const nlohmann::json& saved);
+    /// Mutex held: record saved @p item, which discovery does not list, as a missing
+    /// holder when it holds a role.
+    void remember_missing_locked(const std::string& klipper_name, const nlohmann::json& item);
 
     Options options_;
     mutable std::recursive_mutex mutex_;
     std::vector<SensorEntry> entries_;
+    /// One missing_role_holders() entry and its saved settings object (dumped), so a
+    /// save writes back every field this manager keeps for it.
+    struct MissingHolder {
+        SensorEntry entry;
+        std::string saved;
+    };
+    std::vector<MissingHolder> missing_;
+    bool discovered_ = false; ///< discover() has run for this printer
     SubjectManager subjects_;
     helix::Subject count_{};
     helix::Subject revision_{};
     bool subjects_initialized_ = false;
     bool sync_mode_ = false;
     bool deinit_registered_ = false;
+    bool cache_registered_ = false;
     helix::AsyncLifetimeGuard lifetime_;
 };
 

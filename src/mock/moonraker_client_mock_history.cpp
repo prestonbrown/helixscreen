@@ -5,6 +5,7 @@
 #include "core/text_io.h"
 #include "env_knobs.h"
 #include "gcode_parser.h"
+#include "mock/moonraker_client_mock_impl.h"
 #include "mock_planted_gcodes.h"
 #include "moonraker_client_mock_internal.h"
 #include "print_photos.h"
@@ -92,7 +93,7 @@ void register_history_handlers(std::unordered_map<std::string, MethodHandler>& r
         // Using simple pattern: every 7th is cancelled, every 8th is error
         // A power-loss snapshot on record makes the newest job the
         // interrupted one, as Moonraker marks it after the restart.
-        const bool interrupted = self->mock_plr_interrupted();
+        const bool interrupted = self->impl().mock_plr_interrupted();
         auto get_status = [interrupted](size_t idx) -> const char* {
             if (idx == 0 && interrupted)
                 return "interrupted";

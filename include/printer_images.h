@@ -142,10 +142,10 @@ inline std::string get_prerendered_path(const std::string& image_filename,
  */
 inline std::string get_best_image_for_file(const std::string& image_filename,
                                            int screen_width = current_screen_width()) {
-    if (image_filename.empty()) {
-        return default_printer_image_path();
-    }
-    std::string base_name = image_filename;
+    // No image of its own (type unknown, or detection never ran) means the generic
+    // frame, resolved through the same tier -> PNG -> generic ladder as any other:
+    // a packaged tree ships its prerendered tier and no PNG.
+    std::string base_name = image_filename.empty() ? kDefaultImageFilename : image_filename;
     if (base_name.size() > 4 && base_name.substr(base_name.size() - 4) == ".png") {
         base_name = base_name.substr(0, base_name.size() - 4);
     }

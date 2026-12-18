@@ -30,10 +30,6 @@ class FanWidget : public TiledPanelWidget {
     void set_config(const nlohmann::json& config) override;
     void attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) override;
     void detach() override;
-    std::string get_component_name() const override;
-    const char* id() const override {
-        return instance_id_.c_str();
-    }
     bool has_edit_configure() const override {
         return true;
     }
@@ -72,18 +68,9 @@ class FanWidget : public TiledPanelWidget {
         void on_created(lv_obj_t* menu) override;
 
       private:
-        /// What a row needs to act on a tap: which fan it names, and the picker
-        /// that owns it. Heap-allocated per row, hung off the row's user_data and
-        /// freed by that row's own LV_EVENT_DELETE handler.
-        struct RowPayload {
-            FanPicker* picker;
-            std::string object_name;
-        };
-
         FanWidget& owner_;
     };
 
-    std::string instance_id_;
     helix::ui::WidgetRef widget_obj_;
     helix::ui::WidgetRef parent_screen_;
 

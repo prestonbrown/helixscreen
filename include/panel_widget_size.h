@@ -122,10 +122,9 @@ constexpr int band_at(const std::array<int, std::size(kFontBodyPx)>& table, UiBr
 /// DisplayMetrics::scaled_px(), so a widget's cell gets wider; theme_manager
 /// scales the type ladder, so the text that has to fit inside it gets taller.
 /// A band left on its authored pixels would be answering about a panel that is
-/// no longer on screen: on 1080x2400 at 405 DPI the home grid quantises to 6
-/// columns instead of 12, handing the two-cell fan stack 337px where the
-/// unscaled panel handed it 168px, and 337 clears an unscaled 309px XXLarge
-/// band that was calibrated against type 1.578x shorter than what now renders.
+/// no longer on screen: at a UI scale s a widget's cell is s times its authored
+/// width and its type s times taller, so an unscaled band would put the widget
+/// in a roomier band than its text can use.
 ///
 /// Running the band through the same scaled_px() the cell went through
 /// preserves the cell-to-band ratio, so an authored span lands in the same band

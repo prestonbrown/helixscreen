@@ -23,7 +23,8 @@ constexpr uint32_t kUnloadedTip = 0x3a3a3a;
 
 unsigned g_builds = 0;
 
-lv_draw_buf_t* build_image(const ToolheadArt& art, int32_t height, int32_t width, uint32_t color) {
+lv_draw_buf_t* build_image(const ToolheadArt& art, int32_t height, int32_t width, uint32_t color,
+                           const std::vector<UnitColorLayer>& regions) {
     const std::string base = std::string("assets/images/toolheads/") + art.id + "/" +
                              (height <= kPathTierHeight ? "path" : "full");
     BakedPixels body = baked_art_decode(base + ".png", "ToolheadArt");
@@ -35,6 +36,8 @@ lv_draw_buf_t* build_image(const ToolheadArt& art, int32_t height, int32_t width
         spdlog::warn("[ToolheadArt] {} layers differ in size", art.id);
         return nullptr;
     }
+    // Each colored region under the nozzle, inside the drawing's own outline.
+    baked_art_fill_regions(body, base, regions, UnitArtDepth::Back, "ToolheadArt");
     toolhead_art_compose(body.data.data(), tint.data.data(), shade.data.data(), body.w, body.h,
                          lv_color_hex(color == kNoFilament ? kUnloadedTip : color));
     lv_draw_buf_t* buf = baked_art_buffer(body, width, height);
@@ -100,16 +103,21 @@ void toolhead_art_compose(uint8_t* body, const uint8_t* mask, const uint8_t* sha
 }
 
 bool draw_toolhead_art(lv_layer_t* layer, ToolheadStyle style, int32_t cx, int32_t nozzle_y,
-                       std::optional<lv_color_t> filament, int32_t scale, lv_opa_t opa) {
+                       std::optional<lv_color_t> filament, int32_t scale, lv_opa_t opa,
+                       const UnitColors& colors) {
     const ToolheadArt* art = toolhead_art_for(style);
     if (!art || scale <= 0)
         return false;
     const ToolheadArtRect r = toolhead_art_rect(*art, cx, nozzle_y, scale);
     const uint32_t color = filament ? lv_color_to_u32(*filament) & 0xffffffu : kNoFilament;
 
-    const std::string key = std::string("toolhead/") + art->id + "/" + std::to_string(r.h) + "/" +
-                            std::to_string(color);
-    lv_draw_buf_t* buf = baked_art_cached(key, [&] { return build_image(*art, r.h, r.w, color); });
+    const std::vector<UnitColorLayer> regions = unit_color_layers(art->color_regions, colors);
+    std::string key = std::string("toolhead/") + art->id + "/" + std::to_string(r.h) + "/" +
+                      std::to_string(color);
+    if (!regions.empty())
+        key += "/" + std::to_string(unit_color_layers_key(regions));
+    lv_draw_buf_t* buf =
+        baked_art_cached(key, [&] { return build_image(*art, r.h, r.w, color, regions); });
     if (!buf)
         return false;
     baked_art_draw(layer, buf, r.x, r.y, opa);

@@ -65,8 +65,14 @@ using BackupEligibleFn = std::function<helix::printer::BackupEligibility(int slo
 /// @p backend's eligibility rule, or an always-eligible one with no backend.
 [[nodiscard]] BackupEligibleFn eligibility_of(const AmsBackend* backend);
 
-/// The Assigned Tool dropdown's options: "None", then one tool per slot.
-[[nodiscard]] std::string tool_options(int tool_count);
+/// Why the Assigned Tool row reads disabled for @p slot, or empty when a tool
+/// can be assigned there. Asks AmsBackend::can_set_tool_mapping() with the
+/// lane's own tool (@p assigned, or the first tool when it has none); a refusal
+/// about that one tool number is not a refusal of the row.
+[[nodiscard]] std::string tool_row_refusal(const AmsBackend& backend, int slot, int assigned);
+
+/// The Assigned Tool dropdown's options: "None" when @p offer_none, then one tool per slot.
+[[nodiscard]] std::string tool_options(int tool_count, bool offer_none = true);
 
 /// The tool that maps to @p slot, or -1. On a lane several tools route to, the
 /// one it is running.

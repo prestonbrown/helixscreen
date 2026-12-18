@@ -24,6 +24,8 @@
 #include "../test_helpers/print_status_panel_test_access.h"
 #include "core/gcode_filename.h"
 #include "core/update_queue.h"
+#include "format_utils.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 
 #include <memory>
@@ -49,11 +51,9 @@ struct PreparingIdentityFixture : public LVGLTestFixture {
         // those lv_subject_t members hold construction garbage, and
         // lv_subject_set_int() reads `type` from it: usually a dropped write
         // and a warning, but when the garbage reads as LV_SUBJECT_INT it walks
-        // the garbage `subs` list and SIGSEGVs. That is the isolated-run crash
-        // behind the 08-31/09-01 nightly order-dependence findings on this
-        // file — invisible in the suite, where earlier tests leave different
-        // bytes in the recycled allocation, and caught by valgrind as
-        // uninitialised reads at ui_panel_print_status.cpp:3367 and :1469.
+        // the garbage `subs` list and SIGSEGVs. That crash shows only in an
+        // isolated run: in the full suite earlier tests leave different bytes in
+        // the recycled allocation. Valgrind reports it as uninitialized reads.
         panel_->init_subjects();
         Access::set_thumbnail_widget(*panel_, lv_image_create(test_screen()));
     }
@@ -255,4 +255,27 @@ TEST_CASE("reprint_target extracts a staged archive plate again, and starts a co
     t = reprint_target("", helix::gcode::make_rewritten_gcode_path("parts/benchy.gcode"));
     CHECK(t.file == "parts/benchy.gcode");
     CHECK(t.archive_plate == 0);
+}
+
+TEST_CASE_METHOD(PreparingIdentityFixture,
+                 "Preparing remaining is pre-print plus the slicer estimate, counted once",
+                 "[print_status][preprint_eta]") {
+    // While preparing, print_time_left already carries the pre-print remaining
+    // plus the whole job; the panel must not add the pre-print to it again.
+    constexpr int kSlicerSeconds = 3600;
+    constexpr int kPreprintSeconds = 900;
+    auto& print = state().print_state();
+    print.begin_preparing(PrintJobRef{"part.gcode", "", ""});
+    print.set_estimated_print_time(kSlicerSeconds);
+    print.set_print_start_state(PrintStartPhase::HEATING_BED, "Heating bed", 10);
+    drain();
+    lv_subject_set_int(print.get_print_time_left_subject(), kPreprintSeconds + kSlicerSeconds);
+    drain();
+    print.set_preprint_remaining_seconds(kPreprintSeconds);
+    drain();
+
+    lv_subject_t* shown = lv_xml_get_subject(nullptr, "print_remaining");
+    REQUIRE(shown != nullptr);
+    REQUIRE(std::string(lv_subject_get_string(shown)) ==
+            helix::format::duration_padded(kPreprintSeconds + kSlicerSeconds));
 }

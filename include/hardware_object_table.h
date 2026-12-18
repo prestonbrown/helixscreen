@@ -27,6 +27,8 @@ enum class ObjectKind : uint8_t {
     Heater,            ///< extruder, extruderN, heater_bed
     GenericHeater,     ///< heater_generic <name>: a heater and a temperature sensor
     TemperatureSensor, ///< temperature_sensor <name>
+    ValueSensor,       ///< a temperature_sensor object whose reading is no temperature (a cutter
+                       ///< position switch, spool grams): never a thermal surface
     TemperatureFan,    ///< temperature_fan <name>: a sensor and a fan
     DriverTemperature, ///< tmc2240 <stepper>: a die temperature and drv_status flags
     StepperDriver,     ///< any other tmc<chip> <stepper>: drv_status flags, no temperature
@@ -71,6 +73,11 @@ struct ObjectClass {
 /// a few rules read fields (Beacon's onboard accelerometer).
 [[nodiscard]] ObjectClass classify_section(std::string_view section, const nlohmann::json& body);
 
+/// A probe config section that is the Z probe's config only when no other probe
+/// is configured: a K2's prtouch, which Jacobean's firmware keeps beside a
+/// Cartographer. Klipper allows one Z probe, so the other one is it.
+[[nodiscard]] bool is_fallback_probe_section(std::string_view section);
+
 /// A fixed list of status field names in static storage: nothing is built at boot.
 struct FieldList {
     const std::string_view* first = nullptr;
@@ -100,6 +107,11 @@ struct FieldList {
 /// entry: subscribe the whole object (Moonraker null). Probe is empty: its fields vary
 /// per probe type and ProbeSensorManager supplies them.
 [[nodiscard]] FieldList status_fields(ObjectKind kind);
+
+/// The fields to subscribe for an extruder heater: a heater's, plus pressure
+/// advance and its model (pa::kStatusFields) and the fitted nozzle's diameter
+/// and flow type, which firmware tracking swappable nozzles reports at runtime.
+[[nodiscard]] FieldList extruder_status_fields();
 
 [[nodiscard]] bool is_heater(ObjectKind kind);      ///< Heater, GenericHeater
 [[nodiscard]] bool is_fan(ObjectKind kind);         ///< every fan kind incl. TemperatureFan

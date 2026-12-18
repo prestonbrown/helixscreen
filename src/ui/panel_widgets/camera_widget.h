@@ -11,7 +11,7 @@
 #include "camera_view.h"
 #include "core/observer_factory.h"
 #include "moonraker_types.h"
-#include "panel_widget.h"
+#include "src/ui/panel_widgets/tiled_panel_widget.h"
 
 #include <memory>
 
@@ -19,16 +19,16 @@ namespace helix {
 
 class CameraConfigModal;
 
-class CameraWidget : public PanelWidget {
+/// The live camera tile. Below one whole cell on either axis it is the icon
+/// form: a camera glyph sized like any icon tile, which opens the fullscreen
+/// view on tap and runs no stream of its own.
+class CameraWidget : public TiledPanelWidget {
   public:
-    CameraWidget();
+    explicit CameraWidget(const std::string& instance_id);
     ~CameraWidget() override;
 
     void attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) override;
     void detach() override;
-    const char* id() const override {
-        return "camera";
-    }
     void set_config(const nlohmann::json& config) override;
     bool has_edit_configure() const override {
         return true;
@@ -38,11 +38,18 @@ class CameraWidget : public PanelWidget {
     void on_activate() override;
     void on_deactivate() override;
     void on_size_changed(int colspan, int rowspan, int width_px, int height_px) override;
+    /// A whole cell or more always fits: the live view covers any box. Below
+    /// that the glyph must fit, as on any icon tile.
+    bool fits_at(int width_px, int height_px) const override;
     bool has_overlay_open() const override {
         return fullscreen_overlay_ != nullptr;
     }
 
-    /// Open/close fullscreen camera overlay
+    /// Whether the tile holds a camera stream (connecting, live or given up).
+    bool streaming() const {
+        return view_.has_stream();
+    }
+
     void open_fullscreen();
     void close_fullscreen();
 
@@ -70,9 +77,9 @@ class CameraWidget : public PanelWidget {
     /// without running the NavigationManager close callback (#1430).
     static void on_fullscreen_overlay_deleted(lv_event_t* e);
 
-    /// Null the tile-tree pointers (root, screen, image, overlay, status
-    /// label) without touching the stream, the observers, or the fullscreen
-    /// overlay. Shared by detach() and the raw-delete hook.
+    /// Null the tile-tree pointers (root, screen, image) without touching
+    /// the stream, the observers, or the fullscreen overlay. Shared by
+    /// detach() and the raw-delete hook.
     void forget_tile_widgets();
 
     /// Drop the cached tile pointers when the tile tree dies without a
@@ -88,8 +95,20 @@ class CameraWidget : public PanelWidget {
     lv_obj_t* fullscreen_image_ = nullptr;
 
     CameraView view_;
-    bool active_ = false;  // true when on_activate() has been called
-    bool compact_ = false; // true at 1x1 — icon only, no live stream
+    bool active_ = false;    // true when on_activate() has been called
+    bool compact_ = false;   // narrower than w_normal(), or the icon form: no live stream
+    bool icon_form_ = false; // under one whole cell on either axis: glyph button only
+    /// 1 while the tile shows the icon form, bound as `${inst}_icon_form`.
+    lv_subject_t* icon_form_subject_ = nullptr;
+    /// 1 while the tile shows its icon-and-status overlay, `${inst}_overlay_shown`.
+    lv_subject_t* overlay_shown_subject_ = nullptr;
+    /// 1 while the tile is too narrow to stream, `${inst}_compact`.
+    lv_subject_t* compact_subject_ = nullptr;
+    /// The tile's status line, `${inst}_status_text`.
+    lv_subject_t* status_subject_ = nullptr;
+    /// The translation key the status text was produced from, so a language
+    /// switch can render it again; nullptr while it shows text that is not a key.
+    const char* status_key_ = nullptr;
 
     // Observer for webcam availability — starts stream when URLs arrive
     ObserverGuard webcam_observer_;
@@ -126,7 +145,7 @@ class CameraWidget : public PanelWidget {
  *
  * Opened from entry points outside the home panel (Settings -> Devices ->
  * Camera, Print Status -> More -> Camera). Its stream is a CameraView's, so it
- * starts, preempts other views of the same camera, and tears down exactly as
+ * starts, shares the stream of other views of the same camera, and tears down exactly as
  * the widget and the Print Status card do. One fullscreen view at a time.
  */
 class StandaloneCameraViewer {

@@ -17,15 +17,16 @@ Moonraker's database, files them on the lane model as `Record` observations, and
 writes a user's edit back as a whole record. What the last read returned is all
 the app knows about a lane's record.
 
-Records follow RFC 0001 §5 (the Lane Status Surface): every RFC key is present,
+Records follow §5 of the Lane Status Surface RFC: every RFC key is present,
 an unknown value is `null` rather than a placeholder, and keys only HelixScreen
-reads carry the `helix_` prefix. OrcaSlicer 2.3.2+ reads the same namespace for
+reads carry the `helix_` prefix. OrcaSlicer 2.3.2 and later read the same namespace for
 "Sync filaments from Printer", so a slot edit reaches the slicer with no extra
 configuration. The flow is one-directional: OrcaSlicer never writes `lane_data`.
 
 **Two-string material identity.** OrcaSlicer matches a lane to a preset by the
-`material` string alone, and an unmatched string resolves to a Generic PLA preset
-(wrong temperatures), not a near miss. So `to_lane_data_record()`
+`material` string alone when a record has no `filament_id`, and a string outside
+every material family resolves to the first compatible Generic preset, whatever
+its material (wrong temperatures), not a near miss. So `to_lane_data_record()`
 (`src/printer/filament_slot_override_store.cpp#to_lane_data_record`) emits
 `material` as a slicer-matchable string from `filament::orca_match_type()`
 (`src/printer/filament_variants.cpp#orca_match_type`): explicit
@@ -43,9 +44,19 @@ the first lookup never parses the asset on a WebSocket background thread. See
 full resolution order.
 
 **What OrcaSlicer reads.** Orca's `MoonrakerPrinterAgent` (2.3.2 through
-2.5.0-alpha) reads five fields per record: `lane` (a string, 0-based tool index),
-`color`, `material`, `bed_temp` and `nozzle_temp`, and picks the first visible
-preset whose `filament_type` equals `material`. The library-type table is
+2.5.2) reads `lane` (a string, 0-based tool index), `color`, `material`,
+`bed_temp` and `nozzle_temp` per record; 2.5.0 and later also read a string
+`filament_id` (the lane loop of `fetch_moonraker_filament_data` in
+[MoonrakerPrinterAgent.cpp](https://github.com/SoftFever/OrcaSlicer/blob/v2.5.2/src/slic3r/Utils/MoonrakerPrinterAgent.cpp)). It never reads `vendor_name`. With a
+`filament_id` it syncs the tray to that preset. Without one it takes the first
+visible preset whose `filament_type` equals `material`, of whatever brand comes
+first, then `map_filament_type_to_generic_id`, the family's
+`Generic <family> @System` preset. The first-visible pick is how an uncatalogued
+Eryone ASA got Generic ABS's 105C bed on a U1 capped at 100C, so a record with
+no product id carries its family's Generic id instead (§2). A printer profile on
+Orca's `Snapmaker` agent
+([SnapmakerPrinterAgent.cpp](https://github.com/SoftFever/OrcaSlicer/blob/v2.5.2/src/slic3r/Utils/SnapmakerPrinterAgent.cpp)) reads the firmware's
+`print_task_config` object and never sees lane_data. The library-type table is
 regenerated with `make regen-filaments ORCA_TAG=<tag>`, and a newer tag can add
 types older Orca releases lack (2.5 adds `PLA Silk`, `PETG HF`, `PA6`, `PE-CF`,
 `TPU-AMS`). Mapping a precise type onto one of those makes it match on the new
@@ -56,7 +67,7 @@ types every supported Orca release carries.
 
 ## 2. The record
 
-`to_lane_data_record(slot, override, style)` writes one RFC 0001 §5 record:
+`to_lane_data_record(slot, override, style)` writes one record in the shape of the RFC's §5:
 
 | Key | Value |
 |-----|-------|
@@ -66,9 +77,11 @@ types every supported Orca release carries.
 | `lane_name` | the outer key (`laneN` or `T<n>`, below); `"bypass"` on the bypass spool's record |
 | `loaded` | bool, or `null` |
 | `color` | `"#RRGGBB"`, or `null` when `color_set` is false (pure black is a colour) |
+| `colors`, `color_mode` | a multi-color filament's list (`FilamentSlotOverride::multi_color_hexes`, two or more `#RRGGBB`) and `"gradient"` or `"coaxial"`; for one color `colors` is `null` and `color_mode` is `"solid"` only when the write knew the count (`colors_stated`: a user's edit, a mirror replacing a stale list), else `null`; both `null` with no color (`include/filament_color_mode.h`, `src/printer/filament_slot_override_store.cpp#to_lane_data_record`) |
+| `helix_translucent` | `FilamentSlotOverride::translucent` beside a `color`, omitted while the record states none; read back with an 8-digit `color` below `FF` alpha as the other spelling (`docs/devel/COLOR_SWATCHES.md` § "Translucent filament") |
 | `material`, `filament_type` | the Orca match string and the precise type |
 | `vendor_name`, `name` | brand and product name |
-| `spool_id`, `spoolman_filament_id`, `filament_id` | numbers or `null`; `filament_id` is the linked spool's Orca id, else one the catalog records for the picked product |
+| `spool_id`, `spoolman_filament_id`, `filament_id` | numbers or `null`; `filament_id` is the linked spool's Orca id, else one the catalog records for the picked product, else the material family's Generic preset (`FilamentCatalog::generic_orca_id_for`: the bundled `Generic <type>` product, else `Generic <orca_match_type>`), else `null`; `helix_filament_id_source` says `"spoolman"` or `"generic"` for the first and third |
 | `bed_temp`, `nozzle_temp` | numbers resolved from the material at write time, or `null` |
 | `remaining_weight_g`, `total_weight_g` | numbers or `null` |
 | `scan_time` | `null` |
@@ -77,6 +90,10 @@ types every supported Orca release carries.
 `from_lane_data_record()` reads the RFC spellings first and the legacy ones
 (`vendor`, `spool_name`, `helix_material`, `helix_spoolman_filament_id`, a numeric `lane`) after, so a record
 written by an older HelixScreen, AFC, Happy Hare or Mainsail still reads. A
+stored color name made only of `describe_color()`'s own words ("Dark Gray",
+"Light Soft Blue": `helix::is_derived_color_name`) is dropped on read, because
+it caches the hex under whatever naming wrote it; the display derives it
+afresh and the next write omits it. A product's name ("Galaxy Black") stays. A
 record with no valid `lane` field does not parse, and costs its slot only.
 
 ### Outer key style
@@ -92,7 +109,7 @@ between two shapes with different bases, and the store's style comes from
 
 The inner `lane` field is 0-based in both, so the offset between the outer key
 and the inner field is deliberate for `laneN` and absent for `T<n>`. Records are
-matched to slots by the inner `lane` field, never the key (RFC 0001 §3):
+matched to slots by the inner `lane` field, never the key (the RFC's Part B S3):
 `parse_namespace_document()` (`src/printer/filament_slot_override_store.cpp#parse_namespace_document`)
 parses a whole namespace, and when two records name one slot the one under the
 store's canonical key wins. Non-object siblings (an AD5X `seated` scalar an older build wrote) are
@@ -120,7 +137,7 @@ reads and writes one backend's records:
 | `save_key_async` / `clear_key_async` / `load_key_async` | HelixScreen's own plain values, in the `helix-screen` namespace rather than among the lane records (whose every value OrcaSlicer reads as a record): the CFS bypass declaration (`cfs_bypass_declared`) |
 | `save_seated_slot_async` / `clear_seated_slot_async` / `load_seated_slot_blocking` | AD5X IFS's seated lane (`<backend>_seated` through the key calls above): the 0-based lane loaded to the toolhead; a `seated` scalar left in `lane_data` moves there on load |
 
-**The writer rule** (RFC 0001 §2). A record whose `writer` names another producer
+**The writer rule** (the RFC's Part B S2). A record whose `writer` names another producer
 is never overwritten or deleted: `writer_refusal()` checks the writer the last
 read saw for that slot, and `save_async` / `clear_async` answer an error instead
 of sending. A record with no `writer` is legacy and replaceable.
@@ -130,7 +147,7 @@ Each backend owns one store, keyed by its `backend_id`:
 
 | Backend | `backend_id` | Namespace |
 |---------|--------------|-----------|
-| `AmsBackendAd5xIfs` | `ifs` | `lane_data` |
+| `AmsBackendAd5xIfs` | `ifs` | `lane_data`; `helix-screen-ifs-overrides` (extras) where the firmware writes `lane_data` (`helix::lane_writer`) |
 | `AmsBackendSnapmaker` (and `AmsBackendMultiAce`) | `snapmaker` | `lane_data` |
 | `AmsBackendAce` | `ace` | `lane_data` |
 | `AmsBackendCfs` | `cfs` | `lane_data` |
@@ -153,6 +170,12 @@ pick and total weight, plus HelixScreen's bookkeeping. A spool id, material or
 colour in an extras record is ignored on read and never written, because the
 firmware's value is the lane's: AFC and Happy Hare state those through their own
 status, filed as `Firmware`.
+
+AD5X IFS takes the same model on a firmware that writes `lane_data` itself (Kiln OS
+from plugin API 1.12; `include/firmware_lane_writer.h`): its private store keeps
+brand and name too, as a fallback for text the edit command cannot carry, and the
+firmware's `ifs_materials` status gives the spool id, brand and name as `Firmware`
+(`FILAMENT_BACKEND_AD5X_IFS.md`).
 
 ---
 
@@ -220,6 +243,35 @@ no in-memory copy.
   write withdraws it. `AmsSubscriptionBackend::publish_external_spool_lane()`
   is the one writer on the backend side: it deletes a record of ours left at an
   earlier index and never overwrites a slot's record at the index.
+- **Never a lane.** AmsState's key `lane1` is also the name of a real lane on
+  AFC, which names lanes from 0. Every reader of a lane namespace asks
+  `is_bypass_record()` (`include/filament_slot_override_store.h#is_bypass_record`)
+  before matching a record to a lane: the shared store parse and AFC's own
+  `lane_data` read (`src/printer/afc_status_parse.cpp#parse_lane_data`).
+- **Moving with its holder.** A backend that keeps its records in an extras
+  namespace (`AmsBackend::lane_records_private()`) cannot see AmsState's
+  `lane_data` copy, so the record moves when that holder arrives. A holder that
+  reads `lane_data` already reads AmsState's record as its own, and nothing
+  moves. `AmsState::hand_bypass_record_to_holder()` runs after every sync and on
+  AmsState's poll, once the new holder has read its lane records. A holder with
+  a bypass record of its own keeps it: AmsState never writes over it, and its
+  own copy goes as stale. A holder with none gets AmsState's record. Until the
+  holder's own read shows it (`same_bypass_spool()`), `bypass_record()` answers
+  with the carried record and files it, so the bypass spool never blanks, and it
+  is published again once per holder read (`lane_record_reads()`): a refused or
+  failed write retries. AmsState's copy goes once the holder shows the record,
+  after a fresh read confirms the key still holds it. A write through
+  `write_bypass_record()` ends a pending move: the carried record is dropped and
+  never published after the user's edit.
+- **Back from a departed holder.** When discovery finds no filament system,
+  `AmsState::reclaim_orphaned_bypass_record()` reads the private namespaces
+  (`AmsBackend::private_lane_record_namespaces()`, a column of `kBackendRows`)
+  with a plain database read, once per connection. If its own store holds none,
+  the first bypass record found is copied through `write_bypass_record()`, so a
+  poll already out cannot file over it. The private copy is never deleted: AFC
+  wipes `lane_data` at every Klipper boot, and that copy is what survives when
+  the system returns. Bypass reads key on a per-connection generation, so a
+  reply from an earlier connection is never filed.
 
 ### Editing waits for the first read
 
@@ -235,9 +287,10 @@ has seen, and nothing is held to send later, so editing waits:
 - The context menu's **Edit Spool** button binds its disabled state to it
   (`ui_xml/ams_context_menu.xml`), and both the menu and the spool editor show an
   inline "Loading lane details…" line while it is 0.
-- The editor's Save is disabled by an `action_button_disabled_cond` in
-  `ui_xml/ams_edit_overlay.xml` over the editor's own dirty gate
-  (`ams_edit_save_disabled`) and the ready subject. It is a view-time `cond`
+- The spool editor's summary Save and the empty page's Same Filament, New Spool
+  are disabled by a `bind_state_if` cond in `ui_xml/ams_edit_overlay.xml` over the
+  ready subject (Save's also over the editor's own dirty gate,
+  `ams_edit_save_disabled`; Same Filament's also over a save in flight). It is a view-time `cond`
   because both subjects come from `init_subjects()`, after the component
   registers (`docs/devel/LVGL9_XML_GUIDE.md` § "Which phase registers the subject").
 - `AmsState::commit_slot_edit()` (`src/printer/ams_state.cpp#commit_slot_edit`)
@@ -269,7 +322,7 @@ A Pending value is withdrawn by whichever comes first:
 
 | Event | Where |
 |-------|-------|
-| **Echo.** A `Firmware` or `Record` reading states the same value | `ingest()` strips the echoed fields (`strip_echoed_fields()`, `include/lane_source_store.h#strip_echoed_fields`). Weights compare within 0.1 g, colours on their RGB. A cleared Pending field is echoed by a `Record` that leaves the field unset, since a record states "none" as `null`; firmware silent on a field is no echo, because most firmware never holds it |
+| **Echo.** A `Firmware` or `Record` reading states the same value | `ingest()` strips the echoed fields (`strip_echoed_fields()`, `include/lane_source_store.h#strip_echoed_fields`). Weights compare within 0.1 g, colours on their RGB. A cleared Pending field is echoed by a `Record` that leaves the field unset, since a record states "none" as `null`; firmware silent on a field is no echo, because most firmware never holds it. A `Metered` reading answers nothing, except where its producer knows it is the firmware's own word and hands it to `echo_pending()` (`include/lane_source_store.h#echo_pending`): AFC does that with its lane `weight`, which `SET_WEIGHT` writes |
 | **Write failure.** The record write fails, or the firmware refuses the command | `save_override_async()` withdraws the lane's Pending and logs at warn; AFC withdraws on a refused `SET_COLOR` / `SET_MATERIAL`. No toast: the spool editor, which waits on the lane (`await_pending()`), stays open with "Not saved: <reason>. Try again." under Save and keeps the user's values. The store's `set_on_write_failed()` hook repaints the lane |
 | **Refusal.** `apply_user_edit()` fails outright | `commit_user_edit()` withdraws at once and returns the error; a partially applied edit keeps what reached firmware |
 | **Timeout.** Neither echo nor failure within `kPendingWriteTimeout` (30 s) | `expire_pending()`, run by the poll and lazily on read, withdraws it with a warn log; the lane shows what Moonraker holds. No popup |
@@ -301,6 +354,14 @@ is never queued.
 | `persist_override_external_identity()` | Amend a linked slot's record with what Spoolman now states (colour only when the record has none) |
 | `mirror_firmware_to_lane_data(..., MirrorPolicy)` | Mirror firmware-detected colour and material into the record on backends whose firmware does not publish `lane_data` (IFS and Snapmaker `OverwriteAlways`, CFS `FillUnsetOnly`) |
 | `clear_persisted_override()` | Erase a slot's record in memory and on the printer |
+
+**Color lists across sources.** A firmware mirror names a color, never how many the spool has, so
+its record writes `color_mode: null` and leaves a tag's or Spoolman's list standing. A mirror that
+changes the record's color replaces a list the record held (another color is another filament)
+and states one color. On read, `resolve()` (`src/printer/lane_resolver.cpp#resolve`) keeps the
+strongest source's list unless a stronger source names a color other than the one the list's own
+source stated beside it; a source naming the same color (a backend that snaps a pick to its
+palette states that color in both places) keeps the list.
 
 ---
 
@@ -363,7 +424,7 @@ clears the colour name and a catalog pick the tag's identity no longer matches.
 | CFS | the box's latched record plus the catalog temps for its code; a Spoolman id from the stock record's serial | `keep_tag_reading()`; the id is re-read each frame |
 | QIDI Box | the saved RFID ids resolved through the Box tables, plus the profile temps | `keep_tag_reading()` |
 | ACE | a frame whose `rfid` says identified | per bay, until a read finds no tag or the bay empties |
-| AFC | the lane's `td1_color` scan | `SlotInfo::scanned_color_rgb` |
+| AFC (ACE, CFS units) | the unit's tag on the lane | the firmware keeps it |
 
 `helix::ams::keep_tag_reading()` (`src/printer/ams_tag_reading.cpp#keep_tag_reading`)
 keeps what one frame of a box's tag reader states as that slot's reading, with
@@ -377,13 +438,65 @@ record states. The multi-colour is the one tag field no lane observation carries
 so a backend lays it onto the slot only while the lane has no colour of its own,
 and `SlotInfo::assign_filament_fields` carries it through an edit.
 
+### Lane Status Surface tag readers
+
+A tag reader on a Lane Status Surface printer reports only a tag's identity, per
+lane: `lane_status.tags` from the producer, or a `lane_tags <name>` object from a
+reader that is not the producer (lane-status-spec SPEC.md §2.4). Every filament
+system subscribes each `lane_tags <name>` object on the object list
+(`AmsBackend::required_status_objects`), and `AmsSubscriptionBackend` folds every
+frame into a `helix::lane_tags::Board` (`include/lane_tags.h`) before the
+backend's own parse. `AmsBackend::lane_tag(slot)` answers with the lane's
+`LaneTag` (`present`, `uid`), looked up by the name the backend's
+`tag_lane_name()` gives the lane: `lane_name()` by default, AFC's config name on
+AFC. A backend whose lanes have no name answers nullopt. Where several sources
+report one lane, the first by name with a tag present answers, else the first
+that reports it.
+
+### Tag pairings
+
+A tag whose contents name no spool can still be paired with one (#1861). The
+store is `helix::ams::ISpoolTagPairings` (`include/spool_tag_pairings.h`);
+`AmsState::set_moonraker_api()` sets the app's, from
+`helix::ams::make_spool_tag_pairings()`. It reads Spoolman's version
+(`GET /v1/info`, one read shared by every call waiting on it) to pick where
+pairings live:
+
+| Spoolman | Pairings live in | Pair | Look up |
+|---|---|---|---|
+| 0.27.0 and later | Spoolman's tag table, shared by every printer and tool on that Spoolman | unlink the UID from any spool holding it, then `POST /v1/spool/{id}/tag` | `GET /v1/spool?tag=<uid>`, then the database below; a pairing found there moves into the table |
+| older | Moonraker's database, namespace `helix-screen-spool-tags`, key the UID, value `{"spool_id": <id>}` | `server.database.post_item` | `server.database.get_item` |
+| empty, or not a version number | the database, for this call; the next call reads the version again | | |
+
+A UID is normalized the way Spoolman stores it
+(`helix::spoolman_tags::normalize_uid()`, `include/spoolman_tag_uid.h`: no
+separators, no `0x`, upper case, hex only), so a database key moves to the tag
+table unchanged. Spoolman answers an unlink with 204 and no body, which
+Moonraker's proxy reports as an error, so an unlink error is checked against
+the table. A link Spoolman refuses with 409 (the tag belongs to a filament) is
+`PairResult::Conflict`: the pick stays and the UID reads as unpaired.
+
+The policy is `helix::ams::SpoolTagPairingTracker`
+(`include/tag_spool_pairing.h`), driven from `AmsState::sync_tag_pairing` on every
+frame `sync_tag_spool_link` reads, while Spoolman is available:
+
+| Event | Effect |
+|---|---|
+| a tag present on an occupied lane, UID not looked up | look it up once; an unanswered lookup is retried after `kLookupRetryFrames` frames |
+| the UID's first answer on this insert | the lane's resolved spool until the UID changes or the lane empties; AmsState hands it to `TagSpoolLinkTracker` as the tag's spool id, so a paired tag links on an insert under the rules above |
+| the user links the lane to a spool in HelixScreen (`SlotEditOrigin::User`) while the tag is seated | pair the UID with that spool, replacing its pairing; the lane's resolved spool does not move, so the pick stands |
+| the pairing write fails | the pick stays; the UID is looked up again later |
+| a link from anywhere else (Spoolman's active spool, an import, a tag, the firmware, another client) | never a pairing |
+| the lane's reader serves several lanes (`LaneTag::shared_reader`) | no UID is read: nothing is linked or paired |
+| the tag names its spool itself (`TagReading::spoolman_id`) | no UID is read and nothing is paired |
+
 ### Tag-declared Spoolman links
 
 Some tags name a Spoolman spool. `TagReading::spoolman_id` carries it, and only a
 backend's own decoder fills it: each tag format has values that name no spool (a
 CFS stock tag's factory serial `000001`, a blank), and the decoder drops them, so a
 set id is always one to look up. It is a binding, not a property the slot shows,
-so provenance and `reset_to_tag()` ignore it. `AmsBackend::tags_name_spoolman_spools()`
+so provenance and `reset_to_tag()` ignore it. `ISpoolmanTagLinks::tags_name_spoolman_spools()`
 says whether a backend's tags can carry one; it gates the setting's row and
 nothing else.
 
@@ -487,6 +600,10 @@ of those backends' `on_lane_records_read_locked()`:
 - **Recording.** The baseline sink writes the current fingerprint onto the record
   on `Baseline` and `Unchanged`, never `Changed` (the caller may be about to erase
   the record), and only for a slot that has a record.
+- **The store.** The sink is handed the backend's own pointer to its lane record
+  store and reads that pointer on every call, so a start that replaces the store
+  leaves no freed one for it to write through. Until the new store has read, its
+  write gate refuses the save.
 - Records without the key seed nothing: first observation is `Baseline`, no clear.
 
 ---
@@ -498,9 +615,8 @@ Tests live in `tests/unit/test_filament_slot_override_store.cpp`,
 the per-backend `test_ams_backend_*.cpp` files.
 
 - **Friend-class test access**: `Ad5xIfsTestAccess`, `SnapmakerTestAccess`,
-  `AceTestAccess`, `CfsTestAccess`, `ToolChangerTestAccess` and
-  `FilamentSlotOverrideStoreTestAccess` reach private hooks (`call_on_started`,
-  `refresh_lane_records`) without a live Moonraker. Their `call_on_started` drains
+  `AceTestAccess`, `CfsTestAccess` and `ToolChangerTestAccess` reach private
+  hooks (`call_on_started`, `refresh_lane_records`) without a live Moonraker. Their `call_on_started` drains
   `UpdateQueue`, so the first read has landed when it returns.
 - **Mock hooks for the database** on `MoonrakerClientMock`: `mock_db_set`,
   `mock_db_get`, and the generic `fail_next`, `defer_next` + `fire_deferred` /

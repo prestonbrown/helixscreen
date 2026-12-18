@@ -22,6 +22,9 @@
 #include "moonraker_error.h"
 #include "panel_widget_manager.h"
 #include "post_op_cooldown_manager.h"
+#include "printer_fan_state.h"
+#include "printer_network_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "standard_macros.h"
 #include "temperature_controller.h"
@@ -486,7 +489,7 @@ void ColdPullRunner::settle_owed() {
     sync_heater_cleanup_pending();
     const uint32_t gen = ++owed_gen_;
     const std::string heater = owed_->heater;
-    const json params = {{"objects", {{heater, json::array({"target"})}}}};
+    const json params = {{"objects", {{heater, helix::json_util::string_array({"target"})}}}};
     client->send_jsonrpc(
         "printer.objects.query", params,
         lifetime_.bg_cb("ColdPullRunner::owed_target",
@@ -561,8 +564,9 @@ void ColdPullRunner::finish_owed_from_subject() {
     }
     owed_query_in_flight_ = false;
     lv_subject_t* s = state_.temperature_state().get_extruder_target_subject(owed_->heater);
-    finish_owed(s ? std::optional<int>(temperature::deci_to_degrees(lv_subject_get_int(s)))
-                  : std::nullopt);
+    finish_owed(
+        s ? std::optional<int>(helix::temperature_rules::deci_to_degrees(lv_subject_get_int(s)))
+          : std::nullopt);
 }
 
 void ColdPullRunner::on_sensor(int value) {
@@ -604,9 +608,7 @@ void ColdPullRunner::cancel() {
     after_event();
 }
 
-// ============================================================================
 // Setup
-// ============================================================================
 
 void ColdPullRunner::select_material(ColdPullMaterial material) {
     material_ = material;
@@ -628,14 +630,14 @@ int ColdPullRunner::heater_temp_c() const {
     lv_subject_t* s =
         flow_ ? state_.temperature_state().get_extruder_temp_subject(flow_->params().heater)
               : nullptr;
-    return s ? temperature::deci_to_degrees(lv_subject_get_int(s)) : 0;
+    return s ? helix::temperature_rules::deci_to_degrees(lv_subject_get_int(s)) : 0;
 }
 
 int ColdPullRunner::heater_target_c() const {
     lv_subject_t* s =
         flow_ ? state_.temperature_state().get_extruder_target_subject(flow_->params().heater)
               : nullptr;
-    return s ? temperature::deci_to_degrees(lv_subject_get_int(s)) : 0;
+    return s ? helix::temperature_rules::deci_to_degrees(lv_subject_get_int(s)) : 0;
 }
 
 void ColdPullRunner::adjust_soak(int delta_c) {
@@ -663,9 +665,7 @@ ColdPullRefusal ColdPullRunner::start_from_setup() {
     return start(material_, setup_temps_, hold);
 }
 
-// ============================================================================
 // Publishing
-// ============================================================================
 
 void ColdPullRunner::publish_setup() {
     // Setup shows what start() will send: a stored edit outside this head's range

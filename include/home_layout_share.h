@@ -40,7 +40,10 @@ bool strip_screen_scoped(nlohmann::json& pages_payload);
 
 /// The printer-scoped layout in a published value, or nullopt when the value is
 /// not a schema-`kSchema` object with a "<cols>x<rows>" grid (each 1..64) and at
-/// least one page that keeps an entry.
-std::optional<ParsedLayout> parse_payload(const nlohmann::json& value);
+/// least one page that keeps an entry. @p keep_screen_scoped leaves the
+/// screen-scoped entries in: the layout is this screen's own (Web Setup), not
+/// another screen's.
+std::optional<ParsedLayout> parse_payload(const nlohmann::json& value,
+                                          bool keep_screen_scoped = false);
 
 } // namespace helix::home_layout

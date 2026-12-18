@@ -44,18 +44,20 @@ constexpr float kHaze = 0.22f;
 /// World x of the field under the screen's centre.
 constexpr float kFieldX0 = 64.0f;
 
-/// The deck's colours with no print; the cloud textures are baked in these.
-constexpr Rgb kCShadow = kHighflyDay.shadow;
-constexpr Rgb kCMidtone = kHighflyDay.midtone;
+/// The deck's sunlit tops with no print.
 constexpr Rgb kCLit = kHighflyDay.lit;
 constexpr Rgb INSIDE{200, 216, 230};
 constexpr Rgb kNumeral{226, 238, 250};
-constexpr float kNumeralOpacity = 0.85f;
-/// The numerals' soft shadow: the sky's deep blue, barely there over sky, enough to lift the
-/// pale strokes off white cloud.
-constexpr Rgb kHalo{10, 50, 92};
-constexpr float kHaloOpacity = 0.45f;
-constexpr float kDigitStroke = 0.06f;
+constexpr float kNumeralOpacity = 0.95f;
+/// The numerals' soft shadow: a blue deeper than the sky's, barely there over sky, enough to
+/// keep the lower strokes' outline where they cross white cloud.
+constexpr Rgb kHalo{4, 26, 54};
+constexpr float kHaloOpacity = 0.80f;
+constexpr float kDigitStroke = 0.12f;
+/// The numerals' shadow reach, in digit units, and its least in px: below about 10 px the
+/// shadow beside a stroke is too thin to hold its outline against cloud.
+constexpr float kHaloReach = 0.22f;
+constexpr int32_t kHaloMinPx = 10;
 
 const HeightfieldFog kFog{25.0f, 300.0f, 0.8f, false};
 
@@ -96,16 +98,148 @@ constexpr int32_t kDeckRise = 3;
 /// cloud ahead, this frame and last, with room to spare. Past it boxes merge, never drop.
 constexpr size_t kBoxCap = 12;
 
-/// Cloud shade 0-1 to colour: shadow blue to midtone, then midtone to sunlit white.
-Rgb shade_to_rgb(float s, Rgb shadow = kCShadow, Rgb midtone = kCMidtone, Rgb lit = kCLit) {
+/// A cloud's color by shade 0-1: `shadow` at 0 to `midtone` at `knee`, then to `lit` at 1.
+struct CloudRamp {
+    Rgb shadow;
+    Rgb midtone;
+    Rgb lit;
+    float knee;
+};
+
+Rgb ramp_rgb(float s, const CloudRamp& r) {
     s = std::clamp(s, 0.0f, 1.0f);
-    if (s < 0.55f) {
-        return mix_rgb(shadow, midtone, s / 0.55f);
+    if (s < r.knee) {
+        return mix_rgb(r.shadow, r.midtone, s / r.knee);
     }
-    return mix_rgb(midtone, lit, (s - 0.55f) / 0.45f);
+    return mix_rgb(r.midtone, r.lit, (s - r.knee) / (1.0f - r.knee));
 }
 
-// ---------- Grid helpers ----------
+/// The deck's and the flat billboards' ramp under `p`: shadow blue to midtone, then to sunlit.
+CloudRamp deck_ramp(const HighflyPalette& p) {
+    return {p.shadow, p.midtone, p.lit, 0.55f};
+}
+
+/// Day value `v` of one channel moved through `p` the way the day palette's shadow, midtone and
+/// lit values of that channel (`day0` < `day1` < `day2`) move to `p`'s (`to0`, `to1`, `to2`).
+uint8_t regrade_channel(uint8_t v, uint8_t day0, uint8_t day1, uint8_t day2, uint8_t to0,
+                        uint8_t to1, uint8_t to2) {
+    const auto lerp = [v](uint8_t a, uint8_t b, uint8_t ta, uint8_t tb) {
+        const float t =
+            std::clamp(static_cast<float>(v - a) / static_cast<float>(b - a), 0.0f, 1.0f);
+        return static_cast<uint8_t>(static_cast<float>(ta) + (tb - ta) * t + 0.5f);
+    };
+    return v < day1 ? lerp(day0, day1, to0, to1) : lerp(day1, day2, to1, to2);
+}
+
+/// Day color `c` regraded per channel through `p`; kHighflyDay returns `c` unchanged.
+Rgb regrade(Rgb c, const HighflyPalette& p) {
+    const HighflyPalette& d = kHighflyDay;
+    return {
+        regrade_channel(c.r, d.shadow.r, d.midtone.r, d.lit.r, p.shadow.r, p.midtone.r, p.lit.r),
+        regrade_channel(c.g, d.shadow.g, d.midtone.g, d.lit.g, p.shadow.g, p.midtone.g, p.lit.g),
+        regrade_channel(c.b, d.shadow.b, d.midtone.b, d.lit.b, p.shadow.b, p.midtone.b, p.lit.b)};
+}
+
+/// A tower's stops in the day palette: blue-grey under the lobes, pale blue between.
+constexpr Rgb kTowerShade{118, 152, 184};
+constexpr Rgb kTowerMid{196, 218, 236};
+
+CloudRamp tower_ramp(const HighflyPalette& p) {
+    return {regrade(kTowerShade, p), regrade(kTowerMid, p), p.lit, 0.5f};
+}
+
+/// Recolors `t` from its shades through `ramp`, keeping each texel's coverage.
+void tint_texture(HighFlyTexture& t, const CloudRamp& ramp) {
+    std::array<Rgb, 256> lut;
+    for (size_t i = 0; i < lut.size(); i++) {
+        lut[i] = ramp_rgb(static_cast<float>(i) / 255.0f, ramp);
+    }
+    for (int32_t y = 0; y < t.h; y++) {
+        for (int32_t x = 0; x < t.w; x++) {
+            uint8_t* px = &t.rgba[(static_cast<size_t>(y) * t.w + x) * 4];
+            const uint32_t a = px[3];
+            if (a == 0) {
+                continue;
+            }
+            const Rgb c = lut[t.shade_at(x, y)];
+            px[0] = static_cast<uint8_t>((c.r * a + 127u) / 255u);
+            px[1] = static_cast<uint8_t>((c.g * a + 127u) / 255u);
+            px[2] = static_cast<uint8_t>((c.b * a + 127u) / 255u);
+        }
+    }
+}
+
+} // namespace
+
+void highfly_pack_shade(const std::vector<uint8_t>& full, bool wrap_x, HighFlyTexture& t) {
+    t.wrap = wrap_x;
+    t.sw = (t.w + 1) / 2;
+    t.sh = (t.h + 1) / 2;
+    const size_t cells = static_cast<size_t>(t.sw) * t.sh;
+    t.shade.assign(cells, 0);
+    std::vector<uint8_t> filled(cells, 0);
+    for (int32_t cy = 0; cy < t.sh; cy++) {
+        for (int32_t cx = 0; cx < t.sw; cx++) {
+            uint32_t num = 0;
+            uint32_t den = 0;
+            for (int32_t y = 2 * cy; y < std::min(t.h, 2 * cy + 2); y++) {
+                for (int32_t x = 2 * cx; x < std::min(t.w, 2 * cx + 2); x++) {
+                    const size_t i = static_cast<size_t>(y) * t.w + x;
+                    const uint32_t a = t.rgba[i * 4 + 3];
+                    num += a * full[i];
+                    den += a;
+                }
+            }
+            if (den > 0) {
+                const size_t c = static_cast<size_t>(cy) * t.sw + cx;
+                t.shade[c] = static_cast<uint8_t>((num + den / 2) / den);
+                filled[c] = 1;
+            }
+        }
+    }
+    std::vector<uint8_t> next;
+    for (int pass = 0; pass < 2; pass++) {
+        next = filled;
+        for (int32_t cy = 0; cy < t.sh; cy++) {
+            for (int32_t cx = 0; cx < t.sw; cx++) {
+                const size_t c = static_cast<size_t>(cy) * t.sw + cx;
+                if (filled[c] != 0) {
+                    continue;
+                }
+                uint32_t sum = 0;
+                uint32_t n = 0;
+                for (int32_t dy = -1; dy <= 1; dy++) {
+                    const int32_t ny = cy + dy;
+                    if (ny < 0 || ny >= t.sh) {
+                        continue;
+                    }
+                    for (int32_t dx = -1; dx <= 1; dx++) {
+                        int32_t nx = cx + dx;
+                        if (wrap_x) {
+                            nx = wrap_index(nx, t.sw);
+                        } else if (nx < 0 || nx >= t.sw) {
+                            continue;
+                        }
+                        const size_t o = static_cast<size_t>(ny) * t.sw + nx;
+                        if (filled[o] != 0) {
+                            sum += t.shade[o];
+                            n++;
+                        }
+                    }
+                }
+                if (n > 0) {
+                    t.shade[c] = static_cast<uint8_t>((sum + n / 2) / n);
+                    next[c] = 1;
+                }
+            }
+        }
+        filled.swap(next);
+    }
+}
+
+namespace {
+
+// Grid helpers
 
 float stddev(const std::vector<float>& a) {
     double sum = 0.0;
@@ -187,14 +321,6 @@ void add_blob(std::vector<float>& d, int32_t w, int32_t h, float cx, float cy, f
     }
 }
 
-/// `c` at coverage `alpha` (0 to 1) as premultiplied RGBA bytes at `out`.
-void premultiplied_rgba(Rgb c, float alpha, uint8_t* out) {
-    out[0] = static_cast<uint8_t>(c.r * alpha + 0.5f);
-    out[1] = static_cast<uint8_t>(c.g * alpha + 0.5f);
-    out[2] = static_cast<uint8_t>(c.b * alpha + 0.5f);
-    out[3] = static_cast<uint8_t>(alpha * 255.0f + 0.5f);
-}
-
 /// The premultiplied RGBA texel at column `u` of `row`, as one little-endian word.
 inline uint32_t texel_at(const uint8_t* row, int32_t u) {
     uint32_t v = 0;
@@ -211,7 +337,7 @@ inline uint32_t lerp_rgba(uint32_t p, uint32_t q, int32_t f) {
     return even | odd;
 }
 
-/// Density to premultiplied RGBA, lit from above by the light the cloud lets through.
+/// Density to coverage and shade, lit from above by the light the cloud lets through.
 void shade_cloud(std::vector<float>& d, const std::vector<float>& wisp, float wisp_scale, int32_t w,
                  int32_t h, bool wrap_x, float dens_k, float absorb, int32_t smooth, float bias,
                  bool crown, HighFlyTexture& out) {
@@ -237,6 +363,7 @@ void shade_cloud(std::vector<float>& d, const std::vector<float>& wisp, float wi
     out.w = w;
     out.h = h;
     out.rgba.assign(static_cast<size_t>(w) * h * 4, 0);
+    std::vector<uint8_t> full(static_cast<size_t>(w) * h, 0);
     for (int32_t y = 0; y < h; y++) {
         const int32_t yu = std::max(0, y - 1);
         const int32_t yd = std::min(h - 1, y + 1);
@@ -255,10 +382,11 @@ void shade_cloud(std::vector<float>& d, const std::vector<float>& wisp, float wi
                 // Sunlit tops read white, not bluish.
                 s += 0.25f * std::clamp(1.0f - od[i] / 2.0f, 0.0f, 1.0f);
             }
-            const Rgb c = shade_to_rgb(s);
-            premultiplied_rgba(c, alpha, &out.rgba[i * 4]);
+            full[i] = unit_to_u8(s);
+            out.rgba[i * 4 + 3] = unit_to_u8(alpha);
         }
     }
+    highfly_pack_shade(full, wrap_x, out);
 }
 
 void make_band(std::minstd_rand& rng, HighFlyTexture& out) {
@@ -312,17 +440,6 @@ void make_layer(std::minstd_rand& rng, HighFlyTexture& out) {
     shade_cloud(d, wisp, 1.0f, w, h, true, 1.8f, 0.9f, 1, 0.0f, false, out);
 }
 
-/// Cumulus colour by shade 0-1: blue-grey under the lobes to sunlit white on top.
-Rgb tower_rgb(float s) {
-    constexpr Rgb kShade{118, 152, 184};
-    constexpr Rgb kMid{196, 218, 236};
-    s = std::clamp(s, 0.0f, 1.0f);
-    if (s < 0.5f) {
-        return mix_rgb(kShade, kMid, s / 0.5f);
-    }
-    return mix_rgb(kMid, kCLit, (s - 0.5f) / 0.5f);
-}
-
 /// A towering cumulus lit from above and a little in front: each lobe takes Lambert light on a
 /// normal from the smoothed density, so the crown and the tops of the lobes read sunlit white
 /// and their undersides blue-grey, darkening toward the base.
@@ -347,6 +464,7 @@ void shade_tower(std::vector<float>& d, int32_t w, int32_t h, HighFlyTexture& ou
     out.w = w;
     out.h = h;
     out.rgba.assign(static_cast<size_t>(w) * h * 4, 0);
+    std::vector<uint8_t> full(static_cast<size_t>(w) * h, 0);
     for (int32_t y = 0; y < h; y++) {
         const int32_t yu = std::max(0, y - 1);
         const int32_t yd = std::min(h - 1, y + 1);
@@ -373,10 +491,11 @@ void shade_tower(std::vector<float>& d, int32_t w, int32_t h, HighFlyTexture& ou
             const float base = static_cast<float>(y) / static_cast<float>(h);
             const float s = 0.30f + 0.50f * diffuse + 0.30f * lit - 0.25f * base * base +
                             0.25f * std::clamp(1.0f - od[i] / 2.0f, 0.0f, 1.0f);
-            const Rgb c = tower_rgb(s);
-            premultiplied_rgba(c, alpha, &out.rgba[i * 4]);
+            full[i] = unit_to_u8(s);
+            out.rgba[i * 4 + 3] = unit_to_u8(alpha);
         }
     }
+    highfly_pack_shade(full, false, out);
 }
 
 void make_tower(std::minstd_rand& rng, HighFlyTexture& out) {
@@ -433,11 +552,40 @@ void make_tower(std::minstd_rand& rng, HighFlyTexture& out) {
 
 } // namespace
 
-size_t HighFlyTexture::heap_bytes() const {
-    return buffer_bytes(rgba);
+uint8_t HighFlyTexture::shade_at(int32_t x, int32_t y) const {
+    // Bilinear 2x: the cell a texel sits in weighs 3/4 on each axis, its neighbour toward the
+    // texel 1/4.
+    const auto pair = [](int32_t v, int32_t n, bool wraps, int32_t& near, int32_t& far) {
+        near = v / 2;
+        far = (v & 1) != 0 ? near + 1 : near - 1;
+        far = wraps ? wrap_index(far, n) : std::clamp(far, 0, n - 1);
+    };
+    int32_t nx = 0;
+    int32_t fx = 0;
+    int32_t ny = 0;
+    int32_t fy = 0;
+    pair(x, sw, wrap, nx, fx);
+    pair(y, sh, false, ny, fy);
+    const auto at = [this](int32_t cx, int32_t cy) {
+        return static_cast<uint32_t>(shade[static_cast<size_t>(cy) * sw + cx]);
+    };
+    return static_cast<uint8_t>(
+        (9u * at(nx, ny) + 3u * at(fx, ny) + 3u * at(nx, fy) + at(fx, fy) + 8u) / 16u);
 }
 
-// ---------- Field ----------
+size_t HighFlyTexture::heap_bytes() const {
+    return buffer_bytes(rgba, shade);
+}
+
+void HighFlyTexture::release() {
+    release_buffers(rgba, shade);
+}
+
+Rgb highfly_tower_rgb(float s, const HighflyPalette& p) {
+    return ramp_rgb(s, tower_ramp(p));
+}
+
+// Field
 
 void build_highfly_field(std::minstd_rand& rng, HighFlyField& out) {
     std::vector<float> hf(static_cast<size_t>(N) * N, 0.0f);
@@ -607,7 +755,7 @@ float highfly_layer_visibility(float deck_z, float layer_z) {
     return std::clamp((deck_z - layer_z) / (0.25f * layer_z) + 0.5f, 0.0f, 1.0f);
 }
 
-// ---------- Clock layout ----------
+// Clock layout
 
 std::array<int, 6> highfly_numerals(const ClockReading& r) {
     if (!highfly_counts_down(r)) {
@@ -622,6 +770,10 @@ std::array<int, 6> highfly_numerals(const ClockReading& r) {
     const std::array<int, 2> minute = two_digits(left / 60 % 60);
     const std::array<int, 2> second = two_digits(left % 60);
     return {left >= 10 * 3600 ? hour[0] : -1, hour[1], minute[0], minute[1], second[0], second[1]};
+}
+
+const char* highfly_word(const ClockReading& r) {
+    return clock_mode_is_end(r.mode) ? clock_state_word(r.mode, r.spell_states) : "";
 }
 
 HighflyPalette highfly_palette(const ClockReading& r) {
@@ -650,6 +802,9 @@ HighflyPalette highfly_palette(const ClockReading& r) {
             mix_rgb(a.fog, b.fog, t),        mix_rgb(a.shadow, b.shadow, t),
             mix_rgb(a.midtone, b.midtone, t)};
 }
+
+/// The date line's narrowest column, px: "September 30, 2026" in the smallest breakpoint font.
+constexpr int32_t kHighflyDateColumnMinW = 140;
 
 HighFlyClockLayout layout_highfly_clock(int32_t w, int32_t h, int32_t dx, int32_t dy) {
     const float s = std::min(static_cast<float>(h) / 480.0f, static_cast<float>(w) / 800.0f);
@@ -682,15 +837,24 @@ HighFlyClockLayout layout_highfly_clock(int32_t w, int32_t h, int32_t dx, int32_
     const int32_t my = l.seconds[0].y2 + 1 + px(0.1f * u);
     l.meridiem = {sx, my, std::max(l.seconds[1].x2, sx + px(1.2f * u)), my + px(0.3f * gh) - 1};
     // The date block sits in the sky beside the numerals' upper half, clear of the clouds.
-    const int32_t line_h = std::max(10, px(0.055f * static_cast<float>(h)));
+    const int32_t line_h = std::max(10, px(0.068f * static_cast<float>(h)));
     const int32_t lx1 = px(0.05f * static_cast<float>(w)) + dx;
     const int32_t lx2 =
         std::min(px(0.30f * static_cast<float>(w)) + dx, l.digits[0].x1 - px(0.1f * u));
-    const int32_t date_y = y1 + px(0.10f * static_cast<float>(gh));
-    l.date_line = {lx1, date_y, lx2, date_y + line_h - 1};
-    l.day_line = {lx1, date_y + line_h, lx2, date_y + 2 * line_h - 1};
-    l.halo = std::max(3, px(0.12f * u));
-    l.second_halo = std::max(2, px(0.12f * u * 0.6f));
+    int32_t date_y = y1 + px(0.10f * static_cast<float>(gh));
+    int32_t block_x1 = lx1;
+    int32_t block_x2 = lx2;
+    if (block_x2 - block_x1 + 1 < kHighflyDateColumnMinW) {
+        // Too narrow for "September 30, 2026" in the smallest font: the block moves into the
+        // sky over the numerals and takes their width.
+        block_x1 = l.digits[0].x1;
+        block_x2 = l.digits[4].x2;
+        date_y = std::max(4, y1 - 2 * line_h - px(0.1f * u));
+    }
+    l.date_line = {block_x1, date_y, block_x2, date_y + line_h - 1};
+    l.day_line = {block_x1, date_y + line_h, block_x2, date_y + 2 * line_h - 1};
+    l.halo = std::max(kHaloMinPx, px(kHaloReach * u));
+    l.second_halo = std::max(kStrokeHaloMinRadius, px(kHaloReach * u * 0.6f));
     l.bounds = {};
     for (const DirtyRect& d : l.digits) {
         l.bounds.add(d.x1 - l.halo, d.y1 - l.halo, d.x2 + l.halo, d.y2 + l.halo);
@@ -700,7 +864,7 @@ HighFlyClockLayout layout_highfly_clock(int32_t w, int32_t h, int32_t dx, int32_
                      d.y2 + l.second_halo);
     }
     // The text lines' soft shadow reaches this far round their boxes.
-    l.text_halo = std::max(2, px(0.04f * u));
+    l.text_halo = std::max(2, px(0.09f * u));
     for (const DirtyRect& d : {l.meridiem, l.date_line, l.day_line}) {
         l.bounds.add(d.x1 - l.text_halo, d.y1 - l.text_halo, d.x2 + l.text_halo,
                      d.y2 + l.text_halo);
@@ -708,15 +872,36 @@ HighFlyClockLayout layout_highfly_clock(int32_t w, int32_t h, int32_t dx, int32_
     return l;
 }
 
-// ---------- HighFlySim ----------
+std::array<DirtyRect, kHighflyWordMax> highfly_word_boxes(const HighFlyClockLayout& l,
+                                                          size_t count) {
+    std::array<DirtyRect, kHighflyWordMax> out{};
+    count = std::min(count, kHighflyWordMax);
+    if (count == 0) {
+        return out;
+    }
+    const DirtyRect& first = l.digits[0];
+    const int32_t gw = first.x2 - first.x1 + 1;
+    const int32_t gap = l.digits[1].x1 - first.x2 - 1;
+    const auto n = static_cast<int32_t>(count);
+    const int32_t total = n * gw + (n - 1) * gap;
+    const int32_t center = (first.x1 + l.digits[4].x2 + 1) / 2;
+    int32_t x = center - total / 2;
+    for (size_t i = 0; i < count; i++) {
+        out[i] = {x, first.y1, x + gw - 1, first.y2};
+        x += gw + gap;
+    }
+    return out;
+}
+
+// HighFlySim
 
 /// The deck: the baked field scrolling toward the camera, shaded through per-slice tables.
 class HighFlySim::Scene : public HeightfieldScene {
   public:
     explicit Scene(const HighFlySim& sim) : sim_(sim) {}
 
-    void sample_slice(size_t index, const HeightfieldSlice& slice, float* heights,
-                      Rgb* colors) override {
+    void sample_slice(size_t index, const HeightfieldSlice& slice, const HeightfieldColumns& cols,
+                      float* heights, Rgb* colors) override {
         const HighFlySim& s = sim_;
         const int16_t* hf = s.deck_height_.data();
         const uint8_t* sh = s.deck_shade_.data();
@@ -732,7 +917,7 @@ class HighFlySim::Scene : public HeightfieldScene {
         const uint8_t* row1s = sh + static_cast<size_t>(v1) * N;
         const float to_world = 1.0f / (kHighflyTexelsPerUnit * kDeckHeightSteps);
         const float x0 = kFieldX0 + s.sway();
-        for (int32_t c = 0; c < s.iw_; c++) {
+        for (int32_t c = cols.x0; c < cols.x1; c++) {
             const float wx =
                 (x0 + slice.x_left + static_cast<float>(c) * slice.x_step) * kHighflyTexelsPerUnit;
             const float wx_floor = std::floor(wx);
@@ -822,6 +1007,7 @@ void HighFlySim::build_scene(std::minstd_rand& rng) {
     for (HighFlyTexture& tower : towers_tex_) {
         make_tower(rng, tower);
     }
+    tint_billboards();
     std::vector<float> wisp;
     fbm(rng, 64, 128, true, {{8, 1.0f}, {32, 0.6f}}, wisp);
     for (float& v : wisp) {
@@ -843,14 +1029,15 @@ void HighFlySim::build_scene(std::minstd_rand& rng) {
 }
 
 void HighFlySim::release_scene() {
-    release_buffers(deck_height_, deck_shade_, sky_, slice_lut_, band_.rgba, wisp_, polar_, col_u0_,
-                    col_fu_, slice_vis_, tower_entries_, fly_starts_, boxes_, last_boxes_);
+    release_buffers(deck_height_, deck_shade_, sky_, slice_lut_, wisp_, polar_, col_u0_, col_fu_,
+                    slice_vis_, tower_entries_, fly_starts_, boxes_, last_boxes_);
     renderer_.clear();
+    band_.release();
     for (HighFlyTexture& t : layers_) {
-        release_buffer(t.rgba);
+        t.release();
     }
     for (HighFlyTexture& t : towers_tex_) {
-        release_buffer(t.rgba);
+        t.release();
     }
     baked_w_ = 0;
     baked_h_ = 0;
@@ -931,7 +1118,7 @@ void HighFlySim::bake_slice_lut() {
         const HeightfieldSlice& slice = renderer_.slices()[s];
         const float near = kNearK * std::clamp(1.0f - slice.z / kNearWhite, 0.0f, 1.0f);
         for (int32_t i = 0; i < 256; i++) {
-            Rgb c = shade_to_rgb(static_cast<float>(i) / 255.0f, p.shadow, p.midtone, p.lit);
+            Rgb c = ramp_rgb(static_cast<float>(i) / 255.0f, deck_ramp(p));
             c = mix_rgb(c, p.lit, near);
             c = mix_rgb(c, p.fog, slice.fog);
             slice_lut_[s * 256 + i] = c;
@@ -968,6 +1155,19 @@ void HighFlySim::follow_print(const ClockReading& reading, float dt_s) {
     if (!scene_released_) {
         build_sky();
         bake_slice_lut();
+        tint_billboards();
+    }
+}
+
+void HighFlySim::tint_billboards() {
+    const CloudRamp flat = deck_ramp(palette_);
+    tint_texture(band_, flat);
+    for (HighFlyTexture& layer : layers_) {
+        tint_texture(layer, flat);
+    }
+    const CloudRamp tower = tower_ramp(palette_);
+    for (HighFlyTexture& t : towers_tex_) {
+        tint_texture(t, tower);
     }
 }
 
@@ -1428,8 +1628,52 @@ class HighFlySim::LayerWriter {
     int32_t h_;
 };
 
+void HighFlySim::draw_word(LayerWriter& writer, const char* word,
+                           const HighFlyClockLayout& l) const {
+    const size_t count = std::min(std::strlen(word), kHighflyWordMax);
+    const std::array<DirtyRect, kHighflyWordMax> boxes = highfly_word_boxes(l, count);
+    // Built per bake and freed after it: a word bakes once when a print ends, never per frame.
+    // A symbol takes the stroke that fills it solid, its larger box centered on the glyph box.
+    StrokeGlyphSet glyphs;
+    const bool symbol = count == 1 && is_stroke_symbol(word[0]);
+    glyphs.init(l.digit_unit, symbol ? kStrokeSymbolMinStroke : kDigitStroke);
+    std::vector<uint8_t> halo;
+    const int32_t pad = std::max<int32_t>(1, l.halo);
+    const int32_t hw = glyphs.w + 2 * pad;
+    const int32_t hh = glyphs.h + 2 * pad;
+    const auto corner = [&](const DirtyRect& box) {
+        return std::array<int32_t, 2>{box.x1 - (glyphs.w - (box.x2 - box.x1 + 1)) / 2,
+                                      box.y1 - (glyphs.h - (box.y2 - box.y1 + 1)) / 2};
+    };
+    // Every shadow first, so none falls across a neighbour's strokes.
+    for (size_t i = 0; i < count; i++) {
+        glyphs.ensure(word[i]);
+        const uint8_t* cov = glyphs.coverage(word[i]);
+        if (cov == nullptr) {
+            continue;
+        }
+        build_glyph_halo(cov, glyphs.w, glyphs.h, l.halo, halo);
+        const auto at = corner(boxes[i]);
+        blit_coverage(writer, halo.data(), hw, hh, at[0] - pad, at[1] - pad, kHalo, kHaloOpacity);
+    }
+    for (size_t i = 0; i < count; i++) {
+        const uint8_t* cov = glyphs.coverage(word[i]);
+        if (cov != nullptr) {
+            const auto at = corner(boxes[i]);
+            blit_coverage(writer, cov, glyphs.w, glyphs.h, at[0], at[1], kNumeral, kNumeralOpacity);
+        }
+    }
+}
+
 void HighFlySim::draw_numeral_group(LayerWriter& writer, const ClockReading& reading,
                                     NumeralGroup g, const HighFlyClockLayout& l) const {
+    const char* word = highfly_word(reading);
+    if (*word != '\0') {
+        if (g == NumeralGroup::HOURS_MINUTES) {
+            draw_word(writer, word, l);
+        }
+        return;
+    }
     const std::array<int, 6> n = highfly_numerals(reading);
     struct Place {
         const StrokeDigitSet& set;
@@ -1577,7 +1821,13 @@ void compose_numeral_layer(const std::vector<uint32_t>& over, const DirtyRect& b
 
 void HighFlySim::draw_numerals(FrameTarget& frame, const ClockReading& reading) {
     const std::array<int, 6> n = highfly_numerals(reading);
-    const std::array<int, 4> wants[] = {{n[0], n[1], n[2], n[3]}, {n[4], n[5], -1, -1}};
+    const char* word = highfly_word(reading);
+    std::array<int, 4> wants[] = {{n[0], n[1], n[2], n[3]}, {n[4], n[5], -1, -1}};
+    if (*word != '\0') {
+        wants[0] = {-2, static_cast<unsigned char>(word[0]), static_cast<int>(std::strlen(word)),
+                    0};
+        wants[1] = {-2, -2, -2, -2};
+    }
     for (size_t i = 0; i < numerals_.size(); i++) {
         NumeralLayer& layer = numerals_[i];
         if (layer.over.empty()) {
@@ -1604,6 +1854,15 @@ void HighFlySim::paint_all(FrameTarget& frame, const ClockReading& reading) {
     boxes_.clear();
     last_boxes_.clear();
     compose(0);
+    // The next frame repaints where these towers stood, as it does for every frame after.
+    Billboard boards[kHighflyLayerCount + 3];
+    const size_t n = collect_billboards(boards, std::size(boards));
+    for (size_t i = 0; i < n; i++) {
+        const DirtyRect b = boards[i].wrap ? DirtyRect{} : billboard_box(boards[i]);
+        if (!b.empty() && boxes_.size() < kBoxCap) {
+            boxes_.push_back(b);
+        }
+    }
     upscale_frame(frame_, iw_, ih_, scale_, 0, ih_, frame);
     draw_numerals(frame, reading);
     painted_ = true;

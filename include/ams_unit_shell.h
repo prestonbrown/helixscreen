@@ -13,10 +13,13 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <string>
+#include <vector>
 
 namespace helix {
 struct AmsSystemInfo;
-}
+struct AmsUnit;
+} // namespace helix
 
 namespace helix::ui::tray {
 
@@ -39,6 +42,8 @@ struct FrontPart {
     float y0, y1;
     uint32_t color;
     int radius;
+    /// The UnitColorRegion it is printed in (unit_colors.h), -1 for a part that keeps its color.
+    int8_t region = -1;
 };
 
 /// How a sliding selector moves in its art for one gate count. The steps are fractions of
@@ -62,12 +67,12 @@ struct RailFaceArt {
     float outlet_y;
 };
 
-/// How a unit's lanes meet on the path screen.
-enum class LaneJoin : uint8_t {
-    Hub,        ///< A labelled hub box, or the selector bar of a LINEAR unit.
-    Junction,   ///< Lanes leave the unit and meet at a small unlabelled junction.
-    Inside,     ///< Lanes merge in the unit: a short merge below it, then one tube.
-    FixedBlock, ///< A fixed selector block with one port per lane.
+/// Where a unit's lanes merge into the one output that feeds a single extruder
+/// (docs/devel/UNIT_ART.md § "Combiner").
+enum class Combiner : uint8_t {
+    Absent,   ///< One lane: nothing to merge.
+    Internal, ///< Inside the unit: one path leaves it.
+    External, ///< A separate hub below the unit: each lane leaves by its own outlet into it.
 };
 
 struct UnitShell {
@@ -81,7 +86,8 @@ struct UnitShell {
     float front_wall_px;
     float cap_clearance_px;
     bool lid_spans_row;
-    LaneJoin lane_join;
+    Combiner combiner;
+    bool port_block; ///< Its selector is a fixed block with one port per lane.
     uint32_t body;
     uint32_t corner; ///< Rear corner block colour; 0 when the unit has none.
     const FrontPart* front;
@@ -98,6 +104,18 @@ struct UnitShell {
     uint32_t lid_color = 0;
     /// How far the unit's base reaches below its spools, at the reference spool size.
     float spool_lift_px = 0.0f;
+    /// The unit stands in front of loose spools, so the tray under them is the plain one.
+    bool plain_tray = false;
+    /// The color region masks its drawing bakes, as unit_color_mask_bit bits; 0 for a unit
+    /// drawn only in its own colors.
+    uint8_t color_regions = 0;
+    /// The colors the drawing bakes for each region, in UnitColorRegion order: what a region
+    /// the user left unset shows. Zero for a unit without color regions.
+    uint32_t color_defaults[3] = {};
+    /// The UnitColorRegion its body and its corner blocks are printed in, -1 for a color the
+    /// user's colors leave alone.
+    int8_t body_region = -1;
+    int8_t corner_region = -1;
 };
 
 /// The head-on art for a unit built with @p lanes gates, or nullptr.
@@ -143,8 +161,92 @@ inline bool unit_shell_has_art_for(const UnitShell& shell, int lanes) {
 /// The generated shell named @p id, or nullptr.
 const UnitShell* unit_shell_by_id(const char* id);
 
+/// One lane of a baked unit drawing, in shares of the drawing's width from its top-left
+/// corner (scripts/unit_art/build.py#LaneGeometry). The spool is every disc of radius 1 in the
+/// basis (ey, ez) between the flange centers far and near; wound and core are the full
+/// filament's and the core's radii in that unit. box bounds the flange's cylinder, and outlet
+/// is where the lane's filament leaves the unit.
+struct ArtLaneGeom {
+    float far_x, far_y, near_x, near_y;
+    float ey_x, ey_y, ez_x, ez_y;
+    float wound, core;
+    float box_x0, box_y0, box_x1, box_y1;
+    float outlet_x, outlet_y;
+    /// The lane's prep sensor as drawn: prep_n corners (x, y in turn), 0 where it is not drawn.
+    float prep[16] = {};
+    int prep_n = 0;
+    /// The part at the lane's outlet its number badge stands clear of (a sensor block over the
+    /// port) as drawn: x0, y0, x1, y1, all 0 where the drawing marks none.
+    float mark[4] = {};
+};
+
+/// A unit drawing's lanes at one lane count: its aspect (width over height), what the drawing
+/// covers, its bottom edge, and one ArtLaneGeom per lane.
+/// The most lanes one drawing is baked with.
+constexpr int kMaxArtLanes = 8;
+
+struct UnitArtGeom {
+    const char* id;
+    int lanes;
+    float aspect;
+    float drawn[4];       // x0, y0, x1, y1
+    float bottom_edge[4]; // the unit's front bottom edge as drawn: x0, y0, x1, y1
+    const ArtLaneGeom* lane;
+    /// Every lane bakes its near flange's face apart (`laneN_face`) and the drawing has one set
+    /// of vents (`vents`, `vents_lit`), so a feeding spool can turn them.
+    bool spins = false;
+    /// Its lanes' stacks hold parts besides their spools, so a dim lays each spool's own baked
+    /// silhouette over its stack instead of recoloring the stack.
+    bool silhouettes = false;
+    /// The lanes in the order the drawing paints their stacks, back to front; the runtime
+    /// composes them in this order. Unset (all zero) means the lanes' own numbering.
+    uint8_t order[kMaxArtLanes] = {};
+
+    /// The lane painted at position @p pos of the back-to-front order.
+    [[nodiscard]] int lane_at(int pos) const {
+        // A permutation of more than one lane is never all zero, so all zero is unset.
+        const bool numbered = std::all_of(order, order + std::min(lanes, kMaxArtLanes),
+                                          [](uint8_t lane) { return lane == 0; });
+        return numbered || pos < 0 || pos >= kMaxArtLanes ? pos : order[pos];
+    }
+};
+
+/// The baked lane geometry of @p id's drawing at @p lanes lanes, or nullptr when it has none.
+const UnitArtGeom* unit_art_geometry(const char* id, int lanes);
+
+/// The drawing the user picked for each unit, by its position in AmsSystemInfo::units: a shell
+/// id, or empty to keep detection. A unit past the end keeps detection too. It decides the drawing
+/// only; nothing that drives the backend reads it.
+using ShellChoices = std::vector<std::string>;
+
+/// A drawing a user can pick for a unit: its shell id and the name the picker shows.
+struct ShellChoice {
+    const char* shell_id;
+    const char* name;
+};
+
+/// The drawings @p unit can be shown as, in the order the picker lists them: each one with art
+/// for exactly its bays, and a sliding selector rail only for a unit whose lanes share one
+/// path (PathTopology::LINEAR). The halves of a device drawn whole are never offered.
+std::vector<ShellChoice> unit_shell_choices(const AmsUnit& unit);
+
 /// The shell for one unit, or nullptr to keep the generic tray. @p has_dryer joins the unit's
-/// own climate readings as evidence that an optionally enclosed unit has its enclosure.
-const UnitShell* unit_shell_for(const AmsSystemInfo& info, int unit_index, bool has_dryer = false);
+/// own climate readings as evidence that an optionally enclosed unit has its enclosure. A
+/// choice in @p choices that unit_shell_choices() offers the unit wins over detection.
+const UnitShell* unit_shell_for(const AmsSystemInfo& info, int unit_index, bool has_dryer = false,
+                                const ShellChoices& choices = {});
+
+/// A drawing and the units whose bays it shows, in order.
+struct DeviceShell {
+    const UnitShell* shell = nullptr;
+    std::vector<int> unit_indices;
+};
+
+/// The drawing of the whole device unit @p unit_index belongs to. A backend can report one
+/// device as several units, each drawn as its slice of it: such a unit gets the device's
+/// drawing and every unit that makes it up. Any other unit gets its own shell. A unit with a
+/// choice in @p choices is drawn alone, as that choice, and is no slice of any device.
+DeviceShell device_shell_for(const AmsSystemInfo& info, int unit_index, bool has_dryer = false,
+                             const ShellChoices& choices = {});
 
 } // namespace helix::ui::tray

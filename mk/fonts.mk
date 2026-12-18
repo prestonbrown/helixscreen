@@ -4,9 +4,7 @@
 # HelixScreen UI Prototype - Font & Icon Generation Module
 # Handles font generation and Material Design icons
 
-# =============================================================================
 # Per-tier font file lists
-# =============================================================================
 # Each tier lists the text fonts and icon fonts its globals.xml constants reference.
 # FONT_SRCS is assembled from the union of declared FONT_TIERS.
 
@@ -59,21 +57,21 @@ FONTS_XLARGE := assets/fonts/noto_sans_24.c assets/fonts/noto_sans_32.c \
                 assets/fonts/mdi_icons_48.c assets/fonts/mdi_icons_64.c \
                 assets/fonts/mdi_icons_80.c
 
-# The 48/64 regular+bold and 32/40 light faces serve the high-DPI UI scale
-# factor (DisplayMetrics), which multiplies the XXLarge tier's authored sizes in
-# place rather than moving to another tier. A ~405 DPI phone asks for 1.578x, so
-# font_heading 40 needs 64, font_body 32 needs ~48, and font_small light_26 needs
-# ~40. Without them the layout would grow while the type stayed put, which looks
-# worse than not scaling at all.
+# The 36/48/64 regular+bold and 32/40 light faces serve the high-DPI UI scale
+# factor (DisplayMetrics), which multiplies the authored sizes of the tier the
+# scaled layout lands on: 1920x1200 at 150% takes the XLarge faces up a rung or
+# two (font_heading 32 needs 48, icons 48 need 80). Without them the layout would
+# grow while the type stayed put, which looks worse than not scaling at all.
 #
 # These are confined to XXLARGE on purpose: no printer platform in mk/cross.mk
 # declares the xxlarge tier (the roomiest is k2 at "large xlarge"), so the
-# constrained targets link none of them and pay nothing. Android builds via
-# android/app/jni/CMakeLists.txt, which globs assets/fonts/*.c, so it picks them
+# constrained targets link none of them and pay nothing. The Android and iOS apps
+# build via cmake/helix_app.cmake, which globs assets/fonts/*.c, so they pick them
 # up without a tier declaration.
 FONTS_XXLARGE := assets/fonts/noto_sans_32.c assets/fonts/noto_sans_40.c \
-                 assets/fonts/noto_sans_48.c assets/fonts/noto_sans_64.c \
-                 assets/fonts/noto_sans_bold_40.c \
+                 assets/fonts/noto_sans_36.c assets/fonts/noto_sans_48.c \
+                 assets/fonts/noto_sans_64.c \
+                 assets/fonts/noto_sans_bold_36.c assets/fonts/noto_sans_bold_40.c \
                  assets/fonts/noto_sans_bold_48.c assets/fonts/noto_sans_bold_64.c \
                  assets/fonts/noto_sans_light_20.c assets/fonts/noto_sans_light_26.c \
                  assets/fonts/noto_sans_light_32.c assets/fonts/noto_sans_light_40.c \
@@ -174,8 +172,8 @@ endif
 #   - k2 (a medium panel, xxl 128): ~512MB RAM, 395MB free, a 27GB user
 #     partition beside the root overlay.
 #   - "all" builds (pi, pi32, x86) link every face already.
-#   - ad5m / ad5m-br scale: the root partition is 91-95% full.
-#   - cc1, k1, k1-dynamic, mips and yocto scale: MIPS or ~110MB boards.
+#   - armv7 (AD5M + CC1) and ad5m-br scale: the AD5M's root partition is 91-95% full.
+#   - k1, mips and yocto scale: MIPS or ~110MB boards.
 #   - ESP32 builds its own font set (firmware/helixscreen-esp32) and is untouched.
 EXTRA_ICON_FONTS :=
 ifeq ($(PLATFORM_TARGET),snapmaker-u1)
@@ -210,7 +208,7 @@ $(FONT_SRCS): .fonts.stamp
 generate-fonts: .fonts.stamp
 
 # Validate that all icons in ui_icon_codepoints.h are present in compiled fonts
-# This prevents the bug where icons are added to code but fonts aren't regenerated
+# Catches icons added to code whose fonts were not regenerated.
 validate-fonts:
 	$(ECHO) "$(CYAN)Validating icon font codepoints...$(RESET)"
 	$(Q)if [ -f scripts/validate_icon_fonts.sh ]; then \
@@ -253,11 +251,11 @@ regen-text-fonts:
 # Only triggers if CJK source fonts are present (they're gitignored)
 CJK_FONT_SC := assets/fonts/NotoSansCJKsc-Regular.otf
 CJK_FONT_JP := assets/fonts/NotoSansCJKjp-Regular.otf
-CJK_TRANS_YAML := translations/zh.yml translations/ja.yml
+CJK_TRANS_YAML := translations/ko.yml translations/zh.yml translations/ja.yml
 TEXT_FONT_STAMP := .text-fonts.stamp
 
 # Check if any CJK translation YAML is newer than the text font stamp
-$(TEXT_FONT_STAMP): $(CJK_TRANS_YAML) scripts/regen_text_fonts.sh
+$(TEXT_FONT_STAMP): $(CJK_TRANS_YAML) scripts/regen_text_fonts.sh scripts/translations/cjk_charset.py
 	$(Q)if command -v lv_font_conv >/dev/null 2>&1; then \
 		echo "$(YELLOW)→ CJK translations changed - regenerating text fonts (will auto-download CJK fonts if needed)...$(RESET)"; \
 		./scripts/regen_text_fonts.sh && touch $@ && echo "$(GREEN)✓ Text fonts regenerated with CJK$(RESET)"; \

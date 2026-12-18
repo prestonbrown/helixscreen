@@ -87,6 +87,29 @@ void invalidate_font_cache();
 void set_source(lv_obj_t* icon, const char* icon_name);
 
 /**
+ * @p name when an icon of that name draws (an app icon, or an image icon that is
+ * registered or that the image-icon resolver can register), else @p fallback.
+ *
+ * For a tile whose configured icon may be a user's file that has since gone: the tile
+ * draws its own default and keeps the setting, so the icon returns with the file.
+ */
+const char* drawable_or(const char* name, const char* fallback);
+
+/**
+ * True when @p name draws in its own colors (a full-color user icon), so the text color,
+ * the variant and a tile's color choice do not paint it. Registers the icon through the
+ * image-icon resolver when needed; false on a build without image icons.
+ */
+bool keeps_own_colors(const char* name);
+
+/**
+ * True when @p name is an icon a tile may keep in its settings: an app icon, or, on a
+ * build with image icons, a user icon source (`custom:<name>`) whether or not its file
+ * is there now.
+ */
+bool is_configurable(const char* name);
+
+/**
  * The MDI font an icon of @p size_str draws in ("xs" .. "xl").
  *
  * For widgets that size themselves to sit where an icon of that size would.
@@ -132,5 +155,12 @@ void set_color(lv_obj_t* icon, lv_color_t color, lv_opa_t opa);
  * @param opa   Opacity (0-255, use LV_OPA_COVER for full opacity)
  */
 void set_opa(lv_obj_t* icon, lv_opa_t opa);
+
+/**
+ * The color a contrast="true" icon draws in: the theme's text color, adjusted as
+ * ui_button adjusts its label, against the fill of the icon's nearest ancestor
+ * that paints one (the screen background when none does).
+ */
+[[nodiscard]] lv_color_t contrast_color(lv_obj_t* icon);
 
 } // namespace helix::ui::icon

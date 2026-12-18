@@ -42,9 +42,7 @@ constexpr const char* kGcodeKeepSamples[] = {
 
 } // namespace
 
-// ============================================================================
 // Pattern parsing
-// ============================================================================
 
 TEST_CASE("ConsoleFilter: parse accepts well-formed specs", "[console_filter]") {
     ConsoleFilterEngine::Type type;
@@ -74,9 +72,7 @@ TEST_CASE("ConsoleFilter: parse rejects malformed specs", "[console_filter]") {
     CHECK_FALSE(ConsoleFilterEngine::parse("unknown_kind:foo", type, text));
 }
 
-// ============================================================================
 // Add / remove
-// ============================================================================
 
 TEST_CASE("ConsoleFilter: add accepts valid, rejects invalid", "[console_filter]") {
     ConsoleFilterEngine eng;
@@ -111,9 +107,7 @@ TEST_CASE("ConsoleFilter: empty engine never filters", "[console_filter]") {
     }
 }
 
-// ============================================================================
 // Matching semantics
-// ============================================================================
 
 TEST_CASE("ConsoleFilter: prefix match anchored at start only", "[console_filter]") {
     ConsoleFilterEngine eng;
@@ -139,9 +133,7 @@ TEST_CASE("ConsoleFilter: regex match", "[console_filter]") {
     CHECK_FALSE(eng.should_filter("xx // config_ioRemap oid=1"));
 }
 
-// ============================================================================
 // K2 noise preset (the original motivating use case)
-// ============================================================================
 
 TEST_CASE("ConsoleFilter: K2 firmware-noise preset suppresses all known samples",
           "[console_filter][k2]") {
@@ -173,7 +165,6 @@ TEST_CASE("ConsoleFilter: K2 preset never suppresses real GCode responses",
     }
 }
 
-// ============================================================================
 // Shipped preset — resolved from assets/config/printer_database.json through the
 // same accessor the app uses. This used to be a hand-copied array carrying a
 // "must stay in sync with printer_database.json" comment; it had already drifted
@@ -181,7 +172,6 @@ TEST_CASE("ConsoleFilter: K2 preset never suppresses real GCode responses",
 // recv_result: only ever appears mid-line). Reading the real database means the
 // test fails when the shipped patterns regress, instead of quietly agreeing with
 // a stale copy.
-// ============================================================================
 
 namespace {
 /// Build an engine from a printer's shipped patterns, failing loudly if the
@@ -343,9 +333,7 @@ TEST_CASE("ConsoleFilter: shipped presets keep regex to a minimum", "[console_fi
     }
 }
 
-// ============================================================================
 // Defensive edge cases
-// ============================================================================
 
 TEST_CASE("ConsoleFilter: empty line never matches a populated engine", "[console_filter]") {
     ConsoleFilterEngine eng = shipped_engine_for("Creality K2 Plus");

@@ -4,6 +4,7 @@
 // include/ or src/.
 
 #include "../lvgl_test_fixture.h"
+#include "../test_helpers/sample_checks.h"
 #include "core/subject.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "lvgl/lvgl.h"
@@ -23,21 +24,32 @@ TEST_CASE_METHOD(LVGLTestFixture,
                  "globals subjects stay findable across register and unregister churn",
                  "[xml][name_index]") {
     constexpr int N = 300;
+    helix::test::SampleChecks samples;
+    std::size_t expected = 0;
     std::vector<helix::Subject> subjects(N);
     std::vector<std::string> names;
     for (int i = 0; i < N; ++i) {
         names.push_back("name_index_subj_" + std::to_string(i));
         subjects[i].init_int(i);
-        REQUIRE(lv_xml_register_subject(nullptr, names[i].c_str(), &subjects[i]) == LV_RESULT_OK);
+        ++expected;
+        SAMPLE_REQUIRE(samples,
+                       lv_xml_register_subject(nullptr, names[i].c_str(), &subjects[i]) ==
+                           LV_RESULT_OK,
+                       names[i]);
     }
 
     for (int i = 0; i < N; i += 3) {
-        REQUIRE(lv_xml_unregister_subject(nullptr, names[i].c_str()) == LV_RESULT_OK);
+        ++expected;
+        SAMPLE_REQUIRE(samples,
+                       lv_xml_unregister_subject(nullptr, names[i].c_str()) == LV_RESULT_OK,
+                       names[i]);
     }
     for (int i = 0; i < N; ++i) {
-        INFO(names[i]);
-        CHECK(lv_xml_get_subject(nullptr, names[i].c_str()) ==
-              (i % 3 == 0 ? nullptr : &subjects[i]));
+        ++expected;
+        SAMPLE_CHECK(samples,
+                     lv_xml_get_subject(nullptr, names[i].c_str()) ==
+                         (i % 3 == 0 ? nullptr : &subjects[i]),
+                     names[i]);
     }
 
     // Re-registering a live name repoints it rather than adding a second record.
@@ -49,12 +61,21 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK(lv_xml_get_subject(nullptr, names[1].c_str()) == nullptr);
 
     for (int i = 0; i < N; i += 3) {
-        REQUIRE(lv_xml_register_subject(nullptr, names[i].c_str(), &subjects[i]) == LV_RESULT_OK);
+        ++expected;
+        SAMPLE_REQUIRE(samples,
+                       lv_xml_register_subject(nullptr, names[i].c_str(), &subjects[i]) ==
+                           LV_RESULT_OK,
+                       names[i]);
     }
     for (int i = 0; i < N; ++i) {
-        INFO(names[i]);
-        CHECK(lv_xml_get_subject(nullptr, names[i].c_str()) == (i == 1 ? nullptr : &subjects[i]));
+        ++expected;
+        SAMPLE_CHECK(samples,
+                     lv_xml_get_subject(nullptr, names[i].c_str()) ==
+                         (i == 1 ? nullptr : &subjects[i]),
+                     names[i]);
     }
+
+    samples.done(expected);
 
     for (int i = 0; i < N; ++i) {
         lv_xml_unregister_subject(nullptr, names[i].c_str());

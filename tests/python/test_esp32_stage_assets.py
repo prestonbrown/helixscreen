@@ -18,7 +18,8 @@ REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
 import esp32_printer_images  # noqa: E402
-from esp32_stage_assets import (minify_xml, stage_config, stage_printer_images,  # noqa: E402
+import esp32_stage_assets  # noqa: E402
+from esp32_stage_assets import (CJK_LOCALES, FIRMWARE_OMITTED_LOCALES, minify_xml, stage_config, stage_printer_images,  # noqa: E402
                                 stage_translations)
 
 
@@ -129,7 +130,7 @@ def test_globals_xml_round_trips_and_preserves_content():
 def test_stage_translations_ships_every_language_but_the_identity_en(tmp_path):
     translations_dir = tmp_path / "ui_xml" / "translations"
     translations_dir.mkdir(parents=True)
-    for lang in ("en", "fr", "de", "ja", "zh"):
+    for lang in ("en", "fr", "de", "tr", "ja", "zh"):
         (translations_dir / f"{lang}.xml").write_text(
             f"<translations languages=\"{lang}\"><translation tag=\"a\" {lang}=\"x\"/></translations>",
             encoding="utf-8")
@@ -138,8 +139,9 @@ def test_stage_translations_ships_every_language_but_the_identity_en(tmp_path):
     _, included = stage_translations(tmp_path / "ui_xml", tmp_path / "out")
 
     staged = tmp_path / "out" / "ui_xml" / "translations"
-    assert included == ["de", "fr"]
-    assert sorted(p.name for p in staged.iterdir()) == ["de.xml", "fr.xml"]
+    assert included == ["de", "fr", "tr"]
+    assert sorted(p.name for p in staged.iterdir()) == ["_keys.hxtr", "de.hxtr", "fr.hxtr",
+                                                         "tr.hxtr"]
 
 
 def test_stage_translations_ships_cjk_only_when_asked(tmp_path):
@@ -152,6 +154,59 @@ def test_stage_translations_ships_cjk_only_when_asked(tmp_path):
 
     _, included = stage_translations(tmp_path / "ui_xml", tmp_path / "out", with_cjk=True)
     assert included == ["fr", "ja", "zh"]
+
+
+def test_stage_translations_keeps_omitted_locales_out_even_with_cjk(tmp_path, monkeypatch):
+    monkeypatch.setattr(esp32_stage_assets, "FIRMWARE_OMITTED_LOCALES", ("tr",))
+    translations_dir = tmp_path / "ui_xml" / "translations"
+    translations_dir.mkdir(parents=True)
+    for lang in ("fr", "tr", "ja"):
+        (translations_dir / f"{lang}.xml").write_text(
+            f"<translations languages=\"{lang}\"><translation tag=\"a\" {lang}=\"x\"/></translations>",
+            encoding="utf-8")
+
+    _, included = stage_translations(tmp_path / "ui_xml", tmp_path / "out", with_cjk=True)
+    assert included == ["fr", "ja"]
+
+
+def test_staged_packs_carry_the_xml_packs_translations(tmp_path):
+    """Each staged language decodes back to exactly its XML pack: the firmware
+    reads the same text the desktop does."""
+    from compact_translation_pack import KEYS_FILE, decode, read_xml_pack
+    translations_dir = tmp_path / "ui_xml" / "translations"
+    translations_dir.mkdir(parents=True)
+    (translations_dir / "de.xml").write_text(
+        '<translations languages="de"><translation tag="Cancel" de="Abbrechen"/>'
+        '<translation tag="Save" de="Speichern"/></translations>', encoding="utf-8")
+    (translations_dir / "fr.xml").write_text(
+        '<translations languages="fr"><translation tag="Cancel" fr="Annuler"/>'
+        '<translation tag="Line&#10;two" fr="Ligne&#10;deux"/></translations>', encoding="utf-8")
+
+    stage_translations(tmp_path / "ui_xml", tmp_path / "out")
+
+    staged = tmp_path / "out" / "ui_xml" / "translations"
+    keys = (staged / KEYS_FILE).read_bytes()
+    for lang in ("de", "fr"):
+        assert decode(keys, (staged / f"{lang}.hxtr").read_bytes()) == \
+            read_xml_pack(translations_dir / f"{lang}.xml")
+
+
+def test_firmware_language_list_matches_the_staged_packs(tmp_path):
+    """The Settings and wizard language list on the firmware must offer exactly
+    the packs staged, so a language is never offered without its pack."""
+    import re
+    src = (REPO_ROOT / "src" / "settings" / "system_settings_manager.cpp").read_text(
+        encoding="utf-8")
+    codes = re.findall(r'"([A-Za-z-]+)"', re.search(
+        r"kLanguageCodes\[\] = \{(.*?)\};", src, re.S).group(1))
+    firmware_count = int(re.search(
+        r"kLanguageCount = HELIX_HAS_CJK \? \d+ : (\d+);", src).group(1))
+    offered = set(codes[:firmware_count])
+
+    _, staged = stage_translations(REPO_ROOT / "ui_xml", tmp_path)
+    # en has no pack on the firmware: lookups fall back to the tag.
+    assert set(staged) | {"en"} == offered
+    assert set(codes) - offered == set(CJK_LOCALES) | set(FIRMWARE_OMITTED_LOCALES)
 
 
 def test_stage_config_ships_the_default_print_start_profile(tmp_path):

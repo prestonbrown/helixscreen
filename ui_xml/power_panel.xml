@@ -4,9 +4,9 @@
 <component>
   <view name="power_panel" extends="overlay_panel" title="Power Devices" bg_color="#screen_bg">
     <!-- Content Area -->
-    <lv_obj name="overlay_content"
-            width="100%" flex_grow="1" style_pad_left="0" style_pad_right="0" style_pad_top="0"
-            style_pad_bottom="#space_lg" flex_flow="column" style_pad_gap="0" scrollable="true">
+    <overlay_panel-overlay_content style_pad_left="0"
+                                   style_pad_right="0" style_pad_top="0" style_pad_bottom="#space_lg" flex_flow="column"
+                                   style_pad_gap="0" scrollable="true">
       <!-- Disable content when Moonraker WebSocket not connected -->
       <bind_state_if_not_eq subject="moonraker_connection_state" state="disabled" ref_value="1"/>
       <!-- Home button device selection chips -->
@@ -33,16 +33,11 @@
         </lv_obj>
       </setting_group>
       <!-- Empty state (shown when no devices configured) -->
-      <lv_obj name="empty_state"
-              width="100%" flex_grow="1" flex_flow="column" style_flex_main_place="center"
-              style_flex_cross_place="center" style_pad_gap="#space_md" scrollable="false">
-        <bind_flag_if_not_eq subject="power_has_devices" flag="hidden" ref_value="0"/>
-        <icon src="power_plug" size="xl" variant="secondary"/>
-        <text_heading text="No Power Devices" style_text_align="center"/>
-        <text_muted text="Configure devices in Moonraker" style_text_align="center"/>
-      </lv_obj>
+      <empty_state name="empty_state"
+                   flex_grow="1" icon="power_plug" icon_size="xl" title="No Power Devices"
+                   text="Configure devices in Moonraker" shown_subject="power_has_devices"/>
       <!-- Status message at bottom -->
-      <text_small name="status_message" width="100%" bind_text="power_status" text="" style_text_align="center"/>
-    </lv_obj>
+      <text_small name="status_message" width="100%" text="" bind_text="power_status" style_text_align="center"/>
+    </overlay_panel-overlay_content>
   </view>
 </component>

@@ -48,6 +48,24 @@ struct NetdSnapshot {
     bool connected_state() const {
         return state == "CONNECTED" || state == "ONLINE";
     }
+
+    /// Joined, with DHCP still running: a join past association (the daemon
+    /// reports it as STATE=CONNECTING with PROGRESS=ASSOCIATED or DHCP_WAIT),
+    /// or a connected state that carries no address yet.
+    bool awaiting_address() const {
+        if (connected_state()) {
+            return ip.empty();
+        }
+        if (state == "DHCP_WAIT") {
+            return true;
+        }
+        return state == "CONNECTING" && (progress == "ASSOCIATED" || progress == "DHCP_WAIT");
+    }
+
+    /// Joined to a network, whether or not its address has arrived.
+    bool joined_state() const {
+        return connected_state() || awaiting_address();
+    }
 };
 
 /// An OK/ERR acknowledgement line.
@@ -120,7 +138,7 @@ class LineAssembler {
     std::string partial_;
 };
 
-// --- client -> daemon commands. Each returns the command WITHOUT a trailing
+// client -> daemon commands. Each returns the command WITHOUT a trailing
 // newline; callers append it. -------------------------------------------------
 
 std::string encode_get();
@@ -147,7 +165,7 @@ bool is_auth_failure_reason(const std::string& reason);
  */
 std::string encode_connect_wifi(const std::string& ssid, const std::string& psk);
 
-// --- deployment probing. ------------------------------------------------------
+// deployment probing.
 
 /// netd control socket path: $HELIX_NETD_SOCKET if set and non-empty, else
 /// "/run/netd.sock". Read from the environment PER CALL, never cached.
@@ -157,10 +175,20 @@ std::string socket_path();
 /// "/opt/config/mod/.bin/exec/netd". Read PER CALL, never cached.
 std::string binary_path();
 
+/// True iff socket_path() stats as a socket (S_IFSOCK): the daemon is up, or
+/// left its socket behind.
+bool socket_present();
+
+/// True iff the process table under @p proc_root holds netd: a process whose
+/// exe is binary_path(), whose argv0 or argv1 is binary_path() (run directly
+/// or through an interpreter), or whose argv0 is named netd. netd's own supplicant can be up before
+/// netd binds its socket, so a missing socket alone does not prove the daemon is gone.
+bool daemon_process_running(const std::string& proc_root);
+
 /**
  * @brief Cheap filesystem probe: is netd present on this machine?
  *
- * True iff socket_path() stats as a socket (S_IFSOCK) OR binary_path() is
+ * True iff socket_present() OR binary_path() is
  * executable (access X_OK). Never reads any version file — version strings
  * are untrustworthy on this platform.
  */
@@ -173,7 +201,7 @@ bool available();
 /// another supplicant to take.
 bool binary_present();
 
-// --- one-shot query. ----------------------------------------------------------
+// one-shot query.
 
 /**
  * @brief Put @p fd into (or out of) non-blocking mode.

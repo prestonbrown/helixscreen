@@ -186,6 +186,21 @@ class InputShaperCalibrator {
      */
     void check_accelerometer(AccelCheckCallback on_complete, ErrorCallback on_error = nullptr);
 
+    /// Progress of a two-axis run: the axis under test, then as ProgressCallback.
+    using AxisProgressCallback =
+        std::function<void(char axis, int percent, ShaperCalibrationPhase phase, float freq_hz)>;
+    using BothAxesCallback = std::function<void(const CalibrationResults& results)>;
+
+    /**
+     * @brief The whole two-axis calibration: the noise check, then X, then Y
+     *
+     * Each axis is run_calibration()'s; the next one starts from the main
+     * thread once the last has finished. on_complete gets both results.
+     * Callbacks fire off the main thread, as run_calibration()'s do.
+     */
+    void run_both_axes(AxisProgressCallback on_progress, BothAxesCallback on_complete,
+                       ErrorCallback on_error);
+
     /**
      * @brief Run resonance calibration on specified axis
      *
@@ -246,6 +261,12 @@ class InputShaperCalibrator {
         return results_;
     }
 
+    /// Moonraker's untranslated error text behind the last on_error, for
+    /// classifying the failure; empty when the failure was the calibrator's own.
+    [[nodiscard]] const std::string& last_error_cause() const {
+        return last_error_cause_;
+    }
+
     /**
      * @brief Apply input shaper settings to printer
      *
@@ -273,6 +294,7 @@ class InputShaperCalibrator {
     IMoonrakerAPI* api_ = nullptr; ///< Non-owning pointer to API
     State state_ = State::IDLE;
     CalibrationResults results_;
+    std::string last_error_cause_;
 
     /**
      * @brief Async callback safety guard for ensure_homed_then().

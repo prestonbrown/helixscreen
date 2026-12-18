@@ -51,7 +51,8 @@ int buffer_slider_y(float bias, int height) {
     const int block_h = block_height(height);
     const int travel = std::max(0, inner_height(height) - block_h);
     return inner_top(height) + block_h / 2 +
-           static_cast<int>(std::lround((1.0f - clamp_bias(bias)) * travel / 2.0f));
+           static_cast<int>(
+               std::lround((1.0f - clamp_bias(buffer_display_position(bias))) * travel / 2.0f));
 }
 
 BufferSliderGeometry buffer_slider_geometry(float bias, int width, int height) {
@@ -68,9 +69,9 @@ BufferSliderGeometry buffer_slider_geometry(float bias, int width, int height) {
     const int top = inner_top(height);
     const int bottom = top + inner_height(height);
     const int pad_x = std::max(2, width / 10);
-    const float fault = kPressureFaultPct / 100.0f;
-    g.danger_top = span(pad_x, width - 2 * pad_x, top, buffer_slider_y(fault, height));
-    g.danger_bottom = span(pad_x, width - 2 * pad_x, buffer_slider_y(-fault, height), bottom);
+    const float end_stop = kBufferEndStopPct / 100.0f;
+    g.danger_top = span(pad_x, width - 2 * pad_x, top, buffer_slider_y(-end_stop, height));
+    g.danger_bottom = span(pad_x, width - 2 * pad_x, buffer_slider_y(end_stop, height), bottom);
 
     const int block_h = block_height(height);
     const int block_x = std::max(2, width / 8);
@@ -78,11 +79,11 @@ BufferSliderGeometry buffer_slider_geometry(float bias, int width, int height) {
 
     // One pixel clear of the block at either edge of the band, so the dashed
     // line never runs under it.
-    const float warning = kPressureWarningPct / 100.0f;
+    const float warning = kBufferTargetWindowPct / 100.0f;
     const int window_x = std::max(1, width / 12);
     g.target =
-        span(window_x, width - 2 * window_x, buffer_slider_y(warning, height) - block_h / 2 - 1,
-             buffer_slider_y(-warning, height) - block_h / 2 + block_h + 1);
+        span(window_x, width - 2 * window_x, buffer_slider_y(-warning, height) - block_h / 2 - 1,
+             buffer_slider_y(warning, height) - block_h / 2 + block_h + 1);
 
     if (block_h >= 9) {
         g.grip_count = 3;
@@ -136,7 +137,8 @@ int buffer_trace_y(float bias, int height) {
     if (height <= 0) {
         return 0;
     }
-    return static_cast<int>(std::lround((1.0f - clamp_bias(bias)) * (height - 1) / 2.0f));
+    return static_cast<int>(
+        std::lround((1.0f - clamp_bias(buffer_display_position(bias))) * (height - 1) / 2.0f));
 }
 
 ClogMeterStatus buffer_trace_segment_status(const BufferTraceXY& a, const BufferTraceXY& b) {

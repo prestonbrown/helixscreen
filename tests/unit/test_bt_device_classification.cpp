@@ -23,9 +23,7 @@ bool classify_is_scanner(const char* name, const char* const* uuids, int uuid_co
 
 } // namespace
 
-// ============================================================================
 // is_scanner classification matrix
-// ============================================================================
 
 TEST_CASE("classify_is_scanner - barcode scanner with HID UUID is scanner",
           "[bluetooth][scanner][classification]") {
@@ -106,9 +104,7 @@ TEST_CASE("classify_is_scanner - paired device with HID UUID only is scanner",
     REQUIRE(classify_is_scanner("SomeGenericName", uuids, 1));
 }
 
-// ============================================================================
 // helix_bt_device struct has is_scanner field
-// ============================================================================
 
 TEST_CASE("helix_bt_device - zero-initialized has is_scanner false",
           "[bluetooth][scanner][classification]") {

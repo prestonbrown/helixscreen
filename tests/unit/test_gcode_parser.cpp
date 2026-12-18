@@ -4,6 +4,7 @@
 #include "gcode_parser.h"
 
 #include <algorithm>
+#include <array>
 #include <cstdio>
 #include <cstring>
 #include <fstream>
@@ -95,6 +96,31 @@ TEST_CASE("GCodeParser - Layer detection", "[gcode][parser]") {
         REQUIRE(file.find_layer_at_z(0.6f) == 2);
         REQUIRE(file.find_layer_at_z(0.3f) == 0); // Closest to 0.2
     }
+}
+
+TEST_CASE("GCodeParser - a file without layer markers splits at every Z change, z-hops included",
+          "[gcode][parser]") {
+    // No ;LAYER_CHANGE anywhere, three layers, each with a 0.6 mm z-hop and its
+    // return. Every Z change opens a layer, up or down: the hop and the return
+    // each open one, so 3 printed layers make 9 (0.2, 0.8, 0.2, 0.4, 1.0, 0.4,
+    // 0.6, 1.2, 0.6). Pinned because the streaming index splits the same file
+    // differently (a climb above the current layer only); changing either is a
+    // decision of its own.
+    GCodeParser parser;
+    const std::array<std::pair<const char*, const char*>, 3> layers{
+        {{"0.2", "0.8"}, {"0.4", "1.0"}, {"0.6", "1.2"}}};
+    for (const auto& [layer_z, hop_z] : layers) {
+        parser.parse_line(std::string("G1 Z") + layer_z);
+        parser.parse_line("G1 X10 Y10 E1");
+        parser.parse_line(std::string("G1 Z") + hop_z);
+        parser.parse_line("G1 X40 Y40");
+        parser.parse_line(std::string("G1 Z") + layer_z);
+        parser.parse_line("G1 X50 Y50 E2");
+    }
+    auto file = parser.finalize();
+    REQUIRE(file.layers.size() == 9);
+    CHECK(file.layers[1].z_height == Approx(0.8f));
+    CHECK(file.layers[2].z_height == Approx(0.2f));
 }
 
 TEST_CASE("GCodeParser - Coordinate extraction", "[gcode][parser]") {
@@ -460,9 +486,7 @@ TEST_CASE("GCodeParser - Travel move characteristics", "[gcode][parser]") {
     }
 }
 
-// ============================================================================
 // Metadata Extraction Tests
-// ============================================================================
 
 TEST_CASE("extract_header_metadata - OrcaSlicer file footer parsing", "[gcode][metadata]") {
     // Note: OrcaSlicer places print time and filament usage at the END of the file,
@@ -713,9 +737,7 @@ TEST_CASE("extract_header_metadata - Real exclude_object_test file",
     }
 }
 
-// ============================================================================
 // Filament Type Detection Tests
-// ============================================================================
 
 TEST_CASE("extract_header_metadata - Filament type parsing", "[gcode][metadata][filament_type]") {
     // A multi-extruder value is kept whole, semicolons and all; consumers split it.
@@ -757,9 +779,7 @@ TEST_CASE("extract_header_metadata - Real multi-extruder file", "[gcode][metadat
     }
 }
 
-// ============================================================================
 // Layer Counting Tests
-// ============================================================================
 
 TEST_CASE("GCodeParser - Layer counting with LAYER_CHANGE markers", "[gcode][parser][layers]") {
     GCodeParser parser;
@@ -858,9 +878,7 @@ TEST_CASE("GCodeParser - Z-hop handling", "[gcode][parser][layers][zhop]") {
     }
 }
 
-// ============================================================================
 // Thumbnail Extraction from Content Tests
-// ============================================================================
 
 TEST_CASE("get_best_thumbnail_from_content - Basic extraction", "[gcode][thumbnail]") {
     SECTION("Extract thumbnail from minimal valid gcode content") {
@@ -1148,15 +1166,20 @@ TEST_CASE("get_best_thumbnail_from_content - Real-world format variations", "[gc
     }
 }
 
-TEST_CASE("GCodeParser - a T with parameters is not a tool change", "[gcode][parser]") {
+TEST_CASE("GCodeParser - a T with parameters or in lower case is a tool change",
+          "[gcode][parser]") {
     // Same rule as tool_index_for_line(), so the full parse and the streaming
-    // index agree on the tool set.
+    // index agree on the tool set: what Klipper runs as Tn.
     GCodeParser parser;
     parser.parse_line("T0");
     parser.parse_line("T1 X5");
+    parser.parse_line("t2");
+    parser.parse_line("T3X1");
+    parser.parse_line("N10 T4");
+    parser.parse_line("T5.5");
     parser.parse_line("G1 X10 Y10 E1");
     auto file = parser.finalize();
-    CHECK(file.tools_used_indices == std::set<int>{0});
+    CHECK(file.tools_used_indices == std::set<int>{0, 1, 2, 3, 4});
 }
 
 TEST_CASE("tool_index_for_line - a tool change may carry Klipper macro parameters",
@@ -1167,16 +1190,20 @@ TEST_CASE("tool_index_for_line - a tool change may carry Klipper macro parameter
     CHECK(tool_index_for_line("T3 PURGE_LENGTH=0 ; change") == 3);
     CHECK(tool_index_for_line("  T12\tpurge_length=5\r") == 12);
 
-    // A G-code word, an empty key or value, or one bare word among parameters
-    // makes it something other than a tool change.
-    CHECK(tool_index_for_line("T0 X1") == -1);
-    CHECK(tool_index_for_line("T0X1") == -1);
-    CHECK(tool_index_for_line("T0 =5") == -1);
-    CHECK(tool_index_for_line("T0 PURGE_LENGTH=") == -1);
-    CHECK(tool_index_for_line("T0 PURGE-LENGTH=1") == -1);
-    CHECK(tool_index_for_line("T0 PURGE_LENGTH=1 X1") == -1);
+    // Klipper runs Tn whatever parameters follow, in either case.
+    CHECK(tool_index_for_line("T0 X1") == 0);
+    CHECK(tool_index_for_line("T0 PURGE_LENGTH=1 X1") == 0);
+    CHECK(tool_index_for_line("t1") == 1);
+    CHECK(tool_index_for_line("t0 PURGE_LENGTH=1") == 0);
+
+    // Klipper splits the line at letters and skips a line number.
+    CHECK(tool_index_for_line("T0X1") == 0);
+    CHECK(tool_index_for_line("N10 T1") == 1);
+
+    // A number that does not end at a letter or blank is another command; a
+    // comment is not a command.
+    CHECK(tool_index_for_line("T0.5") == -1);
     CHECK(tool_index_for_line("TURN_OFF_HEATERS") == -1);
-    CHECK(tool_index_for_line("t0 PURGE_LENGTH=1") == -1);
     CHECK(tool_index_for_line("; T0 PURGE_LENGTH=1") == -1);
 
     // The digit span covers the tool number alone.
@@ -1276,9 +1303,82 @@ TEST_CASE("GCodeParser - Real 3DBenchy layer count", "[gcode][parser][layers][in
     }
 }
 
-// ============================================================================
 // Extrusion width metadata parsing
-// ============================================================================
+
+namespace {
+std::vector<float> extrusion_widths(const ParsedGCodeFile& file) {
+    std::vector<float> widths;
+    for (const auto& layer : file.layers) {
+        for (const auto& seg : layer.segments) {
+            if (seg.is_extrusion) {
+                widths.push_back(seg.width);
+            }
+        }
+    }
+    return widths;
+}
+} // namespace
+
+// Moves from an OrcaSlicer file: its first-layer bottom surface declares a
+// 0.506 mm bead whose E works out to about 0.44 mm by volume, and the lines
+// sit 0.463 mm apart, so the volume width leaves the plate showing between them.
+TEST_CASE("GCodeParser - a move takes the width its ;WIDTH: comment declares",
+          "[gcode][parser][width]") {
+    GCodeParser parser;
+    parser.parse_line("; layer_height = 0.2");
+    parser.parse_line("M83");
+    parser.parse_line("G1 Z.2 F21000");
+    parser.parse_line("G1 X38.168 Y58.209 F30000");
+    parser.parse_line(";TYPE:Bottom surface");
+    parser.parse_line(";WIDTH:0.505937");
+    parser.parse_line("G1 X39.348 Y59.389 E.05478");
+    parser.parse_line(";LAYER_CHANGE");
+    parser.parse_line("G1 Z.4 F21000");
+    parser.parse_line(";TYPE:Top surface");
+    parser.parse_line(";WIDTH:0.400484");
+    parser.parse_line("G1 X38.168 Y58.209 E.05478");
+    auto widths = extrusion_widths(parser.finalize());
+
+    REQUIRE(widths.size() == 2);
+    CHECK(widths[0] == Approx(0.505937f));
+    CHECK(widths[1] == Approx(0.400484f));
+}
+
+TEST_CASE("GCodeParser - a move with no declared width takes its width from E",
+          "[gcode][parser][width]") {
+    GCodeParser parser;
+    parser.parse_line("; layer_height = 0.2");
+    parser.parse_line("M83");
+    parser.parse_line("G1 X38.168 Y58.209 Z.2 F30000");
+    parser.parse_line("G1 X39.348 Y59.389 E.05478");
+    auto widths = extrusion_widths(parser.finalize());
+
+    REQUIRE(widths.size() == 1);
+    CHECK(widths[0] == Approx(0.437f).margin(0.005f));
+}
+
+TEST_CASE("GCodeParser - reset() forgets the width the last file declared",
+          "[gcode][parser][width]") {
+    GCodeParser parser;
+    parser.parse_line("; layer_height = 0.2");
+    parser.parse_line("M83");
+    parser.parse_line("G1 X38.168 Y58.209 Z.2 F30000");
+    parser.parse_line(";WIDTH:0.9");
+    parser.parse_line("G1 X39.348 Y59.389 E.05478");
+    auto first = extrusion_widths(parser.finalize());
+    REQUIRE(first.size() == 1);
+    REQUIRE(first[0] == Approx(0.9f));
+
+    parser.reset();
+
+    parser.parse_line("; layer_height = 0.2");
+    parser.parse_line("M83");
+    parser.parse_line("G1 X38.168 Y58.209 Z.2 F30000");
+    parser.parse_line("G1 X39.348 Y59.389 E.05478");
+    auto second = extrusion_widths(parser.finalize());
+    REQUIRE(second.size() == 1);
+    CHECK(second[0] == Approx(0.437f).margin(0.005f));
+}
 
 TEST_CASE("GCodeParser - Extrusion width metadata parsing", "[gcode][parser][metadata][width]") {
     SECTION("Parse OrcaSlicer header width comments") {
@@ -2023,4 +2123,42 @@ TEST_CASE("GCodeParser - reset() forgets the wipe tower's interned index",
     REQUIRE(segs.size() >= 2);
     CHECK(file.get_object_name(segs.front().object_name_index) == "part1");
     CHECK(file.get_object_name(segs.back().object_name_index) == "__WIPE_TOWER__");
+}
+
+TEST_CASE("thumbnail header dimensions read like scanf's \"%dx%d\"", "[gcode][thumbnail]") {
+    const std::string png_base64 =
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAA"
+        "BJRU5ErkJggg==";
+    const auto thumb_for = [&](const std::string& header) {
+        return get_best_thumbnail_from_content(header + "\n; " + png_base64 +
+                                               "\n; thumbnail end\n");
+    };
+
+    CHECK(thumb_for("; thumbnail begin 48x32 100").width == 48);
+    CHECK(thumb_for("; thumbnail begin 48x32 100").height == 32);
+    // The byte count after the size is optional.
+    CHECK(thumb_for("; thumbnail begin 48x32").width == 48);
+    // A missing, malformed or wrongly separated size is no thumbnail.
+    CHECK(thumb_for("; thumbnail begin 48 100").png_data.empty());
+    CHECK(thumb_for("; thumbnail begin axb 100").png_data.empty());
+    CHECK(thumb_for("; thumbnail begin 48*32 100").png_data.empty());
+    CHECK(thumb_for("; thumbnail begin x32 100").png_data.empty());
+
+    // The "png begin" header separates the size with '*' and needs both
+    // sides positive.
+    const auto creality = [&](const std::string& dims) {
+        return get_best_thumbnail_from_content("; png begin " + dims + "\n; " + png_base64 +
+                                               "\n; png end\n");
+    };
+    CHECK(creality("48*32 100").width == 48);
+    CHECK(creality("48*32 100").height == 32);
+    CHECK(creality("48x32 100").png_data.empty());
+    CHECK(creality("0*32 100").png_data.empty());
+    CHECK(creality("48*-3 100").png_data.empty());
+}
+
+TEST_CASE("Cura filament length reads the leading number only", "[gcode][metadata]") {
+    CHECK(header_of(";Filament used: 2.5m\nG1 X1\n").filament_used_mm == Approx(2500.0));
+    CHECK(header_of(";Filament used: 2.5\nG1 X1\n").filament_used_mm == Approx(2500.0));
+    CHECK(header_of(";Filament used: m\nG1 X1\n").filament_used_mm == Approx(0.0));
 }

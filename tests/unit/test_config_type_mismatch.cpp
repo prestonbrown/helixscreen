@@ -55,9 +55,7 @@ class ConfigTypeFixture : public HelixTestFixture {
 
 } // namespace
 
-// ============================================================================
 // Wrongly typed values fall back to the default
-// ============================================================================
 
 TEST_CASE_METHOD(ConfigTypeFixture, "Config: string where a bool belongs reads as the default",
                  "[core][config][get][type_mismatch]") {
@@ -116,9 +114,7 @@ TEST_CASE_METHOD(ConfigTypeFixture, "Config: wrongly typed container reads as th
     REQUIRE(config.get<std::vector<std::string>>("/plugins/enabled", fallback) == fallback);
 }
 
-// ============================================================================
 // The fallback must not be over-broad
-// ============================================================================
 
 TEST_CASE_METHOD(ConfigTypeFixture, "Config: correctly typed values are returned unchanged",
                  "[core][config][get][type_mismatch]") {
@@ -153,9 +149,7 @@ TEST_CASE_METHOD(ConfigTypeFixture, "Config: missing and null keys still read as
     REQUIRE_FALSE(config.exists("/nothing"));
 }
 
-// ============================================================================
 // The user is told, and can repair the value
-// ============================================================================
 
 TEST_CASE_METHOD(ConfigTypeFixture, "Config: a rejected value is logged with pointer and type",
                  "[core][config][get][type_mismatch]") {
@@ -180,9 +174,7 @@ TEST_CASE_METHOD(ConfigTypeFixture, "Config: writing the right type over a wrong
     REQUIRE(config.get<bool>("/input/home_edit_mode_enabled", true) == false);
 }
 
-// ============================================================================
 // set() through a corrupted parent
-// ============================================================================
 
 TEST_CASE_METHOD(ConfigTypeFixture, "Config: set() through a scalar parent fails without throwing",
                  "[core][config][set][type_mismatch]") {
@@ -286,9 +278,7 @@ TEST_CASE_METHOD(ConfigTypeFixture, "Config: get_json() through a scalar hands b
     REQUIRE_FALSE(config.exists("/input/calibration"));
 }
 
-// ============================================================================
 // End-to-end: the crash path this defect actually took
-// ============================================================================
 
 namespace {
 

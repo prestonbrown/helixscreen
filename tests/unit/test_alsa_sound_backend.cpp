@@ -3,11 +3,13 @@
 
 #ifdef HELIX_HAS_ALSA
 
+#include "../test_helpers/render_source_probe.h"
 #include "alsa_sound_backend.h"
 
 #include <atomic>
 #include <chrono>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <thread>
 #include <vector>
@@ -90,7 +92,6 @@ TEST_CASE("ALSASoundBackend::float_to_s16 silence stays silent", "[sound][alsa]"
     }
 }
 
-// ============================================================================
 // suspend()/resume() — idle parking + the resume handoff.
 //
 // Regression (v0.99.114, 08f49c420): resume() was fire-and-forget, so the
@@ -102,7 +103,6 @@ TEST_CASE("ALSASoundBackend::float_to_s16 silence stays silent", "[sound][alsa]"
 // All tests use the ALSA "null" PCM plugin: a real in-process device with no
 // hardware dependency, so the threading paths run against genuine snd_pcm_*
 // calls deterministically.
-// ============================================================================
 
 namespace {
 
@@ -255,35 +255,60 @@ TEST_CASE("ALSASoundBackend::resume() handoff survives repeated suspend/resume c
 // The source captures a tracker its owner destroys as soon as
 // clear_render_source() returns (prestonbrown/helixscreen#2010).
 TEST_CASE("ALSASoundBackend::clear_render_source waits out a render call in flight",
-          "[sound][alsa]") {
+          "[sound][alsa][2161]") {
+    helix::test::RenderSourceProbe probe;
     ALSASoundBackend backend;
     REQUIRE(backend.initialize("null"));
+    backend.set_render_source(probe.source());
 
-    std::atomic<bool> in_call{false};
-    std::atomic<int> calls{0};
-    backend.set_render_source([&](float*, size_t, int) {
-        in_call = true;
-        ++calls;
-        std::this_thread::sleep_for(std::chrono::milliseconds(20));
-        in_call = false;
-    });
+    // A finished call behind it and one in flight: the clear has one whole
+    // call in front of it and a measured length to compare with.
+    REQUIRE(probe.wait_for_call_in_flight());
 
-    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(3);
-    while (!in_call.load() && std::chrono::steady_clock::now() < deadline) {
-        std::this_thread::yield();
-    }
-    REQUIRE(in_call.load());
-
+    // Waiting out the call in flight is bounded by that one call. A clear that
+    // had to take the source's mutex from the render loop, which takes it
+    // again the moment it lets go, waited for a whole pass each time it lost
+    // (prestonbrown/helixscreen#2161).
+    const auto clear_started = std::chrono::steady_clock::now();
     backend.clear_render_source();
-    CHECK_FALSE(in_call.load());
-    const int calls_at_clear = calls.load();
-    std::this_thread::sleep_for(std::chrono::milliseconds(50));
-    CHECK(calls.load() == calls_at_clear);
+    const auto clear_wait = std::chrono::steady_clock::now() - clear_started;
+    CHECK(helix::test::within_one_call(clear_wait, probe.last_call()));
+    CHECK(probe.captured_gone());
+
+    CHECK_FALSE(probe.in_call());
+    CHECK(probe.no_call_after(probe.calls()));
 
     backend.shutdown();
 }
 
-// ============================================================================
+// set_filter() runs on its caller's thread while the render thread applies
+// the filter to the tracker's output. A plain build cannot show that race;
+// this case is for ThreadSanitizer, which reports one on a filter nothing
+// orders.
+TEST_CASE("ALSASoundBackend::set_filter while a source renders leaves the render thread running",
+          "[sound][alsa][filter]") {
+    ALSASoundBackend backend;
+    REQUIRE(backend.initialize("null"));
+    backend.set_render_source([](float* buf, size_t frames, int) {
+        for (size_t i = 0; i < frames; ++i) {
+            buf[i] = 0.25f;
+        }
+    });
+
+    const auto until = std::chrono::steady_clock::now() + std::chrono::milliseconds(100);
+    while (std::chrono::steady_clock::now() < until) {
+        backend.set_filter("lowpass", 1000.0f);
+        backend.set_filter("highpass", 500.0f);
+        backend.set_filter("", 0.0f);
+    }
+
+    // A filter change never parked the render thread.
+    CHECK_FALSE(backend.is_parked());
+
+    backend.clear_render_source();
+    backend.shutdown();
+}
+
 // Short sounds vs the ALSA start threshold (prestonbrown/helixscreen#1337)
 //
 // start_threshold is set to (buffer_size - period_size), derived from the
@@ -293,7 +318,6 @@ TEST_CASE("ALSASoundBackend::clear_render_source waits out a render call in flig
 // a PREPARED stream is a no-op, and the prepare() on the next resume discards
 // the queue - the sound is silently swallowed. The park path must therefore
 // start such a stream before draining it.
-// ============================================================================
 
 TEST_CASE("ALSASoundBackend: queued-but-unstarted stream is started before drain",
           "[sound][alsa]") {

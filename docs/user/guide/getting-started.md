@@ -13,7 +13,7 @@ This page covers the first start: the setup wizard, finding your way around, and
 1. **Home**: the printer at a glance.
 2. **Controls**: motion, temperatures and fans.
 3. **Filament**: loading, unloading and filament system slots.
-4. **Settings**: the screen, the printer and HelixScreen.
+4. **Settings**: the screen, the printer and HelixScreen. A red dot on this icon means an update is ready (see [Updates](settings/updates.md)).
 5. **Advanced**: calibration and other tools.
 
 | Navigation bar icon | Panel | What you do there |
@@ -92,7 +92,8 @@ These are the steps in the order they appear. Each one is shown only when its co
 | **Printer Setup: Touch Calibration** | Your touchscreen needs calibrating (usually a resistive screen) and has not been calibrated yet. See the [Touch Calibration guide](touch-calibration.md). |
 | **Printer Setup: Language** | No language other than English has been chosen on this screen yet. |
 | **Appearance & Region** | The first printer only, right after Language. Sets the timezone, time format, date format, theme, dark mode, speed and flow units and temperature unit. Rows left alone follow your language and timezone, and you can change all of them later in Settings. |
-| **Printer Setup: Network** | Always on the first printer, except in the Android app. |
+| **Screen & Power** | The first printer only, right after Appearance & Region. Sets the brightness, the screensaver, when the screen dims and sleeps, and the interface size, described below. |
+| **Printer Setup: Network** | Always on the first printer, except in the Android and iPhone apps. |
 | **Printer Setup: Connection** | Always. |
 | **Printer Setup: Identity** | Your printer has no ready-made profile (see [Preset Setup](#preset-setup)). |
 | **Printer Setup: Heaters** | Your printer has no ready-made profile. |
@@ -100,12 +101,24 @@ These are the steps in the order they appear. Each one is shown only when its co
 | **Multi-Filament System Detected** | A filament system such as an AMS, CFS or Happy Hare unit is found, and your printer has no ready-made profile. |
 | **Printer Setup: LEDs** | LED lights are found, and your printer has no ready-made profile. |
 | **Printer Setup: Filament Sensor** | Two or more filament sensors are found, and your printer has no ready-made profile. With exactly one, HelixScreen uses it for runout on its own. |
-| **Printer Setup: Input Shaping** | An accelerometer is found, and your printer has no ready-made profile. |
-| **Preferences** | Always. A few on/off choices you can change later in Settings. |
+| **Preferences** | Always. A few choices you can change later in Settings. |
 | **Printer Setup: Review** | Your printer has no ready-made profile, or you are adding another printer. |
-| **Help Improve HelixScreen** | Your printer has a ready-made profile and this is your first printer. It takes the place of the Review step. |
+| **Updates & Data** | Your printer has a ready-made profile and this is your first printer. It takes the place of the Review step. |
+| **Calibrate your printer** | Always, last, once HelixScreen is connected to your printer. It lists the calibrations this printer needs and how long they take. **Calibrate now** finishes setup and starts a [guided calibration](calibration.md#guided-calibration); **Skip for now** just finishes, and you can calibrate later from **Advanced > Calibration**. |
 
 You can go back to an earlier step with **Back** at any time. When you finish, HelixScreen opens the Home panel, your main dashboard. See the [Home Panel guide](home-panel.md).
+
+### Screen & Power
+
+This step sets up the screen itself, with the same rows as **Settings > Display** (see [Display settings](settings/display.md)):
+
+- **Brightness**, which changes the screen as you drag. It appears only on screens whose brightness HelixScreen can change.
+- **Screensaver**, where the build includes screensavers.
+- **Screen Dim**, how long the screen waits before it dims. Once you pick a screensaver, this row becomes **Screensaver after**, because the same timer starts the screensaver instead.
+- **Display Sleep**, how long the screen waits before it turns off.
+- **UI Scale**, only on screens big or sharp enough for more than one size. It offers the sizes that still fit your screen, and a new size appears after HelixScreen restarts.
+
+Nothing here changes unless you pick it, so you can tap **Next** to keep the defaults.
 
 ### Network
 
@@ -122,7 +135,7 @@ A network that hides its name never appears in the list. Tap **Add Hidden Networ
 
 **Band badges.** A network row can carry a small `2.4G`, `5G` or `2.4/5G` badge, telling you which radio band the network uses. This matters when a dual-band router uses one name for both bands: the screen joins whichever band it connects on. Badges appear only when the scan found networks on more than one band. A screen whose WiFi only supports 2.4GHz shows `(2.4GHz)` next to the WiFi label in Network Settings.
 
-**After setup**, change WiFi in **Settings > Connection > Network Settings** (see [Connection Settings](settings/connection.md#network-settings)). There you can pick another network, add a hidden one, or turn WiFi off.
+**After setup**, change WiFi in **Settings > Connection > Network Settings** (see [Connection Settings](settings/connection.md#network-settings)). There you can pick another network, add a hidden one, or turn WiFi off. A network the screen has joined before connects without asking for its password again; press and hold it to type a new one.
 
 **Forgetting a network.** In Network Settings, the connected network has a trash icon next to its name. Tap it and confirm to remove the network and its password from this screen. You need the password again to reconnect. Do this before you give a screen away, or when the router's password changed and reconnecting keeps failing.
 
@@ -143,7 +156,7 @@ This step tells HelixScreen where your printer's Moonraker is.
 
 The fields:
 
-- **Discovered Printers**: while this step is open, HelixScreen looks for Moonraker on your home network (up to 254 neighboring addresses, on ports `7125` and `80`, plus any printer that announces itself) and lists what it finds. Tapping one fills in the address and port. A printer on a different network segment does not appear; type its address instead.
+- **Discovered Printers**: while this step is open, HelixScreen looks for Moonraker on your home network (up to 254 neighboring addresses, on ports `7125` and `80`, plus any printer that announces itself) and lists what it finds. Each row leads with the printer's host name (for example `voron`), then its address. Tapping one fills in the address and port, and refreshing the list keeps the printer you picked. A printer on a different network segment does not appear; type its address instead.
 - **Network Address**: your printer's hostname or IP address, for example `voron.local` or `192.168.1.100`.
 - **Port**: leave it as HelixScreen filled it in (`7125`), or empty. HelixScreen then tries `7125` first and `80` second, for printers whose Moonraker sits behind a web server, and switches the field to `80` when that is the one that answers. A different port you type is the only one tried.
 - **API key**: appears only when your printer's Moonraker asks for a login, or when a key is already saved.
@@ -162,19 +175,19 @@ If HelixScreen already recognized your printer, the step opens on it, inside its
 
 ### Preset Setup
 
-Some install packages bring a ready-made profile for their printer: the Creality K2 series, the FlashForge Adventurer 5M, the Snapmaker U1 and the Elegoo Centauri Carbon. On those, HelixScreen already knows the heaters, fans and other hardware, so the wizard is shorter: it skips the Identity, Heaters, Fans, filament system, LEDs, Filament Sensor and Input Shaping steps, and ends with **Help Improve HelixScreen** instead of the Review step.
+Some install packages bring a ready-made profile for their printer: the Creality K2 series, the FlashForge Adventurer 5M, the Snapmaker U1 and the Elegoo Centauri Carbon. On those, HelixScreen already knows the heaters, fans and other hardware, so the wizard is shorter: it skips the Identity, Heaters, Fans, filament system, LEDs and Filament Sensor steps, and shows **Updates & Data** instead of the Review step.
 
-![The Help Improve HelixScreen step, with its anonymous statistics switch](../../images/user/wizard-telemetry.png)
+![The Updates & Data step, with its Update Channel and Share Usage Data rows](../../images/user/wizard-telemetry.png)
 
-**Help Improve HelixScreen** asks whether to send anonymous usage statistics. No personal data is collected, and you can change your answer later in **Settings > System > Share Usage Data**. The [Telemetry guide](../TELEMETRY.md) lists what is and is not sent.
+**Updates & Data** asks whether to send anonymous usage statistics, with the **Share Usage Data** switch. No personal data is collected, the info button on that row shows what is sent, and you can change your answer later in **Settings > System > Share Usage Data**. The [Telemetry guide](../TELEMETRY.md) lists what is and is not sent. The same step offers the **Update Channel**: **Stable** for released versions, or **Beta** to get new versions sooner. You can change it later in **Settings > Updates** (see [Upgrading](../UPGRADING.md)). Where your printer's firmware manages HelixScreen updates, the channel row is not shown.
 
-On a printer without a profile you see the full set of hardware steps, ending with Review.
+On a printer without a profile you see the full set of hardware steps, ending with Review, which asks the same two questions above the summary.
 
 ### Preferences
 
-![The setup wizard's Preferences step, with its on/off choices](../../images/user/wizard-preferences.png)
+![The setup wizard's Preferences step, with its choices](../../images/user/wizard-preferences.png)
 
-This step offers a few on/off choices: opening the slot editor when you load a new spool, and turning the nozzle heater off after a load or unload. On your first printer it also offers text labels on Home widgets and letting the screen sleep during a print, plus **Sounds** where the screen can play sound. Two filament-system choices appear only when your filament system uses them. Every choice here is also in Settings, so nothing you pick is final.
+This step offers a few choices: opening the slot editor when you load a new spool, and turning the nozzle heater off after a load or unload. On your first printer it also offers text labels on Home widgets, letting the screen sleep during a print, and the **Print Completion Alert**, which decides whether a finished print gets a full-screen summary, a short message or nothing (see [Safety settings](settings/safety.md#print-completion-alert)). Where the screen can play sound it adds **Sounds**, and the **Volume** while sounds are on. Two filament-system choices appear only when your filament system uses them. Every choice here is also in Settings, so nothing you pick is final.
 
 ### Adding Another Printer
 

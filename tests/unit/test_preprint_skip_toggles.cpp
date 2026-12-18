@@ -25,9 +25,14 @@
 #include "gcode_ops_detector.h"
 #include "lvgl_test_fixture.h"
 #include "macro_param_cache.h"
+#include "mock/moonraker_client_mock_impl.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
 #include "preprint_skip_wrappers.h"
+#include "printer_composite_visibility_state.h"
+#include "printer_discovery.h"
+#include "printer_print_state.h"
+#include "printer_profile_state.h"
 #include "printer_state.h"
 #include "queued_job_start.h"
 
@@ -282,9 +287,7 @@ TEST_CASE_METHOD(SkipToggleFixture, "an empty mesh as Klipper reports it offers 
     CHECK_FALSE(offered("bed_mesh"));
 }
 
-// ============================================================================
 // HELIX_MOCK_SKIP_WRAPPERS
-// ============================================================================
 
 TEST_CASE("the mock with HELIX_MOCK_SKIP_WRAPPERS has the wrappers loaded",
           "[skip_wrappers][mock]") {
@@ -292,7 +295,7 @@ TEST_CASE("the mock with HELIX_MOCK_SKIP_WRAPPERS has the wrappers loaded",
     MoonrakerClientMock mock(MoonrakerClientMock::PrinterType::VORON_24);
 
     SECTION("its configfile reads back as the loaded file") {
-        CHECK(helix::skip_wrappers::active(mock.skip_wrapper_sections()) ==
+        CHECK(helix::skip_wrappers::active(mock.impl().skip_wrapper_sections()) ==
               std::vector<Op>{Op::BedMesh, Op::Qgl});
     }
     SECTION("its objects list carries the wrapper macros") {
@@ -307,26 +310,24 @@ TEST_CASE("the mock with HELIX_MOCK_SKIP_WRAPPERS has the wrappers loaded",
         mock.gcode_script("_HELIX_PREP\n"
                           "SET_GCODE_VARIABLE MACRO=_HELIX_PREP VARIABLE=run_qgl VALUE=0\n"
                           "SET_GCODE_VARIABLE MACRO=_HELIX_PREP VARIABLE=run_bed_mesh VALUE=1");
-        CHECK(mock.skip_wrapper_status()["gcode_macro _HELIX_PREP"]["run_qgl"] == 0);
-        CHECK(mock.skip_wrapper_status()["gcode_macro _HELIX_PREP"]["run_bed_mesh"] == 1);
-        CHECK_FALSE(mock.consume_skip(Op::BedMesh));
-        CHECK(mock.consume_skip(Op::Qgl));
-        CHECK_FALSE(mock.consume_skip(Op::Qgl));
-        CHECK(mock.skip_wrapper_status()["gcode_macro _HELIX_PREP"]["run_qgl"] == 1);
+        CHECK(mock.impl().skip_wrapper_status()["gcode_macro _HELIX_PREP"]["run_qgl"] == 0);
+        CHECK(mock.impl().skip_wrapper_status()["gcode_macro _HELIX_PREP"]["run_bed_mesh"] == 1);
+        CHECK_FALSE(mock.impl().consume_skip(Op::BedMesh));
+        CHECK(mock.impl().consume_skip(Op::Qgl));
+        CHECK_FALSE(mock.impl().consume_skip(Op::Qgl));
+        CHECK(mock.impl().skip_wrapper_status()["gcode_macro _HELIX_PREP"]["run_qgl"] == 1);
     }
 }
 
 TEST_CASE("the mock without the knob has no wrappers", "[skip_wrappers][mock]") {
     helix::ScopedEnv env("HELIX_MOCK_SKIP_WRAPPERS", nullptr);
     MoonrakerClientMock mock(MoonrakerClientMock::PrinterType::VORON_24);
-    CHECK(mock.skip_wrapper_sections().empty());
-    CHECK(mock.skip_wrapper_status().empty());
-    CHECK_FALSE(mock.consume_skip(Op::Qgl));
+    CHECK(mock.impl().skip_wrapper_sections().empty());
+    CHECK(mock.impl().skip_wrapper_status().empty());
+    CHECK_FALSE(mock.impl().consume_skip(Op::Qgl));
 }
 
-// ============================================================================
 // A queued job started from the home tile
-// ============================================================================
 
 namespace {
 

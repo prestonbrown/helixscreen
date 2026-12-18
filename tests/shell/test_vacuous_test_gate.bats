@@ -40,7 +40,7 @@ expr_elem() {  # $1 type, $2 original, $3 expanded
     echo "    </Expression>"
 }
 
-# ---------------------------------------------------------------- catch half
+# catch half
 
 @test "flags a test case that executed zero assertions" {
     report a.xml <<EOF
@@ -88,7 +88,7 @@ EOF
     [ "$status" -eq 0 ]
 }
 
-# ---------------------------------------------------------------- quiet half
+# quiet half
 
 @test "REQUIRE_NOTHROW is NOT a tautology even though it never expands" {
     report e.xml <<EOF
@@ -171,6 +171,37 @@ EOF
     run python3 "$GATE" "$WORK/k.xml" --list
     [ "$status" -eq 0 ]
     [[ "$output" == *"no-assertion"* ]]
+}
+
+@test "an expansion holding bytes that are not UTF-8 is still parsed" {
+    # An assertion over binary data expands to its bytes. Catch2 passes a
+    # vertical tab and an encoded UTF-16 surrogate (ED B4 AE) through raw.
+    printf '<?xml version="1.0" encoding="UTF-8"?>\n<Catch2TestRun name="t">\n' > "$WORK/m.xml"
+    printf '  <TestCase name="binary records" filename="tests/unit/t.cpp" line="3">\n' >> "$WORK/m.xml"
+    printf '    <Expression success="true" type="REQUIRE" filename="tests/unit/t.cpp" line="7">\n' >> "$WORK/m.xml"
+    printf '      <Original>a == b</Original><Expanded>"\x0b\xed\xb4\xae" == "\x0b\xed\xb4\xae"</Expanded>\n' >> "$WORK/m.xml"
+    printf '    </Expression>\n    <OverallResult success="true" skips="0"/>\n  </TestCase>\n' >> "$WORK/m.xml"
+    printf '  <TestCase name="asserts nothing" filename="tests/unit/t.cpp" line="9">\n' >> "$WORK/m.xml"
+    printf '    <OverallResult success="true" skips="0"/>\n  </TestCase>\n</Catch2TestRun>\n' >> "$WORK/m.xml"
+    run python3 "$GATE" "$WORK/m.xml" --list
+    [ "$status" -eq 0 ]
+    contains "asserts nothing" "$output"
+    lacks "binary records" "$output"
+}
+
+@test "an expansion holding U+FFFE or U+FFFF is still parsed" {
+    # Both are valid UTF-8 that Catch2 writes raw, and neither is an XML character.
+    printf '<?xml version="1.0" encoding="UTF-8"?>\n<Catch2TestRun name="t">\n' > "$WORK/n.xml"
+    printf '  <TestCase name="noncharacters" filename="tests/unit/t.cpp" line="3">\n' >> "$WORK/n.xml"
+    printf '    <Expression success="true" type="REQUIRE" filename="tests/unit/t.cpp" line="7">\n' >> "$WORK/n.xml"
+    printf '      <Original>a == b</Original><Expanded>"\xef\xbf\xbe\xef\xbf\xbf" == "\xef\xbf\xbf"</Expanded>\n' >> "$WORK/n.xml"
+    printf '    </Expression>\n    <OverallResult success="true" skips="0"/>\n  </TestCase>\n' >> "$WORK/n.xml"
+    printf '  <TestCase name="asserts nothing" filename="tests/unit/t.cpp" line="9">\n' >> "$WORK/n.xml"
+    printf '    <OverallResult success="true" skips="0"/>\n  </TestCase>\n</Catch2TestRun>\n' >> "$WORK/n.xml"
+    run python3 "$GATE" "$WORK/n.xml" --list
+    [ "$status" -eq 0 ]
+    contains "asserts nothing" "$output"
+    lacks "noncharacters" "$output"
 }
 
 @test "a truncated report is an error, not a clean bill of health" {

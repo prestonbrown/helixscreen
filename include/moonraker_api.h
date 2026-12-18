@@ -64,8 +64,7 @@
 #include "moonraker_timelapse_api.h"
 #include "moonraker_types.h"
 #include "print_history_data.h"
-#include "printer_discovery.h"
-#include "printer_state.h"
+#include "webcam_selection.h"
 
 #include <atomic>
 #include <functional>
@@ -75,6 +74,10 @@
 #include <optional>
 #include <thread>
 #include <vector>
+
+namespace helix {
+class PrinterState;
+} // namespace helix
 
 namespace helix {
 struct SensorInfo; // Forward declaration for get_sensors()
@@ -105,9 +108,7 @@ class MoonrakerAPI : public helix::IMoonrakerAPI {
     MoonrakerAPI(helix::IMoonrakerClient& client, helix::PrinterState& state);
     virtual ~MoonrakerAPI();
 
-    // ========================================================================
     // Temperature Control Operations
-    // ========================================================================
 
     /**
      * @brief Set target temperature for a heater
@@ -166,9 +167,7 @@ class MoonrakerAPI : public helix::IMoonrakerAPI {
                  SuccessCallback on_queued = nullptr, bool caller_surfaces_errors = true,
                  bool silent = false) override;
 
-    // ========================================================================
     // Power Device Control Operations
-    // ========================================================================
 
     // PowerDevice is defined in moonraker_types.h.
     // PowerDevicesCallback is inherited from IMoonrakerAPI.
@@ -194,9 +193,7 @@ class MoonrakerAPI : public helix::IMoonrakerAPI {
     void set_device_power(const std::string& device, const std::string& action,
                           SuccessCallback on_success, ErrorCallback on_error) override;
 
-    // ========================================================================
     // Sensor Operations
-    // ========================================================================
 
     // SensorsCallback is inherited from IMoonrakerAPI.
 
@@ -210,9 +207,7 @@ class MoonrakerAPI : public helix::IMoonrakerAPI {
      */
     void get_sensors(SensorsCallback on_success, ErrorCallback on_error = nullptr) override;
 
-    // ========================================================================
     // System Control Operations
-    // ========================================================================
 
     /**
      * @brief Execute custom G-code command
@@ -259,9 +254,7 @@ class MoonrakerAPI : public helix::IMoonrakerAPI {
     // is_safe_gcode_param() is a static utility declared on IMoonrakerAPI
     // (inherited here) so consumers can validate without the concrete type.
 
-    // ========================================================================
     // Object Exclusion Operations
-    // ========================================================================
 
     /**
      * @brief Exclude an object from the current print
@@ -347,9 +340,7 @@ class MoonrakerAPI : public helix::IMoonrakerAPI {
      */
     void machine_reboot(SuccessCallback on_success, ErrorCallback on_error) override;
 
-    // ========================================================================
     // Query Operations
-    // ========================================================================
 
     /**
      * @brief Query Klippy's state and state message (printer.info)
@@ -367,9 +358,7 @@ class MoonrakerAPI : public helix::IMoonrakerAPI {
      */
     void get_print_state(StringCallback on_result, ErrorCallback on_error) override;
 
-    // ========================================================================
     // Safety Limits Configuration
-    // ========================================================================
 
     /**
      * @brief Set safety limits explicitly (overrides auto-detection)
@@ -429,9 +418,7 @@ class MoonrakerAPI : public helix::IMoonrakerAPI {
      */
     void query_configfile(JsonCallback on_success, ErrorCallback on_error) override;
 
-    // ========================================================================
     // HTTP Base URL Configuration
-    // ========================================================================
 
     /**
      * @brief Set the HTTP base URL for file transfers and REST operations
@@ -452,21 +439,8 @@ class MoonrakerAPI : public helix::IMoonrakerAPI {
     }
 
     /**
-     * @brief Resolve a relative webcam URL against the web frontend base.
-     *
-     * Moonraker webcam URLs are often relative paths (e.g. "/webcam/?action=stream").
-     * The base URL is always of the form "http://HOST" or "http://HOST:PORT".
-     *
-     * Port handling depends on which port the HTTP base points at:
-     *   - Base port == 7125 (Moonraker's default API port): we're talking to
-     *     Moonraker directly. The webcam is NOT served on the API port — it lives
-     *     on the reverse proxy, conventionally nginx on :80. So we STRIP the port
-     *     and resolve against the bare host (port 80). This is the common, working
-     *     case (e.g. a printer on :7125 with an mjpegstreamer-adaptive webcam).
-     *   - Base port == anything else (user connected via a reverse-proxy port such
-     *     as :4408, e.g. a Creality K2): the frontend that serves the webcam is on
-     *     that same port. KEEP the port and resolve against host:port.
-     *   - Base has no port: resolve against the base as-is.
+     * @brief Resolve a relative webcam URL against this printer's web frontend base
+     *        (resolve_webcam_url_against()).
      *
      * @param url The URL to resolve (modified in place). Absolute URLs are unchanged.
      */
@@ -474,36 +448,7 @@ class MoonrakerAPI : public helix::IMoonrakerAPI {
         if (url.empty() || url[0] != '/')
             return;
         ensure_http_base_url();
-        const auto& base = get_http_base_url();
-        if (base.empty())
-            return;
-        auto scheme_end = base.find("://");
-        if (scheme_end == std::string::npos) {
-            url = base + url;
-            return;
-        }
-        auto port_pos = base.find(':', scheme_end + 3);
-        if (port_pos == std::string::npos) {
-            // No port in base — resolve as-is.
-            url = base + url;
-            return;
-        }
-        // Parse the port that follows the ':'.
-        int base_port = 0;
-        for (size_t i = port_pos + 1; i < base.size(); ++i) {
-            char c = base[i];
-            if (c < '0' || c > '9')
-                break;
-            base_port = base_port * 10 + (c - '0');
-        }
-        if (base_port == kMoonrakerDefaultPort) {
-            // Direct-to-Moonraker: webcam lives on the reverse proxy (port 80).
-            url = base.substr(0, port_pos) + url;
-        } else {
-            // Reverse-proxy port (e.g. :4408): the frontend serving the webcam is
-            // on this same port — keep it.
-            url = base + url;
-        }
+        helix::webcam::resolve_webcam_url_against(get_http_base_url(), url);
     }
 
     /**
@@ -516,9 +461,7 @@ class MoonrakerAPI : public helix::IMoonrakerAPI {
      */
     bool ensure_http_base_url() override;
 
-    // ========================================================================
     // Connection and Subscription Proxies
-    // ========================================================================
 
     /// Check if the client is currently connected to Moonraker
     bool is_connected() const override;
@@ -558,9 +501,7 @@ class MoonrakerAPI : public helix::IMoonrakerAPI {
                          std::function<void(const std::vector<GcodeStoreEntry>&)> on_success,
                          helix::SharedCallback<void(const MoonrakerError&)> on_error) override;
 
-    // ========================================================================
     // Database Operations
-    // ========================================================================
 
     /// Get a value from Moonraker's database
     void database_get_item(const std::string& namespace_name, const std::string& key,
@@ -583,9 +524,7 @@ class MoonrakerAPI : public helix::IMoonrakerAPI {
                               helix::SharedCallback<void()> on_success = nullptr,
                               ErrorCallback on_error = nullptr) override;
 
-    // ========================================================================
     // Internal Access
-    // ========================================================================
 
     /**
      * @brief Get reference to underlying client transport
@@ -600,29 +539,14 @@ class MoonrakerAPI : public helix::IMoonrakerAPI {
     }
 
     /**
-     * @brief Get const reference to discovered hardware
+     * @brief The connected printer's discovered hardware
      *
-     * Provides read-only access to the printer hardware discovery data,
-     * including heaters, fans, sensors, LEDs, and capability flags.
-     * This data is populated during printer discovery via MoonrakerClient.
+     * Heaters, fans, sensors, LEDs and capability flags. This is PrinterState's live
+     * discovery (PrinterState::get_discovery()), not a copy of it. Main thread only.
      *
      * @return Const reference to PrinterDiscovery
      */
-    [[nodiscard]] const helix::PrinterDiscovery& hardware() const override {
-        return hardware_;
-    }
-
-    /**
-     * @brief Get non-const reference to hardware for internal updates
-     *
-     * Used internally by discovery callbacks to populate hardware data.
-     * Application code should use the const accessor instead.
-     *
-     * @return Reference to PrinterDiscovery
-     */
-    helix::PrinterDiscovery& hardware() override {
-        return hardware_;
-    }
+    [[nodiscard]] const helix::PrinterDiscovery& hardware() const override;
 
     /**
      * @brief Get build volume version subject for change notifications
@@ -640,15 +564,13 @@ class MoonrakerAPI : public helix::IMoonrakerAPI {
     /**
      * @brief Notify that build_volume has changed
      *
-     * Call this after updating hardware().set_build_volume() to notify
-     * observers that they should refresh any cached build volume data.
+     * Call this once the build volume is known to notify observers that they
+     * should refresh any cached build volume data.
      * Increments the build_volume_version_ subject.
      */
     void notify_build_volume_changed() override;
 
-    // ========================================================================
     // Sub-API Accessors (Delegated)
-    // ========================================================================
 
     /**
      * @brief Get Advanced API for calibration, bed mesh, macros, etc.
@@ -810,9 +732,6 @@ class MoonrakerAPI : public helix::IMoonrakerAPI {
     std::string http_base_url_; ///< HTTP base URL for file transfers
     helix::IMoonrakerClient& client_;
     helix::PrinterState& state_;
-
-    /// Discovered printer hardware (heaters, fans, sensors, LEDs, capabilities)
-    helix::PrinterDiscovery hardware_;
 
     /// Subject for notifying when build_volume changes (version counter)
     helix::Subject build_volume_version_{};

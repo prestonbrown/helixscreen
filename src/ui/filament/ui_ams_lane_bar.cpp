@@ -23,12 +23,11 @@
 #include <cstdio>
 #include <cstring>
 #include <memory>
+#include <string>
 
 using namespace helix;
 
-// ============================================================================
 // Per-widget user data (managed via static registry for safe shutdown)
-// ============================================================================
 
 /**
  * @brief User data stored on each ams_lane_bar widget.
@@ -130,9 +129,7 @@ static void cleanup_all_lane_bar_data() {
     spdlog::debug("[AmsLaneBar] Pre-deinit cleanup: all lane bar data released");
 }
 
-// ============================================================================
 // Rendering
-// ============================================================================
 
 /**
  * @brief Border is layered from TWO independent decorations over the base
@@ -240,9 +237,7 @@ static void apply_lane_color(LaneBarData* d, int color_int) {
     lv_obj_set_style_bg_opa(d->bar_fill, LV_OPA_COVER, LV_PART_MAIN);
 }
 
-// ============================================================================
 // Widget Event Handler (for cleanup)
-// ============================================================================
 
 static void ams_lane_bar_event_cb(lv_event_t* e) {
     lv_event_code_t code = lv_event_get_code(e);
@@ -255,9 +250,7 @@ static void ams_lane_bar_event_cb(lv_event_t* e) {
     }
 }
 
-// ============================================================================
 // Observers
-// ============================================================================
 
 /**
  * @brief Setup observers for the widget's current slot_index.
@@ -398,9 +391,7 @@ static void setup_lane_bar_observers(LaneBarData* data) {
     spdlog::trace("[AmsLaneBar] Created observers for slot {}", data->slot_index);
 }
 
-// ============================================================================
 // XML Handlers
-// ============================================================================
 
 static void* ams_lane_bar_xml_create(lv_xml_parser_state_t* state, const char** attrs) {
     void* parent = lv_xml_state_get_parent(state);
@@ -495,9 +486,7 @@ static void ams_lane_bar_xml_apply(lv_xml_parser_state_t* state, const char** at
     }
 }
 
-// ============================================================================
 // Public API
-// ============================================================================
 
 namespace helix::ui {
 void ams_lane_bar_create_range(lv_obj_t* parent, int first_slot_index, int slot_count,
@@ -516,6 +505,24 @@ void ams_lane_bar_create_range(lv_obj_t* parent, int first_slot_index, int slot_
             spdlog::error("[AmsLaneBar] creation failed for slot {}", first_slot_index + s);
         }
     }
+}
+
+void ams_lane_bar_paint_unbound(lv_obj_t* bar, bool has_spool, uint32_t color_rgb, bool active) {
+    LaneBarData* d = get_lane_bar_data(bar);
+    if (!d || d->slot_index >= 0 || !d->bar_bg || !d->bar_fill)
+        return;
+    d->is_active = active;
+    if (has_spool) {
+        // Nothing weighs a node with no slot, so a spool on it draws full.
+        d->fill_pct = 100;
+        apply_lane_state(d, helix::ui::LaneState::Present);
+        apply_lane_color(d, static_cast<int>(color_rgb));
+        return;
+    }
+    // Present's outline over an empty body: room for a spool, none on it.
+    apply_lane_state(d, helix::ui::LaneState::Present);
+    lv_obj_set_hidden(d->bar_fill, true);
+    lv_obj_set_style_bg_opa(d->bar_bg, LV_OPA_TRANSP, LV_PART_MAIN);
 }
 
 int ams_lane_bar_slot_index(lv_obj_t* obj) {

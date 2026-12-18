@@ -105,7 +105,7 @@ class AmsSelectorMenu : public ContextMenu {
      */
     void dispatch_selector_action(SelectorAction action);
 
-    // === Event Handlers ===
+    // Event Handlers
     void handle_home();
     void handle_check_slots();
     void handle_servo_up();
@@ -116,11 +116,11 @@ class AmsSelectorMenu : public ContextMenu {
     void handle_gear_sync();
     void handle_recover();
 
-    // === Static Callback Registration ===
+    // Static Callback Registration
     static void register_callbacks();
     static bool callbacks_registered_;
 
-    // === Static Callbacks (instance lookup via ContextMenu::active()) ===
+    // Static Callbacks (instance lookup via ContextMenu::active())
     /// The menu on screen as an AmsSelectorMenu, or nullptr. Thin wrapper over
     /// ContextMenu::active_as() that also logs the unexpected empty case.
     static AmsSelectorMenu* get_active_instance();

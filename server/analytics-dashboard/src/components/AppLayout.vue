@@ -33,6 +33,7 @@
 </template>
 
 <script setup lang="ts">
+import { useReleasesStore } from '@/stores/releases'
 import { watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
@@ -43,19 +44,24 @@ import Breadcrumb from '@/components/Breadcrumb.vue'
 
 // The Health tab is served at '/'.
 const TABS = [
-  { path: '/', label: 'Health' },
+  { path: '/', label: 'Overview' },
+  { path: '/health', label: 'Health' },
   { path: '/releases', label: 'Releases' },
   { path: '/stability', label: 'Stability' },
   { path: '/performance', label: 'Performance' },
   { path: '/fleet', label: 'Fleet' },
   { path: '/usage', label: 'Usage' },
+  { path: '/friction', label: 'Friction' },
   { path: '/prints', label: 'Prints' },
-  { path: '/reports', label: 'Reports' }
+  { path: '/reports', label: 'Reports' },
+  { path: '/ops', label: 'Ops' }
 ]
 
 const route = useRoute()
 const auth = useAuthStore()
 const filters = useFiltersStore()
+// Every version list groups untagged builds by the release index; one read serves the session.
+void useReleasesStore().load()
 
 // The URL is the source of truth: route changes (links, back/forward) feed the
 // store, and store edits are written back with replace.

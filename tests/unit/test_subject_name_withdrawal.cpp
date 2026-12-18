@@ -17,11 +17,9 @@
 #include "ui_ams_device_operations_overlay.h"
 #include "ui_settings_appearance.h"
 #include "ui_settings_barcode_scanner.h"
-#include "ui_settings_display.h"
 #include "ui_settings_label_printer.h"
 #include "ui_settings_material_temps.h"
 #include "ui_spoolman_overlay.h"
-#include "ui_wizard_input_shaper.h"
 #include "ui_wizard_language_chooser.h"
 
 #include "../test_fixtures.h"
@@ -29,6 +27,7 @@
 #include "core/subject.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "printer_state.h"
+#include "printer_temperature_state.h"
 #include "subject_debug_registry.h"
 #include "subject_managed_panel.h"
 
@@ -43,7 +42,6 @@ namespace helix::ui {
 SpoolmanOverlay& get_spoolman_overlay();
 } // namespace helix::ui
 
-WizardInputShaperStep* get_wizard_input_shaper_step();
 WizardLanguageChooserStep* get_wizard_language_chooser_step();
 
 namespace {
@@ -106,9 +104,6 @@ TEST_CASE_METHOD(XMLTestFixture, "Converted overlays withdraw their subject name
     StaticPanelRegistry::instance().destroy_all();
 
     const OverlayCase cases[] = {
-        {"Display",
-         []() { helix::settings::get_display_settings_overlay().init_subjects(); },
-         {"brightness_value"}},
         {"Appearance",
          []() { helix::settings::get_appearance_settings_overlay().init_subjects(); },
          {"theme_apply_disabled"}},
@@ -132,20 +127,11 @@ TEST_CASE_METHOD(XMLTestFixture, "Converted overlays withdraw their subject name
              REQUIRE(step != nullptr);
              step->init_subjects();
          },
-         {"wizard_welcome_text"}},
-        {"WizardInputShaper",
-         []() {
-             WizardInputShaperStep* step = get_wizard_input_shaper_step();
-             REQUIRE(step != nullptr);
-             step->init_subjects();
-         },
-         {"wizard_input_shaper_status", "wizard_input_shaper_progress",
-          "wizard_input_shaper_started", "wizard_input_shaper_active",
-          "wizard_input_shaper_indeterminate"}},
+         {"wizard_welcome_text", "wizard_language_choice"}},
         {"AmsDeviceOperations",
          []() { helix::ui::get_ams_device_operations_overlay().init_subjects(); },
          {"ams_device_ops_system_info", "ams_device_ops_supports_bypass",
-          "ams_device_ops_fw_supports_bypass", "ams_device_ops_hw_bypass_sensor",
+          "ams_device_ops_bypass_override_offered", "ams_device_ops_hw_bypass_sensor",
           "ams_device_ops_supports_auto_heat", "ams_device_ops_has_backend",
           "ams_device_ops_bypass_is_virtual", "ams_device_ops_record_only_identity",
           "ams_device_ops_printer_retains_spool_info", "ams_device_ops_can_reset_endless_spool",
@@ -184,22 +170,26 @@ TEST_CASE_METHOD(XMLTestFixture, "A destroyed PrinterState withdraws the extrude
     // lv_xml_create(). The names differ from their members, so no macro derives
     // them - they are handed to the SubjectManager at the call site or not at all.
     static constexpr const char* kNames[] = {"extruder_temp", "extruder_target"};
+    const lv_subject_t* scoped_subjects[2] = {};
 
     {
         helix::PrinterState scoped;
         scoped.init_subjects(true);
+        scoped_subjects[0] = scoped.temperature_state().get_active_extruder_temp_subject();
+        scoped_subjects[1] = scoped.temperature_state().get_active_extruder_target_subject();
 
-        // The absence assertions below only mean anything if the names were
-        // there to withdraw, resolving to THIS state's storage.
-        REQUIRE(lv_xml_get_subject(nullptr, "extruder_temp") ==
-                scoped.temperature_state().get_active_extruder_temp_subject());
-        REQUIRE(lv_xml_get_subject(nullptr, "extruder_target") ==
-                scoped.temperature_state().get_active_extruder_target_subject());
+        // The assertions below only mean anything if the names were there to
+        // withdraw, resolving to THIS state's storage.
+        REQUIRE(lv_xml_get_subject(nullptr, kNames[0]) == scoped_subjects[0]);
+        REQUIRE(lv_xml_get_subject(nullptr, kNames[1]) == scoped_subjects[1]);
     }
 
-    for (const char* name : kNames) {
-        INFO(name);
-        CHECK(lv_xml_get_subject(nullptr, name) == nullptr);
+    // Gone, or handed back to an owner that is still alive (the fixture's own state).
+    for (size_t i = 0; i < 2; ++i) {
+        INFO(kNames[i]);
+        const lv_subject_t* resolved = lv_xml_get_subject(nullptr, kNames[i]);
+        CHECK(resolved != scoped_subjects[i]);
+        CHECK((resolved == nullptr || helix::subject_is_live(resolved)));
     }
 }
 
@@ -239,4 +229,54 @@ TEST_CASE_METHOD(XMLTestFixture,
 
     StaticPanelRegistry::instance().destroy_all();
     CHECK(lv_xml_get_subject(nullptr, "ams_device_ops_system_info") == nullptr);
+}
+
+TEST_CASE_METHOD(XMLTestFixture, "A withdrawn name goes back to the newest owner still holding it",
+                 "[subject-scope][2116]") {
+    constexpr const char* kName = "owner_stack_probe";
+    helix::Subject global_subject{};
+    helix::Subject local_subject{};
+    helix::Subject reset_subject{};
+    SubjectManager global;
+    UI_MANAGED_SUBJECT_INT(global_subject, 1, kName, global);
+
+    {
+        SubjectManager reset_owner;
+        UI_MANAGED_SUBJECT_INT(reset_subject, 2, kName, reset_owner);
+        reset_subject.reset();
+        {
+            SubjectManager local;
+            UI_MANAGED_SUBJECT_INT(local_subject, 3, kName, local);
+            REQUIRE(lv_xml_get_subject(nullptr, kName) == local_subject.get());
+        }
+        // The owner whose subject is reset would only refuse bindings: skipped.
+        CHECK(lv_xml_get_subject(nullptr, kName) == global_subject.get());
+    }
+    CHECK(lv_xml_get_subject(nullptr, kName) == global_subject.get());
+
+    // The older owner leaving first keeps the newer one's name, and the last
+    // owner out leaves nothing behind.
+    {
+        SubjectManager local;
+        UI_MANAGED_SUBJECT_INT(local_subject, 4, kName, local);
+        global.deinit_all();
+        CHECK(lv_xml_get_subject(nullptr, kName) == local_subject.get());
+    }
+    CHECK(lv_xml_get_subject(nullptr, kName) == nullptr);
+    // With three live owners, the newest leaving hands the name to the middle
+    // one, not the oldest.
+    {
+        helix::Subject oldest_subject{};
+        helix::Subject middle_subject{};
+        helix::Subject newest_subject{};
+        SubjectManager oldest;
+        SubjectManager middle;
+        UI_MANAGED_SUBJECT_INT(oldest_subject, 5, kName, oldest);
+        UI_MANAGED_SUBJECT_INT(middle_subject, 6, kName, middle);
+        {
+            SubjectManager newest;
+            UI_MANAGED_SUBJECT_INT(newest_subject, 7, kName, newest);
+        }
+        CHECK(lv_xml_get_subject(nullptr, kName) == middle_subject.get());
+    }
 }

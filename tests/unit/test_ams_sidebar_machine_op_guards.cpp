@@ -23,6 +23,7 @@
 
 #include "../test_fixtures.h"
 #include "../test_helpers/widget_in_tree.h"
+#include "ams_backend_ad5x_ifs.h"
 #include "ams_backend_mock.h"
 #include "ams_backend_snapmaker.h"
 #include "ams_state.h"
@@ -30,10 +31,14 @@
 #include "helix-xml/src/xml/lv_xml.h"
 #include "printer_discovery.h"
 #include "test_helpers/ams_sidebar_xml.h"
+#include "test_helpers/happy_hare_test_fixtures.h"
+#include "test_helpers/print_state_test_drivers.h"
+#include "test_helpers/toolchanger_test_helper.h"
 #include "tool_state.h"
 
 #include <lvgl.h>
 #include <memory>
+#include <string>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
@@ -393,11 +398,10 @@ void seed_tools(const std::vector<std::string>& extruders, int active) {
 
 } // namespace
 
-TEST_CASE("mounted_tool_text names the tool on the carriage", "[ams][sidebar][mounted]") {
-    using helix::ui::LaneNoun;
-    CHECK(helix::ui::mounted_tool_text(LaneNoun::Tool, 2)
-              .find(helix::ui::lane_label(LaneNoun::Tool, 2)) != std::string::npos);
-    CHECK(helix::ui::mounted_tool_text(LaneNoun::Tool, -1) == lv_tr("No tool mounted"));
+TEST_CASE("mounted_tool_text names the head on the carriage", "[ams][sidebar][mounted]") {
+    CHECK(helix::ui::mounted_tool_text(2).find(helix::ui::active_head_name_label_for_tool(2)) !=
+          std::string::npos);
+    CHECK(helix::ui::mounted_tool_text(-1) == lv_tr("No tool mounted"));
 }
 
 TEST_CASE_METHOD(SidebarDirectionGateFixture,
@@ -415,9 +419,7 @@ TEST_CASE_METHOD(SidebarDirectionGateFixture,
         process_lvgl(10);
         const int active = helix::ToolState::instance().active_tool_index();
         REQUIRE(active >= 0);
-        CHECK(std::string(lv_subject_get_string(text)) ==
-              helix::ui::mounted_tool_text(helix::AmsState::instance().get_backend()->tool_noun(),
-                                           active));
+        CHECK(std::string(lv_subject_get_string(text)) == helix::ui::mounted_tool_text(active));
         CHECK(std::string(lv_subject_get_string(text)) != lv_tr("No tool mounted"));
         CHECK_FALSE(lv_obj_is_hidden(button("mounted_line")));
     }
@@ -432,4 +434,80 @@ TEST_CASE_METHOD(SidebarDirectionGateFixture,
 TEST_CASE_METHOD(SidebarGuardFixture, "AMS sidebar grid holds actions only, no Settings",
                  "[ams][sidebar][mounted]") {
     CHECK(lv_obj_find_by_name(root_, "btn_settings") == nullptr);
+}
+
+TEST_CASE_METHOD(SidebarDirectionGateFixture,
+                 "AMS sidebar greys every action and says why while the unit is offline",
+                 "[ams][sidebar][ad5x_ifs][2240]") {
+    auto owned = std::make_unique<helix::test::GcodeCaptureBackend<helix::AmsBackendAd5xIfs>>();
+    auto* backend = owned.get();
+    const auto frame = [](bool available) {
+        return nlohmann::json{
+            {"zmod_ifs",
+             {{"available", available}, {"Chan", 1}, {"Ports", {true, true, false, false}}}}};
+    };
+    backend->feed(frame(true));
+    build(std::move(owned));
+    // The live panel's wiring (attach()): the link drops with no action or slot edge.
+    sidebar_->init_observers();
+    REQUIRE(gate_value("ams_sidebar_reset_disabled") == 0);
+
+    backend->feed(frame(false));
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    const std::string refusal = backend->link_refusal().user_msg;
+    REQUIRE_FALSE(refusal.empty());
+    CHECK(gate_value("ams_sidebar_load_disabled") == 1);
+    CHECK(gate_value("ams_sidebar_unload_disabled") == 1);
+    CHECK(gate_value("ams_sidebar_reset_disabled") == 1);
+    CHECK(gate_value("ams_sidebar_action_reason_shown") == 1);
+    CHECK(lv_subject_get_string(lv_xml_get_subject(nullptr, "ams_sidebar_action_reason")) ==
+          refusal);
+    CHECK(lv_obj_has_state(button("btn_unload"), LV_STATE_DISABLED));
+
+    backend->feed(frame(true));
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    CHECK(gate_value("ams_sidebar_reset_disabled") == 0);
+    CHECK(lv_subject_get_string(lv_xml_get_subject(nullptr, "ams_sidebar_action_reason")) !=
+          refusal);
+}
+
+TEST_CASE_METHOD(SidebarDirectionGateFixture,
+                 "Happy Hare switched off: Enable takes Check slots' cell and refuses under a job",
+                 "[ams][sidebar][print_guard][happy_hare]") {
+    // No API behind the backend, so its own refusal stays out of the way and only the
+    // sidebar's can stop the command.
+    auto owned = std::make_unique<AmsBackendHappyHareTestHelper>();
+    AmsBackendHappyHareTestHelper& hh = *owned;
+    hh.initialize_test_gates(4);
+    hh.set_running(true);
+    hh.test_parse_mmu_state({{"enabled", true}, {"is_homed", true}});
+    build(std::move(owned));
+    // The live panel's wiring (attach()): the switch-off and the print move no action or slot.
+    sidebar_->init_observers();
+    REQUIRE(gate_value("ams_sidebar_check_gates_shown") == 1);
+    REQUIRE(gate_value("ams_sidebar_enable_shown") == 0);
+
+    hh.test_parse_mmu_state({{"enabled", false}});
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    CHECK(gate_value("ams_sidebar_enable_shown") == 1);
+    CHECK(gate_value("ams_sidebar_check_gates_shown") == 0);
+    lv_obj_t* enable = button("btn_enable");
+    CHECK_FALSE(lv_obj_has_state(enable, LV_STATE_DISABLED));
+
+    for (auto job : {helix::PrintJobState::PRINTING, helix::PrintJobState::PAUSED}) {
+        CAPTURE(static_cast<int>(job));
+        helix::test::set_wire_state(state(), job);
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+        CHECK(lv_obj_has_state(enable, LV_STATE_DISABLED));
+        hh.clear_captured_gcodes();
+        lv_obj_send_event(enable, LV_EVENT_CLICKED, nullptr);
+        CHECK(hh.captured_gcodes.empty());
+    }
+
+    helix::test::set_wire_state(state(), helix::PrintJobState::STANDBY);
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    CHECK_FALSE(lv_obj_has_state(enable, LV_STATE_DISABLED));
+    hh.clear_captured_gcodes();
+    lv_obj_send_event(enable, LV_EVENT_CLICKED, nullptr);
+    CHECK(hh.captured_gcodes == std::vector<std::string>{"MMU ENABLE=1"});
 }

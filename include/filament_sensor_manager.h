@@ -112,9 +112,7 @@ class FilamentSensorManager : public sensors::SensorManager {
      */
     void set_master_enabled(bool enabled);
 
-    // ========================================================================
     // Bypass runout arming
-    // ========================================================================
 
     /**
      * @brief Arm RUNOUT-role sensors at the Klipper firmware level for a bypass print.
@@ -176,9 +174,7 @@ class FilamentSensorManager : public sensors::SensorManager {
      */
     [[nodiscard]] bool is_master_enabled() const;
 
-    // ========================================================================
     // State Queries
-    // ========================================================================
 
     /**
      * @brief Check if filament is detected for a given role
@@ -244,12 +240,48 @@ class FilamentSensorManager : public sensors::SensorManager {
     [[nodiscard]] bool has_real_runout() const;
 
     /**
+     * @brief Whether a runout sensor has reported filament since its discovery
+     *
+     * A reading, not a default: before the first status frame every sensor
+     * holds filament_detected=true, which says nothing about the spool.
+     */
+    [[nodiscard]] bool runout_sensor_reports_filament() const;
+
+    /**
+     * @brief Record that the idle runout dialog was raised for the active printer
+     *
+     * Covers every runout sensor reading empty now. They stay acknowledged
+     * across printer switches and soft restarts until each reads filament
+     * again, so dismissing the dialog once is not undone by coming back.
+     */
+    void acknowledge_idle_runout();
+
+    /// Whether every runout sensor reading empty now was acknowledged on the
+    /// active printer (false when none reads empty).
+    [[nodiscard]] bool idle_runout_acknowledged() const;
+
+    /**
      * @brief The lane of the runout has_real_runout() finds, or nullopt for none.
      *
      * -1 when the runout is real but its sensor maps to no lane (a plain
      * toolhead or extruder sensor).
      */
     [[nodiscard]] std::optional<int> real_runout_lane() const;
+
+    /**
+     * @brief Say that a dialog on screen explains the runout of @p lane, or
+     *        that none does (nullopt).
+     *
+     * @p lane is real_runout_lane()'s value, -1 included. While it is set, a
+     * removal toast for a sensor on exactly that lane (-1: a sensor that maps
+     * to no lane) and a firmware runout fault naming it are not shown: they
+     * would cover the dialog that already says what happened. Main thread.
+     */
+    void set_runout_explained(std::optional<int> lane);
+
+    /// Whether a dialog on screen explains a runout on @p lane (a sensor's
+    /// lane index, -1 for a sensor that maps to none).
+    [[nodiscard]] bool runout_explained(int lane) const;
 
     /**
      * @brief Find required tools whose mapped AMS lane is genuinely empty.
@@ -319,9 +351,7 @@ class FilamentSensorManager : public sensors::SensorManager {
     [[nodiscard]] std::optional<ClogMotionSensor>
     clog_motion_sensor(int active_lane, bool filament_hardware_absent) const;
 
-    // ========================================================================
     // State Updates
-    // ========================================================================
 
     /**
      * @brief Update sensor states from a Moonraker status frame
@@ -340,9 +370,7 @@ class FilamentSensorManager : public sensors::SensorManager {
      */
     void set_state_change_callback(StateChangeCallback callback);
 
-    // ========================================================================
     // LVGL Subjects
-    // ========================================================================
 
     /**
      * @brief Get subject for runout sensor detected state
@@ -384,6 +412,12 @@ class FilamentSensorManager : public sensors::SensorManager {
     /// master switch. The value itself means nothing.
     [[nodiscard]] lv_subject_t* get_motion_signature_subject();
 
+    /// Changes whenever the sensor readings real_runout_lane() weighs change: a
+    /// runout-monitoring sensor going empty or refilling, or starting or stopping
+    /// monitoring. The value itself means nothing. Unlike any_runout, it moves
+    /// when one lane empties while another already reads empty.
+    [[nodiscard]] lv_subject_t* get_runout_signature_subject();
+
     /// Ticks when a sensor's role or enabled flag, or the master switch, changes.
     /// A reading that moves because of configuration is not a physical event.
     [[nodiscard]] lv_subject_t* get_config_revision_subject();
@@ -405,6 +439,7 @@ class FilamentSensorManager : public sensors::SensorManager {
     bool parse_status(const nlohmann::json& status) override;
     void on_discovered(const PrinterDiscovery& hw) override;
     void on_entries_changed() override;
+    void on_printer_forgotten() override;
     void read_entry_extra(sensors::SensorEntry& entry, const nlohmann::json& saved) override;
     void write_entry_extra(const sensors::SensorEntry& entry, nlohmann::json& out) const override;
     void read_extra_settings(const nlohmann::json& saved) override;
@@ -425,6 +460,9 @@ class FilamentSensorManager : public sensors::SensorManager {
     /// "e<N>_filament" (motion or switch form) encodes slot N. Caller holds
     /// the mutex.
     [[nodiscard]] int lane_index_for_sensor(const sensors::SensorEntry& sensor) const;
+    /// A missing holder's lane: its saved "lane", else what its name says; -1 for none.
+    [[nodiscard]] int missing_holder_lane(const sensors::SensorEntry& holder,
+                                          const std::string& saved) const;
 
     /// The reading for @p klipper_name, or nullptr when none is kept. Caller
     /// holds the mutex.
@@ -479,6 +517,22 @@ class FilamentSensorManager : public sensors::SensorManager {
 
     /// Fingerprint of every input clog_motion_sensor() reads. Caller holds the mutex.
     [[nodiscard]] int motion_signature() const;
+
+    /// A sensor reporting no filament that real_runout_lane() weighs.
+    struct RunoutCandidate {
+        std::string sensor_name;
+        FilamentSensorRole role;
+        int lane;
+        bool stood_down;
+    };
+    /// Whether set_runout_explained() covers @p sensor's lane. Caller holds
+    /// the mutex.
+    [[nodiscard]] bool runout_explained_locked(const sensors::SensorEntry& sensor) const;
+    /// The runout-monitoring sensors reading empty. Caller holds the mutex.
+    [[nodiscard]] std::vector<RunoutCandidate> runout_candidates_locked() const;
+    /// Fingerprint of runout_candidates_locked() and the master switch. Caller
+    /// holds the mutex.
+    [[nodiscard]] int runout_signature() const;
     /// Fingerprint of every sensor's role and enabled flag and the master
     /// switch: config_revision ticks when it moves. Caller holds the mutex.
     [[nodiscard]] uint32_t config_signature() const;
@@ -519,6 +573,18 @@ class FilamentSensorManager : public sensors::SensorManager {
     /// refill and when the job lets go of the machine. Keyed by klipper_name.
     std::set<std::string> observed_runouts_;
 
+    /// set_runout_explained()'s lane; nullopt while no dialog explains one.
+    std::optional<int> runout_explained_lane_;
+
+    /// Runout sensors the idle dialog was raised for while they read empty,
+    /// by printer id. Outlives on_printer_forgotten(): a switch away and back
+    /// must not raise it again. A sensor leaves its set when it reads filament.
+    std::map<std::string, std::set<std::string>> idle_runout_acknowledged_;
+
+    /// Mutex held: the runout sensors reading empty now, by klipper_name.
+    [[nodiscard]] std::set<std::string> empty_runout_sensors_locked() const;
+
+    // State change callback
     StateChangeCallback state_change_callback_;
 
     // Tracks whether we've received the first status update from Moonraker.
@@ -537,6 +603,7 @@ class FilamentSensorManager : public sensors::SensorManager {
     helix::Subject entry_detected_{};
     helix::Subject any_runout_{};
     helix::Subject motion_signature_{};
+    helix::Subject runout_signature_{};
     helix::Subject master_enabled_subject_{};
     helix::Subject config_revision_{};
     /// config_signature() at the last refresh. Main thread only.

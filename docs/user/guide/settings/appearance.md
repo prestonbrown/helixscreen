@@ -29,6 +29,8 @@ To change your theme:
 3. If the theme has both a light and a dark version, the **Dark Mode** switch picks which one you see.
 4. Tap **Apply**. The new theme takes effect everywhere right away. No restart needed.
 
+HelixScreen saves the colors of your active theme to Moonraker after it connects and every time you change the theme, so other displays on your printer can follow them. A theme you are only previewing is not saved until you apply it.
+
 To back out, leave the explorer without tapping **Apply**. Your previous theme comes back, in the light or dark version it was in when you opened the explorer, even if you flipped the **Dark Mode** switch while looking around.
 
 ### Built-in Themes
@@ -38,6 +40,7 @@ Eighteen themes come with HelixScreen, listed alphabetically in the Theme Preset
 | Theme | Look | Modes |
 |-------|------|-------|
 | **Ayu** | Warm gold accent with coral errors on slate | Light + dark |
+| **Bamboo** | Lime green on near-black grays, after the Bambu Lab printer screen | Light + dark |
 | **Catppuccin** | Soft pastels on gentle lavender | Light + dark |
 | **ChatGPT** | Understated grays with green and red status colors | Light + dark |
 | **Cupertino** | Apple-style system colors on near-black | Light + dark |
@@ -51,6 +54,7 @@ Eighteen themes come with HelixScreen, listed alphabetically in the Theme Preset
 | **Midnight** | Near-black navy, dim and low-glare | Dark only |
 | **Nord** | Arctic blues and frost tones | Light + dark |
 | **One Dark** | The Atom editor look: blue and green on charcoal | Light + dark |
+| **Petrol** | Deep petrol teal with brass accents, tonal buttons | Light + dark |
 | **Rose Pine** | Muted rose, iris and pine on soft charcoal | Light + dark |
 | **Solarized** | The classic muted scheme on deep teal | Light + dark |
 | **Tokyo Night** | City-at-night blues with pastel highlights | Light + dark |
@@ -58,7 +62,7 @@ Eighteen themes come with HelixScreen, listed alphabetically in the Theme Preset
 
 ### Editing a Custom Theme
 
-Tap **Edit** in the theme explorer to open the theme editor. You can recolor a theme and change its corners, borders and shadows. Everything around the editor updates as you go, so you see the result straight away.
+Tap **Edit** in the theme explorer to open the theme editor. You can recolor a theme and change its corners, borders, shadows, buttons and the spacing of the home screen. Everything around the editor updates as you go, so you see the result straight away.
 
 ![The theme explorer's preset menu and Dark Mode switch](../../../images/user/settings-theme-actions.png)
 
@@ -67,15 +71,26 @@ Tap **Edit** in the theme explorer to open the theme editor. You can recolor a t
 
 The editor has two sections:
 
-- **Theme Colors**: 16 color swatches, each labeled with what it colors (background, text, primary, success, warning and so on). Tap a swatch, then pick a ready-made color or mix your own.
-- **Style Properties**: four sliders.
+- **Theme Colors**: 16 color bars, each labeled with what it colors (background, text, primary, success, warning and so on), beside a color picker (above it on the smallest screens). Tap a bar, then pick its color: **Grid** in the header shows a block of ready-made colors, **Sliders** shows Hue, Saturation and Brightness with a **Hex** button to type a code. The row of small chips under the picker holds the theme's own colors, so you can reuse one. The selected bar shows the color's name and hex code.
+- **Style Properties**: six sliders, two menus and a switch.
 
-| Slider | What it does |
+| Setting | What it does |
 |--------|--------------|
 | **Border Radius** | How rounded corners are, from square to fully round |
+| **Button Style** | How colored buttons look: Solid (filled with the color), Tonal (a raised gray fill with colored text), Tinted (a light wash of the color) or Outline (a colored border, no fill). A dialog's confirm button stays solid |
+| **Button Radius** | How rounded buttons are, separately from cards. It follows Border Radius until you move it |
+| **Progress Style** | How progress bars look: Gradient (one color deepening toward the leading edge), Flat (one solid color), Glow (a thin glowing line with a bright tip) or Glass (a see-through track with a lit fill). On a print or update bar, Gradient adds a moving sheen and Glow a breathing tip |
 | **Border Width** | How thick borders are |
 | **Border Opacity** | How visible borders are (0 is invisible, 255 is solid) |
 | **Shadow Intensity** | How strong drop shadows are (0 turns them off) |
+| **Widget Spacing** | The gap between home screen widgets: Standard, Roomy or Spacious |
+| **Separate Cards** | On, every home screen widget sits on its own card. Off, widgets that touch share one card |
+
+The Bamboo theme comes with Separate Cards on and Roomy spacing. Every other built-in theme uses Standard spacing with shared cards.
+
+Most built-in themes use Tonal or Tinted buttons. Gruvbox and Solarized keep Solid buttons, and Hazard uses Outline.
+
+Progress bars: Bamboo, ChatGPT, Gruvbox, Hazard, Material Design and Solarized use Flat. Dracula, Midnight, Tokyo Night and Yami use Glow, and Cupertino uses Glass. The rest use Gradient.
 
 ### Light and Dark Palettes
 
@@ -85,13 +100,13 @@ A theme can have a separate light and dark palette, and the editor changes one a
 
 ### Saving Your Changes
 
-Three buttons sit at the bottom of the editor:
+**Save** sits in the editor's header. **Reset** and **Save As New** are in the menu behind the more button (three dots) beside it:
 
 | Button | What it does |
 |--------|--------------|
-| **Reset** | For a built-in theme, puts the original colors back. For a theme you made, goes back to its last saved state |
-| **Save As New** | Saves your changes as a new theme and leaves the original alone |
 | **Save** | Saves over the current theme. Grayed out until you've changed something |
+| **Reset** (menu) | For a built-in theme, puts the original colors back. For a theme you made, goes back to its last saved state |
+| **Save As New** (menu) | Saves your changes as a new theme and leaves the original alone |
 
 **Save As New** asks for a name. It suggests "*theme name* Copy". Tap **Save** and the new theme is applied and added to the Theme Preset menu.
 
@@ -141,8 +156,7 @@ The rows under **PRINTER VISUALS** change how your printer and its data are draw
 
 1. Toolhead Style.
 2. G-code Preview.
-3. Z Movement.
-4. Bed Mesh Render.
+3. Bed Mesh Render.
 
 ### Toolhead Style
 
@@ -156,7 +170,9 @@ The toolhead picture on the Motion screen, the filament system screens and the Z
 | **AntHead** | AntHead |
 | **JabberWocky** | JabberWocky |
 | **Stealthburner**, **Mini Stealthburner**, **Dragonburner** | The Voron toolheads of those names |
-| **Creality K1**, **Creality K2**, **Bambu Lab**, **Ender 3**, **XOL**, **Snapmaker U1**, **FlashForge AD5**, **FlashForge Creator 5**, **Elegoo Centauri**, **Artillery M1**, **Qidi**, **Sovol SV08** | That printer's or toolhead's own head |
+| **EVA** | The EVA 2.4 printed toolhead with its standard front shroud and a BMG extruder |
+| **MedusaHC** | The MedusaHC hotend changer's printhead: a Dragon Burner cowl with the docked tool in front and the feeder on top |
+| **Creality K1**, **Creality K2**, **Bambu Lab**, **Ender 3**, **XOL**, **Snapmaker U1**, **FlashForge AD5**, **FlashForge Creator 5**, **Elegoo Centauri**, **Artillery M1**, **Qidi**, **Qidi X-3**, **Sovol SV08**, **Sovol Zero**, **Anycubic Kobra S1** | That printer's or toolhead's own head |
 
 Leave it on **Auto** unless HelixScreen shows the wrong toolhead, or you've fitted an aftermarket one. Printers with their own toolhead picture get it automatically on Auto. This choice is remembered separately for each printer you have set up. The `toolhead_style` numbers for `settings.json` are in [Configuration](../../CONFIGURATION.md#toolhead_style).
 

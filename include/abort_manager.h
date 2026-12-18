@@ -8,15 +8,20 @@
 #include "core/observer_guard.h"
 #include "core/subject.h"
 #include "core/timer_guard.h"
+#include "klippy_state.h"
 #include "lvgl/lvgl.h"
 #include "moonraker_job_api.h"
+#include "print_job_state.h"
 #include "printer_recovery_service.h"
-#include "printer_state.h"
 #include "subject_managed_panel.h"
 
 #include <atomic>
 #include <mutex>
 #include <string>
+
+namespace helix {
+class PrinterState;
+} // namespace helix
 
 namespace helix {
 class IMoonrakerAPI;
@@ -161,6 +166,17 @@ class AbortManager {
      */
     bool is_handling_shutdown() const;
 
+    /**
+     * @brief Whether this abort interrupted a running command
+     *
+     * True once the current abort has sent HEATER_INTERRUPT, while the abort
+     * runs and for kInterruptEchoWindowMs after the send: the firmware's
+     * "Command interrupted" answer can reach the console after the abort has
+     * completed. An abort that never sent it answers false, so an interrupt
+     * nobody here asked for is still reported as a fault.
+     */
+    bool interrupted_a_command() const;
+
     State get_state() const;
 
     HeaterInterruptSupport get_heater_interrupt_support() const;
@@ -213,14 +229,18 @@ class AbortManager {
      */
     lv_subject_t* get_progress_message_subject();
 
-    // ========================================================================
     // Timeout Constants (public for testing)
-    // ========================================================================
 
-    static constexpr uint32_t kHeaterInterruptTimeoutMs = 1000;                     ///< 1 second
-    static constexpr uint32_t kProbeTimeoutMs = 2000;                               ///< 2 seconds
+    static constexpr uint32_t kHeaterInterruptTimeoutMs = 1000; ///< 1 second
+    static constexpr uint32_t kProbeTimeoutMs = 2000;           ///< 2 seconds
+    /// How long after HEATER_INTERRUPT its "Command interrupted" answer still
+    /// belongs to the cancel that sent it.
+    static constexpr uint32_t kInterruptEchoWindowMs = 5000;
     static constexpr uint32_t kCancelTimeoutMs = MoonrakerJobAPI::kCancelTimeoutMs; ///< 5 minutes
-    static constexpr uint32_t kCancelNudgeMs = 15000;                               ///< 15 seconds
+    /// A cancel Klipper holds until the print start macro ends.
+    static constexpr uint32_t kCancelInPrintStartTimeoutMs =
+        MoonrakerJobAPI::kCancelInPrintStartTimeoutMs; ///< 15 minutes
+    static constexpr uint32_t kCancelNudgeMs = 15000;  ///< 15 seconds
     /// Wait window for klippy_state to reach READY after the recovery service
     /// returns. The recovery service can take 30s+ on K2 (klipper_mcu bounce),
     /// but that's handled async — this timer only covers the gap between
@@ -254,6 +274,8 @@ class AbortManager {
     std::atomic<HeaterInterruptSupport> heater_interrupt_support_{HeaterInterruptSupport::UNKNOWN};
     std::atomic<int> escalation_level_{0};
     std::atomic<int> commands_sent_{0};
+    /// steady_clock milliseconds when this abort sent HEATER_INTERRUPT; 0 = not sent.
+    std::atomic<int64_t> heater_interrupt_sent_ms_{0};
 
     // Result message from last abort (protected by mutex for thread safety)
     mutable std::mutex message_mutex_;
@@ -295,9 +317,7 @@ class AbortManager {
     // Invalidated by start_abort(), so replies from an earlier sequence are dropped
     helix::AsyncLifetimeGuard lifetime_;
 
-    // ========================================================================
     // State Machine Transitions
-    // ========================================================================
 
     /**
      * @brief Try HEATER_INTERRUPT command to probe for HEATER_INTERRUPT support
@@ -313,6 +333,9 @@ class AbortManager {
      * @brief Send cancel via Moonraker printer.print.cancel RPC
      */
     void send_cancel_print();
+
+    /// The print start macro is still running, so Klipper holds a cancel until it ends.
+    bool in_print_start() const;
 
     /**
      * @brief Escalate to M112 emergency stop
@@ -335,9 +358,7 @@ class AbortManager {
      */
     void complete_abort(const char* message);
 
-    // ========================================================================
     // Internal Callbacks
-    // ========================================================================
 
     void on_heater_interrupt_success();
     void on_heater_interrupt_error();
@@ -350,9 +371,7 @@ class AbortManager {
     void on_restart_sent(RecoveryOutcome outcome);
     void on_klippy_state_changed(KlippyState klippy_state);
 
-    // ========================================================================
     // Helper Methods
-    // ========================================================================
 
     /**
      * @brief Update state and notify observers

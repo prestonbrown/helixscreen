@@ -28,18 +28,25 @@ This doc is the map: which file owns what, how the gate decides, and how to add 
 | `include/board_fingerprint.h` | `BoardFacts`, `board_fingerprint()` and `current_board_facts()`: the board identity the level store keys on, shared with the glass gate (`include/glass_gate.h`) so both measure again on the same boards |
 | `include/screensaver.h`, `src/ui/screensaver/screensaver_manager.cpp` | `ScreensaverManager`: factories, holds, the gate, the too-heavy fallback and the last-resort black screen |
 | `include/screensaver_usage.h` | `SaverUsage`: seconds shown, starts, run endings and settled levels per saver, which the manager writes and telemetry reads (`screensaver_usage` in `docs/devel/TELEMETRY_ADMIN.md`). Always compiled |
-| `include/ui_screensaver.h`, `include/screensaver_starfield.h`, `include/screensaver_pipes.h`, `include/screensaver_bounce.h`, `include/screensaver_fireworks.h`, `include/screensaver_hyperspace.h`, `include/screensaver_flip_clock.h`, `include/screensaver_fireflies.h`, `include/screensaver_aqua.h`, `include/screensaver_highfly.h` | The savers |
+| `include/ui_screensaver.h`, `include/screensaver_starfield.h`, `include/screensaver_pipes.h`, `include/screensaver_bounce.h`, `include/screensaver_fireworks.h`, `include/screensaver_hyperspace.h`, `include/screensaver_flip_clock.h`, `include/screensaver_fireflies.h`, `include/screensaver_aqua.h`, `include/screensaver_highfly.h`, `include/screensaver_nixie_clock.h`, `include/screensaver_analog_clock.h`, `include/screensaver_eyes.h` | The savers |
 | `include/screensaver_pipes_sim.h` | 3D Pipes: the node grid and growth rules, one screen of pipes, the meshes, the z-buffered rasterizer and the dissolve. No LVGL |
 | `include/screensaver_maze_sim.h`, `include/screensaver_maze.h` | The 3D maze: maze generation and opening up, the wall-following walk, the raycaster and its fog (the sim, no LVGL), and picking wall art from the thumbnail cache (the saver) |
 | `include/screensaver_fireflies_sim.h` | Fireflies: the swarms, their modes and wind, and the additive drawing (`FirefliesSim`). No LVGL |
-| `include/screensaver_flip_clock_sim.h` | Flip clock: the cards a reading shows (`flip_face`, `FlipClockState`), the card layout, and the drawing (`FlipClockSim`). No LVGL |
+| `include/screensaver_flip_clock_sim.h` | Flip clock: the cards a reading shows (`flip_face`, `FlipClockState`), the card layout and its proportions (`CardGeometry`), and the drawing (`FlipClockSim`). No LVGL |
+| `include/screensaver_nixie_clock_sim.h` | Nixie clock: the tube proportions (`kNixieTubeGeometry`), the cached tube art (`NixieTubeArt`) and the drawing (`NixieClockSim`); `NixieClockState` is the flip clock's state. No LVGL |
+| `include/screensaver_analog_clock_sim.h`, `include/screensaver_analog_faces.h` | Analog clock: the faces (`AnalogStyle`), the hands' motion (`analog_hands`, `analog_spring`), the layout, the cached dial and the hands' boxes (`AnalogClockSim`), and what each face draws. No LVGL |
+| `include/screensaver_analog_paint.h` | Antialiased shapes from distance fields (`APainter`): discs, ellipses, rings, arcs, wedges, tapered bars, trails, glows and soft shadows over a FrameTarget, and `field()` for any shape given by its signed distance. No LVGL |
+| `include/screensaver_eyes_sim.h` (+ `src/ui/screensaver/screensaver_eyes_{sim,behavior,paint,geom}.cpp`, private `screensaver_eyes_internal.h`) | Eyes: the style table (`kEyesStyles`), the shapes (`eye_shape_distance`), where a pupil may sit (`eyes_pupil_offset`), and the gaze, blinks, expressions, swaps and drawing (`EyesSim`). No LVGL |
 | `include/screensaver_clock_reading.h` | What every clock saver reads: `ClockState` (the countdown, pause and done-hold machine), `ClockReading`, `clock_time`, `clock_drift_at`. No LVGL |
 | `include/screensaver_clock.h` | The app side of the clock savers: `saver_clock_now`, `clock_print_phase`, the print, date and AM/PM text, `clock_font_fitting`, and `SaverLabel`, a text line kept over a scene that repaints beneath it |
-| `include/screensaver_stroke_digits.h` | Digits as strokes along lines and arcs, rasterised at any size and stroke weight: the flip clock's bold cards, Aqua's ring digits and High Fly's thin numerals |
+| `include/screensaver_stroke_digits.h` | Digits as strokes along lines and arcs, rasterised at any size and stroke weight: the flip clock's bold cards, Aqua's ring digits and High Fly's numerals |
 | `include/screensaver_heightfield.h` | The voxel-space column renderer for a surface seen at a grazing angle (`HeightfieldRenderer`), and `upscale_frame`. No LVGL |
+| `include/screensaver_workers.h` | `SaverWorkers`: a saver's own worker threads, parked between frames, that run one job across column lanes and join before the frame reaches LVGL. No LVGL |
 | `include/screensaver_fast_math.h` | Table sine and e^-s, built at compile time into .rodata |
 | `include/screensaver_aqua_sim.h`, `include/screensaver_aqua.h` | Aqua Surface: the water (`AquaWater`), droplets (`AquaSplashes`), the ring clock and the scene (`AquaSim`) |
-| `include/screensaver_highfly_sim.h`, `include/screensaver_highfly.h` | High Fly: the cloud field, textures, the thin clock and the scene (`HighFlySim`) |
+| `include/screensaver_highfly_sim.h`, `include/screensaver_highfly.h` | High Fly: the cloud field, textures, the clock and the scene (`HighFlySim`) |
+| `include/screensaver_card_markers.h` | `CardClockMarkers`: the AM/PM text the flip and nixie clocks keep over their cards, shared by the savers and the home clock's faces |
+| `src/ui/panel_widgets/clock_face.h`, `src/ui/panel_widgets/clock_face_view.h`, `src/ui/panel_widgets/clock_face_picker.h` | The home clock's faces: which face fits a tile and how often it moves (`clock_face_shown`, `clock_face_tempo`), the canvas that hosts a clock sim in a tile (`ClockFaceView`), and the Face picker |
 | `scripts/screensaver-perf/` | Measuring a saver on a real board |
 
 ## The foundation
@@ -69,22 +76,25 @@ bouncing printer and bouncing logo (one class; `BouncingLogoScreensaver` swaps t
 33 ms, the same with flat floor and ceiling, and quarter resolution at 50 ms and at 66 ms; hyperspace per `kHyperspaceLevels`, which keeps 33 ms past level 0
 and then draws its tunnel and goo in 2x2 blocks, drops the goo, draws the tunnel in 4x4 blocks, and
 last drops the tunnel and flies 96 of its 160 stars; the flip clock per `kFlipClockLevels`: the folding
-flip at 33 ms, then an instant digit swap checked every 250 ms; fireflies per `kFirefliesLevels`:
+flip at 33 ms, then an instant digit swap checked every 250 ms; the nixie clock per `kNixieClockLevels`:
+the cross-fade and cathode cycling at 33 ms, then an instant swap checked every 250 ms; the analog clock per
+`kAnalogClockLevels`: each face's own motion with trails and glows at 16 and 33 ms, then every face ticking
+once a second with neither, checked every 250 ms; fireflies per `kFirefliesLevels`:
 33 ms past level 0, then tails one pixel wide with no glow halo, then 120 flies with 1.5 s tails
 at 50 ms, and last 48 flies with 0.75 s tails at 100 ms; Aqua Surface per `kAquaLevels`: the
 water at half resolution at 33 ms, then quarter resolution with fewer slices at 50 ms and
 100 ms (no new splashes at 100 ms), and last a still frame that redraws only the clock every
 250 ms; High Fly per `kHighflyLevels`: half resolution at 33 ms, the same without the
 translucent layers, quarter resolution with fewer slices and no towers at 50 ms and at 125 ms,
-and last a still frame that redraws only the clock. While a saver runs, `helix::RefreshPeriodHold` refreshes the display at
-the saver's current period (`follow`), so the display and the saver stay equal at every level. Device measurements assume the pacing that keeps 16 ms even: EGL vsync and a 1 ms
+and last a still frame that redraws only the clock; Eyes per `kEyesLevels`: 16, 33 and 66 ms, and last a still rung at 100 ms whose pupils rest and whose pair holds still between swaps, so only the clock, blinks, expressions and swaps repaint. While a saver runs, `helix::RefreshPeriodHold` refreshes the display at
+the saver's current period (`follow`), so the display and the saver stay equal at every level. The refresh gate (`SaverBase::set_waits_for_refresh`) is on for every saver on every board: a frame due before the display showed the last one waits, so on a slow board frames merge and the measured CPU drops with them. Device measurements assume the pacing that keeps 16 ms even: EGL vsync and a 1 ms
 main-loop floor, which every device run sets explicitly (`scripts/screensaver-perf/arm_measure.sh`).
 
 ## Waking
 
 The touch that wakes the display never presses anything, whether the display is asleep,
 dimmed or under a screensaver. On every embedded backend the sleep-aware read wrapper
-(`src/application/display_manager.cpp#sleep_aware_read_cb`) asks
+(`src/application/display_manager_sleep.cpp#sleep_aware_read_cb`) asks
 `DisplaySleepController::note_press()` whether a press is waking the display; when it is,
 `helix::WakeTouchLatch` (`include/wake_touch_latch.h`) reports every read of that touch as
 released, at the pointer's resting point, until the finger lifts. A lift within
@@ -101,6 +111,21 @@ touch), an evdev USB mouse beside the touchscreen on the DRM and fbdev backends,
 `ctl` pointer; the cancel resets it and makes it wait for release, so it cannot click, long-press or
 scroll, though the widget under it still sees PRESSED and PRESSING. Every wake counts as
 activity, so the swallowed touch does not leave the display to dim again on the next tick.
+
+## Fading into sleep and out on wake
+
+Sleep fades the screen to dark over 350 ms and wake fades it back over 450 ms (ease-out).
+`helix::select_sleep_fade` (`include/display_fade.h`) is the one place that picks the style:
+
+| Style | When | How |
+|---|---|---|
+| Backlight levels | `BacklightBackend::supports_smooth_fade()` and sleep turns the backlight off (sysfs with levels, the K-Touch PWM, the mock) | Steps the backlight every 20 ms; the panel blanks or the overlay appears only once it reaches 0 |
+| Overlay | No levels (or the backlight stays lit in sleep) and `DisplayBackend::full_redraw_is_cheap()` | Fades the opacity of a full-screen black overlay; wake paints the first frame under it |
+| Instant | Animations off, an `fbdev` (CPU-blitted) framebuffer with no backlight levels (the AD5M and CC1 class: their vendor backlights have none), Android host sleep | Switches straight between on and off |
+
+A touch during the fade out wakes at once and the fade reverses from its current level. The
+sleep callbacks (camera stream) fire only when the fade out finishes. A K-Touch fade-in step
+is far below the backlight ramp's surge threshold, so the board's own ramp never starts.
 
 ## The 3D maze
 
@@ -213,10 +238,27 @@ samples `CLOCK_PROCESS_CPUTIME_ID` (every thread, LVGL's draw thread included) a
   up to 10 s, and 0 under 3 s of samples.
 - A run ignores its first second, then closes a 5 s window after another for as long as it runs:
   `(cpu delta - baseline * wall) / wall` as a share of one core.
-- The budget is `saver_budget_share`, as a share of one core: 4 or more cores 100% (50% when
-  every core is an in-order efficiency design, `PlatformCapabilities::efficiency_cores_only`),
-  3 cores 75%, 2 cores 50%, 1 core 10%. While `SaverHost::is_printing` says a print holds the
-  machine: 25%, 18.5%, 12.5% and 5%.
+- The budget and the threads a saver draws with come from `saver_cpu_plan`. Idle on 4 or more
+  fast cores, not all of them efficiency cores, a saver that can split its frame
+  (`SaverBase::max_threads` above 1, so far only Aqua Surface) draws with `kSaverMaxThreads` (2)
+  threads and a budget of one core per thread, 200%. Fast cores (`saver_fast_cores`) are every
+  core on a board of one design and the big cores of a big.LITTLE board
+  (`PlatformCapabilities::fast_cpus`, the cores whose Arm part is not an in-order efficiency
+  design); a board that mixes designs it cannot rank has none, and the manager and the saver
+  read them from one place, `PlatformCapabilities::cached`. On a big.LITTLE board the saver's
+  worker threads (`SaverWorkers`) keep to the big cores, since the scheduler otherwise settles
+  two half-loaded threads on the little cores. The LVGL thread keeps its own cores, so a thread
+  it starts while the saver runs does not inherit a narrowed mask. A drop to one thread, as
+  when a print starts mid-run, ends the workers at once; a worker the system refuses to start
+  lowers `max_threads`, and the threads and budget with it. Everything else draws on the LVGL
+  thread alone with `saver_budget_share`, as a share of one core: 4 or more cores 100% (50% when every
+  core is an in-order efficiency design, `PlatformCapabilities::efficiency_cores_only`), 3 cores
+  75%, 2 cores 50%, 1 core 10%. While `SaverHost::is_printing` says a print holds the machine:
+  25%, 18.5%, 12.5% and 5%, on one thread. The manager sets the threads (`SaverBase::set_threads`)
+  before a saver starts and again at every sample, gated or not, so a print starting mid-run
+  takes the saver back to one thread from its next frame. A change of threads restarts the
+  window, so a window measured on two threads is never judged against one thread's budget.
+  A stored level keeps the threads it was earned with; a run with fewer starts a rung lower.
 - `decide_saver_level`: over budget the saver steps down one level at its next natural break;
   over budget at the bottom level the saver is too heavy for the board, and its fallback takes
   over at once. Within budget the level stays, and a window at or under `kStepUpComfort` (60%)
@@ -242,14 +284,26 @@ it the moment a running saver is marked. A static black `SaverOverlay` with no f
 the last resort, when every saver is too heavy. The stored `/display/screensaver_type` is never
 rewritten, so a config moved to a faster board runs the saver it names.
 
-The settings dropdown (`DisplaySettingsOverlay::init_screensaver_dropdown`) lists Off, the
-savers `ScreensaverManager::settings_dropdown()` keeps, then Random, so its index is not the type: the overlay keeps
-the stable name at each position and stores the picked one. A too-heavy stored choice is hidden
-and the dropdown selects the saver that runs in its place. On a board where every saver is too
-heavy, the stored one stays listed and selected, marked "(too slow)" in the list, so choosing
-Off is a real change; the closed field shows its plain label. The XML `options` still carry the
-full registry list as the translation source, and the row's `options_tag` puts that list back
-on a language change, so the overlay rebuilds its own list after it.
+The settings dropdown (`row_screensaver` in `ui_xml/display_screensaver_row.xml`) binds
+`settings_screensaver_options` and `settings_screensaver_index`, which
+`src/ui/settings/ui_settings_display.cpp#publish_screensaver_choices` publishes: Off, every saver
+this build has, then Random, translated, so the index is not the type, and
+`apply_screensaver_pick()` maps a picked index back to its type. `ScreensaverManager::settings_dropdown()`
+(`screensaver_dropdown` in the registry) classifies each saver once (`SaverFit`: runs, too slow,
+not built), and the dropdown always selects the stored choice. A saver marked too heavy stays
+listed as "(too slow)"; when it is the stored one, the closed field shows its plain label, the
+one part set in C++, while its fallback runs. A pick and a language change publish the list
+again; Web Setup offers the same row.
+
+A marked saver gets a second chance on request. Choosing it from the dropdown, or pressing Test
+while it is the stored choice, calls `ScreensaverManager::retry_too_heavy()`, which clears the
+mark and keeps its bottom level, so the gate measures it again from there. A re-pick of the row
+already selected sends no event, which is why Test is the retry for the stored saver; with Random
+stored, Test clears every saver's mark, since Random draws from all of them. When the gate marks
+a saver while idle, `DisplaySleepController::wake()` calls
+`ScreensaverManager::announce_too_heavy()`, which raises one warning naming the saver and what
+shows in its place now. A fallback marked before the wake leaves the notice naming the first
+saver; a retry before the wake cancels it.
 
 Random (`ScreensaverType::RANDOM`, stored as `"random"`) is a choice, not a saver: it has no
 `kScreensavers` row, and its value sits outside the row range so savers added later never
@@ -306,9 +360,14 @@ published as `settings_dim_row_kind`:
 
 | Dimmable backlight | Saver enabled | Row shown |
 |---|---|---|
-| yes | either | Screen Dim |
-| no | yes | Screensaver after |
+| either | yes | Screensaver after |
+| yes | no | Screen Dim |
 | no | no | none |
+
+With a saver enabled the timeout starts it (`decide_idle` prefers StartSaver over Dim), so
+the row is named for the saver even on a dimmable backlight. Turning a saver on while the
+timeout is Never sets it to `DisplaySettingsManager::kDefaultDimSec`, since a saver with no
+timeout never starts; a Never chosen while a saver is already on stays.
 
 Both rows edit the same setting. The rule that sleep may not come before the dim stage
 (`should_couple_sleep_to_dim()`) holds exactly when a row is shown, so the two cannot
@@ -319,9 +378,8 @@ disagree, and `set_screensaver_type()` republishes the row kind when the saver c
 1. Add the type to `ScreensaverType` and a row to `kScreensavers` with a stable name and depths.
    The name is what configs store, so it never changes once shipped.
    `kLegacyScreensaverTypeNames` stays as it is: a new saver has no legacy number.
-2. Add the label to `row_screensaver` in `ui_xml/settings_display_overlay.xml` (a test
-   compares it with the registry; the overlay builds the shown options from the registry, and
-   this list is their translation source), run `make translation-sync`, translate the new key in every
+2. Wrap the row's label in `TR_NOOP()` (the translation source for the dropdown), run
+   `make translation-sync`, translate the new key in every
    `translations/*.yml`, then `make translations` (and `make regen-text-fonts` for new CJK text).
 3. Derive from `SaverBase` in `include/screensaver_<name>.h` and `src/ui/screensaver/screensaver_<name>.cpp`;
    keep the scene in a pure simulation class when it writes pixels, so it is testable without a
@@ -383,9 +441,68 @@ wandering every 8 to 15 s: stop, loop, glow, hyperspeed, split, merge and a wind
 - **RGB565.** Light adds through `add_light` with a `kBayer4x4` threshold, so a faint tail end
   shows as a sparse pattern instead of rounding to nothing.
 
+## Eyes
+
+A pair of cartoon eyes on a dark background, about two thirds of the screen wide, after a sheet
+of stock cartoon eyes (drawn procedurally, nothing traced), with a small clock in a corner. The
+eyes are all `EyesSim`; `EyesScreensaver` is a `ClockSaver` that draws the clock there.
+
+- **Styles are data.** `kEyesStyles` has 24 rows: shape (`EyeShape`: oval, pill, almond, cup,
+  or a glyph, the closed smiling arc or the X, which has no pupil or lids), size and spacing, iris
+  color and size, pupil and its kind (`EyesPupil`: a disc, a heart, a turning spiral, each a signed distance in `eyes_pupil_distance` that stays within the pupil radius),
+  highlight, glossy or not, lashes, brows, the resting lid and brow pose (`EyesPose`), a gaze
+  bias (a side glance, a pill's pupil at one end, a cup looking up), a right-eye offset for a
+  skeptical raised brow, teary (a third highlight, a wobbling lower lid and a tear rolling down
+  the cheek now and then), the print mood it suits (`EyesMood`) and rare (the X). Lengths are in units of
+  the style's scale (`eyes_scale`), which fits the pair, brows and lashes included, into 66% of
+  the width and 62% of the height.
+- **One field per style.** Every shape is a signed distance (`eye_shape_distance`), symmetric left
+  to right, so one per-pixel field, in eighths of a px, serves both eyes; it is built at each swap
+  into a buffer `init()` sized for the largest style. Sclera, iris and pupil clipping, the lids and
+  the outline all read it through `APainter::field_in_runs()`, which visits only the runs of each
+  row the shape or its outline can cover; a pass clipped to the shape works out its own distance
+  only where the field says the pixel is inside.
+- **Gaze.** A queue of moves: a saccade (30 to 110 ms, eased out) to a point and a hold with a
+  microsaccade or two; a rest near the middle; a slow side-eye with a squint; a double-take with
+  surprise; a sweep around a circle; and, rarely, a cross-eyed beat. Both eyes look the same way.
+  A quarter of the plans are a beat (`EyesBeat`): a wink of one eye; an eye roll up and around
+  that ends with the lids half dropped; a doze, lids drooping, snapping open, drooping again and
+  closing in a full blink; a glare, brows snapping down with the pupils locked center; or a dart
+  left, right and back to center, a little wide-eyed.
+  `eyes_pupil_offset` keeps the pupil (most of the iris, or a glossy eye's highlights) and the
+  outline's inner edge inside the shape at any gaze.
+- **Blinks.** A blink group starts 2 to 6 s after the last (`kEyesBlinkMinMs`, `kEyesBlinkMaxMs`),
+  one in five a double blink. Both lids close in 150 ms on a crease 40% of the way from the middle to the bottom.
+- **Expressions.** Every 3 to 8 s the lids and brows ease into a squint, surprise, anger, worry,
+  sleepiness or a happy cheek for 1.5 to 3 s on top of the style's own pose.
+- **Swaps.** The first blink group 20 to 40 s after the last swap (`kEyesSwapMinMs`,
+  `kEyesSwapMaxMs`) holds shut for 140 ms and swaps in the middle: a different style, a new place
+  for the pair. `eyes_next_style` picks it: under a done print's HAPPY mood or a
+  paused or failed print's WORRIED one (`eyes_mood_for`), 60% of the picks come from that mood's
+  styles (heart, happy closed; worried, surprised, teary) and the rest from all of them.
+  The rare X is kept one pick in three, and the next blink group 2 to 2.6 s later swaps it out.
+- **Burn-in.** Between swaps the pair drifts at 2% of its scale a second, bouncing inside the range
+  that keeps it on screen and clear of the clock.
+- **Clock.** `eyes_clock_box` keeps 34% by 14% of the frame in one corner (`EyesCorner`) clear:
+  the pair's range stops short of that band, and at each swap the box moves to one of the other three corners. The saver draws the time (Time
+  Format setting) over the date, or over the print's ETA and time left while one runs, dim and
+  aligned to the corner's side. The sim repaints the old box when it moves, and `restore()` puts
+  the scene back under text that changes in place. The still rung redraws only the clock and
+  blinks.
+- **Cost.** The behavior runs in 10 ms steps and reads the random sequence only there, so a level
+  changes only what is drawn. A frame repaints the iris while the gaze moves or a spiral turns,
+  the rows a lid sweeps between its old line and its new one, a brow or a tear where it moved, and
+  nothing of a glyph's lids; a hold repaints nothing but a teary eye's wobbling lid. A drifting
+  pair moves its drawn pixels by the step and fills what it left with the background (on a
+  16 bpp frame only for steps of whole 4 px dither tiles, so in practice it repaints there); a
+  swap repaints both eyes. The lid lines are worked out once per column of the eye, not at every
+  pixel. The allocations, sized at `init()` for the largest style and the same at every rung, are
+  the field (one byte a pixel), its row runs and the lid columns: 74 KB at 800x480, 177 KB at
+  1280x720.
+
 ## Flip clock
 
-The clock savers (the flip clock, Aqua Surface and High Fly) are the ones that read app state.
+The clock savers (the flip clock, the nixie clock, the analog clock, Aqua Surface, High Fly and Eyes) are the ones that read app state.
 `SaverHost::print_status` hands them the print lifecycle, the remaining time the print status panel shows (`print_time_left`, smoothed
 by `PrintEtaEstimator`) and the displayed progress; `saver_clock_now()` adds the local time,
 the date and the Time Format setting. `ClockState` (shared with Aqua Surface and High Fly)
@@ -395,15 +512,16 @@ a print runs, a row of small cards under them (`kSubCardScale` of the main size)
 | Reading | Cards | Small cards |
 |---|---|---|
 | No print | HH:MM, AM/PM on the first hour card in 12-hour mode (blank before 10) | none |
-| Running, no estimate yet (PROGRESS) | the percent, `63%` | the time of day |
-| Counting down | H:MM:SS (as many hour cards as the hours need, up to `kClockMaxCountdownS`) | the finish time, then the percent |
+| Running, no estimate yet (PROGRESS) | the percent, `63%` | the time of day, with its AM/PM in 12-hour mode |
+| Counting down | H:MM:SS (as many hour cards as the hours need, up to `kClockMaxCountdownS`) | the finish time with its AM/PM in 12-hour mode, then the percent |
 | Paused | `PAUSE` | the time left as H:MM when there is an estimate, then the percent |
 | Done, failed, cancelled | `DONE`, `FAIL`, `STOP` | the percent the print reached |
 
 The words are English. In any other UI language (`SaverHost::spell_states`, false when
 `locale_current_language()` is not `en`) the main row is one card with the state's symbol
 instead: two bars paused, a check mark done, a cross failed, a solid square cancelled
-(`kGlyphPause`, `kGlyphCheck`, `kGlyphCross`, `kGlyphSquare`). The small row is the same in
+(`kGlyphPause`, `kGlyphCheck`, `kGlyphCross`, `kGlyphSquare`). Words and symbols come from
+`clock_state_word`, which High Fly and the fireflies spell from too. The small row is the same in
 every language.
 
 The cards draw in the state colour (`print_state_color`): white while running, amber paused,
@@ -419,11 +537,162 @@ gives larger cards (portrait), one group per row. `FlipClockSim` draws the digit
 strokes (lines and arcs, `build_stroke_digits` at a stroke of 0.2) into a coverage cache
 sized to the layout, so they scale to any screen and draw at both depths. Only the cards (small ones too) whose character changes flip, each with its own
 fold and dirty box, all at once when several change (09:59 to 10:00 flips four, 10:59 to
-11:00 three); nothing is written between changes. A new shape (the clock becoming a
+11:00 three); nothing is written between changes. A card more than one step from its new value runs
+forward through its drum, a station board's run: digits turn through 0 to 9 and wrap
+(`flip_drum_next`), each value between in a quick flip of at most `kFlipRunStepMs` and the
+last in a full `kFlipDurationMs`, the whole run within `kFlipRunMaxMs`; one step back (a
+countdown's tick) and letters flip straight to the value. A value that changes mid-run is run
+on to from where the drum stands. When the saver starts, every digit card spins up from blank
+(`FlipClockSim::spin_up`). A level that does not animate swaps at once. A new shape (the clock becoming a
 countdown, the hours gaining a digit) and the drift every `kClockDriftStepMs` repaint the
-layout whole. The AM/PM marker is `lv_draw_label` text on the canvas (`SaverLabel`), which is
-why its canvas uses `kLvDrawCanvasFormat`.
+layout whole. The AM/PM markers are `lv_draw_label` text on the canvas (`SaverLabel`), which is
+why its canvas uses `kLvDrawCanvasFormat`. The small row's marker (`FlipFace::sub_meridiem`)
+takes a slot of its own after the time (`CardGeometry::sub_marker`,
+`FlipLayout::sub_meridiem_box`) and is part of the layout, so AM turning to PM repaints it.
 
+## Nixie clock
+
+The nixie clock shows exactly what the flip clock shows: `NixieClockState` is `FlipClockState`,
+so `flip_face` decides every card, the small row included, and each card is a tube. The layout
+is the flip clock's too: `layout_flip_cards` takes a `CardGeometry`, and `kNixieTubeGeometry`
+gives a tube its proportions (thin wire numerals, a glass dome above them, a socket below).
+Letters and symbols glow as stroke glyphs like the digits. The neon is orange while the clock
+or a running print shows, and `print_state_color` otherwise. The AM/PM marker is a `SaverLabel`
+on the first tube's socket (`NixieClockSim::meridiem_box`), below the reach of any glow, so a
+fade never redraws it; the small row's marker sits in its slot after the time, as on the flip
+clock.
+
+- **Cached art.** `NixieTubeArt` is built once per tube size: the unlit tube in `Rgb` (a
+  straight glass cylinder whose shoulders slope in to a narrow flat crown with the sealed exhaust tip, its
+  highlights; inside, the top and bottom mica discs, the posts, the support rods, the terminal
+  pins, a honeycomb anode mesh wrapped round the stack, the ten unlit numerals stacked as dark
+  wire, and the leads; the socket) and a byte glow map per character over the numeral's box
+  widened by the halo. The digits' maps are built with the art; letters on first use. A frame
+  composes the base and one or two glow maps through a 256-entry ramp of the ink, additively,
+  over the numeral's box only.
+- **Colon tubes.** The gap between groups holds a narrow IN-3 style tube (`NixieColonArt`): two
+  lit bulbs, its own tip, a socket level with the digit tubes'. It never changes, so it is
+  composed only when the layout is drawn.
+- **Fade.** A changed character takes `kNixieFadeMs` (250 ms): the new numeral reaches full
+  brightness by `kNixieWarmShare` of it, and the old one's afterglow dies across the whole of it
+  (`nixie_fade_amounts`). Only that tube's glow box is written and dirtied; the 33 ms rung shows
+  seven frames between. Between changes nothing is written.
+- **Cathode cycling.** Every `kNixieCycleEveryMs` (10 minutes) of the time of day the main
+  tubes flash through all ten numerals, `kNixieCycleStepMs` each, then fade back. Never on the
+  instant rung, and never while a print shows.
+- **Memory.** About 418 KB at 800x480 for the four tubes and colon of the time of day (271 KB for
+  a countdown's smaller tubes with the small row), about 150 KB at 480x272. The firmware builds
+  no savers, so the K-Touch carries none of it.
+- **No flicker.** A flickering tube would redraw every frame.
+
+## Analog clock
+
+One saver, five faces, picked by the Clock Face setting (`/display/screensaver_clock_face`: 0 to 4
+in `AnalogStyle` order, 5 Shuffle, a different face each run). The Random saver shuffles the face
+too (`analog_style_for_run`). The Clock Face row in Settings > Display shows only while Analog Clock
+is the chosen saver.
+
+| Face | Motion | A running print |
+|---|---|---|
+| Chronograph (default) | Smooth sweep | The bezel fills; subdials show progress, time left and the finish time. Paused, the seconds hand stops where it stands |
+| Station Clock | Sprung: each step overshoots and settles (`analog_spring`, `kAnalogSpringMs`); the minute hand holds all minute and springs over at :00 | An arc on the rim from the hour hand to a dot at the finish time |
+| Neon | Sweep with a magenta afterglow behind the seconds hand | A ring outside the dial, and the time left in words |
+| Bauhaus | Ticks once a second | A wedge from the hour hand to the finish time, and a side column (under the clock on a portrait screen) with the date, the state and a progress bar |
+| Orrery | Planets on orbits, each trailing a short comet tail | A dotted outer orbit fills |
+
+With no print the chronograph's subdials show a 24-hour hand and the weekday. A paused or ended
+print takes `print_state_color` wherever the face shows the print.
+
+- **The dial is cached.** `AnalogClockSim` draws everything but the hands (dial, print display,
+  subdial hands) into its own frame-sized buffer, and only when what that shows changes
+  (`DialKey`: the minute, the print's state, progress and countdown minute, the date). A burn-in
+  drift step waits for the next such redraw, so a redraw paints the whole frame about once a
+  minute. Time left is shown in whole minutes rounded up (`analog_countdown_minutes`), so its
+  words change only with the dial. Every other frame restores the dial under the
+  boxes the moving hands left and draws all the hands clipped to those boxes, so a still minute
+  hand costs nothing and a ticking face writes nothing between ticks.
+- **Text goes into the dial.** The sim places each text (`AnalogText`, a role and a box); the
+  saver words it in the user's language and draws it into the dial through a hidden LVGL canvas
+  over the sim's buffer (`AnalogClockScreensaver::write_texts`), so the hands pass over the text
+  and a subdial's own hand passes under its number.
+- **Shapes.** Every shape is a signed distance evaluated per pixel over its box (`APainter`), with
+  one coverage rule (`edge_cover`): a crisp edge, a glow (the shape grown and softened at low
+  alpha) and a drop shadow (offset and softened) are the same call. The afterglow and comet tails
+  are a ring band whose alpha falls with the angle behind the head (`APainter::trail`), drawn
+  analytically, so there is no history buffer.
+- **Smallest screens.** At a short side of 390 px or less the chronograph leaves out its subdial
+  captions and keeps the numbers.
+- **Memory.** One frame-sized dial buffer: 1.5 MB at 800x480 on a 32 bpp build, 750 KB at 16 bpp.
+
+## The home clock's faces
+
+The home clock widget (`src/ui/panel_widgets/clock_widget.cpp`) shows the time as text or as one
+of the clock savers' faces: the five analog faces, the flip clock and the nixie clock. Each
+instance (`clock`, `clock:N`) keeps its own choice at its config's `"face"`, picked from the
+gear in home edit mode (`ClockFacePicker`, a still preview of each face). The faces are the
+savers' own sims on a canvas the size of the tile (`ClockFaceView`), never a saver object, so a
+face is drawn by one copy of its code. The tile asks the sims for what a saver does not want:
+
+- **Held still.** `AnalogClockOptions::drift`, `FlipClockSim::set_drift` and
+  `NixieClockSim::set_drift` are off; the face never moves against burn-in.
+- **A plain clock.** No print reaches the face: its input's print is always none.
+- **On the card.** No square: the sims paint round the dial or cards in the home card's
+  `card_bg` color (`AnalogClockOptions::backdrop`, `FlipClockSim::set_backdrop`,
+  `NixieClockSim::set_backdrop`, which also builds the tube art over it), in dark and light
+  themes alike. The faces keep their own inks: the chronograph, station clock and Bauhaus have a
+  dial disc of their own, the flip cards and nixie glass are dark, and Neon and Orrery, whose
+  light inks assume a dark sky, sit on a disc of their own background color. On a canvas with
+  alpha (32 bpp) the surround is then made transparent (`ClockFaceView::clear_surround`): the
+  sims paint it in a key, the card's color with its lowest blue bit flipped, so antialiased
+  edges blend toward the card with no dark fringe, and every key pixel's alpha goes to 0, so the
+  card shows through, Glass's gradient included. A 16 bpp build has no alpha and keeps the
+  opaque `card_bg` surround. The savers paint as before. A theme change rebuilds the face on the
+  next activation.
+- **No Bauhaus column** (`AnalogClockOptions::side_column`): the dial is centered like the others.
+- **No text that cannot fit.** A dial text or AM/PM marker the smallest font overflows is left
+  out (`analog_write_dial_texts(..., drop_unfit)`, `CardClockMarkers::set_drop_unfit`), and a
+  box shorter than the smallest font is not drawn at all, frame included
+  (`AnalogClockOptions::min_text_px`: the chronograph's date window, and each subdial text).
+- **A plain chronograph on a small tile.** Under a 110 px dial (`kClockMinChronoSubdialPx`,
+  `AnalogClockOptions::min_subdial_dial_px`) a tile's chronograph draws no subdials. The
+  picker's previews keep them at any size (`ClockFaceHost::PREVIEW`), to tell the face apart.
+
+**Size.** Each face has a minimum in pixels of the tile's content box (`clock_face_min_px`): a
+dial diameter of 72 px, a flip card 18 px wide or a nixie tube 16 px wide with HH:MM in one row
+(`flip_row_card_px`). Below it the tile shows Text, so a one-cell tile shows a dial at 800x480 and
+Text at 480x320. The Face picker computes the same fit for the tile's current size
+(`ClockWidget::face_on_tile`) and notes each face that would show Text; those rows stay pickable. A dial's canvas is square, centered in
+the tile; cards and tubes take the whole box.
+
+**Seconds.** A face reuses what its saver measured on this board and app version
+(`ScreensaverManager::standing_here`), through `clock_face_tempo`:
+
+| The saver here | The face |
+|---|---|
+| Too heavy | Its bottom rung: no seconds hand, cards swap without animating; it repaints once a minute |
+| Settled at a rung | That rung, never faster than 33 ms (`kClockTileFastestLevel`): the seconds hand moves as the rung moves it; cards flip or fade where the rung animates |
+| Never measured | The bottom rung: a seconds hand ticking once a second on 2 or more cores, none on 1; cards swap |
+
+Without seconds the analog sim holds the minute hand for the whole minute
+(`AnalogClockOptions::seconds`), so nothing changes between minutes. The tile's timer runs at
+the rung's period while something moves (a seconds hand, a flip, a fade) and otherwise sleeps
+to the next whole minute (`clock_ms_to_next_minute`).
+
+**Visibility.** A face paints nothing unless it is on screen: `on_deactivate()` (another panel,
+an overlay, or a screensaver, which suspends the active panel before it starts) and display
+sleep (`DisplaySleepListener`, the signal the camera tile stops on) pause its timer, so a tile
+never adds to a saver's measured CPU. Paused, it keeps its canvas; back on screen at the same
+size, face and card color it repaints to the time and runs on with no rebuild.
+
+**Memory and lifetime.** `detach()` and a fall back to Text free the canvas and the sim's caches
+and stop the timer, and a recycled widget puts its face back from `attach()`. A low-RAM board
+caps each face's canvas (`clock_face_area_budget_px`, by `PlatformCapabilities` tier): EMBEDDED
+128x128 px, BASIC 192x192 px, STANDARD no cap; a capped canvas below the face's minimum shows
+Text. The picker's previews are freed on every path that hides it (`ContextMenu::on_hide`), and
+by an `LV_EVENT_DELETE` handler when a screen swap deletes the menu without hiding it. A dial
+holds two square buffers (the canvas and the sim's dial): about 365 KB for a 216 px dial on a
+32 bpp build, 75 KB at 98 px. Flip and nixie hold the canvas and their glyph or tube art: 39 to
+223 KB from a one-cell to a 2x2 tile at 800x480.
 
 ## Long runs
 
@@ -438,8 +707,9 @@ turn and the wrinkle scroll to one table turn. Tests start both sims thirty days
 the time of day, PROGRESS for a running print before it has an estimate, or a countdown
 anchored to the print's remaining time (jitter under `kClockCountdownResyncS` ignored), frozen
 while paused, and DONE, FAILED or CANCELLED for as long as the input reports the end. The flip clock replaces the time with the countdown; Aqua
-Surface and High Fly keep the time as the main readout and show the print as secondary text
-from `clock_print_text`: "ETA 9:41 PM" and "1h 12m left". With no print they show
+Surface keeps the time as the main readout and High Fly the countdown, both showing the print
+as secondary text from `clock_print_text`: "ETA 9:41 PM" and "1h 12m left". High Fly spells an
+ended print as DONE, FAIL or STOP in its numerals (§ "High Fly"). With no print they show
 `clock_date_text`, the long date and weekday from `locale_formats`
 (`format_localized_long_date`, `format_localized_weekday`). All three drift by
 `clock_drift_at` every `kClockDriftStepMs` against burn-in.
@@ -473,8 +743,24 @@ screen), the end of a print does not wake the display: `plan_completion_alert`
 which waits behind the saver. Sounds and the heater shutdown on an error are unchanged. With no
 saver running, completion behaves as it always did.
 
+A print starting is the other way round: a job taking the machine (the lifecycle stepping from
+a state without a job into PREPARING, PRINTING or PAUSED) wakes a sleeping, dimmed or
+screensaver display once, whatever sleep-while-printing says. `DisplaySleepController::tick()`
+compares the lifecycle with the one its previous tick read and passes the edge to
+`decide_idle()` as `IdleInputs::print_started`. The lifecycle keeps its value through a
+dropped connection, so a reconnect into a print the screen already knew of is no edge; a job
+the controller first hears of mid-print (its starting value is Idle) counts as a start.
+
+A pause that waits on the user wakes the display when its dialog appears: the runout guidance
+(`src/ui/filament/ui_filament_runout_handler.cpp#show_runout_guidance_modal`), a detection's
+pause and the bed check (`src/ui/modals/ui_spaghetti_detection_modal.cpp`) each call
+`DisplayManager::wake_display()` before showing it (the runout handler through the wake its
+owner, `PrintStatusPanel`, gives it). Every fault dialog with recovery actions does the same
+through `request_display_wake()` (`include/display_wake_request.h`), from
+`src/ui/notify/recovery_modal_presenter.cpp#present`: a U1 head's failed load is one.
+
 Each `kScreensavers` row says where its saver shows a print (`PrintDisplay`). SCENE savers
-(the flip clock, Aqua Surface, High Fly) draw it themselves. For CARD savers `SaverBase`
+(the flip clock, the nixie clock, Aqua Surface, High Fly) draw it themselves. For CARD savers `SaverBase`
 creates a card on its own canvas above the scene (`start_print_card`): a ring that fills in
 the state colour beside stroke-drawn text, 1h05 or 23m left, or 63% before an estimate, with a
 mark in the ring when paused or ended (`PrintCardPainter`). Its home is centred at the bottom
@@ -603,6 +889,14 @@ other scale (replicated), dithered at 16 bpp. It decides the output format once 
 the three channels in 16-bit lanes of one word, and at 32 bpp copies a replicated row from the
 row above. Both savers render at half the canvas and upscale.
 
+Every column of a render is independent, so `render(scene, workers)` runs it in lanes, one
+per `SaverWorkers` thread, when the scene's `max_lanes()` allows (Aqua's does; High Fly's is 1).
+Lanes pull chunks of `kRenderChunkColumns` columns until none are left, so a lane on a slower
+core draws fewer. A lane runs every slice over one chunk at a time (`HeightfieldColumns`) and
+keeps its own scratch, the scene takes the column past a lane's end from the grid rather than from the
+neighboring lane, and `render()` returns once every lane has, before the silhouette pass that
+reads across columns. The output is the same, byte for byte, for any number of lanes.
+
 ## Aqua Surface
 
 Calm, dark, glassy water sloshing in slow motion behind a tank wall (`AquaSim`). The height is
@@ -621,7 +915,8 @@ and one octave of wrinkle; then a near-neutral cool tint.
   a brief glint. `kAquaMaxDroplets` caps what is emitted; nothing in flight is culled.
 - The ring clock: the hour ring fills through the 12 or 24 hours, the minute ring through the
   hour, and the small top ring through the minute, or the print's progress while one runs.
-  The date or print line under the rings is a `SaverLabel`.
+  The date or print line under the rings is a `SaverLabel`, and so is AM/PM inside the top ring
+  in 12-hour mode (`AquaClockLayout::meridiem`).
 - A frame repaints the water band (from the highest silhouette down, the clock included) and
   the boxes of droplets above it. The last rung keeps the scene still and redraws only the
   clock, from a copy of the pixels under it; a drift step puts back the old place and copies
@@ -657,10 +952,14 @@ white haze over the bottom rows.
   eases toward a blue-grey interior capped at `kHighflyWhiteoutMax`, wisps stream outward
   from a polar lookup sampled bilinearly, and it clears. Over the clock the two together cover
   at most `kHighflyClockCoverMax` of the scene, so the numerals stay readable.
-- The clock: thin stroke numerals at the cloud line with superscript seconds, AM/PM under
+- The clock: stroke numerals at the cloud line with superscript seconds, AM/PM under
   them and a two-line date (or the print's ETA and time left) on the left. Every part has a
   soft deep-blue shadow so it reads over white cloud: under the numerals a halo baked once per
-  glyph size (`build_stroke_halo`), under the text lines a `SaverLabelHalo`.
+  glyph size (`build_stroke_halo`, at least 10 px so it holds the lower strokes' outline on a
+  small screen), under the text lines a `SaverLabelHalo`. Over sky the shadow is close to the
+  sky's own blue and barely shows. The date block's two lines share one face and AM/PM takes its
+  own (`highfly_text_font`): the largest that fits, from the breakpoint fonts and the regular
+  faces between them.
 - The numerals and their shadows are baked once per digit change into a layer per group
   (hours and minutes, seconds): per pixel, the colour they leave over black and how much of the
   scene shows through. A frame composes those layers over whatever it repainted, so the
@@ -668,15 +967,41 @@ white haze over the bottom rows.
 - A frame repaints the band of rows from the far billows or the deck down, plus boxes above it
   for the clock, towers and the approaching cloud; a fly-through repaints the whole screen. The
   last rung keeps the scene still and redraws only the clock.
-- During a print (`highfly_numerals`, `highfly_palette`): the big numerals count the time left
-  (H:MM big, seconds small, hours to 99 with no leading zero) while the left lines show the
-  finish time and the time of day, AM/PM blank, in the state colour. The sky, the deck's light
-  and the haze blend from the day palette toward golden hour with progress in
-  `kHighflyPaletteSteps` steps, each a rebake of the existing sky buffer (the cloud textures
-  are not recoloured). The step into DONE flies through a cloud and comes out into the sunset
-  palette; a failed or cancelled print turns overcast. A pause slows flight time to 25% and
-  sways the view sideways in a slow holding pattern. With no print every one of these is the
-  idle scene exactly.
+- During a print (`highfly_numerals`): the big numerals count the time left (H:MM big, seconds
+  small, hours to 99 with no leading zero) while the left lines show the finish time and the
+  time of day, AM/PM blank, in the state colour. A pause slows flight time to 25% and sways the
+  view sideways in a slow holding pattern.
+- The palette (`highfly_palette`): the sky, the deck's light and the haze blend from the day
+  palette toward golden hour with progress in `kHighflyPaletteSteps` steps; DONE's is the sunset
+  and FAILED's and CANCELLED's overcast. With no print every one of these is the idle scene. A
+  palette change rebakes the existing sky buffer and the deck's per-slice table, then recolors
+  the band, layer and tower textures (`tint_billboards`), so every cloud follows the sky, the
+  near towers included. Each texture keeps a shade byte per 2 x 2 texels beside its RGBA
+  (`HighFlyTexture::shade`, `highfly_pack_shade`): the coverage-weighted mean of its texels,
+  with empty cells filled from their covered neighbours so a cloud's edge never pulls toward
+  the shadow end. A recolor upsamples it bilinearly (`HighFlyTexture::shade_at`) through the
+  palette's ramp and keeps each texel's coverage, at full resolution. Half resolution costs
+  nothing visible: where a billboard shows it never draws larger than about a pixel a texel
+  (towers at most about 0.7, the layers 0.8, the band 0.3), and a 100% print frame stays within
+  2/255 of full-resolution shade. The shade bytes total 129,792 (the band 23,040, each layer
+  16,384, each tower 19,200), counted in `heap_bytes()` and freed with the scene; 800 x 480's
+  init heap is 4,753,678 B against its test cap of 4736 KB. The band and layers use the deck's
+  ramp; a tower's shadow and midtone stops are its day stops regraded per channel through the
+  palette's shadow, midtone and lit (`highfly_tower_rgb`), so the day palette gives today's
+  tower exactly. Nothing per pixel changes: `draw_billboard` still samples the premultiplied
+  RGBA.
+- The end of a print: the step into DONE flies through a cloud and comes out into the sunset
+  palette; FAILED and CANCELLED turn it overcast. An ended print spells its state
+  (`highfly_word`: DONE, FAIL or STOP from `clock_state_word`, the flip clock's words) in place
+  of the hours and minutes, in the numerals' stroke glyphs (`StrokeGlyphSet`), size, color and
+  halo, centered where the numerals stand (`highfly_word_boxes`), with no seconds. Four glyphs
+  fit the hours-and-minutes span at every screen. Where the reading spells no states
+  (`spell_states` off) it shows the flip clock's symbol instead, a check mark, a cross or a solid square, drawn at
+  `kStrokeSymbolMinStroke` so its parallel lines fill solid. The left lines then show the time
+  of day (with its AM/PM) and the weekday in the state color, and the AM/PM slot under the
+  seconds stays blank. The word bakes into the hours-and-minutes layer once, like a digit
+  change, from glyphs built for that bake and freed after it, so a frame pays only the layer
+  composite it always pays.
 - Its per-pixel work is fixed point: the deck is stored as 16-bit heights and byte shades (half
   the floats' cache footprint), billboards sample with two channels per multiply and depth-test
   through a per-slice visibility table, and the renderer's span gradient and feather step in

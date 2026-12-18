@@ -34,7 +34,10 @@ usage() {
     echo "                  so git status/merge/rebase/stash work in this worktree."
     echo "                  Private checkouts (lvgl, libhv, lua, helix-xml) are untouched."
     echo "  --relink        Restore the lib/ symlinks after --unlink"
-    echo "  --no-build      Skip the initial build after setup"
+    echo "  --build         Run an initial build after setup. Off by default: a branch"
+    echo "                  that differs from the main tree's objects recompiles, and"
+    echo "                  the first make in the worktree builds anyway."
+    echo "  --no-build      Accepted for older callers; already the default"
     echo "  -h, --help      Show this help message"
     echo ""
     echo "Examples:"
@@ -47,8 +50,8 @@ usage() {
     echo "  # Merging or rebasing inside a worktree (git cannot scan symlinked submodules):"
     echo "  $0 --unlink                    # from inside the worktree"
     echo "  git merge origin/main           # resolve any conflicts now"
-    echo "  $0 --relink                    # REQUIRED before committing, and to build"
-    echo "  git commit                      # hook compiles, so relink must come first"
+    echo "  $0 --relink                    # REQUIRED before you build"
+    echo "  git commit                      # the hook compiles nothing: build before you push"
     echo ""
     echo "  Commits do NOT need --unlink; only whole-tree ops (status/merge/rebase/stash) do."
     echo "  Never run --unlink/--relink while a build is in flight."
@@ -86,9 +89,10 @@ usage() {
 # untouched by both — they are what git expects and never blocked a scan.
 #
 # Do NOT unlink to commit. `git add <paths>` and `git commit` both work fine with
-# the symlinks in place, and the pre-commit hook compiles the tree — so committing
-# while unlinked fails with "Build failed - fix compilation errors". That includes
-# concluding a merge: resolve conflicts unlinked, then --relink, THEN commit.
+# the symlinks in place, and a commit compiles nothing, so nothing needs lib/ until
+# you build (HELIX_QC_FULL_BUILD=1 builds in the hook, and fails unlinked with
+# "Build failed"). That includes concluding a merge: resolve conflicts unlinked,
+# then --relink, THEN commit, and build the result before it leaves the tree.
 #
 # Nothing here may run while a build is in flight: pulling lib/ out from under a
 # compile fails it with missing headers, and re-linking mid-compile is no better.
@@ -181,7 +185,7 @@ unlink_lib_for_git() {
 
 # Parse arguments
 SETUP_ONLY=false
-NO_BUILD=false
+NO_BUILD=true
 LINK_MODE=""
 BRANCH=""
 WORKTREE_PATH=""
@@ -201,6 +205,10 @@ while [[ $# -gt 0 ]]; do
             ;;
         --no-build)
             NO_BUILD=true
+            shift
+            ;;
+        --build)
+            NO_BUILD=false
             shift
             ;;
         --base)
@@ -829,6 +837,54 @@ fi
 
 # Step 3: Create build directory structure and clone object files
 echo -e "${CYAN}Setting up build directory...${RESET}"
+
+# HELIX_BUILD_ROOT puts this worktree's build output on another drive: build/ becomes
+# a symlink to $HELIX_BUILD_ROOT/<worktree dir name>. A target left by an earlier
+# worktree of the same name holds another branch's build, so a fresh link empties it.
+# A build/ that already exists (a re-run) is kept as it is.
+if [[ -n "${HELIX_BUILD_ROOT:-}" ]]; then
+    if [[ "$HELIX_BUILD_ROOT" != /* || ! -d "$HELIX_BUILD_ROOT" ]]; then
+        echo -e "${RED}Error: HELIX_BUILD_ROOT must be an existing absolute directory (got '$HELIX_BUILD_ROOT')${RESET}" >&2
+        exit 1
+    fi
+    BUILD_ROOT_ABS="$(cd "$HELIX_BUILD_ROOT" && pwd -P)"
+    WT_DIR_NAME="$(basename "$WORKTREE_PATH")"
+    BUILD_TARGET="$BUILD_ROOT_ABS/$WT_DIR_NAME"
+    if [[ -z "$WT_DIR_NAME" || "$WT_DIR_NAME" == "." || "$WT_DIR_NAME" == "/" ]]; then
+        echo -e "${RED}Error: cannot derive a build directory name from '$WORKTREE_PATH'${RESET}" >&2
+        exit 1
+    fi
+    if [[ -L "$WORKTREE_PATH/build" ]]; then
+        mkdir -p "$BUILD_TARGET"
+        echo -e "  build/: ${GREEN}already linked to $(readlink "$WORKTREE_PATH/build")${RESET}"
+    elif [[ -e "$WORKTREE_PATH/build" ]]; then
+        echo -e "  build/: ${YELLOW}already a real directory; HELIX_BUILD_ROOT not applied${RESET}"
+    else
+        # The marker names the worktree that owns the target. Only a target marked
+        # for THIS worktree is emptied; an unmarked non-empty one holds someone
+        # else's data, and one marked for another path is a live sibling's build.
+        WT_REAL="$(realpath "$WORKTREE_PATH")"
+        MARKER="$BUILD_TARGET/.helix-build-owner"
+        if [[ -e "$BUILD_TARGET" ]]; then
+            if [[ -f "$MARKER" ]]; then
+                if [[ "$(cat "$MARKER")" != "$WT_REAL" ]]; then
+                    echo -e "${RED}Error: $BUILD_TARGET belongs to another worktree ($(cat "$MARKER")); not touching it${RESET}" >&2
+                    exit 1
+                fi
+            elif [[ -n "$(find "$BUILD_TARGET" -mindepth 1 -maxdepth 1 -print -quit)" ]]; then
+                echo -e "${RED}Error: $BUILD_TARGET exists without a .helix-build-owner marker; not touching it${RESET}" >&2
+                echo -e "  Move it away or pick another HELIX_BUILD_ROOT." >&2
+                exit 1
+            fi
+        fi
+        mkdir -p "$BUILD_TARGET"
+        find "$BUILD_TARGET" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+        printf '%s\n' "$WT_REAL" | tr -d '\n' > "$MARKER"
+        ln -s "$BUILD_TARGET" "$WORKTREE_PATH/build"
+        echo -e "  build/: ${GREEN}linked to $BUILD_TARGET${RESET}"
+    fi
+fi
+
 mkdir -p build/lib build/obj build/bin
 
 # Step 3b: Hardlink object files from main tree
@@ -1218,6 +1274,7 @@ EXCLUDES=(
     "!lib/mdns/"
     "!lib/minilzo"
     "!lib/quirc"
+    "!lib/libvterm"
     "node_modules"
     ".venv"
     "build/"
@@ -1508,6 +1565,7 @@ echo -e "a bare ${CYAN}helix-screen ctl${RESET} drives whichever instance starte
 echo -e "  ${CYAN}export HELIX_SOCK=/tmp/helix-${WT_NAME}.sock${RESET}"
 echo -e "  ${CYAN}export HELIX_CONFIG_DIR=/tmp/helix-config-${WT_NAME}${RESET}"
 echo -e "  ${CYAN}mkdir -p \"\$HELIX_CONFIG_DIR\"${RESET}  # required — the app aborts if it is missing"
+echo -e "  ${CYAN}make${RESET}  # builds the app; setup builds nothing unless given --build"
 echo -e "  ${CYAN}./build/bin/helix-screen --test -vv --remote-socket \"\$HELIX_SOCK\" &${RESET}"
 echo -e "  ${CYAN}./build/bin/helix-screen ctl -s \"\$HELIX_SOCK\" navigate settings${RESET}"
 echo -e "See ${CYAN}docs/devel/HELIXCTL.md${RESET} § \"Running a fully isolated second instance\"."

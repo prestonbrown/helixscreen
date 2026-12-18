@@ -14,6 +14,7 @@
 #include "ui_filament_path_canvas.h"
 
 #include "../lvgl_test_fixture.h"
+#include "../test_helpers/scoped_toolhead_style.h"
 #include "../ui_test_utils.h"
 #include "ams_types.h"
 #include "lvgl/lvgl.h"
@@ -40,23 +41,6 @@ void on_toolhead(int slot, void* user_data) {
 void on_slot(int slot, void* user_data) {
     static_cast<Taps*>(user_data)->slots.push_back(slot);
 }
-
-/// Sets the toolhead style for one case and restores the previous one.
-struct ScopedToolheadStyle {
-    helix::ToolheadStyle previous;
-    explicit ScopedToolheadStyle(helix::ToolheadStyle style)
-        : previous(prepared().get_toolhead_style()) {
-        helix::SettingsManager::instance().set_toolhead_style(style);
-    }
-    // The style lives in a subject; without one, set_toolhead_style() stores nothing.
-    static helix::SettingsManager& prepared() {
-        helix::SettingsManager::instance().init_subjects();
-        return helix::SettingsManager::instance();
-    }
-    ~ScopedToolheadStyle() {
-        helix::SettingsManager::instance().set_toolhead_style(previous);
-    }
-};
 
 struct ParallelTapFixture : public LVGLTestFixture {
     ParallelTapFixture() {
@@ -88,6 +72,8 @@ struct ParallelTapFixture : public LVGLTestFixture {
 };
 
 } // namespace
+
+using helix::test::ScopedToolheadStyle;
 
 TEST_CASE_METHOD(ParallelTapFixture, "PARALLEL canvas: a head tap reaches the toolhead callback",
                  "[filament-path][hit_test][toolhead_tap]") {
@@ -150,4 +136,39 @@ TEST_CASE_METHOD(ParallelTapFixture,
         toolhead_glyph_bounds(g.slot_x[2], rows.toolhead_y, rows.tool_scale);
     tap(g.slot_x[2], (head.top + head.bottom) / 2);
     CHECK(taps.slots == std::vector<int>{2});
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "HUB canvas: a tap on a faulted toolhead asks with no slot",
+                 "[filament-path][hit_test][toolhead_strand]") {
+    UITest::init(test_screen());
+    lv_obj_t* canvas = ui_filament_path_canvas_create(test_screen());
+    lv_obj_set_pos(canvas, 0, 0);
+    lv_obj_set_size(canvas, 400, 400);
+    ui_filament_path_canvas_set_slot_count(canvas, 4);
+    ui_filament_path_canvas_set_slot_width(canvas, 100);
+    ui_filament_path_canvas_set_topology(canvas, static_cast<int>(helix::PathTopology::HUB));
+    Taps taps;
+    helix::ui::filament_path_canvas_set_toolhead_callback(canvas, on_toolhead, &taps);
+    ui_filament_path_canvas_set_toolhead_sensor(canvas, true, true);
+    lv_obj_update_layout(test_screen());
+    process_lvgl(60);
+    lv_area_t head;
+    REQUIRE(ui_filament_path_canvas_get_toolhead_box(canvas, &head));
+    const auto tap_head = [&] {
+        REQUIRE(UITest::click_at((head.x1 + head.x2) / 2, (head.y1 + head.y2) / 2));
+        process_lvgl(20);
+    };
+
+    SECTION("the strand faulted at the toolhead: the callback, slot -1") {
+        ui_filament_path_canvas_set_error_segment(canvas,
+                                                  static_cast<int>(helix::PathSegment::TOOLHEAD));
+        tap_head();
+        CHECK(taps.toolheads == std::vector<int>{-1});
+    }
+    SECTION("no fault: the head is not a target") {
+        tap_head();
+        CHECK(taps.toolheads.empty());
+    }
+    lv_obj_delete(canvas);
+    UITest::cleanup();
 }

@@ -3,6 +3,7 @@
 
 #include "remote_control_server.h"
 
+#include "ui_key_nav.h"
 #include "ui_keyboard_manager.h"
 #include "ui_modal.h"
 #include "ui_nav_manager.h"
@@ -12,15 +13,19 @@
 
 #include "app_globals.h"
 #include "core/http_executor.h"
+#include "core/subject.h"
 #include "core/update_queue.h"
 #include "demo_overlays.h"
 #include "display_manager.h"
 #include "display_settings_manager.h"
+#include "display_wake_request.h"
 #include "grid_edit_drop.h"
 #include "input_settings_manager.h"
+#include "json_utils.h"
 #include "klipper_config_includes.h"
 #include "logging_init.h"
 #include "mock_scenarios.h"
+#include "printer_network_state.h"
 #ifdef HELIX_ENABLE_MOCKS
 #include "moonraker_client_mock.h"
 #endif
@@ -36,6 +41,7 @@
 #include "remote_client.h"
 #include "remote_pointer.h"
 #include "runtime_config.h"
+#include "screen_hide_hold.h"
 #include "screensaver.h"
 #include "screensaver_registry.h"
 #include "screenshot.h"
@@ -101,12 +107,12 @@ static std::optional<helix::PanelId> name_to_panel_id(const std::string& name) {
     return std::nullopt;
 }
 
-// Reset the LVGL inactivity timer as if the user touched the screen. Since
-// helixctl injects synthetic events (not through the input device), the idle
-// timer never resets on its own, so DisplayManager would start the screensaver
-// mid-drive. Calling this on every interaction both prevents that and makes
-// DisplayManager close an already-active screensaver on its next tick. UI thread.
+// Reset the LVGL inactivity timer as if the user touched the screen, and wake a
+// dimmed, sleeping or screensaver display. helixctl injects synthetic events
+// (not through the input device), so the idle timer never resets on its own and
+// DisplayManager would start the screensaver mid-drive. UI thread.
 static void wake_display() {
+    helix::request_display_wake();
     lv_display_trigger_activity(lv_display_get_default());
 }
 
@@ -192,6 +198,29 @@ void RemoteControlServer::register_handler(const std::string& method, CommandHan
     handlers_[method] = std::move(handler);
 }
 
+namespace {
+
+/// The string parameter @p key; throws invalid_argument naming it when absent or not a string.
+std::string required_string(const nlohmann::json& params, const char* key) {
+    auto value = json_util::read_field<std::string>(params, key);
+    if (!value) {
+        throw std::invalid_argument(std::string("Missing required parameter: ") + key);
+    }
+    return std::move(*value);
+}
+
+/// The x and y parameters as a point; throws invalid_argument when either is absent.
+std::pair<int32_t, int32_t> required_point(const nlohmann::json& params) {
+    const nlohmann::json* x = json_util::find_member(params, "x");
+    const nlohmann::json* y = json_util::find_member(params, "y");
+    if (!x || !y) {
+        throw std::invalid_argument("Missing required parameters: x and y");
+    }
+    return {x->get<int32_t>(), y->get<int32_t>()};
+}
+
+} // namespace
+
 std::string RemoteControlServer::process_request(const std::string& request_line) {
     nlohmann::json response;
 
@@ -199,7 +228,7 @@ std::string RemoteControlServer::process_request(const std::string& request_line
         auto request = nlohmann::json::parse(request_line);
 
         // Validate JSON-RPC 2.0
-        if (!request.contains("jsonrpc") || request["jsonrpc"] != "2.0") {
+        if (json_util::read_field<std::string>(request, "jsonrpc") != "2.0") {
             response = {
                 {"jsonrpc", "2.0"},
                 {"error", {{"code", -32600}, {"message", "Invalid Request: missing jsonrpc 2.0"}}},
@@ -207,7 +236,8 @@ std::string RemoteControlServer::process_request(const std::string& request_line
             return response.dump();
         }
 
-        if (!request.contains("method") || !request["method"].is_string()) {
+        const auto method_field = json_util::read_field<std::string>(request, "method");
+        if (!method_field) {
             response = {
                 {"jsonrpc", "2.0"},
                 {"error", {{"code", -32600}, {"message", "Invalid Request: missing method"}}},
@@ -215,7 +245,7 @@ std::string RemoteControlServer::process_request(const std::string& request_line
             return response.dump();
         }
 
-        std::string method = request["method"];
+        std::string method = *method_field;
         nlohmann::json params = request.value("params", nlohmann::json::object());
         nlohmann::json id = request.value("id", nlohmann::json(nullptr));
 
@@ -306,14 +336,39 @@ nlohmann::json RemoteControlServer::execute_on_ui_thread(std::function<nlohmann:
     throw std::runtime_error("UI thread timeout (10s)");
 }
 
+void RemoteControlServer::wake_and_await_screen() {
+    // Each check is its own UI-thread hop, so the main loop runs between them and
+    // can finish the wake it owes. A hold that outlasts the wait is left to the
+    // caller's own reachability check, which then names the hidden screen.
+    constexpr int kMaxChecks = 25; // 25 * 40 ms: well past one loop iteration
+    auto screen_held = [this](bool wake) {
+        return execute_on_ui_thread([wake]() -> nlohmann::json {
+                   if (wake) {
+                       wake_display();
+                   }
+                   return helix::active_screen_hide_hold().is_held();
+               })
+            .get<bool>();
+    };
+    if (!screen_held(true)) {
+        return;
+    }
+    for (int i = 0; i < kMaxChecks; ++i) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(40));
+        if (!screen_held(false)) {
+            return;
+        }
+    }
+    spdlog::debug("[RemoteControl] active screen still hidden after waking the display");
+}
+
 // Forward declaration: the widget-resolution helpers live further down in this
 // file, alongside the other widget-interaction handlers, but handle_screenshot
 // (below) needs to resolve its --target before that point.
-static lv_obj_t* resolve_widget(const nlohmann::json& params);
+static lv_obj_t* resolve_widget(const nlohmann::json& params,
+                                std::vector<lv_obj_t*>* name_matches = nullptr);
 
-// =============================================================================
 // Built-in handlers
-// =============================================================================
 
 void RemoteControlServer::register_builtin_handlers() {
     handlers_["ping"] = [this](const nlohmann::json& p) { return handle_ping(p); };
@@ -372,6 +427,7 @@ void RemoteControlServer::register_builtin_handlers() {
         return handle_pointer_release(p);
     };
     handlers_["pointer_tap"] = [this](const nlohmann::json& p) { return handle_pointer_tap(p); };
+    handlers_["key"] = [this](const nlohmann::json& p) { return handle_key(p); };
     handlers_["overflow"] = [this](const nlohmann::json& p) { return handle_overflow(p); };
     handlers_["home"] = [this](const nlohmann::json& p) { return handle_home(p); };
     handlers_["geom"] = [this](const nlohmann::json& p) { return handle_geom(p); };
@@ -395,11 +451,7 @@ nlohmann::json RemoteControlServer::handle_ping(const nlohmann::json& /*params*/
 }
 
 nlohmann::json RemoteControlServer::handle_navigate(const nlohmann::json& params) {
-    if (!params.contains("panel") || !params["panel"].is_string()) {
-        throw std::invalid_argument("Missing required parameter: panel");
-    }
-
-    std::string target = params["panel"];
+    std::string target = required_string(params, "panel");
 
     // 1. Base panel -> take the same path a navbar tap takes.
     //
@@ -447,16 +499,12 @@ nlohmann::json RemoteControlServer::handle_navigate(const nlohmann::json& params
     //    real handler opens, running the full production lifecycle
     //    (init_subjects/create/on_activate) -- never a raw lv_xml_create shell.
     //    It is the fs-metaphor "cd into something ls showed you".
+    wake_and_await_screen();
     return execute_on_ui_thread([target]() -> nlohmann::json {
         wake_display();
-        lv_obj_t* widget = nullptr;
-        if (lv_obj_t* screen = lv_screen_active()) {
-            widget = lv_obj_find_by_name(screen, target.c_str());
-        }
-        if (!widget) {
-            // Overlays/modals can live on the top layer -- look there too.
-            widget = lv_obj_find_by_name(lv_layer_top(), target.c_str());
-        }
+        // The same name lookup as click: the topmost visible match on the screen
+        // or the top layer, never a hidden twin that happens to come first.
+        lv_obj_t* widget = resolve_widget({{"name", target}});
         if (!widget) {
             throw std::invalid_argument("Not a panel, and no widget named '" + target +
                                         "' on screen");
@@ -570,9 +618,7 @@ nlohmann::json RemoteControlServer::handle_log(const nlohmann::json& params) {
     // Serve the in-memory ring buffer the debug bundle already fills, so a
     // scripted run can read the app's own log without tee-ing it to a file.
     int lines = 50;
-    if (params.contains("lines") && params["lines"].is_number_integer()) {
-        lines = params["lines"].get<int>();
-    }
+    lines = json_util::read_integer_field(params, "lines").value_or(lines);
     if (lines <= 0) {
         lines = 50;
     }
@@ -786,10 +832,7 @@ nlohmann::json RemoteControlServer::handle_screenshot(const nlohmann::json& para
 }
 
 nlohmann::json RemoteControlServer::handle_demo(const nlohmann::json& params) {
-    if (!params.contains("name") || !params["name"].is_string()) {
-        throw std::invalid_argument("Missing required parameter: name");
-    }
-    std::string name = params["name"];
+    std::string name = required_string(params, "name");
 
     return execute_on_ui_thread([name]() -> nlohmann::json {
         wake_display();
@@ -818,9 +861,7 @@ nlohmann::json RemoteControlServer::handle_status(const nlohmann::json& /*params
     });
 }
 
-// =============================================================================
 // Phase 2: Subject handlers
-// =============================================================================
 
 static const char* subject_type_name(lv_subject_type_t type) {
     switch (type) {
@@ -848,11 +889,7 @@ static lv_subject_t* find_subject_by_name(const std::string& name) {
 }
 
 nlohmann::json RemoteControlServer::handle_get_subject(const nlohmann::json& params) {
-    if (!params.contains("name") || !params["name"].is_string()) {
-        throw std::invalid_argument("Missing required parameter: name");
-    }
-
-    std::string name = params["name"];
+    std::string name = required_string(params, "name");
 
     return execute_on_ui_thread([name]() -> nlohmann::json {
         lv_subject_t* subject = find_subject_by_name(name);
@@ -876,15 +913,13 @@ nlohmann::json RemoteControlServer::handle_get_subject(const nlohmann::json& par
 }
 
 nlohmann::json RemoteControlServer::handle_set_subject(const nlohmann::json& params) {
-    if (!params.contains("name") || !params["name"].is_string()) {
-        throw std::invalid_argument("Missing required parameter: name");
-    }
-    if (!params.contains("value")) {
+    std::string name = required_string(params, "name");
+    const nlohmann::json* value = json_util::find_member(params, "value");
+    if (!value) {
         throw std::invalid_argument("Missing required parameter: value");
     }
 
-    std::string name = params["name"];
-    auto value_json = params["value"];
+    auto value_json = *value;
 
     return execute_on_ui_thread([name, value_json]() -> nlohmann::json {
         lv_subject_t* subject = find_subject_by_name(name);
@@ -954,20 +989,18 @@ nlohmann::json RemoteControlServer::handle_list_subjects(const nlohmann::json& /
 }
 
 nlohmann::json RemoteControlServer::handle_wait_for(const nlohmann::json& params) {
-    if (!params.contains("name") || !params["name"].is_string()) {
-        throw std::invalid_argument("Missing required parameter: name");
-    }
-    if (!params.contains("value")) {
+    std::string name = required_string(params, "name");
+    const nlohmann::json* value = json_util::find_member(params, "value");
+    if (!value) {
         throw std::invalid_argument("Missing required parameter: value");
     }
 
-    std::string name = params["name"];
     int timeout_secs = params.value("timeout", 30);
     std::string target_str;
-    if (params["value"].is_string()) {
-        target_str = params["value"].get<std::string>();
+    if (value->is_string()) {
+        target_str = value->get<std::string>();
     } else {
-        target_str = params["value"].dump();
+        target_str = value->dump();
     }
 
     // Shared state between observer callback (UI thread) and waiting thread
@@ -976,6 +1009,7 @@ nlohmann::json RemoteControlServer::handle_wait_for(const nlohmann::json& params
         std::condition_variable cv;
         bool matched = false;
         bool cancelled = false;
+        lv_subject_t* subject = nullptr;
         lv_observer_t* observer = nullptr;
         // Target values (set once during setup, read-only after)
         int target_int = 0;
@@ -1001,6 +1035,13 @@ nlohmann::json RemoteControlServer::handle_wait_for(const nlohmann::json& params
     // Prevent WaitState from being destroyed while observer is alive by capturing
     // shared_ptr in the observer's setup closure (ensures ref count stays > 0)
     helix::ui::queue_update("RemoteControlServer::handle_wait_for", [name, state, setup_promise]() {
+        {
+            std::lock_guard<std::mutex> lock(state->mtx);
+            if (state->cancelled) {
+                setup_promise->set_value(false);
+                return;
+            }
+        }
         lv_subject_t* subject = find_subject_by_name(name);
         if (!subject) {
             setup_promise->set_value(false);
@@ -1033,11 +1074,17 @@ nlohmann::json RemoteControlServer::handle_wait_for(const nlohmann::json& params
 
         // Create observer — callback runs on UI thread so reads are safe.
         // Capture shared_ptr to keep WaitState alive as long as observer exists.
-        auto captured_state = state;
+        state->subject = subject;
+        // The observer holds its own reference: a reset or a re-registered name can
+        // leave it attached after this request ends, and then it must find a
+        // cancelled state rather than freed memory. The cleanup below releases it when
+        // it deletes the observer itself.
         state->observer = lv_subject_add_observer(
             subject,
             [](lv_observer_t* obs, lv_subject_t* sub) {
-                auto* ws = static_cast<WaitState*>(lv_observer_get_user_data(obs));
+                auto* holder =
+                    static_cast<std::shared_ptr<WaitState>*>(lv_observer_get_user_data(obs));
+                WaitState* ws = holder ? holder->get() : nullptr;
                 if (!ws || ws->cancelled)
                     return;
 
@@ -1055,7 +1102,7 @@ nlohmann::json RemoteControlServer::handle_wait_for(const nlohmann::json& params
                 }
                 ws->cv.notify_one();
             },
-            state.get());
+            new std::shared_ptr<WaitState>(state));
 
         setup_promise->set_value(true);
     });
@@ -1063,6 +1110,9 @@ nlohmann::json RemoteControlServer::handle_wait_for(const nlohmann::json& params
     // Wait for setup
     auto setup_status = setup_future.wait_for(std::chrono::seconds(5));
     if (setup_status == std::future_status::timeout) {
+        // The setup may still run later and attach an observer; it must do nothing.
+        std::lock_guard<std::mutex> lock(state->mtx);
+        state->cancelled = true;
         throw std::runtime_error("Timeout setting up observer");
     }
 
@@ -1089,13 +1139,22 @@ nlohmann::json RemoteControlServer::handle_wait_for(const nlohmann::json& params
         auto cleanup_promise = std::make_shared<std::promise<void>>();
         auto cleanup_future = cleanup_promise->get_future();
 
-        helix::ui::queue_update("RemoteControlServer::handle_wait_for", [state, cleanup_promise]() {
-            if (state->observer) {
-                lv_observer_delete(state->observer);
-                state->observer = nullptr;
-            }
-            cleanup_promise->set_value();
-        });
+        helix::ui::queue_update("RemoteControlServer::handle_wait_for",
+                                [name, state, cleanup_promise]() {
+                                    // A printer switch resets the subject while we wait, which
+                                    // frees the observer; only one still on the subject the name
+                                    // resolves to is ours.
+                                    lv_subject_t* subject = find_subject_by_name(name);
+                                    if (subject == state->subject &&
+                                        helix::subject_has_observer(subject, state->observer)) {
+                                        auto* holder = static_cast<std::shared_ptr<WaitState>*>(
+                                            lv_observer_get_user_data(state->observer));
+                                        lv_observer_delete(state->observer);
+                                        delete holder;
+                                    }
+                                    state->observer = nullptr;
+                                    cleanup_promise->set_value();
+                                });
 
         // Block until cleanup completes — don't let state die with observer still attached
         cleanup_future.wait_for(std::chrono::seconds(10));
@@ -1109,13 +1168,9 @@ nlohmann::json RemoteControlServer::handle_wait_for(const nlohmann::json& params
     }
 }
 
-// =============================================================================
 // Phase 3: Widget interaction + scenario handlers
-// =============================================================================
 
-// ---------------------------------------------------------------------------
 // Name globbing
-// ---------------------------------------------------------------------------
 
 static bool is_glob(const std::string& s) {
     return s.find('*') != std::string::npos || s.find('?') != std::string::npos;
@@ -1180,22 +1235,10 @@ static std::string layer_of(lv_obj_t* o) {
     return path_of(cur);
 }
 
-// The layer a click would land on: the highest-index visible child of the top
-// layer if a modal is up, else of the active screen.
+// The layer a click would land on; topmost_layer_root() holds the rule.
 static std::string topmost_layer() {
-    for (lv_obj_t* root : {lv_layer_top(), lv_screen_active()}) {
-        if (!root) {
-            continue;
-        }
-        uint32_t count = lv_obj_get_child_count(root);
-        for (uint32_t i = count; i > 0; --i) {
-            lv_obj_t* child = lv_obj_get_child(root, static_cast<int32_t>(i - 1));
-            if (child && !lv_obj_is_hidden(child)) {
-                return path_of(child);
-            }
-        }
-    }
-    return {};
+    lv_obj_t* root = topmost_layer_root();
+    return root ? path_of(root) : std::string{};
 }
 
 // "settings > appearance_overlay > theme_preview_overlay" — the breadcrumb
@@ -1220,11 +1263,11 @@ static std::string active_screen_label() {
 // stale under it (the panel rebuilt, the overlay closed), and falling back to a
 // screen-wide search is far better than refusing every subsequent command.
 static lv_obj_t* scope_root(const nlohmann::json& params) {
-    if (!params.contains("scope") || !params["scope"].is_string()) {
+    const auto scope = json_util::read_field<std::string>(params, "scope");
+    if (!scope) {
         return nullptr;
     }
-    const std::string scope = params["scope"].get<std::string>();
-    return scope.empty() ? nullptr : resolve_path(scope);
+    return scope->empty() ? nullptr : resolve_path(*scope);
 }
 
 // Every widget with this exact resolved name, confined to @p scope when given.
@@ -1241,14 +1284,19 @@ static std::vector<lv_obj_t*> matches_for_name(const std::string& name, lv_obj_t
         scope, [&name](const char* candidate) { return name == candidate; }, include_hidden);
 }
 
-static lv_obj_t* resolve_widget(const nlohmann::json& params) {
+// The one lookup behind every command that takes a widget name or path. A plain
+// name resolves to the topmost visible match; @p name_matches, when given,
+// receives every visible match of that name so a caller can report the
+// ambiguity it settled.
+static lv_obj_t* resolve_widget(const nlohmann::json& params,
+                                std::vector<lv_obj_t*>* name_matches) {
     lv_obj_t* scope = scope_root(params);
 
-    if (params.contains("path") && params["path"].is_string()) {
+    if (auto path = json_util::read_field<std::string>(params, "path")) {
         // A locator starting "s/" or "t/" is absolute and ignores the scope, so
         // a path pasted out of `ls` means the same thing wherever you are cd'd.
         std::vector<lv_obj_t*> ambiguous;
-        lv_obj_t* found = resolve_path(params["path"].get<std::string>(), scope, &ambiguous);
+        lv_obj_t* found = resolve_path(*path, scope, &ambiguous);
         if (!found && !ambiguous.empty()) {
             std::string msg = "Ambiguous path segment — " + std::to_string(ambiguous.size()) +
                               " siblings share that name: ";
@@ -1261,8 +1309,8 @@ static lv_obj_t* resolve_widget(const nlohmann::json& params) {
         return found;
     }
 
-    if (params.contains("name") && params["name"].is_string()) {
-        std::string name = params["name"];
+    if (auto name_field = json_util::read_field<std::string>(params, "name")) {
+        std::string name = std::move(*name_field);
         if (is_glob(name)) {
             std::vector<lv_obj_t*> matches = glob_widgets(name, scope);
             if (matches.empty()) {
@@ -1306,18 +1354,47 @@ static lv_obj_t* resolve_widget(const nlohmann::json& params) {
             }
             return matches[static_cast<size_t>(wanted)];
         }
+        if (name_matches) {
+            *name_matches = matches;
+        }
         return topmost_visible(matches);
     }
     return nullptr;
 }
 
+// Lists every visible widget a plain name matched, when it matched more than
+// one, so a reply says which twin it acted on and which it passed over.
+static void add_name_matches(nlohmann::json& result, const std::vector<lv_obj_t*>& matches) {
+    if (matches.size() < 2) {
+        return;
+    }
+    nlohmann::json paths = nlohmann::json::array();
+    for (lv_obj_t* m : matches) {
+        paths.push_back(path_of(m));
+    }
+    result["name_matches"] = paths;
+}
+
+// " (hidden by <path>)" naming what hides @p obj, or "" when nothing does. The
+// active screen itself is hidden while the display sleeps or a screensaver runs.
+static std::string hidden_by_suffix(lv_obj_t* obj) {
+    lv_obj_t* hider = helix::ui::hidden_ancestor(obj);
+    if (!hider || hider == obj) {
+        return {};
+    }
+    if (hider == lv_screen_active()) {
+        return " (the active screen is hidden: the display is asleep or a screensaver is up)";
+    }
+    return " (hidden by " + path_of(hider) + ")";
+}
+
 // Human-readable label for a target (path or name), for result messages.
 static std::string target_label(const nlohmann::json& params) {
-    if (params.contains("path") && params["path"].is_string()) {
-        return params["path"].get<std::string>();
+    if (auto path = json_util::read_field<std::string>(params, "path")) {
+        return *path;
     }
-    if (params.contains("name") && params["name"].is_string()) {
-        return params["name"].get<std::string>();
+    if (auto name = json_util::read_field<std::string>(params, "name")) {
+        return *name;
     }
     return "?";
 }
@@ -1535,9 +1612,11 @@ nlohmann::json RemoteControlServer::handle_click(const nlohmann::json& params) {
         throw std::invalid_argument("Missing required parameter: name or path");
     }
 
+    wake_and_await_screen();
     return execute_on_ui_thread([params]() -> nlohmann::json {
         wake_display();
-        lv_obj_t* target = resolve_widget(params);
+        std::vector<lv_obj_t*> name_matches;
+        lv_obj_t* target = resolve_widget(params, &name_matches);
         if (!target) {
             throw std::invalid_argument("Widget not found: " + target_label(params));
         }
@@ -1549,14 +1628,16 @@ nlohmann::json RemoteControlServer::handle_click(const nlohmann::json& params) {
         const bool force = params.value("force", false);
         if (const char* blocked = helix::click_blocker(widget)) {
             if (!force) {
-                throw std::invalid_argument(
-                    "Widget '" + target_label(params) + "' is " + blocked +
-                    " - a real tap would not reach it. Pass --force to send the event anyway.");
+                throw std::invalid_argument("Widget '" + target_label(params) + "' is " + blocked +
+                                            hidden_by_suffix(widget) +
+                                            " - a real tap would not reach it. Pass --force to "
+                                            "send the event anyway.");
             }
         }
 
         nlohmann::json result;
         result["clicked"] = target_label(params);
+        add_name_matches(result, name_matches);
         if (const char* blocked = helix::click_blocker(widget)) {
             // Forced. Say so in the response: a transcript that reads like an
             // ordinary click is exactly how a synthetic success gets mistaken
@@ -1584,8 +1665,8 @@ nlohmann::json RemoteControlServer::handle_click(const nlohmann::json& params) {
 
         // A synthetic tap does not flip a switch/checkbox/checkable object
         // (LVGL toggles those on the indev press/release). Toggle the state
-        // explicitly and notify, so `click <switch>` and
-        // `click <option_tile_*>` behave like a real tap. An object that is
+        // explicitly and notify, so `click <switch>` behaves like a real
+        // tap. An object that is
         // only CHECKABLE (a tile, a checkable button) still gets the tap after
         // the toggle: a real tap delivers both, and checkable buttons act on
         // it (extruder selector, gcode test Travels).
@@ -1629,6 +1710,7 @@ nlohmann::json RemoteControlServer::handle_set_widget_value(const nlohmann::json
 
     auto value_json = params["value"];
 
+    wake_and_await_screen();
     return execute_on_ui_thread([params, value_json]() -> nlohmann::json {
         wake_display();
         lv_obj_t* target = resolve_widget(params);
@@ -1840,10 +1922,9 @@ nlohmann::json RemoteControlServer::handle_describe_screen(const nlohmann::json&
             // Unlike click/set_value, a glob here is not ambiguous — listing
             // several subtrees is exactly what `ls row_*` should do.
             std::vector<lv_obj_t*> roots;
-            if (params.contains("name") && params["name"].is_string() &&
-                is_glob(params["name"].get<std::string>())) {
-                roots = drop_nested_matches(
-                    glob_widgets(params["name"].get<std::string>(), scope_root(params)));
+            const auto name = json_util::read_field<std::string>(params, "name");
+            if (name && is_glob(*name)) {
+                roots = drop_nested_matches(glob_widgets(*name, scope_root(params)));
             } else if (lv_obj_t* one = resolve_widget(params)) {
                 roots.push_back(one);
             }
@@ -2003,7 +2084,8 @@ nlohmann::json RemoteControlServer::handle_home(const nlohmann::json& params) {
                 index >= 0
                     ? &config.page_entries(static_cast<size_t>(page))[static_cast<size_t>(index)]
                     : nullptr;
-            page = params.contains("page") ? params["page"].get<int>() : std::max(page, 0);
+            const nlohmann::json* page_field = json_util::find_member(params, "page");
+            page = page_field ? page_field->get<int>() : std::max(page, 0);
             if (page < 0 || page >= static_cast<int>(config.page_count())) {
                 throw std::invalid_argument("No page " + std::to_string(page));
             }
@@ -2061,6 +2143,7 @@ nlohmann::json RemoteControlServer::handle_focus(const nlohmann::json& params) {
         throw std::invalid_argument("Missing required parameter: name or path");
     }
 
+    wake_and_await_screen();
     return execute_on_ui_thread([params]() -> nlohmann::json {
         wake_display();
         lv_obj_t* obj = resolve_widget(params);
@@ -2161,10 +2244,7 @@ nlohmann::json RemoteControlServer::handle_set_text(const nlohmann::json& params
     if (!params.contains("name") && !params.contains("path")) {
         throw std::invalid_argument("Missing required parameter: name or path");
     }
-    if (!params.contains("text") || !params["text"].is_string()) {
-        throw std::invalid_argument("Missing required parameter: text");
-    }
-    const std::string text = params["text"].get<std::string>();
+    const std::string text = required_string(params, "text");
 
     return execute_on_ui_thread([params, text]() -> nlohmann::json {
         lv_obj_t* widget = resolve_widget(params);
@@ -2201,13 +2281,14 @@ nlohmann::json RemoteControlServer::handle_state(const nlohmann::json& params) {
 
     return execute_on_ui_thread([params]() -> nlohmann::json {
         lv_obj_t* target = resolve_widget(params);
-        if (!target && params.contains("name") && params["name"].is_string()) {
+        const auto name_field = json_util::read_field<std::string>(params, "name");
+        if (!target && name_field) {
             // Name lookup skips hidden subtrees so `click <name>` never hits an
             // invisible widget — but "is it hidden?" is a question `state`
             // exists to answer. Retry with hidden matches included (plain
             // names only: a @path already resolves hidden widgets, and a glob
             // is a discovery aid like `ls`, which also filters).
-            const std::string name = params["name"].get<std::string>();
+            const std::string& name = *name_field;
             if (!is_glob(name)) {
                 std::vector<lv_obj_t*> matches =
                     matches_for_name(name, scope_root(params), /*include_hidden=*/true);
@@ -2302,54 +2383,144 @@ nlohmann::json RemoteControlServer::apply_pointer_state(int32_t x, int32_t y, bo
 }
 
 nlohmann::json RemoteControlServer::handle_pointer_press(const nlohmann::json& params) {
-    if (!params.contains("x") || !params.contains("y")) {
-        throw std::invalid_argument("Missing required parameters: x and y");
-    }
-    return apply_pointer_state(params["x"].get<int32_t>(), params["y"].get<int32_t>(), true,
-                               "press");
+    const auto [x, y] = required_point(params);
+    return apply_pointer_state(x, y, true, "press");
 }
 
 nlohmann::json RemoteControlServer::handle_pointer_move(const nlohmann::json& params) {
-    if (!params.contains("x") || !params.contains("y")) {
-        throw std::invalid_argument("Missing required parameters: x and y");
-    }
+    const auto [x, y] = required_point(params);
     // Keeps the current button state, so this is a drag while pressed and a hover
     // while released.
-    return apply_pointer_state(params["x"].get<int32_t>(), params["y"].get<int32_t>(),
-                               helix::remote::RemotePointer::instance().pressed(), "move");
+    return apply_pointer_state(x, y, helix::remote::RemotePointer::instance().pressed(), "move");
 }
 
 nlohmann::json RemoteControlServer::handle_pointer_release(const nlohmann::json& params) {
     auto& pointer = helix::remote::RemotePointer::instance();
     // Release where the pointer already is unless told otherwise — the common case
     // is lifting after a drag, and repeating the coordinates is noise.
-    const int32_t x = params.contains("x") ? params["x"].get<int32_t>() : pointer.x();
-    const int32_t y = params.contains("y") ? params["y"].get<int32_t>() : pointer.y();
+    const nlohmann::json* x_field = json_util::find_member(params, "x");
+    const nlohmann::json* y_field = json_util::find_member(params, "y");
+    const int32_t x = x_field ? x_field->get<int32_t>() : pointer.x();
+    const int32_t y = y_field ? y_field->get<int32_t>() : pointer.y();
     return apply_pointer_state(x, y, false, "release");
 }
 
 nlohmann::json RemoteControlServer::handle_pointer_tap(const nlohmann::json& params) {
-    if (!params.contains("x") || !params.contains("y")) {
-        throw std::invalid_argument("Missing required parameters: x and y");
-    }
-    const int32_t x = params["x"].get<int32_t>();
-    const int32_t y = params["y"].get<int32_t>();
+    const auto [x, y] = required_point(params);
     apply_pointer_state(x, y, true, "tap");
     return apply_pointer_state(x, y, false, "tap");
 }
 
-nlohmann::json RemoteControlServer::handle_pointer_long_press(const nlohmann::json& params) {
-    if (!params.contains("x") || !params.contains("y")) {
-        throw std::invalid_argument("Missing required parameters: x and y");
+namespace {
+
+/// The LVGL key a `ctl key` name stands for: a TV remote's buttons and a keyboard's.
+std::optional<uint32_t> key_code_for(const std::string& name) {
+    static const std::pair<const char*, uint32_t> kKeys[] = {
+        {"up", LV_KEY_UP},       {"down", LV_KEY_DOWN},      {"left", LV_KEY_LEFT},
+        {"right", LV_KEY_RIGHT}, {"ok", LV_KEY_ENTER},       {"enter", LV_KEY_ENTER},
+        {"back", LV_KEY_ESC},    {"esc", LV_KEY_ESC},        {"backspace", LV_KEY_BACKSPACE},
+        {"tab", LV_KEY_NEXT},    {"shift-tab", LV_KEY_PREV},
+    };
+    for (const auto& [n, code] : kKeys) {
+        if (name == n) {
+            return code;
+        }
     }
-    const int32_t x = params["x"].get<int32_t>();
-    const int32_t y = params["y"].get<int32_t>();
+    return std::nullopt;
+}
+
+/// A keypad for `ctl key`, read on demand like SDL's keyboard: one press and one
+/// release per key, through KeyNavigator as a real remote's keys go.
+class RemoteKeypad {
+  public:
+    static RemoteKeypad& instance() {
+        static RemoteKeypad keypad;
+        return keypad;
+    }
+
+    /// UI thread only.
+    bool press(uint32_t key) {
+        if (indev_ == nullptr) {
+            if (lv_display_get_default() == nullptr) {
+                return false;
+            }
+            indev_ = lv_indev_create();
+            lv_indev_set_type(indev_, LV_INDEV_TYPE_KEYPAD);
+            lv_indev_set_mode(indev_, LV_INDEV_MODE_EVENT);
+            lv_indev_set_read_cb(indev_, &RemoteKeypad::read_cb);
+            helix::ui::KeyNavigator::instance().attach(indev_);
+            lv_indev_add_event_cb(
+                indev_, [](lv_event_t*) { instance().indev_ = nullptr; }, LV_EVENT_DELETE, nullptr);
+        }
+        lv_indev_set_group(indev_, lv_group_get_default());
+        for (bool pressed : {true, false}) {
+            key_ = key;
+            pressed_ = pressed;
+            lv_indev_read(indev_);
+        }
+        return true;
+    }
+
+  private:
+    static void read_cb(lv_indev_t* /*indev*/, lv_indev_data_t* data) {
+        data->key = instance().key_;
+        data->state = instance().pressed_ ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
+    }
+
+    lv_indev_t* indev_ = nullptr;
+    uint32_t key_ = 0;
+    bool pressed_ = false;
+};
+
+} // namespace
+
+nlohmann::json RemoteControlServer::handle_key(const nlohmann::json& params) {
+    const nlohmann::json* keys = json_util::find_member(params, "keys");
+    if (keys == nullptr || !keys->is_array() || keys->empty()) {
+        throw std::invalid_argument("Missing required parameter: keys");
+    }
+    constexpr size_t kMaxKeys = 64;
+    if (keys->size() > kMaxKeys) {
+        throw std::invalid_argument("At most " + std::to_string(kMaxKeys) + " keys per request");
+    }
+    std::vector<uint32_t> codes;
+    for (const auto& k : *keys) {
+        const std::string name = k.is_string() ? k.get<std::string>() : std::string();
+        const std::optional<uint32_t> code = key_code_for(name);
+        if (!code) {
+            throw std::invalid_argument("Unknown key '" + name +
+                                        "' (up, down, left, right, ok, back, backspace, tab, "
+                                        "shift-tab)");
+        }
+        codes.push_back(*code);
+    }
+    return execute_on_ui_thread([codes, names = *keys]() -> nlohmann::json {
+        // Key navigation acts on the default group; without one no key reaches anything.
+        if (lv_group_get_default() == nullptr) {
+            throw std::runtime_error("No keypad group: key navigation is not set up");
+        }
+        for (uint32_t code : codes) {
+            if (!RemoteKeypad::instance().press(code)) {
+                throw std::runtime_error("No display available for the synthetic keypad");
+            }
+        }
+        lv_group_t* group = lv_group_get_default();
+        lv_obj_t* focused = group ? lv_group_get_focused(group) : nullptr;
+        return {{"keys", names},
+                {"focused", focused ? nlohmann::json(path_of(focused)) : nlohmann::json()},
+                {"editing", group != nullptr && lv_group_get_editing(group)}};
+    });
+}
+
+nlohmann::json RemoteControlServer::handle_pointer_long_press(const nlohmann::json& params) {
+    const auto [x, y] = required_point(params);
 
     // Default the hold to comfortably past LVGL's own threshold rather than
     // hardcoding a duration here: the threshold is a user setting (Touch & Input)
     // and a hold tuned to the default would silently stop being a long press if
     // someone raised it.
-    int32_t hold_ms = params.contains("hold_ms") ? params["hold_ms"].get<int32_t>() : 0;
+    const nlohmann::json* hold_field = json_util::find_member(params, "hold_ms");
+    int32_t hold_ms = hold_field ? hold_field->get<int32_t>() : 0;
     if (hold_ms <= 0) {
         hold_ms = helix::remote::pointer_long_press_hold_ms(
             helix::InputSettingsManager::instance().get_long_press_time());
@@ -2385,6 +2556,7 @@ nlohmann::json RemoteControlServer::handle_scroll(const nlohmann::json& params) 
     int dx = params.value("dx", 0);
     int dy = params.value("dy", 0);
 
+    wake_and_await_screen();
     return execute_on_ui_thread([params, has_delta, dx, dy]() -> nlohmann::json {
         wake_display();
         lv_obj_t* obj = resolve_widget(params);
@@ -2474,13 +2646,21 @@ nlohmann::json RemoteControlServer::handle_geom(const nlohmann::json& params) {
     int depth = params.value("depth", 0);
 
     return execute_on_ui_thread([params, depth]() -> nlohmann::json {
-        lv_obj_t* obj = resolve_widget(params);
+        std::vector<lv_obj_t*> name_matches;
+        lv_obj_t* obj = resolve_widget(params, &name_matches);
         if (!obj) {
             throw std::invalid_argument("Widget not found: " + target_label(params));
         }
         nlohmann::json widgets = nlohmann::json::array();
         geom_walk(obj, target_label(params), depth, widgets);
-        return {{"widgets", widgets}};
+        // Each entry's "hidden" is that widget's own flag; "hidden_by" names the
+        // ancestor that keeps the measured widget off screen when there is one.
+        nlohmann::json result = {{"widgets", widgets}, {"resolved_path", path_of(obj)}};
+        if (lv_obj_t* hider = helix::ui::hidden_ancestor(lv_obj_get_parent(obj))) {
+            result["hidden_by"] = path_of(hider);
+        }
+        add_name_matches(result, name_matches);
+        return result;
     });
 }
 
@@ -2525,6 +2705,7 @@ nlohmann::json RemoteControlServer::handle_get_const(const nlohmann::json& param
 }
 
 nlohmann::json RemoteControlServer::handle_wake(const nlohmann::json& /*params*/) {
+    wake_and_await_screen();
     return execute_on_ui_thread([]() -> nlohmann::json {
         wake_display();
         return {{"awake", true}};
@@ -2535,10 +2716,7 @@ nlohmann::json RemoteControlServer::handle_wake(const nlohmann::json& /*params*/
 // saver too heavy for the board runs its fallback, named in "runs". No wake: a wake dismisses
 // the saver. A saver already up is left running and reported, as the button would leave it.
 nlohmann::json RemoteControlServer::handle_preview_screensaver(const nlohmann::json& params) {
-    if (!params.contains("name") || !params["name"].is_string()) {
-        throw std::invalid_argument("Missing required parameter: name");
-    }
-    const std::string name = params["name"];
+    const std::string name = required_string(params, "name");
     const std::optional<ScreensaverType> type = helix::ui::screensaver_from_name(name);
     if (!type || *type == ScreensaverType::OFF) {
         throw std::invalid_argument("Unknown screensaver: " + name);
@@ -2566,11 +2744,7 @@ nlohmann::json RemoteControlServer::handle_preview_screensaver(const nlohmann::j
 }
 
 nlohmann::json RemoteControlServer::handle_scenario(const nlohmann::json& params) {
-    if (!params.contains("name") || !params["name"].is_string()) {
-        throw std::invalid_argument("Missing required parameter: name");
-    }
-
-    std::string scenario_name = params["name"];
+    std::string scenario_name = required_string(params, "name");
     const auto* scenario = find_scenario(scenario_name);
     if (!scenario) {
         throw std::invalid_argument("Unknown scenario: " + scenario_name);

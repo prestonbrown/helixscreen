@@ -61,7 +61,7 @@ F=filament-runout simulation.
 | Flag | Effect |
 |------|--------|
 | `-w`, `--wizard` | Force the first-run configuration wizard |
-| `--wizard-step <step>` | Jump to a specific wizard step (0-14) for testing |
+| `--wizard-step <step>` | Jump to a specific wizard step (0-15) for testing |
 
 `--wizard` is **destructive to wizard-managed config** — it is meant to fully re-run setup, not just re-open it. On startup with `--wizard`, the app clears all wizard-managed state in `settings.json` so a stale or wrong install-time seed is recoverable:
 
@@ -193,7 +193,7 @@ The scale is flat at exactly **1.0 up to 225 DPI**, which covers every shipping 
 so passing a printer's real DPI is a no-op. It only does something on phone-class panels:
 
 ```bash
-./build/bin/helix-screen --test -s 1080x2400 --dpi 405   # ~1.578x — a 405 DPI handset
+./build/bin/helix-screen --test -s 1080x2400 --dpi 405   # 1.8x, a 405 DPI handset
 ```
 
 Measured true DPI of the test fleet (over `FBIOGET_VSCREENINFO`, corrected against the
@@ -308,7 +308,7 @@ Key points for UI contributors:
 
 - **XML layouts load at runtime + hot reload by default** — edit `ui_xml/*.xml`, save, see changes immediately without rebuilding or restarting
 - **Design tokens are mandatory** — use `#space_md`, `#card_bg`, `<text_body>` instead of hardcoded values
-- **7 breakpoint tiers** based on screen height: micro (≤272px), tiny (≤390px), small (≤460px), medium (≤550px), large (≤700px), xlarge (701–1000px), xxlarge (>1000px)
+- **7 breakpoint tiers** based on the screen's narrow side, min(width, height): micro (≤272px), tiny (≤390px), small (≤460px), medium (≤550px), large (≤700px), xlarge (701–1000px), xxlarge (>1000px)
 - **Layout overrides** let you provide alternate XML for ultrawide, portrait, or tiny screens without touching the standard layouts
 - **Test at multiple sizes** with `-s WIDTHxHEIGHT`:
   ```bash
@@ -411,8 +411,9 @@ void ui_panel_motion_init(lv_obj_t* parent);
 helpers in `helix::ui::`, sensor managers in `helix::sensors`):
 - No `using` declarations in headers — always fully-qualified names in `.h`
   files; `using namespace helix;` is acceptable in `.cpp` files only
-- Gated by `scripts/check_namespace_compliance.py` (ratcheting baseline, run from
-  `quality-checks.sh`). It counts declarations outside `helix::`, not files, and
+- Counted by `scripts/check_namespace_compliance.py`, whose new sites the namespace
+  design ratchet (`scripts/design_ratchets.py`) names at commit and at the gate. It
+  counts declarations outside `helix::`, not files, and
   never counts `extern "C"`, file-local statics in `.cpp`, or forward declarations
   of third-party types. A genuinely-global site takes `// NAMESPACE_OK: <reason>`.
   The baseline may fall, never rise — see prestonbrown/helixscreen#1370

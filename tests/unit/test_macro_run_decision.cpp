@@ -112,9 +112,7 @@ MacroRunRequest with_saved(MacroRunRequest req, bool ask,
 
 } // namespace
 
-// ============================================================================
 // Rule 1: an unconfirmed dangerous macro beats everything else
-// ============================================================================
 
 TEST_CASE("dangerous and unconfirmed returns ConfirmDangerous regardless of anything else",
           "[macro][run_decision]") {
@@ -142,9 +140,7 @@ TEST_CASE("dangerous and unconfirmed returns ConfirmDangerous regardless of anyt
     }
 }
 
-// ============================================================================
 // Rule 2: a plain run (no param modal will be raised)
-// ============================================================================
 
 TEST_CASE("KNOWN_NO_PARAMS runs, with a plain confirm only when asked and not dangerous",
           "[macro][run_decision]") {
@@ -191,9 +187,7 @@ TEST_CASE("prompt_for_params=false runs immediately with whatever was offered",
     }
 }
 
-// ============================================================================
 // Rule 3: KNOWN_PARAMS - prefill restricted to declared names
-// ============================================================================
 
 TEST_CASE("a prefill covering every declared parameter runs without a prompt",
           "[macro][run_decision]") {
@@ -231,10 +225,8 @@ TEST_CASE("a partial prefill prompts, carrying only the declared names it matche
     }
 }
 
-// ============================================================================
 // Rule 3b: saved per-macro defaults - prefill and plain-run values, never a
 // silent auto-run
-// ============================================================================
 
 TEST_CASE("saved values prefill the prompt but never complete it", "[macro][run_decision]") {
     SECTION("a full set of saved values still prompts while Ask for parameters is on") {
@@ -365,9 +357,7 @@ TEST_CASE("an unconfirmed dangerous macro outranks saved values", "[macro][run_d
     CHECK(decision.params.empty());
 }
 
-// ============================================================================
 // Rule 4: UNKNOWN always prompts free-form, prefilled with saved values only
-// ============================================================================
 
 TEST_CASE("UNKNOWN prompts free-form and ignores known_values", "[macro][run_decision]") {
     auto decision = decide_macro_run(unknown_params(), router_click(false, {{"TEMP", "210"}}));
@@ -391,9 +381,7 @@ TEST_CASE("saved defaults are offered for declared and free-form parameters only
     CHECK_FALSE(helix::macro_takes_saved_defaults(MacroParamKnowledge::KNOWN_NO_PARAMS));
 }
 
-// ============================================================================
 // Caller mappings
-// ============================================================================
 
 TEST_CASE("favorite widget: the per-widget opt-out runs anything with no dialog",
           "[macro][run_decision]") {
@@ -438,4 +426,68 @@ TEST_CASE("filament router: suppress runs a params-taking macro with no paramete
     auto decision = decide_macro_run(params({"TEMP"}), router_click(true));
     CHECK(decision.action == MacroRunAction::Run);
     CHECK(decision.params.empty());
+}
+
+// ============================================================================
+// A print holds the machine: the panel confirms before any macro runs
+// ============================================================================
+
+namespace {
+
+/// MacrosPanel while a print, running or paused, holds the machine.
+MacroRunRequest panel_click_held(bool dangerous, bool safety_setting) {
+    MacroRunRequest req = panel_click(dangerous, safety_setting);
+    req.job_holds_machine = true;
+    return req;
+}
+
+/// MacrosPanel after the held-job dialog's Run button.
+MacroRunRequest panel_after_held(bool safety_setting) {
+    MacroRunRequest req = panel_click_held(false, safety_setting);
+    req.held_job_confirmed = true;
+    return req;
+}
+
+} // namespace
+
+TEST_CASE("a held job confirms every macro before it runs or prompts",
+          "[macro][run_decision][held_job]") {
+    CHECK(decide_macro_run(no_params(), panel_click_held(false, false)).action ==
+          MacroRunAction::ConfirmHeldJob);
+    CHECK(decide_macro_run(params({"TEMP"}), panel_click_held(false, false)).action ==
+          MacroRunAction::ConfirmHeldJob);
+    CHECK(decide_macro_run(unknown_params(), panel_click_held(false, true)).action ==
+          MacroRunAction::ConfirmHeldJob);
+}
+
+TEST_CASE("an idle printer asks nothing new", "[macro][run_decision][held_job]") {
+    CHECK(decide_macro_run(no_params(), panel_click(false, false)).action == MacroRunAction::Run);
+}
+
+TEST_CASE("past the held-job dialog the run goes on, never confirmed twice",
+          "[macro][run_decision][held_job]") {
+    // The Safety toggle's "Run X?" would ask the same question again.
+    CHECK(decide_macro_run(no_params(), panel_after_held(true)).action == MacroRunAction::Run);
+    // A parameter modal is not a confirmation: it still opens.
+    CHECK(decide_macro_run(params({"TEMP"}), panel_after_held(false)).action ==
+          MacroRunAction::Prompt);
+}
+
+TEST_CASE("a dangerous macro on a held job asks once, in the dangerous dialog",
+          "[macro][run_decision][held_job]") {
+    CHECK(decide_macro_run(no_params(), panel_click_held(true, false)).action ==
+          MacroRunAction::ConfirmDangerous);
+    MacroRunRequest after = panel_click_held(true, false);
+    after.dangerous_confirmed = true;
+    CHECK(decide_macro_run(no_params(), after).action == MacroRunAction::Run);
+}
+
+TEST_CASE("a print-control macro runs on a held job without the held-job dialog",
+          "[macro][run_decision][held_job]") {
+    MacroRunRequest req = panel_click_held(false, false);
+    req.print_control = true;
+    CHECK(decide_macro_run(no_params(), req).action == MacroRunAction::Run);
+    // The Safety setting's "Run X?" still applies to it as on an idle printer.
+    req.confirm_plain_run = true;
+    CHECK(decide_macro_run(no_params(), req).action == MacroRunAction::ConfirmRun);
 }

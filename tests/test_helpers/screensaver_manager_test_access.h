@@ -67,7 +67,19 @@ class ScreensaverManagerTestAccess {
 
     /// The board fingerprint a saver started now would store.
     static std::string current_board(const ScreensaverManager& mgr) {
-        return helix::ui::board_fingerprint(mgr.board_facts(helix::PlatformCapabilities::detect()));
+        return helix::ui::board_fingerprint(mgr.board_facts(mgr.caps_()));
+    }
+
+    /// Drops a too-heavy notice an earlier test left unannounced.
+    static void clear_too_heavy_notice(ScreensaverManager& mgr) {
+        mgr.too_heavy_notice_.reset();
+    }
+
+    /// Replaces the board the manager reads its cores from; an empty function restores the
+    /// detected one.
+    static void set_caps(ScreensaverManager& mgr,
+                         std::function<helix::PlatformCapabilities()> caps) {
+        mgr.caps_ = caps ? std::move(caps) : [] { return helix::PlatformCapabilities::cached(); };
     }
 };
 

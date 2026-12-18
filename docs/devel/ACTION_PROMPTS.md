@@ -23,7 +23,7 @@ protocol itself is Klipper's: [G-Codes: action commands](https://www.klipper3d.o
 | File | Purpose |
 |------|---------|
 | `include/action_prompt_manager.h` | `PromptButton`, `PromptData`, `ActionPromptManager` (parser + state machine, static cross-TU accessors) |
-| `src/ui/notify/action_prompt_manager.cpp` | Line parser, button-spec parser, command handlers, test prompt helpers |
+| `src/printer/action_prompt_manager.cpp` | Line parser, button-spec parser, command handlers, test prompt helpers |
 | `include/action_prompt_modal.h` | `helix::ui::ActionPromptModal` (a `Modal` subclass) and `report_action_prompt_gcode_failure()` |
 | `src/ui/notify/action_prompt_modal.cpp` | Builds text labels and buttons from `PromptData`, button layout, color mapping, click handling |
 | `ui_xml/action_prompt_modal.xml` | Dialog shell: title, one scroll area holding the text, AFC fault diagram and button rows, footer row |
@@ -98,7 +98,7 @@ The teardown rule for `notify_gcode_response` handlers is in
 
 ### Parsing
 
-`ActionPromptManager::parse_action_line()` (`src/ui/notify/action_prompt_manager.cpp#parse_action_line`)
+`ActionPromptManager::parse_action_line()` (`src/printer/action_prompt_manager.cpp#parse_action_line`)
 skips leading spaces and tabs, requires the exact prefix `// action:` (case sensitive), takes the
 command up to the next space or tab, and keeps everything after exactly one separator as the
 payload.
@@ -126,7 +126,7 @@ constexpr std::string_view kActionCommands[] = {
 A glued remainder that starts with `_` is not split, since that looks like a command this build
 does not know rather than a title. A recovered line logs a warning at `[ActionPrompt]`.
 
-`parse_button_spec()` (`src/ui/notify/action_prompt_manager.cpp#parse_button_spec`)
+`parse_button_spec()` (`src/printer/action_prompt_manager.cpp#parse_button_spec`)
 splits on `|`:
 
 | Spec | label | gcode | color | hex_color |
@@ -181,12 +181,14 @@ Rules worth knowing before writing a macro or a test:
 modal directly. The manager's state and the modal's visibility change together, with no queued
 step between them.
 
-`ActionPromptModal::show_prompt()` stores the data and calls `Modal::show()`; `on_show()` runs
-`populate_content()`, which sets the title through `kModalTitleWidgetName` (the name the
-duplicate-title toast suppression looks up), shows `icon_error` only when `severity == "error"`,
-adds one wrapping label per text line, and builds the buttons. One `ActionPromptModal` instance is
-reused for every prompt; `on_hide()` removes the button event callbacks and frees their
-`ButtonCallbackData`.
+`ActionPromptModal::show_prompt()` stores the data and calls `Modal::show()` with the severity's
+icon props (the danger octagon for `severity == "error"`, the info glyph otherwise); `on_show()`
+runs `populate_content()`, which sets the title through `kModalTitleWidgetName` (the name the
+duplicate-title toast suppression looks up), adds one `action_prompt_text_line` per text line, and builds the buttons from the
+`action_prompt_button` and `action_prompt_swatch` components. One `ActionPromptModal` instance is
+reused for every prompt. Every button's click goes to `on_button_cb`, which finds the modal with
+`Modal::from_event` and the button by its `index` in `PromptData::buttons`, and ignores a button
+outside that modal's dialog: a closed prompt's tree outlives its stack entry by a timer pass.
 
 Button layout (`src/ui/notify/action_prompt_modal.cpp#create_buttons`):
 
@@ -199,8 +201,8 @@ Button layout (`src/ui/notify/action_prompt_modal.cpp#create_buttons`):
   Five or more labelled buttons make a grid of equal cells, three across, or two when the widest
   label does not fit a third; a label wider than its cell ends in an ellipsis. Swatch rows keep
   one line of tiles.
-- Text, the AFC diagram and the button rows sit in one scroll area, `prompt_scroll`.
-  `fit_rows()` sizes grid cells and swatch tiles, then caps `prompt_scroll` at the 85% card cap
+- Text, the AFC diagram and the button rows sit in one scroll area, the frame's `dialog_body`.
+  `fit_rows()` sizes grid cells and swatch tiles, then caps `dialog_body` at the 85% card cap
   less the header and footer, so a prompt with more buttons than the screen holds scrolls and
   its footer stays on the card.
 - Footer buttons go in `footer_container`, full height, flex-grow 1, with a 1px divider between
@@ -298,7 +300,9 @@ cannot race its destruction.
 |----------|---------|-----|
 | `ActionPromptManager::is_showing()` | `src/printer/ams_backend_afc.cpp`, `src/ui/notify/recovery_modal_presenter.cpp#present` | Whether a firmware prompt is up. False once the user closed it on the screen |
 | `ActionPromptManager::current_prompt_name()` | same | The title, e.g. AFC suppresses its toasts while a title containing `AFC` is showing |
-| `ActionPromptManager::dismiss_active()` | `RecoveryModalPresenter::present` | Closes a firmware prompt that a backend's `duplicates_firmware_prompt()` claims, once the recovery modal covers it. Main thread only |
+| `ActionPromptManager::dismiss_active()` | `RecoveryModalPresenter::present` | Closes a firmware prompt the fault being shown repeats (`ErrorEvent::firmware_prompt`) or that a backend's `duplicates_firmware_prompt()` claims, once the recovery modal covers it. Main thread only |
+
+The reverse order is handled in the show callback (`src/application/gcode_response_routing.cpp#attach`): a prompt that arrives while the recovery modal shows the fault it repeats (`RecoveryModalPresenter::stands_in_for_prompt`) is closed on this screen as an `External` close, so nothing is sent and the printer keeps it for its other clients. ZMOD's resume refusal and Creator 5 head runout are the cases today; [architecture/06-discovery-capabilities.md](architecture/06-discovery-capabilities.md) § "Error wording" has the table.
 
 `ActionPromptModal` is also the renderer for HelixScreen's own recovery dialogs:
 `RecoveryModalPresenter` owns a separate instance and feeds it `PromptData` from
@@ -372,7 +376,7 @@ Logs to grep with `-vv`: `[ActionPrompt]` (wiring, sends, `Closed on screen, sen
 
 ### Adding a directive
 
-1. Add the command to `kActionCommands` in `src/ui/notify/action_prompt_manager.cpp`, keeping the list
+1. Add the command to `kActionCommands` in `src/printer/action_prompt_manager.cpp`, keeping the list
    longest first, or glued-command recovery can match the shorter prefix.
 2. Add a branch in `ActionPromptManager::process_line()` and a private `handle_*` method. Decide
    which states it is valid in and ignore it elsewhere, like the existing handlers.
@@ -401,5 +405,6 @@ button, and pass `severity = "error"` for the error icon.
 Use `ActionPromptManager::is_showing()` and `current_prompt_name()`. They are safe to call from
 any thread: they read a title the main thread publishes with `std::atomic_store` on each state
 change. A reader on another thread can see a value one transition old, so treat them as hints. If your feature replaces a backend's
-own firmware dialog, implement `AmsBackend::duplicates_firmware_prompt()` rather than calling
-`dismiss_active()` yourself.
+own firmware dialog, implement `IFirmwarePromptDedup` (`include/ams_firmware_prompt_dedup.h`) rather than calling
+`dismiss_active()` yourself. A firmware's console error with a dialog of its own names it on its wording row instead
+(`Row::firmware_prompt`).

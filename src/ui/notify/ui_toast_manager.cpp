@@ -4,10 +4,13 @@
 #include "ui_toast_manager.h"
 
 #include "ui_breakpoint.h"
+#include "ui_button.h"
 #include "ui_icon_codepoints.h"
+#include "ui_notification.h"
 #include "ui_notification_history.h"
 #include "ui_notification_manager.h"
 #include "ui_panel_common.h"
+#include "ui_row_text.h"
 #include "ui_utils.h"
 
 #include "core/static_subject_registry.h"
@@ -21,6 +24,7 @@
 
 #include <spdlog/spdlog.h>
 
+#include <algorithm>
 #include <cstdlib>
 #include <cstring>
 #include <string>
@@ -59,9 +63,7 @@ ToastManager::~ToastManager() {
     }
 }
 
-// ============================================================================
 // Helpers
-// ============================================================================
 
 static const char* severity_to_string(ToastSeverity s) {
     switch (s) {
@@ -98,7 +100,7 @@ static void severity_to_icon(ToastSeverity s, const char*& glyph, const char*& c
         break;
     }
     if (!glyph)
-        glyph = ""; // paranoia
+        glyph = "";
 }
 
 // Read an integer spacing constant from globals.xml (e.g. space_sm). Falls
@@ -141,9 +143,7 @@ static int32_t compute_toast_stack_width() {
     return toast_stack_width_for(bp);
 }
 
-// ============================================================================
 // Animations
-// ============================================================================
 
 void ToastManager::animate_entrance(lv_obj_t* toast) {
     if (!DisplaySettingsManager::instance().get_animations_enabled()) {
@@ -205,9 +205,7 @@ void ToastManager::exit_animation_complete_cb(lv_anim_t* anim) {
     ToastManager::instance().finalize_remove(toast);
 }
 
-// ============================================================================
 // Init / deinit
-// ============================================================================
 
 namespace {
 
@@ -227,6 +225,10 @@ ToastSeverity toast_severity(helix::NoticeSeverity severity) {
 
 // Safe from any thread: every show*() marshals the widget work itself.
 void present_notice(const helix::Notice& notice) {
+    if (notice.delivery != helix::NoticeDelivery::Toast) {
+        helix::ui::present_notification_notice(notice);
+        return;
+    }
     auto& toasts = ToastManager::instance();
     const ToastSeverity severity = toast_severity(notice.severity);
     if (notice.action) {
@@ -234,6 +236,9 @@ void present_notice(const helix::Notice& notice) {
                                 notice.action, notice.action_user_data, notice.duration_ms);
     } else {
         toasts.show(severity, notice.message.c_str(), notice.duration_ms);
+    }
+    if (notice.keep_in_history) {
+        helix::ui::notification_history_only(severity, notice.message.c_str());
     }
 }
 
@@ -252,6 +257,8 @@ void ToastManager::init() {
     }
 
     lv_xml_register_event_cb(nullptr, "toast_close_btn_clicked", close_btn_clicked);
+    lv_xml_register_event_cb(nullptr, "toast_action_btn_clicked", action_btn_clicked);
+    lv_xml_register_event_cb(nullptr, "toast_action2_btn_clicked", action2_btn_clicked);
 
     StaticSubjectRegistry::instance().register_deinit(
         "ToastManager", []() { ToastManager::instance().deinit_subjects(); });
@@ -292,36 +299,28 @@ void ToastManager::deinit_subjects() {
     spdlog::debug("[ToastManager] Deinitialized");
 }
 
-// ============================================================================
 // Stack container (lazy)
-// ============================================================================
 
 void ToastManager::ensure_stack_container() {
     const int32_t margin = xml_int_const("space_2xl", 24);
     int32_t stack_width = compute_toast_stack_width();
 
-    // The breakpoint width table is calibrated for landscape; in portrait the
-    // cramped axis is the width, so clamp to the screen or the stack overflows
-    // the left edge (it is anchored TOP_RIGHT with a margin on each side).
-    if (auto* disp = lv_display_get_default()) {
+    // The width table is calibrated for landscape. On a portrait screen the width is
+    // the cramped axis, so a wider table entry would run off the left edge: the
+    // stack never exceeds the screen less a margin on each side.
+    if (lv_display_t* disp = lv_display_get_default()) {
         const int32_t max_width = lv_display_get_horizontal_resolution(disp) - 2 * margin;
-        if (max_width > 0 && stack_width > max_width) {
-            stack_width = max_width;
+        if (max_width > 0) {
+            stack_width = std::min(stack_width, max_width);
         }
     }
 
     if (!toast_stack_) {
-        lv_obj_t* layer = lv_layer_top();
-        toast_stack_ = lv_obj_create(layer);
-
-        lv_obj_set_flex_flow(toast_stack_, LV_FLEX_FLOW_COLUMN);
-        lv_obj_set_style_pad_gap(toast_stack_, xml_int_const("space_sm", 8), LV_PART_MAIN);
-        lv_obj_set_style_pad_all(toast_stack_, 0, LV_PART_MAIN);
-        lv_obj_set_style_bg_opa(toast_stack_, LV_OPA_TRANSP, LV_PART_MAIN);
-        lv_obj_set_style_border_width(toast_stack_, 0, LV_PART_MAIN);
-        // Container itself should never intercept clicks — only the toasts inside do.
-        lv_obj_set_scrollable(toast_stack_, false);
-        lv_obj_set_clickable(toast_stack_, false);
+        toast_stack_ =
+            static_cast<lv_obj_t*>(lv_xml_create(lv_layer_top(), "toast_stack", nullptr));
+        if (!toast_stack_) {
+            return;
+        }
     }
 
     // (Re)apply size + anchor every time — picks up breakpoint changes between
@@ -330,9 +329,7 @@ void ToastManager::ensure_stack_container() {
     lv_obj_align(toast_stack_, LV_ALIGN_TOP_RIGHT, -margin, margin);
 }
 
-// ============================================================================
 // List lookup
-// ============================================================================
 
 ToastManager::ToastList::iterator ToastManager::find_by_widget(lv_obj_t* widget) {
     for (auto it = active_.begin(); it != active_.end(); ++it) {
@@ -351,9 +348,7 @@ size_t ToastManager::visible_count() const {
     return n;
 }
 
-// ============================================================================
 // Public API
-// ============================================================================
 
 void ToastManager::show(ToastSeverity severity, const char* message, uint32_t duration_ms) {
     if (observer_) {
@@ -401,35 +396,45 @@ void ToastManager::show_with_detail(ToastSeverity severity, const char* message,
 void ToastManager::show_with_action(ToastSeverity severity, const char* message,
                                     const char* action_text, toast_action_callback_t callback,
                                     void* user_data, uint32_t duration_ms,
-                                    toast_action_callback_t user_closed_callback) {
+                                    toast_action_callback_t user_closed_callback,
+                                    helix::ToastAction second, const char* detail) {
     if (!action_text || !callback) {
         spdlog::warn("[ToastManager] Toast action requires action_text and callback");
         show(severity, message, duration_ms);
         return;
     }
+    const bool has_second = second.text && *second.text && second.callback;
     if (observer_) {
-        observer_(Event{Event::Kind::Show, severity, message ? message : "", "", duration_ms,
-                        callback, user_data, user_closed_callback});
+        observer_(Event{Event::Kind::Show, severity, message ? message : "", detail ? detail : "",
+                        duration_ms, callback, user_data, user_closed_callback,
+                        has_second ? second.callback : nullptr,
+                        has_second ? second.user_data : nullptr});
     }
 
     struct ToastActionParams {
         ToastSeverity severity;
         std::string message;
+        std::string detail;
         std::string action_text;
         toast_action_callback_t action_cb;
         void* user_data;
         uint32_t duration_ms;
         toast_action_callback_t user_closed_cb;
+        std::string action2_text;
+        toast_action_callback_t action2_cb;
+        void* action2_user_data;
     };
 
-    auto params = std::make_unique<ToastActionParams>(
-        ToastActionParams{severity, message ? message : "", action_text, callback, user_data,
-                          duration_ms, user_closed_callback});
+    auto params = std::make_unique<ToastActionParams>(ToastActionParams{
+        severity, message ? message : "", detail ? detail : "", action_text, callback, user_data,
+        duration_ms, user_closed_callback, has_second ? second.text : "",
+        has_second ? second.callback : nullptr, has_second ? second.user_data : nullptr});
 
     helix::ui::queue_update<ToastActionParams>(std::move(params), [](ToastActionParams* p) {
         ToastManager::instance().create_toast_internal(
-            p->severity, p->message.c_str(), nullptr, p->duration_ms, true, p->action_cb,
-            p->user_data, p->action_text.c_str(), p->user_closed_cb);
+            p->severity, p->message.c_str(), p->detail.c_str(), p->duration_ms, true, p->action_cb,
+            p->user_data, p->action_text.c_str(), p->user_closed_cb,
+            helix::ToastAction{p->action2_text.c_str(), p->action2_cb, p->action2_user_data});
     });
 }
 
@@ -485,15 +490,14 @@ bool ToastManager::defer_until_initialized(ToastSeverity severity, const char* t
     return true;
 }
 
-// ============================================================================
 // Create
-// ============================================================================
 
 void ToastManager::create_toast_internal(ToastSeverity severity, const char* message,
                                          const char* detail, uint32_t duration_ms, bool with_action,
                                          toast_action_callback_t action_cb, void* action_user_data,
                                          const char* action_text,
-                                         toast_action_callback_t user_closed_cb) {
+                                         toast_action_callback_t user_closed_cb,
+                                         const helix::ToastAction& second) {
     if (!message) {
         spdlog::warn("[ToastManager] Attempted to show toast with null message");
         return;
@@ -544,17 +548,41 @@ void ToastManager::create_toast_internal(ToastSeverity severity, const char* mes
 
     // Build attrs. Keep the buffers alive for the lv_xml_create call.
     const char* hide_action_str = with_action ? "false" : "true";
-    const char* action_text_safe = (with_action && action_text) ? action_text : "";
+    // The action label is set after creation like the message; a one-space
+    // placeholder makes ui_button create the label it goes into.
+    const char* action_text_safe = (with_action && action_text) ? " " : "";
     const bool has_detail = detail && *detail;
     const char* detail_safe = has_detail ? detail : "";
     const char* hide_detail_str = has_detail ? "false" : "true";
+    // Two actions sit on a row under the text, which keeps the toast's width
+    // for a one-line headline; the side button hides.
+    const bool with_second = with_action && second.text && *second.text && second.callback;
+    if (with_second) {
+        hide_action_str = "true";
+    }
+    const char* hide_actions_below_str = with_second ? "false" : "true";
+    const char* message_long_mode = with_second ? "dots" : "wrap";
     // lv_xml_create's attrs are key/value pairs terminated by a null entry.
-    const char* attrs[] = {"message",     message,         "icon_glyph",  icon_glyph,
-                           "icon_color",  icon_color,      "action_text", action_text_safe,
-                           "hide_action", hide_action_str, "detail",      detail_safe,
-                           "hide_detail", hide_detail_str, nullptr};
+    const char* attrs[] = {"icon_glyph",        icon_glyph,           "icon_color",
+                           icon_color,          "action_text",        action_text_safe,
+                           "hide_action",       hide_action_str,      "hide_detail",
+                           hide_detail_str,     "hide_actions_below", hide_actions_below_str,
+                           "message_long_mode", message_long_mode,    nullptr};
 
-    lv_obj_t* widget = helix::ui::create_xml_laid_out(toast_stack_, "toast_notification", attrs);
+    // Message, detail and action label can be printer or plugin text: set, never props.
+    lv_obj_t* widget = helix::ui::create_xml_laid_out(
+        toast_stack_, "toast_notification", attrs, [&](lv_obj_t* toast) {
+            helix::ui::set_row_label_text(toast, "toast_message", message);
+            helix::ui::set_row_label_text(toast, "toast_detail", detail_safe);
+            if (with_action && action_text) {
+                ui_button_set_text(lv_obj_find_by_name(toast, "toast_action_btn"), action_text);
+            }
+            if (with_second) {
+                ui_button_set_text(lv_obj_find_by_name(toast, "toast_action_below_btn"),
+                                   action_text);
+                ui_button_set_text(lv_obj_find_by_name(toast, "toast_action2_btn"), second.text);
+            }
+        });
     if (!widget) {
         spdlog::error("[ToastManager] Failed to create toast notification widget");
         return;
@@ -567,20 +595,10 @@ void ToastManager::create_toast_internal(ToastSeverity severity, const char* mes
     it->action_cb = with_action ? action_cb : nullptr;
     it->user_closed_cb = (with_action && user_closed_cb) ? user_closed_cb : nullptr;
     it->action_user_data = with_action ? action_user_data : nullptr;
+    it->action2_cb = with_second ? second.callback : nullptr;
+    it->action2_user_data = with_second ? second.user_data : nullptr;
     it->severity = severity;
     it->message = message;
-
-    if (with_action) {
-        lv_obj_t* action_btn = helix::ui::find_required(widget, "toast_action_btn", "ToastManager");
-        if (action_btn) {
-            // No user_data: a ToastInstance* would dangle once deinit_subjects()
-            // clears active_ while the widget is still on screen (printer
-            // switch). action_btn_clicked re-resolves the entry instead.
-            lv_obj_add_event_cb(action_btn, action_btn_clicked, LV_EVENT_CLICKED, nullptr);
-        } else {
-            spdlog::warn("[ToastManager] action toast missing toast_action_btn widget");
-        }
-    }
 
     animate_entrance(widget);
 
@@ -603,9 +621,7 @@ void ToastManager::create_toast_internal(ToastSeverity severity, const char* mes
                   duration_ms, with_action, active_.size());
 }
 
-// ============================================================================
 // Remove / dismiss
-// ============================================================================
 
 void ToastManager::detach_from_input(lv_obj_t* widget) {
     if (!widget)
@@ -620,11 +636,17 @@ void ToastManager::detach_from_input(lv_obj_t* widget) {
     // scroll anywhere else keeps its gesture.
     helix::ui::reset_input_within(widget);
 
-    // A dying toast's action button must not latch a fresh press once teardown
+    // A dying toast's action buttons must not latch a fresh press once teardown
     // has begun (CLICKABLE gates indev hit-testing).
     if (lv_obj_t* action_btn =
             helix::ui::find_required(widget, "toast_action_btn", "ToastManager")) {
         lv_obj_set_clickable(action_btn, false);
+    }
+    // The two-action row's buttons, on a toast built with them.
+    for (const char* name : {"toast_action_below_btn", "toast_action2_btn"}) {
+        if (lv_obj_t* btn = lv_obj_find_by_name(widget, name)) {
+            lv_obj_set_clickable(btn, false);
+        }
     }
 }
 
@@ -711,9 +733,7 @@ void ToastManager::update_notification_bell() {
     helix::ui::notification_refresh_from_history();
 }
 
-// ============================================================================
 // Callbacks
-// ============================================================================
 
 void ToastManager::dismiss_timer_cb(lv_timer_t* timer) {
     auto* widget = static_cast<lv_obj_t*>(lv_timer_get_user_data(timer));
@@ -738,10 +758,18 @@ void ToastManager::user_close_toast(ToastList::iterator it) {
 }
 
 void ToastManager::action_btn_clicked(lv_event_t* e) {
-    // Registered with nullptr user_data: resolve the owning toast from the
-    // widget tree, so a click on a toast whose list entry is already gone
-    // (deinit_subjects cleared it, e.g. mid printer switch) is a no-op
-    // instead of a dereference of freed memory.
+    run_action(e, false);
+}
+
+void ToastManager::action2_btn_clicked(lv_event_t* e) {
+    run_action(e, true);
+}
+
+void ToastManager::run_action(lv_event_t* e, bool second) {
+    // event_cb is registered via XML, with no user_data: resolve the owning
+    // toast from the widget tree, so a click on a toast whose list entry is
+    // already gone (deinit_subjects cleared it, e.g. mid printer switch) is a
+    // no-op instead of a dereference of freed memory.
     auto& mgr = ToastManager::instance();
     auto it = mgr.find_owning_toast(lv_event_get_target_obj(e));
     if (it == mgr.active_.end())
@@ -749,10 +777,12 @@ void ToastManager::action_btn_clicked(lv_event_t* e) {
 
     // Snapshot callback before dismissing (begin_exit can erase the entry
     // synchronously when animations are disabled).
-    toast_action_callback_t cb = it->action_cb;
-    void* data = it->action_user_data;
+    toast_action_callback_t cb = second ? it->action2_cb : it->action_cb;
+    void* data = second ? it->action2_user_data : it->action_user_data;
     it->action_cb = nullptr;
     it->action_user_data = nullptr;
+    it->action2_cb = nullptr;
+    it->action2_user_data = nullptr;
 
     mgr.begin_exit(it);
 

@@ -34,7 +34,7 @@ class MigrationV27Fixture : public helix::test::ConfigMigrationFixture {
 } // namespace
 
 TEST_CASE("v27 scroll_throw decision: only the old default moves", "[config][migration]") {
-    using helix::config_detail::migrated_scroll_throw;
+    using helix::config::detail::migrated_scroll_throw;
 
     SECTION("a stored 25 takes the ESP32 default") {
         CHECK(migrated_scroll_throw(25, 35) == 35);
@@ -69,11 +69,11 @@ TEST_CASE("v27 leaves a missing scroll_throw missing", "[config][migration]") {
     // A config without the key reads the platform default already; the
     // migration writes nothing for it.
     json with_input{{"config_version", 26}, {"input", {{"scroll_limit", 10}}}};
-    helix::config_detail::run_versioned_migrations(with_input, "");
+    helix::config::detail::run_versioned_migrations(with_input, "");
     CHECK(with_input["config_version"] == helix::kCurrentConfigVersion);
     CHECK_FALSE(with_input["input"].contains("scroll_throw"));
 
     json without_input{{"config_version", 26}};
-    helix::config_detail::run_versioned_migrations(without_input, "");
+    helix::config::detail::run_versioned_migrations(without_input, "");
     CHECK_FALSE(without_input.contains("input"));
 }

@@ -38,6 +38,7 @@
 
 #include "ui_spool_canvas.h"
 
+#include "../../src/ui/filament/ui_spool_canvas_internal.h"
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/ams_state_test_access.h"
 #include "../test_helpers/panel_widget_size_harness.h"
@@ -48,6 +49,8 @@
 #include "lvgl/lvgl.h"
 #include "panel_widget_size.h"
 #include "src/ui/panel_widgets/active_spool_widget.h"
+
+#include <vector>
 
 #include "../catch_amalgamated.hpp"
 
@@ -87,7 +90,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     ext.remaining_weight_g = 500.0f;
     helix::AmsStateTestAccess::seed_external_spool(ext);
 
-    PanelWidgetHarness<ActiveSpoolWidget> h(test_screen(), api());
+    PanelWidgetHarness<ActiveSpoolWidget> h(test_screen(), "active_spool", api());
 
     lv_obj_t* wide_layout = h.child("spoolman_wide_layout");
     lv_obj_t* spool_compact = h.child("spool_compact");
@@ -112,7 +115,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     CHECK(shown(h.child("spoolman_material")));
     CHECK_FALSE(shown(h.child("spoolman_no_spool_wide")));
     CHECK(shown(h.child("spoolman_brand_color")));
-    CHECK(std::string(lv_label_get_text(h.child("spoolman_weight"))) == "500g / 1000g");
+    CHECK(std::string(lv_label_get_text(h.child("spoolman_weight"))) == "500 g \xC2\xB7 50%");
     CHECK(shown(h.child("spoolman_weight")));
 
     // Back to compact by pixel, contradicting span (colspan=3 -> old predicate goes wide).
@@ -124,11 +127,54 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     AmsState::instance().clear_external_spool_info();
 }
 
+TEST_CASE_METHOD(LVGLUITestFixture, "two active_spool copies each take the layout of their own box",
+                 "[widget_size][active_spool][panel_widget][multi_instance]") {
+    SlotInfo ext;
+    ext.color_rgb = kTestSpoolColor;
+    ext.material = "PLA";
+    ext.total_weight_g = 1000.0f;
+    ext.remaining_weight_g = 500.0f;
+    helix::AmsStateTestAccess::seed_external_spool(ext);
+
+    PanelWidgetHarness<ActiveSpoolWidget> compact(test_screen(), "active_spool", api());
+    PanelWidgetHarness<ActiveSpoolWidget> wide(test_screen(), "active_spool:2", api());
+    compact.resize(1, 1, w_normal() - 1, h_tall());
+    wide.resize(1, 1, w_normal(), h_tall());
+
+    CHECK(lv_obj_is_hidden(compact.child("spoolman_wide_layout")));
+    CHECK_FALSE(lv_obj_is_hidden(compact.child("spool_compact")));
+    CHECK_FALSE(lv_obj_is_hidden(wide.child("spoolman_wide_layout")));
+    CHECK(lv_obj_is_hidden(wide.child("spool_compact")));
+    // The spool itself is the same in both.
+    CHECK(color_is(ui_spool_canvas_get_color(compact.child("spool_compact")), kTestSpoolColor));
+    CHECK(color_is(ui_spool_canvas_get_color(wide.child("spool_wide")), kTestSpoolColor));
+    CHECK(std::string(lv_label_get_text(wide.child("spoolman_material"))) == "PLA");
+
+    AmsState::instance().clear_external_spool_info();
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture, "active_spool draws a translucent spool translucent",
+                 "[active_spool][panel_widget][translucent]") {
+    SlotInfo ext;
+    ext.color_rgb = 0xE8E8FF;
+    ext.material = "PETG";
+    ext.translucent = true;
+    helix::AmsStateTestAccess::seed_external_spool(ext);
+
+    PanelWidgetHarness<ActiveSpoolWidget> h(test_screen(), "active_spool", api());
+    lv_obj_t* spool_compact = h.child("spool_compact");
+    REQUIRE(spool_compact != nullptr);
+    REQUIRE(helix::ui::spool_canvas_data(spool_compact) != nullptr);
+    CHECK(helix::ui::spool_canvas_data(spool_compact)->translucent);
+
+    AmsState::instance().clear_external_spool_info();
+}
+
 TEST_CASE_METHOD(LVGLUITestFixture, "active_spool no-spool label follows pixels, not spans",
                  "[widget_size][active_spool][panel_widget]") {
     AmsState::instance().clear_external_spool_info();
 
-    PanelWidgetHarness<ActiveSpoolWidget> h(test_screen(), api());
+    PanelWidgetHarness<ActiveSpoolWidget> h(test_screen(), "active_spool", api());
 
     lv_obj_t* no_spool_label = h.child("spoolman_no_spool_label");
     lv_obj_t* no_spool_wide = h.child("spoolman_no_spool_wide");
@@ -166,11 +212,13 @@ TEST_CASE_METHOD(LVGLUITestFixture, "active_spool stays colored after a wide ins
     ext.remaining_weight_g = 500.0f;
     helix::AmsStateTestAccess::seed_external_spool(ext);
 
-    ActiveSpoolWidget widget(api());
+    ActiveSpoolWidget widget("active_spool", api());
+    // The attributes the manager hands each tile it builds for this copy.
+    std::vector<const char*> attrs = widget.component_attrs();
 
     // First placement, wide by pixel -- is_wide_ becomes true.
-    lv_obj_t* comp1 =
-        static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "panel_widget_active_spool", nullptr));
+    lv_obj_t* comp1 = static_cast<lv_obj_t*>(
+        lv_xml_create(test_screen(), "panel_widget_active_spool", attrs.data()));
     REQUIRE(comp1 != nullptr);
     widget.attach(comp1, test_screen());
     widget.on_size_changed(2, 1, w_normal(), h_tall());
@@ -179,8 +227,8 @@ TEST_CASE_METHOD(LVGLUITestFixture, "active_spool stays colored after a wide ins
     // Rebuild: destroy the old component, recycle the SAME widget onto a fresh
     // one, and re-run the manager's attach() + on_size_changed(pixels) sequence.
     lv_obj_delete(comp1);
-    lv_obj_t* comp2 =
-        static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "panel_widget_active_spool", nullptr));
+    lv_obj_t* comp2 = static_cast<lv_obj_t*>(
+        lv_xml_create(test_screen(), "panel_widget_active_spool", attrs.data()));
     REQUIRE(comp2 != nullptr);
     widget.attach(comp2, test_screen());
     widget.on_size_changed(2, 1, w_normal(), h_tall());
@@ -209,7 +257,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
                  "active_spool: a box draws the same parts whatever it was before",
                  "[widget_size][active_spool][1805]") {
     helix::test::ScopedWidgetLabelsShown labels;
-    PanelWidgetHarness<ActiveSpoolWidget> h(test_screen(), api());
+    PanelWidgetHarness<ActiveSpoolWidget> h(test_screen(), "active_spool", api());
     CHECK(h.unsettled_boxes(box_sweep(173, 173, 20, 240)) == std::vector<std::string>{});
     CHECK(h.unsettled_boxes(box_sweep(60, 60, 20, 240)) == std::vector<std::string>{});
     CHECK(h.unsettled_boxes(box_sweep(20, 300, 29, 29)) == std::vector<std::string>{});
@@ -221,7 +269,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "active_spool's compact spool is sized by it
     // The compact spool is a square one line of the tile's icon face, so a
     // bigger box draws a bigger spool, and a box too small for the smallest
     // face is refused rather than clipped.
-    ActiveSpoolWidget widget(api());
+    ActiveSpoolWidget widget("active_spool", api());
     lv_obj_t* comp = static_cast<lv_obj_t*>(
         lv_xml_create(test_screen(), "panel_widget_active_spool", widget.xml_attrs()));
     REQUIRE(comp != nullptr);

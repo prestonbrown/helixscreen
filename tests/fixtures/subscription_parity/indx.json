@@ -20,9 +20,15 @@
     "temperature",
     "target",
     "power",
-    "pressure_advance",
     "nozzle_diameter",
-    "nozzle_volume_type"
+    "nozzle_volume_type",
+    "pressure_advance",
+    "pressure_advance_model",
+    "linear_advance",
+    "nonlinear_offset",
+    "linearization_velocity",
+    "time_offset",
+    "smooth_time"
   ],
   "fan": [
     "speed",
@@ -42,8 +48,7 @@
   ],
   "gcode_macro TOOL_POSITIONS": [
     "tool_count",
-    "no_heat_tools",
-    "docks_calibrated"
+    "no_heat_tools"
   ],
   "gcode_macro _HELIX_STATE": [
     "print_started"
@@ -69,6 +74,15 @@
   ],
   "idle_timeout": [
     "state"
+  ],
+  "indx_api": [
+    "api",
+    "api_minor",
+    "screen",
+    "tools",
+    "stop",
+    "last_pickup",
+    "last_park"
   ],
   "manual_probe": [
     "is_active",

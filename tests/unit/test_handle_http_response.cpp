@@ -8,9 +8,7 @@
 
 using namespace moonraker_internal;
 
-// ============================================================================
 // handle_http_response() tests
-// ============================================================================
 
 TEST_CASE("handle_http_response", "[api][http]") {
     MoonrakerError captured;

@@ -3,6 +3,7 @@ import { useAuthStore } from '@/stores/auth'
 import { LEGACY_ROUTES, legacyLocation } from '@/utils/urlState'
 import LoginView from '@/views/LoginView.vue'
 import HealthView from '@/views/HealthView.vue'
+import OverviewView from '@/views/OverviewView.vue'
 import PrintsView from '@/views/PrintsView.vue'
 import ReleasesView from '@/views/ReleasesView.vue'
 
@@ -12,6 +13,12 @@ export const router = createRouter({
     { path: '/login', name: 'login', component: LoginView },
     {
       path: '/',
+      name: 'overview',
+      component: OverviewView,
+      meta: { requiresAuth: true }
+    },
+    {
+      path: '/health',
       name: 'health',
       component: HealthView,
       meta: { requiresAuth: true }
@@ -47,10 +54,22 @@ export const router = createRouter({
       meta: { requiresAuth: true }
     },
     {
+      path: '/friction',
+      name: 'friction',
+      component: () => import('@/views/FrictionView.vue'),
+      meta: { requiresAuth: true }
+    },
+    {
       path: '/prints',
       name: 'prints',
       component: PrintsView,
       meta: { requiresAuth: true }
+    },
+    {
+      path: '/ops',
+      name: 'ops',
+      component: () => import('@/views/OpsView.vue'),
+      meta: { requiresAuth: true, noFilters: true }
     },
     {
       path: '/reports',

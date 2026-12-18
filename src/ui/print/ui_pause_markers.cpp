@@ -5,6 +5,7 @@
 
 #include "core/observer_factory.h"
 #include "gcode_pause_scan.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "theme_manager.h"
 

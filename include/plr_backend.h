@@ -26,6 +26,10 @@ enum class PlrBackendType {
     CREALITY,  ///< Creality K/Ender/Hi fork — print_stats.power_loss (active probe).
     QIDI,      ///< Qidi Q2/Q1 Pro/Plus 4 stock macros, save_variables.was_interrupted (passive).
     GENERIC,   ///< HelixPrint plugin `plr` feature; its status `backend` says which flavor.
+    /// The firmware raises its own recovery prompt at boot (an action prompt
+    /// with its own Restore and Discard buttons). HelixScreen offers nothing
+    /// of its own: a second recovery would drive the machine at the same time.
+    FIRMWARE_PROMPT,
 };
 
 /// The recovery backend the HelixPrint plugin reports (server.helix.plr.status
@@ -75,6 +79,18 @@ struct PlrCapabilitySignals {
     /// plugin_feature("plr", kPlrFeatureMinVersion). GENERIC is never selected
     /// unless this is Ready.
     PluginFeatureState plr_feature = PluginFeatureState::Absent;
+    /// This connection has not yet heard whether the plugin serves recovery here:
+    /// its probe has not answered, or its `plr` feature is Ready and the status
+    /// reply has not arrived. A firmware backend the plugin displaces waits for it.
+    bool plugin_answer_pending = false;
+    /// The firmware raises its own recovery prompt at boot
+    /// (plr_firmware_prompts_recovery()). That prompt is the offer, so the
+    /// plugin's recovery must not run beside it.
+    bool firmware_prompts_recovery = false;
+    /// The firmware saves the record its prompt resumes from
+    /// (plr_parse_firmware_restore_switch; unset reads as on). Switched off,
+    /// the macros stay but no prompt ever comes.
+    bool firmware_restore_saving = true;
 };
 
 /// Pick the backend: the first provider-table row whose markers are present.
@@ -191,14 +207,28 @@ PlrRecoveryPlan plr_build_plan(PlrBackendType backend, const std::string& recove
 /// quote and escape characters), comment/terminator characters and `=` are not.
 bool plr_is_safe_recovery_filename(const std::string& name);
 
-/// Convert the sidecar's ABSOLUTE `file_path` into the name
-/// `SDCARD_PRINT_FILE` expects: relative to the virtual_sdcard root. Klipper
-/// matches FILENAME against a file list built relative to that root (an
-/// absolute path merely loses its leading `/` and then misses), and on the
-/// resume path the reopened file's absolute name is compared back against the
-/// sidecar's `file_path` — a mismatch discards the recovery data and restarts
-/// the print. An already-relative name is returned unchanged.
-std::string plr_creality_sdcard_relative_name(const std::string& path);
+/// Convert an ABSOLUTE path under the virtual_sdcard root into the name
+/// `SDCARD_PRINT_FILE` expects: relative to that root. Creality's recovery sidecar
+/// holds an absolute `file_path`; Klipper matches FILENAME against a file list
+/// built relative to the root (an absolute path merely loses its leading `/` and
+/// then misses), and on the resume path the reopened file's absolute name is
+/// compared back against the sidecar's `file_path`: a mismatch discards the
+/// recovery data and restarts the print. An already-relative name, and an absolute
+/// path with no recognizable root, is returned unchanged.
+std::string plr_gcodes_relative_name(const std::string& path);
+
+/// Where the detected firmware keeps the copy it resumes a power-loss job from,
+/// relative to printer_data; empty when it keeps none. Pass it to
+/// plr_resumed_job_name().
+std::string plr_job_copy_dir(const PrinterDiscovery& hw);
+
+/// The gcodes-relative name of the job print_stats names, which after a firmware's
+/// power-loss resume can be the firmware's own copy of it (QIDI's printer_data/.cache,
+/// prestonbrown/helixscreen#2342). A copy maps to its basename, so a job resumed
+/// from a subfolder names the root file of the same name. A copy path that names no
+/// file, and anything else plr_gcodes_relative_name() does not map, comes back
+/// unchanged. @p job_copy_dir is plr_job_copy_dir() for the connected printer.
+std::string plr_resumed_job_name(const std::string& path, const std::string& job_copy_dir);
 
 /// Extract `file_path` from the Creality recovery sidecar JSON. Returns an
 /// empty string for malformed input or a missing/non-string key.
@@ -210,7 +240,7 @@ std::string plr_parse_creality_sidecar(const std::string& json_text);
 /// possible without a filename). Never writes to the sidecar.
 std::string plr_read_probe_recovery_filename();
 
-// --- Wire constants -------------------------------------------------------
+// Wire constants
 
 /// HelixPrint plugin `plr` feature: the feature name in its status `features`
 /// map, the contract version this app speaks, and its endpoints. Moonraker
@@ -262,6 +292,15 @@ inline constexpr const char* kQidiDiscardGcode = "CLEAR_LAST_FILE";
 /// every Qidi firmware generation.
 inline constexpr const char* kQidiDetectMacro = "DETECT_INTERRUPTION";
 
+/// Z-Mod (FlashForge): the boot check finds klipper_data.json and calls this
+/// macro, which raises the "Interrupted print detected" action prompt; its
+/// Restore button sends the second one.
+inline constexpr const char* kZmodRestorePromptMacro = "_ZRESTORE";
+inline constexpr const char* kZmodRestoreActionMacro = "_ZRESTORE_OK";
+/// The save_variables entry Z-Mod's record follows; at 0 its boot script
+/// saves no klipper_data.json, so the prompt never comes.
+inline constexpr const char* kZmodRestoreSwitchVariable = "save_restore";
+
 /// Whether the connected printer runs a firmware whose resume command is one
 /// the PLR module knows (currently Qidi's stock RESUME_INTERRUPTED, recognised
 /// by DETECT_INTERRUPTION or a RESUME_INTERRUPTED macro - the macro is the
@@ -278,6 +317,20 @@ bool plr_resume_macro_present(const PrinterDiscovery& hw);
 /// clear only the name on discard. Firmware carrying the boot-time detection
 /// macro keeps its record elsewhere and answers false.
 bool plr_saved_file_gates_offer(const PrinterDiscovery& hw);
+
+/// Whether the firmware raises its own interrupted-print prompt at boot and
+/// resumes from its own record. Keyed on the prompt macro together with its
+/// Restore action: the pair is what the firmware's boot check calls, so a
+/// lone macro of either name is a user's own. Its record file and its resume
+/// program sit outside Klipper, where discovery cannot see them.
+bool plr_firmware_prompts_recovery(const PrinterDiscovery& hw);
+
+/// The firmware-prompt record switch from a status payload: 1 when the
+/// firmware saves its recovery record (the switch set, or unset: its
+/// default), 0 when switched off, -1 when this frame carries no
+/// save_variables. Z-Mod: save_variables' `save_restore`
+/// (SAVE_ZMOD_DATA SAVE_RESTORE=0|1).
+int plr_parse_firmware_restore_switch(const nlohmann::json& status);
 
 /// Status fields the PLR backends read on the discovered firmware, as a
 /// printer.objects.subscribe objects map (object -> field list, or null for

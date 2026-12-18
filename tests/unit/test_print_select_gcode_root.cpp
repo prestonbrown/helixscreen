@@ -22,6 +22,7 @@
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
 #include "printer_state.h"
+#include "test_helpers/mock_client_subclass.h"
 
 #include <atomic>
 #include <filesystem>
@@ -36,7 +37,7 @@ using helix::ui::UpdateQueue;
 
 namespace {
 
-class RootsCountingClient : public MoonrakerClientMock {
+class RootsCountingClient : public helix::testing::MockClientSubclass {
   public:
     std::atomic<int> roots_requests{0};
 
@@ -68,7 +69,7 @@ class RootsCountingClient : public MoonrakerClientMock {
 
 class GcodeRootFixture : public LVGLUITestFixture {
   public:
-    RootsCountingClient client_;
+    helix::testing::ShutdownFirst<RootsCountingClient> client_;
     MoonrakerAPIMock api_{client_, state()};
 
     GcodeRootFixture() {

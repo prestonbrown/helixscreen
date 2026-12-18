@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""XOL: a square black hot-end box with a yellow fan frame and angled ducts, under an open-framed extruder and its motor disc."""
+"""XOL: a square black hot-end box with a yellow fan frame and angled ducts, under an open-framed extruder and its motor disc.
+
+Its printed parts take the owner's colors: the black box, ducts and frame main, the yellow fan frame and lever accent."""
 import math
 
 from ..head import Drawing, HeadDef, rounded
@@ -46,7 +48,8 @@ def _duct(d, side):
     # Back wall, the wall turned from the camera, the wall turned to it, then the front.
     for i in (2, 3 if side > 0 else 1, 1 if side > 0 else 3, 0):
         (a_top, a_foot), (b_top, b_foot) = corners[i], corners[(i + 1) % 4]
-        d.facet([(a_top[0], a_top[1], zt), (b_top[0], b_top[1], zt), (b_foot[0], b_foot[1], zf), (a_foot[0], a_foot[1], zf)], DARK)
+        with d.scene.painted("main"):
+            d.facet([(a_top[0], a_top[1], zt), (b_top[0], b_top[1], zt), (b_foot[0], b_foot[1], zf), (a_foot[0], a_foot[1], zf)], DARK)
 
 
 def _flank_x(y):
@@ -56,8 +59,9 @@ def _flank_x(y):
 
 def _box(d):
     foot = [(-HALF_WIDTH, 0.0), (HALF_WIDTH, 0.0), (BACK_HALF_WIDTH, BOX_DEPTH), (-BACK_HALF_WIDTH, BOX_DEPTH)]
-    d.scene.prism(foot, BOX_BOTTOM, BOX_TOP, BODY, amb=0.62, dif=0.55, spec=0.18)
-    d.facet([(x, y, BOX_TOP) for x, y in foot], BODY)
+    with d.scene.painted("main"):
+        d.scene.prism(foot, BOX_BOTTOM, BOX_TOP, BODY, amb=0.62, dif=0.55, spec=0.18)
+        d.facet([(x, y, BOX_TOP) for x, y in foot], BODY)
 
 
 def _side_blower(d):
@@ -76,7 +80,8 @@ def _side_blower(d):
 
 def _neck(d):
     """A straight column narrower than the box, flush with its front, leaving the box top flat on either side."""
-    d.solid([(-0.15, BOX_TOP), (0.15, BOX_TOP), (0.15, NECK_TOP), (-0.15, NECK_TOP)], 0.0, BOX_DEPTH, BODY)
+    with d.scene.painted("main"):
+        d.solid([(-0.15, BOX_TOP), (0.15, BOX_TOP), (0.15, NECK_TOP), (-0.15, NECK_TOP)], 0.0, BOX_DEPTH, BODY)
     d.face([(-0.09, BOX_TOP), (0.09, BOX_TOP), (0.09, NECK_TOP), (-0.09, NECK_TOP)], -0.001, DARK, amb=0.9, dif=0.2, spec=0.0)
     if d.detail:
         for x in (-0.05, 0.0, 0.05):
@@ -86,11 +91,13 @@ def _neck(d):
 def _frame(d):
     """The open skeleton: a foot bar, a top bar, the gear housing between them and the knob arm at the right."""
     y0, y1 = FRAME_Y0, FRAME_Y1
-    d.solid([(-0.17, NECK_TOP), (0.17, NECK_TOP), (0.17, 0.675), (-0.17, 0.675)], y0, y1, BODY)
-    d.solid([(0.075, 0.675), (0.115, 0.675), (0.155, 0.87), (0.115, 0.87)], y0 + 0.02, y1, BODY)
+    with d.scene.painted("main"):
+        d.solid([(-0.17, NECK_TOP), (0.17, NECK_TOP), (0.17, 0.675), (-0.17, 0.675)], y0, y1, BODY)
+        d.solid([(0.075, 0.675), (0.115, 0.675), (0.155, 0.87), (0.115, 0.87)], y0 + 0.02, y1, BODY)
     d.solid([(-0.03, 0.675), (0.065, 0.675), (0.065, 0.905), (-0.03, 0.905)], y0, y1, DARK)
-    d.solid([(-0.165, 0.905), (0.14, 0.905), (0.14, 0.955), (-0.165, 0.955)], y0, y1, BODY)
-    d.solid([(-0.04, 0.955), (0.04, 0.955), (0.04, 0.985), (-0.04, 0.985)], y0, y1, BODY)
+    with d.scene.painted("main"):
+        d.solid([(-0.165, 0.905), (0.14, 0.905), (0.14, 0.955), (-0.165, 0.955)], y0, y1, BODY)
+        d.solid([(-0.04, 0.955), (0.04, 0.955), (0.04, 0.985), (-0.04, 0.985)], y0, y1, BODY)
     d.disc(-0.15, 0.93, 0.022, y0 - 0.001, BOLT, sides=12)
     d.disc(0.14, 0.648, 0.022, y0 - 0.001, BOLT, sides=12)
     _spring_and_knob(d)
@@ -115,7 +122,8 @@ def _spring_and_knob(d):
 def _lever(d):
     """The yellow tensioner: a bolted spine, a hub, and a slotted tail to the right."""
     y = FRAME_Y0 - 0.004
-    d.face(rounded([_lever_point(*p) for p in LEVER_TRACE], 0.012), y, YELLOW)
+    with d.scene.painted("accent"):
+        d.face(rounded([_lever_point(*p) for p in LEVER_TRACE], 0.012), y, YELLOW)
     x, z = _lever_point(430, 475)
     d.disc(x, z, 0.034, y - 0.001, "#5a5b60", sides=16)
     d.disc(x, z, 0.022, y - 0.002, DARK, sides=14)
@@ -135,7 +143,8 @@ def draw_art(scene, tier):
     d.nozzle(TIP[0], TIP[1], 0.12, r_top=0.024, r_tip=0.008, z_tip=TIP[2])
     _box(d)
     _side_blower(d)
-    d.face(FRAME, -0.002, YELLOW)
+    with scene.painted("accent"):
+        d.face(FRAME, -0.002, YELLOW)
     d.fan(0.0, FAN_Z, 0.132, -0.003, blade="#232427")
     if d.detail:
         for x, z in ((-0.122, 0.17), (0.122, 0.17), (-0.122, 0.45), (0.122, 0.45)):

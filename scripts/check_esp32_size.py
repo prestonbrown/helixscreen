@@ -2,9 +2,14 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Fail if the ESP32 app image exceeds its budget, if its internal-DRAM static
 data outgrows its ceiling, or if the link pulled in libstdc++'s std::locale
-machinery or any exception-handling support. Usage:
+machinery, any exception-handling support or IDF's TLS transport. Usage:
    check_esp32_size.py build/helixscreen_esp32.bin firmware/helixscreen-esp32/size_budget.json \\
-       [build/helixscreen_esp32.map]"""
+       [build/helixscreen_esp32.map] [--baseline size.json] [--message commit-body.txt]
+       [--write-size size.json]
+
+--baseline names the last green main run's {"image_bytes": N}; a missing or unreadable file
+means "no baseline" and never fails. --message names the head commit's message: a `Size: <reason>`
+trailer lets a delta past the fail threshold through. --write-size records this image's size."""
 import json
 import os
 import re
@@ -22,6 +27,14 @@ LOCALE_MEMBER = "locale_init.o"
 # exceptions, and IDF emits an .eh_frame output section only when they are on.
 EH_MEMBER = "eh_personality.o"
 EH_FRAME_SECTION = re.compile(r"^\.eh_frame\s+0x[0-9a-f]+\s+0x([0-9a-f]+)", re.M)
+
+# IDF's transport_ssl.c holds its esp-tls based TCP transport and the TLS one,
+# so linking it links mbedtls ssl, x509 and pk (~68K). The firmware speaks no
+# TLS: components/plain_tcp_transport defines the TCP transport functions, and
+# this member is extracted only when something references the TLS transport
+# (wss in the websocket client, CONFIG_ESP_HTTP_CLIENT_ENABLE_HTTPS) or the
+# link searched tcp_transport before plain_tcp_transport.
+TLS_MEMBER = "transport_ssl.c.obj"
 
 
 def inclusion_chain(map_text: str, member: str) -> list[str]:
@@ -103,9 +116,62 @@ def check_dram(map_text: str, budget: dict) -> bool:
     return ok
 
 
+# A landing that grows the image by this much prints a warning; by FAIL_DELTA it fails
+# unless the head commit's message carries a `Size:` trailer giving the reason.
+WARN_DELTA = 4 * 1024
+FAIL_DELTA = 16 * 1024
+SIZE_TRAILER = re.compile(r"^Size:[ \t]*\S", re.M)
+
+
+def pop_option(args: list[str], flag: str):
+    """Remove `flag VALUE` from args and return VALUE, or None when absent."""
+    if flag not in args:
+        return None
+    i = args.index(flag)
+    value = args[i + 1] if i + 1 < len(args) else None
+    del args[i:i + 2]
+    return value
+
+
+def read_baseline(path):
+    if not path or not os.path.isfile(path):
+        return None
+    try:
+        value = json.load(open(path)).get("image_bytes")
+    except (OSError, ValueError, AttributeError):
+        return None
+    return value if isinstance(value, int) and value > 0 else None
+
+
+def check_delta(size: int, baseline, message: str) -> bool:
+    """Print the growth against the last green main image; False when it must fail."""
+    if baseline is None:
+        print("esp32 size delta: no baseline")
+        return True
+    delta = size - baseline
+    print(f"esp32 size delta: {delta:+d} bytes vs last green main ({baseline})")
+    if delta >= FAIL_DELTA and not SIZE_TRAILER.search(message):
+        print(f"FAIL: the image grew {delta} bytes, past the {FAIL_DELTA}-byte limit. If the "
+              "growth is intended, add a `Size: <reason>` trailer to the head commit message.",
+              file=sys.stderr)
+        return False
+    if delta >= FAIL_DELTA:
+        print("esp32 size delta: over the limit, allowed by the Size: trailer")
+    elif delta >= WARN_DELTA:
+        print(f"WARNING: the image grew {delta} bytes (warn at {WARN_DELTA}).")
+    return True
+
+
 def main() -> int:
+    args = sys.argv[1:]
+    baseline_path = pop_option(args, "--baseline")
+    message_path = pop_option(args, "--message")
+    write_path = pop_option(args, "--write-size")
+    sys.argv = [sys.argv[0]] + args
     bin_path, budget_path = sys.argv[1], sys.argv[2]
     size = os.path.getsize(bin_path)
+    if write_path:
+        json.dump({"image_bytes": size}, open(write_path, "w"))
     budgets = json.load(open(budget_path))
     budget = budgets["app_max_bytes"]
     pct = 100.0 * size / budget
@@ -113,6 +179,11 @@ def main() -> int:
     failed = False
     if size > budget:
         print("FAIL: image exceeds budget", file=sys.stderr)
+        failed = True
+    message = ""
+    if message_path and os.path.isfile(message_path):
+        message = open(message_path, errors="replace").read()
+    if not check_delta(size, read_baseline(baseline_path), message):
         failed = True
     if len(sys.argv) > 3:
         chain = inclusion_chain(open(sys.argv[3], errors="replace").read(), LOCALE_MEMBER)
@@ -122,10 +193,21 @@ def main() -> int:
             for step in chain:
                 print(f"        {step}", file=sys.stderr)
             print("      Replace the stream, <regex> or std::filesystem use at the end of the "
-                  "chain with core/text_io.h, helix_regex.h or helix_fs.h.", file=sys.stderr)
+                  "chain with core/file_io.h, core/text_io.h, helix_regex.h or helix_fs.h.",
+                  file=sys.stderr)
             failed = True
         map_text = open(sys.argv[3], errors="replace").read()
         if not check_dram(map_text, budgets):
+            failed = True
+        tls_chain = inclusion_chain(map_text, TLS_MEMBER)
+        if tls_chain:
+            print("FAIL: the image links IDF's TLS transport and with it the TLS stack (~68K). "
+                  "Inclusion chain, innermost first:", file=sys.stderr)
+            for step in tls_chain:
+                print(f"        {step}", file=sys.stderr)
+            print("      The firmware speaks no TLS: the TCP transport is "
+                  "components/plain_tcp_transport. Remove the TLS reference on the first line.",
+                  file=sys.stderr)
             failed = True
         eh_chain = inclusion_chain(map_text, EH_MEMBER)
         eh_frame = EH_FRAME_SECTION.search(map_text)

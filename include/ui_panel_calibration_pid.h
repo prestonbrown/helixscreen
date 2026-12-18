@@ -3,10 +3,14 @@
 
 #pragma once
 
+#include "ui_calibration_holds.h"
+#include "ui_calibration_result.h"
 #include "ui_head_picker.h"
 #include "ui_temp_graph.h"
 
+#include "calibration_run.h"
 #include "core/observer_guard.h"
+#include "core/operation_timeout_guard.h"
 #include "core/static_panel_registry.h"
 #include "core/subject.h"
 #include "klipper_config_editor.h"
@@ -16,7 +20,9 @@
 #include "save_config_restart.h"
 #include "subject_managed_panel.h"
 
+#include <array>
 #include <lvgl.h>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -65,7 +71,8 @@ class PIDCalibrationPanel : public OverlayBase {
         SAVING,      ///< SAVE_CONFIG running, Klipper restarting
         COMPLETE,    ///< Calibration successful, showing results
         ERROR,       ///< Something went wrong
-        MIGRATING    ///< Updating config for PID->MPC migration
+        MIGRATING,   ///< Updating config for PID->MPC migration
+        REVIEW       ///< The result, with Save to Config / Keep for Now / Discard
     };
 
     /**
@@ -134,11 +141,35 @@ class PIDCalibrationPanel : public OverlayBase {
     [[nodiscard]] static std::vector<helix::system::ConfigEdit>
     build_cooling_fan_edits(const std::string& cooling_fan);
 
+    /// Whether the panel may move a heater between PID and MPC: the firmware has
+    /// MPC and does not own the configuration.
+    [[nodiscard]] bool offers_control_switch() const;
+    /// The method a heater calibrates with unless Advanced changes it: MPC for a
+    /// nozzle where the firmware has it, otherwise whatever the heater runs today
+    /// (a bed stays on PID).
+    [[nodiscard]] static CalibMethod default_method(Heater heater, ControlType current,
+                                                    bool supports_mpc);
+
+    /// What a state holds: CALIBRATING heats, so the E-stop shows.
+    [[nodiscard]] static helix::calibration::StageNeeds stage_needs(State state);
+
+    /// What a heater card says will happen to its control.
+    enum class HeaterNote { StaysPid, StaysMpc, SwitchesToMpc, SwitchesToPid };
+    [[nodiscard]] static HeaterNote heater_note(ControlType current, CalibMethod target);
+
+    /// Heater powers the switch page offers as one tap, in watts; a fourth chip
+    /// opens a stepper for any other value.
+    static constexpr std::array<int, 3> kPowerChoicesW = {40, 50, 60};
+    static constexpr int kPowerPickOther = 4;
+
+    /// The idle pages, published as pid_page.
+    enum class Page { INTRO = 0, SWITCH_MPC = 1, ADVANCED = 2 };
+
     PIDCalibrationPanel();
     ~PIDCalibrationPanel() override;
 
     //
-    // === OverlayBase Interface ===
+    // OverlayBase Interface
     //
 
     /**
@@ -201,9 +232,14 @@ class PIDCalibrationPanel : public OverlayBase {
     bool destroy_on_close() const override {
         return true;
     }
+    /// The calibration screens run for minutes and are drawn full width beside
+    /// the nav bar, with no gap showing the panel beneath. #1178
+    [[nodiscard]] bool is_destination() const override {
+        return true;
+    }
 
     //
-    // === Public API ===
+    // Public API
     //
 
     /**
@@ -269,6 +305,11 @@ class PIDCalibrationPanel : public OverlayBase {
     }
 
   private:
+    helix::calibration::StageHolds holds_;
+    helix::calibration::CalibrationResultView result_view_{"pid_result"};
+    std::unique_ptr<helix::calibration::RunFinisher> discarder_;
+    /// This run rewrote the heater's control first, so its result must be saved.
+    bool run_switched_control_ = false;
     // Client/API references
     // Note: overlay_root_ inherited from OverlayBase
     helix::IMoonrakerAPI* api_ = nullptr;
@@ -295,6 +336,15 @@ class PIDCalibrationPanel : public OverlayBase {
     /// migration). It outlives the screensaver, which leaves the run going on
     /// the printer, and is invalidated when the user really leaves the panel.
     helix::AsyncLifetimeGuard run_lifetime_;
+    /// A migrated run waiting for the client to see Klipper ready, and the
+    /// ceiling on that wait.
+    ObserverGuard klippy_ready_observer_;
+    OperationTimeoutGuard klippy_ready_wait_;
+    /// The klippy state has changed since the wait began.
+    bool klippy_ready_moved_ = false;
+    /// Bumped by each run's start and by Abort, so an earlier run's late
+    /// answer (its collector still listening) never lands on a later run.
+    uint32_t run_generation_ = 0;
     /// A run entered CALIBRATING behind the screensaver: the wake starts its
     /// progress tracking instead of resuming one.
     bool tracking_starts_on_wake_ = false;
@@ -350,6 +400,9 @@ class PIDCalibrationPanel : public OverlayBase {
 
     // KlipperConfigEditor for migration
     helix::system::KlipperConfigEditor config_editor_;
+    /// How long a control migration's FIRMWARE_RESTART has to come back READY
+    /// with the new control before the edit is reverted.
+    int migration_restart_timeout_ms_ = 30000;
 
     // Subject manager for automatic cleanup
     SubjectManager subjects_;
@@ -363,9 +416,6 @@ class PIDCalibrationPanel : public OverlayBase {
 
     helix::Subject subj_calibrating_heater_{};
     char buf_calibrating_heater_[32];
-
-    helix::Subject subj_migration_notice_{};
-    char buf_migration_notice_[128];
 
     helix::Subject subj_pid_kp_{};
     char buf_pid_kp_[32];
@@ -416,8 +466,56 @@ class PIDCalibrationPanel : public OverlayBase {
     helix::Subject subj_fan_is_thorough_{};   // int 0/1
     helix::Subject subj_show_pid_fan_{};      // 1 when extruder + PID method
 
-    // Int subject: 1 when not idle (disables Start button in header)
+    // Int subject: 1 when not idle (disables the primary action)
     helix::Subject subj_cal_not_idle_{};
+
+    // Intro, switch page and Advanced
+    Page page_ = Page::INTRO;
+    helix::Subject subj_page_{}; // int Page
+    /// What each heater's config runs today, by Heater index; the selected
+    /// heater's is also current_control_.
+    std::array<ControlType, 2> heater_control_{ControlType::UNKNOWN, ControlType::UNKNOWN};
+    std::array<std::string, 2> heater_control_name_;
+    helix::Subject subj_nozzle_today_{};
+    char buf_nozzle_today_[96];
+    helix::Subject subj_bed_today_{};
+    char buf_bed_today_[96];
+    helix::Subject subj_nozzle_note_{};
+    char buf_nozzle_note_[64];
+    helix::Subject subj_bed_note_{};
+    char buf_bed_note_[64];
+    helix::Subject subj_nozzle_note_warn_{}; // int 0/1
+    helix::Subject subj_bed_note_warn_{};    // int 0/1
+    std::array<helix::Subject, 4> subj_preset_deg_{};
+    char buf_preset_deg_[4][16];
+    helix::Subject subj_preset_sel_{}; // int slot, -1 for a typed temperature
+    helix::Subject subj_duration_text_{};
+    char buf_duration_text_[128];
+    helix::Subject subj_heats_to_text_{};
+    char buf_heats_to_text_[32];
+    helix::Subject subj_method_text_{};
+    char buf_method_text_[32];
+    helix::Subject subj_cta_text_{};
+    char buf_cta_text_[32];
+    helix::Subject subj_restart_note_{};
+    char buf_restart_note_[96];
+    helix::Subject subj_fan_row_shown_{}; // int 0/1
+    helix::Subject subj_fan_locked_{};    // int 0/1: the heater already names its fan
+    helix::Subject subj_power_known_{};   // int 0/1: heater power from the printer database
+    helix::Subject subj_power_pick_{};    // int 0 none, 1..3 kPowerChoicesW, 4 other
+    helix::Subject subj_switch_ready_{};  // int 0/1: a heater power is known or picked
+    helix::Subject subj_power_source_{};
+    char buf_power_source_[96];
+    std::array<helix::Subject, 4> subj_power_chip_{};
+    char buf_power_chip_[4][16];
+    helix::Subject subj_switch_step_gets_{};
+    char buf_switch_step_gets_[32];
+    helix::Subject subj_switch_step_power_{};
+    char buf_switch_step_power_[48];
+    helix::Subject subj_switch_run_text_{};
+    char buf_switch_run_text_[96];
+    ObserverGuard history_observer_;
+    ObserverGuard language_observer_;
 
     // Progress tracking for calibration
     helix::Subject subj_pid_progress_{}; // int 0-100
@@ -512,7 +610,30 @@ class PIDCalibrationPanel : public OverlayBase {
     void start_migration(CalibMethod target, bool adding_fan);
     void confirm_migration();
     void begin_calibration(CalibMethod method);
+    /// Begin @p method once the API's own klippy state reads READY. The config
+    /// editor's printer.info poll sees Klipper ready after the migration's
+    /// restart a moment before notify_klippy_ready reaches the client, and the
+    /// API refuses gcode until it does.
+    void begin_calibration_when_ready(CalibMethod method);
+    void cancel_klippy_ready_wait();
+    /// End the wait in ERROR, asking for a fresh start.
+    void fail_klippy_ready_wait(const char* why);
     void update_migration_notice();
+    void set_page(Page page);
+    void show_switch_page();
+    /// Re-renders every string this panel formats with lv_tr(): first show and a language switch.
+    void refresh_translated_text();
+    void refresh_switch_text();
+    void update_switch_ready();
+    void refresh_heater_controls();
+    void update_heater_cards();
+    void update_badges();
+    void update_cta();
+    void select_preset(int slot);
+    [[nodiscard]] int preset_temp(int slot) const;
+    void refresh_preset_temps();
+    /// The part-fan switch is shown and off: the user declined fan measurement.
+    [[nodiscard]] bool fan_declined() const;
     void on_mpc_result(const MoonrakerAdvancedAPI::MPCResult& result);
     void on_mpc_progress(int phase, int total_phases, const std::string& desc);
 
@@ -528,6 +649,8 @@ class PIDCalibrationPanel : public OverlayBase {
     /// The Klipper heater the selected heater calibrates: the picked head's
     /// heater, or "heater_bed".
     std::string heater_name() const;
+    /// The nozzle heater the Nozzle card means, whichever heater is selected.
+    std::string nozzle_heater_name() const;
     /// The extruder object of the picked head, which keys its temperature.
     std::string extruder_name() const;
     /// Part-fan gcode (M106/M107) drives the active tool's fan, so it only
@@ -540,6 +663,14 @@ class PIDCalibrationPanel : public OverlayBase {
     bool adding_cooling_fan();
     /// build_control_migration_edits() for the selected heater.
     std::vector<helix::system::ConfigEdit> control_migration_edits(CalibMethod target) const;
+    /// The catalog's minutes for the selected heater at the picked temperature,
+    /// with the part-fan row as shown: the intro's footer and the switch page read it.
+    [[nodiscard]] int estimated_minutes(CalibMethod method) const;
+    /// The part fan a config rewrite names: none when the owner switched it off.
+    [[nodiscard]] std::string migration_cooling_fan() const;
+    /// The filament system refuses to heat the selected nozzle: warns and
+    /// answers true. A bed is never refused.
+    [[nodiscard]] bool nozzle_heat_refused() const;
 
     // Event handlers
     void handle_heater_extruder_clicked();
@@ -551,6 +682,16 @@ class PIDCalibrationPanel : public OverlayBase {
     void handle_start_clicked();
     void handle_abort_clicked();
     void handle_done_clicked();
+    void handle_result_save();
+    void handle_result_keep();
+    void handle_result_discard();
+    /// Reads what Klipper staged, then shows the result page with its choices; a run
+    /// that switched the heater's control saves at once instead.
+    void show_review(std::vector<helix::calibration::ResultRow> rows);
+    /// This run's result in @p pending (configfile.save_config_pending_items).
+    [[nodiscard]] helix::calibration::ResultFacts result_facts(const nlohmann::json& pending) const;
+    /// The staged result vanished (a Klipper restart): ERROR, saying so.
+    void fail_result_lost();
     void handle_retry_clicked();
     void handle_preset_clicked(int temp, const char* material_name);
     void handle_method_pid_clicked();
@@ -560,6 +701,12 @@ class PIDCalibrationPanel : public OverlayBase {
     void handle_fan_quick_clicked();
     void handle_fan_detailed_clicked();
     void handle_fan_thorough_clicked();
+    void handle_back_clicked();
+    void handle_measure_fan_row_clicked();
+    void handle_power_pick(int pick);
+    void handle_power_change();
+    void handle_keep_pid_clicked();
+    void handle_switch_mpc_clicked();
 
     static void on_fan_slider_changed(lv_event_t* e);
     // Material preset callbacks
@@ -567,7 +714,6 @@ class PIDCalibrationPanel : public OverlayBase {
     // button's name ("btn_preset_mN" / "btn_preset_bed_mN") and resolved to a
     // material through helix::presets.
     static void on_pid_preset_material(lv_event_t* e);
-    static void on_pid_preset_bed_material(lv_event_t* e);
 };
 
 // Global instance accessor

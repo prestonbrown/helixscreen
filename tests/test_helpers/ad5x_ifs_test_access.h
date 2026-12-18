@@ -80,6 +80,15 @@ class Ad5xIfsTestAccess {
         b.has_ifs_vars_ = has_ifs_vars;
         b.ifs_backup_variable_ = backup_variable;
     }
+    /// Name the filament in lane @p slot.
+    static void set_lane_filament(AmsBackendAd5xIfs& b, int slot, const std::string& material,
+                                  const std::string& catalog_id) {
+        std::lock_guard<std::mutex> lock(b.mutex_);
+        if (auto* lane = b.slots_.get_mut(slot)) {
+            lane->info.material = material;
+            lane->info.catalog_id = catalog_id;
+        }
+    }
     static std::string build_types(const AmsBackendAd5xIfs& b) {
         std::lock_guard<std::mutex> lock(b.mutex_);
         return b.build_type_list_value();
@@ -200,6 +209,10 @@ class Ad5xIfsTestAccess {
         std::lock_guard<std::mutex> lock(b.mutex_);
         b.has_ifs_vars_ = val;
     }
+    static void set_direct_feed_store(AmsBackendAd5xIfs& b,
+                                      std::unique_ptr<zmod_direct_feed::SavedSettingsStore> store) {
+        b.direct_feed_store_ = std::move(store);
+    }
     static void set_ifs_macro_confirmed_missing(AmsBackendAd5xIfs& b, bool val) {
         std::lock_guard<std::mutex> lock(b.mutex_);
         b.ifs_macro_confirmed_missing_ = val;
@@ -276,6 +289,10 @@ class Ad5xIfsTestAccess {
     // Pin the standalone-module latch production sets on its first ifs frame.
     static void set_module_live(AmsBackendAd5xIfs& b, bool live) {
         b.ifs_module_live_.store(live);
+    }
+    static void set_external_mode(AmsBackendAd5xIfs& b, bool on) {
+        std::lock_guard<std::mutex> lock(b.mutex_);
+        b.external_mode_ = on;
     }
     // FFMInfo.channel as the file last said it (nullopt = never read).
     static void set_ffm_file_channel(AmsBackendAd5xIfs& b, std::optional<int> chan) {
@@ -432,6 +449,9 @@ class Ad5xIfsTestAccess {
     }
     static void set_zcolor_query_active(AmsBackendAd5xIfs& b, bool active) {
         b.zcolor_query_active_.store(active);
+    }
+    static void finalize_zcolor_response(AmsBackendAd5xIfs& b) {
+        b.finalize_zcolor_response();
     }
     static uint32_t zcolor_schedule_count(const AmsBackendAd5xIfs& b) {
         return b.zcolor_schedule_count_.load();

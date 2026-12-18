@@ -7,7 +7,7 @@
     "elevated_bg": "#6272A4",
     "border": "#6272A4",
     "text": "#F8F8F2",
-    "text_muted": "#F8F8F2",
+    "text_muted": "#ADB6D5",
     "text_subtle": "#6272A4",
     "primary": "#BD93F9",
     "secondary": "#FF79C6",
@@ -23,5 +23,7 @@
   "border_opacity": 40,
   "shadow_intensity": 0,
   "shadow_opa": 0,
-  "shadow_offset_y": 2
+  "shadow_offset_y": 2,
+  "button_style": "tinted",
+  "progress_style": "glow"
 }

@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include "core/process_table.h"
+#include "moonraker_liveness.h"
 #include "utils/network_validation.h"
 
 #include <cstdint>
@@ -24,11 +26,10 @@
  */
 namespace helix::diag {
 
-/// A process matched by find_moonraker_processes().
-struct ProcMatch {
-    long pid = 0;
-    std::string cmdline; ///< NULs collapsed to spaces
-};
+/// The process-table reader these probes match against.
+using helix::proc::decode_proc_cmdline;
+using helix::proc::ProcMatch;
+using helix::proc::read_process_table;
 
 /**
  * @brief Local addresses in LISTEN state on @p port, from /proc/net/tcp content
@@ -64,10 +65,6 @@ std::vector<std::string> parse_listeners_for_port(const std::string& proc_net_tc
  */
 bool split_host_port(const std::string& base_url, std::string& host, uint16_t& port,
                      uint16_t fallback = helix::kDefaultMoonrakerPort);
-
-/// Collapse a raw /proc/<pid>/cmdline (NUL-separated argv) into one line.
-/// Trailing NULs are dropped; embedded ones become single spaces.
-std::string decode_proc_cmdline(const std::string& raw);
 
 /// True when @p cmdline contains any of @p needles (case-sensitive substring).
 bool cmdline_matches_any(const std::string& cmdline, const std::vector<std::string>& needles);
@@ -121,9 +118,15 @@ std::vector<std::string> listeners_on_port(uint16_t port);
  */
 std::vector<ProcMatch> select_moonraker_processes(const std::vector<ProcMatch>& candidates);
 
-/// Every process under @p proc_root with a non-empty cmdline (kernel threads
-/// have none). Empty on a system without /proc.
-std::vector<ProcMatch> read_process_table(const std::string& proc_root = "/proc");
+/**
+ * @brief Whether @p cmdline (NULs collapsed to spaces) runs Moonraker itself
+ *
+ * moonruster as the program, a `moonraker.py` or `moonraker` script as the
+ * program or its interpreter's script, or `-m moonraker`. A companion whose name
+ * starts with "moonraker" (moonraker-obico, moonraker-telegram-bot) is not one,
+ * nor is any process that only names moonraker.conf in its arguments.
+ */
+bool is_moonraker_server(const std::string& cmdline);
 
 /// Processes whose cmdline mentions Moonraker or Klipper. Empty on a system
 /// without /proc, or when neither is running — which is itself the finding.
@@ -223,5 +226,15 @@ LocalIncludePlan plan_local_include(const std::vector<ProcMatch>& procs,
  */
 bool append_include_to_local_config(const std::string& config_abs,
                                     const std::string& include_target, std::string& error);
+
+/**
+ * @brief What this host knows about the configured Moonraker at @p host : @p port
+ *
+ * For moonraker_liveness::classify(). Locality from is_moonraker_on_same_host(); for
+ * a local Moonraker, its server processes (is_moonraker_server()), any listener on
+ * the port, and /proc/uptime. Blocking: a worker thread's job.
+ */
+moonraker_liveness::Evidence moonraker_liveness_evidence(const std::string& host, int port,
+                                                         ConnectFailureKind last_failure);
 
 } // namespace helix::diag

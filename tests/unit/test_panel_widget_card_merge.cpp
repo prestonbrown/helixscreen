@@ -43,13 +43,9 @@ namespace {
 
 /// Minimal stand-in so the test does not depend on any real widget's XML.
 struct StubWidget : helix::PanelWidget {
-    std::string id_;
-    explicit StubWidget(std::string id) : id_(std::move(id)) {}
+    explicit StubWidget(std::string id) : PanelWidget(id) {}
     void attach(lv_obj_t*, lv_obj_t*) override {}
     void detach() override {}
-    const char* id() const override {
-        return id_.c_str();
-    }
     std::string get_component_name() const override {
         return "test_card_merge_stub";
     }
@@ -153,6 +149,12 @@ size_t check_card_containment(const std::string& panel_id, const nlohmann::json&
     for (size_t i = 0; i < ids.size(); i++) {
         const auto* def = helix::find_widget_def(ids[i]);
         if (!def || !def->merges_into_card || !lv_obj_find_by_name(container, ids[i].c_str())) {
+            continue;
+        }
+        const bool strip = std::any_of(widgets.begin(), widgets.end(), [&](const auto& w) {
+            return w["id"] == ids[i] && w["rowspan"] == 1;
+        });
+        if (strip) {
             continue;
         }
         INFO("widget " << ids[i] << " asked for the shared card");
@@ -540,4 +542,77 @@ TEST_CASE_METHOD(XMLTestFixture, "Card merge: re-seating every tile keeps their 
     CHECK(lock_widget->last_colspan == 2 * kTpc);
 
     mgr.clear_panel_config(panel_id);
+}
+
+TEST_CASE_METHOD(XMLTestFixture,
+                 "Card merge: a widget one track tall sits bare, and its neighbour's card stops "
+                 "at it",
+                 "[manager][card_merge]") {
+    helix::init_widget_registrations();
+    lv_xml_register_component_from_data(
+        "test_card_merge_stub",
+        "<component><view extends=\"lv_obj\" width=\"100%\" height=\"100%\"/></component>");
+    REQUIRE(kTpc > 1);
+    const auto* def = helix::find_widget_def("shutdown");
+    REQUIRE(def != nullptr);
+    REQUIRE(def->supports_half_row);
+    REQUIRE(def->merges_into_card);
+
+    ScopedWidgetFactory a("shutdown", stub_factory());
+    ScopedWidgetFactory b("lock", stub_factory());
+
+    // A one-track strip across the top, a whole-cell widget right under it.
+    nlohmann::json widgets = {{{"id", "shutdown"},
+                               {"enabled", true},
+                               {"col", 0},
+                               {"row", 0},
+                               {"colspan", kTpc},
+                               {"rowspan", 1}},
+                              {{"id", "lock"},
+                               {"enabled", true},
+                               {"col", 0},
+                               {"row", 1},
+                               {"colspan", kTpc},
+                               {"rowspan", kTpc}}};
+    const size_t cards = check_card_containment("test_card_merge_strip", widgets,
+                                                {"shutdown", "lock"}, test_screen());
+    // One card, for lock alone: check_card_containment() fails any card that
+    // reaches the strip without covering it, and requires lock to be backed.
+    CHECK(cards == 1);
+
+    // The strip on its own draws no card at all.
+    nlohmann::json strip_only = nlohmann::json::array({widgets[0]});
+    CHECK(check_card_containment("test_card_merge_strip_only", strip_only, {"shutdown"},
+                                 test_screen()) == 0);
+}
+
+// Separate cards: the theme gives every widget a card of its own, so touching
+// widgets stay apart with the gutter showing between them.
+TEST_CASE("Card rects: separate cards give each merging widget its own footprint",
+          "[manager][card_merge]") {
+    // Two 2x2 widgets side by side and a 4x2 widget under them: one component.
+    const std::vector<CardFootprint> footprints = {
+        {0, 0, 2, 2, true}, {2, 0, 2, 2, true}, {0, 2, 4, 2, true}};
+
+    const auto fused = card_background_rects(footprints, CardStyle::Fused);
+    REQUIRE(fused.size() == 1);
+    CHECK(fused[0] == CardRect{0, 0, 4, 4});
+
+    const auto separate = card_background_rects(footprints, CardStyle::Separate);
+    REQUIRE(separate.size() == 3);
+    CHECK(separate[0] == CardRect{0, 0, 2, 2});
+    CHECK(separate[1] == CardRect{2, 0, 2, 2});
+    CHECK(separate[2] == CardRect{0, 2, 4, 2});
+}
+
+TEST_CASE("Card rects: separate cards still skip opted-out and one-track widgets",
+          "[manager][card_merge]") {
+    const std::vector<CardFootprint> footprints = {
+        {0, 0, 2, 2, false}, // brings its own background
+        {2, 0, 2, 1, true},  // one track tall: a status strip
+        {2, 1, 2, 2, true},
+    };
+    const auto separate = card_background_rects(footprints, CardStyle::Separate);
+    REQUIRE(separate.size() == 1);
+    CHECK(separate[0] == CardRect{2, 1, 2, 2});
 }

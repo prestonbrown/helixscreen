@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
-#include "core/text_io.h"
+#include "core/file_io.h"
 #include "helix_fs.h"
 
 #include <string>

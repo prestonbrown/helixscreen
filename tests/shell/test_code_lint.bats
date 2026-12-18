@@ -167,6 +167,25 @@ SHAPES
     lacks "helix::Regex" "$output"
 }
 
+@test "the move-order gate catches std::move(X) after a read through X and stays quiet on the split form and opt-outs" {
+    local f="${BATS_TEST_TMPDIR}/move_shapes.cpp"
+    cat > "$f" <<'SHAPES'
+ModalStack::instance().assume_ownership(modal->backdrop(), std::move(modal));
+stack.adopt(m.backdrop(), std::move(m));
+// stack.adopt(m.backdrop(), std::move(m));
+stack.adopt(m->backdrop(), std::move(m)); // MOVE_ORDER_OK: test fixture
+lv_obj_t* backdrop = modal->backdrop();
+stack.adopt(backdrop, std::move(modal));
+stack.adopt(other->backdrop(), std::move(modal));
+stack.adopt(this_modal->backdrop(), std::move(modal));
+SHAPES
+    run move_arg_order_offenders "$f"
+    [ "$status" -eq 0 ]
+    [ "${#lines[@]}" -eq 2 ]
+    contains ":1:" "$output"
+    contains ":2:" "$output"
+}
+
 @test "the event-sweep gate catches removal by index and stays quiet on named removal and opt-outs" {
     local f="${BATS_TEST_TMPDIR}/sweep_shapes.cpp"
     cat > "$f" <<'SHAPES'
@@ -384,6 +403,17 @@ SHAPES
   done <<< "$output"
 }
 
+@test "the coverage gate's dry run leaves the obsolete count to the obsolete command" {
+  # The gate reads one thing out of the sync, whether a key is missing. The
+  # count of keys nothing references is a by-product whose reference scan
+  # reads every string literal under seven trees, so the gate opts out.
+  run grep -n 'translation_sync.py sync' scripts/qc/translation_coverage.sh
+  [ "$status" -eq 0 ]
+  while IFS= read -r line; do
+    contains "--skip-obsolete" "$line"
+  done <<< "$output"
+}
+
 @test "the coverage gate wakes on src and ui_xml, not just translations" {
   # A new lv_tr() in src/ or a label_tag in ui_xml/ is what ADDS an untranslated
   # string; gating the check on ^translations/ alone would sleep through exactly
@@ -394,20 +424,25 @@ SHAPES
   [[ "$output" == *"^src/"* ]]
 }
 
-@test "the coverage gate fails on empty locale values via CI's pytest" {
+@test "empty locale values are the python step's: the gate leaves them to it, and the step selects them" {
   # The dry run proves a KEY exists; `make translation-sync` writes a new key
   # as an EMPTY placeholder, and an empty value renders as empty text in that
-  # locale (the English-tag fallback only fires on a MISSING key). The gate
-  # must run the same scan CI's Code Quality job runs -
-  # tests/python/test_cpp_translation_coverage.py - so a tree the hook passes
-  # cannot fail CI on the same rule.
-  if [ ! -x .venv/bin/python ]; then
-    skip "translations venv not set up (run 'make venv-setup')"
-  fi
+  # locale. tests/python/test_cpp_translation_coverage.py and
+  # test_explicit_tag_coverage.py fail on it, and must still run wherever the
+  # quality sweep no longer runs them: CI's pytest step and land-gate's python
+  # step, for a C++, XML or catalog change.
   run bash -c "sed -n '/^qc_translation_coverage() {/,/^}/p' scripts/qc/translation_coverage.sh"
-  [ "$status" -eq 0 ]
-  contains "tests/python/test_cpp_translation_coverage.py" "$output"
-  contains "-m pytest" "$output"
+  lacks "-m pytest" "$output"
+  run grep -F '.venv/bin/pytest tests/python/' .github/workflows/quality.yml
+  [ "$status" -eq 0 ] || fail "CI no longer runs tests/python"
+  run python3 - <<'PY'
+import sys; sys.path.insert(0, "scripts")
+import gate_select as g
+assert "tests/python/test_cpp_translation_coverage.py" in g.PYTHON_CXX_READERS
+for p in ("ui_xml/x.xml", "translations/de.yml"):
+    assert g.matches(p, g.PYTHON_ALL), p
+PY
+  [ "$status" -eq 0 ] || fail "$output"
 }
 
 # A missing .venv used to turn this gate into a warning in every mode. The full
@@ -930,6 +965,22 @@ EOF
     [[ "$output" == *"offender.xml"* ]]
 }
 
+@test "the Z-offset save-surface gate accepts a binding through a prop defaulting to the rule" {
+    local d="${BATS_TEST_TMPDIR}/zoffset_prop"
+    mkdir -p "$d"
+    printf '%s\n' '<prop name="save_subject" type="string" default="z_offset_save_available"/>' \
+        '<ui_button name="header_save_z_offset"><bind_flag_if_eq subject="$save_subject" flag="hidden" ref_value="0"/></ui_button>' \
+        > "$d/bound.xml"
+    printf '%s\n' '<prop name="save_subject" type="string" default="something_else"/>' \
+        '<ui_button name="header_save_z_offset"><bind_flag_if_eq subject="$save_subject" flag="hidden" ref_value="0"/></ui_button>' \
+        > "$d/offender.xml"
+
+    run zoffset_save_buttons_unbound "$d/bound.xml" "$d/offender.xml"
+    [ "$status" -eq 0 ] || fail "status $status"
+    lacks "bound.xml" "$output" || fail "a prop-bound surface was flagged"
+    contains "offender.xml" "$output"
+}
+
 @test "the weight-poll gate fires when the poll writes a whole SlotInfo" {
     # Meta-test: a gate that cannot fail is not a gate.
     local mutated="${BATS_TEST_TMPDIR}/spoolman_manager_whole_struct.cpp"
@@ -1232,7 +1283,7 @@ EOF
 }
 
 getenv_pointer_live_across_setenv_files() {
-    python3 scripts/check_getenv_setenv.py "$@"
+    python3 scripts/check_source_rules.py --rule getenv-setenv "$@"
 }
 
 @test "the getenv/setenv gate fails on a missing scan root" {
@@ -1240,6 +1291,21 @@ getenv_pointer_live_across_setenv_files() {
     run getenv_pointer_live_across_setenv_files "${BATS_TEST_TMPDIR}/no-such-root"
     [ "$status" -ne 0 ]
     contains "does not exist" "$output"
+}
+
+@test "the getenv/setenv rule lists its own scan roots sorted by path" {
+    # Without FILE arguments the rule walks the roots it names, and the sites
+    # come out by path, not one suffix at a time.
+    local root="${BATS_TEST_TMPDIR}/roots" d
+    for d in tests src include tools firmware android server moonraker-plugin ui_xml; do
+        mkdir -p "$root/$d"
+        printf 'int base;\n' > "$root/$d/base.cpp"
+    done
+    printf 'void f() {\n    const char* p = getenv("A");\n    setenv("A", "b", 1);\n    use(p);\n}\n' > "$root/tests/b.cpp"
+    printf 'void g() {\n    const char* q = getenv("A");\n    setenv("A", "b", 1);\n    use(q);\n}\n' > "$root/tests/a.h"
+    run python3 scripts/check_source_rules.py --rule getenv-setenv --root "$root"
+    [ "$status" -eq 1 ] || fail "two stale pointers passed: $output"
+    [[ "$output" == *"tests/a.h:2:"*"tests/b.cpp:2:"* ]]
 }
 
 @test "the getenv/setenv gate fires on a pointer restored after a setenv" {
@@ -1672,9 +1738,9 @@ EOF
 }
 
 @test "the own-endpoint gate fires on a plain requests:: call" {
-    local d="${BATS_TEST_TMPDIR}/offender/src/system"
-    mkdir -p "$d"
-    printf '    // requests::request is fine in a comment\n' > "$d/update_checker.cpp"
+    local d="${BATS_TEST_TMPDIR}/offender/src/diagnostics"
+    mkdir -p "$d" "$d/../update"
+    printf '    // requests::request is fine in a comment\n' > "$d/../update/update_checker.cpp"
     printf '    auto r = requests::request(req);\n' > "$d/telemetry_manager.cpp"
     printf '    hv::HttpClient cli;\n' > "$d/crash_reporter.cpp"
     printf '    req->headers["X-API-Key"] = kApiKey;\n' > "$d/ingest_client.cpp"
@@ -1743,7 +1809,7 @@ CPP
 }
 
 # The ratchet compares per-file counts to the baseline.
-@test "the vendor-branch gate fails above a nonzero baseline, passes at it, and fails below it only at a push" {
+@test "the vendor-branch gate fails above a nonzero baseline, passes at it, and passes below it" {
     local root="$BATS_TEST_TMPDIR/ratchet"
     mkdir -p "$root/src/ui" "$root/src/ui/filament" "$root/src/ui/print"
     printf 'bool a(AmsType t) { return t == AmsType::CFS; }\nbool b(AmsType t) { return t != AmsType::AFC; }\n' \
@@ -1755,12 +1821,9 @@ CPP
     run python3 scripts/check_vendor_branches.py --root "$root" --baseline "$root/base.txt"
     [ "$status" -eq 0 ] || fail "two branches at a baseline of two failed: $output"
     printf '3 src/ui/x.cpp:amstype-branch\n' > "$root/base.txt"
-    run env HELIX_RATCHET_STRICT=0 python3 scripts/check_vendor_branches.py --root "$root" --baseline "$root/base.txt"
-    [ "$status" -eq 0 ] || fail "below baseline failed at commit: $output"
+    run python3 scripts/check_vendor_branches.py --root "$root" --baseline "$root/base.txt"
+    [ "$status" -eq 0 ] || fail "below baseline failed: $output"
     contains "lowered" "$output"
-    run env HELIX_RATCHET_STRICT=1 python3 scripts/check_vendor_branches.py --root "$root" --baseline "$root/base.txt"
-    [ "$status" -eq 1 ] || fail "below baseline passed at a push: $output"
-    contains "src/ui/x.cpp:amstype-branch: 3 -> 2" "$output"
 }
 
 @test "the vendor-branch gate is quiet on AmsType::NONE and on build-shape macros" {
@@ -1882,7 +1945,7 @@ SHAPES
 }
 
 init_list_ternary_offenders() {
-    python3 scripts/check_init_list_ternary.py "$@"
+    python3 scripts/check_source_rules.py --rule init-list-ternary "$@"
 }
 
 @test "the initializer_list ternary gate flags stored, braced and member picks and stays quiet on a call argument" {
@@ -1927,7 +1990,7 @@ void hatch(bool c) {
 std::initializer_list<int> plain = {1, 2};
 SHAPES
     run init_list_ternary_offenders "$f"
-    [ "$status" -eq 0 ]
+    [ "$status" -eq 1 ]
     [ "${#lines[@]}" -eq 5 ]
     contains "init_list_shapes.cpp:2:" "$output"
     contains "init_list_shapes.cpp:6:" "$output"
@@ -1949,7 +2012,7 @@ SHAPES
     local f="${BATS_TEST_TMPDIR}/afc_status_parse.cpp"
     cp "$BATS_TEST_DIRNAME/fixtures/afc_status_parse_pre_40318bf81d.cpp.txt" "$f"
     run init_list_ternary_offenders "$f"
-    [ "$status" -eq 0 ]
+    [ "$status" -eq 1 ]
     contains "afc_status_parse.cpp:" "$output"
     contains "std::initializer_list<const char*>{\"name\", \"filament_name\"}" "$output"
 }
@@ -2107,6 +2170,41 @@ EOF
     lacks "FMT_INCLUDE_OK" "$output"
 }
 
+@test "the lints skip a tracked file a pending commit deletes and still read the rest" {
+    fixture_root
+    git init -q .
+    git config user.email t@example.com
+    git config user.name t
+    printf '#include <fmt/format.h>\n' | put src/live.cpp
+    printf '#include <fmt/format.h>\n' | put src/doomed.cpp
+    git add src
+    git commit -qm "two offenders"
+    # A path-limited commit records the deletion when it lands, not before.
+    rm src/doomed.cpp
+
+    run lint_bare_fmt_include
+    [ "$status" -eq 1 ]
+    contains "src/live.cpp:1" "$output"
+    lacks "doomed" "$output"
+    lacks "is gone" "$output"
+}
+
+@test "a tree whose only offender is a tracked file a pending commit deletes lints clean" {
+    fixture_root
+    git init -q .
+    git config user.email t@example.com
+    git config user.name t
+    printf 'int live = 0;\n' | put src/live.cpp
+    printf '#include <fmt/format.h>\n' | put src/doomed.cpp
+    git add src
+    git commit -qm "one offender"
+    rm src/doomed.cpp
+
+    run lint_bare_fmt_include
+    [ "$status" -eq 0 ]
+    [ -z "$output" ]
+}
+
 @test "the json.hpp header lint catches the full library and stays quiet on json_fwd.h and opt-outs" {
     local f="$BATS_TEST_TMPDIR/json.h"
     cat > "$f" <<'EOF'
@@ -2156,6 +2254,23 @@ EOF
     contains "limit $UI_NAV_MANAGER_INCLUDER_LIMIT" "$output"
 }
 
+@test "the ui_nav_manager.h lint counts Application's translation units as one includer" {
+    local i
+    fixture_root
+    mkdir -p include
+    for i in $(seq $((UI_NAV_MANAGER_INCLUDER_LIMIT - 1))); do
+        printf '#include "ui_nav_manager.h"\n' | put "src/ui/includer_$i.cpp"
+    done
+    printf '#include "ui_nav_manager.h"\n' | put src/application/application.cpp
+    printf '#include "ui_nav_manager.h"\n' | put src/application/application_display.cpp
+    printf '#include "ui_nav_manager.h"\n' | put src/application/application_startup.cpp
+    run lint_ui_nav_manager_includers
+    [ "$status" -eq 0 ] || fail "$output"
+    printf '#include "ui_nav_manager.h"\n' | put src/application/application_sdl_shortcuts.cpp
+    run lint_ui_nav_manager_includers
+    [ "$status" -eq 1 ]
+}
+
 @test "the ESP32 heap-walk lint fires on a walk in a per-event path and skips comments" {
     local f
     fixture_root
@@ -2181,7 +2296,7 @@ EOF
         put include/ui_guided_device_flow.h
     printf 'void (*const kFlows[])() = {\n    register_wifi_device_flows,\n    register_led_device_flows,\n};\n' |
         put src/ui/filament/ui_guided_device_flow.cpp
-    printf '    register_builtin_guided_device_flows();\n' | put src/application/application.cpp
+    printf '    register_builtin_guided_device_flows();\n' | put src/application/application_startup.cpp
     printf '    register_builtin_guided_device_flows();\n' | put firmware/helixscreen-esp32/components/helixapp/app_boot.cpp
     run lint_guided_device_flows
     [ "$status" -eq 0 ] || fail "$output"
@@ -2192,6 +2307,46 @@ EOF
     [ "$status" -eq 1 ]
     contains "register_led_device_flows" "$output"
     contains "app_boot.cpp does not call" "$output"
+}
+
+@test "the custom-widget lint fires on a boot path that skips the shared list or registers its own" {
+    local boot=firmware/helixscreen-esp32/components/helixapp/app_boot.cpp
+    fixture_root
+    printf '    helix::register_custom_widgets();\n' | put src/application/application_startup.cpp
+    printf '    helix::register_custom_widgets();\n' | put "$boot"
+    run lint_custom_widgets_shared
+    [ "$status" -eq 0 ] || fail "$output"
+    printf '    helix::register_custom_widgets();\n    helix::ui::register_plate_glow_widget();\n' |
+        put src/application/application_startup.cpp
+    run lint_custom_widgets_shared
+    [ "$status" -eq 1 ]
+    contains "application_startup.cpp:2:" "$output"
+    printf '    helix::register_custom_widgets();\n' | put src/application/application_startup.cpp
+    printf '    ui_card_register();\n' | put "$boot"
+    run lint_custom_widgets_shared
+    [ "$status" -eq 1 ]
+    contains "app_boot.cpp does not call register_custom_widgets() once" "$output"
+    contains "app_boot.cpp:1:" "$output"
+}
+
+@test "the custom-widget lint reads every desktop boot file and code, not comments" {
+    local boot=firmware/helixscreen-esp32/components/helixapp/app_boot.cpp
+    fixture_root
+    printf 'void register_custom_widgets() {\n    ui::register_unit_art_widget();\n    ui_temp_display_init();\n}\n' |
+        put src/xml_registration.cpp
+    printf '    helix::register_custom_widgets();\n    ui_notification_init();\n' | put src/application/application_startup.cpp
+    printf '    helix::register_custom_widgets();\n' | put "$boot"
+    run lint_custom_widgets_shared
+    [ "$status" -eq 0 ] || fail "$output"
+    printf '    ui_temp_display_init();\n' | put src/application/application.cpp
+    run lint_custom_widgets_shared
+    [ "$status" -eq 1 ]
+    contains "src/application/application.cpp:1:" "$output"
+    printf '    // helix::register_custom_widgets(); runs in Phase 5\n' | put src/application/application.cpp
+    printf '    // helix::register_custom_widgets(); runs in Phase 5\n' | put "$boot"
+    run lint_custom_widgets_shared
+    [ "$status" -eq 1 ]
+    contains "app_boot.cpp does not call register_custom_widgets() once" "$output"
 }
 
 @test "the RegistryKey name lint names a name two keys share" {
@@ -2215,6 +2370,50 @@ EOF
     printf 'int x;\n' > "$d/c.cpp"
     run test_access_duplicates "$d"
     contains "no TestAccess class found" "$output"
+}
+
+# Lays out tests/ under $BATS_TEST_TMPDIR/mockclients with the real helper's
+# path, cds there, and writes $1 as tests/unit/client.cpp.
+mock_client_tree() {
+    local d="$BATS_TEST_TMPDIR/mockclients"
+    mkdir -p "$d/tests/test_helpers" "$d/tests/unit"
+    printf 'class MockClientSubclass : public MoonrakerClientMock {\n};\n' \
+        > "$d/tests/test_helpers/mock_client_subclass.h"
+    printf '%s\n' "$1" > "$d/tests/unit/client.cpp"
+    cd "$d"
+}
+
+@test "the mock-client lint names a direct MoonrakerClientMock subclass and spares the helper" {
+    mock_client_tree 'class Direct : public MoonrakerClientMock {};'
+    printf 'class Wrapped : public helix::testing::MockClientSubclass {\n};\n' > tests/unit/b.cpp
+    printf 'class Access : public MoonrakerClientMockTestAccess {\n};\n' >> tests/unit/b.cpp
+    printf 'void f(int a, MoonrakerClientMock& c);\n// Mock stack: MoonrakerClientMock\n' >> tests/unit/b.cpp
+    run mock_client_direct_subclasses tests
+    contains "client.cpp:1:" "$output"
+    lacks "b.cpp" "$output"
+    lacks "mock_client_subclass.h" "$output"
+}
+
+@test "the mock-client lint spares the helper's path only, not another file of that name" {
+    mock_client_tree 'class Wrapped : public helix::testing::MockClientSubclass {};'
+    mkdir -p tests/other
+    printf 'class Copy : public MoonrakerClientMock {\n};\n' > tests/other/mock_client_subclass.h
+    run mock_client_direct_subclasses tests
+    contains "tests/other/mock_client_subclass.h:1:" "$output"
+}
+
+@test "the mock-client lint names a subclass with no access specifier" {
+    mock_client_tree 'struct Bare : MoonrakerClientMock {};'
+    run mock_client_direct_subclasses tests
+    contains "client.cpp:1:" "$output"
+}
+
+@test "the mock-client lint names MoonrakerClientMock after a comma or behind virtual" {
+    mock_client_tree 'class Second : public Foo, MoonrakerClientMock {};'
+    printf 'class Virt : virtual public MoonrakerClientMock {};\n' >> tests/unit/client.cpp
+    run mock_client_direct_subclasses tests
+    contains "client.cpp:1:" "$output"
+    contains "client.cpp:2:" "$output"
 }
 
 @test "the chamber-target lint fires on the raw subject and stays quiet on the effective one" {
@@ -2304,10 +2503,10 @@ EOF
     [ "$status" -eq 2 ]
 }
 
-@test "quality-checks.sh runs each code-lint group as its own gate, the source group at push" {
+@test "quality-checks.sh runs each code-lint group as its own gate, the source group in the full sweep" {
     local gate group
     eval "$(grep '^QC_ALL=' scripts/quality-checks.sh)"
-    eval "$(grep '^QC_PUSH_ONLY=' scripts/quality-checks.sh)"
+    eval "$(grep '^QC_WHOLE_TREE=' scripts/quality-checks.sh)"
     for gate in code_lint:src test_lint:tests ui_lint:ui; do
         group=${gate#*:}
         gate=qc_${gate%%:*}
@@ -2315,7 +2514,7 @@ EOF
         grep -q "scripts/code_lint.sh --group $group " "scripts/qc/${gate#qc_}.sh" ||
             fail "$gate does not run the $group group"
     done
-    [[ " $QC_PUSH_ONLY " == *" qc_code_lint "* ]] || fail "qc_code_lint is not push-only"
+    [[ " $QC_WHOLE_TREE " == *" qc_code_lint "* ]] || fail "qc_code_lint is not a whole-tree gate: a commit would wait for it"
 }
 
 @test "a failing lint fails its quality-checks gate" {

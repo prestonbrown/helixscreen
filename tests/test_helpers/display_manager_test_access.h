@@ -6,6 +6,7 @@
 #include "display_backend.h"
 #include "display_manager.h"
 
+#include <functional>
 #include <memory>
 
 // Test-only seam (#1049). DisplayManager declares this class as a friend, so the
@@ -29,6 +30,11 @@ class DisplayManagerTestAccess {
 
     static void set_use_power_off(DisplayManager& dm, bool use_power_off) {
         dm.m_sleep.m_use_power_off = use_power_off;
+    }
+
+    // init() sets this when /display/panel_power_off is present in the config.
+    static void set_power_off_explicit(DisplayManager& dm, bool power_off_explicit) {
+        dm.m_power_off_explicit = power_off_explicit;
     }
 
     static void schedule_brightness_reassert(DisplayManager& dm) {
@@ -220,6 +226,21 @@ class DisplayManagerTestAccess {
         dm.m_refresh_timing = timing;
     }
 
+    // Turns on the fade into sleep and out on wake and replaces the clock it reads, so a test
+    // steps a fade by hand with fade_step() instead of waiting on LVGL's timer.
+    static void enable_sleep_fade(DisplayManager& dm, std::function<uint32_t()> clock) {
+        dm.m_sleep.m_fade_enabled = true;
+        dm.m_sleep.m_fade_clock = std::move(clock);
+    }
+
+    static void fade_step(DisplayManager& dm) {
+        dm.m_sleep.fade_step();
+    }
+
+    static bool is_fading(DisplayManager& dm) {
+        return dm.m_sleep.is_fading();
+    }
+
     static void set_display_sleeping(DisplayManager& dm, bool sleeping) {
         dm.m_sleep.m_display_sleeping = sleeping;
     }
@@ -247,4 +268,21 @@ class DisplayManagerTestAccess {
         dm.m_sleep.m_screensaver_active = active;
     }
 #endif
+};
+
+/// Publishes @p dm as DisplayManager::instance() for a scope and restores the manager that
+/// was published before it, for a test that never runs init().
+class ActiveDisplayManagerScope {
+  public:
+    explicit ActiveDisplayManagerScope(DisplayManager* dm) : previous_(DisplayManager::instance()) {
+        DisplayManagerTestAccess::set_active_instance(dm);
+    }
+    ~ActiveDisplayManagerScope() {
+        DisplayManagerTestAccess::set_active_instance(previous_);
+    }
+    ActiveDisplayManagerScope(const ActiveDisplayManagerScope&) = delete;
+    ActiveDisplayManagerScope& operator=(const ActiveDisplayManagerScope&) = delete;
+
+  private:
+    DisplayManager* previous_;
 };

@@ -23,8 +23,12 @@
 #include "lvgl.h"
 #include "moonraker_error.h"
 #include "plr_plugin_rpc.h"
+#include "printer_motion_state.h"
+#include "printer_network_state.h"
 #include "printer_state.h"
+#include "printer_temperature_state.h"
 #include "settings_manager.h"
+#include "system/usage_actions.h"
 #include "unit_conversions.h"
 
 #include <spdlog/fmt/fmt.h>
@@ -65,6 +69,10 @@ static helix::Subject s_plr_error;
 static char s_plr_error_buf[256];
 static helix::Subject s_plr_warn_layer_start;
 static helix::Subject s_plr_jog_step;
+/// The selected jog step in microns, and the toolhead's Z in microns: what the
+/// Z adjuster's tape zooms by and shows.
+static helix::Subject s_plr_jog_step_microns;
+static helix::Subject s_plr_z_microns;
 /// 1 once the plugin reports the resumed print starting.
 static helix::Subject s_plr_print_starting;
 /// 1 once a downward jog has landed on the tier-1 Z step.
@@ -87,6 +95,15 @@ bool s_wizard_open = false;
 constexpr const char* kNotifyHandler = "plr_wizard";
 constexpr std::array<double, 3> kJogStepsMm = {0.05, 0.1, 1.0};
 constexpr int kDefaultJogStep = 1;
+
+int jog_step_microns(int index) {
+    return static_cast<int>(std::lround(kJogStepsMm[static_cast<size_t>(index)] * 1000.0));
+}
+
+void select_jog_step(int index) {
+    lv_subject_set_int(&s_plr_jog_step, index);
+    lv_subject_set_int(&s_plr_jog_step_microns, jog_step_microns(index));
+}
 constexpr const char* kLayerStartWarning = "layer_start";
 
 /// A translated format string applied to @p args. A mistranslated
@@ -130,9 +147,9 @@ bool plr_wizard_open() {
 }
 
 const char* plr_progress_step_text(const std::string& step) {
-    // prepare; the heat steps come again in commit when it re-heats. A nozzle
-    // frozen into the part is heated where it stopped before any lift, then
-    // drops to standby once it has let go.
+    // The steps of prepare; the heat steps come again in commit when it re-heats.
+    // A nozzle frozen into the part is heated where it stopped before any lift,
+    // then drops to standby once it has let go.
     if (step == "bed_wait") {
         return lv_tr("Heating the bed");
     }
@@ -185,9 +202,7 @@ PlrWizardOverlay::~PlrWizardOverlay() {
     }
 }
 
-// ============================================================================
 // SUBJECTS / CALLBACKS
-// ============================================================================
 
 void PlrWizardOverlay::init_subjects() {
     init_subjects_guarded([this]() {
@@ -210,6 +225,9 @@ void PlrWizardOverlay::init_subjects() {
         UI_MANAGED_SUBJECT_STRING(s_plr_error, s_plr_error_buf, "", "plr_wizard_error", subjects_);
         UI_MANAGED_SUBJECT_INT(s_plr_warn_layer_start, 0, "plr_warn_layer_start", subjects_);
         UI_MANAGED_SUBJECT_INT(s_plr_jog_step, kDefaultJogStep, "plr_jog_step", subjects_);
+        UI_MANAGED_SUBJECT_INT(s_plr_jog_step_microns, jog_step_microns(kDefaultJogStep),
+                               "plr_jog_step_microns", subjects_);
+        UI_MANAGED_SUBJECT_INT(s_plr_z_microns, 0, "plr_wizard_z_microns", subjects_);
         UI_MANAGED_SUBJECT_INT(s_plr_print_starting, 0, "plr_print_starting", subjects_);
         UI_MANAGED_SUBJECT_INT(s_plr_z_jogged, 0, "plr_z_jogged", subjects_);
         UI_MANAGED_SUBJECT_INT(s_plr_need_part, 0, "plr_need_part", subjects_);
@@ -250,9 +268,7 @@ void PlrWizardOverlay::register_callbacks() {
     });
 }
 
-// ============================================================================
 // UI CREATION / LIFECYCLE
-// ============================================================================
 
 lv_obj_t* PlrWizardOverlay::create(lv_obj_t* parent) {
     if (!OverlayBase::create(parent)) {
@@ -305,7 +321,7 @@ void PlrWizardOverlay::open(IMoonrakerAPI* api) {
                             &s_plr_need_cold_bed, &s_plr_warn_layer_start, &s_plr_print_starting}) {
         lv_subject_set_int(s, 0);
     }
-    lv_subject_set_int(&s_plr_jog_step, kDefaultJogStep);
+    select_jog_step(kDefaultJogStep);
     lv_subject_set_string(&s_plr_progress, "");
     set_step(PlrWizardStep::Offer);
     listen_for_notifications();
@@ -334,9 +350,7 @@ void PlrWizardOverlay::on_dismissed() {
     jog_.reset();
 }
 
-// ============================================================================
 // STEP MACHINE
-// ============================================================================
 
 void PlrWizardOverlay::set_step(PlrWizardStep step) {
     step_ = step;
@@ -568,9 +582,7 @@ void PlrWizardOverlay::on_connection_changed(int state) {
     }
 }
 
-// ============================================================================
 // USER ACTIONS
-// ============================================================================
 
 void PlrWizardOverlay::handle_continue() {
     if (step_ == PlrWizardStep::Checks) {
@@ -597,6 +609,8 @@ void PlrWizardOverlay::handle_resume() {
     advance(Event{});
     if (step_ == PlrWizardStep::ZStep) {
         z_given_.reset();
+    } else {
+        helix::usage::count(helix::usage::Action::PlrRecoveryGuidedResumed);
     }
 }
 
@@ -610,7 +624,7 @@ void PlrWizardOverlay::handle_abort() {
 
 void PlrWizardOverlay::handle_step_select(int index) {
     if (index >= 0 && index < static_cast<int>(kJogStepsMm.size())) {
-        lv_subject_set_int(&s_plr_jog_step, index);
+        select_jog_step(index);
     }
 }
 
@@ -664,9 +678,7 @@ void PlrWizardOverlay::send_jog(const AxisMove& move) {
         }));
 }
 
-// ============================================================================
 // PRESENTATION
-// ============================================================================
 
 void PlrWizardOverlay::publish_plan() {
     if (!plan_ || !plan_reply_) {
@@ -682,7 +694,7 @@ void PlrWizardOverlay::publish_plan() {
     const std::string& path =
         reply.filename.empty() && status_.snapshot ? status_.snapshot->filename : reply.filename;
     const std::string file =
-        helix::gcode::get_display_filename(helix::gcode::resolve_gcode_filename(path));
+        helix::gcode::get_job_display_name(helix::gcode::resolve_gcode_filename(path));
     lv_subject_set_string(&s_plr_file, file.c_str());
     const std::string position =
         reply.layer ? tr_format(lv_tr("Layer {}, Z {:.2f} mm"), *reply.layer, reply.z_gcode)
@@ -729,11 +741,10 @@ void PlrWizardOverlay::update_bed_live() {
 void PlrWizardOverlay::update_z_display(int centimm) {
     position::format_position(centimm, s_plr_z_buf, sizeof(s_plr_z_buf));
     lv_subject_set_string(&s_plr_z, s_plr_z_buf);
+    lv_subject_set_int(&s_plr_z_microns, centimm * 10);
 }
 
-// ============================================================================
 // NOTIFICATIONS
-// ============================================================================
 
 void PlrWizardOverlay::listen_for_notifications() {
     if (!api_ || listening_) {

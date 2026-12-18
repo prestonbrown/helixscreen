@@ -11,7 +11,7 @@
  * the result with a rename rather than an in-place rewrite.
  */
 
-#include "core/text_io.h"
+#include "core/file_io.h"
 #include "system/moonraker_local_probe.h"
 
 #include <filesystem>
@@ -191,8 +191,7 @@ TEST_CASE("an empty include target is refused", "[local_append]") {
 
 TEST_CASE("an unwritable directory fails without damaging the original", "[local_append]") {
     if (::geteuid() == 0) {
-        SUCCEED("running as root — directory permissions do not apply");
-        return;
+        SKIP("running as root: directory permissions are not enforced");
     }
     TempDir tmp;
     const std::string path = tmp.file("moonraker.conf");

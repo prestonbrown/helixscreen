@@ -18,12 +18,12 @@
 
 #include "lvgl/lvgl.h"
 
+#include <optional>
+
 // Include theme_loader for ModePalette and ThemeData definitions
 #include "theme_loader.h"
 
-// ============================================================================
 // Table-Driven Style System Types
-// ============================================================================
 
 /// Style roles - each represents a semantic style in the theme system.
 /// Used to index into the style table for O(1) lookups.
@@ -36,6 +36,11 @@ enum class StyleRole {
     Pressed,
     CardPressed,
     Focused,
+    FocusRing,     ///< key or D-pad focus (LV_STATE_FOCUS_KEY)
+    FocusEdit,     ///< a value widget a key press put in edit mode (LV_STATE_EDITED)
+    FocusKnob,     ///< key focus on a slider or arc, drawn around its knob
+    FocusKnobEdit, ///< a slider or arc in key edit mode, drawn around its knob
+    FocusTrack,    ///< a slider's or arc's track under key focus: no ring of its own
     TextPrimary,
     TextMuted,
     TextSubtle,
@@ -57,6 +62,14 @@ enum class StyleRole {
     ButtonOutline,
     ButtonSuccess,
     ButtonWarning,
+    /// The accent variants drawn solid whatever the theme's button_style: a
+    /// dialog's confirming action (ui_button solid="true").
+    ButtonPrimarySolid,
+    ButtonSecondarySolid,
+    ButtonTertiarySolid,
+    ButtonDangerSolid,
+    ButtonSuccessSolid,
+    ButtonWarningSolid,
     ButtonDisabled,
     ButtonPressed,
     SeverityInfo,
@@ -69,6 +82,8 @@ enum class StyleRole {
     Slider,
     Spinner,
     Arc,
+    ProgressTrack,     ///< a progress_bar's track (LV_PART_MAIN), per the theme's progress_style
+    ProgressIndicator, ///< a progress_bar's fill (LV_PART_INDICATOR)
     COUNT
 };
 
@@ -98,6 +113,10 @@ struct ThemePalette {
     int shadow_width = 0;
     int shadow_opa = 0;
     int shadow_offset_y = 2;
+    /// How the accent button variants are drawn (theme `button_style`).
+    helix::ButtonStyle button_style = helix::ButtonStyle::Solid;
+    /// How progress bars are drawn (theme `progress_style`).
+    helix::ProgressStyle progress_style = helix::ProgressStyle::Sweep;
     /// Glass appearance: the shared styles carry glass shadows and rims. Set by ThemeManager
     /// from set_glass(), never by a theme file.
     bool glass = false;
@@ -119,6 +138,21 @@ void configure_pressed_for_tier(lv_style_t* style, PlatformTier tier,
 
 /// The card Pressed role: configure_pressed_for_tier with the primary ring.
 void configure_card_pressed(lv_style_t* style, const ThemePalette& palette);
+
+/// The FocusRing role: the ring a key or D-pad focus wears.
+void configure_focus_ring(lv_style_t* style, const ThemePalette& palette);
+
+/// The FocusEdit role: the ring a value widget wears in key edit mode.
+void configure_focus_edit(lv_style_t* style, const ThemePalette& palette);
+
+/// The FocusKnob role: the focus ring around a slider's or arc's knob.
+void configure_focus_knob(lv_style_t* style, const ThemePalette& palette);
+
+/// The FocusKnobEdit role: the edit-mode ring around a slider's or arc's knob.
+void configure_focus_knob_edit(lv_style_t* style, const ThemePalette& palette);
+
+/// The FocusTrack role: clears the track's outline, so the knob alone shows focus.
+void configure_focus_track(lv_style_t* style, const ThemePalette& palette);
 
 /**
  * @brief Breakpoint suffix for the nav_width token, e.g. "_small".
@@ -301,10 +335,6 @@ class ThemeManager {
     void apply_palette(const ThemePalette& palette);
 };
 
-// ============================================================================
-// End Table-Driven Style System Types
-// ============================================================================
-
 // Theme colors: Use theme_manager_get_color() to retrieve from globals.xml
 // Available tokens: primary_color, text_primary, text_muted, success_color, etc.
 
@@ -314,19 +344,7 @@ class ThemeManager {
 // Responsive breakpoints — authoritative definition lives in ui_breakpoint.h
 #include "ui_breakpoint.h"
 
-// Screen size presets for CLI (-s flag) — named to match responsive breakpoints
-#define UI_SCREEN_MICRO_W 480
-#define UI_SCREEN_MICRO_H 272
-#define UI_SCREEN_TINY_W 480
-#define UI_SCREEN_TINY_H 320
-#define UI_SCREEN_SMALL_W 480
-#define UI_SCREEN_SMALL_H 400
-#define UI_SCREEN_MEDIUM_W 800
-#define UI_SCREEN_MEDIUM_H 480
-#define UI_SCREEN_LARGE_W 1024
-#define UI_SCREEN_LARGE_H 600
-#define UI_SCREEN_XLARGE_W 1280
-#define UI_SCREEN_XLARGE_H 720
+// Screen size presets for CLI (-s flag) live with the tiers in core/breakpoint.h.
 
 // Spacing tokens (read with theme_manager_get_spacing()):
 //   space_xxs, space_xs, space_sm, space_md, space_lg, space_xl
@@ -365,6 +383,20 @@ class ThemeManager {
  */
 void theme_manager_init(lv_display_t* display, bool use_dark_mode);
 
+namespace helix {
+/**
+ * @brief Bring up the subjects the theme publishes, without registering any token
+ *
+ * The theme change generation, ui_breakpoint, ui_breakpoint_v, ui_is_portrait and
+ * ui_is_ultrawide, from @p display's geometry. theme_manager_init() publishes them
+ * this way; code binds them at any time after startup, so a process that has not run
+ * theme_manager_init() (a test case) calls this to have them live.
+ *
+ * @param display LVGL display the layout subjects are derived from
+ */
+void theme_manager_init_subjects(lv_display_t* display);
+} // namespace helix
+
 /**
  * @brief How many times theme_manager_init() performed a full rebuild
  *
@@ -373,6 +405,14 @@ void theme_manager_init(lv_display_t* display, bool use_dark_mode);
  */
 // NAMESPACE_OK: joins the global theme_manager_init/deinit family
 int theme_manager_full_init_count();
+
+/**
+ * @brief Whether theme_manager_init(@p display, @p use_dark_mode) would take its
+ * repeat guard: the theme is initialized for this display, at this size, in this
+ * mode, with its subjects live and a theme applied, so the call would register nothing.
+ */
+// NAMESPACE_OK: joins the global theme_manager_init/deinit family
+bool theme_manager_init_is_current(lv_display_t* display, bool use_dark_mode);
 
 /**
  * @brief Deinitialize the theme subjects, after the XML engine is gone
@@ -399,26 +439,54 @@ void theme_manager_deinit();
  * Returns the suffix string used to select responsive variants from globals.xml.
  * Useful for testing and debugging responsive behavior.
  *
- * @param resolution Screen dimension in pixels (typically responsive_dimension(display) —
- *                   the smaller of width and height, so portrait orientations pick a
- *                   breakpoint matched to the cramped axis).
+ * @param resolution Screen dimension in pixels, normally responsive_dimension(display)
  * @return one of "_micro", "_tiny", "_small", "_medium", "_large", "_xlarge",
  *         "_xxlarge". The band boundaries are the UI_BREAKPOINT_*_MAX defines in
- *         include/ui_breakpoint.h and are not repeated here - this list used to
- *         omit both "_micro" and "_xxlarge", which hid that a 480x272 screen
- *         (min dimension 272, so "_micro") is a tier of its own.
+ *         include/ui_breakpoint.h and are not repeated here. A 480x272 screen
+ *         (min dimension 272) is "_micro", a tier of its own.
  */
 const char* theme_manager_get_breakpoint_suffix(int32_t resolution);
 
 /**
- * @brief Return the smaller dimension of the display (width or height).
+ * @brief Make the XML engine's lengths follow the UI scale.
  *
- * Used for responsive breakpoint selection so portrait layouts pick a breakpoint
- * suited to the cramped axis. Landscape: typically returns height. Portrait:
- * returns width. Pass nullptr to use the default display.
+ * Two hooks. Every `<px>` const a component declares (globals.xml's included)
+ * scales as the component registers: a component's consts shadow the scaled
+ * copies the theme registers, so without it they stay at their authored size
+ * while the fonts beside them grow. And every literal length an element or a
+ * `<style>` writes (`width="240"`, `style_pad_all="12"`) scales as it is parsed;
+ * which attributes are lengths is the engine's table (lv_xml_px_scale.h). The
+ * scale is read at each registration and parse; call this once before
+ * globals.xml registers.
+ */
+namespace helix {
+void install_xml_px_scale();
+
+/// An authored pixel length at the UI scale now in force
+/// (DisplayMetrics::scaled_px() at DisplayMetrics::active_scale()): the
+/// rounding every token and XML literal goes through, for a C++ layout
+/// constant that has to grow with them.
+int32_t ui_px(int32_t authored_px);
+
+/// A theme's surface corner radius (cards, dialogs, inputs) for its
+/// BorderRadiusSizes index, at @p display's tier and the UI scale; nullptr is
+/// the default display.
+int theme_border_radius_px(lv_display_t* display, int size_index);
+
+/// The same for a button, whose largest size is the pill sentinel (9999),
+/// which is not a length and is returned as is.
+int theme_button_radius_px(lv_display_t* display, int size_index);
+} // namespace helix
+
+/**
+ * @brief The screen dimension the responsive ladder is keyed on.
+ *
+ * Returns the smaller of the display's horizontal and vertical resolution: the
+ * height on a landscape screen, the width on a portrait one. Portrait layouts
+ * therefore pick the breakpoint of the axis that is actually cramped.
  *
  * @param display LVGL display instance, or nullptr for the default display
- * @return min(horizontal_resolution, vertical_resolution), or 600 as a safe fallback
+ * @return min(horizontal, vertical) resolution, or 600 as a safe fallback
  */
 int32_t responsive_dimension(lv_display_t* display);
 
@@ -536,6 +604,22 @@ void theme_manager_register_responsive_spacing(lv_display_t* display);
 bool theme_manager_refresh_layout_constants(lv_display_t* display);
 
 /**
+ * @brief The resolution the responsive state (px tokens, layout subjects, font
+ * tier, switch presets, layout hooks) was last resolved for
+ *
+ * Set by theme_manager_register_responsive_spacing() and
+ * theme_manager_refresh_layout_constants().
+ *
+ * No production code reads it; it costs 12 bytes. The test fixture does: a
+ * case that resizes the display, refreshes and then restores only the pixels
+ * leaves the tokens resolved for its size, and at the same tier nothing else
+ * the fixture can read tells it so.
+ *
+ * @return false when nothing has resolved it yet; @p w and @p h are then untouched
+ */
+bool theme_manager_layout_resolution(int32_t* w, int32_t* h);
+
+/**
  * @brief Re-point the theme's default text font at the display's breakpoint
  *
  * Labels without a font of their own inherit it. Called by
@@ -548,7 +632,7 @@ void theme_manager_refresh_base_font(lv_display_t* display); // NAMESPACE_OK: th
  *
  * Both must follow LayoutManager::type() so a --layout override and the XML
  * that branches on them agree. LayoutManager isn't constructed until
- * Phase 8b, so the startup seed (theme_manager_init) still uses
+ * late startup (Application's Phase 8b), so the startup seed (theme_manager_init) still uses
  * detect_layout_type(); once LayoutManager is up, call this to publish the
  * override-aware value. theme_manager_refresh_layout_constants() also calls it
  * internally, but that runs before LayoutManager::init() on the startup
@@ -640,7 +724,8 @@ bool theme_manager_supports_light_mode();
 /**
  * @brief Apply theme with specified dark mode setting
  *
- * Unified function for ALL live theme changes. Replaces both toggle and preview.
+ * Unified function for ALL live theme changes, and it ends any preview;
+ * theme_manager_preview() runs the same apply marked as a preview.
  * Sets active theme + dark mode, rebuilds palettes, re-registers XML constants,
  * refreshes widget tree, and fires theme change notification.
  *
@@ -648,6 +733,40 @@ bool theme_manager_supports_light_mode();
  * @param dark_mode Whether to use dark mode
  */
 void theme_manager_apply_theme(const helix::ThemeData& theme, bool dark_mode);
+
+namespace helix {
+
+/**
+ * @brief Whether the theme on screen is a preview the user has not applied
+ *
+ * theme_manager_preview() starts one; theme_manager_apply_theme() and
+ * theme_end_preview() end it.
+ */
+bool theme_preview_active();
+
+/**
+ * @brief Keep the previewed theme as the applied one
+ *
+ * Ends the preview without re-applying, and fires the theme change
+ * notification so listeners that ignore previews see the result. Does
+ * nothing when no preview is on screen.
+ */
+void theme_end_preview();
+
+/**
+ * @brief A named face at the UI scale, for code that picks a face by size
+ *
+ * The face an XML font token holding @p face resolves to: the nearest larger
+ * linked face when the UI scale is above 1, else @p face itself. Code that
+ * would name a font symbol (`&mdi_icons_24`) asks here instead, so its glyphs
+ * grow with the layout around them.
+ *
+ * @param face Registered face name (e.g. "mdi_icons_24", "noto_sans_14")
+ * @param fallback Returned when @p face is not registered (before theme init)
+ */
+const lv_font_t* theme_scaled_face(const char* face, const lv_font_t* fallback = nullptr);
+
+} // namespace helix
 
 /**
  * @brief Get the theme change notification subject
@@ -686,19 +805,17 @@ lv_subject_t* theme_manager_get_breakpoint_subject();
 void theme_manager_notify_change();
 
 /**
- * @brief Preview theme colors (delegates to theme_manager_apply_theme)
+ * @brief Show a theme the user is trying out, in the current mode
  *
- * @deprecated Use theme_manager_apply_theme() directly. This wrapper exists
- * for backward compatibility with existing callers.
+ * Applies it as theme_manager_apply_theme() does but marks it a preview
+ * (helix::theme_preview_active()) until it is applied or ended.
  *
  * @param theme Theme data to preview
  */
 void theme_manager_preview(const helix::ThemeData& theme);
 
 /**
- * @brief Preview theme colors with explicit dark mode
- *
- * @deprecated Use theme_manager_apply_theme() directly.
+ * @brief Show a theme the user is trying out, in the given mode
  *
  * @param theme Theme data to preview
  * @param is_dark Whether to preview in dark mode
@@ -825,6 +942,87 @@ inline constexpr double kChartCurveContrastThreshold = 3.0;
 /// fill of its own and shows whichever one is behind it.
 lv_color_t field_outline_color(lv_color_t text_subtle, lv_color_t screen_bg, lv_color_t overlay_bg,
                                lv_color_t card_bg, lv_color_t elevated_bg);
+
+/// Contrast an accent-coloured label must reach on a button fill (WCAG AA body text).
+inline constexpr double kAccentTextContrastThreshold = 4.5;
+
+/// @p accent as button text on @p fill: unchanged when it already reaches
+/// kAccentTextContrastThreshold, else blended the least amount toward white
+/// (@p dark) or black (light mode) that does, else whichever pure pole reads best.
+lv_color_t readable_accent_text(lv_color_t accent, lv_color_t fill, bool dark);
+
+/// What a theme's button_style draws for one button variant. A shared variant
+/// style applies it; ui_button reads the text colour back for its labels.
+struct ButtonLook {
+    lv_color_t fill{};
+    lv_opa_t fill_opa = LV_OPA_COVER;
+    /// The label and icon colour; unset, ui_button picks one readable on the fill.
+    std::optional<lv_color_t> text;
+    /// A border the look draws; unset, the button keeps the theme's border.
+    std::optional<lv_color_t> border;
+    int border_width = 0;
+};
+
+/// The look of a button variant under @p palette's button_style. @p accent is the
+/// variant's colour (danger, primary, ...); a @p neutral variant (secondary) is
+/// drawn without it in every style but solid.
+ButtonLook button_look(const ThemePalette& palette, lv_color_t accent, bool neutral);
+
+/// A shared variant style: button_look() for @p accent, written into @p style.
+void apply_button_look(lv_style_t* style, const ThemePalette& palette, lv_color_t accent,
+                       bool neutral = false);
+
+/// The solid twin of an accent variant's style (ui_button solid="true"): filled
+/// with the palette's @p Accent colour whatever the theme's button_style.
+template <lv_color_t ThemePalette::*Accent>
+void configure_button_solid(lv_style_t* style, const ThemePalette& palette) {
+    ThemePalette solid = palette;
+    solid.button_style = ButtonStyle::Solid;
+    apply_button_look(style, solid, palette.*Accent);
+}
+
+/// What moves on a progress_bar with sheen="true" while it is part-way done.
+enum class ProgressMotion {
+    Still, ///< nothing moves
+    Sheen, ///< a soft light band glides along the fill
+    Pulse, ///< the leading-edge cap breathes
+};
+
+/// What a theme's progress_style draws for a progress_bar. The ProgressTrack and
+/// ProgressIndicator styles carry what a style can hold; the progress bar draws
+/// the rest (the fill's run from start to leading edge, the sheen, the cap).
+struct ProgressLook {
+    /// Spacing token for the bar's height.
+    const char* height_token = "progress_bar_height";
+    lv_color_t track{};
+    lv_opa_t track_opa = LV_OPA_COVER;
+    /// An inner shadow: this colour at the top of the track, fading out by its middle.
+    std::optional<lv_color_t> track_shade;
+    lv_opa_t track_shade_opa = LV_OPA_TRANSP;
+    /// The fill's colour at the start of the bar and at its leading edge, over
+    /// the filled length.
+    lv_color_t fill_start{};
+    lv_color_t fill_end{};
+    /// A fill lit from above: its colour along the top and bottom edges, with
+    /// fill_end across the middle.
+    struct Lit {
+        lv_color_t top;
+        lv_color_t bottom;
+    };
+    std::optional<Lit> fill_lit;
+    /// The fill's glow, in px; 0 draws none.
+    int glow_width = 0;
+    /// A bright round cap on the fill's leading edge, in this colour.
+    std::optional<lv_color_t> cap;
+    ProgressMotion motion = ProgressMotion::Still;
+};
+
+/// The look of a progress bar under @p palette's progress_style.
+ProgressLook progress_look(const ThemePalette& palette);
+
+/// The ProgressTrack and ProgressIndicator roles: progress_look() written into @p style.
+void configure_progress_track(lv_style_t* style, const ThemePalette& palette);
+void configure_progress_indicator(lv_style_t* style, const ThemePalette& palette);
 } // namespace helix
 
 /// Contrast a text colour must reach on its fill: 4:1, between WCAG AA
@@ -1023,6 +1221,42 @@ bool is_icon_font(const lv_font_t* font);
  */
 void ui_set_overlay_geometry(lv_obj_t* obj, bool is_destination);
 
+namespace helix {
+/**
+ * @brief The content width cap for @p obj's screen (content_max_width const)
+ *
+ * Falls back to content_max_width() of the screen height when the theme
+ * has not registered the const yet. See include/content_width_cap.h.
+ */
+int32_t live_content_max_width(lv_obj_t* obj);
+
+/**
+ * @brief The style that marks a view's chrome for the content cap
+ *
+ * Chrome is a header or footer that spans the whole view while the content
+ * between them is capped. A component declares the role in XML with
+ * <style name="styles.cap_chrome"/>; header_bar and the setup wizard's header and
+ * footer do. Null before ui_xml/styles.xml is registered.
+ */
+const lv_style_t* cap_chrome_style();
+
+/// The right padding @p root was built with: what apply_content_cap() adds to.
+int32_t content_cap_base_pad(lv_obj_t* root);
+
+/**
+ * @brief Cap a view's content at content_max_width, kept at its leading edge
+ *
+ * The one place the cap is written, for overlays, the main panel container
+ * and the wizard alike. @p root keeps its full width, so an overlay still
+ * occludes the backdrop, and whatever overshoots the cap becomes extra right
+ * padding on top of @p base_pad_right (content_cap_base_pad() of the freshly
+ * built root, remembered by the caller so a resize can shrink or remove the
+ * overflow). Direct children carrying cap_chrome_style() keep the full width.
+ * With @p capped false the root and its chrome return to their built geometry.
+ */
+void apply_content_cap(lv_obj_t* root, int32_t base_pad_right, bool capped);
+} // namespace helix
+
 /**
  * @brief Get spacing value from unified space_* system
  *
@@ -1078,9 +1312,7 @@ const lv_font_t* theme_manager_get_font(const char* token);
  */
 const char* theme_manager_size_to_font_token(const char* size, const char* default_size = "sm");
 
-// ============================================================================
 // Multi-File Responsive Constants API
-// ============================================================================
 // These functions extend the responsive constant system to work with ALL XML
 // files, not just globals.xml. Component-local constants are aggregated with
 // last-wins precedence (alphabetical order, so component files can override

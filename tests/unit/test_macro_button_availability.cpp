@@ -16,11 +16,15 @@
 
 #include "../lvgl_test_fixture.h"
 #include "../lvgl_ui_test_fixture.h"
+#include "../test_helpers/controls_panel_subjects.h"
 #include "config.h"
 #include "core/update_queue.h"
 #include "filament_op_dispatch.h"
+#include "led/led_controller.h"
 #include "printer_discovery.h"
 #include "standard_macros.h"
+#include "temperature_sensor_manager.h"
+#include "tool_state.h"
 
 #include <string>
 
@@ -48,9 +52,7 @@ void configure_slot(const std::string& slot_name, const std::string& macro) {
 
 } // namespace
 
-// ============================================================================
 // Configured macro validation
-// ============================================================================
 
 TEST_CASE_METHOD(HelixTestFixture, "Configured macro the printer defines stays usable",
                  "[standard_macros][macro_availability]") {
@@ -127,9 +129,7 @@ TEST_CASE_METHOD(HelixTestFixture, "Demoted macro survives a save of another slo
             "CLEAR_NOZZLE");
 }
 
-// ============================================================================
 // Reactivity — availability tracks the printer's live macro list
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "Macro availability flips when the printer's macro list changes",
                  "[standard_macros][macro_availability][reactive]") {
@@ -181,9 +181,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "Macro availability flips when the printer's m
     lv_observer_delete(obs);
 }
 
-// ============================================================================
 // Filament dispatch — a phantom macro must not win tier 1
-// ============================================================================
 
 TEST_CASE_METHOD(HelixTestFixture, "Missing Load macro falls through to the raw-gcode tier",
                  "[standard_macros][macro_availability][filament]") {
@@ -229,9 +227,7 @@ TEST_CASE_METHOD(HelixTestFixture, "Present Load macro still wins tier 1",
     REQUIRE(plan.tier == helix::ui::FilamentTier::Macro);
 }
 
-// ============================================================================
 // Controls panel — the rendered button follows the printer, not the config file
-// ============================================================================
 
 namespace {
 
@@ -239,7 +235,7 @@ namespace {
 /// widget's own state, i.e. on the XML bindings as well as the C++ subjects.
 class ControlsMacroFixture : public LVGLUITestFixture {
   public:
-    ControlsMacroFixture() : panel(state(), nullptr) {}
+    ControlsMacroFixture() : panel(helix::test::init_controls_panel_subjects(state()), nullptr) {}
 
     ~ControlsMacroFixture() override {
         if (panel_obj) {

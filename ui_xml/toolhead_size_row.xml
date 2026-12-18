@@ -1,0 +1,14 @@
+<?xml version="1.0"?>
+<!-- Copyright (C) 2025-2026 356C LLC -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<component>
+  <!-- A head's nozzle size; the overlay passes the options and selects the current one. Dims while a print runs. -->
+  <api>
+    <prop name="options" type="string" default=""/>
+    <prop name="options_tag" type="string" default=""/>
+  </api>
+  <view name="toolhead_size_row"
+        extends="setting_dropdown_row" label="Nozzle size" icon="nozzle"
+        description="Orifice diameter of the nozzle fitted to this head" options="$options" options_tag="$options_tag"
+        disabled="print_in_progress" callback="on_toolhead_size_changed"/>
+</component>

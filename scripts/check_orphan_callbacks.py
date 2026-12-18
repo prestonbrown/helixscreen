@@ -25,8 +25,11 @@ attributes, and the value half of a C++ "..._callback", "name" attribute pair
 handed to lv_xml_create/modal_show. A value forwarded from a component
 parameter ($name) is the caller's business and is skipped.
 
-This is a RATCHET keyed on names: --baseline lists today's accepted debt, the
-gate fails on anything not listed, and says when an entry can be dropped.
+This is a RATCHET keyed on names: --baseline lists today's accepted debt and
+says when an entry can be dropped. A new unregistered or duplicate name fails:
+each is a widget that misbehaves. A new unreferenced name is bookkeeping, dead
+code that harms nothing at runtime, so it warns and exits ratchet.WARN_EXIT (3)
+when it is the only finding (prestonbrown/helixscreen#2004).
 
 Usage:
   check_orphan_callbacks.py                    # counts
@@ -48,6 +51,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from check_required_names import call_args  # noqa: E402
 
 from source_strip import blank_cxx  # noqa: E402
+from qc_file_cache import FileCache  # noqa: E402
 
 XML_REF_RE = re.compile(r'\b(?:[a-z0-9_]*callback|event_cb)="([^"]*)"')
 # C++ naming a callback through a component's `$..._callback` prop:
@@ -61,36 +65,62 @@ def source_files(root: Path) -> list[Path]:
                   for f in (root / d).rglob(ext))
 
 
-def collect_registrations(root: Path, files=None, read=None) -> dict[str, set[str]]:
+def file_registrations(text: str) -> list[str]:
+    """The callback names one source's text registers, in order, repeats kept."""
+    code = blank_cxx(text, strings="keep")
+    names: list[str] = []
+    loop_registers = False
+    for m in re.finditer(r"\blv_xml_register_event_cb\s*\(", code):
+        args, _ = call_args(code, m.end() - 1)
+        if len(args) < 3:
+            continue  # a declaration or a wrapper's own body
+        lit = re.fullmatch(r'"(\w+)"', args[1])
+        if lit:
+            names.append(lit.group(1))
+        elif args[1] != "cb.name":  # cb.name: register_xml_callbacks itself
+            loop_registers = True
+    for m in re.finditer(r"\bregister_xml_callbacks\s*\(", code):
+        args, end = call_args(code, m.end() - 1)
+        if not args or args[0].startswith("std::initializer_list"):
+            continue
+        names.extend(ENTRY_RE.findall(code[m.end():end]))
+    if loop_registers:
+        names.extend(ENTRY_RE.findall(code))
+    return names
+
+
+def cpp_attr_refs(text: str) -> list[str]:
+    """Callback names a source passes through a component's `$..._callback` prop."""
+    return CPP_ATTR_REF_RE.findall(blank_cxx(text, strings="keep"))
+
+
+# Every script whose code decides a cached per-file answer below.
+_SALT = [Path(__file__), Path(__file__).with_name("source_strip.py"),
+         Path(__file__).with_name("check_required_names.py")]
+
+
+def collect_registrations(root: Path, files=None, read=None,
+                          read_key: str | None = None) -> dict[str, set[str]]:
     """name -> files registering it.
 
     `files` narrows the scan to a build's own sources and `read` lets a caller
     preprocess each file's text; both default to src/ and include/ as is.
+    Each file's answer is cached by content (qc_file_cache); a caller passing `read`
+    names what it does with `read_key`, or its files are parsed afresh.
     """
     regs: dict[str, set[str]] = defaultdict(set)
-    read = read or (lambda f: f.read_text(errors="replace"))
+    cache = FileCache("callback_registrations", _SALT)
     for f in source_files(root) if files is None else files:
-        code = blank_cxx(read(f), strings="keep")
         rel = str(f.relative_to(root))
-        loop_registers = False
-        for m in re.finditer(r"\blv_xml_register_event_cb\s*\(", code):
-            args, _ = call_args(code, m.end() - 1)
-            if len(args) < 3:
-                continue  # a declaration or a wrapper's own body
-            lit = re.fullmatch(r'"(\w+)"', args[1])
-            if lit:
-                regs[lit.group(1)].add(rel)
-            elif args[1] != "cb.name":  # cb.name: register_xml_callbacks itself
-                loop_registers = True
-        for m in re.finditer(r"\bregister_xml_callbacks\s*\(", code):
-            args, end = call_args(code, m.end() - 1)
-            if not args or args[0].startswith("std::initializer_list"):
-                continue
-            for name in ENTRY_RE.findall(code[m.end():end]):
-                regs[name].add(rel)
-        if loop_registers:
-            for name in ENTRY_RE.findall(code):
-                regs[name].add(rel)
+        if read is None:
+            names = cache.get(f, "raw", file_registrations)
+        elif read_key is not None:
+            names = cache.get(f, read_key, lambda _t, f=f: file_registrations(read(f)))
+        else:
+            names = file_registrations(read(f))
+        for name in names:
+            regs[name].add(rel)
+    cache.save()
     return regs
 
 
@@ -107,9 +137,11 @@ def collect_xml_refs(root: Path, xml_files=None) -> dict[str, set[str]]:
                 refs[value].add(rel)
     src = root / "src"
     if src.is_dir():
+        cache = FileCache("callback_cpp_refs", _SALT)
         for f in sorted(src.rglob("*.cpp")):
-            for name in CPP_ATTR_REF_RE.findall(blank_cxx(f.read_text(errors="replace"), strings="keep")):
+            for name in cache.get(f, "raw", cpp_attr_refs):
                 refs[name].add(str(f.relative_to(root)))
+        cache.save()
     return refs
 
 
@@ -168,21 +200,33 @@ def main() -> int:
         return 0
 
     accepted = read_baseline(args.baseline)
+    where = ratchet.shown(args.baseline, args.repo_root)
     new = sorted(set(found) - accepted)
-    if new:
-        print(f"❌ Orphan callbacks: {len(new)} not in {args.baseline}:")
-        for k in new:
+    broken = [k for k in new if not k.startswith("unreferenced:")]
+    dead = [k for k in new if k.startswith("unreferenced:")]
+    if broken:
+        print(f"❌ Orphan callbacks: {len(broken)} not in {where}:")
+        for k in broken:
             print(f"     {k}  ({found[k]})")
+    if dead:
+        print(f"⚠️  Orphan callbacks: {len(dead)} registered name(s) no XML uses, not in "
+              f"{where}. Dead code, so a warning: delete the registration, or add "
+              f"it with --write-baseline.")
+        for k in dead:
+            print(f"     {k}  ({found[k]})")
+    if broken:
         return 1
+    if dead:
+        return ratchet.WARN_EXIT
     gone = sorted(accepted - set(found))
     if gone:
         return ratchet.under_baseline(
-            "Orphan callbacks", f"{args.baseline} (re-run with --write-baseline)",
+            "Orphan callbacks", f"{where} (re-run with --write-baseline)",
             [f"{k}: no longer a finding" for k in gone],
             f"✅ Orphan callbacks: {len(found)} accepted, {len(gone)} fewer than "
-            f"{args.baseline}; re-run with --write-baseline to hold the gain "
+            f"{where}; re-run with --write-baseline to hold the gain "
             f"({', '.join(gone)}).")
-    print(f"✅ Orphan callbacks: {len(found)} findings, all accepted debt in {args.baseline}")
+    print(f"✅ Orphan callbacks: {len(found)} findings, all accepted debt in {where}")
     return 0
 
 

@@ -14,6 +14,7 @@
 #include <array>
 #include <cmath>
 #include <cstdlib>
+#include <optional>
 
 using namespace helix;
 
@@ -160,18 +161,20 @@ lv_color_t theme_manager_get_readable_on(lv_color_t fill) {
 }
 
 /// Core of the contrast_adjusted_text pair: returns @p text when it already
-/// clears @p min_ratio on @p fill, else the smallest blend toward its pole
-/// that does, else the readable pure pole.
+/// clears @p min_ratio on @p fill, else the smallest blend toward a pole that
+/// does, else the readable pure pole. The pole is @p toward_white when given,
+/// otherwise the one on the text's own side of the fill.
 static lv_color_t contrast_adjusted_text_for_ratio(lv_color_t text, lv_color_t fill,
-                                                   double min_ratio) {
+                                                   double min_ratio,
+                                                   std::optional<bool> toward_white = {}) {
     if (srgb_contrast_ratio(text, fill) >= min_ratio)
         return text;
 
-    // Blend toward the pole on the text's own side of the fill so the theme's
-    // tint survives; the ratio rises monotonically with the blend amount.
-    const lv_color_t pole = (srgb_relative_luminance(text) > srgb_relative_luminance(fill))
-                                ? lv_color_hex(0xFFFFFF)
-                                : lv_color_hex(0x000000);
+    // Blend toward the pole so the theme's tint survives; the ratio rises
+    // monotonically with the blend amount.
+    const bool white =
+        toward_white.value_or(srgb_relative_luminance(text) > srgb_relative_luminance(fill));
+    const lv_color_t pole = white ? lv_color_hex(0xFFFFFF) : lv_color_hex(0x000000);
 
     // Smallest 8-bit blend that clears the threshold. The ratio at mix 0 is
     // the failing ratio checked above and grows monotonically toward the pole,
@@ -201,6 +204,10 @@ lv_color_t helix::field_outline_color(lv_color_t text_subtle, lv_color_t screen_
     for (lv_color_t surface : {screen_bg, overlay_bg, card_bg, elevated_bg})
         c = contrast_adjusted_text_for_ratio(c, surface, kFieldOutlineContrastThreshold);
     return c;
+}
+
+lv_color_t helix::readable_accent_text(lv_color_t accent, lv_color_t fill, bool dark) {
+    return contrast_adjusted_text_for_ratio(accent, fill, kAccentTextContrastThreshold, dark);
 }
 
 // NAMESPACE_OK: joins this header's global theme_manager_* free-function API

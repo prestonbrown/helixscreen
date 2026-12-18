@@ -6,7 +6,7 @@
 #include "nozzle_renderer_bambu.h"
 
 #include "nozzle_renderer_common.h"
-#include "theme_manager.h"
+#include "render_theme.h"
 
 void draw_nozzle_bambu(lv_layer_t* layer, int32_t cx, int32_t cy,
                        std::optional<lv_color_t> filament, int32_t scale_unit, lv_opa_t opa) {
@@ -15,7 +15,7 @@ void draw_nozzle_bambu(lv_layer_t* layer, int32_t cx, int32_t cy,
     // cy is the CENTER of the entire print head assembly
 
     // Base colors - light gray metallic (like Bambu's silver/white head)
-    lv_color_t metal_base = helix::nr_dim(theme_manager_get_color("filament_metal"), opa);
+    lv_color_t metal_base = helix::nr_dim(helix::render_theme::color("filament_metal"), opa);
 
     // Lighting: light comes from top-left
     lv_color_t front_light = nr_lighten(metal_base, 40);
@@ -54,9 +54,7 @@ void draw_nozzle_bambu(lv_layer_t* layer, int32_t cx, int32_t cy,
     int32_t cap_top = cap_bottom - cap_height;    // Cap starts above that
     int32_t tip_top = body_bottom;
 
-    // ========================================
     // STEP 0: Draw tapered top section (cap + bevel as ONE continuous shape)
-    // ========================================
     {
         int32_t bevel_width = body_half_width - cap_half_width;
         int32_t taper_height = body_top - cap_top;
@@ -64,7 +62,7 @@ void draw_nozzle_bambu(lv_layer_t* layer, int32_t cx, int32_t cy,
         lv_draw_fill_dsc_init(&fill);
         fill.opa = LV_OPA_COVER;
 
-        // === TAPERED ISOMETRIC TOP ===
+        // TAPERED ISOMETRIC TOP
         for (int32_t dy = 0; dy <= taper_height; dy++) {
             float factor = (float)dy / (float)taper_height;
             int32_t half_w = cap_half_width + (int32_t)(bevel_width * factor);
@@ -84,7 +82,7 @@ void draw_nozzle_bambu(lv_layer_t* layer, int32_t cx, int32_t cy,
             }
         }
 
-        // === TAPERED FRONT FACE ===
+        // TAPERED FRONT FACE
         for (int32_t dy = 0; dy <= taper_height; dy++) {
             float factor = (float)dy / (float)taper_height;
             int32_t half_w = cap_half_width + (int32_t)(bevel_width * factor);
@@ -95,7 +93,7 @@ void draw_nozzle_bambu(lv_layer_t* layer, int32_t cx, int32_t cy,
             helix::nr_draw_bevel_row(layer, cx, half_w, y_row, base_color, 12);
         }
 
-        // === TAPERED RIGHT SIDE ===
+        // TAPERED RIGHT SIDE
         for (int32_t dy = 0; dy <= taper_height; dy++) {
             float factor = (float)dy / (float)taper_height;
             int32_t half_w = cap_half_width + (int32_t)(bevel_width * factor);
@@ -112,7 +110,7 @@ void draw_nozzle_bambu(lv_layer_t* layer, int32_t cx, int32_t cy,
             }
         }
 
-        // === LEFT EDGE HIGHLIGHT ===
+        // LEFT EDGE HIGHLIGHT
         lv_draw_line_dsc_t line_dsc;
         lv_draw_line_dsc_init(&line_dsc);
         line_dsc.color = nr_lighten(front_light, 30);
@@ -125,9 +123,7 @@ void draw_nozzle_bambu(lv_layer_t* layer, int32_t cx, int32_t cy,
         lv_draw_line(layer, &line_dsc);
     }
 
-    // ========================================
     // STEP 1: Draw main body
-    // ========================================
     {
         // Front face with vertical gradient
         nr_draw_gradient_rect(layer, cx - body_half_width, body_top, cx + body_half_width,
@@ -158,9 +154,7 @@ void draw_nozzle_bambu(lv_layer_t* layer, int32_t cx, int32_t cy,
         lv_draw_line(layer, &line_dsc);
     }
 
-    // ========================================
     // STEP 2: Draw large circular fan duct
-    // ========================================
     {
         int32_t fan_cx = cx;
         int32_t fan_cy = cy - (scale_unit * 4) / 10;
@@ -168,9 +162,7 @@ void draw_nozzle_bambu(lv_layer_t* layer, int32_t cx, int32_t cy,
                                 metal_base, opa);
     }
 
-    // ========================================
     // STEP 3: Draw nozzle tip
-    // ========================================
     {
         helix::nr_draw_tinted_tip(layer, cx, tip_top, tip_top_width, tip_bottom_width, tip_height,
                                   nr_lighten(metal_base, 30), nr_darken(metal_base, 20), filament,

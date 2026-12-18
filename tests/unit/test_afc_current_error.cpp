@@ -31,6 +31,7 @@
 #include "core/update_queue.h"
 #include "error_event.h"
 #include "test_helpers/afc_test_access.h"
+#include "test_helpers/scoped_language.h"
 
 #include <string>
 
@@ -112,9 +113,7 @@ bool has_action(const helix::ErrorEvent& e, const std::string& gcode_prefix) {
 
 } // namespace
 
-// ============================================================================
 // The trigger and the latch move together
-// ============================================================================
 
 TEST_CASE("AFC error_state and the ERROR action arrive together", "[ams][afc][1171]") {
     AfcCurrentErrorHelper afc;
@@ -137,9 +136,7 @@ TEST_CASE("AFC error_state and the ERROR action arrive together", "[ams][afc][11
     CHECK_FALSE(afc.current_error().has_value());
 }
 
-// ============================================================================
 // current_error() contents
-// ============================================================================
 
 TEST_CASE("AFC current_error carries the fault text and a recovery set", "[ams][afc][1171]") {
     AfcCurrentErrorHelper afc;
@@ -191,12 +188,16 @@ TEST_CASE("AFC current_error carries the fault text and a recovery set", "[ams][
         REQUIRE(e.has_value());
         CHECK_FALSE(e->detail.empty());
         CHECK_FALSE(e->recovery_actions.empty());
+
+        // Worded in the language showing when the error is.
+        const std::string english = afc.get_system_info().operation_detail;
+        helix::ScopedLanguage fr("fr");
+        REQUIRE(std::string(lv_tr(english.c_str())) != english);
+        CHECK(afc.current_error()->detail == std::string(lv_tr(english.c_str())));
     }
 }
 
-// ============================================================================
 // Recovery set adapts to where the filament actually is
-// ============================================================================
 
 TEST_CASE("AFC recovery set matches the toolhead state", "[ams][afc][1171]") {
     SECTION("filament at the toolhead offers a heated unload, not a cold eject") {
@@ -235,9 +236,7 @@ TEST_CASE("AFC recovery set matches the toolhead state", "[ams][afc][1171]") {
     }
 }
 
-// ============================================================================
 // The stuck-action latch is ours, not AFC's
-// ============================================================================
 
 TEST_CASE("AFC current_error stays silent for a fault AFC does not claim", "[ams][afc][1171]") {
     AfcCurrentErrorHelper afc;

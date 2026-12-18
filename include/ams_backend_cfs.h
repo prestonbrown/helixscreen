@@ -19,23 +19,31 @@ namespace helix::printer {
 #if HELIX_HAS_CFS
 
 #include "ams_cfs_calibration.h"
+#include "ams_print_area_intrusion.h"
 #include "ams_print_routing.h"
+#include "ams_slot_material_codes.h"
+#include "ams_spoolman_tag_links.h"
 #include "ams_subscription_backend.h"
 #include "async_lifetime_guard.h"
 #include "cfs_daemon_sync.h"
 #include "cfs_status_parse.h"
+#include "core/observer_guard.h"
 #include "core/timer_guard.h"
 #include "filament_slot_override.h"
 #include "filament_slot_override_store.h"
 #include "lane_binding.h"
+#include "print_lifecycle_state.h"
 
 #include <atomic>
 #include <chrono>
+#include <cstdint>
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 namespace helix {
@@ -51,14 +59,10 @@ class CfsErrorDecoder {
     static std::optional<AmsAlert> decode(const std::string& key_code, int unit_index,
                                           int slot_index);
 
-    /// Look up just the message+hint for a code, without slot/unit context.
-    /// Used by the global gcode-error toast handler to translate raw Klipper
-    /// `!! {"code":"key***","msg":"..."}` lines into friendly text.
-    /// Returns {message, hint} or nullopt for unknown codes.
-    static std::optional<std::pair<const char*, const char*>>
-    lookup_message(const std::string& key_code);
-
-    /// Variant that splices the `values` array (e.g. `[1,"B"]` from
+    /// Look up the message+hint for a code, without slot/unit context. Used by the
+    /// global gcode-error toast handler to translate raw Klipper
+    /// `!! {"code":"key***","msg":"..."}` lines into friendly text. Splices the
+    /// `values` array (e.g. `[1,"B"]` from
     /// `!! {"code":"key849","values":[1,"B"]}`) into the user-facing
     /// message when the code's value-format is known. Returns full
     /// `std::string` so the caller doesn't have to mix const-char + string
@@ -128,7 +132,12 @@ enum class CfsSchema {
 };
 
 /// CFS (Creality Filament System) backend — K1 + K2 series printers with RS-485 CFS units
-class AmsBackendCfs : public AmsSubscriptionBackend, public ICfsCalibration, public IPrintRouting {
+class AmsBackendCfs : public AmsSubscriptionBackend,
+                      public ICfsCalibration,
+                      public IPrintRouting,
+                      public IPrintAreaIntrusion,
+                      public ISpoolmanTagLinks,
+                      public helix::ISlotMaterialCodes {
   public:
     AmsBackendCfs(IMoonrakerAPI* api, helix::IMoonrakerClient* client);
 
@@ -138,6 +147,15 @@ class AmsBackendCfs : public AmsSubscriptionBackend, public ICfsCalibration, pub
         }
         if (tag == helix::type_tag<IPrintRouting>()) {
             return static_cast<IPrintRouting*>(this);
+        }
+        if (tag == helix::type_tag<IPrintAreaIntrusion>()) {
+            return static_cast<IPrintAreaIntrusion*>(this);
+        }
+        if (tag == helix::type_tag<ISpoolmanTagLinks>()) {
+            return static_cast<ISpoolmanTagLinks*>(this);
+        }
+        if (tag == helix::type_tag<helix::ISlotMaterialCodes>()) {
+            return static_cast<helix::ISlotMaterialCodes*>(this);
         }
         return AmsSubscriptionBackend::capability(tag);
     }
@@ -161,14 +179,13 @@ class AmsBackendCfs : public AmsSubscriptionBackend, public ICfsCalibration, pub
     /// Records whether the printer publishes the K2's motorized belt tensioners.
     void set_discovery(const helix::PrinterDiscovery& discovery) override;
 
+    void refresh_translated_texts() override;
     [[nodiscard]] AmsType get_type() const override {
         return AmsType::CFS;
     }
 
-    // State queries
     [[nodiscard]] AmsSystemInfo get_system_info() const override;
 
-    // Path visualization
     [[nodiscard]] PathTopology get_topology() const override {
         return PathTopology::HUB;
     }
@@ -202,6 +219,11 @@ class AmsBackendCfs : public AmsSubscriptionBackend, public ICfsCalibration, pub
         // does so while a job runs.
         t.raises_runout_fault = true;
         t.raises_runout_fault_during_job = true;
+        // The box answers a runout only after Klipper's PAUSE has parked the head
+        // and the runout gcode has purged: 11.2 s of measured motion plus the
+        // untimed park and wipe (FILAMENT_BACKEND_CFS.md, "A runout with no box
+        // fault").
+        t.runout_fault_grace_s = 30;
         // The style for a CFS printer the printer database does not cover.
         t.toolhead_style_hint = helix::ToolheadStyle::CREALITY_K2;
         // The CFS cuts the filament at the end of a print and retracts it into
@@ -236,7 +258,11 @@ class AmsBackendCfs : public AmsSubscriptionBackend, public ICfsCalibration, pub
   public:
     AmsError reset() override;
     AmsError recover() override;
-    AmsError cancel() override;
+
+  protected:
+    AmsError do_cancel() override;
+
+  public:
     /// Every CFS operation is one Klipper script holding the gcode queue to its end, so
     /// cancel()'s CANCEL_PRINT can only run after it: no Abort is offered.
     [[nodiscard]] bool can_cancel_operation() const override {
@@ -292,8 +318,9 @@ class AmsBackendCfs : public AmsSubscriptionBackend, public ICfsCalibration, pub
     AmsError enable_bypass() override;
     AmsError disable_bypass() override;
     [[nodiscard]] bool is_bypass_active() const override;
-
-    // Capabilities
+    /// The Flat payload's `external: true` entry: its presence and whatever
+    /// spool data the box holds for it. nullopt on the stock schema.
+    [[nodiscard]] std::optional<SlotInfo> external_spool_reading() const override;
 
     /**
      * @brief CFS auto-refill: available, firmware-managed, read-only.
@@ -325,6 +352,14 @@ class AmsBackendCfs : public AmsSubscriptionBackend, public ICfsCalibration, pub
     /// empty on stock, with no plan published, or with swapping off.
     /// @note Takes `mutex_`; callers must NOT hold it.
     [[nodiscard]] helix::printer::EndlessSpoolConfig get_endless_spool_config() const override;
+    /// The fork's swap chain where it publishes one; otherwise another loaded
+    /// slot in this slot's same_material group, -1 when none is loaded.
+    [[nodiscard]] std::optional<int> runout_backup_for(int slot) const override;
+
+    /// The lane record names a material this box has no code for, its
+    /// recycled base included, and the box reports none for the bay: its
+    /// same_material groups leave the slot out.
+    [[nodiscard]] bool firmware_lacks_slot_material(int slot) const override;
 
   protected:
     /// The auto-refill setter: BOX_ENABLE_AUTO_REFILL, or the fork's _BOX_SET_RUNOUT_SWAP.
@@ -367,14 +402,28 @@ class AmsBackendCfs : public AmsSubscriptionBackend, public ICfsCalibration, pub
 
     /// Refuses a remap whose target slot is not one a manual load could
     /// feed (firmware_slot_locked()) or sits in a box that is not answering.
+    /// A tool on kExternalSpoolSlot is refused when the firmware reports no
+    /// external slot while it has BOX_PRINT_MAP.
     /// Only entries print_map_gcode() would send are checked: a tool left at
     /// its own slot, or one the file does not use, cannot refuse the print.
     /// @note Takes `mutex_`; callers must NOT hold it.
     [[nodiscard]] AmsError check_preprint_remap(const std::set<int>& tools_used,
                                                 const std::map<int, int>& remap) const override;
 
+  private:
+    /// check_preprint_remap() against @p external_slot, the external slot index
+    /// the caller read under the same hold of `mutex_`. Caller holds `mutex_`.
+    [[nodiscard]] AmsError check_preprint_remap_locked(const std::set<int>& tools_used,
+                                                       const std::map<int, int>& remap,
+                                                       int external_slot) const;
+
+  public:
     /// The Fork map for the next print, in BOX_PRINT_START's MAP= format: file
-    /// tool, then global slot (our bay index).
+    /// tool, then global slot (our bay index). A tool remapped to
+    /// kExternalSpoolSlot goes out as @p external_slot, the `index` the
+    /// firmware reports for its `external: true` slot; with none reported
+    /// (@p external_slot < 0) that entry is dropped, as any other negative
+    /// slot is.
     ///
     /// With @p tools_used known the map names exactly those tools, a tool
     /// @p remap leaves out at its own slot (box.py's default T<n> = slot n),
@@ -387,7 +436,12 @@ class AmsBackendCfs : public AmsSubscriptionBackend, public ICfsCalibration, pub
     /// With @p tools_used empty (the file's tools are unknown) the map is the
     /// remap's entries alone, and "" when none moves a tool off its own slot.
     [[nodiscard]] static std::string print_map_gcode(const std::set<int>& tools_used,
-                                                     const std::map<int, int>& remap);
+                                                     const std::map<int, int>& remap,
+                                                     int external_slot = -1);
+
+    /// True on Fork firmware with BOX_PRINT_MAP that reports an `external: true`
+    /// slot: the print map can then put a tool on the external spool.
+    [[nodiscard]] bool print_map_reaches_external_spool() const override;
 
     /// Whether the print map carries @p tool: every tool when the file's
     /// tools are unknown, else only the ones it uses.
@@ -422,15 +476,18 @@ class AmsBackendCfs : public AmsSubscriptionBackend, public ICfsCalibration, pub
     [[nodiscard]] std::vector<helix::printer::DeviceAction> get_device_actions() const override;
     AmsError do_execute_device_action(const std::string& action_id, const std::any& value) override;
 
-    // --- Cutter / purge-chute calibration and K2 belt tensioning ---
+    // Cutter / purge-chute calibration and K2 belt tensioning
     //
     // K1 choreography verified against a K1 Max klippy.log, fw 2.3.5.33
     // (prestonbrown/helixscreen#1282); the chute flow is K1-only. A K2 has
     // none of the BOX_* calibration commands. Its stock firmware defines the
     // gcode_macros CALIBRATE_CUT_POS (wrapping MOTOR_CHECK_CUT_POS) and
     // BELT_TENSION (BELT_MDL_SET per axis); the Kalico port defines
-    // BELT_TENSION too (#2059). The K2 buttons exist only when the printer
-    // defines the macro.
+    // BELT_TENSION too, and registers CALIBRATE_CUT_POS as a Python command
+    // from [motor_control], not a macro (#2059). The belt button exists only
+    // when the printer defines BELT_TENSION and has the tensioner motors; the
+    // cutter button when helix::calibration::k2_cutter_calibration_available()
+    // says the firmware offers CALIBRATE_CUT_POS.
 
     /// Cutter calibration, one result through @p on_result (main thread). On a
     /// K1, BOX_FIND_CUT_POS: the firmware homes X/Y, sweeps the cutter and
@@ -464,15 +521,14 @@ class AmsBackendCfs : public AmsSubscriptionBackend, public ICfsCalibration, pub
                             ChuteStepFailed on_failed = nullptr,
                             std::shared_ptr<std::atomic<bool>> cancel_requested = nullptr) override;
 
+    /// Jog X by @p delta_mm with the same script form as jog_chute_y.
+    AmsError jog_chute_x(float delta_mm) override;
+
     /// Jog Y by @p delta_mm using the stock screen's exact script form
     /// (SAVE_GCODE_STATE/G91/G0/M400/RESTORE_GCODE_STATE). The caller clamps
     /// the delta (ChuteJogGuard); the stepper's own position_min/max is the
     /// hard limit either way. Refused while a print owns the machine.
     AmsError jog_chute_y(float delta_mm) override;
-
-    /// Jog X the same way. The stock screen never moves X in this flow, so the
-    /// caller's ChuteJogGuard keeps it near the park and out of the rear zone.
-    AmsError jog_chute_x(float delta_mm) override;
 
     /// Chute save: COORDINATES_ADJUST_SAVE_POS (the firmware reads the LIVE
     /// toolhead position and rewrites extrude_pos_x/y in box.cfg; HelixScreen
@@ -656,11 +712,14 @@ class AmsBackendCfs : public AmsSubscriptionBackend, public ICfsCalibration, pub
     static std::string swap_gcode(int global_slot_index,
                                   CfsMacroVariant variant = CfsMacroVariant::K2,
                                   bool fork_select_slot = false);
-    static std::string reset_gcode();
+    /// Clear a latched box error, or "" where the dialect has no such command
+    /// (the Fork's box.py registers none; its faults clear with the box state).
+    static std::string reset_gcode(CfsMacroVariant variant = CfsMacroVariant::K2);
 
     /// Resume the box after an error. Dialect-dependent: K1's box extension
-    /// registers no `cmd_error_resume_process`, so `BOX_ERROR_RESUME_PROCESS`
-    /// is an unknown command there. See the implementation for the evidence.
+    /// and the Fork's box.py register no `cmd_error_resume_process`, so
+    /// `BOX_ERROR_RESUME_PROCESS` is an unknown command there. See the
+    /// implementation for the evidence.
     static std::string recover_gcode(CfsMacroVariant variant = CfsMacroVariant::K2);
 
     /// Result of checking a finished operation against what it was supposed to
@@ -706,8 +765,11 @@ class AmsBackendCfs : public AmsSubscriptionBackend, public ICfsCalibration, pub
 
     /// Untranslated catalog key for a non-Ok verdict, or empty for `Ok` /
     /// `Unverifiable`. Separate from the rule so the wording can move without
-    /// touching the policy or its tests.
-    [[nodiscard]] static std::string phase_verdict_message(PhaseVerdict verdict);
+    /// touching the policy or its tests. @p spool_used_up (box.filament_useup)
+    /// turns UnloadLeftFilament into hand-removal guidance: the strand has left
+    /// the box, so no box retract can pull it back and retrying cannot help.
+    [[nodiscard]] static std::string phase_verdict_message(PhaseVerdict verdict,
+                                                           bool spool_used_up = false);
 
     /// True when the toolhead switch now contradicts the condition a failed
     /// verdict reported: filament gone after UnloadLeftFilament, or arrived
@@ -722,6 +784,19 @@ class AmsBackendCfs : public AmsSubscriptionBackend, public ICfsCalibration, pub
     /// empty toolhead is excluded: the firmware's own runout fault speaks then.
     [[nodiscard]] static bool box_runout_needs_notice(int prev_useup, int useup, bool job_running,
                                                       bool toolhead_has_filament);
+
+    /// True when the lifecycle moving from @p prev to @p now ends a job, so a box
+    /// error the job latched has to be cleared before the next one starts. The
+    /// stock firmware's `BoxSave` keeps one error until `BOX_ERROR_CLEAR`, and a
+    /// later fault that finds it set returns early without re-arming the toolhead
+    /// runout sensor, so the next print's runout is never caught (#2250). Stock
+    /// Creality screens clear it themselves; nothing does once HelixScreen runs
+    /// instead of them.
+    [[nodiscard]] static bool job_end_clears_box_error(PrintState prev, PrintState now,
+                                                       bool box_fault_reported);
+
+    /// True when @p raw_line is a `!!` line carrying a box fault code (`key8xx`).
+    [[nodiscard]] static bool is_box_fault_line(const std::string& raw_line);
 
     /// Surface a verification failure to `AmsErrorBridge`, which polls this on
     /// the rising edge into `AmsAction::ERROR`.
@@ -750,6 +825,11 @@ class AmsBackendCfs : public AmsSubscriptionBackend, public ICfsCalibration, pub
     /// any_bypass_active early-out (gate_unaccounted_toolhead_filament,
     /// print_start_checks.cpp) — do not narrow to == -1.
     [[nodiscard]] std::optional<bool> toolhead_filament_unaccounted() const override;
+    /// The lane-free clear is the bypass unload, which Fork routes through its
+    /// own BOX_UNLOAD and an unverified flat module refuses.
+    [[nodiscard]] bool can_clear_unaccounted_toolhead() const override;
+    /// bypass_unload_gcode(), reached through the bypass slot.
+    [[nodiscard]] int unaccounted_toolhead_clear_slot() const override;
 
   protected:
     /// Recovery buttons for a CFS runout. **Caller must hold mutex_** (base
@@ -813,28 +893,42 @@ class AmsBackendCfs : public AmsSubscriptionBackend, public ICfsCalibration, pub
     /// generic code for it, then any code this box reported for the material.
     /// A catalog code is written in the full form the box reported it, and an
     /// unreported one only when it is generic (prefix 0, the form a K1's
-    /// tn_data.json carries). "" when the box has no code for the material.
+    /// tn_data.json carries). With none for the material itself and
+    /// MaterialCodeReach::OrRecycledBase, a recycled grade takes the code of
+    /// the material it recycles ("RePETG" takes PETG's); every other name stays
+    /// without one ("Silk PLA", "PETG-CF15"), since its base polymer's code
+    /// would pair it with plain stock. "" when the box has no code for it.
     /// Caller holds mutex_.
-    [[nodiscard]] std::string material_code_locked(const std::string& material,
-                                                   const std::string& brand,
-                                                   const std::string& catalog_id) const;
+    enum class MaterialCodeReach { ExactOnly, OrRecycledBase };
+    [[nodiscard]] std::string
+    material_code_locked(const std::string& material, const std::string& brand,
+                         const std::string& catalog_id,
+                         MaterialCodeReach reach = MaterialCodeReach::OrRecycledBase) const;
 
-    /// Whether @p lane's record names a material this stock box has no code
-    /// for. The box then still carries the previous label's code, and the
-    /// record's material is what the lane shows. Caller holds mutex_.
-    [[nodiscard]] bool record_material_stands_locked(helix::ams::LaneId lane) const;
+    /// Which fields of a bay's Firmware observation stand beside @p record.
+    /// Shared by file_box_readings() (Firmware arriving after Record) and
+    /// reconcile_firmware_for_record() (Record arriving after Firmware) so both
+    /// apply the exact same record-stands, vender-guess and Generic-code rules.
+    struct FirmwareYield {
+        bool keep_material = false;
+        bool keep_brand = false;
+    };
+    [[nodiscard]] FirmwareYield
+    firmware_yields_to_record_locked(bool box_has_material_code, std::string_view box_brand,
+                                     const std::optional<helix::ams::Observation>& record) const;
 
-    /// Whether @p lane's record names a brand. Caller holds mutex_.
-    [[nodiscard]] static bool record_states_brand_locked(helix::ams::LaneId lane);
+    /// Whether @p record names a material this stock box has no code of its own
+    /// for. The box then carries the previous label's code or its polymer's,
+    /// and the record's material is what the lane shows. Caller holds mutex_.
+    [[nodiscard]] bool
+    record_material_stands_locked(const std::optional<helix::ams::Observation>& record) const;
 
-    /// Tell Creality's local daemon (cfs_daemon_sync.h) that a bay changed, so
-    /// Creality Print and the Creality Cloud app show the edit. Called on the
-    /// main thread once Klipper has acknowledged the BOX_MODIFY_TN_DATA write;
-    /// queues the send on an HttpExecutor worker and returns. Virtual so a test
-    /// can capture the record instead of sending it.
+    /// Tells Creality's local daemon what an acknowledged slot-identity write set
+    /// (cfs_daemon_sync.h). Best effort and non-blocking: it queues the notice and
+    /// returns. Virtual so a test can capture the record instead of sending it.
     virtual void notify_slot_daemon(const helix::cfs::DaemonMaterial& material);
 
-    /// Where notify_slot_daemon sends. A test points it at its own port.
+    /// Where notify_slot_daemon() sends; a test points it at its own port.
     helix::cfs::DaemonEndpoint daemon_endpoint_;
 
   private:
@@ -923,6 +1017,10 @@ class AmsBackendCfs : public AmsSubscriptionBackend, public ICfsCalibration, pub
     /// Set by set_discovery() before start(); read on the main thread.
     bool has_belt_motors_ = false;
 
+    /// The firmware offers CALIBRATE_CUT_POS (a K2's stock macro or the Kalico
+    /// port's command). Set by set_discovery() before start().
+    bool has_k2_cutter_calibration_ = false;
+
     /// Sends one long-running calibration command under calibration_in_flight_:
     /// refused during a print or while another calibration runs. @p on_done
     /// fires once on the main thread, (true, "") on completion or (false,
@@ -935,6 +1033,9 @@ class AmsBackendCfs : public AmsSubscriptionBackend, public ICfsCalibration, pub
     /// since the optimistic path writes system_info_ via assign_tool_slot()
     /// and never touches this (#1270).
     uint64_t firmware_map_generation_ = 0;
+
+    /// The last Flat payload's external-holder entry (external_spool_reading()).
+    std::optional<SlotInfo> external_spool_reading_;
 
     /// Box schema last seen on the wire, latched by handle_status.
     ///
@@ -991,12 +1092,22 @@ class AmsBackendCfs : public AmsSubscriptionBackend, public ICfsCalibration, pub
     /// older than the write. Under mutex_.
     std::optional<bool> bypass_declared_unconfirmed_;
 
+    /// Declaration-key reads issued so far, and the count when this client's
+    /// pending write was acked. A read numbered past it is newer than the
+    /// write. Under mutex_.
+    uint64_t bypass_reads_issued_ = 0;
+    std::optional<uint64_t> bypass_write_acked_at_read_;
+
+    /// This session wrote the missing declaration key as false. Under mutex_.
+    bool bypass_key_seeded_ = false;
+
     /// Read the declaration with every lane-record refresh and poll.
     void refresh_backend_keys(helix::ams::FilamentSlotOverrideStore& store) override;
 
     /// Adopt the declaration a read found (this client's or another's).
     /// Returns true when it changed. Caller holds mutex_.
-    bool adopt_bypass_declaration_locked(bool declared);
+    /// @p read is the refresh_backend_keys() read that returned it (0: none).
+    bool adopt_bypass_declaration_locked(bool declared, uint64_t read = 0);
 
     /// SUCCESS for stock schemas and the identified Fork dialect; returns
     /// not_supported for an unidentified Flat implementation.
@@ -1252,6 +1363,12 @@ class AmsBackendCfs : public AmsSubscriptionBackend, public ICfsCalibration, pub
     /// tracker's baselines from the records just read. Caller holds mutex_.
     void on_lane_records_read_locked() override;
 
+    /// Retract stale Firmware brand/material fallbacks superseded by @p record
+    /// so an edit echo resolves to the record at once without waiting for the
+    /// next box status frame.
+    void reconcile_firmware_for_record(int slot_index,
+                                       const helix::ams::Observation& record) override;
+
     // Per-slot last-observed RFID fingerprint (material_type + "|" +
     // color_value, using the raw pre-strip_code strings). Shared with the
     // other fingerprint backends (QIDI, Snapmaker). All access under mutex_.
@@ -1333,6 +1450,10 @@ class AmsBackendCfs : public AmsSubscriptionBackend, public ICfsCalibration, pub
     /// reads EMPTY-with-retained-identity again until the label is rewritten.
     /// All access under mutex_.
     std::unordered_map<int, std::string> pushed_material_codes_;
+
+    /// Bays whose last frame carried no material code the parse could read.
+    /// All access under mutex_.
+    std::unordered_set<int> bays_without_material_;
 
     /// A bay's last identity write the box has not restated yet: the
     /// fingerprint it will report once it has, and when the expectation lapses
@@ -1422,6 +1543,12 @@ class AmsBackendCfs : public AmsSubscriptionBackend, public ICfsCalibration, pub
     // The verdict behind a phase-verification ERROR, so a later sensor edge can
     // tell whether it resolves that fault. Ok when no such fault is raised.
     PhaseVerdict phase_fault_ = PhaseVerdict::Ok;
+    // The box reported its spool used up when phase_fault_ was raised, which
+    // picks the fault's wording (phase_verdict_message()).
+    bool phase_fault_spool_used_up_ = false;
+    // The fault's text as raised, so a language switch re-words only that text
+    // (refresh_translated_texts()).
+    std::string phase_fault_detail_;
     /// A phase-verification ERROR is CFS's own judgement, so it may be cleared.
     [[nodiscard]] bool fault_is_own_locked() const override {
         return phase_fault_ != PhaseVerdict::Ok;
@@ -1449,6 +1576,27 @@ class AmsBackendCfs : public AmsSubscriptionBackend, public ICfsCalibration, pub
     // debug; not yet surfaced to the UI.
     int last_filament_useup_ = -1;
 
+    // The box reported a fault the firmware may still hold latched: a
+    // filament_useup rising edge (the same report that records the error) or a
+    // key8xx `!!` line. Cleared by the job-end BOX_ERROR_CLEAR. Atomic and
+    // mutable: the const classify_error() sets it (see the note there).
+    mutable std::atomic<bool> box_fault_reported_{false};
+    // Bays box.py has said run out while printing on from the tube, already
+    // warned about (-1: a line that named no bay). One warning per runout: a
+    // bay re-arms when box.py loads it again or ends the runout with the bay
+    // still feeding, every bay when the job ends.
+    // Main thread only, like classify_error() and the lifecycle observer.
+    mutable std::set<int> tube_runout_warned_;
+    // box.py's status showed a runout open on the last flat frame. Main thread.
+    bool flat_runout_open_ = false;
+    /// Ends the tube-runout warning when box.py closes a runout while the bay
+    /// still feeds the print, and says the print carries on normally.
+    void watch_flat_runout_episode(const nlohmann::json& state);
+    PrintState last_lifecycle_ = PrintState::Idle;
+    ::ObserverGuard print_lifecycle_observer_;
+    void watch_print_lifecycle();
+    void on_print_lifecycle_changed(PrintState now);
+
     // Capture op-start state (filament + extruder target). Sets phase_tracker_.active.
     // Caller must hold mutex_.
     void begin_phase_tracking();
@@ -1467,6 +1615,8 @@ class AmsBackendCfs : public AmsSubscriptionBackend, public ICfsCalibration, pub
     // not). Takes mutex_ itself. Named rather than inline so tests drive the
     // real completion path instead of a copy of it.
     void finish_action();
+    // finish_action()'s verify-then-settle step, run with mutex_ held.
+    void settle_finished_action_locked();
 
     // Drive phase machine on signal changes. Caller must hold mutex_.
     void on_filament_transition_locked(bool new_detected);

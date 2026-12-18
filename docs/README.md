@@ -16,7 +16,7 @@ Welcome to the HelixScreen documentation. Choose your path:
 | [**Troubleshooting**](user/TROUBLESHOOTING.md) | Solutions to common problems |
 | [**FAQ**](user/FAQ.md) | Quick answers to common questions |
 | [**Telemetry**](user/TELEMETRY.md) | What telemetry collects, privacy controls, opt-in/out |
-| [**Feature Guides**](user/guide/) | 39 guides: per-feature (printing, calibration, filament, sensors, camera, the HelixPrint plugin, and more) plus per-platform install guides (K1C, K2, AD5M, AD5X, CC1, Sonic Pad, U1, K-Touch, Linux desktop window) |
+| [**Feature Guides**](user/guide/) | 39 guides: per-feature (printing, calibration, filament, sensors, camera, the HelixPrint plugin, and more) plus per-platform install guides (K1C, K2, AD5M, AD5X, CC1, Sonic Pad, U1, ZR Ultra-S, K-Touch, Linux desktop window) |
 
 ---
 
@@ -79,8 +79,10 @@ Welcome to the HelixScreen documentation. Choose your path:
 | [**Creality CFS Internals (K2)**](devel/printer-research/CREALITY_CFS_K2_INTERNALS.md) | K2 CFS module RE reference: `box` schema variants, command surface, error codes, runout, the community Kalico port |
 | [**Creator 5 Stock Firmware**](devel/printer-research/FLASHFORGE_CREATOR5_FIRMWARE.md) | Creator 5 stock firmware RE: package decryption, the 2.0.0 layout and features, Klipper deltas, stock features against HelixScreen |
 | [**Filament Slots Spec (public)**](specs/filament_slots.md) | Wire-format convention for the `lane_data` Moonraker DB namespace — readable by any third party |
+| [**Calibration**](devel/CALIBRATION.md) | Step catalog and tiers, the Calibration screen, calibration history, the guided run with one save at the end, Kalico saves without a restart |
 | [**Input Shaper & PID**](devel/INPUT_SHAPER.md) | Calibration, frequency response charts, CSV parser |
 | [**Pressure Advance Tuning**](devel/PRESSURE_ADVANCE_TUNING.md) | Tune K by eye on a live test print; Spoolman and Moonraker persistence |
+| [**Max Volumetric Flow**](devel/MAX_VOLUMETRIC_FLOW.md) | Max flow per material and per head; the speeds the pressure advance towers pick from it |
 | [**Vertical Artifact Check**](devel/MOTOR_RIPPLE_CHECK.md) | Motor ripple speed sweep: speeds to avoid, compensation off/on compare, the outer-wall-speed print-start warning, mock knobs |
 | [**Belt Tension**](devel/BELT_TENSION.md) | Resonance-sweep belt path comparison and guided tuning loop: gate, collector, settling laps, provisional verdicts, mock knobs |
 | [**Preprint Prediction**](devel/PREPRINT_PREDICTION.md) | ETA prediction engine, phase timing, history |
@@ -88,10 +90,12 @@ Welcome to the HelixScreen documentation. Choose your path:
 | [**Print Start Profiles**](devel/PRINT_START_PROFILES.md) | Print start phase detection, developer guide: pipeline, signal sources, evidence kinds, profiles |
 | [**Print Start Integration**](devel/PRINT_START_INTEGRATION.md) | User-facing macro setup guide |
 | [**Update System**](devel/UPDATE_SYSTEM.md) | Channels, R2 CDN, downloads, Moonraker updater |
+| [**Release Signing**](devel/RELEASE_SIGNING.md) | Signed channel manifests, the release key and who verifies it |
 | [**Guided Cold Pull**](devel/COLD_PULL.md) | Nozzle cleaning walkthrough, the clog alert's Cold Pull button, heater safety |
 | [**Maintenance Reminders**](devel/MAINTENANCE.md) | Print-hour meters, per-printer defaults, due notices |
 | [**Sound System**](devel/SOUND_SYSTEM.md) | Audio architecture, JSON themes, backends |
 | [**Built-in Screen Server**](devel/REMOTE_SCREEN.md) | The screen as a Mainsail/Fluidd webcam, remote touch, pairing and the nginx route |
+| [**Web Setup**](devel/WEB_SETUP.md) | The browser setup page: layout, settings and files from a computer, its request rules and threat model |
 | [**UI cost on real boards**](devel/PERFORMANCE.md) | Measured CPU and memory per board, how to measure, open costs |
 | [**Screensavers**](devel/SCREENSAVERS.md) | Registry, shared parts, CPU gate and stored levels, adding a saver |
 | [**LED Control**](devel/LED_CONTROL.md) | LED system: 5 backends, auto-state lighting, overlays |
@@ -158,7 +162,7 @@ docs/
 │
 ├── user/                     # END-USER DOCUMENTATION
 │   ├── CLAUDE.md             # Style guide for user docs
-│   ├── INSTALL.md            # Installation: router + generic Linux/Pi path
+│   ├── INSTALL.md            # Installation chooser: which guide for which setup
 │   ├── USER_GUIDE.md         # How to use HelixScreen
 │   ├── CONFIGURATION.md      # Settings reference
 │   ├── TROUBLESHOOTING.md    # Common problems

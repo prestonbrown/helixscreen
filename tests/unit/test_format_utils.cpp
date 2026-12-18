@@ -1,10 +1,12 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "ui_format_utils.h"
-
+#include "../test_helpers/scoped_tz.h"
+#include "display_format.h"
 #include "format_utils.h"
+#include "locale_formats.h"
 #include "lvgl.h"
+#include "print_progress_text.h"
 
 #include <cstring>
 #include <ctime>
@@ -15,17 +17,13 @@
 
 using namespace helix::format;
 
-// =============================================================================
 // UNAVAILABLE constant
-// =============================================================================
 
 TEST_CASE("UNAVAILABLE constant is em dash", "[format_utils]") {
     CHECK(std::string(UNAVAILABLE) == "—");
 }
 
-// =============================================================================
 // Percentage formatting
-// =============================================================================
 
 TEST_CASE("format_percent basic cases", "[format_utils][percent]") {
     char buf[16];
@@ -39,18 +37,6 @@ TEST_CASE("format_percent basic cases", "[format_utils][percent]") {
     SECTION("handles boundary values") {
         CHECK(std::string(format_percent(-5, buf, sizeof(buf))) == "-5%");
         CHECK(std::string(format_percent(255, buf, sizeof(buf))) == "255%");
-    }
-}
-
-TEST_CASE("format_percent_or_unavailable", "[format_utils][percent]") {
-    char buf[16];
-
-    SECTION("returns formatted percent when available") {
-        CHECK(std::string(format_percent_or_unavailable(50, true, buf, sizeof(buf))) == "50%");
-    }
-
-    SECTION("returns UNAVAILABLE when not available") {
-        CHECK(std::string(format_percent_or_unavailable(50, false, buf, sizeof(buf))) == "—");
     }
 }
 
@@ -72,24 +58,7 @@ TEST_CASE("format_percent_float with decimals", "[format_utils][percent]") {
     }
 }
 
-TEST_CASE("format_humidity from x10 value", "[format_utils][percent]") {
-    char buf[16];
-
-    SECTION("converts x10 values to whole percent") {
-        CHECK(std::string(format_humidity(455, buf, sizeof(buf))) == "45%");
-        CHECK(std::string(format_humidity(1000, buf, sizeof(buf))) == "100%");
-        CHECK(std::string(format_humidity(0, buf, sizeof(buf))) == "0%");
-    }
-
-    SECTION("rounds correctly") {
-        CHECK(std::string(format_humidity(456, buf, sizeof(buf))) == "45%");
-        CHECK(std::string(format_humidity(459, buf, sizeof(buf))) == "45%");
-    }
-}
-
-// =============================================================================
 // Distance formatting
-// =============================================================================
 
 TEST_CASE("format_distance_mm with precision", "[format_utils][distance]") {
     char buf[32];
@@ -105,17 +74,7 @@ TEST_CASE("format_distance_mm with precision", "[format_utils][distance]") {
     }
 }
 
-TEST_CASE("format_diameter_mm fixed 2 decimals", "[format_utils][distance]") {
-    char buf[32];
-
-    CHECK(std::string(format_diameter_mm(1.75f, buf, sizeof(buf))) == "1.75 mm");
-    CHECK(std::string(format_diameter_mm(2.85f, buf, sizeof(buf))) == "2.85 mm");
-    CHECK(std::string(format_diameter_mm(1.0f, buf, sizeof(buf))) == "1.00 mm");
-}
-
-// =============================================================================
 // Speed formatting
-// =============================================================================
 
 TEST_CASE("format_speed_mm_s", "[format_utils][speed]") {
     char buf[32];
@@ -149,16 +108,7 @@ TEST_CASE("format_speed_mm_s_float", "[format_utils][speed]") {
     }
 }
 
-TEST_CASE("format_speed_mm_min", "[format_utils][speed]") {
-    char buf[32];
-
-    CHECK(std::string(format_speed_mm_min(300.0, buf, sizeof(buf))) == "300 mm/min");
-    CHECK(std::string(format_speed_mm_min(0.0, buf, sizeof(buf))) == "0 mm/min");
-}
-
-// =============================================================================
 // Acceleration formatting
-// =============================================================================
 
 TEST_CASE("format_accel_mm_s2", "[format_utils][accel]") {
     char buf[32];
@@ -168,9 +118,7 @@ TEST_CASE("format_accel_mm_s2", "[format_utils][accel]") {
     CHECK(std::string(format_accel_mm_s2(0.0, buf, sizeof(buf))) == "0 mm/s²");
 }
 
-// =============================================================================
 // Frequency formatting
-// =============================================================================
 
 TEST_CASE("format_frequency_hz", "[format_utils][frequency]") {
     char buf[32];
@@ -180,9 +128,7 @@ TEST_CASE("format_frequency_hz", "[format_utils][frequency]") {
     CHECK(std::string(format_frequency_hz(0.0, buf, sizeof(buf))) == "0.0 Hz");
 }
 
-// =============================================================================
 // Buffer safety
-// =============================================================================
 
 TEST_CASE("formatters handle small buffers safely", "[format_utils][safety]") {
     char tiny[4];
@@ -198,9 +144,7 @@ TEST_CASE("formatters handle small buffers safely", "[format_utils][safety]") {
     }
 }
 
-// =============================================================================
 // Duration formatting (padded)
-// =============================================================================
 
 TEST_CASE("duration_padded shows seconds under 5 minutes", "[format_utils][duration]") {
     SECTION("zero seconds") {
@@ -239,9 +183,7 @@ TEST_CASE("duration_padded shows seconds under 5 minutes", "[format_utils][durat
     }
 }
 
-// =============================================================================
 // Duration remaining formatting
-// =============================================================================
 
 TEST_CASE("duration_remaining shows seconds under 5 minutes", "[format_utils][duration]") {
     SECTION("zero seconds") {
@@ -278,9 +220,7 @@ TEST_CASE("duration_remaining shows seconds under 5 minutes", "[format_utils][du
     }
 }
 
-// =============================================================================
 // Filament length formatting
-// =============================================================================
 
 TEST_CASE("format_filament_length formats correctly", "[format_utils][filament]") {
     SECTION("sub-meter values show as mm") {
@@ -303,9 +243,7 @@ TEST_CASE("format_filament_length formats correctly", "[format_utils][filament]"
     }
 }
 
-// =============================================================================
 // Short date formatting (helix::ui)
-// =============================================================================
 
 TEST_CASE("format_short_date current year omits year", "[format_utils][date]") {
     // Build a timestamp for March 10 of the current year
@@ -320,7 +258,7 @@ TEST_CASE("format_short_date current year omits year", "[format_utils][date]") {
     target_tm.tm_hour = 12;
     time_t ts = mktime(&target_tm);
 
-    std::string result = helix::ui::format_short_date(ts);
+    std::string result = helix::display_format::format_short_date(ts);
     // Should contain "Mar" and "10" but NOT a year suffix
     CHECK(result.find("Mar") != std::string::npos);
     CHECK(result.find("10") != std::string::npos);
@@ -340,7 +278,7 @@ TEST_CASE("format_short_date previous year includes year", "[format_utils][date]
     target_tm.tm_hour = 12;
     time_t ts = mktime(&target_tm);
 
-    std::string result = helix::ui::format_short_date(ts);
+    std::string result = helix::display_format::format_short_date(ts);
     // Should contain "Jun", "15", and a year indicator
     CHECK(result.find("Jun") != std::string::npos);
     CHECK(result.find("15") != std::string::npos);
@@ -349,14 +287,12 @@ TEST_CASE("format_short_date previous year includes year", "[format_utils][date]
 
 TEST_CASE("format_short_date handles zero timestamp", "[format_utils][date]") {
     // Unix epoch (1970-01-01) — always a different year, should show year
-    std::string result = helix::ui::format_short_date(0);
+    std::string result = helix::display_format::format_short_date(0);
     CHECK(!result.empty());
     CHECK(result != "Unknown");
 }
 
-// =============================================================================
 // ETA clock time formatting
-// =============================================================================
 
 // Helper: build a local time_t from hour:minute on 2026-03-27
 static std::time_t make_ref_time(int hour, int minute) {
@@ -414,9 +350,64 @@ TEST_CASE("eta_clock_time produces clock time from remaining seconds", "[format_
     }
 }
 
-// =============================================================================
+TEST_CASE("finish_clock counts the calendar days the finish falls after today",
+          "[format_utils][eta]") {
+    // Same day, then just past midnight, then two midnights later.
+    auto same = finish_clock(3 * 3600, make_ref_time(14, 0), true);
+    CHECK(same.time == "17:00");
+    CHECK(same.days_later == 0);
+
+    auto tomorrow = finish_clock(2 * 60, make_ref_time(23, 59), true);
+    CHECK(tomorrow.time == "0:01");
+    CHECK(tomorrow.days_later == 1);
+
+    auto later = finish_clock(34 * 3600, make_ref_time(14, 0));
+    CHECK(later.time == "12:00 AM");
+    CHECK(later.days_later == 2);
+
+    CHECK(finish_clock(0, make_ref_time(14, 0)).time.empty());
+}
+
+TEST_CASE("finish_clock writes the 12-hour marker in the active language", "[format_utils][eta]") {
+    helix::locale::locale_set_language("ko");
+    const auto pm = finish_clock(3 * 3600, make_ref_time(14, 0));
+    const auto am = finish_clock(34 * 3600, make_ref_time(14, 0));
+    helix::locale::locale_set_language("en");
+    CHECK(pm.time == "오후 5:00");
+    CHECK(am.time == "오전 12:00");
+}
+
+TEST_CASE("finish_clock reads the clock across a daylight-saving change", "[format_utils][eta]") {
+    // New York springs forward at 2:00 on 2026-03-08: 36 hours after 14:00 on the
+    // 7th is 03:00 on the 9th, not 02:00, and still two days later.
+    helix::test::ScopedTz tz("America/New_York");
+    struct tm t = {};
+    t.tm_year = 126;
+    t.tm_mon = 2;
+    t.tm_mday = 7;
+    t.tm_hour = 14;
+    t.tm_isdst = -1;
+    const std::time_t now = mktime(&t);
+
+    auto across = finish_clock(36 * 3600, now, true);
+    CHECK(across.time == "3:00");
+    CHECK(across.days_later == 2);
+
+    // 23:30 plus an hour lands at 00:30 on the change day: one day later.
+    t.tm_hour = 23;
+    t.tm_min = 30;
+    auto midnight = finish_clock(3600, mktime(&t), true);
+    CHECK(midnight.time == "0:30");
+    CHECK(midnight.days_later == 1);
+}
+
+TEST_CASE("finish_text names the day only when the finish is a later one", "[format_utils][eta]") {
+    CHECK(helix::ui::finish_text({"10:21 PM", 0}) == "Done 10:21 PM");
+    CHECK(helix::ui::finish_text({"0:01", 1}) == "Done 0:01 +1");
+    CHECK(helix::ui::finish_text({"", 0}).empty());
+}
+
 // Second-resolution time formatting (helix::ui)
-// =============================================================================
 
 TEST_CASE("format_time_with_seconds matches format_time plus seconds", "[format][time]") {
     struct tm t {};
@@ -424,8 +415,8 @@ TEST_CASE("format_time_with_seconds matches format_time plus seconds", "[format]
     t.tm_min = 32;
     t.tm_sec = 6;
 
-    const std::string with_sec = helix::ui::format_time_with_seconds(&t);
-    const std::string without = helix::ui::format_time(&t);
+    const std::string with_sec = helix::display_format::format_time_with_seconds(&t);
+    const std::string without = helix::display_format::format_time(&t);
 
     // Same 12H/24H shape, one extra :SS field.
     CHECK(with_sec.find(":06") != std::string::npos);
@@ -437,12 +428,12 @@ TEST_CASE("format_time_with_seconds zero-pads seconds", "[format][time]") {
     t.tm_hour = 9;
     t.tm_min = 5;
     t.tm_sec = 3;
-    CHECK(helix::ui::format_time_with_seconds(&t).find(":03") != std::string::npos);
+    CHECK(helix::display_format::format_time_with_seconds(&t).find(":03") != std::string::npos);
 }
 
 TEST_CASE("format_time_with_seconds is null-safe", "[format][time]") {
     // Matches format_time()'s null behavior, not empty() — see format_utils.h.
-    CHECK(helix::ui::format_time_with_seconds(nullptr) == helix::format::UNAVAILABLE);
+    CHECK(helix::display_format::format_time_with_seconds(nullptr) == helix::format::UNAVAILABLE);
 }
 
 TEST_CASE("eta_clock_time formats 24-hour clock when use_24h is true", "[format_utils][eta]") {
@@ -565,15 +556,61 @@ TEST_CASE("parse_http_date rejects what is not an IMF-fixdate", "[format_utils][
     CHECK(t == 42);
 }
 
-TEST_CASE("Object height carries 'tall' only when there is a height", "[ui][metadata][qidi_3mf]") {
-    using helix::ui::format_print_height;
-    CHECK(format_print_height(42.0, true) == std::string("42 mm ") + lv_tr("tall"));
-    CHECK(format_print_height(0.0, true) == helix::format::UNAVAILABLE);
+TEST_CASE("Object height reads as unavailable when unknown", "[ui][metadata][qidi_3mf]") {
+    using helix::display_format::format_print_height;
     CHECK(format_print_height(42.0) == "42 mm");
+    CHECK(format_print_height(4.5) == "4.5 mm");
+    CHECK(format_print_height(0.0) == helix::format::UNAVAILABLE);
 }
 
 TEST_CASE("Layer height reads as unavailable when unknown", "[ui][metadata][qidi_3mf]") {
-    using helix::ui::format_layer_height;
+    using helix::display_format::format_layer_height;
     CHECK(format_layer_height(0.2) == "0.20 mm");
     CHECK(format_layer_height(0.0) == helix::format::UNAVAILABLE);
+}
+
+TEST_CASE("Layer stack shows what is known of the count and the height",
+          "[ui][metadata][layer_stack]") {
+    using helix::display_format::format_layer_stack;
+    const struct {
+        uint32_t count;
+        double height;
+        const char* want;
+    } cases[] = {
+        {240, 0.2, "240 × 0.20 mm"},
+        {1, 0.12, "1 × 0.12 mm"},
+        {240, 0.0, "240 layers"},
+        {1, 0.0, "1 layer"},
+        {0, 0.28, "0.28 mm"},
+        {0, -1.0, helix::format::UNAVAILABLE},
+        {0, 0.0, helix::format::UNAVAILABLE},
+    };
+    for (const auto& c : cases) {
+        INFO(c.count << " / " << c.height);
+        CHECK(format_layer_stack(c.count, c.height) == c.want);
+    }
+}
+
+TEST_CASE("parse_http_date keeps scanf's field widths and spacing", "[format_utils][http_date]") {
+    std::time_t t = 42;
+    // Single-digit day and extra blanks between fields still read.
+    REQUIRE(helix::format::parse_http_date("Sun,  6 Nov 1994  08:49:37   GMT", t));
+    CHECK(t == 784111777);
+    // Day-name letters are free text; any run of letters is accepted.
+    REQUIRE(helix::format::parse_http_date("Xyzzy, 06 Nov 1994 08:49:37 GMT", t));
+    CHECK(t == 784111777);
+
+    t = 42;
+    CHECK_FALSE(helix::format::parse_http_date(", 06 Nov 1994 08:49:37 GMT", t));
+    CHECK_FALSE(helix::format::parse_http_date("Sun 06 Nov 1994 08:49:37 GMT", t));
+    CHECK_FALSE(helix::format::parse_http_date("Sun, 06 Nov 1994 08:49 GMT", t));
+    CHECK_FALSE(helix::format::parse_http_date("Sun, 06 Nov 1994 08:49:37", t));
+    CHECK_FALSE(helix::format::parse_http_date("Sun, 06 Nov 1994 08:49:37 GMT ", t));
+    CHECK_FALSE(helix::format::parse_http_date("Sun, aa Nov 1994 08:49:37 GMT", t));
+    CHECK_FALSE(helix::format::parse_http_date("Sun, 06 Nov 1969 08:49:37 GMT", t));
+    CHECK_FALSE(helix::format::parse_http_date("Sun, 06 Nov 19944 08:49:37 GMT", t));
+    CHECK_FALSE(helix::format::parse_http_date("Sun, 06 Nov 1994 08:60:37 GMT", t));
+    CHECK_FALSE(helix::format::parse_http_date("Sun, 06 Nov 1994 -8:49:37 GMT", t));
+    CHECK_FALSE(helix::format::parse_http_date("Sun, 99999999999 Nov 1994 08:49:37 GMT", t));
+    CHECK(t == 42);
 }

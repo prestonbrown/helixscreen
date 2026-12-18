@@ -1,0 +1,327 @@
+{
+  "active_printer_id": "default",
+  "config_version": 35,
+  "dark_mode": true,
+  "display": {
+    "animations_enabled": false,
+    "bed_mesh_render_mode": 0,
+    "dim_brightness": 30,
+    "dim_sec": 600,
+    "drm_device": "",
+    "gcode_render_mode": 0,
+    "gpu_3d_blocked": false,
+    "gpu_blur_blocked": false,
+    "rotate": 270,
+    "rotation_probed": true,
+    "sleep_sec": 3600
+  },
+  "gcode_viewer": {
+    "tube_sides": 4
+  },
+  "input": {
+    "calibration": {
+      "a": 1.0,
+      "b": 0.0,
+      "c": 0.0,
+      "d": 0.0,
+      "e": 1.0,
+      "f": 0.0,
+      "valid": false
+    },
+    "long_press_time": 500,
+    "scroll_limit": 10,
+    "scroll_throw": 25,
+    "touch_device": "",
+    "touch_range": {
+      "max_x": 0,
+      "max_y": 0,
+      "min_x": 0,
+      "min_y": 0,
+      "swap_axes": false,
+      "valid": false
+    }
+  },
+  "language": "en",
+  "log_path": "/tmp/helixscreen.log",
+  "motion": {
+    "jog_mode": 1
+  },
+  "printers": {
+    "default": {
+      "capability_overrides": {
+        "speaker": "disable"
+      },
+      "default_macros": {
+        "cooldown": "SET_HEATER_TEMPERATURE HEATER=extruder TARGET=0\nSET_HEATER_TEMPERATURE HEATER=heater_bed TARGET=0",
+        "load_filament": {
+          "gcode": "LOAD_MATERIAL",
+          "label": "Load"
+        },
+        "macro_1": {
+          "gcode": "HELIX_CLEAN_NOZZLE",
+          "label": "Clean Nozzle"
+        },
+        "macro_2": {
+          "gcode": "HELIX_BED_MESH_IF_NEEDED",
+          "label": "Bed Level"
+        },
+        "unload_filament": {
+          "gcode": "QUIT_MATERIAL",
+          "label": "Unload"
+        }
+      },
+      "extra_sensors": {},
+      "fans": {
+        "aux": "fan_generic auxiliary",
+        "chamber": "temperature_fan chamber_fan",
+        "exhaust": "",
+        "hotend": "heater_fan hotend",
+        "names": {
+          "output_pin fan0": "Part",
+          "output_pin fan1": "Chamber Exhaust",
+          "output_pin fan2": "Auxiliary"
+        },
+        "part": "fan"
+      },
+      "filament_sensors": {
+        "master_enabled": true,
+        "sensors": [
+          {
+            "enabled": true,
+            "klipper_name": "filament_switch_sensor filament_sensor",
+            "role": "runout",
+            "type": "switch"
+          },
+          {
+            "enabled": true,
+            "klipper_name": "filament_switch_sensor filament_sensor_2",
+            "role": "none",
+            "type": "switch"
+          }
+        ]
+      },
+      "hardware": {
+        "expected": [
+          "heater_bed",
+          "extruder",
+          "temperature_sensor chamber_temp",
+          "temperature_sensor mcu_temp",
+          "temperature_fan chamber_fan",
+          "heater_fan hotend_fan",
+          "output_pin LED",
+          "output_pin fan0",
+          "output_pin fan1",
+          "output_pin fan2",
+          "filament_switch_sensor filament_sensor",
+          "filament_switch_sensor filament_sensor_2",
+          "fan",
+          "heater_fan hotend",
+          "fan_generic chamber"
+        ],
+        "last_snapshot": {
+          "fans": [
+            "fan",
+            "fan_generic chamber",
+            "fan_generic auxiliary",
+            "heater_fan hotend",
+            "temperature_fan chamber_fan"
+          ],
+          "filament_sensors": [
+            "filament_switch_sensor filament_sensor"
+          ],
+          "heaters": [
+            "heater_bed",
+            "extruder"
+          ],
+          "leds": [
+            "output_pin LED"
+          ],
+          "sensors": [
+            "temperature_sensor mcu_temp",
+            "temperature_sensor nozzle_mcu_temp",
+            "temperature_sensor chamber_temp",
+            "temperature_fan chamber_fan"
+          ],
+          "timestamp": "2026-12-03T04:23:07Z"
+        },
+        "optional": [
+          "filament_switch_sensor filament_sensor_2"
+        ]
+      },
+      "heaters": {
+        "bed": "heater_bed",
+        "hotend": "extruder"
+      },
+      "leds": {
+        "auto_state": {
+          "strips": [
+            "output_pin LED"
+          ]
+        },
+        "light_button_pending": null,
+        "selected": [],
+        "strip": "output_pin LED"
+      },
+      "maintenance": {
+        "meters": {
+          "filter": {
+            "interval_h": 200,
+            "notified": false,
+            "used_h": 0.0
+          },
+          "nozzle": {
+            "interval_h": 500,
+            "notified": false,
+            "used_h": 0.0
+          },
+          "rails": {
+            "interval_h": 300,
+            "notified": false,
+            "used_h": 0.0
+          }
+        },
+        "total_h": 0.0
+      },
+      "moonraker_api_key": false,
+      "moonraker_host": "127.0.0.1",
+      "moonraker_port": 7125,
+      "motion": {
+        "bed_map_clearance": 5,
+        "coarse_inner": 1.0,
+        "coarse_outer": 10.0,
+        "fine_inner": 0.10000000149011612,
+        "fine_outer": 1.0,
+        "jog_speed_xy": 6000,
+        "jog_speed_z": 600,
+        "layout": 0,
+        "show_actual_position": false,
+        "turbo_inner": 10.0,
+        "turbo_outer": 50.0
+      },
+      "panel_widgets": {
+        "home": {
+          "default": {
+            "hash": "15ad4cd8cb957f2b",
+            "signature": "medium|12|8||k1c|ams_is_tool_changer=0,ams_slot_count=0,filament_sensor_count=1,led_controllable=1"
+          },
+          "grid": "12x8",
+          "main_page_index": 0,
+          "next_page_id": 1,
+          "pages": [
+            {
+              "id": "main",
+              "widgets": [
+                {
+                  "col": 0,
+                  "colspan": 6,
+                  "enabled": true,
+                  "id": "printer_image",
+                  "row": 0,
+                  "rowspan": 4
+                },
+                {
+                  "col": -1,
+                  "colspan": 2,
+                  "enabled": false,
+                  "id": "temperature",
+                  "row": -1,
+                  "rowspan": 2
+                },
+                {
+                  "col": -1,
+                  "colspan": 2,
+                  "enabled": false,
+                  "id": "fan_stack",
+                  "row": -1,
+                  "rowspan": 2
+                },
+                {
+                  "col": 11,
+                  "colspan": 1,
+                  "enabled": true,
+                  "id": "notifications",
+                  "row": 0,
+                  "rowspan": 1
+                },
+                {
+                  "col": 0,
+                  "colspan": 8,
+                  "config": {
+                    "layout_style": "detailed"
+                  },
+                  "enabled": true,
+                  "id": "print_status",
+                  "row": 4,
+                  "rowspan": 4
+                },
+                {
+                  "col": 8,
+                  "colspan": 4,
+                  "enabled": true,
+                  "id": "temp_graph",
+                  "row": 4,
+                  "rowspan": 4
+                },
+                {
+                  "col": 11,
+                  "colspan": 1,
+                  "enabled": true,
+                  "id": "filament",
+                  "row": 2,
+                  "rowspan": 1
+                },
+                {
+                  "col": 10,
+                  "colspan": 1,
+                  "enabled": true,
+                  "id": "led",
+                  "row": 2,
+                  "rowspan": 1
+                },
+                {
+                  "col": -1,
+                  "colspan": 8,
+                  "enabled": false,
+                  "id": "tips",
+                  "row": -1,
+                  "rowspan": 4
+                },
+                {
+                  "col": -1,
+                  "colspan": 2,
+                  "enabled": false,
+                  "id": "bed_temperature",
+                  "row": -1,
+                  "rowspan": 2
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "preset": "k1c",
+      "temp_sensors": {
+        "bed": "heater_bed",
+        "chamber": "temperature_sensor chamber_temp",
+        "hotend": "extruder"
+      },
+      "type": "Creality K1C",
+      "wizard_completed": true
+    },
+    "show_printer_switcher": false
+  },
+  "telemetry_enabled": true,
+  "theme": {
+    "preset": 0
+  },
+  "tour": {
+    "completed": true,
+    "last_seen_version": 2
+  },
+  "update": {
+    "channel": 1,
+    "moonraker_channel": "beta"
+  },
+  "wifi_country_last_seen": "GB",
+  "wizard_completed": true
+}

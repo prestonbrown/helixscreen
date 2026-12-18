@@ -2,7 +2,7 @@
 
 How to run HelixScreen on the touchscreen of a Creality K2, K2 Plus or K2 Pro, on Creality's stock firmware: install, update and remove it. No community firmware is needed; the stock firmware already includes Moonraker.
 
-> **Easy installer:** the [HelixScreen easy installer](https://helixscreen.org/installer/) can update HelixScreen on a K2 from a desktop app. A first install is done with this guide.
+> **Easy installer:** the HelixScreen easy installer, coming with HelixScreen 1.2, will update HelixScreen on a K2 from a desktop app. A first install is done with this guide.
 
 ## What You Need
 
@@ -46,7 +46,7 @@ The setup wizard starts on the touchscreen when the installer finishes. The K2 r
 2. **Network:** pick a Wi-Fi network, or continue if the printer is already connected by Wi-Fi or Ethernet.
 3. **Connection:** HelixScreen connects to the printer's own Moonraker by itself and skips this step. If it can't reach it yet, the step appears: the address `127.0.0.1` and port `7125` are right, so tap **Test Connection**, then continue.
 4. **Preferences:** a few choices, such as sounds, that you can change later in Settings.
-5. **Help Improve HelixScreen:** choose whether to send anonymous usage statistics. You can change this later in **Settings > System**.
+5. **Updates & Data:** pick an update channel, and choose whether to send anonymous usage statistics with **Share Usage Data**. You can change these later in **Settings > Updates** and **Settings > System**.
 
 Then the Home screen appears. Worth doing first:
 
@@ -69,7 +69,7 @@ Collect both logs when reporting a problem:
 
 ```bash
 tail -100 /mnt/UDISK/helixscreen-state/logs/helix.log     # the app's log
-tail -100 /mnt/UDISK/helixscreen/logs/launcher.log        # startup and crash output
+tail -100 /mnt/UDISK/helixscreen-state/logs/launcher.log  # startup and crash output
 logread | grep helix-screen | tail -100                   # anything in the system log
 ```
 

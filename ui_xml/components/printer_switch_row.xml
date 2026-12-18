@@ -4,12 +4,14 @@
 <component>
   <!-- One printer in the printer switch menu: [check] [printer name ....].
        C++ creates one per configured printer, names the row after the printer
-       id and wires the click; everything visual lives here. check_text is the
-       check glyph on the active printer and empty elsewhere, while min_width
-       keeps every name in the same column. C++ sets the printer name, which is
+       id and wires the click; everything visual lives here. Every row carries
+       the check glyph and only the active one shows it (check_opa), so the
+       glyph's slot is the same width on every row at every breakpoint and the
+       names line up. C++ sets the printer name, which is
        user text and so cannot travel as a prop: a leading '#' reads as a const. -->
   <api>
     <prop name="check_text" type="string" default=""/>
+    <prop name="check_opa" type="int" default="0"/>
   </api>
   <view extends="lv_obj"
         width="100%" height="content" flex_flow="row" style_flex_main_place="start" style_flex_cross_place="center"
@@ -17,7 +19,7 @@
         style_radius="#border_radius" scrollable="false" clickable="true">
     <style name="styles.press_wash" selector="pressed"/>
     <lv_label name="indicator"
-              text="$check_text" style_text_font="#icon_font_xs" style_min_width="16" style_text_color="#text"
+              text="$check_text" style_text_font="#icon_font_xs" style_text_opa="$check_opa" style_text_color="#text"
               clickable="false" event_bubble="true"/>
     <text_body name="printer_name" text="" flex_grow="1" long_mode="dots" clickable="false" event_bubble="true"/>
   </view>

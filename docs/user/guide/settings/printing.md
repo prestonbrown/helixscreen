@@ -2,13 +2,13 @@
 
 **Settings > Printing** holds the settings that change how your printer moves, heats and handles filament, and the buttons and macros HelixScreen runs for you. The page has three sections:
 
-- **MACHINE**: Machine Limits, Motion, Retraction Settings and Enclosure
-- **FILAMENT**: Multi-Filament System Management, Material Temperatures, Allow cold load/unload, Cool nozzle after filament ops, Edit filament on insert, Number slots from 0 and Confirm tool changes
+- **MACHINE**: Machine Limits, Motion, Toolhead, Retraction Settings and Enclosure
+- **FILAMENT**: Multi-Filament System Management, Spoolman, Material Temperatures, Print Cost, Z Offset by Material, Allow cold load/unload, Cool nozzle after filament ops, Edit filament on insert, Material presets heat the bed and chamber, Number slots from 0, Confirm tool changes and Nozzle offset calibration
 - **EXTRAS**: Timelapse, Power-loss recovery, Resume reloads the saved bed mesh, Apply start options to prints from other apps, and Macro Buttons
 
 Rows for things your printer doesn't have are hidden, so your list may be shorter than the one pictured.
 
-Looking for how the printer is *drawn* (toolhead picture, G-code preview, Z button labels, bed mesh view)? That's in [Appearance](appearance.md#printer-visuals).
+Looking for how the printer is *drawn* (toolhead picture, G-code preview, bed mesh view)? That's in [Appearance](appearance.md#printer-visuals).
 
 ![Printing settings, the Machine section](../../../images/user/settings-printing.png)
 
@@ -30,7 +30,7 @@ Opens sliders for your printer's speed and acceleration limits. Use them to test
 | **Max Acceleration** | 500 to 50000 mm/s² | How quickly it speeds up |
 | **Accel to Decel** | 500 to 50000 mm/s² | How hard moves slow down |
 | **Square Corner Velocity** | 1.0 to 20.0 mm/s | The speed carried through a sharp corner. Half steps such as 5.5 can be typed on the keypad |
-| **Extrude Speed** | 1 to 50 mm/s | The speed of the manual extrude and retract buttons |
+| **Extrude Speed** | 1 to 50 mm/s | The speed of the manual extrude and retract buttons. The speed dropdown on the Filament panel sets it too. |
 
 > **Extrude Speed is kept.** Unlike the limits above, it's a HelixScreen setting. It's remembered after a restart.
 
@@ -42,7 +42,54 @@ Under the sliders, a **Config-defined (read-only)** section shows your **Max Z V
 
 ## Motion
 
-Jog layout, which way the Z buttons move, jog speeds, how far each jog pad button moves, the Z clearance a move across the plate keeps (Bed tab, Move tab positions and the home Toolhead widget), and whether Save Z-Offset buttons appear. See [Motion](../motion.md#motion-settings) for what each one does.
+Jog layout, which way the Z buttons move, jog speeds, how far each jog pad button moves, the Z clearance a move across the plate keeps (Bed tab, Move tab positions and the home Toolhead widget), and whether Save Z-Offset buttons appear. See [Motion](../motion.md#motion-settings) for what each one does, and the [Z Offset guide](../z-offset.md#the-save-z-offset-buttons-setting) for what the save setting changes.
+
+---
+
+## Toolhead
+
+Tell HelixScreen which nozzle is fitted to each toolhead. It uses the answer to check print files against your printer (see [Does the file fit this printer?](../printing.md#does-the-file-fit-this-printer)) and to size pressure advance tuning. Each head can also carry a cap on how much plastic it melts (see **Setting a flow cap** below). The row's description shows the current size, for example **0.4 mm nozzle**. On a printer with several toolheads it lists each one's size.
+
+Tap **Toolhead** to open a page with one card per toolhead. A printer with one nozzle shows one card named **Nozzle**. Where several filament slots feed one nozzle (a hub or an AMS), you still get one card, because the card is for the nozzle and not for each slot. Each card has three rows:
+
+- **Nozzle size**: the diameter of the nozzle. The list runs from 0.2 mm to 1.2 mm.
+- **Flow type**: **Standard** or **High Flow**.
+- **Max flow**: the most this hotend melts, for any material, in mm³/s. It shows **Not set** until you enter a number.
+
+**Changing the size**
+
+1. Open **Settings > Printing > Toolhead**.
+2. Tap the **Nozzle size** row on the head you changed and pick the new size.
+3. Read the question that appears and tap **Change**. Tap **Cancel** to keep the old size.
+
+What happens next depends on the printer:
+
+- **Most printers** keep the size in the printer's config file. HelixScreen backs the file up, writes the new value and restarts Klipper, so the printer is unavailable for a short time. Do this when the printer is idle.
+- **Creality K2 family** printers apply the size at once. Klipper's own limit on how much it extrudes follows at its next restart.
+- **Snapmaker U1** stores the size in the printer. Choosing 0.2 mm asks first, because the printer clears the filament details of a head whose loaded filament cannot go through a 0.2 mm nozzle (PA, PC, TPU, and carbon- or glass-filled types).
+
+A size can't be changed while a print is running or paused. HelixScreen tells you so and puts the old size back.
+
+**Setting the flow type**
+
+Most printers do not know whether a nozzle is Standard or High Flow, so the flow type is your statement about the nozzle. A head you have not set shows **Not set** until you pick one. Picking applies at once, with no restart, and HelixScreen remembers it for this printer. A file sliced for High Flow then warns on a Standard head, and the reverse. Until you pick a type, no flow warning appears. On a Snapmaker U1 the printer stores the flow type itself, and High Flow is offered only with a 0.4 mm nozzle.
+
+**Setting a flow cap**
+
+Tap the **Max flow** row on a head and type the cap on the keypad, from 0.5 to 100 mm³/s with one decimal. Enter 0 to clear it. The cap is saved for this printer and each head keeps its own. A nozzle swap keeps it, so change it when you fit a hotend that melts more or less. Pressure advance tuning never asks a material for more than this cap. Where a material states no limit of its own, the cap stands in for it. See [Max flow](#max-flow) under Material Temperatures.
+
+**When a row can't be changed**
+
+A size shown in gray with a short reason underneath is read-only on this printer:
+
+- **The printer's firmware sets this nozzle size**: the firmware owns it, so HelixScreen shows it but does not change it.
+- **The printer config has no section for this toolhead**: there is nowhere to write the size.
+- **Checking what this printer supports...**: HelixScreen is still asking the printer. Reopen the page in a moment.
+- **The printer reports this flow type**: the printer already says whether the nozzle is High Flow, so that row is not yours to override.
+
+On a printer with a filament system, the same page opens from the system's **Settings** page, from the **Toolhead settings** row.
+
+![The Toolhead page with one card per toolhead](../../../images/user/settings-toolhead.png)
 
 ---
 
@@ -84,19 +131,61 @@ Opens quick actions (**Home**, **Recover**, **Abort**), calibration and speed se
 | **Keep Spool Info on Eject** | Tool changers (including MedusaHC and INDX), OpenAMS without `[openams_spoolman]`, ACE without the ACEPRO driver; on AFC it switches AFC's own `remember_spool` | Remembers a lane's spool when it empties, so putting the same spool back after maintenance needs no new selection. On by default. Where the firmware holds the spool (Happy Hare, CFS, AD5X, QIDI Box, Snapmaker U1) the firmware decides and the switch is not shown |
 | **Link Spools from Tags** | Creality CFS, with Spoolman set up | When a spool whose tag names a Spoolman spool is put in a slot, links the slot to that spool. On by default |
 | **Always Show Bypass Spool** | AFC only | Keeps the external spool on the filament path even while bypass is off. AFC reports a bypass sensor whether or not one is wired, so the spool is hidden until you actually use bypass |
-| **Enable Bypass Controls** | Only when your firmware reports **no** bypass | Shows the bypass controls and external spool anyway, for printers where you feed filament straight to the extruder. Applies to the Anycubic ACE Pro, Snapmaker U1, tool changers, QIDI Box and any Happy Hare setup with `has_bypass: 0` |
+| **Enable Bypass Controls** | Only when your firmware reports **no** bypass, on the Anycubic ACE Pro, AD5X IFS, Happy Hare and a Creality CFS on fork firmware with no external slot | Shows the bypass controls and external spool anyway, for printers where you feed filament straight to the extruder. Never offered on the Snapmaker U1, tool changers, QIDI Box, OpenAMS, INDX or Lane Status, which have no bypass to switch |
 
 Where Endless Spool backups can be edited (AFC and single-unit Happy Hare), a **Reset Endless Spool** button clears every backup.
 
 What **Enable Bypass Controls** gets you depends on the system:
 
 - **Happy Hare**: `MMU_SELECT_BYPASS` works whether or not `[mmu_machine] has_bypass` is set, so the bypass becomes fully usable. This helps `mmu_vendor: Other` setups, such as a QIDI Box run through Happy Hare, and uncalibrated type-A selectors.
-- **Creality CFS**: bypass always works and is always shown, so the switch never appears.
-- **Snapmaker, tool changers, QIDI Box, and an ACE without a bypass switch**: there's no bypass command, so the Bypass switch says the operation isn't supported. The setting still lets you record the material and color you loaded by hand, which keeps filament tracking and temperature presets right. An ACE Pro with a fifth spool on its bypass switch and bypass macros does get a working Bypass switch.
+- **Creality CFS**: a stock CFS always has a working bypass, so the switch never appears. On fork firmware with no external slot it does appear, and turning it on shows the bypass controls.
+- **AD5X IFS**: the printer never reports a bypass, so the switch appears, and turning it on gives a working Bypass switch.
+- **Anycubic ACE Pro**: with a fifth spool on its bypass switch and bypass macros, the Bypass switch works. Without them there's no bypass command, so the switch says the operation isn't supported. The setting still lets you record the material and color you loaded by hand, which keeps filament tracking and temperature presets right.
+- **Snapmaker U1, tool changers, QIDI Box, OpenAMS, INDX and Lane Status**: these never bypass, so the setting is not shown.
 
 See [Filament: When Bypass Doesn't Appear](../filament.md#when-bypass-doesnt-appear).
 
 **Unload at end** lives in the **Print Behavior** section on AFC and Snapmaker U1 systems. On AFC it records whether your end-of-print macros unload the toolhead, so an empty toolhead at the next print start is not flagged. The U1 has one switch per toolhead.
+
+---
+
+## Spoolman
+
+Connects HelixScreen to your [Spoolman](https://github.com/Donkie/Spoolman) server for spool tracking, weight updates, label printing and barcode scanning. For the bigger picture, see [Filament Tracking & Spoolman](../filament-tracking.md).
+
+Open it from **Settings > Printing > Spoolman**, in the Filament group, or from the gear in the header of the Spoolman spool list (**Advanced > Spoolman**). Both open the same page.
+
+### Server Setup
+
+If Spoolman isn't set up yet, this is what you see. Enter your Spoolman server's IP address (or host name) in **IP Address / Hostname** and its **Port** (7912 by default), then tap **Connect**, or **Cancel** to leave. HelixScreen checks the connection and sets up Moonraker for you. You don't need to edit `moonraker.conf`.
+
+### Server Status
+
+Once connected, the page shows your Spoolman server and two buttons: **Change** to point at a different server, and **Remove** to disconnect it.
+
+### Sync with Spoolman
+
+Turn this on to keep spool weights up to date ("Auto-poll for weight updates"). HelixScreen asks Spoolman for new weights regularly and shows the filament left on the Home and Filament screens. Weights are also updated when a print starts, pauses or finishes.
+
+### Refresh Interval
+
+How often HelixScreen asks Spoolman for new weights: **30s**, **1 min**, **2 min** or **5 min**. Shorter is more up to date but uses more network traffic.
+
+### Spool switching at each tool change
+
+There is no setting for this: it is automatic once Spoolman is connected.
+
+Spoolman takes filament off one spool at a time: whichever spool is active. On a printer with several tools or lanes, every tool change has to switch the active spool, or one spool gets charged for filament that came from another. Some printers do this themselves (AFC, Happy Hare with its Spoolman support on, a Snapmaker U1 running the extended firmware's SpoolLink, and printers whose tool-change macros set the spool), and HelixScreen leaves those alone.
+
+Everywhere else, the active spool follows the tool or lane that is printing, using the spools you linked to each tool or lane. With the [HelixPrint plugin](../helixprint-plugin.md#spool-switching-at-each-tool-change) installed, the plugin does it for every print, whichever app started it, and records which spools each print used; the print's details in [Print History](../print-history.md#print-details--reprinting) list them. Without the plugin, HelixScreen switches the spool itself, but only while it is connected and only for tools that print from their own extruder. Not yet supported for Creality CFS and Anycubic ACE lane changes: there the active spool follows the loaded lane only while HelixScreen is connected. If your printer switches spools in a way HelixScreen does not recognize, you can [turn it off](../helixprint-plugin.md#spool-switching-at-each-tool-change).
+
+### Label Printer
+
+Sets up a printer for spool labels with QR codes. See [Label Printing](../label-printing.md) for setup and supported printers. Not available on the ESP32 screen.
+
+### Barcode Scanner
+
+Chooses the USB or Bluetooth scanner used to scan the QR codes on your spool labels. HelixScreen finds scanners with "barcode" or "scanner" in their name on its own. If yours has a generic name (such as "TMS HIDKeyBoard"), pick it from the list here. Your choice is kept after a restart. See [Barcode Scanner](../barcode-scanner.md). Not available on the ESP32 screen.
 
 ---
 
@@ -115,12 +204,25 @@ Sets the preheat temperatures for each filament material (PLA, PETG, ABS, TPU an
 - **Nozzle Min (°C)** and **Nozzle Max (°C)**: the nozzle's working range for this material. A preset heats the nozzle to the middle of the range.
 - **Bed (°C)**: the bed target.
 - **Chamber (°C)**: the chamber target. Only shown on a printer with a chamber heater.
-- **Preheat Macro**: a Klipper macro to run when you preheat this material, or **None**.
-- **Macro handles heating** (shown once a Preheat Macro is chosen): when on, only your macro runs and it sets the temperatures. When off, HelixScreen sets the temperatures first and then runs your macro.
+- **Flow (mm³/s)**: the most hotend flow this material can use. See [Max flow](#max-flow).
+- **Macro** or **Preheat Macro**: the Klipper macro to run when you preheat this material, or **None**. The field is named **Macro** while **Macro handles heating** is on, and **Preheat Macro** while it is off.
+- **Macro handles heating** (shown once a macro is chosen): when on, only your macro runs and it sets the temperatures. When off, HelixScreen sets the temperatures first and then runs your macro.
 
-Each field has a limit: nozzle 100 to 500 °C, bed 0 to 200 °C, chamber 0 to 120 °C, and Nozzle Min can't be above Nozzle Max. **Reset to Default** puts a built-in material back to its shipped values, and **Save** keeps your edit.
+Each field has a limit: nozzle 100 to 500 °C, bed 0 to 200 °C, chamber 0 to 120 °C, flow 0.5 to 100 mm³/s, and Nozzle Min can't be above Nozzle Max. **Reset to Default** puts a built-in material back to its shipped values, and **Save** keeps your edit.
 
 See [Per-Material Preheat Macros](#per-material-preheat-macros) for when the macro runs.
+
+### Max flow
+
+A hotend melts filament at a limited rate. Past it the extruder skips or the line comes out thin, and a pressure advance test tower printed that fast judges wrong. The **Flow (mm³/s)** field holds that limit for the material. Leave it empty and HelixScreen uses the first of these that states one:
+
+1. The branded filament you picked for the material, when its profile carries its own limit.
+2. The material type's default, taken from OrcaSlicer's generic profile for that type (for example 12 for PLA and 10 for PETG).
+3. The default of the material's family, such as PLA for a PLA variant.
+
+The empty field shows the default it falls back to. A value you type replaces all of them, and typing the default itself stores nothing. A few materials, such as PEEK and PEI, have no default, so tower speeds stay as they are until you enter one. The head's cap from [Toolhead](#toolhead) lowers any of these when it is lower.
+
+The pressure advance tuner is the only place that uses the limit today. See [Pressure Advance Tuning](../calibration.md#pressure-advance-tuning-test-tower).
 
 ### Editing materials and brands by hand
 
@@ -144,9 +246,9 @@ The file has two lists: `types` for materials (PLA, PETG and so on) and `filamen
 
 **Materials (`types`).** An entry with the `name` of a built-in material changes only the fields you list. Everything else keeps its built-in value. The Material Temperatures screen writes to this list too, so a change on the screen shows up in the file and the other way round. An entry with a new `name` adds a material. It then appears in the Material Temperatures list and can be used as a product's `type`.
 
-- Fields: `nozzle_min`, `nozzle_max`, `bed`, `chamber` (0 means no chamber heat), `preheat_macro`, `macro_handles_heating`, `dry_temp`, `dry_time` (minutes), `density` (g/cm³), `category` and `compat_group`.
+- Fields: `nozzle_min`, `nozzle_max`, `bed`, `chamber` (0 means no chamber heat), `max_volumetric_speed` (the Max flow in mm³/s), `preheat_macro`, `macro_handles_heating`, `dry_temp`, `dry_time` (minutes), `density` (g/cm³), `category` and `compat_group`.
 - Write numbers as plain numbers: `205`, not `"205"`. A field holding text or `null` is ignored (with a warning in the log) and the built-in value stays.
-- A new material must set `nozzle_min` and `nozzle_max`, with `nozzle_max` at least `nozzle_min`. One without a usable nozzle range is skipped, with a warning in the log. Set `bed` too; anything else you leave out is 0. Its `compat_group` is its own name unless you set one, so Endless Spool never swaps it for a different material. Set `compat_group` to an existing group (for example `"PLA"`) only if it really can stand in for that group.
+- A new material must set `nozzle_min` and `nozzle_max`, with `nozzle_max` at least `nozzle_min`. One without a usable nozzle range is skipped, with a warning in the log. Set `bed` too; anything else you leave out is 0. Its `compat_group` is its own name unless you set one, so Endless Spool never swaps it for a different material. Set `compat_group` to an existing group (for example `"PLA"`) only if it really can stand in for that group. A material whose `category` is `"Support"` (HIPS, PVA and BVOH are built in that way) is never swapped for another material, whatever its group: its group only sets its drying preset.
 - The built-in list is the `types` section of `assets/filaments.json` in the HelixScreen install folder. Read it for names and defaults, but don't edit it: updates replace it.
 - **Reset to Default** on the Material Temperatures screen removes your temperature and macro changes for a built-in material. A material you added has no default, so the button is hidden for it.
 
@@ -164,6 +266,49 @@ Which material each preset button uses is kept in `settings.json` under `preset_
 If you upgraded from 1.0, your Material Temperatures changes were moved into `user_filaments.json` the first time 1.1 started. If `user_filaments.json` isn't valid JSON at that moment, they stay in `settings.json` and the move is tried again at the next start.
 
 ---
+
+## Print Cost
+
+HelixScreen can show what a print costs: filament, and electricity if you give it your numbers. Open **Settings > Printing > Print Cost** (described as "Filament prices and electricity") to set them up. Nothing is shown until HelixScreen can work out a price.
+
+**Where the filament price comes from**
+
+- A spool's own price in Spoolman is used when it has one. HelixScreen divides it by the spool's starting weight and multiplies by the grams the print uses.
+- Every other spool is priced by its material, from the **FILAMENT PRICE PER KG** list: **PLA**, **PETG**, **ABS**, **ASA**, **TPU**, **PA** and **PC**, plus **Any other material**. A price you have not set reads **Not set**.
+
+**Setting it up**
+
+1. Pick the **Currency**. Set it to the same currency Spoolman uses if you use both, so the figures agree.
+2. Tap a material under **FILAMENT PRICE PER KG** and enter the price for a kilogram.
+3. To include electricity, set both **Printer power** (the average draw while printing, in watts) and **Price per kWh**. Electricity is added only when both are set.
+
+**Where you see the cost**
+
+- **File details**: the price of the file appears beside its weight (a cash icon), based on the spools the tools are mapped to. It updates when you change the mapping.
+- **Print Status**: the cost so far, which grows with the filament the printer reports using.
+- **Completion dialog**: the final cost. It can appear a moment after the dialog opens.
+
+If another tool has already stored a cost for the file, HelixScreen shows that figure instead of working out its own.
+
+![The Print Cost page](../../../images/user/settings-print-cost.png)
+
+*Screenshot wanted: the file details with a cost.*
+
+---
+
+## Z Offset by Material
+
+Keeps a separate first-layer Z offset for each material, and optionally a stored bed mesh per material, because a bed heated for PETG or ABS sits at a slightly different height than one heated for PLA. The printer's start macro applies the right one at every print, and **Save** during a print changes only that print's material.
+
+The screen shows one of three things:
+
+- **One-time setup**, when your printer has no per-material storage yet: install the helper macros, add one line to your `PRINT_START`, and have your slicer pass the material.
+- **Update the helper macros**, when they are installed but Klipper has no `[save_variables]` to keep the values in.
+- **The list**, with the **Z offset by material** switch, **Any other material** (the default), PLA, PETG, ABS, ASA, TPU, PA and PC, then any other material your printer already stores an offset for. Tap a value to type a new one, or tap **Add material** to give another material, such as PEBA, its own offset. A grid mark means the material has a stored bed mesh.
+
+With helper macros 2.4.0 or later, the list also has a **Pressure advance by material** switch: on, each print starts with the pressure advance saved for its material from the tuner, or the config's for a material with none. Saving a tuner result for a material turns it on; see [Saving pressure advance for a material](../calibration.md#saving-pressure-advance-for-a-material).
+
+The setting is kept for each printer. It isn't offered on printers whose firmware stores the Z offset itself. Setup for each kind of printer, how saving works and the full list of gotchas: [Z Offset by Material](../z-offset-by-material.md).
 
 ## Allow cold load/unload
 
@@ -206,6 +351,17 @@ The editor opens when the printer reports a slot that was empty now holds filame
 
 ---
 
+## Material presets heat the bed and chamber
+
+| Setting | What it does |
+|---------|--------------|
+| **On** (default) | A material preset sets the bed to the material's bed temperature along with the nozzle, and the chamber to the material's chamber temperature when the material has one and the printer has a chamber heater |
+| **Off** | A material preset sets the nozzle only and leaves the bed's and the chamber's targets as they are |
+
+This covers every material preset: the PLA, PETG, ABS/ASA and TPU buttons and the spool's own preset on the Filament screen, the Home screen's Preheat widget, and the nozzle presets on the temperature graph screen. The graph screen's bed and chamber presets still set the bed and the chamber. A material whose preheat macro you assigned in Material Temperatures, and marked as handling heating, runs that macro instead, and the macro sets whatever heaters it sets. Each printer keeps its own setting.
+
+---
+
 ## Number slots from 0
 
 | Setting | What happens |
@@ -215,10 +371,9 @@ The editor opens when the printer reports a slot that was empty now holds filame
 
 ![The Filament section on a multi-tool printer](../../../images/user/printing-filament-rows.png)
 
-1. Material Temperatures opens the preset editor.
-2. Edit filament on insert opens the editor when a spool is detected.
-
-Below them, Number slots from 0 changes how slots are labelled, and Confirm tool changes asks before a tool change, on multi-tool printers only.
+1. Edit filament on insert opens the editor when a spool is detected.
+2. Number slots from 0 changes how slots are labelled.
+3. Confirm tool changes asks before a tool change, on multi-tool printers only.
 
 Only the display changes. Tool names such as T0 and T1 stay as they are. See [the filament system panel](../filament-ams-panel.md) for where the numbers appear.
 
@@ -233,7 +388,7 @@ Only the display changes. Tool names such as T0 and T1 stay as they are. See [th
 
 > Only shown on printers with more than one tool.
 
-On a printer with more than one toolhead, three places switch tools with a tap: the tool switcher on the home screen, a toolhead on your filament system's screen, and the tool list on the Filament screen. This setting decides whether those taps ask first. Where a hub feeds several lanes into one toolhead, selecting that toolhead keeps the lane already loaded in it.
+On a printer with more than one toolhead, three places switch tools with a tap: the tool switcher on the home screen, a toolhead on your filament system's screen, and the **Pick up** button on the Filament screen (and the pick-up that Load, Unload, Extrude, Retract or Purge do first). This setting decides whether those ask first. Choosing a head in the Filament screen's Operations card, the Controls Temperature card's tool picker or the temperature graph's row of heads never switches tools, so it never asks. Where a hub feeds several lanes into one toolhead, selecting that toolhead keeps the lane already loaded in it.
 
 Some things happen whatever the switch says:
 
@@ -246,6 +401,12 @@ Tapping a filament tube or spool on the filament system's screen never switches 
 
 ---
 
+## Nozzle offset calibration
+
+On a printer with two or more tools, this row picks the Klipper macro that measures the offset between nozzles. Tap the dropdown and choose one of the macros your printer defines. Until you pick one, the **Nozzle Offset** button on the Controls panel stays hidden. Pick **(Empty)**, the first entry, to hide it again. The row does not appear on a single-tool printer. See [Nozzle Offset](../calibration.md#nozzle-offset-button) for what the button does.
+
+---
+
 ## Timelapse
 
 > Only shown when the [Moonraker-Timelapse](https://github.com/mainsail-crew/moonraker-timelapse) plugin is installed.
@@ -255,13 +416,13 @@ Sets up how HelixScreen records timelapse videos of your prints.
 | Setting | Options | What it does |
 |---------|---------|--------------|
 | **Enable Timelapse** | On or off | Turns recording on or off |
-| **Recording Mode** | Layer or Hyperlapse | **Layer** takes one frame per layer, best for most prints. **Hyperlapse** takes frames at a fixed time interval, better for very long prints |
+| **Recording Mode** | Layer or Hyperlapse | **Layer** takes one frame at each layer change, but only when your slicer adds `TIMELAPSE_TAKE_FRAME` to its layer change G-code. **Hyperlapse** takes a frame on a timer and needs no slicer setup, but catches the head wherever it is. The (i) next to the row explains both. See [Timelapse](../timelapse.md) |
 | **Framerate** | 15, 24, 30 or 60 fps | How fast the finished video plays. 30 fps is the default |
 | **Auto-render video** | On or off | Makes the video file automatically when the print finishes |
 
 Changes are saved straight away and sent to Moonraker. The print status screen also has a timelapse switch, so you can turn recording on or off without leaving the print.
 
-If the plugin isn't installed yet, this row is hidden and **Advanced > Timelapse Setup** offers an **Install Wizard** that walks you through the commands. See [Advanced > Timelapse](../advanced.md#timelapse). To watch recorded videos, use **Advanced > Timelapse Videos**.
+If the plugin isn't installed yet, this row is hidden and **Advanced > Setup Timelapse** (in the **ADD-ONS** section) offers an **Install Wizard** that walks you through the commands. See [Advanced > Timelapse](../advanced.md#timelapse). To watch recorded videos, use **Advanced > Timelapse Videos**.
 
 ---
 
@@ -341,9 +502,11 @@ If your printer has no matching macro, some slots fall back to HelixScreen's hel
 
 Each material in [Material Temperatures](#material-temperatures) can run its own Klipper macro when you preheat it. Use this when preheating needs more than temperatures, such as turning on bed fans for ABS or starting a chamber heater.
 
-The macro runs from the **Preheat widget** on the Home or Controls screen and from the **material preset buttons on the Filament screen**, including the active-spool preset. On the Filament screen, tap a preset to preheat it, or long-press it to choose which material the button uses. The separate nozzle, bed and chamber temperature controls never run a material's macro.
+The macro runs from the **Preheat widget** on the Home or Controls screen, from the **material preset buttons on the Filament screen**, including the active-spool preset, and from the **nozzle presets on the temperature graph screen**, which carry the same script icon. A preset whose material has a macro shows a small script icon, so you can see what a tap will run: before the material's name, or on a small screen, where the name fills the button, before its temperature. On the Filament screen, tap a preset to preheat it, or long-press it to choose which material the button uses; the top row of that picker names the material's macro, or **None**, and tapping the row opens the material on this screen. No other temperature control runs a material's macro: not the graph screen's bed and chamber presets, nor **Custom**. The **ABS/ASA** preset uses the macro on the **ABS** row, or the one on the **ASA** row when ABS's row names none.
 
-**Macro Handles Heating** doesn't turn the macro on or off: the macro runs either way. When it's on, the macro must set every temperature itself. When there's no macro, or the macro doesn't exist on this printer, the button just sets the preset temperatures. A manual preheat doesn't keep a hotter nozzle target from before; loading and unloading keep their own heating.
+**Macro Handles Heating** doesn't turn the macro on or off: the macro runs either way. When it's on, the macro must set every temperature itself. When there's no macro, the button sets the preset temperatures. When the material names a macro this printer doesn't have, the preset doesn't run at all and a notice names the macro: heating without it would do only part of what you set up. To use the preset on that printer, add the macro to it or set the material's macro to **None**. Until the printer has finished connecting, a preset with a macro says the printer is not ready and heats nothing. A manual preheat doesn't keep a hotter nozzle target from before; loading and unloading keep their own heating.
+
+While a print is running or paused, a preset sets its temperatures and skips the macro, and a notice says so: a macro that soaks or wipes was written for an idle printer. A macro may run for up to 20 minutes. If it is still running then, HelixScreen reports nothing and lets it finish. While the macro is still running, another tap on the preset changes nothing.
 
 ---
 

@@ -20,6 +20,20 @@ enum class RemoteScreenPixelFormat {
     Unknown = 0,
     BGRA8888, ///< 4 bytes/px, B,G,R,A — straight copy to a 32bpp fbdev.
     RGB565,   ///< 2 bytes/px, little-endian 0bRRRRRGGGGGGBBBBB.
+    RGB888,   ///< 3 bytes/px, B,G,R — LVGL's 24bpp draw buffer (lv_color_t order).
+};
+
+/**
+ * @brief Whether a secret (the remote-screen pairing code) was on the display when a
+ * frame was drawn.
+ *
+ * The producer fills it from `helix::ui::screen_secret_state()` on the main thread.
+ * Unknown is treated as Shown: a frame nobody vouched for is never served live.
+ */
+enum class ScreenSecret : uint8_t {
+    Unknown = 0,
+    Absent, ///< No secret was on the display.
+    Shown,  ///< A secret was on the display.
 };
 
 /**
@@ -73,6 +87,8 @@ struct RemoteScreenFrame {
     /// refresh arrives as a run of stripes, and only after the last one is the
     /// mirrored screen whole.
     bool last_in_refresh = true;
+    /// Whether a secret was on the display while this refresh was drawn.
+    ScreenSecret secret = ScreenSecret::Unknown;
 };
 
 /**

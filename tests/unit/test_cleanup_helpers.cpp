@@ -16,9 +16,7 @@
 
 using namespace helix::ui;
 
-// ============================================================================
 // safe_delete_obj() tests
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "safe_delete_obj deletes valid object and nulls pointer",
                  "[cleanup_helpers]") {
@@ -50,9 +48,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "safe_delete_obj can be called multiple times 
     safe_delete_obj(obj);
     REQUIRE(obj == nullptr);
 }
-// ============================================================================
 // safe_delete_deferred() tests
-// ============================================================================
 
 #include "ui_utils.h"
 
@@ -143,9 +139,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "safe_delete_deferred hides and defers deletio
     REQUIRE_FALSE(helix::test::widget_in_tree(raw_copy));
 }
 
-// ============================================================================
 // safe_delete_subtree() tests (#983 teardown-time grid safety)
-// ============================================================================
 
 /// Build a grid container with @p n children laid out in a single column.
 /// The grid descriptors are static so they outlive the layout pass.

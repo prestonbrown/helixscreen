@@ -5,6 +5,17 @@ multi-filament systems (MMUs) - one shared extruder fed by a moving selector.
 Topology is `PathTopology::LINEAR`: the selector picks one gate from the spools;
 slot count is the gate count from `[mmu_machine]` (multi-unit EMU rigs appear as multiple units).
 
+**Reviewed against Happy Hare v4.2.0** (tag `v4.2.0`), plus the development-branch fields named
+below as such. Behavior that changed in 4.2 is gated on the parsed version
+(`MachineLayout::since()`), so 4.0, 4.1 and v3 keep their own; a development-only field is gated
+on its presence.
+
+| Since | What changes |
+|-------|--------------|
+| 4.2 | Gate weights in the gate map; empty `form_tip_macro` means no tip step; shared-heater and gear-driven spool rotation while drying |
+| development | `printer.mmu.drying` (dryer time left); `endless_spool_auto_groups` (groups read-only); extra pause-dialog buttons (`MMU_ERROR_DIALOG BUTTONS=`) |
+| every version | Slot menu **Mark Available** (`MMU_GATE_MAP AVAILABLE=1`) |
+
 ## Happy Hare (MMU)
 
 Happy Hare is a Klipper add-on for ERCF, Tradrack, and other selector-based multi-filament systems.
@@ -20,11 +31,23 @@ Klipper object `mmu` in `printer.objects.list` sets `AmsType::HAPPY_HARE`.
 | `printer.mmu.gate` | int | Current gate (-1=none, -2=bypass) |
 | `printer.mmu.tool` | int | Current tool number |
 | `printer.mmu.filament` | string | "Loaded" or "Unloaded" |
-| `printer.mmu.action` | string | "Idle", "Loading", "Unloading", "Forming Tip", etc. |
+| `printer.mmu.action` | string | "Idle", "Loading", "Unloading", "Forming Tip", etc. (`happy_hare_action_from_string()` knows every word `_get_action_string()` publishes; "Preload" is `AmsAction::PRELOADING`, busy but no load step bar). "Preload" and "Checking" drive the selected gate toward the gate sensor on their own: `SlotInfo::motion` of that gate, toward the hub, when it is not empty |
 | `printer.mmu.gate_status` | int[] | Per-gate: -1=unknown, 0=empty, 1=available, 2=from_buffer |
 | `printer.mmu.gate_color_rgb` | int[] | Per-gate RGB colors (0xRRGGBB) |
 | `printer.mmu.gate_material` | string[] | Per-gate material names |
-| `printer.mmu.filament_pos` | int | 0-8 filament position for path visualization |
+| `printer.mmu.filament_pos` | int | Happy Hare's 0-10 path state (-1 unknown); the path canvas reads it through `path_segment_from_happy_hare_pos()`, below |
+| `printer.mmu.bowden_progress` | int | 0-100 share of the bowden holding filament during a bowden move, else -1; counts down on an unload. With the gate's calibrated bowden length it gives `AmsSystemInfo::bowden_travel`, appended to the status line's move label ("Load filament  412 / 550 mm"); the path canvas draws the filament's tip that far down the bowden |
+| `printer.mmu.enabled` | bool | `MMU ENABLE=0` turns the MMU off and Happy Hare refuses nearly every command. The backend's `IUnitLink::link_refusal()` then answers "Filament system disabled", which greys every lane action, and `unit_enable_offered()` puts the sidebar's **Enable** (`MMU ENABLE=1`) in Check Slots' cell. ENABLE=1 reinitializes the MMU and runs its bootup tasks (recover the filament position, home, select a gate), so Enable greys and both the sidebar and `enable_unit()` refuse it while a job holds the machine, paused included |
+| `printer.mmu.is_homed` | bool | Selector homed. `AmsSystemInfo::selector_homed`; false puts "Selector not homed" on the idle status line (not while the MMU is disabled). Selecting a gate homes it on its own, so nothing is refused. A VirtualSelector always reads homed |
+| `printer.mmu.next_tool` | int | The tool the change under way is loading, -1 between changes (set as a `T<n>` or `MMU_CHANGE_TOOL` starts, cleared when it completes; after a change fails outside a print it stays set until the next print starts). Published while `print_state` names a job (`started`, `printing`, `pause_locked`, `paused`), where Happy Hare clears it itself, so the target stands through the park and the Idle between a change's phases; outside a print only while `action` is a filament move or a gate selection, so a marker a failed change leaves shows nothing while the MMU sits idle. Becomes `AmsSystemInfo::pending_target_tool`, and through `ttg_map` `pending_target_slot`: the print status toolchange count then shows an arrow, that gate's color and this tool ("2 / 5 -> (color) T3"), the tool Happy Hare named even where several tools share the gate. With no slicer total the target shows alone in the count's place. A target the sidebar sets (a load it starts) goes through the same `AmsState::publish_pending_target()`, and a lane no tool maps to hides the arrow and dot with the label |
+| `printer.mmu.drying` | (dict \| null)[] | Development builds (798f83a6): per unit, the running cycle `{temp, time, humidity_target, start_time, end_time}` or null. Times are Klipper's reactor clock; `get_dryer_info()` reads the time left through the backend's `ReactorClock` (`include/reactor_clock.h`), and falls back to the end HelixScreen computed at its own start when the field is absent, the unit's entry is null or `end_time` is null (a queued gate) |
+| `printer.mmu.drying_state` | string[] | Per gate: `"active"`, `"queued"`, `"complete"`, `"cancelled"` or `""`. Every released version (3.x, 4.x) publishes this and nothing else about a drying cycle |
+| MMU_HEATER console report | text | Released Happy Hare states a cycle's length, time left, temperature and humidity target only in `MMU_HEATER`'s report ("Cycle time: 5 hours (remaining: 4 hours 59 minutes)", "Target humidity: 15.0%", "Drying temp: 35.0°C"; per-gate heaters print one "Gate N: ..., 2 hours remaining" line each). It reaches every client whoever ran the command, so `happy_hare::parse_drying_report()` reads it from `notify_gcode_response`. Only the exact wording is read; any other wording leaves that value unknown. A cycle that shows up in `drying_state` with no report (started before HelixScreen connected) gets one bare `MMU_HEATER` to print it: with no `STOP`, `TEMP` or `DRY` the command only reports, on 3.x and 4.x. It goes to each unit drying undescribed (with that unit's `UNIT=` or `GATES=` target, still read-only), once per cycle with one retry if the send fails, never while a print job holds the machine (it waits for the print to end), and never on a Happy Hare that publishes `drying`. A value a report lacks falls back to the cycle HelixScreen started, if it did; a report with nothing readable past its opening line describes nothing. `get_dryer_info()` takes `drying` first, then the report, then the end HelixScreen computed at its own start. A cycle's values are forgotten on Happy Hare's end-of-cycle lines (`happy_hare::parse_drying_cycle_ended()`: "Cancelled drying cycle", "Drying cycle terminated because humidity goal ...", "Drying cycle complete ...", "Filament drying stopped", "Drying cycle stopped (all selected gates cancelled)") and once `drying_state` shows its gates done. An end line names no unit: with one unit drying it ends that cycle; with several it forgets every report and asks again about the units still drying once `drying_state` has moved on. For 10 seconds after HelixScreen starts a cycle (its own stop-and-start), end lines and the frame between the two commands are not taken as the new cycle ending |
+| `printer.mmu.gate_remaining_weight` / `gate_initial_weight` | int[] | 4.2+: per-gate net grams, -1 unknown. Filed as the lane's `Firmware` weights (see [Lane identity and edits](#lane-identity-and-edits)) |
+| `printer.mmu.sensors` | dict | Every sensor on the selected gate's path: `mmu_entry`, `mmu_exit`, `mmu_shared_exit`, `extruder`, `toolhead` (v4; v3 names `mmu_pre_gate_N`, `mmu_gear_N`, `mmu_gate`), true/false, null while disabled. With no gate selected it carries the unit's suffixed names (`mmu_entry_N`). Read into `IPathSensors` (below) |
+| `printer.mmu.homing` | dict \| null | 4.3: `{endstops, triggered}` while a homing move runs; `endstops` names the sensors it seeks (`unit0:mmu_shared_exit`). A ring pulses around that sensor's band |
+| `printer.mmu.hotend_off_time` / `idle_timeout_time` | float \| null | 4.3: a pause's deadlines on the reactor clock. `hotend_off_time` is set on an MMU pause and cleared by `MMU_UNLOCK` or once the heater is off; `idle_timeout_time` is set only while the MMU is paused and Klipper's idle timeout is counting. `get_pause_countdown()` (`IPauseDeadlines`) reads both through `ReactorClock`. 4.2 publishes neither, so its pauses show no countdown |
+| `save_variables.variables` `mmu_statistics_swaps`, `mmu_statistics_counters`, `mmu_<unit>_statistics_gate_<n>` | dict | Lifetime statistics, the only place either 4.2 or 4.3 keeps them (`printer.mmu` has none). The backend keeps only the `mmu_*statistics*` keys; `happy_hare::read_statistics()` turns them into `AmsStatistics` (`IAmsStatistics`). A gate key is per unit, with the unit's local gate number (`mmu_statistics_gate_<n>` for an unnamed unit). Klipper's save_variables lowercases every key, so a unit published as `ERCF` saves under `mmu_ercf_`; `happy_hare::save_variables_unit_prefix()` builds that prefix for these keys and the bowden lengths. Slip needs an encoder; `quality` -1 is unmeasured. Counters are over their limit at `count > limit`. Job and last-swap figures are never persisted, so none are shown. Happy Hare rewrites the whole dict on each flush: about 5 to 9 per toolchange, not one per move |
 | `printer.mmu.sync_feedback_bias_modelled` | float | -1 (tight) to +1 (loose); `AmsSystemInfo::sync_feedback_bias`, the one buffer reading Happy Hare gives (`sync_feedback_bias_raw` is the raw sensor value). `helix::buffer_reading()` draws it as the "Sync" buffer on every buffer surface |
 
 Happy Hare has both a buffer reading (sync feedback, above) and clog detection: the
@@ -49,22 +72,56 @@ encoder (`clog_detection` 1 or 2) and FlowGuard (`flowguard.enabled`) feed the
 | `MMU_CHECK_GATE` | Probe every gate sensor (sidebar **Check slots**). Physical: parks the toolhead and unloads/reloads each gate, and Happy Hare does not refuse it mid-print, so the sidebar gates it |
 | `MMU_TTG_MAP TOOL={n} GATE={g}` | Set tool-to-gate mapping |
 | `MMU_GATE_MAP GATE={n} [COLOR=..] [MATERIAL=..] [VENDOR=..] [NAME=..] [TEMP=..] [SPOOLID=..]` | Write a slot edit to the gate map (`mmu_vars.cfg`). Omitted params keep their current value, so a field is only cleared by naming it with an explicit empty value. `VENDOR` is v4-only; `TEMP` is sent only when the edit moves it, never 0. In Spoolman pull mode an edit is refused - see [Lane identity and edits](#lane-identity-and-edits) |
-| `MMU_GATE_MAP GATE={n} MATERIAL= COLOR= NAME= VENDOR= SPOOLID=-1 QUIET=1` | **Clear Spool**: wipe every field the gate map holds for one gate - see [Clear Spool](#clear-spool) |
+| `MMU_GATE_MAP GATE={n} MATERIAL= COLOR= NAME= VENDOR= SPOOLID=-1 TEMP={default} QUIET=1` | **Clear Spool**: wipe every field the gate map holds for one gate and return its temperature to `default_extruder_temp` - see [Clear Spool](#clear-spool) |
+| `MMU_GATE_MAP GATE={n} AVAILABLE=1 TEMP=0 QUIET=1` | Slot menu **Mark Available**, offered while `gate_status` is 0 (empty): Happy Hare's failed-pickup error names this as the recovery, and from 65e3656d (after 4.2.0) the gate keeps its attributes then. `TEMP=0` keeps the gate's temperature. Refused while printing, allowed while paused; pull mode accepts it, since gate status stays local there. Every version takes `AVAILABLE=` |
 | `MMU_SELECT_BYPASS` | Select bypass position |
 | `MMU_SYNC_FEEDBACK ENABLE=0\|1` / `AUTOTUNE=0\|1` / `RESET=1` / `ADJUST_TENSION=1` [`UNIT=n`] | v4 Accessories **Sync Feedback**, **Save Autotuned Rotation**, **Reset Sync Feedback**, **Neutralize Tension** - see [Sync feedback and fan controls](#sync-feedback-and-fan-controls) |
+| `MMU_HEATER DRY=1 ... ROTATE=1` [`GATES=`] | Dryer **Rotate**. Before 4.2: only with per-gate heaters, an explicit `GATES=` list and an eSpooler. From 4.2 (Happy Hare's MMU_HEATER command, 3e0b82ae era): a unit whose gear turns its spool (`[mmu_unit] gear_rotates_spool`, default on for vendors `VVD` and `QIDI`, `MachineUnit::gear_rotates_spool`) counts too, and a shared heater takes `ROTATE=1` with no `GATES=` (Happy Hare rotates every empty gate); per-gate heaters still need `GATES=` |
+| `MMU_STATS COUNTER=<name> RESET=1` | Statistics screen **Reset** on one counter (`counter_reset_gcode()`; an id that is not one bare word is refused). Happy Hare resets only a counter that exists |
 | `MMU_FAN ENABLE=0\|1` / `FAN_FORCED=0\|1\|2` [`UNIT=<name>`] | v4.1 Accessories **Fan Control** and **Fan Mode** (Off / On / Auto), one pair per unit in `printer.mmu.fans` |
+
+### Path sensors
+
+`AmsBackendHappyHare` is an `IPathSensors` (`include/ams_path_sensors.h`). It merges the
+`sensors` dict with the `filament_switch_sensor` objects Happy Hare registers (`mmu_entry_N`,
+`mmu_exit_N`, `unit0:mmu_shared_exit`, `extruder`, `toolhead`; `parse_path_sensor_objects()`),
+classifying each name with `happy_hare::classify_sensor_name()`. A sensor on the selected
+gate's route carries Happy Hare's own expectation from `filament_pos`: the shared exit reads
+filament from `HOMED_GATE` (1), the extruder entry from `HOMED_ENTRY` (5), the toolhead
+sensor from `HOMED_TS` (8). On v4 each sensor can be switched with
+`MMU_SENSORS SENSOR=<name> [UNIT=<u>] ENABLE=0|1` (persisted by Happy Hare): per-gate sensors
+by their suffixed name, the shared exit, extruder and toolhead with `UNIT=`. v3 has no such
+command, so its rows are read-only.
 
 ### Path Topology
 
 `PathTopology::LINEAR` -- Selector picks one input from multiple gates. Filament path: `SPOOL -> PREP -> LANE -> HUB (selector) -> OUTPUT (bowden) -> TOOLHEAD -> NOZZLE`.
 
-Happy Hare's `filament_pos` (0-8) maps to `PathSegment` via `path_segment_from_happy_hare_pos()`.
+Happy Hare's `filament_pos` maps to `PathSegment` via `path_segment_from_happy_hare_pos()`
+(the same scale in v3 and v4, Happy Hare's mmu_constants.py). A canvas span fills once the sensor at its
+far end reads filament, so each segment names the furthest point the filament has reached:
+
+| `filament_pos` | Happy Hare's name | `PathSegment` |
+|---|---|---|
+| 0 | `FILAMENT_POS_UNLOADED` (parked at the gate) | `SPOOL` |
+| 1 | `HOMED_GATE` (past the gate / MMU exit) | `OUTPUT` |
+| 2, 3, 4 | `START_BOWDEN`, `IN_BOWDEN`, `END_BOWDEN` | `OUTPUT` (the bowden tip moves with `bowden_progress`) |
+| 5, 6, 7 | `HOMED_ENTRY`, `HOMED_EXTRUDER`, `EXTRUDER_ENTRY` | `TOOLHEAD` |
+| 8, 9 | `HOMED_TS` (toolhead sensor), `IN_EXTRUDER` | `TOOLHEAD` |
+| 10 | `FILAMENT_POS_LOADED` | `NOZZLE` |
+| -1, anything else | unknown | `NONE` |
+
+The calibrated bowden lengths come from `save_variables` at connect and again each time
+its `variables` arrive, since `MMU_CALIBRATE_BOWDEN` and the automatic adjust rewrite them
+(`happy_hare::read_bowden_lengths()`): v4 keeps `mmu_<unit>_bowden_lengths` per unit, indexed
+by the unit's own gates; v3 keeps one `mmu_calibration_bowden_lengths`. A gate never
+calibrated reads -1 and gets no travel readout.
 
 ### Capabilities
 
 | Feature | Supported | Editable |
 |---------|-----------|----------|
-| Endless Spool | `Available` | `Group` on a single-unit MMU; `ReadOnly` + `MultiUnit` on multi-unit, `ReadOnly` + `NotReady` before the gate registry initialises (see [Endless Spool](FILAMENT_MANAGEMENT.md#endless-spool-shared-model)) |
+| Endless Spool | `Available` | `ReadOnly` + `GroupsFollowSlots` when `[mmu_parameters] endless_spool_auto_groups` is on (development builds, 1c178141: groups are rebuilt from gate material and color and `GROUPS=` is ignored; `ENABLE=` still works, so the switch stays); else `Group`, on one unit or several; `ReadOnly` + `NotReady` before the gate registry initialises (see [Endless Spool](FILAMENT_MANAGEMENT.md#endless-spool-shared-model)) |
 | Tool Mapping | Yes | Yes (via `MMU_TTG_MAP`) |
 | Bypass Mode | Yes | Yes (selector position -2), when `[mmu_machine] has_bypass` is set (v4: any unit's `has_bypass`). `has_bypass: 0` hides the UI but `MMU_SELECT_BYPASS` still works - see [the force override](FILAMENT_MANAGEMENT.md#bypass-visibility-and-the-force-override) |
 | Spoolman | Yes | -- (pull mode: the gate map is Spoolman's, and an edit that moves a gate-map field is refused) |
@@ -75,21 +132,30 @@ Happy Hare's `filament_pos` (0-8) maps to `PathSegment` via `path_segment_from_h
 Happy Hare's endless spool is group-based and settable at runtime, not a config-file
 read: `apply_endless_spool_backup()` builds a full `GROUPS=` array (one non-negative group
 id per gate) and sends `MMU_ENDLESS_SPOOL QUIET=1 GROUPS=<csv>`.
-`get_endless_spool_capabilities()` reports `Group` editability only when
-`system_info_.units.size() <= 1`: `MMU_ENDLESS_SPOOL` has no `UNIT=` parameter and acts on
-the currently-selected unit, so a client cannot reliably target one unit's groups on a
-multi-unit (EMU) rig. `get_endless_spool_config()` returns the gate group as one unordered
+`MMU_ENDLESS_SPOOL` is machine-wide: `GROUPS=` takes one id per gate of
+`mmu_machine.num_gates` (every unit's gates) and neither it nor `ENABLE=` names a unit, so a
+multi-unit (EMU) rig edits and switches exactly like one unit. v3 ignores `GROUPS=` while
+endless spool is off, so an edit there is refused until it is on; v4 stores it either way. `get_endless_spool_config()` returns the gate group as one unordered
 `EndlessSpoolGroup` per group id; flattening it to per-slot arrows is the renderer's job
 (see [Endless Spool](FILAMENT_MANAGEMENT.md#endless-spool-shared-model)).
 
-The device-operations Endless Spool switch sends `MMU_ENDLESS_SPOOL ENABLE=0|1 QUIET=1`
-(`apply_endless_spool_enabled()`); it is `switchable` under the same single-unit rule as the
-groups, since the command has no `UNIT=` either.
+**Tool Map editor.** `apply_tool_mapping_batch()` sends the whole draft as one
+`MMU_TTG_MAP MAP=<csv> QUIET=1` (one gate per tool; Happy Hare has as many tools as gates),
+and `apply_endless_spool_batch()` one `MMU_ENDLESS_SPOOL QUIET=1 GROUPS=<csv>`.
+`tool_map_defaults()` reads the configured map and groups: `tool_to_gate_map` and
+`endless_spool_groups` in v3's `[mmu]`, `default_ttg_map` and `default_endless_spool_groups`
+in v4's `[mmu_parameters]`. It falls back to identity and one group per gate when a list is
+missing or the wrong length (see
+[the editor](FILAMENT_MANAGEMENT.md#the-tool-map-editor-ui_ams_tool_map_overlay)).
 
-**`ENABLE=` on edit vs on reset.** An edit sends **no** `ENABLE=`, and
-`apply_endless_spool_backup()` refuses with `WRONG_STATE` when
-`mmu.endless_spool_enabled` is false: `cmd_MMU_ENDLESS_SPOOL` ignores `GROUPS` while the
-feature is off, so the write would fail silently. An unconditional `ENABLE=1` is not the
+The device-operations Endless Spool switch sends `MMU_ENDLESS_SPOOL ENABLE=0|1 QUIET=1`
+(`apply_endless_spool_enabled()`); it is `switchable` on every rig, since the command is
+machine-wide like the groups.
+
+**`ENABLE=` on edit vs on reset.** An edit sends **no** `ENABLE=`. On v3,
+`cmd_MMU_ENDLESS_SPOOL` ignores `GROUPS` while the feature is off, so the backend reports
+`EndlessSpoolCapabilities::edits_need_enabled` there and the base refuses the edit with
+`WRONG_STATE` rather than let it fail silently; v4 stores `GROUPS` either way. An unconditional `ENABLE=1` is not the
 fix - it turns the feature **on**, persistently via `mmu_state_enable_endless_spool`, as a
 side effect of setting one backup gate. `reset_endless_spool()` does keep
 `MMU_ENDLESS_SPOOL ENABLE=1 RESET=1 QUIET=1`, because the handler early-returns before
@@ -120,11 +186,19 @@ spool link. Happy Hare keeps omitted `MMU_GATE_MAP` params at their current valu
 something) and sends one wipe:
 
 ```
-MMU_GATE_MAP GATE={n} MATERIAL= COLOR= NAME= VENDOR= SPOOLID=-1 QUIET=1
+MMU_GATE_MAP GATE={n} MATERIAL= COLOR= NAME= VENDOR= SPOOLID=-1 TEMP={default} QUIET=1
 ```
 
 Every writable field is named with an explicit empty value; v2/v3 ignore params they do
-not fetch, and `VENDOR` is v4-only. Three params are permanently off this command:
+not fetch, and `VENDOR` is v4-only. `TEMP` names `default_extruder_temp`, read at connect
+from configfile (`[mmu]` on v3, `[mmu_parameters]` on v4) into
+`ConfigDefaults::default_extruder_temp`. Happy Hare up to v4.2.0 reads an omitted `TEMP`
+as that default, but from upstream 65e3656d (#1509) an omitted `TEMP` keeps the gate's
+own, so only the explicit value resets the gate on every version. Before the configfile
+query answers there is no default to name, and the wipe leaves `TEMP` off. From 4.2 the
+wipe also names `WEIGHT=-1 INITIAL_WEIGHT=-1`: the gate map keeps an omitted weight, and
+`SPOOLID=-1` clears the weights only when the gate had a spool id to change. Three params
+are permanently off this command:
 
 - `RESET=1` - on v2/v3 it ignores `GATE` and wipes **every** gate.
 - `TEMP=0` - falsy values mean "keep the current value".
@@ -150,13 +224,27 @@ lane shows the gate map, filed as the lane's `Firmware` source.
 
 - **Edits** (`AmsBackendHappyHare::apply_user_edit`) are one `MMU_GATE_MAP` naming each moved
   field (`COLOR`, `MATERIAL`, `VENDOR` on v4, `NAME`, `SPOOLID`), plus `MMU_TTG_MAP` for a tool
-  remap. Every edit names `TEMP`: the new value when it moved, else `TEMP=0`. Happy Hare reads an
-  omitted `TEMP` as `default_extruder_temp` and overwrites the gate's own, and reads `TEMP=0` as
-  "keep" (Happy Hare v4 commands/mmu_gate_map.py, v3 mmu.py cmd_MMU_GATE_MAP). Clear Spool omits
-  it, so a cleared gate returns to the default temperature.
-- **Fields the gate map cannot hold** (brand before v4, total and remaining weight, colour name,
-  catalog pick) go to HelixScreen's extras namespace `helix-screen-hh-overrides`, read by the
-  same 10 s poll as every lane record. The name, and the vendor on v4, are the gate map's alone,
+  remap. Every edit names `TEMP`: the new value when it moved, else `TEMP=0`. Happy Hare up to
+  v4.2.0 reads an omitted `TEMP` as `default_extruder_temp` and overwrites the gate's own, and every
+  version reads `TEMP=0` as "keep" (Happy Hare v4 commands/mmu_gate_map.py, v3 mmu.py
+  cmd_MMU_GATE_MAP). Clear Spool names `TEMP={default_extruder_temp}`, so a cleared gate returns
+  to the default temperature whether the firmware keeps or resets an omitted `TEMP`.
+- **Fields the gate map cannot hold** (brand before v4, total and remaining weight before 4.2,
+  colour name, catalog pick) go to HelixScreen's extras namespace `helix-screen-hh-overrides`,
+  read by the same 10 s poll as every lane record.
+- **Weights from 4.2** (`MachineLayout::since(kGateWeightsSince)`): the gate map holds
+  `gate_remaining_weight` and `gate_initial_weight`, so an edit that moves either names both as
+  `WEIGHT=` / `INITIAL_WEIGHT=` (whole grams, -1 unknown) and the extras record keeps neither
+  (`ExtrasFields::remaining_weight` / `total_weight` off). A metered weight
+  (`persist_slot_weight`) is sent as `MMU_GATE_MAP GATE=n WEIGHT=.. INITIAL_WEIGHT=.. TEMP=0
+  QUIET=1`, except on a gate linked to a Spoolman spool (Spoolman's weight wins on the lane) and in
+  pull mode. In pull mode Happy Hare refuses weights, so a weight edit is refused like any other
+  gate-map edit. Happy Hare cannot see the weights a pre-4.2 extras record kept, so once 4.2, a
+  weights frame and a record read are all in, `migrate_record_weights_locked()` sends each one
+  once (`MMU_GATE_MAP GATE=n WEIGHT=.. INITIAL_WEIGHT=.. TEMP=0 QUIET=1`, naming only the weights
+  the gate map reports as -1) and saves the record without them. Each gate is decided once, at
+  first sight: a Spoolman-linked gate, or any gate in pull mode, sends nothing but still has its
+  record saved without the weights, so they cannot reach a spool the gate holds later. The name, and the vendor on v4, are the gate map's alone,
   so another client clearing them shows as cleared.
 - **Spoolman pull mode** (`printer.mmu.spoolman_support == "pull"`, parsed into
   `AmsSystemInfo::spoolman_mode`): Happy Hare refuses local writes to material, colour, name,
@@ -179,6 +267,7 @@ publishes, sets its v4 flag before the query answers.
 |------|----|----|
 | Machine fields (selector type, heaters, env sensors) | live `mmu_machine.unit_N` on v3.4, else `configfile.settings.mmu_machine` | live `mmu_machine.unit_N` |
 | Version (`AmsSystemInfo::version`) | `[mmu] happy_hare_version` (a number such as 3.42) | `mmu_machine.happy_hare_version` |
+| Tip method (`apply_tip_method_config`) | `form_tip_macro` naming `cut` is a cutter, else tip forming | the same, except an empty `form_tip_macro` on 4.2+ is `TipMethod::NONE` (Happy Hare skips tip forming; before 4.2 the unload failed looking for the macro) |
 | Tunables (tip macro, speeds, toolhead distances, `heater_max_temp`, `sync_to_extruder`) | `[mmu]` | `[mmu_parameters]`, `[mmu_unit_parameters <unit>]`, `[mmu_toolhead <toolhead of that unit>]`; `happy_hare::find_config_param()` owns which |
 | `MMU_TEST_CONFIG` gear speeds | `GEAR_FROM_SPOOL_SPEED`, `GEAR_FROM_BUFFER_SPEED`; `GEAR_UNLOAD_SPEED` from 3.10 | `GEAR_LOAD_SPEED`, `GEAR_FROM_FILAMENT_BUFFER_SPEED`, `GEAR_UNLOAD_SPEED` |
 | Bypass support | `printer.mmu.has_bypass` | any `mmu_machine.unit_N.has_bypass` (`printer.mmu.has_bypass` is a constant true) |
@@ -245,11 +334,18 @@ encoder's detection rather than buffer FlowGuard, so `flowguard_info.enabled` fo
 `has_bypass` shows no bypass, and a v4 `espooler` list is read per gate (v3's covers only the
 gates fitted with one, so it is read per gate only when it covers every gate).
 
-The clog config modal asks `AmsBackend::clog_detection_mode_gcode()` for its command and
+The clog config modal asks `IClogDetectionConfig::clog_detection_mode_gcode()` (`include/ams_clog_detection.h`) for its command and
 pre-fills its length from `clog_detection_length_setting()`: the configured
 `flowguard_encoder_max_motion` from 3.42 on, else the live encoder length. Save sends the
-length only when the user moved it. `MMU_FLOWGUARD ENABLE=` switches buffer FlowGuard as a whole; no HelixScreen control
-sends it. Golden payloads: `tests/fixtures/happy_hare_v4_*.json`.
+length only when the user moved it. Golden payloads: `tests/fixtures/happy_hare_v4_*.json`.
+
+FlowGuard reports `max_clog` and `max_tangle`, the furthest the level has reached toward
+each end since it was last reset: high-water marks, not trip points (it trips at ±1.0, the
+bar's ends). The clog bar draws one peak tick per end, `clog_meter_peak_pct` for clog and
+`clog_meter_peak_lo_pct` for tangle. A clog or tangle FlowGuard raised carries
+`\nFlowGuard trip reason: <why>` in its pause reason (mmu_controller.py); the recovery
+popup puts that on a line of its own and offers Clog Settings
+(`helix::kClogSettingsFlowId`), which opens the Accessories section with the FlowGuard switch in view.
 
 ### Sync feedback and fan controls
 
@@ -266,7 +362,18 @@ says the hardware is there, so a printer without it lists nothing and the base r
   moves the gear motor, needs filament loaded, and is `moves_machine` (refused during a print).
   `AUTOTUNE` is not in the status: the row shows the last value sent, else
   `[mmu_unit_parameters] autotune_rotation_distance`, and forgets the sent value when the
-  configfile is read again after a Klipper restart. `RELEASE=1` (4.1+) has no control.
+  configfile is read again after a Klipper restart. Release Buffer Spring sends `RELEASE=1`
+  (4.1+) and shows only when the unit's buffer can take it: `[mmu_unit <name>] buffer:` names
+  an `[mmu_buffer <name>]` section with an `analog_pin` (a proportional sensor) and a
+  `buffer_spring_state` other than `none`. It moves the gear and needs filament loaded.
+- **FlowGuard** shows while `printer.mmu.sync_feedback.flowguard` is an object and sends
+  `MMU_FLOWGUARD ENABLE=` with the unit's `UNIT=`. Happy Hare refuses it unless sync feedback
+  is on or the unit has an encoder (`flowguard.encoder_mode` present), so the row is disabled
+  then. The value is `flowguard.enabled`.
+- **Sync feedback state** (`sync_feedback_state`) is shown in the Buffer Status modal in the
+  buffer words the other backends use (`helix::BufferFeedback`, `buffer_feedback_text()`):
+  `tension` reads Expanded, `compressed` Compressed, `neutral` Neutral, `inactive` (enabled,
+  not synced to the extruder) Inactive, `disabled` Off, and `unavailable` hides the row.
 - **Fans** come from `printer.mmu.fans` (4.1+, extras/mmu/unit/mmu_fan_manager.py `get_status`):
   one `{unit, first_gate, per_gate, enabled, modes}` per unit with managed fans. Fan Control sends
   `ENABLE=`; Fan Mode sends `FAN_FORCED=` for every fan of the unit, and shows unknown when
@@ -304,4 +411,31 @@ says the hardware is there, so a printer without it lists nothing and the base r
 
 ---
 
+### The pause dialog
+
+Happy Hare raises its own Mainsail/Fluidd pause dialog for a fault the recovery popup also
+shows, so `duplicates_firmware_prompt()` claims it by title and the presenter
+(`src/ui/notify/recovery_modal_presenter.cpp#present`) closes it. Print-start macros can add
+buttons to that dialog (`MMU_ERROR_DIALOG BUTTONS=` on development builds, 59234df5; the v4.2
+dialog, f5f251f4, adds ABORT); a prompt carrying any button other than `RESUME`, `MMU_UNLOCK` or
+`CANCEL_PRINT` (`firmware_prompt_button_is_own()`) is left up, since closing it would take that
+action away.
+
+---
+
 Part of the filament system - see [FILAMENT_MANAGEMENT.md](FILAMENT_MANAGEMENT.md) for the shared architecture, slot metadata, and endless spool model.
+
+### Next spool and TD-1
+
+`MMU_GATE_MAP NEXT_SPOOLID=<id>` assigns a Spoolman spool to whichever gate loads next;
+`NEXT_SPOOLID=0` cancels it. Happy Hare refuses it in Spoolman pull mode, so the Spoolman
+menu's Use for Next Load is disabled there with that reason (`next_spool_refusal()`).
+`pending_spool_id` is the spool waiting; 4.3 adds `pending_spool_id_timeout`, the reactor
+time it lapses, which the clock anchor turns into `AmsSystemInfo::pending_spool_expires_at`
+for the sidebar's countdown. Both go through `helix::INextSpoolAssign`
+(`include/ams_next_spool.h`), which AFC also implements.
+
+`gate_td` (float or null) and `gate_td1_color` (`RRGGBB`, `""` when unmeasured) are a TD-1
+scan per gate. They fill `SlotInfo::scanned_td` and `scanned_color_rgb`, never `color_rgb`;
+the spool editor's Measured row shows them and stages the color on a tap. `MMU_TD1 GATE=n
+SET_COLOR=1` is Happy Hare's own adopt command and is not sent.

@@ -172,13 +172,11 @@ TEST_CASE_METHOD(PlrStateTestFixture, "PLR state: pl_env_valid flips true then b
     REQUIRE(pl_env_valid() == false);
 }
 
-// ===========================================================================
 // Creality backend capability — print_stats.power_loss
 //
 // The key exists ONLY in Creality's Klipper fork; mainline has no such field.
 // PRESENCE (as a JSON number) is the capability marker, not the value — it
 // normally reads 0 and only becomes 1 after the side-effectful detect probe.
-// ===========================================================================
 
 TEST_CASE_METHOD(PlrStateTestFixture, "PLR signal: default is unset", "[plr][state][creality]") {
     REQUIRE(plr_power_loss_signal() == false);
@@ -232,7 +230,6 @@ TEST_CASE_METHOD(PlrStateTestFixture, "PLR capability: power_loss==1 is also cap
     REQUIRE(plr_power_loss_signal() == true);
 }
 
-// ===========================================================================
 // Qidi backend - save_variables.variables.was_interrupted
 //
 // The stock macros maintain it: PRINT_START's save_last_file sets it True, a
@@ -240,7 +237,6 @@ TEST_CASE_METHOD(PlrStateTestFixture, "PLR capability: power_loss==1 is also cap
 // boot after power loss. Moonraker sends deltas at top-level-field granularity
 // (the whole `variables` dict arrives when it changes), so a frame without the
 // key must leave the flag alone.
-// ===========================================================================
 
 TEST_CASE_METHOD(PlrStateTestFixture, "Qidi signal: default is not interrupted",
                  "[plr][state][qidi]") {

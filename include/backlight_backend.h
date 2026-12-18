@@ -86,7 +86,8 @@ class BacklightBackend {
     /**
      * @brief Get backend name for logging
      *
-     * @return Backend identifier ("Sysfs", "Allwinner", "None", "Simulated")
+     * @return Backend identifier ("Sysfs", "Allwinner", "BrightnessCLI", "None",
+     *         "Simulated")
      */
     virtual const char* name() const = 0;
 
@@ -115,6 +116,22 @@ class BacklightBackend {
      */
     virtual bool supports_dimming() const {
         return true;
+    }
+
+    /**
+     * @brief Whether the backlight can be stepped through levels every ~20 ms
+     *
+     * Gates the fade into sleep and out on wake (helix::select_sleep_fade). False where a
+     * write is costly or untested at that rate (a shelled-out helper, a vendor ioctl),
+     * leaving those boards to the overlay fade or an instant switch.
+     */
+    virtual bool supports_smooth_fade() const {
+        return false;
+    }
+
+    /// The highest percent this backend will show; set_brightness clamps anything above it.
+    virtual int max_brightness() const {
+        return 100;
     }
 
     /**

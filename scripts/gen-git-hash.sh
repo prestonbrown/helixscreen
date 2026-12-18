@@ -10,7 +10,7 @@
 # submodule share, since SUBMODULE_CFLAGS never carried the define) and took
 # over two hours.
 #
-# Only src/system/helix_version.cpp includes this header, so a new commit
+# Only src/core/helix_version.cpp includes this header, so a new commit
 # rebuilds exactly one object instead of all ~750.
 
 set -euo pipefail

@@ -8,7 +8,6 @@
 #include "ui_icon.h"
 #include "ui_keyboard_manager.h"
 #include "ui_modal.h"
-#include "ui_subject_registry.h"
 #include "ui_utils.h"
 
 #include "config.h"
@@ -19,6 +18,7 @@
 #include "ethernet_manager.h"
 #include "lvgl/lvgl.h"
 #include "system/crash_handler.h"
+#include "system/subject_registry.h"
 #include "theme_manager.h"
 #include "ui/ui_widget_helpers.h"
 #include "wifi_manager.h"
@@ -34,17 +34,13 @@
 
 using namespace helix;
 
-// ============================================================================
 // Global Instance
-// ============================================================================
 
 WizardWifiStep* get_wizard_wifi_step() {
     return &helix::lazy_global<WizardWifiStep>("WizardWifiStep");
 }
 
-// ============================================================================
 // Helper Types (per-instance network item data)
-// ============================================================================
 
 /**
  * @brief Per-instance network item data for reactive UI updates
@@ -67,7 +63,8 @@ struct WifiWizardNetworkItemData {
     WifiWizardNetworkItemData(const WiFiNetwork& net, WizardWifiStep* p,
                               const std::string& band_label)
         : network(net), parent(p) {
-        strncpy(ssid_buffer, network.ssid.c_str(), sizeof(ssid_buffer) - 1);
+        strncpy(ssid_buffer, helix::ui::wifi::display_ssid(network.ssid).c_str(),
+                sizeof(ssid_buffer) - 1);
         ssid_buffer[sizeof(ssid_buffer) - 1] = '\0';
         ssid.init_string(ssid_buffer, nullptr, sizeof(ssid_buffer), ssid_buffer);
         signal_strength.init_int(network.signal_strength);
@@ -88,9 +85,7 @@ struct WifiWizardNetworkItemData {
     }
 };
 
-// ============================================================================
 // Constructor / Destructor
-// ============================================================================
 
 WizardWifiStep::WizardWifiStep() {
     std::memset(wifi_status_buffer_, 0, sizeof(wifi_status_buffer_));
@@ -133,10 +128,7 @@ WizardWifiStep::~WizardWifiStep() {
     network_list_container_ = nullptr;
 }
 
-// ============================================================================
-// ============================================================================
 // Static Helper Functions
-// ============================================================================
 
 const char* WizardWifiStep::get_status_text(const char* status_name) {
     static char enum_key[64];
@@ -167,9 +159,7 @@ const char* WizardWifiStep::get_wifi_signal_icon(int signal_strength, bool is_se
     }
 }
 
-// ============================================================================
 // Helper Functions
-// ============================================================================
 
 void WizardWifiStep::update_wifi_status(const char* status) {
     if (!status)
@@ -181,7 +171,6 @@ void WizardWifiStep::update_wifi_ip(const char* ip, const std::string& mac) {
     spdlog::debug("[{}] Updating WiFi IP: {}", get_name(), ip ? ip : "(none)");
     lv_subject_set_string(&wifi_ip_, ip ? ip : "");
 
-    // Update WiFi MAC when we have an IP (connected)
     if (ip && ip[0] != '\0') {
         spdlog::debug("[{}] WiFi MAC from backend: '{}' (len={})", get_name(),
                       helix::redact::mac(mac), mac.size());
@@ -298,14 +287,12 @@ void WizardWifiStep::populate_network_list(const std::vector<WiFiNetwork>& netwo
 
     clear_network_list();
 
-    // Sort by signal strength
     std::vector<WiFiNetwork> sorted_networks = networks;
     std::sort(sorted_networks.begin(), sorted_networks.end(),
               [](const WiFiNetwork& a, const WiFiNetwork& b) {
                   return a.signal_strength > b.signal_strength;
               });
 
-    // Connected network SSID
     const std::string& connected_ssid = status.ssid;
     if (!connected_ssid.empty()) {
         spdlog::debug("[{}] Currently connected to: {}", get_name(),
@@ -316,17 +303,20 @@ void WizardWifiStep::populate_network_list(const std::vector<WiFiNetwork>& netwo
     // on a 2.4GHz-only radio every row would read "2.4G" (helixscreen#1189).
     const bool show_bands = helix::ui::wifi::wifi_scan_spans_multiple_bands(sorted_networks);
 
-    // Create network items
     static int item_counter = 0;
     for (const auto& network : sorted_networks) {
         const std::string signal_state =
             std::to_string(helix::ui::wifi::wifi_compute_signal_icon_state(network.signal_strength,
                                                                            network.is_secured));
-        const char* item_attrs[] = {
-            "click_callback", "on_wizard_wifi_network_clicked",
-            "signal_state",   signal_state.c_str(),
-            "security",       network.is_secured ? network.security_type.c_str() : "",
-            nullptr};
+        const char* item_attrs[] = {"click_callback",
+                                    "on_wizard_wifi_network_clicked",
+                                    "long_press_callback",
+                                    "on_wizard_wifi_network_long_pressed",
+                                    "signal_state",
+                                    signal_state.c_str(),
+                                    "security",
+                                    network.is_secured ? network.security_type.c_str() : "",
+                                    nullptr};
         lv_obj_t* item = static_cast<lv_obj_t*>(
             lv_xml_create(network_list_container_, "wifi_network_item", item_attrs));
         if (!item) {
@@ -339,7 +329,6 @@ void WizardWifiStep::populate_network_list(const std::vector<WiFiNetwork>& netwo
         snprintf(item_name, sizeof(item_name), "network_item_%d", item_counter++);
         lv_obj_set_name(item, item_name);
 
-        // Create per-instance data with back-reference to this step
         std::string band_label_text =
             show_bands ? helix::ui::wifi::wifi_format_band_label(network.band_mask) : std::string();
         WifiWizardNetworkItemData* item_data =
@@ -351,7 +340,6 @@ void WizardWifiStep::populate_network_list(const std::vector<WiFiNetwork>& netwo
             lv_label_bind_text(ssid_label, &item_data->ssid, nullptr);
         }
 
-        // Bind the band badge to this row's own subjects
         lv_obj_t* band_label = helix::ui::find_required(item, "band_label", get_name());
         if (band_label) {
             lv_label_bind_text(band_label, &item_data->band_text, nullptr);
@@ -376,7 +364,6 @@ void WizardWifiStep::populate_network_list(const std::vector<WiFiNetwork>& netwo
         // Store network data for click handler (callback registered via XML event_cb)
         lv_obj_set_user_data(item, item_data);
 
-        // Register DELETE handler for automatic cleanup when widget is deleted
         lv_obj_add_event_cb(item, network_item_delete_cb, LV_EVENT_DELETE, nullptr);
 
         spdlog::debug("[{}] Added network: {} ({}%, {})", get_name(),
@@ -442,9 +429,7 @@ void WizardWifiStep::clear_network_list() {
     spdlog::debug("[{}] Network list cleared", get_name());
 }
 
-// ============================================================================
 // Static Trampolines for LVGL Callbacks
-// ============================================================================
 
 void WizardWifiStep::network_item_delete_cb(lv_event_t* e) {
     lv_obj_t* obj = static_cast<lv_obj_t*>(lv_event_get_target(e));
@@ -476,16 +461,13 @@ void WizardWifiStep::on_network_item_clicked_static(lv_event_t* e) {
     }
 }
 
-// ============================================================================
 // Event Handler Implementations
-// ============================================================================
 
 void WizardWifiStep::handle_wifi_toggle_changed(lv_event_t* e) {
     lv_obj_t* toggle = static_cast<lv_obj_t*>(lv_event_get_target(e));
     if (!toggle)
         return;
 
-    // Don't process toggle if hardware unavailable
     if (lv_subject_get_int(&wifi_hardware_available_) == 0) {
         spdlog::debug("[{}] Ignoring toggle - WiFi hardware unavailable", get_name());
         return;
@@ -541,7 +523,6 @@ void WizardWifiStep::handle_wifi_toggle_changed(lv_event_t* e) {
                 return;
             }
 
-            // Capture weak reference for async safety
             std::weak_ptr<WiFiManager> weak_mgr = wifi_manager_;
             auto token = lifetime_.token();
 
@@ -598,35 +579,74 @@ void WizardWifiStep::handle_network_item_clicked(lv_event_t* e) {
              network.ssid.c_str());
     update_wifi_status(status_buf);
 
-    if (network.is_secured) {
+    switch (helix::ui::wifi::wifi_join_action(network.is_secured, network.saved)) {
+    case helix::ui::wifi::JoinAction::AskPassword:
         show_password_modal(network.ssid.c_str());
+        break;
+    case helix::ui::wifi::JoinAction::ConnectSaved:
+        join_without_password(network.ssid, /*saved=*/true);
+        break;
+    case helix::ui::wifi::JoinAction::ConnectOpen:
+        join_without_password(network.ssid, /*saved=*/false);
+        break;
+    }
+}
+
+bool WizardWifiStep::handle_network_item_long_pressed(lv_event_t* e) {
+    lv_obj_t* item = static_cast<lv_obj_t*>(lv_event_get_current_target(e));
+    if (!item || lv_obj_is_hidden(item))
+        return false;
+    auto* item_data = static_cast<WifiWizardNetworkItemData*>(lv_obj_get_user_data(item));
+    // Only a secured network has a password to enter or change.
+    if (!item_data || !item_data->network.is_secured)
+        return false;
+
+    strncpy(current_ssid_, item_data->network.ssid.c_str(), sizeof(current_ssid_) - 1);
+    current_ssid_[sizeof(current_ssid_) - 1] = '\0';
+    current_network_is_secured_ = true;
+    show_password_modal(item_data->network.ssid.c_str());
+    return true;
+}
+
+void WizardWifiStep::join_without_password(const std::string& ssid, bool saved) {
+    if (!wifi_manager_) {
+        LOG_ERROR_INTERNAL("WiFi manager not initialized");
+        NOTIFY_ERROR(lv_tr("WiFi unavailable"));
+        return;
+    }
+    auto token = lifetime_.token();
+    auto on_complete = [this, token, saved](bool success, const std::string& error,
+                                            WiFiResult result) {
+        // No bg-thread token.expired() — token.defer() gates atomically on the main
+        // thread (L081).
+        token.defer([this, success, error, result, saved]() {
+            if (success) {
+                announce_connected();
+                return;
+            }
+            if (saved && helix::ui::wifi::wifi_saved_join_needs_password(result)) {
+                // The stored key no longer works (or is gone): ask for a new one.
+                update_wifi_status(get_status_text("enabled"));
+                show_password_modal(current_ssid_);
+                show_password_status(
+                    helix::ui::wifi::wifi_saved_join_retry_message(result).c_str());
+                return;
+            }
+            char msg[128];
+            snprintf(msg, sizeof(msg), lv_tr("Failed to connect: %s"), error.c_str());
+            update_wifi_status(msg);
+            update_wifi_ip(""); // Clear IP on failure
+            // Stalled WiFi control already has the manager's warning.
+            if (result != WiFiResult::UNRESPONSIVE) {
+                NOTIFY_ERROR(lv_tr("Failed to connect to '{}': {}"),
+                             helix::redact::ssid(current_ssid_), error);
+            }
+        });
+    };
+    if (saved) {
+        wifi_manager_->connect_saved(ssid, std::move(on_complete));
     } else {
-        // Connect to open network
-        if (wifi_manager_) {
-            auto token = lifetime_.token();
-            wifi_manager_->connect(
-                network.ssid, "",
-                [this, token](bool success, const std::string& error, WiFiResult) {
-                    // No bg-thread token.expired() — token.defer() gates atomically on the main
-                    // thread (L081).
-                    token.defer([this, success, error]() {
-                        if (success) {
-                            announce_connected();
-                        } else {
-                            char msg[128];
-                            snprintf(msg, sizeof(msg), lv_tr("Failed to connect: %s"),
-                                     error.c_str());
-                            update_wifi_status(msg);
-                            update_wifi_ip(""); // Clear IP on failure
-                            NOTIFY_ERROR(lv_tr("Failed to connect to '{}': {}"),
-                                         helix::redact::ssid(current_ssid_), error);
-                        }
-                    });
-                });
-        } else {
-            LOG_ERROR_INTERNAL("WiFi manager not initialized");
-            NOTIFY_ERROR(lv_tr("WiFi unavailable"));
-        }
+        wifi_manager_->connect(ssid, "", std::move(on_complete));
     }
 }
 
@@ -754,9 +774,7 @@ void WizardWifiStep::handle_modal_connect_clicked() {
     }
 }
 
-// ============================================================================
 // Subject Initialization
-// ============================================================================
 
 void WizardWifiStep::init_subjects() {
     if (subjects_initialized_) {
@@ -803,9 +821,7 @@ void WizardWifiStep::init_subjects() {
     spdlog::debug("[{}] Subjects initialized", get_name());
 }
 
-// ============================================================================
 // Callback Registration
-// ============================================================================
 
 void WizardWifiStep::register_callbacks() {
     spdlog::debug("[{}] Registering event callbacks", get_name());
@@ -818,6 +834,17 @@ void WizardWifiStep::register_callbacks() {
              }
          }},
         {"on_wizard_wifi_network_clicked", on_network_item_clicked_static},
+        {"on_wizard_wifi_network_long_pressed",
+         [](lv_event_t* e) {
+             lv_obj_t* item = static_cast<lv_obj_t*>(lv_event_get_current_target(e));
+             auto* item_data =
+                 item ? static_cast<WifiWizardNetworkItemData*>(lv_obj_get_user_data(item))
+                      : nullptr;
+             // A hold that opens the password entry is not also a tap that joins.
+             if (item_data && item_data->parent &&
+                 item_data->parent->handle_network_item_long_pressed(e))
+                 helix::ui::end_press(e);
+         }},
         {"on_wizard_wifi_password_cancel",
          [](lv_event_t*) {
              if (auto* self = get_wizard_wifi_step()) {
@@ -841,9 +868,7 @@ void WizardWifiStep::register_callbacks() {
     spdlog::debug("[{}] Event callbacks registered", get_name());
 }
 
-// ============================================================================
 // Screen Creation
-// ============================================================================
 
 lv_obj_t* WizardWifiStep::create(lv_obj_t* parent) {
     spdlog::debug("[{}] Creating WiFi setup screen", get_name());
@@ -892,9 +917,7 @@ lv_obj_t* WizardWifiStep::create(lv_obj_t* parent) {
     return screen_root_;
 }
 
-// ============================================================================
 // WiFi Manager Initialization
-// ============================================================================
 
 void WizardWifiStep::publish_wifi_capabilities() {
     lv_subject_set_int(&wifi_can_toggle_radio_,
@@ -915,7 +938,6 @@ void WizardWifiStep::init_wifi_manager() {
     update_ethernet_status();
     crash_handler::breadcrumb::note("wifi", "eth_status_done");
 
-    // Check WiFi hardware availability and update subject
     bool hw_available = wifi_manager_ && wifi_manager_->has_hardware();
     crash_handler::breadcrumb::note("wifi", "hw_avail", hw_available ? 1 : 0);
     lv_subject_set_int(&wifi_hardware_available_, hw_available ? 1 : 0);
@@ -946,12 +968,10 @@ void WizardWifiStep::init_wifi_manager() {
 
     // If the backend isn't up yet, actively re-attempt bringup. The constructor's
     // one-shot start_async() can lose a fresh-boot race against wpa_supplicant
-    // creating its control socket; the old (blocking) wizard masked this because
-    // it re-ran set_enabled(true) on every step entry, so users could "skip then
-    // go back" to recover. The non-blocking rewrite dropped that retry, leaving
-    // the backend permanently dead (helixscreen#1036). retry_async() restores it
-    // without blocking the UI thread: on success the backend fires READY, which
-    // drives the state observer above back into apply_wifi_backend_state().
+    // creating its control socket, and it is the only other attempt, so without this
+    // retry the backend stays dead (helixscreen#1036). retry_async() makes the
+    // attempt without blocking the UI thread: on success the backend fires READY,
+    // which drives the state observer above back into apply_wifi_backend_state().
     if (!wifi_manager_->is_enabled()) {
         crash_handler::breadcrumb::note("wifi", "retry_async");
         wifi_manager_->retry_async();
@@ -991,7 +1011,6 @@ void WizardWifiStep::apply_wifi_backend_state() {
     if (enabled) {
         crash_handler::breadcrumb::note("wifi", "apply_state_enabled");
 
-        // Check if already connected
         wifi_manager_->get_status_async(
             lifetime_.token(),
             [this, gen = status_generation_](const WifiBackend::ConnectionStatus& status) {
@@ -1002,7 +1021,6 @@ void WizardWifiStep::apply_wifi_backend_state() {
                     spdlog::info("[{}] Already connected to '{}' with IP {}", get_name(),
                                  helix::redact::ssid(status.ssid), status.ip_address);
 
-                    // Update status and IP display
                     std::string status_msg = std::string(lv_tr("Connected to ")) + status.ssid;
                     update_wifi_status(status_msg.c_str());
                     update_wifi_ip(status.ip_address.c_str(), status.mac_address);
@@ -1022,7 +1040,8 @@ void WizardWifiStep::apply_wifi_backend_state() {
                 // guard + UI thread safety. Move the vector into the lambda so
                 // cached_networks_ is only written on the UI thread; otherwise
                 // a back-to-back scan callback on the BG thread could rewrite
-                // cached_networks_ while the UI thread is mid-sort (mirrors #769 fix at line 553).
+                // cached_networks_ while the UI thread is mid-sort (mirrors the #769 guard in
+                // handle_wifi_toggle_changed()).
                 token.defer("WizardWifiStep::apply_scan", [this, scanned = networks]() mutable {
                     if (cleanup_called_ || !screen_root_) {
                         crash_handler::breadcrumb::note("wifi", "scan_apply_skip");
@@ -1057,9 +1076,7 @@ void WizardWifiStep::apply_wifi_backend_state() {
     }
 }
 
-// ============================================================================
 // Password Modal
-// ============================================================================
 
 void WizardWifiStep::show_password_modal(const char* ssid) {
     if (!ssid) {
@@ -1135,9 +1152,7 @@ void WizardWifiStep::hide_password_modal() {
     lv_subject_set_int(&wifi_connecting_, 0);
 }
 
-// ============================================================================
 // Cleanup
-// ============================================================================
 
 void WizardWifiStep::cleanup() {
     spdlog::debug("[{}] Cleaning up WiFi screen", get_name());

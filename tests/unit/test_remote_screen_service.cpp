@@ -10,14 +10,18 @@
 #include "../test_helpers/config_test_access.h"
 #include "../test_helpers/display_manager_test_access.h"
 #include "../test_helpers/raw_http_client.h"
+#include "../test_helpers/unique_temp_dir.h"
 #include "app_globals.h"
 #include "config.h"
 #include "core/static_subject_registry.h"
 #include "core/update_queue.h"
 #include "display_manager.h"
+#include "display_wake_request.h"
+#include "lock_manager.h"
 #include "moonraker_api.h"
 #include "moonraker_client_mock.h"
 #include "printer_cache_registry.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "remote_pointer.h"
 #include "remote_screen_control.h"
@@ -26,6 +30,7 @@
 #include "remote_screen_service.h"
 #include "remote_screen_settings_manager.h"
 #include "remote_screen_webcam.h"
+#include "screen_secrets.h"
 #include "system/debug_bundle_collector.h"
 #include "webcam_selection.h"
 
@@ -97,7 +102,80 @@ TEST_CASE_METHOD(LVGLTestFixture, "settings: defaults are off, port 7130",
     m.init_subjects();
     CHECK_FALSE(m.get_enabled());
     CHECK_FALSE(m.get_control());
+    CHECK_FALSE(m.get_pairing_required());
     CHECK(m.get_port() == 7130);
+}
+
+TEST_CASE_METHOD(RemoteScreenFixture,
+                 "settings: pairing belongs to the printer it was turned on for",
+                 "[remote_screen][settings][pairing_off]") {
+    auto& m = RemoteScreenSettingsManager::instance();
+    m.set_pairing_required(true);
+    Config* config = Config::get_instance();
+    CHECK(config->get<bool>(config->df() + "remote_screen/pairing_required", false));
+    switch_to(kOtherPrinter);
+    CHECK_FALSE(m.get_pairing_required());
+    switch_to(kPrinter);
+    CHECK(m.get_pairing_required());
+}
+
+TEST_CASE_METHOD(RemoteScreenFixture,
+                 "service: turning pairing on and off reaches the running server, tokens kept",
+                 "[remote_screen][settings][pairing_off]") {
+    auto& svc = RemoteScreenService::instance();
+    auto& m = RemoteScreenSettingsManager::instance();
+    const std::string kept = "0123456789abcdef0123456789abcdef";
+    Config::get_instance()->set<nlohmann::json>("/remote_screen/paired_tokens",
+                                                nlohmann::json::array({kept}));
+    svc.init(nullptr);
+    m.set_enabled(true);
+    m.set_control(true);
+    REQUIRE(svc.running());
+    helix::ui::UpdateQueue::instance().drain();
+    auto paired = [&](const std::string& token) {
+        std::vector<std::pair<std::string, std::string>> h;
+        if (!token.empty()) {
+            h.push_back({"X-Helix-Pair", token});
+        }
+        auto r = helix::test::raw_http(svc.port(), "GET", "/info", h);
+        return nlohmann::json::parse(r.body, nullptr, false).value("paired", false);
+    };
+    REQUIRE(paired(""));
+    REQUIRE(paired(kept));
+
+    m.set_pairing_required(true);
+    CHECK_FALSE(paired(""));
+    m.set_pairing_required(false);
+    CHECK(paired(""));
+    m.set_pairing_required(true);
+    // The browser paired before still is.
+    CHECK(paired(kept));
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(m.get_paired_tokens() == std::vector<std::string>{kept});
+}
+
+TEST_CASE_METHOD(RemoteScreenFixture, "service: no request to the screen server turns pairing off",
+                 "[remote_screen][settings][pairing_off]") {
+    auto& svc = RemoteScreenService::instance();
+    auto& m = RemoteScreenSettingsManager::instance();
+    svc.init(nullptr);
+    m.set_enabled(true);
+    m.set_control(true);
+    m.set_pairing_required(true);
+    REQUIRE(svc.running());
+    const std::vector<std::pair<std::string, std::string>> h = {
+        {"Content-Type", "application/json"}, {"X-Helix-Touch", "1"}};
+    const std::string body =
+        R"({"pairing_required":false,"remote_screen/pairing_required":false,"code":"000000"})";
+    for (const char* path : {"/", "/info", "/pair", "/touch", "/settings", "/pairing_required",
+                             "/remote_screen/pairing_required", "/setup/api/settings"}) {
+        CAPTURE(path);
+        for (const char* method : {"GET", "POST", "PUT"}) {
+            helix::test::raw_http(svc.port(), method, path, h, body);
+        }
+    }
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(m.get_pairing_required());
 }
 
 TEST_CASE_METHOD(RemoteScreenFixture, "settings: control cannot be on while view is off",
@@ -113,6 +191,18 @@ TEST_CASE_METHOD(RemoteScreenFixture, "settings: control cannot be on while view
     m.set_enabled(false);
     CHECK_FALSE(m.get_control());
     CHECK(lv_subject_get_int(m.subject_control()) == 0);
+}
+
+TEST_CASE_METHOD(RemoteScreenFixture, "settings: a new pairing code reaches its subject",
+                 "[remote_screen][settings]") {
+    auto& m = RemoteScreenSettingsManager::instance();
+    lv_subject_t* code = lv_xml_get_subject(nullptr, "remote_screen_pair_code");
+    REQUIRE(code != nullptr);
+    const std::string before = m.get_pair_code();
+    m.set_pair_code("482913");
+    CHECK(std::string(lv_subject_get_string(code)) == "482913");
+    m.set_pair_code(before);
+    CHECK(std::string(lv_subject_get_string(code)) == before);
 }
 
 TEST_CASE_METHOD(RemoteScreenFixture,
@@ -237,14 +327,13 @@ TEST_CASE_METHOD(RemoteScreenFixture, "service: print tracking survives a printe
 }
 
 TEST_CASE("route: missing, blank and present route files", "[remote_screen][settings]") {
-    const std::string path = "/tmp/helix_remote_screen_route_test";
-    std::remove(path.c_str());
+    helix::test::ScopedTempDir dir("helix_remote_screen_route_test");
+    const std::string path = dir.file("route");
     CHECK(remote_screen_route(path).empty());
     { std::ofstream(path) << "  \n"; }
     CHECK(remote_screen_route(path).empty());
     { std::ofstream(path) << "/helixscreen/screen/\n"; }
     CHECK(remote_screen_route(path) == "/helixscreen/screen/");
-    std::remove(path.c_str());
 }
 
 TEST_CASE("firmware_provides: both env spellings", "[remote_screen][settings]") {
@@ -297,12 +386,11 @@ TEST_CASE_METHOD(RemoteScreenFixture,
     svc.store()->note_request();
     svc.store()->on_frame(f);
     REQUIRE(svc.store()->snapshot(false, {5, 2}).has_value());
-    REQUIRE(svc.store()->allocated_bytes() > 0);
 
     RemoteScreenSettingsManager::instance().set_enabled(false);
     CHECK_FALSE(svc.running());
     CHECK(svc.port() == 0);
-    CHECK(svc.store()->allocated_bytes() == 0);
+    CHECK_FALSE(svc.store()->snapshot(false, {5, 2}).has_value());
     CHECK_FALSE(svc.store()->wants_frames());
 }
 
@@ -335,6 +423,30 @@ TEST_CASE_METHOD(RemoteScreenFixture, "service: only the viewer page's poll make
     CHECK_FALSE(svc.viewer_active());
 }
 
+TEST_CASE_METHOD(RemoteScreenFixture,
+                 "service: the housekeeping tick tells the UI someone is watching",
+                 "[remote_screen][settings][remote_viewer]") {
+    auto& svc = RemoteScreenService::instance();
+    auto& m = RemoteScreenSettingsManager::instance();
+    m.set_enabled(true);
+    svc.init(nullptr);
+    REQUIRE(svc.running());
+    const auto now = std::chrono::steady_clock::now();
+
+    svc.housekeeping_tick(now);
+    CHECK_FALSE(m.viewer_watching());
+
+    svc.store()->note_page_view();
+    REQUIRE(svc.viewer_active());
+    CHECK_FALSE(m.viewer_watching()); // published by the tick, not by the poll
+    svc.housekeeping_tick(now);
+    CHECK(m.viewer_watching());
+
+    // Stopping the server ends the watch at once, with no tick to wait for.
+    m.set_enabled(false);
+    CHECK_FALSE(m.viewer_watching());
+}
+
 TEST_CASE_METHOD(RemoteScreenFixture, "service: firmware-provided screen never starts",
                  "[remote_screen][settings]") {
     ::setenv("HELIX_REMOTE_SCREEN", "firmware", 1);
@@ -346,11 +458,33 @@ TEST_CASE_METHOD(RemoteScreenFixture, "service: firmware-provided screen never s
     CHECK_FALSE(svc.running());
 }
 
-// ---------------------------------------------------------------------------
 // Remote touches reach LVGL's input pipeline
-// ---------------------------------------------------------------------------
 
 namespace {
+
+/// Pairs a browser with the running service the way the page does, with the code on the
+/// display; the new token.
+std::string pair_browser() {
+    auto& svc = RemoteScreenService::instance();
+    const std::string code = RemoteScreenSettingsManager::instance().get_pair_code();
+    REQUIRE(code.size() == 6);
+    // A code pairs only while it is on the display: stand in for the Screen
+    // Sharing page's code row, and let the housekeeping tick see it.
+    lv_obj_t* code_row = lv_obj_create(lv_screen_active());
+    lv_obj_set_size(code_row, 40, 20);
+    lv_obj_update_layout(code_row);
+    helix::ui::mark_screen_secret(code_row);
+    svc.housekeeping_tick(std::chrono::steady_clock::now());
+    auto r = helix::test::raw_http(svc.port(), "POST", "/pair",
+                                   {{"Content-Type", "application/json"}, {"X-Helix-Touch", "1"}},
+                                   "{\"code\":\"" + code + "\"}");
+    lv_obj_delete(code_row);
+    svc.housekeeping_tick(std::chrono::steady_clock::now());
+    REQUIRE(r.status == 200);
+    const std::string token = nlohmann::json::parse(r.body, nullptr, false).value("token", "");
+    REQUIRE(token.size() == 32);
+    return token;
+}
 
 /// The service with sharing and control on, facing the LAN, a browser paired, and
 /// the store holding a frame the size of the test display.
@@ -380,13 +514,7 @@ struct TouchFixture : RemoteScreenFixture {
         svc.store()->note_request();
         svc.store()->on_frame(f);
 
-        const std::string code = m.get_pair_code();
-        REQUIRE(code.size() == 6);
-        auto r = helix::test::raw_http(svc.port(), "POST", "/pair", json_headers(),
-                                       "{\"code\":\"" + code + "\"}");
-        REQUIRE(r.status == 200);
-        token = nlohmann::json::parse(r.body, nullptr, false).value("token", "");
-        REQUIRE(token.size() == 32);
+        token = pair_browser();
     }
 
     static std::vector<std::pair<std::string, std::string>> json_headers() {
@@ -395,54 +523,71 @@ struct TouchFixture : RemoteScreenFixture {
 
     /// POST one touch from a client thread while this thread plays LVGL's main loop:
     /// the queued update runs, then the indevs are read until the request returns.
-    int touch(const char* type, int x, int y) {
+    /// Unpaired sends no token; @p host replaces raw_http's own `127.0.0.1:<port>`.
+    int touch(const char* type, int x, int y, bool paired = true, const std::string& host = "",
+              std::string* reply_body = nullptr) {
         auto headers = json_headers();
-        headers.push_back({"X-Helix-Pair", token});
+        if (paired) {
+            headers.push_back({"X-Helix-Pair", token});
+        }
+        if (!host.empty()) {
+            headers.push_back({"Host", host});
+            headers.push_back({"Origin", "http://" + host});
+        }
         const std::string body = std::string("{\"type\":\"") + type +
                                  "\",\"x\":" + std::to_string(x) + ",\"y\":" + std::to_string(y) +
                                  "}";
         std::atomic<int> status{0};
+        std::string reply;
         const int port = RemoteScreenService::instance().port();
-        std::thread client(
-            [&] { status = helix::test::raw_http(port, "POST", "/touch", headers, body).status; });
+        std::thread client([&] {
+            auto r = helix::test::raw_http(port, "POST", "/touch", headers, body);
+            reply = r.body;
+            status = r.status;
+        });
         const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
-        while (status.load() == 0 && std::chrono::steady_clock::now() < deadline) {
-            helix::ui::UpdateQueue::instance().drain();
-            // An idle tick can run after the HTTP update but before the next
-            // indev sample. A transport must not wake the display ahead of its gate.
+        // An idle tick can land between the HTTP update and the indev read, and the
+        // display must not be woken by the transport ahead of the pointer's own gate.
+        auto idle_tick = [] {
             if (auto* dm = DisplayManager::instance()) {
                 dm->check_display_sleep();
             }
+        };
+        while (status.load() == 0 && std::chrono::steady_clock::now() < deadline) {
+            helix::ui::UpdateQueue::instance().drain();
+            idle_tick();
             for (lv_indev_t* i = lv_indev_get_next(nullptr); i; i = lv_indev_get_next(i)) {
                 lv_indev_read(i);
             }
-            if (auto* dm = DisplayManager::instance()) {
-                dm->check_display_sleep();
-            }
+            idle_tick();
             lv_tick_inc(5);
             std::this_thread::sleep_for(std::chrono::milliseconds(2));
         }
         client.join();
+        if (reply_body) {
+            *reply_body = reply;
+        }
         return status.load();
     }
 };
 
 std::atomic<int> g_clicks{0};
 
+/// TouchFixture with its own DisplayManager published as the active one, so a touch
+/// can find the display idle. Restores the previous manager and an awake state.
 struct WakeTouchFixture : TouchFixture {
-    DisplayManager* previous = DisplayManager::instance();
     DisplayManager display;
+    ActiveDisplayManagerScope active{&display};
 
     WakeTouchFixture() {
-        DisplayManagerTestAccess::set_active_instance(&display);
         display.set_dim_timeout(600);
     }
     ~WakeTouchFixture() override {
         DisplayManagerTestAccess::set_display_sleeping(display, false);
         DisplayManagerTestAccess::set_display_dimmed(display, false);
-        DisplayManagerTestAccess::set_active_instance(previous);
     }
 
+    /// The display idle: dimmed, or asleep, with the last input long past.
     void go_idle(bool dimmed) {
         lv_display_trigger_activity(nullptr);
         lv_tick_inc(5000);
@@ -452,8 +597,9 @@ struct WakeTouchFixture : TouchFixture {
         REQUIRE((display.is_display_sleeping() || display.is_display_dimmed()));
     }
 
+    /// Past the latch's chatter window with the pointer read once released, so the
+    /// next press is an ordinary touch.
     void settle_release() {
-        // Let the same debounce window as the physical touchscreen elapse.
         lv_tick_inc(WakeTouchLatch::kRearmMs + 1);
         for (lv_indev_t* i = lv_indev_get_next(nullptr); i; i = lv_indev_get_next(i)) {
             lv_indev_read(i);
@@ -463,33 +609,37 @@ struct WakeTouchFixture : TouchFixture {
 
 } // namespace
 
+TEST_CASE_METHOD(WakeTouchFixture, "a wake request reaches the active display",
+                 "[remote_screen][wake]") {
+    go_idle(/*dimmed=*/false);
+    helix::request_display_wake();
+    CHECK_FALSE(display.is_display_sleeping());
+}
+
 TEST_CASE_METHOD(WakeTouchFixture, "remote wake gesture never reaches the button underneath",
                  "[remote_screen][control][wake]") {
     const bool dimmed = GENERATE(false, true);
     const bool held = GENERATE(false, true);
     CAPTURE(dimmed, held);
+
     lv_obj_t* btn = lv_button_create(lv_screen_active());
     lv_obj_set_pos(btn, 100, 100);
     lv_obj_set_size(btn, 80, 60);
     lv_obj_update_layout(btn);
-    int pressed = 0, clicked = 0, long_pressed = 0;
-    lv_obj_add_event_cb(
-        btn, [](lv_event_t* e) { ++*static_cast<int*>(lv_event_get_user_data(e)); },
-        LV_EVENT_PRESSED, &pressed);
-    lv_obj_add_event_cb(
-        btn, [](lv_event_t* e) { ++*static_cast<int*>(lv_event_get_user_data(e)); },
-        LV_EVENT_CLICKED, &clicked);
-    lv_obj_add_event_cb(
-        btn, [](lv_event_t* e) { ++*static_cast<int*>(lv_event_get_user_data(e)); },
-        LV_EVENT_LONG_PRESSED, &long_pressed);
+    static int pressed, clicked, long_pressed;
+    pressed = clicked = long_pressed = 0;
+    lv_obj_add_event_cb(btn, [](lv_event_t*) { ++pressed; }, LV_EVENT_PRESSED, nullptr);
+    lv_obj_add_event_cb(btn, [](lv_event_t*) { ++clicked; }, LV_EVENT_CLICKED, nullptr);
+    lv_obj_add_event_cb(btn, [](lv_event_t*) { ++long_pressed; }, LV_EVENT_LONG_PRESSED, nullptr);
+
     go_idle(dimmed);
 
     REQUIRE(touch("down", 140, 130) == 204);
     CHECK_FALSE(display.is_display_sleeping());
     CHECK_FALSE(display.is_display_dimmed());
     CHECK(pressed == 0);
+
     if (held) {
-        // Holding past the debounce window cannot turn the same wake into a press.
         lv_tick_inc(1000);
         REQUIRE(touch("move", 145, 135) == 204);
     }
@@ -498,12 +648,42 @@ TEST_CASE_METHOD(WakeTouchFixture, "remote wake gesture never reaches the button
     CHECK(clicked == 0);
     CHECK(long_pressed == 0);
 
+    // The next touch, once the finger has been up past the chatter window, is ordinary.
     settle_release();
     REQUIRE(touch("down", 140, 130) == 204);
     REQUIRE(touch("up", 140, 130) == 204);
     CHECK(pressed == 1);
     CHECK(clicked == 1);
+
     lv_obj_delete(btn);
+}
+
+TEST_CASE_METHOD(
+    TouchFixture,
+    "service: by default an unpaired browser controls the screen from the device's address only",
+    "[remote_screen][control][pairing_off]") {
+    // Nothing stored: the fixture turned on sharing and control only.
+    REQUIRE_FALSE(RemoteScreenSettingsManager::instance().get_pairing_required());
+    CHECK(touch("down", 10, 10, false) == 204);
+    CHECK(touch("up", 10, 10, false) == 204);
+
+    std::string body;
+    CHECK(touch("down", 10, 10, false, "evil.example:7130", &body) == 403);
+    CHECK(nlohmann::json::parse(body, nullptr, false).value("reason", "") == "host_not_allowed");
+    CHECK_FALSE(helix::remote::RemotePointer::instance().pressed());
+
+    // Web Setup asks for the token itself, from the device's own address too.
+    const int port = RemoteScreenService::instance().port();
+    CHECK(helix::test::raw_http(port, "GET", "/setup/api/settings").status == 401);
+    CHECK(helix::test::raw_http(port, "POST", "/setup/api/layout", json_headers(), "{}").status ==
+          401);
+
+    SECTION("with pairing on, an unpaired browser is refused and a paired one is not") {
+        RemoteScreenSettingsManager::instance().set_pairing_required(true);
+        CHECK(touch("down", 10, 10, false) == 401);
+        CHECK(touch("down", 10, 10) == 204);
+        CHECK(touch("up", 10, 10) == 204);
+    }
 }
 
 TEST_CASE_METHOD(TouchFixture, "touch through LVGL: down/up at a button center fires CLICKED",
@@ -515,15 +695,15 @@ TEST_CASE_METHOD(TouchFixture, "touch through LVGL: down/up at a button center f
     g_clicks = 0;
     lv_obj_add_event_cb(btn, [](lv_event_t*) { g_clicks.fetch_add(1); }, LV_EVENT_CLICKED, nullptr);
 
-    CHECK(touch("down", 140, 130) == 204);
-    CHECK(touch("up", 140, 130) == 204);
+    REQUIRE(touch("down", 140, 130) == 204);
+    REQUIRE(touch("up", 140, 130) == 204);
     CHECK(g_clicks.load() == 1);
     lv_obj_delete(btn);
 }
 
 TEST_CASE_METHOD(TouchFixture,
                  "touch through LVGL: a drag across a list scrolls it and clicks nothing",
-                 "[remote_screen][control]") {
+                 "[remote_screen][control][slow]") {
     lv_obj_t* list = lv_obj_create(lv_screen_active());
     lv_obj_set_pos(list, 0, 0);
     lv_obj_set_size(list, 300, 300);
@@ -538,15 +718,27 @@ TEST_CASE_METHOD(TouchFixture,
     lv_obj_update_layout(list);
     REQUIRE(lv_obj_get_scroll_y(list) == 0);
 
-    CHECK(touch("down", 150, 250) == 204);
+    REQUIRE(touch("down", 150, 250) == 204);
     for (int y = 240; y >= 60; y -= 20) {
-        CHECK(touch("move", 150, y) == 204);
+        REQUIRE(touch("move", 150, y) == 204);
     }
-    CHECK(touch("up", 150, 60) == 204);
+    REQUIRE(touch("up", 150, 60) == 204);
 
     CHECK(lv_obj_get_scroll_y(list) > 0);
     CHECK(g_clicks.load() == 0);
     lv_obj_delete(list);
+}
+
+TEST_CASE_METHOD(TouchFixture,
+                 "service: once the code row is gone and housekeeping ran, the right code pairs "
+                 "nothing",
+                 "[remote_screen][http][control]") {
+    // The fixture paired with the row up, then deleted it and ticked housekeeping.
+    const std::string code = RemoteScreenSettingsManager::instance().get_pair_code();
+    auto r = helix::test::raw_http(RemoteScreenService::instance().port(), "POST", "/pair",
+                                   json_headers(), "{\"code\":\"" + code + "\"}");
+    CHECK(r.status == 403);
+    CHECK(r.body.find("code_not_shown") != std::string::npos);
 }
 
 TEST_CASE_METHOD(TouchFixture, "the remote-control indicator follows accepted touches",
@@ -587,7 +779,7 @@ TEST_CASE_METHOD(RemoteScreenFixture, "pairing secrets never reach a debug bundl
 
 TEST_CASE_METHOD(TouchFixture,
                  "turning sharing off mid-touch neither strands a press nor stalls the UI",
-                 "[remote_screen][control]") {
+                 "[remote_screen][control][slow]") {
     auto& svc = RemoteScreenService::instance();
     auto headers = json_headers();
     headers.push_back({"X-Helix-Pair", token});
@@ -699,4 +891,126 @@ TEST_CASE_METHOD(RemoteScreenFixture,
     sync_remote_screen_webcam(api, MoonrakerLocality::Remote);
     helix::ui::UpdateQueue::instance().drain();
     CHECK(listed() == 1);
+}
+
+// Web Setup's lock PIN across the service's own lifecycle
+
+namespace {
+
+/// A Web Setup API request from a client thread while this thread runs the UI thread's
+/// queue, which answers it; the status and the body's reason.
+std::pair<int, std::string> setup_request(const char* method, const std::string& path,
+                                          const std::string& token, const std::string& body = "") {
+    std::vector<std::pair<std::string, std::string>> h = {{"X-Helix-Pair", token}};
+    if (std::string(method) == "POST") {
+        h.push_back({"Content-Type", "application/json"});
+        h.push_back({"X-Helix-Touch", "1"});
+    }
+    std::atomic<bool> done{false};
+    helix::test::RawHttpReply reply;
+    const int port = RemoteScreenService::instance().port();
+    std::thread client([&] {
+        reply = helix::test::raw_http(port, method, path, h, body);
+        done = true;
+    });
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+    while (!done.load() && std::chrono::steady_clock::now() < deadline) {
+        helix::ui::UpdateQueue::instance().drain();
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    client.join();
+    const auto j = nlohmann::json::parse(reply.body, nullptr, false);
+    return {reply.status, j.is_object() ? j.value("reason", "") : ""};
+}
+
+/// A lock PIN set for the case, removed after it.
+struct LockPin {
+    explicit LockPin(const std::string& pin) {
+        REQUIRE(LockManager::instance().set_pin(pin));
+    }
+    ~LockPin() {
+        LockManager::instance().remove_pin();
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(RemoteScreenFixture,
+                 "service: a server stop and Forget Paired Browsers end Web Setup's PIN unlocks",
+                 "[remote_screen][web_setup][web_pin]") {
+    auto& svc = RemoteScreenService::instance();
+    auto& m = RemoteScreenSettingsManager::instance();
+    const std::vector<std::string> tokens{std::string(32, 'a')};
+    Config::get_instance()->set<nlohmann::json>("/remote_screen/paired_tokens", tokens);
+    svc.init(nullptr);
+    m.set_enabled(true);
+    REQUIRE(svc.running());
+    helix::ui::UpdateQueue::instance().drain();
+    LockPin pin("2468");
+    const std::string right = R"({"pin":"2468"})";
+
+    CHECK(setup_request("GET", "/setup/api/layout", tokens[0]) ==
+          std::make_pair(401, std::string("pin_required")));
+    REQUIRE(setup_request("POST", "/setup/api/unlock", tokens[0], right).first == 200);
+    REQUIRE(setup_request("GET", "/setup/api/layout", tokens[0]).first == 200);
+
+    SECTION("a server stop") {
+        m.set_enabled(false);
+        m.set_enabled(true);
+        REQUIRE(svc.running());
+        // Still paired, no longer unlocked.
+        CHECK(setup_request("GET", "/setup/api/layout", tokens[0]) ==
+              std::make_pair(401, std::string("pin_required")));
+    }
+    SECTION("Forget Paired Browsers") {
+        m.forget_paired_browsers();
+        helix::ui::UpdateQueue::instance().drain();
+        CHECK(setup_request("GET", "/setup/api/layout", tokens[0]).first == 401);
+        // A browser paired after it starts over: no unlock until it gives the PIN.
+        const std::string fresh = pair_browser();
+        CHECK(setup_request("GET", "/setup/api/layout", fresh) ==
+              std::make_pair(401, std::string("pin_required")));
+        CHECK(setup_request("POST", "/setup/api/unlock", fresh, right).first == 200);
+    }
+}
+
+TEST_CASE_METHOD(RemoteScreenFixture,
+                 "service: every Web Setup route but the unlock asks for the lock PIN",
+                 "[remote_screen][web_setup][web_pin]") {
+    auto& svc = RemoteScreenService::instance();
+    const std::string token = std::string(32, 'b');
+    Config::get_instance()->set<nlohmann::json>("/remote_screen/paired_tokens",
+                                                nlohmann::json::array({token}));
+    svc.init(nullptr);
+    RemoteScreenSettingsManager::instance().set_enabled(true);
+    REQUIRE(svc.running());
+    LockPin pin("2468");
+
+    // Every route there is, so a new one that skips the gate fails here.
+    for (int i = 0; i < static_cast<int>(SetupRoute::Count); ++i) {
+        const auto route = static_cast<SetupRoute>(i);
+        if (route == SetupRoute::Unlock) {
+            continue;
+        }
+        INFO("route " << i);
+        const SetupReply r = svc.answer_web_setup(route, "{}", token);
+        CHECK(r.status == 401);
+        CHECK(nlohmann::json::parse(r.body, nullptr, false).value("reason", "") == "pin_required");
+    }
+    CHECK(svc.answer_web_setup(SetupRoute::Unlock, R"({"pin":"2468"})", token).status == 200);
+    CHECK(svc.answer_web_setup(SetupRoute::GetLayout, "", token).status == 200);
+}
+
+TEST_CASE_METHOD(RemoteScreenFixture, "service: a started server answers the Settings routes",
+                 "[remote_screen][web_setup][web_settings]") {
+    auto& svc = RemoteScreenService::instance();
+    const std::string token = std::string(32, 'c');
+    Config::get_instance()->set<nlohmann::json>("/remote_screen/paired_tokens",
+                                                nlohmann::json::array({token}));
+    svc.init(nullptr);
+    RemoteScreenSettingsManager::instance().set_enabled(true);
+    REQUIRE(svc.running());
+
+    CHECK(svc.answer_web_setup(SetupRoute::GetSettings, "", token).status == 200);
+    CHECK(svc.answer_web_setup(SetupRoute::GetLayout, "", token).status == 200);
 }

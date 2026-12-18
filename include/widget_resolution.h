@@ -257,4 +257,16 @@ search_widgets(lv_obj_t* scope, const std::function<bool(const char* name)>& pre
  */
 [[nodiscard]] lv_obj_t* topmost_visible(const std::vector<lv_obj_t*>& matches);
 
+/**
+ * @brief The layer a click would land on: the highest-index visible child of
+ *        the top layer, else of the active screen.
+ *
+ * An empty container that takes no input is skipped: a click passes through
+ * it, so it is not a layer. The toast stack stays on the top layer once its
+ * last toast has gone and is the case this guards.
+ *
+ * @return nullptr when neither root has a qualifying child.
+ */
+[[nodiscard]] lv_obj_t* topmost_layer_root();
+
 } // namespace helix

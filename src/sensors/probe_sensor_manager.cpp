@@ -4,7 +4,9 @@
 #include "probe_sensor_manager.h"
 
 #include "core/text_io.h"
+#include "json_utils.h"
 #include "printer_discovery.h"
+#include "probe_touch_z.h"
 #include "spdlog/spdlog.h"
 
 #include <algorithm>
@@ -95,6 +97,40 @@ std::optional<float> configured_z_offset(const nlohmann::json& section) {
     return std::nullopt;
 }
 
+// register_as_probe on a probe module's config section: whether the module
+// registers Klipper's generic probe object. nullopt when the section does not
+// say, or says it in a spelling Klipper's getboolean would refuse.
+std::optional<bool> registers_as_probe(const std::string& section_name,
+                                       const PrinterDiscovery& hw) {
+    const nlohmann::json* section = hw.section(section_name);
+    if (section == nullptr || !section->is_object()) {
+        return std::nullopt;
+    }
+    const auto it = section->find("register_as_probe");
+    if (it == section->end()) {
+        return std::nullopt;
+    }
+    const bool value = helix::json_util::as_bool(*it, true);
+    if (value != helix::json_util::as_bool(*it, false)) {
+        return std::nullopt;
+    }
+    return value;
+}
+
+/// The entry named @p name in @p entries, or nullptr; const follows @p entries.
+template <typename Entries> auto* entry_named(Entries& entries, const std::string& name) {
+    const auto it = std::find_if(entries.begin(), entries.end(),
+                                 [&name](const SensorEntry& e) { return e.klipper_name == name; });
+    return it == entries.end() ? nullptr : &*it;
+}
+
+ProbeSensorConfig config_of(const SensorEntry& entry) {
+    ProbeSensorConfig config(entry.klipper_name, entry.display_name, type_of(entry));
+    config.role = role_of<ProbeSensorRole>(entry);
+    config.enabled = entry.enabled;
+    return config;
+}
+
 } // namespace
 
 ProbeSensorManager::Options ProbeSensorManager::make_options() {
@@ -129,9 +165,7 @@ ProbeSensorManager& ProbeSensorManager::instance() {
 
 ProbeSensorManager::ProbeSensorManager() : SensorManager(make_options()) {}
 
-// ============================================================================
 // Discovery
-// ============================================================================
 
 void ProbeSensorManager::on_entries_changed() {
     prune_vanished_locked(readings_);
@@ -148,11 +182,16 @@ struct FoldedSections {
 // A config-only probe section (load_cell_probe, dockable_probe) describes the
 // generic probe object its module registers. Beside a probe object it refines
 // that probe's type and supplies its z_offset instead of adding a second
-// sensor; with no probe object it is the sensor.
-FoldedSections fold_config_sections(std::vector<SensorEntry>& entries,
-                                    const std::vector<std::string>& objects) {
+// sensor; with no probe object it is the sensor. A section set to
+// register_as_probe: False registers no probe object, so it stays a sensor of
+// its own and describes nothing else.
+FoldedSections fold_config_sections(std::vector<SensorEntry>& entries, const PrinterDiscovery& hw) {
+    const auto objects = hw.objects_of({hw::ObjectKind::Probe});
     const auto is_object = [&objects](const SensorEntry& e) {
         return std::find(objects.begin(), objects.end(), e.klipper_name) != objects.end();
+    };
+    const auto standalone = [&](const SensorEntry& e) {
+        return !is_object(e) && registers_as_probe(e.klipper_name, hw) == false;
     };
     auto target = std::find_if(entries.begin(), entries.end(), [&](const SensorEntry& e) {
         return e.klipper_name == "probe" && is_object(e);
@@ -165,20 +204,58 @@ FoldedSections fold_config_sections(std::vector<SensorEntry>& entries,
         return folded;
     }
     folded.probe = target->klipper_name;
+    // A fallback section (Jacobean's prtouch) describes the generic probe only when
+    // no other probe object is fitted; beside a Cartographer it describes nothing.
+    const bool other_probe = std::any_of(entries.begin(), entries.end(), [&](const SensorEntry& e) {
+        return is_object(e) && e.klipper_name != "probe";
+    });
     for (const auto& entry : entries) {
-        if (is_object(entry)) {
+        if (is_object(entry) || standalone(entry)) {
             continue;
         }
         folded.sections.push_back(entry.klipper_name);
+        if (other_probe && hw::is_fallback_probe_section(entry.klipper_name)) {
+            continue;
+        }
         if (type_of(*target) == ProbeSensorType::STANDARD &&
             type_of(entry) != ProbeSensorType::STANDARD) {
             target->type = entry.type;
         }
     }
-    entries.erase(std::remove_if(entries.begin(), entries.end(),
-                                 [&](const SensorEntry& e) { return !is_object(e); }),
-                  entries.end());
+    entries.erase(
+        std::remove_if(entries.begin(), entries.end(),
+                       [&](const SensorEntry& e) { return !is_object(e) && !standalone(e); }),
+        entries.end());
     return folded;
+}
+
+// The entry behind Klipper's generic probe object: that object itself when it
+// is kept, else the one probe object it was dropped as an alias of. A probe
+// whose section says register_as_probe: False is never it, and one that says
+// True wins a tie. Empty when the printer has no probe object or it is ambiguous.
+std::string probe_object_owner(const std::vector<SensorEntry>& entries,
+                               const PrinterDiscovery& hw) {
+    const auto objects = hw.objects_of({hw::ObjectKind::Probe});
+    if (std::find(objects.begin(), objects.end(), "probe") == objects.end()) {
+        return {};
+    }
+    std::vector<std::string> candidates;
+    for (const auto& entry : entries) {
+        if (entry.klipper_name == "probe") {
+            return entry.klipper_name;
+        }
+        if (std::find(objects.begin(), objects.end(), entry.klipper_name) == objects.end()) {
+            continue;
+        }
+        const auto registers = registers_as_probe(entry.klipper_name, hw);
+        if (registers == true) {
+            return entry.klipper_name;
+        }
+        if (registers != false) {
+            candidates.push_back(entry.klipper_name);
+        }
+    }
+    return candidates.size() == 1 ? candidates.front() : std::string();
 }
 
 void drop_alias_objects(std::vector<SensorEntry>& entries) {
@@ -234,8 +311,7 @@ std::optional<float> seeded_z_offset(const std::string& name, const FoldedSectio
 
 void ProbeSensorManager::on_discovered(const PrinterDiscovery& hw) {
     auto& entries = entries_locked();
-    const FoldedSections folded =
-        fold_config_sections(entries, hw.objects_of({hw::ObjectKind::Probe}));
+    const FoldedSections folded = fold_config_sections(entries, hw);
     folded_probe_ = folded.probe;
     folded_z_offsets_.clear();
     for (const auto& section_name : folded.sections) {
@@ -251,6 +327,8 @@ void ProbeSensorManager::on_discovered(const PrinterDiscovery& hw) {
     // Seed z_offset from the configfile for probes whose runtime status reports
     // null (flashforge_loadcell); the configfile always has the persisted value.
     for (const auto& entry : entries) {
+        readings_[entry.klipper_name].sets_z_by_touch =
+            touch_z::from_config(type_of(entry), entry.klipper_name, hw);
         if (const auto z_offset = seeded_z_offset(entry.klipper_name, folded, hw)) {
             ProbeSensorState& state = readings_[entry.klipper_name];
             state.z_offset = *z_offset;
@@ -260,14 +338,17 @@ void ProbeSensorManager::on_discovered(const PrinterDiscovery& hw) {
         }
     }
 
-    // A single probe is the Z probe. A saved role, applied by load_settings()
-    // afterwards, overrides this.
+    // A single probe is the Z probe; among several, the one behind Klipper's
+    // probe object is. A saved role, applied by load_settings() afterwards,
+    // overrides this.
+    probe_object_owner_ = probe_object_owner(entries, hw);
     const bool held = std::any_of(entries.begin(), entries.end(),
                                   [](const SensorEntry& e) { return e.role == kZProbe; });
-    if (entries.size() == 1 && !held) {
-        entries.front().role = kZProbe;
-        spdlog::info("[ProbeSensorManager] Auto-assigned Z_PROBE role to '{}'",
-                     entries.front().display_name);
+    SensorEntry* const owner = entry_named(entries, probe_object_owner_);
+    SensorEntry* const pick = entries.size() == 1 ? &entries.front() : owner;
+    if (pick != nullptr && !held) {
+        pick->role = kZProbe;
+        spdlog::info("[ProbeSensorManager] Auto-assigned Z_PROBE role to '{}'", pick->display_name);
     }
     spdlog::info("[ProbeSensorManager] Discovered {} probe sensors", entries.size());
 }
@@ -293,20 +374,34 @@ nlohmann::json ProbeSensorManager::extra_subscriptions(const PrinterDiscovery& h
             fields.push_back(nlohmann::json(kProbeStatusFields[f]));
         }
         objects[status_object(types[i], names[i])] = std::move(fields);
+        if (const auto touch = touch_z::status_field(types[i], names[i])) {
+            auto& touch_fields = objects[touch->object];
+            if (!touch_fields.is_array()) {
+                touch_fields = nlohmann::json::array();
+            }
+            touch_fields.push_back(touch->field);
+        }
     }
     return objects;
 }
 
-// ============================================================================
 // Status and subjects
-// ============================================================================
 
 bool ProbeSensorManager::parse_status(const nlohmann::json& status) {
     bool changed = false;
     for (const auto& entry : entries_locked()) {
+        if (const auto touch = touch_z::from_status(type_of(entry), entry.klipper_name, status)) {
+            bool& sets = readings_[entry.klipper_name].sets_z_by_touch;
+            if (sets != *touch) {
+                sets = *touch;
+                changed = true;
+                spdlog::debug("[ProbeSensorManager] Sensor {} sets Z by touch: {}",
+                              entry.display_name, sets);
+            }
+        }
         const std::string key = status_object(type_of(entry), entry.klipper_name);
-        const auto sensor = status.find(key);
-        if (sensor == status.end() || !sensor->is_object()) {
+        auto* sensor = helix::json_util::find_object(status, key);
+        if (sensor == nullptr) {
             continue;
         }
         ProbeSensorState& state = readings_[entry.klipper_name];
@@ -317,9 +412,8 @@ bool ProbeSensorManager::parse_status(const nlohmann::json& status) {
         // z_offset survives on mainline, where no probe module publishes it.
         // The Creality K1/K2 and QIDI forks do, and K1's Z_OFFSET_APPLY_PROBE
         // changes it live.
-        const auto z = sensor->find("last_z_result");
-        if (z != sensor->end() && z->is_number()) {
-            state.last_z_result = z->get<float>();
+        if (const auto z = helix::json_util::read_field<float>(*sensor, "last_z_result")) {
+            state.last_z_result = *z;
         }
         // A probe built from several folded sections (one inductance_coil per
         // U1 head) names the one in use; its configured offset applies until
@@ -332,9 +426,8 @@ bool ProbeSensorManager::parse_status(const nlohmann::json& status) {
                 state.z_offset_known = true;
             }
         }
-        const auto offset = sensor->find("z_offset");
-        if (offset != sensor->end() && offset->is_number()) {
-            state.z_offset = offset->get<float>();
+        if (const auto offset = helix::json_util::read_field<float>(*sensor, "z_offset")) {
+            state.z_offset = *offset;
             state.z_offset_known = true;
         }
         // Klipper publishes a bool, Cartographer an int.
@@ -356,14 +449,12 @@ bool ProbeSensorManager::parse_status(const nlohmann::json& status) {
 
 const ProbeSensorState* ProbeSensorManager::z_probe_reading_locked() const {
     static const ProbeSensorState kNoReading;
-    for (const auto& entry : entries_locked()) {
-        if (entry.role != kZProbe || !entry.enabled || !entry.available) {
-            continue;
-        }
-        const auto reading = readings_.find(entry.klipper_name);
-        return reading != readings_.end() ? &reading->second : &kNoReading;
+    const SensorEntry* entry = active_entry_locked();
+    if (entry == nullptr || !entry->enabled || !entry->available) {
+        return nullptr;
     }
-    return nullptr;
+    const auto reading = readings_.find(entry->klipper_name);
+    return reading != readings_.end() ? &reading->second : &kNoReading;
 }
 
 void ProbeSensorManager::register_subjects(SubjectManager& subjects) {
@@ -383,25 +474,51 @@ void ProbeSensorManager::refresh_subjects() {
     spdlog::trace("[ProbeSensorManager] z_offset={}", z_offset);
 }
 
-// ============================================================================
 // Reads and edits
-// ============================================================================
 
 std::vector<ProbeSensorConfig> ProbeSensorManager::get_sensors() const {
     std::vector<ProbeSensorConfig> out;
     for (const auto& entry : entries()) {
-        ProbeSensorConfig config(entry.klipper_name, entry.display_name, type_of(entry));
-        config.role = role_of<ProbeSensorRole>(entry);
-        config.enabled = entry.enabled;
-        out.push_back(std::move(config));
+        out.push_back(config_of(entry));
     }
     return out;
+}
+
+const SensorEntry* ProbeSensorManager::active_entry_locked() const {
+    const auto& all = entries_locked();
+    for (const auto& entry : all) {
+        if (entry.role == kZProbe && entry.enabled) {
+            return &entry;
+        }
+    }
+    // A none the user chose keeps a probe from being picked by default; a stored
+    // none the user never set does not.
+    const SensorEntry* owner = entry_named(all, probe_object_owner_);
+    if (owner != nullptr && !owner->role_user_set) {
+        return owner;
+    }
+    if (all.size() == 1 && !all.front().role_user_set) {
+        return &all.front();
+    }
+    return nullptr;
+}
+
+std::optional<ProbeSensorConfig> ProbeSensorManager::active_probe() const {
+    std::lock_guard<std::recursive_mutex> lock(mutex());
+    const SensorEntry* entry = active_entry_locked();
+    return entry != nullptr ? std::optional<ProbeSensorConfig>(config_of(*entry)) : std::nullopt;
 }
 
 float ProbeSensorManager::get_z_offset() const {
     std::lock_guard<std::recursive_mutex> lock(mutex());
     const auto* reading = z_probe_reading_locked();
     return reading ? reading->z_offset : 0.0f;
+}
+
+bool ProbeSensorManager::z_probe_sets_z_by_touch() const {
+    std::lock_guard<std::recursive_mutex> lock(mutex());
+    const auto* reading = z_probe_reading_locked();
+    return reading != nullptr && reading->sets_z_by_touch;
 }
 
 bool ProbeSensorManager::has_z_offset() const {

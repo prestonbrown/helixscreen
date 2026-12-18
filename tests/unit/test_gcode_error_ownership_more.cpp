@@ -29,6 +29,7 @@
 #include "led/led_controller.h"
 #include "moonraker_api.h"
 #include "moonraker_client_mock.h"
+#include "printer_network_state.h"
 #include "printer_state.h"
 #include "rpc_error_correlation.h"
 #include "test_helpers/printer_state_test_access.h"
@@ -69,11 +70,9 @@ helix::PrinterState& probe_calibrate_global_state() {
 
 } // namespace
 
-// ============================================================================
 // Z-offset calibration. Every send in the panel logs and nothing more — the
 // paper-test flow reports failure through its own state machine, not through
 // these callbacks.
-// ============================================================================
 
 TEST_CASE_METHOD(OwnershipMoreFixture, "Z-offset TESTZ nudge leaves the `!!` router free",
                  "[error-center][gcode-ownership][zoffset]") {
@@ -82,6 +81,7 @@ TEST_CASE_METHOD(OwnershipMoreFixture, "Z-offset TESTZ nudge leaves the `!!` rou
     MoonrakerAPI api(client, state);
 
     ZOffsetCalibrationPanel panel;
+    panel.init_subjects();
     panel.set_api(&api);
 
     client.force_next_gcode_error(MoonrakerErrorType::JSON_RPC_ERROR, kRejection, "TESTZ");
@@ -102,6 +102,7 @@ TEST_CASE_METHOD(OwnershipMoreFixture, "Z-offset bed-off send leaves the `!!` ro
     MoonrakerAPI api(client, state);
 
     ZOffsetCalibrationPanel panel;
+    panel.init_subjects();
     panel.set_api(&api);
     ZOffsetCalibrationTestAccess::mark_bed_warmed(panel);
     lv_subject_set_int(state.network_state().get_printer_connection_state_subject(),
@@ -116,11 +117,9 @@ TEST_CASE_METHOD(OwnershipMoreFixture, "Z-offset bed-off send leaves the `!!` ro
     CHECK_FALSE(helix::rpc_error_correlation::was_recently_handled(kRejection));
 }
 
-// ============================================================================
 // LED backends. Every send wraps the caller's on_error in a non-null adapter
 // lambda, so ownership has to be read from the CALLER's handler before the
 // wrap — the same shape as helix::ensure_homed_then().
-// ============================================================================
 
 TEST_CASE_METHOD(OwnershipMoreFixture, "LED strip writes claim ownership only for a real handler",
                  "[error-center][gcode-ownership][led]") {

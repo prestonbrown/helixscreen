@@ -1,12 +1,14 @@
 # Printers the Easy Installer Doesn't Handle Yet
 
+> The easy installer is coming with HelixScreen 1.2 and is not released yet. This page lists what it will not handle at first.
+
 The [HelixScreen easy installer](https://helixscreen.org/installer/) recognizes the printers below but has no install recipe for them, so it stops with "This printer can't be set up automatically" and sends you here. It does this on purpose: when it isn't sure it has the right files for a printer, it changes nothing. Nothing on your printer was touched.
 
 Each section says what works today.
 
 ## Snapmaker U1
 
-Install by hand. The U1 needs SSH access, either from the **Root access** option on stock firmware 1.2 and newer or from PAXX Extended Firmware. The steps, firmware-upgrade notes and recovery are in the [Snapmaker U1 install guide](install-u1.md). The U1's firmware handles HelixScreen updates itself afterwards.
+Install by hand. The U1 needs SSH access, either from the **Root access** option on stock firmware 1.2 and newer or from PAXX Extended Firmware. The steps, firmware-upgrade notes and recovery are in the [Snapmaker U1 install guide](install-u1.md). Afterwards, HelixScreen updates from its own screen (**Settings > Updates**). If HelixScreen came with PAXX firmware as a firmware component, the firmware updates it instead.
 
 ## QIDI with a TJC screen
 

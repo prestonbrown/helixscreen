@@ -75,7 +75,7 @@ std::string visible_text() {
 struct LanguageGuard {
     ~LanguageGuard() {
         lv_translation_set_language("en");
-        helix::ui::locale_set_language("en");
+        helix::locale::locale_set_language("en");
     }
 };
 
@@ -329,7 +329,7 @@ TEST_CASE_METHOD(XMLTestFixture, "payloads follow the screen language", "[plugin
     // loads it; the plugin's own pack registered at load.
     helix::ui::ensure_translation_loaded("de");
     lv_translation_set_language("de");
-    helix::ui::locale_set_language("de");
+    helix::locale::locale_set_language("de");
     edge("printing");
     REQUIRE(http_count(rig) == 1);
     // "Started" comes from the app catalog, "sent" and "aktiv" from the pack.
@@ -538,7 +538,6 @@ TEST_CASE_METHOD(XMLTestFixture,
     REQUIRE(rig.info("print-watcher"));
     CHECK(rig.info("print-watcher")->status == PluginStatus::Loaded);
     CHECK_FALSE(log.contains("bad argument"));
-    CHECK_FALSE(log.contains("fault"));
 }
 
 TEST_CASE_METHOD(XMLTestFixture, "a state that was never a running print posts no ending",

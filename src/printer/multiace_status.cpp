@@ -5,6 +5,7 @@
 
 #include "ace_slot_parse.h"
 #include "core/text_io.h"
+#include "json_utils.h"
 #include "lane_translation.h"
 #include "printer_discovery.h"
 
@@ -19,11 +20,7 @@ using json = nlohmann::json;
 namespace {
 
 const json* field(const json& obj, const char* key) {
-    if (!obj.is_object()) {
-        return nullptr;
-    }
-    auto it = obj.find(key);
-    return it == obj.end() ? nullptr : &*it;
+    return helix::json_util::find_member(obj, key);
 }
 
 std::string str_or_empty(const json& obj, const char* key) {
@@ -73,15 +70,15 @@ std::optional<std::array<T, kHeadCount>> per_head(const json& ace, const char* k
     for (int h = 0; h < kHeadCount; ++h) {
         out[static_cast<size_t>(h)] = fallback(h);
     }
-    for (auto it = dict->begin(); it != dict->end(); ++it) {
-        const auto h = head_key(it.key());
+    helix::json_util::for_each_member(*dict, [&](const std::string& name, const json& entry) {
+        const auto h = head_key(name);
         if (!h) {
-            continue;
+            return;
         }
-        if (auto value = read(it.value())) {
+        if (auto value = read(entry)) {
             out[static_cast<size_t>(*h)] = *value;
         }
-    }
+    });
     return out;
 }
 
@@ -133,6 +130,18 @@ Bay parse_bay(const json& slot, int position, const std::vector<int>& gate_statu
         }
     }
 
+    if (bay.status == SlotStatus::EMPTY) {
+        // An empty bay holds no spool. The tag fields an ACE Pro keeps from
+        // the last one say nothing about the next.
+        bay.material.clear();
+        bay.subtype.clear();
+        bay.brand.clear();
+        bay.sku.clear();
+        bay.uid.clear();
+        bay.rfid = 0;
+        return bay;
+    }
+
     if (const json* color = field(slot, "color")) {
         bay.color = ace::parse_slot_color(*color);
         // The raw device triple [0,0,0] is the tag's black only beside a
@@ -144,11 +153,23 @@ Bay parse_bay(const json& slot, int position, const std::vector<int>& gate_statu
     return bay;
 }
 
+// A place the user emptied: listed so the indices above it keep their meaning,
+// with no unit and no key. An assigned unit that is unplugged keeps its key.
+bool is_free_place(const json& u) {
+    return bool_of(field(u, "unit_present")) == false && str_or_empty(u, "unit_key").empty();
+}
+
 Unit parse_unit(const json& u, int position) {
     Unit unit;
     unit.idx = int_of(field(u, "idx")).value_or(position);
+    unit.place = int_of(field(u, "unit_place")).value_or(unit.idx);
     unit.connected = bool_of(field(u, "connected")).value_or(false);
     unit.protocol = str_or_empty(u, "protocol");
+    unit.kind = str_or_empty(u, "kind");
+    if (unit.kind.empty()) {
+        unit.kind = unit.protocol;
+    }
+    unit.name = str_or_empty(u, "unit_name");
     unit.model = str_or_empty(u, "model");
     unit.firmware = str_or_empty(u, "firmware");
     unit.status = str_or_empty(u, "status");
@@ -160,23 +181,30 @@ Unit parse_unit(const json& u, int position) {
     ace::apply_dryer_state(u, unit.dryer);
 
     if (const json* gates = field(u, "gate_status"); gates && gates->is_array()) {
-        for (const auto& g : *gates) {
+        helix::json_util::for_each_element(*gates, [&unit](const json& g) {
             unit.gate_status.push_back(g.is_number_integer() ? g.get<int>() : -1);
-        }
+        });
     }
     if (const json* slots = field(u, "slots"); slots && slots->is_array()) {
         int n = 0;
-        for (const auto& s : *slots) {
+        helix::json_util::for_each_element(*slots, [&](const json& s) {
             if (s.is_object()) {
                 unit.bays.push_back(parse_bay(s, n, unit.gate_status));
             }
             ++n;
-        }
+        });
     }
     return unit;
 }
 
 } // namespace
+
+std::string unit_display_name(const Unit& unit) {
+    if (!unit.name.empty()) {
+        return unit.name;
+    }
+    return fmt::format("MMU {}", unit.place + 1);
+}
 
 bool present(const helix::PrinterDiscovery& hw) {
     const auto& names = hw.ace_object_names();
@@ -200,6 +228,15 @@ StatusDelta parse_ace_status(const json& ace) {
     const auto no = [](int) { return false; };
     d.head_feeder = per_head<bool>(ace, "head_feeder", read_bool, no);
     d.head_manual = per_head<bool>(ace, "head_manual", read_bool, no);
+    d.head_loading = per_head<std::optional<bool>>(
+        ace, "head_loading",
+        [](const json& v) -> std::optional<std::optional<bool>> {
+            if (const auto b = bool_of(&v)) {
+                return std::optional<bool>{*b};
+            }
+            return std::nullopt;
+        },
+        [](int) { return std::optional<bool>{}; });
     d.head_source = per_head<std::optional<HeadSource>>(
         ace, "head_source",
         [](const json& v) -> std::optional<std::optional<HeadSource>> {
@@ -215,23 +252,23 @@ StatusDelta parse_ace_status(const json& ace) {
 
     if (const json* heads = field(ace, "ace_heads"); heads && heads->is_array()) {
         std::vector<int> out;
-        for (const auto& h : *heads) {
+        helix::json_util::for_each_element(*heads, [&out](const json& h) {
             if (h.is_number_integer()) {
                 out.push_back(h.get<int>());
             }
-        }
+        });
         d.ace_heads = std::move(out);
     }
 
     if (const json* aces = field(ace, "aces"); aces && aces->is_array()) {
         std::vector<Unit> units;
         int position = 0;
-        for (const auto& u : *aces) {
-            if (u.is_object()) {
+        helix::json_util::for_each_element(*aces, [&](const json& u) {
+            if (u.is_object() && !is_free_place(u)) {
                 units.push_back(parse_unit(u, position));
             }
             ++position;
-        }
+        });
         d.aces = std::move(units);
     }
 

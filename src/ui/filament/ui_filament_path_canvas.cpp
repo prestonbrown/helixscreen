@@ -11,10 +11,16 @@
 
 #include "ui_filament_path_canvas.h"
 
+#include "ui_ams_slot.h"
 #include "ui_filament_path_internal.h"
 #include "ui_filament_path_plan.h"
 #include "ui_fonts.h"
+#include "ui_settings_toolhead.h"
+#include "ui_utils.h"
 
+#if HELIX_HAS_PATH_SENSORS
+#include "ams_path_sensors.h"
+#endif
 #include "clog_meter_geometry.h"
 #include "display_numbering.h"
 #include "helix-xml/src/xml/lv_xml.h"
@@ -22,6 +28,8 @@
 #include "helix-xml/src/xml/lv_xml_utils.h"
 #include "helix-xml/src/xml/lv_xml_widget.h"
 #include "helix-xml/src/xml/parsers/lv_xml_obj_parser.h"
+#include "lvgl/src/core/lv_refr_private.h" // lv_obj_refr
+#include "path_view_scale.h"
 #include "theme_manager.h"
 #include "widget_data_registry.h"
 
@@ -34,9 +42,7 @@
 
 using namespace helix::ui::fpath;
 
-// ============================================================================
 // Registry + theme
-// ============================================================================
 
 static helix::WidgetDataRegistry<FilamentPathData> s_registry;
 
@@ -107,24 +113,29 @@ static void load_theme_sizes(FilamentPathData* data) {
     theme.hub_width = LV_MAX(50, space_md * 5);
     theme.border_radius = LV_MAX(4, space_xs);
     theme.extruder_scale = LV_MAX(8, space_md); // Extruder scales with space_md
+    const helix::ui::ToolBadgeLook tag = helix::ui::tool_badge_look();
+    theme.tool_tag_h = tag.height;
+    theme.tool_tag_w = helix::ui::tool_badge_width(tag, "T00");
+    theme.tool_tag_inset = tag.inset;
+    theme.tool_tag_step = helix::ui::tool_badge_row_step(tag);
 
     // Get responsive font from globals.xml (font_small → responsive variant)
     const char* font_name = lv_xml_get_const(nullptr, "font_small");
     theme.label_font = font_name ? lv_xml_get_font(nullptr, font_name) : &noto_sans_12;
 }
 
-// ============================================================================
 // Geometry helpers (shared with the topology renderers)
-// ============================================================================
 
 namespace helix::ui::fpath {
 
 // Get slot center X relative to the canvas left edge.
-// Primary: uses cached spool_container pointers for pixel-perfect alignment.
+// Primary: the slot's spool container, read live from the grid, for pixel-perfect alignment.
 // Fallback: computes position from slot_width/overlap when slot_grid unavailable.
 int32_t get_slot_x(const FilamentPathData* data, int slot_index, int32_t canvas_x1) {
-    if (slot_index >= 0 && slot_index < FilamentPathData::kMaxSlots) {
-        lv_obj_t* spool_cont = data->spool_containers[slot_index];
+    if (slot_index >= 0 && slot_index < FilamentPathData::kMaxSlots && data->slot_grid &&
+        slot_index < (int)lv_obj_get_child_count(data->slot_grid)) {
+        lv_obj_t* spool_cont =
+            ui_ams_slot_get_spool_container(lv_obj_get_child(data->slot_grid, slot_index));
         if (spool_cont) {
             // When spool_container is hidden (cleared slot), its flex-computed coords
             // are invalid. Use the parent slot widget center instead — it always stays
@@ -148,6 +159,19 @@ int32_t get_slot_x(const FilamentPathData* data, int slot_index, int32_t canvas_
     return slot_width / 2 + slot_index * slot_spacing;
 }
 
+RowOverflow lane_row_overflow(lv_obj_t* slot_grid) {
+    RowOverflow over;
+    lv_obj_t* row = slot_grid ? lv_obj_get_parent(slot_grid) : nullptr;
+    if (!row)
+        return over;
+    lv_area_t grid, view;
+    lv_obj_get_coords(slot_grid, &grid);
+    lv_obj_get_coords(row, &view);
+    over.before = LV_MAX(0, view.x1 - grid.x1);
+    over.after = LV_MAX(0, grid.x2 - view.x2);
+    return over;
+}
+
 } // namespace helix::ui::fpath
 
 // Pure coordinate hit-test for an axis-aligned box. Mirrors the inline
@@ -160,20 +184,22 @@ bool helix::ui::hub_box_hit(lv_point_t p, int32_t cx, int32_t cy, int32_t w, int
 }
 
 bool helix::ui::recorded_box_hit(lv_point_t p, const lv_area_t& box, lv_point_t rendered_origin,
-                                 lv_point_t current_origin, int32_t margin) {
+                                 lv_point_t current_origin, int32_t margin, int32_t min_size) {
     lv_point_t q{p.x + rendered_origin.x - current_origin.x,
                  p.y + rendered_origin.y - current_origin.y};
-    return hub_box_hit(q, (box.x1 + box.x2) / 2, (box.y1 + box.y2) / 2, box.x2 - box.x1,
-                       box.y2 - box.y1, margin);
+    // A box drawn smaller than a finger still takes a finger's tap, centered on it.
+    return hub_box_hit(q, (box.x1 + box.x2) / 2, (box.y1 + box.y2) / 2,
+                       std::max(box.x2 - box.x1, min_size - 2 * margin),
+                       std::max(box.y2 - box.y1, min_size - 2 * margin), margin);
 }
 
 helix::ui::ParallelTap helix::ui::parallel_tap_at(lv_point_t p, const ParallelTapLayout& layout) {
     // The nearest column whose reach, [lo, hi] about its x, holds p.x.
-    auto nearest = [&](int32_t lo, int32_t hi) {
+    auto nearest = [&](int32_t lo, int32_t hi, const int32_t* columns) {
         int best = -1;
         int32_t best_d = INT32_MAX;
         for (int i = 0; i < layout.slot_count; i++) {
-            const int32_t dx = p.x - layout.slot_x[i];
+            const int32_t dx = p.x - columns[i];
             if (dx >= lo && dx <= hi && abs(dx) < best_d) {
                 best = i;
                 best_d = abs(dx);
@@ -185,22 +211,37 @@ helix::ui::ParallelTap helix::ui::parallel_tap_at(lv_point_t p, const ParallelTa
     // sensor row cedes the stretch above that row.
     if (p.y < LV_MAX(layout.sensor_y, layout.head.y1)) {
         const int32_t r = layout.lane_half_width;
-        if (const int i = nearest(-r, r); i >= 0) {
+        if (const int i = nearest(-r, r, layout.slot_x); i >= 0) {
             return {ParallelTapTarget::Lane, i};
         }
         return {};
     }
     if (p.y >= layout.head.y1 && p.y <= layout.head.y2) {
-        if (const int i = nearest(layout.head.x1, layout.head.x2); i >= 0) {
+        if (const int i = nearest(layout.head.x1, layout.head.x2,
+                                  layout.head_x ? layout.head_x : layout.slot_x);
+            i >= 0) {
             return {ParallelTapTarget::Toolhead, i};
         }
     }
     return {};
 }
 
-// ============================================================================
 // Event handlers
-// ============================================================================
+
+// The slots' number badges sit on the spool box's front edge, where the lanes leave it, and the
+// slot card is drawn before this canvas: they are drawn again over the lanes so a tube never
+// covers a lane's number.
+static void redraw_lane_badges(lv_layer_t* layer, const FilamentPathData* data) {
+    lv_obj_t* badges[FilamentPathData::kMaxSlots] = {};
+    const int n = lane_badges(*data, badges);
+    // A badge standing below the unit's foot lies wholly past its own layer, which clips it
+    // there; the canvas still draws it, so only a hidden badge or layer is skipped.
+    for (int i = 0; i < n; i++) {
+        lv_obj_t* parent = lv_obj_get_parent(badges[i]);
+        if (!lv_obj_is_hidden(badges[i]) && (!parent || !lv_obj_is_hidden(parent)))
+            lv_obj_refr(layer, badges[i]); // with its transform: a number shrunk to its pitch
+    }
+}
 
 // DRAW_POST: child canvases hold the heavyweight static + state-tied painting
 // (refreshed by the layers module); this pass only contributes the cheap
@@ -218,6 +259,27 @@ static void filament_path_draw_cb(lv_event_t* e) {
         layered_schedule_repaint(obj, data);
     layered_on_draw(obj, data);
     render_animation_overlay(obj, layer, data);
+    redraw_lane_badges(layer, data);
+}
+
+// What a point on a parallel-topology canvas lands on: a head, a lane, or nothing.
+static helix::ui::ParallelTap parallel_tap_for(lv_obj_t* obj, FilamentPathData* data,
+                                               lv_point_t point) {
+    const BaseGeometry g = compute_base_geometry(obj, data);
+    const ParallelRows rows = parallel_rows(*data, g);
+    const helix::ui::GlyphBounds glyph = toolhead_glyph_bounds(
+        path_toolhead_inlet(rows.toolhead_y, rows.tool_scale).dx, rows.toolhead_y, rows.tool_scale);
+    int32_t head_x[FilamentPathData::kMaxSlots] = {};
+    for (int i = 0; i < g.slot_count && i < FilamentPathData::kMaxSlots; ++i)
+        head_x[i] = parallel_head_x(*data, g, rows, i);
+    helix::ui::ParallelTapLayout layout;
+    layout.slot_x = g.slot_x;
+    layout.head_x = head_x;
+    layout.slot_count = g.slot_count;
+    layout.sensor_y = rows.sensor_y;
+    layout.lane_half_width = LV_MAX(20, rows.tool_scale * 3);
+    layout.head = {glyph.left, glyph.top, glyph.right, glyph.bottom};
+    return helix::ui::parallel_tap_at(point, layout);
 }
 
 static void filament_path_click_cb(lv_event_t* e) {
@@ -230,7 +292,6 @@ static void filament_path_click_cb(lv_event_t* e) {
     lv_indev_t* indev = lv_indev_active();
     lv_indev_get_point(indev, &point);
 
-    // Get widget dimensions
     lv_area_t obj_coords;
     lv_obj_get_coords(obj, &obj_coords);
     int32_t height = lv_area_get_height(&obj_coords);
@@ -240,18 +301,7 @@ static void filament_path_click_cb(lv_event_t* e) {
     // For PARALLEL topology (tool changers), accept clicks on toolheads AND the
     // filament line/spool area (top half of canvas, above the sensor dots)
     if (data->topology == static_cast<int>(helix::PathTopology::PARALLEL) && data->slot_callback) {
-        const BaseGeometry g = compute_base_geometry(obj, data);
-        const ParallelRows rows = parallel_rows(*data, g);
-        const helix::ui::GlyphBounds glyph =
-            toolhead_glyph_bounds(path_toolhead_inlet(rows.toolhead_y, rows.tool_scale).dx,
-                                  rows.toolhead_y, rows.tool_scale);
-        helix::ui::ParallelTapLayout layout;
-        layout.slot_x = g.slot_x;
-        layout.slot_count = g.slot_count;
-        layout.sensor_y = rows.sensor_y;
-        layout.lane_half_width = LV_MAX(20, rows.tool_scale * 3);
-        layout.head = {glyph.left, glyph.top, glyph.right, glyph.bottom};
-        const helix::ui::ParallelTap tap = helix::ui::parallel_tap_at(point, layout);
+        const helix::ui::ParallelTap tap = parallel_tap_for(obj, data, point);
         if (tap.target == helix::ui::ParallelTapTarget::Toolhead) {
             spdlog::debug("[FilamentPath] Toolhead {} clicked (parallel topology)", tap.slot);
             if (data->toolhead_callback) {
@@ -268,15 +318,50 @@ static void filament_path_click_cb(lv_event_t* e) {
         }
     }
 
-    // Check if buffer coil was clicked. The renderer records the exact drawn
-    // box in data->hits.buffer; reading it avoids
-    // re-deriving the clamped box dimensions and slot-midpoint center_x.
-    // buffer_valid is set only when the box was actually drawn this pass.
+    // The lane whose own tap zone the point is in, if any: its column at the lanes' rows.
+    int lane_tap = -1;
+    const int32_t entry_y = y_off + (int32_t)(height * kEntryYRatio);
+    const int32_t prep_y = y_off + (int32_t)(height * kPrepYRatio);
+    if (data->slot_callback && point.y >= entry_y - kEntryHitMarginTop &&
+        point.y <= prep_y + kEntryHitMarginBottom) {
+        for (int i = 0; i < data->slot_count && lane_tap < 0; i++)
+            if (abs(point.x - (x_off + get_slot_x(data, i, x_off))) < 20)
+                lane_tap = i;
+    }
+    // A small widget takes a tap anywhere in its finger-sized target, except where that target
+    // reaches past the widget as drawn into a lane's own tap zone: the lane keeps those.
+    const auto widget_takes = [&](const lv_area_t& box, int32_t margin) {
+        const lv_point_t now{x_off, y_off};
+        if (!helix::ui::recorded_box_hit(point, box, data->hits.origin, now, margin,
+                                         helix::ui::kPathFingerPx))
+            return false;
+        return lane_tap < 0 || helix::ui::recorded_box_hit(point, box, data->hits.origin, now, 0);
+    };
+
+    // The buffer's tension control, or the outlet band standing in for it. The renderer
+    // records the drawn area in data->hits.buffer, valid only when drawn this pass.
     if (data->buffer_present && data->buffer_callback && data->hits.buffer_valid) {
-        if (helix::ui::recorded_box_hit(point, data->hits.buffer, data->hits.origin, {x_off, y_off},
-                                        4)) {
-            spdlog::debug("[FilamentPath] Buffer coil clicked");
+        if (widget_takes(data->hits.buffer, 4)) {
+            spdlog::debug("[FilamentPath] Buffer control clicked");
             data->buffer_callback(data->buffer_user_data);
+            return;
+        }
+    }
+
+#if HELIX_HAS_PATH_SENSORS
+    // The "!" beside a sensor that contradicts the path opens the sensor readout.
+    if (data->sensor_mark_callback && data->hits.sensor_mark_valid &&
+        widget_takes(data->hits.sensor_mark, 4)) {
+        spdlog::debug("[FilamentPath] Sensor conflict mark clicked");
+        data->sensor_mark_callback(data->sensor_mark_user_data);
+        return;
+    }
+#endif
+
+    // An off-page chip pages to the units it stands for.
+    for (int side = 0; side < 2 && data->offpage_callback; ++side) {
+        if (data->hits.offpage_valid[side] && widget_takes(data->hits.offpage[side], 4)) {
+            data->offpage_callback(side, data->offpage_user_data);
             return;
         }
     }
@@ -287,11 +372,25 @@ static void filament_path_click_cb(lv_event_t* e) {
     // screen. hub_valid is set only when a box was actually drawn this pass
     // (LINEAR selector / HUB), so PARALLEL is naturally excluded.
     if (data->hub_callback && data->hits.hub_valid) {
-        if (helix::ui::recorded_box_hit(point, data->hits.hub, data->hits.origin, {x_off, y_off},
-                                        4)) {
+        if (widget_takes(data->hits.hub, 4)) {
             spdlog::debug("[FilamentPath] Selector/hub box clicked");
             data->hub_callback(point, data->hub_user_data);
             return;
+        }
+    }
+
+    // A head showing a strand no lane owns asks what that filament is: the toolhead callback
+    // with no slot.
+    if (data->toolhead_callback && helix::ui::fpath::toolhead_strand_fault(*data)) {
+        lv_area_t head;
+        if (ui_filament_path_canvas_get_toolhead_box(obj, &head)) {
+            // Measured this tap, so the box needs no shift for a moved widget.
+            if (helix::ui::recorded_box_hit(point, head, {x_off, y_off}, {x_off, y_off},
+                                            helix::ui::kToolheadTapMarginPx)) {
+                spdlog::debug("[FilamentPath] Faulted toolhead clicked");
+                data->toolhead_callback(-1, data->toolhead_user_data);
+                return;
+            }
         }
     }
 
@@ -310,24 +409,66 @@ static void filament_path_click_cb(lv_event_t* e) {
         }
     }
 
-    // Check if click is in the entry area (top portion)
-    int32_t entry_y = y_off + (int32_t)(height * kEntryYRatio);
-    int32_t prep_y = y_off + (int32_t)(height * kPrepYRatio);
+    if (lane_tap >= 0) {
+        spdlog::debug("[FilamentPath] Slot {} clicked", lane_tap);
+        data->slot_callback(lane_tap, data->slot_user_data);
+    }
+}
 
-    if (point.y < entry_y - kEntryHitMarginTop || point.y > prep_y + kEntryHitMarginBottom)
-        return; // Click not in entry area
+// A hold on a head opens that head's Colors row. A tool changer's heads each stand in their own
+// column (the extruder of the lane it feeds); any other path has the one head, the active
+// tool's. A hold that opens the colors is not also a tap on the head.
+static void filament_path_long_press_cb(lv_event_t* e) {
+    lv_obj_t* obj = lv_event_get_target_obj(e);
+    FilamentPathData* data = get_data(obj);
+    lv_indev_t* indev = lv_event_get_indev(e);
+    if (!data || !indev)
+        return;
+    lv_point_t point;
+    lv_indev_get_point(indev, &point);
 
-    // Find which slot was clicked
-    if (data->slot_callback) {
-        for (int i = 0; i < data->slot_count; i++) {
-            int32_t slot_x = x_off + get_slot_x(data, i, x_off);
-            if (abs(point.x - slot_x) < 20) {
-                spdlog::debug("[FilamentPath] Slot {} clicked", i);
-                data->slot_callback(i, data->slot_user_data);
-                return;
+    std::string extruder;
+    bool on_head = false;
+    if (data->topology == static_cast<int>(helix::PathTopology::PARALLEL)) {
+        const helix::ui::ParallelTap tap = parallel_tap_for(obj, data, point);
+        if (tap.target == helix::ui::ParallelTapTarget::Toolhead && tap.slot >= 0 &&
+            tap.slot < FilamentPathData::kMaxSlots) {
+            // A head whose extruder is unknown is not the active tool's.
+            extruder = data->head_extruder[tap.slot];
+            on_head = !extruder.empty();
+        }
+    } else if (data->topology == static_cast<int>(helix::PathTopology::MIXED)) {
+        // Each direct lane has a head of its own; the hub lanes share one, the active tool's.
+        const BaseGeometry g = compute_base_geometry(obj, data);
+        const MixedFrame f = compute_mixed_frame(*data, g);
+        const int32_t inlet = path_toolhead_inlet(f.toolhead_y, f.tool_scale).dx;
+        const helix::ToolheadStyle style =
+            helix::SettingsManager::instance().get_effective_toolhead_style();
+        const auto on = [&](int32_t head_x) {
+            return helix::ui::toolhead_hit(style, point, head_x + inlet, f.toolhead_y, f.tool_scale,
+                                           helix::ui::kToolheadTapMarginPx);
+        };
+        const int slots = LV_MIN(data->slot_count, FilamentPathData::kMaxSlots);
+        for (int i = 0; i < slots && !on_head; ++i) {
+            if (!data->slot_is_hub_routed[i] && on(f.head_x[i])) {
+                // A head whose extruder is unknown is not the active tool's.
+                extruder = data->head_extruder[i];
+                on_head = !extruder.empty();
+                break;
             }
         }
+        if (!on_head && f.hub_count > 0 && on(f.shared_head_x))
+            on_head = true;
+    } else {
+        lv_area_t head, coords;
+        lv_obj_get_coords(obj, &coords);
+        on_head =
+            ui_filament_path_canvas_get_toolhead_box(obj, &head) &&
+            helix::ui::recorded_box_hit(point, head, {coords.x1, coords.y1}, {coords.x1, coords.y1},
+                                        helix::ui::kToolheadTapMarginPx);
     }
+    if (on_head && helix::settings::open_head_colors(extruder))
+        helix::ui::end_press(e);
 }
 
 static void filament_path_delete_cb(lv_event_t* e) {
@@ -345,9 +486,7 @@ static void filament_path_delete_cb(lv_event_t* e) {
     }
 }
 
-// ============================================================================
 // Widget construction (shared by XML create and the programmatic API)
-// ============================================================================
 
 static lv_obj_t* create_widget(lv_obj_t* parent) {
     lv_obj_t* obj = lv_obj_create(parent);
@@ -369,9 +508,9 @@ static lv_obj_t* create_widget(lv_obj_t* parent) {
     lv_obj_set_scrollable(obj, false);
     lv_obj_set_clickable(obj, true);
 
-    // Register event handlers
     lv_obj_add_event_cb(obj, filament_path_draw_cb, LV_EVENT_DRAW_POST, nullptr);
     lv_obj_add_event_cb(obj, filament_path_click_cb, LV_EVENT_CLICKED, nullptr);
+    lv_obj_add_event_cb(obj, filament_path_long_press_cb, LV_EVENT_LONG_PRESSED, nullptr);
     lv_obj_add_event_cb(obj, filament_path_delete_cb, LV_EVENT_DELETE, nullptr);
     lv_obj_add_event_cb(obj, layered_size_changed_cb, LV_EVENT_SIZE_CHANGED, nullptr);
 
@@ -381,9 +520,7 @@ static lv_obj_t* create_widget(lv_obj_t* parent) {
     return obj;
 }
 
-// ============================================================================
 // XML Widget Interface
-// ============================================================================
 
 static void* filament_path_xml_create(lv_xml_parser_state_t* state, const char** attrs) {
     LV_UNUSED(attrs);
@@ -421,11 +558,8 @@ static void filament_path_xml_apply(lv_xml_parser_state_t* state, const char** a
         const char* value = attrs[i + 1];
 
         if (strcmp(name, "topology") == 0) {
-            if (strcmp(value, "linear") == 0 || strcmp(value, "0") == 0) {
-                data->topology = 0;
-            } else {
-                data->topology = 1; // default to hub
-            }
+            // Anything but linear is a hub.
+            data->topology = strcmp(value, "linear") == 0 || strcmp(value, "0") == 0 ? 0 : 1;
             needs_redraw = true;
         } else if (strcmp(name, "slot_count") == 0) {
             data->slot_count = LV_CLAMP(1, atoi(value), FilamentPathData::kMaxSlots);
@@ -471,9 +605,7 @@ static void filament_path_xml_apply(lv_xml_parser_state_t* state, const char** a
     }
 }
 
-// ============================================================================
 // Public API
-// ============================================================================
 
 void ui_filament_path_canvas_register(void) {
     lv_xml_register_widget("filament_path_canvas", filament_path_xml_create,
@@ -506,26 +638,18 @@ void ui_filament_path_canvas_set_topology(lv_obj_t* obj, int topology) {
 }
 
 // NAMESPACE_OK: one of the canvas's C-style setters
-void ui_filament_path_canvas_set_lane_join(lv_obj_t* obj, helix::ui::tray::LaneJoin join) {
-    using helix::ui::tray::LaneJoin;
+void ui_filament_path_canvas_set_port_block(lv_obj_t* obj, bool port_block) {
     auto* data = get_data(obj);
-    if (!data)
+    if (!data || data->fixed_selector == port_block)
         return;
-    const bool inside = join == LaneJoin::Inside;
-    const bool built_in = inside || join == LaneJoin::Junction;
-    const bool fixed = join == LaneJoin::FixedBlock;
-    if (data->built_in_hub == built_in && data->lanes_merge_inside == inside &&
-        data->fixed_selector == fixed)
-        return;
-    data->built_in_hub = built_in;
-    data->lanes_merge_inside = inside;
-    data->fixed_selector = fixed;
+    data->fixed_selector = port_block;
     layered_mark_dirty(obj);
 }
 
 // NAMESPACE_OK: one of the canvas C-style setters
 void ui_filament_path_canvas_set_selector_rail(lv_obj_t* obj, const char* unit_id,
-                                               const helix::ui::tray::RailFaceArt* art) {
+                                               const helix::ui::tray::RailFaceArt* art,
+                                               bool has_carriage) {
     auto* data = get_data(obj);
 #if defined(HELIX_PLATFORM_ESP32)
     // The firmware image carries no unit art.
@@ -533,10 +657,12 @@ void ui_filament_path_canvas_set_selector_rail(lv_obj_t* obj, const char* unit_i
 #endif
     if (!art)
         unit_id = nullptr;
-    if (!data || (data->rail_art == art && data->rail_unit == unit_id))
+    if (!data || (data->rail_art == art && data->rail_unit == unit_id &&
+                  data->rail_carriage == has_carriage))
         return;
     data->rail_art = art;
     data->rail_unit = unit_id;
+    data->rail_carriage = has_carriage;
     data->rail_art_failed = false;
     layered_mark_dirty(obj);
 }
@@ -600,36 +726,31 @@ void ui_filament_path_canvas_set_slot_width(lv_obj_t* obj, int32_t width) {
     layered_mark_dirty(obj);
 }
 
+// NAMESPACE_OK: the widget's C getter API, beside its siblings
+lv_obj_t* ui_filament_path_canvas_get_slot_grid(lv_obj_t* obj) {
+    auto* data = get_data(obj);
+    return data ? data->slot_grid : nullptr;
+}
+
 void ui_filament_path_canvas_set_slot_grid(lv_obj_t* obj, lv_obj_t* slot_grid) {
     auto* data = get_data(obj);
     if (!data)
         return;
 
-    // Pre-cache spool_container pointers to avoid per-frame lv_obj_find_by_name
-    lv_obj_t* containers[FilamentPathData::kMaxSlots] = {};
-    int child_count = 0;
+    const void* slots[FilamentPathData::kMaxSlots] = {};
     if (slot_grid) {
-        child_count = LV_MIN((int)lv_obj_get_child_count(slot_grid), FilamentPathData::kMaxSlots);
-        for (int i = 0; i < child_count; i++) {
-            lv_obj_t* slot = lv_obj_get_child(slot_grid, i);
-            if (slot) {
-                containers[i] = lv_obj_find_by_name(slot, "spool_container");
-            }
-        }
+        const int n = LV_MIN((int)lv_obj_get_child_count(slot_grid), FilamentPathData::kMaxSlots);
+        for (int i = 0; i < n; i++)
+            slots[i] = lv_obj_get_child(slot_grid, i);
     }
 
     // The lanes are drawn from these slots' positions, so a different grid, or
     // different slots in it, needs a repaint even when nothing else changed.
-    if (data->slot_grid == slot_grid &&
-        std::memcmp(data->spool_containers, containers, sizeof(containers)) == 0)
+    if (data->slot_grid == slot_grid && std::memcmp(data->slot_ids, slots, sizeof(slots)) == 0)
         return;
 
     data->slot_grid = slot_grid;
-    std::memcpy(data->spool_containers, containers, sizeof(containers));
-    if (slot_grid) {
-        spdlog::debug("[FilamentPath] Cached {} spool_container pointers from slot_grid",
-                      child_count);
-    }
+    std::memcpy(data->slot_ids, slots, sizeof(slots));
     layered_mark_dirty(obj);
 }
 
@@ -644,9 +765,6 @@ void ui_filament_path_canvas_set_active_slot(lv_obj_t* obj, int slot) {
     // LINEAR topology: animate output_x sliding to new slot position
     if (data->topology == 0 && slot >= 0 && old_slot >= 0 && slot < data->slot_count &&
         old_slot < data->slot_count) {
-        lv_area_t coords;
-        lv_obj_get_coords(obj, &coords);
-        int32_t x_off = coords.x1;
         const BaseGeometry g = compute_base_geometry(obj, data);
         int32_t new_x = helix::ui::fpath::linear_exit_x(*data, g, slot);
         int32_t old_x = data->anim.output_x_current;
@@ -656,6 +774,28 @@ void ui_filament_path_canvas_set_active_slot(lv_obj_t* obj, int slot) {
     }
 
     layered_mark_dirty(obj);
+}
+
+// NAMESPACE_OK: the widget's C setter API, beside its siblings
+void ui_filament_path_canvas_set_working_slot(lv_obj_t* obj, int slot) {
+    auto* data = get_data(obj);
+    if (!data || data->working_slot == slot)
+        return;
+    data->working_slot = slot;
+    // A queue of ejects moves on to the next lane without the action changing.
+    if (slot >= 0 && data->anim.operation != AnimDirection::NONE)
+        start_flow_animation(obj, data);
+    layered_mark_dirty(obj);
+}
+
+// NAMESPACE_OK: the widget's C setter API, beside its siblings
+void ui_filament_path_canvas_set_lane_motion(lv_obj_t* obj, int slot, int motion) {
+    auto* data = get_data(obj);
+    if (!data)
+        return;
+    const auto m = static_cast<helix::LaneMotion>(motion);
+    const bool moves = slot >= 0 && m != helix::LaneMotion::None;
+    set_lane_motion(obj, data, moves ? slot : -1, m == helix::LaneMotion::TowardUnit);
 }
 
 void ui_filament_path_canvas_set_filament_segment(lv_obj_t* obj, int segment) {
@@ -673,7 +813,7 @@ void ui_filament_path_canvas_set_filament_segment(lv_obj_t* obj, int segment) {
     const bool entry_reading_stands =
         data->topology == static_cast<int>(helix::PathTopology::PARALLEL) &&
         data->active_slot >= 0 && data->active_slot < FilamentPathData::kMaxSlots &&
-        !data->slot_has_load_sensor[data->active_slot];
+        data->slot_load_sensor[data->active_slot] == helix::ui::LoadSensorPlace::None;
     if (!data->eject_mode && !entry_reading_stands && data->active_slot >= 0 &&
         data->active_slot < FilamentPathData::kMaxSlots &&
         data->slot_has_prep_sensor[data->active_slot] && new_segment > 0 &&
@@ -717,20 +857,38 @@ void ui_filament_path_canvas_set_error_segment(lv_obj_t* obj, int segment) {
         return;
 
     data->error_segment = new_error;
-
-    // Start or stop error pulse animation
-    if (new_error > 0 && old_error == 0) {
-        // Error appeared - start pulsing
-        start_error_pulse(obj, data);
-        spdlog::debug("[FilamentPath] Error at segment {} - starting pulse", new_error);
-    } else if (new_error == 0 && old_error > 0) {
-        // Error cleared - stop pulsing
-        stop_error_pulse(obj, data);
-        spdlog::debug("[FilamentPath] Error cleared - stopping pulse");
-    }
-
+    spdlog::debug("[FilamentPath] Error segment {} -> {}", old_error, new_error);
+    sync_pulse(obj, data);
     layered_mark_dirty(obj);
 }
+
+#if HELIX_HAS_PATH_SENSORS
+namespace helix::ui {
+
+void filament_path_canvas_set_sensor_marks(lv_obj_t* obj, int slot,
+                                           const helix::PathSensorMarks& in) {
+    auto* data = get_data(obj);
+    if (!data)
+        return;
+    const SlotSensorMarks marks{slot, in.disabled, in.conflict, in.homing};
+    if (marks == data->sensor_marks)
+        return;
+    data->sensor_marks = marks;
+    sync_pulse(obj, data);
+    layered_mark_dirty(obj);
+}
+
+void filament_path_canvas_set_sensor_mark_callback(lv_obj_t* obj, filament_path_buffer_cb_t cb,
+                                                   void* user_data) {
+    auto* data = get_data(obj);
+    if (data) {
+        data->sensor_mark_callback = cb;
+        data->sensor_mark_user_data = user_data;
+    }
+}
+
+} // namespace helix::ui
+#endif // HELIX_HAS_PATH_SENSORS
 
 void ui_filament_path_canvas_set_anim_progress(lv_obj_t* obj, int progress) {
     auto* data = get_data(obj);
@@ -771,6 +929,25 @@ void helix::ui::filament_path_canvas_set_toolhead_callback(lv_obj_t* obj,
     if (data) {
         data->toolhead_callback = cb;
         data->toolhead_user_data = user_data;
+    }
+}
+
+// NAMESPACE_OK: the widget's C setter API, beside its siblings
+void ui_filament_path_canvas_set_hub_actions(lv_obj_t* obj, bool has_actions) {
+    auto* data = get_data(obj);
+    if (data && data->hub_has_actions != has_actions) {
+        data->hub_has_actions = has_actions;
+        layered_mark_dirty(obj);
+    }
+}
+
+// NAMESPACE_OK: the widget's C setter API, beside its siblings
+void ui_filament_path_canvas_set_offpage_callback(lv_obj_t* obj, offpage_callback_t cb,
+                                                  void* user_data) {
+    auto* data = get_data(obj);
+    if (data) {
+        data->offpage_callback = cb;
+        data->offpage_user_data = user_data;
     }
 }
 
@@ -816,6 +993,14 @@ void ui_filament_path_canvas_set_manual_motion(lv_obj_t* obj, int motion) {
 int ui_filament_path_canvas_get_manual_motion(lv_obj_t* obj) {
     auto* data = get_data(obj);
     return data ? static_cast<int>(data->anim.manual_motion) : 0;
+}
+
+// NAMESPACE_OK: beside this widget's global C API
+void ui_filament_path_canvas_set_action(lv_obj_t* obj, int action) {
+    auto* data = get_data(obj);
+    if (!data)
+        return;
+    set_operation(obj, data, static_cast<helix::AmsAction>(action));
 }
 
 // NAMESPACE_OK: beside this widget's global C API
@@ -873,15 +1058,44 @@ void ui_filament_path_canvas_set_slot_prep_sensor(lv_obj_t* obj, int slot, bool 
     }
 }
 
-void ui_filament_path_canvas_set_slot_load_sensor(lv_obj_t* obj, int slot, bool has_sensor) {
+// NAMESPACE_OK: the widget's C setter API, beside its siblings
+void ui_filament_path_canvas_set_lane_entry_rise(lv_obj_t* obj, int slot, int32_t rise) {
     auto* data = get_data(obj);
     if (!data || slot < 0 || slot >= FilamentPathData::kMaxSlots)
         return;
-    if (data->slot_has_load_sensor[slot] != has_sensor) {
-        data->slot_has_load_sensor[slot] = has_sensor;
-        spdlog::trace("[FilamentPath] Slot {} load sensor: {}", slot, has_sensor);
+    rise = std::max<int32_t>(0, rise);
+    if (data->lane_entry_rise[slot] != rise) {
+        data->lane_entry_rise[slot] = rise;
+        // A lane rising past the canvas's overhang widens it (layered_overhang()).
+        lv_obj_refresh_ext_draw_size(obj);
+        if (lv_obj_t* parent = lv_obj_get_parent(obj))
+            lv_obj_refresh_ext_draw_size(parent);
         layered_mark_dirty(obj);
     }
+}
+
+// NAMESPACE_OK: the widget's C setter API, beside its siblings
+void ui_filament_path_canvas_set_lane_band_drop(lv_obj_t* obj, int slot, int32_t drop) {
+    auto* data = get_data(obj);
+    if (!data || slot < 0 || slot >= FilamentPathData::kMaxSlots)
+        return;
+    drop = std::max<int32_t>(0, drop);
+    if (data->lane_band_drop[slot] != drop) {
+        data->lane_band_drop[slot] = drop;
+        layered_mark_dirty(obj);
+    }
+}
+
+// NAMESPACE_OK: the widget's C setter API, beside its siblings
+void ui_filament_path_canvas_set_slot_load_sensor(lv_obj_t* obj, int slot,
+                                                  helix::ui::LoadSensorPlace place) {
+    auto* data = get_data(obj);
+    if (!data || slot < 0 || slot >= FilamentPathData::kMaxSlots ||
+        data->slot_load_sensor[slot] == place)
+        return;
+    data->slot_load_sensor[slot] = place;
+    spdlog::trace("[FilamentPath] Slot {} load sensor: {}", slot, static_cast<int>(place));
+    layered_mark_dirty(obj);
 }
 
 // NAMESPACE_OK: the widget's C setter API, beside its siblings
@@ -939,11 +1153,23 @@ void ui_filament_path_canvas_get_slot_upstream(lv_obj_t* obj, int slot, char* ou
 // ui_filament_path_canvas_* entry points around it are deliberately global.
 namespace helix::ui::fpath {
 
+int lane_badges(const FilamentPathData& data, lv_obj_t* out[FilamentPathData::kMaxSlots]) {
+    int n = 0;
+    if (!data.slot_grid)
+        return 0;
+    const int slots =
+        LV_MIN((int)lv_obj_get_child_count(data.slot_grid), FilamentPathData::kMaxSlots);
+    for (int i = 0; i < slots; i++) {
+        if (lv_obj_t* badge = ui_ams_slot_get_status_badge(lv_obj_get_child(data.slot_grid, i)))
+            out[n++] = badge;
+    }
+    return n;
+}
+
 void format_tool_badge_label(const FilamentPathData* data, int lane, int fallback_tool, char* out,
                              size_t out_size) {
-    if (data && data->use_extruder_identity && lane >= 0 && lane < FilamentPathData::kMaxSlots &&
-        data->extruder_tool[lane] >= 0) {
-        snprintf(out, out_size, "E%d", helix::ui::lane_number(data->extruder_tool[lane]));
+    if (data && lane >= 0 && lane < FilamentPathData::kMaxSlots && data->head_badge[lane][0]) {
+        snprintf(out, out_size, "%s", data->head_badge[lane]);
         return;
     }
     snprintf(out, out_size, "%s", helix::ui::tool_label(fallback_tool).c_str());
@@ -951,31 +1177,62 @@ void format_tool_badge_label(const FilamentPathData* data, int lane, int fallbac
 
 } // namespace helix::ui::fpath
 
-void ui_filament_path_canvas_set_extruder_tools(lv_obj_t* obj, const int* tools, int count) {
+void ui_filament_path_canvas_set_head_extruders(lv_obj_t* obj,
+                                                const std::vector<std::string>& extruders) {
+    auto* data = get_data(obj);
+    if (!data)
+        return;
+    bool changed = false;
+    for (int i = 0; i < FilamentPathData::kMaxSlots; ++i) {
+        const std::string& next =
+            i < static_cast<int>(extruders.size()) ? extruders[static_cast<size_t>(i)] : "";
+        if (data->head_extruder[i] != next) {
+            data->head_extruder[i] = next;
+            changed = true;
+        }
+    }
+    if (changed) {
+        layered_mark_dirty(obj);
+    }
+}
+
+void ui_filament_path_canvas_set_head_badges(lv_obj_t* obj, const char* const* badges, int count) {
     auto* data = get_data(obj);
     if (!data)
         return;
 
-    const int n = LV_MIN(count, FilamentPathData::kMaxSlots);
-    // Identity is all-or-nothing per unit: badging some toolheads by extruder
-    // and the rest by lane alias would be worse than being uniformly legacy.
-    bool complete = (n > 0 && n >= data->slot_count);
-    for (int i = 0; i < n && complete; ++i) {
-        complete = (tools[i] >= 0);
-    }
-
-    bool changed = (data->use_extruder_identity != complete);
+    bool changed = false;
     for (int i = 0; i < FilamentPathData::kMaxSlots; ++i) {
-        const int v = (i < n) ? tools[i] : -1;
-        if (data->extruder_tool[i] != v) {
-            data->extruder_tool[i] = v;
+        char next[FilamentPathData::kHeadBadgeBytes] = {};
+        if (badges && i < count && badges[i])
+            snprintf(next, sizeof(next), "%s", badges[i]);
+        if (strcmp(next, data->head_badge[i]) != 0) {
+            memcpy(data->head_badge[i], next, sizeof(next));
             changed = true;
         }
     }
-    data->use_extruder_identity = complete;
     if (changed) {
         layered_mark_dirty(obj);
     }
+}
+
+void ui_filament_path_canvas_get_head_extruder(lv_obj_t* obj, int slot, char* out,
+                                               size_t out_size) {
+    const auto* data = get_data(obj);
+    if (!out || out_size == 0)
+        return;
+    out[0] = '\0';
+    if (data && slot >= 0 && slot < FilamentPathData::kMaxSlots)
+        snprintf(out, out_size, "%s", data->head_extruder[slot].c_str());
+}
+
+void ui_filament_path_canvas_get_head_badge(lv_obj_t* obj, int slot, char* out, size_t out_size) {
+    const auto* data = get_data(obj);
+    if (!out || out_size == 0)
+        return;
+    out[0] = '\0';
+    if (data && slot >= 0 && slot < FilamentPathData::kMaxSlots)
+        snprintf(out, out_size, "%s", data->head_badge[slot]);
 }
 
 void ui_filament_path_canvas_set_slot_hub_routed(lv_obj_t* obj, int slot, bool is_hub) {
@@ -996,11 +1253,13 @@ void ui_filament_path_canvas_set_eject_mode(lv_obj_t* obj, bool eject) {
 }
 
 // NAMESPACE_OK: the widget's C setter API, beside its siblings
-void ui_filament_path_canvas_set_toolhead_sensor(lv_obj_t* obj, bool has_sensor) {
+void ui_filament_path_canvas_set_toolhead_sensor(lv_obj_t* obj, bool has_sensor, bool triggered) {
     auto* data = get_data(obj);
-    if (!data || data->has_toolhead_sensor == has_sensor)
+    if (!data ||
+        (data->has_toolhead_sensor == has_sensor && data->toolhead_sensor_triggered == triggered))
         return;
     data->has_toolhead_sensor = has_sensor;
+    data->toolhead_sensor_triggered = triggered;
     layered_mark_dirty(obj);
 }
 
@@ -1034,6 +1293,15 @@ void ui_filament_path_canvas_set_show_bypass(lv_obj_t* obj, bool show) {
         spdlog::debug("[FilamentPath] Show bypass: {}", show ? "yes" : "no");
         layered_mark_dirty(obj);
     }
+}
+
+// NAMESPACE_OK: the widget's C setter API, beside its siblings
+void ui_filament_path_canvas_set_bypass_room(lv_obj_t* obj, bool keep) {
+    auto* data = get_data(obj);
+    if (!data || data->bypass_room == keep)
+        return;
+    data->bypass_room = keep;
+    layered_mark_dirty(obj);
 }
 
 void ui_filament_path_canvas_set_bypass_active(lv_obj_t* obj, bool active) {
@@ -1073,6 +1341,12 @@ void ui_filament_path_canvas_set_lane_entry(lv_obj_t* obj, int32_t offset_from_s
         return;
     data->lane_entry_offset = offset_from_slot_grid;
     layered_mark_dirty(obj);
+}
+
+// NAMESPACE_OK: the widget's C setter API, beside its siblings
+void ui_filament_path_canvas_set_bowden_move_ms(lv_obj_t* obj, int ms) {
+    if (auto* data = get_data(obj))
+        data->bowden_move_ms = ms;
 }
 
 // NAMESPACE_OK: the widget's C setter API, beside its siblings
@@ -1202,15 +1476,35 @@ void ui_filament_path_canvas_set_offpage_units(lv_obj_t* obj, int before, bool b
 }
 
 // NAMESPACE_OK: the widget's C setter API, beside its siblings
-void ui_filament_path_canvas_set_fixed_hub(lv_obj_t* obj, int lanes, int32_t lane_pitch) {
+void ui_filament_path_canvas_set_view_scale(lv_obj_t* obj, const helix::ui::PathViewScale& scale) {
     auto* data = get_data(obj);
-    lanes = LV_CLAMP(0, lanes, FilamentPathData::kMaxSlots);
-    lane_pitch = LV_MAX(0, lane_pitch);
-    if (!data || (data->fixed_hub_lanes == lanes && data->fixed_hub_pitch == lane_pitch))
+    if (!data)
         return;
-    data->fixed_hub_lanes = lanes;
-    data->fixed_hub_pitch = lane_pitch;
-    layered_mark_dirty(obj);
+    const ThemeCache before = data->theme;
+    const int32_t hub_h = data->view_hub_h, cap_h = data->view_cap_h;
+    const bool in_hub = data->buffer_in_hub;
+    load_theme_sizes(data);
+    data->view_hub_h = 0;
+    data->view_cap_h = 0;
+    data->view_unit = 0.0f;
+    data->buffer_in_hub = false;
+    if (scale.unit > 0.0f) {
+        ThemeCache& theme = data->theme;
+        theme.tube_gauge = scale.tube_gauge;
+        theme.sensor_radius = scale.sensor_r;
+        theme.extruder_scale = head_scale_within_height(scale.head_scale, kHeadUnits * scale.unit);
+        theme.hub_width = scale.hub_min_w;
+        data->view_hub_h = scale.hub_h;
+        data->view_cap_h = scale.cap_h;
+        data->view_unit = scale.unit;
+        data->buffer_in_hub = scale.buffer_in_hub;
+    }
+    // The same scale again changes nothing, so it paints nothing.
+    const ThemeCache& t = data->theme;
+    if (t.tube_gauge != before.tube_gauge || t.sensor_radius != before.sensor_radius ||
+        t.extruder_scale != before.extruder_scale || t.hub_width != before.hub_width ||
+        data->view_hub_h != hub_h || data->view_cap_h != cap_h || data->buffer_in_hub != in_hub)
+        layered_mark_dirty(obj);
 }
 
 // NAMESPACE_OK: the widget's C setter API, beside its siblings
@@ -1239,17 +1533,69 @@ bool ui_filament_path_canvas_get_toolhead_box(lv_obj_t* obj, lv_area_t* area_out
     if (g.width <= 0 || g.height <= 0)
         return false;
     refresh_theme_colors(data);
-    const int32_t nozzle_y = linear_hub_nozzle_y(*data, g);
-    const LinearHubFrame f =
-        compute_linear_hub_frame(*data, g, toolhead_top_y(nozzle_y, data->theme.extruder_scale));
-    const helix::ui::GlyphBounds b =
-        toolhead_glyph_bounds(f.head_x, f.nozzle_y, data->theme.extruder_scale);
+    const LinearHubFrame f = compute_linear_hub_frame(*data, g);
+    const helix::ui::GlyphBounds b = toolhead_glyph_bounds(f.head_x, f.nozzle_y, f.tool_scale);
     *area_out = {b.left, b.top, b.right, b.bottom};
     return true;
 }
 
+// NAMESPACE_OK: the widget's C setter API, beside its siblings
+void ui_filament_path_canvas_set_art_sensors(lv_obj_t* obj, bool on, bool draws_prep,
+                                             const bool* load_fault, int n) {
+    auto* data = get_data(obj);
+    if (!data)
+        return;
+    bool changed = data->art_sensors != on || data->art_draws_prep != draws_prep;
+    data->art_sensors = on;
+    data->art_draws_prep = draws_prep;
+    for (int i = 0; i < FilamentPathData::kMaxSlots; ++i) {
+        const bool fault = on && load_fault && i < n && load_fault[i];
+        changed |= data->lane_load_fault[i] != fault;
+        data->lane_load_fault[i] = fault;
+    }
+    if (changed)
+        layered_mark_dirty(obj);
+}
+
 // NAMESPACE_OK: the widget's C getter API, beside its siblings
-bool ui_filament_path_canvas_get_hub_box(lv_obj_t* obj, lv_area_t* area_out) {
+int32_t ui_filament_path_canvas_required_height(lv_obj_t* obj) {
+    auto* data = get_data(obj);
+    if (!data)
+        return 0;
+    if (data->topology == static_cast<int>(helix::PathTopology::PARALLEL) ||
+        data->topology == static_cast<int>(helix::PathTopology::MIXED))
+        return per_lane_required_height(*data, compute_base_geometry(obj, data));
+    if (!is_linear_hub(*data) || !data->feeds_toolhead)
+        return 0;
+    // Sizes are read at creation; the colors do not enter into it.
+    return linear_hub_required_height(*data, compute_base_geometry(obj, data));
+}
+
+// NAMESPACE_OK: the widget's C getter API, beside its siblings
+bool ui_filament_path_canvas_get_lane_rows(lv_obj_t* obj, int slot, int32_t* start_out,
+                                           int32_t* band_out) {
+    auto* data = get_data(obj);
+    if (!data || !is_linear_hub(*data))
+        return false;
+    lv_obj_update_layout(obj);
+    const BaseGeometry g = compute_base_geometry(obj, data);
+    if (g.width <= 0 || g.height <= 0)
+        return false;
+    refresh_theme_colors(data);
+    const LinearHubFrame f = compute_linear_hub_frame(*data, g);
+    if (start_out)
+        *start_out = lane_start_y(*data, f, slot);
+    if (band_out)
+        *band_out = lane_band_y(*data, f, slot);
+    return true;
+}
+
+// NAMESPACE_OK: the widget's C getter API, beside its siblings
+namespace helix::ui {
+namespace {
+/// The hub or selector box as drawn, absolute; @p whole draws it as a spool beside the hub
+/// leaves it, clipped by none.
+bool hub_box_of(lv_obj_t* obj, bool whole, lv_area_t* area_out) {
     auto* data = get_data(obj);
     if (!data || !area_out)
         return false;
@@ -1260,35 +1606,85 @@ bool ui_filament_path_canvas_get_hub_box(lv_obj_t* obj, lv_area_t* area_out) {
     if (g.width <= 0 || g.height <= 0)
         return false;
     refresh_theme_colors(data);
-    const int32_t nozzle_y = linear_hub_nozzle_y(*data, g);
-    const LinearHubFrame f =
-        compute_linear_hub_frame(*data, g, toolhead_top_y(nozzle_y, data->theme.extruder_scale));
-    const int32_t w = hub_box_width(*data, g, f);
-    const int32_t y = data->topology == static_cast<int>(helix::PathTopology::LINEAR)
-                          ? f.prep_y + f.sensor_r + f.hub_h / 2
-                          : f.hub_y;
-    *area_out = {f.center_x - w / 2, y - f.hub_h / 2, f.center_x + w / 2, y + f.hub_h / 2};
+    LinearHubFrame f = compute_linear_hub_frame(*data, g);
+    f.bypass_beside_hub = f.bypass_beside_hub || whole;
+    *area_out = hub_box_drawn_area(*data, g, f);
     return true;
 }
+} // namespace
+} // namespace helix::ui
 
-bool ui_filament_path_canvas_get_bypass_merge_pos(lv_obj_t* obj, int32_t* cx_out, int32_t* cy_out) {
-    auto* data = get_data(obj);
-    if (!data || !data->show_bypass || (is_linear_hub(*data) && !data->feeds_toolhead)) {
+// NAMESPACE_OK: the widget's C getter API, beside its siblings
+bool ui_filament_path_canvas_get_hub_box(lv_obj_t* obj, lv_area_t* area_out) {
+    return helix::ui::hub_box_of(obj, /*whole=*/false, area_out);
+}
+
+namespace {
+/// Where the bypass tube meets the trunk, absolute: the spool's x, and the row the path draws the
+/// tube on (the frame's, which keeps it clear of the head; a share of the height where no
+/// linear/hub frame lays the path out). False where the path lays out no bypass: none drawn, or
+/// with @p count_room none whose room it keeps either.
+bool bypass_merge_at(lv_obj_t* obj, bool count_room, int32_t* cx_out, int32_t* cy_out) {
+    const FilamentPathData* data = get_data(obj);
+    const bool laid_out = data && (count_room ? lays_out_bypass(*data) : data->show_bypass);
+    if (!laid_out || (is_linear_hub(*data) && !data->feeds_toolhead))
         return false;
-    }
     lv_obj_update_layout(obj);
     lv_area_t obj_coords;
     lv_obj_get_coords(obj, &obj_coords);
-    int32_t width = lv_area_get_width(&obj_coords);
-    int32_t height = lv_area_get_height(&obj_coords);
-    if (width <= 0 || height <= 0) {
+    const int32_t width = lv_area_get_width(&obj_coords);
+    const int32_t height = lv_area_get_height(&obj_coords);
+    if (width <= 0 || height <= 0)
         return false;
-    }
-    if (cx_out) {
-        *cx_out = obj_coords.x1 + (int32_t)(width * kBypassXRatio);
-    }
+    if (cx_out)
+        *cx_out = bypass_spool_x(*data, obj_coords.x1, width);
     if (cy_out) {
-        *cy_out = obj_coords.y1 + (int32_t)(height * kBypassMergeYRatio);
+        *cy_out =
+            is_linear_hub(*data)
+                ? compute_linear_hub_frame(*data, compute_base_geometry(obj, data)).bypass_merge_y
+                : obj_coords.y1 + (int32_t)(height * kBypassMergeYRatio);
     }
     return true;
+}
+} // namespace
+
+// NAMESPACE_OK: the widget's C getter API, beside its siblings
+bool ui_filament_path_canvas_get_bypass_merge_pos(lv_obj_t* obj, int32_t* cx_out, int32_t* cy_out) {
+    return bypass_merge_at(obj, /*count_room=*/false, cx_out, cy_out);
+}
+
+int32_t helix::ui::filament_path_tube_width(lv_obj_t* obj) {
+    auto* data = get_data(obj);
+    return data ? haloed_tube_width(data->theme.tube_gauge) : 0;
+}
+
+bool helix::ui::filament_path_get_hub_box_unclipped(lv_obj_t* obj, lv_area_t* area_out) {
+    return hub_box_of(obj, /*whole=*/true, area_out);
+}
+
+bool helix::ui::filament_path_get_bypass_home(lv_obj_t* obj, int32_t* cx_out, int32_t* cy_out) {
+    // A bypass whose room the path keeps has its home whether or not it is drawn.
+    if (!bypass_merge_at(obj, /*count_room=*/true, nullptr, cy_out))
+        return false;
+    if (cx_out) {
+        lv_area_t c;
+        lv_obj_get_coords(obj, &c);
+        *cx_out = c.x1 + (int32_t)(lv_area_get_width(&c) * kBypassXRatio);
+    }
+    return true;
+}
+
+void helix::ui::filament_path_set_bypass_spot(lv_obj_t* obj, int32_t cx, int32_t spool_size,
+                                              bool side_entry, int32_t rim_x) {
+    auto* data = get_data(obj);
+    if (!side_entry)
+        rim_x = -1;
+    if (!data || (data->bypass_spool_cx == cx && data->bypass_spool_size == spool_size &&
+                  data->bypass_side_entry == side_entry && data->bypass_rim_x == rim_x))
+        return;
+    data->bypass_spool_cx = cx;
+    data->bypass_spool_size = spool_size;
+    data->bypass_side_entry = side_entry;
+    data->bypass_rim_x = rim_x;
+    layered_mark_dirty(obj);
 }

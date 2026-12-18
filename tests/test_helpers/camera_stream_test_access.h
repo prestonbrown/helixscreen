@@ -14,6 +14,7 @@
 #include <memory>
 #include <string>
 #include <thread>
+#include <utility>
 
 namespace helix {
 
@@ -121,6 +122,16 @@ class CameraStreamTestAccess {
     /// over a joinable one is std::terminate, so start() must reap it.
     static bool worker_joinable(const CameraStream& s) {
         return s.stream_thread_.joinable();
+    }
+
+    /// The size frames decode to; 0 x 0 decodes at camera resolution.
+    static std::pair<int, int> target_size(const CameraStream& s) {
+        return CameraStream::unpack_size(s.target_size_.load());
+    }
+
+    /// Make the next @p n frame-buffer allocations fail, as on a device out of memory.
+    static void fail_next_allocations(int n) {
+        CameraStream::failing_allocations_.store(n);
     }
 
     /// Shorten how long stop() waits for the worker before detaching it.

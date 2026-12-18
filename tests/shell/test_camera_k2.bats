@@ -57,6 +57,10 @@ setup() {
     . "$WORKTREE_ROOT/scripts/lib/installer/competing_uis.sh"  # record_disabled_service
     . "$WORKTREE_ROOT/scripts/lib/installer/camera.sh"
 
+    # The Moonraker config the module reads is the test's own, never the host's.
+    running_moonraker_conf() { printf '%s' "${TEST_MOONRAKER_CONF:-$BATS_TEST_TMPDIR/no-moonraker.conf}"; }
+    running_moonraker_root() { :; }
+
     # Stub killall (not present / would hit host processes).
     killall() { :; }
     export -f killall
@@ -135,9 +139,7 @@ teardown() {
     [ -n "${FAKE_MR_PID:-}" ] && kill "$FAKE_MR_PID" 2>/dev/null || true
 }
 
-# ---------------------------------------------------------------------------
 # Platform gating
-# ---------------------------------------------------------------------------
 
 @test "install_camera_k2: no-op on non-k2 platform" {
     run install_camera_k2 "pi"
@@ -151,9 +153,7 @@ teardown() {
     [ "$status" -eq 0 ]
 }
 
-# ---------------------------------------------------------------------------
 # Detect-first no-stomp guard
-# ---------------------------------------------------------------------------
 
 @test "install: bails out without stomping when a usable MJPEG webcam exists" {
     start_fake_moonraker '[{"name":"Cam","service":"mjpegstreamer","stream_url":"http://x/stream"}]'
@@ -168,9 +168,7 @@ teardown() {
     [ ! -f "$CAMERA_MARKER" ]
 }
 
-# ---------------------------------------------------------------------------
 # Missing binary
-# ---------------------------------------------------------------------------
 
 @test "install: warns and returns when ustreamer binary missing" {
     rm -f "$INSTALL_DIR/bin/ustreamer"
@@ -179,11 +177,9 @@ teardown() {
     [ ! -f "$DISABLED_SERVICES_FILE" ]
 }
 
-# ---------------------------------------------------------------------------
 # State recording: disable stock WebRTC + record sysv-chmod (direct unit test of
 # the recording contract via record_disabled_service, the framework primitive
 # install_camera_k2 calls)
-# ---------------------------------------------------------------------------
 
 @test "install records sysv-chmod disables for both webrtc init scripts" {
     # Drive the device-freeing step directly against fake init scripts, matching
@@ -229,9 +225,7 @@ teardown() {
     [ -x "$w2" ]
 }
 
-# ---------------------------------------------------------------------------
 # Webcam backup recording
-# ---------------------------------------------------------------------------
 
 @test "_record_webcam_backup writes backup + marker once and never overwrites" {
     _record_webcam_backup '[{"name":"Default","service":"iframe"}]'
@@ -245,9 +239,7 @@ teardown() {
     ! grep -q '"Changed"' "$WEBCAM_BACKUP"
 }
 
-# ---------------------------------------------------------------------------
 # LAN IP detection
-# ---------------------------------------------------------------------------
 
 @test "detect_lan_ip: parses src field from 'ip route get'" {
     mock_command_script "ip" 'case "$*" in
@@ -287,12 +279,10 @@ teardown() {
     [ -z "$output" ]
 }
 
-# ---------------------------------------------------------------------------
 # Full install against a fake Moonraker (no real /etc/init.d): exercises the
 # webcam migration + backup + marker. The /etc/init.d/ustreamer steps will
 # no-op (no rc.common), which is fine — we assert the moonraker-facing reversal
 # state, which is the load-bearing part.
-# ---------------------------------------------------------------------------
 
 @test "install: full path installs init, disables webrtc, migrates webcams" {
     skip_if_no_python
@@ -344,6 +334,9 @@ teardown() {
     skip_if_no_python
     start_fake_moonraker '[{"name":"Default","service":"iframe","stream_url":"http://k2/webrtc"}]'
     printf '#!/bin/sh\n' > "$INSTALL_DIR/bin/ustreamer"; chmod +x "$INSTALL_DIR/bin/ustreamer"
+    # The webcam is registered only once a stream URL is known; the proxy
+    # answering supplies one without asking the host for its LAN address.
+    _k2_webcam_proxy_serves() { return 0; }
 
     run install_camera_k2 "k2"
     [ "$status" -eq 0 ]
@@ -422,9 +415,7 @@ teardown() {
     diff "$BATS_TEST_TMPDIR/backup1" "$WEBCAM_BACKUP"
 }
 
-# ---------------------------------------------------------------------------
 # Uninstall teardown
-# ---------------------------------------------------------------------------
 
 @test "uninstall: removes ustreamer binary and restores webcams from backup" {
     skip_if_no_python
@@ -461,9 +452,7 @@ teardown() {
     [ ! -s "$MR_REQUESTS" ] || ! grep -q 'webcams/item' "$MR_REQUESTS"
 }
 
-# ---------------------------------------------------------------------------
 # K2-Camera-main community mod: detection + reversible conflict resolution
-# ---------------------------------------------------------------------------
 
 @test "_detect_k2_camera_mod: true when the mod source dir exists" {
     export HELIX_K2CAM_DIR="$BATS_TEST_TMPDIR/K2-Camera-main"
@@ -617,9 +606,7 @@ EOF
     grep -qF "$conf" "$(_k2cam_marker_file)"
 }
 
-# ---------------------------------------------------------------------------
 # Upgrade migration: ownership-aware no-stomp + init-script convergence
-# ---------------------------------------------------------------------------
 
 @test "_moonraker_has_our_webcam: true when our 'HelixScreen Camera' entry exists" {
     skip_if_no_python
@@ -769,7 +756,6 @@ EOF
     ! grep -q "$HELIX_INITD_DIR/ustreamer" "$cp_log"
 }
 
-# ---------------------------------------------------------------------------
 # nginx /webcam/ access-log suppression
 #
 # We register the camera through the K2's stock nginx /webcam/ proxy (for DHCP
@@ -779,7 +765,6 @@ EOF
 # lives on that same tmpfs -- so uploads then die mid-stream with ENOSPC, which
 # the client sees as "connection reset by peer". We suppress logging for exactly
 # the traffic we caused, reversibly.
-# ---------------------------------------------------------------------------
 
 # A stock-shaped K2 nginx.conf with the /webcam/ proxy block. Sets and exports
 # HELIX_NGINX_CONF in the CALLER's shell -- do NOT call this via command
@@ -1036,9 +1021,7 @@ EOF
     [ "$(cat "$conf")" = "$before" ]
 }
 
-# ---------------------------------------------------------------------------
 # Oversized access-log truncation (unwedge an already-affected box)
-# ---------------------------------------------------------------------------
 
 @test "truncate: empties an oversized access log" {
     local log="$BATS_TEST_TMPDIR/fluidd-access.log"
@@ -1070,9 +1053,7 @@ EOF
     [ "$status" -eq 0 ]
 }
 
-# ---------------------------------------------------------------------------
 # Integration: install / uninstall wire the suppression in
-# ---------------------------------------------------------------------------
 
 @test "install_camera_k2: suppresses the webcam access log" {
     make_fake_nginx_conf; local conf="$HELIX_NGINX_CONF"
@@ -1104,15 +1085,241 @@ EOF
     [ "$(cat "$conf")" = "$before" ]
 }
 
-# ---------------------------------------------------------------------------
+# Timelapse snapshot pin
+
+# A moonraker.conf including helixscreen.conf, where the timelapse wizard puts
+# [timelapse]. @1 is the body of helixscreen.conf.
+stage_timelapse_conf() {
+    local dir="$BATS_TEST_TMPDIR/mrconf"
+    mkdir -p "$dir"
+    printf '[server]\nhost: 0.0.0.0\n\n[include helixscreen.conf]\n' > "$dir/moonraker.conf"
+    printf '%b' "$1" > "$dir/helixscreen.conf"
+    export TEST_MOONRAKER_CONF="$dir/moonraker.conf"
+    TIMELAPSE_CONF="$dir/helixscreen.conf"
+    restart_moonraker() { echo restart >> "$BATS_TEST_TMPDIR/restarts"; }
+}
+
+restarts() { cat "$BATS_TEST_TMPDIR/restarts" 2>/dev/null | wc -l | tr -d ' '; }
+
+@test "timelapse pin: an included [timelapse] gets the on-printer snapshot URL" {
+    stage_timelapse_conf '# Timelapse - added by HelixScreen\n[timelapse]\n\n[update_manager timelapse]\ntype: git_repo\n'
+
+    _pin_timelapse_snapshot_url "$K2_PROXY_SNAPSHOT_URL"
+
+    run awk '/^\[timelapse\]/ { s = 1; next } /^\[/ { s = 0 } s && /^snapshoturl/' "$TIMELAPSE_CONF"
+    [ "$output" = "snapshoturl: http://127.0.0.1:4408/webcam/?action=snapshot" ]
+    [ "$(restarts)" = 1 ]
+}
+
+@test "timelapse pin: a snapshoturl the user set stays, and Moonraker is not restarted" {
+    stage_timelapse_conf '[timelapse]\nsnapshoturl: http://localhost:8080/?action=snapshot\n'
+    local before; before="$(cat "$TIMELAPSE_CONF")"
+
+    _pin_timelapse_snapshot_url "$K2_PROXY_SNAPSHOT_URL"
+
+    [ "$(cat "$TIMELAPSE_CONF")" = "$before" ]
+    [ "$(restarts)" = 0 ]
+}
+
+@test "timelapse pin: a snapshoturl in another section does not count as the user's" {
+    stage_timelapse_conf '[webcam cam]\nsnapshoturl: http://x/\n\n[timelapse]\n'
+
+    _pin_timelapse_snapshot_url "$K2_PROXY_SNAPSHOT_URL"
+
+    grep -qx "snapshoturl: $K2_PROXY_SNAPSHOT_URL" "$TIMELAPSE_CONF"
+}
+
+@test "timelapse pin: a snapshoturl in an earlier file stops a pin in a later one" {
+    stage_timelapse_conf '[timelapse]\n'
+    printf '[timelapse]\nsnapshoturl: http://localhost:8080/?action=snapshot\n\n[include helixscreen.conf]\n' > "$TEST_MOONRAKER_CONF"
+    local before; before="$(cat "$TIMELAPSE_CONF")"
+
+    _pin_timelapse_snapshot_url "$K2_PROXY_SNAPSHOT_URL"
+
+    [ "$(cat "$TIMELAPSE_CONF")" = "$before" ]
+    [ "$(restarts)" = 0 ]
+}
+
+@test "timelapse pin: the user's snapshoturl counts in any case" {
+    stage_timelapse_conf '[timelapse]\nSnapshotURL: http://localhost:8080/?action=snapshot\n'
+    local before; before="$(cat "$TIMELAPSE_CONF")"
+
+    _pin_timelapse_snapshot_url "$K2_PROXY_SNAPSHOT_URL"
+
+    [ "$(cat "$TIMELAPSE_CONF")" = "$before" ]
+}
+
+@test "timelapse pin: a camera the user chose is left to the plugin" {
+    stage_timelapse_conf '[timelapse]\ncamera: Nozzle Cam\n'
+    local before; before="$(cat "$TIMELAPSE_CONF")"
+
+    _pin_timelapse_snapshot_url "$K2_PROXY_SNAPSHOT_URL"
+
+    [ "$(cat "$TIMELAPSE_CONF")" = "$before" ]
+}
+
+@test "timelapse pin: [timelapse] in two files is pinned in one" {
+    stage_timelapse_conf '[timelapse]\n'
+    printf '[timelapse]\noutput_path: ~/timelapse/\n\n[include helixscreen.conf]\n' > "$TEST_MOONRAKER_CONF"
+
+    _pin_timelapse_snapshot_url "$K2_PROXY_SNAPSHOT_URL"
+
+    [ "$(cat "$TEST_MOONRAKER_CONF" "$TIMELAPSE_CONF" | grep -c '^snapshoturl')" = 1 ]
+    [ "$(restarts)" = 1 ]
+}
+
+@test "timelapse pin: a URL a config value cannot carry whole is refused" {
+    stage_timelapse_conf '[timelapse]\n'
+    local before url; before="$(cat "$TIMELAPSE_CONF")"
+
+    for url in 'http://127.0.0.1:4408/snap #x' 'http://127.0.0.1:4408/snap;x' 'http://127.0.0.1:4408/snap#x'; do
+        _pin_timelapse_snapshot_url "$url"
+    done
+
+    [ "$(cat "$TIMELAPSE_CONF")" = "$before" ]
+    [ "$(restarts)" = 0 ]
+}
+
+@test "timelapse pin: a firmware mod's file is never written, the user's file is" {
+    stage_timelapse_conf '[timelapse]\n'
+    local mod="$BATS_TEST_TMPDIR/mod"
+    mkdir -p "$mod"
+    printf '[timelapse]\noutput_path: ~/timelapse/\n\n[include %s]\n' "$TIMELAPSE_CONF" > "$mod/moonraker.conf"
+    export TEST_MOONRAKER_CONF="$mod/moonraker.conf"
+    HOST_MOD_ROOT="$mod"
+    local mod_before; mod_before="$(cat "$mod/moonraker.conf")"
+
+    _pin_timelapse_snapshot_url "$K2_PROXY_SNAPSHOT_URL"
+
+    [ "$(cat "$mod/moonraker.conf")" = "$mod_before" ]
+    grep -qx "snapshoturl: $K2_PROXY_SNAPSHOT_URL" "$TIMELAPSE_CONF"
+}
+
+@test "timelapse pin: [timelapse] only in a firmware mod's file is left alone" {
+    stage_timelapse_conf '[server]\n'
+    local mod="$BATS_TEST_TMPDIR/mod"
+    mkdir -p "$mod"
+    printf '[timelapse]\n' > "$mod/moonraker.conf"
+    export TEST_MOONRAKER_CONF="$mod/moonraker.conf"
+    HOST_MOD_ROOT="$mod"
+
+    run _pin_timelapse_snapshot_url "$K2_PROXY_SNAPSHOT_URL"
+
+    [ "$(cat "$mod/moonraker.conf")" = "[timelapse]" ]
+    [ "$(restarts)" = 0 ]
+    [[ "$output" == *"firmware mod owns"* ]]
+}
+
+@test "timelapse pin: no [timelapse] section adds nothing" {
+    stage_timelapse_conf '[update_manager helixscreen]\ntype: web\n'
+    local before; before="$(cat "$TIMELAPSE_CONF")"
+
+    _pin_timelapse_snapshot_url "$K2_PROXY_SNAPSHOT_URL"
+
+    [ "$(cat "$TIMELAPSE_CONF")" = "$before" ]
+    [ "$(restarts)" = 0 ]
+}
+
+@test "timelapse pin: a second run adds no second line" {
+    stage_timelapse_conf '[timelapse]\n'
+
+    _pin_timelapse_snapshot_url "$K2_PROXY_SNAPSHOT_URL"
+    _pin_timelapse_snapshot_url "$K2_PROXY_SNAPSHOT_URL"
+
+    [ "$(grep -c '^snapshoturl' "$TIMELAPSE_CONF")" = 1 ]
+    [ "$(restarts)" = 1 ]
+}
+
+@test "timelapse unpin: leaves the file as it was before the pin" {
+    stage_timelapse_conf '# Timelapse - added by HelixScreen\n[timelapse]\n\n[update_manager timelapse]\ntype: git_repo\n'
+    local before; before="$(cat "$TIMELAPSE_CONF")"
+    _pin_timelapse_snapshot_url "$K2_PROXY_SNAPSHOT_URL"
+    [ "$(cat "$TIMELAPSE_CONF")" != "$before" ]
+
+    _unpin_timelapse_snapshot_url
+
+    [ "$(cat "$TIMELAPSE_CONF")" = "$before" ]
+    [ "$(restarts)" = 2 ]
+}
+
+@test "uninstall: takes the timelapse pin back out" {
+    stage_timelapse_conf '[timelapse]\n'
+    local before; before="$(cat "$TIMELAPSE_CONF")"
+    _pin_timelapse_snapshot_url "$K2_PROXY_SNAPSHOT_URL"
+
+    run uninstall_camera_k2 "k2"
+    [ "$status" -eq 0 ]
+
+    [ "$(cat "$TIMELAPSE_CONF")" = "$before" ]
+}
+
+@test "uninstall: takes out a pin the setup wizard wrote" {
+    # helixscreen.conf as the wizard writes it with a pin (add_timelapse_sections).
+    stage_timelapse_conf '# Timelapse - added by HelixScreen\n[timelapse]\n# helixscreen: on-printer snapshot for timelapse\nsnapshoturl: http://127.0.0.1:4408/webcam/?action=snapshot\n\n[update_manager timelapse]\ntype: git_repo\n'
+
+    run uninstall_camera_k2 "k2"
+    [ "$status" -eq 0 ]
+
+    refute grep -q 'snapshoturl' "$TIMELAPSE_CONF"
+    grep -qx '\[timelapse\]' "$TIMELAPSE_CONF"
+}
+
+@test "install: the relative webcam URL pins timelapse to the proxy on the printer" {
+    skip_if_no_python
+    start_fake_moonraker '[{"name":"Default","service":"iframe","stream_url":"http://k2/webrtc"}]'
+    printf '#!/bin/sh\n' > "$INSTALL_DIR/bin/ustreamer"; chmod +x "$INSTALL_DIR/bin/ustreamer"
+    _k2_webcam_proxy_serves() { return 0; }
+    stage_timelapse_conf '[timelapse]\n'
+
+    run install_camera_k2 "k2"
+    [ "$status" -eq 0 ]
+
+    grep -qx "snapshoturl: $K2_PROXY_SNAPSHOT_URL" "$TIMELAPSE_CONF"
+}
+
+@test "install: a proxy that stopped serving takes an earlier pin back out" {
+    skip_if_no_python
+    start_fake_moonraker '[{"name":"Default","service":"iframe","stream_url":"http://k2/webrtc"}]'
+    printf '#!/bin/sh\n' > "$INSTALL_DIR/bin/ustreamer"; chmod +x "$INSTALL_DIR/bin/ustreamer"
+    mock_command_script "ip" 'case "$*" in
+        "route get 1.1.1.1") echo "1.1.1.1 dev eth0 src 192.168.1.74";;
+        *) exit 0;;
+    esac'
+    stage_timelapse_conf '[timelapse]\n'
+    local before; before="$(cat "$TIMELAPSE_CONF")"
+    _pin_timelapse_snapshot_url "$K2_PROXY_SNAPSHOT_URL"
+    _k2_webcam_proxy_serves() { return 1; }
+
+    run install_camera_k2 "k2"
+    [ "$status" -eq 0 ]
+
+    [ "$(cat "$TIMELAPSE_CONF")" = "$before" ]
+}
+
+@test "install: an absolute webcam URL leaves timelapse alone" {
+    skip_if_no_python
+    start_fake_moonraker '[{"name":"Default","service":"iframe","stream_url":"http://k2/webrtc"}]'
+    printf '#!/bin/sh\n' > "$INSTALL_DIR/bin/ustreamer"; chmod +x "$INSTALL_DIR/bin/ustreamer"
+    _k2_webcam_proxy_serves() { return 1; }
+    mock_command_script "ip" 'case "$*" in
+        "route get 1.1.1.1") echo "1.1.1.1 dev eth0 src 192.168.1.74";;
+        *) exit 0;;
+    esac'
+    stage_timelapse_conf '[timelapse]\n'
+
+    run install_camera_k2 "k2"
+    [ "$status" -eq 0 ]
+
+    refute grep -q '^snapshoturl' "$TIMELAPSE_CONF"
+}
+
 # Helpers
-# ---------------------------------------------------------------------------
 
 skip_if_no_python() {
     command -v python3 >/dev/null 2>&1 || skip "python3 not available"
 }
 
-# --- ustreamer launch wrapper ------------------------------------------------
+# ustreamer launch wrapper
 
 # Sources the init script with procd stubbed, captures the wrapper command, and
 # runs it with stub killall/ustreamer. Echoes the wrapper's exit status.

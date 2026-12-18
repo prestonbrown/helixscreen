@@ -209,6 +209,10 @@ class WpaFakeSupplicant {
             // Well-formed empty table: header row only.
             return "network id / ssid / bssid / flags\n";
         }
+        if (cmd.rfind("GET_NETWORK ", 0) == 0) {
+            // A field the network does not set, as the supplicant answers it.
+            return "FAIL\n";
+        }
         if (cmd == "ADD_NETWORK") {
             // The supplicant allocates the next network id; 0 is the first.
             return "0\n";

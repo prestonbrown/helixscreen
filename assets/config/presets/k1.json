@@ -40,17 +40,6 @@
         }
       ]
     },
-    "hardware": {
-      "expected": [
-        "heater_bed",
-        "extruder",
-        "temperature_fan chamber_fan",
-        "heater_fan hotend_fan",
-        "output_pin LED",
-        "output_pin fan0",
-        "filament_switch_sensor filament_sensor"
-      ]
-    },
     "capability_overrides": {
       "speaker": "disable"
     },

@@ -23,6 +23,7 @@
 #include "moonraker_client_mock.h"
 #include "printer_detector.h"
 #include "printer_discovery.h"
+#include "test_helpers/mock_client_subclass.h"
 
 #include <algorithm>
 #include <cctype>
@@ -46,7 +47,7 @@ namespace {
  * handler registry, the same technique as TestDiscoveryClient in
  * test_discovery_klippy_gate.cpp.
  */
-class IdentityDiscoveryClient : public MoonrakerClientMock {
+class IdentityDiscoveryClient : public helix::testing::MockClientSubclass {
   public:
     IdentityDiscoveryClient(std::string hostname, std::string machine_name)
         : hostname_(std::move(hostname)), machine_name_(std::move(machine_name)) {}
@@ -82,6 +83,11 @@ class IdentityDiscoveryClient : public MoonrakerClientMock {
                                                  std::move(error_cb), timeout_ms, silent, intent);
     }
 
+    /// The distribution codename the next machine.system_info reply carries.
+    void set_os_codename(std::string codename) {
+        os_codename_ = std::move(codename);
+    }
+
     /// What the next printer.info reply names as its firmware and version.
     void set_firmware(std::string app, json software_version) {
         app_ = std::move(app);
@@ -106,6 +112,9 @@ class IdentityDiscoveryClient : public MoonrakerClientMock {
             if (!machine_name_.empty()) {
                 system_info["machine_name"] = machine_name_;
             }
+            if (!os_codename_.empty()) {
+                system_info["distribution"]["codename"] = os_codename_;
+            }
             return json{{"jsonrpc", "2.0"}, {"result", {{"system_info", system_info}}}};
         }
         return std::nullopt;
@@ -113,8 +122,56 @@ class IdentityDiscoveryClient : public MoonrakerClientMock {
 
     std::string hostname_;
     std::string machine_name_;
+    std::string os_codename_;
     std::string app_ = "Klipper";
     json software_version_ = "v0.12.0-qidi";
+};
+
+/**
+ * @brief Mock transport whose machine.system_info reply arrives only when the
+ *        test releases it, carrying a Z-Mod codename
+ *
+ * Every other method answers at once from the mock persona, so without an
+ * ordering guarantee the pass would complete before the reply is released.
+ */
+class LateSystemInfoClient : public helix::testing::MockClientSubclass {
+  public:
+    explicit LateSystemInfoClient(PrinterType type) : MockClientSubclass(type) {}
+
+    using MoonrakerClientMock::send_jsonrpc;
+
+    void discover_printer_real(std::function<void()> on_complete) {
+        MoonrakerClient::discover_printer(std::move(on_complete), [](const std::string&) {});
+    }
+
+    helix::RequestId send_jsonrpc(
+        const std::string& method, const json& params,
+        helix::SharedCallback<void(const json&)> success_cb,
+        helix::SharedCallback<void(const MoonrakerError&)> error_cb, uint32_t timeout_ms = 0,
+        bool silent = false,
+        std::optional<helix::rpc_error_policy::CallerIntent> intent = std::nullopt) override {
+        if (method == "machine.system_info") {
+            held_ = std::move(success_cb);
+            return 0;
+        }
+        return MoonrakerClientMock::send_jsonrpc(method, params, std::move(success_cb),
+                                                 std::move(error_cb), timeout_ms, silent, intent);
+    }
+
+    bool holding() const {
+        return static_cast<bool>(held_);
+    }
+
+    void release_system_info(const std::string& codename) {
+        auto cb = std::move(held_);
+        held_ = nullptr;
+        json system_info = {{"cpu_info", {{"cpu_count", 2}, {"processor", "mips"}}},
+                            {"distribution", {{"name", "zmod 1.7.5"}, {"codename", codename}}}};
+        cb(json{{"jsonrpc", "2.0"}, {"result", {{"system_info", system_info}}}});
+    }
+
+  private:
+    helix::SharedCallback<void(const json&)> held_;
 };
 
 /// The identity string detection is scored against, lowercased for comparison.
@@ -131,7 +188,7 @@ TEST_CASE("Discovery carries the machine.system_info model string into identific
           "[discovery][detector][qidi][q2]") {
     LVGLTestFixture fixture;
 
-    IdentityDiscoveryClient client("linaro-alip", "QIDI@Q2");
+    helix::testing::ShutdownFirst<IdentityDiscoveryClient> client("linaro-alip", "QIDI@Q2");
     client.set_klippy_state(MoonrakerClientMock::KlippyState::READY);
     client.discover_printer_real();
 
@@ -150,18 +207,61 @@ TEST_CASE("Discovery keeps the printer.info hostname when no model string is rep
     // them: the hostname stays exactly what printer.info said.
     LVGLTestFixture fixture;
 
-    IdentityDiscoveryClient client("voron-trident-300", /*machine_name=*/"");
+    helix::testing::ShutdownFirst<IdentityDiscoveryClient> client("voron-trident-300",
+                                                                  /*machine_name=*/"");
     client.set_klippy_state(MoonrakerClientMock::KlippyState::READY);
     client.discover_printer_real();
 
     CHECK(client.hardware().hostname() == "voron-trident-300");
 }
 
+TEST_CASE("Discovery carries the distribution codename into detection's hardware",
+          "[discovery][detector][creator5][1881]") {
+    // Z-Mod writes the stock firmware's model there, the one signal that
+    // separates a Creator 5 from a Creator 5 Pro (#1881).
+    LVGLTestFixture fixture;
+
+    helix::testing::ShutdownFirst<IdentityDiscoveryClient> client("flashforge",
+                                                                  /*machine_name=*/"");
+    client.set_os_codename("Creator5 2.0.0");
+    client.set_klippy_state(MoonrakerClientMock::KlippyState::READY);
+    client.discover_printer_real();
+
+    CHECK(client.hardware().os_codename() == "Creator5 2.0.0");
+}
+
+TEST_CASE("Discovery waits for a late machine.system_info before it completes",
+          "[discovery][detector][creator5][1881]") {
+    // Detection runs on the pass's completed snapshot. A codename that lands
+    // after completion names nothing, and a rooted non-Pro is called a Pro.
+    LVGLTestFixture fixture;
+
+    helix::testing::ShutdownFirst<LateSystemInfoClient> client(
+        helix::mock::PrinterType::FLASHFORGE_CREATOR5_ZMOD);
+    client.set_klippy_state(MoonrakerClientMock::KlippyState::READY);
+
+    bool completed = false;
+    std::string detected_at_completion;
+    client.discover_printer_real([&]() {
+        completed = true;
+        detected_at_completion = PrinterDetector::auto_detect(client.hardware()).type_name;
+    });
+
+    REQUIRE(client.holding());
+    CHECK_FALSE(completed);
+
+    client.release_system_info("Creator5 2.0.0");
+
+    REQUIRE(completed);
+    CHECK(detected_at_completion == "FlashForge Creator 5");
+}
+
 TEST_CASE("Discovery reads the firmware and its version from printer.info",
           "[discovery][printer_discovery][versions]") {
     LVGLTestFixture fixture;
 
-    IdentityDiscoveryClient client("voron-trident-300", /*machine_name=*/"");
+    helix::testing::ShutdownFirst<IdentityDiscoveryClient> client("voron-trident-300",
+                                                                  /*machine_name=*/"");
     client.set_klippy_state(MoonrakerClientMock::KlippyState::READY);
     client.set_firmware("Kalico", "v2026.07.00-0-g30c65e09");
     client.discover_printer_real();
@@ -186,4 +286,26 @@ TEST_CASE("Discovery reads the firmware and its version from printer.info",
         CHECK(client.hardware().software_version() == "unknown");
         CHECK_FALSE(client.hardware().is_kalico());
     }
+}
+
+TEST_CASE("Discovery records whether the config loads [respond], and forgets it on clear",
+          "[discovery][first_layer_coach]") {
+    LVGLTestFixture fixture;
+
+    // The mock printer loads [respond], as Mainsail's and Fluidd's configs do.
+    helix::testing::ShutdownFirst<IdentityDiscoveryClient> client("voron-trident-300",
+                                                                  /*machine_name=*/"");
+    client.set_klippy_state(MoonrakerClientMock::KlippyState::READY);
+    client.discover_printer_real();
+    REQUIRE(client.hardware().has_respond());
+    CHECK(*client.hardware().has_respond());
+
+    helix::PrinterDiscovery hw;
+    hw.parse_respond(json{{"printer", json::object()}});
+    REQUIRE(hw.has_respond());
+    CHECK_FALSE(*hw.has_respond());
+    hw.parse_respond(json{{"respond", json::object()}});
+    CHECK(*hw.has_respond());
+    hw.clear();
+    CHECK_FALSE(hw.has_respond());
 }

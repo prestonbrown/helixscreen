@@ -13,6 +13,7 @@
 #include "ui_utils.h"
 
 #include "ams_lane_state.h"
+#include "ams_shared_spool_lanes.h"
 #include "ams_state.h"
 #include "ams_types.h"
 #include "core/data_root_resolver.h"
@@ -24,6 +25,7 @@
 #include "display_numbering.h"
 #include "display_settings_manager.h"
 #include "filament_display_name.h"
+#include "filament_variants.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "helix-xml/src/xml/lv_xml_parser.h"
 #include "helix-xml/src/xml/lv_xml_widget.h"
@@ -49,9 +51,7 @@
 
 using namespace helix;
 
-// ============================================================================
 // Per-widget user data (managed via static registry for safe shutdown)
-// ============================================================================
 
 /**
  * @brief User data stored on each ams_slot widget
@@ -113,6 +113,8 @@ static void unregister_slot_data(lv_obj_t* obj) {
             data->print_state_observer.reset();
             data->extruder_velocity_observer.reset();
             data->animations_enabled_observer.reset();
+            data->lane_motion_observer.reset();
+            data->hidden_operation_observer.reset();
         }
         s_slot_registry.take(obj);
     }
@@ -152,6 +154,8 @@ static void cleanup_all_slot_data() {
         data->print_state_observer.reset();
         data->extruder_velocity_observer.reset();
         data->animations_enabled_observer.reset();
+        data->lane_motion_observer.reset();
+        data->hidden_operation_observer.reset();
 
         delete data;
     });
@@ -159,9 +163,17 @@ static void cleanup_all_slot_data() {
     spdlog::debug("[AmsSlot] Pre-deinit cleanup: all slot data released");
 }
 
-// ============================================================================
 // Name and Material Labels
-// ============================================================================
+
+namespace helix::ui {
+namespace {
+/// What a slot's label reads, and whether its material line asks for a material.
+struct SlotLabelLines : helix::SlotCardLines {
+    bool asks = false;
+};
+} // namespace
+} // namespace helix::ui
+using helix::ui::SlotLabelLines;
 
 /**
  * @brief Paint the name and material lines from the per-slot subjects.
@@ -178,38 +190,67 @@ static void cleanup_all_slot_data() {
  * Reads both subjects rather than taking an observer's value, because either
  * one changing changes what both lines read.
  */
-static helix::SlotCardLines slot_lines(const AmsSlotData* data) {
+static bool text_fits(const AmsSlotData* data, lv_obj_t* label, const std::string& text);
+static SlotLabelLines slot_lines(const AmsSlotData* data, bool short_form) {
     AmsState& state = AmsState::instance();
-    lv_subject_t* material_subject =
-        state.get_slot_material_subject(data->backend_index, data->slot_index);
-    lv_subject_t* name_subject = state.get_slot_name_subject(data->backend_index, data->slot_index);
+    lv_subject_t* material_subject = state.get_slot_material_subject(data->slot_index);
+    lv_subject_t* name_subject = state.get_slot_name_subject(data->slot_index);
     const char* material = material_subject ? lv_subject_get_string(material_subject) : "";
     const char* name = name_subject ? lv_subject_get_string(name_subject) : "";
 
-    return helix::slot_card_lines(
-        name, material, helix::ui::lane_material_text(data->last_lane_state, material),
-        data->total_count, data->last_lane_state == helix::ui::LaneState::Empty);
+    // A label standing above a drawn unit has its own share of the width, so it reads
+    // like an uncrowded card's material line, alone. With that room a spool with no material
+    // asks for one; a crowded card keeps the short form.
+    const int shown = data->label_spread ? 1 : data->total_count;
+    const bool asks = shown <= helix::kSlotCardMaxTwoLineCount &&
+                      helix::ui::lane_material_kind(data->last_lane_state, material) ==
+                          helix::ui::LaneMaterialKind::Unset;
+    // "Set material" that would not fit the label's width on one line reads "?" instead.
+    const char* ask_text = lv_tr("Set material");
+    if (asks && !text_fits(data, data->material_label, ask_text))
+        ask_text = "?";
+    const char* material_text =
+        asks ? ask_text : helix::ui::lane_material_text(data->last_lane_state, material);
+    SlotLabelLines lines;
+    static_cast<helix::SlotCardLines&>(lines) = helix::slot_card_lines(
+        name, material, material_text, shown, data->last_lane_state == helix::ui::LaneState::Empty);
+    lines.asks = asks && lines.lower_is_material;
+    if (data->label_spread) {
+        lines.name.clear();
+        // Too tight for whole names, a spread label reads its short form, which its unit keeps
+        // apart from its neighbours' (filament::short_labels()); the lane card keeps the whole
+        // name.
+        if (short_form && material[0] && lines.lower == material)
+            lines.lower = data->short_for == material
+                              ? data->short_material
+                              : ::filament::short_labels({std::string(material)}).front();
+    }
+    return lines;
 }
 
-/// Whether @p name fits the slot's width on one line. A slot not laid out yet
-/// counts as fitting: its first SIZE_CHANGED repaints the label.
-static bool card_name_fits(const AmsSlotData* data, const std::string& name) {
-    if (name.empty() || !data->name_label || !data->container) {
+/// Whether @p text fits the slot's width on one line in @p label's font. A slot not laid out
+/// yet counts as fitting: its first SIZE_CHANGED repaints the label.
+static bool text_fits(const AmsSlotData* data, lv_obj_t* label, const std::string& text) {
+    if (text.empty() || !label || !data->container) {
         return true;
     }
     const int32_t room = lv_obj_get_content_width(data->container);
     if (room <= 0) {
         return true;
     }
-    const lv_font_t* font = lv_obj_get_style_text_font(data->name_label, LV_PART_MAIN);
-    const int32_t letter_space = lv_obj_get_style_text_letter_space(data->name_label, LV_PART_MAIN);
-    return helix::ui::text_width(name.c_str(), font, letter_space) <= room;
+    const lv_font_t* font = lv_obj_get_style_text_font(label, LV_PART_MAIN);
+    const int32_t letter_space = lv_obj_get_style_text_letter_space(label, LV_PART_MAIN);
+    return helix::ui::text_width(text.c_str(), font, letter_space) <= room;
+}
+
+static bool card_name_fits(const AmsSlotData* data, const std::string& name) {
+    return text_fits(data, data->name_label, name);
 }
 
 /// What the card reads: slot_lines(), with a name too wide for the slot
 /// dropped rather than cut to its first letters.
-static helix::SlotCardLines card_lines(const AmsSlotData* data) {
-    helix::SlotCardLines lines = slot_lines(data);
+static SlotLabelLines card_lines(const AmsSlotData* data, bool short_form) {
+    SlotLabelLines lines = slot_lines(data, short_form);
     if (!card_name_fits(data, lines.name)) {
         lines.name.clear();
     }
@@ -228,7 +269,8 @@ static void apply_row_name_lines(lv_obj_t* row) {
     const uint32_t count = lv_obj_get_child_count(row);
     for (uint32_t i = 0; i < count && !any_name; ++i) {
         const AmsSlotData* d = get_slot_data(lv_obj_get_child(row, (int32_t)i));
-        any_name = d && d->slot_index >= 0 && d->name_label && !card_lines(d).name.empty();
+        any_name =
+            d && d->slot_index >= 0 && d->name_label && !card_lines(d, d->label_short).name.empty();
     }
     for (uint32_t i = 0; i < count; ++i) {
         const AmsSlotData* d = get_slot_data(lv_obj_get_child(row, (int32_t)i));
@@ -245,15 +287,27 @@ static void apply_row_name_lines(lv_obj_t* row) {
 static void apply_slot_label(AmsSlotData* data) {
     if (!data || data->slot_index < 0)
         return;
-    const helix::SlotCardLines lines = card_lines(data);
+    const SlotLabelLines lines = card_lines(data, data->label_short);
 
-    if (data->material_label)
+    if (data->material_label) {
         lv_label_set_text(data->material_label, lines.lower.c_str());
+        // Asking for a material, it reads dimmer than a material (the label's user_2 style).
+        // DECLARATIVE_OK: the dim look is the label's user_2 style; the state follows a rule
+        // over two per-slot subjects
+        lv_obj_set_state(data->material_label, LV_STATE_USER_2, lines.asks);
+    }
     if (data->name_label) {
         // DECLARATIVE_OK: per-slot subjects whose index arrives after view creation
         lv_label_set_text(data->name_label, lines.name.c_str());
         apply_row_name_lines(data->container ? lv_obj_get_parent(data->container) : nullptr);
     }
+}
+
+/// A label spread over a drawn unit stands in room laid out for its text: a new name tells the
+/// lane's listener (the unit view), which lays the labels out again where the width changed.
+static void notify_label_spread(AmsSlotData* data) {
+    if (data && data->label_spread && data->lane_spool)
+        helix::ui::ams_lane_spool_notify(data->lane_spool);
 }
 
 /// The measured remaining length ("212m"), hidden while the lane has none.
@@ -276,7 +330,7 @@ static void apply_lane_humidity(AmsSlotData* data, AmsBackend* backend) {
     if (!data->show_lane_humidity || !data->lane_humidity_text || !backend)
         return;
     char text[16] = "--";
-    const auto info = AmsState::instance().system_info(data->backend_index);
+    const auto info = AmsState::instance().system_info();
     const SlotInfo* slot = info ? info->get_slot_global(data->slot_index) : nullptr;
     const EnvironmentData* env = (slot && slot->environment) ? &*slot->environment : nullptr;
     if (env && env->has_humidity)
@@ -333,9 +387,7 @@ static void bind_drying_badge(AmsSlotData* data, lv_subject_t* subject) {
     }
 }
 
-// ============================================================================
 // Observer Callbacks
-// ============================================================================
 
 // Helper functions for observer logic (called by lambdas and initial triggers)
 
@@ -347,13 +399,27 @@ static void bind_drying_badge(AmsSlotData* data, lv_subject_t* subject) {
  * keep the 1-based global order. Re-read on status changes: routing changes
  * arrive with them and the alias follows the routing.
  */
+/// Shifts the badge's number so its drawn glyphs, not its line box, stand in the badge's middle.
+static void center_badge_number(AmsSlotData* data) {
+    if (!data || !data->slot_badge)
+        return;
+    const lv_point_t shift = helix::ui::text_ink_center_shift(
+        lv_label_get_text(data->slot_badge),
+        lv_obj_get_style_text_font(data->slot_badge, LV_PART_MAIN),
+        lv_obj_get_style_text_letter_space(data->slot_badge, LV_PART_MAIN));
+    // DECLARATIVE_OK: measured layout; the glyph box differs per digit and face
+    lv_obj_set_style_translate_x(data->slot_badge, shift.x, LV_PART_MAIN);
+    lv_obj_set_style_translate_y(data->slot_badge, shift.y, LV_PART_MAIN);
+}
+
 static void apply_badge_number(AmsSlotData* data) {
     if (!data || !data->slot_badge)
         return;
-    AmsBackend* backend = AmsState::instance().get_backend(data->backend_index);
-    const int number = backend ? backend->spool_display_number(data->slot_index)
+    AmsBackend* backend = AmsState::instance().get_backend();
+    const int number = backend ? helix::spool_display_number(*backend, data->slot_index)
                                : helix::ui::lane_number(data->slot_index);
     lv_label_set_text(data->slot_badge, ams_draw::lane_badge_text(number).c_str());
+    center_badge_number(data);
 }
 
 /**
@@ -367,6 +433,7 @@ static void apply_status_badge(AmsSlotData* data, int status_int) {
     if (!data)
         return;
     auto status = static_cast<SlotStatus>(status_int);
+    data->last_status = status_int;
     if (!data->status_badge_bg)
         return;
 
@@ -517,6 +584,17 @@ static void evaluate_pulse_state(AmsSlotData* data) {
     }
 }
 
+bool helix::ui::slot_tool_badges_informative() {
+    // Tool changers: the badge repeats the toolhead label.
+    auto* backend = AmsState::instance().get_backend();
+    if (backend && backend->should_hide_slot_tool_badge())
+        return false;
+    // A tool feeding the lane of its own number only repeats the lane badge.
+    if (const auto info = AmsState::instance().system_info())
+        return helix::ui::tool_badges_add_information(info->tool_to_slot_map, info->total_slots);
+    return true;
+}
+
 /**
  * @brief Update tool badge based on slot's mapped_tool value
  *
@@ -531,44 +609,25 @@ static void apply_tool_badge(AmsSlotData* data, int mapped_tool, bool is_overrid
         return;
     }
 
-    // Tool changers: badge is redundant with toolhead label below
-    auto* backend = AmsState::instance().get_backend(data->backend_index);
-    if (backend && backend->should_hide_slot_tool_badge()) {
+    if (!helix::ui::slot_tool_badges_informative()) {
         lv_obj_set_hidden(data->tool_badge_bg, true);
         return;
     }
 
-    // A tool feeding the lane of its own number only repeats the lane badge.
-    if (const auto info = AmsState::instance().system_info(data->backend_index)) {
-        if (!helix::ui::tool_badges_add_information(info->tool_to_slot_map, info->total_slots)) {
-            lv_obj_set_hidden(data->tool_badge_bg, true);
-            return;
-        }
-    }
-
     if (mapped_tool >= 0) {
-        // Tool is mapped - show badge with tool number
-        const std::string tool_text = helix::ui::tool_label(mapped_tool);
-        lv_label_set_text(data->tool_badge, tool_text.c_str());
-        lv_obj_set_hidden(data->tool_badge_bg, false);
-
         // Warning for user overrides, muted for firmware defaults; the toolhead
         // badge takes the same colors.
-        const helix::ui::ToolBadgeColors colors = helix::ui::tool_badge_colors(is_override);
-        lv_obj_set_style_bg_color(data->tool_badge_bg, colors.bg, LV_PART_MAIN);
-        if (data->tool_badge)
-            lv_obj_set_style_text_color(data->tool_badge, colors.text, LV_PART_MAIN);
-        spdlog::trace("[AmsSlot] Slot {} tool badge: {} (override={})", data->slot_index, tool_text,
-                      is_override);
+        helix::ui::paint_tool_badge(data->tool_badge_bg, mapped_tool, is_override);
+        lv_obj_set_hidden(data->tool_badge_bg, false);
+        spdlog::trace("[AmsSlot] Slot {} tool badge: T{} (override={})", data->slot_index,
+                      mapped_tool, is_override);
     } else {
         // No tool mapped - hide badge
         lv_obj_set_hidden(data->tool_badge_bg, true);
         spdlog::trace("[AmsSlot] Slot {} tool badge: hidden", data->slot_index);
     }
 }
-// ============================================================================
 // Widget Event Handler (for cleanup)
-// ============================================================================
 
 /**
  * @brief Event handler for widget lifecycle (DELETE event for cleanup)
@@ -597,15 +656,13 @@ static void ams_slot_event_cb(lv_event_t* e) {
         }
         lv_area_t area;
         lv_obj_get_coords(obj, &area);
-        const int32_t x = info->point->x;
-        info->res = info->res && x >= area.x1 + data->hit_band.left_inset &&
-                    x <= area.x2 - data->hit_band.right_inset;
+        info->res =
+            info->res && helix::ui::ams_slot_takes_tap(data->hit_band, area.x1, area.y1, area.x2,
+                                                       area.y2, info->point->x, info->point->y);
     }
 }
 
-// ============================================================================
 // Widget Creation (Internal)
-// ============================================================================
 /**
  * @brief Setup observers for a given slot index
  * Uses observer factory pattern for type-safe lambda observers
@@ -625,18 +682,15 @@ static void setup_slot_observers(AmsSlotData* data) {
     using helix::ui::observe;
     AmsState& state = AmsState::instance();
 
-    // Get per-slot subjects. Status, lane_state and material go through the
-    // token'd overloads: for a secondary backend those subjects are dynamic
-    // (recreated on rediscovery), so the paired SubjectLifetime members keep
-    // the observers from firing on a freed subject. Reset each lifetime
-    // BEFORE rebinding (the accessor overwrites it).
-    int backend_idx = state.active_backend_index();
-    data->backend_index = backend_idx;
+    // Get per-slot subjects through the token'd overloads; the paired
+    // SubjectLifetime members keep the observers from firing on a subject
+    // deinit_subjects() freed. Reset each lifetime BEFORE rebinding (the
+    // accessor overwrites it).
     data->status_lifetime.reset();
     lv_subject_t* status_subject =
-        state.get_slot_status_subject(backend_idx, data->slot_index, data->status_lifetime);
+        state.get_slot_status_subject(data->slot_index, data->status_lifetime);
     lv_subject_t* lane_state_subject =
-        state.get_slot_lane_state_subject(backend_idx, data->slot_index, data->lane_state_lifetime);
+        state.get_slot_lane_state_subject(data->slot_index, data->lane_state_lifetime);
     lv_subject_t* current_slot_subject = state.get_current_slot_subject();
     lv_subject_t* filament_loaded_subject = state.get_filament_loaded_subject();
 
@@ -670,7 +724,7 @@ static void setup_slot_observers(AmsSlotData* data) {
     // — AmsPanel, AmsOverviewPanel, AmsDetail — with no container re-reading it
     // imperatively (#1065, native ZMOD AD5X "material stuck, color updates").
     lv_subject_t* material_subject =
-        state.get_slot_material_subject(backend_idx, data->slot_index, data->material_lifetime);
+        state.get_slot_material_subject(data->slot_index, data->material_lifetime);
     if (material_subject) {
         data->material_observer = helix::ui::observe<const char*>(
             material_subject, obj,
@@ -679,6 +733,7 @@ static void setup_slot_observers(AmsSlotData* data) {
                 if (!d)
                     return;
                 apply_slot_label(d);
+                notify_label_spread(d);
                 // No spool re-derive on an identity-only change: AmsState
                 // recomputes the lane classification on the same update, so the
                 // lane_state subject fires and the embedded ams_lane_spool
@@ -688,18 +743,19 @@ static void setup_slot_observers(AmsSlotData* data) {
     }
     // Per-slot spool name: a different spool of the same material, or a
     // Spoolman identity arriving after first paint, changes only this.
-    lv_subject_t* name_subject =
-        state.get_slot_name_subject(backend_idx, data->slot_index, data->name_lifetime);
+    lv_subject_t* name_subject = state.get_slot_name_subject(data->slot_index, data->name_lifetime);
     if (name_subject) {
         data->name_observer = helix::ui::observe<const char*>(
             name_subject, obj,
-            [](lv_obj_t* o, const char* /*name*/) { apply_slot_label(get_slot_data(o)); },
+            [](lv_obj_t* o, const char* /*name*/) {
+                auto* d = get_slot_data(o);
+                apply_slot_label(d);
+                notify_label_spread(d);
+            },
             data->name_lifetime);
     }
 
-    // Only the primary backend publishes the per-slot remaining subject.
-    lv_subject_t* remaining_subject =
-        backend_idx == 0 ? state.get_slot_remaining_subject(data->slot_index) : nullptr;
+    lv_subject_t* remaining_subject = state.get_slot_remaining_subject(data->slot_index);
     if (remaining_subject) {
         data->remaining_observer = helix::ui::observe<const char*>(
             remaining_subject, obj,
@@ -709,9 +765,7 @@ static void setup_slot_observers(AmsSlotData* data) {
         data->remaining_observer.reset();
     }
 
-    // Only the primary backend publishes the per-slot drying subject.
-    bind_drying_badge(data,
-                      backend_idx == 0 ? state.get_slot_drying_subject(data->slot_index) : nullptr);
+    bind_drying_badge(data, state.get_slot_drying_subject(data->slot_index));
 
     if (current_slot_subject) {
         data->current_slot_observer = observe<int>(
@@ -793,7 +847,7 @@ static void setup_slot_observers(AmsSlotData* data) {
     // The lane temperature reads in the display unit.
     data->temp_unit_observer = helix::ui::observe_temp_unit_change(obj, [](lv_obj_t* o) {
         if (auto* d = get_slot_data(o)) {
-            apply_lane_humidity(d, AmsState::instance().get_backend(d->backend_index));
+            apply_lane_humidity(d, AmsState::instance().get_backend());
         }
     });
 
@@ -844,11 +898,11 @@ static void setup_slot_observers(AmsSlotData* data) {
                                    ? lv_subject_get_string(remaining_subject)
                                    : "");
 
-    // Update tool badge from the slot's own backend. Material and the error glow are NOT read
+    // Update tool badge from the backend. Material and the error glow are NOT read
     // here - material flows from the per-slot material subject via the observer
     // above, and the error glow is the embedded ams_lane_spool's, driven by the
     // has_error/severity subjects.
-    AmsBackend* backend = state.get_backend(backend_idx);
+    AmsBackend* backend = state.get_backend();
     if (backend) {
         SlotInfo slot = backend->get_slot_info(data->slot_index);
         apply_tool_badge(data, slot.mapped_tool, slot.tool_mapping_override);
@@ -857,9 +911,7 @@ static void setup_slot_observers(AmsSlotData* data) {
     spdlog::trace("[AmsSlot] Created observers for slot {}", data->slot_index);
 }
 
-// ============================================================================
 // XML Handlers
-// ============================================================================
 
 /**
  * @brief XML create handler for ams_slot
@@ -895,7 +947,6 @@ static void* ams_slot_xml_create(lv_xml_parser_state_t* state, const char** attr
     data->status_badge_bg = helix::ui::find_required(obj, "status_badge", "AmsSlot");
     data->slot_badge = helix::ui::find_required(obj, "slot_badge_label", "AmsSlot");
     data->tool_badge_bg = helix::ui::find_required(obj, "tool_badge", "AmsSlot");
-    data->tool_badge = helix::ui::find_required(obj, "tool_badge_label", "AmsSlot");
     data->lane_humidity = lv_obj_find_by_name(obj, "lane_humidity");
     data->lane_humidity_text = lv_obj_find_by_name(obj, "lane_humidity_text");
     data->lane_humidity_drop = lv_obj_find_by_name(obj, "lane_humidity_icon");
@@ -932,7 +983,6 @@ static void* ams_slot_xml_create(lv_xml_parser_state_t* state, const char** attr
     lv_obj_add_event_cb(obj, ams_slot_event_cb, LV_EVENT_SIZE_CHANGED, nullptr);
     lv_obj_set_adv_hittest(obj, true);
 
-    // Apply responsive slot width
     int32_t space_lg = theme_manager_get_spacing("space_lg");
     int32_t slot_width = (space_lg * 5) + 10; // ~90px - fits spool + padding
     lv_obj_set_width(obj, slot_width);
@@ -957,7 +1007,6 @@ static void ams_slot_xml_apply(lv_xml_parser_state_t* state, const char** attrs)
     // Apply standard lv_obj properties first
     lv_xml_obj_apply(state, attrs);
 
-    // Get user data
     auto* data = get_slot_data(obj);
     if (!data) {
         spdlog::error("[AmsSlot] No user data in xml_apply");
@@ -972,7 +1021,6 @@ static void ams_slot_xml_apply(lv_xml_parser_state_t* state, const char** attrs)
         if (strcmp(name, "slot_index") == 0) {
             int new_index = atoi(value);
             if (new_index != data->slot_index) {
-                // Clear existing observers
                 data->status_lifetime.reset();
                 data->lane_state_lifetime.reset();
                 data->material_lifetime.reset();
@@ -988,8 +1036,7 @@ static void ams_slot_xml_apply(lv_xml_parser_state_t* state, const char** attrs)
 
                 // Point the embedded spool widget at the lane first - it owns
                 // the color/fill/error observers for the graphic.
-                helix::ui::ams_lane_spool_set_index(data->lane_spool, new_index,
-                                                    AmsState::instance().active_backend_index());
+                helix::ui::ams_lane_spool_set_index(data->lane_spool, new_index);
 
                 // Setup new observers
                 setup_slot_observers(data);
@@ -1007,9 +1054,7 @@ static void ams_slot_xml_apply(lv_xml_parser_state_t* state, const char** attrs)
     }
 }
 
-// ============================================================================
 // Public API
-// ============================================================================
 
 void ui_ams_slot_register(void) {
     // The view embeds <ams_lane_spool>; it must be registered before the view
@@ -1077,8 +1122,7 @@ void ui_ams_slot_set_index(lv_obj_t* obj, int slot_index) {
 
     // Point the embedded spool widget at the lane first - it owns the
     // color/fill/error observers for the graphic.
-    helix::ui::ams_lane_spool_set_index(data->lane_spool, slot_index,
-                                        AmsState::instance().active_backend_index());
+    helix::ui::ams_lane_spool_set_index(data->lane_spool, slot_index);
 
     // Setup new observers
     setup_slot_observers(data);
@@ -1097,7 +1141,7 @@ void ui_ams_slot_refresh(lv_obj_t* obj) {
     // Only update non-observer properties here. Color, fill, status, lane
     // state, current-slot highlight, material and the error glow are all driven
     // by observers (this widget's or the embedded ams_lane_spool's).
-    AmsBackend* backend = AmsState::instance().get_backend(data->backend_index);
+    AmsBackend* backend = AmsState::instance().get_backend();
     if (backend) {
         SlotInfo slot = backend->get_slot_info(data->slot_index);
         apply_tool_badge(data, slot.mapped_tool, slot.tool_mapping_override);
@@ -1118,7 +1162,7 @@ void ui_ams_slot_set_lane_humidity_visible(lv_obj_t* obj, bool visible) {
         lv_obj_set_hidden(data->lane_humidity, false);
     else
         lv_obj_set_hidden(data->lane_humidity, true);
-    AmsBackend* backend = AmsState::instance().get_backend(data->backend_index);
+    AmsBackend* backend = AmsState::instance().get_backend();
     if (visible && data->slot_index >= 0)
         apply_lane_humidity(data, backend);
 }
@@ -1130,9 +1174,141 @@ lv_obj_t* ui_ams_slot_get_lane_humidity(lv_obj_t* obj) {
 }
 
 // NAMESPACE_OK: the widget's C API, beside its siblings
+void ui_ams_slot_set_spool_size(lv_obj_t* obj, int32_t spool_size) {
+    auto* data = get_slot_data(obj);
+    if (!data || !data->lane_spool || !data->spool_container || spool_size <= 0)
+        return;
+    helix::ui::ams_lane_spool_set_size(data->lane_spool, spool_size);
+    // DECLARATIVE_OK: measured layout; the drawn unit sizes its spools to the width
+    lv_obj_set_size(data->spool_container, spool_size, spool_size);
+}
+
+// NAMESPACE_OK: the widget's C API, beside its siblings
+void ui_ams_slot_set_badge_size(lv_obj_t* obj, int32_t d, const lv_font_t* font) {
+    auto* data = get_slot_data(obj);
+    if (!data || !data->status_badge_bg)
+        return;
+    if (d <= 0)
+        d = theme_manager_get_spacing("ams_slot_status_badge_size");
+    // DECLARATIVE_OK: measured layout; the badge grows with the unit's drawing
+    lv_obj_set_height(data->status_badge_bg, d);
+    lv_obj_set_style_min_width(data->status_badge_bg, d, LV_PART_MAIN);
+    lv_obj_set_style_radius(data->status_badge_bg, LV_RADIUS_CIRCLE, LV_PART_MAIN);
+    if (data->slot_badge) {
+        lv_obj_set_style_text_font(
+            data->slot_badge, font ? font : theme_manager_get_font("font_small"), LV_PART_MAIN);
+    }
+    center_badge_number(data);
+}
+
+// NAMESPACE_OK: the widget's C API, beside its siblings
+void ui_ams_slot_set_badge_marks(lv_obj_t* obj, bool plus, bool error,
+                                 helix::SlotError::Severity severity, bool hollow) {
+    auto* data = get_slot_data(obj);
+    if (!data || !data->status_badge_bg)
+        return;
+    // DECLARATIVE_OK: per-lane state with no subject; an empty bay's badge is outlined: the
+    // badges' dark fill, a ring in the text color round it, the number at full contrast.
+    if (hollow)
+        lv_obj_set_style_bg_color(data->status_badge_bg, theme_manager_get_color("ams_badge_bg"),
+                                  LV_PART_MAIN);
+    lv_obj_set_style_border_color(
+        data->status_badge_bg, theme_manager_get_color(hollow ? "text" : "card_bg"), LV_PART_MAIN);
+    lv_obj_set_style_border_width(data->status_badge_bg,
+                                  hollow ? 2 : theme_manager_get_spacing("ams_slot_badge_border_w"),
+                                  LV_PART_MAIN);
+    if (!hollow && data->badge_hollow)
+        apply_status_badge(data, data->last_status); // the status's own fill and number color
+    data->badge_hollow = hollow;
+    if (hollow && data->slot_badge)
+        lv_obj_set_style_text_color(
+            data->slot_badge,
+            theme_manager_get_contrast_adjusted_text(theme_manager_get_color("text"),
+                                                     theme_manager_get_color("ams_badge_bg")),
+            LV_PART_MAIN);
+    if (lv_obj_t* icon = lv_obj_find_by_name(data->status_badge_bg, "badge_plus"))
+        lv_obj_set_hidden(icon, !plus); // DECLARATIVE_OK: per-lane state with no subject
+    if (lv_obj_t* dot = lv_obj_find_by_name(data->status_badge_bg, "badge_error_dot"))
+        ams_draw::update_error_badge(dot, error, severity,
+                                     DisplaySettingsManager::instance().get_animations_enabled());
+}
+
+// NAMESPACE_OK: the widget's C API, beside its siblings
+lv_obj_t* ui_ams_slot_get_material_label(lv_obj_t* obj) {
+    auto* data = get_slot_data(obj);
+    return data ? data->material_label : nullptr;
+}
+
+// NAMESPACE_OK: the widget's C API, beside its siblings
+std::string ui_ams_slot_get_material_text(lv_obj_t* obj) {
+    const auto* data = get_slot_data(obj);
+    return data ? ui_ams_slot_get_material_text(obj, data->label_short) : std::string();
+}
+
+// NAMESPACE_OK: the widget's C API, beside its siblings
+std::string ui_ams_slot_get_material_text(lv_obj_t* obj, bool short_form) {
+    const auto* data = get_slot_data(obj);
+    if (!data || !data->material_label)
+        return {};
+    if (data->slot_index < 0)
+        return lv_label_get_text(data->material_label);
+    return card_lines(data, short_form).lower;
+}
+
+// NAMESPACE_OK: the widget's C API, beside its siblings
+void ui_ams_slot_set_label_short(lv_obj_t* obj, bool short_form) {
+    auto* data = get_slot_data(obj);
+    if (!data || data->label_short == short_form)
+        return;
+    data->label_short = short_form;
+    apply_slot_label(data);
+}
+
+// NAMESPACE_OK: the widget's C API, beside its siblings
+void ui_ams_slot_set_short_material(lv_obj_t* obj, const std::string& material,
+                                    const std::string& short_text) {
+    auto* data = get_slot_data(obj);
+    if (!data || (data->short_for == material && data->short_material == short_text))
+        return;
+    data->short_for = material;
+    data->short_material = short_text;
+    if (data->label_short)
+        apply_slot_label(data);
+}
+
+// NAMESPACE_OK: the widget's C API, beside its siblings
+void ui_ams_slot_hide_leader(lv_obj_t* obj) {
+    auto* data = get_slot_data(obj);
+    if (data && data->leader_line)
+        lv_obj_set_hidden(data->leader_line, true); // DECLARATIVE_OK: the view draws leaders
+}
+
+// NAMESPACE_OK: the widget's C API, beside its siblings
 lv_obj_t* ui_ams_slot_get_status_badge(lv_obj_t* obj) {
     auto* data = get_slot_data(obj);
     return data ? data->status_badge_bg : nullptr;
+}
+
+// NAMESPACE_OK: the widget's C API, beside its siblings
+lv_obj_t* ui_ams_slot_get_tool_badge(lv_obj_t* obj) {
+    auto* data = get_slot_data(obj);
+    return data ? data->tool_badge_bg : nullptr;
+}
+
+// NAMESPACE_OK: the widget's C API, beside its siblings
+void ui_ams_slot_move_tool_badge_to_layer(lv_obj_t* obj, lv_obj_t* labels_layer) {
+    auto* data = get_slot_data(obj);
+    if (!data || !labels_layer || !data->tool_badge_bg ||
+        lv_obj_get_parent(data->tool_badge_bg) == labels_layer)
+        return;
+    lv_obj_set_parent(data->tool_badge_bg, labels_layer);
+    lv_obj_set_align(data->tool_badge_bg, LV_ALIGN_DEFAULT);
+}
+
+// NAMESPACE_OK: the widget's C API, beside its siblings
+lv_obj_t* ui_ams_slot_get_spool_container(lv_obj_t* obj) {
+    auto* data = get_slot_data(obj);
+    return data ? data->spool_container : nullptr;
 }
 
 float ui_ams_slot_get_fill_level(lv_obj_t* obj) {
@@ -1149,16 +1325,22 @@ float ui_ams_slot_get_fill_level(lv_obj_t* obj) {
     return helix::ui::ams_lane_spool_get_fill_level(data->lane_spool);
 }
 
-void helix::ui::ams_slot_set_hit_band(lv_obj_t* obj, int32_t left_inset, int32_t right_inset) {
+void helix::ui::ams_slot_set_hit_band(lv_obj_t* obj, const AmsSlotHitBand& band) {
     auto* data = obj ? get_slot_data(obj) : nullptr;
     if (!data) {
         return;
     }
-    data->hit_band.left_inset = std::max<int32_t>(0, left_inset);
-    data->hit_band.right_inset = std::max<int32_t>(0, right_inset);
+    data->hit_band = band;
+    data->hit_band.left_inset = std::max<int32_t>(0, band.left_inset);
+    data->hit_band.right_inset = std::max<int32_t>(0, band.right_inset);
+    data->hit_band.tube_drop = std::max<int32_t>(0, band.tube_drop);
+    // LVGL asks the slot only about points within its extended click area.
+    lv_obj_set_ext_click_area(obj, data->hit_band.tube_drop);
 }
 
-void ui_ams_slot_set_layout_info(lv_obj_t* obj, int slot_index, int total_count) {
+// NAMESPACE_OK: the widget's C API, beside its siblings
+void ui_ams_slot_set_layout_info(lv_obj_t* obj, int slot_index, int total_count, int label_rows,
+                                 int spool_rows) {
     if (!obj) {
         return;
     }
@@ -1172,26 +1354,36 @@ void ui_ams_slot_set_layout_info(lv_obj_t* obj, int slot_index, int total_count)
 
     const UiBreakpoint bp = helix::widget_size::current_breakpoint();
     const helix::ui::AmsLabelRow placement =
-        helix::ui::ams_stagger_row(slot_index, total_count, bp);
+        label_rows > 0   ? helix::ui::ams_alternate_row(slot_index, label_rows)
+        : spool_rows > 1 ? helix::ui::AmsLabelRow{}
+                         : helix::ui::ams_stagger_row(slot_index, total_count, bp);
     const int stagger_rows = placement.rows;
     const int row = placement.row;
+    data->label_on_layer = label_rows > 0 || stagger_rows > 1;
+    data->label_spread = label_rows > 0;
 
     // Staggered labels below the medium breakpoint take the extra-small font, so
-    // their rows stay one short line apart.
+    // their rows stay one short line apart. A label over a drawn unit keeps the face the
+    // unit view gives it, which grows with the drawing.
     const char* font_name = lv_xml_get_const(
         NULL, stagger_rows > 1 && bp < UiBreakpoint::Medium ? "font_xs" : "font_small");
-    const lv_font_t* label_font = font_name ? lv_xml_get_font(NULL, font_name) : &noto_sans_16;
+    const lv_font_t* label_font =
+        data->label_spread && data->material_label
+            ? lv_obj_get_style_text_font(data->material_label, LV_PART_MAIN)
+        : font_name ? lv_xml_get_font(NULL, font_name)
+                    : &noto_sans_16;
     int32_t line_height = lv_font_get_line_height(label_font);
     const int32_t row_height = helix::ui::ams_stagger_row_height(line_height, bp);
-    if (data->material_label && stagger_rows > 1) {
+    if (data->material_label && (stagger_rows > 1 || spool_rows > 1) && !data->label_spread) {
         // DECLARATIVE_OK: computed font; the stagger rows are sized from it. The
-        // label is held to one line, so its height follows the font.
+        // label is held to one line, so its height follows the font. Over staggered spools
+        // it takes its card's face again.
         lv_obj_set_style_text_font(data->material_label, label_font, LV_PART_MAIN);
     }
 
     // For staggered labels, we use absolute positioning
     // Remove label from flex flow and position it at the correct stagger row
-    if (data->material_label && stagger_rows > 1) {
+    if (data->material_label && data->label_on_layer) {
         int32_t total_label_height = row_height * stagger_rows;
 
         // Remove label from flex layout - it will be positioned absolutely
@@ -1216,7 +1408,6 @@ void ui_ams_slot_set_layout_info(lv_obj_t* obj, int slot_index, int total_count)
         lv_obj_set_style_text_align(data->material_label, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
         lv_obj_set_pos(data->material_label, 0, label_y);
 
-        // Create dashed leader line connecting label to spool
         if (!data->leader_line) {
             data->leader_line = lv_line_create(obj);
             lv_obj_set_ignore_layout(data->leader_line, true);
@@ -1371,7 +1562,18 @@ void ui_ams_slot_detach_layers(lv_obj_t* obj) {
     data->status_badge_bg = nullptr;
     data->slot_badge = nullptr;
     data->material_label = nullptr;
+    // A leader on the labels layer outlives this slot, but its points live in this slot's
+    // data: it must stop reading them before the slot is freed.
+    if (data->leader_line && lv_obj_get_parent(data->leader_line) != obj)
+        lv_line_set_points(data->leader_line, nullptr, 0);
     data->leader_line = nullptr;
+    // The tool tag too, once it stands on the labels layer, outside the slot.
+    bool tag_in_slot = false;
+    for (lv_obj_t* o = data->tool_badge_bg; o && !tag_in_slot; o = lv_obj_get_parent(o))
+        tag_in_slot = o == obj;
+    if (!tag_in_slot) {
+        data->tool_badge_bg = nullptr;
+    }
 }
 
 void ui_ams_slot_move_badge_to_layer(lv_obj_t* obj, lv_obj_t* badge_layer, int32_t slot_center_x) {
@@ -1393,14 +1595,16 @@ void ui_ams_slot_move_badge_to_layer(lv_obj_t* obj, lv_obj_t* badge_layer, int32
     int32_t badge_h = lv_obj_get_height(data->status_badge_bg);
 
     // Measured against the slot, not summed from the labels: a staggered label
-    // stands outside the flow, in rows the slot's top padding already holds.
+    // stands outside the flow, in rows the slot's top padding already holds. A staggered front
+    // row's slot stands its top margin below the row's top.
     lv_area_t slot_area;
     lv_area_t spool_area;
     lv_obj_get_coords(obj, &slot_area);
     lv_obj_get_coords(spool, &spool_area);
     const int32_t slot_left_center = (slot_area.x2 - slot_area.x1 + 1) / 2;
     const int32_t spool_right = spool_area.x2 + 1 - slot_area.x1 - slot_left_center;
-    const int32_t spool_bottom = spool_area.y2 + 1 - slot_area.y1;
+    const int32_t spool_bottom =
+        spool_area.y2 + 1 - slot_area.y1 + lv_obj_get_style_margin_top(obj, LV_PART_MAIN);
     // The badge's own translate_x/y still applies on the layer, as it does in the slot.
     int32_t badge_x = slot_center_x + spool_right - badge_w;
     int32_t badge_y = spool_bottom - badge_h;
@@ -1420,9 +1624,7 @@ void ui_ams_slot_move_badge_to_layer(lv_obj_t* obj, lv_obj_t* badge_layer, int32
                   badge_y);
 }
 
-// ============================================================================
 // Pulse Animation for Loading Operations
-// ============================================================================
 
 void ui_ams_slot_set_pulsing(lv_obj_t* obj, bool pulsing) {
     if (!obj) {

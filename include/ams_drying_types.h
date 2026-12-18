@@ -10,6 +10,7 @@
 #pragma once
 
 #include "filament_database.h" // filament::get_drying_presets_by_group
+#include "heater_fault.h"
 
 #include <algorithm>
 #include <cmath>
@@ -20,9 +21,7 @@
 
 namespace helix {
 
-// ============================================================================
 // Dryer Types (for AMS systems with integrated drying)
-// ============================================================================
 
 /**
  * @brief Preset drying profile
@@ -72,7 +71,7 @@ struct DryerInfo {
     float current_temp_c = 0.0f;              ///< Current chamber temperature
     float target_temp_c = 0.0f;               ///< Target temperature (0 = off)
     int duration_min = 0;                     ///< Total drying duration set
-    int remaining_min = 0;                    ///< Minutes remaining
+    int remaining_min = 0;                    ///< Minutes remaining; 0 = not reported
     int fan_pct = 0;                          ///< Current fan speed (0-100)
     DryingPhase phase = DryingPhase::Unknown; ///< Meaningful only while active
 
@@ -103,6 +102,10 @@ struct DryerInfo {
     /// humidity? The duration still bounds the cycle; the target only shortens it.
     bool supports_humidity_target = false;
 
+    /// The running cycle's own humidity target, in %RH, when the backend knows it.
+    /// Unset while idle, and for a cycle whose target nothing reports.
+    std::optional<float> cycle_humidity_target;
+
     /// The target, in %RH, a start with none applies, when the backend knows it.
     /// Unset means the dryer either applies no target or does not say which.
     std::optional<float> default_humidity_target;
@@ -114,6 +117,33 @@ struct DryerInfo {
     /// Can a cycle turn the selected spools while it dries? Needs a motor that drives
     /// the spool itself, and an explicit gate selection to say which ones.
     bool supports_rotation = false;
+
+    /// Shortest cycle the dryer accepts, in minutes; 0 means one duration step.
+    int min_duration_min = 0;
+
+    /// Can the dryer hold its box dry on its own, starting a cycle whenever the box's
+    /// humidity passes a limit the dryer keeps? keep_dry is whether that is on now.
+    bool supports_keep_dry = false;
+    bool keep_dry = false;
+    /// Turning keep-dry off also stops a cycle that is running, so the surface asks first.
+    bool keep_dry_off_stops_cycle = false;
+
+    /// The dryer does not answer: readings are stale and nothing can be sent.
+    bool offline = false;
+
+    /// Faults the dryer reports now, one entry per kind, empty when all is well.
+    std::vector<HeaterFault> faults;
+
+    /// Whether a start must be refused: the dryer is offline, or reports a fault that
+    /// makes heating unsafe (over-temperature or a sensor it regulates on).
+    [[nodiscard]] bool start_blocked() const {
+        if (offline) {
+            return true;
+        }
+        return std::any_of(faults.begin(), faults.end(), [](HeaterFault f) {
+            return f == HeaterFault::Overtemp || f == HeaterFault::SensorFault;
+        });
+    }
 
     /// Highest humidity target, in %RH, a surface offers.
     static constexpr float kMaxHumidityTargetPct = 99.0f;
@@ -145,7 +175,7 @@ struct DryerInfo {
     /// time than it names.
     [[nodiscard]] int clamp_duration(int minutes) const {
         const int step = duration_step_min > 0 ? duration_step_min : 1;
-        int steps = (std::max(minutes, 0) + step - 1) / step;
+        int steps = (std::max(minutes, min_duration_min) + step - 1) / step;
         steps = std::max(steps, 1);
         int clamped = steps * step;
         if (max_duration_min > 0 && clamped > max_duration_min) {
@@ -158,8 +188,14 @@ struct DryerInfo {
      * @brief Get progress as percentage
      * @return 0-100 percentage, or -1 if not drying
      */
+    /// The running cycle's time left, or -1 when the dryer does not report one.
+    /// remaining_min 0 is that unknown: every surface shows no time for it, never "0:00".
+    [[nodiscard]] int known_remaining_min() const {
+        return remaining_min > 0 ? remaining_min : -1;
+    }
+
     [[nodiscard]] int get_progress_pct() const {
-        if (!active || duration_min <= 0)
+        if (!active || duration_min <= 0 || known_remaining_min() < 0)
             return -1;
         int elapsed = duration_min - remaining_min;
         // Clamp to valid range (handles firmware reporting remaining > duration)

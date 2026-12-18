@@ -21,7 +21,7 @@
 
 // Forward declarations
 namespace helix::ui {
-class ColorPicker;
+class ColorPickerModal;
 }
 
 /**
@@ -43,12 +43,12 @@ class SpoolWizardOverlay : public OverlayBase {
     SpoolWizardOverlay();
     ~SpoolWizardOverlay() override;
 
-    // ========== Step enum ==========
+    // Step enum
     enum class Step : int { VENDOR = 0, FILAMENT = 1, SPOOL_DETAILS = 2 };
 
     static constexpr int STEP_COUNT = 3;
 
-    // ========== OverlayBase interface ==========
+    // OverlayBase interface
     void init_subjects() override;
     void deinit_subjects();
     void register_callbacks() override;
@@ -64,23 +64,23 @@ class SpoolWizardOverlay : public OverlayBase {
     void on_activate() override;
     void on_deactivating(DeactivateReason reason) override;
 
-    // ========== Step navigation (public for testing) ==========
+    // Step navigation (public for testing)
     Step current_step() const {
         return current_step_;
     }
     void navigate_next();
     void navigate_back();
 
-    // ========== Proceed gating ==========
+    // Proceed gating
     bool can_proceed() const {
         return can_proceed_;
     }
     void set_can_proceed(bool val);
 
-    // ========== Step label (pure C++ — no LVGL needed) ==========
+    // Step label (pure C++ — no LVGL needed)
     std::string step_label() const;
 
-    // ========== Callbacks ==========
+    // Callbacks
     using CompletionCallback = std::function<void()>;
     using CloseCallback = std::function<void()>;
 
@@ -99,7 +99,7 @@ class SpoolWizardOverlay : public OverlayBase {
      */
     void on_create_requested();
 
-    // ========== Filament entry (merged from SpoolmanDB + server) ==========
+    // Filament entry (merged from SpoolmanDB + server)
     struct FilamentEntry {
         std::string name;       ///< e.g., "PLA Red"
         std::string material;   ///< e.g., "PLA"
@@ -120,14 +120,14 @@ class SpoolWizardOverlay : public OverlayBase {
         std::string multi_color_direction; ///< "coaxial" or "longitudinal"
     };
 
-    // ========== Vendor entry ==========
+    // Vendor entry
     struct VendorEntry {
         std::string name;
         int server_id = -1;       ///< Spoolman server ID, -1 = not created yet
         bool from_server = false; ///< Present on Spoolman server
     };
 
-    // ========== Vendor step logic (public for testing) ==========
+    // Vendor step logic (public for testing)
 
     /// The server's vendors, one per case-insensitive name, sorted by name
     static std::vector<VendorEntry> sorted_vendors(const std::vector<VendorEntry>& server_vendors);
@@ -168,7 +168,7 @@ class SpoolWizardOverlay : public OverlayBase {
         return new_vendor_url_;
     }
 
-    // ========== Filament step logic (public for testing) ==========
+    // Filament step logic (public for testing)
 
     /// The POST /v1/vendor body for a new vendor named @p name with website @p url
     static nlohmann::json vendor_create_payload(const std::string& name, const std::string& url);
@@ -234,7 +234,7 @@ class SpoolWizardOverlay : public OverlayBase {
         return new_filament_density_;
     }
 
-    // ========== SpoolmanDB search (public for testing) ==========
+    // SpoolmanDB search (public for testing)
 
     /// What the catalog section shows; the spool_db_state subject carries it.
     enum class CatalogState { Idle = 0, Loading = 1, Results = 2, NoResults = 3, Error = 4 };
@@ -267,7 +267,7 @@ class SpoolWizardOverlay : public OverlayBase {
         return catalog_state_;
     }
 
-    // ========== Spool details state (public for testing) ==========
+    // Spool details state (public for testing)
     double spool_remaining_weight() const {
         return spool_remaining_weight_;
     }
@@ -282,15 +282,15 @@ class SpoolWizardOverlay : public OverlayBase {
     }
 
   private:
-    // ========== Navigation state ==========
+    // Navigation state
     Step current_step_ = Step::VENDOR;
     bool can_proceed_ = false;
 
-    // ========== Callbacks ==========
+    // Callbacks
     CompletionCallback completion_callback_;
     CloseCallback close_callback_;
 
-    // ========== Subjects ==========
+    // Subjects
     SubjectManager subjects_;
     helix::Subject step_subject_{};
     helix::Subject can_proceed_subject_{};
@@ -327,7 +327,7 @@ class SpoolWizardOverlay : public OverlayBase {
     helix::xml::IndexedSubjectPool catalog_finish_{
         "spool_db_result_finish", helix::xml::IndexedSubjectPool::Type::String, 128};
 
-    // ========== String buffers for subjects ==========
+    // String buffers for subjects
     char step_label_buf_[64] = {};
     char selected_vendor_name_buf_[128] = {};
     char summary_vendor_buf_[128] = {};
@@ -335,7 +335,7 @@ class SpoolWizardOverlay : public OverlayBase {
     char summary_finish_buf_[128] = {};
     char summary_filament_buf_[128] = {};
 
-    // ========== Vendor step state ==========
+    // Vendor step state
     std::vector<VendorEntry> all_vendors_;
     std::vector<VendorEntry> filtered_vendors_;
     VendorEntry selected_vendor_;
@@ -343,7 +343,7 @@ class SpoolWizardOverlay : public OverlayBase {
     std::string new_vendor_url_;
     std::string vendor_search_query_;
 
-    // ========== Filament step state ==========
+    // Filament step state
     std::vector<FilamentEntry> all_filaments_;
     FilamentEntry selected_filament_;
     bool creating_new_filament_ = false;
@@ -358,15 +358,15 @@ class SpoolWizardOverlay : public OverlayBase {
     double new_filament_density_ = 0;
     double new_filament_weight_ = 0;
     double new_filament_spool_weight_ = 0;
-    std::unique_ptr<helix::ui::ColorPicker> color_picker_;
+    std::unique_ptr<helix::ui::ColorPickerModal> color_picker_;
 
-    // ========== Spool details state ==========
+    // Spool details state
     double spool_remaining_weight_ = 0;
     double spool_price_ = 0;
     std::string spool_lot_nr_;
     std::string spool_notes_;
 
-    // ========== SpoolmanDB search state ==========
+    // SpoolmanDB search state
     helix::SpoolmanCatalogSearch catalog_;
     std::vector<helix::ExternalFilament> catalog_results_;
     CatalogState catalog_state_ = CatalogState::Idle;
@@ -385,25 +385,25 @@ class SpoolWizardOverlay : public OverlayBase {
     void publish_vendor_selection();
     void publish_filament_summary();
 
-    // ========== Create vendor modal ==========
+    // Create vendor modal
     helix::ui::WidgetRef create_vendor_dialog_;
 
-    // ========== Create filament modal ==========
+    // Create filament modal
     helix::ui::WidgetRef create_filament_dialog_;
 
-    // ========== Creation flow tracking ==========
+    // Creation flow tracking
     int created_vendor_id_ = -1;
     int created_filament_id_ = -1;
 
-    // ========== State management ==========
+    // State management
     void reset_state();
 
-    // ========== Navigation helpers ==========
+    // Navigation helpers
     void navigate_to_step(Step step);
     void update_step_label();
     void sync_subjects();
 
-    // ========== Creation flow helpers ==========
+    // Creation flow helpers
     void set_creating(bool val);
     void create_vendor_then_filament_then_spool();
     void create_filament_then_spool(int vendor_id);
@@ -412,7 +412,7 @@ class SpoolWizardOverlay : public OverlayBase {
     void on_creation_error(const std::string& message, int rollback_vendor_id = -1,
                            int rollback_filament_id = -1);
 
-    // ========== Modal flows (row callbacks in the table call these) ==========
+    // Modal flows (row callbacks in the table call these)
     void show_create_vendor_modal();
     void confirm_create_vendor();
     void show_create_filament_modal();
@@ -420,9 +420,7 @@ class SpoolWizardOverlay : public OverlayBase {
     void confirm_create_filament();
 };
 
-// ============================================================================
 // Global Instance Accessor
-// ============================================================================
 
 /**
  * @brief Get global SpoolWizardOverlay instance

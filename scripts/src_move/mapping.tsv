@@ -1,0 +1,193 @@
+# old_path	new_path	responsibility	esp32_today	reason
+src/lvgl-demo/main.cpp	-	deleted	excluded	stock LVGL demo, deleted with its demo target (Preston 2026-11-28)
+src/system/cli_args.cpp	src/application/cli_args.cpp	L6 application (existing)	excluded	CLI parsing; only application includes it
+src/system/env_refusal_notice.cpp	src/application/env_refusal_notice.cpp	L6 application (existing)	app_srcs	only application includes it
+src/system/camera_frame.cpp	src/camera/camera_frame.cpp	L3 camera feed and spool-code scanning (QR by camera, USB scanner) (ESP32	excluded	camera/scanning
+src/system/camera_stream.cpp	src/camera/camera_stream.cpp	L3 camera feed and spool-code scanning (QR by camera, USB scanner) (ESP32	excluded	camera/scanning
+src/system/qr_decoder.cpp	src/camera/qr_decoder.cpp	L3 camera feed and spool-code scanning (QR by camera, USB scanner) (ESP32	excluded	camera/scanning
+src/system/snapshot_qr_scanner.cpp	src/camera/snapshot_qr_scanner.cpp	L3 camera feed and spool-code scanning (QR by camera, USB scanner) (ESP32	excluded	camera/scanning
+src/system/usb_scanner_monitor.cpp	src/camera/usb_scanner_monitor.cpp	L3 camera feed and spool-code scanning (QR by camera, USB scanner) (ESP32	excluded	camera/scanning
+src/system/active_theme.cpp	src/content/active_theme.cpp	L3 on-disk content the UI shows	app_srcs	content
+src/system/cjk_font_manager.cpp	src/content/cjk_font_manager.cpp	L3 on-disk content the UI shows	app_srcs	content
+src/system/featured_tip.cpp	src/content/featured_tip.cpp	L3 on-disk content the UI shows	app_srcs	content
+src/system/lvgl_image_writer.cpp	src/content/lvgl_image_writer.cpp	L3 on-disk content the UI shows	app_srcs	content
+src/system/prerender_size_class.cpp	src/content/prerender_size_class.cpp	L3 on-disk content the UI shows	app_srcs	content
+src/system/prerendered_images.cpp	src/content/prerendered_images.cpp	L3 on-disk content the UI shows	app_srcs	content
+src/system/printer_image_manager.cpp	src/content/printer_image_manager.cpp	L3 on-disk content the UI shows	app_srcs	content
+src/system/printer_image_regions.cpp	src/content/printer_image_regions.cpp	L3 on-disk content the UI shows	app_srcs	content
+src/system/splash_asset_choice.cpp	src/content/splash_asset_choice.cpp	L3 on-disk content the UI shows	excluded	content
+src/system/theme_loader.cpp	src/content/theme_loader.cpp	L3 on-disk content the UI shows	app_srcs	content
+src/system/tips_manager.cpp	src/content/tips_manager.cpp	L3 on-disk content the UI shows	app_srcs	content
+src/system/unit_colors.cpp	src/content/unit_colors.cpp	L3 on-disk content the UI shows	app_srcs	content
+src/bed_grid.cpp	src/core/bed_grid.cpp	L0 foundation	app_srcs	loose root file; pure grid math, includes only its own header
+src/system/child_process.cpp	src/core/child_process.cpp	L0 foundation	app_srcs	process spawning; network includes it
+src/color_utils.cpp	src/core/color_utils.cpp	L0 foundation	app_srcs	loose root file; includes only its own header
+src/config/environment_config.cpp	src/core/environment_config.cpp	L0 foundation	excluded	src/config is one file; Config itself lands in core
+src/format_utils.cpp	src/core/format_utils.cpp	L0 foundation	app_srcs	loose root file; text_io + translation_loader only
+src/system/helix_fs.cpp	src/core/helix_fs.cpp	L0 foundation	app_srcs	filesystem wrapper; core/network/mock include it
+src/system/helix_paths.cpp	src/core/helix_paths.cpp	L0 foundation	app_srcs	path resolution; core includes it
+src/system/helix_regex.cpp	src/core/helix_regex.cpp	L0 foundation	app_srcs	regex wrapper (no std::regex rule)
+src/system/helix_version.cpp	src/core/helix_version.cpp	L0 foundation	excluded	version string; api includes it
+src/system/host_identity.cpp	src/core/host_identity.cpp	L0 foundation	app_srcs	host id; text_io only; api includes it
+src/util/indexed_subject_pool.cpp	src/core/indexed_subject_pool.cpp	L0 foundation	app_srcs	src/util and src/utils are both L0 helpers: fold into core
+src/utils/lan_host.cpp	src/core/lan_host.cpp	L0 foundation	excluded	src/utils folds into core
+src/system/lvgl_thread_check.cpp	src/core/lvgl_thread_check.cpp	L0 foundation	excluded	LVGL thread assertion hook
+src/utils/network_validation.cpp	src/core/network_validation.cpp	L0 foundation	app_srcs	src/utils folds into core
+src/system/pending_startup_warnings.cpp	src/core/pending_startup_warnings.cpp	L0 foundation	app_srcs	startup warning queue; platform includes it
+src/system/platform_capabilities.cpp	src/core/platform_capabilities.cpp	L0 foundation	app_srcs	capability table; helix_regex+text_io only; Config migrations need it
+src/system/random_bytes.cpp	src/core/random_bytes.cpp	L0 foundation	excluded	random source
+src/util/scoped_subject_registry.cpp	src/core/scoped_subject_registry.cpp	L0 foundation	app_srcs	src/util folds into core
+src/system/sha256_util.cpp	src/core/sha256_util.cpp	L0 foundation	app_srcs	hashing
+src/system/timezone_env.cpp	src/core/timezone_env.cpp	L0 foundation	app_srcs	TZ handling, no deps
+src/system/translation_loader.cpp	src/core/translation_loader.cpp	L0 foundation	app_srcs	i18n loader (i18n_plural is already in core); api includes it
+src/util/version.cpp	src/core/version.cpp	L0 foundation	app_srcs	src/util folds into core
+src/system/breadcrumb_slot.h	src/diagnostics/breadcrumb_slot.h	L3 observability	neither	observability
+src/system/crash_error_log_sink.cpp	src/diagnostics/crash_error_log_sink.cpp	L3 observability	excluded	observability
+src/system/crash_handler.cpp	src/diagnostics/crash_handler.cpp	L3 observability	excluded	observability
+src/system/crash_history.cpp	src/diagnostics/crash_history.cpp	L3 observability	excluded	observability
+src/system/crash_record.cpp	src/diagnostics/crash_record.cpp	L3 observability	excluded	observability
+src/system/crash_reporter.cpp	src/diagnostics/crash_reporter.cpp	L3 observability	excluded	observability
+src/system/debug_bundle_collector.cpp	src/diagnostics/debug_bundle_collector.cpp	L3 observability	excluded	observability
+src/system/diag_upload_gate.cpp	src/diagnostics/diag_upload_gate.cpp	L3 observability	excluded	observability
+src/system/diagnostics.cpp	src/diagnostics/diagnostics.cpp	L3 observability	app_srcs	observability
+src/system/helix_display_telemetry.cpp	src/diagnostics/helix_display_telemetry.cpp	L3 observability	excluded	observability
+src/system/helix_lvgl_anomaly.cpp	src/diagnostics/helix_lvgl_anomaly.cpp	L3 observability	excluded	observability
+src/system/host_census.cpp	src/diagnostics/host_census.cpp	L3 observability	excluded	observability
+src/system/ingest_client.cpp	src/diagnostics/ingest_client.cpp	L3 observability	excluded	observability
+src/system/log_collector.cpp	src/diagnostics/log_collector.cpp	L3 observability	excluded	observability
+src/system/log_path_probe.cpp	src/diagnostics/log_path_probe.cpp	L3 observability	excluded	observability
+src/system/logging_init.cpp	src/diagnostics/logging_init.cpp	L3 observability	excluded	observability
+src/system/lvgl_log_handler.cpp	src/diagnostics/lvgl_log_handler.cpp	L3 observability	excluded	observability
+src/system/memory_monitor.cpp	src/diagnostics/memory_monitor.cpp	L3 observability	app_srcs	observability
+src/system/memory_profiling.cpp	src/diagnostics/memory_profiling.cpp	L3 observability	excluded	observability
+src/system/memory_utils.cpp	src/diagnostics/memory_utils.cpp	L3 observability	app_srcs	observability
+src/system/mock_performance_source.cpp	src/diagnostics/mock_performance_source.cpp	L3 observability	excluded	observability
+src/system/moonraker_performance_source.cpp	src/diagnostics/moonraker_performance_source.cpp	L3 observability	excluded	observability
+src/system/performance_state.cpp	src/diagnostics/performance_state.cpp	L3 observability	app_srcs	observability
+src/system/screensaver_usage.cpp	src/diagnostics/screensaver_usage.cpp	L3 observability	excluded	observability
+src/system/screenshot.cpp	src/diagnostics/screenshot.cpp	L3 observability	excluded	observability
+src/system/subject_debug_registry.cpp	src/diagnostics/subject_debug_registry.cpp	L3 observability	app_srcs	observability
+src/system/telemetry_manager.cpp	src/diagnostics/telemetry_manager.cpp	L3 observability	excluded	observability
+src/system/telemetry_outcomes.cpp	src/diagnostics/telemetry_outcomes.cpp	L3 observability	excluded	observability
+src/system/klipper_config_editor.cpp	src/klipper/klipper_config_editor.cpp	L3 the Klipper host	app_srcs	klipper/moonraker host config
+src/system/klipper_config_includes.cpp	src/klipper/klipper_config_includes.cpp	L3 the Klipper host	app_srcs	klipper/moonraker host config
+src/system/klipper_config_parser.cpp	src/klipper/klipper_config_parser.cpp	L3 the Klipper host	app_srcs	klipper/moonraker host config
+src/system/klippy_frame_decoder.cpp	src/klipper/klippy_frame_decoder.cpp	L3 the Klipper host	excluded	klipper/moonraker host config
+src/system/lan_sweep.cpp	src/klipper/lan_sweep.cpp	L3 the Klipper host	app_srcs	klipper/moonraker host config
+src/system/moonraker_config_manager.cpp	src/klipper/moonraker_config_manager.cpp	L3 the Klipper host	app_srcs	klipper/moonraker host config
+src/system/moonraker_local_probe.cpp	src/klipper/moonraker_local_probe.cpp	L3 the Klipper host	excluded	klipper/moonraker host config
+src/system/printer_discovery_list.cpp	src/klipper/printer_discovery_list.cpp	L3 the Klipper host	app_srcs	klipper/moonraker host config
+src/system/bitmap_font_5x7.cpp	src/label_printer/bitmap_font_5x7.cpp	L3 label printing	excluded	label printing
+src/system/bluetooth_loader.cpp	src/label_printer/bluetooth_loader.cpp	L3 label printing	excluded	loads the src/bluetooth plugin for label printers (and the BT scanner); includes runtime_config.h
+src/system/brother_pt_bt_printer.cpp	src/label_printer/brother_pt_bt_printer.cpp	L3 label printing	excluded	label printing
+src/system/brother_pt_protocol.cpp	src/label_printer/brother_pt_protocol.cpp	L3 label printing	excluded	label printing
+src/system/brother_ql_bt_printer.cpp	src/label_printer/brother_ql_bt_printer.cpp	L3 label printing	excluded	label printing
+src/system/brother_ql_printer.cpp	src/label_printer/brother_ql_printer.cpp	L3 label printing	excluded	label printing
+src/system/brother_ql_protocol.cpp	src/label_printer/brother_ql_protocol.cpp	L3 label printing	excluded	label printing
+src/system/bt_discovery_run.cpp	src/label_printer/bt_discovery_run.cpp	L3 label printing	excluded	BT discovery; its header includes async_lifetime_guard.h
+src/system/bt_print_utils.cpp	src/label_printer/bt_print_utils.cpp	L3 label printing	excluded	label printing
+src/system/ipp_printer.cpp	src/label_printer/ipp_printer.cpp	L3 label printing	excluded	label printing
+src/system/ipp_protocol.cpp	src/label_printer/ipp_protocol.cpp	L3 label printing	excluded	label printing
+src/system/label_bitmap.cpp	src/label_printer/label_bitmap.cpp	L3 label printing	excluded	label printing
+src/system/label_printer.cpp	src/label_printer/label_printer.cpp	L3 label printing	excluded	label printing
+src/system/label_printer_settings.cpp	src/label_printer/label_printer_settings.cpp	L3 label printing	excluded	label printing
+src/system/label_printer_utils.cpp	src/label_printer/label_printer_utils.cpp	L3 label printing	excluded	label printing
+src/system/label_renderer.cpp	src/label_printer/label_renderer.cpp	L3 label printing	excluded	label printing
+src/system/makeid_bt_printer.cpp	src/label_printer/makeid_bt_printer.cpp	L3 label printing	excluded	label printing
+src/system/makeid_protocol.cpp	src/label_printer/makeid_protocol.cpp	L3 label printing	excluded	label printing
+src/system/niimbot_bt_printer.cpp	src/label_printer/niimbot_bt_printer.cpp	L3 label printing	excluded	label printing
+src/system/niimbot_protocol.cpp	src/label_printer/niimbot_protocol.cpp	L3 label printing	excluded	label printing
+src/system/phomemo_bt_printer.cpp	src/label_printer/phomemo_bt_printer.cpp	L3 label printing	excluded	label printing
+src/system/phomemo_printer.cpp	src/label_printer/phomemo_printer.cpp	L3 label printing	excluded	label printing
+src/system/phomemo_protocol.cpp	src/label_printer/phomemo_protocol.cpp	L3 label printing	excluded	label printing
+src/system/pwg_raster.cpp	src/label_printer/pwg_raster.cpp	L3 label printing	excluded	label printing
+src/system/sheet_label_layout.cpp	src/label_printer/sheet_label_layout.cpp	L3 label printing	excluded	label printing
+src/system/usb_printer_detector.cpp	src/label_printer/usb_printer_detector.cpp	L3 label printing	excluded	label printing
+src/system/default_layout_resolver.cpp	src/layout/default_layout_resolver.cpp	L3 home-screen layout engine	app_srcs	home layout
+src/system/home_layout_share.cpp	src/layout/home_layout_share.cpp	L3 home-screen layout engine	app_srcs	home layout
+src/layout_manager.cpp	src/layout/layout_manager.cpp	L3 home-screen layout engine	app_srcs	loose root file; layout variant chain
+src/system/layout_port.cpp	src/layout/layout_port.cpp	L3 home-screen layout engine	app_srcs	home layout
+src/system/panel_widget_config.cpp	src/layout/panel_widget_config.cpp	L3 home-screen layout engine	app_srcs	home layout
+src/system/panel_widget_registry.cpp	src/layout/panel_widget_registry.cpp	L3 home-screen layout engine	app_srcs	home layout
+src/system/http_listen_socket.cpp	src/network/http_listen_socket.cpp	L1 network	excluded	listen socket, no deps
+src/system/network_tester.cpp	src/network/network_tester.cpp	L1 network	app_srcs	connectivity test, no deps
+src/system/tls_trust.cpp	src/network/tls_trust.cpp	L1 network	excluded	TLS trust store, no deps
+src/system/android_lan_route.cpp	src/platform/android_lan_route.cpp	L1 platform	excluded	Android network glue
+src/system/board_identity.cpp	src/platform/board_identity.cpp	L1 platform	app_srcs	board detection; platform includes it 3x
+src/system/http_android.cpp	src/platform/http_android.cpp	L1 platform	excluded	Android HTTP via JNI
+src/system/install_root_cwd.cpp	src/platform/install_root_cwd.cpp	L1 platform	excluded	install root from board identity (watchdog links it)
+src/system/platform_info.cpp	src/platform/platform_info.cpp	L1 platform	excluded	platform facts; api includes it 3x
+src/system/platform_table.cpp	src/platform/platform_table.cpp	L1 platform	app_srcs	platform table, no deps
+src/system/screen_locality.cpp	src/platform/screen_locality.cpp	L1 platform	excluded	is the screen on the printer host
+src/system/system_power.cpp	src/platform/system_power.cpp	L1 platform	app_srcs	reboot/shutdown
+src/system/u1_stock_screen.cpp	src/platform/u1_stock_screen.cpp	L1 platform	app_srcs	U1 stock-screen handoff
+src/input/keyboard_shortcuts.cpp	src/platform/input/keyboard_shortcuts.cpp	L1 platform input	excluded	src/input has one file; platform/input exists
+src/system/pty_session.cpp	src/platform/terminal/pty_session.cpp	L1 PTY + vterm screen for the terminal panel (ESP32	excluded	PTY child process
+src/system/terminal_screen.cpp	src/platform/terminal/terminal_screen.cpp	L1 PTY + vterm screen for the terminal panel (ESP32	excluded	libvterm screen model
+src/system/afc_message_dedup.cpp	src/printer/afc_message_dedup.cpp	L3 printer state (existing)	app_srcs	AFC message state; printer includes it
+src/device_display_name.cpp	src/printer/device_display_name.cpp	L3 printer state (existing)	app_srcs	loose root file; includes hardware_object_table.h (printer)
+src/system/lane_spool_history.cpp	src/printer/lane_spool_history.cpp	L3 printer state (existing)	app_srcs	per-lane spool history
+src/system/maintenance_meters.cpp	src/printer/maintenance_meters.cpp	L3 printer state (existing)	app_srcs	consumable hour meters; a printer header includes it
+src/system/post_op_cooldown_manager.cpp	src/printer/post_op_cooldown_manager.cpp	L3 printer state (existing)	app_srcs	printer includes it 4x
+src/system/printer_name_sync.cpp	src/printer/printer_name_sync.cpp	L3 printer state (existing)	app_srcs	printer name sync
+src/system/tools_used_cache.cpp	src/printer/tools_used_cache.cpp	L3 printer state (existing)	app_srcs	tools-used cache; printer includes it
+src/system/jpeg_encode.cpp	src/rendering/jpeg_encode.cpp	rendering: image encoding for the remote screen and the gcode bench	excluded	the screen server's encoder
+src/system/async_lifetime_guard.cpp	src/settings/async_lifetime_guard.cpp	L3 SettingsManager family, Config and runtime_config, the persisted user preferences	app_srcs	includes helix_lvgl_anomaly.h (diagnostics), so not core yet
+src/system/capability_overrides.cpp	src/settings/capability_overrides.cpp	L3 SettingsManager family, Config and runtime_config, the persisted user preferences	app_srcs	settings
+src/system/chamber_air_settings.cpp	src/settings/chamber_air_settings.cpp	L3 SettingsManager family, Config and runtime_config, the persisted user preferences	app_srcs	settings
+src/system/config.cpp	src/settings/config.cpp	L3 SettingsManager family, Config and runtime_config, the persisted user preferences	app_srcs	Config; includes telemetry_manager.h and printer_detector.h, so not core yet
+src/system/config_backup.cpp	src/settings/config_backup.cpp	L3 SettingsManager family, Config and runtime_config, the persisted user preferences	app_srcs	part of Config; goes with config.cpp
+src/system/config_migrations.cpp	src/settings/config_migrations.cpp	L3 SettingsManager family, Config and runtime_config, the persisted user preferences	app_srcs	part of Config; includes telemetry_manager.h
+src/system/config_storage_file.cpp	src/settings/config_storage_file.cpp	L3 SettingsManager family, Config and runtime_config, the persisted user preferences	app_srcs	part of Config; includes telemetry_manager.h
+src/system/display_format.cpp	src/settings/display_format.cpp	L3 SettingsManager family, Config and runtime_config, the persisted user preferences	app_srcs	settings
+src/system/display_settings_manager.cpp	src/settings/display_settings_manager.cpp	L3 SettingsManager family, Config and runtime_config, the persisted user preferences	app_srcs	settings
+src/system/filament_favorites.cpp	src/settings/filament_favorites.cpp	L3 SettingsManager family, Config and runtime_config, the persisted user preferences	app_srcs	settings
+src/system/helix_cache_dir.cpp	src/settings/helix_cache_dir.cpp	L3 SettingsManager family, Config and runtime_config, the persisted user preferences	excluded	includes config.h, which is L3 here
+src/system/input_settings_manager.cpp	src/settings/input_settings_manager.cpp	L3 SettingsManager family, Config and runtime_config, the persisted user preferences	app_srcs	settings
+src/system/locale_formats.cpp	src/settings/locale_formats.cpp	L3 SettingsManager family, Config and runtime_config, the persisted user preferences	app_srcs	settings
+src/system/lock_manager.cpp	src/settings/lock_manager.cpp	L3 SettingsManager family, Config and runtime_config, the persisted user preferences	app_srcs	settings
+src/system/material_settings_manager.cpp	src/settings/material_settings_manager.cpp	L3 SettingsManager family, Config and runtime_config, the persisted user preferences	app_srcs	settings
+src/system/persisted_setting.cpp	src/settings/persisted_setting.cpp	L3 SettingsManager family, Config and runtime_config, the persisted user preferences	app_srcs	settings
+src/system/preset_materials.cpp	src/settings/preset_materials.cpp	L3 SettingsManager family, Config and runtime_config, the persisted user preferences	app_srcs	settings
+src/system/region_defaults.cpp	src/settings/region_defaults.cpp	L3 SettingsManager family, Config and runtime_config, the persisted user preferences	app_srcs	settings
+src/system/remote_screen_settings_manager.cpp	src/settings/remote_screen_settings_manager.cpp	L3 SettingsManager family, Config and runtime_config, the persisted user preferences	app_srcs	settings
+src/system/runtime_config.cpp	src/settings/runtime_config.cpp	L3 SettingsManager family, Config and runtime_config, the persisted user preferences	app_srcs	includes ams_backend.h and ams_state.h, so not core yet
+src/system/safety_settings_manager.cpp	src/settings/safety_settings_manager.cpp	L3 SettingsManager family, Config and runtime_config, the persisted user preferences	app_srcs	settings
+src/system/settings_manager.cpp	src/settings/settings_manager.cpp	L3 SettingsManager family, Config and runtime_config, the persisted user preferences	app_srcs	settings
+src/system/simulated_clock.cpp	src/settings/simulated_clock.cpp	L3 SettingsManager family, Config and runtime_config, the persisted user preferences	app_srcs	includes runtime_config.h, which is L3 here
+src/system/system_settings_manager.cpp	src/settings/system_settings_manager.cpp	L3 SettingsManager family, Config and runtime_config, the persisted user preferences	app_srcs	settings
+src/system/wizard_step.cpp	src/settings/wizard_step.cpp	L3 SettingsManager family, Config and runtime_config, the persisted user preferences	excluded	settings
+src/system/wizard_step_logic.cpp	src/settings/wizard_step_logic.cpp	L3 SettingsManager family, Config and runtime_config, the persisted user preferences	app_srcs	settings
+src/system/alsa_device_enum.cpp	src/sound/alsa_device_enum.cpp	L3 sound	app_srcs	sound
+src/system/alsa_sound_backend.cpp	src/sound/alsa_sound_backend.cpp	L3 sound	excluded	sound
+src/system/audio_settings_manager.cpp	src/sound/audio_settings_manager.cpp	L3 sound	app_srcs	sound
+src/system/jz_pwm_sound_backend.cpp	src/sound/jz_pwm_sound_backend.cpp	L3 sound	excluded	sound
+src/system/m300_sound_backend.cpp	src/sound/m300_sound_backend.cpp	L3 sound	app_srcs	sound
+src/system/pcm_pipe_sound_backend.cpp	src/sound/pcm_pipe_sound_backend.cpp	L3 sound	excluded	sound
+src/system/pwm_sound_backend.cpp	src/sound/pwm_sound_backend.cpp	L3 sound	excluded	sound
+src/system/render_source_slot.cpp	src/sound/render_source_slot.cpp	L3 sound	excluded	sound
+src/system/sdl_sound_backend.cpp	src/sound/sdl_sound_backend.cpp	L3 sound	excluded	sound
+src/system/sound_manager.cpp	src/sound/sound_manager.cpp	L3 sound	app_srcs	sound
+src/system/sound_sequencer.cpp	src/sound/sound_sequencer.cpp	L3 sound	app_srcs	sound
+src/system/sound_synthesis.cpp	src/sound/sound_synthesis.cpp	L3 sound	excluded	sound
+src/system/sound_theme.cpp	src/sound/sound_theme.cpp	L3 sound	app_srcs	sound
+src/system/tracker_module_mod.cpp	src/sound/tracker_module_mod.cpp	L3 sound	excluded	sound
+src/system/tracker_player.cpp	src/sound/tracker_player.cpp	L3 sound	excluded	sound
+src/system/android_update_source.cpp	src/update/android_update_source.cpp	L3 update and install	excluded	update/install
+src/system/auto_update_schedule.cpp	src/update/auto_update_schedule.cpp	L3 update and install	excluded	update/install
+src/system/config_trust.cpp	src/update/config_trust.cpp	L3 update and install	app_srcs	update/install
+src/system/firmware_update.cpp	src/update/firmware_update.cpp	L3 update and install	excluded	update/install
+src/system/firmware_update_check.cpp	src/update/firmware_update_check.cpp	L3 update and install	excluded	update/install
+src/system/firmware_update_runner.cpp	src/update/firmware_update_runner.cpp	L3 update and install	excluded	update/install
+src/system/helix_plugin_installer.cpp	src/update/helix_plugin_installer.cpp	L3 update and install	app_srcs	update/install
+src/system/install_provenance.cpp	src/update/install_provenance.cpp	L3 update and install	excluded	update/install
+src/system/local_plugin_installer.cpp	src/update/local_plugin_installer.cpp	L3 update and install	app_srcs	update/install
+src/system/release_page.cpp	src/update/release_page.cpp	L3 update and install	excluded	update/install
+src/system/release_signature.cpp	src/update/release_signature.cpp	L3 update and install	app_srcs	update/install
+src/system/timelapse_local_installer.cpp	src/update/timelapse_local_installer.cpp	L3 update and install	excluded	update/install
+src/system/update_checker.cpp	src/update/update_checker.cpp	L3 update and install	excluded	update/install
+src/system/update_checker_subjects.cpp	src/update/update_checker_subjects.cpp	L3 update and install	app_srcs	update/install
+src/system/update_gate.cpp	src/update/update_gate.cpp	L3 update and install	excluded	update/install
+src/system/update_manager_status.cpp	src/update/update_manager_status.cpp	L3 update and install	excluded	update/install
+src/system/update_rollback.cpp	src/update/update_rollback.cpp	L3 update and install	excluded	update/install
+src/system/upgrade_nudge.cpp	src/update/upgrade_nudge.cpp	L3 update and install	excluded	update/install

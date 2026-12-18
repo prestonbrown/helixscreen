@@ -18,10 +18,9 @@
  *     higher tool indices.
  */
 
-#include "ui_filament_mapping_card.h"
-
 #include "ams_types.h"
 #include "filament_mapper.h"
+#include "filament_mapping_plan.h"
 #include "gcode_color_palette.h"
 #include "gcode_layer_index.h"
 #include "gcode_parser.h"
@@ -103,25 +102,23 @@ std::set<int> tools_in_layer(GCodeStreamingController& ctrl, size_t layer) {
 
 } // namespace
 
-// ============================================================================
 // A. The streaming layer index is tool-aware
-// ============================================================================
 
 TEST_CASE("Layer index: a standalone T survives leading whitespace",
           "[gcode][toolchanger][layer_index]") {
-    // A hand-rolled T parse such as `line[0] == 'T'` is looser than the
-    // canonical tool_index_for_line() in two directions: it misses an indented
-    // tool change and accepts "T0 X1" (not a tool change at all). The index
-    // goes through the one parser the full-file path uses.
+    // A hand-rolled T parse such as `line[0] == 'T'` differs from the
+    // canonical tool_index_for_line(): it misses an indented tool change and
+    // takes "T0.5" (another command) as one. The index goes through the one
+    // parser the full-file path uses.
     TempGCodeFile file(R"(G28
-T0 X1
-  T2 ; indented tool change
+T0.5
+  t2 ; indented tool change
 G1 Z0.3 F1000
 G1 X10 Y10 E1
 )");
     GCodeLayerIndex index;
     REQUIRE(index.build_from_file(file.path()));
-    // "T0 X1" is not a standalone tool change; the indented T2 is.
+    // "T0.5" is not a tool change; the indented t2 is.
     REQUIRE(index.get_stats().initial_tool_index == 2);
 }
 
@@ -220,9 +217,7 @@ TEST_CASE("Layer index: a per-layer entry stays 40 bytes", "[gcode][toolchanger]
     REQUIRE(sizeof(StreamingLayerEntry) == 40);
 }
 
-// ============================================================================
 // B. The used-tool set and per-tool info are available in streaming mode
-// ============================================================================
 
 TEST_CASE("Streaming: the index answers which tools the file prints with",
           "[gcode][toolchanger][streaming]") {
@@ -245,7 +240,7 @@ TEST_CASE("Per-tool info for a streamed multi-tool file keeps real tool numbers"
     const std::vector<std::string> palette = {"#FF0000", "#00FF00", "#0000FF", "#FFFF00"};
     const std::vector<std::string> materials = {"PLA", "PETG", "ABS", "ASA"};
 
-    const auto tools = helix::ui::FilamentMappingCard::build_used_tool_info(
+    const auto tools = helix::filament_mapping::build_used_tool_info(
         palette, materials, ctrl.get_index_stats().tools_used);
 
     REQUIRE(tools.size() == 3);
@@ -267,7 +262,7 @@ TEST_CASE("build_used_tool_info: a sparse used-set does not collapse tool number
     // The trap this guards: returning entries positionally would put T2's color
     // at index 1, and effective_tool_colors() scatters by .tool_index into a
     // vector the viewer reads by tool number.
-    const auto tools = helix::ui::FilamentMappingCard::build_used_tool_info(
+    const auto tools = helix::filament_mapping::build_used_tool_info(
         {"#FF0000", "#00FF00", "#0000FF", "#FFFF00"}, {"PLA", "PETG", "ABS", "ASA"},
         std::set<int>{0, 2});
 
@@ -281,20 +276,17 @@ TEST_CASE("build_used_tool_info: a sparse used-set does not collapse tool number
 TEST_CASE("build_used_tool_info: tools outside the palette are dropped, empty set yields nothing",
           "[gcode][toolchanger][tool_info]") {
     SECTION("a used tool with no palette entry is dropped") {
-        const auto tools = helix::ui::FilamentMappingCard::build_used_tool_info(
-            {"#FF0000"}, {"PLA"}, std::set<int>{0, 7});
+        const auto tools = helix::filament_mapping::build_used_tool_info({"#FF0000"}, {"PLA"},
+                                                                         std::set<int>{0, 7});
         REQUIRE(tools.size() == 1);
         REQUIRE(tools[0].tool_index == 0);
     }
     SECTION("no used tools means no per-tool info to push") {
-        REQUIRE(
-            helix::ui::FilamentMappingCard::build_used_tool_info({"#FF0000"}, {"PLA"}, {}).empty());
+        REQUIRE(helix::filament_mapping::build_used_tool_info({"#FF0000"}, {"PLA"}, {}).empty());
     }
 }
 
-// ============================================================================
 // D. A shorter override vector must not discard slicer palette entries
-// ============================================================================
 
 TEST_CASE("Palette: a shorter override vector does not truncate the slicer palette",
           "[gcode][toolchanger][palette]") {
@@ -407,9 +399,7 @@ TEST_CASE("Palette: a longer override vector still grows the palette",
     REQUIRE(lv_color_to_u32(pal.resolve(2, sentinel)) == lv_color_to_u32(lv_color_hex(0xCCCCCC)));
 }
 
-// ============================================================================
 // F. ONE colour rule: colour(tool N) = colour of the lane that actually prints N
-// ============================================================================
 
 namespace {
 
@@ -545,9 +535,7 @@ TEST_CASE("Routing: a tool routed to an EMPTY lane resolves unknown, not to its 
     REQUIRE(colors[1] == 0x080A0D); // the loaded head still answers normally
 }
 
-// ============================================================================
 // effective_routing — which map may answer when the backend publishes nothing
-// ============================================================================
 //
 // This is the seam the identity answer came back through. The pure colour
 // resolver already refused an empty routing, but its CALLER substituted the

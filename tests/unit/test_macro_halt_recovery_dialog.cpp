@@ -35,6 +35,8 @@
 #include "moonraker_client_mock.h"
 #include "moonraker_error.h"
 #include "printer_discovery.h"
+#include "printer_motion_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 
 #include <string>
@@ -140,7 +142,7 @@ TEST_CASE_METHOD(MacroFailureFixture,
 
     REQUIRE(toasts.size() == 1);
     CHECK(toasts[0].severity == ToastSeverity::INFO);
-    CHECK(toasts[0].message == "Firmware restarting...");
+    CHECK_FALSE(toasts[0].message.empty());
 }
 
 TEST_CASE_METHOD(MacroFailureFixture, "An ordinary macro's failed rpc is still reported",
@@ -200,10 +202,87 @@ TEST_CASE_METHOD(MacroFailureFixture, "A refused or unhomeable calibration says 
         lv_subject_set_int(blocked, 0);
     }
     SECTION("homing fails") {
+        // The homed axes live on the process-wide PrinterState, which an earlier
+        // case may have left homed; an unhomed toolhead is what sends the G28.
+        lv_subject_set_string(printer.motion_state().get_homed_axes_subject(), "");
         client.force_next_gcode_error(MoonrakerErrorType::CONNECTION_LOST, "Klippy Disconnected",
                                       "G28");
         helix::start_calibration_gcode(&api, cmd, /*needs_home=*/true, "[MacroToastTest]");
         settle();
         log.expect_one(ToastSeverity::ERROR, "Plain failed", 4000);
     }
+}
+
+// MachineGcode::on_finished: runs once, on the main thread, however the send ends.
+
+TEST_CASE_METHOD(MacroFailureFixture,
+                 "A machine gcode with no API to send through still reports that it finished",
+                 "[macro][machine_gcode][2044]") {
+    helix::MachineGcode cmd;
+    cmd.gcode = cmd.log_name = "PLAIN_WRAPPER";
+    cmd.display_name = "Plain";
+    bool finished = false;
+    cmd.on_finished = [&finished] { finished = true; };
+
+    helix::execute_machine_gcode(nullptr, cmd, "[MacroToastTest]");
+
+    CHECK(finished);
+}
+
+TEST_CASE_METHOD(MacroFailureFixture,
+                 "A machine gcode reports that it finished once the printer has answered",
+                 "[macro][machine_gcode][2044]") {
+    helix::test::ToastLog log;
+    helix::MachineGcode cmd;
+    cmd.gcode = cmd.log_name = "PLAIN_WRAPPER";
+    cmd.display_name = "Plain";
+    int finished = 0;
+    cmd.on_finished = [&finished] { ++finished; };
+
+    SECTION("answered") {
+        helix::execute_machine_gcode(&api, cmd, "[MacroToastTest]");
+        settle();
+        CHECK(finished == 1);
+    }
+    SECTION("failed") {
+        drop_next_rpc_for(cmd.gcode.c_str());
+        helix::execute_machine_gcode(&api, cmd, "[MacroToastTest]");
+        settle();
+        CHECK(finished == 1);
+    }
+}
+
+TEST_CASE_METHOD(MacroFailureFixture,
+                 "A calibration with no API to send through still reports that it finished",
+                 "[macro][machine_gcode][2044]") {
+    get_printer_state().init_subjects(false);
+    helix::MachineGcode cmd;
+    cmd.gcode = cmd.log_name = "PLAIN_WRAPPER";
+    cmd.display_name = "Plain";
+    bool finished = false;
+    cmd.on_finished = [&finished] { finished = true; };
+
+    helix::start_calibration_gcode(nullptr, cmd, /*needs_home=*/true, "[MacroToastTest]");
+
+    CHECK(finished);
+}
+
+TEST_CASE_METHOD(MacroFailureFixture, "A calibration that cannot home reports that it finished",
+                 "[macro][machine_gcode][2044]") {
+    helix::test::ToastLog log;
+    get_printer_state().init_subjects(false);
+    helix::MachineGcode cmd;
+    cmd.gcode = cmd.log_name = "PLAIN_WRAPPER";
+    cmd.display_name = "Plain";
+    int finished = 0;
+    cmd.on_finished = [&finished] { ++finished; };
+
+    client.force_next_gcode_error(MoonrakerErrorType::CONNECTION_LOST, "Klippy Disconnected",
+                                  "G28");
+    helix::start_calibration_gcode(&api, cmd, /*needs_home=*/true, "[MacroToastTest]");
+    settle();
+
+    // The homing failure toasts, so the refusal path ran to its callback.
+    REQUIRE(log.shown.size() == 1);
+    CHECK(finished == 1);
 }

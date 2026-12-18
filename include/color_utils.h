@@ -6,13 +6,14 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <string_view>
 
 /**
  * @file color_utils.h
  * @brief Color manipulation and naming utilities
  *
  * Provides functions for describing colors in natural language,
- * converting between color spaces, and color manipulation.
+ * converting between color spaces, and parsing and formatting color values.
  */
 
 namespace helix {
@@ -33,11 +34,21 @@ namespace helix {
  * @return Descriptive color name string
  *
  * @example
- * describe_color(0xFF0000); // Returns "Red" or "Vibrant Red"
- * describe_color(0x808080); // Returns "Gray"
- * describe_color(0x1A237E); // Returns "Dark Blue" or "Deep Indigo"
+ * describe_color(0xFF0000); // Returns "Medium Vibrant Red"
+ * describe_color(0x808080); // Returns "Medium Gray"
+ * describe_color(0x1A237E); // Returns "Deep Blue"
  */
 std::string describe_color(uint32_t rgb);
+
+/**
+ * @brief True when @p name is one describe_color() could give: its own words
+ * in its own order ("Dark Gray", "Light Soft Blue", "Black").
+ *
+ * Such a name says nothing the hex does not, so a stored one is a cache of an
+ * older describe_color() and goes stale when the naming changes. A product's
+ * name ("Galaxy Black", "Navy") is not, and is the spool's own.
+ */
+bool is_derived_color_name(std::string_view name);
 
 /**
  * @brief Convert RGB to HSL color space
@@ -57,8 +68,7 @@ void rgb_to_hsl(uint32_t rgb, float& h, float& s, float& l);
  *
  * 8-digit input is #RRGGBBAA: the alpha byte is dropped and the RGB returned,
  * because no consumer in this tree composites gcode or filament colors. Slicers
- * emit the 8-digit form, so rejecting it is what pushed callers onto ad-hoc
- * strtol conversions that read the channels off by one byte.
+ * emit the 8-digit form.
  *
  * Digits accumulate into a uint32_t directly rather than via strtol, so an
  * 8-digit value with RR >= 0x80 does not saturate to LONG_MAX on 32-bit ARM.
@@ -91,11 +101,30 @@ std::optional<uint32_t> parse_hex_color(const std::string& hex_str);
  */
 std::string color_to_hex_string(uint32_t rgb);
 
+/// The alpha a translucent filament is written with, where a store keeps one:
+/// half way, which every reader of an RRGGBBAA color takes as see-through.
+/// HelixScreen keeps one level (translucent or opaque), so the exact value is
+/// only what other tools show.
+inline constexpr uint8_t kTranslucentFilamentAlpha = 0x80;
+
+/// The alpha byte @p hex states: its last two digits when it is an 8-digit
+/// #RRGGBBAA color, 0xFF for a 3- or 6-digit one, nullopt when it is no color
+/// parse_hex_color() reads.
+std::optional<uint8_t> parse_hex_alpha(const std::string& hex);
+
+/// Whether @p hex is a color below full opacity: any alpha under FF.
+bool hex_color_is_translucent(const std::string& hex);
+
+/// The alpha a filament of that translucency is written with.
+constexpr uint8_t filament_alpha(bool translucent) {
+    return translucent ? kTranslucentFilamentAlpha : uint8_t{0xFF};
+}
+
 /**
  * @brief Key of the palette entry nearest to @p rgb by squared RGB distance.
  *
- * For firmware that stores a colour as an index into a fixed palette, where a
- * colour outside it cannot be stored at all.
+ * For firmware that stores a color as an index into a fixed palette, where a
+ * color outside it cannot be stored at all.
  *
  * @param entries (key, 0xRRGGBB) pairs: a std::map<int, uint32_t>, or a vector
  *        of pairs. Ties keep the first entry.

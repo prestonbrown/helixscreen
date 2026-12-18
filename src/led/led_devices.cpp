@@ -4,7 +4,6 @@
 
 #include "core/text_io.h"
 #include "device_display_name.h"
-#include "i18n_plural.h"
 #include "lvgl.h"
 
 #include <spdlog/fmt/fmt.h>
@@ -39,17 +38,48 @@ bool contains(const std::vector<std::string>& v, const std::string& s) {
     return std::find(v.begin(), v.end(), s) != v.end();
 }
 
+bool is_switchable_klipper_device(const LedStripInfo& d) {
+    return d.backend == LedBackendType::NATIVE || d.backend == LedBackendType::OUTPUT_PIN;
+}
+
+/// "Frame_Light", "enclosure lights", "top-light": a word of the name, split on
+/// `_`, `-` and spaces, is "light" (plural folded). "caselight" has no such word.
+bool names_a_light(const std::string& name) {
+    size_t start = 0;
+    while (start <= name.size()) {
+        size_t end = name.find_first_of("_- ", start);
+        if (end == std::string::npos) {
+            end = name.size();
+        }
+        if (light_name_key(name.substr(start, end - start)) == "light") {
+            return true;
+        }
+        start = end + 1;
+    }
+    return false;
+}
+
 } // namespace
 
 std::string resolve_chamber_light(const std::vector<LedStripInfo>& devices,
-                                  const std::string& fallback) {
+                                  const std::string& fallback,
+                                  const std::vector<std::string>& preferred) {
     for (const char* wanted : kChamberLightNames) {
         const std::string want = light_name_key(wanted);
         for (const auto& d : devices) {
-            if (d.backend != LedBackendType::NATIVE && d.backend != LedBackendType::OUTPUT_PIN) {
-                continue;
+            if (is_switchable_klipper_device(d) && light_name_key(object_name(d.id)) == want) {
+                return d.id;
             }
-            if (light_name_key(object_name(d.id)) == want) {
+        }
+    }
+    for (const auto& d : devices) {
+        if (is_switchable_klipper_device(d) && names_a_light(object_name(d.id))) {
+            return d.id;
+        }
+    }
+    for (const auto& id : preferred) {
+        for (const auto& d : devices) {
+            if (d.id == id) {
                 return d.id;
             }
         }
@@ -146,6 +176,18 @@ std::string device_display_name(const LedStripInfo& device) {
     return helix::prettify_name(object_name(device.id));
 }
 
+namespace {
+
+std::string join_presets(const std::vector<std::string>& presets) {
+    std::string names;
+    for (const auto& p : presets) {
+        names += (names.empty() ? "" : ", ") + (p.empty() ? std::string("—") : p);
+    }
+    return names;
+}
+
+} // namespace
+
 std::string macro_device_note(const LedMacroInfo& macro) {
     auto or_dash = [](const std::string& s) { return s.empty() ? std::string("—") : s; };
     switch (macro.type) {
@@ -158,9 +200,8 @@ std::string macro_device_note(const LedMacroInfo& macro) {
         if (macro.presets.empty()) {
             return lv_tr("No presets configured");
         }
-        return fmt::format(
-            fmt::runtime(ui::tr_plural("{} preset", "{} presets", macro.presets.size())),
-            macro.presets.size());
+        // The G-code each preset runs, as ON/OFF and TOGGLE show theirs.
+        return fmt::format(fmt::runtime(lv_tr("PRESETS: {}")), join_presets(macro.presets));
     }
     return {};
 }

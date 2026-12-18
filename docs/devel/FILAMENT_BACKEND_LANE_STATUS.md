@@ -1,9 +1,9 @@
 # Lane Status Surface backend
 
 `AmsBackendLaneStatus` (`include/ams_backend_lane_status.h`) reads any filament
-system that publishes the Lane Status Surface, lane-status-spec RFC 0001
-(draft 0.1, [prestonbrown/lane-status-spec](https://github.com/prestonbrown/lane-status-spec),
-branch `rfc-0001`). It needs no knowledge of the producer: a firmware mod that
+system that publishes the Lane Status Surface draft
+(0.1, [prestonbrown/lane-status-spec](https://github.com/prestonbrown/lane-status-spec)).
+It needs no knowledge of the producer: a firmware mod that
 adopts the spec gets a filament panel here with no backend of its own
 (prestonbrown/helixscreen#1908).
 
@@ -21,7 +21,7 @@ Discovery records a `lane_status` object in `printer.objects.list`
 - a vendor backend whose objects are present always wins (AFC, Happy Hare,
   OpenAMS, ACE, CFS, IFS, QIDI);
 - a status-only producer that wraps a system read natively (a U1, say) leaves
-  it to that backend, which is what RFC 0001 §4 asks of a consumer;
+  it to that backend, which is what the RFC's §4 asks of a consumer;
 - `lane_status` is the reader for a producer nothing else knows.
 
 `kind` and `wraps` are read but do not move the ranking, because discovery runs
@@ -31,7 +31,7 @@ on the object list, before any status exists.
 
 | Source | Read | Gives |
 |---|---|---|
-| `lane_status` object | subscribed by name, the 12 keys of SPEC.md §2.1 | lanes and their order, current lane, state, error, producer name and version, kind, capabilities |
+| `lane_status` object | subscribed by name, the 12 keys of SPEC.md §2.1 and `tags` (§2.4) | lanes and their order, current lane, state, error, producer name and version, kind, capabilities |
 | `lane_data` namespace | `database_get_namespace`, at start and every 10 s | per-lane identity and presence |
 
 Status updates carry only the keys that changed, so they are merged over the
@@ -48,7 +48,7 @@ lanes draw as one unit, named after the only unit when there is one.
 ## Records
 
 A record joins a lane by its `lane_name`; the outer key is advisory and
-`lane` is the slicer's index, which RFC 0001 lets follow the tool number
+`lane` is the slicer's index, which the RFC lets follow the tool number
 rather than the display order. The writer rule is Part B §8's: a record whose
 `writer` names another producer is skipped, a legacy record (no `writer`) is
 read only for a lane the producer wrote nothing for and then joins by `lane`,
@@ -87,7 +87,8 @@ weight or Spoolman update is not persisted.
 ## Mock
 
 `HELIX_MOCK_AMS=lane_status` (`src/mock/moonraker_client_mock_lane_status.cpp`)
-publishes a producer and its records; `HELIX_MOCK_LANE_STATUS_KIND=status_only`
+publishes a producer, its records and a `lane_tags mock_reader` object with a tag
+on `lane1` and a UID last read on `lane2`; `HELIX_MOCK_LANE_STATUS_KIND=status_only`
 turns it into a status-only producer. See `MOCK_ENVIRONMENT_VARIABLES.md`.
 
 ## Not yet read

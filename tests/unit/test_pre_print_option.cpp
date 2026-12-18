@@ -12,15 +12,14 @@
 #include "pre_print_option.h"
 
 #include <string>
+#include <vector>
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
 
 using nlohmann::json;
 
-// ============================================================================
 // parse_pre_print_option — strategy variants
-// ============================================================================
 
 TEST_CASE("parse_pre_print_option parses MacroParam strategy", "[pre_print_option][parse]") {
     json j = {{"id", "bed_mesh"},
@@ -122,9 +121,7 @@ TEST_CASE("parse_pre_print_option parses RuntimeCommand strategy", "[pre_print_o
     CHECK(p.command_disabled == "WASTE_CHUTE_CLOSE");
 }
 
-// ============================================================================
 // parse_pre_print_option — error paths
-// ============================================================================
 
 TEST_CASE("parse_pre_print_option rejects unknown strategy string", "[pre_print_option][parse]") {
     json j = {{"id", "weird"}, {"strategy", "telepathy"}, {"param_name", "X"}};
@@ -180,9 +177,7 @@ TEST_CASE("parse_pre_print_option rejects missing required fields", "[pre_print_
     }
 }
 
-// ============================================================================
 // parse_pre_print_option_set — set-level behavior
-// ============================================================================
 
 TEST_CASE("parse_pre_print_option_set yields empty set for empty options array",
           "[pre_print_option][set]") {
@@ -243,6 +238,34 @@ TEST_CASE("parse_pre_print_option_set sorts by (category, order)", "[pre_print_o
     CHECK(set.options[3].id == "ai_detect");
 }
 
+TEST_CASE("sort_pre_print_options keeps tied options in input order past sixteen",
+          "[pre_print_option][set]") {
+    // Forty options over two categories, every order left at 0: past sixteen
+    // items an unstable sort is free to shuffle the ties, and the rows show in
+    // this order on screen.
+    std::vector<PrePrintOption> options;
+    std::vector<std::string> expected_quality;
+    std::vector<std::string> expected_mechanical;
+    for (int i = 0; i < 40; ++i) {
+        PrePrintOption opt;
+        opt.id = "opt_" + std::to_string(i);
+        opt.category = (i % 3 == 0) ? PrePrintCategory::Mechanical : PrePrintCategory::Quality;
+        options.push_back(opt);
+        (opt.category == PrePrintCategory::Mechanical ? expected_mechanical : expected_quality)
+            .push_back(opt.id);
+    }
+    std::vector<std::string> expected = expected_mechanical;
+    expected.insert(expected.end(), expected_quality.begin(), expected_quality.end());
+
+    helix::sort_pre_print_options(options);
+
+    std::vector<std::string> ids;
+    for (const auto& opt : options) {
+        ids.push_back(opt.id);
+    }
+    REQUIRE(ids == expected);
+}
+
 TEST_CASE("PrePrintOptionSet::find locates options by id", "[pre_print_option][set]") {
     json j = {{"macro_name", "START_PRINT"},
               {"options", json::array({{{"id", "bed_mesh"},
@@ -260,9 +283,7 @@ TEST_CASE("PrePrintOptionSet::find locates options by id", "[pre_print_option][s
     CHECK(found->id == "bed_mesh");
 }
 
-// ============================================================================
 // Rendering helpers
-// ============================================================================
 
 TEST_CASE("render_macro_param emits KEY=value for both states", "[pre_print_option][render]") {
     json j = {{"id", "bed_mesh"},

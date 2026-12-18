@@ -159,13 +159,11 @@ TEST_CASE_METHOD(LedDiscoveryFixture, "PrinterDiscovery clear resets LED effects
     REQUIRE(discovery.led_macros().empty());
 }
 
-// ============================================================================
 // Exclusion matching
 //
 // The keyword test is deliberately a substring match so it catches LIGHTS,
 // LIGHTING and ILLUMINATE. The exclusion list must NOT be, or it eats real LED
 // macros whose names merely contain an exclusion as a fragment.
-// ============================================================================
 
 TEST_CASE_METHOD(LedDiscoveryFixture,
                  "PrinterDiscovery: LED exclusions match whole words, not fragments",

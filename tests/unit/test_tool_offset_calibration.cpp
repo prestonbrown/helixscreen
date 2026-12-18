@@ -88,9 +88,7 @@ std::string resolved_entry_description(const PrinterDiscovery& hw) {
 
 } // namespace
 
-// ============================================================================
 // Capability
-// ============================================================================
 
 TEST_CASE("tool offset calibration: needs a tool changer AND the macro", "[tool_offset_cal]") {
     // A tool changer without the macro has nothing to run; a single-toolhead
@@ -127,9 +125,7 @@ TEST_CASE("tool offset calibration: a U1 calibrates through its own guided flow"
     CHECK(resolved_guided_flow(calibrating_toolchanger()).empty());
 }
 
-// ============================================================================
 // A changer firmware whose calibration opens a printer-side prompt
-// ============================================================================
 
 namespace {
 
@@ -160,6 +156,23 @@ TEST_CASE("tool offset calibration: a Z-Mod Creator 5 hands the run to its own p
     // The panel never runs a prompt-only macro: its rpc answers before the run.
     CHECK(resolved_panel_gcode(c5).empty());
     CHECK(resolved_guided_flow(c5).empty());
+}
+
+TEST_CASE("tool offset calibration: Z-Mod's prompt flags the heads left out of a run",
+          "[tool_offset_cal]") {
+    // CALIBRATE_EXTRUDERS defaults T0..T3 to 1 and hands its parameters to
+    // _T_CALIBRATE_EXTRUDERS, which skips a head flagged 0.
+    const cal::Procedure p = cal::resolve_procedure(zmod_c5(/*with_calibrate_macro=*/true));
+    CHECK(p.subset_heads == 4);
+    CHECK(cal::subset_gcode(p, {0, 2}) == "CALIBRATE_EXTRUDERS T0=1 T1=0 T2=1 T3=0");
+    CHECK(cal::subset_gcode(p, {3}) == "CALIBRATE_EXTRUDERS T0=0 T1=0 T2=0 T3=1");
+    // Order, duplicates and numbers past the flagged heads change nothing.
+    CHECK(cal::subset_gcode(p, {2, 0, 2, 7, -1}) == "CALIBRATE_EXTRUDERS T0=1 T1=0 T2=1 T3=0");
+    // Every head is the macro's own default: the bare macro.
+    CHECK(cal::subset_gcode(p, {0, 1, 2, 3}) == "CALIBRATE_EXTRUDERS");
+    // No head is no run.
+    CHECK(cal::subset_gcode(p, {}).empty());
+    CHECK(cal::subset_gcode(p, {9}).empty());
 }
 
 TEST_CASE("tool offset calibration: the prompt needs the macro and the changer",
@@ -218,6 +231,20 @@ TEST_CASE("tool offset calibration: an OpenCreator Creator 5 opens its offset wi
     CHECK(resolved_prompt_gcode(c5) == "C5_CALIBRATE_OFFSETS");
     CHECK(resolved_panel_gcode(c5).empty());
     CHECK(resolved_guided_flow(c5).empty());
+}
+
+TEST_CASE("tool offset calibration: a procedure without head flags always runs every head",
+          "[tool_offset_cal]") {
+    // OpenCreator's wizard picks its own tool; klipper-toolchanger's and VRTX's
+    // macros take no head list.
+    const cal::Procedure wizard = cal::resolve_procedure(
+        opencreator_c5(/*with_calibrate_macro=*/true, /*with_afc_changer=*/true));
+    CHECK(wizard.subset_heads == 0);
+    CHECK(cal::subset_gcode(wizard, {1}) == "C5_CALIBRATE_OFFSETS");
+
+    const cal::Procedure panel = cal::resolve_procedure(calibrating_toolchanger());
+    CHECK(panel.subset_heads == 0);
+    CHECK(cal::subset_gcode(panel, {0}) == "CALIBRATE_TOOL_OFFSETS");
 }
 
 TEST_CASE("tool offset calibration: OpenCreator's wizard outranks a Z-Mod-named prompt",
@@ -289,9 +316,7 @@ TEST_CASE("tool offset calibration: a macro toolchanger and a bare printer send 
     CHECK(resolved_panel_gcode(bare).empty());
 }
 
-// ============================================================================
 // INDX: the entry seats a tool by hand
-// ============================================================================
 
 namespace {
 
@@ -353,9 +378,7 @@ TEST_CASE("tool offset calibration: the Advanced row's description follows the l
     PrinterStateTestAccess::reset(state);
 }
 
-// ============================================================================
 // Precedence across every procedure
-// ============================================================================
 
 TEST_CASE("tool offset calibration: each procedure outranks the ones after it",
           "[tool_offset_cal]") {

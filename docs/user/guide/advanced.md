@@ -4,7 +4,20 @@
 
 Access via the **More** icon in the navigation bar.
 
-The panel groups its rows into sections (Tools, Calibration, and so on). A row that does not apply to your printer is hidden, and a section with no rows left disappears along with its heading. Calibration rows, including **Pressure Advance** on printers that can measure it, are covered in [Calibration & Tuning](calibration.md); **Dry Filament** is covered in [Drying Filament on the Bed](temperature.md#drying-filament-on-the-bed).
+The panel groups its rows into sections. A row that does not apply to your printer is hidden, and a section with no rows left disappears along with its heading.
+
+| Section | Rows |
+|---------|------|
+| **CONSOLE** | **Macro Browser**, **G-code Console**, **Host Terminal** (once it is turned on under **HOST ACCESS**) |
+| **MAINTENANCE** | **Cold Pull**, **Dry Filament** |
+| **FILAMENT** | **Spoolman** (it reads **Not configured** when your printer has no Spoolman server) |
+| **HISTORY** | **Print History**, **Notification History**, **Timelapse Videos** |
+| **ADD-ONS** | **Setup Timelapse**, the **HelixPrint Plugin** rows (install, overview, uninstall), the **Helper Macros** rows |
+| **CALIBRATION** | **Calibration**, **Probe Management** |
+| **HOST ACCESS** | The **Host Terminal** switch |
+| **POWER** | **Shutdown**, **Reboot** |
+
+Calibration rows, including **Pressure Advance** on printers that can measure it, are covered in [Calibration & Tuning](calibration.md); **Dry Filament** is covered in [Drying Filament on the Bed](temperature.md#drying-filament-on-the-bed).
 
 ---
 
@@ -65,9 +78,39 @@ Turn a filter **off** if you want to see that output — for example, turn off "
 
 ---
 
+## Host Terminal
+
+The Host Terminal is a command-line shell on the computer that runs HelixScreen: the Raspberry Pi, the printer's own board, or the desktop. Use it to check a log, edit a file or run a command without an ssh session. It is off until you turn it on, because anyone at the screen can then run commands there. The shell runs as the user HelixScreen runs as, which is root on most printer firmware, so it can change or break the system, including the printer's firmware.
+
+The feature does not exist on Android, and it is missing from builds that leave it out. Where it is unavailable, neither the **HOST ACCESS** section nor the **Host Terminal** row appears.
+
+**Turning it on**
+
+1. Open **Advanced** and scroll to the **HOST ACCESS** section.
+2. Switch **Host Terminal** on.
+3. The **Host Terminal** row, described as "A shell on the machine running this screen", now appears under **CONSOLE**, next to **G-code Console**.
+
+Switch it off in the same place to hide the row again.
+
+**Using it**
+
+1. Tap **Host Terminal** under **CONSOLE**.
+2. The first time, a warning names the user the shell runs as. Tap **Open Terminal** to continue. It does not ask again.
+3. Tap the terminal to bring up the keyboard and type. Everything you type goes straight to the shell.
+4. Above the terminal, while the on-screen keyboard is up, a row of keys covers what the keyboard lacks: **Ctrl**, **Esc**, **Tab** and the four arrow keys. **Ctrl** latches for the next key you type, so tap **Ctrl** and then **c** to stop a running command. With a hardware keyboard the row is hidden and you type as usual.
+5. Scroll the terminal to read lines that moved off the top.
+
+When you leave the shell with `exit`, the screen says **The shell exited. Tap the terminal to start a new one.** Tap the terminal to start a fresh shell. If the shell cannot start at all, the message **The shell could not start** gives the reason.
+
+![The HOST ACCESS switch on the Advanced screen](../../images/user/advanced-host-access.png)
+
+![The Host Terminal with its key row](../../images/user/advanced-host-terminal.png)
+
+---
+
 ## Cold Pull
 
-A cold pull cleans a partly clogged nozzle. You melt filament into the nozzle, let it cool until it is firm, then pull it out by hand so the burnt residue comes out with it. **Cold Pull** in the Tools section walks you through it, and so does the **Cold Pull** button on the "Nozzle clog detected" alert.
+A cold pull cleans a partly clogged nozzle. You melt filament into the nozzle, let it cool until it is firm, then pull it out by hand so the burnt residue comes out with it. **Cold Pull** in the **MAINTENANCE** section walks you through it, and so does the **Cold Pull** button on the "Nozzle clog detected" alert.
 
 1. **Choose the material.** PLA, Nylon or cleaning filament. Each has a soak temperature (how hot the nozzle gets) and a pull temperature (when you pull). Adjust either in 5 °C steps; your change is remembered for that material. Do not cold pull a coated nozzle.
 2. **Get the toolhead ready.** The screen can park the head if the printer is homed and has a park macro. Unload the current filament first, unless your filament system has a lane loaded in the head, in which case that filament is used.
@@ -88,7 +131,7 @@ Browse and execute all of your Klipper macros.
 
 **Opening the Macros panel:**
 
-- Navigate to **Advanced > Macros**, or
+- Navigate to **Advanced > Macro Browser**, or
 - Add the **Macros** widget to your home panel for one-tap access
 
 **Browsing macros:**
@@ -208,7 +251,7 @@ A **power-cycle button** appears on the home panel when power devices are config
 
 ### Full Power Panel
 
-1. Navigate to **Advanced > Power Devices**, or **Settings > Devices > Power Devices** (hidden when no power devices are detected)
+1. Navigate to **Settings > Devices > Power Devices** (hidden when no power devices are detected)
 2. Toggle individual devices on/off with switches
 
 **Main Power Button section:**
@@ -221,7 +264,7 @@ At the top of the power panel, a **"Main Power Button"** section lets you choose
 
 ### Auto-Discovery
 
-HelixScreen automatically discovers power devices from Moonraker when it connects to your printer. On first discovery, all devices are selected for the home panel button by default. The **Power Devices** row in the Advanced panel is hidden when no power devices are available.
+HelixScreen automatically discovers power devices from Moonraker when it connects to your printer. On first discovery, all devices are selected for the home panel button by default. The **Power Devices** row in **Settings > Devices** is hidden when no power devices are available.
 
 ### Locking During Prints
 
@@ -295,13 +338,13 @@ There is nothing to switch on: Printer Events is always recorded.
 
 ## Timelapse
 
-Record timelapse videos of your prints automatically using the [moonraker-timelapse](https://github.com/mainsail-crew/moonraker-timelapse) plugin.
+Record timelapse videos of your prints automatically using the [moonraker-timelapse](https://github.com/mainsail-crew/moonraker-timelapse) plugin. Layer mode, the plugin's default, needs one line added to your slicer before it records anything: [Timelapse](timelapse.md) explains the recording modes, the slicer setup and the warning HelixScreen shows when a file would record no frames.
 
 ### Setup
 
 If the timelapse plugin is not installed, HelixScreen detects this and offers a guided **Install Wizard**:
 
-1. Navigate to **Advanced > Timelapse Setup**
+1. Navigate to **Advanced > Setup Timelapse** (in the **ADD-ONS** section)
 2. When HelixScreen runs on the same computer as Moonraker, it downloads and links the plugin itself, with no SSH needed. When Moonraker runs on another machine, or HelixScreen cannot tell yet, the screen shows the commands to run over SSH, and you tap **Check Again** afterwards
 3. HelixScreen will configure your `moonraker.conf` automatically
    Videos need `ffmpeg` on the printer. If it is missing, the screen tells you the command to install it, and recording still works without it.
@@ -312,7 +355,7 @@ If the timelapse plugin is not installed, HelixScreen detects this and offers a 
 Navigate to **Settings > Printing > Timelapse** to configure:
 
 - **Enable/disable** timelapse recording
-- **Recording mode**: Layer Macro (snapshot at each layer) or Hyperlapse (time-based)
+- **Recording mode**: Layer (a frame at each layer change, which needs one line in your slicer) or Hyperlapse (a frame on a timer). See [Timelapse](timelapse.md) for the slicer line and what each mode trades
 - **Framerate**: 15, 24, 30, or 60 fps
 - **Auto-render**: Automatically create videos when prints finish
 
@@ -324,7 +367,8 @@ Navigate to **Advanced > Timelapse Videos** to browse your recorded timelapses:
 
 - **Thumbnail grid** with responsive card sizing that adapts to your screen
 - Each card shows a **video thumbnail**, filename, file size, and date
-- **Tap** a card to play the video fullscreen (requires mpv or ffplay on your device)
+- **Tap** a card to play the video full screen, right on the printer's display. Tap the video to show the controls: play and pause, a scrub bar to jump anywhere, and replay at the end. Playback needs `ffmpeg` on the device running HelixScreen.
+- Without `ffmpeg`, on very small boards (under 512 MB of memory or a single core), or while a print is running, a tap shows a **QR code** instead: scan it with your phone to watch the video there.
 - **Long-press** a card to delete it (with confirmation)
 - Videos are stored on your printer and managed by the timelapse plugin
 

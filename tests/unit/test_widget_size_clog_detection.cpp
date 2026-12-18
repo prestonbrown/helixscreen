@@ -57,18 +57,19 @@ int piece_w(lv_obj_t* track, const char* name) {
     return lv_obj_is_hidden(obj) ? 0 : lv_obj_get_width(obj);
 }
 
-/// Push one sample through the subjects the bar observes.
-void publish(int mode, int value, int danger, int peak, int warning = 0) {
+/// Push one sample through the subjects the first copy's bar observes.
+void publish(int mode, int value, int danger, int peak, int warning = 0, int peak_lo = 0) {
     auto set = [](const char* name, int v) {
         lv_subject_t* s = lv_xml_get_subject(nullptr, name);
         REQUIRE(s != nullptr);
         lv_subject_set_int(s, v);
     };
-    set("clog_meter_mode", mode);
-    set("clog_meter_value", value);
-    set("clog_meter_danger_pct", danger);
-    set("clog_meter_peak_pct", peak);
-    set("clog_meter_warning", warning);
+    set("clog_detection_mode", mode);
+    set("clog_detection_value", value);
+    set("clog_detection_danger_pct", danger);
+    set("clog_detection_peak_pct", peak);
+    set("clog_detection_peak_lo_pct", peak_lo);
+    set("clog_detection_warning", warning);
 }
 } // namespace
 
@@ -95,14 +96,15 @@ TEST_CASE("clog_detection is authored two cells wide and one tall",
 TEST_CASE_METHOD(LVGLUITestFixture, "clog_detection lays the bar out from the measured track",
                  "[widget_size][clog_detection][1017]") {
     PanelWidgetManager::instance().init_widget_subjects();
-    // The bar reads AmsState's clog_meter_* subjects, and clog_bar_body.xml
-    // binds its labels to them, so they must exist before the page is built.
+    // The bar reads the copy's own reading, and clog_bar_body.xml binds the
+    // note to AmsState's clog_meter_* subjects, so those must exist before the
+    // page is built.
     AmsState::instance().init_subjects(true);
 
     const auto* def = find_widget_def("clog_detection");
     REQUIRE(def != nullptr);
 
-    PanelWidgetHarness<ClogDetectionWidget> h(test_screen());
+    PanelWidgetHarness<ClogDetectionWidget> h(test_screen(), "clog_detection");
     REQUIRE(h.root() != nullptr);
 
     // The 2x1 default at a mid-tier cell.
@@ -146,10 +148,10 @@ TEST_CASE_METHOD(LVGLUITestFixture, "clog_detection lays the bar out from the me
 
     SECTION("Flowguard grows out from the centre and shades both ends") {
         const int mode = static_cast<int>(ui::ClogMeterMode::Flowguard);
-        publish(mode, /*value=*/-45, /*danger=*/80, /*peak=*/62);
+        publish(mode, /*value=*/-45, /*danger=*/80, /*peak=*/62, /*warning=*/0, /*peak_lo=*/30);
         const int track_w = measure();
 
-        const auto g = ui::clog_bar_geometry(mode, -45, 80, 62, track_w);
+        const auto g = ui::clog_bar_geometry(mode, -45, 80, 62, track_w, 30);
         // Fill ends at the centre and runs back toward the tangle end.
         CHECK(piece_x(track, "clog_bar_fill") == g.fill_x);
         CHECK(piece_x(track, "clog_bar_fill") + piece_w(track, "clog_bar_fill") == track_w / 2);
@@ -159,8 +161,11 @@ TEST_CASE_METHOD(LVGLUITestFixture, "clog_detection lays the bar out from the me
         CHECK(piece_w(track, "clog_bar_danger_hi") == g.danger_hi_w);
         CHECK(piece_w(track, "clog_bar_danger_lo") == piece_w(track, "clog_bar_danger_hi"));
 
-        // The peak went to the side the reading is leaning toward.
-        CHECK(piece_x(track, "clog_bar_peak") < track_w / 2);
+        // Each end carries its own worst reading.
+        CHECK(piece_x(track, "clog_bar_peak") == g.peak_x);
+        CHECK(piece_x(track, "clog_bar_peak") > track_w / 2);
+        CHECK(piece_x(track, "clog_bar_peak_lo") == g.peak_lo_x);
+        CHECK(piece_x(track, "clog_bar_peak_lo") < track_w / 2);
 
         // A symmetrical mode marks both thresholds, each on the inside edge of
         // its shading — the rule has to sit inside the zone it opens, or it
@@ -172,12 +177,13 @@ TEST_CASE_METHOD(LVGLUITestFixture, "clog_detection lays the bar out from the me
 
     SECTION("nothing to report draws no fill and no peak") {
         publish(static_cast<int>(ui::ClogMeterMode::Buffer), /*value=*/0, /*danger=*/75,
-                /*peak=*/0);
+                /*peak=*/0, /*warning=*/0, /*peak_lo=*/50);
         measure();
 
         CHECK(piece_w(track, "clog_bar_fill") == 0);
-        CHECK(piece_x(track, "clog_bar_marker") == -1); // no fill to lead
-        CHECK(piece_x(track, "clog_bar_peak") == -1);   // no worst case recorded
+        CHECK(piece_x(track, "clog_bar_marker") == -1);  // no fill to lead
+        CHECK(piece_x(track, "clog_bar_peak") == -1);    // no worst case recorded
+        CHECK(piece_x(track, "clog_bar_peak_lo") == -1); // a linear mode has no low end
     }
 }
 
@@ -191,7 +197,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "clog_detection relays out when the widget i
     const auto* def = find_widget_def("clog_detection");
     REQUIRE(def != nullptr);
 
-    PanelWidgetHarness<ClogDetectionWidget> h(test_screen());
+    PanelWidgetHarness<ClogDetectionWidget> h(test_screen(), "clog_detection");
     REQUIRE(h.root() != nullptr);
 
     const int mode = static_cast<int>(ui::ClogMeterMode::Encoder);
@@ -228,7 +234,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "clog_detection re-measures when the mode ch
     const auto* def = find_widget_def("clog_detection");
     REQUIRE(def != nullptr);
 
-    PanelWidgetHarness<ClogDetectionWidget> h(test_screen());
+    PanelWidgetHarness<ClogDetectionWidget> h(test_screen(), "clog_detection");
     REQUIRE(h.root() != nullptr);
     h.resize(def->colspan, def->rowspan, 240, 112);
 
@@ -274,7 +280,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "clog_detection draws the threshold over the
     const auto* def = find_widget_def("clog_detection");
     REQUIRE(def != nullptr);
 
-    PanelWidgetHarness<ClogDetectionWidget> h(test_screen());
+    PanelWidgetHarness<ClogDetectionWidget> h(test_screen(), "clog_detection");
     REQUIRE(h.root() != nullptr);
     h.resize(def->colspan, def->rowspan, 240, 112);
 
@@ -310,7 +316,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "clog_detection is the bar alone",
     PanelWidgetManager::instance().init_widget_subjects();
     AmsState::instance().init_subjects(true);
 
-    PanelWidgetHarness<ClogDetectionWidget> h(test_screen());
+    PanelWidgetHarness<ClogDetectionWidget> h(test_screen(), "clog_detection");
     REQUIRE(h.root() != nullptr);
     CHECK(h.child("filament_health_carousel") == nullptr);
     CHECK(h.child("clog_bar_track") != nullptr);
@@ -334,4 +340,47 @@ TEST_CASE_METHOD(LVGLUITestFixture,
 
     AmsStateTestAccess::sync_clog_meter(ams, test::fps_units({0.71f}));
     CHECK(lv_subject_get_int(gate) == 0);
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture, "clog_detection: two copies each show their own source",
+                 "[widget_size][clog_detection][multi_instance]") {
+    PanelWidgetManager::instance().init_widget_subjects();
+    auto& ams = AmsState::instance();
+    ams.init_subjects(true);
+
+    PanelWidgetHarness<ClogDetectionWidget> encoder(
+        test_screen(), HarnessConfig{{{"source", 1}, {"danger_threshold", 60}}}, "clog_detection");
+    PanelWidgetHarness<ClogDetectionWidget> flowguard(test_screen(), HarnessConfig{{{"source", 2}}},
+                                                      "clog_detection:2");
+
+    // A printer with both detectors: the unconfigured reading picks Flowguard.
+    AmsSystemInfo info;
+    info.encoder_info.enabled = true;
+    info.flowguard_info.enabled = true;
+    AmsStateTestAccess::sync_clog_meter(ams, info);
+
+    auto subject_int = [](const char* name) {
+        lv_subject_t* s = lv_xml_get_subject(nullptr, name);
+        REQUIRE(s != nullptr);
+        return lv_subject_get_int(s);
+    };
+    CHECK(subject_int("clog_meter_mode") == static_cast<int>(ui::ClogMeterMode::Flowguard));
+    CHECK(subject_int("clog_detection_mode") == static_cast<int>(ui::ClogMeterMode::Encoder));
+    CHECK(subject_int("clog_detection_2_mode") == static_cast<int>(ui::ClogMeterMode::Flowguard));
+    CHECK(subject_int("clog_detection_danger_pct") == 60);
+    CHECK(subject_int("clog_detection_2_danger_pct") == 80);
+
+    // Each copy's bar draws its own mode: only Flowguard labels its ends.
+    CHECK(lv_obj_is_hidden(encoder.child("clog_bar_label_left")));
+    CHECK_FALSE(lv_obj_is_hidden(flowguard.child("clog_bar_label_left")));
+
+    // Neither copy's config reaches the reading the other clog surfaces show.
+    AmsSystemInfo encoder_only;
+    encoder_only.encoder_info.enabled = true;
+    AmsStateTestAccess::sync_clog_meter(ams, encoder_only);
+    CHECK(subject_int("clog_meter_mode") == static_cast<int>(ui::ClogMeterMode::Encoder));
+    CHECK(subject_int("clog_meter_danger_pct") != 60);
+    CHECK(subject_int("clog_detection_2_mode") == 0);
+
+    AmsStateTestAccess::sync_clog_meter(ams, AmsSystemInfo{});
 }

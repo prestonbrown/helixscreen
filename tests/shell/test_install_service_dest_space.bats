@@ -52,9 +52,7 @@ split_filesystems() {
     }
 }
 
-# ---------------------------------------------------------------------------
 # The probe
-# ---------------------------------------------------------------------------
 
 @test "check_service_dest_space: aborts when the service filesystem cannot take the write" {
     split_filesystems
@@ -130,6 +128,33 @@ sysv_self_update_unwritable() {
     contains "Cannot write the service definition" "$output"
 }
 
+@test "check_service_dest_space: a SysV self-update whose init script has the bare PATH line warns and proceeds" {
+    sysv_self_update_unwritable
+    printf '#!/bin/sh\nexport PATH="/usr/sbin:/usr/bin:/sbin:/bin:${PATH:-}"\n' > "$INIT_SCRIPT_DEST"
+    grep -qxF 'export PATH="/usr/sbin:/usr/bin:/sbin:/bin:${PATH:-}"' "$INIT_SCRIPT_DEST"
+
+    run check_service_dest_space
+    [ "$status" -eq 0 ]
+    contains "WARN: " "$output"
+    lacks "Cannot write the service definition" "$output"
+}
+
+@test "install_service_sysv: after a refused probe the self-update leaves the bare PATH line alone" {
+    sysv_self_update_unwritable
+    printf '#!/bin/sh\nexport PATH="/usr/sbin:/usr/bin:/sbin:/bin:${PATH:-}"\n' > "$INIT_SCRIPT_DEST"
+    chmod 755 "$INIT_SCRIPT_DEST"
+    local before
+    before=$(md5sum "$INIT_SCRIPT_DEST" | awk '{print $1}')
+
+    check_service_dest_space
+    [ "$SERVICE_DEST_WRITE_FAILED" = 1 ]
+    run install_service_sysv
+
+    [ "$status" -eq 0 ]
+    [ "$before" = "$(md5sum "$INIT_SCRIPT_DEST" | awk '{print $1}')" ]
+    contains "INFO: Leaving $INIT_SCRIPT_DEST as it is" "$output"
+}
+
 @test "_self_update_needs_service_write: a fresh install always writes the service" {
     sysv_self_update_unwritable
     unset HELIX_SELF_UPDATE
@@ -174,9 +199,7 @@ sysv_self_update_unwritable() {
     grep -q "etc/init.d" "$BATS_TEST_TMPDIR/probe-target"
 }
 
-# ---------------------------------------------------------------------------
 # Redundant-check suppression
-# ---------------------------------------------------------------------------
 
 @test "check_service_dest_space: skips silently when both live on one filesystem" {
     # No split_filesystems: the real _fs_id sees one tmpdir filesystem.
@@ -192,9 +215,7 @@ sysv_self_update_unwritable() {
     [ -z "$output" ]
 }
 
-# ---------------------------------------------------------------------------
 # The message has to send the user to the right partition
-# ---------------------------------------------------------------------------
 
 @test "the failure names the service filesystem, not the roomy install one" {
     split_filesystems
@@ -220,9 +241,7 @@ sysv_self_update_unwritable() {
     echo "$output" | grep -q "du -k $BATS_TEST_TMPDIR/overlay/upper/\*"
 }
 
-# ---------------------------------------------------------------------------
 # _overlay_upperdir parsing
-# ---------------------------------------------------------------------------
 
 @test "_overlay_upperdir: extracts upperdir from a K1-shaped /proc/mounts" {
     cat > "$BATS_TEST_TMPDIR/mounts" <<'EOF'
@@ -249,9 +268,7 @@ EOF
     [ -z "$(_overlay_upperdir "$BATS_TEST_TMPDIR/mounts")" ]
 }
 
-# ---------------------------------------------------------------------------
 # Ordering: the refusal is worthless if it fires after the screen goes dark
-# ---------------------------------------------------------------------------
 
 @test "the space checks run before the stock UI is stopped and before the download" {
     local main_sh="$LIB_DIR/main.sh"
@@ -287,9 +304,7 @@ EOF
         grep -q 'check_service_dest_space'
 }
 
-# ---------------------------------------------------------------------------
 # The bundled installer is what users actually curl
-# ---------------------------------------------------------------------------
 
 @test "the generated install.sh carries the service-destination check" {
     grep -q 'check_service_dest_space()' "$INSTALL_BUNDLE"

@@ -48,7 +48,7 @@ class ConsolePanel : public OverlayBase {
   public:
     ~ConsolePanel() override;
 
-    // === OverlayBase interface ===
+    // OverlayBase interface
     void init_subjects() override;
     void deinit_subjects();
     void register_callbacks() override;
@@ -65,7 +65,7 @@ class ConsolePanel : public OverlayBase {
         return "Console";
     }
 
-    // === Lifecycle hooks ===
+    // Lifecycle hooks
     void on_activate() override;
     void on_deactivating(DeactivateReason reason) override;
     void on_ui_destroyed() override;
@@ -163,6 +163,9 @@ class ConsolePanel : public OverlayBase {
 
     /// Append a single entry, create its widget, and auto-scroll if appropriate
     void add_entry(const GcodeEntry& entry);
+
+    /// Append a line the app itself writes (not Klipper output), styled as a response.
+    void add_status_line(const std::string& text);
 
     /// Subscribe to real-time G-code responses (called from on_activate)
     void subscribe_to_gcode_responses();

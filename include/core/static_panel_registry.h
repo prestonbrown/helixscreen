@@ -54,9 +54,11 @@ class StaticPanelRegistry {
     /**
      * @brief Check if destroy_all() is currently executing
      *
-     * During destroy_all(), callers should skip lv_obj_delete() calls
-     * because lv_deinit() (called after destroy_all()) cleans up all
-     * LVGL objects. Attempting to delete risks use-after-free.
+     * During destroy_all(), callers should skip lv_obj_delete() calls;
+     * attempting to delete risks use-after-free. That is safe because the
+     * widgets go anyway: lv_deinit() follows destroy_all() on full shutdown,
+     * and a printer switch frees the roots that record_orphaned_widget()
+     * hands back.
      */
     static bool is_destroying_all();
 
@@ -100,14 +102,6 @@ class StaticPanelRegistry {
      *          lv_deinit() free every widget.
      */
     std::vector<lv_obj_t*> destroy_all();
-
-    /**
-     * @brief Clear all registered entries without running callbacks
-     *
-     * Used during soft restart (printer switching) after destroy_all() has run,
-     * to ensure no stale entries remain before re-initialization registers new ones.
-     */
-    void clear();
 
     /**
      * @brief Get count of registered panels (for testing/debugging)

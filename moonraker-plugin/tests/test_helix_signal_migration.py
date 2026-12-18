@@ -144,9 +144,6 @@ class TestFirmwareManaged:
     installer detects it with; a printer with none of them is not managed."""
 
     @pytest.mark.parametrize("marker, is_dir", [
-        # Snapmaker U1 extended firmware (paxx)
-        ("oem/apps/helixscreen", True),
-        ("etc/hooks/lmd.d/30-helixscreen.sh", False),
         # Z-Mod: its marker file, and its chroot seen from the host
         ("ZMOD", False),
         ("usr/data/.mod/.zmod/usr/bin", True),
@@ -168,6 +165,51 @@ class TestFirmwareManaged:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text("")
         assert FIRMWARE_MANAGED(str(tmp_path))
+
+    @staticmethod
+    def _paxx(root, gui, package=True):
+        hook = root / "etc/hooks/lmd.d/30-helixscreen.sh"
+        hook.parent.mkdir(parents=True)
+        hook.write_text("")
+        if package:
+            binary = root / "oem/apps/helixscreen/latest/bin/helix-screen"
+            binary.parent.mkdir(parents=True)
+            binary.write_text("")
+            binary.chmod(0o755)
+        if gui is not None:
+            cfg = root / "oem/printer_data/config/extended/extended2.cfg"
+            cfg.parent.mkdir(parents=True)
+            cfg.write_text(f"[web]\nfrontend: fluidd\n\n[components]\ngui: {gui}\n")
+
+    def test_paxx_running_its_package_is_firmware_managed(self, tmp_path):
+        self._paxx(tmp_path, "helixscreen")
+        assert migration.firmware_owner(str(tmp_path)) == "paxx"
+
+    @pytest.mark.parametrize("gui", ["snapmaker", None])
+    def test_paxx_on_its_stock_ui_does_not_own_our_install(self, tmp_path, gui):
+        # paxx ships the lmd hook whatever gui selects, and the package runs
+        # only through it.
+        self._paxx(tmp_path, gui)
+        assert not FIRMWARE_MANAGED(str(tmp_path))
+
+    def test_paxx_with_no_package_to_bind_does_not_own_our_install(self, tmp_path):
+        self._paxx(tmp_path, "helixscreen", package=False)
+        assert not FIRMWARE_MANAGED(str(tmp_path))
+
+    def test_paxx_config_that_does_not_parse_fails_closed(self, tmp_path):
+        self._paxx(tmp_path, None)
+        cfg = tmp_path / "oem/printer_data/config/extended/extended2.cfg"
+        cfg.parent.mkdir(parents=True)
+        cfg.write_text("gui: snapmaker\n")
+        assert migration.firmware_owner(str(tmp_path)) == "paxx"
+
+    def test_paxx_config_only_under_home_lava_is_not_read(self, tmp_path):
+        # The lmd hook reads only the /oem path.
+        self._paxx(tmp_path, None)
+        cfg = tmp_path / "home/lava/printer_data/config/extended/extended2.cfg"
+        cfg.parent.mkdir(parents=True)
+        cfg.write_text("[components]\ngui: helixscreen\n")
+        assert not FIRMWARE_MANAGED(str(tmp_path))
 
     def test_no_marker_is_not_firmware_managed(self, tmp_path):
         (tmp_path / "usr/data/config").mkdir(parents=True)
@@ -415,4 +457,4 @@ class TestFeatureEntry:
         assert "/server/helix/signal_migration" not in mock_server.endpoints
 
     def test_the_plugin_version_moved_past_the_last_release(self):
-        assert helix_print.PLUGIN_VERSION == "1.5.0"
+        assert helix_print.PLUGIN_VERSION == "1.5.4"

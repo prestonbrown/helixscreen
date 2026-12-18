@@ -39,6 +39,22 @@ EnvironmentZone box(int unit, const char* label, bool dryer, bool active = false
     return z;
 }
 
+// One chamber of a standalone dryer: its unit_index is a registry handle.
+EnvironmentZone standalone_zone(int handle, const char* device, const char* zone_id,
+                                const char* label, bool active = false) {
+    EnvironmentZone z;
+    z.id = std::string("sd/native/") + device + "/" + zone_id;
+    z.label = label;
+    z.host = printer::ZoneHostKind::Standalone;
+    z.device_id = device;
+    z.device_label = "Flashforge VDS";
+    z.unit_index = handle;
+    z.dryer.supported = true;
+    z.dryer.active = active;
+    z.state = active ? ZoneDryingState::Active : ZoneDryingState::Idle;
+    return z;
+}
+
 } // namespace
 
 TEST_CASE("dryer summary: nothing to dry with is unavailable", "[dryer][summary]") {
@@ -95,6 +111,26 @@ TEST_CASE("dryer summary: progress is 1 - remaining / duration, -1 when unknown"
     CHECK(s.sources[0].progress_pct == 75);
     CHECK(s.sources[1].progress_pct == -1);
     CHECK(s.sources[1].drying);
+}
+
+TEST_CASE("dryer summary: a cycle whose time left is not reported shows none",
+          "[dryer][summary][drying_report]") {
+    // DryerInfo's 0 is an unreported time left; the summary's unknown is -1.
+    DryerSummaryInput in;
+    in.zones = {box(0, "A", true, true, 0, 240), box(1, "B", true, true, 30, 240)};
+    const DryerSummary s = summarize_dryers(in);
+    CHECK(s.sources[0].drying);
+    CHECK(s.sources[0].remaining_min == -1);
+    CHECK(s.sources[0].progress_pct == -1);
+    // The one with a known end ranks first, not the unknown one.
+    REQUIRE(primary_source(s) != nullptr);
+    CHECK(primary_source(s)->name == "B");
+
+    DryerInfo d;
+    d.active = true;
+    d.duration_min = 240;
+    CHECK(d.known_remaining_min() == -1);
+    CHECK(d.get_progress_pct() == -1);
 }
 
 TEST_CASE("dryer summary: an idle source carries no cycle numbers", "[dryer][summary]") {
@@ -286,4 +322,87 @@ TEST_CASE("dryer summary: a chamber cycle with nothing left reads 0 and 100 perc
     const DryerSummary s = summarize_dryers(in);
     CHECK(s.sources[0].remaining_min == 0);
     CHECK(s.sources[0].progress_pct == 100);
+}
+
+TEST_CASE("dryer summary: two standalone zones are two Box sources carrying their host",
+          "[dryer][summary][standalone]") {
+    DryerSummaryInput in;
+    in.zones = {standalone_zone(4, "vds", "a", "Chamber A"),
+                standalone_zone(5, "vds", "b", "Chamber B", true)};
+    const DryerSummary s = summarize_dryers(in);
+    REQUIRE(s.sources.size() == 2);
+    for (const auto& src : s.sources) {
+        CHECK(src.kind == DryerSourceKind::Box);
+        CHECK(src.host == printer::ZoneHostKind::Standalone);
+    }
+    CHECK(s.sources[0].unit_index == 4);
+    CHECK(s.sources[1].unit_index == 5);
+    // A dryer with several chambers names each by device and chamber.
+    CHECK(s.sources[0].name == "Flashforge VDS Chamber A");
+    CHECK(s.sources[1].name == "Flashforge VDS Chamber B");
+}
+
+TEST_CASE("dryer summary: a dryer with one zone is named by its device",
+          "[dryer][summary][standalone]") {
+    DryerSummaryInput in;
+    in.zones = {standalone_zone(7, "vds", "a", "Chamber A")};
+    REQUIRE(summarize_dryers(in).sources.size() == 1);
+    CHECK(summarize_dryers(in).sources[0].name == "Flashforge VDS");
+}
+
+TEST_CASE("dryer summary: a standalone handle equal to an AMS unit does not dedupe against it",
+          "[dryer][summary][standalone]") {
+    DryerSummaryInput in;
+    // No heater name on either: the filament-system box keys on its unit number, which
+    // the standalone zone's handle equals.
+    in.zones = {box(0, "AMS Box", true), standalone_zone(0, "vds", "a", "Chamber A")};
+    const DryerSummary s = summarize_dryers(in);
+    REQUIRE(s.sources.size() == 2);
+    CHECK(s.sources[0].host == printer::ZoneHostKind::FilamentSystem);
+    CHECK(s.sources[1].host == printer::ZoneHostKind::Standalone);
+}
+
+TEST_CASE("dryer summary: a tap carries the source's host and handle",
+          "[dryer][summary][standalone][tap]") {
+    DryerSummaryInput in;
+    in.zones = {standalone_zone(9, "vds", "b", "Chamber B", true)};
+    const DryerTap tile = tap_for_tile(summarize_dryers(in));
+    CHECK(tile.target == DryerTapTarget::Environment);
+    CHECK(tile.unit_index == 9);
+    CHECK(tile.host == printer::ZoneHostKind::Standalone);
+
+    in.zones = {box(1, "AMS Box", true)};
+    CHECK(tap_for_tile(summarize_dryers(in)).host == printer::ZoneHostKind::FilamentSystem);
+}
+
+TEST_CASE("dryer summary: sources differing only in host are not equal",
+          "[dryer][summary][standalone]") {
+    DryerSource a;
+    DryerSource b = a;
+    CHECK(a == b);
+    b.host = printer::ZoneHostKind::Standalone;
+    CHECK_FALSE(a == b);
+}
+
+TEST_CASE("dryer summary: a source carries whether its dryer answers",
+          "[dryer][summary][standalone]") {
+    auto zone = standalone_zone(3, "vds", "a", "Chamber A");
+    DryerSummaryInput in;
+    in.zones = {zone};
+    CHECK_FALSE(summarize_dryers(in).sources[0].offline);
+    CHECK_FALSE(all_sources_offline(summarize_dryers(in)));
+
+    in.zones[0].dryer.offline = true;
+    const DryerSummary offline = summarize_dryers(in);
+    CHECK(offline.sources[0].offline);
+    CHECK(all_sources_offline(offline));
+}
+
+TEST_CASE("dryer summary: one source that answers keeps the tile from reading offline",
+          "[dryer][summary][standalone]") {
+    DryerSummaryInput in;
+    in.zones = {standalone_zone(3, "vds", "a", "Chamber A"), box(0, "AMS Box", true)};
+    in.zones[0].dryer.offline = true;
+    CHECK_FALSE(all_sources_offline(summarize_dryers(in)));
+    CHECK_FALSE(all_sources_offline(summarize_dryers({})));
 }

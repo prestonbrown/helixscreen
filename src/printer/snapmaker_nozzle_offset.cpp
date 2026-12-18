@@ -5,6 +5,7 @@
 
 #include "connection_state.h"
 #include "i_moonraker_client.h"
+#include "json_utils.h"
 #include "moonraker_error.h"
 #include "printer_discovery.h"
 #include "snapmaker_exceptions.h"
@@ -58,11 +59,10 @@ bool phase_is_live(Runner::Phase phase) {
 /// when it already is one.
 const nlohmann::json* status_map(const nlohmann::json& response) {
     const nlohmann::json* status = &response;
-    if (const auto result = response.find("result");
-        result != response.end() && result->is_object()) {
-        status = &*result;
+    if (const auto* result = helix::json_util::find_object(response, "result")) {
+        status = result;
     }
-    if (const auto inner = status->find("status"); inner != status->end() && inner->is_object()) {
+    if (auto* inner = helix::json_util::find_object(*status, "status")) {
         status = &*inner;
     }
     return status->is_object() ? status : nullptr;
@@ -130,9 +130,9 @@ std::string failure_text(const std::string& error_message) {
     }
     const auto parsed = nlohmann::json::parse(error_message, nullptr, false);
     if (parsed.is_object()) {
-        const auto msg = parsed.find("msg");
-        if (msg != parsed.end() && msg->is_string() && !msg->get<std::string>().empty()) {
-            return msg->get<std::string>();
+        auto msg = helix::json_util::read_field<std::string>(parsed, "msg");
+        if (msg && !msg->empty()) {
+            return std::move(*msg);
         }
     }
     return error_message;
@@ -141,7 +141,7 @@ std::string failure_text(const std::string& error_message) {
 nlohmann::json offsets_query_params() {
     nlohmann::json objects = nlohmann::json::object();
     for (int head = 0; head < kHeads; ++head) {
-        objects[extruder_object(head)] = nlohmann::json::array({"extruder_offset"});
+        objects[extruder_object(head)] = helix::json_util::string_array({"extruder_offset"});
     }
     return {{"objects", objects}};
 }
@@ -249,7 +249,7 @@ void reconcile_on_connect(helix::IMoonrakerClient& client, std::function<void()>
         s_printer = client.get_last_url();
     }
     nlohmann::json params = {
-        {"objects", {{"machine_state_manager", nlohmann::json::array({"main_state"})}}}};
+        {"objects", {{"machine_state_manager", helix::json_util::string_array({"main_state"})}}}};
     client.send_jsonrpc(
         "printer.objects.query", params,
         [&client, ask_user = std::move(ask_user)](const nlohmann::json& response) {
@@ -353,9 +353,7 @@ void leave_live_run(helix::IMoonrakerClient* client) {
     }
 }
 
-// ============================================================================
 // Runner
-// ============================================================================
 
 Runner::Runner(Hooks hooks) : hooks_(std::move(hooks)), steps_(build_sequence()) {}
 

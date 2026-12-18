@@ -15,13 +15,21 @@ std::string decode_b64_field(const std::string& encoded) {
         return {};
     if (len % 4 != 0)
         return {};
+    bool pad_started = false;
     for (size_t i = 0; i < len; ++i) {
         const char c = encoded[i];
+        if (c == '=') {
+            // '=' pads only the end of the final quantum: one of its last two
+            // positions, with nothing but more pad after it. A pad that has
+            // data after it would stop the decoder early and hand back a prefix.
+            if (i + 2 < len)
+                return {};
+            pad_started = true;
+            continue;
+        }
         const bool in_alphabet = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') ||
                                  (c >= '0' && c <= '9') || c == '+' || c == '/';
-        // '=' pads only the final quantum (last one or two positions).
-        const bool is_trailing_pad = c == '=' && i + 2 >= len;
-        if (!in_alphabet && !is_trailing_pad)
+        if (!in_alphabet || pad_started)
             return {};
     }
     return hv::Base64Decode(encoded.c_str(), static_cast<unsigned int>(len));

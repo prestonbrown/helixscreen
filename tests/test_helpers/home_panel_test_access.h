@@ -47,6 +47,9 @@ struct HomePanelTestAccess {
     }
 
     /// Populate every page, as a config rebuild does.
+    static void show_edit_page(HomePanel& panel, int page) {
+        panel.show_edit_page(page);
+    }
     static void populate(HomePanel& panel) {
         panel.populate_widgets(/*force=*/true);
     }
@@ -72,6 +75,14 @@ struct HomePanelTestAccess {
     /// unforced population compares against them.
     static void set_built_ids(HomePanel& panel, size_t page, std::vector<std::string> ids) {
         panel.pages_.at(page).visible_ids = std::move(ids);
+    }
+
+    /// Watch theme changes for a new grid look, as finalize_setup() does; and stop.
+    static void observe_theme_look(HomePanel& panel) {
+        panel.observe_theme_look();
+    }
+    static void stop_observing_theme(HomePanel& panel) {
+        panel.theme_observer_.reset();
     }
 
     static void clear_page_containers(HomePanel& panel) {

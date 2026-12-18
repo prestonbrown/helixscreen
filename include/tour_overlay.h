@@ -47,6 +47,8 @@ class TourOverlay {
 
     static void on_skip_cb(lv_event_t* e);
     static void on_next_cb(lv_event_t* e);
+    /// Escape, a remote's Back included, skips the tour as the Skip button does.
+    static void on_key_cb(lv_event_t* e);
 
     std::vector<TourStep> steps_;
     AdvanceCb on_next_cb_;

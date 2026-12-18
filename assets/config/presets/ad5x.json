@@ -37,19 +37,6 @@
         }
       ]
     },
-    "hardware": {
-      "expected": [
-        "heater_bed",
-        "extruder",
-        "fan_generic fanM106",
-        "heater_fan heat_fan",
-        "fan_generic chamber_fan",
-        "filament_switch_sensor head_switch_sensor",
-        "controller_fan driver_fan",
-        "led chamber_light",
-        "led chamber_led"
-      ]
-    },
     "capability_overrides": {
       "led": "disable"
     },

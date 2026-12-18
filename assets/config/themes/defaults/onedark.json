@@ -19,7 +19,7 @@
     "focus": "#61AFEF"
   },
   "light": {
-    "screen_bg": "#FAFAFA",
+    "screen_bg": "#F2F2F2",
     "overlay_bg": "#F0F0F0",
     "card_bg": "#FFFFFF",
     "elevated_bg": "#EAEAEB",
@@ -41,5 +41,7 @@
   "border_opacity": 40,
   "shadow_intensity": 0,
   "shadow_opa": 0,
-  "shadow_offset_y": 2
+  "shadow_offset_y": 2,
+  "button_style": "tonal",
+  "progress_style": "sweep"
 }

@@ -24,6 +24,9 @@ std::string menu_targets_line(const Manifest& m);
 /// update when `grown` is non-empty.
 std::string consent_message(const Manifest& m, const std::vector<Permission>& grown);
 
+/// The permissions a consent for `m` approves: `grown` on an update, else the whole set.
+PermissionSet approving_permissions(const Manifest& m, const std::vector<Permission>& grown);
+
 /// Shows the consent dialog; `on_yes` runs only on confirm.
 void show_consent(const Manifest& m, const std::vector<Permission>& grown,
                   std::function<void()> on_yes);

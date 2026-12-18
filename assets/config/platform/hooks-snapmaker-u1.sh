@@ -7,11 +7,12 @@
 # init — NOT Debian/systemd. Its stock touchscreen UI is /usr/bin/gui.
 # HelixScreen uses the DRM backend for double-buffered page flipping.
 #
-# The build ships NO helix-watchdog, and busybox SysV init does not respawn S99
-# children — so a boot-time SIGTERM to helix-screen would be permanent without a
-# supervisor. We opt into the launcher's boot-time respawn self-heal below, and
-# decouple WiFi bring-up from helix-screen's lifetime so a momentary UI death
-# never strands the device off-network.
+# Busybox SysV init does not respawn S99 children, and helix-screen answers the
+# single SIGTERM some boots send it with exit 0, which reads as a deliberate quit.
+# The release zip ships helix-watchdog for crash recovery; on top of it we opt
+# into the launcher's boot-time respawn self-heal below, and decouple WiFi
+# bring-up from helix-screen's lifetime so a momentary UI death never strands
+# the device off-network.
 #
 # DRM CRTC keepalive: The U1's display is driven by a Rockchip DRM/KMS
 # pipeline (rockchipdrmfb). When the stock UI process exits, the kernel's
@@ -21,9 +22,9 @@
 # itself, the keepalive process exits — but the CRTC stays active because
 # HelixScreen now has its own fd on the device.
 #
-# Stock UI: /usr/bin/gui (started by S99screen init script)
-# Camera supervisor: /usr/bin/lmd (started by /etc/init.d/S99v4l2-mpp-mipi at
-#   boot — and *only* at boot; no fake-service auto-restart). lmd forks
+# Stock UI: /usr/bin/gui (launched and relaunched by lmd)
+# Camera supervisor: /usr/bin/lmd (started by /etc/init.d/S90lmd at boot, and
+#   only at boot; nothing restarts it). lmd forks
 #   /usr/bin/unisrv which subscribes to MQTT topic camera/request and answers
 #   Klipper's TIMELAPSE_START / camera.take_a_photo RPCs.
 # Touch: TLSC6x capacitive controller (tlsc6x_touch on /dev/input/event0)
@@ -80,8 +81,8 @@ platform_stop_competing_uis() {
     # Kill stock UI processes only. unisrv (proprietary camera/MQTT daemon
     # handling Klipper's TIMELAPSE_START) and lmd (its supervisor) are NOT UIs
     # and must keep running for timelapse to work. Killing lmd permanently
-    # disables camera RPC until reboot — lmd has no supervisor of its own and
-    # /etc/init.d/S99v4l2-mpp-mipi only starts it at boot.
+    # disables camera RPC until reboot: lmd has no supervisor of its own and
+    # its init script only starts it at boot.
     # NOTE: Do NOT call /etc/init.d/S99screen stop — on the U1, S99screen is
     # patched to delegate to helixscreen.init, which would cause infinite recursion.
     for ui in gui snapmaker-ui snapmaker-screen KlipperScreen klipperscreen; do
@@ -110,41 +111,51 @@ platform_enable_backlight() {
     return 0
 }
 
+# Moonraker's init script, for bin/helix-moonraker-service.sh: S61moonraker starts
+# it at boot, after S60klipper, and nothing restarts it when it dies.
+platform_moonraker_init_script() {
+    echo /etc/init.d/S61moonraker
+}
+
 # The U1's SysV init starts Klipper/Moonraker (S60klipper/S61moonraker) before
 # our S99 launcher, so they should be available by the time HelixScreen starts.
 platform_wait_for_services() {
     return 0
 }
 
-# Ensure lmd (camera/MQTT supervisor) is running. lmd is started once at boot
-# by /etc/init.d/S99v4l2-mpp-mipi with no auto-restart wrapper, so if it ever
-# dies — historically because older helixscreen builds killed it in
-# platform_stop_competing_uis — Klipper's TIMELAPSE_START hits a 5-second MQTT
-# timeout and pauses the print. We re-launch lmd with the same imposter env
-# the stock init uses; lmd then forks unisrv as its child.
+# The firmware init script that starts lmd (camera/MQTT supervisor): whichever
+# /etc/init.d/S* script launches /usr/bin/lmd. Stock 2.1.x and paxx both start
+# it from S90lmd, but finding it by content keeps a renamed or renumbered
+# script working. Empty when none does.
+_helix_lmd_init_script() {
+    _initd="${HELIX_INITD_DIR:-/etc/init.d}"
+    for _s in "$_initd"/S*; do
+        [ -f "$_s" ] || continue
+        [ -x "$_s" ] || continue
+        if grep -q '/usr/bin/lmd' "$_s" 2>/dev/null; then
+            echo "$_s"
+            return 0
+        fi
+    done
+    return 0
+}
+
+# Ensure lmd is running. It is started once at boot with no auto-restart
+# wrapper, so if it dies, Klipper's TIMELAPSE_START hits a 5-second MQTT timeout
+# and pauses the print. The firmware's own init script restarts it, so lmd gets
+# exactly the environment boot gives it (cgroup, limits, the firmware's camera
+# hooks) on stock and paxx alike. It runs as its own process: paxx's hooks may
+# `exit`.
 ensure_lmd_running() {
     if pidof lmd >/dev/null 2>&1; then
         return 0
     fi
-    if [ ! -x /usr/bin/lmd ]; then
+    _lmd_init="$(_helix_lmd_init_script)"
+    if [ -z "$_lmd_init" ]; then
         return 0
     fi
-    if [ ! -e /tmp/capture-mipi-raw.sock ]; then
-        # Capture pipeline not up yet; lmd would just fail to attach. Let
-        # S99v4l2-mpp-mipi finish its sequence on its own.
-        return 0
-    fi
-    echo "lmd not running — restarting camera supervisor"
-    rm -f /var/run/unisrv.pid
-    (
-        export LD_PRELOAD=/usr/local/lib/libv4l2-imposter.so
-        export V4L2_IMPOSTER_SOCKET_PATH=/tmp/capture-mipi-raw.sock
-        export V4L2_IMPOSTER_DEVICE=/dev/video11
-        export V4L2_IMPOSTER_WIDTH=1920
-        export V4L2_IMPOSTER_HEIGHT=1080
-        export V4L2_IMPOSTER_FORMAT=nv12
-        start-stop-daemon -S -b -q -m -p /var/run/unisrv.pid -x /usr/bin/lmd
-    )
+    echo "lmd not running — starting it via $_lmd_init"
+    "$_lmd_init" start || true
 }
 
 # True (0) if the WiFi interface reports an associated/completed state.
@@ -253,17 +264,95 @@ _root_access_enabled() {
         grep -Eq '"open_root":(true|-?[0-9]*[1-9])'
 }
 
+# Who keeps SSH up with the stock UI disabled. Prints one word:
+#   ungated    S50dropbear has no live --force gate (PAXX, or no S50dropbear):
+#              SSH does not depend on the stock UI, so nothing here is needed
+#   no_config  gated, and gui_config.json is not where this hook reads it
+#   off        gated, and Root Access is off
+#   down       gated, Root Access on, dropbear not running
+#   ok         gated, Root Access on, dropbear running
+# The one rule both ensure_root_ssh and the installer's pre-flight
+# (snapmaker-u1-setup-autostart.sh) act on.
+u1_root_ssh_state() {
+    if [ ! -f "$HELIX_DROPBEAR_INIT" ] || \
+       ! grep -q '^[^#]*custom_misc vertype' "$HELIX_DROPBEAR_INIT" 2>/dev/null; then
+        echo ungated
+    elif [ ! -f "$HELIX_GUI_CONFIG" ]; then
+        echo no_config
+    elif ! _root_access_enabled; then
+        echo off
+    elif pidof dropbear >/dev/null 2>&1; then
+        echo ok
+    else
+        echo down
+    fi
+}
+
 # Start dropbear with --force when Root Access is on and it is not running.
 # Idempotent; never fails the caller.
+#
+# When it still is not running afterwards, SSH is gone until something changes,
+# and with the stock screen disabled SSH is how the user gets back to it. So
+# say so loudly: syslog, this hook's output (the
+# launcher log), and HELIX_U1_ROOT_SSH_DOWN=1, which the app turns into an
+# on-screen notification. The launcher's own platform_pre_start call is the one
+# whose environment reaches helix-screen, and it re-runs this check.
 ensure_root_ssh() {
-    [ -f "$HELIX_DROPBEAR_INIT" ] || return 0
-    grep -q '^[^#]*custom_misc vertype' "$HELIX_DROPBEAR_INIT" 2>/dev/null || return 0
-    _root_access_enabled || return 0
-    if pidof dropbear >/dev/null 2>&1; then
-        return 0
-    fi
+    # A status this function computes, never a setting: drop any inherited
+    # value first, so only this run's check can set it.
+    unset HELIX_U1_ROOT_SSH_DOWN
+    [ "$(u1_root_ssh_state)" = down ] || return 0
     echo "Root Access is enabled: starting SSH (dropbear)"
     "$HELIX_DROPBEAR_INIT" start --force || true
+    _ssh_wait=0
+    while [ "$_ssh_wait" -lt "${HELIX_ROOT_SSH_WAIT:-2}" ]; do
+        [ "$(u1_root_ssh_state)" = down ] || { unset _ssh_wait; return 0; }
+        sleep 1
+        _ssh_wait=$((_ssh_wait + 1))
+    done
+    unset _ssh_wait
+    if [ "$(u1_root_ssh_state)" = down ]; then
+        _ssh_msg="Root Access is on but SSH (dropbear) did not start: '$HELIX_DROPBEAR_INIT start --force' left no dropbear running"
+        echo "$(date '+%Y-%m-%d %H:%M:%S') ERROR: $_ssh_msg" >&2
+        if command -v logger >/dev/null 2>&1; then
+            logger -p user.err -t helixscreen -- "$_ssh_msg" 2>/dev/null || true
+        fi
+        unset _ssh_msg
+        export HELIX_U1_ROOT_SSH_DOWN="${HELIX_U1_ROOT_SSH_DOWN:-1}"
+    fi
+    return 0
+}
+
+# ── Service placement: run in the root cgroup, whoever starts us ─────────────
+#
+# The U1 caps services with cgroup v2 memory limits: the stock firmware puts
+# Moonraker, nginx and the camera daemons in `apps`, and PAXX gives each of its
+# own services an `ext/<name>` cgroup with a small memory.max (firmware-config
+# 64M, fb-http 48M). A process inherits its parent's cgroup, so a HelixScreen
+# restarted from one of those services lands under that service's cap: PAXX's
+# Remote Screen toggle runs `S99fb-http restart` from firmware-config, and the
+# app, its watchdog and fb-http then share 64M with firmware-config itself, and
+# the cgroup's OOM killer takes the app (prestonbrown/helixscreen#2326).
+# Boot starts the app from rcS in the root cgroup; every start goes back there.
+HELIX_CGROUP_ROOT="${HELIX_CGROUP_ROOT:-/sys/fs/cgroup}"
+
+platform_place_service() {
+    _ps_cg=$(sed -n 's/^0:://p' "${HELIX_PROC_ROOT:-/proc}/$$/cgroup" 2>/dev/null)
+    if [ -z "$_ps_cg" ] || [ "$_ps_cg" = / ] || [ ! -e "$HELIX_CGROUP_ROOT/cgroup.procs" ]; then
+        unset _ps_cg
+        return 0
+    fi
+    _ps_max=$(cat "$HELIX_CGROUP_ROOT$_ps_cg/memory.max" 2>/dev/null)
+    if echo "$$" > "$HELIX_CGROUP_ROOT/cgroup.procs" 2>/dev/null; then
+        _ps_msg="Left cgroup $_ps_cg (memory.max ${_ps_max:-unknown}) for the root cgroup"
+    else
+        _ps_msg="Could not leave cgroup $_ps_cg (memory.max ${_ps_max:-unknown}); starting under its limit"
+    fi
+    echo "$_ps_msg"
+    if [ -n "${LOGFILE:-}" ]; then
+        echo "[$(date '+%Y-%m-%d %H:%M:%S')] [helix-init] $_ps_msg" >> "$LOGFILE" 2>/dev/null
+    fi
+    unset _ps_cg _ps_max _ps_msg
     return 0
 }
 
@@ -322,6 +411,39 @@ _remote_screen_backend_args() {
     fi
 }
 
+# Most lines _remote_screen_log_filter writes per fb-http start.
+HELIX_REMOTE_SCREEN_LOG_MAX="${HELIX_REMOTE_SCREEN_LOG_MAX:-200}"
+
+# Copy fb-http's output (stdin) into the log file $1, keeping what explains a
+# failed remote screen: its startup lines (which device it writes taps into),
+# its errors (a touch write that fails) and any traceback. Each snapshot and
+# each touch it serves is dropped, a message repeated back to back is written
+# once, and after HELIX_REMOTE_SCREEN_LOG_MAX lines it writes one notice and
+# nothing more, so one start adds a bounded amount to the file.
+_remote_screen_log_filter() {
+    _rsf_n=0
+    _rsf_last=""
+    while IFS= read -r _rsf_line; do
+        case "$_rsf_line" in
+            *"] Snapshot: "* | *"] Tap at ("* | *"] Touch down at ("* | *"] Touch up") continue ;;
+        esac
+        # fb-http stamps "[HH:MM:SS] message"; the copy carries a full date instead.
+        _rsf_msg=${_rsf_line#\[[0-9][0-9]:[0-9][0-9]:[0-9][0-9]\] }
+        [ "$_rsf_msg" = "$_rsf_last" ] && continue
+        _rsf_last=$_rsf_msg
+        if [ "$_rsf_n" -ge "$HELIX_REMOTE_SCREEN_LOG_MAX" ]; then
+            if [ "$_rsf_n" -eq "$HELIX_REMOTE_SCREEN_LOG_MAX" ]; then
+                echo "[$(date '+%Y-%m-%d %H:%M:%S')] [fb-http] further output dropped" >> "$1"
+                _rsf_n=$((_rsf_n + 1))
+            fi
+            continue
+        fi
+        echo "[$(date '+%Y-%m-%d %H:%M:%S')] [fb-http] $_rsf_msg" >> "$1"
+        _rsf_n=$((_rsf_n + 1))
+    done
+    unset _rsf_n _rsf_last _rsf_line _rsf_msg
+}
+
 # Start fb-http (idempotent). No-op if the tool is absent or the toggle is off.
 start_remote_screen() {
     [ -f "$HELIX_FB_HTTP" ] || return 0
@@ -373,17 +495,46 @@ start_remote_screen() {
     else
         echo "Remote screen: starting fb-http (fbdev /dev/fb0) + in-app fb0 mirror on 127.0.0.1:8092"
     fi
-    # Output is discarded to /dev/null: fb-http is a long-lived daemon (whole UI
-    # session) and Mainsail/Fluidd poll /screen/ continuously, so its per-request
-    # logging is unbounded. On the U1 /tmp is tmpfs, and an unbounded log there
-    # starves Klipper — the failure mode that filled tmpfs with 498 MB of stray
-    # output on this platform (see docs/devel/LOGGING.md and the LOGFILE tmpfs
-    # guard in config/helixscreen.init).
+    # fb-http is a long-lived daemon (whole UI session) and Mainsail/Fluidd poll
+    # /screen/ continuously, so its raw per-request logging is unbounded. On the
+    # U1 /tmp is tmpfs, and an unbounded log there starves Klipper: the failure
+    # mode that filled tmpfs with 498 MB of stray output on this platform (see
+    # docs/devel/LOGGING.md and the LOGFILE tmpfs guard in config/helixscreen.init).
+    # Its output therefore goes through _remote_screen_log_filter into the
+    # launcher log (which debug bundles collect), bounded per start, or to
+    # /dev/null when there is no launcher log to write.
+    _rs_out=/dev/null
+    _rs_fifo=""
+    _rs_filter_pid=""
+    if [ -n "${LOGFILE:-}" ] && touch "$LOGFILE" 2>/dev/null; then
+        _rs_fifo="${HELIX_REMOTE_SCREEN_PID}.fifo"
+        rm -f "$_rs_fifo"
+        if mkfifo "$_rs_fifo" 2>/dev/null; then
+            # Ends at EOF, when fb-http exits.
+            _remote_screen_log_filter "$LOGFILE" >/dev/null 2>&1 < "$_rs_fifo" &
+            _rs_filter_pid=$!
+            _rs_out="$_rs_fifo"
+        else
+            _rs_fifo=""
+        fi
+    fi
     #
     # $_rs_backend is deliberately unquoted so it word-splits into flags (or
     # vanishes when empty); it is a fixed internal string, never user input.
-    start-stop-daemon -S -b -m -p "$HELIX_REMOTE_SCREEN_PID" -x /bin/sh -- -c \
-        "exec /usr/bin/python3 $HELIX_FB_HTTP --bind 127.0.0.1 --port 8092 $_rs_backend --html-dir $HELIX_FB_HTTP_HTML >/dev/null 2>&1"
+    if ! start-stop-daemon -S -b -m -p "$HELIX_REMOTE_SCREEN_PID" -x /bin/sh -- -c \
+        "exec /usr/bin/python3 $HELIX_FB_HTTP --bind 127.0.0.1 --port 8092 $_rs_backend --html-dir $HELIX_FB_HTTP_HTML >$_rs_out 2>&1"; then
+        if [ -n "$_rs_fifo" ]; then
+            # Unlink before signaling so a filter that has not called open() yet
+            # sees ENOENT rather than blocking for a writer, and one already
+            # blocked in open() wakes on SIGTERM.
+            rm -f "$_rs_fifo"
+            if [ -n "$_rs_filter_pid" ]; then
+                kill "$_rs_filter_pid" 2>/dev/null || true
+                wait "$_rs_filter_pid" 2>/dev/null || true
+            fi
+        fi
+    fi
+    unset _rs_out _rs_fifo _rs_filter_pid
     unset _rs_backend _rs_mode_file
 }
 
@@ -404,11 +555,12 @@ stop_remote_screen() {
             start-stop-daemon -K -p "$HELIX_REMOTE_SCREEN_PID" -s TERM 2>/dev/null || \
                 kill -TERM "$_rs_pid" 2>/dev/null || true
         fi
-        rm -f "$HELIX_REMOTE_SCREEN_PID" "${HELIX_REMOTE_SCREEN_PID}.mode"
+        rm -f "$HELIX_REMOTE_SCREEN_PID" "${HELIX_REMOTE_SCREEN_PID}.mode" \
+            "${HELIX_REMOTE_SCREEN_PID}.fifo"
         unset _rs_pid _fb_name
     else
         pkill -f "$HELIX_FB_HTTP" 2>/dev/null || true
-        rm -f "${HELIX_REMOTE_SCREEN_PID}.mode"
+        rm -f "${HELIX_REMOTE_SCREEN_PID}.mode" "${HELIX_REMOTE_SCREEN_PID}.fifo"
     fi
 }
 
@@ -422,8 +574,8 @@ platform_pre_start() {
     # Force DRM device — skip auto-detection which may race with connector state
     export HELIX_DRM_DEVICE="${HELIX_DRM_DEVICE:-/dev/dri/card0}"
 
-    # Recover the camera supervisor if a prior helixscreen build killed it.
-    # Idempotent: no-op when lmd is already alive.
+    # Recover the camera supervisor if it is not running. No-op when lmd is
+    # already alive.
     ensure_lmd_running
 
     # Bring WiFi up independently of helix-screen's lifetime (detached worker).
@@ -436,6 +588,15 @@ platform_pre_start() {
     # Serve the live UI to Mainsail/Fluidd via the firmware's fb-http tool when
     # the PAXX `web remote_screen` toggle is on (no-op otherwise).
     start_remote_screen
+
+    # Stock firmware: tell the app where the restore trigger goes, which is
+    # what offers Settings > System > Restore Stock Screen. The boot delegate
+    # autostart installs over S99input-event-daemon acts on that file at boot
+    # (snapmaker-u1-setup-autostart.sh step 4c). PAXX firmware has its own way
+    # back to its screen.
+    if [ "$(u1_root_ssh_state)" != ungated ]; then
+        export HELIX_U1_RESTORE_TRIGGER="${HELIX_U1_RESTORE_TRIGGER:-/home/lava/printer_data/config/helixscreen-restore-stock}"
+    fi
 
     # Opt into the launcher's boot-time respawn self-heal (busybox init does
     # not respawn S99 children). Supplied here, not at file scope: the init

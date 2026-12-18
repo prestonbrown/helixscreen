@@ -26,6 +26,8 @@ else
     DISPLAY_API_SRCS += src/platform/display/display_backend_drm.cpp
     DISPLAY_API_SRCS += src/platform/display/gpu_libs.cpp
     DISPLAY_API_SRCS += src/platform/display/drm_rotation_strategy.cpp
+    DISPLAY_API_SRCS += src/platform/display/vt_switch_controller.cpp
+    DISPLAY_API_SRCS += src/platform/display/vt_terminal.cpp
     DISPLAY_API_SRCS += src/platform/input/input_device_scanner.cpp
     DISPLAY_API_SRCS += src/platform/input/touch_calibration_wrapper.cpp
     ifeq ($(ENABLE_SDL),yes)
@@ -43,11 +45,11 @@ DISPLAY_CXXFLAGS := $(CXXFLAGS) -I$(INC_DIR) -isystem lib $(LVGL_INC) $(SPDLOG_I
 
 # Build object files from src/platform/ (with dependency tracking)
 # Depends on LIBHV_LIB to ensure libhv's configure runs first (creates include/hv/*.h)
-$(BUILD_DIR)/display/%.o: src/platform/display/%.cpp $(LIBHV_LIB) $(LIBHV_JSON_HEADER) $(ABI_STAMP) | $(BUILD_DIR)/display
+$(BUILD_DIR)/display/%.o: src/platform/display/%.cpp lv_conf.h $(LIBHV_LIB) $(LIBHV_JSON_HEADER) $(ABI_STAMP) | $(BUILD_DIR)/display
 	@echo "[CXX] $<"
 	$(Q)$(CXX) $(DISPLAY_CXXFLAGS) $(DEPFLAGS) -c $< -o $@
 
-$(BUILD_DIR)/display/%.o: src/platform/input/%.cpp $(LIBHV_LIB) $(LIBHV_JSON_HEADER) $(ABI_STAMP) | $(BUILD_DIR)/display
+$(BUILD_DIR)/display/%.o: src/platform/input/%.cpp lv_conf.h $(LIBHV_LIB) $(LIBHV_JSON_HEADER) $(ABI_STAMP) | $(BUILD_DIR)/display
 	@echo "[CXX] $<"
 	$(Q)$(CXX) $(DISPLAY_CXXFLAGS) $(DEPFLAGS) -c $< -o $@
 

@@ -28,7 +28,7 @@ _helix_add_missing() { missing="${missing:+$missing, }$1"; }
 
 # Check required commands exist. unzip is mandatory because release archives
 # ship as .zip (Moonraker Update Manager contract); tar/gunzip remain required
-# for bridge-release tar.gz fallback until 1.0 retires the format.
+# for a --local tar.gz and for a pinned release old enough to ship one.
 check_requirements() {
     local missing=""
 
@@ -108,6 +108,14 @@ detect_missing_runtime_deps() {
 
     # Only needed for Pi (32-bit and 64-bit) - AD5M uses framebuffer with static linking
     if [ "$platform" != "pi" ] && [ "$platform" != "pi32" ]; then
+        return 0
+    fi
+
+    # The libraries are named by Debian package, which only dpkg can answer
+    # for. Without it (Arch Linux ARM) every one would read as missing, so the
+    # check is left to verify_binary_deps, which asks the binary itself.
+    if ! command -v dpkg-query >/dev/null 2>&1; then
+        log_info "No dpkg on this host: runtime libraries are checked against the binary instead"
         return 0
     fi
 
@@ -285,7 +293,31 @@ check_disk_space() {
 # fails here rather than at the real write.
 SERVICE_DEST_PROBE_KB=64
 
-# Echo the overlayfs upperdir backing `/`, if `/` is an overlay.
+# 1 once check_service_dest_space has found the service directory unwritable and
+# let a self-update continue; _migrate_init_script_lines then edits nothing.
+SERVICE_DEST_WRITE_FAILED=0
+
+# Echo one option (upperdir, lowerdir, ...) of the overlayfs mounted at a
+# mount point, or nothing when that mount point is not an overlay. With several
+# overlays stacked there, the last one listed is the visible one.
+# Args: $1 = option name, $2 = mounts file (default /proc/mounts),
+#       $3 = mount point (default /)
+_overlay_mount_option() {
+    awk -v opt="$1=" -v mp="${3:-/}" '$2 == mp && $3 == "overlay" {
+             found = 0
+             n = split($4, opts, ",")
+             for (i = 1; i <= n; i++)
+                 if (index(opts[i], opt) == 1) {
+                     val = substr(opts[i], length(opt) + 1)
+                     found = 1
+                     break
+                 }
+         }
+         END { if (found) print val }' "${2:-/proc/mounts}" 2>/dev/null
+}
+
+# Echo the overlayfs upperdir backing a mount point (default `/`), if it is an
+# overlay.
 #
 # On an overlay root the bytes live in the upperdir, so that is the only tree
 # worth pointing a user's `du` at: `du /` descends into every larger partition
@@ -293,17 +325,9 @@ SERVICE_DEST_PROBE_KB=64
 # number with no relationship to the full filesystem.
 # Reads /proc/mounts by default; the path is an argument so the parse can be
 # driven against a fixture instead of the running system.
-# shellcheck disable=SC2120  # the argument is a test seam; production passes none
+# shellcheck disable=SC2120  # the arguments are a test seam and a mount point
 _overlay_upperdir() {
-    awk '$2 == "/" && $3 == "overlay" {
-             n = split($4, opts, ",")
-             for (i = 1; i <= n; i++)
-                 if (opts[i] ~ /^upperdir=/) {
-                     sub(/^upperdir=/, "", opts[i])
-                     print opts[i]
-                     exit
-                 }
-         }' "${1:-/proc/mounts}" 2>/dev/null
+    _overlay_mount_option upperdir "${1:-/proc/mounts}" "${2:-/}"
 }
 
 # Check the filesystem that will receive the init script or systemd unit.
@@ -371,6 +395,8 @@ check_service_dest_space() {
     # the installed copy, so neither makes the write required.
     if ! _self_update_needs_service_write; then
         log_warn "Cannot write to ${dest_dir} (full or read-only); continuing, the self-update leaves the installed service definition as it is."
+        # shellcheck disable=SC2034  # read by _migrate_init_script_lines (service.sh)
+        SERVICE_DEST_WRITE_FAILED=1
         return 0
     fi
 

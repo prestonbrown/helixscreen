@@ -4,13 +4,16 @@
 #include "ui_bypass_toggle_controller.h"
 
 #include "ui_error_reporting.h"
+#include "ui_unclaimed_toolhead_modal.h"
 
 #include "ams_bypass_policy.h"
 #include "ams_state.h"
 #include "app_globals.h"
 #include "core/observer_factory.h"
 #include "lvgl.h"
+#include "notice.h"
 #include "print_lifecycle_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 
 #include <spdlog/spdlog.h>
@@ -28,7 +31,7 @@ namespace {
 /// toggle() and the enable path in begin_engage() ask it here so neither can
 /// answer it differently from the surfaces that decide whether to draw a toggle.
 bool bypass_toggle_allowed(const AmsSystemInfo& info) {
-    if (helix::bypass_toggle_offered(helix::bypass_available_for(info.supports_bypass),
+    if (helix::bypass_toggle_offered(helix::bypass_available_for(info),
                                      info.has_hardware_bypass_sensor)) {
         return true;
     }
@@ -37,6 +40,16 @@ bool bypass_toggle_allowed(const AmsSystemInfo& info) {
     NOTIFY_WARNING(lv_tr("Bypass controlled by sensor"));
     spdlog::warn("[BypassToggle] Blocked — bypass not drivable on this machine");
     return false;
+}
+
+/// Whether the chain unloads before enabling, asked the same way to arm it and
+/// to settle it: a loaded lane in the published state, or a head the backend
+/// itself reads as holding filament (load_unloads_toolhead_now()), which is the
+/// reading a backend's enable_bypass() refuses on where the two differ.
+bool unload_first(const AmsSystemInfo& info, const AmsBackend& backend) {
+    const bool chaining = backend.allows_implicit_chaining();
+    return should_unload_before_bypass(info, chaining) ||
+           (chaining && backend.load_unloads_toolhead_now());
 }
 
 } // namespace
@@ -66,9 +79,20 @@ void BypassToggleController::toggle() {
         return;
     }
 
+    if (pending_bypass_enable_ && pending_expired(backend->get_system_info())) {
+        spdlog::warn("[BypassToggle] Unload before bypass never finished; starting over");
+        cancel_pending();
+    }
+    if (pending_bypass_enable_ || command_in_flight(*backend)) {
+        spdlog::info("[BypassToggle] Ignored — a bypass change is still in flight");
+        NOTIFY_INFO(lv_tr("Bypass is still changing"));
+        return;
+    }
+
     if (backend->is_bypass_active()) {
         AmsError error = backend->disable_bypass();
         if (error.result == AmsResult::SUCCESS) {
+            mark_in_flight(true);
             NOTIFY_INFO(lv_tr("Bypass disabled"));
         }
         if (error.result != AmsResult::SUCCESS) {
@@ -127,9 +151,11 @@ bool BypassToggleController::begin_engage() {
 
     // #1229 chaining discipline — unload first when the backend allows implicit
     // chaining, then enable once poll_pending_engage() sees the lane clear.
-    if (should_unload_before_bypass(info, backend->allows_implicit_chaining())) {
+    if (unload_first(info, *backend)) {
         spdlog::info("[BypassToggle] Unloading slot {} before enabling bypass", info.current_slot);
         pending_bypass_enable_ = true;
+        pending_since_ = lv_tick_get();
+        arm_expiry_timer();
         // Subscribe BEFORE starting the unload: a backend that finishes inside
         // the dispatch emits its events from there, and the sync those queue is
         // the revision bump that settles the chain.
@@ -149,6 +175,7 @@ bool BypassToggleController::begin_engage() {
 bool BypassToggleController::enable_now(AmsBackend* backend) {
     AmsError error = backend->enable_bypass();
     if (error.result == AmsResult::SUCCESS) {
+        mark_in_flight(false);
         NOTIFY_INFO(lv_tr("Bypass enabled"));
         fire_on_ready();
         return true;
@@ -156,6 +183,25 @@ bool BypassToggleController::enable_now(AmsBackend* backend) {
     helix::ui::notify_ams_error(error, lv_tr("Bypass failed"));
     on_ready_ = nullptr;
     return false;
+}
+
+void BypassToggleController::mark_in_flight(bool was_active) {
+    in_flight_ = true;
+    in_flight_from_ = was_active;
+    in_flight_since_ = lv_tick_get();
+}
+
+bool BypassToggleController::pending_expired(const AmsSystemInfo& info) {
+    if (info.is_busy()) {
+        pending_since_ = lv_tick_get();
+        return false;
+    }
+    return lv_tick_elaps(pending_since_) >= kPendingChainMs;
+}
+
+bool BypassToggleController::command_in_flight(const AmsBackend& backend) const {
+    return in_flight_ && backend.is_bypass_active() == in_flight_from_ &&
+           lv_tick_elaps(in_flight_since_) < kInFlightMs;
 }
 
 void BypassToggleController::fire_on_ready() {
@@ -187,11 +233,20 @@ bool BypassToggleController::poll_pending_engage() {
         cancel_pending();
         return true;
     }
+    // Idle past the expiry with the lane still loaded is an unload that failed
+    // without an ERROR; a lane that clears later belongs to some other unload.
+    if (pending_expired(info)) {
+        spdlog::warn("[BypassToggle] Unload before bypass never finished; giving it up");
+        cancel_pending();
+        return true;
+    }
     // The same question begin_engage() asked to arm the chain. Still true means
     // the lane the unload has to clear is still loaded — including the window
     // before the dispatched op has started, which is why a bare "backend is
-    // idle" test cannot settle the chain on its own.
-    if (info.is_busy() || should_unload_before_bypass(info, backend->allows_implicit_chaining())) {
+    // idle" test cannot settle the chain on its own — or that the head still
+    // reads loaded after the unload's ack, until the sensor frame that clears
+    // it bumps the revision again.
+    if (info.is_busy() || unload_first(info, *backend)) {
         return false;
     }
     // Cleared before the enable: enable_now() fires the continuation, which can
@@ -209,6 +264,23 @@ void BypassToggleController::cancel_pending() {
     // would run it against whatever the NEXT engage settles on.
     on_ready_ = nullptr;
     disarm_backend_observer();
+    expiry_timer_.reset();
+}
+
+void BypassToggleController::arm_expiry_timer() {
+    // `this` outlives the timer: expiry_timer_ neuters it on reset and on
+    // destruction, and cancel_pending() resets it.
+    lv_timer_t* t = lv_timer_create(
+        [](lv_timer_t* timer) {
+            auto* self = static_cast<BypassToggleController*>(lv_timer_get_user_data(timer));
+            self->expiry_timer_.release(); // repeat_count 1: LVGL frees it
+            if (self->pending_bypass_enable_ && !self->poll_pending_engage()) {
+                self->arm_expiry_timer(); // still busy: look again later
+            }
+        },
+        kPendingChainMs, this);
+    lv_timer_set_repeat_count(t, 1);
+    expiry_timer_.reset(t);
 }
 
 void BypassToggleController::arm_backend_observer() {
@@ -225,7 +297,7 @@ void BypassToggleController::arm_backend_observer() {
     // identical to the last one. The value itself is ignored — the handler
     // re-reads the backend.
     //
-    // observe<int> defers the handler through ui_queue_update(), so the
+    // observe<int> defers the handler through queue_update(), so the
     // guard mutation on settle never runs inside lv_subject_notify (issue #82
     // discipline). AmsState subjects fire on the main thread.
     backend_observer_ = observe<int>(
@@ -238,5 +310,19 @@ void BypassToggleController::disarm_backend_observer() {
     // subject so a settled controller is not pinged forever.
     backend_observer_.reset();
 }
+
+namespace {
+
+// Here rather than in the modal's own file: this file is linked on every
+// target, and a registration in a file nothing names is dropped by the
+// firmware's archive.
+const UiRequestRegistration s_unclaimed_toolhead_offer{
+    UiRequestKind::OfferUnclaimedToolheadAsBypass,
+    [](const UiRequest&) { UnclaimedToolheadModal::offer(); }};
+const UiRequestRegistration s_unclaimed_toolhead_dismiss{
+    UiRequestKind::DismissUnclaimedToolheadPrompt,
+    [](const UiRequest&) { UnclaimedToolheadModal::dismiss(); }};
+
+} // namespace
 
 } // namespace helix::ui

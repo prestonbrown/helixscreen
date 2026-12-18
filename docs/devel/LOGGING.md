@@ -179,7 +179,7 @@ These two streams do **not** overlap. spdlog never writes to the launcher file (
 
 ## spdlog Sinks & Auto-Detection
 
-Logging is brought up in **two phases**, both implemented in `src/system/logging_init.cpp`:
+Logging is brought up in **two phases**, both implemented in `src/diagnostics/logging_init.cpp`:
 
 1. `helix::logging::init_early()`, called at the top of `Application::run()` before any
    startup phase, so nothing can log into a void.
@@ -388,7 +388,7 @@ Size is capped at 5 MB at every `start` (the init script truncates if larger). T
 
 ### Pre-v0.99.62 (legacy) path
 
-Older installs wrote to `/tmp/helixscreen.log` on every SysV target. Debug bundles still scan this path for backward compatibility (`src/system/log_collector.cpp:default_file_paths()`).
+Older installs wrote to `/tmp/helixscreen.log` on every SysV target. Debug bundles still scan this path for backward compatibility (`src/diagnostics/log_collector.cpp:default_file_paths()`).
 
 ## Controlling Log Verbosity
 
@@ -429,13 +429,19 @@ On Klipper-based platforms (Pi, AD5M, K1, K2, Snapmaker U1, etc.), `setup_config
 
 ## Debug Bundles
 
-`DebugBundleCollector::collect()` (`src/system/debug_bundle_collector.cpp`) assembles a debug bundle on user request (Settings → Help & About → Upload Debug Bundle, or the `helix_debug` Moonraker shell command), reading the on-disk log cascade through `src/system/log_collector.cpp`. It captures:
+`DebugBundleCollector::collect()` (`src/diagnostics/debug_bundle_collector.cpp`) assembles a debug bundle on user request (Settings → Help & About → Upload Debug Bundle, or the `helix_debug` Moonraker shell command), reading the on-disk log cascade through `src/diagnostics/log_collector.cpp`. It captures:
 
-- `log_tail` - the structured app log, read from the in-memory ring rather than from disk (`src/system/debug_bundle_collector.cpp`), so it is always the live process and always fresh. Because the ring is installed in `init_early()` it reaches back past Phase 2 config load; see "Ring-Buffer Sink Lifecycle". The companion `log_meta` field records the active sink target, the level the persistent sinks were configured at (which the ring may have been more verbose than), and whether the tail came from the live ring or the on-disk fallback
-- Last N lines from each candidate launcher-log path (`/var/log/helixscreen/launcher.log`, `${install_dir}/logs/launcher.log`, legacy `/tmp/helixscreen.log`, etc.)
+- `log_tail` - the structured app log, read from the in-memory ring rather than from disk (`src/diagnostics/debug_bundle_collector.cpp`), so it is always the live process and always fresh. Because the ring is installed in `init_early()` it reaches back past Phase 2 config load; see "Ring-Buffer Sink Lifecycle". The companion `log_meta` field records the active sink target, the level the persistent sinks were configured at (which the ring may have been more verbose than), and whether the tail came from the live ring or the on-disk fallback
+- `launcher_log` - the last `kLauncherLogMaxLines` (300) lines, at most `kLauncherLogMaxBytes` (64 KB), of the freshest launcher capture among `helix::logs::launcher_log_paths()` (`/var/log/helixscreen/launcher.log`, the running install's `logs/launcher.log`, every known install and state root, and the AD5X mod tree's `helixscreen.log`). It opens with the file's path and age and passes through `sanitize_text_block()`. It is the record of each helix-screen exit code; systemd hosts log the launcher to the journal and carry no file
 - Last N lines of syslog (`/var/log/messages`, `/var/log/syslog`)
 - systemd journal entries when available (`journalctl -u helixscreen`)
 - Crash report (if recent)
+- `klipper_log` and `klipper_log_meta` - the klippy.log tail and where it came from. Moonraker serves `<its data dir>/logs/klippy.log`, but Klippy writes wherever its `-l` / `--logfile` points, and a vendor layout can put that outside Moonraker's data dir. On a same-host printer the collector reads the running klippy.py process's `-l` from `/proc/<pid>/cmdline` (`live_klippy_log_path()`), and when that file was written more than `kLogStaleSlackS` (120 s) after Moonraker's copy it ships the last `kKlipperTailBytes` of the live file instead, opening with its path and age. `klipper_log_meta` records `source` (`moonraker` or `local`), `path`, `modified`, `last_stamp` (the newest "Start printer at" / "Log rollover at" wall time in the tail), `klippy_connected_at` (the last "Klippy Connection Established" in moonraker.log on a same-host printer, its stamp read in the host's zone (`timezone_env::host_log_posix_tz`: the zone the screen inherited, UTC when the host names none), never the zone the user picked for the screen, and discarded when it reads later than the bundle itself; or the screen journal's last `klippy_ready`) and `stale`: true when the log was last written before that connection, since a connecting Klippy always writes to its log. A stale tail opens with a `[helix] STALE:` line. Local log tails pass through `sanitize_text_block()` like served ones
+- `kernel_log` - the kernel's kill and crash records from the screen's own host, never the full ring. Every kept line in both `lines` and `oom_reports` is cut to 512 bytes and passed through `sanitize_value()`. `lines`: only lines naming an OOM kill (`invoked oom-killer`, `Out of memory`, `Killed process`, `oom-kill:`, `oom_reaper`) or a process fault (`segfault`, `general protection`, MIPS `sending SIGSEGV`, ARM `Unhandled fault` / `unhandled level`), the newest `kKernelLogMaxLines` (40). `oom_reports`: each whole OOM report, from the OOM killer's `<task> invoked oom-killer: ..., order=N` line to its closing line, so a bundle shows which allocation failed and from which driver (the call trace), the `Mem-Info` block with the per-order free lists, and the kernel's task table listing every running process (15-byte `comm`, uid, pid, rss; never argv or paths) (prestonbrown/helixscreen#2248). The newest `kKernelOomReportMaxReports` (3), except that a report which killed helix-screen outlives newer ones that did not; a report keeps its first `kKernelOomReportMaxLines` (400) lines and up to `kKernelOomReportTailReserve` (3) closing lines after them (`oom-kill:`, `Out of memory: Kill...`, `Killed process`), with one `[helix] N lines of this OOM report not kept` line standing in for the rest. A report with no `Killed process` line ends on a no-kill outcome (`Skip killing the task`, `is already exiting`, `no killable processes`), before the first line whose since-boot timestamp is more than `kKernelOomReportMaxGapS` (10 s) past its opening line, or at the next report. `reports_matched` / `reports_truncated` say whether more reports were seen. Read from `dmesg`, else `/dev/kmsg` opened non-blocking; a host that denies both gets `source: none` and a note. `uptime_s` turns the kernel's since-boot stamps into elapsed time, and `same_host_as_moonraker` says whether a Klippy kill could appear in it at all (`DebugBundleCollector::collect_kernel_log`)
+- `system.buddyinfo` and `system.pagetypeinfo` - the kernel's own view of memory fragmentation, for a bundle with no OOM to report: `/proc/buddyinfo` (the free blocks of each zone, per order; every user may read it) and `/proc/pagetypeinfo` (the same per migrate type; root-only on mainline kernels, and skipped with `"skipped: printing"` while a print is active because reading it walks each zone's free lists with interrupts off). At most 4 KB and 16 KB, cut on a line end, and absent rather than empty where the screen could not read them (`src/diagnostics/host_census.cpp#collect_host_census`)
+- `system.min_free_kbytes` and `system.net_interfaces` - the free memory the kernel defends (`/proc/sys/vm/min_free_kbytes`), and each interface in `/sys/class/net` with its device's `driver` and, on USB, the device's `usb_product`. A USB NIC's receive-buffer refill is one of the kernel allocations that invokes the OOM killer on a fragmented box (#2259: `usbnet`, order 3) (`src/diagnostics/host_census.cpp#read_net_interfaces`)
+- `previous_run_log` - when `crash_txt` is present, the last `kPreviousRunLogMaxLines` (600) syslog or journal lines of the helix-screen runs before this one, with the watchdog's: the dead run's own log, which this process's ring never held. When the record's `boot_id` is not this boot's (a record without one: when its timestamp predates this boot), the journal of the record's boot is read (`-b <boot_id>`, else `-b -1`; empty on a volatile journal), and without a journal only syslog lines stamped before this boot started. The record is the newest crash record by rotation order (the live one, then its rotated copies), in the first config root holding one (`DebugBundleCollector::find_crash_txt`) (`src/diagnostics/log_collector.cpp#tail_previous_runs`)
+- `kill_oom_report` - the kernel OOM report that killed helix-screen, as the watchdog saved it in the crash record at the kill (`kill_oom_report:` lines, taken out of `crash_txt`). It survives the reboot that empties `kernel_log` (`DebugBundleCollector::take_kill_oom_report`)
 - `settings.json` (sanitized)
 - `printer_config` — Klipper's `printer.cfg` and every config it `[include]`s, fetched from
   `/server/files/config/<path>` and sanitized per line (see below)
@@ -491,8 +497,10 @@ covers `cpu_info.serial_number` (the board serial) and `sd_info.serial_number` u
 
 What it does **not** redact: filesystem paths, so an `[include /home/<user>/printer_data/…]` ships
 the username. That is the same exposure `update.install_root` has always had, not a new class, but
-it is worth knowing before pasting a config excerpt into a public issue. The existing rule applies
-unchanged — scrub bundle excerpts before they go anywhere public.
+it is worth knowing before pasting a config excerpt into a public issue. In `kernel_log.oom_reports`,
+the kernel's OOM task table names every running process (15-byte `comm`, uid, pid, rss; never argv
+or paths), and memcg paths (`task_memcg=/user.slice/...`, container scope ids) pass through. The
+existing rule applies unchanged — scrub bundle excerpts before they go anywhere public.
 
 Bundles are uploaded to `crash.helixscreen.org` with an 8-char uppercase alphanumeric share code
 (e.g. `UK9QCFY3`, `CGR6C7PA`). The code is minted server-side; nothing in this repo validates its

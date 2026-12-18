@@ -11,6 +11,7 @@
 #ifdef HELIX_DISPLAY_FBDEV
 
 #include "display_backend.h"
+#include "input_wake_source_list.h"
 #include "pointer_frame_hook.h"
 #include "touch_calibration.h"
 #include "touch_calibration_wrapper.h"
@@ -40,7 +41,8 @@ class DisplayBackendFbdev : public DisplayBackend {
      *
      * Defaults:
      * - Framebuffer: /dev/fb0
-     * - Touch device: auto-detect or /dev/input/event0
+     * - Touch device: HELIX_TOUCH_DEVICE, else the config's /input/touch_device,
+     *   else auto-detect
      */
     DisplayBackendFbdev();
 
@@ -59,6 +61,16 @@ class DisplayBackendFbdev : public DisplayBackend {
 
     // Input device creation
     lv_indev_t* create_input_pointer() override;
+    std::vector<helix::InputWakeSource> input_wake_sources() const override {
+        return input_wake_sources_.sources();
+    }
+    void add_input_wake_source(lv_indev_t* indev, int fd) override {
+        input_wake_sources_.add(indev, fd);
+    }
+    lv_indev_t* reopen_input_pointer() override;
+    bool can_reopen_input_pointer() const override {
+        return true;
+    }
     lv_indev_t* create_input_keyboard() override;
     bool has_hardware_keyboard() const override {
         return keyboard_ != nullptr;
@@ -72,6 +84,11 @@ class DisplayBackendFbdev : public DisplayBackend {
         return "Linux Framebuffer";
     }
     bool is_available() const override;
+
+    /// A CPU-blitted framebuffer: a full-screen blend per frame is the slow case.
+    bool full_redraw_is_cheap() const override {
+        return false;
+    }
     DetectedResolution detect_resolution() const override;
 
     // Framebuffer operations
@@ -178,29 +195,30 @@ class DisplayBackendFbdev : public DisplayBackend {
         splash_active_ = active;
     }
 
-    /**
-     * @brief No-op for fbdev — LVGL handles touch rotation internally
-     *
-     * LVGL's indev_pointer_proc() calls lv_display_rotate_point() to
-     * transform touch coordinates for the current display rotation.
-     * The DRM backend needs this override for hardware plane rotation,
-     * but fbdev software rotation needs no additional touch transform.
-     */
-
   private:
     std::string fb_device_ = "/dev/fb0";
     std::string touch_device_; // Empty = auto-detect
     lv_display_t* display_ = nullptr;
     lv_indev_t* touch_ = nullptr;
     lv_indev_t* mouse_ = nullptr;
+    /// The nodes touch_ and mouse_ were opened on, for the pointer frame hook.
+    std::string touch_path_;
+    std::string mouse_path_;
     lv_indev_t* keyboard_ = nullptr;
+    /// Every evdev device this backend opened that LVGL has not deleted, with its fd
+    helix::InputWakeSourceList input_wake_sources_;
 
     /// Affine touch calibration coefficients
     helix::TouchCalibration calibration_;
 
-    /// Screen dimensions for coordinate clamping
+    /// The size create_display() was asked for: the native framebuffer, the unit a
+    /// digitizer's declared range is compared against.
     int screen_width_ = 800;
     int screen_height_ = 480;
+    /// The display LVGL lays out on, unrotated: the framebuffer divided by the render
+    /// scale. lv_evdev scales touch into it, so the calibration wrapper works in it.
+    int panel_width_ = 800;
+    int panel_height_ = 480;
 
     /// Calibration context for touch input (member to avoid memory leak)
     helix::CalibrationContext calibration_context_;
@@ -240,6 +258,10 @@ class DisplayBackendFbdev : public DisplayBackend {
      */
     void suppress_console();
 
+    /// Shrinks the display to the framebuffer divided by requested_render_scale(),
+    /// and records the size LVGL lays out on.
+    void apply_render_scale();
+
     /**
      * @brief Restore kernel console text output
      *
@@ -251,12 +273,22 @@ class DisplayBackendFbdev : public DisplayBackend {
     /**
      * @brief Auto-detect touch input device
      *
-     * Scans /dev/input/event* for touch-capable devices.
-     * Falls back to /dev/input/event0 if detection fails.
+     * HELIX_TOUCH_DEVICE or the config's /input/touch_device wins. Otherwise
+     * scans /dev/input/event* by sysfs capabilities and falls back to the first
+     * readable event node.
      *
      * @return Path to touch device
      */
     std::string auto_detect_touch_device() const;
+
+    /// Opens touch_ on @p touch_path with the coordinate mapping, gestures and
+    /// calibration wrapper startup gives it. A reopen keeps the calibration already
+    /// live and logs its misses at debug. False when the device would not open.
+    bool open_touch_device(const std::string& touch_path, bool reopening);
+    void open_mouse_device();
+    /// Installs the pointer frame hook on whichever devices lack it and returns
+    /// touch_. Every path that opens a device ends here.
+    lv_indev_t* hook_pointer_devices();
 };
 
 #endif // HELIX_DISPLAY_FBDEV

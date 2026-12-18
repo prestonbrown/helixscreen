@@ -8,7 +8,10 @@
 #include "core/update_queue.h"
 #include "led/led_controller.h"
 #include "printer_discovery.h"
+#include "printer_network_state.h"
 #include "printer_state.h"
+#include "printer_temperature_state.h"
+#include "standalone_dryer.h"
 #include "status_dispatch.h"
 #include "temperature_sensor_manager.h"
 
@@ -51,8 +54,12 @@ TEST_CASE_METHOD(DispatchFixture, "dispatch_status_frame reaches every status co
     sensors.init_subjects();
     sensors.discover(helix::test::discovery_of({"temperature_sensor cabinet"}));
 
+    auto& dryers = helix::standalone_dryer::StandaloneDryerRegistry::instance();
+    dryers.on_discovery(helix::test::discovery_of({"ff_vds"}));
+
     const nlohmann::json status = {
         {"heater_bed", {{"temperature", 61.5}}},
+        {"ff_vds", {{"chamber_a", {{"state", "idle"}, {"temperature", 52}}}}},
         {"neopixel chamber", {{"color_data", nlohmann::json::array({{0.2, 0.4, 0.6, 0.0}})}}},
         {"temperature_sensor cabinet", {{"temperature", 31.5}}}};
     StatusFrame frame;
@@ -72,6 +79,12 @@ TEST_CASE_METHOD(DispatchFixture, "dispatch_status_frame reaches every status co
     auto cabinet = sensors.get_sensor_state("temperature_sensor cabinet");
     REQUIRE(cabinet.has_value());
     CHECK(cabinet->temperature == Catch::Approx(31.5f));
+
+    const auto zones = dryers.environment_zones();
+    REQUIRE_FALSE(zones.empty());
+    CHECK(zones[0].env.temperature_c == Catch::Approx(52.0f));
+    dryers.reset_printer_scope();
+    helix::ui::UpdateQueue::instance().drain_until_empty();
 }
 
 // A query response carries no notification, so it must reach the same consumers

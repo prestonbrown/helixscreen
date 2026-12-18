@@ -8,7 +8,7 @@
 
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/armed_timers.h"
-#include "operation_timeout_guard.h"
+#include "core/operation_timeout_guard.h"
 #include "subject_managed_panel.h"
 
 #include <algorithm>
@@ -31,9 +31,7 @@ int count_lvgl_timers() {
 
 } // namespace
 
-// ============================================================================
 // Basic State Tests
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "OperationTimeoutGuard: default state is inactive",
                  "[operation_timeout_guard]") {
@@ -96,9 +94,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "OperationTimeoutGuard: end without begin is s
     REQUIRE_FALSE(guard.is_active());
 }
 
-// ============================================================================
 // Subject Integration Tests
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "OperationTimeoutGuard: init_subject registers subject",
                  "[operation_timeout_guard]") {

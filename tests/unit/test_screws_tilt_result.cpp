@@ -3,6 +3,7 @@
 
 #include "calibration_types.h"
 #include "moonraker_api_mock.h"
+#include "screws_tilt_dialect.h"
 #include "screws_tilt_parser.h"
 
 #include <cstdlib>
@@ -10,6 +11,7 @@
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
+#include "hv/json.hpp"
 
 namespace {
 
@@ -416,9 +418,7 @@ TEST_CASE("reference_screw_z is empty without a base screw", "[calibration][scre
     REQUIRE_FALSE(reference_screw_z({r}).has_value());
 }
 
-// ============================================================================
 // Mock fidelity — what --test prints must be what Klipper really prints
-// ============================================================================
 
 namespace {
 
@@ -562,9 +562,7 @@ TEST_CASE("MockScrewsTiltState judges its simulated bed on the spread",
     }
 }
 
-// ============================================================================
 // Reference screw: settled-vs-turnable
-// ============================================================================
 
 /**
  * The reference screw carries no adjustment, so the user must never be told to
@@ -620,9 +618,7 @@ TEST_CASE("A non-reference screw inside the window is settled", "[calibration][s
     REQUIRE(screw_is_settled(screws[1], report.in_spec[1]));
 }
 
-// ============================================================================
 // Re-centring hint: move the datum instead of everything else
-// ============================================================================
 
 TEST_CASE("Re-centring declines when the other screws disagree among themselves",
           "[calibration][screws_tilt]") {
@@ -708,4 +704,44 @@ TEST_CASE("Re-centring stays quiet when it would not save real work",
         REQUIRE(report.verdict == ScrewLevelVerdict::LEVEL);
         REQUIRE_FALSE(suggest_screw_recentering(screws, report).available);
     }
+}
+
+TEST_CASE("signed_adjustment_minutes follows scanf's \"%7s %d:%d\" shape",
+          "[calibration][screws_tilt]") {
+    ScrewTiltResult r;
+    r.is_reference = false;
+    const auto minutes = [&r](const char* text) {
+        r.adjustment = text;
+        return r.signed_adjustment_minutes();
+    };
+
+    CHECK(minutes("CW 01:30") == 90);
+    CHECK(minutes("CCW 00:15") == -15);
+    CHECK(minutes("  CW   1: 5 trailing") == 65);
+    CHECK(minutes("CW 00:-5") == -5);
+
+    CHECK_FALSE(minutes("").has_value());
+    CHECK_FALSE(minutes("CW").has_value());
+    CHECK_FALSE(minutes("CW 01").has_value());
+    CHECK_FALSE(minutes("CW 01:").has_value());
+    CHECK_FALSE(minutes("CW 01-30").has_value());
+    CHECK_FALSE(minutes("cw 01:30").has_value());
+    CHECK_FALSE(minutes("UP 01:30").has_value());
+    CHECK_FALSE(minutes("CW01:30").has_value());
+    CHECK_FALSE(minutes("CW 99999999999:00").has_value());
+}
+
+TEST_CASE("config_screw_count counts the screwN entries of a settings section",
+          "[calibration][screws_tilt]") {
+    const auto settings = nlohmann::json::parse(R"({
+        "screw1": [30.0, 30.0], "screw1_name": "front left",
+        "screw2": [200.0, 30.0], "screw2_name": "front right",
+        "screw3": [200.0, 200.0],
+        "screw_thread": "CW-M4", "screw_factor": 1.0, "speed": 50.0
+    })",
+                                                nullptr, false);
+    REQUIRE(settings.is_object());
+    CHECK(helix::screws_tilt::config_screw_count(settings) == 3);
+    CHECK(helix::screws_tilt::config_screw_count(nlohmann::json::object()) == 0);
+    CHECK(helix::screws_tilt::config_screw_count(nlohmann::json::array({1, 2})) == 0);
 }

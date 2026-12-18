@@ -30,10 +30,10 @@ float box_rise(float depth) {
     return std::round(kDepthRise * depth);
 }
 
-float cap_width(const UnitShell& shell, float spool_size, float pitch) {
-    return std::min(spool_size * kSpoolWidth / 2.0f +
-                        shell.cap_clearance_px * spool_size / kShellReferenceSpool,
-                    pitch / 2.0f);
+float end_cap_width(const UnitShell* shell, float spool_size) {
+    const float clearance = shell ? shell->cap_clearance_px * spool_size / kShellReferenceSpool
+                                  : kDepthSkew * kSpoolFlangeRadius * spool_size;
+    return spool_size * kSpoolWidth / 2.0f + clearance;
 }
 
 PointF cheek_point(const TrayBox& b, const UnitShell& shell, float spool_size, float x, int i) {
@@ -92,28 +92,55 @@ void front_part_box(const TrayBox& b, const FrontPart& part, float spool_size, f
     out[3] = b.ft + part.y1 * scale;
 }
 
+ProfilePoint shell_cap_sample(const UnitShell& shell, int i, int n) {
+    const float at = n > 1 ? (float)i * (float)(shell.dome_n - 1) / (float)(n - 1) : 0.0f;
+    const int lo = std::min((int)at, shell.dome_n - 2);
+    const float t = at - (float)lo;
+    const ProfilePoint& p0 = shell.dome[lo];
+    const ProfilePoint& p1 = shell.dome[lo + 1];
+    return {p0.depth_frac + (p1.depth_frac - p0.depth_frac) * t,
+            p0.height_px + (p1.height_px - p0.height_px) * t};
+}
+
 void shell_cap_polyline(const TrayBox& b, const UnitShell& shell, float spool_size, float x,
                         PointF* out, int n) {
     const float scale = spool_size / kShellReferenceSpool;
     for (int i = 0; i < n; ++i) {
-        const float at = n > 1 ? (float)i * (float)(shell.dome_n - 1) / (float)(n - 1) : 0.0f;
-        const int lo = std::min((int)at, shell.dome_n - 2);
-        const float t = at - (float)lo;
-        const ProfilePoint& p0 = shell.dome[lo];
-        const ProfilePoint& p1 = shell.dome[lo + 1];
-        const float z = (p0.depth_frac + (p1.depth_frac - p0.depth_frac) * t) * b.depth;
-        const float h = (p0.height_px + (p1.height_px - p0.height_px) * t) * scale;
-        out[i] = proj(b, x, b.ft - h, z);
+        const ProfilePoint p = shell_cap_sample(shell, i, n);
+        out[i] = proj(b, x, b.ft - p.height_px * scale, p.depth_frac * b.depth);
     }
 }
 
+bool shell_lid_top_run(const UnitShell& shell, int n, int& first, int& last) {
+    first = last = -1;
+    if (shell.dome_n < 2 || n < 1)
+        return false;
+    float crest = 0.0f;
+    for (int i = 0; i < n; ++i)
+        crest = std::max(crest, shell_cap_sample(shell, i, n).height_px);
+    for (int i = 0; i < n; ++i) {
+        if (shell_cap_sample(shell, i, n).height_px >= crest - 0.5f) {
+            first = first < 0 ? i : first;
+            last = i;
+        }
+    }
+    return first >= 0;
+}
+
 float spool_pitch(float spool_size) {
-    // The spool canvas's own integer geometry: width between flanges plus a
-    // flange ellipse each side.
-    const int width = (int)(spool_size * kSpoolWidth);
-    const int flange_rx = (int)((float)(int)(spool_size * kSpoolFlangeRadius) * kDepthSkew);
-    const float footprint = (float)(width + 2 * flange_rx);
-    return std::round(footprint + kDepthSkew * box_depth(spool_size) / 2.0f + kPitchClearance);
+    return std::round(spool_size * kSpoolWidth * kPackedPitch);
+}
+
+float unit_width(int lanes, float spool_size) {
+    return (float)std::max(lanes - 1, 0) * spool_pitch(spool_size) +
+           2 * end_cap_width(nullptr, spool_size) + kDepthSkew * box_depth(spool_size);
+}
+
+int32_t fit_spool_size(float width, int lanes, int32_t max_size) {
+    int32_t size = max_size;
+    while (size > 1 && unit_width(lanes, (float)size) > width)
+        --size;
+    return size;
 }
 
 PointF proj(const TrayBox& b, float x, float y, float z) {
@@ -131,6 +158,22 @@ TrayFaces tray_faces(const TrayBox& b) {
             {fl_t, bl_t, bl_b, fl_b},
             {fl_t, fr_t, fr_b, fl_b},
             {fr_t, br_t, br_b, fr_b}};
+}
+
+std::array<Edge, 7> near_edges(const TrayFaces& f) {
+    const PointF fl_t = f.front[0], fr_t = f.front[1], fr_b = f.front[2], fl_b = f.front[3];
+    const PointF br_t = f.back_wall[1], br_b = f.back_wall[2];
+    return {{{fl_t, fr_t},
+             {fl_b, fr_b},
+             {fl_t, fl_b},
+             {fr_t, fr_b},
+             {fr_t, br_t},
+             {fr_b, br_b},
+             {br_t, br_b}}};
+}
+
+std::array<Edge, 2> far_edges(const TrayFaces& f) {
+    return {{{f.front[0], f.back_wall[0]}, {f.front[3], f.back_wall[3]}}};
 }
 
 float spool_front_cy(const TrayBox& b, float flange_ry) {
@@ -178,6 +221,19 @@ PointF lane_badge_origin(const TrayBox& b, float lane_x, float lane_half, float 
     return {x, y};
 }
 
+BadgeBesideMark badge_beside_mark(float mark_right, float mark_mid_y, float badge_w, float badge_h,
+                                  float gap, float right_limit, float max_scale, float min_w) {
+    BadgeBesideMark out;
+    const float left = mark_right + gap;
+    const float room = right_limit - gap - left;
+    out.scale = badge_w > 0 ? std::clamp(room / badge_w, 0.0f, max_scale) : max_scale;
+    const float drawn_w = out.scale * badge_w;
+    out.fits = drawn_w > 0 && drawn_w + 0.01f >= min_w;
+    // The transform scales about the badge's middle: its drawn left edge stays at left.
+    out.origin = {left - badge_w * (1.0f - out.scale) / 2.0f, mark_mid_y - badge_h / 2.0f};
+    return out;
+}
+
 float pill_left_x(const TrayBox& b) {
     return proj(b, b.fr, b.ft, b.depth).x;
 }
@@ -186,10 +242,30 @@ float pill_left_x(const TrayBox& b, float clear_of) {
     return std::max(pill_left_x(b), clear_of);
 }
 
+int leader_dots(const PointF* pts, int n, float step, PointF* out, int max) {
+    if (n <= 0 || step <= 0 || max <= 0)
+        return 0;
+    int count = 0;
+    out[count++] = {std::round(pts[0].x), std::round(pts[0].y)};
+    float carried = 0; // distance walked since the last dot
+    for (int i = 0; i + 1 < n && count < max; ++i) {
+        const float dx = pts[i + 1].x - pts[i].x, dy = pts[i + 1].y - pts[i].y;
+        const float len = std::sqrt(dx * dx + dy * dy);
+        float at = step - carried;
+        while (at <= len && count < max) {
+            out[count++] = {std::round(pts[i].x + dx * at / len),
+                            std::round(pts[i].y + dy * at / len)};
+            at += step;
+        }
+        carried = len - (at - step);
+    }
+    return count;
+}
+
 LidMode lid_mode(const AmsUnit& unit, bool has_physical_tray, bool dryer_supported) {
     if (!has_physical_tray)
         return LidMode::None;
-    if (unit.environment.has_value() || dryer_supported)
+    if (unit.environment.has_value() || unit.reports_climate || dryer_supported)
         return LidMode::Unit;
     for (const auto& slot : unit.slots) {
         if (slot.environment.has_value())

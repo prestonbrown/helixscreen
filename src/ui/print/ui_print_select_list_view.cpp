@@ -3,14 +3,14 @@
 
 #include "ui_print_select_list_view.h"
 
-#include "ui_format_utils.h"
 #include "ui_panel_print_select.h" // For PrintFileData
-#include "ui_subject_registry.h"
 #include "ui_virtual_list.h"
 
 #include "core/gcode_filename.h"
 #include "core/subject.h"
+#include "display_format.h"
 #include "display_settings_manager.h"
+#include "system/subject_registry.h"
 #include "ui/ui_widget_helpers.h"
 
 #include <spdlog/spdlog.h>
@@ -22,9 +22,7 @@ using helix::gcode::strip_gcode_extension;
 
 namespace helix::ui {
 
-// ============================================================================
 // Construction / Destruction
-// ============================================================================
 
 PrintSelectListView::PrintSelectListView() {
     spdlog::trace("[PrintSelectListView] Constructed");
@@ -35,9 +33,7 @@ PrintSelectListView::~PrintSelectListView() {
     spdlog::trace("[PrintSelectListView] Destroyed");
 }
 
-// ============================================================================
 // Setup / Cleanup
-// ============================================================================
 
 bool PrintSelectListView::setup(lv_obj_t* container, FileClickCallback on_file_click,
                                 MetadataFetchCallback on_metadata_fetch) {
@@ -79,12 +75,10 @@ void PrintSelectListView::clear_cached_state() {
         }
     }
 
-    // Clear data structures
     list_data_pool_.clear();
     list_pool_.clear();
     list_pool_indices_.clear();
 
-    // Clear widget references
     leading_spacer_ = nullptr;
     trailing_spacer_ = nullptr;
     visible_start_ = -1;
@@ -108,9 +102,7 @@ void PrintSelectListView::cleanup() {
     spdlog::debug("[PrintSelectListView] cleanup()");
 }
 
-// ============================================================================
 // Pool Initialization
-// ============================================================================
 
 void PrintSelectListView::init_pool() {
     if (!container_ || !list_pool_.empty()) {
@@ -123,7 +115,6 @@ void PrintSelectListView::init_pool() {
     list_pool_indices_.resize(kPoolSize, -1);
     list_data_pool_.reserve(kPoolSize);
 
-    // Create pool rows (initially hidden)
     for (int i = 0; i < kPoolSize; i++) {
         const char* attrs[] = {"filename", "",           "file_size", "",  "modified_date",
                                "",         "print_time", "",          NULL};
@@ -137,7 +128,6 @@ void PrintSelectListView::init_pool() {
             // Attach click handler ONCE at pool creation
             lv_obj_add_event_cb(row, on_row_clicked, LV_EVENT_CLICKED, this);
 
-            // Create per-row data with subjects
             auto data = std::make_unique<ListRowWidgetData>();
 
             data->filename_subject.init_string(data->filename_buf, nullptr,
@@ -192,9 +182,7 @@ void PrintSelectListView::init_pool() {
     spdlog::debug("[PrintSelectListView] Pool initialized with {} rows", list_pool_.size());
 }
 
-// ============================================================================
 // Row Configuration
-// ============================================================================
 
 void PrintSelectListView::configure_row(lv_obj_t* row, size_t pool_index, size_t file_index,
                                         const PrintFileData& file) {
@@ -217,7 +205,9 @@ void PrintSelectListView::configure_row(lv_obj_t* row, size_t pool_index, size_t
     copy_string_if_changed(&data->filename_subject, display_name.c_str());
     copy_string_if_changed(&data->size_subject, file.size_str.c_str());
     const std::string modified =
-        file.modified_timestamp > 0 ? helix::ui::format_modified_date(file.modified_timestamp) : "";
+        file.modified_timestamp > 0
+            ? helix::display_format::format_modified_date(file.modified_timestamp)
+            : "";
     copy_string_if_changed(&data->modified_subject, modified.c_str());
     copy_string_if_changed(&data->time_subject, file.print_time_str.c_str());
 
@@ -238,6 +228,7 @@ void PrintSelectListView::configure_row(lv_obj_t* row, size_t pool_index, size_t
         char count_buf[8];
         snprintf(count_buf, sizeof(count_buf), "%d", file.success_count);
         if (std::strcmp(lv_label_get_text(data->status_success_count), count_buf) != 0) {
+            // DECLARATIVE_OK: a recycled pool row rebound to the file it now shows
             lv_label_set_text(data->status_success_count, count_buf);
         }
     }
@@ -249,9 +240,7 @@ void PrintSelectListView::configure_row(lv_obj_t* row, size_t pool_index, size_t
     lv_obj_set_hidden(row, false);
 }
 
-// ============================================================================
 // Population / Visibility
-// ============================================================================
 
 void PrintSelectListView::populate(const std::vector<PrintFileData>& file_list,
                                    bool preserve_scroll) {
@@ -262,10 +251,8 @@ void PrintSelectListView::populate(const std::vector<PrintFileData>& file_list,
     spdlog::debug("[PrintSelectListView] Populating with {} files (preserve_scroll={})",
                   file_list.size(), preserve_scroll);
 
-    // Save scroll position before any changes if preserving
     int32_t saved_scroll = preserve_scroll ? lv_obj_get_scroll_y(container_) : 0;
 
-    // Initialize pool on first call
     if (list_pool_.empty()) {
         init_pool();
     }
@@ -296,7 +283,6 @@ void PrintSelectListView::populate(const std::vector<PrintFileData>& file_list,
     // Update visible rows (this also updates spacer heights)
     update_visible(file_list);
 
-    // Restore or reset scroll position
     if (preserve_scroll && saved_scroll > 0) {
         lv_obj_update_layout(container_);
         int32_t max_scroll = lv_obj_get_scroll_bottom(container_);
@@ -325,14 +311,11 @@ void PrintSelectListView::update_visible(const std::vector<PrintFileData>& file_
         return;
     }
 
-    // Get scroll position and container dimensions
     int32_t scroll_y = lv_obj_get_scroll_y(container_);
     int32_t viewport_height = lv_obj_get_height(container_);
 
     int total_rows = static_cast<int>(file_list.size());
 
-    // Use cached row dimensions (set in populate())
-    // Fall back to defaults if not yet cached
     int row_height = cached_row_height_ > 0 ? cached_row_height_ : 44;
     int row_stride = row_height + cached_row_gap_;
 
@@ -341,10 +324,8 @@ void PrintSelectListView::update_visible(const std::vector<PrintFileData>& file_
     const int first_visible = win.first;
     const int last_visible = win.last;
 
-    // Force re-render if total item count changed (e.g. directory change)
     bool data_changed = (total_rows != total_items_);
 
-    // Skip update if visible range hasn't changed
     if (!data_changed && first_visible == visible_start_ && last_visible == visible_end_) {
         return;
     }
@@ -369,7 +350,6 @@ void PrintSelectListView::update_visible(const std::vector<PrintFileData>& file_
     visible_start_ = first_visible;
     visible_end_ = last_visible;
 
-    // Trigger metadata fetch for newly visible range
     if (on_metadata_fetch_) {
         on_metadata_fetch_(static_cast<size_t>(first_visible), static_cast<size_t>(last_visible));
     }
@@ -380,7 +360,6 @@ void PrintSelectListView::refresh_content(const std::vector<PrintFileData>& file
         return;
     }
 
-    // Re-configure each visible pool row with latest data
     for (size_t i = 0; i < list_pool_.size(); i++) {
         ssize_t file_idx = list_pool_indices_[i];
         if (file_idx >= 0 && static_cast<size_t>(file_idx) < file_list.size()) {
@@ -389,16 +368,13 @@ void PrintSelectListView::refresh_content(const std::vector<PrintFileData>& file
     }
 }
 
-// ============================================================================
 // Animation
-// ============================================================================
 
 void PrintSelectListView::animate_entrance() {
     if (list_pool_.empty()) {
         return;
     }
 
-    // Skip animation if disabled
     if (!DisplaySettingsManager::instance().get_animations_enabled()) {
         for (lv_obj_t* row : list_pool_) {
             if (!lv_obj_is_hidden(row)) {
@@ -418,13 +394,11 @@ void PrintSelectListView::animate_entrance() {
             continue;
         }
 
-        // Start row below final position and transparent
         lv_obj_set_style_translate_y(row, kSlideOffsetY, LV_PART_MAIN);
         lv_obj_set_style_opa(row, LV_OPA_TRANSP, LV_PART_MAIN);
 
         int32_t delay = static_cast<int32_t>(animated_count) * kStaggerDelayMs;
 
-        // Slide up animation
         lv_anim_t slide_anim;
         lv_anim_init(&slide_anim);
         lv_anim_set_var(&slide_anim, row);
@@ -437,7 +411,6 @@ void PrintSelectListView::animate_entrance() {
         });
         lv_anim_start(&slide_anim);
 
-        // Fade in animation
         lv_anim_t fade_anim;
         lv_anim_init(&fade_anim);
         lv_anim_set_var(&fade_anim, row);
@@ -457,9 +430,7 @@ void PrintSelectListView::animate_entrance() {
     spdlog::debug("[PrintSelectListView] Entrance animation started ({} rows)", animated_count);
 }
 
-// ============================================================================
 // Static Callbacks
-// ============================================================================
 
 void PrintSelectListView::on_row_clicked(lv_event_t* e) {
     auto* self = static_cast<PrintSelectListView*>(lv_event_get_user_data(e));

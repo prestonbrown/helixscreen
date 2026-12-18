@@ -8,6 +8,7 @@
 #include "ams_types.h"
 #include "async_lifetime_guard.h"
 #include "core/observer_guard.h"
+#include "core/timer_guard.h"
 #include "filament_mapper.h"
 #include "helix_shared_callback.h"
 #include "print_lifecycle_state.h"
@@ -198,7 +199,7 @@ class PrintStartController {
      */
     [[nodiscard]] bool is_ready() const;
 
-    // === Callbacks ===
+    // Callbacks
 
     void set_on_print_started(PrintStartedCallback cb) {
         on_print_started_ = std::move(cb);
@@ -235,8 +236,41 @@ class PrintStartController {
     [[nodiscard]] helix::PrintStartParams print_start_params() const;
 
   private:
-    /// Reads a reprinted file's tools when its caller has none; created on that use.
+    /// Reads a file's tools for read_file_tools(); created on that use.
     std::unique_ptr<helix::FileStartFactsLoader> reprint_facts_;
+    /// Reads a reprinted file's facts for the gates; created on that use.
+    std::unique_ptr<helix::FileStartFactsLoader> reprint_gate_facts_;
+    /// A reprint's facts load has not answered yet.
+    bool reprint_pending_ = false;
+    /// That reprint's on_error, which may itself be empty.
+    helix::SharedCallback<void()> pending_reprint_on_error_;
+
+    /// The tool-to-head map a reprint's pre-print send writes on @p backend:
+    /// @p routing when the caller knows it, else the last print's routing
+    /// (FilamentMapper::reprint_remap()), else the empty map on a backend whose
+    /// default routing is identity. Unset when none is known.
+    [[nodiscard]] static std::optional<std::map<int, int>>
+    reprint_routing(const AmsBackend& backend, const std::optional<std::map<int, int>>& routing,
+                    const std::set<int>& tools_used);
+
+    /// Drop a reprint whose facts load has not answered, telling its caller
+    /// through its on_error. Nothing when none is pending.
+    void abandon_pending_reprint();
+
+    /// End a reprint whose gates are running (reprint_gates_): its dialog
+    /// closes and its caller hears through on_error. Nothing when none runs.
+    void end_live_reprint_gates();
+
+    /// How much of a reprinted file its gate facts load may read.
+    [[nodiscard]] static helix::FileRead reprint_file_read(const std::set<int>& tools_used,
+                                                           int archive_plate);
+
+    /// Ends a reprint whose facts load has not answered within @p ms
+    /// (abandon_pending_reprint()), with a toast naming @p filename. Re-arming
+    /// replaces the deadline.
+    void arm_reprint_stall_watchdog(const std::string& filename, uint32_t ms);
+    helix::ui::LvglTimerGuard reprint_stall_;
+    std::string reprint_stall_file_;
 
     // Test-only access to the gate-pipeline runner (toy-gate injection and
     // dialog introspection).
@@ -245,6 +279,9 @@ class PrintStartController {
     /// With spools latched on the bed, opens the drying banner's prompt instead
     /// of a start the API layer would refuse. True when the start must stop.
     bool divert_to_spool_removal();
+    /// The printer cannot take a new print (can_start_new_print()): toasts
+    /// why. True when the start must stop.
+    bool refuse_while_printer_busy();
     /// A filament operation this screen sequences is running
     /// (AmsState::any_operation_running_here()): say so instead of starting a
     /// print it would keep sending moves into.
@@ -288,6 +325,15 @@ class PrintStartController {
                       helix::SharedCallback<void()> on_error, int archive_plate,
                       std::optional<int> native_plate = std::nullopt);
 
+    /// reprint_impl() past its gates: arms the preparing window, then the
+    /// backend's pre-print send where it needs one, then job().start_print.
+    void start_reprint(const std::string& filename, const std::string& path,
+                       const std::set<int>& tools_used,
+                       const std::optional<std::map<int, int>>& routing,
+                       helix::SharedCallback<void()> on_started,
+                       helix::SharedCallback<void()> on_error, int archive_plate,
+                       std::optional<int> native_plate);
+
     /// The plate a Reprint of the .3mf @p filename, which printed as itself,
     /// names: the plate of the job this session confirmed starting
     /// (PrinterPrintState::confirmed_start_plate()), else the one the printer's
@@ -311,8 +357,13 @@ class PrintStartController {
     /// Ordered gate pipeline. Runs gates[index..], shows ONE modal at the
     /// first non-Pass verdict; proceed resumes at the next index with a
     /// freshly gathered context. All-Pass falls through to
-    /// execute_print_start().
+    /// execute_print_start(), or to the reprint's own start while a reprint
+    /// runs the gates (reprint_gates_).
     void run_gates_from(size_t index);
+
+    /// A gate run ended without a print: the reprint's on_error while a
+    /// reprint runs the gates, else end_without_print().
+    void end_gate_run_without_print();
 
     /// Snapshot every input a gate may read (single source of truth — gates
     /// never fetch singletons themselves). Gathered per pipeline entry so a
@@ -322,6 +373,9 @@ class PrintStartController {
 
     void on_gate_proceed();
     void on_gate_cancel();
+    /// The open gate dialog was answered with one of its alternatives:
+    /// remember it for the start, then carry on with the next gate.
+    void on_gate_choice(helix::GateChoice choice);
 
     /// The detail view's prep manager when a view is set, else set_prep_manager()'s.
     [[nodiscard]] PrintPreparationManager* active_prep_manager() const;
@@ -332,7 +386,7 @@ class PrintStartController {
     /// The key this file's scan is kept under: set_scan_key()'s, else its path.
     [[nodiscard]] std::string file_scan_key() const;
 
-    // === Dependencies ===
+    // Dependencies
     PrinterState& printer_state_;
     IMoonrakerAPI* api_ = nullptr;
     PrintSelectDetailView* detail_view_ = nullptr;
@@ -345,7 +399,7 @@ class PrintStartController {
     // then tok.defer(...). See async_lifetime_guard.h.
     helix::AsyncLifetimeGuard lifetime_;
 
-    // === File State ===
+    // File State
     std::string filename_;
     std::string path_;
     std::vector<std::string> filament_colors_;
@@ -354,12 +408,30 @@ class PrintStartController {
     std::string scan_key_;
     helix::SharedCallback<void()> on_file_unchecked_;
 
-    // === Gate Pipeline State ===
+    // Gate Pipeline State
     std::vector<helix::PrintStartGate> gate_list_; ///< ctor-seeded; overridable in tests
     size_t gate_resume_index_ = 0;                 ///< gate the open modal belongs to
     helix::ui::WidgetRef print_gate_modal_;        ///< the ONE gate dialog handle
+    /// How this start records its timelapse, when a gate dialog changed it.
+    std::optional<helix::GateChoice> timelapse_choice_;
 
-    // === Callbacks ===
+    /// A reprint running the gates. Its facts answer the gates in place of the
+    /// detail view's file and file_facts_: the controller a reprint goes
+    /// through is Print Files' own, whose file state belongs to the file the
+    /// user has open there. All-Pass runs @c start, an ended run @c on_end.
+    struct ReprintGateRun {
+        helix::FileStartFacts facts;
+        std::function<void()> start;
+        helix::SharedCallback<void()> on_end;
+        /// The heads the reprint will print on: its pre-print send's routing,
+        /// or identity when the routing is unknown and the firmware returns to
+        /// identity at each print end. Unset when neither is known (or no
+        /// pre-print send happens), and the auto-seeded mapping stands.
+        std::optional<std::map<int, int>> remap;
+    };
+    std::optional<ReprintGateRun> reprint_gates_;
+
+    // Callbacks
     PrintStartedCallback on_print_started_;
     PrintCancelledCallback on_print_cancelled_;
     UpdatePrintButtonCallback update_print_button_;
@@ -367,7 +439,7 @@ class PrintStartController {
     ShowDetailViewCallback show_detail_view_;
     NavigateToPrintStatusCallback navigate_to_print_status_;
 
-    // === Filament Remap State ===
+    // Filament Remap State
     // The firmware mapping a remap displaced lives in
     // AmsState::pending_tool_map_restore(), shared by every controller: the
     // next print start keeps it, and the seed reads it as the printer's own.
@@ -402,7 +474,7 @@ class PrintStartController {
     bool awaiting_restore_confirmation_ = false;
     uint64_t restore_generation_at_send_ = 0;
 
-    // === Filament Remap Methods ===
+    // Filament Remap Methods
     /// Snapshot current firmware mapping, send remap commands, return true if remaps were sent
     bool apply_filament_remaps();
 
@@ -494,14 +566,14 @@ class PrintStartController {
      */
     void check_restore_confirmed();
 
-    // === Crash Recovery Persistence ===
+    // Crash Recovery Persistence
     /// Save the active printer's pending record so it survives app restart.
     static void persist_remap_state();
 
     /// Delete the active printer's persisted record; other printers' stay.
     static void clear_persisted_remap_state();
 
-    friend void adopt_hand_tool_mapping(int backend_index, int tool, int slot);
+    friend void adopt_hand_tool_mapping(int tool, int slot);
 
   public:
     /// Replay the active printer's persisted record left by an earlier session.
@@ -514,13 +586,13 @@ class PrintStartController {
 };
 
 /**
- * @brief The user mapped @p tool to @p slot by hand on backend @p backend_index.
+ * @brief The user mapped @p tool to @p slot by hand.
  *
  * Outside a print that is the printer's own map now: a pending restore takes it
  * as the tool's entry, so no replay reverts it, and ends once nothing is left
  * to restore. During a print the edit re-routes that print only, and the
  * restore at its end still puts the printer's map back.
  */
-void adopt_hand_tool_mapping(int backend_index, int tool, int slot);
+void adopt_hand_tool_mapping(int tool, int slot);
 
 } // namespace helix::ui

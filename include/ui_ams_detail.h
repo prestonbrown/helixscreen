@@ -12,6 +12,8 @@
 #include "ams_types.h"
 #include "lvgl/lvgl.h"
 
+#include <functional>
+
 /**
  * @file ui_ams_detail.h
  * @brief Shared helper functions for AMS spool grid rendering
@@ -24,6 +26,12 @@
 
 /// Maximum slots supported in a single detail view
 static constexpr int kAmsDetailMaxSlots = helix::kAmsMaxSlots;
+/// How many times a unit view lays a unit out again to fit its path: the fit can step the unit
+/// down through several sizes. The AMS panel and the overview's unit pages share it.
+namespace helix::ui {
+inline constexpr int kAmsDetailMaxRelayoutPasses = 4;
+struct BypassSpoolWidgets;
+} // namespace helix::ui
 
 /// Widget pointers resolved from an ams_unit_detail component
 struct AmsDetailWidgets {
@@ -75,6 +83,18 @@ AmsDetailSlotResult ams_detail_create_slots(AmsDetailWidgets& w,
 void ams_detail_destroy_slots(AmsDetailWidgets& w, helix::ui::WidgetRef slot_widgets[],
                               int& slot_count);
 
+namespace helix::ui {
+/**
+ * @brief Hold, or release, the pressed look on a slot whose menu is open
+ *
+ * While its lane menu is up the slot keeps what a touch shows: the press wash
+ * (LV_STATE_CHECKED, styled in ams_slot_view.xml), the dimmed spool and, over a
+ * drawn unit, the lit lane. A release of the touch that opened the menu leaves
+ * it standing.
+ */
+void ams_detail_mark_slot_menu(lv_obj_t* slot, bool open);
+} // namespace helix::ui
+
 /**
  * @brief Size tray to 1/4 of slot grid height (minimum 20px) with 3D box effect
  *
@@ -85,6 +105,22 @@ void ams_detail_destroy_slots(AmsDetailWidgets& w, helix::ui::WidgetRef slot_wid
 void ams_detail_update_tray(AmsDetailWidgets& w,
                             const helix::ui::WidgetRef slot_widgets[] = nullptr, int slot_count = 0,
                             int unit_index = -1);
+
+/**
+ * @brief Lays the tray over a unit's slots and the path @p canvas under it; a unit too tall
+ * for its path is laid out again at the size that fits.
+ *
+ * Runs ams_detail_update_tray(), then ams_detail_sync_lane_entry(); when that resized the unit
+ * (the drawing scales with its spools only roughly, so it may take a few passes) it calls
+ * @p relayout, which lays the slots out again and so comes back here, while @p passes, the
+ * depth of that recursion, stays under kAmsDetailMaxRelayoutPasses.
+ * @return true when @p relayout ran: the caller's own pass is superseded.
+ */
+namespace helix::ui {
+bool ams_detail_lay_out_unit(AmsDetailWidgets& w, const WidgetRef slot_widgets[], int slot_count,
+                             int unit_index, lv_obj_t* canvas, int& passes,
+                             const std::function<void()>& relayout);
+} // namespace helix::ui
 
 /**
  * @brief Move material labels to overlay layer for 5+ overlapping slots
@@ -115,12 +151,14 @@ void ams_detail_update_badges(AmsDetailWidgets& w, helix::ui::WidgetRef slot_wid
  * @param canvas     The filament_path_canvas widget
  * @param slot_grid  The slot grid (for sizing sync) — may be nullptr
  * @param unit_index Backend unit index (-1 = whole backend)
+ * @return true when the drawn unit is too tall for the path below it and its spools were
+ *         capped (ams_detail_sync_lane_entry()): the caller lays its slots out again.
  */
-void ams_detail_setup_path_canvas(lv_obj_t* canvas, lv_obj_t* slot_grid, int unit_index);
+bool ams_detail_setup_path_canvas(lv_obj_t* canvas, lv_obj_t* slot_grid, int unit_index);
 
 /// The same, for a caller that already holds the system info it just read from @p backend.
 // NAMESPACE_OK: an overload of the global three-argument ams_detail_setup_path_canvas
-void ams_detail_setup_path_canvas(lv_obj_t* canvas, lv_obj_t* slot_grid, int unit_index,
+bool ams_detail_setup_path_canvas(lv_obj_t* canvas, lv_obj_t* slot_grid, int unit_index,
                                   const helix::AmsBackend* backend,
                                   const helix::AmsSystemInfo& info);
 
@@ -142,22 +180,60 @@ void ams_detail_pre_show_env_indicator(AmsDetailWidgets& w, int unit_index);
 namespace helix {
 namespace ui {
 
-/// Whether the system's filament error belongs to the view of @p unit_index
+/// Whether the system's filament error (@p error) belongs to the view of @p unit_index
 /// (the all-units view is every unit's): the loaded lane is in the unit, or with
-/// none loaded, one of its slots reports an error.
-bool ams_detail_error_in_view(const AmsSystemInfo& info, int unit_index);
+/// none loaded, its hub reads the strand a hub error names, the error is at the toolhead
+/// (every view draws it), or one of its slots reports an error.
+bool ams_detail_error_in_view(const AmsSystemInfo& info, int unit_index,
+                              PathSegment error = PathSegment::NONE);
+
+/// How much of the bowden the path draws filled from the hub (0-100), -1 for none: the
+/// firmware's @p progress during a load or unload. Happy Hare's bowden_progress is already
+/// the share holding filament either way: it counts down on an unload.
+int ams_detail_bowden_fill(AmsAction action, int progress);
 
 /// Tell the path canvas where the spool box's front edge is, so its lanes enter
 /// there. Call after ams_detail_update_tray(); no box leaves the canvas's own
 /// entry row.
-void ams_detail_sync_lane_entry(lv_obj_t* canvas, lv_obj_t* slot_grid);
+///
+/// Under a drawn unit the path needs its full-size height
+/// (ui_filament_path_canvas_required_height()). A path of fixed height (portrait) grows to it;
+/// where the diagram then runs past what is on screen, or a path that fills the column is
+/// short of it, the unit must shrink: the spool size that fits is recorded for this unit and
+/// screen, and true asks the caller to lay the unit out again. False when it fits.
+bool ams_detail_sync_lane_entry(lv_obj_t* canvas, lv_obj_t* slot_grid);
+
+/// Place the unit view's bypass spool on @p canvas's merge line. Beside a drawn unit it is drawn
+/// as large as the unit's spools, as far as the room right of the unit allows, and moved right
+/// to clear the unit; then the environment pill rises clear of it. A hidden spool gives the
+/// canvas back its default spot.
+void ams_detail_place_bypass_spool(lv_obj_t* canvas, BypassSpoolWidgets& w);
+
+/// The unit view's environment pill rises clear of the bypass spool overlay beside @p canvas,
+/// or back to its place when the overlay no longer reaches it. The owner of the overlay calls
+/// it after moving or changing it.
+void ams_detail_keep_env_pill_clear(lv_obj_t* canvas);
 
 /// Slot sizing for the detail view: in a box, spools stand at the tray pitch
 /// (ams_tray_projection.h) instead of spreading across the width.
 AmsSlotLayout ams_detail_slot_layout(int32_t available_width, int slot_count);
 
+/// Spool size for the detail view. A drawn unit's spools grow until the unit fills
+/// @p available_width, up to a fifth of the screen's shorter side so the filament path
+/// keeps its room below (in portrait the diagram shares the height with the sidebar);
+/// flat spools keep the ams_slot_spool_size token.
+int32_t ams_detail_spool_size(int32_t available_width, int slot_count);
+
 /// Whether a unit reports temperature, humidity or a dryer, which means it is closed up.
 bool unit_reports_climate(int unit_index);
+
+/// The unit whose drawing stands at screen point @p point of the unit view @p pressed is part
+/// of (the drawing, its slots or their row), -1 where no drawing does: a long press there
+/// opens the unit's Colors rows.
+int ams_detail_drawn_unit_at(lv_obj_t* pressed, lv_point_t point);
+/// The unit view's long press (on_ams_unit_view_long_pressed): opens the Colors rows of the
+/// unit drawn under the finger (ams_detail_drawn_unit_at), and then the press ends in no tap.
+void ams_detail_view_long_pressed_cb(lv_event_t* e);
 
 /// The box, lid and lane lids the last ams_detail_update_tray() laid out,
 /// relative to the slot_container. False when no box is drawn.
@@ -213,11 +289,30 @@ void ams_detail_sync_slot_states(helix::ui::WidgetRef slot_widgets[], int slot_c
  *
  * @param action      Menu action to dispatch
  * @param slot        Slot index the menu was opened for
+ * An accepted EJECT on a unit that keeps the strand
+ * (AmsUnit::unload_leaves_strand_gripped) offers the hand pull-out step
+ * (AmsLanePullOutModal::offer_after_unload()).
+ *
+ * @param action      Menu action to dispatch
+ * @param slot        Slot index the menu was opened for
  * @param path_canvas Filament path canvas to flip into eject mode, or nullptr
+ * @param load_back   The lane menu's Load, for the pull-out prompt's Load It Back
  * @return true if @p action was handled here; false if the caller must handle it
  */
-bool ams_dispatch_backend_action(AmsContextMenu::MenuAction action, int slot,
-                                 lv_obj_t* path_canvas);
+bool ams_dispatch_backend_action(AmsContextMenu::MenuAction action, int slot, lv_obj_t* path_canvas,
+                                 std::function<void(int slot)> load_back = {});
+
+/**
+ * @brief Clear @p slot's spool the way the lane menus' Clear does.
+ *
+ * Refused while the print draws from the lane (with a warning toast) or when
+ * the backend refuses the clear; otherwise the lane's record and Spoolman link
+ * are committed empty. The external spool slot clears through its own store.
+ *
+ * @return true when the lane's record was cleared (fully, or partly with the
+ *         error already shown), false when nothing was cleared
+ */
+bool clear_slot_spool(int slot);
 
 } // namespace ui
 } // namespace helix

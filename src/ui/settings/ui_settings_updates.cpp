@@ -11,7 +11,6 @@
 #include "helix_version.h"
 #include "lvgl.h"
 #include "platform_info.h"
-#include "system/config_trust.h"
 #include "system/update_checker.h"
 #include "system_settings_manager.h"
 #include "ui/ui_widget_helpers.h"
@@ -19,8 +18,14 @@
 #include <spdlog/fmt/fmt.h>
 #include <spdlog/spdlog.h>
 
+#include <algorithm>
+
 #ifdef __ANDROID__
 #include "system/android_update_source.h"
+
+#include <SDL.h>
+#elif defined(HELIX_PLATFORM_IOS)
+#include "system/app_store_update.h"
 
 #include <SDL.h>
 #elif defined(HELIX_PLATFORM_X86_DESKTOP)
@@ -55,16 +60,6 @@ void UpdatesSettingsOverlay::register_callbacks() {
              lv_obj_t* dropdown = lv_event_get_current_target_obj(e);
              const int index = helix::ui::event_selected(e);
 
-             if (index == 2 && helix::config_trust::read_update_urls().dev_url.empty()) {
-                 spdlog::warn("[UpdatesSettings] Dev channel selected but no dev_url configured");
-                 int current = SystemSettingsManager::instance().get_update_channel();
-                 lv_dropdown_set_selected(dropdown, static_cast<uint32_t>(current));
-                 ToastManager::instance().show(
-                     ToastSeverity::WARNING,
-                     lv_tr("Dev channel requires dev_url in update_urls.json"), 3000);
-                 return;
-             }
-
              spdlog::info("[UpdatesSettings] Update channel changed: {} ({})", index,
                           index == 0 ? "Stable" : (index == 1 ? "Beta" : "Dev"));
              SystemSettingsManager::instance().set_update_channel(index);
@@ -73,6 +68,15 @@ void UpdatesSettingsOverlay::register_callbacks() {
              // The re-check matters when the new channel is BEHIND this install and
              // the only way forward is an explicit switch back.
              UpdateChecker::instance().on_channel_changed();
+         }},
+        {"on_auto_update_mode_changed",
+         [](lv_event_t* e) {
+             // The row's own list bounds the value, so a picker without Install
+             // overnight can never store it.
+             lv_obj_t* dropdown = lv_event_get_current_target_obj(e);
+             const int last = static_cast<int>(lv_dropdown_get_option_count(dropdown)) - 1;
+             const int mode = std::clamp(helix::ui::event_selected(e), 0, std::max(last, 0));
+             apply_auto_update_mode(mode);
          }},
         {"on_about_check_updates_clicked",
          [](lv_event_t*) {
@@ -176,6 +180,20 @@ void UpdatesSettingsOverlay::show_update_download_modal(bool start_immediately) 
         (void)start_immediately;
         return;
     }
+#elif defined(HELIX_PLATFORM_IOS)
+    // The iOS app never runs the tarball updater. Every install intent opens the App Store
+    // listing; SDL_OpenURL hands the URL to UIApplication.
+    {
+        const char* url = helix::ios::kAppStoreListingUrl;
+        spdlog::info("[UpdatesSettings] iOS app, opening {}", url);
+        if (SDL_OpenURL(url) != 0) {
+            spdlog::warn("[UpdatesSettings] Opening {} failed: {}", url, SDL_GetError());
+            ToastManager::instance().show(ToastSeverity::WARNING,
+                                          lv_tr("Could not open the App Store"), 4000);
+        }
+        (void)start_immediately;
+        return;
+    }
 #elif defined(HELIX_PLATFORM_X86_DESKTOP)
     // The desktop build never rewrites its own install: every install intent opens
     // the release page in the user's browser, where they download the new tarball.
@@ -220,7 +238,6 @@ void UpdatesSettingsOverlay::show_update_download_modal(bool start_immediately) 
         return;
     }
 
-    // Set to Confirming state with version info
     auto info = UpdateChecker::instance().get_cached_update();
     std::string text = info ? fmt::format(lv_tr("Download v{}?"), info->version)
                             : std::string(lv_tr("Download update?"));
@@ -262,24 +279,19 @@ void UpdatesSettingsOverlay::sync_update_channel_rows(lv_obj_t* root, int effect
         return;
     }
 
-    const auto selected = static_cast<uint32_t>(effective_channel);
-
-    for (const char* row_name : {"row_update_channel", "row_update_channel_dev"}) {
-        lv_obj_t* row = helix::ui::find_optional(root, row_name);
-        if (!row) {
-            continue;
-        }
-        lv_obj_t* dropdown = helix::ui::find_required(row, "dropdown", "UpdatesSettingsOverlay");
-        if (!dropdown) {
-            continue;
-        }
-        // A row too short for this channel is the one that is hidden right now.
-        // Skipping it rather than letting LVGL clamp keeps Dev's index 2 from
-        // rendering as Beta on the two-entry row if it ever became visible.
-        if (selected < lv_dropdown_get_option_count(dropdown)) {
-            lv_dropdown_set_selected(dropdown, selected);
-        }
+    lv_obj_t* row = helix::ui::find_optional(root, "row_update_channel");
+    if (!row) {
+        return;
     }
+    lv_obj_t* dropdown = helix::ui::find_required(row, "dropdown", "UpdatesSettingsOverlay");
+    if (dropdown) {
+        lv_dropdown_set_selected(dropdown, static_cast<uint32_t>(effective_channel));
+    }
+}
+
+void apply_auto_update_mode(int mode) {
+    spdlog::info("[UpdatesSettings] Automatic updates mode changed: {}", mode);
+    SystemSettingsManager::instance().set_auto_update_mode(mode);
 }
 
 } // namespace helix::settings

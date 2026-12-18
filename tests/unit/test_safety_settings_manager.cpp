@@ -11,16 +11,14 @@
 
 using namespace helix;
 
-// ============================================================================
 // SafetySettingsManager Tests
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "SafetySettingsManager default values after init",
                  "[safety_settings]") {
     // ERASE the sections rather than pre-seed them. Writing every key with the
     // value the SECTIONs then assert would make init_subjects() read those
     // literals straight back, so the compiled-in fallbacks in
-    // src/system/safety_settings_manager.cpp would never run and flipping any
+    // src/settings/safety_settings_manager.cpp would never run and flipping any
     // of them would leave the test green. Erasing is also
     // what makes the test independent of the set/get cases below, which persist
     // into the same Config singleton.
@@ -57,6 +55,18 @@ TEST_CASE_METHOD(LVGLTestFixture, "SafetySettingsManager default values after in
 
     SECTION("tool_change_require_confirmation defaults to true") {
         REQUIRE(SafetySettingsManager::instance().get_tool_change_require_confirmation() == true);
+    }
+
+    SECTION("motors_off_require_confirmation defaults to true") {
+        REQUIRE(SafetySettingsManager::instance().get_motors_off_require_confirmation() == true);
+    }
+
+    SECTION("power_require_confirmation defaults to true") {
+        REQUIRE(SafetySettingsManager::instance().get_power_require_confirmation() == true);
+    }
+
+    SECTION("power_target defaults to asking every time") {
+        REQUIRE(SafetySettingsManager::instance().get_power_target() == PowerTarget::Ask);
     }
 
     SECTION("min_toast_severity defaults to 0 (All) - no change for existing users") {

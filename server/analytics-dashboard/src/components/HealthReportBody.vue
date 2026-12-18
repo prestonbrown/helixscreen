@@ -68,7 +68,7 @@
 
   <DashSection title="Errors" :loading="loading" :error="error">
     <template v-if="data">
-      <ChartCaption :text="`${WINDOW}; click a row to find the code on the Stability tab`" />
+      <ChartCaption :text="`${WINDOW}; click a row to find the code on the Stability tab; main_loop_hang counts only hangs that are neither a host low on memory nor an app the system suspended, with reports of it under the count`" />
       <NoData v-if="data.errors.length === 0" :not-applicable="data.not_applicable.errors" />
       <div v-else class="table-wrapper event-log">
         <table class="data-table">
@@ -91,8 +91,17 @@
               @click="filters.go(router, '/stability', [], `#${errorAnchor(e.code)}`)"
             >
               <td><span class="badge category">{{ e.category }}</span></td>
-              <td class="mono">{{ e.code }}</td>
-              <td class="mono">{{ e.cur.toLocaleString() }}</td>
+              <td class="mono">
+                {{ e.code }}
+                <div v-if="e.split" class="cause-split">{{ hangCauseLine(e.split) }}</div>
+              </td>
+              <td class="mono">
+                {{ e.cur.toLocaleString() }}
+                <div v-if="e.split && e.split.unknown > 0" class="cause-split">
+                  {{ (e.total ?? e.split.unknown).toLocaleString() }} reported,
+                  {{ e.split.unknown.toLocaleString() }} unclassified
+                </div>
+              </td>
               <td class="mono">{{ e.prev.toLocaleString() }}</td>
               <td class="mono">{{ e.devices.toLocaleString() }}</td>
               <td><span v-if="e.status !== 'steady'" class="badge" :class="`status-${e.status}`">{{ e.status }}</span></td>
@@ -113,6 +122,7 @@
             <tr>
               <th>Signal</th>
               <th>Fault code</th>
+              <th>Frame</th>
               <th>Version</th>
               <th>Board</th>
               <th>This week</th>
@@ -130,6 +140,7 @@
             >
               <td>{{ c.signal || '-' }}</td>
               <td class="mono">{{ c.fault_code || '-' }}</td>
+              <td class="mono">{{ c.frame || '-' }}</td>
               <td><span class="badge version">{{ c.version || '-' }}</span></td>
               <td>{{ c.board || '-' }}</td>
               <td class="mono">{{ c.cur.toLocaleString() }}</td>
@@ -167,7 +178,7 @@ import type { HealthData } from '@/services/api'
 import { useFiltersStore } from '@/stores/filters'
 import { errorAnchor } from '@/utils/anchors'
 import { activationHint, single } from '@/utils/drill'
-import { formatRate, formatRateOf, notReportedPer, ppChange, unreportedNote } from '@/utils/format'
+import { formatRate, formatRateOf, hangCauseLine, notReportedPer, ppChange, unreportedNote } from '@/utils/format'
 import type { DashFilterKey } from '@/utils/urlState'
 import type { Grouped } from '@/utils/versions'
 
@@ -228,6 +239,11 @@ function clusterEntries(c: HealthData['crash_clusters'][number]): [DashFilterKey
 </script>
 
 <style scoped>
+.cause-split {
+  font-size: 0.8em;
+  color: var(--text-secondary);
+}
+
 .badge.status-new {
   background: rgba(239, 68, 68, 0.15);
   color: #f87171;

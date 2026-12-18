@@ -14,6 +14,7 @@
 #include "ui_variant.h"
 
 #include "../test_fixtures.h"
+#include "../test_helpers/invalidation_count.h"
 #include "../test_helpers/scoped_breakpoint.h"
 #include "../test_helpers/scoped_theme_mode.h"
 #include "../test_helpers/widget_in_tree.h"
@@ -28,22 +29,15 @@
 
 #include "../catch_amalgamated.hpp"
 
-// ============================================================================
-// Test Fixture with ui_button registered
-// ============================================================================
-
 class UiButtonTestFixture : public XMLTestFixture {
   public:
     UiButtonTestFixture() : XMLTestFixture() {
-        // Initialize icon name buffer with initial value
         strncpy(icon_buf_, "light", sizeof(icon_buf_) - 1);
         icon_buf_[sizeof(icon_buf_) - 1] = '\0';
 
-        // Register a test subject for bind_icon tests
         icon_subject_.init_string(icon_buf_, nullptr, sizeof(icon_buf_), icon_buf_);
         lv_xml_register_subject(nullptr, "test_icon_subject", &icon_subject_);
 
-        // Register a test subject for bind_text tests
         text_subject_.init_string(text_buf_, nullptr, sizeof(text_buf_), "Close");
         lv_xml_register_subject(nullptr, "test_text_subject", &text_subject_);
 
@@ -56,23 +50,14 @@ class UiButtonTestFixture : public XMLTestFixture {
         spdlog::debug("[UiButtonTestFixture] Cleaned up");
     }
 
-    /**
-     * @brief Get the test icon subject for bind_icon tests
-     */
     lv_subject_t* icon_subject() {
         return &icon_subject_;
     }
 
-    /**
-     * @brief Set the icon subject value
-     */
     void set_icon_name(const char* name) {
         lv_subject_set_string(&icon_subject_, name);
     }
 
-    /**
-     * @brief Set the text subject value
-     */
     void set_text(const char* text) {
         lv_subject_set_string(&text_subject_, text);
     }
@@ -130,19 +115,7 @@ class UiButtonTestFixture : public XMLTestFixture {
     char text_buf_[64];
 };
 
-// ============================================================================
-// bind_icon Tests
-// ============================================================================
-
-TEST_CASE_METHOD(UiButtonTestFixture, "ui_button can be created via XML",
-                 "[ui_button][xml][quick]") {
-    // Simple test to verify button creation works
-    const char* attrs[] = {"text", "Test", nullptr};
-
-    lv_obj_t* btn = create_button(attrs);
-    REQUIRE(btn != nullptr);
-    REQUIRE(helix::test::widget_in_tree(btn));
-}
+// bind_icon
 
 // A solid variant is an accent fill: the label starts from the palette text
 // colour and shifts toward its own pole only as far as 4:1 contrast needs. On
@@ -188,7 +161,6 @@ TEST_CASE_METHOD(UiButtonTestFixture, "ui_button solid variant label is readable
 
 TEST_CASE_METHOD(UiButtonTestFixture, "ui_button bind_icon basic creation works",
                  "[ui_button][xml][quick]") {
-    // Just test that we can create a button with bind_icon without hanging
     const char* attrs[] = {"text", "Test", "bind_icon", "test_icon_subject", nullptr};
     lv_obj_t* btn = create_button(attrs);
     REQUIRE(btn != nullptr);
@@ -196,21 +168,17 @@ TEST_CASE_METHOD(UiButtonTestFixture, "ui_button bind_icon basic creation works"
 }
 
 TEST_CASE_METHOD(UiButtonTestFixture, "ui_button bind_icon updates icon from subject",
-                 "[ui_button][xml][slow]") { // Marked .slow - hangs in CI environment
-    // Create button with bind_icon attribute bound to test subject
+                 "[ui_button][xml][slow]") { // .slow: hangs in the CI environment
     const char* attrs[] = {"text", "Test", "bind_icon", "test_icon_subject", nullptr};
 
     lv_obj_t* btn = create_button(attrs);
     REQUIRE(btn != nullptr);
 
-    // Process LVGL to apply bindings - use shorter time
     process_lvgl(10);
 
-    // Check child count
     uint32_t child_count = lv_obj_get_child_count(btn);
     REQUIRE(child_count >= 2); // Should have label + icon
 
-    // Find the icon child
     lv_obj_t* icon = nullptr;
     const char* expected_codepoint = helix::ui::icon::lookup_codepoint("light");
 
@@ -229,25 +197,22 @@ TEST_CASE_METHOD(UiButtonTestFixture, "ui_button bind_icon updates icon from sub
     INFO("Initial icon should be 'light' codepoint");
     REQUIRE(strcmp(lv_label_get_text(icon), expected_codepoint) == 0);
 
-    // Update subject to different icon
     set_icon_name("light_off");
     process_lvgl(10);
 
-    // Verify icon changed
     const char* new_expected = helix::ui::icon::lookup_codepoint("light_off");
     INFO("Icon should update to 'light_off' codepoint after subject change");
     REQUIRE(strcmp(lv_label_get_text(icon), new_expected) == 0);
 }
 
 TEST_CASE_METHOD(UiButtonTestFixture, "ui_button bind_icon creates icon if none exists",
-                 "[ui_button][xml][slow]") { // Marked .slow - hangs in CI environment
+                 "[ui_button][xml][slow]") { // .slow: hangs in the CI environment
     // Create button with NO initial icon, but with bind_icon
     const char* attrs[] = {"text", "No Icon", "bind_icon", "test_icon_subject", nullptr};
 
     lv_obj_t* btn = create_button(attrs);
     REQUIRE(btn != nullptr);
 
-    // Process LVGL to apply bindings
     process_lvgl(50);
 
     // Should have created an icon from the subject value
@@ -270,23 +235,19 @@ TEST_CASE_METHOD(UiButtonTestFixture, "ui_button bind_icon creates icon if none 
 }
 
 TEST_CASE_METHOD(UiButtonTestFixture, "ui_button bind_icon handles missing subject gracefully",
-                 "[ui_button][xml][slow]") { // Marked .slow - hangs in CI environment
-    // Create button with bind_icon pointing to non-existent subject
+                 "[ui_button][xml][slow]") { // .slow: hangs in the CI environment
     const char* attrs[] = {"text", "Test", "bind_icon", "nonexistent_subject", nullptr};
 
     lv_obj_t* btn = create_button(attrs);
     REQUIRE(btn != nullptr);
 
-    // Should not crash, button should still be created
     process_lvgl(50);
 
-    // Button should exist and be valid
     REQUIRE(helix::test::widget_in_tree(btn));
 }
 
 TEST_CASE_METHOD(UiButtonTestFixture, "ui_button bind_icon handles empty string value",
-                 "[ui_button][xml][slow]") { // Marked .slow - hangs in CI environment
-    // Set subject to empty string first
+                 "[ui_button][xml][slow]") { // .slow: hangs in the CI environment
     set_icon_name("");
 
     const char* attrs[] = {"text", "Test", "bind_icon", "test_icon_subject", nullptr};
@@ -294,16 +255,14 @@ TEST_CASE_METHOD(UiButtonTestFixture, "ui_button bind_icon handles empty string 
     lv_obj_t* btn = create_button(attrs);
     REQUIRE(btn != nullptr);
 
-    // Should not crash
     process_lvgl(50);
 
-    // Button should exist and be valid
     REQUIRE(helix::test::widget_in_tree(btn));
 }
 
 TEST_CASE_METHOD(UiButtonTestFixture,
                  "ui_button bind_icon works with existing icon attribute overrides",
-                 "[ui_button][xml][slow]") { // Marked .slow - hangs in CI environment
+                 "[ui_button][xml][slow]") { // .slow: hangs in the CI environment
     // Create button with both static icon and bind_icon
     // bind_icon should override the static icon
     const char* attrs[] = {"text", "Test", "icon", "settings", "bind_icon", "test_icon_subject",
@@ -336,13 +295,10 @@ TEST_CASE_METHOD(UiButtonTestFixture,
     REQUIRE(strcmp(lv_label_get_text(icon), helix::ui::icon::lookup_codepoint("light")) == 0);
 }
 
-// ============================================================================
-// bind_op_state Tests — int subject drives idle/busy/done icon-slot rendering
-//
-// 0 = idle  → original icon glyph visible, no spinner
-// 1 = busy  → glyph label hidden, animated spinner arc visible in icon slot
-// 2 = done  → "check" glyph visible, no spinner
-// ============================================================================
+// bind_op_state: an int subject drives idle/busy/done icon-slot rendering.
+//   0 = idle: original icon glyph visible, no spinner
+//   1 = busy: glyph label hidden, animated spinner arc visible in the icon slot
+//   2 = done: "check" glyph visible, no spinner
 
 TEST_CASE_METHOD(UiButtonTestFixture, "ui_button bind_op_state renders idle/busy/done states",
                  "[ui_button][xml][op_state][quick]") {
@@ -409,10 +365,293 @@ TEST_CASE_METHOD(UiButtonTestFixture, "ui_button bind_op_state renders idle/busy
     process_lvgl(5);
 }
 
+TEST_CASE_METHOD(UiButtonTestFixture, "ui_button op state keeps a hidden icon hidden",
+                 "[ui_button][xml][op_state][quick]") {
+    helix::Subject op_subject;
+    op_subject.init_int(0);
+    lv_xml_register_subject(nullptr, "test_op_hidden_subject", &op_subject);
+
+    const char* attrs[] = {
+        "text", "Unload", "icon", "light", "bind_op_state", "test_op_hidden_subject", nullptr};
+    lv_obj_t* btn = create_button(attrs);
+    REQUIRE(btn != nullptr);
+    process_lvgl(10);
+    lv_obj_t* icon = ui_button_get_icon(btn);
+    REQUIRE(icon != nullptr);
+
+    ui_button_set_icon_hidden(btn, true);
+    REQUIRE(lv_obj_is_hidden(icon));
+
+    for (int state : {1, 2, 0, 1, 0}) {
+        lv_subject_set_int(&op_subject, state);
+        process_lvgl(10);
+        INFO("op state " << state);
+        REQUIRE(lv_obj_is_hidden(icon));
+        lv_obj_t* arc = ui_button_get_op_spinner(btn);
+        if (arc) {
+            REQUIRE(lv_obj_is_hidden(arc));
+        }
+    }
+
+    // Un-hiding while idle shows the glyph; while done it shows the check.
+    ui_button_set_icon_hidden(btn, false);
+    REQUIRE_FALSE(lv_obj_is_hidden(icon));
+    lv_subject_set_int(&op_subject, 2);
+    process_lvgl(10);
+    REQUIRE_FALSE(lv_obj_is_hidden(icon));
+    REQUIRE(strcmp(lv_label_get_text(icon), helix::ui::icon::lookup_codepoint("check")) == 0);
+    lv_subject_set_int(&op_subject, 0);
+    process_lvgl(10);
+    REQUIRE_FALSE(lv_obj_is_hidden(icon));
+    REQUIRE(strcmp(lv_label_get_text(icon), helix::ui::icon::lookup_codepoint("light")) == 0);
+
+    // Hiding while busy leaves no spinner; un-hiding while busy brings it back.
+    lv_subject_set_int(&op_subject, 1);
+    process_lvgl(10);
+    lv_obj_t* arc = ui_button_get_op_spinner(btn);
+    REQUIRE(arc != nullptr);
+    REQUIRE_FALSE(lv_obj_is_hidden(arc));
+    ui_button_set_icon_hidden(btn, true);
+    REQUIRE(lv_obj_is_hidden(arc));
+    REQUIRE(lv_obj_is_hidden(icon));
+    ui_button_set_icon_hidden(btn, false);
+    REQUIRE_FALSE(lv_obj_is_hidden(arc));
+    REQUIRE(lv_obj_is_hidden(icon));
+
+    lv_obj_delete(btn);
+    process_lvgl(5);
+}
+
+TEST_CASE_METHOD(UiButtonTestFixture, "ui_button icon_fit auto shows the icon only where it fits",
+                 "[ui_button][xml][icon_fit][quick]") {
+    helix::Subject op_subject;
+    op_subject.init_int(0);
+    lv_xml_register_subject(nullptr, "test_op_fit_subject", &op_subject);
+
+    const char* attrs[] = {"width",    "300",      "text", "Unload",        "icon",
+                           "arrow_up", "icon_fit", "auto", "bind_op_state", "test_op_fit_subject",
+                           nullptr};
+    lv_obj_t* btn = create_button(attrs);
+    REQUIRE(btn != nullptr);
+    auto settle = [&] {
+        process_lvgl(10);
+        lv_obj_update_layout(btn);
+    };
+    settle();
+    lv_obj_t* icon = ui_button_get_icon(btn);
+    REQUIRE(icon != nullptr);
+    lv_obj_t* label = nullptr;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(btn); ++i) {
+        if (lv_obj_check_type(lv_obj_get_child(btn, i), &lv_label_class) &&
+            lv_obj_get_child(btn, i) != icon) {
+            label = lv_obj_get_child(btn, i);
+        }
+    }
+    REQUIRE(label != nullptr);
+
+    // Wide: the icon sits beside the label, and busy draws the spinner in its place.
+    REQUIRE_FALSE(lv_obj_is_hidden(icon));
+    lv_subject_set_int(&op_subject, 1);
+    settle();
+    lv_obj_t* arc = ui_button_get_op_spinner(btn);
+    REQUIRE(arc != nullptr);
+    REQUIRE_FALSE(lv_obj_is_hidden(arc));
+    lv_subject_set_int(&op_subject, 0);
+    settle();
+
+    // Narrower than icon + label but still wide enough for the label alone:
+    // label only, and the label is not clipped.
+    const int32_t label_w = lv_obj_get_self_width(label);
+    lv_obj_set_width(btn, label_w + 8);
+    settle();
+    REQUIRE(lv_obj_is_hidden(icon));
+
+    // The op state does not bring a non-fitting icon, its check or its spinner back.
+    for (int state : {1, 2, 0}) {
+        lv_subject_set_int(&op_subject, state);
+        settle();
+        REQUIRE(lv_obj_is_hidden(icon));
+        REQUIRE(lv_obj_is_hidden(arc));
+    }
+
+    // Widening again restores it.
+    lv_obj_set_width(btn, 300);
+    settle();
+    REQUIRE_FALSE(lv_obj_is_hidden(icon));
+
+    lv_obj_delete(btn);
+    process_lvgl(5);
+}
+
+TEST_CASE_METHOD(UiButtonTestFixture,
+                 "ui_button icon_fit icon keeps the icon and shows the label only where it fits",
+                 "[ui_button][xml][icon_fit][quick]") {
+    helix::Subject op_subject;
+    op_subject.init_int(0);
+    lv_xml_register_subject(nullptr, "test_op_fit_icon_subject", &op_subject);
+
+    const char* attrs[] = {
+        "width",    "300",      "text", "Unload",        "icon",
+        "arrow_up", "icon_fit", "icon", "bind_op_state", "test_op_fit_icon_subject",
+        nullptr};
+    lv_obj_t* btn = create_button(attrs);
+    REQUIRE(btn != nullptr);
+    auto settle = [&] {
+        process_lvgl(10);
+        lv_obj_update_layout(btn);
+    };
+    settle();
+    lv_obj_t* icon = ui_button_get_icon(btn);
+    lv_obj_t* label = ui_button_get_label(btn);
+    REQUIRE(icon != nullptr);
+    REQUIRE(label != nullptr);
+
+    // Wide: icon and label sit side by side.
+    REQUIRE_FALSE(lv_obj_is_hidden(icon));
+    REQUIRE_FALSE(lv_obj_is_hidden(label));
+
+    // Narrow, but wide enough for the icon: the label goes, the icon stays, and
+    // a busy op state still draws its spinner in the icon slot.
+    const int32_t chrome = lv_obj_get_style_space_left(btn, LV_PART_MAIN) +
+                           lv_obj_get_style_space_right(btn, LV_PART_MAIN);
+    lv_obj_set_width(btn, lv_obj_get_self_width(icon) + chrome + 4);
+    settle();
+    REQUIRE(lv_obj_is_hidden(label));
+    REQUIRE_FALSE(lv_obj_is_hidden(icon));
+    lv_subject_set_int(&op_subject, 1);
+    settle();
+    lv_obj_t* arc = ui_button_get_op_spinner(btn);
+    REQUIRE(arc != nullptr);
+    REQUIRE_FALSE(lv_obj_is_hidden(arc));
+    REQUIRE(lv_obj_is_hidden(label));
+    lv_subject_set_int(&op_subject, 0);
+    settle();
+
+    // Widening restores the label.
+    lv_obj_set_width(btn, 300);
+    settle();
+    REQUIRE_FALSE(lv_obj_is_hidden(label));
+
+    // A longer label re-decides: it no longer fits at this width.
+    lv_obj_set_width(btn, lv_obj_get_self_width(icon) +
+                              lv_obj_get_style_pad_column(btn, LV_PART_MAIN) +
+                              lv_obj_get_self_width(label) + chrome + 6);
+    settle();
+    REQUIRE_FALSE(lv_obj_is_hidden(label));
+    lv_label_set_text(label, "Unload filament now");
+    settle();
+    REQUIRE(lv_obj_is_hidden(label));
+    REQUIRE_FALSE(lv_obj_is_hidden(icon));
+
+    lv_obj_delete(btn);
+    process_lvgl(5);
+}
+
+TEST_CASE_METHOD(UiButtonTestFixture, "ui_button icon_fit auto re-decides when the padding changes",
+                 "[ui_button][xml][icon_fit][quick]") {
+    const char* attrs[] = {"width",    "300",      "text", "Unload", "icon",
+                           "arrow_up", "icon_fit", "auto", nullptr};
+    lv_obj_t* btn = create_button(attrs);
+    REQUIRE(btn != nullptr);
+    auto settle = [&] {
+        process_lvgl(10);
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+        lv_obj_update_layout(btn);
+    };
+    settle();
+    lv_obj_t* icon = ui_button_get_icon(btn);
+    REQUIRE(icon != nullptr);
+    REQUIRE_FALSE(lv_obj_is_hidden(icon));
+
+    lv_obj_set_style_pad_hor(btn, 120, LV_PART_MAIN);
+    settle();
+    REQUIRE(lv_obj_is_hidden(icon));
+
+    lv_obj_set_style_pad_hor(btn, 4, LV_PART_MAIN);
+    settle();
+    REQUIRE_FALSE(lv_obj_is_hidden(icon));
+
+    lv_obj_delete(btn);
+    process_lvgl(5);
+}
+
+TEST_CASE_METHOD(UiButtonTestFixture, "ui_button icon_fit auto re-decides when the label changes",
+                 "[ui_button][xml][icon_fit][quick]") {
+    const char* attrs[] = {"width",    "300",      "text", "Go",   "icon",
+                           "arrow_up", "icon_fit", "auto", nullptr};
+    lv_obj_t* btn = create_button(attrs);
+    REQUIRE(btn != nullptr);
+    auto settle = [&] {
+        process_lvgl(10);
+        lv_obj_update_layout(btn);
+    };
+    settle();
+    lv_obj_t* icon = ui_button_get_icon(btn);
+    lv_obj_t* label = nullptr;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(btn); ++i) {
+        if (lv_obj_check_type(lv_obj_get_child(btn, i), &lv_label_class) &&
+            lv_obj_get_child(btn, i) != icon) {
+            label = lv_obj_get_child(btn, i);
+        }
+    }
+    REQUIRE(icon != nullptr);
+    REQUIRE(label != nullptr);
+
+    // Room for the icon and the short label, with a little to spare.
+    const int32_t chrome = lv_obj_get_style_space_left(btn, LV_PART_MAIN) +
+                           lv_obj_get_style_space_right(btn, LV_PART_MAIN);
+    lv_obj_set_width(btn, lv_obj_get_self_width(icon) +
+                              lv_obj_get_style_pad_column(btn, LV_PART_MAIN) +
+                              lv_obj_get_self_width(label) + chrome + 6);
+    settle();
+    REQUIRE_FALSE(lv_obj_is_hidden(icon));
+
+    lv_label_set_text(label, "Unload filament now");
+    settle();
+    REQUIRE(lv_obj_is_hidden(icon));
+
+    lv_label_set_text(label, "Go");
+    settle();
+    REQUIRE_FALSE(lv_obj_is_hidden(icon));
+
+    // A collapsed label leaves an icon-only button, which always shows its icon.
+    lv_label_set_text(label, "Unload filament now");
+    settle();
+    REQUIRE(lv_obj_is_hidden(icon));
+    ui_button_set_label_hidden(btn, true);
+    settle();
+    REQUIRE_FALSE(lv_obj_is_hidden(icon));
+
+    lv_obj_delete(btn);
+    process_lvgl(5);
+}
+
+TEST_CASE_METHOD(UiButtonTestFixture, "ui_button stays icon-only through its op-state spinner",
+                 "[ui_button][xml][op_state]") {
+    // LV_STATE_USER_4 marks a button showing its icon and no label; a busy
+    // spinner holds the icon's slot, so the state holds through busy and idle.
+    helix::Subject op_subject;
+    op_subject.init_int(1);
+    lv_xml_register_subject(nullptr, "test_op_icon_only", &op_subject);
+    const char* attrs[] = {"icon", "refresh", "bind_op_state", "test_op_icon_only", nullptr};
+    lv_obj_t* btn = create_button(attrs);
+    REQUIRE(btn != nullptr);
+    REQUIRE(ui_button_get_op_spinner(btn) != nullptr);
+
+    CHECK(lv_obj_has_state(btn, LV_STATE_USER_4));
+    lv_subject_set_int(&op_subject, 0);
+    CHECK(lv_obj_has_state(btn, LV_STATE_USER_4));
+    lv_subject_set_int(&op_subject, 1);
+    CHECK(lv_obj_has_state(btn, LV_STATE_USER_4));
+
+    lv_obj_delete(btn);
+    op_subject.reset();
+}
+
 TEST_CASE_METHOD(UiButtonTestFixture,
                  "ui_button without bind_op_state has no spinner and behaves normally",
                  "[ui_button][xml][op_state][quick]") {
-    // Backward compatibility: a plain icon button must not gain a spinner.
+    // A plain icon button must not gain a spinner.
     const char* attrs[] = {"text", "Light", "icon", "light", nullptr};
     lv_obj_t* btn = create_button(attrs);
     REQUIRE(btn != nullptr);
@@ -425,9 +664,7 @@ TEST_CASE_METHOD(UiButtonTestFixture,
     REQUIRE(strcmp(lv_label_get_text(icon), helix::ui::icon::lookup_codepoint("light")) == 0);
 }
 
-// ============================================================================
-// bind_text Tests — bind_text always resolves as subject name
-// ============================================================================
+// bind_text: always resolves as a subject name
 
 TEST_CASE_METHOD(UiButtonTestFixture,
                  "ui_button bind_text with non-existent subject falls back to literal",
@@ -475,7 +712,7 @@ TEST_CASE_METHOD(UiButtonTestFixture,
 TEST_CASE_METHOD(UiButtonTestFixture,
                  "ui_button bind_text with @ prefix strips it and resolves subject",
                  "[ui_button][xml][bind_text][quick]") {
-    // @ prefix is stripped for backward compatibility with text="@subject" convention
+    // The @ prefix is stripped, matching the text="@subject" convention
     const char* attrs[] = {"bind_text", "@test_text_subject", nullptr};
 
     lv_obj_t* btn = create_button(attrs);
@@ -521,15 +758,11 @@ TEST_CASE_METHOD(UiButtonTestFixture,
     REQUIRE(strcmp(lv_label_get_text(label), "Close") == 0);
 }
 
-// ============================================================================
-// Deferred contrast after delete (#924)
-//
-// Integration-level coverage of the deferred-contrast path: a STYLE_CHANGED
-// event defers update_button_text_contrast through the UpdateQueue; if the
-// button is destroyed before the queue drains, the deferred recompute must be
-// skipped rather than crashing. test_ui_button_defer_reuse.cpp covers the same
-// path through the anonymous-namespace internals.
-// ============================================================================
+// Deferred contrast after delete (#924): a STYLE_CHANGED event defers
+// update_button_text_contrast through the UpdateQueue; if the button is
+// destroyed before the queue drains, the deferred recompute must be skipped
+// rather than crashing. test_ui_button_defer_reuse.cpp covers the same path
+// through the anonymous-namespace internals.
 
 TEST_CASE_METHOD(UiButtonTestFixture,
                  "ui_button deferred contrast on a deleted button is safely skipped",
@@ -550,9 +783,7 @@ TEST_CASE_METHOD(UiButtonTestFixture,
     REQUIRE_NOTHROW(helix::ui::UpdateQueue::instance().drain_until_empty());
 }
 
-// ============================================================================
-// icon_position + bind_icon Tests
-// ============================================================================
+// icon_position + bind_icon
 //
 // A button that declares icon_position="top"/"bottom" but has no static icon=
 // attribute gets its icon created later, by the bind_icon apply pass. That pass
@@ -605,8 +836,7 @@ TEST_CASE_METHOD(UiButtonTestFixture,
     REQUIRE(icon_idx > label_idx);
 }
 
-// Regression guard: the default (no icon_position) must keep producing a row
-// with the icon to the LEFT of the label, exactly as before.
+// The default (no icon_position) produces a row with the icon to the LEFT of the label.
 TEST_CASE_METHOD(UiButtonTestFixture,
                  "ui_button bind_icon without icon_position still lays out as a row",
                  "[ui_button][xml][quick]") {
@@ -626,8 +856,8 @@ TEST_CASE_METHOD(UiButtonTestFixture,
     REQUIRE(icon_idx < label_idx);
 }
 
-// icon_position="right" with bind_icon must keep the row flow and place the
-// icon after the label — the one position the pre-existing code already honoured.
+// icon_position="right" with bind_icon keeps the row flow and places the
+// icon after the label.
 TEST_CASE_METHOD(UiButtonTestFixture,
                  "ui_button bind_icon honours icon_position=right without a static icon",
                  "[ui_button][xml][quick]") {
@@ -648,9 +878,7 @@ TEST_CASE_METHOD(UiButtonTestFixture,
     REQUIRE(icon_idx > label_idx);
 }
 
-// ============================================================================
 // label_hidden_subject / label_hidden_if_bp_eq
-// ============================================================================
 
 namespace {
 /// The button's text label: the label child that is not its icon glyph.
@@ -918,13 +1146,6 @@ TEST_CASE_METHOD(UiButtonTestFixture, "ui_button: contrast reaches content insid
     lv_obj_remove_style(btn, &white_fill, LV_PART_MAIN);
 }
 
-namespace {
-int s_invalidations = 0;
-void count_invalidation(lv_event_t* /*e*/) {
-    ++s_invalidations;
-}
-} // namespace
-
 // The contrast pass runs on every style and state change; one that finds the
 // colours already applied must not repaint the button.
 TEST_CASE_METHOD(UiButtonTestFixture,
@@ -933,22 +1154,11 @@ TEST_CASE_METHOD(UiButtonTestFixture,
     const char* attrs[] = {"text", "Go", "variant", "primary", nullptr};
     lv_obj_t* btn = create_button(attrs);
     REQUIRE(btn != nullptr);
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-    lv_refr_now(nullptr);
-
-    lv_display_t* disp = lv_obj_get_display(btn);
-    s_invalidations = 0;
-    lv_display_add_event_cb(disp, count_invalidation, LV_EVENT_INVALIDATE_AREA, nullptr);
-    lv_obj_send_event(btn, LV_EVENT_STATE_CHANGED, nullptr);
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-    lv_display_remove_event_cb_with_user_data(disp, count_invalidation, nullptr);
-
-    CHECK(s_invalidations == 0);
+    CHECK(helix::test::invalidations_during(
+              btn, [&] { lv_obj_send_event(btn, LV_EVENT_STATE_CHANGED, nullptr); }) == 0);
 }
 
-// ============================================================================
 // Rows that share space by content (prestonbrown/helixscreen#1307)
-// ============================================================================
 
 namespace {
 /// A flex row of fixed width, the shape of the Home and filament-op rows.

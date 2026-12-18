@@ -6,6 +6,7 @@
 #include "ui_gcode_viewer.h"
 
 #include "app_globals.h"
+#include "config.h"
 #include "display_settings_manager.h"
 #include "gcode_render_mode_policy.h"
 #include "runtime_config.h"
@@ -71,6 +72,14 @@ bool apply_preview_render_mode(lv_obj_t* viewer, const char* log_tag) {
 
 bool preview_viewer_enabled() {
     return live_preview_mode().uses_viewer();
+}
+
+bool preview_fetch_enabled() {
+    if (!preview_viewer_enabled()) {
+        return false;
+    }
+    auto* cfg = Config::get_instance();
+    return cfg->get<bool>("/display/gcode_3d_enabled", true);
 }
 
 bool preview_mode_is_auto() {

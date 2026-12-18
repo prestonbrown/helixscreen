@@ -17,6 +17,7 @@ you want the 15-minute whole-app mental model.
 | add or read a printer sensor | [06 - Discovery & capabilities](06-discovery-capabilities.md) |
 | support a new filament system | [07 - Filament & AMS](07-filament-ams.md), then [FILAMENT_MANAGEMENT](../FILAMENT_MANAGEMENT.md) |
 | add a screen, overlay, or modal | [08 - Panels, overlays & modals](08-panels-navigation.md), then [MODAL_SYSTEM](../MODAL_SYSTEM.md) |
+| work on the Calibration screen, the guided calibration run, or how calibration results are saved | [08 - Panels, overlays & modals](08-panels-navigation.md#calibration-a-catalog-one-screen-and-a-run-that-outlives-its-view), then [CALIBRATION](../CALIBRATION.md) |
 | add a home-screen widget | [09 - Home panel widgets](09-home-widgets.md) |
 | change colors, spacing, or theming | [10 - Theme, tokens & layout](10-theme-tokens-layout.md), then [THEME_SYSTEM](../THEME_SYSTEM.md) |
 | change boot or shutdown ordering, or what a printer switch rebuilds | [11 - Startup & shutdown](11-startup-shutdown.md) |
@@ -51,10 +52,11 @@ Only one thing needs you: a citation whose named symbol was **renamed or deleted
 The name is the whole anchor, so when it goes the thing the sentence points at is
 not there any more, and no generator can decide whether the sentence around it is
 still true. The `qc_doc_anchors` gate checks the citations in the docs a change
-touches (the staged docs at commit, the branch's changed docs at push and in
-land-gate), so a doc you edit cannot point at a name that is gone. A rename in the
-code never fails a commit that leaves the citing doc alone: `make check-doc-anchors`
-sweeps the whole tree, by hand.
+touches and in every doc that cites a file it touches (the staged files at commit,
+the branch's changed files at push and in land-gate; a deleted or renamed file
+counts), so a rename in code fails the commit that makes it, even when the citing
+doc is untouched. The Code Quality workflow also sweeps the whole tree on every push
+and pull request (`make check-doc-anchors` runs the same sweep, advisory).
 
 The citation is also what keeps the chapters honest:
 [`check_doc_refs.py`](../../../scripts/check_doc_refs.py) proves the path resolves

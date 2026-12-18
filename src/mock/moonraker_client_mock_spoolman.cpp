@@ -3,7 +3,10 @@
 
 #include "moonraker_client_mock_spoolman.h"
 
+#include "json_utils.h"
+#include "mock/moonraker_client_mock_impl.h"
 #include "moonraker_client_mock.h"
+#include "spoolman_tag_uid.h"
 
 #include <spdlog/spdlog.h>
 
@@ -18,6 +21,7 @@
 namespace {
 
 using json = nlohmann::json;
+namespace json_util = helix::json_util;
 
 /// Spoolman serializes an unset optional field as null, not as an empty value.
 json or_null(const std::string& s) {
@@ -62,6 +66,7 @@ json filament_json(const FilamentInfo& f) {
               {"settings_extruder_temp", one_temp(f.nozzle_temp_min, f.nozzle_temp_max)},
               {"settings_bed_temp", one_temp(f.bed_temp_min, f.bed_temp_max)},
               {"multi_color_hexes", or_null(f.multi_color_hexes)},
+              {"multi_color_direction", or_null(f.multi_color_direction)},
               {"external_id", nullptr},
               {"extra", json::object()}};
     if (f.vendor_id > 0 || !f.vendor_name.empty()) {
@@ -79,6 +84,7 @@ MoonrakerError spoolman_error(int status) {
     const char* reason = status == 404   ? "Not Found"
                          : status == 422 ? "Unprocessable Entity"
                          : status == 400 ? "Bad Request"
+                         : status == 409 ? "Conflict"
                                          : "Internal Server Error";
     const int code = status == 404 ? -32601 : status;
     return MoonrakerError::from_json_rpc({{"code", code}, {"message", reason}},
@@ -286,6 +292,65 @@ MockSpoolmanServer::MockSpoolmanServer() {
     if (const char* env = std::getenv("HELIX_MOCK_SPOOLMAN_DB_SEARCH_LATENCY_MS")) {
         external_search_latency_ms_ = std::clamp(std::atoi(env), 0, 10000);
     }
+    if (const char* env = std::getenv("HELIX_MOCK_SPOOLMAN_VERSION"); env && *env) {
+        version_ = env;
+        spdlog::info("[MockSpoolman] Spoolman version {} via HELIX_MOCK_SPOOLMAN_VERSION",
+                     version_);
+    }
+}
+
+std::optional<bool> MockSpoolmanServer::tag_route(const std::string& method,
+                                                  const std::string& path, const json& body,
+                                                  json& result, MoonrakerError& err) {
+    const std::string prefix = "/v1/spool/";
+    if (path.rfind(prefix, 0) != 0) {
+        return std::nullopt;
+    }
+    const size_t slash = path.find('/', prefix.size());
+    if (slash == std::string::npos) {
+        return std::nullopt;
+    }
+    const auto spool_id = id_after(path.substr(0, slash), prefix);
+    const std::string rest = path.substr(slash);
+    const bool link = method == "POST" && rest == "/tag";
+    const bool unlink = method == "DELETE" && rest.rfind("/tag/", 0) == 0;
+    if (!spool_id || (!link && !unlink)) {
+        return std::nullopt;
+    }
+    if (!helix::spoolman_tags::has_tag_links(version_) || !find_spool(*spool_id)) {
+        err = spoolman_error(404);
+        return false;
+    }
+    const std::string raw = link ? json_util::safe_string(body, "uid")
+                                 : url_decode(rest.substr(std::string("/tag/").size()));
+    const std::string uid = helix::spoolman_tags::normalize_uid(raw);
+    if (uid.empty()) {
+        err = spoolman_error(400);
+        return false;
+    }
+    const auto held = spool_tags_.find(uid);
+    if (link) {
+        if (filament_tags.count(uid) != 0 ||
+            (held != spool_tags_.end() && held->second != *spool_id)) {
+            spdlog::debug("[MockSpoolman] 409: tag {} is linked elsewhere", uid);
+            err = spoolman_error(409);
+            return false;
+        }
+        spool_tags_[uid] = *spool_id;
+        result = {{"uid", uid}, {"spool_id", *spool_id}};
+        return true;
+    }
+    if (held == spool_tags_.end() || held->second != *spool_id) {
+        err = spoolman_error(404);
+        return false;
+    }
+    spool_tags_.erase(held);
+    // Spoolman answers 204 with no body, which Moonraker's proxy cannot decode:
+    // the unlink is done, and the caller is told it failed.
+    err = MoonrakerError::from_json_rpc(
+        {{"code", 500}, {"message", "Expecting value: line 1 column 1 (char 0)"}},
+        "server.spoolman.proxy");
+    return false;
 }
 
 void MockSpoolmanServer::add_vendor(int id, std::string name) {
@@ -378,6 +443,7 @@ json MockSpoolmanServer::spool_json(const SpoolInfo& s) const {
         {"spool_weight", or_null(s.spool_weight_g)},
         {"color_hex", or_null(s.color_hex)},
         {"multi_color_hexes", or_null(s.multi_color_hexes)},
+        {"multi_color_direction", or_null(s.multi_color_direction)},
         {"settings_extruder_temp", s.nozzle_temp_recommended > 0
                                        ? json(s.nozzle_temp_recommended)
                                        : one_temp(s.nozzle_temp_min, s.nozzle_temp_max)},
@@ -428,7 +494,8 @@ SpoolInfo* MockSpoolmanServer::find_spool(int id) {
 bool MockSpoolmanServer::proxy(const json& params, json& result, MoonrakerError& err) {
     const std::string method = params.value("request_method", "GET");
     const std::string full_path = params.value("path", "");
-    const json body = params.contains("body") ? params["body"] : json::object();
+    const json* body_field = json_util::find_member(params, "body");
+    const json body = body_field ? *body_field : json::object();
     const size_t q = full_path.find('?');
     const std::string path = full_path.substr(0, q);
     const std::string query = q == std::string::npos ? "" : full_path.substr(q + 1);
@@ -446,10 +513,30 @@ bool MockSpoolmanServer::proxy(const json& params, json& result, MoonrakerError&
         return false;
     };
 
+    if (method == "GET" && path == "/v1/info") {
+        ++info_requests;
+        result = {{"version", version_}, {"debug_mode", false}};
+        return true;
+    }
+    if (auto tagged = tag_route(method, path, body, result, err)) {
+        return *tagged;
+    }
     if (method == "GET" && path == "/v1/spool") {
+        // An older Spoolman has no tag filter and ignores the parameter.
+        const std::string tag = url_decode(query_value(query, "tag"));
+        const bool filter_tag = !tag.empty() && helix::spoolman_tags::has_tag_links(version_);
+        const bool allow_archived = query_value(query, "allow_archived") == "true";
+        std::optional<int> tagged_spool;
+        if (filter_tag) {
+            const auto it = spool_tags_.find(helix::spoolman_tags::normalize_uid(tag));
+            tagged_spool = it == spool_tags_.end() ? 0 : it->second;
+        }
         std::vector<SpoolInfo> listed;
         for (const auto& spool : spools_) {
-            if (archived_spool_ids_.count(spool.id) == 0) {
+            if (tagged_spool && spool.id != *tagged_spool) {
+                continue;
+            }
+            if (allow_archived || archived_spool_ids_.count(spool.id) == 0) {
                 listed.push_back(spool);
             }
         }
@@ -475,31 +562,27 @@ bool MockSpoolmanServer::proxy(const json& params, json& result, MoonrakerError&
                 err = spoolman_error(500);
                 return false;
             }
-            if (body.size() == 1 && body.contains("remaining_weight") &&
-                body["remaining_weight"].is_number()) {
-                weight_updates.push_back({*id, body["remaining_weight"].get<double>()});
+            const auto remaining = json_util::read_field<double>(body, "remaining_weight");
+            if (body.size() == 1 && remaining) {
+                weight_updates.push_back({*id, *remaining});
             } else {
                 spool_updates.push_back({*id, body});
             }
             if (!spool) {
                 return not_found("spool", *id);
             }
-            if (body.contains("archived") && body["archived"].is_boolean()) {
-                if (body["archived"].get<bool>()) {
+            if (auto archived = json_util::read_field<bool>(body, "archived")) {
+                if (*archived) {
                     archived_spool_ids_.insert(*id);
                 } else {
                     archived_spool_ids_.erase(*id);
                 }
             }
             auto num = [&body](const char* key, double& out) {
-                if (body.contains(key) && body[key].is_number()) {
-                    out = body[key].get<double>();
-                }
+                out = json_util::read_field<double>(body, key).value_or(out);
             };
             auto str = [&body](const char* key, std::string& out) {
-                if (body.contains(key) && body[key].is_string()) {
-                    out = body[key].get<std::string>();
-                }
+                out = json_util::read_field<std::string>(body, key).value_or(out);
             };
             num("remaining_weight", spool->remaining_weight_g);
             num("spool_weight", spool->spool_weight_g);
@@ -507,8 +590,8 @@ bool MockSpoolmanServer::proxy(const json& params, json& result, MoonrakerError&
             str("lot_nr", spool->lot_nr);
             str("comment", spool->comment);
             str("location", spool->location);
-            if (body.contains("filament_id") && body["filament_id"].is_number_integer()) {
-                spool->filament_id = body["filament_id"].get<int>();
+            if (auto filament_id = json_util::read_integer_field(body, "filament_id")) {
+                spool->filament_id = *filament_id;
                 for (const auto& f : filament_list()) {
                     if (f.id == spool->filament_id) {
                         spool->material = f.material;
@@ -544,8 +627,8 @@ bool MockSpoolmanServer::proxy(const json& params, json& result, MoonrakerError&
         spool.initial_weight_g = body.value("initial_weight", 1000.0);
         spool.remaining_weight_g = body.value("remaining_weight", spool.initial_weight_g);
         spool.spool_weight_g = body.value("spool_weight", 0.0);
-        if (body.contains("filament_id") && body["filament_id"].is_number_integer()) {
-            spool.filament_id = body["filament_id"].get<int>();
+        if (auto filament_id = json_util::read_integer_field(body, "filament_id")) {
+            spool.filament_id = *filament_id;
             for (const auto& f : filament_list()) {
                 if (f.id == spool.filament_id) {
                     spool.material = f.material;
@@ -559,11 +642,16 @@ bool MockSpoolmanServer::proxy(const json& params, json& result, MoonrakerError&
                 }
             }
         }
-        if (body.contains("location") && body["location"].is_string()) {
-            spool.location = body["location"].get<std::string>();
-        }
+        spool.location =
+            json_util::read_field<std::string>(body, "location").value_or(spool.location);
         spools_.push_back(spool);
         result = spool_json(spool);
+        return true;
+    }
+
+    if (method == "GET" && path == "/v1/setting/currency") {
+        // Spoolman's default currency, with the value JSON-encoded as Spoolman sends it.
+        result = {{"value", "\"EUR\""}, {"is_set", false}, {"type", "string"}};
         return true;
     }
 
@@ -581,9 +669,7 @@ bool MockSpoolmanServer::proxy(const json& params, json& result, MoonrakerError&
         vendor.id = next_created_vendor_id > 0 ? next_created_vendor_id
                                                : static_cast<int>(spools_.size()) + 100;
         vendor.name = body.value("name", "");
-        const std::string comment = body.contains("comment") && body["comment"].is_string()
-                                        ? body["comment"].get<std::string>()
-                                        : "";
+        const std::string comment = json_util::safe_string(body, "comment");
         vendor_comments_[vendor.id] = comment;
         vendors_.push_back(vendor);
         result = vendor_json(vendor, comment);
@@ -654,6 +740,7 @@ bool MockSpoolmanServer::proxy(const json& params, json& result, MoonrakerError&
         filament.filament_name = body.value("name", "");
         filament.color_hex = body.value("color_hex", "");
         filament.multi_color_hexes = body.value("multi_color_hexes", "");
+        filament.multi_color_direction = body.value("multi_color_direction", "");
         filament.diameter = body.value("diameter", 1.75f);
         filament.weight = body.value("weight", 0.0f);
         filament.spool_weight = body.value("spool_weight", 0.0f);
@@ -661,12 +748,12 @@ bool MockSpoolmanServer::proxy(const json& params, json& result, MoonrakerError&
              {std::tuple{"settings_extruder_temp", &filament.nozzle_temp_min,
                          &filament.nozzle_temp_max},
               std::tuple{"settings_bed_temp", &filament.bed_temp_min, &filament.bed_temp_max}}) {
-            if (body.contains(key) && body[key].is_number()) {
-                *lo = *hi = static_cast<int>(body[key].get<double>());
+            if (auto temp = json_util::read_field<double>(body, key)) {
+                *lo = *hi = static_cast<int>(*temp);
             }
         }
-        if (body.contains("vendor_id") && body["vendor_id"].is_number_integer()) {
-            filament.vendor_id = body["vendor_id"].get<int>();
+        if (auto vendor_id = json_util::read_integer_field(body, "vendor_id")) {
+            filament.vendor_id = *vendor_id;
             for (const auto& v : vendor_list()) {
                 if (v.id == filament.vendor_id) {
                     filament.vendor_name = v.name;
@@ -705,9 +792,9 @@ bool MockSpoolmanServer::proxy(const json& params, json& result, MoonrakerError&
             if (!temps_valid(body, err)) {
                 return false;
             }
-            if (body.contains("extra") && body["extra"].is_object()) {
+            if (const json* extra = json_util::find_object(body, "extra")) {
                 // Spoolman refuses a key with no field definition.
-                for (auto it = body["extra"].begin(); it != body["extra"].end(); ++it) {
+                for (auto it = extra->begin(); it != extra->end(); ++it) {
                     if (!filament_field_defined(it.key())) {
                         spdlog::debug("[MockSpoolman] 400: unknown extra field {}", it.key());
                         err = spoolman_error(400);
@@ -716,25 +803,30 @@ bool MockSpoolmanServer::proxy(const json& params, json& result, MoonrakerError&
                 }
                 // Older Spoolman replaces the whole dict, the stricter of the two
                 // behaviours a writer has to survive.
-                filament_extra_[*id] = body["extra"];
+                filament_extra_[*id] = *extra;
             }
             result = {{"id", *id}};
             for (auto& f : filaments_) {
                 if (f.id == *id) {
-                    if (body.contains("color_hex") && body["color_hex"].is_string()) {
-                        f.color_hex = body["color_hex"].get<std::string>();
+                    // A present-but-null field clears it, as Spoolman does.
+                    for (auto [key, field] :
+                         {std::pair{"color_hex", &f.color_hex},
+                          std::pair{"multi_color_hexes", &f.multi_color_hexes},
+                          std::pair{"multi_color_direction", &f.multi_color_direction}}) {
+                        if (const json* v = json_util::find_member(body, key)) {
+                            *field = v->is_string() ? v->get<std::string>() : std::string{};
+                        }
                     }
-                    if (body.contains("settings_extruder_temp")) {
+                    if (const json* extruder_temp =
+                            json_util::find_member(body, "settings_extruder_temp")) {
                         f.nozzle_temp_min = f.nozzle_temp_max =
-                            body["settings_extruder_temp"].is_null()
+                            extruder_temp->is_null()
                                 ? 0
-                                : static_cast<int>(body["settings_extruder_temp"].get<double>());
+                                : static_cast<int>(extruder_temp->get<double>());
                     }
-                    if (body.contains("settings_bed_temp")) {
+                    if (const json* bed_temp = json_util::find_member(body, "settings_bed_temp")) {
                         f.bed_temp_min = f.bed_temp_max =
-                            body["settings_bed_temp"].is_null()
-                                ? 0
-                                : static_cast<int>(body["settings_bed_temp"].get<double>());
+                            bed_temp->is_null() ? 0 : static_cast<int>(bed_temp->get<double>());
                     }
                     result = with_extra(filament_json(f), f.id);
                 }
@@ -777,7 +869,8 @@ void MockSpoolmanServer::init_mock_spools() {
     // The active spool is auto-assigned to the active tool on a changer, so on
     // a MedusaHC mock it must be the spool lane T0 already names, or the
     // "Current" card and the T0 lane describe different filament.
-    if (MoonrakerClientMock::mock_medusa_variant() != MoonrakerClientMock::MedusaVariant::NONE) {
+    if (MoonrakerClientMock::Impl::mock_medusa_variant() !=
+        MoonrakerClientMock::Impl::MedusaVariant::NONE) {
         active_spool_id_ = 2;
     }
 
@@ -871,7 +964,7 @@ void MockSpoolmanServer::init_mock_spools() {
     spool6.bed_temp_recommended = 50;
     spools_.push_back(spool6);
 
-    // === Additional spools from real Spoolman inventory for realistic testing ===
+    // Additional spools from real Spoolman inventory for realistic testing
 
     // Spool 7: Bambu Lab ASA - Gray (NEW: 100%)
     SpoolInfo spool7;

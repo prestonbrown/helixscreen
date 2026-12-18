@@ -33,6 +33,7 @@ src switch_printer_clears_caches
 src rtti_shapes
 src any_type_rtti
 src std_regex
+src move_arg_order
 src bare_fmt_include
 src json_hpp_in_headers
 src raw_threads
@@ -59,6 +60,7 @@ src own_endpoint_http
 src ui_nav_manager_includers
 src esp32_psram_walk
 src guided_device_flows
+src custom_widgets_shared
 src init_list_ternary
 src address_keys
 src registry_key_names
@@ -68,13 +70,15 @@ src teardown_call_order
 src translation_duplicate_keys
 src packaging_seed_dirs
 src stripped_assets_unreferenced
-src ui_xml_formatted
 tests test_access_defined_once
+tests test_case_names_unique
 tests test_mode_restored
 tests test_displays_deleted
 tests ams_state_published
 tests app_skip_require_app
 tests fork_assertions
+tests section_returns
+tests mock_client_subclasses
 tests bats_real_tree_make
 ui chamber_target_binding
 ui zoffset_save_rule
@@ -85,9 +89,7 @@ ui filaments_android_mirror
 EOF
 }
 
-# ====================================================================
 # Shared helpers
-# ====================================================================
 
 # The one source file under src/ or include/ matching an ERE only a symbol's
 # definition matches, so a check follows the code when it moves between files
@@ -121,8 +123,20 @@ none_found() {
 # not yet staged, so a lint fires on a fresh source file before it is committed.
 # helix-xml needs its own ls-files: it is a submodule, and in a worktree it is a
 # symlink, so neither the parent's index nor `find` reaches it the same way.
+# The paths under @p dirs that exist: the tracked ones and the new ones, less
+# the ones a pending commit deletes. `git commit -- <paths>` records a
+# deletion when it lands, so until then ls-files still names a file nothing
+# can read.
+tracked() {
+    git ls-files --cached --others --exclude-standard "$@" |
+        while IFS= read -r path; do
+            [ -e "$path" ] || continue
+            printf '%s\n' "$path"
+        done
+}
+
 rtti_lint_files() {
-    git ls-files --cached --others --exclude-standard src include firmware |
+    tracked src include firmware |
         grep -E '\.(cpp|h)$'
     git -C lib/helix-xml ls-files --cached --others --exclude-standard |
         grep -E '\.(cpp|h)$' | sed 's@^@lib/helix-xml/@'
@@ -156,7 +170,7 @@ code_offenders() {
         {
             # Walk the line left to right, honouring whichever delimiter opens
             # first. A `//` and a `/*` on one line is not hypothetical:
-            # src/system/config.cpp documents a `scanner/*` config path inside a
+            # src/settings/config.cpp documents a `scanner/*` config path inside a
             # `///` comment, and stripping block comments first would latch
             # in_block there and swallow the rest of the FILE.
             line = $0
@@ -199,9 +213,7 @@ code_offenders() {
     ' "$@"
 }
 
-# ====================================================================
 # No _for_testing methods in production code
-# ====================================================================
 # Test-only methods belong in test files via a friend TestAccess class.
 # *_mock.h files are excluded: mocks ARE test infrastructure, gated by
 # HELIX_ENABLE_MOCKS and never in a production build.
@@ -220,13 +232,11 @@ lint_busyclock_advance_for_test() {
         grep -v '^include/idle_timeout_busy.h:.*static void advance_for_test(')"
 }
 
-# ====================================================================
 # Temperature sends and conversions
-# ====================================================================
 # These view files delegate temperature commands to helix::TemperatureController.
 # A direct send is either `api_->set_temperature(` or any `->set_temperature(`
 # whose receiver is not a `controller`.
-RAW_SET_TEMPERATURE_FILES="src/ui/controls/ui_overlay_temp_graph.cpp src/ui/controls/ui_panel_controls.cpp src/system/post_op_cooldown_manager.cpp src/ui/panel_widgets/preheat_widget.cpp src/ui/calibration/ui_panel_bed_mesh.cpp src/ui/filament/ui_panel_filament.cpp src/ui/controls/temperature_service.cpp src/ui/filament/ui_ams_sidebar.cpp"
+RAW_SET_TEMPERATURE_FILES="src/ui/controls/ui_overlay_temp_graph.cpp src/ui/controls/ui_panel_controls.cpp src/printer/post_op_cooldown_manager.cpp src/ui/panel_widgets/preheat_widget.cpp src/ui/calibration/ui_panel_bed_mesh.cpp src/ui/filament/ui_panel_filament.cpp src/ui/controls/temperature_service.cpp src/ui/filament/ui_ams_sidebar.cpp"
 
 raw_set_temperature_offenders() {
     grep -n 'api_->set_temperature' "$@"
@@ -292,7 +302,7 @@ lint_centidegree_misnomer() {
 # The x100 pattern catches a decidegree read at 1/10 scale (45C shown as "4C"),
 # which the x10 tail lets through. Its identifier set is narrower: the keypad
 # converts centimm via `value / 100`, and bed-mesh Z values are distances.
-INLINE_DECIDEGREE_FILES="src/print/print_start_collector.cpp src/api/moonraker_api_controls.cpp src/api/moonraker_discovery_sequence.cpp src/printer/ams_backend_ad5x_ifs.cpp src/printer/ams_backend_cfs.cpp src/system/telemetry_manager.cpp src/ui/panel_widgets/nozzle_temps_widget.cpp src/ui/filament/ui_ams_sidebar.cpp src/ui/controls/temperature_service.cpp src/ui/controls/ui_overlay_temp_graph.cpp src/ui/calibration/ui_panel_bed_mesh.cpp src/ui/calibration/ui_panel_calibration_pid.cpp src/ui/controls/ui_panel_controls.cpp src/ui/filament/ui_panel_filament.cpp src/ui/print/ui_print_preparation_manager.cpp src/ui/controls/ui_temp_display.cpp"
+INLINE_DECIDEGREE_FILES="src/print/print_start_collector.cpp src/api/moonraker_api_controls.cpp src/api/moonraker_discovery_sequence.cpp src/printer/ams_backend_ad5x_ifs.cpp src/printer/ams_backend_cfs.cpp src/diagnostics/telemetry_manager.cpp src/ui/panel_widgets/nozzle_temps_widget.cpp src/ui/filament/ui_ams_sidebar.cpp src/ui/controls/temperature_service.cpp src/ui/controls/ui_overlay_temp_graph.cpp src/ui/calibration/ui_panel_bed_mesh.cpp src/ui/calibration/ui_panel_calibration_pid.cpp src/ui/controls/ui_panel_controls.cpp src/ui/filament/ui_panel_filament.cpp src/ui/print/ui_print_preparation_manager.cpp src/ui/controls/ui_temp_display.cpp"
 
 inline_decidegree_offenders() {
     local pat='(target|temp|deci|nozzle|bed|chamber|heater|value)[A-Za-z_]*(\s*\))?\s*[*/]\s*10(\.0?f?)?([^0-9.]|$)'
@@ -306,9 +316,7 @@ lint_inline_decidegrees() {
     none_found "$(inline_decidegree_offenders $INLINE_DECIDEGREE_FILES)"
 }
 
-# ====================================================================
 # Concrete Moonraker types stay inside the network layer
-# ====================================================================
 # Consumers depend on the interfaces (helix::IMoonrakerClient,
 # helix::IMoonrakerAPI and the ten sub-API interfaces in
 # include/i_moonraker_sub_apis.h). The concretes live behind MoonrakerManager,
@@ -352,9 +360,7 @@ lint_moonraker_concrete_types() {
     return 1
 }
 
-# ====================================================================
 # switch_printer invalidates every per-printer cache before teardown
-# ====================================================================
 # Per-printer state lives under /printers/<id>/ and is reached via
 # Config::df(). Any component that memoizes a df()-derived value serves the
 # PREVIOUS printer's data after a switch (#804). Components self-register with
@@ -405,9 +411,7 @@ lint_switch_printer_clears_caches() {
     check_switch_printer_clears_caches "$file"
 }
 
-# ====================================================================
 # No RTTI code shapes (the firmware builds -fno-rtti)
-# ====================================================================
 # dynamic_cast, typeid, std::type_index and std::function::target_type() do not
 # compile in the ESP32 firmware at all. This lint is for the DESKTOP side: a
 # desktop-only file can reintroduce a shape that silently blocks the next file
@@ -478,9 +482,7 @@ lint_any_type_rtti() {
     return 1
 }
 
-# ====================================================================
 # std::regex, bare <fmt/...>, raw threads
-# ====================================================================
 # libstdc++'s std::regex backtracks by recursion, one frame per input character,
 # so a long enough input overflows a thread stack. musl builds give every thread
 # a small default stack and the Moonraker callbacks run on one of them.
@@ -505,6 +507,30 @@ lint_std_regex() {
     return 1
 }
 
+# Argument evaluation order is unspecified: GCC builds a by-value unique_ptr
+# parameter before the other arguments, so `f(x->get(), std::move(x))` reads a
+# moved-from pointer on GCC builds while clang evaluates left to right.
+# Print `file:line: text` for each line passing std::move(X) after an argument
+# that reads through X. Calls spanning lines are not seen.
+move_arg_order_offenders() {
+    perl -ne '
+        print "$ARGV:$.: $_" if !m{^\s*//} && index($_, "MOVE_ORDER_OK") < 0
+            && /\b(\w+)(?:->|\.)\w+\([^()]*\)\s*,\s*std::move\(\1\)/;
+        close ARGV if eof;
+    ' "$@"
+}
+
+lint_move_arg_order() {
+    local offenders
+    # shellcheck disable=SC2046
+    offenders=$(move_arg_order_offenders $(tracked src include | grep -E '\.(cpp|h)$'))
+    [ -z "$offenders" ] && return 0
+    echo "std::move(X) passed after an argument that reads through X (unspecified evaluation order):"
+    printf '%s\n' "$offenders"
+    echo "Read the value into a local on its own line first. Unavoidable? // MOVE_ORDER_OK: <reason>"
+    return 1
+}
+
 # Only <spdlog/fmt/fmt.h> is on every build's include path; the standalone
 # <fmt/...> headers are absent on hosts that build against spdlog's bundled fmt.
 bare_fmt_include_pattern() {
@@ -515,7 +541,7 @@ lint_bare_fmt_include() {
     local offenders
     # shellcheck disable=SC2046
     offenders=$(code_offenders "$(bare_fmt_include_pattern)" FMT_INCLUDE_OK \
-        $(git ls-files --cached --others --exclude-standard src include tests firmware | grep -E '\.(cpp|h)$'))
+        $(tracked src include tests firmware | grep -E '\.(cpp|h)$'))
     [ -z "$offenders" ] && return 0
     echo "bare <fmt/...> include (not on every host's include path):"
     printf '%s\n' "$offenders"
@@ -534,7 +560,7 @@ lint_json_hpp_in_headers() {
     local offenders
     # shellcheck disable=SC2046
     offenders=$(code_offenders "$(json_hpp_include_pattern)" JSON_HPP_OK \
-        $(git ls-files --cached --others --exclude-standard src include | grep -E '\.h$'))
+        $(tracked src include | grep -E '\.h$'))
     [ -z "$offenders" ] && return 0
     echo "hv/json.hpp in a header (every includer then parses the whole library):"
     printf '%s\n' "$offenders"
@@ -554,7 +580,7 @@ lint_raw_threads() {
     local offenders
     # shellcheck disable=SC2046
     offenders=$(code_offenders "$(raw_thread_pattern)" THREAD_OK \
-        $(git ls-files --cached --others --exclude-standard src include |
+        $(tracked src include |
             grep -E '\.(cpp|h)$' | grep -v '^include/helix_thread\.h$'))
     [ -z "$offenders" ] && return 0
     echo "Raw thread spawn (a stack overflow on it leaves no crash file):"
@@ -564,9 +590,7 @@ lint_raw_threads() {
     return 1
 }
 
-# ====================================================================
 # WiFiManager is built only by get_wifi_manager()
-# ====================================================================
 # ~WiFiManager waits, unbounded, for the WiFi control call in progress: the lane
 # worker dereferences the manager for the whole call, so a bounded wait would
 # free it under the worker. That wait is safe only because no production code
@@ -581,7 +605,7 @@ lint_wifi_manager_owner() {
     local offenders
     # shellcheck disable=SC2046
     offenders=$(code_offenders "$(wifi_manager_owner_pattern)" WIFI_MANAGER_OWNER_OK \
-        $(git ls-files --cached --others --exclude-standard src include firmware | grep -E '\.(cpp|h)$'))
+        $(tracked src include firmware | grep -E '\.(cpp|h)$'))
     [ -z "$offenders" ] && return 0
     echo "WiFiManager built outside get_wifi_manager() (its destructor can wait forever on a wedged daemon):"
     printf '%s\n' "$offenders"
@@ -589,9 +613,7 @@ lint_wifi_manager_owner() {
     return 1
 }
 
-# ====================================================================
 # lv_subject_t declarations are value-initialized (#1423)
-# ====================================================================
 # A subject that has not been through lv_subject_init_*() must read as
 # LV_SUBJECT_TYPE_INVALID with an empty subscriber list, so a publish that
 # arrives first is LVGL's warned no-op. Without `{}` a member or local holds
@@ -627,9 +649,7 @@ lint_subjects_value_initialized() {
     return 1
 }
 
-# ====================================================================
 # One way to defer to the main thread per job
-# ====================================================================
 # UpdateQueue work bound to an object goes through AsyncLifetimeGuard::defer or
 # bg_cb, unowned work through queue_update(tag, fn), and work that needs LVGL's
 # own async list through run_next_tick (include/ui_next_tick.h). A raw
@@ -671,7 +691,7 @@ lint_queue_update_tagged() {
     # shellcheck disable=SC2046
     offenders=$(CODE_LINT_JOIN="$(queue_split_pattern)" code_offenders \
         "$(queue_untagged_pattern)" QUEUE_TAG_OK \
-        $(git ls-files --cached --others --exclude-standard src firmware | grep -E '\.(cpp|h)$'))
+        $(tracked src firmware | grep -E '\.(cpp|h)$'))
     [ -z "$offenders" ] && return 0
     echo "Untagged queue_update() (a leak would report <untagged>):"
     printf '%s\n' "$offenders"
@@ -690,7 +710,7 @@ lint_old_observer_names() {
     local offenders
     # shellcheck disable=SC2046
     offenders=$(code_offenders "$(old_observer_pattern)" "" $(rtti_lint_files) \
-        $(git ls-files --cached --others --exclude-standard tests/unit | grep -E '\.(cpp|h)$'))
+        $(tracked tests/unit | grep -E '\.(cpp|h)$'))
     [ -z "$offenders" ] && return 0
     echo "Retired observer factory name:"
     printf '%s\n' "$offenders"
@@ -698,9 +718,7 @@ lint_old_observer_names() {
     return 1
 }
 
-# ====================================================================
 # History lazy loads use ensure_loaded(), never fetch()
-# ====================================================================
 # PrintHistoryManager::fetch() is the INVALIDATION entry point: with a request
 # already out it arms one re-issue, because a response issued before a delete
 # cannot describe that delete. ensure_loaded() is the LAZY-LOAD entry point and
@@ -717,9 +735,7 @@ lint_history_lazy_fetch() {
     none_found "$(history_lazy_fetch_offenders src)"
 }
 
-# ====================================================================
 # SubjectManager::deinit_all() must not log
-# ====================================================================
 # A SubjectManager owned by a static reaches deinit_all() through the C++
 # atexit chain. spdlog's registry is a lazily constructed function-local
 # static, so it is torn down before objects built during dynamic
@@ -756,9 +772,7 @@ lint_deinit_all_does_not_log() {
     check_deinit_all_does_not_log "$file"
 }
 
-# ====================================================================
 # ObserverGuard's move paths clear the moved-from cleanup (#1446)
-# ====================================================================
 # A moved-from std::function is valid but UNSPECIFIED. libc++ keeps the target
 # when the callable fits its small-object buffer, and ObserverGuard's cleanup
 # does, so a source that kept it frees the observer's context from its own
@@ -792,9 +806,7 @@ lint_observer_guard_move() {
     check_observer_guard_move_clears_cleanup "$file"
 }
 
-# ====================================================================
 # A friend list is a fixed, reviewable set
-# ====================================================================
 # AmsBackendAfc and AmsBackendHappyHare each expose internals to tests through
 # a single XTestAccess shim; LaneSourceStore names its two writer funnels.
 # Widening what a header befriends is a review-worthy edit, so this compares
@@ -836,9 +848,7 @@ lint_backend_friend_lists() {
     return $rc
 }
 
-# ====================================================================
 # No on_deactivate() overrides on panels and overlays
-# ====================================================================
 # ViewLifecycleBase makes on_deactivate(DeactivateReason) final and dispatches
 # to on_deactivating(reason), so a subclass re-declaring the no-argument
 # spelling overrides nothing: it compiles, it is never called, and the work it
@@ -868,9 +878,7 @@ lint_on_deactivate_overrides() {
     check_no_on_deactivate_overrides src include
 }
 
-# ====================================================================
 # An OverlayBase cleanup() override must reach the base
-# ====================================================================
 # OverlayBase::cleanup() is the only thing that invalidates object_lifetime_,
 # the guard whose whole point is surviving deactivation. A subclass that
 # overrides cleanup() and never calls the base leaves that guard live for the
@@ -935,9 +943,7 @@ lint_overlay_cleanup_calls_base() {
     check_overlay_cleanup_calls_base src include
 }
 
-# ====================================================================
 # The Z-offset save-availability rule has ONE definition
-# ====================================================================
 # "Is there an offset worth saving" is helix::zoffset::save_available(),
 # published to XML as the z_offset_save_available subject. An inline cond= that
 # re-derives it from a tool-dirty subject is a second copy, and copies agree by
@@ -953,10 +959,19 @@ zoffset_save_button_files() {
     grep -rlE 'name="(btn_save_z_offset|header_save_z_offset)"' "$@" 2>/dev/null || true
 }
 
+# A surface binds the rule directly, or through a prop whose default is the
+# rule's subject (header_bar, which a screen can point at an empty subject to
+# leave the save out of its header).
 zoffset_save_buttons_unbound() {
-    local f
+    local f prop
     for f in "$@"; do
-        grep -qF 'subject="z_offset_save_available"' "$f" || echo "$f"
+        grep -qF 'subject="z_offset_save_available"' "$f" && continue
+        prop=$(grep -oE '<prop name="[A-Za-z0-9_]+" type="string" default="z_offset_save_available"' \
+            "$f" | head -1 | sed -E 's/<prop name="([^"]+)".*/\1/')
+        if [ -n "$prop" ] && grep -qF "subject=\"\$$prop\"" "$f"; then
+            continue
+        fi
+        echo "$f"
     done
 }
 
@@ -997,9 +1012,7 @@ lint_zoffset_publisher_wiring() {
     none_found "$(zoffset_publisher_wiring)"
 }
 
-# ====================================================================
 # The Spoolman weight poll files a lane observation, never a whole SlotInfo
-# ====================================================================
 # The poll states what the server said by filing the lane's Spoolman source
 # (helix::ams::ingest), and the resolver decides what the slot shows. Handing a
 # backend a whole SlotInfo lets it re-derive state from fields the poll never
@@ -1023,9 +1036,7 @@ lint_weight_poll_is_weight_only() {
     check_weight_poll_is_weight_only "$file"
 }
 
-# ====================================================================
 # The lane source store has exactly one mutable entry point
-# ====================================================================
 # LaneSourceStore::write() is private, so ingest() and file_pending() are
 # the only code that can reach a lane's records; a third friend line, of any
 # kind, would be a third writer. Every entry in this list is a grant some code
@@ -1101,9 +1112,7 @@ lint_lane_store_encapsulation() {
     return $rc
 }
 
-# ====================================================================
 # Small single-rule lints
-# ====================================================================
 
 # Tool labels and lane/slot display numbers go through display_numbering.h.
 lint_tool_labels() {
@@ -1123,10 +1132,13 @@ lint_control_socket_dir() {
     none_found "$(control_socket_dir_offenders src/remote/remote_client.cpp src/remote/remote_control_server.cpp)"
 }
 
+# A pointer captured from getenv() and read after a setenv() may name freed
+# memory; helix::ScopedEnv copies the value instead. The rule (getenv-setenv)
+# and its limits are in scripts/check_source_rules.py.
 # Every first-party C and C++ root; lib/ is vendored submodules and scripts/ is
 # not C++.
 lint_getenv_setenv() {
-    python3 "$CODE_LINT_DIR/check_getenv_setenv.py" \
+    python3 "$CODE_LINT_DIR/check_source_rules.py" --rule getenv-setenv \
         tests/ src/ include/ tools/ firmware/ android/ server/ moonraker-plugin/ ui_xml/
 }
 
@@ -1169,8 +1181,9 @@ lint_slot_validator() {
 # requests:: on purpose. $1 = the root holding src/.
 own_endpoint_http_offenders() {
     local root="$1" f
-    for f in update_checker telemetry_manager crash_reporter ingest_client; do
-        grep -nE '^[^/]*(requests::|HttpClient)' "$root/src/system/$f.cpp" | sed "s|^|$f.cpp:|"
+    for f in update/update_checker diagnostics/telemetry_manager diagnostics/crash_reporter \
+             diagnostics/ingest_client; do
+        grep -nE '^[^/]*(requests::|HttpClient)' "$root/src/$f.cpp" | sed "s|^|${f##*/}.cpp:|"
     done
     # Any other file naming one of our hosts must reach it through trusted_*.
     grep -rlE 'helixscreen\.org|api\.github\.com|github(usercontent)?\.com/prestonbrown' \
@@ -1183,8 +1196,8 @@ own_endpoint_http_offenders() {
          on && /^[^\/]*(requests::|HttpClient)/ { print "debug_bundle_collector.cpp:" FNR ": " $0 }
          on && /^}/ { on = 0 }
          END { if (!seen) print "debug_bundle_collector.cpp: upload to kWorkerUrl not found" }' \
-        "$root/src/system/debug_bundle_collector.cpp"
-    grep -rnF '["X-API-Key"]' "$root/src" | grep -v '^[^:]*/src/system/ingest_client\.cpp:' |
+        "$root/src/diagnostics/debug_bundle_collector.cpp"
+    grep -rnF '["X-API-Key"]' "$root/src" | grep -v '^[^:]*/src/diagnostics/ingest_client\.cpp:' |
         sed 's|$| (ingest uploads go through helix::ingest::post)|'
 }
 
@@ -1197,13 +1210,15 @@ lint_own_endpoint_http() {
 # rebuilds every file that includes it, so a caller that only needs those
 # takes helix::nav::* and ui_nav.h. The count may fall, never rise: lower the
 # limit when an includer narrows. The class's own split-out implementation files
-# are not callers.
+# are not callers, and Application's translation units count as one caller.
 UI_NAV_MANAGER_INCLUDER_LIMIT=15
 
 lint_ui_nav_manager_includers() {
     local includers count
     includers=$(grep -rlE '^#include "ui_nav_manager\.h"' src include |
-        grep -vE '^src/ui/ui_nav_(navbar|transitions)\.cpp$' | sort)
+        grep -vE '^src/ui/ui_nav_(navbar|transitions)\.cpp$' |
+        sed -E 's#^src/application/application_(bootstrap|display|startup|shutdown)\.cpp$#src/application/application.cpp#' |
+        sort -u)
     count=$(printf '%s\n' "$includers" | grep -c .)
     [ "$count" -le "$UI_NAV_MANAGER_INCLUDER_LIMIT" ] && return 0
     echo "ui_nav_manager.h has $count includers in src/ and include/, limit $UI_NAV_MANAGER_INCLUDER_LIMIT."
@@ -1217,7 +1232,7 @@ lint_ui_nav_manager_includers() {
 # for 20-30ms on the K-Touch, and the RGB panel's bounce-buffer refill misses
 # for the whole walk: the screen glitches once per call. These files run per
 # thumbnail decode, per file-detail open and per print-status build.
-ESP32_PER_EVENT_FILES="include/esp_psram_thumbnail.h include/tinfl_inflate.h src/system/memory_utils.cpp src/ui/print/ui_panel_print_select.cpp src/print/active_print_media_manager.cpp src/ui/print/ui_panel_print_status.cpp"
+ESP32_PER_EVENT_FILES="include/esp_psram_thumbnail.h include/tinfl_inflate.h src/diagnostics/memory_utils.cpp src/ui/print/ui_panel_print_select.cpp src/print/active_print_media_manager.cpp src/ui/print/ui_panel_print_status.cpp"
 
 lint_esp32_psram_walk() {
     local rc=0
@@ -1227,6 +1242,37 @@ lint_esp32_psram_walk() {
     # The thumbnail decode's allocator: its free_bytes() gates every decode.
     grep -q 'heap_caps_get_free_size(MALLOC_CAP_SPIRAM)' include/tinfl_inflate.h ||
         { echo "include/tinfl_inflate.h no longer reads free PSRAM with heap_caps_get_free_size"; rc=1; }
+    return $rc
+}
+
+# The desktop and firmware boots, which each register what the XML engine needs.
+# The desktop boot is Application, split over src/application/application*.cpp.
+DESKTOP_BOOT_GLOB="src/application/application*.cpp"
+FIRMWARE_BOOT="firmware/helixscreen-esp32/components/helixapp/app_boot.cpp"
+
+desktop_boot_files() {
+    local f
+    for f in $DESKTOP_BOOT_GLOB; do [ -f "$f" ] && printf '%s\n' "$f"; done
+}
+
+# Counts the statements calling `$2();` in the files after it, namespace
+# qualified or not. A statement starts its line, so a comment naming the call
+# does not count.
+count_call_statements() {
+    local fn=$1
+    shift
+    grep -hcE "^[[:space:]]*([A-Za-z_][A-Za-z0-9_]*::)*${fn}\(\);" /dev/null "$@" |
+        awk '{ n += $1 } END { print n + 0 }'
+}
+
+# Prints each boot, desktop or firmware, that does not call `$1();` exactly once.
+boot_paths_call_once() {
+    local rc=0
+    # shellcheck disable=SC2046
+    [ "$(count_call_statements "$1" $(desktop_boot_files))" -eq 1 ] ||
+        { echo "the desktop boot ($DESKTOP_BOOT_GLOB) does not call $1() once"; rc=1; }
+    [ "$(count_call_statements "$1" "$FIRMWARE_BOOT")" -eq 1 ] ||
+        { echo "$FIRMWARE_BOOT does not call $1() once"; rc=1; }
     return $rc
 }
 
@@ -1247,19 +1293,39 @@ lint_guided_device_flows() {
         [ "$(grep -cE "^[[:space:]]*${fn%();},\$" src/ui/filament/ui_guided_device_flow.cpp)" = 1 ] ||
             { echo "register_builtin_guided_device_flows() does not run ${fn%;}"; rc=1; }
     done
-    for f in src/application/application.cpp firmware/helixscreen-esp32/components/helixapp/app_boot.cpp; do
-        [ "$(grep -cF "register_builtin_guided_device_flows();" "$f")" = 1 ] ||
-            { echo "$f does not call register_builtin_guided_device_flows()"; rc=1; }
-    done
+    boot_paths_call_once register_builtin_guided_device_flows || rc=1
     return $rc
 }
 
-lint_init_list_ternary() {
-    local offenders
+# XML naming a widget neither boot registered is built without it, so both
+# boots register custom widgets through the one shared list,
+# register_custom_widgets() in src/xml_registration.cpp. A widget registered
+# directly in one boot path is missing from the other.
+lint_custom_widgets_shared() {
+    local names pattern rc=0
+    boot_paths_call_once register_custom_widgets || rc=1
+    # A boot calling a register_*_widget() or ui_*_register() of its own, or
+    # any registration the shared list already makes.
+    names=$(sed -n '/^void register_custom_widgets() {/,/^}/p' src/xml_registration.cpp 2>/dev/null |
+        grep -oE '[a-z_][a-z0-9_]*\(\);' | sed 's/();$//' | paste -sd'|' -)
+    pattern="register_[a-z0-9_]*widget|ui_[a-z0-9_]+_register${names:+|$names}"
     # shellcheck disable=SC2046
-    offenders=$(python3 "$CODE_LINT_DIR/check_init_list_ternary.py" \
-        $(git ls-files --cached --others --exclude-standard src include firmware | grep -E '\.(cpp|h|hpp)$'))
-    [ -z "$offenders" ] && return 0
+    none_found "$(grep -nE "^[[:space:]]*([A-Za-z_][A-Za-z0-9_]*::)*($pattern)\(\);" /dev/null \
+        $(desktop_boot_files) "$FIRMWARE_BOOT")" ||
+        { echo "register these in register_custom_widgets() (src/xml_registration.cpp)"; rc=1; }
+    return $rc
+}
+
+# An initializer_list picked by a ternary is a view of an array that dies with
+# the expression; stored past it, the view dangles. The rule
+# (init-list-ternary) is in scripts/check_source_rules.py; opt-out
+# // INIT_LIST_TERNARY_OK: <reason>.
+lint_init_list_ternary() {
+    local offenders rc=0
+    # shellcheck disable=SC2046
+    offenders=$(python3 "$CODE_LINT_DIR/check_source_rules.py" --rule init-list-ternary \
+        $(tracked src include firmware | grep -E '\.(cpp|h|hpp)$')) || rc=$?
+    [ "$rc" -eq 0 ] && return 0
     echo "initializer_list stored from a ternary (it dangles):"
     printf '%s\n' "$offenders"
     return 1
@@ -1313,7 +1379,7 @@ lint_remove_event_sweep() {
     local offenders
     # shellcheck disable=SC2046
     offenders=$(code_offenders "$(remove_event_sweep_pattern)" REMOVE_EVENT_OK \
-        $(git ls-files --cached --others --exclude-standard src include | grep -E '\.(cpp|h)$'))
+        $(tracked src include | grep -E '\.(cpp|h)$'))
     [ -z "$offenders" ] && return 0
     echo "lv_obj_remove_event by index (it also removes the widget's observer cleanup hooks):"
     printf '%s\n' "$offenders"
@@ -1321,9 +1387,7 @@ lint_remove_event_sweep() {
     return 1
 }
 
-# ====================================================================
 # Test-tree lints
-# ====================================================================
 
 # A friend accessor defined in two test TUs is an ODR violation: the linker
 # keeps one copy of each inline member, so a test can silently run another
@@ -1339,6 +1403,13 @@ test_access_duplicates() {
         return
     fi
     echo "$defs" | awk '{n[$1]++; f[$1]=f[$1]" "$2} END {for (c in n) if (n[c] > 1) print c ":" f[c]}'
+}
+
+# Catch2 runs every case with a name a run names, so two TEST_CASEs sharing
+# one make a by-name selection run a case it did not choose, and the gate's
+# selected-vs-ran count disagrees. Platform alternatives (#if/#else) are one test.
+lint_test_case_names_unique() {
+    python3 "$CODE_LINT_DIR/check_duplicate_test_names.py" tests
 }
 
 lint_test_access_defined_once() {
@@ -1446,9 +1517,7 @@ lint_app_skip_require_app() {
         { echo "no shell test calls require_app"; return 1; }
 }
 
-# ====================================================================
 # ui_xml lints
-# ====================================================================
 
 # The raw `chamber_target` subject is the heater target only: it reads 0 during
 # M141 "maintain" (cooling-ceiling) mode, so a display bound to it shows
@@ -1525,23 +1594,7 @@ lint_filaments_android_mirror() {
     return 1
 }
 
-# Every file under ui_xml/ parses and is already formatted. qc_phase2 only warns
-# on formatting and repairs it at commit; this is the hard verdict, in the
-# push-only group so it never races the commit hook's repair. Needs lxml in
-# .venv, as the formatter does; without it there is no formatter to ask.
-lint_ui_xml_formatted() {
-    local py=.venv/bin/python out
-    [ -x "$py" ] && "$py" -c 'import lxml' 2>/dev/null || return 0
-    # shellcheck disable=SC2046  # one path per word; ui_xml names have no spaces
-    out=$("$py" scripts/format-xml.py --check $(find ui_xml -name '*.xml' | LC_ALL=C sort) 2>&1) && return 0
-    printf '%s\n' "$out"
-    echo "Fix with: .venv/bin/python scripts/format-xml.py <files>"
-    return 1
-}
-
-# ====================================================================
 # Tree-wide verdicts on shipped data and ordered teardown
-# ====================================================================
 
 # config/helixscreen.env ships to every device and is the file users edit. An
 # uncommented VAR=value line reads as authoritative, so a variable nothing reads
@@ -1615,7 +1668,7 @@ lint_teardown_call_order() {
         fi
     done <<'EOF'
 src/application/printer_session.cpp PrinterSession::teardown_printer_scope tests/shell/fixtures/teardown_printer_scope_order.txt
-src/application/application.cpp Application::shutdown tests/shell/fixtures/shutdown_exit_tail_order.txt
+src/application/application_shutdown.cpp Application::shutdown tests/shell/fixtures/shutdown_exit_tail_order.txt
 EOF
     return $rc
 }
@@ -1684,9 +1737,7 @@ lint_stripped_assets_unreferenced() {
     return $rc
 }
 
-# ====================================================================
 # tests/ lints over the shell suite and forked children
-# ====================================================================
 
 # A Catch2 assertion between fork() and the child's branch runs in BOTH
 # processes, and one inside the child block runs in the child. The XML reporter
@@ -1724,6 +1775,45 @@ lint_fork_assertions() {
     none_found "$(fork_assertion_offenders $files)"
 }
 
+# A return inside a Catch2 SECTION ends the run before Catch reaches the later
+# sibling SECTIONs, so they are never discovered and never run.
+# scripts/check_source_rules.py --rule section-returns; opt-out
+# // SECTION_RETURN_OK: <reason>.
+lint_section_returns() {
+    local offenders rc=0
+    # shellcheck disable=SC2046  # paths have no spaces
+    offenders=$(python3 "$CODE_LINT_DIR/check_source_rules.py" --rule section-returns \
+        $(tracked tests | grep -E '\.(cpp|h)$')) || rc=$?
+    [ "$rc" -eq 0 ] && return 0
+    echo "return inside a SECTION hides its later sibling SECTIONs (they never run):"
+    printf '%s\n' "$offenders"
+    echo "Move the rest of the case into a sibling SECTION instead of returning."
+    return 1
+}
+
+# The mock's threads call a test client's overrides until MoonrakerClientMock's
+# destructor joins them, which runs after the subclass's part of the object is
+# gone (prestonbrown/helixscreen#2299). A test client derives from
+# helix::testing::MockClientSubclass instead, which only ShutdownFirst<> can
+# construct (tests/test_helpers/mock_client_subclass.h). Prints file:line:text of
+# each class deriving from MoonrakerClientMock directly, the helper aside.
+mock_client_direct_subclasses() {
+    grep -rnE --include='*.cpp' --include='*.h' \
+        '(class|struct)[[:space:]][^;{(]*[:,][[:space:]]*((public|protected|private|virtual)[[:space:]]+)*(::)?MoonrakerClientMock([^_[:alnum:]:]|$)' \
+        "$@" 2>/dev/null |
+        grep -v '^\(\./\)\?tests/test_helpers/mock_client_subclass\.h:' || true
+}
+
+lint_mock_client_subclasses() {
+    local offenders
+    offenders=$(mock_client_direct_subclasses tests)
+    [ -z "$offenders" ] && return 0
+    echo "Test clients deriving from MoonrakerClientMock directly (destroyed while the mock's threads call them):"
+    printf '%s\n' "$offenders"
+    echo "Derive from helix::testing::MockClientSubclass and construct it as ShutdownFirst<YourClient>."
+    return 1
+}
+
 # A bats test that runs make in the tree under test races the developer's own
 # build there and can delete the binary it is using; scratch_tree (helpers.bash)
 # gives it a build/ of its own. Prints file:line:text for each make run in a
@@ -1749,9 +1839,7 @@ lint_bats_real_tree_make() {
     none_found "$(real_tree_make_offenders tests/shell/*.bats tests/shell/helpers.bash)"
 }
 
-# ====================================================================
 # Driver
-# ====================================================================
 
 # Runs the named lints, printing each failure under its name. Exit 1 if any failed.
 # Every lint is a scan of its own, so they run at once and report in order:

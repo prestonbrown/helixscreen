@@ -4,6 +4,7 @@ import android.annotation.TargetApi;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.graphics.Color;
@@ -25,7 +26,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
-import java.util.Scanner;
+import java.nio.charset.StandardCharsets;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
@@ -86,6 +87,23 @@ public class HelixActivity extends SDLActivity {
      */
     private static volatile boolean sNavBarAlwaysVisible = false;
 
+    /** Screen orientation choices, as DisplaySettingsManager stores them. */
+    static final int ORIENTATION_AUTO = 0;
+    static final int ORIENTATION_LANDSCAPE = 1;
+    static final int ORIENTATION_PORTRAIT = 2;
+
+    /** SharedPreferences file and key that keep the orientation choice across launches. */
+    private static final String DISPLAY_PREFS = "helix_display";
+    private static final String PREF_ORIENTATION = "screen_orientation";
+
+    /**
+     * The user's screen orientation choice, pushed from the C++
+     * DisplaySettingsManager through {@link #setOrientationPolicy(int)} and kept in
+     * SharedPreferences: the window is created, and a recreated activity starts,
+     * before native code has read its settings.
+     */
+    private static volatile int sOrientationPolicy = ORIENTATION_AUTO;
+
     /**
      * True when the active app theme is light (= system bar icons should be
      * dark for legibility). Updated from {@link #setWindowBackgroundColor}
@@ -108,6 +126,19 @@ public class HelixActivity extends SDLActivity {
      * True at startup to match what SDL already did.
      */
     private static volatile boolean sKeepScreenOn = true;
+
+    /**
+     * True while a kiosk sleep wants the backlight at its minimum. Static and
+     * re-applied from {@link #onResume} for the same reason as {@link #sKeepScreenOn}.
+     */
+    private static volatile boolean sWindowDim = false;
+
+    /**
+     * Minimum window brightness override that keeps the panel on. 0.0f
+     * (BRIGHTNESS_OVERRIDE_OFF) can switch the backlight off entirely on some
+     * devices, which risks losing touch; a small positive value never does.
+     */
+    private static final float DIM_BRIGHTNESS = 0.01f;
 
     /**
      * Incremented on every {@link #onResume}. Native code samples this when it
@@ -385,6 +416,17 @@ public class HelixActivity extends SDLActivity {
         });
     }
 
+    /**
+     * Back at the home panel, which native code hands over through SDL_AndroidBackButton()
+     * on Android TV. The system default finishes the activity below Android 12, closing the
+     * app and its printer connection; a TV app goes to the background instead, as the
+     * launcher's Home does, and resumes where it was.
+     */
+    @Override
+    public void superOnBackPressed() {
+        moveTaskToBack(true);
+    }
+
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
@@ -395,9 +437,24 @@ public class HelixActivity extends SDLActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        // The saved choice applies from the first frame, before native code starts.
+        sOrientationPolicy = savedOrientationPolicy(this);
+        setRequestedOrientation(requestedOrientationFor(sOrientationPolicy));
         super.onCreate(savedInstanceState);
+        // A dim left by a native exit that skipped its wake must not return on this launch.
+        sWindowDim = false;
         mWifiBinder = new WifiBinder(this);
         mWifiBinder.start();
+        // Asked before the first LAN connect; only the first launch of an activity instance.
+        LocalNetworkPermission.requestIfNeeded(this, savedInstanceState != null);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (LocalNetworkPermission.isOwnResult(requestCode)) {
+            LocalNetworkPermission.publish(this);
+        }
     }
 
     @Override
@@ -418,6 +475,10 @@ public class HelixActivity extends SDLActivity {
         // Android may have recreated the window with default flags, so re-apply
         // the desired keep-screen-on state. We are already on the UI thread here.
         applyKeepScreenOn();
+        applyWindowDim();
+        setRequestedOrientation(requestedOrientationFor(sOrientationPolicy));
+        // Local network access may have been granted in system settings meanwhile.
+        LocalNetworkPermission.publish(this);
         // SDL's COMMAND_CHANGE_WINDOW_STYLE handler applies immersive-sticky
         // flags asynchronously on the main thread during startup.  Post our
         // reapply to run after those messages drain so we win the race.
@@ -473,6 +534,63 @@ public class HelixActivity extends SDLActivity {
     // =========================================================================
     // JNI theme bridge — called from native theme_manager
     // =========================================================================
+
+    /**
+     * The requested orientation for a screen orientation choice. Auto follows the
+     * sensor and respects the system rotation lock; a lock turns between the two
+     * sides of its orientation only.
+     */
+    static int requestedOrientationFor(int policy) {
+        switch (policy) {
+            case ORIENTATION_LANDSCAPE:
+                return ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE;
+            case ORIENTATION_PORTRAIT:
+                return ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT;
+            default:
+                return ActivityInfo.SCREEN_ORIENTATION_FULL_USER;
+        }
+    }
+
+    /**
+     * SDL requests an orientation from the shape of the window it creates, which
+     * would lock a landscape window to landscape. The user's choice decides instead.
+     */
+    @Override
+    public void setOrientationBis(int w, int h, boolean resizable, String hint) {
+        sOrientationPolicy = savedOrientationPolicy(this);
+        applyOrientationPolicy();
+    }
+
+    private static int savedOrientationPolicy(Context ctx) {
+        return ctx.getSharedPreferences(DISPLAY_PREFS, Context.MODE_PRIVATE)
+                .getInt(PREF_ORIENTATION, ORIENTATION_AUTO);
+    }
+
+    private void applyOrientationPolicy() {
+        final int requested = requestedOrientationFor(sOrientationPolicy);
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                setRequestedOrientation(requested);
+            }
+        });
+    }
+
+    /**
+     * Set the screen orientation choice (0 Auto, 1 Landscape, 2 Portrait). Called
+     * from native code via JNI once at startup with the saved value and whenever
+     * the user changes it. A rotation reaches native code as a surface resize.
+     */
+    public static void setOrientationPolicy(final int policy) {
+        sOrientationPolicy = policy;
+        final Context ctx = SDLActivity.getContext();
+        if (!(ctx instanceof HelixActivity)) return;
+        ctx.getSharedPreferences(DISPLAY_PREFS, Context.MODE_PRIVATE)
+                .edit()
+                .putInt(PREF_ORIENTATION, policy)
+                .apply();
+        ((HelixActivity) ctx).applyOrientationPolicy();
+    }
 
     /**
      * Toggle the "keep navigation bar onscreen" preference (issue #908).
@@ -532,6 +650,53 @@ public class HelixActivity extends SDLActivity {
                 helix.applyKeepScreenOn();
             }
         });
+    }
+
+    /**
+     * True when kiosk mode is on: the KioskHome alias is enabled. Cheap enough to
+     * read at every sleep entry.
+     */
+    public static boolean isKioskMode() {
+        final android.content.Context ctx = SDLActivity.getContext();
+        if (ctx == null) return false;
+        try {
+            return ctx.getPackageManager().getComponentEnabledSetting(
+                    new android.content.ComponentName(ctx, "org.helixscreen.app.KioskHome"))
+                    == PackageManager.COMPONENT_ENABLED_STATE_ENABLED;
+        } catch (RuntimeException e) {
+            Log.w("HelixScreen", "isKioskMode failed", e);
+            return false;
+        }
+    }
+
+    /**
+     * Drop the window brightness override to its minimum (true) or restore the
+     * system brightness (false). Used by kiosk sleep, where the panel stays on so
+     * touch keeps working.
+     */
+    public static void setWindowDim(final boolean dim) {
+        sWindowDim = dim;
+
+        final android.content.Context ctx = SDLActivity.getContext();
+        if (!(ctx instanceof HelixActivity)) return;
+        final HelixActivity helix = (HelixActivity) ctx;
+        helix.runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                helix.applyWindowDim();
+            }
+        });
+    }
+
+    /** Push {@link #sWindowDim} onto the window. UI thread only. */
+    private void applyWindowDim() {
+        Window window = getWindow();
+        if (window == null) return;
+        WindowManager.LayoutParams lp = window.getAttributes();
+        lp.screenBrightness = sWindowDim
+                ? DIM_BRIGHTNESS
+                : WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
+        window.setAttributes(lp);
     }
 
     /**
@@ -729,11 +894,16 @@ public class HelixActivity extends SDLActivity {
      * indistinguishable from having no network at all. Every body-read failure
      * is absorbed here and reported as an empty body, leaving the status intact.
      *
-     * @param conn    Connection whose response has already been read
-     * @param status  Status code from conn.getResponseCode()
-     * @return        Response body, or "" when there is none to read
+     * @param conn      Connection whose response has already been read
+     * @param status    Status code from conn.getResponseCode()
+     * @param maxBytes  Largest body read
+     * @return          Response body, "" when there is none to read, or null when
+     *                  its Content-Length or its bytes pass maxBytes
      */
-    private static String readResponseBody(HttpURLConnection conn, int status) {
+    private static String readResponseBody(HttpURLConnection conn, int status, int maxBytes) {
+        if (conn.getContentLengthLong() > maxBytes) {
+            return null;
+        }
         InputStream in = null;
         try {
             in = (status >= 200 && status < 400) ? conn.getInputStream() : conn.getErrorStream();
@@ -743,9 +913,17 @@ public class HelixActivity extends SDLActivity {
         if (in == null) {
             return "";
         }
-        try (Scanner s = new Scanner(in, "UTF-8")) {
-            s.useDelimiter("\\A");
-            return s.hasNext() ? s.next() : "";
+        try (InputStream body = in) {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] chunk = new byte[16384];
+            int n;
+            while ((n = body.read(chunk)) != -1) {
+                if (n > maxBytes - out.size()) {
+                    return null;
+                }
+                out.write(chunk, 0, n);
+            }
+            return new String(out.toByteArray(), StandardCharsets.UTF_8);
         } catch (Exception e) {
             Log.w("HelixHTTPS", "response body read failed: " + e.getMessage());
             return "";
@@ -760,10 +938,13 @@ public class HelixActivity extends SDLActivity {
      * @param userAgent   User-Agent header value
      * @param accept      Accept header value (may be empty)
      * @param timeoutSec  Connection + read timeout in seconds
+     * @param maxBytes    Largest body read; a larger one, declared or received, fails
      * @return            "STATUS_CODE\nRESPONSE_BODY" on success,
-     *                    "0\nERROR_MESSAGE" on failure
+     *                    "0\nERROR_MESSAGE" on failure,
+     *                    "-1\nERROR_MESSAGE" for a body over maxBytes
      */
-    public static String httpsGet(String url, String userAgent, String accept, int timeoutSec) {
+    public static String httpsGet(String url, String userAgent, String accept, int timeoutSec,
+                                  int maxBytes) {
         HttpURLConnection conn = null;
         try {
             conn = (HttpURLConnection) new URL(url).openConnection();
@@ -776,7 +957,12 @@ public class HelixActivity extends SDLActivity {
             }
 
             int status = conn.getResponseCode();
-            return status + "\n" + readResponseBody(conn, status);
+            String body = readResponseBody(conn, status, maxBytes);
+            if (body == null) {
+                Log.w("HelixHTTPS", "GET body over " + maxBytes + " bytes");
+                return "-1\nresponse body over " + maxBytes + " bytes";
+            }
+            return status + "\n" + body;
         } catch (Exception e) {
             Log.w("HelixHTTPS", "GET failed: " + errorText(e));
             return "0\n" + errorText(e);
@@ -878,7 +1064,8 @@ public class HelixActivity extends SDLActivity {
                 os.write(body);
             }
             int status = conn.getResponseCode();
-            return status + "\n" + readResponseBody(conn, status);
+            String reply = readResponseBody(conn, status, Integer.MAX_VALUE);
+            return status + "\n" + (reply == null ? "" : reply);
         } catch (Exception e) {
             Log.w("HelixHTTPS", "POST binary failed: " + errorText(e));
             return "0\n" + errorText(e);

@@ -30,6 +30,7 @@
 #include "lvgl_test_fixture.h"
 #include "misc/lv_timer_private.h" // period/last_run/timer_cb: fires the wake's own timers
 #include "test_helpers/display_manager_test_access.h"
+#include "test_helpers/process_async_timers.h"
 #include "wake_touch_latch.h"
 
 #if HELIX_ENABLE_SCREENSAVER
@@ -293,8 +294,7 @@ class WakeChain {
                 return;
             }
             fired.push_back(due);
-            due->last_run = lv_tick_get();
-            due->timer_cb(due);
+            helix::test::fire_timer_once(due);
         }
     }
 
@@ -313,9 +313,7 @@ std::vector<Idle> idle_modes() {
 
 } // namespace
 
-// ============================================================================
 // The latch on its own
-// ============================================================================
 
 namespace {
 using S = helix::WakeTouchLatch::Sample;
@@ -416,9 +414,7 @@ TEST_CASE("the wake latch changes nothing while the display is awake", "[display
     CHECK_FALSE(latch.swallowing());
 }
 
-// ============================================================================
 // The live input chain
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture,
                  "a held wake touch wakes the display on the press and clicks nothing",
@@ -537,4 +533,30 @@ TEST_CASE_METHOD(LVGLTestFixture, "contact chatter on the wake touch clicks noth
     // A deliberate tap after the window clicks once.
     chain.tap(kOnButton, 50);
     CHECK(g_counts.clicked == 1);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "a wake touch hides the key focus ring",
+                 "[application][display][input][wake][wake_swallow][key_nav]") {
+    // The wrapped chain hides the wake touch from LVGL; it is still the user's last input,
+    // so focus-visible ends as it does for any touch.
+    const DisplayBackendType backend = GENERATE(DisplayBackendType::FBDEV, DisplayBackendType::SDL);
+    const Idle idle = GENERATE(from_range(idle_modes()));
+    CAPTURE(backend == DisplayBackendType::SDL ? "sdl" : "fbdev", idle_name(idle));
+
+    WakeChain chain(backend);
+    chain.build_targets(test_screen());
+    lv_group_t* previous = lv_group_get_default();
+    lv_group_t* group = lv_group_create();
+    lv_group_set_default(group);
+    lv_group_add_obj(group, chain.button);
+    lv_group_focus_obj(chain.button);
+    lv_obj_add_state(chain.button, LV_STATE_FOCUS_KEY); // as a key press leaves it
+    chain.go_idle(idle);
+
+    chain.tap({700, 420}, 50); // clear of every target
+
+    CHECK_FALSE(chain.asleep_or_dimmed());
+    CHECK_FALSE(lv_obj_has_state(chain.button, LV_STATE_FOCUS_KEY));
+    lv_group_set_default(previous);
+    lv_group_delete(group);
 }

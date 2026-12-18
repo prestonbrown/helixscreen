@@ -63,8 +63,15 @@ class MoonrakerFileTransferAPI : public helix::ITransfersAPI {
      *
      * @param client MoonrakerClient instance (must remain valid during API lifetime)
      * @param http_base_url Reference to HTTP base URL string (owned by MoonrakerAPI)
+     * @param download_idle_timeout_ms How long download_file_to_path() waits
+     *        without a byte before it fails
      */
-    MoonrakerFileTransferAPI(helix::IMoonrakerClient& client, const std::string& http_base_url);
+    MoonrakerFileTransferAPI(helix::IMoonrakerClient& client, const std::string& http_base_url,
+                             int download_idle_timeout_ms = kDownloadIdleTimeoutMs);
+
+    /// A file stream that receives nothing for this long fails, so a stalled
+    /// server cannot hold the slow lane for the whole request timeout.
+    static constexpr int kDownloadIdleTimeoutMs = 60 * 1000;
 
     /**
      * @brief Destructor — joins all pending HTTP threads
@@ -74,9 +81,7 @@ class MoonrakerFileTransferAPI : public helix::ITransfersAPI {
      */
     virtual ~MoonrakerFileTransferAPI();
 
-    // ========================================================================
     // Download Operations
-    // ========================================================================
 
     /**
      * @brief Download a file's content from the printer via HTTP
@@ -145,17 +150,21 @@ class MoonrakerFileTransferAPI : public helix::ITransfersAPI {
      * @param on_success Callback with dest_path on success
      * @param on_error Error callback
      * @param on_progress Optional callback for progress updates (called from HTTP thread)
+     * @param cancelled Optional flag; once set, the transfer stops and its partial file
+     *                  is deleted
      */
     void download_file_to_path(const std::string& root, const std::string& path,
                                const std::string& dest_path, StringCallback on_success,
-                               ErrorCallback on_error,
-                               ProgressCallback on_progress = nullptr) override;
+                               ErrorCallback on_error, ProgressCallback on_progress = nullptr,
+                               CancelFlag cancelled = nullptr) override;
 
-    /// Defined per transport: the desktop HTTP client writes local copies and
-    /// reads suffix ranges; the ESP32 lane does neither.
+    /// Defined per transport: the desktop HTTP client writes local copies,
+    /// reads suffix ranges and opens range readers; the ESP32 lane does none of these.
     bool supports_local_copies() const override;
     bool supports_tail_reads() const override;
     bool supports_range_reads() const override;
+    std::unique_ptr<helix::IFileRangeReader> open_range_reader(const std::string& root,
+                                                               const std::string& path) override;
 
     /**
      * @brief Download a thumbnail image and cache it locally
@@ -173,9 +182,7 @@ class MoonrakerFileTransferAPI : public helix::ITransfersAPI {
     void download_thumbnail(const std::string& thumbnail_path, const std::string& cache_path,
                             StringCallback on_success, ErrorCallback on_error) override;
 
-    // ========================================================================
     // Upload Operations
-    // ========================================================================
 
     /**
      * @brief Upload file content to the printer via HTTP multipart form
@@ -242,4 +249,5 @@ class MoonrakerFileTransferAPI : public helix::ITransfersAPI {
   protected:
     helix::IMoonrakerClient& client_;
     const std::string& http_base_url_;
+    int download_idle_timeout_ms_;
 };

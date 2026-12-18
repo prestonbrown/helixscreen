@@ -24,25 +24,36 @@
 #include "app_constants.h"
 #include "app_globals.h"
 #include "config.h"
+#include "core/http_executor.h"
 #include "core/observer_factory.h"
 #include "env_knobs.h"
 #include "filament_sensor_manager.h"
+#include "hardware_inventory.h"
 #include "home_layout_sync.h"
 #include "host_identity.h"
 #include "i_moonraker_client.h"
 #include "json_utils.h"
 #include "lan_sweep.h"
+#include "main_loop_wake.h"
 #include "mock_persona.h"
 #include "moonraker_api.h"
 #include "moonraker_client.h"
+#include "moonraker_down_monitor.h"
 #include "moonraker_event_routing.h"
+#include "moonraker_service.h"
 #include "power_device_state.h"
 #include "printer_discovery_list.h"
+#include "printer_motion_state.h"
+#include "printer_network_state.h"
+#include "printer_print_state.h"
+#include "printer_profile_state.h"
 #include "printer_retarget.h"
+#include "printer_temperature_state.h"
 #include "sensor_state.h"
 #include "unit_conversions.h"
 #ifdef HELIX_ENABLE_MOCKS
 #include "ams_backend_mock.h"
+#include "mock_printer_discovery.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
 #endif
@@ -58,12 +69,15 @@
 #include "sound_manager.h"
 #include "spoolman_manager.h"
 #include "status_dispatch.h"
+#include "system/moonraker_local_probe.h"
 #include "wizard_config_paths.h"
 
 #include <spdlog/spdlog.h>
 
 #include <cassert>
+#include <chrono>
 #include <cstdlib>
+#include <thread>
 #include <vector>
 
 using namespace helix;
@@ -134,10 +148,18 @@ bool MoonrakerManager::init(const RuntimeConfig& runtime_config, Config* config)
     if (!runtime_config.should_mock_mdns()) {
         helix::set_printer_discovery_source(helix::make_moonraker_discovery);
     }
+#ifdef HELIX_ENABLE_MOCKS
+    else if (helix::env_flag("HELIX_MOCK_DISCOVERED_PRINTERS")) {
+        helix::set_printer_discovery_source(
+            [] { return std::make_unique<helix::MockPrinterDiscovery>(); });
+    }
+#endif
 
     register_callbacks();
 
     create_api(runtime_config);
+
+    create_down_monitor(runtime_config);
 
     m_initialized = true;
     spdlog::info("[MoonrakerManager] Initialized (not connected yet)");
@@ -162,6 +184,9 @@ void MoonrakerManager::shutdown() {
     }
 
     spdlog::debug("[MoonrakerManager] Shutting down...");
+
+    // Its probe reads the client's state; it goes before the client does.
+    m_down_monitor.reset();
 
     // Stop print start collector first (before client is destroyed)
     release_print_start_collector();
@@ -226,6 +251,12 @@ int MoonrakerManager::connect(const std::string& websocket_url, const std::strin
 
     spdlog::info("[MoonrakerManager] Connecting to {} ...", websocket_url);
 
+    // Discovery runs on the WebSocket thread and reads no Config, so the active
+    // printer's Not a tool marks are handed over here, on the main thread.
+    if (Config* config = Config::get_instance()) {
+        helix::inventory::push_non_tool_extruders(*m_client, *config);
+    }
+
     if (m_api) {
         std::string effective_http_base = http_base_url;
 #ifdef HELIX_ENABLE_MOCKS
@@ -241,42 +272,72 @@ int MoonrakerManager::connect(const std::string& websocket_url, const std::strin
         m_api->set_http_base_url(effective_http_base);
     }
 
-    // Connect client - on_connected triggers printer discovery which subscribes to status updates
-    // CRITICAL: Without discover_printer(), we never call printer.objects.subscribe,
-    // so we never receive notify_status_update messages (print_stats, temperatures, etc.)
+    auto [on_connected, on_disconnected] = connection_callbacks();
+    return m_client->connect(websocket_url.c_str(), std::move(on_connected),
+                             std::move(on_disconnected));
+}
+
+void MoonrakerManager::reclaim_connection() {
+    if (!m_initialized || !m_client) {
+        return;
+    }
+    auto [on_connected, on_disconnected] = connection_callbacks();
+    m_client->set_connection_callbacks(std::move(on_connected), std::move(on_disconnected));
+    m_client->set_connection_timeout(m_connection_timeout_ms);
+    m_client->set_auto_reconnect(true);
+    // Auto-reconnect arms on the next close; a test connection that already
+    // closed would otherwise never be dialed again.
+    const ConnectionState state = m_client->get_connection_state();
+    if (state == ConnectionState::DISCONNECTED || state == ConnectionState::FAILED) {
+        spdlog::info("[MoonrakerManager] Reclaimed connection is down; reconnecting");
+        m_client->force_reconnect();
+    }
+}
+
+std::pair<helix::SharedCallback<void()>, helix::SharedCallback<void()>>
+MoonrakerManager::connection_callbacks() {
+    // on_connected triggers printer discovery, which subscribes to status updates.
+    // Without discover_printer() there is no printer.objects.subscribe, so no
+    // notify_status_update arrives (print_stats, temperatures, ...).
     IMoonrakerClient* client = m_client.get();
     MoonrakerAPI* api = m_api.get();
     // Raw pointers remain valid because shutdown() destroys client first,
     // waiting for in-flight callbacks before destroying api.
     // The alive flag provides early-out for callbacks queued during shutdown (#435, #628).
     auto alive = m_alive;
-    return m_client->connect(
-        websocket_url.c_str(),
-        [client, api, alive]() {
+    auto tok = lifetime_.token();
+    helix::SharedCallback<void()> on_connected = [client, api, alive]() {
+        if (!alive->load())
+            return;
+        // Connection established - start printer discovery
+        // This queries printer capabilities and subscribes to status updates
+        spdlog::info("[MoonrakerManager] Connected, starting printer discovery...");
+        client->discover_printer([api, alive]() {
             if (!alive->load())
                 return;
-            // Connection established - start printer discovery
-            // This queries printer capabilities and subscribes to status updates
-            spdlog::info("[MoonrakerManager] Connected, starting printer discovery...");
-            client->discover_printer([api, alive]() {
-                if (!alive->load())
-                    return;
-                spdlog::info("[MoonrakerManager] Printer discovery complete");
+            spdlog::info("[MoonrakerManager] Printer discovery complete");
 
-                // Clean up any stale .helix_temp files from previous sessions
-                // (These are temp files created when modifying G-code for prints)
-                helix::cleanup_stale_helix_temp_files(api);
+            // Clean up any stale .helix_temp files from previous sessions
+            // (These are temp files created when modifying G-code for prints)
+            helix::cleanup_stale_helix_temp_files(api);
 
-                // Safety limits + build volume now fetched in
-                // PrinterSession::setup_discovery_callbacks() on_discovery_complete,
-                // so all discovery paths (startup + post-wizard) share one call.
-            });
-        },
-        [alive]() {
-            if (!alive->load())
-                return;
-            // Disconnected - state changes are handled via notification queue
+            // Safety limits + build volume now fetched in
+            // PrinterSession::setup_discovery_callbacks() on_discovery_complete,
+            // so all discovery paths (startup + post-wizard) share one call.
         });
+    };
+    helix::SharedCallback<void()> on_disconnected = [client, alive, tok]() {
+        if (!alive->load())
+            return;
+        // Disconnected - state changes are handled via notification queue.
+        // A refused connect to this machine's Moonraker over loopback may mean it
+        // listens only on the LAN address; the main thread checks and falls back.
+        if (client->last_connect_failure() == helix::ConnectFailureKind::Refused) {
+            tok.defer("MoonrakerManager::loopback_refused",
+                      [] { helix::leave_loopback_if_refused(helix::LoopbackRefusal::Connect); });
+        }
+    };
+    return {std::move(on_connected), std::move(on_disconnected)};
 }
 
 void MoonrakerManager::process_notifications() {
@@ -334,23 +395,11 @@ void MoonrakerManager::process_notifications() {
                 helix::HomeLayoutSync::instance().on_disconnected();
             }
 
-            // Auto-close Connection Failed modal when connection is restored
-            // (The disconnect modal is handled by the unified recovery dialog in
-            // EmergencyStopOverlay)
+            // The connection-failed prompt, in any of its forms, closes when the
+            // connection is restored. (The disconnect modal is the unified recovery
+            // dialog in EmergencyStopOverlay.)
             if (new_state == static_cast<int>(ConnectionState::CONNECTED)) {
-                lv_obj_t* modal = helix::ui::modal_get_top();
-                if (modal) {
-                    lv_obj_t* title_label =
-                        lv_obj_find_by_name(modal, helix::ui::kModalTitleWidgetName);
-                    if (title_label) {
-                        const char* title = lv_label_get_text(title_label);
-                        if (title && strcmp(title, "Connection Failed") == 0) {
-                            spdlog::info("[MoonrakerManager] Auto-closing '{}' modal on reconnect",
-                                         title);
-                            helix::ui::modal_hide(modal);
-                        }
-                    }
-                }
+                helix::ui::close_connection_failed_prompt();
             }
         } else {
             if (auto frame = helix::parse_status_notification(notification)) {
@@ -402,7 +451,82 @@ void MoonrakerManager::discard_held_status() {
 void MoonrakerManager::process_timeouts() {
     if (m_client) {
         m_client->process_timeouts();
+        if (m_down_monitor) {
+            m_down_monitor->step(m_client->get_connection_state(), lv_tick_get());
+        }
     }
+}
+
+void MoonrakerManager::create_down_monitor(const RuntimeConfig& runtime_config) {
+#if defined(ESP_PLATFORM)
+    // The firmware is a display of a printer elsewhere, with no process table to read.
+    (void)runtime_config;
+#else
+    using helix::moonraker_liveness::Evidence;
+    helix::MoonrakerDownMonitor::ProbeFactory make_probe;
+#ifdef HELIX_ENABLE_MOCKS
+    const std::string mock_down = runtime_config.mock_moonraker_down();
+#else
+    const std::string mock_down;
+#endif
+    if (!mock_down.empty()) {
+#ifdef HELIX_ENABLE_MOCKS
+        make_probe = [] {
+            return [] {
+                Evidence e;
+                e.same_host = true;
+                e.last_failure = helix::ConnectFailureKind::Refused;
+                e.moonraker_processes = 0;
+                e.host_uptime_ms = 3600 * 1000;
+                e.since_restart_request_ms = helix::moonraker_liveness::ms_since_restart_request();
+                return e;
+            };
+        };
+        // Nothing is ever run: the check answers from the mode, and a restart takes a
+        // moment and succeeds. The mock stays down afterwards.
+        helix::moonraker_service::set_runner(
+            [unsupported = mock_down == "unsupported"](const std::vector<std::string>& argv, int) {
+                helix::CommandResult r;
+                r.started = true;
+                if (argv.size() > 1 && argv[1] == "restart") {
+                    std::this_thread::sleep_for(std::chrono::seconds(1));
+                }
+                r.exit_code = unsupported ? helix::moonraker_service::kExitUnsupported : 0;
+                r.output = "HELIX_MOCK_MOONRAKER_DOWN: nothing run";
+                return r;
+            });
+#endif
+    } else if (runtime_config.should_mock_moonraker()) {
+        return; // the mock printer's Moonraker never dies
+    } else {
+        helix::IMoonrakerClient* client = m_client.get();
+        make_probe = [client]() -> helix::MoonrakerDownMonitor::Probe {
+            Config* cfg = Config::get_instance();
+            const std::string host =
+                cfg ? cfg->get<std::string>(cfg->df() + "moonraker_host", "") : std::string();
+            const int port =
+                cfg ? cfg->get<int>(cfg->df() + "moonraker_port", helix::kDefaultMoonrakerPort)
+                    : helix::kDefaultMoonrakerPort;
+            const auto failure =
+                client ? client->last_connect_failure() : helix::ConnectFailureKind::Unknown;
+            return [host, port, failure] {
+                return helix::diag::moonraker_liveness_evidence(host, port, failure);
+            };
+        };
+    }
+    m_down_monitor = std::make_unique<helix::MoonrakerDownMonitor>(
+        std::move(make_probe),
+        [](std::function<void()> job) { helix::http::HttpExecutor::slow().submit(std::move(job)); },
+        [](bool show) {
+            // The wizard owns the screen and collects the address itself
+            // (decide_moonraker_event suppresses the client's prompt there too).
+            if (show && !is_wizard_active()) {
+                helix::ui::present_moonraker_down_prompt();
+            } else if (!show) {
+                helix::ui::close_connection_failed_prompt();
+            }
+        });
+#endif
 }
 
 size_t MoonrakerManager::pending_notification_count() const {
@@ -442,6 +566,8 @@ void MoonrakerManager::create_client(const RuntimeConfig& runtime_config) {
         auto mock = std::make_unique<MoonrakerClientMock>(persona.type, speedup);
         // Whole-Hz shaper sweep lines, so the live sweep preview has a sweep to follow.
         mock->set_shaper_sweep_realtime(true);
+        // update_manager entries for Settings > Firmware Update to list and upgrade.
+        mock->seed_update_manager_demo();
 
         // HELIX_MOCK_AUTO_PRINT=1 — boot straight into an active mock print so
         // print-gated features (e.g. adaptive bed mesh) are exercisable under
@@ -541,13 +667,56 @@ void MoonrakerManager::create_client(const RuntimeConfig& runtime_config) {
 #endif
 }
 
+std::unique_ptr<helix::IMoonrakerClient> MoonrakerManager::create_watch_client(std::string api_key,
+                                                                               int mock_seed) {
+#if defined(ESP_PLATFORM)
+    (void)api_key;
+    (void)mock_seed;
+    return nullptr;
+#else
+#ifdef HELIX_ENABLE_MOCKS
+    // HELIX_MOCK_DASHBOARD_REAL=1 keeps the mock printer and watches the configured
+    // printers for real: their watch connections only read.
+    if (get_runtime_config()->should_mock_moonraker() &&
+        !helix::env_flag("HELIX_MOCK_DASHBOARD_REAL")) {
+        constexpr int kScenarios = 4;
+        const int scenario = ((mock_seed % kScenarios) + kScenarios) % kScenarios;
+        if (scenario == 3) {
+            return nullptr;
+        }
+        auto mock = std::make_unique<MoonrakerClientMock>(helix::mock::kPersonas[0].type,
+                                                          helix::sim::SimSpeed::global().factor());
+        if (scenario == 0 || scenario == 1) {
+            mock->start_print_internal(RuntimeConfig::get_default_test_file_path());
+        }
+        if (scenario == 1) {
+            mock->gcode_script("PAUSE");
+        }
+        return mock;
+    }
+#endif
+    auto client = std::make_unique<MoonrakerClient>();
+    client->set_watch_only(std::move(api_key));
+    // Unhurried: a printer that is off is retried every half minute at most.
+    constexpr uint32_t kConnectTimeoutMs = 5000;
+    constexpr uint32_t kRequestTimeoutMs = 10000;
+    constexpr uint32_t kKeepaliveMs = 10000;
+    constexpr uint32_t kReconnectMinMs = 1000;
+    constexpr uint32_t kReconnectMaxMs = 30000;
+    client->configure_timeouts(kConnectTimeoutMs, kRequestTimeoutMs, kKeepaliveMs, kReconnectMinMs,
+                               kReconnectMaxMs);
+    return client;
+#endif
+}
+
 void MoonrakerManager::configure_timeouts(Config* config) {
     if (!m_client || !config) {
         return;
     }
 
-    uint32_t connection_timeout = static_cast<uint32_t>(
-        config->get<int>(config->df() + "moonraker_connection_timeout_ms", 10000));
+    uint32_t connection_timeout = static_cast<uint32_t>(config->get<int>(
+        config->df() + "moonraker_connection_timeout_ms", kDefaultConnectionTimeoutMs));
+    m_connection_timeout_ms = connection_timeout;
     uint32_t request_timeout =
         static_cast<uint32_t>(config->get<int>(config->df() + "moonraker_request_timeout_ms",
                                                MoonrakerRequestTracker::kDefaultRequestTimeoutMs));
@@ -622,6 +791,10 @@ void MoonrakerManager::present_event(const MoonrakerEvent& evt) {
 
     case helix::MoonrakerEventRoute::LoginRefusedPrompt:
     case helix::MoonrakerEventRoute::LoginRefusedToast: {
+        // Refused over loopback: the saved address may be the one Moonraker trusts.
+        if (helix::leave_loopback_if_refused(helix::LoopbackRefusal::Login)) {
+            return;
+        }
         const char* title = lv_tr(decision.title_tag);
         const char* message = lv_tr(
             helix::login_refused_message(!helix::active_printer_credential().api_key.empty()));
@@ -681,6 +854,7 @@ void MoonrakerManager::register_callbacks() {
             state_change["old_state"] = static_cast<int>(old_state);
             state_change["new_state"] = static_cast<int>(new_state);
             m_notification_queue.push({std::move(state_change), 0});
+            helix::main_loop_wake::notify();
         });
 
     // Register notification callback to queue updates for main thread
@@ -693,6 +867,8 @@ void MoonrakerManager::register_callbacks() {
         // freshness on close, so a frame always carries the session it arrived in.
         m_notification_queue.push(
             {notification, get_printer_state().network_state().klippy_epoch()});
+        // A sleeping loop waits up to 200 ms; status that has to wake the screen must not.
+        helix::main_loop_wake::notify();
     });
 }
 
@@ -721,13 +897,11 @@ void MoonrakerManager::create_api(const RuntimeConfig& runtime_config) {
 
     set_moonraker_api(m_api.get());
 
-    // Set API for AmsState Spoolman integration
     AmsState::instance().set_moonraker_api(m_api.get());
 
     // Set API for FilamentSensorManager bypass runout arming
     FilamentSensorManager::instance().set_moonraker_api(m_api.get());
 
-    // Set API for SpoolmanManager weight polling
     SpoolmanManager::instance().set_api(m_api.get());
 
     // Publish / fetch the home layout through Moonraker's database
@@ -1002,7 +1176,6 @@ void MoonrakerManager::init_print_start_collector() {
             spdlog::info("[MoonrakerManager] PRINT_START collector started (commit)");
         });
 
-    // Observer for print start phase completion
     m_print_start_phase_observer = observe_for_collector<int>(
         ps.print_state().get_print_start_phase_subject(), wiring, state_lifetime,
         [](PrintStartWiring&, PrintStartCollector& collector, int value) {

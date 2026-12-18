@@ -1,6 +1,7 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "../test_helpers/sample_checks.h"
 #include "label_bitmap.h"
 
 #include "../catch_amalgamated.hpp"
@@ -14,11 +15,14 @@ TEST_CASE("LabelBitmap::create initializes correctly", "[label]") {
     REQUIRE_FALSE(bmp.empty());
 
     // All pixels should be white (0)
+    helix::test::SampleChecks samples;
     for (int y = 0; y < 50; y++) {
         for (int x = 0; x < 100; x++) {
-            REQUIRE_FALSE(bmp.get_pixel(x, y));
+            SAMPLE_CHECK_FALSE(samples, bmp.get_pixel(x, y),
+                               std::to_string(x) + "," + std::to_string(y));
         }
     }
+    samples.done(50 * 100);
 }
 
 TEST_CASE("LabelBitmap::row_byte_width", "[label]") {

@@ -39,17 +39,6 @@
         }
       ]
     },
-    "hardware": {
-      "expected": [
-        "heater_bed",
-        "extruder",
-        "fan_generic fanM106",
-        "heater_fan heat_fan",
-        "controller_fan driver_fan",
-        "filament_switch_sensor e0_sensor",
-        "filament_switch_sensor e1_sensor"
-      ]
-    },
     "default_macros": {
       "cooldown": "SET_HEATER_TEMPERATURE HEATER=extruder TARGET=0\nSET_HEATER_TEMPERATURE HEATER=heater_bed TARGET=0",
       "load_filament": { "label": "Load", "gcode": "LOAD_FILAMENT" },

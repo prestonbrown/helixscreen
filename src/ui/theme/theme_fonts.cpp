@@ -27,7 +27,20 @@
 #endif
 
 using namespace helix;
-using helix::theme_detail::runtime;
+using helix::theme::detail::runtime;
+
+std::string helix::theme::detail::scaled_linked_face(lv_xml_component_scope_t* scope,
+                                                     const char* face) {
+    const double ui_scale = helix::DisplayMetrics::active_scale();
+    if (!face || ui_scale <= 1.0) {
+        return face ? face : "";
+    }
+    std::string scaled = helix::DisplayMetrics::scaled_font_name(face, ui_scale);
+    if (scaled != face && lv_xml_get_font_silent(scope, scaled.c_str()) != nullptr) {
+        return scaled;
+    }
+    return face;
+}
 
 /**
  * Register responsive font tokens from all XML files
@@ -39,8 +52,7 @@ using helix::theme_detail::runtime;
  * @param display The LVGL display to get resolution from
  */
 void theme_manager_register_responsive_fonts(lv_display_t* display) {
-    // Use the smaller dimension — the cramped axis is the design constraint
-    // regardless of orientation (landscape: usually height; portrait: width).
+    // Fonts follow the cramped axis: type must fit the short side of the panel.
     int32_t resp_res = responsive_dimension(display);
     const char* size_suffix = theme_manager_get_breakpoint_suffix(resp_res);
     const char* size_label = responsive_pick(breakpoint_for(resp_res), "MICRO", "TINY", "SMALL",
@@ -55,23 +67,22 @@ void theme_manager_register_responsive_fonts(lv_display_t* display) {
     // Auto-discover all string tokens from all XML files (including optional _micro, _tiny,
     // _xlarge, and _xxlarge)
     auto micro_tokens =
-        theme_manager_parse_all_xml_for_suffix(theme_detail::ui_xml_dir(), "string", "_micro");
+        theme_manager_parse_all_xml_for_suffix(theme::detail::ui_xml_dir(), "string", "_micro");
     auto tiny_tokens =
-        theme_manager_parse_all_xml_for_suffix(theme_detail::ui_xml_dir(), "string", "_tiny");
+        theme_manager_parse_all_xml_for_suffix(theme::detail::ui_xml_dir(), "string", "_tiny");
     auto small_tokens =
-        theme_manager_parse_all_xml_for_suffix(theme_detail::ui_xml_dir(), "string", "_small");
+        theme_manager_parse_all_xml_for_suffix(theme::detail::ui_xml_dir(), "string", "_small");
     auto medium_tokens =
-        theme_manager_parse_all_xml_for_suffix(theme_detail::ui_xml_dir(), "string", "_medium");
+        theme_manager_parse_all_xml_for_suffix(theme::detail::ui_xml_dir(), "string", "_medium");
     auto large_tokens =
-        theme_manager_parse_all_xml_for_suffix(theme_detail::ui_xml_dir(), "string", "_large");
+        theme_manager_parse_all_xml_for_suffix(theme::detail::ui_xml_dir(), "string", "_large");
     auto xlarge_tokens =
-        theme_manager_parse_all_xml_for_suffix(theme_detail::ui_xml_dir(), "string", "_xlarge");
+        theme_manager_parse_all_xml_for_suffix(theme::detail::ui_xml_dir(), "string", "_xlarge");
     auto xxlarge_tokens =
-        theme_manager_parse_all_xml_for_suffix(theme_detail::ui_xml_dir(), "string", "_xxlarge");
+        theme_manager_parse_all_xml_for_suffix(theme::detail::ui_xml_dir(), "string", "_xxlarge");
 
     int registered = 0;
     for (const auto& [base_name, small_val] : small_tokens) {
-        // Verify _small/_medium/_large triplet exists (required)
         auto medium_it = medium_tokens.find(base_name);
         auto large_it = large_tokens.find(base_name);
 
@@ -97,7 +108,6 @@ void theme_manager_register_responsive_fonts(lv_display_t* display) {
                     }
                 }
             } else if (strcmp(size_suffix, "_tiny") == 0) {
-                // Use _tiny if available, otherwise fall back to _small
                 auto tiny_it = tiny_tokens.find(base_name);
                 if (tiny_it != tiny_tokens.end()) {
                     value = tiny_it->second.c_str();
@@ -125,7 +135,6 @@ void theme_manager_register_responsive_fonts(lv_display_t* display) {
                     selected_suffix = "_large";
                 }
             } else {
-                // _xxlarge: use xxlarge if available, fall back to _xlarge, then _large
                 auto xxlarge_it = xxlarge_tokens.find(base_name);
                 if (xxlarge_it != xxlarge_tokens.end()) {
                     value = xxlarge_it->second.c_str();
@@ -144,9 +153,12 @@ void theme_manager_register_responsive_fonts(lv_display_t* display) {
 
             // Only apply font existence check to actual font constants.
             // Other string constants (e.g. icon_size_xlarge = "xl") are not
-            // font names and must be registered as-is.
-            bool is_font_constant =
-                (base_name.rfind("font_", 0) == 0) || (base_name.rfind("icon_font_", 0) == 0);
+            // font names and must be registered as-is. The value decides, not
+            // the name: a component's "cal_font_title" or "keypad_title_font"
+            // is as much a font as "font_body" and must scale with it.
+            bool is_font_constant = (base_name.rfind("font_", 0) == 0) ||
+                                    (base_name.rfind("icon_font_", 0) == 0) ||
+                                    helix::DisplayMetrics::is_font_face_name(value);
 
             // High-DPI UI scale: the tier picks the face, then the scale steps
             // it up to the nearest larger one so type grows with the layout
@@ -157,14 +169,8 @@ void theme_manager_register_responsive_fonts(lv_display_t* display) {
             // pointer into the token maps.
             std::string scaled_font_storage;
             if (is_font_constant) {
-                const double ui_scale = helix::DisplayMetrics::active_scale();
-                if (ui_scale > 1.0) {
-                    scaled_font_storage = helix::DisplayMetrics::scaled_font_name(value, ui_scale);
-                    if (scaled_font_storage != value &&
-                        lv_xml_get_font_silent(scope, scaled_font_storage.c_str()) != nullptr) {
-                        value = scaled_font_storage.c_str();
-                    }
-                }
+                scaled_font_storage = helix::theme::detail::scaled_linked_face(scope, value);
+                value = scaled_font_storage.c_str();
             }
 
             // Verify the selected font is actually linked. If not, fall back to
@@ -173,7 +179,7 @@ void theme_manager_register_responsive_fonts(lv_display_t* display) {
             // platform's compiled tier range (build bug), stay silent when it's
             // above the max tier (expected pruning).
             if (is_font_constant && lv_xml_get_font_silent(scope, value) == nullptr) {
-                int tier = helix::theme_detail::tier_for_suffix(selected_suffix);
+                int tier = helix::theme::detail::tier_for_suffix(selected_suffix);
                 if (tier >= 0 && tier <= HELIX_MAX_FONT_TIER) {
                     spdlog::warn("[Theme] Font '{}' expected for tier '{}' but not linked "
                                  "(build bug?) — falling back to _large",
@@ -206,9 +212,7 @@ void theme_manager_register_responsive_fonts(lv_display_t* display) {
             registered++;
         }
     }
-
-    spdlog::trace("[Theme] Responsive fonts: {} (min_dim={}px) - auto-registered {} tokens",
-                  size_label, resp_res, registered);
+    helix::theme::detail::trace_tier_registration("fonts", size_label, resp_res, registered);
 
     // Three widgets memoize icon_font_* for the life of the process, and the
     // loop above just re-pointed those constants. Without this, the first
@@ -217,6 +221,8 @@ void theme_manager_register_responsive_fonts(lv_display_t* display) {
     helix::ui::icon::invalidate_font_cache();
     ui_button_invalidate_icon_font_cache();
     ui_split_button_invalidate_icon_font_cache();
+    // The live recolor tells muted text by these tokens' faces.
+    helix::theme::detail::invalidate_muted_text_fonts();
 }
 
 // A base font token (font_body) carries no size suffix after the font_
@@ -231,7 +237,7 @@ bool theme_manager_font_token_is_base(const char* token) {
         return false;
     const char* name = token + 5;
     const size_t len = strlen(name);
-    for (const char* suffix : helix::theme_detail::kSizeSuffixes) {
+    for (const char* suffix : helix::theme::detail::kSizeSuffixes) {
         const size_t slen = strlen(suffix);
         if (len > slen && strcmp(name + len - slen, suffix) == 0)
             return false;
@@ -305,13 +311,19 @@ int32_t theme_manager_get_font_height(const lv_font_t* font) {
  * @param token Font token name (e.g., "font_small", "font_body", "font_heading")
  * @return Font pointer, or nullptr if not found
  */
+const lv_font_t* helix::theme_scaled_face(const char* face, const lv_font_t* fallback) {
+    const std::string scaled = helix::theme::detail::scaled_linked_face(nullptr, face);
+    const lv_font_t* font =
+        scaled.empty() ? nullptr : lv_xml_get_font_silent(nullptr, scaled.c_str());
+    return font ? font : fallback;
+}
+
 const lv_font_t* theme_manager_get_font(const char* token) {
     if (!token) {
         spdlog::warn("[Theme] theme_manager_get_font: NULL token, using default font");
         return lv_font_get_default();
     }
 
-    // Get the font name from the registered constant (e.g., "font_small" -> "noto_sans_16")
     const char* font_name = lv_xml_get_const_silent(nullptr, token);
     if (!font_name) {
         if (runtime().current_theme) {
@@ -322,7 +334,6 @@ const lv_font_t* theme_manager_get_font(const char* token) {
         return lv_font_get_default();
     }
 
-    // Get the actual font pointer
     const lv_font_t* font = lv_xml_get_font(nullptr, font_name);
     if (!font) {
         spdlog::warn("[Theme] Font '{}' (from token '{}') not registered - falling back to default",
@@ -351,7 +362,6 @@ const char* theme_manager_size_to_font_token(const char* size, const char* defau
         return "font_xl";
     }
 
-    // Unknown size - warn and return default
     spdlog::warn("[Theme] Unknown size '{}', using default '{}'", effective_size, default_size);
     return theme_manager_size_to_font_token(default_size, "sm");
 }

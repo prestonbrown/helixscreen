@@ -4,30 +4,20 @@
 #include "gcode_console_widget.h"
 
 #include "ui_event_safety.h"
-#include "ui_obj_flags.h"
 #include "ui_panel_console.h"
 #include "ui_utils.h"
 
-#include "app_globals.h"
 #include "console_line.h"
 #include "grid_layout.h"
-#include "i_moonraker_api.h"
 #include "panel_widget_registry.h"
 #include "src/ui/panel_widgets/content_chrome.h"
 #include "theme_manager.h"
 
 #include <spdlog/spdlog.h>
 
-#include <atomic>
-
 namespace helix {
 
 namespace {
-
-/// server.gcode_store rows asked for. More than MAX_LINES because filtering
-/// runs before trimming, and a chatty printer's temperature reports would
-/// otherwise crowd the real lines out.
-constexpr int kFetchCount = 100;
 
 const lv_font_t* row_font() {
     const lv_font_t* font = theme_manager_get_font("font_mono");
@@ -37,34 +27,23 @@ const lv_font_t* row_font() {
 } // namespace
 
 void register_gcode_console_widget() {
-    register_widget_factory(
-        "gcode_console", [](const std::string&) { return std::make_unique<GCodeConsoleWidget>(); });
+    register_widget_factory("gcode_console", [](const std::string& instance_id) {
+        return std::make_unique<GCodeConsoleWidget>(instance_id);
+    });
 
     lv_xml_register_event_cb(nullptr, "gcode_console_clicked_cb", GCodeConsoleWidget::clicked_cb);
 }
 
-GCodeConsoleWidget::GCodeConsoleWidget()
-    : TiledPanelWidget("gcode_console", TileSizing::Content{"", "", "Console", false}) {
-    // Registered here, not in attach(): the manager parses this tile's XML
-    // before attach() runs, and the parser drops a binding whose subject is
-    // missing at parse time.
-    UI_MANAGED_SUBJECT_INT(view_subject_, static_cast<int>(View::Icon), view_name_.c_str(),
-                           subjects_);
-
-    for (const char** attr = sizing_.subject_attrs(); *attr; ++attr) {
-        attr_storage_.emplace_back(*attr);
-    }
-    attr_storage_.emplace_back("tail_view_subject");
-    attr_storage_.push_back(view_name_);
-    for (const auto& s : attr_storage_) {
-        attrs_.push_back(s.c_str());
-    }
-    attrs_.push_back(nullptr);
+GCodeConsoleWidget::GCodeConsoleWidget(const std::string& instance_id)
+    : TiledPanelWidget(instance_id, TileSizing::Content{"", "", "Console", false}) {
+    // Added here, not in attach(): the manager parses this tile's XML before
+    // attach() runs, and the parser drops a binding whose subject is missing at
+    // parse time.
+    view_subject_ = instance_subjects().add_int("tail_view", static_cast<int>(View::Icon));
 }
 
 GCodeConsoleWidget::~GCodeConsoleWidget() {
     detach();
-    subjects_.deinit_all();
 }
 
 void GCodeConsoleWidget::attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) {
@@ -76,9 +55,7 @@ void GCodeConsoleWidget::attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) {
 }
 
 void GCodeConsoleWidget::detach() {
-    unsubscribe();
-    lifetime_.invalidate();
-    lines_.clear();
+    stop_listening();
     tail_active_ = false;
     if (widget_obj_) {
         publish_view();
@@ -90,27 +67,22 @@ void GCodeConsoleWidget::detach() {
 }
 
 void GCodeConsoleWidget::on_hooked_root_deleted() {
-    lifetime_.invalidate();
+    stop_listening();
     widget_obj_ = nullptr;
     rows_ = nullptr;
     parent_screen_ = nullptr;
 }
 
 void GCodeConsoleWidget::on_activate() {
-    if (!tail_active_) {
-        return;
+    if (tail_active_) {
+        listen();
     }
-    // Filter settings may have changed in the console overlay, and a
-    // reconnect leaves a gap the store fills.
-    ConsolePanel::load_firmware_filter(filter_);
-    subscribe();
-    fetch_history();
 }
 
 void GCodeConsoleWidget::on_deactivate() {
-    // Off screen the tail needs no live lines; on_activate() refetches the store.
-    unsubscribe();
-    lifetime_.invalidate();
+    // Off screen the tail needs no live lines; the model refetches the store
+    // when a tail next holds it.
+    stop_listening();
 }
 
 void GCodeConsoleWidget::on_size_changed(int colspan, int rowspan, int width_px, int height_px) {
@@ -136,107 +108,55 @@ void GCodeConsoleWidget::set_tail_active(bool active) {
 
     tail_active_ = active;
     if (active) {
-        ConsolePanel::load_firmware_filter(filter_);
-        subscribe();
-        fetch_history();
+        listen();
+        rebuild_rows();
     } else {
-        unsubscribe();
-        // Drops a history reply or line already queued for the tail.
-        lifetime_.invalidate();
-        lines_.clear();
+        stop_listening();
         helix::ui::safe_clean_children(rows_);
     }
     publish_view();
 }
 
-void GCodeConsoleWidget::subscribe() {
-    if (!handler_name_.empty()) {
+void GCodeConsoleWidget::listen() {
+    if (hold_id_ != 0) {
         return;
     }
-    IMoonrakerAPI* api = get_moonraker_api();
-    if (!api) {
-        spdlog::debug("[GCodeConsoleWidget] No API, tail not subscribed");
-        return;
-    }
-
-    static std::atomic<uint64_t> s_handler_id{0};
-    handler_name_ = "gcode_console_widget_" + std::to_string(++s_handler_id);
-    api->register_method_callback("notify_gcode_response", handler_name_,
-                                  [this, token = lifetime_.token()](const nlohmann::json& msg) {
-                                      auto entry = ConsolePanel::entry_from_gcode_response(msg);
-                                      if (!entry) {
-                                          return;
-                                      }
-                                      token.defer(
-                                          "GCodeConsoleWidget::gcode_line",
-                                          [this, e = std::move(*entry)]() { append_line(e); });
-                                  });
+    hold_id_ = gcode_console_model::hold(
+        [this](gcode_console_model::Change change) { on_lines_changed(change); });
 }
 
-void GCodeConsoleWidget::unsubscribe() {
-    if (handler_name_.empty()) {
+void GCodeConsoleWidget::stop_listening() {
+    if (hold_id_ == 0) {
         return;
     }
-    if (IMoonrakerAPI* api = get_moonraker_api()) {
-        api->unregister_method_callback("notify_gcode_response", handler_name_);
-    }
-    handler_name_.clear();
+    gcode_console_model::release(hold_id_);
+    hold_id_ = 0;
 }
 
-void GCodeConsoleWidget::fetch_history() {
-    IMoonrakerAPI* api = get_moonraker_api();
-    if (!api) {
+void GCodeConsoleWidget::on_lines_changed(gcode_console_model::Change change) {
+    if (!tail_active_ || !rows_) {
         return;
     }
-    api->get_gcode_store(
-        kFetchCount,
-        [this, token = lifetime_.token()](const std::vector<GcodeStoreEntry>& stored) {
-            std::vector<Entry> entries;
-            entries.reserve(stored.size());
-            for (const auto& s : stored) {
-                entries.push_back(ConsolePanel::entry_from_store(s));
-            }
-            token.defer("GCodeConsoleWidget::history",
-                        [this, entries = std::move(entries)]() { replace_lines(entries); });
-        },
-        [](const MoonrakerError& err) {
-            spdlog::warn("[GCodeConsoleWidget] gcode_store fetch failed: {}", err.message);
-        });
-}
-
-void GCodeConsoleWidget::replace_lines(const std::vector<Entry>& history) {
-    lines_.clear();
-    // Filter before trimming, so noise never spends the line budget.
-    for (const auto& entry : history) {
-        if (ConsolePanel::accepts(entry, filter_)) {
-            lines_.push_back(entry);
-        }
+    if (change == gcode_console_model::Change::Appended) {
+        append_row();
+    } else {
+        rebuild_rows();
     }
-    while (lines_.size() > MAX_LINES) {
-        lines_.pop_front();
-    }
-    rebuild_rows();
     publish_view();
 }
 
-void GCodeConsoleWidget::append_line(Entry entry) {
-    if (!ConsolePanel::accepts(entry, filter_)) {
+void GCodeConsoleWidget::append_row() {
+    const auto& lines = gcode_console_model::lines();
+    if (lines.empty()) {
         return;
     }
-    lines_.push_back(std::move(entry));
-    if (lines_.size() > MAX_LINES) {
-        lines_.pop_front();
+    create_row(lines.back());
+    // Rows are oldest-first, so the one past the visible budget is child 0.
+    // Bounded because the deferred delete is a no-op during shutdown.
+    const uint32_t count = lv_obj_get_child_count(rows_);
+    for (uint32_t i = static_cast<uint32_t>(max_rows_); i < count; ++i) {
+        helix::ui::safe_delete_deferred_raw(lv_obj_get_child(rows_, 0));
     }
-    if (tail_active_ && rows_) {
-        create_row(lines_.back());
-        // Rows are oldest-first, so the one past the visible budget is child 0.
-        // Bounded because the deferred delete is a no-op during shutdown.
-        const uint32_t count = lv_obj_get_child_count(rows_);
-        for (uint32_t i = static_cast<uint32_t>(max_rows_); i < count; ++i) {
-            helix::ui::safe_delete_deferred_raw(lv_obj_get_child(rows_, 0));
-        }
-    }
-    publish_view();
 }
 
 void GCodeConsoleWidget::rebuild_rows() {
@@ -244,9 +164,13 @@ void GCodeConsoleWidget::rebuild_rows() {
         return;
     }
     helix::ui::safe_clean_children(rows_);
-    const size_t start = lines_.size() > max_rows_ ? lines_.size() - max_rows_ : 0;
-    for (size_t i = start; i < lines_.size(); ++i) {
-        create_row(lines_[i]);
+    if (hold_id_ == 0) {
+        return;
+    }
+    const auto& lines = gcode_console_model::lines();
+    const size_t start = lines.size() > max_rows_ ? lines.size() - max_rows_ : 0;
+    for (size_t i = start; i < lines.size(); ++i) {
+        create_row(lines[i]);
     }
 }
 
@@ -274,9 +198,9 @@ void GCodeConsoleWidget::create_row(const Entry& entry) {
 void GCodeConsoleWidget::publish_view() {
     View view = View::Icon;
     if (tail_active_) {
-        view = lines_.empty() ? View::TailEmpty : View::Tail;
+        view = hold_id_ == 0 || gcode_console_model::lines().empty() ? View::TailEmpty : View::Tail;
     }
-    lv_subject_set_int(&view_subject_, static_cast<int>(view));
+    lv_subject_set_int(view_subject_, static_cast<int>(view));
 }
 
 void GCodeConsoleWidget::handle_click() {
@@ -285,13 +209,7 @@ void GCodeConsoleWidget::handle_click() {
 
 void GCodeConsoleWidget::clicked_cb(lv_event_t* e) {
     LVGL_SAFE_EVENT_CB_BEGIN("[GCodeConsoleWidget] clicked_cb");
-    // Both faces share this callback, so the owner comes from the tile root
-    // rather than from whichever child was tapped.
-    lv_obj_t* obj = lv_event_get_current_target_obj(e);
-    while (obj && !helix::ui::obj_has_flags(obj, kPanelWidgetTileFlag)) {
-        obj = lv_obj_get_parent(obj);
-    }
-    auto* self = obj ? static_cast<GCodeConsoleWidget*>(lv_obj_get_user_data(obj)) : nullptr;
+    auto* self = panel_widget_from_event<GCodeConsoleWidget>(e);
     if (self) {
         self->record_interaction();
         self->handle_click();

@@ -1,0 +1,594 @@
+{
+  "buckets": {
+    "fans": [
+      "heater_fan extruder",
+      "fan",
+      "fan_generic aux_fan",
+      "fan_generic case_fan",
+      "temperature_fan mainboard"
+    ],
+    "filament_sensor_names": [
+      "filament_switch_sensor extruder_tool_start",
+      "filament_switch_sensor toolhead_4way_hub_Hub",
+      "filament_switch_sensor virtual_bypass",
+      "filament_switch_sensor quiet_mode"
+    ],
+    "has_accelerometer": true,
+    "has_fan_feedback": false,
+    "has_filament_sensors": true,
+    "has_led": true,
+    "has_led_effects": false,
+    "has_probe": true,
+    "has_speaker": true,
+    "has_width_sensors": false,
+    "heaters": [
+      "heater_bed",
+      "extruder"
+    ],
+    "leds": [
+      "led case"
+    ],
+    "load_cells": [],
+    "printer_objects": [
+      "heater_bed",
+      "extruder",
+      "bed_mesh",
+      "output_pin beeper",
+      "firmware_retraction",
+      "temperature_sensor chamber",
+      "heater_fan extruder",
+      "fan",
+      "fan_generic aux_fan",
+      "fan_generic case_fan",
+      "temperature_fan mainboard",
+      "led case",
+      "configfile",
+      "print_stats",
+      "virtual_sdcard",
+      "pause_resume",
+      "display_status",
+      "screws_tilt_adjust",
+      "gcode_macro _COSMOS_SETTINGS",
+      "gcode_macro SAVE_CONFIG",
+      "gcode_macro _KAMP_Settings",
+      "gcode_macro LINE_PURGE",
+      "gcode_macro ELEGOO_PURGE",
+      "gcode_macro SMART_PARK",
+      "gcode_macro PRINT_START",
+      "gcode_macro PRINT_END",
+      "gcode_macro CLEAN_NOZZLE",
+      "gcode_macro MOVE_TO_TRAY",
+      "gcode_macro KICK",
+      "gcode_macro M6211",
+      "gcode_macro G180",
+      "gcode_macro CUT_FILAMENT",
+      "gcode_macro CALIBRATE_Z_OFFSET",
+      "gcode_button toolhead_front_cover_detection",
+      "exclude_object",
+      "gcode_macro START_PRINT",
+      "gcode_macro END_PRINT",
+      "gcode_macro PAUSE",
+      "gcode_macro RESUME",
+      "gcode_macro CANCEL_PRINT",
+      "gcode_macro LOAD_FILAMENT",
+      "gcode_macro UNLOAD_FILAMENT",
+      "gcode_macro BED_MESH_CALIBRATE",
+      "gcode_macro G28",
+      "gcode_macro M600",
+      "gcode_macro _SYSTEM_MACRO",
+      "gcode_macro SET_PAUSE_NEXT_LAYER",
+      "gcode_macro SET_PAUSE_AT_LAYER",
+      "gcode_macro SET_PRINT_STATS_INFO",
+      "mcu",
+      "timelapse",
+      "load_cell_probe",
+      "probe",
+      "AFC",
+      "AFC_canvas CANVAS_1",
+      "AFC_extruder extruder",
+      "filament_switch_sensor extruder_tool_start",
+      "AFC_hub toolhead_4way_hub",
+      "filament_switch_sensor toolhead_4way_hub_Hub",
+      "filament_switch_sensor virtual_bypass",
+      "filament_switch_sensor quiet_mode",
+      "AFC_canvas_lane CANVAS_1",
+      "AFC_stepper CANVAS_1",
+      "AFC_lane CANVAS_1",
+      "AFC_canvas_lane CANVAS_2",
+      "AFC_stepper CANVAS_2",
+      "AFC_lane CANVAS_2",
+      "AFC_canvas_lane CANVAS_3",
+      "AFC_stepper CANVAS_3",
+      "AFC_lane CANVAS_3",
+      "AFC_canvas_lane CANVAS_4",
+      "AFC_stepper CANVAS_4",
+      "AFC_lane CANVAS_4"
+    ],
+    "sensors": [
+      "temperature_sensor chamber",
+      "temperature_fan mainboard"
+    ],
+    "width_sensor_objects": []
+  },
+  "managers": {
+    "accel": {
+      "count": 1,
+      "entries": [
+        {
+          "enabled": true,
+          "klipper_name": "adxl345",
+          "role": "none",
+          "sensor_name": "adxl345",
+          "type": "adxl345"
+        }
+      ]
+    },
+    "filament": {
+      "count": 4,
+      "entries": [
+        {
+          "enabled": true,
+          "klipper_name": "filament_switch_sensor extruder_tool_start",
+          "role": "none",
+          "sensor_name": "extruder_tool_start",
+          "type": "switch"
+        },
+        {
+          "enabled": true,
+          "klipper_name": "filament_switch_sensor toolhead_4way_hub_Hub",
+          "role": "none",
+          "sensor_name": "toolhead_4way_hub_Hub",
+          "type": "switch"
+        },
+        {
+          "enabled": true,
+          "klipper_name": "filament_switch_sensor virtual_bypass",
+          "role": "none",
+          "sensor_name": "virtual_bypass",
+          "type": "switch"
+        },
+        {
+          "enabled": true,
+          "klipper_name": "filament_switch_sensor quiet_mode",
+          "role": "none",
+          "sensor_name": "quiet_mode",
+          "type": "switch"
+        }
+      ]
+    },
+    "humidity": {
+      "count": 0,
+      "entries": []
+    },
+    "input": {
+      "count": 1,
+      "entries": [
+        {
+          "enabled": true,
+          "klipper_name": "gcode_button toolhead_front_cover_detection",
+          "role": "door",
+          "sensor_name": "toolhead_front_cover_detection",
+          "type": "gcode_button"
+        }
+      ]
+    },
+    "load_cell": {
+      "count": 0,
+      "entries": []
+    },
+    "probe": {
+      "count": 1,
+      "entries": [
+        {
+          "enabled": true,
+          "klipper_name": "probe",
+          "role": "z_probe",
+          "sensor_name": "probe",
+          "type": "loadcell"
+        }
+      ]
+    },
+    "temperature": {
+      "count": 2,
+      "entries": [
+        {
+          "enabled": true,
+          "klipper_name": "temperature_sensor chamber",
+          "role": "chamber",
+          "sensor_name": "chamber",
+          "type": "temperature_sensor"
+        },
+        {
+          "enabled": true,
+          "klipper_name": "temperature_fan mainboard",
+          "role": "auxiliary",
+          "sensor_name": "mainboard",
+          "type": "temperature_fan"
+        }
+      ]
+    },
+    "width": {
+      "count": 0,
+      "entries": []
+    }
+  },
+  "subscriptions": {
+    "AFC": [
+      "connected",
+      "bypass_state",
+      "quiet_mode",
+      "current_load",
+      "current_lane",
+      "current_state",
+      "current_tool",
+      "current_toolchange",
+      "error_state",
+      "filament_loaded",
+      "lane_loaded",
+      "led_state",
+      "message",
+      "name",
+      "number_of_toolchanges",
+      "num_extruders",
+      "status",
+      "system",
+      "tool_sensor_after_extruder",
+      "tool_stn",
+      "tool_stn_unload",
+      "type",
+      "units",
+      "lanes",
+      "hubs",
+      "extruders",
+      "buffers",
+      "maps",
+      "next_lane",
+      "multiple_tool_mapping",
+      "position_saved",
+      "spoolman",
+      "version"
+    ],
+    "AFC_canvas CANVAS_1": [
+      "lanes",
+      "extruders",
+      "hubs",
+      "buffers",
+      "cfs",
+      "ace_dryer",
+      "ace_dryer_target",
+      "ace_dryer_remain",
+      "ace_dryer_duration",
+      "ace_temp",
+      "ace_humidity",
+      "ace_slots",
+      "ace_status",
+      "ace_action"
+    ],
+    "AFC_extruder extruder": [
+      "extruder_name",
+      "is_standalone",
+      "lane_loaded",
+      "next_pickup",
+      "on_shuttle",
+      "status",
+      "tool_end",
+      "tool_end_status",
+      "tool_start",
+      "tool_start_status"
+    ],
+    "AFC_hub toolhead_4way_hub": [
+      "state",
+      "afc_bowden_length",
+      "cut"
+    ],
+    "AFC_lane CANVAS_1": [
+      "bed_temp",
+      "buffer_status",
+      "color",
+      "current_map",
+      "dist_hub",
+      "endstops",
+      "extruder",
+      "extruder_temp",
+      "filament_name",
+      "filament_status",
+      "filament_status_led",
+      "hub",
+      "initial_weight",
+      "lane",
+      "load",
+      "loaded_to_hub",
+      "map",
+      "material",
+      "multi_color_hexes",
+      "prep",
+      "remember_spool",
+      "runout_lane",
+      "selector",
+      "spool_id",
+      "spool_vendor",
+      "status",
+      "td1_color",
+      "td1_scan_time",
+      "td1_td",
+      "tool_loaded",
+      "vendor_name",
+      "weight"
+    ],
+    "AFC_lane CANVAS_2": [
+      "bed_temp",
+      "buffer_status",
+      "color",
+      "current_map",
+      "dist_hub",
+      "endstops",
+      "extruder",
+      "extruder_temp",
+      "filament_name",
+      "filament_status",
+      "filament_status_led",
+      "hub",
+      "initial_weight",
+      "lane",
+      "load",
+      "loaded_to_hub",
+      "map",
+      "material",
+      "multi_color_hexes",
+      "prep",
+      "remember_spool",
+      "runout_lane",
+      "selector",
+      "spool_id",
+      "spool_vendor",
+      "status",
+      "td1_color",
+      "td1_scan_time",
+      "td1_td",
+      "tool_loaded",
+      "vendor_name",
+      "weight"
+    ],
+    "AFC_lane CANVAS_3": [
+      "bed_temp",
+      "buffer_status",
+      "color",
+      "current_map",
+      "dist_hub",
+      "endstops",
+      "extruder",
+      "extruder_temp",
+      "filament_name",
+      "filament_status",
+      "filament_status_led",
+      "hub",
+      "initial_weight",
+      "lane",
+      "load",
+      "loaded_to_hub",
+      "map",
+      "material",
+      "multi_color_hexes",
+      "prep",
+      "remember_spool",
+      "runout_lane",
+      "selector",
+      "spool_id",
+      "spool_vendor",
+      "status",
+      "td1_color",
+      "td1_scan_time",
+      "td1_td",
+      "tool_loaded",
+      "vendor_name",
+      "weight"
+    ],
+    "AFC_lane CANVAS_4": [
+      "bed_temp",
+      "buffer_status",
+      "color",
+      "current_map",
+      "dist_hub",
+      "endstops",
+      "extruder",
+      "extruder_temp",
+      "filament_name",
+      "filament_status",
+      "filament_status_led",
+      "hub",
+      "initial_weight",
+      "lane",
+      "load",
+      "loaded_to_hub",
+      "map",
+      "material",
+      "multi_color_hexes",
+      "prep",
+      "remember_spool",
+      "runout_lane",
+      "selector",
+      "spool_id",
+      "spool_vendor",
+      "status",
+      "td1_color",
+      "td1_scan_time",
+      "td1_td",
+      "tool_loaded",
+      "vendor_name",
+      "weight"
+    ],
+    "bed_mesh": [
+      "profile_name",
+      "probed_matrix",
+      "mesh_min",
+      "mesh_max",
+      "mesh_params",
+      "profiles"
+    ],
+    "display_status": [
+      "message",
+      "progress"
+    ],
+    "exclude_object": [
+      "objects",
+      "excluded_objects",
+      "current_object"
+    ],
+    "extruder": [
+      "temperature",
+      "target",
+      "power",
+      "nozzle_diameter",
+      "nozzle_volume_type",
+      "pressure_advance",
+      "pressure_advance_model",
+      "linear_advance",
+      "nonlinear_offset",
+      "linearization_velocity",
+      "time_offset",
+      "smooth_time"
+    ],
+    "fan": [
+      "speed",
+      "rpm"
+    ],
+    "fan_generic aux_fan": [
+      "speed",
+      "rpm"
+    ],
+    "fan_generic case_fan": [
+      "speed",
+      "rpm"
+    ],
+    "filament_switch_sensor extruder_tool_start": [
+      "filament_detected",
+      "enabled",
+      "detection_count"
+    ],
+    "filament_switch_sensor quiet_mode": [
+      "filament_detected",
+      "enabled",
+      "detection_count"
+    ],
+    "filament_switch_sensor toolhead_4way_hub_Hub": [
+      "filament_detected",
+      "enabled",
+      "detection_count"
+    ],
+    "filament_switch_sensor virtual_bypass": [
+      "filament_detected",
+      "enabled",
+      "detection_count"
+    ],
+    "firmware_retraction": [
+      "retract_length",
+      "retract_speed",
+      "unretract_extra_length",
+      "unretract_speed"
+    ],
+    "gcode_button toolhead_front_cover_detection": [
+      "state"
+    ],
+    "gcode_macro SET_PRINT_STATS_INFO": [
+      "pause_next_layer",
+      "pause_at_layer"
+    ],
+    "gcode_macro START_PRINT": [
+      "preparation_done"
+    ],
+    "gcode_macro _HELIX_STATE": [
+      "print_started"
+    ],
+    "gcode_macro _START_PRINT": [
+      "print_started"
+    ],
+    "gcode_move": [
+      "gcode_position",
+      "speed",
+      "speed_factor",
+      "extrude_factor",
+      "homing_origin"
+    ],
+    "heater_bed": [
+      "temperature",
+      "target",
+      "power"
+    ],
+    "heater_fan extruder": [
+      "speed",
+      "rpm"
+    ],
+    "idle_timeout": [
+      "state"
+    ],
+    "led case": [
+      "color_data"
+    ],
+    "manual_probe": [
+      "is_active",
+      "z_position"
+    ],
+    "mcu": [
+      "last_stats"
+    ],
+    "motion_report": [
+      "live_position",
+      "live_velocity",
+      "live_extruder_velocity"
+    ],
+    "pause_resume": [
+      "is_paused"
+    ],
+    "print_stats": [
+      "state",
+      "filename",
+      "filament_used",
+      "print_duration",
+      "total_duration",
+      "estimated_time",
+      "info",
+      "message",
+      "power_loss"
+    ],
+    "probe": [
+      "last_query",
+      "last_z_result",
+      "z_offset",
+      "name"
+    ],
+    "stepper_enable": [
+      "steppers"
+    ],
+    "temperature_fan mainboard": [
+      "temperature",
+      "target",
+      "speed",
+      "rpm"
+    ],
+    "temperature_sensor chamber": [
+      "temperature",
+      "humidity"
+    ],
+    "toolhead": [
+      "position",
+      "homed_axes",
+      "kinematics",
+      "extruder",
+      "max_velocity",
+      "axis_minimum",
+      "axis_maximum"
+    ],
+    "virtual_sdcard": [
+      "progress",
+      "layer",
+      "layer_count",
+      "is_active",
+      "file_position",
+      "file_path"
+    ],
+    "webhooks": [
+      "state",
+      "state_message"
+    ]
+  }
+}

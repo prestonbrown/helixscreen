@@ -5,8 +5,10 @@
 
 #include "ui_fonts.h"
 #include "ui_icon_codepoints.h"
-#if HELIX_HAS_PLUGINS
+#if HELIX_HAS_IMAGE_ICONS
 #include "ui_icon_image.h"
+
+#include "user_icons.h"
 #endif
 #include "ui_variant.h"
 
@@ -138,7 +140,7 @@ void invalidate_font_cache() {
  */
 static void apply_size(lv_obj_t* obj, IconSize size) {
     const lv_font_t* font = get_font_for_size(size);
-#if HELIX_HAS_PLUGINS
+#if HELIX_HAS_IMAGE_ICONS
     // An image icon keeps its image at the new size.
     const lv_font_t* current = lv_obj_get_style_text_font(obj, LV_PART_MAIN);
     if (image_icon_base_font(current))
@@ -161,7 +163,7 @@ static void apply_source(lv_obj_t* obj, const char* src) {
         src = "image_broken_variant"; // Default icon (broken image)
     }
 
-#if HELIX_HAS_PLUGINS
+#if HELIX_HAS_IMAGE_ICONS
     // An image icon draws through its own glyph font, sized from the current MDI face;
     // any other source draws in that MDI face.
     const lv_font_t* current = lv_obj_get_style_text_font(obj, LV_PART_MAIN);
@@ -190,7 +192,6 @@ static void apply_source(lv_obj_t* obj, const char* src) {
         lv_label_set_text(obj, codepoint);
         spdlog::trace("[Icon] Set icon '{}' -> codepoint", src);
     } else {
-        // Fallback to broken image icon
         const char* fallback = lookup_codepoint("image_broken_variant");
         if (fallback) {
             lv_label_set_text(obj, fallback);
@@ -211,13 +212,42 @@ static void* ui_icon_xml_create(lv_xml_parser_state_t* state, const char** attrs
     // Apply default size (xl = 64px)
     apply_size(obj, IconSize::XL);
 
-    // Apply default source (broken image icon)
     apply_source(obj, "image_broken_variant");
 
     // Default variant (primary text color)
     helix::ui::apply_variant_text_style(obj, helix::ui::Variant::NONE);
 
     return obj;
+}
+
+/// The fill an icon sits on: its nearest ancestor that paints one.
+static lv_color_t fill_behind(lv_obj_t* obj) {
+    for (lv_obj_t* p = lv_obj_get_parent(obj); p; p = lv_obj_get_parent(p)) {
+        if (lv_obj_get_style_bg_opa(p, LV_PART_MAIN) > LV_OPA_50) {
+            return lv_obj_get_style_bg_color(p, LV_PART_MAIN);
+        }
+    }
+    return theme_manager_get_color("screen_bg");
+}
+
+lv_color_t contrast_color(lv_obj_t* icon) {
+    return theme_manager_get_contrast_adjusted_text(theme_manager_get_color("text"),
+                                                    fill_behind(icon));
+}
+
+/// contrast="true": the glyph takes the text colour that reads on the fill behind
+/// it, as ui_button's label does. Decided per draw, since the fill can change
+/// under the icon (a bound style on its parent) with no event reaching the icon.
+static void contrast_draw_cb(lv_event_t* e) {
+    lv_draw_task_t* task = lv_event_get_draw_task(e);
+    if (!task || lv_draw_task_get_type(task) != LV_DRAW_TASK_TYPE_LABEL) {
+        return;
+    }
+    auto* dsc = static_cast<lv_draw_label_dsc_t*>(lv_draw_task_get_draw_dsc(task));
+    if (!dsc) {
+        return;
+    }
+    dsc->color = contrast_color(lv_event_get_target_obj(e));
 }
 
 /**
@@ -254,6 +284,10 @@ static void ui_icon_xml_apply(lv_xml_parser_state_t* state, const char** attrs) 
         } else if (strcmp(name, "color") == 0) {
             custom_color = lv_xml_to_color(value);
             custom_color_set = true;
+        } else if (strcmp(name, "contrast") == 0 && lv_xml_to_bool(value)) {
+            // DECLARATIVE_OK: a draw hook in the widget's own implementation
+            lv_obj_set_send_draw_task_events(obj, true);
+            lv_obj_add_event_cb(obj, contrast_draw_cb, LV_EVENT_DRAW_TASK_ADDED, nullptr);
         }
     }
 
@@ -262,7 +296,6 @@ static void ui_icon_xml_apply(lv_xml_parser_state_t* state, const char** attrs) 
         apply_size(obj, size);
     }
 
-    // Apply source (sets label text to codepoint)
     if (src) {
         apply_source(obj, src);
     }
@@ -294,6 +327,43 @@ void set_source(lv_obj_t* icon, const char* icon_name) {
 
     apply_source(icon, icon_name);
     spdlog::trace("[Icon] Changed icon source to '{}'", icon_name);
+}
+
+const char* drawable_or(const char* name, const char* fallback) {
+    if (!name || !*name)
+        return fallback;
+    if (lookup_codepoint(name))
+        return name;
+    const char* stripped = strip_legacy_prefix(name);
+    if (stripped != name && lookup_codepoint(stripped))
+        return name;
+#if HELIX_HAS_IMAGE_ICONS
+    if (ensure_image_icon(name))
+        return name;
+#endif
+    return fallback;
+}
+
+bool keeps_own_colors(const char* name) {
+#if HELIX_HAS_IMAGE_ICONS
+    return name && *name && !lookup_codepoint(name) && ensure_image_icon(name) &&
+           image_icon_keeps_colors(name);
+#else
+    (void)name;
+    return false;
+#endif
+}
+
+bool is_configurable(const char* name) {
+    if (!name || !*name)
+        return false;
+    if (lookup_codepoint(name))
+        return true;
+#if HELIX_HAS_IMAGE_ICONS
+    return helix::user_icons::is_custom_source(name);
+#else
+    return false;
+#endif
 }
 
 const lv_font_t* font_for_size(const char* size_str) {

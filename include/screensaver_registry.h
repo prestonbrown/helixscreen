@@ -2,6 +2,8 @@
 
 #pragma once
 
+#include "translation_loader.h" // TR_NOOP
+
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
@@ -39,6 +41,9 @@ enum class ScreensaverType : int {
     FIREFLIES = 10,
     AQUA = 11,
     HIGHFLY = 12,
+    NIXIE_CLOCK = 13,
+    ANALOG_CLOCK = 14,
+    EYES = 15,
     /// Not a saver: each run starts a different registered saver the board can run. Kept clear
     /// of the row range, so savers added later never collide with it.
     RANDOM = 100,
@@ -67,46 +72,51 @@ struct ScreensaverInfo {
     PrintDisplay print_display;
 };
 
-/// Every screensaver, in type order starting at 1: row i has type i + 1. The settings
-/// dropdown in ui_xml/settings_display_overlay.xml lists "Off" and then these labels in
-/// this order, which a test checks.
+/// Every screensaver, in type order starting at 1: row i has type i + 1. The labels are
+/// the translation keys the settings dropdown's list is built from.
 inline constexpr ScreensaverInfo kScreensavers[] = {
-    {ScreensaverType::FLYING_TOASTERS, "toasters", "Flying Toasters",
+    {ScreensaverType::FLYING_TOASTERS, "toasters", TR_NOOP("Flying Toasters"),
      SAVER_DEPTH_16 | SAVER_DEPTH_32, PrintDisplay::CARD},
-    {ScreensaverType::STARFIELD, "starfield", "Starfield", SAVER_DEPTH_16 | SAVER_DEPTH_32,
+    {ScreensaverType::STARFIELD, "starfield", TR_NOOP("Starfield"), SAVER_DEPTH_16 | SAVER_DEPTH_32,
      PrintDisplay::CARD},
-    {ScreensaverType::PIPES_3D, "pipes", "3D Pipes", SAVER_DEPTH_16 | SAVER_DEPTH_32,
+    {ScreensaverType::PIPES_3D, "pipes", TR_NOOP("3D Pipes"), SAVER_DEPTH_16 | SAVER_DEPTH_32,
      PrintDisplay::CARD},
-    {ScreensaverType::BOUNCING_PRINTER, "bounce", "Bouncing Printer",
+    {ScreensaverType::BOUNCING_PRINTER, "bounce", TR_NOOP("Bouncing Printer"),
      SAVER_DEPTH_16 | SAVER_DEPTH_32, PrintDisplay::CARD},
-    {ScreensaverType::FIREWORKS, "fireworks", "Fireworks", SAVER_DEPTH_16 | SAVER_DEPTH_32,
+    {ScreensaverType::FIREWORKS, "fireworks", TR_NOOP("Fireworks"), SAVER_DEPTH_16 | SAVER_DEPTH_32,
      PrintDisplay::CARD},
-    {ScreensaverType::BOUNCING_LOGO, "logo", "Bouncing Logo", SAVER_DEPTH_16 | SAVER_DEPTH_32,
+    {ScreensaverType::BOUNCING_LOGO, "logo", TR_NOOP("Bouncing Logo"),
+     SAVER_DEPTH_16 | SAVER_DEPTH_32, PrintDisplay::CARD},
+    {ScreensaverType::MAZE_3D, "maze", TR_NOOP("3D Maze"), SAVER_DEPTH_16 | SAVER_DEPTH_32,
      PrintDisplay::CARD},
-    {ScreensaverType::MAZE_3D, "maze", "3D Maze", SAVER_DEPTH_16 | SAVER_DEPTH_32,
+    {ScreensaverType::HYPERSPACE, "hyperspace", TR_NOOP("Hyperspace"),
+     SAVER_DEPTH_16 | SAVER_DEPTH_32, PrintDisplay::CARD},
+    {ScreensaverType::FLIP_CLOCK, "flipclock", TR_NOOP("Flip Clock"),
+     SAVER_DEPTH_16 | SAVER_DEPTH_32, PrintDisplay::SCENE},
+    {ScreensaverType::FIREFLIES, "fireflies", TR_NOOP("Fireflies"), SAVER_DEPTH_16 | SAVER_DEPTH_32,
      PrintDisplay::CARD},
-    {ScreensaverType::HYPERSPACE, "hyperspace", "Hyperspace", SAVER_DEPTH_16 | SAVER_DEPTH_32,
-     PrintDisplay::CARD},
-    {ScreensaverType::FLIP_CLOCK, "flipclock", "Flip Clock", SAVER_DEPTH_16 | SAVER_DEPTH_32,
+    {ScreensaverType::AQUA, "aqua", TR_NOOP("Aqua Surface"), SAVER_DEPTH_16 | SAVER_DEPTH_32,
      PrintDisplay::SCENE},
-    {ScreensaverType::FIREFLIES, "fireflies", "Fireflies", SAVER_DEPTH_16 | SAVER_DEPTH_32,
-     PrintDisplay::CARD},
-    {ScreensaverType::AQUA, "aqua", "Aqua Surface", SAVER_DEPTH_16 | SAVER_DEPTH_32,
+    {ScreensaverType::HIGHFLY, "highfly", TR_NOOP("High Fly"), SAVER_DEPTH_16 | SAVER_DEPTH_32,
      PrintDisplay::SCENE},
-    {ScreensaverType::HIGHFLY, "highfly", "High Fly", SAVER_DEPTH_16 | SAVER_DEPTH_32,
+    {ScreensaverType::NIXIE_CLOCK, "nixie", TR_NOOP("Nixie Clock"), SAVER_DEPTH_16 | SAVER_DEPTH_32,
+     PrintDisplay::SCENE},
+    {ScreensaverType::ANALOG_CLOCK, "analog", TR_NOOP("Analog Clock"),
+     SAVER_DEPTH_16 | SAVER_DEPTH_32, PrintDisplay::SCENE},
+    {ScreensaverType::EYES, "eyes", TR_NOOP("Eyes"), SAVER_DEPTH_16 | SAVER_DEPTH_32,
      PrintDisplay::SCENE},
 };
 
 inline constexpr size_t kScreensaverCount = std::size(kScreensavers);
 
 /// Translation key and English label of the dropdown's first option.
-inline constexpr const char* kScreensaverOffLabelKey = "Off";
+inline constexpr const char* kScreensaverOffLabelKey = TR_NOOP("Off");
 
 /// Stable name of OFF, the persisted value of a screensaver turned off.
 inline constexpr const char* kScreensaverOffName = "off";
 
 /// Translation key and English label of the dropdown's last option.
-inline constexpr const char* kScreensaverRandomLabelKey = "Random";
+inline constexpr const char* kScreensaverRandomLabelKey = TR_NOOP("Random");
 
 /// Stable name of RANDOM.
 inline constexpr const char* kScreensaverRandomName = "random";
@@ -281,26 +291,66 @@ runnable_screensaver(ScreensaverType configured, TooHeavy&& too_heavy,
     return configured;
 }
 
-/// What the settings dropdown offers with `configured` stored, in order: OFF, every registered
-/// saver `too_heavy(type)` does not reject, then RANDOM. When every saver is too heavy the
-/// configured one stays listed, and RANDOM only when it is the one stored, so the dropdown
-/// shows what is stored and choosing Off is a change.
-template <typename TooHeavy>
-std::vector<ScreensaverType> screensaver_choices(TooHeavy&& too_heavy, ScreensaverType configured) {
-    const ScreensaverType runs = runnable_screensaver(configured, too_heavy);
-    std::vector<ScreensaverType> choices{ScreensaverType::OFF};
+/// Whether this board can run a saver, as the dropdown and the fallbacks read it.
+enum class SaverFit : uint8_t {
+    RUNS,      ///< runnable here
+    TOO_SLOW,  ///< marked too heavy by the CPU gate; choosing it again clears the mark
+    NOT_BUILT, ///< this build has no instance of it
+};
+
+/// One option of the settings dropdown.
+struct ScreensaverChoice {
+    ScreensaverType type = ScreensaverType::OFF;
+    /// Listed, but the gate marked it too heavy here, so another saver runs in its place.
+    bool too_slow = false;
+
+    bool operator==(const ScreensaverChoice& o) const {
+        return type == o.type && too_slow == o.too_slow;
+    }
+};
+
+/// What the settings dropdown lists, and the option it selects.
+struct ScreensaverDropdown {
+    std::vector<ScreensaverChoice> choices;
+    size_t selected = 0;
+};
+
+/**
+ * @brief The settings dropdown with `configured` stored
+ *
+ * In order: OFF, every registered saver this build has (one the gate marked too heavy is
+ * marked too_slow), then RANDOM while any saver runs here or RANDOM is the stored choice. The
+ * stored choice is selected, so the dropdown shows what is stored even while a fallback runs;
+ * a stored saver this build lacks selects the saver that runs instead.
+ */
+template <typename Fit>
+ScreensaverDropdown screensaver_dropdown(Fit&& fit, ScreensaverType configured) {
+    const auto not_runnable = [&fit](ScreensaverType t) { return fit(t) != SaverFit::RUNS; };
+    ScreensaverDropdown out;
+    out.choices.push_back({ScreensaverType::OFF, false});
     bool any_runnable = false;
     for (const ScreensaverInfo& row : kScreensavers) {
-        const bool runnable = !too_heavy(row.type);
-        any_runnable = any_runnable || runnable;
-        if (row.type == runs || runnable) {
-            choices.push_back(row.type);
+        const SaverFit f = fit(row.type);
+        any_runnable = any_runnable || f == SaverFit::RUNS;
+        if (f != SaverFit::NOT_BUILT) {
+            out.choices.push_back({row.type, f == SaverFit::TOO_SLOW});
         }
     }
     if (any_runnable || configured == ScreensaverType::RANDOM) {
-        choices.push_back(ScreensaverType::RANDOM);
+        out.choices.push_back({ScreensaverType::RANDOM, false});
     }
-    return choices;
+    const auto index_of = [&out](ScreensaverType type) -> std::optional<size_t> {
+        for (size_t i = 0; i < out.choices.size(); i++) {
+            if (out.choices[i].type == type) {
+                return i;
+            }
+        }
+        return std::nullopt;
+    };
+    out.selected =
+        index_of(configured)
+            .value_or(index_of(runnable_screensaver(configured, not_runnable)).value_or(0));
+    return out;
 }
 
 /**
@@ -324,18 +374,6 @@ ScreensaverType random_screensaver(TooHeavy&& too_heavy, uint32_t roll, Screensa
                    : kDefaultScreensaverType;
     }
     return candidates[roll % candidates.size()];
-}
-
-/// Dropdown index of `runs` in `choices`, or 0 (Off) when it is missing, which choices built
-/// for the same stored saver never are.
-inline size_t screensaver_choice_index(const std::vector<ScreensaverType>& choices,
-                                       ScreensaverType runs) {
-    for (size_t i = 0; i < choices.size(); i++) {
-        if (choices[i] == runs) {
-            return i;
-        }
-    }
-    return 0;
 }
 
 } // namespace helix::ui

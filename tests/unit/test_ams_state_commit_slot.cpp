@@ -23,6 +23,7 @@
 #include "macro_param_cache.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
+#include "moonraker_client_mock_spoolman.h"
 #include "printer_discovery.h"
 #include "printer_state.h"
 #include "settings_manager.h"
@@ -49,7 +50,7 @@ using namespace helix;
 
 namespace {
 
-/// AFC-shaped mock: reports manages_active_spool()==true the way the real AFC
+/// A mock that reports manages_active_spool()==true the way the real AFC
 /// backend does. AmsBackendMock itself never does (it has no firmware behind
 /// it), so the F2LNLQCC regression has to stage the capability here.
 class ManagesActiveSpoolMock : public AmsBackendMock {
@@ -158,9 +159,7 @@ struct CommitFixture : LVGLTestFixture {
 
     /// Same, but with a backend whose manages_active_spool() reports true.
     MoonrakerAPIMock* setup_manages_active_spool(int spoolman_id) {
-        auto owned = std::make_unique<ManagesActiveSpoolMock>(4);
-        owned->set_afc_mode(true);
-        return install(std::move(owned), spoolman_id);
+        return install(std::make_unique<ManagesActiveSpoolMock>(4), spoolman_id);
     }
 
     /// Same, with a backend that switches the spool only on a load.
@@ -476,7 +475,9 @@ TEST_CASE("context-menu clear names the position in the backend's own word",
     helix::ui::set_test_notification_info_hook(nullptr);
 
     REQUIRE(notes.size() == 1);
-    CHECK(notes[0] == "Gate 3 spool cleared");
+    // Happy Hare counts its gates from 0, and so does the screen until the
+    // user picks a numbering.
+    CHECK(notes[0] == "Gate 2 spool cleared");
 }
 
 TEST_CASE("context-menu clear on the bypass sentinel names the external spool",
@@ -515,9 +516,7 @@ TEST_CASE("context-menu clear on the bypass sentinel names the external spool",
     CHECK(f.backend->get_slot_info(0).material == "PLA");
 }
 
-// ============================================================================
 // The lane source model: what a commit records as the user's own declaration
-// ============================================================================
 
 TEST_CASE("an AFC relink after a restart survives its own echo",
           "[ams][commit][lane][spoolman][afc]") {
@@ -553,11 +552,12 @@ TEST_CASE("registration stamps each backend with its own block", "[ams][commit][
     CommitFixture f;
     f.setup(0);
     auto& ams = AmsState::instance();
-    const int second = ams.add_backend(std::make_unique<AmsBackendMock>(4));
+    auto owned = std::make_unique<AmsBackendMock>(4);
+    AmsBackend* secondary = owned.get();
+    const int second = ams.add_backend(std::move(owned));
     REQUIRE(second == 1);
 
-    AmsBackend* primary = ams.get_backend(0);
-    AmsBackend* secondary = ams.get_backend(second);
+    AmsBackend* primary = ams.get_backend();
     REQUIRE(primary != nullptr);
     REQUIRE(secondary != nullptr);
 
@@ -615,6 +615,36 @@ TEST_CASE("a fresh load re-sends its spool after the server's active spool was c
     REQUIRE(f.backend->get_current_slot() == 0);
     REQUIRE(f.backend->is_filament_loaded());
     CHECK(f.client.spoolman_mock().get_mock_active_spool_id() == 9);
+}
+
+TEST_CASE("the bypass feeding asserts the spool linked to it",
+          "[ams][commit][spoolman_sync][bypass]") {
+    // The backend switches lane spools itself, as AFC does, and has no lane for
+    // the bypass spool.
+    CommitFixture f;
+    f.setup_manages_active_spool(9);
+    f.backend->set_operation_delay(0);
+    REQUIRE(f.backend->start().success());
+    auto& ams = AmsState::instance();
+    if (f.backend->is_filament_loaded()) {
+        REQUIRE(f.backend->unload_filament(f.backend->get_current_slot()).success());
+        f.backend->wait_for_operation_thread();
+    }
+    ams.sync_current_loaded_from_backend();
+    helix::ui::UpdateQueue::instance().drain();
+
+    // Linked while the bypass is not feeding: nothing to set yet.
+    SlotInfo external;
+    external.material = "ASA";
+    external.spoolman_id = 151;
+    ams.commit_external_spool_edit(external);
+    f.client.spoolman_mock().set_active_spool_id(0);
+
+    REQUIRE(f.backend->enable_bypass().success());
+    ams.sync_current_loaded_from_backend();
+    helix::ui::UpdateQueue::instance().drain();
+    REQUIRE(f.backend->get_current_slot() == helix::ui::kExternalSpoolSlot);
+    CHECK(f.client.spoolman_mock().get_mock_active_spool_id() == 151);
 }
 
 namespace {

@@ -6,9 +6,7 @@
 # assignment through qc_trigger_re.
 # shellcheck disable=SC2034,SC2154
 
-# ====================================================================
 # Filament-op code asks capability questions, never the backend type
-# ====================================================================
 qc_filament_ops_neutral() {
   local EXIT_CODE=0
   local SECTION_START

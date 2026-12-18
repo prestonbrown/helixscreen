@@ -26,7 +26,7 @@ class ChamberDryerModal : public Modal {
     /// controller or no dryer to drive.
     static bool show_owned();
 
-    /// "PLA 55°C/4h": the preset as the dryer will run it.
+    /// "PLA · 55°C · 4h": the preset as the dryer will run it.
     static std::string preset_label(const DryingPreset& preset, const DryerInfo& dryer);
 
   protected:

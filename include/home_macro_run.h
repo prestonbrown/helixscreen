@@ -19,8 +19,9 @@ struct HomeMacroRun {
     /// The control's own "Require Confirmation?" choice; a dangerous macro is confirmed
     /// whatever it says.
     bool require_confirmation = true;
-    /// Where a confirmation or parameter dialog hangs; nullptr runs without dialogs except
-    /// that a dangerous macro is then refused.
+    /// Where a parameter dialog hangs. nullptr runs without the parameter and "Run X?"
+    /// dialogs, refuses a dangerous macro, and still asks before a macro while a print
+    /// holds the machine: that dialog needs no parent.
     lv_obj_t* parent_screen = nullptr;
     const char* caller_tag = "HomeMacro"; ///< log tag
 };

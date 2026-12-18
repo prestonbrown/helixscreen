@@ -7,6 +7,7 @@
 
 #include "core/subject.h"
 #include "lvgl/lvgl.h"
+#include "subject_managed_panel.h"
 #include "wizard_step.h"
 
 #include <memory>
@@ -138,11 +139,14 @@ class WizardPrinterIdentifyStep : public helix::wizard::Step {
     static int find_printer_type_index(const std::string& printer_name);
 
   private:
+    /// Clears the init flag and resets the subjects, so the next init_subjects()
+    /// seeds them again.
+    void forget_subjects();
+
     friend class WizardPrinterIdentifyStepTestAccess;
 
     lv_obj_t* screen_root_ = nullptr;
 
-    // Printer preview image widget
     lv_obj_t* printer_preview_image_ = nullptr;
 
     // Printer type list container (populated once, reparented across wizard visits)
@@ -161,6 +165,9 @@ class WizardPrinterIdentifyStep : public helix::wizard::Step {
     lv_obj_t* tile_cache_container_ = nullptr;
 
     // Subjects
+    /// Owns the names the subjects below are published under, and withdraws them when
+    /// this step is destroyed.
+    SubjectManager subjects_;
     helix::Subject printer_name_{};
     helix::Subject printer_type_selected_{};
     helix::Subject printer_detection_status_{};
@@ -203,7 +210,6 @@ class WizardPrinterIdentifyStep : public helix::wizard::Step {
 
     // Printer type list helpers
     void populate_printer_type_list();
-    void update_list_selection(int selected_index);
     static void on_printer_type_item_clicked(lv_event_t* e);
 
     // Selector helpers (search + vendor drill-in over selector_entries_)
@@ -227,9 +233,7 @@ class WizardPrinterIdentifyStep : public helix::wizard::Step {
     static void on_vendor_tile_clicked(lv_event_t* e);
 };
 
-// ============================================================================
 // Auto-Detection Infrastructure
-// ============================================================================
 
 /**
  * @brief Printer auto-detection hint (confidence + reasoning)

@@ -3,6 +3,9 @@
 
 #include "ui_toolhead_badge.h"
 
+#include "ui_row_text.h"
+
+#include "display_numbering.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "helix/ui/text_metrics.h"
 #include "theme_manager.h"
@@ -92,6 +95,13 @@ GlyphBounds toolhead_bounds(ToolheadStyle style, int32_t cx, int32_t nozzle_y, i
             cx + tenths_up(scale, e.right), nozzle_y + tenths_up(scale, e.bottom)};
 }
 
+bool toolhead_hit(ToolheadStyle style, lv_point_t point, int32_t cx, int32_t nozzle_y,
+                  int32_t scale, int32_t margin) {
+    const GlyphBounds b = toolhead_bounds(style, cx, nozzle_y, scale);
+    return point.x >= b.left - margin && point.x <= b.right + margin && point.y >= b.top - margin &&
+           point.y <= b.bottom + margin;
+}
+
 int32_t toolhead_nozzle_standing_on(ToolheadStyle style, int32_t bottom_y, int32_t scale) {
     return bottom_y - toolhead_bounds(style, 0, 0, scale).bottom;
 }
@@ -101,7 +111,7 @@ ToolheadInlet toolhead_inlet(ToolheadStyle style, int32_t nozzle_y, int32_t scal
         const ToolheadArtPoint entry = toolhead_art_entry(*art, 0, nozzle_y, scale);
         return {-entry.x, entry.y};
     }
-    return {0, nozzle_y - scale * 2};
+    return {0, top_of(style, nozzle_y, scale)};
 }
 
 ToolBadgeColors tool_badge_colors(bool is_override) {
@@ -109,6 +119,16 @@ ToolBadgeColors tool_badge_colors(bool is_override) {
     // Both fills are accents, so the label starts from the palette text colour
     // and shifts toward its pole as 4:1 needs.
     return {bg, theme_manager_get_contrast_adjusted_text(theme_manager_get_color("text"), bg)};
+}
+
+void paint_tool_badge(lv_obj_t* badge, int tool, bool is_override) {
+    if (!badge)
+        return;
+    set_row_label_text(badge, "tool_badge_label", tool_label(tool).c_str());
+    lv_obj_set_state(badge, LV_STATE_USER_1, is_override);
+    if (lv_obj_t* label = lv_obj_find_by_name(badge, "tool_badge_label"))
+        // DECLARATIVE_OK: the text color is computed for contrast against the fill
+        lv_obj_set_style_text_color(label, tool_badge_colors(is_override).text, LV_PART_MAIN);
 }
 
 ToolBadgeLook tool_badge_look(bool is_override) {
@@ -132,6 +152,11 @@ lv_area_t toolhead_badge_rect(const GlyphBounds& glyph, int32_t width, int32_t h
     // third of its width and half its height over the glyph, never reaching
     // the nozzle's center column.
     const int32_t mid = (glyph.left + glyph.right) / 2;
+    if (corner == BadgeCorner::BelowCenter) {
+        const int32_t x1 = mid - width / 2;
+        const int32_t y1 = glyph.bottom + inset + 1;
+        return {x1, y1, x1 + width - 1, y1 + height - 1};
+    }
     if (corner == BadgeCorner::UpperLeft) {
         const int32_t x2 = LV_MIN(glyph.left + width / 3, mid - inset - 1);
         const int32_t y2 = glyph.top + height / 2;
@@ -152,12 +177,16 @@ int32_t tool_badge_width(const ToolBadgeLook& look, const char* label) {
     return LV_MAX(look.min_width, text + 2 * look.pad_h);
 }
 
+int32_t tool_badge_row_step(const ToolBadgeLook& look) {
+    return tool_badge_width(look, "T00") + theme_manager_get_spacing("space_xs");
+}
+
 void draw_toolhead_badge(lv_layer_t* layer, const ToolBadgeLook& look, const GlyphBounds& glyph,
-                         const char* label) {
+                         const char* label, BadgeCorner corner) {
     if (!label || !label[0] || !look.font)
         return;
     const lv_area_t area =
-        toolhead_badge_rect(glyph, tool_badge_width(look, label), look.height, look.inset);
+        toolhead_badge_rect(glyph, tool_badge_width(look, label), look.height, look.inset, corner);
 
     lv_draw_fill_dsc_t fill;
     lv_draw_fill_dsc_init(&fill);

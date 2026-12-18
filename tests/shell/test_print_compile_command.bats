@@ -23,19 +23,19 @@ pcc() {
 }
 
 @test "a src/ TU prints the app rule's command" {
-    run pcc F=src/system/config.cpp
+    run pcc F=src/settings/config.cpp
     [ "$status" -eq 0 ]
     [ "${#lines[@]}" -eq 1 ]
     contains "-include include/lvgl_pch.h" "$output"
     contains "-DHELIX_VERSION=\"$(cat VERSION.txt)\"" "$output"
     contains "-DLV_CONF_INCLUDE_SIMPLE" "$output"
     lacks "-Itests" "$output"
-    [[ "$output" == *" -c src/system/config.cpp" ]] || fail "not the file's command: $output"
+    [[ "$output" == *" -c src/settings/config.cpp" ]] || fail "not the file's command: $output"
 }
 
 @test "a tests/ TU carries the test rule's include path and the test binary's defines" {
     local app tst
-    app=$(pcc F=src/system/config.cpp)
+    app=$(pcc F=src/settings/config.cpp)
     tst=$(pcc F=tests/unit/test_json_utils.cpp)
     contains " -Itests " "$tst"
     [[ "$tst" == *" -c tests/unit/test_json_utils.cpp" ]] || fail "not the file's command: $tst"
@@ -67,37 +67,53 @@ pcc() {
 }
 
 @test "with -k, a file no rule compiles does not hide the others" {
-    run pcc -k F="README.md src/system/config.cpp"
+    run pcc -k F="README.md src/settings/config.cpp"
     [ "$status" -ne 0 ]
     [ "${#lines[@]}" -eq 1 ]
-    [[ "$output" == *" -c src/system/config.cpp" ]] || fail "lost the compilable file: $output"
+    [[ "$output" == *" -c src/settings/config.cpp" ]] || fail "lost the compilable file: $output"
 }
 
 # A target-specific CXXFLAGS on an object never reaches a recipe outside that
 # object, so print-compile-command repeats them; this fails the day an object
 # gains one the target does not carry.
-@test "every target-specific CXXFLAGS on an app object reaches its source's command" {
-    local db obj flags src seen=0
-    db=$(make_db)
+# usage: check_target_specific_flags <object dir> [make args...]
+check_target_specific_flags() {
+    local objdir=$1 db obj flags src seen=0
+    shift
+    db=$(make_db "$@")
     while IFS= read -r line; do
         obj=${line%%: *}
         flags=${line#*+= }
-        src="src/${obj#build/obj/}"
+        # A rule written with a variable is shown unexpanded; compare its value.
+        if [[ $flags =~ ^\$\(([A-Za-z0-9_]+)\)$ ]]; then
+            flags=$(scratch_make -s "$@" "print-var-${BASH_REMATCH[1]}" | tail -n 1)
+        fi
+        src="src/${obj#"$objdir"/}"
         src="${src%.o}.cpp"
         [ -f "$src" ] || continue
         seen=$((seen + 1))
-        run pcc F="$src"
+        run pcc "$@" F="$src"
         [ "$status" -eq 0 ] || fail "no command for $src"
         contains " $flags " "$output "
-    done < <(grep -E '^build/obj/[^ :]+\.o: CXXFLAGS \+= ' <<<"$db")
+    done < <(grep -E "^$objdir/[^ :]+\.o: CXXFLAGS \+= " <<<"$db")
     [ "$seen" -gt 0 ] || fail "the database showed no target-specific CXXFLAGS on any object"
+}
+
+@test "every target-specific CXXFLAGS on an app object reaches its source's command" {
+    check_target_specific_flags build/obj
+}
+
+# A size-tuned target adds its own (the screensavers at -O2), which a desktop
+# build never shows.
+@test "the same holds on a size-tuned cross target" {
+    check_target_specific_flags build/armv7/obj PLATFORM_TARGET=armv7
 }
 
 @test "printing a command builds nothing" {
     local tree
     tree=$(scratch_tree)
     rm -rf "$tree/build"/*
-    run pcc F="src/system/config.cpp tests/unit/test_json_utils.cpp"
+    run pcc F="src/settings/config.cpp tests/unit/test_json_utils.cpp"
     [ "$status" -eq 0 ]
     # Parsing the Makefile writes its dot-file stamps (flags, patch id, ABI), as
     # every invocation does; anything else is something built.

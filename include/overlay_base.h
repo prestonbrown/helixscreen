@@ -90,7 +90,7 @@ class OverlayBase : public ViewLifecycleBase, public helix::FullPageContent {
     OverlayBase& operator=(const OverlayBase&) = delete;
 
     //
-    // === Core Interface (must implement) ===
+    // Core Interface (must implement)
     //
 
     /**
@@ -202,6 +202,28 @@ class OverlayBase : public ViewLifecycleBase, public helix::FullPageContent {
     void close();
 
     /**
+     * @brief Put this overlay on top of the navigation stack
+     *
+     * Re-pushes it when another screen buried it (Print Status opens itself
+     * on every print start, over a tuner whose test print it is). A buried
+     * overlay is dropped first and pushed again once the navigation manager
+     * has let go of it, retrying up to @p attempts_left ticks.
+     *
+     * @return true when the overlay is on its way back on top (shown, or taken
+     *         off the stack to be pushed again), so an on_activate() follows;
+     *         false when it already was on top, or the retries ran out
+     */
+    bool raise_to_top(int attempts_left = kRaiseAttempts);
+    static constexpr int kRaiseAttempts = 60;
+
+    /// raise_to_top() has taken this overlay off the stack to push it again
+    /// and has neither pushed it nor given up yet: a deactivation now is the
+    /// raise, not the user leaving.
+    bool raise_in_progress() const {
+        return raise_in_progress_;
+    }
+
+    /**
      * @brief The open overlay whose widget tree the event's widget sits in
      *
      * XML event callbacks are registered once per process and carry no `this`;
@@ -245,7 +267,7 @@ class OverlayBase : public ViewLifecycleBase, public helix::FullPageContent {
     const char* get_name() const override = 0;
 
     //
-    // === Optional Hooks (override as needed) ===
+    // Optional Hooks (override as needed)
     //
 
     /**
@@ -288,7 +310,7 @@ class OverlayBase : public ViewLifecycleBase, public helix::FullPageContent {
     virtual void cleanup();
 
     //
-    // === State Queries ===
+    // State Queries
     //
 
     /**
@@ -356,6 +378,15 @@ class OverlayBase : public ViewLifecycleBase, public helix::FullPageContent {
         return subjects_initialized_;
     }
 
+    /// Runs init_subjects() unless it already ran: what show() does, for code that
+    /// needs the subjects before the overlay is shown.
+    void ensure_subjects() {
+        if (!subjects_initialized_) {
+            init_subjects();
+            subjects_initialized_ = true;
+        }
+    }
+
   protected:
     /**
      * @brief Default constructor (protected - use derived classes)
@@ -388,7 +419,7 @@ class OverlayBase : public ViewLifecycleBase, public helix::FullPageContent {
     lv_obj_t* create_overlay_from_xml(lv_obj_t* parent, const char* component_name);
 
     //
-    // === Protected State ===
+    // Protected State
     //
 
     helix::ui::WidgetRef overlay_root_; ///< Root widget of overlay UI
@@ -396,6 +427,7 @@ class OverlayBase : public ViewLifecycleBase, public helix::FullPageContent {
     bool subjects_initialized_ = false; ///< True after init_subjects() called
     bool visible_ = false;              ///< True when overlay is visible
     bool cleanup_called_ = false;       ///< True after cleanup() called
+    bool raise_in_progress_ = false;    ///< See raise_in_progress()
 
     /**
      * @brief Per-open work that needs the root (populate, seed state)
@@ -418,18 +450,28 @@ class OverlayBase : public ViewLifecycleBase, public helix::FullPageContent {
     virtual void on_dismissed() {}
 
     /**
-     * @brief Called after widget tree is destroyed by destroy_overlay_ui()
+     * @brief Called after widget tree is destroyed by destroy_overlay_ui() or rebuild()
      *
      * Override to null derived-class widget pointers so that create()
      * works correctly when re-invoked. The base overlay_root_ is already
      * nulled before this is called.
      *
+     * rebuild() calls it on every layout change, for closed cached overlays
+     * too, and create() follows at once: work the view owns (a pending
+     * command, a download, queued state) must survive it. rebuilding_tree()
+     * tells the two cases apart.
+     *
      * Default implementation does nothing.
      */
     virtual void on_ui_destroyed() {}
 
+    /// True while rebuild() tears the tree down to create it again at once.
+    [[nodiscard]] bool rebuilding_tree() const {
+        return rebuilding_tree_;
+    }
+
     //
-    // === Subject Init/Deinit Guards ===
+    // Subject Init/Deinit Guards
     //
 
     /**
@@ -487,6 +529,7 @@ class OverlayBase : public ViewLifecycleBase, public helix::FullPageContent {
     }
 
   private:
+    bool rebuilding_tree_ = false; ///< set by rebuild() around on_ui_destroyed()
     void on_view_hidden() override;
     void report_foreign_close_callback() const;
 
@@ -560,6 +603,10 @@ struct TeardownHooks {
     /// covers the heap-owned ones such as PluginSettingsOverlay, held by
     /// PluginHost.
     std::optional<helix::LifetimeToken> owner{};
+    /// Asked right after the step-1 drain: true stops the teardown and keeps the
+    /// tree. A drop of a hidden tree passes one, since the drained work can open
+    /// the tree again.
+    std::function<bool()> keep_after_drain{};
 
     static TeardownHooks before(std::function<void()> fn) {
         return {std::move(fn), nullptr};

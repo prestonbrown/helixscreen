@@ -15,6 +15,7 @@
  * Run with: ./build/bin/helix-tests "[tool_switcher]"
  */
 
+#include "../test_helpers/sample_checks.h"
 #include "src/ui/panel_widgets/tool_switcher_layout.h"
 
 #include <vector>
@@ -268,26 +269,31 @@ TEST_CASE("Tool switcher layout: Single fills the whole box", "[tool_switcher][1
 
 TEST_CASE("Tool switcher layout: no mode yields a cell under the touch floor",
           "[tool_switcher][1784]") {
+    helix::test::SampleChecks samples;
+    int layouts = 0;
     for (const bool park : {true, false}) {
         for (int heads = 1; heads <= 16; heads++) {
             for (int w = 40; w <= 260; w += 6) {
                 for (int h = 40; h <= 260; h += 6) {
+                    layouts++;
                     const ToolSwitcherLayout l = decide_tool_switcher_layout(
                         heads, w, h, kMin, kGap, 18, 16, helix::ToolSwitcherActions{park, false});
                     INFO(heads << " heads on " << w << "x" << h << (park ? "" : ", no Park") << ": "
                                << mode_name(l.mode) << " " << l.cell_w << "x" << l.cell_h);
                     if (l.mode == ToolSwitcherMode::Single && (w < kMin || h < kMin)) {
-                        REQUIRE(l.cell_w == w);
-                        REQUIRE(l.cell_h == h);
+                        SAMPLE_REQUIRE(samples, l.cell_w == w, heads * 100000 + w * 400 + h);
+                        SAMPLE_REQUIRE(samples, l.cell_h == h, heads * 100000 + w * 400 + h);
                         continue;
                     }
-                    REQUIRE(l.cell_w >= kMin);
-                    REQUIRE(l.cell_h >= kMin);
-                    REQUIRE(l.rail_h <= h);
+                    SAMPLE_REQUIRE(samples, l.cell_w >= kMin, heads * 100000 + w * 400 + h);
+                    SAMPLE_REQUIRE(samples, l.cell_h >= kMin, heads * 100000 + w * 400 + h);
+                    SAMPLE_REQUIRE(samples, l.rail_h <= h, heads * 100000 + w * 400 + h);
                 }
             }
         }
     }
+    // Two parks, sixteen head counts and 37 by 37 sizes.
+    CHECK(layouts == 2 * 16 * 37 * 37);
 }
 
 TEST_CASE("Tool switcher layout: a detail block fits under a tall rail", "[tool_switcher][1784]") {
@@ -402,9 +408,7 @@ TEST_CASE("Tool switcher strip: about 9% of the cell, never under 3 px", "[tool_
     CHECK(tool_switcher_strip_px(0) == 3);
 }
 
-// ============================================================================
 // Action cells: Park and the feeder
-// ============================================================================
 
 namespace {
 // An eight-track strip one cell tall: 2x1 plus two more cells of 119 px pitch.
@@ -498,9 +502,7 @@ TEST_CASE("Tool switcher layout: no action offered decides exactly as before",
     }
 }
 
-// ============================================================================
 // The picker grid
-// ============================================================================
 
 TEST_CASE("Tool picker: at most three columns up to six heads, four beyond, rows balanced",
           "[tool_switcher][picker]") {
@@ -564,23 +566,26 @@ TEST_CASE("Tool picker: a small screen shrinks the cells to the floor, then scro
         CHECK(g.cell == kMin);
     }
     SECTION("no cell is ever under the floor") {
+        helix::test::SampleChecks samples;
+        std::size_t grids = 0;
         for (int heads = 1; heads <= 12; heads++) {
             for (int w = 40; w <= 500; w += 23) {
                 for (int h = 40; h <= 400; h += 23) {
                     const auto g = fit_tool_picker_grid(heads, w, h, kMin, kGap, 72);
                     INFO(heads << " heads on " << w << "x" << h);
-                    REQUIRE(g.cell >= kMin);
-                    REQUIRE(g.cols * g.rows >= heads);
+                    SAMPLE_REQUIRE(samples, g.cell >= kMin, heads);
+                    SAMPLE_REQUIRE(samples, g.cols * g.rows >= heads, heads);
+                    grids++;
                 }
             }
         }
+        REQUIRE(grids == 12 * 21 * 16);
+        samples.done(2 * grids);
     }
     CHECK(fit_tool_picker_grid(0, 440, 150, kMin, kGap, 72).cols == 0);
 }
 
-// ============================================================================
 // The filament band and the cell state
-// ============================================================================
 
 TEST_CASE("Tool switcher band: labelled where a small line fits, else a plain bar",
           "[tool_switcher][band]") {

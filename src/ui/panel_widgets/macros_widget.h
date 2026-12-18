@@ -9,14 +9,11 @@ namespace helix {
 
 class MacrosWidget : public TiledPanelWidget {
   public:
-    MacrosWidget();
+    explicit MacrosWidget(const std::string& instance_id);
     ~MacrosWidget() override;
 
     void attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) override;
     void detach() override;
-    const char* id() const override {
-        return "macros";
-    }
 
     static void clicked_cb(lv_event_t* e);
 

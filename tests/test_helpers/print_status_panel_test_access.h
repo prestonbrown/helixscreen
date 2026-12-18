@@ -4,6 +4,8 @@
 
 #include "ui_panel_print_status.h"
 
+#include "printer_print_state.h"
+
 #include <set>
 #include <string>
 
@@ -66,6 +68,11 @@ class PrintStatusPanelTestAccess {
     /// The printer tile's chips and the job tile's checklist.
     static helix::ui::PrintStatusTiles& tiles(PrintStatusPanel& panel) {
         return panel.tiles_;
+    }
+
+    /// Measure overlay_content and publish the arrangement, as a resize does.
+    static void relayout(PrintStatusPanel& panel) {
+        panel.relayout();
     }
 
     /// The preview card's camera stream exists (it may still be connecting).
@@ -198,6 +205,17 @@ class PrintStatusPanelTestAccess {
     /// The tree teardown the overlay's destroy-on-close runs.
     static void ui_destroyed(PrintStatusPanel& panel) {
         panel.on_ui_destroyed();
+    }
+
+    /// What tearing the tree down for a rebuild does to the preview: park, then forget.
+    static void tear_down_preview_for_rebuild(PrintStatusPanel& panel) {
+        panel.preview_.park_for_new_tree();
+        panel.preview_.on_tree_destroyed();
+    }
+
+    /// The exclude manager, which outlives the panel's tree.
+    static helix::ui::PrintExcludeObjectManager* exclude_manager(PrintStatusPanel& panel) {
+        return panel.exclude_manager_.get();
     }
 
     /// The file whose geometry the panel records as loaded in the viewer.

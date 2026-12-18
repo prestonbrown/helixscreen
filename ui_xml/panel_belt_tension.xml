@@ -4,6 +4,20 @@
 <!-- Belt Tension Panel - Two resonance sweeps, compared -->
 <!-- States: 0=START, 1=RUNNING, 2=RESULTS, 3=ERROR, 4=TUNING -->
 <component>
+  <consts>
+    <!-- The start cards' buttons: button_height's values, chosen on the cramped
+         axis rather than the height, so a portrait screen's stacked cards keep
+         landscape-sized buttons and give the height to the sketch and animation. -->
+    <px name="bt_start_button_h_micro" value="26"/>
+    <px name="bt_start_button_h_tiny" value="44"/>
+    <px name="bt_start_button_h_small" value="48"/>
+    <px name="bt_start_button_h_medium" value="52"/>
+    <px name="bt_start_button_h_large" value="72"/>
+    <px name="bt_start_button_h_xlarge" value="80"/>
+    <px name="bt_start_button_h_xxlarge" value="96"/>
+    <!-- Portrait: the start cards' pictures as thumbnails beside their titles. -->
+    <px name="bt_sketch_thumb" value="110"/>
+  </consts>
   <subjects>
     <!-- Below medium in landscape (not the ultrawide sidebar) the button rows are tight:
          decorative icons go and the short labels take only their own width -->
@@ -25,6 +39,37 @@
     <!-- sits in a fixed-width sidebar on the right instead of stretching. -->
     <style name="bt_flow_column" layout="flex" flex_flow="column"/>
     <style name="bt_flow_row" layout="flex" flex_flow="row"/>
+    <!-- A Start card: side by side in landscape, stacked in portrait -->
+    <style name="bt_card_beside" width="0" height="100%" flex_grow="1"/>
+    <style name="bt_card_stacked" width="100%" height="0" flex_grow="1"/>
+    <style name="bt_card_stacked_fit" width="100%" height="content" flex_grow="0"/>
+    <!-- The start page: side by side, the cards take the height and the Last check
+         line sits at the foot; stacked, the cards fit their content and the line
+         follows them at the cards' own spacing, the spare height below. -->
+    <style name="bt_cards_fill" height="0" flex_grow="1"/>
+    <style name="bt_cards_fit" height="content" flex_grow="0"/>
+    <style name="bt_start_gap_tight" pad_row="#space_sm"/>
+    <style name="bt_start_gap_cards" pad_row="#space_md"/>
+    <!-- Each start card's top: its picture over the title in landscape, the picture
+         as a thumbnail beside the title and its description in portrait. -->
+    <style name="bt_card_top_column"
+           width="100%" height="0" flex_grow="1" layout="flex" flex_flow="column" pad_row="#space_xs"/>
+    <style name="bt_card_top_row"
+           width="100%" height="content" flex_grow="0" layout="flex" flex_flow="row" pad_column="#space_md"
+           flex_cross_place="center"/>
+    <style name="bt_sketch_fill" width="100%" height="0" flex_grow="1"/>
+    <style name="bt_sketch_thumb" width="#bt_sketch_thumb" height="#bt_sketch_thumb" flex_grow="0"/>
+    <style name="bt_card_titles_full" width="100%" flex_grow="0"/>
+    <style name="bt_card_titles_beside" width="0" flex_grow="1"/>
+    <!-- The pluck animation keeps its own aspect, so in portrait it sits centred in
+         a framed square the size of the sketch, which draws the same frame. -->
+    <style name="bt_anim_box_fill"
+           width="100%" height="0" flex_grow="1" border_width="0" layout="flex" flex_flow="column"/>
+    <style name="bt_anim_box_thumb"
+           width="#bt_sketch_thumb" height="#bt_sketch_thumb" flex_grow="0" border_width="2" border_color="#border"
+           radius="#space_sm" layout="flex" flex_flow="column" flex_main_place="center" flex_cross_place="center"/>
+    <style name="bt_anim_fill" height="0" flex_grow="1"/>
+    <style name="bt_anim_fit" flex_grow="0"/>
     <style name="bt_main_full" width="100%" height="100%" flex_grow="1" pad_all="0"/>
     <style name="bt_main_side"
            width="#belt_sidebar_w" height="100%" flex_grow="0" pad_top="0" pad_bottom="0" pad_right="0"
@@ -33,17 +78,10 @@
     <style name="bt_half_w" width="50%"/>
     <style name="bt_side_w" width="#belt_sidebar_w"/>
     <style name="bt_grow" flex_grow="1"/>
-    <style name="bt_cross_end" flex_cross_place="end"/>
     <style name="bt_main_end" flex_main_place="end"/>
     <!-- Portrait: the chart stops at about its width, so a tall screen leaves -->
     <!-- space under the controls instead of a chart taller than it is wide. -->
     <style name="bt_chart_cap" max_height="#belt_chart_max_h"/>
-    <!-- Portrait START stacks: the sketch on top takes the spare height, the text under it -->
-    <style name="bt_w40" width="40%"/>
-    <style name="bt_full_w_grow" width="100%" flex_grow="1"/>
-    <style name="bt_start_text_row" height="100%" flex_grow="1"/>
-    <style name="bt_start_text_side" width="#belt_sidebar_w" height="100%"/>
-    <style name="bt_start_text_col" width="100%" height="content" flex_grow="0"/>
     <!-- Portrait: a button row wraps, and the button given bt_own_line takes -->
     <!-- a line of its own, so the rest keep room for their labels -->
     <style name="bt_flow_row_wrap" layout="flex" flex_flow="row_wrap"/>
@@ -59,16 +97,29 @@
     <style name="bt_right_line" layout="flex" flex_flow="row" flex_main_place="space_between"/>
     <style name="bt_own_line" width="100%" flex_grow="0" flex_main_place="center"/>
     <style name="bt_grow_main_end" flex_grow="1" flex_main_place="end"/>
+    <!-- START is the calibration intro, which brings its own margins -->
+    <style name="bt_content_padded" pad_top="0" pad_bottom="#space_md" pad_left="#space_lg" pad_right="#space_lg"/>
+    <style name="bt_content_flush" pad_all="0"/>
+    <style name="bt_accel_ok" text_color="#success"/>
+    <style name="bt_accel_unknown" text_color="#text"/>
   </styles>
   <view name="panel_belt_tension"
         extends="lv_obj" width="#overlay_width_transient" height="100%" align="right_mid" style_border_width="0"
-        style_pad_all="0" style_bg_opa="255" style_bg_color="#card_bg" scrollable="false" flex_flow="column">
-    <header_bar name="overlay_header"
-                title="Belt Tension" hide_action_button="true" action_button_icon="refresh"
-                action_button_callback="belt_tension_start_cb" action_button_disabled_cond="nav_buttons_enabled eq 0"/>
-    <lv_obj name="overlay_content"
-            width="100%" flex_grow="1" style_pad_top="0" style_pad_bottom="#space_md" style_pad_left="#space_lg"
-            style_pad_right="#space_lg" style_pad_gap="#space_sm" scrollable="false">
+        style_pad_all="0" style_pad_gap="0" style_bg_opa="255" style_bg_color="#card_bg" scrollable="false"
+        flex_flow="column">
+    <header_bar name="overlay_header" title="Belt Tension">
+      <header_bar-actions>
+        <header_action name="btn_belt_names" text="Which belt is which?" callback="belt_tension_names_cb">
+          <bind_flag_if_not_eq subject="belt_tension_state" flag="hidden" ref_value="0"/>
+        </header_action>
+        <header_action name="btn_belt_settle_options" icon="cog" callback="belt_tension_settle_options_cb">
+          <bind_flag_if_not_eq subject="belt_tension_state" flag="hidden" ref_value="0"/>
+        </header_action>
+      </header_bar-actions>
+    </header_bar>
+    <lv_obj name="overlay_content" width="100%" flex_grow="1" style_pad_gap="#space_sm" scrollable="false">
+      <bind_style_if_not_eq name="bt_content_padded" subject="belt_tension_state" ref_value="0"/>
+      <bind_style_if_eq name="bt_content_flush" subject="belt_tension_state" ref_value="0"/>
       <bind_style_if name="bt_flow_column" cond="ui_is_ultrawide eq 0"/>
       <bind_style_if name="bt_flow_row" cond="ui_is_ultrawide eq 1"/>
       <bind_state_if_not_eq subject="nav_buttons_enabled" state="disabled" ref_value="1"/>
@@ -77,15 +128,15 @@
       <lv_obj name="chart_host_wide"
               width="0" height="100%" flex_grow="1" style_pad_all="0" style_radius="#border_radius" style_bg_opa="0"
               scrollable="false">
-        <bind_flag_if cond="ui_is_ultrawide eq 0 or bt_chart_available eq 0 or belt_tension_state eq 0 or belt_tension_state eq 3"
+        <bind_flag_if cond="ui_is_ultrawide eq 0 or bt_chart_available eq 0 or belt_tension_state eq 0 or belt_tension_state eq 3 or belt_tension_state eq 5"
                       flag="hidden"/>
       </lv_obj>
       <!-- Everything but the wide chart: the whole panel, or the ultrawide sidebar -->
       <lv_obj name="bt_main" flex_flow="column" style_pad_gap="#space_sm" scrollable="false">
         <bind_style_if name="bt_main_full"
-                       cond="ui_is_ultrawide eq 0 or bt_chart_available eq 0 or belt_tension_state eq 0 or belt_tension_state eq 3"/>
+                       cond="ui_is_ultrawide eq 0 or bt_chart_available eq 0 or belt_tension_state eq 0 or belt_tension_state eq 3 or belt_tension_state eq 5"/>
         <bind_style_if name="bt_main_side"
-                       cond="ui_is_ultrawide eq 1 and bt_chart_available eq 1 and belt_tension_state ne 0 and belt_tension_state ne 3"/>
+                       cond="ui_is_ultrawide eq 1 and bt_chart_available eq 1 and belt_tension_state ne 0 and belt_tension_state ne 3 and belt_tension_state ne 5"/>
         <!-- ============================================================ -->
         <!-- HERO ROW - shared by RUNNING and RESULTS. Each side carries -->
         <!-- its path label above the status note; the centre is the run -->
@@ -95,8 +146,7 @@
         <lv_obj name="hero_row"
                 width="100%" height="content" style_pad_all="0" flex_flow="row" style_flex_main_place="space_between"
                 style_flex_cross_place="center" scrollable="false">
-          <bind_flag_if cond="belt_tension_state eq 0 or belt_tension_state eq 3 or belt_tension_state eq 4"
-                        flag="hidden"/>
+          <bind_flag_if cond="belt_tension_state eq 0 or belt_tension_state ge 3" flag="hidden"/>
           <!-- Left slot: Path A, or Path B when the layout names A the right belt -->
           <!-- (bt_slots_swapped). Its name opens "Which belt is which?" -->
           <lv_obj width="28%" height="content" style_pad_all="0" flex_flow="column" scrollable="false">
@@ -180,88 +230,132 @@
           </lv_obj>
         </lv_obj>
         <!-- ============================================================ -->
-        <!-- STATE 0: START - which way each path is shaken, what will run -->
+        <!-- STATE 0: START - two ways to compare the belts, side by side:  -->
+        <!-- Sweep (the toolhead shakes) and Pluck (the user plucks)         -->
         <!-- ============================================================ -->
         <lv_obj name="state_start"
-                width="100%" flex_grow="1" style_pad_all="0" flex_flow="column" style_pad_gap="#space_sm"
-                scrollable="false">
+                width="100%" flex_grow="1" style_pad_hor="#space_lg" style_pad_top="0" style_pad_bottom="#space_md"
+                flex_flow="column" scrollable="false">
           <bind_flag_if_not_eq subject="belt_tension_state" flag="hidden" ref_value="0"/>
-          <!-- Ultrawide: the sketch grows on the left; the text and Start keep the sidebar's width -->
-          <bind_style_if name="bt_cross_end" cond="ui_is_ultrawide eq 1"/>
-          <lv_obj width="100%" flex_grow="1" style_pad_all="0" style_pad_gap="#space_lg" scrollable="false">
+          <bind_style_if name="bt_start_gap_tight" cond="ui_is_portrait eq 0"/>
+          <bind_style_if name="bt_start_gap_cards" cond="ui_is_portrait eq 1"/>
+          <!-- Why both are refused, shown only when they are: one gate serves both -->
+          <lv_obj width="100%"
+                  height="content" style_pad_all="0" flex_flow="row" style_flex_cross_place="center"
+                  style_pad_gap="#space_sm" style_bg_opa="0" style_border_width="0" scrollable="false">
+            <bind_flag_if_eq subject="bt_can_start" flag="hidden" ref_value="1"/>
+            <icon src="alert" size="sm" variant="warning"/>
+            <text_small name="bt_gate_message_label" flex_grow="1" bind_text="bt_gate_message" long_mode="wrap"/>
+          </lv_obj>
+          <lv_obj name="bt_start_cards"
+                  width="100%" style_pad_all="0" style_pad_gap="#space_md" style_bg_opa="0" style_border_width="0"
+                  scrollable="false">
             <bind_style_if name="bt_flow_row" cond="ui_is_portrait eq 0"/>
             <bind_style_if name="bt_flow_column" cond="ui_is_portrait eq 1"/>
-            <belt_path_sketch name="bt_sketch" height="100%">
-              <bind_style_if name="bt_w40" cond="ui_is_portrait eq 0"/>
-              <bind_style_if name="bt_grow" cond="ui_is_ultrawide eq 1"/>
-              <bind_style_if name="bt_full_w_grow" cond="ui_is_portrait eq 1"/>
-            </belt_path_sketch>
-            <lv_obj name="bt_start_text"
-                    style_pad_all="0" flex_flow="column" style_pad_gap="#space_xs" scrollable="false">
-              <bind_style_if name="bt_start_text_row" cond="ui_is_ultrawide eq 0 and ui_is_portrait eq 0"/>
-              <bind_style_if name="bt_start_text_side" cond="ui_is_ultrawide eq 1"/>
-              <bind_style_if name="bt_start_text_col" cond="ui_is_portrait eq 1"/>
-              <lv_obj width="100%"
-                      height="content" style_pad_all="0" flex_flow="row" style_flex_cross_place="center"
-                      scrollable="false">
-                <text_heading text="Compare your belt paths" flex_grow="1" long_mode="wrap"/>
-                <ui_button name="btn_help"
-                           width="#icon_button_size_lg" height="#icon_button_size_lg" variant="ghost" icon="help_circle">
-                  <event_cb trigger="clicked" callback="belt_tension_help_cb"/>
-                </ui_button>
-              </lv_obj>
-              <text_body width="100%"
-                         text="Shakes the toolhead along each diagonal and overlays the two responses. Matched belts peak together."
-                         long_mode="wrap" style_text_color="#text_muted">
-                <bind_flag_if_eq subject="ui_breakpoint" flag="hidden" ref_value="0"/>
-              </text_body>
-              <lv_obj width="100%"
-                      height="content" style_pad_all="0" style_pad_top="#space_xs" flex_flow="column" scrollable="false">
-                <lv_obj width="100%"
-                        height="content" style_pad_ver="#space_xs" style_pad_hor="0" style_border_width="1"
-                        style_border_side="bottom" style_border_color="#border" flex_flow="row"
-                        style_flex_main_place="space_between" scrollable="false">
-                  <text_body text="Kinematics" style_text_color="#text_muted"/>
-                  <text_body bind_text="bt_hw_kinematics"/>
-                </lv_obj>
-                <lv_obj width="100%"
-                        height="content" style_pad_ver="#space_xs" style_pad_hor="0" style_border_width="1"
-                        style_border_side="bottom" style_border_color="#border" flex_flow="row"
-                        style_flex_main_place="space_between" scrollable="false">
-                  <text_body text="Accelerometer" style_text_color="#text_muted"/>
-                  <text_body bind_text="bt_hw_accel"/>
-                </lv_obj>
-                <lv_obj width="100%"
-                        height="content" style_pad_ver="#space_xs" style_pad_hor="0" style_border_width="1"
-                        style_border_side="bottom" style_border_color="#border" flex_flow="row"
-                        style_flex_main_place="space_between" scrollable="false">
-                  <text_body text="Sweep" style_text_color="#text_muted"/>
-                  <text_body bind_text="bt_hw_sweep"/>
+            <bind_style_if name="bt_cards_fill" cond="ui_is_portrait eq 0"/>
+            <bind_style_if name="bt_cards_fit" cond="ui_is_portrait eq 1"/>
+            <lv_obj name="bt_card_sweep"
+                    style_radius="#border_radius" style_bg_color="#elevated_bg" style_bg_opa="24%"
+                    style_border_width="0" style_pad_all="#space_md" style_pad_gap="#space_xs" flex_flow="column"
+                    scrollable="false">
+              <bind_style_if name="bt_card_beside" cond="ui_is_portrait eq 0"/>
+              <bind_style_if name="bt_card_stacked_fit" cond="ui_is_portrait eq 1"/>
+              <lv_obj name="bt_sweep_top" style_pad_all="0" style_bg_opa="0" style_border_width="0" scrollable="false">
+                <bind_style_if name="bt_card_top_column" cond="ui_is_portrait eq 0"/>
+                <bind_style_if name="bt_card_top_row" cond="ui_is_portrait eq 1"/>
+                <!-- The sketch draws its own frame -->
+                <belt_path_sketch name="bt_sketch">
+                  <bind_style_if name="bt_sketch_fill" cond="ui_is_portrait eq 0"/>
+                  <bind_style_if name="bt_sketch_thumb" cond="ui_is_portrait eq 1"/>
+                </belt_path_sketch>
+                <lv_obj height="content"
+                        style_pad_all="0" style_pad_gap="#space_xs" style_bg_opa="0" style_border_width="0"
+                        flex_flow="column" scrollable="false">
+                  <bind_style_if name="bt_card_titles_full" cond="ui_is_portrait eq 0"/>
+                  <bind_style_if name="bt_card_titles_beside" cond="ui_is_portrait eq 1"/>
+                  <text_heading text="Sweep"/>
+                  <text_small width="100%"
+                              text="The toolhead shakes along each belt path and the two responses are compared. Hands off."
+                              style_text_color="#text_muted">
+                    <bind_flag_if_eq subject="ui_breakpoint" flag="hidden" ref_value="0"/>
+                  </text_small>
                 </lv_obj>
               </lv_obj>
-              <ui_button name="btn_belt_names"
-                         width="100%" height="#button_height_sm" icon="vibrate" text="Which belt is which?"
-                         variant="secondary" long_mode="dots">
-                <event_cb trigger="clicked" callback="belt_tension_names_cb"/>
+              <lv_obj width="100%"
+                      height="content" style_pad_all="0" style_pad_gap="#space_xs" flex_flow="row" style_bg_opa="0"
+                      style_border_width="0" scrollable="false">
+                <cal_intro_badge name="bt_badge_loud" text="loud" variant="warm"/>
+                <cal_intro_badge name="bt_badge_sweep" bind="bt_hw_sweep"/>
+              </lv_obj>
+              <text_small name="bt_sweep_meta"
+                          width="100%" bind_text="bt_intro_minutes" style_text_color="#text_muted" long_mode="dots"/>
+              <ui_button name="btn_start"
+                         width="100%" height="#bt_start_button_h" text="Sweep belts" variant="secondary"
+                         moves_machine="true">
+                <bind_state_if_eq subject="bt_can_start" state="disabled" ref_value="0"/>
+                <event_cb trigger="clicked" callback="belt_tension_start_cb"/>
               </ui_button>
-              <!-- Why Start is refused, shown only when it is -->
-              <lv_obj width="100%"
-                      height="content" style_pad_all="0" style_pad_top="#space_xs" flex_flow="row"
-                      style_flex_cross_place="center" style_pad_gap="#space_sm" scrollable="false">
-                <bind_flag_if_eq subject="bt_can_start" flag="hidden" ref_value="1"/>
-                <icon src="alert" size="sm" variant="warning"/>
-                <text_body name="bt_gate_message_label" flex_grow="1" bind_text="bt_gate_message" long_mode="wrap"/>
+            </lv_obj>
+            <lv_obj name="bt_card_pluck"
+                    style_radius="#border_radius" style_bg_color="#elevated_bg" style_bg_opa="24%"
+                    style_border_width="0" style_pad_all="#space_md" style_pad_gap="#space_xs" flex_flow="column"
+                    scrollable="false">
+              <bind_style_if name="bt_card_beside" cond="ui_is_portrait eq 0"/>
+              <bind_style_if name="bt_card_stacked_fit" cond="ui_is_portrait eq 1"/>
+              <lv_obj name="bp_start_top" style_pad_all="0" style_bg_opa="0" style_border_width="0" scrollable="false">
+                <bind_style_if name="bt_card_top_column" cond="ui_is_portrait eq 0"/>
+                <bind_style_if name="bt_card_top_row" cond="ui_is_portrait eq 1"/>
+                <lv_obj name="bp_start_anim_box" style_pad_all="0" style_bg_opa="0" scrollable="false" clickable="false">
+                  <bind_style_if name="bt_anim_box_fill" cond="ui_is_portrait eq 0"/>
+                  <bind_style_if name="bt_anim_box_thumb" cond="ui_is_portrait eq 1"/>
+                  <pluck_animation name="bp_start_anim" width="100%">
+                    <bind_style_if name="bt_anim_fill" cond="ui_is_portrait eq 0"/>
+                    <bind_style_if name="bt_anim_fit" cond="ui_is_portrait eq 1"/>
+                  </pluck_animation>
+                </lv_obj>
+                <lv_obj height="content"
+                        style_pad_all="0" style_pad_gap="#space_xs" style_bg_opa="0" style_border_width="0"
+                        flex_flow="column" scrollable="false">
+                  <bind_style_if name="bt_card_titles_full" cond="ui_is_portrait eq 0"/>
+                  <bind_style_if name="bt_card_titles_beside" cond="ui_is_portrait eq 1"/>
+                  <text_heading text="Pluck"/>
+                  <text_small width="100%"
+                              text="You pluck each front belt and the accelerometer hears its tone. Matched belts ring at the same pitch."
+                              style_text_color="#text_muted">
+                    <bind_flag_if_eq subject="ui_breakpoint" flag="hidden" ref_value="0"/>
+                  </text_small>
+                </lv_obj>
               </lv_obj>
+              <text_small width="100%"
+                          text="You pluck, quiet, about 2 min" style_text_color="#text_muted" long_mode="dots"/>
+              <!-- Until the belts are named, A and B mean nothing on this printer -->
+              <text_small name="bp_name_belts_hint"
+                          width="100%" long_mode="wrap" style_text_color="#text_muted"
+                          text="Tip: name the belts with Which belt is which? first.">
+                <bind_flag_if_not_eq subject="settings_belt_layout" flag="hidden" ref_value="0"/>
+              </text_small>
+              <!-- Why this board cannot listen live, shown only when it cannot -->
+              <text_small name="bp_slow_message_label"
+                          width="100%" bind_text="bp_slow_message" long_mode="wrap" style_text_color="#warning">
+                <bind_flag_if_eq subject="bp_too_slow" flag="hidden" ref_value="0"/>
+              </text_small>
+              <ui_button name="btn_pluck_remeasure"
+                         width="100%" height="#bt_start_button_h" text="Measure again" variant="secondary">
+                <bind_flag_if_eq subject="bp_too_slow" flag="hidden" ref_value="0"/>
+                <event_cb trigger="clicked" callback="belt_tension_pluck_remeasure_cb"/>
+              </ui_button>
+              <ui_button name="btn_pluck"
+                         width="100%" height="#bt_start_button_h" text="Pluck belts" variant="primary"
+                         moves_machine="true">
+                <bind_state_if cond="bt_can_start eq 0 or bp_too_slow eq 1" state="disabled"/>
+                <event_cb trigger="clicked" callback="belt_tension_pluck_cb"/>
+              </ui_button>
             </lv_obj>
           </lv_obj>
-          <!-- bind_state_if_eq is the hard gate: bound to a subject, it holds -->
-          <!-- however the user reached the panel. -->
-          <ui_button name="btn_start" height="#button_height" icon="waveform" text="Start Check" variant="primary">
-            <bind_style_if name="bt_full_w" cond="ui_is_ultrawide eq 0"/>
-            <bind_style_if name="bt_side_w" cond="ui_is_ultrawide eq 1"/>
-            <bind_state_if_eq subject="bt_can_start" state="disabled" ref_value="0"/>
-            <event_cb trigger="clicked" callback="belt_tension_start_cb"/>
-          </ui_button>
+          <!-- When the belts were last compared, as the other calibration intros say it -->
+          <text_small name="bt_last_check"
+                      width="100%" bind_text="bt_intro_caption" style_text_font="#cal_font_detail"
+                      style_text_color="#text_muted" long_mode="dots"/>
         </lv_obj>
         <!-- ============================================================ -->
         <!-- STATE 1: RUNNING - the frequency axis is the progress bar -->
@@ -285,7 +379,8 @@
                         text="Keep clear of the printer while the toolhead is moving" long_mode="wrap"
                         style_text_color="#text_muted"/>
             <ui_button name="btn_stop"
-                       width="35%" height="#button_height" icon="alert_octagon" text="Stop" variant="danger">
+                       width="35%" height="#button_height" icon="alert_octagon" text="Stop" variant="danger"
+                       solid="true">
               <event_cb trigger="clicked" callback="belt_tension_stop_cb"/>
             </ui_button>
           </lv_obj>
@@ -371,6 +466,13 @@
             <bind_style_if name="bt_side_w" cond="ui_is_ultrawide eq 1"/>
             <event_cb trigger="clicked" callback="belt_tension_retry_cb"/>
           </ui_button>
+        </lv_obj>
+        <!-- ============================================================ -->
+        <!-- STATE 5: PLUCK - the pluck mode (belt_pluck_view.xml)        -->
+        <!-- ============================================================ -->
+        <lv_obj name="state_pluck" width="100%" flex_grow="1" style_pad_all="0" scrollable="false">
+          <bind_flag_if_not_eq subject="belt_tension_state" flag="hidden" ref_value="5"/>
+          <belt_pluck_view name="bp_view"/>
         </lv_obj>
         <!-- ============================================================ -->
         <!-- STATE 4: TUNING - turn one tensioner, re-measure the zone -->
@@ -690,7 +792,8 @@
                           style_text_color="#text_muted"/>
             </lv_obj>
             <ui_button name="btn_tune_stop"
-                       width="35%" height="#button_height" icon="alert_octagon" text="Stop" variant="danger">
+                       width="35%" height="#button_height" icon="alert_octagon" text="Stop" variant="danger"
+                       solid="true">
               <event_cb trigger="clicked" callback="belt_tension_stop_cb"/>
             </ui_button>
           </lv_obj>

@@ -88,6 +88,59 @@ CPP
     lacks "row_available" "$output"
 }
 
+# --- custom widget tags ---
+
+widget_tree() {
+    cat > "$FW/CMakeLists.txt" <<'CMAKE'
+target_compile_definitions(${COMPONENT_LIB} PRIVATE
+    HELIX_PLATFORM_ESP32=1)
+CMAKE
+    cat > "$ROOT/src/fancy.cpp" <<'CPP'
+void fancy_widget_init() {
+    lv_xml_register_widget("fancy_widget", create, apply);
+}
+CPP
+    cat > "$ROOT/src/kept.cpp" <<'CPP'
+void register_all() {
+#if !defined(HELIX_PLATFORM_ESP32)
+    fancy_widget_init();
+#endif
+}
+CPP
+    echo '<component><view><fancy_widget/></view></component>' > "$ROOT/ui_xml/demo.xml"
+    printf 'src/kept.cpp\nsrc/fancy.cpp\n' > "$FW/app_srcs.txt"
+}
+
+@test "a widget whose registering call the firmware compiles out is reported" {
+    widget_tree
+    echo 'void fancy_widget_init();' > "$FW/decl.cpp"
+    run_gate
+    contains "widget:fancy_widget" "$output"
+    contains "src/fancy.cpp" "$output"
+    sed -i '/#if/d; /#endif/d' "$ROOT/src/kept.cpp"
+    run_gate
+    lacks "fancy_widget" "$output"
+}
+
+@test "a widget registered only by an excluded file is reported" {
+    widget_tree
+    sed -i '/#if/d; /#endif/d' "$ROOT/src/kept.cpp"
+    echo "src/kept.cpp" > "$FW/app_srcs.txt"
+    run_gate
+    contains "widget:fancy_widget" "$output"
+}
+
+@test "a compiled-out widget in a listed screen passes" {
+    widget_tree
+    printf 'demo.xml\n' > "$ROOT/exempt.txt"
+    run_exempt
+    [ "$status" -eq 0 ]
+    : > "$ROOT/exempt.txt"
+    run_exempt
+    [ "$status" -eq 1 ]
+    contains "widget:fancy_widget" "$output"
+}
+
 # --- the exempt-screens list ---
 
 exempt_tree() {
@@ -252,11 +305,11 @@ C
     contains "o.xml: <lv_scale>" "$output"
 }
 
-@test "an enabled widget, an XML file the firmware does not ship, and an overridden file stay silent" {
+@test "an enabled widget, a translation file the firmware does not ship, and an overridden file stay silent" {
     disabled_widget_tree
-    mkdir -p "$ROOT/ui_xml/micro" "$ROOT/firmware/helixscreen-esp32/ui_xml_overrides"
+    mkdir -p "$ROOT/ui_xml/translations" "$ROOT/firmware/helixscreen-esp32/ui_xml_overrides"
     echo '<component><view><lv_roller/></view></component>' > "$ROOT/ui_xml/ok.xml"
-    echo '<component><view><lv_scale/></view></component>' > "$ROOT/ui_xml/micro/small.xml"
+    echo '<component><view><lv_scale/></view></component>' > "$ROOT/ui_xml/translations/small.xml"
     echo '<component><view><lv_scale/></view></component>' > "$ROOT/ui_xml/swapped.xml"
     echo '<component><view/></component>' > "$ROOT/firmware/helixscreen-esp32/ui_xml_overrides/swapped.xml"
     run python3 "$GATE" --repo-root "$ROOT"

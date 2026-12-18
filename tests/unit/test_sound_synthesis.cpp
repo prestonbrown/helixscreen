@@ -3,6 +3,7 @@
 
 #include "sound_synthesis.h"
 
+#include <algorithm>
 #include <cmath>
 #include <vector>
 
@@ -31,9 +32,7 @@ static float compute_energy_band(const float* buffer, int num_samples) {
     return energy;
 }
 
-// ============================================================================
 // Square wave frequency
-// ============================================================================
 
 TEST_CASE("Square wave 1kHz frequency verified by zero crossings", "[sound][synthesis]") {
     // 1kHz at 44100 Hz sample rate = 44.1 samples/period
@@ -60,9 +59,7 @@ TEST_CASE("Square wave 1kHz frequency verified by zero crossings", "[sound][synt
     REQUIRE(crossings <= 1020);
 }
 
-// ============================================================================
 // Square wave duty cycle
-// ============================================================================
 
 TEST_CASE("Square wave duty cycle 0.25 produces 25% time above zero", "[sound][synthesis]") {
     constexpr int num_samples = kSampleRate; // 1 second for stable stats
@@ -84,11 +81,9 @@ TEST_CASE("Square wave duty cycle 0.25 produces 25% time above zero", "[sound][s
     REQUIRE(ratio < 0.30f);
 }
 
-// ============================================================================
 // Sine wave RMS
-// ============================================================================
 
-TEST_CASE("Sine wave RMS is amplitude / sqrt(2)", "[sound][synthesis]") {
+TEST_CASE("Synthesized sine wave RMS is amplitude / sqrt(2)", "[sound][synthesis]") {
     constexpr int num_samples = kSampleRate; // 1 full second = many complete periods
     std::vector<float> buffer(num_samples);
     float phase = 0;
@@ -101,9 +96,7 @@ TEST_CASE("Sine wave RMS is amplitude / sqrt(2)", "[sound][synthesis]") {
     REQUIRE(rms == Approx(expected_rms).margin(0.01f));
 }
 
-// ============================================================================
 // Triangle wave symmetry
-// ============================================================================
 
 TEST_CASE("Triangle wave peak positive and negative equal amplitude", "[sound][synthesis]") {
     constexpr float amplitude = 0.9f;
@@ -127,9 +120,7 @@ TEST_CASE("Triangle wave peak positive and negative equal amplitude", "[sound][s
     REQUIRE(min_val >= -amplitude - 0.001f);
 }
 
-// ============================================================================
 // Saw wave range
-// ============================================================================
 
 TEST_CASE("Saw wave output stays within amplitude bounds", "[sound][synthesis]") {
     constexpr float amplitude = 0.8f;
@@ -152,9 +143,7 @@ TEST_CASE("Saw wave output stays within amplitude bounds", "[sound][synthesis]")
     REQUIRE(min_val < -amplitude * 0.8f);
 }
 
-// ============================================================================
 // Phase continuity
-// ============================================================================
 
 TEST_CASE("Phase continuity: two consecutive calls produce no discontinuity",
           "[sound][synthesis]") {
@@ -198,9 +187,7 @@ TEST_CASE("Phase continuity: split calls match single call output", "[sound][syn
     }
 }
 
-// ============================================================================
 // Silence at zero amplitude
-// ============================================================================
 
 TEST_CASE("Zero amplitude produces all-zero output", "[sound][synthesis]") {
     std::vector<float> buffer(kSamples10ms);
@@ -214,9 +201,7 @@ TEST_CASE("Zero amplitude produces all-zero output", "[sound][synthesis]") {
     }
 }
 
-// ============================================================================
 // FilterType from string
-// ============================================================================
 
 TEST_CASE("filter_type_from_string converts known strings correctly", "[sound][synthesis]") {
     REQUIRE(filter_type_from_string("lowpass") == FilterType::LOWPASS);
@@ -235,9 +220,7 @@ TEST_CASE("filter_type_from_string returns LOWPASS as default for unknown string
     REQUIRE(result == FilterType::LOWPASS);
 }
 
-// ============================================================================
 // Lowpass filter attenuates high frequencies
-// ============================================================================
 
 TEST_CASE("Lowpass filter reduces high-frequency energy in mixed signal", "[sound][synthesis]") {
     // Build a mixed signal: low freq (200Hz) + high freq (8kHz)
@@ -275,9 +258,7 @@ TEST_CASE("Lowpass filter reduces high-frequency energy in mixed signal", "[soun
     REQUIRE(energy_after < energy_before * 0.1f);
 }
 
-// ============================================================================
 // Highpass filter attenuates low frequencies
-// ============================================================================
 
 TEST_CASE("Highpass filter reduces low-frequency energy in mixed signal", "[sound][synthesis]") {
     constexpr int num_samples = 4410; // 100ms
@@ -301,9 +282,7 @@ TEST_CASE("Highpass filter reduces low-frequency energy in mixed signal", "[soun
     REQUIRE(energy_after < energy_before * 0.1f);
 }
 
-// ============================================================================
 // update_filter_if_needed: no recompute on same params
-// ============================================================================
 
 TEST_CASE("update_filter_if_needed does not recompute when params are unchanged",
           "[sound][synthesis]") {
@@ -335,9 +314,7 @@ TEST_CASE("update_filter_if_needed does not recompute when params are unchanged"
     (void)b0_after_first; // silence unused warning
 }
 
-// ============================================================================
 // All waveforms produce non-zero output
-// ============================================================================
 
 TEST_CASE("All four waveforms produce non-zero output at non-zero amplitude",
           "[sound][synthesis]") {
@@ -355,4 +332,44 @@ TEST_CASE("All four waveforms produce non-zero output at non-zero amplitude",
         INFO("Waveform: " << names[w] << " RMS=" << rms);
         REQUIRE(rms > 0.1f);
     }
+}
+
+// ADSR envelope shape
+
+TEST_CASE("adsr_level: exponential decay falls faster than linear and lands on sustain",
+          "[sound][synthesis]") {
+    // attack 0, decay 10ms to 0.2, no release, 20ms note
+    const float lin_mid = adsr_level(0, 10, 0.2f, 0, false, 5.0f, 20.0f);
+    const float exp_mid = adsr_level(0, 10, 0.2f, 0, true, 5.0f, 20.0f);
+    CHECK(lin_mid == Approx(0.6f));
+    CHECK(exp_mid < 0.4f);
+    CHECK(exp_mid > 0.2f);
+    CHECK(adsr_level(0, 10, 0.2f, 0, true, 0.0f, 20.0f) == Approx(1.0f));
+    CHECK(adsr_level(0, 10, 0.2f, 0, true, 9.999f, 20.0f) == Approx(0.2f).margin(0.01f));
+}
+
+TEST_CASE("adsr_level: exponential release falls from sustain to silence", "[sound][synthesis]") {
+    // sustain 0.5 held, release over the last 10ms of a 30ms note
+    const float lin_mid = adsr_level(0, 0, 0.5f, 10, false, 25.0f, 30.0f);
+    const float exp_mid = adsr_level(0, 0, 0.5f, 10, true, 25.0f, 30.0f);
+    CHECK(lin_mid == Approx(0.25f));
+    CHECK(exp_mid < 0.1f);
+    CHECK(adsr_level(0, 0, 0.5f, 10, true, 30.0f, 30.0f) == Approx(0.0f).margin(1e-4f));
+}
+
+TEST_CASE("Noise wave is broadband within its amplitude", "[sound][synthesis]") {
+    std::vector<float> buffer(kSamples10ms * 4);
+    float phase = 0;
+    generate_samples(buffer.data(), static_cast<int>(buffer.size()), kSampleRate, Waveform::NOISE,
+                     440.0f, 0.5f, 0.5f, phase);
+    float peak = 0;
+    int crossings = 0;
+    for (size_t i = 0; i < buffer.size(); ++i) {
+        peak = std::max(peak, std::abs(buffer[i]));
+        if (i > 0 && (buffer[i] > 0) != (buffer[i - 1] > 0))
+            ++crossings;
+    }
+    CHECK(peak <= 0.5f);
+    CHECK(compute_rms(buffer.data(), static_cast<int>(buffer.size())) > 0.2f);
+    CHECK(crossings > static_cast<int>(buffer.size()) / 4); // a 440 Hz tone crosses ~35 times
 }

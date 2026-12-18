@@ -3,13 +3,16 @@
 // Creality CFS mock hardware (HELIX_MOCK_AMS=cfs): the stock K1 `box` frame and
 // the box gcode that drives it, so the production AmsBackendCfs runs under --test.
 
+#include "mock/moonraker_client_mock_impl.h"
 #include "mock_persona.h"
 #include "moonraker_client_mock.h"
 #include "moonraker_client_mock_internal.h"
 
 #include <spdlog/spdlog.h>
 
+#include <algorithm>
 #include <mutex>
+#include <optional>
 #include <sstream>
 #include <string>
 #include <string_view>
@@ -17,7 +20,7 @@
 using namespace helix;
 using mock_internal::effective_mock_ams_env;
 
-bool MoonrakerClientMock::is_mock_cfs() const {
+bool MoonrakerClientMock::Impl::is_mock_cfs() const {
     // "cfs"/"cfs-k1": the K1 stock dialect. try_create_mock() declines these
     // values so the production AmsBackendCfs runs (pair with
     // HELIX_MOCK_PRINTER=k1 to latch the dialect).
@@ -25,7 +28,84 @@ bool MoonrakerClientMock::is_mock_cfs() const {
     return ams_type == "cfs" || ams_type == "cfs-k1";
 }
 
-nlohmann::json MoonrakerClientMock::cfs_box_status_json() const {
+namespace {
+
+// The community box.py's flat `box` frame (HELIX_MOCK_CFS_FORK=1): API revision 4
+// with BOX_PRINT_MAP, one slots[] entry per bay of each listed box, and the
+// external spool holder the firmware numbers past the last bay. Box 1 is always
+// on the bus: "none" in HELIX_MOCK_CFS_BOXES is the stock frame's alone.
+// load_path.clog_detection for HELIX_MOCK_CFS_CLOG: "off" is the idle frame a
+// K2 Plus published (enabled, not counting), "counting" has the extruder 20 mm
+// into its 80 mm threshold, "tripped" past it. Unset or any other value: none.
+std::optional<nlohmann::json> cfs_fork_clog_detection_json(const char* mode) {
+    if (mode == nullptr) {
+        return std::nullopt;
+    }
+    const std::string_view m(mode);
+    nlohmann::json clog = {
+        {"enabled", true},     {"baseline_ready", false},       {"encoder_reset_mm", 18.0},
+        {"event_count", 0},    {"extruder_threshold_mm", 80.0}, {"triggered", false},
+        {"state", "inactive"}, {"extruder_delta_mm", nullptr},  {"encoder_delta_mm", nullptr}};
+    if (m == "counting" || m == "tripped") {
+        clog["state"] = "active";
+        clog["baseline_ready"] = true;
+        clog["extruder_delta_mm"] = m == "tripped" ? 80.9 : 20.0;
+        clog["encoder_delta_mm"] = 0.0;
+        clog["triggered"] = m == "tripped";
+    } else if (m != "off") {
+        return std::nullopt;
+    }
+    return clog;
+}
+
+nlohmann::json cfs_fork_box_status_json(const char* boxes) {
+    static constexpr const char* kColors[] = {"#0E8E4F", "#F2F2F2", "#C12E1F", "#0A2989"};
+    static constexpr const char* kMaterials[] = {"PLA", "PLA", "PETG", "ABS"};
+    nlohmann::json slots = nlohmann::json::array();
+    int highest = -1;
+    std::string addresses = "1";
+    for (const char* c = boxes; c && *c; ++c) {
+        if (*c >= '2' && *c <= '4') {
+            addresses += *c;
+        }
+    }
+    for (const char a : addresses) {
+        const int address = a - '0';
+        for (int local = 0; local < 4; ++local) {
+            const int index = (address - 1) * 4 + local;
+            highest = std::max(highest, index);
+            slots.push_back({{"index", index},
+                             {"external", false},
+                             {"present", address == 1},
+                             {"loaded", false},
+                             {"material", address == 1 ? kMaterials[local] : ""},
+                             {"color", address == 1 ? kColors[local] : ""},
+                             {"brand", "Creality"},
+                             {"name", ""}});
+        }
+    }
+    slots.push_back({{"index", highest + 1},
+                     {"external", true},
+                     {"present", false},
+                     {"loaded", false},
+                     {"material", ""},
+                     {"color", ""}});
+    nlohmann::json box = {{"api_version", 1},     {"api_revision", 4}, {"data_ready", true},
+                          {"driver_ready", true}, {"loaded_slot", -1}, {"state", "IDLE"},
+                          {"status", "OK"},       {"slots", slots}};
+    if (auto clog = cfs_fork_clog_detection_json(std::getenv("HELIX_MOCK_CFS_CLOG"))) {
+        box["load_path"] = {{"clog_detection", *clog}};
+    }
+    return box;
+}
+
+} // namespace
+
+nlohmann::json MoonrakerClientMock::Impl::cfs_box_status_json() const {
+    if (const char* fork = std::getenv("HELIX_MOCK_CFS_FORK");
+        fork && std::string_view(fork) == "1") {
+        return cfs_fork_box_status_json(std::getenv("HELIX_MOCK_CFS_BOXES"));
+    }
     // Stock K1 `box` frame: T1 = unit 1, one array entry per bay. Bay A
     // carries a spool; the others report the "none"/-1 sentinels. Same shape
     // the unit-test fixtures feed parse_stock_box_status().
@@ -85,7 +165,7 @@ nlohmann::json MoonrakerClientMock::cfs_box_status_json() const {
     return box;
 }
 
-void MoonrakerClientMock::simulate_cfs_find_cut_pos() {
+void MoonrakerClientMock::Impl::simulate_cfs_find_cut_pos() {
     // The real sweep streams a position line every ~0.4s for ~60s and the
     // gcode/script RPC returns when the macro finishes, so the terminal lines
     // always precede the RPC ack. The mock reproduces that order by
@@ -106,7 +186,7 @@ void MoonrakerClientMock::simulate_cfs_find_cut_pos() {
 
 // Gated only by is_mock_cfs() at the call site: CR_BOX_* is the K2 dialect's
 // vocabulary, and a K1-dialect script never contains it, so no persona check is needed.
-bool MoonrakerClientMock::apply_cfs_cr_box_script(const std::string& gcode) {
+bool MoonrakerClientMock::Impl::apply_cfs_cr_box_script(const std::string& gcode) {
     bool touched = false;
     std::istringstream lines(gcode);
     for (std::string line; std::getline(lines, line);) {
@@ -138,7 +218,7 @@ bool MoonrakerClientMock::apply_cfs_cr_box_script(const std::string& gcode) {
     return touched;
 }
 
-bool MoonrakerClientMock::apply_cfs_box_custom_command(const std::string& gcode) {
+bool MoonrakerClientMock::Impl::apply_cfs_box_custom_command(const std::string& gcode) {
     const size_t c = gcode.find("CMD=");
     if (c == std::string::npos) {
         return false;

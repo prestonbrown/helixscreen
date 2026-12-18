@@ -35,6 +35,7 @@ std::optional<happy_hare::UnitFeature> feature_for_action(std::string_view id) {
     return std::nullopt;
 }
 
+#if HELIX_HAS_AMS_DEVICE_EXTRAS
 // MMU_FAN FAN_FORCED values (Happy Hare extras/mmu/unit/mmu_fan_manager.py), in
 // the order the Fan Mode dropdown lists them.
 constexpr const char* kFanModes[] = {"Off", "On", "Auto"};
@@ -59,9 +60,11 @@ std::string common_fan_mode(const happy_hare::MmuFanUnit& fan) {
     }
     return kFanModes[*common];
 }
+#endif // HELIX_HAS_AMS_DEVICE_EXTRAS
 
 } // namespace
 
+#if HELIX_HAS_AMS_DEVICE_EXTRAS
 void AmsBackendHappyHare::append_v4_controls_locked(
     std::vector<helix::printer::DeviceAction>& actions) const {
     using helix::printer::DeviceAction;
@@ -101,6 +104,37 @@ void AmsBackendHappyHare::append_v4_controls_locked(
             tension.disable_reason = TR_NOOP("Load filament first");
         }
         actions.push_back(std::move(tension));
+
+        // RELEASE=1 parks a proportional buffer at its configured spring rest;
+        // Happy Hare ignores it without a loaded gate.
+        const int unit = active_unit_locked();
+        if (unit < static_cast<int>(machine_units_.size()) &&
+            machine_units_[static_cast<size_t>(unit)].buffer_can_release) {
+            auto release = DeviceAction::button(
+                "sync_feedback_release", TR_NOOP("Release Buffer Spring"), "accessories", {},
+                TR_NOOP("Move the gear until the buffer rests on its spring"));
+            release.moves_machine = true;
+            if (!system_info_.filament_loaded) {
+                release.enabled = false;
+                release.disable_reason = TR_NOOP("Load filament first");
+            }
+            actions.push_back(std::move(release));
+        }
+    }
+
+    // MMU_FLOWGUARD (extras/mmu/commands/mmu_flowguard.py) acts on the selected unit,
+    // which is the one printer.mmu.flowguard describes. Happy Hare refuses it unless
+    // the unit has a buffer with sync feedback on, or an encoder.
+    if (flowguard_setting_) {
+        auto flowguard = DeviceAction::toggle("flowguard", TR_NOOP("FlowGuard"), "accessories",
+                                              *flowguard_setting_, {},
+                                              TR_NOOP("Pause the print on a clog or tangle"));
+        const bool sync_on = sync_feedback_enabled_.value_or(false);
+        if (!sync_on && !flowguard_has_encoder_) {
+            flowguard.enabled = false;
+            flowguard.disable_reason = TR_NOOP("Needs sync feedback on, or an encoder");
+        }
+        actions.push_back(std::move(flowguard));
     }
 
     // MMU_FAN (extras/mmu/commands/mmu_fan.py), one pair of rows per unit with fans.
@@ -136,13 +170,29 @@ std::optional<AmsError> AmsBackendHappyHare::execute_v4_control(const std::strin
     using printer::device_action_value;
     const std::string_view id = action_id;
 
+    if (id == "flowguard") {
+        auto [on, err] = device_action_value<bool>(value, "FlowGuard state");
+        if (!err) {
+            return err;
+        }
+        std::string cmd;
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            cmd = fmt::format("MMU_FLOWGUARD ENABLE={}", on ? 1 : 0) +
+                  unit_suffix_locked(active_unit_locked());
+        }
+        return execute_gcode(cmd);
+    }
+
     if (id == "sync_feedback" || id == "sync_feedback_autotune" || id == "sync_feedback_reset" ||
-        id == "sync_feedback_adjust_tension") {
+        id == "sync_feedback_adjust_tension" || id == "sync_feedback_release") {
         std::string args;
         if (id == "sync_feedback_reset") {
             args = "RESET=1";
         } else if (id == "sync_feedback_adjust_tension") {
             args = "ADJUST_TENSION=1";
+        } else if (id == "sync_feedback_release") {
+            args = "RELEASE=1";
         } else {
             auto [on, err] = device_action_value<bool>(value, "sync feedback state");
             if (!err) {
@@ -201,10 +251,9 @@ std::optional<AmsError> AmsBackendHappyHare::execute_v4_control(const std::strin
     }
     return execute_gcode(cmd);
 }
+#endif // HELIX_HAS_AMS_DEVICE_EXTRAS
 
-// ============================================================================
 // Device Management
-// ============================================================================
 
 std::optional<std::string> AmsBackendHappyHare::clog_detection_mode_gcode(int mode,
                                                                           float det_length) const {
@@ -270,14 +319,13 @@ std::vector<helix::printer::DeviceAction> AmsBackendHappyHare::get_device_action
     };
     auto eff_i = [&](const std::optional<int>& ovr, int def) -> int { return ovr.value_or(def); };
 
-    // Overlay effective values onto actions
     for (auto& a : actions) {
         // Clog detection's value is the encoder mode the mmu status reports,
         // which needs no config; only its write waits.
         if (!config_loaded && config_backed(a) && a.id != "clog_detection") {
             continue;
         }
-        // --- Speed sliders ---
+        // Speed sliders
         if (a.id == "gear_from_buffer_speed") {
             a.current_value = eff_f(user_overrides_.gear_from_buffer_speed,
                                     config_defaults_.gear_from_buffer_speed);
@@ -297,7 +345,7 @@ std::vector<helix::printer::DeviceAction> AmsBackendHappyHare::get_device_action
             a.current_value = eff_f(user_overrides_.extruder_unload_speed,
                                     config_defaults_.extruder_unload_speed);
         }
-        // --- Toolhead sliders ---
+        // Toolhead sliders
         else if (a.id == "toolhead_sensor_to_nozzle") {
             a.current_value = eff_f(user_overrides_.toolhead_sensor_to_nozzle,
                                     config_defaults_.toolhead_sensor_to_nozzle);
@@ -311,7 +359,7 @@ std::vector<helix::printer::DeviceAction> AmsBackendHappyHare::get_device_action
             a.current_value = eff_f(user_overrides_.toolhead_ooze_reduction,
                                     config_defaults_.toolhead_ooze_reduction);
         }
-        // --- Accessories ---
+        // Accessories
         else if (a.id == "espooler_mode") {
             // Status-backed: use live value if available
             if (!espooler_active_.empty()) {
@@ -322,7 +370,6 @@ std::vector<helix::printer::DeviceAction> AmsBackendHappyHare::get_device_action
             // what the MMU runs before its first frame.
             const int mode = flowguard_encoder_mode_ >= 0 ? flowguard_encoder_mode_
                                                           : config_defaults_.clog_detection;
-            // Map int to display string
             switch (mode) {
             case 1:
                 a.current_value = std::string("Manual");
@@ -338,7 +385,7 @@ std::vector<helix::printer::DeviceAction> AmsBackendHappyHare::get_device_action
             int val = eff_i(user_overrides_.sync_to_extruder, config_defaults_.sync_to_extruder);
             a.current_value = (val != 0);
         }
-        // --- Setup ---
+        // Setup
         else if (a.id == "led_mode") {
             // Status-backed: use live LED exit_effect if available
             if (!led_exit_effect_.empty()) {
@@ -347,7 +394,7 @@ std::vector<helix::printer::DeviceAction> AmsBackendHappyHare::get_device_action
         }
     }
 
-    // --- Hardware filtering: an action no unit's hardware takes is disabled ---
+    // Hardware filtering: an action no unit's hardware takes is disabled
     for (auto& a : actions) {
         if (const auto feature = feature_for_action(a.id); feature && !unit_with_locked(*feature)) {
             a.enabled = false;
@@ -375,7 +422,9 @@ std::vector<helix::printer::DeviceAction> AmsBackendHappyHare::get_device_action
         }
     }
 
+#if HELIX_HAS_AMS_DEVICE_EXTRAS
     append_v4_controls_locked(actions);
+#endif
     return actions;
 }
 
@@ -383,15 +432,17 @@ AmsError AmsBackendHappyHare::do_execute_device_action(const std::string& action
                                                        const std::any& value) {
     spdlog::info("[AMS HappyHare] Executing device action: {}", action_id);
 
+#if HELIX_HAS_AMS_DEVICE_EXTRAS
     if (auto v4 = execute_v4_control(action_id, value)) {
         return *v4;
     }
+#endif
 
     const auto get_action_range = [](const std::string& id) {
         return helix::printer::hh_default_action_range(id);
     };
 
-    // --- Simple button actions (no value required) ---
+    // Simple button actions (no value required)
     // `per_unit`: v4 resolves the unit from UNIT= (MMU_SERVO, MMU_CALIBRATE_GATE
     // ALL=1) or infers it from a selected gate (MMU_TEST_GRIP), so these name
     // a unit: the selected one, or for an action only some units' hardware
@@ -415,8 +466,6 @@ AmsError AmsBackendHappyHare::do_execute_device_action(const std::string& action
         {"servo_up",            "MMU_SERVO POS=up",                true},
         {"servo_move",          "MMU_SERVO POS=move",              true},
         {"servo_down",          "MMU_SERVO POS=down",              true},
-        {"reset_servo_counter", "MMU_STATS COUNTER=servo RESET=1", false},
-        {"reset_blade_counter", "MMU_STATS COUNTER=cutter RESET=1", false},
     };
     // clang-format on
     for (const auto& action : button_actions) {
@@ -469,7 +518,7 @@ AmsError AmsBackendHappyHare::do_execute_device_action(const std::string& action
         return execute_gcode("MMU_SPOOLMAN REFRESH=1");
     }
 
-    // --- LED mode dropdown ---
+    // LED mode dropdown
     if (action_id == "led_mode") {
         auto [mode, err] = printer::device_action_value<std::string>(value, "LED mode");
         if (!err)
@@ -491,7 +540,7 @@ AmsError AmsBackendHappyHare::do_execute_device_action(const std::string& action
         return execute_gcode(*cmd);
     };
 
-    // --- Speed sliders (integer formatting) ---
+    // Speed sliders (integer formatting)
     // clang-format off
     static const std::pair<const char*, const char*> speed_params[] = {
         {"gear_from_buffer_speed", "gear_from_buffer_speed"},
@@ -517,7 +566,7 @@ AmsError AmsBackendHappyHare::do_execute_device_action(const std::string& action
         }
     }
 
-    // --- Toolhead distance sliders (one decimal place) ---
+    // Toolhead distance sliders (one decimal place)
     static const char* const toolhead_params[] = {
         "toolhead_sensor_to_nozzle",
         "toolhead_extruder_to_nozzle",
@@ -539,7 +588,7 @@ AmsError AmsBackendHappyHare::do_execute_device_action(const std::string& action
         }
     }
 
-    // --- sync_to_extruder toggle ---
+    // sync_to_extruder toggle
     if (action_id == "sync_to_extruder") {
         auto [enable, err] = printer::device_action_value<bool>(value, "sync state");
         if (!err)
@@ -552,7 +601,7 @@ AmsError AmsBackendHappyHare::do_execute_device_action(const std::string& action
         return result;
     }
 
-    // --- eSpooler mode dropdown ---
+    // eSpooler mode dropdown
     if (action_id == "espooler_mode") {
         auto [mode, err] = printer::device_action_value<std::string>(value, "eSpooler mode");
         if (!err)
@@ -560,7 +609,7 @@ AmsError AmsBackendHappyHare::do_execute_device_action(const std::string& action
         return execute_gcode("MMU_ESPOOLER OPERATION=" + mode);
     }
 
-    // --- Clog detection dropdown ---
+    // Clog detection dropdown
     if (action_id == "clog_detection") {
         auto [mode_str, err] =
             printer::device_action_value<std::string>(value, "clog detection mode");
@@ -575,7 +624,7 @@ AmsError AmsBackendHappyHare::do_execute_device_action(const std::string& action
         return test_config("clog_detection", std::to_string(mode_int));
     }
 
-    // --- Runtime gear-motor sync (live action, distinct from config sync_to_extruder) ---
+    // Runtime gear-motor sync (live action, distinct from config sync_to_extruder)
     if (action_id == "gear_sync") {
         auto [enable, err] = printer::device_action_value<bool>(value, "gear sync state");
         if (!err)
@@ -583,7 +632,7 @@ AmsError AmsBackendHappyHare::do_execute_device_action(const std::string& action
         return execute_gcode(enable ? "MMU_SYNC_GEAR_MOTOR SYNC=1" : "MMU_SYNC_GEAR_MOTOR SYNC=0");
     }
 
-    // --- Motors toggle ---
+    // Motors toggle
     if (action_id == "motors_toggle") {
         auto [enable, err] = printer::device_action_value<bool>(value, "motor state");
         if (!err)

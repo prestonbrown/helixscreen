@@ -6,6 +6,8 @@
 #include "ui_breakpoint.h"
 
 #include "lvgl/lvgl.h"
+#include "panel_widget_registry.h"
+#include "theme_loader.h"
 
 #include <cstdint>
 #include <functional>
@@ -130,13 +132,12 @@ class GridLayout {
     /// clamps the top tier onto the one below and the grid stops growing.
     static constexpr int kNumBreakpoints = 7;
 
-    /// Number of grid tracks that make up one authored cell.
+    /// Number of grid tracks that make up one authored cell (kTracksPerCell).
     ///
-    /// Authored spans — in the registry, in default_layout.json and in a saved
-    /// layout — are expressed in cells. The grid lays out tracks. Every site
-    /// that converts between the two reads this, so a widget that is not
-    /// allowed to occupy half a cell can never be placed straddling one.
-    static constexpr int TRACKS_PER_CELL = 2;
+    /// Every site that converts between cells and tracks reads this, so a
+    /// widget that is not allowed to occupy half a cell can never be placed
+    /// straddling one.
+    static constexpr int TRACKS_PER_CELL = kTracksPerCell;
 
     /// Target track edge in px, per breakpoint tier, indexed by UiBreakpoint.
     ///
@@ -195,8 +196,9 @@ class GridLayout {
 
     /// Inter-track gap the home grid is built with, in px: the per-breakpoint
     /// `home_grid_gap` token (ui_xml/globals.xml), which matches space_xs up to
-    /// medium and widens from large up. It is grid spacing, so a user's own
-    /// layout gets it too.
+    /// medium and widens from large up, plus the active theme's `widget_spacing`
+    /// steps of space_xs each (spaced_gutter()). It is grid spacing, so a user's
+    /// own layout gets it too.
     ///
     /// Single source of truth for the spacing token: PanelWidgetManager sets the
     /// container's pad_column/pad_row from this, and every consumer that
@@ -204,6 +206,25 @@ class GridLayout {
     /// is not initialized, which is also the correct answer for a grid that has
     /// not been styled yet.
     static int gutter_px();
+
+    /// What the active theme decides about the home grid's look: the gutter and
+    /// how widgets are carded. A grid built under one look is rebuilt when a
+    /// theme change brings another.
+    struct Look {
+        int gutter = 0;
+        CardStyle cards = CardStyle::Fused;
+        bool operator==(const Look& o) const {
+            return gutter == o.gutter && cards == o.cards;
+        }
+        bool operator!=(const Look& o) const {
+            return !(*this == o);
+        }
+    };
+    static Look current_look();
+
+    /// The gap @p spacing theme steps open: @p base_gap plus @p step_px per step,
+    /// the step count clamped to 0..kMaxWidgetSpacing.
+    static int spaced_gutter(int base_gap, int step_px, int spacing);
 
     /// Generate an LVGL column descriptor array of `ncols` equal tracks.
     /// Returns vector of int32_t values terminated by LV_GRID_TEMPLATE_LAST.

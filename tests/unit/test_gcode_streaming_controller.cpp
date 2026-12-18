@@ -476,9 +476,7 @@ TEST_CASE("GCodeStreamingController error handling", "[gcode][streaming]") {
     }
 }
 
-// =============================================================================
 // BackgroundGhostBuilder Tests
-// =============================================================================
 
 TEST_CASE("BackgroundGhostBuilder basic operations", "[gcode][streaming][ghost]") {
     TempGCodeFile temp_file(kSimple3LayerGcode);
@@ -760,7 +758,6 @@ TEST_CASE("BackgroundGhostBuilder error handling", "[gcode][streaming][ghost]") 
     }
 }
 
-// =============================================================================
 // Index cancellation
 //
 // close() and the destructor join an in-flight index build on the CALLING
@@ -768,7 +765,6 @@ TEST_CASE("BackgroundGhostBuilder error handling", "[gcode][streaming][ghost]") 
 // seconds, so if the build cannot be stopped, backing out of a preview
 // mid-index freezes the UI for the rest of the build (#1706). The progress
 // callback is the stop signal: build_from_file polls it and unwinds.
-// =============================================================================
 
 namespace {
 

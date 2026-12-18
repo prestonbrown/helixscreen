@@ -323,6 +323,7 @@ TEST_CASE("Socket discovery: ignores unrelated files", "[remote][socket_discover
 }
 
 TEST_CASE("Socket discovery: unreadable directory yields nothing", "[remote][socket_discovery]") {
+    // FIXED_TMP_OK: read-only input: the directory does not exist
     REQUIRE(UnixSocketTransport::discover_instances("/tmp/helix-does-not-exist-xyz").empty());
     REQUIRE(UnixSocketTransport::discover_instances("").empty());
 }

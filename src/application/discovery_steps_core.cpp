@@ -13,20 +13,26 @@
 
 #include "app_globals.h"
 #include "config.h"
+#include "core/error_reporting.h"
 #include "core/update_queue.h"
 #include "discovery_steps.h"
 #include "hardware_role_registry.h"
 #include "json_utils.h"
 #include "light_button_config.h"
+#include "material_z_offset_state.h"
 #include "pa_calibration_run.h"
 #include "printer_detector.h"
+#include "printer_discovery.h"
 #include "printer_fan_state.h"
 #include "printer_print_state.h"
+#include "printer_profile_state.h"
 #include "printer_state.h"
+#include "standalone_dryer.h"
 #include "system/crash_handler.h"
 #include "system/telemetry_manager.h"
 #include "temp_graph_controller.h"
 #include "thermal_rate_model.h"
+#include "timelapse_state.h"
 #include "z_offset_persistence.h"
 
 #include <spdlog/spdlog.h>
@@ -49,18 +55,18 @@ ReportedPrintActivity discovery_print_activity(bool subject_active, const nlohma
 
 namespace {
 
-// Move the snapshot into PrinterState (by-value param) so no hash-table copy iterates
-// against a live, potentially-mutated api.hardware_ (#799). After this the snapshot is
-// empty: read ctx.hw.
+// Move the snapshot into the API's PrinterState (by-value param), the object ctx.hw
+// reads (#799). After this the snapshot is empty: read ctx.hw.
 void set_hardware_step(DiscoveryContext& ctx) {
     crash_handler::breadcrumb::note("disc", "pre_set_hw",
                                     static_cast<long>(ctx.snapshot.macros().size()));
-    get_printer_state().set_hardware(std::move(ctx.snapshot));
+    ctx.api.printer_state().set_hardware(std::move(ctx.snapshot));
     crash_handler::breadcrumb::note("disc", "post_set_hw", ctx.n);
     const auto& fans = ctx.hw.fans();
     get_printer_state().fan_state().init_fans(
         fans, FanRoleConfig::from_config(Config::get_instance(), fans), ctx.hw.fan_max_power());
     get_printer_state().fan_state().set_tachometers(ctx.hw.fan_tachometers());
+    get_printer_state().fan_state().set_heater_fans(ctx.hw.heater_fans());
     crash_handler::breadcrumb::note("disc", "post_init_fans", static_cast<long>(fans.size()));
 }
 
@@ -96,6 +102,35 @@ void zoffset_persistence_step(DiscoveryContext& ctx) {
         /*caller_surfaces_errors=*/false);
 }
 
+// Re-read which per-material Z offset row this printer has; the status replay
+// that follows fills its table.
+void material_zoffset_step(DiscoveryContext& ctx) {
+    material_zoffset::MaterialZOffsetState::instance().on_discovery(ctx.hw);
+}
+
+// Re-read which standalone dryers this printer has; the status replay that follows
+// fills their readings.
+void standalone_dryers_step(DiscoveryContext& ctx) {
+    auto& dryers = standalone_dryer::StandaloneDryerRegistry::instance();
+    // The api outlives this printer's session: the registry drops the sender in
+    // reset_printer_scope() before the api is destroyed.
+    IMoonrakerAPI* api = &ctx.api;
+    dryers.set_gcode_sender([api](const std::string& script) {
+        api->execute_gcode(
+            script, nullptr,
+            [script](const MoonrakerError& err) {
+                const std::string message = err.message;
+                ui::queue_update("standalone_dryer_error", [script, message]() {
+                    spdlog::warn("[StandaloneDryer] '{}' failed: {}", script, message);
+                    NOTIFY_ERROR("{}: {}", lv_tr("Dryer command failed"), message);
+                });
+            },
+            0, false, nullptr, /*caller_surfaces_errors=*/false);
+        return true;
+    });
+    dryers.on_discovery(ctx.hw);
+}
+
 // Undo what an interrupted pressure-advance run left on the printer. A run this
 // app drives can change printer state that only its own restore puts back (the
 // stock FlashForge sweep disables the X/Y drivers), and a crash or a lost link
@@ -129,11 +164,12 @@ void temp_graph_seed_step(DiscoveryContext& ctx) {
 // it was captured on the background thread when the subscribe response landed and has
 // been carried through the rest of discovery, so it can be seconds stale by the time it
 // lands here. Live WebSocket frames have been updating the same state the whole time, so
-// this replay must not walk a liveness signal (klippy state) backwards.
+// this replay must not walk a liveness signal (klippy state) backwards, nor any field a
+// live frame has written since the capture: the client drops those, keyed on the
+// generation read when the snapshot was captured.
 void status_dispatch_step(DiscoveryContext& ctx) {
     if (!ctx.status.empty()) {
-        ctx.client.dispatch_status_update(ctx.status, /*from_cached_snapshot=*/true,
-                                          /*whole_objects=*/true);
+        ctx.client.replay_status_snapshot(ctx.status, ctx.status_generation);
     }
 }
 
@@ -182,21 +218,21 @@ void safety_limits_step(DiscoveryContext& ctx) {
                 spdlog::debug("[Application] Safety limits propagated to panels");
             });
 
-            // Apply archetype-based thermal rate defaults using build volume
-            // Must marshal to main thread — runs in JSONRPC response callback
-            float bed_x_max = api_ptr->hardware().build_volume().x_max;
-            ui::queue_update("discovery_steps::safety_limits_step", [bed_x_max]() {
+            // Archetype-based thermal rate defaults from the build volume, and the
+            // hardware profile, once the build volume is in. Both read the main
+            // thread's discovery, and the API queued its build volume ahead of this.
+            ui::queue_update("discovery_steps::safety_limits_step", []() {
+                PrinterState& ps = get_printer_state();
                 ThermalRateManager::instance().apply_archetype_defaults(
-                    bed_x_max, get_printer_state().profile_state().printer_type());
+                    ps.get_discovery().build_volume().x_max, ps.profile_state().printer_type());
+                TelemetryManager::instance().record_hardware_profile();
             });
-
-            // Record hardware profile after build volume is populated
-            TelemetryManager::instance().record_hardware_profile();
         },
         [](const MoonrakerError& err) {
             spdlog::warn("[Application] Failed to fetch safety limits: {}", err.message);
             // Record hardware profile anyway, just without build volume
-            TelemetryManager::instance().record_hardware_profile();
+            ui::queue_update("discovery_steps::safety_limits_step_failed",
+                             []() { TelemetryManager::instance().record_hardware_profile(); });
         });
 }
 
@@ -235,6 +271,13 @@ void pending_remap_recovery_step(DiscoveryContext& ctx) {
         .recover_pending_remap(discovery_print_activity(ctx.print_active, ctx.status));
 }
 
+// Put back a timelapse mode a Hyperlapse-for-this-print switch changed and an earlier
+// session did not restore, decided on this discovery's own status like the remap above.
+void timelapse_mode_restore_step(DiscoveryContext& ctx) {
+    TimelapseState::instance().settle_mode_restore(
+        discovery_print_activity(ctx.print_active, ctx.status));
+}
+
 void settle_light_buttons_step(DiscoveryContext&) {
     settle_light_buttons();
 }
@@ -242,6 +285,8 @@ void settle_light_buttons_step(DiscoveryContext&) {
 constexpr DiscoveryStep kCoreSteps[] = {
     {"set_hardware", false, set_hardware_step, nullptr},
     {"zoffset_persistence", false, zoffset_persistence_step, nullptr},
+    {"material_zoffset", false, material_zoffset_step, nullptr},
+    {"standalone_dryers", false, standalone_dryers_step, nullptr},
     {"pa_run_recovery", false, pa_run_recovery_step, nullptr},
     {"temp_graph_seed", false, temp_graph_seed_step, nullptr},
     {"status_dispatch", false, status_dispatch_step, "post_status_dispatch"},
@@ -252,6 +297,7 @@ constexpr DiscoveryStep kCoreSteps[] = {
     {"helix_plugin_check", false, helix_plugin_check_step, nullptr},
     {"job_queue_fetch", false, job_queue_fetch_step, nullptr},
     {"pending_remap_recovery", false, pending_remap_recovery_step, nullptr},
+    {"timelapse_mode_restore", false, timelapse_mode_restore_step, nullptr},
     {"settle_light_buttons", false, settle_light_buttons_step, nullptr},
 };
 

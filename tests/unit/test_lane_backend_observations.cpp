@@ -1323,12 +1323,18 @@ TEST_CASE_METHOD(LVGLTestFixture, "Happy Hare's gate name is the spool's, and ga
     REQUIRE(filled.firmware.has_value());
     CHECK(filled.firmware->spool_name == "EMU Blue");
 
-    // A gate whose name is wiped stops carrying one, and the emulator's key
-    // then fills the gap it left.
+    // A gate whose gate_name is wiped takes the gate_filament_name the MMU
+    // still states for it.
     feed_mmu(*harness, {{"gate_name", nlohmann::json::array({"", ""})}});
     const auto wiped = lane_sources(harness.lane(0));
     REQUIRE(wiped.firmware.has_value());
-    CHECK_FALSE(wiped.firmware->spool_name.has_value());
+    CHECK(wiped.firmware->spool_name == "EMU Black");
+
+    // Once both keys are empty the gate carries no name.
+    feed_mmu(*harness, {{"gate_filament_name", nlohmann::json::array({"", "EMU Blue"})}});
+    const auto cleared = lane_sources(harness.lane(0));
+    REQUIRE(cleared.firmware.has_value());
+    CHECK_FALSE(cleared.firmware->spool_name.has_value());
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "a user's own name never decides Happy Hare's name precedence",
@@ -1418,7 +1424,8 @@ TEST_CASE_METHOD(LVGLTestFixture,
     helix::ui::UpdateQueue::instance().drain();
 
     REQUIRE(toasts.messages.size() == 1);
-    CHECK(toasts.messages.front().find("Gate 1") != std::string::npos);
+    // Happy Hare counts its gates from 0.
+    CHECK(toasts.messages.front().find("Gate 0") != std::string::npos);
     // Asking changes nothing: the declared details stand until answered.
     const auto resolved = helix::ams::resolved_lane(harness.lane(0));
     REQUIRE(resolved.material.has_value());
@@ -2095,9 +2102,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "ACE's REST bridge files on the same lanes as 
     CHECK_FALSE(slot1.firmware->color_rgb.has_value());
 }
 
-// ============================================================================
 // Snapmaker
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "Snapmaker's RFID product line is not a spool name",
                  "[lane][ingest][snapmaker]") {
@@ -2283,9 +2288,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "an override never reaches Snapmaker's vendor-
     CHECK(lane.firmware->material == "PLA");
 }
 
-// ============================================================================
 // Tool changer
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "a tool changer senses docking and declares nothing",
                  "[lane][ingest][toolchanger]") {
@@ -2606,9 +2609,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "a Snapmaker edit leaves the tag's next readin
     CHECK(*read.firmware->total_weight_g == 1000.0F);
 }
 
-// ---------------------------------------------------------------------------
 // QIDI Box
-// ---------------------------------------------------------------------------
 
 TEST_CASE_METHOD(LVGLTestFixture, "Qidi's saved ids resolve into a vendor cache",
                  "[lane][ingest][qidi]") {
@@ -3052,9 +3053,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "what the colordict admits decides the write-b
     CHECK(QidiBoxTestAccess::resolve_color_id(palette_of(widened, {1, 2, 3}), kNearRed) == 3);
 }
 
-// ---------------------------------------------------------------------------
 // Mock
-// ---------------------------------------------------------------------------
 
 TEST_CASE_METHOD(LVGLTestFixture, "the mock's simulated population becomes lane readings",
                  "[lane][ingest][mock]") {
@@ -3136,8 +3135,11 @@ TEST_CASE_METHOD(LVGLTestFixture, "the mock's colour sentinel is not a grey anyb
 TEST_CASE_METHOD(LVGLTestFixture, "the factory mock is registered before it starts",
                  "[lane][ingest][mock]") {
     ScopedRuntimeConfig scoped_config;
-    // A mode the mock backend simulates: the default is Happy Hare mock hardware.
-    helix::ScopedEnv ams_mode{"HELIX_MOCK_AMS", "ercf"};
+    // A layout only the mock backend serves; every HELIX_MOCK_AMS mode runs a production
+    // backend over mock hardware.
+    helix::ScopedEnv ams_mode{"HELIX_MOCK_AMS", nullptr};
+    helix::ScopedEnv printer{"HELIX_MOCK_PRINTER", nullptr};
+    helix::ScopedEnv units{"HELIX_MOCK_AMS_UNITS", "4,2"};
     get_runtime_config()->test_mode = true;
     get_runtime_config()->use_real_ams = false;
     get_runtime_config()->disable_mock_ams = false;
@@ -3150,7 +3152,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "the factory mock is registered before it star
     get_printer_state().init_subjects(false);
     ams.init_subjects(false);
 
-    REQUIRE(ams.backend_count() == 1);
+    REQUIRE(ams.get_backend() != nullptr);
 
     // A backend answers kInvalidLaneId for every slot until registration
     // stamps its index, so a population published before that lands on no lane
@@ -3265,10 +3267,8 @@ TEST_CASE_METHOD(LVGLTestFixture, "a second backend paints its own lane, not bac
 // are live, the other two pin the two states where a missing store is
 // expected and must stay quiet.
 
-// ============================================================================
 // A lane written from outside a backend reaches its cached slot on request
 // (prestonbrown/helixscreen#1653)
-// ============================================================================
 
 namespace {
 
@@ -3450,9 +3450,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "clearing a Snapmaker spool restates the tag's
     }
 }
 
-// ============================================================================
 // Tag readings: what each tag-reading backend keeps of the tag under an edit
-// ============================================================================
 
 using helix::ams::TagField;
 
@@ -3535,15 +3533,15 @@ TEST_CASE_METHOD(LVGLTestFixture, "a Snapmaker entry with no card behind it is n
 TEST_CASE_METHOD(LVGLTestFixture, "a CFS bay's tag reading outlives a user's edit",
                  "[lane][cfs][tag_reading]") {
     CfsHarness harness;
-    const nlohmann::json box = flat_box(nlohmann::json::array({nlohmann::json{{"index", 0},
-                                                                              {"material", "PETG"},
-                                                                              {"brand", "Creality"},
-                                                                              {"color", "#ED2C2C"},
-                                                                              {"present", true}}}));
+    const nlohmann::json box =
+        stock_box("T1", nlohmann::json{{"vender", nlohmann::json::array({"Creality"})},
+                                       {"remain_len", nlohmann::json::array({"100"})},
+                                       {"color_value", nlohmann::json::array({"0ED2C2C"})},
+                                       {"material_type", nlohmann::json::array({"101001"})}});
     feed_cfs_box(*harness, box);
 
     REQUIRE(harness->tag_reading(0).has_value());
-    CHECK(harness->tag_reading(0)->material == "PETG");
+    CHECK(harness->tag_reading(0)->material == "PLA");
     CHECK(harness->tag_provenance(0).from_tag(TagField::Brand));
 
     auto edit = harness->get_slot_info(0);
@@ -3557,7 +3555,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "a CFS bay's tag reading outlives a user's edi
     REQUIRE(shown.color_rgb == 0x00FF00u);
     const auto tag = harness->tag_reading(0);
     REQUIRE(tag.has_value());
-    CHECK(tag->material == "PETG");
+    CHECK(tag->material == "PLA");
     CHECK(tag->color_rgb == std::optional<uint32_t>(0xED2C2Cu));
     const auto p = harness->tag_provenance(0);
     CHECK_FALSE(p.from_tag(TagField::Material));
@@ -3565,7 +3563,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "a CFS bay's tag reading outlives a user's edi
     CHECK(p.from_tag(TagField::Brand));
 
     const auto reset = helix::ams::reset_to_tag(shown, *tag);
-    CHECK(reset.material == "PETG");
+    CHECK(reset.material == "PLA");
     CHECK(reset.color_rgb == 0xED2C2Cu);
 }
 
@@ -3689,8 +3687,10 @@ TEST_CASE_METHOD(LVGLTestFixture, "a restart forgets the box's tag readings",
         CfsHarness harness;
         feed_cfs_box(
             *harness,
-            flat_box(nlohmann::json::array({nlohmann::json{
-                {"index", 0}, {"material", "PETG"}, {"color", "#ED2C2C"}, {"present", true}}})));
+            stock_box("T1", nlohmann::json{{"vender", nlohmann::json::array({"Creality"})},
+                                           {"remain_len", nlohmann::json::array({"100"})},
+                                           {"color_value", nlohmann::json::array({"0ED2C2C"})},
+                                           {"material_type", nlohmann::json::array({"101001"})}}));
         REQUIRE(harness->tag_reading(0).has_value());
         CfsTestAccess::call_on_started(*harness);
         CHECK_FALSE(harness->tag_reading(0).has_value());
@@ -3736,23 +3736,20 @@ TEST_CASE_METHOD(LVGLTestFixture, "a Snapmaker tag leaving takes its multi-colou
     CHECK_FALSE(harness->tag_reading(0).has_value());
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "AFC's colour scan is the lane's tag reading",
-                 "[lane][afc][tag_reading]") {
+TEST_CASE_METHOD(LVGLTestFixture, "AFC's color scan is the lane's measurement, not a tag",
+                 "[lane][afc][tag_reading][td1]") {
     AfcHarness harness(nullptr, nullptr);
     init_afc_lanes(*harness);
     feed_afc_lane(
         *harness, "lane1",
         nlohmann::json{{"color", "#FFFFFF"}, {"material", "PLA"}, {"td1_color", "FF8800"}});
 
-    const auto tag = harness->tag_reading(0);
-    REQUIRE(tag.has_value());
-    CHECK(tag->color_rgb == std::optional<uint32_t>(0xFF8800u));
-    CHECK_FALSE(tag->material.has_value());
-    CHECK_FALSE(harness->tag_provenance(0).from_tag(TagField::Color));
-
-    const auto reset = helix::ams::reset_to_tag(harness->get_slot_info(0), *tag);
-    CHECK(reset.color_rgb == 0xFF8800u);
-    CHECK(reset.material == "PLA");
-
-    CHECK_FALSE(harness->tag_reading(1).has_value());
+    // The scan stays on the slot, where the editor's Measured row offers it.
+    const helix::SlotInfo slot = harness->get_slot_info(0);
+    REQUIRE(slot.has_scan());
+    CHECK(*slot.scanned_color_rgb == 0xFF8800u);
+    // With no tag on the lane there is nothing for the tag badge, Reset to Tag
+    // or a tag-declared Spoolman link to act on.
+    CHECK_FALSE(harness->tag_reading(0).has_value());
+    CHECK_FALSE(harness->tag_provenance(0).any());
 }

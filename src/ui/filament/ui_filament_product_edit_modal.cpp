@@ -16,6 +16,7 @@
 
 #include <spdlog/spdlog.h>
 
+#include <algorithm>
 #include <string>
 #include <vector>
 
@@ -81,6 +82,22 @@ std::string field_to_temp(const std::string& text) {
         helix::units::display_temp_to_celsius(std::atoi(std::string(trimmed).c_str())));
 }
 
+// The chamber field: a product's own 0 is "no chamber heat" and shows as 0 so the
+// next save keeps it; a material's default of 0 stays blank (the material decides).
+std::string chamber_to_field(const helix::printer::EffectiveFilament& ef) {
+    if (ef.chamber_set || ef.chamber_temp_c > 0)
+        return std::to_string(helix::units::to_display_temp_whole(ef.chamber_temp_c));
+    return {};
+}
+
+// The chamber field's text as Celsius; a value below 0 C (0 typed in F) means off.
+std::string field_to_chamber(const std::string& text) {
+    const std::string celsius = field_to_temp(text);
+    if (celsius.empty())
+        return celsius;
+    return std::to_string(std::max(0, std::atoi(celsius.c_str())));
+}
+
 std::string density_to_field(float v) {
     if (v <= 0.0f)
         return {};
@@ -102,9 +119,7 @@ void FilamentProductEditModal::set_on_saved(SavedCallback cb) {
     on_saved_ = std::move(cb);
 }
 
-// ============================================================================
 // Show entry points
-// ============================================================================
 
 bool FilamentProductEditModal::show_for_add(lv_obj_t* parent) {
     register_callbacks();
@@ -126,9 +141,7 @@ bool FilamentProductEditModal::show_for_edit(lv_obj_t* parent, const std::string
     return Modal::show(parent, names_.attrs());
 }
 
-// ============================================================================
 // Modal hooks
-// ============================================================================
 
 void FilamentProductEditModal::on_show() {
     lv_subject_set_string(&title_subject_,
@@ -138,9 +151,7 @@ void FilamentProductEditModal::on_show() {
     configure_secondary_button();
 }
 
-// ============================================================================
 // Internal
-// ============================================================================
 
 void FilamentProductEditModal::init_subjects() {
     if (!names_.empty())
@@ -184,6 +195,7 @@ void FilamentProductEditModal::populate_fields() {
         set_input_text(dialog_, "field_nozzle_max", "");
         set_input_text(dialog_, "field_nozzle", "");
         set_input_text(dialog_, "field_bed", "");
+        set_input_text(dialog_, "field_chamber", "");
         set_input_text(dialog_, "field_density", "");
         populate_type_dropdown(""); // defaults to first material
         return;
@@ -207,6 +219,7 @@ void FilamentProductEditModal::populate_fields() {
     set_input_text(dialog_, "field_nozzle_max", temp_to_field(ef->nozzle_max));
     set_input_text(dialog_, "field_nozzle", temp_to_field(ef->nozzle_recommended));
     set_input_text(dialog_, "field_bed", temp_to_field(ef->bed_temp));
+    set_input_text(dialog_, "field_chamber", chamber_to_field(*ef));
     set_input_text(dialog_, "field_density", density_to_field(ef->density_g_cm3));
     populate_type_dropdown(ef->type);
 }
@@ -215,8 +228,8 @@ void FilamentProductEditModal::register_keyboards() {
     if (!dialog_)
         return;
     static constexpr const char* fields[] = {
-        "field_id",     "field_brand",      "field_name", "field_nozzle_min",
-        "field_nozzle", "field_nozzle_max", "field_bed",  "field_density",
+        "field_id",         "field_brand", "field_name",    "field_nozzle_min", "field_nozzle",
+        "field_nozzle_max", "field_bed",   "field_chamber", "field_density",
     };
     for (const char* name : fields) {
         lv_obj_t* w = lv_obj_find_by_name(dialog_, name);
@@ -243,6 +256,7 @@ FilamentFormValues FilamentProductEditModal::read_form() const {
     v.nozzle_max = field_to_temp(get_input_text(dialog_, "field_nozzle_max"));
     v.nozzle = field_to_temp(get_input_text(dialog_, "field_nozzle"));
     v.bed = field_to_temp(get_input_text(dialog_, "field_bed"));
+    v.chamber = field_to_chamber(get_input_text(dialog_, "field_chamber"));
     v.density = get_input_text(dialog_, "field_density");
     return v;
 }
@@ -257,9 +271,7 @@ void FilamentProductEditModal::configure_secondary_button() {
                           is_builtin_ ? lv_tr("Restore Defaults") : lv_tr("Delete"));
 }
 
-// ============================================================================
 // Actions
-// ============================================================================
 
 void FilamentProductEditModal::handle_save() {
     FilamentFormValues v = read_form();
@@ -326,9 +338,7 @@ void FilamentProductEditModal::handle_close() {
     hide();
 }
 
-// ============================================================================
 // Callback registration + dispatch
-// ============================================================================
 
 void FilamentProductEditModal::register_callbacks() {
     if (callbacks_registered_)

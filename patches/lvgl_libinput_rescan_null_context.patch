@@ -1,0 +1,17 @@
+diff --git a/src/drivers/libinput/lv_libinput.c b/src/drivers/libinput/lv_libinput.c
+index e315bc4c3..551c065fc 100644
+--- a/src/drivers/libinput/lv_libinput.c
++++ b/src/drivers/libinput/lv_libinput.c
+@@ -252,6 +252,12 @@ static bool _rescan_devices(void)
+     }
+ 
+     struct libinput * context = libinput_path_create_context(&interface, NULL);
++    /*Creating the context fails when the process is out of file descriptors or memory*/
++    if(!context) {
++        LV_LOG_ERROR("libinput_path_create_context failed: %s", strerror(errno));
++        closedir(dir);
++        return false;
++    }
+ 
+     while((ent = readdir(dir))) {
+         if(strncmp(ent->d_name, "event", 5) != 0) {

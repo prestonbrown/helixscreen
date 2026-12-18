@@ -14,9 +14,7 @@ using json = nlohmann::json;
 // so a change to the shape rules cannot pass this file by.
 using helix::parse_power_devices;
 
-// ============================================================================
 // Power Device Parsing Tests (prestonbrown/helixscreen#466)
-// ============================================================================
 
 TEST_CASE("Power device parsing uses device name from array elements",
           "[power][parsing][moonraker]") {
@@ -148,9 +146,7 @@ TEST_CASE("Power device parsing skips a non-object array element", "[power][pars
     CHECK(devices[0].device == "lamp");
 }
 
-// ============================================================================
 // bound_services from server.config (prestonbrown/helixscreen#2076)
-// ============================================================================
 
 TEST_CASE("Power devices bound to Klipper are read from server.config",
           "[power][parsing][moonraker]") {

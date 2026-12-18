@@ -1,6 +1,7 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "../test_helpers/subject_notifications.h"
 #include "../ui_test_utils.h"
 #include "printer_temperature_state.h"
 
@@ -88,6 +89,18 @@ TEST_CASE_METHOD(TwoExtruderTemps,
     // Active subjects should still show extruder1's values
     REQUIRE(lv_subject_get_int(state.get_active_extruder_temp_subject()) == 1953);
     REQUIRE(lv_subject_get_int(state.get_active_extruder_target_subject()) == 2000);
+}
+
+TEST_CASE_METHOD(TwoExtruderTemps,
+                 "PrinterTemperatureState: a steady or omitted head still notifies its graph",
+                 "[core][temperature]") {
+    state.update_from_status(
+        {{"extruder", {{"temperature", 200.0}}}, {"extruder1", {{"temperature", 150.0}}}});
+    SubjectNotifications same(state.get_extruder_temp_subject("extruder"));
+    SubjectNotifications omitted(state.get_extruder_temp_subject("extruder1"));
+    state.update_from_status({{"extruder", {{"temperature", 200.0}}}});
+    CHECK(same.count == 1);
+    CHECK(omitted.count == 1);
 }
 
 TEST_CASE_METHOD(TwoExtruderTemps,
@@ -428,6 +441,61 @@ TEST_CASE_METHOD(TwoExtruderTemps,
     // Switching tools shows the new tool's K.
     state.set_active_extruder("extruder1");
     CHECK(lv_subject_get_int(active) == 5000);
+}
+
+TEST_CASE_METHOD(TwoExtruderTemps,
+                 "PrinterTemperatureState: a nonlinear pressure-advance model shows linear_advance "
+                 "and raises the nonlinear flag",
+                 "[core][temperature][pa_tune][pa_model]") {
+    lv_subject_t* active = state.get_active_extruder_pressure_advance_subject();
+    lv_subject_t* nonlinear = state.get_active_extruder_pa_nonlinear_subject();
+    state.update_from_status(
+        {{"extruder", {{"pressure_advance_model", "linear"}, {"pressure_advance", 0.04}}},
+         {"extruder1", {{"pressure_advance", 0.5}}}});
+    REQUIRE(lv_subject_get_int(active) == 400);
+    REQUIRE(lv_subject_get_int(nonlinear) == 0);
+
+    state.update_from_status({{"extruder",
+                               {{"pressure_advance_model", "tanh"},
+                                {"linear_advance", 0.017},
+                                {"nonlinear_offset", 0.12},
+                                {"linearization_velocity", 1.0}}}});
+    CHECK(lv_subject_get_int(active) == 170);
+    CHECK(lv_subject_get_int(nonlinear) == 1);
+    REQUIRE(state.extruder_pressure_advance("extruder"));
+    CHECK(*state.extruder_pressure_advance("extruder") == Catch::Approx(0.017f));
+    CHECK(state.extruder_pa_model("extruder").nonlinear());
+
+    // A classic tool does not inherit the other tool's flag.
+    state.set_active_extruder("extruder1");
+    CHECK(lv_subject_get_int(nonlinear) == 0);
+    CHECK(lv_subject_get_int(active) == 5000);
+}
+
+TEST_CASE_METHOD(TwoExtruderTemps,
+                 "PrinterTemperatureState: the model revision moves when a pressure-advance field "
+                 "changes, and only then",
+                 "[core][temperature][pa_model][pa_tuner][pa_nl_live]") {
+    lv_subject_t* rev = state.get_pa_model_revision_subject();
+    // The nonlinear tuner's live readout observes it.
+    REQUIRE(helix::subject_is_live(rev));
+    state.update_from_status({{"extruder",
+                               {{"pressure_advance_model", "tanh"},
+                                {"linear_advance", 0.0},
+                                {"nonlinear_offset", 0.0},
+                                {"linearization_velocity", 1.0}}}});
+    const int start = lv_subject_get_int(rev);
+
+    // A field no model reads, or one repeated unchanged, is no change.
+    state.update_from_status({{"extruder", {{"temperature", 200.0}, {"nonlinear_offset", 0.0}}}});
+    CHECK(lv_subject_get_int(rev) == start);
+
+    // A field the active model does not show (the offset) still counts.
+    state.update_from_status({{"extruder", {{"nonlinear_offset", 0.002}}}});
+    CHECK(lv_subject_get_int(rev) == start + 1);
+    // So does another extruder's.
+    state.update_from_status({{"extruder1", {{"pressure_advance", 0.3}}}});
+    CHECK(lv_subject_get_int(rev) == start + 2);
 }
 
 TEST_CASE_METHOD(

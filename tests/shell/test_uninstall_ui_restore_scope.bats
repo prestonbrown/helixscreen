@@ -278,6 +278,33 @@ EOF
     grep -q "^S80featherscreen start$" "$START_LOG"
 }
 
+@test "fallback: with no state file only one systemd UI comes back" {
+    # A guess puts back one screen: enabling a second unit hands the next boot
+    # two UIs fighting over the display.
+    rm -f "$STATE_FILE"
+    mock_host_units FeatherScreen KlipperScreen
+
+    run run_restore
+    [ "$status" -eq 0 ]
+
+    grep -q "^start FeatherScreen$" "$SYSTEMCTL_LOG"
+    refute_grep "^enable KlipperScreen" "$SYSTEMCTL_LOG"
+    refute_grep "^start KlipperScreen" "$SYSTEMCTL_LOG"
+}
+
+@test "fallback: with no state file only one UI init script comes back" {
+    rm -f "$STATE_FILE"
+    write_init_script S50guppyscreen >/dev/null
+    write_init_script S80featherscreen >/dev/null
+    mock_host_units
+
+    run run_restore
+    [ "$status" -eq 0 ]
+
+    [ -x "$MOCK_ROOT/etc/init.d/S50guppyscreen" ]
+    [ ! -x "$MOCK_ROOT/etc/init.d/S80featherscreen" ]
+}
+
 @test "fallback: an empty record is a record, not a missing one" {
     # The install disabled nothing, so there is nothing to put back. Falling
     # through to the scan here is what would resurrect the user's own choice.
@@ -327,4 +354,127 @@ EOF
     [ "$status" -eq 0 ]
 
     contains "FOUND=0" "$output"
+}
+
+# --- install.sh --uninstall: the documented door restores the same way ---
+
+# install.sh --uninstall's uninstall(), with the steps around the restore
+# stubbed or pointed into the sandbox. The ledger replay, the restore and the
+# closing summary are the real code. Extra shell text in $1 runs before it.
+# install.sh puts the system bin directories ahead of PATH, where they would
+# outrank the mock systemctl, so the copy under test drops that prefix.
+run_module_uninstall() {
+    local installer="$BATS_TEST_TMPDIR/install_under_test.sh"
+    sed -e "s|/etc/init\.d|$MOCK_ROOT/etc/init.d|g" \
+        -e "s|/usr/bin/update-cosmos|$MOCK_ROOT/usr/bin/update-cosmos|g" \
+        -e "s|/mnt/UDISK|$MOCK_ROOT/mnt/UDISK|g" \
+        -e "s|/usr/sbin:/usr/bin:/sbin:/bin:||" \
+        "$INSTALL_BUNDLE" \
+        | sed -e '/^case "\${0##\*\/}" in$/,+2d' -e '/^main "\$@"$/d' > "$installer"
+    export HELIX_STATE_VAR_LIB="$BATS_TEST_TMPDIR/var/lib/helixscreen"
+    INSTALLER="$installer" EXTRA="${1:-}" bash -c '
+        . "$INSTALLER" 2>/dev/null
+        SUDO=""
+        AD5M_FIRMWARE=""
+        PREVIOUS_UI_SCRIPT=""
+        HOST_OWNS_COMPETING_UIS=0
+        detect_init_system() { INIT_SYSTEM=systemd; }
+        remove_update_manager_section() { :; }
+        remove_moonraker_asvc() { :; }
+        remove_moonraker_plugin() { :; }
+        find_moonraker_conf() { return 1; }
+        remove_first_boot_unit() { :; }
+        uninstall_qidi_3mf_thumbs() { :; }
+        remove_permission_rules() { :; }
+        kill_process_by_name() { return 1; }
+        uninstall_camera_k2() { :; }
+        remove_remote_screen_route() { :; }
+        undo_klipper_includes() { :; }
+        undo_seeded_settings() { :; }
+        remove_state_file() { :; }
+        helix_install_dirs_for_run() { echo "$INSTALL_DIR"; }
+        helix_state_sweep_paths() { :; }
+        helix_state_prune_empty_roots() { :; }
+        remove_config_symlink() { :; }
+        clean_helix_state_dirs() { :; }
+        remove_legacy_moonraker_block() { :; }
+        _log_write() { :; }
+        rm() {
+            for _rm_arg in "$@"; do
+                case "$_rm_arg" in
+                    -*|"$BATS_TEST_TMPDIR"/*) ;;
+                    *) return 0 ;;
+                esac
+            done
+            command rm "$@"
+        }
+        eval "$EXTRA"
+        uninstall pi
+    ' 2>&1
+}
+
+@test "install.sh --uninstall: a recorded KlipperScreen unit is enabled and started" {
+    # The shape _take_down_unit records. Enabled alone, it leaves the screen
+    # dark until the next boot.
+    printf 'systemd-dropin:KlipperScreen.service\n' > "$STATE_FILE"
+    mock_host_units KlipperScreen
+
+    run run_module_uninstall
+    [ "$status" -eq 0 ]
+
+    grep -q "^enable KlipperScreen.service$" "$SYSTEMCTL_LOG"
+    grep -q "^start KlipperScreen.service$" "$SYSTEMCTL_LOG"
+}
+
+@test "install.sh --uninstall: a restored UI is not reported as none found" {
+    printf 'systemd-dropin:KlipperScreen.service\n' > "$STATE_FILE"
+    mock_host_units KlipperScreen
+
+    run run_module_uninstall
+    [ "$status" -eq 0 ]
+
+    contains "KlipperScreen.service" "$output"
+    lacks "No previous UI found" "$output"
+}
+
+@test "install.sh --uninstall: with no state file the host scan restores a UI" {
+    rm -f "$STATE_FILE"
+    mock_host_units KlipperScreen
+
+    run run_module_uninstall
+    [ "$status" -eq 0 ]
+
+    grep -q "^enable KlipperScreen$" "$SYSTEMCTL_LOG"
+    grep -q "^start KlipperScreen$" "$SYSTEMCTL_LOG"
+}
+
+@test "install.sh --uninstall: a recorded UI the user had off stays off" {
+    printf 'systemd:cage@tty1\n' > "$STATE_FILE"
+    mock_host_units KlipperScreen cage@tty1
+
+    run run_module_uninstall
+    [ "$status" -eq 0 ]
+
+    refute_grep "KlipperScreen" "$SYSTEMCTL_LOG"
+}
+
+@test "no scan on a host whose mod owns its screen UIs" {
+    # The install took no UI down there, so a UI on the host is the mod's.
+    rm -f "$STATE_FILE"
+    mock_host_units KlipperScreen
+
+    run run_module_uninstall 'HOST_OWNS_COMPETING_UIS=1'
+    [ "$status" -eq 0 ]
+
+    refute_grep "KlipperScreen" "$SYSTEMCTL_LOG"
+}
+
+@test "no scan on ZMOD, which manages its own screen UIs" {
+    rm -f "$STATE_FILE"
+    mock_host_units KlipperScreen
+
+    run run_module_uninstall 'AD5M_FIRMWARE=zmod'
+    [ "$status" -eq 0 ]
+
+    refute_grep "KlipperScreen" "$SYSTEMCTL_LOG"
 }

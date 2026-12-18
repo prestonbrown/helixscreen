@@ -3,25 +3,37 @@
 
 #include "ui_overlay_temp_graph.h"
 
+#include "ui_button.h"
 #include "ui_callback_helpers.h"
 #include "ui_component_keypad.h"
 #include "ui_error_reporting.h"
+#include "ui_heater_row_fit.h"
 #include "ui_nav.h"
 #include "ui_next_tick.h"
+#include "ui_preset_button_fit.h"
+#include "ui_row_text.h"
 #include "ui_swatch.h"
 #include "ui_temperature_utils.h"
 #include "ui_utils.h"
 
 #include "app_globals.h"
+#include "core/observer_factory.h"
 #include "core/static_panel_registry.h"
 #include "core/temperature_units.h"
 #include "heater_type.h"
+#include "helix/ui/text_metrics.h"
 #include "lvgl.h"
+#include "macro_executor.h"
+#include "observe_language.h"
 #include "panel_widget_manager.h"
+#include "preset_materials.h"
+#include "printer_discovery.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "printer_temperature_state.h"
 #include "settings_manager.h"
 #include "sort_small.h"
+#include "target_tool.h"
 #include "temp_graph_tooltip.h"
 #include "temperature_controller.h"
 #include "temperature_sensor_manager.h"
@@ -34,22 +46,12 @@
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
+#include <array>
+#include <cstring>
 #include <string_view>
 #include <utility>
 
-// ─────────────────────────────────────────────────────────────────────────────
 // Helpers
-// ─────────────────────────────────────────────────────────────────────────────
-
-/// The trailing number token of an extruder's display name ("Nozzle 3" -> "3").
-/// Empty when the name carries no number (single-extruder "Nozzle").
-static std::string_view extruder_number_token(const std::string& display_name) {
-    const auto pos = display_name.find_last_of(' ');
-    if (pos == std::string::npos) {
-        return {};
-    }
-    return {display_name.data() + pos + 1, display_name.size() - pos - 1};
-}
 
 /**
  * Map overlay Mode to HeaterType for temperature control.
@@ -71,9 +73,7 @@ static bool mode_to_heater_type(TempGraphOverlay::Mode mode, helix::HeaterType& 
     }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
 // Visibility snapshot (consumed by home graph card "follow" mode)
-// ─────────────────────────────────────────────────────────────────────────────
 
 namespace {
 struct VisibilitySnapshot {
@@ -127,17 +127,13 @@ void set_temp_graph_visibility_snapshot(std::optional<std::vector<std::string>> 
 }
 } // namespace helix::test_access
 
-// ─────────────────────────────────────────────────────────────────────────────
 // Construction / Destruction
-// ─────────────────────────────────────────────────────────────────────────────
 
 TempGraphOverlay::~TempGraphOverlay() {
     controller_.reset();
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
 // OverlayBase interface
-// ─────────────────────────────────────────────────────────────────────────────
 
 void TempGraphOverlay::init_subjects() {
     {
@@ -146,46 +142,141 @@ void TempGraphOverlay::init_subjects() {
         // XML create and the first lv_subject_set_int in open().
         UI_MANAGED_SUBJECT_INT(mode_subject_, static_cast<int>(mode_), "temp_graph_mode",
                                subjects_);
-        // The nozzle digit, kept in step with the extruder the card
-        // displays (picked tool while a pick is held, machine tool otherwise).
-        UI_MANAGED_SUBJECT_STRING(nozzle_badge_subject_, nozzle_badge_buffer_, "",
-                                  "temp_graph_nozzle_badge", subjects_);
-        // The card's current/target, mirrored from that same extruder's own
-        // subjects (repoint_nozzle_card() decides which). The XML binds these
-        // by name; per-extruder data never flows through the active-extruder
-        // subjects from this overlay.
-        UI_MANAGED_SUBJECT_INT(nozzle_card_temp_subject_, 0, "temp_graph_nozzle_temp", subjects_);
-        UI_MANAGED_SUBJECT_INT(nozzle_card_target_subject_, 0, "temp_graph_nozzle_target",
-                               subjects_);
-        // The card's status area (glyph + duty) for those same mirrors. 0 is
-        // HeaterStatusState::None, so an un-repointed card shows no glyph.
-        UI_MANAGED_SUBJECT_INT(nozzle_card_status_state_subject_, 0,
-                               "temp_graph_nozzle_status_state", subjects_);
-        UI_MANAGED_SUBJECT_STRING(nozzle_card_status_subject_, nozzle_card_status_buffer_, "",
-                                  "temp_graph_nozzle_status", subjects_);
-        UI_MANAGED_SUBJECT_INT(multi_extruder_subject_, 0, "temp_graph_multi_extruder", subjects_);
-        static const char* const kChamberPresetVisible[kMaxPresets] = {
-            "temp_graph_chamber_preset_0_visible", "temp_graph_chamber_preset_1_visible",
-            "temp_graph_chamber_preset_2_visible", "temp_graph_chamber_preset_3_visible"};
+        static const char* const kPresetVisible[kMaxPresets] = {
+            "temp_graph_preset_0_visible", "temp_graph_preset_1_visible",
+            "temp_graph_preset_2_visible", "temp_graph_preset_3_visible"};
+        static const char* const kPresetTarget[kMaxPresets] = {
+            "temp_graph_preset_0_target", "temp_graph_preset_1_target",
+            "temp_graph_preset_2_target", "temp_graph_preset_3_target"};
         for (int i = 0; i < kMaxPresets; ++i) {
-            UI_MANAGED_SUBJECT_INT(chamber_preset_visible_subjects_[i], 1, kChamberPresetVisible[i],
-                                   subjects_);
+            UI_MANAGED_SUBJECT_INT(preset_visible_subjects_[i], 1, kPresetVisible[i], subjects_);
+            UI_MANAGED_SUBJECT_INT(preset_target_subjects_[i], 0, kPresetTarget[i], subjects_);
         }
-        static const char* const kChamberPresetText[3] = {"temp_graph_chamber_preset_1_text",
-                                                          "temp_graph_chamber_preset_2_text",
-                                                          "temp_graph_chamber_preset_3_text"};
-        for (int i = 0; i < 3; ++i) {
-            UI_MANAGED_SUBJECT_STRING(chamber_preset_text_subjects_[i],
-                                      chamber_preset_text_bufs_[i], "", kChamberPresetText[i],
-                                      subjects_);
+        static const char* const kPresetTemp[kTempGraphVisiblePresets] = {
+            "temp_graph_preset_0_temp", "temp_graph_preset_1_temp", "temp_graph_preset_2_temp"};
+        static const char* const kPresetBeside[kTempGraphVisiblePresets] = {
+            "temp_graph_preset_0_mark_beside_name", "temp_graph_preset_1_mark_beside_name",
+            "temp_graph_preset_2_mark_beside_name"};
+        for (int i = 0; i < kTempGraphVisiblePresets; ++i) {
+            UI_MANAGED_SUBJECT_STRING(preset_temp_subjects_[i], preset_temp_bufs_[i], "",
+                                      kPresetTemp[i], subjects_);
+            // Wide enough for the mark beside the name until the strip measures.
+            UI_MANAGED_SUBJECT_INT(preset_beside_subjects_[i], 1, kPresetBeside[i], subjects_);
+        }
+        UI_MANAGED_SUBJECT_STRING(title_subject_, title_buf_, lv_tr("Temperature"),
+                                  "temp_graph_title", subjects_);
+    }
+}
+
+int TempGraphOverlay::material_preset_slot(const char* widget_name) {
+    if (!widget_name) {
+        return -1;
+    }
+    for (size_t slot = 0; slot < kPresetButtons.size(); ++slot) {
+        if (std::strstr(widget_name, kPresetButtons[slot]) != nullptr) {
+            return static_cast<int>(slot);
         }
     }
+    return -1;
+}
+
+namespace {
+
+/// The heater strip's button-name prefix for a mode, or nullptr for the graph alone.
+const char* strip_prefix(TempGraphOverlay::Mode mode) {
+    switch (mode) {
+    case TempGraphOverlay::Mode::Nozzle:
+        return "nozzle_";
+    case TempGraphOverlay::Mode::Bed:
+        return "bed_";
+    case TempGraphOverlay::Mode::Chamber:
+        return "chamber_";
+    default:
+        return nullptr;
+    }
+}
+
+/// True when @p obj or any widget above it is hidden: a strip of another mode.
+bool hidden_in_tree(lv_obj_t* obj) {
+    for (; obj != nullptr; obj = lv_obj_get_parent(obj)) {
+        if (lv_obj_is_hidden(obj)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+} // namespace
+
+void TempGraphOverlay::fit_preset_button(lv_obj_t* button) {
+    // Every strip's buttons share the slot's subjects; the strip that shows
+    // measures them, so a hidden strip's stale size never moves the mark.
+    if (!button || hidden_in_tree(button)) {
+        return;
+    }
+    const int slot = material_preset_slot(lv_obj_get_name(button));
+    if (slot < 0) {
+        return;
+    }
+    // Only a nozzle preset runs a macro, so only its mark takes room.
+    lv_subject_t* has_macro =
+        mode_ == Mode::Nozzle ? helix::presets::has_macro_subject(slot) : nullptr;
+    helix::ui::fit_preset_button(button, has_macro, &preset_beside_subjects_[slot]);
+}
+
+void TempGraphOverlay::fit_preset_names() {
+    const char* prefix = strip_prefix(mode_);
+    if (!overlay_root_ || !prefix) {
+        return;
+    }
+    lv_obj_update_layout(overlay_root_);
+    for (const char* suffix : kPresetButtons) {
+        const std::string name = std::string(prefix) + suffix;
+        if (lv_obj_t* button = lv_obj_find_by_name(overlay_root_, name.c_str())) {
+            fit_preset_button(button);
+        }
+    }
+    lv_obj_update_layout(overlay_root_);
+}
+
+void TempGraphOverlay::apply_title() {
+    if (!are_subjects_initialized()) {
+        return;
+    }
+    const char* title = lv_tr("Temperature");
+    switch (mode_) {
+    case Mode::Nozzle:
+        title = lv_tr("Nozzle");
+        break;
+    case Mode::Bed:
+        title = lv_tr("Bed");
+        break;
+    case Mode::Chamber:
+        title = lv_tr("Chamber");
+        break;
+    default:
+        break;
+    }
+    lv_subject_set_string(&title_subject_, title);
 }
 
 void TempGraphOverlay::register_callbacks() {
     register_xml_callbacks({
         {"on_temp_graph_preset_clicked", on_temp_graph_preset_clicked},
+        {"temp_graph_preset_fit",
+         [](lv_event_t* e) {
+             get_global_temp_graph_overlay().fit_preset_button(helix::ui::preset_button_of(
+                 static_cast<lv_obj_t*>(lv_event_get_current_target(e))));
+         }},
         {"on_temp_graph_custom_clicked", on_temp_graph_custom_clicked},
+        {"temp_graph_chip_cb",
+         [](lv_event_t* e) {
+             auto& self = get_global_temp_graph_overlay();
+             if (auto idx = helix::ui::event_user_int(e);
+                 idx && *idx >= 0 && static_cast<size_t>(*idx) < self.series_.size()) {
+                 self.toggle_series_visibility(static_cast<size_t>(*idx));
+             }
+         }},
     });
 }
 
@@ -199,8 +290,6 @@ lv_obj_t* TempGraphOverlay::create(lv_obj_t* parent) {
     nozzle_strip_ = helix::ui::find_required(overlay_root_, "nozzle_control_strip", get_name());
     bed_strip_ = helix::ui::find_required(overlay_root_, "bed_control_strip", get_name());
     chamber_strip_ = helix::ui::find_required(overlay_root_, "chamber_control_strip", get_name());
-    extruder_selector_row_ =
-        helix::ui::find_required(overlay_root_, "extruder_selector_row", get_name());
 
     return overlay_root_;
 }
@@ -208,7 +297,6 @@ lv_obj_t* TempGraphOverlay::create(lv_obj_t* parent) {
 void TempGraphOverlay::on_activate() {
     OverlayBase::on_activate();
 
-    // Resolve dependencies
     printer_state_ = &get_printer_state();
     temp_control_panel_ =
         helix::PanelWidgetManager::instance().shared_resource<TemperatureService>();
@@ -223,38 +311,14 @@ void TempGraphOverlay::on_activate() {
     chamber_hero_icon_binder_.bind(overlay_root_, *printer_state_, helix::HeaterType::Chamber,
                                    "chamber_hero_icon_glyph");
 
-    // Keep the digit's tool number aligned with the card while the overlay
-    // is open: the pair of ToolState subjects fires on every toolchange and
-    // tool-list rebuild (the same pair ui_ams_tool_text observes for the
-    // global badge). Unbound in on_deactivating().
-    auto& tools = helix::ToolState::instance();
-    nozzle_badge_tool_observer_ = helix::ui::observe<int>(
-        tools.get_active_tool_subject(), this,
-        [](TempGraphOverlay* self, int /*tool*/) { self->publish_nozzle_badge(); },
-        tools.get_subjects_lifetime());
-    nozzle_badge_version_observer_ = helix::ui::observe<int>(
-        tools.get_tools_version_subject(), this,
-        [](TempGraphOverlay* self, int /*version*/) { self->publish_nozzle_badge(); },
-        tools.get_subjects_lifetime());
-
-    // Point the card at whatever it should display now, then arm the
-    // rediscovery watch. Armed once per activation: repoint_nozzle_card()
-    // re-fires the card binders, and if it re-armed this watch every call,
-    // each attach notification would queue another repoint and the queue
-    // would never drain while the overlay is open.
-    repoint_nozzle_card();
-    watch_extruder_version();
-
     discover_series();
 
-    // Build TempGraphSeriesSpec vector from discovered series
     std::vector<helix::TempGraphSeriesSpec> specs;
     specs.reserve(series_.size());
     for (const auto& s : series_) {
         specs.push_back({s.klipper_name, s.color, s.has_target, s.display_name});
     }
 
-    // Create controller (handles graph creation, observers, history, auto-range)
     if (graph_container_) {
         // Detach observers synchronously then defer memory deallocation.
         // Synchronous detach prevents use-after-free when deferred delete
@@ -290,7 +354,6 @@ void TempGraphOverlay::on_activate() {
         ui_temp_graph_set_tooltip_enabled(controller_->graph(), true);
     }
 
-    // Map series IDs back from controller
     if (controller_ && controller_->is_valid()) {
         for (auto& s : series_) {
             s.series_id = controller_->series_id_for(s.klipper_name);
@@ -311,7 +374,29 @@ void TempGraphOverlay::on_activate() {
                       s_visibility_override->per_series.size());
     }
     create_chips();
+    apply_title();
     configure_control_strip();
+    // A preset's name and macro mark were fitted when the overlay was last up:
+    // either may have changed since, and the buttons may have a new size.
+    fit_preset_names();
+    const auto preset_lifetime = helix::presets::get_subjects_lifetime();
+    for (int slot = 0; slot < kTempGraphVisiblePresets; ++slot) {
+        // A name that changes, and a mark that appears under a name already
+        // fitted or leaves it, each move the width the name may take.
+        preset_observers_[slot] = helix::ui::observe<const char*>(
+            helix::presets::name_subject(slot), this,
+            [](TempGraphOverlay* self, const char*) { self->fit_preset_names(); }, preset_lifetime);
+        preset_observers_[kTempGraphVisiblePresets + slot] = helix::ui::observe<int>(
+            helix::presets::has_macro_subject(slot), this,
+            [](TempGraphOverlay* self, int) { self->fit_preset_names(); }, preset_lifetime);
+    }
+    // The heater chips and legend name their heaters in the UI language, and
+    // a new language's fonts give a preset's name another width.
+    language_observer_ = helix::ui::observe_language_change(this, [](TempGraphOverlay* self) {
+        self->retranslate_series();
+        self->apply_title();
+        self->fit_preset_names();
+    });
 
     spdlog::debug("[TempGraphOverlay] Activated with {} series, mode={}", series_.size(),
                   static_cast<int>(mode_));
@@ -325,26 +410,17 @@ void TempGraphOverlay::on_deactivating(DeactivateReason) {
     bed_icon_binder_.unbind();
     chamber_icon_binder_.unbind();
     chamber_hero_icon_binder_.unbind();
-    nozzle_badge_tool_observer_.reset();
-    nozzle_badge_version_observer_.reset();
-    nozzle_card_temp_observer_.reset();
-    nozzle_card_target_observer_.reset();
-    nozzle_card_power_observer_.reset();
-    extruder_version_observer_.reset();
-    active_tool_observer_.reset();
-
-    // picked_extruder_ deliberately survives deactivation and reopening: the
-    // custom-entry keypad stacks on top of this overlay and its confirm still
-    // targets the picked tool, and a user who picked a docked tool expects it
-    // back next visit. A tool change is what drops it.
 
     // Clear any pinned caption before the controller (and its graph) are torn
     // down below.
     if (controller_ && controller_->is_valid()) {
-        helix::temp_graph_internal::temp_graph_tooltip_clear(controller_->graph());
+        helix::temp_graph::detail::temp_graph_tooltip_clear(controller_->graph());
     }
 
-    // Destroy controller (tears down observers, destroys graph)
+    language_observer_.reset();
+    for (auto& observer : preset_observers_) {
+        observer.reset();
+    }
     controller_.reset();
 
     series_.clear();
@@ -357,6 +433,10 @@ void TempGraphOverlay::on_deactivating(DeactivateReason) {
 }
 
 void TempGraphOverlay::cleanup() {
+    language_observer_.reset();
+    for (auto& observer : preset_observers_) {
+        observer.reset();
+    }
     controller_.reset();
     series_.clear();
     OverlayBase::cleanup();
@@ -364,33 +444,29 @@ void TempGraphOverlay::cleanup() {
 
 void TempGraphOverlay::on_ui_destroyed() {
     chip_row_ = nullptr;
+    for (auto& s : series_) {
+        s.chip = nullptr;
+    }
     graph_container_ = nullptr;
     nozzle_strip_ = nullptr;
     bed_strip_ = nullptr;
     chamber_strip_ = nullptr;
-    extruder_selector_row_ = nullptr;
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
 // Public API
-// ─────────────────────────────────────────────────────────────────────────────
 
 void TempGraphOverlay::open(Mode mode, lv_obj_t* parent_screen,
                             const std::string& nozzle_extruder) {
     mode_ = mode;
     if (!nozzle_extruder.empty()) {
-        // The caller's tool beats both a remembered pick and the tool-change
-        // check activation runs, so the card opens on what the caller showed.
-        // Mounted means the tool ToolState has on the carriage, the same test
-        // the Controls row uses to decide what it shows.
-        const auto& tools = helix::ToolState::instance();
-        const int active = tools.active_tool_index();
-        const auto& list = tools.tools();
-        const bool mounted =
-            active >= 0 && active < static_cast<int>(list.size()) &&
-            list[static_cast<size_t>(active)].extruder_name.value_or("") == nozzle_extruder;
-        picked_extruder_ = mounted ? std::string{} : nozzle_extruder;
-        pick_tool_ = kNoPickTool;
+        // The caller showed this tool: the card, and every surface sharing the
+        // target, opens on it.
+        helix::ui::TargetTool::instance().pick_extruder(nozzle_extruder);
+    }
+    // The requested mode is the overlay's mode from here on, whether or not show()
+    // can build a tree; before_show() repeats it for a tree built below.
+    if (are_subjects_initialized()) {
+        lv_subject_set_int(&mode_subject_, static_cast<int>(mode_));
     }
 
     show(parent_screen);
@@ -398,7 +474,6 @@ void TempGraphOverlay::open(Mode mode, lv_obj_t* parent_screen,
 
 bool TempGraphOverlay::embed_in(Mode mode, lv_obj_t* container) {
     mode_ = mode;
-    picked_extruder_.clear();
     if (!embed(container)) {
         return false;
     }
@@ -407,9 +482,6 @@ bool TempGraphOverlay::embed_in(Mode mode, lv_obj_t* container) {
 }
 
 void TempGraphOverlay::before_show() {
-    // The pairing must survive a navbar panel switch.
-    helix::nav::register_overlay(overlay_root_, this, true);
-
     // Sync the declarative mode subject on every open: the caller may have chosen
     // a different mode than last time. XML bindings (strip visibility via
     // bind_flag_if_not_eq, graph_outer width via temp_graph_full_width
@@ -417,9 +489,51 @@ void TempGraphOverlay::before_show() {
     lv_subject_set_int(&mode_subject_, static_cast<int>(mode_));
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
 // Series discovery
-// ─────────────────────────────────────────────────────────────────────────────
+
+std::string TempGraphOverlay::heater_series_name(const std::string& heater_name) const {
+    if (heater_name == "heater_bed") {
+        return lv_tr("Bed");
+    }
+    if (heater_name == "chamber") {
+        return lv_tr("Chamber");
+    }
+    if (printer_state_) {
+        if (std::string name = helix::ui::temperature::nozzle_display_name(
+                printer_state_->temperature_state(), heater_name);
+            !name.empty()) {
+            return name;
+        }
+    }
+    return lv_tr("Nozzle");
+}
+
+void TempGraphOverlay::retranslate_series() {
+    for (auto& s : series_) {
+        if (s.is_sensor) {
+            continue; // named from the printer's config, not translated
+        }
+        s.display_name = heater_series_name(s.heater_name);
+        if (controller_) {
+            controller_->set_series_name(s.klipper_name, s.display_name);
+        }
+    }
+    const auto labels = chip_labels();
+    for (size_t i = 0; i < series_.size(); ++i) {
+        if (series_[i].chip) {
+            helix::ui::set_row_label_text(series_[i].chip, "chip_label", labels[i].c_str());
+        }
+    }
+}
+
+std::vector<std::string> TempGraphOverlay::chip_labels() const {
+    std::vector<std::string> names;
+    names.reserve(series_.size());
+    for (const auto& s : series_) {
+        names.push_back(s.display_name);
+    }
+    return helix::temp_graph_chip_labels(names, lv_tr("{} Sensor"));
+}
 
 void TempGraphOverlay::discover_series() {
     series_.clear();
@@ -435,10 +549,10 @@ void TempGraphOverlay::discover_series() {
     if (extruders.empty()) {
         // Fallback: always add at least one nozzle
         SeriesInfo s;
-        s.display_name = lv_tr("Nozzle");
         s.heater_name = "extruder";
+        s.display_name = heater_series_name(s.heater_name);
         s.klipper_name = "extruder";
-        s.color = helix::kTempGraphSeriesColors[color_idx++ % helix::kTempGraphPaletteSize];
+        s.color = helix::temp_graph_series_color(color_idx++);
         s.has_target = true;
         s.is_dynamic = false;
         series_.push_back(std::move(s));
@@ -453,12 +567,12 @@ void TempGraphOverlay::discover_series() {
 
         for (const auto* ext : sorted_extruders) {
             SeriesInfo s;
-            s.display_name = ext->display_name;
             s.heater_name = ext->name;
+            s.display_name = heater_series_name(s.heater_name);
             s.klipper_name = ext->name;
-            s.color = helix::kTempGraphSeriesColors[color_idx++ % helix::kTempGraphPaletteSize];
+            s.color = helix::temp_graph_series_color(color_idx++);
             s.has_target = true;
-            s.is_dynamic = (extruders.size() > 1); // Dynamic if multi-extruder
+            s.is_dynamic = (extruders.size() > 1);
             series_.push_back(std::move(s));
         }
     }
@@ -466,10 +580,10 @@ void TempGraphOverlay::discover_series() {
     // 2. Bed
     {
         SeriesInfo s;
-        s.display_name = lv_tr("Bed");
         s.heater_name = "heater_bed";
+        s.display_name = heater_series_name(s.heater_name);
         s.klipper_name = "heater_bed";
-        s.color = helix::kTempGraphSeriesColors[color_idx++ % helix::kTempGraphPaletteSize];
+        s.color = helix::temp_graph_series_color(color_idx++);
         s.has_target = true;
         s.is_dynamic = false;
         series_.push_back(std::move(s));
@@ -485,10 +599,10 @@ void TempGraphOverlay::discover_series() {
             const std::string& klipper = temp_state.chamber_temperature_source();
             if (!klipper.empty()) {
                 SeriesInfo s;
-                s.display_name = lv_tr("Chamber");
                 s.heater_name = "chamber";
+                s.display_name = heater_series_name(s.heater_name);
                 s.klipper_name = klipper;
-                s.color = helix::kTempGraphSeriesColors[color_idx++ % helix::kTempGraphPaletteSize];
+                s.color = helix::temp_graph_series_color(color_idx++);
                 s.has_target = !heater.empty();
                 s.is_dynamic = false;
                 series_.push_back(std::move(s));
@@ -505,7 +619,7 @@ void TempGraphOverlay::discover_series() {
         s.display_name = sensor.display_name;
         s.heater_name = sensor.klipper_name; // May not have history
         s.klipper_name = sensor.klipper_name;
-        s.color = helix::kTempGraphSeriesColors[color_idx++ % helix::kTempGraphPaletteSize];
+        s.color = helix::temp_graph_series_color(color_idx++);
         s.has_target = helix::sensors::klipper_object_has_target(sensor.klipper_name);
         s.is_dynamic = true;
         s.is_sensor = true;
@@ -561,9 +675,7 @@ void TempGraphOverlay::publish_visibility_snapshot() const {
     s_visibility_snapshot = VisibilitySnapshot{current_printer_name(), std::move(visible)};
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
 // Chip creation
-// ─────────────────────────────────────────────────────────────────────────────
 
 void TempGraphOverlay::create_chips() {
     if (!chip_row_)
@@ -571,77 +683,62 @@ void TempGraphOverlay::create_chips() {
 
     helix::ui::safe_clean_children(chip_row_);
 
+    chip_color_pool_.ensure_size(series_.size());
+    chip_visible_pool_.ensure_size(series_.size());
+    const auto labels = chip_labels();
+    // The chips' compact geometry, as the tokens resolve at this size: a prop
+    // handed to lv_xml_create is taken as written, never looked up.
+    const auto token = [](const char* name) {
+        const char* value = lv_xml_get_const(nullptr, name);
+        return value ? value : "";
+    };
+    const char* chip_height = token("button_height_sm");
+    const char* chip_pad = token("space_sm");
+    const char* chip_font = token("font_small");
     for (size_t i = 0; i < series_.size(); ++i) {
         auto& s = series_[i];
+        chip_color_pool_.set_color(i, lv_color_to_u32(s.color) & 0xFFFFFF);
 
-        // Create a chip button: colored dot + label
-        lv_obj_t* chip = lv_obj_create(chip_row_);
-        lv_obj_set_size(chip, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-        lv_obj_set_style_pad_hor(chip, theme_manager_get_spacing("space_sm"), 0);
-        lv_obj_set_style_pad_ver(chip, theme_manager_get_spacing("space_xxs"), 0);
-        lv_obj_set_style_radius(chip, LV_RADIUS_CIRCLE, 0);
-        lv_obj_set_style_bg_opa(chip, LV_OPA_COVER, 0);
-        lv_obj_set_style_bg_color(chip, theme_manager_get_color("elevated_bg"), 0);
-        lv_obj_set_style_border_width(chip, 1, 0);
-        lv_obj_set_style_border_color(chip, theme_manager_get_color("border"), 0);
-        lv_obj_set_style_shadow_width(chip, 4, 0);
-        lv_obj_set_style_shadow_opa(chip, LV_OPA_20, 0);
-        lv_obj_set_style_shadow_offset_y(chip, 2, 0);
-        lv_obj_set_flex_flow(chip, LV_FLEX_FLOW_ROW);
-        lv_obj_set_flex_align(chip, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
-                              LV_FLEX_ALIGN_CENTER);
-        lv_obj_set_style_pad_gap(chip, theme_manager_get_spacing("space_xxs"), 0);
-        lv_obj_set_scrollable(chip, false);
-        lv_obj_set_clickable(chip, true);
+        const std::string index = std::to_string(i);
+        const std::string name = (s.is_sensor ? "temp_sensor_chip_" : "temp_chip_") + index;
+        const std::string visible = "temp_graph_chip_visible_" + index;
+        const std::string color = "temp_graph_chip_color_" + index;
+        const char* attrs[] = {"name",
+                               name.c_str(),
+                               "index",
+                               index.c_str(),
+                               "callback",
+                               "temp_graph_chip_cb",
+                               "selected_subject",
+                               visible.c_str(),
+                               "swatch",
+                               "1",
+                               "swatch_subject",
+                               color.c_str(),
+                               "height",
+                               chip_height,
+                               "radius",
+                               chip_height,
+                               "min_width",
+                               "0",
+                               "pad_hor",
+                               chip_pad,
+                               "font",
+                               chip_font,
+                               nullptr};
+        auto* chip = static_cast<lv_obj_t*>(lv_xml_create(chip_row_, "choice_chip", attrs));
+        if (!chip)
+            continue;
 
-        // Color dot
-        lv_obj_t* dot = lv_obj_create(chip);
-        lv_obj_set_size(dot, 8, 8);
-        lv_obj_set_style_radius(dot, LV_RADIUS_CIRCLE, 0);
-        lv_obj_set_style_border_width(dot, 0, 0);
-        helix::ui::apply_swatch_color(dot, lv_color_to_u32(s.color) & 0xFFFFFF, "");
-        lv_obj_set_clickable(dot, false);
-        lv_obj_set_scrollable(dot, false);
-        lv_obj_set_event_bubble(dot, true);
-
-        // Label — strip redundant " Temperature" suffix for chip brevity
-        std::string chip_label = s.display_name;
-        const std::string suffix = " Temperature";
-        if (chip_label.size() > suffix.size() &&
-            chip_label.compare(chip_label.size() - suffix.size(), suffix.size(), suffix) == 0) {
-            chip_label.erase(chip_label.size() - suffix.size());
-        }
-        lv_obj_t* label = lv_label_create(chip);
-        lv_label_set_text(label, chip_label.c_str());
-        lv_obj_set_style_text_font(label, theme_manager_get_font("font_small"), 0);
-        lv_obj_set_style_text_color(label, theme_manager_get_color("text"), 0);
-        lv_obj_set_clickable(label, false);
-        lv_obj_set_event_bubble(label, true);
-
-        // Store index as user data for click handler
-        lv_obj_set_user_data(chip, reinterpret_cast<void*>(i));
-        // Exception: programmatic widget, can't use XML event_cb
-        lv_obj_add_event_cb(chip, on_chip_clicked, LV_EVENT_CLICKED, this);
+        // A sensor name is user text: as a prop a leading '#' would read as a const.
+        helix::ui::set_row_label_text(chip, "chip_label", labels[i].c_str());
 
         s.chip = chip;
 
-        // Apply initial visibility state (set by apply_default_visibility)
         update_chip_style(i);
         if (controller_ && controller_->is_valid() && s.series_id != SeriesId::None) {
             ui_temp_graph_show_series(controller_->graph(), s.series_id, s.visible);
         }
-    }
-}
-
-void TempGraphOverlay::on_chip_clicked(lv_event_t* e) {
-    auto* self = static_cast<TempGraphOverlay*>(lv_event_get_user_data(e));
-    auto* target = static_cast<lv_obj_t*>(lv_event_get_current_target(e));
-    if (!self || !target)
-        return;
-
-    auto idx = reinterpret_cast<size_t>(lv_obj_get_user_data(target));
-    if (idx < self->series_.size()) {
-        self->toggle_series_visibility(idx);
     }
 }
 
@@ -719,19 +816,18 @@ void TempGraphOverlay::update_chip_style(size_t series_idx) {
     if (!s.chip)
         return;
 
-    lv_opa_t opa = s.visible ? LV_OPA_COVER : LV_OPA_40;
-    lv_obj_set_style_opa(s.chip, opa, 0);
+    if (series_idx < chip_visible_pool_.size()) {
+        chip_visible_pool_.set_int(series_idx, s.visible ? 1 : 0);
+    }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
 // Control strip
-// ─────────────────────────────────────────────────────────────────────────────
 
 void TempGraphOverlay::configure_control_strip() {
     // DECLARATIVE: strip visibility and graph_outer width are driven from XML
     // by the temp_graph_mode subject (bind_flag_if_not_eq per strip; graph width
     // via the temp_graph_full_width subject_expr + orthogonal bind_style_if
-    // pairs on graph_outer_container). This function is now the DATA half only:
+    // pairs on graph_outer_container). This function is the DATA half only:
     // preset values, callback user_data, and the chamber-async-clamp that can't
     // move to XML because it depends on the fetched chamber max_temp.
 
@@ -757,10 +853,8 @@ void TempGraphOverlay::configure_control_strip() {
     if (!active_strip)
         return;
 
-    // Get preset config from TemperatureService
     if (!temp_control_panel_)
         return;
-    auto& heater = temp_control_panel_->heater(heater_type);
 
     // Configure preset values for the callback. Index 0 is "Off"; index i>=1 is
     // user preset slot i-1 (helix::presets).
@@ -770,10 +864,11 @@ void TempGraphOverlay::configure_control_strip() {
     // constraint, not an oversight — see the constant's definition. Loop over
     // kTempGraphVisiblePresets, never kPresetCount, or this overruns the
     // buttons that actually exist in temp_graph_overlay.xml.
+    const helix::HeaterPresets presets = helix::compute_heater_presets(heater_type);
     int preset_values[kMaxPresets] = {};
-    preset_values[0] = heater.config.presets.off;
+    preset_values[0] = presets.off;
     for (int i = 0; i < kTempGraphVisiblePresets; ++i) {
-        preset_values[i + 1] = heater.config.presets.material[static_cast<size_t>(i)];
+        preset_values[i + 1] = presets.material[static_cast<size_t>(i)];
     }
 
     // Store preset values indexed by name suffix for lookup in callback
@@ -782,38 +877,33 @@ void TempGraphOverlay::configure_control_strip() {
         preset_data_[i] = {this, preset_values[i]};
     }
 
-    // Chamber: clamp the overlay's own presets to the configured max_temp so a
-    // preset above the ceiling (e.g. 60°C on a 50°C chamber) is hidden — the
-    // overlay has its own preset grid separate from the chamber panel's.
-    if (mode_ == Mode::Chamber) {
-        // The controller owns the chamber's configured ceiling. Trigger its async
-        // fetch (no-op once known), then clamp each preset against it.
-        helix::TemperatureController* c = temp_control_panel_->controller();
-        if (c)
-            c->ensure_limits(helix::HeaterType::Chamber);
-        for (int i = 0; i < kMaxPresets; ++i) {
-            // No controller → default to showing all presets.
-            const bool show = !c || c->preset_visible(heater_type, preset_values[i]);
-            lv_subject_set_int(&chamber_preset_visible_subjects_[i], show ? 1 : 0);
-            if (i >= 1 && i <= 3) {
-                lv_subject_set_string(&chamber_preset_text_subjects_[i - 1],
-                                      helix::units::format_display_temp(preset_values[i]).c_str());
-            }
-        }
+    // What the strip shows and lights: each button's target, and each
+    // preset's temperature line (the chamber's whole label).
+    for (int i = 0; i < kMaxPresets; ++i) {
+        lv_subject_set_int(&preset_target_subjects_[i],
+                           helix::temperature_rules::degrees_to_deci(preset_values[i]));
+    }
+    for (int i = 0; i < kTempGraphVisiblePresets; ++i) {
+        lv_subject_set_string(&preset_temp_subjects_[i],
+                              helix::units::format_display_temp(preset_values[i + 1]).c_str());
     }
 
-    // Extruder selector: show only in nozzle mode with multiple extruders
-    const bool multi =
-        mode_ == Mode::Nozzle && printer_state_->temperature_state().extruder_count() > 1;
-    lv_subject_set_int(&multi_extruder_subject_, multi ? 1 : 0);
-    if (multi) {
-        rebuild_extruder_selector();
+    // Chamber: hide a preset above the configured max_temp (e.g. 60°C on a
+    // 50°C chamber). The controller owns the ceiling: trigger its async fetch
+    // (no-op once known), then clamp each preset against it. Nozzle and bed
+    // show every preset.
+    helix::TemperatureController* c =
+        mode_ == Mode::Chamber ? temp_control_panel_->controller() : nullptr;
+    if (c) {
+        c->ensure_limits(helix::HeaterType::Chamber);
+    }
+    for (int i = 0; i < kMaxPresets; ++i) {
+        const bool show = !c || c->preset_visible(heater_type, preset_values[i]);
+        lv_subject_set_int(&preset_visible_subjects_[i], show ? 1 : 0);
     }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
 // Preset / Custom callbacks
-// ─────────────────────────────────────────────────────────────────────────────
 
 void TempGraphOverlay::on_temp_graph_preset_clicked(lv_event_t* e) {
     auto* btn = static_cast<lv_obj_t*>(lv_event_get_current_target(e));
@@ -829,17 +919,17 @@ void TempGraphOverlay::on_temp_graph_preset_clicked(lv_event_t* e) {
     if (!self->temp_control_panel_)
         return;
 
-    // Map button name suffix to preset index
+    // Map button name to preset index: "Off" is 0 and preset_N is slot N-1. A
+    // button named neither is no preset, and its click sends nothing.
     int preset_idx = -1;
-    std::string name_str(name);
-    if (name_str.find("preset_off") != std::string::npos)
+    if (std::strstr(name, "preset_off") != nullptr) {
         preset_idx = 0;
-    else if (name_str.find("preset_1") != std::string::npos)
-        preset_idx = 1;
-    else if (name_str.find("preset_2") != std::string::npos)
-        preset_idx = 2;
-    else if (name_str.find("preset_3") != std::string::npos)
-        preset_idx = 3;
+    } else {
+        const int slot = material_preset_slot(name);
+        if (slot >= 0) {
+            preset_idx = slot + 1;
+        }
+    }
 
     if (preset_idx < 0 || preset_idx >= kMaxPresets)
         return;
@@ -849,36 +939,82 @@ void TempGraphOverlay::on_temp_graph_preset_clicked(lv_event_t* e) {
     if (!mode_to_heater_type(self->mode_, type))
         return;
 
-    spdlog::debug("[TempGraphOverlay] Preset clicked: {}°C for heater {}", data.preset_value,
+    // A material preset reads its slot once, at the tap: the target and the bed
+    // and chamber a nozzle preset sends with it come from that one read, so an
+    // edit made while the overlay is open never sends a mixed pair. Off and the
+    // chamber's ladder send the value the strip shows.
+    const bool slot_preset = preset_idx > 0 && type != helix::HeaterType::Chamber;
+    const auto temps = slot_preset ? helix::presets::slot_temps(preset_idx - 1) : std::nullopt;
+    int target_c = data.preset_value;
+    if (slot_preset) {
+        target_c = temps ? (type == helix::HeaterType::Nozzle ? temps->nozzle : temps->bed) : 0;
+    }
+
+    spdlog::debug("[TempGraphOverlay] Preset clicked: {}°C for heater {}", target_c,
                   static_cast<int>(type));
 
-    // A nozzle preset goes to the extruder the card is displaying - the picked
-    // tool when one is held, the machine's active tool otherwise. The service's
-    // nozzle mirror feeds every OTHER surface's card and tracks the machine's
-    // active tool, so the optimistic local set_heater is only correct when the
-    // two are the same extruder.
-    const bool nozzle_pick_non_active =
-        type == helix::HeaterType::Nozzle && self->printer_state_ &&
-        self->displayed_extruder_name() !=
-            self->printer_state_->temperature_state().active_extruder_name();
+    // A nozzle preset goes to the target tool the card displays. The service's
+    // nozzle mirror tracks the machine's active tool, so the optimistic local
+    // set_heater is only correct when the target is mounted.
+    auto& target = helix::ui::TargetTool::instance();
+    const bool aimed_elsewhere = type == helix::HeaterType::Nozzle && !target.mounted();
 
-    if (!nozzle_pick_non_active) {
-        // Update local state
-        self->temp_control_panel_->set_heater(
-            type, self->temp_control_panel_->heater(type).current,
-            helix::ui::temperature::degrees_to_deci(data.preset_value));
-    }
-
-    // Send via the controller — it resolves the klipper name internally (chamber
-    // never sends a stale HEATER=chamber) and shows the standard error toast.
-    if (helix::TemperatureController* c = self->temp_control_panel_->controller()) {
-        if (nozzle_pick_non_active) {
-            c->set_target(self->displayed_extruder_name(), static_cast<double>(data.preset_value),
-                          {.toast = true});
-        } else {
-            c->set_target(type, static_cast<double>(data.preset_value), {.toast = true});
+    const auto send_targets = [&]() {
+        if (!aimed_elsewhere) {
+            self->temp_control_panel_->set_heater(
+                type, self->temp_control_panel_->heater(type).current,
+                helix::temperature_rules::degrees_to_deci(target_c));
         }
+
+        // Send via the controller — it resolves the klipper name internally (chamber
+        // never sends a stale HEATER=chamber) and shows the standard error toast.
+        if (helix::TemperatureController* c = self->temp_control_panel_->controller()) {
+            if (aimed_elsewhere) {
+                c->set_target(target.extruder_name(), static_cast<double>(target_c),
+                              {.toast = true});
+            } else {
+                c->set_target(type, static_cast<double>(target_c), {.toast = true});
+            }
+            // A nozzle material preset heats the bed, and the chamber on a printer
+            // with a chamber heater, unless "Material presets heat the bed and
+            // chamber" is off. Off (index 0) touches the nozzle alone.
+            if (type == helix::HeaterType::Nozzle && temps) {
+                const int chamber =
+                    self->printer_state_
+                        ? helix::presets::chamber_request(temps->chamber,
+                                                          self->printer_state_->temperature_state())
+                        : 0;
+                const auto targets = helix::presets::heater_targets(temps->bed, chamber);
+                if (targets.bed) {
+                    c->set_target(helix::HeaterType::Bed, static_cast<double>(*targets.bed),
+                                  {.toast = true});
+                }
+                if (targets.chamber) {
+                    c->set_target(helix::HeaterType::Chamber, static_cast<double>(*targets.chamber),
+                                  {.toast = true});
+                }
+            }
+        }
+    };
+
+    // A material preset runs its macro by the rule every material preset uses,
+    // the Filament panel's and the Home preheat tile's: the rule sends these
+    // targets, before an additive macro or alone, and sends nothing with a
+    // notice when the macro is not on this printer. A heating macro heats the
+    // mounted tool, so a preset aimed at another sends its targets itself.
+    if (type == helix::HeaterType::Nozzle && preset_idx > 0 && !aimed_elsewhere &&
+        self->printer_state_) {
+        const auto& hw = self->printer_state_->get_discovery();
+        execute_material_preheat(
+            get_moonraker_api(),
+            plan_material_preheat(
+                helix::MaterialSettingsManager::instance().find_override_for_material(
+                    helix::presets::macro_material(preset_idx - 1)),
+                hw, self->printer_state_->print_state().get_print_lifecycle()),
+            send_targets, "[TempGraphOverlay]", hw);
+        return;
     }
+    send_targets();
 }
 
 void TempGraphOverlay::on_temp_graph_custom_clicked(lv_event_t* e) {
@@ -893,14 +1029,14 @@ void TempGraphOverlay::on_temp_graph_custom_clicked(lv_event_t* e) {
 
     auto& heater = overlay.temp_control_panel_->heater(type);
 
-    // Capture the displayed extruder NOW. Showing the keypad stacks it on top
+    // Capture the target's extruder NOW. Showing the keypad stacks it on top
     // of this overlay, which deactivates the overlay before the user confirms,
     // and the confirm must still send to the tool the user was looking at,
-    // not to whoever the machine considers active by then. The pick survives
-    // deactivation by design; only open() drops it.
+    // not to whoever the machine considers active by then.
     overlay.keypad_ctx_ = {&overlay, type,
-                           type == helix::HeaterType::Nozzle ? overlay.displayed_extruder_name()
-                                                             : std::string()};
+                           type == helix::HeaterType::Nozzle
+                               ? helix::ui::TargetTool::instance().extruder_name()
+                               : std::string()};
 
     // The service answers through the shared keypad-ceiling authority
     // (configured max over the heater default, async fetch triggered inside);
@@ -911,12 +1047,13 @@ void TempGraphOverlay::on_temp_graph_custom_clicked(lv_event_t* e) {
     // Seed the keypad. Chamber uses the effective target (heater target when
     // Heating, fan target when Maintaining) so the keypad pre-fills the value the
     // overlay already shows. The raw heater target reads 0 during M141 maintain
-    // mode and would otherwise seed 0. A nozzle seeds from the card's own target
-    // subject, which is the picked tool's target, not the service's
-    // active-tool mirror.
+    // mode and would otherwise seed 0. A nozzle seeds from the target tool's
+    // own target, not the service's active-tool mirror.
     int seed_deci = heater.target;
-    if (type == helix::HeaterType::Nozzle && overlay.are_subjects_initialized()) {
-        seed_deci = lv_subject_get_int(&overlay.nozzle_card_target_subject_);
+    if (type == helix::HeaterType::Nozzle) {
+        if (lv_subject_t* t = lv_xml_get_subject(nullptr, "target_nozzle_target")) {
+            seed_deci = lv_subject_get_int(t);
+        }
     } else if (type == helix::HeaterType::Chamber && overlay.printer_state_) {
         if (auto* subj = overlay.printer_state_->temperature_state()
                              .get_chamber_effective_target_subject()) {
@@ -924,18 +1061,19 @@ void TempGraphOverlay::on_temp_graph_custom_clicked(lv_event_t* e) {
         }
     }
 
-    // The nozzle card may show a picked tool, not the active one: name the
-    // extruder the card displays.
+    // The card shows the target tool, which need not be the active one: name
+    // its extruder.
     std::string title = helix::ui::temperature::heater_keypad_title(type);
     if (type == helix::HeaterType::Nozzle && overlay.printer_state_) {
-        const auto& extruders = overlay.printer_state_->temperature_state().extruders();
-        const auto it = extruders.find(overlay.displayed_extruder_name());
-        if (it != extruders.end() && !it->second.display_name.empty()) {
-            title = it->second.display_name;
+        if (std::string name = helix::ui::temperature::nozzle_display_name(
+                overlay.printer_state_->temperature_state(),
+                helix::ui::TargetTool::instance().extruder_name());
+            !name.empty()) {
+            title = std::move(name);
         }
     }
     ui_keypad_config_t keypad_config = {
-        .initial_value = static_cast<float>(helix::ui::temperature::deci_to_degrees(seed_deci)),
+        .initial_value = static_cast<float>(helix::temperature_rules::deci_to_degrees(seed_deci)),
         .min_value = heater.config.keypad_range.min,
         .max_value = max_value,
         .title_label = title.c_str(),
@@ -962,8 +1100,7 @@ void TempGraphOverlay::keypad_value_cb(float value, void* user_data) {
 
     // Send via the controller — resolves the klipper name internally and shows
     // the standard error toast on failure. A nozzle sends by the klipper name
-    // captured when the keypad opened, which is the picked tool whenever the
-    // card was showing one.
+    // captured when the keypad opened: the target tool's.
     if (helix::TemperatureController* c = ctx->overlay->temp_control_panel_->controller()) {
         if (ctx->type == helix::HeaterType::Nozzle && !ctx->klipper_name.empty()) {
             c->set_target(ctx->klipper_name, static_cast<double>(temp), {.toast = true});
@@ -973,273 +1110,25 @@ void TempGraphOverlay::keypad_value_cb(float value, void* user_data) {
     }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Extruder selector
-// ─────────────────────────────────────────────────────────────────────────────
-
-void TempGraphOverlay::rebuild_extruder_selector() {
-    if (!extruder_selector_row_ || !printer_state_)
-        return;
-
-    // Called from lifetime_.defer in on_extruder_selected (#80). Use
-    // safe_clean_children so the deletion is scheduled via lv_obj_delete_async
-    // outside UpdateQueue::process_pending() — prevents event-list corruption
-    // (#776).
-    lv_obj_update_layout(extruder_selector_row_);
-    helix::ui::safe_clean_children(extruder_selector_row_);
-
-    auto& temp_state = printer_state_->temperature_state();
-    const auto& extruders = temp_state.extruders();
-
-    // Sort for consistent ordering
-    std::vector<const helix::ExtruderInfo*> sorted;
-    for (const auto& [name, info] : extruders) {
-        sorted.push_back(&info);
-    }
-    helix::sort_small(sorted.begin(), sorted.end(),
-                      [](const auto* a, const auto* b) { return a->name < b->name; });
-
-    // Touch-friendly pill sizing (esp. Tiny breakpoint / 480x320): the four tool
-    // pills share the narrow 33% control column. Grow each pill to fill the row
-    // equally and give it a real minimum touch height plus a body-size digit,
-    // instead of shrinking to the glyph (was font_small + content-size, ~18px
-    // tall and near-untappable). Mirrors tool_switcher_widget's pill sizing.
-    const int32_t pill_min_h = theme_manager_get_spacing("button_height_sm");
-    const int32_t pill_pad_ver = theme_manager_get_spacing("space_xxs");
-    const int32_t pill_pad_hor = theme_manager_get_spacing("space_xs");
-    // Rounded-rectangle radius + outline width, matching the preset buttons and
-    // dropdowns (both are breakpoint-aware theme consts, same values used in XML
-    // as #border_radius / #border_width).
-    const int32_t pill_radius = theme_manager_get_spacing("border_radius");
-    const int32_t pill_border_w = theme_manager_get_spacing("border_width");
-
-    for (const auto* ext : sorted) {
-        lv_obj_t* btn = lv_obj_create(extruder_selector_row_);
-        lv_obj_set_height(btn, LV_SIZE_CONTENT);
-        lv_obj_set_flex_grow(btn, 1); // share the column width equally across pills
-        lv_obj_set_style_min_height(btn, pill_min_h, 0);
-        lv_obj_set_style_pad_ver(btn, pill_pad_ver, 0);
-        lv_obj_set_style_pad_hor(btn, pill_pad_hor, 0);
-        // Rounded rectangle rather than a full-circle pill.
-        lv_obj_set_style_radius(btn, pill_radius, 0);
-        lv_obj_set_style_bg_opa(btn, LV_OPA_COVER, 0);
-        lv_obj_set_scrollable(btn, false);
-        lv_obj_set_clickable(btn, true);
-
-        // Highlight the pill the card is displaying - the pick, or the
-        // machine's active tool when no pick is held.
-        bool is_active = (ext->name == displayed_extruder_name());
-        lv_obj_set_style_bg_color(
-            btn,
-            is_active ? theme_manager_get_color("primary") : theme_manager_get_color("card_bg"), 0);
-        // Inactive pills get an outline like the "Off" ghost button; the active
-        // pill stays a solid primary fill with no border.
-        lv_obj_set_style_border_width(btn, is_active ? 0 : pill_border_w, 0);
-        if (!is_active) {
-            lv_obj_set_style_border_color(btn, theme_manager_get_color("border"), 0);
-            lv_obj_set_style_border_opa(btn, LV_OPA_COVER, 0);
-        }
-
-        lv_obj_t* label = lv_label_create(btn);
-        // Compact pill label: show only the trailing number from "Nozzle N".
-        // Saves horizontal space so 4+ pills fit without clipping; the full
-        // "Nozzle N" wording still appears in status messages and the heater
-        // icon caption.
-        auto number = extruder_number_token(ext->display_name);
-        std::string pill_text = number.empty() ? ext->display_name : std::string(number);
-        lv_label_set_text(label, pill_text.c_str());
-        lv_obj_set_style_text_font(label, theme_manager_get_font("font_body"), 0);
-        lv_obj_set_style_text_color(
-            label,
-            is_active ? theme_manager_get_contrast_adjusted_text(theme_manager_get_color("text"),
-                                                                 theme_manager_get_color("primary"))
-                      : theme_manager_get_color("text"),
-            0);
-        lv_obj_set_clickable(label, false);
-        lv_obj_set_event_bubble(label, true);
-        lv_obj_center(label); // center the digit within the grown pill
-
-        // Store name as obj name for lookup in callback
-        lv_obj_set_name(btn, ext->name.c_str());
-        // Exception: programmatic widget, can't use XML event_cb
-        lv_obj_add_event_cb(btn, on_extruder_selected, LV_EVENT_CLICKED, this);
+/// Open the graph on @p mode's heater over the screen the tapped row is on.
+static void open_from_heater_row(lv_event_t* e, TempGraphOverlay::Mode mode) {
+    auto* row = static_cast<lv_obj_t*>(lv_event_get_current_target(e));
+    if (row) {
+        get_global_temp_graph_overlay().open(mode, lv_obj_get_screen(row));
     }
 }
 
-void TempGraphOverlay::on_extruder_selected(lv_event_t* e) {
-    auto* self = static_cast<TempGraphOverlay*>(lv_event_get_user_data(e));
-    auto* target = static_cast<lv_obj_t*>(lv_event_get_current_target(e));
-    if (!self || !target)
-        return;
-
-    const char* name = lv_obj_get_name(target);
-    if (!name)
-        return;
-
-    self->select_extruder(name);
-    spdlog::debug("[TempGraphOverlay] Selected extruder: {}", name);
-}
-
-void TempGraphOverlay::select_extruder(const std::string& name) {
-    // A pick, not a toolchange: the card's mirror repoints to this extruder's
-    // own subjects while the machine's active extruder stays wherever the
-    // toolhead is. Other surfaces keep tracking the active tool untouched.
-    picked_extruder_ = name;
-    repoint_nozzle_card();
-
-    // Defer rebuild (#80) AND use safe_clean_children in rebuild_extruder_selector
-    // (#776): lifetime_.defer moves work off the click stack so we don't delete
-    // the clicked chip mid-event; rebuild_extruder_selector's safe_clean_children
-    // then escapes UpdateQueue::process_pending() so sync deletion can't corrupt
-    // LVGL's event linked list.
-    lifetime_.defer("rebuild_extruder_selector", [this]() { rebuild_extruder_selector(); });
-}
-
-const std::string& TempGraphOverlay::displayed_extruder_name() const {
-    static const std::string kFallback = "extruder";
-    if (!printer_state_)
-        return kFallback;
-
-    auto& temp_state = printer_state_->temperature_state();
-    // A pick only counts while its extruder still exists.
-    if (!picked_extruder_.empty() && temp_state.extruders().count(picked_extruder_)) {
-        return picked_extruder_;
-    }
-    return temp_state.active_extruder_name();
-}
-
-void TempGraphOverlay::watch_extruder_version() {
-    if (!printer_state_)
-        return;
-    extruder_version_observer_ = helix::ui::observe<int>(
-        printer_state_->temperature_state().get_extruder_version_subject(), this,
-        [](TempGraphOverlay* self, int /*version*/) { self->repoint_nozzle_card(); },
-        printer_state_->temperature_state().get_subjects_lifetime());
-
-    // A pick lasts across visits until a tool change, which moves the card to
-    // the newly mounted tool. A change while the overlay was closed counts too.
-    const int active = helix::ToolState::instance().active_tool_index();
-    if (pick_tool_ != kNoPickTool && active != pick_tool_) {
-        picked_extruder_.clear();
-    }
-    pick_tool_ = active;
-    active_tool_observer_ = helix::ui::observe<int>(
-        helix::ToolState::instance().get_active_tool_subject(), this,
-        [](TempGraphOverlay* self, int tool) {
-            if (tool == self->pick_tool_) {
-                return; // the attach replay, not a change
-            }
-            self->pick_tool_ = tool;
-            if (!self->picked_extruder_.empty()) {
-                self->picked_extruder_.clear();
-                self->repoint_nozzle_card();
-                self->lifetime_.defer("rebuild_extruder_selector",
-                                      [self]() { self->rebuild_extruder_selector(); });
-            }
-        },
-        helix::ToolState::instance().get_subjects_lifetime());
-}
-
-void TempGraphOverlay::repoint_nozzle_card() {
-    nozzle_card_temp_observer_.reset();
-    nozzle_card_target_observer_.reset();
-    nozzle_card_power_observer_.reset();
-    if (!printer_state_)
-        return;
-
-    auto& temp_state = printer_state_->temperature_state();
-
-    // Rediscovery that dropped the picked extruder falls back to the machine's
-    // tool rather than freezing the card on subjects that no longer exist.
-    // (The version watch that calls this function is armed once per
-    // activation by watch_extruder_version(); re-arming it here would
-    // re-notify on attach and queue a repoint per drain, forever.)
-    if (!picked_extruder_.empty() && !temp_state.extruders().count(picked_extruder_)) {
-        picked_extruder_.clear();
-    }
-
-    lv_subject_t* temp_src = nullptr;
-    lv_subject_t* target_src = nullptr;
-    lv_subject_t* power_src = nullptr;
-    // The temperature state's own token covers the active-extruder mirrors;
-    // the per-extruder getters overwrite it with that extruder's token.
-    SubjectLifetime temp_lifetime = temp_state.get_subjects_lifetime();
-    SubjectLifetime target_lifetime = temp_state.get_subjects_lifetime();
-    SubjectLifetime power_lifetime = temp_state.get_subjects_lifetime();
-
-    if (picked_extruder_.empty()) {
-        temp_src = printer_state_->temperature_state().get_active_extruder_temp_subject();
-        target_src = printer_state_->temperature_state().get_active_extruder_target_subject();
-        power_src = printer_state_->temperature_state().get_extruder_power_subject();
-    } else {
-        temp_src = printer_state_->temperature_state().get_extruder_temp_subject(picked_extruder_,
-                                                                                 temp_lifetime);
-        target_src = printer_state_->temperature_state().get_extruder_target_subject(
-            picked_extruder_, target_lifetime);
-        power_src = printer_state_->temperature_state().get_extruder_power_subject(picked_extruder_,
-                                                                                   power_lifetime);
-    }
-    if (!temp_src || !target_src)
-        return;
-
-    nozzle_card_temp_observer_ = helix::ui::observe<int>(
-        temp_src, this,
-        [](TempGraphOverlay* self, int value) {
-            lv_subject_set_int(&self->nozzle_card_temp_subject_, value);
-            self->update_nozzle_card_status();
-        },
-        temp_lifetime);
-    nozzle_card_target_observer_ = helix::ui::observe<int>(
-        target_src, this,
-        [](TempGraphOverlay* self, int value) {
-            lv_subject_set_int(&self->nozzle_card_target_subject_, value);
-            self->update_nozzle_card_status();
-        },
-        target_lifetime);
-    nozzle_card_power_observer_ = helix::ui::observe<int>(
-        power_src, this,
-        [](TempGraphOverlay* self, int value) {
-            self->nozzle_card_power_ = value;
-            self->update_nozzle_card_status();
-        },
-        power_lifetime);
-
-    // The observer delivers through the update queue, so its first delivery
-    // lands one drain from now; seed synchronously to cover the gap.
-    lv_subject_set_int(&nozzle_card_temp_subject_, lv_subject_get_int(temp_src));
-    lv_subject_set_int(&nozzle_card_target_subject_, lv_subject_get_int(target_src));
-    nozzle_card_power_ = power_src ? lv_subject_get_int(power_src) : -1;
-    update_nozzle_card_status();
-    publish_nozzle_badge();
-}
-
-void TempGraphOverlay::update_nozzle_card_status() {
-    // The same classifier and the same plain-heater mode TemperatureService
-    // passes for the nozzle, so the card's glyph and duty can never disagree
-    // with the service's spelling on any single tool.
-    const auto status = helix::ui::temperature::classify_heater_status(
-        lv_subject_get_int(&nozzle_card_temp_subject_),
-        lv_subject_get_int(&nozzle_card_target_subject_), nozzle_card_power_,
-        helix::ChamberMode::Heating);
-    lv_subject_set_int(&nozzle_card_status_state_subject_, static_cast<int>(status.state));
-    lv_subject_set_string(&nozzle_card_status_subject_, status.duty.c_str());
-}
-
-void TempGraphOverlay::publish_nozzle_badge() {
-    if (!printer_state_) {
-        return;
-    }
-
-    // The digit names exactly the extruder the card displays - the pick while
-    // one is held, the machine's active tool otherwise.
-    auto& temp_state = printer_state_->temperature_state();
-    const auto& extruders = temp_state.extruders();
-    auto it = extruders.find(displayed_extruder_name());
-    if (it == extruders.end()) {
-        lv_subject_set_string(&nozzle_badge_subject_, "");
-        return;
-    }
-    auto number = extruder_number_token(it->second.display_name);
-    std::string text(number);
-    lv_subject_set_string(&nozzle_badge_subject_, text.c_str());
+void helix::ui::register_heater_row_callbacks() {
+    lv_xml_register_event_cb(nullptr, "on_heater_row_nozzle", [](lv_event_t* e) {
+        open_from_heater_row(e, TempGraphOverlay::Mode::Nozzle);
+    });
+    lv_xml_register_event_cb(nullptr, "on_heater_row_bed", [](lv_event_t* e) {
+        open_from_heater_row(e, TempGraphOverlay::Mode::Bed);
+    });
+    lv_xml_register_event_cb(nullptr, "on_heater_row_chamber", [](lv_event_t* e) {
+        open_from_heater_row(e, TempGraphOverlay::Mode::Chamber);
+    });
+    lv_xml_register_event_cb(nullptr, "heater_row_fit", [](lv_event_t* e) {
+        fit_heater_row(static_cast<lv_obj_t*>(lv_event_get_current_target(e)));
+    });
 }

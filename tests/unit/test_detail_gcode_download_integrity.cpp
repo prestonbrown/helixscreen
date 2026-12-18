@@ -37,6 +37,7 @@
  */
 
 #include "ui_callback_helpers.h"
+#include "ui_gcode_viewer.h"
 #include "ui_modal.h"
 #include "ui_print_select_detail_view.h"
 
@@ -48,6 +49,7 @@
 #include "core/http_executor.h"
 #include "core/update_queue.h"
 #include "gcode_ops_detector.h"
+#include "gcode_preview_cache.h"
 #include "gcode_preview_fetcher.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "macro_param_cache.h"
@@ -152,7 +154,7 @@ class DetailDownloadFixture : public LVGLUITestFixture {
     /// PrintSelectDetailView::canonical_gcode_path() names it.
     std::filesystem::path canonical_path_for(const std::string& key) const {
         return std::filesystem::path(::getenv("HELIX_CACHE_DIR")) / "gcode_temp" /
-               helix::ui::GcodePreviewFetcher::cache_file_name("detail_", key);
+               helix::gcode::preview_cache_file_name(helix::gcode::kPreviewCachePrefix, key);
     }
 
     bool ready() const {
@@ -162,9 +164,7 @@ class DetailDownloadFixture : public LVGLUITestFixture {
 
 } // namespace
 
-// ============================================================================
 // Fix 1: transient download failure must not poison the persistent cache
-// ============================================================================
 
 TEST_CASE_METHOD(DetailDownloadFixture,
                  "failed shared download does not persist a tools-used cache entry",
@@ -222,9 +222,7 @@ TEST_CASE_METHOD(DetailDownloadFixture,
     pop_and_drain();
 }
 
-// ============================================================================
 // Fix 2: canonical disk probe + oversize-reject cleanup
-// ============================================================================
 
 TEST_CASE_METHOD(DetailDownloadFixture,
                  "stale on-disk copy with a mismatched size is re-downloaded",
@@ -297,9 +295,7 @@ TEST_CASE_METHOD(DetailDownloadFixture,
     pop_and_drain();
 }
 
-// ============================================================================
 // Fix 3: timeout-fueled readiness must not authorize removal (settlement gate)
-// ============================================================================
 
 TEST_CASE_METHOD(DetailDownloadFixture,
                  "preflight timeout readiness does not authorize removing the file under a late "
@@ -370,9 +366,7 @@ TEST_CASE_METHOD(DetailDownloadFixture,
     pop_and_drain();
 }
 
-// ============================================================================
 // Footer read: the chips' answer without the whole-file download + parse
-// ============================================================================
 
 TEST_CASE_METHOD(DetailDownloadFixture,
                  "footer read answers tools_used without downloading the whole file",
@@ -498,9 +492,7 @@ TEST_CASE_METHOD(DetailDownloadFixture,
     pop_and_drain();
 }
 
-// ============================================================================
 // A tools-used cache hit must not suppress the footer read
-// ============================================================================
 //
 // ToolsUsedCache persists ONE of the three things a G-code footer answers: the
 // used-tool set. It says nothing about the per-tool colors or the per-tool
@@ -583,9 +575,7 @@ TEST_CASE_METHOD(DetailDownloadFixture, "nothing outstanding issues no footer re
     pop_and_drain();
 }
 
-// ============================================================================
 // A Print tap waits for the printer-stopping command check
-// ============================================================================
 
 namespace {
 
@@ -700,10 +690,8 @@ TEST_CASE_METHOD(DetailDownloadFixture,
     pop_and_drain();
 }
 
-// ============================================================================
 // Files with nothing for the viewer to draw keep the thumbnail
 // (prestonbrown/helixscreen#1713)
-// ============================================================================
 
 namespace {
 int subject_int(const char* name) {
@@ -819,9 +807,7 @@ TEST_CASE_METHOD(DetailDownloadFixture, "A G-code file with no layers keeps the 
     pop_and_drain();
 }
 
-// ============================================================================
 // USB files: Moonraker has no copy until one is printed
-// ============================================================================
 
 namespace {
 
@@ -968,4 +954,68 @@ TEST_CASE_METHOD(DetailDownloadFixture,
     CHECK(subject_int("detail_gcode_viewer_mode") == helix::ui::kPreviewModeThumbnail);
 
     pop_and_drain();
+}
+
+TEST_CASE_METHOD(DetailDownloadFixture,
+                 "DetailView preserves the shared cache file on print start and respects leases",
+                 "[print_select][detail_view][gcode_cache]") {
+    CacheDirGuard guard;
+    helix::ScopedEnv mem_fail("HELIX_FORCE_GCODE_MEMORY_FAIL", "1");
+
+    const std::string asset = find_test_asset("u1_4color_ring.gcode");
+    REQUIRE_FALSE(asset.empty());
+    const auto size = static_cast<size_t>(std::filesystem::file_size(asset));
+    const std::string key = "u1_4color_ring.gcode";
+    const auto cached = canonical_path_for(key);
+
+    // Force whole-file download into gcode_temp via failed tail read.
+    transfers_.fail_tail_reads = true;
+
+    SECTION("closing normally deletes the cached file on teardown") {
+        view_.show(key, "", "PLA", {"#E2DEDB", "#080A0D", "#F4C032", "#E72F1D"}, {}, size, 4243);
+        drain_queue_chain();
+        REQUIRE(wait_until([this]() { return ready(); }, 15000));
+        REQUIRE(std::filesystem::exists(cached));
+
+        pop_and_drain();
+        process_lvgl(300);
+
+        CHECK_FALSE(std::filesystem::exists(cached));
+    }
+
+    SECTION("hiding for a print start parks a bounded file-only lease that reclaims on expiry") {
+        view_.show(key, "", "PLA", {"#E2DEDB", "#080A0D", "#F4C032", "#E72F1D"}, {}, size, 4244);
+        drain_queue_chain();
+        REQUIRE(wait_until([this]() { return ready(); }, 15000));
+        REQUIRE(std::filesystem::exists(cached));
+
+        view_.hold_picks_for_start(true);
+        pop_and_drain();
+        process_lvgl(300);
+
+        // Kept on disk under the parked handoff slot's lease while PrintStatus
+        // transitions, then reclaimed automatically when the 15s slot expires
+        // without PrintStatus taking ownership (no unowned temp leak).
+        CHECK(helix::ui::gcode_viewer_has_handoff_for(key));
+        CHECK(std::filesystem::exists(cached));
+
+        process_lvgl(15100);
+        CHECK_FALSE(helix::ui::gcode_viewer_has_handoff_for(key));
+        CHECK_FALSE(std::filesystem::exists(cached));
+    }
+
+    SECTION("closing normally respects another owner's preview cache lease") {
+        view_.show(key, "", "PLA", {"#E2DEDB", "#080A0D", "#F4C032", "#E72F1D"}, {}, size, 4245);
+        drain_queue_chain();
+        REQUIRE(wait_until([this]() { return ready(); }, 15000));
+        REQUIRE(std::filesystem::exists(cached));
+
+        helix::gcode::PreviewCacheLease print_status_lease(cached.string());
+        pop_and_drain();
+        process_lvgl(300);
+
+        CHECK(std::filesystem::exists(cached));
+        CHECK(print_status_lease.release_and_try_remove());
+        CHECK_FALSE(std::filesystem::exists(cached));
+    }
 }

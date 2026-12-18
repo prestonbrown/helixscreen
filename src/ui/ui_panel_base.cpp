@@ -19,9 +19,7 @@
 
 using namespace helix;
 
-// ============================================================================
 // CONSTRUCTOR / DESTRUCTOR
-// ============================================================================
 
 PanelBase::PanelBase(PrinterState& printer_state, IMoonrakerAPI* api)
     : printer_state_(printer_state), api_(api) {
@@ -33,9 +31,7 @@ PanelBase::~PanelBase() {
     cleanup_observers();
 }
 
-// ============================================================================
 // MOVE SEMANTICS
-// ============================================================================
 
 PanelBase::PanelBase(PanelBase&& other) noexcept
     : printer_state_(other.printer_state_), api_(other.api_), panel_(other.panel_.get()),
@@ -70,9 +66,7 @@ PanelBase& PanelBase::operator=(PanelBase&& other) noexcept {
     return *this;
 }
 
-// ============================================================================
 // CORE LIFECYCLE
-// ============================================================================
 
 void PanelBase::setup(lv_obj_t* panel, lv_obj_t* parent_screen) {
     panel_ = panel;
@@ -84,9 +78,7 @@ void PanelBase::setup(lv_obj_t* panel, lv_obj_t* parent_screen) {
     }
 }
 
-// ============================================================================
 // OBSERVER MANAGEMENT
-// ============================================================================
 
 void PanelBase::register_observer(lv_observer_t* observer) {
     if (observer) {
@@ -103,9 +95,7 @@ void PanelBase::cleanup_observers() {
     observers_.clear();
 }
 
-// ============================================================================
 // HOT-RELOAD REBUILD
-// ============================================================================
 
 bool PanelBase::rebuild() {
     if (!panel_ || !parent_screen_) {
@@ -132,6 +122,8 @@ bool PanelBase::rebuild() {
                  component);
 
     bool was_hidden = lv_obj_is_hidden(panel_);
+    // A panel drawn beneath a transient overlay is shown but not active.
+    const bool was_active = !was_hidden && !nav.main_panel_deactivated_for_overlay();
 
     on_deactivate(DeactivateReason::Rebuild);
     cleanup_observers();
@@ -151,6 +143,10 @@ bool PanelBase::rebuild() {
     // This is also why there is no restore-the-old-widget fallback below: once
     // its styles are gone the old tree is unusable, so a failed create leaves
     // the panel empty rather than crashing later.
+    //
+    // A finger held on the old tree would otherwise release onto a widget that
+    // is gone, or drag a scroll owned by it.
+    helix::ui::reset_input_within(old_widget);
     helix::ui::safe_delete_subtree(old_widget);
 
     auto* new_widget = helix::ui::create_xml_hidden(parent, component);
@@ -173,15 +169,13 @@ bool PanelBase::rebuild() {
     // tree from a separate entry point has to be re-applied by hand.
     repopulate();
 
-    if (!was_hidden) {
+    if (was_active) {
         on_activate();
     }
     return true;
 }
 
-// ============================================================================
 // FULL PAGE
-// ============================================================================
 
 bool PanelBase::embed(lv_obj_t* container) {
     auto& nav = NavigationManager::instance();

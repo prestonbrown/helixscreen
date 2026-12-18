@@ -41,6 +41,7 @@
 #include <cstring>
 #include <dirent.h>
 #include <sys/stat.h>
+#include <utility>
 
 using namespace helix;
 
@@ -68,9 +69,60 @@ bool WiFiManager::in_association_grace() const {
 // can be pointed at a fixture tree instead of the real /sys.
 std::string WiFiManager::sys_root_ = "/sys";
 
-// ============================================================================
 // Constructor / Destructor
-// ============================================================================
+
+namespace {
+
+// The installed factory, and the lock that serializes reading and replacing
+// it. A manager asks in its constructor and at the fallback swap, on the
+// thread that builds it, and a test installs one for the scope of a case; the
+// lock is for a manager built on another thread while one is being replaced.
+std::mutex& backend_factory_mutex() {
+    static std::mutex mutex;
+    return mutex;
+}
+
+WiFiManager::BackendFactory& backend_factory_slot() {
+    static WiFiManager::BackendFactory factory;
+    return factory;
+}
+
+} // namespace
+
+WiFiManager::BackendFactory WiFiManager::set_backend_factory(BackendFactory factory) {
+    std::lock_guard<std::mutex> lock(backend_factory_mutex());
+    return std::exchange(backend_factory_slot(), std::move(factory));
+}
+
+WiFiManager::ScopedBackendFactory::ScopedBackendFactory(BackendFactory factory)
+    : previous_(set_backend_factory(std::move(factory))) {}
+
+WiFiManager::ScopedBackendFactory::~ScopedBackendFactory() {
+    set_backend_factory(std::move(previous_));
+}
+
+std::unique_ptr<WifiBackend> WiFiManager::make_backend(bool silent, bool fallback) {
+    BackendFactory factory;
+    {
+        std::lock_guard<std::mutex> lock(backend_factory_mutex());
+        factory = backend_factory_slot();
+    }
+    if (factory) {
+        if (std::unique_ptr<WifiBackend> backend = factory(*this, silent, fallback)) {
+            return backend;
+        }
+    }
+    if (!fallback) {
+        return WifiBackend::create(silent);
+    }
+    // The fallback exists on the Linux desktop path alone; swap_to_wpa_supplicant
+    // is compiled under the same guard.
+#if !defined(__APPLE__) && !defined(__ANDROID__) && !defined(ESP_PLATFORM)
+    return std::make_unique<WifiBackendWpaSupplicant>();
+#else
+    return nullptr;
+#endif
+}
 
 WiFiManager::WiFiManager(bool silent) : scan_timer_(nullptr), scan_pending_(false) {
     spdlog::debug("[WiFiManager] Initializing with backend system{}",
@@ -80,7 +132,7 @@ WiFiManager::WiFiManager(bool silent) : scan_timer_(nullptr), scan_pending_(fals
     // backend is NOT yet initialized. We register our event handlers first,
     // then kick off the deferred init via start_async() so we never miss a
     // READY / INIT_FAILED event.
-    backend_ = WifiBackend::create(silent);
+    backend_ = make_backend(silent, /*fallback=*/false);
     if (!backend_) {
         if (!silent) {
             NOTIFY_ERROR_MODAL(
@@ -133,6 +185,8 @@ void WiFiManager::register_backend_callbacks(bool silent) {
         "DISCONNECTED", [this](const std::string& data) { handle_disconnected(data); });
     backend_->register_event_callback(
         "AUTH_FAILED", [this](const std::string& data) { handle_auth_failed(data); });
+    backend_->register_event_callback(
+        "CONNECT_FAILED", [this](const std::string& data) { handle_connect_failed(data); });
     backend_->register_event_callback("ADDRESS_CHANGED", [this](const std::string&) {
         spdlog::debug("[WiFiManager] Address changed event received");
         notify_state_observers();
@@ -279,7 +333,7 @@ void WiFiManager::handle_init_failed(bool silent, const std::string& msg) {
         tried_fallback_ = true;
         spdlog::warn("[WiFiManager] WiFi backend INIT_FAILED ({}); "
                      "falling back to wpa_supplicant",
-                     msg);
+                     helix::redact::names_in_text(msg));
         // CRITICAL: INIT_FAILED fires from inside the backend's init worker
         // thread. Calling backend_->stop() here would invoke
         // init_thread_.join() on the currently-executing thread, producing
@@ -307,11 +361,14 @@ void WiFiManager::handle_init_failed(bool silent, const std::string& msg) {
     // Backend initialization failed asynchronously - notify user (unless silent)
     if (!silent) {
         // INIT_FAILED fires on the backend's init worker; the toast is main-thread only.
-        helix::ui::queue_update("WiFiManager::init_failed_toast", [msg]() {
-            NOTIFY_ERROR(lv_tr("WiFi initialization failed: {}"), msg);
-        });
+        // NOTIFY_ERROR logs the text it shows, so the toast carries the scrubbed copy.
+        helix::ui::queue_update("WiFiManager::init_failed_toast",
+                                [shown = helix::redact::names_in_text(msg)]() {
+                                    NOTIFY_ERROR(lv_tr("WiFi initialization failed: {}"), shown);
+                                });
     } else {
-        spdlog::debug("[WiFiManager] WiFi init failed (silent): {}", msg);
+        spdlog::debug("[WiFiManager] WiFi init failed (silent): {}",
+                      helix::redact::names_in_text(msg));
     }
 }
 
@@ -333,7 +390,7 @@ void WiFiManager::swap_to_wpa_supplicant(bool silent) {
     // its one exception (stop) are stated on WifiBackend::trigger_scan.
     scan_scheduler_.on_scan_failed();
     backend_.reset();
-    backend_ = std::make_unique<WifiBackendWpaSupplicant>();
+    backend_ = make_backend(silent, /*fallback=*/true);
     backend_->set_silent(silent);
     {
         // The strikes belong to the backend that failed; the new one starts
@@ -408,9 +465,7 @@ WiFiManager::~WiFiManager() {
     }
 }
 
-// ============================================================================
 // Network Scanning
-// ============================================================================
 
 std::vector<WiFiNetwork> WiFiManager::scan_once() {
     if (!backend_) {
@@ -618,7 +673,8 @@ void WiFiManager::apply_scan_trigger_result(const WiFiError& result, bool user_r
     // Keep the backend's own account of the failure: NOTIFY_WARNING logs only
     // the user-facing string, which cannot tell FAIL-BUSY from a wedged
     // control socket.
-    spdlog::warn("[WiFiManager] Scan trigger failed: {}", result.technical_msg);
+    spdlog::warn("[WiFiManager] Scan trigger failed: {}",
+                 helix::redact::names_in_text(result.technical_msg));
     // If the OS reports the wireless link is actually up, the managed backend
     // simply can't reach its control socket (the link is system-managed and
     // live). Nagging the user with a failure toast is wrong (helixscreen#1059).
@@ -669,9 +725,7 @@ void WiFiManager::scan_timer_callback(lv_timer_t* timer) {
     }
 }
 
-// ============================================================================
 // Connection Management
-// ============================================================================
 
 namespace helix {
 
@@ -690,6 +744,26 @@ std::string connect_failure_message(WiFiResult result, const std::string& reason
 
 void WiFiManager::connect(const std::string& ssid, const std::string& password,
                           ConnectCallback on_complete, bool is_hidden) {
+    start_join(
+        ssid, std::move(on_complete),
+        [ssid, password, is_hidden](WifiBackend& backend) {
+            return backend.connect_network(ssid, password, is_hidden);
+        },
+        /*caller_reports_failure=*/false);
+}
+
+void WiFiManager::connect_saved(const std::string& ssid, ConnectCallback on_complete) {
+    // The UI answers a failed saved join with the password entry or its own
+    // toast, so the manager raises none.
+    start_join(
+        ssid, std::move(on_complete),
+        [ssid](WifiBackend& backend) { return backend.connect_saved_network(ssid); },
+        /*caller_reports_failure=*/true);
+}
+
+void WiFiManager::start_join(const std::string& ssid, ConnectCallback on_complete,
+                             std::function<WiFiError(WifiBackend&)> join,
+                             bool caller_reports_failure) {
     if (!backend_) {
         NOTIFY_ERROR("{}", lv_tr("WiFi unavailable. Cannot connect to network."));
         if (on_complete) {
@@ -724,6 +798,7 @@ void WiFiManager::connect(const std::string& ssid, const std::string& password,
     {
         std::lock_guard<std::mutex> lock(callback_mutex_);
         connect_callback_ = on_complete;
+        pending_join_ssid_ = ssid;
         connecting_in_progress_ = true; // Ignore DISCONNECTED events during connection attempt
     }
     spdlog::debug("[WiFiManager] Connect callback registered for '{}'", helix::redact::ssid(ssid));
@@ -734,19 +809,20 @@ void WiFiManager::connect(const std::string& ssid, const std::string& password,
     // the events once the backend accepts the join.
     submit_user_op(
         "connect_network", user_op_timeouts_.connect_ms,
-        [this, generation, ssid, password, is_hidden]() -> helix::Callback<void()> {
-            WiFiError result = backend_->connect_network(ssid, password, is_hidden);
-            return [this, generation, ssid, result]() {
-                apply_connect_result(generation, ssid, result);
+        [this, generation, ssid, join = std::move(join),
+         caller_reports_failure]() -> helix::Callback<void()> {
+            WiFiError result = join(*backend_);
+            return [this, generation, ssid, result, caller_reports_failure]() {
+                apply_connect_result(generation, ssid, result, caller_reports_failure);
             };
         },
-        [this, generation, ssid]() {
-            apply_connect_result(generation, ssid, unresponsive_error());
+        [this, generation, ssid, caller_reports_failure]() {
+            apply_connect_result(generation, ssid, unresponsive_error(), caller_reports_failure);
         });
 }
 
 void WiFiManager::apply_connect_result(uint64_t generation, const std::string& ssid,
-                                       const WiFiError& result) {
+                                       const WiFiError& result, bool caller_reports_failure) {
     if (generation != connect_generation_) {
         spdlog::debug("[WiFiManager] Connect result for '{}' arrived after the attempt was "
                       "superseded — dropped",
@@ -759,9 +835,9 @@ void WiFiManager::apply_connect_result(uint64_t generation, const std::string& s
         // leaves the user with nothing to act on.
         if (is_unresponsive_error(result)) {
             notify_unresponsive();
-        } else {
+        } else if (!caller_reports_failure) {
             NOTIFY_ERROR(lv_tr("Failed to connect to WiFi network '{}': {}"),
-                         helix::redact::ssid(ssid), reason);
+                         helix::redact::ssid(ssid), helix::redact::names_in_text(reason, ssid));
         }
         // Clear in-progress + take the callback under the lock, then invoke the
         // local copy OUTSIDE the lock (the callback may re-enter WiFiManager).
@@ -881,9 +957,7 @@ void WiFiManager::report_forget_result(
     }
 }
 
-// ============================================================================
 // Status Queries
-// ============================================================================
 
 bool WiFiManager::is_connected() {
     if (!backend_)
@@ -949,9 +1023,7 @@ bool WiFiManager::supports_radio_toggle() {
     return backend_ && backend_->supports_radio_toggle();
 }
 
-// ============================================================================
 // Regulatory Country
-// ============================================================================
 
 bool WiFiManager::supports_country() {
     return backend_ && backend_->supports_country();
@@ -1107,9 +1179,7 @@ void WiFiManager::handle_regdom_change(const std::string& event_data) {
     }
 }
 
-// ============================================================================
 // Hardware Detection (Legacy Compatibility)
-// ============================================================================
 
 bool WiFiManager::has_hardware() {
     // Backend creation handles hardware availability
@@ -1282,9 +1352,7 @@ void WiFiManager::set_enabled_async(bool enabled, helix::LifetimeToken token,
         });
 }
 
-// ============================================================================
 // Control lane
-// ============================================================================
 
 void WiFiManager::submit_control(const char* tag, ControlKind kind, helix::Callback<void()> work,
                                  helix::Callback<void()> on_dropped) {
@@ -1454,12 +1522,12 @@ constexpr const char* kUnresponsiveTechnicalMsg = "WiFi control call did not ret
 } // namespace
 
 WiFiError WiFiManager::unresponsive_error() {
-    return WiFiError(WiFiResult::TIMEOUT, kUnresponsiveTechnicalMsg,
+    return WiFiError(WiFiResult::UNRESPONSIVE, kUnresponsiveTechnicalMsg,
                      lv_tr("WiFi isn't responding"));
 }
 
 bool WiFiManager::is_unresponsive_error(const WiFiError& error) {
-    return error.result == WiFiResult::TIMEOUT && error.technical_msg == kUnresponsiveTechnicalMsg;
+    return error.result == WiFiResult::UNRESPONSIVE;
 }
 
 void WiFiManager::notify_unresponsive() {
@@ -1577,9 +1645,7 @@ void WiFiManager::retry_async() {
     backend_->start_async();
 }
 
-// ============================================================================
 // Event Handling
-// ============================================================================
 
 // Helper struct for async callback dispatch
 // Uses weak_ptr to safely handle manager destruction before callback executes
@@ -1704,13 +1770,28 @@ struct ConnectCallbackData {
 };
 
 void WiFiManager::handle_connected(const std::string& event_data) {
-    (void)event_data; // Could parse IP address from event data
-
     spdlog::debug("[WiFiManager] Connected event received (backend thread)");
 
+    // A join is answered only by a CONNECTED for the network it asked for. The
+    // link settling on another saved network (a rejected key, then a fallback)
+    // leaves the join to its own failure: the auth grace or the watchdog.
+    const std::optional<std::string> joined = helix::wifi::wifi_connected_event_ssid(event_data);
+    bool other_network = false;
+    std::string requested;
     {
         std::lock_guard<std::mutex> lock(callback_mutex_);
-        connecting_in_progress_ = false; // Connection complete
+        requested = pending_join_ssid_;
+        other_network = connect_callback_ && joined && *joined != requested;
+        if (!other_network) {
+            connecting_in_progress_ = false; // Connection complete
+        }
+    }
+    if (other_network) {
+        spdlog::info("[WiFiManager] Connected to '{}' while joining '{}': not this join's "
+                     "success",
+                     helix::redact::ssid(*joined), helix::redact::ssid(requested));
+        notify_state_observers();
+        return;
     }
     {
         // The SSID and address this event joined are unknown here; the cached
@@ -1721,6 +1802,7 @@ void WiFiManager::handle_connected(const std::string& event_data) {
         fresh.connected = true;
         fresh.mac_address = cached_status_.mac_address;
         cached_status_ = fresh;
+        address_wait_.reset();
     }
 
     // Fan out to passive UI observers regardless of whether there's an active
@@ -1787,6 +1869,7 @@ void WiFiManager::handle_disconnected(const std::string& event_data) {
     {
         std::lock_guard<std::mutex> lock(status_waiters_mutex_);
         cached_status_ = WifiBackend::ConnectionStatus{};
+        address_wait_.reset();
     }
     // Genuine disconnect — wake passive observers so they can refresh UI state.
     notify_state_observers();
@@ -1898,9 +1981,34 @@ void WiFiManager::handle_auth_failed(const std::string& event_data) {
         });
 }
 
-// ----------------------------------------------------------------------------
+void WiFiManager::handle_connect_failed(const std::string& event_data) {
+    auto [result, message] = helix::wifi::wifi_connect_failed_event_parse(event_data);
+    spdlog::warn("[WiFiManager] Join failed (backend thread): {}", message);
+    helix::ui::queue_update<ConnectCallbackData>(
+        std::make_unique<ConnectCallbackData>(
+            ConnectCallbackData{self_, false, std::move(message), result}),
+        [](ConnectCallbackData* d) {
+            auto manager = d->manager.lock();
+            if (!manager) {
+                return;
+            }
+            manager->cancel_auth_fail_grace();
+            manager->cancel_connect_timeout();
+            ConnectCallback cb;
+            {
+                std::lock_guard<std::mutex> lock(manager->callback_mutex_);
+                manager->connecting_in_progress_ = false;
+                cb = std::move(manager->connect_callback_);
+                manager->connect_callback_ = nullptr;
+            }
+            manager->notify_state_observers();
+            if (cb) {
+                cb(d->success, d->error, d->result);
+            }
+        });
+}
+
 // Auth-failure debounce (helixscreen#1050) — UI thread only
-// ----------------------------------------------------------------------------
 
 namespace {
 // Window to wait after a transient AUTH_FAILED for a CONNECTED to arrive. wpa_supplicant's
@@ -1965,9 +2073,7 @@ void WiFiManager::auth_fail_grace_timer_cb(lv_timer_t* timer) {
     self->deliver_auth_failure();
 }
 
-// ----------------------------------------------------------------------------
 // Connect watchdog — UI thread only
-// ----------------------------------------------------------------------------
 
 namespace {
 // Upper bound on how long a connect may stay pending with no terminal event. A
@@ -2029,9 +2135,7 @@ void WiFiManager::connect_timeout_timer_cb(lv_timer_t* timer) {
     self->deliver_connect_timeout();
 }
 
-// ============================================================================
 // State Observers
-// ============================================================================
 
 void WiFiManager::add_state_observer(helix::LifetimeToken token,
                                      helix::SharedCallback<void()> on_change) {
@@ -2078,9 +2182,7 @@ void WiFiManager::notify_state_observers(bool country_may_have_changed) {
     }
 }
 
-// ============================================================================
 // Shared Singleton Instance
-// ============================================================================
 
 // Global shared WiFiManager instance.
 //

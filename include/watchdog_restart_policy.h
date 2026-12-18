@@ -8,7 +8,7 @@
  * helix-watchdog itself is never built (mk/watchdog.mk only produces the
  * binary for DISPLAY_BACKEND=drm/fbdev, i.e. never on macOS/SDL).
  *
- * Two questions live here:
+ * Three questions live here:
  *
  *  1. When exec/fork fails, is the failure PERMANENT (a broken or missing
  *     install; retrying reproduces it forever) or TRANSIENT (the machine was
@@ -30,9 +30,7 @@
 
 namespace helix::watchdog {
 
-// =============================================================================
 // Failure classification
-// =============================================================================
 
 /// How a failed execv()/fork() should be treated by the supervisor.
 enum class ExecFailureClass {
@@ -131,9 +129,7 @@ inline const char* exec_failure_class_name(ExecFailureClass cls) {
     }
 }
 
-// =============================================================================
 // Restart pacing
-// =============================================================================
 
 /// First retry delay. Doubles on each consecutive failure.
 inline constexpr int kRestartBackoffBaseSec = 3;
@@ -273,9 +269,7 @@ inline RestartDecision decide_restart_action(ExecFailureClass cls, int consecuti
     return decision;
 }
 
-// =============================================================================
 // Clean exits
-// =============================================================================
 
 /**
  * @brief Whether a clean child exit should end the watchdog instead of respawning.
@@ -293,37 +287,24 @@ inline RestartDecision decide_restart_action(ExecFailureClass cls, int consecuti
  * it for an init script wrapped by systemd-sysv-generator, whose unit does not
  * restart. Every other clean exit respawns in place.
  *
+ * An automatic install that armed helix-launcher.sh's rollback guard (#1304)
+ * exits too, under any service manager: the launcher starts the new version
+ * under the guard, which a respawn in place would skip.
+ *
  * @param was_update_restart  The child left the update-restart marker.
  * @param service_restarts    getenv("HELIX_SERVICE_RESTARTS").
+ * @param rollback_armed      The launcher's rollback marker is present.
  */
 inline bool hand_clean_exit_to_service_manager(bool was_update_restart,
-                                               const char* service_restarts) {
-    return was_update_restart && service_restarts != nullptr && service_restarts[0] != '\0';
+                                               const char* service_restarts,
+                                               bool rollback_armed = false) {
+    if (!was_update_restart) {
+        return false;
+    }
+    return rollback_armed || (service_restarts != nullptr && service_restarts[0] != '\0');
 }
 
-// =============================================================================
-// Rotation
-// =============================================================================
-
-/**
- * @brief Rotation in degrees for one launch of helix-screen and its splash.
- *
- * An explicit `-r` holds for the watchdog's whole lifetime. Without one, the
- * saved setting is read again for every launch: changing the rotation in
- * Settings restarts helix-screen through this supervisor, not the supervisor
- * itself, and helix-screen's `--rotate` outranks its own settings.json.
- *
- * @param cli_rotation  The watchdog's `-r` value, 0 when none was given.
- * @param read_saved    Returns the saved /display/rotate (read_config_rotation()).
- */
-template <typename ReadSaved>
-inline int rotation_for_launch(int cli_rotation, ReadSaved read_saved) {
-    return cli_rotation != 0 ? cli_rotation : read_saved();
-}
-
-// =============================================================================
 // Crash-loop dialog deadline
-// =============================================================================
 
 /// How long the crash-loop dialog waits before starting Safe Mode by itself. A
 /// tap does not extend it: the panel may be showing a screen nobody can use.
@@ -334,6 +315,75 @@ inline constexpr unsigned kCrashLoopDialogDeadlineMs = 120000;
 inline bool crash_loop_deadline_passed(bool crash_loop_detected, unsigned shown_at_ms,
                                        unsigned now_ms) {
     return crash_loop_detected && now_ms - shown_at_ms >= kCrashLoopDialogDeadlineMs;
+}
+
+// Waiting out an OOM episode
+
+/// Seconds with no new OOM kill on the machine before the app is relaunched after
+/// the OOM killer took it. Kills come in bursts tens of seconds apart, because the
+/// first victim rarely frees what the failing allocation needs (#2259), and a
+/// relaunch inside the burst is the next victim. kOomFirstQuietSec applies while the
+/// app's kill is the only one; once another follows, the burst is known to be
+/// running and kOomQuietSec applies from the latest kill.
+inline constexpr int kOomFirstQuietSec = 30;
+inline constexpr int kOomQuietSec = 45;
+/// Longest wait, from the death, before relaunching whatever the kills are doing.
+inline constexpr int kOomSettleMaxSec = 180;
+
+/// The machine's OOM kills after the one that took the app, read once a second.
+class OomEpisode {
+  public:
+    enum class Verdict {
+        Wait,   ///< a kill too recent to call the episode over
+        Quiet,  ///< kOomQuietSec with no new kill
+        Capped, ///< kOomSettleMaxSec since the death
+    };
+
+    /// @p count_at_death: /proc/vmstat oom_kill when the death was seen.
+    explicit OomEpisode(long long count_at_death) : last_count_(count_at_death) {}
+
+    /// One reading of the system's oom_kill counter (-1 when unreadable), taken
+    /// @p since_death_sec seconds after the death.
+    Verdict observe(long since_death_sec, long long count) {
+        if (count >= 0 && (last_count_ < 0 || count > last_count_)) {
+            if (last_count_ >= 0) {
+                later_kills_ += count - last_count_;
+                last_kill_sec_ = since_death_sec;
+            }
+            last_count_ = count;
+        }
+        if (since_death_sec >= kOomSettleMaxSec) {
+            return Verdict::Capped;
+        }
+        const int quiet = later_kills_ > 0 ? kOomQuietSec : kOomFirstQuietSec;
+        return since_death_sec - last_kill_sec_ >= quiet ? Verdict::Quiet : Verdict::Wait;
+    }
+
+    /// OOM kills seen after the app's.
+    [[nodiscard]] long long later_kills() const {
+        return later_kills_;
+    }
+
+  private:
+    long long last_count_;
+    long last_kill_sec_ = 0;
+    long long later_kills_ = 0;
+};
+
+// Rotation
+
+/// The rotation, in degrees, for one launch of helix-screen or the splash.
+///
+/// An explicit `-r` wins and the saved setting is never consulted. Otherwise the
+/// saved value is read afresh, because changing rotation in Settings restarts
+/// helix-screen through this long-running supervisor and the new angle has to
+/// reach the next launch. 0 means "not given": `-r 0` reads the saved value.
+///
+/// @param cli_rotation  the `-r` value, 0 when absent
+/// @param read_saved    nullary callable returning the saved rotation
+template <typename ReadSaved>
+[[nodiscard]] int rotation_for_launch(int cli_rotation, ReadSaved read_saved) {
+    return cli_rotation != 0 ? cli_rotation : read_saved();
 }
 
 } // namespace helix::watchdog

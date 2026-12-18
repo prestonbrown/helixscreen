@@ -18,6 +18,7 @@
 #include "../test_helpers/scoped_runtime_config.h"
 #include "ams_backend_mock.h"
 #include "ams_state.h"
+#include "bed_mesh_state.h"
 #include "core/observer_factory.h"
 #include "core/static_subject_registry.h"
 #include "core/update_queue.h"
@@ -30,6 +31,7 @@
 #include "preheat_widget.h"
 #include "printer_discovery.h"
 #include "printer_state.h"
+#include "printer_temperature_state.h"
 #include "settings_manager.h"
 #include "src/ui/panel_widgets/fan_stack_widget.h"
 #include "src/ui/panel_widgets/fan_widget.h"
@@ -95,8 +97,8 @@ struct LanguageSwitchFixture : public LVGLUITestFixture {
     ~LanguageSwitchFixture() override {
         SystemSettingsManager::instance().set_language("en");
         helix::ui::UpdateQueue::instance().drain_until_empty();
-        PrintStatusWidget::destroy_formatter_for_test();
         ToolState::instance().deinit_subjects();
+        BedMeshState::instance().deinit_subjects();
         helix::ui::UpdateQueue::instance().drain_until_empty();
     }
 };
@@ -115,6 +117,9 @@ TEST_CASE_METHOD(LanguageSwitchFixture,
     // resync it from, so the sweep starts from fresh AMS subjects.
     AmsState::instance().deinit_subjects();
     AmsState::instance().init_subjects(true);
+    // The sweep builds the bed-mesh tile, which observes BedMeshState's subjects.
+    BedMeshState::instance().deinit_subjects();
+    BedMeshState::instance().init_subjects();
 
     PanelWidgetManager::instance().init_widget_subjects();
     seed_two_hotends(state());
@@ -200,7 +205,7 @@ TEST_CASE_METHOD(LanguageSwitchFixture, "preheat's tool target re-translates on 
     PanelWidgetManager::instance().init_widget_subjects();
     seed_two_hotends(state());
 
-    PanelWidgetHarness<PreheatWidget> h(test_screen(), state());
+    PanelWidgetHarness<PreheatWidget> h(test_screen(), "preheat", state());
     lv_obj_t* label = h.child("tool_target_label");
     REQUIRE(label != nullptr);
     REQUIRE(std::string(lv_label_get_text(label)) == "All (2)");
@@ -296,8 +301,10 @@ TEST_CASE_METHOD(LanguageSwitchFixture, "a numbering change repaints the slot ba
     helix::ui::init_language_refresh();
     helix::ui::UpdateQueue::instance().drain_until_empty();
 
+    // Flip whichever numbering the backend's default left in place.
+    const bool was = helix::ui::lane_numbering_from_zero();
     const int before = lv_subject_get_int(ams.get_slots_version_subject());
-    SettingsManager::instance().set_number_lanes_from_zero(true);
+    SettingsManager::instance().set_number_lanes_from_zero(!was);
     helix::ui::UpdateQueue::instance().drain_until_empty();
     CHECK(lv_subject_get_int(ams.get_slots_version_subject()) != before);
 
@@ -356,12 +363,16 @@ TEST_CASE_METHOD(LanguageSwitchFixture,
     lv_obj_t* sensor_name = sensor.child("thermistor_name_prompt");
     REQUIRE(fan_name != nullptr);
     REQUIRE(sensor_name != nullptr);
-    REQUIRE(std::string(lv_label_get_text(fan_name)) == "Select fan");
-    REQUIRE(std::string(lv_label_get_text(sensor_name)) == "Select sensor");
+    const std::string fan_before = lv_label_get_text(fan_name);
+    const std::string sensor_before = lv_label_get_text(sensor_name);
+    REQUIRE_FALSE(fan_before.empty());
+    REQUIRE_FALSE(sensor_before.empty());
 
     SystemSettingsManager::instance().set_language("ru");
     helix::ui::UpdateQueue::instance().drain_until_empty();
     REQUIRE(std::string(lv_tr("Select fan")) != "Select fan");
+    CHECK(std::string(lv_label_get_text(fan_name)) != fan_before);
+    CHECK(std::string(lv_label_get_text(sensor_name)) != sensor_before);
     CHECK(std::string(lv_label_get_text(fan_name)) == lv_tr("Select fan"));
     CHECK(std::string(lv_label_get_text(sensor_name)) == lv_tr("Select sensor"));
 }
@@ -426,7 +437,7 @@ TEST_CASE_METHOD(LanguageSwitchFixture, "the temp graph legend re-translates its
     TempGraphController* controller = TempGraphWidgetTestAccess::controller(h.widget());
     REQUIRE(controller != nullptr);
     auto name_of = [controller](const char* klipper) {
-        const auto* meta = helix::temp_graph_internal::find_meta_by_id(
+        const auto* meta = helix::temp_graph::detail::find_meta_by_id(
             controller->graph(), controller->series_id_for(klipper));
         return meta ? std::string(meta->name) : std::string("(no series)");
     };

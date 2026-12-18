@@ -69,8 +69,8 @@ ExtruderDelta parse_extruder_delta(const nlohmann::json& json) {
     if (auto v = ams::read_field<bool>(json, "activating_move")) {
         d.activating_move = *v;
     }
-    if (json.contains("extruder_offset") && json["extruder_offset"].is_array()) {
-        const auto& arr = json["extruder_offset"];
+    if (const auto* offsets = json_util::find_array(json, "extruder_offset")) {
+        const auto& arr = *offsets;
         for (size_t i = 0; i < std::min(arr.size(), d.extruder_offset.size()); i++) {
             if (arr[i].is_number()) {
                 d.extruder_offset[i] = arr[i].get<float>();
@@ -86,7 +86,7 @@ ExtruderDelta parse_extruder_delta(const nlohmann::json& json) {
     if (auto v = ams::read_field<int>(json, "error_count")) {
         d.error_count = *v;
     }
-    // A diameter that is not a positive number says nothing about the nozzle.
+    // A zero, negative, non-numeric or null diameter says nothing about the nozzle.
     if (auto v = ams::read_field<double>(json, "nozzle_diameter");
         v && std::isfinite(*v) && *v > 0.0) {
         d.nozzle_diameter = *v;
@@ -112,9 +112,9 @@ SnapmakerRfidInfo parse_rfid_info(const nlohmann::json& json) {
     if (auto v = ams::read_field<std::string>(json, "VENDOR")) {
         info.vendor = std::move(*v);
     }
-    if (json.contains("ARGB_COLOR") && json["ARGB_COLOR"].is_number()) {
+    if (const auto argb_color = ams::read_field<uint32_t>(json, "ARGB_COLOR")) {
         // ARGB -> RGB: mask off the alpha byte
-        uint32_t argb = json["ARGB_COLOR"].get<uint32_t>();
+        uint32_t argb = *argb_color;
         info.color_rgb = argb & 0x00FFFFFF;
     }
     if (auto v = ams::read_field<int>(json, "HOTEND_MIN_TEMP")) {
@@ -197,14 +197,21 @@ FilamentDetectDelta parse_filament_detect(const nlohmann::json& detect) {
     return d;
 }
 
-std::optional<uint32_t> rgb_from_rgba_hex(const std::string& hex) {
+std::optional<ams::ColorReading> color_from_rgba_hex(const std::string& hex) {
     // Only an Observed reading is a colour; an empty or malformed value leaves
     // the slot's colour as it was.
     const auto reading = ams::read_lane_color(hex);
     if (reading.kind != ams::ColorReadingKind::Observed) {
         return std::nullopt;
     }
-    return reading.rgb;
+    return reading;
+}
+
+std::optional<uint32_t> rgb_from_rgba_hex(const std::string& hex) {
+    if (const auto reading = color_from_rgba_hex(hex)) {
+        return reading->rgb;
+    }
+    return std::nullopt;
 }
 
 std::vector<ToolheadSensorDelta> parse_toolhead_sensors(const nlohmann::json& status) {
@@ -213,20 +220,19 @@ std::vector<ToolheadSensorDelta> parse_toolhead_sensors(const nlohmann::json& st
     // generic fallback) and any "e{N}_filament" / "e{N}" sensor name suffix.
     constexpr std::string_view motion_prefix = "filament_motion_sensor ";
     constexpr std::string_view switch_prefix = "filament_switch_sensor ";
-    for (auto it = status.begin(); it != status.end(); ++it) {
-        const std::string& key = it.key();
+    json_util::for_each_member(status, [&](const std::string& key, const nlohmann::json& value) {
         std::string_view sensor_name;
         if (key.compare(0, motion_prefix.size(), motion_prefix) == 0) {
             sensor_name = std::string_view(key).substr(motion_prefix.size());
         } else if (key.compare(0, switch_prefix.size(), switch_prefix) == 0) {
             sensor_name = std::string_view(key).substr(switch_prefix.size());
         } else {
-            continue;
+            return;
         }
         // Anything but "e{N}_filament" or "e{N}" (toolhead_sensor,
         // bypass_sensor, custom names) is unrelated to per-tool runout.
         if (sensor_name.size() < 2 || sensor_name[0] != 'e') {
-            continue;
+            return;
         }
         size_t digit_end = 1;
         while (digit_end < sensor_name.size() &&
@@ -234,19 +240,19 @@ std::vector<ToolheadSensorDelta> parse_toolhead_sensors(const nlohmann::json& st
             ++digit_end;
         }
         if (digit_end == 1) {
-            continue; // no digits
+            return; // no digits
         }
         const auto tool = text_io::parse_leading<int>(sensor_name.substr(1, digit_end - 1));
-        if (!tool || *tool < 0 || *tool >= kToolCount || !it.value().is_object()) {
-            continue;
+        if (!tool || *tool < 0 || *tool >= kToolCount || !value.is_object()) {
+            return;
         }
         ToolheadSensorDelta d;
         d.tool = *tool;
         d.object = key;
-        d.enabled = ams::read_field<bool>(it.value(), "enabled");
-        d.filament_detected = ams::read_field<bool>(it.value(), "filament_detected");
+        d.enabled = ams::read_field<bool>(value, "enabled");
+        d.filament_detected = ams::read_field<bool>(value, "filament_detected");
         sensors.push_back(std::move(d));
-    }
+    });
     return sensors;
 }
 
@@ -254,16 +260,16 @@ PrintTaskConfigDelta parse_print_task_config(const nlohmann::json& status) {
     PrintTaskConfigDelta d;
     d.preferences = read_print_preferences(status);
 
-    const auto ptc_it = status.find("print_task_config");
-    if (ptc_it == status.end() || !ptc_it->is_object()) {
+    auto* ptc_it = helix::json_util::find_object(status, "print_task_config");
+    if (ptc_it == nullptr) {
         return d;
     }
     const auto& ptc = *ptc_it;
 
-    if (ptc.contains("extruder_map_table") && ptc["extruder_map_table"].is_array()) {
+    if (const auto* map_table = json_util::find_array(ptc, "extruder_map_table")) {
         std::vector<int> table;
-        table.reserve(ptc["extruder_map_table"].size());
-        for (const auto& entry : ptc["extruder_map_table"]) {
+        table.reserve(map_table->size());
+        for (const auto& entry : *map_table) {
             if (!entry.is_number_integer()) {
                 table.push_back(-1);
                 continue;
@@ -274,12 +280,12 @@ PrintTaskConfigDelta parse_print_task_config(const nlohmann::json& status) {
         d.extruder_map_table = std::move(table);
     }
 
-    if (ptc.contains("extruders_used") && ptc["extruders_used"].is_array()) {
+    if (const auto* extruders_used = json_util::find_array(ptc, "extruders_used")) {
         std::vector<bool> used;
-        used.reserve(ptc["extruders_used"].size());
-        for (const auto& entry : ptc["extruders_used"]) {
+        used.reserve(extruders_used->size());
+        helix::json_util::for_each_element(*extruders_used, [&](const nlohmann::json& entry) {
             used.push_back(entry.is_boolean() && entry.get<bool>());
-        }
+        });
         d.extruders_used = std::move(used);
     }
 
@@ -289,22 +295,40 @@ PrintTaskConfigDelta parse_print_task_config(const nlohmann::json& status) {
     d.filament_sub_type = ams::read_indexed<std::string, kToolCount>(ptc, "filament_sub_type");
     d.filament_official = ams::read_indexed<bool, kToolCount>(ptc, "filament_official");
     d.filament_color_rgba = ams::read_indexed<std::string, kToolCount>(ptc, "filament_color_rgba");
+    d.filament_color_multi = ams::read_indexed<ColorRecord, kToolCount>(
+        ptc, "filament_color_multi", [](const nlohmann::json& entry) -> std::optional<ColorRecord> {
+            const auto alpha = json_util::read_integer_field(entry, "alpha");
+            const auto mode = json_util::read_integer_field(entry, "mode");
+            const auto* colors = json_util::find_array(entry, "colors");
+            if (!alpha || !mode || !colors || colors->empty()) {
+                return std::nullopt;
+            }
+            ColorRecord rec{.alpha = *alpha, .mode = *mode};
+            for (const auto& c : *colors) {
+                if (!c.is_string()) {
+                    return std::nullopt;
+                }
+                rec.colors.push_back(c.get<std::string>());
+            }
+            return rec;
+        });
     return d;
 }
 
 std::vector<FeedChannelDelta> parse_feed_channels(const nlohmann::json& status) {
     std::vector<FeedChannelDelta> channels;
     for (const char* feed_key : {"filament_feed left", "filament_feed right"}) {
-        if (!status.contains(feed_key) || !status[feed_key].is_object()) {
+        const auto* feed = json_util::find_object(status, feed_key);
+        if (!feed) {
             continue;
         }
-        const auto& feed = status[feed_key];
         for (int lane = 0; lane < kToolCount; lane++) {
             const std::string ext_key = "extruder" + std::to_string(lane);
-            if (!feed.contains(ext_key) || !feed[ext_key].is_object()) {
+            const auto* channel = json_util::find_object(*feed, ext_key.c_str());
+            if (!channel) {
                 continue;
             }
-            const auto& ch = feed[ext_key];
+            const auto& ch = *channel;
             FeedChannelDelta d;
             d.lane = lane;
             // Klipper publishes null for these before a sensor's first
@@ -312,6 +336,7 @@ std::vector<FeedChannelDelta> parse_feed_channels(const nlohmann::json& status) 
             // frame that said nothing about filament must not clear the port
             // sensor and drop the slot to EMPTY.
             d.filament_detected = ams::read_field<bool>(ch, "filament_detected");
+            d.filament_at_extruder = ams::read_field<bool>(ch, "filament_at_extruder");
             d.channel_state = ams::read_field<std::string>(ch, "channel_state");
             d.channel_action_state = ams::read_field<std::string>(ch, "channel_action_state");
             d.channel_error = ams::read_field<std::string>(ch, "channel_error");
@@ -330,33 +355,32 @@ StatusDelta parse_status(const nlohmann::json& status, const std::string& batch_
     static const char* const extruder_keys[kToolCount] = {"extruder", "extruder1", "extruder2",
                                                           "extruder3"};
     for (int i = 0; i < kToolCount; i++) {
-        if (status.contains(extruder_keys[i]) && status[extruder_keys[i]].is_object()) {
-            d.extruders[i] = parse_extruder_delta(status[extruder_keys[i]]);
+        if (const auto* extruder = json_util::find_object(status, extruder_keys[i])) {
+            d.extruders[i] = parse_extruder_delta(*extruder);
         }
     }
 
-    if (status.contains("toolhead") && status["toolhead"].is_object()) {
-        const auto& th = status["toolhead"];
-        if (auto v = ams::read_field<std::string>(th, "extruder")) {
+    if (const auto* th = json_util::find_object(status, "toolhead")) {
+        if (auto v = ams::read_field<std::string>(*th, "extruder")) {
             d.toolhead_extruder = std::move(*v);
         }
     }
 
-    if (status.contains("filament_detect") && status["filament_detect"].is_object()) {
-        d.filament_detect = parse_filament_detect(status["filament_detect"]);
+    if (const auto* filament_detect = json_util::find_object(status, "filament_detect")) {
+        d.filament_detect = parse_filament_detect(*filament_detect);
     }
 
     d.feed_channels = parse_feed_channels(status);
 
     d.toolhead_sensors = parse_toolhead_sensors(status);
 
-    if (status.contains("print_task_config") && status["print_task_config"].is_object()) {
+    if (json_util::find_object(status, "print_task_config")) {
         d.print_task_config = parse_print_task_config(status);
     }
 
     if (!batch_macro_object.empty()) {
-        const auto macro = status.find(batch_macro_object);
-        if (macro != status.end() && macro->is_object()) {
+        auto* macro = helix::json_util::find_object(status, batch_macro_object);
+        if (macro != nullptr) {
             d.batch_doing = ams::read_field<bool>(*macro, "doing");
         }
     }

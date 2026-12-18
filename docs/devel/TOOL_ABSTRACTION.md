@@ -81,9 +81,13 @@ setting of its own for it: renaming a tool means renaming its Klipper section.
 `display_label` is generated from the backend's noun (`active_tool_noun()`) and the
 printer's tool number style, keeping a configured name.
 UI text goes through `include/display_numbering.h` rather than either field directly:
-`tool_label_in_form()` renders a generated name as "Tool 1 (T0)" (`Full`) or "T0" (`Code`),
-and a configured one as "Left (T0)" or "T0"; `tool_name_label()` gives the friendly half
-alone ("Tool 1", "Left"), and `is_generated_tool_name()` tells the two kinds apart.
+`tool_label_in_form()` renders a generated name as "Tool 1 (T0)" (`Full`), "1" (`Short`,
+the number in the printer's tool number style below) or "T0" (`Code`), and a configured one
+as "Left (T0)", "T0" or "T0"; `tool_name_label()` gives the friendly half alone ("Tool 1",
+"Left"), and `is_generated_tool_name()` tells the two kinds apart. A surface that shrinks a
+label to fit (the Home tool switcher, the head chips, the tool offset rows) falls back to
+`Short`, never `Code`: on a machine labeled from 1 a lone "T0" would count the same head two
+ways across screens. `Code` is only ever the second half of a two-part label.
 
 **Tool number style.** Where a tool's number stands alone (the nozzle badge, the other-tools
 chip, "Nozzle 2", the extruder names, the nozzle temps number rung) it is spelled by
@@ -213,7 +217,7 @@ Updates `active_tool_index_` and the `active_tool` subject.
 
 Whether `-1` is a real active-tool value depends on the topology. When an AMS
 backend owns the tool list, `build_ams_topology()`
-(`src/printer/ams_state_tool_mapping.cpp#"build_ams_topology(AmsBackend* backend, int backend_index,"`) fills
+(`src/printer/ams_state_tool_mapping.cpp#"build_ams_topology(AmsBackend* backend,"`) fills
 `ToolTopology::allows_empty_carriage` from `AmsBackend::carriage_can_be_empty()`
 (`include/ams_backend.h#AmsBackend/carriage_can_be_empty`). It defaults to false; a
 backend whose heads dock answers true, so the carriage can also hold nothing, as on a tool
@@ -221,7 +225,16 @@ changer like the FlashForge Creator 5.
 `ToolState::set_ams_topology()` (`src/printer/tool_state.cpp#set_ams_topology`) then
 publishes `active_tool` = -1 and the UI shows no head as active. Lane-based systems
 (AFC, AMS) leave the flag false and keep the fallback: an out-of-range report maps to
-T0, because a lane feeder always has a tool behind it.
+T0, because a lane feeder always has a tool behind it. An AFC install on a toolchanger
+is the exception: `AmsBackendAfc` answers true once it has an `AFC_Toolchanger` unit or
+a carriage has reported its mount state (`toolchanger.tool_number`, or `on_shuttle` on a
+multi-extruder machine), and an empty carriage clears its current tool, so every head
+parked reads -1 (`src/printer/ams_backend_afc.cpp#apply_mount_state`).
+The tool switcher and the target-tool rows mark the unmounted heads faulted only when
+the backend says the current ERROR is the changer's
+(`src/ui/filament/tool_heads_model.cpp#changer_fault`): `carriage_can_be_empty()`, unless
+it implements `ILaneFaults::fault_concerns_carriage()` (`include/ams_lane_faults.h`). AFC answers true only while `toolchanger.status` reads
+`error`, so a lane fault on an AFC toolchanger leaves the heads alone.
 
 The Snapmaker U1 docks every head too: `AmsBackendSnapmaker` answers
 `carriage_can_be_empty()` true, because `PARK_EXTRUDER` leaves the carriage empty. The U1's backend owns no tool table, so no
@@ -241,7 +254,8 @@ maps a held -1 to T0.
 
 ### Parking the Active Tool
 
-`AmsBackend::park_active_tool()` goes through the same gated path as a tool change
+`IToolPark::park_active_tool()` (`include/ams_tool_park.h`; callers reach it through
+`helix::usable_tool_park()`) goes through `AmsSubscriptionBackend::run_park_active_tool()`, the same gated path as a tool change
 (`FilamentOp::ParkTool` in `AmsSubscriptionBackend::run_filament_op`), with a stricter
 gate: a paused job refuses it too, on every backend, because a print resumed with its
 tool docked prints nothing. The refusal lives in the shared gate so any caller meets it,
@@ -288,6 +302,19 @@ Each tool's status is keyed as `"tool <name>"`:
 
 Any change bumps `tools_version` subject to trigger UI rebuilds.
 
+klipper-toolchanger reports `fan` as its config value: an object name, or a bare
+`fan_generic` name it looks up as `fan_generic <name>`. `ToolState::own_part_fan_for_extruder()`
+hands the active tool's part fan to `PrinterFanState::set_active_tool_fans()` once per status
+frame (`src/printer/status_dispatch.cpp#dispatch_status_frame`), with the active extruder the
+nozzle reading follows. The primary part fan, the main fan speed and the primary hotend fan
+(the one `[heater_fan]` whose `heater` is that extruder, `include/fan_heaters.h`) then follow the
+tool that is printing. A printer whose tools name no part fans of their own keeps the role-based
+pick.
+The same frame hands over every tool's own part fan and, with more than one extruder, every
+tool's extruder (`PrinterFanState::set_tool_fans()`), so the aux slot never shows a parked tool's
+part fan or a `[heater_fan]` on a tool's extruder. `include/tool_fan_names.h` is the one name
+lookup for a tool's `fan`, shared with the MPC `cooling_fan` the PID calibration writes.
+
 The three offsets are **not** parsed in the generic per-tool loop. Which store is
 authoritative for a tool's offset is a per-firmware question (`include/tool_offsets.h`):
 klipper-toolchanger keeps all three on the `tool T{n}` object and edits them with
@@ -320,6 +347,8 @@ This allows a tool changer where T0 feeds from an AFC (backend 0) and T1 feeds f
 `ToolState::has_multiple_toolheads()` is true for a tool changer or more than one hotend and false for AMS slots feeding one hotend (`physical_heads().size() > 1`). Ask it instead of combining `is_multi_tool()` with `has_multiple_extruders()` and `ams_topology_active()`. Callers include the Controls nozzle row and the Filament panel's target tool (`src/ui/controls/ui_panel_controls.cpp`, `src/ui/filament/ui_panel_filament.cpp`), print start and the belt settling laps' central-half inset (`src/ui/calibration/ui_panel_belt_tension.cpp`, `BeltSettleInputs::tool_count`).
 
 `ToolInfo.lane_seated` comes from `ToolTopology::tool_seated`, which `build_ams_topology()` fills from each lane's `slot_is_actively_loaded()` on every push. Where a hub feeds several lanes into one head, it names the lane the head holds, mounted or parked, and `PhysicalHead::representative_tool()` sends that lane when the head is selected rather than the head's lowest (prestonbrown/helixscreen#1811).
+
+**What a head is called.** Every surface that labels a head (the home tool switcher, the tool picker, the Filament and temperature graph target rows, the calibration head pickers, the preheat target and the print status chip for the other heads) asks `helix::head_identity()` (`include/tool_state.h`) and spells the answer with the `head_*_label()` family in `include/display_numbering.h`. Where every tool is a head (a tool changer, a U1, MedusaHC, INDX), the head is labeled as its representative tool. Where the backend's tool numbers name lanes (`AmsBackend::tool_numbers_name_lanes()`, carried as `ToolTopology::tools_are_lanes`), `T<n>` loads the lane mapped `T<n>` wherever it feeds, even with one lane per head, so no head is called by a T number, not even one a klipper-toolchanger `tool T<n>` sits on. Those heads are ordered by extruder, as they stand on the machine, and each goes by its extruder: `E<n>` in the G-code style ("E0", or "E1" counting from one), its number in the Physical style ("1", "Tool 1", "Tool 1 (E1)"). The lane it holds is `HeadIdentity::lane_code`, which the switcher shows on a head's second line and detail row. A head label too wide for its cell (a switcher segment or face, a head chip, a tool offset row) takes `ToolLabelForm::Short`: the head's number in the printer's style ("1" on a Creator 5, "T0" on a T<n>-labeled klipper-toolchanger, "E1" on a lane rig in G-code style), never a G-code name on a machine counted from 1. The toolhead badges on the AMS tray and the overview (`head_toolhead_badge_label()`) take that form too, except a lane rig's head, which stays `E<n>` in either style: the same tray numbers its lanes from 1, so a bare number under a toolhead would read as a lane. A surface that knows a head by its G-code tool (the AMS sidebar's mounted line, the Z offset and toolhead tiles, tool offset progress) names it with `active_head_name_label_for_tool()` or `active_head_label_for_tool()`, which ask `ToolState::head_identity_for_tool()`. A surface that knows it by a backend's head or slot index (the head pickers, the runout-onto-another-head dialog, the tool changer's slot header) uses `active_backend_head_name_label()` or `active_slot_head_name_label()`, which find the head by its extruder, since an `ASSIGN_TOOL` remap gives a backend's head N another tool's number. The stepper resonance tool list has one row per physical head and sends the tool that head holds. The mounted-nozzle badge, `nozzle_label()`, the per-extruder labels (`display_label_for_extruder()`, `tool_name_for_extruder()`), the target tool and the tool-change confirmation name the head the same way (`ToolState::head_identity_for_tool()` / `head_identity_for_extruder()`).
 
 ---
 
@@ -396,27 +425,49 @@ filament panel's Pick up button (`src/ui/filament/ui_panel_filament.cpp#with_tar
   `settings_tool_change_confirm`). Its Settings > Printing row is hidden while
   `tool_count` is below 2.
 - **Labels.** The confirmation names the tool with `active_tool_label()`
-  (`include/display_numbering.h`), the same text the switcher and dropdown show
+  (`include/display_numbering.h`), the same text the switcher and its picker show
   ("Toolhead 2 (T1)" on a U1).
 
-### The Target Tool (Filament panel, Controls nozzle row, temperature overlay)
+### The Target Tool (Filament panel, Controls temperature card, temperature overlay)
 
 A surface that heats, loads or extrudes aims at a **target tool**, which need not be the
 mounted one: a toolchanger owner heats or loads a docked tool without picking it up.
-`TargetToolSelection` (`include/target_tool_selection.h`) is the one rule, one instance per
-surface: a tool change anywhere moves the target to the mounted tool; an empty carriage
-keeps the user's pick; reopening the surface never resets it; a pick past a shrunk tool
-list falls back to T0. The temperature overlay keeps its own `picked_extruder_` under the
-same rule (`src/ui/controls/ui_overlay_temp_graph.cpp#watch_extruder_version`).
+There is one target for every such surface: `helix::ui::TargetTool` (`include/target_tool.h`),
+a singleton the Controls temperature card, the Filament panel and the temperature graph
+all read, so a pick on any of them aims all of them. It holds one `TargetToolSelection`
+(`include/target_tool_selection.h`), the rule: until something is chosen it is the mounted
+tool; a tool change anywhere moves it to the mounted tool; an empty carriage keeps the
+user's pick; reopening a surface never resets it; a pick past a shrunk tool list falls back
+to T0. Subscribing replays the mounted tool, which is not a change, so a surface may
+`attach()` its PrinterState on every setup.
 
-- **Selecting never moves the machine.** The Filament panel's dropdown only picks. Its
-  Pick up / Park button (`decide_target_tool_action()`) does the change; Park only where
-  `supports_tool_park()`.
+`TargetTool` publishes what the surfaces bind: `target_tool`,
+`target_tool_multi_head` (`ToolState::has_multiple_toolheads()`, never `is_multi_tool()`,
+which counts lanes a hub feeds into one head), `target_tool_name` ("Tool 2" or a configured
+name), `target_tool_number` ("2", empty with one head), `target_nozzle_label` ("Nozzle 2"),
+all in the display numbering so a chip, a segment and a row never disagree, and the target
+nozzle's `target_nozzle_temp`, `target_nozzle_target`, `target_nozzle_status_state` and
+`target_nozzle_status` (`classify_heater_status()`, the classifier every heater row uses).
+
+**Choosing it.** The Filament panel's Operations card and the temperature graph's nozzle card
+show `ui_xml/components/tool_target_row.xml`: one `tool_switcher_segment` per head, the
+Home switcher's own cell, highlighting `_target_state` and calling `tool_target_segment_cb`.
+The Controls card's header chip opens the Home switcher's picker in Target mode
+(`helix::ui::open_target_tool_picker()`, `include/tool_picker.h`): the target's head is
+highlighted, Park and the feeder are hidden, no cell disables, and a pick only aims.
+The per-head data all of them draw (filament band, temperature, mounted and target looks,
+the row labels) comes from `helix::ui::ToolHeadsModel` (`include/tool_heads_model.h`),
+which exists whenever the printer has several heads, with or without a Home widget.
+
+- **Selecting never moves the machine.** Every chooser above only aims. The Filament
+  panel's Pick up / Park button in the Operations card's header (`decide_target_tool_action()`)
+  does the change; Park only where `supports_tool_park()`.
 - **Mounted means tool index**, never extruder name: after a park Klipper still names the
   last tool's extruder active. With one head the target is always mounted.
-- **Temperatures follow the target.** `TargetNozzleObservers`
-  (`include/target_nozzle_observers.h`) watches the mounted tool through the
-  active-extruder mirror and a docked one through its own extruder's subjects. Sends name a
+- **Temperatures follow the target.** `TargetTool` reads the target's nozzle through
+  `TargetNozzleObservers` (`include/target_nozzle_observers.h`), which watches the mounted
+  tool through the active-extruder mirror and a docked one through its own extruder's
+  subjects; the surfaces bind the mirrors it publishes. Sends name a
   docked tool's extruder (`set_target(name)`) and the mounted one by `HeaterType::Nozzle`;
   both reach the same nozzle guards. A preset aimed at a docked tool skips a configured
   heating macro, which heats the mounted tool. The Filament panel's mini graph charts the

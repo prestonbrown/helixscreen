@@ -139,6 +139,14 @@ constexpr std::chrono::seconds kPendingWriteTimeout{30};
 /// A lane that is not a lane is warned about and dropped.
 void ingest(LaneId lane, const Observation& obs);
 
+/// Answer a lane's Pending edit with @p reading without filing the reading as
+/// a source: every Pending field @p reading states with the same value is
+/// withdrawn, and an edit left stating nothing ends Echoed. For a reading only
+/// its producer knows is the firmware's own word but which ranks as another
+/// source, such as a firmware's meter filed as Metered. Fields compare as
+/// strip_echoed_fields() compares them.
+void echo_pending(LaneId lane, const Observation& reading);
+
 /// File an edit of ours as Pending while its write is in flight. Amends the
 /// lane's Pending record field by field, so a second edit before the first
 /// echoes keeps both, and restarts the kPendingWriteTimeout window. A field
@@ -212,6 +220,13 @@ void reset_lane_to_machine_readings(LaneId lane);
 /// Pending record that keeps a field keeps its window and its waiters.
 void retract_lane_declarations(LaneId lane, const std::function<void(Observation&)>& trim);
 
+/// Retract fields from a lane's Firmware observation in place without touching
+/// Pending or waking waiters. Used when a newly loaded Record supersedes a
+/// firmware fallback (e.g. CFS's vender-guess brand or an uncoded material) so
+/// the lane resolves to the record at once instead of waiting for the next
+/// firmware status frame.
+void retract_firmware_fields(LaneId lane, const std::function<void(Observation&)>& trim);
+
 /// A newer metered weight was written over the lane's record: the edit's
 /// pending remaining weight is superseded, not failed. The rest of the edit
 /// keeps waiting for its echo; an edit that stated only the weight ends Echoed.
@@ -256,6 +271,7 @@ class LaneSourceStore {
                                const std::vector<LaneId>& lanes);
     void trim_pending(LaneId lane, const std::function<void(Observation&)>& trim,
                       PendingOutcome emptied);
+    void trim_firmware(LaneId lane, const std::function<void(Observation&)>& trim);
     void await(LaneId lane, std::optional<std::uint64_t> since, PendingSettled settled);
     [[nodiscard]] std::uint64_t filings(LaneId lane) const;
 

@@ -95,8 +95,7 @@ inline bool plausible_neighbour_dz(float dz) {
 
 /// Does this segment take part in crease shading, as a query or a neighbour?
 inline bool is_crease_wall(const ToolpathSegment& seg) {
-    return seg.is_extrusion && (seg.feature_type == FeatureType::OuterWall ||
-                                seg.feature_type == FeatureType::OverhangWall);
+    return seg.is_extrusion && is_outer_wall(seg.feature_type);
 }
 
 /// What the profile found on one side of a segment.

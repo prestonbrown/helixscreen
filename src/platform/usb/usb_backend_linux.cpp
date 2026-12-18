@@ -50,7 +50,6 @@ UsbError UsbBackendLinux::start() {
         use_content_polling_ = false;
     }
 
-    // Get initial drive list
     cached_drives_ = parse_mounts();
     spdlog::info("[UsbBackendLinux] Initial scan found {} USB drives (content-polling={})",
                  cached_drives_.size(), use_content_polling_.load());
@@ -61,8 +60,7 @@ UsbError UsbBackendLinux::start() {
 
     // Fallback mounter, created while the thread is not yet running so only
     // this path and stop() ever touch automount_. Nullptr when disarmed.
-    // An injected instance (tests observing the wiring) wins over the factory;
-    // production always arrives here with none present.
+    // An installed automounter wins over the factory.
     if (!automount_) {
         automount_ = helix::usb::UsbAutomount::create();
     }
@@ -94,7 +92,6 @@ void UsbBackendLinux::stop() {
         stop_requested_ = true;
     }
 
-    // Wait for monitor thread
     if (monitor_thread_.joinable()) {
         monitor_thread_.join();
     }
@@ -130,6 +127,16 @@ void UsbBackendLinux::set_event_callback(EventCallback callback) {
     event_callback_ = std::move(callback);
 }
 
+void UsbBackendLinux::set_automount(std::unique_ptr<helix::usb::UsbAutomount> automount) {
+    // The monitor thread polls whatever is installed, so a swap under it would
+    // free the one it is using.
+    if (running_) {
+        spdlog::warn("[UsbBackendLinux] set_automount() after start() is ignored");
+        return;
+    }
+    automount_ = std::move(automount);
+}
+
 UsbError UsbBackendLinux::get_connected_drives(std::vector<UsbDrive>& drives) {
     std::lock_guard<std::mutex> lock(mutex_);
 
@@ -152,7 +159,6 @@ UsbError UsbBackendLinux::scan_for_gcode(const std::string& mount_path,
                             "USB monitoring not active");
         }
 
-        // Verify drive exists
         auto it =
             std::find_if(cached_drives_.begin(), cached_drives_.end(),
                          [&mount_path](const UsbDrive& d) { return d.mount_path == mount_path; });
@@ -255,7 +261,6 @@ bool UsbBackendLinux::is_usb_mount(const std::string& device, const std::string&
             dev_name.pop_back();
         }
 
-        // Check if removable
         std::string removable_path = "/sys/block/" + dev_name + "/removable";
         std::ifstream removable_file(removable_path);
         if (removable_file.is_open()) {
@@ -429,7 +434,6 @@ void UsbBackendLinux::monitor_thread_func() {
         }
 
         if (mounts_changed) {
-            // Re-parse mounts
             auto new_drives = parse_mounts();
 
             // Compare with cached drives to find additions/removals
@@ -529,7 +533,6 @@ void UsbBackendLinux::scan_directory(const std::string& path, std::vector<UsbGco
         }
 
         if (S_ISDIR(st.st_mode)) {
-            // Recurse into subdirectory
             scan_directory(full_path, files, current_depth + 1, max_depth);
         } else if (S_ISREG(st.st_mode)) {
             const std::string name = entry->d_name;

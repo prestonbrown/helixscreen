@@ -4,6 +4,7 @@
 // ff_toolchange (Klipper4FlashForge/firmware eda86c1, ff-afc.cfg).
 
 #include "ams_types.h"
+#include "mock/moonraker_client_mock_impl.h"
 #include "moonraker_client_mock.h"
 #include "printer_discovery.h"
 #include "start_macro_injection.h"
@@ -44,7 +45,7 @@ TEST_CASE("The Reforge AFC persona runs the AFC backend over the changer",
     CHECK(hw.afc_lane_names() == std::vector<std::string>{"e0", "e1", "e2", "e3"});
     CHECK(hw.afc_extruder_names() == std::vector<std::string>{"e0", "e1", "e2", "e3"});
 
-    const json status = mock.reforge_afc_status_json();
+    const json status = mock.impl().reforge_afc_status_json();
     CHECK(status["AFC"]["units"] == json::array({"Toolchanger Tools"}));
     CHECK(status["AFC_lane e2"]["extruder"] == "e2");
     CHECK(status["AFC_lane e2"]["map"] == "T2");
@@ -57,7 +58,7 @@ TEST_CASE("The Reforge AFC persona runs the AFC backend over the changer",
     CHECK(snapshot["AFC"]["units"] == json::array({"Toolchanger Tools"}));
     CHECK(snapshot["AFC_lane e2"]["material"] == "PLA");
 
-    const json sections = mock.reforge_afc_config_sections();
+    const json sections = mock.impl().reforge_afc_config_sections();
     CHECK(sections["afc_extruder e0"]["extruder_name"] == "extruder");
     CHECK(sections["afc_extruder e3"]["extruder_name"] == "extruder3");
     CHECK(helix::firmware_runs_start_macro_before_file(sections));
@@ -69,14 +70,14 @@ TEST_CASE("The Reforge AFC persona mounts heads through AFC's map", "[mock][crea
     MoonrakerClientMock mock(MoonrakerClientMock::PrinterType::FLASHFORGE_CREATOR5_AFC);
 
     REQUIRE(mock.gcode_script("AFC_SELECT_TOOL TOOL=e1") == 0);
-    CHECK(mock.reforge_afc_status_json()["AFC"]["current_load"] == "e1");
-    CHECK(mock.reforge_afc_status_json()["AFC_extruder e1"]["on_shuttle"] == true);
+    CHECK(mock.impl().reforge_afc_status_json()["AFC"]["current_load"] == "e1");
+    CHECK(mock.impl().reforge_afc_status_json()["AFC_extruder e1"]["on_shuttle"] == true);
 
     REQUIRE(mock.gcode_script("SET_MAP LANE=e2 MAP=T0") == 0);
-    CHECK(mock.reforge_afc_status_json()["AFC_lane e2"]["map"] == "T0");
+    CHECK(mock.impl().reforge_afc_status_json()["AFC_lane e2"]["map"] == "T0");
     REQUIRE(mock.gcode_script("T0") == 0);
-    CHECK(mock.reforge_afc_status_json()["AFC"]["current_load"] == "e2");
+    CHECK(mock.impl().reforge_afc_status_json()["AFC"]["current_load"] == "e2");
 
     CHECK(mock.gcode_script("AFC_SELECT_TOOL TOOL=e7") != 0);
-    CHECK(mock.reforge_afc_status_json()["AFC"]["current_load"] == "e2");
+    CHECK(mock.impl().reforge_afc_status_json()["AFC"]["current_load"] == "e2");
 }

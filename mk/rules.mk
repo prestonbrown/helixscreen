@@ -4,9 +4,7 @@
 # HelixScreen UI Prototype - Compilation Rules Module
 # Handles all compilation rules, linking, and main build targets
 
-# ============================================================================
 # UNLIMITED -j DETECTION AND AUTO-FIX
-# ============================================================================
 # Problem: 'make -j' (no number) means UNLIMITED parallelism in GNU Make.
 # This spawns hundreds of compiler processes, crushing the system (load 100+).
 #
@@ -15,11 +13,8 @@
 # The _PARALLEL_CHECKED variable prevents infinite recursion.
 #
 # MAKEFLAGS format: "j" = unlimited, " --jobserver-fds=X,Y -j" = bounded
-# ============================================================================
 
-# ============================================================================
 # TOOLCHAIN CHANGE DETECTION
-# ============================================================================
 # make compares timestamps, not toolchains, so one build dir survives both a
 # target switch and a compiler switch and ends up holding objects from each.
 #
@@ -29,7 +24,6 @@
 # write is then invisible to another and nothing reports a problem.
 #
 # .build-target records the target AND the compiler; either changing cleans.
-# ============================================================================
 TOOLCHAIN_MARKER := $(BUILD_DIR)/.build-target
 # Map pi-both → pi, pi32-both → pi32 so switching between single/dual-link
 # modes doesn't trigger an unnecessary clean (they share the same build dir)
@@ -86,9 +80,11 @@ ifneq ($(YOCTO_BUILD),yes)
 		touch "$(DEPS_CHECKED_MARKER)"; \
 	fi
 endif
-	@# Auto-parallelize: add a -j unless bounded -jN already set
+	@# Auto-parallelize: add a -j unless bounded -jN already set. Phase 2 builds
+	@# `all` alone, under the object directory's lock (mk/build-lock.mk); the
+	@# other goals (a `make all t` run's shards) run in this make once it ends.
 	@if echo "$(MAKEFLAGS)" | grep -q 'jobserver'; then \
-		exec $(MAKE) _PARALLEL_CHECKED=1 $(MAKECMDGOALS); \
+		exec $(BUILD_LOCK_EXEC) $(MAKE) _PARALLEL_CHECKED=1 $@; \
 	else \
 		j=$(JOBS_SH); \
 		if echo "$(MAKEFLAGS)" | grep -q 'j'; then \
@@ -96,7 +92,7 @@ endif
 			echo "$(YELLOW)$(BOLD)⚠️  'make -j' (unlimited) detected - auto-fixing to -j$$j$(RESET)"; \
 			echo ""; \
 		fi; \
-		exec $(MAKE) _PARALLEL_CHECKED=1 -j"$$j" $(MAKECMDGOALS); \
+		exec $(BUILD_LOCK_EXEC) $(MAKE) _PARALLEL_CHECKED=1 -j"$$j" $@; \
 	fi
 else
 # Phase 2: Actual build (only runs when _PARALLEL_CHECKED is set)
@@ -106,9 +102,9 @@ else
     EGL_RUNG_GOALS :=
 endif
 ifdef PI_DUAL_LINK
-all: apply-patches generate-fonts $(TRANS_XML) splash watchdog $(TARGET) $(FBDEV_TARGET) verify-fbdev strip-both $(EGL_RUNG_GOALS) $(IMPLIB_GOALS) bluetooth-plugin
+all: apply-patches generate-fonts $(TRANS_XML) translation-packs splash watchdog $(TARGET) $(FBDEV_TARGET) verify-fbdev strip-both $(EGL_RUNG_GOALS) $(IMPLIB_GOALS) bluetooth-plugin
 else
-all: apply-patches generate-fonts $(TRANS_XML) splash watchdog $(TARGET) strip $(EGL_RUNG_GOALS) $(IMPLIB_GOALS) bluetooth-plugin
+all: apply-patches generate-fonts $(TRANS_XML) translation-packs splash watchdog $(TARGET) strip $(EGL_RUNG_GOALS) $(IMPLIB_GOALS) bluetooth-plugin
 endif
 	$(ECHO) "$(GREEN)$(BOLD)✓ Build complete!$(RESET)"
 	$(ECHO) "$(CYAN)Run with: $(YELLOW)./$(TARGET)$(RESET)"
@@ -149,23 +145,36 @@ MERGE_COMPILE_COMMANDS = if [ -d "$(BUILD_DIR)" ] && [ -f scripts/merge_compile_
 $(LIBHV_LIB): $(PATCHES_STAMP) $(LIBHV_PATCHED_SRCS) | $(PATCH_MARKER_STAMP)
 	$(Q)$(MAKE) libhv-build
 
+# A header libhv's build generates may be missing while the archive is present (a
+# fresh checkout of lib/libhv, or a clean of its include/ dir). Rebuilding libhv
+# regenerates it; the keep-mtimes wrapper there leaves unchanged headers alone.
 ifneq ($(LIBHV_JSON_HEADER),)
-# Ensure generated libhv headers exist even if the archive is already present.
 $(LIBHV_JSON_HEADER): $(LIBHV_LIB)
 	$(Q)if [ ! -f "$@" ]; then \
-		echo "$(YELLOW)→ libhv generated headers missing; rebuilding libhv...$(RESET)"; \
+		echo "$(YELLOW)libhv generated headers missing; rebuilding libhv...$(RESET)"; \
 		$(MAKE) libhv-build; \
 	fi
 endif
 
-# Link binary (SDL2_LIB is empty if using system SDL2)
-# Keep broad filtering so non-object prerequisites can be added safely later.
-$(TARGET): $(SDL2_LIB) $(LIBHV_LIB) $(LIBHV_JSON_HEADER) $(CONTRIBUTORS_H) $(APP_C_OBJS) $(APP_OBJS) $(APP_MODULE_OBJS) $(REMOTE_LINENOISE_OBJ) $(OBJCPP_OBJS) $(LVGL_OBJS) $(HELIX_XML_OBJS) $(THORVG_OBJS) $(SPDLOG_OBJS) $(LVGL_OPENGLES_OBJS) $(LV_MARKDOWN_OBJS) $(QUIRC_OBJS) $(LUA_OBJS) $(FONT_OBJS) $(APP_DNS_RESOLV_OBJ) $(WPA_DEPS)
+# $(call atomic-link,<command up to its -o>,<arguments after the output>): link
+# to a temp name beside $@ and rename it into place only once the linker
+# succeeds. A test shard, a running app or a second make reading the binary
+# then sees the old file or the new one, never a missing or half-written one.
+# The temp name carries the recipe shell's pid, so two links of one binary
+# never write the same file, and the trap removes it when the link fails or is
+# interrupted. The expansion is one shell command list; a recipe appends its
+# own `|| { ...; exit 1; }`.
+atomic-link = $(build_lock_link) tmp='$(dir $@).$(notdir $@).link.'$$$$; \
+	trap 'rm -f "$$tmp"' EXIT; trap 'exit 1' INT TERM HUP; \
+	$(1) -o "$$tmp" $(2) && mv -f "$$tmp" '$@'
+
+# Link binary (SDL2_LIB is empty if using system SDL2). The prerequisites include
+# headers such as hv/json.hpp, which the link command filters out of $^.
+$(TARGET): $(SDL2_LIB) $(LIBHV_LIB) $(LIBHV_JSON_HEADER) $(CONTRIBUTORS_H) $(APP_C_OBJS) $(APP_OBJS) $(APP_MODULE_OBJS) $(REMOTE_LINENOISE_OBJ) $(OBJCPP_OBJS) $(LVGL_OBJS) $(HELIX_XML_OBJS) $(THORVG_OBJS) $(SPDLOG_OBJS) $(LVGL_OPENGLES_OBJS) $(LV_MARKDOWN_OBJS) $(QUIRC_OBJS) $(MONOCYPHER_OBJS) $(VTERM_OBJS) $(LUA_OBJS) $(FONT_OBJS) $(APP_DNS_RESOLV_OBJ) $(WPA_DEPS)
 	$(call check_abi_unchanged)
 	$(Q)mkdir -p $(BIN_DIR)
 	$(ECHO) "$(MAGENTA)$(BOLD)[LD]$(RESET) $@"
-	# Exclude header prerequisites (including .hpp generated deps like hv/json.hpp).
-	$(Q)$(CXX) $(CXXFLAGS) $(filter-out %.a %.h %.hh %.hpp %.hxx,$^) -o $@ $(LDFLAGS) || { \
+	$(Q)$(call atomic-link,$(CXX) $(CXXFLAGS) $(filter-out %.a %.h %.hh %.hpp %.hxx,$^),$(LDFLAGS)) || { \
 		echo "$(RED)$(BOLD)✗ Linking failed!$(RESET)"; \
 		echo "$(YELLOW)Command:$(RESET) $(CXX) $(CXXFLAGS) [objects] -o $@ $(LDFLAGS)"; \
 		exit 1; \
@@ -181,9 +190,7 @@ $(TARGET): $(SDL2_LIB) $(LIBHV_LIB) $(LIBHV_JSON_HEADER) $(CONTRIBUTORS_H) $(APP
 # These are generated during compilation with -MMD -MP flags
 DEPFILES := $(wildcard $(OBJ_DIR)/*.d $(OBJ_DIR)/**/*.d)
 
-# ============================================================================
 # COMPILE COMMANDS FRAGMENT GENERATION
-# ============================================================================
 # Each compilation emits a .ccj (compile command JSON) fragment alongside .o
 # Running 'make compile_commands' merges them instantly (no full rebuild needed)
 #
@@ -202,7 +209,6 @@ DEPFILES := $(wildcard $(OBJ_DIR)/*.d $(OBJ_DIR)/**/*.d)
 # them through; escaping alone would hand the compiler a bare token and the
 # macro would expand to something that does not parse. Then the double quotes
 # are escaped again for JSON.
-# ============================================================================
 define emit-compile-command
 	@CMD="$(1) -c $(2) -o $(3)"; \
 	CMD_SH=$$(echo "$$CMD" | sed "s/\(-D[A-Za-z_][A-Za-z0-9_]*=\)\(\"[^\" ]*\"\)/\1'\2'/g"); \
@@ -223,18 +229,23 @@ APP_CXX_COMPILE = $(CXX) $(CXXFLAGS) $(1) $(FORCED_INCLUDE) $(INCLUDES) $(LV_CON
 LVGL_C_COMPILE = $(CC) $(LVGL_C_CFLAGS) $(1) $(INCLUDES) $(LV_CONF)
 LVGL_CXX_COMPILE = $(CXX) $(SUBMODULE_CXXFLAGS) $(1) $(INCLUDES) $(LV_CONF)
 LVGL_GLES_COMPILE = $(CXX) $(SUBMODULE_CXXFLAGS) -fpermissive $(1) $(INCLUDES) $(LV_CONF)
-LVGL_DEMO_COMPILE = $(CC) $(1) $(LVGL_INC) $(SUBMODULE_CFLAGS)
 HELIX_XML_COMPILE = $(CC) $(SUBMODULE_CFLAGS) $(1) $(INCLUDES) $(LV_CONF)
 SPDLOG_COMPILE = $(CXX) $(SUBMODULE_CXXFLAGS) $(1) $(SPDLOG_DEFINES) $(SPDLOG_INC)
 LV_MARKDOWN_COMPILE = $(CC) $(SUBMODULE_CFLAGS) $(1) $(INCLUDES) $(LV_CONF)
 QUIRC_COMPILE = $(CC) $(SUBMODULE_CFLAGS) $(1) $(INCLUDES)
+MONOCYPHER_COMPILE = $(CC) $(SUBMODULE_CFLAGS) $(1) $(INCLUDES)
+VTERM_COMPILE = $(CC) $(SUBMODULE_CFLAGS) $(1) -I$(VTERM_DIR)/include
 LUA_COMPILE = $(CXX) -x c++ $(SUBMODULE_CXXFLAGS) $(1) $(INCLUDES)
 FONT_COMPILE = $(CC) $(SUBMODULE_CFLAGS) $(1) $(INCLUDES) $(LV_CONF)
 
 # Compile app C sources
-# Uses DEPFLAGS to generate .d files for header dependency tracking
+# Uses DEPFLAGS to generate .d files for header dependency tracking.
+# lv_conf.h is a prerequisite of every object that includes LVGL: GCC's -MMD leaves it out
+# of the .d file (it is reached through LVGL's -isystem headers), and its options change
+# the layout of LVGL structs the app reads (LV_OBJ_STYLE_CACHE adds fields to lv_obj_t),
+# so an app object built against a stale lv_conf.h crashes at run time.
 # Emits .ccj fragment for incremental compile_commands.json generation
-$(OBJ_DIR)/%.o: $(SRC_DIR)/%.c $(LIBHV_LIB) $(LIBHV_JSON_HEADER) $(PATCHES_STAMP) $(ABI_STAMP) $(FLAGS_STAMP) | $(PATCH_MARKER_STAMP)
+$(OBJ_DIR)/%.o: $(SRC_DIR)/%.c lv_conf.h $(LIBHV_LIB) $(LIBHV_JSON_HEADER) $(PATCHES_STAMP) $(ABI_STAMP) $(FLAGS_STAMP) | $(PATCH_MARKER_STAMP)
 	$(Q)mkdir -p $(dir $@)
 	$(ECHO) "$(BLUE)[CC]$(RESET) $<"
 ifeq ($(V),1)
@@ -261,9 +272,7 @@ $(APP_DNS_RESOLV_OBJ): $(LIBHV_DIR)/base/dns_resolv.c $(LIBHV_LIB)
 	$(Q)$(CC) $(CFLAGS) -I$(LIBHV_DIR)/base $(LIBHV_INC) -c $< -o $@
 endif
 
-# ----------------------------------------------------------------------------
 # Feature-flag stamp
-# ----------------------------------------------------------------------------
 # Toggling ENABLE_SCREENSAVER over an existing tree leaves every object compiled
 # under the previous flags: no source changed, so make rebuilds nothing, the
 # callers stay #ifdef'd out, and LTO drops the feature the new sources added.
@@ -292,19 +301,13 @@ endif
 # its own temp file, suffixed with make's pid (the $(shell)'s parent), and
 # renames it over the stamp only when the text differs: a shared temp file
 # would let one parse truncate it while another compares it.
-FLAGS_STAMP_TEXT := $(CC) $(CFLAGS) $(CXX) $(CXXFLAGS) $(SUBMODULE_CXXFLAGS) $(SUBMODULE_CFLAGS) $(LVGL_C_CFLAGS)
-ifeq ($(findstring n,$(firstword -$(MAKEFLAGS)))$(findstring q,$(firstword -$(MAKEFLAGS))),)
-FLAGS_STAMP_TMP := $(FLAGS_STAMP).new.$(shell mkdir -p $(OBJ_DIR) && echo $$PPID)
-$(file >$(FLAGS_STAMP_TMP),$(FLAGS_STAMP_TEXT))
-$(shell cmp -s $(FLAGS_STAMP_TMP) $(FLAGS_STAMP) || mv -f $(FLAGS_STAMP_TMP) $(FLAGS_STAMP); rm -f $(FLAGS_STAMP_TMP))
-else ifneq ($(file <$(FLAGS_STAMP)),$(FLAGS_STAMP_TEXT))
-.PHONY: $(FLAGS_STAMP)
-endif
+FLAGS_STAMP_TEXT := $(CC) $(CFLAGS) $(CXX) $(CXXFLAGS) $(SUBMODULE_CXXFLAGS) $(SUBMODULE_CFLAGS) $(LVGL_C_CFLAGS) $(TEST_DBG_FLAGS)
+$(eval $(call write_flags_stamp,$(FLAGS_STAMP),FLAGS_STAMP_TEXT))
 
 # Compile app C++ sources (depend on libhv and the LVGL patch stamp)
 # Uses DEPFLAGS to generate .d files for header dependency tracking
 # Emits .ccj fragment for incremental compile_commands.json generation
-$(OBJ_DIR)/%.o: $(SRC_DIR)/%.cpp $(LIBHV_LIB) $(LIBHV_JSON_HEADER) $(PATCHES_STAMP) $(ABI_STAMP) $(FLAGS_STAMP) | $(PATCH_MARKER_STAMP)
+$(OBJ_DIR)/%.o: $(SRC_DIR)/%.cpp lv_conf.h $(LIBHV_LIB) $(LIBHV_JSON_HEADER) $(PATCHES_STAMP) $(ABI_STAMP) $(FLAGS_STAMP) | $(PATCH_MARKER_STAMP)
 	$(Q)mkdir -p $(dir $@)
 	$(ECHO) "$(BLUE)[CXX]$(RESET) $<"
 ifeq ($(V),1)
@@ -335,19 +338,29 @@ $(OBJ_DIR)/rendering/gcode_data_source.o: override CXXFLAGS += -D_FILE_OFFSET_BI
 # included; its API carries int64_t offsets, never off_t.
 $(OBJ_DIR)/core/text_io.o: override CXXFLAGS += -D_FILE_OFFSET_BITS=64
 # helix_fs stats and lists the same files; a 32-bit stat fails a >2GB file with EOVERFLOW.
-$(OBJ_DIR)/system/helix_fs.o: override CXXFLAGS += -D_FILE_OFFSET_BITS=64
+$(OBJ_DIR)/core/helix_fs.o: override CXXFLAGS += -D_FILE_OFFSET_BITS=64
+
+# A size-tuned build still compiles the screensavers for speed: on the AD5M their per-pixel
+# loops take a quarter less CPU at -O2 for about 100 KB of binary and no resident memory,
+# where -O2 on the whole build costs 4.4 MB resident (docs/devel/PERFORMANCE.md). The -O2
+# follows -Os on the command line, so it is the one GCC uses.
+SCREENSAVER_OBJS := $(patsubst $(SRC_DIR)/%.cpp,$(OBJ_DIR)/%.o,$(SCREENSAVER_SRCS))
+SCREENSAVER_CXXFLAGS := $(if $(filter -Os,$(CXXFLAGS)),-O2)
+ifneq ($(SCREENSAVER_CXXFLAGS),)
+$(SCREENSAVER_OBJS): override CXXFLAGS += $(SCREENSAVER_CXXFLAGS)
+endif
 
 # print-compile-command (Makefile) prints a source's command from outside its
 # object's context, where no target-specific variable reaches, so it adds these
-# from here. tests/shell/test_print_compile_command.bats fails when an object
+# and the screensaver pair above from here. tests/shell/test_print_compile_command.bats fails when an object
 # carries a target-specific CXXFLAGS this list does not repeat.
-LFS_OBJS := $(OBJ_DIR)/rendering/gcode_data_source.o $(OBJ_DIR)/core/text_io.o $(OBJ_DIR)/system/helix_fs.o
+LFS_OBJS := $(OBJ_DIR)/rendering/gcode_data_source.o $(OBJ_DIR)/core/text_io.o $(OBJ_DIR)/core/helix_fs.o
 LFS_CXXFLAGS := -D_FILE_OFFSET_BITS=64
 
 # Compile app Objective-C++ sources (macOS .mm files)
 # Uses DEPFLAGS to generate .d files for header dependency tracking
 # Emits .ccj fragment for incremental compile_commands.json generation
-$(OBJ_DIR)/%.o: $(SRC_DIR)/%.mm $(LIBHV_LIB) $(LIBHV_JSON_HEADER) $(PATCHES_STAMP) $(ABI_STAMP) $(FLAGS_STAMP) | $(PATCH_MARKER_STAMP)
+$(OBJ_DIR)/%.o: $(SRC_DIR)/%.mm lv_conf.h $(LIBHV_LIB) $(LIBHV_JSON_HEADER) $(PATCHES_STAMP) $(ABI_STAMP) $(FLAGS_STAMP) | $(PATCH_MARKER_STAMP)
 	$(Q)mkdir -p $(dir $@)
 	$(ECHO) "$(BLUE)[OBJCXX]$(RESET) $<"
 ifeq ($(V),1)
@@ -441,7 +454,7 @@ $(LVGL_OPENGLES_OBJS): $(OBJ_DIR)/lvgl/%.o: $(LVGL_DIR)/%.c lv_conf.h $(PATCHES_
 
 # Compile lv_markdown sources (vendored C library - use SUBMODULE_CFLAGS)
 # Includes both src/*.c and deps/md4c/md4c.c
-$(OBJ_DIR)/lv_markdown/%.o: $(LV_MARKDOWN_DIR)/%.c $(PATCHES_STAMP) $(ABI_STAMP) $(FLAGS_STAMP) | $(PATCH_MARKER_STAMP)
+$(OBJ_DIR)/lv_markdown/%.o: $(LV_MARKDOWN_DIR)/%.c lv_conf.h $(PATCHES_STAMP) $(ABI_STAMP) $(FLAGS_STAMP) | $(PATCH_MARKER_STAMP)
 	$(Q)mkdir -p $(dir $@)
 	$(ECHO) "$(CYAN)[CC]$(RESET) $<"
 ifeq ($(V),1)
@@ -463,6 +476,36 @@ $(OBJ_DIR)/quirc/%.o: $(QUIRC_DIR)/%.c
 	}
 	$(call emit-compile-command,$(call QUIRC_COMPILE),$<,$@)
 
+# Compile Monocypher sources (vendored C library - use SUBMODULE_CFLAGS)
+$(OBJ_DIR)/monocypher/%.o: $(MONOCYPHER_DIR)/%.c $(ABI_STAMP) $(FLAGS_STAMP)
+	$(Q)mkdir -p $(dir $@)
+	$(ECHO) "$(CYAN)[CC]$(RESET) $<"
+	$(Q)$(call MONOCYPHER_COMPILE) -c $< -o $@ || { \
+		echo "$(RED)$(BOLD)✗ Compilation failed:$(RESET) $<"; \
+		exit 1; \
+	}
+	$(call emit-compile-command,$(call MONOCYPHER_COMPILE),$<,$@)
+
+# Compile libyuv sources (vendored C++ library; tests only, see Makefile)
+$(OBJ_DIR)/libyuv/%.o: $(LIBYUV_DIR)/%.cc $(ABI_STAMP) $(FLAGS_STAMP)
+	$(Q)mkdir -p $(dir $@)
+	$(ECHO) "$(CYAN)[CXX]$(RESET) $<"
+	$(Q)$(call LIBYUV_COMPILE) -c $< -o $@ || { \
+		echo "$(RED)$(BOLD)✗ Compilation failed:$(RESET) $<"; \
+		exit 1; \
+	}
+	$(call emit-compile-command,$(call LIBYUV_COMPILE),$<,$@)
+
+# Compile libvterm sources (vendored C library - use SUBMODULE_CFLAGS)
+$(OBJ_DIR)/libvterm/%.o: $(VTERM_DIR)/%.c $(ABI_STAMP) $(FLAGS_STAMP)
+	$(Q)mkdir -p $(dir $@)
+	$(ECHO) "$(CYAN)[CC]$(RESET) $<"
+	$(Q)$(call VTERM_COMPILE) -c $< -o $@ || { \
+		echo "$(RED)$(BOLD)✗ Compilation failed:$(RESET) $<"; \
+		exit 1; \
+	}
+	$(call emit-compile-command,$(call VTERM_COMPILE),$<,$@)
+
 # Compile Lua sources (vendored C compiled as C++ so a Lua error unwinds as an exception)
 $(OBJ_DIR)/lua/%.o: $(LUA_DIR)/%.c $(PATCHES_STAMP) $(ABI_STAMP) $(FLAGS_STAMP) | $(PATCH_MARKER_STAMP)
 	$(Q)mkdir -p $(dir $@)
@@ -475,7 +518,7 @@ $(OBJ_DIR)/lua/%.o: $(LUA_DIR)/%.c $(PATCHES_STAMP) $(ABI_STAMP) $(FLAGS_STAMP) 
 
 # Compile font sources (generated by lv_font_conv - use SUBMODULE flags)
 # Emits .ccj fragment for incremental compile_commands.json generation
-$(OBJ_DIR)/assets/fonts/%.o: assets/fonts/%.c $(PATCHES_STAMP) $(ABI_STAMP) $(FLAGS_STAMP) | $(PATCH_MARKER_STAMP)
+$(OBJ_DIR)/assets/fonts/%.o: assets/fonts/%.c lv_conf.h $(PATCHES_STAMP) $(ABI_STAMP) $(FLAGS_STAMP) | $(PATCH_MARKER_STAMP)
 	$(Q)mkdir -p $(dir $@)
 	$(ECHO) "$(GREEN)[FONT]$(RESET) $<"
 	$(Q)$(call FONT_COMPILE) -c $< -o $@ || { \
@@ -484,14 +527,24 @@ $(OBJ_DIR)/assets/fonts/%.o: assets/fonts/%.c $(PATCHES_STAMP) $(ABI_STAMP) $(FL
 	}
 	$(call emit-compile-command,$(call FONT_COMPILE),$<,$@)
 
-# Run the prototype
-run: $(TARGET)
+# Run the prototype. A sub-make builds it, under the build lock (mk/build-lock.mk)
+# for the build alone, and the app runs with the lock's descriptors (5-8,
+# scripts/build-lock.sh) closed, so an app left open never holds up the next
+# make in this tree, even when `make run` starts under a build that holds it.
+run:
+	$(Q)$(MAKE) --no-print-directory all
 	$(ECHO) "$(CYAN)Running UI prototype...$(RESET)"
-	$(Q)$(TARGET)
+	$(Q)$(TARGET) 5>&- 6>&- 7>&- 8>&-
 
 # Clean build artifacts
 # Note: Libraries are built in-tree (lib/*/), then copied to $(BUILD_DIR)/lib/
 # Clean removes both the output directory AND the in-tree build artifacts
+# It runs under the object directory's build lock (mk/build-lock.mk), so it
+# waits for a build there and a build waits for it.
+ifndef _OBJ_LOCKED
+clean:
+	@$(call build_lock_exec,$(OBJ_DIR),make clean) $(MAKE) --no-print-directory _OBJ_LOCKED=1 $@
+else
 clean:
 	$(ECHO) "$(YELLOW)Cleaning build artifacts...$(RESET)"
 	$(Q)if [ -d "$(BUILD_DIR)" ]; then \
@@ -516,6 +569,7 @@ ifneq ($(UNAME_S),Darwin)
 		echo "$(YELLOW)→ Cleaning wpa_supplicant...$(RESET)"; \
 		$(MAKE) -C $(WPA_DIR)/wpa_supplicant clean; \
 	fi
+endif
 endif
 
 # Deep clean - reset to fresh checkout state
@@ -569,20 +623,6 @@ build:
 	echo ""; \
 	echo "$(GREEN)$(BOLD)✓ Build completed in $${DURATION}s$(RESET)"
 
-# Demo widgets target
-demo: $(LVGL_OBJS) $(THORVG_OBJS) $(LVGL_DEMO_OBJS)
-	$(ECHO) "$(MAGENTA)[LD]$(RESET) lvgl-demo"
-	$(Q)$(CXX) -o $(BIN_DIR)/lvgl-demo $(SRC_DIR)/lvgl-demo/main.cpp $(LVGL_OBJS) $(THORVG_OBJS) $(LVGL_DEMO_OBJS) \
-	  $(INCLUDES) $(CXXFLAGS) $(SDL2_LIBS)
-	$(ECHO) "$(GREEN)✓ Demo ready:$(RESET) ./build/bin/lvgl-demo"
-	$(ECHO) ""
-	$(ECHO) "$(CYAN)Run with:$(RESET) $(YELLOW)./build/bin/lvgl-demo$(RESET)"
-
-$(OBJ_DIR)/lvgl/demos/%.o: $(LVGL_DIR)/demos/%.c
-	$(Q)mkdir -p $(dir $@)
-	$(ECHO) "$(CYAN)[DEMO]$(RESET) $<"
-	$(Q)$(call LVGL_DEMO_COMPILE) -c $< -o $@
-
 # Generate compile_commands.json for IDE/LSP support
 # Fast incremental approach: merges .ccj fragments generated during compilation
 # First build creates fragments, subsequent 'make compile_commands' is instant
@@ -622,9 +662,7 @@ compile_commands_full:
 	fi
 	$(ECHO) "$(GREEN)✓ compile_commands.json generated$(RESET)"
 
-# ============================================================================
 # Automatic Header Dependency Tracking
-# ============================================================================
 # Include generated .d files for proper header dependency tracking.
 # The - prefix means don't error if files don't exist (first build).
 # Files are generated during compilation with -MMD -MP flags.

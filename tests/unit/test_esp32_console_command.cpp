@@ -8,7 +8,7 @@
 
 /**
  * @file test_esp32_console_command.cpp
- * @brief The K-Touch serial console's command grammar (snap, notes, stack, snapline, tap).
+ * @brief The K-Touch serial console's command grammar (snap, notes, stack, snapline, tap, ota).
  */
 
 #include "firmware/helixscreen-esp32/main/console_command.h"
@@ -54,6 +54,17 @@ TEST_CASE("Console command: snapline N", "[esp32][console]") {
     CHECK(cmd.a == 1234);
     CHECK(console_parse_line("snapline 0").a == 0);
     CHECK(console_parse_line("snapline 2147483647").kind == CONSOLE_CMD_SNAPLINE);
+}
+
+TEST_CASE("Console command: ota CHANNEL", "[esp32][console]") {
+    CHECK(console_parse_line("ota stable").kind == CONSOLE_CMD_OTA);
+    CHECK(console_parse_line("ota stable").a == 0);
+    CHECK(console_parse_line("ota beta").a == 1);
+    CHECK(console_parse_line("ota dev").a == 2);
+    for (const char* line : {"ota", "ota ", "ota alpha", "ota dev ", "ota  dev", "otadev"}) {
+        INFO(line);
+        CHECK(console_parse_line(line).kind == CONSOLE_CMD_NONE);
+    }
 }
 
 TEST_CASE("Console command: garbage is no command", "[esp32][console]") {

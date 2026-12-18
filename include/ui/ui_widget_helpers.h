@@ -34,6 +34,17 @@ inline lv_obj_t* find_optional(lv_obj_t* root, const char* name) {
     return root ? lv_obj_find_by_name(root, name) : nullptr;
 }
 
+/// Set @p obj's local text color unless it already holds that exact color. LVGL
+/// repaints the widget on every style set, equal value or not, so a caller that
+/// re-applies its color on each data update would otherwise repaint for nothing.
+inline void set_local_text_color(lv_obj_t* obj, lv_color_t color) {
+    lv_style_value_t cur;
+    if (lv_obj_get_local_style_prop(obj, LV_STYLE_TEXT_COLOR, &cur, LV_PART_MAIN) == LV_RESULT_OK &&
+        lv_color_eq(cur.color, color))
+        return;
+    lv_obj_set_style_text_color(obj, color, LV_PART_MAIN);
+}
+
 } // namespace helix::ui
 
 /**

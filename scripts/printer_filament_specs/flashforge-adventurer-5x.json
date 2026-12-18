@@ -1,0 +1,65 @@
+{
+  "source": "flashforge-adventurer-5x.png",
+  "tier_height": 300,
+  "provenance": {
+    "status": "confirmed",
+    "evidence": [
+      "https://github.com/prestonbrown/helixscreen/pull/2309",
+      "Owner photo of a real AD5X with four ports loaded, PR #2309 comment, 2026-12-11"
+    ],
+    "note": "The photo confirms slot 2 bottom front and slot 3 bottom rear. Slots 1 and 4 were both green, so their top front / top rear order is owner-reported."
+  },
+  "hardware_points": [[300, 400]],
+  "lanes": [
+    {
+      "label": 1,
+      "position": "top front",
+      "point": [480, 260],
+      "evidence": "owner-reported",
+      "winding": {
+        "include": [{"rect": [440, 100, 630, 420]}],
+        "select": {"hue": [185, 225], "min_saturation": 0.35}
+      }
+    },
+    {
+      "label": 2,
+      "position": "bottom front",
+      "point": [480, 600],
+      "evidence": "photo",
+      "winding": {
+        "include": [{"rect": [448, 440, 630, 745]}],
+        "exclude": [{"rect": [585, 400, 605, 455]}],
+        "select": {"hue": [8, 40], "min_saturation": 0.4}
+      }
+    },
+    {
+      "label": 3,
+      "position": "bottom rear",
+      "point": [655, 585],
+      "evidence": "photo",
+      "silhouette_point": [700, 600],
+      "winding": {
+        "include": [{"polygon": [[605, 455], [680, 448], [685, 705], [605, 705]]}],
+        "exclude": [{"ellipse": [576, 593, 47, 152]}, {"ellipse": [703, 575, 33, 128]}]
+      },
+      "silhouette": {
+        "include": [
+          {"polygon": [[605, 452], [700, 444], [700, 708], [605, 708]]},
+          {"ellipse": [703, 575, 37, 133]}
+        ],
+        "exclude": [{"ellipse": [576, 593, 49, 154]}]
+      }
+    },
+    {
+      "label": 4,
+      "position": "top rear",
+      "point": [660, 280],
+      "evidence": "owner-reported",
+      "winding": {
+        "include": [{"polygon": [[600, 225], [665, 222], [690, 195], [740, 198], [740, 420], [600, 420]]}],
+        "exclude": [{"ellipse": [576, 262, 47, 152]}, {"ellipse": [705, 290, 22, 38]}],
+        "select": {"max_saturation": 0.15, "luminance": [38, 245]}
+      }
+    }
+  ]
+}

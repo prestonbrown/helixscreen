@@ -31,7 +31,11 @@
 #include "moonraker_client_mock.h"
 #include "moonraker_timelapse_api.h"
 #include "pre_print_option.h"
+#include "printer_capabilities_state.h"
+#include "printer_composite_visibility_state.h"
 #include "printer_discovery.h"
+#include "printer_plugin_status_state.h"
+#include "printer_profile_state.h"
 #include "printer_state.h"
 
 #include <algorithm>
@@ -165,12 +169,10 @@ TEST_CASE("has_any_preprint_options: framework option count drives card alone",
     REQUIRE(read_aggregate(state) == 1);
 }
 
-// ---------------------------------------------------------------------------
 // #1094: the synthesized timelapse pre-print option must seed its default from
 // the global moonraker-timelapse `enabled` setting, not a hardcoded false.
 // Otherwise starting a print with the toggle untouched (default OFF) silently
 // writes enabled=False globally — turning off a user's global timelapse config.
-// ---------------------------------------------------------------------------
 
 const PrePrintOption* find_timelapse_option(PrinterState& state) {
     UpdateQueue::instance().drain();
@@ -220,12 +222,10 @@ TEST_CASE("timelapse pre-print label is English text, not a semantic i18n key",
     REQUIRE(tl->label_key == "Timelapse");
 }
 
-// ---------------------------------------------------------------------------
 // A firmware that owns timelapse declares an option for that capability in the
 // database. Synthesising the plugin row on top of it gives the user two
 // timelapse toggles, and where the plugin API is served by a compatibility stub
 // the synthesised one silently does nothing.
-// ---------------------------------------------------------------------------
 
 TEST_CASE("a database option owning the timelapse capability suppresses the synthesized row",
           "[printer_state][preprint][timelapse][capability]") {
@@ -285,6 +285,30 @@ TEST_CASE("a printer with no database timelapse option still gets the synthesize
     CHECK(lv_subject_get_int(enabled) == 0);
 }
 
+// A printer switch deinits PrinterState and rebuilds the UI on the same
+// object, which reads the printer type before the next printer's is set.
+TEST_CASE("after a printer switch the type and pre-print options are the next printer's",
+          "[printer_state][preprint][printer_switch]") {
+    lv_init_safe();
+    PrinterState& state = fresh_state();
+
+    state.set_printer_type_sync("Snapmaker U1");
+    UpdateQueue::instance().drain();
+    REQUIRE(state.profile_state().printer_type() == "Snapmaker U1");
+    REQUIRE(state.profile_state().pre_print_option_set().find("u1_timelapse") != nullptr);
+
+    state.deinit_subjects();
+    state.init_subjects(false);
+
+    CHECK(state.profile_state().printer_type().empty());
+    CHECK(state.profile_state().pre_print_option_set().options.empty());
+
+    state.set_printer_type_sync("Voron 2.4");
+    UpdateQueue::instance().drain();
+    CHECK(state.profile_state().printer_type() == "Voron 2.4");
+    CHECK(state.profile_state().pre_print_option_set().find("u1_timelapse") == nullptr);
+}
+
 TEST_CASE("firmware-owned timelapse needs no plugin component",
           "[printer_state][preprint][timelapse][capability]") {
     // The install row reads the same owner, so it must not offer the plugin here.
@@ -298,11 +322,9 @@ TEST_CASE("firmware-owned timelapse needs no plugin component",
           static_cast<int>(TimelapseOwner::Firmware));
 }
 
-// ---------------------------------------------------------------------------
 // The plugin's global setting has one home: discovery seeds it and every
 // successful write refreshes it, so the Print Status button and the pre-print
 // default read the same value.
-// ---------------------------------------------------------------------------
 
 namespace {
 

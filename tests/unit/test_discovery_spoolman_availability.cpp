@@ -29,7 +29,9 @@
 #include "app_globals.h"
 #include "core/update_queue.h"
 #include "moonraker_client_mock.h"
+#include "printer_capabilities_state.h"
 #include "printer_state.h"
+#include "test_helpers/mock_client_subclass.h"
 
 #include "../catch_amalgamated.hpp"
 
@@ -37,9 +39,9 @@ namespace {
 
 /// Runs the REAL discovery sequence while routing RPCs through the mock
 /// registry (same seam as test_discovery_klippy_gate.cpp).
-class TestDiscoveryClient : public MoonrakerClientMock {
+class TestDiscoveryClient : public helix::testing::MockClientSubclass {
   public:
-    using MoonrakerClientMock::MoonrakerClientMock;
+    using MockClientSubclass::MockClientSubclass;
 
     void discover_printer_real() {
         MoonrakerClient::discover_printer([]() {}, [](const std::string&) {});
@@ -77,7 +79,7 @@ TEST_CASE("Discovery does not flap Spoolman availability when the component is p
           "[discovery][spoolman]") {
     LVGLTestFixture fixture;
 
-    TestDiscoveryClient client;
+    helix::testing::ShutdownFirst<TestDiscoveryClient> client;
     client.set_klippy_state(MoonrakerClientMock::KlippyState::READY);
     client.set_mock_spoolman_enabled(true);
 
@@ -124,7 +126,7 @@ TEST_CASE("Discovery still clears Spoolman availability when the component is go
     // Narrowing it to the absent-component case must not lose that.
     LVGLTestFixture fixture;
 
-    TestDiscoveryClient client;
+    helix::testing::ShutdownFirst<TestDiscoveryClient> client;
     client.set_klippy_state(MoonrakerClientMock::KlippyState::READY);
     client.set_mock_spoolman_enabled(false);
 

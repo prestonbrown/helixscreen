@@ -42,6 +42,9 @@ class PluginDialog : public Modal {
 
     const char* get_name() const override;
     const char* component_name() const override;
+    const char* telemetry_id() const override {
+        return "plugin_dialog";
+    }
 
     /// Shows @p d on the active screen and hands it to the stack. The dialog
     /// object, or nullptr when the component could not be created.

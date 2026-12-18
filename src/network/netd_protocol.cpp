@@ -4,6 +4,7 @@
 #include "netd_protocol.h"
 
 #include "core/base64_field.h"
+#include "core/process_table.h"
 #include "core/text_io.h"
 
 #include <spdlog/spdlog.h>
@@ -14,6 +15,7 @@
 #include <cstring>
 #include <fcntl.h>
 #include <poll.h>
+#include <sstream>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/time.h>
@@ -238,12 +240,31 @@ bool binary_present() {
     return ::access(binary_path().c_str(), X_OK) == 0;
 }
 
-bool available() {
+bool socket_present() {
     struct stat st {};
-    if (::stat(socket_path().c_str(), &st) == 0 && (st.st_mode & S_IFMT) == S_IFSOCK) {
-        return true;
+    return ::stat(socket_path().c_str(), &st) == 0 && (st.st_mode & S_IFMT) == S_IFSOCK;
+}
+
+bool daemon_process_running(const std::string& proc_root) {
+    const std::string bin = binary_path();
+    for (const auto& proc : helix::proc::read_process_table(proc_root)) {
+        if (proc.exe == bin)
+            return true;
+        // argv0 and argv1: the daemon run directly, or through an interpreter.
+        std::istringstream args(proc.cmdline);
+        std::string arg;
+        for (int i = 0; i < 2 && args >> arg; ++i) {
+            const size_t slash = arg.rfind('/');
+            if (arg == bin ||
+                (i == 0 && arg.substr(slash == std::string::npos ? 0 : slash + 1) == "netd"))
+                return true;
+        }
     }
-    return binary_present();
+    return false;
+}
+
+bool available() {
+    return socket_present() || binary_present();
 }
 
 bool set_nonblocking(int fd, bool on) {

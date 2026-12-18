@@ -5,6 +5,7 @@
 
 #include "core/observer_guard.h" // SubjectLifetime
 #include "core/subject.h"
+#include "led/chamber_light_sleep.h"
 #include "lvgl/lvgl.h"
 #include "persisted_setting.h"
 #include "region_defaults.h"
@@ -18,6 +19,10 @@ namespace helix {
 
 /** @brief Time display format (12-hour with AM/PM or 24-hour) */
 enum class TimeFormat { HOUR_12 = 0, HOUR_24 = 1 };
+
+/// The SDL_HINT_ORIENTATIONS value for a Screen Orientation choice (0 Auto, 1 Landscape,
+/// 2 Portrait), which the iOS app applies. SDL itself drops upside-down portrait on a phone.
+const char* sdl_orientations_for(int screen_orientation);
 
 /**
  * @brief Domain-specific manager for display/appearance settings
@@ -38,6 +43,7 @@ enum class TimeFormat { HOUR_12 = 0, HOUR_24 = 1 };
  * - time_format (12H/24H)
  * - temp_unit (°C/°F; display and entry only, state stays Celsius)
  * - date_format (day/month/year order; unset follows the language)
+ * - screensaver_clock_face (the analog clock saver's face, or Shuffle)
  * - printer_image (config-only, no subject)
  * - bed_mesh_show_zero_plane (config-only, no subject)
  *
@@ -59,9 +65,7 @@ class DisplaySettingsManager {
     /** @brief Deinitialize LVGL subjects (called by StaticSubjectRegistry) */
     void deinit_subjects();
 
-    // =========================================================================
     // DARK MODE / THEME
-    // =========================================================================
 
     bool get_dark_mode() const;
 
@@ -89,9 +93,7 @@ class DisplaySettingsManager {
     /** @brief Set theme by dropdown index */
     void set_theme_by_index(int index);
 
-    // =========================================================================
     // DISPLAY POWER / BRIGHTNESS
-    // =========================================================================
 
     /** @brief Get display dim timeout in seconds (0 = disabled) */
     int get_display_dim_sec() const;
@@ -173,9 +175,35 @@ class DisplaySettingsManager {
         settings_.set(Key::ScreensaverPrintProgress, enabled);
     }
 
-    // =========================================================================
+    /// The analog clock saver's face: 0 to 4 in helix::ui::AnalogStyle order, 5 a different
+    /// face each run.
+    int get_screensaver_clock_face() const {
+        return std::clamp(settings_.get(Key::ScreensaverClockFace), 0, 5);
+    }
+    void set_screensaver_clock_face(int face) {
+        settings_.set(Key::ScreensaverClockFace, std::clamp(face, 0, 5));
+    }
+
+    /// Whether the chamber light goes off a while after the screen sleeps on an idle printer
+    /// and comes back when the screen wakes.
+    bool get_chamber_light_sleep() const {
+        return settings_.get_bool(Key::ChamberLightSleep);
+    }
+    void set_chamber_light_sleep(bool enabled) {
+        settings_.set(Key::ChamberLightSleep, enabled);
+    }
+
+    /// That delay, as an index into helix::led::kChamberLightSleepDelaysSec.
+    int get_chamber_light_sleep_delay_index() const {
+        return std::clamp(settings_.get(Key::ChamberLightSleepDelay), 0,
+                          helix::led::kChamberLightSleepDelayCount - 1);
+    }
+    void set_chamber_light_sleep_delay_index(int index) {
+        settings_.set(Key::ChamberLightSleepDelay,
+                      std::clamp(index, 0, helix::led::kChamberLightSleepDelayCount - 1));
+    }
+
     // UI PREFERENCES
-    // =========================================================================
 
     bool get_animations_enabled() const;
 
@@ -212,6 +240,18 @@ class DisplaySettingsManager {
     bool hardware_keyboard_present() const {
         return hardware_keyboard_present_;
     }
+
+    /**
+     * @brief Record whether the on-screen keyboard is up.
+     *
+     * KeyboardManager calls this as it raises and lowers the keyboard; the
+     * soft_keyboard_visible subject publishes it for views that lay out around
+     * the keyboard. A keyboard suppressed by a hardware one never counts as up.
+     */
+    void set_soft_keyboard_visible(bool visible);
+
+    /** @brief Whether the on-screen keyboard is up (or rising), per KeyboardManager */
+    bool soft_keyboard_visible() const;
 
     /**
      * @brief Whether text entry goes to the hardware keyboard alone.
@@ -254,6 +294,19 @@ class DisplaySettingsManager {
     /** @brief Set keep-navbar-visible preference (updates subject + persists + JNI push) */
     void set_keep_navbar_visible(bool enabled);
 
+    /// How the screen follows the device's orientation, where the platform lets the app
+    /// choose (Android, iOS): 0 Auto (follows the sensor and the system rotation lock),
+    /// 1 locked to Landscape, 2 locked to Portrait. Elsewhere it is stored and unused.
+    /// Read from settings.json until the subjects exist: the iOS app applies it
+    /// before it creates its window.
+    int get_screen_orientation() const {
+        return std::clamp(subjects_initialized_ ? settings_.get(Key::ScreenOrientation)
+                                                : settings_.load(Key::ScreenOrientation),
+                          0, 2);
+    }
+    /// Stores the choice and hands it to the platform, which applies it at once.
+    void set_screen_orientation(int orientation);
+
     /** @brief The saved Glass Effects choice; glass shows only where the gate also passes */
     bool get_glass_effects() const {
         return settings_.get_bool(Key::GlassEffects);
@@ -279,6 +332,9 @@ class DisplaySettingsManager {
      */
     int get_ui_scale_percent() const;
 
+    /** @brief True when the UI scale follows the panel (no explicit percentage) */
+    bool is_ui_scale_automatic() const;
+
     /** @brief Set the UI scale setting (persists; takes effect on next start) */
     void set_ui_scale_percent(int percent);
 
@@ -298,6 +354,19 @@ class DisplaySettingsManager {
     /** @brief Set G-code render mode; an explicit pick also clears the GPU crash blocks */
     void set_gcode_render_mode(int mode);
 
+    /// The G-code preview options this build offers, one per line, translated: without
+    /// GLES there is no "3D View", so a row's index is not always the stored mode.
+    static std::string gcode_mode_options();
+    /// The render mode of option @p index of gcode_mode_options().
+    static int gcode_mode_for_index(int index);
+    /// The option index gcode_mode_options() shows for render mode @p mode.
+    static int gcode_index_for_mode(int mode);
+    /// What picking G-code preview option @p index does (the Appearance row's callback).
+    void set_gcode_render_mode_by_index(int index) {
+        set_gcode_render_mode(gcode_mode_for_index(index));
+    }
+
+    /// The clock format: the saved choice, or the active language's while none is saved.
     TimeFormat get_time_format() const {
         return static_cast<TimeFormat>(std::clamp(settings_.get(Key::TimeFormat), 0, 1));
     }
@@ -319,7 +388,10 @@ class DisplaySettingsManager {
     /// Whether the user (or the setup wizard) has saved a date order.
     bool has_saved_date_format() const;
 
-    /// Re-read the language's date order into the subject while none is saved.
+    /// Whether the user has saved a clock format.
+    bool has_saved_time_format() const;
+
+    /// Re-read the language's date order and clock into their subjects while none is saved.
     void on_language_changed();
 
     /// Whether the dropdown offers "System": the host's own zone. The ESP32 has
@@ -333,6 +405,22 @@ class DisplaySettingsManager {
     /** @brief Current timezone IANA ID (e.g., "America/New_York"), or "" while it follows the
      * system */
     std::string get_timezone() const;
+
+    /**
+     * @brief POSIX TZ rule of the zone this screen runs in now: the picked
+     * zone's table rule, or the host's (the /etc/localtime footer) while it
+     * follows System. "" when neither is known.
+     */
+    std::string active_posix_tz() const;
+
+    /** @brief The rule behind active_posix_tz(): @p iana_id's table rule, or
+     * @p system_tz for "" (System); "" for an id the table does not offer. */
+    static std::string posix_tz_for(const std::string& iana_id, const std::string& system_tz);
+
+    /** @brief Whether init_subjects() has run (and deinit_subjects() has not) */
+    bool are_subjects_initialized() const {
+        return subjects_initialized_;
+    }
 
     /** @brief Set timezone by IANA ID, applies via setenv/tzset, persists. "" selects System */
     void set_timezone(const std::string& iana_id);
@@ -372,9 +460,7 @@ class DisplaySettingsManager {
     void adopt_timezone_if_unset(const std::string& iana_id, int jan_minutes_east,
                                  int jul_minutes_east);
 
-    // =========================================================================
     // SCREEN ROTATION
-    // =========================================================================
     //
     // /display/rotate is read exactly once, by DisplayManager::init(), and LVGL
     // screens neither resize nor re-rotate afterwards. Every setter here is
@@ -419,9 +505,7 @@ class DisplaySettingsManager {
      */
     static bool rotation_setting_available();
 
-    // =========================================================================
     // SCREENSAVER
-    // =========================================================================
 
     /**
      * @brief Get screensaver type (a ScreensaverType value, include/screensaver_registry.h)
@@ -435,9 +519,7 @@ class DisplaySettingsManager {
     void set_screensaver_type(int type);
 #endif
 
-    // =========================================================================
     // CONFIG-ONLY SETTINGS (no subjects)
-    // =========================================================================
 
     /** @brief Get custom printer image ID (empty = auto-detect) */
     std::string get_printer_image() const;
@@ -447,9 +529,10 @@ class DisplaySettingsManager {
 
     bool get_bed_mesh_show_zero_plane() const;
 
-    // =========================================================================
     // DISPLAY DIM OPTIONS (for dropdown population)
-    // =========================================================================
+
+    /// The dim timeout a fresh install starts with (10 minutes).
+    static constexpr int kDefaultDimSec = 600;
 
     /** @brief Get dropdown index for current dim seconds value */
     static int dim_seconds_to_index(int seconds);
@@ -457,16 +540,15 @@ class DisplaySettingsManager {
     /** @brief Convert dropdown index to dim seconds */
     static int index_to_dim_seconds(int index);
 
-    /// The form the dim-timeout row takes in Display settings. Without a dimmable
-    /// backlight the same timeout starts the screensaver, so the row is offered
-    /// under that name while one is enabled, and hidden when nothing would happen.
+    /// The form the dim-timeout row takes in Display settings. While a screensaver is
+    /// enabled the timeout starts it, dimmable backlight or not, so the row is offered
+    /// under that name; with no saver it is Screen Dim on a dimmable backlight, and
+    /// hidden when nothing would happen.
     /// should_couple_sleep_to_dim() holds exactly when this is not Hidden.
     enum class DimRowKind { Hidden = 0, ScreenDim = 1, ScreensaverAfter = 2 };
     static DimRowKind dim_row_kind(bool has_dimming, bool screensaver_enabled);
 
-    // =========================================================================
     // DISPLAY SLEEP OPTIONS (for dropdown population)
-    // =========================================================================
 
     /** @brief Get dropdown index for current sleep seconds value */
     static int sleep_seconds_to_index(int seconds);
@@ -474,9 +556,7 @@ class DisplaySettingsManager {
     /** @brief Convert dropdown index to sleep seconds */
     static int index_to_sleep_seconds(int index);
 
-    // =========================================================================
     // SUBJECT ACCESSORS (for XML binding)
-    // =========================================================================
 
     /** @brief Dark mode subject (integer: 0=light, 1=dark) */
     lv_subject_t* subject_dark_mode() {
@@ -521,6 +601,12 @@ class DisplaySettingsManager {
     /** @brief Sleep while printing subject (integer: 0=inhibit, 1=allow) */
     lv_subject_t* subject_sleep_while_printing() {
         return settings_.subject(Key::SleepWhilePrinting);
+    }
+    lv_subject_t* subject_chamber_light_sleep() {
+        return settings_.subject(Key::ChamberLightSleep);
+    }
+    lv_subject_t* subject_chamber_light_sleep_delay() {
+        return settings_.subject(Key::ChamberLightSleepDelay);
     }
     lv_subject_t* subject_screensaver_print_progress() {
         return settings_.subject(Key::ScreensaverPrintProgress);
@@ -577,6 +663,11 @@ class DisplaySettingsManager {
         return settings_.subject(Key::PrintStatusShowCamera);
     }
 
+    /** @brief Screen orientation subject (integer: 0=Auto, 1=Landscape, 2=Portrait) */
+    lv_subject_t* subject_screen_orientation() {
+        return settings_.subject(Key::ScreenOrientation);
+    }
+
     /** @brief Keep navbar visible subject (integer: 0=immersive, 1=always show) */
     lv_subject_t* subject_keep_navbar_visible() {
         return settings_.subject(Key::KeepNavbarVisible);
@@ -585,6 +676,11 @@ class DisplaySettingsManager {
     /** @brief Hide-with-hardware-keyboard subject (integer: 0=off, 1=on) */
     lv_subject_t* subject_hide_keyboard_with_hardware() {
         return settings_.subject(Key::HideKeyboardWithHardware);
+    }
+
+    /** @brief On-screen keyboard up (integer: 0=down, 1=up) */
+    lv_subject_t* subject_soft_keyboard_visible() {
+        return &soft_keyboard_visible_subject_;
     }
 
     /** @brief Physical keyboard presence (integer: 0=none, 1=attached) */
@@ -597,6 +693,11 @@ class DisplaySettingsManager {
         return &is_android_subject_;
     }
 
+    /** @brief App-store build flag (integer: 1=Android or iOS app, 0=host build) */
+    lv_subject_t* subject_is_sandboxed_app() {
+        return &is_sandboxed_app_subject_;
+    }
+
     /** @brief Rotation setting availability (integer: 0=backend ignores it, 1=honored) */
     lv_subject_t* subject_rotation_available() {
         return &rotation_available_subject_;
@@ -607,7 +708,6 @@ class DisplaySettingsManager {
         return settings_.subject(Key::BedMeshRenderMode);
     }
 
-    /** @brief G-code render mode subject (integer: 0=auto, 1=3D, 2=2D, 3=thumbnail only) */
     /**
      * @brief Death signal for the subjects this singleton owns.
      *
@@ -620,6 +720,7 @@ class DisplaySettingsManager {
         return subjects_.get_subjects_lifetime();
     }
 
+    /** @brief G-code render mode subject (integer: 0=auto, 1=3D, 2=2D, 3=thumbnail only) */
     lv_subject_t* subject_gcode_render_mode() {
         return settings_.subject(Key::GcodeRenderMode);
     }
@@ -658,6 +759,9 @@ class DisplaySettingsManager {
     DisplaySettingsManager();
     ~DisplaySettingsManager() = default;
 
+    /// Set the clock subject to the language's format while no choice is saved.
+    void follow_language_clock();
+
     SubjectManager subjects_;
 
     /// Keeps the XML style engine's transition scale following
@@ -680,6 +784,10 @@ class DisplaySettingsManager {
         ScreensaverPrintProgress,
         TempUnit,
         DateFormat,
+        ScreensaverClockFace,
+        ChamberLightSleep,
+        ChamberLightSleepDelay,
+        ScreenOrientation,
         COUNT
     };
     settings::PersistedSettings<Key, static_cast<size_t>(Key::COUNT)> settings_;
@@ -694,9 +802,19 @@ class DisplaySettingsManager {
     helix::Subject dim_row_kind_subject_{};
     helix::Subject animations_enabled_subject_{};
     helix::Subject hardware_keyboard_present_subject_{};
+    helix::Subject soft_keyboard_visible_subject_{};
     helix::Subject is_android_subject_{};
+    helix::Subject is_sandboxed_app_subject_{};
     helix::Subject rotation_available_subject_{};
     helix::Subject timezone_subject_{};
+    /// The timezone dropdown's options, in row order (bind_options); its "System" row
+    /// is translated, so it is rewritten on a language change.
+    helix::Subject timezone_options_subject_{};
+    /// The G-code preview row's options and selected index (bind_options, bind_selected).
+    helix::Subject gcode_mode_options_subject_{};
+    char gcode_mode_options_buf_[128] = {};
+    helix::Subject gcode_mode_index_subject_{};
+    char timezone_options_buf_[1536] = {};
     helix::Subject glass_available_subject_{};
 
     helix::Subject screensaver_type_subject_{};

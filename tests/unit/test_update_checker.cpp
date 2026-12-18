@@ -19,8 +19,11 @@
  * - Status enum transitions
  */
 
+#include "../fake_moonraker_client.h"
 #include "../helix_test_fixture.h"
+#include "../test_helpers/fresh_process.h"
 #include "../test_helpers/live_thread_count.h"
+#include "../test_helpers/sanitizer_build.h"
 #include "../test_helpers/scoped_board.h"
 #include "../test_helpers/scoped_env.h"
 #include "../test_helpers/scoped_runtime_config.h"
@@ -32,7 +35,9 @@
 #include "lvgl.h"
 #include "platform_info.h"
 #include "platform_table.h"
+#include "printer_print_state.h"
 #include "runtime_config.h"
+#include "system/update_rollback.h"
 #include "version.h"
 
 #include <spdlog/fmt/fmt.h>
@@ -46,17 +51,21 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <future>
 #include <iterator>
 #include <mutex>
 #include <netinet/in.h>
 #include <optional>
 #include <poll.h>
+#include <sstream>
 #include <string>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <thread>
+#include <tuple>
 #include <unistd.h>
+#include <utility>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
@@ -65,9 +74,7 @@
 using namespace helix::version;
 using json = nlohmann::json;
 
-// ============================================================================
 // Helper Functions for UpdateChecker Logic
-// ============================================================================
 
 namespace {
 
@@ -89,11 +96,47 @@ std::string platform_tarball(const std::string& version) {
     return "helixscreen-" + helix::platform::current_key() + "-v" + version + ".tar.gz";
 }
 
+/// True once @p pid is gone, or is a zombie waiting for whichever ancestor reaps
+/// orphans here (init, or a subreaper above the test runner). Polls for @p budget.
+bool wait_until_dead(pid_t pid, std::chrono::milliseconds budget) {
+    const auto deadline = std::chrono::steady_clock::now() + budget;
+    for (;;) {
+        if (kill(pid, 0) != 0 && errno == ESRCH) {
+            return true;
+        }
+        std::ifstream stat("/proc/" + std::to_string(pid) + "/stat");
+        std::string pid_field, comm, state;
+        stat >> pid_field >> comm >> state;
+        if (state == "Z") {
+            return true;
+        }
+        if (std::chrono::steady_clock::now() >= deadline) {
+            return false;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    }
+}
+
+/// True once the forked child @p pid has exec'd and its command line names @p script.
+bool wait_until_runs(pid_t pid, const std::string& script, std::chrono::milliseconds budget) {
+    const auto deadline = std::chrono::steady_clock::now() + budget;
+    for (;;) {
+        std::ifstream cmdline("/proc/" + std::to_string(pid) + "/cmdline");
+        const std::string args((std::istreambuf_iterator<char>(cmdline)),
+                               std::istreambuf_iterator<char>());
+        if (args.find(script) != std::string::npos) {
+            return true;
+        }
+        if (std::chrono::steady_clock::now() >= deadline) {
+            return false;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    }
+}
+
 } // anonymous namespace
 
-// ============================================================================
 // Version Parsing Behind Update Detection
-// ============================================================================
 
 TEST_CASE("Self-restart sentinel creates a missing fallback dir", "[update_checker][sentinel]") {
     namespace fs = std::filesystem;
@@ -108,6 +151,249 @@ TEST_CASE("Self-restart sentinel creates a missing fallback dir", "[update_check
     CHECK(fs::exists(dir / "self_restart_sentinel"));
 
     helix::app_constants::update::detail::backup_fallback_dir_ref() = prev;
+    fs::remove_all(root);
+}
+
+TEST_CASE("The self-restart sentinel lives where the update unit and the launcher look",
+          "[update_checker][sentinel]") {
+    std::string src = __FILE__;
+    const auto pos = src.rfind("/tests/unit/");
+    const std::string repo = pos == std::string::npos ? "." : src.substr(0, pos);
+    auto read = [&](const std::string& rel) {
+        std::ifstream in(repo + "/" + rel);
+        REQUIRE(in);
+        return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+    };
+
+    // Both readers name the directory beside the install, never the app's $HOME:
+    // the install can live outside it (/opt, /usr/data) with $HOME read-only.
+    CHECK(read("config/helixscreen-update.service")
+              .find("\"@@INSTALL_PARENT@@/.helixscreen/self_restart_sentinel\"") !=
+          std::string::npos);
+    CHECK(read("scripts/helix-launcher.sh")
+              .find("\"$(dirname \"${INSTALL_DIR}\")/.helixscreen/self_restart_sentinel\"") !=
+          std::string::npos);
+
+    const std::string fallback = helix::app_constants::update::backup_fallback_dir();
+    using Dirs = std::vector<std::string>;
+    CHECK(UpdateChecker::self_restart_sentinel_dirs("/opt/helixscreen") ==
+          Dirs{"/opt/.helixscreen", fallback});
+    CHECK(UpdateChecker::self_restart_sentinel_dirs("") == Dirs{fallback});
+}
+
+TEST_CASE("Every self-restart sentinel caller uses both directories",
+          "[update_checker][sentinel]") {
+    namespace fs = std::filesystem;
+    const fs::path root =
+        fs::temp_directory_path() / ("helix-sentinel-both-" + std::to_string(getpid()));
+    fs::remove_all(root);
+    const fs::path beside = root / "opt" / ".helixscreen" / "self_restart_sentinel";
+    const fs::path home = root / "home" / ".helixscreen" / "self_restart_sentinel";
+    const std::string prev = helix::app_constants::update::detail::backup_fallback_dir_ref();
+    helix::app_constants::update::detail::backup_fallback_dir_ref() = home.parent_path().string();
+    helix::update::detail::sentinel_install_root_ref() = (root / "opt" / "helixscreen").string();
+    auto aged = [](const fs::path& p, int pid) {
+        fs::create_directories(p.parent_path());
+        {
+            std::ofstream out(p);
+            if (pid > 0)
+                out << pid << "\n";
+        }
+        fs::last_write_time(p, fs::file_time_type::clock::now() - std::chrono::seconds(60));
+    };
+
+    REQUIRE(UpdateChecker::write_self_restart_sentinel());
+    CHECK(fs::exists(beside));
+    CHECK(fs::exists(home));
+    UpdateChecker::settle_self_restart_sentinel(false);
+    CHECK_FALSE(fs::exists(beside));
+    CHECK_FALSE(fs::exists(home));
+
+    // Each directory alone is read: an install.sh named in either keeps the
+    // sentinels, and an aged one in either is removed on connect.
+    for (const fs::path& only : {beside, home}) {
+        const fs::path script = root / "install.sh";
+        { std::ofstream(script) << "#!/bin/sh\nsleep 30\n"; }
+        const pid_t installer = fork();
+        if (installer == 0) {
+            execl("/bin/sh", "sh", script.c_str(), static_cast<char*>(nullptr));
+            _exit(127);
+        }
+        REQUIRE(installer > 0);
+        if (!wait_until_runs(installer, script.string(), std::chrono::seconds(5))) {
+            kill(installer, SIGKILL);
+            waitpid(installer, nullptr, 0);
+            FAIL("the stand-in installer did not start within 5s");
+        }
+        aged(only, installer);
+        CHECK(UpdateChecker::sentinel_installer_running());
+        kill(installer, SIGKILL);
+        waitpid(installer, nullptr, 0);
+
+        aged(only, 0);
+        helix::test::FakeMoonrakerClient client;
+        UpdateChecker::instance().settle_sentinel_after_connect(client);
+        CHECK_FALSE(fs::exists(only));
+        CHECK(client.rpc_count("machine.update.refresh") == 1);
+    }
+
+    helix::update::detail::sentinel_install_root_ref().clear();
+    helix::app_constants::update::detail::backup_fallback_dir_ref() = prev;
+    fs::remove_all(root);
+}
+
+TEST_CASE("The install-time sentinel stays only for an install that succeeded",
+          "[update_checker][sentinel]") {
+    namespace fs = std::filesystem;
+    const std::string prev = helix::app_constants::update::detail::backup_fallback_dir_ref();
+    const fs::path root =
+        fs::temp_directory_path() / ("helix-sentinel-settle-" + std::to_string(getpid()));
+    const fs::path dir = root / ".helixscreen";
+    fs::remove_all(root);
+    helix::app_constants::update::detail::backup_fallback_dir_ref() = dir.string();
+
+    // Written before install.sh runs; a successful install restarts next.
+    REQUIRE(UpdateChecker::write_self_restart_sentinel());
+    UpdateChecker::settle_self_restart_sentinel(true);
+    CHECK(fs::exists(dir / "self_restart_sentinel"));
+
+    // A failed install (or fork) restarts nothing, so the sentinel goes.
+    UpdateChecker::settle_self_restart_sentinel(false);
+    CHECK_FALSE(fs::exists(dir / "self_restart_sentinel"));
+
+    helix::app_constants::update::detail::backup_fallback_dir_ref() = prev;
+    fs::remove_all(root);
+}
+
+TEST_CASE("The sentinel names install.sh and is kept only while it runs",
+          "[update_checker][sentinel]") {
+    namespace fs = std::filesystem;
+    const std::string prev = helix::app_constants::update::detail::backup_fallback_dir_ref();
+    const fs::path root =
+        fs::temp_directory_path() / ("helix-sentinel-pid-" + std::to_string(getpid()));
+    const fs::path dir = root / ".helixscreen";
+    fs::remove_all(root);
+    fs::create_directories(root);
+    helix::app_constants::update::detail::backup_fallback_dir_ref() = dir.string();
+
+    // A stand-in installer that is still running.
+    const fs::path script = root / "install.sh";
+    { std::ofstream(script) << "#!/bin/sh\nsleep 30\n"; }
+    const pid_t installer = fork();
+    if (installer == 0) {
+        execl("/bin/sh", "sh", script.c_str(), static_cast<char*>(nullptr));
+        _exit(127);
+    }
+    REQUIRE(installer > 0);
+    if (!wait_until_runs(installer, script.string(), std::chrono::seconds(5))) {
+        kill(installer, SIGKILL);
+        waitpid(installer, nullptr, 0);
+        FAIL("the stand-in installer did not start within 5s");
+    }
+
+    REQUIRE(UpdateChecker::write_self_restart_sentinel(installer));
+    CHECK(UpdateChecker::sentinel_installer_running());
+
+    kill(installer, SIGKILL);
+    waitpid(installer, nullptr, 0);
+    CHECK_FALSE(UpdateChecker::sentinel_installer_running());
+
+    // Written for a restart rather than an install: nothing to keep it for.
+    REQUIRE(UpdateChecker::write_self_restart_sentinel());
+    CHECK_FALSE(UpdateChecker::sentinel_installer_running());
+
+    helix::app_constants::update::detail::backup_fallback_dir_ref() = prev;
+    fs::remove_all(root);
+}
+
+TEST_CASE("Startup relinks the user config only on a deployed layout without a restarting service",
+          "[update_checker][external_update][2147]") {
+    namespace fs = std::filesystem;
+    const fs::path root =
+        fs::temp_directory_path() / ("helix-startup-restore-" + std::to_string(getpid()));
+    fs::remove_all(root);
+    fs::create_directories(root / "bin");
+    const std::string deployed = root.string();
+
+    SECTION("a dev tree, with no binary under <root>/bin, is never relinked") {
+        CHECK_FALSE(UpdateChecker::startup_runs_restore(nullptr, deployed, true));
+        CHECK_FALSE(UpdateChecker::startup_runs_restore(nullptr, "", true));
+    }
+
+    SECTION("a deployed layout") {
+        { std::ofstream bin(root / "bin" / "helix-screen"); }
+        // helixscreen.service sets HELIX_SERVICE_RESTARTS and runs the restore
+        // itself before every start.
+        CHECK_FALSE(UpdateChecker::startup_runs_restore("1", deployed, true));
+        // SysV, procd and an unsupervised run: the watchdog starts the new binary
+        // directly, so the app runs it.
+        CHECK(UpdateChecker::startup_runs_restore(nullptr, deployed, true));
+        CHECK(UpdateChecker::startup_runs_restore("", deployed, true));
+        // A copy beside the printer's install never links its config to the
+        // installed app's files.
+        CHECK_FALSE(UpdateChecker::startup_runs_restore(nullptr, deployed, false));
+    }
+
+    SECTION("a directory named bin/helix-screen is not a deployed binary") {
+        fs::create_directories(root / "bin" / "helix-screen");
+        CHECK_FALSE(UpdateChecker::startup_runs_restore(nullptr, deployed, true));
+    }
+
+    fs::remove_all(root);
+}
+
+TEST_CASE("run_restore_user_config runs the root's script and is bounded",
+          "[update_checker][external_update][2147]") {
+    namespace fs = std::filesystem;
+    const fs::path root = fs::temp_directory_path() / ("helix-restore-" + std::to_string(getpid()));
+    fs::remove_all(root);
+    fs::create_directories(root / "config");
+    const fs::path script = root / "config" / "restore-user-config.sh";
+    const fs::path ran = root / "ran";
+
+    SECTION("a missing script is reported, not run") {
+        CHECK(UpdateChecker::run_restore_user_config(root.string()) == -1);
+        CHECK(UpdateChecker::run_restore_user_config("") == -1);
+    }
+
+    SECTION("the script runs from the install root and its exit code comes back") {
+        {
+            std::ofstream out(script);
+            out << "touch '" << ran.string() << "'\nexit 3\n";
+        }
+        CHECK(UpdateChecker::run_restore_user_config(root.string()) == 3);
+        CHECK(fs::exists(ran));
+    }
+
+    SECTION("a script that outlives the deadline is ended and the restart goes ahead") {
+        {
+            std::ofstream out(script);
+            out << "exec sleep 30\n";
+        }
+        const auto start = std::chrono::steady_clock::now();
+        CHECK(UpdateChecker::run_restore_user_config(root.string(),
+                                                     std::chrono::milliseconds(200)) == -1);
+        CHECK(std::chrono::steady_clock::now() - start < std::chrono::seconds(5));
+    }
+
+    SECTION("a timeout also ends what the script started") {
+        const fs::path pidfile = root / "child.pid";
+        {
+            std::ofstream out(script);
+            out << "sleep 30 &\necho $! > '" << pidfile.string() << "'\nwait\n";
+        }
+        CHECK(UpdateChecker::run_restore_user_config(root.string(),
+                                                     std::chrono::milliseconds(300)) == -1);
+        std::ifstream in(pidfile);
+        pid_t child = 0;
+        in >> child;
+        REQUIRE(child > 0);
+        const bool gone = wait_until_dead(child, std::chrono::seconds(2));
+        if (!gone)
+            kill(child, SIGKILL);
+        CHECK(gone);
+    }
+
     fs::remove_all(root);
 }
 
@@ -135,9 +421,7 @@ TEST_CASE("Version parsing semantics update detection rests on", "[update_checke
     }
 }
 
-// ============================================================================
 // GitHub Release JSON Parsing
-// ============================================================================
 
 TEST_CASE("GitHub release JSON parsing", "[update_checker][json]") {
     UpdateChecker::ReleaseInfo release;
@@ -161,23 +445,27 @@ TEST_CASE("GitHub release JSON parsing", "[update_checker][json]") {
         REQUIRE(release.download_url == "https://x/" + tarball);
     }
 
-    SECTION("selects this platform's tar.gz over its zip and over other assets") {
-        // A release carries one tarball and one zip per platform alongside
-        // GitHub's own source archives. The tarball wins: devices still on
-        // v0.99.30 or earlier gunzip whatever url the asset list hands them.
+    SECTION("selects this platform's zip over its tar.gz and over other assets") {
+        // A release from before the zip-only ones carries a tarball and a zip
+        // per platform alongside GitHub's own source archives. The zip wins,
+        // listed before or after the tarball.
         const std::string tarball = platform_tarball("2.0.0");
         const std::string zip = "helixscreen-" + helix::platform::current_key() + ".zip";
-        const std::string json_str = R"({
-            "tag_name": "v2.0.0",
-            "body": "Release",
-            "published_at": "2025-02-01T00:00:00Z",
-            "assets": [)" + asset_json("source.zip") +
-                                     "," + asset_json(zip) + "," + asset_json(tarball) + "," +
-                                     asset_json("debug.log") + R"(]
-        })";
+        for (const bool tar_first : {true, false}) {
+            const std::string pair = tar_first ? asset_json(tarball) + "," + asset_json(zip)
+                                               : asset_json(zip) + "," + asset_json(tarball);
+            const std::string json_str = R"({
+                "tag_name": "v2.0.0",
+                "body": "Release",
+                "published_at": "2025-02-01T00:00:00Z",
+                "assets": [)" + asset_json("source.zip") +
+                                         "," + pair + "," + asset_json("debug.log") + R"(]
+            })";
 
-        REQUIRE(helix::parse_github_release(json_str, release, error));
-        REQUIRE(release.download_url == "https://x/" + tarball);
+            UpdateChecker::ReleaseInfo picked;
+            REQUIRE(helix::parse_github_release(json_str, picked, error));
+            CHECK(picked.download_url == "https://x/" + zip);
+        }
     }
 
     SECTION("handles missing optional fields gracefully") {
@@ -191,6 +479,30 @@ TEST_CASE("GitHub release JSON parsing", "[update_checker][json]") {
         REQUIRE(release.release_notes.empty());
         REQUIRE(release.published_at.empty());
         REQUIRE(release.download_url.empty());
+    }
+
+    SECTION("a tar.gz asset field of the wrong type is read, not thrown on") {
+        // Not what GitHub sends, but a JSON value can be of any type. The zip's
+        // fields are read the same way above; this is the tar.gz path.
+        const std::string tarball = platform_tarball("1.2.3");
+        const std::string url_is_a_number = R"({
+            "tag_name": "v1.2.3",
+            "assets": [{"name": ")" + tarball +
+                                            R"(", "browser_download_url": 42, "size": 1024}]
+        })";
+        // A url that is not a string reads as absent, so the asset is not picked.
+        CHECK(helix::parse_github_release(url_is_a_number, release, error));
+        CHECK(release.download_url.empty());
+
+        const std::string size_is_a_number_in_a_string = R"({
+            "tag_name": "v1.2.3",
+            "assets": [{"name": ")" + tarball + R"(", "browser_download_url": "https://x/)" +
+                                                         tarball + R"(", "size": "1024"}]
+        })";
+        // A size that is a numeric string reads as that number.
+        REQUIRE(helix::parse_github_release(size_is_a_number_in_a_string, release, error));
+        CHECK(release.download_url == "https://x/" + tarball);
+        CHECK(release.download_bytes == 1024);
     }
 
     SECTION("handles empty assets array") {
@@ -215,6 +527,27 @@ TEST_CASE("GitHub release JSON parsing", "[update_checker][json]") {
         REQUIRE(helix::parse_github_release(json_str, release, error));
         // null should be converted to empty string by .value() default
         REQUIRE(release.release_notes.empty());
+    }
+
+    SECTION("an asset with a wrong-typed field is skipped or read as unknown") {
+        // A number where the name belongs, and a string where the size belongs:
+        // each reads as absent. Nothing here may throw.
+        const std::string zip = "helixscreen-" + helix::platform::current_key() + ".zip";
+        const std::string json_str = R"({
+            "tag_name": "v1.2.3",
+            "body": "Release",
+            "published_at": "2025-03-01T00:00:00Z",
+            "assets": [
+                {"name": 404, "browser_download_url": "https://x/not-an-asset", "size": 10},
+                {"name": ")" + zip + R"(", "browser_download_url": "https://x/)" +
+                                     zip +
+                                     R"(", "size": "big"}
+            ]
+        })";
+
+        REQUIRE(helix::parse_github_release(json_str, release, error));
+        CHECK(release.download_url == "https://x/" + zip);
+        CHECK(release.download_bytes == 0);
     }
 
     SECTION("rejects malformed JSON") {
@@ -257,9 +590,7 @@ TEST_CASE("GitHub release JSON parsing", "[update_checker][json]") {
     }
 }
 
-// ============================================================================
 // Release Asset Keys (prestonbrown/helixscreen#1789)
-// ============================================================================
 
 TEST_CASE("release_asset_keys gives a Creator 5 no legacy asset",
           "[update_checker][platform][1789]") {
@@ -272,21 +603,37 @@ TEST_CASE("release_asset_keys gives a Creator 5 no legacy asset",
     // The AD5X by machine id or by a layout naming no machine (Forge-X), and the K1.
     CHECK(release_asset_keys("mips", Board::Ad5x) == Keys{"mips", "ad5x"});
     CHECK(release_asset_keys("mips", Board::K1) == Keys{"mips", "k1"});
+    // The armv7 build ships one package per board, so each board falls through to its own.
+    CHECK(release_asset_keys("armv7", Board::Ad5m) == Keys{"armv7", "ad5m"});
+    CHECK(release_asset_keys("armv7", Board::Cc1) == Keys{"armv7", "cc1"});
+    // The zip an install came from: the board's package for armv7, none for a board
+    // without one, and the key itself for every other build.
+    using helix::platform::package_asset_key;
+    CHECK(package_asset_key("armv7", Board::Ad5m) == "ad5m");
+    CHECK(package_asset_key("armv7", Board::Cc1) == "cc1");
+    CHECK(package_asset_key("armv7", Board::Generic).empty());
+    CHECK(package_asset_key("armv7", Board::K1).empty());
+    CHECK(package_asset_key("mips", Board::K1) == "mips");
+    CHECK(package_asset_key("ad5m", Board::Ad5m) == "ad5m");
     // A dedicated build of a board whose legacy asset is its own key is not listed twice.
     CHECK(release_asset_keys("k1", Board::K1) == Keys{"k1"});
     CHECK(release_asset_keys("pi", Board::Generic) == Keys{"pi"});
 }
 
-TEST_CASE("The Android app has no release asset and is never refused for lacking one",
-          "[update_checker][platform][android]") {
+TEST_CASE("The store apps have no release asset and are never refused for lacking one",
+          "[update_checker][platform][android][ios]") {
     using helix::board::Board;
     using helix::platform::release_asset_keys;
 
-    CHECK_FALSE(helix::platform::installs_from_release_asset("android"));
+    for (const char* app : {"android", "ios"}) {
+        INFO("app key: " << app);
+        CHECK_FALSE(helix::platform::installs_from_release_asset(app));
+        CHECK(release_asset_keys(app, Board::Generic).empty());
+        REQUIRE(helix::platform::find(app) != nullptr);
+    }
     CHECK(helix::platform::installs_from_release_asset("pi"));
-    CHECK(release_asset_keys("android", Board::Generic).empty());
-    REQUIRE(helix::platform::find("android") != nullptr);
     CHECK(helix::platform::display_name("android") == "Android");
+    CHECK(helix::platform::display_name("ios") == "iOS");
 
     // The stable manifest lists Linux zips only; an APK install reads its version.
     const std::string manifest = R"({"version": "1.0.6", "tag": "v1.0.6", "assets": {
@@ -297,6 +644,7 @@ TEST_CASE("The Android app has no release asset and is never refused for lacking
                                           release_asset_keys("android", Board::Generic)));
     CHECK(info.version == "1.0.6");
     CHECK(info.download_url.empty());
+    info.signature_verified = true; // as the signed manifest read marks it
 
     const auto android_keys = release_asset_keys("android", Board::Generic);
     CHECK(helix::release_has_build_for(info, android_keys));
@@ -308,6 +656,19 @@ TEST_CASE("The Android app has no release asset and is never refused for lacking
     CHECK_FALSE(helix::release_has_build_for(info, {"pi32"}));
     CHECK(helix::decide_check_outcome("1.0.5", info, {"pi32"}).status ==
           UpdateChecker::Status::Error);
+}
+
+TEST_CASE("A release asset with a wrong-typed field reads as if the field were absent",
+          "[update_checker][platform][json]") {
+    UpdateChecker::ReleaseInfo info;
+    std::string error;
+    // A zip_size that is not a number is no size: unknown, never a throw.
+    const std::string manifest = R"({"version": "1.0.5", "tag": "v1.0.5", "assets": {
+        "k1": {"zip_url": "https://r/k1.zip", "zip_sha256": "kk", "zip_size": "big"}}})";
+
+    REQUIRE(helix::parse_release_manifest(manifest, info, error, {"k1"}));
+    CHECK(info.download_url == "https://r/k1.zip");
+    CHECK(info.download_bytes == 0);
 }
 
 TEST_CASE("A release with no asset for this board is refused, never given another board's build",
@@ -354,6 +715,8 @@ TEST_CASE("A release with no asset for this board is refused, never given anothe
 
         UpdateChecker::ReleaseInfo with_asset = from_manifest;
         with_asset.download_url = "https://r/mips.zip";
+        with_asset.signature_verified = true;
+        with_asset.sha256 = "mm";
         auto up = helix::decide_check_outcome("1.0.4", with_asset);
         CHECK(up.status == UpdateChecker::Status::UpdateAvailable);
         CHECK_FALSE(up.is_downgrade);
@@ -385,8 +748,100 @@ TEST_CASE("a release with this board's legacy asset is offered normally",
 
     CHECK(release.download_url.find("helixscreen-k1-v1.0.5.tar.gz") != std::string::npos);
     CHECK(helix::release_has_build_for_this_board(release));
+    release.signature_verified = true; // as a signed manifest naming the same asset
+    release.sha256 = "kk";
     CHECK(helix::decide_check_outcome("1.0.4", release).status ==
           UpdateChecker::Status::UpdateAvailable);
+}
+
+TEST_CASE("an armv7 build updates to its own board's package and never the other board's",
+          "[update_checker][platform][json]") {
+    using helix::board::Board;
+    const std::string github = R"({"tag_name": "v1.2.0", "assets": [)" +
+                               asset_json("helixscreen-ad5m.zip") + "," +
+                               asset_json("helixscreen-cc1.zip") + R"(]})";
+    // The armv7 build on each board, and the per-board builds already installed.
+    for (const auto& [key, board, want] : {std::tuple{"armv7", Board::Ad5m, "helixscreen-ad5m.zip"},
+                                           std::tuple{"armv7", Board::Cc1, "helixscreen-cc1.zip"},
+                                           std::tuple{"ad5m", Board::Ad5m, "helixscreen-ad5m.zip"},
+                                           std::tuple{"cc1", Board::Cc1, "helixscreen-cc1.zip"}}) {
+        INFO("key: " << key << " board: " << helix::board::info(board).key);
+        UpdateChecker::ReleaseInfo release;
+        std::string error;
+        REQUIRE(helix::parse_github_release(github, release, error,
+                                            helix::platform::release_asset_keys(key, board)));
+        CHECK(release.download_url.find(want) != std::string::npos);
+    }
+
+    // A release missing the CC1's package is no update for a CC1, and an armv7 host
+    // that resolved to no board takes neither package.
+    const std::string ad5m_only =
+        R"({"tag_name": "v1.2.0", "assets": [)" + asset_json("helixscreen-ad5m.zip") + R"(]})";
+    for (const auto board : {Board::Cc1, Board::Generic}) {
+        INFO("board: " << helix::board::info(board).key);
+        UpdateChecker::ReleaseInfo release;
+        std::string error;
+        REQUIRE(helix::parse_github_release(ad5m_only, release, error,
+                                            helix::platform::release_asset_keys("armv7", board)));
+        CHECK(release.download_url.empty());
+    }
+}
+
+TEST_CASE("a release only GitHub announces is refused at the check, never offered for install",
+          "[update_checker][signature][2235]") {
+    // A printer that reaches GitHub but not the release server: the GitHub fallback finds
+    // the newer release with a download for this board, but no signature vouches for it.
+    const std::vector<std::string> pi{"pi"};
+    UpdateChecker::ReleaseInfo github;
+    std::string error;
+    REQUIRE(helix::parse_github_release(R"({"tag_name": "v1.0.5", "assets": [)" +
+                                            asset_json("helixscreen-pi.zip") + R"(]})",
+                                        github, error, pi));
+    REQUIRE_FALSE(github.download_url.empty());
+    REQUIRE_FALSE(github.signature_verified);
+
+    const auto newer = helix::decide_check_outcome("1.0.4", github, pi);
+    CHECK(newer.status == UpdateChecker::Status::Error);
+    CHECK(newer.refusal == helix::CheckRefusal::Unverified);
+    const auto older = helix::decide_check_outcome("1.1.0", github, pi);
+    CHECK(older.status == UpdateChecker::Status::Error);
+    CHECK_FALSE(older.is_downgrade);
+    CHECK(helix::decide_check_outcome("1.0.5", github, pi).status ==
+          UpdateChecker::Status::UpToDate);
+
+    // Signed but with no hash for the download: start_download() refuses it too.
+    UpdateChecker::ReleaseInfo signed_release = github;
+    signed_release.signature_verified = true;
+    CHECK(helix::decide_check_outcome("1.0.4", signed_release, pi).refusal ==
+          helix::CheckRefusal::Unverified);
+
+    signed_release.sha256 = "0000000000000000000000000000000000000000000000000000000000000001";
+    const auto offered = helix::decide_check_outcome("1.0.4", signed_release, pi);
+    CHECK(offered.status == UpdateChecker::Status::UpdateAvailable);
+    CHECK(offered.refusal == helix::CheckRefusal::None);
+
+    SECTION("the row names the version and the unreachable release server") {
+        auto& checker = UpdateChecker::instance();
+        checker.clear_cache();
+        checker.init();
+        UpdateChecker::ReleaseInfo board_release;
+        board_release.version = "99.0.0";
+        board_release.tag_name = "v99.0.0";
+        board_release.download_url = "https://github.com/x/helixscreen-this-board.zip";
+        REQUIRE(helix::release_has_build_for_this_board(board_release));
+
+        UpdateCheckerTestAccess::report_fetched_release(checker, board_release, "1.0.4");
+        helix::ui::UpdateQueue::instance().drain();
+
+        CHECK(lv_subject_get_int(checker.status_subject()) ==
+              static_cast<int>(UpdateChecker::Status::Error));
+        const std::string shown = lv_subject_get_string(checker.version_text_subject());
+        CHECK(shown.find("release server") != std::string::npos);
+        CHECK(shown.find("v99.0.0") != std::string::npos);
+        CHECK(std::string(lv_subject_get_string(checker.new_version_subject())).empty());
+        checker.clear_cache();
+        checker.shutdown();
+    }
 }
 
 TEST_CASE("a Creator 5 Pro is refused a release with no mips asset on the main thread",
@@ -418,10 +873,27 @@ TEST_CASE("a Creator 5 Pro is refused a release with no mips asset on the main t
     CHECK(shown.find("no build for the FlashForge Creator 5 Pro") != std::string::npos);
     CHECK(shown.find("v1.0.5") != std::string::npos);
 
-    // An error with no release attached keeps its own text.
-    UpdateCheckerTestAccess::report_result(checker, UpdateChecker::Status::Error, std::nullopt,
-                                           "boom");
-    helix::ui::UpdateQueue::instance().drain();
+    // new_version names the release on offer and is cleared by any other result; an
+    // error with no release attached keeps its own text.
+    UpdateChecker::ReleaseInfo offered;
+    offered.version = "9.9.9";
+    struct Report {
+        UpdateChecker::Status status;
+        std::optional<UpdateChecker::ReleaseInfo> info;
+        const char* error;
+        const char* new_version;
+    };
+    const Report reports[] = {
+        {UpdateChecker::Status::UpdateAvailable, offered, "", "9.9.9"},
+        {UpdateChecker::Status::UpToDate, std::nullopt, "", ""},
+        {UpdateChecker::Status::UpdateAvailable, offered, "", "9.9.9"},
+        {UpdateChecker::Status::Error, std::nullopt, "boom", ""},
+    };
+    for (const Report& r : reports) {
+        UpdateCheckerTestAccess::report_result(checker, r.status, r.info, r.error);
+        helix::ui::UpdateQueue::instance().drain();
+        CHECK(std::string(lv_subject_get_string(checker.new_version_subject())) == r.new_version);
+    }
     CHECK(std::string(lv_subject_get_string(checker.version_text_subject())).find("boom") !=
           std::string::npos);
 
@@ -516,9 +988,7 @@ TEST_CASE("GitHub release takes the first asset key it carries", "[update_checke
     }
 }
 
-// ============================================================================
 // Version Prefix Stripping
-// ============================================================================
 
 TEST_CASE("Version prefix stripping", "[update_checker][version]") {
     SECTION("strips lowercase v") {
@@ -542,9 +1012,7 @@ TEST_CASE("Version prefix stripping", "[update_checker][version]") {
     }
 }
 
-// ============================================================================
 // Error Handling Scenarios
-// ============================================================================
 
 TEST_CASE("Update checker error scenarios", "[update_checker][error]") {
     UpdateChecker::ReleaseInfo release;
@@ -576,9 +1044,7 @@ TEST_CASE("Update checker error scenarios", "[update_checker][error]") {
     CHECK_FALSE(error.empty());
 }
 
-// ============================================================================
 // UpdateChecker Interface Tests (TO BE ENABLED)
-// ============================================================================
 //
 // These tests define the expected UpdateChecker interface. They will fail to
 // compile until update_checker.h is created. Uncomment after implementation.
@@ -671,16 +1137,12 @@ TEST_CASE("UpdateChecker lifecycle", "[update_checker][lifecycle]") {
     }
 }
 
-// [slow]: the thread-neutrality assertion below compares live_thread_count()
-// before and after, and that reads /proc/self/status "Threads:", which still
-// counts a thread the kernel has not finished reaping. A correctly JOINED libhv
-// loop therefore lingers in the count for a moment, so under the 96-way parallel
-// shard pool this reports 9 == 8 and reads as the very leak it exists to catch
-// (seen twice; passes 5/5 in isolation). Keeping it out of the parallel run
-// preserves what it is for - naming a regression at its source rather than as a
-// crash in an unrelated test (prestonbrown/helixscreen#1212) - without the false
-// positive. A condition-based wait for the count to settle would let it come
-// back into the default run.
+// [slow]: the thread-neutrality assertion below reads a process-wide count, so
+// a case sharing the fast tier's processes could start or end a thread of its
+// own between the two samples. It reads the settled count and bounds it from
+// above: a correctly joined libhv loop can stay listed for a moment while the
+// kernel reaps it, and one sample would read that as the very leak this case
+// exists to name at its source (prestonbrown/helixscreen#1212).
 TEST_CASE("UpdateChecker callback is optional", "[update_checker][callback][slow]") {
     // Hermetic by construction: no real network. The dev channel reads its
     // endpoint from the root-owned update_urls.json (settings.json's copy is
@@ -695,10 +1157,6 @@ TEST_CASE("UpdateChecker callback is optional", "[update_checker][callback][slow
     // reset_config_singleton() wipes these config keys again for the next test;
     // the ScopedUpdateUrls guard restores the state dir itself.
     auto* config = Config::get_instance();
-    // Dev and Beta are gated behind /beta_features - get_channel() reports Stable
-    // for either one while beta is locked, which would send this check at the real
-    // stable endpoint instead of the loopback port below.
-    config->set<bool>("/beta_features", true);
     config->set<int>("/update/channel", 2); // Dev
     helix::test::ScopedUpdateUrls urls("helix_dev_url", R"({"dev_url": "http://127.0.0.1:1/"})");
 
@@ -745,13 +1203,13 @@ TEST_CASE("UpdateChecker callback is optional", "[update_checker][callback][slow
         // libhv's requests:: client spins up event-loop threads that outlive the
         // call, and an unjoined loop later fires on freed state and crashes an
         // unrelated test (prestonbrown/helixscreen#1212).
-        CHECK(helix::test::live_thread_count() == threads_before);
+        const int threads_added =
+            helix::test::settled_live_thread_count(threads_before) - threads_before;
+        CHECK(threads_added <= 0);
     }
 }
 
-// ============================================================================
 // Real-World Scenario Tests
-// ============================================================================
 
 TEST_CASE("Real-world update scenarios", "[update_checker][scenarios]") {
     SECTION("typical GitHub release response") {
@@ -801,9 +1259,7 @@ TEST_CASE("Real-world update scenarios", "[update_checker][scenarios]") {
     }
 }
 
-// ============================================================================
 // Edge Cases and Boundary Conditions
-// ============================================================================
 
 TEST_CASE("Version edge cases", "[update_checker][edge]") {
     SECTION("version with build metadata") {
@@ -824,9 +1280,7 @@ TEST_CASE("Version edge cases", "[update_checker][edge]") {
     }
 }
 
-// ============================================================================
 // LVGL Subject Integration Tests
-// ============================================================================
 
 TEST_CASE("UpdateChecker subject initialization", "[update_checker][subjects]") {
     auto& checker = UpdateChecker::instance();
@@ -915,9 +1369,7 @@ TEST_CASE("JSON edge cases", "[update_checker][json][edge]") {
     }
 }
 
-// ============================================================================
 // Download Status Types and Subjects
-// ============================================================================
 
 TEST_CASE("UpdateChecker download status enum values", "[update_checker]") {
     REQUIRE(static_cast<int>(UpdateChecker::DownloadStatus::Idle) == 0);
@@ -970,11 +1422,26 @@ TEST_CASE("UpdateChecker download subjects exist after init", "[update_checker]"
     checker.shutdown();
 }
 
+TEST_CASE("The download directory comes from the environment the download was planned with",
+          "[update_checker]") {
+    helix::ScopedEnv planned_tmpdir("TMPDIR", "/helix-planned-tmpdir");
+    const auto planned = helix::ChildEnvironment::snapshot();
+    // The main thread changes the environment after the plan was made.
+    helix::ScopedEnv changed_tmpdir("TMPDIR", "/helix-changed-later");
+
+    const auto candidates = UpdateChecker::download_dir_candidates(planned);
+    const auto has = [&](const char* dir) {
+        return std::find(candidates.begin(), candidates.end(), dir) != candidates.end();
+    };
+    CHECK(has("/helix-planned-tmpdir"));
+    CHECK_FALSE(has("/helix-changed-later"));
+}
+
 TEST_CASE("UpdateChecker get_download_path returns valid path", "[update_checker]") {
     auto& checker = UpdateChecker::instance();
     checker.init();
 
-    auto path = checker.get_download_path();
+    auto path = checker.get_download_path(helix::ChildEnvironment::snapshot());
     REQUIRE(!path.empty());
     REQUIRE(path.find("helixscreen-update.tar.gz") != std::string::npos);
 
@@ -1315,28 +1782,38 @@ TEST_CASE("UpdateChecker compute_update_staging_dir derives a safe subdir", "[up
     }
 }
 
-TEST_CASE("UpdateChecker required_download_space_bytes scales with download size",
+TEST_CASE("UpdateChecker required_download_space_bytes asks for what the installer needs",
           "[update_checker]") {
     using UC = UpdateChecker;
+    constexpr uint64_t kMiB = 1024ULL * 1024ULL;
 
-    // Unknown size → fixed default. Bounded both ways so the constant
-    // can't silently drift back up and over-block tight-rootfs devices.
-    auto unknown = UC::required_download_space_bytes(0);
-    REQUIRE(unknown >= 120ULL * 1024 * 1024);
-    REQUIRE(unknown <= 130ULL * 1024 * 1024);
+    // install.sh's extract_release refuses unless TMP_DIR's filesystem holds
+    // three times the archive plus 20 MB, measured with the archive already on
+    // disk beside it. The installer rounds the archive up to whole megabytes
+    // and the free space down, and the installer script is extracted beside the
+    // archive first: 70 + 3 x 70 + 20 + 8, and 500 + 3 x 500 + 20 + 8.
+    REQUIRE(UC::required_download_space_bytes(70 * kMiB) == 308 * kMiB);
+    REQUIRE(UC::required_download_space_bytes(500 * kMiB) == 2028 * kMiB);
 
-    // Tiny download → safety floor
-    auto tiny = UC::required_download_space_bytes(1024);
-    REQUIRE(tiny >= 50ULL * 1024 * 1024);
+    // A small archive stays at the safety floor.
+    REQUIRE(UC::required_download_space_bytes(1024) == 50 * kMiB);
 
-    // Realistic 70 MB download → 1.2x + buffer ≈ 94 MB
-    auto realistic = UC::required_download_space_bytes(70ULL * 1024 * 1024);
-    REQUIRE(realistic > 70ULL * 1024 * 1024);
-    REQUIRE(realistic < 110ULL * 1024 * 1024);
+    // Unknown size: the same rule for the largest archive a release ships, 80 MB.
+    REQUIRE(UC::required_download_space_bytes(0) == 348 * kMiB);
+}
 
-    // Large download → scales up
-    auto large = UC::required_download_space_bytes(500ULL * 1024 * 1024);
-    REQUIRE(large > 500ULL * 1024 * 1024);
+TEST_CASE("UpdateChecker suppression reason names the cause that fired", "[update_checker]") {
+    using UC = UpdateChecker;
+    CHECK(
+        std::string(UC::suppression_reason(true, true)).find("HELIX_DISABLE_AUTO_UPDATES is set") !=
+        std::string::npos);
+    // A platform whose default is firmware-managed, with the flag unset: the
+    // report must not send support looking for a flag nobody set.
+    const std::string platform_default = UC::suppression_reason(false, true);
+    CHECK(platform_default.find("HELIX_DISABLE_AUTO_UPDATES is set") == std::string::npos);
+    CHECK(platform_default.find("platform") != std::string::npos);
+    CHECK(std::string(UC::suppression_reason(false, false)) ==
+          "install tree not writable and root not obtainable");
 }
 
 TEST_CASE("statvfs result wider than 32-bit doesn't truncate", "[update_checker]") {
@@ -1376,7 +1853,7 @@ TEST_CASE("UpdateChecker get_platform_asset_name format", "[update_checker]") {
     checker.shutdown();
 }
 
-TEST_CASE_METHOD(HelixTestFixture, "UpdateChecker download requires cached update",
+TEST_CASE_METHOD(HelixTestFixture, "UpdateChecker download requires a signed, cached update",
                  "[update_checker]") {
     auto& checker = UpdateChecker::instance();
     checker.init();
@@ -1386,17 +1863,15 @@ TEST_CASE_METHOD(HelixTestFixture, "UpdateChecker download requires cached updat
     checker.start_download();
     REQUIRE(checker.get_download_status() == UpdateChecker::DownloadStatus::Error);
 
-    checker.shutdown();
-}
+    // A release the GitHub fallback found can announce an update, never install one.
+    checker.report_download_status(UpdateChecker::DownloadStatus::Idle, 0, "");
+    UpdateCheckerTestAccess::seed_available_update(checker, "9.9.9", "", false);
+    checker.start_download();
+    CHECK(checker.get_download_status() == UpdateChecker::DownloadStatus::Error);
+    CHECK(checker.get_download_error() == "The release list's signature could not be verified");
+    CHECK_FALSE(checker.download_in_flight());
 
-TEST_CASE("UpdateChecker cancel_download sets cancelled flag", "[update_checker]") {
-    auto& checker = UpdateChecker::instance();
-    checker.init();
-
-    checker.cancel_download();
-    // Verify it doesn't crash and state is not Downloading
-    REQUIRE(checker.get_download_status() != UpdateChecker::DownloadStatus::Downloading);
-
+    checker.clear_cache();
     checker.shutdown();
 }
 
@@ -1504,9 +1979,7 @@ TEST_CASE("UpdateChecker platform key defaults to pi in native build",
     checker.shutdown();
 }
 
-// ============================================================================
 // Dismissed Version Tests
-// ============================================================================
 
 TEST_CASE("UpdateChecker dismissed version logic", "[update_checker][dismissed]") {
     auto& checker = UpdateChecker::instance();
@@ -1555,9 +2028,7 @@ TEST_CASE("UpdateChecker dismissed version logic", "[update_checker][dismissed]"
     checker.shutdown();
 }
 
-// ============================================================================
 // Auto-Check Timer Tests
-// ============================================================================
 
 TEST_CASE("UpdateChecker auto-check timer lifecycle", "[update_checker][auto_check]") {
     auto& checker = UpdateChecker::instance();
@@ -1618,9 +2089,7 @@ TEST_CASE("UpdateChecker notification subjects exist after init", "[update_check
     checker.shutdown();
 }
 
-// ============================================================================
 // Installer Resolution Tests (tarball extraction preference)
-// ============================================================================
 
 namespace {
 
@@ -1781,14 +2250,12 @@ TEST_CASE("Tarball installer extraction creates correct structure", "[update_che
     remove_dir(tmp);
 }
 
-// ============================================================================
 // extract_installer_from_tarball tests
 //
 // These tests exercise the actual production code path that was silently broken
 // by the gunzip -k incompatibility on older BusyBox. They call
 // UpdateChecker::extract_installer_from_tarball() directly to verify the logic
 // that do_install() depends on.
-// ============================================================================
 
 namespace {
 
@@ -1811,7 +2278,126 @@ std::string get_update_fixture_dir() {
     return "";
 }
 
+/// A release tarball in @p tmp whose helixscreen/install.sh is @p script.
+std::string installer_tarball(const std::string& tmp, const std::string& script) {
+    const std::string inner = tmp + "/helixscreen";
+    mkdir(inner.c_str(), 0755);
+    create_file(inner + "/install.sh", script, true);
+    const std::string cmd =
+        "cd " + tmp + " && COPYFILE_DISABLE=1 tar czf release.tar.gz helixscreen/install.sh";
+    REQUIRE(std::system(cmd.c_str()) == 0);
+    return tmp + "/release.tar.gz";
+}
+
+/// Runs do_install() on this thread, for an install that ends before the
+/// restart: test mode, a failing install.sh, a timeout. A forked child of this
+/// threaded process would inherit every lock another thread held at the fork,
+/// spdlog's among them, and hang on the first it took. What the install reads
+/// from the process is put back when this ends.
+class InProcessInstall {
+  public:
+    explicit InProcessInstall(const std::string& tmp)
+        : checker_(UpdateChecker::instance()), settings_(checker_),
+          fallback_(std::exchange(helix::app_constants::update::detail::backup_fallback_dir_ref(),
+                                  tmp + "/.helixscreen")) {
+        get_runtime_config()->test_mode = false;
+        UpdateCheckerTestAccess::set_install_log(checker_, tmp + "/install.log");
+        UpdateCheckerTestAccess::set_restart_action(checker_, [] {});
+        UpdateCheckerTestAccess::set_status_hold_ms(checker_, 0, 0);
+        // install.sh exits in milliseconds; the production 200 ms poll would be most of the case.
+        UpdateCheckerTestAccess::set_install_poll_interval(checker_, std::chrono::milliseconds(5));
+    }
+    ~InProcessInstall() {
+        helix::app_constants::update::detail::backup_fallback_dir_ref() = fallback_;
+    }
+    InProcessInstall(const InProcessInstall&) = delete;
+    InProcessInstall& operator=(const InProcessInstall&) = delete;
+
+    UpdateChecker& checker() {
+        return checker_;
+    }
+    void run(const std::string& tarball) {
+        UpdateCheckerTestAccess::do_install(checker_, tarball);
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+    }
+
+  private:
+    ScopedRuntimeConfig runtime_;
+    UpdateChecker& checker_;
+    UpdateCheckerTestAccess::ScopedInstallSettings settings_;
+    std::string fallback_;
+};
+
+/// Set only in the process run_install_case_in_fresh_process() starts.
+constexpr const char* kFreshInstallEnv = "HELIX_UPDATE_INSTALL_CHILD_CASE";
+
+/// Runs the hidden case @p name in a fresh helix-tests process, for an install
+/// that reaches its restart. That changes the process past what a case can put
+/// back (the once-only restart latch, the working directory, saved config), and
+/// a forked child of this threaded process would hang on any lock another
+/// thread held at the fork.
+void run_install_case_in_fresh_process(const char* name) {
+    const helix::test::ChildRun child =
+        helix::test::run_case_in_fresh_process(name, kFreshInstallEnv);
+    INFO(child.output);
+    CHECK(child.rc == 0);
+}
+
+/// The hidden cases run only in the process their visible case starts.
+void skip_outside_fresh_install_process() {
+    if (std::getenv(kFreshInstallEnv) == nullptr) {
+        SKIP("runs only in the process its [do_install] case starts");
+    }
+}
+
+/// The version an automatic install of 9.9.9 records for the scheduler, when
+/// its install.sh exits with @p exit_code.
+std::string automatic_install_records(int exit_code) {
+    auto tmp = make_temp_dir("helix_install_recorded");
+    REQUIRE(!tmp.empty());
+    const std::string tarball =
+        installer_tarball(tmp, "#!/bin/sh\nexit " + std::to_string(exit_code) + "\n");
+    ScopedRuntimeConfig scoped_config;
+    get_runtime_config()->test_mode = false;
+    helix::app_constants::update::detail::backup_fallback_dir_ref() = tmp + "/.helixscreen";
+    helix::app_constants::update::detail::legacy_self_restart_sentinel_ref() =
+        tmp + "/helixscreen_self_restart";
+    auto& checker = UpdateChecker::instance();
+    UpdateCheckerTestAccess::seed_available_update(checker, "9.9.9");
+    UpdateCheckerTestAccess::set_install_log(checker, tmp + "/install.log");
+    UpdateCheckerTestAccess::set_machine_busy_hook(checker, [] { return false; });
+    UpdateCheckerTestAccess::set_stop_after_arm(checker, true);
+    UpdateCheckerTestAccess::set_install_root(checker, tmp + "/helixscreen-app");
+    UpdateCheckerTestAccess::set_restart_action(checker, [] {});
+    UpdateCheckerTestAccess::set_status_hold_ms(checker, 0, 0);
+    UpdateCheckerTestAccess::do_install_automatic(checker, tarball);
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    remove_dir(tmp);
+    return Config::get_instance()->get<std::string>("/update/auto_installed_version", "");
+}
+
 } // namespace
+
+TEST_CASE("An in-process install puts the checker's install settings back",
+          "[update_checker][installer][do_install]") {
+    auto& checker = UpdateChecker::instance();
+    const auto before = UpdateCheckerTestAccess::plan_for_main_thread(checker);
+    auto tmp = make_temp_dir("helix_install_restore");
+    REQUIRE(!tmp.empty());
+    {
+        InProcessInstall install(tmp);
+        UpdateCheckerTestAccess::set_install_timeout(checker,
+                                                     before.timeout + std::chrono::seconds(1));
+        const auto during = UpdateCheckerTestAccess::plan_for_main_thread(checker);
+        REQUIRE(during.poll_interval != before.poll_interval);
+        REQUIRE(during.timeout != before.timeout);
+    }
+    const auto after = UpdateCheckerTestAccess::plan_for_main_thread(checker);
+    CHECK(after.poll_interval == before.poll_interval);
+    CHECK(after.timeout == before.timeout);
+    CHECK(after.install_log_override == before.install_log_override);
+    remove_dir(tmp);
+}
 
 TEST_CASE("do_install never runs the installer in test mode",
           "[update_checker][installer][do_install][test_mode]") {
@@ -1821,40 +2407,323 @@ TEST_CASE("do_install never runs the installer in test mode",
     // An installer that only leaves a marker, so a missing gate shows up as the
     // marker existing rather than as anything done to the host.
     const std::string marker = tmp + "/installer_ran";
-    std::string inner = tmp + "/helixscreen";
-    mkdir(inner.c_str(), 0755);
-    create_file(inner + "/install.sh", "#!/bin/sh\ntouch '" + marker + "'\n", true);
-    const std::string tarball = tmp + "/release.tar.gz";
-    std::string cmd =
-        "cd " + tmp + " && COPYFILE_DISABLE=1 tar czf release.tar.gz helixscreen/install.sh";
-    REQUIRE(std::system(cmd.c_str()) == 0);
+    const std::string tarball = installer_tarball(tmp, "#!/bin/sh\ntouch '" + marker + "'\n");
 
-    // A child process makes the install: past the installer, do_install()
-    // ends the process to restart it, which would take the assertions with it.
-    const pid_t pid = fork();
-    if (pid == 0) {
-        ScopedRuntimeConfig scoped_config;
+    {
+        InProcessInstall install(tmp);
         get_runtime_config()->test_mode = true;
-        auto& checker = UpdateChecker::instance();
-        UpdateCheckerTestAccess::set_restart_action(checker, [] {});
-        UpdateCheckerTestAccess::set_status_hold_ms(checker, 0, 0);
-        UpdateCheckerTestAccess::do_install(checker, tarball);
-        _exit(0);
-    }
-    REQUIRE(pid > 0);
-    int wstatus = 0;
-    for (int i = 0; i < 3000 && waitpid(pid, &wstatus, WNOHANG) == 0; ++i)
-        usleep(10 * 1000);
-    if (waitpid(pid, &wstatus, WNOHANG) == 0) {
-        kill(pid, SIGKILL);
-        waitpid(pid, &wstatus, 0);
-        FAIL("do_install did not return within 30s");
+        install.run(tarball);
     }
 
     CHECK(access(marker.c_str(), F_OK) != 0);
     CHECK(access(tarball.c_str(), F_OK) != 0);
 
     remove_dir(tmp);
+}
+
+// [slow]: it waits out a 150 ms install timeout, the margin install.sh needs to start its child.
+TEST_CASE("A timed-out install.sh is stopped together with everything it started",
+          "[update_checker][installer][do_install][slow]") {
+    auto tmp = make_temp_dir("helix_install_timeout");
+    REQUIRE(!tmp.empty());
+    // An installer stuck in a pipeline, with a child of its own still running.
+    const std::string child_pid = tmp + "/child_pid";
+    const std::string tarball = installer_tarball(tmp, "#!/bin/sh\nsleep 300 &\necho $! > '" +
+                                                           child_pid + "'\nsleep 300\n");
+
+    {
+        InProcessInstall install(tmp);
+        // Long enough for install.sh to start its child on a loaded runner.
+        UpdateCheckerTestAccess::set_install_timeout(install.checker(),
+                                                     std::chrono::milliseconds(150));
+        install.run(tarball);
+    }
+
+    std::ifstream in(child_pid);
+    pid_t child = 0;
+    REQUIRE(in >> child);
+    REQUIRE(child > 0);
+    // Killed means gone, or a zombie: whichever ancestor reaps orphans here
+    // takes the process asynchronously, so poll for it.
+    const bool gone = wait_until_dead(child, std::chrono::seconds(2));
+    if (!gone) {
+        kill(child, SIGKILL);
+    }
+    CHECK(gone);
+
+    remove_dir(tmp);
+}
+
+TEST_CASE("The installer is told the platform of the build that runs it",
+          "[update_checker][installer][do_install]") {
+    auto tmp = make_temp_dir("helix_install_platform");
+    REQUIRE(!tmp.empty());
+    const std::string seen = tmp + "/seen_platform";
+    const std::string tarball =
+        installer_tarball(tmp, "#!/bin/sh\nprintf '%s %s' \"${HELIX_APP_PLATFORM-unset}\" "
+                               "\"${HELIX_SELF_UPDATE-unset}\" > '" +
+                                   seen + "'\nexit 1\n");
+
+    {
+        helix::ScopedEnv no_platform("HELIX_APP_PLATFORM", nullptr);
+        helix::ScopedEnv no_self_update("HELIX_SELF_UPDATE", nullptr);
+        InProcessInstall install(tmp);
+        install.run(tarball);
+        // Set for install.sh alone: the app's own environment stays as it was.
+        CHECK(std::getenv("HELIX_APP_PLATFORM") == nullptr);
+        CHECK(std::getenv("HELIX_SELF_UPDATE") == nullptr);
+    }
+
+    std::ifstream in(seen);
+    std::string seen_by_installer((std::istreambuf_iterator<char>(in)),
+                                  std::istreambuf_iterator<char>());
+    REQUIRE_FALSE(helix::platform::current_key().empty());
+    CHECK(seen_by_installer == helix::platform::current_key() + " 1");
+
+    remove_dir(tmp);
+}
+
+TEST_CASE("A program not on PATH is not run, even with one of that name in the working directory",
+          "[update_checker][installer]") {
+    namespace fs = std::filesystem;
+    auto tmp = make_temp_dir("helix_exec_cwd");
+    REQUIRE(!tmp.empty());
+    const std::string ran = tmp + "/ran";
+    // A shell redirect, not touch: the child's PATH names no directory with tools.
+    create_file(tmp + "/helix-cwd-only-tool", "#!/bin/sh\n: > '" + ran + "'\nexit 0\n", true);
+    const std::string empty_dir = tmp + "/empty";
+    mkdir(empty_dir.c_str(), 0755);
+
+    auto env = helix::ChildEnvironment::snapshot();
+    env.set("PATH", empty_dir);
+    const fs::path cwd = fs::current_path();
+    REQUIRE(chdir(tmp.c_str()) == 0);
+    const int rc = UpdateChecker::safe_exec({"helix-cwd-only-tool"}, env);
+    REQUIRE(chdir(cwd.c_str()) == 0);
+
+    CHECK(rc == 127);
+    CHECK(access(ran.c_str(), F_OK) != 0);
+
+    remove_dir(tmp);
+}
+
+TEST_CASE("An install's children get the environment the main thread planned it with",
+          "[update_checker][installer][do_install]") {
+    auto tmp = make_temp_dir("helix_install_env_snapshot");
+    REQUIRE(!tmp.empty());
+    const std::string seen = tmp + "/seen";
+    const std::string tarball =
+        installer_tarball(tmp, "#!/bin/sh\nprintf '%s' \"${HELIX_ENV_SNAPSHOT_PROBE-unset}\" > '" +
+                                   seen + "'\nexit 1\n");
+
+    {
+        helix::ScopedEnv probe("HELIX_ENV_SNAPSHOT_PROBE", nullptr);
+        InProcessInstall install(tmp);
+        // The plan is made on the main thread; the install runs later, on the
+        // download worker, while the main thread may have changed environ.
+        const auto worker = UpdateCheckerTestAccess::make_download_worker(install.checker());
+        setenv("HELIX_ENV_SNAPSHOT_PROBE", "set-after-planning", 1);
+        UpdateCheckerTestAccess::do_install_as(install.checker(), worker, tarball);
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+    }
+
+    std::ifstream in(seen);
+    std::string value((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    CHECK(value == "unset");
+
+    remove_dir(tmp);
+}
+
+TEST_CASE("The install log falls back beside the backups, outside the install tree",
+          "[update_checker][installer][do_install]") {
+    auto tmp = make_temp_dir("helix_install_log");
+    REQUIRE(!tmp.empty());
+    const std::string tarball = installer_tarball(tmp, "#!/bin/sh\necho from-installer\nexit 1\n");
+    const std::string fallback = tmp + "/.helixscreen";
+    mkdir(fallback.c_str(), 0755);
+
+    {
+        InProcessInstall install(tmp);
+        // Unwritable even for root, so the fallback is always taken.
+        UpdateCheckerTestAccess::set_install_log(install.checker(),
+                                                 "/proc/helix-no-such-dir/install.log");
+        install.run(tarball);
+    }
+
+    std::ifstream log(fallback + "/helixscreen-install.log");
+    std::string line;
+    std::getline(log, line);
+    CHECK(line == "from-installer");
+    CHECK(access((tarball + ".install.log").c_str(), F_OK) != 0);
+
+    remove_dir(tmp);
+}
+
+TEST_CASE("do_install holds the self-restart sentinel while install.sh runs",
+          "[update_checker][installer][do_install][sentinel]") {
+    auto tmp = make_temp_dir("helix_install_sentinel");
+    REQUIRE(!tmp.empty());
+    const std::string sentinel = tmp + "/.helixscreen/self_restart_sentinel";
+
+    // A failing installer that records what it saw: the sentinel exists, and
+    // names it, while it runs. The app names the pid once the fork returns, so
+    // the installer waits (5 s at most) for the sentinel to say something.
+    const std::string seen = tmp + "/seen";
+    const std::string tarball = installer_tarball(
+        tmp, "#!/bin/sh\ni=0\nwhile [ ! -s '" + sentinel +
+                 "' ] && [ $i -lt 500 ]; do sleep 0.01; i=$((i+1)); done\n{ cat '" + sentinel +
+                 "' 2>/dev/null || echo missing; echo \"self=$$\"; } > '" + seen + "'\nexit 1\n");
+
+    {
+        InProcessInstall install(tmp);
+        install.run(tarball);
+    }
+
+    std::ifstream in(seen);
+    std::string named, self;
+    std::getline(in, named);
+    std::getline(in, self);
+    CHECK(self == "self=" + named);
+    // The install failed, so no restart follows and the sentinel is gone.
+    CHECK(access(sentinel.c_str(), F_OK) != 0);
+
+    remove_dir(tmp);
+}
+
+// [slow]: a fresh helix-tests process and its install take about 0.3 s.
+TEST_CASE("A reconnect during the restart hold keeps the sentinel of a successful install",
+          "[update_checker][installer][do_install][sentinel][slow]") {
+    run_install_case_in_fresh_process("install child: a reconnect during the restart hold");
+}
+
+TEST_CASE("install child: a reconnect during the restart hold", "[.update_install_child]") {
+    skip_outside_fresh_install_process();
+    auto tmp = make_temp_dir("helix_install_hold");
+    REQUIRE(!tmp.empty());
+    const std::string fallback = tmp + "/.helixscreen";
+    const std::string sentinel = fallback + "/self_restart_sentinel";
+    const std::string legacy = tmp + "/helixscreen_self_restart";
+    const std::string tarball = installer_tarball(tmp, "#!/bin/sh\nexit 0\n");
+
+    ScopedRuntimeConfig scoped_config;
+    get_runtime_config()->test_mode = false;
+    helix::app_constants::update::detail::backup_fallback_dir_ref() = fallback;
+    helix::app_constants::update::detail::legacy_self_restart_sentinel_ref() = legacy;
+    auto& checker = UpdateChecker::instance();
+    UpdateCheckerTestAccess::set_install_log(checker, tmp + "/install.log");
+    // The restart action stands in for the exit that follows the status hold:
+    // a reconnect lands here, after the sentinel lost its pid and before exit.
+    UpdateCheckerTestAccess::set_restart_action(checker, [&checker, &sentinel] {
+        std::error_code ec;
+        std::filesystem::last_write_time(
+            sentinel, std::filesystem::file_time_type::clock::now() - std::chrono::seconds(60), ec);
+        helix::test::FakeMoonrakerClient client;
+        checker.settle_sentinel_after_connect(client);
+    });
+    UpdateCheckerTestAccess::set_status_hold_ms(checker, 0, 0);
+    // No main loop drains the queued restart, so the worker's own restart is the one that fires.
+    UpdateCheckerTestAccess::set_restart_marshal_timeout_ms(checker, 0);
+    UpdateCheckerTestAccess::do_install(checker, tarball);
+    CHECK(access(sentinel.c_str(), F_OK) == 0);
+    // The legacy sentinel lands at its configured path, never the host's /tmp.
+    CHECK(access(legacy.c_str(), F_OK) == 0);
+
+    remove_dir(tmp);
+}
+
+TEST_CASE("A manual install ends an automatic update's rollback trial first",
+          "[update_checker][installer][do_install][rollback]") {
+    auto tmp = make_temp_dir("helix_install_disarm");
+    REQUIRE(!tmp.empty());
+    const std::string guard = tmp + "/rollback";
+    mkdir(guard.c_str(), 0755);
+    const std::string armed = guard + "/update_rollback.armed";
+    create_file(armed, "install_dir=/x\n", false);
+
+    // The installer records whether the trial was still armed when it ran.
+    const std::string seen = tmp + "/seen";
+    const std::string tarball = installer_tarball(
+        tmp, "#!/bin/sh\n{ [ -e '" + armed + "' ] && echo armed || echo disarmed; } > '" + seen +
+                 "'\nexit 1\n");
+
+    {
+        helix::ScopedEnv rollback_dir("HELIX_ROLLBACK_DIR", guard.c_str());
+        InProcessInstall install(tmp);
+        install.run(tarball); // a manual (user) install
+    }
+
+    std::ifstream in(seen);
+    std::string state;
+    std::getline(in, state);
+    CHECK(state == "disarmed");
+    CHECK(access(armed.c_str(), F_OK) != 0);
+
+    remove_dir(tmp);
+}
+
+// [slow]: a fresh helix-tests process and its install take about 0.3 s.
+TEST_CASE("An automatic install that fails after its swap arms the guard from the swap note",
+          "[update_checker][installer][do_install][rollback][slow]") {
+    run_install_case_in_fresh_process(
+        "install child: an automatic install that fails after its swap");
+}
+
+TEST_CASE("install child: an automatic install that fails after its swap",
+          "[.update_install_child]") {
+    skip_outside_fresh_install_process();
+    auto tmp = make_temp_dir("helix_install_swapped");
+    REQUIRE(!tmp.empty());
+    const std::string guard = tmp + "/rollback";
+    mkdir(guard.c_str(), 0755);
+    const std::string previous = tmp + "/helixscreen-app.old";
+    // An installer that swapped the tree (and says so), then failed.
+    const std::string tarball =
+        installer_tarball(tmp, "#!/bin/sh\nprintf 'previous_dir=%s\\n' '" + previous +
+                                   "' > \"$HELIX_UPDATE_SWAPPED_FILE\"\nexit 1\n");
+
+    ScopedRuntimeConfig scoped_config;
+    get_runtime_config()->test_mode = false;
+    helix::ScopedEnv rollback_dir("HELIX_ROLLBACK_DIR", guard.c_str());
+    helix::update::set_auto_rollback_supported_for_test(true);
+    helix::app_constants::update::detail::backup_fallback_dir_ref() = tmp + "/.helixscreen";
+    auto& checker = UpdateChecker::instance();
+    UpdateCheckerTestAccess::set_install_log(checker, tmp + "/install.log");
+    UpdateCheckerTestAccess::set_machine_busy_hook(checker, [] { return false; });
+    UpdateCheckerTestAccess::set_stop_after_arm(checker, true);
+    UpdateCheckerTestAccess::set_install_root(checker, tmp + "/helixscreen-app");
+    UpdateCheckerTestAccess::set_restart_action(checker, [] {});
+    UpdateCheckerTestAccess::set_status_hold_ms(checker, 0, 0);
+    UpdateCheckerTestAccess::do_install_automatic(checker, tarball);
+
+    std::ifstream in(guard + "/update_rollback.armed");
+    std::string marker((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    CHECK(marker.find("install_dir=" + tmp + "/helixscreen-app\n") != std::string::npos);
+    CHECK(marker.find("previous_dir=" + previous + "\n") != std::string::npos);
+    CHECK(access((guard + "/update_rollback.swapped").c_str(), F_OK) != 0);
+
+    remove_dir(tmp);
+}
+
+// [slow]: a fresh helix-tests process and its install take about 0.3 s.
+TEST_CASE("An automatic install that succeeds records its version for the scheduler",
+          "[update_checker][installer][do_install][auto_update][slow]") {
+    run_install_case_in_fresh_process("install child: an automatic install that succeeds");
+}
+
+TEST_CASE("install child: an automatic install that succeeds", "[.update_install_child]") {
+    skip_outside_fresh_install_process();
+    CHECK(automatic_install_records(0) == "9.9.9");
+}
+
+// [slow]: a fresh helix-tests process and its install take about 0.3 s.
+TEST_CASE("An automatic install that fails records nothing for the scheduler",
+          "[update_checker][installer][do_install][auto_update][slow]") {
+    run_install_case_in_fresh_process("install child: an automatic install that fails");
+}
+
+TEST_CASE("install child: an automatic install that fails", "[.update_install_child]") {
+    skip_outside_fresh_install_process();
+    CHECK(automatic_install_records(1).empty());
 }
 
 TEST_CASE("extract_installer_from_tarball: tarball with install.sh",
@@ -1876,7 +2745,8 @@ TEST_CASE("extract_installer_from_tarball: tarball with install.sh",
         std::string extract_dir = tmp + "/extracted";
         mkdir(extract_dir.c_str(), 0750);
 
-        auto result = UpdateChecker::extract_installer_from_tarball(tarball, extract_dir);
+        auto result = UpdateChecker::extract_installer_from_tarball(
+            tarball, extract_dir, helix::ChildEnvironment::snapshot());
 
         REQUIRE(!result.empty());
         REQUIRE(result.find("install.sh") != std::string::npos);
@@ -1899,7 +2769,8 @@ TEST_CASE("extract_installer_from_tarball: tarball with install.sh",
         std::string extract_dir = tmp + "/extracted2";
         mkdir(extract_dir.c_str(), 0750);
 
-        auto result = UpdateChecker::extract_installer_from_tarball(tarball, extract_dir);
+        auto result = UpdateChecker::extract_installer_from_tarball(
+            tarball, extract_dir, helix::ChildEnvironment::snapshot());
         REQUIRE(result.empty()); // no installer → empty, triggers find_local_installer fallback
     }
 
@@ -1907,8 +2778,8 @@ TEST_CASE("extract_installer_from_tarball: tarball with install.sh",
         std::string extract_dir = tmp + "/extracted3";
         mkdir(extract_dir.c_str(), 0750);
 
-        auto result =
-            UpdateChecker::extract_installer_from_tarball(tmp + "/nonexistent.tar.gz", extract_dir);
+        auto result = UpdateChecker::extract_installer_from_tarball(
+            tmp + "/nonexistent.tar.gz", extract_dir, helix::ChildEnvironment::snapshot());
         REQUIRE(result.empty());
     }
 
@@ -1926,7 +2797,8 @@ TEST_CASE("extract_installer_from_tarball: tarball with install.sh",
         std::string extract_dir = tmp + "/extracted4";
         mkdir(extract_dir.c_str(), 0750);
 
-        auto result = UpdateChecker::extract_installer_from_tarball(tarball, extract_dir);
+        auto result = UpdateChecker::extract_installer_from_tarball(
+            tarball, extract_dir, helix::ChildEnvironment::snapshot());
         REQUIRE(!result.empty());
         REQUIRE(access(result.c_str(), X_OK) == 0); // function must have chmod +x'd it
     }
@@ -1948,7 +2820,8 @@ TEST_CASE("extract_installer_from_tarball: committed fixture tarballs",
         auto tmp = make_temp_dir("helix_fixture_ok");
         REQUIRE(!tmp.empty());
 
-        auto result = UpdateChecker::extract_installer_from_tarball(tarball, tmp);
+        auto result = UpdateChecker::extract_installer_from_tarball(
+            tarball, tmp, helix::ChildEnvironment::snapshot());
         REQUIRE(!result.empty());
         REQUIRE(access(result.c_str(), X_OK) == 0);
 
@@ -1967,7 +2840,8 @@ TEST_CASE("extract_installer_from_tarball: committed fixture tarballs",
         // This is the exact failure mode CC1 users hit before the packaging fix:
         // tarball exists, install.sh is missing, do_install falls back to
         // find_local_installer() which returns "" on a fresh device → "Installer not found"
-        auto result = UpdateChecker::extract_installer_from_tarball(tarball, tmp);
+        auto result = UpdateChecker::extract_installer_from_tarball(
+            tarball, tmp, helix::ChildEnvironment::snapshot());
         REQUIRE(result.empty());
 
         remove_dir(tmp);
@@ -2000,7 +2874,8 @@ TEST_CASE("extract_installer_from_tarball: works with empty PATH (systemd regres
     std::string result;
     {
         helix::ScopedEnv path_env("PATH", ""); // empty PATH — bare execvp("tar",...) would fail
-        result = UpdateChecker::extract_installer_from_tarball(tarball, tmp);
+        result = UpdateChecker::extract_installer_from_tarball(tarball, tmp,
+                                                               helix::ChildEnvironment::snapshot());
     }
 
     remove_dir(tmp);
@@ -2009,9 +2884,7 @@ TEST_CASE("extract_installer_from_tarball: works with empty PATH (systemd regres
     REQUIRE(!result.empty());
 }
 
-// ============================================================================
 // Platform Key & Architecture Validation
-// ============================================================================
 
 TEST_CASE("current_key returns a known platform", "[update_checker][platform]") {
     std::string platform = helix::platform::current_key();
@@ -2024,8 +2897,8 @@ TEST_CASE("current_key returns a known platform", "[update_checker][platform]") 
     // in-app updates for that platform (falls through to "pi", so the device
     // downloads the Pi tarball and ends up with missing shared libs).
     std::vector<std::string> known_platforms = {
-        "pi",   "pi32", "x86", "x86-desktop", "ad5m",         "k1",     "k2",
-        "ad5x", "mips", "cc1", "esp32",       "snapmaker-u1", "android"};
+        "pi",   "pi32",  "x86", "x86-desktop", "ad5m",         "k1",      "k2", "ad5x",
+        "mips", "armv7", "cc1", "esp32",       "snapmaker-u1", "android", "ios"};
     bool found = false;
     for (const auto& p : known_platforms) {
         if (platform == p) {
@@ -2074,8 +2947,8 @@ TEST_CASE("display_name returns non-empty string for all known platforms",
     // Mirror the known_platforms list from "current_key returns a known platform".
     // Every key that helix::platform::current_key() can return MUST have a display name.
     std::vector<std::string> known_platforms = {
-        "pi",   "pi32", "x86", "x86-desktop", "ad5m",         "k1",     "k2",
-        "ad5x", "mips", "cc1", "esp32",       "snapmaker-u1", "android"};
+        "pi",   "pi32",  "x86", "x86-desktop", "ad5m",         "k1",      "k2", "ad5x",
+        "mips", "armv7", "cc1", "esp32",       "snapmaker-u1", "android", "ios"};
 
     for (const auto& key : known_platforms) {
         INFO("platform key: " << key);
@@ -2182,7 +3055,6 @@ TEST_CASE("display_name returns correct strings for known platforms",
     REQUIRE(helix::platform::display_name("unknown-platform") == "unknown-platform");
 }
 
-// ============================================================================
 // Zip integrity verification (prestonbrown/helixscreen#993)
 //
 // Release archives ship as .zip, and `unzip -t` support depends on the
@@ -2203,7 +3075,6 @@ TEST_CASE("display_name returns correct strings for known platforms",
 // resolves python3/unzip from absolute system directories, so a test cannot
 // shadow them via PATH. That path is covered by the installer's bats suite
 // ("python has no zlib (AD5M)") and was verified on the device itself.
-// ============================================================================
 
 namespace {
 
@@ -2249,9 +3120,29 @@ bool truncate_zip(const std::string& path) {
                               path);
 }
 
-std::string zip_fixture_path(const char* name) {
-    return std::string("/tmp/helix_zip_fixture_") + name + ".zip";
-}
+/// The zip fixtures of one run of a test, under a directory of that run's own.
+/// The processes of a parallel run share /tmp. At one fixed path a second
+/// process rebuilds or removes the fixture between the first one's write and
+/// its read, and the first reads the second's archive.
+class ZipFixtureDir {
+  public:
+    explicit ZipFixtureDir(const char* tag) : dir_(make_temp_dir(tag)) {}
+    ZipFixtureDir(const ZipFixtureDir&) = delete;
+    ZipFixtureDir& operator=(const ZipFixtureDir&) = delete;
+    ~ZipFixtureDir() {
+        remove_dir(dir_);
+    }
+    /// The directory, or "" when it could not be made.
+    const std::string& dir() const {
+        return dir_;
+    }
+    std::string zip(const char* name) const {
+        return dir_ + "/" + name + ".zip";
+    }
+
+  private:
+    std::string dir_;
+};
 
 } // namespace
 
@@ -2263,6 +3154,8 @@ TEST_CASE("verify_zip_integrity tells an intact zip from a damaged one",
     if (!zip_fixture_tooling_available()) {
         SKIP("python3 with zipfile/zlib required to build zip fixtures");
     }
+    ZipFixtureDir fixture("helix_zip_integrity");
+    REQUIRE(!fixture.dir().empty());
     enum class Damage { None, Crc, Truncate, Html, Empty, Missing };
     struct Row {
         const char* name;
@@ -2282,8 +3175,7 @@ TEST_CASE("verify_zip_integrity tells an intact zip from a damaged one",
     };
     for (const Row& r : rows) {
         DYNAMIC_SECTION(r.name) {
-            const auto path = zip_fixture_path("integrity");
-            std::remove(path.c_str());
+            const auto path = fixture.zip("integrity");
             switch (r.damage) {
             case Damage::None:
                 REQUIRE(make_valid_zip(path));
@@ -2306,13 +3198,12 @@ TEST_CASE("verify_zip_integrity tells an intact zip from a damaged one",
             case Damage::Missing:
                 break;
             }
-            CHECK(UpdateChecker::verify_zip_integrity(path) == r.expected);
-            std::remove(path.c_str());
+            CHECK(UpdateChecker::verify_zip_integrity(path, helix::ChildEnvironment::snapshot()) ==
+                  r.expected);
         }
     }
 }
 
-// ============================================================================
 // Zip member extraction / tool availability
 //
 // Not every platform ships `unzip`: the Creality K2's OpenWrt firmware has no
@@ -2322,12 +3213,12 @@ TEST_CASE("verify_zip_integrity tells an intact zip from a damaged one",
 // dev/CI machines). The python fallback cannot be forced here — the
 // implementation resolves tools from absolute system directories, so a test
 // cannot shadow them via PATH. That branch was verified on K2 hardware.
-// ============================================================================
 
 TEST_CASE("available_zip_tool finds a usable tool on this system", "[update_checker][zip]") {
     // A dev/CI host has unzip, python3, or both; None would mean zip releases
     // are uninstallable here.
-    REQUIRE(UpdateChecker::available_zip_tool() != UpdateChecker::ZipTool::None);
+    REQUIRE(UpdateChecker::available_zip_tool(helix::ChildEnvironment::snapshot()) !=
+            UpdateChecker::ZipTool::None);
 }
 
 TEST_CASE("extract_zip_member extracts one member, executable, and only if present",
@@ -2335,9 +3226,10 @@ TEST_CASE("extract_zip_member extracts one member, executable, and only if prese
     if (!zip_fixture_tooling_available()) {
         SKIP("python3 with zipfile/zlib required to build zip fixtures");
     }
-    const auto zip = zip_fixture_path("extract");
-    const std::string dir = "/tmp/helix_zip_fixture_extract_dir";
-    std::system(("rm -rf '" + dir + "'").c_str());
+    ZipFixtureDir fixture("helix_zip_extract");
+    REQUIRE(!fixture.dir().empty());
+    const auto zip = fixture.zip("extract");
+    const std::string dir = fixture.dir() + "/extract";
     REQUIRE(mkdir(dir.c_str(), 0750) == 0);
 
     SECTION("the member's exact contents") {
@@ -2346,7 +3238,8 @@ TEST_CASE("extract_zip_member extracts one member, executable, and only if prese
                                    "z.writestr('helixscreen/install.sh','#!/bin/sh\\necho hi\\n');"
                                    "z.close()",
                                    zip));
-        REQUIRE(UpdateChecker::extract_zip_member(zip, dir, "helixscreen/install.sh") == 0);
+        REQUIRE(UpdateChecker::extract_zip_member(zip, dir, "helixscreen/install.sh",
+                                                  helix::ChildEnvironment::snapshot()) == 0);
         std::ifstream f(dir + "/helixscreen/install.sh");
         REQUIRE(f.good());
         CHECK(std::string(std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>()) ==
@@ -2361,21 +3254,18 @@ TEST_CASE("extract_zip_member extracts one member, executable, and only if prese
                                    "z.writestr('bin/helix-screen','#!/bin/sh\\nexit 0\\n');"
                                    "z.close()",
                                    zip));
-        REQUIRE(UpdateChecker::extract_zip_member(zip, dir, "bin/helix-screen") == 0);
+        REQUIRE(UpdateChecker::extract_zip_member(zip, dir, "bin/helix-screen",
+                                                  helix::ChildEnvironment::snapshot()) == 0);
         CHECK(access((dir + "/bin/helix-screen").c_str(), X_OK) == 0);
     }
     SECTION("a member that is not in the archive fails") {
         REQUIRE(make_valid_zip(zip));
-        CHECK(UpdateChecker::extract_zip_member(zip, dir, "no/such/member") != 0);
+        CHECK(UpdateChecker::extract_zip_member(zip, dir, "no/such/member",
+                                                helix::ChildEnvironment::snapshot()) != 0);
     }
-
-    std::system(("rm -rf '" + dir + "'").c_str());
-    std::remove(zip.c_str());
 }
 
-// ============================================================================
 // release_info.json self-repair (prestonbrown/helixscreen#993)
-// ============================================================================
 //
 // Moonraker's type:web updater downloads the release asset named by
 // release_info.json's asset_name. A missing or stale name makes Moonraker fall
@@ -2611,9 +3501,7 @@ TEST_CASE("repair_release_info: an unwritable install dir fails softly",
     remove_dir(tmp);
 }
 
-// ============================================================================
 // Channel version relation (drives the downgrade path)
-// ============================================================================
 //
 // compare_channel_version() replaced a strict `latest > current` test. That
 // rule was correct while every install tracked one ever-advancing line, and
@@ -2678,15 +3566,13 @@ TEST_CASE("compare_channel_version: prerelease suffixes order by precedence",
     CHECK(compare_channel_version("1.1.0", "1.1.0-rc.1") == ChannelVersionRelation::Older);
 }
 
-// ============================================================================
 // GitHub-fallback asset selection (drives self-update on the fallback path)
-// ============================================================================
 //
 // A release carries one tarball per platform key, and some keys are prefixes
-// of others (k1 and k1-dynamic). Selection must anchor the version's 'v'
+// of others (x86 and x86-desktop). Selection must anchor the version's 'v'
 // directly after this build's platform key, or the shorter key grabs the
 // longer platform's tarball. The host test build reports platform "pi"; the
-// decoy below extends it exactly the way k1-dynamic extends k1.
+// decoy below extends it exactly the way x86-desktop extends x86.
 
 TEST_CASE("parse_github_release: a platform prefix does not select a longer platform's tarball",
           "[update_checker][github]") {
@@ -2695,7 +3581,7 @@ TEST_CASE("parse_github_release: a platform prefix does not select a longer plat
     REQUIRE_FALSE(platform.empty());
 
     const std::string mine = platform_tarball("1.2.3");
-    const std::string decoy = "helixscreen-" + platform + "-dynamic-v0.99.0.tar.gz";
+    const std::string decoy = "helixscreen-" + platform + "-desktop-v0.99.0.tar.gz";
     // Decoy first: it also sorts first alphabetically, which is how the real
     // release listing serves it.
     const std::string body = R"({"tag_name": "v1.2.3", "assets": [)" + asset_json(decoy) + ", " +
@@ -2728,7 +3614,6 @@ TEST_CASE("ReleaseInfo::is_downgrade defaults to false", "[update_checker][chann
     CHECK_FALSE(info.is_downgrade);
 }
 
-// ============================================================================
 // Download worker lifetime — the LVGL thread must never wait on it
 //
 // A Snapmaker U1 user reported in-app updates "always froze and required a
@@ -2739,7 +3624,6 @@ TEST_CASE("ReleaseInfo::is_downgrade defaults to false", "[update_checker][chann
 // worker reads AFTER downloadFile() returns, while the modal immediately resets
 // the status to Idle — so "Install -> Cancel -> Install" walked straight past
 // the DownloadStatus guard and into an hour-long join on the UI thread.
-// ============================================================================
 
 namespace {
 
@@ -2916,12 +3800,13 @@ TEST_CASE_METHOD(GlobalPrintStateFixture,
     StalledHttpServer server;
     arm_stalled_download(checker, server);
 
-    // Reproduce the reported trap. cancel_download() only sets a flag that the
-    // worker reads after downloadFile() returns, and
-    // UpdatesSettingsOverlay::hide_update_download_modal() immediately resets the
-    // status to Idle. The enum now says "nothing is happening" while the worker
-    // is still inside an hour-long blocking call.
-    checker.cancel_download();
+    // The trap: UpdatesSettingsOverlay::hide_update_download_modal() resets the
+    // status to Idle at once, while the worker is still inside its blocking
+    // transfer. The enum then says "nothing is happening" and only the worker's
+    // own liveness tells the truth. A real Cancel ends the transfer within about
+    // a second, which a loaded host can outlast before start_download() runs, so
+    // the transfer is left running here and the worker stays parked for as long
+    // as the case needs it.
     checker.report_download_status(UpdateChecker::DownloadStatus::Idle, 0, "");
     REQUIRE(checker.get_download_status() == UpdateChecker::DownloadStatus::Idle);
     REQUIRE(checker.download_in_flight()); // the enum lies; worker liveness does not
@@ -2948,7 +3833,7 @@ TEST_CASE_METHOD(GlobalPrintStateFixture,
 
     server.release();
     CHECK(wait_until_true([&] { return !checker.download_in_flight(); }, std::chrono::seconds(20)));
-    UpdateCheckerTestAccess::clear(checker);
+    checker.clear_cache();
     helix::ui::UpdateQueue::instance().drain();
     checker.shutdown();
 }
@@ -2977,8 +3862,405 @@ TEST_CASE_METHOD(GlobalPrintStateFixture,
     // socket closes the worker still has to unwind.
     server.release();
     CHECK(wait_until_true([&] { return !checker.download_in_flight(); }, std::chrono::seconds(20)));
-    UpdateCheckerTestAccess::clear(checker);
+    checker.clear_cache();
     helix::ui::UpdateQueue::instance().drain();
+}
+
+TEST_CASE_METHOD(GlobalPrintStateFixture,
+                 "UpdateChecker a download abandoned by shutdown stays abandoned across a re-init",
+                 "[update_checker][download][shutdown][slow]") {
+    auto& checker = UpdateChecker::instance();
+    StalledHttpServer server;
+    arm_stalled_download(checker, server);
+
+    // The worker is parked in the transfer, so the reap gives up and detaches it.
+    checker.shutdown();
+    REQUIRE(checker.download_in_flight());
+
+    // A new printer session starts in this process. init() clears the checker's
+    // own shutdown and cancel flags; that must not revive the abandoned worker.
+    checker.init();
+    server.release();
+    CHECK(wait_until_true([&] { return !checker.download_in_flight(); }, std::chrono::seconds(20)));
+    helix::ui::UpdateQueue::instance().drain();
+
+    // An abandoned worker reports nothing on the re-initialized checker: the status
+    // is the Idle that shutdown() left, not the failure of its dropped transfer.
+    CHECK(checker.get_download_status() == UpdateChecker::DownloadStatus::Idle);
+    checker.clear_cache();
+    checker.shutdown();
+}
+
+TEST_CASE_METHOD(GlobalPrintStateFixture,
+                 "UpdateChecker shutdown abandons a worker that is verifying within its bound",
+                 "[update_checker][download][shutdown][slow]") {
+    auto& checker = UpdateChecker::instance();
+    checker.init();
+
+    // A worker between its transfer and the install reads nothing of the
+    // checker, so shutdown() need not wait for it: past its one-second bound
+    // the worker is abandoned, and it stops at its next check.
+    auto release = std::make_shared<std::promise<void>>();
+    auto outcome = std::make_shared<std::atomic<int>>(0);
+    const auto gate = release->get_future().share();
+    UpdateCheckerTestAccess::arm_tail_worker(checker, [gate, outcome](const auto& worker) {
+        gate.wait();
+        // What the real worker does at its next check after a slow step.
+        outcome->store(worker->abandoned.load() ? 1 : 2);
+    });
+    const auto worker = UpdateCheckerTestAccess::live_worker(checker);
+    REQUIRE(worker);
+    REQUIRE(checker.download_in_flight());
+
+    std::thread releaser([release]() {
+        std::this_thread::sleep_for(std::chrono::milliseconds(4000));
+        release->set_value();
+    });
+    const auto started = std::chrono::steady_clock::now();
+    checker.shutdown();
+    const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now() - started);
+    // Back after its bound and well before the worker ended, with the worker
+    // still busy and told to stop both ways.
+    CHECK(elapsed < std::chrono::milliseconds(3000));
+    CHECK(checker.download_in_flight());
+    CHECK(UpdateCheckerTestAccess::cancelled(*worker));
+    releaser.join();
+    CHECK(wait_until_true([&] { return !checker.download_in_flight(); }, std::chrono::seconds(5)));
+    CHECK(outcome->load() == 1);
+}
+
+TEST_CASE("UpdateChecker download_in_flight ends with the worker body and not the worker state",
+          "[update_checker][download]") {
+    auto& checker = UpdateChecker::instance();
+    checker.init();
+    CHECK_FALSE(checker.download_in_flight());
+
+    // The worker is held in its body until the first question is asked. With
+    // an empty body it may already have ended, and the answer is then left to
+    // the scheduler.
+    auto release = std::make_shared<std::promise<void>>();
+    const auto gate = release->get_future().share();
+    UpdateCheckerTestAccess::arm_tail_worker(checker, [gate](const auto&) { gate.wait(); });
+    const auto worker = UpdateCheckerTestAccess::live_worker(checker);
+    REQUIRE(worker);
+    CHECK(checker.download_in_flight());
+    release->set_value();
+
+    // Wait on the worker's own flag, then ask the function under test once,
+    // while the worker's state is still held.
+    REQUIRE(wait_until_true([&] { return !worker->active.load(); }, std::chrono::seconds(5)));
+    CHECK(UpdateCheckerTestAccess::live_worker(checker) == worker);
+    CHECK_FALSE(checker.download_in_flight());
+}
+
+TEST_CASE("The install suppression reason follows HELIX_DISABLE_AUTO_UPDATES",
+          "[update_checker][installer]") {
+    // A set flag names itself. A value that says no leaves the platform default
+    // to answer, and that answer does not call the flag set.
+    // updates_externally_managed() reads the environment on its first call and
+    // keeps that answer for the process, so settle it on the environment this
+    // process started with, before this case changes the variable.
+    (void)updates_externally_managed();
+    ScopedEnv on("HELIX_DISABLE_AUTO_UPDATES", "1");
+    const char* with_flag = UpdateCheckerTestAccess::install_suppression_reason();
+    REQUIRE(with_flag != nullptr);
+    CHECK(std::string(with_flag).find("HELIX_DISABLE_AUTO_UPDATES is set") != std::string::npos);
+
+    ScopedEnv off("HELIX_DISABLE_AUTO_UPDATES", "0");
+    const char* without_flag = UpdateCheckerTestAccess::install_suppression_reason();
+    REQUIRE(without_flag != nullptr);
+    CHECK(std::string(without_flag).find("HELIX_DISABLE_AUTO_UPDATES is set") == std::string::npos);
+}
+
+TEST_CASE("Without a cached release the install plan and the download worker carry one version",
+          "[update_checker][download]") {
+    auto& checker = UpdateChecker::instance();
+    checker.init();
+    const auto saved = UpdateCheckerTestAccess::take_cached_release(checker);
+
+    const auto plan = UpdateCheckerTestAccess::plan_for_main_thread(checker);
+    const auto worker = UpdateCheckerTestAccess::make_download_worker(checker);
+
+    CHECK(plan.version == "unknown");
+    CHECK(worker->plan.version == plan.version);
+
+    UpdateCheckerTestAccess::put_cached_release(checker, saved);
+}
+
+TEST_CASE("The download worker carries the GitHub copy of a release the CDN serves",
+          "[update_checker][download]") {
+    auto& checker = UpdateChecker::instance();
+    checker.init();
+    const auto saved = UpdateCheckerTestAccess::take_cached_release(checker);
+    helix::test::ScopedUpdateUrls urls("helix_mirror_wiring");
+
+    UpdateChecker::ReleaseInfo info;
+    info.version = "9.9.9";
+    info.tag_name = "v9.9.9";
+    info.sha256 = std::string(64, 'a');
+    SECTION("a release file on the CDN") {
+        info.download_url = "https://releases.helixscreen.org/releases/v9.9.9/helixscreen-pi.zip";
+        UpdateCheckerTestAccess::put_cached_release(checker, info);
+        const auto worker = UpdateCheckerTestAccess::make_download_worker(checker);
+        CHECK(worker->mirror_url ==
+              "https://github.com/prestonbrown/helixscreen/releases/download/v9.9.9/"
+              "helixscreen-pi.zip");
+        CHECK(worker->transfer_cancel != nullptr);
+    }
+    SECTION("a file from anywhere else") {
+        info.download_url = "https://dev.example.com/releases/v9.9.9/helixscreen-pi.zip";
+        UpdateCheckerTestAccess::put_cached_release(checker, info);
+        CHECK(UpdateCheckerTestAccess::make_download_worker(checker)->mirror_url.empty());
+    }
+
+    UpdateCheckerTestAccess::put_cached_release(checker, saved);
+}
+
+TEST_CASE("An automatic install a busy machine skips reports Idle",
+          "[update_checker][installer][do_install][auto_update]") {
+    auto tmp = make_temp_dir("helix_install_busy");
+    REQUIRE(!tmp.empty());
+    std::string inner = tmp + "/helixscreen";
+    mkdir(inner.c_str(), 0755);
+    create_file(inner + "/install.sh", "#!/bin/sh\ntouch '" + tmp + "/ran'\nexit 0\n", true);
+    const std::string tarball = tmp + "/release.tar.gz";
+    std::string cmd =
+        "cd " + tmp + " && COPYFILE_DISABLE=1 tar czf release.tar.gz helixscreen/install.sh";
+    REQUIRE(std::system(cmd.c_str()) == 0);
+
+    auto& checker = UpdateChecker::instance();
+    checker.init();
+    ScopedRuntimeConfig scoped_config;
+    get_runtime_config()->test_mode = false;
+    const std::string prev = helix::app_constants::update::detail::backup_fallback_dir_ref();
+    helix::app_constants::update::detail::backup_fallback_dir_ref() = tmp + "/.helixscreen";
+    UpdateCheckerTestAccess::set_install_log(checker, tmp + "/install.log");
+    UpdateCheckerTestAccess::set_machine_busy_hook(checker, [] { return true; });
+    // Something other than Idle, so the report is seen to land.
+    checker.report_download_status(UpdateChecker::DownloadStatus::Installing, 100, "");
+    REQUIRE(checker.get_download_status() == UpdateChecker::DownloadStatus::Installing);
+
+    // Nothing runs install.sh here: the skip comes first, so this stays in
+    // the test process.
+    UpdateCheckerTestAccess::do_install_automatic(checker, tarball);
+
+    CHECK(checker.get_download_status() == UpdateChecker::DownloadStatus::Idle);
+    CHECK(access((tmp + "/ran").c_str(), F_OK) != 0);
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+
+    UpdateCheckerTestAccess::set_machine_busy_hook(checker, nullptr);
+    helix::app_constants::update::detail::backup_fallback_dir_ref() = prev;
+    remove_dir(tmp);
+}
+
+TEST_CASE("A failed install reports the exit code of install.sh and releases the installing flag",
+          "[update_checker][installer][do_install]") {
+    auto tmp = make_temp_dir("helix_install_failed_report");
+    REQUIRE(!tmp.empty());
+    const std::string tarball = installer_tarball(tmp, "#!/bin/sh\nexit 3\n");
+
+    InProcessInstall install(tmp);
+    auto& checker = install.checker();
+    checker.init();
+    install.run(tarball);
+    CHECK(checker.get_download_status() == UpdateChecker::DownloadStatus::Error);
+    CHECK(checker.get_download_error() == "install.sh returned error code 3");
+    CHECK_FALSE(UpdateCheckerTestAccess::installing(checker));
+
+    remove_dir(tmp);
+}
+
+// [slow]: a fresh helix-tests process and its install take about 0.6 s.
+TEST_CASE("A successful install shows Installing then the terminal frames then restarts",
+          "[update_checker][installer][do_install][restart][slow]") {
+    run_install_case_in_fresh_process("install child: a successful install's frames and restart");
+}
+
+TEST_CASE("install child: a successful install's frames and restart", "[.update_install_child]") {
+    skip_outside_fresh_install_process();
+    auto tmp = make_temp_dir("helix_install_success_report");
+    REQUIRE(!tmp.empty());
+    // The installer takes a moment, so Installing is on screen a while.
+    const std::string tarball = installer_tarball(tmp, "#!/bin/sh\nsleep 0.3\nexit 0\n");
+
+    ScopedRuntimeConfig scoped_config;
+    get_runtime_config()->test_mode = false;
+    helix::app_constants::update::detail::backup_fallback_dir_ref() = tmp + "/.helixscreen";
+    helix::app_constants::update::detail::legacy_self_restart_sentinel_ref() =
+        tmp + "/helixscreen_self_restart";
+    helix::update::detail::sentinel_install_root_ref() = tmp + "/opt/helixscreen";
+    auto& checker = UpdateChecker::instance();
+    checker.init();
+    UpdateCheckerTestAccess::set_install_log(checker, tmp + "/install.log");
+    // The holds are what put each frame on screen before the next step
+    // is queued, as in production; without them all three land in one pass.
+    UpdateCheckerTestAccess::set_status_hold_ms(checker, 30, 30);
+    std::atomic<int> status_at_restart{-1};
+    std::atomic<bool> restarted{false};
+    UpdateCheckerTestAccess::set_restart_action(checker, [&] {
+        status_at_restart.store(lv_subject_get_int(checker.download_status_subject()));
+        restarted.store(true);
+    });
+    // What the screen shows, in order.
+    std::vector<int> seen;
+    lv_observer_t* watcher = lv_subject_add_observer(
+        checker.download_status_subject(),
+        [](lv_observer_t* observer, lv_subject_t* subject) {
+            auto* seen = static_cast<std::vector<int>*>(lv_observer_get_user_data(observer));
+            seen->push_back(lv_subject_get_int(subject));
+        },
+        &seen);
+    const auto worker = UpdateCheckerTestAccess::make_download_worker(checker);
+    // The download worker's half: the install, on a worker with a token
+    // of this run, exactly as production reaches do_install().
+    std::thread installer(
+        [&] { UpdateCheckerTestAccess::do_install_as(checker, worker, tarball); });
+    // The main thread's half: the queue that carries each report and
+    // then the restart.
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(20);
+    while (!restarted.load() && std::chrono::steady_clock::now() < deadline) {
+        helix::ui::UpdateQueue::instance().drain();
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    installer.join();
+    lv_observer_delete(watcher);
+
+    const auto shown = [&](UpdateChecker::DownloadStatus status) {
+        return std::find(seen.begin(), seen.end(), static_cast<int>(status)) != seen.end();
+    };
+    CHECK(restarted.load());
+    CHECK(shown(UpdateChecker::DownloadStatus::Installing));
+    CHECK(status_at_restart.load() == static_cast<int>(UpdateChecker::DownloadStatus::Restarting));
+    CHECK(shown(UpdateChecker::DownloadStatus::Complete));
+    std::remove(helix::app_constants::update::update_restart_marker_path().c_str());
+
+    remove_dir(tmp);
+}
+
+TEST_CASE("A download worker starts with the install settings of the checker and a live state",
+          "[update_checker][download]") {
+    auto& checker = UpdateChecker::instance();
+    checker.init();
+    UpdateCheckerTestAccess::seed_available_update(checker, "9.9.9",
+                                                   "https://invalid.test/plan.zip");
+    // A setting of the checker's own, so the plan is seen to carry it and not
+    // a constant. Back to the default when this ends, however it ends.
+    UpdateCheckerTestAccess::set_install_timeout(checker, std::chrono::seconds(7));
+    struct RestoreTimeout {
+        ~RestoreTimeout() {
+            UpdateCheckerTestAccess::set_install_timeout(UpdateChecker::instance(),
+                                                         std::chrono::seconds(600));
+        }
+    } restore_timeout;
+
+    const auto worker = UpdateCheckerTestAccess::make_download_worker(checker);
+
+    REQUIRE(worker);
+    // The flags do_install() sets on this worker's own copy.
+    REQUIRE(worker->plan.state);
+    CHECK_FALSE(worker->plan.state->installing.load());
+    // The release as the main thread sees it.
+    CHECK(worker->version == "9.9.9");
+    CHECK(worker->url == "https://invalid.test/plan.zip");
+    CHECK(worker->sha256 == std::string(64, '0'));
+    CHECK(worker->download_bytes == 1024);
+    // And the install plan it will run.
+    CHECK(worker->plan.version == "9.9.9");
+    CHECK(worker->plan.timeout == std::chrono::seconds(7));
+}
+
+TEST_CASE("UpdateChecker do_install refuses a worker whose download was cancelled",
+          "[update_checker][download]") {
+    auto& checker = UpdateChecker::instance();
+    checker.init();
+    // Test mode stands in for install.sh: an install that starts reports the
+    // error below, and one that is refused reports Idle.
+    ScopedRuntimeConfig scoped_config;
+    get_runtime_config()->test_mode = true;
+    const std::string tarball = "/nonexistent/helix-cancelled-install.tar.gz";
+
+    UpdateCheckerTestAccess::arm_tail_worker(checker, [](const auto&) {});
+    const auto live = UpdateCheckerTestAccess::live_worker(checker);
+    REQUIRE(live);
+    REQUIRE(
+        wait_until_true([&] { return !checker.download_in_flight(); }, std::chrono::seconds(5)));
+    UpdateCheckerTestAccess::do_install_as(checker, live, tarball);
+    // A worker's report is two hops on the queue: the worker's, then the
+    // subject update it defers. One pass leaves the second hop queued.
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    REQUIRE(checker.get_download_status() == UpdateChecker::DownloadStatus::Error);
+    REQUIRE(checker.get_download_error() == "Test mode never runs the installer");
+
+    // The same call for a worker the user cancelled leaves the install unstarted.
+    UpdateCheckerTestAccess::arm_tail_worker(checker, [](const auto&) {});
+    const auto cancelled = UpdateCheckerTestAccess::live_worker(checker);
+    REQUIRE(cancelled);
+    REQUIRE(
+        wait_until_true([&] { return !checker.download_in_flight(); }, std::chrono::seconds(5)));
+    checker.cancel_download();
+    UpdateCheckerTestAccess::do_install_as(checker, cancelled, tarball);
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    CHECK(checker.get_download_status() == UpdateChecker::DownloadStatus::Idle);
+    CHECK(checker.get_download_error().empty());
+}
+
+TEST_CASE("UpdateChecker a main-thread call from a stale download worker is dropped",
+          "[update_checker][download]") {
+    auto& checker = UpdateChecker::instance();
+    checker.init();
+
+    // The install queues two calls for the main thread through the worker. One
+    // from a worker that outlived shutdown() must not run against the next
+    // session, so it takes the same token as a status report.
+    UpdateCheckerTestAccess::arm_tail_worker(checker, [](const auto&) {});
+    const auto stale = UpdateCheckerTestAccess::live_worker(checker);
+    REQUIRE(stale);
+    REQUIRE(
+        wait_until_true([&] { return !checker.download_in_flight(); }, std::chrono::seconds(5)));
+    checker.shutdown();
+    checker.init();
+
+    bool ran = false;
+    UpdateCheckerTestAccess::queue_as_worker(*stale, "test::stale_worker_call",
+                                             [&ran]() { ran = true; });
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK_FALSE(ran);
+
+    // The same call from the session's own worker runs.
+    UpdateCheckerTestAccess::arm_tail_worker(checker, [](const auto&) {});
+    const auto live = UpdateCheckerTestAccess::live_worker(checker);
+    REQUIRE(live);
+    REQUIRE(
+        wait_until_true([&] { return !checker.download_in_flight(); }, std::chrono::seconds(5)));
+    UpdateCheckerTestAccess::queue_as_worker(*live, "test::live_worker_call",
+                                             [&ran]() { ran = true; });
+    CHECK_FALSE(ran);
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(ran);
+}
+
+TEST_CASE_METHOD(GlobalPrintStateFixture,
+                 "UpdateChecker a report queued by a stale download worker is dropped",
+                 "[update_checker][download][shutdown]") {
+    auto& checker = UpdateChecker::instance();
+    checker.init();
+
+    // A worker that started before shutdown() carries that run's generation.
+    UpdateCheckerTestAccess::arm_tail_worker(checker, [](const auto&) {});
+    const auto stale = UpdateCheckerTestAccess::live_worker(checker);
+    REQUIRE(stale);
+    REQUIRE(
+        wait_until_true([&] { return !checker.download_in_flight(); }, std::chrono::seconds(5)));
+    checker.shutdown();
+    // A later init() does not bring that generation back.
+    checker.init();
+
+    UpdateCheckerTestAccess::report_as_worker(checker, *stale,
+                                              UpdateChecker::DownloadStatus::Error);
+    helix::ui::UpdateQueue::instance().drain();
+
+    CHECK(checker.get_download_status() == UpdateChecker::DownloadStatus::Idle);
 }
 
 TEST_CASE_METHOD(HelixTestFixture,
@@ -3004,6 +4286,7 @@ TEST_CASE_METHOD(HelixTestFixture,
     // The download worker's half: install.sh has returned 0, publish the
     // terminal frames and hand the restart over.
     std::thread worker([&] {
+        // FIXED_TMP_OK: read-only input: the restart is a stand-in, nothing opens the directory
         UpdateCheckerTestAccess::finish_install_and_restart(checker, "/tmp/helix-test-install-root",
                                                             "9.9.9");
     });
@@ -3043,12 +4326,11 @@ TEST_CASE_METHOD(HelixTestFixture,
     checker.shutdown();
 }
 
-// ============================================================================
 // moonraker.conf channel sync
-// ============================================================================
 
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
+#include "moonraker_config_manager.h"
 
 namespace {
 
@@ -3085,11 +4367,15 @@ class ChannelSyncApi : public MoonrakerAPIMock {
     }
     void restart_moonraker(SuccessCallback on_success, ErrorCallback) override {
         ++restarts;
+        if (on_restart)
+            on_restart();
         if (on_success)
             on_success();
     }
     CountingTransfers xfers_;
     int restarts = 0;
+    /// Moonraker re-reading its config: the fixture reloads the loaded entries.
+    std::function<void()> on_restart;
 };
 
 const char* const kConf = "[server]\nhost: 0.0.0.0\n\n"
@@ -3106,27 +4392,30 @@ struct ChannelSyncFixture : public GlobalPrintStateFixture {
     bool checks_were_blocked = false;
 
     ChannelSyncFixture() {
+        api.on_restart = [this] { load_entries(); };
+        // A printer of its own: nothing restarted or logged for an earlier one.
+        UpdateChecker::instance().detach(client);
         get_printer_state().init_subjects(false);
         api.set_http_base_url("http://127.0.0.1:7125");
         set_moonraker_api(&api);
         auto& checker = UpdateChecker::instance();
         checks_were_blocked = UpdateCheckerTestAccess::checks_blocked(checker);
         UpdateCheckerTestAccess::set_checks_blocked(checker, true);
-        set_synced("");
+        // The build under test is a prerelease; these cases run as a stable one.
+        saved_running_version = UpdateCheckerTestAccess::running_version(checker);
+        UpdateCheckerTestAccess::set_running_version(checker, "1.1.0");
+        // Whatever this host's environment says, the app manages its own updates here.
+        UpdateCheckerTestAccess::set_externally_managed_probe(checker, [] { return false; });
     }
 
     std::string install_root = kInstallRoot;
+    std::string saved_running_version;
     ~ChannelSyncFixture() override {
+        UpdateCheckerTestAccess::set_externally_managed_probe(UpdateChecker::instance(), nullptr);
+        UpdateCheckerTestAccess::set_running_version(UpdateChecker::instance(),
+                                                     saved_running_version);
         UpdateCheckerTestAccess::set_checks_blocked(UpdateChecker::instance(), checks_were_blocked);
         set_moonraker_api(nullptr);
-    }
-
-    /// The channel the app and moonraker.conf last agreed on; empty is unknown.
-    static void set_synced(const char* channel) {
-        Config::get_instance()->set<std::string>("/update/moonraker_channel", channel);
-    }
-    static std::string synced() {
-        return Config::get_instance()->get<std::string>("/update/moonraker_channel", "");
     }
 
     void seed(const std::string& conf) {
@@ -3135,11 +4424,28 @@ struct ChannelSyncFixture : public GlobalPrintStateFixture {
     void seed_files(const std::map<std::string, std::string>& files) {
         api.xfers_.set_config_files(files);
         api.files_mock().set_config_files(files);
+        seeded_names.clear();
+        for (const auto& [name, text] : files)
+            seeded_names.push_back(name);
+        load_entries();
     }
-    void set_app_channel(int channel, bool beta_features) {
-        auto* config = Config::get_instance();
-        config->set<bool>("/beta_features", beta_features);
-        config->set<int>("/update/channel", channel);
+    /// What Moonraker loads from the files as they are now: the stanza, if any is
+    /// listed, with its channel.
+    void load_entries() {
+        std::map<std::string, std::string> current;
+        for (const auto& name : seeded_names)
+            current[name] = api.xfers_.get_uploaded_config(name).value_or("");
+        std::map<std::string, std::string> entries;
+        const std::string file = helix::MoonrakerConfigManager::find_section_file(
+            current, "moonraker.conf", "update_manager helixscreen");
+        if (!file.empty())
+            entries["helixscreen"] = helix::MoonrakerConfigManager::get_section_value(
+                current[file], "update_manager helixscreen", "channel");
+        client.set_update_manager_entries(entries);
+    }
+    std::vector<std::string> seeded_names;
+    void set_app_channel(int channel) {
+        Config::get_instance()->set<int>("/update/channel", channel);
     }
     void start_sync() {
         UpdateCheckerTestAccess::sync_moonraker_channel_for(UpdateChecker::instance(),
@@ -3156,143 +4462,241 @@ struct ChannelSyncFixture : public GlobalPrintStateFixture {
     static std::string conf(const char* channel, const char* path = kInstallRoot) {
         return fmt::format(kConf, channel, path);
     }
+    /// conf() as the installer leaves it on beta or dev: switched off.
+    static std::string off(const char* channel, const char* path = kInstallRoot) {
+        return helix::MoonrakerConfigManager::switch_section_off(conf(channel, path),
+                                                                 "update_manager helixscreen");
+    }
 };
 
 } // namespace
 
-using Sync = UpdateChecker::MoonrakerChannelSync;
-
-TEST_CASE("Channel sync decides which side of a disagreement moved",
-          "[update_checker][moonraker_channel]") {
-    const auto decide = &UpdateChecker::decide_moonraker_channel_sync;
-
-    SECTION("a stanza without a channel gets the app's") {
-        CHECK(decide("beta", "", "") == Sync::Write);
-        CHECK(decide("beta", "", "stable") == Sync::Write);
-    }
-    SECTION("agreement is recorded, nothing written") {
-        CHECK(decide("beta", "beta", "") == Sync::RecordOnly);
-        CHECK(decide("stable", "stable", "beta") == Sync::RecordOnly);
-    }
-    SECTION("a stanza edited by hand is adopted") {
-        CHECK(decide("stable", "beta", "stable") == Sync::Adopt);
-        CHECK(decide("beta", "stable", "beta") == Sync::Adopt);
-    }
-    SECTION("a hand edit to an unknown channel is left alone") {
-        CHECK(decide("stable", "nightly", "stable") == Sync::Leave);
-    }
-    SECTION("an app change is written") {
-        CHECK(decide("beta", "stable", "stable") == Sync::Write);
-    }
-    SECTION("with no record, or both sides moved, the app wins") {
-        CHECK(decide("beta", "stable", "") == Sync::Write);
-        CHECK(decide("stable", "nightly", "") == Sync::Write);
-        CHECK(decide("stable", "beta", "dev") == Sync::Write);
-    }
+/// tests/fixtures/moonraker_stanza/<name>: the installer's stanza, on and off,
+/// shared with tests/shell/test_moonraker_config.bats.
+std::string stanza_fixture(const std::string& name) {
+    std::string src = __FILE__;
+    const auto pos = src.rfind("/tests/unit/");
+    const std::string dir = pos == std::string::npos ? "tests/" : src.substr(0, pos) + "/tests/";
+    std::ifstream in(dir + "fixtures/moonraker_stanza/" + name);
+    return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
 }
 
-TEST_CASE_METHOD(ChannelSyncFixture, "Channel sync adopts a channel edited into moonraker.conf",
-                 "[update_checker][moonraker_channel]") {
-    seed(conf("beta"));
-    set_app_channel(0, false); // Stable
-    set_synced("stable");
+TEST_CASE("The stanza switches off and on exactly as the installer does",
+          "[update_checker][moonraker_channel][2147]") {
+    using helix::MoonrakerConfigManager;
+    const std::string on = stanza_fixture("on.conf");
+    const std::string off_text = stanza_fixture("off.conf");
+    REQUIRE(on.find("[update_manager helixscreen]") != std::string::npos);
+    REQUIRE(off_text.find("#~ [update_manager helixscreen]") != std::string::npos);
 
-    CHECK(sync() == conf("beta"));
-    CHECK(api.xfers_.uploads == 0);
-    CHECK(api.restarts == 0);
-    CHECK(UpdateChecker::instance().get_channel() == UpdateChecker::UpdateChannel::Beta);
-    CHECK(synced() == "beta");
-
-    // The next connect finds the two agreeing and writes nothing.
-    CHECK(sync() == conf("beta"));
-    CHECK(api.xfers_.uploads == 0);
+    CHECK(MoonrakerConfigManager::switch_section_off(on, "update_manager helixscreen") == off_text);
+    CHECK(MoonrakerConfigManager::switch_section_on(off_text, "update_manager helixscreen") == on);
+    CHECK(MoonrakerConfigManager::has_switched_off_section(off_text, "update_manager helixscreen"));
+    CHECK_FALSE(MoonrakerConfigManager::has_switched_off_section(on, "update_manager helixscreen"));
+    // Nothing to switch: the bytes come back as they were.
+    CHECK(MoonrakerConfigManager::switch_section_off(off_text, "update_manager helixscreen") ==
+          off_text);
+    CHECK(MoonrakerConfigManager::switch_section_on(on, "update_manager helixscreen") == on);
 }
 
-TEST_CASE_METHOD(ChannelSyncFixture, "Channel sync leaves an unknown hand-edited channel alone",
-                 "[update_checker][moonraker_channel]") {
-    seed(conf("nightly"));
-    set_app_channel(0, false);
-    set_synced("stable");
+TEST_CASE("effective_channel answers the installer's channel table",
+          "[update_checker][moonraker_channel][2147]") {
+    // tests/fixtures/update_channel_mapping.tsv is read by test_r2_installer.bats too.
+    std::string src = __FILE__;
+    const auto pos = src.rfind("/tests/unit/");
+    const std::string dir = pos == std::string::npos ? "tests/" : src.substr(0, pos) + "/tests/";
+    std::ifstream in(dir + "fixtures/update_channel_mapping.tsv");
+    REQUIRE(in.is_open());
+    int rows = 0;
+    std::string line;
+    while (std::getline(in, line)) {
+        if (line.empty() || line[0] == '#')
+            continue;
+        std::istringstream fields(line);
+        int stored = 0;
+        std::string want;
+        fields >> stored >> want;
+        INFO(line);
+        CHECK(std::string(UpdateChecker::channel_name(UpdateChecker::effective_channel(stored))) ==
+              want);
+        ++rows;
+    }
+    CHECK(rows >= 5);
+}
 
-    CHECK(sync() == conf("nightly"));
+TEST_CASE("Only the installer's exact switched-off block is ever switched on",
+          "[update_checker][moonraker_channel][2147]") {
+    using helix::MoonrakerConfigManager;
+    const char* section = "update_manager helixscreen";
+    const std::string user_lines = GENERATE(
+        // A user's own commented-out copy, without the end line.
+        std::string("#~ [update_manager helixscreen]\n#~ type: web\n#~ channel: beta\n"),
+        // Plain comments, and a "#~" without the space.
+        std::string("# [update_manager helixscreen]\n# channel: beta\n"),
+        std::string("#~[update_manager helixscreen]\n#~channel: beta\n"
+                    "#~ # end [update_manager helixscreen]\n"),
+        // The header with something after it.
+        std::string("#~ [update_manager helixscreen] old\n#~ type: web\n"
+                    "#~ # end [update_manager helixscreen]\n"),
+        // A line without the exact prefix inside the block.
+        std::string("#~ [update_manager helixscreen]\n# type: web\n"
+                    "#~ # end [update_manager helixscreen]\n"),
+        // Another section opening before the end line.
+        std::string("#~ [update_manager helixscreen]\n#~ [update_manager other]\n"
+                    "#~ # end [update_manager helixscreen]\n"));
+    const std::string content = "[server]\nhost: 0.0.0.0\n\n" + user_lines;
+
+    CHECK(MoonrakerConfigManager::switch_section_on(content, section) == content);
+    CHECK_FALSE(MoonrakerConfigManager::has_switched_off_section(content, section));
+}
+
+TEST_CASE("A settings.json still holding /update/moonraker_channel loads as before",
+          "[update_checker][moonraker_channel][2147]") {
+    namespace fs = std::filesystem;
+    const fs::path dir =
+        fs::temp_directory_path() / ("helix-old-mr-channel-" + std::to_string(getpid()));
+    fs::remove_all(dir);
+    fs::create_directories(dir);
+    const char* prev_env = std::getenv("HELIX_CONFIG_DIR");
+    const bool had_dir = prev_env != nullptr;
+    const std::string saved_dir = had_dir ? prev_env : "";
+    setenv("HELIX_CONFIG_DIR", dir.c_str(), 1);
+    const std::string path = (dir / "settings.json").string();
+    {
+        std::ofstream f(path);
+        f << json{{"config_version", helix::kCurrentConfigVersion},
+                  {"update", {{"channel", 1}, {"moonraker_channel", "beta"}}},
+                  {"wizard_completed", true}}
+                 .dump(2);
+    }
+
+    {
+        Config config;
+        config.init(path);
+        CHECK(config.get<int>("/update/channel", -1) == 1);
+        CHECK(config.get<bool>("/wizard_completed", false));
+        config.clear_path();
+    }
+
+    if (had_dir)
+        setenv("HELIX_CONFIG_DIR", saved_dir.c_str(), 1);
+    else
+        unsetenv("HELIX_CONFIG_DIR");
+    fs::remove_all(dir);
+}
+
+TEST_CASE_METHOD(ChannelSyncFixture, "Channel sync ignores a leftover /update/moonraker_channel",
+                 "[update_checker][moonraker_channel][2147]") {
+    Config::get_instance()->set<std::string>("/update/moonraker_channel", "beta");
+    seed(conf("stable"));
+    set_app_channel(0);
+
+    CHECK(sync() == conf("stable"));
     CHECK(api.xfers_.uploads == 0);
     CHECK(UpdateChecker::instance().get_channel() == UpdateChecker::UpdateChannel::Stable);
-    CHECK(synced() == "stable");
 }
 
-TEST_CASE_METHOD(ChannelSyncFixture, "Channel sync records the channel it agrees on",
-                 "[update_checker][moonraker_channel]") {
-    SECTION("already matching: nothing is written or restarted") {
-        seed(conf("beta"));
-        set_app_channel(1, true);
-        CHECK(sync() == conf("beta"));
-        CHECK(api.xfers_.uploads == 0);
-        CHECK(api.restarts == 0);
-    }
-    SECTION("after writing an app change") {
-        seed(conf("stable"));
-        set_app_channel(1, true);
-        set_synced("stable");
-        CHECK(sync() == conf("beta"));
-        CHECK(api.xfers_.uploads == 1);
-    }
-    CHECK(synced() == "beta");
+TEST_CASE("Only the mod's user include is editable where a firmware mod owns moonraker.conf",
+          "[update_checker][moonraker_channel][2147]") {
+    CHECK(UpdateChecker::stanza_file_editable("mod_data/user.moonraker.conf", true));
+    CHECK(UpdateChecker::stanza_file_editable("user.moonraker.conf", true));
+    CHECK_FALSE(UpdateChecker::stanza_file_editable("moonraker.conf", true));
+    CHECK_FALSE(UpdateChecker::stanza_file_editable("mod/moonraker.conf", true));
+    CHECK(UpdateChecker::stanza_file_editable("moonraker.conf", false));
+    CHECK(UpdateChecker::stanza_file_editable("mainsail.conf", false));
 }
 
 TEST_CASE_METHOD(ChannelSyncFixture,
-                 "Channel sync rewrites a drifted stanza and restarts Moonraker",
-                 "[update_checker][moonraker_channel]") {
-    seed(conf("stable"));
-    set_app_channel(1, true); // Beta
+                 "Channel sync switches the stanza back on with the installer's text",
+                 "[update_checker][moonraker_channel][2147]") {
+    seed(stanza_fixture("off.conf")); // its path: is kInstallRoot
+    set_app_channel(0);               // Stable
 
-    CHECK(sync() == conf("beta"));
+    CHECK(sync() == stanza_fixture("on.conf"));
     CHECK(api.xfers_.uploads == 1);
     CHECK(api.restarts == 1);
 }
 
-TEST_CASE_METHOD(ChannelSyncFixture, "Channel sync maps Dev to beta, and clamped Dev to stable",
-                 "[update_checker][moonraker_channel]") {
-    SECTION("Dev with beta features rides beta") {
+TEST_CASE_METHOD(ChannelSyncFixture, "Channel sync switches a listed stanza off on beta and dev",
+                 "[update_checker][moonraker_channel][2147]") {
+    SECTION("beta") {
         seed(conf("stable"));
-        set_app_channel(2, true);
-        CHECK(sync() == conf("beta"));
+        set_app_channel(1);
     }
-    SECTION("Dev without beta features is effectively Stable") {
+    SECTION("dev, with beta features off") {
+        seed(conf("stable"));
+        Config::get_instance()->set<bool>("/beta_features", false);
+        set_app_channel(2);
+    }
+    SECTION("a stanza still naming beta is switched off naming stable") {
         seed(conf("beta"));
-        set_app_channel(2, false);
-        CHECK(sync() == conf("stable"));
+        set_app_channel(1);
+    }
+    CHECK(sync() == off("stable"));
+    CHECK(api.xfers_.uploads == 1);
+    CHECK(api.restarts == 1);
+}
+
+TEST_CASE_METHOD(ChannelSyncFixture,
+                 "Channel sync keeps the stanza off while a prerelease runs on stable",
+                 "[update_checker][moonraker_channel][2147]") {
+    // Moonraker would offer the newest stable release, older than this build.
+    UpdateCheckerTestAccess::set_running_version(UpdateChecker::instance(), "1.1.0-rc.5");
+    set_app_channel(0); // Stable
+    SECTION("a listed stanza is switched off") {
+        seed(conf("stable"));
+        CHECK(sync() == off("stable"));
+    }
+    SECTION("a switched-off stanza stays off") {
+        seed(off("stable"));
+        CHECK(sync() == off("stable"));
+        CHECK(api.restarts == 0);
     }
 }
 
-TEST_CASE_METHOD(ChannelSyncFixture, "Channel sync writes only this install's stanza on this host",
+TEST_CASE_METHOD(ChannelSyncFixture, "Channel sync holds a listed stanza to the stable channel",
+                 "[update_checker][moonraker_channel][2147]") {
+    set_app_channel(0);
+    seed(conf("beta"));
+    CHECK(sync() == conf("stable"));
+    CHECK(api.restarts == 1);
+}
+
+TEST_CASE_METHOD(ChannelSyncFixture, "Channel sync leaves a stanza that already matches alone",
                  "[update_checker][moonraker_channel]") {
-    set_app_channel(1, true);
-    std::string seeded = conf("stable", "/home/pi/helixscreen");
-    SECTION("no stanza at all") {
-        seeded = "[server]\nhost: 0.0.0.0\n";
+    SECTION("listed on stable") {
+        seed(conf("stable"));
+        set_app_channel(0);
+        CHECK(sync() == conf("stable"));
     }
-    SECTION("a stanza naming a different directory") {}
-    SECTION("this install's directory unknown") {
-        install_root.clear();
+    SECTION("switched off on beta") {
+        seed(off("stable"));
+        set_app_channel(1);
+        CHECK(sync() == off("stable"));
     }
-    SECTION("a remote Moonraker") {
-        seeded = conf("stable");
-        api.set_http_base_url("http://203.0.113.7:7125"); // TEST-NET-3, never this host
-    }
-    seed(seeded);
-    CHECK(sync() == seeded);
     CHECK(api.xfers_.uploads == 0);
     CHECK(api.restarts == 0);
 }
 
-TEST_CASE_METHOD(ChannelSyncFixture, "Channel sync rewrites a stanza moonraker.conf includes",
+TEST_CASE_METHOD(ChannelSyncFixture, "Channel sync never creates a stanza",
+                 "[update_checker][moonraker_channel]") {
+    const std::string bare = "[server]\nhost: 0.0.0.0\n";
+    seed(bare);
+    set_app_channel(0);
+
+    CHECK(sync() == bare);
+    CHECK(api.xfers_.uploads == 0);
+    CHECK(api.restarts == 0);
+}
+
+TEST_CASE_METHOD(ChannelSyncFixture, "Channel sync switches off a stanza moonraker.conf includes",
                  "[update_checker][moonraker_channel][update_channel_sync]") {
     const std::string root = "[server]\nhost: 0.0.0.0\n\n[include mainsail.conf]\n";
     seed_files({{"moonraker.conf", root}, {"mainsail.conf", conf("stable")}});
-    set_app_channel(1, true);
+    set_app_channel(1);
 
     CHECK(sync() == root);
-    CHECK(api.xfers_.get_uploaded_config("mainsail.conf") == conf("beta"));
+    CHECK(api.xfers_.get_uploaded_config("mainsail.conf") == off("stable"));
     CHECK(api.xfers_.uploads == 1);
     CHECK(api.restarts == 1);
 }
@@ -3302,7 +4706,7 @@ TEST_CASE_METHOD(ChannelSyncFixture, "Channel sync leaves another install's incl
     const std::string root = "[include conf.d/*.conf]\n";
     seed_files(
         {{"moonraker.conf", root}, {"conf.d/helix.conf", conf("stable", "/home/pi/helixscreen")}});
-    set_app_channel(1, true);
+    set_app_channel(1);
 
     CHECK(sync() == root);
     CHECK(api.xfers_.get_uploaded_config("conf.d/helix.conf") ==
@@ -3311,31 +4715,105 @@ TEST_CASE_METHOD(ChannelSyncFixture, "Channel sync leaves another install's incl
     CHECK(api.restarts == 0);
 }
 
-TEST_CASE_METHOD(ChannelSyncFixture, "Channel sync never restarts Moonraker under a job",
-                 "[update_checker][moonraker_channel]") {
+TEST_CASE_METHOD(
+    ChannelSyncFixture,
+    "Channel sync waits for a printing or paused job to end, then switches and restarts",
+    "[update_checker][moonraker_channel][2147]") {
     seed(conf("stable"));
-    set_app_channel(1, true);
-    drive_lifecycle(get_printer_state(), "paused", PrintStartPhase::IDLE);
+    set_app_channel(1);
+    const char* held = GENERATE("printing", "paused");
+    drive_lifecycle(get_printer_state(), held, PrintStartPhase::IDLE);
     REQUIRE(job_holds_machine(get_printer_state().print_state().get_print_lifecycle()));
 
-    // The file is still corrected, so Moonraker's next start reads the right channel.
-    CHECK(sync() == conf("beta"));
+    // Nothing is written or restarted while the job holds the machine.
+    CHECK(sync() == conf("stable"));
+    CHECK(api.xfers_.uploads == 0);
     CHECK(api.restarts == 0);
+
+    const char* ended = GENERATE("standby", "complete", "cancelled", "error");
+    drive_lifecycle(get_printer_state(), ended, PrintStartPhase::IDLE);
+    REQUIRE_FALSE(job_holds_machine(get_printer_state().print_state().get_print_lifecycle()));
+    CHECK(drain() == off("stable"));
+    CHECK(api.xfers_.uploads == 1);
+    CHECK(api.restarts == 1);
 }
 
 TEST_CASE_METHOD(ChannelSyncFixture, "Channel sync matches the stanza path after canonicalizing",
                  "[update_checker][moonraker_channel]") {
     seed(conf("stable", "/opt/./helixscreen/"));
-    set_app_channel(1, true);
+    set_app_channel(1);
 
-    CHECK(sync() == conf("beta", "/opt/./helixscreen/"));
+    CHECK(sync() == off("stable", "/opt/./helixscreen/"));
     CHECK(api.restarts == 1);
+}
+
+TEST_CASE_METHOD(ChannelSyncFixture, "Channel sync reads a stanza path under ~ as Moonraker does",
+                 "[update_checker][moonraker_channel][update_channel_sync]") {
+    helix::ScopedEnv home("HOME", "/opt");
+    const char* path = "~/helixscreen";
+    seed(conf("stable", path));
+    set_app_channel(1);
+
+    CHECK(sync() == off("stable", path));
+    CHECK(api.restarts == 1);
+}
+
+TEST_CASE_METHOD(ChannelSyncFixture,
+                 "Channel sync leaves the entry to whatever manages updates outside the app",
+                 "[update_checker][moonraker_channel][update_channel_sync]") {
+    UpdateCheckerTestAccess::set_externally_managed_probe(UpdateChecker::instance(),
+                                                          [] { return true; });
+    SECTION("listed while the app follows Beta") {
+        seed(conf("stable"));
+        set_app_channel(1);
+        CHECK(sync() == conf("stable"));
+    }
+    SECTION("switched off while the app follows Stable") {
+        seed(off("stable"));
+        set_app_channel(0);
+        CHECK(sync() == off("stable"));
+    }
+    CHECK(api.xfers_.uploads == 0);
+    CHECK(api.restarts == 0);
+}
+
+TEST_CASE_METHOD(ChannelSyncFixture, "Channel sync never touches another install's stanza",
+                 "[update_checker][moonraker_channel]") {
+    SECTION("listed, naming a different directory") {
+        seed(conf("stable", "/home/pi/helixscreen"));
+        set_app_channel(1);
+        CHECK(sync() == conf("stable", "/home/pi/helixscreen"));
+    }
+    SECTION("switched off, naming a different directory") {
+        seed(off("stable", "/home/pi/helixscreen"));
+        set_app_channel(0);
+        CHECK(sync() == off("stable", "/home/pi/helixscreen"));
+    }
+    SECTION("this install's directory is unknown") {
+        seed(conf("stable"));
+        set_app_channel(1);
+        install_root.clear();
+        CHECK(sync() == conf("stable"));
+    }
+    CHECK(api.xfers_.uploads == 0);
+    CHECK(api.restarts == 0);
+}
+
+TEST_CASE_METHOD(ChannelSyncFixture, "Channel sync never writes to a remote Moonraker",
+                 "[update_checker][moonraker_channel]") {
+    seed(conf("stable"));
+    set_app_channel(1);
+    api.set_http_base_url("http://203.0.113.7:7125"); // TEST-NET-3, never this host
+
+    CHECK(sync() == conf("stable"));
+    CHECK(api.xfers_.uploads == 0);
+    CHECK(api.restarts == 0);
 }
 
 TEST_CASE_METHOD(ChannelSyncFixture, "Channel sync abandons a printer it was detached from",
                  "[update_checker][moonraker_channel]") {
     seed(conf("stable"));
-    set_app_channel(1, true);
+    set_app_channel(1);
 
     // Detached after the read, while the write waits on the queue.
     api.xfers_.after_download = [this] { UpdateChecker::instance().detach(client); };
@@ -3350,7 +4828,7 @@ TEST_CASE_METHOD(ChannelSyncFixture, "Channel sync reads no include after a deta
                  "[update_checker][moonraker_channel][update_channel_sync]") {
     const std::string root = "[include mainsail.conf]\n";
     seed_files({{"moonraker.conf", root}, {"mainsail.conf", conf("stable")}});
-    set_app_channel(1, true);
+    set_app_channel(1);
     // Detached between reading moonraker.conf and the file it includes.
     api.xfers_.after_download = [this] { UpdateChecker::instance().detach(client); };
 
@@ -3367,7 +4845,7 @@ TEST_CASE_METHOD(ChannelSyncFixture, "Channel sync writes nothing when an includ
     const std::string root = conf("stable") + "\n[include mainsail.conf]\n";
     api.files_mock().set_config_files({{"moonraker.conf", root}, {"mainsail.conf", ""}});
     api.xfers_.set_config_files({{"moonraker.conf", root}});
-    set_app_channel(1, true);
+    set_app_channel(1);
 
     CHECK(sync() == root);
     CHECK(api.xfers_.uploads == 0);
@@ -3377,10 +4855,10 @@ TEST_CASE_METHOD(ChannelSyncFixture, "Channel sync writes nothing when an includ
 TEST_CASE_METHOD(ChannelSyncFixture, "Channel sync restarts no printer it was detached from",
                  "[update_checker][moonraker_channel]") {
     seed(conf("stable"));
-    set_app_channel(1, true);
+    set_app_channel(1);
     client.defer_next("machine.update.status");
 
-    CHECK(sync() == conf("beta"));
+    CHECK(sync() == off("stable"));
     UpdateChecker::instance().detach(client);
     client.fire_deferred("machine.update.status");
     drain();
@@ -3391,7 +4869,7 @@ TEST_CASE_METHOD(ChannelSyncFixture, "Channel sync restarts no printer it was de
 TEST_CASE_METHOD(ChannelSyncFixture, "Channel sync never restarts a busy update_manager",
                  "[update_checker][moonraker_channel]") {
     seed(conf("stable"));
-    set_app_channel(1, true);
+    set_app_channel(1);
 
     SECTION("update_manager reports busy") {
         client.set_update_manager_busy(true);
@@ -3399,18 +4877,107 @@ TEST_CASE_METHOD(ChannelSyncFixture, "Channel sync never restarts a busy update_
     SECTION("update_manager status unavailable") {
         client.fail_next("machine.update.status");
     }
-    CHECK(sync() == conf("beta"));
+    CHECK(sync() == off("stable"));
     CHECK(api.restarts == 0);
+
+    // The next sync finds the file matching but Moonraker still listing it.
+    client.set_update_manager_busy(false);
+    CHECK(sync() == off("stable"));
+    CHECK(api.xfers_.uploads == 1);
+    CHECK(api.restarts == 1);
+}
+
+TEST_CASE_METHOD(ChannelSyncFixture,
+                 "Channel sync restarts Moonraker when its loaded entry disagrees with a file that "
+                 "already matches",
+                 "[update_checker][moonraker_channel][2147]") {
+    SECTION("beta, file switched off, Moonraker still listing it") {
+        seed(off("stable"));
+        client.set_update_manager_entries({{"helixscreen", "stable"}});
+        set_app_channel(1);
+    }
+    SECTION("stable, file listed, Moonraker not listing it") {
+        seed(conf("stable"));
+        client.set_update_manager_entries({});
+        set_app_channel(0);
+    }
+    SECTION("stable, file listed on stable, Moonraker still on beta") {
+        seed(conf("stable"));
+        client.set_update_manager_entries({{"helixscreen", "beta"}});
+        set_app_channel(0);
+    }
+    start_sync();
+    drain();
+    CHECK(api.xfers_.uploads == 0);
+    CHECK(api.restarts == 1);
+}
+
+TEST_CASE_METHOD(ChannelSyncFixture,
+                 "Channel sync never restarts Moonraker for a stanza another copy decides",
+                 "[update_checker][moonraker_channel][2147]") {
+    // Another file Moonraker reads defines the stanza too (a firmware mod's conf, a
+    // second include): switching this one off cannot unlist HelixScreen.
+    const std::string root = "[update_manager helixscreen]\ntype: web\nchannel: beta\n"
+                             "path: /home/pi/helixscreen\n\n[include extra.conf]\n";
+    seed_files({{"moonraker.conf", root}, {"extra.conf", conf("stable")}});
+    client.set_update_manager_entries({{"helixscreen", "beta"}});
+    set_app_channel(1);
+
+    for (int round = 0; round < 3; ++round) {
+        start_sync();
+        drain();
+    }
+    CHECK(api.xfers_.get_uploaded_config("extra.conf") == off("stable"));
+    CHECK(api.restarts == 0);
+}
+
+TEST_CASE_METHOD(ChannelSyncFixture,
+                 "Channel sync restarts Moonraker once for a file state a restart did not fix",
+                 "[update_checker][moonraker_channel][2147]") {
+    seed(off("stable"));
+    client.set_update_manager_entries({{"helixscreen", "stable"}});
+    api.on_restart = nullptr; // Moonraker comes back still listing it
+    set_app_channel(1);
+
+    for (int round = 0; round < 3; ++round) {
+        start_sync();
+        drain();
+    }
+    CHECK(api.restarts == 1);
+    CHECK(api.xfers_.uploads == 0);
+}
+
+TEST_CASE_METHOD(ChannelSyncFixture,
+                 "Channel sync writes nothing when a job starts during the read",
+                 "[update_checker][moonraker_channel][2147]") {
+    seed(conf("stable"));
+    set_app_channel(1);
+    bool started = false;
+    api.xfers_.after_download = [this, &started] {
+        if (started)
+            return;
+        started = true;
+        drive_lifecycle(get_printer_state(), "printing", PrintStartPhase::IDLE);
+    };
+
+    CHECK(sync() == conf("stable"));
+    CHECK(api.xfers_.uploads == 0);
+    CHECK(api.restarts == 0);
+
+    drive_lifecycle(get_printer_state(), "complete", PrintStartPhase::IDLE);
+    CHECK(drain() == off("stable"));
+    CHECK(api.xfers_.uploads == 1);
+    CHECK(api.restarts == 1);
 }
 
 TEST_CASE_METHOD(ChannelSyncFixture, "The newest channel sync wins over one still in flight",
                  "[update_checker][moonraker_channel]") {
     seed(conf("stable"));
-    set_app_channel(1, true);
-    start_sync(); // downloads inline; its beta upload waits on the queue
+    set_app_channel(1);
+    start_sync(); // downloads inline; its switch-off upload waits on the queue
 
-    set_app_channel(0, true);
-    start_sync(); // the file already says stable: nothing to write
+    set_app_channel(0);
+    start_sync(); // listed on stable already: nothing to write
 
     CHECK(drain() == conf("stable"));
     CHECK(api.xfers_.uploads == 0);
@@ -3420,14 +4987,19 @@ TEST_CASE_METHOD(ChannelSyncFixture,
                  "A job starting during the update status check blocks the restart",
                  "[update_checker][moonraker_channel]") {
     seed(conf("stable"));
-    set_app_channel(1, true);
+    set_app_channel(1);
     client.defer_next("machine.update.status");
 
-    CHECK(sync() == conf("beta"));
+    CHECK(sync() == off("stable"));
     drive_lifecycle(get_printer_state(), "printing", PrintStartPhase::IDLE);
     REQUIRE(job_holds_machine(get_printer_state().print_state().get_print_lifecycle()));
     client.fire_deferred("machine.update.status");
     drain();
-
     CHECK(api.restarts == 0);
+
+    // The restart is owed, and made once the job ends; the file is not written again.
+    drive_lifecycle(get_printer_state(), "complete", PrintStartPhase::IDLE);
+    drain();
+    CHECK(api.restarts == 1);
+    CHECK(api.xfers_.uploads == 1);
 }

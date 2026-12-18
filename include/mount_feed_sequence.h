@@ -70,6 +70,10 @@ struct HeadRequest {
     /// The tool's heater target right now. The next-tool preheat must never
     /// LOWER a target, so a tool already set at least as hot is left alone.
     int heater_target_c = 0;
+    /// The most this tool's hotend melts of the strand in it, mm³/s
+    /// (helix::max_flow::limit_for()); 0 when unknown. A load's feed and purge
+    /// run no faster than that.
+    float max_flow_mm3_s = 0.0f;
 };
 
 /// How long the operator prompt may wait before the run unwinds itself: a run
@@ -93,7 +97,8 @@ struct Request {
     /// The prompt may not outlive this. A Load asks once, up front, for every
     /// strand.
     uint32_t prompt_timeout_ms = kPromptTimeoutMs;
-    int purge_mm = kDefaultPurgeMm; ///< A load's purge past the nozzle, 0..kMaxPurgeMm
+    int purge_mm = kDefaultPurgeMm;     ///< A load's purge past the nozzle, 0..kMaxPurgeMm
+    float filament_diameter_mm = 1.75f; ///< [extruder] filament_diameter, for the flow limit
     /// The prompt fields are ENGLISH: they travel inside RESPOND lines, which
     /// every client attached to the printer shows verbatim, so no locale of
     /// ours may decide what Mainsail displays.

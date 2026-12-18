@@ -13,9 +13,7 @@
 
 #include "../catch_amalgamated.hpp"
 
-// ============================================================================
 // Production Mode Tests (test_mode = false)
-// ============================================================================
 
 TEST_CASE("RuntimeConfig - production mode never uses mocks", "[runtime_config]") {
     RuntimeConfig config;
@@ -60,9 +58,7 @@ TEST_CASE("RuntimeConfig - production mode never uses mocks", "[runtime_config]"
     }
 }
 
-// ============================================================================
 // Test Mode Default Behavior (mocks enabled by default)
-// ============================================================================
 
 TEST_CASE("RuntimeConfig - test mode uses mocks by default", "[runtime_config]") {
     RuntimeConfig config;
@@ -101,9 +97,7 @@ TEST_CASE("RuntimeConfig - test mode uses mocks by default", "[runtime_config]")
     }
 }
 
-// ============================================================================
 // Test Mode with Real Overrides (--real-* flags)
-// ============================================================================
 
 TEST_CASE("RuntimeConfig - test mode respects --real-* overrides", "[runtime_config]") {
     RuntimeConfig config;
@@ -140,9 +134,7 @@ TEST_CASE("RuntimeConfig - test mode respects --real-* overrides", "[runtime_con
     }
 }
 
-// ============================================================================
 // AMS Special Case (--no-ams flag)
-// ============================================================================
 
 TEST_CASE("RuntimeConfig - AMS mock can be disabled without using real AMS", "[runtime_config]") {
     RuntimeConfig config;
@@ -160,9 +152,7 @@ TEST_CASE("RuntimeConfig - AMS mock can be disabled without using real AMS", "[r
     }
 }
 
-// ============================================================================
 // Splash Screen Logic
-// ============================================================================
 
 TEST_CASE("RuntimeConfig - splash screen skip logic", "[runtime_config]") {
     RuntimeConfig config;
@@ -186,9 +176,7 @@ TEST_CASE("RuntimeConfig - splash screen skip logic", "[runtime_config]") {
     }
 }
 
-// ============================================================================
 // Helper Methods
-// ============================================================================
 
 TEST_CASE("RuntimeConfig - is_test_mode helper", "[runtime_config]") {
     RuntimeConfig config;

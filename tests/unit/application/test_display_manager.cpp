@@ -30,9 +30,7 @@
 #include "../../catch_amalgamated.hpp"
 #include "hv/json.hpp"
 
-// ============================================================================
 // DisplayManager Configuration Tests
-// ============================================================================
 
 TEST_CASE("DisplayManager::Config has sensible defaults", "[application][display]") {
     DisplayManager::Config config;
@@ -59,9 +57,7 @@ TEST_CASE("DisplayManager::Config can be customized", "[application][display]") 
     REQUIRE(config.require_pointer == false);
 }
 
-// ============================================================================
 // DisplayManager State Tests
-// ============================================================================
 
 TEST_CASE("DisplayManager starts uninitialized", "[application][display]") {
     DisplayManager mgr;
@@ -85,9 +81,7 @@ TEST_CASE("DisplayManager shutdown is safe when not initialized", "[application]
     REQUIRE_FALSE(mgr.is_initialized());
 }
 
-// ============================================================================
 // Timing Function Tests
-// ============================================================================
 
 TEST_CASE("DisplayManager::get_ticks returns increasing values", "[application][display]") {
     uint32_t t1 = DisplayManager::get_ticks();
@@ -115,9 +109,7 @@ TEST_CASE("DisplayManager::delay blocks for approximate duration", "[application
     REQUIRE(elapsed < 200);
 }
 
-// ============================================================================
 // DisplayManager Initialization Tests (require special handling)
-// ============================================================================
 // Note: Full init/shutdown tests are tricky because LVGLTestFixture already
 // initializes LVGL. These tests are marked .pending until we have a way to
 // test DisplayManager in complete isolation.
@@ -234,9 +226,7 @@ TEST_CASE("DisplayManager shutdown cleans up all resources", "[application][disp
     // - Call lv_deinit() to clean up LVGL
 }
 
-// ============================================================================
 // Shutdown Safety Tests (Regression Prevention)
-// ============================================================================
 // These tests prevent regressions of the double-free crash that occurred when
 // manually calling lv_display_delete() or lv_group_delete() in shutdown.
 // See: display_manager.cpp comments about lv_deinit() handling cleanup.
@@ -307,9 +297,7 @@ TEST_CASE("DisplayManager scroll configuration applies to pointer", "[applicatio
     // - lv_indev_set_scroll_limit(m_pointer, scroll_limit)
 }
 
-// ============================================================================
 // Hardware Blank / Software Sleep Overlay Tests
-// ============================================================================
 
 TEST_CASE("DisplayManager defaults to software blank", "[application][display][sleep]") {
     // Uninitialized DisplayManager should default to software blank (false)
@@ -342,9 +330,7 @@ TEST_CASE("DisplayManager restore_display_on_shutdown is safe when not sleeping"
     REQUIRE_FALSE(mgr.is_display_sleeping());
 }
 
-// ============================================================================
 // AD5X Preset Validation Tests
-// ============================================================================
 
 // Point HELIX_DATA_DIR at the project root so find_readable() locates seed configs
 static std::string get_project_root() {
@@ -485,9 +471,7 @@ TEST_CASE("sleep_backlight_off config controls backlight behavior during sleep",
     fs::remove_all(tmp_dir);
 }
 
-// ============================================================================
 // Indev Delete Watch (unplug / lv_deinit safety)
-// ============================================================================
 
 namespace {
 
@@ -676,6 +660,51 @@ TEST_CASE_METHOD(ApplicationTestFixture,
     lv_indev_delete(reopened);
     CHECK(mgr.pointer_input() == nullptr);
     CHECK(DisplayManagerTestAccess::pointer_reopen_pending(mgr));
+}
+
+namespace {
+
+/// A DRM backend whose USB touch panel enumerates only after the app starts.
+class LatePointerBackend : public ReopeningPointerBackend {
+  public:
+    lv_indev_t* create_input_pointer() override {
+        return device_present ? MockDrmPointerBackend::create_input_pointer() : nullptr;
+    }
+    lv_indev_t* reopen_input_pointer() override {
+        ++reopen_calls;
+        return device_present ? MockDrmPointerBackend::create_input_pointer() : nullptr;
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(ApplicationTestFixture,
+                 "DisplayManager adopts a touch panel that appears after startup",
+                 "[application][display][indev][2069]") {
+    DisplayManager mgr;
+    auto backend_owner = std::make_unique<LatePointerBackend>();
+    LatePointerBackend* backend = backend_owner.get();
+    DisplayManagerTestAccess::set_backend(mgr, std::move(backend_owner));
+    DisplayManagerTestAccess::create_input_devices(mgr);
+    REQUIRE(mgr.pointer_input() == nullptr);
+    REQUIRE(DisplayManagerTestAccess::pointer_reopen_pending(mgr));
+
+    DisplayManagerTestAccess::run_pointer_reopen_tick(mgr);
+    CHECK(backend->reopen_calls == 1);
+    CHECK(mgr.pointer_input() == nullptr);
+
+    backend->device_present = true;
+    DisplayManagerTestAccess::run_pointer_reopen_tick(mgr);
+    lv_indev_t* adopted = mgr.pointer_input();
+    REQUIRE(adopted != nullptr);
+    CHECK_FALSE(DisplayManagerTestAccess::pointer_reopen_pending(mgr));
+    CHECK(DisplayManagerTestAccess::pointer_is_sleep_wrapped(mgr));
+    CHECK(adopted->scroll_throw == 25);
+
+    lv_indev_delete(adopted);
+    if (mgr.keyboard_input()) {
+        lv_indev_delete(mgr.keyboard_input());
+    }
 }
 
 TEST_CASE_METHOD(ApplicationTestFixture,
@@ -965,9 +994,7 @@ TEST_CASE_METHOD(ApplicationTestFixture,
     lv_indev_delete(sentinel);
 }
 
-// ============================================================================
 // Hardware keyboard presence (prestonbrown/helixscreen#1572)
-// ============================================================================
 
 namespace {
 
@@ -1054,9 +1081,7 @@ TEST_CASE_METHOD(ApplicationTestFixture, "Input setup reports the new keyboard's
     CHECK(settings.hardware_keyboard_present());
 }
 
-// ============================================================================
 // Rotation settle (#1587, #1593)
-// ============================================================================
 
 namespace {
 
@@ -1108,9 +1133,7 @@ TEST_CASE_METHOD(ApplicationTestFixture,
     lv_display_set_rotation(disp, prev);
 }
 
-// ============================================================================
 // First-boot orientation
-// ============================================================================
 
 TEST_CASE("a first boot reports the board's panel mount it applied", "[application][display]") {
     helix::test::ScopedBoard board(helix::board::Board::K1);

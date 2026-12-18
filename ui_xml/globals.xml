@@ -32,24 +32,13 @@
     <px name="tab_dot_ring_width_medium" value="2"/>
     <px name="tab_dot_ring_width_large" value="2"/>
     <px name="tab_dot_unknown_opacity" value="90"/>
-    <!-- The two-column color picker modal. Small keeps 470 (a 480-wide panel
-         cannot host more); the core tiers widen so the preset grid's 6 columns
-         of touch-target-sized cells fit beside the 190px HSV column as the
-         space_* padding grows. -->
-    <px name="color_picker_modal_width_small" value="470"/>
-    <px name="color_picker_modal_width_medium" value="500"/>
-    <px name="color_picker_modal_width_large" value="500"/>
-    <px name="color_picker_modal_width_xlarge" value="510"/>
-    <px name="color_picker_modal_width_xxlarge" value="520"/>
-    <!-- The 6-column, 30-swatch preset grids (color_swatch_grid, either palette):
-         swatch, gap, half the gap (each swatch's hit reach), and the grid width,
-         six swatches and five gaps, so the 30 always form 5 even rows. Every
-         class keeps each swatch's whole touch target at least 7mm on its
-         panel: swatch + 2*half is the pitch, 44px at 160 dpi or less, 46px on
-         the tiny class's 3.5" 480x320 at 165 dpi. gap == 2*half so
-         neighbouring targets abut without overlapping (LVGL gives an overlap
-         to the topmost widget, which makes taps unpredictable). Every grid
-         that uses them, the AMS editor's included, takes them from here. -->
+    <!-- Rows and grids of small pickable swatches (the wizard's catalog rows,
+         the custom color swatch): swatch, gap, half the gap (each swatch's hit
+         reach), and a six-column width. Every class keeps each swatch's whole
+         touch target at least 7mm on its panel: swatch + 2*half is the pitch,
+         44px at 160 dpi or less, 46px on the tiny class's 3.5" 480x320 at 165
+         dpi. gap == 2*half so neighboring targets abut without overlapping (LVGL
+         gives an overlap to the topmost widget, which makes taps unpredictable). -->
     <px name="swatch_grid_size_micro" value="26"/>
     <px name="swatch_grid_size_tiny" value="28"/>
     <px name="swatch_grid_size_small" value="28"/>
@@ -60,6 +49,15 @@
     <px name="swatch_grid_gap_small" value="16"/>
     <px name="swatch_grid_gap_medium" value="12"/>
     <px name="swatch_grid_gap_large" value="12"/>
+    <!-- slider_knob_room: how far a slider's round knob reaches past its track
+         end (half the track plus the theme's knob padding, LV_DPX(4) up to TINY
+         and LV_DPX(6) above, plus its border). A container that clips at its
+         edges pads a slider by this much so the knob stays whole at 0 and 100%. -->
+    <px name="slider_knob_room_micro" value="14"/>
+    <px name="slider_knob_room_tiny" value="14"/>
+    <px name="slider_knob_room_small" value="16"/>
+    <px name="slider_knob_room_medium" value="16"/>
+    <px name="slider_knob_room_large" value="20"/>
     <px name="swatch_grid_gap_half_micro" value="9"/>
     <px name="swatch_grid_gap_half_tiny" value="9"/>
     <px name="swatch_grid_gap_half_small" value="8"/>
@@ -77,19 +75,6 @@
     <px name="swatch_grid_ring_reach_small" value="3"/>
     <px name="swatch_grid_ring_reach_medium" value="3"/>
     <px name="swatch_grid_ring_reach_large" value="3"/>
-    <!-- The tabbed picker (micro, tiny) gives its presets the whole tab: larger
-         swatches, and the column count follows from the tab's width. Only those
-         two tiers ever show the tab; the core tiers mirror them. -->
-    <px name="picker_tab_swatch_size_micro" value="40"/>
-    <px name="picker_tab_swatch_size_small" value="40"/>
-    <px name="picker_tab_swatch_size_medium" value="40"/>
-    <px name="picker_tab_swatch_size_large" value="40"/>
-    <px name="picker_tab_swatch_gap_small" value="6"/>
-    <px name="picker_tab_swatch_gap_medium" value="6"/>
-    <px name="picker_tab_swatch_gap_large" value="6"/>
-    <px name="picker_tab_swatch_gap_half_small" value="3"/>
-    <px name="picker_tab_swatch_gap_half_medium" value="3"/>
-    <px name="picker_tab_swatch_gap_half_large" value="3"/>
     <px name="border_radius_sm" value="4"/>
 
     <!-- Unified Responsive Spacing System (space_*)                         -->
@@ -239,13 +224,6 @@
     <string name="chamber_icon_size_medium" value="sm"/>
     <string name="chamber_icon_size_large" value="sm"/>
 
-    <!-- Literal text that begins with '#'. resolve_consts() treats a leading
-         '#' as a const reference on EVERY attribute, and only lets a value
-         through unchanged when it is exactly 6 hex digits (is_hex_color), so
-         placeholder_text="#RRGGBB" was looked up as a const, missed, and the
-         attribute was dropped — the hex field showed no hint at all. A const's
-         VALUE is not re-scanned, so routing the literal through one works. -->
-    <string name="hex_placeholder" value="#RRGGBB"/>
 
     <!-- ===================================================================== -->
     <!-- Responsive Badge Sizes (badge_size)                                   -->
@@ -370,6 +348,13 @@
     <px name="loaded_swatch_narrow_w_small" value="14"/>
     <px name="loaded_swatch_narrow_w_medium" value="14"/>
     <px name="loaded_swatch_narrow_w_large" value="14"/>
+    <!-- loaded_swatch_inset: how far the card's lines stand right of its edge beside that bar,
+         the bar and a space_sm gap (the bar floats, so the row's gap does not apply). -->
+    <px name="loaded_swatch_inset_micro" value="18"/>
+    <px name="loaded_swatch_inset_tiny" value="18"/>
+    <px name="loaded_swatch_inset_small" value="20"/>
+    <px name="loaded_swatch_inset_medium" value="21"/>
+    <px name="loaded_swatch_inset_large" value="22"/>
 
     <!-- buffer_tile_pad: the Filament Buffer tile's padding. space_sm, but held at
          the medium value at tiny and small, where space_sm leaves the 2x1 trace
@@ -509,6 +494,47 @@
     <px name="calib_tile_min_height_medium" value="56"/>
     <px name="calib_tile_min_height_large" value="76"/>
     <px name="calib_tile_min_height_xlarge" value="88"/>
+    <!-- Printers dashboard: the smallest printer tile that still reads as a camera
+         frame with a name and time left over it. The grid shows every printer while
+         their tiles clear this, and scrolls past that. -->
+    <px name="dashboard_tile_min_width_micro" value="140"/>
+    <px name="dashboard_tile_min_width_tiny" value="150"/>
+    <px name="dashboard_tile_min_width_small" value="170"/>
+    <px name="dashboard_tile_min_width_medium" value="200"/>
+    <px name="dashboard_tile_min_width_large" value="240"/>
+    <px name="dashboard_tile_min_width_xlarge" value="280"/>
+    <px name="dashboard_tile_min_width_xxlarge" value="360"/>
+    <px name="dashboard_tile_min_height_micro" value="100"/>
+    <px name="dashboard_tile_min_height_tiny" value="110"/>
+    <px name="dashboard_tile_min_height_small" value="140"/>
+    <px name="dashboard_tile_min_height_medium" value="180"/>
+    <px name="dashboard_tile_min_height_large" value="200"/>
+    <px name="dashboard_tile_min_height_xlarge" value="200"/>
+    <px name="dashboard_tile_min_height_xxlarge" value="240"/>
+    <!-- Calibration screen (calibration_hub_overlay.xml): a step tile's height, the
+         rounded square holding its glyph, and the guided banner's round mark. -->
+    <px name="cal_hub_tile_h_micro" value="44"/>
+    <px name="cal_hub_tile_h_small" value="52"/>
+    <px name="cal_hub_tile_h_medium" value="60"/>
+    <px name="cal_hub_tile_h_large" value="72"/>
+    <px name="cal_hub_glyph_box_micro" value="26"/>
+    <px name="cal_hub_glyph_box_small" value="30"/>
+    <px name="cal_hub_glyph_box_medium" value="34"/>
+    <px name="cal_hub_glyph_box_large" value="40"/>
+    <px name="cal_hub_banner_mark_micro" value="28"/>
+    <px name="cal_hub_banner_mark_small" value="34"/>
+    <px name="cal_hub_banner_mark_medium" value="40"/>
+    <px name="cal_hub_banner_mark_large" value="48"/>
+    <!-- Calibration screen gutters: cal_hub_gutter beside the content, inside the guided
+         banner and between its parts; cal_hub_tile_pad inside a tile and above/below the banner. -->
+    <px name="cal_hub_gutter_micro" value="8"/>
+    <px name="cal_hub_gutter_small" value="10"/>
+    <px name="cal_hub_gutter_medium" value="14"/>
+    <px name="cal_hub_gutter_large" value="18"/>
+    <px name="cal_hub_tile_pad_micro" value="6"/>
+    <px name="cal_hub_tile_pad_small" value="8"/>
+    <px name="cal_hub_tile_pad_medium" value="12"/>
+    <px name="cal_hub_tile_pad_large" value="16"/>
     <!-- Motors Off beside Motion on the Controls position card: at least 40px
          wide to tap, with the glyph sized to the one-button-tall row -->
     <!-- Motion + Motors Off row on a portrait Controls panel: Motion is inline
@@ -585,15 +611,40 @@
     <px name="button_height_sm_large" value="40"/>
     <px name="button_height_sm_xlarge" value="48"/>
     <px name="button_height_sm_xxlarge" value="56"/>
-    <!-- Filament panel motion glyph (toolhead + filament column) between
-         Extrude and Retract: narrow enough to leave both buttons their labels -->
-    <px name="filament_motion_glyph_w_micro" value="24"/>
-    <px name="filament_motion_glyph_w_tiny" value="28"/>
-    <px name="filament_motion_glyph_w_small" value="36"/>
-    <px name="filament_motion_glyph_w_medium" value="44"/>
-    <px name="filament_motion_glyph_w_large" value="44"/>
-    <px name="filament_motion_glyph_w_xlarge" value="52"/>
-    <px name="filament_motion_glyph_w_xxlarge" value="64"/>
+
+    <!-- dialog_close_hit: touch reach past a dialog close X's edge (modal_header,
+         klipper_recovery_dialog), taking its #button_height_sm glyph button to a
+         44px target across. Up and down the header row bounds it: a tap past
+         the row belongs to the backdrop or the body. The title beside the X
+         takes no taps. dialog_close_inset keeps the right side inside the row. -->
+    <px name="dialog_close_hit_micro" value="10"/>
+    <px name="dialog_close_hit_tiny" value="8"/>
+    <px name="dialog_close_hit_small" value="2"/>
+    <px name="dialog_close_hit_medium" value="2"/>
+    <px name="dialog_close_hit_large" value="2"/>
+    <px name="dialog_close_hit_xlarge" value="0"/>
+    <px name="dialog_close_hit_xxlarge" value="0"/>
+    <!-- dialog_close_inset: the close X's right margin, so the header row holds
+         its full dialog_close_hit to the right: dialog_close_hit less the
+         header's right pad (modal_header's #space_sm at 480x272, #space_md
+         above). A touch area past the row's edge is never searched. -->
+    <px name="dialog_close_inset_micro" value="6"/>
+    <px name="dialog_close_inset_tiny" value="2"/>
+    <px name="dialog_close_inset_small" value="0"/>
+    <px name="dialog_close_inset_medium" value="0"/>
+    <px name="dialog_close_inset_large" value="0"/>
+    <px name="dialog_close_inset_xlarge" value="0"/>
+    <px name="dialog_close_inset_xxlarge" value="0"/>
+    <!-- Filament panel motion glyph (toolhead + filament column), a column
+         beside the length and Extrude/Retract rows: wide enough for the head
+         to read, narrow enough to leave the length choices their labels -->
+    <px name="filament_motion_glyph_w_micro" value="32"/>
+    <px name="filament_motion_glyph_w_tiny" value="40"/>
+    <px name="filament_motion_glyph_w_small" value="48"/>
+    <px name="filament_motion_glyph_w_medium" value="60"/>
+    <px name="filament_motion_glyph_w_large" value="60"/>
+    <px name="filament_motion_glyph_w_xlarge" value="72"/>
+    <px name="filament_motion_glyph_w_xxlarge" value="88"/>
 
     <!-- jog_mode_h / jog_mode_w: a jog mode key in the pad layout (icon over
          label). The height holds touch_target_min; the width cap keeps the key
@@ -614,6 +665,17 @@
     <px name="jog_mode_w_xlarge" value="123"/>
     <px name="jog_mode_w_xxlarge" value="145"/>
 
+    <!-- layer_hint_room: the print status layer count keeps this much at its
+         end on micro and tiny for the pause glyph after it: an xs icon
+         (icon_font_xs) and the space_xs gap before it. -->
+    <px name="layer_hint_room_micro" value="18"/>
+    <px name="layer_hint_room_tiny" value="18"/>
+    <px name="layer_hint_room_small" value="20"/>
+    <px name="layer_hint_room_medium" value="21"/>
+    <px name="layer_hint_room_large" value="22"/>
+    <px name="layer_hint_room_xlarge" value="32"/>
+    <px name="layer_hint_room_xxlarge" value="42"/>
+
     <!-- touch_target_min: the least height a tappable control may have, whatever
          the breakpoint; a compact layout trades width or rows, never this.
          One exception: an action prompt's swatch grid keeps every color visible,
@@ -630,23 +692,47 @@
     <px name="button_height_xlarge" value="80"/>
     <px name="button_height_xxlarge" value="96"/>
 
-    <!-- Chamber preset buttons (temp overlay, landscape column). The tallest
-         fixed height that fits the widest strip state - faulted with the
-         External marker shown and the fan device-driven - with the column's
-         last child inside the strip and at least #space_xs of spacer left
-         above the buttons. The strip is not scrollable, so "fits" is an edge
-         comparison, not a scroll reading. Measured spare above the buttons
-         in that state is 3/2/9/6 px for micro/tiny/medium/large, shared
-         across the three rows (medium is 54, one under its exact fit: 55
-         equals unrelated width literals elsewhere and would trip the
-         hardcoded-pixels ratchet). No shipped landscape panel renders small or
-         above; small keeps the ladder monotone and xlarge/xxlarge fall back
-         to _large. -->
-    <px name="chamber_preset_h_micro" value="26"/>
-    <px name="chamber_preset_h_tiny" value="43"/>
-    <px name="chamber_preset_h_small" value="52"/>
-    <px name="chamber_preset_h_medium" value="54"/>
-    <px name="chamber_preset_h_large" value="79"/>
+    <!-- micro_button_pad_ver: a ui_button's top and bottom padding at the micro
+         breakpoint only (ui_button.cpp#micro_button_pad_style): room for an 18px
+         icon in a 24px (button_height_sm) button with its 1px border. Every other
+         breakpoint keeps the theme's own button padding. -->
+    <px name="micro_button_pad_ver" value="2"/>
+
+    <!-- disc_icon_size: the icon in a round button as tall as button_height
+         (the navbar E-stop and drying discs, the camera and timelapse E-stops).
+         It keeps the glyph's ink near half the disc at every breakpoint; the
+         icon_font_* table below sets what each size name draws there. -->
+    <string name="disc_icon_size_micro" value="sm"/>
+    <string name="disc_icon_size_tiny" value="md"/>
+    <string name="disc_icon_size_small" value="md"/>
+    <string name="disc_icon_size_medium" value="md"/>
+    <string name="disc_icon_size_large" value="lg"/>
+    <string name="disc_icon_size_xlarge" value="md"/>
+    <string name="disc_icon_size_xxlarge" value="md"/>
+
+    <!-- modal_button_height: a dialog's footer button row (modal_button_row and
+         the hand-built footers shaped like it). A dialog's confirm/cancel pair is
+         the one control the user must hit, so at 480x272 it stands taller than
+         button_height (fit_dialog_to_screen shrinks the content scroll area to
+         make room). Elsewhere it follows button_height. -->
+    <px name="modal_button_height_micro" value="44"/>
+    <px name="modal_button_height_tiny" value="44"/>
+    <px name="modal_button_height_small" value="48"/>
+    <px name="modal_button_height_medium" value="52"/>
+    <px name="modal_button_height_large" value="72"/>
+    <px name="modal_button_height_xlarge" value="80"/>
+    <px name="modal_button_height_xxlarge" value="96"/>
+
+    <!-- Heater page preset buttons (heater_preset_strip.xml: every heater,
+         both orientations). At least #touch_target_min, and the tallest that
+         fits the fullest strip at each tier: the nozzle strip with four tool
+         cells and the chamber strip with its card faulted, with the column's
+         last button inside it. xlarge/xxlarge fall back to _large. -->
+    <px name="heater_preset_h_micro" value="48"/>
+    <px name="heater_preset_h_tiny" value="48"/>
+    <px name="heater_preset_h_small" value="52"/>
+    <px name="heater_preset_h_medium" value="60"/>
+    <px name="heater_preset_h_large" value="72"/>
 
     <!-- Chamber card header row gap: the space_xs ladder with tiny demoted
          to xxs, so the one-row header (xs icon + sm readout + status) fits
@@ -678,6 +764,9 @@
     <!-- components/progress_bar.xml's height, read by the print status layout
          fitter to estimate the strip before it is laid out. -->
     <px name="progress_bar_height" value="12"/>
+    <!-- Heights of the glow and glass progress styles (theme progress_style). -->
+    <px name="progress_bar_height_glow" value="4"/>
+    <px name="progress_bar_height_glass" value="10"/>
 
     <!-- Other component dimensions -->
     <!-- header_height is responsive: _small/_medium/_large registered as header_height based on screen height -->
@@ -710,9 +799,6 @@
     <px name="ams_title_row_height_xlarge" value="68"/>
     <px name="ams_title_row_height_xxlarge" value="80"/>
 
-    <!-- NOTE: spool_row_min_height_* and spool_swatch_size_* are component-scoped
-         in ui_xml/spoolman_spool_item.xml (their only consumer). -->
-
     <!-- ===================================================================== -->
     <!-- Responsive Panel Heights (print status, file detail, history)         -->
     <!-- ===================================================================== -->
@@ -741,7 +827,7 @@
          breakpoint and the card's clamp plus its button-row overhang gave the
          true chrome height, so the cap is (85% cap - chrome) with ~8px spare.
          Measured chrome / headroom per breakpoint:
-           micro  480x272  chrome 102  max 129
+           micro  480x272  chrome 120  max 111 (its 44px modal_button_height row included)
            tiny   480x320  chrome 125  max 147
            small  640x400  chrome 168  max 172
            medium 800x480  chrome 193  max 215
@@ -750,7 +836,7 @@
          An earlier hand-derived ladder was wrong at five of seven breakpoints
          (medium clipped by 33px, large by 72px), which is why these are
          measurements rather than arithmetic. -->
-    <px name="dialog_content_pinned_max_micro" value="121"/>
+    <px name="dialog_content_pinned_max_micro" value="103"/>
     <px name="dialog_content_pinned_max_tiny" value="139"/>
     <px name="dialog_content_pinned_max_small" value="164"/>
     <px name="dialog_content_pinned_max_medium" value="207"/>
@@ -765,14 +851,14 @@
           fall off the clamped card. Values are MEASURED: the card rendered with
           its scroll area pinned at 10px gives chrome = card - scroll, and the
           cap is (85% cap - chrome) with 8px spare:
-            micro   480x272   chrome  70  cap 231
+            micro   480x272   chrome  88  cap 231 (its 44px modal_button_height row included)
             tiny    480x320   chrome  97  cap 272
             small   640x400   chrome 114  cap 340
             medium  800x480   chrome 124  cap 408
             large  1024x600   chrome 150  cap 510
             xlarge 1200x900   chrome 174  cap 765
             xxlarge 1280x1024 chrome 220  cap 870 -->
-    <px name="dialog_content_recovery_max_micro" value="153"/>
+    <px name="dialog_content_recovery_max_micro" value="135"/>
     <px name="dialog_content_recovery_max_tiny" value="167"/>
     <px name="dialog_content_recovery_max_small" value="218"/>
     <px name="dialog_content_recovery_max_medium" value="276"/>
@@ -950,6 +1036,17 @@
     <string name="font_xs_xlarge" value="noto_sans_light_16"/>
     <string name="font_xs_xxlarge" value="noto_sans_light_20"/>
     <!-- NO BASE font_xs - registered at runtime -->
+    <!-- font_callout_compact variants (a heater chip pinned on the printer picture) - font_xs from
+         small up; the regular face at 12px below that, where xs Light is too thin to read a
+         temperature at arm's length -->
+    <string name="font_callout_compact_micro" value="noto_sans_12"/>
+    <string name="font_callout_compact_tiny" value="noto_sans_12"/>
+    <string name="font_callout_compact_small" value="noto_sans_light_10"/>
+    <string name="font_callout_compact_medium" value="noto_sans_light_12"/>
+    <string name="font_callout_compact_large" value="noto_sans_light_14"/>
+    <string name="font_callout_compact_xlarge" value="noto_sans_light_16"/>
+    <string name="font_callout_compact_xxlarge" value="noto_sans_light_20"/>
+    <!-- NO BASE font_callout_compact - registered at runtime -->
     <!-- font_chip_material variants (a FILAMENTS-card chip's material header) - Bold where the
          chip is wide enough to hold "ABS-GF" in it, Light below that -->
     <string name="font_chip_material_micro" value="noto_sans_light_10"/>
@@ -1091,6 +1188,13 @@
     <color name="filament_hub_border_dark" value="#4c566a"/>
     <!-- nord9 -->
     <color name="filament_metal" value="#808890"/>
+    <!-- A translucent filament's checkerboard (ui_swatch.h, COLOR_SWATCHES.md): two light
+         grays the color is tinted over, the image-editor convention for see-through.
+         Lighter on the light theme so the checks stay off its white cards. -->
+    <color name="swatch_check_hi_light" value="#FFFFFF"/>
+    <color name="swatch_check_lo_light" value="#AEB4BC"/>
+    <color name="swatch_check_hi_dark" value="#E4E7EB"/>
+    <color name="swatch_check_lo_dark" value="#8C939C"/>
     <!-- Faceted toolhead base color (static - Voron-style red) -->
     <color name="toolhead_body" value="#E53935"/>
     <!-- AMS slot colors (static - 3D visualization) -->
@@ -1104,6 +1208,26 @@
     <!-- Light icon colors (static - same in light/dark) -->
     <color name="light_icon_off" value="#808080"/>
     <color name="light_icon_on" value="#FFD700"/>
+    <!-- Temperature graph series colors, in palette order: nozzle, bed,
+         chamber, then the sensors (temp_graph_series_color()). The dark set is
+         the Nord accents over the nozzle red; the light set darkens each so a
+         line, a dot and a chip read on the light theme's pale cards. -->
+    <color name="temp_series_0_dark" value="#FF4444"/>
+    <color name="temp_series_0_light" value="#D32F2F"/>
+    <color name="temp_series_1_dark" value="#88C0D0"/>
+    <color name="temp_series_1_light" value="#2B7A99"/>
+    <color name="temp_series_2_dark" value="#A3BE8C"/>
+    <color name="temp_series_2_light" value="#5A8A3A"/>
+    <color name="temp_series_3_dark" value="#EBCB8B"/>
+    <color name="temp_series_3_light" value="#A87C12"/>
+    <color name="temp_series_4_dark" value="#B48EAD"/>
+    <color name="temp_series_4_light" value="#865A82"/>
+    <color name="temp_series_5_dark" value="#D08770"/>
+    <color name="temp_series_5_light" value="#B85A2E"/>
+    <color name="temp_series_6_dark" value="#5E81AC"/>
+    <color name="temp_series_6_light" value="#3B5E8C"/>
+    <color name="temp_series_7_dark" value="#BF616A"/>
+    <color name="temp_series_7_light" value="#9C3A44"/>
     <!-- Temperature gradient colors (for heating progress indicator) -->
     <color name="temp_gradient_cold" value="#88c0d0"/>
     <!-- nord8 - cold -->

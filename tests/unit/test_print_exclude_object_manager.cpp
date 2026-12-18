@@ -31,33 +31,15 @@
 #include "../../include/ui_print_exclude_object_manager.h"
 #include "../../lvgl/lvgl.h"
 #include "../lvgl_test_fixture.h"
+#include "../test_helpers/print_exclude_object_manager_test_access.h"
 #include "../ui_test_utils.h"
+#include "printer_excluded_objects_state.h"
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
 
 using namespace helix;
 using namespace helix::ui;
-
-/// Friend-class test accessor (L065 / scripts/code_lint.sh): keeps production
-/// headers free of `_for_testing` methods while letting tests drive the
-/// awaiting-confirmation set and RPC-error branch directly.
-class PrintExcludeObjectManagerTestAccess {
-  public:
-    static void add_awaiting_confirmation(PrintExcludeObjectManager& m, const std::string& name) {
-        m.awaiting_confirmation_.insert(name);
-    }
-
-    static bool is_awaiting_confirmation(const PrintExcludeObjectManager& m,
-                                         const std::string& name) {
-        return m.awaiting_confirmation_.count(name) > 0;
-    }
-
-    static void handle_rpc_error(PrintExcludeObjectManager& m, const std::string& object_name,
-                                 const MoonrakerError& err) {
-        m.on_exclude_rpc_error(object_name, err);
-    }
-};
 
 namespace {
 
@@ -74,7 +56,7 @@ class ExcludeManagerFixture : public LVGLTestFixture {
         manager = std::make_unique<PrintExcludeObjectManager>(api.get(), state, nullptr);
         manager->init();
         // observe<int> defers an initial-value callback through UpdateQueue
-        // (per L048 / core/observer_factory.h). Drain it now so the print-state
+        // (per L048 / core/observer_factory.h). Drain it so the print-state
         // watchdog's STANDBY=0 fire-on-subscribe doesn't clear test-injected
         // awaiting_confirmation_ entries on the first real drain.
         UpdateQueue::instance().drain();
@@ -107,21 +89,19 @@ void set_print_state_str(PrinterState& state, const char* moonraker_state) {
 
 } // namespace
 
-// ============================================================================
 // Status subscription is the source of truth
-// ============================================================================
 
 TEST_CASE_METHOD(ExcludeManagerFixture,
                  "status subscription promotes awaiting-confirmation to excluded",
                  "[exclude_object][manager][regression]") {
     // Manager has dispatched an EXCLUDE_OBJECT RPC for "Part_1"; visual is optimistic
-    // but excluded_objects_ is still empty because we now wait for Klipper to confirm
+    // but excluded_objects_ is still empty because we wait for Klipper to confirm
     // via the exclude_object.excluded_objects status field.
     PrintExcludeObjectManagerTestAccess::add_awaiting_confirmation(*manager, "Part_1");
     REQUIRE(PrintExcludeObjectManagerTestAccess::is_awaiting_confirmation(*manager, "Part_1"));
     REQUIRE(manager->get_excluded_objects().count("Part_1") == 0);
 
-    // Klipper pushes a status update via Moonraker subscription: Part_1 is now excluded.
+    // Klipper pushes a status update via Moonraker subscription: Part_1 is excluded.
     state.excluded_objects_state().set_excluded_objects({"Part_1"});
     UpdateQueue::instance().drain();
 
@@ -206,9 +186,7 @@ TEST_CASE_METHOD(ExcludeManagerFixture,
     }
 }
 
-// ============================================================================
 // RPC error branching — TIMEOUT is advisory, other errors are fatal-to-the-dispatch
-// ============================================================================
 
 TEST_CASE_METHOD(ExcludeManagerFixture,
                  "RPC TIMEOUT error leaves awaiting entry intact for status to confirm later",
@@ -279,9 +257,7 @@ TEST_CASE_METHOD(ExcludeManagerFixture, "RPC CONNECTION_LOST clears awaiting",
         PrintExcludeObjectManagerTestAccess::is_awaiting_confirmation(*manager, "OrphanedExclude"));
 }
 
-// ============================================================================
 // Print-state watchdog — drop stuck optimistic visuals when the print ends
-// ============================================================================
 
 TEST_CASE_METHOD(ExcludeManagerFixture,
                  "print ending clears awaiting-confirmation entries silently",

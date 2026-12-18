@@ -82,6 +82,7 @@
 </template>
 
 <script setup lang="ts">
+import { useReleasesStore } from '@/stores/releases'
 import { computed } from 'vue'
 import DashSection from '@/components/DashSection.vue'
 import ChartCaption from '@/components/ChartCaption.vue'
@@ -97,6 +98,8 @@ import { seriesColor } from '@/utils/series'
 import { versionChips, type Grouped } from '@/utils/versions'
 
 type Release = ReleasesData['versions'][number]
+
+const releases = useReleasesStore()
 
 /** The worker compares at most this many versions in one request. */
 const MAX_VERSIONS = 20
@@ -122,7 +125,7 @@ const shown = computed(() => new Set(props.rows.map((r) => r.version)))
 // Older lines and unreleased betas collapse to one chip that opens in place,
 // as on the version charts; the open groups live in the URL.
 const chips = computed(() =>
-  versionChips(adoption.value?.versions ?? [], new Set(filters.expand), shown.value)
+  versionChips(adoption.value?.versions ?? [], new Set(filters.expand), shown.value, releases.known)
 )
 
 /** A version not shown cannot be added once the worker's limit is reached. */

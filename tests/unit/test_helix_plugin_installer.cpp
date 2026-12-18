@@ -17,9 +17,11 @@
 #include "../../include/config.h"
 #include "../../include/helix_plugin_installer.h"
 #include "../../include/helix_version.h"
-#include "../test_helpers/helix_plugin_installer_test_access.h"
+#include "../test_helpers/install_tree_fixture.h"
 #include "../test_helpers/plugin_script_sandbox.h"
+#include "../test_helpers/scoped_board.h"
 #include "../test_helpers/scoped_env.h"
+#include "../test_helpers/unique_temp_dir.h"
 
 #include <chrono>
 #include <filesystem>
@@ -43,7 +45,30 @@ struct SandboxedInstaller : InstallerHolder, helix::test::PluginScriptSandbox {
     SandboxedInstaller() : PluginScriptSandbox(installer) {}
 };
 
+/// A local install run to its end on the calling thread: the three steps as a
+/// caller that may block chains them.
+HelixPluginInstaller::SyncInstallResult install_to_completion(HelixPluginInstaller& installer) {
+    const auto job = installer.begin_local_install();
+    return installer.finish_local_install(job, HelixPluginInstaller::run_local_install(job));
+}
+
 } // namespace
+
+TEST_CASE("HelixPluginInstaller reads its URL source at decision time", "[plugin_installer]") {
+    HelixPluginInstaller installer;
+    std::string live;
+    installer.set_url_source([&live]() { return live; });
+
+    CHECK_FALSE(installer.has_moonraker_url());
+    CHECK_FALSE(installer.is_local_moonraker());
+
+    live = "ws://127.0.0.1:7125/websocket";
+    CHECK(installer.has_moonraker_url());
+    CHECK(installer.is_local_moonraker());
+
+    live = "ws://203.0.113.7:7125/websocket";
+    CHECK_FALSE(installer.is_local_moonraker());
+}
 
 TEST_CASE("HelixPluginInstaller is_local_moonraker WSS handling", "[plugin_installer]") {
     SECTION("is_local_moonraker answers from the URL the installer was given") {
@@ -52,11 +77,11 @@ TEST_CASE("HelixPluginInstaller is_local_moonraker WSS handling", "[plugin_insta
         // own URL and refuses to claim locality when it cannot.
         helix::HelixPluginInstaller installer;
 
-        installer.set_websocket_url("ws://localhost:7125/websocket");
+        installer.set_url_source([] { return std::string("ws://localhost:7125/websocket"); });
         REQUIRE(installer.is_local_moonraker());
-        installer.set_websocket_url("ws://127.0.0.1:7125/websocket");
+        installer.set_url_source([] { return std::string("ws://127.0.0.1:7125/websocket"); });
         REQUIRE(installer.is_local_moonraker());
-        installer.set_websocket_url("ws://[::1]:7125/websocket");
+        installer.set_url_source([] { return std::string("ws://[::1]:7125/websocket"); });
         REQUIRE(installer.is_local_moonraker());
 
         // 203.0.113.0/24 is TEST-NET-3 (RFC 5737) — reserved for documentation
@@ -64,11 +89,11 @@ TEST_CASE("HelixPluginInstaller is_local_moonraker WSS handling", "[plugin_insta
         // machine. An RFC1918 literal would not: is_moonraker_on_same_host()
         // scans local interfaces, and a dev box or CI runner can legitimately
         // hold 192.168.x.x.
-        installer.set_websocket_url("ws://203.0.113.7:7125/websocket");
+        installer.set_url_source([] { return std::string("ws://203.0.113.7:7125/websocket"); });
         REQUIRE_FALSE(installer.is_local_moonraker());
 
         // No URL at all is not evidence of locality — auto-install must not fire.
-        installer.set_websocket_url("");
+        installer.set_url_source([] { return std::string(""); });
         REQUIRE_FALSE(installer.is_local_moonraker());
     }
 
@@ -76,21 +101,19 @@ TEST_CASE("HelixPluginInstaller is_local_moonraker WSS handling", "[plugin_insta
         helix::HelixPluginInstaller installer;
 
         // WSS localhost should be detected as local
-        installer.set_websocket_url("wss://localhost:7125/websocket");
+        installer.set_url_source([] { return std::string("wss://localhost:7125/websocket"); });
         REQUIRE(installer.is_local_moonraker() == true);
 
-        installer.set_websocket_url("wss://127.0.0.1:7125/websocket");
+        installer.set_url_source([] { return std::string("wss://127.0.0.1:7125/websocket"); });
         REQUIRE(installer.is_local_moonraker() == true);
 
         // WSS remote should not be detected as local
-        installer.set_websocket_url("wss://192.168.1.100:7125/websocket");
+        installer.set_url_source([] { return std::string("wss://192.168.1.100:7125/websocket"); });
         REQUIRE(installer.is_local_moonraker() == false);
     }
 }
 
-// ============================================================================
 // Test: HelixPluginInstaller Class
-// ============================================================================
 
 TEST_CASE("HelixPluginInstaller", "[plugin_installer]") {
     SECTION("is_local_moonraker detects localhost connections") {
@@ -103,20 +126,20 @@ TEST_CASE("HelixPluginInstaller", "[plugin_installer]") {
         REQUIRE(installer.is_local_moonraker() == false);
 
         // When set to localhost, should return true
-        installer.set_websocket_url("ws://localhost:7125/websocket");
+        installer.set_url_source([] { return std::string("ws://localhost:7125/websocket"); });
         REQUIRE(installer.is_local_moonraker() == true);
 
-        installer.set_websocket_url("ws://127.0.0.1:7125/websocket");
+        installer.set_url_source([] { return std::string("ws://127.0.0.1:7125/websocket"); });
         REQUIRE(installer.is_local_moonraker() == true);
 
-        installer.set_websocket_url("ws://[::1]:7125/websocket");
+        installer.set_url_source([] { return std::string("ws://[::1]:7125/websocket"); });
         REQUIRE(installer.is_local_moonraker() == true);
 
         // When set to remote, should return false
-        installer.set_websocket_url("ws://192.168.1.100:7125/websocket");
+        installer.set_url_source([] { return std::string("ws://192.168.1.100:7125/websocket"); });
         REQUIRE(installer.is_local_moonraker() == false);
 
-        installer.set_websocket_url("ws://printer.local:7125/websocket");
+        installer.set_url_source([] { return std::string("ws://printer.local:7125/websocket"); });
         REQUIRE(installer.is_local_moonraker() == false);
     }
 
@@ -195,12 +218,26 @@ TEST_CASE("decide_plugin_self_heal: what the startup check does about the plugin
     SECTION("a mismatch an earlier start already restarted for is not restarted for again") {
         f.link = PluginLinkCheck::Current;
         f.reported_version = "1.1.0";
+        f.moonraker_process = "boot/3011@9000";
         f.memory.restarted_for_bundled = "1.2.0";
         f.memory.restarted_for_reported = "1.1.0";
+        f.memory.restarted_moonraker = "boot/3011@9000";
         CHECK(decide_plugin_self_heal(f) == PluginSelfHealStep::GiveUp);
         // ... nor while a job holds the machine.
         f.job_holds = true;
         CHECK(decide_plugin_self_heal(f) == PluginSelfHealStep::GiveUp);
+    }
+    SECTION("a new Moonraker process gets a fresh attempt at a pair already tried (#2252)") {
+        f.link = PluginLinkCheck::Current;
+        f.reported_version = "1.1.0";
+        f.memory.restarted_for_bundled = "1.2.0";
+        f.memory.restarted_for_reported = "1.1.0";
+        f.memory.restarted_moonraker = "boot/273@100";
+        f.moonraker_process = "boot/4120@20000";
+        CHECK(decide_plugin_self_heal(f) == PluginSelfHealStep::RestartNow);
+        // A memory kept before the process was recorded is a new attempt too.
+        f.memory.restarted_moonraker.clear();
+        CHECK(decide_plugin_self_heal(f) == PluginSelfHealStep::RestartNow);
     }
     SECTION("a new version pair gets one fresh attempt") {
         f.link = PluginLinkCheck::Current;
@@ -231,6 +268,49 @@ TEST_CASE("decide_plugin_self_heal: what the startup check does about the plugin
         f.memory.relinked_for = "/home/pi/helixscreen/moonraker-plugin/helix_print.py";
         CHECK(decide_plugin_self_heal(f) == PluginSelfHealStep::RestartNow);
     }
+    SECTION("a running plugin newer than the one this app ships is kept, whatever the link") {
+        f.bundled_version = "1.4.1";
+        f.reported_version = "1.5.0";
+        for (const auto link : {PluginLinkCheck::Current, PluginLinkCheck::Relinked,
+                                PluginLinkCheck::NotOurs, PluginLinkCheck::Failed}) {
+            f.link = link;
+            CHECK(decide_plugin_self_heal(f) == PluginSelfHealStep::KeepNewer);
+        }
+        f.job_holds = true;
+        CHECK(decide_plugin_self_heal(f) == PluginSelfHealStep::KeepNewer);
+        // A remote one is not reported as a mismatch to fix by downgrading.
+        f.local = false;
+        CHECK(decide_plugin_self_heal(f) == PluginSelfHealStep::KeepNewer);
+    }
+    SECTION("versions compare numerically and by prerelease, not as text") {
+        f.link = PluginLinkCheck::Current;
+        f.bundled_version = "1.9.0";
+        f.reported_version = "1.10.0";
+        CHECK(decide_plugin_self_heal(f) == PluginSelfHealStep::KeepNewer);
+        f.reported_version = "1.5.0-dev.3";
+        f.bundled_version = "1.4.1";
+        CHECK(decide_plugin_self_heal(f) == PluginSelfHealStep::KeepNewer);
+        // Older is reloaded: a numeric component and a prerelease of the bundled triple.
+        f.bundled_version = "1.10.0";
+        f.reported_version = "1.9.0";
+        CHECK(decide_plugin_self_heal(f) == PluginSelfHealStep::RestartNow);
+        f.bundled_version = "1.4.1";
+        f.reported_version = "1.4.1-beta.2";
+        CHECK(decide_plugin_self_heal(f) == PluginSelfHealStep::RestartNow);
+    }
+    SECTION("versions of equal precedence are no mismatch") {
+        f.link = PluginLinkCheck::Current;
+        f.reported_version = "v1.2.0+g0f1e2d3";
+        CHECK(decide_plugin_self_heal(f) == PluginSelfHealStep::Nothing);
+        // A re-pointed link still needs its restart.
+        f.link = PluginLinkCheck::Relinked;
+        CHECK(decide_plugin_self_heal(f) == PluginSelfHealStep::RestartNow);
+    }
+    SECTION("an unparseable running version is reloaded, as any other mismatch") {
+        f.link = PluginLinkCheck::Current;
+        f.reported_version = "main";
+        CHECK(decide_plugin_self_heal(f) == PluginSelfHealStep::RestartNow);
+    }
     SECTION("a remote Moonraker's mismatch is only reported, whatever the link") {
         f.local = false;
         f.link = PluginLinkCheck::Relinked;
@@ -249,11 +329,13 @@ TEST_CASE("remember_plugin_self_heal: what the startup check keeps for the next 
     f.reported_version = "1.1.0";
     f.plugin_file = "/opt/helixscreen/moonraker-plugin/helix_print.py";
 
-    SECTION("a finished restart for a mismatch keeps the pair it was for") {
+    SECTION("a finished restart for a mismatch keeps the pair it was for, and the process") {
         f.link = PluginLinkCheck::Current;
+        f.moonraker_process = "boot/3011@9000";
         const auto m = remember_plugin_self_heal(f, true);
         CHECK(m.restarted_for_bundled == "1.2.0");
         CHECK(m.restarted_for_reported == "1.1.0");
+        CHECK(m.restarted_moonraker == "boot/3011@9000");
         CHECK(m.relinked_for.empty());
     }
     SECTION("a finished restart for a re-pointed link keeps the file") {
@@ -270,7 +352,7 @@ TEST_CASE("remember_plugin_self_heal: what the startup check keeps for the next 
     SECTION("a link found current forgets the file; agreeing versions forget the pair") {
         f.link = PluginLinkCheck::Current;
         f.reported_version = "1.2.0";
-        f.memory = {"1.2.0", "1.1.0", f.plugin_file};
+        f.memory = {"1.2.0", "1.1.0", f.plugin_file, "boot/3011@9000"};
         const auto m = remember_plugin_self_heal(f, false);
         CHECK(m == PluginSelfHealMemory{});
     }
@@ -304,9 +386,7 @@ TEST_CASE("the remote install command for main fetches main's wrapper from GitHu
           "moonraker-plugin/remote-install.sh | sh -s -- main");
 }
 
-// ============================================================================
 // Test: Preference Management
-// ============================================================================
 
 // Note: Preference tests are integration tests that require a Config singleton.
 // Since Config is typically initialized once at startup, these tests verify
@@ -387,9 +467,7 @@ TEST_CASE("decide_plugin_prompt_snooze survives a clock it cannot trust", "[plug
     }
 }
 
-// ============================================================================
 // Test: Install Script Path Resolution
-// ============================================================================
 
 TEST_CASE("HelixPluginInstaller script path", "[plugin_installer]") {
     SandboxedInstaller sandbox;
@@ -414,9 +492,42 @@ TEST_CASE("HelixPluginInstaller script path", "[plugin_installer]") {
     }
 }
 
-// ============================================================================
+TEST_CASE("HelixPluginInstaller finds install.sh in the install tree it runs from",
+          "[plugin_installer][install_root]") {
+    helix::test::InstallTreeFixture tree;
+    helix::test::ScopedBoard u1(helix::board::Board::SnapmakerU1);
+    helix::HelixPluginInstaller installer;
+    const auto run_from = [&](const std::filesystem::path& exe) {
+        installer.set_running_exe(exe.string(), tree.root);
+    };
+
+    SECTION("a PAXX package launched through its bind mount over /usr/bin/gui") {
+        const auto gui = tree.make_paxx_bind_mount("1.1.0");
+        run_from(gui);
+        // Not canonicalized: install.sh links the plugin by the path it is run
+        // from, and the path through latest survives a package upgrade.
+        CHECK(installer.get_install_script_path() ==
+              tree.root + "/oem/apps/helixscreen/latest/moonraker-plugin/install.sh");
+        // The firmware owns this install: Moonraker cannot read the package and its
+        // components directory is reset at boot, so install.sh is never run (#2136).
+        CHECK(installer.firmware_owns_plugin());
+        const auto result = install_to_completion(installer);
+        CHECK_FALSE(result.success);
+        CHECK(result.message.find("firmware") != std::string::npos);
+    }
+
+    SECTION("our own install, launched by its path") {
+        const auto ours = tree.make_tree("userdata/helixscreen");
+        run_from(ours);
+        CHECK_FALSE(installer.firmware_owns_plugin());
+        CHECK(installer.get_install_script_path() ==
+              std::filesystem::canonical(tree.root +
+                                         "/userdata/helixscreen/moonraker-plugin/install.sh")
+                  .string());
+    }
+}
+
 // Test: Install State Machine
-// ============================================================================
 
 TEST_CASE("HelixPluginInstaller state", "[plugin_installer]") {
     SECTION("initial state is IDLE") {
@@ -438,18 +549,16 @@ TEST_CASE("HelixPluginInstaller state", "[plugin_installer]") {
     }
 }
 
-// ============================================================================
-// Test: install_local_sync() Error Paths
-// ============================================================================
+// Test: Local Install Error Paths
 
-TEST_CASE("HelixPluginInstaller install_local_sync error handling", "[plugin_installer]") {
-    SECTION("install_local_sync fails when not connected to local Moonraker") {
+TEST_CASE("HelixPluginInstaller local install error handling", "[plugin_installer]") {
+    SECTION("a local install fails when not connected to local Moonraker") {
         helix::HelixPluginInstaller installer;
 
         // Set to remote URL
-        installer.set_websocket_url("ws://192.168.1.100:7125/websocket");
+        installer.set_url_source([] { return std::string("ws://192.168.1.100:7125/websocket"); });
 
-        const auto result = installer.install_local_sync();
+        const auto result = install_to_completion(installer);
 
         REQUIRE(result.success == false);
         REQUIRE(result.message.find("local Moonraker") != std::string::npos);
@@ -457,23 +566,22 @@ TEST_CASE("HelixPluginInstaller install_local_sync error handling", "[plugin_ins
         REQUIRE(installer.get_state() == helix::PluginInstallState::IDLE);
     }
 
-    SECTION("install_local_sync fails when no URL is set") {
+    SECTION("a local install fails when no URL is set") {
         helix::HelixPluginInstaller installer;
         // No URL set - should fail with "local Moonraker" message
 
-        const auto result = installer.install_local_sync();
+        const auto result = install_to_completion(installer);
 
         REQUIRE(result.success == false);
     }
 }
 
-TEST_CASE("HelixPluginInstaller install_local_sync runs the script it finds",
-          "[plugin_installer]") {
+TEST_CASE("HelixPluginInstaller a local install runs the script it finds", "[plugin_installer]") {
     SandboxedInstaller sandbox;
     auto& installer = sandbox.installer;
 
     SECTION("no script: fails without starting") {
-        const auto result = installer.install_local_sync();
+        const auto result = install_to_completion(installer);
         CHECK_FALSE(result.success);
         CHECK(result.message.find("not found") != std::string::npos);
         CHECK(installer.get_state() == helix::PluginInstallState::IDLE);
@@ -482,7 +590,7 @@ TEST_CASE("HelixPluginInstaller install_local_sync runs the script it finds",
 
     SECTION("exit 0: succeeds, and the script was asked to install without restarting") {
         sandbox.write_script("exit 0");
-        const auto result = installer.install_local_sync();
+        const auto result = install_to_completion(installer);
         CHECK(result.success);
         CHECK(installer.get_state() == helix::PluginInstallState::SUCCESS);
         CHECK(sandbox.script_args() == "--no-restart --auto ");
@@ -492,17 +600,26 @@ TEST_CASE("HelixPluginInstaller install_local_sync runs the script it finds",
 
     SECTION("non-zero exit: fails") {
         sandbox.write_script("echo 'moonraker.conf not writable'\nexit 1");
-        const auto result = installer.install_local_sync();
+        const auto result = install_to_completion(installer);
         CHECK_FALSE(result.success);
         CHECK(result.message.find("failed") != std::string::npos);
         CHECK(installer.get_state() == helix::PluginInstallState::FAILED);
     }
 
+    SECTION("the read-only exit names its cause, not the generic failure") {
+        sandbox.write_script("exit 1");
+        const auto generic = install_to_completion(installer);
+        sandbox.write_script("echo 'Cannot write to components directory'\nexit 5");
+        const auto result = install_to_completion(installer);
+        CHECK_FALSE(result.success);
+        CHECK(installer.get_state() == helix::PluginInstallState::FAILED);
+        CHECK(result.message != generic.message);
+    }
+
     SECTION("a script that outlives the timeout is killed and reported as timed out") {
-        HelixPluginInstallerTestAccess::set_script_timeout_seconds(installer, 1);
-        sandbox.write_script("exec sleep 30");
+        sandbox.write_script_past_timeout();
         const auto started = std::chrono::steady_clock::now();
-        const auto result = installer.install_local_sync();
+        const auto result = install_to_completion(installer);
         const auto waited = std::chrono::steady_clock::now() - started;
         CHECK_FALSE(result.success);
         CHECK(result.message.find("timed out") != std::string::npos);
@@ -575,28 +692,73 @@ TEST_CASE("restart_moonraker_for_plugin reads install.sh --restart-moonraker's e
 
 TEST_CASE("plugin_restart_finished: only a restart that happened is not repeated for the same "
           "versions",
-          "[plugin_installer][2090]") {
+          "[plugin_installer][2090][2252]") {
     using Outcome = helix::PluginRestartOutcome;
-    CHECK(helix::plugin_restart_finished(Outcome::Restarted, true));
-    CHECK(helix::plugin_restart_finished(Outcome::Restarted, false));
-    CHECK(helix::plugin_restart_finished(Outcome::NeedsManual, true));
+    const std::string before = "boot/273@100";
+    const std::string after = "boot/3011@9000";
+    CHECK(helix::plugin_restart_finished(Outcome::Restarted, true, before, after));
+    CHECK(helix::plugin_restart_finished(Outcome::Restarted, false, before, before));
+    // A new process ran the old plugin: asking again would only restart it again.
+    CHECK(helix::plugin_restart_finished(Outcome::NeedsManual, true, before, after));
+    // The same process never read the new file: an in-place restart, or a service
+    // restart Moonraker accepted and never carried out (#2252).
+    CHECK_FALSE(helix::plugin_restart_finished(Outcome::NeedsManual, true, before, before));
+    // Neither process known: the script's word is taken.
+    CHECK(helix::plugin_restart_finished(Outcome::NeedsManual, true, "", ""));
     // With no plugin loaded, a restart that did not load one is tried again.
-    CHECK_FALSE(helix::plugin_restart_finished(Outcome::NeedsManual, false));
+    CHECK_FALSE(helix::plugin_restart_finished(Outcome::NeedsManual, false, before, after));
     for (const bool loaded : {true, false}) {
         // Moonraker never went down: nothing restarted (#2090).
-        CHECK_FALSE(helix::plugin_restart_finished(Outcome::NoService, loaded));
-        CHECK_FALSE(helix::plugin_restart_finished(Outcome::Refused, loaded));
-        CHECK_FALSE(helix::plugin_restart_finished(Outcome::HeldForPrint, loaded));
-        CHECK_FALSE(helix::plugin_restart_finished(Outcome::JobUnknown, loaded));
-        CHECK_FALSE(helix::plugin_restart_finished(Outcome::NotAnswering, loaded));
-        CHECK_FALSE(helix::plugin_restart_finished(Outcome::TimedOut, loaded));
-        CHECK_FALSE(helix::plugin_restart_finished(Outcome::Failed, loaded));
+        CHECK_FALSE(helix::plugin_restart_finished(Outcome::NoService, loaded, before, after));
+        CHECK_FALSE(helix::plugin_restart_finished(Outcome::Refused, loaded, before, after));
+        CHECK_FALSE(helix::plugin_restart_finished(Outcome::HeldForPrint, loaded, before, after));
+        CHECK_FALSE(helix::plugin_restart_finished(Outcome::JobUnknown, loaded, before, after));
+        CHECK_FALSE(helix::plugin_restart_finished(Outcome::NotAnswering, loaded, before, after));
+        CHECK_FALSE(helix::plugin_restart_finished(Outcome::TimedOut, loaded, before, after));
+        CHECK_FALSE(helix::plugin_restart_finished(Outcome::Failed, loaded, before, after));
     }
 }
 
-// ============================================================================
+TEST_CASE("moonraker_process_identity names each Moonraker process by pid and start time "
+          "under the boot id",
+          "[plugin_installer][2252]") {
+    helix::test::ScopedTempDir proc("moonraker_identity");
+    const auto write = [&proc](const std::string& rel, const std::string& text) {
+        std::filesystem::create_directories(std::filesystem::path(proc.file(rel)).parent_path());
+        std::ofstream(proc.file(rel), std::ios::binary) << text;
+    };
+    const auto stat_line = [](const char* pid, const char* comm, const char* start) {
+        return std::string(pid) + " (" + comm + ") S 1 1 1 0 -1 0 0 0 0 0 0 0 0 0 20 0 1 0 " +
+               start + " 1000 500";
+    };
+    write("sys/kernel/random/boot_id", "b00t\n");
+    using namespace std::string_literals;
+    write("273/cmdline", "/home/pi/moonraker-env/bin/python\0/home/pi/moonraker/moonraker/"
+                         "moonraker.py\0-d\0/home/pi/printer_data\0"s);
+    write("273/stat", stat_line("273", "python", "100"));
+    write("2876/cmdline", "python\0/home/pi/klipper/klippy/klippy.py\0"s);
+    write("2876/stat", stat_line("2876", "python", "500"));
+    // Companions named after Moonraker are not it.
+    write("3100/cmdline", "/home/pi/moonraker-obico-env/bin/python3\0-m\0moonraker_obico.app\0"
+                          "-c\0/home/pi/printer_data/config/moonraker-obico.cfg\0"s);
+    write("3100/stat", stat_line("3100", "python3", "600"));
+    write("3200/cmdline", "/home/pi/moonraker-telegram-bot-env/bin/python\0/home/pi/"
+                          "moonraker-telegram-bot/bot/main.py\0-c\0/home/pi/printer_data/"
+                          "config/telegram.conf\0"s);
+    write("3200/stat", stat_line("3200", "python", "700"));
+
+    CHECK(helix::moonraker_process_identity(proc.path()) == "b00t/273@100");
+
+    // The same pid started again is another process.
+    write("273/stat", stat_line("273", "python", "200"));
+    CHECK(helix::moonraker_process_identity(proc.path()) == "b00t/273@200");
+
+    // No Moonraker running: nothing to name.
+    std::filesystem::remove_all(proc.file("273"));
+    CHECK(helix::moonraker_process_identity(proc.path()).empty());
+}
+
 // Test: uninstall_local() Error Paths
-// ============================================================================
 
 TEST_CASE("HelixPluginInstaller uninstall_local error handling", "[plugin_installer]") {
     using Outcome = helix::UninstallOutcome;
@@ -605,7 +767,7 @@ TEST_CASE("HelixPluginInstaller uninstall_local error handling", "[plugin_instal
         helix::HelixPluginInstaller installer;
 
         // Set to remote URL
-        installer.set_websocket_url("ws://192.168.1.100:7125/websocket");
+        installer.set_url_source([] { return std::string("ws://192.168.1.100:7125/websocket"); });
 
         bool callback_called = false;
         Outcome callback_outcome = Outcome::SUCCESS;
@@ -642,7 +804,7 @@ TEST_CASE("HelixPluginInstaller uninstall_local error handling", "[plugin_instal
 
     SECTION("uninstall_local handles nullptr callback safely") {
         helix::HelixPluginInstaller installer;
-        installer.set_websocket_url("ws://192.168.1.100:7125/websocket");
+        installer.set_url_source([] { return std::string("ws://192.168.1.100:7125/websocket"); });
 
         // Should not crash with nullptr callback
         installer.uninstall_local(nullptr);
@@ -691,8 +853,7 @@ TEST_CASE("HelixPluginInstaller uninstall_local runs the script it finds", "[plu
     }
 
     SECTION("a script that outlives the timeout is reported as timed out") {
-        HelixPluginInstallerTestAccess::set_script_timeout_seconds(installer, 1);
-        sandbox.write_script("exec sleep 30");
+        sandbox.write_script_past_timeout();
         installer.uninstall_local(record);
         REQUIRE(called);
         CHECK(outcome == Outcome::FAILED);

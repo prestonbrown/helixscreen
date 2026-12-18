@@ -19,6 +19,9 @@
 #include "panel_widget_manager.h"
 #include "post_op_cooldown_manager.h"
 #include "print_lifecycle_state.h"
+#include "printer_cache_registry.h"
+#include "printer_network_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "safety_settings_manager.h"
 #include "temperature_controller.h"
@@ -102,6 +105,29 @@ std::optional<PreheatTarget> preheat_material_for_slot(int slot) {
     return resolve_load_preheat_material(slot, info_ptr, ext ? &*ext : nullptr);
 }
 
+FilamentHeatOp heat_op_for(FilamentMacroOp op) {
+    switch (op) {
+    case FilamentMacroOp::Load:
+        return FilamentHeatOp::Load;
+    case FilamentMacroOp::Unload:
+        return FilamentHeatOp::Unload;
+    case FilamentMacroOp::Purge:
+        return FilamentHeatOp::Purge;
+    }
+    return FilamentHeatOp::Load;
+}
+
+std::optional<PreheatTarget> preheat_material_for_op(FilamentHeatOp op, int slot,
+                                                     const std::optional<PreheatTarget>& fallback) {
+    if (auto* heater = get_filament_op_heater()) {
+        return heater->material_for_op(op, slot, fallback);
+    }
+    if (auto lane = preheat_material_for_slot(slot)) {
+        return lane;
+    }
+    return fallback;
+}
+
 namespace {
 
 bool is_terminal(int action) {
@@ -119,8 +145,40 @@ constexpr uint32_t kDeadlineCheckMs = 1000;
 
 } // namespace
 
-FilamentOpHeater::FilamentOpHeater(PrinterState& state, Clock clock)
-    : state_(state), clock_(std::move(clock)) {}
+namespace {
+constexpr const char* kNozzleMaterialsKey = "filament/nozzle_materials";
+/// Tickets kept for ops whose end was never reported (a preheat that ended unrun).
+constexpr size_t kMaxMaterialOps = 8;
+} // namespace
+
+FilamentOpHeater::MaterialStore FilamentOpHeater::config_material_store() {
+    MaterialStore store;
+    store.load = []() {
+        Config* config = Config::get_instance();
+        return config ? config->get<std::string>(config->df() + kNozzleMaterialsKey, "")
+                      : std::string();
+    };
+    store.save = [](const std::string& text) {
+        if (Config* config = Config::get_instance()) {
+            config->set<std::string>(config->df() + kNozzleMaterialsKey, text);
+            config->save();
+        }
+    };
+    return store;
+}
+
+FilamentOpHeater::FilamentOpHeater(PrinterState& state, Clock clock, MaterialStore store)
+    : state_(state), clock_(std::move(clock)), store_(std::move(store)) {
+    // A switch moves Config::df() to the next printer before the old backend is torn
+    // down, and anything that backend still reports belongs to the printer before.
+    PrinterCacheRegistry::instance().register_invalidator(
+        "FilamentOpHeater",
+        [this]() {
+            printer_switched_ = true;
+            slots_observer_.reset();
+        },
+        this);
+}
 
 FilamentOpHeater::~FilamentOpHeater() {
     // Teardown sends nothing: the printer this heater talked to may already be
@@ -131,6 +189,10 @@ FilamentOpHeater::~FilamentOpHeater() {
     target_observer_.reset();
     lifecycle_observer_.reset();
     action_observer_.reset();
+    slots_observer_.reset();
+    if (!PrinterCacheRegistry::is_destroyed()) {
+        PrinterCacheRegistry::instance().unregister("FilamentOpHeater", this);
+    }
 }
 
 FilamentOpHeater::TimePoint FilamentOpHeater::now() const {
@@ -152,7 +214,7 @@ lv_subject_t* FilamentOpHeater::target_subject(const std::string& extruder) cons
 }
 
 int FilamentOpHeater::read_c(lv_subject_t* subject) const {
-    return subject ? temperature::deci_to_degrees(lv_subject_get_int(subject)) : 0;
+    return subject ? helix::temperature_rules::deci_to_degrees(lv_subject_get_int(subject)) : 0;
 }
 
 const FilamentOpHeater::Heated* FilamentOpHeater::heated_for(FilamentOpTicket ticket) const {
@@ -173,6 +235,7 @@ void FilamentOpHeater::forget(FilamentOpTicket ticket) {
                    watches_.end());
     if (watches_.empty()) {
         action_observer_.reset();
+        ignored_observer_.reset();
     }
     holds_.erase(std::remove_if(holds_.begin(), holds_.end(),
                                 [ticket](const Hold& h) { return h.ticket == ticket; }),
@@ -239,6 +302,140 @@ std::chrono::seconds FilamentOpHeater::owed_window() const {
     return std::chrono::seconds(std::max(delay, 0));
 }
 
+// Nozzle material memory
+
+std::string FilamentOpHeater::heater_for_slot(int slot) const {
+    return resolve_op_nozzle(AmsState::instance().get_backend(), slot, state_, SafetyLimits{})
+        .extruder;
+}
+
+std::optional<PreheatTarget> FilamentOpHeater::firmware_loaded_material(const std::string& heater) {
+    AmsBackend* backend = AmsState::instance().get_backend();
+    const auto info = backend ? AmsState::instance().system_info() : nullptr;
+    if (!info) {
+        return std::nullopt;
+    }
+    for (int slot = 0; slot < info->total_slots; ++slot) {
+        if (!backend->slot_is_actively_loaded(slot) || heater_for_slot(slot) != heater) {
+            continue;
+        }
+        const SlotInfo lane = backend->get_slot_info(slot);
+        if (auto material = resolve_load_preheat_material(slot, &lane, nullptr)) {
+            return material;
+        }
+    }
+    return std::nullopt;
+}
+
+void FilamentOpHeater::watch_slots() {
+    if (printer_switched_ || (slots_observer_ && slots_life_ && *slots_life_)) {
+        return;
+    }
+    auto& ams = AmsState::instance();
+    slots_life_ = ams.get_subjects_lifetime();
+    slots_observer_ = observe<int>(
+        ams.get_slots_version_subject(), this,
+        [](FilamentOpHeater* self, int) { self->sync_firmware_materials(); }, slots_life_);
+}
+
+void FilamentOpHeater::sync_firmware_materials() {
+    if (store_.load) {
+        materials_ = NozzleMaterialMemory::from_json(store_.load());
+    }
+    if (printer_switched_) {
+        return;
+    }
+    AmsBackend* backend = AmsState::instance().get_backend();
+    const auto info = backend ? AmsState::instance().system_info() : nullptr;
+    if (!info) {
+        return;
+    }
+    bool changed = false;
+    for (int slot = 0; slot < info->total_slots; ++slot) {
+        if (!backend->slot_is_actively_loaded(slot)) {
+            continue;
+        }
+        const SlotInfo lane = backend->get_slot_info(slot);
+        if (const auto material = resolve_load_preheat_material(slot, &lane, nullptr)) {
+            changed |= materials_.note_loaded(heater_for_slot(slot), *material, slot);
+        }
+    }
+    if (changed) {
+        save_materials();
+    }
+}
+
+void FilamentOpHeater::save_materials() {
+    if (store_.save) {
+        store_.save(materials_.to_json());
+    }
+}
+
+std::optional<PreheatTarget>
+FilamentOpHeater::material_for_op(FilamentHeatOp op, int slot,
+                                  const std::optional<PreheatTarget>& fallback) {
+    // Loads and swaps run by another client, or by a print, reach the memory
+    // through the firmware's loaded lanes.
+    watch_slots();
+    sync_firmware_materials();
+
+    std::optional<PreheatTarget> lane = preheat_material_for_slot(slot);
+    if (!lane) {
+        lane = fallback;
+    }
+    const std::string heater = heater_for_slot(slot);
+    const NozzleMaterial* head = materials_.find(heater);
+    const auto in_nozzle = materials_.in_nozzle(heater, firmware_loaded_material(heater));
+    auto material = op_preheat_material(op, lane, in_nozzle,
+                                        head ? head->outgoing : std::optional<PreheatTarget>());
+    if (material && lane && !same_material(*material, *lane)) {
+        spdlog::info("[FilamentOpHeater] {} on {} heats for {} ({}°C), hotter than the lane's {}",
+                     filament_heat_op_name(op), heater, material->material_name, material->temp_c,
+                     lane->material_name);
+    }
+    return material;
+}
+
+NozzleMaterialMemory FilamentOpHeater::nozzle_materials() const {
+    return store_.load ? NozzleMaterialMemory::from_json(store_.load()) : materials_;
+}
+
+void FilamentOpHeater::settle_material_op(FilamentOpTicket ticket, bool succeeded) {
+    const auto it = std::find_if(material_ops_.begin(), material_ops_.end(),
+                                 [ticket](const MaterialOp& m) { return m.ticket == ticket; });
+    if (it == material_ops_.end()) {
+        return;
+    }
+    const MaterialOp done = *it;
+    material_ops_.erase(it);
+    if (!succeeded || printer_switched_) {
+        return;
+    }
+    if (store_.load) {
+        materials_ = NozzleMaterialMemory::from_json(store_.load());
+    }
+    bool changed = false;
+    switch (done.op) {
+    case FilamentHeatOp::Load:
+        changed = done.loads && materials_.note_loaded(done.heater, *done.loads, done.slot);
+        break;
+    case FilamentHeatOp::Unload:
+        changed = materials_.note_unloaded(done.heater);
+        break;
+    case FilamentHeatOp::Purge:
+        changed = materials_.note_purged(done.heater);
+        break;
+    case FilamentHeatOp::Extrude:
+    case FilamentHeatOp::Retract:
+        break;
+    }
+    if (changed) {
+        spdlog::debug("[FilamentOpHeater] {} on {} finished: nozzle materials {}",
+                      filament_heat_op_name(done.op), done.heater, materials_.to_json());
+        save_materials();
+    }
+}
+
 FilamentOpHeater::Outcome FilamentOpHeater::run_after_preheat(PreheatRequest req) {
     if (pending_) {
         const PreheatRequest& waiting = pending_->req;
@@ -280,6 +477,18 @@ FilamentOpHeater::Outcome FilamentOpHeater::run_after_preheat(PreheatRequest req
         nozzle.extruder.empty() ? temps.active_extruder_name() : nozzle.extruder;
     const std::string extruder = heater == temps.active_extruder_name() ? std::string() : heater;
     const std::optional<int> inherited = take_over(heater);
+
+    MaterialOp material_op{ticket, req.op, heater, req.slot, std::nullopt};
+    if (req.op == FilamentHeatOp::Load) {
+        material_op.loads = preheat_material_for_slot(req.slot);
+        if (!material_op.loads) {
+            material_op.loads = req.fallback_material;
+        }
+    }
+    if (material_ops_.size() >= kMaxMaterialOps) {
+        material_ops_.erase(material_ops_.begin());
+    }
+    material_ops_.push_back(std::move(material_op));
     // An op that runs on heat this heater sent, with the heater off before that,
     // is the op that heat is cooled down after.
     auto adopt_heat = [this, &inherited, &heater](FilamentOpTicket t) {
@@ -296,10 +505,8 @@ FilamentOpHeater::Outcome FilamentOpHeater::run_after_preheat(PreheatRequest req
         return Outcome::Ran;
     }
 
-    std::optional<PreheatTarget> material = preheat_material_for_slot(req.slot);
-    if (!material) {
-        material = req.fallback_material;
-    }
+    const std::optional<PreheatTarget> material =
+        material_for_op(req.op, req.slot, req.fallback_material);
 
     const bool job_holds = job_holds_machine(state_.print_state().get_print_lifecycle());
     float held = temps.get_active_extruder_last_nonzero_target();
@@ -500,7 +707,7 @@ void FilamentOpHeater::on_target(int target_deci) {
     // The target reaches ours some time after the send, so only a drop from a
     // target already seen means the preheat was undone (cleared by the user, a
     // heater fault, a Klipper shutdown). Such a preheat would never complete.
-    const int target = temperature::deci_to_degrees(target_deci);
+    const int target = helix::temperature_rules::deci_to_degrees(target_deci);
     if (target >= pending_->wait_c - kPreheatMarginC) {
         pending_->target_seen = true;
         return;
@@ -632,6 +839,7 @@ bool FilamentOpHeater::cancel_owned(const void* owner) {
 }
 
 void FilamentOpHeater::op_succeeded(FilamentOpTicket ticket) {
+    settle_material_op(ticket, true);
     const Heated* heated = heated_for(ticket);
     if (!heated) {
         return;
@@ -661,10 +869,12 @@ void FilamentOpHeater::op_succeeded(FilamentOpTicket ticket) {
 }
 
 void FilamentOpHeater::op_failed(FilamentOpTicket ticket) {
+    settle_material_op(ticket, false);
     forget(ticket);
 }
 
 void FilamentOpHeater::op_cancelled(FilamentOpTicket ticket) {
+    settle_material_op(ticket, false);
     const Heated* heated = heated_for(ticket);
     if (!heated) {
         forget(ticket);
@@ -714,10 +924,34 @@ void FilamentOpHeater::watch_backend_completion(FilamentOpTicket ticket) {
     lv_subject_t* action = AmsState::instance().get_ams_action_subject();
     const int current = action ? lv_subject_get_int(action) : -1;
     watches_.push_back(Watch{ticket, current, false, now() + kBackendWatchTimeout});
+    if (!ignored_observer_) {
+        lv_subject_t* ignored = AmsState::instance().get_ams_operation_ignored_subject();
+        ignored_seen_ = lv_subject_get_int(ignored);
+        ignored_observer_ = observe<int>(
+            ignored, this,
+            [](FilamentOpHeater* self, int count) { self->on_operation_ignored(count); },
+            AmsState::instance().get_subjects_lifetime());
+    }
     if (!action_observer_) {
         action_observer_ = observe<int>(
             action, this, [](FilamentOpHeater* self, int value) { self->on_ams_action(value); },
             AmsState::instance().get_subjects_lifetime());
+    }
+}
+
+void FilamentOpHeater::on_operation_ignored(int count) {
+    if (count == ignored_seen_) {
+        return;
+    }
+    ignored_seen_ = count;
+    std::vector<FilamentOpTicket> ignored;
+    for (const auto& w : watches_) {
+        if (!w.seen_busy) {
+            ignored.push_back(w.ticket);
+        }
+    }
+    for (FilamentOpTicket ticket : ignored) {
+        op_failed(ticket);
     }
 }
 

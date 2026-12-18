@@ -43,9 +43,11 @@
 
 #include "../helix_test_fixture.h"
 #include "../test_helpers/config_test_access.h"
+#include "ams_backend_afc.h"
 #include "ams_backend_cfs.h"
 #include "ams_state.h"
 #include "config.h"
+#include "display_numbering.h"
 #include "settings_manager.h"
 #include "wizard_config_paths.h"
 
@@ -122,9 +124,7 @@ class SettingsScopeFixture : public HelixTestFixture {
     }
 };
 
-// ============================================================================
 // Live readers — no subject cache, so routing alone decides the answer
-// ============================================================================
 
 TEST_CASE_METHOD(
     SettingsScopeFixture,
@@ -228,9 +228,7 @@ TEST_CASE_METHOD(SettingsScopeFixture,
     CHECK(sm.get_console_filter_user_add() == a_add);
 }
 
-// ============================================================================
 // Cached readers — the subject/member reload is what makes the switch visible
-// ============================================================================
 
 TEST_CASE_METHOD(SettingsScopeFixture,
                  "SettingsManager: subject-backed settings reload per printer across a switch",
@@ -335,9 +333,7 @@ TEST_CASE_METHOD(SettingsScopeFixture,
     CHECK_FALSE(cfg->exists(b(wizard::CHAMBER_HEATER)));
 }
 
-// ============================================================================
 // show_printer_switcher — the trap: global, but stored inside /printers
-// ============================================================================
 
 TEST_CASE_METHOD(SettingsScopeFixture,
                  "SettingsManager: show_printer_switcher is global despite living under /printers",
@@ -378,9 +374,7 @@ TEST_CASE_METHOD(SettingsScopeFixture,
     CHECK(cfg->get_active_printer_id() == kPrinterA);
 }
 
-// ============================================================================
 // Full accessor inventory — one write each, exact storage location pinned
-// ============================================================================
 
 TEST_CASE_METHOD(SettingsScopeFixture,
                  "SettingsManager: every accessor writes to its pinned config scope",
@@ -521,9 +515,96 @@ TEST_CASE_METHOD(SettingsScopeFixture,
     sm.set_toolhead_style(ToolheadStyle::AUTO);
 }
 
-// ============================================================================
+TEST_CASE("SettingsManager: a dropdown index outside the style list reads as Auto",
+          "[settings][toolhead]") {
+    CHECK(SettingsManager::dropdown_index_to_toolhead_style(-1) == ToolheadStyle::AUTO);
+    CHECK(SettingsManager::dropdown_index_to_toolhead_style(kLastToolheadStyle + 1) ==
+          ToolheadStyle::AUTO);
+    CHECK(SettingsManager::dropdown_index_to_toolhead_style(kLastToolheadStyle) ==
+          static_cast<ToolheadStyle>(kLastToolheadStyle));
+}
+
+TEST_CASE_METHOD(
+    SettingsScopeFixture,
+    "SettingsManager: a config reload hands the printer's lane numbering to the labels",
+    "[settings][multi-printer]") {
+    sm.set_number_lanes_from_zero(true);
+    REQUIRE(helix::ui::lane_numbering_from_zero());
+
+    activate(kPrinterB);
+    sm.reload_from_config();
+    CHECK_FALSE(helix::ui::lane_numbering_from_zero());
+
+    activate(kPrinterA);
+    sm.reload_from_config();
+    CHECK(helix::ui::lane_numbering_from_zero());
+
+    sm.set_number_lanes_from_zero(false);
+}
+
+TEST_CASE_METHOD(SettingsScopeFixture,
+                 "SettingsManager: lanes count as the filament system does until the user picks",
+                 "[settings][multi-printer][lane-numbering]") {
+    struct DefaultReset {
+        ~DefaultReset() {
+            SettingsManager::instance().set_lane_numbering_default(false);
+        }
+    } reset;
+    const auto shown = [&] { return lv_subject_get_int(sm.subject_number_lanes_from_zero()) != 0; };
+    REQUIRE_FALSE(cfg->exists(a("ams/number_lanes_from_zero")));
+
+    SECTION("a system that counts from 0, arriving after connect, re-resolves") {
+        REQUIRE_FALSE(helix::ui::lane_numbering_from_zero());
+        sm.set_lane_numbering_default(true);
+        CHECK(helix::ui::lane_numbering_from_zero());
+        CHECK(shown());
+        // A default shown is not a choice stored.
+        CHECK_FALSE(cfg->exists(a("ams/number_lanes_from_zero")));
+        // And it leaves with its system.
+        sm.set_lane_numbering_default(false);
+        CHECK_FALSE(helix::ui::lane_numbering_from_zero());
+        CHECK_FALSE(shown());
+    }
+
+    SECTION("a stored choice wins over the system's numbering") {
+        sm.set_number_lanes_from_zero(false);
+        sm.set_lane_numbering_default(true);
+        CHECK_FALSE(helix::ui::lane_numbering_from_zero());
+        CHECK_FALSE(shown());
+        // On another printer, never set, the system's numbering applies.
+        switch_to(kPrinterB);
+        CHECK(helix::ui::lane_numbering_from_zero());
+        switch_to(kPrinterA);
+        CHECK_FALSE(helix::ui::lane_numbering_from_zero());
+    }
+
+    SECTION("a filament system connecting picks the default, a generic one keeps 1") {
+        auto& ams = AmsState::instance();
+        ams.init_subjects(false);
+        ams.set_backend(std::make_unique<helix::AmsBackendAfc>(nullptr, nullptr));
+        ams.sync_from_backend();
+        CHECK(helix::ui::lane_numbering_from_zero());
+        CHECK(shown());
+
+        ams.set_backend(std::make_unique<helix::printer::AmsBackendCfs>(nullptr, nullptr));
+        ams.sync_from_backend();
+        CHECK_FALSE(helix::ui::lane_numbering_from_zero());
+        ams.set_backend(nullptr);
+    }
+
+    SECTION("only the systems that count from 0 say so") {
+        CHECK(ams_type_traits(AmsType::AFC).lanes_count_from_zero);
+        CHECK(ams_type_traits(AmsType::HAPPY_HARE).lanes_count_from_zero);
+        for (const auto& row : kAmsTypeTraits) {
+            if (row.type != AmsType::AFC && row.type != AmsType::HAPPY_HARE) {
+                CAPTURE(row.name);
+                CHECK_FALSE(row.lanes_count_from_zero);
+            }
+        }
+    }
+}
+
 // Persistence — the on-disk shape a reboot actually sees
-// ============================================================================
 
 // Same approach as RootPresetLiftFixture in test_config_preset_per_printer.cpp:
 // a temp dir plus HELIX_CONFIG_DIR, so a second Config instance re-reads the

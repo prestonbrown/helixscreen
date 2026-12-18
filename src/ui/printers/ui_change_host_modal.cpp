@@ -9,6 +9,7 @@
 
 #include "app_globals.h"
 #include "config.h"
+#include "core/error_reporting.h"
 #include "core/static_panel_registry.h"
 #include "core/subject.h"
 #include "core/text_io.h"
@@ -20,8 +21,10 @@
 #include "lvgl/lvgl.h"
 #include "moonraker_events.h"
 #include "moonraker_manager.h"
+#include "moonraker_service.h"
 #include "platform_info.h"
 #include "printer_discovery_list.h"
+#include "printer_print_state.h"
 #include "printer_retarget.h"
 #include "printer_state.h"
 #include "theme_manager.h"
@@ -54,12 +57,9 @@ void store_active_printer_address(const std::string& host, int port) {
 
 } // namespace
 
-// Static member initialization
 bool ChangeHostModal::callbacks_registered_ = false;
 
-// ============================================================================
 // Construction / Destruction
-// ============================================================================
 
 ChangeHostModal::ChangeHostModal() {
     spdlog::debug("[ChangeHostModal] Constructed");
@@ -70,9 +70,7 @@ ChangeHostModal::~ChangeHostModal() {
     spdlog::trace("[ChangeHostModal] Destroyed");
 }
 
-// ============================================================================
 // Public API
-// ============================================================================
 
 void ChangeHostModal::set_completion_callback(CompletionCallback callback) {
     completion_callback_ = std::move(callback);
@@ -101,14 +99,15 @@ bool ChangeHostModal::show_modal(lv_obj_t* parent, AddCallback on_add) {
     const std::string api_key = adding ? std::string{} : active_printer_credential().api_key;
     lv_subject_set_string(&api_key_subject_, api_key.c_str());
 
-    bool result = show(parent);
+    // The XML's own title is Change Printer Host; adding retitles it, as a tag the
+    // label translates.
+    static const char* add_attrs[] = {"title", "Add Printer", "title_tag", "Add Printer", nullptr};
+    bool result = show(parent, adding ? add_attrs : nullptr);
     if (result && dialog()) {
-        // Reset state
         lv_subject_set_int(&testing_subject_, 0);
         lv_subject_set_int(&validated_subject_, 0);
         update_save_lock();
 
-        // Register keyboards for text inputs
         lv_obj_t* host_input = helix::ui::find_required(dialog(), "host_input", get_name());
         if (host_input) {
             helix::ui::modal_register_keyboard(dialog(), host_input);
@@ -140,9 +139,7 @@ bool ChangeHostModal::show_modal(lv_obj_t* parent, AddCallback on_add) {
     return result;
 }
 
-// ============================================================================
 // Modal Hooks
-// ============================================================================
 
 void ChangeHostModal::on_show() {
     spdlog::debug("[ChangeHostModal] on_show");
@@ -163,9 +160,7 @@ void ChangeHostModal::on_hide() {
     spdlog::debug("[ChangeHostModal] on_hide");
 }
 
-// ============================================================================
 // Subject Management
-// ============================================================================
 
 void ChangeHostModal::init_subjects() {
     if (subjects_initialized_)
@@ -183,7 +178,6 @@ void ChangeHostModal::init_subjects() {
     status_kind_subject_.init_int(static_cast<int>(StatusKind::None));
     status_text_subject_.init_string(status_text_buf_, nullptr, sizeof(status_text_buf_), "");
 
-    // Register subjects for XML binding
     subjects_.publish("change_host_ip", &host_ip_subject_);
     subjects_.publish("change_host_port", &host_port_subject_);
     subjects_.publish("change_host_api_key", &api_key_subject_);
@@ -215,9 +209,7 @@ void ChangeHostModal::deinit_subjects() {
     spdlog::trace("[ChangeHostModal] Subjects deinitialized");
 }
 
-// ============================================================================
 // Event Handlers
-// ============================================================================
 
 void ChangeHostModal::handle_test_connection() {
     const char* ip = lv_subject_get_string(&host_ip_subject_);
@@ -393,9 +385,7 @@ void ChangeHostModal::handle_cancel() {
     }
 }
 
-// ============================================================================
 // Status Display
-// ============================================================================
 
 void ChangeHostModal::set_status(StatusKind kind, const char* text) {
     if (!subjects_initialized_) {
@@ -406,9 +396,7 @@ void ChangeHostModal::set_status(StatusKind kind, const char* text) {
     lv_subject_set_string(&status_text_subject_, text ? text : "");
 }
 
-// ============================================================================
 // Input Change Observer
-// ============================================================================
 
 // Synchronous, and on_hide() and the destructor drop the guards, so `self` is alive here.
 void ChangeHostModal::on_input_changed_cb(lv_observer_t* observer, lv_subject_t* subject) {
@@ -422,7 +410,6 @@ void ChangeHostModal::on_input_changed_cb(lv_observer_t* observer, lv_subject_t*
     }
     // A status line describes the address it was shown for, so an edit clears it.
     self->set_status(StatusKind::None, "");
-    // Reset validation when user edits the host, port or key after a successful test
     lv_subject_t* validated = lv_xml_get_subject(nullptr, "change_host_validated");
     if (validated && lv_subject_get_int(validated) != 0) {
         lv_subject_set_int(validated, 0);
@@ -431,9 +418,7 @@ void ChangeHostModal::on_input_changed_cb(lv_observer_t* observer, lv_subject_t*
     }
 }
 
-// ============================================================================
 // Static Callback Registration
-// ============================================================================
 
 void ChangeHostModal::register_callbacks() {
     if (callbacks_registered_)
@@ -443,6 +428,7 @@ void ChangeHostModal::register_callbacks() {
     lv_xml_register_event_cb(nullptr, "on_change_host_save", on_save_cb);
     lv_xml_register_event_cb(nullptr, "on_change_host_cancel", on_cancel_cb);
     lv_xml_register_event_cb(nullptr, "on_change_host_printer_picked", on_printer_picked_cb);
+    lv_xml_register_event_cb(nullptr, "on_change_host_dropdown_closed", on_dropdown_closed_cb);
 
     callbacks_registered_ = true;
     spdlog::trace("[ChangeHostModal] Callbacks registered");
@@ -468,14 +454,18 @@ void ChangeHostModal::on_cancel_cb(lv_event_t* e) {
 
 void ChangeHostModal::on_printer_picked_cb(lv_event_t* e) {
     if (auto* self = Modal::from_event<ChangeHostModal>(e)) {
-        auto* dropdown = static_cast<lv_obj_t*>(lv_event_get_target(e));
-        self->handle_printer_picked(lv_dropdown_get_selected(dropdown));
+        self->handle_printer_picked(static_cast<lv_obj_t*>(lv_event_get_target(e)));
     }
 }
 
-// ============================================================================
+void ChangeHostModal::on_dropdown_closed_cb(lv_event_t* e) {
+    if (auto* self = Modal::from_event<ChangeHostModal>(e)) {
+        self->discovered_.closed(self->discovery_lifetime_.token(),
+                                 [self]() { return self->printer_dropdown(); });
+    }
+}
+
 // Printer Discovery
-// ============================================================================
 
 void ChangeHostModal::start_discovery() {
     stop_discovery();
@@ -505,21 +495,16 @@ void ChangeHostModal::stop_discovery() {
     discovered_.clear();
 }
 
-void ChangeHostModal::show_discovered(const std::vector<helix::DiscoveredPrinter>& printers) {
-    discovered_ = printers;
-    if (!dialog()) {
-        return;
-    }
-    lv_obj_t* dropdown = helix::ui::find_required(dialog(), "printer_dropdown", get_name());
-    if (dropdown) {
-        const bool searching = discovery_ && discovery_->is_discovering();
-        lv_dropdown_set_options(dropdown,
-                                helix::discovered_printer_options(printers, searching).c_str());
-    }
+lv_obj_t* ChangeHostModal::printer_dropdown() {
+    return dialog() ? helix::ui::find_required(dialog(), "printer_dropdown", get_name()) : nullptr;
 }
 
-void ChangeHostModal::handle_printer_picked(uint32_t selected) {
-    const helix::DiscoveredPrinter* picked = helix::discovered_printer_at(discovered_, selected);
+void ChangeHostModal::show_discovered(const std::vector<helix::DiscoveredPrinter>& printers) {
+    discovered_.update(printer_dropdown(), printers, discovery_ && discovery_->is_discovering());
+}
+
+void ChangeHostModal::handle_printer_picked(lv_obj_t* dropdown) {
+    const helix::DiscoveredPrinter* picked = discovered_.selected(dropdown);
     if (!picked) {
         return;
     }
@@ -535,9 +520,7 @@ void ChangeHostModal::handle_printer_picked(uint32_t selected) {
     port_origin_ = helix::PortOrigin::Discovered;
 }
 
-// ============================================================================
 // Free entry points
-// ============================================================================
 
 namespace helix::ui {
 
@@ -588,10 +571,119 @@ bool failure_still_current(const std::string& printer_id) {
 }
 
 /// Offers @p moved, the printer found at a new address, in place of the plain prompt.
-/// Returns false when there is nothing to offer.
-bool offer_moved_address(const std::string& title, const std::string& message,
-                         const std::optional<DiscoveredPrinter>& moved,
-                         const helix::ui::ConfirmOptions& opts);
+/// Returns the dialog, or nullptr when there is nothing to offer.
+lv_obj_t* offer_moved_address(const std::string& title, const std::string& message,
+                              const std::optional<DiscoveredPrinter>& moved,
+                              const helix::ui::ConfirmOptions& opts, uint64_t generation);
+
+/// The connection-failed prompt on screen, so a changed verdict replaces it and a
+/// restored connection closes it. Every way the prompt closes clears it: each button
+/// through forget_after(), a dismissal through on_dismiss, a replacement by hand.
+struct OpenPrompt {
+    lv_obj_t* dialog = nullptr;
+    ConnectionFailedPrompt kind = ConnectionFailedPrompt::Unreachable;
+    /// Which prompt this is: a button or dismissal of an earlier prompt, which can
+    /// run after a later one opened, must not forget the later one.
+    uint64_t generation = 0;
+};
+
+OpenPrompt& open_prompt() {
+    static OpenPrompt p;
+    return p;
+}
+
+uint64_t next_prompt_generation() {
+    static uint64_t generation = 0;
+    return ++generation;
+}
+
+void forget_prompt() {
+    open_prompt().dialog = nullptr;
+}
+
+/// @p fn, run after the prompt of @p generation, if it is still the tracked one, is
+/// forgotten.
+helix::SharedCallback<void()> forget_after(uint64_t generation, std::function<void()> fn) {
+    return [generation, fn = std::move(fn)]() {
+        if (open_prompt().generation == generation) {
+            forget_prompt();
+        }
+        if (fn) {
+            fn();
+        }
+    };
+}
+
+void track_prompt(lv_obj_t* dialog, ConnectionFailedPrompt kind, uint64_t generation) {
+    open_prompt().dialog = dialog;
+    open_prompt().kind = kind;
+    open_prompt().generation = generation;
+}
+
+/// Close the tracked prompt when it is still on the modal stack.
+void hide_open_prompt() {
+    lv_obj_t* dialog = open_prompt().dialog;
+    forget_prompt();
+    if (dialog && ModalStack::instance().backdrop_for(dialog)) {
+        helix::ui::modal_hide(dialog);
+    }
+}
+
+void reconnect_client() {
+    if (auto* client = get_moonraker_client()) {
+        client->force_reconnect();
+    } else {
+        spdlog::warn("[ChangeHost] Reconnect requested but no client is registered");
+    }
+}
+
+std::string configured_host() {
+    Config* cfg = Config::get_instance();
+    return cfg->get<std::string>(cfg->df() + "moonraker_host", "");
+}
+
+/// Only when we POSITIVELY know the printer is this machine. The default host is
+/// deliberately "" rather than "localhost": an unconfigured host is the one case where
+/// changing the address is exactly the right action. Locality reads the ATTEMPTED host,
+/// not the live endpoint: the prompt shows exactly when the connection failed, so the
+/// moonraker_is_remote subject is still at its default (local) and would read every
+/// remote host as this one.
+bool configured_host_is_local() {
+    const std::string host = configured_host();
+    return !host.empty() && helix::is_moonraker_on_same_host(host);
+}
+
+ConnectionFailedPrompt current_prompt_kind() {
+    return connection_failed_prompt(configured_host_is_local(),
+                                    helix::moonraker_liveness::current_verdict(),
+                                    helix::moonraker_service::restart_supported().value_or(false));
+}
+
+void restart_moonraker_from_prompt() {
+    NOTIFY_INFO("{}", lv_tr("Restarting Moonraker..."));
+    helix::moonraker_service::restart_async(
+        [](helix::moonraker_service::Outcome outcome, const std::string& detail) {
+            using helix::moonraker_service::Outcome;
+            switch (outcome) {
+            case Outcome::Restarted:
+                NOTIFY_INFO("{}", lv_tr("Moonraker restarted. Reconnecting..."));
+                reconnect_client();
+                return;
+            case Outcome::Unsupported:
+                NOTIFY_ERROR("{}", lv_tr("HelixScreen has no way to restart Moonraker on this "
+                                         "printer. Turn the printer off and on again."));
+                return;
+            case Outcome::TimedOut:
+                NOTIFY_ERROR("{}", lv_tr("Moonraker did not restart in time. Turn the printer off "
+                                         "and on again."));
+                return;
+            case Outcome::Failed:
+                NOTIFY_ERROR("{}", fill_placeholders(lv_tr("Moonraker did not restart: {}"),
+                                                     {detail.empty() ? "?" : detail}));
+                return;
+            }
+        });
+}
 
 void present_connection_failed(const std::string& title, const std::string& message,
                                const std::optional<DiscoveredPrinter>& moved) {
@@ -602,56 +694,111 @@ void present_connection_failed(const std::string& title, const std::string& mess
     // offer that action; address surgery stays one tap away but secondary.
     //
     // The declarative helpers close their own dialog once the callback
-    // returns, so this only has to do the work. The Modal::get_top() guess
-    // it replaces named whatever happened to be on top rather than this
-    // prompt, which is only ever correct by luck of ordering.
-    auto reconnect = [] {
-        if (auto* client = get_moonraker_client()) {
-            client->force_reconnect();
-        } else {
-            spdlog::warn("[ChangeHost] Reconnect requested but no client is registered");
-        }
-    };
-
-    // On a printer that runs HelixScreen itself, the address is not the
-    // fault and "Change Address" is a trap: it walks the user into editing
-    // a correct 127.0.0.1 while the real problem is a Moonraker service
-    // that did not start. Retrying those services is the meaningful action.
-    //
-    // Only when we POSITIVELY know the printer is this machine. The default
-    // is deliberately "" rather than "localhost": an unconfigured host is
-    // the one case where changing the address is exactly the right action,
-    // and defaulting to a loopback literal would take that action away from
-    // every user who has not set a host yet.
-    // Locality here must read the ATTEMPTED host, not the live endpoint:
-    // this dialog fires exactly when the connection failed, so the
-    // moonraker_is_remote subject is still at its default (local) and
-    // would suppress "Change Address" for every remote host.
-    std::string host;
-    Config* cfg = Config::get_instance();
-    host = cfg->get<std::string>(cfg->df() + "moonraker_host", "");
-
-    if (!host.empty() && helix::is_moonraker_on_same_host(host)) {
-        helix::ui::modal_alert(title.c_str(), message.c_str(), ModalSeverity::Error,
-                               lv_tr("Reconnect"), reconnect);
-        return;
+    // returns, so this only has to do the work. Closing the prompt through
+    // Modal::get_top() instead would name whatever dialog is on top, which
+    // is this prompt only by luck of ordering.
+    const ConnectionFailedPrompt kind = current_prompt_kind();
+    if (open_prompt().dialog && !ModalStack::instance().backdrop_for(open_prompt().dialog)) {
+        forget_prompt(); // closed by something that does not report back, such as a teardown
     }
+    if (open_prompt().dialog) {
+        if (open_prompt().kind == kind) {
+            spdlog::debug("[ChangeHost] The connection-failed prompt is already open");
+            return;
+        }
+        hide_open_prompt();
+    }
+    spdlog::info(
+        "[ChangeHost] Connection-failed prompt: {} (Moonraker verdict {})", static_cast<int>(kind),
+        helix::moonraker_liveness::verdict_name(helix::moonraker_liveness::current_verdict()));
 
-    helix::ui::ConfirmOptions opts;
-    opts.on_cancel = [] {
+    const uint64_t generation = next_prompt_generation();
+    const char* down_title = lv_tr("Moonraker Isn't Running");
+    // Klipper prints from its own virtual SD card, so Moonraker's absence does not
+    // stop a print; the last state the app saw says whether one is running.
+    const bool printing =
+        get_printer_state().print_state().get_print_lifecycle() == PrintState::Printing;
+    auto down_message = [printing](const char* text) {
+        std::string m = text;
+        if (printing) {
+            m += "\n\n";
+            m += lv_tr("Your print keeps running.");
+        }
+        return m;
+    };
+    auto closed = [] { helix::moonraker_liveness::note_prompt_closed(); };
+    lv_obj_t* dialog = nullptr;
+    switch (kind) {
+    case ConnectionFailedPrompt::MoonrakerDownRestart: {
+        helix::ui::ConfirmOptions opts;
+        opts.cancel_text = lv_tr("Close");
+        opts.on_cancel = forget_after(generation, closed);
+        opts.on_dismiss = forget_after(generation, closed);
+        const std::string message =
+            down_message(lv_tr("Moonraker has stopped on this printer, so HelixScreen cannot "
+                               "reach Klipper. Restart it to reconnect."));
+        dialog = helix::ui::modal_confirm(
+            down_title, message.c_str(), ModalSeverity::Error, lv_tr("Restart Moonraker"),
+            forget_after(generation, restart_moonraker_from_prompt), opts);
+        break;
+    }
+    case ConnectionFailedPrompt::MoonrakerDownNoRestart: {
+        helix::ui::AlertOptions opts;
+        opts.on_dismiss = forget_after(generation, closed);
+        const std::string message = down_message(
+            lv_tr("Moonraker has stopped on this printer, and HelixScreen has no way to restart "
+                  "it here. Turn the printer off and on again to restart it."));
+        dialog = helix::ui::modal_alert(down_title, message.c_str(), ModalSeverity::Error,
+                                        lv_tr("Reconnect"),
+                                        forget_after(generation, reconnect_client), opts);
+        break;
+    }
+    case ConnectionFailedPrompt::Unreachable:
+    case ConnectionFailedPrompt::MoonrakerDownRemote: {
+        // On a printer that runs HelixScreen itself, the address is not the
+        // fault and "Change Address" is a trap: it walks the user into editing
+        // a correct 127.0.0.1 while the real problem is a Moonraker service
+        // that did not start. Retrying those services is the meaningful action.
+        if (configured_host_is_local()) {
+            helix::ui::AlertOptions opts;
+            opts.on_dismiss = forget_after(generation, {});
+            dialog = helix::ui::modal_alert(title.c_str(), message.c_str(), ModalSeverity::Error,
+                                            lv_tr("Reconnect"),
+                                            forget_after(generation, reconnect_client), opts);
+            break;
+        }
+        std::string shown_title = title;
+        std::string shown_message = message;
+        if (kind == ConnectionFailedPrompt::MoonrakerDownRemote) {
+            Config* cfg = Config::get_instance();
+            const int port =
+                cfg->get<int>(cfg->df() + "moonraker_port", helix::kDefaultMoonrakerPort);
+            shown_title = down_title;
+            shown_message = fill_placeholders(
+                lv_tr("Moonraker isn't running on {}. Restart it on that machine, or turn the "
+                      "printer off and on again."),
+                {fmt::format("{}:{}", configured_host(), port)});
+        }
+        helix::ui::ConfirmOptions opts;
         // This prompt closes itself the moment this returns, so the host
         // form is never left stacked over a live error modal whose
         // buttons stay pressable behind it.
-        show_change_host_modal();
-    };
-    opts.cancel_text = lv_tr("Change Address");
+        opts.on_cancel = forget_after(generation, [] { show_change_host_modal(); });
+        opts.cancel_text = lv_tr("Change Address");
+        opts.on_dismiss = forget_after(generation, {});
 
-    if (offer_moved_address(title, message, moved, opts)) {
-        return;
+        dialog = offer_moved_address(shown_title, shown_message, moved, opts, generation);
+        if (!dialog) {
+            dialog = helix::ui::modal_confirm(shown_title.c_str(), shown_message.c_str(),
+                                              ModalSeverity::Error, lv_tr("Reconnect"),
+                                              forget_after(generation, reconnect_client), opts);
+        }
+        break;
     }
-
-    helix::ui::modal_confirm(title.c_str(), message.c_str(), ModalSeverity::Error,
-                             lv_tr("Reconnect"), reconnect, opts);
+    }
+    if (dialog) {
+        track_prompt(dialog, kind, generation);
+    }
 }
 
 /// A printer list the user is choosing from. A prompt popping over it takes the tap meant
@@ -725,11 +872,9 @@ void route_connection_failed(const std::string& title, const std::string& messag
     present_connection_failed(title, message, moved);
 }
 
-// ----------------------------------------------------------------------------
 // Rediscovery: an mDNS browse for the printer at a new address. The firmware has no
 // mDNS (its MdnsDiscovery is inert) and no inet_pton, so there it is compiled out and
 // the prompt always shows the address it has.
-// ----------------------------------------------------------------------------
 
 } // namespace
 
@@ -737,13 +882,13 @@ void route_connection_failed(const std::string& title, const std::string& messag
 
 namespace {
 
-bool offer_moved_address(const std::string& title, const std::string& message,
-                         const std::optional<DiscoveredPrinter>& moved,
-                         const helix::ui::ConfirmOptions& opts) {
+lv_obj_t* offer_moved_address(const std::string& title, const std::string& message,
+                              const std::optional<DiscoveredPrinter>& moved,
+                              const helix::ui::ConfirmOptions& opts, uint64_t generation) {
     // Offered, never adopted silently: a hostname is not unique, and a lookalike printer
     // answering while this one is off would otherwise take its jobs.
     if (!moved) {
-        return false;
+        return nullptr;
     }
     const std::string address = fmt::format("{}:{}", moved->ip_address, moved->port);
     const std::string body =
@@ -762,23 +907,15 @@ bool offer_moved_address(const std::string& title, const std::string& message,
         helix::ui::queue_update("ChangeHost::use_rediscovered",
                                 [] { retarget_printer_connection(); });
     };
-    helix::ui::modal_confirm(title.c_str(), body.c_str(), ModalSeverity::Error,
-                             lv_tr("Use New Address"), use_new, opts);
-    return true;
+    return helix::ui::modal_confirm(title.c_str(), body.c_str(), ModalSeverity::Error,
+                                    lv_tr("Use New Address"), forget_after(generation, use_new),
+                                    opts);
 }
 
 std::string normalized_hostname(std::string name) {
     std::transform(name.begin(), name.end(), name.begin(),
                    [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-    if (!name.empty() && name.back() == '.') {
-        name.pop_back();
-    }
-    const std::string suffix = ".local";
-    if (name.size() > suffix.size() &&
-        name.compare(name.size() - suffix.size(), suffix.size(), suffix) == 0) {
-        name.resize(name.size() - suffix.size());
-    }
-    return name;
+    return short_hostname(std::move(name));
 }
 
 /// The one browse a failure escalation runs; `mdns` is set while it is in flight.
@@ -897,10 +1034,10 @@ void set_printer_rediscovery_source(std::function<std::unique_ptr<IMdnsDiscovery
 
 namespace {
 
-bool offer_moved_address(const std::string&, const std::string&,
-                         const std::optional<DiscoveredPrinter>&,
-                         const helix::ui::ConfirmOptions&) {
-    return false;
+lv_obj_t* offer_moved_address(const std::string&, const std::string&,
+                              const std::optional<DiscoveredPrinter>&,
+                              const helix::ui::ConfirmOptions&, uint64_t) {
+    return nullptr;
 }
 
 bool start_rediscovery(const std::string&, const std::string&) {
@@ -936,6 +1073,41 @@ void drop_held_connection_failed() {
                       "a printer");
     }
     d.held = false;
+}
+
+ConnectionFailedPrompt connection_failed_prompt(bool same_host,
+                                                helix::moonraker_liveness::Verdict verdict,
+                                                bool restart_supported) {
+    using helix::moonraker_liveness::Verdict;
+    if (same_host && verdict == Verdict::NotRunning) {
+        return restart_supported ? ConnectionFailedPrompt::MoonrakerDownRestart
+                                 : ConnectionFailedPrompt::MoonrakerDownNoRestart;
+    }
+    if (!same_host && verdict == Verdict::NotRunningRemote) {
+        return ConnectionFailedPrompt::MoonrakerDownRemote;
+    }
+    return ConnectionFailedPrompt::Unreachable;
+}
+
+void present_moonraker_down_prompt() {
+    // The title and message are the client's own, shown only when the verdict went back
+    // to Unreachable between the monitor's call and this one.
+    Config* cfg = Config::get_instance();
+    const std::string endpoint =
+        fmt::format("{}:{}", configured_host(),
+                    cfg->get<int>(cfg->df() + "moonraker_port", helix::kDefaultMoonrakerPort));
+    const char* message =
+        configured_host_is_local()
+            ? lv_tr("Moonraker is not responding at {}. It runs on this printer, so check that "
+                    "the Klipper and Moonraker services started.")
+            : lv_tr("Unable to reach printer at {}. Check that the printer is powered on and "
+                    "that this address is correct.");
+    route_connection_failed(lv_tr("Connection Failed"), fill_placeholders(message, {endpoint}),
+                            std::nullopt);
+}
+
+void close_connection_failed_prompt() {
+    hide_open_prompt();
 }
 
 void show_connection_failed_modal(const std::string& title, const std::string& message) {

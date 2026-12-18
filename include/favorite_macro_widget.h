@@ -36,13 +36,6 @@ class FavoriteMacroWidget : public TiledPanelWidget {
         return true;
     }
     bool on_edit_configure() override;
-    std::string get_component_name() const override {
-        return "panel_widget_favorite_macro";
-    }
-    const char* id() const override {
-        return widget_id_.c_str();
-    }
-
     /// Event handlers routed from static callbacks
     void handle_clicked();
 
@@ -50,8 +43,6 @@ class FavoriteMacroWidget : public TiledPanelWidget {
     static void clicked_cb(lv_event_t* e);
 
   private:
-    std::string widget_id_; ///< Instance ID, e.g. "favorite_macro:1"
-
     lv_obj_t* widget_obj_ = nullptr;
     lv_obj_t* parent_screen_ = nullptr;
     lv_obj_t* icon_label_ = nullptr;
@@ -72,6 +63,7 @@ class FavoriteMacroWidget : public TiledPanelWidget {
     helix::Subject named_subject_{};
     helix::Subject badge_color_subject_{};
     SubjectManager subjects_;
+    ObserverGuard theme_observer_;
 
     IMoonrakerAPI* get_api() const;
 

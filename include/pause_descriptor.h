@@ -33,6 +33,12 @@ struct PauseDescriptor {
     int code = -1;
     /// Firmware error envelope already decoded to its text.
     std::string message;
+    /// The lane (a filament sensor's lane index) whose runout the firmware
+    /// paused on, or -1 when the cause is no runout or names no lane.
+    int runout_lane = -1;
+    /// The cause in a few translated words for a user ("Toolhead 1 could not
+    /// load its filament"), empty when the firmware's wording is all there is.
+    std::string reason;
 };
 
 /// Status fields the discovered firmware's pause descriptor needs, as a
@@ -46,7 +52,12 @@ struct PauseDescriptor {
 /// about it (key absent, or Moonraker's null for a field this firmware never
 /// populates): leave whatever is latched. An all -1 PauseDescriptor when the
 /// firmware reports no cause (an empty descriptor: a user pause, or the cause
-/// cleared).
+/// cleared). Main thread only: the reason is translated.
 [[nodiscard]] std::optional<PauseDescriptor> read(const nlohmann::json& print_stats);
+
+/// A bare descriptor object (what a journal entry keeps of print_stats.exception)
+/// in a user's words: PauseDescriptor::reason, else the descriptor's decoded
+/// message; "" when it is empty or carries neither. Main thread only.
+[[nodiscard]] std::string reason_of(const nlohmann::json& descriptor);
 
 } // namespace helix::pause_descriptor

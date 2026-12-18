@@ -3,6 +3,7 @@
 
 #include "overlay_base.h"
 
+#include "ui_nav.h"
 #include "ui_nav_manager.h"
 #include "ui_next_tick.h"
 #include "ui_open_instances.h"
@@ -119,10 +120,7 @@ bool OverlayBase::show(lv_obj_t* parent_screen) {
     if (parent_screen) {
         parent_screen_ = parent_screen;
     }
-    if (!subjects_initialized_) {
-        init_subjects();
-        subjects_initialized_ = true;
-    }
+    ensure_subjects();
 
     auto& nav = NavigationManager::instance();
 
@@ -257,6 +255,30 @@ void OverlayBase::close() {
     }
 }
 
+bool OverlayBase::raise_to_top(int attempts_left) {
+    lv_obj_t* root = get_root();
+    if (root && helix::nav::is_on_top(root)) {
+        raise_in_progress_ = false;
+        return false;
+    }
+    if (root && helix::nav::is_in_stack(root)) {
+        if (attempts_left <= 0) {
+            // The chain gives up: whatever deactivates this overlay from now on
+            // is not the raise.
+            raise_in_progress_ = false;
+            return false;
+        }
+        raise_in_progress_ = true;
+        close();
+        object_lifetime_.defer("OverlayBase::raise_to_top",
+                               [this, attempts_left]() { raise_to_top(attempts_left - 1); });
+        return true;
+    }
+    raise_in_progress_ = false;
+    show(lv_screen_active());
+    return true;
+}
+
 void OverlayBase::destroy_overlay_ui(lv_obj_t*& cached_panel) {
     auto hooks = helix::ui::TeardownHooks::after([this]() {
         shown_root_ = nullptr;
@@ -296,6 +318,9 @@ bool helix::ui::teardown_overlay_ui(WidgetRef& root, const char* owner_name, Tea
     // That teardown ran the hooks; this one must neither run them again nor
     // delete the fresh tree.
     if (root != doomed) {
+        return false;
+    }
+    if (hooks.keep_after_drain && hooks.keep_after_drain()) {
         return false;
     }
 
@@ -397,7 +422,15 @@ bool OverlayBase::rebuild() {
     //
     // Restoring the old widget on failure is therefore not an option: its
     // styles are already gone.
+    //
+    // A finger held on the old tree would otherwise release onto a widget that
+    // is gone, or drag a scroll owned by it.
+    helix::ui::reset_input_within(old_root);
     helix::ui::safe_delete_subtree(old_root);
+    // Every widget pointer the subclass cached lived in that tree.
+    rebuilding_tree_ = true;
+    on_ui_destroyed();
+    rebuilding_tree_ = false;
 
     lv_obj_t* new_root = create(parent_screen_);
     if (!new_root) {

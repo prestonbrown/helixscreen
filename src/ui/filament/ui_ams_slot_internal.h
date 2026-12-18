@@ -17,12 +17,6 @@ struct AmsSlotData {
     int total_count = 4; // Total slots being displayed (for stagger calculation)
     helix::ui::AmsSlotHitBand hit_band;
 
-    /// Backend whose subjects the observers below are bound to (captured at
-    /// setup_slot_observers time from the active backend). Kept so later
-    /// re-reads (apply_slot_label) hit the same backend the
-    /// observers are bound to, even if the active backend moved on.
-    int backend_index = 0;
-
     // Last lane classification seen from the per-slot lane_state subject. The
     // material label's text and ghost strength depend on it (an Empty lane
     // reads "Empty", a Ghosted one dims alongside its spool), and lane_state
@@ -30,6 +24,11 @@ struct AmsSlotData {
     // the material path reads the classification from here rather than racing
     // for it.
     helix::ui::LaneState last_lane_state = helix::ui::LaneState::Empty;
+
+    /// The last per-slot status the badge was colored for, which a hollow badge's outline
+    /// covers until it clears.
+    int last_status = 0;
+    bool badge_hollow = false; ///< the badge shows the outline of a bay with no spool
 
     // RAII observer handles - automatically removed when this struct is destroyed
     ObserverGuard status_observer;     ///< Per-slot status -> badge color
@@ -47,6 +46,8 @@ struct AmsSlotData {
     ObserverGuard print_state_observer;        ///< Spool spin: printing or not
     ObserverGuard extruder_velocity_observer;  ///< Spool spin: paced by flow
     ObserverGuard animations_enabled_observer; ///< Spool spin: the setting turns it off
+    ObserverGuard lane_motion_observer;        ///< Spool spin: a lane the unit moves
+    ObserverGuard hidden_operation_observer;   ///< Spool spin: an eject spins only its lane
     ObserverGuard slots_version_observer;      ///< Spool table renumber -> badge number
 
     // Lifetime tokens paired with the observers that bind per-backend subjects
@@ -71,12 +72,18 @@ struct AmsSlotData {
     lv_obj_t* material_label = nullptr;
     lv_obj_t* leader_line = nullptr;     // Dotted line connecting label to spool (when staggered)
     lv_point_precise_t leader_points[2]; // Points for leader line (per-slot storage)
-    lv_obj_t* status_badge_bg = nullptr; // Status badge background (colored circle)
-    lv_obj_t* slot_badge = nullptr;      // Slot number label inside status badge
-    lv_obj_t* tool_badge_bg = nullptr;   // Tool badge background (top-left corner)
-    lv_obj_t* tool_badge = nullptr;      // Tool badge label (T0, T1, etc.)
-    lv_obj_t* container = nullptr;       // The ams_slot widget itself
-    lv_obj_t* lane_humidity = nullptr;   // Droplet + value row, under a per-lane lid
+    bool label_on_layer = false;         // The label stands on the labels layer, not in the slot
+    bool label_spread = false; // ... spread across the width above a drawn unit, material alone
+    bool label_short = false;  // ... spread, and reading its short form ("PLA", "Silk")
+    // The short form its unit gave it (filament::short_labels()), for the material it was given
+    // for; another material reads its own grade until the unit gives it one.
+    std::string short_material;
+    std::string short_for;
+    lv_obj_t* status_badge_bg = nullptr;    // Status badge background (colored circle)
+    lv_obj_t* slot_badge = nullptr;         // Slot number label inside status badge
+    lv_obj_t* tool_badge_bg = nullptr;      // Tool badge background (top-left corner)
+    lv_obj_t* container = nullptr;          // The ams_slot widget itself
+    lv_obj_t* lane_humidity = nullptr;      // Droplet + value row, under a per-lane lid
     lv_obj_t* lane_humidity_text = nullptr; // The row's value
     lv_obj_t* lane_humidity_drop = nullptr; // The row's drop, filled to the value
     lv_obj_t* lane_temp_row = nullptr;      // Thermometer + value, above the humidity

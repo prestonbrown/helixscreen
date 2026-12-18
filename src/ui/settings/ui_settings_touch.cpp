@@ -5,7 +5,9 @@
 
 #include "ui_callback_helpers.h"
 #include "ui_panel_settings.h"
+#if !defined(HELIX_PLATFORM_ESP32)
 #include "ui_touch_calibration_overlay.h"
+#endif
 
 #include "config.h"
 #include "display_manager.h"
@@ -53,6 +55,13 @@ void TouchSettingsOverlay::init_subjects() {
         UI_MANAGED_SUBJECT_STRING(touch_cal_status_subject_, touch_cal_status_buf_, "",
                                   "touch_cal_status", subjects_);
     });
+}
+
+void apply_page_scroll_buttons(bool on) {
+    DisplaySettingsManager::instance().set_page_scroll_buttons(on);
+    // The toggle is the authoritative user-toggle signal; a subject observer cannot
+    // be used (see PageScrollAutoInject::init).
+    helix::ui::PageScrollAutoInject::instance().on_setting_toggled(on);
 }
 
 void TouchSettingsOverlay::register_callbacks() {
@@ -108,13 +117,7 @@ void TouchSettingsOverlay::register_callbacks() {
              DisplaySettingsManager::instance().set_keep_navbar_visible(event_checked(e));
          }},
         {"on_page_scroll_buttons_changed",
-         [](lv_event_t* e) {
-             bool on = event_checked(e);
-             DisplaySettingsManager::instance().set_page_scroll_buttons(on);
-             // The callback is the authoritative user-toggle signal; a subject observer
-             // cannot be used (see PageScrollAutoInject::init).
-             helix::ui::PageScrollAutoInject::instance().on_setting_toggled(on);
-         }},
+         [](lv_event_t* e) { apply_page_scroll_buttons(event_checked(e)); }},
     });
 }
 
@@ -147,12 +150,16 @@ void TouchSettingsOverlay::handle_touch_calibration_clicked() {
 
     spdlog::debug("[{}] Touch Calibration clicked", get_name());
 
+#if !defined(HELIX_PLATFORM_ESP32)
+    // The firmware's GT911 reports panel coordinates and supports_touch_calibration()
+    // is false there, so the overlay is never reached and stays out of the image.
     helix::ui::get_touch_calibration_overlay().show(parent_screen_, [this](bool success) {
         if (success) {
             show_calibration_status(true);
             spdlog::info("[{}] Touch calibration completed - updated status", get_name());
         }
     });
+#endif
 }
 
 // Sliders capture their value at XML construction from the static `value`

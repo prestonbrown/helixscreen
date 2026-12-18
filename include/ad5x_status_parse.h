@@ -3,6 +3,7 @@
 #pragma once
 
 #include "json_fwd.h"
+#include "zmod_direct_feed.h"
 
 #include <array>
 #include <map>
@@ -87,6 +88,11 @@ struct ZColorSilentResult {
     /// `color_limit` of a zmod_ifs / zmod_color object: how many ports the
     /// firmware drives. nullopt when the frame did not say.
     std::optional<int> port_count;
+    /// zmod_ifs `available`: false while the IFS does not answer on its serial
+    /// link, when Ports and Chan still hold the reading from before the drop.
+    /// nullopt when the frame did not say (a diff frame, or a firmware that
+    /// does not publish it).
+    std::optional<bool> ifs_available;
 };
 
 /// Parse a GET_ZCOLOR SILENT=1 response, with the IFS_STATUS JSON line that
@@ -175,6 +181,8 @@ struct SaveVariables {
     std::optional<std::pair<std::string, size_t>> short_tool_list;
     std::optional<int> current_tool; ///< -1 = none, 0-15
     std::optional<bool> external;    ///< bypass mode
+    /// Stock Z-Mod's direct-feed settings, read whatever the prefix.
+    zmod_direct_feed::Settings zmod_feed;
 };
 
 [[nodiscard]] SaveVariables parse_save_variables(const nlohmann::json& vars,

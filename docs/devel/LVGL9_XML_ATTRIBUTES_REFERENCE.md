@@ -144,7 +144,7 @@ All widgets inherit these.
 | Attr | Notes |
 |------|-------|
 | `style_bg_color` | Hex: `0xff0000` |
-| `style_bg_opa` | 0-255 or `"50%"` |
+| `style_bg_opa` | 0-255, `"50%"`, `cover` (255) or `transp` (0) |
 | `style_bg_grad_dir` | `none`, `hor`, `ver` |
 | `style_bg_grad_color` | Gradient end |
 
@@ -224,6 +224,7 @@ Define in `<styles>`, apply with child `<style>`. Drop `style_` prefix.
 | `text` | Content |
 | `long_mode` | `wrap`, `scroll`, `dots`, `clip`. ⚠️ Inert without an explicit `width` - a content-width label is always one line. See `LVGL9_XML_GUIDE.md`, "Text never wraps inside a `flex_grow` column". `dots` on a `text_*` or `ui_button` at content height holds the label to one line; an explicit px/% `height` or `style_max_height` opts out and allows multi-line dots. Text meant to wrap must not use `dots`. See "One-line labels: `long_mode="dots"`". |
 | `bind_text`, `bind_text-fmt` | Subject name, plus an optional printf format (`bind_text-fmt="%.1f°C"`) |
+| `wrap_at_spaces` | `true`: wrap only at spaces and new lines, so a hyphen never splits a word either (every label already keeps `.`, `_` and `:` whole). A word wider than the label still breaks. Every `text_*` widget takes it too. See `LVGL9_XML_GUIDE.md`, "Where a label wraps, and `wrap_at_spaces`" |
 
 ### lv_image
 

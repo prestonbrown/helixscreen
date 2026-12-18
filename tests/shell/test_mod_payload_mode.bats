@@ -8,7 +8,8 @@
 # the UI service and the OTA, so a bare install replaces the payload root's
 # CONTENTS in place (never mv/rm -rf of the root), preserves config/ and
 # platform/, writes no service files, and leaves every Moonraker conf alone
-# unless --auto-update opted in to a stanza in the mod's user.moonraker.conf.
+# except for a stanza in the mod's user.moonraker.conf, written only when a
+# Moonraker update can replace the payload safely.
 # The flags are overrides: --standalone escapes to a self-managed install,
 # --payload-root overrides where. The old --mod-payload spellings stay
 # accepted as deprecated aliases / a compat no-op.
@@ -21,7 +22,7 @@
 #   4. detect_tmp_dir never auto-stages inside the mod tree
 #   5. the LOG_LEVEL migration is keyed on the host capability, not on
 #      PAYLOAD_ENV_PRESERVED
-#   6. the user.moonraker.conf stanza write is gated on --auto-update
+#   6. the user.moonraker.conf stanza write is gated on payload_updater_blocker
 
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 
@@ -111,7 +112,6 @@ setup() {
     HOST_LEGACY_INIT_SCRIPT=""
 
     HELIX_MOD_PAYLOAD=""
-    HELIX_MOD_PAYLOAD_UPDATES=""
     MOD_PAYLOAD_ROOT=""
 
     # Keep every state sweep inside the sandbox.
@@ -194,9 +194,7 @@ create_payload_tarball() {
     rm -rf "$staging"
 }
 
-# ============================================================================
 # (a) In-place contents replacement: config/ and platform/ survive, bin/ goes
-# ============================================================================
 
 @test "payload install: replaces contents in place, config/ and platform/ preserved" {
     HELIX_MOD_PAYLOAD=1
@@ -247,55 +245,154 @@ create_payload_tarball() {
     [ -f "$INSTALL_DIR/config/new-default.json" ]
 }
 
-# ============================================================================
-# (b)+(c) Moonraker confs: the mod's stays byte-identical, the user conf gets
-# a stanza only with --mod-payload-updates
-# ============================================================================
+# (b)+(c) Moonraker confs: the mod's stays byte-identical; the user conf gets
+# a stanza when a Moonraker update can replace the payload safely
+# (payload_updater_blocker), and only then
 
-@test "payload install: the mod's git-tracked moonraker.conf stays byte-identical" {
-    mkdir -p "$SANDBOX/usr/data/config/mod_data" "$INSTALL_DIR"
+# A Forge-X payload a Moonraker update may replace: its settings are a link
+# into printer_data, and the mod's chroot reaches the root by the spelling the
+# service uses. Moonraker's own support for asset_name is the caller's call.
+updatable_payload() {
+    mkdir -p "$SANDBOX/usr/data/config/mod_data" "$INSTALL_DIR/config" "$SANDBOX/pd/helixscreen"
+    printf '{}\n' > "$SANDBOX/pd/helixscreen/settings.json"
+    ln -sfn "$SANDBOX/pd/helixscreen/settings.json" "$INSTALL_DIR/config/settings.json"
+    HELIX_CHROOT_DAEMON_DIR="/opt/config/mod_data/helixscreen"
+    mkdir -p "${HOST_MOD_CHROOT}${HELIX_CHROOT_DAEMON_DIR}"
     printf '[server]\n[update_manager forge-x]\ntype: git_repo\n' > "$MOD_ROOT/moonraker.conf"
     cp "$MOD_ROOT/moonraker.conf" "$BATS_TEST_TMPDIR/mod-conf.original"
     printf '[authorization]\n' > "$HOST_MOONRAKER_USER_CONF"
+    cp "$HOST_MOONRAKER_USER_CONF" "$BATS_TEST_TMPDIR/user-conf.original"
     HELIX_MOD_PAYLOAD=1
-
-    configure_moonraker_updates "ad5x"
-
-    cmp -s "$BATS_TEST_TMPDIR/mod-conf.original" "$MOD_ROOT/moonraker.conf" \
-        || fail "the mod's own moonraker.conf was modified"
-    # No stanza anywhere without the opt-in flag.
-    refute_grep 'update_manager helixscreen' "$HOST_MOONRAKER_USER_CONF"
+    restart_moonraker() { echo "RESTART"; }
 }
 
-@test "payload install: --auto-update is refused even at a root outside the mod tree" {
-    # Where the root sits does not make the stanza safe. Moonraker's type:web
-    # updater rmtree()s path: and persistent_files cannot keep a nested config/,
-    # so it destroys config/ - which lives inside the root - whether or not the mod
-    # owns that path. A payload is updated by the mod's OTA and by nothing else.
-    local durable="$SANDBOX/usr/data/helixscreen"
-    mkdir -p "$SANDBOX/usr/data/config/mod_data" "$durable/bin"
-    create_fake_mips_elf "$durable/bin/helix-screen"
-    chmod +x "$durable/bin/helix-screen"
-    printf '[server]\n' > "$MOD_ROOT/moonraker.conf"
-    cp "$MOD_ROOT/moonraker.conf" "$BATS_TEST_TMPDIR/mod-conf.original"
-    printf '[authorization]\n' > "$HOST_MOONRAKER_USER_CONF"
-    HELIX_MOD_PAYLOAD=1
-    HELIX_MOD_PAYLOAD_UPDATES=1
-    INSTALL_DIR="$durable"
+moonraker_reads() {
+    eval "moonraker_asset_name_support() { echo '$1'; }"
+}
+
+@test "payload install: an old Moonraker gets the stanza for the platform whose zip is assets[0]" {
+    updatable_payload
+    moonraker_reads unsupported
+
+    configure_moonraker_updates "ad5m" > "$BATS_TEST_TMPDIR/out" 2>&1
+
+    grep -q '^\[update_manager helixscreen\]' "$HOST_MOONRAKER_USER_CONF" \
+        || fail "no stanza in the user conf: $(cat "$BATS_TEST_TMPDIR/out")"
+    grep -qx 'type: web' "$HOST_MOONRAKER_USER_CONF"
+    grep -qx 'path: /opt/config/mod_data/helixscreen' "$HOST_MOONRAKER_USER_CONF" \
+        || fail "path: is not the spelling the chroot's Moonraker reaches: $(grep '^path:' "$HOST_MOONRAKER_USER_CONF")"
+    refute_grep '^\[update_manager\]$' "$HOST_MOONRAKER_USER_CONF"
+    cmp -s "$BATS_TEST_TMPDIR/mod-conf.original" "$MOD_ROOT/moonraker.conf" \
+        || fail "the mod's own moonraker.conf was modified"
+    grep -q RESTART "$BATS_TEST_TMPDIR/out" || fail "Moonraker was not restarted to read the stanza"
+}
+
+@test "payload install: an old Moonraker gets no stanza on a platform whose zip is not assets[0]" {
+    updatable_payload
+    moonraker_reads unsupported
 
     run configure_moonraker_updates "ad5x"
-    [ "$status" -eq 0 ] || fail "the refusal aborted the install: $output"
+    [ "$status" -eq 0 ] || fail "the skip aborted the install: $output"
 
-    ! grep -q 'update_manager helixscreen' "$HOST_MOONRAKER_USER_CONF" \
-        || fail "the stanza was armed at a payload root"
-    cmp -s "$BATS_TEST_TMPDIR/mod-conf.original" "$MOD_ROOT/moonraker.conf" \
-        || fail "the mod's own moonraker.conf was modified"
+    refute_grep 'update_manager helixscreen' "$HOST_MOONRAKER_USER_CONF"
+    [[ "$output" == *"first asset"* ]] || fail "the skip does not say why: $output"
 }
 
-# ============================================================================
+@test "payload install: a Moonraker that reads asset_name gets the stanza on any platform" {
+    updatable_payload
+    moonraker_reads supported
+
+    configure_moonraker_updates "ad5x" > "$BATS_TEST_TMPDIR/out" 2>&1
+
+    grep -q '^\[update_manager helixscreen\]' "$HOST_MOONRAKER_USER_CONF" \
+        || fail "no stanza: $(cat "$BATS_TEST_TMPDIR/out")"
+}
+
+@test "payload install: settings inside the root keep the updater off" {
+    updatable_payload
+    moonraker_reads supported
+    rm -f "$INSTALL_DIR/config/settings.json"
+    printf '{}\n' > "$INSTALL_DIR/config/settings.json"
+
+    run configure_moonraker_updates "ad5m"
+
+    refute_grep 'update_manager helixscreen' "$HOST_MOONRAKER_USER_CONF"
+    [[ "$output" == *"settings live inside"* ]] || fail "the skip does not say why: $output"
+}
+
+@test "payload install: an env file inside the root keeps the updater off" {
+    updatable_payload
+    moonraker_reads supported
+    rm -f "$INSTALL_DIR/config/helixscreen.env"
+    printf 'HELIX_KEY=only\n' > "$INSTALL_DIR/config/helixscreen.env"
+    [ -L "$INSTALL_DIR/config/settings.json" ] || fail "fixture: settings.json is not a link"
+
+    run configure_moonraker_updates "ad5m"
+
+    refute_grep 'update_manager helixscreen' "$HOST_MOONRAKER_USER_CONF"
+    [[ "$output" == *"settings live inside"* ]] || fail "the skip does not say why: $output"
+}
+
+@test "payload install: a root the mod's Moonraker cannot reach keeps the updater off" {
+    updatable_payload
+    moonraker_reads supported
+    rm -rf "${HOST_MOD_CHROOT:?}${HELIX_CHROOT_DAEMON_DIR}"
+
+    run configure_moonraker_updates "ad5m"
+
+    refute_grep 'update_manager helixscreen' "$HOST_MOONRAKER_USER_CONF"
+    [[ "$output" == *"cannot reach"* ]] || fail "the skip does not say why: $output"
+}
+
+@test "payload install: a blocked payload loses the stanza an earlier install wrote" {
+    updatable_payload
+    moonraker_reads unsupported
+    printf '[update_manager helixscreen]\ntype: web\npath: /opt/config/mod_data/helixscreen\n' \
+        >> "$HOST_MOONRAKER_USER_CONF"
+
+    configure_moonraker_updates "ad5x" > "$BATS_TEST_TMPDIR/out" 2>&1
+
+    refute_grep 'update_manager helixscreen' "$HOST_MOONRAKER_USER_CONF"
+    grep -q '^\[authorization\]' "$HOST_MOONRAKER_USER_CONF" || fail "the rest of the user conf went too"
+    grep -q RESTART "$BATS_TEST_TMPDIR/out" || fail "Moonraker kept the removed stanza loaded"
+}
+
+@test "payload install: uninstall removes exactly the stanza the install wrote" {
+    updatable_payload
+    moonraker_reads unsupported
+    configure_moonraker_updates "ad5m" >/dev/null 2>&1
+    grep -q '^\[update_manager helixscreen\]' "$HOST_MOONRAKER_USER_CONF" || fail "setup: no stanza"
+
+    remove_update_manager_section >/dev/null 2>&1
+
+    cmp -s "$BATS_TEST_TMPDIR/user-conf.original" "$HOST_MOONRAKER_USER_CONF" \
+        || fail "the user conf is not back to what it was: $(cat "$HOST_MOONRAKER_USER_CONF")"
+}
+
+@test "the plan lists the updater only where the install will write it" {
+    updatable_payload
+    moonraker_reads unsupported
+
+    detect_moonraker_integration "ad5m"
+    [ "$MOONRAKER_ADDS" = "update-manager" ] || fail "ad5m: '$MOONRAKER_ADDS'"
+
+    detect_moonraker_integration "ad5x"
+    [ -z "$MOONRAKER_ADDS" ] || fail "ad5x on an old Moonraker: '$MOONRAKER_ADDS'"
+}
+
+@test "a standalone AD5M install writes no stanza" {
+    updatable_payload
+    moonraker_reads supported
+    HELIX_MOD_PAYLOAD=""
+
+    configure_moonraker_updates "ad5m" >/dev/null 2>&1
+
+    cmp -s "$BATS_TEST_TMPDIR/user-conf.original" "$HOST_MOONRAKER_USER_CONF" \
+        || fail "a standalone AD5M install wrote to the user conf"
+}
+
 # (d) Uninstall: exactly the payload subtree, display mode restored first,
 # stanza dropped, nothing else under the mod tree touched
-# ============================================================================
 
 @test "payload uninstall: removes exactly the payload subtree, restores display mode, drops the stanza" {
     HELIX_MOD_PAYLOAD=1
@@ -404,7 +501,7 @@ create_payload_tarball() {
 }
 
 @test "standalone uninstall: a mod-owned payload root stays skipped, not removed" {
-    # Coherence with Task 1's skip-not-exit sweeps: a run that is NOT in the
+    # Coherent with the skip-not-exit sweeps: a run that is NOT in the
     # payload contract (--standalone, or any HELIX_MOD_PAYLOAD-unarmed run)
     # never removes the mod's payload root. A bare uninstall on a mod host
     # auto-arms and removes it instead - covered by the test above.
@@ -423,14 +520,12 @@ create_payload_tarball() {
     [ -d "$INSTALL_DIR" ] || fail "a standalone uninstall removed the mod's payload root"
 }
 
-# ============================================================================
 # (e) Disk check survives a root whose parent walk ends at "/"
-# ============================================================================
 
 @test "payload install: disk check passes when the root's parent walk ends at /" {
     HELIX_MOD_PAYLOAD=1
     # A --mod-payload-root whose ancestors do not exist: check_disk_space's
-    # walk runs out at "/", and the data-mount fallback (Task 3) must carry
+    # walk runs out at "/", and the data-mount fallback must carry
     # the check instead of measuring a full "/" (same shape as
     # test_requirements.bats' stock-AD5X case, pinned here under the mode).
     INSTALL_DIR="/no-such-mount-point/helixscreen"
@@ -454,9 +549,7 @@ esac
     [[ "$output" != *"Insufficient"* ]]
 }
 
-# ============================================================================
 # Mode block: root precedence + the OTA-clean warning (Open Decision 1)
-# ============================================================================
 
 @test "mode block: --payload-root outranks the probed mod root, no OTA warning outside the tree" {
     HELIX_MOD_PAYLOAD=1
@@ -524,9 +617,7 @@ esac
         || fail "suggested the AD5X-only path on an AD5M rig"
 }
 
-# ============================================================================
 # Carry-item 1: start_service short-circuits on the host capability
-# ============================================================================
 
 @test "start_service stands down on a mod-managed host without the flag (operator INSTALL_DIR seam)" {
     HOST_SERVICE_MECHANISM="mod-managed"
@@ -541,6 +632,267 @@ esac
         || fail "start_service did not stand down on a mod-managed host: $output"
 }
 
+# A payload install whose run stopped a running UI starts it again, through the
+# mod's chroot the way boot does: the display was already HelixScreen's, so
+# leaving it dark until a reboot is a blank screen for anyone who updates.
+# The fakes below: helix-screen "runs" while $RUNNING exists, the chroot's
+# init script `stop` removes it, and the host's chroot(8) records each call
+# and brings it back on start/restart.
+_payload_update_fakes() { # chroot exit status for start/restart
+    RUNNING="$BATS_TEST_TMPDIR/running"
+    CALLS="$BATS_TEST_TMPDIR/chroot.calls"
+    : > "$CALLS"
+    HELIX_MOD_PAYLOAD=1
+    INIT_SYSTEM="sysv"
+    HELIX_INIT_SCRIPTS=""
+    INIT_SCRIPT_DEST="$HOST_MOD_CHROOT/etc/init.d/S80helixscreen"
+    mkdir -p "$(dirname "$INIT_SCRIPT_DEST")"
+    printf '#!/bin/sh\n[ "$1" = stop ] && rm -f "%s"\nexit 0\n' "$RUNNING" > "$INIT_SCRIPT_DEST"
+    chmod +x "$INIT_SCRIPT_DEST"
+    mock_command_script "pidof" "[ \"\$1\" = helix-screen ] && [ -f '$RUNNING' ] && echo 9999999 && exit 0; exit 1"
+    mock_command_script "chroot" "echo \"\$*\" >> '$CALLS'
+case \"\$3\" in start|restart) [ ${1:-0} -eq 0 ] && touch '$RUNNING'; exit ${1:-0} ;; esac
+exit 0"
+    mock_command_script "sleep" 'exit 0'
+    # The binary as the chroot sees it: the start runs it from there.
+    mkdir -p "$HOST_MOD_CHROOT$INSTALL_DIR/bin"
+    printf '#!/bin/sh\n' > "$HOST_MOD_CHROOT$INSTALL_DIR/bin/helix-screen"
+    chmod +x "$HOST_MOD_CHROOT$INSTALL_DIR/bin/helix-screen"
+}
+
+@test "payload update: the UI it stopped starts again through the mod's chroot" {
+    _payload_update_fakes 0
+    touch "$RUNNING"
+
+    stop_service "ad5x"
+    [ ! -f "$RUNNING" ] || fail "the fake stop did not run"
+    run start_service "ad5x"
+
+    [ "$status" -eq 0 ] || fail "start_service failed: $output"
+    grep -qx "$HOST_MOD_CHROOT /etc/init.d/S80helixscreen start" "$CALLS" \
+        || fail "not started through the chroot's init script: $(cat "$CALLS")"
+    contains "HelixScreen is running" "$output"
+}
+
+@test "payload install over a UI still running restarts it through the chroot" {
+    # --local without --update stops nothing, so the old binary is still up.
+    _payload_update_fakes 0
+    touch "$RUNNING"
+
+    run start_service "ad5x"
+
+    [ "$status" -eq 0 ] || fail "start_service failed: $output"
+    grep -qx "$HOST_MOD_CHROOT /etc/init.d/S80helixscreen restart" "$CALLS" \
+        || fail "the running UI was not restarted: $(cat "$CALLS")"
+}
+
+@test "payload update run from inside the chroot starts the init script directly" {
+    _payload_update_fakes 0
+    HOST_CHROOT_STATE="inside"
+    touch "$RUNNING"
+    stop_service "ad5x"
+    printf '#!/bin/sh\necho "direct $1" >> "%s"\n[ "$1" = start ] && touch "%s"\nexit 0\n' \
+        "$CALLS" "$RUNNING" > "$INIT_SCRIPT_DEST"
+
+    run start_service "ad5x"
+
+    [ "$status" -eq 0 ] || fail "start_service failed: $output"
+    grep -qx "direct start" "$CALLS" || fail "calls: $(cat "$CALLS")"
+    ! grep -q "^$HOST_MOD_CHROOT " "$CALLS" || fail "chrooted from inside the chroot"
+}
+
+@test "fresh payload install with no UI running still waits for boot" {
+    _payload_update_fakes 0
+
+    run start_service "ad5x"
+
+    [ "$status" -eq 0 ] || fail "start_service failed: $output"
+    [ ! -s "$CALLS" ] || fail "started a UI nothing had running: $(cat "$CALLS")"
+    contains "starts from the chroot at boot" "$output"
+}
+
+@test "payload update whose chroot start fails stays non-fatal and asks for a reboot" {
+    _payload_update_fakes 1
+    touch "$RUNNING"
+    stop_service "ad5x"
+
+    start_service "ad5x" > "$BATS_TEST_TMPDIR/out" 2>&1 || fail "start failure was fatal"
+    # shellcheck disable=SC1090
+    . "$WORKTREE_ROOT/scripts/lib/installer/plan.sh"
+    run print_summary v1.2.3
+
+    contains "Reboot" "$output"
+    lacks "is running" "$output"
+}
+
+@test "payload update summary says the UI is running once it restarted" {
+    _payload_update_fakes 0
+    touch "$RUNNING"
+    stop_service "ad5x"
+    start_service "ad5x" > "$BATS_TEST_TMPDIR/out" 2>&1
+    # shellcheck disable=SC1090
+    . "$WORKTREE_ROOT/scripts/lib/installer/plan.sh"
+
+    plan_starts_ui || fail "the step is titled as if nothing starts"
+    run print_summary v1.2.3
+
+    contains "is running" "$output"
+    lacks "Reboot" "$output"
+}
+
+@test "payload update whose init start exits 0 with no UI behind it does not claim running" {
+    # The init script exits 0 for start and status alike when its DAEMON_DIR
+    # does not resolve in the chroot; only a helix-screen process proves a start.
+    _payload_update_fakes 0
+    touch "$RUNNING"
+    stop_service "ad5x"
+    mock_command_script "chroot" "echo \"\$*\" >> '$CALLS'; exit 0"
+
+    start_service "ad5x" > "$BATS_TEST_TMPDIR/out" 2>&1 || fail "start failure was fatal"
+    # shellcheck disable=SC1090
+    . "$WORKTREE_ROOT/scripts/lib/installer/plan.sh"
+    run print_summary v1.2.3
+
+    lacks "HelixScreen is running" "$(cat "$BATS_TEST_TMPDIR/out")"
+    contains "Reboot" "$output"
+    lacks "is running" "$output"
+}
+
+@test "payload update with no binary the chroot can reach waits for boot" {
+    _payload_update_fakes 0
+    touch "$RUNNING"
+    stop_service "ad5x"
+    rm -f "$HOST_MOD_CHROOT$INSTALL_DIR/bin/helix-screen"
+
+    run start_service "ad5x"
+
+    [ "$status" -eq 0 ] || fail "start_service failed: $output"
+    [ ! -s "$CALLS" ] || fail "started a script that has no binary to run: $(cat "$CALLS")"
+    # shellcheck disable=SC1090
+    . "$WORKTREE_ROOT/scripts/lib/installer/plan.sh"
+    run print_summary v1.2.3
+    contains "Reboot" "$output"
+}
+
+@test "payload update reaches the binary through the chroot's own spelling of the root" {
+    _payload_update_fakes 0
+    touch "$RUNNING"
+    stop_service "ad5x"
+    HELIX_CHROOT_DAEMON_DIR="/opt/config/mod_data/helixscreen"
+    rm -f "$HOST_MOD_CHROOT$INSTALL_DIR/bin/helix-screen"
+    mkdir -p "$HOST_MOD_CHROOT$HELIX_CHROOT_DAEMON_DIR/bin"
+    printf '#!/bin/sh\n' > "$HOST_MOD_CHROOT$HELIX_CHROOT_DAEMON_DIR/bin/helix-screen"
+    chmod +x "$HOST_MOD_CHROOT$HELIX_CHROOT_DAEMON_DIR/bin/helix-screen"
+
+    run start_service "ad5x"
+
+    grep -qx "$HOST_MOD_CHROOT /etc/init.d/S80helixscreen start" "$CALLS" \
+        || fail "not started: $(cat "$CALLS")"
+}
+
+@test "payload update of an adopted legacy root leaves its host service to the reboot" {
+    # An adopted /opt/helixscreen boots from the host's S90, which the chroot
+    # cannot reach; the chroot's script would start nothing of it.
+    _payload_update_fakes 0
+    INSTALL_DIR="$SANDBOX/opt/helixscreen"
+    HOST_LEGACY_INSTALL_ROOT="$INSTALL_DIR"
+    mkdir -p "$HOST_MOD_CHROOT$INSTALL_DIR/bin"
+    printf '#!/bin/sh\n' > "$HOST_MOD_CHROOT$INSTALL_DIR/bin/helix-screen"
+    chmod +x "$HOST_MOD_CHROOT$INSTALL_DIR/bin/helix-screen"
+    touch "$RUNNING"
+    stop_service "ad5m"
+
+    run start_service "ad5m"
+
+    [ "$status" -eq 0 ] || fail "start_service failed: $output"
+    [ ! -s "$CALLS" ] || fail "started the adopted root through the chroot: $(cat "$CALLS")"
+}
+
+@test "payload update trusts a running UI over a failing init script" {
+    # An init script that cannot write its pid file exits non-zero after its
+    # supervisor has already launched the UI.
+    _payload_update_fakes 0
+    touch "$RUNNING"
+    stop_service "ad5x"
+    mock_command_script "chroot" "echo \"\$*\" >> '$CALLS'; touch '$RUNNING'; echo 'Failed to start helixscreen'; exit 1"
+
+    start_service "ad5x" > "$BATS_TEST_TMPDIR/out" 2>&1 || fail "start failure was fatal"
+    # shellcheck disable=SC1090
+    . "$WORKTREE_ROOT/scripts/lib/installer/plan.sh"
+    run print_summary v1.2.3
+
+    contains "HelixScreen is running" "$(cat "$BATS_TEST_TMPDIR/out")"
+    contains "is running" "$output"
+    lacks "Reboot" "$output"
+}
+
+@test "the reboot note follows only a UI that did not start" {
+    _payload_update_fakes 0
+    # shellcheck disable=SC1090
+    . "$WORKTREE_ROOT/scripts/lib/installer/plan.sh"
+    touch "$RUNNING"
+    stop_service "ad5m"
+    start_service "ad5m" > "$BATS_TEST_TMPDIR/out" 2>&1
+
+    run print_reboot_note ad5m
+    lacks "reboot" "$output"
+
+    HELIX_UI_CONFIRMED=""
+    run print_reboot_note ad5m
+    contains "reboot" "$output"
+    run print_reboot_note pi
+    lacks "reboot" "$output"
+}
+
+@test "apply_install prints the reboot note through print_reboot_note" {
+    _fn_body() { awk -v f="$1" '$0 ~ "^"f"\\(\\) *\\{" {p=1} p {print} p && /^}/ {exit}' "$2"; }
+    _fn_body apply_install "$WORKTREE_ROOT/scripts/lib/installer/main.sh" | grep -q 'print_reboot_note "\$platform"' \
+        || fail "apply_install does not route the note through print_reboot_note"
+    ! grep -q 'You may need to reboot' "$WORKTREE_ROOT/scripts/lib/installer/main.sh" \
+        || fail "main.sh still prints the note unconditionally"
+}
+
+@test "payload update replaces our shipped config scripts and keeps user config" {
+    HELIX_MOD_PAYLOAD=1
+    seed_payload_root
+    printf '#!/bin/sh\n# OLD init\n' > "$INSTALL_DIR/config/helixscreen.init"
+    printf '[{"operator":1}]\n' > "$INSTALL_DIR/config/tool_spools.json"
+    mkdir -p "$INSTALL_DIR/config/themes"
+    printf 'mine\n' > "$INSTALL_DIR/config/themes/custom.json"
+    local staging="$BATS_TEST_TMPDIR/staging"
+    rm -rf "$staging"
+    mkdir -p "$staging/helixscreen/bin" "$staging/helixscreen/config/themes" \
+             "$staging/helixscreen/ui_xml" "$staging/helixscreen/assets"
+    create_fake_mips_elf "$staging/helixscreen/bin/helix-screen"
+    chmod +x "$staging/helixscreen/bin/helix-screen"
+    printf '#!/bin/sh\n# NEW init\n' > "$staging/helixscreen/config/helixscreen.init"
+    printf '[]\n' > "$staging/helixscreen/config/tool_spools.json"
+    printf '{"bundled":true}\n' > "$staging/helixscreen/config/settings.json"
+    printf 'shipped\n' > "$staging/helixscreen/config/themes/custom.json"
+    tar -czf "$TMP_DIR/helixscreen.tar.gz" -C "$staging" helixscreen
+
+    extract_release "ad5x"
+
+    grep -q 'NEW init' "$INSTALL_DIR/config/helixscreen.init" \
+        || fail "the shipped init script kept the old payload's copy"
+    grep -q '"operator":1' "$INSTALL_DIR/config/tool_spools.json" || fail "user tool_spools.json replaced"
+    grep -q '"operator":true' "$INSTALL_DIR/config/settings.json" || fail "user settings.json replaced"
+    grep -q mine "$INSTALL_DIR/config/themes/custom.json" || fail "user theme replaced"
+    cmp -s "$BATS_TEST_TMPDIR/env.operator" "$INSTALL_DIR/config/helixscreen.env" \
+        || fail "operator helixscreen.env was modified"
+}
+
+@test "payload self-update leaves the restart to the watchdog" {
+    _payload_update_fakes 0
+    touch "$RUNNING"
+    HELIX_SELF_UPDATE=1
+
+    run start_service "ad5x"
+
+    [ "$status" -eq 0 ] || fail "start_service failed: $output"
+    [ ! -s "$CALLS" ] || fail "started a second instance beside the app: $(cat "$CALLS")"
+}
+
 @test "start_service: the flag alone does not stand down on a non-mod host" {
     HOST_SERVICE_MECHANISM="systemd"
     HELIX_MOD_PAYLOAD=1
@@ -552,9 +904,7 @@ esac
     [[ "$output" == *"not executable"* ]]
 }
 
-# ============================================================================
 # Carry-item 2: a normal install on a mod host warns
-# ============================================================================
 
 @test "an INSTALL_DIR-seam install on a mod host warns the mod owns the UI service" {
     HELIX_MOD_PAYLOAD=""
@@ -569,9 +919,7 @@ esac
     [[ "$output" != *"Refusing"* ]]
 }
 
-# ============================================================================
 # Carry-item 3: the flag is the only setter of HELIX_MOD_PAYLOAD
-# ============================================================================
 
 @test "a stale HELIX_MOD_PAYLOAD in the environment never arms the destruct exemption" {
     export WORKTREE_ROOT
@@ -584,12 +932,10 @@ esac
         || fail "an environment HELIX_MOD_PAYLOAD=1 survived the source-time scrub"
 }
 
-# ============================================================================
 # Auto-detect steer (2026-08-31, Preston): a bare install on a mod host IS a
 # payload install. The flags are overrides: --standalone escapes back to a
-# self-managed install, --payload-root overrides where, --auto-update opts
-# into the Moonraker stanza. The old --mod-payload spellings stay accepted.
-# ============================================================================
+# self-managed install, --payload-root overrides where. --auto-update and the
+# old --mod-payload spellings stay accepted.
 
 @test "autodetect: a bare run on a mod host arms the payload contract" {
     HELIX_MOD_PAYLOAD=""
@@ -768,9 +1114,10 @@ esac
 }
 
 @test "parse_installer_args: the override flags and their deprecated aliases" {
-    parse_installer_args --standalone --auto-update
+    parse_installer_args --standalone --auto-update > "$BATS_TEST_TMPDIR/parse0.out" 2>&1
     [ "$STANDALONE_INSTALL" = "1" ] || fail "--standalone not captured"
-    [ "$HELIX_MOD_PAYLOAD_UPDATES" = "1" ] || fail "--auto-update not captured"
+    grep -q "no longer needed" "$BATS_TEST_TMPDIR/parse0.out" \
+        || fail "--auto-update is not reported as a no-op"
 
     parse_installer_args --payload-root /usr/data/helixscreen
     [ "$MOD_PAYLOAD_ROOT" = "/usr/data/helixscreen" ] \
@@ -786,7 +1133,6 @@ esac
     parse_installer_args --mod-payload-root /usr/data/helixscreen --mod-payload-updates \
         > "$BATS_TEST_TMPDIR/parse2.out" 2>&1
     [ "$MOD_PAYLOAD_ROOT" = "/usr/data/helixscreen" ] || fail "--mod-payload-root alias not applied"
-    [ "$HELIX_MOD_PAYLOAD_UPDATES" = "1" ] || fail "--mod-payload-updates alias not applied"
     grep -q "deprecated" "$BATS_TEST_TMPDIR/parse2.out"
 
     # The old opt-in flag is a compat no-op: accepted, never an error.
@@ -811,9 +1157,7 @@ esac
     grep -q '^HELIX_MOD_PAYLOAD=""$' "$bundle"
 }
 
-# ============================================================================
 # Carry-item 4: detect_tmp_dir never auto-stages inside the mod tree
-# ============================================================================
 
 @test "detect_tmp_dir: the install-sibling candidate never lands inside the mod tree" {
     HELIX_MOD_PAYLOAD=1
@@ -851,9 +1195,7 @@ esac
     esac
 }
 
-# ============================================================================
 # Carry-item 5: the LOG_LEVEL migration is keyed on the host capability
-# ============================================================================
 
 @test "a mod-host operator env is never LOG_LEVEL-migrated, even when the payload ships no env" {
     # The normal-path extract at an operator-chosen root on a mod host: the
@@ -874,9 +1216,7 @@ esac
         || fail "the one-time migration rewrote the operator env on a mod host"
 }
 
-# ============================================================================
 # Controls: the plain-host behavior each gate must not disturb
-# ============================================================================
 
 @test "plain host: extract_release keeps the atomic swap contract" {
     HOST_MOD_ROOT=""
@@ -911,7 +1251,7 @@ esac
         || fail "the migration no longer applies on a plain host"
 }
 
-# --- the payload root is recorded for the uninstaller ---
+# the payload root is recorded for the uninstaller
 #
 # --payload-root can land the payload outside the probed default (the
 # OTA-durable seam), so the install must leave a note of where it actually
@@ -947,7 +1287,7 @@ esac
         || fail "non-payload install wrote a payload-root record"
 }
 
-# --- R2a/R2b: every uninstall entry point resolves the payload root the same way ---
+# R2a/R2b: every uninstall entry point resolves the payload root the same way
 #
 # install.sh --uninstall auto-arms on a mod host and swept via
 # helix_install_dirs_for_run, which resolved from probe/flag only — a
@@ -1022,7 +1362,7 @@ esac
         || fail "the forgex restore is not flavor-gated"
 }
 
-# --- R3: --clean is not a terminating removal - it must not orphan the record ---
+# R3: --clean is not a terminating removal - it must not orphan the record
 #
 # install.sh --clean runs record_payload_root_if_payload FIRST (which records
 # the resolved payload root), then clean_old_installation sweeps, then CONTINUES
@@ -1095,7 +1435,7 @@ esac
         || fail "the record names $(cat "$record"), the fresh install populates $INSTALL_DIR"
 }
 
-# --- A1: the payload auto-arm is scoped to the verified host shape ---
+# A1: the payload auto-arm is scoped to the verified host shape
 #
 # Both Forge-X layouts carry the mod's Buildroot chroot beside its tree (each
 # board's own DATA_MNT: /usr/data on the AD5X, /data on the AD5M), so the arm
@@ -1130,7 +1470,7 @@ esac
 @test "a genuinely-AD5M Forge-X host auto-arms the payload contract" {
     # The AD5M block of the mod's descriptor: MOD_ROOT=/opt/config/mod,
     # chroot /data/.mod/.forge-x, armv7l. A bare install there is a payload
-    # install exactly as on the AD5X rig (Task 10): ff5m is one mod, the
+    # install exactly as on the AD5X rig: ff5m is one mod, the
     # AD5M/AD5X split was our verification boundary, not a real one.
     mkdir -p "$SANDBOX/opt/config/mod/.shell" "$SANDBOX/data/.mod/.forge-x/usr/bin"
     touch "$SANDBOX/opt/config/mod/.shell/platform.sh"
@@ -1156,7 +1496,7 @@ esac
         || fail "did not auto-arm on the AD5M Forge-X shape"
 }
 
-# --- Task 10: the legacy AD5M population gets adopt-or-warn, never silence ---
+# The legacy AD5M population gets adopt-or-warn, never silence
 #
 # Before the payload contract, our installer put ad5m+forge_x hosts at
 # /opt/helixscreen with an S90helixscreen service. A payload install that
@@ -1222,6 +1562,34 @@ seed_legacy_install() {
         || fail "the adopt does not say the service is kept"
     ! grep -q "rm $HOST_LEGACY_INIT_SCRIPT" <<< "$output" \
         || fail "the adopt still tells the operator to remove the boot path"
+}
+
+@test "legacy adopt: the stanza and the service name the adopted root, not the default's chroot spelling" {
+    # set_install_paths resolved the in-chroot spelling for the mod's default
+    # root before the adopt moved INSTALL_DIR; a prior payload install there
+    # makes that spelling resolve.
+    updatable_payload
+    moonraker_reads supported
+    MOD_PAYLOAD_ROOT=""
+    STANDALONE_INSTALL=""
+    uninstall_mode=false
+    seed_legacy_install
+    payload_legacy_prompt_adopt() { return 0; }
+
+    mod_payload_mode_block >/dev/null 2>&1
+
+    [ "$INSTALL_DIR" = "$HOST_LEGACY_INSTALL_ROOT" ] || fail "setup: the adopt did not take"
+    [ "$(update_manager_path)" = "$HOST_LEGACY_INSTALL_ROOT" ] \
+        || fail "path: would name '$(update_manager_path)'"
+    run configure_moonraker_updates "ad5m"
+    refute_grep 'update_manager helixscreen' "$HOST_MOONRAKER_USER_CONF"
+    [[ "$output" == *"cannot reach"* ]] || fail "the adopted root was not refused: $output"
+
+    INIT_SCRIPT_DEST="$BATS_TEST_TMPDIR/S90helixscreen"
+    printf 'DAEMON_DIR="/opt/helixscreen"\nHELIX_PD_HELIX=""\n' > "$INIT_SCRIPT_DEST"
+    _set_init_script_daemon_dir
+    grep -qx "DAEMON_DIR=\"$HOST_LEGACY_INSTALL_ROOT\"" "$INIT_SCRIPT_DEST" \
+        || fail "the S90 boots $(grep '^DAEMON_DIR=' "$INIT_SCRIPT_DEST")"
 }
 
 @test "legacy decline: the payload stays at the mod default and the warning names both roots" {
@@ -1354,11 +1722,11 @@ seed_legacy_install() {
         || fail "did not auto-arm on the verified host shape"
 }
 
-# --- A3: --clean must sweep the RECORDED root, not just this run's ---
+# A3: --clean must sweep the RECORDED root, not just this run's
 #
 # The mode block re-records THIS run's root before the clean sweep resolves,
 # so a custom root recorded by the previous install was never swept - the
-# full payload (and its --auto-update stanza) survived a mode whose contract
+# full payload (and its update_manager stanza) survived a mode whose contract
 # is "remove old installation completely".
 
 @test "--clean sweeps the previously recorded custom root, not just the re-recorded default" {
@@ -1387,47 +1755,33 @@ seed_legacy_install() {
     [ ! -d "$custom-repo" ] \
         || fail "the previously recorded root's updater clone survived --clean"
     ! grep -q 'update_manager helixscreen' "$HOST_MOONRAKER_USER_CONF" \
-        || fail "the custom root's --auto-update stanza survived --clean"
+        || fail "the custom root's update_manager stanza survived --clean"
 }
 
-# --- A4 ruling: --auto-update never arms at a mod-owned payload root ---
+# A payload root inside the mod's tree is never armed
 #
-# Moonraker's type:web updater REPLACES the whole root on update, which would
-# destroy the config//platform preservation the payload contract exists to
-# provide. Refused loudly with the root named and the durable-root escape
-# pointed at; a payload root OUTSIDE the mod tree (OD1's durable shape) still
-# gets the stanza (the positive control is the reworked test above).
+# A Moonraker update replaces the whole root, and inside the mod's tree only
+# the mod's OTA may do that. host_refuse_mod_owned exempts the payload, so the
+# refusal is payload_updater_blocker's.
 
-@test "--auto-update is refused at an in-tree payload root too" {
-    # The companion to the outside-the-tree case above: the refusal is keyed on
-    # the install being a payload, so an operator-chosen in-tree root is refused
-    # for the same reason and not a location-specific one.
+@test "a payload root inside the mod's tree never gets the stanza" {
+    updatable_payload
+    moonraker_reads supported
     INSTALL_DIR="$MOD_ROOT/.bin/helixscreen"
-    mkdir -p "$INSTALL_DIR/bin" "$SANDBOX/usr/data/config/mod_data"
-    printf '[authorization]\n' > "$HOST_MOONRAKER_USER_CONF"
-    HELIX_MOD_PAYLOAD=1
-    HELIX_MOD_PAYLOAD_UPDATES=1
+    HELIX_CHROOT_DAEMON_DIR=""
+    mkdir -p "$INSTALL_DIR/config" "${HOST_MOD_CHROOT}${INSTALL_DIR}"
 
-    run configure_moonraker_updates "ad5x"
+    run configure_moonraker_updates "ad5m"
     [ "$status" -eq 0 ] || fail "the refusal aborted the install: $output"
 
-    ! grep -q 'update_manager helixscreen' "$HOST_MOONRAKER_USER_CONF" \
-        || fail "the stanza was armed at a mod-owned root"
-    case "$output" in
-        *"$INSTALL_DIR"*) ;;
-        *) fail "the refusal does not name the payload root";;
-    esac
-    case "$output" in
-        *"payload install"*) ;;
-        *) fail "the refusal does not state that a payload install is the reason";;
-    esac
+    refute_grep 'update_manager helixscreen' "$HOST_MOONRAKER_USER_CONF"
+    [[ "$output" == *"$INSTALL_DIR"* ]] || fail "the refusal does not name the payload root: $output"
 }
 
-# --- The --help copy states the AD5M truth ---
+# The --help copy states the AD5M truth
 #
-# Task 10 arms the AD5M Forge-X shape, so the line that told operators "On an
-# AD5M Forge-X host the payload contract is not auto-detected" becomes a lie
-# the moment it lands. The copy must say both rigs auto-detect and that a
+# The AD5M Forge-X shape is auto-detected, so --help must not say "On an
+# AD5M Forge-X host the payload contract is not auto-detected". The copy must say both rigs auto-detect and that a
 # legacy standalone install is offered adoption, not silent relocation.
 
 @test "--help: the payload root copy covers both rigs and the adopt offer" {
@@ -1457,7 +1811,9 @@ seed_legacy_install() {
     contains "Reboot" "$output"
     lacks "is running" "$output"
     contains "$INIT_SCRIPT_DEST" "$output"
-    contains "${INSTALL_DIR}/logs/launcher.log" "$output"
+    # An update replaces the install tree, so the summary never sends anyone there for the log.
+    contains "launcher.log" "$output"
+    lacks "${INSTALL_DIR}/logs/launcher.log" "$output"
 }
 
 @test "payload-mode summary coaches no host service manager" {

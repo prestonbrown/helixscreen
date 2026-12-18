@@ -90,9 +90,7 @@ TEST_CASE("generate_relative_move_gcode: compact formatting for ordinary values"
           "G91\nG0 Z0.05 F600\nG90");
 }
 
-// ============================================================================
 // Absolute multi-axis moves (generate_absolute_move_gcode / move_to)
-// ============================================================================
 
 using helix::AxisTarget;
 

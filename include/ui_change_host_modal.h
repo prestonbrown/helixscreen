@@ -9,6 +9,8 @@
 #include "core/subject.h"
 #include "lan_sweep.h"
 #include "mdns_discovery.h"
+#include "moonraker_liveness.h"
+#include "printer_discovery_list.h"
 #include "utils/network_validation.h"
 
 #include <cstdint>
@@ -80,6 +82,37 @@ void drop_held_connection_failed();
  */
 void show_connection_failed_modal(const std::string& title, const std::string& message);
 
+/// Which connection-failed prompt an outage gets.
+enum class ConnectionFailedPrompt {
+    Unreachable,            ///< The reported message: Reconnect, and Change Address when remote
+    MoonrakerDownRestart,   ///< Moonraker on this printer is not running: Restart Moonraker
+    MoonrakerDownNoRestart, ///< Same, on a printer with no known way to restart it: Reconnect
+    MoonrakerDownRemote,    ///< The remote host refused Moonraker's port: no restart offered
+};
+
+/**
+ * @brief The prompt for an outage
+ *
+ * @param same_host         The configured Moonraker is this host
+ * @param verdict           The outage monitor's verdict (moonraker_liveness::current_verdict())
+ * @param restart_supported This host has a known way to restart Moonraker
+ */
+ConnectionFailedPrompt connection_failed_prompt(bool same_host,
+                                                helix::moonraker_liveness::Verdict verdict,
+                                                bool restart_supported);
+
+/**
+ * @brief Show, or replace, the connection-failed prompt for the current verdict
+ *
+ * The outage monitor calls this when Moonraker turns out to be down after the client
+ * already reported the outage. Main thread only. A prompt of the same kind already
+ * open is left as it is.
+ */
+void present_moonraker_down_prompt();
+
+/// Close the connection-failed prompt, if one is open. Main thread only.
+void close_connection_failed_prompt();
+
 /// How long the connection-failed prompt browses mDNS before it shows.
 /// Under MdnsDiscovery's 3.5s query cycle, so the stop lands in its idle wait rather than
 /// a socket read, and the first query's answers are all in.
@@ -145,7 +178,7 @@ class ChangeHostModal : public Modal {
     void on_hide() override;
 
   private:
-    // === Subjects for XML binding ===
+    // Subjects for XML binding
     SubjectManager subjects_;
     helix::Subject host_ip_subject_{};
     helix::Subject host_port_subject_{};
@@ -175,22 +208,22 @@ class ChangeHostModal : public Modal {
     /// Test Connection; never touches the live client.
     helix::MoonrakerConnectionTest connection_test_;
 
-    // === Printer discovery (mDNS + LAN sweep) while the modal is open ===
+    // Printer discovery (mDNS + LAN sweep) while the modal is open
     std::unique_ptr<helix::IMdnsDiscovery> discovery_;
-    std::vector<helix::DiscoveredPrinter> discovered_;
+    helix::DiscoveredPrinterDropdown discovered_;
     /// Separate from lifetime_, which every Test Connection invalidates.
     helix::AsyncLifetimeGuard discovery_lifetime_;
 
-    // === Completion callback ===
+    // Completion callback
     CompletionCallback completion_callback_;
     AddCallback add_callback_;
 
-    // === Input change observers (reset validation on edit) ===
+    // Input change observers (reset validation on edit)
     ObserverGuard host_ip_observer_;
     ObserverGuard host_port_observer_;
     ObserverGuard api_key_observer_;
 
-    // === Internal methods ===
+    // Internal methods
     void init_subjects();
     void deinit_subjects();
     void handle_test_connection();
@@ -211,16 +244,19 @@ class ChangeHostModal : public Modal {
     void start_discovery();
     void stop_discovery();
     void show_discovered(const std::vector<helix::DiscoveredPrinter>& printers);
-    void handle_printer_picked(uint32_t selected);
+    void handle_printer_picked(lv_obj_t* dropdown);
+    /// The discovered-printers dropdown, or nullptr when the dialog is not up.
+    lv_obj_t* printer_dropdown();
     static void on_input_changed_cb(lv_observer_t* observer, lv_subject_t* subject);
 
-    // === Static callback registration ===
+    // Static callback registration
     static void register_callbacks();
     static bool callbacks_registered_;
 
-    // === Static callbacks ===
+    // Static callbacks
     static void on_test_connection_cb(lv_event_t* e);
     static void on_save_cb(lv_event_t* e);
     static void on_cancel_cb(lv_event_t* e);
     static void on_printer_picked_cb(lv_event_t* e);
+    static void on_dropdown_closed_cb(lv_event_t* e);
 };

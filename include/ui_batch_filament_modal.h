@@ -46,8 +46,12 @@ class BatchFilamentModal : public Modal {
     /// rows, and the backend's per-run cap (0 = none) takes all of them.
     static bool show_select_all(size_t enabled_rows, size_t cap, bool single_select);
 
-    // Pure: multiselect keys are head indices as decimal strings.
+    // Pure: multiselect keys are row indices as decimal strings.
     static std::vector<int> selected_slots(const std::vector<std::string>& keys);
+
+    /// Pure: the enabled rows the picker's selected @p keys stand for.
+    static std::vector<HeadPickRow> chosen_rows(const std::vector<HeadPickRow>& rows,
+                                                const std::vector<std::string>& keys);
 
     // Pure: row text. The lane name, plus what is in the lane and where it
     // stands: a lane carrying material says loaded (at the toolhead), ready to
@@ -63,7 +67,6 @@ class BatchFilamentModal : public Modal {
     /// the head's own, then either why the row is disabled or the slot's
     /// contents (row_label()'s suffix).
     struct HeadRowText {
-        LaneNoun head_noun = LaneNoun::Tool;
         LaneNoun slot_noun = LaneNoun::Slot;
         int head = -1;
         int slot = -1;
@@ -73,7 +76,8 @@ class BatchFilamentModal : public Modal {
         bool at_toolhead = false;
         std::string reason;
     };
-    static std::string head_row_label(const HeadRowText& text);
+    /// @p text's row, its head named as @p backend numbers it (active_backend_head_name_label()).
+    static std::string head_row_label(const AmsBackend& backend, const HeadRowText& text);
 
     /// Whether @p head's row reads its @p slot as loaded rather than ready to
     /// load: the slot is at the toolhead, or, where each head has one slot, the

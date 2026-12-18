@@ -3,6 +3,8 @@
 
 #include "core/log_redact.h"
 
+#include "fnv1a.h"
+
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
@@ -59,12 +61,7 @@ uint64_t boot_salt() {
 // truncated digest we emit is not invertible; with it, the only thing
 // recoverable is which lines refer to the same network, which is the point.
 uint64_t hash_with(std::string_view data, uint64_t domain, uint64_t salt) {
-    uint64_t h = (salt ^ domain) ^ 0xcbf2'9ce4'8422'2325ULL;
-    for (unsigned char c : data) {
-        h ^= static_cast<uint64_t>(c);
-        h *= 0x0000'0100'0000'01b3ULL;
-    }
-    return h;
+    return helix::fnv1a64(data.data(), data.size(), (salt ^ domain) ^ helix::kFnv1aOffsetBasis);
 }
 
 std::string token(std::string_view value, const char* prefix, uint64_t domain, uint64_t salt) {
@@ -73,22 +70,20 @@ std::string token(std::string_view value, const char* prefix, uint64_t domain, u
     }
     // 24 bits distinguishes the handful of APs in one scan with a collision
     // chance around 1 in 400,000, while keeping the ring compact on a 473MB
-    // device. 16 bits was small enough that a token could incidentally contain
-    // a two-hex-digit fragment of its own input.
+    // device. 16 bits would be short enough that a token could incidentally
+    // contain a two-hex-digit fragment of its own input.
     const auto digest = static_cast<unsigned>(hash_with(value, domain, salt) & 0xFF'FFFFULL);
     char buf[16];
     std::snprintf(buf, sizeof(buf), "%06x", digest);
     return std::string(prefix) + buf;
 }
 
-// =============================================================================
 // IP address classification
 //
 // Hand-rolled rather than inet_pton() so the same translation unit still builds
 // for the splash and watchdog binaries without dragging in a socket header, and
 // hand-rolled rather than std::regex because the debug bundle runs this over
 // every line of a multi-megabyte log tail.
-// =============================================================================
 
 int hex_value(char c) {
     if (c >= '0' && c <= '9')
@@ -649,14 +644,6 @@ std::string mac(std::string_view mac) {
     return token(mac, "mac#", kMacDomain, boot_salt());
 }
 
-std::string ssid_with_salt(std::string_view ssid, uint64_t salt) {
-    return token(ssid, "net#", kSsidDomain, salt);
-}
-
-std::string mac_with_salt(std::string_view mac, uint64_t salt) {
-    return token(mac, "mac#", kMacDomain, salt);
-}
-
 IpClass ip_class(std::string_view addr) {
     if (addr.empty())
         return IpClass::NotAnIp;
@@ -698,6 +685,125 @@ std::string ips_in_text(std::string_view text) {
         return {};
     const uint64_t salt = boot_salt();
     return redact_v4(redact_v6(text, salt), salt);
+}
+
+namespace {
+
+// nmcli names a network as `SSID 'name'` ("No network with SSID 'x' found").
+/// Apply ssid() to the text between each @p key, which ends in its opening
+/// quote, and the matching @p quote. A quote preceded by a backslash is part
+/// of the name when @p escaped (wpa_supplicant writes \" inside one).
+std::string quoted_after(std::string_view text, std::string_view key, char quote, bool escaped) {
+    std::string out;
+    out.reserve(text.size());
+    size_t i = 0;
+    while (i < text.size()) {
+        const size_t hit = text.find(key, i);
+        if (hit == std::string_view::npos) {
+            out.append(text.substr(i));
+            break;
+        }
+        const size_t begin = hit + key.size();
+        size_t close = text.find(quote, begin);
+        while (escaped && close != std::string_view::npos && close > begin &&
+               text[close - 1] == '\\') {
+            close = text.find(quote, close + 1);
+        }
+        const size_t end = close == std::string_view::npos ? text.size() : close;
+        out.append(text.substr(i, begin - i));
+        if (end > begin) {
+            out.append(ssid(text.substr(begin, end - begin)));
+        }
+        i = end;
+    }
+    return out;
+}
+
+} // namespace
+
+std::string names_in_text(std::string_view text) {
+    constexpr std::string_view kKey = "ssid=";
+    std::string out;
+    out.reserve(text.size());
+    size_t i = 0;
+    while (i < text.size()) {
+        const size_t hit = text.find(kKey, i);
+        if (hit == std::string_view::npos) {
+            out.append(text.substr(i));
+            break;
+        }
+        // `bssid=` and `scan_ssid=` end in the same characters.
+        const size_t value_at = hit + kKey.size();
+        if (hit > 0 && is_word_char(text[hit - 1])) {
+            out.append(text.substr(i, value_at - i));
+            i = value_at;
+            continue;
+        }
+        out.append(text.substr(i, value_at - i));
+        const bool quoted = value_at < text.size() && text[value_at] == '"';
+        const size_t begin = quoted ? value_at + 1 : value_at;
+        size_t end = begin;
+        if (quoted) {
+            // wpa_supplicant escapes a quote inside the name as \".
+            size_t close = text.find('"', begin);
+            while (close != std::string_view::npos && text[close - 1] == '\\') {
+                close = text.find('"', close + 1);
+            }
+            end = close == std::string_view::npos ? text.size() : close;
+        } else {
+            while (end < text.size() && text[end] != ' ' && text[end] != '\t' && text[end] != ',' &&
+                   text[end] != ')' && text[end] != ']' && text[end] != '\n' && text[end] != '\r')
+                ++end;
+        }
+        if (end == begin) {
+            i = begin;
+            continue;
+        }
+        if (quoted)
+            out.push_back('"');
+        out.append(ssid(text.substr(begin, end - begin)));
+        if (quoted && end < text.size())
+            out.push_back('"');
+        i = quoted && end < text.size() ? end + 1 : end;
+    }
+    // " ssid \"" with its leading space leaves `bssid "` and `scan_ssid "` alone.
+    return quoted_after(quoted_after(out, "SSID '", '\'', false), " ssid \"", '"', true);
+}
+
+std::string names_in_text(std::string_view text, std::string_view known_name) {
+    // The shapes first, so a name they hold is tokenized once, the same way.
+    const std::string shaped = names_in_text(text);
+    if (known_name.empty()) {
+        return shaped;
+    }
+    // The name counts only where it stands alone: inside a longer word ("a" in
+    // "password") it is that word's text, and next to a '#' it is part of a
+    // net# token the shape pass wrote.
+    const auto separates = [](char c) { return !is_word_char(c) && c != '#'; };
+    const std::string token = ssid(known_name);
+    std::string out;
+    out.reserve(shaped.size());
+    size_t i = 0;
+    size_t from = 0;
+    while (true) {
+        const size_t hit = shaped.find(known_name, from);
+        if (hit == std::string::npos) {
+            break;
+        }
+        const size_t end = hit + known_name.size();
+        const bool alone = (hit == 0 || separates(shaped[hit - 1])) &&
+                           (end == shaped.size() || separates(shaped[end]));
+        if (!alone) {
+            from = hit + 1;
+            continue;
+        }
+        out.append(shaped, i, hit - i);
+        out.append(token);
+        i = end;
+        from = end;
+    }
+    out.append(shaped, i, std::string::npos);
+    return out;
 }
 
 } // namespace helix::redact

@@ -1,5 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Voron Stealthburner: a faceted red shell with two fans, over a deep black rear cowl."""
+"""Voron Stealthburner: a faceted red shell with two fans, over a deep black rear cowl.
+
+Its printed parts take the owner's colors (Scene.painted), split as Voron's own scheme splits
+them: main is the primary color, the rear cowl and the extruder's lever; accent is the [a]
+front shell and its fan well. It has no panels."""
 from ..head import Drawing, HeadDef
 
 BODY, REAR, SEAM, HOLE = "#c92a2a", "#303134", "#b9babd", "#141517"
@@ -44,8 +48,9 @@ def _shell_front(d):
 def _hex_well(d):
     """The upper fan sits at the bottom of a tapered hexagonal well."""
     floor = [(x * HEX_FLOOR_SCALE, HEX_Z + (z - HEX_Z) * HEX_FLOOR_SCALE) for x, z in HEX]
-    for (a, b), (fa, fb) in zip(zip(HEX, HEX[1:] + HEX[:1]), zip(floor, floor[1:] + floor[:1])):
-        d.facet([(a[0], 0.0, a[1]), (b[0], 0.0, b[1]), (fb[0], HEX_DEPTH, fb[1]), (fa[0], HEX_DEPTH, fa[1])], BODY)
+    with d.scene.painted("accent"):
+        for (a, b), (fa, fb) in zip(zip(HEX, HEX[1:] + HEX[:1]), zip(floor, floor[1:] + floor[:1])):
+            d.facet([(a[0], 0.0, a[1]), (b[0], 0.0, b[1]), (fb[0], HEX_DEPTH, fb[1]), (fa[0], HEX_DEPTH, fa[1])], BODY)
     d.face(floor, HEX_DEPTH, FLOOR, amb=0.9, dif=0.2, spec=0.0)
     d.disc(0.0, HEX_Z, 0.098, HEX_DEPTH - 0.002, "#232427", amb=0.9, dif=0.35, spec=0.05)
 
@@ -63,17 +68,20 @@ def _rear(d):
 
 def draw_art(scene, tier):
     d = Drawing(scene, tier)
-    _rear(d)
-    # The tensioner lever behind the shell's top left.
-    d.solid([(-0.2, 0.9), (-0.27, 0.965), (-0.15, 0.96)], 0.12, 0.2, REAR)
+    with scene.painted("main"):
+        _rear(d)
+        # The tensioner lever behind the shell's top left.
+        d.solid([(-0.2, 0.9), (-0.27, 0.965), (-0.15, 0.96)], 0.12, 0.2, REAR)
     outline = [e for _, e in _mirrored(PLATE_TO_EDGE)]
     # The pale seam between the red shell and the black cowl.
     d.solid(outline, BACK_OF_SHELL - 0.004, BACK_OF_SHELL, SEAM)
-    d.solid(outline, EDGE_DEPTH, BACK_OF_SHELL, BODY)
+    with scene.painted("accent"):
+        d.solid(outline, EDGE_DEPTH, BACK_OF_SHELL, BODY)
     # The black silicone sock, with only the very tip below it, level with the feet.
     d.tube(TIP[0], TIP[1], 0.06, 0.14, 0.052, "#17181a")
     d.nozzle(TIP[0], TIP[1], 0.06, r_top=0.022, r_tip=0.008, z_tip=TIP[2])
-    _shell_front(d)
+    with scene.painted("accent"):
+        _shell_front(d)
     _hex_well(d)
     d.fan(0.0, 0.3, 0.148, -0.002, blade="#232427")
     d.collet(0.0, BACK_OF_SHELL + 0.07, 0.99)

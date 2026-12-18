@@ -7,13 +7,17 @@
 #include "ui_event_safety.h"
 #include "ui_toast_manager.h"
 
+#include "core/http_executor.h"
 #include "core/static_subject_registry.h"
 #include "core/subject.h"
 #include "core/update_queue.h"
 #include "i_moonraker_api.h"
 #include "print_lifecycle_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "subject_managed_panel.h"
+#include "system/usage_actions.h"
+#include "text_clipboard.h"
 #include "theme_manager.h"
 
 #include <spdlog/spdlog.h>
@@ -21,11 +25,8 @@
 #ifdef HELIX_DISPLAY_SDL
 #include <SDL.h>
 #endif
-#include <thread>
 
-// ============================================================================
 // Configuration
-// ============================================================================
 
 void PluginInstallModal::set_installer(helix::HelixPluginInstaller* installer) {
     installer_ = installer;
@@ -39,8 +40,20 @@ void PluginInstallModal::set_job_gate(JobGate gate) {
     job_gate_ = std::move(gate);
 }
 
+void PluginInstallModal::set_job_check(JobCheck check) {
+    job_check_ = std::move(check);
+}
+
+void PluginInstallModal::set_install_submitter(InstallSubmitter submitter) {
+    install_submitter_ = std::move(submitter);
+}
+
+bool helix::ui::job_blocks_plugin_change(helix::PrinterState& printer_state) {
+    return job_holds_machine(printer_state.print_state().get_print_lifecycle());
+}
+
 bool helix::ui::refuse_plugin_change_during_job(helix::PrinterState& printer_state) {
-    if (!job_holds_machine(printer_state.print_state().get_print_lifecycle())) {
+    if (!job_blocks_plugin_change(printer_state)) {
         return false;
     }
     NOTIFY_WARNING(lv_tr("Cannot change the HelixPrint plugin while printing"));
@@ -77,19 +90,25 @@ enum class Phase : int {
     RemotePrompt = 1,
     Installing = 2,
     Succeeded = 3,
-    Failed = 4
+    Failed = 4,
+    FirmwareManaged = 5
 };
 
 /// plugin_install_copy_result: which Copy Command outcome is shown, if any.
-enum class CopyResult : int { Hidden = 0, Copied = 1, Failed = 2, NoClipboard = 3 };
+enum class CopyResult : int { Hidden = 0, Copied = 1, Failed = 2 };
 
 // One set for the class: a single plugin dialog is on screen at a time, and
 // each show() sets them afresh.
 struct InstallSubjects {
     helix::Subject phase{};
     helix::Subject copy_result{};
+    /// 1 where no system clipboard exists, so Copy Command is not offered.
+    helix::Subject copy_hidden{};
     helix::Subject result_message{};
     char result_message_buf[256] = {};
+    /// The remote install command the dialog shows.
+    helix::Subject command{};
+    char command_buf[256] = {};
     SubjectManager manager;
     bool initialized = false;
 };
@@ -108,8 +127,10 @@ void init_install_subjects() {
                            s.manager);
     UI_MANAGED_SUBJECT_INT(s.copy_result, static_cast<int>(CopyResult::Hidden),
                            "plugin_install_copy_result", s.manager);
+    UI_MANAGED_SUBJECT_INT(s.copy_hidden, 0, "plugin_install_copy_hidden", s.manager);
     UI_MANAGED_SUBJECT_STRING(s.result_message, s.result_message_buf, "",
                               "plugin_install_result_message", s.manager);
+    UI_MANAGED_SUBJECT_STRING(s.command, s.command_buf, "", "plugin_install_command", s.manager);
     s.initialized = true;
     StaticSubjectRegistry::instance().register_deinit("PluginInstallModal", []() {
         auto& subjects = install_subjects();
@@ -128,9 +149,7 @@ void set_copy_result(CopyResult result) {
 
 } // namespace
 
-// ============================================================================
 // Constructor
-// ============================================================================
 
 PluginInstallModal::PluginInstallModal() {
     // Register callbacks and the dialog's subjects once before any modal is shown
@@ -138,9 +157,7 @@ PluginInstallModal::PluginInstallModal() {
     init_install_subjects();
 }
 
-// ============================================================================
 // Static Callback Registration
-// ============================================================================
 
 void PluginInstallModal::register_callbacks() {
     if (callbacks_registered_) {
@@ -154,26 +171,38 @@ void PluginInstallModal::register_callbacks() {
     spdlog::trace("[PluginInstallModal] Event callbacks registered");
 }
 
-// ============================================================================
 // Lifecycle Hooks
-// ============================================================================
 
 void PluginInstallModal::on_show() {
-    command_textarea_ = find_widget("command_textarea");
     dont_ask_checkbox_ = find_widget("dont_ask_checkbox");
 
     // Determine mode based on installer
     is_local_mode_ = installer_ && installer_->is_local_moonraker();
+    const bool firmware_owned = installer_ && installer_->firmware_owns_plugin();
 
-    spdlog::info("[Plugin Install] Showing in {} mode", is_local_mode_ ? "LOCAL" : "REMOTE");
+    spdlog::info("[Plugin Install] Showing in {} mode",
+                 firmware_owned ? "FIRMWARE" : (is_local_mode_ ? "LOCAL" : "REMOTE"));
 
-    set_phase(is_local_mode_ ? Phase::LocalPrompt : Phase::RemotePrompt);
+    if (firmware_owned) {
+        // The result message belongs to an earlier install attempt.
+        lv_subject_set_string(&install_subjects().result_message, "");
+    }
+    set_phase(firmware_owned ? Phase::FirmwareManaged
+                             : (is_local_mode_ ? Phase::LocalPrompt : Phase::RemotePrompt));
     set_copy_result(CopyResult::Hidden);
+    lv_subject_set_int(&install_subjects().copy_hidden,
+                       helix::clipboard::os_clipboard_available() ? 0 : 1);
 
     // REMOTE mode shows the curl command to run over SSH
-    if (!is_local_mode_ && command_textarea_ && installer_) {
-        std::string cmd = installer_->get_remote_install_command();
-        lv_textarea_set_text(command_textarea_, cmd.c_str());
+    command_.clear();
+    if (!is_local_mode_ && installer_) {
+        command_ = installer_->get_remote_install_command();
+    }
+    lv_subject_set_string(&install_subjects().command, command_.c_str());
+
+    // Reopened while install.sh still runs: the result arrives here when it ends.
+    if (install_running_) {
+        show_installing_state();
     }
 
     // Wire cancel button and set user_data for all buttons
@@ -191,7 +220,6 @@ void PluginInstallModal::on_hide() {
     }
 
     // Clear widget references
-    command_textarea_ = nullptr;
     dont_ask_checkbox_ = nullptr;
 }
 
@@ -210,9 +238,7 @@ void PluginInstallModal::on_dismissed() {
     }
 }
 
-// ============================================================================
 // UI State Management
-// ============================================================================
 
 void PluginInstallModal::show_installing_state() {
     set_phase(Phase::Installing);
@@ -223,11 +249,13 @@ void PluginInstallModal::show_result_state(bool success, const std::string& mess
     set_phase(success ? Phase::Succeeded : Phase::Failed);
 }
 
-// ============================================================================
 // Button Handlers
-// ============================================================================
 
 void PluginInstallModal::on_install_clicked() {
+    if (install_running_) {
+        spdlog::debug("[Plugin Install] Install already running");
+        return;
+    }
     if (!installer_) {
         spdlog::error("[Plugin Install] No installer set");
         return;
@@ -241,64 +269,103 @@ void PluginInstallModal::on_install_clicked() {
     spdlog::info("[Plugin Install] Starting local installation");
     show_installing_state();
 
-    // Run installation synchronously. This blocks the UI but is necessary because
-    // std::thread causes SIGABRT on ARM Linux with static glibc linking when the
-    // thread exits. The install script typically runs in <30 seconds, and this is
-    // a one-time operation, so blocking is acceptable.
-    //
-    // Technical background: On ARM Linux with musl or static glibc, thread-local
-    // storage (TLS) cleanup during std::thread exit can trigger SIGABRT. This
-    // affects any code that uses TLS (spdlog, std::function, etc.) on a detached
-    // thread. The only reliable workaround is to avoid detached threads entirely.
-    auto install_result = installer_->install_local_sync();
+    using Installer = helix::HelixPluginInstaller;
+    const Installer::LocalInstallJob job = installer_->begin_local_install();
+    if (job.script_path.empty()) {
+        on_install_finished(job, {});
+        return;
+    }
+
+    // install.sh blocks for up to its timeout, so it runs on a worker and the
+    // outcome comes back to this thread.
+    install_running_ = true;
+    auto tok = install_lifetime_.token();
+    auto work = [this, tok, job]() {
+        const Installer::LocalInstallRun run = Installer::run_local_install(job);
+        tok.defer("PluginInstall::finished", [this, job, run]() { on_install_finished(job, run); });
+    };
+    if (install_submitter_) {
+        install_submitter_(std::move(work));
+        return;
+    }
+    auto& executor = helix::http::HttpExecutor::slow();
+    if (!executor.running()) {
+        // A stopped pool drops the work, which would leave the dialog installing.
+        Installer::LocalInstallRun not_started;
+        not_started.failure.error = "no worker thread";
+        on_install_finished(job, not_started);
+        return;
+    }
+    executor.submit(std::move(work));
+}
+
+void PluginInstallModal::on_install_finished(
+    const helix::HelixPluginInstaller::LocalInstallJob& job,
+    const helix::HelixPluginInstaller::LocalInstallRun& run) {
+    install_running_ = false;
+    if (!installer_) {
+        return;
+    }
+    const auto install_result = installer_->finish_local_install(job, run);
 
     spdlog::info("[Plugin Install] Installation {}: {}",
                  install_result.success ? "succeeded" : "failed", install_result.message);
 
     std::string message = install_result.message;
+    ToastSeverity severity = install_result.success ? ToastSeverity::SUCCESS : ToastSeverity::ERROR;
     if (install_result.success) {
-        const bool restarting = moonraker_restarter_ && moonraker_restarter_();
+        helix::usage::count(helix::usage::Action::HelixPluginInstalled);
+        // The dialog may have closed and a print started while install.sh ran.
+        const bool job_holds = job_check_ && job_check_();
+        if (job_holds) {
+            spdlog::info("[Plugin Install] A job holds the machine; Moonraker is not restarted");
+        }
+        const bool restarting = !job_holds && moonraker_restarter_ && moonraker_restarter_();
         message = restarting ? lv_tr("Plugin installed successfully. Moonraker is restarting...")
                              : lv_tr("Restart Moonraker to finish the plugin change");
+        if (!restarting) {
+            severity = ToastSeverity::WARNING;
+        }
     }
 
-    show_result_state(install_result.success, message);
+    if (is_visible()) {
+        // The dialog's subjects are gone once the registry deinitializes them at shutdown.
+        if (install_subjects().initialized) {
+            show_result_state(install_result.success, message);
+        }
+    } else {
+        // Closed while install.sh ran: the dialog is gone, so the result is a toast.
+        ToastManager::instance().show(severity, message.c_str(), 5000);
+    }
     installer_->snooze_install_prompt();
 }
 
 void PluginInstallModal::on_copy_clicked() {
-    if (!command_textarea_) {
+    if (command_.empty()) {
         return;
     }
-
-    const char* cmd = lv_textarea_get_text(command_textarea_);
-    if (!cmd || strlen(cmd) == 0) {
-        return;
-    }
+    const char* cmd = command_.c_str();
 
     spdlog::info("[Plugin Install] Copying command to clipboard");
 
 #ifdef HELIX_DISPLAY_SDL
-    // Use SDL's cross-platform clipboard API (safe, no shell injection)
-    int result = SDL_SetClipboardText(cmd);
-
-    if (result == 0) {
-        set_copy_result(CopyResult::Copied);
-        spdlog::debug("[Plugin Install] Command copied successfully");
-    } else {
-        set_copy_result(CopyResult::Failed);
-        spdlog::warn("[Plugin Install] SDL clipboard failed: {}", SDL_GetError());
+    if (helix::clipboard::os_clipboard_available()) {
+        // SDL's cross-platform clipboard API: safe, no shell injection.
+        if (SDL_SetClipboardText(cmd) == 0) {
+            set_copy_result(CopyResult::Copied);
+            spdlog::debug("[Plugin Install] Command copied successfully");
+        } else {
+            set_copy_result(CopyResult::Failed);
+            spdlog::warn("[Plugin Install] SDL clipboard failed: {}", SDL_GetError());
+        }
+        return;
     }
-#else
-    // No clipboard support on framebuffer displays
-    set_copy_result(CopyResult::NoClipboard);
-    spdlog::info("[Plugin Install] Clipboard not available on this platform");
 #endif
+    // No system clipboard: the button is hidden, and the command text is the answer.
+    set_copy_result(CopyResult::Hidden);
 }
 
-// ============================================================================
 // Static Event Handlers
-// ============================================================================
 
 void PluginInstallModal::install_clicked_cb(lv_event_t* e) {
     LVGL_SAFE_EVENT_CB_BEGIN("[PluginInstallModal] install_clicked_cb");

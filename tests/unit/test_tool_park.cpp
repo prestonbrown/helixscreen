@@ -12,9 +12,9 @@
 
 #include "../helix_test_fixture.h"
 #include "ams_backend_happy_hare.h"
-#include "ams_backend_mock.h"
 #include "ams_backend_snapmaker.h"
 #include "ams_backend_toolchanger.h"
+#include "ams_tool_park.h"
 #include "core/update_queue.h"
 #include "toolchanger_addon.h"
 
@@ -175,35 +175,6 @@ TEST_CASE("a changer's own unmount command parks; without one, nothing can",
 TEST_CASE("an AMS with one shared toolhead has no tool to park", "[ams][happy_hare][1784]") {
     HelixTestFixture fixture;
     AmsBackendHappyHare backend(nullptr, nullptr);
-    CHECK_FALSE(backend.supports_tool_park());
-    CHECK(backend.park_active_tool().result == AmsResult::NOT_SUPPORTED);
-}
-
-TEST_CASE("the mock parks only for the personas whose hardware can", "[ams][mock][1784]") {
-    HelixTestFixture fixture;
-
-    SECTION("tool changer: the park ends with the carriage empty") {
-        AmsBackendMock backend(4);
-        backend.set_tool_changer_mode(true);
-        backend.set_operation_delay(0);
-        REQUIRE(backend.start());
-        REQUIRE(backend.get_current_tool() >= 0);
-        CHECK(backend.supports_tool_park());
-
-        CHECK(backend.park_active_tool().success());
-        backend.wait_for_operation_thread();
-        CHECK(backend.get_current_tool() == -1);
-        // Nothing left to park.
-        CHECK(backend.park_active_tool().result == AmsResult::WRONG_STATE);
-        backend.stop();
-    }
-    SECTION("Happy Hare: unsupported") {
-        AmsBackendMock backend(4);
-        backend.set_operation_delay(0);
-        REQUIRE(backend.start());
-        CHECK_FALSE(backend.supports_tool_park());
-        CHECK(backend.park_active_tool().result == AmsResult::NOT_SUPPORTED);
-        backend.stop();
-    }
-    helix::ui::UpdateQueue::instance().drain();
+    CHECK(backend.as<IToolPark>() == nullptr);
+    CHECK(usable_tool_park(&backend) == nullptr);
 }

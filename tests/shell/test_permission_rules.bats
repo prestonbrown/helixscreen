@@ -64,9 +64,7 @@ SUDOEOF
     SUDO="$wrapper"
 }
 
-# =============================================================================
 # Skipping for root/embedded platforms
-# =============================================================================
 
 @test "install_permission_rules: skips for ad5m platform" {
     run install_permission_rules "ad5m"
@@ -114,9 +112,7 @@ SUDOEOF
     [[ "$output" == *"Wi-Fi may not work"* ]]
 }
 
-# =============================================================================
 # Backlight udev rule
-# =============================================================================
 
 @test "install_permission_rules: installs udev backlight rule" {
     local udev_dir="$BATS_TEST_TMPDIR/etc/udev/rules.d"
@@ -159,9 +155,7 @@ SUDOEOF
     [ "$status" -eq 0 ]
 }
 
-# =============================================================================
 # Polkit NetworkManager rule (.pkla format)
-# =============================================================================
 
 @test "install_permission_rules: generates valid pkla inline when pkla dir exists" {
     # Inline generation (heredoc) — no template copy+sed involved
@@ -210,9 +204,7 @@ PKLA_EOF
     done
 }
 
-# =============================================================================
 # Polkit JavaScript rules format (newer systems)
-# =============================================================================
 
 @test "install_permission_rules: generates valid JS polkit rule when rules.d exists" {
     # Test the JavaScript rule generation logic directly
@@ -297,9 +289,7 @@ POLKIT_EOF
     grep -q "org.freedesktop.NetworkManager." "$rules_dest"
 }
 
-# =============================================================================
 # Regression: @@HELIX_USER@@ must NEVER appear in deployed polkit files
-# =============================================================================
 
 @test "install_permission_rules: inline generation cannot produce @@HELIX_USER@@" {
     # Both JS rules and PKLA are generated via heredoc with shell expansion.
@@ -342,10 +332,8 @@ PKLA_EOF
     # that caused @@HELIX_USER@@ to leak into deployed files. The .pkla must be
     # generated inline (heredoc into tee), never copied from a template.
     #
-    # Keyed on pkla_dest, the variable the current code actually uses. This case
-    # used to grep for `cp.*pkla_src.*pkla_dest`; pkla_src was deleted in the
-    # inline-generation refactor, so the guard had been passing on a name that
-    # no longer exists rather than on the rule being obeyed.
+    # Keyed on pkla_dest, the variable the code uses; a guard keyed on a name
+    # that does not exist would pass without the rule being obeyed.
     local script="$WORKTREE_ROOT/scripts/lib/installer/permissions.sh"
     grep -q 'pkla_dest' "$script"   # the guard is keyed on a live name
     # Must NOT copy a template file to the deploy destination
@@ -354,15 +342,11 @@ PKLA_EOF
     refute grep -q 'sed.*@@HELIX_USER@@.*pkla_dest' "$script"
 }
 
-# =============================================================================
 # nmcli requirement
-# =============================================================================
 
-# =============================================================================
 # Regression: directory checks must use $SUDO (root-only parent dir)
 # On Debian 11, /etc/polkit-1/localauthority/ is mode 700 (root-only).
 # Without $SUDO, `test -d .../50-local.d` fails even though it exists.
-# =============================================================================
 
 @test "install_permission_rules: uses SUDO for pkla dir check (root-only parent)" {
     # Verify permissions.sh uses '$SUDO test -d' not bare '[ -d'
@@ -563,9 +547,7 @@ SUDOEOF
     [[ "$output" == *"polkit rules directory not found"* ]]
 }
 
-# =============================================================================
 # nmcli requirement
-# =============================================================================
 
 @test "install_permission_rules: skips polkit if nmcli not available" {
     # Don't mock nmcli — it shouldn't be in PATH
@@ -579,9 +561,7 @@ SUDOEOF
     [ "$status" -eq 0 ]
 }
 
-# =============================================================================
 # Config file validation
-# =============================================================================
 
 @test "config: backlight rules has SPDX header" {
     grep -q "SPDX-License-Identifier" "$WORKTREE_ROOT/config/99-helixscreen-backlight.rules"
@@ -591,7 +571,6 @@ SUDOEOF
     grep -q "SPDX-License-Identifier" "$WORKTREE_ROOT/config/helixscreen-network.pkla"
 }
 
-# =============================================================================
 # Install-flow wiring (#1343)
 #
 # Every test above calls install_permission_rules() DIRECTLY, which is exactly
@@ -604,7 +583,6 @@ SUDOEOF
 # These run the REAL main() with every other installer step replaced by a
 # recorder, so the flow executes end to end without touching the machine and
 # leaves a transcript of which steps ran, in which order, with which arguments.
-# =============================================================================
 
 # Replace every function the installer modules define with a recorder that
 # appends "<name> <args>" to $FLOW_LOG and produces no output. Names come from
@@ -695,12 +673,10 @@ _flow_line() {
     grep -q '^    install_permission_rules "\$platform"$' "$INSTALL_BUNDLE"
 }
 
-# =============================================================================
 # logind power-off/reboot rule (ensure-polkit-rule.sh)
 #
 # A service has no seat session, so logind answers its PowerOff/Reboot with
 # "Interactive authentication required" unless a rule grants them.
-# =============================================================================
 
 POWER_IDS="org.freedesktop.login1.power-off
 org.freedesktop.login1.power-off-multiple-sessions
@@ -774,6 +750,47 @@ console.log(out.join(","));
 ' "$HELIX_POLKIT_DIR/rules.d/49-helixscreen-power.rules"
     [ "$status" -eq 0 ]
     [ "$output" = "yes,yes,,," ]
+}
+
+@test "ensure-polkit-rule: moonraker .rules grants only restart of moonraker.service to its user" {
+    command -v node >/dev/null 2>&1 || skip "node not installed"
+    mkdir -p "$HELIX_POLKIT_DIR/rules.d"
+    _run_ensure pbrown
+    [ "$status" -eq 0 ]
+
+    run node -e '
+const polkit = { Result: { YES: "yes" }, rules: [], addRule(f) { this.rules.push(f); } };
+eval(require("fs").readFileSync(process.argv[1], "utf8"));
+const f = polkit.rules[0];
+const act = (unit, verb) => ({ id: "org.freedesktop.systemd1.manage-units",
+                               lookup: (k) => (k === "unit" ? unit : verb) });
+const out = [
+  f(act("moonraker.service", "restart"), { user: "pbrown" }),
+  f(act("moonraker.service", "start"), { user: "pbrown" }),
+  f(act("moonraker.service", "stop"), { user: "pbrown" }),
+  f(act("klipper.service", "restart"), { user: "pbrown" }),
+  f(act("moonraker.service", "restart"), { user: "other" }),
+  f({ id: "org.freedesktop.systemd1.manage-unit-files", lookup: () => "moonraker.service" },
+    { user: "pbrown" }),
+];
+console.log(out.join(","));
+' "$HELIX_POLKIT_DIR/rules.d/49-helixscreen-moonraker.rules"
+    [ "$status" -eq 0 ]
+    [ "$output" = "yes,,,,," ]
+}
+
+@test "ensure-polkit-rule: no moonraker rule where only .pkla works, and root gets none" {
+    local pkla_dir="$HELIX_POLKIT_DIR/localauthority/50-local.d"
+    mkdir -p "$pkla_dir"
+    PKACTION_VERSION=0.105 _run_ensure pbrown
+    [ "$status" -eq 0 ]
+    [ -z "$(ls "$pkla_dir" | grep -i moonraker)" ]
+
+    mkdir -p "$HELIX_POLKIT_DIR/rules.d"
+    echo old > "$HELIX_POLKIT_DIR/rules.d/49-helixscreen-moonraker.rules"
+    _run_ensure root
+    [ "$status" -eq 0 ]
+    [ ! -e "$HELIX_POLKIT_DIR/rules.d/49-helixscreen-moonraker.rules" ]
 }
 
 @test "ensure-polkit-rule: power rule is installed without nmcli" {
@@ -960,9 +977,7 @@ console.log(out.join(","));
         "$WORKTREE_ROOT/config/helixscreen.service"
 }
 
-# =============================================================================
 # logind power-off/reboot rule through the installer and uninstaller
-# =============================================================================
 
 @test "install_permission_rules: installs the power rule without nmcli" {
     mkdir -p "$HELIX_POLKIT_DIR/rules.d"
@@ -1007,6 +1022,7 @@ console.log(out.join(","));
     mkdir -p "$rules_dir" "$pkla_dir" "$udev_dir"
     local f
     for f in "$rules_dir/49-helixscreen-power.rules" "$pkla_dir/helixscreen-power.pkla" \
+             "$rules_dir/49-helixscreen-moonraker.rules" \
              "$rules_dir/49-helixscreen-network.rules" "$rules_dir/50-helixscreen-network.rules" \
              "$pkla_dir/helixscreen-network.pkla" "$udev_dir/99-helixscreen-backlight.rules"; do
         echo x > "$f"
@@ -1038,4 +1054,19 @@ console.log(out.join(","));
     contains "cannot write" "$output"
     contains "Failed to install power-off/reboot polkit rule" "$output"
     [[ "$output" != *"Installed power-off/reboot polkit rule"* ]]
+}
+
+@test "install_permission_rules: a host without polkit says so instead of reporting a failed write" {
+    # Armbian on the BTT CB1 ships no polkitd: neither rule directory exists,
+    # so there is nowhere to write a rule and nothing that would read one.
+    mock_command "udevadm" ""
+    local mp
+    mp="$(_minimal_path)"
+
+    PATH="$BATS_TEST_TMPDIR/bin:$mp" run install_permission_rules "pi"
+    [ "$status" -eq 0 ]
+    [ ! -e "$HELIX_POLKIT_DIR" ]
+    contains "polkit is not installed" "$output"
+    contains "polkitd" "$output"
+    [[ "$output" != *"Failed to install power-off/reboot polkit rule"* ]]
 }

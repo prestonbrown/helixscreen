@@ -13,9 +13,15 @@
  * integration tests.
  */
 
+#include "../../fake_moonraker_client.h"
+#include "../../test_helpers/moonraker_manager_test_access.h"
+#include "moonraker_manager.h"
+#include "printer_motion_state.h"
+#include "printer_print_state.h"
 #include "runtime_config.h"
 
 #include <fstream>
+#include <memory>
 #include <regex>
 #include <set>
 #include <sstream>
@@ -25,9 +31,7 @@
 
 #include "../../catch_amalgamated.hpp"
 
-// ============================================================================
 // RuntimeConfig Tests (MoonrakerManager dependency)
-// ============================================================================
 
 TEST_CASE("MoonrakerManager uses RuntimeConfig for mock decisions", "[application][config]") {
     RuntimeConfig config;
@@ -99,9 +103,7 @@ TEST_CASE("RuntimeConfig mock_ams_gate_count", "[application][config]") {
     REQUIRE(config.mock_ams_gate_count == 8);
 }
 
-// ============================================================================
 // Mid-Print Detection Tests (should_start_print_collector)
-// ============================================================================
 // Tests the logic that prevents "Preparing Print" from showing when the app
 // starts while a print is already in progress.
 
@@ -111,9 +113,7 @@ TEST_CASE("RuntimeConfig mock_ams_gate_count", "[application][config]") {
 
 using namespace helix;
 
-// ============================================================================
 // HELIX_MOCK_PRINTER authoritative-over-saved-type contract
-// ============================================================================
 // PrinterDetector::auto_detect_and_save() short-circuits when a printer type is
 // already persisted in config, so MoonrakerManager::init() settles the saved
 // type from HELIX_MOCK_PRINTER before detection runs.
@@ -363,9 +363,7 @@ TEST_CASE("should_start_print_collector - mid-print error recovery does not rest
     }
 }
 
-// ============================================================================
 // Pre-print Completion Gate (should_complete_preprint)
-// ============================================================================
 // FIX C: the pre-print → printing hand-off must be gated on the REAL first
 // layer (print_stats.info.current_layer >= 1), NOT raw print_duration. On the
 // Snapmaker U1 (and any firmware whose PRINT_START purges/auto-feeds during
@@ -496,9 +494,7 @@ TEST_CASE("should_complete_preprint - non-layer-reporting printer falls back to 
     }
 }
 
-// ============================================================================
 // Shutdown Observer Release Contract (generalized; original: issue #888)
-// ============================================================================
 // `Application::shutdown()` deinit's all PrinterState subjects via
 // StaticSubjectRegistry::deinit_all() BEFORE destroying singletons that the
 // Application owns directly (m_moonraker, etc.). Subject memory is freed at
@@ -708,7 +704,7 @@ TEST_CASE("Method callbacks are unregistered by the shared teardown",
     // Neither teardown path can be driven at runtime (see application_test_access.h),
     // so this is a source-level contract in the same shape as the ObserverGuard release
     // contract above.
-    const std::string impl = read_file("src/application/application.cpp");
+    const std::string impl = read_file("src/application/application_shutdown.cpp");
     REQUIRE_FALSE(impl.empty());
 
     const std::string session_impl = read_file("src/application/printer_session.cpp");
@@ -736,6 +732,9 @@ TEST_CASE("Method callbacks are unregistered by the shared teardown",
     REQUIRE_FALSE(detach_handlers.empty());
     CHECK(scope.find("m_routing.detach_handlers(") != std::string::npos);
     CHECK(scope.find("m_routing.release_routers()") != std::string::npos);
+    // The standalone dryers' G-code sender holds the api the teardown is about to destroy.
+    CHECK(scope.find("StandaloneDryerRegistry::instance().reset_printer_scope()") !=
+          std::string::npos);
 
     // Registration sites are spread across setup_discovery_callbacks and
     // GcodeResponseRouting::attach, so scan whole translation units rather than one body.
@@ -839,9 +838,7 @@ TEST_CASE("should_complete_preprint - completes when the layer-zero sample is ne
     }
 }
 
-// ============================================================================
 // PrintCollectorArming - boot-join arming state
-// ============================================================================
 
 TEST_CASE("PrintCollectorArming re-arms on reset so a printer switch cannot join mid-print",
           "[application][print_start][regression]") {
@@ -872,9 +869,7 @@ TEST_CASE("PrintCollectorArming re-arms on reset so a printer switch cannot join
     }
 }
 
-// ============================================================================
 // Collector teardown vs a live preparing job
-// ============================================================================
 
 TEST_CASE("should_stop_print_collector spares a collector armed at commit",
           "[application][print_start][preparing]") {
@@ -935,7 +930,6 @@ TEST_CASE("should_stop_collector_on_klippy_state ends a printer-announced start 
         MoonrakerManager::should_stop_collector_on_klippy_state(KlippyState::STARTUP, false));
 }
 
-// ============================================================================
 // Retiring a preparing job that never became a print
 //
 // The collector is armed at COMMIT, so every exit from the preparing window has
@@ -952,7 +946,6 @@ TEST_CASE("should_stop_collector_on_klippy_state ends a printer-announced start 
 // NOTE: this covers the DECISION. The dispatch that calls it lives in an
 // ObserverGuard inside MoonrakerManager, which has heavy dependencies and is not
 // constructible here (see the header note at the top of this file).
-// ============================================================================
 
 TEST_CASE("should_stop_collector_on_retirement stops unless the printer took the job",
           "[application][print_start_collector]") {
@@ -971,14 +964,12 @@ TEST_CASE("should_stop_collector_on_retirement stops unless the printer took the
     }
 }
 
-// ============================================================================
 // Klippy leaving READY ends the pre-print window
 //
 // A verify_heater shutdown mid-PRINT_START leaves print_stats reporting PAUSED
 // on some firmware (Snapmaker U1), and should_stop_print_collector() spares
 // every state that has a job, so the print-state observer alone keeps the
 // collector posting ETA updates for a print that can no longer run.
-// ============================================================================
 
 TEST_CASE("should_stop_collector_on_klippy_state stops on shutdown and error",
           "[application][print_start_collector]") {
@@ -996,9 +987,7 @@ TEST_CASE("should_stop_collector_on_klippy_state stops on shutdown and error",
     }
 }
 
-// ============================================================================
 // Printer-edge collector arming — the observer path, not the pure predicate
-// ============================================================================
 // Every case above pins should_start_print_collector() as a function; none
 // drives the print-state observer that wires it to a live collector. That
 // observer is the path a print started by ANOTHER client (Mainsail) takes,
@@ -1144,4 +1133,48 @@ TEST_CASE_METHOD(ManagerCollectorArmingFixture,
     CHECK(second->is_active());
     CHECK_FALSE(first->is_active());
     second->stop();
+}
+
+TEST_CASE("MoonrakerManager takes back a connection a connection test made its own",
+          "[application][moonraker_manager][reconnect]") {
+    MoonrakerManager manager;
+    auto fake = std::make_unique<helix::test::FakeMoonrakerClient>();
+    helix::test::FakeMoonrakerClient* client = fake.get();
+    helix::MoonrakerManagerTestAccess::install_client(manager, std::move(fake));
+    REQUIRE(manager.connect("ws://127.0.0.1:7125/websocket", "http://127.0.0.1:7125") == 0);
+
+    // The setup wizard's connection test, as WizardConnectionStep::connect_confirmed makes it.
+    bool test_callback_ran = false;
+    REQUIRE(client->connect(
+                "ws://127.0.0.1:7125/websocket",
+                [&test_callback_ran]() { test_callback_ran = true; }, []() {}) == 0);
+    client->set_auto_reconnect(false);
+    client->set_connection_timeout(3000);
+
+    manager.reclaim_connection();
+    client->discover_calls = 0;
+
+    // notify_klippy_ready after a FIRMWARE_RESTART runs the stored on_connected (#2320).
+    REQUIRE(client->fire_connected());
+    CHECK(client->discover_calls == 1);
+    CHECK_FALSE(test_callback_ran);
+    CHECK(client->auto_reconnect);
+    // The session's dial timeout, not the connection test's 3 s.
+    CHECK(client->connection_timeout_ms == 10000);
+}
+
+TEST_CASE("MoonrakerManager redials a test connection that closed before it took it back",
+          "[application][moonraker_manager][reconnect]") {
+    MoonrakerManager manager;
+    auto fake = std::make_unique<helix::test::FakeMoonrakerClient>();
+    helix::test::FakeMoonrakerClient* client = fake.get();
+    helix::MoonrakerManagerTestAccess::install_client(manager, std::move(fake));
+    REQUIRE(manager.connect("ws://127.0.0.1:7125/websocket", "http://127.0.0.1:7125") == 0);
+    const auto state = GENERATE(helix::ConnectionState::DISCONNECTED,
+                                helix::ConnectionState::FAILED, helix::ConnectionState::CONNECTED);
+    client->connection_state = state;
+
+    manager.reclaim_connection();
+
+    CHECK(client->force_reconnect_calls == (state == helix::ConnectionState::CONNECTED ? 0 : 1));
 }

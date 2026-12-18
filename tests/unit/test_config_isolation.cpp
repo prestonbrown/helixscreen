@@ -50,7 +50,7 @@ TEST_CASE_METHOD(HelixTestFixture, "Config singleton is sandboxed and reset per 
         const std::string path = cfg->get_path();
         REQUIRE_FALSE(path.empty());
         REQUIRE(under_sandbox(path));
-        // The two real locations this used to reach.
+        // The two real locations a test must never reach.
         REQUIRE(path.find("/.helixscreen/") == std::string::npos);
         REQUIRE(path.find("/helixscreen/config/") == std::string::npos);
     }

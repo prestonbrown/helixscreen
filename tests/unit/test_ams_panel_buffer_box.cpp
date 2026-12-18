@@ -15,9 +15,9 @@
 #include "ui_spool_canvas.h"
 
 #include "../test_fixtures.h"
-#include "ams_backend_mock.h"
 #include "ams_state.h"
 #include "ams_types.h"
+#include "test_helpers/afc_wire.h"
 
 #include <memory>
 
@@ -26,25 +26,20 @@
 using namespace helix;
 
 namespace {
-void set_pressure(AmsBackendMock& mock, float pressure, float set_point = 0.5f) {
-    BufferHealth h;
-    h.fps_value = h.smoothed_fps = pressure;
-    h.fps_set_point = set_point;
-    h.fps_reported = true;
-    mock.set_unit_buffer_health(0, h);
+/// An FPS buffer's reading, as AFC publishes it on the Box Turtle's buffer object.
+template <typename Afc> void set_pressure(Afc& afc, float pressure, float set_point = 0.5f) {
+    afc.fire_status(
+        {{"AFC_buffer Turtle_1",
+          {{"fps_value", pressure}, {"smoothed_fps", pressure}, {"set_point", set_point}}}});
     AmsState::instance().sync_from_backend();
 }
 } // namespace
 
 TEST_CASE_METHOD(XMLTestFixture, "AmsPanel buffer box follows the reading while open",
                  "[ui_integration][ams][buffer][path]") {
-    auto owned = std::make_unique<AmsBackendMock>(4);
-    owned->set_afc_mode(true);
-    REQUIRE(owned->start().success());
-    auto* mock = owned.get();
-    AmsState::instance().set_backend(std::move(owned));
     AmsState::instance().init_subjects(true);
-    set_pressure(*mock, 0.52f);
+    helix::test::RegisteredAfc<> afc;
+    set_pressure(*afc, 0.52f);
 
     ensure_ams_widgets_registered();
     AmsPanel panel(state(), &api());
@@ -60,15 +55,18 @@ TEST_CASE_METHOD(XMLTestFixture, "AmsPanel buffer box follows the reading while 
     lv_obj_t* canvas = lv_obj_find_by_name(panel.get_panel(), "path_canvas");
     REQUIRE(canvas != nullptr);
 
-    SECTION("a reading that drifts tight turns the box to a fault") {
+    SECTION("a reading that runs tight to the end stop warns") {
         CHECK(ui::filament_path_canvas_buffer_fault_state(canvas) == 0);
-        set_pressure(*mock, 0.08f);
+        set_pressure(*afc, 0.30f); // off center: normal operation
         process_lvgl(50);
-        CHECK(ui::filament_path_canvas_buffer_fault_state(canvas) == 2);
+        CHECK(ui::filament_path_canvas_buffer_fault_state(canvas) == 0);
+        set_pressure(*afc, 0.04f);
+        process_lvgl(50);
+        CHECK(ui::filament_path_canvas_buffer_fault_state(canvas) == 1);
     }
 
     SECTION("a pressure with no set point draws untinted") {
-        set_pressure(*mock, 0.32f, -1.0f);
+        set_pressure(*afc, 0.32f, -1.0f);
         process_lvgl(50);
         CHECK(ui::filament_path_canvas_buffer_fault_state(canvas) == -1);
     }
@@ -77,5 +75,4 @@ TEST_CASE_METHOD(XMLTestFixture, "AmsPanel buffer box follows the reading while 
     panel.clear_panel_reference();
     lv_obj_delete(panel_obj);
     process_lvgl(10);
-    AmsState::instance().set_backend(nullptr);
 }

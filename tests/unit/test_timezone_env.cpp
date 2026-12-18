@@ -294,3 +294,240 @@ TEST_CASE("timezone_env: apply_system restores the zone the process started with
         CHECK(std::string(::getenv("TZ")) == "JST-9");
     }
 }
+
+TEST_CASE("timezone_env: bionic gets the bare zone name even with a bundled tree",
+          "[timezone_env]") {
+    using helix::timezone_env::tz_value;
+    CHECK(tz_value("America/New_York", "/data/app/files/assets/zoneinfo", false) ==
+          "America/New_York");
+    CHECK(tz_value("America/New_York", "/opt/helix/assets/zoneinfo", true) ==
+          "/opt/helix/assets/zoneinfo/America/New_York");
+    CHECK(tz_value("America/New_York", "", true) == "America/New_York");
+}
+
+TEST_CASE("timezone_env: the Android device zone counts as a known system zone", "[timezone_env]") {
+    using helix::timezone_env::host_zone_known;
+    CHECK(host_zone_known(nullptr, false, "America/New_York"));
+    // bionic treats three characters or fewer as no zone and falls back to GMT.
+    CHECK_FALSE(host_zone_known(nullptr, false, "GMT"));
+    CHECK_FALSE(host_zone_known(nullptr, false, ""));
+    CHECK_FALSE(host_zone_known(nullptr, false, nullptr));
+    CHECK_FALSE(host_zone_known("", false, nullptr));
+    CHECK(host_zone_known("EST5EDT", false, nullptr));
+    CHECK(host_zone_known(nullptr, true, nullptr));
+}
+
+// The host's POSIX TZ string, read from a TZif file's footer
+
+namespace {
+
+std::string read_tzif_fixture(const char* name) {
+    std::string dir = __FILE__;
+    const auto pos = dir.rfind("/tests/unit/");
+    dir = pos != std::string::npos ? dir.substr(0, pos) + "/tests/fixtures/tzif/"
+                                   : "tests/fixtures/tzif/";
+    std::ifstream f(dir + name, std::ios::binary);
+    REQUIRE(f.is_open());
+    return std::string(std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>());
+}
+
+} // namespace
+
+TEST_CASE("tzif footer: a TZif v2+ file gives its POSIX rule", "[timezone_env][tzif]") {
+    using helix::timezone_env::tzif_posix_footer;
+    CHECK(tzif_posix_footer(read_tzif_fixture("new_york.tzif")) == "EST5EDT,M3.2.0,M11.1.0");
+    CHECK(tzif_posix_footer(read_tzif_fixture("utc.tzif")) == "UTC0");
+}
+
+TEST_CASE("tzif footer: anything that is not a v2+ TZif file with a plausible footer gives none",
+          "[timezone_env][tzif]") {
+    using helix::timezone_env::tzif_posix_footer;
+    std::string ny = read_tzif_fixture("new_york.tzif");
+
+    std::string v1 = ny;
+    v1[4] = '\0';
+    CHECK_FALSE(tzif_posix_footer(v1));
+
+    std::string bad_magic = ny;
+    bad_magic[0] = 'X';
+    CHECK_FALSE(tzif_posix_footer(bad_magic));
+
+    CHECK_FALSE(tzif_posix_footer(""));
+    CHECK_FALSE(tzif_posix_footer("TZif2"));
+
+    // No trailing newline: the footer is unterminated.
+    CHECK_FALSE(tzif_posix_footer(ny.substr(0, ny.size() - 1)));
+
+    // A zone with no rule has an empty footer.
+    std::string empty_footer = ny.substr(0, ny.size() - 24) + "\n\n";
+    CHECK_FALSE(tzif_posix_footer(empty_footer));
+
+    std::string spaced = ny.substr(0, ny.size() - 24) + "\nEST 5\n";
+    CHECK_FALSE(tzif_posix_footer(spaced));
+}
+
+TEST_CASE("tzif footer: plausible means 1-63 printable characters with no space ; \" or backslash",
+          "[timezone_env][tzif]") {
+    using helix::timezone_env::plausible_posix_tz;
+    CHECK(plausible_posix_tz("UTC0"));
+    CHECK(plausible_posix_tz("<+0330>-3:30"));
+    CHECK(plausible_posix_tz(std::string(63, 'A')));
+    CHECK_FALSE(plausible_posix_tz(""));
+    CHECK_FALSE(plausible_posix_tz(std::string(64, 'A')));
+    CHECK_FALSE(plausible_posix_tz("EST 5"));
+    CHECK_FALSE(plausible_posix_tz("EST5;"));
+    CHECK_FALSE(plausible_posix_tz("EST\"5"));
+    CHECK_FALSE(plausible_posix_tz("EST\\5"));
+    CHECK_FALSE(plausible_posix_tz(std::string("EST\x01") + "5"));
+    CHECK_FALSE(plausible_posix_tz("EST\xC3\xA9"
+                                   "5"));
+}
+
+TEST_CASE("system zone rule: the inherited TZ decides, a zone name through its zone file",
+          "[timezone_env][tzif]") {
+    using helix::timezone_env::system_posix_tz;
+    const fs::path dir = helix::test::unique_temp_dir("helix_tzif_sys");
+    fs::create_directories(dir / "zoneinfo" / "America");
+    const auto stage = [&](const char* fixture, const fs::path& to) {
+        std::ofstream out(to, std::ios::binary);
+        const std::string bytes = read_tzif_fixture(fixture);
+        out.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+    };
+    // The host's own zone is UTC; the zoneinfo tree holds UTC and New York, and a lone
+    // file holds New York: a lookup that fell back to the host file would answer UTC0.
+    const fs::path localtime = dir / "localtime";
+    stage("utc.tzif", localtime);
+    stage("utc.tzif", dir / "zoneinfo" / "UTC");
+    stage("new_york.tzif", dir / "zoneinfo" / "America" / "New_York");
+    stage("new_york.tzif", dir / "elsewhere.tzif");
+    const std::string zones = (dir / "zoneinfo").string();
+    const auto rule = [&](const char* tz) {
+        return system_posix_tz(tz, localtime.c_str(), zones.c_str());
+    };
+    const char* host = "UTC0";
+    const char* new_york = "EST5EDT,M3.2.0,M11.1.0";
+
+    // A rule is itself.
+    CHECK(rule("CET-1CEST,M3.5.0,M10.5.0/3") == "CET-1CEST,M3.5.0,M10.5.0/3");
+    CHECK(rule("<+0330>-3:30") == "<+0330>-3:30");
+    // A zone name, with or without ':', reads its zone file, not the host's.
+    CHECK(rule("America/New_York") == new_york);
+    CHECK(rule(":America/New_York") == new_york);
+    CHECK(rule((":" + (dir / "elsewhere.tzif").string()).c_str()) == new_york);
+    CHECK(rule((dir / "elsewhere.tzif").c_str()) == new_york);
+    // A rule posix_offsets() does not read, and no zone file of that name: unchanged.
+    CHECK(rule("EST5EDT,J60,J300") == "EST5EDT,J60,J300");
+    CHECK(rule("CET-1CEST") == "CET-1CEST");
+    // Nothing usable: the host file decides.
+    CHECK(rule(nullptr) == host);
+    CHECK(rule("") == host);
+    CHECK(rule("2") == host);
+    CHECK(rule("has space5") == host);
+    CHECK(rule("Nowhere/Zone") == host);
+    CHECK(rule("../elsewhere.tzif") == host);
+    CHECK(rule(":../elsewhere.tzif") == host);
+    CHECK(rule(":2") == host);
+    CHECK_FALSE(system_posix_tz(nullptr, (dir / "missing").c_str(), zones.c_str()));
+    fs::remove_all(dir);
+}
+
+TEST_CASE("tzif footer: a file that is not TZif, or not a regular file, gives none at once",
+          "[timezone_env][tzif]") {
+    using helix::timezone_env::host_posix_tz;
+    CHECK_FALSE(host_posix_tz("/dev/zero"));
+    CHECK_FALSE(host_posix_tz("/dev/null"));
+
+    const fs::path dir = helix::test::unique_temp_dir("helix_tzif_odd");
+    fs::create_directories(dir);
+    const fs::path fifo = dir / "fifo";
+    REQUIRE(::mkfifo(fifo.c_str(), 0600) == 0);
+    CHECK_FALSE(host_posix_tz(fifo.c_str()));
+
+    const fs::path text = dir / "text";
+    {
+        std::ofstream out(text);
+        out << std::string(4 * 1024 * 1024, 'x');
+    }
+    CHECK_FALSE(host_posix_tz(text.c_str()));
+    fs::remove_all(dir);
+}
+
+TEST_CASE("tzif footer: the host zone is read from a path, none when it is missing",
+          "[timezone_env][tzif]") {
+    using helix::timezone_env::host_posix_tz;
+    const fs::path dir = helix::test::unique_temp_dir("helix_tzif_test");
+    fs::create_directories(dir);
+    const fs::path file = dir / "localtime";
+    {
+        std::ofstream out(file, std::ios::binary);
+        const std::string ny = read_tzif_fixture("new_york.tzif");
+        out.write(ny.data(), static_cast<std::streamsize>(ny.size()));
+    }
+    CHECK(host_posix_tz(file.c_str()) == "EST5EDT,M3.2.0,M11.1.0");
+    CHECK_FALSE(host_posix_tz((dir / "missing").c_str()));
+    fs::remove_all(dir);
+}
+
+TEST_CASE("timezone_env: posix_local_to_utc places a wall-clock time by a POSIX rule",
+          "[timezone_env][posix_local]") {
+    using helix::timezone_env::posix_local_to_utc;
+    const auto at = [](const char* rule, int y, int mo, int d, int h, int mi, int s) {
+        return posix_local_to_utc(rule, y, mo, d, h, mi, s);
+    };
+
+    SECTION("fixed zones") {
+        CHECK(at("UTC0", 2026, 1, 15, 12, 0, 0) == 1768478400);
+        CHECK(at("JST-9", 2026, 1, 15, 12, 0, 0) == 1768446000);
+        CHECK(at("<+0545>-5:45", 2026, 1, 15, 12, 0, 0) == 1768478400 - 345 * 60);
+    }
+    SECTION("northern summer time, across both of its edges") {
+        const char* ny = "EST5EDT,M3.2.0,M11.1.0";
+        CHECK(at(ny, 2026, 1, 15, 12, 0, 0) == 1768496400);
+        CHECK(at(ny, 2026, 7, 15, 12, 0, 0) == 1784131200);
+        // 01:59:59 EST and 03:00:00 EDT on 8 March are one second apart.
+        CHECK(at(ny, 2026, 3, 8, 1, 59, 59) == 1772953199);
+        CHECK(at(ny, 2026, 3, 8, 3, 0, 0) == 1772953200);
+        // 00:59:59 EDT and 02:00:00 EST on 1 November.
+        CHECK(at(ny, 2026, 11, 1, 0, 59, 59) == 1793509199);
+        CHECK(at(ny, 2026, 11, 1, 2, 0, 0) == 1793516400);
+    }
+    SECTION("southern summer time spans the new year") {
+        const char* syd = "AEST-10AEDT,M10.1.0,M4.1.0/3";
+        CHECK(at(syd, 2026, 1, 15, 12, 0, 0) == 1768478400 - 11 * 3600);
+        CHECK(at(syd, 2026, 7, 15, 12, 0, 0) == 1784116800 - 10 * 3600);
+    }
+    SECTION("a fifth-week rule falls back to the month's last weekday, at its own hour") {
+        // Summer time ends on the last Sunday of October (the 25th in 2026,
+        // the fifth Sunday would be the 32nd) at 03:00 summer time.
+        const char* berlin = "CET-1CEST,M3.5.0,M10.5.0/3";
+        CHECK(at(berlin, 2026, 10, 25, 2, 59, 59) == 1792889999);
+        CHECK(at(berlin, 2026, 10, 25, 3, 0, 0) == 1792893600);
+    }
+    SECTION("a transition time keeps its seconds") {
+        const char* rule = "TST0TDT,M3.5.0/1:00:30,M10.5.0";
+        CHECK(at(rule, 2026, 3, 29, 1, 0, 29) == 1774746029);
+        CHECK(at(rule, 2026, 3, 29, 2, 0, 30) == 1774746030);
+    }
+    SECTION("a negative transition time is the previous day's clock") {
+        // Nuuk: summer time starts at -1:00 on the last Sunday of March, which
+        // is Saturday 23:00 (2026-03-28). 22:59:59 at UTC-2 and Sunday 00:00
+        // at UTC-1 are one second apart.
+        const char* nuuk = "<-02>2<-01>,M3.5.0/-1,M10.5.0/0";
+        CHECK(at(nuuk, 2026, 3, 28, 22, 59, 59) == 1774745999);
+        CHECK(at(nuuk, 2026, 3, 29, 0, 0, 0) == 1774746000);
+    }
+    SECTION("summer time named without rules follows the US rules, as libc does") {
+        CHECK(at("EST5EDT", 2026, 7, 15, 12, 0, 0) == 1784131200);
+        CHECK(at("EST5EDT", 2026, 1, 15, 12, 0, 0) == 1768496400);
+    }
+    SECTION("a rule it cannot read, or a time that is not one, places nothing") {
+        CHECK_FALSE(at("garbage", 2026, 1, 15, 12, 0, 0).has_value());
+        CHECK_FALSE(at("EST5EDT,J60,J300", 2026, 1, 15, 12, 0, 0).has_value());
+        CHECK_FALSE(at(nullptr, 2026, 1, 15, 12, 0, 0).has_value());
+        CHECK_FALSE(at("UTC0", 2026, 1, 32, 12, 0, 0).has_value());
+        CHECK_FALSE(at("UTC0", 2026, 2, 29, 12, 0, 0).has_value());
+        CHECK_FALSE(at("UTC0", 2026, 1, 15, 25, 0, 0).has_value());
+        CHECK_FALSE(at("UTC0", 2026, 1, 15, 12, 60, 0).has_value());
+        CHECK_FALSE(at("UTC0", 2026, 1, 15, 12, 0, 61).has_value());
+    }
+}

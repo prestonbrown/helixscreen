@@ -18,6 +18,7 @@
 #include <chrono>
 #include <memory>
 #include <netinet/in.h>
+#include <poll.h>
 #include <sys/socket.h>
 #include <thread>
 #include <unistd.h>
@@ -54,23 +55,37 @@ class LoopbackListener {
         }
     }
     ~LoopbackListener() {
+        stop_accepting();
         close_listener();
-        if (thread_.joinable()) {
-            thread_.join();
-        }
     }
 
     /// Accept connections and drop them without answering the upgrade.
     void accept_and_drop() {
-        thread_ = std::thread([this]() {
-            while (true) {
-                int c = ::accept(fd_, nullptr, nullptr);
-                if (c < 0) {
-                    return;
+        // The thread works from its own copy of the descriptor: fd_ is the
+        // test thread's, and it is closed only once this thread has been joined.
+        const int fd = fd_;
+        accepting_.store(true);
+        thread_ = std::thread([this, fd]() {
+            // Polls rather than blocking in accept(), so stop_accepting() ends
+            // it without closing the socket from under a blocked call.
+            while (accepting_.load(std::memory_order_relaxed)) {
+                pollfd pending{fd, POLLIN, 0};
+                if (::poll(&pending, 1, 20) > 0 && (pending.revents & POLLIN) != 0) {
+                    int c = ::accept(fd, nullptr, nullptr);
+                    if (c >= 0) {
+                        ::close(c);
+                    }
                 }
-                ::close(c);
             }
         });
+    }
+
+    /// Ends the accept thread. Runs before the socket is closed.
+    void stop_accepting() {
+        accepting_.store(false);
+        if (thread_.joinable()) {
+            thread_.join();
+        }
     }
 
     void close_listener() {
@@ -88,6 +103,7 @@ class LoopbackListener {
   private:
     int fd_{-1};
     uint16_t port_{0};
+    std::atomic<bool> accepting_{false};
     std::thread thread_;
 };
 

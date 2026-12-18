@@ -5,6 +5,7 @@
 // deltas merge, and the order MoonrakerManager applies them in.
 
 #include "../../test_helpers/moonraker_manager_test_access.h"
+#include "../../test_helpers/sample_checks.h"
 #include "ams_state.h"
 #include "app_globals.h"
 #include "application_test_fixture.h"
@@ -16,11 +17,18 @@
 #include "display_settings_manager.h"
 #include "filament_sensor_manager.h"
 #include "i_moonraker_client.h"
+#include "main_loop_wake.h"
 #include "moonraker_manager.h"
+#include "printer_network_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
+#include "printer_temperature_state.h"
+#include "runtime_config.h"
 #include "spoolman_manager.h"
 #include "status_coalescer.h"
 
+#include <memory>
+#include <poll.h>
 #include <random>
 #include <string>
 #include <vector>
@@ -35,6 +43,10 @@ TEST_CASE("status_is_telemetry_only holds only listed attributes", "[status_hold
         {{"extruder", {{"temperature", 210.1}}}, {"heater_bed", {{"power", 0.4}}}}));
     CHECK(status_is_telemetry_only({{"extruder1", {{"temperature", 30.0}}},
                                     {"temperature_sensor chamber", {{"temperature", 31.0}}}}));
+    // Every board's MCUs report last_stats once a second, so an idle frame is otherwise
+    // never telemetry-only.
+    CHECK(status_is_telemetry_only({{"mcu", {{"last_stats", {{"srtt", 0.001}}}}},
+                                    {"mcu nozzle_mcu", {{"last_stats", {{"srtt", 0.002}}}}}}));
 
     CHECK_FALSE(status_is_telemetry_only(json::object()));
     CHECK_FALSE(status_is_telemetry_only({{"foo_sensor bar", {{"value", 1}}}}));
@@ -101,6 +113,7 @@ TEST_CASE("the telemetry list changes only by a reviewed edit", "[status_hold]")
         "system_stats.sysload",
         "system_stats.cputime",
         "system_stats.memavail",
+        "mcu.last_stats",
     };
     CHECK(helix::telemetry_attributes() == golden);
 }
@@ -111,6 +124,8 @@ TEST_CASE("a merged delta applied once equals the deltas applied in turn", "[sta
         {"print_stats", "print_duration"}, {"virtual_sdcard", "progress"}, {"fan", "speed"},
         {"motion_report", "live_velocity"}};
     std::mt19937 rng(2037);
+    helix::test::SampleChecks samples;
+    std::size_t expected = 0;
     for (int run = 0; run < 200; ++run) {
         const json base = {{"extruder", {{"temperature", 20.0}, {"target", 0.0}}}};
         json sequential = base;
@@ -128,18 +143,21 @@ TEST_CASE("a merged delta applied once equals the deltas applied in turn", "[sta
             if (delta.empty()) {
                 delta["fan"]["speed"] = 0.5;
             }
-            REQUIRE(status_is_telemetry_only(delta));
+            ++expected;
+            SAMPLE_REQUIRE(samples, status_is_telemetry_only(delta), run);
             sequential.merge_patch(delta);
             coalescer.hold(delta, 10.0 + f, 1, 0);
         }
         auto held = coalescer.take();
-        REQUIRE(held);
-        CHECK(held->eventtime == 10.0 + frames - 1);
+        expected += 4;
+        SAMPLE_REQUIRE(samples, held.has_value(), run);
+        SAMPLE_CHECK(samples, held->eventtime == 10.0 + frames - 1, run);
         json merged = base;
         merged.merge_patch(held->status);
-        CHECK(merged == sequential);
-        CHECK(coalescer.empty());
+        SAMPLE_CHECK(samples, merged == sequential, run);
+        SAMPLE_CHECK(samples, coalescer.empty(), run);
     }
+    samples.done(expected);
 }
 
 TEST_CASE("held telemetry is due an interval after the first hold", "[status_hold]") {
@@ -212,6 +230,27 @@ TEST_CASE_METHOD(StatusHoldFixture, "without hold every status frame applies",
         mgr.process_notifications();
     }
     CHECK(bed_values == std::vector<int>{210, 220, 230});
+}
+
+TEST_CASE_METHOD(StatusHoldFixture,
+                 "queued status and connection changes wake a sleeping main loop at once",
+                 "[status_hold][moonraker_manager][sleep_input_wait]") {
+    helix::main_loop_wake::drain();
+    pollfd pfd{helix::main_loop_wake::fd(), POLLIN, 0};
+    REQUIRE(pfd.fd >= 0);
+    REQUIRE(poll(&pfd, 1, 0) == 0);
+    send_bed(40.0);
+    CHECK(poll(&pfd, 1, 0) == 1);
+
+    helix::main_loop_wake::drain();
+    REQUIRE(poll(&pfd, 1, 0) == 0);
+    // A refused connection changes state twice and delivers no status.
+    REQUIRE(client->get_connection_state() == ConnectionState::DISCONNECTED);
+    get_runtime_config()->simulate_disconnect = true;
+    client->connect("ws://mock/websocket", [] {}, [] {});
+    get_runtime_config()->simulate_disconnect = false;
+    CHECK(poll(&pfd, 1, 0) == 1);
+    helix::main_loop_wake::drain();
 }
 
 TEST_CASE_METHOD(StatusHoldFixture, "held telemetry applies once per interval, latest value",
@@ -321,6 +360,7 @@ class AsleepWakeFixture : public StatusHoldFixture {
         lv_display_add_event_cb(lv_display_get_default(), on_refr_start, LV_EVENT_REFR_START, this);
     }
     ~AsleepWakeFixture() override {
+        lv_subject_hold_obj_observers(false);
         lv_display_remove_event_cb_with_user_data(lv_display_get_default(), on_refr_start, this);
         DisplaySettingsManager::instance().deinit_subjects();
         DisplaySettingsManager::instance().init_subjects();
@@ -379,6 +419,15 @@ TEST_CASE_METHOD(AsleepWakeFixture,
     CHECK(pending_at_first == 0);
 }
 
+TEST_CASE_METHOD(AsleepWakeFixture, "a key read outside LVGL wakes a sleeping display",
+                 "[status_hold][display][volume_keys]") {
+    CHECK_FALSE(dm.note_wake_key("volume key"));
+    sleep_display();
+    REQUIRE(dm.note_wake_key("volume key"));
+    dm.check_display_sleep();
+    CHECK_FALSE(dm.is_display_sleeping());
+}
+
 TEST_CASE_METHOD(AsleepWakeFixture,
                  "a wake inside a batch renders its first frame from the loop, once settled",
                  "[status_hold][display][wake_frame]") {
@@ -402,4 +451,65 @@ TEST_CASE_METHOD(AsleepWakeFixture,
     CHECK(bed_at_first == 560);
     CHECK(text_at_first == "after");
     CHECK_FALSE(lv_obj_is_hidden(lv_screen_active()));
+}
+
+TEST_CASE_METHOD(AsleepWakeFixture,
+                 "asleep, status still applies while widget bindings wait for the first frame",
+                 "[status_hold][display][wake_frame][observer_hold]") {
+    lv_subject_t* target = get_printer_state().temperature_state().get_bed_target_subject();
+    lv_label_bind_text(label, target, "%d");
+    std::vector<int> target_values;
+    std::unique_ptr<lv_observer_t, void (*)(lv_observer_t*)> data_observer(
+        lv_subject_add_observer(target, record_cb, &target_values), lv_observer_delete);
+    target_values.clear();
+    const std::string awake_text = lv_label_get_text(label);
+
+    sleep_display();
+    send({{"heater_bed", {{"target", 60.0}}}});
+    mgr.process_notifications();
+    CHECK(target_values == std::vector<int>{600});
+    CHECK(std::string(lv_label_get_text(label)) == awake_text);
+    refreshes = 0;
+
+    REQUIRE(dm.note_wake_press(10, 10));
+    dm.check_display_sleep();
+    REQUIRE_FALSE(dm.is_display_sleeping());
+    CHECK(refreshes >= 1);
+    CHECK(text_at_first == "600");
+}
+
+TEST_CASE_METHOD(AsleepWakeFixture,
+                 "a wake from inside a subject notification releases the widget hold before the "
+                 "first frame",
+                 "[status_hold][display][wake_frame][observer_hold]") {
+    lv_subject_t* target = get_printer_state().temperature_state().get_bed_target_subject();
+    lv_label_bind_text(label, target, "%d");
+    helix::Subject trigger;
+    trigger.init_int(0);
+    lv_subject_add_observer(
+        &trigger,
+        [](lv_observer_t* o, lv_subject_t* s) {
+            if (lv_subject_get_int(s) == 1) {
+                static_cast<DisplayManager*>(lv_observer_get_user_data(o))->wake_display();
+            }
+        },
+        &dm);
+
+    sleep_display();
+    REQUIRE(lv_subject_obj_observers_held());
+    send({{"heater_bed", {{"target", 60.0}}}});
+    mgr.process_notifications();
+    refreshes = 0;
+
+    lv_subject_set_int(&trigger, 1);
+    REQUIRE_FALSE(dm.is_display_sleeping());
+    dm.check_display_sleep();
+
+    CHECK_FALSE(lv_subject_obj_observers_held());
+    CHECK(std::string(lv_label_get_text(label)) == "600");
+    CHECK(refreshes >= 1);
+    CHECK(text_at_first == "600");
+
+    lv_subject_set_int(target, 700);
+    CHECK(std::string(lv_label_get_text(label)) == "700");
 }

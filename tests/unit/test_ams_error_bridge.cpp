@@ -245,13 +245,11 @@ TEST_CASE_METHOD(LVGLUITestFixture, "AmsErrorBridge leaves the cooldown alone on
     process_lvgl(10);
 }
 
-// ============================================================================
 // Last-resort fallback: a backend that raises ERROR with no ErrorEvent and no
 // `!!` line (AmsBackendAfc's local action timeout) stops the spinner and shows
 // the user nothing at all, which reads as success. The bridge is the one place
 // that sees the ERROR edge application-wide, so it toasts — but only after a
 // deferred re-check finds the screen genuinely empty of this fault.
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLUITestFixture, "AmsErrorBridge toasts an ERROR nothing else surfaced",
                  "[error-center][ams-bridge][i18n]") {
@@ -415,7 +413,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "AmsErrorBridge does not toast on non-ERROR 
     ams.set_backend(nullptr);
 }
 
-// ============================================================================
 // #1197: the fallback's "is this already visible" guard was modal-shaped only.
 // A fault GcodeErrorRouter classified to a TOAST goes through neither
 // presenter_ nor AmsPanel's dialog, so the bridge saw an empty screen and
@@ -426,7 +423,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "AmsErrorBridge does not toast on non-ERROR 
 //
 // These drive the REAL router through GcodeErrorRouterTestAccess rather than
 // seeding the registry by hand: the recording site is half the contract.
-// ============================================================================
 
 namespace {
 /// Not paused, not printing — error_classify makes an uncoded `!!` a WARNING,
@@ -662,7 +658,6 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     ams.set_backend(nullptr);
 }
 
-// ============================================================================
 // A dismissal has to stick for the rest of the ERROR episode.
 //
 // The detail observer above re-consults current_error() on every
@@ -673,7 +668,6 @@ TEST_CASE_METHOD(LVGLUITestFixture,
 // gcode as "close, send nothing": the tap never reaches the presenter's action
 // callback. With the presenter's only dedup keyed on the modal still being
 // visible, the dialog the user just closed came straight back.
-// ============================================================================
 
 namespace {
 /// The uncoded-`!!` shape from error_classify: one action whose empty gcode is
@@ -820,6 +814,52 @@ TEST_CASE_METHOD(LVGLUITestFixture,
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture,
+                 "AmsErrorBridge presents an answered fault again once a new operation ran",
+                 "[error-center][ams-bridge]") {
+    // Happy Hare's load failure reaches the dialog from the console, while the
+    // action goes Loading -> Idle without ever entering ERROR. The user answers
+    // it; ten minutes later the next load fails with the same words.
+    auto& ams = AmsState::instance();
+    ams.init_subjects(true);
+    ams.set_backend(std::make_unique<ErrorReportingBackend>(4));
+    park_action_idle(*this);
+
+    helix::ui::RecoveryModalPresenter presenter(nullptr);
+    helix::AmsErrorBridge bridge(presenter);
+    bridge.start();
+
+    helix::ErrorEvent fault;
+    fault.source = helix::ErrorSource::HAPPY_HARE;
+    fault.severity = helix::ErrorSeverity::CRITICAL;
+    fault.detail = "Load sequence failed: filament from gate 0 did not reach the extruder";
+    fault.recovery_actions = {{"Recover", "MMU_RECOVER", "hh::recover", "primary"}};
+
+    presenter.present(fault);
+    REQUIRE(presenter.is_visible());
+    RecoveryModalPresenterTestAccess::tap(presenter, "MMU_RECOVER");
+    RecoveryModalPresenterTestAccess::user_dismiss(presenter);
+    process_lvgl(20);
+    REQUIRE_FALSE(presenter.is_visible());
+
+    // No operation in between: the same fault re-sent is the answered one.
+    presenter.present(fault);
+    REQUIRE_FALSE(presenter.is_visible());
+
+    for (auto action : {AmsAction::LOADING, AmsAction::IDLE}) {
+        ams.set_action(action);
+        helix::ui::UpdateQueue::instance().drain();
+        process_lvgl(10);
+    }
+
+    presenter.present(fault);
+    CHECK(presenter.is_visible());
+
+    presenter.dismiss();
+    process_lvgl(20);
+    ams.set_backend(nullptr);
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture,
                  "AmsErrorBridge presents again when the same fault opens a NEW ERROR episode",
                  "[error-center][ams-bridge]") {
     // The suppression is scoped to one episode, not forever. A fault the user
@@ -854,6 +894,137 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     raise_error(*this, *raw, fault);
     CHECK(presenter.is_visible());
     CHECK(RecoveryModalPresenterTestAccess::shown_detail(presenter) == fault.detail);
+
+    presenter.dismiss();
+    process_lvgl(20);
+    ams.set_backend(nullptr);
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "AmsErrorBridge withdraws the buttons a standing fault stops offering",
+                 "[error-center][ams-bridge][2240]") {
+    auto& ams = AmsState::instance();
+    ams.init_subjects(true);
+    auto backend = std::make_unique<ErrorReportingBackend>(4);
+    auto* raw = backend.get();
+    ams.set_backend(std::move(backend));
+
+    helix::ErrorEvent e;
+    e.source = helix::ErrorSource::IFS;
+    e.severity = helix::ErrorSeverity::CRITICAL;
+    e.title = "Filament runout";
+    e.detail = "Load filament to the toolhead, then tap Resume.";
+    e.recovery_actions = {{"Load", "INSERT_PRUTOK_IFS PRUTOK=2", "ifs::load", "primary"},
+                          {"Resume", "RESUME", "ifs::resume", ""},
+                          {"Recover", "IFS_UNLOCK", "ifs::unlock", ""}};
+    raw->set_error(e);
+
+    helix::ui::RecoveryModalPresenter presenter(nullptr);
+    helix::AmsErrorBridge bridge(presenter);
+    bridge.start();
+    ams.set_action(AmsAction::ERROR);
+    helix::ui::UpdateQueue::instance().drain();
+    process_lvgl(20);
+    REQUIRE(presenter.shown_fault() != nullptr);
+    REQUIRE(presenter.shown_fault()->recovery_actions.size() == 3);
+
+    // The unit stops answering: the same fault, its detail unchanged, now
+    // offers only what does not need the unit.
+    e.recovery_actions = {{"Resume", "RESUME", "ifs::resume", ""}};
+    raw->set_error(e);
+    ams.bump_data_revision();
+    helix::ui::UpdateQueue::instance().drain();
+
+    REQUIRE(presenter.shown_fault() != nullptr);
+    const auto& shown = presenter.shown_fault()->recovery_actions;
+    REQUIRE(shown.size() == 1);
+    CHECK(shown[0].gcode == "RESUME");
+
+    ams.set_backend(nullptr);
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "AmsErrorBridge keeps a fault that still stands when the action leaves ERROR",
+                 "[error-center][ams-bridge][2186]") {
+    auto& ams = AmsState::instance();
+    ams.init_subjects(true);
+    auto backend = std::make_unique<ErrorReportingBackend>(4);
+    auto* raw = backend.get();
+    ams.set_backend(std::move(backend));
+
+    helix::ErrorEvent e;
+    e.source = helix::ErrorSource::AFC;
+    e.severity = helix::ErrorSeverity::CRITICAL;
+    e.detail = "lane1 couldn't load: lane0's filament is still in the hub.";
+    e.recovery_actions = {{"Recover", "AFC_RESET", "afc::reset", "danger"}};
+    raw->set_error(e);
+
+    helix::ui::RecoveryModalPresenter presenter(nullptr);
+    helix::AmsErrorBridge bridge(presenter);
+    bridge.start();
+
+    ams.set_action(AmsAction::ERROR);
+    helix::ui::UpdateQueue::instance().drain();
+    process_lvgl(20);
+    REQUIRE(presenter.is_visible());
+
+    // A lane jog: the firmware reports Moving, then Idle, and keeps the fault.
+    ams.set_action(AmsAction::LOADING);
+    helix::ui::UpdateQueue::instance().drain();
+    ams.set_action(AmsAction::IDLE);
+    helix::ui::UpdateQueue::instance().drain();
+    process_lvgl(20);
+    CHECK(presenter.is_visible());
+
+    // The fault clears: the held dialog goes on the next sync.
+    raw->set_error(std::nullopt);
+    ams.bump_data_revision();
+    helix::ui::UpdateQueue::instance().drain();
+    process_lvgl(20);
+    CHECK_FALSE(presenter.is_visible());
+
+    ams.set_backend(nullptr);
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "AmsErrorBridge keeps a held fault up when its text changes, showing the new text",
+                 "[error-center][ams-bridge][2230]") {
+    auto& ams = AmsState::instance();
+    ams.init_subjects(true);
+    auto backend = std::make_unique<ErrorReportingBackend>(4);
+    auto* raw = backend.get();
+    ams.set_backend(std::move(backend));
+
+    helix::ErrorEvent e;
+    e.source = helix::ErrorSource::AFC;
+    e.severity = helix::ErrorSeverity::CRITICAL;
+    e.detail = "lane1 couldn't load: lane0's filament is still in the hub.";
+    e.recovery_actions = {{"Recover", "AFC_RESET", "afc::reset", "danger"}};
+    raw->set_error(e);
+
+    helix::ui::RecoveryModalPresenter presenter(nullptr);
+    helix::AmsErrorBridge bridge(presenter);
+    bridge.start();
+
+    ams.set_action(AmsAction::ERROR);
+    helix::ui::UpdateQueue::instance().drain();
+    process_lvgl(20);
+    REQUIRE(presenter.is_visible());
+
+    // The action leaves ERROR and the fault stands: the dialog is held.
+    ams.set_action(AmsAction::IDLE);
+    helix::ui::UpdateQueue::instance().drain();
+    process_lvgl(20);
+    REQUIRE(presenter.is_visible());
+
+    // The same fault, now told in other words.
+    e.detail = "lane0's filament is still in the hub; lane1 can't load.";
+    raw->set_error(e);
+    ams.bump_data_revision();
+    helix::ui::UpdateQueue::instance().drain();
+    process_lvgl(20);
+    CHECK(presenter.is_visible());
+    CHECK(RecoveryModalPresenterTestAccess::shown_detail(presenter) == e.detail);
 
     presenter.dismiss();
     process_lvgl(20);

@@ -109,8 +109,7 @@ class BeltLiveData {
      * @brief Replace the waveform trace from a detection window
      *
      * Each output point is the largest DC-free deviation magnitude in its
-     * bucket, matching PluckDetector::window_rms()'s definition of signal:
-     * per-axis mean removed, then the three-axis norm. Gravity is a per-axis
+     * bucket: per-axis mean removed, then the three-axis norm. Gravity is a per-axis
      * DC term, so removing the mean is what keeps a 9800 mm/s^2 constant from
      * swamping a pluck. A window shorter than kTracePoints yields one point per
      * sample rather than nothing, so the widget is never blank at the start of
@@ -128,7 +127,7 @@ class BeltLiveData {
      *        same PSD, or 0 if there is none. It is passed in alongside the PSD
      *        rather than set separately because the two must never disagree:
      *        the whole point of drawing both is that the tallest bin is often
-     *        2*f0 (see pitch_estimator.h), and a stale estimate beside a fresh
+     *        2*f0 (see pluck_engine.h), and a stale estimate beside a fresh
      *        spectrum would show that relationship wrong.
      */
     void set_spectrum(const std::vector<std::pair<float, float>>& psd, float estimate_hz = 0.0f);
@@ -159,7 +158,7 @@ class BeltLiveData {
      * This is the number the panel actually reports. spectrum_peak_hz() is the
      * naive argmax over the same PSD and is a diagnostic only - when the two
      * differ by an octave, the estimator is right and the argmax is the failure
-     * mode pitch_estimator.h exists to avoid.
+     * mode pluck_engine.h exists to avoid.
      */
     [[nodiscard]] float spectrum_estimate_hz() const {
         return spectrum_estimate_hz_;

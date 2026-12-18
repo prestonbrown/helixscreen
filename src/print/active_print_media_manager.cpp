@@ -10,10 +10,14 @@
 #include "exception_policy.h"
 #include "gcode_parser.h"
 #include "json_utils.h"
+#include "material_z_offset_state.h"
 #include "memory_monitor.h"
 #include "print_3mf.h"
+#include "print_cost_service.h"
 #include "print_start_checks.h"
 #include "print_start_inputs.h"
+#include "printer_print_state.h"
+#include "printer_state.h"
 #include "three_mf_reader.h"
 #include "thumbnail_cache.h"
 #include "thumbnail_load_context.h"
@@ -31,7 +35,7 @@
 #include <memory>
 #include <stdexcept>
 
-using helix::gcode::get_display_filename;
+using helix::gcode::get_job_display_name;
 using helix::gcode::resolve_gcode_filename;
 
 namespace helix {
@@ -119,9 +123,9 @@ ActivePrintMediaManager::ActivePrintMediaManager(PrinterState& printer_state)
             if (self->printer_state_.print_state().last_preparing_exit() !=
                 PreparingExit::Confirmed) {
                 // Release the identity, but do NOT blank the display subjects:
-                // clear_print_info() defers that blanking, which would land
-                // after the incoming filename had already been resolved and
-                // wipe it. Whatever the printer reports next repopulates them.
+                // a blanking deferred to the main thread would land after the
+                // incoming filename had already been resolved and wipe it.
+                // Whatever the printer reports next repopulates them.
                 self->release_identity();
                 return;
             }
@@ -186,31 +190,6 @@ void ActivePrintMediaManager::set_api(IMoonrakerAPI* api) {
     if (api_) {
         register_moonraker_listeners();
     }
-}
-
-void ActivePrintMediaManager::set_thumbnail_source(const std::string& original_filename) {
-    // The override itself lives on PrinterState, which is the single authority
-    // for which print this is; this stays as the manager-facing entry point.
-    // Resolve-on-store happens there, for the reason it always did: Reprint can
-    // hand over the rewritten name directly.
-    printer_state_.print_state().set_print_identity_override(original_filename);
-
-    // If we have a current print filename, re-process it with the new source
-    const char* current =
-        lv_subject_get_string(printer_state_.print_state().get_print_filename_subject());
-    if (current && current[0] != '\0' && !original_filename.empty()) {
-        spdlog::info("[ActivePrintMediaManager] Re-processing with source override: {}",
-                     original_filename);
-        process_filename(current);
-    }
-}
-
-void ActivePrintMediaManager::clear_thumbnail_source() {
-    printer_state_.print_state().clear_print_identity_override();
-    last_effective_filename_.clear();
-    last_loaded_thumbnail_filename_.clear();
-    cancel_thumbnail_retry();
-    spdlog::debug("[ActivePrintMediaManager] Thumbnail source cleared");
 }
 
 void ActivePrintMediaManager::publish_thumbnail(const std::string& for_file,
@@ -428,6 +407,9 @@ void ActivePrintMediaManager::describe_archive_plate(const std::string& filename
                     const FileMetadata meta = three_mf::plate_file_metadata(*shown);
                     auto& print_state = printer_state_.print_state();
                     print_state.set_print_materials(materials_in_metadata(meta));
+                    helix::material_zoffset::MaterialZOffsetState::instance().note_print_file(
+                        helix::material_zoffset::first_filament(meta.filament_type));
+                    helix::print_cost::ActivePrintCost::instance().set_file(archive, meta);
                     if (meta.estimated_time > 0) {
                         print_state.set_estimated_print_time(static_cast<int>(meta.estimated_time));
                     }
@@ -477,8 +459,14 @@ void ActivePrintMediaManager::process_filename(const char* raw_filename) {
     }
     last_effective_filename_ = effective_filename;
 
+    // The last print's cost is not this one's, whether or not this file's
+    // metadata ever arrives to price it. Queued like the display name below,
+    // so it lands before any metadata reply this load starts.
+    helix::ui::queue_update("ActivePrintMediaManager::clear_print_cost",
+                            []() { helix::print_cost::ActivePrintCost::instance().clear(); });
+
     // Update display filename subject
-    std::string display_name = get_display_filename(effective_filename);
+    std::string display_name = get_job_display_name(effective_filename);
     spdlog::debug("[ActivePrintMediaManager] Display filename: {}", display_name);
 
     // Thread-safe update to display filename subject (RAII via unique_ptr)
@@ -591,13 +579,23 @@ void ActivePrintMediaManager::load_thumbnail_for_file(const std::string& filenam
 
     // One staleness context per load. Creating it bumps thumbnail_load_generation_,
     // so every callback still in flight from an earlier load now reports stale.
-    // Created only after the early-return checks, so no generation is burned when
-    // no async op starts. The context also carries our lifetime token, which is
+    // Created after the no-API return, so no generation is burned when nothing
+    // could load. The context also carries our lifetime token, which is
     // what lets it be handed straight to the thumbnail cache below.
     //
     // NOTE: is_valid() consults that token, so it is NOT a thread guard — every
     // check below sits inside an already-marshalled tok.defer() body (L081 Mech C).
     ThumbnailLoadContext ctx = ThumbnailLoadContext::create(lifetime_, &thumbnail_load_generation_);
+
+    // A job with no file behind it (Kalico's PRINT_PA_TOWER prints as "PA
+    // tower") has no metadata or thumbnail for Moonraker to give, and every
+    // retry of the lookup would fail the same way. Checked after the context
+    // above, so a reply still out for the previous file arrives stale.
+    if (!helix::gcode::names_a_print_file(filename)) {
+        spdlog::debug("[ActivePrintMediaManager] '{}' names no file - no metadata to load",
+                      filename);
+        return;
+    }
 
     // Resolve to original filename if this is a modified temp file
     // (Moonraker only has metadata for original files, not modified copies)
@@ -639,6 +637,10 @@ void ActivePrintMediaManager::load_thumbnail_for_file(const std::string& filenam
                 }
 
                 printer_state_.print_state().set_print_materials(materials_in_metadata(metadata));
+                helix::material_zoffset::MaterialZOffsetState::instance().note_print_file(
+                    helix::material_zoffset::first_filament(metadata.filament_type));
+                helix::print_cost::ActivePrintCost::instance().set_file(metadata_filename,
+                                                                        metadata);
 
                 // Slice layer heights power the Z-height current-layer derivation
                 // for printers whose slicer never reports a layer number. Thread
@@ -901,9 +903,7 @@ void ActivePrintMediaManager::load_thumbnail_for_file(const std::string& filenam
     );
 }
 
-// ============================================================================
 // Bounded thumbnail retry
-// ============================================================================
 
 uint32_t ActivePrintMediaManager::retry_delay_ms(int retry_number) {
     switch (retry_number) {
@@ -1053,9 +1053,7 @@ void ActivePrintMediaManager::on_retry_timer_fired() {
     load_thumbnail_for_file(retry_filename_);
 }
 
-// ============================================================================
 // Moonraker notification re-triggers
-// ============================================================================
 
 void ActivePrintMediaManager::register_moonraker_listeners() {
     if (!api_ || listener_api_ == api_) {
@@ -1083,19 +1081,15 @@ void ActivePrintMediaManager::register_moonraker_listeners() {
             std::string action;
             std::string item_path;
             std::string source_path;
-            const auto params_it = msg.find("params");
-            if (params_it != msg.end() && params_it->is_array() && !params_it->empty()) {
-                const json& p = (*params_it)[0];
-                if (p.is_object()) {
-                    action = json_util::safe_string(p, "action");
-                    const auto item_it = p.find("item");
-                    if (item_it != p.end() && item_it->is_object()) {
-                        item_path = json_util::safe_string(*item_it, "path");
-                    }
-                    const auto src_it = p.find("source_item");
-                    if (src_it != p.end() && src_it->is_object()) {
-                        source_path = json_util::safe_string(*src_it, "path");
-                    }
+            if (const json* p = json_util::notification_payload(msg)) {
+                action = json_util::safe_string(*p, "action");
+                auto* item_it = helix::json_util::find_object(*p, "item");
+                if (item_it != nullptr) {
+                    item_path = json_util::safe_string(*item_it, "path");
+                }
+                auto* src_it = helix::json_util::find_object(*p, "source_item");
+                if (src_it != nullptr) {
+                    source_path = json_util::safe_string(*src_it, "path");
                 }
             }
             token.defer("ActivePrintMediaManager::on_filelist_changed",
@@ -1150,7 +1144,7 @@ void ActivePrintMediaManager::handle_filelist_changed(const std::string& action,
                                                       const std::string& item_path,
                                                       const std::string& source_path) {
     // Main thread (marshalled via token.defer).
-    if (thumbnail_origin_ == ThumbnailOrigin::Fetched || last_effective_filename_.empty()) {
+    if (last_effective_filename_.empty()) {
         return;
     }
 
@@ -1159,6 +1153,24 @@ void ActivePrintMediaManager::handle_filelist_changed(const std::string& action,
     // guaranteed-to-fail retry ladder.
     if (action != "create_file" && action != "modify_file" && action != "move_file" &&
         action != "root_update") {
+        return;
+    }
+
+    if (thumbnail_origin_ == ThumbnailOrigin::Fetched) {
+        // A new file written under the loaded name (a same-name re-upload)
+        // makes the loaded media another file's: the thumbnail cache drops the
+        // copy the published path points at when Moonraker rewrites the
+        // thumbnails, so the path would name a missing file.
+        const std::string metadata_filename = resolve_gcode_filename(last_effective_filename_);
+        if (action == "root_update" ||
+            (item_path != metadata_filename && item_path != last_effective_filename_)) {
+            return;
+        }
+        spdlog::info("[ActivePrintMediaManager] '{}' replaced ({}) - reloading its media",
+                     metadata_filename, action);
+        publish_thumbnail(last_effective_filename_, no_thumbnail_placeholder());
+        thumbnail_origin_ = ThumbnailOrigin::None;
+        restart_media_load();
         return;
     }
 
@@ -1219,28 +1231,6 @@ void ActivePrintMediaManager::release_identity() {
     thumbnail_retry_count_ = 0;
     thumbnail_origin_ = ThumbnailOrigin::None;
     spdlog::debug("[ActivePrintMediaManager] Released print identity");
-}
-
-void ActivePrintMediaManager::clear_print_info() {
-    release_identity();
-
-    // Thread-safe clear of shared subjects. Deferred through the lifetime guard
-    // rather than a bare queue_update so the publish can route through
-    // publish_thumbnail() — the one enforcement point for the never-empty
-    // invariant — without a raw `this` outliving the manager.
-    lifetime_.defer("ActivePrintMediaManager::clear_print_info", [this]() {
-        // Everything for the previous print is being dropped, including the
-        // identity — there is no file this clear is "for".
-        publish_thumbnail("", no_thumbnail_placeholder());
-#if defined(HELIX_PLATFORM_ESP32)
-        // Releases the PSRAM buffer once the UI widgets have dropped their
-        // own references; this deferred body runs on the main thread, which
-        // the thumbnail's destructor requires.
-        printer_state_.print_state().set_print_psram_thumbnail(nullptr);
-#endif
-        printer_state_.print_state().set_print_display_filename("");
-        spdlog::debug("[ActivePrintMediaManager] Cleared print info subjects");
-    });
 }
 
 } // namespace helix

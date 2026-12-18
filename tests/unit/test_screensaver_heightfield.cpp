@@ -2,10 +2,14 @@
 
 #if HELIX_ENABLE_SCREENSAVER
 
+#include "../test_helpers/sample_checks.h"
 #include "../test_helpers/screensaver_sim_kit.h"
 #include "screensaver_heightfield.h"
 #include "screensaver_pixel_writer.h"
+#include "screensaver_workers.h"
 
+#include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdlib>
 #include <functional>
@@ -17,6 +21,7 @@ using helix::ui::bilinear_sample;
 using helix::ui::build_heightfield_slices;
 using helix::ui::DirtyRect;
 using helix::ui::FrameTarget;
+using helix::ui::HeightfieldColumns;
 using helix::ui::HeightfieldEdge;
 using helix::ui::HeightfieldFog;
 using helix::ui::HeightfieldRenderer;
@@ -62,10 +67,10 @@ class RowScene : public HeightfieldScene {
     RowScene(const HeightfieldView& view, RowFn row, ColorFn color)
         : view_(view), row_(std::move(row)), color_(std::move(color)) {}
 
-    void sample_slice(size_t index, const HeightfieldSlice& slice, float* heights,
-                      Rgb* colors) override {
+    void sample_slice(size_t index, const HeightfieldSlice& slice, const HeightfieldColumns& cols,
+                      float* heights, Rgb* colors) override {
         calls++;
-        for (int32_t x = 0; x < view_.w; x++) {
+        for (int32_t x = cols.x0; x < cols.x1; x++) {
             // row = horizon + (cam_h - h) * focal_y / z
             heights[x] =
                 view_.cam_h - (row_(index, x) - view_.horizon_row) * slice.z / view_.focal_y;
@@ -83,9 +88,7 @@ class RowScene : public HeightfieldScene {
 
 } // namespace
 
-// ============================================================================
 // Slices, fog, bilinear
-// ============================================================================
 
 TEST_CASE("slices run from near to far, each thicker by the grow factor",
           "[screensaver][heightfield]") {
@@ -173,9 +176,7 @@ TEST_CASE("bilinear sampling interpolates between cells and wraps or clamps",
     CHECK(bilinear_sample(grid, 2, 2, 0.0f, 1.5f, true) == Catch::Approx(1.0f));
 }
 
-// ============================================================================
 // render
-// ============================================================================
 
 TEST_CASE("samples cost columns times slices", "[screensaver][heightfield]") {
     const HeightfieldView v = test_view(40, 30, 20);
@@ -198,16 +199,18 @@ TEST_CASE("a near tall surface hides a far low one", "[screensaver][heightfield]
         v, [](size_t s, int32_t) { return s < 5 ? 10.0f : 20.0f; },
         [&](size_t s, int32_t) { return s < 5 ? near : far; });
     r.render(scene);
+    helix::test::SampleChecks samples;
     for (int32_t x = 0; x < v.w; x++) {
-        CHECK(r.top_at(x) == Catch::Approx(10.0f));
+        SAMPLE_CHECK(samples, r.top_at(x) == Catch::Approx(10.0f), x);
         for (int32_t y = 0; y < 10; y++) {
-            CHECK(r.coverage_at(x, y) == 0);
+            SAMPLE_CHECK(samples, r.coverage_at(x, y) == 0, x * v.h + y);
         }
         for (int32_t y = 10; y < v.h; y++) {
-            CHECK(r.coverage_at(x, y) == 255);
-            CHECK(r.color_at(x, y).b < 100);
+            SAMPLE_CHECK(samples, r.coverage_at(x, y) == 255, x * v.h + y);
+            SAMPLE_CHECK(samples, r.color_at(x, y).b < 100, x * v.h + y);
         }
     }
+    samples.done(static_cast<size_t>(v.w) * (1 + 10 + 2 * (v.h - 10)));
 }
 
 TEST_CASE("a span shades from this slice's colour at its top to the last slice's at its bottom",
@@ -372,6 +375,174 @@ TEST_CASE("depth records the slice where coverage first reached half",
     CHECK(r.depth_slice_at(2, 26) == 2);
 }
 
+namespace {
+
+/// Colors each column with what that column was given in the previous slice, the way a scene
+/// that keeps per-column state between slices does. Split, it colors only the wanted columns
+/// and paints the rest magenta, which a render that read them would show. Up to `lanes` lanes
+/// may call it at once; touched(lane) counts the columns each lane colored.
+class CarryScene : public HeightfieldScene {
+  public:
+    CarryScene(const HeightfieldView& view, bool split, size_t lanes = 1)
+        : view_(view), split_(split), lanes_(lanes) {
+        carried_.assign(static_cast<size_t>(view.w), Rgb{});
+        for (auto& t : touched_) {
+            t.assign(static_cast<size_t>(view.w), 0);
+        }
+    }
+
+    size_t max_lanes() const override {
+        return lanes_;
+    }
+    const std::vector<int>& touched(size_t lane) const {
+        return touched_[lane];
+    }
+    void clear_touched() {
+        for (auto& t : touched_) {
+            std::fill(t.begin(), t.end(), 0);
+        }
+    }
+
+    static float row(size_t s, int32_t x) {
+        return 40.0f +
+               12.0f * std::sin(0.7f * static_cast<float>(x) + 0.9f * static_cast<float>(s)) -
+               0.8f * static_cast<float>(s);
+    }
+
+    bool splits_heights() const override {
+        return split_;
+    }
+    void sample_heights(size_t index, const HeightfieldSlice& slice, const HeightfieldColumns& cols,
+                        float* heights) override {
+        for (int32_t x = cols.x0; x < cols.x1; x++) {
+            heights[x] =
+                view_.cam_h - (row(index, x) - view_.horizon_row) * slice.z / view_.focal_y;
+        }
+    }
+    void shade_slice(size_t index, const HeightfieldSlice& /*slice*/,
+                     const HeightfieldColumns& cols, const float* /*heights*/,
+                     const uint8_t* wanted, Rgb* colors) override {
+        for (int32_t x = cols.x0; x < cols.x1; x++) {
+            if (wanted != nullptr && wanted[x] == 0) {
+                colors[x] = Rgb{255, 0, 255};
+                continue;
+            }
+            colors[x] = carried_[x];
+            carried_[x] = Rgb{static_cast<uint8_t>(index * 9), static_cast<uint8_t>(x * 5), 100};
+            touched_[cols.lane][x]++;
+        }
+    }
+
+  private:
+    HeightfieldView view_;
+    bool split_;
+    size_t lanes_;
+    std::vector<Rgb> carried_;
+    std::array<std::vector<int>, helix::ui::kMaxRenderLanes> touched_;
+};
+
+/// Pixels, coverage, tops and front colors at which two renders disagree.
+size_t renders_differ(const HeightfieldRenderer& a, const HeightfieldRenderer& b,
+                      const HeightfieldView& v) {
+    size_t differing = 0;
+    for (int32_t x = 0; x < v.w; x++) {
+        differing += a.top_at(x) != b.top_at(x) ? 1 : 0;
+        differing += a.front_color_at(x) == b.front_color_at(x) ? 0 : 1;
+        for (int32_t y = 0; y < v.h; y++) {
+            differing += a.color_at(x, y) == b.color_at(x, y) ? 0 : 1;
+            differing += a.coverage_at(x, y) != b.coverage_at(x, y) ? 1 : 0;
+        }
+    }
+    return differing;
+}
+
+} // namespace
+
+TEST_CASE("a split scene renders exactly as it would with every column colored",
+          "[screensaver][heightfield]") {
+    const HeightfieldView v = test_view(48, 80, 40);
+    HeightfieldRenderer whole;
+    HeightfieldRenderer split;
+    whole.init(v);
+    split.init(v);
+    CarryScene every(v, false);
+    CarryScene wanted(v, true);
+    whole.render(every);
+    split.render(wanted);
+
+    CHECK(split.samples() == whole.samples());
+    CHECK(whole.shaded() == whole.samples());
+    // Columns a slice can't draw over go uncolored.
+    CHECK(split.shaded() < split.samples() * 3 / 4);
+    CHECK(renders_differ(split, whole, v) == 0);
+}
+
+TEST_CASE("a render split into lanes draws what one lane draws, each column in one lane",
+          "[screensaver][heightfield]") {
+    const size_t lanes = GENERATE(size_t{2}, size_t{3});
+    CAPTURE(lanes);
+    // Four chunks of columns, the last one short.
+    const int32_t w = 3 * helix::ui::kRenderChunkColumns + 7;
+    const HeightfieldView v = test_view(w, 80, 40);
+    HeightfieldRenderer one;
+    HeightfieldRenderer many;
+    one.init(v);
+    many.init(v);
+    CarryScene alone(v, true);
+    CarryScene shared(v, true, lanes);
+    helix::ui::SaverWorkers workers(lanes);
+    REQUIRE(workers.lanes() == lanes);
+    // Twice, so the second render also clears what each lane wrote in the first.
+    for (int pass = 0; pass < 2; pass++) {
+        shared.clear_touched();
+        one.render(alone);
+        many.render(shared, &workers);
+    }
+
+    CHECK(many.samples() == one.samples());
+    CHECK(many.shaded() == one.shaded());
+    CHECK(many.span_pixels() == one.span_pixels());
+    CHECK(renders_differ(many, one, v) == 0);
+    // Every column of the last render was colored by exactly one lane.
+    size_t columns_off_by_lanes = 0;
+    for (int32_t x = 0; x < v.w; x++) {
+        size_t lanes_here = 0;
+        for (size_t lane = 0; lane < lanes; lane++) {
+            lanes_here += shared.touched(lane)[x] != 0 ? 1 : 0;
+        }
+        columns_off_by_lanes += lanes_here == 1 ? 0 : 1;
+    }
+    CHECK(columns_off_by_lanes == 0);
+}
+
+TEST_CASE("a render leaves nothing of the last one where it draws less",
+          "[screensaver][heightfield]") {
+    HeightfieldView v = test_view(30, 60, 10);
+    v.track_depth = false;
+    HeightfieldRenderer r;
+    r.init(v);
+    RowScene tall(
+        v, [](size_t, int32_t x) { return 8.0f + static_cast<float>(x % 5); },
+        [](size_t, int32_t) { return Rgb{200, 200, 200}; });
+    RowScene low(
+        v, [](size_t, int32_t) { return 40.0f; }, [](size_t, int32_t) { return Rgb{9, 9, 9}; });
+    r.render(tall);
+    r.render(low);
+    std::vector<Rgb> frame(static_cast<size_t>(v.w) * v.h);
+    r.resolve(nullptr, Rgb{1, 2, 3}, 0, v.h, frame);
+    size_t stale = 0;
+    for (int32_t x = 0; x < v.w; x++) {
+        for (int32_t y = 0; y < 39; y++) {
+            stale += r.coverage_at(x, y) != 0 || !(r.color_at(x, y) == Rgb{}) ? 1 : 0;
+            stale += frame[static_cast<size_t>(y) * v.w + x] == Rgb{1, 2, 3} ? 0 : 1;
+        }
+    }
+    CHECK(stale == 0);
+    CHECK(r.coverage_at(5, 45) == 255);
+    CHECK(r.depth_data() == nullptr);
+    CHECK(r.depth_slice_at(5, 45) == HeightfieldRenderer::kNoDepth);
+}
+
 TEST_CASE("render allocates nothing and heap stays constant", "[screensaver][heightfield]") {
     HeightfieldView v = test_view(64, 48, 30);
     HeightfieldRenderer r;
@@ -394,9 +565,7 @@ TEST_CASE("render allocates nothing and heap stays constant", "[screensaver][hei
     CHECK(r.heap_bytes() == 0);
 }
 
-// ============================================================================
 // resolve and upscale
-// ============================================================================
 
 TEST_CASE("resolve composes under coverage over the background", "[screensaver][heightfield]") {
     HeightfieldView v = test_view(8, 20, 1);
@@ -471,6 +640,57 @@ TEST_CASE("a 2x upscale interpolates and a 4x one replicates, in either format",
     }
 }
 
+TEST_CASE("a 2x upscale gives each channel its own exact 3:1 bilinear mix",
+          "[screensaver][heightfield]") {
+    const PixelFormat format = GENERATE(PixelFormat::XRGB8888, PixelFormat::RGB565);
+    // A band inside the frame, so the vertical neighbour clamps at both of its edges.
+    const int32_t y_from = GENERATE(0, 2);
+    CAPTURE(static_cast<int>(format), y_from);
+    constexpr int32_t kW = 13;
+    constexpr int32_t kH = 9;
+    const int32_t y_to = y_from == 0 ? kH : 7;
+    std::vector<Rgb> frame(static_cast<size_t>(kW) * kH);
+    uint32_t seed = 0x2156u;
+    for (Rgb& c : frame) {
+        seed = seed * 1664525u + 1013904223u;
+        c = Rgb{static_cast<uint8_t>(seed >> 24), static_cast<uint8_t>(seed >> 16),
+                static_cast<uint8_t>(seed >> 8)};
+    }
+    // Pure red, green and blue cells, so a channel landing in another's place shows.
+    frame[0] = Rgb{255, 0, 0};
+    frame[static_cast<size_t>(kW) + 5] = Rgb{0, 255, 0};
+    frame[static_cast<size_t>(kW) * 3 + 12] = Rgb{0, 0, 255};
+
+    TestFrame got(kW * 2, kH * 2, format);
+    TestFrame want(kW * 2, kH * 2, format);
+    upscale_frame(frame, kW, kH, 2, y_from, y_to, got.target);
+
+    const auto at = [&](int32_t x, int32_t y) { return frame[static_cast<size_t>(y) * kW + x]; };
+    PixelWriter expect(want.target);
+    for (int32_t oy = y_from * 2; oy < y_to * 2; oy++) {
+        const int32_t sy = oy / 2;
+        const int32_t sy2 = std::clamp((oy & 1) == 0 ? sy - 1 : sy + 1, y_from, y_to - 1);
+        for (int32_t ox = 0; ox < kW * 2; ox++) {
+            const int32_t sx = ox / 2;
+            const int32_t side = (ox & 1) == 0 ? std::max(0, sx - 1) : std::min(kW - 1, sx + 1);
+            const auto mix = [&](uint8_t Rgb::*ch) {
+                const auto col = [&](int32_t x) { return 3 * (at(x, sy).*ch) + (at(x, sy2).*ch); };
+                return static_cast<uint8_t>((3 * col(sx) + col(side) + 8) >> 4);
+            };
+            expect.put_dithered(ox, oy, Rgb{mix(&Rgb::r), mix(&Rgb::g), mix(&Rgb::b)});
+        }
+    }
+    const PixelWriter read(got.target);
+    const PixelWriter ref(want.target);
+    helix::test::SampleChecks samples;
+    for (int32_t oy = y_from * 2; oy < y_to * 2; oy++) {
+        for (int32_t ox = 0; ox < kW * 2; ox++) {
+            SAMPLE_REQUIRE(samples, read.get(ox, oy) == ref.get(ox, oy), oy * kW * 2 + ox);
+        }
+    }
+    samples.done(static_cast<size_t>((y_to - y_from) * 2) * (kW * 2));
+}
+
 TEST_CASE("upscale writes only the rows asked for and returns that box",
           "[screensaver][heightfield]") {
     const PixelFormat format = GENERATE(PixelFormat::XRGB8888, PixelFormat::RGB565);
@@ -500,16 +720,17 @@ TEST_CASE("upscale writes only the columns asked for and returns that box",
     const DirtyRect box = upscale_frame(frame, 10, 6, scale, 1, 4, c.target, 3, 7);
     CHECK(box == DirtyRect{3 * scale, scale, 7 * scale - 1, 4 * scale - 1});
     const PixelWriter w(c.target);
+    helix::test::SampleChecks samples;
     for (int32_t y = 0; y < 6 * scale; y++) {
         for (int32_t x = 0; x < 10 * scale; x++) {
             const bool in = x >= box.x1 && x <= box.x2 && y >= box.y1 && y <= box.y2;
             const uint32_t bpp = helix::ui::pixel_bytes(format);
             const bool touched =
                 c.bytes[static_cast<size_t>(y) * c.target.stride + x * bpp] != 0x11;
-            CAPTURE(x, y);
-            CHECK(touched == in);
+            SAMPLE_CHECK(samples, touched == in, y * 10 * scale + x);
         }
     }
+    samples.done(static_cast<size_t>(6 * scale) * (10 * scale));
 }
 
 TEST_CASE("an odd-sized canvas never writes past a row", "[screensaver][heightfield]") {

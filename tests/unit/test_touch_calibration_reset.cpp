@@ -66,9 +66,7 @@ class TouchCalibrationResetFixture {
 
 } // namespace
 
-// ---------------------------------------------------------------------------
 // reset() from a half-captured point with the debounce gate armed
-// ---------------------------------------------------------------------------
 TEST_CASE_METHOD(TouchCalibrationResetFixture,
                  "TouchCalibrationPanel::reset clears mid-point session state",
                  "[touch][calibration][reset]") {
@@ -100,9 +98,7 @@ TEST_CASE_METHOD(TouchCalibrationResetFixture,
     REQUIRE_FALSE(press_pending());
 }
 
-// ---------------------------------------------------------------------------
 // reset() from VERIFY (a completed-but-not-accepted session)
-// ---------------------------------------------------------------------------
 TEST_CASE_METHOD(TouchCalibrationResetFixture,
                  "TouchCalibrationPanel::reset returns to clean start from VERIFY",
                  "[touch][calibration][reset]") {
@@ -140,9 +136,7 @@ TEST_CASE_METHOD(TouchCalibrationResetFixture,
     REQUIRE(current_sample_count() == 1);
 }
 
-// ---------------------------------------------------------------------------
 // reset() does not fire the completion callback (unlike cancel())
-// ---------------------------------------------------------------------------
 TEST_CASE_METHOD(TouchCalibrationResetFixture,
                  "TouchCalibrationPanel::reset does not invoke completion callback",
                  "[touch][calibration][reset]") {

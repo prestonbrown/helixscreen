@@ -13,6 +13,7 @@
 
 #include "../../include/lvgl_image_writer.h"
 #include "../lvgl_test_fixture.h"
+#include "../test_helpers/unique_temp_dir.h"
 #include "lvgl/lvgl.h"
 #include "lvgl/src/image/lv_image_decoder_private.h"
 #include "lvgl/src/misc/cache/instance/lv_image_cache.h"
@@ -30,7 +31,7 @@ namespace {
 
 /// Writes an ARGB8888 .bin whose decoded size is `w*h*4` bytes.
 std::string make_bin(const std::string& name, int w, int h) {
-    const std::string path = (std::filesystem::temp_directory_path() / name).string();
+    const std::string path = helix::test::unique_temp_file(name, "bin");
     std::vector<uint8_t> px(static_cast<size_t>(w) * h * 4, 0xA0);
     REQUIRE(write_lvgl_bin(path, w, h, LV_COLOR_FORMAT_ARGB8888, px.data(), px.size()));
     return path;

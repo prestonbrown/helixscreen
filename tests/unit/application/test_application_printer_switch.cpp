@@ -43,6 +43,7 @@
 #include "printer_cache_registry.h"
 #include "test_helpers/application_test_access.h"
 #include "test_helpers/config_test_access.h"
+#include "test_helpers/printer_cache_registry_test_access.h"
 #include "test_helpers/update_queue_test_access.h"
 
 #include <algorithm>
@@ -79,10 +80,6 @@ class PrinterSwitchFixture : public ApplicationTestFixture {
         helix::ConfigTestAccess::data(*cfg_) = data;
         helix::ConfigTestAccess::active_printer_id(*cfg_) = "alpha";
         helix::ConfigTestAccess::read_only_mode(*cfg_) = false;
-
-        // The restart paths fire the real registry. Registrations other tests left behind
-        // can capture objects that no longer exist, so start from an empty one.
-        helix::PrinterCacheRegistry::instance().clear();
 
         // Count per-printer cache invalidations without caring who triggers them.
         helix::PrinterCacheRegistry::instance().register_invalidator(
@@ -152,6 +149,9 @@ class PrinterSwitchFixture : public ApplicationTestFixture {
         ApplicationTestAccess::set_restart_hooks(app_, std::move(hooks));
     }
 
+    // The restart paths fire the real registry, so it starts empty: registrations
+    // other tests left behind can capture objects that no longer exist.
+    helix::ScopedPrinterCacheRegistry scoped_registry_;
     helix::Config* cfg_ = nullptr;
     Application app_;
     int invalidations_ = 0;
@@ -167,9 +167,7 @@ class PrinterSwitchFixture : public ApplicationTestFixture {
 
 } // namespace
 
-// ============================================================================
 // switch_printer() — re-entrancy latch
-// ============================================================================
 
 TEST_CASE_METHOD(PrinterSwitchFixture,
                  "PrinterSession::switch_printer is ignored while a soft restart is running",
@@ -192,9 +190,7 @@ TEST_CASE_METHOD(PrinterSwitchFixture,
     CHECK(ApplicationTestAccess::soft_restart_in_progress(app_));
 }
 
-// ============================================================================
 // switch_printer() — unknown printer id
-// ============================================================================
 
 TEST_CASE_METHOD(PrinterSwitchFixture,
                  "PrinterSession::switch_printer rejects an unknown printer without mutating state",
@@ -223,9 +219,7 @@ TEST_CASE_METHOD(PrinterSwitchFixture,
     CHECK_FALSE(ApplicationTestAccess::soft_restart_in_progress(app_));
 }
 
-// ============================================================================
 // cancel_add_printer_wizard() — recovery surgery
-// ============================================================================
 
 TEST_CASE_METHOD(
     PrinterSwitchFixture,
@@ -307,9 +301,7 @@ TEST_CASE_METHOD(
     CHECK(invalidations_ == 0);
 }
 
-// ============================================================================
 // Discovery session state across a printer scope
-// ============================================================================
 
 TEST_CASE_METHOD(PrinterSwitchFixture,
                  "Application: a new printer scope's first discovery counts as a hardware change "
@@ -323,19 +315,15 @@ TEST_CASE_METHOD(PrinterSwitchFixture,
 
     ApplicationTestAccess::type_mismatch_shown(app_) = true;
     ApplicationTestAccess::hardware_setup_prompt_shown(app_) = true;
-    ApplicationTestAccess::targeted_reconfig_shown(app_) = true;
 
     ApplicationTestAccess::reset_discovery_session(app_);
 
     CHECK(ApplicationTestAccess::note_hardware_fingerprint(app_, kSameHardware));
     CHECK_FALSE(ApplicationTestAccess::type_mismatch_shown(app_));
     CHECK_FALSE(ApplicationTestAccess::hardware_setup_prompt_shown(app_));
-    CHECK_FALSE(ApplicationTestAccess::targeted_reconfig_shown(app_));
 }
 
-// ============================================================================
 // Success paths: the order the soft restart runs its steps in
-// ============================================================================
 
 TEST_CASE_METHOD(
     PrinterSwitchFixture,

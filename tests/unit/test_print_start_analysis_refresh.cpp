@@ -26,6 +26,7 @@
 #include "moonraker_client_mock.h"
 #include "moonraker_manager.h"
 #include "print_start_collector.h"
+#include "printer_network_state.h"
 #include "printer_state.h"
 
 #include <algorithm>
@@ -296,4 +297,19 @@ TEST_CASE_METHOD(AnalysisRefreshFixture, "an analysis the printer refuses for go
     CHECK_FALSE(manager_.get_macro_analysis()->found);
     const auto& asked = api_.transfers_mock().config_downloads();
     CHECK(std::count(asked.begin(), asked.end(), "printer.cfg") == 1);
+}
+
+TEST_CASE_METHOD(AnalysisRefreshFixture, "the first layer completes an active pre-print",
+                 "[print_preparation][print_start][collector]") {
+    CollectorScope scope;
+    auto collector = scope.moonraker.print_start_collector();
+    REQUIRE(collector);
+    collector->start();
+    REQUIRE(collector->is_active());
+    for (const int layer : {0, 1}) {
+        get_printer_state().update_from_status(
+            {{"print_stats", {{"state", "printing"}, {"info", {{"current_layer", layer}}}}}});
+        settle();
+    }
+    CHECK_FALSE(collector->is_active());
 }

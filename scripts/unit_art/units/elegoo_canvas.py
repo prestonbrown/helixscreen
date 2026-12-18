@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Elegoo Canvas: a clear smoked shell around a black frame, four tubes leaving the bottom.
 
-Proportions read off the front photo, 1000 px across the shell. No backend reports one, so it
-is drawn but has no row in kShellRows. The photo does not show how the lanes leave the unit
-toward the printer, so it claims no built-in selector.
+Proportions read off the front photo, 1000 px across the shell. COSMOS drives it through its AFC
+fork, which types the unit "canvas"; the four lanes run to a 4-way hub at the toolhead, so the
+unit has no built-in selector and its combiner is external.
 """
 from .. import feeder, kit
 from ..kit import UnitDef
@@ -55,4 +55,5 @@ def _tubes(scene, colors, width):
 
 SPOOLS, STUBS = feeder.looks(_body, W / 2, D, _tubes)
 UNIT = UnitDef("elegoo_canvas", 4, SPOOLS, feeder.tray_strip(0x1a1b1f, 0x5ab0ff), stub_art=STUBS)
-UNIT.tray.lane_join = "block"
+UNIT.tray.combiner = "external"
+UNIT.tray.port_block = True

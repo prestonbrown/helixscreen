@@ -52,9 +52,7 @@ json base_services() {
 
 } // namespace
 
-// ============================================================================
 // The reported bug: crowsnest failed + relative URL
-// ============================================================================
 
 TEST_CASE("failed camera service hides a webcam the probe cannot check", "[1351][webcam]") {
     json services = base_services();
@@ -83,9 +81,7 @@ TEST_CASE("a stopped (not crashed) camera service also counts as down", "[1351][
     REQUIRE(owning_service_is_down(crowsnest_cam(), services));
 }
 
-// ============================================================================
 // Fail-open: every way of NOT knowing must leave the camera available
-// ============================================================================
 
 TEST_CASE("absent service_state leaves the webcam available", "[1351][webcam]") {
     REQUIRE_FALSE(owning_service_is_down(crowsnest_cam(), json::object()));
@@ -140,9 +136,7 @@ TEST_CASE("malformed service_state entries fail open", "[1351][webcam]") {
     }
 }
 
-// ============================================================================
 // Resolving WHICH unit owns a webcam entry
-// ============================================================================
 
 TEST_CASE("a healthy streamer wins over a failed supervisor beside it", "[1351][webcam]") {
     // ustreamer running standalone with a broken crowsnest still installed:
@@ -182,9 +176,7 @@ TEST_CASE("a service named exactly like its unit needs no table row", "[1351][we
     REQUIRE(owning_service_is_down(cam, services));
 }
 
-// ============================================================================
 // extract_service_state — accepts the shapes discovery actually holds
-// ============================================================================
 
 TEST_CASE("extract_service_state unwraps the JSON-RPC envelope", "[1351][webcam]") {
     json services = base_services();

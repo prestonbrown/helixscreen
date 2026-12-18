@@ -193,9 +193,9 @@ usage() {
     echo "                 Without either, a fresh install on a computer with a"
     echo "                 desktop asks (no terminal: desktop), and an existing"
     echo "                 install keeps its flavour"
-    echo "  --auto-update  Also write the [update_manager helixscreen] stanza"
-    echo "                 into the mod's user.moonraker.conf (opt-in: a stanza"
-    echo "                 is a real side effect)"
+    echo "  --auto-update  Accepted and ignored: a mod-host install adds the"
+    echo "                 Mainsail/Fluidd update entry to the mod's"
+    echo "                 user.moonraker.conf whenever Moonraker can update it safely"
     echo "  --target-root DIR  Install into a disk image's root filesystem at DIR,"
     echo "                 for image builders: needs --platform pi|pi32 and --local FILE."
     echo "                 Starts nothing and asks no Moonraker; what needs the booted"
@@ -219,8 +219,8 @@ usage() {
     echo "  $0 --clean            # Remove old install completely, then install"
     echo "  $0 --clean --yes      # Same, without the interactive confirmation"
     echo "  $0 --version v1.1.0   # Install specific version"
-    echo "  $0 --local /tmp/helixscreen-ad5m.tar.gz  # Install from local file"
-    echo "  $0 --desktop helixscreen-x86-desktop-v1.1.0.tar.gz  # Same, no --local needed"
+    echo "  $0 --local /tmp/helixscreen-ad5m.zip  # Install from local file"
+    echo "  $0 --desktop helixscreen-x86-desktop.zip  # Same, no --local needed"
     echo "  ./helixscreen/install.sh --desktop  # Install the package you extracted"
     echo "  $0 --standalone       # Self-managed install beside the mod (mod hosts)"
     echo "  $0 --desktop          # x86_64: a window on your desktop, for your user"
@@ -242,7 +242,6 @@ parse_installer_args() {
     package_dir=""
     skip_kiauh_registration=false
     MOD_PAYLOAD_ROOT=""
-    HELIX_MOD_PAYLOAD_UPDATES=""
     STANDALONE_INSTALL=""
     MOD_PAYLOAD_FLAG_GIVEN=""
     # shellcheck disable=SC2034  # consumed by record_install_source (printer_seed.sh)
@@ -346,8 +345,10 @@ parse_installer_args() {
                 shift
                 ;;
             --auto-update)
-                # shellcheck disable=SC2034  # consumed by moonraker.sh (configure_moonraker_updates)
-                HELIX_MOD_PAYLOAD_UPDATES=1
+                # Compat no-op: a payload install writes the stanza by itself
+                # whenever Moonraker can update it safely
+                # (payload_updater_blocker), so there is nothing to opt into.
+                log_info "--auto-update is no longer needed: the updater entry is written whenever it is safe"
                 shift
                 ;;
             --no-mod-payload)
@@ -367,10 +368,8 @@ parse_installer_args() {
                 shift 2
                 ;;
             --mod-payload-updates)
-                # Deprecated alias for --auto-update.
-                log_info "--mod-payload-updates is deprecated; use --auto-update"
-                # shellcheck disable=SC2034  # consumed by moonraker.sh (configure_moonraker_updates)
-                HELIX_MOD_PAYLOAD_UPDATES=1
+                # Deprecated alias for --auto-update, itself a compat no-op.
+                log_info "--mod-payload-updates is deprecated and no longer needed"
                 shift
                 ;;
             --mod-payload)
@@ -550,19 +549,14 @@ payload_legacy_adopt_or_warn() {
 
     # A prior adopt recorded its choice; resuming it is not relocation.
     if [ "$(read_payload_root_record 2>/dev/null || true)" = "$legacy" ]; then
-        INSTALL_DIR="$legacy"
-        validate_install_dir "$INSTALL_DIR" || exit 1
+        payload_take_legacy_root "$legacy"
         log_info "Payload root: resuming the adopted root $INSTALL_DIR"
         log_info "(recorded in $(host_payload_root_record); clear that file to re-choose)"
         return 0
     fi
 
     if payload_legacy_prompt_adopt "$legacy"; then
-        INSTALL_DIR="$legacy"
-        # The probe's platform-keyed candidate, not an operator path: the
-        # name gate still applies (a legacy root is a canonical platform
-        # root, so this cannot fail on a real rig).
-        validate_install_dir "$INSTALL_DIR" || exit 1
+        payload_take_legacy_root "$legacy"
         log_info "Adopted the existing install at $INSTALL_DIR as the payload root"
         log_info "(outside the mod's git tree, so a Forge-X OTA cannot remove it)"
         # The service STAYS: it is the ONE boot path this adopted root has,
@@ -589,6 +583,20 @@ payload_legacy_adopt_or_warn() {
     log_warn "  rm -rf $legacy"
     log_warn "Or adopt that root as the payload root:"
     log_warn "  --payload-root $legacy"
+}
+
+# Make legacy root @1 this run's install root. It sits outside the mod's
+# chroot and boots from its host S90, so the in-chroot spelling
+# resolve_chroot_daemon_dir found for the mod's default root names another
+# tree: left set, it would bake that tree into the S90's DAEMON_DIR and the
+# updater stanza's path:. The probe's platform-keyed candidate, not an
+# operator path: the name gate still applies (a legacy root is a canonical
+# platform root, so this cannot fail on a real rig).
+payload_take_legacy_root() {
+    INSTALL_DIR="$1"
+    # shellcheck disable=SC2034  # consumed by service.sh and moonraker.sh
+    HELIX_CHROOT_DAEMON_DIR=""
+    validate_install_dir "$INSTALL_DIR" || exit 1
 }
 
 # Ask the adopt question on the terminal, which tty_confirm reaches under
@@ -749,7 +757,20 @@ install_platform_hooks() {
 
     if [ -n "$platform_hook" ]; then
         deploy_platform_hooks "$INSTALL_DIR" "$platform_hook"
+        return
     fi
+    image_ships_helixscreen_units "$platform" || return 0
+
+    # The image must not keep an earlier install's stock hooks: the launcher
+    # sources platform/hooks.sh whenever it exists, and the recorded key, in
+    # the install dir or printer_data, has restore-user-config.sh copy it back
+    # after a web update.
+    local stale
+    { echo "${INSTALL_DIR}/platform/hooks.sh"; _ledger_candidates .platform_hook; } |
+        while IFS= read -r stale; do
+            [ -e "$stale" ] || [ -L "$stale" ] || continue
+            rm -f "$stale" 2>/dev/null || $SUDO rm -f "$stale" 2>/dev/null || true
+        done
 }
 
 # Print the post-detection platform banner.
@@ -824,6 +845,8 @@ print_platform_banner() {
 # every other platform.
 print_k2_stock_ai_notice() {
     [ "${1:-}" = "k2" ] || return 0
+    # The community image keeps its own stack: nothing stock was disabled.
+    image_ships_helixscreen_units "$1" && return 0
 
     log_warn "Creality's stock AI failure detection service is now DISABLED on this"
     log_warn "  printer: HelixScreen replaces the stock UI (/etc/init.d/app), which also"
@@ -868,11 +891,88 @@ _refuse_uninstall_from_install_dir() {
     esac
 }
 
-# Refuse to run on a device where HelixScreen is managed by the firmware
-# (e.g. PAXX's Snapmaker U1 firmware, which bind-mounts our binary over
-# /usr/bin/gui, supervises it via lmd, and owns updates through a pinned
-# helixscreen-pkg). Running the standalone installer there would trample the
-# firmware-managed setup. Detection: either marker present ⇒ firmware-managed.
+# `gui` in the `[components]` section of PAXX's extended2.cfg, the switch that
+# selects which touchscreen UI the firmware runs, read the way PAXX's
+# extended-config.py reads it (Python configparser): `#` and `;` start a comment
+# line, `:` or `=` ends the key, keys are case-insensitive, a line indented deeper
+# than its key continues the value, duplicate sections merge and the last value
+# wins. Prints the value and returns 0; returns 1 when the file or the key is
+# absent (the hook then takes its default, snapmaker); returns 2 when the file
+# cannot be read or does not parse. The HelixPrint plugin reads the same file in
+# moonraker-plugin/helix_signal_migration.py#paxx_selected_gui, and
+# tests/shell/test_firmware_managed_guard.bats holds the two to the same answers.
+_paxx_selected_gui() {
+    [ -e "$1" ] || return 1
+    [ -r "$1" ] || return 2
+    awk '
+        function ltrim(s) { sub(/^[ \t\f\v]+/, "", s); return s }
+        function rtrim(s) { sub(/[ \t\f\v]+$/, "", s); return s }
+        function put(v) { if (target == "c") { cval = v; cset = 1 } else if (target == "d") { dval = v; dset = 1 } }
+        function get() { return target == "c" ? cval : dval }
+        {
+            line = $0
+            sub(/\r$/, "", line)
+            text = rtrim(ltrim(line))
+            c = substr(text, 1, 1)
+            if (c == "#" || c == ";") next
+            if (text == "") { pending = pending "\n"; next }
+            match(line, /[^ \t\f\v]/)
+            indent = RSTART - 1
+            if (in_section && opt != "" && indent > indent_level) {
+                if (target != "") put(get() pending "\n" text)
+                pending = ""
+                next
+            }
+            pending = ""
+            indent_level = indent
+            close_at = 0
+            for (i = length(text); i > 2; i--) if (substr(text, i, 1) == "]") { close_at = i; break }
+            if (c == "[" && close_at > 2) {
+                section = substr(text, 2, close_at - 2)
+                in_section = 1; opt = ""; target = ""
+                if (section == "components") has_components = 1
+                next
+            }
+            if (!in_section) { bad = 1; exit }
+            colon = index(text, ":"); equals = index(text, "=")
+            delim = colon
+            if (equals && (!delim || equals < delim)) delim = equals
+            opt = ""; target = ""
+            if (!delim) { bad = 1; next }
+            opt = tolower(rtrim(substr(text, 1, delim - 1)))
+            if (opt == "") { bad = 1; next }
+            if (opt == "gui" && section == "components") target = "c"
+            if (opt == "gui" && section == "DEFAULT") target = "d"
+            if (target != "") put(ltrim(substr(text, delim + 1)))
+        }
+        END {
+            if (bad) exit 2
+            if (cset) { print cval; exit 0 }
+            if (has_components && dset) { print dval; exit 0 }
+            exit 1
+        }
+    ' "$1"
+}
+
+# Refuse to run where the firmware runs HelixScreen itself: PAXX's Snapmaker U1
+# firmware, whose lmd hook (etc/hooks/lmd.d/30-helixscreen.sh) bind-mounts the
+# binary of its pinned package over /usr/bin/gui when /oem/apps/helixscreen/latest/
+# bin/helix-screen is executable and `[components] gui` in
+# /oem/printer_data/config/extended/extended2.cfg selects helixscreen. That file is
+# the only one the hook reads, and it defaults gui to snapmaker. PAXX ships the hook
+# whatever gui says, so the hook file alone proves nothing, and a package directory
+# beside our install runs only through the hook. Where the hook and the package are
+# present but the config cannot be read or parsed, the guard refuses: the hook would
+# bind nothing there, but which UI the user chose is unknown.
+#
+# The HelixPrint plugin asks the same question in
+# moonraker-plugin/helix_signal_migration.py#paxx_runs_helixscreen. The in-app
+# updater asks a narrower one in helix::board::firmware_manages_updates()
+# (src/platform/board_identity.cpp): whether the running binary is the package's.
+# They differ only where our install runs while PAXX also binds its package (gui
+# switched to helixscreen after our install): the app offers the update and this
+# guard refuses it, every night, without touching anything. The refusal is the
+# safe side.
 #
 # Advanced users can force past the guard with HELIX_IGNORE_FIRMWARE_MANAGED=1.
 # Tests set HELIX_FIRMWARE_MANAGED_MARKER to a temp root to exercise the guard
@@ -884,33 +984,43 @@ _refuse_if_firmware_managed() {
     fi
 
     _fw_root="${HELIX_FIRMWARE_MANAGED_MARKER:-}"
-    _fw_dir_marker="${_fw_root}/oem/apps/helixscreen"
-    _fw_hook_marker="${_fw_root}/etc/hooks/lmd.d/30-helixscreen.sh"
+    _fw_hook="${_fw_root}/etc/hooks/lmd.d/30-helixscreen.sh"
+    _fw_cfg="${_fw_root}/oem/printer_data/config/extended/extended2.cfg"
+    _fw_package_bin="${_fw_root}/oem/apps/helixscreen/latest/bin/helix-screen"
 
-    if [ -d "$_fw_dir_marker" ] || [ -f "$_fw_hook_marker" ]; then
-        if [ -d "$_fw_dir_marker" ]; then
-            _fw_detected="$_fw_dir_marker"
-        else
-            _fw_detected="$_fw_hook_marker"
-        fi
-        log_error "=========================================="
-        log_error "HelixScreen is managed by your firmware on this device."
-        log_error "Detected: $_fw_detected"
-        log_error "=========================================="
-        log_error ""
-        log_error "Use the firmware configuration to enable, disable, or update"
-        log_error "HelixScreen (Snapmaker Components > Touchscreen GUI)."
-        log_error "Do NOT run this installer — it would overwrite the"
-        log_error "firmware-managed setup."
-        log_error ""
-        log_error "To override this check anyway (advanced users), re-run with:"
-        log_error "  HELIX_IGNORE_FIRMWARE_MANAGED=1 sh install.sh"
-        exit 1
-    fi
+    [ -f "$_fw_hook" ] || return 0
+    [ -x "$_fw_package_bin" ] || return 0
+    _fw_gui=$(_paxx_selected_gui "$_fw_cfg")
+    case $? in
+        0) [ "$_fw_gui" = "helixscreen" ] || return 0 ;;
+        1) return 0 ;;
+        *) _fw_gui="unreadable" ;;
+    esac
+
+    _fw_detected="$_fw_hook and $_fw_package_bin (${_fw_cfg}: [components] gui: ${_fw_gui})"
+    log_error "=========================================="
+    log_error "HelixScreen is managed by your firmware on this device."
+    log_error "Detected: $_fw_detected"
+    log_error "=========================================="
+    log_error ""
+    log_error "Use the firmware configuration to enable, disable, or update"
+    log_error "HelixScreen (Snapmaker Components > Touchscreen GUI)."
+    log_error "Do NOT run this installer — it would overwrite the"
+    log_error "firmware-managed setup."
+    log_error ""
+    log_error "To override this check anyway (advanced users), re-run with:"
+    log_error "  HELIX_IGNORE_FIRMWARE_MANAGED=1 sh install.sh"
+    exit 1
 }
 
 # Main installation flow
 main() {
+    # A tree's modes never depend on the caller's umask: the K1's ssh sessions
+    # run under 077, which leaves the new install root and everything beneath
+    # it owner-only, and the service started from that session inherits it.
+    # Files meant to be private are written with explicit modes of their own.
+    umask 022
+
     # Probe the host once, before anything consults it: the mod-ownership
     # guard backs set_install_paths' install-dir gate (and detect_tmp_dir's
     # override branch), so HOST_MOD_ROOT must already be probed by then.
@@ -948,6 +1058,18 @@ main() {
     # Detect platform. On x86 the flavour is part of the answer: a desktop
     # install is platform x86-desktop from here on, with its own download.
     platform=$(detect_platform)
+    if [ "$platform" = "unsupported" ]; then
+        local platform_hint_answer
+        platform_hint_answer=$(platform_hint "$(uname -m)")
+        case "$platform_hint_answer" in
+            "") ;;
+            "- "*) log_warn "Ignoring the platform hint: ${platform_hint_answer#- }" ;;
+            *)
+                platform=${platform_hint_answer%% *}
+                log_info "Platform ${platform}, from ${platform_hint_answer#* } (detection found none)"
+                ;;
+        esac
+    fi
     print_platform_banner "$platform"
     resolve_x86_flavour
     _progress_emit platform "$platform"
@@ -1072,6 +1194,8 @@ main() {
         log_info "Installing the package next to this installer: ${version} (${package_platform})"
     elif [ -z "$version" ]; then
         version=$(get_latest_version "$download_platform")
+        # shellcheck disable=SC2034  # read by signature.sh (_check_resolved_release)
+        _VERSION_IS_LATEST=true
     fi
     # A prerelease installed by name, as --version, an archive whose name
     # carries it, or the package beside the installer, puts the install on
@@ -1135,6 +1259,13 @@ download_step() {
 # left it out of the count, or the [n/N] numbering is wrong.
 apply_install() {
     local uis stopping seed_pid
+
+    # Before any service starts, so none inherits helix-screen's OOM score.
+    # Not earlier: everything before confirm_point only reads (--dry-run).
+    reset_inherited_oom_score_adj
+
+    # The release's signature is judged before anything below changes the machine.
+    verify_release_before_changes "$version" "$download_platform"
 
     if [ "${platform:-}" = "x86-desktop" ]; then
         apply_desktop_install
@@ -1355,6 +1486,7 @@ apply_install() {
     INSTALL_COMPLETE=1
 
     cleanup_old_install
+    cleanup_install_copies
     cleanup_migrated_install
     cleanup_superseded_payload
     cleanup_stale_cache_dirs
@@ -1364,9 +1496,7 @@ apply_install() {
     cleanup_on_success
     print_summary "$version"
 
-    if [ "$platform" = "ad5m" ] || [ "$platform" = "k1" ] || [ "$platform" = "k2" ]; then
-        log_note "You may need to reboot for the display to update."
-    fi
+    print_reboot_note "$platform"
 
     # Last thing on screen: the safety feature this install took away.
     print_k2_stock_ai_notice "$platform"

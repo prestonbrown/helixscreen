@@ -21,10 +21,8 @@ struct SlotInfo;
  * isolation (`tests/unit/test_filament_display_name.cpp`).
  *
  * The algorithmic color name (`helix::get_color_name_from_hex()`) is the last
- * naming layer, but it is **not** called from here: `ui_color_picker.h` pulls in
- * `ui_modal.h` and `subject_managed_panel.h`, and dragging LVGL into this
- * translation unit would defeat the point. The caller computes it and passes it
- * as `color_fallback`.
+ * naming layer, but it is **not** called from here, so this header stays free of
+ * every UI dependency. The caller computes it and passes it as `color_fallback`.
  */
 
 namespace helix {
@@ -195,8 +193,9 @@ inline constexpr size_t kSlotCardCrowdedMaterialBytes = 4;
  * when the card shows one line.
  */
 struct SlotCardLines {
-    std::string name;  ///< Upper line; empty = no upper line
-    std::string lower; ///< The material, or the name when the lane has no material
+    std::string name;               ///< Upper line; empty = no upper line
+    std::string lower;              ///< The material, or the name when the lane has no material
+    bool lower_is_material = false; ///< lower reads the material text, not the name
 };
 
 /**

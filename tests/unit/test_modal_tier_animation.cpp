@@ -7,6 +7,7 @@
 #include "ui_modal.h"
 
 #include "../lvgl_ui_test_fixture.h"
+#include "../test_helpers/process_async_timers.h"
 #include "core/update_queue.h"
 #include "display_settings_manager.h"
 #include "helix-xml/src/xml/lv_xml.h"
@@ -51,12 +52,11 @@ class TreeOrderModal : public Modal {
 void fire_one_shots_before_queue() {
     for (int safety = 0; safety < 100; ++safety) {
         lv_timer_t* t = lv_timer_get_next(nullptr);
-        while (t && !(t->repeat_count > 0 && t->period == 0 && t->timer_cb))
+        while (t && !(t->repeat_count > 0 && t->period == 0 && t->timer_cb && !t->paused))
             t = lv_timer_get_next(t);
         if (!t)
             return;
-        t->repeat_count--;
-        t->timer_cb(t);
+        helix::test::fire_timer_once(t);
     }
 }
 

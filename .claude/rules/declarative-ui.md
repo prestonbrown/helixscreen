@@ -8,13 +8,15 @@ paths:
 
 **DATA in C++, APPEARANCE in XML, Subjects connect them.**
 
-**Absolute for new code.** The tree still carries a few hundred sites that break these
-rules (`scripts/check_imperative_ui.py --summary`): some deliberate pragmatism from when
+**Absolute for new code.** The tree still carries sites that break these
+rules (`scripts/check_imperative_ui.py --summary` prints the current count): some deliberate pragmatism from when
 the XML engine could not express what was needed, some plain mistakes that got through
 review. Both are debt, tracked in prestonbrown/helixscreen#1140 and being ported.
 **Existing imperative code is not precedent.** Do not imitate a nearby site because it is
 there, and do not opportunistically refactor one as a side effect of an unrelated change.
-The gate ratchets: the count may fall, never rise.
+The imperative-ui and orphan-subjects design ratchets (`scripts/design_ratchets.py`) name every
+new site at commit and at the gate. A warning is not permission: find the binding that
+replaces the site.
 
 | # | Rule | ❌ NEVER | ✅ ALWAYS |
 |---|------|----------|----------|
@@ -27,6 +29,14 @@ The gate ratchets: the count may fall, never rise.
 | 7 | **NO C++ derived subject for compound conditions** | Hand-written observer that combines 2+ subjects (`a \|\| b > c`) | XML `<subject_expr name="x" expr="a or b gt c"/>` or inline `cond="a or b gt c"` on `bind_flag_if`/`bind_state_if`/`bind_style_if` (word forms; `&&`/`<` need XML escaping) |
 | 8 | **NO C++ create-and-wire loop for repeated fragments** | `for(int i=0;i<n;i++) { lv_obj_create(...); ... }` in C++ | XML `<repeat count="4">…$i…</repeat>` (fixed) or `<repeat count="a_subject">…${i}…</repeat>` (reactive rebuild). See `docs/devel/LVGL9_XML_GUIDE.md` § "Repeating fragments with `<repeat>`". Measured layout, computed callbacks and data population still belong in C++; `<repeat>` only replaces the widget-creation loop |
 | 9 | **A hold that acts ends its press** | A tap on `short_clicked` (a slow tap then does nothing), a flag the hold handler sets to swallow the tap, or a hold handler that acts and leaves the press running (its release also fires `clicked`) | The tap binds `clicked`; the `long_pressed` handler calls `helix::ui::end_press(e)` when it acts and leaves the press alone when it declines. Gated by `scripts/check_hold_ends_press.py`. See `docs/devel/LVGL9_XML_GUIDE.md` § "Tap and hold" |
+
+**Data lists:** a list whose length comes from data (devices, macros, sensors) is a C++ loop
+of `lv_xml_create(parent, "<row component>", props)`, never `lv_obj_create` plus setters: the
+row's markup, styles, bindings and `<event_cb user_data="$index">` live in the component, and C++
+passes data. A dropdown's data-driven options bind with `bind_options="string_subject"`. C++ that
+fills a component's container asks `lv_xml_component_get_slot(instance, "slot")` for a declared
+`<slot>` instead of finding it by name. A fixed set of carousel pages is written as `<ui_carousel>`
+children; `ui_carousel_add_item` is for a page per data item.
 
 **Structural exceptions - C++ is correct here, permanently:**
 
@@ -42,6 +52,22 @@ The gate ratchets: the count may fall, never rise.
 | Widget pool recycling, chart data, animations | Churn or per-frame data that a subject would not model |
 
 Genuinely un-declarative site? Annotate it: `// DECLARATIVE_OK: <reason>`.
+
+## Reuse before you build
+
+**A new component is the last resort, not the first move.** Before writing one, search
+`ui_xml/components/`, `ui_xml/styles.xml` and `src/ui/components/` for a widget that already
+shows the same concept: compare structure and purpose, since a near-twin usually has another
+name (a pill, a chip, a badge; a status dot in two step lists). Then:
+
+| Found | Do |
+|-------|----|
+| One that fits | Use it |
+| One that is too limited | Propose extending it (a prop, a variant, a binding) and discuss it; never copy its markup or styles under a new name |
+| Nothing, or a concept that is novel or fundamentally different | Build it, bound to subjects, and say in the commit which existing widgets you checked |
+
+Copied style pairs and hand-redrawn twins of a component are debt the same way imperative
+sites are: they drift apart silently.
 
 ## Design Tokens (MANDATORY)
 

@@ -15,6 +15,7 @@
 #include "../helix_test_fixture.h"
 #include "../test_helpers/filament_sensor_manager_test_access.h"
 #include "../test_helpers/log_capture.h"
+#include "../test_helpers/printer_state_test_access.h"
 #include "ams_types.h"
 #include "core/update_queue.h"
 #include "filament_sensor_manager.h"
@@ -193,7 +194,7 @@ TEST_CASE("bypass arming: a wrapped SET_FILAMENT_SENSOR is bypassed for the rena
     BypassArmingFixture fx;
     // A [gcode_macro SET_FILAMENT_SENSOR] with rename_existing saves the state
     // as a user setting; the temporary arm and restore go to the builtin.
-    REQUIRE(fx.api->hardware().parse_sensor_toggle_command(
+    REQUIRE(helix::writable_hardware(*fx.api).parse_sensor_toggle_command(
         json{{"gcode_macro set_filament_sensor",
               {{"rename_existing", "_SET_FILAMENT_SENSOR"}, {"gcode", "..."}}}}));
     fx.seed_toolhead_sensor(/*firmware_enabled=*/false);

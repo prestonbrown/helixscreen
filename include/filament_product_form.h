@@ -22,6 +22,7 @@ struct FilamentFormValues {
     std::string nozzle_max; ///< numeric text; blank -> omit
     std::string nozzle;     ///< recommended nozzle temp; blank -> omit
     std::string bed;        ///< bed temp; blank -> omit
+    std::string chamber;    ///< chamber temp; blank -> omit
     std::string density;    ///< g/cm^3; blank -> omit
 };
 
@@ -37,7 +38,7 @@ bool validate_product_form(const FilamentFormValues& v, std::string& error_out);
 
 /// Build the SPARSE product JSON written to config/user_filaments.json. Always
 /// emits `id`, `type`, and `"source":"user"`. Emits `brand`/`name` only when
-/// non-empty; `nozzle_min`/`nozzle_max`/`nozzle`/`bed` as integers and
+/// non-empty; `nozzle_min`/`nozzle_max`/`nozzle`/`bed`/`chamber` as integers and
 /// `density` as a float ONLY for fields the user actually filled in — a blank
 /// numeric field is omitted so it never clobbers an inherited/catalog value on
 /// merge. NOTE the JSON keys deliberately differ from the EffectiveFilament

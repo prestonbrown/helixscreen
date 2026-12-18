@@ -15,6 +15,7 @@
 #include "../../src/ui/theme/theme_manager_internal.h"
 #include "../lvgl_test_fixture.h"
 #include "../lvgl_ui_test_fixture.h"
+#include "../test_helpers/sample_checks.h"
 #include "core/subject.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "lvgl/lvgl.h"
@@ -148,6 +149,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "theme constants match the golden snapshot",
     std::istringstream a(actual), e(expected.str());
     std::string al, el, section;
     int line = 0;
+    helix::test::SampleChecks samples;
     while (true) {
         const bool ha = static_cast<bool>(std::getline(a, al));
         const bool he = static_cast<bool>(std::getline(e, el));
@@ -157,8 +159,9 @@ TEST_CASE_METHOD(LVGLUITestFixture, "theme constants match the golden snapshot",
         if (ha && al.rfind("## ", 0) == 0)
             section = al;
         INFO("section " << section << ", line " << line);
-        REQUIRE(al == el);
+        SAMPLE_REQUIRE(samples, al == el, line);
     }
+    samples.done(static_cast<size_t>(line));
 }
 
 // theme_manager_init scans every top-level ui_xml file, component-local <consts> included,
@@ -252,12 +255,10 @@ TEST_CASE_METHOD(LVGLUITestFixture, "theme subjects exist once the theme is init
 // theme_manager_deinit() delegates to this. It runs on a local instance because
 // tearing down the process-wide subjects mid-test would strip observers that
 // other modules hold for the life of the fixture.
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "ThemeSubjects::deinit drops every observer and resets the generation",
+TEST_CASE_METHOD(LVGLTestFixture, "ThemeSubjects::deinit drops every observer",
                  "[theme_pins][theme]") {
-    helix::theme_detail::ThemeSubjects subs;
-    subs.changed.init_int(0);
-    subs.generation = 7;
+    helix::theme::detail::ThemeSubjects subs;
+    subs.changed.init_int(7);
     subs.breakpoint.init_int(2);
     subs.breakpoint_v.init_int(3);
     subs.is_portrait.init_int(0);
@@ -286,7 +287,6 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK_FALSE(subs.is_portrait.is_live());
     CHECK_FALSE(subs.is_ultrawide.is_live());
     CHECK_FALSE(subs.swatches_live());
-    CHECK(subs.generation == 0);
 
     // A second deinit is a no-op rather than a double free.
     subs.deinit();
@@ -305,17 +305,17 @@ TEST_CASE("size suffix ladder agrees across its users", "[theme_pins][theme]") {
                         {"_xxlarge", 6, 1001}};
     for (const Row& r : rows) {
         INFO(r.suffix);
-        CHECK(helix::theme_detail::tier_for_suffix(r.suffix) == r.tier);
+        CHECK(helix::theme::detail::tier_for_suffix(r.suffix) == r.tier);
         CHECK(std::string(theme_manager_get_breakpoint_suffix(r.resolution)) == r.suffix);
-        CHECK(helix::theme_detail::has_dynamic_suffix(std::string("space_md") + r.suffix));
-        CHECK_FALSE(helix::theme_detail::has_dynamic_suffix(r.suffix));
+        CHECK(helix::theme::detail::has_dynamic_suffix(std::string("space_md") + r.suffix));
+        CHECK_FALSE(helix::theme::detail::has_dynamic_suffix(r.suffix));
     }
-    CHECK(helix::theme_detail::has_dynamic_suffix("screen_bg_light"));
-    CHECK(helix::theme_detail::has_dynamic_suffix("screen_bg_dark"));
-    CHECK_FALSE(helix::theme_detail::has_dynamic_suffix("space_md"));
-    CHECK_FALSE(helix::theme_detail::has_dynamic_suffix("space_md_larger"));
-    CHECK(helix::theme_detail::tier_for_suffix("_light") == -1);
-    CHECK(helix::theme_detail::tier_for_suffix("") == -1);
+    CHECK(helix::theme::detail::has_dynamic_suffix("screen_bg_light"));
+    CHECK(helix::theme::detail::has_dynamic_suffix("screen_bg_dark"));
+    CHECK_FALSE(helix::theme::detail::has_dynamic_suffix("space_md"));
+    CHECK_FALSE(helix::theme::detail::has_dynamic_suffix("space_md_larger"));
+    CHECK(helix::theme::detail::tier_for_suffix("_light") == -1);
+    CHECK(helix::theme::detail::tier_for_suffix("") == -1);
 }
 
 namespace {
@@ -346,4 +346,17 @@ TEST_CASE_METHOD(LVGLUITestFixture, "a repeat init keeps the theme_changed gener
     CHECK(generation() == g);
     CHECK(g_changed_fires == 0);
     lv_observer_delete(obs);
+}
+
+// Every theme_changed observer reruns only when the value moves, so a change
+// notified after another writer moved the subject must still move it.
+TEST_CASE_METHOD(LVGLUITestFixture, "a theme change always moves the theme_changed generation",
+                 "[theme_pins][theme]") {
+    lv_subject_t* changed = theme_manager_get_changed_subject();
+    lv_subject_set_int(changed, generation() + 1);
+    const int moved = generation();
+
+    theme_manager_notify_change();
+
+    CHECK(generation() != moved);
 }

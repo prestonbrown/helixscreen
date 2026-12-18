@@ -75,8 +75,9 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Buffer Status modal follows the backend whi
                  "[modals][buffer_status][live]") {
     AmsState::instance().init_subjects(true);
     test::RegisteredBackend<AmsBackendMock> mock(4);
-    // Neither Happy Hare nor AFC: the modal's own filament-pressure view.
-    mock->set_tool_changer_mode(true);
+    // A type with no buffer rows of its own, neither Happy Hare nor AFC: the
+    // modal's own filament-pressure view.
+    mock->set_ace_identity();
     set_pressure(*mock, 0.32f);
     land_backend_update();
 
@@ -85,7 +86,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Buffer Status modal follows the backend whi
     ui::UpdateQueue::instance().drain();
 
     REQUIRE(subject_int("buf_type") == 3);
-    CHECK(subject_int("buf_status") == static_cast<int>(ui::ClogMeterStatus::Warning));
+    CHECK(subject_int("buf_status") == static_cast<int>(ui::ClogMeterStatus::Ok));
     CHECK(subject_text("buf_value") == "FPS 32%");
     CHECK(subject_text("buf_target") == "target 50%");
     CHECK(subject_text("buf_description") == "Running tight");
@@ -127,7 +128,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Buffer Status modal trace keeps scrolling w
                  "[modals][buffer_status][live]") {
     AmsState::instance().init_subjects(true);
     test::RegisteredBackend<AmsBackendMock> mock(4);
-    mock->set_tool_changer_mode(true);
+    mock->set_ace_identity();
     set_pressure(*mock, 0.32f);
     land_backend_update();
 
@@ -151,7 +152,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
                  "[modals][buffer_status][live][fill]") {
     AmsState::instance().init_subjects(true);
     test::RegisteredBackend<AmsBackendMock> mock(4);
-    mock->set_tool_changer_mode(true);
+    mock->set_ace_identity();
     set_compression_only(*mock, 0.32f);
     land_backend_update();
 
@@ -182,10 +183,10 @@ TEST_CASE_METHOD(LVGLUITestFixture,
         CHECK(subject_text("buf_description") == "Above target");
         CHECK(subject_int("buf_status") == static_cast<int>(ui::ClogMeterStatus::Ok));
     }
-    SECTION("near full is a fault") {
+    SECTION("near full is a warning, never a fault") {
         set_compression_only(*mock, 0.97f);
         land_backend_update();
-        CHECK(subject_int("buf_status") == static_cast<int>(ui::ClogMeterStatus::Fault));
+        CHECK(subject_int("buf_status") == static_cast<int>(ui::ClogMeterStatus::Warning));
     }
     SECTION("no set point: the pressure alone, still a gauge") {
         set_compression_only(*mock, 0.53f, -1.0f);
@@ -205,7 +206,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
                  "[modals][buffer_status][live][fill]") {
     AmsState::instance().init_subjects(true);
     test::RegisteredBackend<AmsBackendMock> mock(4);
-    mock->set_tool_changer_mode(true);
+    mock->set_ace_identity();
     set_pressure(*mock, 0.32f);
     land_backend_update();
 
@@ -213,10 +214,34 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     REQUIRE(modal.show(test_screen()));
     ui::UpdateQueue::instance().drain();
 
-    CHECK(subject_text("buf_trace_caption") == "last 60 s · LOOSE up, TIGHT down");
+    CHECK(subject_text("buf_trace_caption") == "last 60 s · TENSION up, COMPRESSION down");
     CHECK(subject_text("buf_description") == "Running tight");
     REQUIRE(modal.slider() != nullptr);
     CHECK(modal.slider()->gauge() == BufferGauge::Bias);
+
+    modal.hide();
+    ui::UpdateQueue::instance().drain();
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture, "Buffer Status modal opens with the flow explanation closed",
+                 "[modals][buffer_status][live][flow_help]") {
+    AmsState::instance().init_subjects(true);
+    test::RegisteredBackend<AmsBackendMock> mock(4);
+    mock->set_ace_identity();
+    land_backend_update();
+
+    BufferStatusModalProbe modal;
+    REQUIRE(modal.show(test_screen()));
+    ui::UpdateQueue::instance().drain();
+
+    // The flow (i) was left open when the modal was dismissed.
+    lv_subject_set_int(lv_xml_get_subject(nullptr, "buf_flow_help_open"), 1);
+    modal.hide();
+    ui::UpdateQueue::instance().drain();
+
+    REQUIRE(modal.show(test_screen()));
+    ui::UpdateQueue::instance().drain();
+    CHECK(subject_int("buf_flow_help_open") == 0);
 
     modal.hide();
     ui::UpdateQueue::instance().drain();

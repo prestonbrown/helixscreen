@@ -21,7 +21,7 @@ class PrinterState;
 
 /**
  * @file ui_print_light_timelapse.h
- * @brief Light and timelapse button controls extracted from PrintStatusPanel
+ * @brief Light and timelapse button controls of PrintStatusPanel
  *
  * Manages the light and timelapse toggle buttons on the print status panel:
  * - Light button: Toggles the chamber light and shows its state
@@ -104,21 +104,21 @@ class PrintLightTimelapseControls {
 
   private:
     //
-    // === Dependencies ===
+    // Dependencies
     //
 
     helix::IMoonrakerAPI* api_ = nullptr;
     helix::PrinterState* printer_state_ = nullptr;
 
     //
-    // === Subject Management ===
+    // Subject Management
     //
 
     SubjectManager subjects_;
     bool subjects_initialized_ = false;
 
     //
-    // === Light State ===
+    // Light State
     //
 
     ObserverGuard led_state_observer_;
@@ -127,7 +127,7 @@ class PrintLightTimelapseControls {
     char light_button_buf_[8] = "\xF3\xB0\x8C\xB6"; // MDI lightbulb_outline (off state)
 
     //
-    // === Timelapse State ===
+    // Timelapse State
     //
 
     bool timelapse_enabled_ = false;

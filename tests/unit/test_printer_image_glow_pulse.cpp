@@ -7,10 +7,10 @@
 #include "display_settings_manager.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "lvgl/lvgl_private.h"
-#include "panel_widget_manager.h"
 #include "panel_widget_registry.h"
 #include "printer_image_regions.h"
 #include "printer_state.h"
+#include "printer_temperature_state.h"
 #include "src/ui/panel_widgets/printer_image_widget.h"
 
 #include "../catch_amalgamated.hpp"
@@ -31,8 +31,6 @@ void settle() {
 TEST_CASE_METHOD(LVGLUITestFixture,
                  "callouts: a climbing bed's glow breathes in image opacity and rests at full",
                  "[printer_image][callouts]") {
-    helix::init_widget_registrations();
-    helix::PanelWidgetManager::instance().init_widget_subjects();
     ImageRegions r;
     r.src_w = 1601;
     r.src_h = 1204;
@@ -45,7 +43,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     const bool prev_animations = display.get_animations_enabled();
     display.set_animations_enabled(true);
 
-    PrinterImageWidget widget;
+    PrinterImageWidget widget("printer_image");
     auto* comp =
         static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "panel_widget_printer_image", nullptr));
     REQUIRE(comp);

@@ -18,9 +18,7 @@
 
 namespace helix::ui {
 
-// ============================================================================
 // Construction / Destruction
-// ============================================================================
 
 ContextMenu::ContextMenu() {
     spdlog::trace("[ContextMenu] Constructed");
@@ -67,9 +65,7 @@ ContextMenu& ContextMenu::operator=(ContextMenu&& other) noexcept {
     return *this;
 }
 
-// ============================================================================
 // Active-menu registry and the XML callbacks that route through it
-// ============================================================================
 
 ContextMenu* ContextMenu::active() {
     // The backdrop can be destroyed without going through hide(): a screen swap takes
@@ -102,9 +98,7 @@ void ContextMenu::register_shared_callbacks() {
     });
 }
 
-// ============================================================================
 // Public API
-// ============================================================================
 
 void ContextMenu::set_action_callback(ActionCallback callback) {
     action_callback_ = std::move(callback);
@@ -143,14 +137,12 @@ bool ContextMenu::show_impl(lv_obj_t* parent, int item_index, lv_obj_t* anchor, 
         return false;
     }
 
-    // Store state
     parent_ = parent;
     item_index_ = item_index;
     anchor_mode_ = mode;
     anchor_align_ = align;
     anchor_widget_ = anchor;
 
-    // Create context menu from XML
     menu_ = static_cast<lv_obj_t*>(lv_xml_create(parent, xml_component_name(), nullptr));
     if (!menu_) {
         spdlog::error("[ContextMenu] Failed to create menu from XML: {}", xml_component_name());
@@ -200,6 +192,7 @@ bool ContextMenu::show_impl(lv_obj_t* parent, int item_index, lv_obj_t* anchor, 
 void ContextMenu::hide() {
     if (!menu_)
         return;
+    on_hide();
 
     if (s_active_ == this) {
         s_active_ = nullptr;
@@ -309,9 +302,7 @@ int32_t ContextMenu::row_width_for_text(lv_obj_t* row, lv_obj_t* label, const ch
     return width;
 }
 
-// ============================================================================
 // Protected Helpers
-// ============================================================================
 
 lv_obj_t* ContextMenu::card() const {
     return menu_ ? lv_obj_find_by_name(menu_, menu_card_name()) : nullptr;
@@ -345,9 +336,7 @@ void ContextMenu::dispatch_action(int action) {
     }
 }
 
-// ============================================================================
 // Row sizing
-// ============================================================================
 
 // DECLARATIVE_OK: measured layout. A menu card sized `width="content"` cannot stretch
 // its rows declaratively — LVGL flex has no cross-axis stretch, and giving a row
@@ -412,15 +401,47 @@ void ContextMenu::stretch_rows_to_card(lv_obj_t* menu_card) {
     stretch_rows_in(menu_card);
 }
 
-// ============================================================================
 // Fitting the card to the screen
-// ============================================================================
 
 // DECLARATIVE_OK: measured layout. Whether the stacked card overflows depends on how
 // many rows the backend left visible, which is only known after on_created() has run
 // and the layout has been measured — there is no subject to bind a structural
 // conditional to at build time. The widget tree is identical in both layouts, so this
 // only flips one container's flex flow; nothing is created or destroyed.
+namespace {
+
+// Height of a plugin column showing only its first @p keep children, padding
+// included; 0 when it has no more than that, since it has nothing to give up.
+int32_t plugin_column_floor_h(lv_obj_t* column, uint32_t keep) {
+    if (lv_obj_get_child_count(column) <= keep) {
+        return 0;
+    }
+    lv_obj_t* first = lv_obj_get_child(column, 0);
+    lv_obj_t* last_kept = lv_obj_get_child(column, static_cast<int32_t>(keep - 1));
+    return lv_obj_get_y2(last_kept) - lv_obj_get_y(first) + 1 +
+           lv_obj_get_style_space_top(column, LV_PART_MAIN) +
+           lv_obj_get_style_space_bottom(column, LV_PART_MAIN) +
+           lv_obj_get_style_border_width(column, LV_PART_MAIN) * 2;
+}
+
+// Height of the tallest visible column on the same line as @p column; 0 when it
+// has the line to itself.
+int32_t tallest_column_beside(lv_obj_t* column) {
+    lv_obj_t* parent = lv_obj_get_parent(column);
+    int32_t tallest = 0;
+    for (uint32_t i = 0; parent && i < lv_obj_get_child_count(parent); i++) {
+        lv_obj_t* other = lv_obj_get_child(parent, static_cast<int32_t>(i));
+        if (!other || other == column || lv_obj_is_hidden(other) ||
+            lv_obj_get_y(other) != lv_obj_get_y(column)) {
+            continue;
+        }
+        tallest = std::max(tallest, lv_obj_get_height(other));
+    }
+    return tallest;
+}
+
+} // namespace
+
 void ContextMenu::fit_card_to_screen(lv_obj_t* menu_card) {
     lv_obj_t* backdrop = lv_obj_get_parent(menu_card);
     if (!backdrop)
@@ -488,6 +509,28 @@ void ContextMenu::fit_card_to_screen(lv_obj_t* menu_card) {
         }
     }
 
+    // A long column of plugin rows scrolls by itself, so it never pushes the app's
+    // own actions off a short screen. It gives up height only where that brings
+    // the card within the screen: never below the tallest column beside it, which
+    // sets the card's height anyway, nor below its heading and two rows. Short of
+    // that the whole card scrolls instead, so no scroll area sits inside another.
+    lv_obj_t* plugins = lv_obj_find_by_name(menu_card, kPluginColumnName);
+    if (plugins && !lv_obj_is_hidden(plugins) && lv_obj_get_height(menu_card) > available_h) {
+        const int32_t excess = lv_obj_get_height(menu_card) - available_h;
+        const int32_t plugin_h = lv_obj_get_height(plugins);
+        const int32_t target_h = plugin_h - excess;
+        const int32_t floor_h =
+            plugin_column_floor_h(plugins, static_cast<uint32_t>(kPluginColumnMinRows));
+        const int32_t beside_h = tallest_column_beside(plugins);
+        if (floor_h > 0 && target_h >= std::max(floor_h, beside_h)) {
+            lv_obj_set_style_max_height(plugins, target_h, LV_PART_MAIN);
+            lv_obj_set_scrollable(plugins, true);
+            lv_obj_set_scroll_dir(plugins, LV_DIR_VER);
+            lv_obj_update_layout(menu_card);
+            spdlog::debug("[ContextMenu] Plugin column capped at {}px, scrollable", target_h);
+        }
+    }
+
     // Even side by side the card can outgrow a very short screen, so cap it and let
     // the remainder scroll rather than fall off the edge.
     if (lv_obj_get_height(menu_card) > available_h) {
@@ -544,8 +587,7 @@ void ContextMenu::tidy_column_groups(lv_obj_t* columns) {
     }
 
     // A group heading only earns its space when there is another group to tell it
-    // apart from. Alone, it restates the card header one line below it — the
-    // external-spool menu read "External Spool" and then "Spool".
+    // apart from. Alone, it restates the card header one line below it.
     for (uint32_t i = 0; i < col_cnt; i++) {
         lv_obj_t* col = lv_obj_get_child(columns, i);
         if (!col)
@@ -565,9 +607,7 @@ void ContextMenu::tidy_column_groups(lv_obj_t* columns) {
     }
 }
 
-// ============================================================================
 // Positioning
-// ============================================================================
 
 lv_point_t ContextMenu::compute_card_pos(lv_point_t card, lv_area_t anchor, lv_point_t bounds,
                                          int32_t margin, int32_t gap, AnchorMode mode,
@@ -640,9 +680,9 @@ lv_point_t ContextMenu::compute_card_pos(lv_point_t card, lv_area_t anchor, lv_p
 
     // High edge first, low edge LAST, on both axes. A card larger than the backdrop
     // gets pushed to a negative origin by the high-edge clamp, and a negative origin
-    // clips the header and the first row off the top — the failure #1212 was about.
-    // Clamping the low edge afterwards turns that into an overflowing tail instead,
-    // which is at least scrollable.
+    // clips the header and the first row off the top (#1212). Clamping the low edge
+    // afterwards turns that into an overflowing tail instead, which is at least
+    // scrollable.
     if (x + card.x > bounds.x - margin) {
         x = bounds.x - card.x - margin;
     }
@@ -858,7 +898,6 @@ void ContextMenu::attach_caret(lv_obj_t* menu_card, CaretPlacement caret, int32_
 }
 
 void ContextMenu::position_card(lv_obj_t* menu_card) {
-    // Update layout to get accurate dimensions
     lv_obj_update_layout(menu_card);
 
     lv_obj_t* backdrop = lv_obj_get_parent(menu_card);

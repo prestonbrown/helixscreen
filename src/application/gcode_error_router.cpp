@@ -7,6 +7,7 @@
 #include "ui_notification.h"
 #include "ui_toast_manager.h"
 
+#include "abort_manager.h"
 #include "ams_state.h"
 #include "app_globals.h"
 #include "core/update_queue.h"
@@ -14,24 +15,30 @@
 #include "error_event.h"
 #include "error_modal_view.h"
 #include "fault_surface_correlation.h"
+#include "filament_sensor_manager.h"
 #include "firmware_fault_codes.h"
 #include "gcode_response_lines.h"
 #include "i_moonraker_api.h"
 #include "i_moonraker_client.h"
+#include "json_utils.h"
 #include "klipper_error_table.h"
 #include "lvgl.h"
 #include "moonraker_error.h"
 #include "moonraker_types.h"
 #include "print_control_buttons.h"
+#include "printer_discovery.h"
 #include "printer_event_journal.h"
+#include "printer_print_state.h"
 #include "printer_recovery_service.h"
 #include "printer_state.h"
 #include "recovery_modal_presenter.h"
 #include "rpc_error_correlation.h"
+#include "runout_surface_ownership.h"
 
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
+#include <string>
 #include <vector>
 
 namespace helix {
@@ -45,10 +52,11 @@ constexpr const char* kFaultNotifyHandlerName = "fault_raise_notifier";
 /// Moonraker notify frames carry their payload as the first element of a
 /// params array; a frame without a non-empty one has nothing to read.
 const nlohmann::json* first_notify_param(const nlohmann::json& msg) {
-    if (!msg.contains("params") || !msg["params"].is_array() || msg["params"].empty()) {
+    const nlohmann::json* params = helix::json_util::find_array(msg, "params");
+    if (!params || params->empty()) {
         return nullptr;
     }
-    return &msg["params"][0];
+    return &(*params)[0];
 }
 
 /// How long a coded raise displaces a pending prose copy of the same fault.
@@ -70,6 +78,18 @@ constexpr uint32_t kRpcReportClaimMs = 1500;
 /// How long a recover toast stays tappable. Longer than a plain toast: the
 /// user has to read the fault and decide, not just notice it.
 constexpr uint32_t kRecoverToastMs = 15000;
+
+/// A toast for a runout the runout dialog on screen already explains would
+/// cover that dialog, which is the account of it.
+bool runout_dialog_explains(const ErrorEvent& e, PresentAs how) {
+    if ((how != PresentAs::TOAST && how != PresentAs::TOAST_WITH_RECOVER) || e.runout_lane < 0 ||
+        !FilamentSensorManager::instance().runout_explained(e.runout_lane)) {
+        return false;
+    }
+    spdlog::info("[GcodeError] Runout dialog explains lane {} - no toast: {}", e.runout_lane,
+                 e.detail);
+    return true;
+}
 
 /// Owns one recover toast's action for as long as the toast can be tapped.
 /// See present_recover_toast() for why this is heap-allocated with a timer
@@ -241,12 +261,21 @@ bool GcodeErrorRouter::should_surface_replay(double entry_time, double now) {
 // firmware slice links it without this TU's error-routing dependency web.
 
 std::string GcodeErrorRouter::truncate_for_toast(std::string text) {
-    // UTF-8 byte truncation can land mid-codepoint. Wrapping text in
-    // ToastManager would make this truncation unnecessary.
-    constexpr size_t kMaxLen = 80;
-    if (text.size() > kMaxLen) {
-        text = text.substr(0, kMaxLen - 3) + "...";
+    // The toast wraps, so a macro's refusal arrives whole, instruction and
+    // all ("... run G28 deliberately before changing tools."). The cap only
+    // bounds a runaway line to a few wrapped lines and keeps the text inside
+    // the notification history's fixed-size row. The cut backs off to a
+    // UTF-8 lead byte so it never splits a codepoint.
+    constexpr const char* kEllipsis = "...";
+    if (text.size() <= kToastTextMaxBytes) {
+        return text;
     }
+    size_t cut = kToastTextMaxBytes - std::char_traits<char>::length(kEllipsis);
+    while (cut > 0 && (static_cast<unsigned char>(text[cut]) & 0xC0) == 0x80) {
+        --cut;
+    }
+    text.resize(cut);
+    text += kEllipsis;
     return text;
 }
 
@@ -254,9 +283,9 @@ std::string GcodeErrorRouter::truncate_for_toast(std::string text) {
 //
 // MoonrakerRequestTracker::route_response() records the RAW Klipper-supplied
 // `error.message`, so the identity we look up is `raw_detail` — Klipper's
-// wording before clean_error_text() rewrote it. Matching on `detail` alone
-// misses every message the cleaner touches ("Must home axis first" ->
-// "Must home axes first"), which double-toasts a single rejection.
+// own wording. Matching on `detail` alone misses every message the wording
+// table rewords ("Must home axis first" reads as a cause and a fix), which
+// double-toasts a single rejection.
 //
 // `detail` stays as a fallback for classifiers that leave `raw_detail` empty
 // (the AMS backends, whose detail already IS the raw text). The match remains
@@ -281,8 +310,11 @@ ClassifyContext GcodeErrorRouter::current_classify_context() {
     // A failure inside a host-side pre-start block is PrintPreparationManager's
     // to report, and claiming a print is running would offer a Resume that has
     // nothing to resume.
-    ctx.is_printing =
-        get_printer_state().print_state().get_print_job_state() == PrintJobState::PRINTING;
+    const PrintJobState job = get_printer_state().print_state().get_print_job_state();
+    ctx.is_printing = job == PrintJobState::PRINTING;
+    ctx.is_job_paused = job == PrintJobState::PAUSED;
+    ctx.hw = &get_printer_state().get_discovery();
+    ctx.interrupt_requested = AbortManager::instance().interrupted_a_command();
     return ctx;
 }
 
@@ -341,6 +373,15 @@ void GcodeErrorRouter::present_recovery_modal(const ErrorEvent& e) {
         presenter_.forget_handled_fault();
     }
     presenter_.present(e);
+}
+
+bool dialog_restates_shown_cause(const ErrorEvent& e, PresentAs how) {
+    // Only a dialog stands a dialog down, never a toast. A dialog with recovery
+    // actions always opens: the cause's dialog may not have offered them.
+    if (how != PresentAs::MODAL || e.command_refusal)
+        return false;
+    return fault_surface_correlation::modal_recently_surfaced_within(e.detail) ||
+           fault_surface_correlation::modal_recently_surfaced_within(e.raw_detail);
 }
 
 RecoverDispatch decide_recover_dispatch(const ErrorEvent& e) {
@@ -492,6 +533,8 @@ void GcodeErrorRouter::present_deferred(const ErrorEvent& e, PresentAs how) {
                 spdlog::info("[GcodeError] Suppressing held prose presentation "
                              "(coded raise carries our wording): {}",
                              c->ev.detail);
+            } else if (runout_dialog_explains(c->ev, c->how)) {
+                // The dialog came up inside the hold.
             } else {
                 r->show_deferred(c->ev, c->how, c->short_form);
             }
@@ -512,6 +555,7 @@ void GcodeErrorRouter::show_deferred(const ErrorEvent& e, PresentAs how,
     case PresentAs::MODAL:
         // CRITICAL without a recovery action -- see helix::ui::modal_title_for().
         ui_notification_printer_fault(helix::ui::modal_title_for(e), e.detail.c_str());
+        helix::runout_ownership::note_fault_alert(e, helix::ui::modal_title_for(e));
         break;
     case PresentAs::MODAL_WITH_RECOVER:
         present_recovery_modal(e);
@@ -521,7 +565,16 @@ void GcodeErrorRouter::show_deferred(const ErrorEvent& e, PresentAs how,
             return; // nothing was shown; do not count it
         break;
     case PresentAs::TOAST:
-        ui_notification_error(lv_tr("Klipper Error"), short_form.c_str(), /*modal=*/false);
+        if (e.notice) {
+            if (e.title.empty())
+                ui_notification_warning(short_form.c_str());
+            else
+                ui_notification_warning(e.title.c_str(), short_form.c_str());
+            break;
+        }
+        // A classifier that named the fault leads with that name.
+        ui_notification_error(e.title.empty() ? lv_tr("Klipper Error") : e.title.c_str(),
+                              short_form.c_str(), /*modal=*/false);
         break;
     case PresentAs::NONE:
         return;
@@ -569,7 +622,7 @@ void GcodeErrorRouter::process_line(const std::string& line, bool firmware_repor
     // Firmware that reports structured fault codes gets asked before the
     // phrase-based classifier: a code is a stable identity, the sentence is not.
     if (!ev)
-        ev = faultcodes::classify(get_printer_state().get_discovery(), line);
+        ev = faultcodes::classify(get_printer_state().get_discovery(), line, ctx);
     if (!ev) {
         ev = error_classify::classify(line, ctx);
         // Nobody claimed the line but the phrase classifier: this is the
@@ -579,6 +632,10 @@ void GcodeErrorRouter::process_line(const std::string& line, bool firmware_repor
     }
     if (!ev)
         return;
+    if (ev->leftover) {
+        spdlog::info("[GcodeError] Not surfacing a fault left over from an ended job: {}", line);
+        return;
+    }
 
     // Every classifier's detail reaches the user, and a backend or an unknown
     // fault code passes the firmware's text through verbatim, so an envelope in
@@ -598,8 +655,15 @@ void GcodeErrorRouter::process_line(const std::string& line, bool firmware_repor
         ev->severity = ErrorSeverity::WARNING;
     }
 
-    spdlog::error("[GcodeError] sev={} src={} code={}: {}", static_cast<int>(ev->severity),
-                  static_cast<int>(ev->source), ev->code.empty() ? "-" : ev->code, ev->detail);
+    spdlog::log(ev->notice ? spdlog::level::info : spdlog::level::err,
+                "[GcodeError] sev={} src={} code={}{}: {}", static_cast<int>(ev->severity),
+                static_cast<int>(ev->source), ev->code.empty() ? "-" : ev->code,
+                ev->notice ? " notice" : "", ev->detail);
+    // Support threads need the firmware's exact line, which worded text replaces.
+    if (!ev->raw_detail.empty() && ev->raw_detail != ev->detail) {
+        spdlog::log(ev->notice ? spdlog::level::info : spdlog::level::err,
+                    "[GcodeError] firmware said: {}", ev->raw_detail);
+    }
 
     // Release an optimistic Pause/Resume spinner. A RESUME macro can refuse by
     // printing `!!` and returning normally, so the gcode.script RPC still
@@ -607,8 +671,11 @@ void GcodeErrorRouter::process_line(const std::string& line, bool firmware_repor
     // otherwise sit disabled on "Resuming..." until the backstop. The buttons
     // decide whether this error ended the action. Deliberately BEFORE the
     // RPC-dedup return below: that suppression is about avoiding a duplicate
-    // *toast*, not about whether the command failed.
-    ui::PrintControlButtons::instance().notify_printer_error(ev->detail);
+    // *toast*, not about whether the command failed. A notice reports no
+    // failure, so it leaves a pending action alone.
+    if (!ev->notice) {
+        ui::PrintControlButtons::instance().notify_printer_error(ev->detail);
+    }
 
     // Cross-source dedup: when an RPC caller triggered the gcode that
     // emitted this error, the caller's error_cb already surfaced a
@@ -644,6 +711,18 @@ void GcodeErrorRouter::process_line(const std::string& line, bool firmware_repor
         spdlog::info("[GcodeError] Suppressing duplicate toast (already surfaced): {}", ev->detail);
         return;
     }
+    const bool modal_arm = how == PresentAs::MODAL || how == PresentAs::MODAL_WITH_RECOVER;
+    if (dialog_restates_shown_cause(*ev, how)) {
+        spdlog::info("[GcodeError] Suppressing duplicate dialog (already surfaced): {}",
+                     ev->detail);
+        return;
+    }
+
+    // Not recorded as surfaced: every head's runout shares one detail text,
+    // and another head's runout must still reach the screen.
+    if (runout_dialog_explains(*ev, how)) {
+        return;
+    }
 
     bool surfaced = true;
     // Plain toasts are always held for the RPC-correlation window. On a
@@ -655,7 +734,7 @@ void GcodeErrorRouter::process_line(const std::string& line, bool firmware_repor
     // arms too, not just toasts.
     const bool coded_twin_may_follow =
         prose_line && ev->code.empty() &&
-        faultcodes::firmware_reports_fault_codes(get_printer_state().get_discovery());
+        faultcodes::firmware_sends_prose_twins(get_printer_state().get_discovery());
     if (how == PresentAs::TOAST || coded_twin_may_follow) {
         // Claimed here, not when the 150ms timer fires: AmsErrorBridge's
         // deferred re-check runs one UpdateQueue tick after the ERROR edge and
@@ -667,6 +746,7 @@ void GcodeErrorRouter::process_line(const std::string& line, bool firmware_repor
         case PresentAs::MODAL:
             // CRITICAL without a recovery action -- see helix::ui::modal_title_for().
             ui_notification_printer_fault(helix::ui::modal_title_for(*ev), ev->detail.c_str());
+            helix::runout_ownership::note_fault_alert(*ev, helix::ui::modal_title_for(*ev));
             break;
         case PresentAs::MODAL_WITH_RECOVER:
             present_recovery_modal(*ev);
@@ -688,10 +768,13 @@ void GcodeErrorRouter::process_line(const std::string& line, bool firmware_repor
     // this record is the only signal that stops it adding a second
     // notification for the fault just shown. Both spellings are recorded: the
     // bridge holds the backend's operation_detail, which matches Klipper's raw
-    // wording, while clean_error_text() may have rewritten `detail`.
-    fault_surface_correlation::record_surfaced(ev->detail);
+    // wording, while the wording table may have reworded `detail`.
+    // A held presentation has not reached the screen yet, so it does not count
+    // as a dialog that can stand down a later one.
+    const bool shown_as_modal = modal_arm && !coded_twin_may_follow;
+    fault_surface_correlation::record_surfaced(ev->detail, shown_as_modal);
     if (ev->raw_detail != ev->detail) {
-        fault_surface_correlation::record_surfaced(ev->raw_detail);
+        fault_surface_correlation::record_surfaced(ev->raw_detail, shown_as_modal);
     }
 }
 
@@ -805,23 +888,27 @@ void GcodeErrorRouter::on_connected() {
                         last_replayed_time_ = it->time;
                     }
 
-                    std::string clean =
-                        (raw.size() > 3 && raw[2] == ' ') ? raw.substr(3) : raw.substr(2);
-                    std::string code;
-                    clean_error_text(clean, code);
+                    // The same classification a live line gets, so a replayed
+                    // fault reads with the same title and wording.
+                    ClassifyContext replay_ctx;
+                    replay_ctx.hw = &get_printer_state().get_discovery();
+                    const auto ev = error_classify::classify(raw, replay_ctx);
+                    if (!ev) {
+                        return;
+                    }
 
                     spdlog::info(
                         "[GcodeError replay] Surfacing prior `!!` (age {:.0f}s, code={}): {}", age,
-                        code.empty() ? "-" : code, clean);
+                        ev->code.empty() ? "-" : ev->code, ev->detail);
 
                     // Replay is always modal -- the user was disconnected; a
                     // transient toast they can miss isn't enough on first
                     // reconnect. Modal dedup-by-title prevents the live
                     // notify_gcode_response (if Klippy re-emits) from
                     // duplicating.
-                    const char* table_title = printer::klipper_error_modal_title(code);
-                    const char* title = table_title ? table_title : lv_tr("Printer Error");
-                    ui_notification_printer_fault(title, clean.c_str());
+                    ui_notification_printer_fault(helix::ui::modal_title_for(*ev),
+                                                  ev->detail.c_str());
+                    helix::runout_ownership::note_fault_alert(*ev, helix::ui::modal_title_for(*ev));
                     return;
                 }
             }),

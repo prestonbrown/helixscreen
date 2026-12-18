@@ -1,0 +1,104 @@
+{
+  "source": "creality-k2-cfs.png",
+  "tier_height": 300,
+  "provenance": {
+    "status": "unconfirmed",
+    "evidence": [
+      "https://wiki.creality.com/en/cfs/user-manual: the printer's filament page lists one CFS as 1A, 1B, 1C, 1D left to right ('The code above the filament in the CFS, such as 1A, indicates the slot number')",
+      "Same manual, Basic Parameters: one filament status light per channel, a row of four across the front",
+      "docs/devel/FILAMENT_BACKEND_CFS.md: a bay's global index is (box address - 1) * 4 + local, so a single CFS is labels 1-4 for A-D"
+    ],
+    "note": "No Creality page, manual drawing or photo found shows which physical bay is A; the unit carries no printed slot numbers in Creality's pictures. Left-to-right A-D is assumed from the screen's left-to-right order and the front light row. Needs a photo of a real CFS with four distinct colors and the screen's slot colors."
+  },
+  "hardware_points": [
+    [100, 400],
+    [440, 80],
+    [230, 160],
+    [295, 117]
+  ],
+  "lanes": [
+    {
+      "label": 1,
+      "position": "left",
+      "point": [160, 80],
+      "evidence": "assumed: slot A, screen order",
+      "winding": {
+        "include": [
+          {
+            "rect": [146, 32, 203, 136]
+          }
+        ],
+        "exclude": [
+          {
+            "rect": [174, 100, 185, 137]
+          }
+        ],
+        "select": {
+          "max_saturation": 0.05,
+          "luminance": [60, 235]
+        }
+      }
+    },
+    {
+      "label": 2,
+      "position": "center left",
+      "point": [240, 80],
+      "evidence": "assumed: slot B, screen order",
+      "winding": {
+        "include": [
+          {
+            "rect": [205, 35, 278, 136]
+          }
+        ],
+        "exclude": [
+          {
+            "rect": [250, 110, 341, 124]
+          }
+        ],
+        "select": {
+          "hue": [95, 140],
+          "min_saturation": 0.15
+        }
+      }
+    },
+    {
+      "label": 3,
+      "position": "center right",
+      "point": [310, 80],
+      "evidence": "assumed: slot C, screen order",
+      "winding": {
+        "include": [
+          {
+            "rect": [278, 35, 350, 136]
+          }
+        ],
+        "exclude": [
+          {
+            "rect": [250, 110, 341, 124]
+          }
+        ],
+        "select": {
+          "hue": [260, 300],
+          "min_saturation": 0.15
+        }
+      }
+    },
+    {
+      "label": 4,
+      "position": "right",
+      "point": [385, 80],
+      "evidence": "assumed: slot D, screen order",
+      "winding": {
+        "include": [
+          {
+            "rect": [351, 37, 424, 136]
+          }
+        ],
+        "select": {
+          "hue": [200, 245],
+          "min_saturation": 0.15
+        }
+      }
+    }
+  ]
+}

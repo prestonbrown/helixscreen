@@ -71,6 +71,11 @@ class ExcludeObjectMapView {
         close_cb_ = std::move(cb);
     }
 
+    /// Whether the map shows its own close button. Takes effect at create().
+    void set_close_visible(bool visible) {
+        close_visible_ = visible;
+    }
+
   private:
     friend class ::ExcludeObjectMapViewTestAccess;
 
@@ -113,6 +118,8 @@ class ExcludeObjectMapView {
     helix::Subject dims_text_{};
     char dims_buf_[32] = {};
     helix::Subject has_objects_{};
+    helix::Subject close_shown_{};
+    bool close_visible_ = true;
     helix::InstanceSubjects view_subjects_{"exclude_map"}; ///< After the subjects it publishes
 
     // The printer's bed, and the extent the map shows (the objects plus a

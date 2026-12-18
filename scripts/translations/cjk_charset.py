@@ -28,10 +28,15 @@ from pathlib import Path
 # bake; a codepoint outside these ranges is not this font's problem.
 CJK_RANGES = [
     r'[　-〿]',   # CJK Symbols and Punctuation
+    r'[ᄀ-ᇿ]',   # Hangul Jamo
     r'[぀-ゟ]',   # Hiragana
     r'[゠-ヿ]',   # Katakana
+    r'[㄰-㆏]',   # Hangul Compatibility Jamo
     r'[㐀-䶿]',   # CJK Unified Ideographs Extension A
     r'[一-鿿]',   # CJK Unified Ideographs
+    r'[가-힣]',   # Hangul Syllables
+    r'[ힰ-퟿]',   # Hangul Jamo Extended-B
+    r'[ꥠ-꥿]',   # Hangul Jamo Extended-A
     r'[＀-￯]',   # Halfwidth and Fullwidth Forms
 ]
 
@@ -53,7 +58,8 @@ def needed_codepoints(root: Path, paths: list[str] | None = None) -> list[int]:
             chars.update(re.findall(pattern, content))
 
     if paths is None:
-        for path in sorted(glob.glob(str(root / 'translations' / '*.yml'))):
+        for path in sorted(glob.glob(str(root / 'translations' / '*.yml'))
+                           + glob.glob(str(root / 'translations' / 'plurals' / '*.yml'))):
             extract(Path(path).read_text(encoding='utf-8'))
 
     for pattern in paths if paths is not None else SOURCE_GLOBS:

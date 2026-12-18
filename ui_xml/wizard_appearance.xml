@@ -14,9 +14,10 @@
         extends="lv_obj" width="100%" height="100%" style_bg_opa="0" style_border_width="0" style_pad_all="0"
         flex_flow="column" style_flex_main_place="start" style_flex_cross_place="center">
     <ui_card width="100%" flex_grow="1" style_pad_all="0" flex_flow="column" scrollable="true">
-      <!-- Options are the offered zones, filled in C++ -->
+      <!-- The offered zones, published by DisplaySettingsManager -->
       <setting_dropdown_row name="row_timezone"
-                            label="Timezone" icon="clock" description="Set local timezone for time display" options=""
+                            label="Timezone" icon="clock" description="Set local timezone for time display"
+                            bind_options="settings_timezone_options" bind_selected="settings_timezone"
                             callback="on_wizard_timezone_changed"/>
       <!-- Shown while the zone follows a host that has none, so the clock is on UTC by accident -->
       <lv_obj name="timezone_attention"

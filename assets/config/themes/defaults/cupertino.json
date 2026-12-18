@@ -25,7 +25,7 @@
     "elevated_bg": "#E5E5EA",
     "border": "#C6C6C8",
     "text": "#000000",
-    "text_muted": "#8E8E93",
+    "text_muted": "#757579",
     "text_subtle": "#AEAEB2",
     "primary": "#007AFF",
     "secondary": "#5856D6",
@@ -41,5 +41,8 @@
   "border_opacity": 0,
   "shadow_intensity": 8,
   "shadow_opa": 15,
-  "shadow_offset_y": 2
+  "shadow_offset_y": 2,
+  "button_style": "tonal",
+  "button_radius_size": 4,
+  "progress_style": "glass"
 }

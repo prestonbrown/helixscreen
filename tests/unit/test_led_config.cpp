@@ -540,14 +540,12 @@ TEST_CASE_METHOD(LedConfigFixture, "LedController config: draft macro is never p
     clear_led_config_paths();
 }
 
-// ============================================================================
 // Auto-pairing <BASE>_ON / <BASE>_OFF
 //
 // Detection used to stop at "candidate", so a printer whose lights are pure
 // macros showed nothing in the LED panel until the user hand-built a device.
 // A clean ON/OFF pair is unambiguous, so seed it. The seeded bases are recorded
 // so deleting the device is not undone by the next discovery.
-// ============================================================================
 
 static helix::PrinterDiscovery discovery_with(const std::vector<std::string>& macros) {
     helix::PrinterDiscovery d;

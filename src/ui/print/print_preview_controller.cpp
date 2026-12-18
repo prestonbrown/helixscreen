@@ -6,10 +6,16 @@
 #include "ui_gcode_viewer.h"
 #include "ui_utils.h"
 
+#include "active_print_render.h"
+#include "core/observer_factory.h"
+#include "core/timer_guard.h"
 #include "core/update_queue.h"
 #include "file_analysis.h"
 #include "gcode_preview_setup.h"
 #include "print_status_preview_decision.h"
+#include "printer_plugin_status_state.h"
+#include "printer_print_state.h"
+#include "printer_state.h"
 #include "system/crash_handler.h"
 
 #include <spdlog/spdlog.h>
@@ -19,6 +25,9 @@
 namespace helix::ui {
 
 namespace {
+
+/// Tick of the shared render while its viewer is hidden.
+constexpr uint32_t kBackgroundPumpMs = 1000;
 
 // The shared thumbnail path subject never carries the empty string: a file with
 // no thumbnail (yet) is published as no_thumbnail_placeholder(). That value is a
@@ -45,6 +54,7 @@ PrintPreviewController::PrintPreviewController(std::string log_tag, PrinterState
 
 PrintPreviewController::~PrintPreviewController() {
     cancel_pending_load();
+    cancel_background_pump();
 }
 
 void PrintPreviewController::attach_widgets(lv_obj_t* thumbnail, lv_obj_t* viewer,
@@ -52,15 +62,43 @@ void PrintPreviewController::attach_widgets(lv_obj_t* thumbnail, lv_obj_t* viewe
     print_thumbnail_ = thumbnail;
     gcode_viewer_ = viewer;
     checklist_thumbnail_ = checklist_thumbnail;
+    auto& render = ActivePrintRender::instance();
+    render.set_source(viewer);
+    // A tile appearing or going away starts or stops the hidden render.
+    views_observer_.reset();
+    if (viewer && render.subjects_initialized()) {
+        views_observer_ = observe<int>(
+            render.views_subject(), this,
+            [](PrintPreviewController* self, int) { self->ensure_current(); },
+            render.subjects_lifetime());
+    }
 }
 
 void PrintPreviewController::detach_widgets() {
+    views_observer_.reset();
+    cancel_background_pump();
     if (gcode_viewer_) {
         helix::ui::gcode_viewer_set_load_callback(gcode_viewer_, nullptr, nullptr);
+        ActivePrintRender::instance().set_source(nullptr);
     }
     gcode_viewer_ = nullptr;
     print_thumbnail_ = nullptr;
     checklist_thumbnail_ = nullptr;
+}
+
+void PrintPreviewController::park_for_new_tree() {
+    // Parking replaces the one slot: a handoff the detail view parked for another
+    // file (a start awaiting confirmation) keeps it.
+    if (helix::ui::gcode_viewer_has_handoff() &&
+        !helix::ui::gcode_viewer_has_handoff_for(gcode_displayed_file_)) {
+        return;
+    }
+    // The fetcher keeps the lease on its local copy, so only the parse moves.
+    if (gcode_viewer_ && !gcode_displayed_file_.empty() &&
+        helix::ui::gcode_viewer_park_handoff(gcode_viewer_, gcode_displayed_file_)) {
+        spdlog::debug("[{}] Parked G-code for '{}' across a tree rebuild", log_tag_,
+                      gcode_displayed_file_);
+    }
 }
 
 void PrintPreviewController::on_tree_destroyed() {
@@ -136,8 +174,8 @@ void PrintPreviewController::on_thumbnail_published(const char* path) {
 
 void PrintPreviewController::restore_cached_thumbnail() {
 #if defined(HELIX_PLATFORM_ESP32)
-    // cached_thumbnail_path_ is always empty here (no disk cache): restore from
-    // the PSRAM buffer PrinterState is holding instead.
+    // ESP32 has no disk thumbnail cache: restore from the PSRAM buffer
+    // PrinterState is holding instead.
     apply_psram_thumbnail();
 #else
     if (print_thumbnail_ && !cached_thumbnail_path_.empty()) {
@@ -163,6 +201,8 @@ void PrintPreviewController::reapply_thumbnail_if_blank() {
 }
 
 void PrintPreviewController::on_print_ended() {
+    cancel_background_pump();
+    ActivePrintRender::instance().refresh();
     if (displayed_file_.empty() && gcode_displayed_file_.empty() && !lifecycle_.gcode_loaded() &&
         !fetcher_.owns_file() && pending_gcode_filename_.empty()) {
         return;
@@ -208,11 +248,9 @@ void PrintPreviewController::load_file(const char* file_path, const std::string&
 
     spdlog::debug("[{}] Loading G-code file: {}", log_tag_, file_path);
 
-    // Register callback to be notified when loading completes
     helix::ui::gcode_viewer_set_load_callback(gcode_viewer_,
                                               &PrintPreviewController::on_viewer_loaded, this);
 
-    // Start loading the file
     gcode_load_filename_ = print_filename;
     helix::ui::gcode_viewer_set_layer_index_sidecar(gcode_viewer_, std::move(layer_index_sidecar));
     helix::ui::gcode_viewer_load_file(gcode_viewer_, file_path);
@@ -247,14 +285,12 @@ void PrintPreviewController::on_viewer_loaded(lv_obj_t* viewer, void* user_data,
         return;
     }
 
-    // Get layer count from loaded geometry
     int max_layer = helix::ui::gcode_viewer_get_max_layer(viewer);
     if (max_layer >= 0)
         spdlog::debug("[{}] G-code loaded: {} layers", self->log_tag_, max_layer);
     else
         spdlog::debug("[{}] G-code loaded (renderer pending)", self->log_tag_);
 
-    // Mark G-code as successfully loaded (enables viewer mode on state changes)
     self->lifecycle_.set_gcode_loaded(true);
     // The viewer now holds the geometry of the print this load was for.
     // Record that name as the GCODE marker: ensure_current() then
@@ -274,14 +310,16 @@ void PrintPreviewController::on_viewer_loaded(lv_obj_t* viewer, void* user_data,
         }
     }
 
-    // Override extrusion colors with AMS filament colors.
-    // For multi-tool prints, applies per-tool AMS slot colors.
-    // For single-tool, falls back to current AMS color subject.
+    // Override extrusion colors with AMS filament colors: each tool takes the
+    // color of the lane that prints it, at any tool count.
     self->apply_tool_colors();
 
     // The parsed file now carries the tools this print uses and its objects'
     // geometry; the panel re-derives what reads them.
     self->host_.parsed_file_loaded();
+
+    // The shared render follows the print whether or not the panel is shown.
+    self->ensure_background_pump();
 
     // Show viewer if print is active or in terminal state (user can see
     // where print stopped). Only skip in Idle.
@@ -289,9 +327,7 @@ void PrintPreviewController::on_viewer_loaded(lv_obj_t* viewer, void* user_data,
         self->host_.show_viewer(true);
     }
 
-    // Force layout recalculation now that viewer is visible
     lv_obj_update_layout(viewer);
-    // Reset camera to fit model to new viewport dimensions
     helix::ui::gcode_viewer_reset_camera(viewer);
 
     // Set print progress to current layer (not 0!) when joining a print in progress.
@@ -310,7 +346,6 @@ void PrintPreviewController::on_viewer_loaded(lv_obj_t* viewer, void* user_data,
         spdlog::info("[{}] Set total layers from gcode viewer: {}", self->log_tag_, layer_count);
     }
 
-    // Update lifecycle state while we're at it
     self->lifecycle_.on_layer_changed(current_layer, total_layers,
                                       self->printer_state_.print_state().has_real_layer_data());
 
@@ -342,18 +377,46 @@ void PrintPreviewController::on_viewer_loaded(lv_obj_t* viewer, void* user_data,
                   helix::ui::gcode_viewer_get_filename(viewer));
 }
 
+bool PrintPreviewController::try_adopt_handoff(const std::string& filename) {
+    if (!gcode_viewer_ || !is_load_for_effective_print(filename)) {
+        return false;
+    }
+    if (!helix::ui::gcode_viewer_has_handoff()) {
+        return false;
+    }
+    if (!helix::ui::gcode_viewer_has_handoff_for(filename)) {
+        // Stale slot for a different file: discard immediately.
+        helix::ui::gcode_viewer_discard_handoff();
+        return false;
+    }
+    if (!helix::ui::preview_fetch_enabled()) {
+        helix::ui::gcode_viewer_discard_handoff();
+        return false;
+    }
+
+    const std::string adopted_name = filename;
+    helix::ui::gcode_viewer_set_load_callback(gcode_viewer_,
+                                              &PrintPreviewController::on_viewer_loaded, this);
+    gcode_load_filename_ = adopted_name;
+    std::string local_path;
+    if (!helix::ui::gcode_viewer_adopt_handoff(gcode_viewer_, adopted_name, &local_path)) {
+        return false;
+    }
+    cancel_pending_load();
+    pending_gcode_filename_.clear();
+    if (!local_path.empty()) {
+        fetcher_.adopt_owned_file(local_path);
+    }
+    spdlog::info("[{}] Adopted parked G-code handoff for '{}' (skipped parse)", log_tag_,
+                 adopted_name);
+    return true;
+}
+
 void PrintPreviewController::load_for_viewing(const std::string& filename) {
     spdlog::debug("[{}] Loading G-code for viewing: {}", log_tag_, filename);
 
-    // Skip if no viewer widget
     if (!gcode_viewer_) {
         spdlog::debug("[{}] No gcode_viewer_ widget - skipping G-code load", log_tag_);
-        return;
-    }
-
-    // Skip if no API available
-    if (!api_) {
-        spdlog::debug("[{}] No API available - skipping G-code load", log_tag_);
         return;
     }
 
@@ -366,6 +429,15 @@ void PrintPreviewController::load_for_viewing(const std::string& filename) {
                       log_tag_, filename,
                       printer_state_.print_state().get_effective_print_filename());
         ensure_current();
+        return;
+    }
+
+    if (try_adopt_handoff(filename)) {
+        return;
+    }
+
+    if (!api_) {
+        spdlog::debug("[{}] No API available - skipping G-code load", log_tag_);
         return;
     }
 
@@ -402,13 +474,11 @@ bool PrintPreviewController::apply_tool_colors() {
     // actually prints N. No palette, no tool-count branch, no active-lane
     // special case — a 1-tool file and an N-tool file take this exact path.
     //
-    // What used to be here asked "what mapping SHOULD this print use" (the
-    // slicer palette matched against lane colors) and then patched the gaps with
-    // fallbacks. That is the right question BEFORE a print, and it still lives
-    // in PrintSelectDetailView where it decides what to send. Once the print is
-    // underway the question is "what mapping IS in effect", and the firmware
-    // answers it exactly — so inferring it here was guessing at something already
-    // known, and the guess is what forced the special cases.
+    // This asks "what mapping IS in effect", which the firmware answers exactly
+    // once the print is underway. "What mapping SHOULD this print use" (the slicer
+    // palette matched against lane colors) is the question BEFORE a print and
+    // lives in PrintSelectDetailView, where it decides what to send. Inferring the
+    // mapping here would guess at something already known and force special cases.
     if (helix::ui::gcode_viewer_apply_ams_tool_colors(gcode_viewer_)) {
         return true;
     }
@@ -508,7 +578,6 @@ void PrintPreviewController::apply_psram_thumbnail() {
 #endif
 
 void PrintPreviewController::ensure_current() {
-    // Desired state = the effective filename of the current print.
     const std::string& desired = printer_state_.print_state().get_effective_print_filename();
 
     // Read ACTUAL widget state — not intent bools, which can lie after a
@@ -613,14 +682,96 @@ void PrintPreviewController::ensure_current() {
     }
 
     if (action.load_gcode) {
+        // Discard any parked slot belonging to a different print immediately.
+        if (helix::ui::gcode_viewer_has_handoff() &&
+            !helix::ui::gcode_viewer_has_handoff_for(desired)) {
+            helix::ui::gcode_viewer_discard_handoff();
+        }
+        // Fast path: adopt parked parsed G-code immediately in 2D mode, where
+        // adoption adds no 3D geometry or VBOs. In 3D mode, keep the deferred
+        // timer so DetailView's GL teardown and heap trim return its VBOs/mesh
+        // to the OS before PrintStatus builds its own 3D mesh; load_for_viewing()
+        // still adopts the parked ParsedGCodeFile when the timer fires.
+        // A hidden panel loads too when its render feeds the home tile.
+        const bool load_now = host_.is_active() || load_while_hidden();
+        if (load_now && gcode_viewer_ && helix::ui::gcode_viewer_is_using_2d_mode(gcode_viewer_) &&
+            try_adopt_handoff(desired)) {
+            ensure_background_pump();
+            return;
+        }
         // Queue the (expensive) gcode download. The deferred timer debounces and
-        // load_gcode_file's success callback records gcode_displayed_file_.
-        // Schedule immediately when active; otherwise on_activate() runs this again.
+        // on_viewer_loaded records gcode_displayed_file_.
+        // Schedule now when it loads; otherwise on_activate() runs this again.
         pending_gcode_filename_ = desired;
-        if (host_.is_active()) {
+        if (load_now) {
             schedule_deferred_load();
         }
     }
+    ensure_background_pump();
+}
+
+bool PrintPreviewController::load_while_hidden() const {
+    return gcode_viewer_ && ActivePrintRender::instance().view_count() > 0 &&
+           job_holds_machine(lifecycle_.state()) &&
+           helix::ui::gcode_viewer_shares_frames(gcode_viewer_);
+}
+
+bool PrintPreviewController::background_pump_wanted() const {
+    return load_while_hidden() && helix::ui::gcode_viewer_has_content(gcode_viewer_);
+}
+
+void PrintPreviewController::ensure_background_pump() {
+    if (gcode_viewer_) {
+        helix::ui::gcode_viewer_apply_pending_fallback(gcode_viewer_);
+    }
+    if (!background_pump_wanted()) {
+        cancel_background_pump();
+        ActivePrintRender::instance().refresh();
+        return;
+    }
+    if (background_pump_timer_) {
+        return;
+    }
+    spdlog::debug("[{}] Shared render tick started", log_tag_);
+    background_pump_timer_ = lv_timer_create(
+        [](lv_timer_t* timer) {
+            static_cast<PrintPreviewController*>(lv_timer_get_user_data(timer))
+                ->pump_background_render();
+        },
+        kBackgroundPumpMs, this);
+}
+
+void PrintPreviewController::cancel_background_pump() {
+    if (background_pump_timer_) {
+        helix::ui::lv_timer_cancel_safe(background_pump_timer_);
+        background_pump_timer_ = nullptr;
+        spdlog::debug("[{}] Shared render tick stopped", log_tag_);
+    }
+}
+
+void PrintPreviewController::pump_background_render() {
+    // A 3D renderer that failed since the last tick no longer shares frames;
+    // in 2D the viewer does, so the fallback goes first.
+    if (gcode_viewer_) {
+        helix::ui::gcode_viewer_apply_pending_fallback(gcode_viewer_);
+    }
+    if (!background_pump_wanted()) {
+        cancel_background_pump();
+        ActivePrintRender::instance().refresh();
+        return;
+    }
+    // A shown viewer advances from its own draw; a paused one only from here,
+    // following the print's layer itself because the panel forwards layers only
+    // while shown. The first tick builds the renderer that knows the layer count.
+    if (helix::ui::gcode_viewer_is_paused(gcode_viewer_)) {
+        const int max_layer = helix::ui::gcode_viewer_get_max_layer(gcode_viewer_);
+        if (max_layer > 0) {
+            helix::ui::gcode_viewer_set_print_progress(
+                gcode_viewer_, lifecycle_.map_current_layer_to_viewer(max_layer));
+        }
+        helix::ui::gcode_viewer_pump_offscreen_progress(gcode_viewer_);
+    }
+    ActivePrintRender::instance().refresh();
 }
 
 } // namespace helix::ui

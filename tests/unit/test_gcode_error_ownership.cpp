@@ -32,6 +32,7 @@
 #include "moonraker_api.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
+#include "printer_motion_state.h"
 #include "printer_state.h"
 #include "rpc_error_correlation.h"
 #include "temperature_controller.h"
@@ -72,12 +73,10 @@ helix::PrinterState& unhomed_global_state() {
 
 } // namespace
 
-// ============================================================================
 // helix::ensure_homed_then() — the highest-leverage site. Every Happy Hare /
 // QIDI / AFC / toolchanger / AD5X pre-operation G28 routes through here, and
 // its on_error wrapper (which logs, then forwards) is non-null even when the
 // caller passed nullptr.
-// ============================================================================
 
 TEST_CASE_METHOD(OwnershipFixture,
                  "ensure_homed_then with no caller on_error leaves the `!!` router free",
@@ -131,11 +130,9 @@ TEST_CASE_METHOD(OwnershipFixture,
     CHECK(seen == kG28Rejection);
 }
 
-// ============================================================================
 // AMS: CFS's action script. Its on_error is non-null but only logs, unwinds
 // phase tracking and fires best-effort cleanup gcode — so it must declare
 // caller_surfaces_errors=false explicitly rather than inherit the derivation.
-// ============================================================================
 
 TEST_CASE_METHOD(OwnershipFixture,
                  "CFS action script does not claim the report for a rejected payload",
@@ -168,10 +165,8 @@ TEST_CASE_METHOD(OwnershipFixture,
     CHECK_FALSE(helix::rpc_error_correlation::was_recently_handled(kPayloadRejection));
 }
 
-// ============================================================================
 // TemperatureController: opts.toast is the flag that decides whether a human
 // sees anything, because the NOTIFY_ERROR in its on_err is gated on it.
-// ============================================================================
 
 TEST_CASE_METHOD(OwnershipFixture, "TemperatureController ownership follows opts.toast",
                  "[error-center][gcode-ownership][temperature]") {

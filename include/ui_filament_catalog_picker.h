@@ -18,6 +18,8 @@ namespace helix::ui {
 class FilamentCatalogPickerModal : public Modal {
   public:
     using SelectCallback = std::function<void(const helix::printer::EffectiveFilament&)>;
+    /// Opens the preset material's macro setting, on the screen the picker is on.
+    using MacroOpenCallback = std::function<void(lv_obj_t* screen)>;
 
     FilamentCatalogPickerModal() = default;
     FilamentCatalogPickerModal(const FilamentCatalogPickerModal&) = delete;
@@ -33,6 +35,18 @@ class FilamentCatalogPickerModal : public Modal {
     /// context only).
     void set_reset_callback(std::function<void()> cb);
 
+    /// Set before calling show() to offer the row that opens the preset material's
+    /// macro setting (preset-editing context only). @p cb gets the screen the picker
+    /// is on when the row is tapped. @p macro_name is the macro the material runs,
+    /// empty for none; @p macro_heats says whether the macro handles the heating,
+    /// which picks the row's label.
+    void set_macro_callback(MacroOpenCallback cb, std::string macro_name, bool macro_heats);
+
+    /// Set before calling show() to open on this vendor (case-insensitive), or
+    /// on the Favorites view with FilamentCatalogSelector::favorites_vendor();
+    /// nullopt opens on Generic.
+    void set_seed_vendor(std::optional<std::string> vendor);
+
     [[nodiscard]] const char* get_name() const override {
         return "Filament Catalog Picker";
     }
@@ -46,7 +60,8 @@ class FilamentCatalogPickerModal : public Modal {
     void on_hide() override;
 
   private:
-    void handle_select_button();
+    /// A product row tapped: hand it to the caller and close.
+    void commit_pick(const helix::printer::EffectiveFilament& ef);
 
     friend struct FilamentPickerTestAccess;
 
@@ -58,6 +73,10 @@ class FilamentCatalogPickerModal : public Modal {
     std::optional<std::vector<std::string>> allowed_types_;
     SelectCallback on_select_;
     std::function<void()> reset_callback_; // set -> show "Reset to defaults" row
+    MacroOpenCallback macro_callback_;     // set -> show the preset material's macro row
+    std::string macro_name_;
+    bool macro_heats_ = true;
+    std::optional<std::string> seed_vendor_;
 };
 
 } // namespace helix::ui

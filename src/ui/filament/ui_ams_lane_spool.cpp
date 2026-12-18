@@ -34,7 +34,6 @@
 
 using namespace helix;
 
-// ============================================================================
 // Spool visual construction (file-local)
 //
 // The layered spool graphic the widget renders: a spool canvas seen from the
@@ -42,7 +41,6 @@ using namespace helix;
 // empty lane's bare reel and the error dot. Lives here rather than ams_draw because the
 // ams_lane_spool widget is its only consumer; kGhostOpa and the error/lane
 // badges it composes with stay shared in ams_drawing_utils.
-// ============================================================================
 
 /// Widget handles produced by create_spool_visual()
 struct SpoolVisual {
@@ -73,15 +71,12 @@ static SpoolVisual create_spool_visual(lv_obj_t* container, int32_t spool_size) 
     sv.container = container;
     sv.use_3d = helix::ui::ams_spool_style_3d();
 
-    // Spool size is a dedicated responsive token (see ams_panel.xml consts).
-    if (spool_size <= 0) {
-        spool_size = theme_manager_get_spacing("ams_slot_spool_size");
-        if (spool_size <= 0)
-            spool_size = theme_manager_get_spacing("space_lg") * 4;
-    }
+    if (spool_size <= 0)
+        spool_size = helix::ui::ams_slot_spool_size();
     sv.spool_size = spool_size;
 
-    int32_t container_size = spool_size + helix::ui::kAmsLaneSpoolBadgeMarginPx; // badge slack
+    int32_t container_size =
+        spool_size + helix::ui_px(helix::ui::kAmsLaneSpoolBadgeMarginPx); // badge slack
     lv_obj_set_size(container, container_size, container_size);
 
     // Created first so it draws behind every spool layer.
@@ -128,7 +123,8 @@ static SpoolVisual create_spool_visual(lv_obj_t* container, int32_t spool_size) 
         if (plus_glyph) {
             lv_obj_t* plus = lv_label_create(ph);
             lv_label_set_text(plus, plus_glyph);
-            lv_obj_set_style_text_font(plus, &mdi_icons_24, LV_PART_MAIN);
+            lv_obj_set_style_text_font(
+                plus, helix::theme_scaled_face("mdi_icons_24", &mdi_icons_24), LV_PART_MAIN);
             lv_obj_set_style_text_color(plus, theme_manager_get_color("text_muted"), LV_PART_MAIN);
             lv_obj_set_style_text_opa(plus, LV_OPA_60, LV_PART_MAIN);
             lv_obj_align(plus, LV_ALIGN_CENTER, 0, 0);
@@ -164,13 +160,14 @@ static SpoolVisual create_spool_visual(lv_obj_t* container, int32_t spool_size) 
     return sv;
 }
 
-/// Update the spool's filament: its colour, multi-colour split and finish, as
-/// every swatch paints them.
+/// Update the spool's filament: its color, multi-color split, finish and
+/// translucency, as every swatch paints them.
 static void spool_visual_set_color(const SpoolVisual& sv, uint32_t rgb,
                                    const std::string& multi_color_hexes,
-                                   helix::ui::SwatchFinish finish) {
+                                   helix::ui::SwatchFinish finish, bool translucent) {
     if (sv.canvas)
-        helix::ui::spool_canvas_set_filament(sv.canvas, rgb, multi_color_hexes, finish);
+        helix::ui::spool_canvas_set_filament(sv.canvas, rgb, multi_color_hexes, finish,
+                                             translucent);
 }
 
 /// Update spool fill level 0.0-1.0
@@ -179,9 +176,7 @@ static void spool_visual_set_fill(const SpoolVisual& sv, float fill) {
         ui_spool_canvas_set_fill_level(sv.canvas, LV_CLAMP(0.0f, fill, 1.0f));
 }
 
-// ============================================================================
 // Per-widget user data (managed via static registry for safe shutdown)
-// ============================================================================
 
 /**
  * @brief User data stored on each ams_lane_spool widget.
@@ -194,7 +189,6 @@ static void spool_visual_set_fill(const SpoolVisual& sv, float fill) {
  */
 struct LaneSpoolData {
     int slot_index = -1;
-    int backend_index = 0;
     float fill_level = 1.0f; ///< Last applied fill (0.0-1.0), from slot_fill.
     bool has_error = false;  ///< From slot_has_error - error glow or dot.
     SlotError::Severity severity = SlotError::Severity::INFO; ///< Error glow/dot color.
@@ -219,6 +213,13 @@ struct LaneSpoolData {
     ObserverGuard has_error_observer;
     ObserverGuard severity_observer;
     ObserverGuard theme_observer; ///< a lit glow re-reads the accent
+
+    /// Told when what the lane shows changes, for a view that draws the lane itself.
+    void (*listener)(void*) = nullptr;
+    void* listener_user = nullptr;
+    /// Told the spin instead of the spool, for a view that draws the lane itself.
+    void (*spin_sink)(void*, const helix::ui::SpoolSpin&) = nullptr;
+    void* spin_sink_user = nullptr;
 };
 
 static helix::WidgetDataRegistry<LaneSpoolData> s_lane_spool_registry;
@@ -278,9 +279,7 @@ static void cleanup_all_lane_spool_data() {
     spdlog::debug("[AmsLaneSpool] Pre-deinit cleanup: all lane spool data released");
 }
 
-// ============================================================================
 // Rendering
-// ============================================================================
 
 static void glow_opa_anim_cb(void* obj, int32_t value) {
     lv_obj_set_style_opa(static_cast<lv_obj_t*>(obj), static_cast<lv_opa_t>(value), LV_PART_MAIN);
@@ -292,33 +291,39 @@ static void glow_opa_anim_cb(void* obj, int32_t value) {
 /// otherwise the current lane glows in the accent. Pulse animates only the
 /// layer's opacity, so no frame repaints or re-blurs anything; a running pulse
 /// is left alone, so repeated applies never restart it.
-static void apply_highlight(LaneSpoolData* d) {
-    lv_obj_t* glow = d->sv.glow;
-    if (!glow)
-        return;
+static void notify_listener(const LaneSpoolData* d) {
+    if (d && d->listener)
+        d->listener(d->listener_user);
+}
+
+/// Whether the lane glows, and in what: an error's severity, else the accent of a lane
+/// highlighted as current. An empty lane never glows; its error shows as a dot.
+static bool glow_state(const LaneSpoolData* d, lv_color_t& color, bool& pulse) {
     using helix::ui::SpoolHighlight;
     const bool has_spool = d->lane_state != helix::ui::LaneState::Empty;
     const bool error = has_spool && d->has_error;
     const bool on = error || (has_spool && d->highlight != SpoolHighlight::None);
-    const bool pulse = error ? DisplaySettingsManager::instance().get_animations_enabled()
-                             : on && d->highlight == SpoolHighlight::Pulse;
+    pulse = error ? DisplaySettingsManager::instance().get_animations_enabled()
+                  : on && d->highlight == SpoolHighlight::Pulse;
+    color = error ? ams_draw::severity_color(d->severity) : helix::ui::tube_accent();
+    return on;
+}
+
+static void apply_highlight(LaneSpoolData* d) {
+    lv_obj_t* glow = d->sv.glow;
+    if (!glow)
+        return;
+    lv_color_t color;
+    bool pulse = false;
+    const bool on = glow_state(d, color, pulse);
     const bool pulsing = lv_anim_get(glow, glow_opa_anim_cb) != nullptr;
     if (pulsing && !pulse) {
         lv_anim_delete(glow, glow_opa_anim_cb);
         lv_obj_set_style_opa(glow, LV_OPA_COVER, LV_PART_MAIN);
     }
-    if (!on) {
-        helix::ui::spool_glow_clear(glow);
-        lv_obj_set_hidden(glow, true);
-        helix::ui::refresh_overhang_chain(glow);
-        return;
-    }
-    const lv_color_t color =
-        error ? ams_draw::severity_color(d->severity) : helix::ui::tube_accent();
-    helix::ui::spool_glow_paint(glow, d->sv.canvas, d->sv.spool_size, color);
-    lv_obj_set_hidden(glow, false);
-    helix::ui::refresh_overhang_chain(glow);
-    if (pulse && !pulsing) {
+    notify_listener(d);
+    helix::ui::spool_glow_show(glow, d->sv.canvas, d->sv.spool_size, on, color);
+    if (on && pulse && !pulsing) {
         constexpr int32_t kPulseDimOpa = LV_OPA_40;
         constexpr uint32_t kPulseDurationMs = 600;
         lv_anim_t anim;
@@ -403,16 +408,19 @@ static void apply_color(LaneSpoolData* d, int color_int) {
     if (!d)
         return;
     d->color_int = static_cast<uint32_t>(color_int);
-    // The colour subject carries the primary colour; the split and finish ride
-    // on the slot it names.
+    // The color subject carries the primary color; the split, finish and
+    // translucency ride on the slot it names.
     std::string multi;
     helix::ui::SwatchFinish finish = helix::ui::SwatchFinish::Plain;
-    if (AmsBackend* backend = AmsState::instance().get_backend(d->backend_index)) {
+    bool translucent = false;
+    if (AmsBackend* backend = AmsState::instance().get_backend()) {
         const SlotInfo slot = backend->get_slot_info(d->slot_index);
         multi = slot.multi_color_hexes;
         finish = helix::ui::swatch_finish_of(slot);
+        translucent = slot.translucent;
     }
-    spool_visual_set_color(d->sv, d->color_int, multi, finish);
+    spool_visual_set_color(d->sv, d->color_int, multi, finish, translucent);
+    notify_listener(d);
 }
 
 /**
@@ -435,11 +443,10 @@ static void apply_fill_pct(LaneSpoolData* d, int pct) {
     pct = std::clamp(pct, 0, 100);
     d->fill_level = static_cast<float>(pct) / 100.0f;
     show_fill(d);
+    notify_listener(d);
 }
 
-// ============================================================================
 // Widget Event Handler (for cleanup)
-// ============================================================================
 
 static void ams_lane_spool_event_cb(lv_event_t* e) {
     lv_event_code_t code = lv_event_get_code(e);
@@ -451,16 +458,13 @@ static void ams_lane_spool_event_cb(lv_event_t* e) {
     }
 }
 
-// ============================================================================
 // Observers
-// ============================================================================
 
 /**
- * @brief Setup observers for the widget's current slot and backend.
+ * @brief Setup observers for the widget's current slot.
  *
  * Resolves AmsState's per-slot subjects (lane_state, color, fill, has_error,
- * error_severity) for data->backend_index and observes each with
- * observe<int>.
+ * error_severity) for data->slot_index and observes each with observe<int>.
  */
 static void setup_lane_spool_observers(LaneSpoolData* data) {
     if (data->slot_index < 0) {
@@ -477,19 +481,17 @@ static void setup_lane_spool_observers(LaneSpoolData* data) {
     using helix::ui::observe;
     AmsState& state = AmsState::instance();
 
-    // Backend 0's subjects are static and die with AmsState's subjects; a
-    // secondary backend's are dynamic and die with its lifetime token. Each
-    // accessor below sets the same token, so one member carries it.
-    const int b = data->backend_index;
+    // Each accessor below sets the same token (AmsState's subjects lifetime),
+    // so one member carries it.
     const int slot = data->slot_index;
     data->lifetime.reset();
-    lv_subject_t* lane_state_subject = state.get_slot_lane_state_subject(b, slot, data->lifetime);
-    lv_subject_t* color_subject = state.get_slot_color_subject(b, slot, data->lifetime);
-    lv_subject_t* paint_subject = state.get_slot_paint_subject(b, slot, data->lifetime);
-    lv_subject_t* fill_subject = state.get_slot_fill_subject(b, slot, data->lifetime);
-    lv_subject_t* has_error_subject = state.get_slot_has_error_subject(b, slot, data->lifetime);
-    lv_subject_t* severity_subject = state.get_slot_error_severity_subject(b, slot, data->lifetime);
-    const SubjectLifetime lifetime = b == 0 ? state.get_subjects_lifetime() : data->lifetime;
+    lv_subject_t* lane_state_subject = state.get_slot_lane_state_subject(slot, data->lifetime);
+    lv_subject_t* color_subject = state.get_slot_color_subject(slot, data->lifetime);
+    lv_subject_t* paint_subject = state.get_slot_paint_subject(slot, data->lifetime);
+    lv_subject_t* fill_subject = state.get_slot_fill_subject(slot, data->lifetime);
+    lv_subject_t* has_error_subject = state.get_slot_has_error_subject(slot, data->lifetime);
+    lv_subject_t* severity_subject = state.get_slot_error_severity_subject(slot, data->lifetime);
+    const SubjectLifetime lifetime = data->lifetime;
 
     // Capture the root object (not the data pointer) to avoid use-after-free
     // when a deferred callback runs after widget deletion - the registry
@@ -586,9 +588,7 @@ static void setup_lane_spool_observers(LaneSpoolData* data) {
     spdlog::trace("[AmsLaneSpool] Created observers for slot {}", data->slot_index);
 }
 
-// ============================================================================
 // XML Handlers
-// ============================================================================
 
 static void* ams_lane_spool_xml_create(lv_xml_parser_state_t* state, const char** attrs) {
     void* parent = lv_xml_state_get_parent(state);
@@ -679,15 +679,18 @@ static void ams_lane_spool_xml_apply(lv_xml_parser_state_t* state, const char** 
     }
 }
 
-// ============================================================================
 // Public API
-// ============================================================================
 
 namespace helix::ui {
 
-void ams_lane_spool_set_index(lv_obj_t* spool, int slot_index, int backend_index) {
+int32_t ams_slot_spool_size() {
+    const int32_t token = theme_manager_get_spacing("ams_slot_spool_size");
+    return token > 0 ? token : theme_manager_get_spacing("space_lg") * 4;
+}
+
+void ams_lane_spool_set_index(lv_obj_t* spool, int slot_index) {
     auto* data = get_lane_spool_data(spool);
-    if (!data || (slot_index == data->slot_index && backend_index == data->backend_index)) {
+    if (!data || slot_index == data->slot_index) {
         return;
     }
     data->lifetime.reset();
@@ -699,8 +702,53 @@ void ams_lane_spool_set_index(lv_obj_t* spool, int slot_index, int backend_index
     data->severity_observer.reset();
 
     data->slot_index = slot_index;
-    data->backend_index = backend_index;
     setup_lane_spool_observers(data);
+}
+
+bool ams_lane_spool_glow(lv_obj_t* spool, lv_color_t& color) {
+    const LaneSpoolData* data = get_lane_spool_data(spool);
+    bool pulse = false;
+    return data && glow_state(data, color, pulse);
+}
+
+bool ams_lane_spool_empty(lv_obj_t* spool) {
+    const LaneSpoolData* data = get_lane_spool_data(spool);
+    return data && data->lane_state == helix::ui::LaneState::Empty;
+}
+
+bool ams_lane_spool_ghosted(lv_obj_t* spool) {
+    const LaneSpoolData* data = get_lane_spool_data(spool);
+    return data && data->lane_state == helix::ui::LaneState::Ghosted;
+}
+
+bool ams_lane_spool_error_dot(lv_obj_t* spool, helix::SlotError::Severity& severity) {
+    const LaneSpoolData* data = get_lane_spool_data(spool);
+    if (!data || !data->has_error || data->lane_state != helix::ui::LaneState::Empty)
+        return false;
+    severity = data->severity;
+    return true;
+}
+
+void ams_lane_spool_notify(lv_obj_t* spool) {
+    if (const LaneSpoolData* data = get_lane_spool_data(spool))
+        notify_listener(data);
+}
+
+void ams_lane_spool_set_listener(lv_obj_t* spool, void (*listener)(void*), void* user) {
+    if (LaneSpoolData* data = get_lane_spool_data(spool)) {
+        data->listener = listener;
+        data->listener_user = user;
+    }
+}
+
+/// Turns the lane's own spool, or tells its sink while a view draws the lane itself.
+static void show_spin(LaneSpoolData* data) {
+    if (data->spin_sink) {
+        spool_canvas_set_spin(data->sv.canvas, SpoolSpin{});
+        data->spin_sink(data->spin_sink_user, data->spin);
+        return;
+    }
+    spool_canvas_set_spin(data->sv.canvas, data->spin);
 }
 
 void ams_lane_spool_set_size(lv_obj_t* spool, int32_t spool_size) {
@@ -721,7 +769,7 @@ void ams_lane_spool_set_size(lv_obj_t* spool, int32_t spool_size) {
     show_fill(data);
     apply_lane_state(data, data->lane_state); // also the glow and error dot
     apply_color(data, static_cast<int>(data->color_int));
-    spool_canvas_set_spin(data->sv.canvas, data->spin);
+    show_spin(data);
 }
 
 void ams_lane_spool_set_spin(lv_obj_t* spool, const SpoolSpin& spin) {
@@ -729,7 +777,17 @@ void ams_lane_spool_set_spin(lv_obj_t* spool, const SpoolSpin& spin) {
     if (!data)
         return;
     data->spin = spin;
-    spool_canvas_set_spin(data->sv.canvas, spin);
+    show_spin(data);
+}
+
+void ams_lane_spool_set_spin_sink(lv_obj_t* spool, void (*sink)(void*, const SpoolSpin&),
+                                  void* user) {
+    auto* data = get_lane_spool_data(spool);
+    if (!data)
+        return;
+    data->spin_sink = sink;
+    data->spin_sink_user = user;
+    show_spin(data);
 }
 
 void ams_lane_spool_set_highlight(lv_obj_t* spool, SpoolHighlight highlight) {
@@ -740,11 +798,23 @@ void ams_lane_spool_set_highlight(lv_obj_t* spool, SpoolHighlight highlight) {
     apply_highlight(data);
 }
 
-const char* lane_material_text(helix::ui::LaneState state, const char* material) {
+LaneMaterialKind lane_material_kind(helix::ui::LaneState state, const char* material) {
     if (state == helix::ui::LaneState::Empty)
-        return lv_tr("Empty"); // UI copy, not a material name
+        return LaneMaterialKind::Empty;
     if (!material || material[0] == '\0')
+        return LaneMaterialKind::Unset;
+    return LaneMaterialKind::Named;
+}
+
+const char* lane_material_text(helix::ui::LaneState state, const char* material) {
+    switch (lane_material_kind(state, material)) {
+    case LaneMaterialKind::Empty:
+        return lv_tr("Empty"); // UI copy, not a material name
+    case LaneMaterialKind::Unset:
         return "--";
+    case LaneMaterialKind::Named:
+        break;
+    }
     return material;
 }
 

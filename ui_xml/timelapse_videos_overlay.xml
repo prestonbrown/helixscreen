@@ -4,15 +4,39 @@
 <!-- Timelapse Videos Overlay - Browse, render, and play timelapse recordings -->
 <component>
   <consts>
-    <!-- Video card width bounds: the grid fits as many columns as it can at
-         the minimum, and never stretches a card past the maximum. -->
-    <px name="timelapse_card_min_w" value="140"/>
-    <px name="timelapse_card_max_w" value="230"/>
+    <!-- Video card size per breakpoint. The grid fits as many columns as the
+         minimum width allows (4 at 800x480, 4 to 5 on larger panels) and
+         every card grows to fill its column; the maximum sits above 1.5x the
+         minimum so it only binds on a single column. The height is fixed per
+         tier, and the image area takes what the two metadata lines leave. -->
+    <px name="timelapse_card_min_w_tiny" value="130"/>
+    <px name="timelapse_card_min_w_small" value="140"/>
+    <px name="timelapse_card_min_w_medium" value="150"/>
+    <px name="timelapse_card_min_w_large" value="170"/>
+    <px name="timelapse_card_min_w_xlarge" value="200"/>
+    <px name="timelapse_card_min_w_xxlarge" value="240"/>
+    <px name="timelapse_card_max_w_small" value="230"/>
+    <px name="timelapse_card_max_w_medium" value="240"/>
+    <px name="timelapse_card_max_w_large" value="270"/>
+    <px name="timelapse_card_max_w_xlarge" value="320"/>
+    <px name="timelapse_card_max_w_xxlarge" value="380"/>
+    <px name="timelapse_card_height_tiny" value="120"/>
+    <px name="timelapse_card_height_small" value="130"/>
+    <px name="timelapse_card_height_medium" value="147"/>
+    <px name="timelapse_card_height_large" value="170"/>
+    <px name="timelapse_card_height_xlarge" value="210"/>
+    <px name="timelapse_card_height_xxlarge" value="250"/>
+    <!-- The tap badge's disc, a little wider than its responsive icon -->
+    <px name="timelapse_badge_size_small" value="36"/>
+    <px name="timelapse_badge_size_medium" value="40"/>
+    <px name="timelapse_badge_size_large" value="44"/>
+    <px name="timelapse_badge_size_xlarge" value="48"/>
+    <px name="timelapse_badge_size_xxlarge" value="52"/>
   </consts>
   <view name="timelapse_videos_overlay" extends="overlay_panel" title="Timelapse Videos" bg_color="#screen_bg">
-    <lv_obj name="overlay_content"
-            width="100%" flex_grow="1" style_pad_top="0" style_pad_left="#space_lg" style_pad_right="#space_lg"
-            style_pad_bottom="#space_lg" scrollable="true" flex_flow="column">
+    <overlay_panel-overlay_content style_pad_top="0"
+                                   style_pad_left="#space_lg" style_pad_right="#space_lg" style_pad_bottom="#space_lg"
+                                   scrollable="true" flex_flow="column">
       <!-- ================================================================== -->
       <!-- RENDER CONTROLS -->
       <!-- ================================================================== -->
@@ -53,6 +77,19 @@
                      event_bubble="true"/>
         </lv_button>
       </lv_obj>
+      <!-- A remote video copying to this screen before it plays: status,
+           progress and Cancel, shown only while the download runs. -->
+      <lv_obj name="download_progress_container"
+              width="100%" height="content" scrollable="false" flex_flow="row" style_flex_cross_place="center"
+              style_pad_gap="#space_sm" style_pad_top="#space_xs" style_pad_bottom="#space_xs" hidden="true">
+        <bind_flag_if_eq subject="timelapse_download_active" flag="hidden" ref_value="0"/>
+        <text_small name="download_status_text"
+                    width="content" bind_text="timelapse_download_status" style_text_color="#text_muted"/>
+        <progress_bar name="download_progress_bar" bind_value="timelapse_download_progress" flex_grow="1"/>
+        <ui_button name="btn_cancel_download" height="#button_height_sm" text="Cancel" variant="secondary">
+          <event_cb trigger="clicked" callback="on_timelapse_download_cancel"/>
+        </ui_button>
+      </lv_obj>
       <!-- ================================================================== -->
       <!-- VIDEO GRID -->
       <!-- ================================================================== -->
@@ -70,14 +107,9 @@
            holding one icon and two lines. video_grid_container hides whenever
            this shows (both bind timelapse_videos_empty), so 100% of the parent
            is exactly the free space. -->
-      <lv_obj name="video_grid_empty"
-              width="100%" style_min_height="100%" scrollable="false" flex_flow="column" style_flex_main_place="center"
-              style_flex_cross_place="center" style_flex_track_place="center" style_pad_gap="#space_md">
-        <bind_flag_if_eq subject="timelapse_videos_empty" flag="hidden" ref_value="0"/>
-        <icon src="video_off" size="lg" variant="secondary"/>
-        <text_body text="No timelapse videos found" style_text_color="#text_muted" style_text_align="center"/>
-        <text_small text="Recorded timelapses will appear here" style_text_color="#text_muted" style_text_align="center"/>
-      </lv_obj>
-    </lv_obj>
+      <empty_state name="video_grid_empty"
+                   height="content" style_min_height="100%" icon="video_off" text="No timelapse videos found"
+                   hint="Recorded timelapses will appear here" shown_subject="timelapse_videos_empty" shown_value="1"/>
+    </overlay_panel-overlay_content>
   </view>
 </component>

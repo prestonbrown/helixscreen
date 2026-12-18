@@ -1,6 +1,7 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "printer_profile_state.h"
 #include "z_offset_utils.h"
 
 #include <cstring>
@@ -11,9 +12,7 @@
 using namespace helix::zoffset;
 using helix::ZOffsetCalibrationStrategy;
 
-// ============================================================================
 // format_delta tests
-// ============================================================================
 
 TEST_CASE("format_delta: zero microns produces empty string", "[zoffset][format]") {
     char buf[32] = "garbage";
@@ -39,9 +38,7 @@ TEST_CASE("format_delta: large positive value", "[zoffset][format]") {
     REQUIRE(std::string(buf) == "+1.500mm");
 }
 
-// ============================================================================
 // format_offset tests
-// ============================================================================
 
 TEST_CASE("format_offset: zero microns shows +0.000mm", "[zoffset][format]") {
     char buf[32] = {};
@@ -61,14 +58,12 @@ TEST_CASE("format_offset: negative microns", "[zoffset][format]") {
     REQUIRE(std::string(buf) == "-0.250mm");
 }
 
-// ============================================================================
 // displayed_z_offset_microns
 //
 // Firmware that persists the z-offset itself (ZMOD) zeroes Klipper's live
 // gcode_move offset outside a print and re-applies the stored value at
 // START_PRINT. So while idle the live value says 0.000 and lies; the stored
 // value is what the next print will actually use.
-// ============================================================================
 
 TEST_CASE("displayed z-offset: mid-print the live offset wins", "[zoffset][display]") {
     // Baby steps land in gcode_move first, so live is authoritative during a print
@@ -103,14 +98,12 @@ TEST_CASE("displayed z-offset: a per-head offset shows the mounted head's live v
                                      /*per_head=*/true) == 3413);
 }
 
-// ============================================================================
 // build_z_adjust_gcode
 //
 // A relative Z_ADJUST is only safe when the base we showed the user IS Klipper's
 // live offset. On ZMOD at idle the live offset has been zeroed, so a relative
 // nudge would compute from 0 -- and ZMOD's SET_GCODE_OFFSET override persists the
 // result, silently discarding the stored offset. Send absolute Z= there.
-// ============================================================================
 
 TEST_CASE("z-adjust gcode: relative when the base is the live offset", "[zoffset][adjust]") {
     // Mid-print baby stepping — unchanged historic behavior.
@@ -155,9 +148,7 @@ TEST_CASE("z-adjust gcode: a per-head offset is only ever adjusted relatively",
           "SET_GCODE_OFFSET Z_ADJUST=0.050");
 }
 
-// ============================================================================
 // save_available: the one definition of "is there an offset worth saving"
-// ============================================================================
 
 namespace {
 constexpr SaveAvailability facts(bool supported, bool global_dirty, bool tools_dirty) {
@@ -201,9 +192,7 @@ TEST_CASE("save_available: saving turned off for this printer offers no save",
     CHECK_FALSE(save_available(off)); // a dirty tool alone does not bring it back
 }
 
-// ============================================================================
 // save_enabled: the per-printer "offer Z-offset saves" decision (#1766)
-// ============================================================================
 
 TEST_CASE("save_enabled: Auto offers saves on a printer with one offset",
           "[zoffset][save-toggle]") {
@@ -242,9 +231,7 @@ TEST_CASE("saves_global: the machine-wide offset is written only while saving is
     CHECK_FALSE(saves_global(f));
 }
 
-// ============================================================================
 // saved_offset_line (#1998)
-// ============================================================================
 
 namespace {
 helix::zoffset::SaveAvailability manual_saves() {
@@ -292,4 +279,14 @@ TEST_CASE("format_saved_offset_line names the projection only while it differs",
     CHECK(format_saved_offset_line({1250, 1250}) == "Saved 1.250 mm");
     CHECK(format_saved_offset_line({1250, 1230}) == "Saved 1.250 mm, 1.230 mm after Save");
     CHECK(format_saved_offset_line({-50, 10}) == "Saved -0.050 mm, 0.010 mm after Save");
+}
+
+TEST_CASE("step_microns: each baby-step in microns, the default for a bad index",
+          "[zoffset][z_adjuster]") {
+    CHECK(helix::zoffset::step_microns(0) == 50);
+    CHECK(helix::zoffset::step_microns(1) == 25);
+    CHECK(helix::zoffset::step_microns(2) == 10);
+    CHECK(helix::zoffset::step_microns(3) == 5);
+    CHECK(helix::zoffset::step_microns(-1) == 10);
+    CHECK(helix::zoffset::step_microns(4) == 10);
 }

@@ -8,7 +8,7 @@
 load helpers
 
 HOOKS_DIR="assets/config/platform"
-HOOK_FILES="hooks-qidi.sh hooks-ad5m-forgex.sh hooks-ad5m-kmod.sh hooks-ad5m-zmod.sh hooks-pi.sh hooks-k1.sh hooks-k2.sh hooks-snapmaker-u1.sh"
+HOOK_FILES="hooks-qidi.sh hooks-cc1.sh hooks-ad5m-forgex.sh hooks-ad5m-kmod.sh hooks-ad5m-zmod.sh hooks-pi.sh hooks-k1.sh hooks-k2.sh hooks-snapmaker-u1.sh"
 REQUIRED_FUNCTIONS="platform_stop_competing_uis platform_enable_backlight platform_wait_for_services platform_pre_start platform_post_stop"
 
 # --- Hook contract tests: every hook file must define all 5 functions ---
@@ -330,6 +330,40 @@ INIT_SCRIPT="config/helixscreen.init"
     grep -q 'status)' "$INIT_SCRIPT"
 }
 
+@test "cc1 hooks define all required functions" {
+    ( . "$HOOKS_DIR/hooks-cc1.sh"
+      for func in $REQUIRED_FUNCTIONS; do
+          type "$func" >/dev/null 2>&1 || exit 1
+      done )
+}
+
+# Runs the cc1 stop hook with `pidof` reporting $1 as the only running UI and
+# the signalling and sleeping commands recorded instead of executed.
+run_cc1_stop_hook() {
+    run sh -c '
+        . "$1"
+        pidof() { [ "$1" = "$RUNNING_UI" ] && echo 4242; }
+        ps() { :; }
+        killall() { echo "killall $*"; }
+        sleep() { echo "sleep $*"; }
+        platform_stop_competing_uis
+    ' sh "$HOOKS_DIR/hooks-cc1.sh"
+}
+
+@test "cc1 stop hook signals a running competing UI, then waits a second" {
+    RUNNING_UI=guppyscreen run_cc1_stop_hook
+    [ "$status" -eq 0 ]
+    echo "$output" | grep -qx "killall guppyscreen"
+    echo "$output" | grep -qx "sleep 1"
+}
+
+@test "cc1 stop hook does not wait when nothing was running" {
+    RUNNING_UI=none run_cc1_stop_hook
+    [ "$status" -eq 0 ]
+    ! echo "$output" | grep -q "sleep"
+    ! echo "$output" | grep -q "killall"
+}
+
 @test "qidi hooks define all required functions" {
     ( . "$HOOKS_DIR/hooks-qidi.sh"
       for func in $REQUIRED_FUNCTIONS; do
@@ -472,13 +506,243 @@ INIT_SCRIPT="config/helixscreen.init"
     grep -A15 '^platform_post_stop()' "$HOOKS_DIR/hooks-snapmaker-u1.sh" | grep -q 'stop_remote_screen'
 }
 
-@test "start_remote_screen discards fb-http output (no unbounded tmpfs log)" {
-    # Regression guard: fb-http is long-lived and /screen/ is polled continuously,
-    # so its request log is unbounded. On the U1 /tmp is tmpfs, and an unbounded
-    # log there starves Klipper (the 498 MB tmpfs-fill failure). The launch must
-    # discard output to /dev/null, never redirect into a growable /tmp file.
-    refute grep -q '/tmp/fb-http\.log' "$HOOKS_DIR/hooks-snapmaker-u1.sh"
-    grep -A2 '^    start-stop-daemon -S' "$HOOKS_DIR/hooks-snapmaker-u1.sh" | grep -q '>/dev/null 2>&1'
+@test "start_remote_screen never logs fb-http to a /tmp file" {
+    # fb-http is long-lived and /screen/ is polled continuously, so its raw request
+    # log is unbounded. On the U1 /tmp is tmpfs, and an unbounded log there starves
+    # Klipper (the 498 MB tmpfs-fill failure).
+    refute grep -q '/tmp/fb-http' "$HOOKS_DIR/hooks-snapmaker-u1.sh"
+}
+
+@test "the fb-http log filter keeps startup lines and errors, once each, up to its cap" {
+    run sh -c '
+        . "'"$HOOKS_DIR"'/hooks-snapmaker-u1.sh"
+        log="$(mktemp)"
+        HELIX_REMOTE_SCREEN_LOG_MAX=4
+        printf "%s\n" \
+            "[20:00:00] Touch device: /dev/input/event0, range: 480x320" \
+            "[20:00:01] Snapshot: 1234 bytes, etag=abc" \
+            "[20:00:02] Touch down at (10, 20)" \
+            "[20:00:02] Touch up" \
+            "[20:00:03] Tap at (10, 20) -> touch (10, 20)" \
+            "[20:00:04] Touch error: [Errno 19] No such device" \
+            "[20:00:05] Touch error: [Errno 19] No such device" \
+            "Traceback (most recent call last):" \
+            "[20:00:06] Snapshot error: boom" \
+            "[20:00:07] Touch error: [Errno 5] I/O error" \
+            "[20:00:08] Touch error: [Errno 19] No such device" \
+            | _remote_screen_log_filter "$log"
+        cat "$log"; rm -f "$log"
+    '
+    [ "$status" -eq 0 ]
+    [ "${#lines[@]}" -eq 5 ] || fail "$output"
+    [[ "${lines[0]}" == *"] [fb-http] Touch device: /dev/input/event0, range: 480x320" ]] || fail "$output"
+    [[ "${lines[1]}" == *"] [fb-http] Touch error: [Errno 19] No such device" ]] || fail "$output"
+    [[ "${lines[2]}" == *"] [fb-http] Traceback (most recent call last):" ]] || fail "$output"
+    [[ "${lines[3]}" == *"] [fb-http] Snapshot error: boom" ]] || fail "$output"
+    [[ "${lines[4]}" == *"] [fb-http] further output dropped" ]] || fail "$output"
+    [[ "${lines[0]}" =~ ^\[[0-9]{4}-[0-9]{2}-[0-9]{2}\ [0-9:]{8}\] ]] || fail "$output"
+}
+
+@test "start_remote_screen sends fb-http output through the filter into the launcher log" {
+    run sh -c '
+        stubdir="$(mktemp -d)"
+        # Runs the daemon command in the foreground, as -b would in the background.
+        printf "%s\n" "#!/bin/sh" "while [ \$# -gt 0 ] && [ \"\$1\" != -- ]; do shift; done" \
+            "shift; exec /bin/sh \"\$@\"" > "$stubdir/start-stop-daemon"
+        chmod +x "$stubdir/start-stop-daemon"
+        PATH="$stubdir:$PATH"
+        . "'"$HOOKS_DIR"'/hooks-snapmaker-u1.sh"
+        _remote_screen_enabled() { return 0; }
+        f="$stubdir/fb-http.py"
+        printf "%s\n" "print(\"[20:00:00] Snapshot: 99 bytes\", flush=True)" \
+            "print(\"[20:00:01] Touch error: [Errno 19] No such device\", flush=True)" > "$f"
+        HELIX_FB_HTTP="$f"
+        HELIX_REMOTE_SCREEN_PID="$stubdir/rs.pid"
+        LOGFILE="$stubdir/launcher.log"
+        start_remote_screen >/dev/null
+        wait
+        cat "$LOGFILE"
+        rm -rf "$stubdir"
+    '
+    [ "$status" -eq 0 ]
+    contains "[fb-http] Touch error: [Errno 19] No such device" "$output"
+    lacks "Snapshot" "$output"
+}
+
+@test "start_remote_screen replaces a stale fifo left by an earlier start" {
+    run timeout 20 sh -c '
+        stubdir="$(mktemp -d)"
+        printf "%s\n" "#!/bin/sh" "while [ \$# -gt 0 ] && [ \"\$1\" != -- ]; do shift; done" \
+            "shift; exec /bin/sh \"\$@\"" > "$stubdir/start-stop-daemon"
+        chmod +x "$stubdir/start-stop-daemon"
+        PATH="$stubdir:$PATH"
+        . "'"$HOOKS_DIR"'/hooks-snapmaker-u1.sh"
+        _remote_screen_enabled() { return 0; }
+        f="$stubdir/fb-http.py"
+        printf "%s\n" "print(\"[20:00:01] Touch error: [Errno 19] No such device\", flush=True)" > "$f"
+        HELIX_FB_HTTP="$f"
+        HELIX_REMOTE_SCREEN_PID="$stubdir/rs.pid"
+        mkfifo "$stubdir/rs.pid.fifo"
+        LOGFILE="$stubdir/launcher.log"
+        start_remote_screen >/dev/null
+        wait
+        cat "$LOGFILE"
+        rm -rf "$stubdir"
+    '
+    [ "$status" -eq 0 ]
+    contains "[fb-http] Touch error: [Errno 19] No such device" "$output"
+}
+
+@test "a failed fb-http start releases the log filter and removes its fifo" {
+    run timeout 20 sh -c '
+        stubdir="$(mktemp -d)"
+        printf "#!/bin/sh\nexit 1\n" > "$stubdir/start-stop-daemon"
+        chmod +x "$stubdir/start-stop-daemon"
+        PATH="$stubdir:$PATH"
+        . "'"$HOOKS_DIR"'/hooks-snapmaker-u1.sh"
+        _remote_screen_enabled() { return 0; }
+        f="$stubdir/fb-http.py"; : > "$f"
+        HELIX_FB_HTTP="$f"
+        HELIX_REMOTE_SCREEN_PID="$stubdir/rs.pid"
+        LOGFILE="$stubdir/launcher.log"
+        start_remote_screen >/dev/null
+        echo "PENDING-JOBS: $(jobs -p | tr "\n" " ")"
+        wait
+        [ ! -e "$stubdir/rs.pid.fifo" ] || echo "FIFO-LEFT"
+        echo "RELEASED"
+        rm -rf "$stubdir"
+    '
+    if [ "$status" -ne 0 ]; then
+        echo "fb-http failure diagnostics: status=$status (124 = timeout fired)" >&3
+        echo "$output" | sed 's/^/  output: /' >&3
+    fi
+    [ "$status" -eq 0 ]
+    contains "RELEASED" "$output"
+    lacks "FIFO-LEFT" "$output"
+}
+
+@test "a failed fb-http start releases a log filter that opens its fifo late" {
+    [ -d "/proc/$$" ] || skip "needs /proc to hold the filter child"
+    local stubdir="$BATS_TEST_TMPDIR/late-fifo"
+    local real_rm
+    real_rm="$(command -v rm)"
+    mkdir -p "$stubdir"
+    cat > "$stubdir/start-stop-daemon" <<'STUB'
+#!/bin/sh
+set -f
+children=""
+if [ -r "/proc/$PPID/task/$PPID/children" ]; then
+    read -r children 2>/dev/null < "/proc/$PPID/task/$PPID/children" || true
+else
+    for f in /proc/[0-9]*/stat; do
+        read -r line 2>/dev/null < "$f" || continue
+        rest=${line##*) }
+        set -- $rest
+        [ "$2" = "$PPID" ] && children="$children ${line%% *}"
+    done
+fi
+for pid in $children; do
+    [ "$pid" != "$$" ] || continue
+    if kill -STOP "$pid" 2>/dev/null; then
+        i=0
+        while [ "$i" -lt 100 ]; do
+            read -r line 2>/dev/null < "/proc/$pid/stat" || break
+            rest=${line##*) }
+            case "$rest" in
+                T*) break ;;
+            esac
+            sleep 0.01
+            i=$((i + 1))
+        done
+        printf '%s\n' "$pid" > "${0%/*}/held"
+        printf '%s\n' "$pid" > "${0%/*}/held_pid"
+        break
+    fi
+done
+exit 1
+STUB
+    cat > "$stubdir/rm" <<RM
+#!/bin/sh
+if [ -f "\${0%/*}/held" ]; then
+    read -r p < "\${0%/*}/held"
+    "$real_rm" -f "\${0%/*}/held"
+    kill -CONT "\$p" 2>/dev/null
+    : > "\${0%/*}/cont_sent"
+    i=0
+    while [ "\$i" -lt 200 ]; do
+        [ -d "/proc/\$p" ] || break
+        w=""
+        read -r w 2>/dev/null < "/proc/\$p/wchan" || true
+        case "\$w" in
+            *partner*|*fifo*|*pipe*) break ;;
+        esac
+        sleep 0.01
+        i=\$((i + 1))
+    done
+fi
+exec "$real_rm" "\$@"
+RM
+    chmod +x "$stubdir/start-stop-daemon" "$stubdir/rm"
+    run timeout 15 sh -c '
+        stubdir="$1"
+        PATH="$stubdir:$PATH"
+        . "$2/hooks-snapmaker-u1.sh"
+        _remote_screen_enabled() { return 0; }
+        f="$stubdir/fb-http.py"; : > "$f"
+        HELIX_FB_HTTP="$f"
+        HELIX_REMOTE_SCREEN_PID="$stubdir/rs.pid"
+        LOGFILE="$stubdir/launcher.log"
+        start_remote_screen >/dev/null
+        wait
+        [ ! -e "$stubdir/rs.pid.fifo" ] || echo "FIFO-LEFT"
+        echo "RELEASED"
+    ' _ "$stubdir" "$HOOKS_DIR"
+    if [ "$status" -ne 0 ] && [ -f "$stubdir/held_pid" ]; then
+        local held
+        read -r held < "$stubdir/held_pid"
+        kill -CONT "$held" 2>/dev/null || true
+        kill -TERM "$held" 2>/dev/null || true
+    fi
+    [ -f "$stubdir/cont_sent" ] || fail "filter child was never held and released during rm"
+    [ "$status" -eq 0 ]
+    contains "RELEASED" "$output"
+    lacks "FIFO-LEFT" "$output"
+}
+
+@test "stop_remote_screen removes the log fifo" {
+    run sh -c '
+        . "'"$HOOKS_DIR"'/hooks-snapmaker-u1.sh"
+        d="$(mktemp -d)"
+        echo 999999 > "$d/rs.pid"
+        mkfifo "$d/rs.pid.fifo"
+        HELIX_REMOTE_SCREEN_PID="$d/rs.pid"
+        stop_remote_screen
+        [ ! -e "$d/rs.pid.fifo" ] || echo "FIFO-LEFT"
+        rm -rf "$d"
+    '
+    [ "$status" -eq 0 ]
+    lacks "FIFO-LEFT" "$output"
+}
+
+@test "start_remote_screen discards fb-http output when there is no launcher log" {
+    run sh -c '
+        stubdir="$(mktemp -d)"
+        printf "#!/bin/sh\necho \"\$@\"\n" > "$stubdir/start-stop-daemon"
+        chmod +x "$stubdir/start-stop-daemon"
+        PATH="$stubdir:$PATH"
+        . "'"$HOOKS_DIR"'/hooks-snapmaker-u1.sh"
+        _remote_screen_enabled() { return 0; }
+        f="$stubdir/fb-http.py"; : > "$f"
+        HELIX_FB_HTTP="$f"
+        HELIX_REMOTE_SCREEN_PID="$stubdir/rs.pid"
+        unset LOGFILE
+        start_remote_screen
+        [ ! -e "$stubdir/rs.pid.fifo" ] || echo "FIFO-CREATED"
+        rm -rf "$stubdir"
+    '
+    [ "$status" -eq 0 ]
+    contains ">/dev/null 2>&1" "$output"
+    lacks "FIFO-CREATED" "$output"
 }
 
 @test "backend probe selects DRM flags when fb-http advertises --backend" {
@@ -616,4 +880,120 @@ INIT_SCRIPT="config/helixscreen.init"
     [ "$status" -eq 0 ]
     contains "cache=/opt/config/mod_data/helixscreen-state/cache" "$output"
     [[ "$output" == *"file=/opt/config/mod_data/log/helix.log"* ]]
+}
+
+@test "ad5m-forgex backlight runs the script directly from inside the chroot" {
+    local T="$BATS_TEST_TMPDIR/bl"
+    mkdir -p "$T"
+    printf '#!/bin/sh\necho "$*" > "%s/called"\n' "$T" > "$T/backlight.py"
+    chmod +x "$T/backlight.py"
+    run sh -c '
+        . "$1/hooks-ad5m-forgex.sh"
+        FORGEX_CHROOT="$2/no-such-chroot"
+        FORGEX_BACKLIGHT="$2/backlight.py"
+        platform_enable_backlight
+    ' _ "$HOOKS_DIR" "$T"
+
+    [ "$status" -eq 0 ] || fail "backlight failed: $output"
+    [[ "$output" != *"Could not enable backlight"* ]] || fail "warned from inside the chroot: $output"
+    [ "$(cat "$T/called" 2>/dev/null)" = "100" ] || fail "backlight script not run"
+}
+
+# A payload install runs the init script inside the mod's chroot, where the
+# host's chroot path does not exist. The Moonraker wait still has to happen
+# there: it is what keeps the AD5M's ~107MB from both starting at once.
+_forgex_wait_in_chroot() {
+    local T="$BATS_TEST_TMPDIR/wait"
+    mkdir -p "$T/bin"
+    printf '#!/bin/sh\necho "$*" >> "%s/wget.calls"\nexit 0\n' "$T" > "$T/bin/wget"
+    printf '#!/bin/sh\necho "%s"\n' "$1" > "$T/zconf.sh"
+    chmod +x "$T/bin/wget" "$T/zconf.sh"
+    run sh -c '
+        . "$1/hooks-ad5m-forgex.sh"
+        FORGEX_CHROOT="$2/no-such-chroot"
+        FORGEX_ZCONF="$2/zconf.sh"
+        HELIX_SPLASH_STATUS_FILE="$2/status"
+        PATH="$2/bin:$PATH"
+        platform_wait_for_services
+    ' _ "$HOOKS_DIR" "$T"
+}
+
+@test "ad5m-forgex waits for Moonraker from inside the chroot" {
+    _forgex_wait_in_chroot 0
+    [ "$status" -eq 0 ] || fail "wait failed: $output"
+    contains "Moonraker ready" "$output"
+    grep -q 'localhost:7125/server/info' "$BATS_TEST_TMPDIR/wait/wget.calls" || fail "Moonraker never polled"
+}
+
+@test "ad5m-forgex inside the chroot honors Forge-X's disable_moonraker" {
+    _forgex_wait_in_chroot 1
+    [ "$status" -eq 0 ] || fail "wait failed: $output"
+    contains "Moonraker disabled" "$output"
+    [ ! -e "$BATS_TEST_TMPDIR/wait/wget.calls" ] || fail "polled a disabled Moonraker"
+}
+
+@test "ad5m-forgex skips the wait on a host with neither the chroot nor zconf" {
+    local T="$BATS_TEST_TMPDIR/none"
+    mkdir -p "$T"
+    run sh -c '
+        . "$1/hooks-ad5m-forgex.sh"
+        FORGEX_CHROOT="$2/no-such-chroot"
+        FORGEX_ZCONF="$2/no-such-zconf.sh"
+        platform_wait_for_services
+    ' _ "$HOOKS_DIR" "$T"
+    [ "$status" -eq 0 ]
+    [ -z "$output" ] || fail "unexpected output: $output"
+}
+
+# Z-Mod's S80guppyscreen delegates start and stop to S80helixscreen when
+# HelixScreen is the display, so calling its stop from our start would stop the
+# running HelixScreen. The fixtures are one delegating init, one that only
+# names S80helixscreen in a comment, and one plain competing UI.
+_guppy_inits() { # dir
+    mkdir -p "$1/initd"
+    printf '#!/bin/sh\n[ $HELIX -eq 1 ] && /etc/init.d/S80helixscreen "$1"\necho "$1" >> "%s/delegating.log"\n' "$1" > "$1/initd/S80guppyscreen"
+    printf '#!/bin/sh\n# not S80helixscreen\necho "$1" >> "%s/mention.log"\n' "$1" > "$1/initd/S81guppyscreen"
+    printf '#!/bin/sh\necho "$1" >> "%s/plain.log"\n' "$1" > "$1/initd/S82GuppyScreen"
+    chmod +x "$1/initd/"S8*
+}
+
+@test "zmod hooks leave a Guppy init that delegates to S80helixscreen alone and end guppyscreen by process" {
+    local hook d
+    for hook in hooks-ad5x.sh hooks-ad5m-zmod.sh; do
+        d="$BATS_TEST_TMPDIR/$hook"
+        _guppy_inits "$d"
+        mock_command_script "killall" "echo \"\$*\" >> '$d/killall.log'"
+        mock_command_script "sleep" 'exit 0'
+
+        HELIX_INITD_DIR="$d/initd" run sh -c ". '$HOOKS_DIR/$hook'; platform_stop_competing_uis"
+
+        [ "$status" -eq 0 ] || fail "$hook: $output"
+        [ ! -e "$d/delegating.log" ] || fail "$hook stopped the init that delegates to S80helixscreen"
+        [ "$(cat "$d/mention.log" 2>/dev/null)" = stop ] || fail "$hook skipped an init that only mentions S80helixscreen"
+        [ "$(cat "$d/plain.log" 2>/dev/null)" = stop ] || fail "$hook did not stop a plain competing UI"
+        grep -qx guppyscreen "$d/killall.log" || fail "$hook never ended guppyscreen by process"
+    done
+}
+
+# A mod chroot without killall: the hook ends guppyscreen through the init
+# script's helix_pids. The copy names a killall that cannot exist, since the
+# suite's sandbox keeps a killall on PATH.
+@test "zmod hooks without killall end guppyscreen through helix_pids" {
+    local hook d
+    for hook in hooks-ad5x.sh hooks-ad5m-zmod.sh; do
+        d="$BATS_TEST_TMPDIR/$hook"
+        _guppy_inits "$d"
+        sed 's/command -v killall/command -v killall_absent_in_this_test/' \
+            "$HOOKS_DIR/$hook" > "$d/hook.sh"
+        mock_command_script "sleep" 'exit 0'
+
+        HELIX_INITD_DIR="$d/initd" run sh -c "
+            helix_pids() { echo \"\$1\" >> '$d/lookups.log'; [ \"\$1\" = guppyscreen ] && echo 999999; }
+            kill() { echo \"\$*\" >> '$d/kills.log'; }
+            . '$d/hook.sh'; platform_stop_competing_uis"
+
+        [ "$status" -eq 0 ] || fail "$hook: $output"
+        grep -qx guppyscreen "$d/lookups.log" || fail "$hook did not look guppyscreen up through helix_pids"
+        grep -qx 999999 "$d/kills.log" || fail "$hook did not signal the guppyscreen helix_pids found"
+    done
 }

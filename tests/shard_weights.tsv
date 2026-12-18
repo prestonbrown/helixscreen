@@ -1,0 +1,2147 @@
+# Measured case times for scripts/shard_plan.py: median seconds, then the case name.
+# Cases under 0.05s share the default. Regenerate: make shard-weights (quiet zeus).
+# default 0.0053
+0.059	#1127 spiral-vase: index XY bounds match the full-file parser
+0.052	#1183: a timed-out gcode op stops its spinner too
+0.088	480x800 keeps the Tune button: no room for the section
+0.066	800x480 and 480x800 disagree on ui_is_portrait
+0.078	800x480 keeps the Tune button and shows no section
+0.059	A COMPLETE caller does not join a narrower load
+0.057	A COMPLETE load asks for the whole list
+0.055	A Klipper shutdown folds its fault alert into the recovery dialog
+0.106	A PID calibration priced past the timeout waits for its price
+0.200	A PID calibration that keeps reporting cycles outlives the backstop
+0.051	A Print tap waiting on the file scan still starts after the screensaver
+0.100	A Print tap waits for the file scan's printer-stopping command check
+0.058	A RECENT load asks for far fewer jobs than the list
+0.142	A ZMOD head runout pause closes that head's runout dialog
+0.060	A ZMOD resume refusal shows one dialog, not two
+0.497	A burst of invalidations costs one request
+0.054	A cached overlay reopened after the stack is cleared caps once
+0.172	A chip tap runs the card's remap gate
+0.135	A chosen spool preset stays highlighted across a rebuild
+0.076	A close callback landing after the tree was pushed again leaves it on screen
+0.055	A close no button answered reverts the toggle like Cancel
+0.107	A confirmed start spends the picks and releases the hold
+0.073	A connection-loss close decides like any other close
+0.094	A danger recovery's confirm keeps the danger style on its button
+0.089	A detail view reopened after closing still shows the no-thumbnail placeholder
+0.073	A dialog is capped on an ultrawide screen unless it caps itself
+0.053	A dialog's content shows in full when the screen has room
+0.060	A disconnect under a shutdown dialog keeps the shutdown reason on screen
+0.234	A discovery step acts on its reply only while its pass is current
+0.059	A duration edit on a dryer that cannot move its clock asks to restart
+0.231	A failed install reports the exit code of install.sh and releases the installing flag
+0.116	A failed start comes back to details with the picks intact
+0.061	A fault button with confirm_message asks before it sends
+0.051	A filament operation disables every Z-offset Save and raises no dialog
+0.063	A file with no object height shows the unavailable glyph alone
+0.063	A filelist frame whose payload is not an object reaches the filter
+0.065	A filelist frame with null fields reaches the filter
+0.057	A finished notification patches the job, no refetch
+0.228	A fixture hands the next case the theme every case starts from
+0.064	A foreign-root frame without source_item does not re-fetch the listing
+0.401	A history notification on a cold cache fetches
+0.415	A history notification with no job payload refetches
+0.548	A local klippy.log reaches the bundle scrubbed and otherwise intact
+0.276	A local moonraker.log reaches the bundle with its credentials redacted
+0.165	A macro set or cleared under a laid-out preset is measured at once
+0.059	A mainboard powered off at connect shows no dialog
+0.233	A manual install ends an automatic update's rollback trial first
+0.159	A marked preset gives its mark room on its temperature line and only then
+0.081	A material preset waits until the printer has reported its macros
+0.163	A material preset whose macro this printer lacks does not run and says which
+0.084	A material whose macro was cleared reads Macro in the hold's row and opens with its switch on
+0.062	A mock subclass is destroyed only after the restart thread's delivery into it ends
+0.068	A move confined to foreign roots does not re-fetch the listing
+0.062	A move out of the gcodes root refreshes the listing
+0.071	A one-zone unit opens detail with no selector
+0.079	A panel opened on one unit makes way for the overview
+0.105	A panel widget swapped into a shown slot carries the cap
+0.159	A parse finishing after cleanup never reaches the view
+0.059	A patch leaves the cache's fidelity alone
+0.058	A patched job carries the payload's exists flag
+0.070	A per-lane dryer offers a chip per lane, all selected
+0.108	A power-off that stops Klipper shows no dialog
+0.176	A preset carries the macro mark only while its material names a macro
+0.066	A preset changed after a rotation reaches the rotated layout's buttons
+0.160	A preset too narrow for the mark beside its name puts the mark before its temperatures
+0.069	A probe printer that is not QIDI still saves into the probe
+0.122	A queue add answered after another file opened keeps its picks
+0.055	A queued re-issue keeps the widest scope asked for
+0.078	A queued start drops the picks and says so
+0.126	A radio answer arriving after cleanup changes nothing
+0.147	A rebuilt print status is the one tree the next open shows
+0.079	A rebuilt print-select panel re-renders its file cards
+0.233	A reconnect during the restart hold keeps the sentinel of a successful install
+0.060	A recovery with confirm_message sends only after the confirm
+0.078	A refused queue add keeps the picks
+0.110	A remap that changes nothing starts the original and carries the picks
+0.067	A repeat print status tree logs WARN when a job holds the machine
+0.056	A requires_homed recovery sends only while the toolhead is still homed
+0.057	A requires_paused recovery sends only while the print is still paused
+0.053	A reset registry reads the container's padding afresh
+0.106	A result line inside the grace window beats the unavailable answer
+0.103	A result line landing inside the grace window's own callback still wins
+0.288	A rewritten-remap start carries the picks after confirmation
+0.080	A rewritten-remap start is refused with every object picked
+0.059	A row tap hands the object's name to the tap callback
+0.084	A row the user sets in the modal is marked as their pick
+0.353	A saved WiFi PSK never reaches a debug bundle
+0.089	A scaled UI steps every font token up, whatever it is named
+0.135	A screen size that rebuilds the presets leaves the panel on the new buttons
+0.080	A shorter temperature line set under a laid-out preset shows at once
+0.060	A shutdown with no reason text keeps the fault alert
+0.072	A small board gives the print status tree back at close with memory to spare
+0.108	A socket drop during a timed-out MPC run keeps waiting for its lines
+0.518	A successful install shows Installing then the terminal frames then restarts
+0.100	A switch grows with the UI scale
+0.088	A tap and a hold on a marked preset's name reach the button
+0.095	A theme switch re-resolves the badge colours
+0.097	A theme's corner radius grows with the UI scale
+2.234	A timed-out install.sh is stopped together with everything it started
+0.083	A unit whose lanes are separate zones opens the list
+0.069	ACE applies the plugin's pushed bridge answers as its REST poll would
+1.744	ACE takes a push through the client and its REST thread skips polls meanwhile
+0.066	AD5X IFS takes the plugin's push while ready and polls again without it
+0.071	AD5X: the extruder-only clear answer reaches the backend from the Filament panel
+0.101	AFC print start leaves a printer-side lane remap alone
+0.123	AFC unload steps follow the tip forming and then the retract
+0.121	ALSASoundBackend::clear_render_source waits out a render call in flight
+0.232	ALSASoundBackend::resume() handoff survives repeated suspend/resume cycles
+0.101	ALSASoundBackend::set_filter while a source renders leaves the render thread running
+0.136	ALSASoundBackend::suspend() parks the render thread
+0.134	AMS flat spool style: no box, the tubes hang from the spools
+0.239	AMS flat spool style: the readout stands beside the spools
+0.137	AMS panel in portrait at 272x480: diagram on top, the sidebar below it
+0.113	AMS panel in portrait at 480x800: the weight follows the position
+0.206	AMS panel in portrait: an unload's steps show under the diagram
+0.066	AMS panel: an endless-spool backup between lanes past sixteen is shown
+1.150	AMS panel: in portrait the unit sizes down so the panel never scrolls
+1.029	AMS panel: the bypass spool on a virtual bypass follows the always-show setting
+0.056	AMS sidebar Load and Unload gate per direction on a batch backend
+4.722	AMS sidebar action labels fit at 480x320
+6.996	AMS sidebar action labels stay inside their buttons in every language
+0.151	AMS sidebar paints the loaded spool's colour and fill
+0.665	AMS sidebar: in portrait the status line keeps its height as Cancel comes and goes
+0.052	AMS system_info: one reading until the backend changes
+0.398	AMS tool changer of 7 or 9 tools: staggered lanes, each tube down to its own head, clear of the front spools
+0.183	AMS tool changer of 7 tools: a linked-lanes mark drops to each lane's own row
+0.189	AMS tool changer: each tube hangs from just below its spool
+0.190	AMS tool changer: every lane's number badge stays inside its row
+0.347	AMS tool changer: one row while it holds every spool at full size, two staggered rows past that
+0.134	AMS tray: a dark-mode switch repaints the box in the new colors
+0.534	AMS unit art in portrait at 320x480: the hub stands clear of the lane numbers
+0.894	AMS unit art: a bypass spool that leaves the path gives the canvas its default spot
+0.583	AMS unit art: a bypass tube into the spool's side runs up to its drawn rim
+0.851	AMS unit art: a hidden bypass spool is placed all the same, for the pill to clear
+0.494	AMS unit art: a press ends with the slots it was on
+1.232	AMS unit art: a unit laid out with no tray leaves no drawing behind
+0.558	AMS unit art: a unit with every lane empty stays below its column's top
+2.474	AMS unit art: lane numbers stand in one row, readable or as dots
+5.527	AMS unit art: lanes narrower than a finger are picked from a list
+7.982	AMS unit art: no two lane numbers overlap at any size
+3.571	AMS unit art: placing the bypass spool again with nothing changed keeps its spot
+3.600	AMS unit art: the bypass spool beside a drawn unit takes its spools' size where there is room, and stands clear of it
+0.111	AMS unit at 480x272 with 8 lanes: labels in at most two rows, the whole toolhead
+0.174	AMS unit at 5, 7 and 8 lanes: the pill stands on the box end and badges stay on the box
+0.051	AMS unit detail: the unit is centered and its tubes drop from the spools
+0.060	AMS unit view: another panel's unit view leaves this panel's linked-lanes mark where it is
+0.089	AMS unit with a reading: spools in the box under one lid
+1.137	AMS unit with baked art: a tap anywhere down a lane opens that lane's slot
+1.408	AMS unit with baked art: an empty lane's badge carries its plus, a missing bay dims
+0.051	AMS unit: a badge moved onto a layer with no width keeps its corner
+2.108	AMS unit: a lane renamed to a longer material lays its labels out again
+1.742	AMS unit: a lane that fills or empties shows or drops its label at once
+2.049	AMS unit: each label stands over its own spool on a short vertical tick
+0.052	AMS unit: names never move a drawn unit's spools
+0.665	AMS unit: on a compact screen, labels too crowded for whole names read the base material
+3.168	AMS unit: the path fills the height below the unit, the head near its bottom
+2.273	AMS unit: with the endless-spool status shown, the path stops above it
+0.060	AMS: a drop whose drain runs a queued open keeps the tree
+0.063	AMS: critical memory pressure drops the hidden panel
+0.091	AMS: critical memory pressure leaves the side band's tree
+0.145	AMS: on an ultrawide small board a close releases the tree a waiting band would rebuild, panel switch or not
+0.066	AMS: opening the other unit-count panel drops the hidden one
+0.050	Accepting the cancel closes the guidance dialog too
+0.058	ActionPromptModal: Z-Mod swatch grid keeps its footer on a 480x320 card
+0.060	ActionPromptModal: a swatch grid too tall for 480x272 scrolls
+0.055	ActionPromptModal: labelled buttons at 480x272 keep the standard card
+0.056	ActionPromptModal: six-unit AFC calibration fits a 480x272 card
+0.057	ActionPromptModal: six-unit AFC calibration fits a 480x320 card
+0.064	ActionPromptModal: six-unit AFC calibration fits an 800x480 card
+0.065	ActionPromptModal: swatch grid at 800x480 keeps the standard card
+0.058	ActionPromptModal: swatch grid uses the room a 480x272 screen has
+0.057	ActionPromptModal: the hex color prompt fits a 480x320 card unscrolled
+0.055	Add Hidden Network in network settings opens the modal
+0.069	Add Hidden Network reopens the modal after the modal stack is cleared behind it
+0.057	Add printer: Cancel on the question stays on the form
+0.076	Add to Spoolman files the lane's spool as it stands and links it
+0.068	Add to Spoolman on a lane with no brand says so in a toast
+0.080	Adjust A instead swaps the instruction
+0.085	Advanced Notification History row shows only without a placed bell
+0.077	After an RPC timeout Klipper leaving READY ends the wait at once
+0.192	After an RPC timeout a dropped socket hands over to the busy->idle edge
+0.106	After an RPC timeout only the backstop ends a run that never answers
+0.076	After an RPC timeout the backstop still names a printer that stays busy
+0.065	Alert outcomes: a backdrop tap dismisses; the app's own close or a sweep adds nothing
+0.061	AmsBackendMock realistic mode completes to IDLE
+0.055	AmsContextMenu: Preload shows for a preloading backend and greys when blocked
+0.097	AmsContextMenu: a lane menu fits without scrolling
+0.105	AmsContextMenu: a lane menu with plugin items at the cap fits without scrolling
+0.055	AmsContextMenu: a plugin column wrapped below the others takes the card's width
+0.056	AmsContextMenu: the plugin column lines up with the action columns
+0.059	AmsErrorBridge presents a fault that comes back after another
+0.061	AmsErrorBridge presents a new pause reason after closing the one the pause raised
+0.054	AmsLoadingErrorModal dismiss_silently skips the dismiss callback (#1185)
+0.592	AmsPanel activation builds its slots once
+0.083	AmsPanel auto-dismiss leaves the re-show cooldown unarmed (#1185)
+1.369	AmsPanel buffer box follows the reading while open
+0.054	AmsPanel dismisses the error modal when AMS leaves ERROR
+0.081	AmsPanel dismisses the error modal when a paused print resumes (#1185)
+0.056	AmsPanel keeps an error raised mid-print visible (#1185 edge, not level)
+0.055	AmsPanel observers' first tick is not a transition (#1185 sentinel)
+3.240	AmsPanel open paints the filament path once
+0.070	AmsPanel shows the error modal when the action enters ERROR
+0.614	AmsPanel slot material stays correct across nav-away/back (#981)
+0.055	AmsPanel's resume trigger reads the wire on purpose (#1185 keep-raw)
+0.088	AmsPanel: a closed panel does not act on AMS state
+0.064	AmsPanel: a hot reload drops the closed panel and leaves an open one
+0.071	AmsPanel: a printer switch still drops the cached panel
+0.064	AmsPanel: a second open reuses the built panel
+0.092	AmsPanel: a slot count change while closed rebuilds the slots once, on open
+0.079	AmsPanel: a small board drops the panel on close
+0.064	AmsPanel: a theme change while closed shows new colours
+0.082	AmsPanel: reopening keeps one operation stepper
+0.066	AmsStandingFaultDialog opens without the AMS panel
+0.110	AmsState publishes each slot's drying state
+0.088	An IPP job the printer answers with 426 is resent over TLS
+0.878	An MPC heater with no cooling_fan is offered the part fan
+0.082	An MPC run that loses its socket waits for its lines, not the idle flag
+0.076	An MPC run that outlives its RPC timeout still reports its result
+0.052	An MPC start the client refuses to send fails at once
+0.058	An added notification inserts the job, no refetch
+0.221	An address arriving while a status awaits one wakes the state observers
+0.062	An address found by a plain read after the watch gave up wakes the state observers
+0.108	An armed collector dies with the client instead of outliving it
+0.234	An automatic install that fails after its swap arms the guard from the swap note
+0.233	An automatic install that fails records nothing for the scheduler
+0.234	An automatic install that succeeds records its version for the scheduler
+0.067	An exclude-map request does not outlive its push when the tree is destroyed
+0.823	An invalidation refetches at the loaded scope
+0.053	An overlay marked unmanaged once stays unmanaged after a stack clear
+0.074	An overlay on an ultrawide screen stops at the cap
+2.008	An owner's handle reopens the rebuilt root
+0.169	App shell: the nav bar changes edges with ui_is_portrait
+0.195	Appearance rows write the setting Settings reads
+0.071	Appearance: an unpicked clock format takes the language's
+0.053	Application background/foreground runs the active panel's lifecycle
+0.061	Apply restarts the cycle with the edited values
+0.062	Assign Spool keeps the weight a lane with no material reads
+0.144	Assign Spool lists the lane's linked spool first, as Current
+0.068	Assign Spool's Use writes the staged Assigned Tool
+0.051	Automatic Updates offers Install overnight only where it is available
+0.116	BackgroundGhostBuilder UI yielding
+0.073	BackgroundGhostBuilder basic operations
+0.473	BackgroundGhostBuilder cancellation
+0.055	Base layout row fits at TINY with a chamber heater
+0.055	Base layout row fits at TINY_PORTRAIT with a chamber heater
+0.055	Base layout row inputs stay capped at 120px at 1024x600
+0.061	Bed check row follows detection_bed_check_available
+0.074	Bed mesh absorbs CONNECTION_LOST and completes from its markers
+0.051	BluetoothLoader creates one shared context when first called from many threads
+0.104	BouncingPrinterScreensaver start/stop lifecycle
+0.153	Brand leads with Favorites only while there are favorites
+0.129	Browse catalog leaves the row intact and a pick sets the temps
+0.118	Budget: a file whose real N8 build fits a Pi 5 budget gets N8
+0.350	Budget: the lightest-file estimate never prices a real build above its cost
+0.113	Buffer Status modal follows the backend while open
+0.110	Buffer Status modal words a one-sided pressure against its target
+0.073	Busy overlay show/hide cycles leave the top layer as it was
+0.061	BusyOverlay edge cases
+0.301	CFS daemon send stops at its budget when the daemon never answers
+0.398	Calibrate All gives Y a fresh live sweep
+0.056	Calibrate All results show the live-before delta and residual verdict
+0.056	Calibration accept: a live gcode offset does not reach the saved result
+0.051	Calibration accept: the result waits for Save to Config, Keep for Now or Discard
+0.099	Calibration run: Abort leaves the Z offset step and asks, never the intro
+0.050	Calibration run: Warm the bed first heats as the screen's Warm Bed does
+0.100	Calibration run: leaving the Z offset screen unaccepted asks before the next step heats
+0.132	Calibration run: tuned heaters start unticked, and the bed is the owner's choice unless it has no tuning
+0.137	Calibration start: another tool mounted asks before starting
+0.098	Calibration warm-up holds SIGTERM for the bed it warmed
+0.204	Camera session: a camera view reports each session
+0.061	CameraConfigModal: a rotation button sets its own modal
+1.205	CameraStream: a timed-out stop leaves nothing touching the stream object
+0.404	CameraStream: restart after the worker gave up spawns again
+0.102	CameraStream: snapshot fallback keeps is_running() true
+0.204	CameraStream: worker clears is_running() when it gives up
+0.204	CameraView: a reap job dropped unrun still leaks a detached stream
+0.204	CameraView: a start after the worker gave up clears the image first
+0.203	CameraView: starting a camera stops other views of it
+0.203	CameraView: stop hands a wedged join off the main thread
+0.052	Cancel Print dispatches nothing until the confirmation is accepted
+0.104	Cancel and an untracked spool's Clear leave Spoolman alone
+0.054	Cancel during a print confirms, then resets only on success
+0.113	Cancel tapped while the waiting command is read waits for it
+0.095	Cancelling a recovery confirm sends nothing and does not re-present
+0.077	Cancelling or dismissing the delete dialog keeps the record
+0.061	Cancelling the restart leaves the cycle running
+0.066	Catalog: a fit predicate from a closed catalog does not mark the next open
+0.053	Chamber row shows the material's chamber default when a heater exists
+0.065	Change Host: a failed test names what to check, as the wizard does
+0.073	Chrome spans the view while the content between is capped
+0.096	Chute overlay reports each failed step once (#2007)
+0.057	Chute overlay sleep sends nothing and loses nothing
+0.213	CjkFontManager: Chinese loads CJK
+0.210	CjkFontManager: baked glyphs resolve through the fallback
+0.216	CjkFontManager: double load is idempotent
+0.089	CjkFontManager: each CJK filename formatted off the main thread queues a load
+0.265	CjkFontManager: filename glyphs survive a switch to zh and back
+0.428	CjkFontManager: full lifecycle — load, switch, unload, shutdown
+0.212	CjkFontManager: load sets fallback on compiled fonts
+0.208	CjkFontManager: maps every baked CJK bin to a compiled face
+0.210	CjkFontManager: regional Japanese loads CJK
+0.209	CjkFontManager: shutdown cleans up
+0.212	CjkFontManager: switching ja to zh stays loaded
+0.213	CjkFontManager: switching zh to en unloads
+0.212	CjkFontManager: unload clears fallback on compiled fonts
+0.473	Clear Lane asks first and archives the spool only when ticked
+0.082	Clear is not offered for a slot with nothing on it
+0.184	Clear on the lane the print draws from is greyed, and a stale confirm archives nothing
+0.099	Clear takes a linked external spool off with Spoolman offline
+0.128	Clog config: Save sends the mode command only for a change
+0.930	ColorPickerModal: the picker fits its card at every size
+0.121	Compare's advice fits its buffer in every language
+0.120	Config round trip: settings no migration targets survive every stamp rollback
+0.197	Config: every shipped preset loads as a fresh install in the /printers shape
+0.083	ConfigDirGuard publishes its directory and restores what was there
+0.145	Confirm drops its duration on compact layouts and beside Next zone
+0.079	Confirm runs one full pair and reports the tuning
+0.115	Confirm settles once before its pair
+0.112	Confirmed delete from the open detail view closes it and returns to the list
+0.110	Confirmed long-press delete with the detail view never opened stays on print-select
+0.052	Connection-failed prompt offers Change Address
+0.057	Connection-failed prompt offers nothing new without exactly one match
+0.277	Continue on the low-RAM warning re-checks the gate
+0.060	Contract: every event matches its golden
+0.060	Controls at 480x272 moves QGL to Quick Actions and tightens every card
+0.291	Controls calibration grid picks columns from the visible tile count
+0.073	Controls save applies the offset and then saves the config once confirmed
+0.052	Controls save button appears for the machine-wide offset
+0.082	Controls save cancelled sends nothing
+0.592	Controls save honours saving turned off while the confirm is open
+0.072	Controls save ignores a second click while one is in flight
+0.071	Controls save on a printer that re-applies each head's offset folds only the adjustment
+0.077	Controls save on a probe printer that homes Z on a switch applies to the endstop
+0.175	Crash: SIGABRT handler records glibc's abort reason
+0.063	Crash: illegal instruction and trap and bad syscall leave a crash file
+0.067	Crash: the stack dump holds the real stack words
+0.267	DebugBundleCollector: collect includes filament_system section
+0.270	DebugBundleCollector: collect includes moonraker section
+0.276	DebugBundleCollector: collect includes the screen's event journal
+0.273	DebugBundleCollector: collect() always carries a kernel_log section
+0.304	DebugBundleCollector: collect() carries a touch section
+0.291	DebugBundleCollector: collect() includes the update section
+0.290	DebugBundleCollector: collect() leaves an uncaptured printer snapshot empty
+0.267	DebugBundleCollector: collect() returns valid JSON with expected keys
+0.053	DebugBundleCollector: launcher_log tails the freshest launcher log, capped and scrubbed
+0.272	DebugBundleCollector: system section agrees with diagnostics section
+0.590	DebugBundleCollector: the UI perf report rides along only when it parses
+0.052	Declining the cancel returns to a working guidance dialog
+0.081	Decoder: pause stops frames and resume brings them back
+0.056	Default Parameters for an UNKNOWN macro saves its free-form text
+0.097	DetailView preserves the shared cache file on print start and respects leases
+0.144	Detection settings rows follow detection_available
+0.068	Device Operations bypass switch dims while printing
+0.102	Different Spool then Use never prompts or PATCHes the old spool
+0.055	Discovery completes when a step's reply carries a result it cannot read
+0.050	DisplayManager::delay blocks for approximate duration
+0.190	DisplaySettingsManager default values after init
+0.096	DisplaySettingsManager set/get round trips
+0.070	DisplaySettingsManager subject values match getters
+0.268	Don't ask again outlasts the snooze
+0.121	EMU on Happy Hare: each lane's reading comes from its own sensor
+0.477	EMU: a lid per box, spools lifted off its base, a number by each lane
+0.323	EMU: an empty lane's climate reading never stands over the drawing
+0.266	Each language chooser row saves its own code
+0.252	Each mock persona auto-detects as the printer it impersonates
+0.117	Each notice delivery reaches the notification path it names
+0.054	Edit Spool's - and + step what is left, within the spool
+0.217	EventLoop: pause() and resume() from another thread hold and release the loop
+0.302	EventLoopThread: stop(true) waits even when the stop was already asked
+0.102	EventLoopThread: stop(true) waits for a loop that is already tearing itself down
+0.402	EventLoopThread: two threads that both ask to wait both come back
+0.077	Every object picked refuses the start before anything is sent
+0.163	Every persona reports its descriptor on every mock path
+0.055	Every surface of a live AFC fault shows the `!!` text, never AFC.message's
+0.108	Exclude mode closes on leaving, a suspend, a viewer clear or another file
+0.102	FIRMWARE_RESTART clears excluded objects in shared state
+0.115	Filament panel greys Load on an empty lane, not an unknown one
+0.070	Filament panel heat-first warning follows the selected slot's material
+0.109	Filament panel heat-first warning needs the loaded lane's material too
+0.082	Filament panel nozzle heat controls dim while heat is blocked
+0.127	Filament panel: Pick up asks first
+0.065	Filament panel: a declined pickup sends no extrusion
+0.060	Filament panel: a held length button opens its keypad and is not also tapped
+0.073	Filament panel: a length button's keypad sets its length in range, or resets it
+0.072	Filament panel: a second tap while the tool is on its way changes tool once
+0.198	Filament panel: a user's load or unload macro runs on the chosen tool
+0.070	Filament panel: extrude and retract move at the chosen speed
+0.153	Filament panel: extrude picks the target up and waits until it is mounted
+0.068	Filament panel: several heads get the row of heads and a compact Manage
+0.072	Filament panel: the speed dropdown stays filled after a rotation and a head change
+0.088	FilamentPath: a dark-mode switch repaints in the new colors
+0.070	FilamentPath: a lane the unit moves on its own streams along its run
+0.919	FilamentPath: a short LINEAR selector bar widened for its label and gear stays clear of the bypass spool
+0.066	Firmware page: two confirmed installs start one flash
+0.068	First file selection shows the no-thumbnail placeholder in the new detail view
+0.775	Frequency response chart stress tests
+0.231	Full stack: API error callbacks work correctly
+0.109	Full stack: All printer types work correctly
+0.227	Full stack: Concurrent access to shared state
+0.155	Full stack: Print workflow with object exclusion
+0.078	GCodeParser - Real OrcaSlicer SSR file metadata
+0.237	Geometry Builder: a cancelled build emits no geometry
+0.051	GridEditMode: the catalog it opens on a full page refuses rows
+0.064	GuidedLoadModal: Cancel on the buried wizard closes it and leaves the top one
+0.059	Happy Hare load: the UI preheat window does not read as Idle
+0.052	Happy Hare's pause notice with a macro's own button survives the popup
+1.074	HelixPluginInstaller a local install runs the script it finds
+1.065	HelixPluginInstaller uninstall_local runs the script it finds
+0.111	HelixPrint API - accepts various valid temp paths
+0.102	HelixPrint API - check_helix_plugin with disconnected client
+0.052	HelixPrint API - handles empty modifications list
+0.052	HelixPrint API - handles multiple modifications
+0.214	HelixPrint API - start_modified_print validates original filename
+0.108	HelixPrint API - start_modified_print validates temp file path
+0.056	Hiding a statically shown top modal raises the one beneath
+0.286	HighFly: a paused print slows the flight to a quarter
+0.068	Home config change: moved widgets keep their tiles, a new widget set rebuilds
+0.101	HomePanelSubjects hook builds no panel when none was built
+0.157	Hub block: Resume is offered once the load finishes, the fault again if it fails
+0.220	Hub path canvas keeps every head inside its canvas
+0.068	INDX flows: seat by hand picks, asks, then seats
+1.201	IPP POST gives up at its deadline while interim responses keep coming
+0.452	IPP POST reads past any interim responses to the final one
+1.027	IPP POST returns nullptr when only an interim response arrives
+0.186	IPPS is remembered for one printer target
+0.129	IPv4 Apply is the header's labelled action and its tap checks the form
+0.071	Icon faces follow a runtime breakpoint change
+0.051	Identify is refused while a sweep runs or the gate is shut
+0.176	Keyboard popup: a long-press shows the key's alternates
+0.323	Keypad: a widget that died elsewhere is not visible through its recycled address
+0.053	Keypad: an address field prefills, types dots and hands back its text
+0.055	Klipper returning to READY dismisses the fault modal
+0.174	LAN sweep: a worker rests after every probe
+0.278	LAN sweep: finds Moonraker on 7125 or 80, never more than the cap at once
+0.097	LED settings: closing the overlay drops unsaved macro edits
+0.103	LVGL teardown leaves XML-owned and helix::Subject nodes alone once freed
+0.234	Label Printer keeps an address typed before a tap on Back
+0.151	Landscape 480x320 Filament panel fits with nothing clipped
+0.055	Landscape token resolution is byte-identical to before
+0.162	Lane pull-out: the offer waits for the unload to finish
+0.106	Line-driven collectors fail honestly after the edge grace window
+0.050	Link Spools from Tags shows where tags name spools and Spoolman is set up
+0.058	LiveSweepPreview::finish stops after the grace
+0.459	Locale date formatting
+0.424	Locale date formatting: CJK single-digit month
+0.306	Locale modified date formatting
+0.257	Locale month-day is the modified date without its time
+0.067	LockManager: a remote wait never refuses a local PIN
+0.106	LockManager: a restart keeps the miss count and starts its wait again
+0.067	LockManager: a right PIN starts the miss count over
+0.067	LockManager: a right remote PIN clears the local count
+0.086	LockManager: a stored record outside the format verifies no PIN
+0.062	LockManager: each further miss doubles the wait, up to 15 minutes
+0.078	Long stat text stays inside its cell and the strip
+0.060	Loopback: a client that stops reading for a while still gets the whole body
+0.077	MPC absorbs CONNECTION_LOST and still delivers the result
+0.409	MPC calibrate collector parses Kalico's single multi-line result message
+0.057	Machine Limits: the Z rows show the printer's reported limits
+0.054	Macro Buttons: the automatic and empty entries take their brackets from the language
+0.085	MacroManager - get_macro_names ignores a commented-out section header
+0.080	Manual motion lasts for the later of duration and answer
+0.051	Mark peak creates cursor at frequency
+0.170	Material edit Back asks before dropping unsaved edits
+0.131	Material edit Save is disabled until a field changes, then a tap saves
+0.109	Material edit Save sits in the header, labelled, inside the screen
+0.217	Material edit form fits its view without scrolling, Reset included
+0.181	Material preheat buttons let the configured macro own heating
+0.083	Material preheat buttons send exact targets before an additive macro
+0.327	Material preheat buttons skip the macro while a job holds the machine
+0.162	Material preheat without a macro lowers a hot nozzle to the chosen target
+0.128	Material presets heat the bed and chamber only while the setting is on
+0.163	Material presets heat the bed only while the setting is on
+0.772	MedusaHC mock: every gcode_move frame keeps the X/Y offset
+0.769	MedusaHC mock: the live frames heat a secondary hot end toward its target
+0.601	MemoryMonitor sleeps between samples and still stops at once
+1.708	MemoryMonitor's deep sample trims a stranded heap, holds the floor, and forgets a trim on restart
+0.082	Method callbacks are unregistered by the shared teardown
+0.055	Micro landscape keeps the temp inputs on one row
+0.055	Micro-portrait wraps the inputs to two rows of three and two
+0.061	Modal::from_event answers the modal whose dialog holds the widget, not the top
+0.514	MoonrakerClient drops an oversized frame without deadlocking or disconnecting
+0.065	MoonrakerClientMock G0/G1 movement commands
+0.158	MoonrakerClientMock connect() pauses for the configured delay
+0.138	MoonrakerClientMock hardware discovery
+1.003	MoonrakerClientMock simulation delivers status frames to method callbacks
+0.075	More shows only for two entries; a lone entry gets its own button
+0.056	Motion: Reset Distances restores the shipped steps only after the confirmation
+0.055	Motion: cancelling Reset Distances keeps the steps
+0.062	Motor ripple: a part on the bed asks first, and declining starts no run
+0.074	Motor ripple: the intro shows the saved check's speeds to avoid
+0.334	MultiColor - Benchbin MMU3 real file
+0.235	NM backend: a link leaving the activated state clears the address at once
+0.120	NM backend: polls while DHCP is pending
+0.253	Network settings joins a saved network without the password
+0.229	NetworkSettingsOverlay follows an Ethernet cable change while open
+0.111	New Spool and Back return to the summary with its held edits
+0.114	Next Zone walks only registered zones
+0.057	Next zone names how long its sweep takes
+0.066	No lane holding filament asks to confirm the extruder clear
+0.058	None is offered as the tool only to a lane that has no tool
+0.455	Nozzle tip shows loaded black and grey filament
+0.094	One slow probe read does not condemn the board
+0.154	Only a 426 is resent over TLS, and only once
+0.051	Only exclude-only mode highlights a tapped row in the viewer
+0.070	Opening a real modal counts it under its component name
+0.080	Opening another file while the start is in flight keeps the started file's picks
+0.057	Opening print-select starts building cards and leaving stops it
+0.190	Operations Purge, Clean, Extrude and Retract disable on every copy
+0.198	Operations controls fit the card at each landscape size
+0.055	Operations keeps Clean in the first row on a 480x272 toolchanger
+0.057	Options shows Default Parameters only for macros that take parameters
+0.068	Orientation flip rewires the panel's widget pointers into the rebuilt tree
+0.051	OutputBuffer holds the reader back while full
+3.508	Overlays rebuild on reopen and take late callbacks closed
+0.157	Overview tile: a crowded row drops readouts it has no room for and hides cut names
+0.081	Overview tile: a tile with room keeps its readout on itself
+0.128	Overview tile: a unit that gains art becomes a tile
+0.325	Overview tile: a unit with art is the art, not a card
+0.056	Overview tile: a unit with no art is a tile of bars
+0.754	Overview tile: an overflowing row shows only whole tiles
+0.146	Overview tile: in an overflowing row, art is never narrower than a bars tile
+0.108	Overview tile: the readout goes on the smallest breakpoints
+0.055	Overview: the canvases keep no chip callback into a cleared panel
+0.132	Overview: tile height given to the path goes with its card row
+0.081	PA calibration: SIGTERM sees the heater held only during a run
+0.104	PA calibration: the end of a run on a preheat is guarded
+0.086	PA calibration: walking away mid-heat honours the same guards
+0.115	PA collector completes exactly once
+0.153	PA collector counts candidate probes as progress
+0.094	PA collector does not end on a line that merely says error
+0.074	PA collector ends on the firmware's own failure line
+0.094	PA collector is silent after it is cancelled
+0.072	PA collector reads the measured value off the console
+0.075	PA collector reports a missing command as a capability problem
+0.074	PA collector surfaces a firmware refusal verbatim
+0.161	PA sweep run ends when a line never gets a verdict
+0.392	PARALLEL canvas: a head tap reaches the toolhead callback
+0.071	PID absorbs CONNECTION_LOST and still delivers the result
+0.124	PLR settings row follows the plugin's plr feature
+0.074	PLR settings switch follows saving, not enabled
+0.132	PWMSoundBackend::clear_render_source waits out a render call in flight
+0.084	Paused overlay: the stop reason says why it paused
+1.120	Per-lane path canvas keeps every head inside its canvas
+0.135	Persisted settings: default when the key is absent
+0.122	Persisted settings: out-of-range values clamp
+0.272	Persisted settings: set updates subject and config, reload keeps it
+0.432	Pick up and Park show their glyph alone where the heads crowd the tool row
+0.118	Picks are sent only after Moonraker confirms the start
+0.084	Picks held for a start survive the hide for the same file only, never a shutdown
+0.261	PipesSim dirties every pixel its step changes
+0.158	PluginInstallModal runs install.sh off the Install button and finishes on a later turn
+0.186	Portrait 320x480 Filament panel fits with nothing clipped
+0.064	Portrait side list rows keep their height and put the status beside the name
+0.052	Portrait small screen turns the graph card into a spacer with a strip button
+0.096	Power tile: a mode switch repaints the state colours
+0.056	Power tile: a user colour paints on, mutes off, spares locked
+0.082	Preflight tells a colour mismatch, a material mismatch and an empty lane apart
+0.056	PreflightCheckModal explanation names the tool and slot as labels, not numbers
+0.094	PreflightCheckModal offers Remap only when the route is usable
+0.062	PreflightCheckModal sets an unset slot to the material the file names
+0.168	Print Cost: a material price is stored for that material only and shown
+0.055	Print Cost: printer power and the kWh price each store in their own setting
+0.053	Print select: a failed listing reports a refresh error
+0.055	Print select: a listing failed by a refused login adds no refresh error
+0.123	Print select: a metascan lost with the connection is not followed by extraction
+0.065	Print select: a reconnect lists again
+0.065	Print select: metadata lost with the connection is fetched again, not extracted
+0.074	Print select: metadata missing for the file still falls back to extraction
+0.064	Print select: the first visit lists once; the observer's registration adds none
+0.520	Print status G-code viewer pauses under the camera
+0.261	Print status More > Camera hands the camera to the viewer it opens
+0.153	Print status camera button needs a webcam and a remote screen
+0.229	Print status camera button swaps the preview for the camera and back
+0.260	Print status camera restarts when More > Camera opens no viewer
+0.255	Print status camera stops with its widget tree
+0.759	Print status camera streams only while it shows on an active panel
+0.072	Print status decides from available memory at close
+0.228	Print status destroyed with its tree alive clears the camera image
+0.090	Print status rebuilt on screen keeps its width and shows live progress
+0.242	Print waits on the file check only when an option needs it
+0.067	Print-select cards fit the container with the Recently Printed banner shown
+0.069	Print-select keeps a local thumbnail's prescaled image across a refresh
+0.063	Print-select re-formats fetched file metadata; unfetched files stay blank
+0.099	PrintHistoryManager does not re-fetch for lazy loads that land mid-flight
+0.055	PrintHistoryManager ensure_loaded is a no-op once loaded
+0.467	PrintHistoryManager ignores an orphaning action outside the gcodes root
+0.425	PrintHistoryManager ignores filelist actions that cannot orphan a job
+0.068	PrintHistoryManager joins a load whose response is already delivered
+0.140	PrintHistoryManager keeps a loaded cache while the connection holds
+0.096	PrintHistoryManager marks the cache stale when the connection drops
+0.479	PrintHistoryManager re-fetches when a delete lands mid-flight
+0.409	PrintHistoryManager refetches on a delete_file filelist notification
+0.428	PrintHistoryManager refetches on a move_file filelist notification
+0.471	PrintHistoryManager refetches when a filelist payload names no root
+0.937	PrintHistoryManager refetches when either end of a move is in gcodes
+0.118	PrintHistoryManager reloads through ensure_loaded after an invalidate
+0.078	PrintHistoryManager still re-fetches for an invalidation mid-delivery
+0.059	PrintHistoryManager: a bare-filename rewrite is not adopted
+0.058	PrintHistoryManager: a direct print of the original keeps its own record
+0.059	PrintHistoryManager: a notified rewritten job is the original's print too
+0.103	PrintHistoryManager: a plate staged from an archive records the archive and plate
+0.059	PrintHistoryManager: a rewritten job shows the original's name and thumbnail
+0.100	PrintHistoryManager: a rewritten job whose original is gone shows no thumbnail
+0.100	PrintHistoryManager: an answer asked for before an invalidation is dropped
+0.059	PrintHistoryManager: archives in one directory share one listing
+0.153	PrintPreparationManager: a retired job drops its pre-start ack however fresh
+0.163	PrintPreparationManager: a slow pre-start still starts when nothing retired it
+0.153	PrintPreparationManager: a superseding job drops the previous pre-start ack
+0.053	PrintPreparationManager: every remap failure retires the preparing job
+0.153	PrintPreparationManager: stale pre-start ack does not relaunch a print
+0.101	PrintSelectUsbSource scans every mounted drive and survives losing one
+0.405	PrintSelectUsbSource walks the stick off the UI thread
+0.080	PrintStartProfile: an unparseable default.json yields an empty Generic profile
+0.055	PrintStatusPanel ignores a replaced root's late delete event
+0.056	PrintStatusPanel moves its delete hook off the root it replaces
+0.080	PrintStatusWidget: a re-resolve that misses the cache never leaves a missing file on the card
+0.129	PrinterDetector: Jacobean's K2 Plus firmware is its own entry, not k2-improvements
+0.059	PrinterDetector: Z-Mod's codename names the Creator 5 model, not the chamber heater
+0.115	PrinterDetector: a build volume alone cannot identify
+0.066	PrinterDetector: a saved model settles a tie between that model's firmware variant and another model's
+0.077	PrinterDetector: build volume from configfile.settings decides K2 Pro vs K2 Plus
+1.365	PrinterDetector: corpus rows detect their expected model
+0.175	PrinterDetector: lookups from two threads at once agree with one thread
+0.052	PrinterDetector: real K2 captures resolve to their own variant
+0.112	PrinterHardware and MoonrakerAPI domain methods work for all printer types
+0.080	PrinterImageWidget generates its image cache off the UI thread
+0.054	PrinterImageWidget shows its exact-size picture on a rebuilt tree's first frame
+0.054	PrinterImageWidget skips the cache while its image is content-sized
+0.066	PrinterManagerOverlay: a chip opens its modal
+0.075	PrinterManagerOverlay: a chip with no screen opens its info popup
+0.062	PrinterManagerOverlay: an override that adds QGL says so; one that removes it hides it
+0.108	PrinterManagerOverlay: tool changer and multiple extruders
+0.081	Printers list: a cancelled or dismissed confirmation lets the next pick ask
+0.067	Proactive detection: the heater still short of its target names the phase
+0.324	PtySession delivers waiting input as the child reads it
+0.545	PtySession restarted sends nothing the last shell left unread
+0.124	QIDI Retry reaches a fault that was already standing
+0.076	QIDI Retry reaches a standing fault raised on a comment line
+0.061	QIDI Retry reaches the shown fault when retry_step lands after the line
+0.062	QIDI: a Klipper restart inside the window stores nothing
+0.054	QIDI: a run of idle taps is stored once, after the taps settle
+0.786	QIDI: an idle adjustment is stored the way its own macros store it
+0.582	Queue: a confirmed removal ends the claim on the rows that remain
+0.101	Queue: a day of unattended production survives to the send
+0.493	Queue: a discarded event is counted, not silent
+0.496	Queue: a finished send releases its batch for eviction
+0.525	Queue: a merge keeps the longest outage and one-sided map keys
+0.487	Queue: a merge never touches a row a failed send attempted
+0.583	Queue: a merge never touches the batch a send has in flight
+0.497	Queue: a purge ends the window the drop count describes
+1.937	Queue: a purge or a new boot forgets which rows a send attempted
+0.977	Queue: a row that may already be delivered is never merged into
+0.482	Queue: at capacity a delta merges into the queued one of its kind
+0.485	Queue: at capacity a non-delta evicts the oldest non-delta, never a delta
+0.507	Queue: deltas from different boots are never merged
+0.553	Queue: respects max capacity and drops oldest
+0.122	Quick Actions: each light slot's tap toggles the chamber light
+0.102	RESTART clears excluded objects in shared state
+0.197	RESULTS folds Re-test A/B into one menu below medium and in portrait
+0.065	Rail art replaces the bar, takes each lane to its gate
+0.081	Reassigned branded presets keep their temperatures and material macro
+0.057	Recovery dialog - a restart tap refused while one is in flight keeps the dialog
+0.113	Recovery: 503 from firmware_restart goes straight to the script
+0.128	Recovery: a failing local script after a startup error is an error
+0.412	Recovery: a script that never exits is killed and ends the chain
+0.112	Recovery: accepted restart never ready within the window runs the script
+0.112	Recovery: accepted restart that fails to start runs the local script once
+0.112	Recovery: after the script Klippy coming back ready reports KLIPPY_READY
+0.112	Recovery: one chain at a time, and the slot frees when it ends
+0.412	Recovery: the re-check after the script stops at the chain's deadline
+0.065	Refresh moves the font tokens, not just the px tokens
+0.052	RenderSourceSlot: a clear() from inside a call waits out another caller's call
+0.071	RenderSourceSlot: a clear() of one slot from inside another slot's call waits out that slot's call
+0.121	RenderSourceSlot: clear() returns within one call under a loop that never blocks
+0.177	Rendering the controls panel fails no LVGL argument check
+0.060	Reopening print status with no job logs the rebuild at INFO
+0.201	Reset to tag restores identity, not just the colour
+0.583	Ring dumps stay whole while another thread logs and seals chunks
+0.125	SDL clear_render_source waits out a render call in flight
+0.147	Safety dropdown rows show the persisted selection
+0.158	Same Filament, New Spool assigns a full spool of what the lane held
+0.153	Save As with an empty name says why it did nothing
+0.069	Save keeps More edits whose spool record never loaded
+0.062	Save on a lane with no material commits the material the form shows
+0.228	Save on a new spool follows the Add to Spoolman box
+0.063	Saving keeps how the macro heats with the material
+0.098	Screen & Power rows write the setting Settings reads
+0.056	Screen Sharing page: the Share Screen toggle drives the setting
+0.097	Screen Sharing page: turning the pairing code off asks first
+0.072	Screensaver type set/get round trip
+0.068	ScreensaverManager start/stop lifecycle
+0.107	Screws tilt absorbs CONNECTION_LOST and completes on the busy->idle edge
+0.070	Selecting a file before the first listing opens it once the listing lands
+0.074	Session event: carries the stored install source
+0.051	Set data with various point counts
+0.063	Setting rows show one working (i) and the wizard rows use it
+0.095	ShaperSweepChart can span its axis over the sweep
+0.077	ShaperSweepChart keeps the last curve until the next axis draws
+0.191	ShaperSweepChart lays the points on its 0-200 Hz axis
+0.117	Side list chips follow a theme switch and keep the scroll
+0.057	Side list rows keep their height as the printing object moves
+0.090	Single / Gradient / Coaxial lives on the color page the editor opens, and only there
+0.327	Single, Gradient and Coaxial reach the lane and the linked Spoolman filament
+0.055	Snapmaker an insert asks about the stored record only when no tag vouches for it
+0.054	Snapmaker an insert's identity waits on the tag reader
+0.054	Snapmaker leaves an official flag it cannot prove it wrote
+0.061	SoundSequencer: an external tick that finishes is dropped and the device parks
+0.327	SoundSequencer: an idle sequencer sleeps until it is asked for something
+0.058	SoundSequencer: clearing the external tick waits out a tick in flight
+0.050	SpaghettiDetectionModal hides the Tune row declaratively
+0.098	SpaghettiDetectionModal preview follows the camera frame
+0.075	SplashScreenManager: a remote sink's handoff restores flush, repaints, then signals
+0.072	SplashScreenManager: cooperative splash exits on SIGUSR1
+0.122	SplashScreenManager: elapsed time tracking
+1.407	SplashScreenManager: signal escalation kills stubborn splash
+0.073	Spool edit: a translucent spool draws translucent and stays so under a new color
+0.073	Spool edit: one color picked for a multi-color spool replaces its list
+0.059	SpoolEditModal: the header's close reaches the modal it belongs to
+0.136	Stacked, the print status object list covers the printer tile and not the preview
+0.225	Standalone camera viewer close hands a wedged join off the main thread
+0.209	Standalone camera viewer hands off to an attached widget's fullscreen
+0.208	Standalone camera viewer streams through a CameraView, one at a time
+0.210	Standalone camera viewer takes the camera from another view of it
+0.179	Stop during a tuning sweep or a calibration run lands on START
+0.058	Stop during the laps lands on START
+0.055	Storage: a second tap while a cleanup runs opens nothing and sends nothing
+0.054	Strip graph button stays hidden in landscape
+0.206	Strip: the filament line hides a lone loaded glyph and an unnamed lane
+0.058	Styles update when mode changes
+0.103	Subject constructed before lv_init yields null until init_*
+0.134	Subject destructor after lv_deinit leaves the freed node alone
+0.134	Subject init before lv_init allocates nothing
+0.195	SweepResponseAccumulator attaches after the drive started
+0.224	SweepResponseAccumulator drops and regains a lock
+0.169	SweepResponseAccumulator follows a 2 Hz/s sweep
+0.406	SweepResponseAccumulator ignores a slow sweeping overlay
+0.055	SweepResponseAccumulator is not captured by a ringing mode
+0.204	SweepResponseAccumulator keeps the per-axis columns apart
+0.198	SweepResponseAccumulator marks a step with a gap unclean
+0.207	SweepResponseAccumulator measures a K1C-like sweep
+0.821	SweepResponseAccumulator never locks on hiss
+0.841	SweepResponseAccumulator reproduces real CSV shapes
+0.199	SweepResponseAccumulator takes no reading at rate 0
+0.149	Switch knob is neutral when off and accented when on
+0.066	Switching print-select to the list view stops building cards
+0.098	TUNING below medium is one tappable line over the chart
+0.104	Tagger Save is a labelled header action that shows once every prompt is answered, and its tap stores the tags
+0.072	Tapping a network that fails to join tells the user why
+0.216	TcpClient re-resolves the hostname for reconnect dials
+0.087	Temp graph series keep their palette slot across a theme change
+0.079	Temp overlay lights the preset that matches the heater's target
+0.086	Temp overlay nozzle presets carry their material's macro mark, bed presets none
+0.054	Temp overlay nozzle presets dim while heat is blocked
+0.117	Temp overlay preset buttons keep a long name and its mark inside the button
+0.084	Temp overlay title names the heater it controls
+0.054	Temperature graph keeps a readable chart at 320x480 with 6 tools
+0.052	The +/- key appears only on a field that allows negatives
+0.083	The Filament panel keeps its material when a preset refuses
+0.085	The IPP print modal posts to the configured resource path
+0.547	The MedusaHC mock's live frames carry its whole machine
+0.097	The Print tap hands the picks it saw to the start controller
+0.204	The back button asks before dropping unsaved edits
+0.079	The backstop calls a still-busy printer unrecovered rather than finished
+0.076	The backstop completes a run whose idle edge was missed
+0.075	The backstop refuses to complete a mesh the printer was never seen probing
+0.122	The belt being plucked is titled by its saved name
+0.058	The buffer stands on the final vertical drop, never on a sideways run
+0.291	The bundle's launcher_log comes from the located launcher.log
+0.119	The chute jog pad sends each ring and axis through the guard
+0.133	The clog alert's Cold Pull opens the cold pull flow, which keeps its refusals
+0.093	The cross-unit affordance leaves the list drillable
+0.074	The detail env chip shows a unit past the per-unit cap
+0.439	The dryer page's halo breathes only while its unit dries
+0.058	The duration keypad takes a fraction of an hour
+0.082	The generic ABS preset carries the mark and names ASA's macro while ABS names none
+0.168	The generic ABS preset runs ASA's macro while ABS names none
+0.053	The head picker names the op it opened for
+0.109	The header's Grid | Sliders switch shows which tab is active and switches it
+0.070	The hold's row reads Macro for a material that names no macro yet
+0.075	The humidity keypad resets to the target the dryer applies
+0.080	The in-pad confirm key takes the dot's free cell
+0.233	The install log falls back beside the backups, outside the install tree
+0.234	The installer is told the platform of the build that runs it
+0.098	The material stat shows a named material only where the Filaments card does not
+0.104	The mock backend reads its connection under the status lock
+0.099	The nav strip takes the tier the scaled layout is on
+0.105	The picker hands its heads to the sidebar, which batches several; Cancel sends nothing
+0.084	The product edit modal shows a chamber field only with a chamber heater, prefilled
+0.064	The refresh path applies exactly what the resolver returns
+0.159	The remap modal's OK lays only its picks over the card
+0.166	The reset key appears only on a field with a default, and types it
+0.084	The room kept over a unit for its labels starts over on another screen
+0.066	The setup wizard joins a saved network without the password
+0.094	The spool preset carries the macro mark only while its material names a macro
+0.072	The start macro note shows only while the picks move a tool
+0.077	The tap chevron on a U1 tracks the card
+0.142	The tap chevron tracks the card, and the backend
+0.117	The view toggle sits beside the objects button, not over it
+0.127	The whole-number dryer fields refuse a decimal point
+0.082	The zone detail names positions in the backend's own word
+0.069	Theme editor role bars are painted chips of the palette; a tap edits that role inline
+0.169	ThemeExplorer: a pick shows the dark mode row a single-mode theme hid
+0.145	ThemeExplorer: cancelling restores the original theme in its original mode
+0.489	ThemeExplorer: one pick applies the theme once
+0.052	ThemeExplorer: opening the editor does not rewire the preset dropdown
+0.058	ThemeManager toggles dark mode
+0.060	ToolheadPresetConfigModal: a list row picks for its own modal
+0.125	ToolsUsedCache LRU bound
+0.115	ToolsUsedCache evicts the least recently looked up, not the first by name
+0.144	Transmission: build_batch copies up to kMaxBatchSize events
+0.084	Turn off detection switches a U1's own detection off
+0.528	Turning WiFi off empties the network list and its count
+0.052	Turning keep-dry off during a cycle asks first
+0.162	Two filament product modals each title themselves and offer Delete only for an edit
+0.066	Type mismatch: a saved type is offered a stronger later database match
+0.059	Type mismatch: an ambiguous detection warns about the saved machine's contender
+0.087	Type mismatch: dismissing the review another way leaves it armed
+0.056	Type mismatch: two entries for one machine are worded as the variant
+0.104	USB thumbnails are cached per file path, not per filename
+0.064	Undo after a printer switch leaves the new printer alone
+0.066	Undo checks the lane against what it settled on, not the form
+0.057	Undo leaves a lane that changed since the save
+0.064	Undo on an External Filament toast puts the external spool back
+0.104	Undo on an older toast puts back its own lane
+0.239	Unit view in portrait: the page dots take a row under the path
+0.084	Unit view: Back returns to the overview, and Back again leaves
+0.090	Unit view: a card of the fleet opens its own page
+0.665	Unit view: a change in the system keeps the shown unit
+0.098	Unit view: a disconnected unit's page says so in the header
+0.461	Unit view: a horizontal swipe pages, left for next
+0.059	Unit view: a single-unit system still opens the AMS panel
+0.370	Unit view: a swipe that starts on a spool is not a tap on it
+0.104	Unit view: a tap on an off-page chip pages to its side
+0.054	Unit view: a unit with fewer lanes converges into its own hub on the same line
+0.166	Unit view: coming back from an overlay keeps the page
+0.082	Unit view: one dot per page, the current one in the accent
+0.195	Unit view: reopening the panel shows the overview
+0.333	Unit view: subjects that fire in one tick sync the pages once
+0.177	Unit view: tapping a card opens that unit's page
+0.065	Unit view: the arrows are 48 px touch targets
+0.490	Unit view: the arrows step one page and stop at the ends
+0.514	Unit view: the canvas is told the units on other pages
+1.029	Unit view: the dot pitch closes to a floor, then the row scrolls
+0.254	Unit view: the env chip shows the unit on screen
+0.067	Unit view: the header names the unit, its logo and name on one axis
+0.262	Unit view: the hub stays put from page to page of a hub
+0.074	Unit view: the path streams a lane the unit moves on its own
+0.072	Unit view: with no room beside the hub the arrows sit below it
+0.061	Unvisited print-select neither lists files nor builds the detail view
+0.064	Up next keeps the file-view path with the printer idle
+0.131	Update download dialog returns to show a later failure
+0.504	UsbBackendLinux set_automount after start() leaves the installed automounter in place
+0.503	UsbBackendLinux stop unmounts what the fallback mounter mounted
+0.401	UsbBackendMock G-code file scanning
+0.101	UsbBackendMock clear all
+0.602	UsbBackendMock drive simulation
+0.201	UsbBackendMock event callbacks
+0.103	UsbBackendMock lifecycle
+0.301	UsbManager drive queries
+0.201	UsbManager event callbacks
+0.103	UsbManager lifecycle
+0.074	Use after Different Spool links the lane and closes
+0.072	Use moves a spool another lane holds
+0.062	Use never moves a spool off the lane the print draws from
+0.053	Views that opt out keep the full width
+0.097	VoiceSlot: audio thread never snapshots a half-written note
+0.103	WiFiManager applies a change and the record restores it
+0.065	Widget catalog: a plugin name and description starting with '#' render verbatim
+0.090	Widget catalog: a same-id def changing spans under it still rebuilds
+0.050	Widget catalog: a widget whose hidden_when_native object is native is left out
+0.051	Widget catalog: an open sub-page follows a gate that moves under it
+0.123	Widget catalog: each category row dives into that category's available widgets
+0.149	Widget catalog: every way out fires on_close exactly once
+0.063	Widget catalog: rows are rebuilt only when what is gated changes
+0.115	Widget catalog: same-count def changes under it still rebuild
+0.097	Widget catalog: search follows runtime defs added and removed under it
+0.063	Widget catalog: search results follow a gate opening while it is open
+0.067	Widget catalog: the Reset action survives the catalog rework
+0.532	Width sensor status follows the persona on every pushed frame
+0.160	With no loaded material the dryer fields follow the shown preset
+0.134	Wizard opens a tied detection on its candidates with nothing selected
+0.101	Wizard printer search filters visible rows
+0.324	a .3mf the printer converted hides behind its G-code
+0.162	a .3mf the printer describes keeps its metadata and gets only what it left out
+0.101	a .3mf the printer has metadata for keeps it
+0.076	a .3mf the printer reads itself queues as itself
+0.150	a .3mf the printer starts by plate numbers its tools by the slicer's filament id
+0.090	a .3mf whose printer lists its plates steps them and Print names the shown one
+0.075	a .3mf whose printer metadata lists no plates starts the archive naming no plate
+0.080	a .3mf with no conversion is not queued; any other file is
+0.157	a .3mf with nothing sliced, or on a board with no local copies, does not start
+0.073	a .3mf without printer metadata is described by its archive
+0.125	a CONNECTED event does not leave another network's name in the cache
+0.194	a CPU-poor board's ghost takes half the samples, still without banding
+0.098	a Clear confirmation left open over another lane's editor does nothing
+0.140	a Filament page deleted without detach keeps the panel's tree
+0.160	a Material dropdown pick reaches the saved slot
+0.129	a Moonraker with no service of its own is advised a reboot, kept in the history
+0.083	a More-field save commits the slot's other edits even if the editor closed first
+0.090	a More-section edit lights Save and stages on it
+0.481	a PID to MPC migration calibrates only on a confirmed MPC
+0.079	a Print Files start ends a reprint waiting on a gate dialog
+0.086	a Print Files start while a reprint reads its file ends the reprint
+0.067	a QIDI pause code raised mid-print blocks at once
+0.125	a Runout Backup pick is staged until Save and the page says what a runout does
+0.078	a Spoolman save commits the slot even if the editor closed first
+0.075	a Spoolman save completes even if the editor was covered
+0.098	a Stop confirmed after the round ended stops nothing
+0.091	a Stop or a sweep that dies drops the preview and its stream
+0.172	a USB copy that lands after another file opened keeps the tap's picks
+0.169	a USB copy that stops making progress is abandoned
+0.178	a USB copy the printer has no room for is not started
+0.161	a USB file added to the queue is queued as its copy
+0.181	a USB file is copied to Moonraker before it prints
+0.171	a USB file offers no delete and asks Moonraker to delete nothing
+0.170	a USB print keeps what was selected when Print was tapped
+0.078	a Z-Mod AD5X starts a plate using filaments 2-4 with its map for T1-T3
+0.051	a backtracking string pattern is stopped and faults the plugin
+0.057	a bed temperature picked on the intro is the probe's
+0.121	a board spins every digit card up from blank to its value when it appears
+0.083	a bouncing saver restarted on a finished print, its old overlay not yet deleted, runs on
+0.087	a bound text style off at a switch shows when it turns on later
+0.261	a box-held lane shows the box and names only a disagreeing spool
+0.065	a brand-new printer has no saved layout
+0.051	a budget kill followed by a yield still faults
+0.051	a budget kill swallowed by coroutine.resume still faults
+0.058	a burst of refused moves shows one dialog even over another
+0.084	a busy printer refuses before anything is sent
+0.207	a cache generation landing after deinit leaves the tile alone
+0.088	a cached read that names only the filaments used is read again for the tools sent
+0.069	a calibration asks about the bed only while a print may be on it
+0.062	a cancelled or dismissed confirmation sends nothing and the row goes back
+0.317	a canvas saver draws in its canvas format with its sim's ladder - HighFlyScreensaver
+0.289	a canvas saver's allocation covers LVGL's stride-derived extent - HighFlyScreensaver
+0.316	a canvas saver's level request reaches its frame period - HighFlyScreensaver
+0.128	a capture with dropped samples is retried once, then fails
+0.240	a card more than one step away runs through the values between, then settles
+0.099	a chained More PATCH that fails says so and still commits
+0.319	a changed high fly text line waits for a frame that repaints under it
+0.082	a chip the phase sheds is never placed without room
+0.062	a chunk size past 31 bits ends the request without a crash
+0.072	a close no button answered reports one dismissal
+0.083	a closed gate stops the tuning sweeps
+0.054	a color pick on an empty lane describes a spool of the shown material
+0.105	a combined material+notes save loses neither
+0.154	a command that stores in default first asks before replacing default
+0.057	a commit result nobody took is not reported by a later save
+0.084	a common spool tile fills the form
+0.244	a comparison sweeps with compensation off, then on, then off
+0.086	a component style's token color follows a mode switch
+0.063	a confirmed emergency stop is checked against the wait again
+0.461	a confirmed switch disables the runout dialog until the print moves on
+0.064	a controller refusal ends the start
+0.194	a copy beside the printer's install leaves the plugin link and Moonraker alone
+0.165	a copy folder that does not exist yet is created by the upload
+0.070	a cost guard that allows the scan changes nothing
+0.418	a country the radio takes after the deadline is still saved
+0.095	a cover that drops Assign Spool's list load re-runs it
+0.080	a cover that drops the open-time fetches re-runs them once
+0.083	a current plugin of the version the app ships is left alone
+0.145	a default button hook is an answer, not a dismissal
+0.119	a deferred plugin restart waits until the completion modal is closed
+0.065	a deferred prompt stays closed when the plugin turns up meanwhile
+0.109	a deferred prompt waits until the completion modal is closed
+0.065	a deferred seed dies with the connection
+0.338	a detached tips tile keeps no timer and drops a featured reply in flight
+0.051	a detection arriving after the pause closes the runout dialog
+0.165	a different file under the same name is kept, the copy is suffixed
+0.055	a dirty bed shows the bed check modal
+0.125	a disconnect clears the cached connection unresponsive polls answer with
+0.195	a dismissed exclude confirm does not lock exclusion
+0.170	a double tap on Add to Queue copies the USB file once
+0.168	a double tap on Print copies the USB file once
+0.111	a dropdown pick refreshes the temperature line
+1.844	a droplet is removed only once it is below the surface at its own position
+0.053	a dropped entry's <close> handlers run inside the entry
+0.070	a failed Add to Spoolman leaves the lane as it was
+0.107	a failed Spoolman save keeps the editor open and commits nothing
+0.081	a failed Spoolman write keeps the editor open on the staged edit
+0.171	a failed USB copy says so and starts nothing
+0.106	a failed install from the prompt restarts nothing
+0.636	a failed print dims the light and closes the tunnel
+0.259	a failed print fizzles once in red and goes quiet
+0.083	a failed print tints the sprite red
+0.120	a failed print turns the swarm red and scatters it
+0.256	a failed print's planet shrinks and drifts away
+0.136	a failing sample CHECK reports both sides and lets its loop go on
+0.135	a failing sample REQUIRE reports its first evaluation and ends the case
+0.078	a fan spinning up mid-print does not change the mode
+0.097	a fan taking the part slot mid-print sheds nothing new
+0.053	a fault queued by an old instance leaves a reload loaded
+0.068	a fault while an overlay is open pops it inside the drain
+0.235	a fault whose text keeps changing cannot stack without bound
+0.131	a faulted row re-enables without asking again
+0.175	a field replays from its seed
+0.083	a file without a thumbnail shows its toolpath under the checklist
+0.667	a finished ghost build never strands the running flag
+0.256	a finished print arrives at the planet
+0.578	a finished print drops out into drifting stars
+0.839	a finished print holds DONE
+0.060	a finished print outside English holds a check mark
+1.463	a finished print sends one burst of bubbles up from the bottom
+0.149	a finished print throws confetti on every bounce, one burst at a time
+0.089	a finished print's screen regrows slowly after its hold
+0.101	a finished restart's toast says the plugin was updated and not that Moonraker is restarting
+1.623	a fireflies frame dirties a fraction of the canvas
+0.106	a fireflies level change leaves the motion untouched
+0.157	a fireworks show replays exactly from a seed, and another seed differs
+0.238	a firmware-kept runout reads on the summary, read-only
+0.081	a flip clock run replays exactly and a different print draws differently
+0.250	a fly's tail grows to 2.25 s of history and stops there
+0.627	a fly-through comes every one to two minutes
+0.961	a fly-through renders its interior 62% of the way over the scene
+0.056	a form tap that changes nothing the list reads keeps its rows
+0.190	a fractional window is rounded inward to whole Hz
+0.053	a fresh scan clears an earlier cost abandonment
+0.050	a full load splits arcs for the renderer that draws it
+0.110	a head tap while the filament system is busy is ignored, with a toast
+0.050	a head tap while the filament system waits on the user is refused with a reason
+0.080	a heater at its target shows the check
+0.080	a heater chip paints every part from its heat state
+0.081	a heater duty change places the chips without a full chip pass
+0.078	a heater reading does not re-read the checklist
+0.083	a heater temperature reading skips the full chip pass
+1.079	a high fly run replays exactly from a seed, and another seed differs
+1.577	a hyperspace flight replays exactly from a seed, and another seed differs
+0.092	a job that starts while the prompt is open refuses the install
+0.147	a label scanned on the empty page or the list opens the summary
+0.210	a lane change never moves an edit in progress or the spools list
+0.065	a lane holding an unrecorded spool opens on its summary
+0.051	a lane that cannot store colors offers no "+"
+0.060	a lane that cannot store colors shows a multi-color spool read-only; a pick replaces it
+0.098	a large reprint's file read gets time for its size
+0.087	a late answer to an earlier RESUME does not settle a newer resume
+0.177	a late spool record never overwrites a relink or a pick
+0.060	a later operation is not eaten by a stale abort
+0.164	a link re-pointed again after its restart is not restarted for at the next start
+0.071	a linked slot still saves a color while Spoolman is offline
+0.094	a linked slot's family change refreshes the temps line
+0.133	a literal white status text survives a mode switch
+0.202	a live frame arriving while the replay is delivered lands after it
+0.079	a loaded plugin's settings survive a rescan that shifts the plugin list
+0.968	a long clean burst clears the failure count
+0.089	a macro re-read before the gates run sends the job to the file view there
+0.195	a material mismatch from the tile warns and does not start until confirmed
+0.147	a material with few makers lists Generic once
+0.056	a meter flush between Save and its echo still closes the editor
+0.058	a micro favorite macro takes half a cell's height and draws its row unclipped
+0.081	a modal backdrop re-take keeps keyboard focus where it was
+0.075	a mode switch updates the color tokens new XML resolves
+0.188	a multi-color reprint judges its own palette, not the file Print Files holds
+0.077	a narrow job tile shows the current step compactly
+0.078	a narrow strip stacks progress over a full row of buttons
+0.254	a new picture during a cache generation still gets its exact-size copy
+0.576	a new spool close to an existing Spoolman filament asks before filing another
+0.212	a new spool is assigned at the weight the summary shows
+0.178	a new spool on an unweighed lane saves as 1 kg
+0.094	a new spool starts from the user's favorites, then the common spools
+0.624	a new wind heading during a gust never compounds the gust
+0.077	a no-op mesh-include change offers no restart
+0.107	a note action stopped before it commits leaves the form alone
+0.085	a one-cell action tile draws a bigger glyph when given two cells
+0.086	a one-extruder printer asks before a .3mf plate printing two filaments
+0.067	a paused print asks once whether Confirm tool changes is on or off
+0.110	a paused print launches nothing for an hour
+0.051	a paused print slows the flight to a quarter
+0.109	a pending remap replays against the backend discovery already built
+0.089	a phase-dropped chip that turns unusual docks
+0.117	a picked color joins the recents only once the save holds
+0.119	a pipes level request changes the period at once and the scale at the next screen
+0.745	a player that keeps failing disables the backend instead of looping
+0.091	a plugin link left naming a moved install is re-pointed and loaded
+0.096	a plugin restart waits for the job to let go
+0.108	a plugin set to enabled: False reads as not installed, and an install turns it on
+0.052	a plugin that spins in main.lua faults and unloads
+0.107	a plugin the user never installed is not installed by the check
+0.055	a plugin's constants resolve in another of its components
+0.062	a plugin's own confirm presents over its own dialog
+0.059	a plugin's restart is refused while a job holds the machine
+0.296	a portrait page shows the color row's lines of its landscape twin, no more
+0.164	a preheating mesh holds SIGTERM for its heat
+0.087	a preset seed overlay removes an anchor and replaces a slot
+0.181	a previewed theme is published only once the user keeps it
+0.062	a price the field rounds does not make the editor dirty
+0.052	a print starting wakes an idle display once
+0.303	a print's palette recolors the towers and the far band, and the day palette restores them
+0.729	a printer database entry's own fingerprint scores for that entry
+0.191	a printer error while RESUME still runs keeps the resume pending
+0.065	a printer-stop check that did not run opens the file view, never starts
+0.119	a prompt dismissed with no clock waits seven starts, not forever
+1.606	a prompt left up relights the backlight while it waits
+0.093	a prompt shown after a deferral still opens only once a session
+0.065	a prompt that names no fault shows no diagram after one that did
+0.142	a prompt waiting for the screen stops looking while asleep and looks on wake
+0.063	a queued .3mf opens in the file view and starts nothing
+0.062	a queued file missing from the listing warns and stays queued
+0.082	a queued job opens the detail view seeded and is removed only on confirmed start
+0.192	a queued job refuses to start while the printer is busy
+0.122	a queued root file is found while browsing a subdirectory
+0.092	a queued start's read of the tools a file sends reaches the detail view
+0.077	a queued subdirectory file is found from the gcodes root
+0.063	a re-sliced file of the same name is read again
+0.085	a read of what a file sends that fails is tried once per open
+0.078	a rebuild drops the live chart with the tree it lived in
+0.122	a rebuild mid tuning sweep or calibration run drops the late callbacks
+0.075	a rebuild or a teardown during the laps drops the late ack
+0.110	a rebuilt tree gets its chips placed by the next pass
+0.116	a rebuilt tree shows the exact-size copy as an exact copy
+0.057	a recent color chip changes the draft, not the saved slot
+0.104	a reference peak that leaves the zone names the reference
+0.217	a refresh coalesced onto a trigger that never returns is answered
+0.066	a refresh stops the archive reads under way and asks again later
+0.194	a refused Assigned Tool write at Save rolls the lane back and says what saved
+0.068	a refused add re-enables the button and surfaces the failure
+0.123	a refused final restore still delivers the measured sweep
+0.218	a refused note action leaves the form on the lane
+0.072	a refused queue removal keeps the job and its saved options
+0.060	a refused removal after a starter start keeps the job and its options
+0.126	a refused scan keeps the networks already shown
+0.100	a refused tool remap greys Assigned Tool and says why
+0.100	a relink never carries the old spool's More fields over
+0.072	a remote Moonraker's plugin is only reported, never relinked
+0.164	a repeat init keeps the theme_changed generation
+0.085	a repeat with nothing applied rebuilds
+0.094	a repeated absent report does not notify plugin observers
+0.071	a reprint no gate stops starts once with no dialog
+0.060	a reprint of a confirmed printer-started plate names that plate and no tool map
+0.080	a reprint of a plate opens the archive already read on that plate
+0.241	a reprint short on filament asks before it starts
+0.065	a reprint superseded before its file checks answer is told
+0.105	a reprint whose file checks stall gives up
+0.067	a reprint whose printer got busy while it read starts nothing
+0.096	a reprint with no callbacks still gives up a stalled read
+0.064	a reprint's gates judge the head its routing sends it to
+0.295	a resize reports moved tokens only across a tier
+0.115	a restart Moonraker holds off for a print it reports waits for that job to end
+0.130	a restart Moonraker refused is tried again on the next start
+0.078	a restart never reseeds a layout that was saved
+0.137	a restart still waiting for a job when the app stops is tried at the next start
+0.174	a restart that did not finish gets its one attempt at the next start
+0.137	a restart that did not load a plugin Moonraker never ran is tried again
+0.192	a restart that kept Moonraker's process is asked again until a new one runs the old plugin (#2252)
+0.212	a restart that needs a manual one is asked once per version pair
+0.104	a result that lands behind the screensaver is still shown on wake
+0.062	a rewrite that fails ends the start and hands the file view its own options
+0.052	a round with no peak says so and can be re-measured
+0.062	a run of helix-tests removes its sandbox when it exits
+0.067	a running plugin newer than the app ships is neither relinked nor restarted
+0.096	a running plugin of another version than the app ships is reloaded
+0.163	a same-size copy already on the printer is reused, not uploaded
+0.099	a save in flight holds Back and the keypad shut
+0.062	a save in flight or failed moves nothing on the summary page
+0.172	a save on a disagreeing lane does not ask about the spool
+0.062	a save queued behind a load says which load it waits for
+0.067	a save refused before it is written keeps the editor open
+0.078	a save that fails after its More PATCH landed says what did save
+0.064	a save whose write fails keeps the editor open and says why
+0.066	a save with the filament system idle just says it is saving
+0.085	a saved slot edit counts once; closing without saving does not
+1.072	a saver started during a print opens in the print's state
+0.621	a saver's level 0 runs at the configured period, else 16 ms, with the refresh equal - HighFlyScreensaver
+0.091	a saver's level 0 runs at the configured period, else 16 ms, with the refresh equal - NixieClockScreensaver
+0.116	a scan the cost guard stops still measures the share it read
+0.105	a scanned relink reseeds the More section to the new spool
+0.826	a screensaver preview ignores the activity that launched it, then dismisses
+0.070	a second Add to Queue tap during the flight is a no-op
+0.075	a second size of a .3mf render keeps the card's prescaled image
+0.065	a second start while one is in flight is refused
+0.089	a selected motion rail tab shows the new mode's colors after a switch
+0.145	a self-preparing mesh sequence is sent alone, at the bed temperature it needs
+0.076	a self-preparing sequence turns off afterwards the heaters that were off
+0.057	a settle that cannot run or is rejected lands on ERROR
+0.057	a sheet left open when a print starts refuses the head and Park it offers
+0.473	a sim never holds more than init sized across frames and step-downs, from every starting rung, the still rung frees its scene, and clear frees it all - AquaSim
+0.118	a sim never holds more than init sized across frames and step-downs, from every starting rung, the still rung frees its scene, and clear frees it all - FirefliesSim
+3.569	a sim never holds more than init sized across frames and step-downs, from every starting rung, the still rung frees its scene, and clear frees it all - HighFlySim
+0.069	a sim never holds more than init sized across frames and step-downs, from every starting rung, the still rung frees its scene, and clear frees it all - HyperspaceSim
+0.050	a sim never holds more than init sized across frames and step-downs, from every starting rung, the still rung frees its scene, and clear frees it all - NixieClockSim
+0.885	a sim run replays exactly from a seed, and another seed differs - AquaSim
+0.053	a sim run replays exactly from a seed, and another seed differs - EyesSim
+0.278	a sim run replays exactly from a seed, and another seed differs - FirefliesSim
+1.274	a sim run replays exactly from a seed, and another seed differs - HighFlySim
+0.069	a sim run replays exactly from a seed, and another seed differs - HyperspaceSim
+0.075	a sim run replays exactly from a seed, and another seed differs - MazeSim
+0.186	a sim's dirty boxes cover what it changes, inside its rows and opaque, at every level in both formats - AnalogClockSim
+1.376	a sim's dirty boxes cover what it changes, inside its rows and opaque, at every level in both formats - AquaSim
+0.230	a sim's dirty boxes cover what it changes, inside its rows and opaque, at every level in both formats - EyesSim
+0.761	a sim's dirty boxes cover what it changes, inside its rows and opaque, at every level in both formats - FirefliesSim
+0.191	a sim's dirty boxes cover what it changes, inside its rows and opaque, at every level in both formats - FireworksSim
+0.156	a sim's dirty boxes cover what it changes, inside its rows and opaque, at every level in both formats - FlipClockSim
+4.363	a sim's dirty boxes cover what it changes, inside its rows and opaque, at every level in both formats - HighFlySim
+0.467	a sim's dirty boxes cover what it changes, inside its rows and opaque, at every level in both formats - HyperspaceSim
+0.507	a sim's dirty boxes cover what it changes, inside its rows and opaque, at every level in both formats - MazeSim
+0.188	a sim's dirty boxes cover what it changes, inside its rows and opaque, at every level in both formats - NixieClockSim
+0.151	a sim's dirty boxes cover what it changes, inside its rows and opaque, at every level in both formats - PipesSim
+0.228	a sim's dirty boxes cover what it changes, inside its rows and opaque, at every level in both formats - StarfieldSim
+0.143	a single-tool print keeps the simulated active tool
+0.064	a skipped repeat still reseeds the responsive state
+0.147	a slot with a save still running does not reopen until it lands
+0.083	a slow Spoolman notes PATCH shows the save spinner too
+0.076	a slow Spoolman write shows the save spinner until it answers
+0.820	a slow connect does not mark WiFi unresponsive
+0.678	a sound burst spawns the player once and streams the rendered tone
+0.093	a source that is not on disk starts no generation and holds no slot
+0.068	a spool another lane takes while the list shows says so on the next tap
+0.094	a spool record landing after Reset to tag keeps the reset
+0.056	a spring printer skips calibration
+0.489	a stalled player fills the pipe without ever counting as healthy
+0.079	a stalled start gives up, and a later tap starts again
+0.099	a standard screen keeps the strip and builds no columns
+0.058	a static-factory dialog and an untagged subclass resolve no typed instance
+1.026	a status read batched behind a failed probe is answered from cache
+0.315	a stopped canvas saver holds no sim buffers - HighFlyScreensaver
+0.082	a stopped fan stays off a tile whose chips land on the picture
+0.121	a streamed flat plate's ghost reads layers for the rows it spans, not the canvas
+0.720	a streamed ghost leaves no empty row inside the model
+0.163	a streamed ghost still spans the whole model
+0.087	a successful Spoolman save re-reads the linked spool onto the lane before the next poll
+0.683	a sweep counts as motion until it finishes
+0.124	a sweep measures every speed on both motors, then restores
+0.677	a sweep without a window sends today's G-code
+0.113	a tall portrait screen shows the Tune section under the strip
+2.068	a tap on a home tile reaches the widget that owns it
+0.080	a tap on another tool's head asks, then mounts it
+0.231	a tap on the loaded card opens the loaded lane's spool
+0.090	a tap on the tile outside the button opens the queue modal
+0.078	a temperature tick after the tree is deleted places nothing
+0.086	a text color passed through a component prop follows its token through a switch
+0.052	a theme change always moves the theme_changed generation
+0.054	a theme layout refresh runs the registered hooks
+0.141	a theme switch under an open modal re-takes its backdrop
+0.220	a theme toggle recolors the open chart's curves
+0.125	a theme toggle recolors the tuning ghosts
+0.079	a thumbnail arriving mid-start goes back to the opaque checklist
+0.086	a token color C++ overwrote after creation survives a switch
+0.086	a token color with a binding over it follows a mode switch
+1.456	a tower visibly moves from the moment it appears until it leaves
+0.102	a translucent edit that repoints the spool files the repointed spool translucent
+0.077	a translucent lane's color dots and the color page's readout draw translucent
+0.058	a translucent spool draws translucent in the editor
+0.677	a transport-lost RPC keeps listening and a later line completes the run
+0.104	a tree built before a mode switch shows the new mode's token colors after it
+0.069	a tube tap never changes tool, whatever the setting
+0.085	a tuned speed does not change the mode
+0.079	a tuned speed turns the speed/flow chip amber
+0.060	a tuning round keeps each preview until the round is in
+0.312	a user op that finishes after its deadline still refreshes the UI
+0.060	a variant the catalog lacks shows as the selected entry
+0.147	a version pair a restart did not fix is not restarted for at the next start
+0.152	a wake keeps what the suspension left pending
+0.062	a widget outside every dialog belongs to the modal on top
+0.180	a windowed sweep sends FREQ_START and FREQ_END
+0.050	a wrong-way line names the turn the user made
+0.056	a zone matched at its baseline reports no round count
+0.054	aborting the sweep stops the live stream
+0.063	active_spool widget completion routes the edit through commit_slot_edit
+0.120	active_spool: a box draws the same parts whatever it was before
+0.051	after_reload callback fires with component name
+0.056	ams context menu: Mark Available shows only on a gate marked empty
+0.064	ams insert: an unverified insert offers Clear, which runs Clear Spool
+0.125	ams_action_detail holds the longest translated composition whole
+0.076	ams_lane_spool: a theme change repaints a lit glow
+0.134	ams_mini bypass: a virtual bypass with a spool follows the always-show setting
+0.051	ams_mini bypass: an engaged bypass with no spool reads External, in any language
+0.077	ams_mini grid: a fill tray draws one untitled block
+0.055	ams_mini grid: a tall home tile grows its spools past the strip's cap
+0.079	ams_mini grid: the home tile titles each unit's group
+0.132	ams_mini scroll: lanes that do not fit stay usable and scroll in every row
+0.100	ams_mini spool mode: cells follow a row that resizes
+0.126	ams_mini spool mode: material label fits its reserved column
+0.061	ams_mini: a tile widened from 1x1 to 4x1 at 480x272 draws its lanes
+0.065	an Assigned Tool pick is staged, and Save writes it through the backend
+0.216	an RGB565 swarm shows at least 60% of the light an XRGB8888 one does
+2.011	an abandoned start never reaches the prep manager its printer freed
+0.094	an answered install prompt does not reopen this session
+1.112	an aqua run replays exactly from a seed, and another seed differs
+0.064	an assign closes with a toast whose Undo puts the lane back
+0.057	an edit that only clears still reports a failed write
+0.121	an editor opened from on_accept appears
+0.164	an empty lane opens on its empty page and a filled one on its summary
+0.071	an empty lane's New Spool pages lead back to it
+0.059	an empty option set hides the options card, not the Print button
+0.291	an empty-slot block offers Force and Remap; Remap opens the file view
+0.098	an enabled reload rebuilds a placed home tile onto the new runtime
+0.301	an entry that blocked off-CPU is stopped by the wall ceiling
+0.051	an entry's <close> handler that raises or loops is contained
+0.314	an expected setting the restart did not take reverts the edit
+0.056	an eyes run replays its styles and pixels from its seed
+0.087	an idle motion rail pill keeps its style's card fill after a switch
+0.082	an incomplete new spool keeps the editor open and names what is missing
+0.051	an infinite loop is stopped and faults the plugin
+0.096	an install from the prompt restarts Moonraker to load the plugin
+0.092	an install prompt deferred by a print opens when the print ends
+0.117	an install prompt the app closed is not snoozed
+0.108	an install that ends while a job holds the machine restarts nothing
+0.107	an install whose prompt closed while it ran still restarts Moonraker and toasts
+0.271	an odd-sized hyperspace frame fills every pixel and never writes past a row
+0.081	an open .3mf on a Z-Mod AD5X starts with no map until its archive lands
+0.060	an open section follows the backend's action values
+0.272	an opened maze keeps every cell, has loops and rooms, walled dead ends and placed items
+0.089	an overlay open during a mode switch matches one built in the new mode
+0.053	an overlay pushed and popped beneath an open modal re-takes its backdrop
+0.498	an unanswered rotation probe uses 0 for the session and asks again next boot
+0.073	an unlinked lane on a store with no colors offers no Translucent checkbox
+0.060	an unpicked timezone follows the system zone
+0.168	an unreadable copy folder stops the copy rather than guess
+0.055	an unrecognised fault leaves no graphic behind
+0.060	an unrouted reprint's gates judge head n for tool n where the firmware resets
+0.055	an unset slot's color line names no color
+0.106	an untouched stepper is a repeat check
+0.108	an updated spool is refiled on its lane before the next poll
+0.054	analysis elapsed timer stops when the panel leaves the run
+0.100	analysis phase swaps the bar for a spinner with an elapsed label
+0.137	applying a theme forces the next init to rebuild
+0.346	aqua draws the same frames on several lanes as on one
+0.812	aqua frames and step-downs never grow the heap, and the still rung keeps only the clock
+0.680	aqua still moves smoothly thirty days into a run
+0.159	auto screws collector sends the gated exit on success
+0.204	auto screws collector sends the gated exit when any step fails
+0.117	auto screws plate gate classifies the DETECT_BED_PLATE verdict
+0.519	baits and flies keep to their top speeds
+0.073	bed tab: Cleared shows while a part may be on the bed
+0.092	bed_mesh_tile: with no mesh a box draws the same parts whatever it was before
+0.068	both AD5X sleep migrations repair the same stale pair
+0.051	both peaks drifting together is no move
+0.060	buffer_status_modal embeds the clog bar
+0.348	burnt-out crossette fragments return to the spark pool
+0.108	bypass toggle chain: an unload publishing no action edge still enables bypass
+0.109	bypass toggle chain: controller self-observes ams_data_revision
+0.087	bypass toggle chain: enables whether or not a sync lands mid-unload
+0.118	calculate_screws_tilt dispatches on the screws-tilt dialect
+0.051	call_sync refuses a faulted runtime and a nested call
+0.062	callouts: a both-sides layout with a shrunk image places it at its rect
+0.069	callouts: a chip narrower than its text dots the label
+0.123	callouts: a copy generated for the old rect does not land on a moved image
+0.136	callouts: a one-side image draws the source contain-fit into its rect
+0.082	callouts: a one-side layout moves the image aside; a wider tile restores it
+0.080	callouts: a recycled instance drives its new tree
+0.072	callouts: a tile with no area puts a moved image back
+0.077	callouts: bed heating shows the bed chip with heater_display text
+0.056	callouts: holding the light chip opens the LEDs overlay on the light it drives
+0.055	callouts: idle cold printer shows no chips
+0.064	callouts: the disconnected overlay is centred on the image
+0.063	chamber buttons hold a fixed height between healthy and faulted at 480x320
+0.064	chamber card controls drive the controller
+0.076	chamber card fits the right column at 480x320 faulted
+0.160	chamber card header keeps the status inside the card at the narrow widths
+1.481	chamber card keeps every visible widget inside the card at every size and state
+0.303	chamber card without diagnostics draws the bed card's xl header and fits
+0.064	chamber dryer modal starts the chosen preset
+1.379	chamber dryer row fits the card at every size while a cycle runs
+0.077	chamber dryer row follows the cycle
+1.141	chart_measured is each theme's primary, readable on the plot
+0.085	chips in the row go back to the picture when the row is withdrawn
+0.102	chips lay out again when the printer tile resizes
+0.139	clear_render_source waits out a render call in flight
+0.155	close during async indexing cancels the build
+0.109	close in the async launch window still cancels the build
+0.213	closes the owner did not ask for reach the dismiss callback
+0.108	closing the detail overlay via go_back drops an untapped pending start
+0.495	closing the install prompt snoozes it for seven days
+0.197	closing the queued file's detail view drops the pending start once no start is in flight
+0.108	colour swatches keep a 7mm pitch on every class's panel
+0.058	compact tuning's pencil opens the names dialog instead of swapping
+0.051	components with C++-injected constants are never reloaded
+0.099	console tile shows the tail only at two cells tall
+0.056	control buttons tile lays its buttons out for its size
+0.068	copy layout cancel leaves the layout alone
+0.069	copy layout confirm after the catalog closed does nothing
+0.069	copy layout confirm imports and notifies
+0.114	copy layout ignores a second tap while the fetch is in flight
+0.063	crevices shade darker than tops
+0.806	ctl click: a checkable button toggles and still fires its tap
+0.405	ctl click: a hold-only widget says a tap does nothing
+0.606	ctl click: a sleeping display is woken before the tap is judged
+0.807	ctl click: a tap handled by a bubbled-to parent counts
+0.404	ctl click: a widget its tap deletes gets nothing more
+0.405	ctl click: delivers what a quick tap does, in order
+0.807	ctl click: two visible widgets of one name are both reported
+0.628	ctl freeze: a spinner shown while frozen stays still until unfreeze
+0.405	ctl geom: names the widget it measured and what hides it
+0.405	ctl navigate: a widget name skips a hidden twin found first
+0.405	ctl navigate: a widget target gets a whole quick tap
+0.204	ctl perf reports drawn frames and overlay open times
+0.204	ctl resize sets the display size and refuses a non-positive one
+2.031	ctl scroll: the reply says why a widget stays out of view
+0.203	ctl set writes a string subject
+1.208	ctl wait_for takes its observer off the subject when it times out
+0.163	destroying the manager waits for the call in progress and drops the queue
+0.093	detail_mapping_ready tracks cache seed and scan readiness
+0.101	diag upload gate: unmarked build defaults off, env overrides both ways
+0.105	dialog_frame's close X takes a full touch target
+0.075	dim row and sleep coupling follow the screensaver type
+0.093	discovery's probe still reads an absent plugin as absent
+0.087	dismissing the naming dialog leaves Probe working
+1.240	do_install holds the self-restart sentinel while install.sh runs
+0.309	drain_shared_holders gives up instead of hanging on a wedged callback
+0.204	drain_shared_holders succeeds once the in-flight callback finishes
+3.926	droplets are drawn where the risen water's camera sees them
+0.086	dryer entry: a tap on the panel's entry opens the dryers
+0.209	dryer: fits_at refuses what Glance cannot draw
+0.130	during a print and after it ends, a sim run still replays from a seed and differs by seed - AnalogClockSim
+2.637	during a print and after it ends, a sim run still replays from a seed and differs by seed - AquaSim
+0.595	during a print and after it ends, a sim run still replays from a seed and differs by seed - FirefliesSim
+3.521	during a print and after it ends, a sim run still replays from a seed and differs by seed - HighFlySim
+0.225	during a print and after it ends, a sim run still replays from a seed and differs by seed - HyperspaceSim
+0.131	during a print and after it ends, a sim run still replays from a seed and differs by seed - PipesSim
+0.058	during a print and after it ends, a sim still holds no more than init sized and clear frees it - AnalogClockSim
+1.108	during a print and after it ends, a sim still holds no more than init sized and clear frees it - AquaSim
+0.211	during a print and after it ends, a sim still holds no more than init sized and clear frees it - FirefliesSim
+7.226	during a print and after it ends, a sim still holds no more than init sized and clear frees it - HighFlySim
+0.153	during a print and after it ends, a sim still holds no more than init sized and clear frees it - HyperspaceSim
+0.146	during a print and after it ends, a sim still holds no more than init sized and clear frees it - PipesSim
+0.478	during a print and after it ends, a sim's dirty boxes still cover what it changes, inside its rows and opaque - AnalogClockSim
+2.757	during a print and after it ends, a sim's dirty boxes still cover what it changes, inside its rows and opaque - AquaSim
+1.220	during a print and after it ends, a sim's dirty boxes still cover what it changes, inside its rows and opaque - FirefliesSim
+0.449	during a print and after it ends, a sim's dirty boxes still cover what it changes, inside its rows and opaque - FireworksSim
+8.655	during a print and after it ends, a sim's dirty boxes still cover what it changes, inside its rows and opaque - HighFlySim
+0.991	during a print and after it ends, a sim's dirty boxes still cover what it changes, inside its rows and opaque - HyperspaceSim
+0.686	during a print and after it ends, a sim's dirty boxes still cover what it changes, inside its rows and opaque - PipesSim
+0.506	during a print and after it ends, a sim's dirty boxes still cover what it changes, inside its rows and opaque - StarfieldSim
+0.289	each --restart-moonraker outcome but a print gets one warning and no wait
+0.067	each field the tag states carries its own badge
+0.986	each fireflies rung lights less than the one above
+2.094	each frame repaints where the towers and the clock just were, through a busy drift
+0.079	each glow and leader line follows its own chip's subjects
+0.750	each modal's own widget closes it and leaves its twin open
+0.245	each outcome has its own last-turn line
+0.060	each outermost entry gets a fresh budget
+0.140	each page's Back returns to the page that opened it
+0.056	each swarm's hue turns 15 degrees a second
+0.051	edit-mode chrome teardown runs no queued callback
+0.099	editing the linked spool's identity (same spool) still prompts to confirm
+0.060	editor dropdowns publish families, variants, Generic-first brands
+2.476	emission follows time, not frame rate
+0.102	empty file is deferred (editor mid-write)
+0.119	evaluate allocates nothing
+0.205	every X byte of an XRGB8888 saver canvas stays 0xFF - AquaScreensaver
+0.068	every X byte of an XRGB8888 saver canvas stays 0xFF - EyesScreensaver
+0.079	every X byte of an XRGB8888 saver canvas stays 0xFF - FirefliesScreensaver
+0.531	every X byte of an XRGB8888 saver canvas stays 0xFF - HighFlyScreensaver
+3.532	every analog face's dirty boxes cover what it changes, with and without a print, at every level and across a drift step
+1.451	every centred-icon tile draws a box the same whatever it drew before
+1.888	every changed fireflies pixel lies in a dirty box
+0.076	every chip at once at 800x480: none clips or overlaps
+0.067	every control-bearing XML file is classified for toolhead safety
+0.110	every derived toolhead guard names the test that proves its subject
+0.466	every editor page fits 800x480, 480x320 and 480x272 without a page scroll
+2.495	every face's text sits on the screen at every size and drift
+0.461	every home widget re-translates its C++-set labels on a language switch
+0.981	every home widget renders its content at its authored minimum
+1.589	every hyperspace pixel is opaque and every frame dirties the whole canvas
+0.456	every icon tile renders its content grown to two cells
+0.118	every identity dropdown stages its pick through value_changed
+0.054	every listed spool is usable on a lane with no spool
+0.250	every locale's step names reach the checklist whole
+0.211	every opened maze reaches its exit, rocks and all
+2.250	every pixel a fireworks frame changes lies in one of its dirty boxes
+3.239	every pixel a flip clock frame changes lies in one of its dirty boxes
+3.936	every pixel a high fly frame changes lies in one of its dirty boxes
+0.542	every pixel an aqua frame changes lies in one of its dirty boxes
+0.270	every platform resolves its printer image from what it ships
+0.498	every registered saver this build draws starts from the manager
+0.556	every rotation probe prompt lights the backlight before it is built
+0.092	every screen-level backdrop goes up through bring_to_front
+0.510	every shipped print_status placement holds the idle card on its own grid
+0.718	every show_in_list printer database entry is distinguishable on its own fingerprint
+0.125	every terminal state clears the latch, not just Printing
+0.169	every tier's tile ladders resolve through shared styles
+0.552	every ui_xml widget with two bindings on one property composes them
+0.068	exclude_map: Skip objects... opens the map and only navigates
+0.138	exclude_map: a tap anywhere opens the full map in print status
+0.057	exclude_map: no tap excludes anything or asks to
+0.152	extra hand swaps still reach the exit
+0.067	extract_installer_from_tarball: tarball with install.sh
+0.374	extract_zip_member extracts one member, executable, and only if present
+0.076	fan chips follow the active tool's own fans on a toolchanger
+0.060	fan overlay: a refused or questioned cover fan change puts that dial back
+0.061	fan rename bail-outs name themselves in the log
+0.051	fan rename logs the persist step and unknown objects
+0.079	fan_stack at 1x2 puts each fan's speed and name beside its glyph
+0.624	fan_stack names beside the glyph fit a three-track tile in every language
+0.098	fan_stack rows fit the cell they were granted
+0.053	faulted runtime contributes nothing
+0.053	filament_buffer: what each size and reading shows
+0.060	find_hid_keyboard_devices detects USB HID keyboards for scanner use
+0.051	find_mouse_device detects USB HID mice via sysfs
+1.882	find_required aborts on a missing name under strict checks
+0.450	fireflies draw only light on black, and never past a row
+0.339	fireflies move identically at 16 ms and 48 ms frames
+0.057	first queued job's estimate comes from its file metadata
+0.120	flies close in on a stopped bait
+0.052	focus is not given back where a key could not reach it
+0.509	frames of every size, level and depth stay inside their rows
+0.050	gate runner: two chained warns - captions outlive the first gate's frame
+0.050	gate_subject_lifetime: every gate subject's token flips when its registering owner tears down
+0.382	gcode_script dispatch is pinned per command
+0.103	get_heater_control_type errors for a heater absent from configfile.settings
+0.206	get_heater_control_type reports a named cooling_fan
+0.104	get_heater_control_type returns mpc on a Kalico printer
+0.103	get_heater_control_type returns pid for default extruder
+0.103	get_heater_control_type returns pid for heater_bed
+0.311	get_status_async runs one read at a time and answers late callers with the next
+0.765	ghost pass does not drive the prefetch worker across the file
+0.742	ghost pass over a streamed file does not read one layer per layer
+0.100	glass survives a dark/light switch and takes the light shadow
+0.058	glass: a focused button keeps its focus-colored outline
+0.128	glass: a widget made under the app theme while glass is on is attached
+0.165	globals.xml is never reloaded
+0.218	glow brightens the swarm
+0.064	glyphs panel lists every icon with its name
+0.057	hardware health row: icon colour tracks status level
+0.059	has_visible_untagged ignores tagged and exiting entries
+0.079	head colors: a hold on a mixed path's heads opens each lane's extruder, the shared one the active tool's
+0.089	head colors: a hold on a single head opens the active head's
+0.161	head colors: a hold on a tool changer's head opens that head's colors
+0.085	head colors: a hold on the Filament panel's head opens the active head's
+0.096	head colors: a hold on the overview's single nozzle opens the active head's
+0.093	head colors: a hold on the overview's tool row opens that head
+0.092	head colors: open_head_colors shows the named head's row
+0.070	header_action touch targets stay apart and inside the header on small screens
+0.089	helix.ui.confirm allows one open dialog per plugin
+0.053	helix.ui.edit_number returns the keypad's value
+0.901	helix::Regex matches std::regex on every pattern in the tree
+0.548	helix::Regex matches std::regex on the print-start profile patterns
+0.103	helix::ui::AmsContextMenu: its slot stays marked until the menu closes
+1.699	high fly frames and step-downs never grow the heap, and the still rung keeps only the clock
+0.539	high fly still moves smoothly thirty days into a run
+0.056	history loads when discovery finishes before the state catches up
+0.055	history waits for discovery on each connection
+0.517	http: a silent connection is closed at the idle timeout, a still stream is not
+0.502	http: snapshot with no frame yet is 503 with Retry-After 1
+0.170	humidity_drop: nothing paints outside the drop, at any size, level or phase
+0.058	image icons: a size no label shows lets its pixels go
+0.175	index build stops when the progress callback withdraws consent
+0.186	inline card_bg and border recolor on a theme switch
+0.102	invalid XML does not update mtime cache (retry on next poll)
+0.052	invalid XML is skipped without firing reload
+0.080	invalid seed falls back to defaults
+0.203	isolated dialog kills a hung child when the supervisor quits
+1.491	isolated dialog survives a child that crashes
+0.563	klipper_log_meta judges a local klippy.log against moonraker.log
+0.065	late reply leaves an edited layout alone
+0.080	late reply never reseeds a layout that was reset
+0.067	late reply replaces an unedited default
+0.065	late reply skips the import while home is being edited
+0.066	late reply waits for an open dialog, then applies
+0.065	late reply whose import is refused leaves the layout alone
+0.050	late reply with no grid and no pending anchors keeps the seed
+0.359	launches come faster and bigger as the print goes
+0.065	leaving the panel before the queued file opens abandons the pending start
+0.106	leaving the panel or a fresh Start ends the tuning session
+0.076	leaving without Save writes no staged lane setting
+0.092	live default: Reset after an edit makes it live again
+0.066	live default: a default block whose hash no longer matches stays put
+0.179	live default: a default saved under an older table takes the current one
+0.093	live default: a gate observer names its gate in the crash breadcrumbs
+0.093	live default: a grid change during an edit session resolves when it closes
+0.163	live default: a grid change re-resolves an unedited default and parks an edited one
+0.067	live default: a moved widget makes the layout the user's
+0.217	live default: a new page or an added widget freezes it and retained entries survive
+0.091	live default: a populate while Klipper starts leaves the default live
+0.117	live default: a printer switch resolves the new printer once it is READY
+0.142	live default: a re-resolve keeps the table's config under the widget's own
+0.095	live default: a restored parked default is refreshed before it is shown
+0.093	live default: an AMS discovered after READY takes the slot
+0.079	live default: an auto-placed widget does not make a fresh default the user's
+0.093	live default: an offline grid change shows the new grid and writes at READY
+0.084	live default: an open edit session keeps the arrangement still
+0.082	live default: crash-loop safe mode re-resolves what it shows and writes nothing
+0.210	live default: each new signature saves once and an unchanged one writes nothing
+0.902	live default: every tier seats each enabled widget before and after a flip
+0.066	live default: grid edit mode holds the arrangement for its session
+0.155	live default: nothing re-resolves until the printer is connected and READY
+0.093	live default: per-widget config keeps it live and survives a re-resolve
+0.066	live default: the first READY populate lays out what it resolves
+0.086	live default: the home panel's gate rebuild lays out a rearranged default
+0.082	loaded card draws the buffer beside the material
+0.102	log RPC: unmarked build gets a real JSON-RPC error, not a served result
+0.052	long-press with no defined objects never opens the dialog
+2.789	lvgl_thread_check aborts on an off-thread call in abort mode
+0.114	maintenance tile: a box draws the same parts whatever it was before
+0.085	material zoffset state: _START_PRINT_VARS edits the one file that defines it
+0.094	material zoffset state: a Save while a print holds the machine
+0.348	material zoffset state: a file search cut short by the cap refuses
+0.051	material zoffset state: a per-material Save leaves dirty tool offsets alone
+0.068	material zoffset state: saves to one file never lose each other's line
+0.175	measure_path forwards its window
+0.681	measure_path reports both curves
+0.069	medium default layout is unchanged at 800x480
+0.059	micro default layout lands exactly at 320x240
+0.069	micro default layout lands exactly at 480x272
+0.083	micro landscape fits the faulted card with zero scroll
+0.303	micro landscape renders the compact card, nothing under the chart
+1.348	missing and multi-chip files become errors
+0.278	mock materializes the K2 Plus chamber thermostat pair
+0.051	modal: an immediate exit frees the owned instance first
+0.102	modal_button_row: buttons are touch-sized and hold their content
+0.052	modal_confirm shows its title, message and severity icon
+0.060	moonraker auth: the active printer's saved key
+0.081	more menu lists only available actions
+0.312	motion layout: each Z key's tag matches the move it sends
+0.090	motion settings: each field's keypad resets to its shipped value
+0.089	motion_mode_row_h follows button_height except at tiny
+0.111	moving a box-held lane to a third filament still asks
+0.067	multi-color: a list that starts with the no-color marker keeps its colors
+0.069	multi-color: a spool with more colors than dots keeps the rest
+0.186	multi-color: add up to four, remove back to one, save colors and mode
+0.162	mutated PNGs never crash the decoder
+0.051	nav_width keeps its own horizontal ladder across a refresh
+0.254	navigation from a Filament full page finds the panel's tree
+0.073	netd CONNECTING with a phase on a joined link reports at once
+0.173	netd DHCP wait reports the pending state
+0.084	netd DISCONNECTED during the phase grace reports at once
+0.084	netd ERR BUSY during a join resolves the join not the scan
+0.053	netd MAC read retries on the CONNECTED transition
+0.094	netd abandoned scan rows do not reach the next scan
+0.053	netd advises displacement only while the daemon is live
+0.074	netd auth ERR with a scan pending resolves the join first
+0.053	netd backend interface surface
+0.124	netd bare CONNECTING with no phase ends the join
+0.463	netd binary without a daemon yields only to a live supplicant
+0.684	netd completed scan is not completed again by the watchdog
+0.074	netd completed-empty scan clears ghost rows
+0.074	netd connect_network sends exact wire lines
+0.134	netd connected link renewing DHCP stays joined
+0.265	netd daemon death survives and reconnects
+0.054	netd dead daemon falls back to kernel truth
+0.073	netd dead socket refuses to fabricate a connect
+0.074	netd drop via RETRYING still fires DISCONNECTED
+0.075	netd drop-edge join end reopens scanning
+0.063	netd err-only reply keeps the kernel ethernet reading
+0.062	netd ethernet DHCP_WAIT reports the wait
+0.062	netd ethernet NO_CARRIER reports no carrier
+0.062	netd ethernet STATE=CONNECTED counts as connected too
+0.063	netd ethernet factory selects the netd backend
+0.064	netd ethernet get_info is one connection and one GET per call
+0.062	netd ethernet online snapshot maps to connected info
+0.063	netd ethernet online without an address is not connected
+0.052	netd factory selects the netd backend
+0.114	netd join to another network through DHCP lands
+0.084	netd joining the current network resolves from the snapshot
+0.074	netd late scan error does not fail a parked join
+1.126	netd liveness probe is single and stops with the backend
+0.054	netd names a down daemon rather than a missing capability
+0.084	netd names the joined SSID even when it lands late
+0.104	netd new state never inherits the last phase
+0.144	netd phase arriving in a later read keeps the link joined
+0.104	netd reaching the daemon withdraws the wpa_supplicant fallback
+0.557	netd reconnect handshake does not complete a pending scan
+0.083	netd refused scan completes empty
+0.074	netd refused scan keeps the previous rows
+0.084	netd rejected join maps to AUTH_FAILED once
+0.073	netd rows with no scan outstanding are dropped
+0.074	netd saved networks join with the daemon's stored key
+0.084	netd scan during a join defers until the join resolves
+0.084	netd scan rows merge and complete once
+0.354	netd scan watchdog completes a silent scan
+0.229	netd sends a Wi-Fi join whatever holds the link
+0.062	netd snapshot pushes drive get_status
+0.052	netd start sends SUBSCRIBE then GET
+0.094	netd state diff fires CONNECTED and DISCONNECTED once
+0.054	netd stop closes silently and start reuses the loop
+0.094	netd stop with a pending scan stays silent and reusable
+0.064	netd unknown ERR completes the pending scan
+0.313	netd unowned 5GHz row still proves band support
+0.054	netd unreachable daemon admits the wpa_supplicant fallback
+0.053	netd unreachable daemon leaves sysfs detection intact
+0.064	netd wifi-active snapshot keeps ethernet disconnected
+0.057	network settings: Forget asks the backend off the UI thread
+0.163	network settings: Forget behind a stalled lane says WiFi isn't responding
+0.058	network settings: Forget tapped twice during its read opens one dialog
+0.281	network tile: a joined link without an address shows the alert, then its strength
+1.256	no chamber card label is truncated at any breakpoint
+1.508	no gather happens without a print
+0.081	no seed: default anchors applied as before
+0.056	nonlinear tuner: Stop during the start script waits for it, then cancels the tower before the end
+0.083	nonlinear tuner: judged passes survive a restart of the screen and can be continued or started over
+0.130	nonlinear tuner: pass 2's heights read whole in their buttons at 480x272
+0.121	nothing draws above the water when the splashes are off
+0.078	nozzle chip shows active tool on a toolchanger
+0.091	offer_tool_change: a print paused while the dialog is open asks again with the paused warning
+0.125	offer_tool_change: setting on asks, naming the tool
+0.082	on the print status screen, a warm chamber's glow takes over from the light's
+0.097	one Endless Spool switch follows the capability
+0.161	one draft: a pick on the color page edits the draft, Back keeps it, Save commits it, Discard drops it
+0.077	one sliced plate shows its number and no arrows
+0.057	only a shipped sequence is failed by a command the printer does not define
+0.214	only the digits that change flip, each on its own card and all at once
+0.071	open_file measures how fast this board scans the index
+0.103	opening a different file discards the pending queued start
+0.217	opening the panel asks the printer for klippy's socket
+0.079	outcome shows reprint and keeps preview
+0.052	overlay: the session undoes an open Custom color preview before the printer disconnects
+0.171	overview: a HUB unit with no art keeps its small bars
+0.171	overview: a PARALLEL unit with no art stands its lane bars on the art's baseline, with no head
+0.216	overview: six PARALLEL lanes all stand inside the tile
+0.085	pa_tower: a banded tower with no bands yet draws
+0.056	paged loading stops at the load's own limit
+0.086	palm comets arc over inside the top of a short frame
+0.571	paused water calms
+0.051	pcall cannot swallow the time budget
+0.078	phase switch relayouts and clears pre-print glows
+0.105	pick-a-spool entry then Back builds Edit Spool from this slot alone
+0.055	picker allowed_types full match keeps every vendor type
+0.147	picker macro row names the preset material's macro and opens its setting
+0.213	picker product list ends above its buttons with the macro row shown
+0.112	picker row names a spool by its filament name
+0.054	picker search burst renders once, after the pause
+0.053	picker zero-match shows no-match state, not fetch-error retry
+0.092	picker-entry relink to a different spool never prompts or PATCHes the old spool
+0.052	picker-entry spool selection commits and closes the editor
+0.442	picking Browse catalog opens the catalog sheet
+0.054	picking another colour drops the colour's from-tag badge
+0.126	pipes frames and step-downs allocate nothing from any starting rung
+0.127	polls and scans behind a call that never returns are answered without it
+0.065	populate while home is being edited does not take the seed
+0.089	portrait 272x480 fits the faulted band with a usable chart
+0.074	portrait readout row hides the fan labels without a filter fan
+0.115	portrait shows the full tuning hero, stacked
+0.077	pre-print progress re-reads the checklist
+0.078	preparing shows checklist rows from collector input
+0.777	present_detection response ladder
+0.187	print file detail keeps its buttons on screen and its tiles intact at five canvases
+0.141	print file detail placeholders and cards share their neighbours' boxes
+0.127	print stats tile: a box draws the same parts whatever it was before
+0.050	print stats tile: bars and lines stay inside the tile
+0.063	print-select list drops Size/Modified below MEDIUM
+0.050	print_file_card: metadata area routes clicks to card_root
+0.064	print_status measures its detailed rows when a print builds them
+0.111	printer image overlay walks the stick off the UI thread
+0.079	printing hides checklist and shows preview
+0.270	progress follows the printer's configured range
+0.180	progress stays clamped when firmware ignores the window
+0.337	push_json caps nesting instead of crashing
+0.103	push_overlay keeps stacked modals in their order
+0.601	queue and stats tiles render every rung on every shipping geometry
+0.172	re-applying keeps the lane's product and temperatures only for its own vendor
+0.151	re-applying the spool writes it through the save, unprompted
+0.056	read_pluck reads belt A of the reference Voron at 86 Hz
+0.053	readings that don't repeat give no advice
+0.228	reconcile_on_connect clears stale states and leaves in-flight ones
+0.557	reduce_dirty reaches aqua's and high fly's reduction on any dirty list
+0.057	relabelling a lane that already had a material keeps its weight
+0.167	remote wake gesture never reaches the button underneath
+0.053	render worker: a request wakes the step, and coalesced requests draw only the latest
+0.062	render worker: stop joins a step in progress and no callback fires after it
+0.052	render worker: the step keeps running while it reports more work
+0.052	render: duration is capped at the wedge-safe maximum
+0.106	render_theme: renderers see the theme's colors across a dark-mode switch
+0.053	repair_release_info: a bad file gets this platform's asset_name
+0.201	replacing any other stored profile asks first
+0.116	responsive_grid places children in fitted columns
+2.711	restart_moonraker_for_plugin reads install.sh --restart-moonraker's exit
+0.111	restore_theme leaves a theme standing where none was noted
+1.045	resume within the idle grace reuses the live player
+0.104	rotation probe confirms the rotation that was tapped twice
+0.065	rotation republishes ui_is_portrait
+0.085	rotation republishes ui_is_ultrawide
+0.054	routine screen: a mock power cycle brings the extruder routine to its offset stage
+1.048	run_detection_with_deadline bounds the child
+0.580	run_restore_user_config runs the root's script and is bounded
+0.052	scan_and_reload can be called manually without start
+0.128	scan_and_reload detects changes in subdirectory
+0.076	scan_and_reload detects file modification
+0.127	scan_and_reload detects multiple files changing
+0.302	scan_and_reload does not fire for unmodified files
+0.302	scan_and_reload handles deleted file gracefully
+0.076	scan_and_reload reports correct LVGL path
+0.101	scan_usb_drives pre-scales each header thumbnail to the card target
+0.201	scan_usb_drives stops as soon as it is cancelled
+0.110	screensaver type defaults to the registry default on every tier
+0.107	scroll blit edge cases still match a full render
+0.081	scroll blit keeps a minimum-length thumb exact at both ends and past them
+0.056	scroll blit matches a full render and draws only the strip
+0.076	scroll blit redraws a scrollbar's thumbs, not its tracks
+0.096	scroll blit redraws widgets that stay put
+0.085	scroll blit renders in full where a copy cannot be exact
+0.057	scroll blit stays exact when a drag shows and hides an active scrollbar
+0.054	section action buttons take the standard button height
+0.080	seed held while Klipper is not READY waits for READY
+0.069	seed present at the READY populate replaces the default
+0.160	seed used when home first showed while offline
+0.074	sensor discovery golden: every mock persona
+0.083	service: a server stop and Forget Paired Browsers end Web Setup's PIN unlocks
+1.005	service: only the viewer page's poll makes a viewer active
+0.404	set_enabled_async drops its result when the caller's token expired
+0.058	set_glass gives the shared styles glass shadows
+0.057	set_glass(false) restores exactly the flat styles
+0.050	set_render_source is refused before initialize
+0.820	set_voice plays a plain tone without the last note's filter
+0.069	settings dropdowns show the lists and picks their subjects hold
+0.156	settings helpers do what the page's controls promise
+0.086	settings pages: every row lives on its page, and only there
+0.056	settings root: Appearance status shows the theme's display name
+0.067	settings_snapshot theme_changed follows the active theme
+0.060	several heads with no lanes keep the readouts, not an empty tray
+1.557	show() aborts on a root whose close callback another owner holds (strict)
+0.056	show_for_slot opens on Assign Spool when asked to pick a spool (#1071)
+0.152	show_for_slot skips the identity-sync fetch when Spoolman is unavailable
+0.263	shutdown kills and reaps a player that ignores EOF
+0.051	side band: a band that does not show leaves the whole host
+0.051	side band: a sliver beside the cap shrinks the column
+0.079	side by side tiles show no lane tray even when gated
+0.060	small portrait shrinks the preview to show every option when the floor allows
+0.323	spawn_child: die_with_parent ends the child with its spawning thread
+0.096	speed_flow: a box draws the same parts whatever it was before
+0.058	stacked confirmations keep their own captions
+0.117	stacked dialogs hand the focus back down to the screen
+0.085	stacked modals re-take lowest first, each over what is beneath it
+0.119	stacked tiles give the lane tray a strip under the strip when gated
+0.061	stale on-disk copy with a mismatched size is re-downloaded
+0.061	start next routes the queue's front job through the panel entry point
+0.061	start next with an empty queue touches nothing
+0.056	start_print uses only the scan kept for its own file
+0.201	stop does not wait out the poll interval
+0.980	stop halts the baits, loop circles them, hyperspeed triples them, a gust quadruples the wind
+0.423	stream: an open stream keeps wants_frames true past kViewerIdleMs
+0.252	stream: first two parts are JPEGs with the boundary
+0.302	stream: stop() ends an open stream within 1s
+0.076	strip buttons are square beside the progress
+0.058	style cache: a theme rebuild that adds a property reaches widgets wearing it
+0.113	styled, muted and marked series render gaps
+0.065	successful scan of a zero-tool file persists the empty set
+0.594	sync_from_backend refreshes a material-only slot change immediately (#1065)
+0.084	tapping a job queue row starts that row's job
+0.080	tapping a job queue row's trash icon removes that job and starts nothing
+0.256	temp graph overlay chamber card diagnostics visibility and content
+0.820	temp_stack big rows sit inside the padded box
+0.050	temp_stack columns use bigger text in a wider box
+0.245	temperature units: both settings persist
+0.061	temperature units: the wizard's unit rows follow the region until picked
+0.668	ten minutes of fireflies runs every mode and never orphans a fly
+0.154	terminate_and_reap SIGKILLs a child that ignores SIGTERM
+0.057	terminate_and_reap ends a child past its deadline with SIGTERM
+0.676	test_belt_resonance delivers both curves
+0.063	text on the top layer uses the screen's body font
+0.052	text_input max_length attribute limits input
+0.136	text_on_danger reads on the danger fill in both modes
+0.136	text_on_primary reads on the primary fill in both modes
+0.056	the AMS panel switches the active spool only where HelixScreen owns it
+0.140	the Filament row's product says the material; Material shows only without one
+0.073	the Filament row's reset shows only while the lane differs from its tag
+0.158	the Filament row's star adds the lane's product to the favorites
+0.079	the G-code viewer does not draw under a thumbnail file's opaque checklist
+0.373	the Lane Settings page shows both rows and its sentence without a scroll
+0.094	the More section opens collapsed in every session
+0.217	the New Spool list always offers Not Listed? Add New Spool
+0.146	the START sketch labels each diagonal with its path's name and color
+0.065	the STARTUP publish sets ui_is_portrait, not only the rotation path
+0.080	the STARTUP publish sets ui_is_ultrawide
+0.057	the Spoolman Details page shows its fields whole, unscrolled
+0.063	the Tune button names the job by verdict
+0.053	the analysis elapsed label pauses behind the screensaver and resumes on wake
+0.182	the archive box follows the lane's own spool and Spoolman, and archives only when seen
+0.076	the aux chip shows no tool's own fan on a toolchanger
+0.054	the bed check modal refuses to act on a job other than its own
+0.058	the bouncing printer runs under the gate like every other saver
+0.616	the bundle's ui_perf section carries the provider's snapshot, and only that
+0.102	the cached tube art is sized for the screen and freed by clear
+0.081	the calibration belt can be swapped only before the first step
+0.054	the callout closes without acting when the session moves on
+0.776	the camera always flies forward, rolls a little and drifts gently
+1.208	the cap limits emission and never culls
+0.178	the card says the material once: not again under a product that names it
+0.164	the chamber prompt opens on a refused wait and closes itself
+0.125	the check runs once an app start, and a failed relink waits for the next
+0.079	the checklist shows a row per step and none past them
+0.077	the checklist shows no picture for a file without a thumbnail (#2057)
+0.076	the choice dialog: each close answers once, a programmatic one never
+0.059	the cloud field has billows tall enough to break the skyline
+0.059	the cloud field tiles and never steps more than the talus slope
+0.282	the color mode, its dots and Translucent reach 44px on one line, none of it spilling
+0.072	the color page edits the draft live; Back keeps it, the slot waits for Save
+0.122	the color page opens on the slot's black, not the gray sentinel
+0.075	the color page's Translucent checkbox is staged, and Save commits it
+0.068	the color page's header Grid | Sliders switch reaches its picker
+0.059	the color row builds the swatch cap the XML names and shows no more
+0.187	the color row's targets sit inside it, apart
+0.080	the compact checklist puts pills on its lines over the toolpath
+0.765	the control breaker trips on slow status reads, answers from cache, and recovers on a probe
+2.003	the deferred deletes run no other timer and no other async call
+0.085	the detail view reads the plugin's record, and drops it for the next file
+0.085	the detail view shows a blocking finding and the gate stops it
+0.077	the detail view shows the plate while the card adds up the file
+0.231	the detail view's Set up tap opens the prompt wired like the boot-time one
+0.099	the editor follows its lane as a spool goes in and runs out
+0.090	the editor reopens while its last close is still sliding out
+0.134	the editor shows Spoolman's parts only for a linked spool
+0.102	the editor title names the position in the active backend's own word
+0.134	the editor's non-swatch targets reach 44px
+0.113	the emergency-stop confirmation goes when its wait does
+0.317	the end of a print flies through a cloud into the sunset
+0.263	the file panel prints a converted plate from its output and extracts a pending one
+1.009	the fireflies bottom rung's redraw fits a 1-core board's budget
+0.831	the flight passes through tunnel phases and open space, in either format
+0.078	the focus ring takes the theme's text color in light and dark
+0.102	the gate re-reads the calibrator when a sweep ends
+0.058	the header's labeled buttons are full targets on the title's line
+0.529	the heater and input shaper steps measure without saving
+1.108	the heater and input shaper steps tell the live card what runs
+0.315	the high fly saver shows the print its source reports
+0.118	the host's free RAM decides whether Start asks, refuses or just starts
+0.158	the hyperspace colours cycle around the wheel over a few seconds
+0.157	the install prompt is not offered where the plugin cannot load
+0.145	the install prompt opens only when the plugin is known absent
+0.088	the install prompt opens with beta features off
+0.189	the install prompt reads the live connection, not a URL an observer copied
+0.057	the install prompt stays closed once declined
+0.061	the install prompt stays closed while a job holds the machine
+0.092	the instruction carries the advised amount
+0.062	the job queue modal delegates its row tap to the panel entry point
+0.276	the ladder drops layers before coarsening the deck, slows, and ends standing still
+0.054	the lane editor's header never offers the Z-offset Save
+0.571	the lane rows stay hidden where the backend has no such capability
+0.125	the lane tray leaves the pre-print checklist every row
+0.096	the lane tray leaves the printer tile its height at 480x1280
+0.089	the lane tray leaves the printer tile its height at 480x680
+0.098	the lane tray leaves the printer tile its height at 480x800
+0.096	the lane tray leaves the printer tile its height at 600x1024
+0.122	the letters draw in the state colour
+0.117	the list names the lane holding each spool, never the lane's own
+0.123	the list on a one-extruder box names every other lane's spool, never its own
+0.221	the live sweep stops behind the screensaver and streams again on wake
+0.217	the long date and weekday read in the active language
+0.143	the low-RAM warning is asked once per tuning session
+0.353	the manager feeds every clock saver the print its host reports
+0.101	the material and brand rows show their from-tag pill
+0.194	the material dropdown offers only what the firmware accepts
+0.215	the measuring view draws the live sweep
+0.165	the mesh-include row changes printer.cfg behind a confirm
+0.147	the mesh-include row follows the feature and the answer
+0.116	the mock printer's ripple meets its resonance at 86 mm/s
+0.230	the mock's compensation cuts its ripple
+0.053	the mounted head's tap opens the slot menu
+0.073	the navbar chrome is covered exactly while a modal is open
+0.102	the navbar takes glass as a surface
+0.087	the navbar's printer menu reaches the session
+1.524	the near-edge rim is always lit
+0.077	the nixie clock saver counts down the print its source reports
+0.083	the other-tools chip lists the other heads with a target
+0.078	the other-tools chip numbers configured names too long to fit
+0.464	the pipe queues only a few chunks ahead of a player that is not reading
+0.221	the planet grows with the print
+0.082	the plate stepper offers only the plates the printer lists
+0.074	the plate stepper shows a plate's name from model_settings
+0.086	the plate stepper walks the sliced plates and Print takes the shown one
+0.100	the plugin link is not judged before Moonraker's URL is known
+0.111	the power hint names the stronger path
+0.097	the pre-flight dialog of an abandoned start drives nothing
+0.076	the pre-print elapsed tick re-reads the checklist
+0.133	the preparing-overlay reserve threshold matches the measurements
+0.071	the print ending mid-flight leaves the button disabled
+0.093	the printer icon follows the connection
+0.149	the printer tile follows a change of printer image
+0.078	the printer tile shows the exact-size copy of its picture
+0.171	the printer tile skips the image lookup on a data tick
+0.085	the process CPU clock moves forward with work and time
+0.125	the record is written again when the screen's time zone changes
+0.107	the restart leaves the print state to install.sh, which asks Moonraker
+0.241	the results chart draws its raw PSD like the live curve
+0.744	the results view's legend, colors and table fit
+0.066	the run title reads Settling belts while the laps run
+0.091	the runout guidance dialog stays up behind the screensaver
+0.111	the screensaver dropdown hides too-heavy savers and shows the one that runs
+0.077	the screensaver over the queued file's detail view keeps the pending start
+0.052	the second turn registers and chains a narrow baseline without settling
+0.089	the send layer never refuses a restart for a job: recovery must go out
+0.076	the shared Save confirms a restart only when the save will restart Klipper
+0.081	the shell holds the navbar and the panel container
+3.590	the sim draws each end word as tall as the numerals, within their span
+0.570	the sky above the cloud band repaints only for the clock without towers
+3.115	the sky repaints per palette step, not per frame
+0.307	the small classes give favorites one row, taken from the swatches
+0.083	the smallest tile keeps the unusual chips and leaves off expected ones
+0.080	the speed_flow chip shows only during a job, Warn at speed 104
+0.068	the spool editor closes once the lane holds the save
+0.057	the sprite fills with colour from the bottom as the print goes
+0.091	the stacked Tune section is fitted again when it grows
+0.103	the started publisher writes on connect and on a theme change
+0.062	the starter removes the job and its options once the print starts
+0.630	the startup revert waits for the printer's print state
+0.092	the still rung repaints the water only per level step
+0.202	the summary offers Add to Spoolman only for an untracked spool
+0.218	the summary says when the printer holds no material for the lane
+0.162	the summary's Save sits at the right whether Clear Lane shows or not
+0.272	the sun glows at the top centre
+0.681	the swarm gathers into the percent every minute of a print
+0.677	the sweep is sent pulse-only
+0.056	the tensioner line opens the names dialog without ending the tuning session
+0.086	the tile reads Starting with no button while its start runs
+0.276	the tile's start button starts the front job through the shared starter
+0.052	the tips tile refuses a width whose title column breaks inside a word
+0.786	the tubes, colon tubes and their sealed tips fit every screen at the widest drift, small row included, with the AM/PM socket inside the first tube
+0.118	the tunnel draws at each level's block size, and the last level draws none
+0.095	the tunnel fades out when a print ends, inside a tunnel phase
+0.093	the turn stepper shows only for screw tensioners
+0.077	the two-line speed/flow chip lays out at its own height
+0.294	the walk keeps its distance from the wall ahead outside dead ends
+0.432	the walk waits in the exit's doorway with the smiley in view
+0.393	the water line rises with progress
+1.298	the water's frame-to-frame change stays at the approved look's level
+0.223	the weight bar's knob stays whole at both ends
+0.203	the weight steps, drags and types from the value the summary shows
+0.250	the wind takes a new heading every 4 to 8 tail lengths
+0.115	the wpa_supplicant fallback does not hold the UI thread for the lane
+0.256	the wpa_supplicant fallback starts with the breaker closed
+0.669	theme constants match the golden snapshot
+0.063	theme init on a bare fixture leaves globals.xml consts winning
+0.052	theme subjects exist once the theme is initialized
+0.053	theme: scrollbar restyles while scrolling on the capable tier only
+0.142	theme_changed generation bumps on apply and toggle
+0.232	theme_manager_init skips repeats for an unchanged target
+0.071	three Re-measures walk CLOSER, CLOSER, MATCHED
+0.051	timelapse player: a closed stream stops decoding at once while the executor is busy
+0.129	timelapse: a frame missed before the root is known is retried
+0.063	timelapse: an extraction cut off by leaving still frees the queue
+0.084	tokens resolve at draw time
+0.079	tool_switcher: a backend that cannot park gets no Park cell anywhere
+0.050	tool_switcher: a backend with a feeder gets a feeder cell after Park
+0.066	tool_switcher: a changer fault marks every head but the mounted one
+0.115	tool_switcher: a hub-fed rig draws one segment per physical head, not per lane
+0.132	tool_switcher: a mount that renames a shared head re-decides the label form
+0.085	tool_switcher: a paused print still lets a head change through its confirmation
+0.117	tool_switcher: every band's material label draws in the readable colour
+0.107	tool_switcher: every surface sizes its colour band by tool_switcher_band()
+0.056	tool_switcher: the picker footer offers the feeder only where there is one
+0.052	tool_switcher: the picker shows Park only where the backend can park
+0.163	tool_switcher: the rail feeder cell never truncates its label
+0.112	toolchanger: a remapped print's restore leaves every tool its own number
+0.054	toolhead plate: Cleared shows while a part may be on the bed
+0.077	toolhead plate: unhomed or printing, a tap opens Motion
+0.056	toolhead presets: Dock tool is the default on an AFC toolchanger, not on plain AFC
+0.683	toolhead settings: a dialog for the printer's command never becomes a config rewrite
+2.693	toolhead settings: a job that starts while the dialog is open stops the change
+0.086	toolhead settings: a pick asks about the head it was made on
+0.093	toolhead settings: a swatch pick saves only that head's region
+0.063	toolhead: the default 2x2 span lands on its rung at each tier
+0.106	top_visible_tag names the top tagged entry
+0.709	towers come every 13 to 14 seconds, at most two at once, in more than one shape
+0.062	trusted_download fails a response that stalls after its headers
+0.314	trusted_download names why it failed
+0.072	trusted_download refuses a server the CA store does not trust
+0.069	trusted_request keeps a body of exactly its limit
+0.071	trusted_request refuses a body over its limit
+0.054	trusted_request verifies every hop of a redirect
+0.102	try_auto_send: opted-in build sends to the worker URL
+0.102	try_auto_send: unmarked build refuses and falls back
+0.563	tube router: every scenario routes octilinear, ordered and clear
+0.094	tube router: neighboring buses keep the group gap between their jogs
+0.149	tube_accent lightens primary in light theme only
+0.056	two faults under one generic title both show
+0.061	two faults under one generic title both show when raised off the main thread
+0.079	two loading-error modals each show their own message
+0.080	two same-named files in different directories resolve to the queued one
+0.295	ui_breakpoint_v reads the vertical axis
+0.085	ui_button solid variant label is readable on its fill
+0.057	ui_card: pressed state follows the theme's tier rule
+0.071	ui_icon: multiple icons update together on theme change
+0.065	ui_icon: muted variant color updates on theme change
+0.066	ui_icon: primary variant color updates on theme change
+0.066	ui_icon: style matches shared style after theme change
+0.065	ui_icon: text variant color updates on theme change
+0.173	ui_is_portrait fallback: tracks detect_layout_type() before LayoutManager init
+0.192	ui_is_ultrawide marks only the ultrawide class
+0.066	ui_spinner: every spinner recolours with the shared style
+0.167	ui_xml has no incomplete constant sets
+0.062	ultrawide builds one row of columns at the widths the fitter decides
+0.081	ultrawide readouts drop the chamber row without a chamber
+0.065	ultrawide shows the Tune column instead of the Tune button
+0.067	ultrawide shows the lane tray over the info card when gated
+0.088	uninstalling from Advanced does not open the install prompt
+0.060	unit art marks: a lane's glow lights open space, never the spool in front
+0.059	unit art marks: a missing bay dims its own spool, nothing else
+0.067	unit art spin: a rebuilt drawing leaves no old spin turning
+0.070	unit art spin: a spin asked off screen turns once it is shown
+0.064	unit art spin: a spool in front covers a turning one
+0.050	unit art spin: spools stand still while the display sleeps
+0.070	unit art spin: the far flange turns with the near one
+0.078	unit art spin: the feeding lane's vents turn while it feeds and hold when stopped
+6.119	unit art widget: a new fill or drawing frees the buffers it replaces
+0.175	unit art widget: a part-wound lane shows its filament that far out
+0.054	unit art widget: flattens again at a new size
+0.059	unit colors: a drawing with no region masks stays as baked
+0.546	unit colors: a hold on an overview tile opens its colors
+0.949	unit colors: a hold on the unit page's drawing opens its colors
+0.382	unit colors: a pick is saved and the unit's art redraws in it
+0.070	unit colors: a swatch shows only for a region the drawing paints
+0.058	unit colors: the drawn tray on screen takes new colors
+0.593	unit colors: the unit page on screen redraws in new colors
+1.274	unit type: a pick made while the panel is closed shows on reopen
+0.304	unit type: a refresh with the pick unchanged keeps the unit page
+0.968	unit type: the detail page draws the pick
+0.372	unit type: the overview and its unit page draw the pick
+0.056	unknown-command response with no op in flight is inert
+0.091	unlinking from the note keeps the lane's own filament
+0.250	update in Spoolman on a disagreeing lane moves only what the user changed
+0.141	upload_async: opted-in build uploads through the worker URL
+0.101	upload_async: unmarked build refuses without collecting or uploading
+0.053	upload_async: worker URL is captured at submit; guard death cannot retarget
+0.124	user actions fail at once while WiFi control is stalled
+0.322	user actions queued behind a call that never returns fail by their deadline
+0.081	user icons: a theme switch recolors a mono icon, never a color one
+0.163	values the catalog cannot place open selected
+0.632	verify_zip_integrity tells an intact zip from a damaged one
+0.056	volume keys change the volume live and persist it once they settle
+0.098	wait_until advances animations too
+0.123	wait_until observes a value published by another thread
+0.205	wait_until times out on the REAL clock
+0.174	waking the screen mid-tuning keeps the session
+0.052	was N% sits under the similarity only after a re-test
+0.093	web themes: a new theme never takes a shipped theme's name, so never hides it
+0.051	web themes: a new theme saves as the editor's Save As does, and revert removes it and restores the active theme
+0.091	web themes: a revert after the screen changed the theme is refused and dropped
+0.091	web themes: a revert that cannot write keeps itself for the next try
+0.092	web themes: a save over a theme puts back the user file it replaced
+0.057	web themes: a theme outside the editor's rules is refused
+0.056	web themes: malformed themes and names are refused
+0.130	web themes: only the text pairs an edit changed must reach the contrast floor
+0.084	web_setup http: a stalled upload is ended at its deadline, its file removed
+0.098	weight pill keypad stages remaining grams
+0.051	weightless slot opens clean — no fabricated weights
+0.076	widget catalog: nothing shows before the push lands
+0.180	windowed progress scales against the window
+0.958	wisps sample smoothly, without radial seams
+0.071	with Confirm tool changes on, a head tap asks first
+0.055	with Spoolman offline Save commits the slot and keeps the More edits
+0.057	with confirmation off a head tap mounts it at once
+0.058	with no dismiss backdrop, a press beside the open widget catalog takes no grid action
+0.052	with no dismiss backdrop, the selected widget beside the open widget catalog takes no action
+0.132	without Spoolman an assigned filament is listed for the next empty lane
+0.180	without the plugin a one-extruder printer judges the tools a file sends
+0.122	without the plugin the print_hooks switch still works through the app
+0.087	without the printer's config the detail view shows nothing
+2.448	wizard wifi: Add Hidden Network joins a typed SSID as hidden
+2.009	wizard: a step change drained by a screen load wins
+1.007	wpa SCAN_RESULTS event disarms the watchdog
+2.044	wpa a join with no address starts a DHCP client; a disconnect stops it
+0.093	wpa a mistyped password never replaces the saved one
+0.067	wpa join that never completes re-enables the others at the watchdog
+0.258	wpa scan watchdog resolves a scan whose event never comes
+1.009	wpa stop with a scan outstanding stays silent and reusable
+0.076	z_offset: a box draws the same parts whatever it was before
+0.153	~WiFiManager waits for an in-flight radio op instead of freeing the backend under it

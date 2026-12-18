@@ -8,9 +8,11 @@
 #include "../tests/mocks/mock_printer_state.h"
 #include "chamber_heater_backend.h"
 #include "helix_thread.h"
+#include "mock/moonraker_client_mock_impl.h"
 #include "mock_persona.h"
 #include "moonraker_client_mock.h"
 #include "moonraker_client_mock_internal.h"
+#include "printer_discovery.h"
 #include "simulated_clock.h"
 
 #include <spdlog/spdlog.h>
@@ -26,7 +28,7 @@
 using namespace helix;
 using mock_internal::mock_heater_duty;
 
-void MoonrakerClientMock::append_aux_heater_status(json& status_obj, double dt) {
+void MoonrakerClientMock::Impl::append_aux_heater_status(json& status_obj, double dt) {
     constexpr double kAmbient = 25.0;
     constexpr double kRateCPerS = 1.0;
     // The parsed hardware, not the persona's heater list: HELIX_MOCK_OBJECTS
@@ -46,7 +48,7 @@ void MoonrakerClientMock::append_aux_heater_status(json& status_obj, double dt) 
     }
 }
 
-bool MoonrakerClientMock::set_aux_heater_target(const std::string& bare_name, double target) {
+bool MoonrakerClientMock::Impl::set_aux_heater_target(const std::string& bare_name, double target) {
     const std::string name = "heater_generic " + bare_name;
     // The parsed hardware, not the persona's heater list: HELIX_MOCK_OBJECTS
     // heaters reach only the former.
@@ -59,8 +61,8 @@ bool MoonrakerClientMock::set_aux_heater_target(const std::string& bare_name, do
     return true;
 }
 
-void MoonrakerClientMock::append_chamber_backend_status(json& status_obj, double sim_time,
-                                                        const json* requested) const {
+void MoonrakerClientMock::Impl::append_chamber_backend_status(json& status_obj, double sim_time,
+                                                              const json* requested) const {
     const auto hw = discovery_.hardware();
     const auto* backend = chamber::backend_by_id(hw.chamber_heater_backend_id());
     if (!backend) {
@@ -172,7 +174,7 @@ void MoonrakerClientMock::append_chamber_backend_status(json& status_obj, double
     }
 }
 
-double MoonrakerClientMock::secondary_extruder_temp(int index) const {
+double MoonrakerClientMock::Impl::secondary_extruder_temp(int index) const {
     std::lock_guard<std::mutex> lock(secondary_extruders_mutex_);
     if (index < 1 || index >= static_cast<int>(secondary_extruders_.size())) {
         return kRoomTemp;
@@ -180,7 +182,24 @@ double MoonrakerClientMock::secondary_extruder_temp(int index) const {
     return secondary_extruders_[static_cast<size_t>(index)].temperature;
 }
 
-double MoonrakerClientMock::secondary_extruder_target(int index) const {
+json MoonrakerClientMock::Impl::toolchanger_fan_status(double part_speed) const {
+    json out = json::object();
+    if (!has_toolchanger_tool_fans()) {
+        return out;
+    }
+    const int mounted = toolchanger_tool_.load();
+    for (int t = 0; t < toolchanger_tool_count(); ++t) {
+        const double temp = t == 0 ? extruder_temp_.load() : secondary_extruder_temp(t);
+        out["fan_generic " + mock_internal::toolchanger_part_fan(t)] = {
+            {"speed", t == mounted ? part_speed : 0.0}};
+        out["heater_fan " + mock_internal::toolchanger_hotend_fan(t)] =
+            mock_internal::tach_fan_status(
+                temp > 50.0 ? mock_internal::toolchanger_hotend_fan_speed(t) : 0.0);
+    }
+    return out;
+}
+
+double MoonrakerClientMock::Impl::secondary_extruder_target(int index) const {
     std::lock_guard<std::mutex> lock(secondary_extruders_mutex_);
     if (index < 1 || index >= static_cast<int>(secondary_extruders_.size())) {
         return 0.0;
@@ -188,7 +207,7 @@ double MoonrakerClientMock::secondary_extruder_target(int index) const {
     return secondary_extruders_[static_cast<size_t>(index)].target;
 }
 
-void MoonrakerClientMock::advance_secondary_extruders(double dt) {
+void MoonrakerClientMock::Impl::advance_secondary_extruders(double dt) {
     std::lock_guard<std::mutex> lock(secondary_extruders_mutex_);
     for (size_t i = 1; i < secondary_extruders_.size(); ++i) {
         SecondaryExtruder& e = secondary_extruders_[i];
@@ -201,19 +220,19 @@ void MoonrakerClientMock::advance_secondary_extruders(double dt) {
     }
 }
 
-void MoonrakerClientMock::set_extruder_target(double target) {
+void MoonrakerClientMock::Impl::set_extruder_target(double target) {
     extruder_target_.store(target);
 }
 
-void MoonrakerClientMock::set_bed_target(double target) {
+void MoonrakerClientMock::Impl::set_bed_target(double target) {
     bed_target_.store(target);
 }
 
-void MoonrakerClientMock::set_chamber_target(double target) {
+void MoonrakerClientMock::Impl::set_chamber_target(double target) {
     chamber_target_.store(target);
 }
 
-json MoonrakerClientMock::chamber_route_set_target(double target) {
+json MoonrakerClientMock::Impl::chamber_route_set_target(double target) {
     const std::string key = chamber_heater_status_key();
     if (!dragonbreath_reject_code_.empty()) {
         const int seq = ++dragonbreath_reject_seq_;
@@ -255,7 +274,7 @@ json MoonrakerClientMock::chamber_route_set_target(double target) {
             {"target", target}};
 }
 
-void MoonrakerClientMock::start_temperature_simulation() {
+void MoonrakerClientMock::Impl::start_temperature_simulation() {
     // Use exchange for atomic check-and-set - prevents race condition if called concurrently
     bool was_running = simulation_running_.exchange(true);
     spdlog::debug("[MoonrakerClientMock] start_temperature_simulation: was_running={}",
@@ -266,11 +285,11 @@ void MoonrakerClientMock::start_temperature_simulation() {
     }
 
     simulation_thread_ =
-        helix::make_thread(&MoonrakerClientMock::temperature_simulation_loop, this);
+        helix::make_thread(&MoonrakerClientMock::Impl::temperature_simulation_loop, this);
     spdlog::debug("[MoonrakerClientMock] Temperature simulation started");
 }
 
-void MoonrakerClientMock::stop_temperature_simulation(bool during_destruction) {
+void MoonrakerClientMock::Impl::stop_temperature_simulation(bool during_destruction) {
     // Use exchange for atomic check-and-clear - prevents double-join race condition
     // This ensures only one caller proceeds to join the thread
     if (!simulation_running_.exchange(false)) {
@@ -289,7 +308,7 @@ void MoonrakerClientMock::stop_temperature_simulation(bool during_destruction) {
     }
 }
 
-void MoonrakerClientMock::temperature_simulation_loop() {
+void MoonrakerClientMock::Impl::temperature_simulation_loop() {
     spdlog::debug("[MoonrakerClientMock] temperature_simulation_loop ENTERED");
     const double base_dt = kSimulationIntervalMs / 1000.0; // Base time step (0.5s)
 
@@ -317,7 +336,12 @@ void MoonrakerClientMock::temperature_simulation_loop() {
         if (is_mock_openams()) {
             service_openams_dryers(effective_dt);
         }
+        if (is_mock_ace()) {
+            service_ace_dryer(effective_dt);
+        }
         service_purifier(effective_dt);
+        service_ff_vds(effective_dt);
+        service_update_job(effective_dt);
 
         double ext_temp = extruder_temp_.load();
         double ext_target = extruder_target_.load();
@@ -453,7 +477,7 @@ void MoonrakerClientMock::temperature_simulation_loop() {
             host_temp_.store(host);
         }
 
-        // ========== Phase-Based Print Simulation ==========
+        // Phase-Based Print Simulation
         MockPrintPhase phase = print_phase_.load();
 
         switch (phase) {
@@ -505,16 +529,7 @@ void MoonrakerClientMock::temperature_simulation_loop() {
 
         case MockPrintPhase::PRINTING:
             // Advance print progress based on file-estimated duration
-            advance_print_progress(effective_dt);
-
-            if (print_progress_.load() >= 1.0) {
-                print_phase_.store(MockPrintPhase::COMPLETE);
-                print_state_.store(3); // "complete" for backward compatibility
-                extruder_target_.store(0.0);
-                bed_target_.store(0.0);
-                spdlog::info("[MoonrakerClientMock] Print complete!");
-                dispatch_print_state_notification("complete");
-            }
+            step_printing(effective_dt);
             break;
 
         case MockPrintPhase::PAUSED:
@@ -546,7 +561,7 @@ void MoonrakerClientMock::temperature_simulation_loop() {
             break;
         }
 
-        // ========== Position and Motion State ==========
+        // Position and Motion State
         double x, y, z;
         read_position_snapshot(x, y, z);
 
@@ -574,7 +589,7 @@ void MoonrakerClientMock::temperature_simulation_loop() {
         // (printing, preheating, or cooling down from a recent print).
         double hotend_fan_speed = (ext_temp > 50.0) ? 1.0 : 0.0;
 
-        // ========== Build and Dispatch Status Notification ==========
+        // Build and Dispatch Status Notification
         // Only dispatch notifications every kNotificationIntervalTicks to reduce log spam
         // Physics still runs every tick for smooth temperature changes
         if (tick % kNotificationIntervalTicks != 0) {
@@ -661,7 +676,7 @@ void MoonrakerClientMock::temperature_simulation_loop() {
              {{"live_position", {x, y, z + z_offset, 0.0}},
               {"live_velocity", feed_mm_s * (speed / 100.0)},
               {"live_extruder_velocity", extruder_mm_s}}},
-            {"fan", mock_internal::part_fan_status(fan / 255.0)},
+            {"fan", mock_internal::tach_fan_status(fan / 255.0)},
             {"print_stats",
              {{"state", print_state_str},
               {"filename", filename},
@@ -691,7 +706,8 @@ void MoonrakerClientMock::temperature_simulation_loop() {
             // idle_timeout tracks activity state: "Printing", "Ready", or "Idle" (after timeout)
             {"idle_timeout", {{"state", [&]() -> std::string {
                                    if (phase == MockPrintPhase::PRINTING ||
-                                       phase == MockPrintPhase::PREHEAT) {
+                                       phase == MockPrintPhase::PREHEAT ||
+                                       calibration_busy_.load()) {
                                        return "Printing";
                                    } else if (idle_timeout_triggered_.load()) {
                                        return "Idle";
@@ -711,7 +727,7 @@ void MoonrakerClientMock::temperature_simulation_loop() {
         // Toolchanger mock mode: the extra extruders on the live subscription
         // stream, each following its own target (secondary_extruder_temp()).
         if (is_mock_toolchanger() || is_mock_medusahc() || is_mock_u1_snapswap()) {
-            const int count = is_mock_medusahc() ? medusa_tool_count() : 4;
+            const int count = is_mock_medusahc() ? medusa_tool_count() : toolchanger_tool_count();
             for (int t = 1; t < count; ++t) {
                 status_obj["extruder" + std::to_string(t)] = {
                     {"temperature", secondary_extruder_temp(t)},
@@ -747,6 +763,9 @@ void MoonrakerClientMock::temperature_simulation_loop() {
             status_obj["ifs"] = ifs_module_status_json();
             status_obj["ifs_materials"] = ifs_module_materials_json();
             status_obj["save_variables"] = ifs_module_vars_json();
+            if (const std::string api = ifs_module_plugin_api(); !api.empty()) {
+                status_obj["ad5x_plugins"] = {{"api_version", api}, {"enabled", json::array()}};
+            }
             const uint8_t presence = ifs_module_presence_.load();
             for (int i = 0; i < 4; ++i) {
                 status_obj["filament_switch_sensor lane" + std::to_string(i + 1)] = {
@@ -760,6 +779,7 @@ void MoonrakerClientMock::temperature_simulation_loop() {
         if (is_mock_zmod_ifs()) {
             status_obj["zmod_ifs"] = ifs_jacker_zmod_ifs_json();
             status_obj["zmod_color"] = ifs_jacker_zmod_color_json();
+            status_obj["save_variables"] = zmod_settings_vars_json();
             status_obj["filament_motion_sensor ifs_motion_sensor"] = {
                 {"filament_detected", ifs_jacker_head_loaded_.load()}};
             status_obj["filament_switch_sensor head_switch_sensor"] = {
@@ -784,14 +804,13 @@ void MoonrakerClientMock::temperature_simulation_loop() {
             status_obj["oams_manager"] = openams_status_json();
         }
 
-        // Add klippy state if not ready (only send when abnormal)
+        // Add klippy state if not ready (only send when abnormal). A restarting
+        // Klippy has no subscription to report through: the client learns it went
+        // away from notify_klippy_disconnected.
         KlippyState klippy = klippy_state_.load();
-        if (klippy != KlippyState::READY) {
+        if (klippy != KlippyState::READY && klippy != KlippyState::STARTUP) {
             std::string state_str;
             switch (klippy) {
-            case KlippyState::STARTUP:
-                state_str = "startup";
-                break;
             case KlippyState::SHUTDOWN:
                 state_str = "shutdown";
                 break;
@@ -819,16 +838,19 @@ void MoonrakerClientMock::temperature_simulation_loop() {
         // can still pin a fan speed via M106 for testing.
         for (const auto& fan_name : fans_snapshot) {
             if (fan_name.rfind("heater_fan ", 0) == 0) {
-                status_obj[fan_name] = {{"speed", hotend_fan_speed}};
+                status_obj[fan_name] = mock_internal::tach_fan_status(hotend_fan_speed);
             }
         }
+        status_obj.merge_patch(toolchanger_fan_status(fan / 255.0));
 
         // Override fan speeds with explicitly-set values from fan_speeds_ map
         {
             std::lock_guard<std::mutex> lock(fan_mutex_);
             for (const auto& [name, spd] : fan_speeds_) {
-                if (name == "fan") {
-                    status_obj["fan"] = mock_internal::part_fan_status(spd);
+                if (name == "fan" && has_toolchanger_tool_fans()) {
+                    status_obj.merge_patch(toolchanger_fan_status(spd));
+                } else if (name == "fan") {
+                    status_obj["fan"] = mock_internal::tach_fan_status(spd);
                 } else {
                     status_obj[name] = {{"speed", spd}};
                 }

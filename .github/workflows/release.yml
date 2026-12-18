@@ -27,7 +27,8 @@ env:
   # publish: a v* tag push, and nothing else. Every dispatch is dryrun.
   #
   # dryrun never touches anything users or other runs can see. Steps that only
-  # publish (GitHub release, Play Store, Discord, docs dispatch, R2 pruning) are
+  # publish (GitHub release, Play Store, Discord, docs dispatch, R2 pruning, the
+  # home-server image's push) are
   # gated on publish; the R2 uploads run in both modes but write under
   # needs.plan.outputs.r2_prefix, which is dry-run/<run_id>/ in a dry run and
   # empty in a release. dry-run-verify checks the result and deletes the prefix.
@@ -41,6 +42,8 @@ jobs:
   # ============================================================================
   validate-shell:
     name: Validate Shell Scripts
+    # The bundled install.sh pins build-verify's helix-verify binaries.
+    needs: [build-verify]
     runs-on: ubuntu-22.04
     # build.yml's test-shell budget, on the same 4-core runner: every build
     # job waits on this one, and a timeout here cancels the whole release.
@@ -65,13 +68,23 @@ jobs:
     - name: Install bats
       run: sudo npm install -g bats
 
+    - name: Download helix-verify binaries
+      uses: actions/download-artifact@v8
+      with:
+        pattern: helix-verify-*
+        path: verify-bins
+
     # The installer bundles are generated, never committed. Built once here: the
     # release job attaches this install.sh to the GitHub release and upload-r2
-    # publishes the same file as the one-line installer. Each release tarball's
-    # copy comes from its own `make release-*`, which the bundlers' determinism
-    # (test_uninstall_hardening.bats) keeps byte-identical to this one.
+    # publishes the same file as the one-line installer. Each release zip's
+    # copy comes from its own `make release-*` with the same pins, which the
+    # bundlers' determinism (test_uninstall_hardening.bats) keeps byte-identical
+    # to this one.
     - name: Build installer bundles
-      run: make installer
+      run: |
+        scripts/helix-verify-pins.sh verify-bins > verify-pins.txt
+        cat verify-pins.txt
+        make installer HELIX_VERIFY_PINS=verify-pins.txt
 
     - name: Upload installer artifact
       uses: actions/upload-artifact@v7
@@ -83,9 +96,9 @@ jobs:
 
     # test_release_health.bats runs `npx vite-node` in server/telemetry-worker;
     # without its node_modules, npx downloads vite-node from npm mid-test.
-    - uses: actions/setup-node@v4
+    - uses: actions/setup-node@v6
       with:
-        node-version: '20'
+        node-version: '24'
         cache: npm
         cache-dependency-path: server/telemetry-worker/package-lock.json
 
@@ -116,6 +129,8 @@ jobs:
       r2_prefix: ${{ steps.plan.outputs.r2_prefix }}
       matrix: ${{ steps.plan.outputs.matrix }}
       platforms: ${{ steps.plan.outputs.platforms }}
+      # The signing environment a publish run's R2 jobs run in; empty on a dry run.
+      signing: ${{ steps.signing.outputs.signing }}
 
     steps:
     - name: Resolve mode, version and platform matrix
@@ -128,8 +143,7 @@ jobs:
           [
             {"platform": "pi", "display_name": "Raspberry Pi", "build_target": "pi-both"},
             {"platform": "pi32", "display_name": "Raspberry Pi 32-bit", "build_target": "pi32-both"},
-            {"platform": "ad5m", "display_name": "Flashforge AD5M"},
-            {"platform": "cc1", "display_name": "Elegoo Centauri Carbon 1"},
+            {"platform": "armv7", "display_name": "Unified armv7 (Flashforge AD5M + Elegoo Centauri Carbon 1)"},
             {"platform": "mips", "display_name": "Unified MIPS (K1 Series + AD5X)", "build_target": "mips", "build_dir": "mips"},
             {"platform": "k2", "display_name": "Creality K2 Series"},
             {"platform": "x86", "display_name": "x86_64 Debian", "build_target": "x86-both"},
@@ -161,12 +175,98 @@ jobs:
           echo "platforms=$(jq -r '[.include[].platform] | join(" ")' <<<"$MATRIX")"
         } | tee -a "$GITHUB_OUTPUT"
 
+    # The tag is cross-checked against the branch's RELEASE_CHANNEL before any
+    # build starts: a plain vX.Y.Z on a prerelease channel, or a suffixed tag on
+    # stable, fails here in seconds rather than after the platform matrix.
+    # The release job resolves the channel again for its outputs.
+    - name: Checkout channel declaration
+      if: ${{ env.RELEASE_MODE == 'publish' }}
+      uses: actions/checkout@v6
+      with:
+        sparse-checkout: |
+          RELEASE_CHANNEL
+          scripts/release-channel.sh
+          .github/release-minisign-dev.pub
+        sparse-checkout-cone-mode: false
+
+    - name: Check the tag against RELEASE_CHANNEL
+      id: signing
+      if: ${{ env.RELEASE_MODE == 'publish' }}
+      run: |
+        set -euo pipefail
+        scripts/release-channel.sh --tag "$GITHUB_REF_NAME" > /dev/null
+        echo "signing=$(scripts/release-channel.sh --tag "$GITHUB_REF_NAME" --field signing)" >> "$GITHUB_OUTPUT"
+
+  # ============================================================================
+  # Build helix-verify, install.sh's manifest-signature checker, per platform
+  # ============================================================================
+  # Its SHA-256 per platform is pinned into the bundled install.sh
+  # (scripts/helix-verify-pins.sh), so every job that bundles the installer
+  # needs these binaries: validate-shell and each build-platforms package.
+  # upload-r2 publishes each at verify/<platform>/<sha256>/helix-verify.
+  # docs/devel/RELEASE_SIGNING.md § "install.sh".
+  build-verify:
+    name: Build helix-verify (${{ matrix.platform }})
+    needs: [plan]
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: true
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v6
+
+    - name: Set up Docker Buildx
+      uses: docker/setup-buildx-action@v4
+
+    # The same toolchain image, buildx cache scope and retry as build-platforms,
+    # and it writes that cache too: this job is the first in a release to build
+    # each image, so build-platforms reads it back from the tag's own scope
+    # rather than building the toolchain a second time. A tag run can read only
+    # its own scope and the default branch's, and the default branch holds no
+    # warm image for most platforms, so this build is often the cold one.
+    - name: Build ${{ matrix.docker_image || matrix.platform }} toolchain image
+      uses: nick-fields/retry@v4
+      with:
+        timeout_minutes: 45
+        max_attempts: 3
+        retry_wait_seconds: 180
+        command: |
+          docker buildx build \
+            --cache-from type=gha,scope=toolchain-${{ matrix.docker_image || matrix.platform }} \
+            --cache-to type=gha,mode=max,scope=toolchain-${{ matrix.docker_image || matrix.platform }} \
+            --load \
+            -t helixscreen/toolchain-${{ matrix.docker_image || matrix.platform }} \
+            -f docker/Dockerfile.${{ matrix.docker_image || matrix.platform }} \
+            docker/
+
+    - name: Build helix-verify for ${{ matrix.platform }}
+      run: |
+        docker run --rm \
+          -v "${{ github.workspace }}":/src \
+          -w /src \
+          helixscreen/toolchain-${{ matrix.docker_image || matrix.platform }} \
+          make PLATFORM_TARGET=${{ matrix.platform }} SKIP_OPTIONAL_DEPS=1 verify
+        sudo chown -R "$(id -u):$(id -g)" build/
+        ls -l "build/${{ matrix.platform }}/bin/helix-verify"
+        sha256sum "build/${{ matrix.platform }}/bin/helix-verify"
+
+    - name: Upload helix-verify artifact
+      uses: actions/upload-artifact@v7
+      with:
+        name: helix-verify-${{ matrix.platform }}
+        path: build/${{ matrix.platform }}/bin/helix-verify
+        if-no-files-found: error
+        retention-days: 7
+
   # ============================================================================
   # Build embedded platform binaries using Docker cross-compilation
   # ============================================================================
   build-platforms:
     name: Build (${{ matrix.display_name }})
-    needs: [validate-shell, plan]
+    needs: [validate-shell, build-verify, plan]
     runs-on: ubuntu-22.04
     # The pi-both / pi32-both / x86-both cross-compiles are the long poles here:
     # a full DRM+GLES+thorvg build that lands at 58-70 min and grows with the
@@ -304,26 +404,50 @@ jobs:
     - name: Generate pre-rendered images
       run: make venv-setup && make gen-all-images
 
+    - name: Download helix-verify binaries
+      uses: actions/download-artifact@v8
+      with:
+        pattern: helix-verify-*
+        path: verify-bins
+
+    # The package carries this platform's helix-verify as bin/helix-verify, and its
+    # install.sh pins every platform's, exactly as validate-shell's bundle does.
     - name: Package ${{ matrix.platform }} release
-      run: make release-${{ matrix.platform }}
+      run: |
+        scripts/helix-verify-pins.sh verify-bins > verify-pins.txt
+        install -m 755 "verify-bins/helix-verify-${{ matrix.platform }}/helix-verify" \
+          "build/${{ matrix.build_dir || matrix.platform }}/bin/helix-verify"
+        make release-${{ matrix.platform }} HELIX_VERIFY_PINS=verify-pins.txt
+
+    # The binary's text+data and the zip's bytes against tests/perf/linux_baseline.json
+    # (#2217), into the job summary. A platform with no baseline entry is reported, not
+    # judged, and nothing here can hold up a release.
+    - name: Report ${{ matrix.platform }} size against the baseline
+      continue-on-error: true
+      run: |
+        python3 scripts/linux_perf_check.py \
+          --size "${{ matrix.platform }}=build/${{ matrix.build_dir || matrix.platform }}/bin/helix-screen" \
+          --file-size "${{ matrix.platform }}-zip=releases/helixscreen-${{ matrix.platform }}.zip" \
+          --markdown "$GITHUB_STEP_SUMMARY"
 
     - name: Upload ${{ matrix.platform }} artifact
       uses: actions/upload-artifact@v7
       with:
         name: release-${{ matrix.platform }}
-        # The k1/ad5x globs only match in the mips build, whose Makefile
+        # The k1/ad5x paths only match in the mips build, whose Makefile
         # target copies the unified archive under the retired board keys so
         # deployed binaries whose get_platform_key() still reports them keep
-        # finding an update asset (self-update survives the rename). On every
+        # finding an update asset (self-update survives the rename). The
+        # ad5m/cc1 paths only match in the armv7 build, which publishes its one
+        # binary as a package per board and none under its own key. On every
         # other platform they match nothing, which is inert: upload-artifact
         # warns only when NO path matches at all.
         path: |
-          releases/helixscreen-${{ matrix.platform }}-*.tar.gz
           releases/helixscreen-${{ matrix.platform }}.zip
-          releases/helixscreen-k1-*.tar.gz
           releases/helixscreen-k1.zip
-          releases/helixscreen-ad5x-*.tar.gz
           releases/helixscreen-ad5x.zip
+          releases/helixscreen-ad5m.zip
+          releases/helixscreen-cc1.zip
         retention-days: 7
 
     - name: Upload symbol map artifact
@@ -391,8 +515,8 @@ jobs:
     - name: Unpack x86 release
       run: |
         set -euo pipefail
-        mkdir -p dist/install
-        tar -xzf dist/helixscreen-x86-*.tar.gz -C dist/install
+        mkdir -p dist/install/helixscreen
+        unzip -q dist/helixscreen-x86.zip -d dist/install/helixscreen
         test -x dist/install/helixscreen/bin/helix-screen
 
     - name: Run with the GPU libraries hidden and present
@@ -726,8 +850,8 @@ jobs:
   # every other routing decision does.
   publish-android:
     name: Publish to Play Store (production)
-    needs: [build-android, release, plan]
-    if: ${{ !cancelled() && needs.release.result == 'success' && needs.release.outputs.channel == 'stable' && needs.plan.outputs.mode == 'publish' }}
+    needs: [build-android, release, publish-release, plan]
+    if: ${{ !cancelled() && needs.publish-release.result == 'success' && needs.release.outputs.channel == 'stable' && needs.plan.outputs.mode == 'publish' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
@@ -770,14 +894,258 @@ jobs:
         serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
         packageName: org.helixscreen.app
         releaseFiles: release-aab/*.aab
-        track: production
+        tracks: production
         status: completed
         whatsNewDirectory: release-whatsnew
         releaseName: ${{ steps.version.outputs.version }}
         changesNotSentForReview: false
 
   # ============================================================================
-  # Build the ESP32 (BTT K-Touch) firmware zip, alpha
+  # iOS: signed IPA, then TestFlight
+  # ============================================================================
+  # Inert until the signing secrets exist, the way publish-android is inert
+  # without PLAY_SERVICE_ACCOUNT_JSON. The six secrets, all required:
+  #   IOS_CERTIFICATE_P12_BASE64      Apple Distribution certificate + private key, base64 of the .p12
+  #   IOS_CERTIFICATE_PASSWORD        the .p12 password
+  #   IOS_PROVISIONING_PROFILE_BASE64 App Store provisioning profile for org.helixscreen.app, base64
+  #   APP_STORE_CONNECT_KEY_ID        App Store Connect API key id
+  #   APP_STORE_CONNECT_ISSUER_ID     the issuer id shown beside the keys
+  #   APP_STORE_CONNECT_API_KEY       the .p8 key file's text
+  # See docs/devel/IOS.md for one-time setup.
+  #
+  # Secrets cannot be read in a job-level `if:`, so a small Linux job reads them
+  # and the macOS jobs hang off its output. Unconfigured, a release spends a few
+  # seconds of Linux time and no macOS runner.
+  ios-config:
+    name: iOS signing configured?
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      configured: ${{ steps.config.outputs.configured }}
+    steps:
+    - name: Check the iOS signing secrets
+      id: config
+      env:
+        P12: ${{ secrets.IOS_CERTIFICATE_P12_BASE64 }}
+        P12_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+        PROFILE: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
+        ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+        ASC_ISSUER: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+        ASC_KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY }}
+      run: |
+        missing=""
+        [ -n "$P12" ] || missing="$missing IOS_CERTIFICATE_P12_BASE64"
+        [ -n "$P12_PASSWORD" ] || missing="$missing IOS_CERTIFICATE_PASSWORD"
+        [ -n "$PROFILE" ] || missing="$missing IOS_PROVISIONING_PROFILE_BASE64"
+        [ -n "$ASC_KEY_ID" ] || missing="$missing APP_STORE_CONNECT_KEY_ID"
+        [ -n "$ASC_ISSUER" ] || missing="$missing APP_STORE_CONNECT_ISSUER_ID"
+        [ -n "$ASC_KEY" ] || missing="$missing APP_STORE_CONNECT_API_KEY"
+        if [ -n "$missing" ]; then
+          echo "::notice::iOS signing secrets not set (missing:$missing) - skipping the iOS build and TestFlight upload (see docs/devel/IOS.md to enable)"
+          echo "configured=false" >> "$GITHUB_OUTPUT"
+        else
+          echo "configured=true" >> "$GITHUB_OUTPUT"
+        fi
+
+  # Builds on a dry run too, so a workflow_dispatch proves the IPA before any
+  # tag. The device build is the same Ninja build as the simulator job's, signed
+  # by hand: codesign with the profile's entitlements, then zip the bundle into an
+  # IPA. The Xcode project CMake generates cannot archive, because it links the
+  # static libraries from paths an archive never writes.
+  build-ios:
+    name: Build (iOS IPA)
+    needs: [ios-config, validate-shell, plan]
+    if: ${{ needs.ios-config.outputs.configured == 'true' }}
+    runs-on: xcode-27
+    timeout-minutes: 90
+
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v6
+      with:
+        submodules: false
+
+    - name: Initialize submodules
+      uses: ./.github/actions/init-submodules
+
+    - name: Select Xcode
+      run: |
+        sudo xcode-select -s /Applications/Xcode_27.2.app
+        xcodebuild -version
+
+    - name: Install dependencies
+      run: |
+        brew install make
+        echo "$(brew --prefix make)/libexec/gnubin" >> "$GITHUB_PATH"
+
+    - name: Apply submodule patches
+      run: make apply-patches
+
+    # A throwaway keychain holds the certificate for this job only. The profile
+    # is decoded for its entitlements and embedded in the bundle.
+    - name: Install the signing certificate and provisioning profile
+      id: signing
+      env:
+        P12: ${{ secrets.IOS_CERTIFICATE_P12_BASE64 }}
+        P12_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+        PROFILE: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
+      run: |
+        set -euo pipefail
+        keychain="$RUNNER_TEMP/helix-signing.keychain-db"
+        keychain_password="$(uuidgen)"
+        security create-keychain -p "$keychain_password" "$keychain"
+        security set-keychain-settings -lut 21600 "$keychain"
+        security unlock-keychain -p "$keychain_password" "$keychain"
+        printf '%s' "$P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+        security import "$RUNNER_TEMP/cert.p12" -P "$P12_PASSWORD" -A -t cert -f pkcs12 -k "$keychain"
+        security set-key-partition-list -S apple-tool:,apple: -k "$keychain_password" "$keychain"
+        security list-keychains -d user -s "$keychain" login.keychain-db
+
+        printf '%s' "$PROFILE" | base64 --decode > "$RUNNER_TEMP/profile.mobileprovision"
+        security cms -D -i "$RUNNER_TEMP/profile.mobileprovision" > "$RUNNER_TEMP/profile.plist"
+        rm -f "$RUNNER_TEMP/cert.p12"
+        identity="$(security find-identity -v -p codesigning "$keychain" | awk '/Apple Distribution/ {print $2; exit}')"
+        [ -n "$identity" ] || { echo "::error::no Apple Distribution identity in the imported certificate"; exit 1; }
+        echo "keychain=$keychain" >> "$GITHUB_OUTPUT"
+        echo "identity=$identity" >> "$GITHUB_OUTPUT"
+
+    - name: Build HelixScreen.app (device, unsigned)
+      run: |
+        set -euo pipefail
+        cmake -S ios -B build/ios-device -G Ninja \
+          -DCMAKE_SYSTEM_NAME=iOS \
+          -DCMAKE_OSX_SYSROOT=iphoneos \
+          -DCMAKE_OSX_ARCHITECTURES=arm64 \
+          -DCMAKE_BUILD_TYPE=Release
+        ninja -C build/ios-device
+        test -x build/ios-device/HelixScreen.app/HelixScreen
+
+    # App Store Connect rejects a build whose Info.plist lacks the keys Xcode
+    # stamps in, and a CMake build writes only some of them. Each missing key is
+    # added from the toolchain that built the app; keys already present stay.
+    - name: Stamp the Xcode build keys into Info.plist
+      run: |
+        set -euo pipefail
+        plist="build/ios-device/HelixScreen.app/Info.plist"
+        sdk_version="$(xcrun --sdk iphoneos --show-sdk-version)"
+        sdk_build="$(xcrun --sdk iphoneos --show-sdk-build-version)"
+        xcode_version="$(xcodebuild -version | awk '/^Xcode/ {print $2}')"
+        xcode_build="$(xcodebuild -version | awk '/^Build version/ {print $3}')"
+        # Xcode packs its version as MMmp, e.g. 16.4 -> 1640.
+        IFS=. read -r xmajor xminor xpatch <<< "${xcode_version}.0"
+        xcode_code="$(printf '%02d%d%d' "$xmajor" "${xminor:-0}" "${xpatch:-0}")"
+        set_key() {
+          # $1 key, $2 type, $3 value
+          /usr/libexec/PlistBuddy -c "Print :$1" "$plist" >/dev/null 2>&1 \
+            || /usr/libexec/PlistBuddy -c "Add :$1 $2 $3" "$plist"
+        }
+        set_key DTPlatformName string iphoneos
+        set_key DTPlatformVersion string "$sdk_version"
+        set_key DTPlatformBuild string "$sdk_build"
+        set_key DTSDKName string "iphoneos${sdk_version}"
+        set_key DTSDKBuild string "$sdk_build"
+        set_key DTXcode string "$xcode_code"
+        set_key DTXcodeBuild string "$xcode_build"
+        set_key DTCompiler string com.apple.compilers.llvm.clang.1_0
+        set_key BuildMachineOSBuild string "$(sw_vers -buildVersion)"
+        # The deployment target the build was configured with (ios/CMakeLists.txt).
+        min_os="$(sed -n 's/^CMAKE_OSX_DEPLOYMENT_TARGET:[A-Z]*=//p' build/ios-device/CMakeCache.txt)"
+        [ -n "$min_os" ] || { echo "::error::no CMAKE_OSX_DEPLOYMENT_TARGET in the device build's cache"; exit 1; }
+        set_key MinimumOSVersion string "$min_os"
+        /usr/libexec/PlistBuddy -c "Print :CFBundleSupportedPlatforms" "$plist" >/dev/null 2>&1 || {
+          /usr/libexec/PlistBuddy -c "Add :CFBundleSupportedPlatforms array" "$plist"
+          /usr/libexec/PlistBuddy -c "Add :CFBundleSupportedPlatforms:0 string iPhoneOS" "$plist"
+        }
+        /usr/libexec/PlistBuddy -c "Print" "$plist"
+
+    # The entitlements come from the provisioning profile, which is what Xcode
+    # signs with too. The profile rides inside the bundle as
+    # embedded.mobileprovision.
+    - name: Sign the app and package the IPA
+      env:
+        KEYCHAIN: ${{ steps.signing.outputs.keychain }}
+        IDENTITY: ${{ steps.signing.outputs.identity }}
+      run: |
+        set -euo pipefail
+        app="build/ios-device/HelixScreen.app"
+        /usr/libexec/PlistBuddy -x -c 'Print :Entitlements' "$RUNNER_TEMP/profile.plist" > "$RUNNER_TEMP/entitlements.plist"
+        cp "$RUNNER_TEMP/profile.mobileprovision" "$app/embedded.mobileprovision"
+        codesign --force --sign "$IDENTITY" --keychain "$KEYCHAIN" \
+          --entitlements "$RUNNER_TEMP/entitlements.plist" "$app"
+        codesign --verify --strict --verbose=2 "$app"
+        mkdir -p release-ios "$RUNNER_TEMP/ipa/Payload"
+        cp -R "$app" "$RUNNER_TEMP/ipa/Payload/"
+        (cd "$RUNNER_TEMP/ipa" && zip -qry "$GITHUB_WORKSPACE/release-ios/HelixScreen.ipa" Payload)
+        ls -la release-ios
+
+    - name: Remove the signing keychain
+      if: always()
+      run: |
+        security delete-keychain "$RUNNER_TEMP/helix-signing.keychain-db" || true
+
+    - name: Upload IPA
+      uses: actions/upload-artifact@v7
+      with:
+        name: release-ios
+        path: release-ios/*.ipa
+        retention-days: 7
+        if-no-files-found: error
+
+    # Apple's upload checks without the upload: the SDK floor, required
+    # Info.plist keys, the signature. A release's TestFlight upload runs the
+    # same checks itself, so only a dry run needs this step.
+    - name: Validate the IPA with App Store Connect
+      if: ${{ needs.plan.outputs.mode == 'dryrun' }}
+      env:
+        ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+        ASC_ISSUER: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+        ASC_KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY }}
+      run: |
+        set -euo pipefail
+        mkdir -p "$HOME/.appstoreconnect/private_keys"
+        printf '%s' "$ASC_KEY" > "$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8"
+        trap 'rm -f "$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8"' EXIT
+        xcrun altool --validate-app --type ios \
+          --file release-ios/*.ipa \
+          --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER"
+
+  # Gated on `release` and `publish-release` for the reason publish-android is: a
+  # build number App Store Connect has seen can never be reused, so a version
+  # whose GitHub release failed to materialize must not reach it. Stable and beta
+  # releases upload; TestFlight is where a beta reaches testers, and a beta's
+  # build number sorts below the stable release it leads to. Dev (the trunk's
+  # alphas) never uploads.
+  publish-ios:
+    name: Publish to TestFlight
+    needs: [build-ios, ios-config, release, publish-release, plan]
+    if: ${{ !cancelled() && needs.ios-config.outputs.configured == 'true' && needs.build-ios.result == 'success' && needs.publish-release.result == 'success' && (needs.release.outputs.channel == 'stable' || needs.release.outputs.channel == 'beta') && needs.plan.outputs.mode == 'publish' }}
+    runs-on: xcode-27
+    timeout-minutes: 30
+
+    steps:
+    - name: Download IPA
+      uses: actions/download-artifact@v8
+      with:
+        name: release-ios
+        path: release-ios
+
+    # altool reads the key from ~/.appstoreconnect/private_keys/AuthKey_<id>.p8.
+    - name: Upload to App Store Connect (TestFlight)
+      env:
+        ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+        ASC_ISSUER: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+        ASC_KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY }}
+      run: |
+        set -euo pipefail
+        mkdir -p "$HOME/.appstoreconnect/private_keys"
+        printf '%s' "$ASC_KEY" > "$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8"
+        trap 'rm -f "$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8"' EXIT
+        xcrun altool --upload-app --type ios \
+          --file release-ios/*.ipa \
+          --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER"
+
+  # ============================================================================
+  # Build the ESP32 (BTT K-Touch) firmware zip, beta
   # ============================================================================
   # The same workflow that builds the firmware on every push, asked to package
   # the result. Skipped on the 1.0 line, which does not support ESP32 (the same
@@ -786,13 +1154,17 @@ jobs:
   # A skipped job poisons the implicit success() of every job downstream of it,
   # transitively, so release, publish-android, upload-r2 and notify-website each
   # spell out their own condition with !cancelled() and explicit results instead
-  # of relying on it. Release ignores this job's result: the firmware is alpha,
+  # of relying on it. Release ignores this job's result: the firmware is beta,
   # so a red ESP32 build ships the release without the zip instead of blocking
   # every platform.
   build-esp32:
     name: Build (ESP32 K-Touch)
     needs: [plan]
     if: ${{ !startsWith(github.ref, 'refs/tags/v1.0.') && github.ref != 'refs/heads/release/1.0' }}
+    # The called workflow's size gate reads Actions, and a caller grants at most its own token.
+    permissions:
+      contents: read
+      actions: read
     uses: ./.github/workflows/esp32-build.yml
     with:
       release_tag: ${{ needs.plan.outputs.tag }}
@@ -830,6 +1202,11 @@ jobs:
       channel: ${{ steps.channel.outputs.channel }}
       channels: ${{ steps.channel.outputs.channels }}
       prerelease: ${{ steps.channel.outputs.prerelease }}
+      # main or dev: the key upload-r2 signs the manifests with, and so the environment it
+      # runs in. Resolved here with the channels, from the tagged commit, before any job
+      # that holds a key runs (scripts/release-channel.sh, docs/devel/RELEASE_SIGNING.md).
+      signing: ${{ steps.channel.outputs.signing }}
+      make_latest: ${{ steps.latest.outputs.make_latest }}
 
     steps:
     - name: Checkout repository
@@ -854,8 +1231,9 @@ jobs:
     - name: Prepare release files
       run: |
         mkdir -p release-files
-        find artifacts -name '*.tar.gz' -exec mv {} release-files/ \;
         find artifacts -name '*.zip' -exec mv {} release-files/ \;
+        # The ESP32 boards' over-the-air app and storage images, beside their zips.
+        find artifacts -name 'helixscreen-esp32-*.bin' -exec mv {} release-files/ \;
         find artifacts -name '*.apk' -exec mv {} release-files/ \;
         find artifacts -name '*.aab' -exec mv {} release-files/ \;
         # Include install.sh so users can download it directly from the release
@@ -898,9 +1276,9 @@ jobs:
     # fails here, before anything is published. The names live in
     # scripts/distribution_partners.json, the same data docs/devel/INSTALLER.md's table
     # is rendered from. The platform list keeps a dry run of a subset green.
-    # Versioned archives are named from VERSION.txt (mk/cross.mk). A tag push checks them
-    # under the tag itself, since PAXX builds its URL from the tag and a VERSION.txt that
-    # disagrees must fail; a dry run's tag is synthetic, so it checks VERSION.txt's name.
+    # A fetch marked known_break (PAXX's U1 tarball) is not required; it prints a warning
+    # on every run until the partner switches. Names with {tag} take the tag itself on a
+    # tag push; a dry run's tag is synthetic, so it uses VERSION.txt's.
     - name: Verify distribution partner assets are present
       env:
         BUILT_PLATFORMS: ${{ needs.plan.outputs.platforms }}
@@ -914,6 +1292,8 @@ jobs:
         python3 scripts/distribution_partners.py check release-files --tag "$ASSET_TAG" --platforms "$BUILT_PLATFORMS"
 
     - name: Prepare symbol files for release
+      env:
+        PLAN_PLATFORMS: ${{ needs.plan.outputs.platforms }}
       run: |
         mkdir -p release-files/symbols
         # Flatten symbol artifacts (same logic as upload-r2 job)
@@ -931,10 +1311,8 @@ jobs:
         # `symbols-` sorts after `helixscreen-`, so assets[0] is a real release
         # artifact instead.
         #
-        # This does not by itself make old Moonraker safe (a .tar.gz isn't a zip
-        # either) — the installer's asset_name capability probe is what actually
-        # prevents the wipe. This just stops a debug file being the first thing
-        # anyone's tooling reaches for.
+        # The release ships no tarballs, so assets[0] is helixscreen-ad5m.zip,
+        # a real zip install package: the guard below holds it there.
         #
         # R2 naming is deliberately NOT changed: resolve-backtrace.sh's primary
         # path is `${R2_BASE_URL}/symbols/v<ver>/<platform>.sym.zst` and R2 has no
@@ -964,16 +1342,34 @@ jobs:
         echo "Symbol files attached to release ($sym_count symbols-*.sym.zst files):"
         ls -lh release-files/symbols-*.sym.zst 2>/dev/null || echo "  (none)"
 
-        # Guard the alphabetical-ordering property this naming exists to hold.
-        # If a future asset ever sorts before the helixscreen-* artifacts, an old
-        # Moonraker's assets[0] fallback goes back to grabbing the wrong thing.
-        first_asset=$(cd release-files && ls -1 | sort | head -1)
-        case "$first_asset" in
-          helixscreen-*) echo "assets[0] = $first_asset (ok)" ;;
-          *) echo "::error::assets[0] would be '$first_asset', not a helixscreen-* artifact." \
-                  "Moonraker's NetDeploy falls back to assets[0]; see helixscreen#993."
-             exit 1 ;;
+        # assets[0] must be helixscreen-ad5m.zip. A Moonraker that predates
+        # asset_name (Forge-X ships one) has zip_deploy download assets[0] of
+        # the release, whatever it is, and extract it over the install
+        # (helixscreen#993). With assets[0] the AD5M zip, Mainsail/Fluidd can
+        # update HelixScreen on Forge-X (helixscreen#2147). The GitHub API
+        # lists assets sorted by name in C (byte) order, which LC_ALL=C sort
+        # reproduces; "Verify assets[0] of the published release" checks the
+        # real API order after upload. A dry run that builds a subset without
+        # armv7 (the build that packages the AD5M) has no AD5M zip to put
+        # first, so it only checks that assets[0] is a helixscreen-* package.
+        first_asset=$(cd release-files && ls -1 | LC_ALL=C sort | head -1)
+        expected=helixscreen-ad5m.zip
+        case " $PLAN_PLATFORMS " in
+          *" armv7 "*) ;;
+          *) expected="helixscreen-*" ;;
         esac
+        # shellcheck disable=SC2254  # $expected is a pattern on purpose
+        case "$first_asset" in
+          $expected) ok=true ;;
+          *) ok=false ;;
+        esac
+        if [ "$ok" = true ]; then
+          echo "assets[0] = $first_asset (ok)"
+        else
+          echo "::error::assets[0] would be '$first_asset', not $expected." \
+               "Old Moonraker zip_deploy installs assets[0]; see helixscreen#993 and #2147."
+          exit 1
+        fi
 
     - name: Extract version from tag
       id: version
@@ -999,7 +1395,9 @@ jobs:
         # status and an invalid RELEASE_CHANNEL would pass as a green step,
         # leaving every downstream channel expression empty.
         set -o pipefail
-        # A dry run has no tag to cross-check against the declared channel.
+        # A dry run has no tag to cross-check against the declared channel. A
+        # publish run refuses here, before anything builds, a plain vX.Y.Z on a
+        # prerelease channel and a suffixed tag on stable.
         if [ "$RELEASE_MODE" = publish ]; then
           scripts/release-channel.sh --tag "$GITHUB_REF_NAME" | tee -a "$GITHUB_OUTPUT"
         else
@@ -1021,7 +1419,9 @@ jobs:
 
         if [ -n "$TAG_MESSAGE" ] && [ "$TAG_MESSAGE" != "" ]; then
           echo "Using tag annotation for release notes"
-          echo "$TAG_MESSAGE" > release-notes.md
+          # The annotation is hard-wrapped for the terminal; GitHub renders each
+          # newline in a paragraph as a line break, so publish it unwrapped.
+          printf '%s\n' "$TAG_MESSAGE" | python3 scripts/unwrap-markdown.py > release-notes.md
         else
           echo "Generating release notes from commits"
           cat > release-notes.md << 'EOF'
@@ -1034,67 +1434,67 @@ jobs:
         ### Raspberry Pi (Mainsail OS - 64-bit)
         ```bash
         # Download and extract
-        wget https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/helixscreen-pi-${{ steps.version.outputs.version }}.tar.gz
-        tar -xzf helixscreen-pi-${{ steps.version.outputs.version }}.tar.gz
+        wget https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/helixscreen-pi.zip
+        unzip helixscreen-pi.zip -d helixscreen
         cd helixscreen
 
         # Run
-        ./helix-screen
+        ./bin/helix-screen
         ```
 
         ### Raspberry Pi (Mainsail OS - 32-bit)
         ```bash
         # Download and extract
-        wget https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/helixscreen-pi32-${{ steps.version.outputs.version }}.tar.gz
-        tar -xzf helixscreen-pi32-${{ steps.version.outputs.version }}.tar.gz
+        wget https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/helixscreen-pi32.zip
+        unzip helixscreen-pi32.zip -d helixscreen
         cd helixscreen
 
         # Run
-        ./helix-screen
+        ./bin/helix-screen
         ```
 
         ### Flashforge AD5M
         ```bash
         # Download and extract
-        wget https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/helixscreen-ad5m-${{ steps.version.outputs.version }}.tar.gz
-        tar -xzf helixscreen-ad5m-${{ steps.version.outputs.version }}.tar.gz
+        wget https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/helixscreen-ad5m.zip
+        unzip helixscreen-ad5m.zip -d helixscreen
         cd helixscreen
 
         # Run
-        ./helix-screen
+        ./bin/helix-screen
         ```
 
         ### Creality K1 Series / FlashForge AD5X (one binary)
         ```bash
         # Download and extract
-        wget https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/helixscreen-mips-${{ steps.version.outputs.version }}.tar.gz
-        tar -xzf helixscreen-mips-${{ steps.version.outputs.version }}.tar.gz
+        wget https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/helixscreen-mips.zip
+        unzip helixscreen-mips.zip -d helixscreen
         cd helixscreen
 
         # Run
-        ./helix-screen
+        ./bin/helix-screen
         ```
 
         ### Creality K2 Series
         ```bash
         # Download and extract
-        wget https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/helixscreen-k2-${{ steps.version.outputs.version }}.tar.gz
-        tar -xzf helixscreen-k2-${{ steps.version.outputs.version }}.tar.gz
+        wget https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/helixscreen-k2.zip
+        unzip helixscreen-k2.zip -d helixscreen
         cd helixscreen
 
         # Run
-        ./helix-screen
+        ./bin/helix-screen
         ```
 
         ### x86_64 Debian SBCs
         ```bash
         # Download and extract
-        wget https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/helixscreen-x86-${{ steps.version.outputs.version }}.tar.gz
-        tar -xzf helixscreen-x86-${{ steps.version.outputs.version }}.tar.gz
+        wget https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/helixscreen-x86.zip
+        unzip helixscreen-x86.zip -d helixscreen
         cd helixscreen
 
         # Run
-        ./helix-screen
+        ./bin/helix-screen
         ```
 
         ### x86_64 Linux Desktop (runs in a window)
@@ -1102,20 +1502,20 @@ jobs:
         # Install for your user (no sudo), or download and run in place
         curl -sSL https://releases.helixscreen.org/install.sh | sh -s -- --desktop
         # ...or:
-        wget https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/helixscreen-x86-desktop-${{ steps.version.outputs.version }}.tar.gz
-        tar -xzf helixscreen-x86-desktop-${{ steps.version.outputs.version }}.tar.gz
+        wget https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/helixscreen-x86-desktop.zip
+        unzip helixscreen-x86-desktop.zip -d helixscreen
         ./helixscreen/bin/helix-screen --moonraker ws://PRINTER_IP:7125
         ```
 
         ### Snapmaker U1
         ```bash
         # Download and extract
-        wget https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/helixscreen-snapmaker-u1-${{ steps.version.outputs.version }}.tar.gz
-        tar -xzf helixscreen-snapmaker-u1-${{ steps.version.outputs.version }}.tar.gz
+        wget https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/helixscreen-snapmaker-u1.zip
+        unzip helixscreen-snapmaker-u1.zip -d helixscreen
         cd helixscreen
 
         # Run
-        ./helix-screen
+        ./bin/helix-screen
         ```
 
         ### Android (Experimental)
@@ -1128,7 +1528,7 @@ jobs:
 
         Sideload via `adb install` or download directly on device.
 
-        ### ESP32 (BTT K-Touch) - alpha
+        ### ESP32 (BTT K-Touch) - beta
         Firmware for the BigTreeTech K-Touch, flashed over USB with esptool. Not built for 1.0.x releases.
         - `helixscreen-esp32-ktouch-${{ steps.version.outputs.version }}.zip`: unzip it and follow `README.txt` inside, or see the [install guide](https://github.com/${{ github.repository }}/blob/main/docs/user/guide/install-esp32.md)
         EOF
@@ -1139,22 +1539,52 @@ jobs:
             echo "## Checksums"
             echo
             echo '```'
-            (cd release-files && sha256sum *.tar.gz *.zip *.apk *.aab 2>/dev/null) || true
+            (cd release-files && sha256sum *.zip *.apk *.aab 2>/dev/null) || true
             echo '```'
           } >> release-notes.md
         fi
 
+    # GitHub's "latest" release must never move backwards. Moonraker's stable
+    # channel reads releases/latest and offers an update whenever that version
+    # differs from the installed one, downgrades included (helixscreen#2147), and
+    # by default every new non-prerelease becomes latest, so a v1.0.x tag cut
+    # after v1.1.0 would offer every 1.1 install a downgrade. The read uses
+    # GITHUB_TOKEN; drafts are never "latest" either way.
+    - name: Decide whether this release becomes GitHub's latest
+      id: latest
+      if: env.RELEASE_MODE == 'publish'
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        PRERELEASE: ${{ steps.channel.outputs.prerelease }}
+      run: |
+        set -euo pipefail
+        if current=$(gh api "repos/${{ github.repository }}/releases/latest" --jq '.tag_name' 2>latest.err); then
+          :
+        elif grep -q 'HTTP 404' latest.err; then
+          current=""   # no latest release yet
+        else
+          cat latest.err >&2
+          echo "::error::Cannot read releases/latest; refusing to guess make_latest."
+          exit 1
+        fi
+        make_latest=$(scripts/release-make-latest.sh "$RELEASE_TAG" "$PRERELEASE" "$current")
+        echo "releases/latest is '${current:-<none>}'; ${RELEASE_TAG} make_latest=${make_latest}"
+        echo "make_latest=${make_latest}" >> "$GITHUB_OUTPUT"
+
+    # A draft until the release-signing approval: publish-release makes it
+    # public only after upload-r2, the gated job, succeeds.
     - name: Create GitHub Release
       if: env.RELEASE_MODE == 'publish'
       uses: softprops/action-gh-release@v3
       with:
         name: ${{ steps.version.outputs.version }}
         body_path: release-notes.md
-        draft: false
+        draft: true
         prerelease: ${{ steps.channel.outputs.prerelease }}  # from RELEASE_CHANNEL
+        make_latest: ${{ steps.latest.outputs.make_latest }}
         files: |
-          release-files/*.tar.gz
           release-files/*.zip
+          release-files/helixscreen-esp32-*.bin
           release-files/*.apk
           release-files/*.aab
           release-files/*.sym.zst
@@ -1172,7 +1602,6 @@ jobs:
       with:
         name: dry-run-release-assets
         path: |
-          release-files/*.tar.gz
           release-files/*.zip
           release-files/*.apk
           release-files/*.sym.zst
@@ -1180,23 +1609,71 @@ jobs:
         if-no-files-found: error
         retention-days: 3
 
+  # ============================================================================
+  # Publish the draft release once the release-signing approval has run
+  # ============================================================================
+  # Create Release leaves a draft. Nothing reaches the public (the GitHub
+  # release, the Play Store, the website, Discord) until a reviewer approves the
+  # release-signing environment and upload-r2 succeeds.
+  publish-release:
+    name: Publish GitHub Release
+    runs-on: ubuntu-latest
+    needs: [release, upload-r2, plan]
+    if: ${{ !cancelled() && needs.release.result == 'success' && needs.upload-r2.result == 'success' && needs.plan.outputs.mode == 'publish' }}
+    permissions:
+      contents: write
+    env:
+      RELEASE_TAG: ${{ needs.plan.outputs.tag }}
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v6
+
+    # The release's signed manifest goes on before the release is public, so no client sees
+    # the release without it (docs/devel/RELEASE_SIGNING.md).
+    - name: Download the GitHub release manifest
+      uses: actions/download-artifact@v8
+      with:
+        name: github-release-manifest
+        path: github-release-manifest
+
+    - name: Attach the signed release manifest
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      run: |
+        set -euo pipefail
+        gh release upload "$RELEASE_TAG" --repo "${{ github.repository }}" --clobber \
+          github-release-manifest/release-manifest.json \
+          github-release-manifest/release-manifest.json.minisig
+
+    - name: Publish the draft
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        PRERELEASE: ${{ needs.release.outputs.prerelease }}
+        MAKE_LATEST: ${{ needs.release.outputs.make_latest }}
+      run: |
+        set -euo pipefail
+        gh release edit "$RELEASE_TAG" --repo "${{ github.repository }}" \
+          --draft=false --prerelease="$PRERELEASE" --latest="$MAKE_LATEST"
+        echo "Published $RELEASE_TAG (prerelease=$PRERELEASE, latest=$MAKE_LATEST)"
+
     - name: Notify Discord
-      if: success() && env.RELEASE_MODE == 'publish'
+      if: success()
       continue-on-error: true
       env:
         DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
-        RELEASE_CHANNEL: ${{ steps.channel.outputs.channel }}
+        RELEASE_CHANNEL: ${{ needs.release.outputs.channel }}
       run: |
         [ -z "$DISCORD_WEBHOOK_URL" ] && { echo "No webhook configured, skipping"; exit 0; }
 
         VERSION="${GITHUB_REF_NAME}"
         RELEASE_URL="https://github.com/${{ github.repository }}/releases/tag/${VERSION}"
 
-        # This version's CHANGELOG.md section, HTML comments removed.
+        # This version's CHANGELOG.md section, HTML comments removed and soft
+        # wraps joined (Discord renders each newline as a line break).
         PLAIN_VERSION="${VERSION#v}"
         CHANGELOG=""
         if [ -f CHANGELOG.md ]; then
-          CHANGELOG=$(scripts/changelog-section.sh "$PLAIN_VERSION")
+          CHANGELOG=$(scripts/changelog-section.sh "$PLAIN_VERSION" | python3 scripts/unwrap-markdown.py)
         fi
 
         # The embed description holds 4096 chars. A longer entry is cut at the
@@ -1251,6 +1728,183 @@ jobs:
           "$DISCORD_WEBHOOK_URL"
 
   # ============================================================================
+  # Read assets[0] of the published release back from the GitHub API
+  # ============================================================================
+  # The pre-publish guard in "Prepare symbol files for release" predicts the
+  # order; this reads it back from the API that old Moonraker's zip_deploy
+  # takes assets[0] from (helixscreen#993, #2147). The tags endpoint cannot see a
+  # draft, so it runs after publish-release. Nothing needs it: a mismatch turns
+  # the run red rather than holding anything back.
+  verify-release-assets:
+    name: Verify assets[0] of the published release
+    runs-on: ubuntu-latest
+    needs: [publish-release, plan]
+    if: ${{ !cancelled() && needs.publish-release.result == 'success' && needs.plan.outputs.mode == 'publish' }}
+    permissions:
+      contents: read
+    env:
+      RELEASE_TAG: ${{ needs.plan.outputs.tag }}
+    steps:
+    - name: Check assets[0] is helixscreen-ad5m.zip
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      run: |
+        set -euo pipefail
+        first_asset=$(gh api "repos/${{ github.repository }}/releases/tags/${RELEASE_TAG}" \
+          --jq '.assets[0].name')
+        if [ "$first_asset" != "helixscreen-ad5m.zip" ]; then
+          echo "::error::Release ${RELEASE_TAG} is published with '$first_asset' as assets[0]," \
+               "not helixscreen-ad5m.zip. An old Moonraker's zip_deploy installs assets[0]" \
+               "(helixscreen#993, #2147). R2 and install.sh still publish. Remove or rename the" \
+               "asset that sorts first (gh release delete-asset ${RELEASE_TAG} <name>)."
+          exit 1
+        fi
+        echo "assets[0] = $first_asset (ok)"
+
+  # ============================================================================
+  # Home-server image: the released desktop package as a container image
+  # ============================================================================
+  # docker/Dockerfile.homeserver downloads the release and checks its sha256.
+  # A release reads the channel manifest on the public URL. A dry run is not
+  # served, so the run's own desktop package is put on a web server on the
+  # runner for the length of the build. Both start the container once before
+  # any push. The push is the only release step: a dry run never reaches a
+  # registry. scripts/ci/homeserver_image.sh holds the logic, and
+  # tests/shell/test_homeserver_image.bats its tests.
+  homeserver-image:
+    name: Home-server image (Docker)
+    runs-on: ubuntu-22.04
+    # A release pushes after the GitHub release is public, as the website
+    # deploy does. A dry run skips publish-release, and runs here once the
+    # release and the R2 upload have succeeded.
+    needs: [publish-release, release, upload-r2, plan]
+    if: ${{ !cancelled() && needs.release.result == 'success' && needs.upload-r2.result == 'success' && (needs.publish-release.result == 'success' || needs.plan.outputs.mode == 'dryrun') }}
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/prestonbrown/helixscreen-homeserver
+      RELEASE_TAG: ${{ needs.plan.outputs.tag }}
+      RELEASE_VERSION: ${{ needs.plan.outputs.version }}
+      CHANNEL: ${{ needs.release.outputs.channel }}
+      CHANNELS: ${{ needs.release.outputs.channels }}
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v6
+      with:
+        submodules: false
+
+    - name: List the tags this run would push
+      run: |
+        set -euo pipefail
+        {
+          echo "### $IMAGE"
+          echo
+          scripts/ci/homeserver_image.sh tags "$RELEASE_VERSION" "$CHANNEL" "$CHANNELS" |
+            sed 's/^/- `/; s/$/`/'
+        } | tee -a "$GITHUB_STEP_SUMMARY"
+
+    - name: Download the run's desktop package (dry run)
+      if: env.RELEASE_MODE == 'dryrun'
+      uses: actions/download-artifact@v8
+      with:
+        name: dry-run-release-assets
+        path: assets
+
+    # has-desktop answers 1, or a dry run has no package, when the release
+    # carries no x86-desktop package: then there is no image and no failure.
+    # It answers 2 when the channel manifest cannot be read or already serves
+    # another version, and that fails here. A release builds with the sha256
+    # the manifest names, so the image holds what the manifest holds.
+    - name: Decide whether this run has a desktop package
+      id: package
+      env:
+        # The public URL in a release only: a dry run is not served.
+        R2_PUBLIC_URL: ${{ needs.plan.outputs.mode == 'publish' && vars.R2_PUBLIC_URL || '' }}
+      run: |
+        set -euo pipefail
+        rc=0
+        sha=""
+        if [ "$RELEASE_MODE" = publish ]; then
+          sha=$(scripts/ci/homeserver_image.sh has-desktop \
+            "$R2_PUBLIC_URL/$CHANNEL/manifest.json" "$RELEASE_VERSION") || rc=$?
+        elif [ -f assets/helixscreen-x86-desktop.zip ]; then
+          echo "dry run: assets/helixscreen-x86-desktop.zip"
+        else
+          echo "dry run: no assets/helixscreen-x86-desktop.zip"
+          rc=1
+        fi
+        if [ "$rc" -eq 1 ]; then
+          echo "::notice::$RELEASE_TAG carries no x86-desktop package, so it gets no home-server image"
+          echo "skip=true" >> "$GITHUB_OUTPUT"
+        elif [ "$rc" -ne 0 ]; then
+          exit "$rc"
+        fi
+        echo "sha=$sha" >> "$GITHUB_OUTPUT"
+    - name: Build the image from the run's package (dry run)
+      if: env.RELEASE_MODE == 'dryrun' && steps.package.outputs.skip != 'true'
+      run: |
+        set -euo pipefail
+        scripts/ci/homeserver_image.sh build-dryrun "$IMAGE:ci" "$RELEASE_TAG" \
+          assets/helixscreen-x86-desktop.zip "$RELEASE_VERSION" "$GITHUB_SHA" \
+          "https://github.com/${{ github.repository }}"
+
+    - name: Build the image from the channel manifest's package (release)
+      if: env.RELEASE_MODE == 'publish' && steps.package.outputs.skip != 'true'
+      env:
+        R2_PUBLIC_URL: ${{ needs.plan.outputs.mode == 'publish' && vars.R2_PUBLIC_URL || '' }}
+        PACKAGE_SHA256: ${{ steps.package.outputs.sha }}
+      run: |
+        set -euo pipefail
+        scripts/ci/homeserver_image.sh build "$IMAGE:ci" "$RELEASE_TAG" "$PACKAGE_SHA256" \
+          "$R2_PUBLIC_URL" "$RELEASE_VERSION" "$GITHUB_SHA" \
+          "https://github.com/${{ github.repository }}"
+    - name: Start the container once, with no network
+      if: steps.package.outputs.skip != 'true'
+      run: |
+        set -euo pipefail
+        scripts/ci/homeserver_image.sh smoke "$IMAGE:ci" | tee -a "$GITHUB_STEP_SUMMARY"
+
+    - name: Log in to GHCR
+      if: env.RELEASE_MODE == 'publish' && steps.package.outputs.skip != 'true'
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      run: |
+        set -euo pipefail
+        docker login ghcr.io --username "${{ github.actor }}" --password-stdin <<< "$GH_TOKEN"
+
+    # A registry has no downgrade guard, so a channel's tag moves only while
+    # that channel's manifest still serves this release. The version tag names
+    # one release and is pushed first, whichever release came later.
+    - name: Push the image
+      if: env.RELEASE_MODE == 'publish' && steps.package.outputs.skip != 'true'
+      env:
+        R2_PUBLIC_URL: ${{ needs.plan.outputs.mode == 'publish' && vars.R2_PUBLIC_URL || '' }}
+      run: |
+        set -euo pipefail
+        {
+          echo "### Pushed"
+          echo
+          for tag in $(scripts/ci/homeserver_image.sh tags "$RELEASE_VERSION" "$CHANNEL" "$CHANNELS"); do
+            case "$tag" in
+              "$RELEASE_VERSION") channel="" ;;
+              latest) channel=stable ;;
+              *) channel="$tag" ;;
+            esac
+            if [ -n "$channel" ] && ! scripts/ci/homeserver_image.sh channel-current \
+                "$R2_PUBLIC_URL/$channel/manifest.json" "$RELEASE_VERSION"; then
+              echo "::warning::tag $tag not pushed: the $channel channel no longer serves $RELEASE_VERSION"
+              echo "- \`$IMAGE:$tag\` not pushed: the $channel channel had moved on"
+              continue
+            fi
+            docker tag "$IMAGE:ci" "$IMAGE:$tag"
+            digest=$(docker push "$IMAGE:$tag" | sed -n 's/^.*digest: \(sha256:[0-9a-f]*\).*/\1/p')
+            echo "- \`$IMAGE:$tag\` $digest"
+          done
+        } | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # ============================================================================
   # Upload release artifacts to R2 for auto-update
   # ============================================================================
   upload-r2:
@@ -1265,6 +1919,16 @@ jobs:
     # — a green run with a stale manifest is the silent-failure trap from .github#952
     # / v0.99.80, where continue-on-error hid a real publish failure from alerting.
     # Runs in both modes; every R2 key below starts with R2_PREFIX.
+    #
+    # A release waits here for a reviewer to approve the release-signing environment,
+    # which alone holds the release key's secrets (HELIX_RELEASE_MINISIGN_KEY and its
+    # password) and admits only v* tags. A release publishing to dev alone, from an alpha
+    # tag, runs instead in release-signing-dev: no reviewer, only the dev key's secrets
+    # (HELIX_DEV_MINISIGN_KEY and its password), only v*-alpha.* tags, and a key clients
+    # trust on the dev channel only. The choice is the release job's `signing` output. A
+    # dry run uses no environment, never reads a key and signs with one made for the run.
+    # docs/devel/RELEASE_SIGNING.md.
+    environment: ${{ needs.plan.outputs.mode == 'publish' && (needs.release.outputs.signing == 'dev' && 'release-signing-dev' || 'release-signing') || '' }}
     env:
       R2_PREFIX: ${{ needs.plan.outputs.r2_prefix }}
       RELEASE_TAG: ${{ needs.plan.outputs.tag }}
@@ -1278,7 +1942,7 @@ jobs:
         # The heavy debug symbols moved to the upload-symbols job (they expand to
         # ~20GB+ uncompressed and exhausted the runner disk here — the v0.99.80
         # ENOSPC). This job now only handles release artifacts (~3GB of
-        # tarballs/zips/APKs), so a light cleanup is plenty of headroom.
+        # zips/APKs), so a light cleanup is plenty of headroom.
         sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc || true
         df -h /
 
@@ -1294,11 +1958,18 @@ jobs:
         name: installer
         path: installer
 
+    - name: Download helix-verify binaries
+      uses: actions/download-artifact@v8
+      with:
+        pattern: helix-verify-*
+        path: verify-bins
+
     - name: Flatten release files
       run: |
         mkdir -p release-files
-        find artifacts -name '*.tar.gz' -exec mv {} release-files/ \;
         find artifacts -name '*.zip' -exec mv {} release-files/ \;
+        # The ESP32 boards' over-the-air images: the manifests list them, so they upload too.
+        find artifacts -name 'helixscreen-esp32-*.bin' -exec mv {} release-files/ \;
         echo "Release files:"
         ls -lh release-files/
         # Drop the emptied artifact dirs (including the APK/AAB release-android-*,
@@ -1321,7 +1992,7 @@ jobs:
 
         # This version's CHANGELOG.md section, HTML comments removed.
         if [ -f CHANGELOG.md ]; then
-          NOTES=$(scripts/changelog-section.sh "$VERSION")
+          NOTES=$(scripts/changelog-section.sh "$VERSION" | python3 scripts/unwrap-markdown.py)
         fi
 
         if [ -z "$NOTES" ]; then
@@ -1359,102 +2030,49 @@ jobs:
         echo "Upload channels: $CHANNELS"
 
     - name: Guard against channel downgrade
+      id: guard
       env:
         RELEASE_VERSION: ${{ steps.version.outputs.version }}
         R2_PUBLIC_URL: ${{ vars.R2_PUBLIC_URL }}
+        CHANNEL: ${{ needs.release.outputs.channel }}
         UPLOAD_CHANNELS: ${{ steps.channels.outputs.channels }}
         ALLOW_DOWNGRADE: ${{ vars.ALLOW_CHANNEL_DOWNGRADE }}
       run: |
-        # A channel manifest must only ever move forward. The in-app updater
-        # offers an update when manifest_version > installed_version, so
-        # republishing an OLDER version to a channel does not roll anyone back --
-        # it strands the channel silently: everyone already on the newer build
-        # sees "Already up to date" forever, and the workflow reports success.
-        #
-        # This is reachable whenever two release lines share a channel (a 1.0.x
-        # hotfix landing on a channel that already serves 1.1.x), and by
-        # re-tagging an old commit. Republishing the SAME version is allowed --
-        # that is how a partially-failed upload is retried.
-        #
-        # Precedence comes from scripts/version-compare.sh, which implements
-        # Semantic Versioning 2.0.0 section 11. A shell version sort cannot
-        # answer it: `sort -V` ranks 1.1.0 BELOW 1.1.0-beta.1, so on a channel
-        # that has served a prerelease its verdict is inverted.
-        FAILED=0
-        for CHANNEL in $UPLOAD_CHANNELS; do
-          MANIFEST_URL="${R2_PUBLIC_URL}/${R2_PREFIX}${CHANNEL}/manifest.json"
-          SERVED=$(curl -fsS --max-time 30 "$MANIFEST_URL" 2>/dev/null | jq -r '.version // empty' || true)
-
-          if [ -z "$SERVED" ]; then
-            echo "${CHANNEL}: no manifest served yet -- nothing to downgrade"
-            continue
-          fi
-
-          if [ "$SERVED" = "$RELEASE_VERSION" ]; then
-            echo "${CHANNEL}: currently serves ${SERVED} (republishing the same version)"
-            continue
-          fi
-
-          # A pair the comparator cannot rank is a failure, not a pass: it exits
-          # non-zero rather than printing an order, so an unparseable manifest
-          # version can never read as "forward".
-          if ! ORDER=$(scripts/version-compare.sh "$RELEASE_VERSION" "$SERVED"); then
-            echo "::error::${CHANNEL}: cannot order ${RELEASE_VERSION} against the served ${SERVED}."
-            FAILED=1
-            continue
-          fi
-
-          case "$ORDER" in
-            -1)
-              echo "::error::${CHANNEL} currently serves ${SERVED}; publishing ${RELEASE_VERSION} would move it BACKWARD."
-              echo "::error::Clients on ${SERVED} would never be offered another ${CHANNEL} update."
-              FAILED=1
-              ;;
-            0)
-              echo "${CHANNEL}: ${SERVED} and ${RELEASE_VERSION} rank equal (build metadata only) -- allowed"
-              ;;
-            1)
-              echo "${CHANNEL}: ${SERVED} -> ${RELEASE_VERSION} (forward)"
-              ;;
-            *)
-              echo "::error::${CHANNEL}: version-compare.sh printed '${ORDER}', which is not -1, 0 or 1."
-              FAILED=1
-              ;;
-          esac
-        done
-
-        if [ "$FAILED" -eq 1 ]; then
-          if [ "$ALLOW_DOWNGRADE" = "true" ]; then
-            echo "::warning::ALLOW_CHANNEL_DOWNGRADE=true -- proceeding with a backward channel move"
-          else
-            echo "::error::Set the ALLOW_CHANNEL_DOWNGRADE repository variable to 'true' to override."
-            exit 1
-          fi
-        fi
+        # A channel manifest only ever moves forward: a backward move on the
+        # declared channel fails the run, and a channel that only follows it
+        # (beta, for a stable release) is left off when it is already ahead.
+        # The steps below publish to the channels this step outputs.
+        scripts/channel-upload-guard.sh --version "$RELEASE_VERSION" \
+          --declared "$CHANNEL" --channels "$UPLOAD_CHANNELS" \
+          --base-url "${R2_PUBLIC_URL}/${R2_PREFIX}"
 
     - name: Prepare apt
       uses: ./.github/actions/apt-prepare
 
     - name: Install minisign
       run: |
-        sudo apt-get update -qq
-        sudo apt-get install -y -qq minisign
+        helix-apt update -qq
+        helix-apt install -y -qq minisign
         minisign -v
 
     # Each channel's manifest is generated, checked and signed here, before
     # anything is uploaded, so a bad entry or a signing failure stops the
-    # release with nothing published. The release key reaches only this step,
-    # and only in a release: a dry run signs with a key generated for the run
-    # (scripts/sign-release-manifest.sh).
+    # release with nothing published. The signing key reaches only this step,
+    # and only in a release, from its environment's secrets: a dry run signs
+    # with a key generated for the run (scripts/sign-release-manifest.sh).
     - name: Generate and sign channel manifests
       env:
-        HELIX_RELEASE_MINISIGN_KEY: ${{ env.RELEASE_MODE == 'publish' && secrets.HELIX_RELEASE_MINISIGN_KEY || '' }}
-        HELIX_RELEASE_MINISIGN_PASSWORD: ${{ env.RELEASE_MODE == 'publish' && secrets.HELIX_RELEASE_MINISIGN_PASSWORD || '' }}
+        HELIX_RELEASE_MINISIGN_KEY: ${{ env.RELEASE_MODE == 'publish' && needs.release.outputs.signing == 'main' && secrets.HELIX_RELEASE_MINISIGN_KEY || '' }}
+        HELIX_RELEASE_MINISIGN_PASSWORD: ${{ env.RELEASE_MODE == 'publish' && needs.release.outputs.signing == 'main' && secrets.HELIX_RELEASE_MINISIGN_PASSWORD || '' }}
+        HELIX_DEV_MINISIGN_KEY: ${{ env.RELEASE_MODE == 'publish' && needs.release.outputs.signing == 'dev' && secrets.HELIX_DEV_MINISIGN_KEY || '' }}
+        HELIX_DEV_MINISIGN_PASSWORD: ${{ env.RELEASE_MODE == 'publish' && needs.release.outputs.signing == 'dev' && secrets.HELIX_DEV_MINISIGN_PASSWORD || '' }}
+        SIGNING_KEY: ${{ needs.release.outputs.signing }}
         RELEASE_NOTES: ${{ steps.notes.outputs.notes }}
         RELEASE_VERSION: ${{ steps.version.outputs.version }}
         RELEASE_TAG: ${{ steps.version.outputs.tag }}
-        R2_PUBLIC_URL: ${{ vars.R2_PUBLIC_URL }}
-        UPLOAD_CHANNELS: ${{ steps.channels.outputs.channels }}
+        R2_PUBLIC_URL: ${{ needs.plan.outputs.mode == 'publish' && vars.R2_PUBLIC_URL || 'https://scratch.invalid' }}
+        UPLOAD_CHANNELS: ${{ steps.guard.outputs.channels }}
+        DECLARED_CHANNELS: ${{ needs.release.outputs.channels }}
       run: |
         chmod +x scripts/generate-manifest.sh
         manifests=()
@@ -1467,7 +2085,8 @@ jobs:
             --notes "$RELEASE_NOTES" \
             --dir release-files \
             --base-url "${R2_PUBLIC_URL}/${R2_PREFIX}releases/v${RELEASE_VERSION}" \
-            --output "release-files/manifest-${CHANNEL}.json"
+            --output "release-files/manifest-${CHANNEL}.json" \
+            --installer installer/install.sh
 
           echo "Generated manifest for ${CHANNEL}:"
           cat "release-files/manifest-${CHANNEL}.json" | jq .
@@ -1476,22 +2095,74 @@ jobs:
           scripts/check-esp32-manifest.sh "release-files/manifest-${CHANNEL}.json" release-files
           manifests+=("release-files/manifest-${CHANNEL}.json")
         done
-        scripts/sign-release-manifest.sh --mode "$RELEASE_MODE" "${manifests[@]}"
+        case "$SIGNING_KEY" in
+          main|dev) ;;
+          *) echo "::error::release job resolved no signing key ('$SIGNING_KEY')"; exit 1 ;;
+        esac
+        scripts/sign-release-manifest.sh --mode "$RELEASE_MODE" --key "$SIGNING_KEY" "${manifests[@]}"
+
+        # The release's own manifest, for the GitHub release: the same zips and hashes, at
+        # that release's download URLs, signed with the release's own key for this tag and the
+        # channels it was declared for. An app that cannot reach R2 installs from GitHub through
+        # it. A dev-key release declares the dev channel only, and clients trust the dev key
+        # there alone.
+        scripts/generate-manifest.sh \
+          --version "$RELEASE_VERSION" \
+          --tag "$RELEASE_TAG" \
+          --notes "$RELEASE_NOTES" \
+          --dir release-files \
+          --base-url "https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}" \
+          --output release-files/release-manifest.json \
+          --installer installer/install.sh
+        scripts/check-esp32-manifest.sh release-files/release-manifest.json release-files
+        scripts/sign-release-manifest.sh --mode "$RELEASE_MODE" --key "$SIGNING_KEY" \
+          --release-tag "$RELEASE_TAG" --release-channels "$DECLARED_CHANNELS" \
+          release-files/release-manifest.json
+
+    # publish-release attaches these to the draft before making it public.
+    - name: Keep the GitHub release manifest for publish-release
+      uses: actions/upload-artifact@v7
+      with:
+        name: github-release-manifest
+        path: |
+          release-files/release-manifest.json
+          release-files/release-manifest.json.minisig
+        if-no-files-found: error
+        retention-days: 3
 
     - name: Upload artifacts and manifests to R2
       env:
-        AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-        AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        # The publish pair exists only in a signing environment and the scratch pair only
+        # outside one; the script picks by mode and never falls back from one to the other.
+        R2_PUBLISH_KEY_ID: ${{ needs.plan.outputs.mode == 'publish' && secrets.R2_ACCESS_KEY_ID || '' }}
+        R2_PUBLISH_SECRET: ${{ needs.plan.outputs.mode == 'publish' && secrets.R2_SECRET_ACCESS_KEY || '' }}
+        R2_SCRATCH_KEY_ID: ${{ needs.plan.outputs.mode != 'publish' && secrets.R2_SCRATCH_ACCESS_KEY_ID || '' }}
+        R2_SCRATCH_SECRET: ${{ needs.plan.outputs.mode != 'publish' && secrets.R2_SCRATCH_SECRET_ACCESS_KEY || '' }}
+        # R2 rejects AWS region names; runners without a default region pick us-west-2.
+        AWS_DEFAULT_REGION: auto
         R2_ENDPOINT: https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
         RELEASE_VERSION: ${{ steps.version.outputs.version }}
-        R2_BUCKET: ${{ vars.R2_BUCKET_NAME || 'helixscreen-releases' }}
-        R2_PUBLIC_URL: ${{ vars.R2_PUBLIC_URL }}
-        UPLOAD_CHANNELS: ${{ steps.channels.outputs.channels }}
+        R2_BUCKET: ${{ needs.plan.outputs.mode == 'publish' && (vars.R2_BUCKET_NAME || 'helixscreen-releases') || (vars.R2_SCRATCH_BUCKET_NAME || 'helixscreen-ci-scratch') }}
+        R2_PUBLIC_URL: ${{ needs.plan.outputs.mode == 'publish' && vars.R2_PUBLIC_URL || 'https://scratch.invalid' }}
+        UPLOAD_CHANNELS: ${{ steps.guard.outputs.channels }}
       run: |
         [ "$RELEASE_MODE" = publish ] || [[ "$R2_PREFIX" == dry-run/?*/ ]] || {
           echo "::error::dry run with R2_PREFIX='${R2_PREFIX}'; refusing to write live R2 paths"
           exit 1
         }
+        if [ "$RELEASE_MODE" = publish ]; then
+          [ -n "$R2_PUBLISH_KEY_ID" ] && [ -n "$R2_PUBLISH_SECRET" ] || {
+            echo "::error::the signing environment holds no R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY"
+            exit 1
+          }
+          export AWS_ACCESS_KEY_ID="$R2_PUBLISH_KEY_ID" AWS_SECRET_ACCESS_KEY="$R2_PUBLISH_SECRET"
+        else
+          [ -n "$R2_SCRATCH_KEY_ID" ] && [ -n "$R2_SCRATCH_SECRET" ] || {
+            echo "::error::R2_SCRATCH_ACCESS_KEY_ID / R2_SCRATCH_SECRET_ACCESS_KEY are not configured"
+            exit 1
+          }
+          export AWS_ACCESS_KEY_ID="$R2_SCRATCH_KEY_ID" AWS_SECRET_ACCESS_KEY="$R2_SCRATCH_SECRET"
+        fi
         # Retry wrapper for transient R2 errors. A 504 Gateway Timeout on a large
         # multipart upload can exhaust the AWS CLI's own retries and abort this
         # step before the manifest uploads, which pins every client to the
@@ -1513,21 +2184,39 @@ jobs:
           done
         }
 
-        # 1. Upload the .tar.gz artifacts the manifest references. These MUST land
-        #    before the manifest goes live so clients never 404 mid-download.
-        echo "=== Uploading tarballs to ${R2_PREFIX}releases/v${RELEASE_VERSION}/ ==="
-        for tarball in release-files/*.tar.gz; do
-          [ -f "$tarball" ] || continue
-          filename=$(basename "$tarball")
-          echo "Uploading ${R2_PREFIX}releases/v${RELEASE_VERSION}/${filename}..."
-          s3cp "$tarball" "s3://${R2_BUCKET}/${R2_PREFIX}releases/v${RELEASE_VERSION}/${filename}"
-        done
+        # What a client would be served. A publish run reads the public URL, which proves the
+        # CDN serves the release; a dry run writes a bucket with no public domain, so it reads
+        # the same keys back with the scratch credentials.
+        fetch_served() {
+          if [ "$RELEASE_MODE" = publish ]; then
+            curl -fsS "${R2_PUBLIC_URL}/${R2_PREFIX}$1"
+          else
+            aws s3 cp "s3://${R2_BUCKET}/${R2_PREFIX}$1" - --endpoint-url "$R2_ENDPOINT"
+          fi
+        }
+        reachable() {
+          if [ "$RELEASE_MODE" = publish ]; then
+            curl -fsSI "$1" >/dev/null
+          else
+            aws s3 ls "s3://${R2_BUCKET}/${R2_PREFIX}${1#"${R2_PUBLIC_URL}/${R2_PREFIX}"}" \
+              --endpoint-url "$R2_ENDPOINT" | grep -q .
+          fi
+        }
 
-        # 2. Upload the .zip artifacts, which the manifest now references as the
-        #    preferred asset (zip_url) for v0.99.31+ clients. Like the tarballs,
-        #    these MUST land before the manifest goes live so clients never 404
-        #    following zip_url. (The tarball url/sha256 stay as the legacy fallback
-        #    for pre-v0.99.31 clients, which never read zip_url.)
+        # 0. The helix-verify binaries install.sh pins, at content-addressed paths, before
+        #    anything that could send an installer looking for them. Never pruned: an
+        #    installed install.sh keeps asking for the verifier it was bundled with.
+        echo "=== Uploading helix-verify to ${R2_PREFIX}verify/ ==="
+        scripts/helix-verify-pins.sh verify-bins > verify-pins.txt
+        while read -r plat sha; do
+          echo "Uploading ${R2_PREFIX}verify/${plat}/${sha}/helix-verify..."
+          s3cp "verify-bins/helix-verify-${plat}/helix-verify" \
+            "s3://${R2_BUCKET}/${R2_PREFIX}verify/${plat}/${sha}/helix-verify" \
+            --content-type "application/octet-stream"
+        done < verify-pins.txt
+
+        # 1. Upload the .zip artifacts the manifest references. These MUST land
+        #    before the manifest goes live so clients never 404 mid-download.
         echo "=== Uploading zip artifacts to ${R2_PREFIX}releases/v${RELEASE_VERSION}/ ==="
         for zip in release-files/*.zip; do
           [ -f "$zip" ] || continue
@@ -1535,10 +2224,24 @@ jobs:
           echo "Uploading ${R2_PREFIX}releases/v${RELEASE_VERSION}/${filename}..."
           s3cp "$zip" "s3://${R2_BUCKET}/${R2_PREFIX}releases/v${RELEASE_VERSION}/${filename}"
         done
+        # The ESP32 over-the-air images the manifests list inside each esp32-* entry; the
+        # board fetches them over plain HTTP through the dl-worker.
+        for image in release-files/helixscreen-esp32-*.bin; do
+          [ -f "$image" ] || continue
+          filename=$(basename "$image")
+          echo "Uploading ${R2_PREFIX}releases/v${RELEASE_VERSION}/${filename}..."
+          s3cp "$image" "s3://${R2_BUCKET}/${R2_PREFIX}releases/v${RELEASE_VERSION}/${filename}" \
+            --content-type "application/octet-stream"
+        done
+        # The versioned install.sh the manifest's "installer" entry names: the root copy
+        # below is replaced by every release, this one keeps matching its signed hash.
+        s3cp installer/install.sh \
+          "s3://${R2_BUCKET}/${R2_PREFIX}releases/v${RELEASE_VERSION}/install.sh" \
+          --content-type "text/x-shellscript"
 
-        # 3. Upload the per-channel manifests (signed in the step before). This is the artifact
+        # 2. Upload the per-channel manifests (signed in the step before). This is the artifact
         #    that makes a release visible to in-app updaters, so it is published as
-        #    early as possible — right after its referenced tarballs/zips and BEFORE
+        #    early as possible — right after its referenced zips and BEFORE
         #    the install.sh / symbol uploads, whose transient failures must never be
         #    able to suppress release visibility (the v0.99.76 failure mode, .github#952).
         for CHANNEL in $UPLOAD_CHANNELS; do
@@ -1565,7 +2268,7 @@ jobs:
           served=""
           body=""
           for attempt in 1 2 3 4; do
-            body=$(curl -fsS "${R2_PUBLIC_URL}/${R2_PREFIX}${CHANNEL}/manifest.json" || true)
+            body=$(fetch_served "${CHANNEL}/manifest.json" || true)
             served=$(jq -r '.version // empty' <<<"$body" 2>/dev/null || true)
             [ "$served" = "$RELEASE_VERSION" ] && break
             echo "  attempt ${attempt}: served '${served:-<none>}', expected '${RELEASE_VERSION}'; retrying in 5s..."
@@ -1577,7 +2280,7 @@ jobs:
           fi
           sig_served=false
           for attempt in 1 2 3 4; do
-            if curl -fsS "${R2_PUBLIC_URL}/${R2_PREFIX}${CHANNEL}/manifest.json.minisig" \
+            if fetch_served "${CHANNEL}/manifest.json.minisig" \
                 | cmp -s - "release-files/manifest-${CHANNEL}.json.minisig"; then
               sig_served=true; break
             fi
@@ -1596,7 +2299,7 @@ jobs:
             [ -n "$esp_url" ] || continue
             reached=false
             for attempt in 1 2 3 4; do
-              if curl -fsSI "$esp_url" >/dev/null; then reached=true; break; fi
+              if reachable "$esp_url"; then reached=true; break; fi
               echo "  attempt ${attempt}: ${esp_url} not reachable; retrying in 5s..."
               sleep 5
             done
@@ -1604,16 +2307,24 @@ jobs:
               echo "::error::${CHANNEL} manifest lists ${esp_url}, which is not downloadable"
               ESP_FAILED="${ESP_FAILED:-} ${esp_url}"
             fi
-          done < <(jq -r '.assets | to_entries[] | select(.key | startswith("esp32-")) | .value.url' <<<"$body")
+          done < <(jq -r '.assets | to_entries[] | select(.key | startswith("esp32-")) | .value | .url, (.app.url // empty), (.main.url // empty), (.storage.url // empty)' <<<"$body")
 
           echo "=== ${CHANNEL} manifest uploaded and verified (v${served}) ==="
         done
 
-        # 4. Upload install.sh AFTER the manifest — it is not manifest-referenced,
+        # 3. Upload install.sh AFTER the manifest — it is not manifest-referenced,
         #    so a transient failure here must never gate release visibility.
-        echo "Uploading install.sh..."
-        s3cp installer/install.sh "s3://${R2_BUCKET}/${R2_PREFIX}install.sh" \
-          --content-type "text/x-shellscript"
+        #    The root copy is what the one-line install fetches on every channel, so only
+        #    a release published to stable replaces it; a beta or dev release keeps just
+        #    its versioned copy above (#2312).
+        case " $UPLOAD_CHANNELS " in
+          *" stable "*)
+            echo "Uploading install.sh..."
+            s3cp installer/install.sh "s3://${R2_BUCKET}/${R2_PREFIX}install.sh" \
+              --content-type "text/x-shellscript"
+            ;;
+          *) echo "Root install.sh left as is: this release is not published to stable (channels: ${UPLOAD_CHANNELS})." ;;
+        esac
 
         # 5. The HelixPrint plugin tarball beside the release's other artifacts,
         #    and the remote installer the app's plugin command fetches. Also after
@@ -1644,6 +2355,8 @@ jobs:
       env:
         AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
         AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        # R2 rejects AWS region names; runners without a default region pick us-west-2.
+        AWS_DEFAULT_REGION: auto
         R2_ENDPOINT: https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
         R2_BUCKET: ${{ vars.R2_BUCKET_NAME || 'helixscreen-releases' }}
         RETAIN_COUNT: 5
@@ -1720,7 +2433,11 @@ jobs:
     name: Upload Symbols to R2
     runs-on: ubuntu-latest
     needs: [build-platforms, plan]
-    # Runs in both modes; every R2 key below starts with R2_PREFIX.
+    # Runs in both modes; every R2 key below starts with R2_PREFIX. A publish run writes
+    # helixscreen-releases, so it runs in upload-r2's signing environment, which alone holds
+    # that bucket's write token; a dry run has no environment and writes the scratch bucket
+    # with the repo-level scratch token. docs/devel/RELEASE_SIGNING.md.
+    environment: ${{ needs.plan.outputs.mode == 'publish' && (needs.plan.outputs.signing == 'dev' && 'release-signing-dev' || 'release-signing') || '' }}
     env:
       R2_PREFIX: ${{ needs.plan.outputs.r2_prefix }}
       RELEASE_TAG: ${{ needs.plan.outputs.tag }}
@@ -1829,16 +2546,35 @@ jobs:
 
     - name: Upload symbols to R2
       env:
-        AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-        AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        # The publish pair exists only in a signing environment and the scratch pair only
+        # outside one; the script picks by mode and never falls back from one to the other.
+        R2_PUBLISH_KEY_ID: ${{ needs.plan.outputs.mode == 'publish' && secrets.R2_ACCESS_KEY_ID || '' }}
+        R2_PUBLISH_SECRET: ${{ needs.plan.outputs.mode == 'publish' && secrets.R2_SECRET_ACCESS_KEY || '' }}
+        R2_SCRATCH_KEY_ID: ${{ needs.plan.outputs.mode != 'publish' && secrets.R2_SCRATCH_ACCESS_KEY_ID || '' }}
+        R2_SCRATCH_SECRET: ${{ needs.plan.outputs.mode != 'publish' && secrets.R2_SCRATCH_SECRET_ACCESS_KEY || '' }}
+        # R2 rejects AWS region names; runners without a default region pick us-west-2.
+        AWS_DEFAULT_REGION: auto
         R2_ENDPOINT: https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
-        R2_BUCKET: ${{ vars.R2_BUCKET_NAME || 'helixscreen-releases' }}
+        R2_BUCKET: ${{ needs.plan.outputs.mode == 'publish' && (vars.R2_BUCKET_NAME || 'helixscreen-releases') || (vars.R2_SCRATCH_BUCKET_NAME || 'helixscreen-ci-scratch') }}
         RELEASE_VERSION: ${{ steps.version.outputs.version }}
       run: |
         [ "$RELEASE_MODE" = publish ] || [[ "$R2_PREFIX" == dry-run/?*/ ]] || {
           echo "::error::dry run with R2_PREFIX='${R2_PREFIX}'; refusing to write live R2 paths"
           exit 1
         }
+        if [ "$RELEASE_MODE" = publish ]; then
+          [ -n "$R2_PUBLISH_KEY_ID" ] && [ -n "$R2_PUBLISH_SECRET" ] || {
+            echo "::error::the signing environment holds no R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY"
+            exit 1
+          }
+          export AWS_ACCESS_KEY_ID="$R2_PUBLISH_KEY_ID" AWS_SECRET_ACCESS_KEY="$R2_PUBLISH_SECRET"
+        else
+          [ -n "$R2_SCRATCH_KEY_ID" ] && [ -n "$R2_SCRATCH_SECRET" ] || {
+            echo "::error::R2_SCRATCH_ACCESS_KEY_ID / R2_SCRATCH_SECRET_ACCESS_KEY are not configured"
+            exit 1
+          }
+          export AWS_ACCESS_KEY_ID="$R2_SCRATCH_KEY_ID" AWS_SECRET_ACCESS_KEY="$R2_SCRATCH_SECRET"
+        fi
         # Retry wrapper for transient R2 errors (mirrors upload-r2's s3cp).
         s3cp() {
           local attempt=1 max=4
@@ -1915,6 +2651,8 @@ jobs:
       env:
         AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
         AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        # R2 rejects AWS region names; runners without a default region pick us-west-2.
+        AWS_DEFAULT_REGION: auto
         R2_ENDPOINT: https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
         R2_BUCKET: ${{ vars.R2_BUCKET_NAME || 'helixscreen-releases' }}
         RETAIN_COUNT: 5
@@ -1958,15 +2696,17 @@ jobs:
   # ============================================================================
   # Trigger a docs rebuild + deploy on helixscreen-website for every published
   # release. The website ignores the dispatched tag: it resolves each docs
-  # version (stable at the root, the beta line under /<version>/) from its own
-  # release-tag prefix, so any release rebuilds every version correctly.
+  # version (stable at the root, the other lines under /<version>/) from its own
+  # release-tag prefix, so any release rebuilds every version correctly. That
+  # includes a dev-channel alpha (v1.2.0-alpha.N), which refreshes the /1.2/
+  # docs: do not gate this job on the channel.
   # Requires WEBSITE_DISPATCH_TOKEN: PAT with contents:write on helixscreen-website.
   # ============================================================================
   notify-website:
     name: Trigger Docs Deploy
     runs-on: ubuntu-latest
-    needs: [release, plan]
-    if: ${{ !cancelled() && needs.release.result == 'success' && needs.plan.outputs.mode == 'publish' }}
+    needs: [release, publish-release, plan]
+    if: ${{ !cancelled() && needs.publish-release.result == 'success' && needs.plan.outputs.mode == 'publish' }}
 
     steps:
     - name: Record dispatch time
@@ -2035,7 +2775,7 @@ jobs:
     needs: [plan, release, upload-r2, upload-symbols]
     if: always() && needs.plan.outputs.mode == 'dryrun'
     env:
-      R2_BUCKET: ${{ vars.R2_BUCKET_NAME || 'helixscreen-releases' }}
+      R2_BUCKET: ${{ vars.R2_SCRATCH_BUCKET_NAME || 'helixscreen-ci-scratch' }}
       R2_PREFIX: ${{ needs.plan.outputs.r2_prefix }}
 
     steps:
@@ -2055,8 +2795,10 @@ jobs:
 
     - name: Download the dry-run R2 prefix
       env:
-        AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-        AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        AWS_ACCESS_KEY_ID: ${{ secrets.R2_SCRATCH_ACCESS_KEY_ID }}
+        AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SCRATCH_SECRET_ACCESS_KEY }}
+        # R2 rejects AWS region names; runners without a default region pick us-west-2.
+        AWS_DEFAULT_REGION: auto
         R2_ENDPOINT: https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
       run: |
         [[ "$R2_PREFIX" == dry-run/?*/ ]] || { echo "::error::R2_PREFIX='${R2_PREFIX}' is not a dry-run prefix"; exit 1; }
@@ -2068,7 +2810,8 @@ jobs:
 
     - name: Verify release artifact against R2
       env:
-        BASE_URL: ${{ vars.R2_PUBLIC_URL }}/${{ needs.plan.outputs.r2_prefix }}
+        # The scratch bucket has no public domain; the manifests were generated against this placeholder.
+        BASE_URL: https://scratch.invalid/${{ needs.plan.outputs.r2_prefix }}
         VERSION: ${{ needs.plan.outputs.version }}
         PLATFORMS: ${{ needs.plan.outputs.platforms }}
         CHANNELS: ${{ needs.release.outputs.channels }}
@@ -2080,8 +2823,10 @@ jobs:
     - name: Delete the dry-run R2 prefix
       if: always()
       env:
-        AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-        AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        AWS_ACCESS_KEY_ID: ${{ secrets.R2_SCRATCH_ACCESS_KEY_ID }}
+        AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SCRATCH_SECRET_ACCESS_KEY }}
+        # R2 rejects AWS region names; runners without a default region pick us-west-2.
+        AWS_DEFAULT_REGION: auto
         R2_ENDPOINT: https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
       run: |
         [[ "$R2_PREFIX" == dry-run/?*/ ]] || { echo "::error::R2_PREFIX='${R2_PREFIX}' is not a dry-run prefix"; exit 1; }

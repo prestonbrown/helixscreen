@@ -31,7 +31,7 @@
 
 namespace helix {
 
-namespace callback_detail {
+namespace callback::detail {
 
 /// Inline capacity in pointer-sized words. Eight holds `this` plus a
 /// shared_ptr token, a generation and a tag (AsyncLifetimeGuard::defer's
@@ -54,7 +54,7 @@ inline constexpr bool kStoredInline = sizeof(D) <= kInlineSize && alignof(D) <= 
 template <typename D>
 inline constexpr bool kTrivialInline = kStoredInline<D> && std::is_trivially_copyable_v<D>;
 
-} // namespace callback_detail
+} // namespace callback::detail
 
 /// Where a Callback keeps a callable of type F, and what that costs in code.
 enum class CallbackStorage {
@@ -65,9 +65,9 @@ enum class CallbackStorage {
 
 template <typename F> constexpr CallbackStorage callback_storage() {
     using D = std::decay_t<F>;
-    if constexpr (callback_detail::kTrivialInline<D>) {
+    if constexpr (callback::detail::kTrivialInline<D>) {
         return CallbackStorage::Trivial;
-    } else if constexpr (callback_detail::kStoredInline<D>) {
+    } else if constexpr (callback::detail::kStoredInline<D>) {
         return CallbackStorage::Inline;
     } else {
         return CallbackStorage::Heap;
@@ -85,13 +85,10 @@ template <typename R, typename... Args> class Callback<R(Args...)> {
   public:
     Callback() noexcept = default;
     Callback(std::nullptr_t) noexcept {}
-    /// Never converts implicitly into a std::function: an empty one would become a
-    /// non-empty std::function, and calling that aborts. Under libc++ (the macOS
-    /// build) argument passing and copy-initialization are compile errors, so a
-    /// Mac build lists every such site; libstdc++ (Linux, ESP32) prefers
-    /// std::function's own constructor and refuses nothing, and direct-initialization,
-    /// emplace and assignment wrap on both. Hand a std::function a lambda that
-    /// tests this first.
+    /// Never becomes a std::function: an empty one would become a non-empty
+    /// std::function, and calling that aborts. A Callback is move-only and a
+    /// std::function target must be copyable, so every standard library refuses
+    /// it. Hand a std::function a lambda that tests this first.
     template <typename S> operator std::function<S>() const = delete;
 
     template <typename F, typename = EnableIfCallable<F>> Callback(F&& f) {
@@ -102,14 +99,15 @@ template <typename R, typename... Args> class Callback<R(Args...)> {
                 return;
             }
         }
-        if constexpr (callback_detail::kStoredInline<D>) {
+        if constexpr (callback::detail::kStoredInline<D>) {
             ::new (static_cast<void*>(storage_)) D(std::forward<F>(f));
             invoke_ = &invoke_inline<D>;
-            if constexpr (!callback_detail::kTrivialInline<D>) {
+            if constexpr (!callback::detail::kTrivialInline<D>) {
                 manage_ = &manage_inline<D>;
             }
         } else {
-            D* heap = new D(std::forward<F>(f));
+            // Global new and delete: SharedCallback's class operator new refuses a plain `new`.
+            D* heap = ::new D(std::forward<F>(f));
             std::memcpy(storage_, &heap, sizeof(heap));
             invoke_ = &invoke_heap<D>;
             manage_ = &manage_heap<D>;
@@ -152,14 +150,14 @@ template <typename R, typename... Args> class Callback<R(Args...)> {
     /// Like std::function, a const call may run a `mutable` callable.
     R operator()(Args... args) const {
         if (invoke_ == nullptr) {
-            callback_detail::call_empty();
+            callback::detail::call_empty();
         }
         return invoke_(storage_, std::forward<Args>(args)...);
     }
 
   private:
     using Invoker = R (*)(void* storage, Args&&... args);
-    using Manager = void (*)(callback_detail::Op op, void* dst, void* src);
+    using Manager = void (*)(callback::detail::Op op, void* dst, void* src);
 
     template <typename T> struct is_callback_like : std::false_type {};
     template <typename S> struct is_callback_like<std::function<S>> : std::true_type {};
@@ -176,22 +174,22 @@ template <typename R, typename... Args> class Callback<R(Args...)> {
         return std::invoke(*heap, std::forward<Args>(args)...);
     }
 
-    template <typename D> static void manage_inline(callback_detail::Op op, void* dst, void* src) {
+    template <typename D> static void manage_inline(callback::detail::Op op, void* dst, void* src) {
         D* from = std::launder(static_cast<D*>(src));
-        if (op == callback_detail::Op::Relocate) {
+        if (op == callback::detail::Op::Relocate) {
             ::new (dst) D(std::move(*from));
         }
         from->~D();
     }
 
-    template <typename D> static void manage_heap(callback_detail::Op op, void* dst, void* src) {
-        if (op == callback_detail::Op::Relocate) {
+    template <typename D> static void manage_heap(callback::detail::Op op, void* dst, void* src) {
+        if (op == callback::detail::Op::Relocate) {
             std::memcpy(dst, src, sizeof(D*));
             return;
         }
         D* heap;
         std::memcpy(&heap, src, sizeof(heap));
-        delete heap;
+        ::delete heap;
     }
 
     void take(Callback& other) noexcept {
@@ -201,7 +199,7 @@ template <typename R, typename... Args> class Callback<R(Args...)> {
         if (other.manage_ == nullptr) {
             std::memcpy(storage_, other.storage_, sizeof(storage_));
         } else {
-            other.manage_(callback_detail::Op::Relocate, storage_, other.storage_);
+            other.manage_(callback::detail::Op::Relocate, storage_, other.storage_);
         }
         invoke_ = other.invoke_;
         manage_ = other.manage_;
@@ -211,14 +209,14 @@ template <typename R, typename... Args> class Callback<R(Args...)> {
 
     void reset() noexcept {
         if (manage_ != nullptr) {
-            manage_(callback_detail::Op::Destroy, nullptr, storage_);
+            manage_(callback::detail::Op::Destroy, nullptr, storage_);
         }
         invoke_ = nullptr;
         manage_ = nullptr;
     }
 
-    alignas(
-        callback_detail::kInlineAlign) mutable unsigned char storage_[callback_detail::kInlineSize];
+    alignas(callback::detail::kInlineAlign) mutable unsigned char storage_
+        [callback::detail::kInlineSize];
     Invoker invoke_ = nullptr;
     Manager manage_ = nullptr;
 };

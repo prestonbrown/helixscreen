@@ -5,10 +5,9 @@
 #                          download → install → restart flow end-to-end.
 #
 # OVERVIEW
-# --------
 # Builds a platform package, generates a manifest.json with a fixed high test
-# version (99.0.0) guaranteed to be newer than any real install, and serves
-# both over HTTP. The running helix-screen binary sees the manifest version
+# version (99.0.0) guaranteed to be newer than any real install, signs it with
+# a throwaway local key, and serves all three over HTTP. The running helix-screen binary sees the manifest version
 # as newer than itself and triggers the full self-update path without
 # touching VERSION.txt.
 #
@@ -22,12 +21,10 @@
 #   ad5m          FlashForge Adventurer 5M (armv7-a)
 #   cc1           Centauri Carbon 1 (armv7-a)
 #   k1            Creality K1
-#   k1-dynamic    Creality K1 (dynamic linking)
 #   k2            Creality K2
 #   snapmaker-u1  Snapmaker U1
 #
 # QUICK START
-# -----------
 #   # 1. Set your device's address (once, add to ~/.zshrc or ~/.bashrc):
 #   export HELIX_TEST_USERNAME=pi
 #   export HELIX_TEST_PRINTER=helixscreen.local   # or an IP address
@@ -39,14 +36,14 @@
 #   ./scripts/serve-local-update.sh [--platform PLATFORM]
 #
 #   helix-screen will check the manifest, see a newer version, download
-#   the tarball, run install.sh, and restart itself.
+#   the zip, run install.sh, and restart itself.
 #
 #   To test the installer directly on the device (bypassing the update checker):
-#   ssh USERNAME@PRINTER 'sh /tmp/install.sh --local /tmp/helixscreen-update.tar.gz'
+#   scp dist/helixscreen-PLATFORM.zip USERNAME@PRINTER:/tmp/
+#   ssh USERNAME@PRINTER 'sh /tmp/install.sh --local /tmp/helixscreen-PLATFORM.zip'
 #   (install.sh is copied to /tmp/ automatically by --configure-remote)
 #
 # ENVIRONMENT VARIABLES
-# ---------------------
 #   HELIX_TEST_PRINTER   Device hostname or IP  (default: helixscreen.local)
 #   HELIX_TEST_USERNAME  Device SSH username    (default: pi)
 #
@@ -55,13 +52,13 @@
 #   HELIX_TEST_PI_USER → HELIX_TEST_USERNAME
 #
 # OPTIONS
-# -------
 #   --platform PLATFORM   Target platform to build and serve (default: pi).
 #                         See platform list above.
 #   --configure-remote    SSH into the device, select the dev channel in
 #                         settings.json, install a root-owned override file at
 #                         /var/lib/helixscreen/update_urls.json pointing dev_url
-#                         at this server, enable HELIX_LOG_LEVEL=debug in
+#                         at this server and release_pubkey at the local
+#                         signing key (see SIGNING below), enable HELIX_LOG_LEVEL=debug in
 #                         helixscreen.env for debug logging, copy install.sh to
 #                         /tmp/ for local install testing, and restart the
 #                         helixscreen service. Run once per device (or after a
@@ -71,21 +68,34 @@
 #   --no-bump             Serve the exact version from VERSION.txt instead of
 #                         99.0.0. Useful if you manually set a higher version.
 #   --no-build            Skip compile + package. Patches install.sh from the
-#                         repo into the existing dist/ tarball so script-only
+#                         repo into the existing dist/ zip so script-only
 #                         changes (install.sh, no binary changes) can be tested
 #                         immediately.
+#   --print-asset         Print the zip name and manifest asset key for the
+#                         platform, then exit without building.
 #   --port PORT           HTTP port to listen on (default: 8765).
 #
+# SIGNING
+#   The app refuses a manifest without a signature that verifies
+#   (docs/devel/RELEASE_SIGNING.md). This script signs manifest.json into
+#   manifest.json.minisig with a key of its own, made on first use at
+#   $HELIX_LOCAL_UPDATE_KEY_DIR (default ~/.helixscreen-local-update-key) and
+#   kept, so a device configured once keeps accepting later runs. The device
+#   trusts that key only through release_pubkey in its root-owned
+#   update_urls.json, which --configure-remote writes; a device configured
+#   before this needs --configure-remote again. The release key is never used:
+#   the script refuses a key directory whose public key is the release key.
+#
 # DEPENDENCIES
-# ------------
 #   - Docker (for *-docker cross-compilation targets)
+#   - minisign (to sign the manifest)
 #   - python3 (for the HTTP server and device settings.json patch)
 #   - ssh + scp with key for $HELIX_TEST_USERNAME@$HELIX_TEST_PRINTER
-#   - rsync (used by package.sh)
+#   - zip and unzip (for the --no-build install.sh patch)
 #
 # NOTES
 # -----
-#   - The bumped version is only used for the tarball filename and manifest.
+#   - The bumped version is only used for the manifest.
 #     VERSION.txt is never modified.
 #   - After install the device binary still reports VERSION.txt's version
 #     (< 99.0.0), so the next run will again offer an update — intentional
@@ -108,8 +118,9 @@ BUILD=1
 BUMP=1
 CONFIGURE_REMOTE=0
 PLATFORM=pi
+PRINT_ASSET=0
 
-VALID_PLATFORMS="pi pi32 ad5m cc1 k1 k1-dynamic k2 snapmaker-u1"
+VALID_PLATFORMS="pi pi32 ad5m cc1 k1 k2 snapmaker-u1"
 
 # ── Args ──────────────────────────────────────────────────────────────────────
 while [[ $# -gt 0 ]]; do
@@ -117,13 +128,14 @@ while [[ $# -gt 0 ]]; do
         --configure-remote) CONFIGURE_REMOTE=1; shift ;;
         --no-build)         BUILD=0; shift ;;
         --no-bump)          BUMP=0; shift ;;
+        --print-asset)      PRINT_ASSET=1; shift ;;
         --platform)         PLATFORM=$2; shift 2 ;;
         --port)             PORT=$2; shift 2 ;;
         --help|-h)
             sed -n '2,/^set -/p' "$0" | grep '^#' | sed 's/^# \?//'
             exit 0
             ;;
-        pi|pi32|ad5m|cc1|k1|k1-dynamic|k2|snapmaker-u1) PLATFORM=$1; shift ;;
+        pi|pi32|ad5m|cc1|k1|k2|snapmaker-u1) PLATFORM=$1; shift ;;
         *) echo "Unknown option: $1"; exit 1 ;;
     esac
 done
@@ -136,14 +148,21 @@ if ! echo "$VALID_PLATFORMS" | grep -qw "$PLATFORM"; then
 fi
 
 # ── Dependency checks ─────────────────────────────────────────────────────────
+# --print-asset only resolves a name, so it needs none of the serving tools.
 _missing=()
-command -v python3 >/dev/null || _missing+=(python3)
-if [[ $BUILD -eq 1 ]]; then
-    command -v docker >/dev/null || _missing+=(docker)
-fi
-if [[ $CONFIGURE_REMOTE -eq 1 ]]; then
-    command -v ssh >/dev/null || _missing+=("ssh")
-    command -v scp >/dev/null || _missing+=("scp")
+if [[ $PRINT_ASSET -eq 0 ]]; then
+    command -v python3 >/dev/null || _missing+=(python3)
+    command -v minisign >/dev/null || _missing+=(minisign)
+    if [[ $BUILD -eq 1 ]]; then
+        command -v docker >/dev/null || _missing+=(docker)
+    else
+        command -v zip >/dev/null || _missing+=(zip)
+        command -v unzip >/dev/null || _missing+=(unzip)
+    fi
+    if [[ $CONFIGURE_REMOTE -eq 1 ]]; then
+        command -v ssh >/dev/null || _missing+=("ssh")
+        command -v scp >/dev/null || _missing+=("scp")
+    fi
 fi
 if [[ ${#_missing[@]} -gt 0 ]]; then
     echo "ERROR: Missing required dependencies: ${_missing[*]}"
@@ -161,12 +180,27 @@ else
     TEST_VERSION="$BASE_VERSION"
 fi
 
+# The installer's platform-to-asset table decides the name, so k1 serves the
+# unified helixscreen-mips.zip and the manifest key is the zip's platform part.
+# shellcheck source=lib/installer/platform.sh
+# The installer modules assume unset variables are empty.
+set +u
+. "$SCRIPT_DIR/lib/installer/platform.sh"
+set -u
+ZIP_NAME="$(helix_self_update_asset "$PLATFORM")"
+ASSET_KEY="${ZIP_NAME#helixscreen-}"
+ASSET_KEY="${ASSET_KEY%.zip}"
+
+if [[ $PRINT_ASSET -eq 1 ]]; then
+    echo "$ZIP_NAME $ASSET_KEY"
+    exit 0
+fi
+
 # install.sh prepends "v" to the manifest version, so the manifest must use
 # bare version numbers (e.g. "99.0.0") to avoid "vv99.0.0" in the installer.
 VERSION_BARE="${TEST_VERSION}"
 VERSION="v${TEST_VERSION}"
-TARBALL_NAME="helixscreen-${PLATFORM}-${VERSION}.tar.gz"
-TARBALL_PATH="$PROJECT_DIR/dist/$TARBALL_NAME"
+ZIP_PATH="$PROJECT_DIR/dist/$ZIP_NAME"
 
 # ── Local IP ──────────────────────────────────────────────────────────────────
 LOCAL_IP=$(ipconfig getifaddr en0 2>/dev/null || \
@@ -199,14 +233,14 @@ echo "  ══════════════════"
 echo "  Platform     : $PLATFORM"
 echo "  Base version : $BASE_VERSION  (VERSION.txt — unchanged)"
 echo "  Test version : $TEST_VERSION  $([ $BUMP -eq 1 ] && echo "(fixed high — always newer than installed)" || echo "(no bump)")"
-echo "  Tarball      : $TARBALL_NAME"
+echo "  Package      : $ZIP_NAME"
 echo "  Serving at   : $BASE_URL"
 echo "  Device       : ${USERNAME}@${PRINTER}"
 echo ""
 
 # ── Bundle install.sh from modules ───────────────────────────────────────────
 # install.sh is generated from scripts/lib/installer/*.sh. Regenerate before build or
-# patch so the tarball carries the installer the modules describe.
+# patch so the package carries the installer the modules describe.
 echo "[serve-local-update] Bundling install.sh from modules..."
 make -C "$PROJECT_DIR" --no-print-directory installer
 INSTALLER="$PROJECT_DIR/build/installer/install.sh"
@@ -218,32 +252,35 @@ if [[ $BUILD -eq 1 ]]; then
     make -C "$PROJECT_DIR" "${PLATFORM}-docker"
     echo ""
     echo "[serve-local-update] Packaging..."
-    "$SCRIPT_DIR/package.sh" "${PLATFORM}" --version "$VERSION"
+    make -C "$PROJECT_DIR" "release-${PLATFORM}"
+    mkdir -p "$PROJECT_DIR/dist"
+    cp "$PROJECT_DIR/releases/$ZIP_NAME" "$ZIP_PATH"
     echo ""
 fi
 
-if [[ ! -f "$TARBALL_PATH" ]]; then
-    echo "ERROR: Tarball not found: $TARBALL_PATH"
+if [[ ! -f "$ZIP_PATH" ]]; then
+    echo "ERROR: Package not found: $ZIP_PATH"
     echo ""
-    echo "  Expected: $TARBALL_PATH"
-    echo "  Either run without --no-build, or build manually:"
-    echo "    make release-${PLATFORM}"
+    echo "  Either run without --no-build, or build and copy it manually:"
+    echo "    make ${PLATFORM}-docker release-${PLATFORM}"
+    echo "    mkdir -p dist && cp releases/$ZIP_NAME dist/"
     exit 1
 fi
 
-# ── Patch install.sh into existing tarball (--no-build fast path) ─────────────
+# ── Patch install.sh into the existing zip (--no-build fast path) ─────────────
+# The zip holds the package at its root (install.sh beside bin/), so the
+# patched entry is written at the same path.
 if [[ $BUILD -eq 0 ]]; then
-    echo "[serve-local-update] Patching install.sh into tarball..."
+    echo "[serve-local-update] Patching install.sh into $ZIP_NAME..."
     PATCH_DIR="$(mktemp -d)"
     trap 'rm -rf "$PATCH_DIR"' EXIT
-    tar -xzf "$TARBALL_PATH" -C "$PATCH_DIR"
-    if [[ ! -d "$PATCH_DIR/helixscreen" ]]; then
-        echo "ERROR: Tarball does not contain expected helixscreen/ directory."
+    if ! unzip -l "$ZIP_PATH" install.sh >/dev/null 2>&1; then
+        echo "ERROR: $ZIP_NAME has no install.sh at its root."
         exit 1
     fi
-    cp "$INSTALLER" "$PATCH_DIR/helixscreen/install.sh"
-    chmod +x "$PATCH_DIR/helixscreen/install.sh"
-    COPYFILE_DISABLE=1 tar -czf "$TARBALL_PATH" --owner=0 --group=0 -C "$PATCH_DIR" helixscreen
+    cp "$INSTALLER" "$PATCH_DIR/install.sh"
+    chmod +x "$PATCH_DIR/install.sh"
+    (cd "$PATCH_DIR" && zip -q "$ZIP_PATH" install.sh)
     rm -rf "$PATCH_DIR"
     trap - EXIT
     echo "[serve-local-update] install.sh patched."
@@ -252,25 +289,54 @@ fi
 
 # ── Manifest ──────────────────────────────────────────────────────────────────
 MANIFEST_PATH="$PROJECT_DIR/dist/manifest.json"
-TARBALL_SHA256=$(shasum -a 256 "$TARBALL_PATH" | awk '{print $1}')
-TARBALL_SIZE=$(stat -f%z "$TARBALL_PATH" 2>/dev/null || stat -c%s "$TARBALL_PATH" 2>/dev/null)
+ZIP_SHA256=$(shasum -a 256 "$ZIP_PATH" | awk '{print $1}')
+ZIP_SIZE=$(wc -c < "$ZIP_PATH" | tr -d ' ')
+# Same fields as scripts/generate-manifest.sh: zip_* for the in-app updater,
+# url/sha256/size mirroring them for the installer.
 cat > "$MANIFEST_PATH" <<EOF
 {
   "version": "${VERSION_BARE}",
-  "channel": "dev",
+  "tag": "${VERSION}",
+  "notes": "serve-local-update test build",
   "assets": {
-    "${PLATFORM}": {
-      "filename": "${TARBALL_NAME}",
-      "url": "${BASE_URL}/${TARBALL_NAME}",
-      "sha256": "${TARBALL_SHA256}",
-      "size": ${TARBALL_SIZE}
+    "${ASSET_KEY}": {
+      "url": "${BASE_URL}/${ZIP_NAME}",
+      "sha256": "${ZIP_SHA256}",
+      "size": ${ZIP_SIZE},
+      "zip_url": "${BASE_URL}/${ZIP_NAME}",
+      "zip_sha256": "${ZIP_SHA256}",
+      "zip_size": ${ZIP_SIZE}
     }
   }
 }
 EOF
 echo "[serve-local-update] Manifest → $MANIFEST_PATH"
-echo "  SHA256: ${TARBALL_SHA256}"
-echo "  Size:   ${TARBALL_SIZE} bytes"
+echo "  SHA256: ${ZIP_SHA256}"
+echo "  Size:   ${ZIP_SIZE} bytes"
+
+# ── Sign the manifest with the local test key ─────────────────────────────────
+KEY_DIR="${HELIX_LOCAL_UPDATE_KEY_DIR:-$HOME/.helixscreen-local-update-key}"
+LOCAL_SECKEY="$KEY_DIR/local-update.key"
+LOCAL_PUBFILE="$KEY_DIR/local-update.pub"
+if [[ ! -f "$LOCAL_SECKEY" || ! -f "$LOCAL_PUBFILE" ]]; then
+    echo "[serve-local-update] Creating a local test signing key in $KEY_DIR ..."
+    (umask 077; mkdir -p "$KEY_DIR")
+    minisign -G -W -p "$LOCAL_PUBFILE" -s "$LOCAL_SECKEY" >/dev/null
+fi
+LOCAL_PUBKEY="$(sed -n 2p "$LOCAL_PUBFILE")"
+if [[ "$LOCAL_PUBKEY" == "$(sed -n 2p "$PROJECT_DIR/.github/release-minisign.pub")" ||
+      "$LOCAL_PUBKEY" == "$(sed -n 2p "$PROJECT_DIR/.github/release-minisign-dev.pub")" ]]; then
+    echo "ERROR: $LOCAL_PUBFILE is a release signing key. Test manifests are never signed with it;"
+    echo "  point HELIX_LOCAL_UPDATE_KEY_DIR at a directory of its own."
+    exit 1
+fi
+rm -f "$MANIFEST_PATH.minisig"
+minisign -S -s "$LOCAL_SECKEY" -m "$MANIFEST_PATH" -x "$MANIFEST_PATH.minisig" \
+    -t "file:manifest.json channel:dev" </dev/null >/dev/null
+# -H refuses a legacy (not prehashed) signature, as the app does.
+minisign -V -H -q -p "$LOCAL_PUBFILE" -m "$MANIFEST_PATH" -x "$MANIFEST_PATH.minisig"
+echo "[serve-local-update] Signed → $MANIFEST_PATH.minisig"
+echo "  Key:    ${LOCAL_PUBKEY}  ($LOCAL_PUBFILE)"
 
 # ── Configure remote device ────────────────────────────────────────────────────
 if [[ $CONFIGURE_REMOTE -eq 1 ]]; then
@@ -305,7 +371,7 @@ print('  update/channel =', data['update']['channel'], '(dev)')
 # between this write and the install.
 _fd, override = tempfile.mkstemp(prefix='helixscreen-update-urls.', suffix='.json', dir='/tmp')
 with os.fdopen(_fd, 'w') as f:
-    json.dump({'dev_url': '${BASE_URL}/'}, f)
+    json.dump({'dev_url': '${BASE_URL}/', 'release_pubkey': '${LOCAL_PUBKEY}'}, f)
 print('STAGED_OVERRIDE=' + override)
 
 # Enable HELIX_LOG_LEVEL=debug in helixscreen.env (enables debug logging via launcher).
@@ -355,11 +421,13 @@ print('  HELIX_LOG_LEVEL=debug  (debug logging enabled in', env_path + ')')
     echo "[serve-local-update] Installing update_urls.json (root-owned, 644) on ${USERNAME}@${PRINTER} ..."
     ssh "${USERNAME}@${PRINTER}" "sudo mkdir -p /var/lib/helixscreen && sudo chmod 755 /var/lib/helixscreen && sudo install -o root -g root -m 644 '$STAGED_OVERRIDE' /var/lib/helixscreen/update_urls.json && rm -f '$STAGED_OVERRIDE'"
     echo "  dev_url = ${BASE_URL}/  (in /var/lib/helixscreen/update_urls.json)"
+    echo "  release_pubkey = ${LOCAL_PUBKEY}  (the local test key)"
     echo ""
     echo "[serve-local-update] Copying install.sh to /tmp/ on ${USERNAME}@${PRINTER} ..."
     scp "$INSTALLER" "${USERNAME}@${PRINTER}:/tmp/install.sh"
     echo "  To test the installer directly on the device (bypasses update checker):"
-    echo "    ssh ${USERNAME}@${PRINTER} 'sh /tmp/install.sh --local /tmp/helixscreen-update.tar.gz'"
+    echo "    scp ${ZIP_PATH} ${USERNAME}@${PRINTER}:/tmp/"
+    echo "    ssh ${USERNAME}@${PRINTER} 'sh /tmp/install.sh --local /tmp/${ZIP_NAME}'"
     echo ""
     echo "[serve-local-update] Restarting helix-screen on ${USERNAME}@${PRINTER} ..."
     ssh "${USERNAME}@${PRINTER}" "sudo systemctl restart helixscreen"
@@ -373,11 +441,13 @@ echo ""
 echo "  Ready"
 echo "  ─────────────────────────────────────────────────"
 echo "  Manifest : ${BASE_URL}/manifest.json"
-echo "  Tarball  : ${BASE_URL}/${TARBALL_NAME}"
+echo "  Signature: ${BASE_URL}/manifest.json.minisig"
+echo "  Package  : ${BASE_URL}/${ZIP_NAME}"
 echo ""
 echo "  Device expects (set via --configure-remote if not already done):"
 echo "    update/channel  = 2                            (~/helixscreen/config/settings.json)"
 echo "    dev_url         = \"${BASE_URL}/\"   (/var/lib/helixscreen/update_urls.json, root-owned)"
+echo "    release_pubkey  = \"${LOCAL_PUBKEY}\"   (same file)"
 echo ""
 echo "  Press Ctrl+C to stop."
 echo "  ─────────────────────────────────────────────────"

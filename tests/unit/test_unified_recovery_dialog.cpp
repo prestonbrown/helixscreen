@@ -10,6 +10,7 @@
 #include "app_globals.h"
 #include "core/update_queue.h"
 #include "display_wake_request.h"
+#include "printer_network_state.h"
 #include "printer_state.h"
 #include "translation_loader.h"
 
@@ -18,9 +19,7 @@
 #include "../catch_amalgamated.hpp"
 
 using namespace helix;
-// ============================================================================
 // Suppression logic tests (lightweight, just need LVGL tick)
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "Recovery suppression - basic timing", "[recovery][suppress]") {
     auto& estop = EmergencyStopOverlay::instance();
@@ -45,9 +44,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "Recovery suppression - basic timing", "[recov
     }
 }
 
-// ============================================================================
 // A suppressed shutdown must not be a swallowed shutdown (#1345)
-// ============================================================================
 //
 // suppress_recovery_dialog() exists so an intentional restart does not flash a
 // recovery dialog on its way down. Both producers of that dialog are edge- or
@@ -158,9 +155,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
     EmergencyStopOverlayTestAccess::reset_pending_recovery_reason(estop);
 }
 
-// ============================================================================
 // The restart guard has to end by itself
-// ============================================================================
 //
 // restart_klipper() and firmware_restart() arm a restart window and no
 // suppression window, so a SHUTDOWN they produce is declined outright by
@@ -247,9 +242,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "Expected restart - tracks SAVE_CONFIG suppres
     }
 }
 
-// ============================================================================
 // Suppression window sizing (must not swallow a genuine late shutdown)
-// ============================================================================
 //
 // Creality's stock K2 code chains a SECOND config write + Klipper restart after
 // a SAVE_CONFIG settles (motor_control_wrapper.py writes the CFS Tn_data via
@@ -294,9 +287,7 @@ TEST_CASE("Recovery suppression - LONG stays short enough to surface a real shut
     REQUIRE(recovery_suppression::LONG < 30000);
 }
 
-// ============================================================================
 // Recovery reason enum coverage
-// ============================================================================
 
 TEST_CASE("RecoveryReason enum values", "[recovery]") {
     REQUIRE(static_cast<int>(RecoveryReason::NONE) == 0);
@@ -305,9 +296,7 @@ TEST_CASE("RecoveryReason enum values", "[recovery]") {
     REQUIRE(RecoveryReason::DISCONNECTED != RecoveryReason::NONE);
 }
 
-// ============================================================================
 // Full integration tests (need XML components, subjects, PrinterState)
-// ============================================================================
 //
 // TODO(macOS): These LVGLUITestFixture-based recovery tests SIGSEGV consistently
 // on macOS nightly runs (first observed 2026-04-19, run 24622323383). The crash
@@ -519,9 +508,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Unified recovery dialog - buttons present",
     REQUIRE(restart_row != nullptr);
 }
 
-// ============================================================================
 // Button state tests (restart buttons hidden when DISCONNECTED)
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLUITestFixture, "Recovery dialog - SHUTDOWN shows all buttons visible",
                  "[recovery][buttons]") {
@@ -617,9 +604,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Recovery dialog - SHUTDOWN then DISCONNECTE
     CHECK_FALSE(lv_obj_is_hidden(restart_row));
 }
 
-// ============================================================================
 // State message display tests
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLUITestFixture, "Recovery dialog - SHUTDOWN shows state_message from webhooks",
                  "[recovery][state_message]") {
@@ -695,7 +680,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Recovery dialog - DISCONNECTED ignores stat
     REQUIRE(displayed.find("disconnected") != std::string::npos);
 }
 
-// ============================================================================
 // JSON state_message decoding
 //
 // Klipper (notably K2 builds) emits shutdown reasons as a JSON envelope rather
@@ -703,7 +687,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Recovery dialog - DISCONNECTED ignores stat
 // "msg":"..."}` in front of the user. The dialog routes state_message through
 // GcodeErrorRouter::clean_error_text() so the msg text is displayed and the code
 // is split out into its own header slot.
-// ============================================================================
 
 namespace {
 
@@ -795,7 +778,10 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Recovery dialog - U1 coded shutdown shows m
     std::string code;
     std::string displayed = recovery_texts(dialog, code);
 
-    REQUIRE(displayed.rfind("Lost communication with MCU 'e0'", 0) == 0);
+    // The envelope's prose is Klipper's own sentence: worded above it, kept below.
+    const auto msg_at = displayed.find("Lost communication with MCU 'e0'");
+    REQUIRE(msg_at != std::string::npos);
+    REQUIRE(msg_at > 0);
     REQUIRE(displayed.find("FIRMWARE_RESTART") != std::string::npos);
     REQUIRE(displayed.find("{") == std::string::npos);
     REQUIRE(displayed.find("coded") == std::string::npos);

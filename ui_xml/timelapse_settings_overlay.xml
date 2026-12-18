@@ -7,9 +7,9 @@
   <!-- overlay_bg is a theme-aware pair defined in globals.xml -->
   <view name="timelapse_settings_overlay" extends="overlay_panel" title="Timelapse Settings" bg_color="#screen_bg">
     <!-- Content Area - no padding, rows handle their own -->
-    <lv_obj name="overlay_content"
-            width="100%" flex_grow="1" style_pad_top="0" style_pad_left="0" style_pad_right="0"
-            style_pad_bottom="#space_lg" scrollable="true" flex_flow="column">
+    <overlay_panel-overlay_content style_pad_top="0"
+                                   style_pad_left="0" style_pad_right="0" style_pad_bottom="#space_lg" scrollable="true"
+                                   flex_flow="column">
       <!-- moonraker-timelapse's Klipper macros, when Klipper has not loaded them -->
       <lv_obj width="100%"
               height="content" style_pad_left="#space_sm" style_pad_right="#space_sm" style_pad_top="#space_md"
@@ -33,15 +33,24 @@
                               label="Recording Mode" icon="layers"
                               description="Choose how frames are captured during printing"
                               options="Layer&#10;Hyperlapse" options_tag="Layer&#10;Hyperlapse"
-                              callback="on_timelapse_mode_changed"/>
+                              callback="on_timelapse_mode_changed" info_callback="on_timelapse_mode_info"/>
         <!-- Mode info box -->
         <lv_obj name="mode_info_container"
                 width="100%" height="content" style_bg_color="#overlay_bg" style_radius="#border_radius"
                 style_pad_all="#space_md" scrollable="false" flex_flow="column" style_pad_gap="#space_xs"
                 style_margin_left="#space_lg" style_margin_right="#space_lg" style_margin_bottom="#space_md">
-          <text_small name="mode_info_text"
-                      width="100%" text="Layer mode captures one frame per layer change. Best for most prints."
-                      style_text_color="#text_muted" long_mode="wrap"/>
+          <text_small name="mode_info_layer"
+                      width="100%"
+                      text="Layer takes a frame at each layer change. Your slicer's layer change G-code must run:&#10;TIMELAPSE_TAKE_FRAME"
+                      style_text_color="#text_muted" long_mode="wrap">
+            <bind_flag_if_eq subject="timelapse_settings_mode" flag="hidden" ref_value="1"/>
+          </text_small>
+          <text_small name="mode_info_hyperlapse"
+                      width="100%"
+                      text="Hyperlapse takes a frame on a timer. No slicer setup, but the head shows up wherever it is."
+                      style_text_color="#text_muted" long_mode="wrap" hidden="true">
+            <bind_flag_if_eq subject="timelapse_settings_mode" flag="hidden" ref_value="0"/>
+          </text_small>
         </lv_obj>
         <!-- ================================================================== -->
         <!-- FRAMERATE -->
@@ -67,6 +76,6 @@
         <icon src="info" size="xs" variant="secondary"/>
         <text_small text="Requires Moonraker-Timelapse plugin"/>
       </lv_obj>
-    </lv_obj>
+    </overlay_panel-overlay_content>
   </view>
 </component>

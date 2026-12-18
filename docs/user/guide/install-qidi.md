@@ -12,6 +12,8 @@ While HelixScreen runs, QIDI's screen program is off, so QIDI Studio box sync, Q
 
 ## With the Easy Installer
 
+> **Coming with HelixScreen 1.2:** the easy installer is not released yet. Until it is, install from the command line as this page describes.
+
 1. Switch the printer on and make sure it is on the same network as your computer.
 2. Open the installer and pick your printer from the list. If it isn't listed, choose **My printer isn't listed**, pick the QIDI model and type the printer's address.
 3. The installer signs in over SSH with the QIDI logins it knows (`mks` with password `makerbase` on most printers) and asks you if none works.
@@ -46,7 +48,7 @@ HelixScreen appears on the printer's screen when the install finishes, and the s
 3. **Connection:** HelixScreen looks for the printer's own Moonraker and fills it in. The address `127.0.0.1` and port `7125` are right; tap **Test Connection**, then continue.
 4. **Printer Identification:** confirm your QIDI model. HelixScreen then fills in the heaters, fans and sensors for you and skips those steps.
 5. **Preferences:** a few choices, such as sounds, that you can change later in Settings.
-6. **Help Improve HelixScreen:** choose whether to send anonymous usage statistics. You can change this later in **Settings > System**.
+6. **Updates & Data:** pick an update channel, and choose whether to send anonymous usage statistics with **Share Usage Data**. You can change these later in **Settings > Updates** and **Settings > System**.
 
 Then the Home screen appears. Worth doing first:
 

@@ -21,9 +21,7 @@
 
 using helix::mesh::BedMeshRenderThread;
 
-// ============================================================================
 // Lifecycle tests
-// ============================================================================
 
 TEST_CASE("BedMeshRenderThread stop without start is safe", "[bed_mesh][slow]") {
     BedMeshRenderThread thread;
@@ -57,9 +55,7 @@ TEST_CASE("BedMeshRenderThread destructor stops cleanly", "[bed_mesh][slow]") {
     thread.reset(); // destructor should join without hanging
 }
 
-// ============================================================================
 // Buffer access tests
-// ============================================================================
 
 TEST_CASE("BedMeshRenderThread buffer state before any render", "[bed_mesh][slow]") {
     BedMeshRenderThread thread;
@@ -80,9 +76,7 @@ TEST_CASE("BedMeshRenderThread buffer state before any render", "[bed_mesh][slow
     thread.stop();
 }
 
-// ============================================================================
 // Request coalescing / no-crash tests
-// ============================================================================
 
 TEST_CASE("BedMeshRenderThread request without renderer does not crash", "[bed_mesh][slow]") {
     BedMeshRenderThread thread;
@@ -153,9 +147,7 @@ TEST_CASE("BedMeshRenderThread set_colors is safe while running", "[bed_mesh][sl
     thread.stop();
 }
 
-// ============================================================================
 // Buffer ownership
-// ============================================================================
 
 namespace {
 struct MeshFixture {
@@ -170,7 +162,7 @@ struct MeshFixture {
     }
 };
 
-bool wait_for(BedMeshRenderThread& t, std::atomic<int>& frames, int n) {
+bool wait_for_frames(BedMeshRenderThread& t, std::atomic<int>& frames, int n) {
     for (int i = 0; i < 400 && frames.load() < n; i++) {
         std::this_thread::sleep_for(std::chrono::milliseconds(5));
     }
@@ -199,7 +191,7 @@ TEST_CASE("BedMeshRenderThread acquire_frame hands over each frame once without 
     thread.start(64, 48);
 
     thread.request_render();
-    REQUIRE(wait_for(thread, frames, 1));
+    REQUIRE(wait_for_frames(thread, frames, 1));
 
     const auto* first = thread.acquire_frame();
     REQUIRE(first != nullptr);
@@ -214,7 +206,7 @@ TEST_CASE("BedMeshRenderThread acquire_frame hands over each frame once without 
 
     SECTION("a new frame is picked up once, in the other buffer") {
         thread.request_render();
-        REQUIRE(wait_for(thread, frames, 2));
+        REQUIRE(wait_for_frames(thread, frames, 2));
         const auto* second = thread.acquire_frame();
         REQUIRE(second != nullptr);
         REQUIRE(second != first);

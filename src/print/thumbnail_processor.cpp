@@ -1,10 +1,13 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Define STB implementations in this compilation unit only
+// Define STB implementations in this compilation unit only. Every stb_image
+// allocation goes through the budgeted allocator (stb_alloc_budget.h).
 #define STB_IMAGE_IMPLEMENTATION
 #define STB_IMAGE_RESIZE_IMPLEMENTATION
-
+#define STBI_MALLOC(sz) helix::stb_budget_malloc(sz)
+#define STBI_REALLOC(p, newsz) helix::stb_budget_realloc(p, newsz)
+#define STBI_FREE(p) helix::stb_budget_free(p)
 #include "thumbnail_processor.h"
 
 #include "app_globals.h"
@@ -12,6 +15,7 @@
 #include "helix_thread.h"
 #include "lvgl_image_writer.h"
 #include "memory_monitor.h"
+#include "stb_alloc_budget.h"
 #include "system/crash_handler.h"
 #include "thumbnail_cache.h"
 #include "thumbnail_rules.h"
@@ -48,9 +52,7 @@ static constexpr size_t kMaxPngInputSize = 10 * 1024 * 1024; // 10 MB compressed
 static constexpr int kMaxSourceDimension = kThumbnailMaxSourceDimension;
 static constexpr int kMaxOutputDimension = 1024; // 1K max output
 
-// ============================================================================
 // Singleton
-// ============================================================================
 
 ThumbnailProcessor& ThumbnailProcessor::instance() {
     static ThumbnailProcessor instance;
@@ -94,9 +96,7 @@ void ThumbnailProcessor::shutdown() {
     // when spdlog is already destroyed (static destruction order fiasco)
 }
 
-// ============================================================================
 // Public API
-// ============================================================================
 
 void ThumbnailProcessor::deliver_result(const ProcessResult& result, const std::string& source,
                                         ProcessSuccessCallback on_success,
@@ -371,9 +371,7 @@ void ThumbnailProcessor::submit_test_task(std::function<void()> task) {
     }
 }
 
-// ============================================================================
 // Private Implementation
-// ============================================================================
 
 ProcessResult
 ThumbnailProcessor::do_process(const std::vector<uint8_t>& png_data, const std::string& source_path,
@@ -403,9 +401,7 @@ ThumbnailProcessor::do_process(const std::vector<uint8_t>& png_data, const std::
         return result;
     }
 
-    // ========================================================================
     // Step 1: Decode PNG with stb_image
-    // ========================================================================
     int src_width = 0, src_height = 0, src_channels = 0;
 
     helix::MemoryMonitor::log_now("thumbnail_decode_start");
@@ -444,37 +440,26 @@ ThumbnailProcessor::do_process(const std::vector<uint8_t>& png_data, const std::
     spdlog::trace("[ThumbnailProcessor] Decoded {}x{} ({} channels)", src_width, src_height,
                   src_channels);
 
-    // ========================================================================
-    // Step 2: Calculate output dimensions (preserve aspect ratio, cover target)
-    // ========================================================================
-    // Scale to fit within the target area while maintaining aspect ratio.
-    // Using min() ensures the image never exceeds the target dimensions.
-
-    float scale_x = static_cast<float>(target.width) / src_width;
-    float scale_y = static_cast<float>(target.height) / src_height;
-    float scale = std::min(scale_x, scale_y);
-
-    int out_width = static_cast<int>(src_width * scale);
-    int out_height = static_cast<int>(src_height * scale);
-
-    // Ensure minimum dimensions
-    out_width = std::max(out_width, 1);
-    out_height = std::max(out_height, 1);
+    // Step 2: The source window and the output size: the whole image fitted
+    // inside the target, or the target's shape cut from its middle to fill it.
+    const ThumbnailScalePlan plan = plan_thumbnail_scale(src_width, src_height, target);
 
     // Clamp output dimensions to prevent integer overflow in buffer allocation
-    out_width = std::min(out_width, kMaxOutputDimension);
-    out_height = std::min(out_height, kMaxOutputDimension);
+    const int out_width = std::min(plan.out_w, kMaxOutputDimension);
+    const int out_height = std::min(plan.out_h, kMaxOutputDimension);
 
-    spdlog::trace("[ThumbnailProcessor] Scaling {}x{} -> {}x{} (scale: {:.2f})", src_width,
-                  src_height, out_width, out_height, scale);
+    spdlog::trace("[ThumbnailProcessor] Scaling {}x{} (window {}x{} at {},{}) -> {}x{}", src_width,
+                  src_height, plan.crop_w, plan.crop_h, plan.crop_x, plan.crop_y, out_width,
+                  out_height);
 
-    // ========================================================================
-    // Step 3: Resize with stb_image_resize (high-quality Mitchell filter)
-    // ========================================================================
-    std::vector<unsigned char> resized_pixels(out_width * out_height * 4);
+    // Step 3: Resize with stb_image_resize (high-quality Mitchell filter). The
+    // window is read in place: its first pixel, at the full image's row stride.
+    std::vector<unsigned char> resized_pixels(static_cast<size_t>(out_width) * out_height * 4);
+    const unsigned char* window =
+        src_pixels + (static_cast<size_t>(plan.crop_y) * src_width + plan.crop_x) * 4;
 
     int resize_result =
-        stbir_resize_uint8(src_pixels, src_width, src_height, 0,            // input
+        stbir_resize_uint8(window, plan.crop_w, plan.crop_h, src_width * 4, // input
                            resized_pixels.data(), out_width, out_height, 0, // output
                            4                                                // RGBA channels
         );
@@ -487,9 +472,7 @@ ThumbnailProcessor::do_process(const std::vector<uint8_t>& png_data, const std::
         return result;
     }
 
-    // ========================================================================
     // Step 4: Convert RGBA to ARGB8888 (LVGL's expected format)
-    // ========================================================================
     // stb_image gives RGBA (R,G,B,A in memory). LV_COLOR_FORMAT_ARGB8888 on
     // little-endian is stored as B,G,R,A in memory, because read as a uint32_t
     // it is 0xAARRGGBB.
@@ -506,9 +489,7 @@ ThumbnailProcessor::do_process(const std::vector<uint8_t>& png_data, const std::
     crash_handler::breadcrumb::note("thumb", "decode_end",
                                     static_cast<long>(out_width) * 10000 + out_height);
 
-    // ========================================================================
     // Step 5: Write LVGL binary file
-    // ========================================================================
     std::string filename = thumbnail_file_name(cache_key, &target);
     std::string output_path = cache_dir + "/" + filename;
 

@@ -39,14 +39,25 @@ class ProbeSensorManager : public SensorManager {
     /// Typed view of the entries, one config per physical probe.
     [[nodiscard]] std::vector<ProbeSensorConfig> get_sensors() const;
 
-    /// Z offset in mm of the enabled, available Z_PROBE holder, or 0.0 when none.
+    /// The probe that finds Z: the enabled Z_PROBE holder; else the sensor behind
+    /// Klipper's probe object (register_as_probe honored); else the only sensor;
+    /// else none. The two fallbacks skip a sensor whose none the user chose
+    /// (role_user_set). Every "which probe" question asks this, never get_sensors()[0].
+    [[nodiscard]] std::optional<ProbeSensorConfig> active_probe() const;
+
+    /// Z offset in mm of the active probe when it is enabled and available, or 0.0
+    /// when there is none.
     [[nodiscard]] float get_z_offset() const;
 
-    /// Whether that holder's Z offset is known: its status published one or a config
+    /// Whether that probe's Z offset is known: its status published one or a config
     /// section configures it. An unknown offset is not a zero one.
     [[nodiscard]] bool has_z_offset() const;
 
-    /// Z offset subject: mm x 1000, -1 when no enabled sensor holds Z_PROBE.
+    /// Whether the active probe is set up to find Z by touching the bed (touch_z),
+    /// which sets the nozzle height itself.
+    [[nodiscard]] bool z_probe_sets_z_by_touch() const;
+
+    /// Z offset subject: mm x 1000, -1 when there is no enabled, available active probe.
     [[nodiscard]] lv_subject_t* get_probe_z_offset_subject();
 
     /// Override the probe type for the primary probe sensor.
@@ -75,7 +86,10 @@ class ProbeSensorManager : public SensorManager {
     ProbeSensorManager();
     static Options make_options();
 
-    /// Mutex held: the enabled, available Z_PROBE holder's reading, or nullptr.
+    /// Mutex held: the entry active_probe() describes, or nullptr.
+    [[nodiscard]] const SensorEntry* active_entry_locked() const;
+
+    /// Mutex held: the active probe's reading when it is enabled and available, or nullptr.
     [[nodiscard]] const ProbeSensorState* z_probe_reading_locked() const;
 
     /// Mutex held: give the first STANDARD probe the printer database's type.
@@ -86,6 +100,8 @@ class ProbeSensorManager : public SensorManager {
     /// The probe object that config-only sections folded into, and the
     /// configured z_offset of each of those sections, by section name.
     std::string folded_probe_;
+    /// The entry behind Klipper's probe object, empty when none or ambiguous.
+    std::string probe_object_owner_;
     std::map<std::string, float> folded_z_offsets_;
     helix::Subject z_offset_{};
     /// From the printer database; STANDARD = none.

@@ -39,9 +39,7 @@
 
 using namespace helix;
 
-// =============================================================================
 // Destructor
-// =============================================================================
 
 PrinterManagerOverlay::~PrinterManagerOverlay() {
     if (lv_is_initialized()) {
@@ -49,9 +47,7 @@ PrinterManagerOverlay::~PrinterManagerOverlay() {
     }
 }
 
-// =============================================================================
 // Subject Initialization
-// =============================================================================
 
 void PrinterManagerOverlay::init_subjects() {
     init_subjects_guarded([this]() {
@@ -75,16 +71,13 @@ void PrinterManagerOverlay::init_subjects() {
     });
 }
 
-// =============================================================================
 // Create
-// =============================================================================
 
 lv_obj_t* PrinterManagerOverlay::create(lv_obj_t* parent) {
     if (!create_overlay_from_xml(parent, xml_component())) {
         return nullptr;
     }
 
-    // Find the printer image widget for programmatic image source setting
     printer_image_obj_ = helix::ui::find_required(overlay_root_, "pm_printer_image", get_name());
 
     // Find name editing widgets (visibility driven by pm_name_editing subject via XML bindings)
@@ -104,9 +97,7 @@ lv_obj_t* PrinterManagerOverlay::create(lv_obj_t* parent) {
     return overlay_root_;
 }
 
-// =============================================================================
 // Callbacks
-// =============================================================================
 
 void PrinterManagerOverlay::register_callbacks() {
     register_xml_callbacks({
@@ -158,9 +149,7 @@ void PrinterManagerOverlay::register_callbacks() {
     });
 }
 
-// =============================================================================
 // Printer Name Editing
-// =============================================================================
 
 void PrinterManagerOverlay::start_name_edit() {
     if (lv_subject_get_int(&name_editing_) != 0 || !name_input_)
@@ -176,7 +165,6 @@ void PrinterManagerOverlay::start_name_edit() {
     // Toggle editing state — XML bind_flag_if_eq handles visibility
     lv_subject_set_int(&name_editing_, 1);
 
-    // Focus the input and show keyboard
     KeyboardManager::instance().show(name_input_);
 
     spdlog::debug("[{}] Started name edit, current: '{}'", get_name(), name_buf_);
@@ -199,10 +187,8 @@ void PrinterManagerOverlay::finish_name_edit() {
     config->set<std::string>(config->df() + helix::wizard::PRINTER_NAME, name_str);
     config->save();
     spdlog::info("[{}] Printer name changed to: '{}'", get_name(), name_str);
-    // Sync name to Mainsail/Fluidd DB
     helix::PrinterNameSync::write_back(get_moonraker_api(), name_str);
 
-    // Update subjects to reflect new name (local overlay + global PrinterState + image widget)
     std::strncpy(name_buf_, name_str.c_str(), sizeof(name_buf_) - 1);
     name_buf_[sizeof(name_buf_) - 1] = '\0';
     lv_subject_set_string(&printer_manager_name_, name_buf_);
@@ -233,9 +219,7 @@ void PrinterManagerOverlay::cancel_name_edit() {
     spdlog::debug("[{}] Name edit cancelled", get_name());
 }
 
-// =============================================================================
 // Lifecycle
-// =============================================================================
 
 void PrinterManagerOverlay::on_activate() {
     OverlayBase::on_activate();
@@ -265,9 +249,7 @@ void PrinterManagerOverlay::on_ui_destroyed() {
     name_input_ = nullptr;
 }
 
-// =============================================================================
 // Refresh Printer Info
-// =============================================================================
 
 void PrinterManagerOverlay::refresh_printer_info() {
     Config* config = Config::get_instance();
@@ -278,13 +260,11 @@ void PrinterManagerOverlay::refresh_printer_info() {
     name_buf_[sizeof(name_buf_) - 1] = '\0';
     lv_subject_set_string(&printer_manager_name_, name_buf_);
 
-    // Printer model/type from config
     std::string model = config->get<std::string>(config->df() + helix::wizard::PRINTER_TYPE, "");
     std::strncpy(model_buf_, model.c_str(), sizeof(model_buf_) - 1);
     model_buf_[sizeof(model_buf_) - 1] = '\0';
     lv_subject_set_string(&printer_manager_model_, model_buf_);
 
-    // HelixScreen version
     const char* version = helix_version();
     std::strncpy(version_buf_, version, sizeof(version_buf_) - 1);
     version_buf_[sizeof(version_buf_) - 1] = '\0';
@@ -316,9 +296,7 @@ void PrinterManagerOverlay::refresh_printer_info() {
     }
 }
 
-// =============================================================================
 // Capability Chips
-// =============================================================================
 
 void PrinterManagerOverlay::refresh_capability_chips() {
     chip_refresh_pending_ = false;

@@ -19,9 +19,7 @@ sys.path.insert(0, str(scripts_dir))
 FIXTURES_DIR = Path(__file__).parent / "fixtures" / "translation_sync"
 
 
-# =============================================================================
 # Test Fixtures
-# =============================================================================
 
 
 @pytest.fixture
@@ -72,9 +70,7 @@ def sample_xml_content():
     """)
 
 
-# =============================================================================
 # Test: Extractor Module
-# =============================================================================
 
 
 class TestExtractSimpleText:
@@ -538,9 +534,7 @@ class TestExtractHeaderRules:
         assert "Other Status" in result
 
 
-# =============================================================================
 # Test: YAML Manager Module
-# =============================================================================
 
 
 class TestYamlMergeNewKeys:
@@ -958,6 +952,24 @@ class TestYamlSurgicalDeletion:
         # Re-deleting is a no-op (keys already gone).
         assert delete_obsolete_keys(yaml_dir, {"Dead One"}) == 0
 
+    def test_delete_takes_the_keys_plural_forms_with_it(self, tmp_path):
+        """A deleted key's entry in plurals/<locale>.yml goes too, and only the
+        locale files' entries are counted."""
+        from translations.obsolete import delete_obsolete_keys
+
+        yaml_dir = tmp_path / "translations"
+        (yaml_dir / "plurals").mkdir(parents=True)
+        (yaml_dir / "ru.yml").write_text(
+            "locale: ru\ntranslations:\n  '%d dead': '%d мёртвых'\n  '%d kept': '%d живых'\n")
+        (yaml_dir / "plurals" / "ru.yml").write_text(
+            "locale: ru\ntranslations:\n"
+            "  '%d dead':\n    one: '%d мёртвый'\n    few: '%d мёртвых'\n"
+            "  '%d kept':\n    one: '%d живой'\n")
+
+        assert delete_obsolete_keys(yaml_dir, {"%d dead"}) == 1
+        assert (yaml_dir / "plurals" / "ru.yml").read_text() == (
+            "locale: ru\ntranslations:\n  '%d kept':\n    one: '%d живой'\n")
+
 
 class TestYamlDryRun:
     """Test dry-run mode for YAML operations."""
@@ -977,9 +989,7 @@ class TestYamlDryRun:
         assert (sample_yaml_dir / "en.yml").read_text() == original_en
 
 
-# =============================================================================
 # Test: Coverage Module
-# =============================================================================
 
 
 class TestCoverageStats:
@@ -1032,9 +1042,7 @@ class TestCoverageReport:
         assert any(char.isdigit() for char in report)
 
 
-# =============================================================================
 # Test: Obsolete Detection Module
-# =============================================================================
 
 
 class TestObsoleteDetection:
@@ -1219,9 +1227,7 @@ class TestObsoleteActions:
         assert (yaml_dir / "en.yml").read_text() == original
 
 
-# =============================================================================
 # Test: CLI Interface
-# =============================================================================
 
 
 class TestCliSyncCommand:
@@ -1353,9 +1359,7 @@ class TestCliObsoleteCommand:
         assert result.would_delete > 0
 
 
-# =============================================================================
 # Test: Integration
-# =============================================================================
 
 
 class TestFullWorkflow:
@@ -1609,3 +1613,63 @@ class TestTrPluralExtraction:
         assert "{} critical issues" in found
         assert "nullptr" not in found
         assert "1 test-only" not in found
+
+
+class TestSyncWithoutObsoleteCount:
+    """run_sync(check_obsolete=False) leaves the count out and never starts the scan.
+
+    The coverage gate reads one thing out of a dry run, whether a key is
+    missing. The obsolete count is a by-product whose reference scan reads
+    every string literal under seven trees; the gate opts out, and a sync run
+    by hand and the obsolete command keep the count.
+    """
+
+    def _repo(self, tmp_path):
+        """A miniature checkout with one live XML key, one live C++ key, one dead."""
+        yaml_dir = tmp_path / "translations"
+        yaml_dir.mkdir()
+        (yaml_dir / "en.yml").write_text(dedent("""\
+            locale: en
+            translations:
+              "Used Key": "Used Key"
+              "From Cpp": "From Cpp"
+              "Obsolete Key": "Obsolete Key"
+        """))
+
+        xml_dir = tmp_path / "ui_xml"
+        xml_dir.mkdir()
+        (xml_dir / "panel.xml").write_text(
+            '<?xml version="1.0"?>\n<component><text_body text="Used Key"/></component>\n'
+        )
+
+        src_dir = tmp_path / "src"
+        src_dir.mkdir()
+        (src_dir / "panel.cpp").write_text('lv_tr("From Cpp");\n')
+
+        for sub in ("include", "assets"):
+            (tmp_path / sub).mkdir()
+        return xml_dir, yaml_dir, src_dir
+
+    def test_the_count_is_left_out_and_the_scan_never_runs(self, tmp_path, monkeypatch):
+        from translations import cli as cli_mod
+
+        xml_dir, yaml_dir, src_dir = self._repo(tmp_path)
+
+        def scan(*_args, **_kwargs):
+            raise AssertionError("the obsolete scan ran")
+
+        monkeypatch.setattr(cli_mod, "find_obsolete_keys", scan)
+        result = cli_mod.run_sync(
+            xml_dir, yaml_dir, dry_run=True, cpp_dirs=[src_dir], check_obsolete=False
+        )
+
+        assert result.obsolete_keys_found == 0
+        assert result.new_keys_found == 0
+
+    def test_left_to_itself_the_sync_still_counts(self, tmp_path):
+        from translations import cli as cli_mod
+
+        xml_dir, yaml_dir, src_dir = self._repo(tmp_path)
+        result = cli_mod.run_sync(xml_dir, yaml_dir, dry_run=True, cpp_dirs=[src_dir])
+
+        assert result.obsolete_keys_found == 1

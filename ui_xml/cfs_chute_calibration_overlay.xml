@@ -5,11 +5,10 @@
 <!-- Guided flow: home, prepare, XY jog, save. Choreography per issue 1282. -->
 <component>
   <view name="cfs_chute_calibration_overlay"
-        extends="overlay_panel" title="Purge Chute Calibration" bg_color="#screen_bg">
+        extends="overlay_panel" z_offset_save_subject="" title="Purge Chute Calibration" bg_color="#screen_bg">
     <!-- Content Area -->
-    <lv_obj name="overlay_content"
-            width="100%" flex_grow="1" style_pad_all="#space_md" scrollable="false" flex_flow="column"
-            style_pad_gap="#space_md">
+    <overlay_panel-overlay_content style_pad_all="#space_md"
+                                   scrollable="false" flex_flow="column" style_pad_gap="#space_md">
       <!-- ================================================================== -->
       <!-- STATE: IDLE (0) - Instructions and Start Button -->
       <!-- ================================================================== -->
@@ -63,7 +62,7 @@
         <lv_obj name="chute_controls"
                 width="40%" height="100%" style_pad_all="0" flex_flow="column" style_pad_gap="#space_sm"
                 scrollable="false">
-          <!-- Live toolhead position: the values Save writes -->
+          <!-- The save step writes whatever position the head is in, so these readouts are the values being calibrated. -->
           <lv_obj width="100%"
                   height="content" style_bg_color="#section_bg_color" style_radius="#border_radius"
                   style_pad_hor="#space_md" style_pad_ver="#space_xs" flex_flow="row"
@@ -83,7 +82,7 @@
                             fine_callback="on_chute_mode_fine" coarse_callback="on_chute_mode_coarse"
                             turbo_hidden="true"/>
           <lv_obj width="100%"
-                  height="0" flex_grow="1" style_pad_all="0" style_border_opa="0" style_bg_opa="0" scrollable="false"
+                  height="0" flex_grow="1" style_pad_all="0" style_border_width="0" style_bg_opa="0" scrollable="false"
                   clickable="false"/>
           <lv_obj width="100%"
                   height="content" style_pad_all="0" flex_flow="row" style_pad_gap="#space_sm" scrollable="false">
@@ -121,6 +120,6 @@
           <event_cb trigger="clicked" callback="on_chute_done_clicked"/>
         </ui_button>
       </lv_obj>
-    </lv_obj>
+    </overlay_panel-overlay_content>
   </view>
 </component>

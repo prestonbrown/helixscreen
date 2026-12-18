@@ -40,6 +40,26 @@
          a 480x320 screen, which leaves the jog pad its room. A px value cannot
          reference another token, so these repeat button_height's ladder; the
          "motion_mode_row_h follows button_height" test pins the copy. -->
+    <!-- The header readout's mono face: the body mono, one step down at the small
+         tier, where "350.00" x3 would otherwise leave the title less width than
+         "MOTION" needs. -->
+    <string name="motion_header_coord_font_micro" value="source_code_pro_10"/>
+    <string name="motion_header_coord_font_tiny" value="source_code_pro_10"/>
+    <string name="motion_header_coord_font_small" value="source_code_pro_10"/>
+    <string name="motion_header_coord_font_medium" value="source_code_pro_14"/>
+    <string name="motion_header_coord_font_large" value="source_code_pro_16"/>
+    <string name="motion_header_coord_font_xlarge" value="source_code_pro_18"/>
+    <string name="motion_header_coord_font_xxlarge" value="source_code_pro_24"/>
+    <!-- The jog mode label face: the body face everywhere, one step down at the
+         small tier, where the modes share the row with the home bar and "Coarse"
+         at the body face is wider than its button. -->
+    <string name="motion_mode_font_micro" value="noto_sans_12"/>
+    <string name="motion_mode_font_tiny" value="noto_sans_12"/>
+    <string name="motion_mode_font_small" value="noto_sans_12"/>
+    <string name="motion_mode_font_medium" value="noto_sans_18"/>
+    <string name="motion_mode_font_large" value="noto_sans_20"/>
+    <string name="motion_mode_font_xlarge" value="noto_sans_24"/>
+    <string name="motion_mode_font_xxlarge" value="noto_sans_32"/>
     <px name="motion_mode_row_h_micro" value="26"/>
     <px name="motion_mode_row_h_tiny" value="28"/>
     <px name="motion_mode_row_h_small" value="48"/>
@@ -61,6 +81,10 @@
   <!-- Jog pad colors are loaded from semantic theme tokens in C++ (ui_jog_pad.cpp) -->
   <!-- Uses shared backdrop from navigation system -->
   <styles>
+    <!-- The jog modes and the home bar share their row 3:2. In an ultrawide side
+         band the row is narrower than the overlay's at the same font size, so the
+         home bar stops at 37% of it and each jog mode label keeps its full width. -->
+    <style name="home_bar_band" max_width="37%"/>
     <!-- Coordinate readouts mute an axis that is not homed: its reported
          position is not trustworthy, and "0.00" must not read as a real 0. -->
     <style name="axis_letter_homed" text_color="#primary"/>
@@ -75,9 +99,7 @@
         extends="lv_obj" width="#overlay_width_transient" height="100%" align="right_mid" style_pad_all="0"
         style_border_width="0" style_bg_opa="255" style_bg_color="#card_bg" scrollable="false" flex_flow="column">
     <!-- Header Bar with the settings cog. The E-stop is on the navbar. -->
-    <header_bar name="overlay_header"
-                title="Motion" hide_action_icon="false" action_icon="cog" action_icon_hidden_cond="ui_breakpoint lt 2"
-                action_icon_callback="on_motion_header_settings_clicked">
+    <header_bar name="overlay_header" title="Motion" back_hidden_subject="motion_in_side_band">
       <!-- Header coordinates: one line, bold tinted axis letter + tabular
            mono value, no unit suffix. Each letter+value pair is one tap
            target (opens that axis' keypad); the swap chip at the end
@@ -128,7 +150,7 @@
               <bind_style name="axis_letter_homed" subject="motion_x_homed" ref_value="1"/>
               <bind_style name="axis_unhomed" subject="motion_x_homed" ref_value="0"/>
             </lv_label>
-            <lv_label name="header_pos_x" bind_text="motion_pos_x" style_text_font="#font_mono">
+            <lv_label name="header_pos_x" bind_text="motion_pos_x" style_text_font="#motion_header_coord_font">
               <bind_style name="axis_value_homed" subject="motion_x_homed" ref_value="1"/>
               <bind_style name="axis_unhomed" subject="motion_x_homed" ref_value="0"/>
             </lv_label>
@@ -144,7 +166,7 @@
               <bind_style name="axis_letter_homed" subject="motion_y_homed" ref_value="1"/>
               <bind_style name="axis_unhomed" subject="motion_y_homed" ref_value="0"/>
             </lv_label>
-            <lv_label name="header_pos_y" bind_text="motion_pos_y" style_text_font="#font_mono">
+            <lv_label name="header_pos_y" bind_text="motion_pos_y" style_text_font="#motion_header_coord_font">
               <bind_style name="axis_value_homed" subject="motion_y_homed" ref_value="1"/>
               <bind_style name="axis_unhomed" subject="motion_y_homed" ref_value="0"/>
             </lv_label>
@@ -160,7 +182,7 @@
               <bind_style name="axis_letter_homed" subject="motion_z_homed" ref_value="1"/>
               <bind_style name="axis_unhomed" subject="motion_z_homed" ref_value="0"/>
             </lv_label>
-            <lv_label name="header_pos_z" bind_text="motion_pos_z" style_text_font="#font_mono">
+            <lv_label name="header_pos_z" bind_text="motion_pos_z" style_text_font="#motion_header_coord_font">
               <bind_style name="axis_value_homed" subject="motion_z_homed" ref_value="1"/>
               <bind_style name="axis_unhomed" subject="motion_z_homed" ref_value="0"/>
             </lv_label>
@@ -189,6 +211,12 @@
           </lv_obj>
         </lv_obj>
       </header_bar-header_content>
+      <!-- The cog exists from the SMALL tier up. The slot host hides with it,
+           so an empty host adds no flex gap beside the coordinates. -->
+      <header_bar-actions>
+        <bind_flag_if cond="ui_breakpoint lt 2" flag="hidden"/>
+        <header_action name="btn_motion_settings" icon="cog" callback="on_motion_header_settings_clicked"/>
+      </header_bar-actions>
     </header_bar>
     <if cond="ui_is_portrait eq 1">
       <!-- PORTRAIT: header too narrow for coordinates, so a slim full-width
@@ -365,12 +393,15 @@
              carries three to five buttons depending on the printer; the jog
              modes are Jog-tab-only. -->
         <!-- Home single axes, a row of its own above the modes; the pad gives up
-             the height. The pad's centre button homes all. -->
+             the height. The pad's center button homes all, so a bar too narrow
+             for five segments drops All for XY (MotionPanel::fit_home_bar). -->
         <home_axis_bar name="motion_home_bar"
                        width="100%" flex_grow="0" all_callback="on_motion_home_all" x_callback="on_motion_home_x"
-                       y_callback="on_motion_home_y" z_callback="on_motion_home_z" xy_gate="motion_home_bar_xy"
-                       all_homed="motion_all_homed" x_homed="motion_x_homed" y_homed="motion_y_homed"
-                       xy_homed="motion_all_homed" z_homed="motion_z_homed">
+                       y_callback="on_motion_home_y" xy_callback="on_motion_home_xy" z_callback="on_motion_home_z"
+                       xy_gate="motion_home_bar_xy" all_gate="motion_home_bar_all" all_homed="motion_all_homed"
+                       x_homed="motion_x_homed" y_homed="motion_y_homed" xy_homed="motion_xy_homed"
+                       z_homed="motion_z_homed">
+          <event_cb trigger="size_changed" callback="on_motion_home_bar_size_changed"/>
           <bind_flag_if_not_eq subject="motion_tab" flag="hidden" ref_value="0"/>
           <bind_flag_if_not_eq subject="settings_motion_layout" flag="hidden" ref_value="0"/>
         </home_axis_bar>
@@ -505,13 +536,18 @@
               <bind_flag_if_not_eq subject="settings_motion_layout" flag="hidden" ref_value="0"/>
               <motion_jog_modes name="jog_modes"
                                 width="0" flex_grow="3" button_height="#motion_mode_row_h" max_width="100%"
-                                icon_position="left" fine_callback="on_jog_mode_fine"
-                                coarse_callback="on_jog_mode_coarse" turbo_callback="on_jog_mode_turbo"/>
+                                icon_position="left" icon_hidden_subject="motion_modes_text_only"
+                                fine_callback="on_jog_mode_fine" coarse_callback="on_jog_mode_coarse"
+                                turbo_callback="on_jog_mode_turbo" text_font="#motion_mode_font"/>
               <home_axis_bar name="motion_home_bar"
                              width="0" height="#motion_mode_row_h" flex_grow="2" all_callback="on_motion_home_all"
-                             x_callback="on_motion_home_x" y_callback="on_motion_home_y" z_callback="on_motion_home_z"
-                             xy_gate="motion_home_bar_xy" all_homed="motion_all_homed" x_homed="motion_x_homed"
-                             y_homed="motion_y_homed" xy_homed="motion_all_homed" z_homed="motion_z_homed"/>
+                             x_callback="on_motion_home_x" y_callback="on_motion_home_y" xy_callback="on_motion_home_xy"
+                             z_callback="on_motion_home_z" xy_gate="motion_home_bar_xy" all_gate="motion_home_bar_all"
+                             all_homed="motion_all_homed" x_homed="motion_x_homed" y_homed="motion_y_homed"
+                             xy_homed="motion_xy_homed" z_homed="motion_z_homed">
+                <bind_style_if_eq name="home_bar_band" subject="motion_in_side_band" ref_value="1"/>
+                <event_cb trigger="size_changed" callback="on_motion_home_bar_size_changed"/>
+              </home_axis_bar>
             </lv_obj>
           </lv_obj>
         </lv_obj>

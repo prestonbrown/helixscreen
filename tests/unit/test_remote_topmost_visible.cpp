@@ -140,3 +140,35 @@ TEST_CASE_METHOD(LVGLTestFixture, "ctl pick: nothing to pick from is not a pick"
     // returning a widget here would click something the caller never named.
     REQUIRE(helix::topmost_visible({}) == nullptr);
 }
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "ctl layer: an empty click-through container on the top layer is "
+                 "not the frontmost layer",
+                 "[remote][ctl][pick]") {
+    TopLayerObjects top_layer;
+    lv_obj_t* screen_child = lv_obj_create(lv_screen_active());
+
+    // The toast stack's shape once its last toast has gone: still parented on
+    // the top layer, visible, taking no input, holding nothing.
+    lv_obj_t* empty_stack = top_layer.add(lv_obj_create(lv_layer_top()));
+    lv_obj_set_clickable(empty_stack, false);
+
+    CHECK(helix::topmost_layer_root() == screen_child);
+
+    // The same container holding a toast is a layer again.
+    lv_obj_create(empty_stack);
+    CHECK(helix::topmost_layer_root() == empty_stack);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "ctl layer: an empty modal backdrop that takes clicks is the "
+                 "frontmost layer",
+                 "[remote][ctl][pick]") {
+    TopLayerObjects top_layer;
+    lv_obj_create(lv_screen_active());
+
+    lv_obj_t* backdrop = top_layer.add(lv_obj_create(lv_layer_top()));
+    lv_obj_set_clickable(backdrop, true);
+
+    CHECK(helix::topmost_layer_root() == backdrop);
+}

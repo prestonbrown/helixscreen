@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include "platform_build.h"
+
 #include <cstdint>
 
 namespace helix {
@@ -38,12 +40,57 @@ struct IdleInputs {
     bool remote_viewer = false;
     /// remote_viewer became true this tick. Wakes a sleeping display, as a touch does.
     bool remote_viewer_arrived = false;
+    /// A job took the machine this tick (the lifecycle left a state without a job). Wakes a
+    /// sleeping or dimmed display whatever sleep-while-printing says.
+    bool print_started = false;
+    /// HELIX_SCREENSAVER_NOW asked for a saver that has not started yet. It starts from an
+    /// awake display at the first tick past the activity window, whatever the timeouts say, so
+    /// startup's own activity cannot wake it the tick after.
+    bool saver_forced = false;
 };
 
 struct IdleDecision {
     IdleAction action = IdleAction::None;
     /// The sleep timeout has passed and only remote_viewer kept the display out of sleep.
     bool sleep_held = false;
+};
+
+/// Moonraker unreachable or Klipper not ready this long without a break: a job or a waiting
+/// view no longer keeps the screen awake, because the screen can no longer see the job (#2215).
+constexpr uint32_t kDisconnectedHoldLapseMs = 10U * 60U * 1000U;
+
+/**
+ * @brief Whether the screen-awake holds (a job holding the machine, display_awake_hold())
+ *        still apply, given how long the screen has been unable to see the job.
+ *
+ * A hold applies while the job is visible (Moonraker up, Klipper ready) and for
+ * kDisconnectedHoldLapseMs of a continuous outage; past that it lapses until the job is
+ * visible again. Times are on any wrapping millisecond clock.
+ */
+class DisconnectedHoldLapse {
+  public:
+    /// One tick: @p job_visible now, at @p now_ms. Returns whether the holds still apply.
+    bool holds_apply(bool job_visible, uint32_t now_ms) {
+        if (job_visible) {
+            m_disconnected = false;
+            m_lapsed = false;
+            return true;
+        }
+        if (!m_disconnected) {
+            m_disconnected = true;
+            m_since_ms = now_ms;
+        }
+        // Latched: an outage longer than the clock's wrap must not read as a fresh one.
+        if (now_ms - m_since_ms >= kDisconnectedHoldLapseMs) {
+            m_lapsed = true;
+        }
+        return !m_lapsed;
+    }
+
+  private:
+    bool m_disconnected = false;
+    bool m_lapsed = false;
+    uint32_t m_since_ms = 0;
 };
 
 /// Activity means input within this many milliseconds.
@@ -60,7 +107,8 @@ inline IdleDecision decide_idle(const IdleInputs& in) {
     const bool activity = in.inactive_ms < kIdleActivityWindowMs;
 
     if (in.state == IdleState::Sleeping) {
-        if (in.wake_requested || activity || in.host_resumed || in.remote_viewer_arrived) {
+        if (in.wake_requested || activity || in.host_resumed || in.remote_viewer_arrived ||
+            in.print_started) {
             return {IdleAction::Wake};
         }
         return {IdleAction::None};
@@ -74,7 +122,7 @@ inline IdleDecision decide_idle(const IdleInputs& in) {
         if (in.is_preview && in.preview_elapsed_ms < kPreviewGraceMs) {
             dismiss_on_activity = false;
         }
-        if (in.wake_requested || dismiss_on_activity) {
+        if (in.wake_requested || dismiss_on_activity || in.print_started) {
             return {IdleAction::Wake};
         }
         if (!in.inhibit_entry && sleep_due && !in.remote_viewer) {
@@ -83,6 +131,9 @@ inline IdleDecision decide_idle(const IdleInputs& in) {
         return {IdleAction::None, sleep_held};
     }
 
+    if (in.saver_forced) {
+        return {activity ? IdleAction::None : IdleAction::StartSaver};
+    }
     if (in.inhibit_entry) {
         return {IdleAction::None};
     }
@@ -166,9 +217,44 @@ inline const char* sleep_mechanism_name(SleepMechanism m) {
     return "software overlay";
 }
 
+/**
+ * @brief The display's state as telemetry sends it: 0 awake, 1 dimmed (backlight or
+ *        screensaver), then one value per sleep mechanism. Sleeping outranks dimmed.
+ *
+ * The numbers are the wire format; never renumber one.
+ */
+inline int display_sleep_code(bool sleeping, bool dimmed, SleepMechanism mechanism) {
+    if (sleeping) {
+        switch (mechanism) {
+        case SleepMechanism::HardwareBlank:
+            return 2;
+        case SleepMechanism::PanelPowerOff:
+            return 3;
+        case SleepMechanism::HostSleep:
+            return 4;
+        case SleepMechanism::SoftwareOverlay:
+            break;
+        }
+        return 5;
+    }
+    return dimmed ? 1 : 0;
+}
+
 /** @brief True when this binary was built for Android. Compile-time constant. */
 constexpr bool platform_is_android() {
 #ifdef __ANDROID__
+    return true;
+#else
+    return false;
+#endif
+}
+
+/**
+ * @brief True for an app build (Android, iOS), where the OS runs the display timeout
+ *        and the app can only ask it to keep the screen on. Compile-time constant.
+ */
+constexpr bool platform_host_owns_panel() {
+#ifdef HELIX_SANDBOXED_APP_BUILD
     return true;
 #else
     return false;
@@ -180,32 +266,36 @@ constexpr bool platform_is_android() {
  *
  * Ordering is "most direct control first": if we can blank or power the panel
  * ourselves we always do, because that honors the user's timeout exactly.
- * Host sleep is the Android last resort — no backlight sysfs is reachable from
- * an untrusted app and DisplayBackendSDL has no blank/power-off, so the only
- * real way to darken the panel is to stop asserting FLAG_KEEP_SCREEN_ON and
- * let Android's own display timeout run. Everything else keeps the software
- * overlay.
+ * Host sleep is the app builds' last resort — no backlight sysfs is reachable
+ * from an untrusted app and DisplayBackendSDL has no blank/power-off, so the only
+ * real way to darken the panel is to stop asking the OS to keep the screen on
+ * (Android's FLAG_KEEP_SCREEN_ON, iOS's idle timer) and let its own display
+ * timeout run. Everything else keeps the software overlay.
  *
  * @p sleep_timeout_sec is the configured Display Sleep value; 0 (and any
  * non-positive value) means "Never", and must never select HostSleep — a
  * wall-mounted tablet has to stay lit even though the panel is idle.
  *
- * With @p on_android false the choice is blank, then power-off, then overlay.
+ * With @p host_owns_panel false the choice is blank, then power-off, then overlay.
  *
- * @param on_android           Built for Android (see platform_is_android())
+ * @param host_owns_panel      An app build (see platform_host_owns_panel())
  * @param use_hardware_blank   A hardware backlight blank is in use
  * @param can_power_off        Panel power-off is enabled AND a backend exists
  * @param sleep_timeout_sec    Configured Display Sleep timeout (0 = Never)
+ * @param host_never_sleeps    The host is configured never to power the panel off (an
+ *                             Android kiosk tablet). Host sleep would then freeze the
+ *                             last frame on a lit panel, so Android takes the overlay.
  */
-inline SleepMechanism select_sleep_mechanism(bool on_android, bool use_hardware_blank,
-                                             bool can_power_off, int sleep_timeout_sec) {
+inline SleepMechanism select_sleep_mechanism(bool host_owns_panel, bool use_hardware_blank,
+                                             bool can_power_off, int sleep_timeout_sec,
+                                             bool host_never_sleeps = false) {
     if (use_hardware_blank) {
         return SleepMechanism::HardwareBlank;
     }
     if (can_power_off) {
         return SleepMechanism::PanelPowerOff;
     }
-    if (on_android && sleep_timeout_sec > 0) {
+    if (host_owns_panel && sleep_timeout_sec > 0 && !host_never_sleeps) {
         return SleepMechanism::HostSleep;
     }
     return SleepMechanism::SoftwareOverlay;
@@ -232,6 +322,25 @@ inline SleepMechanism select_sleep_mechanism(bool on_android, bool use_hardware_
 inline bool host_sleep_needs_wake(bool sleeping_via_host, int resume_seq_at_sleep,
                                   int resume_seq_now) {
     return sleeping_via_host && resume_seq_now != resume_seq_at_sleep;
+}
+
+/**
+ * @brief Whether LVGL deleting the touch pointer shows that panel power-off cannot
+ *        work on this panel (prestonbrown/helixscreen#2069). Pure.
+ *
+ * A panel whose touch controller is powered from the panel board drops it off
+ * the bus when the panel is powered down, and it comes back only when the panel
+ * is powered on. Touch is then the one wake path that cannot work. A pointer
+ * lost while asleep under panel power-off therefore wakes the display so the
+ * device can return, and the panel sleeps another way for the rest of the
+ * session, or every sleep would end the same way. That holds even when the user
+ * chose power-off through /display/panel_power_off: on this panel it cannot work.
+ *
+ * @param sleeping  The display is asleep
+ * @param mechanism How the current (or last) sleep cut the panel
+ */
+inline bool pointer_loss_ends_power_off(bool sleeping, SleepMechanism mechanism) {
+    return sleeping && mechanism == SleepMechanism::PanelPowerOff;
 }
 
 } // namespace helix

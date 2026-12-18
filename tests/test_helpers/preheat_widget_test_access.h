@@ -41,8 +41,9 @@ class PreheatWidgetTestAccess {
         widget.tool_target_ = target;
     }
 
-    static void set_temperatures_multi(PreheatWidget& widget, int nozzle, int bed) {
-        widget.set_temperatures_multi(nozzle, bed);
+    static void set_temperatures_multi(PreheatWidget& widget, int nozzle, int bed,
+                                       int chamber = 0) {
+        widget.set_temperatures_multi(nozzle, bed, chamber);
     }
 
     static void handle_cooldown(PreheatWidget& widget) {
@@ -57,7 +58,7 @@ class PreheatWidgetTestAccess {
     /// tile's label to bind.
     static std::string tool_target_caption(PreheatWidget& widget) {
         widget.update_tool_target_label();
-        return lv_subject_get_string(&widget.tool_target_text_);
+        return lv_subject_get_string(widget.tool_target_text_);
     }
 };
 

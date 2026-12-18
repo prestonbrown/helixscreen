@@ -5,7 +5,7 @@
  * @file test_ams_tool_map_symmetry_backends.cpp
  * @brief Every backend must state its tool map the same both ways.
  *
- * QIDI Box, CFS, ToolChanger and Mock each publish the mapping twice:
+ * QIDI Box, CFS, ToolChanger, AD5X IFS and Mock each publish the mapping twice:
  *
  *   - SlotInfo::mapped_tool           (slot -> tool) — the AMS panel's lane badge
  *   - AmsSystemInfo::tool_to_slot_map (tool -> slot) — helix::ui::resolve_op_button_slot,
@@ -35,6 +35,9 @@
 #include "../test_helpers/backend_user_edit.h"
 #include "../test_helpers/qidi_box_test_access.h"
 #include "ams_backend_ace.h"
+#if HELIX_HAS_IFS
+#include "ams_backend_ad5x_ifs.h"
+#endif
 #include "ams_backend_cfs.h"
 #include "ams_backend_mock.h"
 #include "ams_backend_qidi.h"
@@ -97,7 +100,7 @@ void require_symmetric(const helix::AmsSystemInfo& info) {
     }
 }
 
-// --- CFS ------------------------------------------------------------------
+// CFS
 
 /// Minimal single-unit stock box payload with a caller-supplied `map`.
 ///
@@ -164,7 +167,7 @@ class CfsToolMapProbe : public AmsBackendCfs {
     std::vector<std::string> captured;
 };
 
-// --- ToolChanger ----------------------------------------------------------
+// ToolChanger
 
 /// Drives the real toolchanger backend's protected status handler.
 class ToolChangerMapProbe : public helix::AmsBackendToolChanger {
@@ -217,9 +220,7 @@ class ToolChangerMapProbe : public helix::AmsBackendToolChanger {
 
 } // namespace
 
-// =====================================================================
 // CFS — box.map is the one source; mapped_tool is derived from it
-// =====================================================================
 
 TEST_CASE("CFS with an identity box.map is identity in both directions", "[ams][cfs][tool_map]") {
     auto info = AmsBackendCfs::parse_box_status(
@@ -236,10 +237,10 @@ TEST_CASE("CFS with an identity box.map is identity in both directions", "[ams][
 }
 
 TEST_CASE("CFS box with no map at all still publishes both directions", "[ams][cfs][tool_map]") {
-    // The `map` key is optional on the wire. Before the fix the identity default
-    // was written onto mapped_tool only, so a box that had never been remapped
-    // shipped a lane badge with an EMPTY forward map beside it — and
-    // resolve_op_button_slot fell through to its tool_count>1 guess.
+    // The `map` key is optional on the wire. The identity default must land on
+    // both mapped_tool and the forward map: a box that was never remapped
+    // would otherwise ship a lane badge with an EMPTY forward map beside it, and
+    // resolve_op_button_slot would fall through to its tool_count>1 guess.
     auto info = AmsBackendCfs::parse_box_status(cfs_box_with_map(json(nullptr)));
 
     REQUIRE(info.total_slots == 4);
@@ -405,9 +406,7 @@ TEST_CASE("CFS firmware frame overrides an optimistic remap in both directions",
     require_symmetric(info);
 }
 
-// =====================================================================
 // ToolChanger — ASSIGN_TOOL remap, and tool number != slot index
-// =====================================================================
 
 TEST_CASE("ToolChanger default mapping is identity in both directions",
           "[ams][toolchanger][tool_map]") {
@@ -432,13 +431,16 @@ TEST_CASE("ToolChanger set_tool_mapping moves the lane badge with the map",
     auto info = backend.get_system_info();
     CHECK(slot_of_tool(info, 0) == 2);
     CHECK(mapped_tool_of(info, 2) == 0); // the half that was never written
-    CHECK(mapped_tool_of(info, 0) == -1);
-    CHECK(slot_of_tool(info, 2) == -1);
+    // Lane 0's tool takes the number lane 2's tool gave up.
+    CHECK(mapped_tool_of(info, 0) == 2);
+    CHECK(slot_of_tool(info, 2) == 0);
     CHECK(resolve_op_button_slot(info, /*selected_tool=*/0, /*tool_count=*/4) == 2);
     require_symmetric(info);
 
-    REQUIRE_FALSE(backend.captured.empty());
-    CHECK(backend.captured.back() == "ASSIGN_TOOL TOOL=\"tool T2\" N=0");
+    // One script: T0 parks on the spare 1000 while T2 takes 0, then takes 2.
+    CHECK(backend.captured == std::vector<std::string>{"ASSIGN_TOOL TOOL=\"tool T0\" N=1000\n"
+                                                       "ASSIGN_TOOL TOOL=\"tool T2\" N=0\n"
+                                                       "ASSIGN_TOOL TOOL=\"tool T0\" N=2"});
 }
 
 TEST_CASE("ToolChanger apply_user_edit remap moves the lane badge with the map",
@@ -455,13 +457,14 @@ TEST_CASE("ToolChanger apply_user_edit remap moves the lane badge with the map",
     auto info = backend.get_system_info();
     CHECK(mapped_tool_of(info, 1) == 3);
     CHECK(slot_of_tool(info, 3) == 1);
-    // Lane 3 lost T3, and T1 lost lane 1.
-    CHECK(mapped_tool_of(info, 3) == -1);
-    CHECK(slot_of_tool(info, 1) == -1);
+    // Lane 3's tool takes lane 1's old number.
+    CHECK(mapped_tool_of(info, 3) == 1);
+    CHECK(slot_of_tool(info, 1) == 3);
     require_symmetric(info);
 
-    REQUIRE_FALSE(backend.captured.empty());
-    CHECK(backend.captured.back() == "ASSIGN_TOOL TOOL=\"tool T1\" N=3");
+    CHECK(backend.captured == std::vector<std::string>{"ASSIGN_TOOL TOOL=\"tool T3\" N=1000\n"
+                                                       "ASSIGN_TOOL TOOL=\"tool T1\" N=3\n"
+                                                       "ASSIGN_TOOL TOOL=\"tool T3\" N=1"});
 }
 
 TEST_CASE("ToolChanger apply_user_edit ignores the default mapped_tool (-1)",
@@ -544,7 +547,9 @@ TEST_CASE("ToolChanger with klipper-toolchanger keeps its remap route",
 
     backend.captured.clear();
     REQUIRE(backend.set_tool_mapping(/*tool_number=*/2, /*slot_index=*/4).success());
-    CHECK(backend.captured.back() == "ASSIGN_TOOL TOOL=\"tool T4\" N=2");
+    CHECK(backend.captured == std::vector<std::string>{"ASSIGN_TOOL TOOL=\"tool T2\" N=1000\n"
+                                                       "ASSIGN_TOOL TOOL=\"tool T4\" N=2\n"
+                                                       "ASSIGN_TOOL TOOL=\"tool T2\" N=4"});
 }
 
 TEST_CASE("ToolChanger change_tool takes a SLOT and bypasses the remap",
@@ -602,21 +607,27 @@ TEST_CASE("ToolChanger identity mapping still reads tool_number as the lane",
     CHECK_FALSE(backend.slot_is_actively_loaded(0));
 }
 
-// =====================================================================
-// Mock — the test double must not model an impossible state
-// =====================================================================
+#if HELIX_HAS_IFS
+// AD5X IFS — the standalone module's own macros map T0..T3 to its four ports
 
-TEST_CASE("Mock IFS mode publishes both directions", "[ams][mock]") {
-    // set_ifs_mode wrote mapped_tool onto the registry entries and the forward
-    // map onto system_info_ — which get_system_info() does not read. The mode
-    // therefore shipped a reverse map with no forward map at all.
-    helix::AmsBackendMock backend(4);
-    backend.set_operation_delay(0);
-    backend.set_ifs_mode(true);
+TEST_CASE("AD5X IFS module identity map publishes both directions", "[ams][ad5x_ifs][tool_map]") {
+    helix::test::StartedBackend<helix::AmsBackendAd5xIfs> backend;
+    backend.fire_status(json{{"ifs",
+                              {{"connected", true},
+                               {"error", nullptr},
+                               {"channel_count", 4},
+                               {"state", 5},
+                               {"activity", "ready"},
+                               {"activity_channel", 0},
+                               {"active_channel", 0},
+                               {"loaded_channels", json::array()},
+                               {"moving_channels", json::array()},
+                               {"pending_insert_channels", json::array()},
+                               {"params", json::object()}}}});
 
     auto info = backend.get_system_info();
     REQUIRE(info.total_slots == 4);
-    // 16-wide with -1 padding, matching what the real AmsBackendAd5xIfs publishes.
+    // Tool-indexed and 16 wide, -1 past the four ports.
     REQUIRE(info.tool_to_slot_map.size() == 16);
     for (int i = 0; i < 4; ++i) {
         CHECK(mapped_tool_of(info, i) == i);
@@ -625,24 +636,14 @@ TEST_CASE("Mock IFS mode publishes both directions", "[ams][mock]") {
     for (int t = 4; t < 16; ++t) {
         CHECK(slot_of_tool(info, t) == -1);
     }
-    CHECK(backend.get_tool_mapping() == info.tool_to_slot_map);
     require_symmetric(info);
+    // The module's identity is no table the user owns: nothing to edit or publish.
+    CHECK(backend.get_tool_mapping().empty());
+    CHECK_FALSE(backend.owns_tool_mapping_table());
 }
+#endif // HELIX_HAS_IFS
 
-TEST_CASE("Mock Snapmaker mode publishes both directions", "[ams][mock]") {
-    helix::AmsBackendMock backend(4);
-    backend.set_operation_delay(0);
-    backend.set_snapmaker_mode(true);
-
-    auto info = backend.get_system_info();
-    REQUIRE(info.total_slots == 4);
-    REQUIRE(info.tool_to_slot_map.size() == 4);
-    for (int i = 0; i < 4; ++i) {
-        CHECK(mapped_tool_of(info, i) == i);
-        CHECK(slot_of_tool(info, i) == i);
-    }
-    require_symmetric(info);
-}
+// Mock — the test double must not model an impossible state
 
 TEST_CASE("Mock HELIX_MOCK_REMAP override publishes both directions", "[ams][mock]") {
     // The knob exists to stage a remapped printer. It wrote mapped_tool only,
@@ -650,7 +651,6 @@ TEST_CASE("Mock HELIX_MOCK_REMAP override publishes both directions", "[ams][moc
     // produce, and therefore a useless thing to test a UI against.
     helix::AmsBackendMock backend(4);
     backend.set_operation_delay(0);
-    backend.set_snapmaker_mode(true);
     backend.apply_remap_overrides("0:2,2:0");
 
     auto info = backend.get_system_info();
@@ -668,7 +668,6 @@ TEST_CASE("Mock HELIX_MOCK_REMAP override publishes both directions", "[ams][moc
 TEST_CASE("Mock remap override clears a previous override", "[ams][mock]") {
     helix::AmsBackendMock backend(4);
     backend.set_operation_delay(0);
-    backend.set_snapmaker_mode(true);
     backend.apply_remap_overrides("0:3");
     REQUIRE(mapped_tool_of(backend.get_system_info(), 3) == 0);
 
@@ -684,10 +683,9 @@ TEST_CASE("Mock remap override clears a previous override", "[ams][mock]") {
 
 TEST_CASE("Mock apply_user_edit does not change slot status", "[ams][mock]") {
     // Same contract as every real backend: status is firmware-derived, so this
-    // path carries filament metadata only. It used to drop `status` in silence,
-    // which cost a debugging cycle — a test helper wrote status through here,
-    // nothing took effect, and the resulting failures read as implementation
-    // bugs. force_slot_status() is the path that works.
+    // path carries filament metadata only and drops `status` in silence, so a test
+    // helper that writes status through here has no effect. force_slot_status()
+    // is the path that works.
     helix::AmsBackendMock backend(4);
     backend.set_operation_delay(0);
     backend.force_slot_status(1, helix::SlotStatus::EMPTY);
@@ -707,9 +705,7 @@ TEST_CASE("Mock apply_user_edit does not change slot status", "[ams][mock]") {
     CHECK(backend.get_slot_info(1).status == helix::SlotStatus::AVAILABLE);
 }
 
-// =====================================================================
 // QIDI Box — value_t<N> remap must publish both directions
-// =====================================================================
 
 TEST_CASE("QIDI Box default mapping is identity in both directions",
           "[ams][qidi][qidi_box][tool_map]") {
@@ -828,9 +824,7 @@ TEST_CASE("QIDI Box mapping survives a payload carrying only slot state",
     CHECK(info.current_tool == 0);
 }
 
-// =====================================================================
 // ACE — no per-slot tool mapping exists, and that is the correct answer
-// =====================================================================
 
 namespace {
 

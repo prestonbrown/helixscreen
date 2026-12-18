@@ -23,10 +23,9 @@ inline constexpr const char* kReviewPrinterTypeAction = "review_printer_type";
 inline constexpr const char* kMismatchToastClosedAction = "type_mismatch_closed";
 
 /// Which hardware prompt a discovery pass launches. At most one per pass: the gates
-/// below make the three reasons mutually exclusive.
+/// below make the reasons mutually exclusive.
 enum class HardwarePrompt {
     None,
-    Reconfig,       ///< targeted wizard for guided roles with no live match
     DeferredOffer,  ///< offer the hardware steps a Klipper-down setup skipped
     DeferredSilent, ///< that debt, but nothing is left to ask: settle it quietly
     TypeMismatch,   ///< saved printer type contradicts detected hardware
@@ -38,9 +37,7 @@ struct HardwarePromptGates {
     bool hw_changed = false;              ///< hardware shape differs from the last discovery
     bool print_active = false;            ///< a print is running, so no wizard may open over it
     bool wizard_blocked = false;          ///< the first-run wizard is required or running
-    bool reconfig_steps_pending = false;  ///< guided roles left unresolved
     bool hardware_setup_deferred = false; ///< a Klipper-down setup left steps behind
-    bool reconfig_shown = false;          ///< reconfig already launched this connection
     bool deferred_prompt_shown = false;   ///< deferred offer already made this session
     bool type_mismatch_shown = false;     ///< mismatch already prompted this session
 };
@@ -52,8 +49,8 @@ struct HardwarePromptGates {
 HardwarePrompt choose_prompt(const HardwarePromptGates& gates,
                              const std::function<bool()>& deferred_steps_empty);
 
-/// Owns the hardware-setup prompts a discovery pass can raise (reconfig wizard, the
-/// deferred-setup offer, the type-mismatch warning), the guards that keep each to
+/// Owns the hardware-setup prompts a discovery pass can raise (the deferred-setup
+/// offer, the type-mismatch warning), the guards that keep each to
 /// once per session or connection, and the wizard sessions they launch. Main thread.
 class HardwareSetupPrompter {
   public:
@@ -66,17 +63,9 @@ class HardwareSetupPrompter {
     HardwareSetupPrompter(const HardwareSetupPrompter&) = delete;
     HardwareSetupPrompter& operator=(const HardwareSetupPrompter&) = delete;
 
-    /// A discovery cycle is starting: a reconnect may offer the reconfig wizard again.
-    void begin_discovery_cycle() {
-        guards.reconfig_shown = false;
-    }
-
     /// Once-per-session and once-per-connection guards. Public so a test can prove a
     /// printer switch re-arms them.
     struct Guards {
-        /// The discovery-triggered targeted reconfig wizard launches at most once per
-        /// connection; re-armed when a new discovery cycle begins.
-        bool reconfig_shown = false;
         /// The deferred hardware-setup offer (#1160) is made at most once per session, so
         /// a reconnect cannot re-ask. The persisted per-printer marker stops it across
         /// sessions: cleared as soon as the user answers either way.
@@ -130,7 +119,6 @@ class HardwareSetupPrompter {
         std::string saved;
     };
 
-    void launch_reconfig_wizard(std::vector<wizard::StepId> steps);
     void prompt_deferred_hardware_setup(std::vector<wizard::StepId> steps);
     void launch_deferred_hardware_setup();
     void settle_deferred_hardware_setup();

@@ -86,6 +86,17 @@ TEST_CASE("strip_trailing_slash edge cases", "[helix_paths]") {
     CHECK(strip_trailing_slash("/a/b") == "/a/b"); // no trailing slash: unchanged
 }
 
+TEST_CASE("expand_home resolves a leading ~ as Moonraker's expanduser() does", "[helix_paths]") {
+    CHECK(expand_home("~/printer_data/comms/klippy.sock", "/home/pi") ==
+          "/home/pi/printer_data/comms/klippy.sock");
+    CHECK(expand_home("~", "/home/pi") == "/home/pi");
+    CHECK(expand_home("/tmp/klippy.sock", "/home/pi") == "/tmp/klippy.sock");
+    CHECK(expand_home("~other/klippy.sock", "/home/pi") == "~other/klippy.sock");
+    // configparser runs no interpolation and expanduser() reads only ~.
+    CHECK(expand_home("$HOME/helixscreen", "/home/pi") == "$HOME/helixscreen");
+    CHECK(expand_home("~/klippy.sock", "") == "~/klippy.sock");
+}
+
 TEST_CASE("home honors absolute HOME only", "[helix_paths]") {
     EnvVarGuard home_guard("HOME");
 
@@ -202,7 +213,7 @@ TEST_CASE("probe_writable fails on nonexistent dir", "[helix_paths]") {
 // create+write+remove probe actually fails when the dir denies writes.
 TEST_CASE("probe_writable rejects read-only existing dir", "[helix_paths]") {
     if (::geteuid() == 0) {
-        return; // root bypasses permission bits — the probe would spuriously succeed
+        SKIP("running as root: permission bits do not deny the probe");
     }
     fs::path dir = make_tmp_dir("probe_ro");
     fs::path locked = dir / "locked";
@@ -257,7 +268,7 @@ TEST_CASE("first_writable_dir skips a nonexistent candidate", "[helix_paths]") {
 
 TEST_CASE("first_writable_dir skips a read-only candidate", "[helix_paths]") {
     if (::geteuid() == 0) {
-        return; // root bypasses permission bits — the read-only probe would succeed
+        SKIP("running as root: the read-only candidate is writable");
     }
     fs::path dir = make_tmp_dir("fwd_ro");
     fs::path locked = dir / "locked";

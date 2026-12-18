@@ -32,9 +32,9 @@
         <div class="chart-section">
           <h3>Visit Count per Panel</h3>
           <ChartCaption :text="`Sample-weighted panel visits, all devices, ${span}`" />
-          <DeltaEraWaiting v-if="waiting" :era="data" />
-          <NoData v-else-if="data.panel_visits.length === 0" :era="data" />
-          <BarChart v-else :data="panelVisitsChartData" :options="horizontalBarOpts" :height="barChartHeight(data.panel_visits.length)" />
+          <DeltaEraWaiting v-if="uxWaiting" :era="ux" />
+          <NoData v-else-if="ux.panel_visits.length === 0" :era="ux" />
+          <BarChart v-else :data="panelVisitsChartData" :options="horizontalBarOpts" :height="barChartHeight(ux.panel_visits.length)" />
         </div>
         <div class="chart-section">
           <h3>Visits per Panel (per device)</h3>
@@ -105,10 +105,10 @@ const panelTimeChartData = computed(() => ({
 }))
 
 const panelVisitsChartData = computed(() => ({
-  labels: data.value?.panel_visits.map(p => p.panel) ?? [],
+  labels: ux.value?.panel_visits.map(p => p.panel) ?? [],
   datasets: [{
     label: 'Visits',
-    data: data.value?.panel_visits.map(p => p.total_visits) ?? [],
+    data: ux.value?.panel_visits.map(p => p.total_visits) ?? [],
     backgroundColor: '#10b981'
   }]
 }))

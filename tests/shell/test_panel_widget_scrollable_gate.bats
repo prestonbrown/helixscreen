@@ -10,7 +10,7 @@
 # reasonable reading and a wrong one. print_card_idle and
 # print_card_idle_compact had no scrollable attribute, qualified for a
 # page-scroll gutter, and drew chevrons over the widget's own thumbnail on an
-# 800x480 ESP32 K-Touch (fixed in 7d69130df). Home tiles sit in a drag-scrolled
+# 800x480 ESP32 K-Touch. Home tiles sit in a drag-scrolled
 # grid too, so a stray scrollable container inside one eats the grid's drag.
 #
 # What the gate demands is a DECLARATION, not a value: scrollable="true" on a
@@ -20,7 +20,7 @@
 # scrolling list is a gate somebody switches off.
 
 GATE="scripts/check_panel_widget_scrollable.py"
-BASELINE=5
+BASELINE=4
 
 setup() {
     cd "$BATS_TEST_DIRNAME/../.." || return 1
@@ -37,7 +37,7 @@ run_gate() {
     run python3 "$GATE" "$FIXTURE_DIR/$name.xml"
 }
 
-# ------------------------------------------------- the shape that breaks the UI
+# the shape that breaks the UI
 
 @test "flags an <lv_obj> with no scrollable attribute" {
     run_gate panel_widget_thing '<component>
@@ -111,7 +111,7 @@ run_gate() {
     [[ "$output" == *"scrollable"* ]]
 }
 
-# ---------------------------------------------- idioms that must stay silent
+# idioms that must stay silent
 
 @test "silent on scrollable=\"false\"" {
     run_gate panel_widget_false '<component>
@@ -206,7 +206,7 @@ run_gate() {
     [ "$status" -eq 0 ]
 }
 
-# ---------------------------------------------------- the ratcheting baseline
+# the ratcheting baseline
 
 @test "the real tree FAILS one below the baseline - the ratchet bites" {
     # If this ever passes, the baseline has drifted below the real count and the
@@ -216,13 +216,10 @@ run_gate() {
     [[ "$output" == *"❌"* ]]
 }
 
-@test "the real tree under a raised baseline passes at commit and fails at a push" {
-    run env HELIX_RATCHET_STRICT=0 python3 "$GATE" --max-allowed "$((BASELINE + 1))"
-    [ "$status" -eq 0 ] || fail "under the baseline failed at commit: $output"
+@test "the real tree under a raised baseline passes and asks to ratchet down" {
+    run python3 "$GATE" --max-allowed "$((BASELINE + 1))"
+    [ "$status" -eq 0 ] || fail "under the baseline failed: $output"
     contains "ratchet the baseline down" "$output"
-    run env HELIX_RATCHET_STRICT=1 python3 "$GATE" --max-allowed "$((BASELINE + 1))"
-    [ "$status" -eq 1 ] || fail "under the baseline passed at a push: $output"
-    contains "--max-allowed: $((BASELINE + 1)) -> $BASELINE" "$output"
 }
 
 @test "the real tree is exactly at the baseline, not under it" {
@@ -239,7 +236,7 @@ run_gate() {
     [ "$status" -eq 0 ]
 }
 
-# ------------------------------------------- post-commit tree (--staged-only)
+# post-commit tree (--staged-only)
 #
 # --staged-only is NOT "only staged files" - it scans the tree the commit WILL
 # create (index applied over HEAD via `git write-tree`). The pre-commit hook

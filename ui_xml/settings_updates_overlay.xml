@@ -6,41 +6,11 @@
 <component>
   <view name="settings_updates_overlay" extends="overlay_panel" title="Updates" bg_color="#screen_bg">
     <!-- Content Area - no padding, rows handle their own -->
-    <lv_obj name="overlay_content"
-            width="100%" flex_grow="1" style_pad_top="0" style_pad_left="0" style_pad_right="0"
-            style_pad_bottom="#space_lg" scrollable="true" flex_flow="column">
+    <overlay_panel-overlay_content style_pad_top="0"
+                                   style_pad_left="0" style_pad_right="0" style_pad_bottom="#space_lg" scrollable="true"
+                                   flex_flow="column">
       <setting_group name="group_updates">
-        <!-- Update Channel, in two rows with complementary conditions. A dropdown's
-             options are a static string, so the entries a user may choose from are
-             picked by which row is on screen: everyone gets Stable/Beta, and Dev is
-             added only with beta features unlocked, because it fetches from the
-             arbitrary dev_url in the root-owned update_urls.json rather than from
-             a published channel.
-             Index 1 is Beta in both lists, so the shared callback and the stored
-             /update/channel mean the same thing whichever row is visible.
-             show_update_settings is part of both conditions because a firmware-managed
-             install has no channel to pick: on_channel_changed() re-checks, and
-             check_for_updates() short-circuits there, so the dropdown would persist a
-             setting nothing reads and sit directly above "Managed by your firmware".
-             ONE expression per row rather than two stacked bind_flag_if_eq — see the
-             note on container_install_update below for why stacking silently loses.
-             UpdatesSettingsOverlay::sync_update_channel_rows() seeds the selection from
-             the effective channel instead of binding it to update_channel, because a
-             locked install runs on Stable while the stored value may still say Dev. -->
-        <lv_obj name="container_update_channel" width="100%" style_pad_all="0">
-          <bind_flag_if cond="show_beta_features eq 0 and show_update_settings eq 1" flag="hidden" invert="true"/>
-          <setting_dropdown_row name="row_update_channel"
-                                label="Update Channel" icon="swap_vertical" options="Stable&#10;Beta"
-                                options_tag="Stable&#10;Beta" hide_description="true"
-                                callback="on_about_update_channel_changed"/>
-        </lv_obj>
-        <lv_obj name="container_update_channel_dev" width="100%" style_pad_all="0">
-          <bind_flag_if cond="show_beta_features eq 1 and show_update_settings eq 1" flag="hidden" invert="true"/>
-          <setting_dropdown_row name="row_update_channel_dev"
-                                label="Update Channel" icon="swap_vertical" options="Stable&#10;Beta&#10;Dev"
-                                options_tag="Stable&#10;Beta&#10;Dev" hide_description="true"
-                                callback="on_about_update_channel_changed"/>
-        </lv_obj>
+        <update_channel_rows/>
         <!-- Check for Updates (reactive description shows available version) -->
         <lv_obj name="container_check_updates" width="100%" style_pad_all="0" scrollable="false">
           <bind_flag_if_eq subject="show_update_settings" flag="hidden" ref_value="0"/>
@@ -61,6 +31,32 @@
           <setting_action_row name="row_install_update"
                               label="Install Update" icon="download" description="" description_tag=""
                               callback="on_about_install_update_clicked"/>
+        </lv_obj>
+        <!-- Automatic updates. Hidden where the install cannot update itself:
+             firmware-managed installs and unwritable trees have nothing to schedule.
+             Two rows with complementary conditions, as with Update Channel: the
+             options are a static string, and Install overnight is listed only where
+             a failed install rolls itself back (auto_update_overnight_available).
+             The values are AutoUpdateMode, so index 0 Off and 1 Download and ask
+             mean the same thing in both lists and both rows bind the one setting. -->
+        <lv_obj name="container_auto_update_mode" width="100%" style_pad_all="0" scrollable="false">
+          <bind_flag_if cond="show_update_settings eq 1 and updates_unavailable eq 0 and updates_firmware_managed eq 0 and auto_update_overnight_available eq 0"
+                        flag="hidden" invert="true"/>
+          <setting_dropdown_row name="row_auto_update_mode"
+                                label="Automatic Updates" icon="clock"
+                                description="Download and ask tells you when an update is ready to install"
+                                options="Off&#10;Download and ask" options_tag="Off&#10;Download and ask"
+                                bind_selected="settings_auto_update_mode" callback="on_auto_update_mode_changed"/>
+        </lv_obj>
+        <lv_obj name="container_auto_update_mode_overnight" width="100%" style_pad_all="0" scrollable="false">
+          <bind_flag_if cond="show_update_settings eq 1 and updates_unavailable eq 0 and updates_firmware_managed eq 0 and auto_update_overnight_available eq 1"
+                        flag="hidden" invert="true"/>
+          <setting_dropdown_row name="row_auto_update_mode_overnight"
+                                label="Automatic Updates" icon="clock"
+                                description="Install overnight restarts the screen at 3 AM when the printer is idle"
+                                options="Off&#10;Download and ask&#10;Install overnight"
+                                options_tag="Off&#10;Download and ask&#10;Install overnight"
+                                bind_selected="settings_auto_update_mode" callback="on_auto_update_mode_changed"/>
         </lv_obj>
         <!-- Firmware-managed updates notice (replaces the check/install controls
              when HELIX_DISABLE_AUTO_UPDATES is set — updates come from the firmware) -->
@@ -88,6 +84,6 @@
                               callback="on_about_updates_unavailable_clicked"/>
         </lv_obj>
       </setting_group>
-    </lv_obj>
+    </overlay_panel-overlay_content>
   </view>
 </component>

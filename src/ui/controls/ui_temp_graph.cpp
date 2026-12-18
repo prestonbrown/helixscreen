@@ -3,15 +3,16 @@
 
 #include "ui_temp_graph.h"
 
-#include "ui_format_utils.h"
 #include "ui_swatch.h"
 
 #include "core/temperature_units.h"
+#include "display_format.h"
 #include "flat_map.h"
 #include "lv_draw_buf_guard.h"
 #include "system/crash_handler.h"
 #include "temp_graph_column_map.h"
 #include "temp_graph_internal.h"
+#include "temp_graph_palette.h"
 #include "temp_graph_tooltip.h"
 #include "theme_manager.h"
 
@@ -28,11 +29,11 @@
 #include <utility>
 #include <vector>
 
-using helix::temp_graph_internal::temp_graph_compute_geometry;
-using helix::temp_graph_internal::temp_graph_geometry_t;
-using helix::temp_graph_internal::temp_graph_time_axis;
-using helix::temp_graph_internal::temp_graph_time_axis_t;
-using helix::ui::format_time;
+using helix::display_format::format_time;
+using helix::temp_graph::detail::temp_graph_compute_geometry;
+using helix::temp_graph::detail::temp_graph_geometry_t;
+using helix::temp_graph::detail::temp_graph_time_axis;
+using helix::temp_graph::detail::temp_graph_time_axis_t;
 
 // Internal scale factor: store deci-degrees (×10) in the LVGL chart for 0.1°C precision.
 // Without this, float→int32_t truncation creates visible staircases in the line chart.
@@ -54,7 +55,7 @@ static ui_temp_series_meta_t* find_series(ui_temp_graph_t* graph, SeriesId serie
     if (!graph || !graph->chart) {
         return nullptr;
     }
-    return helix::temp_graph_internal::find_meta_by_id(graph, series_id);
+    return helix::temp_graph::detail::find_meta_by_id(graph, series_id);
 }
 
 // False when @p graph cannot be drawn into. LVGL deletes the chart with its
@@ -88,7 +89,7 @@ static ui_temp_series_meta_t* find_series_or_report(ui_temp_graph_t* graph, Seri
     if (!graph_usable(graph, call)) {
         return nullptr;
     }
-    ui_temp_series_meta_t* meta = helix::temp_graph_internal::find_meta_by_id(graph, series_id);
+    ui_temp_series_meta_t* meta = helix::temp_graph::detail::find_meta_by_id(graph, series_id);
     if (!meta) {
         auto& seen = graph->missing_series_ids;
         const int id = static_cast<int>(series_id);
@@ -100,7 +101,7 @@ static ui_temp_series_meta_t* find_series_or_report(ui_temp_graph_t* graph, Seri
     return meta;
 }
 
-namespace helix::temp_graph_internal {
+namespace helix::temp_graph::detail {
 
 // Split a target buffer into [start, end) runs of strictly positive samples.
 // Pure: no LVGL, no allocation beyond the return vector. Exposed for unit testing.
@@ -127,7 +128,7 @@ std::vector<std::pair<int, int>> segment_target_buf(const int16_t* buf, int coun
 
 // Collapse runs of equal target values within [first, second) into single line
 // segments. The target trace is a step function, so a held setpoint produces a
-// long run of identical samples that the old per-sample draw rendered as one
+// long run of identical samples that a per-sample draw would render as one
 // sub-pixel dashed line per sample (up to ~1200 per series). Each returned pair
 // (a, b) means "draw a line from buffer index a to index b"; the union of the
 // returned pairs is geometrically identical to connecting every consecutive
@@ -155,6 +156,21 @@ std::vector<std::pair<int, int>> coalesce_target_runs(const int16_t* buf, int fi
     return out;
 }
 
+TargetDash target_dash_pattern(int32_t plot_width, int32_t plot_height) {
+    // The plot size whose pattern is the reference 6/4, and the bounds.
+    constexpr int32_t kReferenceSide = 300;
+    constexpr int32_t kReferenceDash = 6;
+    constexpr int32_t kMinDash = 2;
+    constexpr int32_t kMaxDash = 10;
+    const int32_t side = LV_MAX(0, LV_MIN(plot_width, plot_height));
+    // Rounded to the nearest whole pixel: a dash per 50px of the shorter side.
+    const int32_t step = kReferenceSide / kReferenceDash;
+    const int32_t dash = LV_CLAMP(kMinDash, (side + step / 2) / step, kMaxDash);
+    // Gaps two thirds of the dash, rounded, so on and off stay in proportion.
+    const int32_t gap = LV_MAX(kMinDash, (dash * 2 + 1) / 3);
+    return {dash, gap};
+}
+
 // How many base ticks to advance between drawn X-axis labels so the labels do
 // not run into each other. Each of the tick_count labels gets an equal share of
 // plot_width; if that share is narrower than label_width + min_gap, only every
@@ -177,7 +193,7 @@ int label_tick_stride(int32_t plot_width, int tick_count, int32_t label_width, i
     return stride;
 }
 
-} // namespace helix::temp_graph_internal
+} // namespace helix::temp_graph::detail
 
 // First tick at or after `leftmost`, snapped to a whole multiple of `interval`
 // counted from the epoch. Shared by the grid lines and the labels so a thinned
@@ -313,13 +329,11 @@ static void update_max_visible_temp(ui_temp_graph_t* graph) {
 
     float max_temp = graph->min_temp; // Start at minimum
 
-    // Scan all series to find the maximum visible temperature
     for (int i = 0; i < UI_TEMP_GRAPH_MAX_SERIES; i++) {
         ui_temp_series_meta_t* meta = &graph->series_meta[i];
         if (!meta->chart_series || !meta->visible)
             continue;
 
-        // Get series data array from LVGL chart
         uint32_t point_count = 0;
         int32_t* y_points = lv_chart_get_series_y_array(graph->chart, meta->chart_series);
         if (!y_points)
@@ -327,7 +341,6 @@ static void update_max_visible_temp(ui_temp_graph_t* graph) {
 
         point_count = lv_chart_get_point_count(graph->chart);
 
-        // Find max in this series (skip uninitialized LV_CHART_POINT_NONE values)
         for (uint32_t j = 0; j < point_count; j++) {
             // Skip uninitialized points (LVGL sets these to LV_CHART_POINT_NONE = INT32_MAX)
             if (y_points[j] == LV_CHART_POINT_NONE)
@@ -348,69 +361,99 @@ static void update_max_visible_temp(ui_temp_graph_t* graph) {
     graph->max_visible_temp = max_temp;
 }
 
-// Over-range point masking: temporarily replace data points exceeding the Y-axis range
-// with LV_CHART_POINT_NONE so LVGL draws gaps instead of misleading clamped flat bars.
-// Original values are saved and restored after drawing completes.
-struct overrange_save_t {
-    int32_t* location; // Pointer into LVGL's y_points array
-    int32_t value;     // Original value
-};
-// Keyed by graph so concurrently-drawn charts (overlay + mini graph + widget) do
-// not clobber each other's saved points. A single file-static vector was a
-// correctness bug: chart B's DRAW_MAIN_BEGIN would clear chart A's saved
-// pointers before chart A's DRAW_MAIN_END could restore them, leaving chart A's
-// over-range points stuck at LV_CHART_POINT_NONE (line gaps / frozen segments)
-// until the next data write.
-static helix::FlatMap<ui_temp_graph_t*, std::vector<overrange_save_t>> s_overrange_saved;
+namespace helix::temp_graph {
 
-// DRAW_MAIN_BEGIN: mask over-range points before LVGL draws chart lines
-static void mask_overrange_begin_cb(lv_event_t* e) {
-    auto* graph = static_cast<ui_temp_graph_t*>(lv_event_get_user_data(e));
-    if (!graph || !graph->chart)
-        return;
+std::vector<LinePoint> series_line_points(const int32_t* y_data, uint32_t start, int32_t pc,
+                                          int32_t cw, int32_t ch, int32_t y_min, int32_t y_max) {
+    std::vector<LinePoint> out;
+    if (!y_data || pc < 2 || cw < 2 || ch <= 0 || y_max <= y_min) {
+        return out;
+    }
+    const auto value = [&](int32_t idx) {
+        const int32_t v = y_data[(start + static_cast<uint32_t>(idx)) % static_cast<uint32_t>(pc)];
+        return v != LV_CHART_POINT_NONE && v > y_max ? LV_CHART_POINT_NONE : v;
+    };
 
-    std::vector<overrange_save_t>& saved = s_overrange_saved[graph];
-    saved.clear();
-
-    int32_t y_max = static_cast<int32_t>(graph->max_temp * kTempScale);
-    uint32_t pc = lv_chart_get_point_count(graph->chart);
-
-    for (int i = 0; i < UI_TEMP_GRAPH_MAX_SERIES; i++) {
-        ui_temp_series_meta_t* meta = &graph->series_meta[i];
-        if (!meta->chart_series || !meta->visible)
-            continue;
-
-        int32_t* y_data = lv_chart_get_series_y_array(graph->chart, meta->chart_series);
-        if (!y_data)
-            continue;
-
-        for (uint32_t j = 0; j < pc; j++) {
-            if (y_data[j] != LV_CHART_POINT_NONE && y_data[j] > y_max) {
-                saved.push_back({&y_data[j], y_data[j]});
-                y_data[j] = LV_CHART_POINT_NONE;
+    // The sleeve: from the segment's first vertex, the slopes that keep every
+    // column since within kLineTolerance of its own row. A column that empties
+    // it ends the segment at the column before, on the slope the sleeve still
+    // allows, and that vertex starts the next segment.
+    bool open = false;
+    LinePoint anchor{0, 0.0f};
+    int32_t last_x = 0;
+    float last_y = 0.0f;
+    float slope_lo = 0.0f;
+    float slope_hi = 0.0f;
+    const auto close_segment = [&]() {
+        const float dx = static_cast<float>(last_x - anchor.x);
+        const float exact = dx > 0.0f ? (last_y - anchor.y) / dx : 0.0f;
+        const float slope = LV_CLAMP(slope_lo, exact, slope_hi);
+        return LinePoint{last_x, anchor.y + slope * dx};
+    };
+    out.reserve(64);
+    for (int32_t x = 0; x < cw; x++) {
+        int32_t idx = 0;
+        int32_t frac = 0;
+        column_to_point(x, cw, pc, idx, frac);
+        int32_t row = column_curve_y(value(idx), value(idx + 1), frac, y_min, y_max, ch);
+        if (row == kColumnNotDrawn) {
+            if (open) {
+                if (last_x > anchor.x)
+                    out.push_back(close_segment());
+                out.push_back({x, 0.0f, true});
+                open = false;
             }
+            continue;
         }
+        const float y = static_cast<float>(row > ch - 1 ? ch - 1 : row);
+        if (!open) {
+            anchor = {x, y};
+            out.push_back(anchor);
+            open = true;
+            slope_lo = -1e9f;
+            slope_hi = 1e9f;
+            last_x = x;
+            last_y = y;
+            continue;
+        }
+        const auto bounds = [&](const LinePoint& from, float& lo, float& hi) {
+            const float dx = static_cast<float>(x - from.x);
+            lo = (y - from.y - kLineTolerance) / dx;
+            hi = (y - from.y + kLineTolerance) / dx;
+        };
+        float lo = 0.0f;
+        float hi = 0.0f;
+        bounds(anchor, lo, hi);
+        if (LV_MAX(slope_lo, lo) > LV_MIN(slope_hi, hi)) {
+            anchor = close_segment();
+            out.push_back(anchor);
+            bounds(anchor, slope_lo, slope_hi);
+        } else {
+            slope_lo = LV_MAX(slope_lo, lo);
+            slope_hi = LV_MIN(slope_hi, hi);
+        }
+        last_x = x;
+        last_y = y;
     }
+    if (open && last_x > anchor.x) {
+        out.push_back(close_segment());
+    }
+    return out;
 }
 
-// DRAW_MAIN_END: restore original values so gradient callback sees full data
-static void mask_overrange_end_cb(lv_event_t* e) {
-    auto* graph = static_cast<ui_temp_graph_t*>(lv_event_get_user_data(e));
-    if (!graph)
-        return;
-
-    auto it = s_overrange_saved.find(graph);
-    if (it == s_overrange_saved.end())
-        return;
-
-    for (auto& saved : it->second) {
-        *saved.location = saved.value;
-    }
-    it->second.clear();
+int32_t series_stroke_width(int32_t plot_width, int32_t plot_height) {
+    // A pixel of width per 120 px of the shorter side, rounded, within 2-4.
+    constexpr int32_t kPxPerStroke = 120;
+    constexpr int32_t kMinStroke = 2;
+    constexpr int32_t kMaxStroke = 4;
+    const int32_t side = LV_MAX(0, LV_MIN(plot_width, plot_height));
+    return LV_CLAMP(kMinStroke, (side + kPxPerStroke / 2) / kPxPerStroke, kMaxStroke);
 }
+
+} // namespace helix::temp_graph
 
 // See temp_graph_internal.h for the doc comment — shared with the hit test.
-namespace helix::temp_graph_internal {
+namespace helix::temp_graph::detail {
 
 bool temp_graph_compute_geometry(ui_temp_graph_t* graph, temp_graph_geometry_t* g) {
     lv_obj_t* chart = graph->chart;
@@ -453,7 +496,7 @@ bool temp_graph_compute_geometry(ui_temp_graph_t* graph, temp_graph_geometry_t* 
     return true;
 }
 
-} // namespace helix::temp_graph_internal
+} // namespace helix::temp_graph::detail
 
 // Render the per-column gradient fill for every visible series into `target`,
 // with column 0 at x_off and the chart floor at y_off + ch (content-relative
@@ -591,15 +634,25 @@ static bool gradient_ensure_cache_buf(ui_temp_graph_t* graph, const temp_graph_g
 
     if (!graph->gradient_cache_buf || graph->gradient_cache_w != g.cw ||
         graph->gradient_cache_h != g.ch) {
-        // The draw callback blits the old buffer; drain before replacing it.
-        helix::safe_draw_buf_destroy(graph->gradient_cache_buf, "tg_grad");
+        // The old buffer is freed only after the canvas lets go of it:
+        // lv_canvas_set_draw_buf() and lv_image_set_src() read the canvas's
+        // current image source, and a freed one is a use-after-free read.
+        lv_draw_buf_t* old_buf = graph->gradient_cache_buf;
         graph->gradient_cache_buf = lv_draw_buf_create(g.cw, g.ch, LV_COLOR_FORMAT_ARGB8888, 0);
         if (graph->gradient_cache_buf) {
+            // Cleared before set_draw_buf: its image-source probe reads the pixels.
+            lv_draw_buf_clear(graph->gradient_cache_buf, nullptr);
             // Bind the draw-buf directly. lv_canvas_set_buffer() would treat its
             // pointer arg as raw pixel data; passing a lv_draw_buf_t* there makes
             // the canvas rasterize ~cw*ch*4 bytes onto the 40-byte struct address
             // (heap overrun). set_draw_buf assigns the buffer as-is.
             lv_canvas_set_draw_buf(graph->gradient_canvas, graph->gradient_cache_buf);
+        } else if (old_buf) {
+            lv_image_set_src(graph->gradient_canvas, nullptr);
+        }
+        // The draw callback blits the old buffer; this drains it before the free.
+        helix::safe_draw_buf_destroy(old_buf, "tg_grad");
+        if (graph->gradient_cache_buf) {
             graph->gradient_cache_w = g.cw;
             graph->gradient_cache_h = g.ch;
             graph->gradient_cache_dirty = true;
@@ -701,6 +754,20 @@ static bool gradient_series_fit(const ui_temp_graph_t* graph) {
     return count_visible_series(graph) <= 3;
 }
 
+// Frees the gradient buffer of a graph nobody can see. The canvas lets go of it
+// first, and the free waits out any blend of it still in flight.
+static void gradient_release_cache_buf(ui_temp_graph_t* graph) {
+    if (!graph->gradient_cache_buf)
+        return;
+    if (graph->gradient_canvas)
+        lv_image_set_src(graph->gradient_canvas, nullptr);
+    helix::safe_draw_buf_destroy(graph->gradient_cache_buf, "tg_grad");
+    graph->gradient_cache_w = 0;
+    graph->gradient_cache_h = 0;
+    graph->gradient_cache_dirty = true;
+    graph->gradient_cache_sig_valid = false;
+}
+
 // Recompute the cached gradient buffer. lv_canvas_init_layer / finish_layer run a
 // nested synchronous draw dispatch and end with lv_obj_invalidate(canvas), which
 // is ILLEGAL during an active render pass (disp->rendering_in_progress) — doing it
@@ -769,10 +836,10 @@ static void gradient_recompute(ui_temp_graph_t* graph) {
                                .count();
     graph->gradient_render_us_total += static_cast<uint64_t>(render_us);
     ++graph->gradient_render_count;
-    // debug, not info: the measurement is done (K2 Plus: 167ms median before,
-    // ~10ms after), and a line every couple of seconds on every printer forever
-    // is not worth it. HELIX_TEMP_GRAPH_GRAD_SKIP=0 plus -vv brings it back.
-    spdlog::debug("[TempGraph {}] gradient render #{} ({}x{}, {} series) {}us "
+    // Trace: a visible graph re-renders every few seconds, and at debug this line
+    // alone would fill most of a small device's bundle log ring within an hour.
+    // -vvv brings it back for profiling.
+    spdlog::trace("[TempGraph {}] gradient render #{} ({}x{}, {} series) {}us "
                   "[fill {}us init {}us cols {}us finish {}us] [skipped {}, mean {}us]",
                   static_cast<const void*>(graph), graph->gradient_render_count, g.cw, g.ch,
                   graph->series_count, render_us, t_fill, t_init, t_cols, t_finish,
@@ -786,16 +853,24 @@ static void gradient_recompute(ui_temp_graph_t* graph) {
 // A stale cache is rebuilt after layout and before anything draws, so the frame
 // that shows new data blits the gradient once. Left to the draw callback, that
 // frame draws it directly and the recompute it schedules repaints the chart.
+//
+// A graph off screen (its panel left, an overlay closed) gives its cache back; the
+// first frame that shows it again draws directly and rebuilds the cache.
 static void gradient_render_start_cb(lv_event_t* e) {
     auto* graph = static_cast<ui_temp_graph_t*>(lv_event_get_user_data(e));
-    if (graph->chart && graph->gradient_cache_dirty && gradient_series_fit(graph) &&
-        lv_obj_is_visible(graph->chart))
+    if (!graph->chart)
+        return;
+    if (!lv_obj_is_visible(graph->chart)) {
+        gradient_release_cache_buf(graph);
+        return;
+    }
+    if (graph->gradient_cache_dirty && gradient_series_fit(graph))
         gradient_recompute(graph);
 }
 
 // Render gradient fills by reading chart data directly.
-// LVGL 9.5 changed DRAW_TASK_ADDED to fire during rendering (after all draw events),
-// so we can no longer add draw tasks from that callback. Instead, we compute pixel
+// LVGL 9.5 fires DRAW_TASK_ADDED during rendering (after all draw events), so draw
+// tasks cannot be added from that callback. Instead, we compute pixel
 // positions from the raw chart series data and draw gradient fills in DRAW_MAIN_END.
 static void draw_gradient_cb(lv_event_t* e) {
     ui_temp_graph_t* graph = static_cast<ui_temp_graph_t*>(lv_event_get_user_data(e));
@@ -863,7 +938,7 @@ static void apply_top_pad(ui_temp_graph_t* graph) {
     lv_obj_set_style_pad_top(graph->chart, top_pad, LV_PART_MAIN);
 }
 
-lv_area_t helix::temp_graph_internal::temp_graph_legend_row(ui_temp_graph_t* graph) {
+lv_area_t helix::temp_graph::detail::temp_graph_legend_row(ui_temp_graph_t* graph) {
     lv_area_t row{0, 0, -1, -1};
     if (!graph || !graph->chart || !legend_drawn(graph))
         return row;
@@ -885,7 +960,7 @@ static void draw_legend_cb(lv_event_t* e) {
         return;
 
     lv_obj_t* chart = graph->chart;
-    lv_area_t row = helix::temp_graph_internal::temp_graph_legend_row(graph);
+    lv_area_t row = helix::temp_graph::detail::temp_graph_legend_row(graph);
     if (row.x2 < row.x1)
         return;
 
@@ -895,7 +970,6 @@ static void draw_legend_cb(lv_event_t* e) {
 
     int visible_count = count_visible_series(graph);
 
-    // Layout constants
     const lv_font_t* font = theme_manager_get_font("font_xs");
     int32_t font_h = theme_manager_get_font_height(font);
     int32_t chip_h = row.y2 - row.y1 + 1;
@@ -931,11 +1005,9 @@ static void draw_legend_cb(lv_event_t* e) {
         if (!meta->chart_series || !meta->visible)
             continue;
 
-        // Copy name to persistent buffer
         strncpy(legend_bufs[buf_idx], meta->name, 31);
         legend_bufs[buf_idx][31] = '\0';
 
-        // Measure text width
         lv_point_t txt_size;
         lv_text_get_size(&txt_size, legend_bufs[buf_idx], font, 0, 0, LV_COORD_MAX,
                          LV_TEXT_FLAG_NONE);
@@ -989,7 +1061,6 @@ static void draw_legend_cb(lv_event_t* e) {
             return;
         }
 
-        // Draw chip background (semi-transparent dark)
         lv_draw_rect_dsc_t rect_dsc;
         lv_draw_rect_dsc_init(&rect_dsc);
         rect_dsc.bg_color = graph->cached_graph_bg;
@@ -1003,7 +1074,6 @@ static void draw_legend_cb(lv_event_t* e) {
         chip_area.y2 = y + chip_h;
         lv_draw_rect(layer, &rect_dsc, &chip_area);
 
-        // The series colour as a swatch circle
         lv_area_t swatch_area;
         swatch_area.x1 = x + chip_pad_h;
         swatch_area.y1 = y + (chip_h - swatch_size) / 2;
@@ -1013,7 +1083,6 @@ static void draw_legend_cb(lv_event_t* e) {
         swatch_paint.colors = {meta->color};
         helix::ui::draw_swatch(layer, swatch_area, swatch_paint);
 
-        // Draw series name label
         lv_draw_label_dsc_t label_dsc;
         lv_draw_label_dsc_init(&label_dsc);
         label_dsc.color = lv_obj_get_style_text_color(chart, LV_PART_MAIN);
@@ -1029,7 +1098,6 @@ static void draw_legend_cb(lv_event_t* e) {
         label_area.y2 = label_area.y1 + font_h;
         lv_draw_label(layer, &label_dsc, &label_area);
 
-        // Advance to next chip position (horizontal flow)
         x += chip_w + chip_gap;
         buf_idx++;
         chips_drawn++;
@@ -1037,9 +1105,7 @@ static void draw_legend_cb(lv_event_t* e) {
     }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
 // Shared plot geometry — one definition for every draw hook
-// ─────────────────────────────────────────────────────────────────────────────
 
 // The chart's plot rectangle in absolute screen coordinates: the area inside
 // the widget's padding that every hook interpolates data positions across.
@@ -1076,7 +1142,7 @@ static temp_graph_plot_area_t temp_graph_plot_area(lv_obj_t* chart) {
 // The labels and the grid both derive from this; one source is what actually
 // guarantees a grid line under every label. See temp_graph_internal.h for the
 // struct's doc comment — shared with the hit test.
-namespace helix::temp_graph_internal {
+namespace helix::temp_graph::detail {
 
 temp_graph_time_axis_t temp_graph_time_axis(const ui_temp_graph_t* graph) {
     temp_graph_time_axis_t t;
@@ -1097,7 +1163,64 @@ temp_graph_time_axis_t temp_graph_time_axis(const ui_temp_graph_t* graph) {
     return t;
 }
 
-} // namespace helix::temp_graph_internal
+} // namespace helix::temp_graph::detail
+
+// Draw each visible series as one continuous line through the curve's row in
+// every pixel column (helix::temp_graph::series_line_points), on top of the
+// gradient so the line covers the fill's top edge. One polyline draw task per
+// series; collinear columns collapse, so a held temperature is one segment, and
+// round caps close the joins between segments.
+static void draw_series_lines_cb(lv_event_t* e) {
+    ui_temp_graph_t* graph = static_cast<ui_temp_graph_t*>(lv_event_get_user_data(e));
+    if (!graph || !graph->chart || graph->series_count == 0)
+        return;
+    lv_layer_t* layer = lv_event_get_layer(e);
+    if (!layer)
+        return;
+    temp_graph_geometry_t g;
+    if (!temp_graph_compute_geometry(graph, &g))
+        return;
+
+    lv_draw_line_dsc_t line_dsc;
+    lv_draw_line_dsc_init(&line_dsc);
+    line_dsc.base.layer = layer;
+    line_dsc.width = helix::temp_graph::series_stroke_width(g.cw, g.ch);
+    line_dsc.round_start = 1;
+    line_dsc.round_end = 1;
+    line_dsc.opa = LV_OPA_COVER;
+
+    std::vector<lv_point_precise_t> points;
+    for (int s = 0; s < UI_TEMP_GRAPH_MAX_SERIES; s++) {
+        ui_temp_series_meta_t* meta = &graph->series_meta[s];
+        if (!meta->chart_series || !meta->visible)
+            continue;
+        int32_t* y_data = lv_chart_get_series_y_array(graph->chart, meta->chart_series);
+        if (!y_data)
+            continue;
+        const auto line = helix::temp_graph::series_line_points(
+            y_data, lv_chart_get_x_start_point(graph->chart, meta->chart_series),
+            static_cast<int32_t>(g.point_count), g.cw, g.ch, g.y_min, g.y_max);
+        if (line.size() < 2)
+            continue;
+        points.clear();
+        points.reserve(line.size());
+        for (const auto& p : line) {
+            if (p.brk) {
+                points.push_back({LV_DRAW_LINE_POINT_NONE, LV_DRAW_LINE_POINT_NONE});
+            } else {
+                // The renderer draws whole pixels: round to the nearest row.
+                points.push_back(
+                    {static_cast<lv_value_precise_t>(g.cx1 + p.x),
+                     static_cast<lv_value_precise_t>(g.cy1 + static_cast<int32_t>(p.y + 0.5f))});
+            }
+        }
+        line_dsc.color = meta->color;
+        line_dsc.points = points.data();
+        line_dsc.point_cnt = static_cast<int32_t>(points.size());
+        // lv_draw_line copies the points into its task, so the buffer is reused.
+        lv_draw_line(layer, &line_dsc);
+    }
+}
 
 // Draw target lines: time-varying step trace (TARGET_HISTORY on, default) or
 // a single horizontal dashed line at the current setpoint (TARGET_HISTORY off).
@@ -1117,7 +1240,6 @@ static void draw_target_lines_cb(lv_event_t* e) {
     if (!layer)
         return;
 
-    // Content area (inside padding)
     const temp_graph_plot_area_t plot = temp_graph_plot_area(chart);
     const int32_t cx1 = plot.x1;
     const int32_t cx2 = plot.x2;
@@ -1129,6 +1251,7 @@ static void draw_target_lines_cb(lv_event_t* e) {
         return;
 
     bool history_mode = (graph->features & TEMP_GRAPH_FEATURE_TARGET_HISTORY) != 0;
+    const auto dash = helix::temp_graph::detail::target_dash_pattern(chart_width, chart_height);
 
     for (int i = 0; i < UI_TEMP_GRAPH_MAX_SERIES; i++) {
         ui_temp_series_meta_t* meta = &graph->series_meta[i];
@@ -1140,9 +1263,7 @@ static void draw_target_lines_cb(lv_event_t* e) {
         // accent tick at the current setpoint stays full-color for emphasis.
         lv_color_t muted = mute_color(meta->color, LV_OPA_30, graph->cached_graph_bg);
 
-        // -----------------------------------------------------------------
         // Legacy horizontal-line mode (fallback when TARGET_HISTORY is off)
-        // -----------------------------------------------------------------
         if (!history_mode) {
             int32_t content_y =
                 chart_height - lv_map(static_cast<int32_t>(meta->target_temp * kTempScale),
@@ -1158,8 +1279,8 @@ static void draw_target_lines_cb(lv_event_t* e) {
             line_dsc.base.layer = layer;
             line_dsc.color = muted;
             line_dsc.width = 1;
-            line_dsc.dash_width = 6;
-            line_dsc.dash_gap = 4;
+            line_dsc.dash_width = dash.dash;
+            line_dsc.dash_gap = dash.gap;
             line_dsc.p1.x = cx1;
             line_dsc.p1.y = abs_y;
             line_dsc.p2.x = cx2;
@@ -1168,9 +1289,7 @@ static void draw_target_lines_cb(lv_event_t* e) {
             continue;
         }
 
-        // -----------------------------------------------------------------
         // History mode — polyline of target_deci_buf samples with breaks
-        // -----------------------------------------------------------------
         if (!meta->target_deci_buf || meta->target_head <= 0)
             continue;
 
@@ -1198,17 +1317,16 @@ static void draw_target_lines_cb(lv_event_t* e) {
             return cy1 + content_y;
         };
 
-        // Walk segments and draw dashed line between consecutive points within a segment.
         lv_draw_line_dsc_t seg_dsc;
         lv_draw_line_dsc_init(&seg_dsc);
         seg_dsc.base.layer = layer;
         seg_dsc.color = muted;
         seg_dsc.width = 1;
-        seg_dsc.dash_width = 6;
-        seg_dsc.dash_gap = 4;
+        seg_dsc.dash_width = dash.dash;
+        seg_dsc.dash_gap = dash.gap;
 
-        auto segments = helix::temp_graph_internal::segment_target_buf(meta->target_deci_buf,
-                                                                       meta->target_head);
+        auto segments =
+            helix::temp_graph::detail::segment_target_buf(meta->target_deci_buf, meta->target_head);
 
         for (const auto& seg : segments) {
             // Vertical riser at segment start (target transitioned from 0 → value).
@@ -1234,8 +1352,8 @@ static void draw_target_lines_cb(lv_event_t* e) {
             // single line so a held setpoint draws one dashed line instead of
             // one sub-pixel line per sample (#979 — the per-frame cost that
             // froze the touch UI on slow 32-bit boards). Geometry is identical.
-            auto runs = helix::temp_graph_internal::coalesce_target_runs(meta->target_deci_buf,
-                                                                         seg.first, seg.second);
+            auto runs = helix::temp_graph::detail::coalesce_target_runs(meta->target_deci_buf,
+                                                                        seg.first, seg.second);
             for (const auto& run : runs) {
                 seg_dsc.p1.x = x_for_index(run.first);
                 seg_dsc.p1.y = y_for_deci(meta->target_deci_buf[run.first]);
@@ -1293,9 +1411,7 @@ static void draw_x_axis_labels_cb(lv_event_t* e) {
     const int32_t content_x1 = plot.x1;
     const int32_t content_x2 = plot.x2;
 
-    // Setup label descriptor - match Y-axis label style exactly
-    // Y-axis labels use configurable font and get their color from LVGL's theme default
-    // We get the text color from the chart's LV_PART_TICKS style (used for axis labels)
+    // Match the Y-axis labels: the configurable axis font and the chart's text color
     lv_draw_label_dsc_t label_dsc;
     lv_draw_label_dsc_init(&label_dsc);
     label_dsc.color = lv_obj_get_style_text_color(chart, LV_PART_MAIN); // Use chart's text color
@@ -1316,7 +1432,6 @@ static void draw_x_axis_labels_cb(lv_event_t* e) {
         theme_manager_get_font_height(graph->axis_font); // Configurable axis font
     // Add small gap between chart content and X-axis labels
     int32_t space_xs = theme_manager_get_spacing("space_xs"); // 4/5/6px gap
-    // Position below chart content with responsive gap
     int32_t label_y = coords.y2 - pad_bottom + space_xs;
 
     // The time axis picks its cadence from elapsed time alone, so on a narrow
@@ -1344,8 +1459,8 @@ static void draw_x_axis_labels_cb(lv_event_t* e) {
             widest_label = tick_size.x;
     }
 
-    const int stride = helix::temp_graph_internal::label_tick_stride(content_width, base_tick_count,
-                                                                     widest_label, label_gap);
+    const int stride = helix::temp_graph::detail::label_tick_stride(content_width, base_tick_count,
+                                                                    widest_label, label_gap);
     const int64_t label_interval_ms = axis.interval_ms * stride;
     const int64_t first_label_ms = align_first_tick(leftmost_ms, label_interval_ms);
 
@@ -1359,18 +1474,15 @@ static void draw_x_axis_labels_cb(lv_event_t* e) {
     // nice boundary at or after the left edge.
     for (int64_t label_time_ms = first_label_ms; label_time_ms <= latest_ms;
          label_time_ms += label_interval_ms) {
-        // Calculate X position for this time
         // Position is proportional: (time - leftmost) / total_display_time * width
         int64_t time_offset = label_time_ms - leftmost_ms;
         int32_t label_x = content_x1 + static_cast<int32_t>((time_offset * content_width) /
                                                             total_display_time_ms);
 
-        // Skip if outside chart bounds
         if (label_x < content_x1 || label_x > content_x2) {
             continue;
         }
 
-        // Format time via central formatter (handles 12H/24H, leading zero strip)
         time_t time_sec = static_cast<time_t>(label_time_ms / 1000);
         struct tm tm_buf {};
         localtime_r(&time_sec, &tm_buf);
@@ -1382,7 +1494,6 @@ static void draw_x_axis_labels_cb(lv_event_t* e) {
         strncpy(time_str, formatted.c_str(), 11);
         time_str[11] = '\0';
 
-        // Skip duplicate labels (same HH:MM)
         if (strcmp(time_str, prev_label) == 0) {
             continue;
         }
@@ -1433,11 +1544,10 @@ static void draw_x_axis_labels_cb(lv_event_t* e) {
         strncpy(now_str, now_formatted.c_str(), 11);
         now_str[11] = '\0';
 
-        // Only draw if different from last label
         if (strcmp(now_str, prev_label) != 0) {
-            // Box ends on the right edge of the content area. The old fixed box
-            // ran 36px past it, and no ext_draw_size covers the overhang, so the
-            // tail of the time was clipped away.
+            // Box ends on the right edge of the content area: no ext_draw_size
+            // covers an overhang, so a box running past it would clip the tail of
+            // the time.
             lv_point_t now_size;
             lv_text_get_size(&now_size, now_str, graph->axis_font, 0, 0, LV_COORD_MAX,
                              LV_TEXT_FLAG_NONE);
@@ -1494,15 +1604,36 @@ static void draw_grid_lines_cb(lv_event_t* e) {
     line_dsc.width = 1;
     line_dsc.opa = LV_OPA_30;
 
-    // Draw horizontal grid lines (5 lines = 4 divisions)
-    constexpr int kHDivisions = 5;
-    for (int i = 0; i <= kHDivisions; i++) {
-        int32_t y = content_y1 + (content_height * i) / kHDivisions;
-        line_dsc.p1.x = content_x1;
-        line_dsc.p1.y = y;
-        line_dsc.p2.x = content_x2;
-        line_dsc.p2.y = y;
-        lv_draw_line(layer, &line_dsc);
+    const float temp_range = graph->max_temp - graph->min_temp;
+    if (graph->grid_on_y_ticks && graph->y_axis_increment > 0 && temp_range > 0) {
+        // One line under each Y label, from the same ticks the labels use.
+        const auto ticks =
+            helix::units::temp_axis_ticks(graph->min_temp, graph->max_temp, graph->y_axis_increment,
+                                          helix::units::display_temp_unit());
+        for (const helix::units::TempAxisTick& tick : ticks) {
+            const float fraction =
+                (graph->max_temp - static_cast<float>(tick.celsius)) / temp_range;
+            const int32_t y = content_y1 + static_cast<int32_t>(fraction * content_height);
+            line_dsc.p1.x = content_x1;
+            line_dsc.p1.y = y;
+            line_dsc.p2.x = content_x2;
+            line_dsc.p2.y = y;
+            lv_draw_line(layer, &line_dsc);
+        }
+    } else {
+        // Draw the horizontal grid lines: kHDivisions + 1 lines bound kHDivisions divisions
+        constexpr int kHDivisions = 5;
+        for (int i = 0; i <= kHDivisions; i++) {
+            int32_t y = content_y1 + (content_height * i) / kHDivisions;
+            line_dsc.p1.x = content_x1;
+            line_dsc.p1.y = y;
+            line_dsc.p2.x = content_x2;
+            line_dsc.p2.y = y;
+            lv_draw_line(layer, &line_dsc);
+        }
+    }
+    if (!graph->time_grid) {
+        return;
     }
 
     // Vertical grid lines sit at TIME-BASED positions from the same axis the
@@ -1546,7 +1677,6 @@ static void draw_y_axis_labels_cb(lv_event_t* e) {
         return; // Y-axis labels disabled or invalid config
     }
 
-    // Get chart bounds and content area
     lv_area_t coords;
     lv_obj_get_coords(chart, &coords);
     int32_t pad_top = lv_obj_get_style_pad_top(chart, LV_PART_MAIN);
@@ -1566,16 +1696,13 @@ static void draw_y_axis_labels_cb(lv_event_t* e) {
     label_dsc.align = LV_TEXT_ALIGN_RIGHT; // Right-align Y-axis labels
     label_dsc.opa = lv_obj_get_style_text_opa(chart, LV_PART_MAIN);
 
-    // Y-axis label dimensions (for positioning)
     int32_t label_height = theme_manager_get_font_height(graph->axis_font);
     int32_t label_width = graph->y_axis_width; // Use configured width
 
-    // Temperature range
     float temp_range = graph->max_temp - graph->min_temp;
     if (temp_range <= 0)
         return;
 
-    // Draw labels at each temperature increment
     // Use static buffer array - LVGL may defer draw and need persistent strings
     static char temp_str_buf[8][8]; // 8 labels max (0, 80, 160, 240, 320 = 5 for nozzle)
     static int temp_str_idx = 0;
@@ -1601,11 +1728,9 @@ static void draw_y_axis_labels_cb(lv_event_t* e) {
         if (label_y + label_height > coords.y2)
             continue; // Skip if below chart
 
-        // Format temperature string into persistent buffer
         char* temp_str = temp_str_buf[temp_str_idx++ % 8];
         snprintf(temp_str, 8, "%d°", tick.label);
 
-        // Draw label in left padding area (to the left of chart content)
         lv_area_t label_area;
         label_area.x1 = coords.x1;
         label_area.y1 = label_y;
@@ -1629,13 +1754,21 @@ static void theme_change_cb(lv_observer_t* observer, lv_subject_t* subject) {
     graph->cached_grid_color = theme_manager_get_color("elevated_bg");
     graph->cached_graph_bg = theme_manager_get_color("screen_bg");
 
+    // A series in a palette color keeps its slot in the new theme's set; the
+    // line, fill, legend and caption all read meta->color.
+    for (int i = 0; i < UI_TEMP_GRAPH_MAX_SERIES; i++) {
+        ui_temp_series_meta_t* meta = &graph->series_meta[i];
+        if (!meta->chart_series)
+            continue;
+        meta->color = helix::temp_graph_series_color_for_theme(meta->color);
+        lv_chart_set_series_color(graph->chart, meta->chart_series, meta->color);
+    }
+
     // Series gradient colors derive from the theme — recompute the cached fill.
     mark_gradient_cache_dirty(graph);
 
-    // Re-apply themed background color
     lv_obj_set_style_bg_color(graph->chart, graph->cached_graph_bg, LV_PART_MAIN);
 
-    // Re-apply themed text color for axis labels
     lv_obj_set_style_text_color(graph->chart, theme_manager_get_color("text"), LV_PART_MAIN);
 
     // Force full redraw so draw callbacks (grid, axis labels, gradients) pick up new colors
@@ -1650,7 +1783,6 @@ ui_temp_graph_t* ui_temp_graph_create(lv_obj_t* parent) {
         return nullptr;
     }
 
-    // Allocate graph structure using RAII
     auto graph_ptr = std::make_unique<ui_temp_graph_t>();
     if (!graph_ptr) {
         spdlog::error("[TempGraph] Failed to allocate graph structure");
@@ -1662,7 +1794,6 @@ ui_temp_graph_t* ui_temp_graph_create(lv_obj_t* parent) {
     // would be redundant and would overwrite those constructed members.
     ui_temp_graph_t* graph = graph_ptr.get();
 
-    // Initialize defaults
     graph->point_count = UI_TEMP_GRAPH_DEFAULT_POINTS;
     graph->min_temp = UI_TEMP_GRAPH_DEFAULT_MIN_TEMP;
     graph->max_temp = UI_TEMP_GRAPH_DEFAULT_MAX_TEMP;
@@ -1692,7 +1823,6 @@ ui_temp_graph_t* ui_temp_graph_create(lv_obj_t* parent) {
         return nullptr; // graph_ptr auto-freed
     }
 
-    // Configure chart
     lv_chart_set_type(graph->chart, LV_CHART_TYPE_LINE);
     lv_chart_set_update_mode(graph->chart, LV_CHART_UPDATE_MODE_SHIFT);
     lv_chart_set_point_count(graph->chart, static_cast<uint32_t>(graph->point_count));
@@ -1706,7 +1836,6 @@ ui_temp_graph_t* ui_temp_graph_create(lv_obj_t* parent) {
     graph->cached_grid_color = theme_manager_get_color("elevated_bg");
     graph->cached_graph_bg = theme_manager_get_color("screen_bg");
 
-    // Style chart background (theme handles colors)
     lv_obj_set_style_bg_opa(graph->chart, LV_OPA_COVER, LV_PART_MAIN);
     lv_obj_set_style_bg_color(graph->chart, graph->cached_graph_bg, LV_PART_MAIN);
     lv_obj_set_style_border_width(graph->chart, 0, LV_PART_MAIN);
@@ -1726,13 +1855,8 @@ ui_temp_graph_t* ui_temp_graph_create(lv_obj_t* parent) {
     int32_t space_sm = theme_manager_get_spacing("space_sm"); // 6/8/10px
     lv_obj_set_style_pad_bottom(graph->chart, space_sm + label_height + space_md, LV_PART_MAIN);
 
-    // Style division lines (theme handles colors)
     lv_obj_set_style_line_width(graph->chart, 1, LV_PART_MAIN);
     lv_obj_set_style_line_opa(graph->chart, LV_OPA_30, LV_PART_MAIN); // Subtle - 30% opacity
-
-    // Style data series lines
-    lv_obj_set_style_line_width(graph->chart, 2, LV_PART_ITEMS);          // Series line thickness
-    lv_obj_set_style_line_opa(graph->chart, LV_OPA_COVER, LV_PART_ITEMS); // Full opacity for series
 
     // Hide point indicators (circles at each data point)
     lv_obj_set_style_width(graph->chart, 0, LV_PART_INDICATOR);
@@ -1744,44 +1868,29 @@ ui_temp_graph_t* ui_temp_graph_create(lv_obj_t* parent) {
     // Disable LVGL's built-in division lines - we draw custom ones constrained to content area
     lv_chart_set_div_line_count(graph->chart, 0, 0);
 
-    // Over-range masking: hide points exceeding Y-axis max during LVGL's line drawing
-    // to prevent misleading clamped flat bars. Points are masked in DRAW_MAIN_BEGIN and
-    // restored in DRAW_MAIN_END (before gradient callback) so gradients still fill to
-    // chart top for over-range data — indicating temperature was present but off-scale.
-    lv_obj_add_event_cb(graph->chart, mask_overrange_begin_cb, LV_EVENT_DRAW_MAIN_BEGIN, graph);
-    lv_obj_add_event_cb(graph->chart, mask_overrange_end_cb, LV_EVENT_DRAW_MAIN_END, graph);
-
-    // Gradient rendering: compute pixel positions from chart data in DRAW_MAIN_END.
-    // Registered AFTER mask_overrange_end_cb so original values are restored before
-    // gradient reads them — gradients will clamp to chart top (via lv_map) which is
-    // the desired visual: gradient fills to top indicating off-scale data.
+    // Gradient, target trace and series lines, in that order, all in
+    // DRAW_MAIN_END from the chart's data: the target sits on the fill and under
+    // the series line, which crosses the fill's top edge. A value over the axis
+    // maximum fills to the top, which says it was present but off-scale, and
+    // breaks the line rather than drawing a clamped bar.
     lv_obj_add_event_cb(graph->chart, draw_gradient_cb, LV_EVENT_DRAW_MAIN_END, graph);
+    lv_obj_add_event_cb(graph->chart, draw_target_lines_cb, LV_EVENT_DRAW_MAIN_END, graph);
+    lv_obj_add_event_cb(graph->chart, draw_series_lines_cb, LV_EVENT_DRAW_MAIN_END, graph);
     lv_display_add_event_cb(lv_obj_get_display(graph->chart), gradient_render_start_cb,
                             LV_EVENT_RENDER_START, graph);
 
-    // Store graph pointer in chart user data for retrieval
     lv_obj_set_user_data(graph->chart, graph);
 
-    // Register delete callback to null out graph->chart on widget destruction
     lv_obj_add_event_cb(graph->chart, chart_delete_cb, LV_EVENT_DELETE, graph);
 
-    // Register resize callback to recalculate value-based cursor positions
     lv_obj_add_event_cb(graph->chart, chart_resize_cb, LV_EVENT_SIZE_CHANGED, nullptr);
 
-    // Register custom grid drawing callback (draws lines constrained to content area)
     lv_obj_add_event_cb(graph->chart, draw_grid_lines_cb, LV_EVENT_DRAW_MAIN, graph);
 
-    // Register X-axis label draw callback (renders time labels directly on canvas)
     lv_obj_add_event_cb(graph->chart, draw_x_axis_labels_cb, LV_EVENT_DRAW_POST, graph);
 
-    // Register Y-axis label draw callback (renders temperature labels directly on canvas)
     lv_obj_add_event_cb(graph->chart, draw_y_axis_labels_cb, LV_EVENT_DRAW_POST, graph);
 
-    // Register custom target line draw callback (replaces LVGL's cursor rendering,
-    // constrained to content area so lines don't bleed into Y-axis labels)
-    lv_obj_add_event_cb(graph->chart, draw_target_lines_cb, LV_EVENT_DRAW_POST, graph);
-
-    // Register legend draw callback (renders color-coded series chips in upper-left)
     lv_obj_add_event_cb(graph->chart, draw_legend_cb, LV_EVENT_DRAW_POST, graph);
 
     // Register tap-to-caption draw callback. Registered unconditionally (like the
@@ -1789,10 +1898,9 @@ ui_temp_graph_t* ui_temp_graph_create(lv_obj_t* parent) {
     // whenever nothing is pinned, and nothing can be pinned while the tooltip is
     // disabled, so there is no behavior difference — only one fewer add/remove
     // pair to keep in sync with ui_temp_graph_set_tooltip_enabled.
-    lv_obj_add_event_cb(graph->chart, helix::temp_graph_internal::temp_graph_tooltip_draw_cb,
+    lv_obj_add_event_cb(graph->chart, helix::temp_graph::detail::temp_graph_tooltip_draw_cb,
                         LV_EVENT_DRAW_POST, graph);
 
-    // Subscribe to theme changes for live color updates
     lv_subject_t* theme_subject = theme_manager_get_changed_subject();
     if (theme_subject) {
         // Tie observer to chart widget — auto-removed when chart is deleted
@@ -1803,7 +1911,6 @@ ui_temp_graph_t* ui_temp_graph_create(lv_obj_t* parent) {
     spdlog::debug("[TempGraph] Created: {} points, {:.0f}-{:.0f}°C range", graph->point_count,
                   graph->min_temp, graph->max_temp);
 
-    // Transfer ownership to caller
     return graph_ptr.release();
 }
 
@@ -1812,7 +1919,7 @@ void ui_temp_graph_destroy(ui_temp_graph_t* graph) {
         return;
 
     // Unconditional — runs regardless of which teardown branch below fires.
-    helix::temp_graph_internal::temp_graph_tooltip_destroy(graph);
+    helix::temp_graph::detail::temp_graph_tooltip_destroy(graph);
 
     // Transfer ownership to RAII wrapper - automatic cleanup
     std::unique_ptr<ui_temp_graph_t> graph_ptr(graph);
@@ -1822,17 +1929,12 @@ void ui_temp_graph_destroy(ui_temp_graph_t* graph) {
     // the timer as well; this is the explicit half, ahead of the teardown below.
     graph_ptr->gradient_refresh.cancel();
 
-    // Drop this graph's over-range save slot so the keyed map doesn't retain a
-    // stale key (the pointer is about to be freed).
-    s_overrange_saved.erase(graph);
-
     // Only clean up series and chart if chart widget still exists.
     // Chart may already be deleted by LVGL parent cascade (chart_delete_cb nulls graph->chart).
     if (graph_ptr->chart) {
         lv_obj_t* chart = graph_ptr->chart;
         crash_handler::breadcrumb::note("tg", "destroy_async", reinterpret_cast<long>(chart));
 
-        // Remove all series (chart-side cleanup).
         for (int i = 0; i < UI_TEMP_GRAPH_MAX_SERIES; i++) {
             if (graph_ptr->series_meta[i].chart_series) {
                 lv_chart_remove_series(chart, graph_ptr->series_meta[i].chart_series);
@@ -1840,19 +1942,12 @@ void ui_temp_graph_destroy(ui_temp_graph_t* graph) {
         }
 
         // Sever every callback that captured `graph` as user_data so the deferred
-        // chart deletion below cannot dereference graph after unique_ptr frees it.
-        // chart_resize_cb is registered with nullptr user_data so it is safe to leave.
-        lv_obj_remove_event_cb(chart, mask_overrange_begin_cb);
-        lv_obj_remove_event_cb(chart, mask_overrange_end_cb);
-        lv_obj_remove_event_cb(chart, draw_gradient_cb);
-        lv_obj_remove_event_cb(chart, chart_delete_cb);
+        // chart deletion below cannot dereference graph after unique_ptr frees it:
+        // every chart callback carrying `graph`, whichever draw hook registered it,
+        // and the display's render-start hook. chart_resize_cb carries nullptr.
+        lv_obj_remove_event_cb_with_user_data(chart, nullptr, graph);
         lv_display_remove_event_cb_with_user_data(lv_obj_get_display(chart),
                                                   gradient_render_start_cb, graph);
-        lv_obj_remove_event_cb(chart, draw_grid_lines_cb);
-        lv_obj_remove_event_cb(chart, draw_x_axis_labels_cb);
-        lv_obj_remove_event_cb(chart, draw_y_axis_labels_cb);
-        lv_obj_remove_event_cb(chart, draw_target_lines_cb);
-        lv_obj_remove_event_cb(chart, draw_legend_cb);
         // temp_graph_tooltip_draw_cb and tooltip_press_cb are severed by
         // temp_graph_tooltip_destroy(), called unconditionally above — before this
         // block runs — so both are already gone here.
@@ -1925,7 +2020,6 @@ SeriesId ui_temp_graph_add_series(ui_temp_graph_t* graph, const char* name, lv_c
         return SeriesId::None;
     }
 
-    // Find next available slot
     int slot = -1;
     for (int i = 0; i < UI_TEMP_GRAPH_MAX_SERIES; i++) {
         if (graph->series_meta[i].chart_series == nullptr) {
@@ -1939,17 +2033,22 @@ SeriesId ui_temp_graph_add_series(ui_temp_graph_t* graph, const char* name, lv_c
         return SeriesId::None;
     }
 
+    // A palette color draws in the active theme's set, whichever set the
+    // caller resolved it from.
+    color = helix::temp_graph_series_color_for_theme(color);
     lv_chart_series_t* ser = lv_chart_add_series(graph->chart, color, LV_CHART_AXIS_PRIMARY_Y);
     if (!ser) {
         spdlog::error("[TempGraph] Failed to create chart series");
         return SeriesId::None;
     }
+    // The chart holds the series' data but never draws it: draw_series_lines_cb
+    // draws every visible series from the same column mapping as the fill.
+    lv_chart_hide_series(graph->chart, ser, true);
 
     // Initialize all points to POINT_NONE (no data) so empty chart doesn't show false history.
     // The gradient callback skips POINT_NONE values when iterating series data.
     lv_chart_set_all_values(graph->chart, ser, LV_CHART_POINT_NONE);
 
-    // Initialize series metadata
     ui_temp_series_meta_t* meta = &graph->series_meta[slot];
     meta->id = static_cast<SeriesId>(graph->next_series_id++);
     meta->chart_series = ser;
@@ -1995,7 +2094,6 @@ void ui_temp_graph_remove_series(ui_temp_graph_t* graph, SeriesId series_id) {
 
     lv_chart_remove_series(graph->chart, meta->chart_series);
 
-    // Free target history buffer
     delete[] meta->target_deci_buf;
 
     // Clear metadata (also zeros target_deci_buf, target_cap and target_head)
@@ -2008,7 +2106,7 @@ void ui_temp_graph_remove_series(ui_temp_graph_t* graph, SeriesId series_id) {
     mark_gradient_cache_dirty(graph);
     apply_top_pad(graph);
 
-    helix::temp_graph_internal::temp_graph_tooltip_on_series_hidden(graph, series_id);
+    helix::temp_graph::detail::temp_graph_tooltip_on_series_hidden(graph, series_id);
 
     spdlog::trace("[TempGraph] Removed series {} ({} series remaining)", series_id,
                   graph->series_count);
@@ -2035,15 +2133,12 @@ void ui_temp_graph_show_series(ui_temp_graph_t* graph, SeriesId series_id, bool 
 
     meta->visible = visible;
 
-    // Use LVGL's public API to hide/show series
-    lv_chart_hide_series(graph->chart, meta->chart_series, !visible);
-
     // Visibility change adds/removes a series' gradient band.
     mark_gradient_cache_dirty(graph);
     apply_top_pad(graph);
 
     if (!visible) {
-        helix::temp_graph_internal::temp_graph_tooltip_on_series_hidden(graph, series_id);
+        helix::temp_graph::detail::temp_graph_tooltip_on_series_hidden(graph, series_id);
     }
 
     lv_obj_invalidate(graph->chart);
@@ -2080,12 +2175,11 @@ void ui_temp_graph_update_series(ui_temp_graph_t* graph, SeriesId series_id, flo
     lv_chart_set_next_value(graph->chart, meta->chart_series,
                             static_cast<int32_t>(temp * kTempScale));
 
-    helix::temp_graph_internal::temp_graph_tooltip_on_sample_pushed(graph, series_id);
+    helix::temp_graph::detail::temp_graph_tooltip_on_sample_pushed(graph, series_id);
 
     // Mirror the push into the parallel target buffer.
     push_target_sample(meta);
 
-    // Update max visible temperature for gradient rendering
     update_max_visible_temp(graph);
 
     // New point shifted the curve — gradient must recompute.
@@ -2138,12 +2232,11 @@ void ui_temp_graph_update_series_with_time(ui_temp_graph_t* graph, SeriesId seri
     lv_chart_set_next_value(graph->chart, meta->chart_series,
                             static_cast<int32_t>(temp * kTempScale));
 
-    helix::temp_graph_internal::temp_graph_tooltip_on_sample_pushed(graph, series_id);
+    helix::temp_graph::detail::temp_graph_tooltip_on_sample_pushed(graph, series_id);
 
     // Mirror the push into the parallel target buffer.
     push_target_sample(meta);
 
-    // Update max visible temperature for gradient rendering
     update_max_visible_temp(graph);
 
     // New point shifted the curve — gradient must recompute.
@@ -2164,7 +2257,6 @@ void ui_temp_graph_set_series_data(ui_temp_graph_t* graph, SeriesId series_id, c
         return;
     }
 
-    // Clear existing data before setting new values
     lv_chart_set_all_values(graph->chart, meta->chart_series, LV_CHART_POINT_NONE);
 
     // Convert float array to int32_t array for LVGL API (using RAII)
@@ -2179,7 +2271,6 @@ void ui_temp_graph_set_series_data(ui_temp_graph_t* graph, SeriesId series_id, c
         values[i] = static_cast<int32_t>(temps[i] * kTempScale);
     }
 
-    // Set data using public API
     lv_chart_set_series_values(graph->chart, meta->chart_series, values.get(),
                                static_cast<size_t>(points_to_copy));
 
@@ -2191,7 +2282,6 @@ void ui_temp_graph_set_series_data(ui_temp_graph_t* graph, SeriesId series_id, c
 
     lv_chart_refresh(graph->chart);
 
-    // Update max visible temperature for gradient rendering
     update_max_visible_temp(graph);
 
     // Bulk data replacement reshapes the curve — gradient must recompute.
@@ -2285,7 +2375,6 @@ void ui_temp_graph_clear(ui_temp_graph_t* graph) {
 
     lv_chart_refresh(graph->chart);
 
-    // Update max visible temperature for gradient rendering
     update_max_visible_temp(graph);
 
     spdlog::trace("[TempGraph] All data cleared");
@@ -2308,7 +2397,6 @@ void ui_temp_graph_clear_series(ui_temp_graph_t* graph, SeriesId series_id) {
 
     lv_chart_refresh(graph->chart);
 
-    // Update max visible temperature for gradient rendering
     update_max_visible_temp(graph);
 
     spdlog::trace("[TempGraph] Series {} '{}' cleared", series_id, meta->name);
@@ -2443,6 +2531,17 @@ void ui_temp_graph_set_series_gradient(ui_temp_graph_t* graph, SeriesId series_i
                   (bottom_opa * 100) / 255, (top_opa * 100) / 255);
 }
 
+void ui_temp_graph_set_grid(ui_temp_graph_t* graph, bool on_y_ticks, bool time_grid) {
+    if (!graph) {
+        return;
+    }
+    graph->grid_on_y_ticks = on_y_ticks;
+    graph->time_grid = time_grid;
+    if (graph->chart) {
+        lv_obj_invalidate(graph->chart);
+    }
+}
+
 void ui_temp_graph_set_y_axis(ui_temp_graph_t* graph, float increment, bool show) {
     if (!graph_usable(graph, __func__)) {
         return;
@@ -2454,7 +2553,6 @@ void ui_temp_graph_set_y_axis(ui_temp_graph_t* graph, float increment, bool show
     // The increment decides which labels exist, so the measured width follows it.
     refresh_y_axis_width(graph);
 
-    // Force redraw to apply changes
     lv_obj_invalidate(graph->chart);
 
     spdlog::trace("[TempGraph] Y-axis config: increment={:.0f}°, show={}", increment, show);
@@ -2466,7 +2564,6 @@ void ui_temp_graph_set_axis_size(ui_temp_graph_t* graph, const char* size) {
         return;
     }
 
-    // Map size name to font token using shared helper
     const char* font_token = theme_manager_size_to_font_token(size, "sm");
 
     // Floor for the Y-axis label width. The real width is measured against the
@@ -2488,13 +2585,11 @@ void ui_temp_graph_set_axis_size(ui_temp_graph_t* graph, const char* size) {
     graph->y_axis_width = measure_y_axis_width(graph);
     int32_t y_axis_width = graph->y_axis_width;
 
-    // Recalculate padding to match new font size
     int32_t space_xs = theme_manager_get_spacing("space_xs");
     int32_t space_sm = theme_manager_get_spacing("space_sm");
     int32_t space_md = theme_manager_get_spacing("space_md");
     int32_t label_height = theme_manager_get_font_height(graph->axis_font);
 
-    // Update padding (tighter for smaller sizes)
     // Top padding must accommodate the full top Y-axis label above the top grid line
     bool is_xs = size && strcmp(size, "xs") == 0;
     int32_t min_top_for_label = label_height;
@@ -2532,11 +2627,9 @@ void ui_temp_graph_set_features(ui_temp_graph_t* graph, uint32_t features) {
         mark_gradient_cache_dirty(graph);
     }
 
-    // Toggle Y-axis via existing API
     bool want_y = (features & TEMP_GRAPH_FEATURE_Y_AXIS) != 0;
     graph->show_y_axis = want_y;
 
-    // Toggle X-axis
     bool want_x = (features & TEMP_GRAPH_FEATURE_X_AXIS) != 0;
     graph->show_x_axis = want_x;
 
@@ -2572,7 +2665,6 @@ void ui_temp_graph_set_features(ui_temp_graph_t* graph, uint32_t features) {
             continue;
 
         if (want_gradients) {
-            // Restore default gradient opacities
             meta->gradient_top_opa = UI_TEMP_GRAPH_GRADIENT_TOP_OPA;
             meta->gradient_bottom_opa = UI_TEMP_GRAPH_GRADIENT_BOTTOM_OPA;
         } else {

@@ -12,11 +12,11 @@
 #include "ui_toast_manager.h"
 #include "ui_utils.h"
 
+#include "helix-xml/src/xml/lv_xml.h"
 #include "i18n_plural.h"
 #include "json_utils.h"
 #include "lvgl.h"
 #include "system/telemetry_manager.h"
-#include "theme_manager.h"
 #include "ui/ui_widget_helpers.h"
 
 #include <spdlog/fmt/fmt.h>
@@ -34,9 +34,7 @@ TelemetryDataOverlay::~TelemetryDataOverlay() {
     }
 }
 
-// ============================================================================
 // INITIALIZATION
-// ============================================================================
 
 void TelemetryDataOverlay::init_subjects() {
     init_subjects_guarded([this]() {
@@ -67,9 +65,7 @@ void TelemetryDataOverlay::on_activate() {
     populate_events();
 }
 
-// ============================================================================
 // INTERNAL METHODS
-// ============================================================================
 
 void TelemetryDataOverlay::update_status() {
     auto& telemetry = TelemetryManager::instance();
@@ -134,6 +130,12 @@ std::vector<TelemetryEventLine> describe_telemetry_event(const nlohmann::json& e
             event_type = lv_tr("Update Failed");
         } else if (event_type == "update_success") {
             event_type = lv_tr("Update Success");
+        } else if (event_type == "filament_op") {
+            event_type = lv_tr("Filament Operation");
+        } else if (event_type == "calibration_outcome") {
+            event_type = lv_tr("Calibration Outcome");
+        } else if (event_type == "wizard_run") {
+            event_type = lv_tr("Setup");
         }
     }
 
@@ -321,6 +323,35 @@ std::vector<TelemetryEventLine> describe_telemetry_event(const nlohmann::json& e
         add_field_num("bed_temp", lv_tr("Bed"),
                       "\xC2\xB0"
                       "C");
+        add_field_num("progress_pct", lv_tr("Progress"), "%");
+        add_field_str("cancel_origin", lv_tr("Canceled From"));
+        add_field_str("failure_class", lv_tr("Failure Reason"));
+
+    } else if (type_str == "filament_op") {
+        add_field_str("backend", lv_tr("System"));
+        add_field_str("op", lv_tr("Operation"));
+        add_field_str("outcome", lv_tr("Outcome"));
+        add_field_str("error_class", lv_tr("Failure Reason"));
+        add_field_str("duration_bucket", lv_tr("Duration"));
+        add_field_num("count", lv_tr("Times"), "");
+        if (auto during_print = read_field<bool>(event, "during_print")) {
+            add(std::string(lv_tr("During Print: ")) + (*during_print ? lv_tr("Yes") : lv_tr("No")),
+                "text_subtle");
+        }
+
+    } else if (type_str == "calibration_outcome") {
+        add_field_str("type", lv_tr("Calibration"));
+        add_field_str("outcome", lv_tr("Outcome"));
+        add_field_str("failure_class", lv_tr("Failure Reason"));
+        add_field_str("duration_bucket", lv_tr("Duration"));
+
+    } else if (type_str == "wizard_run") {
+        add_field_str("furthest_step", lv_tr("Step"));
+        if (auto completed = read_field<bool>(event, "completed")) {
+            add(std::string(lv_tr("Completed")) + ": " + (*completed ? lv_tr("Yes") : lv_tr("No")),
+                "text_subtle");
+        }
+        add_field_num("duration_sec", lv_tr("Duration"), "s");
 
     } else if (type_str == "crash") {
         add_field_str("signal_name", lv_tr("Signal"));
@@ -572,51 +603,30 @@ void TelemetryDataOverlay::populate_events() {
     }
 
     for (const auto& event : snapshot) {
-        // Create a card for each event
-        lv_obj_t* card = lv_obj_create(event_list);
+        auto* card =
+            static_cast<lv_obj_t*>(lv_xml_create(event_list, "telemetry_event_card", nullptr));
         if (!card) {
             continue;
         }
-
-        // Style the card
-        lv_obj_set_width(card, lv_pct(100));
-        lv_obj_set_height(card, LV_SIZE_CONTENT);
-        lv_obj_set_style_bg_color(card, theme_manager_get_color("card_bg"), 0);
-        lv_obj_set_style_bg_opa(card, LV_OPA_COVER, 0);
-        lv_obj_set_style_radius(card, 8, 0);
-        lv_obj_set_style_pad_all(card, theme_manager_get_spacing("space_md"), 0);
-        lv_obj_set_style_pad_gap(card, theme_manager_get_spacing("space_xxs"), 0);
-        lv_obj_set_style_border_width(card, 0, 0);
-        lv_obj_set_flex_flow(card, LV_FLEX_FLOW_COLUMN);
-        lv_obj_set_scrollable(card, false);
-
-        // Helper: create a label that wraps within the card
-        auto make_label = [&](lv_obj_t* parent, const std::string& text,
-                              const char* color_token) -> lv_obj_t* {
-            lv_obj_t* label = lv_label_create(parent);
-            lv_label_set_text(label, text.c_str());
-            lv_label_set_long_mode(label, LV_LABEL_LONG_MODE_WRAP);
-            lv_obj_set_width(label, lv_pct(100));
-            lv_obj_set_style_text_color(label, theme_manager_get_color(color_token), 0);
-            lv_obj_set_style_text_font(label, lv_font_get_default(), 0);
-            return label;
-        };
-
         for (const auto& line : describe_telemetry_event(event)) {
-            make_label(card, line.text, line.color_token);
+            const std::string color = std::string("#") + line.color_token;
+            const char* attrs[] = {"color", color.c_str(), nullptr};
+            auto* label =
+                static_cast<lv_obj_t*>(lv_xml_create(card, "telemetry_event_line", attrs));
+            if (label) {
+                lv_label_set_text(label, line.text.c_str());
+            }
         }
     }
 
     spdlog::debug("[{}] Populated {} event cards", get_name(), snapshot.size());
 }
 
-// ============================================================================
 // EVENT HANDLERS
-// ============================================================================
 
 void TelemetryDataOverlay::handle_clear_queue() {
     auto& telemetry = TelemetryManager::instance();
-    telemetry.clear_queue();
+    telemetry.clear_all_data();
 
     ToastManager::instance().show(ToastSeverity::SUCCESS, lv_tr("Telemetry queue cleared"), 2000);
     spdlog::info("[{}] Queue cleared by user", get_name());

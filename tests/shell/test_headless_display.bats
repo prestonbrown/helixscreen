@@ -131,7 +131,7 @@ setup() {
     REPO_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
     BIN="$REPO_ROOT/build/bin/helix-screen"
     WINDOW_PATCH="$REPO_ROOT/patches/lvgl_sdl_window.patch"
-    SW_PATCH="$REPO_ROOT/patches/lvgl_sdl_sw_android_debug.patch"
+    SW_PATCH="$REPO_ROOT/patches/lvgl_sdl_sw.patch"
     WINDOW_SRC="$REPO_ROOT/lib/lvgl/src/drivers/sdl/lv_sdl_window.c"
     SW_SRC="$REPO_ROOT/lib/lvgl/src/drivers/sdl/lv_sdl_sw.c"
 }
@@ -337,8 +337,8 @@ require_booted() {
 }
 
 @test "CI runs the headless smoke test, not just --help" {
-    # build.yml's only runtime check used to be `helix-screen --help || true`,
-    # which cannot fail — a startup segfault shipped green.
+    # `helix-screen --help || true` cannot fail, so it cannot be build.yml's only
+    # runtime check: a startup segfault would ship green.
     local wf="$REPO_ROOT/.github/workflows/build.yml"
     grep -q "smoke-headless.sh" "$wf"
     # And it must not be neutered with `|| true`.

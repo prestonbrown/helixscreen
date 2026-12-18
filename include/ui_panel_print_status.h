@@ -17,9 +17,9 @@
 #include "core/observer_guard.h"
 #include "overlay_base.h"
 #include "print_control_buttons.h"
+#include "print_job_state.h"
 #include "print_lifecycle_state.h"
 #include "print_status_preview_decision.h"
-#include "printer_state.h"
 #include "subject_managed_panel.h"
 #include "ui/temperature_observer_bundle.h"
 
@@ -45,6 +45,10 @@ struct MemoryInfo;
 #include <set>
 #include <string>
 #include <vector>
+
+namespace helix {
+class PrinterState;
+} // namespace helix
 
 class TemperatureService;
 class PrintStatusPanel;
@@ -72,7 +76,7 @@ class PrintStatusPanel : public OverlayBase {
     ~PrintStatusPanel() override;
 
     //
-    // === OverlayBase Implementation ===
+    // OverlayBase Implementation
     //
 
     /**
@@ -105,6 +109,11 @@ class PrintStatusPanel : public OverlayBase {
         return "Print Status";
     }
 
+    /// The G-code and thumbnail viewer and the printer image use the width.
+    [[nodiscard]] bool uses_full_content_width() const override {
+        return true;
+    }
+
     /// The longest-dwell screen in the app — users watch it for hours. A
     /// "you will be leaving shortly" gap against the nav dock is wrong here, so
     /// it renders full width and its drill-downs (fan control, temp graph,
@@ -126,6 +135,12 @@ class PrintStatusPanel : public OverlayBase {
      * Pauses G-code viewer rendering to save CPU cycles.
      */
     void on_deactivating(DeactivateReason reason) override;
+    /// Deactivating sends nothing, a pending exclusion outlives the tree and the
+    /// new tree adopts the parsed preview; an open More menu or exclude picker
+    /// would close.
+    [[nodiscard]] bool rebuild_safe() const override {
+        return !more_menu_.is_visible() && !exclude_mode_.is_open();
+    }
 
     /**
      * @brief Clean up resources for async-safe destruction
@@ -217,6 +232,8 @@ class PrintStatusPanel : public OverlayBase {
      * by the hook firing, the explicit teardown, or the destructor.
      */
     void forget_cached_widgets();
+    /// Unregister viewer callbacks that carry `this`.
+    void disarm_viewer_callbacks();
 
     /**
      * @brief The widget on_ui_destroyed()/~PrintStatusPanel must uninstall the
@@ -232,7 +249,7 @@ class PrintStatusPanel : public OverlayBase {
 
   public:
     //
-    // === Legacy Compatibility ===
+    // Legacy Compatibility
 
     /**
      * @brief Death signal for the subjects this PrintStatusPanel owns.
@@ -275,7 +292,7 @@ class PrintStatusPanel : public OverlayBase {
     }
 
     //
-    // === Public API - Print State Updates ===
+    // Public API - Print State Updates
     //
 
     /**
@@ -298,7 +315,7 @@ class PrintStatusPanel : public OverlayBase {
     }
 
     //
-    // === Pre-Print Preparation State ===
+    // Pre-Print Preparation State
     //
 
     /**
@@ -336,22 +353,28 @@ class PrintStatusPanel : public OverlayBase {
     static void on_overlay_closed();
 
     /// Queue the release of a tree a close kept, once its job has let go of the
-    /// machine. Every condition is checked again when the release lands.
+    /// machine. Every condition is checked again when the release lands. A tree
+    /// a roomy host keeps still gives up its viewer geometry, which is most of
+    /// its memory and would otherwise sit beside the next file's preview.
     static void release_kept_tree_after_job();
+
+    /// Drop the viewer's parsed file and geometry once no print needs them;
+    /// the next open reloads what it shows.
+    void release_viewer_geometry();
 
     /// Where the close-time decision and the creation log read system memory.
     /// A function pointer so a test can stand in a low-memory host.
     static helix::MemoryInfo (*memory_info_source_)();
 
     //
-    // === Injected Dependencies ===
+    // Injected Dependencies
     //
 
     helix::PrinterState& printer_state_;
     helix::IMoonrakerAPI* api_;
 
     //
-    // === Subjects (owned by this panel) ===
+    // Subjects (owned by this panel)
     // Note: Display filename uses shared print_display_filename from helix::PrinterState
     //       (populated by ActivePrintMediaManager)
     //
@@ -367,6 +390,7 @@ class PrintStatusPanel : public OverlayBase {
 
     // Viewer mode subject (0=thumbnail mode, 1=gcode viewer mode)
     helix::Subject gcode_viewer_mode_subject_{};
+    helix::Subject preview_drawn_2d_subject_{}; ///< 1: viewer draws 2D although 3D was asked for
 
     // 1 while the exclude-object overhead map overlay covers the thumbnail
     // section; drives XML bindings that hide print_thumbnail/gradient underneath.
@@ -392,6 +416,18 @@ class PrintStatusPanel : public OverlayBase {
     helix::Subject arrangement_subject_{};
     helix::Subject strip_stacked_subject_{};
     helix::Subject checklist_compact_subject_{};
+    // Ultrawide column widths (PrintStatusLayoutFitter).
+    helix::Subject uw_preview_w_subject_{};
+    helix::Subject uw_printer_w_subject_{};
+    helix::Subject uw_readouts_w_subject_{};
+    helix::Subject uw_actions_w_subject_{};
+    // Where the lane tray shows (PrintStatusLaneTray) and its strip height.
+    helix::Subject lane_tray_subject_{};
+    helix::Subject lane_tray_h_subject_{};
+    helix::Subject printer_tile_h_subject_{};
+    helix::Subject uw_tune_w_subject_{};
+    helix::Subject tune_h_subject_{};
+    helix::Subject tune_build_subject_{}; ///< 1 while the inline Tune section is built
 
     // Resolved fan object names (refreshed when fans_version ticks).
     std::string part_fan_name_;
@@ -430,7 +466,7 @@ class PrintStatusPanel : public OverlayBase {
     char print_pause_reason_buf_[256] = ""; ///< Reason line shown under "Print Paused"
 
     //
-    // === Instance State ===
+    // Instance State
     //
 
     // Async callback safety provided by OverlayBase::lifetime_
@@ -511,7 +547,7 @@ class PrintStatusPanel : public OverlayBase {
     lv_obj_t* error_badge_ = nullptr;
 
     //
-    // === Temperature & Tuning Overlays ===
+    // Temperature & Tuning Overlays
     //
 
     TemperatureService* temp_control_panel_ = nullptr;
@@ -524,7 +560,7 @@ class PrintStatusPanel : public OverlayBase {
     bool resize_registered_ = false;
 
     //
-    // === Private Helpers ===
+    // Private Helpers
     //
 
     void bind_fan_observers(); ///< Reclassify + rebind on fans_version
@@ -565,7 +601,7 @@ class PrintStatusPanel : public OverlayBase {
     void open_pending_exclude_map();
 
     //
-    // === Instance Handlers ===
+    // Instance Handlers
     //
 
     void handle_temp_card_click();
@@ -601,6 +637,12 @@ class PrintStatusPanel : public OverlayBase {
     // has no XML binding equivalent (only click/value events go through XML).
     static void on_content_size_changed(lv_event_t* e);
     static void on_printer_area_size_changed(lv_event_t* e);
+    /// The built inline Tune section (ultrawide column or stacked), or null.
+    [[nodiscard]] lv_obj_t* tune_section() const;
+    /// Point the tune overlay at the inline section while this panel shows it.
+    void sync_inline_tune();
+    void on_tune_build_changed(bool built);
+    static void on_tune_size_changed(lv_event_t* e);
     void relayout();
     void handle_more_clicked(lv_obj_t* anchor);
     void handle_more_action(int action);
@@ -612,7 +654,7 @@ class PrintStatusPanel : public OverlayBase {
     static void on_resize_static();
 
     //
-    // === Observer Instance Methods ===
+    // Observer Instance Methods
     //
 
     void on_temperature_changed();
@@ -703,6 +745,10 @@ class PrintStatusPanel : public OverlayBase {
     ObserverGuard primary_fans_version_observer_;
     ObserverGuard breakpoint_observer_;
     ObserverGuard job_queue_count_observer_;
+    ObserverGuard lane_tray_gate_observer_;
+    ObserverGuard lane_tray_slots_observer_;
+    ObserverGuard lane_tray_steps_observer_;
+    ObserverGuard tune_controls_observer_;
     ObserverGuard scoped_runout_observer_; ///< Recomputes scoped runout badge on sensor edge
     /// ...and on AMS lane change (slots_version), which also re-pushes the
     /// viewer's per-tool colors: ams_color_observer_ only sees the ACTIVE lane
@@ -711,7 +757,7 @@ class PrintStatusPanel : public OverlayBase {
     ObserverGuard scoped_runout_slots_observer_;
 
     //
-    // === Exclude Object Manager ===
+    // Exclude Object Manager
     //
 
     /// Manages exclude object feature (extracted from PrintStatusPanel)
@@ -721,7 +767,7 @@ class PrintStatusPanel : public OverlayBase {
     helix::ui::ExcludeModeController exclude_mode_;
 
     //
-    // === Filament Runout Handler ===
+    // Filament Runout Handler
     //
 
     /// Manages filament runout guidance (extracted from PrintStatusPanel)

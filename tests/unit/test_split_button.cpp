@@ -4,16 +4,13 @@
 #include "ui_split_button.h"
 
 #include "../test_fixtures.h"
+#include "../test_helpers/log_capture.h"
 #include "../ui_test_utils.h"
 #include "core/update_queue.h"
 #include "lvgl/lvgl.h"
 
-#include <spdlog/sinks/ostream_sink.h>
-#include <spdlog/spdlog.h>
-
 #include <cstring>
 #include <memory>
-#include <sstream>
 #include <string>
 #include <vector>
 
@@ -42,9 +39,7 @@ static lv_obj_t* create_test_split_button(const char* options = "PLA\nPETG\nABS"
     return sb;
 }
 
-// =============================================================================
 // C++ API: set_options / set_selected / get_selected
-// =============================================================================
 
 TEST_CASE("split_button set_options updates dropdown", "[split_button]") {
     lv_init_safe();
@@ -77,9 +72,7 @@ TEST_CASE("split_button nullptr safety", "[split_button]") {
     ui_split_button_set_text(nullptr, "test");
 }
 
-// =============================================================================
 // text_format logic (tested via snprintf pattern matching)
-// =============================================================================
 
 TEST_CASE("text_format produces correct output", "[split_button]") {
     SECTION("format with %s substitution") {
@@ -121,9 +114,7 @@ TEST_CASE("text_format produces correct output", "[split_button]") {
     }
 }
 
-// =============================================================================
 // Init function (registration)
-// =============================================================================
 
 TEST_CASE("ui_split_button_init does not crash", "[split_button]") {
     lv_init_safe();
@@ -144,9 +135,7 @@ TEST_CASE("ui_split_button_init does not crash", "[split_button]") {
     REQUIRE(proc->apply_cb != nullptr);
 }
 
-// =============================================================================
 // Deferred-callback lifetime safety (#980)
-// =============================================================================
 
 /**
  * @brief XML fixture that registers the real ui_split_button widget so tests
@@ -160,43 +149,6 @@ class SplitButtonXmlFixture : public XMLTestFixture {
         ui_split_button_init();
     }
 };
-
-/**
- * @brief Redirects the default spdlog logger into a string for its scope.
- *
- * Both halves of the #980 assertion below are log lines, because that is the
- * only place the widget-safe guard and the label-width body surface anything
- * observable.
- */
-namespace {
-class SplitButtonLogCapture {
-  public:
-    SplitButtonLogCapture() {
-        auto sink = std::make_shared<spdlog::sinks::ostream_sink_mt>(captured_);
-        sink->set_pattern("%v"); // message only
-        capture_logger_ = std::make_shared<spdlog::logger>("split_button_capture", sink);
-        capture_logger_->set_level(spdlog::level::trace);
-        original_logger_ = spdlog::default_logger();
-        spdlog::set_default_logger(capture_logger_);
-    }
-
-    ~SplitButtonLogCapture() {
-        spdlog::set_default_logger(original_logger_);
-    }
-
-    SplitButtonLogCapture(const SplitButtonLogCapture&) = delete;
-    SplitButtonLogCapture& operator=(const SplitButtonLogCapture&) = delete;
-
-    std::string text() const {
-        return captured_.str();
-    }
-
-  private:
-    std::ostringstream captured_;
-    std::shared_ptr<spdlog::logger> capture_logger_;
-    std::shared_ptr<spdlog::logger> original_logger_;
-};
-} // namespace
 
 // Teardown-safety guard for the #980 SIGSEGV: ui_split_button_create() schedules
 // a deferred callback that calls get_data()->lv_obj_get_child() on the widget.
@@ -242,10 +194,10 @@ TEST_CASE_METHOD(SplitButtonXmlFixture,
     // and the UpdateQueue (fixed, widget-safe path).
     std::string captured;
     {
-        SplitButtonLogCapture capture;
+        helix::TextLogCapture capture;
         lv_timer_handler_safe();
         helix::ui::UpdateQueue::instance().drain();
-        captured = capture.text();
+        captured = capture.get_captured();
     }
 
     INFO("captured log:\n" << captured);

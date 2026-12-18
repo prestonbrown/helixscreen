@@ -1,15 +1,25 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { describe, it, expect } from 'vitest'
 import { issueBody, issueLabels, syncIssues } from '../loop/issues'
-import type { Finding } from '../loop/findings'
+import { findingsFromHealth, type Finding } from '../loop/findings'
+import type { HealthPayload } from '../health'
 import { fingerprintInBody, markerFor } from '../loop/fingerprint'
-import { NEW_ISSUES_PER_RUN } from '../loop/thresholds'
+import { ISSUE_WRITES_PER_RUN, NEW_ISSUES_PER_RUN } from '../loop/thresholds'
 import type { LoopState } from '../loop/state'
 import { FakeTracker } from './loop_fakes'
 
 const URL = 'https://dash.test'
 const W1 = '2026-W42'
 const W2 = '2026-W43'
+
+const health: HealthPayload = {
+  fleet: { actives_cur: 0, actives_prev: 0, cdn_sources: null, cdn_date: null },
+  releases: [],
+  errors: [],
+  crash_clusters: [],
+  data_health: [],
+  not_applicable: { crashes: null, errors: null, prints: null, updates: null },
+}
 
 function finding(n: number, actions: Finding['actions'] = ['issue', 'report']): Finding {
   return {
@@ -21,7 +31,7 @@ function finding(n: number, actions: Finding['actions'] = ['issue', 'report']): 
     dashboardPath: '/stability?version=1.0.1',
   }
 }
-const fresh = (): LoopState => ({ alerts: {}, issueComments: {} })
+const fresh = (): LoopState => ({ alerts: {}, issueComments: {}, releaseMails: {} })
 
 describe('issueBody', () => {
   it('starts with the marker and carries no 64-hex string', () => {
@@ -68,6 +78,26 @@ describe('issueBody crash-report link', () => {
   })
 })
 
+describe('issueBody hang causes', () => {
+  it('names every cause the Health split counts of a main_loop_hang', () => {
+    const hang: HealthPayload['errors'][number] = {
+      category: 'ui',
+      code: 'main_loop_hang',
+      cur: 2,
+      prev: 0,
+      devices: 2,
+      status: 'new',
+      split: { suspended: 1, host_memory: 3, app_blocked: 2, unknown: 1 },
+      total: 7,
+    }
+    const [f] = findingsFromHealth({ ...health, errors: [hang] }, [], W1)
+    const body = issueBody(f, URL, W1, 'acme/widgets')
+    for (const row of ['| hangs_app_blocked | 2 |', '| hangs_host_out_of_memory | 3 |', '| hangs_app_suspended | 1 |', '| hangs_cause_unknown | 1 |']) {
+      expect(body).toContain(row)
+    }
+  })
+})
+
 describe('issueLabels', () => {
   it('maps each kind to its label', () => {
     expect(issueLabels('crash_cluster')).toEqual(['telemetry', 'crash'])
@@ -111,7 +141,7 @@ describe('syncIssues', () => {
     const t = new FakeTracker()
     const f = finding(1)
     t.seed(markerFor(f.fingerprint))
-    const state: LoopState = { alerts: {}, issueComments: { [f.fingerprint]: W1 } }
+    const state: LoopState = { alerts: {}, issueComments: { [f.fingerprint]: W1 }, releaseMails: {} }
     const out = await syncIssues([f], t, state, W2, URL, false)
     expect(out[0].action).toBe('commented')
     expect(t.callsOf('comment')).toHaveLength(1)
@@ -167,6 +197,52 @@ describe('syncIssues', () => {
     t.seed(markerFor(fs[0].fingerprint))
     const out = await syncIssues(fs, t, fresh(), W1, URL, false)
     expect(out.filter((o) => o.action === 'held')).toHaveLength(0)
+  })
+
+  it('makes at most ISSUE_WRITES_PER_RUN GitHub writes, a reopen counting two, and holds the rest', async () => {
+    const t = new FakeTracker()
+    const fs = Array.from({ length: ISSUE_WRITES_PER_RUN + 2 }, (_, i) => finding(i))
+    t.seed(markerFor(fs[0].fingerprint), 'closed')
+    for (const f of fs.slice(1)) t.seed(markerFor(f.fingerprint))
+    const state = fresh()
+    const out = await syncIssues(fs, t, state, W1, URL, false)
+    const writes = t.callsOf('comment').length + t.callsOf('reopen').length + t.callsOf('create').length
+    expect(writes).toBe(ISSUE_WRITES_PER_RUN)
+    expect(out[0].action).toBe('reopened')
+    const held = out.filter((o) => o.action === 'held')
+    expect(held.map((o) => o.fingerprint)).toEqual(fs.slice(ISSUE_WRITES_PER_RUN - 1).map((f) => f.fingerprint))
+    expect(held.every((o) => o.error === undefined && o.issue !== undefined)).toBe(true)
+    // A held comment is not recorded, so the next run comments.
+    for (const o of held) expect(state.issueComments[o.fingerprint]).toBeUndefined()
+  })
+
+  it('counts the labels the tracker created against the write cap', async () => {
+    const t = new FakeTracker()
+    t.labelsToCreate = 3
+    const fs = Array.from({ length: ISSUE_WRITES_PER_RUN }, (_, i) => finding(i))
+    for (const f of fs.slice(1)) t.seed(markerFor(f.fingerprint))
+    const out = await syncIssues(fs, t, fresh(), W1, URL, false)
+    const writes = t.callsOf('comment').length + t.callsOf('create').length + t.labelWrites()
+    expect(writes).toBe(ISSUE_WRITES_PER_RUN)
+    expect(out.filter((o) => o.action === 'held')).toHaveLength(3)
+  })
+
+  it('a dry run charges the missing labels once, as the real run does', async () => {
+    const run = async (dry: boolean) => {
+      const t = new FakeTracker()
+      t.labelsToCreate = 3
+      return (await syncIssues(Array.from({ length: 3 }, (_, i) => finding(i)), t, fresh(), W1, URL, dry)).map((o) => o.action)
+    }
+    expect(await run(false)).toEqual(['created', 'created', 'created'])
+    expect(await run(true)).toEqual(['created', 'created', 'created'])
+  })
+
+  it('a dry run holds what the write cap would hold', async () => {
+    const t = new FakeTracker()
+    const fs = Array.from({ length: ISSUE_WRITES_PER_RUN + 1 }, (_, i) => finding(i))
+    for (const f of fs) t.seed(markerFor(f.fingerprint))
+    const out = await syncIssues(fs, t, fresh(), W1, URL, true)
+    expect(out.filter((o) => o.action === 'held')).toHaveLength(1)
   })
 
   it('a dry run makes no write calls and leaves state alone but reports the same actions', async () => {

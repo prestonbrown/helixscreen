@@ -31,7 +31,7 @@ run_gate() {
     run python3 "$GATE" "$FIXTURE_DIR/$name.xml"
 }
 
-# --- the shape that actually breaks the UI ---------------------------------
+# the shape that actually breaks the UI
 
 @test "flags the #1136 shape: one name on two elements" {
     run_gate endless_arrows '<?xml version="1.0"?>
@@ -120,7 +120,7 @@ run_gate() {
     [[ "$output" == *'wizard_subtitle'* ]]
 }
 
-# --- idioms already in ui_xml/ that must stay silent -----------------------
+# idioms already in ui_xml/ that must stay silent
 
 @test "accepts a file whose widget names are all unique" {
     run_gate clean '<?xml version="1.0"?>
@@ -258,7 +258,7 @@ run_gate() {
     [ "$status" -eq 0 ]
 }
 
-# --- opt-out ---------------------------------------------------------------
+# opt-out
 
 @test "DUPLICATE_NAME_OK on the element suppresses it" {
     run_gate opt_out_inline '<?xml version="1.0"?>
@@ -297,7 +297,7 @@ run_gate() {
     [[ "$output" == *'2 elements'* ]]
 }
 
-# --- the real tree ---------------------------------------------------------
+# the real tree
 
 @test "--list enumerates the baselined sites and exits 0" {
     run python3 "$GATE" --list
@@ -320,7 +320,7 @@ run_gate() {
     [[ "$output" == *'brand_new_dup'* ]]
 }
 
-# ------------------------------------------------------- --staged-only content
+# --staged-only content
 #
 # --staged-only picks its file SET from `git diff --cached`, but must read
 # each file's STAGED content (the index blob), not the working tree. Stage a

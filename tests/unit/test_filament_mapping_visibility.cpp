@@ -5,12 +5,10 @@
  * @file test_filament_mapping_visibility.cpp
  * @brief Pins the merged FilamentMappingCard::should_show() predicate.
  *
- * The card used to hide itself on backends whose tool mapping is not editable
- * (Snapmaker U1, ACE), because a second surface - the print-detail FILAMENTS
- * card - rendered the same information there. That second surface is gone, so
- * hiding on non-editable backends would show the user nothing at all. The
- * dead-control concern it existed for now lives entirely on the tap affordance
- * (PrintSelectDetailView::current_remap_block).
+ * The card does not hide itself on backends whose tool mapping is not editable
+ * (Snapmaker U1, ACE): no second surface renders the same information there,
+ * so hiding would show the user nothing at all. The dead-control concern lives
+ * entirely on the tap affordance (PrintSelectDetailView::current_remap_block).
  *
  * The two gates that MUST survive the merge are pinned here too: the bypass
  * single-lane suppression (a K2 user printed off the bypass spool after reading
@@ -22,10 +20,12 @@
  */
 
 #include "ui_filament_mapping_card.h"
+#include "ui_swatch.h"
 
 #include "../mapping_card_render_fixture.h"
 #include "../test_helpers/ams_state_test_access.h"
 #include "../test_helpers/mock_bypass.h"
+#include "../test_helpers/u1_wire.h"
 #include "ams_backend_mock.h"
 #include "ams_state.h"
 #include "core/update_queue.h"
@@ -143,6 +143,27 @@ TEST_CASE_METHOD(NoFilamentSystemCardFixture,
 }
 
 TEST_CASE_METHOD(NoFilamentSystemCardFixture,
+                 "No filament system: a translucent loaded spool paints its chip translucent",
+                 "[filament_mapping][visibility][loaded][translucent]") {
+    helix::SlotInfo spool;
+    spool.material = "PETG";
+    spool.color_rgb = 0xE8E8FF;
+    spool.translucent = true;
+    spool.status = helix::SlotStatus::LOADED;
+    helix::AmsStateTestAccess::seed_external_spool(spool);
+    card.update({"#E8E8FF"}, {"PETG"});
+    REQUIRE(Chip::chip_count() == 1);
+    lv_obj_t* spool_paint = lv_obj_find_by_name(rows, "chip_spool");
+    REQUIRE(spool_paint != nullptr);
+    CHECK(helix::ui::swatch_paint_translucent(spool_paint));
+
+    load("PETG", 0xE8E8FF);
+    card.refresh_slot_data();
+    CHECK_FALSE(helix::ui::swatch_paint_translucent(spool_paint));
+    process_lvgl(100);
+}
+
+TEST_CASE_METHOD(NoFilamentSystemCardFixture,
                  "No filament system: loaded PLA against a PETG file blocks",
                  "[filament_mapping][visibility][loaded]") {
     load("PLA", 0x00FF00);
@@ -248,18 +269,37 @@ TEST_CASE_METHOD(NoFilamentSystemCardFixture,
     process_lvgl(100);
 }
 
-TEST_CASE_METHOD(MappingCardRenderFixture, "Card shows on a backend whose mapping is not editable",
-                 "[filament_mapping][visibility]") {
-    // snapmaker_mode_ is the U1 case: RemapStrategy::PrePrintSend, so the
-    // pick IS honored (through the pre-print send) while no tool->slot table is
-    // written and owns_tool_mapping_table() is false. Before the merge this hid
-    // the card and a second surface drew the chips; that surface is gone.
-    // should_show() reads neither, which is the point — card visibility is
-    // decided by the tools the file uses, not by what the backend can remap.
-    mock->set_snapmaker_mode(true);
+namespace {
+
+/// The card rendered over a real U1 rather than the mock.
+struct U1MappingCardFixture : LVGLUITestFixture {
+    helix::ui::FilamentMappingCard card;
+    /// Declared after the card, so the AMS is removed before the card goes.
+    helix::test::ScopedU1Ams ams;
+
+    U1MappingCardFixture() {
+        lv_obj_t* card_widget = lv_obj_create(test_screen());
+        lv_obj_t* rows = lv_obj_create(card_widget);
+        lv_obj_t* warning = lv_obj_create(card_widget);
+        helix::ui::FilamentMappingCard::init_subjects();
+        lv_xml_create(rows, "filament_chip_row", nullptr);
+        card.create(card_widget, rows, warning);
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(U1MappingCardFixture, "Card shows on a backend whose mapping is not editable",
+                 "[filament_mapping][visibility][snapmaker]") {
+    // The U1 remaps through its pre-print send, so the pick IS honored while no
+    // tool->slot table is written and owns_tool_mapping_table() is false.
+    // should_show() reads neither: card visibility is decided by the tools the
+    // file uses, not by what the backend can remap.
+    REQUIRE(ams.backend().requires_preprint_send());
+    REQUIRE_FALSE(ams.backend().owns_tool_mapping_table());
     card.update({"#FF0000", "#00FF00"}, {"PLA", "PETG"});
     CHECK(card.should_show());
-    CHECK(chip_count() == 2);
+    CHECK(MappingCardRenderFixture::chip_count() == 2);
     process_lvgl(100);
 }
 
@@ -293,14 +333,13 @@ TEST_CASE_METHOD(MappingCardRenderFixture, "Card shows a single-tool file on a m
 TEST_CASE_METHOD(MappingCardRenderFixture,
                  "An explicit empty used-tools set does not hide the card",
                  "[filament_mapping][visibility]") {
-    // Pins the fix for a real regression this task introduced and review
-    // caught: the tool-count rule originally read used_tools_->size()
-    // directly, so an explicit (non-nullopt) EMPTY set forced tool_count to 0
-    // and hid the card even with a non-empty tool_info_ — unlike every other
-    // reader of used_tools_ in this class (the bypass gate above,
-    // apply_used_tools_filter()'s documented contract), which treats an empty
-    // set as "no answer, show all". The fix reuses print_lane_requirement(),
-    // which has that same fallback built in, so this must SHOW.
+    // The tool-count rule must not read used_tools_->size() directly: an explicit
+    // (non-nullopt) EMPTY set would force tool_count to 0 and hide the card even
+    // with a non-empty tool_info_ — unlike every other reader of used_tools_ in
+    // this class (the bypass gate above, apply_used_tools_filter()'s documented
+    // contract), which treats an empty set as "no answer, show all". The rule reuses
+    // print_lane_requirement(), which has that same fallback built in, so this must
+    // SHOW.
     card.set_used_tools(std::set<int>{});
     card.update({"#FF0000", "#00FF00"}, {"PLA", "PETG"});
     CHECK(card.should_show());

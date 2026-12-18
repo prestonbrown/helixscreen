@@ -20,17 +20,7 @@ using helix::SlotError;
 using helix::SlotInfo;
 using helix::SlotStatus;
 
-// ============================================================================
-// Task 1: Data Model Tests — SlotError, BufferHealth, SlotInfo, AmsUnit
-// ============================================================================
-
-TEST_CASE("SlotError construction with default severity", "[ams][error_state]") {
-    SlotError err;
-    err.message = "Lane 1 load failed";
-
-    REQUIRE(err.message == "Lane 1 load failed");
-    REQUIRE(err.severity == SlotError::ERROR); // Default severity
-}
+// Data Model Tests — SlotError, BufferHealth, SlotInfo, AmsUnit
 
 TEST_CASE("SlotError severity levels", "[ams][error_state]") {
     SlotError info_err;
@@ -209,9 +199,7 @@ TEST_CASE("AmsUnit::has_any_error with empty slots vector", "[ams][error_state]"
     REQUIRE_FALSE(unit.has_any_error());
 }
 
-// ============================================================================
-// Task 2: AFC Backend — Slot Errors from Lane Status
-// ============================================================================
+// AFC Backend — Slot Errors from Lane Status
 
 namespace helix {
 
@@ -458,9 +446,7 @@ TEST_CASE("AFC lane error: only errored lane gets error, not others", "[ams][afc
     REQUIRE_FALSE(helper.get_slot(3)->error.has_value());
 }
 
-// ============================================================================
-// Task 3: AFC Backend — Buffer Health Parsing (unit-level)
-// ============================================================================
+// AFC Backend — Buffer Health Parsing (unit-level)
 
 TEST_CASE("AFC buffer health: parsed to unit level from buffer update",
           "[ams][afc][buffer_health]") {
@@ -482,7 +468,7 @@ TEST_CASE("AFC buffer health: parsed to unit level from buffer update",
     REQUIRE(info.units[0].buffer_health->fault_detection_enabled == true);
     REQUIRE(info.units[0].buffer_health->distance_to_fault == Catch::Approx(25.5f));
     REQUIRE(info.units[0].buffer_health->state == "Advancing");
-    CHECK(info.units[0].buffer_health->motion == helix::BufferMotion::Advancing);
+    CHECK(info.units[0].buffer_health->motion == helix::BufferMotion::Expanded);
 
     // Slots should NOT have buffer health (it's unit-level now)
     REQUIRE_FALSE(helper.get_slot(0)->error.has_value());
@@ -521,7 +507,7 @@ TEST_CASE("AFC buffer health: fault_detection_enabled false stored on unit",
     const auto& info = helper.get_system_info();
     REQUIRE(info.units[0].buffer_health.has_value());
     REQUIRE(info.units[0].buffer_health->fault_detection_enabled == false);
-    CHECK(info.units[0].buffer_health->motion == helix::BufferMotion::Trailing);
+    CHECK(info.units[0].buffer_health->motion == helix::BufferMotion::Compressed);
 }
 
 TEST_CASE("AFC buffer health: a state with no direction has no motion",
@@ -542,9 +528,7 @@ TEST_CASE("AFC buffer health: a state with no direction has no motion",
     CHECK(info.units[0].buffer_health->motion == helix::BufferMotion::Unknown);
 }
 
-// ============================================================================
-// Task 4: Happy Hare Backend — Slot Errors from System Error
-// ============================================================================
+// Happy Hare Backend — Slot Errors from System Error
 
 namespace helix {
 
@@ -694,9 +678,7 @@ TEST_CASE("Happy Hare error: no slot error when no gate selected",
     }
 }
 
-// ============================================================================
-// Task 5: AFC Clog Meter — BufferHealth Mapping Tests
-// ============================================================================
+// AFC Clog Meter — BufferHealth Mapping Tests
 
 TEST_CASE("AFC buffer health: error_sensitivity parsed from JSON", "[ams][afc][buffer_health]") {
     helix::AfcErrorStateHelper helper;

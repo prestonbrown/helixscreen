@@ -29,7 +29,7 @@ gate() {
     run python3 "$REPO_ROOT/$GATE" --root "$WORK"
 }
 
-# ------------------------------------------------ shapes that must be CAUGHT
+# shapes that must be CAUGHT
 
 @test "flags a production name served by a create callback defined in tests" {
     cat > "$WORK/tests/unit/test_copy.cpp" <<'EOF'
@@ -58,7 +58,7 @@ EOF
     contains "fake_apply" "$output"
 }
 
-# ------------------------------------------------ idioms that must stay QUIET
+# idioms that must stay QUIET
 
 @test "registering a production name with the shipped callbacks passes" {
     cat > "$WORK/tests/unit/test_validator.cpp" <<'EOF'

@@ -69,48 +69,57 @@ std::string dotted(const std::vector<std::string>& parts) {
 } // namespace
 
 std::vector<OtherHead> other_heads(const std::vector<PhysicalHead>& heads, int active_tool,
-                                   bool heads_share_heater) {
+                                   bool heads_share_heater, std::string_view active_extruder) {
     std::vector<OtherHead> out;
     // With nothing mounted a lone head is not "another" head either.
     if (heads_share_heater || heads.size() < 2)
         return out;
-    for (const PhysicalHead& head : heads) {
-        if (!head.extruder_name || head.holds_tool(active_tool))
+    for (size_t i = 0; i < heads.size(); ++i) {
+        const PhysicalHead& head = heads[i];
+        // The toolhead's extruder is the printing head even while no tool reads as
+        // active (between jobs), and the nozzle chip already shows it.
+        if (!head.extruder_name || head.holds_tool(active_tool) ||
+            *head.extruder_name == active_extruder)
             continue;
-        out.push_back({head.representative_tool(active_tool), *head.extruder_name});
+        out.push_back(
+            {head.representative_tool(active_tool), *head.extruder_name, static_cast<int>(i)});
     }
     return out;
 }
 
-OtherToolReading other_tool_label(ui::ToolNumberStyle style, std::string_view name, int index) {
+OtherToolReading other_tool_label(ui::ToolNumberStyle style, const HeadIdentity& head) {
     OtherToolReading r;
-    r.badge = ui::tool_badge_label(style, name, index);
-    if (std::string number = ui::tool_number_text(style, name, index); number != r.badge) {
+    r.badge = ui::head_badge_label(style, head);
+    if (std::string number = ui::head_number_text(style, head); number != r.badge) {
         r.number = std::move(number);
     }
     return r;
 }
 
-ChipContent other_tools_chip(const std::vector<OtherToolReading>& tools,
-                             const std::function<bool(const std::string&)>& fits) {
+ChipContent other_tools_chip(const std::vector<OtherToolReading>& heads,
+                             const std::function<bool(const std::string&)>& fits, bool count_rest) {
     ChipContent c;
+    // Only a head with a target says anything here: one pre-heating for its
+    // tool change, or holding at its standby. Idle heads are no news.
+    std::vector<OtherToolReading> tools;
+    for (const auto& t : heads)
+        if (t.target_deci > 0)
+            tools.push_back(t);
     if (tools.empty())
         return c;
     c.shown = true;
 
     const OtherToolReading* first_climbing = nullptr;
-    bool all_off = true;
     bool any_named = false;
     for (const auto& t : tools) {
-        all_off = all_off && off(t);
         any_named = any_named || !t.number.empty();
         if (!first_climbing && climbing(t))
             first_climbing = &t;
     }
 
-    // The full list, else as many heads as fit, in order, and a count of the
-    // rest. A climbing head always stays, even past the room: a pre-heat is
-    // never hidden. Returns whether the text fits.
+    // The full list, else as many heads as fit, in order, with a count of the
+    // rest where `count_rest` allows one. The first head always stays, even
+    // past the room: a pre-heat is never hidden. Returns whether the text fits.
     const auto ladder = [&](bool by_number) {
         std::vector<std::string> all;
         for (const bool want_climbing : {true, false})
@@ -123,17 +132,14 @@ ChipContent other_tools_chip(const std::vector<OtherToolReading>& tools,
         const int n = static_cast<int>(all.size());
         for (int k = n - 1; k >= 1; --k) {
             std::vector<std::string> parts(all.begin(), all.begin() + k);
-            parts.push_back(fmt::format("+{}", n - k));
+            if (count_rest)
+                parts.push_back(fmt::format("+{}", n - k));
             c.text = dotted(parts);
             if (fits(c.text))
                 return true;
         }
-        if (first_climbing) {
-            // A lone climbing head, or the first one, with the rest counted.
-            c.text = n > 1 ? dotted({all.front(), fmt::format("+{}", n - 1)}) : all.front();
-        } else {
-            c.text = fmt::format(fmt::runtime(ui::tr_plural("+1 tool", "+{} tools", n)), n);
-        }
+        c.text =
+            count_rest && n > 1 ? dotted({all.front(), fmt::format("+{}", n - 1)}) : all.front();
         return false;
     };
     if (!ladder(false) && any_named)
@@ -146,8 +152,6 @@ ChipContent other_tools_chip(const std::vector<OtherToolReading>& tools,
                                        first_climbing->start_deci);
     } else {
         c.expendable = true;
-        if (all_off)
-            c.tone = ChipTone::Dim;
     }
     return c;
 }
@@ -169,7 +173,8 @@ std::string other_tools_budget_text(const std::vector<OtherToolReading>& tools) 
 
 ChipContent heater_chip(bool present, int current_deci, int target_deci,
                         const ui::temperature::HeaterStatus& status, bool printing, bool show_power,
-                        std::string_view badge, int start_deci, bool reading_alone_shows) {
+                        std::string_view badge, int start_deci, bool reading_alone_shows,
+                        bool target_shows) {
     using ui::temperature::HeaterStatusState;
     ChipContent c;
     if (!present || (target_deci <= 0 && !reading_alone_shows &&
@@ -190,7 +195,7 @@ ChipContent heater_chip(bool present, int current_deci, int target_deci,
     }
     // The target shows only while the reading is off it; holding, the
     // reading alone says the heater is there.
-    text += heater_text(current_deci, heating || cooling ? target_deci : 0);
+    text += heater_text(current_deci, target_shows && (heating || cooling) ? target_deci : 0);
     if (show_power && !status.duty.empty())
         text += " · " + status.duty;
     c.text = std::move(text);
@@ -230,13 +235,13 @@ ChipContent fan_chip(CalloutKind kind, std::string_view label, bool present, int
     return c;
 }
 
-std::string heater_budget_text(std::string_view badge) {
+std::string heater_budget_text(std::string_view badge, bool target_shows) {
     std::string text(badge);
     if (!text.empty()) {
         text += ' ';
     }
     // The widest shape at the widest reading the home callout measures too.
-    return text + heater_text(9990, 9990);
+    return text + heater_text(9990, target_shows ? 9990 : 0);
 }
 
 ChipContent speed_flow_chip(int speed_pct, int flow_pct, const std::string& speed_text) {
@@ -291,8 +296,10 @@ bool phase_budget_expendable(CalloutKind kind, bool printing) {
     return false;
 }
 
-bool heater_power_fits(CalloutMode mode, int w_with_power, int column_w) {
+bool heater_power_fits(CalloutMode mode, UiBreakpoint bp, int w_with_power, int column_w) {
     if (mode != CalloutMode::BothSides && mode != CalloutMode::OneSide)
+        return false;
+    if (bp <= UiBreakpoint::Tiny)
         return false;
     return w_with_power > 0 && w_with_power <= column_w;
 }

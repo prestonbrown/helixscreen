@@ -4,6 +4,7 @@
 
 #include <spdlog/spdlog.h>
 
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -16,8 +17,8 @@ namespace {
 
 const char* kind_label(CaptureBufferKind kind) {
     switch (kind) {
-    case CaptureBufferKind::DETECTION_WINDOW:
-        return "detection window";
+    case CaptureBufferKind::EVENT:
+        return "event";
     case CaptureBufferKind::RINGDOWN:
         return "ring-down";
     case CaptureBufferKind::QUIET:
@@ -28,20 +29,20 @@ const char* kind_label(CaptureBufferKind kind) {
 
 const char* kind_description(CaptureBufferKind kind) {
     switch (kind) {
-    case CaptureBufferKind::DETECTION_WINDOW:
-        return "ADXL345 on toolhead, steppers energized, live window (gate + onset evidence)";
+    case CaptureBufferKind::EVENT:
+        return "toolhead accelerometer, from before the onset to the end of the window";
     case CaptureBufferKind::RINGDOWN:
-        return "ADXL345 on toolhead, steppers energized, ring-down window only";
+        return "toolhead accelerometer, the window read past the strike";
     case CaptureBufferKind::QUIET:
-        return "ADXL345 on toolhead, steppers energized, no strike present";
+        return "toolhead accelerometer, nothing plucked";
     }
     return "";
 }
 
 const char* kind_suffix(CaptureBufferKind kind) {
     switch (kind) {
-    case CaptureBufferKind::DETECTION_WINDOW:
-        return "detection";
+    case CaptureBufferKind::EVENT:
+        return "event";
     case CaptureBufferKind::RINGDOWN:
         return "ringdown";
     case CaptureBufferKind::QUIET:
@@ -72,6 +73,10 @@ const char* CaptureVerdict::verdict_string() const {
         return "TOO_SOFT";
     case PluckReject::NOT_A_PLUCK:
         return "NOT_A_PLUCK";
+    case PluckReject::KNOCK:
+        return "KNOCK";
+    case PluckReject::CUT_SHORT:
+        return "CUT_SHORT";
     case PluckReject::NONE:
         break;
     }
@@ -82,11 +87,11 @@ const char* CaptureVerdict::verdict_string() const {
 }
 
 std::string render_capture(const std::vector<AccelSample>& samples, float sample_rate_hz,
-                           CaptureBufferKind kind, const CaptureVerdict& verdict, float span_mm) {
+                           CaptureBufferKind kind, const CaptureVerdict& verdict, float target_hz) {
     std::ostringstream out;
 
     out << "# HelixScreen belt pluck capture - " << kind_label(kind) << ", "
-        << static_cast<int>(span_mm) << "mm span\n";
+        << static_cast<int>(std::lround(target_hz)) << " Hz target\n";
     out << "# " << kind_description(kind) << "\n";
 
     char rate_buf[32];
@@ -95,8 +100,6 @@ std::string render_capture(const std::vector<AccelSample>& samples, float sample
     if (kind == CaptureBufferKind::QUIET) {
         out << "# sample_rate_hz=" << rate_buf << "\n";
     } else {
-        char ratio_buf[32];
-        std::snprintf(ratio_buf, sizeof(ratio_buf), "%.2f", static_cast<double>(verdict.rms_ratio));
         char estimate_buf[32];
         std::snprintf(estimate_buf, sizeof(estimate_buf), "%.1f",
                       static_cast<double>(verdict.estimate_hz));
@@ -104,11 +107,9 @@ std::string render_capture(const std::vector<AccelSample>& samples, float sample
         std::snprintf(median_buf, sizeof(median_buf), "%.1f",
                       static_cast<double>(verdict.median_hz));
 
-        out << "# sample_rate_hz=" << rate_buf << " rms_over_noise_floor=" << ratio_buf
-            << " verdict=" << verdict.verdict_string()
-            << " onset_rise=" << fmt_optional(verdict.onset_rise, "%.2f")
-            << " decay_end_ratio=" << fmt_optional(verdict.decay_end_ratio, "%.3f")
-            << " harmonic_concentration=" << fmt_optional(verdict.harmonic_concentration, "%.3f")
+        out << "# sample_rate_hz=" << rate_buf << " verdict=" << verdict.verdict_string()
+            << " tone_db=" << fmt_optional(verdict.tone_db, "%.1f")
+            << " twice_db=" << fmt_optional(verdict.twice_db, "%.1f")
             << " estimate_hz=" << estimate_buf << " median_hz=" << median_buf << "\n";
     }
 
@@ -142,8 +143,8 @@ std::string belt_capture_dir() {
     return dir ? std::string(dir) : std::string();
 }
 
-BeltCaptureWriter::BeltCaptureWriter(std::string dir, float span_mm)
-    : dir_(std::move(dir)), span_mm_(span_mm) {
+BeltCaptureWriter::BeltCaptureWriter(std::string dir, float target_hz)
+    : dir_(std::move(dir)), target_hz_(target_hz) {
     if (dir_.empty()) {
         return;
     }
@@ -167,13 +168,13 @@ void BeltCaptureWriter::write_file(const std::string& stem, const std::vector<Ac
         spdlog::warn("[BeltCapture] Failed to open {} for writing", path.string());
         return;
     }
-    file << render_capture(samples, sample_rate_hz, kind, verdict, span_mm_);
+    file << render_capture(samples, sample_rate_hz, kind, verdict, target_hz_);
     if (!file) {
         spdlog::warn("[BeltCapture] Failed writing {}", path.string());
     }
 }
 
-void BeltCaptureWriter::write_event(const std::vector<AccelSample>& detection_window,
+void BeltCaptureWriter::write_event(const std::vector<AccelSample>& event,
                                     const std::vector<AccelSample>* ringdown, float sample_rate_hz,
                                     const CaptureVerdict& verdict) {
     if (!enabled()) {
@@ -185,8 +186,7 @@ void BeltCaptureWriter::write_event(const std::vector<AccelSample>& detection_wi
                   verdict.verdict_string());
     const std::string stem = stem_buf;
 
-    write_file(stem, detection_window, sample_rate_hz, CaptureBufferKind::DETECTION_WINDOW,
-               verdict);
+    write_file(stem, event, sample_rate_hz, CaptureBufferKind::EVENT, verdict);
     if (ringdown != nullptr) {
         write_file(stem, *ringdown, sample_rate_hz, CaptureBufferKind::RINGDOWN, verdict);
     }

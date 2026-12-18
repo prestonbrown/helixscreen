@@ -70,7 +70,7 @@ class FilamentProductEditModal : public Modal {
   private:
     enum class Mode { Add, Edit };
 
-    // === State ===
+    // State
     Mode mode_ = Mode::Add;
     std::string edit_id_;      ///< id being edited (edit mode)
     bool is_builtin_ = false;  ///< edit target resolves in the shipped catalog
@@ -88,7 +88,7 @@ class FilamentProductEditModal : public Modal {
     // the AMS editor each keep a catalog picker, and with it one of these, alive.
     helix::InstanceSubjects names_{"filament_product"}; ///< After the subjects it publishes
 
-    // === Internal Methods ===
+    // Internal Methods
     void init_subjects();
     void populate_type_dropdown(const std::string& selected_type);
     void populate_fields();
@@ -99,7 +99,7 @@ class FilamentProductEditModal : public Modal {
     void handle_secondary();
     void handle_close();
 
-    // === Static Callback Registration ===
+    // Static Callback Registration
     static void register_callbacks();
     static bool callbacks_registered_;
 

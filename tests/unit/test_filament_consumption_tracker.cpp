@@ -12,6 +12,7 @@
 #include "filament_consumption_tracker.h"
 #include "filament_consumption_tracker_test_access.h"
 #include "filament_database.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "settings_manager.h"
 #include "test_helpers/unique_temp_dir.h"
@@ -45,11 +46,6 @@ TEST_CASE("length_to_weight_g: zero density returns zero", "[filament][conversio
     // Callers must pre-check density; the function returns 0 as a safe default
     // instead of propagating NaN/Inf.
     REQUIRE(filament::length_to_weight_g(100.0f, 0.0f, 1.75f) == 0.0f);
-}
-
-TEST_CASE("FilamentConsumptionTracker singleton exists", "[filament][tracker]") {
-    auto& tracker = FilamentConsumptionTracker::instance();
-    REQUIRE_FALSE(tracker.is_active());
 }
 
 TEST_CASE("tracker snapshots on transition to PRINTING with a valid PLA spool",

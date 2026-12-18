@@ -74,16 +74,14 @@ class NozzleCleanCapabilityFixture : public HelixTestFixture {
     static bool resolve_nozzle_clean(const helix::PrinterDiscovery& hardware) {
         StandardMacros::instance().init(hardware);
         CapabilityOverrides overrides;
-        overrides.set_hardware(hardware);
+        overrides.bind_hardware(hardware);
         return overrides.has_nozzle_clean();
     }
 };
 
 } // namespace
 
-// ============================================================================
 // Capability resolution
-// ============================================================================
 
 TEST_CASE_METHOD(NozzleCleanCapabilityFixture,
                  "nozzle_clean - a recognised macro name still grants the capability",
@@ -144,16 +142,14 @@ TEST_CASE_METHOD(NozzleCleanCapabilityFixture,
     StandardMacros::instance().init(hardware);
 
     CapabilityOverrides overrides;
-    overrides.set_hardware(hardware);
+    overrides.bind_hardware(hardware);
     REQUIRE(overrides.has_nozzle_clean());
 
     overrides.set_override(capability::NOZZLE_CLEAN, OverrideState::DISABLE);
     REQUIRE_FALSE(overrides.has_nozzle_clean());
 }
 
-// ============================================================================
 // One shared name table
-// ============================================================================
 
 TEST_CASE_METHOD(NozzleCleanCapabilityFixture,
                  "nozzle_clean - both consumers read the same name table",

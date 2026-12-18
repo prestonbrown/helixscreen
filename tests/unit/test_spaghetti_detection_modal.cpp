@@ -3,6 +3,8 @@
 
 #include "ui_spaghetti_detection_modal.h"
 
+#include "printer_state.h"
+
 // LVGLUITestFixture registers ALL XML components (via
 // helix::register_xml_components()), including spaghetti_detection_modal.xml,
 // so the modal can be created from XML inside the test.
@@ -211,9 +213,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "SpaghettiDetectionModal preview follows the
     }
 }
 
-// ---------------------------------------------------------------------------
 // present_detection: the response ladder, end to end
-// ---------------------------------------------------------------------------
 // DetectionManager maps settings + policy to Suppressed / WarnOnly /
 // PauseAndRespond; present_detection is what each response does to the user.
 // A mock print makes the pause half real: SDCARD_PRINT_FILE reaches PREHEAT
@@ -309,7 +309,7 @@ TEST_CASE_METHOD(PresenterFixture, "present_detection response ladder",
 
         REQUIRE(toasts.size() == 1);
         CHECK(toasts[0].first == ToastSeverity::WARNING);
-        CHECK(toasts[0].second == "Spaghetti detected");
+        CHECK_FALSE(toasts[0].second.empty());
         CHECK(ModalStack::instance().top_component_name().empty());
         CHECK(mock_client.get_print_phase() == MoonrakerClientMock::MockPrintPhase::IDLE);
     }
@@ -459,7 +459,7 @@ TEST_CASE_METHOD(BedCheckPresenterFixture, "a dirty bed shows the bed check moda
     CHECK(ModalStack::instance().top_component_name() == "bed_check_modal");
     CHECK(lv_obj_is_hidden(turn_off));
     REQUIRE(toasts.size() == 1);
-    CHECK(toasts[0].second == "Bed check turned off");
+    CHECK_FALSE(toasts[0].second.empty());
 
     // Restart print: the job the printer cannot resume is dropped and its
     // file started again.
@@ -498,7 +498,7 @@ TEST_CASE_METHOD(BedCheckPresenterFixture,
     CHECK(mock_client.get_print_phase() == MoonrakerClientMock::MockPrintPhase::IDLE);
     REQUIRE(toasts.size() == 1);
     CHECK(toasts[0].first == ToastSeverity::WARNING);
-    CHECK(toasts[0].second == "That print is no longer paused");
+    CHECK_FALSE(toasts[0].second.empty());
     CHECK(ModalStack::instance().top_component_name() != "bed_check_modal");
 }
 

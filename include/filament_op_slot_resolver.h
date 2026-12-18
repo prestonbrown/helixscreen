@@ -232,11 +232,13 @@ struct MachineOpGating {
  * @param reset_moves_filament  AmsBackend::reset_moves_filament(); false when
  *                              there is no backend, since a Reset that reaches
  *                              no backend moves nothing.
+ * @param unit_offline          unit_link_refusal() refuses: the backend
+ *                              refuses both, so both grey.
  */
-[[nodiscard]] inline MachineOpGating compute_machine_op_gating(bool print_blocks_op,
-                                                               bool reset_moves_filament) {
-    return {/*reset_disabled=*/print_blocks_op && reset_moves_filament,
-            /*check_gates_disabled=*/print_blocks_op};
+[[nodiscard]] inline MachineOpGating
+compute_machine_op_gating(bool print_blocks_op, bool reset_moves_filament, bool unit_offline) {
+    return {/*reset_disabled=*/unit_offline || (print_blocks_op && reset_moves_filament),
+            /*check_gates_disabled=*/unit_offline || print_blocks_op};
 }
 
 /**
@@ -305,6 +307,35 @@ struct MachineOpGating {
     return s;
 }
 
+/**
+ * @brief The slot the sidebar's Load loads with no picker, when the machine already names one.
+ *
+ * - The bypass spool while bypass is engaged.
+ * - On a one-head machine whose selector the user moves (supports_gate_select()), the
+ *   selected gate while nothing is loaded and the firmware reads filament there: selecting
+ *   a gate is how that user says what Load loads. plan_load() sends it as a plain Load.
+ *   A gate of unknown status opens the picker.
+ *
+ * nullopt opens the picker.
+ */
+[[nodiscard]] inline std::optional<int> resolve_direct_load_slot(const AmsSystemInfo& sys,
+                                                                 bool bypass_active,
+                                                                 bool selects_gates,
+                                                                 bool several_heads) {
+    if (bypass_active) {
+        return kExternalSpoolSlot;
+    }
+    if (!selects_gates || several_heads || sys.filament_loaded || sys.current_slot < 0) {
+        return std::nullopt;
+    }
+    const SlotInfo* slot = sys.get_slot_global(sys.current_slot);
+    if (!slot ||
+        (slot->status != SlotStatus::AVAILABLE && slot->status != SlotStatus::FROM_BUFFER)) {
+        return std::nullopt;
+    }
+    return sys.current_slot;
+}
+
 [[nodiscard]] inline OpButtonState build_unload_gating_state(bool filament_loaded, bool system_busy,
                                                              PrintState lifecycle,
                                                              bool backend_self_homes) {
@@ -312,6 +343,20 @@ struct MachineOpGating {
     s.unload_available = filament_loaded;
     s.unload_is_cold_lane_op = false;
     return s;
+}
+
+/**
+ * @brief Whether a Load of @p target_slot feeds filament into a head that
+ * already reads loaded, so "loaded" does not grey the button.
+ *
+ * The bypass always does. A toolhead sensor seeing the external strand says it
+ * reached the sensor, not the nozzle (the sensor sits above the gears, 72 mm up
+ * on a Voron V0), and its Load is what pushes it the rest of the way; on a
+ * strand already at the nozzle it only extrudes more. Lanes keep the
+ * backend's answer.
+ */
+[[nodiscard]] inline bool load_feeds_filament_for(int target_slot, bool backend_load_feeds) {
+    return backend_load_feeds || target_slot == kExternalSpoolSlot;
 }
 
 /**
@@ -344,13 +389,12 @@ struct MachineOpGating {
     s.unload_available = bypass_loaded;
     s.system_busy = system_busy;
     s.print_blocks_op = print_blocks_filament_op(lifecycle, backend_self_homes);
+    s.load_feeds_filament = load_feeds_filament_for(kExternalSpoolSlot, false);
     s.unload_is_cold_lane_op = false;
     return s;
 }
 
-// ---------------------------------------------------------------------------
 // Load preheat
-// ---------------------------------------------------------------------------
 
 /// A resolved preheat target. @c material_name is empty when no source named the
 /// material, which is the caller's cue to say "Heating to N°C" without a "for X".

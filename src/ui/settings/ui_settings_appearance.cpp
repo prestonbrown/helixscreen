@@ -48,7 +48,10 @@ bool same_properties(const helix::ThemeProperties& a, const helix::ThemeProperti
     return a.border_radius_size == b.border_radius_size && a.border_width == b.border_width &&
            a.border_opacity == b.border_opacity && a.shadow_intensity == b.shadow_intensity &&
            a.shadow_opa == b.shadow_opa && a.shadow_offset_y == b.shadow_offset_y &&
-           a.handle_style == b.handle_style && a.handle_color == b.handle_color;
+           a.handle_style == b.handle_style && a.handle_color == b.handle_color &&
+           a.widget_spacing == b.widget_spacing && a.card_style == b.card_style &&
+           a.button_style == b.button_style && a.progress_style == b.progress_style &&
+           a.button_radius_size == b.button_radius_size;
 }
 
 /// Whether the screen already shows @p theme in @p dark mode, colours included:
@@ -69,6 +72,11 @@ void AppearanceSettingsOverlay::init_subjects() {
     UI_MANAGED_SUBJECT_INT(theme_explorer_picked_subject_, 0, "theme_explorer_picked", subjects_);
 }
 
+void apply_dark_mode(bool enabled) {
+    DisplaySettingsManager::instance().set_dark_mode(enabled);
+    theme_manager_apply_theme(theme_manager_get_active_theme(), enabled);
+}
+
 void AppearanceSettingsOverlay::register_callbacks() {
     register_xml_callbacks({
         {"on_animations_changed",
@@ -79,12 +87,7 @@ void AppearanceSettingsOverlay::register_callbacks() {
          [](lv_event_t* e) {
              DisplaySettingsManager::instance().set_glass_effects(event_checked(e));
          }},
-        {"on_dark_mode_changed",
-         [](lv_event_t* e) {
-             bool enabled = event_checked(e);
-             DisplaySettingsManager::instance().set_dark_mode(enabled);
-             theme_manager_apply_theme(theme_manager_get_active_theme(), enabled);
-         }},
+        {"on_dark_mode_changed", [](lv_event_t* e) { apply_dark_mode(event_checked(e)); }},
         {"on_widget_labels_changed",
          [](lv_event_t* e) {
              SettingsManager::instance().set_show_widget_labels(event_checked(e));
@@ -104,8 +107,7 @@ void AppearanceSettingsOverlay::register_callbacks() {
          }},
         {"on_toolhead_style_changed",
          [](lv_event_t* e) {
-             SettingsManager::instance().set_toolhead_style(
-                 SettingsManager::dropdown_index_to_toolhead_style(event_selected(e)));
+             SettingsManager::instance().set_toolhead_style_by_index(event_selected(e));
          }},
         {"on_tool_number_style_changed",
          [](lv_event_t* e) {
@@ -114,14 +116,7 @@ void AppearanceSettingsOverlay::register_callbacks() {
          }},
         {"on_gcode_mode_changed",
          [](lv_event_t* e) {
-             int index = event_selected(e);
-#ifndef ENABLE_GLES_3D
-             static const int kIndexToMode[] = {0, 2, 3}; // Auto, 2D Layers, Thumbnail Only
-             int mode = (index >= 0 && index <= 2) ? kIndexToMode[index] : 0;
-#else
-             int mode = index;
-#endif
-             DisplaySettingsManager::instance().set_gcode_render_mode(mode);
+             DisplaySettingsManager::instance().set_gcode_render_mode_by_index(event_selected(e));
          }},
 
         // Theme explorer
@@ -153,54 +148,6 @@ void AppearanceSettingsOverlay::register_callbacks() {
     });
 }
 
-void AppearanceSettingsOverlay::on_activate() {
-    OverlayBase::on_activate();
-
-    init_toolhead_style_dropdown();
-    init_gcode_mode_dropdown();
-}
-
-// Rows whose widget index is not the stored value (the toolhead style list is
-// built at runtime, the G-code list loses "3D View" without GLES) are filled
-// here; the other rows bind to their subjects in XML.
-void AppearanceSettingsOverlay::init_toolhead_style_dropdown() {
-    lv_obj_t* row = helix::ui::find_required(overlay_root_, "row_toolhead_style", get_name());
-    if (lv_obj_t* dropdown = helix::ui::find_required(row, "dropdown", get_name())) {
-        lv_dropdown_set_options(dropdown, SettingsManager::get_toolhead_style_options().c_str());
-        auto style = SettingsManager::instance().get_toolhead_style();
-        lv_dropdown_set_selected(
-            dropdown,
-            static_cast<uint32_t>(SettingsManager::toolhead_style_to_dropdown_index(style)));
-        spdlog::trace("[{}] Toolhead style dropdown initialized (style={}, dropdown_index={})",
-                      get_name(), static_cast<int>(style),
-                      SettingsManager::toolhead_style_to_dropdown_index(style));
-    }
-}
-
-void AppearanceSettingsOverlay::init_gcode_mode_dropdown() {
-    lv_obj_t* row = helix::ui::find_required(overlay_root_, "row_gcode_mode", get_name());
-    if (lv_obj_t* dropdown = helix::ui::find_required(row, "dropdown", get_name())) {
-        auto& display_settings = DisplaySettingsManager::instance();
-#ifndef ENABLE_GLES_3D
-        // Without GLES, remove "3D View" option
-        lv_dropdown_set_options(dropdown, (std::string(lv_tr("Auto")) + "\n" + lv_tr("2D Layers") +
-                                           "\n" + lv_tr("Thumbnail Only"))
-                                              .c_str());
-        int mode = display_settings.get_gcode_render_mode();
-        int index = 0; // Auto
-        if (mode == 2)
-            index = 1; // 2D Layers
-        else if (mode == 3)
-            index = 2; // Thumbnail Only
-        lv_dropdown_set_selected(dropdown, index);
-#else
-        int mode = display_settings.get_gcode_render_mode();
-        lv_dropdown_set_selected(dropdown, mode);
-#endif
-        spdlog::trace("[{}] G-code mode dropdown initialized", get_name());
-    }
-}
-
 void AppearanceSettingsOverlay::init_theme_preset_dropdown(lv_obj_t* root) {
     if (!root)
         return;
@@ -219,9 +166,7 @@ void AppearanceSettingsOverlay::init_theme_preset_dropdown(lv_obj_t* root) {
     }
 }
 
-// ============================================================================
 // THEME EXPLORER
-// ============================================================================
 
 void AppearanceSettingsOverlay::handle_theme_preset_changed(int index) {
     if (theme_explorer_overlay_ && lv_obj_is_visible(theme_explorer_overlay_)) {
@@ -307,6 +252,8 @@ void AppearanceSettingsOverlay::handle_theme_settings_clicked() {
             if (!theme_is_showing(original_theme_, original_is_dark_)) {
                 theme_manager_apply_theme(original_theme_, original_is_dark_);
             }
+            // The original is on screen again, re-picked or restored: no preview is left.
+            helix::theme_end_preview();
             if (theme_explorer_overlay_) {
                 helix::ui::defocus_tree(theme_explorer_overlay_);
                 lv_obj_set_hidden(theme_explorer_overlay_, true);
@@ -375,6 +322,7 @@ void AppearanceSettingsOverlay::handle_apply_theme_clicked() {
     original_theme_index_ = selected_index;
     original_theme_ = theme_manager_get_active_theme();
     original_is_dark_ = theme_manager_is_dark_mode();
+    helix::theme_end_preview();
 
     spdlog::info("[{}] Theme '{}' applied (index {})", get_name(), theme_name, selected_index);
 
@@ -463,9 +411,8 @@ void AppearanceSettingsOverlay::apply_preview_palette_to_screen_popups() {
 
     lv_obj_t* modal_dialog = lv_obj_find_by_name(lv_screen_active(), "modal_dialog");
     if (modal_dialog) {
-        const char* suffix = theme_manager_get_breakpoint_suffix(responsive_dimension(nullptr));
-        int radius_px =
-            helix::BorderRadiusSizes::pixels(theme.properties.border_radius_size, suffix);
+        const int radius_px =
+            helix::theme_border_radius_px(nullptr, theme.properties.border_radius_size);
         // DECLARATIVE_OK: live theme preview; no token holds a theme's radius until applied
         lv_obj_set_style_radius(modal_dialog, radius_px, LV_PART_MAIN);
     }

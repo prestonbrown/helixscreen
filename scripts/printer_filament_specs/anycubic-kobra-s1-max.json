@@ -1,0 +1,118 @@
+{
+  "source": "anycubic-kobra-s1-max.png",
+  "tier_height": 300,
+  "provenance": {
+    "status": "confirmed",
+    "evidence": [
+      "https://wiki.anycubic.com/en/fdm-3d-printer/ace-2-pro/component-introduction: Anycubic's photo of the feed ports (image_6fbYPIJp.png) shows the orange port tabs along the front lip with molded numbers 1, 2 and 4 visible left to right (3 is hidden by a sticker); the underside photo on the same page numbers the four feeders 4-3-2-1 seen from behind",
+      "docs/devel/FILAMENT_BACKEND_ACE.md: a slot's tool is instance * 4 + local slot, so a single ACE is labels 1-4"
+    ],
+    "note": "The numbering is confirmed for the ACE 2 Pro's front port row, which this render shows (the orange tabs under each spool). That Anycubic's port 1 is the driver's local slot 0 is inferred from the driver's 0-3 indexing, not shown."
+  },
+  "hardware_points": [
+    [400, 700],
+    [188, 176],
+    [298, 170],
+    [409, 165],
+    [522, 160],
+    [485, 120],
+    [360, 190]
+  ],
+  "lanes": [
+    {
+      "label": 1,
+      "position": "left",
+      "point": [215, 130],
+      "evidence": "manufacturer photo: port 1",
+      "winding": {
+        "include": [
+          {
+            "rect": [180, 85, 270, 182]
+          }
+        ],
+        "exclude": [
+          {
+            "rect": [179, 171, 198, 181]
+          }
+        ],
+        "select": {
+          "hue": [345, 12],
+          "min_saturation": 0.25
+        }
+      }
+    },
+    {
+      "label": 2,
+      "position": "center left",
+      "point": [310, 130],
+      "evidence": "manufacturer photo: port 2",
+      "winding": {
+        "include": [
+          {
+            "rect": [275, 85, 395, 178]
+          }
+        ],
+        "exclude": [
+          {
+            "rect": [289, 167, 307, 174]
+          }
+        ],
+        "select": {
+          "hue": [40, 70],
+          "min_saturation": 0.12
+        }
+      }
+    },
+    {
+      "label": 3,
+      "position": "center right",
+      "point": [440, 130],
+      "evidence": "manufacturer photo: port 3",
+      "winding": {
+        "include": [
+          {
+            "polygon": [
+              [402, 95],
+              [420, 86],
+              [475, 83],
+              [475, 163],
+              [398, 166],
+              [396, 130]
+            ]
+          }
+        ],
+        "exclude": [
+          {
+            "rect": [400, 161, 419, 169]
+          }
+        ],
+        "select": {
+          "max_saturation": 0.1,
+          "luminance": [105, 255]
+        }
+      }
+    },
+    {
+      "label": 4,
+      "position": "right",
+      "point": [530, 130],
+      "evidence": "manufacturer photo: port 4",
+      "winding": {
+        "include": [
+          {
+            "rect": [492, 78, 580, 165]
+          }
+        ],
+        "exclude": [
+          {
+            "rect": [514, 155, 531, 164]
+          }
+        ],
+        "select": {
+          "hue": [185, 215],
+          "min_saturation": 0.2
+        }
+      }
+    }
+  ]
+}

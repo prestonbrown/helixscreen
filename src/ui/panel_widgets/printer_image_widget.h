@@ -11,6 +11,8 @@
 #include "core/observer_guard.h"
 #include "exact_size_image.h"
 #include "panel_widget.h"
+#include "printer_image_manager.h"
+#include "src/ui/panel_widgets/light_target_picker.h"
 
 #include <array>
 #include <string>
@@ -42,11 +44,16 @@ enum class PrinterImageChange {
 PrinterImageChange classify_printer_image_change(const PrinterImageStamp& shown,
                                                  const PrinterImageStamp& next);
 
+/// Pure: the printer container's padding for a tile of `width_px` x `height_px`:
+/// a share of the shorter side, never under `base_px`, so a picture that fills
+/// half a large screen keeps a margin in proportion.
+int printer_image_padding_px(int width_px, int height_px, int base_px);
+
 } // namespace ui
 
 class PrinterImageWidget : public PanelWidget {
   public:
-    PrinterImageWidget();
+    explicit PrinterImageWidget(const std::string& instance_id);
     ~PrinterImageWidget() override;
 
     void attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) override;
@@ -59,9 +66,20 @@ class PrinterImageWidget : public PanelWidget {
     /// the firmware builds -fno-rtti.
     static constexpr const char* kWidgetId = "printer_image";
 
-    const char* id() const override {
-        return kWidgetId;
+    /// Its `led` config: which lights the light chip switches, with the same
+    /// values as a home light button's (unset: the chamber light).
+    void set_config(const nlohmann::json& config) override;
+    bool has_edit_configure() const override {
+        return true;
     }
+    /// Opens the light button's picker for the light chip's lights.
+    bool on_edit_configure() override;
+
+    const std::string& light_key() const {
+        return light_key_;
+    }
+    /// The device ids a light chip tap switches and its lit state reads.
+    std::vector<std::string> light_targets() const;
 
     /// Called when panel activates — re-check if printer image changed in settings
     void on_activate();
@@ -83,13 +101,19 @@ class PrinterImageWidget : public PanelWidget {
     static void printer_callout_chamber_cb(lv_event_t* e);
     static void printer_callout_fan_cb(lv_event_t* e);
     static void printer_callout_light_cb(lv_event_t* e);
-    /// Long-press on the light chip: opens the LEDs overlay on the chamber light.
+    /// Long-press on the light chip: opens the LEDs overlay on light_overlay_device()
+    /// of its `led` config.
     static void printer_callout_light_hold_cb(lv_event_t* e);
 
   protected:
     void on_hooked_root_deleted() override;
 
   private:
+    std::string light_key_;
+    LightTargetPicker light_picker_;
+    /// Point the light chip at @p key (a device id or kLightButtonAll) and save it.
+    void select_light(const std::string& key);
+
     lv_obj_t* widget_obj_ = nullptr;
     lv_obj_t* parent_screen_ = nullptr;
 
@@ -119,7 +143,8 @@ class PrinterImageWidget : public PanelWidget {
         [this]() -> lv_obj_t* {
             return widget_obj_ ? lv_obj_find_by_name(widget_obj_, "printer_image") : nullptr;
         },
-        [](lv_obj_t* img, const std::string& path) { lv_image_set_src(img, path.c_str()); }};
+        [](lv_obj_t* img, const std::string& path) { lv_image_set_src(img, path.c_str()); },
+        [this]() { schedule_image_refresh(); }};
 
     /// Re-resolves the image when the printer type settles mid-session:
     /// auto-detection finishes after the home panel is built on a fresh
@@ -131,6 +156,7 @@ class PrinterImageWidget : public PanelWidget {
     /// `image_variants` can pick another image once a backend registers, which
     /// happens after connect.
     std::vector<ObserverGuard> hardware_observers_;
+    helix::PrinterImageManager::DetectionWatch detection_watch_;
     void refresh_if_detected_image_changed();
 
     /// Re-resolves the picture and redoes what classify_printer_image_change()
@@ -172,6 +198,25 @@ class PrinterImageWidget : public PanelWidget {
     /// Each text chip's full text, indexed by CalloutKind. Its subject carries the
     /// compact form while the chips are pinned; measuring reads this.
     std::array<std::string, 6> callout_full_text_{};
+    /// This copy's callout subjects, owned by instance_subjects() and bound in
+    /// XML as `${inst}_callout_*`. text is indexed by CalloutKind, null for the
+    /// kinds without a text chip.
+    struct CalloutSubjects {
+        lv_subject_t* mode;
+        lv_subject_t* toolhead_merged;
+        lv_subject_t* nozzle_shown;
+        lv_subject_t* bed_shown;
+        lv_subject_t* chamber_shown;
+        lv_subject_t* fan_shown;
+        lv_subject_t* light_shown;
+        lv_subject_t* light_on;
+        lv_subject_t* bed_heating;
+        lv_subject_t* bed_glow_level;
+        lv_subject_t* chamber_glow_level;
+        std::array<lv_subject_t*, 6> text;
+    };
+    CalloutSubjects callout_{};
+    [[nodiscard]] lv_subject_t* callout_text(CalloutKind kind) const;
     SubjectLifetime bed_temp_lt_, bed_target_lt_, chamber_temp_lt_, chamber_target_lt_;
     helix::ui::HeaterIconBinder nozzle_binder_, bed_binder_, chamber_binder_;
 };

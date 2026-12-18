@@ -37,9 +37,7 @@ float cross_coupling(const TouchCalibration& cal) {
 
 } // namespace
 
-// ============================================================================
 // The three-point solve
-// ============================================================================
 
 TEST_CASE("TouchCalibration: the three-point solve maps each touch onto its screen point",
           "[touch-calibration][compute][transform][coefficients]") {
@@ -177,9 +175,7 @@ TEST_CASE("TouchCalibration: an invalid calibration passes points through untouc
     CHECK(result.y == 300);
 }
 
-// ============================================================================
 // Device classification
-// ============================================================================
 
 TEST_CASE("TouchCalibration: name and bus classifiers",
           "[touch-calibration][usb-detect]"
@@ -382,9 +378,7 @@ TEST_CASE("TouchCalibration: ABS range against the display", "[touch-calibration
     }
 }
 
-// ============================================================================
 // Post-solve validation
-// ============================================================================
 
 TEST_CASE("TouchCalibration: validate_calibration_result", "[touch-calibration][validate]") {
     const Triple targets_800 = {{{120, 86}, {400, 408}, {680, 86}}};
@@ -437,9 +431,7 @@ TEST_CASE("TouchCalibration: validate_calibration_result", "[touch-calibration][
     }
 }
 
-// ============================================================================
 // The wizard's sample filtering
-// ============================================================================
 
 TEST_CASE("TouchCalibrationPanel: a point needs two clean samples of three",
           "[touch-calibration][filtering]") {
@@ -500,9 +492,7 @@ TEST_CASE("TouchCalibrationPanel: rejects calibration with bad matrix",
     REQUIRE(failure_reason.find("unusual") != std::string::npos);
 }
 
-// ============================================================================
 // sysfs capability parsing
-// ============================================================================
 
 TEST_CASE("TouchCalibration: parse_abs_capabilities", "[touch-calibration][capabilities]") {
     // Words arrive most significant first. Single-touch is ABS_X + ABS_Y (bits
@@ -559,9 +549,7 @@ TEST_CASE("TouchCalibration: parse_input_prop_direct", "[touch-calibration][capa
     }
 }
 
-// ============================================================================
 // Axis transposition
-// ============================================================================
 
 TEST_CASE("TouchCalibration: detect_axis_transposition flags only a cross-coupled solve",
           "[touch-calibration][axis-swap]") {
@@ -664,9 +652,7 @@ TEST_CASE("TouchCalibration: a transposed panel is exact before and after detect
     lands_on_targets();
 }
 
-// ============================================================================
 // Stored calibrations from older builds
-// ============================================================================
 
 TEST_CASE("TouchCalibration: should_invalidate_unstamped_calibration truth table",
           "[touch-calibration][rotation][provenance][1394]") {
@@ -705,9 +691,7 @@ TEST_CASE("TouchCalibration: should_invalidate_legacy_calibration truth table",
                                                  /*mismatch*/ false) == false);
 }
 
-// ============================================================================
 // Read-callback wrapper: context handle, not indev user_data
-// ============================================================================
 //
 // The calibrated read path keeps its CalibrationContext in its own static
 // storage, so a stale or corrupted indev user_data slot cannot reach the
@@ -760,9 +744,78 @@ TEST_CASE_METHOD(LVGLTestFixture,
     lv_indev_delete(indev);
 }
 
-// ============================================================================
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "a reopened touch device reads with the calibration live when it dropped",
+                 "[touch-calibration][wrapper][2069]") {
+    // A valid affine calibration: screen_x = x + 100, screen_y = y + 50.
+    TouchCalibration cal;
+    cal.valid = true;
+    cal.a = 1.0f, cal.b = 0.0f, cal.c = 100.0f;
+    cal.d = 0.0f, cal.e = 1.0f, cal.f = 50.0f;
+
+    CalibrationContext ctx;
+    lv_indev_t* original = lv_indev_create();
+    lv_indev_set_type(original, LV_INDEV_TYPE_POINTER);
+    install_calibration_wrapper(original, ctx, cal, 800, 480);
+    lv_indev_delete(original);
+
+    auto read_reopened = [&](lv_indev_t* indev) {
+        lv_indev_data_t data{};
+        data.point.x = 10;
+        data.point.y = 20;
+        data.state = LV_INDEV_STATE_PRESSED;
+        calibrated_read_cb(indev, &data);
+        return Point{data.point.x, data.point.y};
+    };
+
+    SECTION("a capture in progress keeps reading raw") {
+        // What disable_affine_calibration() does while the wizard captures points.
+        ctx.calibration.valid = false;
+        lv_indev_t* reopened = lv_indev_create();
+        lv_indev_set_type(reopened, LV_INDEV_TYPE_POINTER);
+
+        helix::reinstall_calibration_wrapper(reopened, ctx, TouchCalibration{}, 800, 480);
+
+        CHECK(lv_indev_get_read_cb(reopened) == helix::calibrated_read_cb);
+        const Point got = read_reopened(reopened);
+        CHECK(got.x == 10);
+        CHECK(got.y == 20);
+        uninstall_calibration_wrapper(reopened, ctx);
+        lv_indev_delete(reopened);
+    }
+
+    SECTION("an accepted calibration stays applied") {
+        lv_indev_t* reopened = lv_indev_create();
+        lv_indev_set_type(reopened, LV_INDEV_TYPE_POINTER);
+
+        helix::reinstall_calibration_wrapper(reopened, ctx, TouchCalibration{}, 800, 480);
+
+        const Point want = transform_point(cal, {10, 20}, 799, 479);
+        const Point got = read_reopened(reopened);
+        CHECK(got.x == want.x);
+        CHECK(got.y == want.y);
+        uninstall_calibration_wrapper(reopened, ctx);
+        lv_indev_delete(reopened);
+    }
+
+    SECTION("a panel first seen on a reopen applies the stored calibration") {
+        // No device at startup, so nothing ever installed a calibration.
+        CalibrationContext fresh;
+        lv_indev_t* late = lv_indev_create();
+        lv_indev_set_type(late, LV_INDEV_TYPE_POINTER);
+
+        helix::reinstall_calibration_wrapper(late, fresh, cal, 800, 480);
+
+        const Point want = transform_point(cal, {10, 20}, 799, 479);
+        const Point got = read_reopened(late);
+        CHECK(got.x == want.x);
+        CHECK(got.y == want.y);
+        uninstall_calibration_wrapper(late, fresh);
+        lv_indev_delete(late);
+    }
+}
+
 // Shipped platform defaults
-// ============================================================================
 //
 // A printer-embedded package ships for exactly one panel. Where we have measured
 // that panel, the coefficients ride along so touch works before the user has

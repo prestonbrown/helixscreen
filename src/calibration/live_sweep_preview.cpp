@@ -9,10 +9,12 @@
 #include "helix_thread.h"
 #include "i_moonraker_api.h"
 #include "i_moonraker_client.h"
+#include "json_utils.h"
 #include "rest_response.h"
 #include "runtime_config.h"
 
 #ifdef HELIX_ENABLE_MOCKS
+#include "accel_batch_source_mock.h"
 #include "moonraker_client_mock.h"
 #endif
 
@@ -63,6 +65,15 @@ std::optional<std::string> accel_chip_for_sweep(const ResonanceTesterConfig& cfg
         return std::nullopt;
     }
     return std::nullopt;
+}
+
+std::string accel_chips_label(const ResonanceTesterConfig& cfg) {
+    const auto x = accel_chip_for_sweep(cfg, SweepAxis::X);
+    const auto y = accel_chip_for_sweep(cfg, SweepAxis::Y);
+    if (!x || !y) {
+        return x ? *x : (y ? *y : std::string());
+    }
+    return *x == *y ? *x : "X: " + *x + ", Y: " + *y;
 }
 
 std::optional<SweepPlan> sweep_plan_for(const ResonanceTesterConfig& cfg,
@@ -147,22 +158,22 @@ std::string parse_klippy_uds_address(const nlohmann::json& data) {
         return {};
     }
     const nlohmann::json* root = &data;
-    if (const auto result = data.find("result"); result != data.end() && result->is_object()) {
+    if (auto* result = helix::json_util::find_object(data, "result")) {
         root = &*result;
     }
-    const auto config = root->find("config");
-    if (config == root->end() || !config->is_object()) {
+    auto* config = helix::json_util::find_object(*root, "config");
+    if (config == nullptr) {
         return {};
     }
-    const auto server = config->find("server");
-    if (server == config->end() || !server->is_object()) {
+    auto* server = helix::json_util::find_object(*config, "server");
+    if (server == nullptr) {
         return {};
     }
-    const auto address = server->find("klippy_uds_address");
-    if (address == server->end() || !address->is_string()) {
+    const auto address = helix::json_util::read_field<std::string>(*server, "klippy_uds_address");
+    if (!address) {
         return {};
     }
-    return address->get_ref<const std::string&>();
+    return *address;
 }
 
 void query_klippy_uds_address(IMoonrakerAPI& api, std::function<void(std::string)> on_done) {
@@ -234,6 +245,16 @@ std::unique_ptr<IAccelBatchSource> make_accel_batch_source(const SweepPlan& plan
     }
 #else
     (void)plan;
+#endif
+    return std::make_unique<StreamClientBatchSource>();
+}
+
+std::unique_ptr<IAccelBatchSource> make_pluck_batch_source() {
+#ifdef HELIX_ENABLE_MOCKS
+    if (get_runtime_config()->should_mock_moonraker()) {
+        const MoonrakerClientMock* mock = get_moonraker_client_mock();
+        return std::make_unique<MockPluckBatchSource>(mock ? mock->get_simulation_speedup() : 1.0);
+    }
 #endif
     return std::make_unique<StreamClientBatchSource>();
 }

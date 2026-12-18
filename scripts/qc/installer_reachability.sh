@@ -6,9 +6,7 @@
 # assignment through qc_trigger_re.
 # shellcheck disable=SC2034,SC2154
 
-# ====================================================================
 # Installer Step Reachability
-# ====================================================================
 # The installer is a set of modules wired together by exactly one orchestrator,
 # main(). A step that is written, tested, and never wired in is silent: the
 # shell defines the function, never calls it, and exits 0. That is #1343 --

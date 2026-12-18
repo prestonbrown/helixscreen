@@ -41,6 +41,10 @@ The grid is worked out from the screen, so an unusually shaped screen gets an un
 
 Ultrawide and portrait screens start from their own default layouts rather than a stretched landscape one. The portrait layout puts **Tips** as a full-width band above the print status card, except on the shortest portrait panels. The ultrawide layout has two bands: the printer image and the readouts on top, Print Status and the temperature graph below. Anything a default layout leaves out is still in the Widget Catalog.
 
+![The default home layout on a 1920x440 ultrawide screen](../../images/user/home-ultrawide.png)
+
+![The default home layout on a 480x800 portrait screen, with Tips as a band above the print card](../../images/user/home-portrait.png)
+
 On portrait panels, buttons, input fields and headers are sized from the screen's height, so a tall screen gets taller, easier-to-hit controls.
 
 > Portrait is still alpha overall. Print Status, Print Tune, Motion, Bed Mesh and the temperature graph rearrange for a tall screen, and other panels fall back to the landscape layout. See [Ultrawide or portrait screen looks stretched, cramped, or clipped](../TROUBLESHOOTING.md#ultrawide-or-portrait-screen-looks-stretched-cramped-or-clipped).
@@ -75,7 +79,7 @@ So the main page is never more than two taps of Home away.
 **With the Add page tile.** A tile with a **+** and the caption **Add page** sits one swipe past your last page.
 
 1. Swipe to your last page, then once more. The **Add page** tile slides in.
-2. Tap the **+**. The new page is created and you land on it, empty and ready for widgets (see [Adding a Widget](home-edit-mode.md#adding-a-widget)).
+2. Tap the **+**. Pick how the page starts: **Empty**, or one of the layouts **Glance**, **Balanced** or **Pro** (see [Choosing a Page Layout](home-edit-mode.md#choosing-a-page-layout)). The new page is created and you land on it. An empty page is ready for widgets (see [Adding a Widget](home-edit-mode.md#adding-a-widget)).
 
 The tile works whether or not you are in Edit Mode.
 

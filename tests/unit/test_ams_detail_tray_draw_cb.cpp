@@ -29,7 +29,7 @@
 ///
 /// ams_detail_update_tray() hides the tray outright for a backend that reports
 /// has_physical_tray() == false (tool changers). Clearing backends makes
-/// get_backend(0) return nullptr so the physical-tray path is taken regardless of
+/// get_backend() return nullptr so the physical-tray path is taken regardless of
 /// what an earlier test in the binary left registered.
 class AmsDetailTrayFixture : public LVGLTestFixture {
   public:

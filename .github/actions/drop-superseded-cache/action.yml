@@ -1,0 +1,75 @@
+name: Drop the generations a just-saved cache superseded
+description: |
+  Deletes every cache of one family, on this run's ref, that was created before
+  the generation this job has just saved, and only once that generation is
+  listed by the cache API. A family is a key prefix ending in "-", and the saved
+  key must start with it. When the new generation cannot be confirmed nothing is
+  deleted, so a family is never left without one. Every outcome is a warning at
+  worst: a superseded generation left behind costs budget, never a build. The
+  job needs `actions: write`.
+
+  Run it as the step right after the actions/cache/save that wrote `key`. A
+  matrix leg that saves through a post step cannot use it, because the post
+  step runs after every step of the job.
+
+inputs:
+  key:
+    description: The key the previous step saved.
+    required: true
+  family:
+    description: The family's key prefix, ending in "-" (ccache-release-pi- is not ccache-release-pi32-).
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Drop superseded ${{ inputs.family }}* generations
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        KEY: ${{ inputs.key }}
+        FAMILY: ${{ inputs.family }}
+      run: |
+        set -uo pipefail
+        case "$FAMILY" in
+          *-) ;;
+          *) echo "::warning title=Cache prune skipped::family '$FAMILY' does not end in '-', so it could swallow a sibling family"; exit 0 ;;
+        esac
+        case "$KEY" in
+          "$FAMILY"*) ;;
+          *) echo "::warning title=Cache prune skipped::key '$KEY' is not in family '$FAMILY'"; exit 0 ;;
+        esac
+
+        # A save can take a few seconds to be listed.
+        mine=""
+        for _ in 1 2 3 4 5 6; do
+          mine=$(gh api -X GET "repos/$GITHUB_REPOSITORY/actions/caches" \
+                   -f key="$KEY" -f ref="$GITHUB_REF" -f per_page=100 \
+                   --jq ".actions_caches[] | select(.key == \"$KEY\") | .created_at" 2>/dev/null | head -1)
+          [ -n "$mine" ] && break
+          sleep 10
+        done
+        if [ -z "$mine" ]; then
+          echo "::warning title=Cache not confirmed::$KEY is not listed on $GITHUB_REF, so no older $FAMILY generation is deleted"
+          exit 0
+        fi
+        echo "Confirmed $KEY on $GITHUB_REF, created $mine"
+
+        # The key filter is a prefix match, which is why FAMILY must end in "-".
+        if ! older=$(gh api --paginate -X GET "repos/$GITHUB_REPOSITORY/actions/caches" \
+                       -f key="$FAMILY" -f ref="$GITHUB_REF" -f per_page=100 \
+                       --jq ".actions_caches[] | select(.key != \"$KEY\" and .created_at < \"$mine\") | \"\(.id)\t\(.size_in_bytes)\t\(.key)\""); then
+          echo "::warning title=Cache prune skipped::could not list the $FAMILY family"
+          exit 0
+        fi
+        if [ -z "$older" ]; then
+          echo "No older $FAMILY generation on $GITHUB_REF"
+          exit 0
+        fi
+        while IFS=$'\t' read -r id size key; do
+          if gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/caches/$id" >/dev/null 2>&1; then
+            echo "Deleted $key ($((size / 1048576)) MiB)"
+          else
+            echo "::warning title=Cache delete failed::$key ($id) is still there; cache-prune.yml will drop it"
+          fi
+        done <<<"$older"

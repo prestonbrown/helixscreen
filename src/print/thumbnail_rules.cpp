@@ -145,7 +145,8 @@ std::string thumbnail_file_name(const std::string& hash, const ThumbnailTarget* 
         return hash + ".png";
     }
     char suffix[48];
-    std::snprintf(suffix, sizeof(suffix), "_%dx%d_ARGB8888.bin", target->width, target->height);
+    std::snprintf(suffix, sizeof(suffix), "_%dx%d%s_ARGB8888.bin", target->width, target->height,
+                  target->fit == ThumbnailFit::Cover ? "_cover" : "");
     return hash + suffix;
 }
 

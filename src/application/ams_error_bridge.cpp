@@ -10,9 +10,12 @@
 #include "fault_surface_correlation.h"
 #include "lvgl.h"
 #include "post_op_cooldown_manager.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 
 #include <spdlog/spdlog.h>
+
+#include <algorithm>
 
 namespace helix {
 
@@ -37,6 +40,13 @@ void AmsErrorBridge::start() {
         [](AmsErrorBridge* self, const char* detail) { self->on_detail_changed(detail); },
         AmsState::instance().get_subjects_lifetime());
 
+    // Backend data landing can raise a fault on its own: INDX's stop record
+    // can arrive after the pause and its reason have already been seen.
+    data_revision_observer_ = helix::ui::observe<int>(
+        AmsState::instance().get_ams_data_revision_subject(), this,
+        [](AmsErrorBridge* self, int) { self->evaluate_current_error_with_cause(); },
+        AmsState::instance().get_subjects_lifetime());
+
     auto& printer = get_printer_state();
     // RAW_PRINT_STATE_OK: the printer's own pause is what a filament fault
     // stops the print with.
@@ -59,9 +69,88 @@ bool print_paused() {
 
 } // namespace
 
+bool AmsErrorBridge::shown_fault_still_stands() const {
+    const helix::ErrorEvent* shown = presenter_.shown_fault();
+    if (shown == nullptr) {
+        return false;
+    }
+    // The same fault by source and code: its cause text can change under it.
+    return AmsState::instance().standing_fault_for(*shown).has_value();
+}
+
+void AmsErrorBridge::refresh_shown_lane_actions() {
+    if (held_past_edge_ && !shown_fault_still_stands()) {
+        held_past_edge_ = false;
+        if (presenter_.is_visible()) {
+            spdlog::debug("[AmsErrorBridge] dismissing error modal (the held fault cleared)");
+            presenter_.dismiss();
+        }
+        presented_ = false;
+        return;
+    }
+    const helix::ErrorEvent* shown = presenter_.shown_fault();
+    if (shown == nullptr) {
+        return;
+    }
+    if (held_past_edge_) {
+        // Nothing else re-presents a held fault, so it takes the standing
+        // copy's words here.
+        if (const auto standing = AmsState::instance().standing_fault_for(*shown);
+            standing && standing->detail != shown->detail) {
+            presenter_.present(*standing);
+            return;
+        }
+    }
+    helix::ErrorEvent next = *shown;
+    auto& actions = next.recovery_actions;
+    const auto size_before = actions.size();
+    // A button the standing fault has stopped offering goes: its unit may no
+    // longer answer (IUnitLink), and a tap would send the stored G-code anyway.
+    if (const auto standing = AmsState::instance().standing_fault_for(*shown)) {
+        actions.erase(std::remove_if(actions.begin(), actions.end(),
+                                     [&standing](const helix::RecoveryAction& a) {
+                                         return std::none_of(standing->recovery_actions.begin(),
+                                                             standing->recovery_actions.end(),
+                                                             [&a](const helix::RecoveryAction& b) {
+                                                                 return b.gcode == a.gcode;
+                                                             });
+                                     }),
+                      actions.end());
+    }
+    if (!get_printer_state().is_paused()) {
+        actions.erase(
+            std::remove_if(actions.begin(), actions.end(),
+                           [](const helix::RecoveryAction& a) { return a.requires_paused; }),
+            actions.end());
+    } else if (const auto* backend = AmsState::instance().get_backend();
+               backend != nullptr && !shown->code.empty()) {
+        // The same fault by its code, whatever text either copy carries: the
+        // standing copy's detail can be the raw console line held as its cause.
+        const auto standing = AmsState::instance().standing_fault();
+        if (standing && standing->code == shown->code) {
+            const int named = backend->lane_named_in(shown->raw_detail.empty() ? shown->detail
+                                                                               : shown->raw_detail);
+            std::vector<helix::RecoveryAction> added;
+            for (const auto& a : standing->recovery_actions) {
+                const bool present_already = std::any_of(
+                    actions.begin(), actions.end(),
+                    [&a](const helix::RecoveryAction& b) { return b.gcode == a.gcode; });
+                if (a.acts_on_lane >= 0 && a.acts_on_lane == named && !present_already) {
+                    added.push_back(a);
+                }
+            }
+            actions.insert(actions.begin(), added.begin(), added.end());
+        }
+    }
+    if (actions.size() != size_before) {
+        presenter_.present(next);
+    }
+}
+
 void AmsErrorBridge::evaluate_current_error_with_cause() {
     auto& ams = AmsState::instance();
     ams.refresh_fault_cause();
+    refresh_shown_lane_actions();
     const auto ev = ams.standing_fault();
     // Outside a pause the ERROR edge in on_action_changed() raises the fault, so
     // only the pause counts here.
@@ -87,8 +176,19 @@ void AmsErrorBridge::evaluate_current_error_with_cause() {
 void AmsErrorBridge::on_action_changed(int action) {
     const bool now_error = (action == static_cast<int>(AmsAction::ERROR));
     const bool was_error = (prev_action_ == static_cast<int>(AmsAction::ERROR));
+    const bool was_idle = (prev_action_ == static_cast<int>(AmsAction::IDLE));
     prev_action_ = action;
+    // A new operation starting closes whatever fault episode came before it. A
+    // fault raised from the console (Happy Hare's load failure) never takes the
+    // action through ERROR, so without this boundary the same text failing on
+    // the next load would stay suppressed as "already answered". The load a
+    // recovery tap started is that answer at work, not a new operation.
+    if (was_idle && !now_error && action != static_cast<int>(AmsAction::IDLE) &&
+        !presenter_.watching_load()) {
+        presenter_.forget_handled_fault();
+    }
     if (now_error && !was_error) {
+        held_past_edge_ = false;
         // Disarm the post-op cooldown an EARLIER operation left running. Nothing
         // else cancels it on a fault, so ~120s after the error it zeroes the
         // extruder and whichever recovery the user taps next runs into a cold
@@ -104,7 +204,7 @@ void AmsErrorBridge::on_action_changed(int action) {
         // A new fault episode opens here. Anything the user dismissed or acted
         // on during an earlier one stops suppressing, so a fault identical to a
         // previously answered one is shown again instead of being swallowed.
-        presenter_.forget_handled_fault();
+        presenter_.begin_fault_episode();
 
         auto& ams = AmsState::instance();
         ams.refresh_fault_cause();
@@ -141,9 +241,15 @@ void AmsErrorBridge::on_action_changed(int action) {
             presented_cause_ = ams.fault_cause();
         }
     } else if (!now_error && was_error && presented_) {
-        spdlog::debug("[AmsErrorBridge] dismissing error modal (action exited ERROR)");
-        presenter_.dismiss();
-        presented_ = false;
+        if (shown_fault_still_stands()) {
+            spdlog::debug("[AmsErrorBridge] action left ERROR but the fault stands; keeping it");
+            held_past_edge_ = true;
+        } else {
+            spdlog::debug("[AmsErrorBridge] dismissing error modal (action exited ERROR)");
+            presenter_.dismiss();
+            presented_ = false;
+            held_past_edge_ = false;
+        }
     }
     evaluate_current_error_with_cause();
 }

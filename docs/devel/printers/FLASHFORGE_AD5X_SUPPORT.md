@@ -59,7 +59,7 @@ The AD5X uses a FlashForge-specific layout, distinct from the Creality K1:
 | `/usr/data/config/mod_data/` | ZMOD data, logs, database |
 | `/opt/config/` | Symlink or bind-mount to `/usr/data/config/` |
 
-At run time the unified binary tells the boards apart in `helix::board::current()` (`src/system/board_identity.cpp#resolve`): the `MACHINE=` line of /usr/prog/app_startup.sh names an AD5X or a Creator 5, and a FlashForge mod tree (`/ZMOD`, or a mod's .shell/platform.sh under `/opt/config/mod` or `/usr/data/config/mod`) with no machine id still means an AD5X. A MIPS host with neither is a K1 (`src/system/platform_info.cpp`).
+At run time the unified binary tells the boards apart in `helix::board::current()` (`src/platform/board_identity.cpp#resolve`): the `MACHINE=` line of /usr/prog/app_startup.sh names an AD5X or a Creator 5, and a FlashForge mod tree (`/ZMOD`, or a Forge-X descriptor under `/opt/config/mod` or `/usr/data/config/mod`: `<mod>/.shell/platform.sh` from the AD5X fork of Forge-X, `<mod>/.shell/common.sh` from upstream Forge-X on the AD5M; Z-Mod ships neither) with no machine id still means an AD5X. A MIPS host with neither is a K1 (`src/platform/platform_info.cpp`).
 
 ## Build Target
 
@@ -72,7 +72,7 @@ make release-ad5x         # alias of release-mips; also writes helixscreen-ad5x.
 
 **Toolchain**: the shared `helixscreen/toolchain-mips` image, `mipsel-k1-linux-musl` (GCC 13.2, musl 1.2.4, `-march=mips32r2 -mnan=2008 -mfp64`). The binary is fully static, so the board's own libc does not matter.
 
-**Platform define**: `-DHELIX_PLATFORM_MIPS` only, so self-update fetches the unified `mips` asset. `release-mips` also publishes the same bytes as `helixscreen-ad5x.zip` and `helixscreen-ad5x-<version>.tar.gz` for binaries and Moonraker configs that ask by the `ad5x` name. The installer classifies a MIPS box with `/usr/data` + `/usr/prog` as `ad5x` (`scripts/lib/installer/platform.sh#detect_platform`).
+**Platform define**: `-DHELIX_PLATFORM_MIPS` only, so self-update fetches the unified `mips` asset. `release-mips` also publishes the same bytes as `helixscreen-ad5x.zip` for binaries and Moonraker configs that ask by the `ad5x` name. The installer classifies a MIPS box with `/usr/data` + `/usr/prog` as `ad5x` (`scripts/lib/installer/platform.sh#detect_platform`).
 
 ## ZMOD Integration
 
@@ -120,7 +120,12 @@ reports the list as `sliced_plates` and the plate it describes as `plate_index`
 ([components/file_manager/metadata.py](https://github.com/ghzserg/zmod_moonraker/blob/main/components/file_manager/metadata.py)). HelixScreen reads `sliced_plates` as a printer that
 starts plates by number (`include/print_3mf.h#printer_reads`), offers only the plates listed
 there, and starts the chosen plate natively instead of extracting it
-(`src/print/print_3mf.cpp#classify`).
+(`src/print/print_3mf.cpp#classify`). Its `filament_colors` and `filament_type` list the
+plate's filaments in order with their ids dropped, where the plate's G-code numbers its tools
+by id (filament N is T(N-1)); HelixScreen takes a plate's palette from the archive's
+slice_info by id instead (`src/ui/print/ui_print_select_archive.cpp#take_archive_palette`),
+and a .3mf start whose palette did not come from there sends no `tools`
+(`src/printer/print_start_params.cpp#palette_numbers_tools`).
 
 **`printer.print.start` takes `plateindex` and `tools`.** The handler reads both beside
 `filename` and passes them to `klippy_apis.start_print()` ([components/klippy_apis.py](https://github.com/ghzserg/zmod_moonraker/blob/main/components/klippy_apis.py)). For
@@ -343,8 +348,8 @@ the FBIOBLANK fires, and the display controller goes quiet.
 
 **Wizard and preset agree:** `ui_wizard_printer_identify.cpp` writes no
 display settings, so the AD5X preset's values stand. Config migrations v13 and
-v15 (`src/system/config_migrations.cpp#migrate_v12_to_v13`,
-`src/system/config_migrations.cpp#migrate_v14_to_v15`) restore
+v15 (`src/settings/config_migrations.cpp#migrate_v12_to_v13`,
+`src/settings/config_migrations.cpp#migrate_v14_to_v15`) restore
 `sleep_backlight_off=true`, `hardware_blank=1` on any AD5X config still carrying
 the stale `false` / `0` pair. See prestonbrown/helixscreen#235,
 prestonbrown/helixscreen#431, prestonbrown/helixscreen#303 for history.
@@ -398,7 +403,7 @@ The AD5X's 4-channel IFS is its distinguishing feature. HelixScreen has a dedica
 - Per-slot color and material tracking (via `save_variables`)
 - Filament presence detection (per-port switch sensors)
 - Tool-to-port mapping (T0-T15 → physical ports 1-4)
-- External spool mode (bypass IFS)
+- External spool mode (bypass IFS): the plugin's `external` flag, or stock zMod's direct feed (`FILAMENT_BACKEND_AD5X_IFS.md`)
 - Spoolman integration for filament assignment
 
 ### Architecture
@@ -480,7 +485,7 @@ Zmod has an option to rename slots from 0-indexed (0,1,2,3) to 1-indexed (1,2,3,
 | Backlight | `/dev/disp` ioctl (Allwinner sunxi) | `FBIOBLANK` (standard Linux) |
 | Install root | `/opt/helixscreen/` (Forge-X, Klipper Mod), `/srv/helixscreen` (ZMOD) | `/srv/helixscreen` inside Z-Mod's chroot at `/usr/data/.mod/.zmod`, launched by Z-Mod's `/etc/init.d/S80helixscreen` |
 | Multi-material | No (single extruder) | IFS (4 spools) |
-| Build target | `PLATFORM_TARGET=ad5m` | `PLATFORM_TARGET=ad5x` (alias of `mips`) |
+| Build target | `PLATFORM_TARGET=ad5m` (alias of `armv7`) | `PLATFORM_TARGET=ad5x` (alias of `mips`) |
 | Binary | ARM static (glibc sysroot) | MIPS32r2 static (musl), shared with the K1 |
 
 ## Known Limitations

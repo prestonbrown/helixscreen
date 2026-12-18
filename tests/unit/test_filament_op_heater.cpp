@@ -39,9 +39,12 @@
 #include "moonraker_client_mock.h"
 #include "post_op_cooldown_manager.h"
 #include "printer_discovery.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
+#include "printer_temperature_state.h"
 #include "safety_settings_manager.h"
 #include "standard_macros.h"
+#include "system/usage_actions.h"
 #include "temperature_controller.h"
 #include "tool_state.h"
 
@@ -63,9 +66,7 @@ using helix::ui::FilamentOpHeater;
 using helix::ui::PreheatDecision;
 using helix::ui::PreheatInputs;
 
-// ============================================================================
 // decide_preheat(): the rule, with no printer
-// ============================================================================
 
 namespace {
 
@@ -162,9 +163,7 @@ TEST_CASE("decide_preheat: targets stay between the floor and the hotend's maxim
     CHECK(cool.wait_c == 170);
 }
 
-// ============================================================================
 // The surfaces, end to end
-// ============================================================================
 
 namespace {
 
@@ -299,7 +298,7 @@ class HeaterFixture : public LVGLTestFixture {
     std::unique_ptr<MoonrakerAPI> api;
     std::unique_ptr<helix_test::ScopedSharedResource<helix::TemperatureController>> controller;
     std::unique_ptr<helix_test::ScopedSharedResource<FilamentOpHeater>> heater;
-    FilamentSensorWidget tile;
+    FilamentSensorWidget tile{"filament"};
 
   private:
     helix::IMoonrakerAPI* previous_api_ = nullptr;
@@ -423,7 +422,7 @@ TEST_CASE_METHOD(HeaterFixture, "The load runs after the surface that asked for 
                  "[filament][preheat][heater][tile]") {
     feed_nozzle(25, 0);
     {
-        FilamentSensorWidget closing_tile;
+        FilamentSensorWidget closing_tile("filament");
         press_load(closing_tile);
         helix::ui::UpdateQueue::instance().drain();
         REQUIRE(heater->get().pending());
@@ -516,6 +515,16 @@ TEST_CASE_METHOD(HeaterFixture, "A pending cooldown holds the heater and flushes
         CHECK(sent(std::string(kHeatGcode) + "0"));
         CHECK_FALSE(cd.has_pending_timer());
         CHECK_FALSE(helix::CleanupHold::any_held_signal_safe());
+    }
+    SECTION("flushed while a print holds the machine: the hold ends, nothing is sent") {
+        get_printer_state().update_from_status({{"print_stats", {{"state", "printing"}}}});
+        drain_all();
+        cd.flush_before_disconnect();
+        drain_all();
+        CHECK_FALSE(sent(std::string(kHeatGcode) + "0"));
+        CHECK_FALSE(helix::CleanupHold::any_held_signal_safe());
+        get_printer_state().update_from_status({{"print_stats", {{"state", "standby"}}}});
+        drain_all();
     }
     SECTION("cancelled") {
         cd.cancel();
@@ -738,6 +747,30 @@ TEST_CASE_METHOD(HeaterFixture, "A backend op's end on the action feed schedules
         drain_all();
         CHECK_FALSE(cd.has_pending_timer());
     }
+    SECTION("an op the firmware answered without starting ends its watch") {
+        heater->get().watch_backend_completion(ticket);
+        drain_all();
+        lv_subject_t* ignored = helix::AmsState::instance().get_ams_operation_ignored_subject();
+        lv_subject_set_int(ignored, lv_subject_get_int(ignored) + 1);
+        drain_all();
+        // A later, unrelated op's end is not this one's.
+        lv_subject_set_int(action, static_cast<int>(helix::AmsAction::LOADING));
+        drain_all();
+        lv_subject_set_int(action, static_cast<int>(helix::AmsAction::IDLE));
+        drain_all();
+        CHECK_FALSE(cd.has_pending_timer());
+    }
+    SECTION("an ignored report does not end a watch whose op is running") {
+        heater->get().watch_backend_completion(ticket);
+        lv_subject_set_int(action, static_cast<int>(helix::AmsAction::LOADING));
+        drain_all();
+        lv_subject_t* ignored = helix::AmsState::instance().get_ams_operation_ignored_subject();
+        lv_subject_set_int(ignored, lv_subject_get_int(ignored) + 1);
+        drain_all();
+        lv_subject_set_int(action, static_cast<int>(helix::AmsAction::IDLE));
+        drain_all();
+        CHECK(cd.has_pending_timer());
+    }
     SECTION("a ticket the heater did not heat for is not watched") {
         heater->get().watch_backend_completion(0);
         lv_subject_set_int(action, static_cast<int>(helix::AmsAction::LOADING));
@@ -749,9 +782,7 @@ TEST_CASE_METHOD(HeaterFixture, "A backend op's end on the action feed schedules
     }
 }
 
-// ============================================================================
 // Ending a preheat that never completes
-// ============================================================================
 
 TEST_CASE_METHOD(HeaterFixture, "A print started during an idle preheat abandons it",
                  "[filament][preheat][heater][print_guard]") {
@@ -934,9 +965,7 @@ TEST_CASE_METHOD(HeaterFixture, "A progress report that starts another op leaves
     CHECK_FALSE(heater->get().pending());
 }
 
-// ============================================================================
 // The deferred dispatch
-// ============================================================================
 
 namespace {
 
@@ -977,9 +1006,7 @@ TEST_CASE_METHOD(HeaterFixture, "A load that waited re-plans against the backend
     CHECK(sent("LOAD_FILAMENT"));
 }
 
-// ============================================================================
 // A guarded surface closed mid-preheat
-// ============================================================================
 
 namespace {
 
@@ -1078,9 +1105,7 @@ TEST_CASE_METHOD(HeaterFixture, "A closed surface's deferred macro dispatch rais
     helix::ui::set_filament_param_prompter({});
 }
 
-// ============================================================================
 // Which request is a re-tap
-// ============================================================================
 
 TEST_CASE_METHOD(HeaterFixture, "A load on another lane replaces the pending one",
                  "[filament][preheat][heater][cancel]") {
@@ -1195,9 +1220,7 @@ TEST_CASE_METHOD(HeaterFixture, "A request that cannot take the heater is told s
     CHECK_FALSE(second_ran);
 }
 
-// ============================================================================
 // Heat that a preheat ending unrun leaves behind
-// ============================================================================
 
 TEST_CASE_METHOD(HeaterFixture, "A replace that skips its preheat takes the heat over, then cools",
                  "[filament][preheat][heater][cancel]") {
@@ -1227,9 +1250,7 @@ TEST_CASE_METHOD(HeaterFixture, "A replace that skips its preheat takes the heat
         3000));
 }
 
-// ============================================================================
 // The cooldown and the backend watch
-// ============================================================================
 
 TEST_CASE_METHOD(HeaterFixture, "An op that runs at once cancels the previous op's cooldown",
                  "[filament][preheat][heater][cooldown]") {
@@ -1335,9 +1356,7 @@ TEST_CASE_METHOD(HeaterFixture, "A backend watch does not take a busy from befor
     CHECK(cd.has_pending_timer());
 }
 
-// ============================================================================
 // A lane mapped to another extruder
-// ============================================================================
 
 namespace {
 
@@ -1429,9 +1448,7 @@ TEST_CASE_METHOD(HeaterFixture, "A lane on extruder1 heats and cools extruder1, 
     helix::ToolState::instance().init_tools(single);
 }
 
-// ============================================================================
 // A CFS bypass unload
-// ============================================================================
 
 namespace {
 
@@ -1473,9 +1490,7 @@ TEST_CASE_METHOD(HeaterFixture, "A CFS bypass unload on a cold nozzle preheats f
     CHECK(cfs->dispatched.empty());
 }
 
-// ============================================================================
 // One surface, one op at a time
-// ============================================================================
 
 TEST_CASE_METHOD(HeaterFixture, "A second op from the same dialog waits its turn: it is refused",
                  "[filament][preheat][heater][cancel][runout]") {
@@ -1518,9 +1533,7 @@ TEST_CASE_METHOD(HeaterFixture, "A refused request hears that it was not run",
     CHECK(count_starting("UNLOAD_FILAMENT") == 0);
 }
 
-// ============================================================================
 // A paused print resuming under a pending preheat
-// ============================================================================
 
 TEST_CASE_METHOD(HeaterFixture,
                  "A reload requested during a pause is abandoned when the print resumes",
@@ -1599,4 +1612,30 @@ TEST_CASE_METHOD(HeaterFixture, "A request made while printing is not dropped by
     feed_nozzle(220, 220);
     CHECK(ran);
     this->state.print_state().set_print_start_state(helix::PrintStartPhase::IDLE, "", 0);
+}
+
+TEST_CASE_METHOD(HeaterFixture,
+                 "A load or unload asked for on screen counts once; a refused one does not",
+                 "[filament][preheat][heater][feature_actions]") {
+    using helix::usage::Action;
+    using helix::usage::pending;
+    feed_nozzle(25, 0);
+    auto owned = std::make_unique<LoadRecordingBackend>();
+    LoadRecordingBackend* backend = owned.get();
+    helix::AmsState::instance().set_backend(std::move(owned));
+
+    const uint32_t loads = pending(Action::FilamentLoadUi);
+    const uint32_t unloads = pending(Action::FilamentUnloadUi);
+    helix::ui::execute_filament_load(backend, 1, "[Test]");
+    drain_all();
+    CHECK(pending(Action::FilamentLoadUi) == loads + 1);
+
+    // Nothing loaded: the unload is refused before anything runs.
+    helix::ui::execute_filament_unload(backend, 1, /*target_is_loaded=*/false, "[Test]");
+    drain_all();
+    CHECK(pending(Action::FilamentUnloadUi) == unloads);
+    helix::ui::execute_filament_unload(backend, 1, /*target_is_loaded=*/true, "[Test]");
+    drain_all();
+    CHECK(pending(Action::FilamentUnloadUi) == unloads + 1);
+    helix::AmsState::instance().clear_backends();
 }

@@ -21,7 +21,8 @@ namespace ui {
  * string observer on perf_mcu_names to drive that rebuild.
  *
  * perf_mcu_names is NOT a never-freed singleton: PerformanceState::deinit_subjects()
- * frees it and init_subjects() recreates it on reconnect / printer switch. Per
+ * frees it and init_subjects() recreates it on a printer switch or between
+ * tests. Per
  * [L077] the observer therefore MUST be created with PerformanceState's
  * subjects_lifetime() token (done in create()) so its ObserverGuard releases
  * safely instead of calling lv_observer_delete() on a freed subject.

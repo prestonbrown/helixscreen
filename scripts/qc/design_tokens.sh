@@ -6,9 +6,7 @@
 # assignment through qc_trigger_re.
 # shellcheck disable=SC2034,SC2154
 
-# ====================================================================
 # Design tokens + no private LVGL APIs
-# ====================================================================
 qc_design_tokens() {
   local EXIT_CODE=0
 SECTION_START=$(date +%s)
@@ -31,7 +29,7 @@ fi
 # procedural canvas renderers, and helix-splash (a separate binary that does not
 # link ThemeManager). Ratcheting baseline — port these to theme_manager_get_color().
 HEX_ALLOW='theme_manager|src/ui/theme/|src/rendering/|canvas|confetti|glyph|src/helix_splash.cpp'
-HEX_BASELINE=27
+HEX_BASELINE=19
 HEX_COUNT=$(grep -rn 'lv_color_hex(0x' src include 2>/dev/null | grep -vcE "$HEX_ALLOW" || true)
 if [ "$HEX_COUNT" -gt "$HEX_BASELINE" ]; then
   echo ""
@@ -51,14 +49,6 @@ if [ "$HEX_COUNT" -lt "$HEX_BASELINE" ]; then
     echo "$HEX_RATCHET_OUT"
     TOKEN_EXIT=1
   fi
-fi
-
-# A spacing token C++ reads must be declared in a shipped XML file, not only
-# in a dev panel's, or release builds read it as missing.
-if ! python3 scripts/check_shipped_spacing_tokens.py >/tmp/shipped_spacing.out 2>&1; then
-  echo ""
-  cat /tmp/shipped_spacing.out
-  TOKEN_EXIT=1
 fi
 
 section_time $SECTION_START

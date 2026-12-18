@@ -119,7 +119,7 @@ json make_stock_box_json() {
 
 } // namespace
 
-// --- Schema discrimination -------------------------------------------------
+// Schema discrimination
 //
 // Schema must be decided from the PAYLOAD, never from PrinterDetector. The
 // affected printer is a K2 Plus by every model signal — model detection cannot
@@ -157,7 +157,7 @@ TEST_CASE("CFS schema detection", "[ams][cfs][flat]") {
     }
 }
 
-// --- Flat parse ------------------------------------------------------------
+// Flat parse
 
 TEST_CASE("CFS flat schema: unit and slot topology", "[ams][cfs][flat]") {
     auto info = AmsBackendCfs::parse_box_status(make_flat_box_json());
@@ -359,7 +359,7 @@ TEST_CASE("CFS flat schema: slot status transitions", "[ams][cfs][flat]") {
     }
 }
 
-// --- Runout signal ---------------------------------------------------------
+// Runout signal
 //
 // filament_detected is the box gate's own presence boolean, the flat analogue
 // of stock's filament_useup. `runout` is NOT that signal: it is the
@@ -437,7 +437,7 @@ TEST_CASE("CFS flat schema: unit environment and path sensors", "[ams][cfs][flat
     }
 }
 
-// --- Robustness ------------------------------------------------------------
+// Robustness
 //
 // Same discipline as the stock parser: a null or wrong-typed field must
 // degrade to a sentinel, never throw out of parse_box_status and drop the
@@ -498,7 +498,7 @@ TEST_CASE("CFS flat schema: malformed payloads degrade, never throw", "[ams][cfs
     }
 }
 
-// --- Fork macro dialect ----------------------------------------------------
+// Fork macro dialect
 //
 // Signatures taken from the module itself (box.py `_register_commands` /
 // `cmd_load` / `cmd_unload` / `_register_t_commands`), not inferred:
@@ -564,7 +564,7 @@ TEST_CASE("CFS Fork dialect: gcode builders", "[ams][cfs][flat][fork]") {
     }
 }
 
-// --- Fork dialect detection ------------------------------------------------
+// Fork dialect detection
 
 TEST_CASE("CFS Fork dialect: detected from the supported Box API version",
           "[ams][cfs][flat][fork]") {
@@ -596,7 +596,7 @@ TEST_CASE("CFS Fork dialect: detected from the supported Box API version",
     }
 }
 
-// --- Fork slot metadata write ----------------------------------------------
+// Fork slot metadata write
 
 TEST_CASE("CFS Fork dialect: slot metadata write", "[ams][cfs][flat][fork]") {
     // _BOX_SLOT_SET SLOT=<n> MATERIAL="<str>" COLOR="#RRGGBB" BRAND="..." NAME="..."
@@ -616,10 +616,23 @@ TEST_CASE("CFS Fork dialect: slot metadata write", "[ams][cfs][flat][fork]") {
                 "SPOOLMAN_ID=-1");
     }
 
-    SECTION("escapes quoted profile fields") {
-        REQUIRE(AmsBackendCfs::slot_set_gcode(0, "petg", 0xFFFFFF, "A\\B", "Bob \"Blue\"", 7) ==
-                "_BOX_SLOT_SET SLOT=0 MATERIAL=\"PETG\" COLOR=\"#FFFFFF\" BRAND=\"A\\\\B\" "
-                "NAME=\"Bob \\\"Blue\\\"\" SPOOLMAN_ID=7");
+    SECTION("a brand or name Klipper would cut short or unquote goes out empty") {
+        for (const char* text : {"Red #1", "PLA;M112", "x*y", "A\\B", "Bob \"Blue\"", "a\nb"}) {
+            INFO(text);
+            CHECK(AmsBackendCfs::slot_set_gcode(0, "petg", 0xFFFFFF, text, "Ocean Blue", 7) ==
+                  "_BOX_SLOT_SET SLOT=0 MATERIAL=\"PETG\" COLOR=\"#FFFFFF\" BRAND=\"\" "
+                  "NAME=\"Ocean Blue\" SPOOLMAN_ID=7");
+            CHECK(AmsBackendCfs::slot_set_gcode(0, "petg", 0xFFFFFF, "eSUN", text, 7) ==
+                  "_BOX_SLOT_SET SLOT=0 MATERIAL=\"PETG\" COLOR=\"#FFFFFF\" BRAND=\"eSUN\" "
+                  "NAME=\"\" SPOOLMAN_ID=7");
+        }
+    }
+
+    SECTION("no command for a material outside the G-code-safe set") {
+        for (const char* material : {"PLA #2", "PLA;M112", "PLA*3", "say \"hi\""}) {
+            INFO(material);
+            CHECK(AmsBackendCfs::slot_set_gcode(0, material, 0xFFFFFF, "", "", 0).empty());
+        }
     }
 
     SECTION("quotes free-text material names") {
@@ -638,7 +651,7 @@ TEST_CASE("CFS Fork dialect: slot metadata write", "[ams][cfs][flat][fork]") {
     }
 }
 
-// --- Stock regression ------------------------------------------------------
+// Stock regression
 //
 // The two-axis split must not perturb the stock path. This is the guard that
 // the schema dispatch is additive.
@@ -659,9 +672,7 @@ TEST_CASE("CFS stock schema still parses after the flat split", "[ams][cfs][flat
     REQUIRE(info.endless_spool_enabled == true);
 }
 
-// ============================================================================
 // Real four-box payload (K2 Plus, box_count 4)
-// ============================================================================
 
 namespace {
 
@@ -774,13 +785,11 @@ TEST_CASE("CFS flat: four boxes converge on one toolhead in the system path layo
     }
 }
 
-// ============================================================================
 // Golden sequence: stock frames merged as deltas (a unit joining, the active
 // lane letter, the toolhead switch, a runout latch, a bay insert, a unit going
 // off the bus), the extruder and motor objects, then a flat fork frame. Each
 // frame is pinned as a text snapshot of everything the parse leaves behind plus
 // the gcode it dispatches after releasing the lock.
-// ============================================================================
 
 namespace {
 
@@ -960,7 +969,7 @@ slot=-1 tool=-1 loaded=true runout=true action=Idle bypass=true declared=false e
   unit3 absent=false first=12: [Empty // #808080] [Empty // #808080] [Empty // #808080] [Empty // #808080]
   events=1 gcodes=''
 )GOLD";
-} // namespace
+}
 
 TEST_CASE_METHOD(CfsGoldenFixture, "CFS golden status sequence", "[ams][cfs][golden]") {
     const std::vector<std::pair<std::string, json>> frames = {
@@ -1003,12 +1012,10 @@ TEST_CASE_METHOD(CfsGoldenFixture, "CFS golden status sequence", "[ams][cfs][gol
     CHECK(all == kCfsGolden);
 }
 
-// ============================================================================
 // Flat frames are deltas. Klipper sends a status object's changed top-level
 // fields only, each one whole, so a frame that edits a slot carries `slots`
 // and nothing else. The backend reads the box as the sum of every frame
 // since the session began (Jacob10383/k2-plus-custom-firmware#3).
-// ============================================================================
 
 namespace {
 
@@ -1039,6 +1046,17 @@ std::vector<int> units_with_environment(const AmsSystemInfo& info) {
 }
 
 } // namespace
+
+TEST_CASE_METHOD(CfsGoldenFixture, "CFS Fork dialect: a runout offers no box reset the fork lacks",
+                 "[ams][cfs][flat][fork]") {
+    feed(box_frame(make_flat_box_json()));
+    helix::ClassifyContext paused;
+    paused.is_paused = true;
+    const auto ev = backend.classify_error("// no identical supplies", paused);
+    REQUIRE(ev.has_value());
+    REQUIRE(ev->recovery_actions.size() == 1);
+    CHECK(ev->recovery_actions[0].gcode == "RESUME");
+}
 
 TEST_CASE_METHOD(CfsGoldenFixture, "CFS flat: a slots-only delta keeps the environment reading",
                  "[ams][cfs][flat][environment]") {
@@ -1417,4 +1435,131 @@ TEST_CASE("CFS flat schema: a k2-improvements revision 1 payload has a present u
     REQUIRE(info.units.size() == 1);
     CHECK(info.units[0].connected);
     CHECK_FALSE(info.units[0].absent);
+}
+
+// The module's clog detector (load_path.clog_detection) feeds the clog meter's
+// encoder reading. The idle frames below are from two bundles; only "inactive"
+// has been seen as a state, so a counting detector is any other state with an
+// extruder delta.
+TEST_CASE_METHOD(CfsGoldenFixture, "CFS flat: the box clog detector is the encoder clog reading",
+                 "[ams][cfs][flat][clog]") {
+    json full = load_box_fixture("cfs_fork_four_box_L8MMBCCK.json");
+    full["load_path"]["clog_detection"] = json::parse(R"({
+        "baseline_ready": false, "enabled": true, "encoder_delta_mm": null,
+        "encoder_reset_mm": 18.0, "event_count": 1, "extruder_delta_mm": null,
+        "extruder_threshold_mm": 80.0,
+        "last_event": {"encoder_mm": 0.025390625, "extruder_mm": 80.90250000000015},
+        "state": "inactive", "triggered": false})");
+    feed(box_frame(full));
+
+    SECTION("an idle detector is enabled and not counting") {
+        const auto clog = backend.get_system_info().encoder_info;
+        CHECK(clog.enabled);
+        CHECK_FALSE(clog.tracking);
+        CHECK_FALSE(clog.is_warning());
+        CHECK(clog.detection_length == 80.0f);
+    }
+
+    SECTION("a counting detector leaves the threshold less what the extruder fed") {
+        json counting = full;
+        auto& det = counting["load_path"]["clog_detection"];
+        det["state"] = "active";
+        det["baseline_ready"] = true;
+        det["extruder_delta_mm"] = 20.0;
+        det["encoder_delta_mm"] = 0.0;
+        feed(box_frame(klipper_delta(full, counting)));
+
+        const auto clog = backend.get_system_info().encoder_info;
+        CHECK(clog.tracking);
+        CHECK(clog.headroom == 60.0f);
+        CHECK(clog.get_clog_pct() == 25);
+        CHECK_FALSE(clog.is_warning());
+    }
+
+    SECTION("a tripped detector is a warning") {
+        json tripped = full;
+        auto& det = tripped["load_path"]["clog_detection"];
+        det["state"] = "active";
+        det["extruder_delta_mm"] = 80.9;
+        det["triggered"] = true;
+        feed(box_frame(klipper_delta(full, tripped)));
+
+        const auto clog = backend.get_system_info().encoder_info;
+        CHECK(clog.headroom == 0.0f);
+        CHECK(clog.is_warning());
+    }
+
+    SECTION("a tripped detector that stopped counting still reads as spent") {
+        json tripped = full;
+        auto& det = tripped["load_path"]["clog_detection"];
+        det["triggered"] = true; // state "inactive", extruder_delta_mm null
+        feed(box_frame(klipper_delta(full, tripped)));
+
+        const auto clog = backend.get_system_info().encoder_info;
+        CHECK_FALSE(clog.tracking);
+        CHECK(clog.headroom == 0.0f);
+        CHECK(clog.get_clog_pct() == 100);
+        CHECK(clog.is_warning());
+    }
+
+    SECTION("a detector standing down for a runout is not counting") {
+        json runout = full;
+        auto& det = runout["load_path"]["clog_detection"];
+        det["state"] = "disabled";
+        det["extruder_delta_mm"] = 20.0;
+        feed(box_frame(klipper_delta(full, runout)));
+
+        const auto clog = backend.get_system_info().encoder_info;
+        CHECK(clog.enabled);
+        CHECK_FALSE(clog.tracking);
+    }
+
+    SECTION("after a runout the detector counts again from a fresh baseline") {
+        json counting = full;
+        auto& det = counting["load_path"]["clog_detection"];
+        det["state"] = "active";
+        det["baseline_ready"] = true;
+        det["extruder_delta_mm"] = 60.0;
+        feed(box_frame(klipper_delta(full, counting)));
+        json runout = counting;
+        runout["load_path"]["clog_detection"]["state"] = "disabled";
+        runout["load_path"]["clog_detection"]["baseline_ready"] = false;
+        runout["load_path"]["clog_detection"]["extruder_delta_mm"] = nullptr;
+        feed(box_frame(klipper_delta(counting, runout)));
+        REQUIRE_FALSE(backend.get_system_info().encoder_info.tracking);
+
+        json rearming = runout;
+        rearming["load_path"]["clog_detection"]["state"] = "active";
+        feed(box_frame(klipper_delta(runout, rearming)));
+        CHECK_FALSE(backend.get_system_info().encoder_info.tracking);
+
+        json fresh = rearming;
+        fresh["load_path"]["clog_detection"]["baseline_ready"] = true;
+        fresh["load_path"]["clog_detection"]["extruder_delta_mm"] = 0.0;
+        feed(box_frame(klipper_delta(rearming, fresh)));
+        const auto clog = backend.get_system_info().encoder_info;
+        CHECK(clog.tracking);
+        CHECK(clog.headroom == 80.0f);
+        CHECK(clog.min_headroom == 80.0f);
+    }
+
+    SECTION("a box that speaks stock again has no detector") {
+        REQUIRE(backend.get_system_info().encoder_info.enabled);
+        feed(box_frame(make_stock_box_json()));
+        CHECK_FALSE(backend.get_system_info().clog_sources().encoder);
+    }
+
+    SECTION("a build without the enabled flag still reports its detector") {
+        json older = full;
+        older["load_path"]["clog_detection"].erase("enabled");
+        feed(box_frame(klipper_delta(full, older)));
+        CHECK(backend.get_system_info().encoder_info.enabled);
+    }
+
+    SECTION("a disabled detector feeds no reading") {
+        json off = full;
+        off["load_path"]["clog_detection"]["enabled"] = false;
+        feed(box_frame(klipper_delta(full, off)));
+        CHECK_FALSE(backend.get_system_info().clog_sources().encoder);
+    }
 }

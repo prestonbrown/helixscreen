@@ -36,6 +36,7 @@
 #include "misc/lv_timer_private.h" // read timer period
 #include "screen_hide_hold.h"
 #include "splash_screen_manager.h"
+#include "system/telemetry_manager.h"
 #include "test_helpers/display_manager_test_access.h"
 
 #include <csignal>
@@ -143,9 +144,7 @@ void test_sentinel_flush_cb(lv_display_t* disp, const lv_area_t* /*area*/, uint8
 
 } // namespace
 
-// ============================================================================
 // Bug 1 — Sleep>=Dim coupling must hold on no-backlight + screensaver devices
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture,
                  "screensaver_enabled drives the Sleep>=Dim coupling on no-backlight devices",
@@ -249,9 +248,7 @@ TEST_CASE_METHOD(
     DisplaySettingsManager::instance().init_subjects();
 }
 
-// ============================================================================
 // Bug 1 — awake path reaches the screensaver at the Dim timeout (no backlight)
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture,
                  "awake path starts the screensaver at the Dim timeout on a no-backlight device",
@@ -283,6 +280,8 @@ TEST_CASE_METHOD(LVGLTestFixture,
     // started (display marked dimmed, not slept).
     REQUIRE(mgr.is_display_dimmed());
     REQUIRE_FALSE(mgr.is_display_sleeping());
+    // The tick that dimmed the display published it for the memory snapshot.
+    CHECK(helix::telemetry_context::display_sleep.code.load() == 1);
 
     mgr.wake_display();
     // Re-init rather than leaving the singleton torn down. A deinitialised
@@ -295,9 +294,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
     DisplaySettingsManager::instance().init_subjects();
 }
 
-// ============================================================================
 // Bug 2 — real display power-off seam (fbdev FB_BLANK_POWERDOWN)
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture,
                  "enter_sleep powers off the panel when backend supports it (screensaver OFF)",
@@ -392,9 +389,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
     REQUIRE(raw->power_on_calls == 1); // DPMS-on before lv_refr_now on wake (#303)
 }
 
-// ============================================================================
 // Bug 2 — power-off gate: LAST RESORT only (Snapmaker U1 regression guard)
-// ============================================================================
 
 TEST_CASE("power-off gate: only with NO hardware blank AND NO usable backlight",
           "[application][display][sleep][poweroff][1049][1594][1708]") {
@@ -466,14 +461,12 @@ TEST_CASE_METHOD(LVGLTestFixture,
     REQUIRE(raw_backend->power_off_calls == 1); // power-off still used on no-backlight devices
 }
 
-// ============================================================================
 // #1049 regression — power-off must neutralize the flush so the next page-flip
 // can't re-assert DPMS-on and relight the panel ("HDMI5 doesn't sleep anymore;
 // comes back on at the home screen"). DRM DPMS-off is undone by the very next
 // LVGL commit; pausing the refresh timer is insufficient because any
 // invalidation resumes it. The fix swaps the flush callback for a no-op and
 // disables invalidation while powered off, restoring both on wake.
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture,
                  "power-off sleep suppresses LVGL flush so no page-flip relights the panel",
@@ -548,9 +541,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
     DisplayManagerTestAccess::set_display(mgr, nullptr);
 }
 
-// ============================================================================
 // The software sleep overlay hides the screen beneath it
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "software sleep overlay hides the screen until it is removed",
                  "[application][display][sleep][screen_hide]") {
@@ -672,9 +663,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK_FALSE(lv_obj_is_hidden(screen));
 }
 
-// ============================================================================
 // Refresh period across sleep and input rebuilds
-// ============================================================================
 
 #include "refresh_period_hold.h"
 #include "refresh_timing_env.h"
@@ -825,10 +814,8 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK(helix::anim_timer_period() == 20);
 }
 
-// ============================================================================
 // A backend that presents only the areas LVGL flushes keeps stale pixels wherever
 // the image changed without a flush reaching it, so those paths ask for a full upload.
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture,
                  "a color transform change asks the backend to upload the whole next frame",
@@ -1019,4 +1006,63 @@ TEST_CASE_METHOD(LVGLTestFixture, "panel power-off hides the screen until the fl
     CHECK_FALSE(helix::active_screen_hide_hold().is_held());
 
     DisplayManagerTestAccess::set_display(mgr, nullptr);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "a touch device lost at panel power-off wakes the panel to let it return",
+                 "[application][display][sleep][poweroff][2069]") {
+    const bool power_off_explicit = GENERATE(false, true);
+    CAPTURE(power_off_explicit);
+
+    DisplayManager mgr;
+    auto backend = std::make_unique<FakePowerOffBackend>(/*supports_power_off=*/true);
+    FakePowerOffBackend* raw = backend.get();
+    DisplayManagerTestAccess::set_backend(mgr, std::move(backend));
+    DisplayManagerTestAccess::set_use_hardware_blank(mgr, false);
+    DisplayManagerTestAccess::set_use_power_off(mgr, true);
+    DisplayManagerTestAccess::set_power_off_explicit(mgr, power_off_explicit);
+    DisplayManagerTestAccess::set_pointer(mgr, create_noop_pointer());
+    DisplayManagerTestAccess::watch_pointer(mgr);
+
+    DisplayManagerTestAccess::enter_sleep(mgr, 60);
+    REQUIRE(DisplayManagerTestAccess::last_sleep_mechanism(mgr) ==
+            helix::SleepMechanism::PanelPowerOff);
+    REQUIRE_FALSE(DisplayManagerTestAccess::wake_requested(mgr));
+
+    // lv_evdev deletes its device when the controller drops off the bus.
+    lv_indev_delete(mgr.pointer_input());
+    REQUIRE(mgr.pointer_input() == nullptr);
+
+    CHECK(DisplayManagerTestAccess::wake_requested(mgr));
+    DisplayManagerTestAccess::restore_display_output(mgr);
+    CHECK(raw->power_on_calls == 1);
+
+    // The next sleep keeps the panel powered, even when the user chose power-off:
+    // on this panel every power-off would drop touch again.
+    DisplayManagerTestAccess::enter_sleep(mgr, 60);
+    CHECK(raw->power_off_calls == 1);
+    CHECK(DisplayManagerTestAccess::last_sleep_mechanism(mgr) ==
+          helix::SleepMechanism::SoftwareOverlay);
+    DisplayManagerTestAccess::restore_display_output(mgr);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "a touch device lost under the sleep overlay leaves the display asleep",
+                 "[application][display][sleep][poweroff][2069]") {
+    DisplayManager mgr;
+    auto backend = std::make_unique<FakePowerOffBackend>(/*supports_power_off=*/false);
+    DisplayManagerTestAccess::set_backend(mgr, std::move(backend));
+    DisplayManagerTestAccess::set_use_hardware_blank(mgr, false);
+    DisplayManagerTestAccess::set_use_power_off(mgr, false);
+    DisplayManagerTestAccess::set_pointer(mgr, create_noop_pointer());
+    DisplayManagerTestAccess::watch_pointer(mgr);
+
+    DisplayManagerTestAccess::enter_sleep(mgr, 60);
+    REQUIRE(DisplayManagerTestAccess::last_sleep_mechanism(mgr) ==
+            helix::SleepMechanism::SoftwareOverlay);
+
+    lv_indev_delete(mgr.pointer_input());
+
+    CHECK_FALSE(DisplayManagerTestAccess::wake_requested(mgr));
+    DisplayManagerTestAccess::restore_display_output(mgr);
 }

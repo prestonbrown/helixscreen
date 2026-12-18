@@ -1,6 +1,6 @@
 # AMS Logos
 
-Logos for multi-material system identification. Most are white marks on a transparent background, which the UI tints to the text color; a full-color logo (OpenAMS) is drawn as is. Which is which is the `color` flag of `AmsState::get_logo()` (`src/printer/ams_state.cpp#AmsState::get_logo`).
+Logos for multi-material system identification. Most are white marks on a transparent background, which the UI tints to the text color; a full-color logo (OpenAMS) is drawn as is. Which is which is the `color` flag of `AmsState::get_logo()` (`src/printer/ams_state.cpp#get_logo`).
 
 ## Regenerating PNGs from SVGs
 

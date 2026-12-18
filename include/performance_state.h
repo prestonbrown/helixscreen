@@ -27,10 +27,11 @@ class PerformanceState {
     static PerformanceState& instance();
 
     /// Register subjects and self-register cleanup. Idempotent.
-    /// Called from Application::init_subsystems() after IMoonrakerAPI is up.
+    /// Called from PrinterSession::init_panel_subjects() after IMoonrakerAPI is up.
     void init_subjects();
 
-    /// Tear down subjects. Called from StaticSubjectRegistry on shutdown.
+    /// Tear down subjects. StaticSubjectRegistry calls it on shutdown and on a
+    /// printer switch.
     void deinit_subjects();
 
     /// Install a data source and start it. Replaces any prior source.
@@ -56,7 +57,7 @@ class PerformanceState {
     /// so their ObserverGuard releases safely instead of calling
     /// lv_observer_delete() on a freed subject. These subjects are NOT a
     /// never-freed singleton: deinit_subjects()/init_subjects() destroy and
-    /// recreate them on reconnect, printer switch, and between tests. Live from
+    /// recreate them on a printer switch and between tests. Live from
     /// construction: the manager's token flips and renews on every teardown.
     [[nodiscard]] SubjectLifetime subjects_lifetime() const {
         return subjects_.get_subjects_lifetime();
@@ -69,13 +70,13 @@ class PerformanceState {
     PerformanceState(const PerformanceState&) = delete;
     PerformanceState& operator=(const PerformanceState&) = delete;
 
-    // ---- Main-thread sample application ----
+    // Main-thread sample application
     void apply_sample(const PerfSample& sample);
     void update_about_summary(const PerfSample& s);
     void update_mcu_subjects(const std::vector<McuStat>& mcus);
     void push_history(const std::string& key, float value);
 
-    // ---- Subjects (static set) ----
+    // Subjects (static set)
     SubjectManager subjects_;
     helix::Subject s_host_cpu_pct_{};
     helix::Subject s_host_cpu_pct_present_{};
@@ -103,7 +104,7 @@ class PerformanceState {
     char buf_mem_text_[48]{};
     char buf_disk_text_[48]{};
 
-    // ---- Dynamic per-MCU subjects ----
+    // Dynamic per-MCU subjects
     struct McuSubjects {
         helix::Subject load_pct{};
         helix::Subject retrans{};
@@ -120,7 +121,7 @@ class PerformanceState {
     };
     std::unordered_map<std::string, std::unique_ptr<McuSubjects>> mcu_subjects_;
 
-    // ---- Ring buffers ----
+    // Ring buffers
     struct Ring {
         std::array<float, kHistorySamples> data{};
         std::size_t head = 0; ///< index of NEXT write (rolls)
@@ -129,7 +130,6 @@ class PerformanceState {
     mutable std::mutex history_mu_;
     std::unordered_map<std::string, Ring> history_;
 
-    // ---- Source ----
     std::unique_ptr<IPerformanceSource> source_;
     AsyncLifetimeGuard lifetime_;
     int disk_consumers_ = 0;

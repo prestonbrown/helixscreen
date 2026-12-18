@@ -28,6 +28,7 @@
  */
 
 #include "ams_backend_afc.h"
+#include "ams_tool_park.h"
 #include "ams_types.h"
 #include "test_helpers/afc_test_access.h"
 
@@ -154,9 +155,7 @@ TEST_CASE("AFC.system still wins when present — it carries strictly more",
     CHECK(afc.extruder_infos() == std::vector<std::string>{"extruder", "extruder1"});
 }
 
-// ============================================================================
 // End-to-end: status payload in, toolchanger G-code out (#1200)
-// ============================================================================
 //
 // The only input is a status frame, so these prove the payload the firmware
 // really sends reaches the dispatch.
@@ -277,7 +276,7 @@ nlohmann::json multi_extruder_no_toolchanger_status() {
 } // namespace
 
 TEST_CASE("AFC load and tool change name the lane or T number on every topology",
-          "[ams][afc][toolchanger][status][1200][1824][1850]") {
+          "[ams][afc][toolchanger][status][1200][1824][1850][head-identity]") {
     // AFC owns lane -> extruder and T -> lane, so a load names the lane on
     // every topology. A tool change sends T{n} except on a toolchanger, where
     // it only mounts the head that T number's lane feeds.
@@ -296,11 +295,16 @@ TEST_CASE("AFC load and tool change name the lane or T number on every topology"
 
         AfcStatusDispatchHelper change;
         change.feed(frame);
+        // A generated print mounts a head the same way, without a filament
+        // change (the PA tower).
+        const std::string select = change.head_select_gcode(1);
         REQUIRE(change.change_tool(1));
         if (std::string(label) == "toolchanger") {
             CHECK(change.captured == std::vector<std::string>{"AFC_SELECT_TOOL TOOL=extruder1"});
+            CHECK(select == "AFC_SELECT_TOOL TOOL=extruder1");
         } else {
             CHECK(change.captured == std::vector<std::string>{"T1"});
+            CHECK(select == "T1");
         }
     }
 }
@@ -316,7 +320,7 @@ TEST_CASE("AFC toolchanger refuses a tool change while lanes have named no head"
 }
 
 TEST_CASE("Per-extruder actions follow the frame's extruder order, not name order",
-          "[ams][afc][toolchanger][status][1200]") {
+          "[ams][afc][toolchanger][status][1200][head-identity]") {
     // The webhook parse sorts its map keys; the status parse must not, or the
     // _T0 and _T1 actions silently swap heads.
     AfcStatusDispatchHelper afc;
@@ -326,6 +330,37 @@ TEST_CASE("Per-extruder actions follow the frame's extruder order, not name orde
 
     REQUIRE(afc.execute_device_action("led_extruder_T0"));
     CHECK(afc.sent("AFC_SET_EXTRUDER_LED EXTRUDER=extruder_b TURN_ON=1"));
+
+    // And each names the head it belongs to, so the screen labels the head.
+    const auto actions = afc.get_device_actions();
+    const auto led = std::find_if(actions.begin(), actions.end(),
+                                  [](const auto& a) { return a.id == "led_extruder_T0"; });
+    REQUIRE(led != actions.end());
+    CHECK(led->extruder == "extruder_b");
+}
+
+TEST_CASE("Per-extruder bowden and toolhead sliders name the head they belong to",
+          "[ams][afc][toolchanger][status][head-identity]") {
+    // The screen labels a per-head slider by its `extruder`, so the bowden
+    // length and the three toolhead distances of each head must carry the
+    // Klipper name that head's status row gave.
+    AfcStatusDispatchHelper afc;
+    nlohmann::json frame = toolchanger_status();
+    frame["extruders"] = nlohmann::json::array({"extruder_b", "extruder_a"});
+    afc.feed_afc(frame);
+
+    const auto actions = afc.get_device_actions();
+    const auto extruder_of = [&actions](const char* id) {
+        const auto it = std::find_if(actions.begin(), actions.end(),
+                                     [id](const auto& a) { return a.id == id; });
+        REQUIRE(it != actions.end());
+        return it->extruder;
+    };
+    CHECK(extruder_of("bowden_T0") == "extruder_b");
+    CHECK(extruder_of("bowden_T1") == "extruder_a");
+    CHECK(extruder_of("tool_stn_T0") == "extruder_b");
+    CHECK(extruder_of("tool_stn_unload_T1") == "extruder_a");
+    CHECK(extruder_of("tool_sensor_after_extruder_T1") == "extruder_a");
 }
 
 TEST_CASE("Per-extruder device actions materialise from the status payload alone (#1200)",
@@ -389,6 +424,8 @@ TEST_CASE("Per-extruder actions resolve names discovered from the status payload
     }
 
     SECTION("bowden_T1 resolves the hub from the same frame") {
+        // The hub states its length, as AFC_hub.py always does; until then nothing is sent.
+        afc.feed({{"AFC_hub Turtle_1", {{"state", false}, {"afc_bowden_length", 450.0}}}});
         REQUIRE(afc.execute_device_action("bowden_T1", std::any(500.0f)));
         CHECK(afc.sent("SET_BOWDEN_LENGTH HUB=Turtle_1 LENGTH=500"));
     }
@@ -455,5 +492,60 @@ TEST_CASE("AFC toolchanger: Reforge's Creator 5 is one standalone lane per head"
         afc.feed({{"AFC_lane e2", {{"map", "T0"}}}, {"AFC_lane e0", {{"map", "T2"}}}});
         REQUIRE(afc.change_tool(0));
         CHECK(afc.captured == std::vector<std::string>{"AFC_SELECT_TOOL TOOL=e2"});
+    }
+}
+
+TEST_CASE("AFC tool park: AFC_UNSELECT_TOOL, only on a Toolchanger unit with a tool mounted",
+          "[ams][afc][toolchanger][tool-park]") {
+    const nlohmann::json mounted = {{"toolchanger", {{"status", "ready"}, {"tool_number", 1}}}};
+    const nlohmann::json unmounted = {{"toolchanger", {{"status", "ready"}, {"tool_number", -1}}}};
+
+    SECTION("a Toolchanger unit supports parking and sends AFC's own command") {
+        AfcStatusDispatchHelper afc;
+        afc.feed(toolchanger_frame());
+        afc.feed(mounted);
+        REQUIRE(afc.get_system_info().mount_state == MountState::MOUNTED);
+        REQUIRE(afc.as<helix::IToolPark>() != nullptr);
+        REQUIRE(afc.as<helix::IToolPark>()->supports_tool_park());
+
+        REQUIRE(afc.as<helix::IToolPark>()->park_active_tool().success());
+        // Never raw UNSELECT_TOOL: AFC's state follows only its own command.
+        CHECK(afc.captured == std::vector<std::string>{"AFC_UNSELECT_TOOL"});
+    }
+
+    SECTION("nothing mounted answers not-loaded and sends nothing") {
+        AfcStatusDispatchHelper afc;
+        afc.feed(toolchanger_frame());
+        afc.feed(unmounted);
+        REQUIRE(afc.get_system_info().mount_state == MountState::NONE);
+        const AmsError err = afc.as<helix::IToolPark>()->park_active_tool();
+        CHECK_FALSE(err.success());
+        CHECK(err.result == AmsResult::WRONG_STATE);
+        CHECK(afc.captured.empty());
+    }
+
+    SECTION("a swap in progress answers busy, not not-loaded") {
+        AfcStatusDispatchHelper afc;
+        afc.feed(toolchanger_frame());
+        afc.feed({{"toolchanger", {{"status", "changing"}, {"tool_number", 1}}}});
+        REQUIRE(afc.get_system_info().mount_state == MountState::CHANGING);
+        const AmsError err = afc.as<helix::IToolPark>()->park_active_tool();
+        CHECK(err.result == AmsResult::BUSY);
+        CHECK(afc.captured.empty());
+    }
+
+    SECTION("a machine without a Toolchanger unit cannot park") {
+        for (const auto& frame :
+             {nlohmann::json{{"AFC", single_extruder_status()}},
+              nlohmann::json{{"AFC", multi_extruder_no_toolchanger_status()}}}) {
+            AfcStatusDispatchHelper afc;
+            afc.feed(frame);
+            afc.feed(mounted);
+            REQUIRE(afc.as<helix::IToolPark>() != nullptr);
+            CHECK_FALSE(afc.as<helix::IToolPark>()->supports_tool_park());
+            CHECK_FALSE(helix::usable_tool_park(&afc) != nullptr);
+            CHECK_FALSE(afc.as<helix::IToolPark>()->park_active_tool().success());
+            CHECK(afc.captured.empty());
+        }
     }
 }

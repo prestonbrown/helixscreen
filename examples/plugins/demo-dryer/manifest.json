@@ -1,0 +1,8 @@
+{
+  "id": "demo-dryer",
+  "name": "Demo Dryer",
+  "version": "1.0.0",
+  "author": "HelixScreen",
+  "description": "A simulated filament dryer that shows how a plugin registers one with helix.dryer.",
+  "permissions": []
+}

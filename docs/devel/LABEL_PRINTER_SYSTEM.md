@@ -31,8 +31,8 @@ HelixScreen supports printing spool labels to thermal label printers via three t
 |------|---------|
 | `include/label_printer.h` | `ILabelPrinter` interface, `LabelSize`, `LabelPreset`, `PrintCallback` |
 | `include/label_bitmap.h` | `LabelBitmap` - 1bpp monochrome bitmap (MSB first, black=1) |
-| `src/system/label_printer_utils.cpp` | `print_spool_label()` - transport routing and printer dispatch |
-| `src/system/label_renderer.cpp` | `LabelRenderer::render()` - renders spool info to LabelBitmap |
+| `src/label_printer/label_printer_utils.cpp` | `print_spool_label()` - transport routing and printer dispatch |
+| `src/label_printer/label_renderer.cpp` | `LabelRenderer::render()` - renders spool info to LabelBitmap |
 | `include/label_printer_settings.h` | `LabelPrinterSettingsManager` - persisted config |
 
 ### Protocol Implementations
@@ -42,27 +42,27 @@ HelixScreen supports printing spool labels to thermal label printers via three t
 | `include/brother_ql_protocol.h` | Brother QL ESC/P raster building |
 | `include/phomemo_protocol.h` | Phomemo ESC/POS raster building |
 | `include/niimbot_protocol.h` | Niimbot custom BLE packet building |
-| `src/system/niimbot_protocol.cpp` | Niimbot packet framing, row encoding, print job builder |
+| `src/label_printer/niimbot_protocol.cpp` | Niimbot packet framing, row encoding, print job builder |
 | `include/makeid_protocol.h` | MakeID/Wewin 0x66 protocol: framing, bitmap encode, LZO compress |
-| `src/system/makeid_protocol.cpp` | MakeID frame building, response parsing, print job builder |
+| `src/label_printer/makeid_protocol.cpp` | MakeID frame building, response parsing, print job builder |
 | `include/ipp_protocol.h` | IPP binary encoding/decoding (operations, attributes, responses) |
-| `src/system/ipp_protocol.cpp` | IPP 2.0 message format, request builder, response parser |
+| `src/label_printer/ipp_protocol.cpp` | IPP 2.0 message format, request builder, response parser |
 | `include/pwg_raster.h` | PWG Raster format generation (PackBits compression) |
-| `src/system/pwg_raster.cpp` | PWG page header, 1bpp→8bpp conversion, scanline compression |
+| `src/label_printer/pwg_raster.cpp` | PWG page header, 1bpp→8bpp conversion, scanline compression |
 | `include/sheet_label_layout.h` | Sheet label template database + tiling engine |
-| `src/system/sheet_label_layout.cpp` | 10 Avery templates (A4 + Letter), page layout math |
+| `src/label_printer/sheet_label_layout.cpp` | 10 Avery templates (A4 + Letter), page layout math |
 
 ### Transport Backends
 
 | File | Transport |
 |------|-----------|
-| `src/system/brother_ql_printer.cpp` | Brother QL over TCP (network) |
-| `src/system/phomemo_printer.cpp` | Phomemo over USB (libusb detects, writes go to the `/dev/usb/lpN` node) |
-| `src/system/brother_ql_bt_printer.cpp` | Brother QL over BT Classic (RFCOMM) |
-| `src/system/phomemo_bt_printer.cpp` | Phomemo over BT Classic (RFCOMM) or BLE GATT |
-| `src/system/niimbot_bt_printer.cpp` | Niimbot over BLE GATT |
-| `src/system/makeid_bt_printer.cpp` | MakeID over BT Classic (RFCOMM) |
-| `src/system/ipp_printer.cpp` | IPP over HTTP POST (libhv, PWG Raster, sheet labels) |
+| `src/label_printer/brother_ql_printer.cpp` | Brother QL over TCP (network) |
+| `src/label_printer/phomemo_printer.cpp` | Phomemo over USB (libusb detects, writes go to the `/dev/usb/lpN` node) |
+| `src/label_printer/brother_ql_bt_printer.cpp` | Brother QL over BT Classic (RFCOMM) |
+| `src/label_printer/phomemo_bt_printer.cpp` | Phomemo over BT Classic (RFCOMM) or BLE GATT |
+| `src/label_printer/niimbot_bt_printer.cpp` | Niimbot over BLE GATT |
+| `src/label_printer/makeid_bt_printer.cpp` | MakeID over BT Classic (RFCOMM) |
+| `src/label_printer/ipp_printer.cpp` | IPP over HTTP POST (libhv, PWG Raster, sheet labels) |
 | `include/bt_print_utils.h` | Shared RFCOMM send helper (Brother + Phomemo BT) |
 | `include/bt_discovery_utils.h` | Brand detection table, BLE UUID matching |
 
@@ -212,7 +212,7 @@ Each printer family defines its own label size table:
 
 ## Label Layouts
 
-`LabelRenderer::render()` (`src/system/label_renderer.cpp`) composes the label from the chosen
+`LabelRenderer::render()` (`src/label_printer/label_renderer.cpp`) composes the label from the chosen
 preset (`LabelPreset` in `include/label_printer.h`): `STANDARD`, `COMPACT` and `MINIMAL`,
 chosen in the label printer settings overlay (`ui_xml/label_printer_settings.xml`).
 
@@ -230,7 +230,7 @@ Every layout follows one reading order, because the label exists to be scanned a
 Untracked spools (id 0) have no QR payload and no number, so both are dropped and the remaining
 lines re-center rather than leaving a blank first line. `MINIMAL` is QR + number and nothing
 else, which would print a blank label for an untracked spool, so it falls back to COMPACT
-(`src/system/label_renderer.cpp`).
+(`src/label_printer/label_renderer.cpp`).
 
 Layout adapts to the physical stock:
 
@@ -254,9 +254,9 @@ Layout adapts to the physical stock:
 ## Adding a New Printer Protocol
 
 1. Create `include/<brand>_protocol.h` with pure packet/raster building functions
-2. Create `src/system/<brand>_protocol.cpp` with implementation
+2. Create `src/label_printer/<brand>_protocol.cpp` with implementation
 3. Create `include/<brand>_bt_printer.h` implementing `ILabelPrinter`
-4. Create `src/system/<brand>_bt_printer.cpp` with BLE/RFCOMM transport
+4. Create `src/label_printer/<brand>_bt_printer.cpp` with BLE/RFCOMM transport
 5. Add brand entries to `kKnownBrands[]` in `bt_discovery_utils.h`
 6. Add routing in `label_printer_utils.cpp` (both size selection and print dispatch)
 7. Add unit tests for protocol in `tests/unit/test_<brand>_protocol.cpp`

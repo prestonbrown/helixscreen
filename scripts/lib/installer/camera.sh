@@ -16,6 +16,7 @@
 # Writes: /etc/init.d/ustreamer, ${INSTALL_DIR}/config/.disabled_services,
 #         ${INSTALL_DIR}/config/.webcams_backup.json,
 #         ${INSTALL_DIR}/config/.camera_migrated (marker), moonraker webcams
+#         [timelapse] snapshoturl in the Moonraker config files that hold one
 
 # Source guard
 [ -n "${_HELIX_CAMERA_SOURCED:-}" ] && return 0
@@ -43,6 +44,16 @@ _k2cam_marker_file() { _ledger_path .k2cam_webcam_disabled; }
 # The reversible prefix used to comment out the K2-Camera-main [webcam Default]
 # block. Uninstall strips this exact prefix back off.
 K2CAM_DISABLE_PREFIX="#helix-k2cam-disabled# "
+
+# The on-box address of the nginx /webcam/ proxy's snapshot, which the relative
+# webcam URL reaches from a browser.
+K2_PROXY_SNAPSHOT_URL="http://127.0.0.1:4408/webcam/?action=snapshot"
+
+# The comment line above a snapshoturl HelixScreen pinned in [timelapse], by
+# this installer or by the app's timelapse setup (kTimelapsePinMarker in
+# include/timelapse_local_installer.h, the same text). Uninstall removes it and
+# the line after it.
+TIMELAPSE_PIN_MARKER="# helixscreen: on-printer snapshot for timelapse"
 
 # --- nginx /webcam/ proxy-block tuning --------------------------------------
 # We register the camera through the K2's stock nginx /webcam/ proxy (see the
@@ -77,8 +88,8 @@ K2CAM_DISABLE_PREFIX="#helix-k2cam-disabled# "
 # The stock K2 access log fed by that proxy.
 _nginx_access_log_path() { echo "${HELIX_NGINX_ACCESS_LOG:-/var/log/nginx/fluidd-access.log}"; }
 
-# Marker recording that we edited the block. Name kept as-is for compatibility
-# with installs made before proxy_buffering was added to the same edit.
+# Marker recording that we edited the block. The name is fixed: uninstall looks
+# for the marker an earlier install wrote.
 _nginx_accesslog_marker_file() { _ledger_path .nginx_webcam_accesslog; }
 
 # Tag embedded in every line we insert, making both the idempotency check and
@@ -566,11 +577,11 @@ _record_webcam_backup() {
 # while" failure). Returns 0 only when the proxy returns an image snapshot.
 _k2_webcam_proxy_serves() {
     _has_python || return 1
-    "$_PY_BIN" - <<'PYEOF' 2>/dev/null
+    "$_PY_BIN" - "$K2_PROXY_SNAPSHOT_URL" <<'PYEOF' 2>/dev/null
 import sys, urllib.request
 try:
     with urllib.request.urlopen(
-            'http://127.0.0.1:4408/webcam/?action=snapshot', timeout=4) as r:
+            sys.argv[1], timeout=4) as r:
         ct = (r.headers.get('Content-Type') or '').lower()
         sys.exit(0 if r.status == 200 and ct.startswith('image/') else 1)
 except Exception:
@@ -652,12 +663,112 @@ sys.exit(0)
 PYEOF
 }
 
+# Print each file Moonraker loads that matches extended regex @1, one per line.
+# Starts from the conf the running Moonraker loads, which on a K2 lives outside
+# printer_data, else the one find_moonraker_conf answers.
+_moonraker_loaded_files_matching() {
+    local conf
+    conf="$(running_moonraker_conf)"
+    [ -n "$conf" ] || conf="$(find_moonraker_conf)"
+    [ -n "$conf" ] || return 0
+    helix_conf_files_matching "$conf" "$(running_moonraker_root)" "$1"
+}
+
+# True when a [timelapse] section in file @1 sets snapshoturl or camera: the
+# user's own choice of what the plugin records. Moonraker reads option names in
+# any case, and a second spelling of one is an error that stops it starting.
+_timelapse_section_chooses_camera() {
+    awk 'BEGIN { r = 1 }
+         /^\[/ { s = ($0 ~ /^\[timelapse\][ \t\r]*$/) }
+         s && tolower($0) ~ /^[ \t]*(snapshoturl|camera)[ \t]*[:=]/ { r = 0 }
+         END { exit r }' "$1"
+}
+
+# moonraker-timelapse fetches frames on the printer and turns a relative
+# snapshot_url into http://localhost<path>, port 80, where a K2 serves no
+# camera. Pin [timelapse] snapshoturl to @1, then restart Moonraker.
+# Moonraker merges [timelapse] across the files it loads, the later file
+# winning per option, so every file is checked first: a snapshoturl or camera
+# in any of them is the user's and nothing is pinned. Otherwise the pin goes
+# into the first file holding [timelapse] that is not a firmware mod's. A URL
+# holding whitespace, '#' or ';' is refused, as a config value cannot carry it
+# whole. No
+# [timelapse] section means the plugin is not installed: nothing is added, and
+# its setup wizard pins the URL itself.
+_pin_timelapse_snapshot_url() {
+    local url="$1" file tmp files target=""
+    # A config value ends at whitespace before a comment character.
+    case "$url" in
+        "" | *[[:space:]\#\;]*)
+            log_warn "Not pinning timelapse to a snapshot URL Moonraker's config cannot hold: $url"
+            return 0 ;;
+    esac
+    files="$(_moonraker_loaded_files_matching '^\[timelapse\][[:space:]]*$')"
+    while IFS= read -r file; do
+        [ -n "$file" ] || continue
+        _timelapse_section_chooses_camera "$file" && return 0
+        if [ -z "$target" ] && ! host_path_is_mod_owned "$file"; then
+            target="$file"
+        fi
+    done <<PIN_FILES
+$files
+PIN_FILES
+    if [ -z "$target" ]; then
+        [ -n "$files" ] && log_warn "[timelapse] is only in files the firmware mod owns - leaving its snapshot URL alone"
+        return 0
+    fi
+    tmp="$(mktemp)"
+    awk -v mark="$TIMELAPSE_PIN_MARKER" -v url="$url" '
+        { print }
+        !done && /^\[timelapse\][ \t\r]*$/ { print mark; print "snapshoturl: " url; done = 1 }
+    ' "$target" > "$tmp"
+    if [ -s "$tmp" ] && $(file_sudo "$target") cp "$tmp" "$target" 2>/dev/null; then
+        log_info "Pointed timelapse at the camera on the printer ($url) in $target"
+        rm -f "$tmp"
+        restart_moonraker
+    else
+        log_warn "Could not set the timelapse snapshot URL in $target"
+        rm -f "$tmp"
+    fi
+    return 0
+}
+
+# Remove every snapshoturl _pin_timelapse_snapshot_url added, with its marker,
+# and restart Moonraker when one was there.
+_unpin_timelapse_snapshot_url() {
+    local file tmp files changed=false
+    files="$(_moonraker_loaded_files_matching "^${TIMELAPSE_PIN_MARKER}\$")"
+    while IFS= read -r file; do
+        [ -n "$file" ] || continue
+        tmp="$(mktemp)"
+        awk -v mark="$TIMELAPSE_PIN_MARKER" '
+            skip { skip = 0; if ($0 ~ /^snapshoturl[ \t]*[:=]/) next }
+            $0 == mark { skip = 1; next }
+            { print }
+        ' "$file" > "$tmp"
+        if [ -s "$tmp" ] && $(file_sudo "$file") cp "$tmp" "$file" 2>/dev/null; then
+            changed=true
+        else
+            log_warn "Could not remove the timelapse snapshot URL from $file"
+        fi
+        rm -f "$tmp"
+    done <<UNPIN_FILES
+$files
+UNPIN_FILES
+    [ "$changed" = true ] && restart_moonraker
+    return 0
+}
+
 # Install the ustreamer camera setup on K2. No-op on any other platform.
 # Idempotent and reversal-aware. See module header.
 # Args: $1 = platform
 install_camera_k2() {
     local platform="${1:-}"
     [ "$platform" = "k2" ] || return 0
+    if image_ships_helixscreen_units "$platform"; then
+        log_info "This firmware runs its own cameras: leaving them as they are"
+        return 0
+    fi
 
     log_info "Configuring K2 ustreamer camera..."
 
@@ -819,6 +930,8 @@ install_camera_k2() {
         snap_url="/webcam/?action=snapshot"
         reg_desc="$stream_url (via nginx proxy)"
     else
+        # A pin an earlier run made names the proxy, which no longer serves.
+        _unpin_timelapse_snapshot_url
         local lan_ip
         lan_ip="$(detect_lan_ip)"
         if [ -z "$lan_ip" ]; then
@@ -838,6 +951,9 @@ install_camera_k2() {
     local migrate_out
     if migrate_out="$(_moonraker_migrate_webcams "$stream_url" "$snap_url")"; then
         log_note "Moonraker webcam configured for HelixScreen + fluidd"
+        if [ "$snap_url" = "/webcam/?action=snapshot" ]; then
+            _pin_timelapse_snapshot_url "$K2_PROXY_SNAPSHOT_URL"
+        fi
         case "$migrate_out" in
             *CONFIG_DEFAULT_LEFT*)
                 log_warn "A stock 'Default' webcam is defined in your Moonraker *config* (e.g. the K2-Camera hack) — it can't be removed via the API."
@@ -878,6 +994,9 @@ uninstall_camera_k2() {
 
     # (a2) Put the nginx /webcam/ block back the way we found it.
     _restore_webcam_proxy_block
+
+    # (a3) The pinned timelapse URL names the proxy, which stops serving a camera.
+    _unpin_timelapse_snapshot_url
 
     # (b) Restore moonraker webcams from the backup, if we migrated them.
     local marker backup

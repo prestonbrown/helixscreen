@@ -9,10 +9,12 @@
 #include "ui_swatch.h"
 
 #include "../test_fixtures.h"
+#include "../test_helpers/printer_state_test_access.h"
 #include "app_globals.h"
 #include "config.h"
 #include "core/static_subject_registry.h"
 #include "core/update_queue.h"
+#include "device_display_name.h"
 #include "favorite_macro_config_modal.h"
 #include "favorite_macro_widget.h"
 #include "helix-xml/src/xml/lv_xml.h"
@@ -21,6 +23,15 @@
 #include "macro_param_modal.h"
 #include "moonraker_client_mock.h"
 #include "panel_widget_manager.h"
+#include "printer_discovery.h"
+#if HELIX_HAS_IMAGE_ICONS
+#include "ui_user_icons.h"
+
+#include "../test_helpers/icon_test_images.h"
+#include "../test_helpers/unique_temp_dir.h"
+
+#include <filesystem>
+#endif
 
 #include <map>
 #include <memory>
@@ -58,9 +69,7 @@ TEST_CASE_METHOD(XMLTestFixture, "favorite_macro_config_modal instantiates + tab
     lv_obj_delete(dlg);
 }
 
-// =============================================================================
 // Saved parameter defaults on the widget's run path
-// =============================================================================
 
 namespace {
 
@@ -199,9 +208,7 @@ TEST_CASE_METHOD(FavoriteMacroRunFixture,
     helix::MacroParamDefaults::instance().clear("MY_MACRO");
 }
 
-// =============================================================================
 // Options tab: the "Default Parameters" entry and its editor
-// =============================================================================
 
 namespace {
 
@@ -233,7 +240,7 @@ class ConfigModalDefaultsFixture : public XMLTestFixture {
         helix::MacroParamCache::instance().populate_from_configfile(cfg, known);
     }
 
-    helix::FavoriteMacroConfigModal& show_config_for(const char* macro) {
+    helix::FavoriteMacroConfigModal& show_config_for(const char* macro, const char* icon = "") {
         // Seed the layout Config the modal actually reads: PanelWidgetConfig
         // drops config for widget ids absent from a loaded page, so a bare
         // set_widget_config() is a silent no-op. "favorite_macro:1" is a
@@ -242,7 +249,7 @@ class ConfigModalDefaultsFixture : public XMLTestFixture {
             {"id", "favorite_macro:1"},
             {"enabled", true},
             {"config",
-             {{"macro", macro}, {"icon", ""}, {"color", 0}, {"require_confirmation", true}}}};
+             {{"macro", macro}, {"icon", icon}, {"color", 0}, {"require_confirmation", true}}}};
         nlohmann::json layout;
         layout["pages"].push_back({{"id", "main"}, {"widgets", nlohmann::json::array({widget})}});
         auto* cfg = helix::Config::get_instance();
@@ -431,7 +438,7 @@ TEST_CASE_METHOD(ConfigModalDefaultsFixture,
 TEST_CASE_METHOD(ConfigModalDefaultsFixture, "a tap on a macro row selects and saves that macro",
                  "[macro][favorite_config]") {
     cache_macros({{"PLAIN_MACRO", "G28"}, {"OTHER_MACRO", "G1 X10"}});
-    api().hardware().parse_objects(
+    helix::writable_hardware(api()).parse_objects(
         nlohmann::json{"gcode_macro PLAIN_MACRO", "gcode_macro OTHER_MACRO"});
     struct ApiScope {
         IMoonrakerAPI* previous = get_moonraker_api();
@@ -444,17 +451,78 @@ TEST_CASE_METHOD(ConfigModalDefaultsFixture, "a tap on a macro row selects and s
     lv_obj_t* list = lv_obj_find_by_name(modal.dialog(), "macro_list");
     REQUIRE(list != nullptr);
 
+    const std::string other_label =
+        helix::get_display_name("OTHER_MACRO", helix::DeviceType::MACRO);
     lv_obj_t* other = nullptr;
     for (uint32_t i = 0; i < lv_obj_get_child_count(list); ++i) {
         lv_obj_t* row = lv_obj_get_child(list, i);
-        const auto* name = static_cast<const std::string*>(lv_obj_get_user_data(row));
-        if (name && *name == "OTHER_MACRO")
+        lv_obj_t* label = lv_obj_find_by_name(row, "option_label");
+        if (label && other_label == lv_label_get_text(label))
             other = row;
     }
     REQUIRE(other != nullptr);
+    CHECK(lv_obj_get_style_bg_opa(other, LV_PART_MAIN) == LV_OPA_TRANSP);
     lv_obj_send_event(other, LV_EVENT_CLICKED, nullptr);
     helix::ui::UpdateQueue::instance().drain();
+    // The picked row lights while the modal stays open.
+    CHECK(lv_obj_get_style_bg_opa(other, LV_PART_MAIN) > LV_OPA_TRANSP);
 
     auto& wc = helix::PanelWidgetManager::instance().get_widget_config("defaults_test_panel");
     CHECK(wc.get_widget_config("favorite_macro:1").value("macro", "") == "OTHER_MACRO");
 }
+
+#if HELIX_HAS_IMAGE_ICONS
+TEST_CASE_METHOD(ConfigModalDefaultsFixture, "a color icon turns the Appearance Color choice off",
+                 "[macro][favorite_config][user_icons]") {
+    helix::test::ScopedTempDir dir("macro_color_icon");
+    const std::string icons = dir.file("icons");
+    std::filesystem::create_directories(icons);
+    REQUIRE(helix::test::write_color_png(icons + "/logo.png", 32, 32));
+    REQUIRE(helix::test::write_square_png(icons + "/ink.png", 32, 32, true));
+    helix::ui::user_icons::init(icons, dir.file("cache"));
+    struct Unhook {
+        ~Unhook() {
+            helix::ui::user_icons::shutdown();
+        }
+    } unhook;
+    cache_macros({{"PLAIN_MACRO", "G28"}});
+
+    auto& modal = show_config_for("PLAIN_MACRO", "custom:logo");
+    lv_obj_t* swatch = lv_obj_find_by_name(modal.dialog(), "tile_color_swatch_3");
+    lv_obj_t* hint = lv_obj_find_by_name(modal.dialog(), "tile_color_icon_colors_hint");
+    lv_obj_t* grid = lv_obj_find_by_name(modal.dialog(), "icon_grid");
+    REQUIRE(swatch != nullptr);
+    REQUIRE(hint != nullptr);
+    REQUIRE(grid != nullptr);
+    const auto color_off = [&] {
+        const bool off = lv_obj_has_state(swatch, LV_STATE_DISABLED);
+        CHECK(off == !lv_obj_is_hidden(hint));
+        return off;
+    };
+
+    // Opened on the color icon: off, and the line says why.
+    CHECK(color_off());
+    // The user's icons close the grid in name order: ink (mono), then logo (color).
+    const uint32_t n = lv_obj_get_child_count(grid);
+    lv_obj_send_event(lv_obj_get_child(grid, 0), LV_EVENT_CLICKED, nullptr);
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK_FALSE(color_off());
+    lv_obj_send_event(lv_obj_get_child(grid, n - 1), LV_EVENT_CLICKED, nullptr);
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(color_off());
+    lv_obj_send_event(lv_obj_get_child(grid, n - 2), LV_EVENT_CLICKED, nullptr);
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK_FALSE(color_off());
+
+    // A card opened on the default icon has the choice on, whatever the last card had.
+    lv_obj_send_event(lv_obj_get_child(grid, n - 1), LV_EVENT_CLICKED, nullptr);
+    helix::ui::UpdateQueue::instance().drain();
+    REQUIRE(color_off());
+    modal.hide();
+    helix::ui::UpdateQueue::instance().drain();
+    auto& plain = show_config_for("PLAIN_MACRO");
+    lv_obj_t* plain_swatch = lv_obj_find_by_name(plain.dialog(), "tile_color_swatch_3");
+    REQUIRE(plain_swatch != nullptr);
+    CHECK_FALSE(lv_obj_has_state(plain_swatch, LV_STATE_DISABLED));
+}
+#endif

@@ -10,7 +10,6 @@
  */
 
 #include "moonraker_api_mock.h"
-#include "moonraker_client_mock.h"
 #include "printer_state.h"
 
 #include <functional>
@@ -29,7 +28,8 @@ class DelayedFileTransfers : public MoonrakerFileTransferAPIMock {
 
     void download_file_to_path(const std::string& root, const std::string& path,
                                const std::string& dest_path, StringCallback on_success,
-                               ErrorCallback on_error, ProgressCallback on_progress) override {
+                               ErrorCallback on_error, ProgressCallback on_progress,
+                               CancelFlag /*cancelled*/) override {
         (void)on_progress;
         ++download_count;
         if (!hold_transfers) {

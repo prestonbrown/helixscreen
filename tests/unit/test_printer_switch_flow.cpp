@@ -18,6 +18,8 @@
 #include "../test_fixtures.h"
 #include "../test_helpers/config_test_access.h"
 #include "../test_helpers/print_state_test_drivers.h"
+#include "../test_helpers/printer_cache_registry_test_access.h"
+#include "../test_helpers/xml_stand_in_subject.h"
 #include "app_globals.h"
 #include "async_lifetime_guard.h"
 #include "boot_crash_guard.h"
@@ -27,9 +29,11 @@
 #include "core/update_queue.h"
 #include "platform_capabilities.h"
 #include "printer_cache_registry.h"
+#include "printer_network_state.h"
 #include "printer_retarget.h"
 #include "printer_state.h"
 #include "printer_switch_flow.h"
+#include "system/usage_actions.h"
 
 #include <algorithm>
 #include <functional>
@@ -123,7 +127,6 @@ class SwitchFlowFixture : public XMLTestFixture {
         data["printers"]["beta"]["printer_name"] = "Beta";
         helix::ConfigTestAccess::data(*cfg_) = data;
         helix::ConfigTestAccess::active_printer_id(*cfg_) = "alpha";
-        helix::PrinterCacheRegistry::instance().clear();
 
         saved_read_only_ = helix::ConfigTestAccess::read_only_mode(*cfg_);
         helix::ConfigTestAccess::read_only_mode(*cfg_) = false;
@@ -187,6 +190,7 @@ class SwitchFlowFixture : public XMLTestFixture {
     nlohmann::json saved_data_;
     std::string saved_active_;
     bool saved_read_only_ = false;
+    helix::ScopedPrinterCacheRegistry scoped_registry_;
 };
 
 const std::vector<std::string> kFullRestart = {"teardown", "rebuild", "home"};
@@ -201,6 +205,19 @@ TEST_CASE_METHOD(SwitchFlowFixture, "Switch flow: an idle printer switches at on
     CHECK(events_ == kFullRestart);
     CHECK(active_at_teardown_ == "beta");
     CHECK(cfg_->get_active_printer_id() == "beta");
+}
+
+TEST_CASE_METHOD(SwitchFlowFixture,
+                 "Switch flow: a switch to another printer counts; a reconnect does not",
+                 "[multi-printer][switch_flow][feature_actions]") {
+    using helix::usage::Action;
+    const uint32_t before = helix::usage::pending(Action::PrinterSwitched);
+    set_connection(helix::ConnectionState::DISCONNECTED);
+    REQUIRE(flow_.request_switch("alpha"));
+    CHECK(helix::usage::pending(Action::PrinterSwitched) == before);
+    flow_.request_switch("beta");
+    REQUIRE(cfg_->get_active_printer_id() == "beta");
+    CHECK(helix::usage::pending(Action::PrinterSwitched) == before + 1);
 }
 
 TEST_CASE_METHOD(SwitchFlowFixture, "Switch flow: picking the active printer does nothing",
@@ -664,13 +681,8 @@ TEST_CASE_METHOD(SwitchFlowFixture, "Switch flow: the switch card is painted bef
 TEST_CASE_METHOD(SwitchFlowFixture,
                  "Switch flow: the switch card spinner moves only on full render tiers",
                  "[multi-printer][switch_flow][switch_interstitial]") {
-    lv_subject_t* tier = lv_xml_get_subject(nullptr, "platform_tier");
-    static helix::Subject s_tier;
-    if (!tier) {
-        s_tier.init_int(static_cast<int>(helix::PlatformTier::STANDARD));
-        lv_xml_register_subject(nullptr, "platform_tier", &s_tier);
-        tier = &s_tier;
-    }
+    lv_subject_t* tier =
+        helix::test::xml_stand_in("platform_tier", static_cast<int>(helix::PlatformTier::STANDARD));
     const int saved = lv_subject_get_int(tier);
 
     helix::PlatformTier set_tier = helix::PlatformTier::STANDARD;

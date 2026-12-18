@@ -6,7 +6,7 @@
 # bundle tzdata (notably Elegoo Centauri Carbon running OpenCentauri COSMOS).
 #
 # The zone list is DERIVED from kTimezoneEntries in
-# src/system/display_settings_manager.cpp — that table is the single source of
+# src/settings/display_settings_manager.cpp — that table is the single source of
 # truth. Add a zone there and re-run this script; there is no list to keep in
 # sync by hand. tests/shell/test_zoneinfo_bundle_gate.bats fails if the bundle
 # on disk drifts from the table.
@@ -19,7 +19,7 @@ SRC="/usr/share/zoneinfo"
 DEST_REL="assets/zoneinfo"
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DEST="${REPO_ROOT}/${DEST_REL}"
-TABLE_SRC="${REPO_ROOT}/src/system/display_settings_manager.cpp"
+TABLE_SRC="${REPO_ROOT}/src/settings/display_settings_manager.cpp"
 
 # Pull the IANA ids out of the kTimezoneEntries array: the second string of
 # each {"Display (+0:00)", "Area/Location"} pair, scoped to the array body so

@@ -1,6 +1,7 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ui_obj_flags.h"
+#include "ui_settings_touch.h"
 
 #include "../lvgl_ui_test_fixture.h"
 #include "display_settings_manager.h"
@@ -294,4 +295,26 @@ TEST_CASE_METHOD(LVGLUITestFixture, "AutoInject skips an image larger than its b
     lv_obj_delete(root);
     process_lvgl(20);
     lv_draw_buf_destroy(src);
+}
+
+// The Touch page's toggle and Web Setup apply the setting to the screen already showing.
+TEST_CASE_METHOD(LVGLUITestFixture, "turning page scroll buttons on equips the current screen",
+                 "[page_scroll_buttons][ui]") {
+    auto& dsm = helix::DisplaySettingsManager::instance();
+    dsm.init_subjects();
+    auto& inj = PageScrollAutoInject::instance();
+    inj.shutdown();
+    inj.init();
+    add_vscroll(test_screen(), 20);
+    lv_obj_update_layout(test_screen());
+
+    helix::settings::apply_page_scroll_buttons(true);
+    const std::size_t on = inj.managed_count();
+    helix::settings::apply_page_scroll_buttons(false);
+    process_lvgl(20);
+    const std::size_t off = inj.managed_count();
+    inj.shutdown();
+
+    CHECK(on == 1);
+    CHECK(off == 0);
 }

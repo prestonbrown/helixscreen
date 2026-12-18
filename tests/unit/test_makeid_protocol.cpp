@@ -11,9 +11,7 @@ using namespace helix::label;
 using helix::LabelBitmap;
 using helix::LabelSize;
 
-// ============================================================================
 // Frame building
-// ============================================================================
 
 TEST_CASE("makeid_build_frame - handshake frame structure", "[makeid][protocol]") {
     auto frame = makeid_build_handshake(MakeIdHandshakeState::Search);
@@ -53,9 +51,7 @@ TEST_CASE("makeid_build_frame - cancel handshake", "[makeid][protocol]") {
     REQUIRE(frame.back() == static_cast<uint8_t>(-sum));
 }
 
-// ============================================================================
 // Checksum
-// ============================================================================
 
 TEST_CASE("makeid_checksum - known values", "[makeid][protocol]") {
     // Handshake search: [0x66, 0x06, 0x00, 0x10, 0x00] -> sum = 0x7C -> checksum = 0x84
@@ -64,9 +60,7 @@ TEST_CASE("makeid_checksum - known values", "[makeid][protocol]") {
             static_cast<uint8_t>(-(0x66 + 0x06 + 0x00 + 0x10 + 0x00)));
 }
 
-// ============================================================================
 // Response parsing
-// ============================================================================
 
 TEST_CASE("makeid_parse_response - success", "[makeid][protocol]") {
     // Build a 36-byte response with error_code=0, no flags
@@ -150,9 +144,7 @@ TEST_CASE("makeid_parse_response - pause state", "[makeid][protocol]") {
     REQUIRE(result.status == MakeIdResponseStatus::Pause);
 }
 
-// ============================================================================
 // Print data frame (0x1B)
-// ============================================================================
 
 TEST_CASE("makeid_build_print_frame - header structure", "[makeid][protocol]") {
     // Create a small bitmap chunk: 8 pixels wide (1 byte), 4 rows
@@ -232,9 +224,7 @@ TEST_CASE("makeid_build_print_frame - large frame length uses both bytes", "[mak
     REQUIRE(frame[2] > 0); // high byte must be non-zero
 }
 
-// ============================================================================
 // Bitmap encoding (1bpp column-major)
-// ============================================================================
 
 TEST_CASE("makeid_encode_bitmap - basic MSB-first packing", "[makeid][protocol]") {
     // 16px wide, 1 row — LabelBitmap already does MSB-first
@@ -309,9 +299,7 @@ TEST_CASE("makeid_encode_bitmap_raw - multi-row", "[makeid][protocol]") {
     REQUIRE(raw[3] == 0x00);
 }
 
-// ============================================================================
 // Chunking
-// ============================================================================
 
 TEST_CASE("makeid_encode_bitmap - splits tall images into chunks", "[makeid][protocol]") {
     // 16px wide, 120 rows — should split into 3 chunks (56+56+8) at max_rows=56
@@ -336,9 +324,7 @@ TEST_CASE("makeid_encode_bitmap - single chunk for short image", "[makeid][proto
     REQUIRE(chunks[0].height == 30);
 }
 
-// ============================================================================
 // Label sizes
-// ============================================================================
 
 TEST_CASE("makeid_e1_sizes - returns valid sizes", "[makeid][protocol]") {
     auto sizes = makeid_e1_sizes();
@@ -359,9 +345,7 @@ TEST_CASE("makeid_default_sizes - returns valid sizes", "[makeid][protocol]") {
     }
 }
 
-// ============================================================================
 // Integration: full print job
-// ============================================================================
 
 TEST_CASE("makeid_build_print_job - produces valid frame sequence", "[makeid][protocol]") {
     LabelBitmap bmp(96, 40);

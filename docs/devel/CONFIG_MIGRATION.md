@@ -2,7 +2,7 @@
 
 How the versioned config migration system works, how to add new migrations, and how migrations are tested.
 
-**Key files**: `include/config.h`, `src/system/config_migrations.cpp` (the ladder), `src/system/config.cpp` (`Config::init()`), `tests/unit/test_config.cpp`
+**Key files**: `include/config.h`, `src/settings/config_migrations.cpp` (the ladder), `src/settings/config.cpp` (`Config::init()`), `tests/unit/test_config.cpp`
 
 ---
 
@@ -35,7 +35,7 @@ Every config file has an integer `config_version` at the root level:
 The current version is defined in `config.h`:
 
 ```cpp
-static constexpr int kCurrentConfigVersion = 34;
+static constexpr int kCurrentConfigVersion = 37;
 static constexpr int kMinMigratableConfigVersion = 9;
 ```
 
@@ -51,14 +51,14 @@ Two properties of the ladder worth knowing before you add to it:
   stamping, so an older binary never rewrites data it does not understand.
 
 Recent steps of the ladder (the doc comment on each `migrate_vN_to_vM` in
-`src/system/config_migrations.cpp` describes every step):
+`src/settings/config_migrations.cpp` describes every step):
 
 - **v23 -> v24** tags every saved home layout with `layout_units: "cells_v21"` and a
   `legacy_rows` floor harvested from the old `/ui/cached_grid` node, then lifts legacy
   flat widget arrays into the page shape. The tag is all this migration writes: it runs
   at config load, before the screen size is known, so the actual coordinate conversion
   happens later, at the first square-cell grid build, in
-  `port_legacy_layout()` (`include/layout_port.h` + `src/ui/home/layout_port.cpp`), which
+  `port_legacy_layout()` (`include/layout_port.h` + `src/layout/layout_port.cpp`), which
   drops the tag when done. Three guards keep a replay from converting twice: a panel
   that already carries `grid`/`parked_grids` (per-grid storage postdates the
   migration), one already tagged, and one with no coordinates at all.
@@ -103,6 +103,18 @@ Recent steps of the ladder (the doc comment on each `migrate_vN_to_vM` in
 - **v33 -> v34** retires the bypass spool settings: a printer's block is parked under
   `filament/legacy_external_spool`, which `AmsState` writes into an empty `bypass` lane record
   in Moonraker's database at the next connect.
+- **v34 -> v35** moves a display sleep still at the old 20-minute default (`1200`) to the
+  one-hour default; any other value, Never included, stays.
+- **v35 -> v36** records `preset_applied` on a printer whose preset was merged without its
+  wizard completing (a detected `type`), so later connects take the post-wizard path instead
+  of merging the preset over the user's choices again. With no `preset` name saved the mark is
+  `@type:<type>`: the preset that type resolves to, or one of its firmware variants, until a
+  merge records the real name. Nothing is merged.
+- **v36 -> v37** folds each printer's `hardware/optional`, `hardware/expected`,
+  `hardware/last_snapshot`, `hardware/seen_fans` and `hardware/seen_heaters` into one
+  `hardware/inventory` map: optional names read `ignored`, an expected filament system
+  `acknowledged`, any other expected name `seen`, and names only the snapshot or the seen
+  lists held `acknowledged`.
 
 Steps from v21 on have a dedicated test each, `tests/unit/test_config_migration_v<N>.cpp`
 (v23 is covered in `tests/unit/test_config.cpp`).
@@ -114,7 +126,7 @@ Steps from v21 on have a dedicated test each, `tests/unit/test_config_migration_
 | **No config file** | `get_default_config()` creates one with `config_version = kCurrentConfigVersion`. No migrations run. |
 | **Existing config, no `config_version` and no printer** | Installer-seeded keys only: no `/printer`, and no printer object under `/printers` (e.g. `{"update":{"channel":1}}`, or the per-printer seed's `input`/`display` blocks). Treated as a fresh install: `get_default_config()` with the seeded keys laid over it by `merge_patch`, stamped CURRENT, so no migration runs over the seeded values. |
 | **Existing config, no `config_version`** | Treated as version 0: a shipped preset (`assets/config/presets/*.json`), a tarball default, an installer seed holding a printer, or a user config from before v0.9.11 (the first release to stamp `config_version`). A rolling backup with a real version replaces it if one exists; otherwise `normalize_versionless_document()` moves the single `/printer` into the `/printers` map and the chain runs from v9. |
-| **Existing config, `config_version` 1-8** | Below the floor. Copied to `settings.json.pre-migration`, one warning logged, and replaced by `get_default_config()`, the same defaults a missing config gets. |
+| **Existing config, `config_version` 1-8** | Below the floor. Copied to `settings.json.pre-migration`, one warning logged, then replaced by `get_default_config()` with the active printer's `moonraker_host`, `moonraker_port` and `moonraker_api_key` and `/update/channel` carried over (`src/settings/config.cpp#carry_across_migration_floor`). When the copy cannot be written, the document is left unmigrated and unstamped for the next boot. |
 | **Existing config, `config_version = 9`** | Only migrations after v9 run (v9->v10, ...). |
 | **Existing config, `config_version = CURRENT`** | No migrations run. |
 
@@ -132,16 +144,20 @@ Steps from v21 on have a dedicated test each, `tests/unit/test_config_migration_
       If 0 < version < CURRENT and the document came from disk, copy
       settings.json to settings.json.pre-migration first
    b. If 0 < version < kMinMigratableConfigVersion: replace with defaults, stop
-   c. If version == 0: normalize_versionless_document() (/printer -> /printers)
+   c. If version == 0: a fresh-install marker beside settings.json
+      (kFreshInstallMarker) keeps the packaged config as shipped; without the
+      marker, a rolling backup with a real version replaces a tarball default.
+      Then normalize_versionless_document() (/printer -> /printers)
    d. Run each kMigrations row whose to_version > version, in order
    e. Set config_version = kCurrentConfigVersion
 4. Ensure required sections exist with defaults (printer, display, input, etc.).
    A /printers map with no printer object gets the default printer, except in
-   a config from a newer build, which is left as written
+   a config from a newer build, which is left as written. A legacy root-level
+   preset marker moves under the active printer (lift_root_preset())
 5. Save to disk if anything changed
 ```
 
-The `.pre-migration` copy is the only record of the pre-upgrade document: the save in step 5 also refreshes the rolling backup (`src/system/config_backup.cpp#write_rolling_backup`) with the migrated one. It holds one generation, overwritten by the next migrating boot from a different version. A copy already at the starting version is kept, since a migration that threw can leave settings.json partly migrated under its old stamp. No restore path reads it; recovering from it is a manual copy. Small-footprint storage (the K-Touch firmware, `ConfigFootprint::Small` in `include/config_storage.h`) keeps no such copy, since its 128 KB partition cannot spare one, and deletes any it finds at boot; a below-floor document is the exception, because it has no other copy.
+The `.pre-migration` copy is the only record of the pre-upgrade document: the save in step 5 also refreshes the rolling backup (`src/settings/config_backup.cpp#write_rolling_backup`) with the migrated one. It holds one generation, overwritten by the next migrating boot from a different version. A copy already at the starting version is kept, since a migration that threw can leave settings.json partly migrated under its old stamp. No restore path reads it; recovering from it is a manual copy. Small-footprint storage (the K-Touch firmware, `ConfigFootprint::Small` in `include/config_storage.h`) keeps no such copy, since its 128 KB partition cannot spare one, and deletes any it finds at boot; a below-floor document is the exception, because it has no other copy.
 
 Versioned migrations only run on **existing** configs. A fresh install skips straight to step 4 because `get_default_config()` already sets `config_version = kCurrentConfigVersion`.
 
@@ -164,16 +180,16 @@ v17->v18 skips a version-0 document whose active printer has not completed the s
 In `include/config.h`:
 
 ```cpp
-static constexpr int kCurrentConfigVersion = 35;  // one above the current head
+static constexpr int kCurrentConfigVersion = 37;  // one above the current head
 ```
 
 ### Step 2: Write the migration function
 
-In `src/system/config_migrations.cpp`, add a static function in the anonymous namespace alongside the existing migrations:
+In `src/settings/config_migrations.cpp`, add a static function in the anonymous namespace alongside the existing migrations:
 
 ```cpp
-/// Migration v34->v35: <description of what and why>
-static void migrate_v34_to_v35(json& config, const std::string& /*config_path*/) {
+/// Migration v36->v37: <description of what and why>
+static void migrate_v36_to_v37(json& config, const std::string& /*config_path*/) {
     // Modify config in place; spdlog::info() what changed.
 }
 ```
@@ -183,8 +199,8 @@ static void migrate_v34_to_v35(json& config, const std::string& /*config_path*/)
 ### Step 3: Add a row to `kMigrations`
 
 ```cpp
-    {34, migrate_v33_to_v34},
-    {35, migrate_v34_to_v35},  // <-- ADD THIS
+    {36, migrate_v35_to_v36},
+    {37, migrate_v36_to_v37},  // <-- ADD THIS
 ```
 
 A `static_assert` fails the build if the last row does not reach `kCurrentConfigVersion`.
@@ -217,13 +233,22 @@ See the testing section below.
 
 ## Testing Migrations
 
-Migration tests are in `tests/unit/test_config.cpp` under the `[core][config][migration][versioning]` tags.
+Each step has its own file, `tests/unit/test_config_migration_v<N>.cpp`, tagged
+`[config][migration]`. Loading and stamping through `Config::init()` is covered in
+`tests/unit/test_config.cpp` under `[core][config][migration][versioning]`.
 
-### Pattern: Write config to temp file, run init(), verify results
+### Pattern: run the ladder on a document in memory
 
-The standard pattern creates a temp config file with pre-migration data, runs `Config::init()` on it, and verifies the post-migration state:
+A step's test builds a document stamped with the version before the step, calls
+`helix::config::detail::run_versioned_migrations(config, "")`, and asserts on the result and
+on `config_version == kCurrentConfigVersion`. `tests/unit/test_config_migration_v36.cpp` is
+the shape. The ladder runs every later step too, so a fixture another step would touch has to
+be one that step leaves alone.
 
-`tests/unit/test_config.cpp` "a config at the migration floor is migrated" is the shape: write a stamped document to a temp file, wrap `init()` in a `BackupGuard` so no real rolling backup is found, then assert on the loaded result.
+Reach for `Config::init()` on a temp file only for what happens around the ladder: loading,
+the version stamp, the pre-migration snapshot or a document below the floor.
+`tests/unit/test_config.cpp` "a config at the migration floor is migrated" is that shape: it
+wraps `init()` in a `BackupGuard` so no real rolling backup is found.
 
 ### What to test for each migration
 
@@ -275,7 +300,7 @@ Run HelixScreen with `-vv` (DEBUG) to see migration log output:
 [Config] Versionless config: restructured /printer to /printers/default
 ```
 
-If a config file is corrupt (unparseable JSON), `init()` backs it up as `settings.json.corrupt` and creates a fresh default config.
+If a config file is corrupt (unparseable JSON), `init()` sets it aside as `settings.json.corrupt`, restores the newest parseable file of the rolling backup chain, and only starts from `get_default_config()` when none parses (`src/settings/config.cpp#recover_config_from_backup_or_defaults`).
 
 ---
 

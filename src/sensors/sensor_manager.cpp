@@ -10,12 +10,14 @@
 #include "input_sensor_manager.h"
 #include "json_utils.h"
 #include "load_cell_manager.h"
+#include "printer_cache_registry.h"
 #include "printer_discovery.h"
 #include "probe_sensor_manager.h"
 #include "sensor_state.h"
 #include "spdlog/spdlog.h"
 #include "temperature_sensor_manager.h"
 #include "width_sensor_manager.h"
+#include "wizard_config_paths.h"
 
 #include <algorithm>
 #include <climits>
@@ -34,17 +36,25 @@ SensorManager::~SensorManager() {
     if (deinit_registered_ && !StaticSubjectRegistry::is_destroyed()) {
         StaticSubjectRegistry::instance().unregister(options_.name);
     }
+    if (cache_registered_ && !PrinterCacheRegistry::is_destroyed()) {
+        PrinterCacheRegistry::instance().unregister(options_.name, this);
+    }
 }
 
 const char* SensorManager::name() const {
     return options_.name;
 }
 
-// ============================================================================
 // Lifecycle
-// ============================================================================
 
 void SensorManager::init_subjects() {
+    // Ahead of the early return: registration is idempotent by name, and a
+    // registry cleared while the subjects stayed up gets the entry back here.
+    if (options_.from_printer_discovery) {
+        PrinterCacheRegistry::instance().register_invalidator(
+            options_.name, [this]() { forget_printer(); }, this);
+        cache_registered_ = true;
+    }
     if (subjects_initialized_) {
         return;
     }
@@ -93,9 +103,7 @@ bool SensorManager::subjects_initialized() const {
     return subjects_initialized_;
 }
 
-// ============================================================================
 // Discovery and status
-// ============================================================================
 
 void SensorManager::discover(const PrinterDiscovery& hw) {
     if (!options_.from_printer_discovery) {
@@ -134,6 +142,7 @@ void SensorManager::discover(const PrinterDiscovery& hw) {
     {
         std::lock_guard<std::recursive_mutex> lock(mutex_);
         had_entries = !entries_.empty();
+        discovered_ = true;
         replace_entries_locked(std::move(found));
         on_discovered(hw);
         count = entries_.size();
@@ -142,6 +151,26 @@ void SensorManager::discover(const PrinterDiscovery& hw) {
     // A printer with none of this manager's sensors, discovered over a manager that
     // already tracked none, leaves every subject at the value it already holds.
     if (had_entries || count > 0) {
+        publish();
+    }
+}
+
+void SensorManager::forget_printer() {
+    if (!options_.from_printer_discovery) {
+        return;
+    }
+    bool had_entries = false;
+    {
+        std::lock_guard<std::recursive_mutex> lock(mutex_);
+        had_entries = !entries_.empty();
+        entries_.clear();
+        missing_.clear();
+        discovered_ = false;
+        on_entries_changed();
+        on_printer_forgotten();
+    }
+    if (had_entries) {
+        spdlog::debug("[{}] Forgot the previous printer's sensors", options_.name);
         publish();
     }
 }
@@ -160,11 +189,28 @@ void SensorManager::reconcile(std::vector<SensorEntry> discovered) {
 
 void SensorManager::replace_entries_locked(std::vector<SensorEntry> found) {
     for (auto& entry : found) {
-        if (const SensorEntry* known = find_locked(entry.klipper_name)) {
+        const SensorEntry* known = find_locked(entry.klipper_name);
+        const auto back = std::find_if(missing_.begin(), missing_.end(), [&](const auto& m) {
+            return m.entry.klipper_name == entry.klipper_name;
+        });
+        if (known == nullptr && back != missing_.end()) {
+            known = &back->entry;
+        }
+        if (known != nullptr) {
             entry.role = known->role;
             entry.enabled = known->enabled;
+            entry.role_user_set = known->role_user_set;
         }
     }
+    // A missing holder that came back is an entry again.
+    missing_.erase(std::remove_if(missing_.begin(), missing_.end(),
+                                  [&](const MissingHolder& m) {
+                                      return std::any_of(
+                                          found.begin(), found.end(), [&](const SensorEntry& e) {
+                                              return e.klipper_name == m.entry.klipper_name;
+                                          });
+                                  }),
+                   missing_.end());
     entries_ = std::move(found);
     on_entries_changed();
 }
@@ -184,9 +230,7 @@ nlohmann::json SensorManager::extra_subscriptions(const PrinterDiscovery& /*hw*/
     return nlohmann::json::object();
 }
 
-// ============================================================================
 // Publishing
-// ============================================================================
 
 void SensorManager::publish() {
     bool sync = false;
@@ -226,9 +270,7 @@ void SensorManager::refresh_on_main_thread() {
     refresh_subjects();
 }
 
-// ============================================================================
 // Settings
-// ============================================================================
 
 const RoleSpec* SensorManager::role_spec(uint8_t id) const {
     for (const auto& spec : options_.roles) {
@@ -269,12 +311,30 @@ nlohmann::json SensorManager::settings_json_locked() const {
         out["klipper_name"] = entry.klipper_name;
         out["role"] = role_config_name(entry.role);
         out["enabled"] = entry.enabled;
+        if (entry.role_user_set) {
+            out[wizard::kSensorRoleUserSet] = true;
+        }
         if (const TypeSpec* spec = type_spec(entry.type)) {
             out["type"] = spec->config_name;
         } else if (!options_.types.empty()) {
             out["type"] = options_.types.front().config_name;
         }
         write_entry_extra(entry, out);
+        sensors.push_back(std::move(out));
+    }
+    // A missing holder is written back as it was saved, with the role it holds now.
+    for (const auto& holder : missing_) {
+        nlohmann::json out = nlohmann::json::parse(holder.saved, nullptr, false);
+        if (!out.is_object()) {
+            continue;
+        }
+        out["role"] = role_config_name(holder.entry.role);
+        out["enabled"] = holder.entry.enabled;
+        if (holder.entry.role_user_set) {
+            out[wizard::kSensorRoleUserSet] = true;
+        } else {
+            out.erase(wizard::kSensorRoleUserSet);
+        }
         sensors.push_back(std::move(out));
     }
     nlohmann::json out;
@@ -290,18 +350,16 @@ std::string saved_klipper_name(const nlohmann::json& item) {
     if (!item.is_object()) {
         return {};
     }
-    const auto name = item.find("klipper_name");
-    if (name == item.end() || !name->is_string()) {
-        return {};
-    }
-    return json_util::as_string(*name);
+    return json_util::read_field<std::string>(item, "klipper_name").value_or(std::string());
 }
 } // namespace
 
 void SensorManager::apply_settings_locked(const nlohmann::json& saved) {
     // Lenient: a wrong-typed field is skipped and the rest still applies. A role
     // that is present reads as none unless it names a role.
-    if (const auto sensors = saved.find("sensors"); sensors != saved.end() && sensors->is_array()) {
+    // Missing holders are known only once discovery has said what is present.
+    missing_.clear();
+    if (auto* sensors = helix::json_util::find_array(saved, "sensors")) {
         for (const auto& item : *sensors) {
             const std::string klipper_name = saved_klipper_name(item);
             if (klipper_name.empty()) {
@@ -309,20 +367,58 @@ void SensorManager::apply_settings_locked(const nlohmann::json& saved) {
             }
             SensorEntry* entry = find_locked(klipper_name);
             if (entry == nullptr) {
+                if (discovered_) {
+                    remember_missing_locked(klipper_name, item);
+                }
                 continue;
             }
             if (const auto role = item.find("role"); role != item.end()) {
                 entry->role =
                     role->is_string() ? role_from_config_name(json_util::as_string(*role)) : 0;
             }
-            if (const auto enabled = item.find("enabled");
-                enabled != item.end() && enabled->is_boolean()) {
-                entry->enabled = json_util::as_bool(*enabled, entry->enabled);
+            if (const auto enabled = json_util::read_field<bool>(item, "enabled")) {
+                entry->enabled = *enabled;
             }
+            entry->role_user_set =
+                json_util::read_field<bool>(item, wizard::kSensorRoleUserSet).value_or(false);
             read_entry_extra(*entry, item);
         }
     }
     read_extra_settings(saved);
+}
+
+void SensorManager::remember_missing_locked(const std::string& klipper_name,
+                                            const nlohmann::json& item) {
+    const auto role = item.find("role");
+    const uint8_t id = role != item.end() && role->is_string()
+                           ? role_from_config_name(json_util::as_string(*role))
+                           : 0;
+    const bool known = std::any_of(missing_.begin(), missing_.end(), [&](const MissingHolder& m) {
+        return m.entry.klipper_name == klipper_name;
+    });
+    if (id == 0 || known) {
+        return;
+    }
+    MissingHolder holder;
+    holder.entry.klipper_name = klipper_name;
+    const std::string instance = hw::classify_object(klipper_name).instance;
+    holder.entry.display_name = instance.empty() ? klipper_name : instance;
+    if (const auto type = json_util::read_field<std::string>(item, "type")) {
+        for (const auto& spec : options_.types) {
+            if (*type == spec.config_name) {
+                holder.entry.type = spec.id;
+            }
+        }
+    }
+    holder.entry.role = id;
+    holder.entry.enabled = json_util::read_field<bool>(item, "enabled").value_or(true);
+    holder.entry.role_user_set =
+        json_util::read_field<bool>(item, wizard::kSensorRoleUserSet).value_or(false);
+    holder.entry.available = false;
+    holder.saved = item.dump();
+    spdlog::info("[{}] {} holds role {} but is not found", options_.name, klipper_name,
+                 role_config_name(id));
+    missing_.push_back(std::move(holder));
 }
 
 std::string SensorManager::settings_path(Config& config) const {
@@ -365,8 +461,8 @@ std::vector<std::string> SensorManager::saved_sensor_names() const {
     if (saved == nullptr || !saved->is_object()) {
         return names;
     }
-    const auto sensors = saved->find("sensors");
-    if (sensors == saved->end() || !sensors->is_array()) {
+    auto* sensors = helix::json_util::find_array(*saved, "sensors");
+    if (sensors == nullptr) {
         return names;
     }
     for (const auto& item : *sensors) {
@@ -396,9 +492,7 @@ void SensorManager::save_settings() {
     spdlog::debug("[{}] Settings saved", options_.name);
 }
 
-// ============================================================================
 // Reads
-// ============================================================================
 
 size_t SensorManager::sensor_count() const {
     std::lock_guard<std::recursive_mutex> lock(mutex_);
@@ -408,6 +502,21 @@ size_t SensorManager::sensor_count() const {
 std::vector<SensorEntry> SensorManager::entries() const {
     std::lock_guard<std::recursive_mutex> lock(mutex_);
     return entries_;
+}
+
+std::vector<SensorEntry> SensorManager::missing_role_holders() const {
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
+    std::vector<SensorEntry> out;
+    out.reserve(missing_.size());
+    for (const auto& holder : missing_) {
+        out.push_back(holder.entry);
+    }
+    return out;
+}
+
+const char* SensorManager::role_label_key(uint8_t id) const {
+    const RoleSpec* spec = role_spec(id);
+    return spec ? spec->label_key : nullptr;
 }
 
 bool SensorManager::find(std::string_view klipper_name, SensorEntry& out) const {
@@ -433,30 +542,63 @@ const SensorEntry* SensorManager::find_locked(std::string_view klipper_name) con
     return const_cast<SensorManager*>(this)->find_locked(klipper_name);
 }
 
-// ============================================================================
 // Edits
-// ============================================================================
 
 void SensorManager::set_role(std::string_view klipper_name, uint8_t role) {
     {
         std::lock_guard<std::recursive_mutex> lock(mutex_);
         SensorEntry* entry = find_locked(klipper_name);
         if (entry == nullptr) {
-            return;
-        }
-        const RoleSpec* spec = role_spec(role);
-        if (role != 0 && spec != nullptr && spec->exclusive) {
-            for (auto& other : entries_) {
-                if (other.role == role && other.klipper_name != klipper_name) {
-                    other.role = 0;
-                }
+            // A missing holder monitors nothing, so it takes nothing from a live sensor.
+            if (!set_missing_role_locked(klipper_name, role)) {
+                return;
             }
+        } else {
+            const RoleSpec* spec = role_spec(role);
+            if (role != 0 && spec != nullptr && spec->exclusive) {
+                for (auto& other : entries_) {
+                    if (other.role == role && other.klipper_name != klipper_name) {
+                        other.role = 0;
+                        other.role_user_set = true;
+                    }
+                }
+                drop_missing_holders_locked(role, klipper_name);
+            }
+            entry->role = role;
+            entry->role_user_set = true;
+            spdlog::info("[{}] Set role for {} to {}", options_.name, entry->display_name,
+                         role_config_name(role));
         }
-        entry->role = role;
-        spdlog::info("[{}] Set role for {} to {}", options_.name, entry->display_name,
-                     role_config_name(role));
     }
     publish();
+}
+
+bool SensorManager::set_missing_role_locked(std::string_view klipper_name, uint8_t role) {
+    const auto it = std::find_if(missing_.begin(), missing_.end(), [&](const MissingHolder& m) {
+        return m.entry.klipper_name == klipper_name;
+    });
+    if (it == missing_.end()) {
+        return false;
+    }
+    spdlog::info("[{}] Set role for missing {} to {}", options_.name, it->entry.klipper_name,
+                 role_config_name(role));
+    if (role == 0) {
+        missing_.erase(it);
+    } else {
+        it->entry.role = role;
+        it->entry.role_user_set = true;
+    }
+    return true;
+}
+
+void SensorManager::drop_missing_holders_locked(uint8_t role, std::string_view keep,
+                                                const MissingConflict& conflicts) {
+    missing_.erase(std::remove_if(missing_.begin(), missing_.end(),
+                                  [&](const MissingHolder& m) {
+                                      return m.entry.role == role && m.entry.klipper_name != keep &&
+                                             (!conflicts || conflicts(m.entry, m.saved));
+                                  }),
+                   missing_.end());
 }
 
 void SensorManager::set_enabled(std::string_view klipper_name, bool enabled) {
@@ -474,9 +616,7 @@ void SensorManager::set_enabled(std::string_view klipper_name, bool enabled) {
 
 void SensorManager::set_option(std::string_view /*klipper_name*/, bool /*value*/) {}
 
-// ============================================================================
 // Settings rows
-// ============================================================================
 
 std::vector<uint8_t> SensorManager::offered_roles() const {
     std::vector<uint8_t> out;
@@ -492,13 +632,17 @@ SensorRowView SensorManager::row(size_t index) const {
     SensorEntry entry;
     {
         std::lock_guard<std::recursive_mutex> lock(mutex_);
-        if (index >= entries_.size()) {
+        if (index < entries_.size()) {
+            entry = entries_[index];
+        } else if (index - entries_.size() < missing_.size()) {
+            entry = missing_[index - entries_.size()].entry;
+        } else {
             return {};
         }
-        entry = entries_[index];
     }
 
     SensorRowView view;
+    view.klipper_name = entry.klipper_name;
     view.name = entry.display_name;
     if (const TypeSpec* type = type_spec(entry.type)) {
         view.detail = lv_tr(type->label_key);
@@ -524,14 +668,18 @@ SensorRowView SensorManager::row(size_t index) const {
             view.held_role_label = lv_tr(held->label_key);
         }
     }
+    if (!entry.available) {
+        // A role holder discovery no longer lists: its role can move, nothing else.
+        view.state = lv_tr("Not found");
+        view.alert = true;
+        return view;
+    }
     view.toggle = options_.row_toggle;
     view.toggle_value = view.toggle == RowToggle::Enabled && entry.enabled;
     return view;
 }
 
-// ============================================================================
 // Accessors
-// ============================================================================
 
 lv_subject_t* SensorManager::count_subject() {
     return &count_;
@@ -580,9 +728,7 @@ const SensorManager::Options& SensorManager::options() const {
     return options_;
 }
 
-// ============================================================================
 // Registry
-// ============================================================================
 
 std::vector<SensorManager*>& detail::mutable_sensor_managers() {
     static std::vector<SensorManager*> managers = {&FilamentSensorManager::instance(),

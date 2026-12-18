@@ -5,7 +5,9 @@
 
 #include "wifi_backend.h"
 
+#include <chrono>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -69,6 +71,26 @@ std::string wifi_format_band_label(uint8_t band_mask);
  * @return true if the union of all band flags has more than one bit set
  */
 bool wifi_scan_spans_multiple_bands(const std::vector<WiFiNetwork>& networks);
+
+/// What tapping a network in a Wi-Fi list does.
+enum class JoinAction {
+    ConnectOpen,  ///< Open network: join with no password
+    ConnectSaved, ///< Secured network the backend holds a key for: join with it
+    AskPassword,  ///< Secured network with nothing saved: ask for the password
+};
+
+/// The tap rule shared by every Wi-Fi network list.
+JoinAction wifi_join_action(bool is_secured, bool saved);
+
+/// Whether a failed saved-credential join should fall back to asking for the
+/// password: the stored key was rejected or is gone, or the join failed in a
+/// way a fresh password may fix (a stale security setting, a router that moved
+/// to WPA3). An out-of-range network or a refused permission does not.
+bool wifi_saved_join_needs_password(WiFiResult result);
+
+/// The translated line the password entry shows when a saved join fell back
+/// to it.
+std::string wifi_saved_join_retry_message(WiFiResult result);
 
 /**
  * @brief Get device MAC address for specified network interface
@@ -143,10 +165,44 @@ std::string iface_global_ipv4(const std::string& iface);
 enum class LinkPhase {
     Disconnected,
     GettingAddress, ///< Joined, DHCP still pending
+    NoAddress,      ///< Joined, and DHCP has given no address for kNoAddressAfter
     Online,
 };
 
 LinkPhase link_phase(const WifiBackend::ConnectionStatus& status);
+
+/// @p ssid for a label: control characters shown as `\n`, `\r`, `\t`, `\e` or
+/// `\xNN`, so one line stays one line; every other byte as is. Display only:
+/// a join uses the SSID itself.
+std::string display_ssid(const std::string& ssid);
+
+/**
+ * @brief How long a joined link has waited for an address
+ *
+ * Fed every status read in order. A link counts as waiting while it is joined
+ * with no address; the wait restarts each time the link drops or gets one.
+ */
+class AddressWait {
+  public:
+    using Clock = std::chrono::steady_clock;
+    static constexpr std::chrono::seconds kNoAddressAfter{30};
+
+    /// Records @p status read at @p now; true once the current wait has lasted
+    /// kNoAddressAfter.
+    bool observe(const WifiBackend::ConnectionStatus& status, Clock::time_point now);
+
+    /// How long until the current wait turns overdue (zero once it has), or
+    /// nullopt when the link is not waiting.
+    std::optional<Clock::duration> remaining(Clock::time_point now) const;
+
+    /// A join began or ended: the next waiting read starts a new wait.
+    void reset() {
+        since_.reset();
+    }
+
+  private:
+    std::optional<Clock::time_point> since_;
+};
 
 } // namespace wifi
 } // namespace ui

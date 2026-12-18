@@ -47,8 +47,10 @@
 #include "ui_print_select_detail_view.h"
 
 #include "../lvgl_test_fixture.h"
+#include "../test_helpers/backend_harness.h"
 #include "../test_helpers/print_status_panel_test_access.h"
 #include "ams_backend_mock.h"
+#include "ams_backend_snapmaker.h"
 #include "ams_remap.h"
 #include "ams_state.h"
 #include "app_globals.h"
@@ -89,29 +91,37 @@ struct AutoMatchFixture : public LVGLTestFixture {
         helix::ui::UpdateQueue::instance().drain();
     }
 
-    /// The three shapes the rule has to tell apart. The mock models all three,
-    /// so no case here is a re-implementation of the predicate.
+    /// The three shapes the rule has to tell apart: the mock for two of them and
+    /// the real U1 backend for the third, so no case here is a re-implementation
+    /// of the predicate.
     enum class Shape {
         Persistent,   ///< AFC / CFS / Happy Hare / QIDI: Native, writes a table
         PreprintOnly, ///< Snapmaker U1: PrePrintSend + requires_preprint_send()
         NeitherRoute, ///< ACE: RemapStrategy::None — no picker exists
     };
 
-    static AmsBackendMock* install_backend(Shape shape) {
+    /// The mock answers Persistent by default and NeitherRoute when told to.
+    static std::unique_ptr<AmsBackend> make_mock(Shape shape) {
         auto mock = std::make_unique<AmsBackendMock>(4);
-        if (shape == Shape::PreprintOnly) {
-            mock->set_snapmaker_mode(true);
-        } else if (shape == Shape::NeitherRoute) {
+        if (shape == Shape::NeitherRoute) {
             // Declared explicitly rather than borrowed from tool-changer mode,
-            // which used to answer "no route" only because the mock contradicted
-            // the real AmsBackendToolChanger. That mode now declares Native, as
-            // the backend it emulates always did.
+            // which declares Native, as AmsBackendToolChanger does.
             mock->set_remap_strategy(AmsBackend::RemapStrategy::None);
         }
-        auto* raw = mock.get();
-        AmsState::instance().set_backend(std::move(mock));
+        return mock;
+    }
 
-        // Load-bearing: if the mock ever stopped modelling a shape, every
+    static AmsBackend* install_backend(Shape shape) {
+        std::unique_ptr<AmsBackend> backend;
+        if (shape == Shape::PreprintOnly) {
+            backend = std::make_unique<helix::test::WiredBackend<AmsBackendSnapmaker>>();
+        } else {
+            backend = make_mock(shape);
+        }
+        auto* raw = backend.get();
+        AmsState::instance().set_backend(std::move(backend));
+
+        // Load-bearing: if a backend ever stopped modelling its shape, every
         // assertion below would still pass while testing only one branch. Pin
         // BOTH inputs to the rule — whether the pick can be carried out at all,
         // and whether the route writes a table — because the second alone is
@@ -145,10 +155,8 @@ struct AutoMatchFixture : public LVGLTestFixture {
 
 } // namespace
 
-// ============================================================================
 // PrintSelectDetailView — src/ui/print/ui_print_select_detail_view.cpp
 // Consumed by effective_mappings() (swatches + pre-flight gate).
-// ============================================================================
 
 TEST_CASE_METHOD(AutoMatchFixture,
                  "PrintSelectDetailView::effective_auto_match: a backend that honors the choice by "
@@ -170,6 +178,8 @@ TEST_CASE_METHOD(AutoMatchFixture,
 TEST_CASE_METHOD(AutoMatchFixture,
                  "PrintSelectDetailView::effective_auto_match: editable backend honors the setting",
                  "[auto_match][print_select][detail_view][ams]") {
+    // The pre-print route's hold must not spill onto table-writing backends: they follow the
+    // setting. A hold written one level up (inside can_remap, or as a blanket pin) fails here.
     helix::ui::PrintSelectDetailView view;
     install_backend(Shape::Persistent);
 
@@ -233,24 +243,6 @@ TEST_CASE_METHOD(AutoMatchFixture,
 }
 
 TEST_CASE_METHOD(AutoMatchFixture,
-                 "PrintSelectDetailView::effective_auto_match: the hold is scoped to the "
-                 "pre-print route only",
-                 "[auto_match][print_select][detail_view][ams]") {
-    // The hold must not spill onto table-writing backends — they have followed
-    // the setting all along and nothing about this branch may change that. A
-    // hold written one level up (inside can_remap, or as a blanket pin) would
-    // fail here.
-    helix::ui::PrintSelectDetailView view;
-    install_backend(Shape::Persistent);
-
-    set_auto_color_map(false);
-    CHECK_FALSE(view.effective_auto_match());
-
-    set_auto_color_map(true);
-    CHECK(view.effective_auto_match());
-}
-
-TEST_CASE_METHOD(AutoMatchFixture,
                  "PrintSelectDetailView::effective_auto_match: no backend auto-matches",
                  "[auto_match][print_select][detail_view][ams]") {
     // No AMS at all: nothing can honor a tool->lane choice, so the setting is
@@ -263,9 +255,7 @@ TEST_CASE_METHOD(AutoMatchFixture,
     CHECK(view.effective_auto_match());
 }
 
-// ============================================================================
 // PrintStatusPanel no longer asks this question.
-// ============================================================================
 //
 // The live render used to resolve its per-tool colors with the same auto-match,
 // so the two had to agree and this file tested both. It does not any more: once
@@ -275,7 +265,6 @@ TEST_CASE_METHOD(AutoMatchFixture,
 // survives only where it answers the right question — pre-print, in the detail
 // view above, deciding what mapping to SEND. Its coverage there is what remains.
 
-// ---------------------------------------------------------------------------
 // AmsState::seed_tool_mappings — the ONE place the seeding rule lives.
 //
 // Three surfaces resolve the tool->slot seed: the mapping card, the mapping
@@ -284,7 +273,6 @@ TEST_CASE_METHOD(AutoMatchFixture,
 // they had already drifted - two cleared firmware mappings before colour
 // matching and one did not, and two read the RAW auto-colour setting where the
 // third read the effective, backend-aware predicate.
-// ---------------------------------------------------------------------------
 
 TEST_CASE_METHOD(AutoMatchFixture,
                  "AmsState::seed_tool_mappings uses the EFFECTIVE predicate, not the raw setting",

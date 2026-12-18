@@ -33,6 +33,10 @@ constexpr int kMotionMovingValue = 0;
 constexpr int kMotionJammedValue = 100;
 constexpr int kMotionDisarmedValue = -1;
 
+/// A one-ended gauge's reading while its detector is not counting: below the
+/// scale, so a linear renderer clamps it to empty and the status reads Off.
+constexpr int kClogMeterOffValue = -1;
+
 /// The kMotion*Value a filament motion sensor's reading lands on. Klipper reports
 /// `filament_detected` false whenever the encoder has not seen movement, but that
 /// is a jam only while a print runs: outside one there is nothing to move, and a
@@ -68,11 +72,6 @@ struct ClogMeterTint {
 /// the scale, so tinting the middle of a symmetrical range says nothing.
 ClogMeterTint clog_meter_tint(int mode, int value, int warning);
 
-/// clog_meter_tint() with its tokens resolved against the live theme, for the
-/// two widgets that actually paint. Kept beside the rule so the arc and the bar
-/// cannot drift into resolving it differently.
-lv_color_t resolve_clog_tint(int mode, int value, int warning);
-
 /// Severity of the current reading, as `clog_meter_status` carries it to the
 /// status glyph. Ordered, so a renderer can compare rather than switch.
 enum class ClogMeterStatus : int {
@@ -89,7 +88,8 @@ enum class ClogMeterStatus : int {
 /// has reached the danger threshold is a warning even though nothing has
 /// tripped yet, which is the whole point of showing a threshold at all.
 /// `value` is compared by magnitude so Flowguard's tangle side counts. A
-/// disarmed motion sensor is Off.
+/// one-ended reading below its scale (a disarmed motion sensor, an encoder
+/// detector that is not counting) is Off.
 ClogMeterStatus clog_meter_status(int mode, int value, int warning, int danger_pct);
 
 /// Severity of an AFC buffer's fault countdown, the decision the clog meter
@@ -109,40 +109,38 @@ enum class ClogNote : int {
 /// a trip with no reason falls through, since there is nothing to show for it.
 ClogNote clog_meter_note(bool tripped, bool has_reason, bool tangle_active, bool tangle_boosted);
 
-/// Bands a filament buffer reading (`|bias| * 100`) is judged against: from
-/// kPressureWarningPct it has drifted off its target, from kPressureFaultPct
-/// the buffer is close to an end stop.
-constexpr int kPressureWarningPct = 30;
-constexpr int kPressureFaultPct = 70;
+/// How far a buffer may sit from a rail and still be worked normally. A buffer away from
+/// its center is normal operation, so where a reading sits only ever warns, and only once it
+/// is at or near an end stop: a bias of kBufferEndStopPct either way (`|bias| * 100`), or a
+/// compression-only pressure at kBufferEndStopPct or more, or at 100 - kBufferEndStopPct or
+/// less with filament loaded. Danger comes from a fault the backend reports, never from where
+/// the reading sits.
+constexpr int kBufferEndStopPct = 90;
 
-/// Bands a compression-only pressure reading (0..100) is judged against.
-/// Regulating around the set point is never colored: only a reading near the
-/// full rail warns (kPressureFullWarningPct) or faults (kPressureFullFaultPct),
-/// and one at or under kPressureEmptyWarningPct warns while filament is loaded.
-constexpr int kPressureFullWarningPct = 85;
-constexpr int kPressureFullFaultPct = 95;
-constexpr int kPressureEmptyWarningPct = 5;
+/// The buffer slider's dashed window around center, `|bias| * 100` either way: where the
+/// thumb sits while the buffer is near its target. Drawn only; it judges nothing.
+constexpr int kBufferTargetWindowPct = 30;
 
 /// How far a compression-only reading may sit from its set point, in points
 /// either way, and still read as on target.
 constexpr int kPressureTargetDeadbandPct = 5;
 
-/// Severity of a compression-only reading (0..100). @p loaded is whether the
-/// lane has filament, which is what makes an empty gauge a problem.
+/// Severity of a compression-only reading (0..100) by kBufferEndStopPct. @p loaded is
+/// whether the lane has filament, which is what makes an empty gauge a problem.
 ClogMeterStatus fill_pressure_status(int pct, bool loaded);
 
 /// Where a compression-only reading sits against its set point.
 enum class PressureTargetSide : int { At, Above, Below };
 PressureTargetSide pressure_target_side(int pct, int target_pct);
 
-/// Severity of a buffer reading, `bias * 100` (-100..+100), by magnitude.
+/// Severity of a buffer reading, `bias * 100` (-100..+100), by kBufferEndStopPct.
 ClogMeterStatus pressure_status(int pct);
 
 /// pressure_status() of a buffer bias (-1..+1, clamped; NaN reads as 0).
 ClogMeterStatus pressure_status_of_bias(float bias);
 
-/// The design token a buffer reading of this severity is drawn in: neutral on
-/// target, warning off it, danger near an end stop.
+/// The design token a buffer reading of this severity is drawn in: neutral in normal
+/// operation, warning at an end stop, danger on a reported fault.
 const char* buffer_status_token(ClogMeterStatus s);
 
 /// Which way a buffer bias (-1..+1) leans. Negative is tension (the extruder
@@ -177,6 +175,9 @@ struct ClogMeterSample {
     int warning = 0;
     int danger_pct = 0;
     int peak_pct = 0;
+    /// The symmetrical mode's worst reading toward its low end (FlowGuard's
+    /// tangle), a magnitude; peak_pct is then the high end's. Unused otherwise.
+    int peak_lo_pct = 0;
 
     [[nodiscard]] ClogMeterMode kind() const {
         return static_cast<ClogMeterMode>(mode);
@@ -218,6 +219,8 @@ struct ClogBarGeometry {
     /// Leading edge of the fill, where the value marker sits.
     int marker_x = 0;
     int peak_x = 0;
+    /// The low end's peak tick, in a symmetrical mode only.
+    int peak_lo_x = 0;
     /// Danger shading. Symmetrical modes shade both ends, linear modes only
     /// the far one, in which case `lo_w` is 0.
     int danger_lo_x = 0;
@@ -230,10 +233,10 @@ struct ClogBarGeometry {
 ///
 /// `value` is the raw `clog_meter_value` — signed for symmetrical modes, 0..100
 /// otherwise. `danger_pct` is the magnitude at which the reading is
-/// dangerous, and `peak_pct` the worst magnitude seen this print. Both are
-/// magnitudes even in the symmetrical mode, where the peak is drawn on the
-/// side the current reading leans toward because the sample it came from
-/// (max of |clog| and |tangle|) does not record which end produced it.
-ClogBarGeometry clog_bar_geometry(int mode, int value, int danger_pct, int peak_pct, int track_w);
+/// dangerous, and `peak_pct` the worst magnitude seen this print. In the
+/// symmetrical mode each end keeps its own worst: `peak_pct` the high end's,
+/// `peak_lo_pct` the low end's, both magnitudes.
+ClogBarGeometry clog_bar_geometry(int mode, int value, int danger_pct, int peak_pct, int track_w,
+                                  int peak_lo_pct = 0);
 
 } // namespace helix::ui

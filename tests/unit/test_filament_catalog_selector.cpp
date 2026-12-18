@@ -5,8 +5,10 @@
 #include "../test_fixtures.h"
 #include "config.h"
 #include "core/update_queue.h"
+#include "filament_database.h"
 #include "filament_favorites.h"
 #include "filament_variants.h"
+#include "material_settings_manager.h"
 #include "theme_manager.h"
 
 #include <algorithm>
@@ -527,7 +529,7 @@ TEST_CASE_METHOD(XMLTestFixture, "a material no catalog product carries is still
     helix::ui::UpdateQueue::instance().drain();
 }
 
-// === Favorites / starred filaments (#1100) ===
+// Favorites / starred filaments (#1100)
 
 TEST_CASE_METHOD(XMLTestFixture, "starring a product floats it to the top of its vendor view",
                  "[filament_picker][catalog_selector][favorites]") {

@@ -24,9 +24,7 @@ namespace helix::config {
  */
 class EnvironmentConfig {
   public:
-    // ========================================================================
     // Generic type-safe parsers
-    // ========================================================================
 
     /**
      * @brief Parse integer environment variable with range validation
@@ -39,24 +37,10 @@ class EnvironmentConfig {
      * Returns nullopt if:
      * - Variable doesn't exist
      * - Value is empty
-     * - Value contains non-numeric characters
+     * - Trailing characters follow the number, or there is no number
      * - Parsed value is outside [min, max] range
      */
     static std::optional<int> get_int(const char* name, int min, int max);
-
-    /**
-     * @brief Parse integer with divisor and range validation on scaled result
-     *
-     * Useful for converting milliseconds to seconds, etc.
-     * Result is rounded up (ceiling) before range validation.
-     *
-     * @param name Environment variable name
-     * @param min Minimum valid scaled result (inclusive)
-     * @param max Maximum valid scaled result (inclusive)
-     * @param divisor Value to divide by (must be > 0)
-     * @return Scaled value if valid, nullopt otherwise
-     */
-    static std::optional<int> get_int_scaled(const char* name, int min, int max, int divisor);
 
     /**
      * @brief Check if environment variable exists (regardless of value)
@@ -74,9 +58,7 @@ class EnvironmentConfig {
      */
     static std::optional<std::string> get_string(const char* name);
 
-    // ========================================================================
     // Application-specific helpers (HELIX_* environment variables)
-    // ========================================================================
 
     /**
      * @brief Get auto-quit timeout from HELIX_AUTO_QUIT_MS
@@ -91,7 +73,7 @@ class EnvironmentConfig {
     /**
      * @brief Check if screenshot mode is enabled via HELIX_AUTO_SCREENSHOT
      *
-     * @return true if HELIX_AUTO_SCREENSHOT=1
+     * @return true if HELIX_AUTO_SCREENSHOT holds a truthy value (1, true, yes or on)
      */
     static bool get_screenshot_enabled();
 

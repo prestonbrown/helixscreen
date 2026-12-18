@@ -4,13 +4,16 @@
 #pragma once
 
 #include "ui_panel_base.h"
+#include "ui_widget_ref.h"
 
 #include "core/observer_guard.h"
 #include "core/subject.h"
 #include "grid_edit_mode.h"
+#include "grid_layout.h"
 #include "panel_widget.h"
 #include "subject_managed_panel.h"
 
+#include <array>
 #include <cstdint>
 #include <functional>
 #include <map>
@@ -50,6 +53,18 @@ class HomePanel : public PanelBase {
         return subjects_.get_subjects_lifetime();
     }
     void setup(lv_obj_t* panel, lv_obj_t* parent_screen) override;
+    /// True while a built home widget has an overlay of its own open
+    /// (PanelWidget::has_overlay_open), which a rebuild would tear down.
+    bool widget_overlay_open() const;
+    /// True while rebuilding home would close something the user has open: a
+    /// modal, a context menu or picker, or a home widget's own overlay. A home
+    /// widget closes what it opened in detach(), so a layout applied from outside
+    /// the screen waits for this to clear rather than shutting a dialog under the
+    /// user.
+    bool rebuild_would_close_ui() const;
+    /// The shown page's widget grid content box, in screen pixels; false with
+    /// no page built.
+    bool grid_content_area(lv_area_t& out) const;
     /// Complete the parts of setup that depend on the widget config / AMS
     /// detection state. Called after the first-run wizard finishes (so Moonraker
     /// has had a chance to report ams_slot_count), or immediately after setup
@@ -61,8 +76,18 @@ class HomePanel : public PanelBase {
     void repopulate() override;
     void on_activate() override;
     void on_deactivating(DeactivateReason reason) override;
+    /// Deactivating sends nothing and widgets are rebuilt from config; only an
+    /// open layout-edit session would end.
+    [[nodiscard]] bool rebuild_safe() const override {
+        return !grid_edit_mode_.is_active();
+    }
     const char* get_name() const override {
         return "Home Panel";
+    }
+
+    /// The widget grid fills the width by design: more width is more columns.
+    [[nodiscard]] bool uses_full_content_width() const override {
+        return true;
     }
     const char* get_xml_component_name() const override {
         return "home_panel";
@@ -103,6 +128,10 @@ class HomePanel : public PanelBase {
     /// button)
     void request_delete_edit_page();
 
+    /// Open the layout picker: for the edit session's page (the navbar Layout
+    /// button), or, with @p adding, for a page to add past the last one.
+    void open_layout_picker(bool adding);
+
     /// Track counts page @p page is laid out with; {0, 0} for a page with no
     /// grid container.
     helix::GridDimensions page_grid(int page) const;
@@ -121,12 +150,20 @@ class HomePanel : public PanelBase {
 
     // Grid edit mode state machine (long-press to rearrange widgets)
     helix::GridEditMode grid_edit_mode_;
+    /// The home layout as edit mode found it, so leaving edit mode can tell
+    /// whether the session changed anything.
+    std::string layout_at_edit_entry_;
 
     // Where the latest press on the grid landed, recorded on its PRESSED. A
     // press that drifted from there is not a hold, which edit-mode entry
     // requires to be stationary, and in edit mode it is not a click either.
     lv_point_t press_start_point_{};
     bool press_point_valid_ = false;
+    /// This press has logged that an edit-mode PRESSING was kept from the grid.
+    bool grid_drop_logged_ = false;
+    /// Log, once per press for PRESSING and once for the release, what kept an
+    /// edit-mode @p what ("press" or "release") from the grid.
+    void log_grid_input_dropped(const char* what, bool once_per_press);
     /// True if the active pointer lies beyond the edit-mode cancel threshold
     /// from where the latest press landed. False when no press point is
     /// recorded.
@@ -134,6 +171,10 @@ class HomePanel : public PanelBase {
 
     // Image change observer (triggers printer image refresh)
     ObserverGuard image_changed_observer_;
+    /// Rebuilds the pages when a theme change brings a different grid look.
+    ObserverGuard theme_observer_;
+    void observe_theme_look();
+    void rebuild_for_theme_look();
 
     // Multi-page carousel state
     lv_obj_t* carousel_ = nullptr;
@@ -162,6 +203,8 @@ class HomePanel : public PanelBase {
         std::map<std::string, nlohmann::json> built_configs;
         /// PanelWidgetManager::widget_config_saves() when built_configs was recorded.
         uint64_t config_saves = 0;
+        /// The theme's grid look (gutter, card style) the page was built under.
+        std::optional<helix::GridLayout::Look> look;
     };
     /// One per config page, in page order.
     std::vector<CarouselPage> pages_;
@@ -179,7 +222,32 @@ class HomePanel : public PanelBase {
     helix::Subject page_badge_subject_{};
     char page_badge_buf_[16]{};
     helix::Subject populated_pages_subject_{};
+    /// The layout picker: whether template files ship (the navbar Layout
+    /// button), the checked choice, whether Pro is offered on this screen, and
+    /// whether the picker adds a page.
+    helix::Subject layout_templates_shipped_subject_{};
+    helix::Subject layout_choice_subject_{};
+    helix::Subject layout_pro_offered_subject_{};
+    helix::Subject layout_adding_subject_{};
+    helix::ui::WidgetRef layout_picker_;
+    /// The page the open picker was opened on: the one it replaces, or the one
+    /// whose grid a page it adds takes.
+    int layout_picker_page_ = 0;
     void init_panel_subjects();
+    /// The picker's choice @p choice (0 Glance, 1 Balanced, 2 Pro, 3 Empty).
+    void on_layout_chosen(int choice);
+    void close_layout_picker();
+    /// Draw each card's map: its template's tiles on edit page @p page's grid,
+    /// in the page's proportions.
+    void fill_layout_maps(lv_obj_t* dialog, int page);
+    /// Replace page @p page with template @p name and leave edit mode, if the
+    /// session is still on that page.
+    void apply_layout_template(int page, const std::string& name);
+    /// The track templates the picker's maps lay out on. LVGL keeps pointers,
+    /// and a closing dialog may still read them while the next one opens, so
+    /// they are fixed arrays that never move.
+    std::array<int32_t, helix::GridLayout::kMaxTracks + 1> layout_map_cols_{};
+    std::array<int32_t, helix::GridLayout::kMaxTracks + 1> layout_map_rows_{};
     void update_page_badge();
     void update_populated_pages_subject();
 
@@ -204,6 +272,11 @@ class HomePanel : public PanelBase {
     /// the config pages. A live edit session forgets its scope first, since the
     /// teardown deletes it.
     void rebuild_carousel(int shown);
+    /// Rebuild the carousel when the config's page count no longer matches it
+    /// (a layout applied, reset or copied from outside edit mode), keeping the
+    /// shown page when it still exists. True when it rebuilt; the rebuild
+    /// populates every page.
+    bool rebuild_carousel_for_page_count();
     /// Release everything build_carousel() created: the page widgets and page
     /// lists, the page observer, the carousel_host children (async-deleted),
     /// the object pointers into them and the page subject. carousel_host_ stays.
@@ -227,6 +300,9 @@ class HomePanel : public PanelBase {
     /// PanelWidgetConfig::add_page() a drag's drop creates with, and land on it
     /// through the same on_edit_pages_changed() rebuild, on the next tick.
     void add_page_from_slot();
+    /// Append a page, empty or from template @p template_name on @p grid, save,
+    /// and land on it through on_edit_pages_changed() on the next tick.
+    void add_page_and_land(const std::string& template_name, helix::GridDimensions grid);
     void update_arrow_visibility(int page);
     /// Build page @p page_index's widgets. False when queued work run by its
     /// drain rebuilt the carousel (every page is refilled on the next tick) or
@@ -262,11 +338,13 @@ class HomePanel : public PanelBase {
     /// nullptr for any other page.
     lv_obj_t* edit_container(int page) const;
 
-    /// Show @p page, animated, and re-scope a live edit session to it: the one
-    /// way edit mode shows a page, for drag flips, a drag returned to its
-    /// origin, the widget catalog closing and the focus of a rebuilt page set.
-    /// No-op for a page with no container.
+    /// Show @p page, animated, and re-scope a live edit session to it: for drag
+    /// flips, a drag returned to its origin, the widget catalog closing and the
+    /// focus of a rebuilt page set. No-op for a page with no container.
     void show_edit_page(int page);
+    /// Turn the carousel one tile along from the one shown, as a swipe does, for
+    /// a flick begun on a widget. The session follows the page it lands on.
+    void turn_edit_page(int direction);
 
     /// Re-scope a live edit session to edit_container(@p page), letting
     /// switch_page() decide what travels. No-op when edit mode is off or the

@@ -7,6 +7,8 @@
  *        widget placement, collision detection, and breakpoint adaptation.
  */
 
+#include "../test_fixtures.h"
+#include "active_theme.h"
 #include "grid_layout.h"
 #include "panel_widget.h"
 #include "panel_widget_registry.h"
@@ -38,7 +40,6 @@ constexpr GridDimensions kGrid8x6{8, 6};
 
 // ======================================================================// Descriptor array
 // generation
-// ======================================================================
 TEST_CASE("GridLayout make_col_dsc: correct length and values", "[grid_layout][descriptor]") {
     SECTION("6 cols") {
         auto dsc = GridLayout::make_col_dsc(6);
@@ -93,7 +94,6 @@ TEST_CASE("GridLayout make_row_dsc: correct length and values", "[grid_layout][d
 
 // ======================================================================// Widget placement —
 // successful
-// ======================================================================
 TEST_CASE("GridLayout place: single widget at origin", "[grid_layout][placement]") {
     GridLayout grid(UiBreakpoint::Micro, kGrid6x4);
     REQUIRE(grid.place({"widget_a", 0, 0, 2, 1}));
@@ -117,7 +117,6 @@ TEST_CASE("GridLayout place: widget filling entire grid", "[grid_layout][placeme
 }
 
 // ======================================================================// Collision detection
-// ======================================================================
 TEST_CASE("GridLayout place: rejects overlapping placements", "[grid_layout][collision]") {
     GridLayout grid(UiBreakpoint::Tiny, kGrid6x4);
     REQUIRE(grid.place({"w1", 1, 1, 2, 2})); // occupies (1,1)-(2,2)
@@ -146,7 +145,6 @@ TEST_CASE("GridLayout can_place: returns false for occupied cells", "[grid_layou
 }
 
 // ======================================================================// Out-of-bounds rejection
-// ======================================================================
 TEST_CASE("GridLayout place: rejects out-of-bounds placements", "[grid_layout][bounds]") {
     GridLayout grid(UiBreakpoint::Micro, kGrid6x4);
 
@@ -168,7 +166,6 @@ TEST_CASE("GridLayout place: rejects out-of-bounds placements", "[grid_layout][b
 }
 
 // ======================================================================// find_available()
-// ======================================================================
 TEST_CASE("GridLayout find_available: finds first open position", "[grid_layout][find]") {
     GridLayout grid(UiBreakpoint::Micro, kGrid6x4);
     grid.place({"w1", 0, 0, 2, 1});
@@ -229,7 +226,6 @@ TEST_CASE("GridLayout find_available: large widget in fragmented grid", "[grid_l
 }
 
 // ======================================================================// remove()
-// ======================================================================
 TEST_CASE("GridLayout remove: removes existing widget", "[grid_layout][remove]") {
     GridLayout grid(UiBreakpoint::Micro, kGrid6x4);
     grid.place({"w1", 0, 0, 2, 2});
@@ -249,7 +245,6 @@ TEST_CASE("GridLayout remove: returns false for nonexistent widget", "[grid_layo
 }
 
 // ======================================================================// clear()
-// ======================================================================
 TEST_CASE("GridLayout clear: removes all placements", "[grid_layout][clear]") {
     GridLayout grid(UiBreakpoint::Micro, kGrid6x4);
     grid.place({"w1", 0, 0, 1, 1});
@@ -262,7 +257,6 @@ TEST_CASE("GridLayout clear: removes all placements", "[grid_layout][clear]") {
 }
 
 // ======================================================================// filter_for_grid()
-// ======================================================================
 TEST_CASE("GridLayout filter_for_grid: separates fitting vs non-fitting", "[grid_layout][filter]") {
     std::vector<GridPlacement> all = {
         {"fits_1", 0, 0, 2, 2},   // fits in 6x4
@@ -295,7 +289,6 @@ TEST_CASE("GridLayout filter_for_grid: all fit in an 8x6 grid", "[grid_layout][f
 
 // ======================================================================// Breakpoint transition
 // scenarios
-// ======================================================================
 TEST_CASE("GridLayout breakpoint transition: LARGE placement does not fit MICRO",
           "[grid_layout][transition]") {
     // A widget placed at col 7 in an 8-col (LARGE) grid should not fit in a
@@ -337,7 +330,6 @@ TEST_CASE("GridLayout breakpoint transition: LARGE placement partially fits in S
 
 // ======================================================================// Instance breakpoint
 // accessor
-// ======================================================================
 TEST_CASE("GridLayout instance: breakpoint and dimensions match", "[grid_layout][instance]") {
     UiBreakpoint bps[] = {UiBreakpoint::Micro,  UiBreakpoint::Tiny,  UiBreakpoint::Small,
                           UiBreakpoint::Medium, UiBreakpoint::Large, UiBreakpoint::XLarge};
@@ -373,7 +365,6 @@ TEST_CASE("GridLayout dimensions: out-of-range breakpoints clamp to the array bo
 
 // ======================================================================// PanelWidgetDef
 // scalability constraints
-// ======================================================================
 TEST_CASE("PanelWidgetDef: default (non-scalable) widget", "[widget_def][scalability]") {
     PanelWidgetDef def{};
     def.colspan = 1;
@@ -459,6 +450,7 @@ TEST_CASE("PanelWidgetDef: half-cell capability is classified per widget",
         {"job_queue", {true, true}},         // list rows
         {"print_stats", {true, true}},       // stat rows
         {"display_message", {true, true}},   // one scrolling line to wrapped text
+        {"printer_state", {true, true}},     // decide_printer_state_layout() is measured
         {"ams", {true, true}},               // lane slots side by side
         {"active_spool", {true, true}},      // measured compact/wide switch
         {"nozzle_temps", {true, true}},      // decide_nozzle_layout() is measured
@@ -482,6 +474,7 @@ TEST_CASE("PanelWidgetDef: half-cell capability is classified per widget",
         {"favorite_macro", {true, true}},    // badge scales with the box
         {"shutdown", {true, true}},          // fixed 1x1: placement only
         {"lock", {true, true}},              // fixed 1x1: placement only
+        {"files", {true, true}},             // fixed 1x1: placement only
         {"firmware_restart", {true, true}},
         {"led_controls", {true, true}},
         {"clock", {true, true}}, // digits and date reflow on both axes
@@ -514,8 +507,10 @@ TEST_CASE("PanelWidgetDef: half-cell capability is classified per widget",
     }
 }
 
-TEST_CASE("PanelWidgetDef: a sub-cell floor belongs only to a widget that can decline one",
-          "[widget_def][half_cell][1126][1559]") {
+TEST_CASE_METHOD(XMLTestFixture,
+                 "PanelWidgetDef: a sub-cell floor belongs only to a widget that can decline one",
+                 "[widget_def][half_cell][1126][1559]") {
+    // fits_at measures in theme tokens (a dot of space_md), so the theme is loaded.
     // A one-track span is 31-40px on the small tiers, which clips a widget whose
     // layout is authored around whole cells. Only a widget that measures itself
     // may sit below a cell on either axis, because only it can refuse a box it
@@ -575,7 +570,6 @@ TEST_CASE("PanelWidgetDef: half-cell defaults to off", "[widget_def][half_cell]"
 
 // ======================================================================// Descriptor generation
 // with dynamic sizing
-// ======================================================================
 TEST_CASE("GridLayout make_col_dsc: descriptor length matches the computed column count",
           "[grid_layout][descriptor][dynamic]") {
     // A wide, short content box, so the column count is well clear of both
@@ -800,4 +794,28 @@ TEST_CASE("GridLayout grow_to_targets: same input, same result",
     for (int i = 0; i < 5; ++i) {
         CHECK(run() == first);
     }
+}
+
+TEST_CASE("GridLayout spaced_gutter: each spacing step adds one step, up to the top step",
+          "[grid_layout][gutter]") {
+    CHECK(GridLayout::spaced_gutter(5, 5, 0) == 5);
+    CHECK(GridLayout::spaced_gutter(5, 5, 1) == 10);
+    CHECK(GridLayout::spaced_gutter(5, 5, 2) == 15);
+    CHECK(GridLayout::spaced_gutter(5, 5, 7) == 15);
+    CHECK(GridLayout::spaced_gutter(2, 2, -3) == 2);
+}
+
+TEST_CASE_METHOD(XMLTestFixture, "GridLayout gutter_px: the active theme's spacing widens the gap",
+                 "[grid_layout][gutter][theme]") {
+    // 800x480 is the medium class: home_grid_gap 5, space_xs 5.
+    ThemeData theme = active_theme();
+    theme.properties.widget_spacing = 0;
+    set_active_theme(theme);
+    CHECK(GridLayout::gutter_px() == 5);
+    theme.properties.widget_spacing = 1;
+    set_active_theme(theme);
+    CHECK(GridLayout::gutter_px() == 10);
+    theme.properties.widget_spacing = 2;
+    set_active_theme(theme);
+    CHECK(GridLayout::gutter_px() == 15);
 }

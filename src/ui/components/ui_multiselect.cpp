@@ -3,7 +3,9 @@
 
 #include "ui_multiselect.h"
 
-#include "theme_manager.h"
+#include "ui_row_text.h"
+
+#include "helix-xml/src/xml/lv_xml.h"
 
 #include <spdlog/spdlog.h>
 
@@ -16,10 +18,10 @@ UiMultiselect::~UiMultiselect() {
 }
 
 UiMultiselect::UiMultiselect(UiMultiselect&& other) noexcept
-    : container_(other.container_), rows_(std::move(other.rows_)),
-      on_change_(std::move(other.on_change_)), max_selected_(other.max_selected_) {
-    other.container_ = nullptr;
-    // Update back-pointers
+    : container_(std::move(other.container_)), rows_(std::move(other.rows_)),
+      on_change_(std::move(other.on_change_)), max_selected_(other.max_selected_),
+      checked_pool_(std::move(other.checked_pool_)), next_slot_(other.next_slot_) {
+    other.container_.reset();
     for (auto& row : rows_) {
         row->owner = this;
     }
@@ -28,11 +30,13 @@ UiMultiselect::UiMultiselect(UiMultiselect&& other) noexcept
 UiMultiselect& UiMultiselect::operator=(UiMultiselect&& other) noexcept {
     if (this != &other) {
         detach();
-        container_ = other.container_;
+        container_ = std::move(other.container_);
         rows_ = std::move(other.rows_);
         on_change_ = std::move(other.on_change_);
         max_selected_ = other.max_selected_;
-        other.container_ = nullptr;
+        checked_pool_ = std::move(other.checked_pool_);
+        next_slot_ = other.next_slot_;
+        other.container_.reset();
         for (auto& row : rows_) {
             row->owner = this;
         }
@@ -41,17 +45,13 @@ UiMultiselect& UiMultiselect::operator=(UiMultiselect&& other) noexcept {
 }
 
 void UiMultiselect::attach(lv_obj_t* container) {
-    if (container_) {
-        detach();
-    }
+    detach();
     container_ = container;
 }
 
 void UiMultiselect::detach() {
-    if (container_) {
-        clear_rows();
-        container_ = nullptr;
-    }
+    clear_rows();
+    container_.reset();
 }
 
 void UiMultiselect::set_items(const std::vector<MultiSelectItem>& items) {
@@ -61,90 +61,65 @@ void UiMultiselect::set_items(const std::vector<MultiSelectItem>& items) {
     }
 
     clear_rows();
+    if (!checked_pool_) { // moved from
+        checked_pool_ = std::make_unique<helix::xml::IndexedSubjectPool>(
+            "multiselect_checked", helix::xml::IndexedSubjectPool::Type::Int);
+    }
+    checked_pool_->ensure_size(items.size() + (select_all_label_.empty() ? 0 : 1));
 
     if (!select_all_label_.empty()) {
-        all_row_ = build_row({"all", select_all_label_});
-        lv_obj_set_style_border_side(all_row_->row, LV_BORDER_SIDE_BOTTOM, 0);
-        lv_obj_set_style_border_width(all_row_->row, 1, 0);
-        lv_obj_set_style_border_color(all_row_->row, theme_manager_get_color("border"), 0);
+        all_row_ = build_row({"all", select_all_label_}, true);
     }
 
     for (size_t i = 0; i < items.size(); ++i) {
-        auto* row_obj = create_row(items[i]);
-        // Add bottom border as divider (except last row)
-        if (i < items.size() - 1) {
-            lv_obj_set_style_border_side(row_obj, LV_BORDER_SIDE_BOTTOM, 0);
-            lv_obj_set_style_border_width(row_obj, 1, 0);
-            lv_obj_set_style_border_color(row_obj, theme_manager_get_color("border"), 0);
-        }
+        // A hairline under every row but the last
+        rows_.push_back(build_row(items[i], i + 1 < items.size()));
     }
+    // Items can arrive already selected: All reads checked when they all are.
+    sync_all_row();
 }
 
-lv_obj_t* UiMultiselect::create_row(const MultiSelectItem& item) {
-    rows_.push_back(build_row(item));
-    return rows_.back()->row;
-}
-
-std::unique_ptr<UiMultiselect::RowData> UiMultiselect::build_row(const MultiSelectItem& item) {
+std::unique_ptr<UiMultiselect::RowData> UiMultiselect::build_row(const MultiSelectItem& item,
+                                                                 bool divider) {
     auto data = std::make_unique<RowData>();
     data->key = item.key.empty() ? item.label : item.key;
     data->label = item.label;
     data->selected = item.selected && item.enabled;
     data->enabled = item.enabled;
     data->owner = this;
+    data->slot = next_slot_++;
+    publish_selected(data.get());
 
-    // Row container: flex row, full width, content height
-    lv_obj_t* row = lv_obj_create(container_);
-    lv_obj_set_name(row, fmt::format("item_{}", data->key).c_str());
-    lv_obj_set_width(row, lv_pct(100));
-    lv_obj_set_height(row, LV_SIZE_CONTENT);
-    lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-
-    // Padding from theme
-    int pad = theme_manager_get_spacing("space_md");
-    lv_obj_set_style_pad_left(row, pad, 0);
-    lv_obj_set_style_pad_right(row, pad, 0);
-    lv_obj_set_style_pad_top(row, pad, 0);
-    lv_obj_set_style_pad_bottom(row, pad, 0);
-    lv_obj_set_style_pad_gap(row, pad, 0);
-
-    // Transparent background, no border by default
-    lv_obj_set_style_bg_opa(row, LV_OPA_TRANSP, 0);
-    lv_obj_set_style_border_width(row, 0, 0);
-    lv_obj_set_scrollable(row, false);
-
-    // Label: flex grow to fill available space
-    lv_obj_t* label = lv_label_create(row);
-    lv_label_set_text(label, item.label.c_str());
-    lv_obj_set_flex_grow(label, 1);
-    lv_obj_set_style_text_font(label, theme_manager_get_font("font_body"), 0);
-    lv_obj_set_style_text_color(label,
-                                theme_manager_get_color(item.enabled ? "text" : "text_muted"), 0);
-
-    // Checkbox: right-aligned, empty text, not directly clickable
-    lv_obj_t* cb = lv_checkbox_create(row);
-    lv_obj_set_name(cb, "check");
-    lv_checkbox_set_text(cb, "");
-    lv_obj_set_clickable(cb, false);
-
-    // Set initial state
-    if (data->selected) {
-        lv_obj_add_state(cb, LV_STATE_CHECKED);
+    const std::string name = fmt::format("item_{}", data->key);
+    const std::string checked_subject = fmt::format("multiselect_checked_{}", data->slot);
+    const char* attrs[] = {
+        "name",
+        name.c_str(),
+        "checked_subject",
+        checked_subject.c_str(),
+        "disabled",
+        item.enabled ? "false" : "true",
+        "clickable",
+        item.enabled ? "true" : "false",
+        "text_color",
+        item.enabled ? "#text" : "#text_muted",
+        "divider_width",
+        divider ? "1" : "0",
+        nullptr,
+    };
+    auto* row = static_cast<lv_obj_t*>(lv_xml_create(container_, "multiselect_row", attrs));
+    if (!row) {
+        spdlog::error("[UiMultiselect] multiselect_row failed to build for '{}'", data->key);
+        return data;
     }
-    if (!item.enabled) {
-        lv_obj_add_state(cb, LV_STATE_DISABLED);
-        lv_obj_set_clickable(row, false);
-    }
-
+    // A label is user text: as a prop a leading '#' would read as a const.
+    set_row_label_text(row, "label", item.label.c_str());
     data->row = row;
-    data->checkbox = cb;
 
     // Store data pointer in row's user_data for the click callback
     RowData* raw_ptr = data.get();
     lv_obj_set_user_data(row, raw_ptr);
 
-    // Row click toggles selection
     lv_obj_add_event_cb(row, on_row_clicked, LV_EVENT_CLICKED, nullptr);
 
     return data;
@@ -163,7 +138,7 @@ void UiMultiselect::sync_all_row() {
         }
     }
     all_row_->selected = any_enabled && every;
-    update_checkbox_visual(all_row_.get());
+    publish_selected(all_row_.get());
 }
 
 void UiMultiselect::on_row_clicked(lv_event_t* e) {
@@ -190,7 +165,7 @@ void UiMultiselect::on_row_clicked(lv_event_t* e) {
         for (auto& other : owner->rows_) {
             if (other.get() != data && other->selected) {
                 other->selected = false;
-                owner->update_checkbox_visual(other.get());
+                owner->publish_selected(other.get());
                 if (owner->on_change_)
                     owner->on_change_(other->key, false);
             }
@@ -198,7 +173,7 @@ void UiMultiselect::on_row_clicked(lv_event_t* e) {
     }
 
     data->selected = !data->selected;
-    data->owner->update_checkbox_visual(data);
+    data->owner->publish_selected(data);
 
     owner->sync_all_row();
 
@@ -207,22 +182,19 @@ void UiMultiselect::on_row_clicked(lv_event_t* e) {
     }
 }
 
-void UiMultiselect::update_checkbox_visual(RowData* data) {
-    if (!data || !data->checkbox)
+void UiMultiselect::publish_selected(RowData* data) {
+    if (!data || !checked_pool_ || data->slot >= checked_pool_->size())
         return;
-    if (data->selected) {
-        lv_obj_add_state(data->checkbox, LV_STATE_CHECKED);
-    } else {
-        lv_obj_remove_state(data->checkbox, LV_STATE_CHECKED);
-    }
+    checked_pool_->set_int(data->slot, data->selected ? 1 : 0);
 }
 
 void UiMultiselect::clear_rows() {
     // Clear the vector first (frees RowData), then clean LVGL children
     rows_.clear();
     all_row_.reset();
-    if (container_) {
-        lv_obj_clean(container_);
+    next_slot_ = 0;
+    if (lv_obj_t* container = container_.get()) {
+        lv_obj_clean(container);
     }
 }
 
@@ -258,7 +230,7 @@ void UiMultiselect::select_all() {
     for (auto& row : rows_) {
         if (!row->selected && row->enabled) {
             row->selected = true;
-            update_checkbox_visual(row.get());
+            publish_selected(row.get());
             if (on_change_)
                 on_change_(row->key, true);
         }
@@ -270,7 +242,7 @@ void UiMultiselect::deselect_all() {
     for (auto& row : rows_) {
         if (row->selected) {
             row->selected = false;
-            update_checkbox_visual(row.get());
+            publish_selected(row.get());
             if (on_change_)
                 on_change_(row->key, false);
         }
@@ -283,7 +255,7 @@ bool UiMultiselect::set_selected(const std::string& key, bool selected) {
         if (row->key == key) {
             if (row->selected != selected) {
                 row->selected = selected;
-                update_checkbox_visual(row.get());
+                publish_selected(row.get());
                 if (on_change_)
                     on_change_(key, selected);
                 sync_all_row();

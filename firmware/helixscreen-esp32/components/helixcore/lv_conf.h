@@ -56,8 +56,12 @@
  *  - LV_STDLIB_CLIB: C standard library (vsnprintf)
  *  - LV_STDLIB_RTTHREAD: RT-Thread (rt_vsnprintf)
  *  - LV_STDLIB_CUSTOM: Custom (implemented externally)
+ *
+ * CLIB here (desktop: BUILTIN): newlib's vsnprintf is linked into the image
+ * regardless, so LVGL's own 4.8 KB formatter is a second copy of it. No LVGL
+ * or app format string uses the builtin-only %pV.
  */
-#define LV_USE_STDLIB_SPRINTF LV_STDLIB_BUILTIN
+#define LV_USE_STDLIB_SPRINTF LV_STDLIB_CLIB
 
 #if LV_USE_STDLIB_MALLOC == LV_STDLIB_BUILTIN
 /** Size of the pool `lv_malloc()` allocates from. Needs to be at least 2kB (2048). */
@@ -167,7 +171,7 @@
 #define LV_DPI_DEF 160
 
 /** Align the stride of all layers and images to this many bytes. */
-/* esp_lcd draw_bitmap expects packed rows */
+/* Packed rows: flush_cb copies chunks row by row into the full-width shadow */
 #define LV_DRAW_BUF_STRIDE_ALIGN 1
 
 /** Align the start address of draw_buf addresses to this many bytes. */
@@ -942,7 +946,7 @@
 #define LV_USE_RLE 0
 
 /** LZ4 compress/decompress functions, used by LVGL's compressed binary images. */
-/* The prerendered image tiers ship LZ4-compressed (src/system/prerendered_images.cpp). */
+/* The prerendered image tiers ship LZ4-compressed (src/content/prerendered_images.cpp). */
 #define LV_USE_LZ4 1
 
 #if LV_USE_LZ4
@@ -999,8 +1003,9 @@
  */
 #define LV_TXT_ENC LV_TXT_ENC_UTF8
 
-/** Characters to break (wrap) text on */
-#define LV_TXT_BREAK_CHARS " ,.;:-_)]}"
+/** Characters to break (wrap) text on: spaces and hyphens only, so a number, version,
+ *  time or identifier ("3.00 mm", "v1.2.3", "12:30", "flowguard_max_relief") stays whole */
+#define LV_TXT_BREAK_CHARS " -"
 
 /** If a word is at least this long, will break wherever 'prettiest'.
  *  To disable, set to a value <= 0.
@@ -1548,8 +1553,10 @@
 /** Roller
  *
  *  Enable: LV_USE_LABEL
+ *  Off: no screen the firmware opens has one (scripts/check_esp32_xml_bindings.py
+ *  fails a shipped screen that uses a disabled tag).
  */
-#define LV_USE_ROLLER 1
+#define LV_USE_ROLLER 0
 
 /** Scale */
 #define LV_USE_SCALE 0
@@ -1569,8 +1576,9 @@
 
 #endif /*LV_USE_SPAN*/
 
-/** Spinbox */
-#define LV_USE_SPINBOX 1
+/** Spinbox
+ *  Off: no screen the firmware opens has one. */
+#define LV_USE_SPINBOX 0
 
 /** Spinner */
 #define LV_USE_SPINNER 1

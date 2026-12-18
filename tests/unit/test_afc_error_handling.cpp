@@ -13,6 +13,7 @@
  */
 
 #include "../lvgl_test_fixture.h"
+#include "../test_helpers/notice_capture.h"
 #include "../ui_test_utils.h"
 #include "action_prompt_manager.h"
 #include "ams_backend_afc.h"
@@ -20,11 +21,13 @@
 #include "config.h"
 #include "core/update_queue.h"
 #include "moonraker_api.h"
+#include "notice.h"
 #include "system/afc_message_dedup.h"
 #include "test_helpers/afc_test_access.h"
 #include "test_helpers/config_test_access.h"
 #include "test_helpers/log_capture.h"
 
+#include <algorithm>
 #include <chrono>
 #include <filesystem>
 #include <fstream>
@@ -36,9 +39,7 @@
 
 using namespace helix;
 
-// ============================================================================
 // Test Helper
-// ============================================================================
 
 namespace helix {
 
@@ -66,6 +67,12 @@ class AfcErrorHandlingHelper : public AmsBackendAfc {
         feed_afc_payload("", "", nullptr);
     }
 
+    // Feed a message that lands while AFC is moving filament
+    void feed_afc_message_during_operation(const std::string& message_text,
+                                           const std::string& message_type) {
+        feed_afc_payload(message_text, message_type, nullptr, "Loading");
+    }
+
     // Feed a message plus the error_state a pausing fault would carry in the
     // same frame (upstream sets it only from pause paths).
     void feed_afc_message_with_error_state(const std::string& message_text,
@@ -85,12 +92,15 @@ class AfcErrorHandlingHelper : public AmsBackendAfc {
 
   private:
     void feed_afc_payload(const std::string& message_text, const std::string& message_type,
-                          const bool* error_state) {
+                          const bool* error_state, const char* current_state = nullptr) {
         nlohmann::json afc_data;
         afc_data["message"]["message"] = message_text;
         afc_data["message"]["type"] = message_type;
         if (error_state != nullptr) {
             afc_data["error_state"] = *error_state;
+        }
+        if (current_state != nullptr) {
+            afc_data["current_state"] = current_state;
         }
 
         nlohmann::json params;
@@ -111,9 +121,7 @@ class AfcErrorHandlingHelper : public AmsBackendAfc {
 };
 } // namespace helix
 
-// ============================================================================
 // Message Deduplication Tests
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "AFC Error Handling: Message deduplication",
                  "[afc][error_handling][dedup]") {
@@ -165,9 +173,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "AFC Error Handling: Message deduplication",
     }
 }
 
-// ============================================================================
 // Toast Suppression Tests (AFC prompt active)
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "AFC Error Handling: Toast suppression when AFC prompt is active",
                  "[afc][error_handling][suppression]") {
@@ -217,24 +223,24 @@ TEST_CASE_METHOD(LVGLTestFixture, "AFC Error Handling: Toast suppression when AF
         ActionPromptManager::set_instance(nullptr);
     }
 
-    SECTION("Toast suppressed only when prompt name contains AFC") {
-        ActionPromptManager manager;
-        ActionPromptManager::set_instance(&manager);
-
-        // "AFC" must appear in the prompt title for suppression
-        manager.process_line("// action:prompt_begin AFC Recovery");
-        manager.process_line("// action:prompt_show");
-
-        REQUIRE(ActionPromptManager::is_showing());
-        REQUIRE(ActionPromptManager::current_prompt_name().find("AFC") != std::string::npos);
-
-        ActionPromptManager::set_instance(nullptr);
+    SECTION("AFC's own prompts are recognized by title, whatever they say") {
+        for (const char* title :
+             {"AFC Lane Error", "Toolhead Calibration", "tool_stn Calibration",
+              "tool_stn_unload Calibration Complete", "Cutter Retract Calibration",
+              "Turtle_1 Calibration", "Bowden Calibration Turtle_1", "TD-1 Calibration",
+              "Capture TD-1 Data", "Calibrate all", "Loading Lane", "Unloading Lane",
+              "Checking toolhead temperature", "Moving extruder", "Iteration Count"}) {
+            INFO(title);
+            CHECK(afc::is_afc_prompt_title(title));
+        }
+        for (const char* title : {"Filament Change", "Load Filament", "Pause", "Loading"}) {
+            INFO(title);
+            CHECK_FALSE(afc::is_afc_prompt_title(title));
+        }
     }
 }
 
-// ============================================================================
 // Message Type to Severity Mapping Tests
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "AFC Error Handling: Message type to severity mapping",
                  "[afc][error_handling][severity]") {
@@ -258,9 +264,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "AFC Error Handling: Message type to severity 
     }
 }
 
-// ============================================================================
 // Edge Cases
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "AFC Error Handling: Edge cases", "[afc][error_handling][edge]") {
     AfcErrorHandlingHelper afc;
@@ -287,9 +291,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "AFC Error Handling: Edge cases", "[afc][error
     }
 }
 
-// ============================================================================
 // Latched Messages Across Sessions (#1589)
-// ============================================================================
 //
 // AFC latches printer.AFC.message: the entry stays long after the condition
 // that produced it resolved, and it survives HelixScreen restarts. A fresh
@@ -446,8 +448,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
                  "AFC Error Handling: a message a previous session surfaced is not re-toasted",
                  "[afc][error_handling][1589]") {
     ActionPromptManager::set_instance(nullptr);
-    const std::string latched =
-        "Error getting data from moonraker, check AFC.log for more information";
+    const std::string latched = "Hub not clear when trying to load, CHECK FILAMENT PATH";
 
     SECTION("A message unchanged since the previous session raises no toast or event") {
         DedupSeedDir seed(latched);
@@ -594,9 +595,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
     }
 }
 
-// ============================================================================
 // The store fails open when it cannot keep a record (#1589)
-// ============================================================================
 //
 // A record that outlives the condition it describes is worse than no record:
 // it suppresses the first sighting of that text in every later session. So
@@ -608,8 +607,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
                  "AFC Error Handling: the dedup store fails open when it cannot keep a record",
                  "[afc][error_handling][1589]") {
     ActionPromptManager::set_instance(nullptr);
-    const std::string latched =
-        "Error getting data from moonraker, check AFC.log for more information";
+    const std::string latched = "Hub not clear when trying to load, CHECK FILAMENT PATH";
 
     SECTION("A clear whose write fails takes the record off disk anyway") {
         DedupSeedDir seed(latched);
@@ -703,9 +701,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
     }
 }
 
-// ============================================================================
 // Prompt lines and an AFC error arriving in one burst
-// ============================================================================
 //
 // Prompt lines reach the manager through the UpdateQueue, so an AFC error
 // parsed on the WebSocket thread right behind them can be judged before the
@@ -739,4 +735,61 @@ TEST_CASE_METHOD(LVGLTestFixture,
     }
 
     ActionPromptManager::set_instance(nullptr);
+}
+
+// AFC's own bookkeeping errors go to history only
+//
+// AFC reports a failed Moonraker metadata lookup (every Kalico PA tower pass,
+// a virtual job with no file) as an error message. It stops nothing, so it
+// reaches notification history and never a toast or an error event.
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "AFC Error Handling: a failed Moonraker lookup is history only, a real error "
+                 "still toasts",
+                 "[afc][error_handling][afc_metadata]") {
+    DedupSeedDir seed("");
+    ActionPromptManager::set_instance(nullptr);
+    AfcErrorHandlingHelper afc;
+    std::vector<std::string> events;
+    afc.set_event_callback(
+        [&events](const std::string& event, const std::string&) { events.push_back(event); });
+    helix::test::ScopedNoticeCapture notices;
+
+    SECTION("The metadata lookup failure is recorded, not shown") {
+        const std::string lookup =
+            "Error getting data from moonraker, check AFC.log for more information";
+        afc.feed_afc_message(lookup, "error");
+
+        CHECK(notices.count(helix::NoticeDelivery::HistoryOnly, lookup) == 1);
+        CHECK(notices.count(helix::NoticeDelivery::Notification, lookup) == 0);
+        CHECK(std::count(events.begin(), events.end(), AmsBackend::kEventError) == 0);
+    }
+
+    SECTION("A lane failure toasts and raises an error event") {
+        const std::string failure =
+            "lane1 filament did not trigger hub sensor, CHECK FILAMENT PATH";
+        afc.feed_afc_message(failure, "error");
+
+        CHECK(notices.count(helix::NoticeDelivery::Notification, failure) == 1);
+        CHECK(notices.count(helix::NoticeDelivery::HistoryOnly, failure) == 0);
+        CHECK(std::count(events.begin(), events.end(), AmsBackend::kEventError) == 1);
+    }
+}
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "AFC Error Handling: an error during a filament operation is history only",
+                 "[afc][error_handling][suppression]") {
+    // A toast's buttons land on whatever is under them, and mid-load that is
+    // the lane the operator is watching: the message is filed where it can be
+    // read once the load ends instead of interrupting it.
+    DedupSeedDir seed("");
+    ActionPromptManager::set_instance(nullptr);
+    AfcErrorHandlingHelper afc;
+    helix::test::ScopedNoticeCapture notices;
+
+    afc.feed_afc_message_during_operation("Lane 1 load failed", "error");
+    REQUIRE(afc.get_system_info().action == AmsAction::LOADING);
+
+    CHECK(notices.count(helix::NoticeDelivery::HistoryOnly, "Lane 1 load failed") == 1);
+    CHECK(notices.count(helix::NoticeDelivery::Notification, "Lane 1 load failed") == 0);
 }

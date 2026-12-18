@@ -9,12 +9,12 @@
 #include "ui_settings_fans.h"
 #include "ui_settings_led.h"
 #include "ui_settings_sensors.h"
-#include "ui_spoolman_overlay.h"
 
 #include "app_globals.h"
 #include "hardware_validator.h"
 #include "i_moonraker_api.h"
 #include "led/led_controller.h"
+#include "printer_hardware_validation_state.h"
 #include "printer_state.h"
 #include "theme_manager.h"
 #include "ui/ui_widget_helpers.h"
@@ -60,14 +60,6 @@ void HardwareSettingsOverlay::register_callbacks() {
          [](lv_event_t*) {
              helix::ui::open_power_panel(get_hardware_settings_overlay().parent_screen_);
          }},
-        {"on_spoolman_settings_clicked",
-         [](lv_event_t*) {
-             auto& overlay = helix::ui::get_spoolman_overlay();
-             if (IMoonrakerAPI* api = get_moonraker_api()) {
-                 overlay.set_api(api);
-             }
-             overlay.show(get_hardware_settings_overlay().parent_screen_);
-         }},
     });
 }
 
@@ -112,6 +104,8 @@ void bind_hardware_health_row(lv_obj_t* overlay_root) {
                           static_cast<int>(HardwareStatusLevel::ATTENTION));
         lv_obj_bind_style(row_icon, theme.get_style(StyleRole::IconDanger), LV_PART_MAIN, level,
                           static_cast<int>(HardwareStatusLevel::CRITICAL));
+        lv_obj_bind_style(row_icon, theme.get_style(StyleRole::IconInfo), LV_PART_MAIN, level,
+                          static_cast<int>(HardwareStatusLevel::INFO));
     }
 
     spdlog::debug("[HardwareSettingsOverlay] Hardware health row bound to live status");

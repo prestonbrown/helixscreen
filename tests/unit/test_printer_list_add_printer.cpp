@@ -18,6 +18,7 @@
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/config_test_access.h"
 #include "../test_helpers/print_state_test_drivers.h"
+#include "../test_helpers/printer_cache_registry_test_access.h"
 #include "app_globals.h"
 #include "async_lifetime_guard.h"
 #include "config.h"
@@ -26,6 +27,7 @@
 #include "display_settings_manager.h"
 #include "lvgl/lvgl.h"
 #include "printer_cache_registry.h"
+#include "printer_network_state.h"
 #include "printer_state.h"
 #include "printer_switch_flow.h"
 
@@ -174,7 +176,6 @@ class PickerSwitchFixture : public AddPrinterFixture {
         ConfigTestAccess::data(*cfg_) = data;
         ConfigTestAccess::active_printer_id(*cfg_) = "alpha";
         ConfigTestAccess::read_only_mode(*cfg_) = false;
-        PrinterCacheRegistry::instance().clear();
         flow_.set_connected_printer_id("alpha");
 
         NavigationManager::instance().set_printer_callbacks(
@@ -224,6 +225,7 @@ class PickerSwitchFixture : public AddPrinterFixture {
     nlohmann::json saved_data_;
     std::string saved_active_;
     bool saved_read_only_ = false;
+    helix::ScopedPrinterCacheRegistry scoped_registry_;
 };
 
 const std::vector<std::string> kFullRestart = {"teardown", "rebuild", "home"};

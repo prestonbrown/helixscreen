@@ -10,7 +10,7 @@
  */
 
 #include "ui_change_host_modal.h"
-#include "ui_color_picker.h"
+#include "ui_color_picker_modal.h"
 #include "ui_crash_report_modal.h"
 #include "ui_debug_bundle_modal.h"
 #include "ui_filament_catalog_picker.h"
@@ -254,8 +254,8 @@ TEST_CASE_METHOD(FromEventFixture,
     auto text = [&](helix::ui::SpoolEditModal& m, const char* name) {
         return std::string(lv_label_get_text(named(m.dialog(), name)));
     };
-    CHECK(text(a, "header_title").find("#7") != std::string::npos);
-    CHECK(text(b, "header_title").find("#9") != std::string::npos);
+    CHECK(text(a, "dialog_title").find("#7") != std::string::npos);
+    CHECK(text(b, "dialog_title").find("#9") != std::string::npos);
     CHECK(text(a, "material_label") == "PETG");
     CHECK(text(a, "vendor_label") == "eSUN");
     CHECK(text(b, "vendor_label") == "Unknown");
@@ -325,10 +325,10 @@ TEST_CASE_METHOD(FromEventFixture, "each modal's own widget closes it and leaves
         check_widget_closes_own_modal(a, b, "btn_close",
                                       [&](auto& m) { m.show_for_macro(screen, "M", {}, nullptr); });
     }
-    SECTION("ColorPicker") {
-        ColorPicker a;
-        ColorPicker b;
-        check_widget_closes_own_modal(a, b, "btn_close",
+    SECTION("ColorPickerModal") {
+        ColorPickerModal a;
+        ColorPickerModal b;
+        check_widget_closes_own_modal(a, b, "cpm_cancel",
                                       [&](auto& m) { m.show_with_color(screen, 0xFF0000); });
     }
     SECTION("DebugBundleModal") {

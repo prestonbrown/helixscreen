@@ -39,7 +39,9 @@ struct HeaterPresets {
  * @brief Heater configuration structure
  *
  * This structure encapsulates all configuration needed for a heater panel,
- * including display colors, temperature ranges, presets, and keypad ranges.
+ * including display colors, temperature ranges, and keypad ranges. Preset
+ * targets are not part of it: they follow the user's preset slots, so they are
+ * read from compute_heater_presets() each time they are shown.
  */
 typedef struct {
     helix::HeaterType type; ///< Heater type (nozzle or bed)
@@ -47,8 +49,6 @@ typedef struct {
     lv_color_t color;       ///< Theme color for this heater
     float temp_range_max;   ///< Maximum temperature for graph Y-axis
     int y_axis_increment;   ///< Y-axis label increment (e.g., 50°C, 100°C)
-
-    helix::HeaterPresets presets; ///< Off + one target per user preset slot
 
     struct {
         float min; ///< Minimum keypad input value

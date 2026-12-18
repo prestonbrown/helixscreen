@@ -3,10 +3,9 @@
 
 #pragma once
 
-#include "ui_coalesced_timer.h"
-
 #include "backlight_backend.h"
 #include "color_transform.h"
+#include "core/coalesced_timer.h"
 #include "core/timer_guard.h"
 #include "display_backend.h"
 #include "display_sleep_controller.h"
@@ -14,6 +13,7 @@
 #include "refresh_timing.h"
 #include "remote_screen_manager.h"
 #include "scroll_click_guard.h"
+#include "sleep_input_wait.h"
 #include "touch_calibration.h"
 #include "touch_calibration_session.h"
 #include "touch_calibration_wrapper.h"
@@ -56,6 +56,10 @@
  * display_mgr.shutdown();
  * @endcode
  */
+namespace helix {
+class Config;
+}
+
 #if HELIX_ENABLE_SCREENSAVER
 namespace helix::ui {
 struct SaverHost;
@@ -117,6 +121,17 @@ class DisplayManager : public helix::ICalibrationSink {
      * @return true on success, false on failure (logs error details)
      */
     bool init(const Config& config);
+
+    /**
+     * @brief Take over a display, touch pointer and backlight that board code created
+     *
+     * For a target whose own bring-up creates the LVGL display and input device in
+     * place of init() (the ESP32 firmware, which defines this). Wraps @p pointer for
+     * touch-to-wake, configures dim and sleep from the settings, and publishes this
+     * manager as instance().
+     */
+    void adopt_board_display(lv_display_t* display, lv_indev_t* pointer,
+                             std::unique_ptr<BacklightBackend> backlight);
 
     /**
      * @brief Shutdown display and release resources
@@ -214,9 +229,7 @@ class DisplayManager : public helix::ICalibrationSink {
         return m_first_boot_orientation;
     }
 
-    // ========================================================================
     // Display Sleep Management
-    // ========================================================================
 
     /**
      * @brief Check inactivity and trigger display sleep if timeout exceeded
@@ -240,11 +253,19 @@ class DisplayManager : public helix::ICalibrationSink {
     void wake_display();
 
     /**
+     * @brief Act on Ctrl+Alt+Fn VT switch signals (#955). Main loop, every pass.
+     *
+     * A switch away wakes the panel for the console and keeps it awake until the
+     * screen comes back. A no-op on backends without VT switching.
+     */
+    void service_vt_switch();
+
+    /**
      * @brief Force display ON at startup, at the saved brightness
      *
      * Clears any sleep or dim state a previous instance left behind and applies
-     * DisplaySettingsManager's brightness, so it must run after that manager's
-     * subjects exist (after PrinterSession::init_core_subjects()).
+     * the saved brightness. Must run after DisplaySettingsManager's subjects
+     * exist; before that only the 100% init_display() forces is known.
      */
     void ensure_display_on();
 
@@ -343,6 +364,12 @@ class DisplayManager : public helix::ICalibrationSink {
         return m_sleep.note_press(x, y);
     }
 
+    /// A hardware key read outside LVGL (a volume key) was pressed. True means it woke
+    /// the display; the caller swallows that key until it is released.
+    bool note_wake_key(const char* key) {
+        return m_sleep.note_key_press(key);
+    }
+
     /**
      * @brief Set backlight brightness directly
      * @param percent Brightness 0-100 (clamped to 10-100 minimum)
@@ -413,9 +440,7 @@ class DisplayManager : public helix::ICalibrationSink {
         return m_color_transform;
     }
 
-    // ========================================================================
     // Touch Calibration
-    // ========================================================================
 
     /**
      * @brief Apply touch calibration at runtime
@@ -535,9 +560,7 @@ class DisplayManager : public helix::ICalibrationSink {
      */
     void run_rotation_probe();
 
-    // ========================================================================
     // Static Timing Functions (portable across platforms)
-    // ========================================================================
 
     /**
      * @brief Get current tick count in milliseconds
@@ -557,9 +580,15 @@ class DisplayManager : public helix::ICalibrationSink {
      */
     static void delay(uint32_t ms);
 
-    // ========================================================================
+    /**
+     * @brief The main loop's wait between passes
+     *
+     * Awake, a plain delay(). While the display sleeps, waits on the input devices and
+     * the main-loop wake fd as well, returning early when one turns readable.
+     */
+    void wait_for_work(uint32_t ms);
+
     // Window Resize Handler (Desktop/SDL)
-    // ========================================================================
 
     /**
      * @brief Callback type for resize notifications
@@ -635,12 +664,16 @@ class DisplayManager : public helix::ICalibrationSink {
     /// width()/height() report the display's actual size.
     int m_width = 0;
     int m_height = 0;
+    /// Render scale handed to every backend init() creates (render_scale.h).
+    float m_render_scale = 1.0f;
     int m_first_boot_orientation = -1;
     bool m_size_was_explicit = false;
 
     std::unique_ptr<DisplayBackend> m_backend;
     lv_display_t* m_display = nullptr;
     lv_indev_t* m_pointer = nullptr;
+    /// Where debug_touch_tick() last drew a ripple; a press within 5px of it draws none.
+    lv_point_t m_debug_touch_last{-100, -100};
     lv_indev_t* m_keyboard = nullptr;
     lv_group_t* m_input_group = nullptr;
     // Clears m_pointer/m_keyboard the moment LVGL deletes the indev underneath
@@ -671,6 +704,9 @@ class DisplayManager : public helix::ICalibrationSink {
     // m_settle_for_wake_frame through references, so it must be declared after them.
     helix::DisplaySleepController m_sleep;
 
+    // Pauses fd-backed input read timers while the display sleeps; wait_for_work() polls.
+    helix::SleepInputWait m_input_wait;
+
     bool m_touch_calibration_active = false; // suppresses the debug-touches ripple (#943)
     // Original pointer read callback (before sleep-aware wrapper)
     lv_indev_read_cb_t m_original_pointer_read_cb = nullptr;
@@ -697,6 +733,9 @@ class DisplayManager : public helix::ICalibrationSink {
     // manager, so it must not outlive it.
     helix::ui::LvglTimerGuard m_pointer_reopen_timer;
     static constexpr uint32_t kPointerReopenPeriodMs = 1000;
+    // /display/panel_power_off is set rather than automatic, which the warning for a
+    // touch device lost at power-off names.
+    bool m_power_off_explicit = false;
     // The scroll setup init() gave the pointer, for a reopened one to get the same.
     int m_scroll_throw = 0;
     int m_scroll_limit = 0;
@@ -725,6 +764,10 @@ class DisplayManager : public helix::ICalibrationSink {
     /// m_indev_delete_watch's callback for m_pointer: starts the reopen retry,
     /// except while shutting down, when lv_deinit() is deleting every indev.
     static void on_pointer_deleted(void* ctx, const lv_indev_t* indev);
+    /// Starts the reopen retry unless it is already running or the backend
+    /// cannot reopen its pointer. Used for a dropped device and for one that
+    /// was not there at startup.
+    void arm_pointer_reopen();
     /// One reopen attempt; on success adopts the device with init()'s pointer
     /// setup and stops the retry. Named so a test can run it directly.
     static void pointer_reopen_tick(lv_timer_t* t);
@@ -751,6 +794,10 @@ class DisplayManager : public helix::ICalibrationSink {
     /// through it, shutdown() clears it. Named so both call sites read as the
     /// same action instead of a bare pointer write repeated twice.
     static void set_active_instance(DisplayManager* dm);
+
+    /// The dim timeout, dim level and sleep backlight setting from the settings file.
+    /// The panel mechanism (hardware blank, power-off) is the caller's to fill in.
+    static helix::DisplaySleepConfig read_idle_config(helix::Config& cfg);
 
     /// The input setup init() runs once m_pointer exists: configures the pointer,
     /// creates the keyboard, then applies m_refresh_timing to the timers both

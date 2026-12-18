@@ -20,28 +20,28 @@
 # only newly-undecided files are added. Delete this file first for a re-seed.
 
 # --- whole directories excluded ---
+src/camera/  # all 6 src/ files beneath
+#   bitmap_font_5x7.cpp: only the label printer and the screen server draw with it
+src/label_printer/  # all 26 src/ files beneath
+#   terminal_screen.cpp: the Host Terminal, compiled out (HELIX_HAS_HOST_TERMINAL=0): no pty on the firmware
+#   pty_session.cpp: the Host Terminal, compiled out (HELIX_HAS_HOST_TERMINAL=0): no pty on the firmware
+src/platform/terminal/  # all 2 src/ files beneath
 src/bluetooth/  # all 9 src/ files beneath
 src/calibration/motor_ripple_plan.cpp  # not in the v1 Core+AMS cut
 src/calibration/motor_ripple_runner.cpp  # not in the v1 Core+AMS cut
-src/config/  # all 1 src/ files beneath
-src/input/  # all 1 src/ files beneath
-src/lvgl-demo/  # all 1 src/ files beneath
-src/mock/ripple_batch_source_mock.cpp  # not in the v1 Core+AMS cut
-src/remote/  # all 8 src/ files beneath
-src/system/timelapse_local_installer.cpp  # not in the v1 Core+AMS cut
+src/core/environment_config.cpp  # not in the v1 Core+AMS cut
+src/remote/  # all 7 src/ files beneath
+src/update/timelapse_local_installer.cpp  # not in the v1 Core+AMS cut
 src/tools/  # all 1 src/ files beneath
 src/ui/calibration/ui_panel_motor_ripple.cpp  # not in the v1 Core+AMS cut
 src/ui/screensaver/  # all 33 src/ files beneath
+src/mock/  # all 41 src/ files beneath
+src/platform/display/  # all 12 src/ files beneath
+#   touch_calibration.cpp: GT911 needs no calibration: supports_touch_calibration() is false on the firmware, so its settings row is hidden and the overlay never opens
+src/platform/input/  # all 5 src/ files beneath
+src/platform/usb/  # all 5 src/ files beneath
 
 # --- individual files (same dir, partially compiled) ---
-src/mock/accel_batch_source_mock.cpp  # not in the v1 Core+AMS cut
-src/platform/display/backlight_backend.cpp  # not in the v1 Core+AMS cut
-src/platform/display/display_backend.cpp  # not in the v1 Core+AMS cut
-src/platform/display/display_backend_drm.cpp  # not in the v1 Core+AMS cut
-src/platform/display/display_backend_fbdev.cpp  # not in the v1 Core+AMS cut
-src/platform/display/display_backend_sdl.cpp  # not in the v1 Core+AMS cut
-src/platform/display/drm_mode_matching.cpp  # not in the v1 Core+AMS cut
-src/platform/display/drm_rotation_strategy.cpp  # not in the v1 Core+AMS cut
 src/network/lan_sweep_posix.cpp  # not in the v1 Core+AMS cut
 src/network/mdns_discovery.cpp  # not in the v1 Core+AMS cut
 src/network/ethernet_backend.cpp  # not in the v1 Core+AMS cut
@@ -52,46 +52,10 @@ src/network/ethernet_manager.cpp  # not in the v1 Core+AMS cut
 src/network/ipv4_config_system.cpp  # NetworkManager and dhcpcd stores; Linux only
 src/network/ipv4_config.cpp  # static IPv4: the ESP backend never supports it, so its rows stay hidden; stubbed in helixapp_platform_stubs2.cpp
 src/network/ipv4_manager_ops.cpp  # static IPv4 manager methods; stubbed in helixapp_platform_stubs2.cpp
-src/platform/display/fbdev_signal_clear.cpp  # not in the v1 Core+AMS cut
-src/platform/display/fbdev_size_helper.cpp  # not in the v1 Core+AMS cut
-src/platform/display/gpu_libs.cpp  # not in the v1 Core+AMS cut
-src/platform/input/input_device_scanner.cpp  # not in the v1 Core+AMS cut
-src/mock/mock_http_file_server.cpp  # not in the v1 Core+AMS cut
-src/mock/moonraker_api_mock.cpp  # not in the v1 Core+AMS cut
 src/api/moonraker_api_power.cpp  # hv/requests.h — Moonraker device_power is REST-only
 src/api/moonraker_auth_http.cpp  # libhv request hook; the firmware sends the key in EspMoonrakerClient
 src/api/moonraker_client.cpp  # not in the v1 Core+AMS cut
-src/mock/moonraker_client_mock.cpp  # not in the v1 Core+AMS cut
-src/mock/moonraker_client_mock_afc.cpp  # not in the v1 Core+AMS cut
-src/mock/moonraker_client_mock_gcode.cpp  # not in the v1 Core+AMS cut
-src/mock/moonraker_client_mock_gcode_calibration.cpp  # not in the v1 Core+AMS cut
-src/mock/moonraker_client_mock_files.cpp  # not in the v1 Core+AMS cut
-src/mock/moonraker_client_mock_happy_hare.cpp  # not in the v1 Core+AMS cut
-src/mock/moonraker_client_mock_u1_feeder.cpp  # not in the v1 Core+AMS cut
-src/mock/moonraker_client_mock_u1_snapswap.cpp  # not in the v1 Core+AMS cut
-src/mock/moonraker_client_mock_history.cpp  # not in the v1 Core+AMS cut
-src/mock/moonraker_client_mock_plr.cpp  # not in the v1 Core+AMS cut
-src/mock/moonraker_client_mock_layer_pause.cpp  # not in the v1 Core+AMS cut
-src/mock/moonraker_client_mock_indx.cpp  # not in the v1 Core+AMS cut
-src/mock/moonraker_client_mock_discovery.cpp  # not in the v1 Core+AMS cut
-src/mock/moonraker_client_mock_purifier.cpp  # not in the v1 Core+AMS cut
-src/mock/moonraker_client_mock_reforge.cpp  # not in the v1 Core+AMS cut
-src/mock/moonraker_client_mock_temperature.cpp  # not in the v1 Core+AMS cut
-src/mock/moonraker_client_mock_multiace.cpp  # not in the v1 Core+AMS cut
-src/mock/moonraker_client_mock_toolchanger.cpp  # not in the v1 Core+AMS cut
-src/mock/moonraker_client_mock_medusa.cpp  # not in the v1 Core+AMS cut
-src/mock/moonraker_client_mock_ifs.cpp  # not in the v1 Core+AMS cut
-src/mock/moonraker_client_mock_ifs_jacker.cpp  # not in the v1 Core+AMS cut
-src/mock/moonraker_client_mock_cfs.cpp  # not in the v1 Core+AMS cut
-src/mock/moonraker_client_mock_openams.cpp  # not in the v1 Core+AMS cut
-src/mock/moonraker_client_mock_lane_status.cpp  # not in the v1 Core+AMS cut
-src/mock/moonraker_client_mock_objects.cpp  # not in the v1 Core+AMS cut
-src/mock/moonraker_client_mock_print.cpp  # not in the v1 Core+AMS cut
-src/mock/moonraker_client_mock_queue.cpp  # not in the v1 Core+AMS cut
-src/mock/moonraker_client_mock_server.cpp  # not in the v1 Core+AMS cut
-src/mock/moonraker_client_mock_skips.cpp  # not in the v1 Core+AMS cut
-src/mock/moonraker_client_mock_spoolman.cpp  # not in the v1 Core+AMS cut
-src/mock/timelapse_host_mock.cpp  # not in the v1 Core+AMS cut
+src/api/status_snapshot_freshness.cpp  # serves only the concrete libhv client
 src/api/moonraker_discovery_sequence.cpp  # not in the v1 Core+AMS cut
 src/api/moonraker_file_transfer_api.cpp  # not in the v1 Core+AMS cut
 src/api/moonraker_request_tracker.cpp  # not in the v1 Core+AMS cut
@@ -99,17 +63,13 @@ src/api/moonraker_rest_api.cpp  # not in the v1 Core+AMS cut
 src/api/moonraker_spoolman_api.cpp  # scope decision 2026-08-12: unreachable while ESP discovery omits server.info#2; re-adding requires restoring these TUs + verifying flash budget; until then the UI entry points fail with an error toast
 src/api/moonraker_timelapse_api.cpp  # not in the v1 Core+AMS cut
 src/network/netd_protocol.cpp  # not in the v1 Core+AMS cut
-src/platform/input/touch_calibration_wrapper.cpp  # not in the v1 Core+AMS cut
-src/platform/usb/usb_automount.cpp  # not in the v1 Core+AMS cut
-src/platform/usb/usb_backend.cpp  # not in the v1 Core+AMS cut
-src/platform/usb/usb_backend_linux.cpp  # not in the v1 Core+AMS cut
-src/platform/usb/usb_backend_mock.cpp  # not in the v1 Core+AMS cut
-src/platform/usb/usb_manager.cpp  # not in the v1 Core+AMS cut
 src/api/webcam_service_health.cpp  # camera service health; only consumer is the excluded discovery sequence
 src/network/wifi_backend_mock.cpp  # not in the v1 Core+AMS cut
 src/network/wifi_backend_netd.cpp  # not in the v1 Core+AMS cut
 src/network/wifi_backend_networkmanager.cpp  # not in the v1 Core+AMS cut
 src/network/wifi_backend_wpa_supplicant.cpp  # not in the v1 Core+AMS cut
+src/network/wifi_wpa_ctrl_io.cpp  # not in the v1 Core+AMS cut
+src/network/wifi_dhcp_client.cpp  # the wpa_supplicant backend's DHCP client; ESP-IDF runs its own
 src/network/wifi_regdomain.cpp  # not in the v1 Core+AMS cut
 src/network/wifi_saved_config.cpp  # not in the v1 Core+AMS cut
 src/app_globals.cpp  # not in the v1 Core+AMS cut
@@ -120,23 +80,27 @@ src/application/ui_perf_report.cpp  # read only by ctl and the debug bundle, bot
 src/application/android_asset_extractor.cpp  # not in the v1 Core+AMS cut
 src/application/application.cpp  # not in the v1 Core+AMS cut
 src/application/asleep_status_wiring.cpp  # wires DisplayManager, which the firmware does not build
+src/application/chamber_light_sleep_wiring.cpp  # wires DisplayManager, which the firmware does not build
 src/application/application_sdl_shortcuts.cpp  # not in the v1 Core+AMS cut
+src/application/application_bootstrap.cpp  # Application members; application.cpp is excluded
+src/application/application_display.cpp  # Application members; application.cpp is excluded
+src/application/application_shutdown.cpp  # Application members; application.cpp is excluded
+src/application/application_startup.cpp  # Application members; application.cpp is excluded
 src/application/cjk_filename_glyphs.cpp  # HELIX_HAS_CJK=0: the firmware ships no CJK fonts
 src/application/color_transform.cpp  # not in the v1 Core+AMS cut
 src/application/demo_overlays.cpp  # not in the v1 Core+AMS cut
 src/application/detect_printer_cmd.cpp  # not in the v1 Core+AMS cut
 src/application/discovery_steps.cpp  # desktop tail: update checker, telemetry, wizard prompts, timelapse; the firmware runs discovery_steps_core.cpp
-src/application/display_manager.cpp  # not in the v1 Core+AMS cut
-src/application/display_sleep_controller.cpp  # not in the v1 Core+AMS cut
+src/application/display_manager.cpp  # display backends and init(); the firmware compiles display_manager_sleep.cpp and adopts its board display in display_esp.cpp
+src/application/sleep_input_wait.cpp  # parks fd-backed Linux input timers while asleep; the K-Touch reads touch from a queue, not an fd
 src/application/refresh_period_hold.cpp  # not in the v1 Core+AMS cut
 src/application/rotation_probe.cpp  # not in the v1 Core+AMS cut
-src/application/screen_hide_hold.cpp  # not in the v1 Core+AMS cut
 src/application/process_guards.cpp  # not in the v1 Core+AMS cut
 src/application/probe_egl_cmd.cpp  # DRM/EGL probe, no meaning on the firmware
 src/application/bench_gcode_cmd.cpp  # desktop/Linux measurement CLI, no meaning on the firmware
+src/application/bench_pin_kdf_cmd.cpp  # desktop/Linux measurement CLI, no meaning on the firmware
 src/application/printer_session.cpp  # not in the v1 Core+AMS cut
 src/application/error_classify.cpp  # not in the v1 Core+AMS cut
-src/application/fault_surface_correlation.cpp  # not in the v1 Core+AMS cut
 src/application/gcode_error_router.cpp  # not in the v1 Core+AMS cut
 src/application/gcode_narration_router.cpp  # not in the v1 Core+AMS cut
 src/application/gcode_response_routing.cpp  # not in the v1 Core+AMS cut
@@ -153,12 +117,26 @@ src/application/remote_screen_service.cpp  # no screen server on the K-Touch
 src/application/remote_screen_webcam.cpp  # no screen server on the K-Touch
 src/application/remote_pointer.cpp  # not in the v1 Core+AMS cut
 src/application/remote_screen_control.cpp  # no screen server on the K-Touch
+src/application/web_setup_devices.cpp  # Web Setup rides the screen server, which the K-Touch has none of
+src/application/web_setup_labels.cpp  # Web Setup rides the screen server, which the K-Touch has none of
+src/application/web_setup_layout.cpp  # Web Setup rides the screen server, which the K-Touch has none of
+src/application/web_setup_leds.cpp  # Web Setup rides the screen server, which the K-Touch has none of
+src/application/web_setup_materials.cpp  # Web Setup rides the screen server, which the K-Touch has none of
+src/application/web_setup_pin.cpp  # Web Setup rides the screen server, which the K-Touch has none of
+src/application/web_setup_files.cpp  # Web Setup rides the screen server, which the K-Touch has none of
+src/application/web_setup_history.cpp  # Web Setup rides the screen server, which the K-Touch has none of
+src/application/web_setup_plugins.cpp  # Web Setup rides the screen server, which the K-Touch has none of
+src/application/web_setup_settings.cpp  # Web Setup rides the screen server, which the K-Touch has none of
+src/application/web_setup_sounds.cpp  # Web Setup rides the screen server, which the K-Touch has none of
+src/application/web_setup_themes.cpp  # Web Setup rides the screen server, which the K-Touch has none of
+src/application/web_setup_zoffset.cpp  # Web Setup rides the screen server, which the K-Touch has none of
 src/application/splash_screen_manager.cpp  # not in the v1 Core+AMS cut
 src/application/xml_hot_reloader.cpp  # not in the v1 Core+AMS cut
 src/calibration/belt_capture.cpp  # not in the v1 Core+AMS cut
 src/calibration/belt_dsp_probe.cpp  # not in the v1 Core+AMS cut
 src/calibration/belt_gating.cpp  # not in the v1 Core+AMS cut
 src/calibration/belt_listen_session.cpp  # not in the v1 Core+AMS cut
+src/calibration/belt_pluck_run.cpp  # not in the v1 Core+AMS cut
 src/calibration/belt_settle.cpp  # not in the v1 Core+AMS cut
 src/calibration/belt_live_data.cpp  # not in the v1 Core+AMS cut
 src/calibration/belt_stream_client.cpp  # not in the v1 Core+AMS cut
@@ -168,18 +146,27 @@ src/calibration/belt_tune_session.cpp  # not in the v1 Core+AMS cut
 src/calibration/calibration_abort.cpp  # not in the v1 Core+AMS cut
 src/calibration/input_shaper_calibrator.cpp  # not in the v1 Core+AMS cut
 src/calibration/live_sweep_preview.cpp  # not in the v1 Core+AMS cut
-src/calibration/pitch_estimator.cpp  # not in the v1 Core+AMS cut
 src/calibration/pluck_aggregator.cpp  # not in the v1 Core+AMS cut
-src/calibration/pluck_detector.cpp  # not in the v1 Core+AMS cut
+src/calibration/pluck_engine.cpp  # not in the v1 Core+AMS cut
+src/calibration/pluck_onsets.cpp  # not in the v1 Core+AMS cut
 src/calibration/shaper_response.cpp  # not in the v1 Core+AMS cut
 src/calibration/shaper_selection.cpp  # not in the v1 Core+AMS cut
 src/calibration/sweep_response_estimator.cpp  # not in the v1 Core+AMS cut
 src/calibration/sweep_synth.cpp  # not in the v1 Core+AMS cut
 src/helix_splash.cpp  # not in the v1 Core+AMS cut
 src/helix_watchdog.cpp  # not in the v1 Core+AMS cut
+src/helix_verify_main.cpp  # entry point of helix-verify, an installer tool for Linux printers
 src/main.cpp  # not in the v1 Core+AMS cut
 src/print/thumbnail_processor.cpp  # not in the v1 Core+AMS cut
+src/print/timelapse_download.cpp  # not in the v1 Core+AMS cut
+src/print/timelapse_player_decoder.cpp  # not in the v1 Core+AMS cut
+src/print/timelapse_playback.cpp  # not in the v1 Core+AMS cut
 src/print/timelapse_thumbnailer.cpp  # not in the v1 Core+AMS cut
+src/print/timelapse_frame_source_ffmpeg.cpp  # not in the v1 Core+AMS cut
+src/print/timelapse_stream.cpp  # not in the v1 Core+AMS cut
+src/print/timelapse_stream_server.cpp  # not in the v1 Core+AMS cut
+src/api/http_range_reader.cpp  # desktop HTTP transport; the ESP32 lane opens no range readers
+src/print/timelapse_yuv.cpp  # not in the v1 Core+AMS cut
 src/printer/ams_backend_mock.cpp  # NOT the blanket rule: this one IS compiled, but only on the CONFIG_HELIX_MOCK_PRINTER arm (MOCK_SRCS in CMakeLists.txt), never in the default build
 src/printer/ams_backend_mock_identity.cpp  # NOT the blanket rule: this one IS compiled, but only on the CONFIG_HELIX_MOCK_PRINTER arm (MOCK_SRCS in CMakeLists.txt), never in the default build
 src/printer/detection_manager.cpp  # not in the v1 Core+AMS cut
@@ -196,6 +183,7 @@ src/printer/spoolman_active_spool_sync.cpp  # scope decision 2026-08-12: unreach
 src/printer/spoolman_manager.cpp  # scope decision 2026-08-12: unreachable while ESP discovery omits server.info#2; re-adding requires restoring these TUs + verifying flash budget; until then the UI entry points fail with an error toast
 src/printer/spoolman_types.cpp  # scope decision 2026-08-12: unreachable while ESP discovery omits server.info#2; re-adding requires restoring these TUs + verifying flash budget; until then the UI entry points fail with an error toast
 src/printer/timelapse_state.cpp  # scope decision 2026-08-12: unreachable while ESP discovery omits server.info#2; re-adding requires restoring these TUs + verifying flash budget
+src/printer/tool_map_draft.cpp  # kept off the K-Touch image for size: a management screen (#1918)
 src/printer/u1_stock_detection_source.cpp  # not in the v1 Core+AMS cut
 src/rendering/bed_mesh_buffer.cpp  # not in the v1 Core+AMS cut
 src/rendering/bed_mesh_coordinate_transform.cpp  # not in the v1 Core+AMS cut
@@ -211,10 +199,14 @@ src/rendering/gcode_crease_shading.cpp  # not in the v1 Core+AMS cut
 src/rendering/gcode_data_source.cpp  # not in the v1 Core+AMS cut
 src/rendering/gcode_geometry_builder.cpp  # not in the v1 Core+AMS cut
 src/rendering/gcode_gles_renderer.cpp  # not in the v1 Core+AMS cut
+src/rendering/gcode_gles_renderer_worker.cpp  # not in the v1 Core+AMS cut
+src/rendering/gcode_gles_renderer_draw.cpp  # not in the v1 Core+AMS cut
+src/rendering/gcode_gles_renderer_state.cpp  # not in the v1 Core+AMS cut
 src/rendering/gcode_layer_cache.cpp  # not in the v1 Core+AMS cut
 src/rendering/gcode_layer_index.cpp  # not in the v1 Core+AMS cut
 src/rendering/gcode_layer_renderer.cpp  # not in the v1 Core+AMS cut
 src/rendering/gcode_projection.cpp  # not in the v1 Core+AMS cut
+src/rendering/gcode_render_worker.cpp  # not in the v1 Core+AMS cut
 src/rendering/gcode_raster.cpp  # not in the v1 Core+AMS cut
 src/rendering/gcode_selection_state.cpp  # not in the v1 Core+AMS cut
 src/rendering/gcode_selection_style.cpp  # not in the v1 Core+AMS cut
@@ -223,83 +215,66 @@ src/rendering/gcode_streaming_controller.cpp  # not in the v1 Core+AMS cut
 src/rendering/geometry_budget_manager.cpp  # not in the v1 Core+AMS cut
 src/rendering/gl_entry_points.cpp  # not in the v1 Core+AMS cut
 src/rendering/gles2_loader.cpp  # not in the v1 Core+AMS cut
+src/rendering/jpeg_encode.cpp  # no screen server on the K-Touch: nothing to encode
+src/rendering/part_thumbnail.cpp  # generated test prints come from calibration overlays the firmware leaves out
 src/spoolman/spoolman_slot_saver.cpp  # scope decision 2026-08-12: unreachable while ESP discovery omits server.info#2; re-adding requires restoring these TUs + verifying flash budget; until then the UI entry points fail with an error toast
-src/system/alsa_sound_backend.cpp  # not in the v1 Core+AMS cut
-src/system/android_update_source.cpp  # Android only
-src/system/bluetooth_loader.cpp  # not in the v1 Core+AMS cut
-src/system/brother_pt_bt_printer.cpp  # not in the v1 Core+AMS cut
-src/system/brother_pt_protocol.cpp  # not in the v1 Core+AMS cut
-src/system/brother_ql_bt_printer.cpp  # not in the v1 Core+AMS cut
-src/system/brother_ql_printer.cpp  # not in the v1 Core+AMS cut
-src/system/brother_ql_protocol.cpp  # not in the v1 Core+AMS cut
-src/system/bt_discovery_run.cpp  # not in the v1 Core+AMS cut
-src/system/bt_print_utils.cpp  # not in the v1 Core+AMS cut
-src/system/camera_frame.cpp  # not in the v1 Core+AMS cut
-src/system/camera_stream.cpp  # not in the v1 Core+AMS cut
-src/system/cli_args.cpp  # not in the v1 Core+AMS cut
-src/system/crash_error_log_sink.cpp  # not in the v1 Core+AMS cut
-src/system/crash_handler.cpp  # not in the v1 Core+AMS cut
-src/system/crash_record.cpp  # not in the v1 Core+AMS cut
-src/system/crash_history.cpp  # not in the v1 Core+AMS cut
-src/system/crash_reporter.cpp  # not in the v1 Core+AMS cut
-src/system/debug_bundle_collector.cpp  # not in the v1 Core+AMS cut
-src/system/diag_upload_gate.cpp  # not in the v1 Core+AMS cut
-src/system/helix_cache_dir.cpp  # firmware provides its own get_helix_cache_dir in helixapp_platform_stubs2.cpp
-src/system/helix_display_telemetry.cpp  # not in the v1 Core+AMS cut
-src/system/helix_lvgl_anomaly.cpp  # not in the v1 Core+AMS cut
-src/system/helix_version.cpp  # not in the v1 Core+AMS cut
-src/system/host_census.cpp  # not in the v1 Core+AMS cut
-src/system/http_android.cpp  # not in the v1 Core+AMS cut
-src/system/ingest_client.cpp  # rides tls_trust; the firmware has no TLS
-src/system/ipp_printer.cpp  # not in the v1 Core+AMS cut
-src/system/ipp_protocol.cpp  # not in the v1 Core+AMS cut
-src/system/klippy_frame_decoder.cpp  # decodes klippy's UDS accel stream for the belt tuner, which requires co-location with klippy
-src/system/label_bitmap.cpp  # not in the v1 Core+AMS cut
-src/system/label_printer.cpp  # not in the v1 Core+AMS cut
-src/system/label_printer_settings.cpp  # not in the v1 Core+AMS cut
-src/system/label_printer_utils.cpp  # not in the v1 Core+AMS cut
-src/system/label_renderer.cpp  # not in the v1 Core+AMS cut
-src/system/log_collector.cpp  # not in the v1 Core+AMS cut
-src/system/log_path_probe.cpp  # not in the v1 Core+AMS cut
-src/system/logging_init.cpp  # not in the v1 Core+AMS cut
-src/system/lvgl_log_handler.cpp  # not in the v1 Core+AMS cut
-src/system/lvgl_thread_check.cpp  # debug-only thread check; the firmware lv_conf.h never enables the hook
-src/system/makeid_bt_printer.cpp  # not in the v1 Core+AMS cut
-src/system/makeid_protocol.cpp  # not in the v1 Core+AMS cut
-src/system/memory_profiling.cpp  # not in the v1 Core+AMS cut
-src/system/mock_performance_source.cpp  # not in the v1 Core+AMS cut
-src/system/moonraker_local_probe.cpp  # not in the v1 Core+AMS cut
-src/system/moonraker_performance_source.cpp  # not in the v1 Core+AMS cut
-src/system/niimbot_bt_printer.cpp  # not in the v1 Core+AMS cut
-src/system/niimbot_protocol.cpp  # not in the v1 Core+AMS cut
-src/system/phomemo_bt_printer.cpp  # not in the v1 Core+AMS cut
-src/system/phomemo_printer.cpp  # not in the v1 Core+AMS cut
-src/system/phomemo_protocol.cpp  # not in the v1 Core+AMS cut
-src/system/platform_info.cpp  # not in the v1 Core+AMS cut
-src/system/pwg_raster.cpp  # not in the v1 Core+AMS cut
-src/system/pwm_sound_backend.cpp  # not in the v1 Core+AMS cut
-src/system/qr_decoder.cpp  # not in the v1 Core+AMS cut
-src/system/release_page.cpp  # not in the v1 Core+AMS cut
+src/sound/alsa_sound_backend.cpp  # not in the v1 Core+AMS cut
+src/update/android_update_source.cpp  # Android only
+src/update/auto_update_schedule.cpp  # read only by update_checker, which is off the firmware
+src/application/cli_args.cpp  # not in the v1 Core+AMS cut
+src/diagnostics/compressed_record_log.cpp  # the log ring's store; logging_init.cpp, its only user, is not in the v1 Core+AMS cut
+src/diagnostics/crash_error_log_sink.cpp  # not in the v1 Core+AMS cut
+src/diagnostics/crash_handler.cpp  # not in the v1 Core+AMS cut
+src/diagnostics/crash_record.cpp  # not in the v1 Core+AMS cut
+src/diagnostics/crash_history.cpp  # not in the v1 Core+AMS cut
+src/diagnostics/crash_reporter.cpp  # not in the v1 Core+AMS cut
+src/diagnostics/debug_bundle_collector.cpp  # not in the v1 Core+AMS cut
+src/diagnostics/diag_upload_gate.cpp  # not in the v1 Core+AMS cut
+src/settings/helix_cache_dir.cpp  # firmware provides its own get_helix_cache_dir in helixapp_platform_stubs2.cpp
+src/diagnostics/helix_display_telemetry.cpp  # not in the v1 Core+AMS cut
+src/diagnostics/helix_lvgl_anomaly.cpp  # not in the v1 Core+AMS cut
+src/core/helix_version.cpp  # not in the v1 Core+AMS cut
+src/diagnostics/host_census.cpp  # not in the v1 Core+AMS cut
+src/diagnostics/kernel_log.cpp  # not in the v1 Core+AMS cut
+src/platform/http_android.cpp  # not in the v1 Core+AMS cut
+src/diagnostics/ingest_client.cpp  # rides tls_trust; the firmware has no TLS
+src/klipper/klippy_frame_decoder.cpp  # decodes klippy's UDS accel stream for the belt tuner, which requires co-location with klippy
+src/diagnostics/log_collector.cpp  # not in the v1 Core+AMS cut
+src/diagnostics/log_path_probe.cpp  # not in the v1 Core+AMS cut
+src/diagnostics/logging_init.cpp  # not in the v1 Core+AMS cut
+src/diagnostics/lvgl_log_handler.cpp  # not in the v1 Core+AMS cut
+src/core/lvgl_thread_check.cpp  # debug-only thread check; the firmware lv_conf.h never enables the hook
+src/diagnostics/memory_profiling.cpp  # not in the v1 Core+AMS cut
+src/diagnostics/mock_performance_source.cpp  # not in the v1 Core+AMS cut
+src/klipper/moonraker_local_probe.cpp  # not in the v1 Core+AMS cut
+src/diagnostics/moonraker_performance_source.cpp  # not in the v1 Core+AMS cut
+src/platform/platform_info.cpp  # not in the v1 Core+AMS cut
+src/sound/pwm_sound_backend.cpp  # not in the v1 Core+AMS cut
+src/update/release_page.cpp  # not in the v1 Core+AMS cut
+src/sound/render_source_slot.cpp  # not in the v1 Core+AMS cut
 src/core/base64_field.cpp  # libhv base64; its callers, the netd protocol and the IPv4 revert record, are Linux-only
+src/core/process_table.cpp  # reads /proc, which the firmware has none of; its callers are the Linux netd and diagnostics paths
 src/core/run_capture.cpp  # popen, which the firmware has none of; only the Linux and macOS platform paths call it
-src/system/screen_locality.cpp  # not in the v1 Core+AMS cut
-src/system/screensaver_usage.cpp  # not in the v1 Core+AMS cut
-src/system/screenshot.cpp  # not in the v1 Core+AMS cut
-src/system/sdl_sound_backend.cpp  # not in the v1 Core+AMS cut
-src/system/sheet_label_layout.cpp  # not in the v1 Core+AMS cut
-src/system/snapshot_qr_scanner.cpp  # not in the v1 Core+AMS cut
-src/system/sound_synthesis.cpp  # not in the v1 Core+AMS cut
-src/system/install_provenance.cpp  # telemetry only, not in the v1 Core+AMS cut
-src/system/telemetry_manager.cpp  # not in the v1 Core+AMS cut
-src/system/tls_trust.cpp  # the concrete libhv client; the firmware has no TLS
-src/system/tracker_module_mod.cpp  # not in the v1 Core+AMS cut
-src/system/tracker_player.cpp  # not in the v1 Core+AMS cut
-src/system/update_checker.cpp  # not in the v1 Core+AMS cut
-src/system/update_gate.cpp  # not in the v1 Core+AMS cut
-src/system/upgrade_nudge.cpp  # not in the v1 Core+AMS cut
-src/system/usb_printer_detector.cpp  # not in the v1 Core+AMS cut
-src/system/usb_scanner_monitor.cpp  # not in the v1 Core+AMS cut
-src/system/wizard_step.cpp  # not in the v1 Core+AMS cut
+src/platform/screen_locality.cpp  # not in the v1 Core+AMS cut
+src/diagnostics/screensaver_usage.cpp  # not in the v1 Core+AMS cut
+src/diagnostics/screenshot.cpp  # not in the v1 Core+AMS cut
+src/sound/sdl_sound_backend.cpp  # not in the v1 Core+AMS cut
+src/sound/sound_synthesis.cpp  # not in the v1 Core+AMS cut
+src/update/install_provenance.cpp  # telemetry, the startup config relink and plugin self-heal, which read /etc service definitions the firmware has none of
+src/platform/install_root_cwd.cpp  # chdir() into the install tree; ESP-IDF has no chdir() and the firmware has no install tree
+src/diagnostics/telemetry_manager.cpp  # not in the v1 Core+AMS cut
+src/diagnostics/telemetry_outcomes.cpp  # telemetry only, not in the v1 Core+AMS cut
+src/diagnostics/usage_history.cpp  # telemetry only, not in the v1 Core+AMS cut
+src/network/tls_trust.cpp  # the concrete libhv client; the firmware has no TLS
+src/sound/tracker_module_mod.cpp  # not in the v1 Core+AMS cut
+src/sound/tracker_player.cpp  # not in the v1 Core+AMS cut
+src/update/update_checker.cpp  # not in the v1 Core+AMS cut
+src/update/update_gate.cpp  # not in the v1 Core+AMS cut
+src/update/helix_verify.cpp  # helix-verify's command line, an installer tool for Linux printers
+src/update/update_rollback.cpp  # the firmware updates by OTA; the in-app installer it backs is off the firmware
+src/update/upgrade_nudge.cpp  # not in the v1 Core+AMS cut
+src/update/recovery_plan.cpp  # the recovery app compiles it (firmware/helixscreen-recovery); the main app only hands off
+src/settings/wizard_step.cpp  # not in the v1 Core+AMS cut
 src/ui/notify/action_prompt_modal.cpp  # not in the v1 Core+AMS cut
 src/ui/gcode/gcode_viewer_loader.cpp  # G-code viewer file loading, compiled out with the viewer (HELIX_HAS_GCODE_VIEWER=0); its no-op API stays in ui_gcode_viewer.cpp
 src/ui/gcode/gcode_viewer_input.cpp  # G-code viewer touch input, compiled out with the viewer (HELIX_HAS_GCODE_VIEWER=0); its no-op API stays in ui_gcode_viewer.cpp
@@ -312,42 +287,75 @@ src/ui/modals/ui_spaghetti_detection_modal.cpp  # not in the v1 Core+AMS cut
 src/ui/modals/toolhead_preset_config_modal.cpp  # the Toolhead widget, compiled out (HELIX_HAS_TOOLHEAD_WIDGET=0); the Motion panel stays
 src/ui/panel_widgets/toolhead_preset_slots.cpp  # the Toolhead widget, compiled out (HELIX_HAS_TOOLHEAD_WIDGET=0); the Motion panel stays
 src/ui/panel_widgets/toolhead_widget.cpp  # the Toolhead widget, compiled out (HELIX_HAS_TOOLHEAD_WIDGET=0); the Motion panel stays
+src/ui/ui_side_band.cpp  # the ultrawide side band, compiled out (HELIX_HAS_SIDE_BAND=0); the K-Touch panel is never ultrawide
 src/ui/panel_widgets/gcode_console_widget.cpp  # the home Console widget, compiled out (HELIX_HAS_CONSOLE=0): the K-Touch feature profile
+src/ui/panel_widgets/gcode_console_model.cpp  # used only by the home Console widget (HELIX_HAS_CONSOLE=0)
 src/ui/controls/ui_panel_console.cpp  # the G-code console, compiled out (HELIX_HAS_CONSOLE=0): the K-Touch feature profile
 src/ui/controls/console_filter_engine.cpp  # used only by the G-code console (HELIX_HAS_CONSOLE=0)
 src/ui/controls/console_line.cpp  # used only by the G-code console (HELIX_HAS_CONSOLE=0)
 src/ui/settings/ui_overlay_console_settings.cpp  # the console settings, opened only from the console (HELIX_HAS_CONSOLE=0)
 src/ui/debug/ui_snake_game.cpp  # the Snake easter egg, compiled out (HELIX_HAS_SNAKE_GAME=0): the K-Touch feature profile
+src/ui/controls/ui_panel_host_terminal.cpp  # the Host Terminal, compiled out (HELIX_HAS_HOST_TERMINAL=0): no pty on the firmware
 src/ui/calibration/pid_progress_tracker.cpp  # not in the v1 Core+AMS cut
+src/ui/calibration/calibration_intro_text.cpp  # only the excluded calibration intros use it; not in the v1 Core+AMS cut
 src/ui/notify/recovery_fault_modal.cpp  # not in the v1 Core+AMS cut
 src/ui/notify/recovery_modal_presenter.cpp  # not in the v1 Core+AMS cut
-src/system/splash_asset_choice.cpp  # not in the v1 Core+AMS cut
+src/content/splash_asset_choice.cpp  # not in the v1 Core+AMS cut
 src/ui/splash_screen.cpp  # not in the v1 Core+AMS cut
+src/ui/filament/ui_ams_tool_map_overlay.cpp  # kept off the K-Touch image for size: a management screen (#1918)
 src/ui/filament/ui_ams_tool_text.cpp  # not in the v1 Core+AMS cut
+src/ui/filament/ui_ams_path_sensors_overlay.cpp  # kept off the K-Touch image for size: AMS display polish (#1918)
+src/printer/ams_path_sensors.cpp  # kept off the K-Touch image for size: AMS display polish (#1918)
+src/printer/ams_state_path_sensors.cpp  # kept off the K-Touch image for size: AMS display polish (#1918)
 src/ui/ui_language_refresh.cpp  # not in the v1 Core+AMS cut
 src/ui/notify/ui_crash_report_modal.cpp  # not in the v1 Core+AMS cut
 src/ui/notify/ui_fatal_error.cpp  # not in the v1 Core+AMS cut
+src/ui/notify/ui_volume_hud.cpp  # not in the v1 Core+AMS cut
 src/ui/calibration/ui_frequency_response_chart.cpp  # not in the v1 Core+AMS cut
 src/ui/components/ui_icon_loader.cpp  # not in the v1 Core+AMS cut
 src/ui/printers/ui_overlay_printer_image_tagger.cpp  # compiled out by HELIX_HAS_IMAGE_TAGGER=0
+src/printer/printer_dashboard_model.cpp  # the Printers dashboard: the K-Touch keeps the switcher menu
+src/printer/printer_peek.cpp  # the Printers dashboard: the K-Touch keeps the switcher menu
+src/ui/printers/ui_printer_dashboard_overlay.cpp  # the Printers dashboard: the K-Touch keeps the switcher menu
 src/ui/components/ui_overlay_qr_scanner.cpp  # not in the v1 Core+AMS cut
 src/ui/print/ui_overlay_timelapse_install.cpp  # scope decision 2026-08-12: unreachable while ESP discovery omits server.info#2; re-adding requires restoring these TUs + verifying flash budget
 src/ui/print/ui_overlay_timelapse_settings.cpp  # scope decision 2026-08-12: unreachable while ESP discovery omits server.info#2; re-adding requires restoring these TUs + verifying flash budget
+src/ui/print/ui_overlay_timelapse_player.cpp  # the in-app player belongs to the viewer, which is gated off here
 src/ui/print/ui_overlay_timelapse_videos.cpp  # viewer UI is gated off here; its helix::ui entry points and the global accessors are stubbed in excluded_subsystems_stub.cpp, which is where kept callers resolve them
 src/ui/calibration/ui_panel_bed_mesh.cpp  # not in the v1 Core+AMS cut
 src/ui/calibration/ui_belt_path_sketch.cpp  # only the Belt Tension panel draws it; not in the v1 Core+AMS cut
 src/ui/calibration/ui_belt_gap_gauge.cpp  # only the Belt Tension panel draws it; not in the v1 Core+AMS cut
+src/ui/calibration/ui_belt_pluck.cpp  # only the Belt Tension panel uses it; not in the v1 Core+AMS cut
+src/ui/calibration/belt_pluck_gate.cpp  # only the Belt Tension panel uses it; not in the v1 Core+AMS cut
+src/ui/calibration/ui_pluck_animation.cpp  # only the Belt Tension panel draws it; not in the v1 Core+AMS cut
 src/ui/calibration/ui_belt_retest_menu.cpp  # only the Belt Tension panel raises it; not in the v1 Core+AMS cut
 src/ui/calibration/ui_belt_names_modal.cpp  # only the Belt Tension panel raises it; not in the v1 Core+AMS cut
+src/ui/calibration/ui_belt_settle_modal.cpp  # only the Belt Tension panel raises it; not in the v1 Core+AMS cut
 src/ui/calibration/ui_belt_path_names.cpp  # only the Belt Tension screens name paths; not in the v1 Core+AMS cut
 src/ui/calibration/ui_panel_belt_tension.cpp  # not in the v1 Core+AMS cut
 src/ui/calibration/ui_panel_calibration_pid.cpp  # not in the v1 Core+AMS cut
+src/ui/calibration/ui_heater_response_sketch.cpp  # only the heater calibration panel draws it
 src/ui/calibration/ui_panel_calibration_tool_offset.cpp  # not in the v1 Core+AMS cut
+src/ui/calibration/ui_calibration_routine_overlay.cpp  # the routine screen; its ScriptedStep drives the printer outside the v1 Core+AMS cut
+src/ui/calibration/scripted_step.cpp  # only the excluded routine screen runs it
 src/ui/calibration/ui_stepper_resonance_cal_modal.cpp  # not in the v1 Core+AMS cut
+src/ui/calibration/ui_calibration_holds.cpp  # its routine starter serves only screens outside the v1 Core+AMS cut
+src/calibration/calibration_result_choices.cpp  # its result pages are on screens outside the v1 Core+AMS cut
+src/ui/calibration/ui_calibration_result.cpp  # its result pages are on screens outside the v1 Core+AMS cut
+src/ui/calibration/ui_calibration_time.cpp  # its time lines are on screens outside the v1 Core+AMS cut
 src/ui/calibration/ui_panel_calibration_pa.cpp  # not in the v1 Core+AMS cut
 src/ui/calibration/ui_overlay_pa_tuning.cpp  # not in the v1 Core+AMS cut
+src/ui/calibration/ui_overlay_first_layer_coach.cpp  # not in the v1 Core+AMS cut
+src/printer/pa_nonlinear_tuning.cpp  # only the PA tuning overlay uses it
+src/printer/pa_tower_plan.cpp  # only the PA tuning overlays use it
+src/ui/calibration/ui_overlay_pa_nonlinear.cpp  # not in the v1 Core+AMS cut
+src/ui/calibration/ui_pa_tower.cpp  # only the PA tuning overlays draw it; not in the v1 Core+AMS cut
+src/ui/calibration/pa_tower_start.cpp  # only the PA tuners use it
 src/ui/filament/ui_head_picker.cpp  # not in the v1 Core+AMS cut
 src/ui/calibration/ui_panel_calibration_zoffset.cpp  # not in the v1 Core+AMS cut
+src/ui/calibration/calibration_run_steps.cpp  # wraps the calibration panels, none in the cut
+src/ui/calibration/ui_calibration_run_overlay.cpp  # the guided run; its steps are excluded
+src/ui/calibration/calibration_live_card.cpp  # the guided run's live card; the run is excluded
 src/ui/debug/ui_panel_glyphs.cpp  # not in the v1 Core+AMS cut
 src/ui/calibration/ui_panel_input_shaper.cpp  # not in the v1 Core+AMS cut
 src/ui/debug/ui_panel_memory_stats.cpp  # not in the v1 Core+AMS cut
@@ -359,6 +367,7 @@ src/ui/settings/ui_ipv4_revert_retry.cpp  # static IPv4 revert retries; no ESP32
 src/ui/settings/ui_settings_barcode_scanner.cpp  # not in the v1 Core+AMS cut
 src/ui/settings/ui_settings_label_printer.cpp  # not in the v1 Core+AMS cut
 src/ui/settings/ui_settings_telemetry_data.cpp  # the firmware has no telemetry queue to show; the row is hidden there
+src/ui/settings/ui_update_notify_modal.cpp  # the update-available dialog; the firmware flashes whole and never runs UpdateChecker, stubbed in helixapp_platform_stubs2.cpp
 src/ui/calibration/ui_shaper_sweep_chart.cpp  # not in the v1 Core+AMS cut
 src/ui/filament/ui_spoolman_context_menu.cpp  # scope decision 2026-08-12: unreachable while ESP discovery omits server.info#2; re-adding requires restoring these TUs + verifying flash budget; until then the UI entry points fail with an error toast
 src/ui/filament/ui_spoolman_edit_modal.cpp  # scope decision 2026-08-12: unreachable while ESP discovery omits server.info#2; re-adding requires restoring these TUs + verifying flash budget; until then the UI entry points fail with an error toast
@@ -373,10 +382,11 @@ src/ui/wizard/ui_wizard_filament_sensor_select.cpp  # not in the v1 Core+AMS cut
 src/ui/wizard/ui_wizard_hardware_selector.cpp  # not in the v1 Core+AMS cut
 src/ui/wizard/ui_wizard_heater_select.cpp  # not in the v1 Core+AMS cut
 src/ui/wizard/ui_wizard_helpers.cpp  # not in the v1 Core+AMS cut
-src/ui/wizard/ui_wizard_input_shaper.cpp  # not in the v1 Core+AMS cut
+src/ui/wizard/ui_wizard_calibration.cpp  # opens the guided run, whose steps drive excluded panels
 src/ui/wizard/ui_wizard_language_chooser.cpp  # not in the v1 Core+AMS cut
 src/ui/wizard/ui_wizard_led_select.cpp  # not in the v1 Core+AMS cut
 src/ui/wizard/ui_wizard_printer_identify.cpp  # not in the v1 Core+AMS cut
+src/ui/wizard/ui_wizard_screen_power.cpp  # not in the v1 Core+AMS cut
 src/ui/wizard/ui_wizard_preferences.cpp  # not in the v1 Core+AMS cut
 src/ui/wizard/ui_wizard_summary.cpp  # not in the v1 Core+AMS cut
 src/ui/wizard/ui_wizard_telemetry.cpp  # not in the v1 Core+AMS cut
@@ -385,8 +395,8 @@ src/ui/wizard/ui_wizard_wifi.cpp  # not in the v1 Core+AMS cut
 src/ui/upgrade_banner.cpp  # not in the v1 Core+AMS cut
 src/ui/gcode/view_gestures.cpp  # two-finger gestures for the 3D G-code viewer and 3D bed mesh, both compiled out (HELIX_HAS_GCODE_VIEWER=0, HELIX_HAS_BED_MESH_3D=0)
 
-src/system/jz_pwm_sound_backend.cpp  # AD5X-only: exec's the Linux fx-pwm child; no process model on ESP32
-src/system/pcm_pipe_sound_backend.cpp  # MIPS-only: spawns a child aplay; no process model on ESP32
+src/sound/jz_pwm_sound_backend.cpp  # AD5X-only: exec's the Linux fx-pwm child; no process model on ESP32
+src/sound/pcm_pipe_sound_backend.cpp  # MIPS-only: spawns a child aplay; no process model on ESP32
 src/ui/components/ui_selector_model.cpp  # selector model for the wizard printer step, not in the v1 Core+AMS cut
 src/printer/k2_stock_detection_source.cpp  # not in the v1 Core+AMS cut
 src/plugin/plugin_permissions.cpp  # not in the v1 Core+AMS cut
@@ -394,37 +404,73 @@ src/plugin/plugin_manifest.cpp  # not in the v1 Core+AMS cut
 src/plugin/lua_runtime.cpp  # not in the v1 Core+AMS cut
 src/plugin/plugin_backend_app.cpp  # not in the v1 Core+AMS cut
 src/plugin/lua_bind_core.cpp  # not in the v1 Core+AMS cut
-src/plugin/lua_bind_ui.cpp  # not in the v1 Core+AMS cut
+src/ui/plugin/lua_bind_ui.cpp  # not in the v1 Core+AMS cut
 src/plugin/lua_bind_printer.cpp  # not in the v1 Core+AMS cut
 src/plugin/lua_bind_moonraker.cpp  # not in the v1 Core+AMS cut
 src/plugin/lua_bind_io.cpp  # not in the v1 Core+AMS cut
-src/plugin/plugin_host.cpp  # not in the v1 Core+AMS cut
-src/plugin/plugin_xml_policy.cpp  # not in the v1 Core+AMS cut
+src/ui/plugin/plugin_host.cpp  # not in the v1 Core+AMS cut
+src/ui/plugin/plugin_xml_policy.cpp  # not in the v1 Core+AMS cut
 src/plugin/lua_bind_widget.cpp  # not in the v1 Core+AMS cut
-src/plugin/lua_bind_canvas.cpp  # not in the v1 Core+AMS cut
-src/plugin/lua_panel_widget.cpp  # not in the v1 Core+AMS cut
-src/plugin/plugin_overlay_host.cpp  # not in the v1 Core+AMS cut
-src/plugin/plugin_settings_overlay.cpp  # not in the v1 Core+AMS cut
-src/plugin/plugin_consent.cpp  # not in the v1 Core+AMS cut
-src/plugin/plugins_overlay.cpp  # not in the v1 Core+AMS cut
+src/ui/plugin/lua_bind_canvas.cpp  # not in the v1 Core+AMS cut
+src/ui/plugin/lua_panel_widget.cpp  # not in the v1 Core+AMS cut
+src/ui/plugin/plugin_overlay_host.cpp  # not in the v1 Core+AMS cut
+src/ui/plugin/plugin_settings_overlay.cpp  # not in the v1 Core+AMS cut
+src/ui/plugin/plugin_consent.cpp  # not in the v1 Core+AMS cut
+src/ui/plugin/plugins_overlay.cpp  # not in the v1 Core+AMS cut
 src/plugin/plugin_source.cpp  # not in the v1 Core+AMS cut
 src/plugin/plugin_source_app.cpp  # not in the v1 Core+AMS cut
 src/plugin/plugin_dir_watcher.cpp  # not in the v1 Core+AMS cut
-src/plugin/plugin_canvas.cpp  # not in the v1 Core+AMS cut
+src/plugin/plugin_host_api.cpp  # not in the v1 Core+AMS cut
+src/ui/plugin/plugin_canvas.cpp  # not in the v1 Core+AMS cut
 src/network/wifi_link_monitor.cpp  # only consumers are application.cpp and the debug bundle, both excluded
 src/ui/ui_presentation_gate.cpp  # not in the v1 Core+AMS cut
-src/plugin/plugin_dialog.cpp  # not in the v1 Core+AMS cut
-src/plugin/plugin_presenter.cpp  # not in the v1 Core+AMS cut
-src/plugin/plugin_surfaces.cpp  # not in the v1 Core+AMS cut
-src/plugin/plugin_consts.cpp  # not in the v1 Core+AMS cut
-src/system/jpeg_encode.cpp  # no screen server on the K-Touch: nothing to encode
-src/system/http_listen_socket.cpp  # only the screen server and the mock file server listen
-src/system/random_bytes.cpp  # its callers (telemetry, screen server pairing) are not in the firmware
-src/system/android_lan_route.cpp  # Android only
-src/utils/lan_host.cpp  # only the Android LAN routing uses it
+src/ui/plugin/plugin_dialog.cpp  # not in the v1 Core+AMS cut
+src/ui/plugin/plugin_presenter.cpp  # not in the v1 Core+AMS cut
+src/ui/plugin/plugin_surfaces.cpp  # not in the v1 Core+AMS cut
+src/ui/plugin/plugin_consts.cpp  # not in the v1 Core+AMS cut
+src/network/http_listen_socket.cpp  # only the screen server and the mock file server listen
+src/platform/android_lan_route.cpp  # Android only
+src/platform/android_local_network.cpp  # Android only
+src/platform/ios_storage.cpp  # iOS only
+src/print/timelapse_frame_source_android.cpp  # Android only
+src/core/lan_host.cpp  # only the Android LAN routing uses it
 src/plugin/lua_bind_sound.cpp  # not in the v1 Core+AMS cut
 src/ui/components/ui_icon_image.cpp  # not in the v1 Core+AMS cut
 src/ui/print/ui_timelapse_macro_card.cpp  # scope decision 2026-08-12: unreachable while ESP discovery omits server.info#2; re-adding requires restoring these TUs + verifying flash budget
-src/plugin/plugin_table.cpp  # not in the v1 Core+AMS cut
-src/plugin/lua_bind_table.cpp  # not in the v1 Core+AMS cut
+src/ui/plugin/plugin_table.cpp  # not in the v1 Core+AMS cut
+src/ui/plugin/lua_bind_table.cpp  # not in the v1 Core+AMS cut
 src/ui/calibration/calibration_owned_heat.cpp
+src/update/firmware_update.cpp  # firmware updates run on the printer's host; the K-Touch has no flasher to drive
+src/update/firmware_update_runner.cpp  # firmware updates run on the printer's host; the K-Touch has no flasher to drive
+src/update/update_manager_status.cpp  # read only by update_checker and the Firmware Update page, both off the firmware
+src/ui/settings/ui_settings_firmware_update.cpp  # firmware updates run on the printer's host; the K-Touch has no flasher to drive
+src/update/firmware_update_check.cpp  # firmware updates run on the printer's host; the K-Touch has no flasher to drive
+src/ui/panel_widgets/clock_face_view.cpp  # hosts the screensaver painters, which the firmware builds none of
+src/ui/panel_widgets/clock_face_picker.cpp  # picks among the screensaver painters, which the firmware builds none of
+src/ui/display_sleep_listener.cpp  # not in the v1 Core+AMS cut
+src/platform/render_scale.cpp  # render scale rule: Android SDL and Linux fbdev/DRM drivers
+src/printer/tip_forming_flow.cpp  # not in the v1 Core+AMS cut
+src/ui/calibration/tip_forming_runner.cpp  # not in the v1 Core+AMS cut
+src/ui/calibration/ui_tip_forming_overlay.cpp  # not in the v1 Core+AMS cut
+src/ui/calibration/ui_tip_forming_sketch.cpp  # not in the v1 Core+AMS cut
+src/content/user_icons.cpp  # HELIX_HAS_IMAGE_ICONS=0: no writable user icon folder
+src/ui/components/ui_user_icons.cpp  # HELIX_HAS_IMAGE_ICONS=0: no writable user icon folder
+src/application/web_setup_icons.cpp  # not in the v1 Core+AMS cut
+
+# --- unreachable on the K-Touch ---
+src/ui/calibration/touch_calibration_layout.cpp  # GT911 needs no calibration: supports_touch_calibration() is false on the firmware, so its settings row is hidden and the overlay never opens
+src/ui/calibration/touch_calibration_controller.cpp  # GT911 needs no calibration: supports_touch_calibration() is false on the firmware, so its settings row is hidden and the overlay never opens
+src/ui/calibration/touch_calibration_panel.cpp  # GT911 needs no calibration: supports_touch_calibration() is false on the firmware, so its settings row is hidden and the overlay never opens
+src/ui/calibration/touch_calibration_session.cpp  # GT911 needs no calibration: supports_touch_calibration() is false on the firmware, so its settings row is hidden and the overlay never opens
+src/ui/calibration/ui_touch_calibration_overlay.cpp  # GT911 needs no calibration: supports_touch_calibration() is false on the firmware, so its settings row is hidden and the overlay never opens
+src/ui/components/ui_markdown.cpp  # <ui_markdown> appears only in update_notify_modal and telemetry_info_modal, two screens the firmware never opens (scripts/esp32_xml_exempt_screens.txt)
+src/plugin/lua_bind_dryer.cpp  # not in the v1 Core+AMS cut
+src/ui/ui_tap_audit.cpp  # tap telemetry: hashes the build-generated ui_xml name list, and the firmware sends no telemetry
+src/ui/filament/ui_ams_statistics_overlay.cpp  # kept off the K-Touch image for size: a management screen (#1918)
+src/printer/ams_statistics_view.cpp  # kept off the K-Touch image for size: a management screen (#1918)
+src/printer/happy_hare_statistics.cpp  # kept off the K-Touch image for size: a management screen (#1918)
+src/printer/afc_statistics.cpp  # kept off the K-Touch image for size: a management screen (#1918)
+src/printer/ams_backend_afc_statistics.cpp  # kept off the K-Touch image for size: a management screen (#1918)
+src/ui/filament/ui_ams_statistics_watch.cpp  # kept off the K-Touch image for size: a management screen (#1918)
+src/printer/ams_statistics.cpp  # kept off the K-Touch image for size: statistics and the pause countdown, both gated off (#1918)
+src/ui/filament/ui_ams_pause_countdown.cpp  # kept off the K-Touch image for size: AMS display polish; excluded_subsystems_stub.cpp keeps its line hidden (#1918)

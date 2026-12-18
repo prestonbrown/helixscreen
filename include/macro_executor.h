@@ -7,6 +7,7 @@
 #include "json_fwd.h"
 #include "macro_param_cache.h"
 #include "macro_params.h"
+#include "print_lifecycle_state.h"
 
 #include <cstdint>
 #include <functional>
@@ -25,7 +26,8 @@ class PrinterDiscovery;
 
 /// Build a G-code string from a macro name and parameter result.
 /// Generates SET_GCODE_VARIABLE commands for variable overrides,
-/// then the macro call with inline KEY=VALUE params.
+/// then the macro call with inline params: KEY=VALUE, or KEYVALUE when the
+/// macro is a traditional command such as M604.
 [[nodiscard]] std::string build_macro_gcode(const std::string& macro_name,
                                             const MacroParamResult& result);
 
@@ -48,27 +50,58 @@ enum class MaterialPreheatMode {
     TEMPERATURES,            ///< No macro assigned: send the preset temperatures.
     TEMPERATURES_THEN_MACRO, ///< Send the temperatures, then run the additive macro.
     MACRO_ONLY,              ///< The macro sets every temperature itself.
-    MACRO_MISSING,           ///< Assigned, but this printer lacks it: send the temperatures.
+    MACRO_MISSING,           ///< Assigned, but this printer lacks it: send nothing, and say so.
+    MACRO_UNCONFIRMED,       ///< Assigned, but the printer has not reported its macros yet:
+                             ///< send nothing, and say the printer is not ready.
+    MACRO_HELD_BY_JOB,       ///< Assigned, but a job holds the machine: send the temperatures.
 };
 
 struct MaterialPreheatPlan {
     MaterialPreheatMode mode;
     std::string macro; ///< Empty for TEMPERATURES.
+
+    /// True when nothing is sent and a notice says why (MACRO_MISSING,
+    /// MACRO_UNCONFIRMED). A caller that shows a selection makes nothing look
+    /// selected for a plan like this.
+    [[nodiscard]] bool refused() const {
+        return mode == MaterialPreheatMode::MACRO_MISSING ||
+               mode == MaterialPreheatMode::MACRO_UNCONFIRMED;
+    }
 };
 
-/// Decide a material preheat from its override and this printer's macros.
-/// Material overrides are shared across printers, so an assigned macro may
-/// exist on another printer only; that plans MACRO_MISSING, never a macro send.
+/// Decide a material preheat from its override, this printer's macros and the
+/// print lifecycle. Material overrides are shared across printers, so an
+/// assigned macro may exist on another printer only; that plans MACRO_MISSING,
+/// never a macro send. Until the printer reports its objects (PrinterDiscovery
+/// ::objects_reported()), its macro list is no observation: the plan is
+/// MACRO_UNCONFIRMED, whichever macros it will turn out to have. While
+/// job_holds_machine(lifecycle), a macro the printer does define plans
+/// MACRO_HELD_BY_JOB: the job did not ask for its G-code.
 [[nodiscard]] MaterialPreheatPlan plan_material_preheat(const filament::MaterialOverride* override,
-                                                        const PrinterDiscovery& hw);
+                                                        const PrinterDiscovery& hw,
+                                                        PrintState lifecycle);
 
 /// Carry out @p plan. The temperature sender runs synchronously, before an
-/// additive macro, or alone for TEMPERATURES and MACRO_MISSING.
+/// additive macro, or alone for TEMPERATURES and MACRO_HELD_BY_JOB. A refused
+/// plan (MaterialPreheatPlan::refused()) sends nothing and shows its notice:
+/// MACRO_MISSING names the macro, since the preset was set to run it and
+/// heating without it would do part of what it was told not to, and
+/// MACRO_UNCONFIRMED says the printer is not ready.
+/// A macro that is sent gets the pre-start limit: a soak or a wipe runs for many
+/// minutes, and a timeout with the printer still busy reports nothing. A macro
+/// still waiting for its answer is not sent again, so a second tap on the preset
+/// while it runs changes nothing.
 /// Call on the UI thread; the sender is never retained. Filament-change heating
 /// and individual heater controls do not use this policy.
 void execute_material_preheat(IMoonrakerAPI* api, const MaterialPreheatPlan& plan,
                               const std::function<void()>& set_temperatures, const char* caller_tag,
                               const PrinterDiscovery& hw);
+
+/// Reaches the preheat macros a send has not answered yet, for tests.
+struct MaterialPreheatTestAccess {
+    /// Forgets every preheat macro in flight, as a new case needs.
+    static void forget_macros_in_flight();
+};
 
 /// Commands that restart the Klipper host or halt the printer. Seeds both the
 /// name check below and the macro-body analysis.
@@ -118,6 +151,7 @@ analyze_led_driving_macros(const nlohmann::json& config_settings);
 /// How a macro click proceeds, decided by decide_macro_run().
 enum class MacroRunAction {
     ConfirmDangerous, ///< The dangerous-macro dialog must be accepted first.
+    ConfirmHeldJob,   ///< A print holds the machine: confirm the macro may move over the part.
     Run,              ///< Execute now with the returned params.
     ConfirmRun,       ///< Ask "Run X?" first, then execute with the returned params.
     Prompt,           ///< Show the parameter modal, prefilled with the returned params.
@@ -131,6 +165,12 @@ struct MacroRunRequest {
     bool dangerous_confirmed = false; ///< the dangerous-macro dialog was already accepted.
     bool prompt_for_params = true;    ///< false: never raise the param modal, run with no params.
     bool confirm_plain_run = false;   ///< ask "Run X?" before a run that raises no param modal.
+    /// A print, running or paused, holds the machine (job_holds_machine()).
+    bool job_holds_machine = false;
+    bool held_job_confirmed = false; ///< the held-job dialog was already accepted.
+    /// The macro controls the job itself (StandardMacros::is_print_control_macro()):
+    /// cancelling or pausing a print is what a held job needs, so it is not asked.
+    bool print_control = false;
     /// Candidate values for the macro's declared parameters, keyed by name.
     std::map<std::string, std::string> known_values;
     /// The macro's saved defaults (MacroParamDefaults record values), keyed by
@@ -153,10 +193,12 @@ struct MacroRunDecision {
 /// favorite-macro widget, the filament router and the quick buttons; each
 /// caller maps the returned action onto its own dialogs and lifetime handling.
 ///
-/// An unconfirmed dangerous macro outranks everything. A click that will raise
-/// no param modal (prompt_for_params false, or the macro takes none) is a plain
-/// run, confirmed only when asked and never twice for a dangerous macro; a
-/// plain run carries the saved values overlaid by known_values (the caller's
+/// An unconfirmed dangerous macro outranks everything; next, a held job asks
+/// once whether to run anything at all, since any macro may move the toolhead
+/// over the part, except a macro that controls the job itself. A dialog already accepted (either
+/// one) is never followed by "Run X?". A click that will raise no param modal (prompt_for_params
+/// false, or the macro takes none) is a plain run, confirmed only when asked and never twice for a
+/// dangerous macro; a plain run carries the saved values overlaid by known_values (the caller's
 /// computed value wins on a shared name), both filtered to the macro's declared
 /// names. A macro with declared parameters runs without a prompt only when
 /// known_values covers every one of them, else prompts with the names it did
@@ -244,6 +286,13 @@ struct MachineGcode {
     MacroHostEffect host_effect = MacroHostEffect::None;
     /// 0 means IMoonrakerAPI::kMacroTimeoutMs.
     uint32_t timeout_ms = 0;
+    /// A macro that runs for many minutes, as a heat soak does: a timeout while
+    /// the printer still reports busy is the macro still running, and is not
+    /// reported as a failure.
+    bool long_running = false;
+    /// Runs once on the main thread when the send is over, whatever the outcome:
+    /// answered, failed, absorbed, refused before sending, or homing failed.
+    std::function<void()> on_finished;
 };
 
 /// Send @p cmd and report its outcome. A null @p api logs and sends nothing.

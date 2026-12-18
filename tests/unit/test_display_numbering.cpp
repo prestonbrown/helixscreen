@@ -11,6 +11,7 @@
 #include "lvgl.h"
 #include "lvgl/src/others/translation/lv_translation.h"
 #include "test_helpers/zero_lane_numbering.h"
+#include "tool_state.h"
 
 #include <optional>
 #include <vector>
@@ -115,12 +116,16 @@ TEST_CASE("lane_count_label counts positions in the backend's own noun", "[numbe
     CHECK(lane_count_label(LaneNoun::Toolhead, 4) == "4 toolheads");
 }
 
-TEST_CASE("a position count is a fixed form, never agreed with the count", "[numbering]") {
-    // The count is interpolated and the word is not chosen from it, so one and
-    // many read the same word in the base locale. A locale whose numerals
-    // inflect picks the one form it wants to see on a card header.
-    CHECK(lane_count_label(LaneNoun::Lane, 1) == "1 lanes");
+TEST_CASE("a position count agrees with the count", "[numbering]") {
+    // A one-lane unit's card reads "1 lane"; zero and many take the plural.
+    CHECK(lane_count_label(LaneNoun::Lane, 1) == "1 lane");
+    CHECK(lane_count_label(LaneNoun::Slot, 1) == "1 slot");
+    CHECK(lane_count_label(LaneNoun::Gate, 1) == "1 gate");
+    CHECK(lane_count_label(LaneNoun::Tool, 1) == "1 tool");
+    CHECK(lane_count_label(LaneNoun::Feeder, 1) == "1 feeder");
+    CHECK(lane_count_label(LaneNoun::Toolhead, 1) == "1 toolhead");
     CHECK(lane_count_label(LaneNoun::Lane, 0) == "0 lanes");
+    CHECK(lane_count_label(LaneNoun::Lane, 2) == "2 lanes");
 }
 
 TEST_CASE("a range with no valid end produces no label", "[numbering]") {
@@ -212,6 +217,22 @@ TEST_CASE("a generated tool name shows its display number beside the G-code name
                              ToolLabelForm::Code) == "T1");
     CHECK(tool_label_in_form(LaneNoun::Tool, ToolNumberStyle::Physical, tool_label(11), 11,
                              ToolLabelForm::Code) == "T11");
+}
+
+TEST_CASE("counting from zero, the full tool label does not repeat its number",
+          "[numbering][1769]") {
+    ScopedZeroLaneNumbering zero;
+    CHECK(tool_label_in_form(LaneNoun::Tool, ToolNumberStyle::Physical, "T0", 0,
+                             ToolLabelForm::Full) == "Tool 0");
+    CHECK(tool_label_in_form(LaneNoun::Tool, ToolNumberStyle::Physical, "T3", 3,
+                             ToolLabelForm::Full) == "Tool 3");
+    CHECK(tool_label_in_form(LaneNoun::Toolhead, ToolNumberStyle::Physical, "T2", 2,
+                             ToolLabelForm::Full) == "Toolhead 2");
+    CHECK(tool_label_in_form(LaneNoun::Tool, ToolNumberStyle::Physical, "T3", 3,
+                             ToolLabelForm::Code) == "T3");
+    // A configured name is not a number, so the G-code name still earns its place.
+    CHECK(tool_label_in_form(LaneNoun::Tool, ToolNumberStyle::Physical, "Left", 0,
+                             ToolLabelForm::Full) == "Left (T0)");
 }
 
 TEST_CASE("the full tool label speaks the printer's own noun", "[numbering][1769]") {
@@ -307,6 +328,45 @@ TEST_CASE("the full tool label in Gcode style never doubles the G-code name",
                              ToolLabelForm::Full) == "Toolhead 3 (T2)");
 }
 
+TEST_CASE("the Short form counts in the printer's own style", "[numbering][tool_style][2030]") {
+    // Physical: the position, as the nozzle badge counts.
+    CHECK(tool_label_in_form(LaneNoun::Tool, ToolNumberStyle::Physical, "T0", 0,
+                             ToolLabelForm::Short) == "1");
+    // A configured name is counted as its neighbors are; the name belongs to
+    // the wide label.
+    CHECK(tool_label_in_form(LaneNoun::Tool, ToolNumberStyle::Physical, "Left", 3,
+                             ToolLabelForm::Short) == "4");
+    // Gcode: the G-code name the machine is labeled with.
+    CHECK(tool_label_in_form(LaneNoun::Tool, ToolNumberStyle::Gcode, "T0", 0,
+                             ToolLabelForm::Short) == "T0");
+    CHECK(tool_label_in_form(LaneNoun::Tool, ToolNumberStyle::Gcode, "T5", 2,
+                             ToolLabelForm::Short) == "T5");
+    CHECK(tool_label_in_form(LaneNoun::Tool, ToolNumberStyle::Gcode, "Left", 1,
+                             ToolLabelForm::Short) == "T1");
+    CHECK(tool_label_in_form(LaneNoun::Tool, ToolNumberStyle::Physical, "T0", -1,
+                             ToolLabelForm::Short)
+              .empty());
+
+    set_lane_numbering_from_zero(true);
+    CHECK(tool_label_in_form(LaneNoun::Tool, ToolNumberStyle::Physical, "T0", 0,
+                             ToolLabelForm::Short) == "0");
+    set_lane_numbering_from_zero(false);
+}
+
+TEST_CASE("a lane rig's toolhead badge keeps its extruder letter",
+          "[numbering][tool_style][2030]") {
+    // A head with no G-code name (tools name lanes): "E2" in either style.
+    const helix::HeadIdentity lane_head{{}, 1, {}};
+    for (const ToolNumberStyle style : {ToolNumberStyle::Physical, ToolNumberStyle::Gcode}) {
+        CHECK(head_toolhead_badge_label(style, lane_head) == extruder_label(1));
+    }
+    // A tool changer's head stays the narrow-cell number ("2"), or its T name.
+    const helix::HeadIdentity changer_head{"T1", 1, {}};
+    CHECK(head_toolhead_badge_label(ToolNumberStyle::Physical, changer_head) == "2");
+    CHECK(head_toolhead_badge_label(ToolNumberStyle::Gcode, changer_head) == "T1");
+    CHECK(head_toolhead_badge_label(ToolNumberStyle::Physical, helix::HeadIdentity{}).empty());
+}
+
 TEST_CASE("the Code form is the same in both styles", "[numbering][tool_style]") {
     for (ToolNumberStyle style : {ToolNumberStyle::Physical, ToolNumberStyle::Gcode}) {
         CHECK(tool_label_in_form(LaneNoun::Tool, style, "T0", 0, ToolLabelForm::Code) == "T0");
@@ -339,13 +399,13 @@ TEST_CASE("pick_tool_label_form takes the most informative form that fits", "[nu
     SECTION("room for the full label") {
         CHECK(pick_tool_label_form([](ToolLabelForm) { return true; }) == ToolLabelForm::Full);
     }
-    SECTION("only the G-code name fits") {
-        CHECK(pick_tool_label_form(fits_only(ToolLabelForm::Code)) == ToolLabelForm::Code);
-        // Full was tried first and refused; Code was then asked.
-        CHECK(asked == std::vector<ToolLabelForm>{ToolLabelForm::Full, ToolLabelForm::Code});
+    SECTION("only the number fits") {
+        CHECK(pick_tool_label_form(fits_only(ToolLabelForm::Short)) == ToolLabelForm::Short);
+        // Full was tried first and refused; Short was then asked, and Code never is.
+        CHECK(asked == std::vector<ToolLabelForm>{ToolLabelForm::Full, ToolLabelForm::Short});
     }
     SECTION("nothing fits: the shortest form, never nothing") {
-        CHECK(pick_tool_label_form(fits_only(std::nullopt)) == ToolLabelForm::Code);
+        CHECK(pick_tool_label_form(fits_only(std::nullopt)) == ToolLabelForm::Short);
     }
     SECTION("the first accepted form wins without asking the rest") {
         CHECK(pick_tool_label_form(fits_only(ToolLabelForm::Full)) == ToolLabelForm::Full);

@@ -42,9 +42,7 @@ bool leaks(const std::string& token, const std::string& secret) {
 
 } // namespace
 
-// =============================================================================
 // The core property: the input must not survive into the output
-// =============================================================================
 
 TEST_CASE("redact::ssid does not leak the network name", "[redact][privacy]") {
     // Shapes a real scan produces: spaces, punctuation, a vendor default with a
@@ -106,9 +104,7 @@ TEST_CASE("redact::mac emits a fixed-width token that cannot embed an address",
     }
 }
 
-// =============================================================================
 // Usefulness: tokens must still correlate within a session
-// =============================================================================
 
 TEST_CASE("redact::ssid is stable within a process", "[redact]") {
     // This is the whole reason for hashing rather than dropping the field:
@@ -118,14 +114,11 @@ TEST_CASE("redact::ssid is stable within a process", "[redact]") {
 }
 
 TEST_CASE("redact::ssid distinguishes different networks", "[redact]") {
-    // Fixed salt so the assertion is deterministic rather than depending on
-    // this boot's random value.
-    constexpr uint64_t kSalt = 0xC0FFEE0000000001ULL;
-
+    // Whatever this boot's salt is, four networks have to read as four tokens.
     std::set<std::string> tokens;
     for (const std::string s :
          {"Pretzel Logic Cafe", "Basement Lab 5G", "tin can and string", "((o))"}) {
-        tokens.insert(helix::redact::ssid_with_salt(s, kSalt));
+        tokens.insert(ssid(s));
     }
     // A redactor returning a constant would leak nothing but tell you nothing.
     REQUIRE(tokens.size() == 4);
@@ -137,9 +130,7 @@ TEST_CASE("redact::ssid separates the ssid and mac namespaces", "[redact]") {
     REQUIRE(ssid("aa:bb:cc:dd:ee:ff") != mac("aa:bb:cc:dd:ee:ff"));
 }
 
-// =============================================================================
 // Shape and edge cases
-// =============================================================================
 
 TEST_CASE("redact::ssid handles an empty name", "[redact]") {
     REQUIRE(ssid("") == "net#<none>");
@@ -167,31 +158,29 @@ TEST_CASE("redact::ssid handles non-ASCII and control bytes", "[redact][privacy]
     REQUIRE(token.rfind("net#", 0) == 0);
 }
 
-// =============================================================================
 // Salt behaviour
-// =============================================================================
 
-TEST_CASE("redact::ssid changes token when the salt changes", "[redact][privacy]") {
-    // Per-boot salting is what stops tokens being compared across sessions or
-    // matched against a precomputed table of common SSIDs.
-    using helix::redact::ssid_with_salt;
+TEST_CASE("redact::tokens change when the salt changes", "[redact][privacy]") {
+    // Per-boot salting is what stops tokens being correlated across sessions or
+    // matched against a precomputed table. ssid(), mac() and ip() go through
+    // one digest with the boot salt; ip_with_salt() is the one way to hand that
+    // digest a salt of a test's own choosing.
+    using helix::redact::ip_with_salt;
 
-    const std::string a = ssid_with_salt("Pretzel Logic Cafe", 0x1111111111111111ULL);
-    const std::string b = ssid_with_salt("Pretzel Logic Cafe", 0x2222222222222222ULL);
+    const std::string a = ip_with_salt("203.0.113.5", 0x1111111111111111ULL);
+    const std::string b = ip_with_salt("203.0.113.5", 0x2222222222222222ULL);
     REQUIRE(a != b);
 
-    // Same salt, same token — proves the salt is the only varying input, i.e.
-    // the hash itself is deterministic.
-    REQUIRE(ssid_with_salt("Pretzel Logic Cafe", 0x1111111111111111ULL) == a);
+    // Same salt, same token: the salt is the only varying input, so the hash
+    // itself is deterministic.
+    REQUIRE(ip_with_salt("203.0.113.5", 0x1111111111111111ULL) == a);
 }
 
-// =============================================================================
 // IP addresses (#1352)
 //
 // Fixtures for the routable side are drawn from the RFC5737 / RFC3849
 // documentation ranges, for the same reason the SSIDs above are invented: a
 // real routable address committed to a public repo is somebody's house.
-// =============================================================================
 
 using helix::redact::ip_scope;
 using helix::redact::ips_in_text;
@@ -384,16 +373,15 @@ TEST_CASE("redact::ips_in_text tokens are stable within a line and distinguish h
     REQUIRE(helix::redact::ip("203.0.113.5") != helix::redact::ip("203.0.113.6"));
 
     // Separate hash domain from mac(), so a bundle reader cannot notice that
-    // some address and some hardware address share bytes. Compare the digests,
-    // not the whole tokens -- the prefixes differ trivially.
-    const std::string as_ip = helix::redact::ip_with_salt("203.0.113.5", 99);
-    const std::string as_mac = helix::redact::mac_with_salt("203.0.113.5", 99);
+    // some address and some hardware address share bytes. Both run on this
+    // boot's salt; compare the digests, not the whole tokens, because the
+    // prefixes differ trivially.
+    const std::string as_ip = helix::redact::ip("203.0.113.5");
+    const std::string as_mac = helix::redact::mac("203.0.113.5");
     REQUIRE(as_ip.substr(3) != as_mac.substr(4));
 }
 
-// ============================================================================
 // telemetry_text: free text bound for anonymous telemetry (#1813)
-// ============================================================================
 
 using helix::redact::telemetry_text;
 
@@ -526,4 +514,74 @@ TEST_CASE("redact::telemetry_text caps the length without splitting a character"
     // A literal '<' that begins no placeholder is text, not a cut point.
     CHECK(telemetry_text("need <100MB free", {}, 9) == "need <100");
     CHECK(telemetry_text("", {}, 10).empty());
+}
+
+TEST_CASE("redact::names_in_text scrubs the network name and keeps the error readable",
+          "[redact][privacy][wifi]") {
+    struct Row {
+        const char* line;
+        const char* name; // no part of it may survive
+        const char* kept; // the error around it stays readable
+    };
+    const Row rows[] = {
+        {"CTRL-EVENT-SSID-TEMP-DISABLED id=0 ssid=\"My Home WiFi\" auth_failures=1 "
+         "reason=WRONG_KEY",
+         "Home", "\" auth_failures=1 reason=WRONG_KEY"},
+        // nmcli quotes the name in single quotes.
+        {"Error: No network with SSID 'Home Net' found.", "Home Net", "' found."},
+        // wpa_supplicant escapes a quote inside the name.
+        {"ssid=\"Bob\\\"s Net\" reason=WRONG_KEY", "s Net", "\" reason=WRONG_KEY"},
+        {"assoc failed ssid=Neighbor5G, bssid=aa:bb:cc:dd:ee:ff", "Neighbor5G",
+         ", bssid=aa:bb:cc:dd:ee:ff"},
+        {"ssid=\"A b\" then ssid=\"C d\"", "C d", "\" then ssid=\""},
+        {"ssid=\"unterminated", "unterminated", "ssid=\""},
+        // wpa_supplicant's SET_NETWORK command names it after a space.
+        {"Command failed: SET_NETWORK 0 ssid \"Home Net\" (error code: -2)", "Home Net",
+         "\" (error code: -2)"},
+    };
+    for (const Row& r : rows) {
+        const std::string out = helix::redact::names_in_text(r.line);
+        CAPTURE(r.line, out);
+        CHECK(out.find(r.name) == std::string::npos);
+        CHECK(out.find(r.kept) != std::string::npos);
+    }
+    // Same network, same token as ssid().
+    CHECK(helix::redact::names_in_text("ssid=\"My Home WiFi\"") ==
+          "ssid=\"" + helix::redact::ssid("My Home WiFi") + "\"");
+    for (const char* untouched : {"scan_ssid=1 key_mgmt=WPA-PSK", "no network name here", ""}) {
+        CHECK(helix::redact::names_in_text(untouched) == untouched);
+    }
+}
+
+// The known-name form feeds toasts the user reads, so it replaces the name only
+// where it stands alone and leaves the words around it whole.
+TEST_CASE("redact::names_in_text with a known name replaces it only where it stands alone",
+          "[redact][privacy][wifi]") {
+    using helix::redact::names_in_text;
+    using helix::redact::ssid;
+    const std::string auth = "Incorrect password or network authentication failed";
+
+    SECTION("a one-letter name") {
+        CHECK(names_in_text(auth, "a") == auth);
+        CHECK(names_in_text("Network 'a' is not in range", "a") ==
+              "Network '" + ssid("a") + "' is not in range");
+    }
+    SECTION("a name that is also part of a word") {
+        CHECK(names_in_text(auth, "on") == auth);
+        CHECK(names_in_text("Network not found: on", "on") == "Network not found: " + ssid("on"));
+    }
+    SECTION("a name with spaces") {
+        CHECK(names_in_text("Network 'Home Net' is not in range", "Home Net") ==
+              "Network '" + ssid("Home Net") + "' is not in range");
+        CHECK(names_in_text("Home Network down", "Home Net") == "Home Network down");
+    }
+    SECTION("a name equal to a word in the message is caught at its boundaries") {
+        const std::string out = names_in_text("Network 'Network' is not in range", "Network");
+        CHECK(out.find("Network") == std::string::npos);
+        CHECK(out.find("is not in range") != std::string::npos);
+    }
+    SECTION("a token the shape pass wrote is not scanned again") {
+        const std::string shaped = names_in_text("ssid=\"net\" failed");
+        CHECK(names_in_text("ssid=\"net\" failed", "net") == shaped);
+    }
 }

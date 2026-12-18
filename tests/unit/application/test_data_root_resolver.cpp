@@ -12,6 +12,8 @@
  *   - Wrong CWD:    Binary launched from / but data root exists at exe parent
  */
 
+#include "../../test_helpers/install_tree_fixture.h"
+#include "../../test_helpers/scoped_board.h"
 #include "../../test_helpers/scoped_env.h"
 #include "core/data_root_resolver.h"
 
@@ -60,9 +62,7 @@ class DataRootFixture {
     }
 };
 
-// ============================================================================
 // is_valid_data_root
-// ============================================================================
 
 TEST_CASE_METHOD(DataRootFixture, "is_valid_data_root: directory with ui_xml/ is valid",
                  "[data_root][validation]") {
@@ -100,9 +100,7 @@ TEST_CASE_METHOD(DataRootFixture, "is_valid_data_root: ui_xml as file (not dir) 
     REQUIRE_FALSE(helix::is_valid_data_root(dir.string()));
 }
 
-// ============================================================================
 // resolve_data_root_from_exe — deployed layout (/bin)
-// ============================================================================
 
 TEST_CASE_METHOD(DataRootFixture, "resolve: deployed layout strips /bin from exe path",
                  "[data_root][resolve]") {
@@ -123,9 +121,7 @@ TEST_CASE_METHOD(DataRootFixture, "resolve: deployed layout with different binar
     REQUIRE(result == install.string());
 }
 
-// ============================================================================
 // resolve_data_root_from_exe — dev layout (/build/bin)
-// ============================================================================
 
 TEST_CASE_METHOD(DataRootFixture, "resolve: dev layout strips /build/bin from exe path",
                  "[data_root][resolve]") {
@@ -149,9 +145,7 @@ TEST_CASE_METHOD(DataRootFixture, "resolve: /build/bin preferred over /bin when 
     REQUIRE(result == install.string());
 }
 
-// ============================================================================
 // resolve_data_root_from_exe — failure cases
-// ============================================================================
 
 TEST_CASE_METHOD(DataRootFixture, "resolve: returns empty when ui_xml missing",
                  "[data_root][resolve]") {
@@ -208,9 +202,7 @@ TEST_CASE_METHOD(DataRootFixture, "resolve: deep nested deploy path works",
     REQUIRE(result == install.string());
 }
 
-// ============================================================================
 // get_user_config_dir() — HELIX_CONFIG_DIR override
-// ============================================================================
 
 TEST_CASE("get_user_config_dir: returns HELIX_CONFIG_DIR when set", "[data_root][config_dir]") {
     helix::ScopedEnv g("HELIX_CONFIG_DIR", nullptr);
@@ -233,9 +225,7 @@ TEST_CASE("get_user_config_dir: returns 'config' when env is empty", "[data_root
     REQUIRE(helix::get_user_config_dir() == "config");
 }
 
-// ============================================================================
 // get_data_dir() — HELIX_DATA_DIR override + fallback
-// ============================================================================
 
 TEST_CASE("get_data_dir: returns HELIX_DATA_DIR when set", "[data_root][data_dir]") {
     helix::ScopedEnv g("HELIX_DATA_DIR", nullptr);
@@ -257,9 +247,7 @@ TEST_CASE("get_data_dir: returns '.' when env is empty", "[data_root][data_dir]"
     REQUIRE(helix::get_data_dir() == ".");
 }
 
-// ============================================================================
 // writable_path(relpath) — always config_dir/relpath
-// ============================================================================
 
 TEST_CASE("writable_path: joins HELIX_CONFIG_DIR with relpath", "[data_root][writable_path]") {
     helix::ScopedEnv g("HELIX_CONFIG_DIR", nullptr);
@@ -292,10 +280,8 @@ TEST_CASE("writable_path: strips trailing slash from env", "[data_root][writable
             "/etc/klipper/config/helixscreen/settings.json");
 }
 
-// ============================================================================
 // find_readable(relpath) — config_dir/relpath if exists, else
 //                          data_dir/assets/config/relpath
-// ============================================================================
 
 TEST_CASE_METHOD(DataRootFixture, "find_readable: returns config_dir path when file exists there",
                  "[data_root][find_readable]") {
@@ -386,4 +372,84 @@ TEST_CASE_METHOD(DataRootFixture,
     // missing → config_dir/relpath = "config/foo.json"
     std::string p = helix::find_readable("foo.json");
     REQUIRE(p == "config/foo.json");
+}
+
+// resolve_install_root: the install tree, wherever the binary is launched from
+
+TEST_CASE("resolve_install_root finds a PAXX package launched through its bind mount",
+          "[data_root][install_root]") {
+    helix::test::InstallTreeFixture tree;
+    helix::test::ScopedBoard u1(helix::board::Board::SnapmakerU1);
+    const fs::path gui = tree.make_paxx_bind_mount("1.1.0");
+
+    // /usr/bin/gui strips to /usr, which is no install tree; the package dir is.
+    CHECK(helix::board::resolve_install_root(gui.string(), tree.root) ==
+          tree.root + "/oem/apps/helixscreen/latest");
+}
+
+TEST_CASE("resolve_install_root keeps an install found from the exe path",
+          "[data_root][install_root]") {
+    helix::test::InstallTreeFixture tree;
+    helix::test::ScopedBoard u1(helix::board::Board::SnapmakerU1);
+    tree.make_paxx_bind_mount("1.1.0");
+    const fs::path ours = tree.make_tree("userdata/helixscreen");
+
+    CHECK(helix::board::resolve_install_root(ours.string(), tree.root) ==
+          tree.root + "/userdata/helixscreen");
+}
+
+TEST_CASE("resolve_install_root finds nothing for a bind-mounted binary on a board with no "
+          "firmware package",
+          "[data_root][install_root]") {
+    helix::test::InstallTreeFixture tree;
+    helix::test::ScopedBoard generic(helix::board::Board::Generic);
+    const fs::path gui = tree.make_paxx_bind_mount("1.1.0");
+
+    CHECK(helix::board::resolve_install_root(gui.string(), tree.root).empty());
+}
+
+// ============================================================================
+// invoked_exe_path: the dev tree behind a symlinked build/ directory
+// ============================================================================
+
+TEST_CASE_METHOD(DataRootFixture,
+                 "invoked path finds a dev tree whose build/ is a symlink the real path misses",
+                 "[data_root][invoked_path]") {
+    fs::path project = temp_root / "worktree";
+    fs::create_directories(project / "ui_xml");
+    fs::path scratch = temp_root / "scratch" / "worktree";
+    fs::create_directories(scratch / "bin");
+    std::ofstream(scratch / "bin" / "helix-screen").put('x');
+    fs::create_directory_symlink(scratch, project / "build");
+
+    const std::string real = fs::canonical(project / "build" / "bin" / "helix-screen").string();
+    REQUIRE(helix::resolve_data_root_from_exe(real).empty());
+
+    SECTION("relative argv[0] from inside the tree") {
+        const std::string invoked =
+            helix::invoked_exe_path("./build/bin/helix-screen", project.string());
+        CHECK(invoked == project.string() + "/build/bin/helix-screen");
+        CHECK(helix::resolve_data_root_from_exe(invoked) == project.string());
+    }
+    SECTION("absolute argv[0] from anywhere") {
+        const std::string argv0 = (project / "build" / "bin" / "helix-screen").string();
+        CHECK(helix::invoked_exe_path(argv0, "/tmp") == argv0);
+        CHECK(helix::resolve_data_root_from_exe(helix::invoked_exe_path(argv0, "/tmp")) ==
+              project.string());
+    }
+}
+
+TEST_CASE("invoked_exe_path: relative argv[0] joins the startup cwd", "[data_root][invoked_path]") {
+    CHECK(helix::invoked_exe_path("../wt/build/bin/helix-screen", "/home/me/src") ==
+          "/home/me/src/../wt/build/bin/helix-screen");
+    CHECK(helix::invoked_exe_path("bin/helix-screen", "/") == "/bin/helix-screen");
+}
+
+TEST_CASE("invoked_exe_path: nothing to go on gives an empty path", "[data_root][invoked_path]") {
+    // A bare name was found through PATH: argv[0] does not say where.
+    CHECK(helix::invoked_exe_path("helix-screen", "/home/me").empty());
+    CHECK(helix::invoked_exe_path("", "/home/me").empty());
+    // A relative path cannot be made absolute against an unknown or relative cwd.
+    CHECK(helix::invoked_exe_path("build/bin/helix-screen", "").empty());
+    CHECK(helix::invoked_exe_path("build/bin/helix-screen", "relative").empty());
 }

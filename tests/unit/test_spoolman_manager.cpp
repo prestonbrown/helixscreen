@@ -11,6 +11,7 @@
  */
 
 #include "ui_nav_manager.h"
+#include "ui_notification_history.h"
 #include "ui_spoolman_overlay.h"
 
 #include "../lvgl_test_fixture.h"
@@ -36,7 +37,8 @@
 #include "lane_translation.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
-#include "printer_discovery.h"
+#include "moonraker_client_mock_spoolman.h"
+#include "printer_capabilities_state.h"
 #include "printer_state.h"
 #include "spoolman_manager.h"
 #include "theme_manager.h"
@@ -49,10 +51,8 @@
 
 #include "../catch_amalgamated.hpp"
 
-// ============================================================================
 // TestAccess — friend class for private member inspection (L065: no test
 // methods on the class itself)
-// ============================================================================
 
 class SpoolmanManagerTestAccess {
   public:
@@ -93,6 +93,7 @@ class SpoolmanManagerTestAccess {
         m.cb_tripped_at_ms_ = 0;
         m.cb_open_ = false;
         m.unavailable_notified_ = false;
+        m.healthy_since_set_ = false;
         m.api_ = nullptr;
     }
 
@@ -126,13 +127,9 @@ class SpoolmanManagerTestAccess {
 
 using TA = SpoolmanManagerTestAccess;
 
-// ============================================================================
 // LVGL Init (once per translation unit, idempotent)
-// ============================================================================
 
-// ============================================================================
 // Fixture — reset singleton state between tests (L053)
-// ============================================================================
 
 struct SpoolmanFixture : public LVGLTestFixture {
     static bool queue_initialized;
@@ -160,9 +157,7 @@ struct SpoolmanFixture : public LVGLTestFixture {
 
 bool SpoolmanFixture::queue_initialized = false;
 
-// ============================================================================
 // Polling Refcount Tests
-// ============================================================================
 
 TEST_CASE_METHOD(SpoolmanFixture, "SpoolmanManager: polling requests count up and down",
                  "[spoolman]") {
@@ -188,9 +183,7 @@ TEST_CASE_METHOD(SpoolmanFixture, "SpoolmanManager: polling requests count up an
     CHECK(TA::poll_refcount(mgr) == 1);
 }
 
-// ============================================================================
 // Circuit Breaker Tests
-// ============================================================================
 
 TEST_CASE_METHOD(SpoolmanFixture, "SpoolmanManager: reset clears all circuit breaker state",
                  "[spoolman]") {
@@ -224,9 +217,7 @@ TEST_CASE_METHOD(SpoolmanFixture, "SpoolmanManager: set_api resets circuit break
     REQUIRE(TA::cb_open(mgr) == false);
 }
 
-// ============================================================================
 // Spoolman Availability Gating
-// ============================================================================
 
 TEST_CASE_METHOD(SpoolmanFixture,
                  "SpoolmanManager: start_polling defers until spoolman is available",
@@ -283,9 +274,7 @@ TEST_CASE_METHOD(SpoolmanFixture,
     }
 }
 
-// ============================================================================
 // refresh without API
-// ============================================================================
 
 TEST_CASE_METHOD(SpoolmanFixture,
                  "SpoolmanManager: refresh_spoolman_weights returns early without API",
@@ -296,9 +285,7 @@ TEST_CASE_METHOD(SpoolmanFixture,
     REQUIRE_NOTHROW(mgr.refresh_spoolman_weights());
 }
 
-// ============================================================================
 // SpoolmanOverlay poll-reference discipline (#1159)
-// ============================================================================
 //
 // The overlay applies the persisted sync_enabled setting on every open, and the
 // apply took an unmatched poll reference each time — refcount climbed forever and
@@ -448,9 +435,7 @@ TEST_CASE_METHOD(SpoolmanFixture,
     REQUIRE(TA::poll_refcount(mgr) == 1);
 }
 
-// ============================================================================
 // The lane's Spoolman record follows every fetch (prestonbrown/helixscreen#1653)
-// ============================================================================
 
 using helix::Ad5xIfsTestAccess;
 using helix::AmsBackend;
@@ -576,6 +561,7 @@ TEST_CASE_METHOD(SpoolmanLaneFixture,
                  "[spoolman][toast]") {
     helix::test::RegisteredBackend<AmsBackendMock> backend(2);
     link(*backend, 0, 1);
+    link(*backend, 1, 0); // one fetch per poll, so one injected failure fails the poll
     lv_xml_register_subject(
         nullptr, "printer_has_spoolman",
         get_printer_state().capabilities_state().subject(helix::Capability::HasSpoolman));
@@ -589,8 +575,38 @@ TEST_CASE_METHOD(SpoolmanLaneFixture,
     drain();
 
     CHECK(TA::cb_open(mgr));
-    toasts.expect_one(ToastSeverity::WARNING,
-                      "Spoolman unavailable — filament weights may be stale", 6000);
+    const char* const kWarning = "Spoolman unavailable — filament weights may be stale";
+    toasts.expect_one(ToastSeverity::WARNING, kWarning, 6000);
+    auto history = NotificationHistory::instance().get_all();
+    REQUIRE_FALSE(history.empty());
+    CHECK(std::string(history.front().message) == kWarning); // newest first
+
+    // Three failed polls in a row, each past the breaker's backoff.
+    auto outage = [&] {
+        for (int i = 0; i < 3; ++i) {
+            lv_tick_inc(30000);
+            client.fail_next("server.spoolman.proxy");
+            poll();
+        }
+        REQUIRE(TA::cb_open(mgr));
+    };
+
+    SECTION("a server that drops out again soon after recovering does not warn again") {
+        lv_tick_inc(30000);
+        poll();
+        REQUIRE(TA::consecutive_failures(mgr) == 0);
+        outage();
+        CHECK(toasts.shown.size() == 1);
+    }
+
+    SECTION("an outage after ten minutes of answers warns again") {
+        lv_tick_inc(30000);
+        poll();
+        lv_tick_inc(10 * 60 * 1000);
+        poll();
+        outage();
+        CHECK(toasts.shown.size() == 2);
+    }
 }
 
 TEST_CASE_METHOD(SpoolmanLaneFixture,
@@ -995,10 +1011,8 @@ TEST_CASE_METHOD(SpoolmanLaneFixture,
     CHECK(shown.brand == "Stored Brand");
 }
 
-// ============================================================================
 // A backend that serves its slots from a cache shows a filing at once
 // (prestonbrown/helixscreen#1653)
-// ============================================================================
 
 namespace {
 
@@ -1099,6 +1113,59 @@ TEST_CASE_METHOD(SpoolmanLaneFixture,
     REQUIRE(backend->get_slot_info(0).remaining_weight_g == 700.0F);
 
     CHECK(lv_subject_get_int(ams.get_slot_fill_subject(0)) == 70);
+}
+
+TEST_CASE_METHOD(SpoolmanLaneFixture,
+                 "SpoolmanManager: only failures that reached Moonraker count toward the breaker",
+                 "[spoolman][toast]") {
+    helix::test::RegisteredBackend<AmsBackendMock> backend(2);
+    link(*backend, 0, 1);
+    link(*backend, 1, 0);
+    lv_xml_register_subject(
+        nullptr, "printer_has_spoolman",
+        get_printer_state().capabilities_state().subject(helix::Capability::HasSpoolman));
+    auto& mgr = SpoolmanManager::instance();
+    TA::set_consecutive_failures(mgr, 2); // one short of the breaker
+    helix::test::ToastLog toasts;
+
+    SECTION("a lost connection leaves the breaker alone") {
+        client.fail_next("server.spoolman.proxy",
+                         MoonrakerError::connection_lost("server.spoolman.proxy"));
+        fetch();
+        drain();
+        CHECK(TA::consecutive_failures(mgr) == 2);
+        CHECK_FALSE(TA::cb_open(mgr));
+        CHECK(toasts.shown.empty());
+    }
+
+    SECTION("a full transport queue leaves the breaker alone") {
+        MoonrakerError err;
+        err.type = MoonrakerErrorType::QUEUE_FULL;
+        err.method = "server.spoolman.proxy";
+        err.message = "queue full";
+        client.fail_next("server.spoolman.proxy", err);
+        fetch();
+        drain();
+        CHECK(TA::consecutive_failures(mgr) == 2);
+        CHECK_FALSE(TA::cb_open(mgr));
+        CHECK(toasts.shown.empty());
+    }
+
+    SECTION("an error Moonraker answered counts") {
+        client.fail_next("server.spoolman.proxy",
+                         MoonrakerError::json_rpc_error("server.spoolman.proxy", "Spoolman down"));
+        fetch();
+        drain();
+        CHECK(TA::cb_open(mgr));
+    }
+
+    SECTION("a timeout counts") {
+        client.fail_next("server.spoolman.proxy",
+                         MoonrakerError::timeout("server.spoolman.proxy", 30000));
+        fetch();
+        drain();
+        CHECK(TA::cb_open(mgr));
+    }
 }
 
 // A Spoolman fetch that times out is an ordinary network failure: the error

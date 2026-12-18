@@ -50,27 +50,6 @@
         }
       ]
     },
-    "hardware": {
-      "expected": [
-        "heater_bed",
-        "extruder",
-        "heater_generic chamber",
-        "temperature_sensor Chamber_Thermal_Protection_Sensor",
-        "fan_generic cooling_fan",
-        "heater_fan hotend_fan",
-        "controller_fan chamber_fan",
-        "controller_fan board_fan",
-        "fan_generic chamber_circulation_fan",
-        "fan_generic auxiliary_cooling_fan",
-        "fan_generic auxiliary_cooling_fan2",
-        "output_pin caselight",
-        "neopixel RGB",
-        "filament_switch_sensor filament_switch_sensor",
-        "probe_air",
-        "z_tilt",
-        "multi_color_controller"
-      ]
-    },
     "default_macros": {
       "cooldown": "SET_HEATER_TEMPERATURE HEATER=extruder TARGET=0\nSET_HEATER_TEMPERATURE HEATER=heater_bed TARGET=0\nSET_HEATER_TEMPERATURE HEATER=chamber TARGET=0",
       "macro_1": {

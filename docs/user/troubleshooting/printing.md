@@ -133,7 +133,7 @@ The U1 will not resume while a toolhead the print uses has no material recorded 
 
 **Solution:**
 1. Open the filament system screen and tap the slot the message names
-2. Tap **Edit Spool** and set the material (and color, if you like), then save
+2. Tap **Edit Spool**, tap the spool card, and set the material (and color, if you like) on the Filament page. Tap **Back**, then **Save**
 3. Tap **Resume** again
 
 If the printer refuses the resume for some other reason, HelixScreen shows the printer's own message as "Failed to resume: ..." instead.
@@ -191,6 +191,17 @@ Re-slice your file after adding these, the commands are baked into the G-code at
 > **Note:** Some noise in the layer count during the print-start phase (bed mesh, purge/prime line, Z-hop) is normal. HelixScreen holds the layer at 0 until real printing begins, so it will not jump ahead before the first layer. The estimate only matters mid-print when the slicer macros above are missing.
 
 > **Z-hops do not move the estimate.** When the layer is worked out from the nozzle height, a new layer shows only once the nozzle has stayed at that height for about a second and a half of printing, so the quick lift of a Z-hop on every travel move does not bump the count up and back. The counter steps to each new layer that much after the layer change.
+
+### The timelapse video is only a few frames long
+
+**Symptoms:**
+- A timelapse of a long print plays for a second or less
+- The render section shows only a handful of captured frames
+
+**Cause:**
+The timelapse is in Layer mode, which takes a picture only when the print file runs `TIMELAPSE_TAKE_FRAME`. Your slicer did not add that line, so almost nothing was captured.
+
+**Fix:** add `TIMELAPSE_TAKE_FRAME` to your slicer's layer change G-code and re-slice, or switch **Settings > Printing > Timelapse > Recording Mode** to **Hyperlapse**. The menu path for each slicer is in [Timelapse](../guide/timelapse.md#set-up-your-slicer-for-layer-mode).
 
 ### Time remaining is inaccurate or slow to settle
 

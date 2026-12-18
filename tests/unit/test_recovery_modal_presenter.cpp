@@ -10,10 +10,13 @@
 #include "../test_helpers/modal_answer.h"
 #include "../test_helpers/print_state_test_drivers.h"
 #include "../test_helpers/recovery_modal_presenter_test_access.h"
+#include "../test_helpers/registered_backend.h"
 #include "../test_helpers/scoped_shared_resource.h"
 #include "../ui_test_utils.h"
 #include "action_prompt_manager.h"
+#include "ams_backend_mock.h"
 #include "ams_state.h"
+#include "ams_unit_link.h"
 #include "app_constants.h"
 #include "app_globals.h"
 #include "cold_pull_runner.h"
@@ -23,7 +26,10 @@
 #include "gcode_response_routing.h"
 #include "moonraker_api.h"
 #include "moonraker_client_mock.h"
+#include "printer_discovery.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
+#include "printer_temperature_state.h"
 #include "recovery_modal_presenter.h"
 #include "safety_settings_manager.h"
 #include "theme_manager.h"
@@ -213,13 +219,11 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     }
 }
 
-// ============================================================================
 // Cold-nozzle gate on filament-moving recovery actions
 //
 // A recovery tapped into a cold nozzle fails the same way the operation that
 // raised the error did: three things can zero the heater between the fault and
 // the tap (post-op cooldown, TURN_OFF_HEATERS on print ERROR, idle_timeout).
-// ============================================================================
 
 TEST_CASE_METHOD(RecoveryPreheatFixture,
                  "A needs_hot_nozzle recovery preheats instead of firing into a cold nozzle",
@@ -352,9 +356,7 @@ TEST_CASE_METHOD(RecoveryPreheatFixture, "A second tap replaces the pending reco
     CHECK(gcode_count(mock_client_, "TOOL_UNLOAD") == 0);
 }
 
-// ============================================================================
 // Recovery actions that ask before sending
-// ============================================================================
 
 namespace {
 
@@ -441,6 +443,13 @@ lv_color_t style_bg(StyleRole role) {
     return v.color;
 }
 
+/// Whether @p btn is filled with the theme colour @p token. A dialog's confirm
+/// is filled with its accent under every button_style.
+bool filled_with(lv_obj_t* btn, const char* token) {
+    return lv_color_eq(lv_obj_get_style_bg_color(btn, LV_PART_MAIN),
+                       theme_manager_get_color(token));
+}
+
 } // namespace
 
 TEST_CASE_METHOD(RecoveryPreheatFixture,
@@ -457,8 +466,7 @@ TEST_CASE_METHOD(RecoveryPreheatFixture,
     REQUIRE(dialog != nullptr);
     lv_obj_t* btn = lv_obj_find_by_name(dialog, "btn_primary");
     REQUIRE(btn != nullptr);
-    CHECK(lv_color_eq(lv_obj_get_style_bg_color(btn, LV_PART_MAIN),
-                      style_bg(StyleRole::ButtonDanger)));
+    CHECK(filled_with(btn, "danger"));
     helix::test::answer_top_modal("btn_secondary");
     process_lvgl(20);
 
@@ -468,15 +476,12 @@ TEST_CASE_METHOD(RecoveryPreheatFixture,
     REQUIRE(dialog != nullptr);
     btn = lv_obj_find_by_name(dialog, "btn_primary");
     REQUIRE(btn != nullptr);
-    CHECK(lv_color_eq(lv_obj_get_style_bg_color(btn, LV_PART_MAIN),
-                      style_bg(StyleRole::ButtonPrimary)));
+    CHECK(filled_with(btn, "primary"));
     helix::test::answer_top_modal("btn_secondary");
     process_lvgl(20);
 }
 
-// ============================================================================
 // The fault renders as the standard dialog with a modal_button_row
-// ============================================================================
 
 namespace {
 
@@ -536,7 +541,7 @@ TEST_CASE_METHOD(RecoveryPreheatFixture,
     CHECK(shown(recover));
     CHECK_FALSE(shown(fault_button("btn_quaternary")));
 
-    CHECK(painted(resume, StyleRole::ButtonPrimary));
+    CHECK(filled_with(resume, "primary"));
     CHECK(painted(unload, StyleRole::ButtonSecondary));
     CHECK(painted(recover, StyleRole::ButtonDanger));
 
@@ -586,6 +591,33 @@ TEST_CASE_METHOD(RecoveryPreheatFixture,
         CHECK(gcode_count(mock_client_, "INSERT_PRUTOK_IFS") == 0);
     }
     get_printer_state().update_from_status({{"toolhead", {{"homed_axes", ""}}}});
+}
+
+TEST_CASE_METHOD(RecoveryPreheatFixture,
+                 "A requires_paused recovery sends only while the print is still paused",
+                 "[error-center][recovery-presenter][qidi]") {
+    helix::ErrorEvent fault = make_afc_jam();
+    helix::RecoveryAction retry{"Retry", "TRY_MOVE_AGAIN", "qidi::try_move_again", "primary"};
+    retry.requires_paused = true;
+    fault.recovery_actions = {retry, {"OK", "", "t::dismiss", ""}};
+    get_printer_state().update_from_status({{"pause_resume", {{"is_paused", true}}}});
+    presenter().present(fault);
+    process_lvgl(20);
+
+    SECTION("still paused: sent") {
+        TA::tap(presenter(), "TRY_MOVE_AGAIN");
+        process_lvgl(20);
+        CHECK(gcode_count(mock_client_, "TRY_MOVE_AGAIN") == 1);
+    }
+    SECTION("the print was cancelled while the dialog was up: refused") {
+        get_printer_state().update_from_status(
+            {{"pause_resume", {{"is_paused", false}}}, {"print_stats", {{"state", "cancelled"}}}});
+        TA::tap(presenter(), "TRY_MOVE_AGAIN");
+        process_lvgl(20);
+        CHECK(gcode_count(mock_client_, "TRY_MOVE_AGAIN") == 0);
+    }
+    get_printer_state().update_from_status(
+        {{"pause_resume", {{"is_paused", false}}}, {"print_stats", {{"state", "standby"}}}});
 }
 
 TEST_CASE_METHOD(RecoveryPreheatFixture, "ESC closes the fault without running an action",
@@ -671,6 +703,103 @@ TEST_CASE_METHOD(RecoveryPreheatFixture, "An action prompt wakes the display",
     process_lvgl(20);
 }
 
+namespace {
+
+/// A paused ZMOD printer behind the app's real response routing: each line
+/// reaches the prompt manager and the error router the way a console line does.
+class ZmodConsoleFixture : public RecoveryPreheatFixture {
+  public:
+    ZmodConsoleFixture() {
+        nlohmann::json objects = {"zmod_color", "zmod_afc", "extruder"};
+        helix::PrinterDiscovery hw;
+        hw.parse_objects(objects);
+        get_printer_state().set_hardware(hw);
+        get_printer_state().update_from_status(
+            nlohmann::json{{"pause_resume", {{"is_paused", true}}}});
+        routing_.attach(&mock_client_, &api_);
+    }
+
+    ~ZmodConsoleFixture() override {
+        routing_.detach_handlers(&mock_client_);
+        routing_.release_routers();
+        helix::ActionPromptManager::set_instance(nullptr);
+        get_printer_state().update_from_status(
+            nlohmann::json{{"pause_resume", {{"is_paused", false}}}});
+        get_printer_state().set_hardware(helix::PrinterDiscovery{});
+        process_lvgl(20);
+    }
+
+    void feed(const std::vector<std::string>& lines) {
+        for (const auto& line : lines) {
+            mock_client_.dispatch_gcode_response(line);
+        }
+        helix::ui::UpdateQueue::instance().drain();
+        process_lvgl(20);
+    }
+
+    static bool prompt_on_screen() {
+        return ModalStack::instance().dialog_for_component("action_prompt_modal") != nullptr;
+    }
+
+    helix::GcodeResponseRouting routing_;
+};
+
+/// ZMOD's RESUME refusal (base_client.cfg): the `!!` line, then its own dialog
+/// repeating it with a lone Ok.
+std::vector<std::string> zmod_resume_refusal(const std::string& reason) {
+    return {"!! Resumption interrupted !!! " + reason,
+            "// action:prompt_begin Resumption interrupted !!!", "// action:prompt_text " + reason,
+            "// action:prompt_footer_button Ok|RESPOND TYPE=command MSG=action:prompt_end|info",
+            "// action:prompt_show"};
+}
+
+/// ZMOD's Creator 5 runout dialog for head @p t (_SENSOR_RUNOUT_HANDLER).
+std::vector<std::string> zmod_head_runout_prompt(int t) {
+    const std::string head = "T" + std::to_string(t);
+    return {"// action:prompt_end",
+            "// action:prompt_begin " + head + " runout",
+            "// action:prompt_text " + head + " runout",
+            "// action:prompt_text To load manually without pausing, press 'Manual'",
+            "// action:prompt_footer_button OK|RESPOND TYPE=command MSG=action:prompt_end|primary",
+            "// action:prompt_footer_button Manual|_SENSOR_NOT_PAUSE|secondary",
+            "// action:prompt_show"};
+}
+
+} // namespace
+
+TEST_CASE_METHOD(ZmodConsoleFixture, "A ZMOD resume refusal shows one dialog, not two",
+                 "[recovery-presenter][action_prompt][2155]") {
+    const std::string reason = GENERATE(
+        std::string("\"extruder\" is not hot enough (2), please heat it up and press RESUME again"),
+        std::string("\"e0_sensor\" has detected that the filament has run out, please load it "
+                    "and press RESUME"));
+    CAPTURE(reason);
+
+    feed(zmod_resume_refusal(reason));
+
+    CHECK(fault_dialog() != nullptr);
+    CHECK_FALSE(prompt_on_screen());
+    CHECK_FALSE(helix::ActionPromptManager::is_showing());
+}
+
+TEST_CASE_METHOD(ZmodConsoleFixture, "A ZMOD head runout pause closes that head's runout dialog",
+                 "[recovery-presenter][action_prompt][2155]") {
+    feed(zmod_head_runout_prompt(1));
+    REQUIRE(prompt_on_screen());
+
+    SECTION("the pause for that head") {
+        feed({"!! Filament runout detected T1"});
+        CHECK(fault_dialog() != nullptr);
+        CHECK_FALSE(prompt_on_screen());
+        CHECK_FALSE(helix::ActionPromptManager::is_showing());
+    }
+    SECTION("a pause for another head leaves it up") {
+        feed({"!! Filament runout detected T2"});
+        CHECK(fault_dialog() != nullptr);
+        CHECK(helix::ActionPromptManager::current_prompt_name() == "T1 runout");
+    }
+}
+
 TEST_CASE_METHOD(RecoveryPreheatFixture, "A fault with no actions offers OK to close it",
                  "[error-center][recovery-presenter][1838]") {
     helix::ErrorEvent fault = make_afc_jam();
@@ -689,6 +818,77 @@ TEST_CASE_METHOD(RecoveryPreheatFixture, "A fault with no actions offers OK to c
     CHECK(mock_client_.gcode_script_history().empty());
     CHECK_FALSE(presenter().is_visible());
     CHECK(TA::handled_detail(presenter()) == fault.detail);
+}
+
+TEST_CASE_METHOD(RecoveryPreheatFixture, "A lane flow starts on the lane its action names",
+                 "[error-center][recovery-presenter][2137]") {
+    int started_on = -2;
+    helix::ui::register_guided_device_flow(
+        helix::kLoadLaneFlowId, {nullptr, nullptr, [&started_on](int lane) { started_on = lane; }});
+    helix::ErrorEvent fault = make_afc_jam();
+    helix::RecoveryAction load{"Load", "", "[test]", "primary"};
+    load.guided_flow = helix::kLoadLaneFlowId;
+    load.lane = 2;
+    fault.recovery_actions = {load};
+    presenter().present(fault);
+    process_lvgl(20);
+    press("btn_primary");
+    process_lvgl(20);
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    CHECK(started_on == 2);
+    CHECK(mock_client_.gcode_script_history().empty());
+    helix::ui::register_recovery_flows();
+}
+
+namespace {
+
+/// A filament system that records the lanes it is asked to load and unload.
+class LaneRecordingBackend : public helix::AmsBackendMock {
+  public:
+    LaneRecordingBackend() : helix::AmsBackendMock(4) {}
+    helix::AmsError load_filament(int slot_index) override {
+        loads.push_back(slot_index);
+        return helix::AmsErrorHelper::success();
+    }
+    helix::AmsError change_tool(int tool) override {
+        loads.push_back(tool);
+        return helix::AmsErrorHelper::success();
+    }
+    helix::AmsError unload_filament(int slot_index) override {
+        unloads.push_back(slot_index);
+        return helix::AmsErrorHelper::success();
+    }
+    std::vector<int> loads;
+    std::vector<int> unloads;
+};
+
+} // namespace
+
+TEST_CASE_METHOD(RecoveryPreheatFixture,
+                 "The fault dialog's Load and Unload flows act on the fault's lane",
+                 "[error-center][recovery-presenter][recovery-flows]") {
+    helix::test::RegisteredBackend<LaneRecordingBackend> backend;
+    set_nozzle_c(220);
+    helix::ui::register_recovery_flows();
+
+    SECTION("Load loads that lane") {
+        const auto* flow = helix::ui::find_guided_device_flow(helix::kLoadLaneFlowId);
+        REQUIRE(flow != nullptr);
+        REQUIRE(flow->start_on_lane);
+        flow->start_on_lane(2);
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+        CHECK(backend->loads == std::vector<int>{2});
+        CHECK(backend->unloads.empty());
+    }
+    SECTION("Unload unloads that lane") {
+        const auto* flow = helix::ui::find_guided_device_flow(helix::kUnloadLaneFlowId);
+        REQUIRE(flow != nullptr);
+        REQUIRE(flow->start_on_lane);
+        flow->start_on_lane(2);
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+        CHECK(backend->unloads == std::vector<int>{2});
+        CHECK(backend->loads.empty());
+    }
 }
 
 TEST_CASE_METHOD(RecoveryPreheatFixture,
@@ -759,4 +959,51 @@ TEST_CASE_METHOD(RecoveryPreheatFixture,
         CHECK(mock_client_.gcode_script_history().empty());
         CHECK(TA::handled_detail(presenter()) == clog->detail);
     }
+}
+
+namespace {
+
+/// A filament system whose unit has stopped answering, with a fault that now
+/// offers only Resume.
+class UnlinkedBackend : public helix::AmsBackendMock, public helix::IUnitLink {
+  public:
+    UnlinkedBackend() : helix::AmsBackendMock(4) {}
+    [[nodiscard]] void* capability(helix::TypeTag tag) override {
+        if (tag == helix::type_tag<helix::IUnitLink>()) {
+            return static_cast<helix::IUnitLink*>(this);
+        }
+        return helix::AmsBackendMock::capability(tag);
+    }
+    [[nodiscard]] helix::AmsError link_refusal() const override {
+        return helix::AmsErrorHelper::unit_offline("test unit offline");
+    }
+    std::optional<helix::ErrorEvent> current_error() const override {
+        helix::ErrorEvent e;
+        e.source = helix::ErrorSource::IFS;
+        e.recovery_actions = {{"Resume", "RESUME", "ifs::resume", ""}};
+        return e;
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(RecoveryPreheatFixture,
+                 "RecoveryModalPresenter sends nothing a dropped unit link has withdrawn",
+                 "[error-center][recovery-presenter][2240]") {
+    helix::ErrorEvent e;
+    e.source = helix::ErrorSource::IFS;
+    e.severity = helix::ErrorSeverity::CRITICAL;
+    e.detail = "Load filament to the toolhead, then tap Resume.";
+    e.recovery_actions = {{"Resume", "RESUME", "ifs::resume", ""},
+                          {"Recover", "IFS_UNLOCK", "ifs::unlock", ""}};
+    presenter().present(e);
+    REQUIRE(presenter().is_visible());
+
+    // The dialog was built while the unit answered; then its link dropped.
+    helix::AmsState::instance().set_backend(std::make_unique<UnlinkedBackend>());
+    TA::tap(presenter(), "IFS_UNLOCK");
+    helix::ui::UpdateQueue::instance().drain();
+
+    CHECK(gcode_count(mock_client_, "IFS_UNLOCK") == 0);
+    helix::AmsState::instance().set_backend(nullptr);
 }

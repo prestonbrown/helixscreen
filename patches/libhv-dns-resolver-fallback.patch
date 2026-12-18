@@ -308,12 +308,12 @@ index e75f006..c2ed531 100644
      // socket
      #include <sys/socket.h>
 diff --git a/base/hsocket.c b/base/hsocket.c
-index ed87a8c..5d29024 100644
+index 1dcc8ae..b5468a5 100644
 --- a/base/hsocket.c
 +++ b/base/hsocket.c
-@@ -2,6 +2,10 @@
- 
- #include "hdef.h"
+@@ -7,6 +7,10 @@
+ #include <poll.h>
+ #endif
  
 +#if defined(__GLIBC__)
 +#include "dns_resolv.h"
@@ -322,8 +322,8 @@ index ed87a8c..5d29024 100644
  #ifdef OS_WIN
  #include "hatomic.h"
  static hatomic_flag_t s_wsa_initialized = HATOMIC_FLAG_INIT;
-@@ -64,6 +68,30 @@ int ResolveAddr(const char* host, sockaddr_u* addr) {
-         addr->sa.sa_family = AF_INET6; // host is ipv6
+@@ -70,6 +74,30 @@ int ResolveAddr(const char* host, sockaddr_u* addr) {
+         return 0;
      }
  
 +#if defined(__GLIBC__)

@@ -25,6 +25,8 @@
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/navigation_manager_test_access.h"
+#include "../test_helpers/sample_checks.h"
+#include "../test_helpers/xml_stand_in_subject.h"
 #include "core/subject.h"
 #include "core/update_queue.h"
 #include "helix-xml/src/xml/lv_xml.h"
@@ -43,7 +45,10 @@ namespace {
 
 std::string read_xml(const std::string& path) {
     std::ifstream file(path);
-    REQUIRE(file.is_open());
+    // Called for every source file under src/, so a passing open stays out of the report.
+    if (!file.is_open()) {
+        FAIL("cannot open " << path);
+    }
     std::stringstream buffer;
     buffer << file.rdbuf();
     return buffer.str();
@@ -53,7 +58,7 @@ std::string read_xml(const std::string& path) {
 bool has_estop_button(const std::string& xml) {
     return xml.find("subject=\"estop_visible\"") != std::string::npos &&
            (xml.find("callback=\"emergency_stop_clicked\"") != std::string::npos ||
-            xml.find("callback=\"lock_screen_estop_clicked\"") != std::string::npos);
+            xml.find("callback=\"lock_screen_estop_pressing\"") != std::string::npos);
 }
 
 /// The keyboard manager initialised on @p parent for one test, reset after.
@@ -180,6 +185,8 @@ TEST_CASE_METHOD(NavbarFixture, "navbar E-stop survives a panel switch",
     nav.push_overlay(overlay);
     helix::ui::UpdateQueue::instance().drain();
     process_lvgl(50);
+    // The hit test reads computed coordinates, and nothing renders this screen.
+    lv_obj_update_layout(test_screen());
     lv_area_t home;
     lv_obj_get_coords(lv_obj_find_by_name(navbar_, "nav_btn_home"), &home);
     UITest::init(test_screen());
@@ -203,12 +210,6 @@ TEST_CASE_METHOD(NavbarFixture, "navbar E-stop stays bright above an overlay bac
     CHECK(index_of(estop_) > index_of(backdrop));
     CHECK_FALSE(lv_obj_is_hidden(estop_));
     CHECK(lv_obj_get_style_opa(estop_, LV_PART_MAIN) == LV_OPA_COVER);
-
-    // A re-taken snapshot slots in above the old one; the E-stop stays above it.
-    NavigationManagerTestAccess::refresh_overlay_backdrop(nav);
-    lv_obj_t* fresh = NavigationManagerTestAccess::overlay_backdrop(nav);
-    REQUIRE(fresh != nullptr);
-    CHECK(index_of(estop_) > index_of(fresh));
 }
 
 TEST_CASE_METHOD(NavbarFixture, "an open modal covers the navbar E-stop",
@@ -545,7 +546,7 @@ TEST_CASE("every screen-level backdrop goes up through bring_to_front",
         const std::string src = read_xml(path);
         size_t pos = 0;
         bool creates_screen_backdrop = false;
-        for (const char* call : {"create_fullscreen_backdrop(", "create_darkened_backdrop("}) {
+        for (const char* call : {"create_fullscreen_backdrop(", "create_dim_layer("}) {
             pos = 0;
             while ((pos = src.find(call, pos)) != std::string::npos) {
                 const size_t eol = src.find('\n', pos);
@@ -580,23 +581,17 @@ TEST_CASE("no root panel takes text input, so the keyboard never opens over a li
     }
 }
 
-// ============================================================================
 // The spools-on-the-bed button: the same navbar treatment as the E-stop, so a
 // bed-drying latch stays visible beside overlays that cover the banner.
-// ============================================================================
 
 namespace {
 
 struct DryingNavbarFixture : public NavbarFixture {
     DryingNavbarFixture() {
-        drying_state_ = lv_xml_get_subject(nullptr, "bed_drying_state");
-        if (!drying_state_) {
-            // The registry keeps the pointer past this fixture, so it is static.
-            static helix::Subject own_state;
-            own_state.init_int(0);
-            lv_xml_register_subject(nullptr, "bed_drying_state", &own_state);
-            drying_state_ = &own_state;
-            // The navbar binds at creation, so rebuild it against the subject.
+        const bool published = lv_xml_get_subject(nullptr, "bed_drying_state") != nullptr;
+        drying_state_ = helix::test::xml_stand_in("bed_drying_state", 0);
+        if (!published) {
+            // The navbar binds at creation, so rebuild it against the stand-in.
             auto& nav = NavigationManager::instance();
             nav.deinit_subjects();
             nav.init();

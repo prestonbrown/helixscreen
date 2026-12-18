@@ -10,6 +10,7 @@
  */
 
 #include "../test_helpers/scoped_env.h"
+#include "../test_helpers/unique_temp_dir.h"
 #include "app_globals.h"
 
 #include <cstdlib>
@@ -23,8 +24,7 @@
 
 // Helper: create a unique temp directory for test isolation
 static std::string make_test_tmpdir(const std::string& label) {
-    std::string path = std::string("/tmp/helix_test_cache_") + label + "_" +
-                       std::to_string(static_cast<unsigned long>(time(nullptr)));
+    std::string path = helix::test::unique_temp_dir("helix_test_cache_" + label);
     std::filesystem::create_directories(path);
     return path;
 }
@@ -35,9 +35,7 @@ static void cleanup_dir(const std::string& path) {
     std::filesystem::remove_all(path, ec);
 }
 
-// ============================================================================
 // get_helix_cache_dir() Tests
-// ============================================================================
 
 TEST_CASE("get_helix_cache_dir HELIX_CACHE_DIR override", "[cache]") {
     helix::ScopedEnv guard("HELIX_CACHE_DIR");
@@ -70,7 +68,9 @@ TEST_CASE("get_helix_cache_dir falls through on empty env", "[cache]") {
     helix::ScopedEnv helix_guard("HELIX_CACHE_DIR");
     unsetenv("HELIX_CACHE_DIR");
 
-    std::string result = get_helix_cache_dir("fallthrough_test");
+    // The fallback root is every shard's, so the subdirectory is this process's own.
+    const std::string result =
+        get_helix_cache_dir("fallthrough_test_" + helix::test::unique_suffix());
 
     // Should still resolve to something valid (XDG, HOME, /var/tmp, or /tmp)
     REQUIRE(!result.empty());
@@ -84,7 +84,7 @@ TEST_CASE("get_helix_cache_dir falls through on invalid env path", "[cache]") {
     // Set to a path that can't be created (nested under /nonexistent)
     setenv("HELIX_CACHE_DIR", "/nonexistent/readonly/cache", 1);
 
-    std::string result = get_helix_cache_dir("invalid_test");
+    const std::string result = get_helix_cache_dir("invalid_test_" + helix::test::unique_suffix());
 
     // Should gracefully fall through to a working directory
     REQUIRE(!result.empty());
@@ -94,7 +94,7 @@ TEST_CASE("get_helix_cache_dir falls through on invalid env path", "[cache]") {
 }
 
 TEST_CASE("get_helix_cache_dir result is writable", "[cache]") {
-    std::string result = get_helix_cache_dir("writable_test");
+    const std::string result = get_helix_cache_dir("writable_test_" + helix::test::unique_suffix());
     REQUIRE(!result.empty());
 
     // Verify we can actually write a file there
@@ -111,8 +111,9 @@ TEST_CASE("get_helix_cache_dir result is writable", "[cache]") {
 }
 
 TEST_CASE("get_helix_cache_dir different subdirs get different paths", "[cache]") {
-    std::string dir_a = get_helix_cache_dir("subdir_alpha");
-    std::string dir_b = get_helix_cache_dir("subdir_beta");
+    const std::string suffix = "_" + helix::test::unique_suffix();
+    const std::string dir_a = get_helix_cache_dir("subdir_alpha" + suffix);
+    const std::string dir_b = get_helix_cache_dir("subdir_beta" + suffix);
 
     REQUIRE(dir_a != dir_b);
     REQUIRE(dir_a.find("subdir_alpha") != std::string::npos);
@@ -122,9 +123,7 @@ TEST_CASE("get_helix_cache_dir different subdirs get different paths", "[cache]"
     cleanup_dir(dir_b);
 }
 
-// ============================================================================
 // peek_helix_cache_dir() — resolution without materialization
-// ============================================================================
 //
 // The cascade must not answer "where does the cache go?" by calling ensure_dir()
 // and reading success as the verdict: asking the question would create the
@@ -190,7 +189,9 @@ TEST_CASE("get_helix_cache_dir creates only the winning tier", "[cache]") {
 
     // Lower rungs of the cascade must be untouched — the override won, so
     // nothing below it had any reason to be materialized.
+    // FIXED_TMP_OK: read-only input: the case asks whether anything was made there
     REQUIRE_FALSE(std::filesystem::exists("/var/tmp/helix_" + sub));
+    // FIXED_TMP_OK: read-only input: the case asks whether anything was made there
     REQUIRE_FALSE(std::filesystem::exists("/tmp/helix_" + sub));
 
     cleanup_dir(tmpdir);
@@ -198,8 +199,7 @@ TEST_CASE("get_helix_cache_dir creates only the winning tier", "[cache]") {
 
 TEST_CASE("a candidate under an unwritable parent is skipped, not created", "[cache]") {
     if (geteuid() == 0) {
-        SUCCEED("running as root — mode bits do not deny access");
-        return;
+        SKIP("running as root: mode bits do not deny access");
     }
 
     helix::ScopedEnv guard("HELIX_CACHE_DIR");
@@ -226,9 +226,7 @@ TEST_CASE("a candidate under an unwritable parent is skipped, not created", "[ca
     cleanup_dir(got);
 }
 
-// ============================================================================
 // Stale-cache reclamation
-// ============================================================================
 
 #include "../test_helpers/helix_cache_dir_test_access.h"
 
@@ -339,15 +337,13 @@ TEST_CASE("the sweep reclaims NOTHING on a host build", "[cache]") {
     cleanup_dir(root);
 }
 
-// ---------------------------------------------------------------------------
 // select_stale_paths() — the gate's decision over candidate shapes a host build
 // never produces. The public sweep can only demonstrate the desktop case here.
-// ---------------------------------------------------------------------------
 
 #include "system/helix_cache_dir_internal.h"
 
-using helix::cache_internal::CacheCandidate;
-using helix::cache_internal::select_stale_paths;
+using helix::cache::detail::CacheCandidate;
+using helix::cache::detail::select_stale_paths;
 
 namespace {
 /// Every path is usable — the common case on a device.
@@ -362,7 +358,9 @@ std::vector<CacheCandidate> device_shape() {
         {"/usr/data/helixscreen/cache/helix_thumbs", "HELIX_CACHE_DIR", false},
         {"/usr/data/helixscreen-state/cache/helix_thumbs", "k1", true},
         {"/root/.cache/helix/helix_thumbs", nullptr, false},
+        // FIXED_TMP_OK: read-only input: a candidate select_stale_paths only compares
         {"/var/tmp/helix_helix_thumbs", nullptr, false},
+        // FIXED_TMP_OK: read-only input: a candidate select_stale_paths only compares
         {"/tmp/helix_helix_thumbs", nullptr, false},
     };
 }
@@ -398,6 +396,7 @@ TEST_CASE("select_stale_paths returns nothing without a platform rung", "[cache]
     std::vector<CacheCandidate> c = {
         {"/pinned/helix_thumbs", "HELIX_CACHE_DIR", false},
         {"/home/dev/.cache/helix/helix_thumbs", nullptr, false},
+        // FIXED_TMP_OK: read-only input: a candidate select_stale_paths only compares
         {"/tmp/helix_helix_thumbs", nullptr, false},
     };
     CHECK(select_stale_paths(c, all_viable).empty());
@@ -421,13 +420,11 @@ TEST_CASE("select_stale_paths returns nothing when no rung is usable", "[cache]"
     CHECK(select_stale_paths(device_shape(), none_viable).empty());
 }
 
-// ---------------------------------------------------------------------------
 // migrate_state_root() — the state-root rename over a real temp tree. Which
 // roots a platform uses is a platform question; this is the filesystem half,
 // so any two paths drive it.
-// ---------------------------------------------------------------------------
 
-using helix::cache_internal::migrate_state_root;
+using helix::cache::detail::migrate_state_root;
 
 namespace {
 /// <root>/<sub>/marker, so a move has real content to carry.
@@ -507,11 +504,9 @@ TEST_CASE("migrate_state_root drops empty legacy scaffolding", "[cache]") {
     cleanup_dir(root);
 }
 
-// ---------------------------------------------------------------------------
 // migrate_state_identity() - the telemetry identity follows a state root move
-// ---------------------------------------------------------------------------
 
-using helix::cache_internal::migrate_state_identity;
+using helix::cache::detail::migrate_state_identity;
 
 namespace {
 void write_identity(const std::string& root, const std::string& uuid) {
@@ -569,16 +564,14 @@ TEST_CASE("migrate_state_identity does nothing without a legacy identity", "[cac
     cleanup_dir(root);
 }
 
-// ---------------------------------------------------------------------------
 // board_cache_candidates() - the platform rung is a per-board table
-// ---------------------------------------------------------------------------
 
 #include "board_identity.h"
 #include "platform_info.h"
 
 using helix::FlashForgeModTree;
 using helix::board::Board;
-using helix::cache_internal::board_cache_candidates;
+using helix::cache::detail::board_cache_candidates;
 
 namespace {
 /// The paths of @p rungs, in order, after checking each is a labelled platform rung.
@@ -650,7 +643,7 @@ TEST_CASE("the Forge-X state root is a known state root", "[cache]") {
 }
 
 TEST_CASE("only a Forge-X tree moves its identity off the Z-Mod state root", "[cache][2092]") {
-    using helix::cache_internal::state_identity_migration;
+    using helix::cache::detail::state_identity_migration;
     using P = std::optional<std::pair<std::string, std::string>>;
     const P forgex{{"/srv/helixscreen-state", "/opt/config/mod_data/helixscreen-state"}};
 
@@ -668,7 +661,7 @@ TEST_CASE("only a Forge-X tree moves its identity off the Z-Mod state root", "[c
 
 TEST_CASE("state_root_candidates puts the board's state roots before the host fallbacks",
           "[cache][2085]") {
-    using helix::cache_internal::state_root_candidates;
+    using helix::cache::detail::state_root_candidates;
     using V = std::vector<std::string>;
 
     // The telemetry identity resolves here; the board's root is the one beside

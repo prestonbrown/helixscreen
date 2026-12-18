@@ -19,6 +19,7 @@ import logging
 import os
 import shutil
 import struct
+import threading
 import time
 import zlib
 from pathlib import Path
@@ -34,6 +35,11 @@ try:
     import helix_plr_qidi
 except ImportError:  # the QIDI adapter is optional; generic PLR runs without it
     helix_plr_qidi = None
+
+try:
+    import helix_3mf
+except ImportError:  # without it a printed .3mf has no plate to scan
+    helix_3mf = None
 
 # ============================================================================
 # Storage safety
@@ -309,6 +315,46 @@ FIRMWARE_RECOVERY_FIELDS = (("print_stats", "power_loss"), ("virtual_sdcard", "p
 # (lowercased). The app's own QIDI detection looks for the same two macros.
 FIRMWARE_RECOVERY_SECTIONS = ("gcode_macro detect_interruption",
                               "gcode_macro resume_interrupted")
+
+# configfile sections of a firmware that raises its own interrupted-print
+# prompt at boot and resumes from its own record (Z-Mod's restore prompt and
+# its Restore action). Both must be present: one alone is a user's own macro.
+FIRMWARE_PROMPT_SECTIONS = ("gcode_macro _zrestore", "gcode_macro _zrestore_ok")
+
+
+# The save_variables switch Z-Mod's recovery record follows
+# (SAVE_ZMOD_DATA SAVE_RESTORE=0|1, unset reading 1). At 0 its boot script
+# saves no record, so its prompt never comes although the macros stay.
+FIRMWARE_RESTORE_SWITCH = "save_restore"
+
+
+def firmware_prompt_macros(configfile_settings: Any) -> bool:
+    """Whether configfile defines the firmware's restore prompt and its
+    Restore action (FIRMWARE_PROMPT_SECTIONS, any case)."""
+    if not isinstance(configfile_settings, dict):
+        return False
+    names = {str(name).lower() for name in configfile_settings}
+    return all(section in names for section in FIRMWARE_PROMPT_SECTIONS)
+
+
+def restore_switch_on(save_variables: Any) -> bool:
+    """FIRMWARE_RESTORE_SWITCH as the firmware's record follows it. One rule,
+    shared with the app (plr_parse_firmware_restore_switch): an int that is
+    not a bool counts as its value; anything else, unset included, is on."""
+    value = save_variables.get(FIRMWARE_RESTORE_SWITCH) if isinstance(save_variables, dict) \
+        else None
+    if isinstance(value, int) and not isinstance(value, bool):
+        return value != 0
+    return True
+
+
+def firmware_prompts_recovery(configfile_settings: Any, save_variables: Any = None) -> bool:
+    """Whether the firmware offers its own recovery: its prompt macros are
+    defined and its record is being saved (restore_switch_on). PLR then
+    never acts on this printer, listed or not: two recoveries would drive it
+    at once."""
+    return firmware_prompt_macros(configfile_settings) and restore_switch_on(save_variables)
+
 
 # The guard until unlisted_guard() runs over a configfile read on the current
 # Klippy connection: an unlisted printer is withheld until Klipper is read.
@@ -721,6 +767,10 @@ FOLLOW_MIN_BYTES = 64 * 1024
 FOLLOW_INTERVAL_S = 10.0
 
 
+class FollowerStopped(Exception):
+    """A follower step gave up because the follower is being stopped."""
+
+
 class LayerFollower:
     """Builds the printing file's layer index (helix_gcode_reader's sidecar)
     up to file_position while the print runs, so a resume scan starts at a
@@ -729,8 +779,14 @@ class LayerFollower:
     """
 
     def __init__(self, path: Path, index_path: str, identity: Dict[str, Any],
-                 limiter: Optional[Any] = None) -> None:
+                 limiter: Optional[Any] = None,
+                 archive: Optional[Tuple[Path, Optional[int]]] = None) -> None:
         self.path = path
+        # The .3mf and plate path is extracted from before the first step reads it.
+        self.archive = archive
+        # Set by HelixPlr._stop_follower from the event loop: an extraction
+        # under way gives up at its next chunk rather than finishing the copy.
+        self.stopping = False
         self.index_path = index_path
         self.identity = identity
         self.limiter = limiter
@@ -754,6 +810,11 @@ class LayerFollower:
         if self.limiter is None:
             self.limiter = helix_gcode_reader.DutyCycleLimiter()
 
+    def _pace_extraction(self, copied: int) -> None:
+        if self.stopping:
+            raise FollowerStopped("the follower was stopped")
+        self.limiter.pace(copied)
+
     def _on_layer(self, layer: int, offset: int, state: Any) -> None:
         if offset > self._written:
             self._writer.append(layer, offset, state)
@@ -764,6 +825,9 @@ class LayerFollower:
             self._load()
         if self.complete or file_position <= self.offset:
             return
+        if self.archive is not None:
+            ensure_plate(self.archive[0], self.archive[1], self.path, self._pace_extraction)
+            self.archive = None
         with open(str(self.path), "rb") as f:
             result = helix_gcode_reader.scan_to_offset(
                 f, file_position, self.offset, self.state,
@@ -821,6 +885,7 @@ class OfferInputs(NamedTuple):
     print_duration: Optional[float] = None
     resume_rows: bool = True  # QIDI backend: its print_state file_position row exists
     lift_room: bool = True  # MIN_LIFT_MM fits under the top of Z travel
+    firmware_prompt: Optional[bool] = False  # the firmware offers its own recovery; None: unread
 
 
 class OfferVerdict(NamedTuple):
@@ -851,6 +916,10 @@ def offer_verdict(i: OfferInputs) -> OfferVerdict:
         blocked.append("no_lift_room")
     if not i.klippy_ready:
         blocked.append("klippy_not_ready")
+    if i.firmware_prompt is None:
+        blocked.append(GUARD_UNREAD)
+    elif i.firmware_prompt:
+        blocked.append("firmware_recovery")
     return OfferVerdict(not blocked, blocked)
 
 
@@ -976,12 +1045,18 @@ class HelixPlr:
         # unlisted_guard() for this Klippy connection, GUARD_UNREAD until
         # its configfile is read.
         self.guard = GUARD_UNREAD  # type: Optional[str]
+        # firmware_prompts_recovery() of the last configfile read; None until
+        # one succeeds, which blocks every resume. With the macros defined,
+        # save_variables updates keep it current (on_status_update).
+        self.firmware_prompt = None  # type: Optional[bool]
+        self._prompt_macros = False
         self.gantry_settings = None  # type: Optional[Dict[str, Any]]
         self._writing = False
         self._macro_vars = {}  # type: Dict[str, Tuple[str, ...]]
         self.follower = None  # type: Optional[LayerFollower]
         self._follow_future = None  # type: Optional[Any]
         self._follow_at = float("-inf")
+        self._follow_retry_at = float("-inf")
         self._follow_executor = None  # type: Optional[Any]
         self.qidi = None  # type: Optional[Any]
         self._active_backend = "none"
@@ -1074,6 +1149,8 @@ class HelixPlr:
             return False, "no_virtual_sdcard"
         if self.store_error is not None:
             return False, "store_unwritable"
+        if self.firmware_prompt:
+            return False, "firmware_recovery"
         if self.listed_tier < 1:
             # No profile yet, or a model the app's database lists at tier 0.
             return False, self.listed_reason or "not_listed"
@@ -1174,8 +1251,6 @@ class HelixPlr:
             logging.warning("HelixPrint: PLR could not list Klipper objects: %s", e)
             return GUARD_UNREAD
         self.has_virtual_sdcard = "virtual_sdcard" in objects
-        self.klippy_ready = True
-        self._klippy_generation += 1
         self.gantry_settings = None
         # The guard is decided from this ready's own read: a superseded
         # ready's write to gantry_settings can land during these awaits.
@@ -1184,8 +1259,32 @@ class HelixPlr:
             settings = await self._refresh_homing()
         except Exception as e:
             logging.warning("HelixPrint: PLR could not read the homing config: %s", e)
+        # A failed read keeps what the last one found, and with none, the
+        # unknown blocks every resume. Klipper counts as ready for a resume
+        # only once this is decided.
+        if isinstance(settings, dict):
+            self._prompt_macros = firmware_prompt_macros(settings)
+            if not self._prompt_macros:
+                self.firmware_prompt = False
+            else:
+                token = self._ready_token
+                try:
+                    found = await self._query({"save_variables": ["variables"]})
+                    variables = _obj(found, "save_variables").get("variables")
+                    # A ready that started meanwhile has already written its own.
+                    if self._ready_token is token:
+                        self.firmware_prompt = firmware_prompts_recovery(settings, variables)
+                except Exception as e:
+                    # Unread: keep the last answer, or stay unknown.
+                    logging.warning("HelixPrint: PLR could not read save_variables: %s", e)
+        self.klippy_ready = True
+        self._klippy_generation += 1
+        subscription = snapshot_objects(objects)
+        if self._prompt_macros and "save_variables" in (objects or ()):
+            # The firmware's restore switch, followed live (on_status_update).
+            subscription["save_variables"] = None
         try:
-            status = await apis.subscribe_objects(snapshot_objects(objects))
+            status = await apis.subscribe_objects(subscription)
         except Exception as e:
             logging.warning("HelixPrint: PLR could not subscribe: %s", e)
             return GUARD_UNREAD
@@ -1242,6 +1341,25 @@ class HelixPlr:
             if isinstance(fields, dict):
                 self.status.setdefault(name, {}).update(fields)
 
+    def _follow_restore_switch(self, status: Any) -> None:
+        """A save_variables update moves the firmware marker while the restore
+        macros are defined: SAVE_ZMOD_DATA SAVE_RESTORE needs no restart."""
+        if not self._prompt_macros or not isinstance(status, dict):
+            return
+        variables = _obj(status, "save_variables").get("variables")
+        if not isinstance(variables, dict):
+            return
+        prompt = restore_switch_on(variables)
+        if prompt == self.firmware_prompt:
+            return
+        self.firmware_prompt = prompt
+        # The saving switch's cached answer was decided under the old marker.
+        self._switch = (False, float("-inf"))
+        try:
+            self.helix.notify_features_changed()
+        except Exception as e:
+            logging.warning("HelixPrint: PLR could not announce the features: %s", e)
+
     async def _saving(self) -> bool:
         value, read_at = self._switch
         now = self.clock()
@@ -1259,6 +1377,7 @@ class HelixPlr:
 
     async def on_status_update(self, status: Dict[str, Any], *args: Any) -> None:
         self._merge(status)
+        self._follow_restore_switch(status)
         if self.job is None or self._writing or self.store_error is not None:
             return
         state = _obj(self.status, "print_stats").get("state", "")
@@ -1297,10 +1416,13 @@ class HelixPlr:
     async def _note_print_path(self) -> None:
         """Record the file Klipper is reading (virtual_sdcard.file_path).
         file_position counts its bytes, and on some firmware it is a copy (a
-        cache file, or a plate extracted from a .3mf), not the gcodes file."""
+        cache file, or a plate extracted from a .3mf), not the gcodes file.
+        A job's first frames can still carry the previous job's path while the
+        firmware prepares the new file, so a later path replaces it."""
         job = self.job
-        path = _obj(self.status, "virtual_sdcard").get("file_path")
-        if job is None or "print_path" in job or not isinstance(path, str) or not path:
+        vsd = _obj(self.status, "virtual_sdcard")
+        path = vsd.get("file_path")
+        if job is None or not isinstance(path, str) or not path or job.get("print_path") == path:
             return
         try:
             identity = file_identity(Path(path))
@@ -1308,11 +1430,19 @@ class HelixPlr:
             return
         job["print_path"] = path
         job["print_identity"] = identity
+        # A .3mf printed as it is: file_position counts bytes of the plate
+        # QIDI's virtual_sdcard asked for, not of the archive.
+        job["print_plate"] = _plate_number(vsd.get("plate_index"))
         await self._ns_put(JOB_KEY, job)
+        if self.follower is not None and self.follower.path != Path(path).resolve():
+            await self._stop_follower(None)
 
     def print_target(self) -> Optional[Tuple[Path, Optional[str], Dict[str, Any]]]:
         """(file to scan, its layer index, the identity that index is for):
-        the file Klipper read when known, else the job's file under gcodes."""
+        the file Klipper read when known, else the job's file under gcodes.
+        For a .3mf Klipper read, the file to scan is its plate extracted to
+        plate_scratch_path (print_archive says from where), and the index
+        and identity are the archive's."""
         gc_path = getattr(self.helix, "gc_path", None)
         job = self.job
         if gc_path is None or job is None:
@@ -1321,6 +1451,8 @@ class HelixPlr:
         if printed and job.get("print_identity") and Path(printed).exists():
             path = Path(printed).resolve()
             identity = job["print_identity"]
+            if self.print_archive() is not None:
+                return (plate_scratch_path(gc_path), _index_path(gc_path, path), identity)
         elif job.get("file_hash"):
             relpath = _resolve_link(gc_path, job.get("filename", ""))
             if relpath is None:
@@ -1329,11 +1461,16 @@ class HelixPlr:
             identity = job
         else:
             return None
-        try:
-            rel = str(path.relative_to(gc_path.resolve()))
-        except ValueError:
-            rel = str(Path(EXTERNAL_INDEX_DIR) / path.name)
-        return path, helix_gcode_reader.layer_index_path(gc_path, rel), identity
+        return path, _index_path(gc_path, path), identity
+
+    def print_archive(self) -> Optional[Tuple[Path, Optional[int]]]:
+        """(archive, plate) when Klipper read a .3mf, which print_target's
+        file must be extracted from before a scan reads it; else None."""
+        job = self.job
+        printed = (job or {}).get("print_path")
+        if helix_3mf is None or not isinstance(printed, str) or not helix_3mf.is_3mf(printed):
+            return None
+        return Path(printed).resolve(), job.get("print_plate")
 
     # -- layer checkpoints ---------------------------------------------------
 
@@ -1360,6 +1497,8 @@ class HelixPlr:
             printed = job.get("print_path")
             if isinstance(printed, str) and printed:
                 paths.append(printed)
+            if gc_path is not None and self.print_archive() is not None:
+                paths.append(str(plate_scratch_path(gc_path)))
             name = job.get("filename")
             if gc_path is not None and isinstance(name, str) and name:
                 paths.append(os.path.join(str(gc_path), name))
@@ -1391,11 +1530,14 @@ class HelixPlr:
         future.add_done_callback(self._follow_done)
 
     def _make_follower(self) -> Optional[LayerFollower]:
+        job = self.job or {}
+        if job.get("plate_unavailable") and job.get("plate_unavailable") == job.get("print_path"):
+            return None
         target = self.print_target()
         if target is None:
             return None
         path, index_path, identity = target
-        return LayerFollower(path, index_path, identity)
+        return LayerFollower(path, index_path, identity, archive=self.print_archive())
 
     def _executor(self) -> Any:
         if self._follow_executor is None:
@@ -1410,7 +1552,22 @@ class HelixPlr:
         enough past the last one. One step runs at a time."""
         if not isinstance(file_position, int):
             return
-        if self._follow_future is not None and not self._follow_future.done():
+        future = self._follow_future
+        if future is not None:
+            if not future.done():
+                return
+            self._follow_future = None
+            if not future.cancelled() and future.exception() is not None:
+                # Its file is gone or unreadable: drop it, and build the next one
+                # from the current target after a pause, not on every frame. A
+                # plate that can never be extracted is not tried again this job.
+                error = future.exception()
+                logging.warning("HelixPrint: PLR layer follower failed: %s", error)
+                self.follower = None
+                self._follow_retry_at = now + FOLLOW_INTERVAL_S
+                if isinstance(error, PlateUnavailable) and self.job is not None:
+                    self.job["plate_unavailable"] = self.job.get("print_path")
+        if now < self._follow_retry_at:
             return
         if self.follower is None:
             self.follower = self._make_follower()
@@ -1422,9 +1579,7 @@ class HelixPlr:
         if behind <= 0 or (behind < FOLLOW_MIN_BYTES and now - self._follow_at < FOLLOW_INTERVAL_S):
             return
         self._follow_at = now
-        future = self._executor().submit(self.follower.step, file_position)
-        future.add_done_callback(self._follow_done)
-        self._follow_future = future
+        self._follow_future = self._executor().submit(self.follower.step, file_position)
 
     @staticmethod
     def _follow_done(future: Any) -> None:
@@ -1436,12 +1591,13 @@ class HelixPlr:
         self.follower = None
         if follower is None:
             return
+        follower.stopping = True
         import asyncio
         if self._follow_future is not None:
             try:
                 await asyncio.wrap_future(self._follow_future)
-            except Exception:
-                pass
+            except Exception as e:
+                logging.warning("HelixPrint: PLR layer follower failed: %s", e)
         self._follow_future = None
         try:
             await asyncio.wrap_future(self._executor().submit(follower.finish, file_size))
@@ -1535,6 +1691,7 @@ class HelixPlr:
         await self._ns_put(NEWEST_JOB_KEY, {"job_id": job_id, "filename": filename})
         await self._stop_follower(None)
         self._follow_at = self.clock()
+        self._follow_retry_at = float("-inf")
         self.policy.reset()
         self._switch = (False, float("-inf"))
         if self.store_error is None:
@@ -1601,10 +1758,14 @@ class HelixPlr:
                     pass
 
     async def discard(self) -> None:
-        """Delete the snapshot, the job record and the mesh file. The layer
-        index stays: it describes the file, not the job."""
+        """Delete the snapshot, the job record, the mesh file and a .3mf's
+        scratch plate. The layer index stays: it describes the file, not the
+        job."""
         await self._stop_follower(None)
         self.job = None
+        gc_path = getattr(self.helix, "gc_path", None)
+        if gc_path is not None:
+            remove_plate_scratch(plate_scratch_path(gc_path))
         self.policy.reset()
         if self.store_error is None:
             try:
@@ -1757,6 +1918,8 @@ class HelixPlr:
         - generic needs safe XY homing (effective_tier); tier 3 is not in v1
           and acts at tier 2.
         """
+        if self.firmware_prompt:
+            return "none", 0
         tier = min(profile.tier, 2)
         if tier >= 2 and not profile.z_holds_unpowered:
             tier = 1
@@ -1800,6 +1963,7 @@ class HelixPlr:
             print_duration=snapshot.get("print_duration") if snapshot else None,
             resume_rows=rows,
             lift_room=self._lift_room(profile, snapshot),
+            firmware_prompt=self.firmware_prompt,
         )
         return offer_verdict(inputs), tier
 
@@ -1839,6 +2003,9 @@ class HelixPlr:
             "tier": tier,
             "backend": backend,
             "snapshot": snap,
+            # A snapshot whose job record is gone: its file is unknown, so a
+            # client cleanup must keep every print copy (resume_unaccounted).
+            "resume_unaccounted": self.resume_unaccounted(),
             "offer": verdict.to_dict(),
         }
 
@@ -1888,7 +2055,7 @@ class HelixPlr:
         import asyncio
         future = self._plan_submit(
             _scan_and_locate, path, snapshot["file_position"], index_path,
-            identity, snapshot, profile.resume_skip_fraction)
+            identity, snapshot, profile.resume_skip_fraction, self.print_archive())
         self._pending = future
         self._pending_id = plan_id
         try:
@@ -2205,15 +2372,37 @@ class HelixPlr:
         except Exception as e:
             logging.warning("HelixPrint: PLR could not turn the heaters off: %s", e)
 
-    async def _check_ready(self) -> Tuple[str, Optional[float]]:
-        """Klipper ready and idle; returns (toolhead.homed_axes, toolhead Z)."""
+    async def _check_ready(self, gcode_idle: bool = False) -> Tuple[str, Optional[float]]:
+        """Klipper ready and idle; returns (toolhead.homed_axes, toolhead Z).
+
+        With `gcode_idle`, also an idle toolhead: idle_timeout reads
+        "Printing" while moves, dwells or heater waits are queued, and for
+        0.5 s after. A wait that ends within GCODE_IDLE_WAIT_S (a jog, a
+        temperature set) is waited out. A firmware that runs its own recovery
+        is refused outright (firmware_prompt)."""
         if not self.klippy_ready:
             raise self._error("plr_klippy_error", "Klipper is not ready", 503)
-        status = await self._query({"print_stats": ["state"],
-                                    "toolhead": ["homed_axes", "position"]})
-        state = _obj(status, "print_stats").get("state")
-        if state in ("printing", "paused"):
-            raise self._error("plr_busy", "printer is %s" % state, 409)
+        if self.firmware_prompt is None:
+            raise self._error("plr_klippy_error", "%s: whether the firmware runs its own "
+                              "recovery is not known yet" % GUARD_UNREAD, 503)
+        if self.firmware_prompt:
+            raise self._error("plr_no_plan", "firmware_recovery: the printer's firmware runs "
+                              "its own power-loss recovery", 409)
+        objects = {"print_stats": ["state"], "toolhead": ["homed_axes", "position"]}
+        if gcode_idle:
+            objects["idle_timeout"] = ["state"]
+        started = self.clock()
+        while True:
+            status = await self._query(objects)
+            state = _obj(status, "print_stats").get("state")
+            if state in ("printing", "paused"):
+                raise self._error("plr_busy", "printer is %s" % state, 409)
+            if not gcode_idle or _obj(status, "idle_timeout").get("state") != "Printing":
+                break
+            if self.clock() - started >= GCODE_IDLE_WAIT_S:
+                raise self._error("plr_busy", "the printer is busy running G-code; "
+                                  "let it finish, then resume", 409)
+            await self._sleep(READY_POLL_S)
         th = _obj(status, "toolhead")
         homed = th.get("homed_axes")
         position = _vec(th.get("position"), 3)
@@ -2244,7 +2433,7 @@ class HelixPlr:
         run = self._run
         try:
             try:
-                homed, z_now = await self._check_ready()
+                homed, z_now = await self._check_ready(gcode_idle=True)
                 profile = await self.profile()
                 motion = self._prepare_motion(plan, homed, z_now) \
                     if plan.backend == "generic" else None
@@ -2355,7 +2544,7 @@ class HelixPlr:
         run = self._run
         try:
             try:
-                homed, _ = await self._check_ready()
+                homed, _ = await self._check_ready(gcode_idle=True)
                 profile = await self.profile()
                 self._check_machine_unchanged(plan, homed)
             except Exception as e:
@@ -2556,6 +2745,10 @@ PLR_STATUS_EVENT = "helix_print:plr_status"
 READY_WAIT_S = 45.0
 READY_POLL_S = 0.25
 
+# prepare and commit wait this long for another client's G-code to finish
+# before refusing.
+GCODE_IDLE_WAIT_S = 2.0
+
 # A plan whose scan takes longer replies {"pending": true} and announces itself.
 PLAN_SYNC_WAIT_S = 10.0
 
@@ -2581,6 +2774,152 @@ RESUME_LINK = "helix_plr_resume.gcode"
 # Layer indexes of printed files outside the gcodes root (a firmware's cache
 # copy), under <gcodes>/.helix_index/.
 EXTERNAL_INDEX_DIR = ".external"
+
+# The plate of a .3mf Klipper printed as it is, extracted for the follower and
+# the resume scan, and the record of which archive and plate it holds. One at
+# a time: there is one print, and a power-loss snapshot of it.
+PLATE_SCRATCH = os.path.join(helix_gcode_reader.LAYER_INDEX_DIR, ".plate", "printing.gcode")
+PLATE_SCRATCH_SOURCE_SUFFIX = ".source.json"
+
+
+def _index_path(gc_path: Path, path: Path) -> str:
+    """The layer index of @p path: beside its place under gcodes, or under
+    EXTERNAL_INDEX_DIR for a file outside the gcodes root."""
+    try:
+        rel = str(path.relative_to(gc_path.resolve()))
+    except ValueError:
+        rel = str(Path(EXTERNAL_INDEX_DIR) / path.name)
+    return helix_gcode_reader.layer_index_path(gc_path, rel)
+
+
+def _plate_number(value: Any) -> Optional[int]:
+    """virtual_sdcard.plate_index (QIDI reports it as a number or a string)."""
+    try:
+        plate = int(value)
+    except (TypeError, ValueError):
+        return None
+    return plate if plate > 0 else None
+
+
+def plate_scratch_path(gc_path: Path) -> Path:
+    return Path(gc_path) / PLATE_SCRATCH
+
+
+def printed_plate(names: List[str], requested: Optional[int]) -> int:
+    """The plate a .3mf with entries @p names printed: @p requested when the
+    archive has it, else its only sliced plate (a web client asks for plate 1
+    of a file sliced for another). Raises ValueError when neither holds."""
+    plates = helix_3mf.sliced_plates(names)
+    if requested is not None and requested in plates:
+        return requested
+    if len(plates) == 1:
+        return plates[0]
+    raise ValueError("no plate %s among the archive's %s" % (requested, plates))
+
+
+def _fsync_file(path: Path) -> None:
+    fd = os.open(str(path), os.O_RDONLY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def remove_plate_scratch(dest: Path) -> None:
+    """The scratch plate, its record and their temp files."""
+    record = Path(str(dest) + PLATE_SCRATCH_SOURCE_SUFFIX)
+    for path in (dest, record, dest.with_name(dest.name + ".tmp"),
+                 record.with_name(record.name + ".tmp")):
+        try:
+            path.unlink()
+        except FileNotFoundError:
+            pass
+        except OSError as e:
+            logging.warning("HelixPrint: PLR could not remove %s: %s", path, e)
+
+
+# The follower and the plan thread share one scratch plate and its temp file.
+_PLATE_LOCK = threading.Lock()
+
+
+class PlateUnavailable(OSError):
+    """The printed plate cannot be extracted from this archive: it is not in
+    it, it is damaged, or the disk has no room for it. Retrying the same
+    archive cannot help."""
+
+
+def ensure_plate(archive: Path, requested: Optional[int], dest: Path,
+                 throttle: Optional[Callable[[int], None]] = None) -> None:
+    """Extract the plate @p archive printed (printed_plate) to @p dest,
+    unless @p dest already holds it for this version of the archive.
+    Raises PlateUnavailable when it never can."""
+    with _PLATE_LOCK:
+        _ensure_plate_locked(archive, requested, dest, throttle)
+
+
+def _plate_space_refusal(free: int, size: int) -> Optional[str]:
+    try:
+        import helix_storage
+    except ImportError:
+        return None if free >= 2 * size else "not enough free space"
+    return helix_storage.free_space_refusal(free, size)
+
+
+def _ensure_plate_locked(archive: Path, requested: Optional[int], dest: Path,
+                         throttle: Optional[Callable[[int], None]]) -> None:
+    import zipfile
+    source = {"archive": str(archive), "requested": requested,
+              **file_identity(archive)}
+    record = Path(str(dest) + PLATE_SCRATCH_SOURCE_SUFFIX)
+    try:
+        held = json.loads(record.read_text())
+        if isinstance(held, dict) and held.pop("plate_size", None) == dest.stat().st_size \
+                and held == source:
+            return
+    except (OSError, ValueError):
+        pass
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    # The record names what dest holds only once dest is in place: gone while
+    # dest is replaced, written whole after, so a power cut between the two
+    # leaves no record and the next call extracts again. The plate it named
+    # goes too, so it neither counts against the space check nor outlives a
+    # failed extraction.
+    for stale in (record, dest):
+        try:
+            stale.unlink()
+        except FileNotFoundError:
+            pass
+    tmp = dest.with_name(dest.name + ".tmp")
+    with zipfile.ZipFile(str(archive)) as zf:
+        try:
+            plate = printed_plate(zf.namelist(), requested)
+        except ValueError as e:
+            raise PlateUnavailable(str(e))
+        # The declared size bounds an honest archive; a lying one ends in
+        # ENOSPC, which extract_plate reports as a ConversionError.
+        size = zf.getinfo(helix_3mf.plate_entry(plate)).file_size
+        refusal = _plate_space_refusal(shutil.disk_usage(str(dest.parent)).free, size)
+        if refusal:
+            raise PlateUnavailable("plate %d (%d bytes): %s" % (plate, size, refusal))
+        try:
+            helix_3mf.extract_plate(zf, plate, tmp, throttle)
+        except helix_3mf.ConversionError as e:
+            # A stop is no fault of the archive: it must not mark it unavailable.
+            if isinstance(e.__context__, FollowerStopped):
+                raise e.__context__
+            raise PlateUnavailable(str(e))
+    # Durable before the record names it: a rename that replaces nothing is
+    # not flushed with the data, and a record over a truncated plate would
+    # pass the check above but for the size it carries.
+    _fsync_file(tmp)
+    os.replace(str(tmp), str(dest))
+    record_tmp = record.with_name(record.name + ".tmp")
+    with open(str(record_tmp), "w") as f:
+        f.write(json.dumps(dict(source, plate_size=size)))
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(str(record_tmp), str(record))
+    helix_gcode_reader.fsync_dir(dest.parent)
 
 
 class _Run:
@@ -2637,8 +2976,12 @@ def _resume_layer(state: Any, snapshot_layer: Optional[int]) -> Optional[int]:
 
 def _scan_and_locate(path: Path, file_position: int, index_path: Optional[str],
                      identity: Optional[Dict[str, Any]], snapshot: Dict[str, Any],
-                     skip_fraction: float) -> Tuple[Any, Any]:
-    """The resume scan, on the plan thread."""
+                     skip_fraction: float,
+                     archive: Optional[Tuple[Path, Optional[int]]] = None) -> Tuple[Any, Any]:
+    """The resume scan, on the plan thread. @p archive: the .3mf and plate
+    @p path is extracted from first (HelixPlr.print_archive)."""
+    if archive is not None:
+        ensure_plate(archive[0], archive[1], path)
     with open(str(path), "rb") as f:
         scan = helix_plr_scan.scan_for_resume(f, file_position, index_path, identity)
         point = helix_plr_scan.resume_point(f, scan, snapshot, skip_fraction, SAVE_INTERVAL_S)

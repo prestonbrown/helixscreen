@@ -2,6 +2,7 @@
 #pragma once
 
 #include "display_numbering.h"
+#include "external_spool_slot.h"
 #include "filament_variants.h"
 #include "firmware_routing.h"
 #include "tool_mapping_origin.h"
@@ -76,6 +77,10 @@ struct AvailableSlot {
     /// Kept late for the same reason multi_color_hexes is.
     helix::FilamentFinish finish = helix::FilamentFinish::None;
 
+    /// SlotInfo::translucent: a clear or see-through filament. Defaulted for
+    /// the aggregate initializers.
+    bool translucent = false;
+
     /// The word this slot's backend uses for one position. Defaulted so the
     /// ~200 aggregate initializers in the mapper tests stay valid.
     helix::ui::LaneNoun noun = helix::ui::LaneNoun::Slot;
@@ -84,11 +89,34 @@ struct AvailableSlot {
     /// until its material is set. Defaulted for the aggregate initializers.
     bool material_required = false;
 
+    /// An empty slot that keeps the identity of the spool taken out of it
+    /// (classify_lane() == LaneState::Ghosted, the rule the unit's drawing uses): shown as
+    /// that spool, dimmed. Defaulted for the aggregate initializers.
+    bool ghost = false;
+
+    /// Why this slot's presence cannot be judged: the unit's link refusal
+    /// (unit_link_refusal()'s user_msg) while it does not answer, else empty.
+    /// Defaulted for the aggregate initializers.
+    std::string unavailable_reason = {};
+
     /// Unique key for this slot across all backends
     SlotKey key() const {
         return {slot_index, backend_index};
     }
+
+    /// The external spool, offered beside the lanes when the backend's
+    /// pre-print map can reach it. Never a seed's choice: only a pick names it.
+    [[nodiscard]] bool is_external_spool() const {
+        return slot_index == helix::ui::kExternalSpoolSlot;
+    }
 };
+
+/// Whether @p slot names where a tool prints from: a lane index, or the
+/// external spool (helix::ui::kExternalSpoolSlot). Every other negative value
+/// means no source resolved.
+[[nodiscard]] inline bool slot_names_source(int slot) {
+    return slot >= 0 || slot == helix::ui::kExternalSpoolSlot;
+}
 
 /// What is wrong with pairing one tool with one lane.
 ///
@@ -156,7 +184,35 @@ struct ToolMapping {
     /// left false is the seed's, and follows the printer when its lanes or
     /// tool table change; one set true is kept as chosen.
     bool user_picked = false;
+
+    /// Names a lane: a slot index on its backend. The question for every
+    /// route that writes lane numbers (a tool table, a rewritten job, start
+    /// macro parameters, a lane's own record).
+    [[nodiscard]] bool names_lane() const {
+        return mapped_slot >= 0;
+    }
+
+    /// Names where the tool prints from: a lane, or the external spool
+    /// (helix::ui::kExternalSpoolSlot). The question for every reader that
+    /// resolves, shows, checks or sends the pick through a pre-print map.
+    [[nodiscard]] bool names_source() const {
+        return slot_names_source(mapped_slot);
+    }
 };
+
+/**
+ * @brief The lane a print start sends tool row @p m to, or -1 when it sends the
+ *        row nothing and the tool keeps the printer's own routing.
+ *
+ * A lane the user picked, or auto color matching chose, is sent. Any other seed
+ * follows the printer, except an untouched row still on the lane @p pending (a
+ * restore not yet delivered) holds for its tool, which is sent back onto that
+ * lane. @p rows_name_tools false (a palette that does not number the file's
+ * tools) sends nothing. The print start's sender and its shared-lane gate both
+ * ask this, so the gate judges exactly the lanes that are sent.
+ */
+[[nodiscard]] int print_start_lane_sent(const ToolMapping& m, const std::vector<int>& pending,
+                                        bool rows_name_tools);
 
 /// Whether a seed may put a tool with no colour match and no usable routed lane
 /// on some other free loaded lane (MatchReason::FREE_LANE_FALLBACK). Refused, the
@@ -378,9 +434,10 @@ class FilamentMapper {
     ///
     /// Identity mappings are omitted: the firmware already routes a tool to
     /// @p routing.head(tool), so emitting them would be noise. Entries with no
-    /// real slot assignment (mapped_slot < 0) are skipped, and so are entries on
-    /// a backend other than the primary (mapped_backend > 0): @p routing and the
-    /// slot numbers sent are the primary backend's.
+    /// source (ToolMapping::names_source() false) are skipped; a pick of the
+    /// external spool is kept, as helix::ui::kExternalSpoolSlot. Entries on a
+    /// backend other than the primary (mapped_backend > 0) are skipped too:
+    /// @p routing and the slot numbers sent are the primary backend's.
     ///
     /// @p routing MUST be the same map the seed used, or a lane-per-tool
     /// identity reads as a genuine remap and gets emitted.
@@ -392,6 +449,14 @@ class FilamentMapper {
 
     /// Format a slot label: "Turtle 1 · Slot 2: PLA" or "Slot 2: PLA"
     static std::string format_slot_label(const AvailableSlot& slot);
+
+    /// The name of @p slot alone: "Turtle 1 · Slot 2", "Slot 2", or
+    /// "External Spool".
+    static std::string slot_name(const AvailableSlot& slot);
+
+    /// The external spool's name, for a pick of helix::ui::kExternalSpoolSlot
+    /// whose AvailableSlot is gone.
+    static std::string external_spool_name();
 
     /// The lane number to print on a mapped chip, 1-based, or -1 when the tool
     /// is unmapped or points at a lane that is no longer present.

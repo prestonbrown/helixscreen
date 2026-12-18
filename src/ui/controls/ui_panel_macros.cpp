@@ -9,7 +9,6 @@
 #include "ui_modal.h"
 #include "ui_nav.h"
 #include "ui_panel_common.h"
-#include "ui_subject_registry.h"
 #include "ui_utils.h"
 #include "ui_virtual_list.h"
 
@@ -28,10 +27,17 @@
 #include "macro_param_cache.h"
 #include "macro_param_defaults.h"
 #include "preprint_skip_wrappers.h"
+#include "print_lifecycle_state.h"
+#include "printer_capabilities_state.h"
 #include "printer_discovery.h"
+#include "printer_network_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "safety_settings_manager.h"
 #include "settings_manager.h"
+#include "standard_macros.h"
+#include "system/subject_registry.h"
+#include "system/usage_actions.h"
 #include "ui/ui_widget_helpers.h"
 
 #include <spdlog/fmt/fmt.h>
@@ -51,9 +57,7 @@ MacrosPanel::~MacrosPanel() {
     deinit_subjects();
 }
 
-// ============================================================================
 // Subject Initialization
-// ============================================================================
 
 void MacrosPanel::init_subjects() {
     {
@@ -93,9 +97,7 @@ void MacrosPanel::deinit_subjects() {
     spdlog::debug("[{}] Subjects deinitialized", get_name());
 }
 
-// ============================================================================
 // Callback Registration
-// ============================================================================
 
 void MacrosPanel::register_callbacks() {
     // Row identity comes from the event_cb user_data ("$row_index" string).
@@ -154,9 +156,7 @@ void MacrosPanel::register_callbacks() {
     });
 }
 
-// ============================================================================
 // Create
-// ============================================================================
 
 lv_obj_t* MacrosPanel::create(lv_obj_t* parent) {
     // Reset the slot count BEFORE building the XML so the freshly-created
@@ -185,21 +185,24 @@ lv_obj_t* MacrosPanel::create(lv_obj_t* parent) {
     leading_spacer_ = find_required(overlay_root_, "leading_spacer", get_name());
     trailing_spacer_ = find_required(overlay_root_, "trailing_spacer", get_name());
 
-    // Rebuild reactively as macros arrive. When opened at startup (e.g.
-    // `--test -p macros`) the panel is created before the queued
-    // `api->hardware() = snapshot` runs, so macros() is momentarily empty.
-    // nav_buttons_enabled flips to 1 only after hardware is populated on the
-    // main thread, so observing it re-runs rebuild_rows() once real macros
-    // exist (this also covers reconnect / printer switch).
-    nav_enabled_observer_ = helix::ui::observe<int>(
-        get_printer_state().network_state().get_nav_buttons_enabled_subject(), this,
-        [](MacrosPanel* self, int) {
-            // Macros may have just been populated; rebuild only if they changed.
-            if (self->refresh_macros()) {
-                self->rebuild_rows();
-            }
-        },
-        get_printer_state().get_subjects_lifetime());
+    // Rebuild reactively as macros arrive. Two signals cover every way they do:
+    // a completed discovery pass bumps the hardware generation (first connect,
+    // reconnect, printer switch), and nav_buttons_enabled flips on reconnect.
+    // nav can flip before the pass completes, while the discovery still holds
+    // the previous printer's macros or none, so it is not enough on its own.
+    auto refresh = [](MacrosPanel* self, int) {
+        // Macros may have just been populated; rebuild only if they changed.
+        if (self->refresh_macros()) {
+            self->rebuild_rows();
+        }
+    };
+    helix::PrinterState& ps = get_printer_state();
+    nav_enabled_observer_ =
+        helix::ui::observe<int>(ps.network_state().get_nav_buttons_enabled_subject(), this, refresh,
+                                ps.get_subjects_lifetime());
+    hardware_generation_observer_ = helix::ui::observe<int>(
+        ps.capabilities_state().subject(helix::Capability::HardwareGeneration), this, refresh,
+        ps.capabilities_state().get_subjects_lifetime());
 
     refresh_macros();
     rebuild_rows();
@@ -208,9 +211,7 @@ lv_obj_t* MacrosPanel::create(lv_obj_t* parent) {
     return overlay_root_;
 }
 
-// ============================================================================
 // Lifecycle Hooks
-// ============================================================================
 
 void MacrosPanel::on_activate() {
     OverlayBase::on_activate();
@@ -236,8 +237,6 @@ void MacrosPanel::on_deactivating(DeactivateReason reason) {
     if (edit_mode_ && reason != DeactivateReason::Suspended) {
         exit_edit_mode(false);
     }
-
-    // Call base class (invalidates lifetime_)
 }
 
 void MacrosPanel::on_ui_destroyed() {
@@ -253,6 +252,7 @@ void MacrosPanel::on_ui_destroyed() {
     slots_.clear();
     slot_items_.clear();
     nav_enabled_observer_.reset();
+    hardware_generation_observer_.reset();
 
     name_pool_.reclaim();
     desc_pool_.reclaim();
@@ -263,9 +263,7 @@ void MacrosPanel::on_ui_destroyed() {
     slot_hidden_pool_.reclaim();
 }
 
-// ============================================================================
 // Row model
-// ============================================================================
 
 bool MacrosPanel::refresh_macros() {
     helix::IMoonrakerAPI* api = get_moonraker_api();
@@ -499,9 +497,7 @@ std::string MacrosPanel::prettify_macro_name(const std::string& name) {
     return helix::get_display_name(name, helix::DeviceType::MACRO);
 }
 
-// ============================================================================
 // Run path
-// ============================================================================
 
 void MacrosPanel::fetch_params_and_execute(const std::string& macro_name) {
     helix::IMoonrakerAPI* api = get_moonraker_api();
@@ -514,10 +510,33 @@ void MacrosPanel::fetch_params_and_execute(const std::string& macro_name) {
     req.dangerous = helix::is_dangerous_macro(macro_name, get_printer_state().get_discovery());
     req.confirm_plain_run =
         helix::SafetySettingsManager::instance().get_macro_require_confirmation();
+    req.job_holds_machine =
+        job_holds_machine(get_printer_state().print_state().get_print_lifecycle());
+    req.print_control = StandardMacros::instance().is_print_control_macro(macro_name);
+    const helix::MacroRunAction first =
+        helix::decide_macro_run(helix::MacroParamCache::instance().get(macro_name), req).action;
+
+    // Any macro may move the toolhead, and a print holding the machine has a
+    // part on the bed: one confirmation, never a refusal.
+    if (first == helix::MacroRunAction::ConfirmHeldJob) {
+        pending_held_macro_ = macro_name;
+        helix::ui::ConfirmOptions opts;
+        opts.on_cancel = [this] { pending_held_macro_.clear(); };
+        opts.on_dismiss = [this] { pending_held_macro_.clear(); };
+        opts.owner_token = lifetime_.token();
+        helix::ui::confirm_macro_during_print(
+            prettify_macro_name(macro_name),
+            [this] {
+                std::string macro = pending_held_macro_;
+                pending_held_macro_.clear();
+                fetch_params_and_run(macro, /*held_job_confirmed=*/true);
+            },
+            opts);
+        return;
+    }
 
     // For dangerous macros, show confirmation before doing anything else
-    if (helix::decide_macro_run(helix::MacroParamCache::instance().get(macro_name), req).action ==
-        helix::MacroRunAction::ConfirmDangerous) {
+    if (first == helix::MacroRunAction::ConfirmDangerous) {
         spdlog::warn("[{}] Dangerous macro requested: {}", get_name(), macro_name);
 
         // Store pending macro name for the confirmation callbacks; on_dismiss
@@ -547,7 +566,7 @@ void MacrosPanel::fetch_params_and_execute(const std::string& macro_name) {
     fetch_params_and_run(macro_name);
 }
 
-void MacrosPanel::fetch_params_and_run(const std::string& macro_name) {
+void MacrosPanel::fetch_params_and_run(const std::string& macro_name, bool held_job_confirmed) {
     auto cached = helix::MacroParamCache::instance().get(macro_name);
 
     // Reached straight from a row tap, or from the dangerous-macro dialog's
@@ -556,12 +575,13 @@ void MacrosPanel::fetch_params_and_run(const std::string& macro_name) {
     helix::MacroRunRequest req;
     req.dangerous = helix::is_dangerous_macro(macro_name, get_printer_state().get_discovery());
     req.dangerous_confirmed = true;
+    req.held_job_confirmed = held_job_confirmed;
     req.confirm_plain_run =
         helix::SafetySettingsManager::instance().get_macro_require_confirmation();
 
     // Saved defaults: ask off runs (or confirms a run) with the saved values;
     // ask on prefills the param modal with them. Either way a missing record
-    // behaves exactly as before.
+    // behaves as though none were saved.
     const helix::MacroParamDefaultRecord defaults =
         helix::MacroParamDefaults::instance().get(macro_name);
     req.prompt_for_params = defaults.ask_for_params;
@@ -619,14 +639,13 @@ void MacrosPanel::fetch_params_and_run(const std::string& macro_name) {
 
 void MacrosPanel::execute_with_params(const std::string& macro_name,
                                       const helix::MacroParamResult& result) {
+    helix::usage::count(helix::usage::Action::MacroRunPanel);
     helix::IMoonrakerAPI* api = get_moonraker_api();
     helix::execute_macro_gcode(api, macro_name, result, "[MacrosPanel]",
                                get_printer_state().get_discovery());
 }
 
-// ============================================================================
 // Event Handlers
-// ============================================================================
 
 void MacrosPanel::handle_row_clicked(size_t i) {
     if (i >= displayed_.size()) {

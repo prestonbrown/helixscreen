@@ -11,9 +11,7 @@
 
 #include <spdlog/spdlog.h>
 
-// ============================================================================
 // HEADER BAR SETUP
-// ============================================================================
 
 lv_obj_t* ui_panel_setup_header(lv_obj_t* panel, lv_obj_t* parent_screen, const char* header_name) {
     if (!panel || !parent_screen || !header_name) {
@@ -32,9 +30,7 @@ lv_obj_t* ui_panel_setup_header(lv_obj_t* panel, lv_obj_t* parent_screen, const 
     return header;
 }
 
-// ============================================================================
 // CONTENT PADDING SETUP
-// ============================================================================
 
 lv_obj_t* ui_panel_setup_content_padding(lv_obj_t* panel, lv_obj_t* parent_screen,
                                          const char* content_name) {
@@ -62,9 +58,7 @@ lv_obj_t* ui_panel_setup_content_padding(lv_obj_t* panel, lv_obj_t* parent_scree
     return content;
 }
 
-// ============================================================================
 // RESIZE CALLBACK SETUP
-// ============================================================================
 
 // Generic resize callback that uses context to update content padding
 static void panel_resize_callback_wrapper(ui_panel_resize_context_t* context) {
@@ -142,9 +136,7 @@ void ui_panel_setup_resize_callback(ui_panel_resize_context_t* context) {
                   context->content_name);
 }
 
-// ============================================================================
 // OVERLAY PANEL SETUP (For panels using overlay_panel.xml wrapper)
-// ============================================================================
 
 namespace helix::ui {
 lv_obj_t* create_xml_hidden(lv_obj_t* parent, const char* component, const char** attrs) {
@@ -166,9 +158,13 @@ lv_obj_t* create_xml_hidden(lv_obj_t* parent, const char* component, const char*
     return root;
 }
 
-lv_obj_t* create_xml_laid_out(lv_obj_t* parent, const char* component, const char** attrs) {
+lv_obj_t* create_xml_laid_out(lv_obj_t* parent, const char* component, const char** attrs,
+                              const std::function<void(lv_obj_t*)>& fill) {
     lv_obj_t* root = create_xml_hidden(parent, component, attrs);
     if (root) {
+        if (fill) {
+            fill(root);
+        }
         lv_obj_update_layout(root);
         lv_obj_set_hidden(root, false);
     }
@@ -217,31 +213,4 @@ void ui_overlay_panel_setup_standard(lv_obj_t* panel, lv_obj_t* parent_screen,
     }
 
     spdlog::debug("[PanelCommon] Overlay panel setup complete");
-}
-
-lv_obj_t* ui_overlay_panel_wire_action_button(lv_obj_t* panel, lv_event_cb_t callback,
-                                              const char* header_name, void* user_data) {
-    if (!panel || !callback || !header_name) {
-        spdlog::warn("[PanelCommon] Invalid parameters for overlay action button wiring");
-        return nullptr;
-    }
-
-    lv_obj_t* header = lv_obj_find_by_name(panel, header_name);
-    if (!header) {
-        spdlog::warn("[PanelCommon] Header '{}' not found in overlay panel", header_name);
-        return nullptr;
-    }
-
-    lv_obj_t* action_btn = lv_obj_find_by_name(header, "action_button");
-    if (!action_btn) {
-        spdlog::warn("[PanelCommon] Action button not found in header '{}'", header_name);
-        return nullptr;
-    }
-
-    // Wire to provided callback with user_data
-    // Note: visibility is controlled by XML hide_action_button prop
-    lv_obj_add_event_cb(action_btn, callback, LV_EVENT_CLICKED, user_data);
-    spdlog::debug("[PanelCommon] Action button wired in header '{}'", header_name);
-
-    return action_btn;
 }

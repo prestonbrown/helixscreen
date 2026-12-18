@@ -104,7 +104,7 @@ Worked example - the 320x1480 Waveshare 11.9":
 
 So padding stays tight (the panel really is only 320px wide) while buttons become credible touch targets instead of the 32px the cramped ladder alone would have given them.
 
-**Which subject holds which.** The `ui_breakpoint` LVGL subject holds the **cramped-axis** tier, and only that - every `bind_flag_if_eq` / `bind_style_if_*` `ref_value` in `ui_xml/` is written against it. There is no subject for the vertical tier; it exists only in C++, inside token resolution. If you need a *structural* portrait decision in XML, use `ui_breakpoint` plus the layout variant directories, not a second tier value.
+**Which subject holds which.** The `ui_breakpoint` LVGL subject holds the **cramped-axis** tier, and only that - every `bind_flag_if_eq` / `bind_style_if_*` `ref_value` in `ui_xml/` is written against it. There is no subject for the vertical tier; it exists only in C++, inside token resolution. If you need a *structural* portrait decision in XML, bind `ui_is_portrait` (or `ui_breakpoint`) in the same file, since there are no per-layout directories (`LAYOUT_SYSTEM.md`), not a second tier value.
 
 Background: prestonbrown/helixscreen#1209.
 
@@ -161,7 +161,7 @@ That is deliberate. Discovery is alphabetical last-wins, so scanning subdirector
 
 So declare responsive tokens in `ui_xml/globals.xml` (or another top-level token file such as `ams_tokens.xml`) and reference them with `#token` from anywhere. Non-responsive component-local `<consts>` are fine inside `ui_xml/components/`; they resolve through the component's own scope and never reach discovery.
 
-`scripts/check_responsive_token_scope.py` fails the build if a suffixed token is declared below the top level. Background: prestonbrown/helixscreen#1211.
+The `responsive-token-scope` rule of `scripts/check_xml_rules.py` fails the build if a suffixed token is declared below the top level. Background: prestonbrown/helixscreen#1211.
 
 ### Which font tiers actually exist
 
@@ -175,7 +175,7 @@ Not every font tier is present on every target, and not every present tier is re
 
 **Built widgets keep their tokens.** `style_text_font` is resolved to a concrete `lv_font_t*` at parse time and baked into the widget's style, and so is every `px` token, in component `<styles>` as well as inline. Re-pointing a token restyles nothing that exists, so a resize that moves one rebuilds the views instead (#1214). `theme_manager_refresh_layout_constants()` returns true when a px token or a breakpoint moved; the resize callback adds a change of layout type or UI scale, and only then calls `helix::reregister_xml_components_for_rebuild()` (live components and `styles.xml` register again from their files) and `NavigationManager::rebuild_for_layout_change()`. That marks every built root panel stale and waits until nothing is in use: no overlay open or sliding out, no modal, no keyboard, not suspended (a timer retries every 250ms). Then it rebuilds the shown panel and the closed overlays through the hot-reload path. A rebuild deactivates what it rebuilds, which would expire the lifetime token an open confirm answers through, cancel a running belt or resonance measurement and drop half-typed text, so it never runs under any of those. `set_active()` rebuilds a stale panel, hidden, before it activates it. The theme's default text font, which labels without their own inherit, is re-pointed in place (`theme_manager_refresh_base_font()`). A drag inside one tier rebuilds nothing, and the 250ms resize debounce makes a burst one rebuild.
 
-What a rebuild does not reach: the `app_layout` chrome (navbar width, the floating E-stop) keeps the geometry it was built at, because the engine re-resolves only colour tokens in a style. Whatever is open when the size changes keeps the old geometry until it closes. A rebuilt view loses its scroll position and any content it writes imperatively outside `setup()` and `repopulate()`; its subject-bound data comes back. This only matters on desktop SDL and Android; on-device rotation is fixed at startup.
+The `app_layout` chrome (the nav bar, the floating E-stop) is never rebuilt. It is sized only through named `<style>`s, and a token change rewrites every global `#const` color and single-property length in a registered style in place (`lv_xml_reapply_style_tokens()`), so it follows. Inline px attributes and shorthands (`pad_all`) are not rewritten: chrome must take its sizes from a named style. After a restyle (a token or the scale moved within one orientation), whatever is open keeps the old geometry until it closes. After a rotation (portrait and landscape crossed, `helix::classify_layout_change()`) the open overlays are rebuilt in place, in stack order, once every open view (the active main panel and each stack entry) returns `rebuild_safe()` true; a modal, the keyboard, an animation, a stack entry with no lifecycle (the numeric keypad) or any view that is not rebuild-safe holds the rebuild, and the modal keeps its layout until it closes. A rebuilt view keeps the scroll offsets, field text and key focus of uniquely named widgets (`helix::ui::ViewStateCarry`), and loses unnamed scroll positions and any content it writes imperatively outside `setup()` and `repopulate()`; its subject-bound data comes back. `rebuild_safe()` defaults to false: override it only after checking that the view's `on_deactivating(DeactivateReason::Rebuild)` sends no printer command, cancels nothing and loses no state, and make it conditional where it holds that state only some of the time (an open menu, an edit session). This only matters on desktop SDL and Android; on-device rotation is fixed at startup.
 
 ---
 
@@ -220,6 +220,7 @@ You almost never need to reference font tokens directly. Use the semantic `<text
 
 | Token | Axis | Small | Medium | Large | Purpose |
 |-------|------|-------|--------|-------|---------|
+| `#modal_button_height` | vertical | 48px | 52px | 72px | A dialog's footer button row (`modal_button_row`, hand-built footers, action buttons in the footer's place); micro 44px where `#button_height` is 26px, so a dialog's confirm stays easy to hit at 480x272. See `MODAL_SYSTEM.md` § `modal_button_row` |
 | `#button_height` | vertical | 48px | 52px | 72px | Standard button height (micro 26px) |
 | `#button_height_sm` | vertical | 40px | 40px | 40px | Small buttons (back, icon-only) |
 | `#button_height_lg` | vertical | 64px | 70px | 96px | Large buttons |
@@ -227,8 +228,8 @@ You almost never need to reference font tokens directly. Use the semantic `<text
 | `#input_height` | cramped | 48px | 52px | 56px | Text input / dropdown height; micro is 32px. Follows the cramped axis like the body font it holds |
 | `#temp_card_height` | vertical | 64px | 72px | 80px | Temperature card in print status |
 | `#dialog_content_max` | vertical | 260px | 320px | 440px | Max height of a modal's scrollable body |
-| `#dialog_content_pinned_max` | vertical | 164px | 207px | 272px | Same, plus one pinned block below the scroll area (measured 85% cap − chrome, #1277) |
-| `#dialog_content_recovery_max` | vertical | 218px | 276px | 352px | `klipper_recovery_dialog`'s message (measured 85% cap − chrome, #1277) |
+| `#dialog_content_pinned_max` | vertical | 164px | 207px | 272px | Same, plus one pinned block below the scroll area (measured 85% cap − chrome, #1277); micro 103px, its chrome including the 44px `#modal_button_height` row |
+| `#dialog_content_recovery_max` | vertical | 218px | 276px | 352px | `klipper_recovery_dialog`'s message (measured 85% cap − chrome, #1277); micro 135px, its chrome including the 44px `#modal_button_height` row |
 | `#badge_size` | neutral | 16px | 18px | 20px | Status badge diameter |
 | `#nav_width` | horizontal | 76px | 104px | 132px | Nav bar width - see note below |
 | `#icon_size` | neutral | md | lg | lg | Responsive icon size string |
@@ -451,9 +452,62 @@ Variants: `primary`, `secondary`, `danger`, `success`, `warning`, `tertiary`, `g
 A button with an icon and a label can restack icon-over-label where a row of them runs out
 of width: `stacked_if_bp_lte="N"` on the breakpoint, or `stacked_subject` + `stacked_if_eq`
 on any int subject (a `<subject_expr>` for conditions like orientation and tier together).
+`icon_fit="auto"` is the measured alternative to stacking for short buttons: the icon sits
+beside the label while the button's width holds both, and the button shows the label alone
+otherwise. Give the button `width="0"` with `flex_grow` so its share does not depend on the
+icon; the label's width is its minimum. The op-state glyph, check and spinner follow the same
+decision.
 The full attribute table is in [LVGL9_XML_GUIDE.md](LVGL9_XML_GUIDE.md) under `ui_button`.
 
-**Stop buttons.** A control that ends a running operation with an emergency stop (`M112` plus `FIRMWARE_RESTART`) reads "Stop", carries `icon="alert_octagon"` and `variant="danger"`: `<ui_button icon="alert_octagon" text="Stop" variant="danger"/>`. Do not label it "Abort" or "Cancel" (it cannot cancel cleanly) and do not use the `close` icon. Examples: `ui_xml/input_shaper_panel.xml#btn_abort`, `ui_xml/calibration_pid_panel.xml#btn_abort`, `ui_xml/calibration_tool_offset_panel.xml#tool_cal_stop_btn`, `ui_xml/wizard_input_shaper.xml#cancel_calibration_btn`, `ui_xml/panel_belt_tension.xml#btn_stop`.
+**Choice rows.** A row of mutually exclusive buttons (jog steps, a material, a tab bar) is a
+row of `<choice_button>`s, never `ui_button`s with hand-copied selection styles. Each one is
+checked while `subject` equals `value` and calls `callback` with `user_data`; `look` picks its
+`styles.choice_<look>_*` pair (`fill`, `raised`, `outline` with `variant="outline"`, `tab` with
+`variant="ghost"`):
+
+```xml
+<choice_button name="btn_cold_pull_pla" flex_grow="1" text="PLA"
+               subject="cold_pull_material" value="0" callback="on_cold_pull_material" user_data="0"/>
+```
+
+A row that publishes one 0/1 subject per option passes `value="1"` and the option's index as
+`user_data`. Inside a `button_group`, the items stay `button_group_item`s and bind
+`styles.choice_fill_*` themselves.
+
+**Stop buttons.** A control that ends a running operation with an emergency stop (`M112` plus `FIRMWARE_RESTART`) reads "Stop", carries `icon="alert_octagon"` and `variant="danger"`: `<ui_button icon="alert_octagon" text="Stop" variant="danger"/>`. Do not label it "Abort" or "Cancel" (it cannot cancel cleanly) and do not use the `close` icon. Examples: `ui_xml/input_shaper_panel.xml#btn_abort`, `ui_xml/calibration_pid_panel.xml#btn_abort`, `ui_xml/calibration_tool_offset_panel.xml#tool_cal_stop_btn`, `ui_xml/panel_belt_tension.xml#btn_stop`.
+
+### header_action (header buttons)
+
+A screen's header buttons are never a bare `ui_button`. Every one is a `<header_action>` in the
+header's actions slot (`<header_bar-actions>`, or `<overlay_panel-actions>` in a view extending
+`overlay_panel`), and `ui_xml/header_action.xml` owns its whole look: the height, the circle
+(icon only) or pill (text, with or without an icon), the fill by `role`, and the collapse to
+icon-only on small screens. A caller gives it a `name`, an `icon` and/or `text`, a `role`
+(`primary`, `neutral`, `danger`) and a `callback`; never a width, height, radius or color.
+
+```xml
+<header_bar-actions>
+    <header_action name="btn_add_spool" icon="plus" text="Add" role="primary"
+                   callback="on_spoolman_add_spool_clicked"/>
+    <header_action name="btn_refresh" icon="refresh" callback="on_spoolman_refresh_clicked"/>
+</header_bar-actions>
+```
+
+The tokens behind it, per breakpoint:
+
+| Token | Micro | Tiny | Small | Medium | Large | Purpose |
+|-------|-------|------|-------|--------|-------|---------|
+| `#header_button_height` | 32px | 26px | 38px | 44px | 48px | Every header button's height, about 80% of `#header_height` (xlarge 54px, xxlarge 64px). In `ui_xml/header_bar.xml` |
+| `#header_action_hit` | 4px | 3px | 3px | 0 | 0 | Touch reach past the button's edge, taking it to the header's height where that is under 44px. In `ui_xml/header_action.xml` |
+| `#header_action_gap` | 8px | 8px | 8px | 10px | 12px | Space between actions, at least twice the reach so neighbors never share a tap |
+
+The actions slot pads its ends by `#header_action_hit` and spaces its buttons by
+`#header_action_gap`. `collapse="auto"` (the default) hides the label on micro and tiny and in
+portrait below the large breakpoint; `collapse="never"` keeps it. A header holds three actions
+at most and one primary. The `header-actions` rule of `scripts/check_xml_rules.py`, run as
+`qc_xml_rules`, fails anything else in the slot and any styling attribute on an action, and
+warns past three actions or one primary. The full prop table and gate rules are in
+[LVGL9_XML_GUIDE.md § header_action](LVGL9_XML_GUIDE.md#header_action).
 
 ### icon
 
@@ -622,6 +676,14 @@ Check `styles.xml` before writing a local `<style>` that is really a look anothe
 screen already has -- and when a second file copies one of your local styles, promote
 it into the library rather than forking it.
 
+The same goes for whole widgets. Before writing a component, look in
+`ui_xml/components/` and `src/ui/components/` for one that already shows the concept
+(a pill, a chip, a step list, an empty state, a choice button): compare structure and
+purpose, not names. Use it; when it is too limited, extend it with a prop, a variant or a
+binding and talk that through, rather than building a near-twin. A new widget is for a
+concept that is novel or fundamentally different
+(`.claude/rules/declarative-ui.md` § "Reuse before you build").
+
 **A borrowed style is a raw pointer into another file's scope.** `lv_obj_add_style()`
 stores `&style`, and that storage belongs to `styles.xml`'s component scope, not to
 yours. Nothing instantiates `styles.xml`, so its instance count is always zero; freeing
@@ -743,7 +805,7 @@ beside them in landscape and a row under them in portrait. Axis Rows is a 4x5 gr
 rows of minus, axis, plus keys, and a bottom row for the jog modes, Home All and leveling.
 The step selector draws from `jog_step_list()`, the distances set in Motion settings. At
 480x320 the header is 33px (`header_height_tiny`) and its cog is the header's
-icon-only action (`action_icon`), a padding-free circle drawn by `styles.header_icon_button`.
+icon-only action (`btn_motion_settings` in its actions slot), a `header_action` circle.
 
 ### flex_grow
 
@@ -815,6 +877,41 @@ Available operators: `bind_flag_if_eq`, `bind_flag_if_not_eq`, `bind_flag_if_gt`
 ```
 
 Callbacks are registered in C++. For layout-only work, just keep existing `<event_cb>` elements in place -- don't remove them or rename them.
+
+A row in a list built from data carries its position in the callback's user data,
+`<event_cb trigger="clicked" callback="on_row_clicked" user_data="$index"/>`, with `index`
+a prop of the row component. Keep those `user_data` attributes as they are when you move a
+row's widgets around; [LVGL9_XML_GUIDE.md](LVGL9_XML_GUIDE.md#rows-that-report-their-index)
+has the C++ side.
+
+### Dialogs: `dialog_frame`
+
+Every titled dialog extends `dialog_frame` (`ui_xml/components/dialog_frame.xml`). The
+frame draws the card, the header (icon, title, optional close X), a body that scrolls past
+`#dialog_content_max`, and a footer, so the same title, padding and height cap hold on
+every screen size. To change a dialog's layout:
+
+- Edit what is inside the view: its widgets are the body. Body padding and alignment
+  changes go on a `<dialog_frame-body>` tag, never on a wrapper container of your own.
+- The buttons are the `modal_button_row` in `<dialog_frame-footer>`.
+- The title, its icon and the close button are props on the view (`title`, `icon`,
+  `icon_variant`, `hide_close`), not widgets you can move.
+- Never raise the card's height past 85% or pin content below the body: the chrome-budget
+  rule (`modal-chrome-budget` in `scripts/check_xml_rules.py`) refuses it, because a card
+  taller than its cap clips its buttons off the bottom on a short screen.
+
+[MODAL_SYSTEM.md](MODAL_SYSTEM.md#dialog_frame) has the props, slots and the few dialogs
+that keep their own card.
+
+### Overlay headers: the `actions` slot
+
+An overlay's header buttons are not props of the header. They sit in the header's
+`actions` slot at its right end, `<overlay_panel-actions>` in a view extending
+`overlay_panel` (or `<header_bar-actions>` on a bare `header_bar`), one `header_action` each
+with its own `name`. Reorder or hide them there; the slot spaces them with the bar's own
+gap and hides itself while empty.
+[LVGL9_XML_GUIDE.md](LVGL9_XML_GUIDE.md#slots-filling-a-component-from-outside) and its
+[`header_action`](LVGL9_XML_GUIDE.md#header_action) entry cover the component.
 
 ### Visual Debugging
 
@@ -890,7 +987,7 @@ Two things you *can* declare, both in C++:
   XML and call `NavigationManager::set_overlay_width_unmanaged()` once after
   creating the widget, or push will overwrite it.
 
-`scripts/check_overlay_width.py` fails the build if XML names a width class.
+The `overlay-width` rule of `scripts/check_xml_rules.py` fails the build if XML names a width class.
 Background: `include/overlay_class.h` and prestonbrown/helixscreen#1178.
 
 ---
@@ -911,7 +1008,7 @@ Every panel is one XML file that serves every screen shape. Where a shape needs 
 | `tiny` | Max dimension <= 480, landscape | 480x320, 320x240 |
 | `tiny_portrait` | Max dimension <= 480, portrait | 320x480, 240x320 |
 
-Detection lives in `detect_layout_type()` (`src/layout_manager.cpp`), which `LayoutManager::detect()` calls. Every portrait class
+Detection lives in `detect_layout_type()` (`src/layout/layout_manager.cpp`), which `LayoutManager::detect()` calls. Every portrait class
 sets `ui_is_portrait`, and `ui_is_ultrawide` marks the ultrawide one; the breakpoint tiers
 come from the screen size on their own.
 
@@ -1120,14 +1217,33 @@ These panels work well and can serve as reference for how to do things right:
 
 ### Ultrawide Status
 
-- Mostly the standard layout. `ui_xml/panel_belt_tension.xml` branches on
-  `ui_is_ultrawide`, and the home grid widens its columns itself.
+- The ultrawide class is `is_ultrawide_aspect()` in `src/layout/layout_manager.cpp`
+  (`width * 2 > height * 5`, wider than 2.5:1), published to XML as `ui_is_ultrawide`. Test it
+  in C++ through that function or `app_layout_type()`, never by restating the ratio.
+- Print Status builds its ultrawide body (`ui_xml/components/print_status_ultrawide_body.xml`)
+  under `<if cond="ui_is_ultrawide eq 1">`: one row of columns whose widths
+  `PrintStatusLayoutFitter` publishes from `decide_print_status_columns()`. With a lane tray
+  (`helix::ui::has_lane_tray()`) the readouts' column shows the tray instead, and during a
+  print a Tune column joins the row where the columns can make room for it
+  ([architecture chapter 08](architecture/08-panels-navigation.md#the-print-status-panel)).
+- Controls and Filament fill the width their content cap leaves with the **side band**:
+  Motion beside Controls, the AMS view beside Filament. A host wraps its content in a
+  `side_band_main` column beside a `<side_band>` component and drives one
+  `helix::ui::SideBand`; [LAYOUT_SYSTEM.md](LAYOUT_SYSTEM.md#the-side-band) has the model. A
+  view that can be both an overlay and a band guest calls `SideBand::take_open_request()` in
+  its open function and `SideBand::notify_released()` when its tree is freed
+  (`src/ui/controls/ui_panel_motion.cpp#open_motion_panel` is the pattern), so the two paths
+  never build a second tree.
+- `ui_xml/panel_belt_tension.xml` branches on `ui_is_ultrawide`, and the home grid widens its
+  columns itself; everything else uses the standard layout, capped at the content width.
 - Wide open for contributions. Force it with `--layout ultrawide -s 1920x480`.
 
 ### Portrait / Micro Status
 
 - The app shell, the navigation bar, the print status panel and Print Tune adapt to
-  portrait in their own files, through `ui_is_portrait` and measured layout.
+  portrait in their own files, through `ui_is_portrait` and measured layout. On stacked
+  Print Status tiles the job tile gives up height it can spare to the lane tray, then to an
+  inline Tune section during a print; the printer tile never shrinks for either.
 - At 480x272 the Controls panel switches to a denser arrangement in its own file (the
   `controls_micro` subject); the header bar, the theme explorer and editor and the
   material temperatures overlay adapt with `bind_style_if_eq` on `ui_breakpoint`.
@@ -1177,7 +1293,7 @@ Two rules, both required - they address different crashes.
 
 **Rule 1 - never destroy a container from inside an event callback on its own child** (issue #80). The child widget is still on the call stack; deleting its parent synchronously causes use-after-free. Defer the rebuild to the next tick.
 
-**Rule 2 - never call synchronous widget deletion inside a deferred callback** (issue #776). `lv_obj_clean()`, `lv_obj_delete()`, and `helix::ui::safe_delete()` all run synchronously. Multiple sync deletions in the same `UpdateQueue::process_pending()` batch corrupt LVGL's event linked list → SIGSEGV in `lv_event_mark_deleted`. `ui_queue_update`, `lifetime_.defer`, `tok.defer`, and observer callbacks all share that batch - the deferral alone is not enough.
+**Rule 2 - never call synchronous widget deletion inside a deferred callback** (issue #776). `lv_obj_clean()`, `lv_obj_delete()`, and `helix::ui::safe_delete()` all run synchronously. Multiple sync deletions in the same `UpdateQueue::process_pending()` batch corrupt LVGL's event linked list → SIGSEGV in `lv_event_mark_deleted`. `helix::ui::queue_update`, `lifetime_.defer`, `tok.defer`, and observer callbacks all share that batch - the deferral alone is not enough.
 
 **Use the safe replacement** - it reparents children to `lv_layer_top()` and schedules them for `lv_obj_delete_async()`, which runs outside our UpdateQueue batch:
 
@@ -1190,7 +1306,7 @@ void handle_color_selected(...) {
 
 // ❌ STILL BAD (#776): deferred, but lv_obj_clean is still a sync batch deletion
 void handle_color_selected(...) {
-    ui_queue_update([this]() {
+    helix::ui::queue_update([this]() {
         lv_obj_clean(container);      // Corrupts event list under load
         rebuild(container);
     });

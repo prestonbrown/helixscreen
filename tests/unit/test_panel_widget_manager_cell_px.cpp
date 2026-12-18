@@ -39,6 +39,7 @@ namespace {
 /// object it was promised for, so the promise can be checked against the
 /// geometry the grid actually produced.
 struct SizeOracleWidget : helix::PanelWidget {
+    SizeOracleWidget() : PanelWidget("shutdown") {}
     static lv_obj_t* s_obj;
     static int s_width_px;
     static int s_height_px;
@@ -56,9 +57,6 @@ struct SizeOracleWidget : helix::PanelWidget {
     void on_size_changed(int, int, int width_px, int height_px) override {
         s_width_px = width_px;
         s_height_px = height_px;
-    }
-    const char* id() const override {
-        return "shutdown";
     }
     std::string get_component_name() const override {
         return "test_size_oracle_widget";
@@ -80,6 +78,7 @@ WidgetFactory size_oracle_factory() {
 /// unevenly. A span multiplies grid_cell_metrics()'s single uniform cell
 /// value, so this is the case that actually stresses the approximation.
 struct SpanOracleWidget : helix::PanelWidget {
+    SpanOracleWidget() : PanelWidget("tips") {}
     static lv_obj_t* s_obj;
     static int s_width_px;
     static int s_height_px;
@@ -97,9 +96,6 @@ struct SpanOracleWidget : helix::PanelWidget {
     void on_size_changed(int, int, int width_px, int height_px) override {
         s_width_px = width_px;
         s_height_px = height_px;
-    }
-    const char* id() const override {
-        return "tips";
     }
     std::string get_component_name() const override {
         return "test_size_oracle_widget_span";

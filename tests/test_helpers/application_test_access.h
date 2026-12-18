@@ -86,10 +86,6 @@ class ApplicationTestAccess {
         return app.m_session.m_prompter.guards.deferred_prompt_shown;
     }
 
-    static bool& targeted_reconfig_shown(Application& app) {
-        return app.m_session.m_prompter.guards.reconfig_shown;
-    }
-
     static void switch_printer(Application& app, const std::string& printer_id) {
         app.m_session.switch_printer(printer_id);
     }
@@ -111,6 +107,16 @@ class ApplicationTestAccess {
 
     static bool backgrounded(const Application& app) {
         return app.m_backgrounded;
+    }
+
+    /// The monitor thread's hang report, as init_monitoring_services installs
+    /// it, and the platform's background flag it reads.
+    static void report_main_loop_stall(uint32_t stalled_ms) {
+        Application::report_main_loop_stall(stalled_ms);
+    }
+
+    static bool app_backgrounded() {
+        return Application::app_backgrounded();
     }
 
 #if HELIX_HAS_PLUGINS

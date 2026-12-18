@@ -9,9 +9,9 @@ namespace helix {
 
 /**
  * Document-level persistence backend for Config. Desktop = atomic-rename
- * JSON file (fsync file + parent dir, rolling backup); embedded targets
- * substitute NVS or LittleFS. Config keeps the JSON model, migrations,
- * defaults and multi-printer routing — the backend only moves bytes durably.
+ * JSON file (fsync file + parent dir); embedded targets substitute NVS or
+ * LittleFS. Config keeps the JSON model, migrations, defaults, the rolling
+ * backup and multi-printer routing: the backend only moves bytes durably.
  */
 class ConfigStorage {
   public:
@@ -27,7 +27,8 @@ class ConfigStorage {
     /// path as a parse failure.
     virtual std::optional<std::string> load(std::string& read_error) = 0;
 
-    /// Atomic, durable whole-document write. False on failure (caller logs).
+    /// Atomic, durable whole-document write. False on failure. The file backend
+    /// reports the failure itself.
     virtual bool store(const std::string& bytes) = 0;
 
     /// Set the current (corrupt) document aside so load() stops returning

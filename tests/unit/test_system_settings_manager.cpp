@@ -2,19 +2,23 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "../lvgl_test_fixture.h"
+#include "../test_helpers/log_capture.h"
+#include "../test_helpers/scoped_config_write_counter.h"
 #include "config.h"
 #include "logging_init.h"
 #include "system_settings_manager.h"
 
 #include <spdlog/spdlog.h>
 
+#include <algorithm>
+#include <string>
+#include <vector>
+
 #include "../catch_amalgamated.hpp"
 
 using namespace helix;
 
-// ============================================================================
 // SystemSettingsManager Tests
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "SystemSettingsManager default values after init",
                  "[system_settings]") {
@@ -40,15 +44,12 @@ TEST_CASE_METHOD(LVGLTestFixture, "SystemSettingsManager default values after in
 TEST_CASE_METHOD(LVGLTestFixture, "SystemSettingsManager language index/code conversion",
                  "[system_settings]") {
     SECTION("language_index_to_code valid indices") {
-        REQUIRE(SystemSettingsManager::language_index_to_code(0) == "en");
-        REQUIRE(SystemSettingsManager::language_index_to_code(1) == "de");
-        REQUIRE(SystemSettingsManager::language_index_to_code(2) == "fr");
-        REQUIRE(SystemSettingsManager::language_index_to_code(3) == "es");
-        REQUIRE(SystemSettingsManager::language_index_to_code(4) == "ru");
-        REQUIRE(SystemSettingsManager::language_index_to_code(5) == "pt");
-        REQUIRE(SystemSettingsManager::language_index_to_code(6) == "it");
-        REQUIRE(SystemSettingsManager::language_index_to_code(7) == "zh");
-        REQUIRE(SystemSettingsManager::language_index_to_code(8) == "ja");
+        const char* codes[] = {"en", "en-GB", "de", "fr", "es", "ru", "pt",
+                               "it", "pl",    "tr", "nl", "zh", "ja", "ko"};
+        for (int i = 0; i < 14; ++i) {
+            CAPTURE(i);
+            REQUIRE(SystemSettingsManager::language_index_to_code(i) == codes[i]);
+        }
     }
 
     SECTION("language_index_to_code out-of-range defaults to en") {
@@ -58,9 +59,14 @@ TEST_CASE_METHOD(LVGLTestFixture, "SystemSettingsManager language index/code con
 
     SECTION("language_code_to_index valid codes") {
         REQUIRE(SystemSettingsManager::language_code_to_index("en") == 0);
-        REQUIRE(SystemSettingsManager::language_code_to_index("de") == 1);
-        REQUIRE(SystemSettingsManager::language_code_to_index("fr") == 2);
-        REQUIRE(SystemSettingsManager::language_code_to_index("ja") == 8);
+        REQUIRE(SystemSettingsManager::language_code_to_index("en-GB") == 1);
+        REQUIRE(SystemSettingsManager::language_code_to_index("de") == 2);
+        REQUIRE(SystemSettingsManager::language_code_to_index("pl") == 8);
+        REQUIRE(SystemSettingsManager::language_code_to_index("tr") == 9);
+        REQUIRE(SystemSettingsManager::language_code_to_index("nl") == 10);
+        REQUIRE(SystemSettingsManager::language_code_to_index("zh") == 11);
+        REQUIRE(SystemSettingsManager::language_code_to_index("ja") == 12);
+        REQUIRE(SystemSettingsManager::language_code_to_index("ko") == 13);
     }
 
     SECTION("language_code_to_index unknown code defaults to 0") {
@@ -148,11 +154,24 @@ TEST_CASE_METHOD(LVGLTestFixture, "SystemSettingsManager language options string
     std::string opts(options);
     REQUIRE(opts.find("English") == 0);
     REQUIRE(opts.find("Deutsch") != std::string::npos);
+
+    // Each option sits at its code's index: a regional variant is named in its own words.
+    std::vector<std::string> names;
+    for (size_t pos = 0, end; pos <= opts.size(); pos = end + 1) {
+        end = std::min(opts.find('\n', pos), opts.size());
+        names.push_back(opts.substr(pos, end - pos));
+    }
+    REQUIRE(names.at(SystemSettingsManager::language_code_to_index("en")) == "English");
+    REQUIRE(names.at(SystemSettingsManager::language_code_to_index("en-GB")) == "English (UK)");
+    REQUIRE(names.at(SystemSettingsManager::language_code_to_index("de")) == "Deutsch");
+    REQUIRE(names.at(SystemSettingsManager::language_code_to_index("pl")) == "Polski");
+    REQUIRE(names.at(SystemSettingsManager::language_code_to_index("tr")) == "Türkçe");
+    REQUIRE(names.at(SystemSettingsManager::language_code_to_index("nl")) == "Nederlands");
+    REQUIRE(names.at(SystemSettingsManager::language_code_to_index("ja")) == "日本語");
+    REQUIRE(names.at(SystemSettingsManager::language_code_to_index("ko")) == "한국어");
 }
 
-// ============================================================================
 // Log level subject
-// ============================================================================
 
 namespace {
 
@@ -167,45 +186,72 @@ void init_logging_at(spdlog::level::level_enum level) {
     helix::logging::set_runtime_level(level);
 }
 
+// Both log-level cases run logging::init() in a forked child
+// (helix::run_in_forked_child): init() replaces the process default logger,
+// which the process-lifetime worker pools read without a lock whenever they
+// log, and a child has no thread but the caller. The child reads the level the
+// manager's subject derives there and returns what the parent asserts on.
+
 } // namespace
 
 TEST_CASE_METHOD(LVGLTestFixture, "SystemSettingsManager log level reports the sink level",
-                 "[system_settings]") {
-    init_logging_at(spdlog::level::warn);
+                 "[system_settings][subprocess]") {
+    const auto child = helix::run_in_forked_child([] {
+        init_logging_at(spdlog::level::warn);
+
+        Config::get_instance()->set<std::string>("/log_level", "");
+
+        SystemSettingsManager::instance().deinit_subjects();
+        SystemSettingsManager::instance().init_subjects();
+
+        return helix::ForkedValues{
+            {"logger_level", std::to_string(spdlog::get_level())},
+            {"effective", std::to_string(helix::logging::effective_log_level())},
+            {"index", std::to_string(SystemSettingsManager::instance().get_log_level_index())}};
+    });
+    INFO(child.note);
+    REQUIRE(child.ok);
 
     // The condition that makes this test worth running: the logger floor is
     // debug (the ring buffer's), so anything reading spdlog::get_level() sees
     // "debug" on a device whose sinks are at warn.
-    REQUIRE(spdlog::get_level() == spdlog::level::debug);
-    REQUIRE(helix::logging::effective_log_level() == spdlog::level::warn);
-
-    auto* config = Config::get_instance();
-    config->set<std::string>("/log_level", "");
-
-    SystemSettingsManager::instance().deinit_subjects();
-    SystemSettingsManager::instance().init_subjects();
+    REQUIRE(child.value("logger_level") == std::to_string(spdlog::level::debug));
+    REQUIRE(child.value("effective") == std::to_string(spdlog::level::warn));
 
     // Index 0 is warn, 2 is debug.
-    REQUIRE(SystemSettingsManager::instance().get_log_level_index() == 0);
-
-    SystemSettingsManager::instance().deinit_subjects();
-    helix::logging::set_runtime_level(spdlog::level::info);
+    REQUIRE(child.value("index") == "0");
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "SystemSettingsManager log level prefers a saved value",
-                 "[system_settings]") {
-    init_logging_at(spdlog::level::warn);
+                 "[system_settings][subprocess]") {
+    const auto child = helix::run_in_forked_child([] {
+        init_logging_at(spdlog::level::warn);
 
-    auto* config = Config::get_instance();
-    config->set<std::string>("/log_level", "trace");
+        Config::get_instance()->set<std::string>("/log_level", "trace");
 
-    SystemSettingsManager::instance().deinit_subjects();
-    SystemSettingsManager::instance().init_subjects();
+        SystemSettingsManager::instance().deinit_subjects();
+        SystemSettingsManager::instance().init_subjects();
+
+        return helix::ForkedValues{
+            {"index", std::to_string(SystemSettingsManager::instance().get_log_level_index())}};
+    });
+    INFO(child.note);
+    REQUIRE(child.ok);
 
     // Index 3 is trace: a saved choice outranks whatever the sinks run at.
-    REQUIRE(SystemSettingsManager::instance().get_log_level_index() == 3);
+    REQUIRE(child.value("index") == "3");
+}
 
-    config->set<std::string>("/log_level", "");
-    SystemSettingsManager::instance().deinit_subjects();
-    helix::logging::set_runtime_level(spdlog::level::info);
+TEST_CASE_METHOD(LVGLTestFixture, "SystemSettingsManager: declining the plugin install is saved",
+                 "[system_settings]") {
+    auto& mgr = SystemSettingsManager::instance();
+    Config* config = Config::get_instance();
+    const bool before = config->get<bool>("/plugin_install_declined", false);
+    {
+        ScopedConfigWriteCounter writes;
+        mgr.set_plugin_install_declined();
+        CHECK(mgr.get_plugin_install_declined());
+        CHECK(writes.writes() == 1);
+    }
+    config->set<bool>("/plugin_install_declined", before);
 }

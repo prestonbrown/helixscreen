@@ -38,6 +38,12 @@ enum class ShutdownScope : uint32_t { Both = 0, Printer = 1, Screen = 2 };
  *     6 = both shutting down    (progress spinner)
  *     7 = both rebooting        (progress spinner)
  *
+ *   shutdown_status_unknown: 1 while the printer's job state is not known, so
+ *   the confirm view warns that a print may be running.
+ *
+ *   shutdown_single_target: what the single-scope confirm text names,
+ *   0 = this device, 1 = the printer (a screen that cannot power itself).
+ *
  * In single-scope mode, both buttons invoke on_printer_*_cb_ — the host
  * running helixscreen IS the printer host, so Moonraker's machine.shutdown
  * brings the screen down with it.
@@ -63,6 +69,7 @@ class ShutdownModal : public Modal {
 
     /// Single-scope (same host) — uses printer callbacks for both buttons.
     void set_single_callbacks(ActionCallback on_shutdown, ActionCallback on_reboot) {
+        lv_subject_set_int(&single_target_subject_, 0);
         mode_ = Mode::Single;
         on_printer_shutdown_cb_ = std::move(on_shutdown);
         on_printer_reboot_cb_ = std::move(on_reboot);
@@ -71,6 +78,13 @@ class ShutdownModal : public Modal {
         on_both_shutdown_cb_ = nullptr;
         on_both_reboot_cb_ = nullptr;
         lv_subject_set_int(&view_state_subject_, 0);
+    }
+
+    /// Printer only (this screen cannot power its own host): the single-scope
+    /// buttons, with the confirm text naming the printer instead of this device.
+    void set_printer_only_callbacks(ActionCallback on_shutdown, ActionCallback on_reboot) {
+        set_single_callbacks(std::move(on_shutdown), std::move(on_reboot));
+        lv_subject_set_int(&single_target_subject_, 1);
     }
 
     /// Dual-scope (separate hosts) — six distinct callbacks: Both, Printer, Screen.
@@ -88,6 +102,11 @@ class ShutdownModal : public Modal {
         on_screen_shutdown_cb_ = std::move(screen_shutdown);
         on_screen_reboot_cb_ = std::move(screen_reboot);
         lv_subject_set_int(&view_state_subject_, 1);
+    }
+
+    /// Show the "status not known" warning in the confirm view. Set before show().
+    void set_status_unknown(bool unknown) {
+        lv_subject_set_int(&status_unknown_subject_, unknown ? 1 : 0);
     }
 
     // Invoked from XML event callback free functions (registered in
@@ -160,6 +179,8 @@ class ShutdownModal : public Modal {
     ActionCallback on_both_reboot_cb_;
 
     static inline helix::Subject view_state_subject_{};
+    static inline helix::Subject status_unknown_subject_{};
+    static inline helix::Subject single_target_subject_{};
     static inline bool subjects_initialized_ = false;
 
     static void init_subjects() {
@@ -168,10 +189,14 @@ class ShutdownModal : public Modal {
         subjects_initialized_ = true;
 
         view_state_subject_.init_int(0);
+        status_unknown_subject_.init_int(0);
+        single_target_subject_.init_int(0);
 
         auto* scope = lv_xml_component_get_scope("shutdown_modal");
         if (scope) {
             lv_xml_register_subject(scope, "shutdown_view_state", &view_state_subject_);
+            lv_xml_register_subject(scope, "shutdown_status_unknown", &status_unknown_subject_);
+            lv_xml_register_subject(scope, "shutdown_single_target", &single_target_subject_);
         } else {
             spdlog::warn("[ShutdownModal] Component scope not found — "
                          "ensure shutdown_modal.xml is registered first");
@@ -182,8 +207,12 @@ class ShutdownModal : public Modal {
                 return;
             if (auto* scope = lv_xml_component_find_scope("shutdown_modal")) {
                 lv_xml_unregister_subject(scope, "shutdown_view_state");
+                lv_xml_unregister_subject(scope, "shutdown_status_unknown");
+                lv_xml_unregister_subject(scope, "shutdown_single_target");
             }
             view_state_subject_.reset();
+            status_unknown_subject_.reset();
+            single_target_subject_.reset();
             subjects_initialized_ = false;
         });
     }

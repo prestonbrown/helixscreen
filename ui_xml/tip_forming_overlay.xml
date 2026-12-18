@@ -1,0 +1,380 @@
+<?xml version="1.0"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- The tip forming tuner (#2187). One view per TipFormStage on tip_form_stage:
+     0 Setup, 1 Confirm, 2 Clearing, 3 Loading, 4 Forming, 5 Ejecting, 6 Judge,
+     7 Result, 8 Saving, 9 Saved, 10 Failed. TipFormRunner owns the tune and every
+     subject here. Beside each stage but Judge: the hotend to scale with the band the
+     cooling strokes run in, and the values the pass runs (on Result, the next pass's,
+     each change beside what it was). -->
+<component>
+  <styles>
+    <!-- The values card takes more of a small screen, where the hotend drawing is hidden. -->
+    <style name="values_standard" width="41%"/>
+    <style name="values_micro" width="46%"/>
+  </styles>
+  <view name="tip_forming_overlay" extends="overlay_panel" title="Tip Forming" bg_color="#screen_bg">
+    <overlay_panel-overlay_content style_pad_all="#space_md"
+                                   scrollable="false" flex_flow="row" style_pad_gap="#space_md">
+      <!-- ================================================================ -->
+      <!-- The stage's own content and buttons -->
+      <!-- ================================================================ -->
+      <lv_obj name="tip_form_main"
+              width="0" height="100%" flex_grow="1" style_pad_all="0" style_bg_opa="0" style_border_width="0"
+              flex_flow="column" style_pad_gap="#space_sm" scrollable="false">
+        <!-- SETUP (0) -->
+        <lv_obj name="tip_form_setup"
+                width="100%" flex_grow="1" style_pad_all="0" style_bg_opa="0" style_border_width="0" flex_flow="column"
+                style_pad_gap="#space_sm" scrollable="false">
+          <bind_flag_if_not_eq subject="tip_form_stage" flag="hidden" ref_value="0"/>
+          <lv_obj width="100%"
+                  height="content" style_pad_all="0" style_bg_opa="0" style_border_width="0" flex_flow="row"
+                  style_flex_cross_place="center" style_pad_gap="#space_xs" scrollable="false">
+            <ui_button name="btn_tip_form_lane_prev" width="content" icon="chevron_left" variant="secondary">
+              <event_cb trigger="clicked" callback="on_tip_form_lane" user_data="-1"/>
+            </ui_button>
+            <text_heading name="tip_form_lane"
+                          width="0" flex_grow="1" style_text_align="center" long_mode="dots"
+                          bind_text="tip_form_lane_text"/>
+            <ui_button name="btn_tip_form_lane_next" width="content" icon="chevron_right" variant="secondary">
+              <event_cb trigger="clicked" callback="on_tip_form_lane" user_data="1"/>
+            </ui_button>
+          </lv_obj>
+          <lv_obj width="100%"
+                  height="content" style_pad_all="0" style_bg_opa="0" style_border_width="0" flex_flow="row"
+                  style_pad_gap="#space_xs" scrollable="false">
+            <text_small bind_text="tip_form_heats_text" style_text_color="#text_muted"/>
+            <text_small name="tip_form_temp" bind_text="tip_form_temp_text" style_text_font="#font_body_bold"/>
+          </lv_obj>
+          <lv_obj width="100%"
+                  height="content" style_pad_all="0" style_bg_opa="0" style_border_width="0" flex_flow="row"
+                  style_pad_gap="#space_xs" scrollable="false">
+            <choice_button name="btn_tip_form_profile"
+                           flex_grow="1" text="TZ V6 2.0" subject="tip_form_hotend" value="0"
+                           callback="on_tip_form_hotend" user_data="0"/>
+            <choice_button name="btn_tip_form_measured"
+                           flex_grow="1" text="Measure your own" subject="tip_form_hotend" value="1"
+                           callback="on_tip_form_hotend" user_data="1"/>
+          </lv_obj>
+          <!-- The three measurements of "Measure your own", in 0.5 mm steps. -->
+          <lv_obj name="tip_form_measure"
+                  width="100%" height="content" style_pad_all="0" style_bg_opa="0" style_border_width="0"
+                  flex_flow="column" style_pad_gap="#space_xs" scrollable="false">
+            <bind_flag_if_not_eq subject="tip_form_hotend" flag="hidden" ref_value="1"/>
+            <lv_obj width="100%"
+                    height="content" style_pad_all="0" style_bg_opa="0" style_border_width="0" flex_flow="row"
+                    style_flex_cross_place="center" style_pad_gap="#space_xs" scrollable="false">
+              <text_small width="0" flex_grow="1" long_mode="wrap" text="Nozzle tip to block top"/>
+              <ui_button name="btn_tip_form_geo0_down" width="content" text="-" variant="secondary">
+                <event_cb trigger="clicked" callback="on_tip_form_geo_0" user_data="-5"/>
+              </ui_button>
+              <text_body width="27%" style_text_align="center" long_mode="dots" bind_text="tip_form_geo_0"/>
+              <ui_button name="btn_tip_form_geo0_up" width="content" text="+" variant="secondary">
+                <event_cb trigger="clicked" callback="on_tip_form_geo_0" user_data="5"/>
+              </ui_button>
+            </lv_obj>
+            <lv_obj width="100%"
+                    height="content" style_pad_all="0" style_bg_opa="0" style_border_width="0" flex_flow="row"
+                    style_flex_cross_place="center" style_pad_gap="#space_xs" scrollable="false">
+              <text_small width="0" flex_grow="1" long_mode="wrap" text="Block top to heatsink top"/>
+              <ui_button name="btn_tip_form_geo1_down" width="content" text="-" variant="secondary">
+                <event_cb trigger="clicked" callback="on_tip_form_geo_1" user_data="-5"/>
+              </ui_button>
+              <text_body width="27%" style_text_align="center" long_mode="dots" bind_text="tip_form_geo_1"/>
+              <ui_button name="btn_tip_form_geo1_up" width="content" text="+" variant="secondary">
+                <event_cb trigger="clicked" callback="on_tip_form_geo_1" user_data="5"/>
+              </ui_button>
+            </lv_obj>
+            <lv_obj width="100%"
+                    height="content" style_pad_all="0" style_bg_opa="0" style_border_width="0" flex_flow="row"
+                    style_flex_cross_place="center" style_pad_gap="#space_xs" scrollable="false">
+              <text_small width="0" flex_grow="1" long_mode="wrap" text="Heatsink height"/>
+              <ui_button name="btn_tip_form_geo2_down" width="content" text="-" variant="secondary">
+                <event_cb trigger="clicked" callback="on_tip_form_geo_2" user_data="-5"/>
+              </ui_button>
+              <text_body width="27%" style_text_align="center" long_mode="dots" bind_text="tip_form_geo_2"/>
+              <ui_button name="btn_tip_form_geo2_up" width="content" text="+" variant="secondary">
+                <event_cb trigger="clicked" callback="on_tip_form_geo_2" user_data="5"/>
+              </ui_button>
+            </lv_obj>
+          </lv_obj>
+          <text_small name="tip_form_hint"
+                      width="100%" long_mode="wrap" style_text_color="#text_muted"
+                      text="The cooling strokes run in the blue band. It belongs inside the heatsink.">
+            <bind_flag_if cond="ui_breakpoint eq 0 or tip_form_hotend eq 1" flag="hidden"/>
+          </text_small>
+          <lv_obj width="100%" flex_grow="1" style_pad_all="0" style_bg_opa="0" style_border_width="0"/>
+          <text_small name="tip_form_refused_job"
+                      width="100%" long_mode="wrap" style_text_color="#danger" text="A print holds the printer.">
+            <bind_flag_if_not_eq subject="tip_form_refusal" flag="hidden" ref_value="1"/>
+          </text_small>
+          <text_small name="tip_form_refused_not_ready"
+                      width="100%" long_mode="wrap" style_text_color="#danger" text="The printer is not ready.">
+            <bind_flag_if_not_eq subject="tip_form_refusal" flag="hidden" ref_value="2"/>
+          </text_small>
+          <text_small name="tip_form_refused_reason"
+                      width="100%" long_mode="wrap" style_text_color="#danger" bind_text="tip_form_reason">
+            <bind_flag_if_not_eq subject="tip_form_refusal" flag="hidden" ref_value="3"/>
+          </text_small>
+          <text_small name="tip_form_refused_cutter"
+                      width="100%" long_mode="wrap" style_text_color="#danger"
+                      text="Unloads cut the filament, so no formed tip comes out to tune.">
+            <bind_flag_if_not_eq subject="tip_form_refusal" flag="hidden" ref_value="4"/>
+          </text_small>
+          <text_small name="tip_form_refused_lane"
+                      width="100%" long_mode="wrap" style_text_color="#danger" text="Pick a lane that holds filament.">
+            <bind_flag_if_not_eq subject="tip_form_refusal" flag="hidden" ref_value="5"/>
+          </text_small>
+          <text_small name="tip_form_refused_busy"
+                      width="100%" long_mode="wrap" style_text_color="#danger"
+                      text="The filament system is busy. Try again when it is idle.">
+            <bind_flag_if_not_eq subject="tip_form_refusal" flag="hidden" ref_value="6"/>
+          </text_small>
+          <lv_obj width="100%"
+                  height="content" style_pad_all="0" style_bg_opa="0" style_border_width="0" flex_flow="row"
+                  style_pad_gap="#space_md" scrollable="false">
+            <ui_button name="btn_tip_form_setup_cancel" flex_grow="1" text="Cancel" variant="secondary">
+              <event_cb trigger="clicked" callback="on_tip_form_close"/>
+            </ui_button>
+            <ui_button name="btn_tip_form_start" flex_grow="2" text="Start">
+              <event_cb trigger="clicked" callback="on_tip_form_start"/>
+            </ui_button>
+          </lv_obj>
+        </lv_obj>
+        <!-- CONFIRM (1): every heat and move of the pass, before any of them -->
+        <lv_obj name="tip_form_confirm"
+                width="100%" flex_grow="1" style_pad_all="0" style_bg_opa="0" style_border_width="0" flex_flow="column"
+                style_pad_gap="#space_sm" scrollable="false">
+          <bind_flag_if_not_eq subject="tip_form_stage" flag="hidden" ref_value="1"/>
+          <text_small bind_text="tip_form_pass_text" style_text_color="#text_muted"/>
+          <text_heading width="100%" long_mode="wrap" text="This pass will"/>
+          <text_body name="tip_form_confirm_clear" width="100%" long_mode="wrap" bind_text="tip_form_clear_text">
+            <bind_flag_if_eq subject="tip_form_needs_clear" flag="hidden" ref_value="0"/>
+          </text_body>
+          <lv_obj width="100%"
+                  height="content" style_pad_all="0" style_bg_opa="0" style_border_width="0" flex_flow="row"
+                  style_pad_gap="#space_xs" scrollable="false">
+            <text_body text="Heat the nozzle to about"/>
+            <text_body bind_text="tip_form_temp_text" style_text_font="#font_body_bold"/>
+          </lv_obj>
+          <text_body width="100%" long_mode="wrap" text="Load the lane to the nozzle"/>
+          <text_body width="100%" long_mode="wrap" text="Form a tip with these values and unload it"/>
+          <text_body width="100%" long_mode="wrap" text="Eject the strand back out of the unit"/>
+          <text_small width="100%"
+                      long_mode="wrap" style_text_color="#text_muted"
+                      text="The toolhead may home and park first. Keep your hands clear until the strand is out."/>
+          <lv_obj width="100%" flex_grow="1" style_pad_all="0" style_bg_opa="0" style_border_width="0"/>
+          <lv_obj width="100%"
+                  height="content" style_pad_all="0" style_bg_opa="0" style_border_width="0" flex_flow="row"
+                  style_pad_gap="#space_md" scrollable="false">
+            <ui_button name="btn_tip_form_confirm_back" flex_grow="1" text="Back" variant="secondary">
+              <event_cb trigger="clicked" callback="on_tip_form_back"/>
+            </ui_button>
+            <ui_button name="btn_tip_form_confirm" flex_grow="2" text="Run the pass" moves_machine="true">
+              <event_cb trigger="clicked" callback="on_tip_form_confirm"/>
+            </ui_button>
+          </lv_obj>
+        </lv_obj>
+        <!-- CLEARING (2), LOADING (3), FORMING (4), EJECTING (5) -->
+        <lv_obj name="tip_form_running"
+                width="100%" flex_grow="1" style_pad_all="0" style_bg_opa="0" style_border_width="0" flex_flow="column"
+                style_pad_gap="#space_sm" style_flex_main_place="center" style_flex_cross_place="center"
+                scrollable="false">
+          <bind_flag_if cond="tip_form_stage lt 2 or tip_form_stage gt 5" flag="hidden"/>
+          <text_small bind_text="tip_form_pass_text" style_text_color="#text_muted"/>
+          <spinner size="lg"/>
+          <text_heading width="100%" style_text_align="center" long_mode="wrap" text="Unloading the other lane">
+            <bind_flag_if_not_eq subject="tip_form_stage" flag="hidden" ref_value="2"/>
+          </text_heading>
+          <text_heading width="100%" style_text_align="center" long_mode="wrap" text="Loading the lane">
+            <bind_flag_if_not_eq subject="tip_form_stage" flag="hidden" ref_value="3"/>
+          </text_heading>
+          <text_heading width="100%" style_text_align="center" long_mode="wrap" text="Forming the tip">
+            <bind_flag_if_not_eq subject="tip_form_stage" flag="hidden" ref_value="4"/>
+          </text_heading>
+          <text_heading width="100%" style_text_align="center" long_mode="wrap" text="Ejecting the strand">
+            <bind_flag_if_not_eq subject="tip_form_stage" flag="hidden" ref_value="5"/>
+          </text_heading>
+          <text_small width="100%"
+                      style_text_align="center" long_mode="wrap" style_text_color="#text_muted"
+                      text="Keep your hands clear of the toolhead."/>
+        </lv_obj>
+        <!-- JUDGE (6): the strand's end against four pictures -->
+        <lv_obj name="tip_form_judge"
+                width="100%" flex_grow="1" style_pad_all="0" style_bg_opa="0" style_border_width="0" flex_flow="column"
+                style_pad_gap="#space_sm" scrollable="false">
+          <bind_flag_if_not_eq subject="tip_form_stage" flag="hidden" ref_value="6"/>
+          <text_heading width="100%" long_mode="wrap" text="Which one is the tip?"/>
+          <text_small width="100%"
+                      long_mode="wrap" style_text_color="#text_muted"
+                      text="Pull the strand out of the unit if it is not out already, and look at its end. Cut the formed end off, then put the strand back into its lane so the unit loads it for the next pass."/>
+          <lv_obj width="100%"
+                  flex_grow="1" style_pad_all="0" style_bg_opa="0" style_border_width="0" flex_flow="row"
+                  style_pad_gap="#space_sm" scrollable="false">
+            <lv_button name="btn_tip_form_clean"
+                       width="0" height="100%" flex_grow="1" style_pad_all="#space_xs" flex_flow="column"
+                       style_pad_gap="#space_xxs" style_flex_cross_place="center" style_bg_color="#card_bg"
+                       style_border_width="1" style_border_color="#border" style_radius="#border_radius"
+                       style_shadow_width="0">
+              <event_cb trigger="clicked" callback="on_tip_form_judge" user_data="0"/>
+              <tip_shape_sketch width="100%" flex_grow="1" shape="0"/>
+              <text_body width="100%" style_text_align="center" long_mode="wrap" text="Clean taper"/>
+              <text_small width="100%"
+                          style_text_align="center" long_mode="wrap" style_text_color="#text_muted"
+                          text="Keeps these values"/>
+            </lv_button>
+            <lv_button name="btn_tip_form_hair"
+                       width="0" height="100%" flex_grow="1" style_pad_all="#space_xs" flex_flow="column"
+                       style_pad_gap="#space_xxs" style_flex_cross_place="center" style_bg_color="#card_bg"
+                       style_border_width="1" style_border_color="#border" style_radius="#border_radius"
+                       style_shadow_width="0">
+              <event_cb trigger="clicked" callback="on_tip_form_judge" user_data="1"/>
+              <tip_shape_sketch width="100%" flex_grow="1" shape="1"/>
+              <text_body width="100%" style_text_align="center" long_mode="wrap" text="Long hair"/>
+              <text_small width="100%"
+                          style_text_align="center" long_mode="wrap" style_text_color="#text_muted"
+                          text="Adds a skinny dip"/>
+            </lv_button>
+            <lv_button name="btn_tip_form_ribbed"
+                       width="0" height="100%" flex_grow="1" style_pad_all="#space_xs" flex_flow="column"
+                       style_pad_gap="#space_xxs" style_flex_cross_place="center" style_bg_color="#card_bg"
+                       style_border_width="1" style_border_color="#border" style_radius="#border_radius"
+                       style_shadow_width="0">
+              <event_cb trigger="clicked" callback="on_tip_form_judge" user_data="2"/>
+              <tip_shape_sketch width="100%" flex_grow="1" shape="2"/>
+              <text_body width="100%" style_text_align="center" long_mode="wrap" text="Fat and ribbed"/>
+              <text_small width="100%"
+                          style_text_align="center" long_mode="wrap" style_text_color="#text_muted"
+                          text="Less ramming, or a higher band"/>
+            </lv_button>
+            <lv_button name="btn_tip_form_blob"
+                       width="0" height="100%" flex_grow="1" style_pad_all="#space_xs" flex_flow="column"
+                       style_pad_gap="#space_xxs" style_flex_cross_place="center" style_bg_color="#card_bg"
+                       style_border_width="1" style_border_color="#border" style_radius="#border_radius"
+                       style_shadow_width="0">
+              <event_cb trigger="clicked" callback="on_tip_form_judge" user_data="3"/>
+              <tip_shape_sketch width="100%" flex_grow="1" shape="3"/>
+              <text_body width="100%" style_text_align="center" long_mode="wrap" text="Blob"/>
+              <text_small width="100%"
+                          style_text_align="center" long_mode="wrap" style_text_color="#text_muted"
+                          text="More strokes, cooler"/>
+            </lv_button>
+          </lv_obj>
+          <lv_obj width="100%"
+                  height="content" style_pad_all="0" style_bg_opa="0" style_border_width="0" flex_flow="row"
+                  style_pad_gap="#space_md" scrollable="false">
+            <ui_button name="btn_tip_form_judge_close" flex_grow="1" text="Stop tuning" variant="secondary">
+              <event_cb trigger="clicked" callback="on_tip_form_close"/>
+            </ui_button>
+          </lv_obj>
+        </lv_obj>
+        <!-- RESULT (7), SAVING (8) -->
+        <lv_obj name="tip_form_result"
+                width="100%" flex_grow="1" style_pad_all="0" style_bg_opa="0" style_border_width="0" flex_flow="column"
+                style_pad_gap="#space_sm" scrollable="false">
+          <bind_flag_if cond="tip_form_stage ne 7 and tip_form_stage ne 8" flag="hidden"/>
+          <text_small bind_text="tip_form_pass_text" style_text_color="#text_muted"/>
+          <text_heading width="100%" long_mode="wrap" text="Result"/>
+          <text_body name="tip_form_advice" width="100%" long_mode="wrap" bind_text="tip_form_change_text"/>
+          <text_small name="tip_form_save_note"
+                      width="100%" long_mode="wrap" style_text_color="#text_muted"
+                      text="Save keeps the values this pass ran. Try again runs the marked changes.">
+            <bind_flag_if_lt subject="tip_form_value_hl" flag="hidden" ref_value="0"/>
+          </text_small>
+          <text_small name="tip_form_result_error"
+                      width="100%" long_mode="wrap" style_text_color="#danger" bind_text="tip_form_error"
+                      hidden_if_empty="tip_form_error"/>
+          <lv_obj width="100%" flex_grow="1" style_pad_all="0" style_bg_opa="0" style_border_width="0"/>
+          <text_small width="100%" style_text_color="#text_muted" bind_text="tip_form_saving_text">
+            <bind_flag_if_not_eq subject="tip_form_stage" flag="hidden" ref_value="8"/>
+          </text_small>
+          <lv_obj width="100%"
+                  height="content" style_pad_all="0" style_bg_opa="0" style_border_width="0" flex_flow="row"
+                  style_pad_gap="#space_sm" scrollable="false">
+            <bind_flag_if_eq subject="tip_form_stage" flag="hidden" ref_value="8"/>
+            <ui_button name="btn_tip_form_result_close" width="0" flex_grow="1" text="Stop" variant="secondary">
+              <event_cb trigger="clicked" callback="on_tip_form_close"/>
+            </ui_button>
+            <ui_button name="btn_tip_form_try_again" width="0" flex_grow="1" text="Try again" variant="secondary">
+              <event_cb trigger="clicked" callback="on_tip_form_try_again"/>
+            </ui_button>
+            <ui_button name="btn_tip_form_save" width="0" flex_grow="1" text="Save">
+              <event_cb trigger="clicked" callback="on_tip_form_save"/>
+            </ui_button>
+          </lv_obj>
+        </lv_obj>
+        <!-- SAVED (9) -->
+        <lv_obj name="tip_form_saved"
+                width="100%" flex_grow="1" style_pad_all="0" style_bg_opa="0" style_border_width="0" flex_flow="column"
+                style_pad_gap="#space_sm" scrollable="false">
+          <bind_flag_if_not_eq subject="tip_form_stage" flag="hidden" ref_value="9"/>
+          <text_heading width="100%" long_mode="wrap" text="Saved"/>
+          <text_body width="100%" long_mode="wrap" bind_text="tip_form_saved_text"/>
+          <lv_obj width="100%" flex_grow="1" style_pad_all="0" style_bg_opa="0" style_border_width="0"/>
+          <ui_button name="btn_tip_form_done" width="100%" text="Done">
+            <event_cb trigger="clicked" callback="on_tip_form_close"/>
+          </ui_button>
+        </lv_obj>
+        <!-- FAILED (10) -->
+        <lv_obj name="tip_form_failed"
+                width="100%" flex_grow="1" style_pad_all="0" style_bg_opa="0" style_border_width="0" flex_flow="column"
+                style_pad_gap="#space_sm" scrollable="false">
+          <bind_flag_if_not_eq subject="tip_form_stage" flag="hidden" ref_value="10"/>
+          <text_heading width="100%" long_mode="wrap" text="The pass stopped"/>
+          <text_body name="tip_form_failed_error" width="100%" long_mode="wrap" bind_text="tip_form_error"/>
+          <text_small width="100%"
+                      long_mode="wrap" style_text_color="#text_muted"
+                      text="Check the lane and the toolhead before you run it again."/>
+          <lv_obj width="100%" flex_grow="1" style_pad_all="0" style_bg_opa="0" style_border_width="0"/>
+          <lv_obj width="100%"
+                  height="content" style_pad_all="0" style_bg_opa="0" style_border_width="0" flex_flow="row"
+                  style_pad_gap="#space_md" scrollable="false">
+            <ui_button name="btn_tip_form_failed_close" flex_grow="1" text="Stop" variant="secondary">
+              <event_cb trigger="clicked" callback="on_tip_form_close"/>
+            </ui_button>
+            <ui_button name="btn_tip_form_retry" flex_grow="2" text="Run it again">
+              <event_cb trigger="clicked" callback="on_tip_form_retry"/>
+            </ui_button>
+          </lv_obj>
+        </lv_obj>
+      </lv_obj>
+      <!-- ================================================================ -->
+      <!-- The hotend to scale, and the values -->
+      <!-- ================================================================ -->
+      <hotend_side_view name="tip_form_side_view"
+                        width="13%" height="100%" bind_block="tip_form_zone_block"
+                        bind_sink_bottom="tip_form_zone_sink_bottom" bind_sink_top="tip_form_zone_sink_top"
+                        bind_span_low="tip_form_span_low" bind_span_high="tip_form_span_high">
+        <bind_flag_if cond="tip_form_stage eq 6 or ui_breakpoint eq 0" flag="hidden"/>
+      </hotend_side_view>
+      <lv_obj name="tip_form_values"
+              height="content" style_pad_hor="#space_sm" style_pad_ver="#space_sm" style_bg_color="#card_bg"
+              style_bg_opa="255" style_border_width="1" style_border_color="#border" style_radius="#border_radius"
+              flex_flow="column" style_pad_gap="#space_xxs" scrollable="false">
+        <bind_style_if name="values_standard" cond="ui_breakpoint gt 0"/>
+        <bind_style_if name="values_micro" cond="ui_breakpoint eq 0"/>
+        <bind_flag_if_eq subject="tip_form_stage" flag="hidden" ref_value="6"/>
+        <pa_value_row label="Cooling band"
+                      bind_value="tip_form_value_0" bind_detail="tip_form_detail_0" hl_subject="tip_form_value_hl"
+                      hl_value="0"/>
+        <pa_value_row label="Cooling strokes"
+                      bind_value="tip_form_value_1" bind_detail="tip_form_detail_1" hl_subject="tip_form_value_hl"
+                      hl_value="1"/>
+        <pa_value_row label="Cool-down"
+                      bind_value="tip_form_value_2" bind_detail="tip_form_detail_2" hl_subject="tip_form_value_hl"
+                      hl_value="2"/>
+        <pa_value_row label="First pull"
+                      bind_value="tip_form_value_3" bind_detail="tip_form_detail_3" hl_subject="tip_form_value_hl"
+                      hl_value="3"/>
+        <pa_value_row label="Slow pull"
+                      bind_value="tip_form_value_4" bind_detail="tip_form_detail_4" hl_subject="tip_form_value_hl"
+                      hl_value="4"/>
+        <pa_value_row label="Ramming"
+                      bind_value="tip_form_value_5" bind_detail="tip_form_detail_5" hl_subject="tip_form_value_hl"
+                      hl_value="5"/>
+        <pa_value_row label="Skinny dip"
+                      bind_value="tip_form_value_6" bind_detail="tip_form_detail_6" hl_subject="tip_form_value_hl"
+                      hl_value="6"/>
+      </lv_obj>
+    </overlay_panel-overlay_content>
+  </view>
+</component>

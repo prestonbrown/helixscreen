@@ -10,6 +10,7 @@
 #include "ui_utils.h"
 
 #include "app_globals.h"
+#include "core/observer_factory.h"
 #include "core/subject.h"
 #include "device_display_name.h"
 #include "favorite_macro_config.h"
@@ -58,8 +59,7 @@ using namespace helix;
 FavoriteMacroWidget::FavoriteMacroWidget(const std::string& widget_id)
     : TiledPanelWidget(widget_id,
                        TileSizing::Content{"", "", "Macro", false, "", /*label_always_drawn=*/false,
-                                           TileSizing::IconBox::Disc}),
-      widget_id_(widget_id) {
+                                           TileSizing::IconBox::Disc}) {
     // Published before the manager parses the component, which drops a
     // binding whose subject is missing at parse time.
     name_subject_.init_string(name_buffer_, nullptr, sizeof(name_buffer_), "");
@@ -78,8 +78,8 @@ FavoriteMacroWidget::~FavoriteMacroWidget() {
 void FavoriteMacroWidget::set_config(const nlohmann::json& config) {
     auto c = helix::favorite_macro_config_from_json(config);
     macro_name_ = c.macro;
-    // Validate icon against codepoints — reject stale/invalid names
-    if (c.icon.empty() || helix::ui::icon::lookup_codepoint(c.icon.c_str())) {
+    // Keep only a name an icon can be: an app icon, or a user icon (whose file may come back)
+    if (c.icon.empty() || helix::ui::icon::is_configurable(c.icon.c_str())) {
         icon_name_ = c.icon;
     } else {
         spdlog::warn("[FavoriteMacroWidget] Unknown icon '{}' in config, using default", c.icon);
@@ -87,7 +87,7 @@ void FavoriteMacroWidget::set_config(const nlohmann::json& config) {
     icon_color_ = c.color;
     require_confirmation_ = c.require_confirmation;
     spdlog::debug("[FavoriteMacroWidget] Config: {}={} icon={} color=0x{:06X} require_confirm={}",
-                  widget_id_, macro_name_, icon_name_.empty() ? "default" : icon_name_, icon_color_,
+                  id(), macro_name_, icon_name_.empty() ? "default" : icon_name_, icon_color_,
                   require_confirmation_);
 }
 
@@ -106,12 +106,17 @@ void FavoriteMacroWidget::attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) 
     }
 
     update_display();
+    // The badge's default fill is a theme token; a theme or mode change repaints it.
+    theme_observer_ = helix::ui::observe<int>(
+        theme_manager_get_changed_subject(), this,
+        [](FavoriteMacroWidget* self, int) { self->update_display(); }, subject_never_freed());
 
-    spdlog::debug("[FavoriteMacroWidget] Attached {} (macro: {})", widget_id_,
+    spdlog::debug("[FavoriteMacroWidget] Attached {} (macro: {})", id(),
                   macro_name_.empty() ? "none" : macro_name_);
 }
 
 void FavoriteMacroWidget::detach() {
+    theme_observer_.reset();
     lifetime_.invalidate();
     config_modal_.reset();
 
@@ -133,19 +138,19 @@ void FavoriteMacroWidget::handle_clicked() {
     if (macro_name_.empty()) {
         // No macro assigned — open config modal to configure
         spdlog::info("[FavoriteMacroWidget] {} clicked (unconfigured) - opening config modal",
-                     widget_id_);
+                     id());
         open_config_modal();
     } else {
         // Execute assigned macro
-        spdlog::info("[FavoriteMacroWidget] {} clicked - executing {}", widget_id_, macro_name_);
+        spdlog::info("[FavoriteMacroWidget] {} clicked - executing {}", id(), macro_name_);
         fetch_and_execute();
     }
 }
 
 void FavoriteMacroWidget::open_config_modal() {
-    config_modal_ = std::make_unique<FavoriteMacroConfigModal>(widget_id_, panel_id(), [this]() {
+    config_modal_ = std::make_unique<FavoriteMacroConfigModal>(id(), panel_id(), [this]() {
         auto& wc = PanelWidgetManager::instance().get_widget_config(panel_id());
-        set_config(wc.get_widget_config(widget_id_));
+        set_config(wc.get_widget_config(id()));
         update_display();
     });
     config_modal_->show(parent_screen_);
@@ -157,10 +162,14 @@ IMoonrakerAPI* FavoriteMacroWidget::get_api() const {
 
 void FavoriteMacroWidget::update_display() {
     bool unconfigured = macro_name_.empty();
+    // Unconfigured: script_text icon. Configured: custom icon or "play" default.
+    const char* effective_icon =
+        unconfigured ? "script_text" : helix::ui::icon::drawable_or(icon_name_.c_str(), "play");
     // A macro tile has no off state: configured is Active.
-    const tile_color::Paint paint =
-        tile_color::paint_for(icon_color_, unconfigured ? tile_color::TileState::Unconfigured
-                                                        : tile_color::TileState::Active);
+    const tile_color::Paint paint = tile_color::paint_for(
+        icon_color_,
+        unconfigured ? tile_color::TileState::Unconfigured : tile_color::TileState::Active,
+        helix::ui::icon::keeps_own_colors(effective_icon));
 
     // Unconfigured shows the component's own "Configure" label, which
     // re-translates itself.
@@ -171,10 +180,6 @@ void FavoriteMacroWidget::update_display() {
     lv_subject_set_int(&named_subject_, unconfigured ? 0 : 1);
 
     if (icon_label_) {
-        // Unconfigured: script_text icon. Configured: custom icon or "play" default.
-        const char* effective_icon = "script_text";
-        if (!unconfigured)
-            effective_icon = icon_name_.empty() ? "play" : icon_name_.c_str();
         helix::ui::icon::set_source(icon_label_, effective_icon);
 
         if (paint == tile_color::Paint::Custom) {
@@ -193,8 +198,8 @@ void FavoriteMacroWidget::save_config() {
     helix::FavoriteMacroConfig c{macro_name_, icon_name_, icon_color_, require_confirmation_};
     save_widget_config(helix::favorite_macro_config_to_json(c));
     spdlog::debug(
-        "[FavoriteMacroWidget] Saved config: {}={} icon={} color=0x{:06X} require_confirm={}",
-        widget_id_, macro_name_, icon_name_.empty() ? "default" : icon_name_, icon_color_,
+        "[FavoriteMacroWidget] Saved config: {}={} icon={} color=0x{:06X} require_confirm={}", id(),
+        macro_name_, icon_name_.empty() ? "default" : icon_name_, icon_color_,
         require_confirmation_);
 }
 

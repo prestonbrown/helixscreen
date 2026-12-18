@@ -183,9 +183,7 @@ class BackgroundResumeFixture : public ApplicationTestFixture {
 
 } // namespace
 
-// ============================================================================
 // Panel branch
-// ============================================================================
 
 TEST_CASE_METHOD(BackgroundResumeFixture,
                  "Application background/foreground runs the active panel's lifecycle",
@@ -229,9 +227,7 @@ TEST_CASE_METHOD(BackgroundResumeFixture, "Application pause/resume lifecycle is
     CHECK(panel_.activates == 2);
 }
 
-// ============================================================================
 // Overlay branch — whatever is on top is what has to come back
-// ============================================================================
 
 TEST_CASE_METHOD(BackgroundResumeFixture,
                  "Application background/foreground runs the topmost overlay's lifecycle",
@@ -256,9 +252,7 @@ TEST_CASE_METHOD(BackgroundResumeFixture,
     NavigationManager::instance().unregister_overlay_instance(w);
 }
 
-// ============================================================================
 // Inactivity clock
-// ============================================================================
 
 TEST_CASE_METHOD(BackgroundResumeFixture, "Resuming from background resets LVGL's idle clock",
                  "[1245][application][lifecycle][display]") {

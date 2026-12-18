@@ -7,7 +7,8 @@
 # and which size class a package ships were restated in shell, make, C++ and prose, and
 # the copies disagreed. It is ADVISORY, so the one thing these tests must pin hardest is
 # that advisory does not mean inert - it has to report a real regression and it has to
-# exit non-zero under --strict. A gate that cannot go red is a gate that reports nothing
+# exit non-zero under --strict. config-in-payload is the exception: user config inside
+# the payload is deleted by the next update, so that finding fails without --strict. A gate that cannot go red is a gate that reports nothing
 # forever and reads exactly like a passing one.
 #
 # The deriver half matters just as much: an unknown platform must fail loudly rather than
@@ -32,19 +33,18 @@ setup() {
 make_tree() {
     TREE="$WORK/tree"
     rm -rf "$TREE"
-    mkdir -p "$TREE/mk" "$TREE/assets/config" "$TREE/scripts/lib/installer" "$TREE/src/system" "$TREE/include" "$TREE/config"
+    mkdir -p "$TREE/mk" "$TREE/assets/config" "$TREE/scripts/lib/installer" "$TREE/src/system" "$TREE/src/diagnostics" "$TREE/src/update" "$TREE/src/settings" "$TREE/include" "$TREE/config"
     cp assets/config/platforms.json "$TREE/assets/config/"
     cp config/restore-user-config.sh "$TREE/config/"
     cp mk/cross.mk mk/images.mk "$TREE/mk/"
     cp scripts/lib/installer/common.sh scripts/lib/installer/platform.sh "$TREE/scripts/lib/installer/"
-    cp src/system/log_collector.cpp src/system/update_checker.cpp \
-       src/system/debug_bundle_collector.cpp src/system/helix_cache_dir.cpp "$TREE/src/system/"
+    cp src/diagnostics/log_collector.cpp src/diagnostics/debug_bundle_collector.cpp "$TREE/src/diagnostics/"
+    cp src/update/update_checker.cpp "$TREE/src/update/"
+    cp src/settings/helix_cache_dir.cpp "$TREE/src/settings/"
     cp include/helix_install_roots.h "$TREE/include/"
 }
 
-# --------------------------------------------------------------------------
 # The deriver
-# --------------------------------------------------------------------------
 
 @test "deriver: rotated panel reports its post-rotation resolution" {
     run python3 "$DERIVE" effective-resolution k2
@@ -127,9 +127,7 @@ make_tree() {
     done
 }
 
-# --------------------------------------------------------------------------
 # The gate
-# --------------------------------------------------------------------------
 
 @test "gate: advisory mode exits 0 even with findings" {
     run python3 "$GATE"
@@ -190,6 +188,19 @@ std::string tier(const std::string& stem) {
 EOF
     run python3 "$GATE" --quiet --root "$TREE"
     contains "literal size 300" "$output"
+}
+
+@test "gate: silent on an example filename in a block comment" {
+    make_tree
+    cat > "$TREE/src/system/fake_doc.cpp" <<'EOF'
+/*
+   Reads assets/images/printers/prerendered/<stem>-<size>.bin, for example
+   voron-300.bin, the size 300 a wide panel reads.
+*/
+std::string tier(const std::string& stem, int size);
+EOF
+    run python3 "$GATE" --quiet --root "$TREE"
+    [[ "$output" != *"literal size"* ]] || fail "$output"
 }
 
 @test "gate: silent on the custom-image cache, which keeps every size" {
@@ -258,11 +269,31 @@ json.dump(d,open(p,"w"),indent=2)' "$TREE/assets/config/platforms.json" "$@"
     contains "ad5x: user_config_dir /srv/helixscreen/config is inside the payload root" "$output"
 }
 
-@test "check_user_config_outside_payload reports a platform that names no config dir" {
+@test "check_user_config_outside_payload fails a platform that names no config dir" {
     make_tree
+    run python3 "$GATE" --quiet --root "$TREE"
+    [ "$status" -eq 0 ] || fail "the shipped manifest fails the gate: $output"
+
     set_storage ad5x user_config_dir null
     run python3 "$GATE" --quiet --root "$TREE"
+    [ "$status" -ne 0 ] || fail "a config dir left inside the payload passed without --strict"
     contains "ad5x: no user_config_dir, so user config stays in /srv/helixscreen/config" "$output"
+}
+
+@test "check_user_config_outside_payload fails a detected root that declares nothing" {
+    make_tree
+    set_storage pi user_config_dir null
+    run python3 "$GATE" --quiet --root "$TREE"
+    [ "$status" -ne 0 ] || fail "an undeclared config dir passed without --strict"
+    contains "pi: storage declares no user_config_dir" "$output"
+}
+
+@test "check_user_config_outside_payload takes null only with a reason" {
+    make_tree
+    set_storage x86-desktop user_config_dir_reason null
+    run python3 "$GATE" --quiet --root "$TREE"
+    [ "$status" -ne 0 ] || fail "a bare null user_config_dir passed"
+    contains "x86-desktop: storage declares no user_config_dir" "$output"
 }
 
 @test "check_user_config_outside_payload checks each firmware's root" {
@@ -295,9 +326,7 @@ json.dump(d,open(p,"w"),indent=2)' "$TREE/assets/config/platforms.json" "$@"
     lacks "no manifest entry" "$output"
 }
 
-# --------------------------------------------------------------------------
 # prune-assets: what actually bounds the shipped payload
-# --------------------------------------------------------------------------
 
 # A staged release tree with both printer sizes, every splash class, and source
 # PNGs - the shape a release has before pruning.
@@ -474,19 +503,6 @@ print(' '.join(pm.splash_3d_classes_for(m, 'mips')), pm.printer_image_sizes_for(
     contains "[150, 300]" "$output"
 }
 
-@test "prune: drops the translation files no locale loads, on every platform" {
-    for p in pi k2; do
-        make_stage
-        mkdir -p "$STAGE/ui_xml/translations"
-        for f in translations.xml en.xml de.xml; do echo x > "$STAGE/ui_xml/translations/$f"; done
-        run python3 "$DERIVE" prune-assets "$p" "$STAGE"
-        [ "$status" -eq 0 ] || fail "$p: prune failed: $output"
-        [ ! -f "$STAGE/ui_xml/translations/translations.xml" ] || fail "$p: shipped the merged catalogue"
-        [ ! -f "$STAGE/ui_xml/translations/en.xml" ] || fail "$p: shipped the English identity pack"
-        [ -f "$STAGE/ui_xml/translations/de.xml" ] || fail "$p: pruned a locale pack the app loads"
-    done
-}
-
 @test "prune: running twice removes nothing the second time" {
     make_stage
     run python3 "$DERIVE" prune-assets k2 "$STAGE"
@@ -501,9 +517,7 @@ print(' '.join(pm.splash_3d_classes_for(m, 'mips')), pm.printer_image_sizes_for(
     [ "$status" -ne 0 ] || fail "prune reported success for a root that does not exist"
 }
 
-# --------------------------------------------------------------------------
 # Tracker music: a platform fact, asked of the platform
-# --------------------------------------------------------------------------
 
 @test "prune: drops tracker music on a platform with no tracker player" {
     make_stage
@@ -561,18 +575,14 @@ print(' '.join(pm.splash_3d_classes_for(m, 'mips')), pm.printer_image_sizes_for(
     done
 }
 
-# --------------------------------------------------------------------------
 # Assets that reach no screen
-# --------------------------------------------------------------------------
 #
 # Whether the tree still references an image the release strips, or loses the
 # one the app registers, is lint_stripped_assets_unreferenced in
 # scripts/code_lint.sh, run by qc_code_lint; its fixture test is in
 # test_code_lint.bats.
 
-# --------------------------------------------------------------------------
 # Generator and gate wiring
-# --------------------------------------------------------------------------
 
 @test "the splash generator's canvas list matches the manifest" {
     # prerender_size_class.cpp says "Must match SCREEN_SIZES in gen_splash_3d.py",
@@ -631,9 +641,7 @@ print(' '.join(re.findall(r'\(\"([a-z_-]+)\",', block)))")"
     done
 }
 
-# --------------------------------------------------------------------------
 # The shell sweep list, which cannot read the manifest at install time
-# --------------------------------------------------------------------------
 #
 # The installer runs on devices where python is probed for, never assumed, so
 # HELIX_INSTALL_DIRS stays a literal. This is what holds that literal to the
@@ -682,14 +690,12 @@ EOF
     contains "/unswept/helixscreen is searched by the app as a payload root" "$output"
 }
 
-# --------------------------------------------------------------------------
 # prune-assets: CJK filename glyphs (sizes from scripts/translations/cjk_filename_fonts.py)
-# --------------------------------------------------------------------------
 
 make_font_stage() {
     make_stage
     mkdir -p "$STAGE/assets/fonts/cjk/filename"
-    for px in 10 11 12 14 16 18 20 24 26 28 32 40 48 64; do
+    for px in 10 11 12 14 16 18 20 24 26 28 32 36 40 48 64; do
         echo x > "$STAGE/assets/fonts/cjk/filename/noto_sans_cjk_filename_$px.bin"
     done
 }
@@ -709,7 +715,7 @@ make_font_stage() {
     make_font_stage
     run python3 "$DERIVE" prune-assets pi "$STAGE"
     [ "$status" -eq 0 ] || fail "prune failed: $output"
-    [ "$(ls "$STAGE/assets/fonts/cjk/filename" | wc -l)" -eq 14 ] || fail "pruned a pi filename font"
+    [ "$(ls "$STAGE/assets/fonts/cjk/filename" | wc -l)" -eq 15 ] || fail "pruned a pi filename font"
 }
 
 @test "prune: refuses a package missing a filename glyph size its panel draws" {
@@ -720,10 +726,8 @@ make_font_stage() {
     contains "noto_sans_cjk_filename_16.bin" "$output"
 }
 
-# --------------------------------------------------------------------------
 # prune-assets: translation CJK bins by the build's HELIX_MAX_FONT_TIER,
 # evaluated from include/cjk_font_faces.inc's own guards
-# --------------------------------------------------------------------------
 
 make_ui_font_stage() {
     make_font_stage
@@ -771,7 +775,7 @@ make_ui_font_stage() {
 }
 
 @test "prune: every filename size a label reaches at any UI scale ships in every package" {
-    for platform in pi pi32 ad5m cc1 mips k1-dynamic k2 snapmaker-u1 x86 x86-desktop; do
+    for platform in pi pi32 ad5m cc1 mips k2 snapmaker-u1 x86 x86-desktop; do
         tier=$(scratch_make -s PLATFORM_TARGET="$platform" print-var-HELIX_MAX_FONT_TIER | tail -n1)
         make_ui_font_stage
         run python3 "$DERIVE" prune-assets "$platform" "$STAGE" "$tier"

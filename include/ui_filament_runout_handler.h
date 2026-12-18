@@ -25,6 +25,13 @@
 
 #include "async_lifetime_guard.h"
 #include "core/observer_guard.h"
+#include "core/timer_guard.h"
+#include "runout_other_head.h"
+
+#include <cstdint>
+#include <functional>
+#include <optional>
+#include <string>
 
 // Forward declarations
 namespace helix {
@@ -105,8 +112,15 @@ class FilamentRunoutHandler {
      */
     void hide_modal();
 
+    using WakeFn = std::function<void()>;
+    /// Wakes the display when the guidance appears. Its owner supplies it; unset, the
+    /// guidance shows without waking.
+    void set_wake(WakeFn wake) {
+        wake_ = std::move(wake);
+    }
+
     //
-    // === Testing API ===
+    // Testing API
     //
 
     /**
@@ -126,14 +140,20 @@ class FilamentRunoutHandler {
     }
 
   private:
+    /// For a backend that raises its own runout fault: whether that fault has
+    /// failed to appear within the grace (helix::runout_ownership). While the
+    /// grace runs, arms backend_fault_timer_ to ask again when it ends.
+    bool backend_runout_fault_overdue();
+
     //
-    // === Dependencies ===
+    // Dependencies
     //
 
     IMoonrakerAPI* api_;
+    WakeFn wake_;
 
     //
-    // === State ===
+    // State
     //
 
     /// Runout guidance modal (RAII - auto-hides when destroyed)
@@ -180,11 +200,47 @@ class FilamentRunoutHandler {
     /// Resume block — non-auto-feed backends never gate Resume.
     bool autofeed_context_{false};
 
+    /// True from a pause that showed no guidance until the guidance shows or the
+    /// pause ends; the two observers below re-check while it holds.
+    bool watching_paused_{false};
+
+    /// Observes FilamentSensorManager::get_runout_signature_subject() while
+    /// watching_paused_: a sensor reading empty after the pause began.
+    ObserverGuard runout_signature_observer_;
+
+    /// Observes PrinterPrintState::get_print_exception_subject() while
+    /// watching_paused_: a pause cause naming the run-out lane after the pause.
+    ObserverGuard pause_cause_observer_;
+
+    /// Rechecks a runout pause once the backend's own fault is overdue.
+    LvglTimerGuard backend_fault_timer_;
+
+    /// The head the guidance offers "Use Another Toolhead" for; -1 while no
+    /// guidance is up.
+    int other_head_runout_head_{-1};
+
+    /// Re-checks the printer every second while the guidance is up.
+    LvglTimerGuard other_head_offer_timer_;
+
+    /// A switch to another head was sent from this guidance and has not
+    /// ended: the dialog shows it in progress, every action disabled.
+    bool switch_sent_{false};
+
+    /// The head that switch goes to, as the user reads it.
+    std::string switch_target_name_;
+
+    /// When the printer was first seen stranded on another head (routing moved,
+    /// idle, still paused) while the guidance is up.
+    std::optional<uint32_t> stranded_since_;
+
+    /// When the printer was first seen busy inside the pause.
+    std::optional<uint32_t> busy_since_;
+
     /// Async callback safety guard
     helix::AsyncLifetimeGuard lifetime_;
 
     //
-    // === Internal Methods ===
+    // Internal Methods
     //
 
     /**
@@ -194,6 +250,37 @@ class FilamentRunoutHandler {
      * is available and shows no filament - if so, displays guidance modal.
      */
     void check_and_show_runout_guidance();
+
+    /// While a pause has shown no guidance, re-check whenever a runout could
+    /// have become real since: a sensor reading changes, or the pause cause.
+    void watch_for_runout_while_paused();
+
+    /// Drop the re-check observers; the pause ended or its guidance showed.
+    void stop_watching_for_runout();
+
+    /// Follow the printer while the guidance is up: offer "Use Another
+    /// Toolhead" exactly while its facts allow it, show a switch or the
+    /// firmware's own work in progress, and keep the Resume gate on the
+    /// runout head.
+    void refresh_from_printer();
+
+    /// Whether the dialog's guidance still describes the runout head: no
+    /// switch in flight, and the printer (where its filament system reports
+    /// the facts) idle in the pause on that head with the routing still on it.
+    [[nodiscard]] bool guidance_current() const;
+
+    /// Gate Resume on the runout head's port reading, while guidance_current().
+    void sync_resume_gate();
+
+    /// Close the guidance and offer Resume on the head the printer moved the
+    /// print to, once it has sat there idle and paused past the settle time.
+    /// True when it did.
+    bool take_stranded(const helix::runout_other_head::RunoutFacts& facts);
+
+    /// Drop everything the shown guidance holds: the re-check timer, a switch
+    /// in progress, the observers, and the explained runout. Never hides the
+    /// dialog itself; its on_hidden hook calls this.
+    void end_guidance();
 
     /**
      * @brief Show the runout guidance modal

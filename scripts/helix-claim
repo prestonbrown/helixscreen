@@ -18,15 +18,25 @@ set -uo pipefail
 # "is main free?" is almost never standing in main, so that is the normal case,
 # not the corner case. --git-common-dir is the same path from every worktree.
 claim_root() {
-    local common
-    common=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) ||
-        common=$(git rev-parse --git-common-dir 2>/dev/null) || common=""
-    [ -n "$common" ] || { printf '%s' "$PWD"; return; }
-    case "$common" in /*) ;; *) common="$PWD/$common";; esac
-    printf '%s' "$(dirname "$common")"
+    # Outside a repo the script's own location names the repo; $PWD never does: a
+    # registry invented at $PWD is empty, so every claim reads FREE.
+    local common dir
+    for dir in "$PWD" "$(dirname "$(realpath "${BASH_SOURCE[0]}" 2>/dev/null)")"; do
+        common=$(git -C "$dir" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || common=""
+        case "$common" in /*) printf '%s' "$(dirname "$common")"; return 0;; esac
+    done
+    return 1
 }
 
-CLAIM_DIR="${HELIX_CLAIM_DIR:-$(claim_root)/.helix-claims}"
+if [ -n "${HELIX_CLAIM_DIR:-}" ]; then
+    CLAIM_DIR="$HELIX_CLAIM_DIR"
+else
+    CLAIM_ROOT=$(claim_root) || {
+        echo "helix-claim: cannot find the repository's claim registry (not in a git repo, and $0 is not inside one). Set HELIX_CLAIM_DIR." >&2
+        exit 2
+    }
+    CLAIM_DIR="$CLAIM_ROOT/.helix-claims"
+fi
 
 # A tree has three names people reach for: its directory basename, the branch
 # checked out in it, and "main". Free-form strings let two sessions claim one
@@ -380,34 +390,55 @@ is_main_tree_resource() {
 # Workflows whose failure on main means main is red; others (nightly, release,
 # cache jobs) fail for reasons that do not block landing.
 RED_MAIN_WORKFLOWS=${HELIX_CLAIM_CI_WORKFLOWS:-Build|Code Quality}
+# For each workflow with jobs its verdict does not depend on, "<workflow>=<job>":
+# the job that is the verdict. Build's run fails when its macOS job does, while
+# its Build Status job, the one the branch requires, stands on the Linux jobs
+# alone, so that job's conclusion is the one read.
+RED_MAIN_VERDICT_JOBS=${HELIX_CLAIM_CI_VERDICT_JOBS:-"Build=Build Status"}
 
 # Prints "<workflow> <sha>" for each main-CI workflow whose latest completed,
 # non-cancelled push run on origin/main failed (failure, timed_out or
 # startup_failure). Runs still in progress are ignored. A run whose commit is
 # known locally but is not on origin/main (a fork PR from its main branch) is
-# ignored. Prints nothing when green or when the state cannot be read: an
-# advisory lock must not wedge on a flaky network, so a gh that is missing,
-# unauthenticated or slow warns once and lets the take go on.
+# ignored. A failing run of a workflow with a verdict job is red only as that
+# job is: its jobs are read for it, and a job that did not conclude leaves the
+# run's own conclusion standing, as does a gh that cannot answer. Prints
+# nothing when green or when the state cannot be read: an advisory lock must
+# not wedge on a flaky network, so a gh that is missing, unauthenticated or
+# slow warns once and lets the take go on.
 red_main_workflows() {
     git remote get-url origin >/dev/null 2>&1 || return 0
-    local out limit="" wf concl sha
+    local out limit="" wf concl sha id job
     if ! command -v gh >/dev/null 2>&1; then
         printf 'helix-claim: gh not installed; skipping the red-main check\n' >&2; return 0
     fi
     if command -v timeout >/dev/null 2>&1; then limit="timeout 10"
     elif command -v gtimeout >/dev/null 2>&1; then limit="gtimeout 10"; fi
     out=$(${HELIX_CLAIM_TIMEOUT-$limit} gh run list --branch main --event push --limit 40 \
-            --json conclusion,status,workflowName,headSha \
-            --jq '.[] | select(.status=="completed" and .conclusion!="cancelled" and .conclusion!="skipped") | [.workflowName,.conclusion,.headSha] | @tsv' 2>/dev/null) || {
+            --json conclusion,status,workflowName,headSha,databaseId \
+            --jq '.[] | select(.status=="completed" and .conclusion!="cancelled" and .conclusion!="skipped") | [.workflowName,.conclusion,.headSha,(.databaseId|tostring)] | @tsv' 2>/dev/null) || {
         printf 'helix-claim: could not read CI state from gh; skipping the red-main check\n' >&2; return 0
     }
     local have_ref=0
     git rev-parse --verify --quiet refs/remotes/origin/main >/dev/null && have_ref=1
-    while IFS=$'\t' read -r wf concl sha; do
+    while IFS=$'\t' read -r wf concl sha id; do
         [ -n "$wf" ] || continue
         if (( have_ref )) && git cat-file -e "$sha^{commit}" 2>/dev/null &&
            ! git merge-base --is-ancestor "$sha" refs/remotes/origin/main 2>/dev/null; then
             continue
+        fi
+        # The verdict job is asked about a failing run only: a green one needs no second look.
+        if [ -n "$id" ] && [[ $concl == failure || $concl == timed_out || $concl == startup_failure ]]; then
+            job=$(printf '%s\n' "$RED_MAIN_VERDICT_JOBS" | awk -F= -v w="$wf" '$1 == w { print $2; exit }')
+            if [ -n "$job" ]; then
+                local verdict
+                verdict=$(${HELIX_CLAIM_TIMEOUT-$limit} gh run view "$id" --json jobs \
+                    --jq ".jobs[] | select(.name==\"$job\") | .conclusion" 2>/dev/null | head -n 1)
+                case $verdict in
+                    success) continue ;;
+                    failure | timed_out | startup_failure) concl=$verdict ;;
+                esac
+            fi
         fi
         printf '%s\t%s\t%s\n' "$wf" "$concl" "${sha:0:9}"
     done <<<"$out" | awk -F'\t' -v want="$RED_MAIN_WORKFLOWS" '
@@ -420,17 +451,19 @@ case "$cmd" in
 take)
     res=${1:-}; op=${2:-}; shift 2 2>/dev/null || true
     res=$(canon "$res")
-    [ -n "$res" ] && [ -n "$op" ] || die "usage: helix-claim take <resource> <op> [--note X] [--pid N|auto|--session]"
-    note=""; pid=""; ack_red=0
+    [ -n "$res" ] && [ -n "$op" ] || die "usage: helix-claim take <resource> <op> [--note X] [--pid N|auto|--session|--no-pid]"
+    note=""; pid=""; ack_red=0; no_pid=0
     while [ $# -gt 0 ]; do
         case $1 in
             --ack-red-main) ack_red=1; shift;;
             --note) [ $# -ge 2 ] || die "--note needs a value"; note=$2; shift 2;;
             --pid)  [ $# -ge 2 ] || die "--pid needs a value";  pid=$2;  shift 2;;
             --session) pid=auto; shift;;
+            --no-pid) no_pid=1; shift;;
             *) die "unknown option: $1";;
         esac
     done
+    [ "$no_pid" = 1 ] && [ -n "$pid" ] && die "--no-pid takes no --pid or --session"
     owner_kind=pid
     if [ "$pid" = auto ]; then
         pid=$(claude_ancestor) ||
@@ -438,7 +471,11 @@ take)
         owner_kind=session
     fi
     case "$pid" in *[!0-9]*) die "--pid needs a number or 'auto', got: $pid";; esac
-    if [ -z "$pid" ]; then
+    if [ "$no_pid" = 1 ]; then
+        # A claim no process owns: LIVE until someone releases it (state_of), for a caller
+        # whose own processes are gone the moment it returns (another machine's, over ssh).
+        owner_kind=none
+    elif [ -z "$pid" ]; then
         if pid=$(claude_ancestor); then owner_kind=session; else pid=$(session_pid); fi
     fi
     mkdir -p "$CLAIM_DIR" || die "cannot create $CLAIM_DIR"
@@ -470,12 +507,12 @@ take)
 {
   "resource": "$res",
   "op": "$op",
-  "session": "${HELIX_SESSION_NAME:-$(hostname)-$pid}",
+  "session": "${HELIX_SESSION_NAME:-$(hostname)-${pid:-nopid}}",
   "session_id": "$(caller_session_id)",
   "owner_kind": "$owner_kind",
   "socket": "${HELIX_SESSION_SOCKET:-${CLAUDE_CODE_MESSAGING_SOCKET:-}}",
-  "pid": $pid,
-  "pid_start": "$(pid_starttime "$pid")",
+  "pid": ${pid:-\"\"},
+  "pid_start": "$([ -n "$pid" ] && pid_starttime "$pid")",
   "cwd": "$PWD",
   "started": "$(date +%Y-%m-%dT%H:%M:%S%z)",
   "started_epoch": $(date +%s),
@@ -483,7 +520,7 @@ take)
 }
 EOF
     mv -f "$tmp" "$f" || die "cannot write $f"
-    printf 'CLAIMED %s (pid %s)\n' "$res" "$pid"
+    printf 'CLAIMED %s (pid %s)\n' "$res" "${pid:-none}"
     ;;
 check)
     res=$(canon "${1:-}"); [ -n "$res" ] || die "usage: helix-claim check <resource>"
@@ -527,12 +564,15 @@ hold)
     # growing and shrinking it with the pool, for a command that re-reads it
     # (GNU parallel --jobs FILE). Otherwise FILE is never written, which is
     # the caller's cue to size from JOBPOOL_SLOTS.
-    usage="usage: helix-claim hold [-n N] [--min M] [--min-wait SECS] [--grow FILE] -- <cmd...>"
-    n="" min_given="" grow="" pass=()
+    # --fallback F: JOBPOOL_SLOTS where no pool runs, in place of N or the cores,
+    # for a runner whose useful width without a pool is smaller than its cap.
+    usage="usage: helix-claim hold [-n N] [--min M] [--min-wait SECS] [--grow FILE] [--fallback F] -- <cmd...>"
+    n="" min_given="" grow="" fallback="" pass=()
     while :; do
         case ${1:-} in
             -n) [ $# -ge 2 ] || die "$usage"; n=$2; pass+=(-n "$2"); shift 2 ;;
             --grow) [ $# -ge 2 ] || die "$usage"; grow=$2; shift 2 ;;
+            --fallback) [ $# -ge 2 ] || die "$usage"; fallback=$2; shift 2 ;;
             --min) [ $# -ge 2 ] || die "$usage"; min_given=1; pass+=("$1" "$2"); shift 2 ;;
             --min-wait) [ $# -ge 2 ] || die "$usage"; pass+=("$1" "$2"); shift 2 ;;
             *) break ;;
@@ -553,7 +593,7 @@ hold)
         fi
         exec "$jp" hold "${pass[@]}" -- "$@"
     fi
-    JOBPOOL_SLOTS=${n:-$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4)}
+    JOBPOOL_SLOTS=${fallback:-${n:-$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4)}}
     export JOBPOOL_SLOTS
     exec "$@"
     ;;
@@ -759,6 +799,8 @@ release-if-owned-by)
     # Release only when the claim names this exact pid, so a hook cannot drop a
     # claim a session is holding across several commits.
     owner=${1:-}; res=$(canon "${2:-}")
+    # An empty pid would match every claim no process owns.
+    [ -n "$owner" ] || die "usage: helix-claim release-if-owned-by <pid> <resource>: the pid is empty"
     f="$CLAIM_DIR/$(slug "$res").json"
     [ -f "$f" ] || exit 0
     body=$(tr -d '\n' < "$f")
@@ -770,7 +812,9 @@ release)
     # sides: it hands the lock away and the holder is never told. So a claim a
     # DIFFERENT live process holds is refused here, and --force is the only way
     # past it. A stale claim, a pid-less one, and your own still release freely,
-    # which is what teardown-worktree.sh needs to clear a dead tree's claim.
+    # which is what teardown-worktree.sh needs to clear a dead tree's claim. A claim
+    # taken with --no-pid (owner_kind none) has no owner to tell, so it too needs
+    # --force: nothing else would stop any session dropping it.
     force=0; res=""
     while [ $# -gt 0 ]; do
         case $1 in
@@ -789,6 +833,12 @@ release)
             printf '  release it from that session, or --force if you know it is abandoned\n'
             exit 1
         fi
+        if [ "$(json_get "$(tr -d '\n' < "$f")" owner_kind)" = none ]; then
+            printf 'REFUSED: a claim no process owns (note: %s)\n' "$(sed -n 's/^  "note": "\(.*\)"$/\1/p' "$f")"
+            describe "$f"
+            printf '  --force releases it, once whoever took it is done with it\n'
+            exit 1
+        fi
     fi
     rm -f "$f" && printf 'RELEASED %s\n' "$res"
     ;;
@@ -796,19 +846,23 @@ release)
     cat <<'USAGE'
 helix-claim - advisory claims on resources shared between agent sessions
 
-  take <resource> <op> [--note X] [--pid N | --session]
+  take <resource> <op> [--note X] [--pid N | --session | --no-pid]
                                               claim; refuses if a LIVE claim exists.
                                               --session (= --pid auto) owns it by the
-                                              nearest `claude` ancestor (errors if none)
+                                              nearest `claude` ancestor (errors if none);
+                                              --no-pid is owned by no process: LIVE
+                                              until released by hand
                                               worktree:<main> is refused while the latest
                                               Build / Code Quality push run on origin/main
                                               failed (failure, timed_out, startup_failure),
                                               unless --ack-red-main; runs still in
-                                              progress are ignored
+                                              progress are ignored, and Build is judged
+                                              by its Build Status job
   check <resource>                            FREE | LIVE | STALE (exit 1 if LIVE)
   list                                        all claims with derived liveness
   release <resource> [--force]                drop your claim; refuses one another
-                                              live session holds unless forced
+                                              live session holds, and one no process
+                                              owns (--no-pid), unless forced
   release-if-owned-by <pid> <resource>        drop it only if that pid claimed it
   held-by-other <resource>                    exit 0 if ANOTHER live session holds it
   run heavy:<what> [--note X] -- <cmd...>     hold heavy:<what> while cmd runs and
@@ -817,10 +871,10 @@ helix-claim - advisory claims on resources shared between agent sessions
   jobs [-v]                                   the -j a build takes: the jobpool's
                                               target, else cores capped by memory
   pool                                        the live jobpool's target; exit 1 if none
-  hold [-n N] [--min M] [--min-wait S] [--grow FILE] -- <cmd...>
+  hold [-n N] [--min M] [--min-wait S] [--grow FILE] [--fallback F] -- <cmd...>
                                               run cmd with JOBPOOL_SLOTS set: up to N
                                               pool tokens (waiting up to S seconds
-                                              for M) under jobpool, else N or cores;
+                                              for M) under jobpool, else F, N or cores;
                                               --grow keeps the live count in FILE
   resources [--no-test-host]                  memory, load, build -j, live claims,
                                               unpooled heavy runners, top memory

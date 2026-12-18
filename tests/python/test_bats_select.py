@@ -37,6 +37,9 @@ def _repo(tmp_path, table=None):
     _git(root, "init", "-q", "-b", "main")
     _git(root, "config", "user.email", "t@example.com")
     _git(root, "config", "user.name", "T")
+    # Background gc/maintenance writes lock files into .git that race the rmtree below.
+    _git(root, "config", "gc.auto", "0")
+    _git(root, "config", "maintenance.auto", "false")
     for f in (PRODUCT, TOOL_A, TOOL_B, "tests/shell/helpers.bash",
               "scripts/gate_a.py", "scripts/qc/b.sh", "scripts/lib/installer/main.sh",
               "src/app.cpp"):
@@ -214,3 +217,95 @@ def test_the_real_ctl_tests_wait_for_the_app_build():
     assert "tests/shell/test_headless_display.bats" in files
     rc, files, _ = _run(REPO_ROOT, "--all", "--app", "without")
     assert "tests/shell/test_helixctl_json.bats" not in files
+
+
+# --gate: land-gate's narrowing of the product files.
+
+def test_gate_a_cxx_only_change_runs_no_product_file(tmp_path):
+    root = _repo(tmp_path)
+    _write(root, "src/app.cpp", "changed\n")
+    rc, files, err = _run(root, "--base", "HEAD", "--gate")
+    assert rc == 0
+    assert files == []
+    assert "0 of 1 product file(s) the change reaches" in err
+
+
+def test_gate_a_product_file_naming_the_changed_path_runs(tmp_path):
+    root = _repo(tmp_path)
+    _write(root, PRODUCT, 'run "$REPO_ROOT/src/app.cpp"\n')
+    _git(root, "commit", "-q", "-am", "name it")
+    _write(root, "src/app.cpp", "changed\n")
+    rc, files, _ = _run(root, "--base", "HEAD", "--gate")
+    assert files == [PRODUCT]
+
+
+def test_gate_a_product_file_driving_the_app_runs_for_app_sources(tmp_path):
+    root = _repo(tmp_path)
+    _write(root, PRODUCT, "require_app\n")
+    _git(root, "commit", "-q", "-am", "drive the app")
+    _write(root, "ui_xml/home.xml", "changed\n")
+    rc, files, _ = _run(root, "--base", "HEAD", "--gate")
+    assert files == [PRODUCT]
+    _git(root, "add", "-A")
+    _git(root, "commit", "-q", "-m", "x")
+    _write(root, "tests/unit/test_x.cpp", "changed\n")
+    rc, files, _ = _run(root, "--base", "HEAD", "--gate")
+    assert files == []
+
+
+def test_gate_a_change_outside_the_quiet_paths_runs_every_product_file(tmp_path):
+    root = _repo(tmp_path)
+    _write(root, "scripts/lib/installer/main.sh", "changed\n")
+    rc, files, _ = _run(root, "--base", "HEAD", "--gate")
+    assert files == [PRODUCT]
+
+
+def test_gate_off_keeps_every_product_file(tmp_path):
+    root = _repo(tmp_path)
+    _write(root, "src/app.cpp", "changed\n")
+    rc, files, _ = _run(root, "--base", "HEAD")
+    assert files == [PRODUCT]
+    rc, files, _ = _run(root, "--base", "HEAD", env={"BATS_GATE": "1"})
+    assert files == []
+
+
+def _edit_table(root, table):
+    _write(root, "tests/shell/tooling-triggers.tsv", table)
+
+
+def test_a_table_edit_runs_only_the_files_whose_rows_changed(tmp_path):
+    root = _repo(tmp_path)
+    _edit_table(root, "# comment, reworded\n"
+                f"{TOOL_A}\tscripts/gate_a.py src/\n"
+                f"{TOOL_B}\tscripts/qc/*.sh mk/\n")
+    rc, files, err = _run(root, "--base", "HEAD")
+    assert rc == 0
+    assert files == [TOOL_A, PRODUCT]
+    assert TOOL_B not in files
+
+
+def test_a_new_or_removed_row_runs_its_file(tmp_path):
+    root = _repo(tmp_path)
+    _edit_table(root, f"{TOOL_A}\tscripts/gate_a.py\n")
+    rc, files, _ = _run(root, "--base", "HEAD")
+    assert rc == 0
+    assert TOOL_B in files and TOOL_A not in files
+    _edit_table(root, f"{TOOL_A}\tscripts/gate_a.py\n{TOOL_B}\tmk/\n")
+    rc, files, _ = _run(root, "--base", "HEAD")
+    assert TOOL_B in files and TOOL_A not in files
+
+
+def test_a_comment_only_table_edit_runs_no_tooling_file(tmp_path):
+    root = _repo(tmp_path)
+    _edit_table(root, "# a different header\n"
+                f"{TOOL_A}\tscripts/gate_a.py\n"
+                f"{TOOL_B}\tscripts/qc/*.sh mk/\n")
+    rc, files, _ = _run(root, "--base", "HEAD")
+    assert files == [PRODUCT]
+
+
+def test_a_broken_table_edit_still_fails(tmp_path):
+    root = _repo(tmp_path)
+    _edit_table(root, f"{TOOL_A}\tscripts/gone.py\n{TOOL_B}\tmk/\n")
+    rc, files, err = _run(root, "--base", "HEAD")
+    assert rc == 2 and "matches no tracked path" in err

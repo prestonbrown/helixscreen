@@ -15,7 +15,7 @@
 
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 HOOKS_DIR="$WORKTREE_ROOT/assets/config/platform"
-CACHE_DIR_CPP="$WORKTREE_ROOT/src/system/helix_cache_dir.cpp"
+CACHE_DIR_CPP="$WORKTREE_ROOT/src/settings/helix_cache_dir.cpp"
 
 setup() {
     load helpers
@@ -27,9 +27,7 @@ hook_cache_dir() {
         | sed -E 's/^\$\{HELIX_CACHE_DIR:-(.*)\}$/\1/'
 }
 
-# --------------------------------------------------------------------------
 # CC1: read-only squashfs, no /opt, 117 MB RAM
-# --------------------------------------------------------------------------
 
 @test "cc1 caches on the writable ext4 partition" {
     run hook_cache_dir cc1
@@ -66,9 +64,7 @@ hook_cache_dir() {
     [ "$n" -eq 2 ] || fail "expected cache and log both under /user-resource, got: $output"
 }
 
-# --------------------------------------------------------------------------
 # Discovered install roots: an override can only be wrong
-# --------------------------------------------------------------------------
 
 @test "m1 sets no cache override" {
     run hook_cache_dir m1
@@ -87,9 +83,7 @@ hook_cache_dir() {
     [ -z "$output" ] || fail "pi pins the cache to '$output'"
 }
 
-# --------------------------------------------------------------------------
 # Every hook's cache, if pinned, is on that platform's own storage
-# --------------------------------------------------------------------------
 
 @test "no hook caches under a path another platform owns" {
     # /opt is real on the Pi and on AD5M Forge-X, and absent or read-only on
@@ -117,9 +111,7 @@ hook_cache_dir() {
     [ -z "$failures" ] || fail "cache roots outside the expected shape:$failures"
 }
 
-# --------------------------------------------------------------------------
 # The install-root consumers must READ the shared list, not restate it
-# --------------------------------------------------------------------------
 #
 # test_install_roots.cpp proves helix::kInstallRoots covers every platform the
 # manifest declares. It cannot prove anything about who reads it, so reverting a
@@ -127,7 +119,7 @@ hook_cache_dir() {
 # re-opens the bug: a debug bundle from a CC1 or U1 with crash.txt silently
 # absent. These cases pin the wiring.
 
-CONSUMERS="src/system/log_collector.cpp src/system/debug_bundle_collector.cpp src/system/update_checker.cpp"
+CONSUMERS="src/diagnostics/log_collector.cpp src/diagnostics/debug_bundle_collector.cpp src/update/update_checker.cpp"
 
 @test "every install-root consumer reads the shared list" {
     for f in $CONSUMERS; do
@@ -152,9 +144,7 @@ CONSUMERS="src/system/log_collector.cpp src/system/debug_bundle_collector.cpp sr
     [ "$output" != "0" ] || fail "the shared header no longer carries the Snapmaker U1 root"
 }
 
-# --------------------------------------------------------------------------
 # State lives beside the payload, never inside it
-# --------------------------------------------------------------------------
 #
 # The install root is what an update replaces, and not only by our own hand: a
 # Moonraker `type: web` entry does shutil.rmtree(path) before extracting, and

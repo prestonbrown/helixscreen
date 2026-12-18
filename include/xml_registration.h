@@ -16,6 +16,16 @@
 namespace helix {
 
 /**
+ * @brief Register the C++ widgets that XML tags and components extend
+ *
+ * Every boot path calls this one list, desktop and firmware alike, before
+ * register_xml_components(): a widget registered on only one path leaves its
+ * XML unparsed on the other. A widget a firmware build excludes compiles to a
+ * stub there (HELIX_HAS_* gates) and stays in this list.
+ */
+void register_custom_widgets();
+
+/**
  * @brief Register XML components from ui_xml/ directory
  *
  * Registers the components that must exist before their first use and
@@ -25,9 +35,8 @@ namespace helix {
 void register_xml_components();
 
 /**
- * @brief Resolve the colour picker's consts (sv_size, hue_height, swatch_size,
- *        color_preview_size and its globals) for the default display's current
- *        resolution
+ * @brief Resolve the responsive color preview size (color_preview_size_small in
+ *        globals) for the default display's current resolution
  *
  * register_xml_components() runs this at boot and hooks it onto every
  * theme_manager_refresh_layout_constants().
@@ -88,6 +97,13 @@ void unregister_idle_xml_components();
  * keeps its registration, as in unregister_idle_xml_components().
  */
 void reregister_xml_components_for_rebuild();
+
+/**
+ * @brief Publish the subject that an empty subject attribute ("") binds to
+ *
+ * register_xml_components() calls it. Idempotent: a live subject keeps its observers.
+ */
+void register_xml_noop_subject();
 
 /**
  * @brief Deinitialize XML-related subjects

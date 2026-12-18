@@ -61,9 +61,7 @@
 
 struct ui_frequency_response_chart_t;
 
-// ============================================================================
 // Creation/Destruction
-// ============================================================================
 
 /**
  * @brief Create a new frequency response chart widget
@@ -87,9 +85,7 @@ ui_frequency_response_chart_t* ui_frequency_response_chart_create(lv_obj_t* pare
  */
 void ui_frequency_response_chart_destroy(ui_frequency_response_chart_t* chart);
 
-// ============================================================================
 // Series Management
-// ============================================================================
 
 /**
  * @brief Add a new data series to the chart
@@ -224,6 +220,18 @@ int32_t ui_frequency_response_chart_x_label_half_width(const lv_font_t* font);
 // NAMESPACE_OK: matches this file's C-style chart API
 int32_t ui_frequency_response_chart_x_label_center(int32_t tick_x, int32_t half_w, int32_t x_min,
                                                    int32_t x_max);
+
+/**
+ * @brief Where a peak's frequency label goes, inside the plot @p plot
+ *
+ * Centred above the dot (@p clearance past its centre) when the box clears the
+ * top gridline at plot.y1; otherwise beside the dot, right of it unless that
+ * runs past plot.x2, with its top kept below the gridline.
+ */
+// NAMESPACE_OK: matches this file's C-style chart API
+lv_area_t ui_frequency_response_chart_peak_label_area(int32_t dot_x, int32_t dot_y,
+                                                      int32_t clearance, int32_t half_w,
+                                                      int32_t label_h, const lv_area_t& plot);
 
 /**
  * @brief Label the amplitude gridlines as percentages
@@ -388,9 +396,7 @@ struct FrFillSegmentOpa {
 [[nodiscard]] FrFillSegmentOpa fr_chart_fill_segment_opa(int32_t top_a_y, int32_t top_b_y,
                                                          int32_t bottom_y);
 
-// ============================================================================
 // Data Management
-// ============================================================================
 
 /**
  * @brief Set frequency response data for a series
@@ -418,9 +424,7 @@ void ui_frequency_response_chart_set_data(ui_frequency_response_chart_t* chart, 
  */
 void ui_frequency_response_chart_clear(ui_frequency_response_chart_t* chart);
 
-// ============================================================================
 // Peak Marking
-// ============================================================================
 
 /**
  * @brief Mark a resonance peak on a series
@@ -435,6 +439,20 @@ void ui_frequency_response_chart_clear(ui_frequency_response_chart_t* chart);
  */
 void ui_frequency_response_chart_mark_peak(ui_frequency_response_chart_t* chart, int series_id,
                                            float peak_freq, float peak_amplitude);
+
+/**
+ * @brief Label only the axis ends (freq_min and freq_max), each with its unit,
+ *        instead of round ticks across the range
+ */
+// NAMESPACE_OK: matches this file's C-style chart API
+void ui_frequency_response_chart_set_x_end_labels_only(ui_frequency_response_chart_t* chart,
+                                                       bool end_only);
+
+/**
+ * @brief Write each marked peak's frequency ("52.4 Hz") above its dot
+ */
+// NAMESPACE_OK: matches this file's C-style chart API
+void ui_frequency_response_chart_set_peak_labels(ui_frequency_response_chart_t* chart, bool on);
 
 /**
  * @brief Clear the peak marker for a series
@@ -482,9 +500,7 @@ ui_frequency_response_chart_get_series_amplitudes(ui_frequency_response_chart_t*
 [[nodiscard]] std::vector<FrChartMarker>
 ui_frequency_response_chart_get_markers(ui_frequency_response_chart_t* chart, int series_id);
 
-// ============================================================================
 // Configuration
-// ============================================================================
 
 /**
  * @brief Set the frequency axis range
@@ -530,9 +546,7 @@ ui_frequency_response_chart_get_amplitude_range(ui_frequency_response_chart_t* c
  */
 lv_obj_t* ui_frequency_response_chart_get_obj(ui_frequency_response_chart_t* chart);
 
-// ============================================================================
 // Hardware Adaptation
-// ============================================================================
 
 /**
  * @brief Configure chart for a specific platform tier
@@ -589,9 +603,7 @@ size_t ui_frequency_response_chart_get_max_points(ui_frequency_response_chart_t*
  */
 bool ui_frequency_response_chart_is_chart_mode(ui_frequency_response_chart_t* chart);
 
-// ============================================================================
 // Axis unit and shaded x-bands
-// ============================================================================
 
 /// One shaded stretch of the x axis, in the axis' own unit.
 // NAMESPACE_OK: extends this header's file-scope C chart API

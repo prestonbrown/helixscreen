@@ -29,15 +29,21 @@
 #include "print_history_manager.h"
 #include "print_start_collector.h"
 #include "print_stop_reason.h"
+#include "printer_capabilities_state.h"
 #include "printer_discovery.h"
+#include "printer_network_state.h"
+#include "printer_print_state.h"
 #include "printer_retarget.h"
 #include "printer_state.h"
+#include "printer_temperature_state.h"
 #include "sound_manager.h"
 
 #include <filesystem>
 #include <fstream>
 #include <memory>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
@@ -116,13 +122,13 @@ class RetargetFixture : public LVGLTestFixture {
 
 TEST_CASE_METHOD(RetargetFixture, "Retarget: connects to the active printer as a new printer",
                  "[multi-printer][retarget]") {
-    REQUIRE(helix::AmsState::instance().backend_count() == 1);
+    REQUIRE(helix::AmsState::instance().get_backend() != nullptr);
     REQUIRE(shown_name() == "Alpha");
 
     CHECK(helix::retarget_printer_connection());
 
     CHECK(client_->get_last_url() == "ws://10.0.0.2:7126/websocket");
-    CHECK(helix::AmsState::instance().backend_count() == 0);
+    CHECK_FALSE(helix::AmsState::instance().get_backend() != nullptr);
     CHECK(shown_name() == "Beta");
 }
 
@@ -176,6 +182,41 @@ TEST_CASE_METHOD(RetargetFixture, "Connect: every connection gets a print-start 
     // The new collector listens from connect on, for console lines that announce a
     // printer-side start; the old one's tap is gone, or there would be two.
     CHECK(collector_taps() == 1);
+}
+
+TEST_CASE_METHOD(RetargetFixture,
+                 "Connect: a replaced print-start wiring stops observing the printer's subjects",
+                 "[multi-printer][retarget][print_start]") {
+    // Each connect builds a fresh wiring whose guards observe these subjects for the new
+    // collector. A guard the switch fails to drop keeps its wiring alive, and with it a
+    // second arming decision on every print-state edge for a collector that is gone.
+    auto& ps = get_printer_state();
+    auto& print = ps.print_state();
+    const std::vector<std::pair<const char*, lv_subject_t*>> wired = {
+        {"print_state_enum", print.get_print_state_enum_subject()},
+        {"preparing_epoch", print.get_preparing_epoch_subject()},
+        {"print_start_phase", print.get_print_start_phase_subject()},
+        {"layer_current", print.get_print_layer_current_subject()},
+        {"print_duration", print.get_print_duration_subject()},
+        {"klippy_state", ps.network_state().get_klippy_state_subject()},
+    };
+    const auto observers = [](lv_subject_t* subject) { return lv_ll_get_len(&subject->subs_ll); };
+
+    REQUIRE(helix::connect_active_printer());
+    std::vector<uint32_t> after_connect;
+    for (const auto& [name, subject] : wired) {
+        INFO(name);
+        REQUIRE(observers(subject) > 0);
+        after_connect.push_back(observers(subject));
+    }
+
+    REQUIRE(helix::retarget_printer_connection());
+    REQUIRE(helix::retarget_printer_connection());
+
+    for (size_t i = 0; i < wired.size(); ++i) {
+        INFO(wired[i].first);
+        CHECK(observers(wired[i].second) == after_connect[i]);
+    }
 }
 
 TEST_CASE_METHOD(RetargetFixture, "Connect: every connection tracks why its prints stop",
@@ -246,6 +287,23 @@ TEST_CASE_METHOD(RetargetFixture, "Retarget: the previous printer's chamber air 
 
     CHECK(lv_subject_get_int(ps.chamber_air().available_subject()) == 0);
     CHECK(lv_subject_get_int(ps.chamber_air().mode_subject()) == -1);
+}
+
+TEST_CASE_METHOD(RetargetFixture,
+                 "Retarget: the previous printer's routine and motor compensation are forgotten",
+                 "[multi-printer][retarget][firmware_activity]") {
+    auto& ps = get_printer_state();
+    ps.print_state().set_firmware_activity("Calibrating motor vibration compensation", true);
+    ps.capabilities_state().set_motor_compensation(true, true);
+    REQUIRE(lv_subject_get_int(ps.print_state().get_firmware_activity_shown_subject()) == 1);
+
+    helix::retarget_printer_connection();
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+
+    CHECK(lv_subject_get_int(ps.print_state().get_firmware_activity_shown_subject()) == 0);
+    CHECK(lv_subject_get_int(ps.print_state().get_machine_motion_blocked_subject()) == 0);
+    CHECK_FALSE(ps.capabilities_state().motor_compensation_on());
+    CHECK_FALSE(ps.capabilities_state().motor_compensation_calibrated());
 }
 
 TEST_CASE_METHOD(RetargetFixture, "Retarget: the previous printer's M300 beeper is dropped",

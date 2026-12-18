@@ -7,9 +7,11 @@
 #include "json_utils.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
+#include "moonraker_client_mock_spoolman.h"
 #include "moonraker_spoolman_api.h" // For spoolman_detail::parse_spool_info
 #include "printer_state.h"
 #include "spoolman_types.h" // For SpoolInfo, VendorInfo, FilamentInfo
+#include "test_helpers/mock_client_subclass.h"
 
 #include <algorithm>
 #include <functional>
@@ -96,9 +98,7 @@ TEST_CASE("Spoolman display names read vendor, filament name, material", "[filam
     CHECK(vendor.display_name() == "Hatchbox");
 }
 
-// ============================================================================
 // Default records
-// ============================================================================
 
 TEST_CASE("Spoolman records start empty, with a 1.75mm filament diameter", "[filament]") {
     const SpoolInfo spool;
@@ -145,12 +145,9 @@ TEST_CASE("Spoolman records start empty, with a 1.75mm filament diameter", "[fil
     CHECK(SlotInfo{}.spoolman_vendor_id == 0);
 }
 
-// ============================================================================
 // MoonrakerAPIMock Spoolman Tests
-// ============================================================================
 
 TEST_CASE("MoonrakerAPIMock - get_spoolman_status", "[filament][mock]") {
-    // Create mock client and state
     PrinterState state;
     MoonrakerClientMock client;
     MoonrakerAPIMock api(client, state);
@@ -182,6 +179,65 @@ TEST_CASE("MoonrakerAPIMock - get_spoolman_status", "[filament][mock]") {
 
         REQUIRE(callback_called);
     }
+}
+
+/// Answers the Spoolman status query with the reply a test hands it.
+class StatusReplyClient : public helix::testing::MockClientSubclass {
+  public:
+    using MoonrakerClientMock::send_jsonrpc;
+
+    helix::RequestId
+    send_jsonrpc(const std::string& method, const json& params,
+                 helix::SharedCallback<void(const json&)> success_cb,
+                 helix::SharedCallback<void(const MoonrakerError&)> error_cb, uint32_t timeout_ms,
+                 bool silent,
+                 std::optional<helix::rpc_error_policy::CallerIntent> intent) override {
+        if (method == "server.spoolman.status") {
+            success_cb(reply);
+            return 1;
+        }
+        return MoonrakerClientMock::send_jsonrpc(method, params, std::move(success_cb),
+                                                 std::move(error_cb), timeout_ms, silent, intent);
+    }
+
+    json reply = json::object();
+};
+
+TEST_CASE("The Spoolman status query answers a reply it cannot read without throwing",
+          "[filament][mock][1293]") {
+    // A result that is no object reads as not connected, and so does a flag that is
+    // neither a boolean nor a spelling of one. The spool id is read only where it is
+    // a number.
+    struct Odd {
+        json reply;
+        bool connected;
+    };
+    const Odd odd = GENERATE_COPY(values<Odd>({
+        {json{{"result", "ok"}}, false},
+        {json{{"result", nullptr}}, false},
+        {json{{"result", json::array()}}, false},
+        {json{{"result", {{"spoolman_connected", json::object()}}}}, false},
+        {json{{"result", {{"spoolman_connected", true}, {"spool_id", "seven"}}}}, true},
+    }));
+    CAPTURE(odd.reply.dump());
+    helix::testing::ShutdownFirst<StatusReplyClient> client;
+    client.reply = odd.reply;
+    MoonrakerSpoolmanAPI api(client);
+
+    bool called = false;
+    bool connected = !odd.connected;
+    int active_spool_id = -1;
+    api.get_spoolman_status(
+        [&](bool c, int id) {
+            called = true;
+            connected = c;
+            active_spool_id = id;
+        },
+        [](const MoonrakerError&) { FAIL("Error callback should not be called"); });
+
+    REQUIRE(called);
+    CHECK(connected == odd.connected);
+    CHECK(active_spool_id == 0);
 }
 
 /// The mock printer and the API the Spoolman calls go through.
@@ -258,7 +314,6 @@ TEST_CASE_METHOD(SpoolmanApiFixture, "MoonrakerAPIMock - set_active_spool", "[fi
 
         REQUIRE(success_called);
 
-        // Verify the change via get_spoolman_status
         api.spoolman().get_spoolman_status(
             [](bool /*connected*/, int active_spool_id) { REQUIRE(active_spool_id == 5); },
             [](const MoonrakerError&) {});
@@ -274,9 +329,7 @@ TEST_CASE_METHOD(SpoolmanApiFixture, "MoonrakerAPIMock - set_active_spool", "[fi
     }
 }
 
-// ============================================================================
 // MoonrakerAPIMock - Spoolman CRUD Tests
-// ============================================================================
 
 TEST_CASE_METHOD(SpoolmanApiFixture, "MoonrakerAPIMock - get_spoolman_vendors",
                  "[filament][mock]") {
@@ -404,7 +457,6 @@ TEST_CASE_METHOD(SpoolmanApiFixture, "MoonrakerAPIMock - create_spoolman_spool",
 
         REQUIRE(callback_called);
 
-        // Verify spool count increased
         api.spoolman().get_spoolman_spools(
             [&](const std::vector<SpoolInfo>& spools) {
                 REQUIRE(spools.size() == initial_count + 1);
@@ -431,11 +483,9 @@ TEST_CASE_METHOD(SpoolmanApiFixture, "MoonrakerAPIMock - delete_spoolman_spool",
 
         REQUIRE(callback_called);
 
-        // Verify spool count decreased
         api.spoolman().get_spoolman_spools(
             [&](const std::vector<SpoolInfo>& spools) {
                 REQUIRE(spools.size() == initial_count - 1);
-                // Verify spool 1 is gone
                 for (const auto& s : spools) {
                     REQUIRE(s.id != 1);
                 }
@@ -482,7 +532,6 @@ TEST_CASE("MoonrakerAPIMock - update_spoolman_spool", "[filament][mock]") {
 
         REQUIRE(callback_called);
 
-        // Verify the weight was updated
         api.spoolman().get_spoolman_spools(
             [spool_id](const std::vector<SpoolInfo>& spools) {
                 for (const auto& s : spools) {
@@ -565,9 +614,7 @@ TEST_CASE("MoonrakerAPIMock - Spoolman-gated methods fail when disabled", "[fila
     CHECK(client.spoolman_mock().created_spools.empty());
 }
 
-// ============================================================================
 // JSON Null Handling Tests (server.spoolman.status parsing)
-// ============================================================================
 
 TEST_CASE("Spoolman status - spool_id null handling", "[filament][parsing]") {
     // This test validates parsing of server.spoolman.status responses.
@@ -625,7 +672,6 @@ TEST_CASE("Spoolman status - spool_id null handling", "[filament][parsing]") {
     }
 }
 
-// ============================================================================
 // parse_spool_info — null numeric field tolerance (#1087)
 //
 // Spoolman serializes optional filament fields (settings_extruder_temp,
@@ -633,7 +679,6 @@ TEST_CASE("Spoolman status - spool_id null handling", "[filament][parsing]") {
 // get<int>() on the null and throws type_error.302, which aborted the whole
 // spool-list parse and left the "Choose Spool" picker stuck loading forever.
 // These exercise the REAL parser so a regression to .value() fails the build.
-// ============================================================================
 
 TEST_CASE("parse_spool_info - null recommended temps do not throw (#1087)",
           "[filament][parsing][spoolman]") {
@@ -694,14 +739,12 @@ TEST_CASE("parse_spool_info - null recommended temps do not throw (#1087)",
     }
 }
 
-// ============================================================================
 // parse_spool_info — nozzle/bed temperature
 //
 // Spoolman's filament carries ONE integer per heater, settings_extruder_temp
 // and settings_bed_temp. apply_spool_to_slot() copies spool.nozzle_temp_min/max
 // onto the slot, so the single value has to fill both ends or every
 // Spoolman-sourced slot reads a 0/0 nozzle range.
-// ============================================================================
 
 TEST_CASE("parse_spool_info reads Spoolman's single nozzle and bed temperature",
           "[filament][parsing][spoolman]") {
@@ -806,7 +849,6 @@ TEST_CASE_METHOD(SpoolmanApiFixture,
     CHECK(code == 422);
 }
 
-// ============================================================================
 // apply_spool_to_slot — what it puts in spool_name
 //
 // spool_name means "a filament name" on every other writer: AFC parses it from
@@ -816,7 +858,6 @@ TEST_CASE_METHOD(SpoolmanApiFixture,
 // that meaning. Spoolman's real filament name arrives in SpoolInfo::color_name
 // — parse_spool_info() maps filament.name there, so the field is misnamed
 // rather than miscarrying.
-// ============================================================================
 
 TEST_CASE("apply_spool_to_slot hands the slot the real filament name",
           "[filament][spoolman][regression]") {
@@ -871,9 +912,7 @@ TEST_CASE("apply_spool_to_slot hands the slot the real filament name",
     }
 }
 
-// ============================================================================
 // filter_spools Tests
-// ============================================================================
 
 static std::vector<SpoolInfo> make_filter_test_spools() {
     std::vector<SpoolInfo> spools;
@@ -1034,12 +1073,9 @@ TEST_CASE_METHOD(SpoolmanApiFixture, "SpoolInfo - location defaults to empty whe
     REQUIRE(created_location.empty());
 }
 
-// ============================================================================
 // MoonrakerAPIMock - Filament Persistence & Patching Tests
-// ============================================================================
 
 TEST_CASE_METHOD(SpoolmanApiFixture, "Mock persists created filaments", "[spoolman][mock]") {
-    // Create a filament
     nlohmann::json filament_data;
     filament_data["material"] = "PETG";
     filament_data["name"] = "Blue PETG";
@@ -1054,7 +1090,6 @@ TEST_CASE_METHOD(SpoolmanApiFixture, "Mock persists created filaments", "[spoolm
         filament_data, [&](const FilamentInfo& f) { created = f; }, nullptr);
     REQUIRE(created.id > 0);
 
-    // Verify it appears in subsequent filament list
     std::vector<FilamentInfo> filaments;
     api.spoolman().get_spoolman_filaments(
         [&](const std::vector<FilamentInfo>& list) { filaments = list; }, nullptr);
@@ -1087,11 +1122,9 @@ TEST_CASE_METHOD(SpoolmanApiFixture, "Mock update_spoolman_spool supports filame
     REQUIRE(spools[0].filament_id != original_filament_id);
 }
 
-// ============================================================================
 // Spoolman Filament Creation Data Validation
 // These tests verify we send the required fields Spoolman expects.
 // Missing density/diameter causes 422 Unprocessable Entity.
-// ============================================================================
 
 TEST_CASE("Filament creation data includes required Spoolman fields", "[spoolman][api]") {
     // Reproduce the data construction from SpoolWizardOverlay::create_filament_then_spool()
@@ -1201,9 +1234,7 @@ TEST_CASE("FilamentInfo diameter populates FilamentEntry", "[spoolman]") {
     REQUIRE(entry.diameter == Catch::Approx(2.85));
 }
 
-// ============================================================================
 // JSON Null-Safe Weight Parsing Tests
-// ============================================================================
 
 TEST_CASE("safe_double handles null initial_weight from Spoolman", "[filament][parsing]") {
     using helix::json_util::safe_double;
@@ -1315,11 +1346,9 @@ TEST_CASE_METHOD(SpoolmanApiFixture, "SpoolInfo vendor_id populated from mock sp
     REQUIRE(fetched);
 }
 
-// ============================================================================
 // sort_spools_by_recency — picker ordering (#1071). Single descending key:
 // max(last_used, registered). A never-used spool competes on its registration
 // date rather than being banished below every used spool.
-// ============================================================================
 
 namespace {
 
@@ -1492,9 +1521,7 @@ TEST_CASE("mock Spoolman embeds a listed filament in a spool created on it", "[s
     CHECK(created.nozzle_temp_recommended == listed.nozzle_temp_max);
 }
 
-// ============================================================================
 // SpoolmanDB search
-// ============================================================================
 
 TEST_CASE("parse_external_filament reads Spoolman's ExternalFilament shape",
           "[spoolman][spoolman_db]") {
@@ -1651,4 +1678,52 @@ TEST_CASE("mock Spoolman serves only the asked vendor's filaments", "[spoolman][
     }
     // Every listed filament belongs to exactly one vendor.
     CHECK(served == all.size());
+}
+
+TEST_CASE("Spoolman currency setting decodes its JSON-encoded value",
+          "[filament][spoolman][price]") {
+    // Spoolman stores every setting value as JSON text, so the code arrives quoted.
+    CHECK(spoolman_detail::parse_spoolman_currency(
+              json{{"value", "\"EUR\""}, {"is_set", false}, {"type", "string"}}) == "EUR");
+    CHECK(spoolman_detail::parse_spoolman_currency(json{{"value", "\"USD\""}}) == "USD");
+
+    // Unquoted, missing or not an object: no currency rather than a guess.
+    CHECK(spoolman_detail::parse_spoolman_currency(json{{"value", "EUR"}}).empty());
+    CHECK(spoolman_detail::parse_spoolman_currency(json{{"value", "12"}}).empty());
+    CHECK(spoolman_detail::parse_spoolman_currency(json::object()).empty());
+    CHECK(spoolman_detail::parse_spoolman_currency(json::array()).empty());
+}
+
+TEST_CASE("A spool's price falls back to its filament's", "[filament][spoolman][price]") {
+    json spool = {{"id", 7}, {"price", 24.5}, {"filament", {{"id", 3}, {"price", 19.99}}}};
+    SpoolInfo own = spoolman_detail::parse_spool_info(spool);
+    CHECK(own.effective_price() == Catch::Approx(24.5));
+
+    // Spoolman leaves the spool's price null when the filament's applies.
+    spool["price"] = nullptr;
+    SpoolInfo inherited = spoolman_detail::parse_spool_info(spool);
+    CHECK(inherited.price == 0);
+    CHECK(inherited.effective_price() == Catch::Approx(19.99));
+
+    spool["filament"]["price"] = nullptr;
+    CHECK(spoolman_detail::parse_spool_info(spool).effective_price() == 0);
+}
+
+TEST_CASE("Spool prices format in the configured currency", "[filament][spoolman][price]") {
+    CHECK(format_price_with_currency(24.5, "USD") == "$24.50");
+    CHECK(format_price_with_currency(24.5, "EUR") == "\xE2\x82\xAC"
+                                                     "24.50");
+    CHECK(format_price_with_currency(24.5, "gbp") == "\xC2\xA3"
+                                                     "24.50");
+    // Yen and won have no minor unit.
+    CHECK(format_price_with_currency(2500, "JPY") == "\xC2\xA5"
+                                                     "2500");
+    CHECK(format_price_with_currency(30000, "KRW") == "30000 KRW");
+    // A code without a symbol the fonts carry follows the amount.
+    CHECK(format_price_with_currency(31.9, "CHF") == "31.90 CHF");
+    // No currency known: the bare amount.
+    CHECK(format_price_with_currency(24.5, "") == "24.50");
+    // No price: nothing to show.
+    CHECK(format_price_with_currency(0, "EUR").empty());
+    CHECK(format_price_with_currency(-1, "EUR").empty());
 }

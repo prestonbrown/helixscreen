@@ -10,7 +10,7 @@
   <a href="https://github.com/prestonbrown/helixscreen/actions/workflows/build.yml"><img src="https://github.com/prestonbrown/helixscreen/actions/workflows/build.yml/badge.svg?branch=main" alt="Build"></a>
   <a href="https://github.com/prestonbrown/helixscreen/actions/workflows/quality.yml"><img src="https://github.com/prestonbrown/helixscreen/actions/workflows/quality.yml/badge.svg?branch=main" alt="Code Quality"></a>
   <a href="https://www.gnu.org/licenses/gpl-3.0"><img src="https://img.shields.io/badge/License-GPLv3-blue.svg" alt="License: GPL v3"></a>
-  <a href="https://lvgl.io/"><img src="https://img.shields.io/badge/LVGL-9.5-green.svg" alt="LVGL"></a>
+  <a href="https://lvgl.io/"><img src="https://img.shields.io/badge/LVGL-9.6.1-green.svg" alt="LVGL"></a>
   <img src="https://img.shields.io/badge/platform-Linux%20%7C%20macOS-lightgrey.svg" alt="Platform">
   <a href="https://github.com/prestonbrown/helixscreen/releases"><img src="https://img.shields.io/github/v/release/prestonbrown/helixscreen?label=version" alt="Version"></a>
   <a href="https://discord.gg/RZCT2StKhr"><img src="https://img.shields.io/discord/1472057991346782238?logo=discord&label=Discord&color=5865F2" alt="Discord"></a>
@@ -49,7 +49,7 @@ Run it right on your printer, or on a separate device — a spare Pi, a mini PC,
 - **Over 100 printers in the database** — Auto-detects your hardware and configures itself
 - **Multi-material ready** — 11 filament systems: AFC, Happy Hare, ACE, AD5X IFS, CFS, Snapmaker U1, QIDI Box, OpenAMS, Bondtech INDX (early support), any system publishing the Lane Status Surface (Lane Status), and tool changers including MedusaHC hotend changers, all with Spoolman
 - **Exclude objects** — Tap-to-exclude overhead map view with object outlines during prints
-- **Looks great** — Light/dark themes with 18 presets, responsive layouts, GPU-accelerated blur
+- **Looks great** — Light/dark themes with 20 presets, responsive layouts, GPU-accelerated blur
 - **First-run wizard** — Guided setup discovers your printer's capabilities
 - **9 languages** — English, German, Spanish, French, Italian, Japanese, Portuguese, Russian, and Chinese
 
@@ -73,8 +73,17 @@ Run it right on your printer, or on a separate device — a spare Pi, a mini PC,
 
 ## Screenshots
 
-### Home Panel
-<img src="docs/images/screenshot-home-panel.png" alt="Home Panel" width="800"/>
+<img src="docs/images/readme-themes.png" alt="The home screen mid-print in the Bamboo, Tokyo Night, Catppuccin light and Gruvbox themes" width="800"/>
+
+The home screen mid-print in four of the 19 built-in themes: Bamboo, Tokyo Night, Catppuccin light and Gruvbox.
+
+### Print Status
+<img src="docs/images/readme-print-status.png" alt="Print Status with a live 3D render of the model" width="800"/>
+
+### Themes
+<img src="docs/images/readme-theme-preview.png" alt="Theme preview in Material Design light" width="400"/> <img src="docs/images/readme-theme-editor.png" alt="Theme color editor in Material Design light" width="400"/>
+
+Preview any theme in light or dark, then recolor it in the editor.
 
 ### Print File Browser
 <img src="docs/images/screenshot-print-select-card.png" alt="Print Select" width="800"/>
@@ -124,7 +133,7 @@ See [docs/devel/GALLERY.md](docs/devel/GALLERY.md) for the full gallery.
 
 **Integrations** — HelixPrint plugin, power devices with quick-toggle, print history, timelapse (Moonraker plugin), exclude objects with tap-to-exclude map view, LED control (5 backends), sound alerts (SDL/PWM/M300), Bluetooth label printing (Brother QL/PT, Niimbot, MakeID).
 
-**Display** — Auto-detecting layout system (480x320 through 1024x600, plus ultrawide and portrait — see below), display rotation (0/90/180/270) with auto-detection, light/dark themes with 18 presets and live theme editor, GPU-accelerated backdrop blur, screensavers.
+**Display** — Auto-detecting layout system (480x320 through 1024x600, plus ultrawide and portrait — see below), display rotation (0/90/180/270) with auto-detection, light/dark themes with 20 presets and live theme editor, GPU-accelerated backdrop blur, screensavers.
 
 **System** — First-run wizard with guided hardware discovery, over 100 printer models with auto-detection, 9 languages, opt-in crash reporting with debug bundles, KIAUH installer, versioned config migration.
 
@@ -140,22 +149,24 @@ See [docs/devel/GALLERY.md](docs/devel/GALLERY.md) for the full gallery.
 | Creality Sonic Pad | armhf | Tested |
 | Flashforge AD5M / AD5M Pro | armv7-a | Tested |
 | Flashforge AD5X | MIPS32 | Tested |
-| Snapmaker U1 (SnapSwap toolchanger) | aarch64 | Tested³ |
 | QIDI Q2, Max 4, Plus 5 | aarch64 | Supported¹ |
+| Snapmaker U1 (SnapSwap toolchanger) | aarch64 | Tested³ |
+| WonderMaker ZR Ultra-S (four-head tool changer, [guide](docs/user/guide/install-zr-ultra-s.md)) | aarch64 | Community, from 1.2 |
 | Sovol SV06 / SV08 | Pi build | Tested |
 | Elegoo Centauri Carbon | armv7-a | Tested² |
 | x86 Mini PC (Debian) | x86_64 | Tested |
 | Linux desktop or laptop, in a window ([guide](docs/user/guide/install-linux-desktop.md)) | x86_64 | Beta, from the next 1.1 release |
 | macOS / Linux, built from source | x86_64 / ARM64 | Development / CI |
-| Android phone / tablet | arm64 / x86_64 | Experimental⁴ |
+| Android phone, tablet or TV | arm64 / armv7 / x86_64 | Supported⁴ |
 
-¹ QIDI models with Linux framebuffer displays (Q2, Max 4, Plus 5) only. Stock firmware runs standard Moonraker and works directly; community firmware like [FreeDi](https://github.com/Phil1988/FreeDi), [53Aries/Q2-Firmware](https://github.com/53Aries/Q2-Firmware), or [FreeQIDI](https://github.com/Phil1988/FreeQIDI) is optional. Older models (X-Smart 3, X-Plus 3, X-Max 3, Q1 Pro, Plus 4) ship with QIDI's MKS PI smart-panel (a TJC serial HMI that *is* the UI; TJC is the Chinese OEM that Nextion licenses globally) and are **not compatible for on-device install** without a screen replacement — see [QIDI_SUPPORT.md → Display Compatibility](docs/devel/printers/QIDI_SUPPORT.md#display-compatibility) for why. Remote-control mode works on all six QIDI models regardless.
+
+¹ Only the QIDI models with a Linux framebuffer display (Q2, Max 4, Plus 5) can run HelixScreen on the printer. Their stock firmware runs standard Moonraker and works as is; the community firmwares [FreeDi](https://github.com/Phil1988/FreeDi), [Q2-Firmware](https://github.com/53Aries/Q2-Firmware) and [FreeQIDI](https://github.com/Phil1988/FreeQIDI) are optional. Older models (X-Smart 3, X-Plus 3, X-Max 3, Q1 Pro, Plus 4) use the MKS PI smart panel, a serial HMI that is the screen itself, so an on-printer install needs a screen replacement first ([display compatibility](docs/devel/printers/QIDI_SUPPORT.md#display-compatibility)). Remote-control mode works on all six QIDI models.
 
 ² Elegoo Centauri Carbon requires the community [OpenCentauri COSMOS](https://github.com/OpenCentauri/cosmos) firmware, version 26.07.0 or newer ([docs](https://docs.opencentauri.cc/klipper-conversion/cosmos/cosmos/); stock Elegoo firmware has no SSH, Klipper, or Moonraker). Ships with factory white-balance calibration for the 4.3" panel.
 
 ³ Snapmaker U1 needs SSH access. Stock firmware (1.2+) provides it via the **Root access** option in printer settings; the community [PAXX Extended Firmware](https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware) enables SSH by default and is the easiest path. Tested on PAXX 1.3.x/1.4.x; the stock-firmware path is unverified on a real stock device. Reinstall HelixScreen after any firmware update — it resets system files and the stock screen returns until you reinstall.
 
-⁴ Android is a **remote** client only. It monitors and controls a printer over your network and does not replace a printer's own panel. Needs Android 7.0 or newer, and runs in landscape. Install it from [Google Play](https://play.google.com/store/apps/details?id=org.helixscreen.app), or install the APK yourself from a [GitHub release](https://github.com/prestonbrown/helixscreen/releases/latest). See [Android app](docs/user/INSTALL.md#android-app-experimental).
+⁴ Android is a **remote** client only. It monitors and controls a printer over your network and does not replace a printer's own panel. Needs Android 7.0 or newer. Install it from [Google Play](https://play.google.com/store/apps/details?id=org.helixscreen.app), or install the APK yourself from a [GitHub release](https://github.com/prestonbrown/helixscreen/releases/latest). See [Android app](docs/user/guide/install-android.md).
 
 ## Installation
 
@@ -184,7 +195,7 @@ Also available through [KIAUH](https://github.com/dw-0/kiauh) as an extension.
 
 **Flashforge AD5M/Pro:** Install the [Forge-X](https://github.com/DrA1ex/ff5m) firmware mod and then HelixScreen, or turn HelixScreen on from [ZMOD](https://github.com/ghzserg/zmod). See the [AD5M guide](docs/user/guide/install-ad5m.md).
 
-**Android (experimental):** There is an Android build for watching and controlling a printer from a phone or tablet. Install it from [Google Play](https://play.google.com/store/apps/details?id=org.helixscreen.app), or download the APK from the [latest release](https://github.com/prestonbrown/helixscreen/releases/latest) and install it. `helixscreen-android-arm64-v<VERSION>.apk` covers essentially any modern phone or tablet. Nothing gets installed on the printer; the app just needs to reach Moonraker on your network. See [Android app](docs/user/INSTALL.md#android-app-experimental).
+**Android:** There is an Android app for watching and controlling a printer from a phone or tablet. Install it from [Google Play](https://play.google.com/store/apps/details?id=org.helixscreen.app), or download the APK from the [latest release](https://github.com/prestonbrown/helixscreen/releases/latest) and install it. `helixscreen-android-arm64-v<VERSION>.apk` covers essentially any modern phone or tablet. Nothing gets installed on the printer; the app just needs to reach Moonraker on your network. See [Android app](docs/user/guide/install-android.md).
 
 See the [Installation Guide](docs/user/INSTALL.md) for detailed instructions, display configuration, and troubleshooting.
 
@@ -300,6 +311,11 @@ If you're interested, join the [Discord](https://discord.gg/RZCT2StKhr) and intr
 GPL v3 — See [LICENSE](LICENSE) for details. Third-party components and their licenses are listed
 in [COPYRIGHT](COPYRIGHT).
 
+HelixScreen also carries an [additional permission](LICENSE-EXCEPTIONS.md) under GPL section 7 that
+allows it to be distributed through app stores such as Apple's App Store and TestFlight, whose terms
+would otherwise conflict with the GPL. Contributions are assigned to 356C LLC: see
+[CONTRIBUTING.md](CONTRIBUTING.md#license).
+
 One exception: **[`lib/helix-xml/`](lib/helix-xml/) is MIT**, not GPL. It is a permanent fork of the
 declarative XML UI engine that shipped inside LVGL core until v9.5 removed it and moved it to the
 commercial LVGL Pro. We forked from the last MIT commit (`a15dcbeb5`, 2026-01-26) and keep our own
@@ -310,6 +326,6 @@ contributions to it under MIT so the engine stays usable as a standalone library
 
 **Inspired by:** [GuppyScreen](https://github.com/ballaswag/guppyscreen) (general architecture, LVGL-based approach), [KlipperScreen](https://github.com/KlipperScreen/KlipperScreen) (feature inspiration)
 
-**Built with:** [LVGL 9.5](https://lvgl.io/), [Klipper](https://www.klipper3d.org/), [Moonraker](https://github.com/Arksine/moonraker), [libhv](https://github.com/ithewei/libhv), [spdlog](https://github.com/gabime/spdlog), [SDL2](https://www.libsdl.org/), and `helix-xml` (our MIT fork of LVGL's XML engine)
+**Built with:** [LVGL 9.6.1](https://lvgl.io/), [Klipper](https://www.klipper3d.org/), [Moonraker](https://github.com/Arksine/moonraker), [libhv](https://github.com/ithewei/libhv), [spdlog](https://github.com/gabime/spdlog), [SDL2](https://www.libsdl.org/), and `helix-xml` (our MIT fork of LVGL's XML engine)
 
 **AI-Assisted Development:** Built with [Claude Code](https://github.com/anthropics/claude-code) by [Anthropic](https://www.anthropic.com/)

@@ -255,6 +255,12 @@ TEST_CASE("permissions", "[plugin][manifest]") {
     CHECK_FALSE(is_readonly_moonraker_method("server.helix.storage_cleanup"));
     CHECK_FALSE(is_readonly_moonraker_method("printer.gcode.script"));
     CHECK_FALSE(is_readonly_moonraker_method("server.files.delete_file"));
+    // Print history reads are open; deleting a job or resetting totals is not.
+    CHECK(is_readonly_moonraker_method("server.history.list"));
+    CHECK(is_readonly_moonraker_method("server.history.get_job"));
+    CHECK(is_readonly_moonraker_method("server.history.totals"));
+    CHECK_FALSE(is_readonly_moonraker_method("server.history.delete_job"));
+    CHECK_FALSE(is_readonly_moonraker_method("server.history.reset_totals"));
     CHECK_FALSE(is_readonly_moonraker_method("printer.objects.query.extra"));
 }
 
@@ -410,6 +416,11 @@ TEST_CASE("menu_items errors", "[plugin][manifest]") {
     auto five = with_menu_items(spool_items(kMaxMenuItemsPerMenu + 1, "print_file"));
     CHECK_FALSE(five.manifest);
     CHECK(has_error_containing(five, "at most 4 items for print_file"));
+    // The slot menu's plugin column scrolls, so it takes more.
+    CHECK(with_menu_items(spool_items(kMaxSlotMenuItemsPerPlugin, "filament_slot")).manifest);
+    auto thirteen = with_menu_items(spool_items(kMaxSlotMenuItemsPerPlugin + 1, "filament_slot"));
+    CHECK_FALSE(thirteen.manifest);
+    CHECK(has_error_containing(thirteen, "at most 12 items for filament_slot"));
 
     auto seventeen = parse_manifest(R"({"id":"ab","name":"n","version":"1","menu_items":[)" +
                                     spool_items(kMaxMenuItems + 1) + "]}");
@@ -506,3 +517,28 @@ TEST_CASE("a widget icon naming a plugin icon must be declared", "[plugin][manif
 }
 
 #endif // HELIX_HAS_PLUGINS
+
+TEST_CASE("manifest widget hidden_when_native names a Klipper object", "[plugin][manifest]") {
+    auto widget = [](const std::string& extra) {
+        return with_widgets(R"({"id":"ab__w","name":"W","component":"ab__c")" + extra + "}");
+    };
+
+    auto absent = widget("");
+    REQUIRE(absent.errors.empty());
+    CHECK(absent.manifest->widgets[0].hidden_when_native.empty());
+
+    auto valid = widget(R"(,"hidden_when_native":"ff_vds")");
+    REQUIRE(valid.errors.empty());
+    CHECK(valid.manifest->widgets[0].hidden_when_native == "ff_vds");
+
+    // Objects with a space ("heater_generic chamber") are printable ASCII too.
+    auto spaced = widget(R"(,"hidden_when_native":"heater_generic x")");
+    CHECK(spaced.errors.empty());
+
+    CHECK_FALSE(widget(R"(,"hidden_when_native":"")").errors.empty());
+    CHECK_FALSE(widget(R"(,"hidden_when_native":7)").errors.empty());
+    CHECK_FALSE(widget(R"(,"hidden_when_native":"tab\there")").errors.empty());
+    CHECK_FALSE(widget(R"(,"hidden_when_native":"café")").errors.empty());
+    CHECK_FALSE(widget(",\"hidden_when_native\":\"" + std::string(65, 'a') + "\"").errors.empty());
+    CHECK(widget(",\"hidden_when_native\":\"" + std::string(64, 'a') + "\"").errors.empty());
+}

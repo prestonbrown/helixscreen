@@ -21,17 +21,19 @@
 #include "bed_dimensions.h"
 #include "color_utils.h"
 #include "config.h"
+#include "core/file_io.h"
 #include "core/gcode_filename.h"
 #include "core/http_executor.h"
 #include "core/observer_factory.h"
-#include "core/text_io.h"
 #include "core/timer_guard.h"
 #include "core/update_queue.h"
 #include "display_settings_manager.h"
 #include "filament_chip_model.h"
+#include "filament_mapping_plan.h"
 #include "file_analysis.h"
 #include "gcode_footer_summary.h"
 #include "gcode_parser.h"
+#include "gcode_preview_cache.h"
 #include "gcode_preview_fetcher.h"
 #include "gcode_preview_gate.h"
 #include "gcode_preview_setup.h"
@@ -45,8 +47,15 @@
 #include "moonraker_validation.h"
 #include "plugin_menu_context.h"
 #include "pre_start_exclude.h"
+#include "print_cost_service.h"
 #include "print_detail_layout.h"
+#include "print_start_params.h"
 #include "print_status_preview_decision.h"
+#include "printer_capabilities_state.h"
+#include "printer_plugin_status_state.h"
+#include "printer_profile_state.h"
+#include "printer_state.h"
+#include "printer_versions_state.h"
 #include "queued_job_start.h"
 #include "runtime_config.h"
 #include "settings_manager.h"
@@ -65,16 +74,15 @@ namespace helix::ui {
 
 namespace tio = ::helix::text_io;
 
-// ============================================================================
 // Lifecycle
-// ============================================================================
 
 PrintSelectDetailView::~PrintSelectDetailView() {
     // lifetime_ destructor auto-invalidates all outstanding tokens
 
-    if (!temp_gcode_path_.empty()) {
-        reclaim_download(temp_gcode_path_);
-        temp_gcode_path_.clear();
+    if (!temp_gcode_lease_.empty()) {
+        const std::string path = temp_gcode_lease_.path();
+        temp_gcode_lease_.reset();
+        reclaim_download(path);
     }
 
     // CRITICAL: During static destruction (app exit), LVGL may already be gone.
@@ -122,7 +130,6 @@ PrintSelectDetailView::~PrintSelectDetailView() {
         subjects_initialized_ = false;
     }
 
-    // Clean up confirmation dialog if open
     if (confirmation_dialog_widget_) {
         helix::ui::modal_hide(confirmation_dialog_widget_);
         confirmation_dialog_widget_ = nullptr;
@@ -135,9 +142,7 @@ PrintSelectDetailView::~PrintSelectDetailView() {
     helix::ui::safe_delete_deferred(overlay_root_);
 }
 
-// ============================================================================
 // Setup
-// ============================================================================
 
 void PrintSelectDetailView::init_subjects() {
     if (subjects_initialized_) {
@@ -147,12 +152,14 @@ void PrintSelectDetailView::init_subjects() {
 
     // G-code viewer visibility mode (0=thumbnail, 1=3D, 2=2D)
     UI_MANAGED_SUBJECT_INT(detail_gcode_viewer_mode_, 0, "detail_gcode_viewer_mode", subjects_);
+    // 1 while the viewer draws in 2D although 3D was asked for (memory budget,
+    // GPU fallback); hides the 3D-only reset-view button.
+    UI_MANAGED_SUBJECT_INT(detail_preview_drawn_2d_, 0, "detail_preview_drawn_2d", subjects_);
     // G-code loading indicator (0=hidden, 1=visible)
     UI_MANAGED_SUBJECT_INT(detail_gcode_loading_, 0, "detail_gcode_loading", subjects_);
 
     // Indexing progress, 0-100. 0 means "no figure to show" — the XML falls
-    // back to the indeterminate spinner there, matching wizard_input_shaper's
-    // determinate/indeterminate pair. Only the streaming path can report: it
+    // back to the indeterminate spinner there. Only the streaming path can report: it
     // scans the whole file to build a layer index before anything renders, and
     // on a large print that IS the wait (69s for a 133MB / 5M-line file on a
     // K2 Plus, during which the panel showed a bare spinner).
@@ -166,17 +173,21 @@ void PrintSelectDetailView::init_subjects() {
     UI_MANAGED_SUBJECT_INT(detail_history_status_,
                            static_cast<int>(FileHistoryStatus::NEVER_PRINTED),
                            "detail_history_status", subjects_);
-    UI_MANAGED_SUBJECT_STRING(detail_history_text_, detail_history_text_buf_, "",
-                              "detail_history_text", subjects_);
+    UI_MANAGED_SUBJECT_STRING(detail_history_count_, detail_history_count_buf_, "",
+                              "detail_history_count", subjects_);
+    UI_MANAGED_SUBJECT_STRING(detail_print_cost_, detail_print_cost_buf_, "", "detail_print_cost",
+                              subjects_);
+    UI_MANAGED_SUBJECT_INT(detail_print_cost_visible_, 0, "detail_print_cost_visible", subjects_);
 
     // Preview color mode: 0 = actual (loaded slot colors), 1 = sliced (slicer intent)
     UI_MANAGED_SUBJECT_INT(detail_prefer_sliced_colors_, 0, "detail_prefer_sliced_colors",
                            subjects_);
 
     // Mapping/swatch readiness (0 = skeleton, 1 = authoritative chips rendered).
-    // Mirrors is_preflight_ready() — the same readiness the print-start gate
-    // waits on. Cache hit => 1 immediately at show(); else flips when the tools
-    // scan or viewer parse completes.
+    // is_preflight_ready(), the tools question the print-start gate waits on, AND
+    // palette_settled_. Cache hit => 1 immediately at show() when the palette is
+    // already known; else flips when the tools scan, the viewer parse or the
+    // footer read settles its question.
     UI_MANAGED_SUBJECT_INT(detail_mapping_ready_, 0, "detail_mapping_ready", subjects_);
 
     // The chips print_file_detail.xml repeats.
@@ -292,17 +303,15 @@ lv_obj_t* PrintSelectDetailView::create(lv_obj_t* parent_screen) {
     lv_obj_add_event_cb(overlay_root_, on_root_deleted, LV_EVENT_DELETE, this);
     delete_hook_root_ = overlay_root_;
 
-    // Set responsive padding for content area
     lv_obj_t* content_container = find_required(overlay_root_, "content_container", get_name());
     if (content_container) {
         int32_t padding = ui_get_header_content_padding();
         lv_obj_set_style_pad_all(content_container, padding, 0);
     }
 
-    // Store reference to print button for enable/disable state management
-    print_button_ = find_required(overlay_root_, "print_button", get_name());
+    // Checked for presence only: nothing here holds the print button.
+    find_required(overlay_root_, "print_button", get_name());
 
-    // Find and configure G-code viewer widget
     gcode_viewer_ = lv_obj_find_by_name(overlay_root_, "detail_gcode_viewer");
     if (gcode_viewer_) {
         spdlog::debug("[DetailView] G-code viewer widget found");
@@ -346,15 +355,7 @@ lv_obj_t* PrintSelectDetailView::create(lv_obj_t* parent_screen) {
     }
 
     // The pre-print option rows are populated dynamically from the active
-    // printer's PrePrintOptionSet — see populate_option_rows(). The XML has
-    // no fixed checkbox widgets; these pointers are inert nullptr fields with
-    // no external callers.
-    bed_mesh_checkbox_ = nullptr;
-    qgl_checkbox_ = nullptr;
-    z_tilt_checkbox_ = nullptr;
-    nozzle_clean_checkbox_ = nullptr;
-    purge_line_checkbox_ = nullptr;
-    timelapse_checkbox_ = nullptr;
+    // printer's PrePrintOptionSet; the XML has no fixed checkbox widgets.
     pre_print_options_container_ =
         find_required(overlay_root_, "pre_print_options_container", get_name());
 
@@ -422,6 +423,7 @@ lv_obj_t* PrintSelectDetailView::create(lv_obj_t* parent_screen) {
         // the downstream work: re-colour the preview and re-gate pre-flight.
         // Synchronous, on the main thread, so a direct call is safe.
         refresh_preview_colors_and_mismatch();
+        refresh_print_cost(); // a tool moved to another lane prices at that spool
     });
 
     spdlog::debug("[DetailView] Detail view created");
@@ -467,47 +469,48 @@ void PrintSelectDetailView::set_analysis_dependencies(IMoonrakerAPI* api,
     api_ = api;
     gcode_fetcher_.set_api(api);
     facts_loader_.set_api(api);
+    tools_sent_loader_.set_api(api);
     printer_state_ = printer_state;
     observe_printer();
     publish_rewrite_availability(); // the transport is half the answer
 
     // Not tied to the widget tree: the panel wires dependencies at setup, before
     // any file opens, so the PRINT_START analysis starts on connect, and the
-    // manager survives destroy-on-close with the callbacks PrintSelectPanel set.
+    // manager survives destroy-on-close. cleanup() disconnects the callbacks
+    // set here, because they reach subjects it deinitializes; wiring
+    // dependencies again reconnects them, so they are set on every call.
     if (!prep_manager_) {
         prep_manager_ = std::make_unique<PrintPreparationManager>();
-        // A scan answer can be what a deferred Print tap is waiting on.
-        prep_manager_->set_on_scan_answered([this]() {
-            refresh_exclude_objects();
-            refresh_fit_check();
-            notify_print_readiness_changed();
-            fire_on_preflight_ready();
-        });
-        // Macro rows come and go with the analysis, so an open view rebuilds
-        // them now; a hidden one rebuilds in on_activate().
-        prep_manager_->set_macro_analysis_callback(
-            [this](const helix::PrintStartAnalysis& analysis) {
-                if (is_visible()) {
-                    populate_option_rows();
-                }
-                if (on_macro_analysis_cb_) {
-                    on_macro_analysis_cb_(analysis);
-                }
-            });
     }
+    // A scan answer can be what a deferred Print tap is waiting on.
+    prep_manager_->set_on_scan_answered([this]() {
+        refresh_exclude_objects();
+        refresh_fit_check();
+        notify_print_readiness_changed();
+        fire_on_preflight_ready();
+    });
+    // Macro rows come and go with the analysis, so an open view rebuilds
+    // them now; a hidden one rebuilds in on_activate().
+    prep_manager_->set_macro_analysis_callback([this](const helix::PrintStartAnalysis& analysis) {
+        if (is_visible()) {
+            populate_option_rows();
+        }
+        if (on_macro_analysis_cb_) {
+            on_macro_analysis_cb_(analysis);
+        }
+    });
     // Per-option toggle state flows through the OptionStateProvider that
     // populate_option_rows() registers with the prep manager.
     prep_manager_->set_dependencies(api_, printer_state_);
 }
 
-// ============================================================================
 // Visibility
-// ============================================================================
 
 void PrintSelectDetailView::set_file_palette(const std::vector<std::string>& filament_colors,
                                              const std::vector<std::string>& filament_materials) {
     current_filament_colors_ = filament_colors;
     current_filament_materials_ = filament_materials;
+    palette_from_archive_ = false;
     palette_settled_ = !current_filament_colors_.empty();
     filament_mapping_card_.update(filament_colors, filament_materials);
     publish_card_visibility();
@@ -573,19 +576,31 @@ void PrintSelectDetailView::show(const std::string& filename, const std::string&
         exclude_objects_.clear_objects();
     }
     picks_held_for_start_ = false;
+    // The previous scan answers for what was shown, which may be another file
+    // or another slice under this name; the reads below or on_activate() start
+    // this one's.
+    facts_loader_.cancel();
+    // An open view gets no on_activate(), and show() resets every per-file answer.
+    const bool reads_here = is_visible();
+    // The viewer already holds this very file: its parse, metadata and checks stand.
+    const bool preview_held =
+        reads_here && same_file && gcode_loaded_ && viewer_file_ == filename &&
+        current_file_version_ ==
+            FileVersion{static_cast<uint64_t>(file_size_bytes), modified_timestamp};
 
-    // Cache parameters for on_activate() to use
     current_filename_ = filename;
     current_path_ = current_path;
     current_local_path_ = local_path;
     current_filament_type_ = filament_type;
     current_filament_colors_ = filament_colors;
     current_filament_materials_ = filament_materials;
+    palette_from_archive_ = false;
     current_file_version_ = {static_cast<uint64_t>(file_size_bytes), modified_timestamp};
     current_gcode_end_byte_ = gcode_end_byte;
 
-    // Clear cached metadata when file selection changes — the new async fetch will repopulate it
-    cached_file_metadata_.reset();
+    if (!preview_held) {
+        cached_file_metadata_.reset();
+    }
 
     // Decided from declarations, not checks: the checks run when the more button is
     // tapped, against the metadata as it stands then.
@@ -601,7 +616,6 @@ void PrintSelectDetailView::show(const std::string& filename, const std::string&
     // new file's card pre-parse.
     set_card_used_tools(std::nullopt);
 
-    // Update filament mapping card (shown when AMS is available)
     filament_mapping_card_.update(filament_colors, filament_materials);
 
     // Publish the card's display subjects. Its visibility depends only on its
@@ -612,12 +626,20 @@ void PrintSelectDetailView::show(const std::string& filename, const std::string&
 
     lv_subject_set_int(&detail_prefer_sliced_colors_, 0); // every open starts on actual colors
     fit_record_.reset();
+    fit_record_settled_ = false;
+    tools_sent_.reset();
+    tools_sent_attempt_.reset();
+    tools_sent_pending_ = false;
+    tools_sent_wait_timed_out_ = false;
+    tools_sent_loader_.cancel();
     refresh_fit_check();
 
     // Drop any cached pre-flight result from a previously-selected file. The
     // validator re-runs in try_extract_gcode_colors() once this file's gcode is
     // parsed; clearing here prevents the gate/modal from reading stale checks.
-    preflight_result_ = {};
+    if (!preview_held) {
+        preflight_result_ = {};
+    }
 
     // Drop any pending run_when_loaded() callback from a previously-selected
     // file so a stale print-attempt can't fire against this file's parse.
@@ -633,7 +655,7 @@ void PrintSelectDetailView::show(const std::string& filename, const std::string&
         preflight_ready_timeout_timer_ = nullptr;
     }
 
-    // --- Tools-used cache: instant authoritative chip state on re-prints ---
+    // Tools-used cache: instant authoritative chip state on re-prints
     // Reset + publish "not ready" FIRST so a miss shows the skeleton (subjects
     // settle before the first frame renders — LVGL batches within one show()
     // call). A hit then seeds the used-tool set and marks the scan done, so
@@ -653,6 +675,8 @@ void PrintSelectDetailView::show(const std::string& filename, const std::string&
 
     if (auto cached = helix::tools_used_cache().lookup(current_file_key(), current_file_version_)) {
         headless_tools_used_ = *cached;
+        tools_sent_ =
+            helix::tools_used_cache().lookup_sent(current_file_key(), current_file_version_);
         headless_scan_done_ = true;    // readiness now true; the scan below is skipped
         headless_scan_settled_ = true; // the cached answer IS the settled answer
         spdlog::debug("[DetailView] Tools-used cache hit ({} tools)", cached->size());
@@ -666,7 +690,6 @@ void PrintSelectDetailView::show(const std::string& filename, const std::string&
         render_authoritative_chips(tools_used_effective());
     }
 
-    // Register with NavigationManager for lifecycle callbacks
     helix::nav::register_overlay(overlay_root_, this);
 
     // Register close callback to destroy widget tree when overlay closes.
@@ -679,6 +702,10 @@ void PrintSelectDetailView::show(const std::string& filename, const std::string&
 
     if (visible_subject_) {
         lv_subject_set_int(visible_subject_, 1);
+    }
+
+    if (reads_here) {
+        start_file_reads(preview_held ? PreviewRead::Keep : PreviewRead::Load);
     }
 
     // Publish readiness last: 1 when the cache seeded the chip state above,
@@ -710,15 +737,14 @@ void PrintSelectDetailView::hide() {
     spdlog::debug("[DetailView] Detail view hidden");
 }
 
-// ============================================================================
 // Shared G-code Download (one file + one download for scan + viewer preview)
-// ============================================================================
 
 std::string PrintSelectDetailView::canonical_gcode_path() const {
     // Keyed on the FULL relative path (not just the filename) so same-name files
     // in different directories never collide on one temp file.
     return get_helix_cache_dir("gcode_temp") + "/" +
-           helix::ui::GcodePreviewFetcher::cache_file_name("detail_", current_file_key());
+           helix::gcode::preview_cache_file_name(helix::gcode::kPreviewCachePrefix,
+                                                 current_file_key());
 }
 
 void PrintSelectDetailView::resolve_local_gcodes_root() {
@@ -747,7 +773,7 @@ void PrintSelectDetailView::resolve_local_gcodes_root() {
     auto token = lifetime_.token();
     api_->files().get_file_roots(
         [this, token](const std::vector<FileRoot>& roots) {
-            // === BG THREAD: pure lookup into a local, no `this` access ===
+            // BG THREAD: pure lookup into a local, no `this` access
             const std::string root = helix::readable_root_path(roots, "gcodes");
             token.defer("DetailView::local_gcodes_root", [this, root]() {
                 local_gcodes_root_ = root;
@@ -802,8 +828,8 @@ std::string PrintSelectDetailView::local_gcode_source() const {
 
 void PrintSelectDetailView::reclaim_download(const std::string& path) {
     // Single gate for every reclaim in this file. is_reclaimable_download()
-    // owns the rule; this owns the side effect and the refusal log, so a path
-    // we do not own is a no-op rather than a deleted print file.
+    // owns the rule; preview_cache_try_remove() keeps the file alive if another
+    // view (e.g. PrintStatus) still holds a lease on it.
     if (path.empty()) {
         return;
     }
@@ -811,7 +837,7 @@ void PrintSelectDetailView::reclaim_download(const std::string& path) {
         spdlog::debug("[DetailView] Not reclaiming '{}' — not a file we downloaded", path);
         return;
     }
-    std::remove(path.c_str());
+    helix::gcode::preview_cache_try_remove(path);
 }
 
 bool PrintSelectDetailView::file_check_pending() const {
@@ -836,15 +862,15 @@ void PrintSelectDetailView::ensure_gcode_downloaded(
         cb(false, {});
         return;
     }
-    // 0. The file is on this machine (a USB stick, or Moonraker's copy when
-    //    Moonraker runs here): no transfer, no second copy on the same
-    //    flash. For Moonraker's copy this only CONSULTS the answer; the resolve is
-    //    kicked once from set_dependencies() and never awaited here. Awaiting it
-    //    would hang this load outright on any Moonraker that does not answer
-    //    server.files.roots — which includes older forks and our own mock
-    //    client, neither of which invokes either callback. The path deliberately
-    //    never becomes temp_gcode_path_: it is the user's print file, not
-    //    something we may delete (reclaim_download() refuses it too).
+    // The file is on this machine (a USB stick, or Moonraker's copy when
+    // Moonraker runs here): no transfer, no second copy on the same flash.
+    // For Moonraker's copy this only CONSULTS the answer; the resolve is
+    // kicked from set_dependencies(), retried by show(), and never awaited
+    // here. Awaiting it would hang this load outright on any Moonraker that
+    // does not answer server.files.roots, which includes older forks and our
+    // own mock client, neither of which invokes either callback. The path
+    // deliberately never becomes temp_gcode_path_: it is the user's print
+    // file, not something we may delete (reclaim_download() refuses it too).
     if (const std::string local = local_gcode_source(); !local.empty()) {
         spdlog::info("[DetailView] Using local G-code in place: {}", local);
         cb(true, local);
@@ -867,10 +893,12 @@ void PrintSelectDetailView::ensure_gcode_downloaded(
             if (source == helix::ui::GcodePreviewFetcher::Source::Download) {
                 // Retire the previous file's temp copy and adopt this one for
                 // teardown.
-                if (!temp_gcode_path_.empty() && temp_gcode_path_ != local) {
-                    reclaim_download(temp_gcode_path_);
+                if (!temp_gcode_lease_.empty() && temp_gcode_lease_.path() != local) {
+                    const std::string old = temp_gcode_lease_.path();
+                    temp_gcode_lease_.reset();
+                    reclaim_download(old);
                 }
-                temp_gcode_path_ = local;
+                temp_gcode_lease_.reset(local);
             }
             cb(true, local);
         },
@@ -887,12 +915,9 @@ void PrintSelectDetailView::ensure_gcode_downloaded(
         });
 }
 
-// ============================================================================
 // Lifecycle Hooks (called by NavigationManager)
-// ============================================================================
 
 void PrintSelectDetailView::on_activate() {
-    // Call base class first
     OverlayBase::on_activate();
 
     spdlog::debug("[DetailView] on_activate() for file: {}", current_filename_);
@@ -913,7 +938,6 @@ void PrintSelectDetailView::on_activate() {
         pending_option_seed_.reset();
     }
 
-    // Cache file size for safety checks (before modification attempts)
     if (prep_manager_ && current_file_version_.size_bytes > 0) {
         prep_manager_->set_cached_file_size(static_cast<size_t>(current_file_version_.size_bytes));
     }
@@ -935,6 +959,10 @@ void PrintSelectDetailView::on_activate() {
         backend->request_resync();
     }
 
+    start_file_reads();
+}
+
+void PrintSelectDetailView::start_file_reads(PreviewRead preview) {
     // Trigger async scan for embedded G-code operations (for conflict detection)
     // The scan happens NOW after registration, so if user navigates away,
     // on_deactivate() will be called and we can check cleanup_called()
@@ -954,21 +982,44 @@ void PrintSelectDetailView::on_activate() {
     // 2D-only devices. Result is typically ready by the time Print is tapped.
     kick_off_headless_tools_scan();
 
-    // Invalidate predictor cache so we pick up any new timing data from completed prints
     if (prep_manager_) {
         prep_manager_->invalidate_predictor_cache();
     }
 
-    // Calculate initial pre-print time estimate
     update_prep_time_label();
 
     // Load gcode for 3D/2D preview (viewer stays paused until load completes)
-    load_gcode_for_preview();
+    if (preview == PreviewRead::Load) {
+        load_gcode_for_preview();
+    }
+}
+
+void PrintSelectDetailView::park_preview_for_print_start() {
+    if (current_filename_.empty()) {
+        return;
+    }
+    const std::string key = helix::gcode::join_gcode_path(current_path_, current_filename_);
+    // Idempotent: do not overwrite a parsed slot already parked for this file
+    // when hide_detail_view and on_deactivating both run for the same start.
+    if (helix::ui::gcode_viewer_has_handoff_for(key)) {
+        return;
+    }
+    const std::string local = !temp_gcode_lease_.empty() ? temp_gcode_lease_.path() : std::string{};
+    if (gcode_viewer_ && viewer_file_ == current_filename_ &&
+        helix::ui::gcode_viewer_park_handoff(gcode_viewer_, key, local)) {
+        gcode_loaded_ = false;
+        return;
+    }
+    if (!local.empty()) {
+        helix::ui::gcode_viewer_park_file_handoff(key, local);
+    }
 }
 
 void PrintSelectDetailView::on_deactivating(DeactivateReason reason) {
     spdlog::debug("[DetailView] on_deactivating({})", deactivate_reason_name(reason));
-    const bool suspending = reason == DeactivateReason::Suspended;
+    // A rebuild re-creates the same view at once: like a suspend, nobody left.
+    const bool suspending =
+        reason == DeactivateReason::Suspended || reason == DeactivateReason::Rebuild;
 
     // Exclude mode closes on every reason: the viewer is cleared below. Picks
     // live in exclude_objects_; a blanked screen keeps them, leaving the file
@@ -979,6 +1030,9 @@ void PrintSelectDetailView::on_deactivating(DeactivateReason reason) {
         reason == DeactivateReason::Shutdown) {
         exclude_objects_.clear_objects();
     }
+    if (reason == DeactivateReason::Shutdown) {
+        helix::ui::gcode_viewer_discard_handoff();
+    }
 
     // The owning panel's close bookkeeping runs for every dismissal path —
     // this hook is the only one ESC/go_back() and a navbar switch reach. The
@@ -987,8 +1041,12 @@ void PrintSelectDetailView::on_deactivating(DeactivateReason reason) {
         on_dismissed_cb_();
     }
 
-    // Clear and pause gcode viewer immediately so the old model doesn't
-    // linger when the user selects a different file
+    // When closing for a print start, park parsed data (or a file-only lease)
+    // for PrintStatus before clearing. The parked slot owns the lease under its
+    // 15s expiry / discard rules so on_ui_destroyed() never leaves unowned files.
+    if (reason == DeactivateReason::NavigateAway && picks_held_for_start_) {
+        park_preview_for_print_start();
+    }
     if (gcode_viewer_) {
         helix::ui::gcode_viewer_clear(gcode_viewer_);
         helix::ui::gcode_viewer_set_paused(gcode_viewer_, true);
@@ -1057,6 +1115,7 @@ void PrintSelectDetailView::disarm_viewer_callbacks() {
         return;
     }
     helix::ui::gcode_viewer_set_first_frame_callback(gcode_viewer_, nullptr, nullptr);
+    helix::ui::gcode_viewer_set_render_path_callback(gcode_viewer_, nullptr, nullptr);
     helix::ui::gcode_viewer_set_load_callback(gcode_viewer_, nullptr, nullptr);
     helix::ui::gcode_viewer_set_clear_callback(gcode_viewer_, nullptr, nullptr);
 }
@@ -1078,9 +1137,10 @@ void PrintSelectDetailView::cleanup() {
         prep_manager_->set_option_state_provider(nullptr);
     }
 
-    // Expire all outstanding async tokens
     lifetime_.invalidate();
     facts_loader_.cancel();
+    tools_sent_loader_.cancel();
+    tools_sent_pending_ = false;
     // The scroll area, the card and the content container are children of
     // overlay_root_; their events can still fire between cleanup() and the
     // widgets' deletion, and a fresh lifetime_.token() is valid again, so
@@ -1089,7 +1149,6 @@ void PrintSelectDetailView::cleanup() {
     detail_card_ = nullptr;
     fit_pending_ = false;
 
-    // Unregister from NavigationManager before cleaning up
     if (overlay_root_) {
         helix::nav::unregister_overlay(overlay_root_);
     }
@@ -1099,19 +1158,15 @@ void PrintSelectDetailView::cleanup() {
     exclude_capability_observer_.reset();
     exclude_objects_.deinit_subjects();
 
-    // Deinitialize subjects to disconnect observers
     if (subjects_initialized_) {
         subjects_.deinit_all();
         subjects_initialized_ = false;
     }
 
-    // Call base class to set cleanup_called_ flag
     OverlayBase::cleanup();
 }
 
-// ============================================================================
 // Destroy-on-close support
-// ============================================================================
 
 void PrintSelectDetailView::on_root_deleted(lv_event_t* e) {
     auto* self = static_cast<PrintSelectDetailView*>(lv_event_get_user_data(e));
@@ -1141,16 +1196,7 @@ void PrintSelectDetailView::reclaim_deleted_tree() {
 }
 
 void PrintSelectDetailView::forget_cached_widgets() {
-    print_button_ = nullptr;
     gcode_viewer_ = nullptr;
-
-    // Pre-print option checkboxes (kept as inert fields; see create()).
-    bed_mesh_checkbox_ = nullptr;
-    qgl_checkbox_ = nullptr;
-    z_tilt_checkbox_ = nullptr;
-    nozzle_clean_checkbox_ = nullptr;
-    purge_line_checkbox_ = nullptr;
-    timelapse_checkbox_ = nullptr;
 
     pre_print_options_container_ = nullptr;
     // The scroll area, the preview card and the content container (whose
@@ -1183,8 +1229,11 @@ void PrintSelectDetailView::on_ui_destroyed() {
     // New tokens from lifetime_.token() will be valid for the next create() cycle.
     lifetime_.invalidate();
     facts_loader_.cancel();
+    tools_sent_loader_.cancel();
+    tools_sent_pending_ = false;
 
-    // Pause and clear gcode viewer state (widget is already deleted by base)
+    // Drop the view's loaded flag for the gcode viewer (the widget itself is
+    // already deleted by base).
     gcode_loaded_ = false;
     // gcode_loaded_ flipping false can drop readiness (when the headless scan
     // hasn't finished), and detail_mapping_ready must ALWAYS equal
@@ -1199,17 +1248,17 @@ void PrintSelectDetailView::on_ui_destroyed() {
     // fire start_print() against a destroyed view (ghost-print guard).
     on_loaded_cb_ = nullptr;
 
-    // Clean up temp gcode file so stale cached data doesn't persist
-    if (!temp_gcode_path_.empty()) {
-        reclaim_download(temp_gcode_path_);
-        temp_gcode_path_.clear();
+    if (!temp_gcode_lease_.empty()) {
+        const std::string path = temp_gcode_lease_.path();
+        temp_gcode_lease_.reset();
+        reclaim_download(path);
     }
 
     // The destroyed session's callers no longer want a shared download still in
     // flight: drop them. A running transfer finishes on its own and removes the
     // file when nobody claims it, and a fresh open joins it meanwhile, so the
-    // canonical file is removed here only when no transfer is writing it.
-    // temp_gcode_path_ above only tracks a COMPLETED download.
+    // canonical file is removed here only when no transfer is writing it (and
+    // reclaim_download() keeps it if a parked handoff or PrintStatus leases it).
     gcode_fetcher_.cancel();
     if (!gcode_fetcher_.is_downloading(canonical_gcode_path())) {
         reclaim_download(canonical_gcode_path());
@@ -1238,16 +1287,14 @@ void PrintSelectDetailView::on_ui_destroyed() {
     }
 
     // Note: prep_manager_ is NOT reset — it holds no widget references and
-    // retains its callbacks (scan_complete, macro_analysis) set by PrintSelectPanel.
-    // It will be re-wired with dependencies in show() -> set_dependencies().
+    // retains its callbacks (the scan answer and the macro analysis), which
+    // set_analysis_dependencies() sets. It will be re-wired with dependencies
+    // in show() -> set_dependencies().
 }
 
-// ============================================================================
 // Delete Confirmation
-// ============================================================================
 
 void PrintSelectDetailView::show_delete_confirmation(const std::string& filename) {
-    // Create message with current filename
     char msg_buf[256];
     snprintf(msg_buf, sizeof(msg_buf),
              "Are you sure you want to delete '%s'? This action cannot be undone.",
@@ -1286,9 +1333,7 @@ void PrintSelectDetailView::hide_delete_confirmation() {
     }
 }
 
-// ============================================================================
 // Resize Handling
-// ============================================================================
 
 void PrintSelectDetailView::handle_resize(lv_obj_t* parent_screen) {
     if (!tree_alive() || !parent_screen) {
@@ -1303,38 +1348,20 @@ void PrintSelectDetailView::handle_resize(lv_obj_t* parent_screen) {
     }
 }
 
-// ============================================================================
 // Internal Methods
-// ============================================================================
 
 void PrintSelectDetailView::update_history_status(FileHistoryStatus status, int success_count) {
-    char buf[64] = "";
-    switch (status) {
-    case FileHistoryStatus::NEVER_PRINTED:
-        break;
-    case FileHistoryStatus::CURRENTLY_PRINTING:
-        snprintf(buf, sizeof(buf), "%s", lv_tr("Currently printing"));
-        break;
-    case FileHistoryStatus::COMPLETED:
-        snprintf(
-            buf, sizeof(buf),
-            tr_plural("Printed %d time", "Printed %d times", static_cast<uint64_t>(success_count)),
-            success_count);
-        break;
-    case FileHistoryStatus::FAILED:
-        snprintf(buf, sizeof(buf), "%s", lv_tr("Last print failed"));
-        break;
-    case FileHistoryStatus::CANCELLED:
-        snprintf(buf, sizeof(buf), "%s", lv_tr("Last print canceled"));
-        break;
+    // The XML shows the count beside a completed print's glyph only, so a number
+    // beside a failure never reads as a count of failures.
+    char buf[16] = "";
+    if (success_count > 0) {
+        snprintf(buf, sizeof(buf), "%d", success_count);
     }
-    lv_subject_set_string(&detail_history_text_, buf);
+    lv_subject_set_string(&detail_history_count_, buf);
     lv_subject_set_int(&detail_history_status_, static_cast<int>(status));
 }
 
-// ============================================================================
 // G-code Viewer
-// ============================================================================
 
 void PrintSelectDetailView::cancel_progress_timer() {
     if (!progress_timer_) {
@@ -1435,8 +1462,8 @@ void PrintSelectDetailView::show_gcode_viewer(bool show) {
     //                   rotate hint shown)
     //   2 = 2D viewer  (viewer shown over the gradient, rotate hint hidden —
     //                   there's no rotate affordance for the flat 2D layer view)
-    // 2D-mode devices (no-GLES / GPU-blocked / budget-forced) now render the
-    // real toolpath preview instead of falling back to the thumbnail.
+    // 2D-mode devices (no-GLES / GPU-blocked / budget-forced) render the real
+    // toolpath preview instead of falling back to the thumbnail.
     int mode = 0;
     if (show) {
         const bool is_2d = gcode_viewer_ && helix::ui::gcode_viewer_is_using_2d_mode(gcode_viewer_);
@@ -1455,7 +1482,6 @@ void PrintSelectDetailView::show_gcode_viewer(bool show) {
         refresh_viewer_visibility();
     }
 
-    // Hide loading spinner now that viewer state is resolved
     lv_subject_set_int(&detail_gcode_loading_, 0);
     lv_subject_set_int(&detail_gcode_progress_, 0);
 
@@ -1584,7 +1610,7 @@ void PrintSelectDetailView::try_extract_gcode_colors(lv_obj_t* viewer) {
     // streaming mode there is no parsed tool set at all, so tools_used_effective()
     // is whatever the headless scan has so far — and persisting THAT before the
     // scan settles would cache an empty set as final truth for the file (the
-    // Finding-1 poison apply_scan_result() guards against for the same reason).
+    // poison apply_scan_result() guards against for the same reason).
     // Deliberately still keyed on the PARSED file, not on tools_used_effective()
     // having found something: the streaming index's set is a whole-file answer
     // too, but it is produced asynchronously and this runs on the load callback,
@@ -1606,7 +1632,7 @@ std::vector<helix::GcodeToolInfo> PrintSelectDetailView::get_used_tool_info() co
     // Source per-tool info DIRECTLY from the slicer palette (Moonraker metadata,
     // populated on ALL platforms) via the stateless assembler — NOT from the
     // mapping card INSTANCE, whose tool_info_ is empty on the U1/headless path.
-    return FilamentMappingCard::build_used_tool_info(
+    return helix::filament_mapping::build_used_tool_info(
         current_filament_colors_, current_filament_materials_, tools_used_effective());
 }
 
@@ -1665,21 +1691,19 @@ void PrintSelectDetailView::render_authoritative_chips(const std::set<int>& tool
 }
 
 void PrintSelectDetailView::recompute_preflight() {
-    // ------------------------------------------------------------------
     // Backend-agnostic pre-flight validation (single source of truth for the
     // print-start gate).
     //
     // Runs for ALL AMS backends — including those whose mapping card is hidden
     // (Snapmaker U1 / ACE), where get_available_slots() on the card is empty.
     // We source slots straight from AmsState's canonical accessor, build the
-    // intended per-tool color/material from the slicer palette (reusing the
-    // mapping card's already-parsed tool_info_, filtered to the precise
-    // tools_used set), compute default mappings, then validate.
+    // intended per-tool color/material from the slicer palette through
+    // get_used_tool_info() (filtered to the precise tools_used set), then
+    // validate against the effective mappings.
     //
     // Guarded on tools_used availability: a no-op until EITHER the viewer has
     // parsed (full platforms) OR the headless scan has completed (2D-only) — both
     // feed tools_used_effective(). Before either there is nothing to validate.
-    // ------------------------------------------------------------------
     const std::set<int> used = tools_used_effective();
     if (used.empty() && !headless_scan_done_) {
         // Nothing parsed yet and no headless result: defer. (An empty set AFTER a
@@ -1700,10 +1724,9 @@ void PrintSelectDetailView::recompute_preflight() {
     // the gate must consult the same vector — otherwise a native remap (AFC /
     // Happy Hare / CFS / AD5X-IFS / toolchanger) would never clear the block.
     //
-    // Behavior-preserving at parse time: for editable backends the card seeds
-    // mappings_ with the effective defaults until the user edits it (identical
-    // result); for U1/ACE the card is hidden and mappings_ is empty, so
-    // effective_mappings() resolves the toggle-aware (auto color+type) match —
+    // At parse time these are the defaults: for editable backends the card seeds
+    // mappings_ with the effective defaults until the user edits it; for U1/ACE
+    // the card is hidden and mappings_ is empty, so effective_mappings() resolves
     // the SAME mapping the color swatches and live render use.
     // Bypass short-circuits all of the above: the filament comes from the external
     // spool, not from any slot, so no mapping can satisfy a tool and every check
@@ -1752,6 +1775,17 @@ std::set<int> PrintSelectDetailView::tools_used_effective() const {
 
 std::set<int> PrintSelectDetailView::get_tools_used() const {
     return tools_used_effective();
+}
+
+void PrintSelectDetailView::set_archive_plate_tools(std::set<int> tools) {
+    palette_from_archive_ = true;
+    if (!tools.empty()) {
+        apply_scan_result(std::move(tools));
+    }
+}
+
+bool PrintSelectDetailView::palette_numbers_tools() const {
+    return helix::print_start::palette_numbers_tools(current_filename_, palette_from_archive_);
 }
 
 std::map<int, int> PrintSelectDetailView::get_effective_remap() const {
@@ -1803,9 +1837,8 @@ void PrintSelectDetailView::publish_card_visibility() {
     const bool needs_setup = card_visible && block == helix::printer::RemapBlock::NeedsPlugin;
     lv_subject_set_int(&color_card_remap_needs_setup_, needs_setup ? 1 : 0);
 
-    // Available but the finished job will be misfiled: say so here rather than
-    // at startup, where it was a claim about the whole app instead of about the
-    // one thing it actually costs.
+    // Available but the finished job will be misfiled: say so here, where it is
+    // about the one thing it actually costs, not about the whole app.
     // Only a GcodeRewrite remap prints a modified copy and leans on the plugin to
     // put the original name back, so only it can lose the history entry. A
     // backend that routes through its own firmware table never touches the job
@@ -1986,7 +2019,6 @@ void PrintSelectDetailView::run_when_preflight_ready(helix::SharedCallback<void(
     if (!cb) {
         return;
     }
-    // Already ready: run synchronously.
     if (is_print_start_ready()) {
         cb();
         return;
@@ -2014,6 +2046,7 @@ void PrintSelectDetailView::run_when_preflight_ready(helix::SharedCallback<void(
             // poison — see load_gcode_for_preview's oversize gate).
             self->headless_scan_done_ = true;
             self->printer_stop_wait_timed_out_ = true;
+            self->tools_sent_wait_timed_out_ = true;
             self->fire_on_preflight_ready();
         },
         kPreflightReadyTimeoutMs, this);
@@ -2024,7 +2057,23 @@ bool PrintSelectDetailView::is_print_start_ready() const {
     const bool stop_check_answered = printer_stop_wait_timed_out_ || !prep_manager_ ||
                                      current_filename_.empty() ||
                                      prep_manager_->has_printer_stop_answer_for(current_file_key());
-    return is_preflight_ready() && stop_check_answered;
+    return is_preflight_ready() && stop_check_answered && tools_sent_settled();
+}
+
+bool PrintSelectDetailView::tools_sent_settled() const {
+    if (tools_sent_wait_timed_out_) {
+        return true;
+    }
+    if (tools_sent_pending_) {
+        return false;
+    }
+    if (fit_record_settled_ || current_filename_.empty()) {
+        return true;
+    }
+    // The plugin's record can still answer what the file sends; Print waits
+    // for it only where the filaments used alone would stop the file.
+    const auto machine = helix::current_fit_machine();
+    return !machine || !helix::fit_wants_tools_sent(*machine, get_fit_file());
 }
 
 void PrintSelectDetailView::fire_on_preflight_ready() {
@@ -2072,8 +2121,53 @@ helix::FitFile PrintSelectDetailView::get_fit_file() const {
     if (gcode_viewer_ && viewer_file_ == current_filename_) {
         preview = helix::ui::gcode_viewer_get_model_bounds(gcode_viewer_);
     }
-    return helix::fit_file_from_sources(fit_record_, scan ? &scan->fit_head : nullptr,
-                                        cached_file_metadata_, preview, tools_used_effective());
+    helix::FitFile file = helix::fit_file_from_sources(
+        fit_record_, scan ? &scan->fit_head : nullptr, cached_file_metadata_, preview,
+        tools_used_effective(), tools_sent_);
+    file.sent_unreadable = helix::gcode::is_3mf(current_filename_);
+    return file;
+}
+
+void PrintSelectDetailView::read_tools_sent_if_wanted() {
+    if (tools_sent_pending_ || !fit_record_settled_ || current_filename_.empty()) {
+        return;
+    }
+    // One read per shown file version: a read that failed is not retried on
+    // every refresh, and the file is judged on the filaments it uses.
+    const auto attempt = std::make_pair(current_file_key(), current_file_version_);
+    if (tools_sent_attempt_ == attempt) {
+        return;
+    }
+    const auto machine = helix::current_fit_machine();
+    if (!machine || !helix::fit_wants_tools_sent(*machine, get_fit_file())) {
+        return;
+    }
+    tools_sent_attempt_ = attempt;
+    helix::FileStartFactsLoader::ScanRequest req;
+    req.file_key = attempt.first;
+    req.version = attempt.second;
+    // In place when the file is on this machine; otherwise a copy of its own
+    // that the read deletes, never the view's kept preview copy.
+    req.local_source = [this]() { return local_gcode_source(); };
+    req.on_moonraker = current_local_path_.empty();
+    helix::FileStartFactsLoader::ScanHooks hooks;
+    const std::string file_key = req.file_key;
+    hooks.on_tools_sent = [this, file_key](std::optional<helix::gcode::ToolsSent> sent) {
+        if (file_key != current_file_key()) {
+            return;
+        }
+        tools_sent_pending_ = false;
+        tools_sent_ = std::move(sent);
+        spdlog::debug("[DetailView] What {} sends, for the fit check: {}", file_key,
+                      tools_sent_ ? "read" : "unreadable");
+        refresh_fit_check();
+        fire_on_preflight_ready();
+    };
+    spdlog::info("[DetailView] Reading what {} sends for the fit check", file_key);
+    if (tools_sent_loader_.scan_tools_sent(std::move(req), std::move(hooks)) ==
+        helix::FileStartFactsLoader::ScanStart::Started) {
+        tools_sent_pending_ = true;
+    }
 }
 
 void PrintSelectDetailView::refresh_fit_check() {
@@ -2090,6 +2184,7 @@ void PrintSelectDetailView::refresh_fit_check() {
     lv_subject_set_string(&detail_fit_text_,
                           helix::fit_findings_text(findings, helix::FitSeverity::Note).c_str());
     lv_subject_set_int(&detail_fit_severity_, severity);
+    read_tools_sent_if_wanted();
 }
 
 void PrintSelectDetailView::request_fit_record() {
@@ -2099,6 +2194,9 @@ void PrintSelectDetailView::request_fit_record() {
             printer_state_->plugin_status_state().plugin_feature(helix::kFileAnalysisFeature,
                                                                  helix::kFileAnalysisMinVersion),
             current_filename_) != helix::FileAnalysisSource::Plugin) {
+        fit_record_settled_ = true;
+        refresh_fit_check();
+        fire_on_preflight_ready();
         return;
     }
     const std::string key = current_file_key();
@@ -2106,13 +2204,18 @@ void PrintSelectDetailView::request_fit_record() {
     helix::request_file_analysis(
         api_, helix::gcode::join_gcode_path(current_path_, current_filename_),
         [this, token, key](helix::FileAnalysisReply reply) {
-            if (reply.status != helix::FileAnalysisReply::Status::Ready || !reply.record) {
-                return;
+            std::optional<helix::FitFile> fit;
+            if (reply.status == helix::FileAnalysisReply::Status::Ready && reply.record) {
+                fit = reply.record->fit;
             }
-            token.defer("DetailView::fit_record", [this, key, fit = reply.record->fit]() {
+            token.defer("DetailView::fit_record", [this, key, fit = std::move(fit)]() {
                 if (key == current_file_key()) {
-                    fit_record_ = fit;
+                    if (fit) {
+                        fit_record_ = fit;
+                    }
+                    fit_record_settled_ = true;
                     refresh_fit_check();
+                    fire_on_preflight_ready();
                 }
             });
         });
@@ -2275,7 +2378,8 @@ void PrintSelectDetailView::apply_scan_result(std::set<int> tools) {
         publish_card_visibility();
     }
 
-    // Release any deferred print attempt waiting on readiness.
+    // The tool verdict may wait on a read of the T lines the file sends.
+    refresh_fit_check();
     fire_on_preflight_ready();
 }
 
@@ -2291,11 +2395,20 @@ void PrintSelectDetailView::kick_off_headless_tools_scan() {
     req.need = helix::gcode::footer_read_need(
         headless_scan_done_, !current_filament_colors_.empty(), !headless_tool_grams_.empty());
     req.palette_size = current_filament_colors_.size();
-    req.local_source = [this]() { return local_gcode_source(); };
+    // Both read the shown file, so a read for another file gets nothing: its
+    // answer would be cached under that file's name.
+    const std::string scanned_key = req.file_key;
+    req.local_source = [this, scanned_key]() {
+        return scanned_key == current_file_key() ? local_gcode_source() : std::string{};
+    };
     req.on_moonraker = current_local_path_.empty();
     // ONE shared transfer: the viewer preview joins it, and the copy stays for
     // the preview until view teardown.
-    req.download = [this](helix::SharedCallback<void(bool, const std::string&)> done) {
+    req.download = [this, scanned_key](helix::SharedCallback<void(bool, const std::string&)> done) {
+        if (scanned_key != current_file_key()) {
+            done(false, {});
+            return;
+        }
         ensure_gcode_downloaded(std::move(done));
     };
 
@@ -2312,7 +2425,10 @@ void PrintSelectDetailView::kick_off_headless_tools_scan() {
         }
         apply_footer_summary(summary, tools_answered);
     };
-    hooks.on_footer_unanswered = [this](bool /*full_scan_follows*/) {
+    hooks.on_footer_unanswered = [this, file_path](bool /*full_scan_follows*/) {
+        if (file_path != current_file_key()) {
+            return;
+        }
         // The whole-file scan counts Tn commands; it does not read colors. So
         // the footer failing IS the end of the palette question for every
         // source except a viewer load, and in Thumbnail-Only mode there is no
@@ -2322,7 +2438,12 @@ void PrintSelectDetailView::kick_off_headless_tools_scan() {
         mark_palette_settled();
         publish_mapping_ready();
     };
-    hooks.on_tools_scanned = [this](std::set<int> tools, bool /*read_file*/) {
+    hooks.on_tools_scanned = [this, file_path](std::set<int> tools, bool /*read_file*/) {
+        if (file_path != current_file_key()) {
+            spdlog::debug("[DetailView] Tools scan landed for a stale file ({}) — discarding",
+                          file_path);
+            return;
+        }
         apply_scan_result(std::move(tools));
     };
 
@@ -2434,6 +2555,13 @@ void PrintSelectDetailView::load_gcode_for_preview() {
             self->refresh_viewer_visibility();
         },
         this);
+    helix::ui::gcode_viewer_set_render_path_callback(
+        gcode_viewer_,
+        [](lv_obj_t* /*viewer*/, void* user_data, bool drawn_3d) {
+            auto* self = static_cast<PrintSelectDetailView*>(user_data);
+            lv_subject_set_int(&self->detail_preview_drawn_2d_, drawn_3d ? 0 : 1);
+        },
+        this);
 
     // Show loading spinner over thumbnail, and start reporting real progress
     // as soon as the streaming indexer has any to report.
@@ -2529,7 +2657,7 @@ void PrintSelectDetailView::load_gcode_for_preview() {
             // Affordable once the print ends, so the copy stays for this view
             // and goes with it at teardown, like any download.
             if (helix::ui::is_reclaimable_download(path, get_helix_cache_dir("gcode_temp"))) {
-                temp_gcode_path_ = path;
+                temp_gcode_lease_.reset(path);
             }
             show_gcode_viewer(false);
             return;
@@ -2546,8 +2674,8 @@ void PrintSelectDetailView::load_gcode_for_preview() {
             // cache entry. While the scan is still pending,
             // on_ui_destroyed() reclaims the file at view teardown instead.
             if (headless_scan_settled_) {
-                if (temp_gcode_path_ == path) {
-                    temp_gcode_path_.clear();
+                if (temp_gcode_lease_.path() == path) {
+                    temp_gcode_lease_.reset();
                 }
                 reclaim_download(path);
             }
@@ -2560,7 +2688,7 @@ void PrintSelectDetailView::load_gcode_for_preview() {
         // hands us Moonraker's own print file, and recording that here would be
         // misleading state even though the sink already refuses it.
         if (helix::ui::is_reclaimable_download(path, get_helix_cache_dir("gcode_temp"))) {
-            temp_gcode_path_ = path;
+            temp_gcode_lease_.reset(path);
         }
         spdlog::info("[DetailView] Using G-code file ({} bytes): {}", local_size, path);
         // A current analysis record's layer index spares a streaming load
@@ -2588,8 +2716,6 @@ void PrintSelectDetailView::begin_viewer_load(const std::string& path,
         return;
     }
     viewer_file_ = current_filename_;
-    // Set up the (single) load callback, then load the file. The body was
-    // identical in the former cached-file and post-download paths.
     helix::ui::gcode_viewer_set_load_callback(
         gcode_viewer_,
         [](lv_obj_t* viewer, void* user_data, bool success) {
@@ -2650,12 +2776,17 @@ void PrintSelectDetailView::begin_viewer_load(const std::string& path,
         },
         this);
     helix::ui::gcode_viewer_set_layer_index_sidecar(gcode_viewer_, std::move(layer_index_sidecar));
+    // The load drops the parse the viewer holds; the view is loaded again only
+    // when this one's lands. A second load of the shown file reaches here with
+    // the flag still set from the first.
+    if (gcode_loaded_) {
+        gcode_loaded_ = false;
+        publish_mapping_ready();
+    }
     helix::ui::gcode_viewer_load_file(gcode_viewer_, path.c_str());
 }
 
-// ============================================================================
 // Pre-print Estimate Label Update
-// ============================================================================
 
 void PrintSelectDetailView::update_prep_time_label() {
     if (!prep_manager_) {
@@ -2698,17 +2829,63 @@ bool PrintSelectDetailView::apply_file_metadata(const std::string& file_key,
     cached_file_metadata_ = metadata;
     update_prep_time_label();
     refresh_fit_check();
+    refresh_print_cost();
     return true;
 }
 
-// ============================================================================
+void PrintSelectDetailView::refresh_print_cost() {
+    lv_subject_set_int(&detail_print_cost_visible_, 0);
+    if (!cached_file_metadata_.has_value()) {
+        return;
+    }
+    // The lane the user picked for a tool prices it; unpicked tools follow the
+    // printer's routing.
+    const std::vector<helix::ToolMapping> mappings = effective_mappings();
+    // A pick of the external spool prices at its record's spool, or at no spool.
+    helix::print_cost::LanePick external;
+    if (const std::optional<SlotInfo> spool = AmsState::instance().get_external_spool_info()) {
+        external = helix::print_cost::LanePick{spool->spoolman_id, spool->material};
+    }
+    const helix::print_cost::LaneLookup lanes =
+        [mappings, external](int tool) -> std::optional<helix::print_cost::LanePick> {
+        for (const auto& m : mappings) {
+            if (m.tool_index != tool || !m.names_source()) {
+                continue;
+            }
+            if (!m.names_lane()) {
+                return external;
+            }
+            // A slot number names a lane of the filament system, backend 0.
+            const AmsBackend* backend =
+                m.mapped_backend > 0 ? nullptr : AmsState::instance().get_backend();
+            if (backend == nullptr) {
+                return std::nullopt;
+            }
+            const SlotInfo slot = backend->get_slot_info(m.mapped_slot);
+            return helix::print_cost::LanePick{slot.spoolman_id, slot.material};
+        }
+        return std::nullopt;
+    };
+    const std::string key = current_file_key();
+    helix::print_cost::estimate_file(
+        helix::gcode::join_gcode_path(current_path_, current_filename_), *cached_file_metadata_,
+        lanes, lifetime_.token(), [this, key](const helix::print_cost::Estimate& estimate) {
+            if (key != current_file_key()) {
+                return; // another file is shown now
+            }
+            const std::string text = estimate.text();
+            std::snprintf(detail_print_cost_buf_, sizeof(detail_print_cost_buf_), "%s",
+                          text.c_str());
+            lv_subject_set_string(&detail_print_cost_, detail_print_cost_buf_);
+            lv_subject_set_int(&detail_print_cost_visible_, text.empty() ? 0 : 1);
+        });
+}
+
 // Dynamic option-row population
-// ============================================================================
 //
 // `pre_print_options_container_` is populated from the active printer's
 // `PrePrintOptionSet`. Each option becomes a row with a label + switch in a
-// flat list (categories are sort keys only — no subheaders). This replaces
-// the previous hardcoded XML rows + per-option static callbacks.
+// flat list (categories are sort keys only, no subheaders).
 //
 // The renderer owns one heap-allocated lv_subject_t per option (the toggle
 // state). We register a state provider on `prep_manager_` so that
@@ -2813,7 +2990,7 @@ void PrintSelectDetailView::populate_option_rows() {
 
     // Wire up the option-state provider on the prep manager so that
     // collect_macro_skip_params() reads from these dynamic subjects. -1 means
-    // "not bound" — manager falls back to its legacy subject path or the
+    // "not bound" — manager falls back to its subject path or the
     // option's default.
     if (prep_manager_) {
         prep_manager_->set_option_state_provider([this](const std::string& id) -> int {
@@ -2900,7 +3077,7 @@ void PrintSelectDetailView::fit_portrait_preview() {
 
     // Micro and tiny: the same breakpoint gate the XML uses for the inline
     // filament card and the hidden prep line.
-    lv_subject_t* const bp = lv_xml_get_subject(nullptr, "ui_breakpoint");
+    lv_subject_t* const bp = lv_xml_get_subject(nullptr, helix::kBreakpointSubjectName);
     const bool fit_all = bp && lv_subject_get_int(bp) < 2;
     const int h = helix::ui::decide_detail_portrait_preview(width, avail, content, grid_top, tile_h,
                                                             gap, fit_all);

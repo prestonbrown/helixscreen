@@ -8,15 +8,21 @@
 
 #include "ui_ams_edit_overlay.h"
 #include "ui_ams_lane_settings.h"
+#include "ui_button.h"
+#include "ui_color_picker_page.h"
 #include "ui_component_keypad.h"
 #include "ui_modal.h"
 #include "ui_nav_manager.h"
 #include "ui_obj_flags.h"
 #include "ui_swatch.h"
 
+#include "../../src/ui/filament/ui_spool_canvas_internal.h"
 #include "../lvgl_ui_test_fixture.h"
+#include "../test_helpers/ams_edit_overlay_view_access.h"
 #include "../test_helpers/ams_state_test_access.h"
+#include "../test_helpers/backend_harness.h"
 #include "../test_helpers/backend_user_edit.h"
+#include "../test_helpers/config_test_access.h"
 #include "../test_helpers/log_capture.h"
 #include "../test_helpers/modal_answer.h"
 #include "../test_helpers/scoped_breakpoint.h"
@@ -24,30 +30,45 @@
 #include "../test_helpers/toolchanger_test_access.h"
 #include "../test_helpers/widget_in_tree.h"
 #include "../ui_test_utils.h"
+#include "ams_backend_ad5x_ifs.h"
 #include "ams_backend_mock.h"
 #include "ams_backend_toolchanger.h"
 #include "ams_error.h"
 #include "ams_state.h"
 #include "app_globals.h"
+#include "color_recents.h"
+#include "color_utils.h"
+#include "config.h"
 #include "core/text_io.h"
 #include "core/update_queue.h"
+#include "display_numbering.h"
 #include "display_settings_manager.h"
 #include "filament_op_dispatch.h"
 #include "lane_source_store.h"
+#include "lane_spool_history.h"
+#include "lane_translation.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
+#include "moonraker_client_mock_spoolman.h"
+#include "printer_capabilities_state.h"
 #include "printer_state.h"
 #include "settings_manager.h"
 #include "spoolman_manager.h"
 #include "spoolman_slot_saver.h"
 #include "src/ui/panel_widgets/active_spool_widget.h"
+#include "system/usage_actions.h"
 #include "tool_state.h"
+#include "z_offset_utils.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <filesystem>
+#include <fstream>
 #include <memory>
 #include <optional>
+#include <set>
+#include <sstream>
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
@@ -55,298 +76,7 @@
 using namespace helix;
 using namespace helix::ui;
 
-class AmsEditOverlayViewTestAccess {
-  public:
-    explicit AmsEditOverlayViewTestAccess(AmsEditOverlay& overlay) : overlay_(overlay) {}
-
-    lv_obj_t* widget(const char* name) {
-        return overlay_.find_widget(name);
-    }
-    void set_working_info(const SlotInfo& info) {
-        overlay_.working_info_ = info;
-    }
-    void call_update_ui() {
-        overlay_.update_ui();
-    }
-    int view() {
-        return lv_subject_get_int(&overlay_.view_mode_subject_);
-    }
-    void call_set_view(int v) {
-        overlay_.set_view(v);
-    }
-    int spool_disagrees() {
-        return lv_subject_get_int(&overlay_.spool_disagrees_subject_);
-    }
-    std::string spool_disagreement_text() {
-        return lv_subject_get_string(&overlay_.spool_disagreement_text_subject_);
-    }
-    std::string selected_family() {
-        return overlay_.sel_.family;
-    }
-    bool dirty() {
-        return overlay_.is_dirty();
-    }
-    int is_managed() {
-        return lv_subject_get_int(&overlay_.is_managed_subject_);
-    }
-    int clear_visible() {
-        return lv_subject_get_int(&overlay_.clear_visible_subject_);
-    }
-    void toggle_more() {
-        overlay_.handle_more_toggle();
-    }
-    void set_cached_spools(std::vector<SpoolInfo> spools) {
-        overlay_.cached_spools_ = std::move(spools);
-        // Mirror populate_picker's precompute so direct-drive tests exercise
-        // the same filter path as production.
-        overlay_.cached_searchables_.clear();
-        overlay_.cached_searchables_.reserve(overlay_.cached_spools_.size());
-        for (const auto& spool : overlay_.cached_spools_) {
-            overlay_.cached_searchables_.push_back(build_searchable_text(spool));
-        }
-    }
-    void call_render_spool_list(const std::string& filter) {
-        overlay_.render_spool_list(filter);
-    }
-    int picker_state() {
-        return lv_subject_get_int(&overlay_.picker_state_subject_);
-    }
-    /// What the XML value_changed callback does for each keystroke.
-    void type_picker_search(const std::string& text) {
-        overlay_.picker_search_debounce_.schedule(text);
-    }
-    bool picker_search_pending() {
-        return overlay_.picker_search_debounce_.pending();
-    }
-    void call_enter_editor() {
-        overlay_.enter_editor();
-    }
-    void call_handle_save() {
-        overlay_.handle_save();
-    }
-    void call_switch_to_picker() {
-        overlay_.switch_to_picker();
-    }
-    void call_handle_spool_selected(int spool_id) {
-        overlay_.handle_spool_selected(spool_id);
-    }
-    void call_switch_to_editor() {
-        overlay_.set_view(AmsEditOverlay::kViewEditor);
-    }
-    /// Pick @p option in the named dropdown the way a touch does: set the
-    /// widget's selection and send it value_changed, so the XML-registered
-    /// callback runs. False when the option is not in the list.
-    bool pick_dropdown(const char* name, const std::string& option) {
-        lv_obj_t* dd = overlay_.find_widget(name);
-        REQUIRE(dd != nullptr);
-        const std::string options = lv_dropdown_get_options(dd);
-        int index = 0;
-        size_t at = 0;
-        while (true) {
-            const size_t nl = options.find('\n', at);
-            if (options.substr(at, nl == std::string::npos ? nl : nl - at) == option) {
-                lv_dropdown_set_selected(dd, static_cast<uint32_t>(index));
-                lv_obj_send_event(dd, LV_EVENT_VALUE_CHANGED, nullptr);
-                return true;
-            }
-            if (nl == std::string::npos) {
-                return false;
-            }
-            at = nl + 1;
-            ++index;
-        }
-    }
-    AmsEditOverlay::SpoolEditSelection sel() {
-        return overlay_.sel_;
-    }
-    void set_sel(const AmsEditOverlay::SpoolEditSelection& sel) {
-        overlay_.sel_ = sel;
-        overlay_.rebuild_option_lists();
-    }
-    void stage_selection() {
-        overlay_.selection_moved_ = true;
-        overlay_.stage_selection_into_working();
-    }
-    void call_apply_weight(float grams) {
-        overlay_.apply_weight(grams);
-    }
-    void set_tag(const helix::ams::TagReading& tag) {
-        overlay_.tag_ = tag;
-    }
-    void call_handle_reset_to_tag() {
-        overlay_.handle_reset_to_tag();
-    }
-    void call_handle_add_to_spoolman() {
-        overlay_.handle_add_to_spoolman();
-    }
-    /// Type into a More field: lv_textarea_set_text sends value_changed, so
-    /// the XML-registered callback does the rest.
-    void set_detail_field(const char* name, const char* text) {
-        lv_obj_t* w = overlay_.find_widget(name);
-        REQUIRE(w != nullptr);
-        lv_textarea_set_text(w, text);
-    }
-    /// Shown on screen: the widget and every ancestor up to the overlay root
-    /// are free of the hidden flag.
-    bool shown(const char* name) {
-        lv_obj_t* w = overlay_.find_widget(name);
-        REQUIRE(w != nullptr);
-        for (lv_obj_t* o = w; o && o != overlay_.overlay_root_; o = lv_obj_get_parent(o)) {
-            if (lv_obj_is_hidden(o)) {
-                return false;
-            }
-        }
-        return true;
-    }
-    std::string detail_comment() const {
-        return overlay_.detail_working_.comment;
-    }
-    int detail_id() const {
-        return overlay_.detail_working_.id;
-    }
-    std::string dropdown_options(const char* name) {
-        lv_obj_t* dd = overlay_.find_widget(name);
-        return dd ? lv_dropdown_get_options(dd) : std::string();
-    }
-    /// The "Browse catalog..." sheet is up.
-    bool catalog_sheet_visible() const {
-        return overlay_.catalog_sheet_ && overlay_.catalog_sheet_->is_visible();
-    }
-    void hide_catalog_sheet() {
-        if (catalog_sheet_visible()) {
-            overlay_.catalog_sheet_->hide();
-        }
-    }
-    std::string dropdown_selected(const char* name) {
-        lv_obj_t* dd = overlay_.find_widget(name);
-        if (!dd) {
-            return {};
-        }
-        char buf[64] = {0};
-        lv_dropdown_get_selected_str(dd, buf, sizeof(buf) - 1);
-        return buf;
-    }
-    void set_details_color(uint32_t rgb) {
-        overlay_.details_color_ = rgb;
-        overlay_.details_color_set_ = true;
-    }
-    SlotInfo working_info() {
-        return overlay_.working_info_;
-    }
-    // Simulate the async Spoolman fetch in enter_spool_edit() that overwrites
-    // detail_original_/detail_working_ wholesale with the fetched record
-    // (spool_weight_g = empty-spool CORE weight, not the filament total) and
-    // repopulates the on-screen fields — exactly what the fetch callback does.
-    void seed_detail_fetch(const SpoolInfo& spool) {
-        overlay_.detail_original_ = spool;
-        overlay_.detail_working_ = spool;
-        overlay_.populate_detail_fields();
-    }
-    bool is_dirty() {
-        return overlay_.is_dirty();
-    }
-    static bool save_is_disabled(int view, bool save_in_flight, bool dirty) {
-        return AmsEditOverlay::save_is_disabled(view, save_in_flight, dirty);
-    }
-    int save_disabled() {
-        return lv_subject_get_int(&overlay_.save_disabled_subject_);
-    }
-    /// What the identity prompt's "It's a new spool" button runs.
-    void call_do_spoolman_save(helix::SpoolmanSlotSaver::LinkIntent intent) {
-        overlay_.do_spoolman_save(intent);
-    }
-    void call_repopulate() {
-        overlay_.repopulate();
-    }
-    void call_open_color_view() {
-        overlay_.open_color_view();
-    }
-    void call_apply_color(uint32_t rgb) {
-        overlay_.apply_color(rgb);
-    }
-    uint32_t details_color() {
-        return overlay_.details_color_;
-    }
-    bool details_color_set() {
-        return overlay_.details_color_set_;
-    }
-    void call_update_tag_badges() {
-        overlay_.update_tag_badges();
-    }
-    /// The touch box: the widget plus its ext_click_area, after layout.
-    lv_area_t click_area(const char* name) {
-        lv_obj_t* w = overlay_.find_widget(name);
-        REQUIRE(w != nullptr);
-        lv_obj_update_layout(w);
-        lv_area_t a;
-        lv_obj_get_click_area(w, &a);
-        return a;
-    }
-    /// What NavigationManager's close callback runs when something other than
-    /// the editor closes it (a navbar tap).
-    void call_fire_completion(bool saved) {
-        overlay_.fire_completion(saved);
-    }
-    bool has_tag() const {
-        return overlay_.tag_.has_value();
-    }
-    void call_handle_back() {
-        overlay_.handle_back();
-    }
-    void call_handle_weight_tap() {
-        overlay_.handle_weight_tap();
-    }
-    int save_state() {
-        return lv_subject_get_int(&overlay_.save_state_subject_);
-    }
-    std::string save_error() {
-        return lv_subject_get_string(&overlay_.save_error_subject_);
-    }
-    bool closed() const {
-        return overlay_.completion_fired_;
-    }
-    SlotInfo working_info() const {
-        return overlay_.working_info_;
-    }
-    static std::string not_saved_message(helix::ams::PendingOutcome outcome,
-                                         const std::string& reason) {
-        return AmsEditOverlay::not_saved_message(outcome, reason);
-    }
-    void set_save_in_flight(bool in_flight) {
-        overlay_.save_in_flight_ = in_flight;
-        overlay_.update_sync_button_state();
-    }
-    /// What a cover (keypad, scanner pushed on top) does to screen-scoped work.
-    void drop_screen_lifetime() {
-        overlay_.lifetime_.invalidate();
-    }
-    std::string field_text(const char* name) {
-        lv_obj_t* w = overlay_.find_widget(name);
-        REQUIRE(w != nullptr);
-        const char* t = lv_textarea_get_text(w);
-        return t ? t : "";
-    }
-    void click(const char* name) {
-        lv_obj_t* w = overlay_.find_widget(name);
-        REQUIRE(w != nullptr);
-        lv_obj_send_event(w, LV_EVENT_CLICKED, nullptr);
-    }
-    static void build_spool_patches(const SpoolInfo& original, const SpoolInfo& edited,
-                                    nlohmann::json& spool_patch, nlohmann::json& filament_patch) {
-        SpoolmanSlotSaver::build_spool_patches(original, edited, spool_patch, filament_patch);
-    }
-
-  private:
-    AmsEditOverlay& overlay_;
-};
-
 namespace {
-
-void close_editor_overlay() {
-    NavigationManager::instance().go_back();
-    UpdateQueue::instance().drain();
-    lv_timer_handler(); // the overlay close callback runs on the next tick
-}
 
 SlotInfo untracked_slot() {
     SlotInfo info;
@@ -479,7 +209,7 @@ void poll_lane_once(helix::ams::LaneId lane) {
 
 } // namespace
 
-TEST_CASE_METHOD(LVGLUITestFixture,
+TEST_CASE_METHOD(EditorFixture,
                  "show_for_slot skips the identity-sync fetch when Spoolman is unavailable",
                  "[ams_edit_overlay][card][spoolman]") {
     // A Spoolman-less printer must not fire a doomed identity-sync fetch (one
@@ -541,87 +271,6 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     }
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "color view from spool-edit stages the pending color and returns there",
-                 "[ams_edit_overlay][color_view]") {
-    auto& overlay = get_ams_edit_overlay();
-    AmsEditOverlayViewTestAccess access(overlay);
-
-    REQUIRE(overlay.show_for_slot(test_screen(), 0, untracked_slot(), nullptr, nullptr));
-    UpdateQueue::instance().drain();
-    process_lvgl(10);
-
-    access.call_enter_editor();
-    UpdateQueue::instance().drain();
-    process_lvgl(10);
-
-    access.call_open_color_view();
-    UpdateQueue::instance().drain();
-    process_lvgl(10);
-    CHECK(access.view() == AmsEditOverlay::kViewColor);
-
-    uint32_t before = access.working_info().color_rgb;
-    access.call_apply_color(0x1E88E5);
-    UpdateQueue::instance().drain();
-    process_lvgl(10);
-
-    CHECK(access.view() == AmsEditOverlay::kViewEditor);
-    CHECK(access.details_color() == 0x1E88E5);
-    CHECK(access.details_color_set());
-    CHECK(access.working_info().color_rgb == before); // slot untouched until Save
-
-    close_editor_overlay();
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "custom color view opens on the slot's black, not the grey sentinel",
-                 "[ams_edit_overlay][color][1608]") {
-    auto& overlay = get_ams_edit_overlay();
-    AmsEditOverlayViewTestAccess access(overlay);
-
-    SlotInfo black = untracked_slot();
-    black.color_rgb = 0x000000;
-    black.color_name = "Black";
-    REQUIRE(overlay.show_for_slot(test_screen(), 0, black, nullptr, nullptr));
-    UpdateQueue::instance().drain();
-    process_lvgl(10);
-    access.call_enter_editor();
-    UpdateQueue::instance().drain();
-    process_lvgl(10);
-    access.call_open_color_view();
-    UpdateQueue::instance().drain();
-    process_lvgl(10);
-
-    lv_obj_t* hex_input = access.widget("ams_color_hex_input");
-    REQUIRE(hex_input != nullptr);
-    CHECK(std::string(lv_textarea_get_text(hex_input)) == "#000000");
-
-    close_editor_overlay();
-
-    // A sentinel slot keeps its grey starting point: the picker needs some
-    // seed, and the sentinel grey is what the slot's own summary already shows.
-    SlotInfo sentinel = untracked_slot();
-    sentinel.color_rgb = kAmsDefaultSlotColor;
-    sentinel.color_name.clear();
-    REQUIRE(overlay.show_for_slot(test_screen(), 0, sentinel, nullptr, nullptr));
-    UpdateQueue::instance().drain();
-    process_lvgl(10);
-    access.call_enter_editor();
-    UpdateQueue::instance().drain();
-    process_lvgl(10);
-    access.call_open_color_view();
-    UpdateQueue::instance().drain();
-    process_lvgl(10);
-
-    // close_editor_overlay() tears the widget tree down, so re-find the input
-    // in the rebuilt tree rather than reusing the pointer from the first half.
-    hex_input = access.widget("ams_color_hex_input");
-    REQUIRE(hex_input != nullptr);
-    CHECK(std::string(lv_textarea_get_text(hex_input)) == "#808080");
-
-    close_editor_overlay();
-}
-
 namespace {
 std::vector<SpoolInfo> two_spools() {
     SpoolInfo a;
@@ -648,87 +297,19 @@ std::vector<SpoolInfo> three_spools() {
     return spools;
 }
 
-/// Spool ids of the picker rows that read as "linked to this slot": the
-/// checked highlight or the visible check mark, either one alone counts.
-std::vector<int> marked_spool_ids(lv_obj_t* list) {
+/// Spool ids, of @p listed in list order, whose row's Use is disabled.
+std::vector<int> unusable_spool_ids(lv_obj_t* list, const std::vector<int>& listed) {
     std::vector<int> ids;
-    for (uint32_t i = 0; i < lv_obj_get_child_count(list); ++i) {
+    for (uint32_t i = 0; i < lv_obj_get_child_count(list) && i < listed.size(); ++i) {
         lv_obj_t* row = lv_obj_get_child(list, static_cast<int32_t>(i));
-        lv_obj_t* check = lv_obj_find_by_name(row, "selected_icon");
-        const bool check_shown = check && !lv_obj_is_hidden(check);
-        if (lv_obj_has_state(row, LV_STATE_CHECKED) || check_shown) {
-            ids.push_back(static_cast<int>(reinterpret_cast<intptr_t>(lv_obj_get_user_data(row))));
+        lv_obj_t* use = lv_obj_find_by_name(row, "row_use");
+        if (use && lv_obj_has_state(use, LV_STATE_DISABLED)) {
+            ids.push_back(listed[i]);
         }
     }
     return ids;
 }
 } // namespace
-
-// ============================================================================
-// OverlayConsumerCommitFixture — for tests whose completion callback must
-// mirror the production consumers (AmsPanel / AmsOverviewPanel): the overlay
-// no longer pre-fires the server active-spool sync, so the consumer's
-// commit_slot_edit() owns it, and the wiring that commit needs (a backend +
-// the API registered on AmsState) has to exist in the test too. Wiring shape
-// mirrors OverlayCommitFixture (test_ams_edit_overlay_active_spool.cpp) /
-// CommitFixture (test_ams_state_commit_slot.cpp); no Config isolation —
-// commit_slot_edit persists nothing (AmsBackendMock ignores the persist flag).
-// ============================================================================
-
-struct OverlayConsumerCommitFixture : LVGLUITestFixture {
-    MoonrakerClientMock client;
-    MoonrakerAPIMock api;
-    AmsBackendMock* backend = nullptr;
-
-    OverlayConsumerCommitFixture() : api(client, get_printer_state()) {
-        auto& ams = AmsState::instance();
-        ams.clear_backends();
-        ams.deinit_subjects();
-        // AmsState::init_subjects observes PrinterState's print-state subject;
-        // it must exist first or the observer attaches to nothing.
-        get_printer_state().init_subjects(false);
-        ams.init_subjects(false);
-
-        // A previous test file's SpoolmanManager::deinit_subjects() may have
-        // latched its shutdown flag — unlatch it (see CommitFixture).
-        SpoolmanManager::instance().init_subjects();
-        SpoolmanManager::clear_identity_cache();
-
-        auto owned = std::make_unique<AmsBackendMock>(4);
-        backend = owned.get();
-        ams.set_backend(std::move(owned));
-        ams.set_moonraker_api(&api);
-    }
-
-    ~OverlayConsumerCommitFixture() override {
-        // Detach the mocks BEFORE members are destroyed and while LVGL still
-        // runs (base-class teardown has not happened yet).
-        auto& ams = AmsState::instance();
-        ams.set_moonraker_api(nullptr);
-        ams.clear_backends();
-        // Drain while AmsState's subjects are still alive; queued backend-event
-        // syncs from this test must not leak into the next one.
-        UpdateQueue::instance().drain();
-        ams.deinit_subjects();
-        SpoolmanManager::clear_identity_cache();
-        // The manager holds a raw pointer, and this fixture's api outlives it
-        // by one member destruction at most.
-        SpoolmanManager::instance().set_api(nullptr);
-    }
-
-    /// The production backend-slot completion-consumer body (AmsPanel /
-    /// AmsOverviewPanel): capture the pre-edit slot BEFORE the commit — its
-    /// unlink arm (clear the server active spool) needs the old link.
-    void commit_like_consumer(const AmsEditOverlay::EditResult& r) {
-        if (!r.saved || r.slot_index < 0)
-            return;
-        AmsBackend* commit_backend = AmsState::instance().get_backend();
-        REQUIRE(commit_backend);
-        SlotInfo original = commit_backend->get_slot_info(r.slot_index);
-        AmsError err = AmsState::instance().commit_slot_edit(r.slot_index, original, r.slot_info);
-        REQUIRE(err.success());
-    }
-};
 
 namespace {
 
@@ -827,6 +408,55 @@ TEST_CASE_METHOD(BoxWinsFixture, "a box-held lane shows the box and names only a
     close_editor_overlay();
 }
 
+TEST_CASE_METHOD(BoxWinsFixture, "the summary says when the printer holds no material for the lane",
+                 "[ams_edit_overlay][box_wins][endless_spool]") {
+    AmsState::instance().init_subjects(true);
+    lv_subject_t* endless = lv_xml_get_subject(nullptr, "ams_endless_state");
+    REQUIRE(endless != nullptr);
+    const int endless_before = lv_subject_get_int(endless);
+    lv_subject_set_int(endless, static_cast<int>(helix::printer::EndlessSpoolStatusKind::On));
+    SlotInfo agreeing = box_lane();
+    agreeing.material = "ASA";
+    agreeing.color_rgb = 0x000000;
+
+    backend->set_firmware_lacks_slot_material_for_testing(true);
+    open(true, agreeing);
+    REQUIRE(access.spool_disagrees() == 0);
+    CHECK(access.firmware_lacks_material() == 1);
+    lv_obj_t* note = access.widget("firmware_material_note");
+    lv_obj_t* drag_bar = access.widget("weight_slider_row");
+    REQUIRE(note != nullptr);
+    REQUIRE(drag_bar != nullptr);
+    // The note takes the drag bar's line, so the action row stays on screen.
+    CHECK_FALSE(lv_obj_is_hidden(note));
+    CHECK(lv_obj_is_hidden(drag_bar));
+    // With Endless Spool off, nothing is lost by it.
+    lv_subject_set_int(endless, static_cast<int>(helix::printer::EndlessSpoolStatusKind::Off));
+    CHECK(lv_obj_is_hidden(note));
+    CHECK_FALSE(lv_obj_is_hidden(drag_bar));
+    lv_subject_set_int(endless,
+                       static_cast<int>(helix::printer::EndlessSpoolStatusKind::OnWithoutBackup));
+    CHECK_FALSE(lv_obj_is_hidden(note));
+    close_editor_overlay();
+
+    // The page has one note line: a disagreeing spool's note, with its
+    // actions, takes it.
+    open(true, box_lane());
+    REQUIRE(access.spool_disagrees() == 1);
+    CHECK(lv_obj_is_hidden(access.widget("firmware_material_note")));
+    CHECK_FALSE(lv_obj_is_hidden(access.widget("spool_disagreement_note")));
+    CHECK(lv_obj_is_hidden(access.widget("weight_slider_row")));
+    close_editor_overlay();
+
+    backend->set_firmware_lacks_slot_material_for_testing(false);
+    open(true, agreeing);
+    CHECK(access.firmware_lacks_material() == 0);
+    CHECK(lv_obj_is_hidden(access.widget("firmware_material_note")));
+    CHECK_FALSE(lv_obj_is_hidden(access.widget("weight_slider_row")));
+    close_editor_overlay();
+    lv_subject_set_int(endless, endless_before);
+}
+
 TEST_CASE_METHOD(BoxWinsFixture,
                  "re-applying keeps the lane's product and temperatures only for its own vendor",
                  "[ams_edit_overlay][box_wins]") {
@@ -876,6 +506,21 @@ TEST_CASE_METHOD(BoxWinsFixture, "a save on a disagreeing lane does not ask abou
     CHECK(captured.slot_info.color_rgb == 0xFF0000U);
     CHECK(captured.slot_info.spoolman_id == 149);
     CHECK(client.spoolman_mock().filament_updates.empty());
+}
+
+TEST_CASE_METHOD(BoxWinsFixture, "a saved slot edit counts once; closing without saving does not",
+                 "[ams_edit_overlay][box_wins][feature_actions]") {
+    using helix::usage::Action;
+    const uint32_t before = helix::usage::pending(Action::SlotEditSaved);
+    open(true, box_lane());
+    SlotInfo edited = access.working_info();
+    edited.remaining_weight_g = 400.0f;
+    access.set_working_info(edited);
+    access.call_handle_save();
+    settle();
+    REQUIRE(fired);
+    REQUIRE(captured.saved);
+    CHECK(helix::usage::pending(Action::SlotEditSaved) == before + 1);
 }
 
 TEST_CASE_METHOD(BoxWinsFixture, "re-applying the spool writes it through the save, unprompted",
@@ -975,6 +620,31 @@ TEST_CASE_METHOD(BoxWinsFixture,
     ModalStack::instance().clear();
 }
 
+TEST_CASE_METHOD(BoxWinsFixture,
+                 "a translucent edit that repoints the spool files the repointed spool translucent",
+                 "[ams_edit_overlay][box_wins][translucent]") {
+    client.spoolman_mock().get_mock_spools().back().color_hex = "FF0000";
+    REQUIRE(helix::test::apply_edit(*backend, 0, box_lane()).success());
+    open(true, box_lane());
+
+    SlotInfo edited = access.working_info();
+    edited.color_rgb = 0x0000FF;
+    edited.translucent = true;
+    access.set_working_info(edited);
+    access.call_handle_save();
+    settle();
+    REQUIRE_FALSE(ModalStack::instance().stack_empty());
+    access.call_do_spoolman_save(helix::SpoolmanSlotSaver::LinkIntent::UpdateLinked);
+    settle();
+
+    REQUIRE(fired);
+    const auto filed = helix::ams::lane_sources(backend->lane_id(0)).spoolman;
+    REQUIRE(filed.has_value());
+    CHECK(filed->material == std::optional<std::string>("ASA"));
+    CHECK(filed->translucent == std::optional<bool>(true));
+    ModalStack::instance().clear();
+}
+
 namespace {
 struct RefusingBoxBackend : AmsBackendMock {
     using AmsBackendMock::AmsBackendMock;
@@ -1019,14 +689,6 @@ TEST_CASE_METHOD(BoxWinsFixture, "a refused note action leaves the form on the l
     SECTION("unlink") {
         tap("btn_unlink_disagreeing");
     }
-    bool tool_staged = false;
-    SECTION("re-apply over a refused tool assignment") {
-        refusing->refuse = false;
-        refusing->refuse_tool = true;
-        REQUIRE(access.pick_dropdown("tool_dropdown", "T1"));
-        tool_staged = true;
-        tap("btn_reapply_spool");
-    }
     settle();
 
     CHECK(access.working_info().material == "PLA");
@@ -1034,7 +696,7 @@ TEST_CASE_METHOD(BoxWinsFixture, "a refused note action leaves the form on the l
     CHECK(access.working_info().color_rgb == 0xFF0000U);
     CHECK(access.selected_family() == "PLA");
     CHECK(access.spool_disagrees() == 1);
-    CHECK(access.dirty() == tool_staged);
+    CHECK_FALSE(access.dirty());
     close_editor_overlay();
 }
 
@@ -1070,7 +732,38 @@ TEST_CASE_METHOD(BoxWinsFixture, "moving a box-held lane to a third filament sti
     close_editor_overlay();
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "picker row names a spool by its filament name",
+TEST_CASE_METHOD(EditorFixture, "every listed spool is usable on a lane with no spool",
+                 "[ams_edit_overlay][picker][preselect]") {
+    auto& overlay = get_ams_edit_overlay();
+    AmsEditOverlayViewTestAccess access(overlay);
+
+    REQUIRE(overlay.show_for_slot(test_screen(), 0, untracked_slot(), nullptr, nullptr,
+                                  /*open_on_picker=*/true));
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+
+    access.set_cached_spools(three_spools());
+    access.call_render_spool_list("");
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+
+    lv_obj_t* list = access.widget("picker_spool_list");
+    REQUIRE(list != nullptr);
+    REQUIRE(lv_obj_get_child_count(list) == 3);
+    CHECK(access.listed_ids() == std::vector<int>{11, 22, 33});
+    CHECK(unusable_spool_ids(list, access.listed_ids()).empty());
+
+    access.call_render_spool_list("abs");
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+    REQUIRE(lv_obj_get_child_count(list) == 1);
+    CHECK(access.listed_ids() == std::vector<int>{33});
+    CHECK(unusable_spool_ids(list, access.listed_ids()).empty());
+
+    close_editor_overlay();
+}
+
+TEST_CASE_METHOD(EditorFixture, "picker row names a spool by its filament name",
                  "[ams_edit_overlay][picker][spool_label]") {
     // Two spools of one vendor and material differ only by Spoolman's filament
     // name, so the row's primary label (the only text a compact row shows)
@@ -1097,9 +790,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "picker row names a spool by its filament na
     unnamed.vendor = "Polymaker";
     unnamed.material = "PLA";
     access.set_cached_spools({clear, white, unnamed});
-    SlotInfo linked = untracked_slot();
-    linked.spoolman_id = 13;
-    access.set_working_info(linked);
 
     // Medium renders compact single-line rows, Large the two-line rich rows.
     const UiBreakpoint bp = GENERATE(UiBreakpoint::Medium, UiBreakpoint::Large);
@@ -1113,36 +803,26 @@ TEST_CASE_METHOD(LVGLUITestFixture, "picker row names a spool by its filament na
     REQUIRE(list != nullptr);
     REQUIRE(lv_obj_get_child_count(list) == 3);
 
+    // Rows follow the list order: 12, 13, 14.
+    REQUIRE(access.listed_ids() == std::vector<int>{12, 13, 14});
     const auto row_for = [list](int spool_id) -> lv_obj_t* {
-        for (uint32_t i = 0; i < lv_obj_get_child_count(list); ++i) {
-            lv_obj_t* row = lv_obj_get_child(list, static_cast<int32_t>(i));
-            if (reinterpret_cast<intptr_t>(lv_obj_get_user_data(row)) == spool_id) {
-                return row;
-            }
-        }
-        return nullptr;
+        return lv_obj_get_child(list, static_cast<int32_t>(spool_id - 12));
     };
-    const auto name_of = [&row_for](int spool_id) -> std::string {
+    const auto text_of = [&row_for](int spool_id, const char* name) -> std::string {
         lv_obj_t* row = row_for(spool_id);
         REQUIRE(row != nullptr);
-        lv_obj_t* label = lv_obj_find_by_name(row, "spool_name");
+        lv_obj_t* label = lv_obj_find_by_name(row, name);
         REQUIRE(label != nullptr);
         return lv_label_get_text(label);
     };
 
     // The vendor and material the filament name already contains are not repeated.
-    CHECK(name_of(12) == "#12 Kingroon Basic PETG Clear");
-    CHECK(name_of(13) == "#13 Kingroon Basic PETG White");
-    CHECK(name_of(14) == "#14 Polymaker PLA");
-
-    // Only the linked spool's row is checked; a weight shows when Spoolman has one.
-    auto part = [&row_for](int id, const char* name) {
-        return lv_obj_find_by_name(row_for(id), name);
-    };
-    CHECK_FALSE(lv_obj_is_hidden(part(13, "selected_icon")));
-    CHECK(lv_obj_is_hidden(part(12, "selected_icon")));
-    CHECK(std::string(lv_label_get_text(part(12, "spool_weight"))) == "750g");
-    CHECK(std::string(lv_label_get_text(part(14, "spool_weight"))).empty());
+    CHECK(text_of(12, "row_name") == "Kingroon Basic PETG Clear");
+    CHECK(text_of(13, "row_name") == "Kingroon Basic PETG White");
+    CHECK(text_of(14, "row_name") == "Polymaker PLA");
+    // The id and what is left go on the line under it.
+    CHECK(text_of(12, "row_detail") == "#12 · 750 g");
+    CHECK(text_of(14, "row_detail") == "#14");
 
     // The row prints the filament name once, whatever the layout.
     const auto visible_text = [](lv_obj_t* root) {
@@ -1151,7 +831,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "picker row names a spool by its filament na
         while (!stack.empty()) {
             lv_obj_t* obj = stack.back();
             stack.pop_back();
-            if (lv_obj_is_hidden(obj)) {
+            if (lv_obj_has_flag(obj, LV_OBJ_FLAG_HIDDEN)) {
                 continue;
             }
             if (lv_obj_check_type(obj, &lv_label_class)) {
@@ -1177,26 +857,24 @@ TEST_CASE_METHOD(LVGLUITestFixture, "picker row names a spool by its filament na
 
     // A label that holds the name but lays out zero-sized shows nothing.
     lv_obj_update_layout(list);
-    lv_obj_t* label = lv_obj_find_by_name(row_for(12), "spool_name");
+    lv_obj_t* label = lv_obj_find_by_name(row_for(12), "row_name");
     CHECK(lv_obj_get_height(label) > 0);
     CHECK(lv_obj_get_width(label) > 0);
-    // The name leaves room for the weight beside or below it, inside the
-    // details box that holds them both.
-    lv_obj_t* weight = lv_obj_find_by_name(row_for(12), "spool_weight");
-    lv_area_t details_area;
-    lv_area_t weight_area;
-    lv_obj_get_coords(lv_obj_get_parent(lv_obj_get_parent(weight)), &details_area);
-    lv_obj_get_coords(weight, &weight_area);
-    CHECK(weight_area.x2 <= details_area.x2);
+    // Use stays in the row, beside the text.
+    lv_obj_t* use = lv_obj_find_by_name(row_for(12), "row_use");
+    lv_area_t row_area;
+    lv_area_t use_area;
+    lv_obj_get_coords(row_for(12), &row_area);
+    lv_obj_get_coords(use, &use_area);
+    CHECK(use_area.x2 <= row_area.x2);
 
     close_editor_overlay();
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "picker search burst renders once, after the pause",
+TEST_CASE_METHOD(EditorFixture, "picker search burst renders once, after the pause",
                  "[ams_edit_overlay][picker][search]") {
-    // Regression: every value_changed used to rebuild the whole spool list
-    // synchronously - at a few hundred spools that froze the keyboard for the
-    // length of the rebuild, per keystroke (K2 Plus report 2026-08-30).
+    // A synchronous list rebuild per value_changed freezes the keyboard for the
+    // length of the rebuild, per keystroke, at a few hundred spools.
     auto& overlay = get_ams_edit_overlay();
     AmsEditOverlayViewTestAccess access(overlay);
 
@@ -1241,10 +919,10 @@ TEST_CASE_METHOD(LVGLUITestFixture, "picker search burst renders once, after the
     close_editor_overlay();
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "picker zero-match shows no-match state, not fetch-error retry",
+TEST_CASE_METHOD(EditorFixture, "picker zero-match shows no-match state, not fetch-error retry",
                  "[ams_edit_overlay][picker][search]") {
-    // The empty-filter result and the failed fetch used to share state 1, so
-    // a term that matches nothing flashed "No spools found - tap to retry"
+    // The empty-filter result and the failed fetch must not share state 1, or a
+    // term that matches nothing flashes "No spools found - tap to retry"
     // mid-word. A successful fetch with no matches is state 3: informational,
     // not an error, and not clickable.
     auto& overlay = get_ams_edit_overlay();
@@ -1275,9 +953,9 @@ TEST_CASE_METHOD(LVGLUITestFixture, "picker zero-match shows no-match state, not
     close_editor_overlay();
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "picker-entry spool selection commits and closes the editor",
+TEST_CASE_METHOD(EditorFixture, "picker-entry spool selection commits and closes the editor",
                  "[ams_edit_overlay][picker][header_save]") {
-    // Task #13: when the editor is opened directly on the picker (context-menu
+    // When the editor is opened directly on the picker (context-menu
     // "Select spool"), choosing a spool is a one-tap commit — apply + close the
     // whole overlay via the header-Save commit path, firing completion with the
     // applied spool. Spoolman is left unavailable so commit_and_close takes the
@@ -1300,15 +978,15 @@ TEST_CASE_METHOD(LVGLUITestFixture, "picker-entry spool selection commits and cl
         /*open_on_picker=*/true));
     UpdateQueue::instance().drain();
     process_lvgl(10);
-    REQUIRE(access.view() == AmsEditOverlay::kViewSpoolPicker);
+    REQUIRE(access.mode() == AmsEditOverlay::kModeAssign);
 
     access.set_cached_spools(two_spools());
     access.call_render_spool_list("");
     UpdateQueue::instance().drain();
     process_lvgl(10);
 
-    // Select spool #22 (eSUN PETG) from the picker.
-    access.call_handle_spool_selected(22);
+    // Use spool #22 (eSUN PETG) from the list.
+    access.use_spool(22);
     UpdateQueue::instance().drain();
     process_lvgl(10);
 
@@ -1323,7 +1001,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "picker-entry spool selection commits and cl
 }
 
 TEST_CASE_METHOD(OverlayConsumerCommitFixture,
-                 "the editor header names the position in the active backend's own word",
+                 "the editor title names the position in the active backend's own word",
                  "[ams_edit_overlay][i18n]") {
     // The fixture registers an AmsBackendMock, which reports Happy Hare, whose
     // noun is Gate. The title a user reads above the editor has to be the same
@@ -1339,32 +1017,53 @@ TEST_CASE_METHOD(OverlayConsumerCommitFixture,
     UpdateQueue::instance().drain();
     process_lvgl(10);
 
-    // header_bar's title carries text_transform="uppercase", so the rendered
-    // string is the composed title in caps.
+    // The title names the lane.
     lv_obj_t* title = access.widget("header_title");
     REQUIRE(title != nullptr);
-    CHECK(std::string(lv_label_get_text(title)) == "GATE 3");
+    CHECK(std::string(lv_label_get_text(title)).rfind("Gate 3", 0) == 0);
     close_editor_overlay();
 
     // A tool changer's lane is the tool, spelled in the tool number style.
-    backend->set_tool_changer_mode(true);
+    // On the fixture's mock printer, whose database answers the lane write.
+    auto changer = std::make_unique<helix::AmsBackendToolChanger>(&api, &client);
+    changer->set_discovered_tools({"T0", "T1", "T2", "T3"});
+    AmsBackend* tc = changer.get();
+    backend = nullptr;
+    AmsState::instance().set_backend(std::move(changer));
+    REQUIRE(tc->start().success());
+    helix::test::fire_status(
+        client, nlohmann::json{{"toolchanger", {{"status", "ready"}, {"tool_number", 0}}}});
+    UpdateQueue::instance().drain_until_empty();
     SettingsManager::instance().init_subjects();
     SettingsManager::instance().set_tool_number_style_setting(ToolNumberStyleSetting::Gcode);
-    REQUIRE(overlay.show_for_slot(test_screen(), 2, info, nullptr, nullptr));
+    std::vector<std::string> toasts;
+    helix::ui::set_test_toast_hook(
+        [&](ToastSeverity, const std::string& msg, uint32_t) { toasts.push_back(msg); });
+    REQUIRE(overlay.show_for_slot(
+        test_screen(), 2, tc->get_slot_info(2), nullptr,
+        [&](const AmsEditOverlay::EditResult& r) { commit_like_consumer(r); }));
     UpdateQueue::instance().drain();
-    CHECK(std::string(lv_label_get_text(access.widget("header_title"))) == "T2");
+    CHECK(std::string(lv_label_get_text(access.widget("header_title"))).rfind("T2", 0) == 0);
+    // The toast an assign closes with names the lane the same way.
+    access.set_cached_spools(two_spools());
+    access.use_spool(22);
+    UpdateQueue::instance().drain_until_empty();
+    process_lvgl(10);
+    REQUIRE_FALSE(toasts.empty());
+    CHECK(toasts.back().rfind("T2: ", 0) == 0);
+    helix::ui::set_test_toast_hook(nullptr);
+    tc->stop();
     SettingsManager::instance().set_tool_number_style_setting(ToolNumberStyleSetting::Auto);
-    close_editor_overlay();
 }
 
 TEST_CASE_METHOD(OverlayConsumerCommitFixture,
                  "picker-entry relink to a different spool never prompts or PATCHes the old spool",
                  "[ams_edit_overlay][filament_picker][picker][header_save]") {
-    // Task #16 regression: a slot linked to spool A, opened directly on the
-    // picker, then switched to a DIFFERENT spool B is a pure RELINK — not an
-    // edit of A's identity. The old "Different filament?" confirm + identity
-    // PATCH would clobber the wrong Spoolman record. Assert: no confirm modal,
-    // completion fires once with spool B, and NO spool/filament PATCH is sent.
+    // A slot linked to spool A, opened directly on the picker, then switched to a
+    // DIFFERENT spool B is a pure RELINK, not an edit of A's identity. The
+    // "Different filament?" confirm + identity PATCH would clobber the wrong Spoolman record.
+    // Assert: no confirm modal, completion fires once with spool B, and NO spool/filament PATCH is
+    // sent.
 
     // Seed the currently-linked spool A (id 7) so the open-time re-fetch has an
     // authoritative record and leaves original_info_ as A's identity.
@@ -1399,7 +1098,7 @@ TEST_CASE_METHOD(OverlayConsumerCommitFixture,
         /*open_on_picker=*/true));
     UpdateQueue::instance().drain();
     process_lvgl(10);
-    REQUIRE(access.view() == AmsEditOverlay::kViewSpoolPicker);
+    REQUIRE(access.mode() == AmsEditOverlay::kModeAssign);
 
     access.set_cached_spools(two_spools());
     access.call_render_spool_list("");
@@ -1407,7 +1106,7 @@ TEST_CASE_METHOD(OverlayConsumerCommitFixture,
     process_lvgl(10);
 
     // Switch the link to spool #22 (eSUN PETG) — a different material/color.
-    access.call_handle_spool_selected(22);
+    access.use_spool(22);
     UpdateQueue::instance().drain();
     process_lvgl(10);
 
@@ -1431,11 +1130,10 @@ TEST_CASE_METHOD(OverlayConsumerCommitFixture,
 }
 
 TEST_CASE_METHOD(OverlayConsumerCommitFixture,
-                 "two-step relink header Save never prompts or PATCHes the old spool",
+                 "Different Spool then Use never prompts or PATCHes the old spool",
                  "[ams_edit_overlay][filament_picker][picker][header_save]") {
-    // Task #16, two-step variant: reach the picker via Change Filament (not the
-    // one-tap entry), pick a different spool, return to the editor, then tap
-    // header Save. Same relink semantics: no confirm, no PATCH of the old spool.
+    // Through Edit Spool: Different Spool, then Use on another spool.
+    // Same relink semantics: no confirm, no PATCH of the old spool.
 
     SpoolInfo linked_a;
     linked_a.id = 7;
@@ -1465,24 +1163,17 @@ TEST_CASE_METHOD(OverlayConsumerCommitFixture,
     UpdateQueue::instance().drain();
     process_lvgl(10);
 
-    access.call_switch_to_picker(); // Change-Filament entry: clears the shortcut
+    access.call_different_spool(); // Edit Spool's header: Different Spool
     UpdateQueue::instance().drain();
     process_lvgl(10);
-    REQUIRE(access.view() == AmsEditOverlay::kViewSpoolPicker);
+    REQUIRE(access.mode() == AmsEditOverlay::kModeAssign);
 
     access.set_cached_spools(two_spools());
     access.call_render_spool_list("");
     UpdateQueue::instance().drain();
     process_lvgl(10);
 
-    access.call_handle_spool_selected(22); // stages the relink, returns to the editor
-    UpdateQueue::instance().drain();
-    process_lvgl(10);
-    REQUIRE(access.view() == AmsEditOverlay::kViewEditor);
-    REQUIRE_FALSE(fired); // not committed yet
-    REQUIRE(access.working_info().spoolman_id == 22);
-
-    access.call_handle_save(); // header Save on the editor
+    access.use_spool(22);
     UpdateQueue::instance().drain();
     process_lvgl(10);
 
@@ -1502,11 +1193,11 @@ TEST_CASE_METHOD(OverlayConsumerCommitFixture,
 TEST_CASE_METHOD(OverlayConsumerCommitFixture,
                  "active_spool widget completion routes the edit through commit_slot_edit",
                  "[ams_edit_overlay][active_spool][commit]") {
-    // Final-review find: ActiveSpoolWidget is the sixth completion consumer of
-    // the shared edit overlay. Its backend-slot arm used to write the backend
-    // directly (apply_user_edit) — no server active-spool sync, no identity
-    // invalidation. The consumer commit owns both; this drives the widget's
-    // own click → editor → Save path and asserts the server sync fired.
+    // ActiveSpoolWidget is the sixth completion consumer of the shared edit
+    // overlay. Its backend-slot arm must not write the backend directly
+    // (apply_user_edit), which skips the server active-spool sync and the
+    // identity invalidation. The consumer commit owns both; this drives the
+    // widget's own click → editor → Save path and asserts the server sync fired.
 
     // The mock backend starts with slot 0 loaded and current by construction;
     // give that lane a Spoolman link the way a live one carries it.
@@ -1528,7 +1219,7 @@ TEST_CASE_METHOD(OverlayConsumerCommitFixture,
     lv_obj_t* comp =
         static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "panel_widget_active_spool", nullptr));
     REQUIRE(comp != nullptr);
-    ActiveSpoolWidget widget(&api);
+    ActiveSpoolWidget widget("active_spool", &api);
     helix::ui::obj_set_flags(comp, helix::kPanelWidgetTileFlag, true);
     widget.attach_tile(comp, test_screen());
 
@@ -1555,12 +1246,12 @@ TEST_CASE_METHOD(OverlayConsumerCommitFixture,
     const SlotInfo after = backend->get_slot_info(0);
     REQUIRE(after.color_rgb == 0x1E5AA8u);
     REQUIRE(after.spoolman_id == 169);
-    // ...AND the server active-spool sync fired — the old direct-write arm
-    // never did, which is exactly the branch regression this pins.
+    // ...AND the server active-spool sync fired, which a direct backend write
+    // never does.
     REQUIRE(client.spoolman_mock().get_mock_active_spool_id() == 169);
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture,
+TEST_CASE_METHOD(EditorFixture,
                  "editing the linked spool's identity (same spool) still prompts to confirm",
                  "[ams_edit_overlay][filament_picker]") {
     // Contrast with the relink cases: when spoolman_id is UNCHANGED and the
@@ -1626,7 +1317,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     get_printer_state().capabilities_state().set_spoolman_available(false); // restore clean slate
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "a linked slot still saves a color while Spoolman is offline",
+TEST_CASE_METHOD(EditorFixture, "a linked slot still saves a color while Spoolman is offline",
                  "[ams_edit_overlay][spool_edit][1653]") {
     // Colour is the lane's own, not the spool's, so the read-only identity does
     // not reach it: a swatch picked with Spoolman down still saves.
@@ -1669,144 +1360,224 @@ TEST_CASE_METHOD(LVGLUITestFixture, "a linked slot still saves a color while Spo
     CHECK(captured.slot_info.brand == tracked_slot().brand);
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "header-picker selection returns to the editor without closing",
+TEST_CASE_METHOD(EditorFixture, "Use after Different Spool links the lane and closes",
                  "[ams_edit_overlay][picker]") {
-    // Contrast with the picker-entry shortcut: reaching the picker via the header
-    // Spoolman button (switch_to_picker clears opened_on_picker_) keeps the two-step
-    // flow — a selection returns to the editor for review, no completion.
     auto& overlay = get_ams_edit_overlay();
     AmsEditOverlayViewTestAccess access(overlay);
 
     auto* spoolman_subj = lv_xml_get_subject(nullptr, "printer_has_spoolman");
     REQUIRE(spoolman_subj != nullptr);
-    lv_subject_set_int(spoolman_subj, 1);
+    lv_subject_set_int(spoolman_subj, 0); // the local-close branch, no PATCH seam
 
     bool fired = false;
-    REQUIRE(overlay.show_for_slot(test_screen(), 0, untracked_slot(), nullptr,
-                                  [&](const AmsEditOverlay::EditResult&) { fired = true; }));
+    AmsEditOverlay::EditResult captured;
+    REQUIRE(overlay.show_for_slot(test_screen(), 0, tracked_slot(), nullptr,
+                                  [&](const AmsEditOverlay::EditResult& r) {
+                                      fired = true;
+                                      captured = r;
+                                  }));
     UpdateQueue::instance().drain();
     process_lvgl(10);
+    REQUIRE(access.mode() == AmsEditOverlay::kModeEdit);
 
-    access.call_switch_to_picker(); // Change-Filament entry: clears the shortcut
+    access.call_different_spool();
     UpdateQueue::instance().drain();
     process_lvgl(10);
-    REQUIRE(access.view() == AmsEditOverlay::kViewSpoolPicker);
+    REQUIRE(access.mode() == AmsEditOverlay::kModeAssign);
 
     access.set_cached_spools(two_spools());
-    access.call_render_spool_list("");
+    access.use_spool(22);
     UpdateQueue::instance().drain();
     process_lvgl(10);
 
-    access.call_handle_spool_selected(22);
-    UpdateQueue::instance().drain();
-    process_lvgl(10);
-
-    CHECK(access.view() == AmsEditOverlay::kViewEditor);
-    CHECK_FALSE(fired); // no commit — the editor's header Save commits later
-    CHECK(access.working_info().spoolman_id == 22); // staged, awaiting review
-
-    close_editor_overlay();
+    CHECK(fired);
+    CHECK(captured.saved);
+    CHECK(captured.slot_info.spoolman_id == 22);
+    CHECK(captured.slot_info.material == "PETG");
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "picker always offers the setup entry",
-                 "[ams_edit_overlay][picker][setup_entry]") {
+TEST_CASE_METHOD(EditorFixture, "Assign Spool lists the lane's linked spool first, as Current",
+                 "[ams_edit_overlay][picker][preselect][2095]") {
     auto& overlay = get_ams_edit_overlay();
     AmsEditOverlayViewTestAccess access(overlay);
 
-    REQUIRE(overlay.show_for_slot(test_screen(), 0, untracked_slot(), nullptr, nullptr,
-                                  /*open_on_picker=*/true));
-    UpdateQueue::instance().drain();
-    process_lvgl(10);
-
-    lv_obj_t* entry = access.widget("picker_setup_entry");
-    REQUIRE(entry != nullptr);
-    // Present regardless of picker fetch state (loading/empty/content) —
-    // it is the only path forward when the spool list is empty.
-    CHECK_FALSE(lv_obj_is_hidden(entry));
-    CHECK(lv_obj_is_clickable(entry));
-
-    close_editor_overlay();
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "picker marks the slot's linked spool and pins it first",
-                 "[ams_edit_overlay][picker][preselect]") {
-    auto& overlay = get_ams_edit_overlay();
-    AmsEditOverlayViewTestAccess access(overlay);
-
-    // No link: no row marked, Spoolman's order kept. Spool 33 is last, so a link moves it up.
+    // An empty lane pins nothing; a lane linked to spool 33 (last in recency) leads with it.
     const int linked_id = GENERATE(0, 33);
     CAPTURE(linked_id);
-    SlotInfo linked = linked_id ? tracked_slot() : untracked_slot();
-    linked.spoolman_id = linked_id;
-    REQUIRE(overlay.show_for_slot(test_screen(), 0, linked, nullptr, nullptr));
+    SlotInfo lane;
+    if (linked_id) {
+        lane = tracked_slot();
+        lane.spoolman_id = linked_id;
+    }
+    REQUIRE(overlay.show_for_slot(test_screen(), 0, lane, nullptr, nullptr));
     UpdateQueue::instance().drain();
     process_lvgl(10);
+    if (linked_id) {
+        REQUIRE(access.mode() == AmsEditOverlay::kModeEdit);
+        access.call_different_spool();
+        UpdateQueue::instance().drain();
+        process_lvgl(10);
+    }
+    REQUIRE(access.mode() == AmsEditOverlay::kModeAssign);
     access.set_cached_spools(three_spools());
     lv_obj_t* list = access.widget("picker_spool_list");
     REQUIRE(list != nullptr);
-    const auto rows_for = [&](const char* filter) {
-        access.call_render_spool_list(filter);
-        UpdateQueue::instance().drain();
-        process_lvgl(10);
-        std::vector<int> ids;
+    const auto current_rows = [&] {
+        std::vector<int> rows;
         for (uint32_t i = 0; i < lv_obj_get_child_count(list); ++i) {
             lv_obj_t* row = lv_obj_get_child(list, static_cast<int32_t>(i));
-            ids.push_back(static_cast<int>(reinterpret_cast<intptr_t>(lv_obj_get_user_data(row))));
+            lv_obj_t* current = lv_obj_find_by_name(row, "row_current");
+            lv_obj_t* use = lv_obj_find_by_name(row, "row_use");
+            REQUIRE(current != nullptr);
+            REQUIRE(use != nullptr);
+            // Current stands in for Use: never both, never neither.
+            CHECK(lv_obj_is_hidden(current) != lv_obj_is_hidden(use));
+            if (!lv_obj_is_hidden(current)) {
+                rows.push_back(static_cast<int>(i));
+            }
         }
-        return ids;
+        return rows;
     };
 
-    CHECK(rows_for("") ==
+    access.call_render_spool_list("");
+    process_lvgl(10);
+    CHECK(access.listed_ids() ==
           (linked_id ? std::vector<int>{33, 11, 22} : std::vector<int>{11, 22, 33}));
-    CHECK(marked_spool_ids(list) == std::vector<int>(linked_id ? 1 : 0, 33));
+    CHECK(current_rows() == std::vector<int>(linked_id ? 1 : 0, 0));
 
-    // Spools 22 and 33 are both eSUN: the linked one still leads the survivors.
-    CHECK(rows_for("esun") == (linked_id ? std::vector<int>{33, 22} : std::vector<int>{22, 33}));
-    CHECK(marked_spool_ids(list) == std::vector<int>(linked_id ? 1 : 0, 33));
+    // The search still applies to it; filtered out, no row is Current.
+    access.call_render_spool_list("polymaker");
+    process_lvgl(10);
+    CHECK(access.listed_ids() == std::vector<int>{11});
+    CHECK(current_rows().empty());
 
-    // The search applies to the linked spool too: filtered out, nothing is marked.
-    CHECK(rows_for("polymaker") == std::vector<int>{11});
-    CHECK(marked_spool_ids(list).empty());
+    // Older than the row budget's most recent spools, it still leads.
+    std::vector<SpoolInfo> many;
+    for (int id = 100; id < 100 + static_cast<int>(spool_assign::kMaxListedSpools) + 5; ++id) {
+        SpoolInfo spool;
+        spool.id = id;
+        spool.vendor = "Generic";
+        spool.material = "PLA";
+        many.push_back(spool);
+    }
+    if (linked_id) {
+        SpoolInfo linked;
+        linked.id = linked_id;
+        linked.material = "ABS";
+        many.push_back(linked);
+    }
+    access.set_cached_spools(many);
+    access.call_render_spool_list("");
+    process_lvgl(10);
+    const auto ids = access.listed_ids();
+    REQUIRE(ids.size() == spool_assign::kMaxListedSpools);
+    CHECK(ids.front() == (linked_id ? linked_id : 100));
     close_editor_overlay();
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "header Save shows on the editor, hides on picker/color",
+TEST_CASE_METHOD(EditorFixture, "the New Spool list always offers Not Listed? Add New Spool",
+                 "[ams_edit_overlay][picker][setup_entry]") {
+    auto& overlay = get_ams_edit_overlay();
+    AmsEditOverlayViewTestAccess access(overlay);
+    auto* spoolman_subj = lv_xml_get_subject(nullptr, "printer_has_spoolman");
+    REQUIRE(spoolman_subj != nullptr);
+
+    bool spoolman = true;
+    SECTION("spools listed") {
+        lv_subject_set_int(spoolman_subj, 1);
+        REQUIRE(overlay.show_for_slot(test_screen(), 0, untracked_slot(), nullptr, nullptr,
+                                      /*open_on_picker=*/true));
+        UpdateQueue::instance().drain();
+        access.set_cached_spools(two_spools());
+        access.call_render_spool_list("");
+    }
+    SECTION("nothing matches the search") {
+        lv_subject_set_int(spoolman_subj, 1);
+        REQUIRE(overlay.show_for_slot(test_screen(), 0, untracked_slot(), nullptr, nullptr,
+                                      /*open_on_picker=*/true));
+        UpdateQueue::instance().drain();
+        access.set_cached_spools(two_spools());
+        access.call_render_spool_list("zzzz nothing matches");
+        CHECK(access.listed_ids().empty());
+    }
+    SECTION("no Spoolman") {
+        spoolman = false;
+        lv_subject_set_int(spoolman_subj, 0);
+        REQUIRE(overlay.show_for_slot(test_screen(), 0, untracked_slot(), nullptr, nullptr,
+                                      /*open_on_picker=*/true));
+        UpdateQueue::instance().drain();
+    }
+    process_lvgl(10);
+    REQUIRE(access.page() == AmsEditOverlay::kPageList);
+    CHECK(access.shown("btn_add_new"));
+    CHECK(access.shown("picker_search") == spoolman);
+
+    // It opens the Filament screen on a new spool, offering Spoolman where it is set up.
+    access.click("btn_add_new");
+    process_lvgl(10);
+    CHECK(access.page() == AmsEditOverlay::kPageFilament);
+    CHECK(access.adding() == 1);
+    CHECK(access.shown("add_to_spoolman_check") == spoolman);
+    CHECK(access.dropdown_selected("dropdown_brand") == "Generic");
+    close_editor_overlay();
+}
+
+TEST_CASE_METHOD(EditorFixture,
+                 "an empty lane opens on its empty page and a filled one on its summary",
                  "[ams_edit_overlay][views]") {
+    // The Save gate reads the lane-records subject, which must exist when the
+    // editor is built, as it does in the app.
+    AmsState::instance().init_subjects(true);
     auto& overlay = get_ams_edit_overlay();
     AmsEditOverlayViewTestAccess access(overlay);
 
-    REQUIRE(overlay.show_for_slot(test_screen(), 0, untracked_slot(), nullptr, nullptr));
-    UpdateQueue::instance().drain();
-    process_lvgl(10);
-
-    auto* hide_subj = lv_xml_get_subject(nullptr, "ams_edit_save_hidden");
-    REQUIRE(hide_subj != nullptr);
-    auto* save_dis = lv_xml_get_subject(nullptr, "ams_edit_save_disabled");
-    REQUIRE(save_dis != nullptr);
-    REQUIRE(lv_subject_get_int(hide_subj) == 0); // editor: visible
-
-    access.call_set_view(AmsEditOverlay::kViewSpoolPicker);
-    REQUIRE(lv_subject_get_int(hide_subj) == 1); // picker: hidden
-
-    // Editor: Save stays VISIBLE and is disabled while nothing is dirty —
-    // the dropdowns stage into working_info_ only through Save.
-    access.call_set_view(AmsEditOverlay::kViewEditor);
-    REQUIRE(lv_subject_get_int(hide_subj) == 0);
-    REQUIRE_FALSE(access.is_dirty());
-    CHECK(lv_subject_get_int(save_dis) == 1);
-
-    access.call_set_view(AmsEditOverlay::kViewColor);
-    REQUIRE(lv_subject_get_int(hide_subj) == 1); // color: hidden
-
-    access.call_set_view(AmsEditOverlay::kViewEditor);
-    REQUIRE(lv_subject_get_int(hide_subj) == 0);
-    // Overview: dirty-gated — a clean slot keeps Save disabled.
-    CHECK(lv_subject_get_int(save_dis) == 1);
-
+    SECTION("empty lane") {
+        REQUIRE(overlay.show_for_slot(test_screen(), 0, SlotInfo{}, nullptr, nullptr));
+        UpdateQueue::instance().drain();
+        process_lvgl(10);
+        CHECK(access.mode() == AmsEditOverlay::kModeAssign);
+        CHECK(access.page() == AmsEditOverlay::kPageEmpty);
+        CHECK(access.shown("empty_card"));
+        CHECK(access.shown("btn_choose_spool"));
+        // Nothing recorded: no last-held filament to repeat.
+        CHECK_FALSE(access.shown("btn_same_filament"));
+        CHECK_FALSE(access.shown("summary_page"));
+    }
+    SECTION("a lane its sensor reads empty, still recording its filament") {
+        SlotInfo ran_out = untracked_slot();
+        ran_out.status = SlotStatus::EMPTY;
+        REQUIRE(overlay.show_for_slot(test_screen(), 0, ran_out, nullptr, nullptr));
+        UpdateQueue::instance().drain();
+        process_lvgl(10);
+        CHECK(access.page() == AmsEditOverlay::kPageEmpty);
+        CHECK(access.shown("btn_same_filament"));
+        CHECK(access.subject_text("ams_edit_last_material") ==
+              "PETG · " + helix::ams::slot_color_name(0xFF6600));
+    }
+    SECTION("lane with a spool") {
+        REQUIRE(overlay.show_for_slot(test_screen(), 0, untracked_slot(), nullptr, nullptr));
+        UpdateQueue::instance().drain();
+        process_lvgl(10);
+        CHECK(access.mode() == AmsEditOverlay::kModeEdit);
+        CHECK(access.page() == AmsEditOverlay::kPageSummary);
+        CHECK(access.shown("summary_card"));
+        CHECK(access.shown("btn_hdr_new_spool"));
+        CHECK_FALSE(access.shown("empty_page"));
+        // Save is dirty-gated: a clean lane keeps it shut, an edit opens it.
+        lv_subject_t* records = lv_xml_get_subject(nullptr, "ams_lane_records_ready");
+        REQUIRE(records != nullptr);
+        lv_subject_set_int(records, 1);
+        REQUIRE_FALSE(access.is_dirty());
+        UpdateQueue::instance().drain();
+        CHECK(lv_obj_has_state(access.widget("btn_edit_save"), LV_STATE_DISABLED));
+        access.call_apply_weight(321);
+        UpdateQueue::instance().drain();
+        CHECK_FALSE(lv_obj_has_state(access.widget("btn_edit_save"), LV_STATE_DISABLED));
+    }
     close_editor_overlay();
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "weightless slot opens clean — no fabricated weights",
+TEST_CASE_METHOD(EditorFixture, "weightless slot opens clean — no fabricated weights",
                  "[ams_edit_overlay][dirty]") {
     auto& overlay = get_ams_edit_overlay();
     AmsEditOverlayViewTestAccess access(overlay);
@@ -1871,8 +1642,7 @@ TEST_CASE("build_spool_patches splits spool-level vs filament-level fields",
     CHECK(empty_filament.empty());
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "a failed Spoolman save keeps the editor open and commits nothing",
+TEST_CASE_METHOD(EditorFixture, "a failed Spoolman save keeps the editor open and commits nothing",
                  "[ams_edit_overlay][spool_edit]") {
     // A save that did not reach Spoolman has changed nothing anywhere, so the
     // editor stays on the user's edit rather than closing on a local commit
@@ -1925,8 +1695,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     close_editor_overlay();
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "a failed Spoolman write keeps the editor open on the staged edit",
+TEST_CASE_METHOD(EditorFixture, "a failed Spoolman write keeps the editor open on the staged edit",
                  "[ams_edit_overlay][spoolman][failure]") {
     // A weight-only edit (spool-level, no identity move) reaches the Spoolman
     // write with no prompt - and with every request failing, nothing is
@@ -1981,7 +1750,103 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     close_editor_overlay();
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture,
+namespace {
+
+// A tracked slot linked to Spoolman spool 7, with the Spoolman mock holding it.
+struct SpoolmanSaveRig {
+    PrinterState state;
+    MoonrakerClientMock client;
+    MoonrakerAPIMock api{client, state};
+
+    SpoolmanSaveRig() {
+        SpoolInfo linked;
+        linked.id = 7;
+        linked.filament_id = 3;
+        linked.vendor = "Bambu Lab";
+        linked.material = "ASA";
+        linked.color_hex = "8A949E";
+        client.spoolman_mock().get_mock_spools().push_back(linked);
+        auto* spoolman_subj = lv_xml_get_subject(nullptr, "printer_has_spoolman");
+        REQUIRE(spoolman_subj != nullptr);
+        lv_subject_set_int(spoolman_subj, 1);
+        get_printer_state().capabilities_state().set_spoolman_available(true);
+        UpdateQueue::instance().drain();
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(EditorFixture, "a slow Spoolman write shows the save spinner until it answers",
+                 "[ams_edit_overlay][spoolman][save_spinner]") {
+    SpoolmanSaveRig rig;
+    auto& overlay = get_ams_edit_overlay();
+    AmsEditOverlayViewTestAccess access(overlay);
+    REQUIRE(overlay.show_for_slot(test_screen(), 0, tracked_slot(), &rig.api, nullptr));
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+
+    SlotInfo weighed = access.working_info();
+    weighed.remaining_weight_g = 500;
+    access.set_working_info(weighed);
+    rig.client.defer_next("server.spoolman.proxy");
+    access.call_handle_save();
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+
+    // The write is out and unanswered: Save is held and shows its spinner.
+    CHECK(access.save_disabled() == 1);
+    CHECK(access.save_state() == AmsEditOverlayViewTestAccess::kSaveWaiting);
+    CHECK(access.save_op() == 1);
+
+    rig.client.fire_deferred_error("server.spoolman.proxy",
+                                   MoonrakerError::unknown("spoolman unreachable"));
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+    UpdateQueue::instance().drain();
+    CHECK(access.save_state() == AmsEditOverlayViewTestAccess::kSaveFailed);
+    CHECK(access.save_op() == 0);
+    CHECK(access.save_disabled() == 0);
+
+    close_editor_overlay();
+}
+
+TEST_CASE_METHOD(EditorFixture, "a slow Spoolman notes PATCH shows the save spinner too",
+                 "[ams_edit_overlay][spoolman][save_spinner]") {
+    SpoolmanSaveRig rig;
+    auto& overlay = get_ams_edit_overlay();
+    AmsEditOverlayViewTestAccess access(overlay);
+    REQUIRE(overlay.show_for_slot(test_screen(), 0, tracked_slot(), &rig.api, nullptr));
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+    access.click("summary_card");
+    access.click("more_row");
+    process_lvgl(10);
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+    access.set_detail_field("detail_field_comment", "keep dry");
+    UpdateQueue::instance().drain();
+    REQUIRE(access.is_dirty());
+
+    rig.client.defer_next("server.spoolman.proxy");
+    access.call_handle_save();
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+
+    CHECK(access.save_state() == AmsEditOverlayViewTestAccess::kSaveWaiting);
+    CHECK(access.save_op() == 1);
+
+    rig.client.fire_deferred_error("server.spoolman.proxy",
+                                   MoonrakerError::unknown("spoolman unreachable"));
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+    UpdateQueue::instance().drain();
+    CHECK(access.save_op() == 0);
+    CHECK(access.save_state() != AmsEditOverlayViewTestAccess::kSaveWaiting);
+
+    close_editor_overlay();
+}
+
+TEST_CASE_METHOD(EditorFixture,
                  "an incomplete new spool keeps the editor open and names what is missing",
                  "[ams_edit_overlay][spool_edit]") {
     // "It's a new spool" creates a filament, and Spoolman identifies one by
@@ -2153,6 +2018,15 @@ TEST_CASE_METHOD(OverlayConsumerCommitFixture,
     process_lvgl(10);
 }
 
+TEST_CASE("AmsEditOverlay::temps_line shows one temperature for equal ends and leaves out unknowns",
+          "[ams_edit_overlay][temps]") {
+    CHECK(AmsEditOverlay::temps_line(200, 230, 60) == "Nozzle 200-230°C \xC2\xB7 Bed 60°C");
+    CHECK(AmsEditOverlay::temps_line(210, 210, 60) == "Nozzle 210°C \xC2\xB7 Bed 60°C");
+    CHECK(AmsEditOverlay::temps_line(210, 210, 0) == "Nozzle 210°C");
+    CHECK(AmsEditOverlay::temps_line(0, 0, 60) == "Bed 60°C");
+    CHECK(AmsEditOverlay::temps_line(0, 0, 0).empty());
+}
+
 TEST_CASE("AmsEditOverlay::save_is_disabled holds Save shut while a save is in flight",
           "[ams_edit_overlay][spool_edit]") {
     // The rule as a rule, with no editor around it: the async seam a live save
@@ -2170,9 +2044,7 @@ TEST_CASE("AmsEditOverlay::save_is_disabled holds Save shut while a save is in f
     }
 }
 
-// ============================================================================
 // Identity dropdown form: pure selection rules + option publishing
-// ============================================================================
 
 TEST_CASE("selection_from_slot splits family/variant/brand", "[ams_edit_overlay][dropdown]") {
     SlotInfo info;
@@ -2202,7 +2074,7 @@ TEST_CASE("selection_from_slot splits family/variant/brand", "[ams_edit_overlay]
     CHECK(blank.brand == "Generic");
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "apply_family_change pins the brand/variant reset rules",
+TEST_CASE_METHOD(EditorFixture, "apply_family_change pins the brand/variant reset rules",
                  "[ams_edit_overlay][dropdown]") {
     auto catalog = helix::printer::FilamentCatalog::load_full();
 
@@ -2244,8 +2116,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "apply_family_change pins the brand/variant 
     CHECK(dropped.variant == "Basic");
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "editor dropdowns publish families, variants, Generic-first brands",
+TEST_CASE_METHOD(EditorFixture, "editor dropdowns publish families, variants, Generic-first brands",
                  "[ams_edit_overlay][dropdown]") {
     auto& overlay = get_ams_edit_overlay();
     AmsEditOverlayViewTestAccess access(overlay);
@@ -2289,7 +2160,7 @@ std::vector<std::string> split_options(const std::string& options) {
 }
 } // namespace
 
-TEST_CASE_METHOD(LVGLUITestFixture, "every identity dropdown stages its pick through value_changed",
+TEST_CASE_METHOD(EditorFixture, "every identity dropdown stages its pick through value_changed",
                  "[ams_edit_overlay][dropdown][callback]") {
     auto& overlay = get_ams_edit_overlay();
     AmsEditOverlayViewTestAccess access(overlay);
@@ -2305,12 +2176,11 @@ TEST_CASE_METHOD(LVGLUITestFixture, "every identity dropdown stages its pick thr
     CHECK(access.sel().family == "PLA");
     CHECK(access.save_disabled() == 0);
 
-    // Variant, through the split layout's twin: both layouts are wired.
-    const auto variants = split_options(access.dropdown_options("dropdown_variant_split"));
-    REQUIRE(variants.size() > 1);
-    REQUIRE(access.pick_dropdown("dropdown_variant_split", variants[1]));
+    // A precise type in the same list sets the family and the variant at once.
+    REQUIRE(access.pick_dropdown("dropdown_material", "PLA-CF"));
     process_lvgl(5);
-    CHECK(access.sel().variant == variants[1]);
+    CHECK(access.sel().family == "PLA");
+    CHECK(access.sel().variant == "CF");
 
     // Brand: the first maker after Generic, which reveals the product row.
     const auto brands = split_options(access.dropdown_options("dropdown_brand"));
@@ -2331,34 +2201,59 @@ TEST_CASE_METHOD(LVGLUITestFixture, "every identity dropdown stages its pick thr
     close_editor_overlay();
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "unknown material shows as its own selected family option",
-                 "[ams_edit_overlay][dropdown]") {
+// A value the catalog cannot place still opens selected, so an untouched
+// open+save keeps it: an unknown family, or a product named without a catalog
+// id (the CFS fork's NAME), which opens on that product rather than the
+// brand's first line.
+TEST_CASE_METHOD(EditorFixture, "values the catalog cannot place open selected",
+                 "[ams_edit_overlay][dropdown][product]") {
     auto& overlay = get_ams_edit_overlay();
     AmsEditOverlayViewTestAccess access(overlay);
-
     SlotInfo info = untracked_slot();
-    info.material = "MysteryBlend";
-    info.brand = "NoName Co";
-    REQUIRE(overlay.show_for_slot(test_screen(), 0, info, nullptr, nullptr));
-    UpdateQueue::instance().drain();
-    process_lvgl(10);
+    auto open = [&] {
+        REQUIRE(overlay.show_for_slot(test_screen(), 0, info, nullptr, nullptr));
+        UpdateQueue::instance().drain();
+        process_lvgl(10);
+    };
 
-    // The catalog does not know the family, so it is the dropdown's selected
-    // entry and
-    // an untouched open+save changes nothing (selection not moved).
-    CHECK(access.dropdown_selected("dropdown_material") == "MysteryBlend");
-    CHECK(access.sel().family == "MysteryBlend");
-    CHECK(access.sel().brand == "NoName Co");
-    CHECK_FALSE(access.is_dirty());
-    access.call_handle_save();
-    UpdateQueue::instance().drain();
-    process_lvgl(10);
-    // Round-tripped: the commit carried the unknown values verbatim.
-    CHECK(access.working_info().material == "MysteryBlend");
-    CHECK(access.working_info().brand == "NoName Co");
+    SECTION("an unknown material is its own family option") {
+        info.material = "MysteryBlend";
+        info.brand = "NoName Co";
+        open();
+        CHECK(access.dropdown_selected("dropdown_material") == "MysteryBlend");
+        CHECK(access.sel().family == "MysteryBlend");
+        CHECK(access.sel().brand == "NoName Co");
+        CHECK_FALSE(access.is_dirty());
+        access.call_handle_save();
+        UpdateQueue::instance().drain();
+        process_lvgl(10);
+        // Round-tripped: the commit carried the unknown values verbatim.
+        CHECK(access.working_info().material == "MysteryBlend");
+        CHECK(access.working_info().brand == "NoName Co");
+    }
+    SECTION("a product named without a catalog id selects that catalog line") {
+        info.material = "PLA";
+        info.brand = "Creality";
+        info.product_name = "Hyper PLA";
+        REQUIRE(info.catalog_id.empty());
+        open();
+        CHECK(access.dropdown_selected("dropdown_product") == "Hyper PLA");
+        CHECK(access.sel().product_id == "creality-hyper-pla");
+        CHECK_FALSE(access.is_dirty());
+        close_editor_overlay();
+    }
+    SECTION("a product name the catalog does not carry shows as itself") {
+        info.material = "PLA";
+        info.brand = "Creality";
+        info.product_name = "Shop Special";
+        open();
+        CHECK(access.dropdown_selected("dropdown_product") == "Shop Special");
+        CHECK(access.sel().product_id.empty());
+        close_editor_overlay();
+    }
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "weight pill keypad stages remaining grams",
+TEST_CASE_METHOD(EditorFixture, "weight pill keypad stages remaining grams",
                  "[ams_edit_overlay][weight]") {
     auto& overlay = get_ams_edit_overlay();
     AmsEditOverlayViewTestAccess access(overlay);
@@ -2377,7 +2272,8 @@ TEST_CASE_METHOD(LVGLUITestFixture, "weight pill keypad stages remaining grams",
     CHECK(access.is_dirty());
     close_editor_overlay();
 
-    // A weightless slot: the same number is the honest first total.
+    // A weightless slot: the summary showed a full spool of the default size,
+    // and a typed weight is what is left of that.
     SlotInfo bare = untracked_slot();
     bare.remaining_weight_g = -1;
     bare.total_weight_g = -1;
@@ -2387,11 +2283,110 @@ TEST_CASE_METHOD(LVGLUITestFixture, "weight pill keypad stages remaining grams",
     access.call_apply_weight(750);
     UpdateQueue::instance().drain();
     CHECK(access.working_info().remaining_weight_g == 750);
-    CHECK(access.working_info().total_weight_g == 750);
+    CHECK(access.working_info().total_weight_g == spool_assign::kDefaultSpoolGrams);
     close_editor_overlay();
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "Reset to tag restores identity, not just the colour",
+// An unweighed lane with no material opens on Assign Spool, whose size chips
+// say what the spool going in weighs: 1 kg until another chip or a typed
+// weight says otherwise. Back's Save commits the same form.
+TEST_CASE_METHOD(EditorFixture, "a new spool on an unweighed lane saves as 1 kg",
+                 "[ams_edit_overlay][weight][afc-edit-echo][spool-assign]") {
+    auto* spoolman_subj = lv_xml_get_subject(nullptr, "printer_has_spoolman");
+    REQUIRE(spoolman_subj != nullptr);
+    lv_subject_set_int(spoolman_subj, 0); // the local commit, no Spoolman save
+    auto& overlay = get_ams_edit_overlay();
+    AmsEditOverlayViewTestAccess access(overlay);
+
+    SlotInfo fresh = untracked_slot_without_weights();
+    fresh.material.clear();
+    bool fired = false;
+    AmsEditOverlay::EditResult result;
+    REQUIRE(overlay.show_for_slot(test_screen(), 0, fresh, nullptr,
+                                  [&](const AmsEditOverlay::EditResult& r) {
+                                      fired = true;
+                                      result = r;
+                                  }));
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+    REQUIRE(access.mode() == AmsEditOverlay::kModeAssign);
+
+    float want_remaining = 1000.0f;
+    SECTION("a material on a lane with none: a 1 kg spool") {
+        REQUIRE(access.pick_dropdown("dropdown_material", "PLA"));
+    }
+    SECTION("a weight typed beside it stands") {
+        REQUIRE(access.pick_dropdown("dropdown_material", "PLA"));
+        access.call_apply_weight(0);
+        want_remaining = 0.0f;
+    }
+    SECTION("a colour alone is a spool of the material the form shows") {
+        access.call_apply_color(0x00FF00);
+    }
+    access.call_handle_save();
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+
+    REQUIRE(fired);
+    CHECK(result.slot_info.material == "PLA");
+    CHECK(result.slot_info.remaining_weight_g == Catch::Approx(want_remaining));
+    CHECK(result.slot_info.total_weight_g == Catch::Approx(1000.0f));
+}
+
+TEST_CASE_METHOD(EditorFixture, "Assign Spool keeps the weight a lane with no material reads",
+                 "[ams_edit_overlay][weight][spool-assign]") {
+    auto* spoolman_subj = lv_xml_get_subject(nullptr, "printer_has_spoolman");
+    REQUIRE(spoolman_subj != nullptr);
+    lv_subject_set_int(spoolman_subj, 0); // the local commit, no Spoolman save
+    auto& overlay = get_ams_edit_overlay();
+    AmsEditOverlayViewTestAccess access(overlay);
+
+    // An AFC lane tracking 640 g of a 1 kg spool, its material not yet named.
+    SlotInfo reading = untracked_slot_without_weights();
+    reading.material.clear();
+    reading.remaining_weight_g = 640.0f;
+    reading.total_weight_g = 1000.0f;
+    bool fired = false;
+    AmsEditOverlay::EditResult result;
+    REQUIRE(overlay.show_for_slot(test_screen(), 0, reading, nullptr,
+                                  [&](const AmsEditOverlay::EditResult& r) {
+                                      fired = true;
+                                      result = r;
+                                  }));
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+    REQUIRE(access.mode() == AmsEditOverlay::kModeAssign);
+    CHECK(access.subject_text("ams_edit_weight_text") == "640 g of 1 kg · 64%");
+
+    REQUIRE(access.pick_dropdown("dropdown_material", "PLA"));
+    access.call_assign_local();
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+    REQUIRE(fired);
+    CHECK(result.slot_info.remaining_weight_g == Catch::Approx(640.0f));
+    CHECK(result.slot_info.total_weight_g == Catch::Approx(1000.0f));
+}
+
+TEST_CASE_METHOD(EditorFixture, "relabelling a lane that already had a material keeps its weight",
+                 "[ams_edit_overlay][weight][afc-edit-echo]") {
+    auto& overlay = get_ams_edit_overlay();
+    AmsEditOverlayViewTestAccess access(overlay);
+
+    SlotInfo spent = untracked_slot_without_weights();
+    spent.material = "PETG";
+    REQUIRE(overlay.show_for_slot(test_screen(), 0, spent, nullptr, nullptr));
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+
+    SlotInfo edited = access.working_info();
+    edited.material = "PLA";
+    access.set_working_info(edited);
+    CHECK(access.saving().remaining_weight_g < 0.0f);
+    CHECK(access.saving().total_weight_g < 0.0f);
+    close_editor_overlay();
+}
+
+TEST_CASE_METHOD(EditorFixture, "Reset to tag restores identity, not just the colour",
                  "[ams_edit_overlay][dropdown][tag]") {
     auto& overlay = get_ams_edit_overlay();
     AmsEditOverlayViewTestAccess access(overlay);
@@ -2453,7 +2448,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Reset to tag restores identity, not just th
     close_editor_overlay();
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "a dropdown pick refreshes the temperature line",
+TEST_CASE_METHOD(EditorFixture, "a dropdown pick refreshes the temperature line",
                  "[ams_edit_overlay][dropdown][r10]") {
     auto& overlay = get_ams_edit_overlay();
     AmsEditOverlayViewTestAccess access(overlay);
@@ -2481,7 +2476,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "a dropdown pick refreshes the temperature l
     close_editor_overlay();
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "a More-section edit lights Save and stages on it",
+TEST_CASE_METHOD(EditorFixture, "a More-section edit lights Save and stages on it",
                  "[ams_edit_overlay][more]") {
     auto& overlay = get_ams_edit_overlay();
     AmsEditOverlayViewTestAccess access(overlay);
@@ -2508,9 +2503,9 @@ TEST_CASE_METHOD(LVGLUITestFixture, "a More-section edit lights Save and stages 
     close_editor_overlay();
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "the open More section scrolls into reach, unclipped",
+TEST_CASE_METHOD(EditorFixture, "the Spoolman Details page shows its fields whole, unscrolled",
                  "[ams_edit_overlay][more]") {
-    // The More toggle exists only on a Spoolman-linked slot.
+    // The details row exists only on a Spoolman-linked slot.
     auto* spoolman_subj = lv_xml_get_subject(nullptr, "printer_has_spoolman");
     REQUIRE(spoolman_subj != nullptr);
     lv_subject_set_int(spoolman_subj, 1);
@@ -2524,33 +2519,29 @@ TEST_CASE_METHOD(LVGLUITestFixture, "the open More section scrolls into reach, u
     UpdateQueue::instance().drain();
     process_lvgl(10);
     REQUIRE(access.is_managed() == 1);
-    access.toggle_more();
-    UpdateQueue::instance().drain();
+    access.click("summary_card");
+    access.click("more_row");
     process_lvgl(10);
+    REQUIRE(access.page() == AmsEditOverlay::kPageDetails);
 
     lv_obj_t* content = access.widget("overlay_content");
     lv_obj_t* comment = access.widget("detail_field_comment");
     REQUIRE(content);
     REQUIRE(comment);
+    REQUIRE(access.shown("detail_field_comment"));
     lv_obj_update_layout(content);
-    REQUIRE_FALSE(lv_obj_is_hidden(lv_obj_get_parent(lv_obj_get_parent(comment))));
-
     lv_area_t field;
     lv_area_t box;
     lv_obj_get_coords(comment, &field);
     lv_obj_get_coords(content, &box);
-    // At 800x480 the open section runs past the viewport, so only scrolling reaches it.
-    REQUIRE(field.y2 > box.y2);
+    CHECK(field.y2 <= box.y2);
+    CHECK(lv_obj_get_scroll_bottom(content) <= 0);
 
-    // No container between the field and the scroller clips it.
-    for (lv_obj_t* p = lv_obj_get_parent(comment); p && p != content; p = lv_obj_get_parent(p)) {
-        lv_area_t a;
-        lv_obj_get_coords(p, &a);
-        CAPTURE(lv_obj_get_name(p), a.y2, field.y2);
-        CHECK(field.y2 <= a.y2);
-    }
-    // The scroller's extent covers the field's bottom edge.
-    CHECK(field.y2 <= box.y2 + lv_obj_get_scroll_bottom(content));
+    // Back returns to the Filament screen, then the summary.
+    access.call_handle_back();
+    CHECK(access.page() == AmsEditOverlay::kPageFilament);
+    access.call_handle_back();
+    CHECK(access.page() == AmsEditOverlay::kPageSummary);
 
     close_editor_overlay();
     get_printer_state().capabilities_state().set_spoolman_available(false);
@@ -2558,7 +2549,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "the open More section scrolls into reach, u
     process_lvgl(10);
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "a picker relink reseeds the More section to the new spool",
+TEST_CASE_METHOD(EditorFixture, "a scanned relink reseeds the More section to the new spool",
                  "[ams_edit_overlay][more][relink]") {
     // The More fields must describe the spool the slot NOW names, and the
     // Save PATCH must target that spool's record, never the one the editor
@@ -2589,9 +2580,8 @@ TEST_CASE_METHOD(LVGLUITestFixture, "a picker relink reseeds the More section to
     UpdateQueue::instance().drain();
     process_lvgl(10);
 
-    // Relink to spool B through the picker path.
-    access.set_cached_spools({spool_b});
-    access.call_handle_spool_selected(22);
+    // Relink to spool B by scanning its label.
+    access.scan_spool(spool_b);
     UpdateQueue::instance().drain();
     process_lvgl(10);
 
@@ -2621,7 +2611,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "a picker relink reseeds the More section to
     UpdateQueue::instance().drain();
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "a combined material+notes save loses neither",
+TEST_CASE_METHOD(EditorFixture, "a combined material+notes save loses neither",
                  "[ams_edit_overlay][more][combined]") {
     // The identity prompt owns the save, and the Notes edit rides the
     // Update arm instead of being dropped.
@@ -2692,7 +2682,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "a combined material+notes save loses neithe
     UpdateQueue::instance().drain();
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "a linked slot's family change refreshes the temps line",
+TEST_CASE_METHOD(EditorFixture, "a linked slot's family change refreshes the temps line",
                  "[ams_edit_overlay][r10][linked]") {
     // A linked slot carries its spool's stored range; a family pick must
     // show the picked family's range, not the stored one.
@@ -2763,17 +2753,10 @@ SpoolInfo& mock_spool(MoonrakerClientMock& client, int id) {
     return *it;
 }
 
-void set_spoolman_available(bool available) {
-    auto* spoolman_subj = lv_xml_get_subject(nullptr, "printer_has_spoolman");
-    REQUIRE(spoolman_subj != nullptr);
-    lv_subject_set_int(spoolman_subj, available ? 1 : 0);
-    get_printer_state().capabilities_state().set_spoolman_available(available);
-    UpdateQueue::instance().drain();
-}
 } // namespace
 
 /// The UI fixture plus a mock printer and API of the case's own.
-struct MockApiUiFixture : LVGLUITestFixture {
+struct MockApiUiFixture : EditorFixture {
     PrinterState state;
     MoonrakerClientMock client;
     MoonrakerAPIMock api{client, state};
@@ -2805,8 +2788,7 @@ TEST_CASE_METHOD(MockApiUiFixture, "a relink never carries the old spool's More 
     process_lvgl(10);
     REQUIRE(access.field_text("detail_field_location") == "Dry box 1");
 
-    access.set_cached_spools({spool_b});
-    access.call_handle_spool_selected(22);
+    access.scan_spool(spool_b);
     // Before B's record lands the fields are blank, not A's.
     CHECK(access.field_text("detail_field_location").empty());
     CHECK(access.field_text("detail_field_comment").empty());
@@ -2856,8 +2838,7 @@ TEST_CASE_METHOD(MockApiUiFixture, "a late spool record never overwrites a relin
     other.id = 31;
     other.vendor = "Sunlu";
     other.material = "PETG";
-    access.set_cached_spools({other});
-    access.call_handle_spool_selected(31);
+    access.scan_spool(other);
     UpdateQueue::instance().drain();
     process_lvgl(10);
     CHECK(access.working_info().spoolman_id == 31);
@@ -2867,7 +2848,8 @@ TEST_CASE_METHOD(MockApiUiFixture, "a late spool record never overwrites a relin
     set_spoolman_available(false);
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "picker-entry then Back builds the editor from this slot alone",
+TEST_CASE_METHOD(EditorFixture,
+                 "pick-a-spool entry then Back builds Edit Spool from this slot alone",
                  "[ams_edit_overlay][picker][session]") {
     auto& overlay = get_ams_edit_overlay();
     AmsEditOverlayViewTestAccess access(overlay);
@@ -2886,13 +2868,15 @@ TEST_CASE_METHOD(LVGLUITestFixture, "picker-entry then Back builds the editor fr
     REQUIRE(overlay.show_for_slot(test_screen(), 1, untracked_slot(), nullptr, nullptr, true));
     UpdateQueue::instance().drain();
     process_lvgl(10);
-    REQUIRE(access.view() == AmsEditOverlay::kViewSpoolPicker);
+    REQUIRE(access.mode() == AmsEditOverlay::kModeAssign);
     CHECK_FALSE(access.has_tag());
     access.call_handle_back();
     UpdateQueue::instance().drain();
     process_lvgl(10);
 
+    // Back on a pick-a-spool entry returns to the lane's own spool.
     CHECK(access.view() == AmsEditOverlay::kViewEditor);
+    CHECK(access.mode() == AmsEditOverlay::kModeEdit);
     CHECK(access.sel().family == "PETG");
     CHECK(access.sel().brand == "Generic");
     CHECK(access.dropdown_selected("dropdown_material") == "PETG");
@@ -2905,7 +2889,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "picker-entry then Back builds the editor fr
     close_editor_overlay();
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "the editor reopens while its last close is still sliding out",
+TEST_CASE_METHOD(EditorFixture, "the editor reopens while its last close is still sliding out",
                  "[ams_edit_overlay][session]") {
     // Overlays slide out only on the full-effects tier with animations on.
     ScopedTier tier(helix::PlatformTier::STANDARD);
@@ -2953,34 +2937,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "the editor reopens while its last close is 
     display.set_animations_enabled(animations_were_enabled);
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "leaving the picker keeps the edits staged in the editor",
-                 "[ams_edit_overlay][picker][session]") {
-    auto& overlay = get_ams_edit_overlay();
-    AmsEditOverlayViewTestAccess access(overlay);
-    REQUIRE(overlay.show_for_slot(test_screen(), 0, untracked_slot(), nullptr, nullptr));
-    UpdateQueue::instance().drain();
-    process_lvgl(10);
-
-    REQUIRE(access.pick_dropdown("dropdown_material", "PLA"));
-    access.set_detail_field("detail_field_comment", "keep dry");
-    access.call_switch_to_picker();
-    UpdateQueue::instance().drain();
-    process_lvgl(10);
-
-    // "Not in your spools? Set it up" returns to the editor, edits intact.
-    access.click("picker_setup_entry");
-    UpdateQueue::instance().drain();
-    process_lvgl(10);
-    CHECK(access.view() == AmsEditOverlay::kViewEditor);
-    CHECK(access.sel().family == "PLA");
-    CHECK(access.detail_comment() == "keep dry");
-    CHECK(access.is_dirty());
-
-    access.set_detail_field("detail_field_comment", "");
-    close_editor_overlay();
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "a save in flight holds Back and the keypad shut",
+TEST_CASE_METHOD(EditorFixture, "a save in flight holds Back and the keypad shut",
                  "[ams_edit_overlay][save][session]") {
     auto& overlay = get_ams_edit_overlay();
     AmsEditOverlayViewTestAccess access(overlay);
@@ -3045,7 +3002,7 @@ TEST_CASE_METHOD(MockApiUiFixture, "a Spoolman save completes even if the editor
     set_spoolman_available(false);
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "an untracked slot on a Spoolman printer shows the Add link",
+TEST_CASE_METHOD(EditorFixture, "the editor shows Spoolman's parts only for a linked spool",
                  "[ams_edit_overlay][more][add_link]") {
     auto& overlay = get_ams_edit_overlay();
     AmsEditOverlayViewTestAccess access(overlay);
@@ -3054,30 +3011,33 @@ TEST_CASE_METHOD(LVGLUITestFixture, "an untracked slot on a Spoolman printer sho
     REQUIRE(overlay.show_for_slot(test_screen(), 0, untracked_slot(), nullptr, nullptr));
     UpdateQueue::instance().drain();
     process_lvgl(10);
-    CHECK(access.shown("add_to_spoolman_link"));
+    access.open_page(AmsEditOverlay::kPageFilament);
     CHECK_FALSE(access.shown("more_row")); // the logistics fields are Spoolman's
+    CHECK(access.subject_text("ams_edit_spoolman_id").empty());
     close_editor_overlay();
 
-    // Linked: the toggle shows and the link does not.
+    // Linked: the details row shows, and the header names the spool it saves to.
     REQUIRE(overlay.show_for_slot(test_screen(), 0, tracked_slot(), nullptr, nullptr));
     UpdateQueue::instance().drain();
     process_lvgl(10);
-    CHECK_FALSE(access.shown("add_to_spoolman_link"));
+    access.open_page(AmsEditOverlay::kPageFilament);
     CHECK(access.shown("more_row"));
+    CHECK(access.subject_text("ams_edit_spoolman_id") == "#7");
     close_editor_overlay();
 
-    // No Spoolman: neither, and the bar is left holding only Clear Spool.
+    // No Spoolman: no details row, and Clear Lane stays.
     set_spoolman_available(false);
     REQUIRE(overlay.show_for_slot(test_screen(), 0, untracked_slot(), nullptr, nullptr));
     UpdateQueue::instance().drain();
     process_lvgl(10);
-    CHECK_FALSE(access.shown("add_to_spoolman_link"));
+    access.open_page(AmsEditOverlay::kPageFilament);
     CHECK_FALSE(access.shown("more_row"));
+    access.open_page(AmsEditOverlay::kPageSummary);
     CHECK(access.shown("btn_clear_spool"));
     close_editor_overlay();
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "a price the field rounds does not make the editor dirty",
+TEST_CASE_METHOD(EditorFixture, "a price the field rounds does not make the editor dirty",
                  "[ams_edit_overlay][more][price]") {
     auto& overlay = get_ams_edit_overlay();
     AmsEditOverlayViewTestAccess access(overlay);
@@ -3100,7 +3060,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "a price the field rounds does not make the 
     close_editor_overlay();
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "a material with few makers lists Generic once",
+TEST_CASE_METHOD(EditorFixture, "a material with few makers lists Generic once",
                  "[ams_edit_overlay][dropdown]") {
     auto& overlay = get_ams_edit_overlay();
     AmsEditOverlayViewTestAccess access(overlay);
@@ -3129,7 +3089,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "a material with few makers lists Generic on
     }
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "picking Browse catalog opens the catalog sheet",
+TEST_CASE_METHOD(EditorFixture, "picking Browse catalog opens the catalog sheet",
                  "[ams_edit_overlay][dropdown][callback]") {
     auto& overlay = get_ams_edit_overlay();
     AmsEditOverlayViewTestAccess access(overlay);
@@ -3191,13 +3151,12 @@ TEST_CASE_METHOD(OverlayConsumerCommitFixture, "a Material dropdown pick reaches
 
     // A colour change rides the same save, so Save is open whatever the
     // dropdowns staged.
-    access.call_open_color_view();
     access.call_apply_color(0x1E88E5);
     UpdateQueue::instance().drain();
     process_lvgl(10);
 
-    // Header Save, through its XML-registered callback.
-    lv_obj_t* save = access.widget("action_button");
+    // Save, through its XML-registered callback.
+    lv_obj_t* save = access.widget("btn_edit_save");
     REQUIRE(save != nullptr);
     REQUIRE(access.save_disabled() == 0);
     lv_obj_send_event(save, LV_EVENT_CLICKED, nullptr);
@@ -3211,9 +3170,11 @@ TEST_CASE_METHOD(OverlayConsumerCommitFixture, "a Material dropdown pick reaches
     CHECK(backend->get_slot_info(0).material == "HIPS");
     CHECK(backend->get_slot_info(0).brand == "Generic");
     CHECK(backend->get_slot_info(0).color_rgb == 0x1E88E5);
+    // Save commits the color, so it leads the filament recents.
+    CHECK(helix::ColorRecents::list(helix::ColorRecents::Kind::Filament).front() == 0x1E88E5);
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "a variant the catalog lacks shows as the selected entry",
+TEST_CASE_METHOD(EditorFixture, "a variant the catalog lacks shows as the selected entry",
                  "[ams_edit_overlay][dropdown]") {
     auto& overlay = get_ams_edit_overlay();
     AmsEditOverlayViewTestAccess access(overlay);
@@ -3225,13 +3186,13 @@ TEST_CASE_METHOD(LVGLUITestFixture, "a variant the catalog lacks shows as the se
 
     REQUIRE(access.sel().family == "PLA");
     REQUIRE(access.sel().variant == "Zebra");
-    CHECK(access.dropdown_selected("dropdown_variant") == "Zebra");
+    CHECK(access.dropdown_selected("dropdown_material") ==
+          filament::compose_family_type("PLA", "Zebra"));
     CHECK_FALSE(access.is_dirty());
     close_editor_overlay();
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "Browse catalog leaves the row intact and a pick sets the temps",
+TEST_CASE_METHOD(EditorFixture, "Browse catalog leaves the row intact and a pick sets the temps",
                  "[ams_edit_overlay][dropdown][browse][2029]") {
     auto& overlay = get_ams_edit_overlay();
     AmsEditOverlayViewTestAccess access(overlay);
@@ -3308,7 +3269,7 @@ int subject_int(const char* name) {
 }
 } // namespace
 
-TEST_CASE_METHOD(LVGLUITestFixture, "each field the tag states carries its own badge",
+TEST_CASE_METHOD(EditorFixture, "each field the tag states carries its own badge",
                  "[ams_edit_overlay][tag]") {
     auto& overlay = get_ams_edit_overlay();
     AmsEditOverlayViewTestAccess access(overlay);
@@ -3353,23 +3314,25 @@ namespace {
 lv_obj_t* tag_pill_beside(AmsEditOverlayViewTestAccess& access, const char* dropdown) {
     lv_obj_t* dd = access.widget(dropdown);
     REQUIRE(dd != nullptr);
-    lv_obj_t* row = lv_obj_get_parent(dd);
-    for (uint32_t i = 0; i < lv_obj_get_child_count(row); ++i) {
-        lv_obj_t* cell = lv_obj_get_child(row, static_cast<int32_t>(i));
-        if (lv_obj_get_child_count(cell) != 1) {
-            continue;
+    // The pill sits in the dropdown's grid cell, beside its label.
+    std::vector<lv_obj_t*> stack{lv_obj_get_parent(dd)};
+    while (!stack.empty()) {
+        lv_obj_t* obj = stack.back();
+        stack.pop_back();
+        // A status_pill is one label: the pill and its text are the same object.
+        if (lv_obj_check_type(obj, &lv_label_class) &&
+            std::string(lv_label_get_text(obj)) == "from tag") {
+            return obj;
         }
-        lv_obj_t* text = lv_obj_get_child(cell, 0);
-        if (lv_obj_check_type(text, &lv_label_class) &&
-            std::string(lv_label_get_text(text)) == "from tag") {
-            return cell;
+        for (uint32_t i = 0; i < lv_obj_get_child_count(obj); ++i) {
+            stack.push_back(lv_obj_get_child(obj, static_cast<int32_t>(i)));
         }
     }
     return nullptr;
 }
 } // namespace
 
-TEST_CASE_METHOD(LVGLUITestFixture, "the material and brand rows show their from-tag pill",
+TEST_CASE_METHOD(EditorFixture, "the material and brand rows show their from-tag pill",
                  "[ams_edit_overlay][tag]") {
     auto& overlay = get_ams_edit_overlay();
     AmsEditOverlayViewTestAccess access(overlay);
@@ -3387,25 +3350,32 @@ TEST_CASE_METHOD(LVGLUITestFixture, "the material and brand rows show their from
     access.call_update_tag_badges();
     process_lvgl(5);
 
-    // Both layouts carry the pills; only the breakpoint decides which shows.
-    for (const char* dd : {"dropdown_material", "dropdown_material_split", "dropdown_brand",
-                           "dropdown_brand_split"}) {
-        INFO(dd);
-        lv_obj_t* pill = tag_pill_beside(access, dd);
-        REQUIRE(pill != nullptr);
-        CHECK_FALSE(lv_obj_is_hidden(pill));
-    }
+    // The Filament row's pill says the brand is the tag's.
+    lv_obj_t* pill = tag_pill_beside(access, "dropdown_brand");
+    REQUIRE(pill != nullptr);
+    CHECK_FALSE(lv_obj_is_hidden(pill));
+    CHECK(subject_int("ams_edit_tag_material") == 1);
+    CHECK(subject_int("ams_edit_tag_brand") == 1);
 
-    // A material the tag does not state loses its pill; the brand keeps its own.
+    // A material the tag does not state loses its own flag; the brand keeps
+    // its flag, and with it the row's pill.
     REQUIRE(access.pick_dropdown("dropdown_material", "PLA"));
     process_lvgl(5);
-    CHECK(lv_obj_is_hidden(tag_pill_beside(access, "dropdown_material")));
-    CHECK(lv_obj_is_hidden(tag_pill_beside(access, "dropdown_material_split")));
-    CHECK_FALSE(lv_obj_is_hidden(tag_pill_beside(access, "dropdown_brand")));
+    CHECK(subject_int("ams_edit_tag_material") == 0);
+    CHECK(subject_int("ams_edit_tag_brand") == 1);
+    CHECK_FALSE(lv_obj_is_hidden(pill));
+
+    // Generic and the tag's material: the material alone keeps the pill.
+    REQUIRE(access.pick_dropdown("dropdown_brand", "Generic"));
+    REQUIRE(access.pick_dropdown("dropdown_material", "PETG"));
+    process_lvgl(5);
+    REQUIRE(subject_int("ams_edit_tag_brand") == 0);
+    REQUIRE(subject_int("ams_edit_tag_material") == 1);
+    CHECK_FALSE(lv_obj_is_hidden(pill));
     close_editor_overlay();
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "picking another colour drops the colour's from-tag badge",
+TEST_CASE_METHOD(EditorFixture, "picking another colour drops the colour's from-tag badge",
                  "[ams_edit_overlay][tag][color]") {
     auto& overlay = get_ams_edit_overlay();
     AmsEditOverlayViewTestAccess access(overlay);
@@ -3420,11 +3390,10 @@ TEST_CASE_METHOD(LVGLUITestFixture, "picking another colour drops the colour's f
     access.call_update_tag_badges();
     REQUIRE(subject_int("ams_edit_tag_color") == 1);
 
-    // The first preset tile in the grid, tapped.
-    lv_obj_t* grid = access.widget("color_grid");
-    REQUIRE(grid != nullptr);
-    REQUIRE(lv_obj_get_child_count(grid) > 1);
-    lv_obj_t* preset = lv_obj_get_child(grid, 1);
+    // The first recent chip in the color row, tapped.
+    const std::vector<lv_obj_t*> swatches = access.row_swatches();
+    REQUIRE_FALSE(swatches.empty());
+    lv_obj_t* preset = swatches.front();
     REQUIRE((lv_color_to_u32(helix::ui::swatch_color_of(preset)) & 0xFFFFFF) != info.color_rgb);
     lv_obj_send_event(preset, LV_EVENT_CLICKED, nullptr);
     process_lvgl(5);
@@ -3435,19 +3404,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "picking another colour drops the colour's f
     close_editor_overlay();
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "a colour no visible preset holds rings the custom tile",
-                 "[ams_edit_overlay][color]") {
-    auto& overlay = get_ams_edit_overlay();
-    SlotInfo info = untracked_slot();
-    info.color_rgb = 0x123457; // a hand-mixed colour, in no preset palette
-    REQUIRE(overlay.show_for_slot(test_screen(), 0, info, nullptr, nullptr));
-    UpdateQueue::instance().drain();
-    process_lvgl(10);
-    CHECK(subject_int("ams_edit_color_selected") == -2);
-    close_editor_overlay();
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "the More section opens collapsed in every session",
+TEST_CASE_METHOD(EditorFixture, "the More section opens collapsed in every session",
                  "[ams_edit_overlay][more][session]") {
     auto& overlay = get_ams_edit_overlay();
     AmsEditOverlayViewTestAccess access(overlay);
@@ -3515,7 +3472,7 @@ TEST_CASE_METHOD(MockApiUiFixture, "a cover that drops the open-time fetches re-
     set_spoolman_available(false);
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "the editor's non-swatch targets reach 44px",
+TEST_CASE_METHOD(EditorFixture, "the editor's non-swatch targets reach 44px",
                  "[ams_edit_overlay][touch]") {
     auto& overlay = get_ams_edit_overlay();
     AmsEditOverlayViewTestAccess access(overlay);
@@ -3528,23 +3485,46 @@ TEST_CASE_METHOD(LVGLUITestFixture, "the editor's non-swatch targets reach 44px"
     };
 
     set_spoolman_available(true);
+    // The summary.
     REQUIRE(overlay.show_for_slot(test_screen(), 0, untracked_slot(), nullptr, nullptr));
     UpdateQueue::instance().drain();
     process_lvgl(10);
+    check_44("weight_pill");
+    check_44("btn_remaining_minus");
+    check_44("btn_remaining_plus");
+    check_44("btn_clear_spool");
+    check_44("btn_edit_save");
+    check_44("summary_card");
+    // The Filament screen's tag bar.
+    access.open_page(AmsEditOverlay::kPageFilament);
     auto* reset_visible = lv_xml_get_subject(nullptr, "ams_edit_reset_tag_visible");
     REQUIRE(reset_visible != nullptr);
     lv_subject_set_int(reset_visible, 1);
     process_lvgl(5);
-    check_44("btn_custom_color");
-    check_44("weight_pill");
-    check_44("add_to_spoolman_link");
     check_44("btn_reset_tag");
     lv_subject_set_int(reset_visible, 0);
+    // The New Spool list's bottom action.
+    access.open_page(AmsEditOverlay::kPageList);
+    access.set_cached_spools(two_spools());
+    access.call_render_spool_list("");
+    process_lvgl(5);
+    check_44("btn_add_new");
+    close_editor_overlay();
+
+    // The empty lane.
+    SlotInfo ran_out = untracked_slot();
+    ran_out.status = SlotStatus::EMPTY;
+    REQUIRE(overlay.show_for_slot(test_screen(), 0, ran_out, nullptr, nullptr));
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+    check_44("btn_same_filament");
+    check_44("btn_choose_spool");
     close_editor_overlay();
 
     REQUIRE(overlay.show_for_slot(test_screen(), 0, tracked_slot(), nullptr, nullptr));
     UpdateQueue::instance().drain();
     process_lvgl(10);
+    access.open_page(AmsEditOverlay::kPageFilament);
     check_44("more_row");
     close_editor_overlay();
     set_spoolman_available(false);
@@ -3565,8 +3545,7 @@ int y_centre(lv_obj_t* obj) {
 }
 } // namespace
 
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "the header's icon buttons are round targets on the title's line",
+TEST_CASE_METHOD(EditorFixture, "the header's labeled buttons are full targets on the title's line",
                  "[ams_edit_overlay][touch][header]") {
     auto& overlay = get_ams_edit_overlay();
     AmsEditOverlayViewTestAccess access(overlay);
@@ -3582,14 +3561,10 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     lv_obj_t* title = access.widget("header_title");
     REQUIRE(title != nullptr);
     lv_obj_update_layout(title);
-    for (const char* name : {"btn_hdr_spoolman", "btn_hdr_scan_qr"}) {
+    for (const char* name : {"btn_hdr_new_spool", "btn_hdr_scan_qr"}) {
         INFO(name);
         REQUIRE(access.shown(name));
         lv_obj_t* btn = access.widget(name);
-        // A filled circle, so it reads as a button and not a bare glyph.
-        CHECK(lv_obj_get_width(btn) == lv_obj_get_height(btn));
-        CHECK(lv_obj_get_style_bg_opa(btn, LV_PART_MAIN) == LV_OPA_COVER);
-        CHECK(lv_obj_get_style_radius(btn, LV_PART_MAIN) >= lv_obj_get_height(btn) / 2);
         // A full touch target, all of it inside the parent's box: LVGL
         // never hit-tests a child outside its parent.
         const lv_area_t hit = access.click_area(name);
@@ -3601,7 +3576,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
         CHECK(std::abs(y_centre(btn) - y_centre(title)) <= 2);
     }
     // The two targets meet without overlapping, so neither steals the other's taps.
-    const lv_area_t a = access.click_area("btn_hdr_spoolman");
+    const lv_area_t a = access.click_area("btn_hdr_new_spool");
     const lv_area_t b = access.click_area("btn_hdr_scan_qr");
     CHECK(a.x2 < b.x1);
 
@@ -3615,40 +3590,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     set_spoolman_available(false);
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "every colour swatch's reach is inside the grid and its own",
-                 "[ams_edit_overlay][touch][color][grid]") {
-    auto& overlay = get_ams_edit_overlay();
-    AmsEditOverlayViewTestAccess access(overlay);
-    REQUIRE(overlay.show_for_slot(test_screen(), 0, untracked_slot(), nullptr, nullptr));
-    UpdateQueue::instance().drain();
-    process_lvgl(10);
-
-    lv_obj_t* grid = access.widget("color_grid");
-    REQUIRE(grid != nullptr);
-    lv_obj_update_layout(grid);
-    lv_area_t box;
-    lv_obj_get_coords(grid, &box);
-    const uint32_t tiles = lv_obj_get_child_count(grid);
-    REQUIRE(tiles > 2);
-    lv_area_t prev{};
-    for (uint32_t i = 0; i < tiles; ++i) {
-        lv_obj_t* tile = lv_obj_get_child(grid, static_cast<int32_t>(i));
-        lv_area_t hit;
-        lv_obj_get_click_area(tile, &hit);
-        INFO("tile " << i);
-        // The edge rows and columns too: reach outside the grid is never hit-tested.
-        CHECK(area_within(hit, box));
-        CHECK(lv_area_get_width(&hit) >= 44);
-        CHECK(lv_area_get_height(&hit) >= 44);
-        if (i > 0 && hit.y1 == prev.y1) {
-            CHECK(prev.x2 < hit.x1);
-        }
-        prev = hit;
-    }
-    close_editor_overlay();
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "colour swatches keep a 7mm pitch on every class's panel",
+TEST_CASE_METHOD(EditorFixture, "colour swatches keep a 7mm pitch on every class's panel",
                  "[ams_edit_overlay][touch][color][grid]") {
     struct Panel {
         int32_t w;
@@ -3685,220 +3627,11 @@ TEST_CASE_METHOD(LVGLUITestFixture, "colour swatches keep a 7mm pitch on every c
     theme_manager_refresh_layout_constants(disp);
 }
 
-TEST_CASE("color_panes_fit shows both panes only where one form fits the view",
-          "[ams_edit_overlay][color]") {
-    // Pane sizes and content boxes measured from the colour view at each class.
-    // 800x480: side by side, 252 + 20 + 302 = 574 of 672 wide, 235 of 372 tall.
-    CHECK(AmsEditOverlay::color_panes_fit(672, 372, 252, 235, 302, 209, 20));
-    // 480x320: 258 + 8 + 262 = 528 > 398 wide; stacked 229 + 8 + 175 = 412 > 259.
-    CHECK_FALSE(AmsEditOverlay::color_panes_fit(398, 259, 258, 229, 262, 175, 8));
-    // 480x272: 474 > 410 wide; stacked 355 > 204.
-    CHECK_FALSE(AmsEditOverlay::color_panes_fit(410, 204, 246, 219, 220, 128, 8));
-    // 320x480: 556 > 292 wide; stacked 443 > 326.
-    CHECK_FALSE(AmsEditOverlay::color_panes_fit(292, 326, 258, 229, 290, 206, 8));
-    // 600x1024 portrait: too narrow side by side (640 > 536), stacked 536 of 752.
-    CHECK(AmsEditOverlay::color_panes_fit(536, 752, 252, 238, 364, 274, 24));
-    // Exactly full fits; one pixel over does not.
-    CHECK(AmsEditOverlay::color_panes_fit(100, 50, 45, 50, 45, 50, 10));
-    CHECK_FALSE(AmsEditOverlay::color_panes_fit(99, 50, 45, 50, 45, 50, 10));
-    CHECK(AmsEditOverlay::color_panes_fit(50, 110, 50, 50, 50, 50, 10));
-    CHECK_FALSE(AmsEditOverlay::color_panes_fit(50, 109, 50, 50, 50, 50, 10));
-    // Side by side needs the height as well as the width.
-    CHECK_FALSE(AmsEditOverlay::color_panes_fit(500, 60, 100, 61, 100, 40, 10));
-}
-
 namespace {
 bool shown(lv_obj_t* obj) {
     return obj && !lv_obj_is_hidden(obj);
 }
-int color_subject(const char* name) {
-    lv_subject_t* s = lv_xml_get_subject(nullptr, name);
-    REQUIRE(s != nullptr);
-    return lv_subject_get_int(s);
-}
-/// Nothing in the colour view scrolls, and every shown swatch of the grid
-/// lies inside the overlay's content area.
-void check_color_view_static(AmsEditOverlayViewTestAccess& access) {
-    lv_obj_t* content = access.widget("overlay_content");
-    lv_obj_t* view = access.widget("color_view");
-    REQUIRE(content != nullptr);
-    REQUIRE(view != nullptr);
-    lv_obj_update_layout(content);
-    CHECK(lv_obj_get_scroll_bottom(content) <= 0);
-    CHECK(lv_obj_get_scroll_bottom(view) <= 0);
-    CHECK(lv_obj_get_scroll_right(view) <= 0);
-    lv_area_t area;
-    lv_obj_get_coords(content, &area);
-    lv_obj_t* grid = access.widget("color_swatch_grid");
-    if (!shown(grid) || !shown(access.widget("color_presets"))) {
-        return;
-    }
-    for (uint32_t i = 0; i < lv_obj_get_child_count(grid); ++i) {
-        lv_obj_t* tile = lv_obj_get_child(grid, static_cast<int32_t>(i));
-        if (!shown(tile)) {
-            continue;
-        }
-        lv_area_t t;
-        lv_obj_get_coords(tile, &t);
-        CAPTURE(i, t.x1, t.y1, t.x2, t.y2, area.x1, area.y1, area.x2, area.y2);
-        CHECK(area_within(t, area));
-    }
-}
 } // namespace
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "the colour view shows presets and picker together only where both fit",
-                 "[ams_edit_overlay][color][touch]") {
-    struct Size {
-        int32_t w;
-        int32_t h;
-        bool together;
-    };
-    lv_display_t* disp = lv_display_get_default();
-    for (const Size sz : {Size{800, 480, true}, Size{480, 320, false}, Size{480, 272, false},
-                          Size{320, 480, false}}) {
-        CAPTURE(sz.w, sz.h);
-        {
-            ScopedResolution res(disp, sz.w, sz.h);
-            theme_manager_refresh_layout_constants(disp);
-            CHECK(std::string(lv_xml_get_const(nullptr, "color_preview_size")) ==
-                  (sz.w == 800 ? "56" : "48"));
-            auto& overlay = get_ams_edit_overlay();
-            AmsEditOverlayViewTestAccess access(overlay);
-            REQUIRE(overlay.show_for_slot(test_screen(), 0, untracked_slot(), nullptr, nullptr));
-            UpdateQueue::instance().drain();
-            process_lvgl(10);
-            const int ring = color_subject("ams_edit_color_selected");
-            access.call_open_color_view();
-            process_lvgl(10);
-            const std::string hex = access.field_text("ams_color_hex_input");
-
-            CHECK(color_subject("ams_edit_color_fits") == (sz.together ? 1 : 0));
-            lv_obj_t* presets = access.widget("color_presets");
-            lv_obj_t* custom = access.widget("color_custom");
-            REQUIRE(presets != nullptr);
-            REQUIRE(custom != nullptr);
-            check_color_view_static(access);
-
-            if (sz.together) {
-                // Both panes, apart, and no pane switch on offer.
-                CHECK(shown(presets));
-                CHECK(shown(custom));
-                CHECK_FALSE(shown(access.widget("btn_custom_color_lead")));
-                CHECK_FALSE(shown(access.widget("btn_color_presets")));
-                lv_area_t p;
-                lv_area_t c;
-                lv_obj_get_coords(presets, &p);
-                lv_obj_get_coords(custom, &c);
-                CAPTURE(p.x1, p.y1, p.x2, p.y2, c.x1, c.y1, c.x2, c.y2);
-                CHECK_FALSE(areas_overlap(p, c));
-            } else {
-                // The presets alone, led by the custom swatch.
-                CHECK(shown(presets));
-                CHECK_FALSE(shown(custom));
-                REQUIRE(shown(access.widget("btn_custom_color_lead")));
-
-                access.click("btn_custom_color_lead");
-                process_lvgl(10);
-                CHECK_FALSE(shown(presets));
-                CHECK(shown(custom));
-                CHECK(shown(access.widget("btn_color_presets")));
-                check_color_view_static(access);
-                // The custom colour and the editor's ring ride through the swap.
-                CHECK(access.field_text("ams_color_hex_input") == hex);
-                CHECK(color_subject("ams_edit_color_selected") == ring);
-
-                access.click("btn_color_presets");
-                process_lvgl(10);
-                CHECK(shown(presets));
-                CHECK_FALSE(shown(custom));
-                check_color_view_static(access);
-                CHECK(access.field_text("ams_color_hex_input") == hex);
-                CHECK(color_subject("ams_edit_color_selected") == ring);
-            }
-            CHECK(access.view() == AmsEditOverlay::kViewColor);
-            close_editor_overlay();
-        }
-        theme_manager_refresh_layout_constants(disp);
-    }
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "reopening the colour view keeps its preset grid instead of rebuilding it",
-                 "[ams_edit_overlay][color]") {
-    // 480x320 is a one-pane size: the fit verdict is 0, the subject's
-    // registered default is 1, so a remeasure on every open would flip it.
-    lv_display_t* disp = lv_display_get_default();
-    {
-        ScopedResolution res(disp, 480, 320);
-        theme_manager_refresh_layout_constants(disp);
-        auto& overlay = get_ams_edit_overlay();
-        AmsEditOverlayViewTestAccess access(overlay);
-        REQUIRE(overlay.show_for_slot(test_screen(), 0, untracked_slot(), nullptr, nullptr));
-        UpdateQueue::instance().drain();
-        process_lvgl(10);
-        access.call_open_color_view();
-        process_lvgl(10);
-        REQUIRE(color_subject("ams_edit_color_fits") == 0);
-
-        lv_obj_t* grid = lv_obj_find_by_name(access.widget("color_presets"), "color_swatch_grid");
-        REQUIRE(grid != nullptr);
-        static bool deleted;
-        deleted = false;
-        lv_obj_add_event_cb(grid, [](lv_event_t*) { deleted = true; }, LV_EVENT_DELETE, nullptr);
-
-        access.call_set_view(AmsEditOverlay::kViewEditor);
-        process_lvgl(10);
-        access.call_open_color_view();
-        process_lvgl(10);
-        CHECK_FALSE(deleted);
-        access.call_repopulate();
-        process_lvgl(10);
-        CHECK_FALSE(deleted);
-        CHECK(color_subject("ams_edit_color_fits") == 0);
-        CHECK(lv_obj_find_by_name(access.widget("color_presets"), "color_swatch_grid") == grid);
-        close_editor_overlay();
-    }
-    theme_manager_refresh_layout_constants(disp);
-}
-
-TEST_CASE("grid_preset_count fills whole rows less the custom tile",
-          "[ams_edit_overlay][color][grid]") {
-    // 704 wide at a 32px tile and 12px gap: 16 per row.
-    CHECK(AmsEditOverlay::grid_preset_count(704, 32, 12, 1, 30) == 15);
-    CHECK(AmsEditOverlay::grid_preset_count(704, 32, 12, 2, 30) == 30); // capped at the palette
-    // A 132px column at a 30px tile and 14px gap: three per row.
-    CHECK(AmsEditOverlay::grid_preset_count(132, 30, 14, 3, 30) == 8);
-    // Narrower than one tile still holds the custom swatch alone.
-    CHECK(AmsEditOverlay::grid_preset_count(10, 30, 14, 1, 30) == 0);
-    CHECK(AmsEditOverlay::grid_preset_count(132, 0, 14, 3, 30) == 0);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "the colour grid wraps inside the editor's width",
-                 "[ams_edit_overlay][color][grid]") {
-    auto& overlay = get_ams_edit_overlay();
-    AmsEditOverlayViewTestAccess access(overlay);
-    REQUIRE(overlay.show_for_slot(test_screen(), 0, untracked_slot(), nullptr, nullptr));
-    UpdateQueue::instance().drain();
-    process_lvgl(10);
-
-    lv_obj_t* grid = access.widget("color_grid");
-    REQUIRE(grid != nullptr);
-    lv_obj_update_layout(grid);
-    // The grid's own box grows with a non-wrapping row; the layout it sits
-    // in is the editor's width.
-    lv_area_t box;
-    lv_obj_get_coords(lv_obj_get_parent(grid), &box);
-    const uint32_t tiles = lv_obj_get_child_count(grid);
-    REQUIRE(tiles > 1);
-    for (uint32_t i = 0; i < tiles; ++i) {
-        lv_area_t tile;
-        lv_obj_get_coords(lv_obj_get_child(grid, static_cast<int32_t>(i)), &tile);
-        INFO("tile " << i);
-        CHECK(tile.x2 <= box.x2);
-    }
-    close_editor_overlay();
-}
 
 TEST_CASE("format_spool_price shows two decimals and blanks no price",
           "[ams_edit_overlay][more][price]") {
@@ -4009,37 +3742,6 @@ TEST_CASE_METHOD(MockApiUiFixture, "a spool record landing after Reset to tag ke
     CHECK(access.sel().family == "PETG");
     close_editor_overlay();
     set_spoolman_available(false);
-}
-
-TEST_CASE("color_ring_index rings custom only for a set colour no visible preset holds",
-          "[ams_edit_overlay][color]") {
-    const std::vector<uint32_t> palette = {0x111111, 0x222222, 0x333333};
-    CHECK(AmsEditOverlay::color_ring_index(0x222222, true, 3, palette) == 1);
-    CHECK(AmsEditOverlay::color_ring_index(0x333333, true, 2, palette) == -2); // not shown
-    CHECK(AmsEditOverlay::color_ring_index(0xABCDEF, true, 3, palette) == -2);
-    CHECK(AmsEditOverlay::color_ring_index(0xABCDEF, false, 3, palette) == -1);
-
-    SlotInfo unset;
-    CHECK_FALSE(AmsEditOverlay::slot_has_colour(unset)); // the grey default
-    SlotInfo bare_black;
-    bare_black.color_rgb = 0x000000;
-    CHECK_FALSE(AmsEditOverlay::slot_has_colour(bare_black));
-    bare_black.material = "PLA";
-    CHECK(AmsEditOverlay::slot_has_colour(bare_black)); // black PLA is a colour
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "an unset slot rings no colour tile",
-                 "[ams_edit_overlay][color]") {
-    auto& overlay = get_ams_edit_overlay();
-    SlotInfo info = untracked_slot();
-    info.material.clear();
-    info.color_name.clear();
-    info.color_rgb = kAmsDefaultSlotColor;
-    REQUIRE(overlay.show_for_slot(test_screen(), 0, info, nullptr, nullptr));
-    UpdateQueue::instance().drain();
-    process_lvgl(10);
-    CHECK(subject_int("ams_edit_color_selected") == -1);
-    close_editor_overlay();
 }
 
 TEST_CASE_METHOD(MockApiUiFixture,
@@ -4257,9 +3959,7 @@ TEST_CASE_METHOD(MockApiUiFixture,
     set_spoolman_available(false);
 }
 
-// ============================================================================
 // The lane's own settings: Assigned Tool and the Endless Spool backup
-// ============================================================================
 
 namespace {
 /// Open the editor on @p slot as the AMS panels do, with the slot as the
@@ -4291,7 +3991,7 @@ void set_material(AmsBackendMock& backend, int slot, const char* material) {
 } // namespace
 
 TEST_CASE_METHOD(OverlayConsumerCommitFixture,
-                 "the editor stages Assigned Tool and writes it through the backend on Save",
+                 "an Assigned Tool pick is staged, and Save writes it through the backend",
                  "[ams_edit_overlay][lane_settings]") {
     REQUIRE(helix::ui::lane_settings::show_tool_row(backend));
     std::vector<std::pair<ToastSeverity, std::string>> toasts;
@@ -4304,38 +4004,124 @@ TEST_CASE_METHOD(OverlayConsumerCommitFixture,
     int completions = 0;
     bool saved = true;
     show_editor_on_lane(*this, *backend, 2, &completions, &saved);
+    // The summary's lane line opens the Lane Settings page.
+    REQUIRE(access.shown("lane_line"));
+    CHECK(access.subject_text("ams_edit_lane_title")
+              .find(helix::ui::noun_text(helix::ui::LaneNoun::Gate)) != std::string::npos);
+    CHECK(access.subject_text("ams_edit_lane_line") == "Assigned T2 · Pauses on runout");
+    access.click("lane_line");
+    REQUIRE(access.page() == AmsEditOverlay::kPageLane);
 
     REQUIRE(access.shown("tool_dropdown_row"));
-    const int before = helix::ui::lane_settings::assigned_tool(*backend, 2);
-    REQUIRE(before == 2);
+    REQUIRE(helix::ui::lane_settings::assigned_tool(*backend, 2) == 2);
+    const int t0_before = backend->get_tool_mapping()[0];
+    REQUIRE(t0_before != 2);
     CHECK(access.dropdown_selected("tool_dropdown") == "T2");
-    CHECK(access.save_disabled() == 1);
 
-    // Staged only: the backend still maps T0 to its own lane.
+    // The pick is staged: nothing reaches the backend until Save.
     REQUIRE(access.pick_dropdown("tool_dropdown", "T0"));
-    CHECK(backend->get_tool_mapping()[0] == 0);
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+    CHECK(backend->get_tool_mapping()[0] == t0_before);
     CHECK(access.is_dirty());
     CHECK(access.save_disabled() == 0);
+    CHECK(access.subject_text("ams_edit_lane_line").rfind("Assigned T0", 0) == 0);
+    CHECK(toasts.empty());
 
+    // Save writes it: the same backend call the slot menu makes, and the
+    // shared-lane warning naming both tools by their labels.
+    access.call_handle_back();
+    REQUIRE(access.page() == AmsEditOverlay::kPageSummary);
     access.call_handle_save();
     UpdateQueue::instance().drain();
     process_lvgl(10);
-
-    // The same backend call the slot menu made, and the shared-lane warning
-    // naming both tools by their labels.
     CHECK(backend->get_tool_mapping()[0] == 2);
     helix::ui::set_test_toast_hook(nullptr);
     REQUIRE(toasts.size() == 1);
     CHECK(toasts[0].first == ToastSeverity::WARNING);
     CHECK(toasts[0].second.find("T0") != std::string::npos);
     CHECK(toasts[0].second.find("T2") != std::string::npos);
-    // Nothing of the slot's own changed, so no slot edit is committed.
+    // Nothing of the slot's own changed, so the Save closes with no slot edit.
     CHECK(completions == 1);
     CHECK_FALSE(saved);
 }
 
+TEST_CASE_METHOD(OverlayConsumerCommitFixture, "leaving without Save writes no staged lane setting",
+                 "[ams_edit_overlay][lane_settings]") {
+    auto& overlay = get_ams_edit_overlay();
+    AmsEditOverlayViewTestAccess access(overlay);
+    int completions = 0;
+    bool saved = true;
+    show_editor_on_lane(*this, *backend, 2, &completions, &saved);
+    const int t0_before = backend->get_tool_mapping()[0];
+    access.open_page(AmsEditOverlay::kPageLane);
+    REQUIRE(access.pick_dropdown("tool_dropdown", "T0"));
+    access.call_handle_back();
+    REQUIRE(access.page() == AmsEditOverlay::kPageSummary);
+
+    // Back from the summary asks about the staged change; Discard closes.
+    access.call_handle_back();
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+    REQUIRE_FALSE(ModalStack::instance().stack_empty());
+    helix::test::answer_top_modal("btn_secondary");
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+    CHECK(completions == 1);
+    CHECK_FALSE(saved);
+    CHECK(backend->get_tool_mapping()[0] == t0_before);
+    CHECK(helix::ui::lane_settings::assigned_tool(*backend, 2) == 2);
+    ModalStack::instance().clear();
+}
+
+TEST_CASE_METHOD(BoxWinsFixture,
+                 "a refused Assigned Tool write at Save rolls the lane back and says what saved",
+                 "[ams_edit_overlay][lane_settings]") {
+    auto owned = std::make_unique<RefusingBoxBackend>(4);
+    RefusingBoxBackend* refusing = owned.get();
+    backend = refusing;
+    AmsState::instance().set_backend(std::move(owned));
+    refusing->refuse_tool = true;
+    open(false, backend->get_slot_info(0));
+    access.open_page(AmsEditOverlay::kPageLane);
+    const std::string before = access.dropdown_selected("tool_dropdown");
+    REQUIRE(access.pick_dropdown("tool_dropdown", "T1"));
+    settle();
+    // Staged, not yet refused: the backend has not been asked.
+    CHECK(access.dropdown_selected("tool_dropdown") == "T1");
+    CHECK(access.dirty());
+
+    SECTION("only the lane changed") {
+        access.call_handle_back();
+        access.call_handle_save();
+        settle();
+        CHECK(access.dropdown_selected("tool_dropdown") == before);
+        CHECK_FALSE(access.dirty());
+        CHECK(access.save_state() == AmsEditOverlayViewTestAccess::kSaveFailed);
+        CHECK(access.save_error() == "The lane settings weren't changed.");
+        CHECK_FALSE(fired);
+    }
+    SECTION("the spool changed too: it is kept, unsaved") {
+        access.call_handle_back();
+        access.click("summary_card");
+        REQUIRE(access.pick_dropdown("dropdown_material", "PETG"));
+        access.call_handle_back();
+        REQUIRE(access.page() == AmsEditOverlay::kPageSummary);
+        const std::string material_before = backend->get_slot_info(0).material;
+        access.call_handle_save();
+        settle();
+        CHECK(access.dropdown_selected("tool_dropdown") == before);
+        CHECK(access.dirty());
+        CHECK(access.save_state() == AmsEditOverlayViewTestAccess::kSaveFailed);
+        CHECK(access.save_error().find("the spool wasn't saved") != std::string::npos);
+        CHECK(backend->get_slot_info(0).material == material_before);
+        CHECK_FALSE(fired);
+    }
+    close_editor_overlay();
+}
+
 TEST_CASE_METHOD(OverlayConsumerCommitFixture,
-                 "picker greys spools other lanes link, never the lane's own",
+                 "the list names the lane holding each spool, never the lane's own",
                  "[ams_edit_overlay][picker][lane_truth]") {
     // A spool is in use when a lane links it; a tool holds no spool of its own.
     const auto link = [this](int slot, int spool_id) {
@@ -4352,32 +4138,43 @@ TEST_CASE_METHOD(OverlayConsumerCommitFixture,
     spools[1].id = 9002;
     spools[1].material = "PETG";
 
-    const auto disabled = [](lv_obj_t* list, int spool_id) {
-        for (uint32_t i = 0; i < lv_obj_get_child_count(list); ++i) {
-            lv_obj_t* row = lv_obj_get_child(list, static_cast<int32_t>(i));
-            if (reinterpret_cast<intptr_t>(lv_obj_get_user_data(row)) == spool_id) {
-                return lv_obj_has_state(row, LV_STATE_DISABLED);
+    auto& overlay = get_ams_edit_overlay();
+    AmsEditOverlayViewTestAccess access(overlay);
+
+    // The lane the row listing @p spool_id says holds it, "" for none. Use
+    // stays on every row: it moves the spool.
+    const auto held_in = [&access](lv_obj_t* list, int spool_id) {
+        const std::vector<int> ids = access.listed_ids();
+        for (size_t i = 0; i < ids.size(); ++i) {
+            if (ids[i] == spool_id) {
+                lv_obj_t* row = lv_obj_get_child(list, static_cast<int32_t>(i));
+                CHECK_FALSE(
+                    lv_obj_has_state(lv_obj_find_by_name(row, "row_use"), LV_STATE_DISABLED));
+                const std::string detail =
+                    lv_label_get_text(lv_obj_find_by_name(row, "row_detail"));
+                const std::string marker = " · in ";
+                const size_t at = detail.find(marker);
+                return at == std::string::npos ? std::string() : detail.substr(at + marker.size());
             }
         }
         FAIL("no row for spool " << spool_id);
-        return false;
+        return std::string();
     };
-
-    auto& overlay = get_ams_edit_overlay();
-    AmsEditOverlayViewTestAccess access(overlay);
 
     // The external spool feeds through no lane, so every lane's spool is taken.
     bool external = false;
     SECTION("the lane's own editor") {
         SlotInfo lane = backend->get_slot_info(2);
         lane.spoolman_id = 9001;
-        REQUIRE(overlay.show_for_slot(test_screen(), 2, lane, nullptr, nullptr));
+        REQUIRE(overlay.show_for_slot(test_screen(), 2, lane, nullptr, nullptr,
+                                      /*open_on_picker=*/true));
     }
     SECTION("the external spool's editor") {
         external = true;
         SlotInfo info;
         info.slot_index = kExternalSpoolSlot;
-        REQUIRE(overlay.show_for_slot(test_screen(), kExternalSpoolSlot, info, nullptr, nullptr));
+        REQUIRE(overlay.show_for_slot(test_screen(), kExternalSpoolSlot, info, nullptr, nullptr,
+                                      /*open_on_picker=*/true));
     }
     UpdateQueue::instance().drain();
     process_lvgl(10);
@@ -4389,8 +4186,8 @@ TEST_CASE_METHOD(OverlayConsumerCommitFixture,
 
     lv_obj_t* list = access.widget("picker_spool_list");
     REQUIRE(list != nullptr);
-    CHECK(disabled(list, 9001) == external);
-    CHECK(disabled(list, 9002));
+    CHECK(held_in(list, 9001) == (external ? "Gate 3" : ""));
+    CHECK(held_in(list, 9002) == "Gate 1");
 
     close_editor_overlay();
 }
@@ -4399,7 +4196,7 @@ TEST_CASE_METHOD(OverlayConsumerCommitFixture,
 // one extruder, yet ToolState takes a tool per entry of that table from the
 // backend's topology; the picker still asks the lanes which spools are taken.
 TEST_CASE_METHOD(OverlayConsumerCommitFixture,
-                 "picker on a one-extruder box greys every other lane's spool, never its own",
+                 "the list on a one-extruder box names every other lane's spool, never its own",
                  "[ams_edit_overlay][picker][tool-state]") {
     auto& ts = ToolState::instance();
     ts.deinit_subjects();
@@ -4427,19 +4224,28 @@ TEST_CASE_METHOD(OverlayConsumerCommitFixture,
     spools[1].id = 9003;
     spools[1].material = "PETG";
 
-    const auto disabled = [](lv_obj_t* list, int spool_id) {
-        for (uint32_t i = 0; i < lv_obj_get_child_count(list); ++i) {
-            lv_obj_t* row = lv_obj_get_child(list, static_cast<int32_t>(i));
-            if (reinterpret_cast<intptr_t>(lv_obj_get_user_data(row)) == spool_id) {
-                return lv_obj_has_state(row, LV_STATE_DISABLED);
+    auto& overlay = get_ams_edit_overlay();
+    AmsEditOverlayViewTestAccess access(overlay);
+
+    // The lane the row listing @p spool_id says holds it, "" for none. Use
+    // stays on every row: it moves the spool.
+    const auto held_in = [&access](lv_obj_t* list, int spool_id) {
+        const std::vector<int> ids = access.listed_ids();
+        for (size_t i = 0; i < ids.size(); ++i) {
+            if (ids[i] == spool_id) {
+                lv_obj_t* row = lv_obj_get_child(list, static_cast<int32_t>(i));
+                CHECK_FALSE(
+                    lv_obj_has_state(lv_obj_find_by_name(row, "row_use"), LV_STATE_DISABLED));
+                const std::string detail =
+                    lv_label_get_text(lv_obj_find_by_name(row, "row_detail"));
+                const std::string marker = " · in ";
+                const size_t at = detail.find(marker);
+                return at == std::string::npos ? std::string() : detail.substr(at + marker.size());
             }
         }
         FAIL("no row for spool " << spool_id);
-        return false;
+        return std::string();
     };
-
-    auto& overlay = get_ams_edit_overlay();
-    AmsEditOverlayViewTestAccess access(overlay);
 
     int slot = 0;
     SECTION("the lane on the tool") {
@@ -4448,8 +4254,8 @@ TEST_CASE_METHOD(OverlayConsumerCommitFixture,
     SECTION("a loaded lane numbered past the tools") {
         slot = 2;
     }
-    REQUIRE(
-        overlay.show_for_slot(test_screen(), slot, backend->get_slot_info(slot), nullptr, nullptr));
+    REQUIRE(overlay.show_for_slot(test_screen(), slot, backend->get_slot_info(slot), nullptr,
+                                  nullptr, /*open_on_picker=*/true));
     UpdateQueue::instance().drain();
     process_lvgl(10);
 
@@ -4460,15 +4266,16 @@ TEST_CASE_METHOD(OverlayConsumerCommitFixture,
 
     lv_obj_t* list = access.widget("picker_spool_list");
     REQUIRE(list != nullptr);
-    CHECK(disabled(list, 9001) == (slot != 0));
-    CHECK(disabled(list, 9003) == (slot != 2));
+    // Happy Hare counts its gates from 0.
+    CHECK(held_in(list, 9001) == (slot != 0 ? "Gate 0" : ""));
+    CHECK(held_in(list, 9003) == (slot != 2 ? "Gate 2" : ""));
 
     close_editor_overlay();
     ts.deinit_subjects();
 }
 
 TEST_CASE_METHOD(OverlayConsumerCommitFixture,
-                 "the editor stages the Endless Spool backup and writes it on Save",
+                 "a Runout Backup pick is staged until Save and the page says what a runout does",
                  "[ams_edit_overlay][lane_settings][endless_spool]") {
     set_material(*backend, 1, "PLA");
     set_material(*backend, 2, "PLA");
@@ -4478,20 +4285,32 @@ TEST_CASE_METHOD(OverlayConsumerCommitFixture,
     auto& overlay = get_ams_edit_overlay();
     AmsEditOverlayViewTestAccess access(overlay);
     show_editor_on_lane(*this, *backend, 1);
+    access.open_page(AmsEditOverlay::kPageLane);
 
     REQUIRE(access.shown("backup_dropdown_row"));
-    lv_obj_t* label = access.widget("backup_label");
-    REQUIRE(label != nullptr);
-    CHECK(std::string(lv_label_get_text(label)) == "Backup Gate");
     CHECK(access.dropdown_selected("backup_dropdown") == "None");
+    CHECK(access.subject_text("ams_edit_runout_text") ==
+          "When this spool runs out, the print pauses.");
 
-    SECTION("a compatible lane is staged, then written") {
+    SECTION("a compatible lane is staged at the pick and written by Save") {
+        AmsState::instance().init_subjects(true);
+        lv_subject_t* endless = lv_xml_get_subject(nullptr, "ams_endless_state");
+        REQUIRE(endless != nullptr);
+        lv_subject_set_int(endless, static_cast<int>(printer::EndlessSpoolStatusKind::On));
         REQUIRE(access.pick_dropdown("backup_dropdown", "Gate 3"));
+        UpdateQueue::instance().drain();
         CHECK(helix::ui::lane_settings::backup_of(*backend, 1) == -1);
         CHECK(access.save_disabled() == 0);
+        CHECK(access.subject_text("ams_edit_runout_text") ==
+              "When this spool runs out, printing continues from Gate 3.");
+        // Switching off at the printer leaves a backup that does nothing.
+        lv_subject_set_int(endless, static_cast<int>(printer::EndlessSpoolStatusKind::Off));
+        REQUIRE(access.pick_dropdown("backup_dropdown", "Gate 3"));
+        CHECK(access.subject_text("ams_edit_runout_text") ==
+              "When this spool runs out, the print pauses.");
+        access.call_handle_back();
         access.call_handle_save();
         UpdateQueue::instance().drain();
-        process_lvgl(10);
         CHECK(helix::ui::lane_settings::backup_of(*backend, 1) == 2);
     }
 
@@ -4520,31 +4339,70 @@ TEST_CASE_METHOD(OverlayConsumerCommitFixture,
 
     SECTION("both supported: both rows") {
         show_editor_on_lane(*this, *backend, 1);
+        access.open_page(AmsEditOverlay::kPageLane);
         CHECK(access.shown("tool_dropdown_row"));
         CHECK(access.shown("backup_dropdown_row"));
+        CHECK_FALSE(lv_obj_has_state(access.widget("tool_dropdown"), LV_STATE_DISABLED));
+        CHECK_FALSE(access.shown("tool_refusal"));
+    }
+    SECTION("a remap the backend refuses: Assigned Tool disabled, with the reason") {
+        struct RefusingBackend : AmsBackendMock {
+            using AmsBackendMock::AmsBackendMock;
+            AmsError can_set_tool_mapping(int, int) const override {
+                return AmsError(AmsResult::NOT_SUPPORTED, "refused", "Tools are assigned elsewhere",
+                                "", -1);
+            }
+        };
+        auto owned = std::make_unique<RefusingBackend>(4);
+        backend = owned.get();
+        AmsState::instance().clear_backends();
+        AmsState::instance().set_backend(std::move(owned));
+        show_editor_on_lane(*this, *backend, 1);
+        access.open_page(AmsEditOverlay::kPageLane);
+        REQUIRE(access.shown("tool_dropdown_row"));
+        CHECK(lv_obj_has_state(access.widget("tool_dropdown"), LV_STATE_DISABLED));
+        REQUIRE(access.shown("tool_refusal"));
+        CHECK(std::string(lv_label_get_text(access.widget("tool_refusal"))) ==
+              "Tools are assigned elsewhere");
     }
     SECTION("a mapping table the backend cannot write: no Assigned Tool") {
         backend->set_remap_strategy(AmsBackend::RemapStrategy::PrePrintSend);
         show_editor_on_lane(*this, *backend, 1);
+        access.open_page(AmsEditOverlay::kPageLane);
         CHECK_FALSE(access.shown("tool_dropdown_row"));
         CHECK(access.shown("backup_dropdown_row"));
     }
     SECTION("a remap route that is not ready: no Assigned Tool") {
         backend->set_remap_ready(false);
         show_editor_on_lane(*this, *backend, 1);
+        access.open_page(AmsEditOverlay::kPageLane);
         CHECK_FALSE(access.shown("tool_dropdown_row"));
     }
     SECTION("no Endless Spool: no backup row") {
         backend->set_endless_spool_supported(false);
         show_editor_on_lane(*this, *backend, 1);
+        access.open_page(AmsEditOverlay::kPageLane);
         CHECK(access.shown("tool_dropdown_row"));
         CHECK_FALSE(access.shown("backup_dropdown_row"));
     }
-    SECTION("neither: the whole row goes") {
+    SECTION("neither: the summary has no lane line") {
         backend->set_remap_strategy(AmsBackend::RemapStrategy::PrePrintSend);
         backend->set_endless_spool_supported(false);
         show_editor_on_lane(*this, *backend, 1);
-        CHECK_FALSE(access.shown("lane_row"));
+        CHECK_FALSE(access.shown("lane_line"));
+    }
+    SECTION("only read-only settings: the summary states the runout, read-only") {
+        backend->set_remap_strategy(AmsBackend::RemapStrategy::PrePrintSend);
+        backend->set_endless_spool_editable(false);
+        show_editor_on_lane(*this, *backend, 1);
+        // The firmware picks the spool: its own status sentence, and nothing
+        // to open (the mock's refill cannot be switched).
+        REQUIRE(access.shown("lane_line"));
+        CHECK(access.subject_text("ams_edit_lane_line").rfind("Switches to another spool on", 0) ==
+              0);
+        CHECK_FALSE(access.shown("lane_line_chevron"));
+        access.click("lane_line");
+        CHECK(access.page() == AmsEditOverlay::kPageSummary);
     }
     SECTION("a read-only backup is shown disabled") {
         set_material(*backend, 1, "PLA");
@@ -4553,6 +4411,7 @@ TEST_CASE_METHOD(OverlayConsumerCommitFixture,
         REQUIRE(backend->set_endless_spool_backup(1, 2).success());
         backend->set_endless_spool_editable(false);
         show_editor_on_lane(*this, *backend, 1);
+        access.open_page(AmsEditOverlay::kPageLane);
         REQUIRE(access.shown("backup_dropdown_row"));
         CHECK(lv_obj_has_state(access.widget("backup_dropdown"), LV_STATE_DISABLED));
         CHECK(access.dropdown_selected("backup_dropdown") == "Gate 3");
@@ -4561,12 +4420,13 @@ TEST_CASE_METHOD(OverlayConsumerCommitFixture,
         REQUIRE(overlay.show_for_slot(test_screen(), -2, SlotInfo{}, nullptr, nullptr));
         UpdateQueue::instance().drain();
         process_lvgl(10);
-        CHECK_FALSE(access.shown("lane_section"));
+        CHECK_FALSE(access.shown("lane_line"));
     }
     close_editor_overlay();
 }
 
-TEST_CASE_METHOD(OverlayConsumerCommitFixture, "the lane rows sit in view when the editor opens",
+TEST_CASE_METHOD(OverlayConsumerCommitFixture,
+                 "the Lane Settings page shows both rows and its sentence without a scroll",
                  "[ams_edit_overlay][lane_settings][layout]") {
     lv_display_t* disp = lv_display_get_default();
     auto& overlay = get_ams_edit_overlay();
@@ -4577,6 +4437,8 @@ TEST_CASE_METHOD(OverlayConsumerCommitFixture, "the lane rows sit in view when t
             ScopedResolution res(disp, w, h);
             theme_manager_refresh_layout_constants(disp);
             show_editor_on_lane(*this, *backend, 1);
+            access.click("lane_line");
+            REQUIRE(access.page() == AmsEditOverlay::kPageLane);
             lv_obj_t* content = access.widget("overlay_content");
             REQUIRE(content != nullptr);
             lv_obj_update_layout(content);
@@ -4584,19 +4446,15 @@ TEST_CASE_METHOD(OverlayConsumerCommitFixture, "the lane rows sit in view when t
             lv_obj_get_coords(content, &box);
             CAPTURE(w, h);
             CHECK(lv_obj_get_scroll_right(content) <= 0);
-            for (const char* name : {"tool_dropdown", "backup_dropdown"}) {
+            CHECK(lv_obj_get_scroll_bottom(content) <= 0);
+            for (const char* name : {"tool_dropdown", "backup_dropdown", "runout_text"}) {
                 INFO(name);
                 REQUIRE(access.shown(name));
-                lv_area_t dd;
-                lv_obj_get_coords(access.widget(name), &dd);
-                CHECK(dd.x1 >= box.x1);
-                CHECK(dd.x2 <= box.x2);
-                // Reachable by scrolling, never past the scroller's extent.
-                CHECK(dd.y2 <= box.y2 + lv_obj_get_scroll_bottom(content));
-                // In view when the editor opens wherever one row holds both.
-                if (w > h) {
-                    CHECK(dd.y2 <= box.y2);
-                }
+                lv_area_t a;
+                lv_obj_get_coords(access.widget(name), &a);
+                CHECK(a.x1 >= box.x1);
+                CHECK(a.x2 <= box.x2);
+                CHECK(a.y2 <= box.y2);
             }
             close_editor_overlay();
         }
@@ -4606,7 +4464,7 @@ TEST_CASE_METHOD(OverlayConsumerCommitFixture, "the lane rows sit in view when t
 
 // A spool that ran out has to come off the slot even while Spoolman is down,
 // and a printer with no filament system has no lane menu to do it from.
-TEST_CASE_METHOD(LVGLUITestFixture, "Clear takes a linked external spool off with Spoolman offline",
+TEST_CASE_METHOD(EditorFixture, "Clear takes a linked external spool off with Spoolman offline",
                  "[ams_edit_overlay][spool_edit][clear_spool]") {
     auto* spoolman_subj = lv_xml_get_subject(nullptr, "printer_has_spoolman");
     REQUIRE(spoolman_subj != nullptr);
@@ -4642,15 +4500,28 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Clear takes a linked external spool off wit
     access.click("btn_clear_spool");
     UpdateQueue::instance().drain();
     process_lvgl(10);
+    // It asks first; Spoolman is offline, so there is nothing to archive.
+    REQUIRE_FALSE(ModalStack::instance().stack_empty());
+    CHECK(helix::test::top_modal_text().find("Clear External Filament?") != std::string::npos);
+    helix::test::answer_top_modal("btn_primary");
+    process_lvgl(10);
 
-    // The clear is the commit; the caller must not commit the editor's copy over it.
-    REQUIRE(fired);
-    CHECK_FALSE(captured.saved);
     const auto ext = AmsState::instance().get_external_spool_info();
     CHECK((!ext || (ext->spoolman_id == 0 && ext->material.empty())));
+    // The editor stays, on the empty page, remembering what came out.
+    CHECK(access.page() == AmsEditOverlay::kPageEmpty);
+    // "Bambu Lab ASA" names its material, so the line under it is the color.
+    CHECK(access.subject_text("ams_edit_last_product").find("ASA") != std::string::npos);
+    CHECK_FALSE(fired);
+
+    // The clear is the commit; the caller must not commit the editor's copy over it.
+    access.call_handle_back();
+    UpdateQueue::instance().drain();
+    REQUIRE(fired);
+    CHECK_FALSE(captured.saved);
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "Clear is not offered for a slot with nothing on it",
+TEST_CASE_METHOD(EditorFixture, "Clear is not offered for a slot with nothing on it",
                  "[ams_edit_overlay][spool_edit][clear_spool]") {
     auto& overlay = get_ams_edit_overlay();
     AmsEditOverlayViewTestAccess access(overlay);
@@ -4690,8 +4561,9 @@ TEST_CASE_METHOD(MockApiUiFixture,
     loaded.color_rgb = 0x4A4A4A;
     loaded.color_name = "Deep Gray";
     auto& overlay = get_ams_edit_overlay();
+    AmsEditOverlayViewTestAccess access(overlay);
     std::optional<SlotInfo> committed;
-    REQUIRE(overlay.show_for_slot(test_screen(), 0, loaded, &api,
+    REQUIRE(overlay.show_for_slot(test_screen(), 0, SlotInfo{}, &api,
                                   [&](const AmsEditOverlay::EditResult& r) {
                                       if (r.saved) {
                                           committed = r.slot_info;
@@ -4699,10 +4571,14 @@ TEST_CASE_METHOD(MockApiUiFixture,
                                   }));
     UpdateQueue::instance().drain();
     process_lvgl(10);
-
-    lv_obj_t* add = lv_obj_find_by_name(test_screen(), "add_to_spoolman_link");
-    REQUIRE(add != nullptr);
-    lv_obj_send_event(add, LV_EVENT_CLICKED, nullptr);
+    // Not Listed? Add New Spool, described, then Save with Add to Spoolman ticked.
+    access.click("btn_choose_spool");
+    access.click("btn_add_new");
+    REQUIRE(access.adding() == 1);
+    access.set_working_info(loaded);
+    access.call_handle_back();
+    REQUIRE(access.page() == AmsEditOverlay::kPageSummary);
+    access.click("btn_edit_save");
     UpdateQueue::instance().drain();
     process_lvgl(10);
 
@@ -4767,9 +4643,7 @@ TEST_CASE_METHOD(MockApiUiFixture,
     process_lvgl(10);
 }
 
-// ============================================================================
 // Save waits for the lane to hold it
-// ============================================================================
 
 namespace {
 
@@ -4788,6 +4662,28 @@ class RecordBackedChanger : public helix::AmsBackendToolChanger {
     helix::AmsError execute_gcode(const std::string&, helix::SharedCallback<void()>) override {
         return helix::AmsErrorHelper::success();
     }
+    /// The filament operation the system reports, on the head it works.
+    void set_operation(AmsAction action, int working_slot) {
+        operation_ = action;
+        working_slot_ = working_slot;
+    }
+    AmsSystemInfo get_system_info() const override {
+        AmsSystemInfo info = helix::AmsBackendToolChanger::get_system_info();
+        if (operation_ != AmsAction::IDLE) {
+            info.action = operation_;
+            info.operation_working_slot = working_slot_;
+        }
+        return info;
+    }
+    BackendTraits traits() const override {
+        BackendTraits t = helix::AmsBackendToolChanger::traits();
+        t.tool_noun = helix::ui::LaneNoun::Toolhead;
+        return t;
+    }
+
+  private:
+    AmsAction operation_ = AmsAction::IDLE;
+    int working_slot_ = -1;
 };
 
 void settle() {
@@ -4796,7 +4692,7 @@ void settle() {
     }
 }
 
-struct SaveAckFixture : LVGLUITestFixture {
+struct SaveAckFixture : EditorFixture {
     MoonrakerClientMock client;
     MoonrakerAPIMock api;
     RecordBackedChanger* backend = nullptr;
@@ -4831,7 +4727,8 @@ struct SaveAckFixture : LVGLUITestFixture {
 
     /// Open the editor on lane 1 with the production consumer's commit, stage
     /// PETG and press Save.
-    void save_petg(AmsEditOverlayViewTestAccess& access) {
+    void save_petg(AmsEditOverlayViewTestAccess& access,
+                   std::optional<uint32_t> color = std::nullopt) {
         auto& overlay = get_ams_edit_overlay();
         REQUIRE(overlay.show_for_slot(
             test_screen(), 1, backend->get_slot_info(1), &api,
@@ -4848,6 +4745,9 @@ struct SaveAckFixture : LVGLUITestFixture {
         SlotInfo edited = backend->get_slot_info(1);
         edited.material = "PETG";
         access.set_working_info(edited);
+        if (color) {
+            access.call_apply_color(*color);
+        }
         access.call_handle_save();
         UpdateQueue::instance().drain();
     }
@@ -4871,6 +4771,93 @@ TEST_CASE_METHOD(SaveAckFixture, "the spool editor closes once the lane holds th
     CHECK(access.closed());
     CHECK(access.save_state() == 0);
     CHECK(backend->get_slot_info(1).material == "PETG");
+}
+
+TEST_CASE_METHOD(SaveAckFixture, "a save queued behind a load says which load it waits for",
+                 "[ams_edit_overlay][save_ack]") {
+    AmsEditOverlayViewTestAccess access(get_ams_edit_overlay());
+    backend->set_operation(AmsAction::LOADING, 0);
+    AmsState::instance().set_action(AmsAction::LOADING);
+    client.defer_next("server.database.post_item");
+    save_petg(access);
+
+    REQUIRE(access.save_state() == 1);
+    const std::string waiting_text = access.save_wait_text();
+    CHECK(waiting_text.find("Toolhead 1") != std::string::npos);
+
+    // The load ends while the write is still out: the save is all that is left.
+    backend->set_operation(AmsAction::IDLE, -1);
+    AmsState::instance().set_action(AmsAction::IDLE);
+    UpdateQueue::instance().drain();
+    CHECK(access.save_state() == 1);
+    CHECK_FALSE(access.save_wait_text().empty());
+    CHECK(access.save_wait_text() != waiting_text);
+
+    client.fire_deferred("server.database.post_item");
+    settle();
+    CHECK(access.closed());
+}
+
+TEST_CASE_METHOD(SaveAckFixture, "a save with the filament system idle just says it is saving",
+                 "[ams_edit_overlay][save_ack]") {
+    AmsEditOverlayViewTestAccess access(get_ams_edit_overlay());
+    client.defer_next("server.database.post_item");
+    save_petg(access);
+
+    REQUIRE(access.save_state() == 1);
+    CHECK_FALSE(access.save_wait_text().empty());
+
+    client.fire_deferred("server.database.post_item");
+    settle();
+    CHECK(access.closed());
+}
+
+TEST_CASE_METHOD(SaveAckFixture, "a save in flight or failed moves nothing on the summary page",
+                 "[ams_edit_overlay][save_ack][layout]") {
+    AmsEditOverlayViewTestAccess access(get_ams_edit_overlay());
+    client.defer_next("server.database.post_item");
+    save_petg(access);
+    REQUIRE(access.save_state() == 1);
+    process_lvgl(10);
+
+    lv_obj_t* page = access.widget("summary_page");
+    lv_obj_t* card = access.widget("summary_card");
+    lv_obj_t* save = access.widget("btn_edit_save");
+    REQUIRE((page && card && save));
+    lv_obj_update_layout(page);
+    // The card heads the page, and Save ends on the screen.
+    const auto card_top = [&] { return lv_obj_get_y(card); };
+    const auto save_bottom = [&] {
+        lv_area_t a;
+        lv_obj_get_coords(save, &a);
+        return a.y2;
+    };
+    const int screen_h = lv_display_get_vertical_resolution(lv_obj_get_display(save));
+    const int idle_top = card_top();
+    const int idle_save_bottom = save_bottom();
+    CHECK(idle_top == 0);
+    CHECK(idle_save_bottom < screen_h);
+    // Save carries the progress itself: a spinner in its icon slot.
+    lv_obj_t* spinner = ui_button_get_op_spinner(save);
+    REQUIRE(spinner != nullptr);
+    CHECK_FALSE(lv_obj_has_flag(spinner, LV_OBJ_FLAG_HIDDEN));
+
+    client.fire_deferred_error("server.database.post_item",
+                               MoonrakerError::unknown("database is read-only"));
+    settle();
+    REQUIRE(access.save_state() == 2);
+    lv_obj_update_layout(page);
+    CHECK(card_top() == idle_top);
+    CHECK(save_bottom() == idle_save_bottom);
+    // The failure reads beside Save, inside the action row.
+    lv_obj_t* error = access.widget("save_error");
+    REQUIRE(error != nullptr);
+    CHECK_FALSE(lv_obj_has_flag(error, LV_OBJ_FLAG_HIDDEN));
+    lv_area_t e, row;
+    lv_obj_get_coords(error, &e);
+    lv_obj_get_coords(access.widget("summary_actions"), &row);
+    CHECK(e.y1 >= row.y1);
+    CHECK(e.y2 <= row.y2);
 }
 
 TEST_CASE_METHOD(SaveAckFixture, "a save whose write fails keeps the editor open and says why",
@@ -5007,4 +4994,1465 @@ TEST_CASE("a save that is not confirmed names the reason, or a generic one",
         "Not saved: the printer did not confirm it. Try again.");
     CHECK(AmsEditOverlayViewTestAccess::not_saved_message(helix::ams::PendingOutcome::Failed, "") ==
           "Not saved: the printer refused it. Try again.");
+}
+
+namespace {
+
+/// A filament system whose firmware validates the material against its own
+/// list, as the tool changer's zmod_color does.
+struct FirmwareListMock : AmsBackendMock {
+    using AmsBackendMock::AmsBackendMock;
+    std::optional<std::vector<std::string>> get_supported_materials() const override {
+        return std::vector<std::string>{"pla", "PETG"};
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(OverlayConsumerCommitFixture,
+                 "the material dropdown offers only what the firmware accepts",
+                 "[ams_edit_overlay][dropdown][firmware_materials]") {
+    auto& overlay = get_ams_edit_overlay();
+    AmsEditOverlayViewTestAccess access(overlay);
+    auto open = [&](std::unique_ptr<AmsBackend> owned, const std::string& material) {
+        AmsState::instance().set_backend(std::move(owned));
+        SlotInfo info = untracked_slot();
+        info.material = material;
+        REQUIRE(overlay.show_for_slot(test_screen(), 0, info, nullptr, nullptr));
+        UpdateQueue::instance().drain();
+        process_lvgl(10);
+    };
+    auto options = [&](const char* name) { return split_options(access.dropdown_options(name)); };
+    using List = std::vector<std::string>;
+
+    SECTION("AD5X: its whitelist, with the slot's own value still shown") {
+        open(std::make_unique<AmsBackendAd5xIfs>(nullptr, nullptr), "ASA");
+        CHECK(options("dropdown_material") == List{"ASA", "PLA", "PLA-CF", "Silk PLA", "PETG",
+                                                   "PETG-CF", "ABS", "TPU", "Browse catalog..."});
+        CHECK(access.dropdown_selected("dropdown_material") == "ASA");
+    }
+    SECTION("any backend that publishes a list, matched case-insensitively") {
+        open(std::make_unique<FirmwareListMock>(4), "PETG");
+        CHECK(options("dropdown_material") == List{"PLA", "PETG", "Browse catalog..."});
+    }
+    SECTION("a backend with no list keeps the whole catalog") {
+        open(std::make_unique<AmsBackendMock>(4), "PETG");
+        const List materials = options("dropdown_material");
+        CHECK(std::find(materials.begin(), materials.end(), "ASA") != materials.end());
+        CHECK(std::find(materials.begin(), materials.end(), "ASA-CF") != materials.end());
+    }
+    close_editor_overlay();
+}
+// Assign Spool: sizes, common spools, the local assign and its history, the
+// closing toast.
+
+namespace {
+struct AssignCapture {
+    bool fired = false;
+    AmsEditOverlay::EditResult result;
+    AmsEditOverlay::CompletionCallback callback() {
+        return [this](const AmsEditOverlay::EditResult& r) {
+            fired = true;
+            result = r;
+        };
+    }
+};
+} // namespace
+
+TEST_CASE_METHOD(EditorFixture, "a new spool is assigned at the weight the summary shows",
+                 "[ams_edit_overlay][spool-assign]") {
+    set_spoolman_available(false);
+    auto& overlay = get_ams_edit_overlay();
+    AmsEditOverlayViewTestAccess access(overlay);
+    AssignCapture done;
+    REQUIRE(overlay.show_for_slot(test_screen(), 0, SlotInfo{}, nullptr, done.callback()));
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+    REQUIRE(access.mode() == AmsEditOverlay::kModeAssign);
+    REQUIRE(access.pick_dropdown("dropdown_material", "PETG"));
+
+    float want_remaining = 0;
+    float want_total = 0;
+    SECTION("untouched: a full 1 kg spool") {
+        want_remaining = want_total = 1000;
+    }
+    SECTION("the drag bar at half: half of a 1 kg spool") {
+        lv_obj_t* bar = access.widget("weight_slider");
+        REQUIRE(bar != nullptr);
+        lv_slider_set_value(bar, 50, LV_ANIM_OFF);
+        lv_obj_send_event(bar, LV_EVENT_VALUE_CHANGED, nullptr);
+        CHECK(access.subject_text("ams_edit_weight_text") == "500 g of 1 kg · 50%");
+        want_remaining = 500;
+        want_total = 1000;
+    }
+    SECTION("the keypad: what is left of a 1 kg spool") {
+        access.call_apply_weight(400);
+        CHECK(access.subject_text("ams_edit_weight_text") == "400 g of 1 kg · 40%");
+        want_remaining = 400;
+        want_total = 1000;
+    }
+    access.call_assign_local();
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+
+    REQUIRE(done.fired);
+    CHECK(done.result.saved);
+    CHECK(done.result.slot_info.material == "PETG");
+    CHECK(done.result.slot_info.remaining_weight_g == want_remaining);
+    CHECK(done.result.slot_info.total_weight_g == want_total);
+}
+
+TEST_CASE_METHOD(EditorFixture, "a common spool tile fills the form",
+                 "[ams_edit_overlay][spool-assign]") {
+    set_spoolman_available(false);
+    auto& overlay = get_ams_edit_overlay();
+    AmsEditOverlayViewTestAccess access(overlay);
+    REQUIRE(overlay.show_for_slot(test_screen(), 0, SlotInfo{}, nullptr, nullptr));
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+    // Offered only while adding a spool.
+    access.open_page(AmsEditOverlay::kPageFilament);
+    CHECK_FALSE(access.shown("common_spools"));
+    access.click("btn_choose_spool");
+    access.click("btn_add_new");
+    process_lvgl(10);
+    REQUIRE(access.shown("common_spools"));
+
+    // "ABS White": the tiles read a color at a time, ABS the third of four.
+    lv_obj_t* tile = access.widget("spool_tile_6");
+    REQUIRE(tile != nullptr);
+    lv_obj_send_event(tile, LV_EVENT_CLICKED, nullptr);
+    UpdateQueue::instance().drain();
+    CHECK(access.dropdown_selected("dropdown_material") == "ABS");
+    CHECK(access.dropdown_selected("dropdown_brand") == "Generic");
+    CHECK(access.details_color_set());
+    CHECK(access.details_color() == 0xFFFFFF);
+    close_editor_overlay();
+}
+
+TEST_CASE_METHOD(OverlayConsumerCommitFixture,
+                 "without Spoolman an assigned filament is listed for the next empty lane",
+                 "[ams_edit_overlay][spool-assign]") {
+    set_spoolman_available(false);
+    auto& overlay = get_ams_edit_overlay();
+    AmsEditOverlayViewTestAccess access(overlay);
+    const auto commit = [this](const AmsEditOverlay::EditResult& r) { commit_like_consumer(r); };
+
+    // A pick-a-spool session on lane 1: nothing in the history yet.
+    REQUIRE(overlay.show_for_slot(test_screen(), 0, backend->get_slot_info(0), &api, commit,
+                                  /*open_on_picker=*/true));
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+    REQUIRE(access.mode() == AmsEditOverlay::kModeAssign);
+    REQUIRE(access.listed_ids().empty());
+    REQUIRE(access.pick_dropdown("dropdown_material", "ASA"));
+    access.call_apply_color(0x7F7F7F);
+    access.call_assign_local();
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+    UpdateQueue::instance().drain();
+    REQUIRE(backend->get_slot_info(0).material == "ASA");
+
+    // The next session lists it, read back from the printer's database.
+    AssignCapture done;
+    REQUIRE(overlay.show_for_slot(test_screen(), 1, backend->get_slot_info(1), &api,
+                                  done.callback(), /*open_on_picker=*/true));
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+    UpdateQueue::instance().drain();
+    lv_obj_t* list = access.widget("picker_spool_list");
+    REQUIRE(list != nullptr);
+    REQUIRE(lv_obj_get_child_count(list) == 1);
+    lv_obj_t* row = lv_obj_get_child(list, 0);
+    CHECK(std::string(lv_label_get_text(lv_obj_find_by_name(row, "row_name"))) == "ASA");
+
+    // Use describes the lane with it, linked to nothing.
+    lv_obj_send_event(lv_obj_find_by_name(row, "row_use"), LV_EVENT_CLICKED, nullptr);
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+    REQUIRE(done.fired);
+    CHECK(done.result.slot_info.material == "ASA");
+    CHECK(done.result.slot_info.color_rgb == 0x7F7F7F);
+    CHECK(done.result.slot_info.spoolman_id == 0);
+}
+
+TEST_CASE_METHOD(EditorFixture, "Edit Spool's - and + step what is left, within the spool",
+                 "[ams_edit_overlay][spool-assign]") {
+    auto& overlay = get_ams_edit_overlay();
+    AmsEditOverlayViewTestAccess access(overlay);
+    SlotInfo lane = untracked_slot();
+    lane.total_weight_g = 1000;
+    lane.remaining_weight_g = 995;
+    REQUIRE(overlay.show_for_slot(test_screen(), 0, lane, nullptr, nullptr));
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+    REQUIRE(access.mode() == AmsEditOverlay::kModeEdit);
+
+    lv_obj_send_event(access.widget("btn_remaining_plus"), LV_EVENT_CLICKED, nullptr);
+    CHECK(access.working_info().remaining_weight_g == 1000);
+    lv_obj_send_event(access.widget("btn_remaining_minus"), LV_EVENT_CLICKED, nullptr);
+    lv_obj_send_event(access.widget("btn_remaining_minus"), LV_EVENT_CLICKED, nullptr);
+    CHECK(access.working_info().remaining_weight_g == 980);
+    CHECK(access.is_dirty());
+    access.set_working_info(lane);
+    close_editor_overlay();
+}
+
+TEST_CASE_METHOD(OverlayConsumerCommitFixture,
+                 "an assign closes with a toast whose Undo puts the lane back",
+                 "[ams_edit_overlay][spool-assign]") {
+    set_spoolman_available(false);
+    std::vector<std::string> toasts;
+    helix::ui::set_test_toast_hook(
+        [&](ToastSeverity, const std::string& msg, uint32_t) { toasts.push_back(msg); });
+
+    const SlotInfo before = backend->get_slot_info(0);
+    REQUIRE(before.spoolman_id != 22);
+    auto& overlay = get_ams_edit_overlay();
+    AmsEditOverlayViewTestAccess access(overlay);
+    REQUIRE(overlay.show_for_slot(
+        test_screen(), 0, before, nullptr,
+        [&](const AmsEditOverlay::EditResult& r) { commit_like_consumer(r); },
+        /*open_on_picker=*/true));
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+    access.set_cached_spools(two_spools());
+    access.use_spool(22);
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+    REQUIRE(backend->get_slot_info(0).spoolman_id == 22);
+
+    REQUIRE_FALSE(toasts.empty());
+    CHECK(toasts.back().find("eSUN PETG") != std::string::npos);
+    REQUIRE(helix::ui::fire_last_toast_action());
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+    CHECK(backend->get_slot_info(0).spoolman_id == before.spoolman_id);
+    CHECK(backend->get_slot_info(0).material == before.material);
+    helix::ui::set_test_toast_hook(nullptr);
+}
+
+TEST_CASE_METHOD(EditorFixture,
+                 "a color pick on an empty lane describes a spool of the shown material",
+                 "[ams_edit_overlay][spool-assign]") {
+    set_spoolman_available(false);
+    auto& overlay = get_ams_edit_overlay();
+    AmsEditOverlayViewTestAccess access(overlay);
+    AssignCapture done;
+    REQUIRE(overlay.show_for_slot(test_screen(), 0, SlotInfo{}, nullptr, done.callback(),
+                                  /*open_on_picker=*/true));
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+    REQUIRE(access.dropdown_selected("dropdown_material") == "PLA");
+
+    // The list runs newest-used first whatever the form says.
+    SpoolInfo pla_white;
+    pla_white.id = 1;
+    pla_white.material = "PLA";
+    pla_white.color_hex = "FFFFFF";
+    SpoolInfo tpu_clear;
+    tpu_clear.id = 2;
+    tpu_clear.material = "TPU";
+    tpu_clear.color_hex = "F0F0F0";
+    access.set_cached_spools({pla_white, tpu_clear});
+    access.call_apply_color(0xFFFFFF);
+    access.call_render_spool_list("");
+    CHECK(access.listed_ids() == std::vector<int>{1, 2});
+
+    // A spool going in with only a color picked is the material the dropdown shows.
+    access.call_assign_local();
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+    REQUIRE(done.fired);
+    CHECK(done.result.slot_info.material == "PLA");
+    CHECK(done.result.slot_info.color_rgb == 0xFFFFFF);
+}
+
+TEST_CASE_METHOD(OverlayConsumerCommitFixture,
+                 "every editor page fits 800x480, 480x320 and 480x272 without a page scroll",
+                 "[ams_edit_overlay][spool-assign][layout]") {
+    lv_display_t* disp = lv_display_get_default();
+    auto& overlay = get_ams_edit_overlay();
+    AmsEditOverlayViewTestAccess access(overlay);
+    // The loading line binds the lane-records subject, which exists in the app
+    // before the editor is built, and the tag bar binds one of the editor's
+    // own: the app initializes both at boot, before any editor is shown.
+    AmsState::instance().init_subjects(true);
+    get_ams_edit_overlay().init_subjects();
+    lv_subject_t* records = lv_xml_get_subject(nullptr, "ams_lane_records_ready");
+    REQUIRE(records != nullptr);
+    lv_subject_t* reset_visible = lv_xml_get_subject(nullptr, "ams_edit_reset_tag_visible");
+    REQUIRE(reset_visible != nullptr);
+    for (const auto& [w, h] : {std::pair<int32_t, int32_t>{800, 480}, {480, 320}, {480, 272}}) {
+        {
+            ScopedResolution res(disp, w, h);
+            theme_manager_refresh_layout_constants(disp);
+            CAPTURE(w, h);
+            // Measured with the lane records read: the loading line above the
+            // summary shows only until they land.
+            const auto page_scroll = [&access, records] {
+                lv_subject_set_int(records, 1);
+                UpdateQueue::instance().drain();
+                lv_obj_t* content = access.widget("overlay_content");
+                REQUIRE(content != nullptr);
+                lv_obj_update_layout(content);
+                return lv_obj_get_scroll_bottom(content);
+            };
+
+            show_editor_on_lane(*this, *backend, 1);
+            REQUIRE(access.page() == AmsEditOverlay::kPageSummary);
+            CHECK(page_scroll() <= 0);
+            // A save waiting or refused adds its line, and the summary still fits.
+            for (const int state : {AmsEditOverlayViewTestAccess::kSaveWaiting,
+                                    AmsEditOverlayViewTestAccess::kSaveFailed}) {
+                CAPTURE(state);
+                access.call_set_save_state(state,
+                                           "Not saved: AFC has no Spoolman configured. Try again.");
+                CHECK(page_scroll() <= 0);
+            }
+            access.call_set_save_state(AmsEditOverlayViewTestAccess::kSaveIdle, "");
+
+            // Filament, with the tag bar.
+            access.open_page(AmsEditOverlay::kPageFilament);
+            lv_subject_set_int(reset_visible, 1);
+            CHECK(page_scroll() <= 0);
+            lv_subject_set_int(reset_visible, 0);
+
+            // Lane Settings.
+            access.open_page(AmsEditOverlay::kPageLane);
+            CHECK(page_scroll() <= 0);
+
+            // The New Spool list scrolls inside itself, not the page.
+            access.click("btn_hdr_new_spool");
+            std::vector<SpoolInfo> many;
+            for (int id = 1; id <= 12; ++id) {
+                SpoolInfo spool;
+                spool.id = id;
+                spool.vendor = "Polymaker";
+                spool.material = "PLA";
+                spool.remaining_weight_g = 500;
+                many.push_back(spool);
+            }
+            access.set_cached_spools(many);
+            access.call_render_spool_list("");
+            process_lvgl(10);
+            REQUIRE(access.page() == AmsEditOverlay::kPageList);
+            REQUIRE(access.listed_ids().size() == 12);
+            CHECK(page_scroll() <= 0);
+
+            // Adding: the Filament screen with the checkbox and, where shown,
+            // the common spools.
+            set_spoolman_available(true);
+            access.click("btn_add_new");
+            REQUIRE(access.adding() == 1);
+            CHECK(page_scroll() <= 0);
+            set_spoolman_available(false);
+            close_editor_overlay();
+
+            // The empty page, with what the lane last held.
+            SlotInfo ran_out = backend->get_slot_info(1);
+            ran_out.material = "PLA";
+            ran_out.status = SlotStatus::EMPTY;
+            REQUIRE(overlay.show_for_slot(test_screen(), 1, ran_out, nullptr, nullptr));
+            UpdateQueue::instance().drain();
+            REQUIRE(access.page() == AmsEditOverlay::kPageEmpty);
+            CHECK(page_scroll() <= 0);
+            close_editor_overlay();
+        }
+        theme_manager_refresh_layout_constants(disp);
+    }
+}
+
+// Review fixes: per-toast Undo, lane settings on Assign, list re-arm, Undo
+// guard, history writes, list cost.
+
+namespace {
+/// Use spool @p spool_id on @p slot through a pick-a-spool session, committed
+/// the way the AMS panel commits.
+void use_on_lane(OverlayConsumerCommitFixture& fx, int slot, int spool_id) {
+    auto& overlay = get_ams_edit_overlay();
+    AmsEditOverlayViewTestAccess access(overlay);
+    REQUIRE(overlay.show_for_slot(
+        fx.test_screen(), slot, fx.backend->get_slot_info(slot), nullptr,
+        [&fx](const AmsEditOverlay::EditResult& r) { fx.commit_like_consumer(r); },
+        /*open_on_picker=*/true));
+    UpdateQueue::instance().drain();
+    fx.process_lvgl(10);
+    access.set_cached_spools(two_spools());
+    access.use_spool(spool_id);
+    UpdateQueue::instance().drain();
+    fx.process_lvgl(10);
+    REQUIRE(fx.backend->get_slot_info(slot).spoolman_id == spool_id);
+}
+} // namespace
+
+TEST_CASE_METHOD(OverlayConsumerCommitFixture, "Undo on an older toast puts back its own lane",
+                 "[ams_edit_overlay][spool-assign][undo]") {
+    set_spoolman_available(false);
+    helix::ui::set_test_toast_hook([](ToastSeverity, const std::string&, uint32_t) {});
+    const SlotInfo lane0 = backend->get_slot_info(0);
+    const SlotInfo lane1 = backend->get_slot_info(1);
+    REQUIRE(lane0.spoolman_id != 11);
+    REQUIRE(lane1.spoolman_id != 22);
+
+    use_on_lane(*this, 0, 11); // toast 0
+    use_on_lane(*this, 1, 22); // toast 1, stacked over it
+
+    REQUIRE(helix::ui::fire_toast_action(0));
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+    CHECK(backend->get_slot_info(0).spoolman_id == lane0.spoolman_id);
+    CHECK(backend->get_slot_info(1).spoolman_id == 22);
+    helix::ui::set_test_toast_hook(nullptr);
+}
+
+TEST_CASE_METHOD(OverlayConsumerCommitFixture, "Undo leaves a lane that changed since the save",
+                 "[ams_edit_overlay][spool-assign][undo]") {
+    set_spoolman_available(false);
+    std::vector<std::string> toasts;
+    helix::ui::set_test_toast_hook(
+        [&](ToastSeverity, const std::string& msg, uint32_t) { toasts.push_back(msg); });
+    use_on_lane(*this, 0, 22);
+
+    // Something else changes the lane before Undo is tapped.
+    SlotInfo changed = backend->get_slot_info(0);
+    changed.color_rgb = 0x123456;
+    REQUIRE(helix::test::apply_edit(*backend, 0, changed).success());
+
+    REQUIRE(helix::ui::fire_last_toast_action());
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+    CHECK(backend->get_slot_info(0).spoolman_id == 22);
+    CHECK(backend->get_slot_info(0).color_rgb == 0x123456);
+    REQUIRE_FALSE(toasts.empty());
+    CHECK(toasts.back().find("Not undone") != std::string::npos);
+    helix::ui::set_test_toast_hook(nullptr);
+}
+
+TEST_CASE_METHOD(OverlayConsumerCommitFixture, "Assign Spool's Use writes the staged Assigned Tool",
+                 "[ams_edit_overlay][spool-assign][lane_settings]") {
+    set_spoolman_available(false);
+    REQUIRE(helix::ui::lane_settings::show_tool_row(backend));
+    auto& overlay = get_ams_edit_overlay();
+    AmsEditOverlayViewTestAccess access(overlay);
+    REQUIRE(overlay.show_for_slot(
+        test_screen(), 2, backend->get_slot_info(2), nullptr,
+        [this](const AmsEditOverlay::EditResult& r) { commit_like_consumer(r); },
+        /*open_on_picker=*/true));
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+    REQUIRE(access.mode() == AmsEditOverlay::kModeAssign);
+    REQUIRE(helix::ui::lane_settings::assigned_tool(*backend, 2) == 2);
+    REQUIRE(access.pick_dropdown("tool_dropdown", "T0"));
+
+    access.set_cached_spools(two_spools());
+    access.use_spool(22);
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+    CHECK(backend->get_slot_info(2).spoolman_id == 22);
+    CHECK(backend->get_tool_mapping()[0] == 2);
+}
+
+TEST_CASE_METHOD(EditorFixture, "a cover that drops Assign Spool's list load re-runs it",
+                 "[ams_edit_overlay][spool-assign][session]") {
+    PrinterState state;
+    MoonrakerClientMock client;
+    MoonrakerAPIMock api(client, state);
+    mock_spool(client, 7).material = "PLA";
+    set_spoolman_available(true);
+    auto& overlay = get_ams_edit_overlay();
+    AmsEditOverlayViewTestAccess access(overlay);
+
+    REQUIRE(overlay.show_for_slot(test_screen(), 0, SlotInfo{}, &api, nullptr));
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+    // A load in flight (Different Spool, a retry) covered by the Partial
+    // keypad before it answers: the answer dies with the cover.
+    access.call_populate_picker();
+    overlay.on_deactivate(DeactivateReason::NavigateAway);
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+    REQUIRE(access.picker_state() == 0);
+
+    overlay.on_activate();
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+    UpdateQueue::instance().drain();
+    CHECK(access.picker_state() == 2);
+    CHECK_FALSE(access.listed_ids().empty());
+    close_editor_overlay();
+    set_spoolman_available(false);
+}
+
+TEST_CASE_METHOD(EditorFixture, "a form tap that changes nothing the list reads keeps its rows",
+                 "[ams_edit_overlay][spool-assign]") {
+    auto& overlay = get_ams_edit_overlay();
+    AmsEditOverlayViewTestAccess access(overlay);
+    REQUIRE(overlay.show_for_slot(test_screen(), 0, SlotInfo{}, nullptr, nullptr,
+                                  /*open_on_picker=*/true));
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+    access.set_cached_spools(two_spools());
+    access.call_render_spool_list("");
+    lv_obj_t* list = access.widget("picker_spool_list");
+    REQUIRE(lv_obj_get_child_count(list) == 2);
+    lv_obj_t* first = lv_obj_get_child(list, 0);
+
+    // The list reads the search and the spools, never the form.
+    access.call_apply_weight(400);
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+    CHECK(lv_obj_get_child(list, 0) == first);
+    access.call_apply_color(0x1A1A2E);
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+    CHECK(lv_obj_get_child(list, 0) == first);
+    CHECK(access.listed_ids() == std::vector<int>{11, 22});
+    close_editor_overlay();
+}
+
+TEST_CASE_METHOD(OverlayConsumerCommitFixture,
+                 "two assigns saved back to back both reach the lane history",
+                 "[ams_edit_overlay][spool-assign][history]") {
+    SlotInfo pla;
+    pla.material = "PLA";
+    pla.color_rgb = 0xFFFFFF;
+    SlotInfo petg;
+    petg.material = "PETG";
+    petg.color_rgb = 0x1A1A1A;
+    // Both recorded before either read answers.
+    helix::lane_spool_history::record(api, pla);
+    helix::lane_spool_history::record(api, petg);
+    for (int i = 0; i < 6; ++i) {
+        UpdateQueue::instance().drain();
+        process_lvgl(10);
+    }
+    std::vector<helix::lane_spool_history::Entry> stored;
+    bool loaded = false;
+    helix::lane_spool_history::load(api, [&](std::vector<helix::lane_spool_history::Entry> e) {
+        stored = std::move(e);
+        loaded = true;
+    });
+    for (int i = 0; i < 4 && !loaded; ++i) {
+        UpdateQueue::instance().drain();
+        process_lvgl(10);
+    }
+    REQUIRE(loaded);
+    REQUIRE(stored.size() == 2);
+    CHECK(stored[0].material == "PETG");
+    CHECK(stored[1].material == "PLA");
+}
+
+TEST_CASE_METHOD(OverlayConsumerCommitFixture,
+                 "Undo after a printer switch leaves the new printer alone",
+                 "[ams_edit_overlay][spool-assign][undo]") {
+    set_spoolman_available(false);
+    std::vector<std::string> toasts;
+    helix::ui::set_test_toast_hook(
+        [&](ToastSeverity, const std::string& msg, uint32_t) { toasts.push_back(msg); });
+    use_on_lane(*this, 0, 22);
+
+    // Another printer connects: its backend holds the same spool on lane 0,
+    // so only the printer says the lane is not the one saved. The old backend
+    // goes first, so the new one may well be allocated at its address.
+    auto& ams = AmsState::instance();
+    const SlotInfo saved = backend->get_slot_info(0);
+    const void* old_address = backend;
+    ams.clear_backends();
+    auto other = std::make_unique<AmsBackendMock>(4);
+    AmsBackendMock* other_backend = other.get();
+    CAPTURE(old_address == static_cast<const void*>(other_backend));
+    REQUIRE(helix::test::apply_edit(*other_backend, 0, saved).success());
+    const SlotInfo held = other_backend->get_slot_info(0);
+    ams.set_backend(std::move(other));
+    backend = other_backend;
+    UpdateQueue::instance().drain();
+
+    REQUIRE(helix::ui::fire_last_toast_action());
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+    CHECK(other_backend->get_slot_info(0).spoolman_id == held.spoolman_id);
+    REQUIRE_FALSE(toasts.empty());
+    CHECK(toasts.back().find("printer changed") != std::string::npos);
+    helix::ui::set_test_toast_hook(nullptr);
+}
+
+TEST_CASE_METHOD(EditorFixture, "Undo on an External Filament toast puts the external spool back",
+                 "[ams_edit_overlay][spool-assign][undo]") {
+    PrinterState state;
+    MoonrakerClientMock client;
+    MoonrakerAPIMock api(client, state);
+    set_spoolman_available(false);
+    AmsState::instance().init_subjects(true);
+    AmsState::instance().set_backend(nullptr);
+    AmsState::instance().set_moonraker_api(&api);
+    UpdateQueue::instance().drain();
+    SlotInfo before = tracked_slot();
+    before.slot_index = -2;
+    before.global_index = -2;
+    AmsState::instance().commit_external_spool_edit(before);
+    UpdateQueue::instance().drain();
+    // The external spool's record, as the printer's database holds it.
+    const auto stored_id = [&client] {
+        const auto record = client.mock_db_get("lane_data", "lane1");
+        return record.is_object() && record.contains("spool_id") ? record["spool_id"].get<int>()
+                                                                 : 0;
+    };
+    REQUIRE(stored_id() == before.spoolman_id);
+    helix::ui::set_test_toast_hook([](ToastSeverity, const std::string&, uint32_t) {});
+
+    auto& overlay = get_ams_edit_overlay();
+    AmsEditOverlayViewTestAccess access(overlay);
+    REQUIRE(overlay.show_for_slot(
+        test_screen(), -2, AmsState::instance().get_external_spool_info().value_or(before), &api,
+        [](const AmsEditOverlay::EditResult& r) {
+            if (r.saved) {
+                AmsState::instance().commit_external_spool_edit(r.slot_info);
+            }
+        },
+        /*open_on_picker=*/true));
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+    access.set_cached_spools(two_spools());
+    access.use_spool(22);
+    for (int i = 0; i < 3; ++i) {
+        UpdateQueue::instance().drain();
+        process_lvgl(10);
+    }
+    REQUIRE(stored_id() == 22);
+
+    REQUIRE(helix::ui::fire_last_toast_action());
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+    CHECK(stored_id() == before.spoolman_id);
+    helix::ui::set_test_toast_hook(nullptr);
+    AmsState::instance().set_moonraker_api(nullptr);
+}
+
+TEST_CASE_METHOD(OverlayConsumerCommitFixture,
+                 "Undo checks the lane against what it settled on, not the form",
+                 "[ams_edit_overlay][spool-assign][undo]") {
+    set_spoolman_available(false);
+    helix::ui::set_test_toast_hook([](ToastSeverity, const std::string&, uint32_t) {});
+    const SlotInfo before = backend->get_slot_info(0);
+    auto& overlay = get_ams_edit_overlay();
+    AmsEditOverlayViewTestAccess access(overlay);
+    // A backend that files the material in its own spelling, as a box that
+    // owns lane identity does.
+    REQUIRE(overlay.show_for_slot(
+        test_screen(), 0, before, nullptr,
+        [this](const AmsEditOverlay::EditResult& r) {
+            AmsEditOverlay::EditResult stored = r;
+            stored.slot_info.material = "PETG-HF";
+            commit_like_consumer(stored);
+        },
+        /*open_on_picker=*/true));
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+    access.set_cached_spools(two_spools());
+    access.use_spool(22);
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+    REQUIRE(backend->get_slot_info(0).material == "PETG-HF");
+
+    REQUIRE(helix::ui::fire_last_toast_action());
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+    CHECK(backend->get_slot_info(0).spoolman_id == before.spoolman_id);
+    CHECK(backend->get_slot_info(0).material == before.material);
+    helix::ui::set_test_toast_hook(nullptr);
+}
+
+TEST_CASE_METHOD(OverlayConsumerCommitFixture,
+                 "a spool another lane takes while the list shows says so on the next tap",
+                 "[ams_edit_overlay][spool-assign]") {
+    auto& overlay = get_ams_edit_overlay();
+    AmsEditOverlayViewTestAccess access(overlay);
+    REQUIRE(overlay.show_for_slot(test_screen(), 0, SlotInfo{}, nullptr, nullptr,
+                                  /*open_on_picker=*/true));
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+    access.set_cached_spools(two_spools());
+    access.call_render_spool_list("");
+    lv_obj_t* list = access.widget("picker_spool_list");
+    REQUIRE(unusable_spool_ids(list, access.listed_ids()).empty());
+
+    SlotInfo lane3 = backend->get_slot_info(3);
+    lane3.spoolman_id = 22;
+    REQUIRE(helix::test::apply_edit(*backend, 3, lane3).success());
+    access.call_apply_color(0x1A1A2E);
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+    // Use stays: it moves the spool here.
+    CHECK(unusable_spool_ids(list, access.listed_ids()).empty());
+    const std::vector<int> ids = access.listed_ids();
+    const auto row22 = std::find(ids.begin(), ids.end(), 22) - ids.begin();
+    lv_obj_t* detail =
+        lv_obj_find_by_name(lv_obj_get_child(list, static_cast<int32_t>(row22)), "row_detail");
+    CHECK(std::string(lv_label_get_text(detail)).find("in Gate 4") != std::string::npos);
+    close_editor_overlay();
+}
+
+TEST_CASE_METHOD(OverlayConsumerCommitFixture,
+                 "every change of the backend set moves its generation",
+                 "[ams_edit_overlay][spool-assign][undo]") {
+    auto& ams = AmsState::instance();
+    const uint64_t start = ams.backend_generation();
+    ams.clear_backends();
+    const uint64_t cleared = ams.backend_generation();
+    CHECK(cleared != start);
+    auto replacement = std::make_unique<AmsBackendMock>(4);
+    backend = replacement.get();
+    ams.set_backend(std::move(replacement));
+    CHECK(ams.backend_generation() != cleared);
+    const uint64_t set = ams.backend_generation();
+    ams.add_backend(std::make_unique<AmsBackendMock>(2));
+    CHECK(ams.backend_generation() != set);
+    UpdateQueue::instance().drain();
+}
+
+namespace {
+int subject_value(const char* name) {
+    lv_subject_t* subj = lv_xml_get_subject(nullptr, name);
+    REQUIRE(subj != nullptr);
+    return lv_subject_get_int(subj);
+}
+} // namespace
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "the color page edits the draft live; Back keeps it, the slot waits for Save",
+                 "[ams_edit_overlay][color_view][color_picker]") {
+    auto& overlay = get_ams_edit_overlay();
+    AmsEditOverlayViewTestAccess access(overlay);
+
+    REQUIRE(overlay.show_for_slot(test_screen(), 0, untracked_slot(), nullptr, nullptr));
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+    const uint32_t before = access.working_info().color_rgb;
+
+    access.call_open_color_page();
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+    auto& page = helix::ui::get_color_picker_page();
+    REQUIRE(page.view().attached());
+    CHECK(page.view().color() == before);
+
+    const uint32_t picked = helix::color_palette(helix::ColorPalette::Filament)[31];
+    page.view().pick_cell(31);
+    CHECK(access.details_color() == picked);
+    CHECK(access.details_color_set());
+    CHECK(access.working_info().color_rgb == before); // slot untouched until Save
+    CHECK(std::string(lv_subject_get_string(lv_xml_get_subject(nullptr, "ams_edit_color_name"))) ==
+          helix::get_color_name_from_hex(picked));
+
+    NavigationManager::instance().go_back();
+    UpdateQueue::instance().drain();
+    process_lvgl(400);
+    CHECK_FALSE(page.view().attached());
+    CHECK(access.details_color() == picked);
+    CHECK(access.view() == AmsEditOverlay::kViewEditor);
+
+    close_editor_overlay();
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "the color page's header Grid | Sliders switch reaches its picker",
+                 "[ams_edit_overlay][color_picker]") {
+    auto& overlay = get_ams_edit_overlay();
+    AmsEditOverlayViewTestAccess access(overlay);
+    REQUIRE(overlay.show_for_slot(test_screen(), 0, untracked_slot(), nullptr, nullptr));
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+    access.call_open_color_page();
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+    auto& page = helix::ui::get_color_picker_page();
+    REQUIRE(page.view().attached());
+    // The switch sits in the page's header, outside the picker's own tree.
+    lv_obj_t* header = lv_obj_find_by_name(page.get_root(), "overlay_header");
+    REQUIRE(header != nullptr);
+    lv_obj_t* sliders = lv_obj_find_by_name(header, "cp_tab_sliders");
+    REQUIRE(sliders != nullptr);
+    REQUIRE(lv_subject_get_int(lv_xml_get_subject(nullptr, "color_picker_tab")) == 0);
+    lv_obj_send_event(sliders, LV_EVENT_CLICKED, nullptr);
+    CHECK(lv_subject_get_int(lv_xml_get_subject(nullptr, "color_picker_tab")) == 1);
+    NavigationManager::instance().go_back();
+    UpdateQueue::instance().drain();
+    process_lvgl(400);
+    close_editor_overlay();
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "the color page opens on the slot's black, not the gray sentinel",
+                 "[ams_edit_overlay][color][1608][color_picker]") {
+    auto& overlay = get_ams_edit_overlay();
+    AmsEditOverlayViewTestAccess access(overlay);
+    auto& page = helix::ui::get_color_picker_page();
+
+    SlotInfo black = untracked_slot();
+    black.color_rgb = 0x000000;
+    black.color_name = "Black";
+    REQUIRE(overlay.show_for_slot(test_screen(), 0, black, nullptr, nullptr));
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+    access.call_open_color_page();
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+    CHECK(page.view().color() == 0x000000);
+    NavigationManager::instance().go_back();
+    UpdateQueue::instance().drain();
+    process_lvgl(400);
+    close_editor_overlay();
+
+    // A sentinel slot keeps its grey starting point: the picker needs some
+    // seed, and the sentinel grey is what the slot's own summary already shows.
+    SlotInfo sentinel = untracked_slot();
+    sentinel.color_rgb = kAmsDefaultSlotColor;
+    sentinel.color_name.clear();
+    REQUIRE(overlay.show_for_slot(test_screen(), 0, sentinel, nullptr, nullptr));
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+    access.call_open_color_page();
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+    CHECK(page.view().color() == 0x808080);
+    NavigationManager::instance().go_back();
+    UpdateQueue::instance().drain();
+    process_lvgl(400);
+    close_editor_overlay();
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture, "a recent color chip changes the draft, not the saved slot",
+                 "[ams_edit_overlay][color][color_picker]") {
+    auto& data = helix::ConfigTestAccess::data(*helix::Config::get_instance());
+    if (data.is_object()) {
+        data.erase("color_recents");
+    }
+    auto& overlay = get_ams_edit_overlay();
+    AmsEditOverlayViewTestAccess access(overlay);
+    SlotInfo info = untracked_slot();
+    info.color_rgb = 0xFFFFFF; // in the seed, so the row leaves it out
+    REQUIRE(overlay.show_for_slot(test_screen(), 0, info, nullptr, nullptr));
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+
+    const auto& row = access.color_row();
+    REQUIRE(row.size() >= 2);
+    CHECK(std::find(row.begin(), row.end(), 0xFFFFFFu) == row.end());
+    CHECK(lv_subject_get_int(lv_xml_get_subject(nullptr, "ams_edit_recent_count")) ==
+          static_cast<int>(row.size()));
+    const uint32_t second = row[1];
+
+    // The chip, through its XML callback.
+    const std::vector<lv_obj_t*> swatches = access.row_swatches();
+    REQUIRE(swatches.size() == row.size());
+    lv_obj_send_event(swatches[1], LV_EVENT_CLICKED, nullptr);
+    process_lvgl(5);
+    CHECK(access.details_color() == second);
+    CHECK(access.details_color_set());
+    CHECK(access.working_info().color_rgb == 0xFFFFFF);
+    // Picking from the row is browsing: recents stay as they were.
+    CHECK(helix::ColorRecents::list(helix::ColorRecents::Kind::Filament) ==
+          helix::ColorRecents::seed(helix::ColorRecents::Kind::Filament));
+    // The row now leaves the new current color out and offers white again.
+    CHECK(std::find(access.color_row().begin(), access.color_row().end(), second) ==
+          access.color_row().end());
+    close_editor_overlay();
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture, "the color row's targets sit inside it, apart",
+                 "[ams_edit_overlay][touch][color][color_picker]") {
+    lv_display_t* disp = lv_display_get_default();
+    for (const auto& [w, h] : {std::pair{480, 272}, std::pair{800, 480}}) {
+        CAPTURE(w, h);
+        {
+            ScopedResolution res(disp, w, h);
+            theme_manager_refresh_layout_constants(disp);
+            const int32_t touch_min = theme_manager_get_spacing("touch_target_min");
+            REQUIRE(touch_min > 0);
+            auto& overlay = get_ams_edit_overlay();
+            AmsEditOverlayViewTestAccess access(overlay);
+            REQUIRE(overlay.show_for_slot(test_screen(), 0, untracked_slot(), nullptr, nullptr));
+            UpdateQueue::instance().drain();
+            process_lvgl(10);
+            access.click("summary_card");
+            process_lvgl(10);
+            lv_obj_t* row = access.widget("color_row");
+            REQUIRE(row != nullptr);
+            REQUIRE(access.shown("color_row"));
+            lv_obj_update_layout(row);
+            lv_area_t box;
+            lv_obj_get_coords(row, &box);
+            // As many recents as the column has room for, at least one.
+            CHECK(access.color_row().size() >= 1);
+            // Every shown tap target in the row, the dots and recents inside
+            // their containers included.
+            std::vector<lv_obj_t*> targets;
+            std::vector<lv_obj_t*> walk{row};
+            while (!walk.empty()) {
+                lv_obj_t* o = walk.front();
+                walk.erase(walk.begin());
+                for (uint32_t i = 0; i < lv_obj_get_child_count(o); ++i) {
+                    lv_obj_t* child = lv_obj_get_child(o, static_cast<int32_t>(i));
+                    if (lv_obj_is_hidden(child)) {
+                        continue;
+                    }
+                    if (lv_obj_is_clickable(child)) {
+                        targets.push_back(child);
+                    } else {
+                        walk.push_back(child);
+                    }
+                }
+            }
+            CHECK(targets.size() == access.color_row().size() + 2);
+            // In reading order: line by line, left to right.
+            std::sort(targets.begin(), targets.end(), [](lv_obj_t* a, lv_obj_t* b) {
+                lv_area_t ha;
+                lv_area_t hb;
+                lv_obj_get_click_area(a, &ha);
+                lv_obj_get_click_area(b, &hb);
+                return ha.y1 != hb.y1 ? ha.y1 < hb.y1 : ha.x1 < hb.x1;
+            });
+            lv_area_t prev{};
+            for (size_t i = 0; i < targets.size(); ++i) {
+                REQUIRE(targets[i] != nullptr);
+                lv_area_t hit;
+                lv_obj_get_click_area(targets[i], &hit);
+                INFO("target " << i);
+                CHECK(area_within(hit, box));
+                // Each swatch and its hit reach make a finger-sized target.
+                CHECK(lv_area_get_width(&hit) >= touch_min);
+                CHECK(lv_area_get_height(&hit) >= touch_min);
+                // Neighbors on one line never share a pixel; a new line starts below.
+                if (i > 0) {
+                    CHECK((hit.y1 == prev.y1 ? prev.x2 < hit.x1 : prev.y2 <= hit.y1 + 1));
+                }
+                prev = hit;
+            }
+            // The rainbow tile ends the last line.
+            CHECK(targets.back() == access.widget("btn_all_colors"));
+            // The swatches fill the page, or the row's most lines: another
+            // line would not fit under them.
+            lv_obj_t* page = access.widget("filament_page");
+            lv_area_t page_box;
+            lv_obj_get_content_coords(page, &page_box);
+            lv_obj_t* last = row;
+            for (uint32_t i = 0; i < lv_obj_get_child_count(page); ++i) {
+                lv_obj_t* child = lv_obj_get_child(page, static_cast<int32_t>(i));
+                if (!lv_obj_is_hidden(child)) {
+                    last = child;
+                }
+            }
+            lv_area_t last_box;
+            lv_obj_get_coords(last, &last_box);
+            // Nothing reaches past the page's bottom: it never scrolls.
+            CHECK(last_box.y2 <= page_box.y2);
+            CHECK(lv_obj_get_scroll_bottom(page) <= 0);
+            const int line = lv_obj_get_width(access.widget("btn_all_colors")) +
+                             lv_obj_get_style_pad_row(row, LV_PART_MAIN);
+            const int cap = std::atoi(lv_xml_get_const(
+                lv_xml_component_get_scope("ams_edit_overlay"), "ams_edit_swatch_cap"));
+            // Or the row already holds every color it has to offer: the
+            // recents and the palette, less the one the spool has.
+            std::vector<uint32_t> offered =
+                helix::ColorRecents::list(helix::ColorRecents::Kind::Filament);
+            for (uint32_t c : helix::color_palette(helix::ColorPalette::Filament)) {
+                if (std::find(offered.begin(), offered.end(), c) == offered.end()) {
+                    offered.push_back(c);
+                }
+            }
+            const int all = static_cast<int>(offered.size()) - 1;
+            const int shown = static_cast<int>(access.color_row().size());
+            const bool row_full =
+                lv_obj_get_height(row) + line > lv_obj_get_style_max_height(row, LV_PART_MAIN);
+            CHECK((page_box.y2 - last_box.y2 < line || row_full || shown == cap || shown >= all));
+            close_editor_overlay();
+        }
+        theme_manager_refresh_layout_constants(disp);
+    }
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "a portrait page shows the color row's lines of its landscape twin, no more",
+                 "[ams_edit_overlay][touch][color][color_picker]") {
+    lv_display_t* disp = lv_display_get_default();
+    // The swatch lines the Filament page shows at a size, and how many more
+    // the page has room for under them.
+    auto lines_at = [&](int w, int h, int* spare_lines) {
+        ScopedResolution res(disp, w, h);
+        theme_manager_refresh_layout_constants(disp);
+        auto& overlay = get_ams_edit_overlay();
+        AmsEditOverlayViewTestAccess access(overlay);
+        REQUIRE(overlay.show_for_slot(test_screen(), 0, untracked_slot(), nullptr, nullptr));
+        UpdateQueue::instance().drain();
+        process_lvgl(10);
+        access.click("summary_card");
+        process_lvgl(10);
+        lv_obj_t* row = access.widget("color_row");
+        REQUIRE(row != nullptr);
+        lv_obj_update_layout(row);
+        std::set<int32_t> tops;
+        for (lv_obj_t* swatch : access.row_swatches()) {
+            if (!lv_obj_is_hidden(swatch)) {
+                lv_area_t a;
+                lv_obj_get_coords(swatch, &a);
+                tops.insert(a.y1);
+            }
+        }
+        lv_area_t page_box;
+        lv_obj_get_content_coords(access.widget("filament_page"), &page_box);
+        lv_area_t row_box;
+        lv_obj_get_coords(row, &row_box);
+        const int line = lv_obj_get_height(access.widget("btn_all_colors")) +
+                         lv_obj_get_style_pad_row(row, LV_PART_MAIN);
+        *spare_lines = (page_box.y2 - row_box.y2) / line;
+        close_editor_overlay();
+        return static_cast<int>(tops.size());
+    };
+    for (const auto& [landscape, portrait] :
+         {std::pair{std::pair{800, 480}, std::pair{480, 800}},
+          std::pair{std::pair{1024, 600}, std::pair{600, 1024}}}) {
+        CAPTURE(landscape.first, landscape.second);
+        int spare_lines = 0;
+        const int wide = lines_at(landscape.first, landscape.second, &spare_lines);
+        const int tall = lines_at(portrait.first, portrait.second, &spare_lines);
+        REQUIRE(wide >= 2);
+        CHECK(tall == wide);
+        // The tall page has room for more lines; the cap is what holds it.
+        CHECK(spare_lines >= 2);
+    }
+    theme_manager_refresh_layout_constants(disp);
+}
+
+TEST_CASE("color_row_recents leaves the current color out and fits the room",
+          "[ams_edit_overlay][color][color_picker]") {
+    const std::vector<uint32_t> recents = {0x111111, 0x222222, 0x333333, 0x444444};
+    CHECK(AmsEditOverlay::color_row_recents(recents, 0x222222, 2) ==
+          std::vector<uint32_t>{0x111111, 0x333333});
+    CHECK(AmsEditOverlay::color_row_recents(recents, 0xABCDEF, 3) ==
+          std::vector<uint32_t>{0x111111, 0x222222, 0x333333});
+    CHECK(AmsEditOverlay::color_row_recents(recents, 0x111111, 6).size() == 3);
+
+    SlotInfo unset;
+    CHECK_FALSE(AmsEditOverlay::slot_has_colour(unset)); // the grey default
+    SlotInfo bare_black;
+    bare_black.color_rgb = 0x000000;
+    CHECK_FALSE(AmsEditOverlay::slot_has_colour(bare_black));
+    bare_black.material = "PLA";
+    CHECK(AmsEditOverlay::slot_has_colour(bare_black)); // black PLA is a colour
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture, "an unset slot's color line names no color",
+                 "[ams_edit_overlay][color][color_picker]") {
+    auto& overlay = get_ams_edit_overlay();
+    SlotInfo info = untracked_slot();
+    info.material.clear();
+    info.color_name.clear();
+    info.color_rgb = kAmsDefaultSlotColor;
+    REQUIRE(overlay.show_for_slot(test_screen(), 0, info, nullptr, nullptr));
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+    // No word stands in for a color nobody picked.
+    CHECK(std::string(lv_subject_get_string(lv_xml_get_subject(nullptr, "ams_edit_color_name")))
+              .empty());
+
+    close_editor_overlay();
+}
+
+TEST_CASE_METHOD(SaveAckFixture, "a picked color joins the recents only once the save holds",
+                 "[ams_edit_overlay][save_ack][color_picker]") {
+    auto& data = helix::ConfigTestAccess::data(*helix::Config::get_instance());
+    if (data.is_object()) {
+        data.erase("color_recents");
+    }
+    const auto recents = [] {
+        return helix::ColorRecents::list(helix::ColorRecents::Kind::Filament);
+    };
+    const std::vector<uint32_t> before = recents();
+    AmsEditOverlayViewTestAccess access(get_ams_edit_overlay());
+    client.fail_next("server.database.post_item", MoonrakerError::unknown("disk full"));
+    save_petg(access, 0x2468AC);
+    settle();
+    REQUIRE(access.save_state() == 2);
+    CHECK(recents() == before);
+    close_editor_overlay();
+
+    client.defer_next("server.database.post_item");
+    save_petg(access, 0x2468AC);
+    CHECK(recents() == before);
+    client.fire_deferred("server.database.post_item");
+    settle();
+    REQUIRE(access.closed());
+    CHECK(recents().front() == 0x2468AC);
+}
+
+TEST_CASE_METHOD(OverlayConsumerCommitFixture,
+                 "multi-color: add up to four, remove back to one, save colors and mode",
+                 "[ams_edit_overlay][color_picker][multi_color]") {
+    auto& data = helix::ConfigTestAccess::data(*helix::Config::get_instance());
+    if (data.is_object()) {
+        data.erase("color_recents");
+    }
+    SlotInfo start = untracked_slot();
+    start.color_rgb = 0xD4AF37;
+    REQUIRE(helix::test::apply_edit(*backend, 0, start).success());
+    auto& overlay = get_ams_edit_overlay();
+    AmsEditOverlayViewTestAccess access(overlay);
+    REQUIRE(overlay.show_for_slot(
+        test_screen(), 0, start, nullptr,
+        [&](const AmsEditOverlay::EditResult& r) { commit_like_consumer(r); }));
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+    REQUIRE(subject_value("ams_edit_multi_capable") == 1);
+    REQUIRE(subject_value("ams_edit_color_mode") == AmsEditOverlay::kColorModeSingle);
+    access.open_page(AmsEditOverlay::kPageFilament);
+
+    auto back_from_page = [&] {
+        UpdateQueue::instance().drain();
+        process_lvgl(10);
+        NavigationManager::instance().go_back();
+        UpdateQueue::instance().drain();
+        process_lvgl(400);
+    };
+    auto dots_bottom = [&] {
+        lv_obj_t* dots = access.widget("color_dots");
+        return lv_obj_get_y(dots) + lv_obj_get_height(dots);
+    };
+    for (int n = 2; n <= 4; ++n) {
+        access.call_add_color();
+        back_from_page();
+        CHECK(access.draft_colors().size() == static_cast<size_t>(n));
+        if (n == 2) {
+            // The recents and All colors follow the spool's dots in one row,
+            // wrapping under them only when the row is full.
+            lv_obj_update_layout(access.widget("color_row"));
+            lv_obj_t* dots = access.widget("color_dots");
+            const std::vector<lv_obj_t*> swatches = access.row_swatches();
+            REQUIRE_FALSE(swatches.empty());
+            for (lv_obj_t* w : {swatches.front(), access.widget("btn_all_colors")}) {
+                REQUIRE(w != nullptr);
+                CHECK((lv_obj_get_y(w) >= dots_bottom() ||
+                       lv_obj_get_x(w) >= lv_obj_get_x(dots) + lv_obj_get_width(dots)));
+            }
+        }
+    }
+    CHECK(subject_value("ams_edit_color_mode") == AmsEditOverlay::kColorModeGradient);
+    CHECK(subject_value("ams_edit_seg_count") == 4);
+    // The Colors bar (and the spool drawing) show every color of the draft.
+    auto summary_colors = [&] {
+        return AmsEditOverlay::split_color_list(lv_subject_get_string(lv_xml_get_subject(
+                                                    nullptr, "ams_edit_color_current_multi")))
+            .size();
+    };
+    CHECK(summary_colors() == 4);
+    // Gradient blends along the bar; Coaxial shows bands.
+    CHECK_FALSE(lv_obj_is_hidden(access.widget("color_preview_bar")));
+    CHECK(lv_obj_is_hidden(access.widget("color_preview_bands")));
+    access.call_add_color(); // a fifth is refused
+    CHECK(access.draft_colors().size() == 4);
+    CHECK(access.draft_colors().front() == 0xD4AF37);
+
+    // Tapping another dot selects it; a page pick then edits that one.
+    access.call_seg_tap(2);
+    CHECK(subject_value("ams_edit_seg_selected") == 2);
+    access.call_apply_color(0x00FF00);
+    CHECK(access.draft_colors()[2] == 0x00FF00);
+    access.call_color_mode(AmsEditOverlay::kColorModeCoaxial);
+    process_lvgl(5);
+    CHECK(lv_obj_is_hidden(access.widget("color_preview_bar")));
+    CHECK_FALSE(lv_obj_is_hidden(access.widget("color_preview_bands")));
+
+    // Save writes the list and the mode; the slot's color is the first.
+    lv_obj_send_event(access.widget("btn_edit_save"), LV_EVENT_CLICKED, nullptr);
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+    const SlotInfo saved = backend->get_slot_info(0);
+    CHECK(saved.color_rgb == 0xD4AF37);
+    CHECK(AmsEditOverlay::split_color_list(saved.multi_color_hexes) == access.draft_colors());
+    CHECK(saved.color_mode == "coaxial");
+    close_editor_overlay();
+
+    // Removing down to one color makes the spool single-color again.
+    REQUIRE(overlay.show_for_slot(
+        test_screen(), 0, saved, nullptr,
+        [&](const AmsEditOverlay::EditResult& r) { commit_like_consumer(r); }));
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+    REQUIRE(access.draft_colors().size() == 4);
+    for (int i = 0; i < 3; ++i) {
+        access.call_seg_hold(1);
+    }
+    CHECK(access.draft_colors() == std::vector<uint32_t>{0xD4AF37});
+    CHECK(subject_value("ams_edit_color_mode") == AmsEditOverlay::kColorModeSingle);
+    CHECK(summary_colors() == 0); // one color: no bar
+    // One color: the swatches start on its dot's line.
+    lv_obj_update_layout(access.widget("color_row"));
+    REQUIRE_FALSE(access.row_swatches().empty());
+    CHECK(lv_obj_get_y(access.row_swatches().front()) < dots_bottom());
+    access.call_seg_hold(0); // the last color stays
+    CHECK(access.draft_colors() == std::vector<uint32_t>{0xD4AF37});
+    lv_obj_send_event(access.widget("btn_edit_save"), LV_EVENT_CLICKED, nullptr);
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+    CHECK(backend->get_slot_info(0).multi_color_hexes.empty());
+    CHECK(backend->get_slot_info(0).color_mode.empty());
+    close_editor_overlay();
+}
+
+TEST_CASE_METHOD(OverlayConsumerCommitFixture,
+                 "multi-color: a list that starts with the no-color marker keeps its colors",
+                 "[ams_edit_overlay][multi_color]") {
+    SlotInfo start = untracked_slot();
+    start.color_rgb = 0x808080;
+    start.multi_color_hexes = "#808080,#FF0000";
+    start.color_mode = "gradient";
+    REQUIRE(helix::test::apply_edit(*backend, 0, start).success());
+    auto& overlay = get_ams_edit_overlay();
+    AmsEditOverlayViewTestAccess access(overlay);
+    REQUIRE(overlay.show_for_slot(
+        test_screen(), 0, start, nullptr,
+        [&](const AmsEditOverlay::EditResult& r) { commit_like_consumer(r); }));
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+    access.call_color_mode(AmsEditOverlay::kColorModeCoaxial);
+    lv_obj_send_event(access.widget("btn_edit_save"), LV_EVENT_CLICKED, nullptr);
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+    const SlotInfo saved = backend->get_slot_info(0);
+    CHECK(saved.color_rgb == 0x7F7F7F);
+    CHECK(AmsEditOverlay::split_color_list(saved.multi_color_hexes) ==
+          std::vector<uint32_t>{0x7F7F7F, 0xFF0000});
+    CHECK(saved.color_mode == "coaxial");
+    close_editor_overlay();
+}
+
+TEST_CASE_METHOD(OverlayConsumerCommitFixture,
+                 "multi-color: a spool with more colors than dots keeps the rest",
+                 "[ams_edit_overlay][multi_color]") {
+    SlotInfo start = untracked_slot();
+    start.color_rgb = 0x111111;
+    start.multi_color_hexes = "#111111,#222222,#333333,#444444,#555555,#666666";
+    start.color_mode = "gradient";
+    REQUIRE(helix::test::apply_edit(*backend, 0, start).success());
+    auto& overlay = get_ams_edit_overlay();
+    AmsEditOverlayViewTestAccess access(overlay);
+    REQUIRE(overlay.show_for_slot(
+        test_screen(), 0, start, nullptr,
+        [&](const AmsEditOverlay::EditResult& r) { commit_like_consumer(r); }));
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+    CHECK(subject_value("ams_edit_seg_count") == 4);
+    access.call_seg_tap(1);
+    access.call_apply_color(0x00FF00);
+    access.call_seg_hold(3);
+    lv_obj_send_event(access.widget("btn_edit_save"), LV_EVENT_CLICKED, nullptr);
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+    CHECK(AmsEditOverlay::split_color_list(backend->get_slot_info(0).multi_color_hexes) ==
+          std::vector<uint32_t>{0x111111, 0x00FF00, 0x333333, 0x555555, 0x666666});
+    close_editor_overlay();
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "a lane that cannot store colors shows a multi-color spool read-only; a pick "
+                 "replaces it",
+                 "[ams_edit_overlay][color_picker][multi_color]") {
+    auto& overlay = get_ams_edit_overlay();
+    AmsEditOverlayViewTestAccess access(overlay);
+    SlotInfo start = untracked_slot();
+    start.color_rgb = 0xD4AF37;
+    start.multi_color_hexes = "#D4AF37,#C0C0C0";
+    start.color_mode = "gradient";
+    REQUIRE(overlay.show_for_slot(test_screen(), 0, start, nullptr, nullptr));
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+    REQUIRE(subject_value("ams_edit_multi_capable") == 0);
+    CHECK(subject_value("ams_edit_color_mode") == AmsEditOverlay::kColorModeSingle);
+    CHECK(subject_value("ams_edit_seg_count") == 1);
+    CHECK(lv_obj_is_hidden(access.widget("colors_line")));
+    access.call_seg_hold(0);
+    // The lane cannot store a mode either: Coaxial stages nothing.
+    access.call_color_mode(AmsEditOverlay::kColorModeCoaxial);
+    CHECK(access.draft_colors() == std::vector<uint32_t>{0xD4AF37, 0xC0C0C0});
+    CHECK_FALSE(access.multi_set());
+    CHECK(access.draft_mode() == "gradient");
+    CHECK(subject_value("ams_edit_color_mode") == AmsEditOverlay::kColorModeSingle);
+    access.call_apply_color(0x00FF00);
+    CHECK(access.draft_colors() == std::vector<uint32_t>{0x00FF00});
+    close_editor_overlay();
+}
+
+TEST_CASE_METHOD(OverlayConsumerCommitFixture,
+                 "one draft: a pick on the color page edits the draft, Back keeps it, Save "
+                 "commits it, Discard drops it",
+                 "[ams_edit_overlay][color_picker]") {
+    SlotInfo start = untracked_slot();
+    REQUIRE(helix::test::apply_edit(*backend, 0, start).success());
+    auto& overlay = get_ams_edit_overlay();
+    AmsEditOverlayViewTestAccess access(overlay);
+    auto open = [&] {
+        REQUIRE(overlay.show_for_slot(
+            test_screen(), 0, backend->get_slot_info(0), nullptr,
+            [&](const AmsEditOverlay::EditResult& r) { commit_like_consumer(r); }));
+        UpdateQueue::instance().drain();
+        process_lvgl(10);
+    };
+    auto pick_on_page = [&](int cell) {
+        lv_obj_send_event(access.widget("btn_all_colors"), LV_EVENT_CLICKED, nullptr);
+        UpdateQueue::instance().drain();
+        process_lvgl(10);
+        ColorPickerView* page = ColorPickerView::active();
+        REQUIRE(page != nullptr);
+        page->pick_cell(cell);
+        NavigationManager::instance().go_back();
+        UpdateQueue::instance().drain();
+        process_lvgl(400);
+        return helix::color_palette(helix::ColorPalette::Filament)[static_cast<size_t>(cell)];
+    };
+
+    open();
+    const uint32_t picked = pick_on_page(12);
+    CHECK(access.draft_colors() == std::vector<uint32_t>{picked});
+    CHECK(backend->get_slot_info(0).color_rgb == start.color_rgb);
+    lv_obj_send_event(access.widget("btn_edit_save"), LV_EVENT_CLICKED, nullptr);
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+    CHECK(backend->get_slot_info(0).color_rgb == picked);
+    close_editor_overlay();
+
+    open();
+    const uint32_t dropped = pick_on_page(20);
+    REQUIRE(dropped != picked);
+    lv_obj_send_event(access.widget("back_button"), LV_EVENT_CLICKED, nullptr);
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+    helix::test::answer_top_modal("btn_secondary"); // Discard
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+    CHECK(backend->get_slot_info(0).color_rgb == picked);
+    close_editor_overlay();
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture, "a lane that cannot store colors offers no \"+\"",
+                 "[ams_edit_overlay][color_picker][multi_color]") {
+    auto& overlay = get_ams_edit_overlay();
+    AmsEditOverlayViewTestAccess access(overlay);
+    REQUIRE(overlay.show_for_slot(test_screen(), 0, untracked_slot(), nullptr, nullptr));
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+    CHECK(subject_value("ams_edit_multi_capable") == 0);
+    access.call_add_color();
+    CHECK(access.draft_colors().size() == 1);
+    close_editor_overlay();
+}
+
+TEST_CASE_METHOD(EditorFixture, "a translucent spool draws translucent in the editor",
+                 "[ams_edit_overlay][picker][translucent]") {
+    auto& overlay = get_ams_edit_overlay();
+    AmsEditOverlayViewTestAccess access(overlay);
+    SlotInfo lane = untracked_slot();
+    lane.translucent = true;
+    REQUIRE(overlay.show_for_slot(test_screen(), 0, lane, nullptr, nullptr,
+                                  /*open_on_picker=*/true));
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+
+    access.set_working_info(lane);
+    access.call_update_ui();
+    UpdateQueue::instance().drain();
+    lv_obj_t* summary = access.widget("edit_spool");
+    REQUIRE(summary != nullptr);
+    REQUIRE(helix::ui::spool_canvas_data(summary) != nullptr);
+    CHECK(helix::ui::spool_canvas_data(summary)->translucent);
+
+    auto spools = two_spools();
+    spools[0].color_hex = "E8E8FF80";
+    spools[1].color_hex = "2266AA";
+    access.set_cached_spools(spools);
+    access.call_render_spool_list("");
+    UpdateQueue::instance().drain();
+    process_lvgl(10);
+    lv_obj_t* list = access.widget("picker_spool_list");
+    REQUIRE(list != nullptr);
+    REQUIRE(lv_obj_get_child_count(list) == 2);
+    const std::vector<int> ids = access.listed_ids();
+    for (uint32_t i = 0; i < 2; ++i) {
+        lv_obj_t* canvas = lv_obj_find_by_name(lv_obj_get_child(list, i), "row_spool");
+        REQUIRE(canvas != nullptr);
+        REQUIRE(helix::ui::spool_canvas_data(canvas) != nullptr);
+        CHECK(helix::ui::spool_canvas_data(canvas)->translucent == (ids[i] == spools[0].id));
+    }
+    close_editor_overlay();
+}
+
+// The header bar carries a global green-check Save for an unsaved Z offset.
+// On the lane editor it sits where the edit's own confirm would, and a tap on
+// it saves the Z offset and restarts Klipper (prestonbrown/helixscreen#2234).
+TEST_CASE_METHOD(EditorFixture, "the lane editor's header never offers the Z-offset Save",
+                 "[ams_edit_overlay][zoffset][filament][2234]") {
+    helix::zoffset::deinit_save_available_subject();
+    helix::zoffset::init_save_available_subject(true);
+    lv_subject_t* available = helix::zoffset::get_save_available_subject();
+    REQUIRE(available != nullptr);
+    lv_subject_set_int(available, 1);
+
+    // Any other overlay shows it: the binding is live.
+    auto* plain = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "overlay_panel", nullptr));
+    REQUIRE(plain != nullptr);
+    lv_obj_t* plain_save = lv_obj_find_by_name(plain, "header_save_z_offset");
+    REQUIRE(plain_save != nullptr);
+    CHECK_FALSE(lv_obj_is_hidden(plain_save));
+    lv_obj_delete(plain);
+
+    show_overlay_for_mock_untracked_slot(*this);
+    lv_obj_t* root = get_ams_edit_overlay().get_root();
+    REQUIRE(root != nullptr);
+    lv_obj_t* save = lv_obj_find_by_name(root, "header_save_z_offset");
+    REQUIRE(save != nullptr);
+    CHECK(lv_obj_is_hidden(save));
+    // A later change to the offset does not bring it back.
+    lv_subject_set_int(available, 0);
+    lv_subject_set_int(available, 1);
+    CHECK(lv_obj_is_hidden(save));
+
+    close_editor_overlay();
+    helix::zoffset::deinit_save_available_subject();
+}
+
+// Every filament workflow screen that hosts a header bar opts out of the
+// Z-offset Save, so the next one added cannot quietly bring it back. The
+// filament screens by name, plus the shared screens a filament flow opens
+// through their own classes: the color picker (the lane editor's color) and
+// the temperature graph (the Filament panel's temperatures).
+TEST_CASE("filament workflow headers leave the Z-offset Save out",
+          "[ams_edit_overlay][zoffset][filament][2234]") {
+    namespace fs = std::filesystem;
+    const char* prefixes[] = {"ams_", "spool", "cold_pull", "cfs_"};
+    const std::set<std::string> reached = {"color_picker_page.xml", "temp_graph_overlay.xml"};
+    int checked = 0;
+    int reached_checked = 0;
+    for (const auto& entry : fs::directory_iterator("ui_xml")) {
+        const std::string name = entry.path().filename().string();
+        const bool by_name = std::any_of(std::begin(prefixes), std::end(prefixes),
+                                         [&](const char* p) { return name.rfind(p, 0) == 0; });
+        if (entry.path().extension() != ".xml" || (!by_name && reached.count(name) == 0)) {
+            continue;
+        }
+        reached_checked += reached.count(name) != 0 ? 1 : 0;
+        std::ifstream in(entry.path());
+        std::stringstream buf;
+        buf << in.rdbuf();
+        const std::string xml = buf.str();
+        const bool hosts_header = xml.find("extends=\"overlay_panel\"") != std::string::npos ||
+                                  xml.find("<header_bar ") != std::string::npos;
+        if (!hosts_header) {
+            continue;
+        }
+        INFO(name);
+        CHECK(xml.find("z_offset_save_subject=\"\"") != std::string::npos);
+        ++checked;
+    }
+    // The lane editor, device operations, humidity, spool wizard, Spoolman...
+    CHECK(checked >= 11);
+    CHECK(reached_checked == static_cast<int>(reached.size()));
 }

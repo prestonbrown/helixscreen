@@ -83,6 +83,18 @@ pushed() { git update-ref refs/remotes/origin/main HEAD; }
     lacks "TEST-HOST-RUN" "$output"
 }
 
+@test "outside a repository the dispatcher refuses before it runs anything" {
+    # A host where the gate would run in parallel: the place it is most likely
+    # to be started without a checkout around it.
+    reflink
+    outside="$BATS_TEST_TMPDIR/not-a-repo"
+    mkdir -p "$outside"
+    run bash -c "cd '$outside' && '$REPO/scripts/mutate-diff.sh'"
+    [ "$status" -eq 2 ]
+    lacks "LOCAL:" "$output"
+    lacks "TEST-HOST-RUN" "$output"
+}
+
 @test "an unpushed HEAD is refused: the test host mutates the pushed one" {
     no_reflink
     export HELIX_TEST_HOST=zeus.invalid

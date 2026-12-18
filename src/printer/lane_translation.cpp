@@ -47,6 +47,7 @@ enum class FieldKind {
     Text,
     PositiveId, ///< Zero is "unset", so a stored zero declares nothing.
     Weight,     ///< Negative is the "unknown" sentinel.
+    Flag,       ///< A bool; a record states it only when it holds one.
 };
 
 /// Who owns a field's value on a lane bound to a spool.
@@ -88,6 +89,18 @@ constexpr auto kFieldRoster = std::make_tuple(
     field<FieldKind::Untranslated>("tool_docked", nullptr, nullptr, &Observation::tool_docked),
     field<FieldKind::Color>("color_rgb", &SlotInfo::color_rgb, &FilamentSlotOverride::color_rgb,
                             &Observation::color_rgb),
+    // A multi-color list and its mode. The edit path states a change, an
+    // empty list included (back to one color); a record states only a list it
+    // holds, since an older record without one says nothing about it.
+    field<FieldKind::Text>("multi_color_hexes", &SlotInfo::multi_color_hexes,
+                           &FilamentSlotOverride::multi_color_hexes,
+                           &Observation::multi_color_hexes),
+    field<FieldKind::Text>("color_mode", &SlotInfo::color_mode, &FilamentSlotOverride::color_mode,
+                           &Observation::color_mode),
+    // Translucency goes with the color: a record states it only when it holds
+    // one, so an older record leaves another source's answer standing.
+    field<FieldKind::Flag>("translucent", &SlotInfo::translucent,
+                           &FilamentSlotOverride::translucent, &Observation::translucent),
     field<FieldKind::Text>("color_name", &SlotInfo::color_name, &FilamentSlotOverride::color_name,
                            &Observation::color_name),
     // Material, brand, spool name and vendor id are what a Spoolman spool states
@@ -260,12 +273,20 @@ Observation record_observation(const FilamentSlotOverride& record) {
             } else if constexpr (Row::kind == FieldKind::PositiveId) {
                 if (value > 0)
                     obs.*(f.obs) = value;
+            } else if constexpr (Row::kind == FieldKind::Flag) {
+                if (value.has_value())
+                    obs.*(f.obs) = *value;
             } else {
                 if (is_declarable_weight(value))
                     obs.*(f.obs) = value;
             }
         }
     });
+    // A record that states one color clears a list another source holds.
+    if (record.colors_stated && record.multi_color_hexes.empty()) {
+        obs.multi_color_hexes = std::string();
+        obs.color_mode = std::string();
+    }
     return obs;
 }
 
@@ -275,6 +296,10 @@ bool is_declarable_color(uint32_t rgb) {
 
 uint32_t picked_color(uint32_t rgb) {
     return is_declarable_color(rgb) ? rgb : 0x7F7F7F;
+}
+
+std::string slot_color_name(uint32_t rgb) {
+    return is_declarable_color(rgb) ? helix::get_color_name_from_hex(rgb) : std::string();
 }
 
 ColorReading read_lane_color(const std::string& raw) {
@@ -296,7 +321,7 @@ ColorReading read_lane_color(const std::string& raw) {
     }
 
     if (const auto rgb = parse_hex_color(raw)) {
-        return {ColorReadingKind::Observed, *rgb};
+        return {ColorReadingKind::Observed, *rgb, hex_color_is_translucent(raw)};
     }
     return {ColorReadingKind::NoReading, 0};
 }

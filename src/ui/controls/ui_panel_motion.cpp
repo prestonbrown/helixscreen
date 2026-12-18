@@ -12,7 +12,7 @@
 #include "ui_panel_common.h"
 #include "ui_panel_controls.h"
 #include "ui_settings_motion.h"
-#include "ui_subject_registry.h"
+#include "ui_side_band.h"
 #include "ui_utils.h"
 
 #include "app_globals.h"
@@ -27,11 +27,15 @@
 #include "lvgl.h"
 #include "moonraker_error.h"
 #include "observe_language.h"
+#include "printer_capabilities_state.h"
+#include "printer_network_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "settings_manager.h"
 #include "sort_small.h"
 #include "standard_macros.h"
 #include "subject_managed_panel.h"
+#include "system/subject_registry.h"
 #include "theme_manager.h"
 #include "tile_grid_fit.h"
 #include "toolhead_homing.h"
@@ -237,10 +241,16 @@ helix::keypad_params_for_axis(const AxisBounds& bounds, Axis axis, double comman
     case Axis::Z:
         if (!bounds.has_z)
             return std::nullopt;
-        min = bounds.z_min;
+        // The Z floor holds for a typed Z as for a jog; the Z-offset screen goes below it.
+        min = std::max(bounds.z_min, static_cast<float>(kZJogFloorMm));
         max = bounds.z_max;
         break;
     }
+    // A head parked past the limit (a rear service zone) seeds a value the
+    // keypad must still accept, so the range reaches it.
+    const AxisRange range = range_reaching(commanded_mm, min, max);
+    min = static_cast<float>(range.min);
+    max = static_cast<float>(range.max);
     return AxisKeypadParams{min, max, static_cast<float>(commanded_mm), min < 0.0f};
 }
 
@@ -259,11 +269,18 @@ bool helix::z_direction_blocked(bool z_homed, bool bounds_known, double z, doubl
     return z <= z_min + tolerance;
 }
 
-/// Bed-grid preset keys as they appear in motion_panel.xml user_data, in
-/// MotionPreset declaration order (rear row first, front row last).
-// ============================================================================
+helix::HomeBarSegments helix::motion_home_bar_segments(bool individual_xyz_homing,
+                                                       int32_t bar_content_w,
+                                                       int32_t min_segment_w) {
+    if (!individual_xyz_homing) {
+        return {.all = true, .xy = false};
+    }
+    const bool five_fit =
+        min_segment_w > 0 && bar_content_w >= kHomeBarSegmentsWithXy * min_segment_w;
+    return {.all = five_fit, .xy = true};
+}
+
 // Constructor
-// ============================================================================
 
 MotionPanel::MotionPanel()
     : move_sender_(lifetime_, "MotionPanel",
@@ -312,14 +329,14 @@ MotionPanel::MotionPanel()
     std::memset(z_tag_buf_, 0, sizeof(z_tag_buf_));
     std::memset(step_label_buf_, 0, sizeof(step_label_buf_));
 
-    // Load persisted jog mode (default: coarse)
-    // Migrate from old bool /motion/jog_mode_fine to new int /motion/jog_mode
+    // Load persisted jog mode (default: coarse); a bool /motion/jog_mode_fine
+    // from an older config is converted below.
     auto* cfg = Config::get_instance();
     int mode = cfg->get<int>("/motion/jog_mode", -1);
     if (mode >= 0 && mode < kJogModeCount) {
         current_mode_ = static_cast<JogMode>(mode);
     } else {
-        // Migrate legacy bool setting and persist new key
+        // Convert the bool setting and persist it under the int key
         bool fine = cfg->get<bool>("/motion/jog_mode_fine", false);
         current_mode_ = fine ? JogMode::Fine : JogMode::Coarse;
         cfg->set("/motion/jog_mode", static_cast<int>(current_mode_));
@@ -336,9 +353,7 @@ MotionPanel::~MotionPanel() {
     stop_hold_repeat();
 }
 
-// ============================================================================
 // Subject Initialization
-// ============================================================================
 
 void MotionPanel::init_subjects() {
     // SubjectInitializer initializes this at boot, ahead of the first show().
@@ -348,7 +363,6 @@ void MotionPanel::init_subjects() {
 
     spdlog::debug("[{}] Initializing subjects", get_name());
 
-    // Initialize position subjects with default placeholder values
     // Axis labels are in XML, subjects contain values only
     UI_MANAGED_SUBJECT_STRING(pos_x_subject_, pos_x_buf_, "—", "motion_pos_x", subjects_);
     UI_MANAGED_SUBJECT_STRING(pos_y_subject_, pos_y_buf_, "—", "motion_pos_y", subjects_);
@@ -412,6 +426,8 @@ void MotionPanel::init_subjects() {
     UI_MANAGED_SUBJECT_INT(motion_y_homed_, 0, "motion_y_homed", subjects_);
     UI_MANAGED_SUBJECT_INT(motion_z_homed_, 0, "motion_z_homed", subjects_);
     UI_MANAGED_SUBJECT_INT(motion_all_homed_, 0, "motion_all_homed", subjects_);
+    UI_MANAGED_SUBJECT_INT(motion_xy_homed_, 0, "motion_xy_homed", subjects_);
+    UI_MANAGED_SUBJECT_INT(motion_home_bar_all_, 1, "motion_home_bar_all", subjects_);
     UI_MANAGED_SUBJECT_INT(motion_home_bar_xy_, 0, "motion_home_bar_xy", subjects_);
 
     // Z button limit state (0=enabled, 1=disabled); XML binds these with
@@ -485,16 +501,13 @@ void MotionPanel::deinit_subjects() {
 
     spdlog::debug("[{}] Deinitializing subjects", get_name());
 
-    // SubjectManager handles deinitialization of all registered subjects
     subjects_.deinit_all();
 
     subjects_initialized_ = false;
     spdlog::debug("[{}] Subjects deinitialized", get_name());
 }
 
-// ============================================================================
 // Callback Registration
-// ============================================================================
 
 /// Forward a pointer event on the Bed tab's surface with the point it fired at.
 static void on_bed_touch_event(lv_event_t* e, helix::BedTouch phase) {
@@ -610,6 +623,12 @@ void MotionPanel::register_callbacks() {
         {"on_motion_home_all", [](lv_event_t*) { get_global_motion_panel().home('A'); }},
         {"on_motion_home_x", [](lv_event_t*) { get_global_motion_panel().home('X'); }},
         {"on_motion_home_y", [](lv_event_t*) { get_global_motion_panel().home('Y'); }},
+        {"on_motion_home_xy", [](lv_event_t*) { get_global_motion_panel().home_axes("XY"); }},
+        {"on_motion_home_bar_size_changed",
+         [](lv_event_t* e) {
+             get_global_motion_panel().fit_home_bar(
+                 static_cast<lv_obj_t*>(lv_event_get_current_target(e)));
+         }},
         {"on_motion_home_z", [](lv_event_t*) { get_global_motion_panel().home('Z'); }},
         {"on_motion_bed_cleared", [](lv_event_t*) { helix::confirm_bed_cleared(); }},
         {"on_motion_bed_plate_draw",
@@ -617,9 +636,7 @@ void MotionPanel::register_callbacks() {
     });
 }
 
-// ============================================================================
 // Create
-// ============================================================================
 
 lv_obj_t* MotionPanel::create(lv_obj_t* parent) {
     if (!OverlayBase::create(parent)) {
@@ -646,12 +663,9 @@ void MotionPanel::rewire_jog_pad_after_orientation_flip() {
     setup_jog_pad();
 }
 
-// ============================================================================
 // Lifecycle Hooks
-// ============================================================================
 
 void MotionPanel::on_activate() {
-    // Call base class first
     OverlayBase::on_activate();
 
     spdlog::debug("[{}] on_activate()", get_name());
@@ -724,11 +738,18 @@ void MotionPanel::on_ui_destroyed() {
     move_sender_.reset();
     stop_hold_repeat();
     end_bed_gesture();
+    // A side band waiting for the tree may build its own now.
+    helix::ui::SideBand::notify_released(helix::ui::SideBandContent::Motion);
 }
 
-// ============================================================================
+void helix::open_motion_panel(lv_obj_t* parent_screen) {
+    if (helix::ui::SideBand::take_open_request(helix::ui::SideBandContent::Motion)) {
+        return;
+    }
+    get_global_motion_panel().show(parent_screen);
+}
+
 // Hold-to-Repeat (Z buttons; the pad owns its own repeat)
-// ============================================================================
 
 void MotionPanel::begin_jog_hold(const char* button_name, lv_obj_t* button) {
     if (!button_name)
@@ -763,9 +784,7 @@ void MotionPanel::stop_hold_repeat() {
         ui_jog_pad_stop_repeat(jog_pad_);
 }
 
-// ============================================================================
 // Jog Pad Setup
-// ============================================================================
 
 void MotionPanel::fit_jog_pad() {
     lv_obj_t* jog_wrapper = lv_obj_get_parent(jog_pad_);
@@ -822,9 +841,7 @@ void MotionPanel::fit_jog_pad() {
 }
 
 void MotionPanel::setup_jog_pad() {
-    // Find overlay_content to access motion panel widgets
     lv_obj_t* overlay_content = find_required(overlay_root_, "overlay_content", get_name());
-    // Find jog pad container from XML and replace it with the widget
     lv_obj_t* jog_pad_container = find_required(overlay_content, "jog_pad_container", get_name());
     if (!jog_pad_container) {
         return;
@@ -847,11 +864,9 @@ void MotionPanel::setup_jog_pad() {
 
         fit_jog_pad();
 
-        // Set callbacks - pass 'this' as user_data
         ui_jog_pad_set_jog_callback(jog_pad_, jog_pad_jog_cb, this);
         ui_jog_pad_set_home_callback(jog_pad_, jog_pad_home_cb, this);
 
-        // Set initial jog mode
         ui_jog_pad_set_mode(jog_pad_, current_mode_);
 
         // Apply initial enabled/dimmed and homed state (the observers only fire on change)
@@ -864,9 +879,7 @@ void MotionPanel::setup_jog_pad() {
     }
 }
 
-// ============================================================================
 // Position Observers
-// ============================================================================
 
 void MotionPanel::register_position_observers() {
     // Subscribe to PrinterState position updates so UI reflects real printer position
@@ -908,6 +921,7 @@ void MotionPanel::register_position_observers() {
                 return;
             self->gcode_z_centimm_ = centimm;
             self->current_z_ = static_cast<float>(helix::units::from_centimm(centimm));
+            self->move_sender_.report_z(self->current_z_);
             self->refresh_position_display();
             self->update_z_button_blocked();
             self->refresh_bed_readout();
@@ -923,6 +937,7 @@ void MotionPanel::register_position_observers() {
         [](MotionPanel* self, int) {
             if (!self->subjects_initialized_)
                 return;
+            self->move_sender_.forget_commanded_z();
             self->update_z_button_blocked();
         },
         get_printer_state().get_subjects_lifetime());
@@ -960,8 +975,6 @@ void MotionPanel::register_position_observers() {
         },
         get_printer_state().get_subjects_lifetime());
 
-    // Coordinate source preference: commanded (default) or actual (live).
-    // Flipping the persisted setting re-renders the readouts.
     // Tab labels are translated into subject buffers, so a live language
     // switch has to re-fill them; XML text around them re-translates itself.
     language_observer_ = helix::ui::observe_language_change(this, [](MotionPanel* self) {
@@ -985,6 +998,8 @@ void MotionPanel::register_position_observers() {
         },
         SettingsManager::instance().get_subjects_lifetime());
 
+    // Coordinate source preference: commanded (default) or actual (live).
+    // Flipping the persisted setting re-renders the readouts.
     coordinate_mode_observer_ = observe<int>(
         SettingsManager::instance().subject_motion_show_actual_position(), this,
         [](MotionPanel* self, int show_actual) {
@@ -1006,6 +1021,12 @@ void MotionPanel::register_position_observers() {
         },
         get_printer_state().get_subjects_lifetime(), helix::ui::Dispatch::Immediate);
 
+    // A printer that cannot home axes separately keeps All on the home bar.
+    individual_homing_observer_ = helix::ui::observe<int>(
+        get_printer_state().capabilities_state().subject(Capability::HasIndividualXyzHoming), this,
+        [](MotionPanel* self, int) { self->apply_home_bar_segments(); },
+        get_printer_state().get_subjects_lifetime(), helix::ui::Dispatch::Immediate);
+
     // Observe homed_axes from PrinterState to publish the per-axis homed
     // subjects (the readouts mute an unhomed axis) and recolor the
     // custom-drawn center home button: warning tint until all axes are homed.
@@ -1021,6 +1042,7 @@ void MotionPanel::register_position_observers() {
             lv_subject_set_int(&self->motion_y_homed_, y);
             lv_subject_set_int(&self->motion_z_homed_, z);
             lv_subject_set_int(&self->motion_all_homed_, x && y && z ? 1 : 0);
+            lv_subject_set_int(&self->motion_xy_homed_, x && y ? 1 : 0);
             self->update_z_button_blocked();
             self->refresh_bed_readout();
             self->update_jog_pad_homed();
@@ -1076,12 +1098,14 @@ void MotionPanel::update_z_button_blocked() {
     // The G-code direction the on-screen up buttons drive, after the bed_moves
     // inversion: screen-up is +Z unless the bed moves.
     const double up_dir = helix::z_gcode_sign(1, bed_moves_);
+    // A jog stops at the Z floor even where position_min reaches below it.
+    const double z_min = std::max(static_cast<double>(bounds.z_min), helix::kZJogFloorMm);
     lv_subject_set_int(
         &motion_z_up_blocked_,
-        z_direction_blocked(z_homed, bounds.has_z, z, bounds.z_min, bounds.z_max, up_dir) ? 1 : 0);
+        z_direction_blocked(z_homed, bounds.has_z, z, z_min, bounds.z_max, up_dir) ? 1 : 0);
     lv_subject_set_int(
         &motion_z_down_blocked_,
-        z_direction_blocked(z_homed, bounds.has_z, z, bounds.z_min, bounds.z_max, -up_dir) ? 1 : 0);
+        z_direction_blocked(z_homed, bounds.has_z, z, z_min, bounds.z_max, -up_dir) ? 1 : 0);
 }
 
 // Position observers are inline lambdas in register_position_observers().
@@ -1118,17 +1142,18 @@ void MotionPanel::refresh_position_display() {
     const float x = show_actual_ ? live_x_ : current_x_;
     const float y = show_actual_ ? live_y_ : current_y_;
     const float z = show_actual_ ? live_z_ : current_z_;
-    format_axis_value(pos_x_buf_, sizeof(pos_x_buf_), x);
-    format_axis_value(pos_y_buf_, sizeof(pos_y_buf_), y);
-    format_axis_value(pos_z_buf_, sizeof(pos_z_buf_), z);
-    lv_subject_set_string(&pos_x_subject_, pos_x_buf_);
-    lv_subject_set_string(&pos_y_subject_, pos_y_buf_);
-    lv_subject_set_string(&pos_z_subject_, pos_z_buf_);
+    char x_tmp[sizeof(pos_x_buf_)];
+    char y_tmp[sizeof(pos_y_buf_)];
+    char z_tmp[sizeof(pos_z_buf_)];
+    format_axis_value(x_tmp, sizeof(x_tmp), x);
+    format_axis_value(y_tmp, sizeof(y_tmp), y);
+    format_axis_value(z_tmp, sizeof(z_tmp), z);
+    lv_subject_set_string(&pos_x_subject_, x_tmp);
+    lv_subject_set_string(&pos_y_subject_, y_tmp);
+    lv_subject_set_string(&pos_z_subject_, z_tmp);
 }
 
-// ============================================================================
 // Jog Button Handler
-// ============================================================================
 
 bool MotionPanel::handle_jog_button(const char* name, bool is_repeat) {
     const auto button = parse_jog_button(name);
@@ -1161,13 +1186,23 @@ bool MotionPanel::handle_jog_button(const char* name, bool is_repeat) {
     // - Down arrow = bed moves DOWN away from nozzle = G-code Z+ (bed lowers, gap increases)
     distance = std::abs(distance) * helix::z_gcode_sign(button->sign, bed_moves_);
 
-    // Bounds are in gcode space, so this must follow the inversion above.
+    // Bounds and the floor are in gcode space, so both must follow the
+    // inversion above. An unhomed Z has no position to judge from; Klipper
+    // refuses the move itself.
+    const bool z_homed = helix::axis_is_homed(get_printer_state(), helix::Axis::Z);
+    // Commanded, not reported: a move Klipper acked is in its position before the
+    // report arrives, and the floor must count it.
+    const double start_z = move_sender_.tap_start_z(current_z_);
+    if (z_homed && helix::z_jog_below_floor(start_z, distance)) {
+        if (!is_repeat) {
+            notify_z_jog_floor();
+        }
+        return false;
+    }
     const auto bounds = helix::move_clamp_bounds(get_printer_state());
-    if (bounds.has_z && helix::axis_is_homed(get_printer_state(), helix::Axis::Z)) {
-        distance =
-            clamp_axis_delta(helix::Axis::Z, current_z_,
-                             move_sender_.coalescer().predicted_z(current_z_) - current_z_,
-                             distance, bounds.z_min, bounds.z_max, /*fresh_press=*/!is_repeat);
+    if (bounds.has_z && z_homed) {
+        distance = clamp_axis_delta(helix::Axis::Z, start_z, 0.0, distance, bounds.z_min,
+                                    bounds.z_max, /*fresh_press=*/!is_repeat);
         if (distance == 0.0) {
             return false;
         }
@@ -1178,9 +1213,7 @@ bool MotionPanel::handle_jog_button(const char* name, bool is_repeat) {
     return dispatch_jog({0.0, 0.0, distance});
 }
 
-// ============================================================================
 // Jog Pad Callbacks
-// ============================================================================
 
 bool MotionPanel::jog_pad_jog_cb(JogDirection direction, float distance_mm, bool is_repeat,
                                  void* user_data) {
@@ -1198,9 +1231,7 @@ void MotionPanel::jog_pad_home_cb(void* user_data) {
     }
 }
 
-// ============================================================================
 // Public API
-// ============================================================================
 
 void MotionPanel::set_position(float x, float y, float z) {
     current_x_ = x;
@@ -1213,7 +1244,6 @@ void MotionPanel::set_position(float x, float y, float z) {
     if (!subjects_initialized_)
         return;
 
-    // Update subjects (will automatically update bound UI elements)
     refresh_position_display();
 }
 
@@ -1224,7 +1254,6 @@ bool MotionPanel::jog(JogDirection direction, float distance_mm, bool is_repeat)
     spdlog::debug("[{}] Jog command: {} {:.1f}mm", get_name(),
                   dir_names[static_cast<int>(direction)], distance_mm);
 
-    // Calculate dx/dy from direction
     float dx = 0.0f, dy = 0.0f;
 
     switch (direction) {
@@ -1330,12 +1359,22 @@ void MotionPanel::warn_axis_limit(helix::Axis axis, float clamp_bound, bool at_m
 }
 
 bool MotionPanel::dispatch_jog(const helix::AxisMove& delta) {
-    return move_sender_.send_delta(get_moonraker_api(), delta);
+    return move_sender_.send_delta(get_moonraker_api(), delta, current_z_);
 }
 
 bool MotionPanel::dispatch_target(const helix::AxisTarget& target) {
-    return move_sender_.send_target(get_moonraker_api(), target,
-                                    helix::move_clamp_bounds(get_printer_state()), current_z_);
+    // A target between a head parked past a limit and that limit is reachable
+    // as typed; clamping it to the limit would move further than asked.
+    AxisBounds bounds = helix::move_clamp_bounds(get_printer_state());
+    const auto reach = [](float& lo, float& hi, double position) {
+        const helix::AxisRange r = helix::range_reaching(position, lo, hi);
+        lo = static_cast<float>(r.min);
+        hi = static_cast<float>(r.max);
+    };
+    reach(bounds.x_min, bounds.x_max, current_x_);
+    reach(bounds.y_min, bounds.y_max, current_y_);
+    reach(bounds.z_min, bounds.z_max, current_z_);
+    return move_sender_.send_target(get_moonraker_api(), target, bounds, current_z_);
 }
 
 void MotionPanel::home(char axis) {
@@ -1354,12 +1393,12 @@ void MotionPanel::home_axes(const std::string& axes) {
         axes,
         [axes]() {
             if (axes.empty()) {
-                helix::ui::notify_tr(ToastSeverity::SUCCESS, TR_NOOP("All axes homed"));
+                helix::notify_tr(ToastSeverity::SUCCESS, TR_NOOP("All axes homed"));
             } else {
                 if (axes.size() == 1) {
-                    helix::ui::notify_tr(ToastSeverity::SUCCESS, TR_NOOP("{} axis homed"), axes);
+                    helix::notify_tr(ToastSeverity::SUCCESS, TR_NOOP("{} axis homed"), axes);
                 } else {
-                    helix::ui::notify_tr(ToastSeverity::SUCCESS, TR_NOOP("{} axes homed"), axes);
+                    helix::notify_tr(ToastSeverity::SUCCESS, TR_NOOP("{} axes homed"), axes);
                 }
             }
         },
@@ -1372,9 +1411,7 @@ void MotionPanel::home_axes(const std::string& axes) {
         });
 }
 
-// ============================================================================
 // Coordinate Source Preference + Axis Keypad
-// ============================================================================
 
 void MotionPanel::toggle_coordinate_source() {
     auto& settings = SettingsManager::instance();
@@ -1462,9 +1499,7 @@ void MotionPanel::request_axis_target(char axis, double mm) {
     dispatch_target(target);
 }
 
-// ============================================================================
 // Content Tabs (Jog / Move / Bed)
-// ============================================================================
 
 void MotionPanel::set_motion_tab(int tab) {
     if (tab < 0 || tab > 2) {
@@ -1562,9 +1597,11 @@ void MotionPanel::notify_part_too_tall() {
     NOTIFY_WARNING(helix::part_too_tall_text());
 }
 
-// ============================================================================
+void MotionPanel::notify_z_jog_floor() {
+    NOTIFY_WARNING(lv_tr("Z can't jog below 0mm"));
+}
+
 // Bed Tab
-// ============================================================================
 
 /// Mapper over the Bed tab surface's content box, where the plate and the
 /// marker are positioned.
@@ -1601,6 +1638,33 @@ PlateRect plate_rect(const helix::BedCoordMapper& mapper, const helix::AxisBound
             static_cast<int32_t>(std::lround(x2 - x1)), static_cast<int32_t>(std::lround(y2 - y1))};
 }
 } // namespace
+
+void MotionPanel::fit_home_bar(lv_obj_t* bar) {
+    if (!bar) {
+        return;
+    }
+    home_bar_content_w_ = lv_obj_get_content_width(bar);
+    apply_home_bar_segments();
+}
+
+void MotionPanel::apply_home_bar_segments() {
+    if (!subjects_initialized_) {
+        return;
+    }
+    const bool individual = lv_subject_get_int(get_printer_state().capabilities_state().subject(
+                                Capability::HasIndividualXyzHoming)) != 0;
+    const auto min_segment = static_cast<int32_t>(theme_manager_get_spacing("touch_target_min"));
+    const auto segments =
+        helix::motion_home_bar_segments(individual, home_bar_content_w_, min_segment);
+    const int all = segments.all ? 1 : 0;
+    const int xy = segments.xy ? 1 : 0;
+    if (lv_subject_get_int(&motion_home_bar_all_) != all) {
+        lv_subject_set_int(&motion_home_bar_all_, all);
+    }
+    if (lv_subject_get_int(&motion_home_bar_xy_) != xy) {
+        lv_subject_set_int(&motion_home_bar_xy_, xy);
+    }
+}
 
 void MotionPanel::layout_bed_map() {
     if (!overlay_root_ || motion_tab_ != 2) {
@@ -1845,9 +1909,7 @@ void MotionPanel::handle_motors_off() {
     helix::ui::show_motors_off_confirm(get_moonraker_api(), motors_off_dialog_, lifetime_.token());
 }
 
-// ============================================================================
 // Jog Mode (Fine/Coarse/Turbo)
-// ============================================================================
 
 void MotionPanel::set_jog_mode(JogMode mode) {
     if (current_mode_ == mode)
@@ -1855,13 +1917,11 @@ void MotionPanel::set_jog_mode(JogMode mode) {
 
     current_mode_ = mode;
 
-    // Update jog pad
     if (jog_pad_) {
         ui_jog_pad_set_mode(jog_pad_, current_mode_);
         lv_obj_invalidate(jog_pad_); // Redraw ring labels
     }
 
-    // Update toggle button styles
     if (subjects_initialized_) {
         lv_subject_set_int(&jog_mode_fine_active_, (mode == JogMode::Fine) ? 1 : 0);
         lv_subject_set_int(&jog_mode_coarse_active_, (mode == JogMode::Coarse) ? 1 : 0);
@@ -1911,9 +1971,7 @@ void MotionPanel::refresh_z_key_labels() {
     }
 }
 
-// ============================================================================
 // Step Selector (arrow layouts)
-// ============================================================================
 
 void MotionPanel::refresh_step_list() {
     steps_ = jog_step_list();

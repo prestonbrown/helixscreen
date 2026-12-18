@@ -1,0 +1,107 @@
+<?xml version="1.0"?>
+<!-- Copyright (C) 2026 356C LLC -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Settings > Printing > Z Offset by Material (prestonbrown/helixscreen#2142): one
+     Z offset per material, applied by the print-start macro, and an optional stored
+     bed mesh per material. material_zoffset_status: 0 no storage on this printer,
+     1 the helper macros need an update, 2 ready. Each setup step stays until it
+     is done: step 1 while there is no storage, step 2 while PRINT_START does not
+     call the helper (material_zoffset_step_print_start), step 3 until the owner
+     says the slicer passes the material (material_zoffset_step_slicer). -->
+<component>
+  <view name="material_z_offset_overlay" extends="overlay_panel" title="Z Offset by Material" bg_color="#screen_bg">
+    <overlay_panel-overlay_content style_pad_top="0"
+                                   style_pad_left="0" style_pad_right="0" style_pad_bottom="#space_lg" scrollable="true"
+                                   flex_flow="column">
+      <text_small name="zoffset_intro"
+                  width="100%"
+                  text="A heated bed expands with temperature, so each material can keep its own first-layer offset. The print-start macro applies it, and a Save during a print changes only that print's material."
+                  long_mode="wrap" style_pad_left="#space_md" style_pad_right="#space_md" style_pad_bottom="#space_sm"/>
+      <!-- Setup: no storage this screen can use -->
+      <setting_group name="group_setup">
+        <bind_flag_if cond="material_zoffset_status ne 0 and material_zoffset_step_print_start eq 0 and material_zoffset_step_slicer eq 0"
+                      flag="hidden"/>
+        <setting_group_header title="ONE-TIME SETUP"/>
+        <!-- Firmware that supervises HelixScreen provides the macros itself (#2154). -->
+        <lv_obj name="step_install"
+                width="100%" height="content" style_bg_opa="0" style_border_width="0" style_pad_ver="#space_md"
+                style_pad_hor="#space_lg" flex_flow="column" style_pad_gap="#space_sm" scrollable="false">
+          <bind_flag_if cond="firmware_supervised eq 1 or material_zoffset_status ne 0" flag="hidden"/>
+          <text_body width="100%"
+                     text="1. Install the helper macros. They add HELIX_MATERIAL_OFFSET and a [save_variables] store for the offsets."
+                     long_mode="wrap" wrap_at_spaces="true"/>
+          <ui_button name="btn_install_macros" width="100%" variant="primary" text="Install Helper Macros">
+            <event_cb trigger="clicked" callback="on_helix_macros_install_clicked"/>
+          </ui_button>
+        </lv_obj>
+        <lv_obj name="step_print_start"
+                width="100%" height="content" style_bg_opa="0" style_border_width="0" style_pad_ver="#space_md"
+                style_pad_hor="#space_lg" flex_flow="column" style_pad_gap="#space_sm" scrollable="false">
+          <bind_flag_if_eq subject="material_zoffset_step_print_start" flag="hidden" ref_value="0"/>
+          <text_body width="100%"
+                     text="2. In PRINT_START, after homing and probing and before your own mesh step, add this line:"
+                     long_mode="wrap"/>
+          <code_block bind_text="material_zoffset_macro_line"/>
+        </lv_obj>
+        <lv_obj name="step_slicer"
+                width="100%" height="content" style_bg_opa="0" style_border_width="0" style_pad_ver="#space_md"
+                style_pad_hor="#space_lg" flex_flow="column" style_pad_gap="#space_sm" scrollable="false">
+          <bind_flag_if_eq subject="material_zoffset_step_slicer" flag="hidden" ref_value="0"/>
+          <text_body width="100%"
+                     text="3. Have the slicer's start G-code pass the material to PRINT_START:" long_mode="wrap"/>
+          <code_block bind_text="material_zoffset_slicer_line"/>
+          <ui_button name="btn_slicer_done" width="100%" variant="secondary" text="Done">
+            <event_cb trigger="clicked" callback="on_material_zoffset_slicer_done"/>
+          </ui_button>
+        </lv_obj>
+      </setting_group>
+      <!-- The helper macros predate the [save_variables] store -->
+      <setting_group name="group_update">
+        <bind_flag_if_not_eq subject="material_zoffset_status" flag="hidden" ref_value="1"/>
+        <lv_obj name="update_card"
+                width="100%" height="content" style_bg_opa="0" style_border_width="0" style_pad_ver="#space_md"
+                style_pad_hor="#space_lg" flex_flow="column" style_pad_gap="#space_sm" scrollable="false">
+          <text_body width="100%"
+                     text="This printer has no [save_variables] store yet. Update the helper macros to add one, then restart Klipper."
+                     long_mode="wrap" wrap_at_spaces="true"/>
+          <ui_button name="btn_update_macros" width="100%" variant="primary" text="Update Helper Macros">
+            <event_cb trigger="clicked" callback="on_helix_macros_update_clicked"/>
+          </ui_button>
+        </lv_obj>
+      </setting_group>
+      <!-- Ready -->
+      <setting_group name="group_enabled">
+        <bind_flag_if_not_eq subject="material_zoffset_status" flag="hidden" ref_value="2"/>
+        <setting_toggle_row name="row_material_zoffset_enabled"
+                            label="Z offset by material" icon="layers"
+                            description="Save writes the print's material; off, it saves one offset for every print"
+                            subject="material_zoffset_enabled" callback="on_material_zoffset_enabled_changed"/>
+        <setting_toggle_row name="row_material_pa_enabled"
+                            label="Pressure advance by material" icon="nozzle"
+                            description="The print-start macro applies each material's saved tuner result, else the config's"
+                            subject="material_pa_enabled" callback="on_material_pa_enabled_changed">
+          <bind_flag_if_eq subject="material_pa_ready" flag="hidden" ref_value="0"/>
+        </setting_toggle_row>
+      </setting_group>
+      <setting_group name="group_materials">
+        <bind_flag_if_not_eq subject="material_zoffset_status" flag="hidden" ref_value="2"/>
+        <setting_group_header title="OFFSET PER MATERIAL"/>
+        <!-- One setting_value_row per material, created by MaterialZOffsetOverlay from the
+             printer's table: the common materials, then any other the start macro stores. -->
+        <lv_obj name="zoffset_rows"
+                width="100%" height="content" style_bg_opa="0" style_border_width="0" style_pad_all="0"
+                flex_flow="column" scrollable="false"/>
+        <setting_action_row name="row_zoffset_add"
+                            label="Add material" icon="plus"
+                            description="Give a material your slicer sends its own offset"
+                            callback="on_material_zoffset_add_clicked"/>
+      </setting_group>
+      <info_note icon="grid_large"
+                 icon_variant="muted"
+                 text="A grid marks a material with a stored bed mesh, loaded at print start for prints that do not mesh."
+                 style_pad_left="#space_md" style_pad_right="#space_md">
+        <bind_flag_if_not_eq subject="material_zoffset_status" flag="hidden" ref_value="2"/>
+      </info_note>
+    </overlay_panel-overlay_content>
+  </view>
+</component>

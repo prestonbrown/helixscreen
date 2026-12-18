@@ -13,9 +13,7 @@
 
 using namespace helix::gcode;
 
-// ============================================================================
 // Basic Modification Tests
-// ============================================================================
 
 TEST_CASE("GCodeFileModifier - Comment out single line", "[gcode][modifier]") {
     GCodeFileModifier modifier;
@@ -128,9 +126,7 @@ TEST_CASE("GCodeFileModifier - Replace line", "[gcode][modifier]") {
     }
 }
 
-// ============================================================================
 // Multiple Modifications Tests
-// ============================================================================
 
 TEST_CASE("GCodeFileModifier - Multiple modifications", "[gcode][modifier]") {
     GCodeFileModifier modifier;
@@ -163,9 +159,7 @@ TEST_CASE("GCodeFileModifier - Multiple modifications", "[gcode][modifier]") {
     }
 }
 
-// ============================================================================
 // Integration with GCodeOpsDetector
-// ============================================================================
 
 TEST_CASE("GCodeFileModifier - disable_operation integration", "[gcode][modifier]") {
     GCodeOpsDetector detector;
@@ -243,9 +237,7 @@ TEST_CASE("GCodeFileModifier - disable_operations batch", "[gcode][modifier]") {
     }
 }
 
-// ============================================================================
 // File I/O Tests
-// ============================================================================
 
 TEST_CASE("GCodeFileModifier - File operations", "[gcode][modifier][file]") {
     GCodeFileModifier modifier;
@@ -295,9 +287,7 @@ TEST_CASE("GCodeFileModifier - File operations", "[gcode][modifier][file]") {
     }
 }
 
-// ============================================================================
 // Edge Cases
-// ============================================================================
 
 TEST_CASE("GCodeFileModifier - Edge cases", "[gcode][modifier][edge]") {
     GCodeFileModifier modifier;
@@ -344,9 +334,7 @@ TEST_CASE("GCodeFileModifier - Edge cases", "[gcode][modifier][edge]") {
     }
 }
 
-// ============================================================================
 // Real-world Scenarios
-// ============================================================================
 
 TEST_CASE("GCodeFileModifier - Real-world scenarios", "[gcode][modifier]") {
     GCodeOpsDetector detector;
@@ -404,9 +392,7 @@ G1 X10 Y10 Z0.2 E0.5
     }
 }
 
-// ============================================================================
 // Streaming Mode Tests
-// ============================================================================
 
 TEST_CASE("GCodeFileModifier - Streaming comment out", "[gcode][modifier][streaming]") {
     GCodeFileModifier modifier;
@@ -673,9 +659,7 @@ TEST_CASE("GCodeFileModifier - Auto-select streaming for large files",
     }
 }
 
-// ============================================================================
 // PrintStartCallInfo Tests (Phase 5C)
-// ============================================================================
 
 TEST_CASE("PrintStartCallInfo - with_skip_params", "[gcode][detector][print_start]") {
     SECTION("Basic skip param addition") {
@@ -815,9 +799,7 @@ TEST_CASE("PrintStartCallInfo - with_skip_params", "[gcode][detector][print_star
     }
 }
 
-// ============================================================================
 // GCodeFileModifier - PRINT_START Skip Params (Phase 5C)
-// ============================================================================
 
 TEST_CASE("GCodeFileModifier - add_print_start_skip_params", "[gcode][modifier][print_start]") {
     GCodeOpsDetector detector;
@@ -945,9 +927,7 @@ G1 X10 Y10 F3000
     }
 }
 
-// ============================================================================
 // A scan of other G-code
-// ============================================================================
 
 TEST_CASE("GCodeFileModifier - a line that is not the scanned one is refused",
           "[gcode][modifier][stale_scan]") {

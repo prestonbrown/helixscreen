@@ -101,7 +101,9 @@ TEST_CASE("android versionCode outside the packing decodes to nothing", "[androi
     // Ordinals 90-98 belong to no stage.
     CHECK_FALSE(version_from_version_code(100000590).has_value());
     CHECK_FALSE(version_from_version_code(100000598).has_value());
-    // Above Android's versionCode ceiling.
+    // Android's versionCode ceiling is 2100000000 and the script keeps the major
+    // at or below 20, so 20.999.999 packs to 2099999999 and nothing packs above.
+    CHECK_FALSE(version_from_version_code(2100000000).has_value());
     CHECK_FALSE(version_from_version_code(2100000001).has_value());
 }
 

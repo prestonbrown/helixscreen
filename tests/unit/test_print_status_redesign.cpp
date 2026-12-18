@@ -5,24 +5,42 @@
 // state: what each chip and checklist subject publishes, and how the callout
 // layout drops, glows and relayouts across a phase switch.
 
+#include "ui_ams_mini_status.h"
 #include "ui_gcode_viewer.h"
 #include "ui_print_status_tiles.h"
 
+#include "../test_helpers/log_capture.h"
 #include "../test_helpers/print_status_panel_fixture.h"
 #include "../test_helpers/printer_state_test_access.h"
 #include "../test_helpers/scoped_geometry.h"
+#include "../test_helpers/scoped_portrait_layout.h"
+#include "../test_helpers/typed_mock_backend.h"
+#include "ams_backend_mock.h"
+#include "ams_state.h"
+#include "app_globals.h"
+#include "config.h"
 #include "core/update_queue.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "led/led_controller.h"
 #include "prerendered_images.h"
 #include "print_start_phase.h"
+#include "print_start_phase_label.h"
 #include "print_status_chips.h"
 #include "print_status_layout_fitter.h"
+#include "printer_capabilities_state.h"
 #include "printer_discovery.h"
+#include "printer_fan_state.h"
 #include "printer_image_manager.h"
+#include "printer_motion_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
+#include "printer_temperature_state.h"
+#include "status_dispatch.h"
+#include "target_tool.h"
 #include "theme_manager.h"
 #include "tool_state.h"
+#include "translation_loader.h"
+#include "wizard_config_paths.h"
 
 #include <algorithm>
 #include <filesystem>
@@ -87,6 +105,19 @@ PrintStatusTiles::Image tagged_image(const std::string& path) {
     return img;
 }
 
+/// A full start sequence: eight steps, the most the checklist lists, the fourth under way.
+std::optional<PreprintChecklistInput> eight_steps() {
+    PreprintChecklistInput in;
+    in.done_in_order = {PrintStartPhase::HOMING, PrintStartPhase::HEATING_BED,
+                        PrintStartPhase::SOAKING};
+    in.current = PrintStartPhase::HEATING_NOZZLE;
+    in.expected_order = {PrintStartPhase::HOMING,   PrintStartPhase::HEATING_BED,
+                         PrintStartPhase::SOAKING,  PrintStartPhase::HEATING_NOZZLE,
+                         PrintStartPhase::QGL,      PrintStartPhase::BED_MESH,
+                         PrintStartPhase::CLEANING, PrintStartPhase::PURGING};
+    return in;
+}
+
 /// Two steps done of five, the third under way.
 std::optional<PreprintChecklistInput> five_steps() {
     PreprintChecklistInput in;
@@ -98,18 +129,36 @@ std::optional<PreprintChecklistInput> five_steps() {
     return in;
 }
 
+/// The lane tray's ams_mini_status, which the app registers with AmsState
+/// standing, a four-lane filament system for it to draw, and the gate
+/// following AmsState as it does in the app. The returned token takes the
+/// filament system away again.
+std::shared_ptr<void> enable_lane_tray_widget() {
+    auto& ams = AmsState::instance();
+    ams.init_subjects();
+    auto mock = std::make_unique<AmsBackendMock>(4);
+    REQUIRE(mock->start().success());
+    ams.set_backend(std::move(mock));
+    ams.sync_from_backend();
+    ui_ams_mini_status_init();
+    helix::ui::TargetTool::instance().attach(get_printer_state());
+    return std::shared_ptr<void>(nullptr, [](void*) { AmsState::instance().clear_backends(); });
+}
+
 /// The panel's own XML built at a screen size, with a tagged printer picture.
 class TileFixture : public PrintStatusPanelFixture {
   public:
-    TileFixture(int32_t screen_w, int32_t screen_h)
-        : PrintStatusPanelFixture([screen_w, screen_h]() -> std::shared_ptr<void> {
+    TileFixture(int32_t screen_w, int32_t screen_h, bool lane_tray = false)
+        : PrintStatusPanelFixture([screen_w, screen_h, lane_tray]() -> std::shared_ptr<void> {
               // The chips read the light and tool-badge subjects their owners publish.
               helix::led::LedController::instance().init(nullptr, nullptr);
               ToolState::instance().init_subjects(false);
+              auto filament = lane_tray ? enable_lane_tray_widget() : nullptr;
               // The tile follows the image-changed subject, which exists
               // before any panel, as in the app.
               helix::PrinterImageManager::instance().init_subjects();
-              return std::make_shared<helix::test::ScopedGeometry>(screen_w, screen_h);
+              auto geometry = std::make_shared<helix::test::ScopedGeometry>(screen_w, screen_h);
+              return std::shared_ptr<void>(geometry.get(), [geometry, filament](void*) {});
           }) {
         lv_obj_set_hidden(root_, false);
         tile_ = lv_obj_find_by_name(root_, "ps_printer_tile");
@@ -124,8 +173,9 @@ class TileFixture : public PrintStatusPanelFixture {
         return PrintStatusPanelTestAccess::tiles(panel());
     }
 
-    void enter_preparing() {
-        tiles().set_checklist_source(five_steps);
+    void
+    enter_preparing(std::function<std::optional<PreprintChecklistInput>()> source = five_steps) {
+        tiles().set_checklist_source(std::move(source));
         lv_subject_set_int(state().print_state().get_print_start_phase_subject(),
                            static_cast<int>(PrintStartPhase::HEATING_NOZZLE));
         UpdateQueue::instance().drain();
@@ -162,6 +212,37 @@ struct Portrait320 : TileFixture {
 };
 struct Portrait272 : TileFixture {
     Portrait272() : TileFixture(272, 480) {}
+};
+struct Portrait480 : TileFixture {
+    Portrait480() : TileFixture(480, 800) {}
+};
+struct TallPortrait320 : TileFixture {
+    TallPortrait320() : TileFixture(320, 1480) {}
+};
+
+/// The panel built under the ultrawide layout at 1480x320, which picks its ultrawide body.
+class Ultrawide1480 : public PrintStatusPanelFixture {
+  public:
+    explicit Ultrawide1480(bool lane_tray = false)
+        : PrintStatusPanelFixture([lane_tray]() -> std::shared_ptr<void> {
+              helix::led::LedController::instance().init(nullptr, nullptr);
+              ToolState::instance().init_subjects(false);
+              auto filament = lane_tray ? enable_lane_tray_widget() : nullptr;
+              helix::PrinterImageManager::instance().init_subjects();
+              auto layout =
+                  std::make_shared<ScopedLayoutClass>("ultrawide", "ui_is_ultrawide", 1480, 320);
+              return std::shared_ptr<void>(layout.get(), [layout, filament](void*) {});
+          }) {
+        lv_obj_set_hidden(root_, false);
+        lv_obj_update_layout(root_);
+        PrintStatusPanelTestAccess::relayout(panel());
+        UpdateQueue::instance().drain();
+        lv_obj_update_layout(root_);
+    }
+
+    lv_obj_t* find(const char* name) {
+        return lv_obj_find_by_name(root_, name);
+    }
 };
 
 void set_int(lv_subject_t* s, int v) {
@@ -200,6 +281,48 @@ TEST_CASE_METHOD(Landscape800, "preparing shows checklist rows from collector in
     CHECK(subject_str("ps_step_position_text") == "Step 2 of 4");
     CHECK(subject_str("ps_step_current_name") == subject_str("ps_step_1_name"));
     CHECK_FALSE(subject_str("ps_step_current_name").empty());
+}
+
+TEST_CASE_METHOD(Landscape800, "every locale's step names reach the checklist whole",
+                 "[print_status][i18n]") {
+    // Cyrillic takes two bytes a letter, so the Russian names are the longest
+    // in bytes; every locale and step is walked so a longer translation fails here.
+    const std::vector<PrintStartPhase> steps = {PrintStartPhase::HOMING,
+                                                PrintStartPhase::MOTOR_SYNC,
+                                                PrintStartPhase::HEATING_BED,
+                                                PrintStartPhase::SOAKING,
+                                                PrintStartPhase::HEATING_CHAMBER,
+                                                PrintStartPhase::HEATING_NOZZLE,
+                                                PrintStartPhase::QGL,
+                                                PrintStartPhase::Z_TILT,
+                                                PrintStartPhase::BED_MESH,
+                                                PrintStartPhase::CLEANING,
+                                                PrintStartPhase::PURGING};
+    for (const char* lang : {"ru", "de", "es", "fr", "it", "ja", "pt", "zh", "en"}) {
+        INFO("locale " << lang);
+        helix::ui::ensure_translation_loaded(lang);
+        lv_translation_set_language(lang);
+        if (std::string(lang) != "en") {
+            REQUIRE(std::string(lv_tr("Motor sync")) != "Motor sync");
+        }
+        for (PrintStartPhase phase : steps) {
+            const std::string expected = print_start_phase_step_label(phase);
+            INFO("step " << expected);
+            tiles().set_checklist_source([phase]() -> std::optional<PreprintChecklistInput> {
+                PreprintChecklistInput in;
+                in.current = phase;
+                in.expected_order = {phase};
+                return in;
+            });
+            set_int(state().print_state().get_print_start_phase_subject(),
+                    static_cast<int>(PrintStartPhase::IDLE));
+            UpdateQueue::instance().drain();
+            set_int(state().print_state().get_print_start_phase_subject(), static_cast<int>(phase));
+            UpdateQueue::instance().drain();
+            CHECK(subject_str("ps_step_0_name") == expected);
+            CHECK(subject_str("ps_step_current_name") == expected);
+        }
+    }
 }
 
 TEST_CASE_METHOD(Landscape800, "printing hides checklist and shows preview", "[print_status]") {
@@ -415,6 +538,33 @@ TEST_CASE_METHOD(Landscape800, "the printer tile follows a change of printer ima
     CHECK(subject_str("ps_printer_image_src") == before);
 }
 
+// The filament-system data revision moves on every unit status update; the tile
+// looks the image up again only when the detected hardware changes.
+TEST_CASE_METHOD(Landscape800, "the printer tile skips the image lookup on a data tick",
+                 "[print_status]") {
+    auto& ams = AmsState::instance();
+    ams.clear_backends();
+    helix::Config* cfg = helix::Config::get_instance();
+    cfg->set<std::string>(cfg->df() + helix::wizard::PRINTER_TYPE, "Creality K2");
+    tiles().use_displayed_image();
+    settle();
+
+    helix::LogCapture log;
+    for (int i = 0; i < 5; ++i) {
+        ams.bump_data_revision();
+        settle();
+    }
+    CHECK(log.count_containing("[PrinterDetector] image for") == 0);
+
+    ams.add_backend(std::make_unique<helix::test::TypedMockBackend>(AmsType::CFS));
+    settle();
+    CHECK(log.count_containing("[PrinterDetector] image for") > 0);
+
+    ams.clear_backends();
+    settle();
+    cfg->set<std::string>(cfg->df() + helix::wizard::PRINTER_TYPE, "");
+}
+
 TEST_CASE_METHOD(Landscape800, "chips lay out again when the printer tile resizes",
                  "[print_status]") {
     settle();
@@ -426,9 +576,14 @@ TEST_CASE_METHOD(Landscape800, "chips lay out again when the printer tile resize
     CHECK(tiles().layout_count() > before);
 }
 
-TEST_CASE_METHOD(Landscape800, "speed 104 sets speed_flow tone Warn", "[print_status]") {
+TEST_CASE_METHOD(Landscape800, "the speed_flow chip shows only during a job, Warn at speed 104",
+                 "[print_status]") {
     set_int(state().motion_state().get_speed_factor_subject(), 100);
     settle();
+    CHECK(subject_int("ps_chip_speed_flow_shown") == 0);
+    state().update_from_status({{"print_stats", {{"state", "printing"}}}});
+    settle();
+    REQUIRE(subject_int("ps_chip_speed_flow_shown") == 1);
     REQUIRE(subject_int("ps_chip_speed_flow_tone") == static_cast<int>(ChipTone::Normal));
 
     set_int(state().motion_state().get_speed_factor_subject(), 104);
@@ -453,28 +608,64 @@ void fans_part_spinning_aux_stopped(TileFixture& fx) {
 
 } // namespace
 
-TEST_CASE_METHOD(Portrait272, "the smallest tile keeps the unusual chips and dims a stopped fan",
+TEST_CASE_METHOD(Portrait272,
+                 "the smallest tile keeps the unusual chips and leaves off expected ones",
                  "[print_status]") {
+    state().update_from_status({{"print_stats", {{"state", "printing"}}}});
     fans_part_spinning_aux_stopped(*this);
 
-    // Which expendable chip a tight tile drops first is the engine's rule
-    // ([callout_layout] "hotend fan drops first when chips do not fit").
-    REQUIRE(subject_int("ps_callout_mode") == static_cast<int>(CalloutMode::Pinned));
+    // The chips take a row under both tiles, which holds only so many: the
+    // stopped aux fan and speed/flow at 100% give way; the spinning part fan stays.
+    REQUIRE(subject_int("ps_callout_mode") == static_cast<int>(CalloutMode::RowBelow));
+    lv_obj_t* row = lv_obj_find_by_name(root_, "ps_chip_row");
+    lv_obj_t* fan = lv_obj_find_by_name(root_, "ps_chip_part_fan");
+    REQUIRE(row != nullptr);
+    REQUIRE(fan != nullptr);
+    lv_obj_update_layout(root_);
+    CHECK_FALSE(lv_obj_is_hidden(row));
+    CHECK(lv_obj_get_parent(fan) == row);
+    lv_area_t row_a, tile_a;
+    lv_obj_get_coords(row, &row_a);
+    lv_obj_get_coords(tile_, &tile_a);
+    CHECK(row_a.y1 > tile_a.y2);
     CHECK(subject_int("ps_chip_part_fan_shown") == 1);
-    CHECK(subject_int("ps_chip_speed_flow_shown") == 1);
-    if (subject_int("ps_chip_aux_fan_shown") == 1) {
-        CHECK(subject_int("ps_chip_aux_fan_tone") == static_cast<int>(ChipTone::Dim));
-    }
+    CHECK(subject_int("ps_chip_speed_flow_shown") == 0);
+    CHECK(subject_int("ps_chip_aux_fan_shown") == 0);
     PrinterStateTestAccess::get_fan_state(state()).init_fans({});
 }
 
-TEST_CASE_METHOD(Portrait320, "fan at 0 stays, dimmed, while the tile has room for it",
+TEST_CASE_METHOD(Portrait272, "chips in the row go back to the picture when the row is withdrawn",
+                 "[print_status]") {
+    state().update_from_status({{"print_stats", {{"state", "printing"}}}});
+    fans_part_spinning_aux_stopped(*this);
+    REQUIRE(subject_int("ps_callout_mode") == static_cast<int>(CalloutMode::RowBelow));
+    lv_obj_t* fan = lv_obj_find_by_name(root_, "ps_chip_part_fan");
+    lv_obj_t* layer = lv_obj_find_by_name(root_, "ps_callout_layer");
+    lv_obj_t* row = lv_obj_find_by_name(root_, "ps_chip_row");
+    REQUIRE(fan != nullptr);
+    REQUIRE(layer != nullptr);
+    REQUIRE(lv_obj_get_parent(fan) == row);
+
+    // Stacked tiles take the offer away with no rebuild of the tree.
+    lv_subject_set_int(lv_xml_get_subject(nullptr, "ps_arrangement"), 1);
+    tiles().update_now();
+    tiles().update_now(); // a mode change reschedules once
+
+    CHECK(subject_int("ps_callout_mode") != static_cast<int>(CalloutMode::RowBelow));
+    CHECK(lv_obj_get_parent(fan) == layer);
+    CHECK(lv_obj_is_hidden(row));
+    CHECK(subject_int("ps_chip_part_fan_shown") == 1);
+    CHECK_FALSE(lv_obj_is_hidden(fan));
+    PrinterStateTestAccess::get_fan_state(state()).init_fans({});
+}
+
+TEST_CASE_METHOD(Portrait320, "a stopped fan stays off a tile whose chips land on the picture",
                  "[print_status]") {
     fans_part_spinning_aux_stopped(*this);
 
     REQUIRE(subject_int("ps_callout_mode") != static_cast<int>(CalloutMode::ImageOnly));
-    CHECK(subject_int("ps_chip_aux_fan_shown") == 1);
-    CHECK(subject_int("ps_chip_aux_fan_tone") == static_cast<int>(ChipTone::Dim));
+    CHECK(subject_int("ps_chip_part_fan_shown") == 1);
+    CHECK(subject_int("ps_chip_aux_fan_shown") == 0);
     PrinterStateTestAccess::get_fan_state(state()).init_fans({});
 }
 
@@ -537,6 +728,103 @@ TEST_CASE_METHOD(Landscape800, "nozzle chip shows active tool on a toolchanger",
     lv_subject_set_string(tools.get_tool_badge_text_subject(), "");
     settle();
     CHECK(subject_str("ps_chip_nozzle_text").rfind("T1", 0) == std::string::npos);
+}
+
+namespace {
+
+/// klipper-toolchanger with a part fan and a hotend fan on every tool, and the
+/// wizard's part and hotend roles left on T0's, as a real printer had them.
+PrinterFanState& load_toolchanger_with_tool_fans(PrinterState& ps) {
+    PrinterDiscovery hw;
+    hw.parse_objects(nlohmann::json::array({"toolhead", "extruder", "extruder1", "extruder2",
+                                            "toolchanger", "tool T0", "tool T1", "tool T2"}));
+    ToolState::instance().init_tools(hw);
+    ps.temperature_state().init_extruders({"extruder", "extruder1", "extruder2"});
+    auto& fans = PrinterStateTestAccess::get_fan_state(ps);
+    FanRoleConfig roles;
+    roles.part_fan = "fan_generic T0_part_fan";
+    roles.hotend_fan = "heater_fan T0_hotend_fan";
+    fans.init_fans({"fan_generic T0_part_fan", "heater_fan T0_hotend_fan",
+                    "fan_generic T1_part_fan", "heater_fan T1_hotend_fan",
+                    "fan_generic T2_part_fan", "heater_fan T2_hotend_fan",
+                    "heater_fan nevermore_fan", "temperature_fan _leviathan_mcu_fans"},
+                   roles);
+    // configfile.settings keys sections lowercased.
+    fans.set_heater_fans(fan_heaters::map_from_config(
+        nlohmann::json{{"heater_fan t0_hotend_fan", {{"heater", "extruder"}}},
+                       {"heater_fan t1_hotend_fan", {{"heater", "extruder1"}}},
+                       {"heater_fan t2_hotend_fan", {{"heater", "extruder2"}}},
+                       {"heater_fan nevermore_fan", {{"heater", "heater_bed"}}}}));
+    return fans;
+}
+
+void unload_toolchanger(PrinterState& ps) {
+    auto& fans = PrinterStateTestAccess::get_fan_state(ps);
+    fans.set_active_tool_fans("", "");
+    fans.set_tool_fans({}, {});
+    fans.set_heater_fans({});
+    fans.init_fans({});
+    ps.temperature_state().init_extruders({"extruder"});
+    ToolState::instance().init_tools(PrinterDiscovery{});
+}
+
+/// That printer's status frame with T2 mounted.
+nlohmann::json t2_mounted_frame() {
+    return nlohmann::json{{"toolhead", {{"extruder", "extruder2"}}},
+                          {"toolchanger", {{"tool_number", 2}}},
+                          {"tool T0", {{"extruder", "extruder"}, {"fan", "T0_part_fan"}}},
+                          {"tool T1", {{"extruder", "extruder1"}, {"fan", "T1_part_fan"}}},
+                          {"tool T2", {{"extruder", "extruder2"}, {"fan", "T2_part_fan"}}},
+                          {"fan_generic T0_part_fan", {{"speed", 0.2}}},
+                          {"fan_generic T1_part_fan", {{"speed", 0.5}}},
+                          {"fan_generic T2_part_fan", {{"speed", 0.7}}},
+                          {"heater_fan T0_hotend_fan", {{"speed", 1.0}}},
+                          {"heater_fan T2_hotend_fan", {{"speed", 0.4}}}};
+}
+
+} // namespace
+
+TEST_CASE_METHOD(Landscape800, "fan chips follow the active tool's own fans on a toolchanger",
+                 "[print_status][fan_state][tool_state]") {
+    auto& fans = load_toolchanger_with_tool_fans(state());
+
+    dispatch_status(t2_mounted_frame());
+    settle();
+    settle();
+
+    CHECK(fans.classify_primary_fans().part == "fan_generic T2_part_fan");
+    CHECK(fans.classify_primary_fans().hotend == "heater_fan T2_hotend_fan");
+    // The home printer picture's fan chip reads the main fan speed.
+    CHECK(lv_subject_get_int(fans.get_fan_speed_subject()) == 70);
+    CHECK(subject_str("ps_chip_part_fan_text").find("70%") != std::string::npos);
+    CHECK(subject_str("ps_chip_hotend_fan_text").find("40%") != std::string::npos);
+
+    // Back to T0: the chips go with it.
+    dispatch_status(nlohmann::json{{"toolhead", {{"extruder", "extruder"}}},
+                                   {"toolchanger", {{"tool_number", 0}}}});
+    settle();
+    settle();
+    CHECK(lv_subject_get_int(fans.get_fan_speed_subject()) == 20);
+    CHECK(subject_str("ps_chip_part_fan_text").find("20%") != std::string::npos);
+    CHECK(subject_str("ps_chip_hotend_fan_text").find("100%") != std::string::npos);
+
+    unload_toolchanger(state());
+}
+
+TEST_CASE_METHOD(Landscape800, "the aux chip shows no tool's own fan on a toolchanger",
+                 "[print_status][fan_state][tool_state]") {
+    // T1's part fan has run, so it is the commandable fan the aux slot would prefer.
+    auto& fans = load_toolchanger_with_tool_fans(state());
+    dispatch_status(t2_mounted_frame());
+    settle();
+    settle();
+
+    const std::string aux = fans.classify_primary_fans().aux;
+    CHECK(aux.find("_part_fan") == std::string::npos);
+    CHECK(aux.find("_hotend_fan") == std::string::npos);
+    CHECK(aux == "temperature_fan _leviathan_mcu_fans");
+
+    unload_toolchanger(state());
 }
 
 namespace {
@@ -744,7 +1032,8 @@ TEST_CASE_METHOD(Portrait272, "a narrow job tile shows the current step compactl
     UpdateQueue::instance().drain();
 }
 
-TEST_CASE_METHOD(Landscape800, "More hides when its menu has nothing to offer", "[print_status]") {
+TEST_CASE_METHOD(Landscape800, "More shows only for two entries; a lone entry gets its own button",
+                 "[print_status]") {
     lv_subject_t* webcam = lv_xml_get_subject(nullptr, "printer_has_webcam");
     lv_subject_t* leds = lv_xml_get_subject(nullptr, "led_controllable");
     lv_subject_t* timelapse = lv_xml_get_subject(nullptr, "timelapse_owner");
@@ -755,11 +1044,20 @@ TEST_CASE_METHOD(Landscape800, "More hides when its menu has nothing to offer", 
     set_int(timelapse, 0);
     set_int(leds, 0);
     CHECK(hidden(root_, "btn_more"));
+    CHECK(hidden(root_, "btn_light"));
+    CHECK(hidden(root_, "btn_timelapse"));
     set_int(timelapse, 1);
-    CHECK_FALSE(hidden(root_, "btn_more"));
+    CHECK(hidden(root_, "btn_more"));
+    CHECK_FALSE(hidden(root_, "btn_timelapse"));
     set_int(timelapse, 0);
     set_int(leds, 1);
+    CHECK(hidden(root_, "btn_more"));
+    CHECK_FALSE(hidden(root_, "btn_light"));
+    set_int(timelapse, 1);
     CHECK_FALSE(hidden(root_, "btn_more"));
+    CHECK(hidden(root_, "btn_light"));
+    CHECK(hidden(root_, "btn_timelapse"));
+    set_int(timelapse, 0);
     set_int(leds, 0);
 
     // A webcam on a remote screen offers the Camera entry, unless the build has no camera.
@@ -771,9 +1069,15 @@ TEST_CASE_METHOD(Landscape800, "More hides when its menu has nothing to offer", 
     UpdateQueue::instance().drain();
     CHECK(subject_int("print_status_camera_available") == HELIX_HAS_CAMERA);
     set_int(camera, 1);
+    CHECK(hidden(root_, "btn_more"));
+    CHECK_FALSE(hidden(root_, "btn_camera"));
+    set_int(leds, 1);
     CHECK_FALSE(hidden(root_, "btn_more"));
+    CHECK(hidden(root_, "btn_camera"));
+    set_int(leds, 0);
     set_int(camera, 0);
     CHECK(hidden(root_, "btn_more"));
+    CHECK(hidden(root_, "btn_camera"));
     set_int(webcam, 0);
     state().set_moonraker_is_remote(false);
     UpdateQueue::instance().drain();
@@ -817,6 +1121,7 @@ TEST_CASE_METHOD(Portrait320, "a narrow strip stacks progress over a full row of
 }
 
 TEST_CASE_METHOD(Landscape800, "a tuned speed turns the speed/flow chip amber", "[print_status]") {
+    state().update_from_status({{"print_stats", {{"state", "printing"}}}});
     set_int(state().motion_state().get_speed_factor_subject(), 104);
     settle();
     REQUIRE(subject_int("ps_chip_speed_flow_tone") == static_cast<int>(ChipTone::Warn));
@@ -899,6 +1204,7 @@ void check_chips_inside_and_apart(lv_obj_t* root) {
 
 TEST_CASE_METHOD(Landscape800, "the two-line speed/flow chip lays out at its own height",
                  "[print_status]") {
+    state().update_from_status({{"print_stats", {{"state", "printing"}}}});
     settle();
     lv_obj_update_layout(root_);
     lv_obj_t* speed = lv_obj_find_by_name(root_, "ps_chip_speed_flow");
@@ -1098,7 +1404,90 @@ TEST_CASE_METHOD(Landscape800, "a heater duty change places the chips without a 
     PrinterStateTestAccess::get_fan_state(state()).init_fans({});
 }
 
+TEST_CASE_METHOD(Landscape800, "a heater temperature reading skips the full chip pass",
+                 "[print_status]") {
+    auto& temps = state().temperature_state();
+    set_int(temps.get_bed_target_subject(), 600);
+    set_int(temps.get_bed_temp_subject(), 300);
+    settle();
+    const int layouts = tiles().layout_count();
+    const std::string before = subject_str("ps_chip_bed_text");
+
+    set_int(temps.get_bed_temp_subject(), 450);
+    UpdateQueue::instance().drain();
+    process_lvgl(50);
+    CHECK(tiles().layout_count() == layouts);
+    CHECK(subject_str("ps_chip_bed_text") != before);
+    CHECK(subject_str("ps_chip_bed_text").find("45") != std::string::npos);
+
+    const std::string nozzle = subject_str("ps_chip_nozzle_text");
+    set_int(temps.get_active_extruder_temp_subject(), 1234);
+    UpdateQueue::instance().drain();
+    process_lvgl(50);
+    CHECK(tiles().layout_count() == layouts);
+    CHECK(subject_str("ps_chip_nozzle_text") != nozzle);
+
+    set_int(temps.get_chamber_temp_subject(), 380);
+    UpdateQueue::instance().drain();
+    process_lvgl(50);
+    CHECK(tiles().layout_count() == layouts);
+}
+
+TEST_CASE_METHOD(Landscape800, "a rebuilt tree gets its chips placed by the next pass",
+                 "[print_status]") {
+    auto& temps = state().temperature_state();
+    set_int(temps.get_bed_target_subject(), 600);
+    set_int(temps.get_bed_temp_subject(), 600);
+    settle();
+    const auto bed_chip = [&] {
+        lv_obj_t* chip = lv_obj_find_by_name(root_, "ps_chip_bed");
+        REQUIRE(chip != nullptr);
+        return chip;
+    };
+    REQUIRE_FALSE(lv_obj_is_hidden(bed_chip()));
+
+    lv_obj_t* cached = panel().get_panel();
+    panel().destroy_overlay_ui(cached);
+    process_lvgl(50);
+    root_ = panel().create(test_screen());
+    REQUIRE(root_ != nullptr);
+    lv_obj_set_hidden(root_, false);
+    settle();
+    // Only a pass that found the new tree's chips by name can have placed them.
+    CalloutRect placed{};
+    for (const auto& c : tiles().last_layout().chips) {
+        if (c.kind == CalloutKind::Bed) {
+            placed = c.rect;
+        }
+    }
+    CHECK_FALSE(lv_obj_is_hidden(bed_chip()));
+    CHECK(placed.w > 0);
+}
+
+TEST_CASE_METHOD(Landscape800, "a temperature tick after the tree is deleted places nothing",
+                 "[print_status]") {
+    auto& temps = state().temperature_state();
+    set_int(temps.get_bed_target_subject(), 600);
+    set_int(temps.get_bed_temp_subject(), 300);
+    settle();
+    const int before = tiles().layout_count();
+
+    // A raw delete of the root, as a theme change or hot reload does to the old tree.
+    lv_obj_t* dying = root_;
+    root_ = nullptr;
+    lv_obj_delete(dying);
+    process_lvgl(50);
+
+    set_int(temps.get_bed_temp_subject(), 450);
+    UpdateQueue::instance().drain();
+    process_lvgl(50);
+    // The placement data went with the tree: a pass over freed chips is a sanitizer
+    // report, and no pass over a tree that is gone is a layout.
+    CHECK(tiles().layout_count() == before);
+}
+
 TEST_CASE_METHOD(Landscape800, "a tuned speed does not change the mode", "[print_status]") {
+    state().update_from_status({{"print_stats", {{"state", "printing"}}}});
     size_printer_area(root_, 200, 280);
     three_fans_stopped(*this);
     set_int(state().motion_state().get_speed_factor_subject(), 100);
@@ -1229,7 +1618,8 @@ TEST_CASE_METHOD(Landscape800, "a chip the phase sheds is never placed without r
     clear_all_eight_chips(*this);
 }
 
-TEST_CASE_METHOD(Landscape800, "a warm chamber's glow takes over from the light's",
+TEST_CASE_METHOD(Landscape800,
+                 "on the print status screen, a warm chamber's glow takes over from the light's",
                  "[print_status]") {
     auto& ctrl = helix::led::LedController::instance();
     helix::led::LedStripInfo strip;
@@ -1429,7 +1819,7 @@ TEST_CASE_METHOD(Landscape800, "a cache generation landing after deinit leaves t
     std::filesystem::remove(other_cache, ec);
 }
 
-TEST_CASE_METHOD(Landscape800, "the other-tools chip lists every head but the printing one",
+TEST_CASE_METHOD(Landscape800, "the other-tools chip lists the other heads with a target",
                  "[print_status][print_status_other_tools]") {
     const auto use_heads = [&](const std::vector<std::string>& extruders) {
         state().temperature_state().init_extruders(extruders);
@@ -1445,7 +1835,7 @@ TEST_CASE_METHOD(Landscape800, "the other-tools chip lists every head but the pr
     settle();
 
     CHECK(subject_int("ps_chip_other_tools_shown") == 1);
-    CHECK(subject_str("ps_chip_other_tools_text") == "2 150° · 3 off");
+    CHECK(subject_str("ps_chip_other_tools_text") == "2 150°");
     CHECK(subject_int("ps_chip_other_tools_tone") == static_cast<int>(ChipTone::Normal));
     CHECK(subject_int("ps_chip_other_tools_progress") == -1);
     CHECK_FALSE(hidden(root_, "ps_chip_other_tools"));
@@ -1504,5 +1894,430 @@ TEST_CASE_METHOD(Landscape800, "the other-tools chip numbers configured names to
     settle();
 
     CHECK(subject_int("ps_chip_other_tools_shown") == 1);
-    CHECK(subject_str("ps_chip_other_tools_text") == "2 150° · 3 off");
+    CHECK(subject_str("ps_chip_other_tools_text") == "2 150°");
+}
+
+TEST_CASE_METHOD(Ultrawide1480,
+                 "ultrawide builds one row of columns at the widths the fitter decides",
+                 "[print_status][ultrawide]") {
+    // A running print: the Tune column shows where the fitter gives it room.
+    lv_subject_set_int(lv_xml_get_subject(nullptr, "print_controls_enabled"), 1);
+    UpdateQueue::instance().drain();
+    lv_obj_update_layout(root_);
+    // The ultrawide body, not the landscape strip.
+    REQUIRE(find("ps_uw_info") != nullptr);
+    CHECK(find("ps_strip") == nullptr);
+    CHECK(find("metadata_overlay") == nullptr);
+
+    lv_obj_t* content = find("overlay_content");
+    REQUIRE(content != nullptr);
+    const int32_t w = lv_obj_get_content_width(content);
+    const int32_t h = lv_obj_get_content_height(content);
+    const auto cols =
+        helix::decide_print_status_columns(w, h, theme_manager_get_spacing("space_md"), true);
+    REQUIRE(cols.preview_w > 0);
+
+    lv_obj_t* job = find("ps_job_tile");
+    lv_obj_t* printer = find("ps_printer_tile");
+    lv_obj_t* readouts = find("ps_uw_readouts");
+    lv_obj_t* actions = find("ps_uw_actions");
+    lv_obj_t* info = find("ps_uw_info");
+    REQUIRE((job && printer && readouts && actions && info));
+    CHECK(lv_obj_get_width(job) == cols.preview_w);
+    CHECK(lv_obj_get_height(job) == h);
+    CHECK(lv_obj_get_width(printer) == cols.printer_w);
+    CHECK(lv_obj_get_width(readouts) == cols.readouts_w);
+    CHECK(lv_obj_get_width(actions) == cols.actions_w);
+    CHECK(lv_obj_get_width(info) == cols.info_w);
+
+    // The buttons stack, and a heater row and the speed row are taps.
+    lv_obj_t* pause = find("btn_pause");
+    lv_obj_t* cancel = find("btn_cancel");
+    REQUIRE((pause && cancel));
+    CHECK(lv_obj_get_y(cancel) > lv_obj_get_y(pause));
+    CHECK(lv_obj_get_x(cancel) == lv_obj_get_x(pause));
+    CHECK(lv_obj_is_clickable(find("readout_bed")));
+    CHECK(lv_obj_is_clickable(find("readout_speed")));
+}
+
+TEST_CASE_METHOD(Ultrawide1480, "ultrawide readouts drop the chamber row without a chamber",
+                 "[print_status][ultrawide]") {
+    lv_subject_t* has_chamber = lv_xml_get_subject(nullptr, "printer_has_chamber");
+    REQUIRE(has_chamber != nullptr);
+    const int original = lv_subject_get_int(has_chamber);
+    lv_obj_t* row = find("readout_chamber");
+    REQUIRE(row != nullptr);
+
+    lv_subject_set_int(has_chamber, 1);
+    CHECK_FALSE(lv_obj_is_hidden(row));
+    lv_subject_set_int(has_chamber, 0);
+    CHECK(lv_obj_is_hidden(row));
+    lv_subject_set_int(has_chamber, original);
+}
+
+TEST_CASE_METHOD(Landscape800, "a standard screen keeps the strip and builds no columns",
+                 "[print_status][ultrawide]") {
+    CHECK(lv_obj_find_by_name(root_, "ps_strip") != nullptr);
+    CHECK(lv_obj_find_by_name(root_, "ps_uw_info") == nullptr);
+    CHECK(lv_obj_find_by_name(root_, "metadata_overlay") != nullptr);
+}
+
+// The lane tray: the readouts' column on ultrawide, a strip under stacked
+// tiles, nothing beside side-by-side tiles. The gate is
+// has_filament_system_or_multi_tool, which TargetTool publishes.
+
+namespace {
+
+/// Sets the lane tray gate for a case and puts it back after.
+class ScopedLaneTrayGate {
+  public:
+    explicit ScopedLaneTrayGate(int value)
+        : gate_(lv_xml_get_subject(nullptr, "has_filament_system_or_multi_tool")) {
+        REQUIRE(gate_ != nullptr);
+        UpdateQueue::instance().drain();
+        original_ = lv_subject_get_int(gate_);
+        set(value);
+    }
+    ~ScopedLaneTrayGate() {
+        lv_subject_set_int(gate_, original_);
+        UpdateQueue::instance().drain();
+    }
+    void set(int value) {
+        // Settle TargetTool's queued initial publication before overriding its
+        // derived gate for this layout-only case.
+        UpdateQueue::instance().drain();
+        lv_subject_set_int(gate_, value);
+        UpdateQueue::instance().drain();
+        REQUIRE(lv_subject_get_int(gate_) == value);
+    }
+
+  private:
+    lv_subject_t* gate_;
+    int original_ = 0;
+};
+
+bool shown(lv_obj_t* obj) {
+    return obj && !lv_obj_is_hidden(obj);
+}
+
+struct Portrait600 : TileFixture {
+    Portrait600() : TileFixture(600, 1024, true) {}
+};
+struct Portrait480x680Tray : TileFixture {
+    Portrait480x680Tray() : TileFixture(480, 680, true) {}
+};
+struct Portrait480x800Tray : TileFixture {
+    Portrait480x800Tray() : TileFixture(480, 800, true) {}
+};
+struct Portrait480x1280Tray : TileFixture {
+    Portrait480x1280Tray() : TileFixture(480, 1280, true) {}
+};
+struct UltrawideTray : Ultrawide1480 {
+    UltrawideTray() : Ultrawide1480(true) {}
+};
+
+} // namespace
+
+TEST_CASE_METHOD(UltrawideTray, "ultrawide shows the lane tray over the info card when gated",
+                 "[print_status_tray][ultrawide]") {
+    ScopedLaneTrayGate gate(0);
+    lv_obj_update_layout(root_);
+    lv_obj_t* readouts = find("ps_uw_readouts");
+    lv_obj_t* tray = find("ps_uw_lane_tray");
+    lv_obj_t* info = find("ps_uw_info");
+    lv_obj_t* info_col = find("ps_uw_info_col");
+    REQUIRE((readouts && tray && info && info_col));
+    CHECK(shown(readouts));
+    CHECK_FALSE(shown(tray));
+    const int32_t printer_w = lv_obj_get_width(find("ps_printer_tile"));
+    // Without a tray the info card takes the whole column.
+    CHECK(lv_obj_get_height(info) == lv_obj_get_height(info_col));
+
+    gate.set(1);
+    lv_obj_update_layout(root_);
+    CHECK_FALSE(shown(readouts));
+    CHECK(shown(tray));
+    // The printer picture keeps its width.
+    CHECK(lv_obj_get_width(find("ps_printer_tile")) == printer_w);
+    lv_obj_t* content = find("overlay_content");
+    const int32_t gap = theme_manager_get_spacing("space_md");
+    const int32_t w = lv_obj_get_content_width(content);
+    const int32_t h = lv_obj_get_content_height(content);
+    const auto layout = helix::decide_print_status_ultrawide_layout(w, h, gap, true);
+    // The tray and the card share the info column, the tray on top.
+    CHECK(lv_obj_get_width(tray) == layout.columns.info_w);
+    CHECK(lv_obj_get_width(info) == layout.columns.info_w);
+    CHECK(lv_obj_get_height(tray) == layout.lane_tray_h);
+    CHECK(lv_obj_get_y(info) >= lv_obj_get_y(tray) + lv_obj_get_height(tray));
+    CHECK(lv_obj_get_y(info) + lv_obj_get_height(info) <=
+          lv_obj_get_y(info_col) + lv_obj_get_height(info_col));
+    // The tray widget itself, which opens the filament system's panel on a tap.
+    lv_obj_t* status = lv_obj_find_by_name(tray, "ps_lane_tray_status");
+    REQUIRE(status != nullptr);
+    CHECK(lv_obj_is_clickable(status));
+
+    gate.set(0);
+    lv_obj_update_layout(root_);
+    CHECK(shown(readouts));
+    CHECK_FALSE(shown(tray));
+}
+
+TEST_CASE_METHOD(Portrait600, "stacked tiles give the lane tray a strip under the strip when gated",
+                 "[print_status_tray]") {
+    ScopedLaneTrayGate gate(0);
+    settle();
+    settle();
+    lv_obj_t* tray = lv_obj_find_by_name(root_, "ps_lane_tray");
+    lv_obj_t* strip = lv_obj_find_by_name(root_, "ps_strip");
+    lv_obj_t* content = lv_obj_find_by_name(root_, "overlay_content");
+    REQUIRE((tray && strip && content));
+    REQUIRE(subject_int("ps_arrangement") == static_cast<int>(PrintStatusArrangement::Stacked));
+    CHECK_FALSE(shown(tray));
+    const int32_t tiles_h_plain = lv_obj_get_height(lv_obj_find_by_name(root_, "ps_tiles"));
+
+    gate.set(1);
+    settle();
+    settle();
+    CHECK(shown(tray));
+    const int tray_h = subject_int("ps_lane_tray_h");
+    CHECK(tray_h > 0);
+    CHECK(lv_obj_get_height(tray) == tray_h);
+    // Under the strip, inside the content box: nothing scrolls.
+    lv_area_t tray_a, strip_a, content_a;
+    lv_obj_get_coords(tray, &tray_a);
+    lv_obj_get_coords(strip, &strip_a);
+    lv_obj_get_content_coords(content, &content_a);
+    CHECK(tray_a.y1 > strip_a.y2);
+    CHECK(tray_a.y2 <= content_a.y2);
+    CHECK(lv_obj_get_height(lv_obj_find_by_name(root_, "ps_tiles")) < tiles_h_plain);
+
+    gate.set(0);
+    settle();
+    CHECK_FALSE(shown(tray));
+}
+
+TEST_CASE_METHOD(Landscape800, "side by side tiles show no lane tray even when gated",
+                 "[print_status_tray]") {
+    ScopedLaneTrayGate gate(1);
+    settle();
+    REQUIRE(subject_int("ps_arrangement") == static_cast<int>(PrintStatusArrangement::SideBySide));
+    CHECK(subject_int("ps_lane_tray") == 0);
+    CHECK_FALSE(shown(lv_obj_find_by_name(root_, "ps_lane_tray")));
+}
+
+namespace {
+/// The printer tile's height and chip mode with the lane tray gated match
+/// what it has without: the tray takes its room from the preview alone.
+void check_printer_tile_kept(TileFixture& f) {
+    ScopedLaneTrayGate gate(0);
+    f.settle();
+    f.settle();
+    const int32_t plain_h = lv_obj_get_height(f.tile_);
+    const int plain_mode = subject_int("ps_callout_mode");
+    REQUIRE(plain_h > 0);
+    gate.set(1);
+    f.settle();
+    f.settle();
+    CAPTURE(plain_h, lv_obj_get_height(f.tile_), subject_int("ps_lane_tray_h"));
+    CHECK(lv_obj_get_height(f.tile_) >= plain_h);
+    CHECK(subject_int("ps_callout_mode") == plain_mode);
+}
+} // namespace
+
+TEST_CASE_METHOD(Portrait600, "the lane tray leaves the printer tile its height at 600x1024",
+                 "[print_status_tray]") {
+    check_printer_tile_kept(*this);
+    REQUIRE(subject_int("ps_lane_tray") == static_cast<int>(PrintStatusLaneTray::Strip));
+    // The tile stands at the height the fitter decided, not a flex share.
+    CHECK(lv_obj_get_height(tile_) == subject_int("ps_printer_tile_h"));
+}
+
+TEST_CASE_METHOD(Portrait480x680Tray, "the lane tray leaves the printer tile its height at 480x680",
+                 "[print_status_tray]") {
+    check_printer_tile_kept(*this);
+}
+
+TEST_CASE_METHOD(Portrait480x800Tray, "the lane tray leaves the printer tile its height at 480x800",
+                 "[print_status_tray]") {
+    check_printer_tile_kept(*this);
+}
+
+TEST_CASE_METHOD(Portrait480x1280Tray,
+                 "the lane tray leaves the printer tile its height at 480x1280",
+                 "[print_status_tray]") {
+    check_printer_tile_kept(*this);
+    CHECK(subject_int("ps_lane_tray") == static_cast<int>(PrintStatusLaneTray::Strip));
+}
+
+TEST_CASE_METHOD(UltrawideTray, "several heads with no lanes keep the readouts, not an empty tray",
+                 "[print_status_tray][ultrawide]") {
+    ScopedLaneTrayGate gate(1); // a multi-head printer
+    lv_subject_t* slots = AmsState::instance().get_slot_count_subject();
+    const int original = lv_subject_get_int(slots);
+    lv_subject_set_int(slots, 0);
+    PrintStatusPanelTestAccess::relayout(panel());
+    UpdateQueue::instance().drain();
+    lv_obj_update_layout(root_);
+    CHECK(subject_int("ps_lane_tray") == 0);
+    CHECK(shown(find("ps_uw_readouts")));
+    CHECK_FALSE(shown(find("ps_uw_lane_tray")));
+
+    lv_subject_set_int(slots, original);
+    PrintStatusPanelTestAccess::relayout(panel());
+    UpdateQueue::instance().drain();
+}
+
+TEST_CASE_METHOD(Portrait600, "the lane tray leaves the pre-print checklist every row",
+                 "[print_status_tray]") {
+    ScopedLaneTrayGate gate(1);
+    settle();
+    const int printing_tray_h = subject_int("ps_lane_tray_h");
+    REQUIRE(printing_tray_h > 0);
+
+    enter_preparing(eight_steps);
+    settle();
+    settle();
+    REQUIRE(subject_int("ps_checklist_compact") == 0);
+    const int rows = subject_int("ps_step_count");
+    REQUIRE(rows == 8);
+    lv_obj_t* job = lv_obj_find_by_name(root_, "ps_job_tile");
+    REQUIRE(job != nullptr);
+    lv_area_t job_a;
+    lv_obj_get_coords(job, &job_a);
+    for (int i = 0; i < rows; ++i) {
+        lv_obj_t* row = lv_obj_find_by_name(root_, ("ps_step_row_" + std::to_string(i)).c_str());
+        REQUIRE(row != nullptr);
+        REQUIRE(shown(row));
+        lv_area_t row_a;
+        lv_obj_get_coords(row, &row_a);
+        CAPTURE(i, row_a.y2, job_a.y2, subject_int("ps_lane_tray_h"));
+        CHECK(row_a.y2 <= job_a.y2);
+    }
+    const int preparing_tray_h = subject_int("ps_lane_tray_h");
+
+    // Printing frees the checklist's rows for the tray again.
+    leave_preparing();
+    settle();
+    settle();
+    CHECK(subject_int("ps_lane_tray_h") == printing_tray_h);
+    CHECK(preparing_tray_h <= printing_tray_h);
+}
+
+// Inline Tune: where the layout has room, the Tune section shows beside the
+// print and the Tune button that opens the overlay goes.
+
+namespace {
+
+/// The panel's own subjects as a running print publishes them, then the
+/// fitter run the way activation runs it.
+void show_running_print(PrintStatusPanel& panel, lv_obj_t* root) {
+    lv_subject_t* enabled = lv_xml_get_subject(nullptr, "print_controls_enabled");
+    REQUIRE(enabled != nullptr);
+    lv_subject_set_int(enabled, 1);
+    lv_obj_update_layout(root);
+    PrintStatusPanelTestAccess::relayout(panel);
+    UpdateQueue::instance().drain();
+    lv_obj_update_layout(root);
+}
+
+bool shown(lv_obj_t* root, const char* name) {
+    lv_obj_t* obj = lv_obj_find_by_name(root, name);
+    REQUIRE(obj != nullptr);
+    return !lv_obj_has_flag(obj, LV_OBJ_FLAG_HIDDEN);
+}
+
+} // namespace
+
+TEST_CASE_METHOD(Ultrawide1480, "ultrawide shows the Tune column instead of the Tune button",
+                 "[print_status][ultrawide][tune_inline]") {
+    show_running_print(panel(), root_);
+    lv_obj_t* content = find("overlay_content");
+    REQUIRE(content != nullptr);
+    const int32_t h = lv_obj_get_content_height(content);
+    const auto cols = helix::decide_print_status_columns(
+        lv_obj_get_content_width(content), h, theme_manager_get_spacing("space_md"), true);
+    REQUIRE(cols.tune_w > 0);
+
+    CHECK(shown(root_, "ps_uw_tune_slot"));
+    CHECK(lv_obj_get_width(find("ps_uw_tune")) == cols.tune_w);
+    CHECK_FALSE(shown(root_, "btn_tune"));
+    // The printer picture keeps its column, at least as wide as it is tall.
+    CHECK(shown(root_, "ps_printer_tile"));
+    CHECK(lv_obj_get_width(find("ps_printer_tile")) >= h);
+
+    // The readouts stand aside for the Tune column while it shows; outside a
+    // running print the column goes and they take their room back, with no
+    // relayout asked for here.
+    CHECK(cols.readouts_w == 0);
+    lv_subject_set_int(lv_xml_get_subject(nullptr, "print_controls_enabled"), 0);
+    UpdateQueue::instance().drain();
+    lv_obj_update_layout(root_);
+    const auto idle = helix::decide_print_status_columns(lv_obj_get_content_width(content), h,
+                                                         theme_manager_get_spacing("space_md"));
+    REQUIRE(idle.readouts_w > 0);
+    CHECK(subject_int("ps_uw_tune_w") == 0);
+    CHECK(lv_obj_get_width(find("ps_job_tile")) == idle.preview_w);
+    CHECK(lv_obj_get_width(find("ps_uw_readouts")) == idle.readouts_w);
+    // Nothing shows it, so it is not kept built.
+    CHECK(find("ps_uw_tune") == nullptr);
+}
+
+TEST_CASE_METHOD(TallPortrait320, "a tall portrait screen shows the Tune section under the strip",
+                 "[print_status][tune_inline]") {
+    show_running_print(panel(), root_);
+    REQUIRE(subject_int("ps_arrangement") == 1);
+    CHECK(subject_int("ps_tune_h") > 0);
+    CHECK(shown(root_, "ps_tune_slot"));
+    CHECK_FALSE(shown(root_, "btn_tune"));
+    // The printer tile stands at the height the fitter kept for it; the job
+    // tile gave the section its room.
+    CHECK(shown(root_, "ps_printer_tile"));
+    CHECK(lv_obj_get_height(lv_obj_find_by_name(root_, "ps_printer_tile")) ==
+          subject_int("ps_printer_tile_h"));
+}
+
+TEST_CASE_METHOD(TallPortrait320, "the stacked Tune section is fitted again when it grows",
+                 "[print_status][tune_inline]") {
+    show_running_print(panel(), root_);
+    const int before = subject_int("ps_tune_h");
+    REQUIRE(before > 0);
+
+    // A pressure-advance tuning run puts its Tuner button in the header,
+    // which wraps under the title.
+    lv_subject_t* pa_session = lv_xml_get_subject(nullptr, "tune_pa_session_active");
+    REQUIRE(pa_session != nullptr);
+    const int original = lv_subject_get_int(pa_session);
+    lv_subject_set_int(pa_session, 1);
+    lv_obj_update_layout(root_);
+    UpdateQueue::instance().drain();
+    lv_obj_update_layout(root_);
+    lv_obj_t* section = lv_obj_find_by_name(root_, "ps_tune");
+    REQUIRE(section != nullptr);
+    REQUIRE(lv_obj_get_height(section) > before);
+    // The fitter gave it its new height, or none when the job tile cannot.
+    const int after = subject_int("ps_tune_h");
+    CHECK((after == lv_obj_get_height(section) || after == 0));
+
+    lv_subject_set_int(pa_session, original);
+    lv_obj_update_layout(root_);
+    UpdateQueue::instance().drain();
+}
+
+TEST_CASE_METHOD(Portrait480, "480x800 keeps the Tune button: no room for the section",
+                 "[print_status][tune_inline]") {
+    show_running_print(panel(), root_);
+    REQUIRE(subject_int("ps_arrangement") == 1);
+    CHECK(subject_int("ps_tune_h") == 0);
+    CHECK_FALSE(shown(root_, "ps_tune_slot"));
+    CHECK(shown(root_, "btn_tune"));
+}
+
+TEST_CASE_METHOD(Landscape800, "800x480 keeps the Tune button and shows no section",
+                 "[print_status][tune_inline]") {
+    show_running_print(panel(), root_);
+    CHECK(subject_int("ps_tune_h") == 0);
+    CHECK_FALSE(shown(root_, "ps_tune_slot"));
+    // Side by side can never show it, so it is never built.
+    CHECK(lv_obj_find_by_name(root_, "ps_tune") == nullptr);
+    CHECK(shown(root_, "btn_tune"));
 }

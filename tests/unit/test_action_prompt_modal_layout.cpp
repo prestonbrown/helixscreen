@@ -8,7 +8,7 @@
 // stay content-sized and wrap; 4 whose labels fit an even share make one
 // equal-width row (AFC's "Lane 1".."Lane 4", #1043); 5 or more labelled buttons
 // make a grid of equal cells, three across or two when the widest label does
-// not fit a third. Text and button rows scroll together in prompt_scroll while
+// not fit a third. Text and button rows scroll together in the dialog body while
 // the footer stays on the card.
 //
 // Tagged [ui_integration] (NOT hidden) — it shows real widgets and forces a
@@ -96,9 +96,7 @@ class ActionPromptLayoutFixture : public LVGLUITestFixture {
 
 } // namespace
 
-// ----------------------------------------------------------------------------
 // 4 regular buttons must share a single row (the R2 bug case).
-// ----------------------------------------------------------------------------
 TEST_CASE_METHOD(ActionPromptLayoutFixture, "ActionPromptModal: 4 regular buttons fit on one row",
                  "[action_prompt][layout][ui_integration]") {
     auto data = make_regular_prompt(4);
@@ -125,10 +123,8 @@ TEST_CASE_METHOD(ActionPromptLayoutFixture, "ActionPromptModal: 4 regular button
     modal_.hide();
 }
 
-// ----------------------------------------------------------------------------
 // Regression: 3 regular buttons still share one row AND stay content-sized
 // (NOT forced to equal width). Guards against regressing the <= 3 path.
-// ----------------------------------------------------------------------------
 TEST_CASE_METHOD(ActionPromptLayoutFixture,
                  "ActionPromptModal: 3 regular buttons stay content-sized on one row",
                  "[action_prompt][layout][ui_integration]") {
@@ -163,11 +159,9 @@ TEST_CASE_METHOD(ActionPromptLayoutFixture,
     modal_.hide();
 }
 
-// ----------------------------------------------------------------------------
 // The real AFC calibration prompt: four short lane buttons plus a longer
 // "Calibrate All". Whichever layout the fit check picks, no label may be
 // clipped — that is the invariant, not the row count.
-// ----------------------------------------------------------------------------
 TEST_CASE_METHOD(ActionPromptLayoutFixture,
                  "ActionPromptModal: AFC calibration buttons are never clipped",
                  "[action_prompt][layout][ui_integration]") {
@@ -202,7 +196,6 @@ TEST_CASE_METHOD(ActionPromptLayoutFixture,
     modal_.hide();
 }
 
-// ----------------------------------------------------------------------------
 // Many buttons with labels too long to share one row must WRAP, not clip.
 //
 // The >= 4 rule above is a button *count* test, but the property that actually
@@ -210,7 +203,6 @@ TEST_CASE_METHOD(ActionPromptLayoutFixture,
 // presets ("PLA 220/60" ...) gets ~40px per equal-width cell on a 480px card,
 // so every label is clipped to a couple of glyphs. Wrapping is the correct
 // answer once the row genuinely cannot hold them.
-// ----------------------------------------------------------------------------
 TEST_CASE_METHOD(ActionPromptLayoutFixture,
                  "ActionPromptModal: long labels spread over several lines instead of clipping",
                  "[action_prompt][layout][ui_integration]") {
@@ -256,10 +248,8 @@ TEST_CASE_METHOD(ActionPromptLayoutFixture,
     modal_.hide();
 }
 
-// ----------------------------------------------------------------------------
 // prompt_button_group_start/end: each group is a row of its own, and the
 // ungrouped buttons around it are not pulled into it.
-// ----------------------------------------------------------------------------
 namespace {
 int32_t screen_y(lv_obj_t* obj) {
     lv_area_t a;
@@ -466,20 +456,31 @@ TEST_CASE_METHOD(ActionPromptLayoutFixture,
 }
 
 // Labelled buttons are not swatches: a 480x272 prompt of them keeps the
-// standard card width and button height.
+// standard card width and a dialog's button height, footer included.
 TEST_CASE_METHOD(ActionPromptLayoutFixture,
                  "ActionPromptModal: labelled buttons at 480x272 keep the standard card",
                  "[action_prompt][layout][ui_integration][hex_color][1806]") {
     helix::test::ScopedGeometry micro(480, 272);
-    REQUIRE(modal_.show_prompt(test_screen(), make_regular_prompt(4)));
+    helix::PromptData data = make_regular_prompt(4);
+    helix::PromptButton cancel;
+    cancel.label = "Cancel";
+    cancel.is_footer = true;
+    data.buttons.push_back(cancel);
+    REQUIRE(modal_.show_prompt(test_screen(), data));
     lv_obj_t* dialog = modal_.dialog();
     REQUIRE(dialog != nullptr);
     lv_obj_update_layout(test_screen());
 
     CHECK(lv_obj_get_width(dialog) == 480 * 70 / 100);
+    REQUIRE(ActionPromptModalTestAccess::buttons(modal_).size() == 5);
+    const int32_t modal_button_h = theme_manager_get_spacing("modal_button_height");
+    REQUIRE(modal_button_h > theme_manager_get_spacing("button_height"));
     for (lv_obj_t* btn : ActionPromptModalTestAccess::buttons(modal_)) {
-        CHECK(lv_obj_get_height(btn) == theme_manager_get_spacing("button_height"));
+        CHECK(lv_obj_get_height(btn) == modal_button_h);
     }
+    lv_obj_t* footer = lv_obj_find_by_name(dialog, "footer_container");
+    REQUIRE(footer != nullptr);
+    CHECK(lv_obj_get_height(footer) == modal_button_h);
 
     modal_.hide();
 }
@@ -512,7 +513,7 @@ TEST_CASE_METHOD(ActionPromptLayoutFixture,
         CAPTURE(i);
         CHECK(lv_obj_get_height(btns[i]) == theme_manager_get_spacing("button_height"));
     }
-    lv_obj_t* scroll = lv_obj_find_by_name(dialog, "prompt_scroll");
+    lv_obj_t* scroll = lv_obj_find_by_name(dialog, "dialog_body");
     REQUIRE(scroll != nullptr);
     CHECK(lv_obj_is_scrollable(scroll));
     CHECK(lv_obj_get_scroll_bottom(scroll) > 0);
@@ -525,9 +526,7 @@ TEST_CASE_METHOD(ActionPromptLayoutFixture,
     modal_.hide();
 }
 
-// ----------------------------------------------------------------------------
 // choose_button_row_layout(): the row layout decision, without widgets
-// ----------------------------------------------------------------------------
 TEST_CASE("choose_button_row_layout picks wrap, one row or a grid", "[action_prompt][layout]") {
     using helix::ui::ButtonRowKind;
     using helix::ui::choose_button_row_layout;
@@ -593,10 +592,8 @@ TEST_CASE("choose_button_row_layout picks wrap, one row or a grid", "[action_pro
     }
 }
 
-// ----------------------------------------------------------------------------
 // AFC_CALIBRATION on a six-unit AFC: a grid of unit buttons, every one
 // reachable by scrolling, and both footer buttons on the card.
-// ----------------------------------------------------------------------------
 namespace {
 
 lv_area_t coords_of(lv_obj_t* obj) {
@@ -639,7 +636,7 @@ void check_afc_calibration_fits(helix::ui::ActionPromptModal& modal, lv_obj_t* s
     CHECK(line_ys.size() <= 3);
 
     // Every unit button can be scrolled fully into the visible scroll area.
-    lv_obj_t* scroll = lv_obj_find_by_name(dialog, "prompt_scroll");
+    lv_obj_t* scroll = lv_obj_find_by_name(dialog, "dialog_body");
     REQUIRE(scroll != nullptr);
     for (size_t i = 0; i < 6; ++i) {
         lv_obj_scroll_to_view_recursive(btns[i], LV_ANIM_OFF);
@@ -701,7 +698,7 @@ TEST_CASE_METHOD(ActionPromptLayoutFixture,
     }
     CHECK(lv_obj_get_height(btns.back()) == compact_h);
 
-    lv_obj_t* scroll = lv_obj_find_by_name(dialog, "prompt_scroll");
+    lv_obj_t* scroll = lv_obj_find_by_name(dialog, "dialog_body");
     REQUIRE(scroll != nullptr);
     CHECK(lv_obj_get_scroll_bottom(scroll) <= 0);
     for (size_t i = 0; i < btns.size(); ++i) {
@@ -759,7 +756,7 @@ TEST_CASE_METHOD(ActionPromptLayoutFixture,
     CHECK(lv_obj_get_width(label) <= lv_obj_get_content_width(btns[0]));
     CHECK(lv_label_get_long_mode(label) == LV_LABEL_LONG_MODE_DOTS);
 
-    lv_obj_t* scroll = lv_obj_find_by_name(modal_.dialog(), "prompt_scroll");
+    lv_obj_t* scroll = lv_obj_find_by_name(modal_.dialog(), "dialog_body");
     REQUIRE(scroll != nullptr);
     CHECK(lv_obj_get_scroll_dir(scroll) == LV_DIR_VER);
     CHECK(lv_obj_get_scroll_right(scroll) <= 0);
@@ -786,4 +783,64 @@ TEST_CASE_METHOD(ActionPromptLayoutFixture,
     CHECK(lv_label_get_long_mode(label) == LV_LABEL_LONG_MODE_DOTS);
 
     modal_.hide();
+}
+
+// Labels and text lines are the printer's own text, so one that starts with
+// '#' shows as sent instead of reading as a theme constant.
+TEST_CASE_METHOD(ActionPromptLayoutFixture,
+                 "ActionPromptModal: text and labels that start with # show as sent",
+                 "[action_prompt][layout][ui_integration]") {
+    helix::PromptData data;
+    data.title = "Hash";
+    data.text_lines = {"#primary", "#1 is loaded"};
+    data.buttons = {{"#1 Load", "LOAD_ONE", "primary", "", false, -1},
+                    {"#primary", "FOOT", "secondary", "", true, -1}};
+
+    REQUIRE(modal_.show_prompt(test_screen(), data));
+    const auto& btns = ActionPromptModalTestAccess::buttons(modal_);
+    REQUIRE(btns.size() == 2);
+    CHECK(std::string(lv_label_get_text(lv_obj_get_child(btns[0], 0))) == "#1 Load");
+    CHECK(std::string(lv_label_get_text(lv_obj_get_child(btns[1], 0))) == "#primary");
+
+    lv_obj_t* content = lv_obj_find_by_name(modal_.dialog(), "content_container");
+    REQUIRE(content != nullptr);
+    REQUIRE(lv_obj_get_child_count(content) == 2);
+    CHECK(std::string(lv_label_get_text(lv_obj_get_child(content, 0))) == "#primary");
+    CHECK(std::string(lv_label_get_text(lv_obj_get_child(content, 1))) == "#1 is loaded");
+
+    modal_.hide();
+}
+
+// A closed prompt's button is alive until its deferred delete runs. An event
+// that reaches it then sends nothing, not the command at the same index of
+// the prompt now on screen.
+TEST_CASE_METHOD(
+    ActionPromptLayoutFixture,
+    "ActionPromptModal: a closed prompt's button never sends the next prompt's command",
+    "[action_prompt][layout][ui_integration]") {
+    std::vector<std::string> sent;
+    helix::PromptData first;
+    first.title = "First";
+    first.buttons = {{"Go", "FIRST_GO", "primary", "", false, -1}};
+    REQUIRE(modal_.show_prompt(test_screen(), first));
+    lv_obj_t* stale = ActionPromptModalTestAccess::buttons(modal_)[0];
+    REQUIRE(stale != nullptr);
+    helix::ui::WeakWidget alive(stale);
+    modal_.hide();
+    // The exit finishes (the stack entry goes) while the tree's delete waits
+    // for the next timer pass.
+    helix::ui::UpdateQueue::instance().drain();
+    REQUIRE(alive.get() == stale);
+
+    helix::ui::ActionPromptModal next;
+    next.set_gcode_callback([&sent](const std::string& g) { sent.push_back(g); });
+    helix::PromptData second;
+    second.title = "Second";
+    second.buttons = {{"Go", "SECOND_GO", "primary", "", false, -1}};
+    REQUIRE(next.show_prompt(test_screen(), second));
+
+    lv_obj_send_event(stale, LV_EVENT_CLICKED, nullptr);
+    CHECK(sent.empty());
+
+    next.hide();
 }

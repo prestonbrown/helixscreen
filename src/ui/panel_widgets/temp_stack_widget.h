@@ -9,8 +9,12 @@
 #include "async_lifetime_guard.h"
 #include "heater_type.h"
 #include "panel_widget.h"
+#include "stack_shape_subjects.h"
+#include "subject_managed_panel.h"
 
 #include <memory>
+#include <string>
+#include <vector>
 
 #include "hv/json.hpp" // JSON_HPP_OK: config_ held by value
 
@@ -21,7 +25,8 @@ class PrinterState;
 
 class TempStackWidget : public PanelWidget {
   public:
-    TempStackWidget(PrinterState& printer_state, TemperatureService* temp_panel);
+    TempStackWidget(const std::string& instance_id, PrinterState& printer_state,
+                    TemperatureService* temp_panel);
     ~TempStackWidget() override;
 
     void set_config(const nlohmann::json& config) override;
@@ -32,15 +37,23 @@ class TempStackWidget : public PanelWidget {
         return true;
     }
     bool on_edit_configure() override;
-    const char* id() const override {
-        return "temp_stack";
-    }
     void on_size_changed(int colspan, int rowspan, int width_px, int height_px) override;
+    /// The stack component's per-instance arrangement subjects; the carousel binds none.
+    const char** xml_attrs() const override {
+        return is_carousel_mode() ? nullptr : const_cast<const char**>(attrs_.data());
+    }
 
   private:
     PrinterState& printer_state_;
     TemperatureService* temp_control_panel_;
     nlohmann::json config_;
+
+    // The arrangement the size decided, bound by the stack component. Named
+    // after this instance because two temperature stacks can share the grid.
+    helix::StackShapeSubjects shape_;
+    SubjectManager subjects_;
+    std::vector<std::string> attr_storage_;
+    std::vector<const char*> attrs_;
 
     helix::ui::WidgetRef widget_obj_;
     helix::ui::WidgetRef parent_screen_;
@@ -56,10 +69,9 @@ class TempStackWidget : public PanelWidget {
 
     // MUST stay declared LAST: reverse-declaration destruction makes this the
     // first member torn down, invalidating every captured token before any
-    // observer destructs. Kept for future deferred-callback use (e.g.
-    // long-press handling); no longer feeds icon-animator observers directly —
-    // those now live inside the HeaterIconBinder members above. Bundle
-    // AX3CKAKB (k1 v0.99.52).
+    // observer destructs. The icon observers live inside the HeaterIconBinder
+    // members above; no callback defers through this guard, which stays for
+    // deferred-callback use (e.g. long-press handling).
     helix::AsyncLifetimeGuard lifetime_;
 
     bool is_carousel_mode() const;
@@ -75,8 +87,6 @@ class TempStackWidget : public PanelWidget {
     static void temp_stack_nozzle_cb(lv_event_t* e);
     static void temp_stack_bed_cb(lv_event_t* e);
     static void temp_stack_chamber_cb(lv_event_t* e);
-
-    // Carousel page click callback
     static void temp_carousel_page_cb(lv_event_t* e);
 };
 

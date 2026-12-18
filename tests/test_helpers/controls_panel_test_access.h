@@ -24,22 +24,15 @@ namespace helix::ui {
 struct ControlsPanelTestAccess {
     using SecondaryFanRow = ControlsPanel::SecondaryFanRow;
 
-    static void confirm_custom_nozzle(ControlsPanel& p, float celsius) {
-        p.handle_custom_nozzle_confirmed(celsius);
-    }
     /// Subjects and observers without the XML tree: the nozzle row's logic.
     static void init_and_observe(ControlsPanel& p) {
         p.init_subjects();
         p.register_observers();
     }
-    static void nozzle_row_clicked(ControlsPanel& p) {
-        p.handle_nozzle_temp_clicked();
-    }
-    static int nozzle_tool(const ControlsPanel& p) {
-        return p.nozzle_tool();
-    }
-    static int cached_extruder_target(const ControlsPanel& p) {
-        return p.cached_extruder_target_;
+
+    /// Run the nozzle offset calibration dispatch, past the bed-clear confirm.
+    static void run_nozzle_offset_cal(ControlsPanel& p) {
+        p.run_nozzle_offset_cal();
     }
 
     static std::vector<SecondaryFanRow>& rows(ControlsPanel& p) {
@@ -111,15 +104,6 @@ struct ControlsPanelTestAccess {
 
     static bool guard_active(ControlsPanel& p) {
         return p.operation_guard_.is_active();
-    }
-
-    // --- Target-edit keypad ceiling ------------------------------------------
-    //
-    // The three heater keypads derive their maximum from the shared
-    // keypad-ceiling authority; this lets a test ask the panel the same
-    // question the keypad will be shown with (#1619).
-    static int target_edit_max(ControlsPanel& p, helix::HeaterType type, int fallback_deg) {
-        return p.target_edit_max(type, fallback_deg);
     }
 };
 

@@ -6,7 +6,7 @@ human, `/code-review`, or a reviewer subagent is doing them.
 Two rules govern how to use it:
 
 **Don't re-check what a gate already checks.** `scripts/quality-checks.sh` runs on every commit
-and in CI. Reviewer attention spent on copyright headers or `printf` calls is attention not
+and in every full sweep (a push to main, `land-gate`, CI). Reviewer attention spent on copyright headers or `printf` calls is attention not
 spent on the things that actually ship crashes. The machine-checked list is at the bottom.
 
 **Rank by what has actually broken.** The tiers below are ordered by real production impact in
@@ -38,7 +38,7 @@ Full rules: [`THREADING.md`](THREADING.md).
 
 | Check | What to look for | Refs |
 |-------|------------------|------|
-| **LVGL off the main thread** | Any `lv_*` or `lv_subject_set_*` reachable from a WebSocket/libhv, HTTP, or timer callback without `ui_queue_update()` / `tok.defer()`. Remember `lv_subject_set_int()` counts — it fires observers. | — |
+| **LVGL off the main thread** | Any `lv_*` or `lv_subject_set_*` reachable from a WebSocket/libhv, HTTP, or timer callback without `helix::ui::queue_update()` / `tok.defer()`. Remember `lv_subject_set_int()` counts — it fires observers. | — |
 | **Sync deletion inside a queued callback** | `safe_delete()`, `lv_obj_delete()`, `lv_obj_clean()` inside `queue_update` / `lifetime_.defer` / `tok.defer` / `observe<int>` bodies. `lifetime_.defer` does **not** escape the batch. | #776, #190, #80 |
 | **Dynamic subject's `SubjectLifetime` fetched but not passed to `observe_*`** | `get_temp_subject(name, lt)` / `get_fan_speed_subject(name, lt)` / `get_extruder_temp_subject(name, lt)` where `lt` never reaches the factory's `lifetime` argument (a `{}` or `subject_never_freed()` there compiles silently). Local vs member storage of the token is **not** the tell — the owner keeps its own copy. | #705 |
 | **`ObserverGuard::release()` in normal cleanup** | `release()` anywhere except a `StaticSubjectRegistry::register_deinit` callback. The reasoning "release skips the remove so it's safer" is the exact misconception behind 17 reports. | #579 |
@@ -129,10 +129,10 @@ to skip verification. Use `--sim-speed 4..10` to reach an active print in second
 | `check_l081_anti_pattern.py` | No bare `tok.expired()`/`expired_no_lvgl()` then `this` access on a bg thread |
 | `check_subscription_null_safety.py` | Subscription-handler JSON reads are guarded (baseline 0) |
 | `check_imperative_ui.py` | XML-owned widgets driven from C++ (ratcheting baseline) |
-| `check_doc_refs.py` | Docs cite files that exist (CLAUDE.md files, skills, all of `docs/devel/`); markdown links resolve; the `docs/devel/` index is complete. A citation names a place (`src/printer/printer_state.cpp#update_from_status`), so whether the NAME still resolves is `scripts/doc_anchors.py`'s question - `make check-doc-anchors`, advisory |
+| `check_doc_refs.py` | Docs cite files that exist (CLAUDE.md files, skills, all of `docs/devel/`); markdown links resolve; the `docs/devel/` index is complete. A citation names a place (`src/printer/printer_state.cpp#update_from_status`), so whether the NAME still resolves is `scripts/doc_anchors.py`'s question - the `qc_doc_anchors` gate (changed docs and docs citing changed files) and CI's whole-tree `--check --strict` |
 | `check_gcode_error_ownership.py` | Log-only error callbacks declare `caller_surfaces_errors=false` (baseline 0) |
 | `check_translation_format_specifiers.py` | Translated strings keep their placeholders |
-| `check_modal_chrome_budget.py` | A modal's chrome matches the content cap it budgets against: everything but a divider and the button row lives inside the scroll container; a second button row switches to the tall-chrome token; no card raised above the shared 85% cap (`MODAL_CHROME_OK` opt-out) |
+| `check_xml_rules.py` `modal-chrome-budget` | A modal's chrome matches the content cap it budgets against: everything but a divider and the button row lives inside the scroll container; a second button row switches to the tall-chrome token; no card raised above the shared 85% cap (`MODAL_CHROME_OK` opt-out) |
 | `check_source_rules.py` `raw-print-state` | Every read of the raw print wire (`PrintJobState::…`, `get_print_job_state()`, `get_print_state_enum_subject()`) says why it is not on the lifecycle — `// RAW_PRINT_STATE_OK: <reason>` (baseline 0) |
 | `check_source_rules.py` `print-state-cast` | No hand-casting `lv_subject_get_int()` into `PrintState`/`PrintJobState`; the typed accessors pair each subject with its own enum (`PRINT_STATE_CAST_OK` opt-out) |
 | `check_ams_xml_mirror.py` | `src/printer/ams_state_subjects.cpp#register_xml_subject_names` publishes exactly the XML subject names `src/printer/ams_state_subjects.cpp#init_subjects` does, loops included (#1439) |

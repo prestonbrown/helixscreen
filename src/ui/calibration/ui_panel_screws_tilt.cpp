@@ -3,8 +3,8 @@
 
 #include "ui_panel_screws_tilt.h"
 
+#include "ui_calibration_time.h"
 #include "ui_callback_helpers.h"
-#include "ui_fonts.h"
 #include "ui_nav.h"
 #include "ui_screws_tilt_share_modal.h"
 #include "ui_utils.h"
@@ -12,12 +12,15 @@
 #include "app_globals.h"
 #include "bed_mesh_gradient.h"
 #include "bed_plate_context.h"
+#include "calibration_catalog.h"
+#include "calibration_intro_text.h"
 #include "core/static_panel_registry.h"
 #include "core/subject.h"
 #include "core/update_queue.h"
 #include "i18n_plural.h"
 #include "i_moonraker_api.h"
 #include "i_moonraker_client.h"
+#include "json_utils.h"
 #include "lv_draw_buf_guard.h"
 #include "moonraker_error.h"
 #include "printer_discovery.h"
@@ -30,20 +33,17 @@
 
 #include <spdlog/spdlog.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <memory>
+#include <string>
 
 #include "hv/json.hpp"
 
 using namespace helix;
 
-// ============================================================================
 // GLOBAL INSTANCE AND ROW CLICK HANDLER
-// ============================================================================
-
-// State subject (0=IDLE, 1=PROBING, 2=RESULTS, 3=ERROR)
-static helix::Subject s_screws_tilt_state;
 
 IMoonrakerClient* get_moonraker_client();
 IMoonrakerAPI* get_moonraker_api();
@@ -61,12 +61,9 @@ void init_screws_tilt_row_handler() {
     spdlog::trace("[ScrewsTilt] Row click callback registered");
 }
 
-// ============================================================================
 // XML EVENT CALLBACK REGISTRATION
-// ============================================================================
 
 void ui_panel_screws_tilt_register_callbacks() {
-    // Register event callbacks
     register_xml_callbacks({
         {"screws_tilt_start_cb",
          [](lv_event_t* /*e*/) { get_global_screws_tilt_panel().handle_start_clicked(); }},
@@ -89,9 +86,7 @@ void ui_panel_screws_tilt_register_callbacks() {
     spdlog::debug("[ScrewsTilt] Registered XML event callbacks");
 }
 
-// ============================================================================
 // SUBJECT INITIALIZATION (must run BEFORE XML creation)
-// ============================================================================
 
 void ScrewsTiltPanel::init_subjects() {
     if (subjects_initialized_) {
@@ -99,8 +94,7 @@ void ScrewsTiltPanel::init_subjects() {
     }
 
     // Initialize state subject for state machine visibility
-    // Note: s_screws_tilt_state is file-static, managed separately
-    UI_MANAGED_SUBJECT_INT(s_screws_tilt_state, 0, "screws_tilt_state", subjects_);
+    UI_MANAGED_SUBJECT_INT(state_subject_, 0, "screws_tilt_state", subjects_);
 
     // Initialize subjects for reactive list rows (4 slots max)
     for (size_t i = 0; i < kMaxScrews; i++) {
@@ -137,6 +131,15 @@ void ScrewsTiltPanel::init_subjects() {
     UI_MANAGED_SUBJECT_STRING(tilt_spread_subject_, tilt_spread_buf_, "", "screws_tilt_spread_text",
                               subjects_);
 
+    UI_MANAGED_SUBJECT_INT(intro_screw_count_, 0, "screws_tilt_intro_count", subjects_);
+    // Klipper's own default until the configfile query answers.
+    UI_MANAGED_SUBJECT_STRING(intro_thread_, intro_thread_buf_, "CW-M3", "screws_tilt_intro_thread",
+                              subjects_);
+    UI_MANAGED_SUBJECT_STRING(intro_caption_, intro_caption_buf_, "", "screws_tilt_intro_caption",
+                              subjects_);
+    UI_MANAGED_SUBJECT_STRING(intro_time_, intro_time_buf_, "", "screws_tilt_intro_time",
+                              subjects_);
+
     subjects_initialized_ = true;
     spdlog::debug("[ScrewsTilt] Subjects initialized and registered");
 }
@@ -153,9 +156,7 @@ void ScrewsTiltPanel::deinit_subjects() {
     spdlog::debug("[ScrewsTiltPanel] Subjects deinitialized");
 }
 
-// ============================================================================
 // DESTRUCTOR
-// ============================================================================
 
 ScrewsTiltPanel::~ScrewsTiltPanel() {
     // cleanup() unregisters the overlay instance and sets the cleanup_called_ flag
@@ -166,9 +167,7 @@ ScrewsTiltPanel::~ScrewsTiltPanel() {
     deinit_subjects();
 }
 
-// ============================================================================
 // OVERLAYBASE INTERFACE
-// ============================================================================
 
 lv_obj_t* ScrewsTiltPanel::create(lv_obj_t* parent) {
     if (!OverlayBase::create(parent)) {
@@ -189,7 +188,6 @@ void ScrewsTiltPanel::setup_widgets() {
     results_instruction_ =
         helix::ui::find_required(overlay_root_, "results_instruction", get_name());
 
-    // Find screw dot widgets for color updates
     screw_dots_[0] = helix::ui::find_required(overlay_root_, "screw_dot_0", get_name());
     screw_dots_[1] = helix::ui::find_required(overlay_root_, "screw_dot_1", get_name());
     screw_dots_[2] = helix::ui::find_required(overlay_root_, "screw_dot_2", get_name());
@@ -214,6 +212,7 @@ void ScrewsTiltPanel::on_activate() {
     lv_subject_set_int(&results_is_leveled_subject_, 0);
     set_state(State::IDLE);
     clear_results();
+    refresh_intro();
 
     // Refresh the thread pitch each time: it decides how wide the level window
     // is, and the answer arrives well before the first probe completes.
@@ -247,6 +246,12 @@ void ScrewsTiltPanel::on_deactivating(DeactivateReason reason) {
         }
     }
 
+    // Leaving for real drops the E-stop and keep-awake holds; a suspend keeps
+    // them, since the results (and the turning screws) are still the user's.
+    if (reason != DeactivateReason::Suspended) {
+        holds_.release();
+    }
+
     // Clean up dynamic indicators. On a suspend this is what stops their
     // rotations; screw_results_ stays, and the wake draws it again.
     clear_results();
@@ -255,6 +260,7 @@ void ScrewsTiltPanel::on_deactivating(DeactivateReason reason) {
 
 void ScrewsTiltPanel::cleanup() {
     spdlog::debug("[ScrewsTilt] Cleanup called");
+    holds_.release();
 
     // Unregister from NavigationManager
     if (overlay_root_) {
@@ -264,23 +270,24 @@ void ScrewsTiltPanel::cleanup() {
     OverlayBase::cleanup();
 }
 
-// ============================================================================
 // STATE MANAGEMENT
-// ============================================================================
+
+helix::calibration::StageNeeds ScrewsTiltPanel::stage_needs(State state) {
+    return {/*machine_busy=*/state == State::PROBING, /*hands_on=*/state == State::RESULTS};
+}
 
 void ScrewsTiltPanel::set_state(State new_state) {
     spdlog::debug("[ScrewsTilt] State change: {} -> {}", static_cast<int>(state_),
                   static_cast<int>(new_state));
     state_ = new_state;
+    holds_.apply(stage_needs(new_state));
 
     // Update subject - XML bindings handle visibility automatically
     // State mapping: 0=IDLE, 1=PROBING, 2=RESULTS, 3=ERROR
-    lv_subject_set_int(&s_screws_tilt_state, static_cast<int>(new_state));
+    lv_subject_set_int(&state_subject_, static_cast<int>(new_state));
 }
 
-// ============================================================================
 // COMMAND HELPERS
-// ============================================================================
 
 void ScrewsTiltPanel::start_probing() {
     ensure_bed_clear_then(lifetime_.token(), [this]() { probe_once_bed_clear(); });
@@ -319,8 +326,8 @@ void ScrewsTiltPanel::probe_once_bed_clear() {
             on_screws_tilt_error(msg);
         },
         // Every probe after the first follows screw turns, which move the bed
-        // under a Z that still reads homed.
-        HomingPolicy::Always);
+        // under a Z that still reads homed. Only Z needs measuring again.
+        HomingPolicy::RehomeZ);
 }
 
 void ScrewsTiltPanel::start_screws_tilt_command() {
@@ -359,9 +366,7 @@ void ScrewsTiltPanel::cancel_probing() {
     set_state(State::IDLE);
 }
 
-// ============================================================================
 // RESULT CALLBACKS
-// ============================================================================
 
 void ScrewsTiltPanel::on_screws_tilt_results(const std::vector<ScrewTiltResult>& results) {
     spdlog::info("[ScrewsTilt] Received {} screw results", results.size());
@@ -422,9 +427,7 @@ void ScrewsTiltPanel::on_screws_tilt_error(const std::string& message) {
     set_state(State::ERROR);
 }
 
-// ============================================================================
 // UI UPDATE HELPERS
-// ============================================================================
 
 void ScrewsTiltPanel::populate_results(const std::vector<ScrewTiltResult>& results) {
     clear_results();
@@ -598,58 +601,40 @@ void ScrewsTiltPanel::create_screw_indicator(size_t index, const ScrewTiltResult
         return;
     }
 
-    // Circular screw indicators - size based on icon
-    constexpr int kIndicatorSize = 52; // Square for circle
-
-    // Create circular indicator
-    lv_obj_t* indicator = lv_obj_create(bed_diagram_container_);
-    lv_obj_remove_style_all(indicator);
-    lv_obj_set_size(indicator, kIndicatorSize, kIndicatorSize);
-    lv_obj_set_style_radius(indicator, LV_RADIUS_CIRCLE, 0); // Fully round
-    lv_obj_set_style_border_width(indicator, is_worst ? 3 : 2, 0);
-    lv_obj_set_style_border_color(indicator, theme_manager_get_color("text"), 0);
-
-    // Color based on adjustment severity (worst screw gets highlighted)
-    lv_color_t bg_color = get_adjustment_color(screw, in_spec, is_worst);
-    lv_obj_set_style_bg_color(indicator, bg_color, 0);
-    lv_obj_set_style_bg_opa(indicator, LV_OPA_COVER, 0); // Must be AFTER bg_color
-
-    spdlog::debug("[ScrewsTilt] Indicator {} ({}): color=0x{:06X}, is_worst={}", index,
-                  screw.screw_name, (bg_color.red << 16) | (bg_color.green << 8) | bg_color.blue,
-                  is_worst);
-
-    // The severity fill is an accent, so the glyph starts from the palette text colour
+    const lv_color_t fill = get_adjustment_color(screw, in_spec, is_worst);
+    // The severity fill is an accent, so the glyph starts from the palette text color
     // and shifts toward its pole as 4:1 needs
-    lv_obj_t* label = lv_label_create(indicator);
-    lv_obj_set_style_text_color(
-        label, theme_manager_get_contrast_adjusted_text(theme_manager_get_color("text"), bg_color),
-        0);
-    lv_obj_center(label);
+    const lv_color_t glyph_color =
+        theme_manager_get_contrast_adjusted_text(theme_manager_get_color("text"), fill);
+    const std::string fill_hex = fmt::format("0x{:06x}", lv_color_to_u32(fill) & 0xFFFFFF);
+    const std::string glyph_hex = fmt::format("0x{:06x}", lv_color_to_u32(glyph_color) & 0xFFFFFF);
 
-    if (screw_is_settled(screw, in_spec)) {
-        // Nothing for the user to turn here: the reference screw, or one already
-        // inside the level window. Static checkmark, no rotation animation.
-        // NOT `in_spec` alone - the reference is measured against the spread's
-        // midpoint and lands out of spec on a one-sided tilt, which drew it as a
-        // spinning "loosen" arrow inside its own green circle.
-        lv_obj_set_style_text_font(label, &mdi_icons_32, 0);
-        // check icon (F012C)
-        lv_label_set_text(label, "\xF3\xB0\x84\xAC");
-    } else {
-        // Adjustment needed - show animated rotation icon
-        bool is_clockwise = screw.adjustment.find("CW") == 0 && screw.adjustment.find("CCW") != 0;
+    // Nothing for the user to turn on a settled screw: the reference screw, or one
+    // already inside the level window. NOT `in_spec` alone - the reference is
+    // measured against the spread's midpoint and lands out of spec on a one-sided
+    // tilt, where it would draw as a spinning "loosen" arrow inside a green circle.
+    const bool settled = screw_is_settled(screw, in_spec);
+    // Klipper's CW/CCW, which does not say tighten or loosen
+    const bool is_clockwise = screw.adjustment.find("CW") == 0 && screw.adjustment.find("CCW") != 0;
+    const char* glyph =
+        settled ? "#icon_check" : (is_clockwise ? "#icon_rotate_right" : "#icon_rotate_left");
 
-        lv_obj_set_style_text_font(label, &mdi_icons_32, 0);
-        // rotate-right (F0467) = clockwise, rotate-left (F0465) = counterclockwise,
-        // straight from Klipper's CW/CCW, which does not say tighten or loosen
-        const char* dir_icon = is_clockwise ? "\xF3\xB0\x91\xA7" : "\xF3\xB0\x91\xA5";
-        lv_label_set_text(label, dir_icon);
+    const char* attrs[] = {
+        "fill",         fill_hex.c_str(),     "glyph_color", glyph_hex.c_str(), "glyph", glyph,
+        "border_width", is_worst ? "3" : "2", nullptr};
+    auto* indicator =
+        static_cast<lv_obj_t*>(lv_xml_create(bed_diagram_container_, "screw_indicator", attrs));
+    if (!indicator) {
+        spdlog::warn("[ScrewsTilt] screw_indicator create failed for {}", screw.screw_name);
+        return;
+    }
 
-        // Set transform pivot to center for rotation
-        lv_obj_set_style_transform_pivot_x(label, LV_PCT(50), 0);
-        lv_obj_set_style_transform_pivot_y(label, LV_PCT(50), 0);
+    spdlog::debug("[ScrewsTilt] Indicator {} ({}): color={}, is_worst={}", index, screw.screw_name,
+                  fill_hex, is_worst);
 
-        // Animate rotation continuously with linear easing for smooth motion
+    lv_obj_t* label = lv_obj_find_by_name(indicator, "screw_glyph");
+    if (!settled && label) {
+        // Spin the arrow continuously with linear easing, in its own direction
         lv_anim_t anim;
         lv_anim_init(&anim);
         lv_anim_set_var(&anim, label);
@@ -668,8 +653,6 @@ void ScrewsTiltPanel::create_screw_indicator(size_t index, const ScrewTiltResult
     }
 
     screw_indicators_.emplace_back(indicator);
-
-    (void)index;
 }
 
 /**
@@ -761,9 +744,7 @@ lv_color_t ScrewsTiltPanel::get_adjustment_color(const ScrewTiltResult& screw, b
     return get_theme_color("danger");
 }
 
-// ============================================================================
 // CONFIG QUERY
-// ============================================================================
 
 void ScrewsTiltPanel::query_screw_thread() {
     if (!client_) {
@@ -784,32 +765,33 @@ void ScrewsTiltPanel::query_screw_thread() {
             }
             // const operator[] on a missing key asserts rather than throws,
             // so the chain has to be guarded level by level.
-            if (!response.contains("result") || !response["result"].contains("status") ||
-                !response["result"]["status"].contains("configfile") ||
-                !response["result"]["status"]["configfile"].contains("settings") ||
-                !response["result"]["status"]["configfile"]["settings"].is_object()) {
+            const json* settings_obj =
+                helix::json_util::find_path(response, "result", "status", "configfile", "settings");
+            if (!settings_obj || !settings_obj->is_object()) {
                 spdlog::debug("[ScrewsTilt] No configfile settings — assuming {:.1f}mm/turn",
                               screw_pitch_mm_);
                 return;
             }
 
-            const auto& settings = response["result"]["status"]["configfile"]["settings"];
+            const auto& settings = *settings_obj;
             // Upstream first, then the U1's own module, which carries the
             // same screw_thread key. No U1 config spells it yet; the default
             // stands until one does, and only the displayed turn count would
             // move - the level verdict is pitch-invariant.
             const json* thread_value = nullptr;
+            int screws = 0;
             for (const char* section_name : screws_tilt::config_section_names()) {
-                const auto section = settings.find(section_name);
-                if (section == settings.end() || !section->is_object()) {
+                auto* section = helix::json_util::find_object(settings, section_name);
+                if (section == nullptr) {
                     continue;
                 }
+                screws = std::max(screws, screws_tilt::config_screw_count(*section));
                 const auto screw_thread = section->find("screw_thread");
-                if (screw_thread != section->end() && screw_thread->is_string()) {
+                if (!thread_value && screw_thread != section->end() && screw_thread->is_string()) {
                     thread_value = &*screw_thread;
-                    break;
                 }
             }
+            lv_subject_set_int(&intro_screw_count_, screws);
             if (!thread_value) {
                 spdlog::debug("[ScrewsTilt] No screw_thread key — assuming {:.1f}mm/turn",
                               screw_pitch_mm_);
@@ -818,15 +800,30 @@ void ScrewsTiltPanel::query_screw_thread() {
 
             std::string thread = thread_value->get<std::string>();
             screw_pitch_mm_ = screw_thread_pitch_mm(thread);
+            snprintf(intro_thread_buf_, sizeof(intro_thread_buf_), "%s", thread.c_str());
+            lv_subject_set_string(&intro_thread_, intro_thread_buf_);
             spdlog::info("[ScrewsTilt] screw_thread={} -> {:.1f}mm/turn, level window {} min",
                          thread, screw_pitch_mm_, screw_level_tolerance_minutes(screw_pitch_mm_));
         });
     });
 }
 
-// ============================================================================
+void ScrewsTiltPanel::refresh_intro() {
+    // Text set from C++ follows the language each time the intro opens.
+    const auto when = helix::calibration::last_run_month_day("bed_screws");
+    const std::string caption =
+        when ? fmt::format(lv_tr("Checked {} · shows how far to turn each screw"), *when)
+             : std::string(lv_tr("Shows how far to turn each screw"));
+    snprintf(intro_caption_buf_, sizeof(intro_caption_buf_), "%s", caption.c_str());
+    lv_subject_set_string(&intro_caption_, intro_caption_buf_);
+
+    const std::string time = helix::calibration::time_you_line(
+        helix::calibration::step_default_minutes(helix::calibration::StepKind::BedScrews));
+    snprintf(intro_time_buf_, sizeof(intro_time_buf_), "%s", time.c_str());
+    lv_subject_set_string(&intro_time_, intro_time_buf_);
+}
+
 // EVENT HANDLERS
-// ============================================================================
 
 void ScrewsTiltPanel::handle_start_clicked() {
     spdlog::debug("[ScrewsTilt] Start clicked");

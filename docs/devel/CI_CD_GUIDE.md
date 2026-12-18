@@ -9,6 +9,7 @@ This guide documents the GitHub Actions CI/CD setup for HelixScreen, including p
 - [Platform-Specific Dependencies](#platform-specific-dependencies)
 - [Dependency Build Order](#dependency-build-order)
 - [Quality Checks](#quality-checks)
+- [CI Watch](#ci-watch)
 - [Testing Locally](#testing-locally)
 - [R2 Release Pipeline](#r2-release-pipeline)
 - [Troubleshooting](#troubleshooting)
@@ -24,12 +25,13 @@ HelixScreen uses GitHub Actions for continuous integration across multiple platf
 | `server-tests.yml` | `server/**` changes | Cloudflare Worker suites and the analytics dashboard build |
 | `lint-xml.yml` | changes under `ui_xml/`, `src/ui/` | XML lint |
 | `esp32-build.yml` | PRs, `main`, `release/**` (not `release/1.0`); `workflow_call` from `release.yml` | K-Touch firmware build and image-size check |
-| `release.yml` | `v*` tags; `workflow_dispatch` (always a dry run) | Release builds, R2 publish |
+| `release.yml` | `v*` tags; `workflow_dispatch` (always a dry run) | Release builds, R2 publish, the home-server image |
 | `nightly.yml` | nightly schedule, manual | Full test suite |
 | `ccache-warm.yml`, `cache-prune.yml` | schedule, manual | Keep release ccaches warm; delete superseded ones |
 | `cleanup-r2.yml`, `recover-r2.yml` | manual | Prune old R2 releases; republish a tag's R2 upload |
 | `test-quality-deep.yml` | manual | `cov-diff` or `mutate-diff` on a base ref |
 | `auto-milestone.yml`, `telemetry-printers.yml` | issue opened; weekly | Issue triage automation |
+| `ci-watch.yml` | a watched workflow finishing on `main`; hourly; manual | Reruns infrastructure failures once; opens and closes the `ci-red` issue |
 
 A push to a `claude/**` branch or a PR cancels the older run of the same ref; `main` never cancels an in-flight run, and `release/**` keys on the SHA so every commit keeps its own run.
 
@@ -123,7 +125,46 @@ jobs:
         ./scripts/quality-checks.sh
 ```
 
-**Checks performed by `scripts/quality-checks.sh`:** every gate is one file, `scripts/qc/<gate>.sh`, with a `QC_TRIGGER_qc_<gate>` path regex that decides whether `--staged-only` runs it; a full sweep (CI) runs them all in parallel. `scripts/qc/copyright.sh` (copyright headers, test and generated files excluded) runs first, then the gates (lint, XML, translations, doc anchors, ESP32 checks, and so on). `ls scripts/qc/` is the list; `scripts/qc_timing.py` shows where a run's time went.
+**Checks performed by `scripts/quality-checks.sh`:** every gate is one file, `scripts/qc/<gate>.sh`, with a tier: per-file gates (`QC_PER_FILE`) run at a commit on the staged content, each behind a `QC_TRIGGER_qc_<gate>` path regex; whole-tree gates (`QC_WHOLE_TREE`) run only in a full sweep, which runs every gate in parallel. `scripts/qc/copyright.sh` (copyright headers, test and generated files excluded) runs first, then the gates (lint, XML, translations, doc anchors, ESP32 checks, and so on). `ls scripts/qc/` is the list; `scripts/qc_timing.py` shows where a run's time went.
+
+## CI Watch
+
+**Files:** `.github/workflows/ci-watch.yml`, `scripts/ci/ci_watch.py` (tests: `tests/python/test_ci_watch.py`)
+
+A red `main` gets handled without anyone noticing it first. When Build, esp32-build, Code Quality, XML Lint or Nightly Full Test Suite finishes on a `main` push (or Nightly's schedule), ci-watch judges the run:
+
+| Run | What ci-watch does |
+|-----|--------------------|
+| Failed, every failing job an infrastructure signature, attempt 1 | Reruns the failed jobs once (`rerun-failed-jobs`). No issue |
+| Failed otherwise: a real failure, or infrastructure again on attempt 2+ | Opens the one open `ci-red` issue, or comments on it. The report names the workflow, the commit, the run, the failing jobs, each failure it can parse (Catch2 `FAILED:` with the case name and file:line, bats `not ok`, pytest `FAILED`, a sanitizer report's kind and first frame in `tests/`, `src/` or `include/`, a compiler error's location and message), and per job an excerpt of the lines that explain it, about 40 lines in all |
+| Succeeded | Closes the open `ci-red` issue, naming the green SHA, once the latest completed `main` run of every watched workflow is green. Nightly counts only when the issue reports a Nightly failure, because its latest run judges a commit hours old |
+
+A job is infrastructure when its log or its annotations (a lost runner often leaves no log) match a signature and no failure was parsed in it; a run is infrastructure when every failing job is. The aggregator jobs (`Build Status`, `Nightly Status`) only repeat the others and decide nothing. Cancelled jobs decide only when nothing else failed, since a job-level timeout reports as cancelled.
+
+**Signatures** (`SIGNATURES` in `scripts/ci/ci_watch.py`; patterns match per line after the timestamp and colors are stripped):
+
+| Name | Matches |
+|------|---------|
+| `apt-mirror` | apt `E:` lines: `Failed to fetch`, `Some index files failed to download`, `File has unexpected size`, `Hash Sum mismatch`, `Temporary failure resolving` |
+| `ccache-missing` | `ccache: command not found`; `Failed to install ccache via package manager` |
+| `retry-eperm` | nick-fields/retry's `code: 'EPERM'` together with `syscall: 'kill'` |
+| `runner-lost` | `The runner has received a shutdown signal`, `lost communication with the server`, `The job was not acquired by Runner`, `The hosted runner encountered an error` |
+| `timeout` | `The job has exceeded the maximum execution time`, `The action '<step>' has timed out after N minutes` |
+| `timeout-cancel` | `The operation was canceled` together with a timed-out message |
+| `disk-full` | `No space left on device` |
+| `artifact-service` | `Failed to CreateArtifact: Unable to make request` |
+
+A timeout counts as infrastructure because the cost of being wrong is one rerun: a test that really hangs times out again on attempt 2 and is reported then.
+
+**The excerpt** keeps the lines that explain each failure and marks skipped stretches with `...`: Catch2 `FAILED:` with its expression, bats `not ok` with its `#` lines, the first three lines of each pytest `E` block and its `FAILED` summary line, a sanitizer's `==N==ERROR` line with its first three frames in this repo's code and its `SUMMARY`, a compiler `error:` with its source and caret lines. A job with none of those shows the lines before the step's final error. The ASAN and TSAN steps print only the report headers; the stacks are in the run's `asan-report` and `tsan-report` artifacts. Parsing lives in `failures()` and `_key_line_spans()` in `scripts/ci/ci_watch.py`.
+
+**Adding a signature:** add a `Signature` to `SIGNATURES` with `any_of` (one pattern on one line suffices) or `all_of` (every pattern somewhere in the job), cut a few lines of the real log into `tests/python/fixtures/ci_watch/`, and add a case to `tests/python/test_ci_watch.py`. Anchor on the error form of a message: apt prints the same text as a `W:` warning when it carries on. `scripts/ci/ci_watch.py classify LOG...` prints the verdict for downloaded job logs (`gh api repos/OWNER/REPO/actions/jobs/JOB_ID/logs`).
+
+**The `ci-red` label** marks the one issue; ci-watch creates the label when it is missing. Never more than one is open: the workflow runs one at a time (`concurrency: ci-watch`), and each report carries a hidden `<!-- ci-watch run=... attempt=... -->` marker, so a run already reported, even in an issue since closed by hand, is not reported again.
+
+**The hourly sweep** judges the latest completed `main` run of each watched workflow the same way. A rerun started with `GITHUB_TOKEN` may not raise its own `workflow_run` event, and the concurrency group keeps only the newest queued event, so the sweep catches what an event missed.
+
+**Testing it:** Actions > CI Watch > Run workflow, with `run_id` set to a known failed run and `dry_run` left on, prints the verdict and the issue it would write without rerunning or writing anything; `run_id` empty sweeps. Locally: `GH_TOKEN=... scripts/ci/ci_watch.py run --repo prestonbrown/helixscreen --run-id ID --dry-run --any-branch`.
 
 ## Platform-Specific Dependencies
 
@@ -203,7 +244,7 @@ Every `.cpp`, `.c`, `.h` and `.mm` file outside `lib/`, the generated and vendor
 
 ### XML and work-marker checks
 
-XML files are validated by the `lint-xml` workflow and the XML gates under `scripts/qc/` (`xml_attr.sh`, `decl_ui.sh`, `ui_lint.sh`). A `TODO`/`FIXME` comment must cite an owning issue as `// MARKER(#NNNN): <the constraint>` (`scripts/qc/todo_markers.sh`, `scripts/check_todo_markers.py --list`).
+XML files are validated by the `lint-xml` workflow and the XML gates under `scripts/qc/` (`xml_attr.sh`, `decl_ui.sh`, `ui_lint.sh`). A `TODO`/`FIXME` comment must cite an owning issue as `// MARKER(#NNNN): <the constraint>` (the todo-markers design ratchet in `scripts/design_ratchets.py` warns on a new one; `scripts/check_todo_markers.py --list` shows every site).
 
 ## Testing Locally
 
@@ -290,18 +331,13 @@ The release workflow (`.github/workflows/release.yml`) uploads build artifacts t
 
 ```
 s3://helixscreen-releases/
-  stable/manifest.json        ← Stable releases (no prerelease suffix)
-  stable/helixscreen-*.zip
-  stable/helixscreen-*.tar.gz  ← Legacy (bridge release only)
+  stable/manifest.json         ← Stable releases (no prerelease suffix)
   beta/manifest.json           ← Beta/RC releases (v1.0.0-beta, v1.0.0-rc.1)
-  beta/helixscreen-*.zip
-  beta/helixscreen-*.tar.gz    ← Legacy (bridge release only)
   dev/manifest.json            ← All releases (bleeding edge)
-  dev/helixscreen-*.zip
-  dev/helixscreen-*.tar.gz     ← Legacy (bridge release only)
+  releases/v<version>/helixscreen-<platform>.zip  ← The release archives every manifest points at
 ```
 
-> **Bridge release:** The manifest now advertises `zip_url`/`zip_sha256` as the **preferred** asset by default, so the `.zip` artifacts are manifest-referenced. The upload step puts both the `.tar.gz` and `.zip` artifacts up **before** the manifest goes live (clients following `zip_url` — or the legacy `url` — never 404 mid-download); `install.sh` and symbol maps upload *after* the manifest. The `.tar.gz` still ships alongside `.zip` during this bridge release — its `url`/`sha256` remain the fallback for pre-v0.99.31 clients, which never read `zip_url` — and will be removed in a following release. Pass `generate-manifest.sh --no-include-zip` to suppress the zip fields.
+> Releases ship one `.zip` per platform and no tarball. The manifest references the zips, so the upload step puts them up **before** the manifest goes live (clients never 404 mid-download); `install.sh` and symbol maps upload *after* the manifest. The release job also refuses to publish unless the alphabetically first asset is `helixscreen-ad5m.zip`: a Moonraker that predates `asset_name` (Forge-X ships one) installs `assets[0]` of the release, whatever it is (helixscreen#993, #2147).
 
 ### Channel Upload Routing
 
@@ -319,8 +355,11 @@ Dev always receives every release, making it the bleeding-edge channel.
 | Variable | `R2_PUBLIC_URL` | Public CDN URL (e.g., `https://releases.helixscreen.org`) |
 | Variable | `R2_BUCKET_NAME` | R2 bucket name (default: `helixscreen-releases`) |
 | Secret | `R2_ACCOUNT_ID` | Cloudflare account ID |
-| Secret | `R2_ACCESS_KEY_ID` | R2 API access key |
-| Secret | `R2_SECRET_ACCESS_KEY` | R2 API secret key |
+| Secret (environments `release-signing`, `release-signing-dev`) | `R2_ACCESS_KEY_ID` | R2 write key for the release bucket |
+| Secret (same environments) | `R2_SECRET_ACCESS_KEY` | R2 write secret for the release bucket |
+| Secret (repo) | `R2_SCRATCH_ACCESS_KEY_ID` | R2 key for the dry-run scratch bucket |
+| Secret (repo) | `R2_SCRATCH_SECRET_ACCESS_KEY` | R2 secret for the dry-run scratch bucket |
+| Variable | `R2_SCRATCH_BUCKET_NAME` | Scratch bucket (default: `helixscreen-ci-scratch`) |
 
 ### Non-Fatal Upload
 
@@ -328,29 +367,18 @@ R2 upload uses `continue-on-error: true`, so GitHub releases are always created 
 
 ### Manual Recovery
 
-If R2 upload fails during CI, you can manually upload from a local machine:
+If a release's R2 upload fails, republish it with `recover-r2.yml`, dispatched from the tag itself
+and approved when it waits on the `release-signing` environment:
 
 ```bash
-# Download release assets from GitHub
-gh release download v1.0.0 -D release-files/
-
-# Generate manifest for each channel
-scripts/generate-manifest.sh \
-  --version "1.0.0" --tag "v1.0.0" --notes "Release" \
-  --dir release-files \
-  --base-url "https://releases.helixscreen.org/stable" \
-  --output release-files/manifest-stable.json
-
-# Upload via AWS CLI (configured for R2 endpoint)
-export AWS_ENDPOINT_URL="https://{account-id}.r2.cloudflarestorage.com"
-for f in release-files/*.zip release-files/*.tar.gz; do
-  [ -e "$f" ] || continue
-  aws s3 cp "$f" "s3://helixscreen-releases/stable/$(basename $f)"
-done
-aws s3 cp release-files/manifest-stable.json \
-  s3://helixscreen-releases/stable/manifest.json \
-  --content-type "application/json"
+gh workflow run recover-r2.yml --ref v1.2.0 -f tag=v1.2.0
 ```
+
+It pulls the tag's artifacts from the GitHub release, regenerates and **signs** each channel's
+manifest with the release key, and uploads `manifest.json.minisig` before `manifest.json`. Never
+upload a hand-generated manifest: clients refuse one whose signature does not verify
+(`docs/devel/RELEASE_SIGNING.md`). The workflow that runs is the one at the tag, so a tag cut
+before recover-r2 learned to sign cannot be recovered this way on a signed channel.
 
 ## Troubleshooting
 

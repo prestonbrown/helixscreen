@@ -20,9 +20,13 @@
 # Each maintenance line carries its own RELEASE_CHANNEL, so cutting a release
 # is just tagging the right branch:
 #
-#   release/1.0  RELEASE_CHANNEL=stable  -> stable
-#   release/1.1  RELEASE_CHANNEL=beta    -> beta + dev  (stable from 1.1.0)
-#   main         RELEASE_CHANNEL=dev     -> dev         (beta again after 1.1.0)
+#   release/1.0  RELEASE_CHANNEL=stable  -> stable beta
+#   release/1.1  RELEASE_CHANNEL=stable  -> stable beta
+#   main         RELEASE_CHANNEL=dev     -> dev         (X.Y.0-alpha.N)
+#
+# The first channel listed is the declared one; the rest follow it.
+# scripts/channel-upload-guard.sh fails a release that would move the declared
+# channel backward and leaves a following channel off when it is already ahead.
 #
 # Shared by CI (.github/workflows/release.yml) and local dev releases.
 
@@ -32,6 +36,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DEFAULT_FILE="${SCRIPT_DIR}/../RELEASE_CHANNEL"
 
 FILE="$DEFAULT_FILE"
+DEV_PUBKEY="${SCRIPT_DIR}/../.github/release-minisign-dev.pub"
 FIELD=""
 TAG=""
 
@@ -44,8 +49,11 @@ Resolve the declared release channel and the R2 channels it publishes to.
 Options:
   --file PATH    RELEASE_CHANNEL file to read (default: repo root)
   --tag TAG      Git tag to cross-check against the channel (e.g. v1.1.0).
-                 A tag carrying a prerelease suffix may not publish to stable.
-  --field FIELD  Print just one value: channel | channels | prerelease
+                 A suffixed tag may not publish to stable; a plain tag must.
+  --dev-pubkey PATH
+                 The dev-channel public key file (default:
+                 .github/release-minisign-dev.pub)
+  --field FIELD  Print just one value: channel | channels | prerelease | signing
   -h, --help     Show this help
 
 With no --field, prints KEY=value lines suitable for \$GITHUB_OUTPUT:
@@ -53,15 +61,26 @@ With no --field, prints KEY=value lines suitable for \$GITHUB_OUTPUT:
   channel=beta
   channels=beta dev
   prerelease=true
+  signing=main
 
-Channel mapping:
-  stable -> stable          (full GitHub release, triggers docs deploy)
+Channel mapping (the declared channel first, then the channels following it):
+  stable -> stable beta     (full GitHub release, triggers docs deploy; Beta
+                             never trails Stable)
   beta   -> beta dev        (GitHub prerelease; dev tracks the devel line)
   dev    -> dev             (GitHub prerelease; bleeding edge only)
 
-Note that stable does NOT publish to dev. The dev channel follows the devel
-line alone so its manifest version only ever moves forward; a 1.0.x hotfix
-publishing to dev would otherwise roll dev users back from 1.1.x.
+A following channel takes the release only while that moves it forward
+(scripts/channel-upload-guard.sh): a stable 1.1.2 reaches a beta manifest at
+1.1.1 and skips one already at 1.2.0-beta.1.
+
+Stable does NOT publish to dev. The dev channel follows the devel line, whose
+alphas of the next minor outrank every stable release of the current one.
+
+Signing key (docs/devel/RELEASE_SIGNING.md):
+  dev   the channels are exactly "dev", the dev public key file holds a key,
+        and the tag (when given) is an alpha, vX.Y.Z-alpha.N[.more]. Signed
+        in the release-signing-dev environment, which needs no reviewer.
+  main  everything else. Signed in release-signing, behind its reviewer.
 EOF
 }
 
@@ -75,6 +94,11 @@ while [ $# -gt 0 ]; do
         --tag)
             TAG="${2:-}"
             [ -n "$TAG" ] || { echo "error: --tag requires a value" >&2; exit 2; }
+            shift 2
+            ;;
+        --dev-pubkey)
+            DEV_PUBKEY="${2:-}"
+            [ -n "$DEV_PUBKEY" ] || { echo "error: --dev-pubkey requires a path" >&2; exit 2; }
             shift 2
             ;;
         --field)
@@ -112,7 +136,7 @@ fi
 
 case "$CHANNEL" in
     stable)
-        CHANNELS="stable"
+        CHANNELS="stable beta"
         PRERELEASE="false"
         ;;
     beta)
@@ -146,17 +170,51 @@ if [ -n "$TAG" ] && [ "$CHANNEL" = "stable" ]; then
     esac
 fi
 
+# The reverse: a plain vX.Y.Z is a finished release and belongs to the stable
+# fleet. Tagged while the branch still declares a prerelease channel, it would
+# publish as a GitHub prerelease to beta and dev only, and the stable fleet would
+# never be offered it. The graduation commit flips RELEASE_CHANNEL to stable.
+if [ -n "$TAG" ] && [ "$CHANNEL" != "stable" ]; then
+    case "${TAG#v}" in
+        *-*) ;;
+        *)
+            echo "error: tag '$TAG' is a plain release version but '$FILE' declares" >&2
+            echo "error: channel '$CHANNEL', so it would publish as a prerelease and never" >&2
+            echo "error: reach the stable fleet. Fix: set RELEASE_CHANNEL to stable in the" >&2
+            echo "error: release commit. (A plain version is never tagged from the trunk.)" >&2
+            exit 1
+            ;;
+    esac
+fi
+
+# Which key signs the manifests. The dev key may sign only a release that
+# publishes to dev and nothing else: clients trust it on the dev channel alone,
+# and its environment admits alpha tags without a reviewer. Until the dev public
+# key is committed (a key line, RW plus 54 base64 characters), every release
+# signs with the release key, so clients learn the dev key before anything is
+# signed with it.
+SIGNING="main"
+if [ "$CHANNELS" = "dev" ] && [ -f "$DEV_PUBKEY" ] \
+    && sed -n 2p "$DEV_PUBKEY" | grep -Eq '^RW[A-Za-z0-9+/]{54}$'; then
+    case "$TAG" in
+        "") SIGNING="dev" ;;
+        v*-alpha.*) SIGNING="dev" ;;
+    esac
+fi
+
 case "$FIELD" in
     "")
         echo "channel=$CHANNEL"
         echo "channels=$CHANNELS"
         echo "prerelease=$PRERELEASE"
+        echo "signing=$SIGNING"
         ;;
     channel)    echo "$CHANNEL" ;;
     channels)   echo "$CHANNELS" ;;
     prerelease) echo "$PRERELEASE" ;;
+    signing)    echo "$SIGNING" ;;
     *)
-        echo "error: unknown field '$FIELD' (want: channel, channels, prerelease)" >&2
+        echo "error: unknown field '$FIELD' (want: channel, channels, prerelease, signing)" >&2
         exit 2
         ;;
 esac

@@ -30,10 +30,8 @@ static constexpr float kInnerZoneBoundaryRatio = 0.60f; // Inner/outer zone boun
 // Returns icon font for home button (radius-based for icon sizing)
 static const lv_font_t* get_icon_font(int32_t radius) {
     if (radius >= 120)
-        return &mdi_icons_32;
-    if (radius >= 80)
-        return &mdi_icons_24;
-    return &mdi_icons_24; // Minimum readable size
+        return helix::theme_scaled_face("mdi_icons_32", &mdi_icons_32);
+    return helix::theme_scaled_face("mdi_icons_24", &mdi_icons_24); // Minimum readable size
 }
 
 // Axis labels (X+, Y-, etc) - use small font from theme
@@ -240,9 +238,7 @@ static JogPadZone jog_pad_zone_at(lv_obj_t* obj, jog_pad_state_t* st, const lv_p
 
 // Custom draw event: Draw two-zone circular jog pad (Bambu Lab style)
 //
-// ================================================================================
-// LVGL ARC DRAWING SYSTEM - THE TRUTH (after much painful debugging)
-// ================================================================================
+// LVGL ARC DRAWING SYSTEM
 //
 // CRITICAL: LVGL arcs are NOT strokes - they are RINGS with thickness measured INWARD
 //
@@ -251,7 +247,7 @@ static JogPadZone jog_pad_zone_at(lv_obj_t* obj, jog_pad_state_t* st, const lv_p
 //   - `width` = THICKNESS measured INWARD from outer edge
 //   - Inner edge = radius - width
 //
-// WRONG MENTAL MODEL (what we initially thought):
+// WRONG MENTAL MODEL:
 //   - radius = centerline, width = stroke that extends ±width/2
 //   - This is INCORRECT and will give wrong results
 //
@@ -288,7 +284,6 @@ static void jog_pad_draw_cb(lv_event_t* e) {
     if (!state)
         return;
 
-    // Get container dimensions and center point
     lv_area_t obj_coords;
     lv_obj_get_coords(obj, &obj_coords);
     int32_t width = lv_area_get_width(&obj_coords);
@@ -297,16 +292,14 @@ static void jog_pad_draw_cb(lv_event_t* e) {
     int32_t center_y = obj_coords.y1 + height / 2;
     int32_t radius = width / 2;
 
-    // Zone boundary: Inner circle at kInnerZoneBoundaryRatio of total radius
     jog_pad_recompute_zones(state, radius);
     int32_t inner_boundary = state->inner_boundary_px;
 
-    // LAYERED APPROACH: Draw from back to front
-    // Layer 1: Full light gray background circle (0% to 100% radius)
-    // Layer 2: Dark gray inner circle overlay (0% to 60% radius)
-    // Result: Outer ring (60-100%) shows as light gray, extends all the way to edge
+    // Drawn from back to front: a background circle over the whole pad (0% to
+    // 100% of the radius), then the inner circle over it (0% to 60%). The
+    // background shows as the outer ring, from 60% out to the edge.
 
-    // Layer 1: Full background circle (light gray)
+    // Layer 1: the full background circle
     lv_draw_arc_dsc_t bg_arc_dsc;
     lv_draw_arc_dsc_init(&bg_arc_dsc);
     bg_arc_dsc.color = state->jog_color_outer_ring;
@@ -318,7 +311,7 @@ static void jog_pad_draw_cb(lv_event_t* e) {
     bg_arc_dsc.end_angle = 360;
     lv_draw_arc(layer, &bg_arc_dsc);
 
-    // Layer 2: Inner circle overlay (dark gray)
+    // Layer 2: the inner circle over it
     lv_draw_arc_dsc_t inner_arc_dsc;
     lv_draw_arc_dsc_init(&inner_arc_dsc);
     inner_arc_dsc.color = state->jog_color_inner_circle;
@@ -352,10 +345,8 @@ static void jog_pad_draw_cb(lv_event_t* e) {
     line_dsc.p2.y = center_y + radius * 0.707f;
     lv_draw_line(layer, &line_dsc);
 
-    // Draw center home button area
     int32_t home_radius = state->home_radius_px;
 
-    // Draw filled background circle for home area
     lv_draw_arc_dsc_t home_bg_dsc;
     lv_draw_arc_dsc_init(&home_bg_dsc);
     home_bg_dsc.color = state->jog_color_home_bg;
@@ -381,7 +372,6 @@ static void jog_pad_draw_cb(lv_event_t* e) {
         home_ring_dsc.end_angle = 360;
         lv_draw_arc(layer, &home_ring_dsc);
 
-        // Draw center home icon (scaled to jog pad size)
         lv_draw_label_dsc_t home_label_dsc;
         lv_draw_label_dsc_init(&home_label_dsc);
         home_label_dsc.color =
@@ -419,7 +409,6 @@ static void jog_pad_draw_cb(lv_event_t* e) {
         }
     }
 
-    // Draw distance labels showing movement amounts for each ring (scaled fonts)
     lv_draw_label_dsc_t label_dsc;
     lv_draw_label_dsc_init(&label_dsc);
     // Name the object on the descriptor, as lv_obj_init_draw_label_dsc() does
@@ -453,7 +442,6 @@ static void jog_pad_draw_cb(lv_event_t* e) {
     label_area.y2 = label_area.y1 + dist_label_h;
     lv_draw_label(layer, &label_dsc, &label_area);
 
-    // Outer ring distance label
     label_dsc.text = outer_label;
     label_dsc.color = state->jog_color_distance_labels;
     int32_t outer_label_radius = (int32_t)((radius + inner_boundary) * 0.5f);
@@ -507,14 +495,12 @@ static void jog_pad_draw_cb(lv_event_t* e) {
     label_area.y2 = label_area.y1 + axis_label_h;
     lv_draw_label(layer, &label_dsc, &label_area);
 
-    // Draw press highlight overlay if a zone is pressed
     if (state->is_pressed) {
         if (state->pressed_is_home) {
-            // Highlight home button with filled circle
             lv_draw_arc_dsc_t highlight_dsc;
             lv_draw_arc_dsc_init(&highlight_dsc);
             highlight_dsc.color = state->jog_color_highlight;
-            highlight_dsc.opa = LV_OPA_60; // ~23% opacity
+            highlight_dsc.opa = LV_OPA_60;
             int32_t highlight_home_radius = state->home_radius_px;
             highlight_dsc.width = static_cast<uint16_t>(highlight_home_radius * 2);
             highlight_dsc.center.x = center_x;
@@ -724,7 +710,6 @@ static void jog_pad_click_cb(lv_event_t* e) {
     if (!zone.on_pad)
         return;
 
-    // Home button: center at kHomeZoneRatio
     if (zone.home) {
         if (state->home_callback) {
             state->home_callback(state->home_user_data);
@@ -781,28 +766,23 @@ lv_obj_t* ui_jog_pad_create(lv_obj_t* parent) {
     if (!obj)
         return nullptr;
 
-    // Allocate state using RAII helper
     auto state_ptr = lvgl_make_unique<jog_pad_state_t>();
     if (!state_ptr) {
         helix::ui::safe_delete(obj);
         return nullptr;
     }
 
-    // Get raw pointer for initialization
     jog_pad_state_t* state = state_ptr.get();
 
-    // Initialize state
     state->current_mode = JogMode::Coarse;
     state->is_homed = false; // Printer boots unhomed; observer updates this
     state->zone_options = helix::JogPadZoneOptions{};
 
-    // Load colors from component scope (tries "motion_panel" first, falls back to defaults)
     load_colors(state, "motion_panel");
 
     // Transfer ownership to LVGL widget
     lv_obj_set_user_data(obj, state_ptr.release());
 
-    // Configure object appearance
     lv_obj_set_style_bg_opa(obj, LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_width(obj, 0, 0);
     lv_obj_set_style_pad_all(obj, 0, 0);

@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <iterator>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -65,21 +66,21 @@ struct OperationKeyword {
  */
 // clang-format off
 inline const OperationKeyword kOperationKeywords[] = {
-    // === Bed Mesh ===
+    // Bed Mesh
     // Matches BED_MESH_CALIBRATE, BED_MESH_PROFILE, AUTO_BED_LEVEL, etc.
     {"BED_MESH",             OperationCategory::BED_MESH, "SKIP_BED_MESH",     false},
     {"AUTO_BED_LEVEL",       OperationCategory::BED_MESH, "SKIP_BED_MESH",     false},
     {"G29",                  OperationCategory::BED_MESH, "SKIP_BED_MESH",     true},
 
-    // === Quad Gantry Level ===
+    // Quad Gantry Level
     {"QUAD_GANTRY_LEVEL",    OperationCategory::QGL,          "SKIP_QGL",          false},
     {"QGL",                  OperationCategory::QGL,          "SKIP_QGL",          false},
 
-    // === Z Tilt ===
+    // Z Tilt
     {"Z_TILT_ADJUST",        OperationCategory::Z_TILT,       "SKIP_Z_TILT",       false},
     {"Z_TILT",               OperationCategory::Z_TILT,       "SKIP_Z_TILT",       false},
 
-    // === Nozzle Cleaning ===
+    // Nozzle Cleaning
     // Substring matching: _CLEAN_NOZZLE matches CLEAN_NOZZLE, etc.
     {"CLEAN_NOZZLE",         OperationCategory::NOZZLE_CLEAN, "SKIP_NOZZLE_CLEAN", false},
     {"NOZZLE_CLEAN",         OperationCategory::NOZZLE_CLEAN, "SKIP_NOZZLE_CLEAN", false},
@@ -88,27 +89,27 @@ inline const OperationKeyword kOperationKeywords[] = {
     {"BRUSH_NOZZLE",         OperationCategory::NOZZLE_CLEAN, "SKIP_NOZZLE_CLEAN", false},
     {"NOZZLE_BRUSH",         OperationCategory::NOZZLE_CLEAN, "SKIP_NOZZLE_CLEAN", false},
 
-    // === Purge/Prime Line ===
+    // Purge/Prime Line
     // Substring matching: _PRIME_NOZZLE matches PRIME_NOZZLE, etc.
     {"PURGE",                OperationCategory::PURGE_LINE,   "SKIP_PURGE",        false},
     {"PRIME",                OperationCategory::PURGE_LINE,   "SKIP_PURGE",        false},
     {"INTRO_LINE",           OperationCategory::PURGE_LINE,   "SKIP_PURGE",        false},
 
-    // === Homing ===
+    // Homing
     {"G28",                  OperationCategory::HOMING,       "SKIP_HOMING",       true},
     {"SAFE_HOME",            OperationCategory::HOMING,       "SKIP_HOMING",       false},
 
-    // === Chamber Soak ===
+    // Chamber Soak
     {"HEAT_SOAK",            OperationCategory::CHAMBER_SOAK, "SKIP_SOAK",         false},
     {"CHAMBER_SOAK",         OperationCategory::CHAMBER_SOAK, "SKIP_SOAK",         false},
     {"SET_HEATER_TEMPERATURE HEATER=chamber", OperationCategory::CHAMBER_SOAK, "SKIP_SOAK", false},
 
-    // === Skew Correction ===
+    // Skew Correction
     {"SKEW_PROFILE",         OperationCategory::SKEW_CORRECT, "SKIP_SKEW",         false},
     {"SET_SKEW",             OperationCategory::SKEW_CORRECT, "SKIP_SKEW",         false},
     {"SKEW",                 OperationCategory::SKEW_CORRECT, "SKIP_SKEW",         false},
 
-    // === Motor Sync ===
+    // Motor Sync
     // Exact: SYNC_MOTORS_CALIBRATE and SYNC_MOTORS_STATS are not a sync.
     // motors-sync has no skip parameter; a macro skips the command behind
     // printer.motors_sync.applied instead.
@@ -403,9 +404,20 @@ inline std::vector<std::string> get_all_perform_variations(OperationCategory cat
     return result;
 }
 
-// ============================================================================
 // Keyword Lookup (LT3)
-// ============================================================================
+
+/**
+ * @brief Whether an upper-case command is one of Klipper's BED_MESH_* commands
+ * that loads, clears, offsets or prints a stored mesh: they probe nothing, so
+ * they are not a bed mesh step. A user's own BED_MESH_* macro (BED_MESH_FAST,
+ * BED_MESH_CALIBRATE_ADAPTIVE) is not one of them.
+ */
+inline bool is_stored_mesh_command(const std::string& upper) {
+    static constexpr const char* kStoredMeshCommands[] = {
+        "BED_MESH_PROFILE", "BED_MESH_CLEAR", "BED_MESH_OFFSET", "BED_MESH_OUTPUT", "BED_MESH_MAP"};
+    return std::find(std::begin(kStoredMeshCommands), std::end(kStoredMeshCommands), upper) !=
+           std::end(kStoredMeshCommands);
+}
 
 /**
  * @brief Find keyword entry by pattern string (substring match, case-insensitive)
@@ -435,6 +447,10 @@ inline const OperationKeyword* find_keyword(const std::string& pattern) {
         } else {
             // Macros: substring match (catches _PRIME_NOZZLE, AUTO_BED_LEVEL, etc.)
             if (pat.find(keyword) != std::string::npos) {
+                if (kOperationKeywords[i].category == OperationCategory::BED_MESH &&
+                    is_stored_mesh_command(pat)) {
+                    continue;
+                }
                 return &kOperationKeywords[i];
             }
         }
@@ -442,9 +458,7 @@ inline const OperationKeyword* find_keyword(const std::string& pattern) {
     return nullptr;
 }
 
-// ============================================================================
 // Parameter Matching Infrastructure (LT3)
-// ============================================================================
 
 /**
  * @brief Semantic type for parameter interpretation

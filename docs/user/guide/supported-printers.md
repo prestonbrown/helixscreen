@@ -48,8 +48,9 @@ Runs on the printer's built-in 4.3" screen, with the four-color **IFS (Intellige
 **What works:**
 - **4-slot IFS**: load, unload and select filament per slot, with color and material for each slot and a filament-presence sensor on each port
 - **Filament Mapping** for multi-color prints (tools T0 to T15 onto the four ports), correct even with slot renumbering turned on. Mapping writes the printer's own tool map, so what HelixScreen shows is what the printer does
-- **External-spool bypass** for feeding a spool directly: it turns on runout protection at the toolhead sensor and offers the spool to OrcaSlicer as an extra lane
+- **External-spool bypass** for feeding a spool directly: it turns on runout protection at the toolhead sensor and offers the spool to OrcaSlicer as an extra lane. Bypass is refused while filament is at the toolhead, and turning it on from the screen unloads the toolhead first. A lane whose spool tail has left the port sensor but still sits in the toolhead stays loaded
 - **[Spoolman](filament-tracking.md)** spools assigned to slots
+- **IFS offline handling**: while Z-Mod reports the IFS unavailable, the unit shows as disconnected, the lanes read unknown, and load, unload and the other lane actions are refused until the IFS answers again
 - **Infinite Spool** reporting: when a slot runs out, the IFS switches to another slot loaded with the same filament type and color, if there is one. HelixScreen says so on the runout screen and in the filament system panel
 - **Firmware-managed Z-offset**: ZMOD stores the offset, so there is no Save step. HelixScreen shows the stored value while idle and adjusts from it. See [Printing: Z-Offset](printing.md#z-offset--baby-steps)
 
@@ -57,7 +58,7 @@ Runs on the printer's built-in 4.3" screen, with the four-color **IFS (Intellige
 
 **Status:** Tested.
 
-> **Good to know:** Infinite Spool is always on in stock ZMOD, with no switch. The optional [bambufy](https://github.com/function3d/bambufy) and [lessWaste](https://github.com/Hrybmo/lesswaste) plugins add an on/off switch in their own Mainsail or Fluidd dialog; HelixScreen shows which one is active but does not offer the switch itself. Virtual channels beyond four tools are not shown yet. Some units show a random solid color while the screen sleeps; if yours does, set the sleep timeout to Never.
+> **Good to know:** Infinite Spool is always on in stock ZMOD, with no switch. The optional [bambufy](https://github.com/function3d/bambufy) and [lessWaste](https://github.com/Hrybmo/lesswaste) plugins add an on/off switch in their own Mainsail or Fluidd dialog; HelixScreen shows which one is active but does not offer the switch itself. With an [IFS Jacker](https://github.com/ninjamida/ifs-jacker) splitter, which joins several IFS units, HelixScreen shows every lane the printer reports (up to 16) in groups of four, **IFS 1**, **IFS 2** and so on. That needs ZMOD 1.7.3 or newer, which is the first to report the lane count; on 1.7.1 and 1.7.2 only the first four lanes show. Some units show a random solid color while the screen sleeps; if yours does, set the sleep timeout to Never.
 
 ---
 
@@ -116,7 +117,7 @@ Runs on the K2's built-in screen and, unlike the K1, **works with stock firmware
 
 **Status:** Tested, with CFS support.
 
-> **Community firmware:** the list above describes stock Creality firmware. Community firmware that brings its own rewritten CFS module is recognized and supported too, including load, unload and filament changes; see [Filament: CFS](filament.md#creality-filament-system-cfs). On the K2 Plus, the Kalico-based community port (including Jacobean's firmware, which is recognized as itself) adds more with recent module versions:
+> **Community firmware:** the list above describes stock Creality firmware. Community firmware that brings its own rewritten CFS module is recognized and supported too, including load, unload and filament changes; see [Filament: CFS](filament.md#creality-filament-system-cfs). On the K2 Plus and K2 Pro, the Kalico-based community port (including Jacobean's firmware, which is recognized as itself) adds more with recent module versions:
 > - **Per-unit readings**: each CFS unit shows its own temperature and humidity
 > - **Filament Mapping**: the tool-to-slot choices you make when starting a print are sent to the CFS just before the print starts, and apply to that print only. If a mapping points at a slot the CFS cannot feed from, or at a unit that has stopped answering, the print does not start and HelixScreen tells you why. Older module versions have no Filament Mapping
 > - **Disconnected units**: a CFS unit that stops answering is marked **Disconnected** on its card until it comes back
@@ -124,6 +125,7 @@ Runs on the K2's built-in screen and, unlike the K1, **works with stock firmware
 > **Good to know:** the K2's portrait panel is rotated to landscape in software, which is the supported setup. Running it unrotated with the portrait layout is alpha and mostly untested. Animations and the 3D bed mesh may be slowed down on this processor. The CFS material list is fetched from Creality's cloud.
 
 ---
+
 
 ### QIDI Plus 4 / Q2 / Plus 5 / Max 4
 
@@ -158,12 +160,14 @@ A true four-toolhead changer, running on the U1's built-in 3.5" screen. Each hea
 - **Batch load and unload**: the filament system panel's Load and Unload buttons open a picker for several heads at once, and the U1 runs its own batch command, preheating the next head while the current one finishes. See [Filament](filament.md#sidebar)
 - **The firmware's print preferences**, under the filament system panel's **Settings** button in the **Print Behavior** section: whether refilling ignores color, filament tangle detection with low, medium or high sensitivity, and turning the light off when a print ends. These show and change the firmware's own stored values. Auto-Replenish is the **Endless Spool** switch on the same Settings page
 - **Unload at end, per toolhead**, in the same section. The U1 forgets this choice after every print, so HelixScreen keeps it for each printer and sends it with every print it starts, including Print Again and a restart from the beginning. A choice made from another app between prints is replaced by HelixScreen's. A head holding soft filament such as TPU is never unloaded, as on the Snapmaker screen: its switch is grayed out and reads off until that head holds rigid filament again. A change made during a print applies from the next print
-- **Nozzle size and type per toolhead**: after swapping a nozzle, set its size (0.2, 0.4, 0.6 or 0.8 mm) and type (Standard or High Flow) under **Settings** in the **Toolhead** section. The printer stores them and checks print files against them. They are grayed out while a print runs or is paused. Choosing 0.2 mm asks first, because the printer clears a head's filament details when the loaded filament cannot go through a 0.2 mm nozzle (including PA, PC, TPU, and carbon- or glass-filled types). High Flow exists only at 0.4 mm, so moving a High Flow head to another size also sets it back to Standard. If the printer refuses a change, HelixScreen says why and shows the printer's value again
-- **Pre-print options that stick**: the switches offered before a print (bed mesh, input shaper, pressure advance, timelapse) show and save the firmware's own stored settings
+- **Nozzle size and type per toolhead**: after swapping a nozzle, set its size (0.2, 0.4, 0.6 or 0.8 mm) and type (Standard or High Flow) under **Settings > Printing > Toolhead** (see [Printing settings](settings/printing.md#toolhead)). The printer stores them and checks print files against them. They are grayed out while a print runs or is paused. Choosing 0.2 mm asks first, because the printer clears a head's filament details when the loaded filament cannot go through a 0.2 mm nozzle (including PA, PC, TPU, and carbon- or glass-filled types). High Flow exists only at 0.4 mm, so moving a High Flow head to another size also sets it back to Standard. If the printer refuses a change, HelixScreen says why and shows the printer's value again
+- **Pre-print options that stick**: the switches offered before a print (bed mesh, input shaper, pressure advance, timelapse; flow calibration is Snapmaker's name for pressure advance, see [Printing](printing.md#snapmaker-u1-flow-calibration)) show and save the firmware's own stored settings
 - **Per-filament temperatures**: a load preheats to the temperature the firmware measured for that filament, not a generic default
 - **A spool with no material set is caught before the print starts**, instead of the printer heating and homing and then reporting a runout
 - **Faults in plain language**: the U1's numeric fault codes are shown as a sentence saying what went wrong
 - **Screws-tilt calibration** run through the firmware, with a check first that asks you to take the PEI sheet off the bed, because probing through it gives wrong results
+- **Motor vibration compensation** (firmware 2.2.0 and newer): runs from the **Vertical Artifact Compensation** tile under **Advanced > Calibration**, and once calibrated the same tile turns it on or off. See [Calibration](calibration.md)
+- **Calibrations started elsewhere**: when Fluidd or the Snapmaker app starts a calibration, a banner at the top of the screen names it, and the move and home controls are grayed out while the printer moves itself
 - **Print-start tracking** and near-certain recognition. Z-offset baby steps are temporary: the firmware re-applies each head's own stored offset at every tool change. See [Printing: Z-Offset](printing.md#z-offset--baby-steps)
 
 **Requirements:** SSH access, through either stock firmware 1.2 or newer (its **Root access** option) or PAXX Extended Firmware (SSH on by default). Reinstall after any firmware update. See [Installing on the Snapmaker U1](install-u1.md).
@@ -172,7 +176,7 @@ A true four-toolhead changer, running on the U1's built-in 3.5" screen. Each hea
 
 > **Good to know:** the U1's 480x320 screen is one of the smallest resolutions HelixScreen supports, and a few screens are known to be tight there. Cameras work normally. Writing filament data back to RFID tags works only on PAXX firmware.
 
-> **ACE Pro units on a U1 (multiACE):** a modded U1 can feed its four toolheads from ACE Pro units. HelixScreen still drives it as a U1, with four toolheads and everything above, rather than as an ACE, because the ACE units' slot data cannot be read in that setup.
+> **ACE Pro units on a U1 (multiACE):** a modded U1 can feed its four toolheads from ACE units. HelixScreen reads the units' bays. The U1's heads show as toolheads, each loaded head names the bay feeding it, and a unit with no name of its own reads **MMU 1**, **MMU 2** and so on. See [ACE units through multiACE](filament-tool-changers.md#ace-units-through-multiace).
 
 **Remote screen in Mainsail and Fluidd (PAXX only):** on PAXX Extended Firmware, the U1's built-in "gui" webcam shows the live HelixScreen screen, and you can tap it to control the printer remotely, the same as touching the panel.
 
@@ -188,6 +192,23 @@ Notes:
 - If the "gui" webcam shows **"No Signal"** or a stale or black frame, HelixScreen has not restarted since the setting was turned on. Restart HelixScreen or reboot the printer.
 
 For screen sharing on other printers, see [Screen Sharing](screen-sharing.md).
+
+---
+
+### WonderMaker ZR Ultra-S
+
+An enclosed four-head tool changer with a chamber heater. HelixScreen runs on the printer's built-in 800x480 screen in place of the stock screen program. Needs HelixScreen 1.2.0-beta.1 or newer, from the Beta channel until 1.2 is released.
+
+**What works:**
+- **Four toolheads**: pick up and park a head from the screen, and see which head is mounted, which are docked and which have filament
+- **Load and Unload per head**, also for a docked head, if the printer has the macros from [wondermaker-zr-ultra-s-fixes](https://github.com/GHswitt/wondermaker-zr-ultra-s-fixes). The stock macros don't pick up the head first, so without the fixes **Pick up...** and **Park** take the place of these buttons. With the fixes, HelixScreen refuses to change heads, load or unload while a print is paused, because each of these can swap the head in the middle of the job
+- **Tool offsets** from the printer's own calibration are shown. HelixScreen doesn't change them
+- **Bed mesh** runs the printer's own leveling, and the **Z offset calibration** asks for the first head, which carries the bed probe
+- **Print start steps** by name: heating, cleaning, homing, bed mesh
+
+**Requirements:** stock firmware; SSH is on by default. The stock screen also runs the end of each print and starts Klipper at boot, so follow [Installing on the ZR Ultra-S](install-zr-ultra-s.md).
+
+**Status:** Community. One owner runs it on firmware System 1.1.13. The ZR Ultra without the chamber heater is recognized as its own model, the WonderMaker ZR Ultra, with the same tool-changer support. It has not been tried on a real printer.
 
 ---
 
@@ -210,6 +231,7 @@ The **Anycubic ACE Pro** filament system is integrated on the Kobra 2 Pro, Kobra
 |---|---|---|
 | **Creality Sonic Pad** | Its own 32-bit ARM build for the Sonic Pad's screen. Needs [SonicPad-Debian](https://github.com/Jpe230/SonicPad-Debian), the only firmware tested; stock Creality OpenWrt is untested | Supported |
 | **Elegoo Centauri Carbon** | Runs on the printer with [OpenCentauri COSMOS](https://docs.opencentauri.cc/klipper-conversion/cosmos/cosmos/) firmware, and ships with a factory white-balance setting for the camera | Tested |
+| **Elegoo Centauri Carbon 2 / 2 Combo** | Recognized on [OpenCentauri COSMOS](https://docs.opencentauri.cc/klipper-conversion/cosmos/cosmos/), with the Combo's [CANVAS](filament.md#elegoo-canvas) four-color unit. Running on the printer's own screen is untested; see [Installing on the Centauri Carbon 2](install-cc2.md) | Preliminary |
 | **Creality Hi** | Recognized automatically as a bed-slinger with optional CFS | Preliminary |
 
 ---
@@ -219,11 +241,11 @@ The **Anycubic ACE Pro** filament system is integrated on the Kobra 2 Pro, Kobra
 These filament systems are not tied to one printer model. HelixScreen detects them from Klipper on any machine:
 
 - **Happy Hare** (ERCF, Tradrack, 3MS, EMU and other MMUs)
-- **AFC-Klipper** (Box Turtle, OpenAMS, ViViD)
+- **AFC-Klipper** (Box Turtle, OpenAMS, ViViD, and the Elegoo CANVAS on COSMOS)
 - **OpenAMS** on its own (klipper_openams without AFC, with its UI API installed)
 - **klipper-toolchanger** (multi-toolhead machines)
 - **MedusaHC** (hotend changer, often on a Duender), detected from its controller and dock sensors, with or without klipper-toolchanger
-- **Bondtech INDX** (one Smart Head with up to ten passive tools in a dock)
+- **Bondtech INDX** (one Smart Head with passive tools in a dock; HelixScreen shows up to 64, the lanes scrolling sideways when they do not all fit), with either the INDX Suite or INDX Macros: see [Bondtech INDX](filament-tool-changers.md#bondtech-indx)
 - **Anycubic ACE Pro** through the ValgACE, BunnyACE, DuckACE or ACEPRO driver
 
 Details on each are in [Filament Management](filament.md#ams--multi-material-systems).

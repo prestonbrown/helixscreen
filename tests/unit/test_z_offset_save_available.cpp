@@ -13,6 +13,7 @@
 #include "app_globals.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "printer_discovery.h"
+#include "printer_profile_state.h"
 #include "printer_state.h"
 #include "settings_manager.h"
 #include "tool_state.h"
@@ -194,9 +195,7 @@ TEST_CASE_METHOD(SaveAvailableFixture, "save_available(): the click handler and 
     CHECK(published() == 0);
 }
 
-// ============================================================================
 // The per-printer "offer Z-offset saves" setting (#1766)
-// ============================================================================
 
 TEST_CASE_METHOD(SaveAvailableFixture,
                  "z_offset_save_enabled: a toolchanger hides every save by default",

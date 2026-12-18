@@ -7,6 +7,7 @@
  *        and the user colour it paints with
  */
 
+#include "ui_carousel.h"
 #include "ui_icon.h"
 
 #include "../lvgl_ui_test_fixture.h"
@@ -23,9 +24,20 @@
 #include "panel_widget_registry.h"
 #include "power_device_state.h"
 #include "power_device_widget.h"
+#include "print_start_phase.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
+#include "sensor_state.h"
 #include "theme_manager.h"
 #include "tile_color.h"
+#if HELIX_HAS_IMAGE_ICONS
+#include "ui_user_icons.h"
+
+#include "../test_helpers/icon_test_images.h"
+#include "../test_helpers/unique_temp_dir.h"
+
+#include <filesystem>
+#endif
 
 #include <memory>
 #include <string>
@@ -150,6 +162,10 @@ TEST_CASE_METHOD(PowerTileFixture, "Power tile: two tiles keep their own state",
         test_screen(), HarnessConfig{{{"device", "bed_lamp"}}, true}, "power_device:2");
     psu.create_tile(test_screen());
     lamp.create_tile(test_screen());
+    // Give each tile a real cell size so long_mode="dots" labels measure against
+    // a visible width instead of ellipsizing to "..." at 0 px.
+    psu.resize(1, 1, 160, 120);
+    lamp.resize(1, 1, 160, 120);
     drain();
     auto text = [](PanelWidgetHarnessBase& h, const char* name) {
         return std::string(lv_label_get_text(h.child(name)));
@@ -173,6 +189,25 @@ TEST_CASE_METHOD(PowerTileFixture, "Power tile: two tiles keep their own state",
     CHECK(text(psu, "power_device_status") == "OFF");
     CHECK(text(lamp, "power_device_status") == "ON");
     CHECK((badge(psu) == muted && badge(lamp) == danger));
+}
+
+// The state colours are theme tokens, so a mode switch repaints a tile that is on.
+TEST_CASE_METHOD(PowerTileFixture, "Power tile: a mode switch repaints the state colours",
+                 "[power_device_widget][tile_color]") {
+    PowerDeviceState::instance().set_devices({{"printer_psu", "gpio", "on", false}});
+    make_tile({{"device", "printer_psu"}});
+    const uint32_t before = rgb(theme_manager_get_color("danger"));
+    REQUIRE(badge_rgb() == before);
+
+    const helix::ThemeData theme = theme_manager_get_active_theme();
+    theme_manager_apply_theme(theme, !theme_manager_is_dark_mode());
+    drain();
+    const uint32_t after = rgb(theme_manager_get_color("danger"));
+    REQUIRE(after != before);
+    CHECK(badge_rgb() == after);
+    lv_obj_t* status = harness_->child("power_device_status");
+    REQUIRE(status != nullptr);
+    CHECK(rgb(lv_obj_get_style_text_color(status, LV_PART_MAIN)) == after);
 }
 
 TEST_CASE_METHOD(PowerTileFixture, "Power tile: a user colour paints on, mutes off, spares locked",
@@ -276,16 +311,117 @@ TEST_CASE_METHOD(PowerTileFixture, "Power tile: a picked colour is saved and app
     process_lvgl(50);
 }
 
+#if HELIX_HAS_IMAGE_ICONS
+TEST_CASE_METHOD(PowerTileFixture, "Power tile: a color icon turns the Color choice off",
+                 "[power_device_widget][tile_color][picker][user_icons]") {
+    helix::test::ScopedTempDir dir("power_color_icon");
+    const std::string icons = dir.file("icons");
+    std::filesystem::create_directories(icons);
+    REQUIRE(helix::test::write_color_png(icons + "/logo.png", 32, 32));
+    REQUIRE(helix::test::write_square_png(icons + "/ink.png", 32, 32, true));
+    helix::ui::user_icons::init(icons, dir.file("cache"));
+    struct Unhook {
+        ~Unhook() {
+            helix::ui::user_icons::shutdown();
+        }
+    } unhook;
+
+    PowerDeviceState::instance().set_devices({{"printer_psu", "gpio", "on", false}});
+    auto& widget = make_tile({{"device", "printer_psu"}, {"icon", "custom:logo"}});
+    Access::set_screen(widget, test_screen(), harness_->root());
+    Access::show_picker(widget);
+    lv_obj_t* backdrop = Access::backdrop(test_screen());
+    REQUIRE(backdrop != nullptr);
+    lv_obj_t* swatch = lv_obj_find_by_name(backdrop, "tile_color_swatch_9");
+    lv_obj_t* hint = lv_obj_find_by_name(backdrop, "tile_color_icon_colors_hint");
+    lv_obj_t* grid = lv_obj_find_by_name(backdrop, "icon_grid");
+    REQUIRE(swatch != nullptr);
+    REQUIRE(hint != nullptr);
+    REQUIRE(grid != nullptr);
+    const auto color_off = [&] {
+        const bool off = lv_obj_has_state(swatch, LV_STATE_DISABLED);
+        CHECK(off == !lv_obj_is_hidden(hint));
+        return off;
+    };
+
+    // Opened on the color icon: off, and the line says why.
+    CHECK(color_off());
+    // The user's icons close the grid in name order: ink (mono), then logo (color).
+    const uint32_t n = lv_obj_get_child_count(grid);
+    lv_obj_send_event(lv_obj_get_child(grid, 0), LV_EVENT_CLICKED, nullptr);
+    drain();
+    CHECK_FALSE(color_off());
+    lv_obj_send_event(lv_obj_get_child(grid, n - 1), LV_EVENT_CLICKED, nullptr);
+    drain();
+    CHECK(color_off());
+    lv_obj_send_event(lv_obj_get_child(grid, n - 2), LV_EVENT_CLICKED, nullptr);
+    drain();
+    CHECK_FALSE(color_off());
+    Access::hide_picker(widget);
+    process_lvgl(50);
+}
+
+TEST_CASE_METHOD(PowerTileFixture, "Power tile: a color icon leaves the tile on its theme colours",
+                 "[power_device_widget][tile_color][picker][user_icons]") {
+    helix::test::ScopedTempDir dir("power_color_icon_paint");
+    const std::string icons = dir.file("icons");
+    std::filesystem::create_directories(icons);
+    REQUIRE(helix::test::write_color_png(icons + "/logo.png", 32, 32));
+    REQUIRE(helix::test::write_square_png(icons + "/ink.png", 32, 32, true));
+    helix::ui::user_icons::init(icons, dir.file("cache"));
+    struct Unhook {
+        ~Unhook() {
+            helix::ui::user_icons::shutdown();
+        }
+    } unhook;
+    const uint32_t danger = rgb(theme_manager_get_color("danger"));
+    const auto status_rgb = [&] {
+        lv_obj_t* label = harness_->child("power_device_status");
+        REQUIRE(label != nullptr);
+        return rgb(lv_obj_get_style_text_color(label, LV_PART_MAIN));
+    };
+
+    // A saved colour on a color icon: badge and ON line keep the theme's.
+    PowerDeviceState::instance().set_devices({{"printer_psu", "gpio", "on", false}});
+    make_tile({{"device", "printer_psu"}, {"icon", "custom:logo"}, {"color", kBlue}});
+    CHECK(badge_rgb() == danger);
+    CHECK(status_rgb() == danger);
+    // The same colour on a mono icon paints the tile.
+    auto& widget = make_tile({{"device", "printer_psu"}, {"icon", "custom:ink"}, {"color", kBlue}});
+    REQUIRE(badge_rgb() == kBlue);
+    REQUIRE(status_rgb() == kBlue);
+
+    // Picking the color icon takes the colour off live; the mono one brings it back.
+    Access::set_screen(widget, test_screen(), harness_->root());
+    Access::show_picker(widget);
+    lv_obj_t* grid = lv_obj_find_by_name(Access::backdrop(test_screen()), "icon_grid");
+    REQUIRE(grid != nullptr);
+    const uint32_t n = lv_obj_get_child_count(grid);
+    lv_obj_send_event(lv_obj_get_child(grid, n - 1), LV_EVENT_CLICKED, nullptr);
+    drain();
+    CHECK(badge_rgb() == danger);
+    CHECK(status_rgb() == danger);
+    lv_obj_send_event(lv_obj_get_child(grid, n - 2), LV_EVENT_CLICKED, nullptr);
+    drain();
+    CHECK(badge_rgb() == kBlue);
+    CHECK(status_rgb() == kBlue);
+    Access::hide_picker(widget);
+    process_lvgl(50);
+}
+#endif
+
 TEST_CASE("tile_color: paint_for keeps the theme look unless a colour applies", "[tile_color]") {
     using tile_color::Paint;
     using tile_color::TileState;
-    CHECK(tile_color::paint_for(kBlue, TileState::Active) == Paint::Custom);
-    CHECK(tile_color::paint_for(kBlue, TileState::Inactive) == Paint::CustomMuted);
-    CHECK(tile_color::paint_for(kBlue, TileState::Locked) == Paint::Theme);
-    CHECK(tile_color::paint_for(kBlue, TileState::Unconfigured) == Paint::Theme);
+    CHECK(tile_color::paint_for(kBlue, TileState::Active, false) == Paint::Custom);
+    CHECK(tile_color::paint_for(kBlue, TileState::Inactive, false) == Paint::CustomMuted);
+    CHECK(tile_color::paint_for(kBlue, TileState::Locked, false) == Paint::Theme);
+    CHECK(tile_color::paint_for(kBlue, TileState::Unconfigured, false) == Paint::Theme);
     for (auto s :
          {TileState::Active, TileState::Inactive, TileState::Locked, TileState::Unconfigured}) {
-        CHECK(tile_color::paint_for(0, s) == Paint::Theme);
+        CHECK(tile_color::paint_for(0, s, false) == Paint::Theme);
+        // An icon that keeps its own colors takes the user's colour off in every state.
+        CHECK(tile_color::paint_for(kBlue, s, true) == Paint::Theme);
     }
 }
 
@@ -326,4 +462,105 @@ TEST_CASE_METHOD(PowerTileFixture, "Power tile: a picked device with no state re
     CHECK_FALSE(lv_obj_is_hidden(name));
     CHECK(std::string(lv_label_get_text(name)) ==
           helix::get_display_name("bed_lamp", helix::DeviceType::POWER_DEVICE));
+}
+
+namespace {
+
+/// Drawn: present, and neither it nor any ancestor is hidden.
+bool shown(lv_obj_t* obj) {
+    if (!obj)
+        return false;
+    for (lv_obj_t* o = obj; o; o = lv_obj_get_parent(o)) {
+        if (lv_obj_is_hidden(o))
+            return false;
+    }
+    return true;
+}
+
+/// The pages a swipe reaches on the carousel holding @p obj, or 0 when none holds it.
+int reachable_pages(lv_obj_t* obj) {
+    for (lv_obj_t* o = obj; o; o = lv_obj_get_parent(o)) {
+        if (CarouselState* state = ui_carousel_get_state(o)) {
+            int n = 0;
+            for (lv_obj_t* tile : state->real_tiles) {
+                n += lv_obj_is_hidden(tile) ? 0 : 1;
+            }
+            return n;
+        }
+    }
+    return 0;
+}
+
+const SensorInfo kMeter{
+    "ina219_psu", "PSU meter", "INA219", {"power", "voltage", "current", "energy"}};
+const SensorInfo kOtherMeter{"ina219_bed", "Bed meter", "INA219", {"power"}};
+
+} // namespace
+
+TEST_CASE_METHOD(PowerTileFixture, "Power tile: an energy sensor adds a page of its readings",
+                 "[power_device_widget][energy]") {
+    PowerDeviceState::instance().set_devices({{"printer_psu", "gpio", "on", false}});
+    SensorState::instance().set_sensors(
+        {kMeter, kOtherMeter},
+        {{"ina219_psu", {{"power", 42.5}, {"voltage", 24.1}, {"current", 1.75}, {"energy", 3.2}}},
+         {"ina219_bed", {{"power", 99.0}}}});
+    auto& widget = make_tile({{"device", "printer_psu"}, {"sensor", "ina219_psu"}});
+
+    lv_obj_t* power = harness_->child("energy_power_label");
+    REQUIRE(shown(power));
+    CHECK(std::string(lv_label_get_text(power)) ==
+          SensorState::format_value("power", SensorState::to_centi_units("power", 42.5)));
+    CHECK(std::string(lv_label_get_text(harness_->child("energy_current_label"))) ==
+          SensorState::format_value("current", SensorState::to_centi_units("current", 1.75)));
+    CHECK(shown(harness_->child("power_badge")));
+    CHECK(reachable_pages(harness_->child("power_badge")) == 2);
+    CHECK(reachable_pages(power) == 2);
+
+    // Another meter reads its own values; a reading it lacks is not the last meter's.
+    Access::select_sensor(widget, "ina219_bed");
+    drain();
+    power = harness_->child("energy_power_label");
+    REQUIRE(shown(power));
+    CHECK(std::string(lv_label_get_text(power)) ==
+          SensorState::format_value("power", SensorState::to_centi_units("power", 99.0)));
+    CHECK(std::string(lv_label_get_text(harness_->child("energy_voltage_label"))) == "-- V");
+
+    // No sensor: the device page alone, the readings gone.
+    Access::select_sensor(widget, "");
+    drain();
+    CHECK_FALSE(shown(harness_->child("energy_power_label")));
+    REQUIRE(shown(harness_->child("power_badge")));
+    CHECK(reachable_pages(harness_->child("power_badge")) <= 1);
+}
+
+TEST_CASE_METHOD(PowerTileFixture, "Power tile: without a sensor the tile shows the device alone",
+                 "[power_device_widget][energy]") {
+    PowerDeviceState::instance().set_devices({{"printer_psu", "gpio", "on", false}});
+    // Two meters: nothing to auto-match.
+    SensorState::instance().set_sensors({kMeter, kOtherMeter});
+    make_tile({{"device", "printer_psu"}});
+
+    CHECK_FALSE(shown(harness_->child("energy_power_label")));
+    REQUIRE(shown(harness_->child("power_badge")));
+    CHECK(reachable_pages(harness_->child("power_badge")) <= 1);
+}
+
+// A tap anywhere on the tile reaches the tile's click handler, with or without
+// the readings page.
+TEST_CASE_METHOD(PowerTileFixture, "Power tile: a tap on the device page reaches the tile",
+                 "[power_device_widget][energy]") {
+    PowerDeviceState::instance().set_devices({{"printer_psu", "gpio", "on", false}});
+    SensorState::instance().set_sensors({kMeter, kOtherMeter});
+    const bool with_sensor = GENERATE(false, true);
+    nlohmann::json config = {{"device", "printer_psu"}};
+    if (with_sensor)
+        config["sensor"] = "ina219_psu";
+    make_tile(config);
+
+    static int clicks;
+    clicks = 0;
+    lv_obj_add_event_cb(harness_->root(), [](lv_event_t*) { ++clicks; }, LV_EVENT_CLICKED, nullptr);
+    lv_obj_send_event(harness_->child("power_device_status"), LV_EVENT_CLICKED, nullptr);
+    INFO("with_sensor=" << with_sensor);
+    CHECK(clicks == 1);
 }

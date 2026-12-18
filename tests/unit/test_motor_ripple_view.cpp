@@ -33,6 +33,15 @@ TEST_CASE_METHOD(LVGLTestFixture, "the band list names each band, its ripple and
     CHECK(ripple_band_summary({}).find("No speed") != std::string::npos);
 }
 
+TEST_CASE("the speeds to avoid are the merged bands on one line", "[ripple][view]") {
+    const std::vector<RippleBand> bands = {
+        {MotorId::StepperY, 153.9f, 179.4f, 1, 172.5f, 1413.0f, 215.6f},
+        {MotorId::StepperX, 77.0f, 96.95f, 2, 86.3f, 3011.0f, 215.75f},
+        {MotorId::StepperY, 90.0f, 101.0f, 4, 95.0f, 900.0f, 120.0f}};
+    CHECK(ripple_avoid_speeds(bands) == "77-101, 154-179 mm/s");
+    CHECK(ripple_avoid_speeds({}).empty());
+}
+
 TEST_CASE_METHOD(LVGLTestFixture, "the comparison gives each ripple's worst speed before and after",
                  "[ripple][view]") {
     SweepResult r;

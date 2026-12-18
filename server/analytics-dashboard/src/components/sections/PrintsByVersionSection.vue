@@ -15,6 +15,7 @@
 </template>
 
 <script setup lang="ts">
+import { useReleasesStore } from '@/stores/releases'
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import DashSection from '@/components/DashSection.vue'
@@ -28,6 +29,7 @@ import { rowLabel } from '@/utils/drill'
 import { groupVersionRates } from '@/utils/versions'
 import { barChartHeight } from '@/utils/series'
 
+const releases = useReleasesStore()
 const { data, loading, error, span, filters } = useDashData(api.getPrints)
 const router = useRouter()
 
@@ -40,7 +42,8 @@ const rows = computed((): SuccessRow[] =>
       denominator: v.total,
       rate: v.rate
     })),
-    new Set(filters.expand)
+    new Set(filters.expand),
+    releases.known
   )
 )
 

@@ -40,9 +40,7 @@
 
 namespace helix {
 
-// ============================================================================
 // CONSTANTS
-// ============================================================================
 
 static constexpr int32_t kCellSize = 20;
 static constexpr uint32_t kInitialTickMs = 150;
@@ -103,9 +101,7 @@ static constexpr uint32_t kTierColors[] = {
 static constexpr int kNumTierColors =
     static_cast<int>(sizeof(kTierColors) / sizeof(kTierColors[0]));
 
-// ============================================================================
 // TYPES
-// ============================================================================
 
 enum class Direction { UP, DOWN, LEFT, RIGHT };
 
@@ -133,9 +129,7 @@ struct Particle {
     bool active;
 };
 
-// ============================================================================
 // STATE STRUCTS
-// ============================================================================
 
 struct GridState {
     int cols = 0;
@@ -245,9 +239,7 @@ struct InputState {
     }
 };
 
-// ============================================================================
 // GAME STATE (anonymous namespace)
-// ============================================================================
 
 namespace {
 
@@ -271,9 +263,7 @@ GameState g_game;
 RenderState g_render;
 InputState g_input;
 
-// ============================================================================
 // FORWARD DECLARATIONS
-// ============================================================================
 
 void init_game();
 void game_logic_tick();
@@ -291,9 +281,7 @@ void detect_input_mode();
 void spawn_eat_particles(int32_t px, int32_t py, lv_color_t color);
 void update_particles(float dt);
 
-// ============================================================================
 // TUBE DRAWING
-// ============================================================================
 
 /// Draw a flat line segment (base primitive for tube layers)
 void draw_flat_line(lv_layer_t* layer, int32_t x1, int32_t y1, int32_t x2, int32_t y2,
@@ -342,9 +330,7 @@ void draw_tube_segment(lv_layer_t* layer, int32_t x1, int32_t y1, int32_t x2, in
                    hl_width);
 }
 
-// ============================================================================
 // GRID HELPERS
-// ============================================================================
 
 /// Convert grid position to pixel center coordinates
 void grid_to_pixel(const GridPos& pos, int32_t& px, int32_t& py) {
@@ -370,9 +356,7 @@ lv_color_t random_food_color() {
     return lv_color_hex(kFoodColors[rand() % kNumFoodColors]);
 }
 
-// ============================================================================
 // INPUT MODE DETECTION
-// ============================================================================
 
 void detect_input_mode() {
     auto* dm = DisplayManager::instance();
@@ -384,9 +368,7 @@ void detect_input_mode() {
     spdlog::debug("[SnakeGame] Input mode: {}", g_input.mode == InputMode::DPAD ? "DPAD" : "SWIPE");
 }
 
-// ============================================================================
 // PARTICLES
-// ============================================================================
 
 void spawn_eat_particles(int32_t px, int32_t py, lv_color_t color) {
     int spawned = 0;
@@ -418,13 +400,9 @@ void update_particles(float dt) {
     }
 }
 
-// ============================================================================
 // GAME LOGIC
-// ============================================================================
 
-// ============================================================================
 // SOUND
-// ============================================================================
 
 #ifdef HELIX_HAS_SOUND
 SoundDefinition make_sfx(std::vector<SoundStep> steps) {
@@ -529,9 +507,7 @@ void fade_music() {
 #endif
 }
 
-// ============================================================================
 // HIGH SCORE
-// ============================================================================
 
 void load_high_score() {
     auto* cfg = Config::get_instance();
@@ -795,9 +771,7 @@ void show_game_over() {
     update_score_label();
 }
 
-// ============================================================================
 // DRAWING
-// ============================================================================
 
 void draw_cb(lv_event_t* e) {
     lv_layer_t* layer = lv_event_get_layer(e);
@@ -1101,9 +1075,7 @@ void draw_cb(lv_event_t* e) {
     }
 }
 
-// ============================================================================
 // INPUT HANDLING
-// ============================================================================
 
 void dpad_cb(lv_event_t* e) {
     if (g_game.game_over) {
@@ -1238,9 +1210,7 @@ void close_cb(lv_event_t* /*e*/) {
     helix::ui::run_next_tick([]() { SnakeGame::hide(); });
 }
 
-// ============================================================================
 // D-PAD CREATION
-// ============================================================================
 
 // MDI chevron codepoints for D-pad arrows (use DPAD_ prefix to avoid
 // collision with ICON_CHEVRON_* macros from ui_fonts.h)
@@ -1285,9 +1255,7 @@ void create_dpad(lv_obj_t* parent) {
         create_dpad_button(parent, kDpadChevronRight, LV_ALIGN_BOTTOM_MID, cx + 52, base_y - 50);
 }
 
-// ============================================================================
 // OVERLAY LIFECYCLE
-// ============================================================================
 
 void create_overlay() {
     if (g_overlay) {
@@ -1319,7 +1287,7 @@ void create_overlay() {
                           LV_FLEX_ALIGN_CENTER);
     lv_obj_t* content = g_overlay;
 
-    // === Header row (score + close button) ===
+    // Header row (score + close button)
     lv_obj_t* header = lv_obj_create(content);
     lv_obj_set_size(header, LV_PCT(100), LV_SIZE_CONTENT);
     lv_obj_set_flex_flow(header, LV_FLEX_FLOW_ROW);
@@ -1350,7 +1318,7 @@ void create_overlay() {
     lv_obj_set_style_text_font(close_label, theme_manager_get_font("icon_font_sm"), LV_PART_MAIN);
     lv_obj_center(close_label);
 
-    // === Game area ===
+    // Game area
     g_game_area = lv_obj_create(content);
     lv_obj_set_style_bg_opa(g_game_area, LV_OPA_TRANSP, LV_PART_MAIN);
     lv_obj_set_style_border_width(g_game_area, 0, LV_PART_MAIN);
@@ -1391,7 +1359,7 @@ void create_overlay() {
         lv_group_focus_obj(g_game_area);
     }
 
-    // === Game over overlay label ===
+    // Game over overlay label
     g_gameover_label = lv_label_create(content);
     lv_obj_set_style_text_color(g_gameover_label, lv_color_white(), LV_PART_MAIN);
     lv_obj_set_style_text_font(g_gameover_label, theme_manager_get_font("font_heading"),
@@ -1458,9 +1426,7 @@ void destroy_overlay() {
 
 } // anonymous namespace
 
-// ============================================================================
 // PUBLIC API
-// ============================================================================
 
 void SnakeGame::show() {
     if (g_overlay) {

@@ -5,6 +5,8 @@
 
 #include "ui_belt_gap_gauge.h"
 #include "ui_belt_path_names.h"
+#include "ui_belt_pluck.h"
+#include "ui_calibration_time.h"
 #include "ui_callback_helpers.h"
 #include "ui_frequency_response_chart.h"
 #include "ui_modal.h"
@@ -12,7 +14,12 @@
 
 #include "app_globals.h"
 #include "bed_plate_context.h"
+#include "belt_pluck_gate.h"
 #include "belt_stream_client.h"
+#include "build_volume.h"
+#include "calibration_history_store.h"
+#include "calibration_intro_text.h"
+#include "config.h"
 #include "core/observer_factory.h"
 #include "core/static_panel_registry.h"
 #include "core/static_subject_registry.h"
@@ -24,9 +31,14 @@
 #include "memory_utils.h"
 #include "observe_language.h"
 #include "printer_detector.h"
+#include "printer_discovery.h"
+#include "printer_network_state.h"
+#include "printer_print_state.h"
+#include "printer_profile_state.h"
 #include "printer_state.h"
 #include "resonance_console.h"
 #include "settings_manager.h"
+#include "system/usage_actions.h"
 #include "theme_manager.h"
 #include "tool_state.h"
 #include "ui/ui_widget_helpers.h"
@@ -107,12 +119,33 @@ std::string format_turn_amount(float turns) {
 
 } // namespace
 
-// ============================================================================
 // GLOBAL INSTANCE AND ROW CLICK HANDLER
-// ============================================================================
 
-// State subject (0=START, 1=RUNNING, 2=RESULTS, 3=ERROR, 4=TUNING)
+// State subject (0=START, 1=RUNNING, 2=RESULTS, 3=ERROR, 4=TUNING, 5=PLUCK)
 static helix::Subject s_belt_tension_state;
+
+BeltTensionPanel::BeltTensionPanel() : pluck_(std::make_unique<helix::ui::BeltPluckController>()) {
+    pluck_->set_on_compared([this](const helix::calibration::PluckComparison& c) {
+        record_comparison(fmt::format(fmt::runtime(lv_tr("{:.1f} Hz apart")), std::fabs(c.gap_hz)),
+                          {{"method", "pluck"},
+                           {"gap_hz", c.gap_hz},
+                           {"verdict", helix::calibration::belt_verdict_key(c.verdict)}});
+    });
+    pluck_->set_on_error([this](const std::string& message) {
+        on_error(
+            fmt::format(fmt::runtime(lv_tr("Lost Klipper's accelerometer stream: {}")), message));
+    });
+    pluck_->set_on_measured([this](double read_ms, bool too_slow) {
+        if (helix::Config* config = helix::Config::get_instance()) {
+            const auto& key = helix::ui::pluck_measurement_key();
+            helix::ui::save_pluck_read(*config, {read_ms, key.board, key.version});
+        }
+        refresh_pluck_cpu();
+        if (too_slow) {
+            on_error(pluck_slow_message_buf_);
+        }
+    });
+}
 
 BeltTensionPanel::~BeltTensionPanel() {
     // lifetime_'s destructor auto-invalidates all outstanding tokens.
@@ -127,6 +160,8 @@ BeltTensionPanel::~BeltTensionPanel() {
     klippy_observer_.reset();
     max_velocity_observer_.reset();
     belt_layout_observer_.reset();
+    settle_laps_observer_.reset();
+    front_clearance_observer_.reset();
     language_observer_.reset();
     gate_observers_wired_ = false;
 
@@ -164,9 +199,7 @@ void init_belt_tension_row_handler() {
     spdlog::trace("[BeltTension] Row click callback registered");
 }
 
-// ============================================================================
 // XML EVENT CALLBACK REGISTRATION
-// ============================================================================
 
 void ui_panel_belt_tension_register_callbacks() {
     register_xml_callbacks({
@@ -189,6 +222,33 @@ void ui_panel_belt_tension_register_callbacks() {
          }},
         {"belt_tension_names_cb",
          [](lv_event_t* /*e*/) { get_global_belt_tension_panel().handle_names_clicked(); }},
+        {"belt_tension_settle_options_cb",
+         [](lv_event_t* /*e*/) {
+             get_global_belt_tension_panel().handle_settle_options_clicked();
+         }},
+        {"belt_tension_pluck_cb",
+         [](lv_event_t* /*e*/) { get_global_belt_tension_panel().handle_pluck_clicked(); }},
+        {"belt_tension_pluck_remeasure_cb",
+         [](lv_event_t* /*e*/) { get_global_belt_tension_panel().handle_pluck_remeasure(); }},
+        {"bp_cancel_cb",
+         [](lv_event_t* /*e*/) { get_global_belt_tension_panel().handle_pluck_exit(); }},
+        {"bp_done_cb",
+         [](lv_event_t* /*e*/) { get_global_belt_tension_panel().handle_pluck_exit(); }},
+        {"bp_skip_taps_cb",
+         [](lv_event_t* /*e*/) { get_global_belt_tension_panel().pluck().skip_taps(); }},
+        {"bp_next_cb", [](lv_event_t* /*e*/) { get_global_belt_tension_panel().pluck().next(); }},
+        {"bp_show_belt_cb",
+         [](lv_event_t* /*e*/) { get_global_belt_tension_panel().handle_pluck_show_belt(); }},
+        {"bp_restart_cb",
+         [](lv_event_t* /*e*/) { get_global_belt_tension_panel().pluck().restart_belt(); }},
+        {"bp_repluck_a_cb",
+         [](lv_event_t* /*e*/) {
+             get_global_belt_tension_panel().handle_pluck_repluck(calibration::PluckBelt::A);
+         }},
+        {"bp_repluck_b_cb",
+         [](lv_event_t* /*e*/) {
+             get_global_belt_tension_panel().handle_pluck_repluck(calibration::PluckBelt::B);
+         }},
         {"belt_tension_identify_a_cb",
          [](lv_event_t* /*e*/) {
              get_global_belt_tension_panel().handle_identify_clicked(calibration::BeltPath::PATH_A);
@@ -237,21 +297,10 @@ void ui_panel_belt_tension_register_callbacks() {
                        "these before chasing a perfect match."),
                  ModalSeverity::Info, lv_tr("Got it"));
          }},
-        {"belt_tension_help_cb",
-         [](lv_event_t* /*e*/) {
-             helix::ui::modal_alert(
-                 lv_tr("Belt Tension Check"),
-                 lv_tr("This check runs Klipper's resonance test along each belt "
-                       "path and compares the two responses. Balanced belts give "
-                       "curves of the same shape, with peaks at the same "
-                       "frequencies.\n\n"
-                       "Each sweep takes a few minutes and moves the toolhead; keep "
-                       "clear of the printer while it runs."),
-                 ModalSeverity::Info, lv_tr("Got it"));
-         }},
     });
     helix::ui::BeltRetestMenu::register_callbacks();
     helix::ui::BeltNamesModal::register_callbacks();
+    helix::ui::BeltSettleModal::register_callbacks();
 
     // Initialize subjects BEFORE XML creation
     auto& panel = get_global_belt_tension_panel();
@@ -260,9 +309,7 @@ void ui_panel_belt_tension_register_callbacks() {
     spdlog::debug("[BeltTension] Registered XML event callbacks");
 }
 
-// ============================================================================
 // SUBJECT INITIALIZATION
-// ============================================================================
 
 void BeltTensionPanel::init_subjects() {
     if (subjects_initialized_) {
@@ -283,6 +330,12 @@ void BeltTensionPanel::init_subjects() {
     UI_MANAGED_SUBJECT_STRING(hw_accel_subject_, hw_accel_buf_, lv_tr("Detecting..."),
                               "bt_hw_accel", subjects_);
     UI_MANAGED_SUBJECT_STRING(hw_sweep_subject_, hw_sweep_buf_, "-", "bt_hw_sweep", subjects_);
+    UI_MANAGED_SUBJECT_STRING(intro_minutes_subject_, intro_minutes_buf_, "", "bt_intro_minutes",
+                              subjects_);
+    UI_MANAGED_SUBJECT_STRING(intro_caption_subject_, intro_caption_buf_, "", "bt_intro_caption",
+                              subjects_);
+    UI_MANAGED_SUBJECT_STRING(settle_auto_note_subject_, settle_auto_note_buf_, "",
+                              "bt_settle_auto_note", subjects_);
 
     // Running state
     UI_MANAGED_SUBJECT_STRING(run_title_subject_, run_title_buf_, "", "bt_run_title", subjects_);
@@ -363,6 +416,10 @@ void BeltTensionPanel::init_subjects() {
     UI_MANAGED_SUBJECT_STRING(tune_next_zone_label_subject_, tune_next_zone_label_buf_, "",
                               "bt_tune_next_zone_label", subjects_);
 
+    pluck_->init_subjects();
+    UI_MANAGED_SUBJECT_INT(pluck_too_slow_subject_, 0, "bp_too_slow", subjects_);
+    UI_MANAGED_SUBJECT_STRING(pluck_slow_message_subject_, pluck_slow_message_buf_, "",
+                              "bp_slow_message", subjects_);
     subjects_initialized_ = true;
     refresh_names();
 
@@ -391,18 +448,19 @@ void BeltTensionPanel::deinit_subjects() {
     klippy_observer_.reset();
     max_velocity_observer_.reset();
     belt_layout_observer_.reset();
+    settle_laps_observer_.reset();
+    front_clearance_observer_.reset();
     language_observer_.reset();
     gate_observers_wired_ = false;
 
     if (subjects_initialized_) {
+        pluck_->deinit_subjects();
         subjects_.deinit_all();
         subjects_initialized_ = false;
     }
 }
 
-// ============================================================================
 // CREATE
-// ============================================================================
 
 lv_obj_t* BeltTensionPanel::create(lv_obj_t* parent) {
     if (!OverlayBase::create(parent)) {
@@ -415,24 +473,41 @@ lv_obj_t* BeltTensionPanel::create(lv_obj_t* parent) {
     chart_host_results_ = helix::ui::find_required(overlay_root_, "chart_host_results", get_name());
     chart_host_tuning_ = helix::ui::find_required(overlay_root_, "chart_host_tuning", get_name());
     chart_host_wide_ = helix::ui::find_required(overlay_root_, "chart_host_wide", get_name());
+    pluck_->attach(helix::ui::find_required(overlay_root_, "bp_view", get_name()));
+    refresh_pluck_cpu();
 
     ensure_gate_observers();
     refresh_gate();
 
-    // Set initial state
     set_view_state(ViewState::START);
     return overlay_root_;
 }
 
-// ============================================================================
 // SHOW / LIFECYCLE
-// ============================================================================
 
 void BeltTensionPanel::set_api(helix::IMoonrakerClient* client, IMoonrakerAPI* api) {
     client_ = client;
+    // Every open hands the API in again. The calibrator stays for the same API: it counts
+    // the motion still running on the printer, which a reopen must not forget.
+    if (calibrator_ && api == api_) {
+        return;
+    }
     api_ = api;
 
     calibrator_ = std::make_unique<helix::calibration::BeltTensionCalibrator>(api_);
+    // A cancelled G28, settle or buzz still runs on the printer: the E-stop and the gate
+    // follow it to its answer, not the panel.
+    calibrator_->set_on_motion_settled([this]() {
+        if (!subjects_initialized_) {
+            return; // the answer outlived the panel's subjects
+        }
+        refresh_holds();
+        // A running sweep owns its own gate checks and refreshes it when it ends; a
+        // refresh mid-run would end it over a stream socket the sweep does not need.
+        if (!measuring()) {
+            refresh_gate();
+        }
+    });
     spdlog::debug("[BeltTension] Calibrator created");
 }
 
@@ -489,6 +564,7 @@ void BeltTensionPanel::on_activate() {
     set_view_state(ViewState::START);
     refresh_notes();
     push_chart_data();
+    refresh_intro_caption();
 
     // Re-evaluate the gate on every entry, and probe co-location once here
     // rather than on each gate refresh - the gate recomputes on every subject
@@ -516,6 +592,14 @@ void BeltTensionPanel::on_activate() {
         belt_layout_observer_ = helix::ui::observe<int>(
             settings.subject_belt_layout(), this,
             [](BeltTensionPanel* self, int) { self->refresh_names(); },
+            settings.get_subjects_lifetime());
+        settle_laps_observer_ = helix::ui::observe<int>(
+            settings.subject_belt_settle_laps(), this,
+            [](BeltTensionPanel* self, int) { self->refresh_hw_sweep(); },
+            settings.get_subjects_lifetime());
+        front_clearance_observer_ = helix::ui::observe<int>(
+            settings.subject_belt_front_clearance(), this,
+            [](BeltTensionPanel* self, int) { self->refresh_hw_sweep(); },
             settings.get_subjects_lifetime());
     }
     language_observer_ = helix::ui::observe_language_change(
@@ -560,6 +644,7 @@ void BeltTensionPanel::on_deactivating(DeactivateReason reason) {
     hide_low_ram_dialog();
     // Left up, Identify would buzz a motor with no belt UI on screen.
     hide_names_dialog();
+    hide_settle_options();
 
     // An idle screen is not a walk-away. A sweep means nobody is touching the
     // screen, so the screensaver lands mid-measurement; the run has to survive
@@ -570,6 +655,8 @@ void BeltTensionPanel::on_deactivating(DeactivateReason reason) {
     theme_observer_.reset();
     ultrawide_observer_.reset();
     belt_layout_observer_.reset();
+    settle_laps_observer_.reset();
+    front_clearance_observer_.reset();
     language_observer_.reset();
 
     // A rebuild frees the whole widget tree without firing on_ui_destroyed(),
@@ -586,12 +673,15 @@ void BeltTensionPanel::on_deactivating(DeactivateReason reason) {
         spdlog::info("[BeltTension] Cancelling measurement on deactivate");
     }
     cancel_run();
+    cancel_pluck_motion();
     end_tuning();
+    pluck_->stop();
     set_view_state(ViewState::START);
 }
 
 void BeltTensionPanel::cleanup() {
     spdlog::debug("[BeltTension] Cleaning up");
+    holds_.release();
 
     cancel_run();
     clear_previews();
@@ -610,11 +700,16 @@ void BeltTensionPanel::cleanup() {
     theme_observer_.reset();
     ultrawide_observer_.reset();
     belt_layout_observer_.reset();
+    settle_laps_observer_.reset();
+    front_clearance_observer_.reset();
     language_observer_.reset();
     gate_observers_wired_ = false;
     hide_names_dialog();
+    hide_settle_options();
 
     destroy_chart();
+    pluck_->stop();
+    pluck_->detach();
 
     // Unregister from NavigationManager
     if (overlay_root_) {
@@ -626,15 +721,14 @@ void BeltTensionPanel::cleanup() {
 
 void BeltTensionPanel::on_ui_destroyed() {
     destroy_chart();
+    pluck_->detach();
     chart_host_running_ = nullptr;
     chart_host_results_ = nullptr;
     chart_host_tuning_ = nullptr;
     chart_host_wide_ = nullptr;
 }
 
-// ============================================================================
 // STATE MANAGEMENT
-// ============================================================================
 
 void BeltTensionPanel::set_view_state(ViewState state) {
     spdlog::debug("[BeltTension] View state change: {} -> {}",
@@ -652,6 +746,23 @@ void BeltTensionPanel::set_view_state(ViewState state) {
     }
 
     place_chart(state);
+    refresh_holds();
+}
+
+helix::calibration::StageNeeds BeltTensionPanel::stage_needs(ViewState view, TunePhase phase,
+                                                             bool moving) {
+    const bool tuning = view == ViewState::TUNING;
+    const bool sweeping = view == ViewState::RUNNING || (tuning && phase == TunePhase::SWEEPING);
+    // Plucking is hands on: the user is at the belts, away from the screen. A settle or
+    // buzz moves the head, cancelled or not, so the E-stop shows until it answers.
+    return {/*machine_busy=*/sweeping || moving,
+            /*hands_on=*/tuning || view == ViewState::PLUCK};
+}
+
+void BeltTensionPanel::refresh_holds() {
+    holds_.apply(stage_needs(
+        static_cast<ViewState>(lv_subject_get_int(&s_belt_tension_state)), tune_phase_,
+        pluck_settling_ || pluck_buzzing_ || (calibrator_ && calibrator_->motion_in_flight())));
 }
 
 lv_obj_t* BeltTensionPanel::chart_host_for(ViewState state) const {
@@ -689,9 +800,7 @@ void BeltTensionPanel::place_chart(ViewState state) {
     }
 }
 
-// ============================================================================
 // HARDWARE DETECTION CALLBACK
-// ============================================================================
 
 void BeltTensionPanel::on_hardware_detected(const helix::calibration::BeltTensionHardware& hw) {
     detected_hw_ = hw;
@@ -726,14 +835,14 @@ void BeltTensionPanel::on_hardware_detected(const helix::calibration::BeltTensio
 void BeltTensionPanel::on_error(const std::string& message) {
     spdlog::warn("[BeltTension] Error: {}", message);
     cancel_run();
+    cancel_pluck_motion();
+    pluck_->stop();
     snprintf(error_message_buf_, sizeof(error_message_buf_), "%s", message.c_str());
     lv_subject_set_string(&error_message_subject_, error_message_buf_);
     set_view_state(ViewState::ERROR);
 }
 
-// ============================================================================
 // RUN ORCHESTRATION
-// ============================================================================
 
 void BeltTensionPanel::handle_start_clicked() {
     spdlog::info("[BeltTension] Start clicked");
@@ -802,9 +911,116 @@ void BeltTensionPanel::hide_retest_menu() {
     retest_menu_.hide();
 }
 
-// ============================================================================
 // WHICH BELT IS WHICH
-// ============================================================================
+
+void BeltTensionPanel::refresh_pluck_cpu() {
+    const auto caps = helix::PlatformCapabilities::detect();
+    const double budget =
+        helix::ui::pluck_read_budget_ms(caps.cpu_cores, caps.efficiency_cores_only);
+    pluck_->set_read_budget_ms(budget);
+    const helix::Config* config = helix::Config::get_instance();
+    const double read_ms =
+        config ? helix::ui::stored_pluck_read_ms(*config, helix::ui::pluck_measurement_key()) : 0.0;
+    const bool too_slow = helix::ui::pluck_read_too_slow(read_ms, budget);
+    if (too_slow) {
+        snprintf(pluck_slow_message_buf_, sizeof(pluck_slow_message_buf_), "%s",
+                 fmt::format(fmt::runtime(lv_tr("This display is too slow to listen to belts "
+                                                "live: one pluck takes {:.0f} ms here, and it "
+                                                "has {:.0f} ms.")),
+                             read_ms, budget)
+                     .c_str());
+    } else {
+        pluck_slow_message_buf_[0] = '\0';
+    }
+    lv_subject_set_string(&pluck_slow_message_subject_, pluck_slow_message_buf_);
+    lv_subject_set_int(&pluck_too_slow_subject_, too_slow ? 1 : 0);
+}
+
+void BeltTensionPanel::handle_pluck_remeasure() {
+    if (helix::Config* config = helix::Config::get_instance()) {
+        config->set<nlohmann::json>(helix::ui::kPluckReadPath, nullptr);
+        config->save();
+    }
+    refresh_pluck_cpu();
+}
+
+void BeltTensionPanel::handle_pluck_clicked() {
+    if (lv_subject_get_int(&can_start_subject_) == 0 ||
+        lv_subject_get_int(&pluck_too_slow_subject_) != 0) {
+        return;
+    }
+    const helix::MemoryInfo mem = mem_override_.value_or(helix::get_system_memory_info());
+    if (!helix::pluck_memory_ok(mem)) {
+        on_error(fmt::format(fmt::runtime(lv_tr("Not enough free memory to listen to belts: "
+                                                "{} MB free, {} MB needed.")),
+                             mem.headroom_mb(), helix::kPluckMinHeadroomMb));
+        return;
+    }
+    // The belts are read as Chordata reads them: homed, run once around their loop, and
+    // the head parked at the probe point with the motors holding. A pulley left free
+    // lets the whole loop ring, a lower tone than the span's.
+    ensure_bed_clear_then(lifetime_.token(), [this]() {
+        if (!gate_allows_sweep("Pluck belts")) {
+            return;
+        }
+        set_view_state(ViewState::PLUCK);
+        pluck_settle_then([this]() {
+            const auto chip = helix::calibration::accel_chip_for_sweep(
+                sweep_cfg_, helix::calibration::SweepAxis::DIAGONAL);
+            if (!pluck_->start(klippy_socket_path_, chip.value_or("adxl345"))) {
+                on_error(lv_tr("Could not open Klipper's accelerometer stream. Check that "
+                               "Klipper is running, then retry."));
+            }
+        });
+    });
+}
+
+void BeltTensionPanel::handle_pluck_show_belt() {
+    if (pluck_settling_ || pluck_buzzing_ || !gate_allows_sweep("Show me") || !calibrator_) {
+        return;
+    }
+    const int phase = lv_subject_get_int(lv_xml_get_subject(nullptr, "bp_phase"));
+    const auto path = phase == static_cast<int>(helix::calibration::PluckPhase::BELT_B)
+                          ? helix::calibration::BeltPath::PATH_B
+                          : helix::calibration::BeltPath::PATH_A;
+    const uint32_t generation = ++pluck_settle_generation_;
+    pluck_buzzing_ = true;
+    refresh_holds();
+    auto done = [this, generation, phase]() {
+        if (!pluck_buzzing_ || generation != pluck_settle_generation_) {
+            return;
+        }
+        pluck_buzzing_ = false;
+        refresh_holds();
+        // The buzz rang the belt: forget anything it was heard as, unless Next moved on.
+        if (lv_subject_get_int(lv_xml_get_subject(nullptr, "bp_phase")) == phase) {
+            pluck_->restart_belt();
+        }
+    };
+    calibrator_->buzz_path(path, done, [done](const std::string& message) {
+        spdlog::warn("[BeltTension] Show me: {}", message);
+        done();
+    });
+    refresh_gate(); // the motor is busy: nothing else may start until it answers
+}
+
+void BeltTensionPanel::handle_pluck_repluck(helix::calibration::PluckBelt belt) {
+    // After an adjustment the change sits in the span beside the tensioner until the
+    // belt runs its loop. Compare reads nothing, so the stream may stay open meanwhile.
+    if (pluck_settling_ || pluck_buzzing_ || !gate_allows_sweep("Pluck again")) {
+        return;
+    }
+    pluck_settle_then([this, belt]() { pluck_->repluck(belt); });
+}
+
+void BeltTensionPanel::handle_pluck_exit() {
+    cancel_pluck_motion();
+    pluck_->stop();
+    // The session's buffers stay with the allocator after free() until trimmed.
+    helix::nav::request_heap_trim();
+    set_view_state(ViewState::START);
+    refresh_gate(); // Start's buttons wait for any motion still answering
+}
 
 void BeltTensionPanel::handle_names_clicked() {
     if (names_modal_.is_visible()) {
@@ -818,6 +1034,35 @@ void BeltTensionPanel::hide_names_dialog() {
     if (names_modal_.is_visible()) {
         names_modal_.hide();
     }
+}
+
+void BeltTensionPanel::handle_settle_options_clicked() {
+    if (settle_modal_.is_visible()) {
+        return;
+    }
+    refresh_settle_auto_note();
+    settle_modal_.show(lv_screen_active());
+}
+
+void BeltTensionPanel::hide_settle_options() {
+    if (settle_modal_.is_visible()) {
+        settle_modal_.hide();
+    }
+}
+
+void BeltTensionPanel::refresh_settle_auto_note() {
+    if (!subjects_initialized_) {
+        return;
+    }
+    const bool awd = get_printer_state().get_discovery().has_awd_steppers();
+    const std::string note =
+        awd ? fmt::format(fmt::runtime(lv_tr("Auto keeps {:.0f} mm clear of this AWD printer's "
+                                             "front motors.")),
+                          helix::calibration::belt_settle::kAwdFrontClearanceMm)
+            : std::string(lv_tr("Auto adds no clearance: the laps stay inside the travel and "
+                                "over the bed."));
+    snprintf(settle_auto_note_buf_, sizeof(settle_auto_note_buf_), "%s", note.c_str());
+    lv_subject_set_string(&settle_auto_note_subject_, settle_auto_note_buf_);
 }
 
 void BeltTensionPanel::set_identify_status(int state, const std::string& text) {
@@ -1027,7 +1272,7 @@ void BeltTensionPanel::begin_run(const std::vector<helix::calibration::BeltPath>
     refresh_notes();
     push_chart_data();
     start_elapsed_timer();
-    if (settle_first) {
+    if (settle_first && settle_laps_enabled()) {
         start_settle();
     } else {
         settling_ = false;
@@ -1048,28 +1293,57 @@ void BeltTensionPanel::start_settle() {
         return;
     }
 
+    settle_after_query(
+        helix::calibration::belt_settle::kLaps,
+        [this, generation]() {
+            return run_active_ && settling_ && generation == settle_generation_;
+        },
+        [this, generation]() {
+            if (generation == settle_generation_) {
+                on_settle_done();
+            }
+        },
+        [this, generation](helix::calibration::BeltSettleRefusal refusal) {
+            if (generation == settle_generation_) {
+                on_settle_refused(refusal);
+            }
+        },
+        [this, generation](const std::string& message) {
+            if (generation == settle_generation_) {
+                on_sweep_error(message);
+            }
+        });
+}
+
+void BeltTensionPanel::settle_after_query(
+    int laps, std::function<bool()> still_wanted, std::function<void()> on_done,
+    std::function<void(helix::calibration::BeltSettleRefusal)> on_refused,
+    std::function<void(const std::string&)> on_error_cb) {
+    if (!calibrator_) {
+        on_error_cb(lv_tr("No printer connection"));
+        return;
+    }
     // The laps run at the probe point's height, so the probe point is re-read
     // rather than trusted from a query that may not have answered yet. The
     // stall guard stays off: the script's own timeout covers the laps.
-    auto go = [this, generation]() {
-        if (!run_active_ || !settling_ || generation != settle_generation_) {
+    auto go = [this, laps, still_wanted = std::move(still_wanted), on_done = std::move(on_done),
+               on_refused = std::move(on_refused), on_error_cb = std::move(on_error_cb)]() {
+        // The answer can land after Cancel, Stop, an error or Back: nothing is sent then.
+        if (!still_wanted()) {
             return;
         }
-        settle_query_pending_ = false;
         if (!calibrator_) {
-            on_error(lv_tr("No printer connection"));
+            on_error_cb(lv_tr("No printer connection"));
             return;
         }
-        calibrator_->settle(
-            settle_inputs(), [this]() { on_settle_done(); },
-            [this](helix::calibration::BeltSettleRefusal refusal) { on_settle_refused(refusal); },
-            [this](const std::string& message) { on_sweep_error(message); });
+        auto inputs = settle_inputs();
+        inputs.laps = laps;
+        calibrator_->settle(inputs, on_done, on_refused, on_error_cb);
     };
     if (!client_) {
         go();
         return;
     }
-    settle_query_pending_ = true;
     helix::calibration::query_resonance_tester_config(
         *client_, lifetime_.bg_cb("BeltTension::settle_resonance_cfg",
                                   [this, go](helix::calibration::ResonanceTesterConfig cfg) {
@@ -1080,6 +1354,60 @@ void BeltTensionPanel::start_settle() {
                                       }
                                       go();
                                   }));
+}
+
+void BeltTensionPanel::pluck_settle_then(std::function<void()> then) {
+    if (!settle_laps_enabled()) {
+        then();
+        return;
+    }
+    const uint32_t generation = ++pluck_settle_generation_;
+    pluck_settling_ = true;
+    pluck_->set_preparing(true);
+    refresh_holds();
+    refresh_gate();
+    auto current = [this, generation]() {
+        return pluck_settling_ && generation == pluck_settle_generation_;
+    };
+    auto finish = [this]() {
+        pluck_settling_ = false;
+        pluck_->set_preparing(false);
+        refresh_holds();
+    };
+    settle_after_query(
+        helix::calibration::kPluckSettleLaps, current,
+        [current, finish, then = std::move(then)]() {
+            if (current()) {
+                finish();
+                then();
+            }
+        },
+        [this, current, finish](helix::calibration::BeltSettleRefusal refusal) {
+            if (current()) {
+                finish();
+                on_error(settle_refusal_message(refusal));
+            }
+        },
+        [this, current, finish](const std::string& message) {
+            if (current()) {
+                finish();
+                on_error(message);
+            }
+        });
+}
+
+void BeltTensionPanel::cancel_pluck_motion() {
+    if (!pluck_settling_ && !pluck_buzzing_) {
+        return;
+    }
+    pluck_settling_ = false;
+    pluck_buzzing_ = false;
+    ++pluck_settle_generation_;
+    pluck_->set_preparing(false);
+    if (calibrator_) {
+        calibrator_->cancel();
+    }
+    refresh_holds();
 }
 
 void BeltTensionPanel::on_settle_done() {
@@ -1118,10 +1446,25 @@ helix::calibration::BeltSettleInputs BeltTensionPanel::settle_inputs() const {
         static_cast<float>(lv_subject_get_int(motion.get_max_velocity_subject()));
     const auto& tools = ToolState::instance();
     in.tool_count = tools.has_multiple_toolheads() ? tools.tool_count() : 1;
+    const auto& discovery = ps.get_discovery();
+    const BuildVolume& volume = discovery.build_volume();
+    if (volume.plate_x_max > volume.plate_x_min && volume.plate_y_max > volume.plate_y_min) {
+        in.plate = helix::calibration::BeltSettleArea{volume.plate_x_min, volume.plate_x_max,
+                                                      volume.plate_y_min, volume.plate_y_max};
+    }
+    in.front_clearance_mm = helix::calibration::belt_front_clearance_mm(
+        SettingsManager::instance().get_belt_front_clearance(), discovery.has_awd_steppers());
     return in;
 }
 
+bool BeltTensionPanel::settle_laps_enabled() {
+    return SettingsManager::instance().get_belt_settle_laps();
+}
+
 float BeltTensionPanel::settle_seconds() const {
+    if (!settle_laps_enabled()) {
+        return 0.0f;
+    }
     const auto plan = helix::calibration::plan_belt_settle(settle_inputs());
     return plan.refusal == helix::calibration::BeltSettleRefusal::NONE ? plan.seconds : 0.0f;
 }
@@ -1264,8 +1607,13 @@ void BeltTensionPanel::finish_run() {
     }
 
     last_cmp_ = cmp;
+    helix::usage::count(helix::usage::Action::BeltTensionCompared);
     populate_results(cmp);
     set_view_state(ViewState::RESULTS);
+    record_comparison(fmt::format(fmt::runtime(lv_tr("{:.0f}% similar")), cmp.similarity_percent),
+                      {{"method", "sweep"},
+                       {"similarity_percent", cmp.similarity_percent},
+                       {"verdict", helix::calibration::belt_verdict_key(cmp.verdict)}});
     spdlog::info("[BeltTension] Results: similarity={:.0f}% verdict={} pairs={} unpaired={}/{}",
                  cmp.similarity_percent, static_cast<int>(cmp.verdict), cmp.peaks.pairs.size(),
                  cmp.peaks.unpaired_a.size(), cmp.peaks.unpaired_b.size());
@@ -1394,13 +1742,13 @@ void BeltTensionPanel::push_chart_markers(const helix::calibration::BeltComparis
 void BeltTensionPanel::cancel_run() {
     run_active_ = false;
     settling_ = false;
-    settle_query_pending_ = false;
     ++settle_generation_;
     run_window_.reset();
     run_kind_ = RunKind::CHECK;
     if (calibrator_) {
         calibrator_->cancel();
     }
+    cancel_pluck_motion();
     queue_.clear();
     stall_guard_.end();
     elapsed_timer_.reset();
@@ -1423,9 +1771,7 @@ bool BeltTensionPanel::measuring() const {
            (state == ViewState::TUNING && tune_phase_ == TunePhase::SWEEPING);
 }
 
-// ============================================================================
 // SUBJECT REFRESH
-// ============================================================================
 
 void BeltTensionPanel::refresh_notes() {
     const bool running =
@@ -1506,9 +1852,7 @@ void BeltTensionPanel::start_elapsed_timer() {
         1000, this));
 }
 
-// ============================================================================
 // TUNING LOOP
-// ============================================================================
 
 void BeltTensionPanel::handle_tune_clicked() {
     if (!last_cmp_.valid || !runs_[0].has || !runs_[1].has || measuring()) {
@@ -1814,6 +2158,7 @@ void BeltTensionPanel::set_tune_phase(TunePhase phase) {
     tune_phase_ = phase;
     lv_subject_set_int(&tune_phase_subject_, static_cast<int>(phase));
     refresh_tune();
+    refresh_holds();
 }
 
 void BeltTensionPanel::reset_tune_turns() {
@@ -2130,16 +2475,14 @@ std::string BeltTensionPanel::tune_last_message() const {
     return {};
 }
 
-// ============================================================================
 // PRECONDITION GATE
-// ============================================================================
 
 void BeltTensionPanel::refresh_gate() {
     auto& ps = get_printer_state();
 
     // printer_has_accelerometer lives on PrinterCapabilitiesState and is not
-    // re-exported on PrinterState, so reach it through the XML subject registry
-    // the way WizardInputShaperStep::has_accelerometer() does. It can be absent
+    // re-exported on PrinterState, so reach it through the XML subject registry.
+    // It can be absent
     // before discovery has run; absent means "no accelerometer", never "yes".
     lv_subject_t* accel_subj = lv_xml_get_subject(nullptr, "printer_has_accelerometer");
 
@@ -2160,7 +2503,8 @@ void BeltTensionPanel::refresh_gate() {
     const auto gate = helix::calibration::evaluate_belt_gate(in);
     const bool calibrator_idle =
         !calibrator_ ||
-        calibrator_->get_state() == helix::calibration::BeltTensionCalibrator::State::IDLE;
+        (calibrator_->get_state() == helix::calibration::BeltTensionCalibrator::State::IDLE &&
+         !calibrator_->motion_in_flight());
     lv_subject_set_int(&can_start_subject_,
                        gate == helix::calibration::BeltGate::OK && calibrator_idle ? 1 : 0);
     if (gate == helix::calibration::BeltGate::NOT_COREXY && !detected_hw_.kinematics_name.empty()) {
@@ -2185,7 +2529,9 @@ void BeltTensionPanel::refresh_gate() {
     // that makes this real is a print starting while the user is measuring: the
     // toolhead is now doing two jobs at once, and every later reading is
     // garbage from both.
-    if (gate != helix::calibration::BeltGate::OK && measuring()) {
+    const bool plucking =
+        lv_subject_get_int(&s_belt_tension_state) == static_cast<int>(ViewState::PLUCK);
+    if (gate != helix::calibration::BeltGate::OK && (measuring() || plucking)) {
         spdlog::warn("[BeltTension] Gate closed mid-measurement: {}",
                      helix::calibration::belt_gate_message(gate));
         on_error(lv_tr(helix::calibration::belt_gate_message(gate)));
@@ -2280,20 +2626,45 @@ void BeltTensionPanel::set_sweep_config(const helix::calibration::ResonanceTeste
     }
 }
 
+void BeltTensionPanel::refresh_intro_caption() {
+    const auto* last = helix::calibration::CalibrationHistory::instance().entry("belt_compare");
+    const auto when = helix::calibration::last_run_month_day("belt_compare");
+    std::string caption;
+    if (!when) {
+        caption = lv_tr("Not compared yet");
+    } else if (last && !last->summary.empty()) {
+        caption = fmt::format(lv_tr("Last check {} · {}"), *when, last->summary);
+    } else {
+        caption = fmt::format(lv_tr("Last check {}"), *when);
+    }
+    snprintf(intro_caption_buf_, sizeof(intro_caption_buf_), "%s", caption.c_str());
+    lv_subject_set_string(&intro_caption_subject_, intro_caption_buf_);
+}
+
+void BeltTensionPanel::record_comparison(const std::string& summary, const nlohmann::json& values) {
+    if (api_) {
+        helix::calibration::CalibrationHistory::instance().record(*api_, "belt_compare", summary,
+                                                                  values);
+    }
+    refresh_intro_caption();
+}
+
 void BeltTensionPanel::refresh_hw_sweep() {
     if (!hw_sweep_known_ || !subjects_initialized_) {
         return;
     }
     snprintf(hw_sweep_buf_, sizeof(hw_sweep_buf_), "%s",
-             fmt::format(lv_tr("{:.0f}-{:.0f} Hz · about {} min"), sweep_cfg_.min_freq,
-                         sweep_cfg_.max_freq, full_check_minutes())
+             fmt::format(lv_tr("{:.0f}-{:.0f} Hz sweep"), sweep_cfg_.min_freq, sweep_cfg_.max_freq)
                  .c_str());
     lv_subject_set_string(&hw_sweep_subject_, hw_sweep_buf_);
+    snprintf(
+        intro_minutes_buf_, sizeof(intro_minutes_buf_), "%s",
+        helix::calibration::time_away_line(helix::calibration::AwayKind::Runs, full_check_minutes())
+            .c_str());
+    lv_subject_set_string(&intro_minutes_subject_, intro_minutes_buf_);
 }
 
-// ============================================================================
 // CHART
-// ============================================================================
 
 lv_color_t BeltTensionPanel::path_color(helix::calibration::BeltPath path) {
     return theme_manager_get_color(path == helix::calibration::BeltPath::PATH_A ? "belt_path_a"

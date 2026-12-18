@@ -15,6 +15,7 @@
 #include "moonraker_client_mock.h"
 #include "printer_discovery.h"
 #include "printer_state.h"
+#include "printer_temperature_state.h"
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
@@ -115,7 +116,7 @@ TEST_CASE("Shared heater: the backend's answer reaches the tool topology",
     IndxHelper backend;
     backend.set_discovery(indx_discovery());
     backend.feed(mounted(1));
-    auto topo = helix::build_ams_topology(&backend, 0);
+    auto topo = helix::build_ams_topology(&backend);
     REQUIRE(topo.has_value());
     CHECK(topo->heads_share_heater);
 }

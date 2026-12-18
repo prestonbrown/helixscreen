@@ -36,6 +36,7 @@
  */
 
 #include "../lvgl_test_fixture.h"
+#include "../test_helpers/afc_test_access.h"
 #include "../test_helpers/gcode_narration_router_test_access.h"
 #include "ams_backend_afc.h"
 #include "ams_state.h"
@@ -83,16 +84,24 @@ void check_prefixed(const AmsBackendAfc& afc, const CorpusCase& c) {
 // LOAD_SWAP template order, needed to turn a phase id into the step index the
 // router publishes: heat,cut,unload,feed,poop,brush,kick,load. (brush precedes
 // kick because AFC's wipe runs before the kick as well as after it.)
+constexpr int kStepCut = 1;
 constexpr int kStepUnload = 2;
 constexpr int kStepFeed = 3;
 constexpr int kStepPoop = 4;
 constexpr int kStepLoad = 7;
 
+/// AFC as stock AFC.cfg configures it, tool_cut on: its steps carry the cut.
+std::unique_ptr<AmsBackendAfc> stock_afc() {
+    auto afc = std::make_unique<AmsBackendAfc>(nullptr, nullptr);
+    AfcTestAccess::load_afc_cfg(*afc, AfcTestAccess::kStockAfcCfg);
+    return afc;
+}
+
 void reset_step_baseline() {
     AmsState::instance().init_subjects(true);
     AmsState::instance().set_active_step_operation(StepOperationType::LOAD_SWAP);
     AmsState::instance().set_narration_phase(-1, "");
-    AmsState::instance().set_backend(std::make_unique<AmsBackendAfc>(nullptr, nullptr));
+    AmsState::instance().set_backend(stock_afc());
 }
 
 int step_after(GcodeNarrationRouter& router, const std::string& line) {
@@ -113,9 +122,7 @@ int step_isolated(GcodeNarrationRouter& router, const std::string& line) {
 
 } // namespace
 
-// ============================================================================
 // Bare lines (no `//`, no `!!`) — the shapes AFC actually emits
-// ============================================================================
 
 TEST_CASE("AFC bare narration resolves to a phase", "[afc][narration][corpus]") {
     // These five carry the semantics of a toolchange: without them the step bar
@@ -132,10 +139,37 @@ TEST_CASE("AFC bare narration resolves to a phase", "[afc][narration][corpus]") 
         // Pre-`t:` AFC builds omit the trailing tool id; the shape must still match.
         {"lane1 is now loaded in toolhead", "load"},
         {"Lane lane1 unload done", "unload"},
+        // AFC._check_extruder_temp()'s heat wait, as the BoxTurtle corpus and a
+        // Voron V0 + ACE 2 Pro AFC.log print it.
+        {"Setting extruder temperature to 220 and waiting for extruder to reach temperature",
+         "heat"},
+        {"Setting extruder temperature to 220.0 and waiting for extruder to reach temperature",
+         "heat"},
+        // AFC_form_tip.tip_form(): every step is tip forming until it reports Done,
+        // after which TOOL_UNLOAD retracts.
+        {"AFC-TIP-FORM: Step 1: Ramming", "form_tip"},
+        {"AFC-TIP-FORM: Step 1: Retraction & Nozzle Separation", "form_tip"},
+        {"AFC-TIP-FORM: Waiting for temperature to get to 200.0", "form_tip"},
+        {"AFC-TIP-FORM: Step 2: Cooling Moves", "form_tip"},
+        {"AFC-TIP-FORM: Step 3: Skinny Dipping", "form_tip"},
+        {"AFC-TIP-FORM: Setting temperature back to 220.0", "form_tip"},
+        {"AFC-TIP-FORM: Done", "unload"},
     };
     for (const auto& c : cases) {
         check_bare(afc, c);
     }
+}
+
+TEST_CASE("AFC heat wait names its temperature", "[afc][narration][corpus]") {
+    const AmsBackendAfc afc(nullptr, nullptr);
+    CHECK(afc.narrated_heat_target_deci(
+              "Setting extruder temperature to 220.0 and waiting for extruder to reach "
+              "temperature") == std::optional<int>(2200));
+    CHECK(afc.narrated_heat_target_deci(
+              "Setting extruder temperature to 245 and waiting for extruder to reach "
+              "temperature") == std::optional<int>(2450));
+    CHECK_FALSE(afc.narrated_heat_target_deci("Setting extruder temperature to 200.0 "));
+    CHECK_FALSE(afc.narrated_heat_target_deci("Loading lane0"));
 }
 
 TEST_CASE("AFC bare lines with no phase in the template stay unmatched",
@@ -151,6 +185,9 @@ TEST_CASE("AFC bare lines with no phase in the template stay unmatched",
         {"Tool Change - None -> lane1", nullptr},
         {"Total change time: t:0", nullptr},
         {"lane1 already loaded", nullptr},
+        // A lowered target sets no wait, so nothing heats.
+        {"Setting extruder temperature to 200.0 ", nullptr},
+        {"Current temp 50.8 is below set temp 220.0", nullptr},
     };
     for (const auto& c : cases) {
         check_bare(afc, c);
@@ -166,8 +203,6 @@ TEST_CASE("AFC console noise never matches a phase", "[afc][narration][corpus]")
     const CorpusCase cases[] = {
         {"B:60 /60 T0:220 /220", nullptr},
         {"Rotation distance reset : 4", nullptr},
-        {"Setting extruder temperature to 220 and waiting for extruder to reach temperature",
-         nullptr},
         {"File opened: FAST_MMU_4_COLOR_RING_PLA_1h44m12s.gcode Size: 12345678", nullptr},
         {"File selected", nullptr},
         {"Total number of toolchanges set to 12", nullptr},
@@ -190,9 +225,7 @@ TEST_CASE("AFC console noise never matches a phase", "[afc][narration][corpus]")
     }
 }
 
-// ============================================================================
 // `//` lines — the loose matcher's behaviour must not regress
-// ============================================================================
 
 TEST_CASE("AFC // narration classifies as it did before", "[afc][narration][corpus]") {
     // No-regression guard for the prefixed path: it keeps the deliberately loose
@@ -205,6 +238,13 @@ TEST_CASE("AFC // narration classifies as it did before", "[afc][narration][corp
         {"AFC_Cut: Moving to cutter pin", "cut"},
         {"AFC_Cut: Retract Filament for Cut", "cut"},
         {"AFC_Cut: Push cut tip back into hotend", "cut"},
+        // Cut.cfg AFC_CUT at verbose 2: its quick tip form is part of the cut, not AFC's tip
+        // forming, and the servo lines carry no AFC_Cut prefix.
+        {"AFC_Cut: Performing Quick Tip Form", "cut"},
+        {"AFC_Cut: Cut Move...", "cut"},
+        {"AFC_Cut: Final Cut...", "cut"},
+        {"Cut Servo Extended", "cut"},
+        {"Cut Servo Retracted", "cut"},
         {"AFC_Brush: Clean Nozzle", "brush"},
         {"AFC_Brush: Move to Brush.", "brush"},
         {"AFC_Brush: Y Brush Moves", "brush"},
@@ -224,9 +264,7 @@ TEST_CASE("AFC // narration classifies as it did before", "[afc][narration][corp
     }
 }
 
-// ============================================================================
 // End-to-end through the router
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "bare AFC narration reaches the step bar",
                  "[afc][narration][corpus]") {
@@ -236,7 +274,8 @@ TEST_CASE_METHOD(LVGLTestFixture, "bare AFC narration reaches the step bar",
 
     CHECK(step_isolated(router, "Loading lane3") == kStepFeed);
     CHECK(step_isolated(router, "lane3 is now loaded in toolhead t:0") == kStepLoad);
-    CHECK(step_isolated(router, "Unloading lane1") == kStepUnload);
+    // TOOL_UNLOAD names the lane, then cuts.
+    CHECK(step_isolated(router, "Unloading lane1") == kStepCut);
     CHECK(step_isolated(router, "Lane lane1 unload done t:0") == kStepUnload);
 }
 

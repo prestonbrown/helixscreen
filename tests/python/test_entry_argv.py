@@ -24,11 +24,11 @@ from merge_compile_commands import entry_argv  # noqa: E402
 # double-quoted token older fragments carry, and the argv both must produce.
 SHELL_QUOTED = (
     "g++ -std=c++17 -DHELIX_VERSION='\"1.1.0-beta.1\"' -DHELIX_BUILD_TYPE='\"dev\"' "
-    "-c src/system/telemetry_manager.cpp -o build/obj/system/telemetry_manager.o"
+    "-c src/diagnostics/telemetry_manager.cpp -o build/obj/diagnostics/telemetry_manager.o"
 )
 DOUBLE_QUOTED = (
     "g++ -std=c++17 -DHELIX_VERSION=\"1.1.0-beta.1\" -DHELIX_BUILD_TYPE=\"dev\" "
-    "-c src/system/telemetry_manager.cpp -o build/obj/system/telemetry_manager.o"
+    "-c src/diagnostics/telemetry_manager.cpp -o build/obj/diagnostics/telemetry_manager.o"
 )
 EXPECTED_DEFINE = "-DHELIX_VERSION=\"1.1.0-beta.1\""
 
@@ -36,7 +36,7 @@ EXPECTED_DEFINE = "-DHELIX_VERSION=\"1.1.0-beta.1\""
 def _defining_entry(command: str) -> dict:
     return {
         "directory": str(REPO_ROOT),
-        "file": os.path.join(REPO_ROOT, "src/system/telemetry_manager.cpp"),
+        "file": os.path.join(REPO_ROOT, "src/diagnostics/telemetry_manager.cpp"),
         "command": command,
     }
 

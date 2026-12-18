@@ -32,27 +32,13 @@
 
 #include "app_boot.h"
 
-#include "ui_ams_mini_status.h"
-#include "ui_bed_mesh.h"
-#include "ui_card.h"
 #include "ui_change_host_modal.h"
-#include "ui_component_header_bar.h"
-#include "ui_dialog.h"
-#include "ui_gcode_viewer.h"
-#include "ui_gradient_canvas.h"
 #include "ui_guided_device_flow.h"
-#include "ui_humidity_drop.h"
-#include "ui_icon.h"
 #include "ui_nav_manager.h"
 #include "ui_notification_history.h"
 #include "ui_notification_manager.h"
 #include "ui_panel_ams.h"
 #include "ui_panel_home.h"
-#include "ui_severity_card.h"
-#include "ui_status_pill.h"
-#include "ui_switch.h"
-#include "ui_temp_display.h"
-#include "ui_tile_rung.h"
 
 #include "ams_state.h"
 #include "app_globals.h"
@@ -67,6 +53,8 @@
 #include "core/text_io.h"
 #include "core/update_queue.h"
 #include "discovery_steps.h"
+#include "display_esp.h"
+#include "display_manager.h"
 #include "esp_heap_caps.h"
 #include "esp_http_lane.h"
 #include "esp_log.h"
@@ -78,7 +66,6 @@
 #include "freertos/task.h"
 #include "hardware_fingerprint.h"
 #include "helix_fs.h"
-#include "helix_sparkline.h"
 #include "i_moonraker_client.h"
 #include "job_queue_state.h"
 #include "lap_log.h"
@@ -91,6 +78,7 @@
 #include "pending_startup_warnings.h"
 #include "performance_state.h"
 #include "print_history_manager.h"
+#include "printer_network_state.h"
 #include "printer_retarget.h"
 #include "printer_state.h"
 #include "printer_switch_flow.h"
@@ -98,10 +86,10 @@
 #include "scroll_blit.h"
 #include "sdkconfig.h"
 #include "session_wiring.h"
-#include "setting_group.h"
 #include "src/xml/lv_xml.h"
 #include "status_dispatch.h"
 #include "subject_initializer.h"
+#include "supply_reset_guard.h"
 #include "system/update_checker.h"
 #include "theme_manager.h"
 #include "thumbnail_cache.h"
@@ -177,7 +165,7 @@ void log_heap_milestone(const char* stage) {
 
 // Task 12 R2: Config (settings.json, the `cfg` partition) is the source of
 // truth for the Moonraker host/port — same schema desktop uses
-// (df()+"moonraker_host" / df()+"moonraker_port", see src/system/config.cpp
+// (df()+"moonraker_host" / df()+"moonraker_port", see src/settings/config.cpp
 // and src/ui/printers/ui_change_host_modal.cpp). CONFIG_HELIX_HIL_MOONRAKER_URL is only
 // the FIRST-BOOT seed for that schema: a full "ws://host:port/path" string
 // (Kconfig's format), parsed once when Config has no value yet. Split out as
@@ -206,31 +194,6 @@ HostPort parse_moonraker_kconfig_url(const std::string& url) {
     const int port =
         helix::text_io::parse_leading<int>(working.substr(colon_pos + 1)).value_or(7125);
     return {host, port};
-}
-
-// Register the custom C++ widgets the XML components extend. Same set as the
-// desktop register_widgets() phase (application.cpp:1517) minus the subsystems
-// gated off for v1 (camera/gcode-3D/etc.). helix::ui::gcode_viewer_register() resolves
-// to the no-op #else branch in ui_gcode_viewer.cpp on ESP (HELIX_HAS_GCODE_
-// VIEWER=0) — it still registers a stub <gcode_viewer> widget so XML that names
-// it parses.
-void register_widgets() {
-    helix::ui::icon::register_widget();
-    helix::ui::register_tile_rung_binding();
-    ui_status_pill_register_widget();
-    ui_switch_register();
-    ui_card_register();
-    setting_group_register();
-    ui_temp_display_init();
-    ui_ams_mini_status_init();
-    ui_severity_card_register();
-    ui_dialog_register();
-    ui_bed_mesh_register();
-    helix::ui::gcode_viewer_register();
-    ui_gradient_canvas_register();
-    helix::ui::register_helix_sparkline_widget();
-    helix::ui::register_humidity_drop_widget();
-    ui_component_header_bar_init();
 }
 
 // The restart fallback of a live switch: boot connects to the active printer, with every
@@ -269,17 +232,49 @@ void restart_into_active_printer() {
     esp_restart();
 }
 
-// A panic or watchdog reset. The switch fallback's esp_restart() and a power-on are not crashes.
-bool reset_was_crash() {
+// What the last reset says about the board. A panic, or an interrupt or task watchdog, is
+// firmware that stopped making progress. ESP_RST_WDT covers the RTC watchdog reset, which is how
+// the K-Touch reports a supply sag (the WiFi RF spike, the backlight at full), so it counts with
+// the brownouts: counted as a crash it would hold the connection on a panel that is only
+// underpowered. The switch fallback's esp_restart() and the rest are deliberate.
+helix::esp::ResetKind boot_reset_kind() {
     switch (esp_reset_reason()) {
+    case ESP_RST_POWERON:
+        return helix::esp::ResetKind::PowerOn;
+    case ESP_RST_BROWNOUT:
+    case ESP_RST_WDT:
+        return helix::esp::ResetKind::SupplySag;
     case ESP_RST_PANIC:
     case ESP_RST_INT_WDT:
     case ESP_RST_TASK_WDT:
-    case ESP_RST_WDT:
-        return true;
+        return helix::esp::ResetKind::Crash;
     default:
-        return false;
+        return helix::esp::ResetKind::Other;
     }
+}
+
+bool reset_was_crash() {
+    return boot_reset_kind() == helix::esp::ResetKind::Crash;
+}
+
+// This session's supply guard, for the healthy-minute check in app_boot_tick().
+helix::esp::SupplyGuardChoice g_supply_session;
+
+// The backlight ceiling and warning for this session, from the run of supply resets before it
+// (prestonbrown/helixscreen#2356). Runs before the DisplayManager exists, so the first level the
+// panel lights at is already held to it.
+helix::esp::SupplyGuardChoice apply_supply_reset_guard(helix::Config* config) {
+    const int streak = config->get<int>(helix::esp::kSupplyResetStreakKey, 0);
+    const auto choice = helix::esp::choose_supply_guard(boot_reset_kind(), streak);
+    if (choice.streak != streak) {
+        config->set<int>(helix::esp::kSupplyResetStreakKey, choice.streak);
+        config->save();
+    }
+    if (choice.warn) {
+        ESP_LOGW(TAG, "app_boot: %d supply resets in a row; backlight capped at %d%%",
+                 choice.streak, choice.max_brightness_pct);
+    }
+    return choice;
 }
 
 // The printer a run of crash resets moved this boot away from, when it fell back.
@@ -468,24 +463,23 @@ void mock_seed_ready() {
     spdlog::info("app_boot: mock printer seeded READY/CONNECTED + type Voron 2.4");
 }
 
-// Task 15 R3: mirrors desktop's HELIX_MOCK_AMS=multi (src/printer/ams_backend.cpp
-// try_create_mock()) — but that path is gated on RuntimeConfig::should_mock_ams(),
-// which requires test_mode, deliberately never set on ESP (see the NOTE in
-// app_boot_ui() below: test_mode would route MoonrakerManager through the
-// unlinkable app-layer mock arms). So this constructs AmsBackendMock directly,
-// bypassing the factory, and installs it as AmsState's active backend the same
-// way a real backend would install via AmsState::init_backends_from_hardware().
-// set_multi_unit_mode(true) alone (no HELIX_MOCK_AMS_STATE scenario) never
-// spawns AmsBackendMock's internal scenario_thread_ — only "loading"/"bypass"
-// initial-state scenarios do that — so this stays thread-free, matching R1's
-// "no new BG surfaces" constraint.
+// A mock AMS for the demo shell: AmsBackendMock's Happy Hare persona, split into two
+// units so the overview has more than one card. The desktop factory path
+// (try_create_mock() in src/printer/ams_backend.cpp) is gated on
+// RuntimeConfig::should_mock_ams(), which requires test_mode, deliberately never set on
+// ESP (see the NOTE in app_boot_ui() below: test_mode would route MoonrakerManager
+// through the unlinkable app-layer mock arms). So this constructs AmsBackendMock
+// directly, bypassing the factory, and installs it as AmsState's active backend the same
+// way a real backend would install via AmsState::init_backend_from_hardware(). With no
+// HELIX_MOCK_AMS_STATE scenario the mock never spawns its scenario_thread_ (only the
+// "loading"/"bypass" initial-state scenarios do), so this stays thread-free.
 void mock_seed_ams() {
-    auto backend = std::make_unique<helix::AmsBackendMock>(4);
-    backend->set_multi_unit_mode(true);
+    auto backend = std::make_unique<helix::AmsBackendMock>(6);
+    backend->set_unit_layout({4, 2});
     backend->start();
     helix::AmsState::instance().set_backend(std::move(backend));
     helix::AmsState::instance().sync_from_backend();
-    spdlog::info("app_boot: mock AMS seeded (multi-unit)");
+    spdlog::info("app_boot: mock AMS seeded (two Happy Hare units)");
 }
 
 void mock_push_temps() {
@@ -830,6 +824,14 @@ extern "C" void helix_boot_yield(void) {
 // than warning about touch it never checked.
 static bool s_touch_available = true;
 
+extern "C" uint8_t app_boot_supply_cap_percent(void) {
+    return static_cast<uint8_t>(helix::esp::kSupplyCapPercent);
+}
+
+extern "C" uint8_t app_boot_supply_ceiling_without_streak(void) {
+    return static_cast<uint8_t>(helix::esp::supply_ceiling_without_streak(boot_reset_kind()));
+}
+
 extern "C" void app_boot_set_touch_available(bool available) {
     s_touch_available = available;
 }
@@ -885,6 +887,11 @@ extern "C" void app_boot_ui(void) {
     // message each printer has already shown.
     helix::AmsBackend::init_persistent_state("/config");
     apply_boot_crash_guard(config);
+    const helix::esp::SupplyGuardChoice supply = apply_supply_reset_guard(config);
+    g_supply_session = supply;
+
+    // Before the settings subjects, which read whether the backlight can be driven.
+    helix::esp::start_display_manager(supply.max_brightness_pct);
 
     // Task 12 R2: first-boot-only Moonraker host/port seed. If settings.json
     // already has a value (any boot after the user has edited Host in Settings,
@@ -934,11 +941,12 @@ extern "C" void app_boot_ui(void) {
     if (lv_xml_register_component_from_file(globals.c_str()) != LV_RESULT_OK) {
         spdlog::error("app_boot: globals.xml register FAILED ({})", globals);
     }
-    theme_manager_init(lv_display_get_default(), true);
+    // The saved mode, read as the desktop app reads it (application_display.cpp).
+    theme_manager_init(lv_display_get_default(), config->get<bool>("/dark_mode", true));
     log_heap_milestone("theme-up");
 
     // Phase 5: custom widgets.
-    register_widgets();
+    helix::register_custom_widgets();
 
     // Phase 6: translations for the active locale (before XML create — layout
     // + bindings resolve lv_tr() strings).
@@ -1018,6 +1026,8 @@ extern "C" void app_boot_ui(void) {
     print_history.hold_until_discovery();
     set_print_history_manager(&print_history);
     log_heap_milestone("subjects-up");
+    // The panel stays dark until the first frame reaches it, then lights at this level.
+    DisplayManager::instance()->ensure_display_on();
 
     // A touch controller that failed to probe no longer aborts boot, so the
     // only thing telling the user why the panel is unresponsive is this
@@ -1027,6 +1037,12 @@ extern "C" void app_boot_ui(void) {
         helix::PendingStartupWarnings::instance().enqueue(
             helix::PendingStartupWarnings::Severity::ERROR,
             "Touchscreen not detected - display only");
+    }
+
+    if (supply.warn) {
+        helix::PendingStartupWarnings::instance().enqueue(
+            helix::PendingStartupWarnings::Severity::WARNING,
+            lv_tr("Power supply too weak for full brightness"), 15000);
     }
 
     if (!g_boot_auto_connect || !g_boot_crashed_printer_name.empty()) {
@@ -1112,6 +1128,8 @@ extern "C" void app_boot_tick(void) {
         g_manager->process_notifications();
         g_manager->process_timeouts();
     }
+    // Dim, sleep and wake, after the notifications and outside any batch, as on desktop.
+    helix::esp::tick_display_sleep();
     // One-shot steady-state budget sample at t=60s: by then WiFi, WebSocket,
     // discovery, and live status streaming are all up, so this reads budgets
     // under real load. It runs once, so it can afford the largest-block walk
@@ -1124,6 +1142,18 @@ extern "C" void app_boot_tick(void) {
         restart_streak_cleared = true;
         helix::Config* cfg = helix::Config::get_instance();
         if (helix::end_boot_crash_run(*cfg)) {
+            cfg->save();
+        }
+    }
+
+    // A minute up uncapped ends the run of supply resets; a capped session keeps it.
+    static bool supply_streak_settled = false;
+    if (!supply_streak_settled && esp_timer_get_time() > helix::esp::kSupplyHealthyUptimeUs) {
+        supply_streak_settled = true;
+        const int keep = helix::esp::supply_streak_after_healthy_minute(g_supply_session);
+        helix::Config* cfg = helix::Config::get_instance();
+        if (cfg->get<int>(helix::esp::kSupplyResetStreakKey, 0) != keep) {
+            cfg->set<int>(helix::esp::kSupplyResetStreakKey, keep);
             cfg->save();
         }
     }

@@ -12,6 +12,8 @@
 #include "../../include/moonraker_client_mock.h"
 #include "../../include/moonraker_discovery_sequence.h"
 #include "../helix_test_fixture.h"
+#include "printer_discovery.h"
+#include "test_helpers/mock_client_subclass.h"
 
 #include <atomic>
 #include <chrono>
@@ -23,9 +25,7 @@
 #include "../catch_amalgamated.hpp"
 
 using namespace helix;
-// ============================================================================
 // server.connection.identify Mock Handler Tests
-// ============================================================================
 
 TEST_CASE("MoonrakerClientMock handles server.connection.identify",
           "[moonraker][connection][identify]") {
@@ -44,7 +44,6 @@ TEST_CASE("MoonrakerClientMock handles server.connection.identify",
         mock.send_jsonrpc(
             "server.connection.identify", identify_params,
             [&](json response) {
-                // Verify response structure
                 REQUIRE(response.contains("result"));
                 REQUIRE(response["result"].contains("connection_id"));
                 connection_id = response["result"]["connection_id"].get<int>();
@@ -89,9 +88,7 @@ TEST_CASE("MoonrakerClientMock handles server.connection.identify",
     mock.disconnect();
 }
 
-// ============================================================================
 // Identify Integration with Discovery Flow
-// ============================================================================
 
 TEST_CASE_METHOD(HelixTestFixture,
                  "MoonrakerClientMock discover_printer doesn't fail due to identify",
@@ -107,7 +104,6 @@ TEST_CASE_METHOD(HelixTestFixture,
         // Mock's discover_printer is synchronous - callback should be invoked immediately
         REQUIRE(discovery_complete.load());
 
-        // Verify discovery populated expected data
         REQUIRE_FALSE(mock.hardware().hostname().empty());
         REQUIRE_FALSE(mock.hardware().heaters().empty());
     }
@@ -116,18 +112,16 @@ TEST_CASE_METHOD(HelixTestFixture,
     mock.disconnect();
 }
 
-// ============================================================================
 // Identification State Tracking Tests
-// ============================================================================
 
 namespace {
 
 /// Counts server.connection.identify sends while still serving them through the
 /// mock's real handler registry, so the response the discovery sequence parses is
 /// the same one every other test sees.
-class IdentifyCountingClient : public MoonrakerClientMock {
+class IdentifyCountingClient : public helix::testing::MockClientSubclass {
   public:
-    using MoonrakerClientMock::MoonrakerClientMock;
+    using MockClientSubclass::MockClientSubclass;
 
     helix::RequestId send_jsonrpc(
         const std::string& method, const json& params,
@@ -154,7 +148,8 @@ TEST_CASE_METHOD(HelixTestFixture, "MoonrakerClient identification state trackin
     // start() is the only code that ever sets identified_, and its short-circuit
     // is the reason the flag exists: re-identifying an already-identified
     // connection makes Moonraker answer "Connection already identified".
-    IdentifyCountingClient mock(MoonrakerClientMock::PrinterType::VORON_24);
+    helix::testing::ShutdownFirst<IdentifyCountingClient> mock(
+        MoonrakerClientMock::PrinterType::VORON_24);
     MoonrakerDiscoverySequence discovery(mock);
 
     SECTION("is_identified starts false before any identify round-trip") {

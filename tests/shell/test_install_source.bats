@@ -29,7 +29,7 @@ setup() {
     [ "$status" -eq 0 ]
     [ -n "$output" ]
     for s in $output; do
-        grep -q "\"$s\"" "$WORKTREE_ROOT/src/system/install_provenance.cpp"
+        grep -q "\"$s\"" "$WORKTREE_ROOT/src/update/install_provenance.cpp"
         grep -q "\"$s\"" "$WORKTREE_ROOT/server/telemetry-worker/src/schema.ts"
     done
 }

@@ -10,6 +10,7 @@
 #include "core/observer_guard.h"
 #include "core/subject.h"
 #include "panel_widget.h"
+#include "stack_shape_subjects.h"
 #include "subject_managed_panel.h"
 
 #include <functional>
@@ -39,9 +40,6 @@ class FanStackWidget : public PanelWidget {
         return true;
     }
     bool on_edit_configure() override;
-    const char* id() const override {
-        return instance_id_.c_str();
-    }
     /// The stack component's per-instance subject names; the carousel binds none.
     const char** xml_attrs() const override {
         return is_carousel_mode() ? nullptr : const_cast<const char**>(attrs_.data());
@@ -51,7 +49,6 @@ class FanStackWidget : public PanelWidget {
     static void on_fan_stack_clicked(lv_event_t* e);
 
   private:
-    std::string instance_id_;
     PrinterState& printer_state_;
     nlohmann::json config_;
 
@@ -70,10 +67,10 @@ class FanStackWidget : public PanelWidget {
     helix::ui::WidgetRef hotend_icon_;
     helix::ui::WidgetRef aux_icon_;
 
-    // Per-fan observers. lifetime_ is declared LAST below so reverse-
-    // declaration destruction tears it down first, expiring captured tokens
-    // before any observer destructs (including carousel_observers_ further
-    // down). Mirrors AX3CKAKB sweep — see 40dd27a9c / 45abc8c2a.
+    // Per-fan observers. lifetime_ is declared below, after every observer, so
+    // reverse-declaration destruction tears it down before any of them, expiring
+    // captured tokens before any observer destructs (including carousel_observers_
+    // further down).
     ObserverGuard part_observer_;
     ObserverGuard hotend_observer_;
     ObserverGuard aux_observer_;
@@ -81,7 +78,6 @@ class FanStackWidget : public PanelWidget {
     // Version observer to detect fan discovery
     ObserverGuard version_observer_;
 
-    // Animation settings observer
     ObserverGuard anim_settings_observer_;
     ObserverGuard language_observer_;
 
@@ -100,6 +96,12 @@ class FanStackWidget : public PanelWidget {
     RowText aux_text_;
     /// 1 while an aux fan is bound, which shows its row.
     helix::Subject has_aux_subject_{};
+    /// The arrangement the size decided, bound by the stack component.
+    helix::StackShapeSubjects shape_;
+    /// How each fan's speed and name sit together: 0 the name beside the speed,
+    /// 1 the speed over the name centered (columns), 2 the speed over the name
+    /// from the left (rows).
+    helix::Subject value_flow_subject_{};
     SubjectManager subjects_;
     std::vector<std::string> attr_storage_;
     std::vector<const char*> attrs_;
@@ -113,6 +115,16 @@ class FanStackWidget : public PanelWidget {
     std::string part_display_name_;
     std::string hotend_display_name_;
     std::string aux_display_name_;
+
+    /// The last size on_size_changed laid the stack out for, so a rebind that
+    /// changes the names or shows the aux row lays it out again. Zero width: none yet.
+    struct LastSize {
+        int colspan = 0;
+        int rowspan = 0;
+        int width_px = 0;
+        int height_px = 0;
+    };
+    LastSize last_size_;
 
     // Cached speeds for animation updates
     int part_speed_ = 0;
@@ -147,9 +159,10 @@ class FanStackWidget : public PanelWidget {
     /// Static dispatch for arc VALUE_CHANGED events on controllable carousel pages.
     static void on_carousel_arc_value_changed(lv_event_t* e);
 
-    // MUST stay declared LAST: reverse-declaration destruction makes this the
-    // first member torn down, invalidating every captured token before any
-    // observer (including carousel_observers_ above) destructs.
+    // MUST stay declared after every ObserverGuard: reverse-declaration destruction
+    // makes this the first of them torn down, invalidating every captured token
+    // before any observer (including carousel_observers_ above) destructs. picker_,
+    // declared below, holds no observers.
     helix::AsyncLifetimeGuard lifetime_;
 
     bool is_carousel_mode() const;
@@ -201,6 +214,8 @@ class FanStackWidget : public PanelWidget {
     void show_fan_picker();
     void select_fan(const std::string& object_name);
     void select_icon(const std::string& name);
+    /// Draws the chosen icon (or the fan glyph) on every fan this tile shows.
+    void apply_icon();
     void save_fan_config();
     static void update_speed(RowText& row, int speed_pct);
     void update_fan_animation(lv_obj_t* icon, int speed_pct);

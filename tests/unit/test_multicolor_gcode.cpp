@@ -22,9 +22,7 @@
 
 using namespace helix::gcode;
 
-// ============================================================================
 // Parser Tests
-// ============================================================================
 
 TEST_CASE("MultiColor - Parse extruder_colour metadata", "[gcode][multicolor][parser]") {
     GCodeParser parser;
@@ -182,9 +180,7 @@ TEST_CASE("MultiColor - Palette transferred to ParsedGCodeFile", "[gcode][multic
     REQUIRE(result.tool_color_palette[2] == "#0000CC");
 }
 
-// ============================================================================
 // Geometry Builder Tests
-// ============================================================================
 
 TEST_CASE("MultiColor - Set tool color palette", "[gcode][multicolor][geometry]") {
     GeometryBuilder builder;
@@ -226,9 +222,7 @@ TEST_CASE("MultiColor - Build geometry with tool colors", "[gcode][multicolor][g
     }
 }
 
-// ============================================================================
 // Integration Tests
-// ============================================================================
 
 TEST_CASE("MultiColor - End-to-end integration", "[gcode][multicolor][integration]") {
     GCodeParser parser;

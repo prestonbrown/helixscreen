@@ -78,11 +78,8 @@ BackendCaps fresh_ams() {
 
 } // namespace
 
-// =============================================================================
 // Tier selection
-// =============================================================================
 
-// ---------------------------------------------------------------------------
 // Macro override precedence (Settings > Macro Buttons)
 //
 // A macro the USER assigned outranks a filament system that would otherwise own
@@ -90,7 +87,6 @@ BackendCaps fresh_ams() {
 // to disagree about this — plan_load() let bypass fall through to the macro tier
 // while plan_unload() gated tier 1 on the backend merely existing — so a custom
 // Unload macro was silently discarded on every AMS printer.
-// ---------------------------------------------------------------------------
 
 TEST_CASE("dispatch: a user-configured macro outranks the backend on both ops",
           "[filament][dispatch][macro_override]") {
@@ -192,7 +188,6 @@ TEST_CASE("plan_load: bypass reaches the macro even with a backend present",
     CHECK(plan.ams_call == AmsCall::None);
 }
 
-// ---------------------------------------------------------------------------
 // Bypass suppresses tier 1 for the BYPASS spool. It must not suppress it for a
 // lane the user named.
 //
@@ -207,7 +202,6 @@ TEST_CASE("plan_load: bypass reaches the macro even with a backend present",
 // the way -- unless the bypass spool is still across the toolhead, which no
 // amount of gcode can fix (the switch sits above the cutter and reads the
 // upstream piece; only the user's hand clears it).
-// ---------------------------------------------------------------------------
 
 TEST_CASE("plan_load: a named lane under bypass reaches the backend, not the external macro",
           "[filament][dispatch][tier][bypass]") {
@@ -244,6 +238,53 @@ TEST_CASE("plan_load: a named lane under bypass refuses while the bypass spool i
     CHECK(plan.ams_call == AmsCall::None);
 }
 
+// The backend's own refusal is decided before any tier, so the surfaces refuse
+// before they preheat or home, and it outranks BypassLoaded whatever the
+// toolhead reads.
+TEST_CASE("plan_load: a lane load the backend refuses is refused with the backend's error",
+          "[filament][dispatch][tier][bypass][refusal][bypass-load-refusal]") {
+    const bool threaded = GENERATE(false, true);
+    AmsSystemInfo sys = make_sys(4, kExternalSpoolSlot);
+    sys.filament_loaded = threaded;
+
+    BackendCaps caps = fresh_ams();
+    caps.requires_slot_selection_for_load = false;
+    caps.bypass_active = true;
+    caps.lane_load_refusal =
+        helix::AmsError(helix::AmsResult::WRONG_STATE, "tech", "user text", "what to do");
+
+    auto plan = plan_load(sys, caps, /*target_slot=*/1, /*macro_available=*/true,
+                          /*macro_user_configured=*/false);
+
+    CHECK(plan.tier == FilamentTier::Refused);
+    CHECK(plan.refusal == FilamentRefusal::BackendRefused);
+    CHECK(plan.ams_call == AmsCall::None);
+    CHECK(plan.backend_refusal.result == helix::AmsResult::WRONG_STATE);
+    CHECK(plan.backend_refusal.user_msg == "user text");
+}
+
+TEST_CASE("plan_load: a backend lane refusal leaves the user's macro and the bypass spool alone",
+          "[filament][dispatch][tier][bypass][refusal][bypass-load-refusal]") {
+    AmsSystemInfo sys = make_sys(4, kExternalSpoolSlot);
+    BackendCaps caps = fresh_ams();
+    caps.requires_slot_selection_for_load = false;
+    caps.bypass_active = true;
+    caps.lane_load_refusal =
+        helix::AmsError(helix::AmsResult::WRONG_STATE, "tech", "user text", "what to do");
+
+    SECTION("a user-configured macro outranks it") {
+        auto plan = plan_load(sys, caps, /*target_slot=*/1, /*macro_available=*/true,
+                              /*macro_user_configured=*/true);
+        CHECK(plan.tier == FilamentTier::Macro);
+    }
+    SECTION("a bypass spool load is not a lane load") {
+        auto plan = plan_load(sys, caps, kExternalSpoolSlot, /*macro_available=*/true,
+                              /*macro_user_configured=*/false);
+        CHECK(plan.tier == FilamentTier::Macro);
+        CHECK(plan.refusal == FilamentRefusal::None);
+    }
+}
+
 TEST_CASE("plan_load: a user-configured macro still outranks the lane-under-bypass rule",
           "[filament][dispatch][tier][bypass][macro_override]") {
     // The override is absolute by design; the new bypass arm sits below it.
@@ -275,9 +316,7 @@ TEST_CASE("plan_load: a backend that never wanted a slot is untouched by the byp
     CHECK(plan.tier == FilamentTier::Macro);
 }
 
-// =============================================================================
 // Tier 1: what the backend is actually asked to do
-// =============================================================================
 
 TEST_CASE("plan_load: nothing seated dispatches a plain load", "[filament][dispatch]") {
     AmsSystemInfo sys = make_sys(4, -1);
@@ -322,6 +361,27 @@ TEST_CASE("plan_load: a backend whose load swaps lanes itself gets Load, not cha
     CHECK(plan.ams_arg == 1); // the SLOT, not slot 1's mapped tool
 }
 
+TEST_CASE("load_is_swap: a backend's own swap shows a swap's steps", "[filament][dispatch][swap]") {
+    using helix::ui::load_is_swap;
+    BackendCaps swaps = fresh_ams();
+    swaps.needs_unload_before_load = true;
+    swaps.load_swaps_seated_lane = true;
+    AmsSystemInfo seated = make_sys(4, /*current_slot=*/0, /*mapped_tools=*/{0, 1, 2, 3});
+    seated.filament_loaded = true;
+    AmsSystemInfo empty_head = seated;
+    empty_head.filament_loaded = false;
+
+    const auto load = plan_load(seated, swaps, 1, true, false);
+    REQUIRE(load.ams_call == AmsCall::Load);
+    CHECK(load_is_swap(load, seated, swaps, 1));
+    CHECK_FALSE(load_is_swap(load, empty_head, swaps, 1));
+    CHECK_FALSE(load_is_swap(load, seated, swaps, 0)); // the seated lane itself
+
+    BackendCaps by_tool = swaps;
+    by_tool.load_swaps_seated_lane = false;
+    CHECK(load_is_swap(plan_load(seated, by_tool, 1, true, false), seated, by_tool, 1));
+}
+
 TEST_CASE("plan_load: a seated machine with no tool mapping loads the slot anyway",
           "[filament][dispatch][swap]") {
     // There is no tool number to change to, so the swap arm cannot fire.
@@ -329,8 +389,8 @@ TEST_CASE("plan_load: a seated machine with no tool mapping loads the slot anywa
     // show a swap on the stepper, and never load. One command goes to the
     // backend and the firmware decides: ACE's change_tool() IS
     // load_filament(), QIDI's load_filament() retracts the seated slot itself,
-    // and AFC's is `CHANGE_TOOL LANE={n}`. Happy Hare's `MMU_LOAD GATE={n}` will
-    // refuse, which is what allows_implicit_chaining()==false asks for (#1229).
+    // and AFC's is `CHANGE_TOOL LANE={n}`. Happy Hare refuses an unmapped gate
+    // the selector is not on in can_load_lane(), before this plan.
     AmsSystemInfo sys = make_sys(4, /*current_slot=*/0, /*mapped_tools=*/{0, -1, -1, -1});
     BackendCaps seated = fresh_ams();
     seated.needs_unload_before_load = true;
@@ -372,9 +432,7 @@ TEST_CASE("plan_load: reloading the seated slot itself is a plain load, not a sw
     CHECK(plan.ams_arg == 2);
 }
 
-// =============================================================================
 // Refusals
-// =============================================================================
 
 TEST_CASE("plan_load: unresolved slot refuses with SelectSlot", "[filament][dispatch][refusal]") {
     AmsSystemInfo sys = make_sys(4, -1);
@@ -385,9 +443,7 @@ TEST_CASE("plan_load: unresolved slot refuses with SelectSlot", "[filament][disp
     CHECK(plan.refusal == FilamentRefusal::SelectSlot);
 }
 
-// =============================================================================
 // Unload — deliberately asymmetric with load
-// =============================================================================
 
 TEST_CASE("plan_unload: a present backend owns the unload even under bypass",
           "[filament][dispatch][bypass]") {
@@ -424,9 +480,7 @@ TEST_CASE("plan_unload: no backend falls through to macro then raw gcode",
     CHECK(without.tier == FilamentTier::RawGcode);
 }
 
-// =============================================================================
 // Bypass / external spool — the -2 sentinel is a TARGET, not "no slot"
-// =============================================================================
 
 TEST_CASE("unload_target_is_loaded: bypass reads the aggregate, not per-slot sensors",
           "[filament][dispatch][bypass]") {
@@ -554,9 +608,7 @@ TEST_CASE("plan_unload: an unaccounted toolhead unloads from the active head, an
     CHECK(other.tier == FilamentTier::Refused);
 }
 
-// =============================================================================
 // Manual pull — which unloads leave filament for the user to remove by hand
-// =============================================================================
 
 TEST_CASE("unload_needs_manual_pull: only unloads with no lane to retract into",
           "[filament][dispatch][bypass]") {

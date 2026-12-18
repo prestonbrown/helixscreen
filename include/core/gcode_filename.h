@@ -65,6 +65,17 @@ std::string join_gcode_path(const std::string& dir, const std::string& filename)
 bool has_printable_extension(const std::string& filename);
 
 /**
+ * @brief Could a print job of this name be a file Moonraker holds?
+ *
+ * Moonraker prints only names ending in one of its VALID_GCODE_EXTS (.gcode,
+ * .g, .gco, .ufp, .nc), and the helix_print plugin adds .3mf. A job named
+ * otherwise (Kalico's PRINT_PA_TOWER runs as "PA tower") has no file, so no
+ * metadata, thumbnail or G-code to fetch. Wider than has_printable_extension(),
+ * which decides what the file list offers.
+ */
+bool names_a_print_file(const std::string& job_name);
+
+/**
  * @brief Strip G-code file extensions for display
  *
  * Removes common G-code extensions (.gcode, .g, .gco, .3mf, case-insensitive)
@@ -88,6 +99,26 @@ std::string strip_gcode_extension(const std::string& filename);
  */
 std::string get_display_filename(const std::string& path);
 
+/**
+ * @brief Drop the slicer metadata a slicer appends to its output name
+ *
+ * OrcaSlicer and its vendor forks name output "{name}_{filament}_{layer}_{time}",
+ * e.g. "bracket_Elegoo ASA _0.2_1h54m". The suffix is recognised by its last
+ * token, a print time ("1h54m", "45m", "2d3h12m", "1h2m3s"); only then are the
+ * tokens directly before it stripped while each is a layer height ("0.2",
+ * "0.28mm") or names a material type ("PLA", "Elegoo ASA ", "PETG-CF"). Tokens
+ * are separated by '_'. A name without a trailing time, or one that would be
+ * left empty, comes back unchanged; a printable extension is kept.
+ *
+ * For a job's name as shown, never for a lookup or a list of files: two files
+ * can share a stripped name.
+ */
+std::string strip_slicer_suffix(const std::string& name);
+
+/// The name a print job is shown by: get_display_filename() of @p path with
+/// strip_slicer_suffix() applied. Display only, like strip_slicer_suffix().
+std::string get_job_display_name(const std::string& path);
+
 /// True when @p text (UTF-8) holds a codepoint in one of the ranges of
 /// core/cjk_ranges.inc: CJK punctuation, kana, the unified ideographs and
 /// extension A, fullwidth ASCII and halfwidth katakana. Malformed sequences
@@ -110,7 +141,7 @@ void note_displayed_filename(std::string_view name);
  * When HelixScreen modifies a G-code file before printing (e.g., to add
  * filament change commands), it stores the modified file with patterns like:
  * - `.helix_print/full/dir/OriginalName.gcode` (HelixPrint plugin symlink)
- * - `.helix_print/OriginalName.gcode` (older plugin: bare filename)
+ * - `.helix_print/OriginalName.gcode` (bare filename: a link directly in the link directory)
  * - `.helix_temp/modified_123456789p_dir~sOriginalName.gcode` (full path kept)
  * - `.helix_temp/modified_123456789_OriginalName.gcode`
  * - `/tmp/helixscreen_mod_123456_OriginalName.gcode`
@@ -142,9 +173,10 @@ std::optional<std::string> trusted_original_path(const std::string& path);
  * @brief Is this path one of OUR rewritten temp copies of a user's G-code?
  *
  * True for the shapes resolve_gcode_filename() knows how to unwrap: a
- * `.helix_temp/modified_` prefix, the HelixPrint plugin's `.helix_print/`
- * symlink directory, a `/gcode_mod/mod_` path segment, or the legacy
- * `/tmp/helixscreen_mod_` prefix.
+ * `modified_` name under either staging directory (`.helix_temp`,
+ * `helix_staging`), the HelixPrint plugin's `.helix_print/` symlink
+ * directory, a `/gcode_mod/mod_` path segment, or a `/tmp/helixscreen_mod_`
+ * prefix.
  * Unlike resolve_gcode_filename(), this answers "is it a rewrite" rather than
  * "what was the original", so it is still true for a rewritten name whose
  * original cannot be recovered from the string. Only HelixScreen produces
@@ -192,9 +224,10 @@ void set_plugin_link_dir(const std::string& dir);
  * @brief Build the gcodes-root-relative path a rewritten copy is uploaded to.
  *
  * The ONE spelling of that name, and the reason it is a function rather than a
- * string each caller assembles: the post-print cleanup, the startup sweep and
- * resolve_gcode_filename() all recognise a staged copy BY THIS PREFIX. A path
- * built any other way is invisible to every one of them at once - its temp file
+ * string each caller assembles: the post-print cleanup and
+ * resolve_gcode_filename() recognize a staged copy BY THIS PREFIX, the startup
+ * sweep by the staging directory before it. A path built under any other
+ * directory is invisible to every one of them at once - its temp file
  * outlives the print and its name never resolves back to the original, so the
  * job the user started shows up under a name they have never seen.
  *
@@ -245,9 +278,11 @@ bool is_uploaded_rewrite_path(const std::string& path);
  *
  * A thumbnail source names the file whose media the current print should be
  * resolved from - the ORIGINAL, when what the printer reports is a rewritten
- * temp copy. Nothing retires it when a print ends, so both the media manager
- * and the print-status panel have to ask this of every incoming filename or
- * they resolve the next print through the previous print's name (#1339).
+ * temp copy. Nothing retires it when a print ends, so
+ * PrinterPrintState::recompute_effective_print_filename() asks this of every
+ * name the printer reports and drops the source when it answers false
+ * (#1339); kept, it would resolve the next print through the previous
+ * print's name.
  *
  * True when the source names the same file, when the reported path is one of
  * our own rewrites (which only ever belong to a print this app started), or

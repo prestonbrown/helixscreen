@@ -12,6 +12,7 @@
 #include "env_knobs.h"
 #include "hv/requests.h"
 #include "printer_detector.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "settings_manager.h"
 #include "system/child_process.h"
@@ -28,10 +29,6 @@
 #include <unistd.h>
 
 #include "hv/json.hpp"
-
-extern "C" {
-extern char** environ; // the libc environment, handed to posix_spawn
-}
 
 namespace helix::detection {
 
@@ -92,12 +89,14 @@ int run_detection_with_deadline(const std::vector<std::string>& argv, std::strin
         cargv.push_back(const_cast<char*>(a.c_str()));
     cargv.push_back(nullptr);
 
+    // A worker thread: environ is copied under the lock a TZ change takes.
+    auto env = ChildEnvironment::snapshot();
     posix_spawn_file_actions_t actions;
     posix_spawn_file_actions_init(&actions);
     posix_spawn_file_actions_adddup2(&actions, out_pipe[1], STDOUT_FILENO);
     posix_spawn_file_actions_addclose(&actions, out_pipe[0]);
     pid_t pid = -1;
-    const int rc = posix_spawn(&pid, argv[0].c_str(), &actions, nullptr, cargv.data(), environ);
+    const int rc = posix_spawn(&pid, argv[0].c_str(), &actions, nullptr, cargv.data(), env.envp());
     posix_spawn_file_actions_destroy(&actions);
     close(out_pipe[1]);
     if (rc != 0) {

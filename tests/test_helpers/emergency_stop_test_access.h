@@ -16,8 +16,35 @@
  */
 class EmergencyStopOverlayTestAccess {
   public:
+    static int machine_busy_count(const EmergencyStopOverlay& o) {
+        return o.machine_busy_count_;
+    }
     static RecoveryReason recovery_reason(const EmergencyStopOverlay& o) {
         return o.recovery_reason_;
+    }
+
+    /// The navbar E-Stop button's click handler.
+    static void handle_click(EmergencyStopOverlay& o) {
+        o.handle_click();
+    }
+
+    /// The confirmation dialog's own buttons.
+    static void estop_dialog_confirm_clicked() {
+        EmergencyStopOverlay::estop_dialog_confirm_clicked(nullptr);
+    }
+    static void estop_dialog_cancel_clicked() {
+        EmergencyStopOverlay::estop_dialog_cancel_clicked(nullptr);
+    }
+
+    /// The live confirmation dialog, or nullptr once it has been freed.
+    static lv_obj_t* confirmation_dialog(const EmergencyStopOverlay& o) {
+        return o.confirmation_dialog_.get();
+    }
+    static lv_obj_t* recovery_dialog(const EmergencyStopOverlay& o) {
+        return o.recovery_dialog_.get();
+    }
+    static bool show_recovery_for_main(EmergencyStopOverlay& o, RecoveryReason reason) {
+        return o.show_recovery_for_main(reason);
     }
 
     /// Reset to a known baseline so a test can observe the transition itself.

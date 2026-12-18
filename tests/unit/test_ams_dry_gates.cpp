@@ -122,20 +122,6 @@ TEST_CASE("The per-lane mock rig dries lanes one by one", "[ams][dryer][dry_gate
         CHECK(slot_state(*mock, 2) == ZoneDryingState::Complete);
         CHECK(slot_state(*mock, 3) == ZoneDryingState::Idle);
     }
-    SECTION("each lane's zone carries its own state") {
-        REQUIRE(mock->start_drying_request(
-                        {.temp_c = 50.0f, .duration_min = 60, .unit = 0, .gates = {1, 3}})
-                    .success());
-        const auto zones = mock->get_environment_zones(0);
-        REQUIRE(zones.size() == 4);
-        CHECK(zones[0].state == ZoneDryingState::Idle);
-        CHECK(zones[1].state == ZoneDryingState::Active);
-        CHECK(zones[1].dryer.active);
-        CHECK(zones[2].state == ZoneDryingState::Idle);
-        CHECK_FALSE(zones[2].dryer.active);
-        CHECK(zones[3].state == ZoneDryingState::Queued);
-        REQUIRE(mock->stop_drying(0).success());
-    }
     SECTION("stopping one lane hands the heater to the next") {
         REQUIRE(mock->start_drying_request(
                         {.temp_c = 50.0f, .duration_min = 60, .unit = 0, .gates = {1, 3}})

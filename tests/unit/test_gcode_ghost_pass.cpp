@@ -19,7 +19,6 @@
 
 using namespace helix::gcode;
 
-// ---------------------------------------------------------------------------
 // Characterization tests for the ghost pass.
 //
 // The ghost had no pixel coverage at all, which is awkward because it is the
@@ -32,7 +31,6 @@ using namespace helix::gcode;
 // These pin what the ghost currently draws, so that a refactor of the segment
 // loop can be shown to preserve it rather than argued to. They assert
 // properties, not golden bytes, except where determinism itself is the property.
-// ---------------------------------------------------------------------------
 
 namespace {
 

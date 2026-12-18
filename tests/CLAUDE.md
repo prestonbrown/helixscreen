@@ -41,7 +41,7 @@ XMLTestFixture            per-instance PrinterState / MoonrakerClient / Moonrake
 
 **Always derive from one of these.** A hand-rolled fixture that calls `lv_init_safe()` and
 `lv_display_create()` looks sufficient and is not — it silently skips the UpdateQueue
-lifecycle, and anything that defers work through `ui_queue_update()` **never runs**. There is
+lifecycle, and anything that defers work through `helix::ui::queue_update()` **never runs**. There is
 no error; the code under test simply does nothing and the test fails on a value that looks
 like a logic bug.
 
@@ -59,7 +59,7 @@ class MyFixture : public LVGLTestFixture {   // ← not a bare class
 
 ### Deferred work needs an explicit drain
 
-Anything routed through `ui_queue_update()` / `tok.defer()` runs on the next queue tick, not
+Anything routed through `helix::ui::queue_update()` / `tok.defer()` runs on the next queue tick, not
 at call time. Drain before asserting:
 
 ```cpp
@@ -102,6 +102,19 @@ wait that sleeps on the real clock *without* `lv_tick_inc()` leaves LVGL's clock
 `lv_async_call` one-shots (period 0) still fire, but no timer with a real period ever comes
 due, however long you wait.
 
+### A manager's backend comes from above
+
+A test that needs the handle of a manager's mock builds the manager around the mock it holds
+(`WiFiManager(std::make_unique<WifiBackendMock>(), silent)`) and hands the manager to the
+subject: the settings root takes both (`SettingsPanel::set_wifi_manager`,
+`SettingsPanel::set_ethernet_manager_factory`), and the network tile takes its WiFiManager in
+its constructor. A subject that reaches for the global manager itself gets the same seam, not
+a friend. `WiFiManager` asks a backend factory only where nothing above can hand one down, the
+global `get_wifi_manager()` and the wpa_supplicant fallback after INIT_FAILED; a case installs
+one for a scope with `WiFiManager::ScopedBackendFactory`, which puts the previous factory back
+when it ends, and there is no bare setter. Neither manager has a friend that hands out its
+backend.
+
 ---
 
 ## LVGL traps in tests
@@ -133,6 +146,14 @@ NavigationManager::instance().set_active(PanelId::Advanced);
 or `(widget, nullptr)` for an intentional lifecycle-less overlay. Tests run with
 `HELIX_STRICT_OVERLAY_CHECK`, so an unregistered push **aborts** rather than warning.
 
+**A binding to a dead subject fails the case.** `observer_refused_deinit_subject`,
+`observer_null_subject` and `subject_reinit_while_live` are strict
+(`test_helpers/strict_anomalies.h`); a case that provokes one on purpose holds
+`helix::test::AllowAnomaly`. Every case starts with the subjects the app brings up at
+startup live (`HelixTestFixture::reset_all()`), so seed values, never tear an app-lifetime
+owner down. To find what a run refuses, set `HELIX_ANOMALY_TALLY=<dir>`: each case appends
+its anomaly counts and the owner of every refused subject to `<dir>/tally-<pid>.tsv`.
+
 ---
 
 ## What to run when
@@ -163,10 +184,16 @@ every way of naming what you want. With no `F` it refuses rather than running ev
 `make test-run` runs nothing: it prints this choice and exits non-zero, because the
 shortest target name is the one people type, so it must not start a full run.
 
-`make land-gate` is the gate a batch landing runs on the combined result. Over `full-test-run`
-it adds CI's 8-shard C++ layout (a use-after-free can crash only next to CI's neighbours),
-`tests/ui`, the plugin and python suites, the generated-artefact checks and the quality sweep,
-which is how a branch goes green here and red on CI otherwise. It ends with a PASS/FAIL/TIMEOUT
+`make land-gate` is the gate a batch landing runs on the combined result. It runs what the
+change can reach: the C++ cases whose dependency files reach a changed file, in CI's 8-shard
+layout, the bats, python and plugin steps whose inputs changed, the `tests/ui` files whose
+screens the change reaches (a new ui test with screens of its own adds a `UI_TRIGGERS` row
+in `scripts/gate_select.py`), and the quality
+sweep; a docs-only change runs only the quality gates its paths wake. It prints the plan before it starts,
+each skipped step's row says why, and `HELIX_GATE_FULL=1` runs everything (the release gate
+does). The whole suites run nightly and on every push to main, which catch what a selection
+misses. The rule and its safety valves: `scripts/gate_select.py`'s header, and
+`docs/devel/BUILD_SYSTEM.md` § "What a landing gate runs". It ends with a PASS/FAIL/TIMEOUT
 table naming the commit it judged; `make land-gate STAGES=<step>[,<step>]` reruns failed steps on
 the same clean HEAD. Stages, logs and stamps: `scripts/land-gate.sh`, `build/land-gate/`.
 
@@ -205,21 +232,38 @@ specific here:
 
 ### A test earns its place
 
-A branch does not grow the suite: `scripts/check_test_budget.py` (pre-push and
-`land-gate`) measures the branch from its fork point and fails when
+A branch should not grow the suite:
 
-- **C++ test lines grow.** Pay for a new test by cutting or folding a weaker one. A branch
-  that adds a genuinely new subsystem grants itself lines with a commit message line
-  `Test-budget: +N <reason>`; the reason is what a reviewer reads.
-- **`TestAccess` references grow.** Seed and observe through the public API instead.
-- **`friend` declarations grow** in `src/` or `include/`.
+- **C++ test lines.** Pay for a new test by cutting or folding a weaker one.
+- **`TestAccess` references.** Seed and observe through the public API instead.
+- **`friend` declarations** in `src/` or `include/`.
+- **File size.** A C++ file over 1500 lines is split rather than grown.
+- **Assertions inside loops.** Catch2 writes a `--success` report one `write()` per token, so a
+  `REQUIRE` per pixel, frame or sample costs more than the test it is in.
+  `SAMPLE_REQUIRE(samples, expr, i)` with `samples.done(N)` (`tests/test_helpers/sample_checks.h`)
+  checks each sample and reports once; a pixel region is compared as one value.
 
-The same branch-relative shape caps file size: `scripts/check_growth_ratchets.py` fails a
-C++ file under `tests/` (or `src/`, `include/`) that ends the branch over 1500 lines and
-larger than it started, so a test file that size is split rather than grown.
+Nothing at commit, push or landing measures these, and no commit message line grants them
+(#2004): `scripts/ratchet_report.py` counts each weekly, so the totals are watched rather
+than gated. The judgment is the author's and the reviewer's.
 
 A case that buys nothing (`writing-tests` § "Before writing one") is the one to cut
-(prestonbrown/helixscreen#1965).
+(prestonbrown/helixscreen#1965). These do not earn a place: a case that pins copy (label
+text, a translated string) rather than behavior, one that only constructs or renders something
+another case already constructs, one that restates the implementation line by line, and a sweep that
+drives one branch hundreds of times. Delete them; do not maintain them. A construct-then-destroy
+case whose point is teardown (widget delete paths, observer and timer cleanup, the ASAN runs) is
+behavior, and says so in a one-line comment.
+
+### A test case has a time budget
+
+A case runs in under 100 ms, or it is tagged `[slow]` with a comment saying why. The measure is
+the median of the timing ledger's sweeps on zeus when it is quiet, never a single run, a CI
+runner or a device. The fast tier
+runs on every landing, so a case over budget is paid on every change anyone makes. A case
+that goes over budget is fixed or tagged in the change that made it slow.
+`docs/devel/plans/2026-11-30-test-time-and-dev-flow.md` adds the per-case timing ledger that
+reports offenders.
 
 ### Proving a test can fail
 
@@ -263,8 +307,12 @@ second-guessed.
 | `SURVIVED` | NO test detects it: a follow-up fix pins it |
 | `uncompilable` / `unreversible` | never judged by a test; never a kill |
 | `skipped (declaration-only)` | a revert that can only fail to compile; not built, unexamined |
-| `UNEXAMINED` | the run stopped first (`--max-minutes`, default 45, or its parent exited) |
+| `UNEXAMINED` | the run stopped first (`--max-minutes`, default and ceiling 120, or its parent exited) |
 | `NOT COVERED` | nothing mutates that path (`tests/`, `lib/`, anything outside `src/`, `include/`, `ui_xml/`, `assets/config/`, scripts) |
+
+A mutant green under its filter is asked once more of the `[slow]` cases that
+filter leaves out, so a line only a slow case reaches reads `killed` (with the
+note `[only [slow] cases detected it]`), not `SURVIVED`.
 
 The run answers `CLEAN` only when every hunk it built was mutated and every
 mutant died. Declaration-only skips do not stop a run being `CLEAN`, but they are
@@ -287,6 +335,13 @@ The full manual (base selection, workers and reflink copies, time caps and signa
 the full-suite result: `dependent` (passes in the suite, fails alone) and `pollution` (the
 reverse). Here it matters doubly, because any change to the case count reshuffles the
 shards and moves a test's accidental prerequisite into another one.
+
+Each isolated run writes its report to memory (a memfd where the host has one), as the
+suite's own report is written: Catch2 flushes a `--success` report one `write()` per token,
+and on a filesystem where a small write is dear the report costs more than the tests. For
+the same reason a file's time budget is `--timeout` plus a fixed allowance per assertion its
+cases made in the suite, so a file that asserts per pixel is judged rather than abandoned
+as hung. `HELIX_REPORT_DIRECT=1` has every run write its report to a file instead.
 
 `make test-vacuous` cannot see the semantic tautology (Catch2 expands `after <= before` to
 `1024 <= 1024`, which differs from the source), and `-Werror=type-limits` catches only the
@@ -361,6 +416,11 @@ test that wants scripted systemctl behaviour still calls `mock_command*` (its la
 to the same PATH slot wins); `HELIX_TEST_REAL_SYSTEMCTL=1` disables the shadow for
 debugging the helpers themselves.
 
+The tests in a file share that file's state and run one at a time. A run of bats by hand with
+`-j` passes `--no-parallelize-within-files`, as `make test-shell` does: without it bats runs a
+file's tests together, and `setup_suite.bash` refuses the run by name before any test starts
+(`test_bats_parallel_guard.bats`).
+
 ---
 
 ## Test isolation
@@ -369,12 +429,40 @@ Fixture ctor **and** dtor call `reset_all()`. Cross-test leaks through `UpdateQu
 ratcheted by `scripts/check_update_queue_leaks.py` — if you add a test that queues callbacks
 without draining, the nightly leak gate will name it.
 
+An environment variable or a working directory a case leaves changed is put back by the
+isolation listener (`tests/unit/test_isolation_listener.cpp`), reported as
+`[ISOLATION-LEAK] ... did not restore`, and fails the sweep and the nightly
+(`scripts/check_env_leaks.py`): take a `helix::ScopedEnv` (`test_helpers/scoped_env.h`) for
+each variable the case sets, and `chdir()` back from where the case started.
+
+The theme goes back too. A case may flip dark mode, apply another theme, turn glass on or
+start a preview; `restore_theme()` puts all of it back to what the first theme init
+established, from `LVGLTestFixture`'s destructor. A case that fails between two
+`theme_manager_toggle_dark_mode()` calls therefore cannot hand the other mode to what runs
+next, and a case that changes the theme for its own body needs no cleanup of its own. Where
+no theme init ran in the process there is no baseline and it puts no theme back: one applied
+without the fixtures stays applied.
+
 A test that forks keeps every Catch2 macro on the parent side: fork, run the child block
 to `_exit()`, and only then `REQUIRE(pid > 0)`. A macro evaluated in the child is
 reported by the child, and Catch2's XML writer flushes each element into the report file
 description the child shares, so a `--success` report (`make suite-report`) comes out
 with the child's elements spliced into the parent's. `lint_fork_assertions` in
 `scripts/code_lint.sh` enforces it (`qc_test_lint`).
+
+Shards and suites run in separate processes on one machine at the same time, so nothing a
+case touches may be shared between processes: a temp file or directory lives under the run's
+own `mkdtemp` directory, never at a fixed `/tmp` path. A process-wide value a case changes (an
+environment variable, a cached answer, a singleton's mode) is put back by the case or its
+fixture, and a cached answer is settled on the process's own state before the case changes
+what it reads. `scripts/check_test_tmp_paths.py` (`qc_test_tmp_paths`) enforces the first half: a
+`/tmp` path literal in a test carries something of the process's own (an `XXXXXX` template,
+`getpid()`, `unique_suffix()`, `helix::test::ScopedTempDir`), or is only compared, or is marked
+`// FIXED_TMP_OK: <reason>` on its line or the line above.
+
+A red that goes away on a rerun is a bug with an owner, not a pass: `make flake-hunt` runs the
+fast tier in random order for six rounds on the test host and names each such case with the
+command that runs its shard again; fix the cause in its own change.
 
 XML subjects still register into LVGL's **global** scope (per-test scopes are blocked by LVGL
 internals). Each test refreshes them with `init_subjects(true)`.
@@ -392,7 +480,22 @@ about (`writing-tests` § "Lint gates and checkers").
 A gate that must not match inside comments or string literals blanks them with
 `scripts/source_strip.py` (`blank_cxx`, `blank_xml_comments`), never a private copy.
 
-quality-checks.sh runs every gate over the real tree (pre-push, land-gate, CI), so a
+A gate that takes a list of paths reads it one record at a time from a NUL-separated
+list: `qc_cxx_sources` or `qc_xml_files` (`scripts/qc/_lib.sh`), or
+`git diff --cached --name-only -z` for the staged paths, taken with
+`while IFS= read -r -d '' f`, and filter them with `case` or `[[ =~ ]]`. Never
+`for f in $LIST`, never a newline list and never `grep -z` or `sort -z`: the first two
+split a path with a space in it into names that match nothing and the file passes the
+gate, and the hook runs on a Mac, whose BSD grep reads `-z` as decompress and whose
+sort has no `-z`. `tests/shell/test_xargs_portable_gates.bats` pins all three; the
+cases with a space in a path in `tests/shell/test_commit_hook_staged_content.bats`
+pin the behavior.
+
+quality-checks.sh runs every gate over the real tree in a full sweep (a push to main,
+`release/*` or a tag, land-gate, CI); at a commit (`--staged-only`) it runs only the
+per-file tier, `QC_PER_FILE`, each gate on the staged content as the commit will hold it
+(`tests/shell/test_commit_hook_staged_content.bats`), and a gate that needs other files
+belongs to `QC_WHOLE_TREE` (`tests/shell/test_quality_tiers.bats`). A
 meta-test pins behaviour on fixtures and the `scripts/qc/` wiring, never the repo verdict. Lints too small for a script of their own are functions in
 `scripts/code_lint.sh`, run as `qc_code_lint`, `qc_test_lint` and `qc_ui_lint`, with
 their fixture tests in `test_code_lint.bats`.
@@ -405,11 +508,12 @@ makefiles), each with the paths it exercises. `scripts/bats_select.py` picks wha
 every file NOT listed (product: installer, uninstaller, launcher, platform hooks, plugin
 install, device scripts), plus each listed file whose own path or trigger paths differ from
 the fork point (`scripts/diff_base.py`), uncommitted and untracked files included. A change to
-`helpers.bash`, `setup_suite.bash`, `fixtures/`, the table or the selector runs every file.
+`helpers.bash`, `setup_suite.bash`, `fixtures/` or the selector runs every file; a table edit runs the files whose rows changed.
 
 | Who | What runs |
 |---|---|
-| `make test-shell`, `full-test-run`, `land-gate` | the selection, from the fork point (`BATS_BASE=<ref>` overrides) |
+| `make test-shell`, `full-test-run` | the selection, from the fork point (`BATS_BASE=<ref>` overrides) |
+| `land-gate` (`BATS_GATE=1`) | the selection, with product files only when the change reaches them: a change confined to the app's C++ and XML, the C++ and pytest suites and docs runs a product file that names a changed path or drives the built app |
 | build.yml (push, PR) | the selection, from the PR's base or the commit before the push |
 | release.yml | product files only (`BATS_BASE=HEAD`) |
 | nightly.yml, `BATS_ALL=1` | every file, so a trigger the table is missing is caught within a day |

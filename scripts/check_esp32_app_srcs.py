@@ -85,13 +85,19 @@ Exit 0 when the manifest and exclusion baseline cover src/ exactly, 1 otherwise.
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import re
 import shutil
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from qc_file_cache import FileCache, digest  # noqa: E402
+from source_strip import blank_cxx  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_MANIFEST = REPO_ROOT / "firmware/helixscreen-esp32/components/helixapp/app_srcs.txt"
@@ -114,8 +120,8 @@ DEFAULT_FILE_REASON = "not in the v1 Core+AMS cut"
 
 # Each of these in a compiled file links libstdc++'s std::locale machinery (~150K of
 # facets, built all at once on first use) into the image: iostreams and <regex>
-# directly, <filesystem> through path's wide codecvt. core/text_io.h, helix_regex.h and
-# helix_fs.h replace them. Headers reached indirectly are caught by the map check
+# directly, <filesystem> through path's wide codecvt. core/file_io.h (file streams),
+# core/text_io.h (string streams), helix_regex.h and helix_fs.h replace them. Headers reached indirectly are caught by the map check
 # in scripts/check_esp32_size.py.
 LOCALE_INCLUDE = re.compile(
     r"^\s*#\s*include\s*<(sstream|fstream|iostream|istream|ostream|iomanip|regex|filesystem|locale)>",
@@ -149,7 +155,10 @@ EXCEPTION_CONSTRUCT = re.compile(r"\btry\s*\{|\bcatch\s*\(|\bthrow\b(?!_)")
 STRING_LITERAL = re.compile(r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'')
 # Defined by the toolchain or IDF on every firmware compile, or never defined there.
 FIRMWARE_TOOLCHAIN_DEFINES = {"ESP_PLATFORM": "1"}
-FIRMWARE_UNDEFINED = {"__cpp_exceptions", "HELIX_ENABLE_MOCKS", "__APPLE__", "__ANDROID__"}
+# include/platform_build.h derives HELIX_SANDBOXED_APP_BUILD and HELIX_MACOS_BUILD from
+# __ANDROID__, __APPLE__ and HELIX_PLATFORM_IOS alone, so none of them is set there.
+FIRMWARE_UNDEFINED = {"__cpp_exceptions", "HELIX_ENABLE_MOCKS", "__APPLE__", "__ANDROID__",
+                      "HELIX_PLATFORM_IOS", "HELIX_SANDBOXED_APP_BUILD", "HELIX_MACOS_BUILD"}
 
 
 def native_only_flags(repo: Path, cmake_text: str) -> set[str]:
@@ -248,8 +257,11 @@ def firmware_code_lines(text: str, defines: dict[str, str | None], includes: boo
     whose condition this cannot evaluate counts as compiled. With `includes`,
     compiled #include directives are yielded too.
     """
-    stack, in_block_comment = [], False
-    lines = text.splitlines()
+    stack = []
+    # Comments are blanked over the whole file first, so a block comment that
+    # opens or closes mid-line, or a quote inside a comment, never reaches the
+    # per-line preprocessor walk below.
+    lines = blank_cxx(text, strings="keep").splitlines()
     for lineno, raw in enumerate(lines, 1):
         line = raw
         if line.lstrip().startswith("#"):
@@ -257,13 +269,9 @@ def firmware_code_lines(text: str, defines: dict[str, str | None], includes: boo
                 line = line[:-1] + " " + lines[lineno]
                 lines[lineno] = ""
                 lineno += 1
-        if in_block_comment:
-            if "*/" not in line:
-                continue
-            line, in_block_comment = line.split("*/", 1)[1], False
         stripped = line.strip()
         if stripped.startswith("#"):
-            directive = re.sub(r"\s+", " ", stripped[1:].split("//", 1)[0]).strip()
+            directive = re.sub(r"\s+", " ", stripped[1:]).strip()
             # Each frame: [does the firmware compile this branch (None = unknown),
             #              has an earlier branch of this #if been compiled,
             #              could an earlier branch have been compiled].
@@ -288,10 +296,7 @@ def firmware_code_lines(text: str, defines: dict[str, str | None], includes: boo
                   and not any(frame[0] is False for frame in stack)):
                 yield lineno, stripped
             continue
-        code = STRING_LITERAL.sub('""', line).split("//", 1)[0]
-        if "/*" in code:
-            code, rest = code.split("/*", 1)
-            in_block_comment = "*/" not in rest
+        code = STRING_LITERAL.sub('""', line)
         if any(frame[0] is False for frame in stack):
             continue
         yield lineno, code
@@ -521,10 +526,7 @@ def compute(manifest: Path, exclusions: Path, src_root: Path) -> Findings:
         if f in compiled:
             for m in LOCALE_INCLUDE.finditer(text):
                 locale_includes.append((f, text.count("\n", 0, m.start()) + 1, m.group(1)))
-        for lineno, line in enumerate(text.splitlines(), 1):
-            code = line.split("//", 1)[0]
-            if code.lstrip().startswith("*"):
-                continue
+        for lineno, code in enumerate(blank_cxx(text, strings="keep").splitlines(), 1):
             for pattern, why, fix in ABORTING_CALLS:
                 if pattern.search(code):
                     aborting_calls.append((f, lineno, why, fix))
@@ -557,6 +559,7 @@ def load_link_baseline(path: Path) -> tuple[set[tuple[str, str, str]], int | Non
 
 IDENTIFIER = re.compile(r"[A-Za-z_]\w*")
 INCLUDE = re.compile(r'^\s*#\s*include\s*["<]([^">]+)[">]', re.M)
+USING_ALIAS = re.compile(r"\busing\s+(\w+)\s*=([^;]*);")
 
 
 def object_path(obj_root: Path, rel: str) -> Path:
@@ -595,18 +598,33 @@ def older_than_inputs(objects: dict[str, Path], base: Path) -> list[str]:
     return stale
 
 
-def nm_symbols(objects: dict[str, Path], flag: str) -> dict[str, set[str]]:
-    """rel -> symbols `nm <flag>` lists for that object."""
+def nm_symbols(objects: dict[str, Path], flag: str,
+               weak: bool | None = None) -> dict[str, set[str]]:
+    """rel -> symbols `nm <flag>` lists for that object.
+
+    `weak` True keeps only the weak undefined references (nm type `w` or `v`), False
+    leaves them out, None keeps every symbol. A weak undefined reference links whether
+    or not anything defines the symbol, and resolves to null when nothing does.
+
+    The objects go to nm in batches of 200, four at a time: one nm over thousands of
+    objects is the slowest step of the link check.
+    """
     by_path = {str(p): rel for rel, p in objects.items()}
     out: dict[str, set[str]] = {rel: set() for rel in objects}
     paths = list(by_path)
-    for i in range(0, len(paths), 500):
-        res = subprocess.run(["nm", "-A", "-P", flag, *paths[i:i + 500]],
-                             capture_output=True, text=True, check=True)
-        for line in res.stdout.splitlines():
+
+    def run(batch: list[str]) -> str:
+        return subprocess.run(["nm", "-A", "-P", flag, *batch],
+                              capture_output=True, text=True, check=True).stdout
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        listings = list(pool.map(run, [paths[i:i + 200] for i in range(0, len(paths), 200)]))
+    for listing in listings:
+        for line in listing.splitlines():
             obj, _, rest = line.partition(": ")
-            if rest:
-                out[by_path[obj]].add(rest.split()[0])
+            fields = rest.split()
+            if fields and (weak is None or (fields[1:2] in (["w"], ["v"])) == weak):
+                out[by_path[obj]].add(fields[0])
     return out
 
 
@@ -639,26 +657,52 @@ VARIABLE_DEFINITION = re.compile(r"^[ \t]*(?:(?:static|extern|const|constexpr|in
                                  r"((?:\w+::)*\w+)\s*(?:[{=;\[])", re.M)
 
 
-def defined_functions(code: str) -> set[str]:
+PAREN = re.compile(r"[()]")
+QUALIFIED_CALLEE = re.compile(r"(?<![\w.>:~])((?:\w+::)+~?\w+)\s*\(")
+
+
+def defined_functions(code: str, callee: re.Pattern = CALLEE) -> set[str]:
     """Names, as written (`Cls::fn`, `fn`), of each function `code` gives a body.
 
     A name counts when its closing parenthesis is followed, past cv/noexcept
     qualifiers, by `{`, a constructor's `:` or `= default`. A call is followed by
     `;`, `)`, `.` or an operator instead. Namespace-scope variables count too: a
     declaration with a type before the name and an initializer or `;` after it.
+    `callee` narrows the names considered (QUALIFIED_CALLEE: class members only).
     """
     out = set(VARIABLE_DEFINITION.findall(code))
-    for m in CALLEE.finditer(code):
+    for m in callee.finditer(code):
         if m.group(1).rsplit("::", 1)[-1] in NOT_A_FUNCTION:
             continue
-        depth, k = 0, m.end() - 1
-        while k < len(code):
-            depth += {"(": 1, ")": -1}.get(code[k], 0)
+        depth, k = 0, len(code)
+        for p in PAREN.finditer(code, m.end() - 1):
+            depth += 1 if p.group() == "(" else -1
             if depth == 0:
+                k = p.start()
                 break
-            k += 1
         if AFTER_PARAMS.match(code, k + 1):
             out.add(m.group(1))
+    return out
+
+
+def firmware_local_code(firmware_root: Path, defines: dict[str, str | None],
+                        include_dirs: list[Path]) -> dict[Path, str]:
+    """Each firmware-tree source's compiled code, comments and strings blanked.
+
+    A single-header library defines its functions in the source that sets its
+    *_IMPLEMENTATION macro before including it, so that header's code joins the source's.
+    """
+    out = {}
+    for p in sorted(firmware_root.rglob("*")):
+        if p.suffix not in SRC_SUFFIXES:
+            continue
+        text = p.read_text(errors="replace")
+        if re.search(r"^\s*#\s*define\s+\w+_IMPLEMENTATION\b", text, re.M):
+            for header in re.findall(r'^\s*#\s*include\s*"([^"]+)"', text, re.M):
+                hits = [d / header for d in (p.parent, *include_dirs) if (d / header).is_file()]
+                if hits:
+                    text += "\n" + hits[0].read_text(errors="replace")
+        out[p] = "\n".join(c for _, c in firmware_code_lines(text, defines))
     return out
 
 
@@ -673,9 +717,30 @@ def firmware_defines_symbol(parts: list[str], defined: set[str], namespaces: set
     return name in defined and (len(parts) == 1 or parts[-2] in namespaces)
 
 
+# Weak hooks the firmware leaves undefined on purpose, each with the macro that
+# compiles its callers in. A weak reference to one passes only while the firmware
+# leaves that macro off; with it on, the hook would resolve to null like any other.
+OPTIONAL_WEAK_HOOKS = {
+    # lvgl_thread_check_hook.patch; the firmware's lv_conf.h leaves it at 0.
+    "helix_lvgl_thread_check": "LV_HELIX_THREAD_CHECK",
+}
+
+
+def firmware_enables(macro: str, firmware_root: Path, defines: dict[str, str | None]) -> bool:
+    """Whether the firmware turns `macro` on: a compile definition, or a `#define` to
+    anything but 0 in a firmware-tree source or header."""
+    if macro in defines:
+        return defines[macro] is not None and defines[macro] != "0"
+    on = re.compile(rf"^\s*#\s*define\s+{macro}\b(?!\s+0\b)", re.M)
+    return any(on.search(p.read_text(errors="replace"))
+               for p in sorted(firmware_root.rglob("*"))
+               if p.suffix in (*SRC_SUFFIXES, ".h") and p.is_file())
+
+
 @dataclass
 class LinkFindings:
     new: list[tuple[str, str, str]] = field(default_factory=list)  # (listed, excluded, symbol)
+    null_weak: list[tuple[str, str]] = field(default_factory=list)  # (listed, symbol)
     stale_baseline: list[tuple[str, str, str]] = field(default_factory=list)
     over_ceiling: tuple[int, int | None] | None = None  # (entries, ceiling)
     missing_objects: list[str] = field(default_factory=list)
@@ -718,7 +783,8 @@ def compute_link(manifest: Path, exclusions: Path, src_root: Path, obj_root: Pat
     if found.missing_objects or found.stale_objects:
         return found
 
-    undefined = nm_symbols(listed_objs, "--undefined-only")
+    undefined = nm_symbols(listed_objs, "--undefined-only", weak=False)
+    weak_refs = nm_symbols(listed_objs, "--undefined-only", weak=True)
     supplied = {sym for syms in nm_symbols(listed_objs, "--defined-only").values()
                 for sym in syms}
     owner: dict[str, str] = {}
@@ -727,11 +793,14 @@ def compute_link(manifest: Path, exclusions: Path, src_root: Path, obj_root: Pat
             owner.setdefault(sym, f)
     wanted = sorted({sym for syms in undefined.values() for sym in syms
                      if sym in owner and sym not in supplied})
-    if not wanted:
+    unsupplied_weak = sorted((f, sym) for f, syms in weak_refs.items() for sym in syms
+                             if sym not in supplied)
+    if not wanted and not unsupplied_weak:
         found.stale_baseline = sorted(baseline)
         return found
-    demangled = dict(zip(wanted, subprocess.run(
-        ["c++filt"], input="\n".join(wanted), capture_output=True, text=True,
+    to_demangle = sorted(set(wanted) | {sym for _, sym in unsupplied_weak})
+    demangled = dict(zip(to_demangle, subprocess.run(
+        ["c++filt"], input="\n".join(to_demangle), capture_output=True, text=True,
         check=True).stdout.splitlines()))
 
     cmake = manifest.parent / "CMakeLists.txt"
@@ -739,57 +808,89 @@ def compute_link(manifest: Path, exclusions: Path, src_root: Path, obj_root: Pat
     base = src_root.parent
     defines = firmware_defines(cmake_text, base)
     include_dirs = [base / d for d in re.findall(r"\$\{REPO_ROOT\}/([\w./-]+)", cmake_text)]
-    firmware_defined: set[str] = set()
-    firmware_namespaces: set[str] = set()
-    for p in sorted(firmware_root.rglob("*")):
-        if p.suffix not in SRC_SUFFIXES:
-            continue
-        text = p.read_text(errors="replace")
-        # A single-header library defines its functions in the source that sets
-        # its *_IMPLEMENTATION macro before including it.
-        if re.search(r"^\s*#\s*define\s+\w+_IMPLEMENTATION\b", text, re.M):
-            for header in re.findall(r'^\s*#\s*include\s*"([^"]+)"', text, re.M):
-                hits = [d / header for d in (p.parent, *include_dirs) if (d / header).is_file()]
-                if hits:
-                    text += "\n" + hits[0].read_text(errors="replace")
-        code = "\n".join(c for _, c in firmware_code_lines(text, defines))
-        firmware_defined |= defined_functions(code)
-        for ns in re.findall(r"\bnamespace\s+([\w:]+)", code):
-            firmware_namespaces |= set(ns.split("::"))
+    local_code = firmware_local_code(firmware_root, defines, include_dirs).values()
+    firmware_defined = {name for code in local_code for name in defined_functions(code)}
+    firmware_namespaces = {part for code in local_code
+                           for ns in re.findall(r"\bnamespace\s+([\w:]+)", code)
+                           for part in ns.split("::")}
     firmware_classes = {d.split("::")[-2] for d in firmware_defined if "::" in d}
+
+    for f, sym in unsupplied_weak:
+        parts = symbol_name(demangled[sym])
+        if firmware_defines_symbol(parts, firmware_defined, firmware_namespaces):
+            continue
+        gate = OPTIONAL_WEAK_HOOKS.get(sym)
+        if gate and not firmware_enables(gate, firmware_root, defines):
+            continue
+        found.null_weak.append((f, demangled[sym]))
+
     header_dirs = [base / "include", *include_dirs]
     forced = [base / h for h in re.findall(r"-include\b[^$]*?\$\{REPO_ROOT\}/([\w./-]+)",
                                            cmake_text, re.S) if (base / h).is_file()]
-    header_words: dict[Path, set[str]] = {}
-    header_live_words: dict[Path, set[str]] = {}
-    header_includes: dict[tuple[Path, bool], list[Path]] = {}
+    # Headers travel as path strings: hashing a Path costs more than the rest of a
+    # closure walk over a few thousand of them.
+    header_includes: dict[tuple[str, bool], list[str]] = {}
+    resolved: dict[tuple[str, str], str | None] = {}
+    facts: dict[str, dict] = {}
+    dirs = [str(d) for d in header_dirs]
+    cache = FileCache("esp32_link_facts", [Path(__file__), Path(__file__).with_name("qc_file_cache.py")])
+    reading = "firmware:" + digest(json.dumps(sorted(defines.items(), key=str)))
 
-    def resolve(names, includer: Path) -> list[Path]:
-        return [Path(os.path.normpath(hits[0])) for h in names
-                if (hits := [d / h for d in (includer.parent, *header_dirs) if (d / h).is_file()])]
+    def file_facts(text: str) -> dict:
+        """What the link check reads from one source or header, under the firmware's
+        defines: its identifiers (raw, and with comments and strings blanked), the
+        identifiers and #include names in the branches the firmware compiles, every
+        #include name, and each `using Alias = ...;` with the words it names."""
+        code = STRING_LITERAL.sub('""', blank_cxx(text, strings="keep"))
+        return {
+            "raw_words": sorted(set(IDENTIFIER.findall(text))),
+            "words": sorted(set(IDENTIFIER.findall(code))),
+            "live_words": sorted({w for _, c in firmware_code_lines(text, defines)
+                                  for w in IDENTIFIER.findall(c)}),
+            "inc_live": [h for _, c in firmware_code_lines(text, defines, includes=True)
+                         for h in INCLUDE.findall(c)],
+            "inc_all": INCLUDE.findall(text),
+            "usings": [[a, sorted(set(IDENTIFIER.findall(rhs)))]
+                       for a, rhs in USING_ALIAS.findall(text)],
+        }
 
-    def words_of(header: Path) -> set[str]:
+    def facts_of(p: str) -> dict:
+        if p not in facts:
+            f = cache.get(Path(p), reading, file_facts)
+            facts[p] = {"raw_words": set(f["raw_words"]), "words": set(f["words"]),
+                        "live_words": set(f["live_words"]), "inc_live": f["inc_live"],
+                        "inc_all": f["inc_all"],
+                        "usings": [(a, set(named)) for a, named in f["usings"]]}
+        return facts[p]
+
+    def resolve_one(h: str, here: str) -> str | None:
+        key = (here, h)
+        if key not in resolved:
+            hit = next((os.path.join(d, h) for d in (here, *dirs)
+                        if os.path.isfile(os.path.join(d, h))), None)
+            resolved[key] = os.path.normpath(hit) if hit else None
+        return resolved[key]
+
+    def resolve(names, includer: str) -> list[str]:
+        here = os.path.dirname(includer)
+        return [r for h in names if (r := resolve_one(h, here)) is not None]
+
+    def usings_of(header: str) -> list[tuple[str, set[str]]]:
+        """Each `using Alias = ...;` in the header: the alias and the words it names."""
+        return facts_of(header)["usings"]
+
+    def words_of(header: str) -> set[str]:
         """Every identifier the header spells, in any branch."""
-        if header not in header_words:
-            code = STRING_LITERAL.sub('""', header.read_text(errors="replace"))
-            code = re.sub(r"/\*.*?\*/|//[^\n]*", " ", code, flags=re.S)
-            header_words[header] = set(IDENTIFIER.findall(code))
-        return header_words[header]
+        return facts_of(header)["words"]
 
-    def live_words_of(header: Path) -> set[str]:
+    def live_words_of(header: str) -> set[str]:
         """The identifiers in the header's branches the firmware compiles."""
-        if header not in header_live_words:
-            header_live_words[header] = {
-                w for _, c in firmware_code_lines(header.read_text(errors="replace"), defines)
-                for w in IDENTIFIER.findall(c)}
-        return header_live_words[header]
+        return facts_of(header)["live_words"]
 
-    def includes_of(text: str, includer: Path, live: bool) -> list[Path]:
-        names = ([h for _, c in firmware_code_lines(text, defines, includes=True)
-                  for h in INCLUDE.findall(c)] if live else INCLUDE.findall(text))
-        return resolve(names, includer)
+    def includes_of(path: str, live: bool) -> list[str]:
+        return resolve(facts_of(path)["inc_live" if live else "inc_all"], path)
 
-    def closure(roots: list[Path], live: bool) -> set[Path]:
+    def closure(roots: list[str], live: bool) -> set[str]:
         """Every header `roots` reach, through compiled branches only when `live`."""
         out, todo = set(), list(roots)
         while todo:
@@ -798,7 +899,7 @@ def compute_link(manifest: Path, exclusions: Path, src_root: Path, obj_root: Pat
                 continue
             out.add(h)
             if (h, live) not in header_includes:
-                header_includes[(h, live)] = includes_of(h.read_text(errors="replace"), h, live)
+                header_includes[(h, live)] = includes_of(h, live)
             todo += header_includes[(h, live)]
         return out
 
@@ -807,20 +908,29 @@ def compute_link(manifest: Path, exclusions: Path, src_root: Path, obj_root: Pat
         syms = sorted(undefined[f] & demangled.keys())
         if not syms:
             continue
-        text = (base / f).read_text(errors="replace")
-        words = set(IDENTIFIER.findall(text))
-        live_words = {w for _, c in firmware_code_lines(text, defines)
-                      for w in IDENTIFIER.findall(c)}
-        src = base / f
-        live_headers = closure(forced + includes_of(text, src, True), True)
-        all_headers = live_headers | closure(includes_of(text, src, False), False)
+        src = str(base / f)
+        words = facts_of(src)["raw_words"]
+        live_words = facts_of(src)["live_words"]
+        live_headers = closure([str(h) for h in forced] + includes_of(src, True), True)
+        all_headers = live_headers | closure(includes_of(src, False), False)
 
-        def dead(word: str) -> bool:
+        def aliases_of(word: str) -> set[str]:
+            """Names a header gives `word` with `using Alias = ...word;`."""
+            return {a for h in all_headers for a, named in usings_of(h) if word in named}
+
+        def dead(word: str, _seen: frozenset = frozenset()) -> bool:
             """Every mention of `word` sits in a branch the firmware does not compile.
 
             A name the source never spells comes from an inline in a header; it is
             dead when some header mentions it and none the firmware compiles does.
+            A source that reaches the type through a header alias is judged by the
+            alias's mentions too.
             """
+            alias = aliases_of(word) - _seen - {word}
+            if alias:
+                if not all(dead(a, _seen | {word}) for a in alias):
+                    return False
+                return word not in live_words
             if word in words:
                 return word not in live_words
             return (any(word in words_of(h) for h in all_headers)
@@ -844,6 +954,7 @@ def compute_link(manifest: Path, exclusions: Path, src_root: Path, obj_root: Pat
             if edge not in seen and edge not in baseline:
                 found.new.append(edge)
             seen.add(edge)
+    cache.save()
     found.stale_baseline = sorted(baseline - seen)
     return found
 
@@ -858,6 +969,15 @@ def report_link(f: LinkFindings) -> None:
         print("\n      Guard the call with the subsystem's HELIX_HAS_* macro, compile the "
               "defining file\n      on the firmware (move it to app_srcs.txt), or stub it in "
               "firmware/helixscreen-esp32/.", file=sys.stderr)
+    if f.null_weak:
+        print(f"FAIL: {len(f.null_weak)} weak reference(s) from firmware-listed files that "
+              "nothing in the firmware link defines:", file=sys.stderr)
+        for user, symbol in sorted(f.null_weak):
+            print(f"        {user}  weak ref to undefined {symbol}: resolves to null",
+                  file=sys.stderr)
+        print("\n      Define it on the firmware, or, for a hook the firmware leaves out on "
+              "purpose,\n      add it to OPTIONAL_WEAK_HOOKS with the macro that compiles "
+              "its callers in.", file=sys.stderr)
     if f.stale_baseline:
         print(f"FAIL: {len(f.stale_baseline)} link baseline entr(ies) no longer occur; "
               "delete them and lower max-edges:", file=sys.stderr)
@@ -970,8 +1090,8 @@ def report(f: Findings) -> None:
               file=sys.stderr)
         for path, lineno, header in f.locale_includes:
             print(f"        {path}:{lineno}: <{header}>", file=sys.stderr)
-        print("\n      Use core/text_io.h (streams), helix_regex.h (<regex>) or helix_fs.h "
-              "(<filesystem>).", file=sys.stderr)
+        print("\n      Use core/file_io.h (file streams), core/text_io.h (string streams), "
+              "helix_regex.h (<regex>) or helix_fs.h (<filesystem>).", file=sys.stderr)
     if f.aborting_calls:
         print(f"FAIL: {len(f.aborting_calls)} call(s) in firmware-compiled files that abort the "
               "ESP32 image,\n      which is built without exceptions:", file=sys.stderr)
@@ -1054,7 +1174,7 @@ def main() -> int:
             return 2
         if ceiling is None or len(baseline) > ceiling:
             lf.over_ceiling = (len(baseline), ceiling)
-        if lf.new or lf.stale_baseline or lf.over_ceiling:
+        if lf.new or lf.null_weak or lf.stale_baseline or lf.over_ceiling:
             report_link(lf)
             return 1
         print(f"OK: no firmware-listed object references a symbol only an excluded file "

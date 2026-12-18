@@ -27,6 +27,7 @@
 #include "../../lvgl/lvgl.h"
 #include "../lvgl_test_fixture.h"
 #include "../ui_test_utils.h"
+#include "mock/moonraker_client_mock_impl.h"
 
 #include <atomic>
 #include <chrono>
@@ -56,9 +57,7 @@ PrinterDiscovery u1() {
 
 } // namespace
 
-// ============================================================================
 // Capability gate
-// ============================================================================
 
 TEST_CASE("PA calibration is unsupported on a printer with no measuring firmware",
           "[pa_calibration]") {
@@ -238,9 +237,7 @@ TEST_CASE("PA plausibility band brackets a healthy direct-drive value", "[pa_cal
     REQUIRE_FALSE(pacal::is_plausible(hw, 0.0f));
 }
 
-// ============================================================================
 // Collector
-// ============================================================================
 
 class PACalibrateTestFixture : public LVGLTestFixture {
   public:
@@ -251,28 +248,30 @@ class PACalibrateTestFixture : public LVGLTestFixture {
         api_ = std::make_unique<MoonrakerAPI>(mock_client_, state_);
 
         hw_ = u1();
-        proc_ = pacal::procedure_for(hw_, 0, 245).value();
     }
     ~PACalibrateTestFixture() {
+        run_.reset();
         api_.reset();
     }
 
+    /// Through pacal::start_run, as the calibration panel starts it.
     void start() {
-        cancel_ = api_->advanced().start_pa_calibrate(
-            proc_,
-            [this](float k) {
-                captured_k_ = k;
-                result_received_.store(true);
-            },
-            [this](const MoonrakerError& err) {
-                captured_error_ = err.message;
-                error_received_.store(true);
-            },
-            [this](int attempt, int expected, float k_so_far) {
-                attempts_.push_back(attempt);
-                expected_ = expected;
-                last_k_so_far_ = k_so_far;
-            });
+        pacal::RunCallbacks cb;
+        cb.on_result = [this](float k) {
+            captured_k_ = k;
+            result_received_.store(true);
+        };
+        cb.on_error = [this](const std::string& message) {
+            captured_error_ = message;
+            error_received_.store(true);
+        };
+        cb.on_attempt = [this](const pacal::Attempt& a) {
+            attempts_.push_back(a.index);
+            expected_ = a.expected;
+            last_k_so_far_ = a.k_tried;
+        };
+        run_ = pacal::start_run(*api_, mock_client_, hw_, {0, 245, "extruder"}, std::move(cb));
+        REQUIRE(run_);
         std::this_thread::sleep_for(std::chrono::milliseconds(50));
     }
 
@@ -285,8 +284,7 @@ class PACalibrateTestFixture : public LVGLTestFixture {
     PrinterState state_;
     std::unique_ptr<MoonrakerAPI> api_;
     PrinterDiscovery hw_;
-    pacal::Procedure proc_;
-    std::function<void()> cancel_;
+    std::shared_ptr<pacal::Run> run_;
 
     std::atomic<bool> result_received_{false};
     std::atomic<bool> error_received_{false};
@@ -363,8 +361,7 @@ TEST_CASE_METHOD(PACalibrateTestFixture,
 TEST_CASE_METHOD(PACalibrateTestFixture, "PA collector is silent after it is cancelled",
                  "[pa_collector]") {
     start();
-    REQUIRE(cancel_);
-    cancel_();
+    run_->stop();
 
     // The firmware finishes the run it is in; its result is no longer news.
     say("// Got pressure advance: 0.0412");
@@ -406,9 +403,7 @@ TEST_CASE_METHOD(PACalibrateTestFixture, "PA collector completes exactly once", 
     REQUIRE(captured_k_ == Catch::Approx(0.0412f).margin(0.00001f));
 }
 
-// ============================================================================
 // Stock FlashForge eBoard sweep: detection and the run driver
-// ============================================================================
 
 namespace {
 
@@ -464,14 +459,14 @@ class PaSweepRunFixture : public LVGLTestFixture {
         state_.set_klippy_state_sync(helix::KlippyState::READY);
         api_ = std::make_unique<MoonrakerAPI>(mock_client_, state_);
         hw_ = stock_creator5();
-        mock_client_.set_pa_verdicts({0, 9, 0, 9, 0, 0, 0}); // 0.020 wins every sweep
+        mock_client_.impl().set_pa_verdicts({0, 9, 0, 9, 0, 0, 0}); // 0.020 wins every sweep
     }
     ~PaSweepRunFixture() override {
         run_.reset();
         api_.reset();
     }
 
-    void start() {
+    void start(uint32_t verdict_deadline_ms = 5000) {
         pacal::RunCallbacks cb;
         cb.on_result = [this](float k) {
             k_ = k;
@@ -487,7 +482,8 @@ class PaSweepRunFixture : public LVGLTestFixture {
                 at_attempt_();
             }
         };
-        run_ = pacal::start_run(*api_, mock_client_, hw_, {0, 220, "extruder"}, std::move(cb));
+        run_ = pacal::start_run(*api_, mock_client_, hw_, {0, 220, "extruder", verdict_deadline_ms},
+                                std::move(cb));
         REQUIRE(run_);
     }
 
@@ -505,7 +501,7 @@ class PaSweepRunFixture : public LVGLTestFixture {
     }
 
     float pin(const char* object) const {
-        return mock_client_.pa_latch_pin_status(object).value("value", -1.f);
+        return mock_client_.impl().pa_latch_pin_status(object).value("value", -1.f);
     }
 
     MoonrakerClientMock mock_client_;
@@ -575,7 +571,7 @@ TEST_CASE_METHOD(PaSweepRunFixture, "PA sweep run sends the restore at once on d
 
 TEST_CASE_METHOD(PaSweepRunFixture, "PA sweep run refuses a tool that is not mounted",
                  "[pa_sweep]") {
-    mock_client_.set_zmod_active_tool(2); // T2 on the carriage, T0 asked for
+    mock_client_.impl().set_zmod_active_tool(2); // T2 on the carriage, T0 asked for
     start();
     REQUIRE(wait_until([this]() { return done_.load(); }));
     INFO("error: " << error_);
@@ -596,8 +592,8 @@ TEST_CASE_METHOD(PaSweepRunFixture,
 
 TEST_CASE_METHOD(PaSweepRunFixture, "PA sweep run ends when a line never gets a verdict",
                  "[pa_sweep]") {
-    mock_client_.set_pa_verdicts({0, -1}); // the second line's PA_GET is never answered
-    start();
+    mock_client_.impl().set_pa_verdicts({0, -1}); // the second line's PA_GET is never answered
+    start(150);
     REQUIRE(wait_until([this]() { return done_.load(); }, 15000));
     INFO("error: " << error_);
     CHECK(error_.find("did not report a verdict") != std::string::npos);

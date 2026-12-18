@@ -49,14 +49,12 @@ constexpr FleetPanel kFleet[] = {
 /// The case that motivated the work: 1080x2400 phone at ~405 DPI.
 constexpr double kPhoneDpi = 405.0;
 
-/// GridLayout::GRID_CELL XXLarge track edge is 96; a cell is 2 tracks.
-constexpr int32_t kXXLargeCellPx = 192;
+/// A scale whose remaps land between rungs, for the font cases.
+constexpr double kRemapScale = 1.578;
 
 } // namespace
 
-// ============================================================================
 // No-regression guarantee — the whole point of the deadband
-// ============================================================================
 
 TEST_CASE("every measured fleet panel keeps scale 1.0", "[display_metrics][dpi]") {
     for (const auto& p : kFleet) {
@@ -82,25 +80,27 @@ TEST_CASE("deadband ends just above the highest verified-good panel", "[display_
     REQUIRE(DisplayMetrics::ui_scale_for_dpi(300.0) > 1.0);
 }
 
-// ============================================================================
 // The high-DPI correction actually lands on target
-// ============================================================================
 
-TEST_CASE("405 DPI phone reaches the intended physical cell size", "[display_metrics][dpi]") {
+TEST_CASE("a high-DPI panel renders at the physical size of a 225 DPI panel",
+          "[display_metrics][dpi]") {
+    // The 405 DPI phone scales by 405/225: an authored length measures on it
+    // what it measures on the AD5M-class printer panels the deadband keeps.
     const double scale = DisplayMetrics::ui_scale_for_dpi(kPhoneDpi);
-
-    // Target is ~1.578x, turning the 192px XXLarge cell into ~303px.
-    REQUIRE(scale == Catch::Approx(1.578).margin(0.01));
-
-    const int32_t cell = DisplayMetrics::scaled_px(kXXLargeCellPx, scale);
-    REQUIRE(cell >= 300);
-    REQUIRE(cell <= 306);
+    REQUIRE(scale == Catch::Approx(1.8));
+    const double phone_mm = DisplayMetrics::scaled_px(100, scale) / kPhoneDpi * 25.4;
+    const double panel_mm = 100.0 / DisplayMetrics::kScaleDeadbandDpi * 25.4;
+    CHECK(phone_mm == Catch::Approx(panel_mm).epsilon(0.01));
 }
 
-TEST_CASE("405 DPI phone body font grows into readable range", "[display_metrics][dpi]") {
-    // 40px body font at 405 DPI measures ~2.5mm cap height; scaled it clears 60px.
-    const double scale = DisplayMetrics::ui_scale_for_dpi(kPhoneDpi);
-    REQUIRE(DisplayMetrics::scaled_px(40, scale) >= 60);
+TEST_CASE("the scale is continuous where the deadband ends", "[display_metrics][dpi]") {
+    const double edge = DisplayMetrics::kScaleDeadbandDpi;
+    CHECK(DisplayMetrics::ui_scale_for_dpi(edge) == Catch::Approx(1.0));
+    CHECK(DisplayMetrics::ui_scale_for_dpi(edge + 0.01) == Catch::Approx(1.0).epsilon(0.0001));
+    CHECK(DisplayMetrics::ui_scale_for_dpi(270.0) == Catch::Approx(1.2));
+    // The cap.
+    CHECK(DisplayMetrics::ui_scale_for_dpi(450.0) == Catch::Approx(2.0));
+    CHECK(DisplayMetrics::ui_scale_for_dpi(600.0) == Catch::Approx(2.0));
 }
 
 TEST_CASE("scale is monotonic and capped", "[display_metrics][dpi]") {
@@ -114,9 +114,7 @@ TEST_CASE("scale is monotonic and capped", "[display_metrics][dpi]") {
     }
 }
 
-// ============================================================================
 // Trust filtering — 6 of 8 devices lie
-// ============================================================================
 
 TEST_CASE("implausible reported DPI is rejected", "[display_metrics][dpi]") {
     // CB1/HDMI5 reports 890x500mm for a 5" panel, computing to 23 DPI.
@@ -144,9 +142,7 @@ TEST_CASE("simpledrm's synthesized 96 DPI is not treated as a measurement",
     REQUIRE(DisplayMetrics::dpi_is_trustworthy(405.0));
 }
 
-// ============================================================================
 // Known-panel table — integrated displays only
-// ============================================================================
 
 TEST_CASE("integrated-panel boards have a known panel", "[display_metrics][panel]") {
     for (Board board : {Board::Ad5m, Board::Cc1, Board::K1, Board::K2}) {
@@ -351,9 +347,7 @@ TEST_CASE("K1 presets leave the panel mount to the board table", "[display_metri
     }
 }
 
-// ============================================================================
 // Source precedence
-// ============================================================================
 
 TEST_CASE("user override beats every other source", "[display_metrics][resolve]") {
     auto r = DisplayMetrics::resolve_dpi(300, 405.0, Board::Ad5m);
@@ -391,9 +385,7 @@ TEST_CASE("out-of-range user override is ignored rather than obeyed",
     REQUIRE(r.source != DpiSource::UserOverride);
 }
 
-// ============================================================================
 // scaled_px
-// ============================================================================
 
 TEST_CASE("scaled_px rounds and never returns zero for a positive input",
           "[display_metrics][dpi]") {
@@ -404,13 +396,11 @@ TEST_CASE("scaled_px rounds and never returns zero for a positive input",
     REQUIRE(DisplayMetrics::scaled_px(1, 1.0) >= 1);
 }
 
-// ============================================================================
 // Font remapping — the ladder tops out at 40 (26 light), so the scale needs
 // the larger faces added in FONTS_XXLARGE
-// ============================================================================
 
 TEST_CASE("font names remap to the nearest larger face", "[display_metrics][font]") {
-    const double scale = DisplayMetrics::ui_scale_for_dpi(kPhoneDpi); // ~1.578
+    const double scale = kRemapScale;
 
     // font_body_xxlarge: 32 * 1.578 = 50.5, nearest rung is 48.
     REQUIRE(DisplayMetrics::scaled_font_name("noto_sans_32", scale) == "noto_sans_48");
@@ -424,7 +414,7 @@ TEST_CASE("font names remap to the nearest larger face", "[display_metrics][font
 TEST_CASE("font remapping preserves weight", "[display_metrics][font]") {
     // Splitting on the FIRST underscore would turn light_26 into a regular
     // face; the prefix must be "noto_sans_light_", not "noto_sans_".
-    const double scale = DisplayMetrics::ui_scale_for_dpi(kPhoneDpi);
+    const double scale = kRemapScale;
     const std::string light = DisplayMetrics::scaled_font_name("noto_sans_light_20", scale);
     const std::string bold = DisplayMetrics::scaled_font_name("noto_sans_bold_32", scale);
     REQUIRE(light.rfind("noto_sans_light_", 0) == 0);
@@ -432,7 +422,7 @@ TEST_CASE("font remapping preserves weight", "[display_metrics][font]") {
 }
 
 TEST_CASE("icon fonts remap on their own rungs", "[display_metrics][font]") {
-    const double scale = DisplayMetrics::ui_scale_for_dpi(kPhoneDpi);
+    const double scale = kRemapScale;
     // 64 * 1.578 = 101; rungs are 80/96/128, so 96 wins.
     REQUIRE(DisplayMetrics::scaled_font_name("mdi_icons_64", scale) == "mdi_icons_96");
 }
@@ -460,9 +450,7 @@ TEST_CASE("unparseable or unknown font names pass through", "[display_metrics][f
     REQUIRE(DisplayMetrics::scaled_font_name("", scale) == "");
 }
 
-// ============================================================================
 // Active scale
-// ============================================================================
 
 TEST_CASE("active scale defaults to 1.0 and rejects shrinking values", "[display_metrics][scale]") {
     DisplayMetrics::set_active_scale(1.5);
@@ -479,9 +467,7 @@ TEST_CASE("active scale defaults to 1.0 and rejects shrinking values", "[display
     DisplayMetrics::set_active_scale(1.0); // restore for other tests
 }
 
-// ============================================================================
 // UI scale setting
-// ============================================================================
 
 TEST_CASE("Automatic follows the DPI-derived scale", "[display_metrics][scale]") {
     const double automatic = DisplayMetrics::kScaleSettingAutomatic;
@@ -510,8 +496,7 @@ TEST_CASE("an out-of-range setting falls back to Automatic rather than clamping"
     // A value this far out is corrupt or hand-edited. Clamping it would pin
     // the UI to a size nobody picked and look like the setting was ignored;
     // falling back to the measurement is the recoverable answer.
-    REQUIRE(DisplayMetrics::scale_for_setting(50, 1.578) == Catch::Approx(1.578));
-    REQUIRE(DisplayMetrics::scale_for_setting(99, 1.578) == Catch::Approx(1.578));
+    REQUIRE(DisplayMetrics::scale_for_setting(49, 1.578) == Catch::Approx(1.578));
     REQUIRE(DisplayMetrics::scale_for_setting(201, 1.578) == Catch::Approx(1.578));
     REQUIRE(DisplayMetrics::scale_for_setting(-1, 1.578) == Catch::Approx(1.578));
 
@@ -521,6 +506,37 @@ TEST_CASE("an out-of-range setting falls back to Automatic rather than clamping"
             static_cast<int>(DisplayMetrics::kMaxScale * 100));
     REQUIRE(DisplayMetrics::scale_for_setting(DisplayMetrics::kMaxScaleSettingPercent, 1.0) ==
             Catch::Approx(DisplayMetrics::kMaxScale));
+}
+
+TEST_CASE("a stored setting is a percentage of the device's normal size",
+          "[display_metrics][scale]") {
+    // A factor-2 Android TV: 100% is its normal size, 75% and 50% shrink it.
+    CHECK(DisplayMetrics::scale_for_setting(100, 2.0, 2.0) == Catch::Approx(2.0));
+    CHECK(DisplayMetrics::scale_for_setting(75, 2.0, 2.0) == Catch::Approx(1.5));
+    CHECK(DisplayMetrics::scale_for_setting(50, 2.0, 2.0) == Catch::Approx(1.0));
+    // The effective scale is clamped to [1, kMaxScale].
+    CHECK(DisplayMetrics::scale_for_setting(150, 2.0, 2.0) ==
+          Catch::Approx(DisplayMetrics::kMaxScale));
+    CHECK(DisplayMetrics::scale_for_setting(50, 1.0, 1.0) == Catch::Approx(1.0));
+    // A printer (factor 1) keeps the absolute meaning.
+    CHECK(DisplayMetrics::scale_for_setting(150, 1.0) == Catch::Approx(1.5));
+}
+
+TEST_CASE("a DPI override names the drawn surface and takes no layout factor",
+          "[display_metrics][decide_scale]") {
+    constexpr int kAuto = DisplayMetrics::kScaleSettingAutomatic;
+    const auto low = DisplayMetrics::decide_scale(160, 320.0, 1920, 1080, 1920, 1080,
+                                                  Board::Generic, kAuto, 2.0);
+    CHECK(low.ui_scale == Catch::Approx(1.0));
+    const auto high = DisplayMetrics::decide_scale(450, 320.0, 1920, 1080, 1920, 1080,
+                                                   Board::Generic, kAuto, 2.0);
+    CHECK(high.ui_scale == Catch::Approx(2.0));
+    // Measured DPI still takes the factor, and the stored percent is relative to it.
+    const auto measured =
+        DisplayMetrics::decide_scale(0, 320.0, 1920, 1080, 1920, 1080, Board::Generic, 75, 2.0);
+    CHECK(measured.auto_scale == Catch::Approx(2.0));
+    CHECK(measured.ui_scale == Catch::Approx(1.5));
+    CHECK(measured.layout_factor == Catch::Approx(2.0));
 }
 
 TEST_CASE("a bad auto scale cannot shrink the UI below authored size", "[display_metrics][scale]") {
@@ -552,7 +568,7 @@ TEST_CASE("an upscaled logical surface is scaled by its own pixel density",
     // the deadband; the native figure would nearly double the UI.
     const double flip = DisplayMetrics::logical_dpi(480.0, 2520, 1080, 1260, 540);
     CHECK(flip == Catch::Approx(240.0));
-    CHECK(DisplayMetrics::ui_scale_for_dpi(flip) < 1.06);
+    CHECK(DisplayMetrics::ui_scale_for_dpi(flip) == Catch::Approx(1.067).epsilon(0.001));
     CHECK(DisplayMetrics::ui_scale_for_dpi(480.0) > 1.8);
 
     // The panel's orientation and the surface's need not agree.
@@ -578,7 +594,7 @@ TEST_CASE("the scale decision follows the drawing surface it is given",
     CHECK(unfolded.resolved.source == DpiSource::PlatformMeasured);
     CHECK(unfolded.resolved.dpi == Catch::Approx(240.0));
     CHECK(unfolded.ui_scale == Catch::Approx(DisplayMetrics::ui_scale_for_dpi(240.0)));
-    CHECK(unfolded.lvgl_dpi == 168);
+    CHECK(unfolded.lvgl_dpi == 171);
 
     // The same panel drawn at a different integer fraction after a fold or a
     // resize gets a different scale, which is what the resize path re-decides.
@@ -610,6 +626,40 @@ TEST_CASE("the scale decision follows the drawing surface it is given",
     CHECK(linux_panel.lvgl_dpi == 160);
 }
 
+TEST_CASE("a layout factor keeps the UI the size a pixel-doubling upscale gave it",
+          "[display_metrics][decide_scale]") {
+    constexpr int kAuto = DisplayMetrics::kScaleSettingAutomatic;
+
+    // A 320 DPI 1080p TV drawn 2x lays out at 1.0; drawn natively with a layout
+    // factor of 2 it lays out at 2.0, the same size at twice the pixels.
+    const auto upscaled =
+        DisplayMetrics::decide_scale(0, 320.0, 1920, 1080, 960, 540, Board::Generic, kAuto);
+    CHECK(upscaled.ui_scale == Catch::Approx(1.0));
+    const auto native =
+        DisplayMetrics::decide_scale(0, 320.0, 1920, 1080, 1920, 1080, Board::Generic, kAuto, 2.0);
+    CHECK(native.ui_scale == Catch::Approx(2.0));
+    CHECK(native.lvgl_dpi == 320);
+
+    // An hdpi tablet's layout scale of 1.5 becomes UI scale 1.5.
+    const auto tablet =
+        DisplayMetrics::decide_scale(0, 240.0, 1920, 1200, 1920, 1200, Board::Generic, kAuto, 1.5);
+    CHECK(tablet.ui_scale == Catch::Approx(1.5));
+
+    // Phones: the DPI left per layout pixel can only add growth, up to the ceiling.
+    const auto phone =
+        DisplayMetrics::decide_scale(0, 420.0, 2400, 1080, 2400, 1080, Board::Generic, kAuto, 2.0);
+    CHECK(phone.ui_scale == Catch::Approx(2.0));
+    const auto dense =
+        DisplayMetrics::decide_scale(0, 480.0, 3200, 1440, 3200, 1440, Board::Generic, kAuto, 2.0);
+    CHECK(dense.ui_scale == Catch::Approx(DisplayMetrics::kMaxScale));
+
+    // A stored percentage is relative to the factor.
+    const auto fixed =
+        DisplayMetrics::decide_scale(0, 320.0, 1920, 1080, 1920, 1080, Board::Generic, 50, 2.0);
+    CHECK(fixed.ui_scale == Catch::Approx(1.0));
+    CHECK(fixed.auto_scale == Catch::Approx(2.0));
+}
+
 // scripts/translations/font_scale_reach.txt records, for every face that takes a
 // CJK fallback, each face scaled_font_name() can step it up to at a UI scale in
 // [1, kMaxScale]: the stored setting takes any percent in that range and the
@@ -625,7 +675,7 @@ TEST_CASE("DisplayMetrics: the scaled-font reach file matches scaled_font_name",
 #define HELIX_CJK_FACE(face, bin, px) faces.emplace_back(#face);
 #include "cjk_font_faces.inc"
 #undef HELIX_CJK_FACE
-    REQUIRE(faces.size() == 35);
+    REQUIRE(faces.size() == 37);
 
     auto px_of = [](const std::string& face) {
         return std::stoi(face.substr(face.rfind('_') + 1));

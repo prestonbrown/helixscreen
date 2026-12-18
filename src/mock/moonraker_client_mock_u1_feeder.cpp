@@ -5,6 +5,7 @@
 // AUTO_FEEDING channel walk, and each head's Auto loading (FEED_AUTO AUTO=).
 
 #include "core/text_io.h"
+#include "mock/moonraker_client_mock_impl.h"
 #include "moonraker_client_mock.h"
 
 #include <spdlog/spdlog.h>
@@ -32,7 +33,7 @@ std::optional<std::string> feeder_param(const std::string& gcode, std::string_vi
 
 } // namespace
 
-nlohmann::json MoonrakerClientMock::u1_feed_side_json(int ext) const {
+nlohmann::json MoonrakerClientMock::Impl::u1_feed_side_json(int ext) const {
     // "filament_feed left" carries extruders 0/1, "right" carries 2/3.
     const int first = (ext < 2) ? 0 : 2;
     nlohmann::json channels = nlohmann::json::object();
@@ -50,16 +51,20 @@ nlohmann::json MoonrakerClientMock::u1_feed_side_json(int ext) const {
     return channels;
 }
 
-void MoonrakerClientMock::publish_u1_channel_frame(int ext) {
+void MoonrakerClientMock::Impl::publish_u1_channel_frame(int ext) {
     const std::string side = (ext < 2) ? "left" : "right";
     nlohmann::json frame = {{"filament_feed " + side, u1_feed_side_json(ext)}};
     if (is_mock_u1_snapswap()) {
         frame["print_task_config"] = u1_snapswap_status_json()["print_task_config"];
+    } else if (is_mock_multiace()) {
+        frame["print_task_config"] = multiace_print_task_config_json();
+        // The load walk reports head_loading in the same frame as the channel state.
+        frame["ace"] = multiace_status_json();
     }
     dispatch_status_update(frame);
 }
 
-bool MoonrakerClientMock::apply_u1_feeding_gcode(const std::string& gcode) {
+bool MoonrakerClientMock::Impl::apply_u1_feeding_gcode(const std::string& gcode) {
     const size_t token_end = gcode.find_first_of(" \t");
     const std::string cmd = gcode.substr(0, token_end);
     // AUTO_FEEDING and AUTO_FEEDING_BATCH ACTION=DOING both drive a channel.
@@ -106,6 +111,7 @@ bool MoonrakerClientMock::apply_u1_feeding_gcode(const std::string& gcode) {
     u1_channel_state_[ext_idx] = unload ? "unload_heat_finish" : "preload_finish";
     if (!unload) {
         u1_filament_detected_[ext_idx] = true;
+        u1_record_set_while_empty_[ext_idx] = false;
     }
     publish_u1_channel_frame(ext);
 
@@ -123,7 +129,7 @@ bool MoonrakerClientMock::apply_u1_feeding_gcode(const std::string& gcode) {
     return true;
 }
 
-bool MoonrakerClientMock::apply_u1_auto_mode_gcode(const std::string& gcode) {
+bool MoonrakerClientMock::Impl::apply_u1_auto_mode_gcode(const std::string& gcode) {
     if (gcode.rfind("FEED_AUTO ", 0) != 0) {
         return false;
     }

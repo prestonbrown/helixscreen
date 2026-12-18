@@ -230,7 +230,7 @@ start_params_remap_leaves(AmsBackend::RemapStrategy strategy, std::string_view s
 gcode_rewrite_remap(const std::vector<ToolMapping>& mappings) {
     std::map<int, int> remap;
     for (const auto& m : mappings) {
-        if (m.tool_index >= 0 && m.mapped_slot >= 0) {
+        if (m.tool_index >= 0 && m.names_lane()) {
             remap[m.tool_index] = m.mapped_slot;
         }
     }

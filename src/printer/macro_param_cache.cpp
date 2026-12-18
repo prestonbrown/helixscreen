@@ -3,6 +3,7 @@
 #include "macro_param_cache.h"
 
 #include "core/text_io.h"
+#include "json_utils.h"
 
 #include <spdlog/spdlog.h>
 
@@ -207,17 +208,10 @@ void MacroParamCache::populate_from_configfile(
         std::string macro_name_lower = key.substr(PREFIX.size());
         to_lower_inplace(macro_name_lower);
 
-        std::string gcode_template;
-        if (it.value().is_object() && it.value().contains("gcode") &&
-            it.value()["gcode"].is_string()) {
-            gcode_template = it.value()["gcode"].get<std::string>();
-        }
-
-        std::string description;
-        if (it.value().is_object() && it.value().contains("description") &&
-            it.value()["description"].is_string()) {
-            description = it.value()["description"].get<std::string>();
-        }
+        const std::string gcode_template =
+            json_util::read_field<std::string>(it.value(), "gcode").value_or("");
+        std::string description =
+            json_util::read_field<std::string>(it.value(), "description").value_or("");
 
         CachedMacroInfo info;
         info.description = std::move(description);
@@ -357,6 +351,19 @@ bool MacroParamCache::macro_runs(const std::string& macro_name, const std::strin
     to_lower_inplace(macro);
     std::unordered_set<std::string> visited{macro};
     return runs_command(cache_, macro, helix::text_io::to_upper(command), 0, visited);
+}
+
+std::set<std::string> MacroParamCache::macros_running(const std::string& command) const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    const std::string wanted = helix::text_io::to_upper(command);
+    std::set<std::string> names;
+    for (const auto& [name, info] : cache_) {
+        std::unordered_set<std::string> visited{name};
+        if (runs_command(cache_, name, wanted, 0, visited)) {
+            names.insert(helix::text_io::to_upper(name));
+        }
+    }
+    return names;
 }
 
 std::optional<bool> MacroParamCache::macro_sets_target(const std::string& macro_name,

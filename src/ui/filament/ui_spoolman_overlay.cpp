@@ -12,6 +12,7 @@
 #include "ui_emergency_stop.h"
 #include "ui_modal.h"
 
+#include "json_utils.h"
 #include "rest_response.h"
 #include "ui/ui_widget_helpers.h"
 #if HELIX_HAS_LABEL_PRINTER
@@ -54,17 +55,13 @@ static constexpr const char* kDbKeyRefreshInterval = "spoolman_weight_refresh_in
 static constexpr const char* kLegacyDbKeySyncEnabled = "ams_spoolman_sync_enabled";
 static constexpr const char* kLegacyDbKeyRefreshInterval = "ams_weight_refresh_interval";
 
-// ============================================================================
 // DESTRUCTOR
-// ============================================================================
 
 SpoolmanOverlay::SpoolmanOverlay() = default;
 
 SpoolmanOverlay::~SpoolmanOverlay() = default;
 
-// ============================================================================
 // INITIALIZATION
-// ============================================================================
 
 void SpoolmanOverlay::init_subjects() {
     init_subjects_guarded([this]() {
@@ -76,7 +73,6 @@ void SpoolmanOverlay::init_subjects() {
         UI_MANAGED_SUBJECT_INT(refresh_interval_subject_, kDefaultRefreshIntervalSeconds,
                                "ams_spoolman_refresh_interval", subjects_);
 
-        // Initialize scanner device status subject
         auto scanner_name = helix::SettingsManager::instance().get_scanner_device_name();
         auto scanner_id = helix::SettingsManager::instance().get_scanner_device_id();
         const char* status = scanner_id.empty() ? lv_tr("Auto-detect") : scanner_name.c_str();
@@ -145,9 +141,7 @@ void SpoolmanOverlay::register_callbacks() {
     });
 }
 
-// ============================================================================
 // UI CREATION
-// ============================================================================
 
 lv_obj_t* SpoolmanOverlay::create(lv_obj_t* parent) {
     if (!OverlayBase::create(parent)) {
@@ -185,9 +179,7 @@ void SpoolmanOverlay::refresh() {
     update_ui_from_subjects();
 }
 
-// ============================================================================
 // DATABASE OPERATIONS
-// ============================================================================
 
 void SpoolmanOverlay::load_from_database() {
     if (!api_) {
@@ -313,9 +305,7 @@ void SpoolmanOverlay::save_refresh_interval(int interval_seconds) {
         });
 }
 
-// ============================================================================
 // UTILITY METHODS
-// ============================================================================
 
 int SpoolmanOverlay::dropdown_index_to_seconds(int index) {
     // Dropdown options: "30s", "1 min", "2 min", "5 min"
@@ -349,7 +339,6 @@ int SpoolmanOverlay::seconds_to_dropdown_index(int seconds) {
 }
 
 void SpoolmanOverlay::update_ui_from_subjects() {
-    // Update dropdown to match current interval
     if (interval_dropdown_) {
         int interval_seconds = lv_subject_get_int(&refresh_interval_subject_);
         int dropdown_index = seconds_to_dropdown_index(interval_seconds);
@@ -403,9 +392,7 @@ void SpoolmanOverlay::on_deactivating(DeactivateReason) {
     set_poll_ref(false);
 }
 
-// ============================================================================
 // BARCODE SCANNER PICKER
-// ============================================================================
 
 void SpoolmanOverlay::handle_barcode_scanner_clicked() {
     spdlog::debug("[{}] Barcode Scanner clicked - opening settings overlay", get_name());
@@ -420,9 +407,7 @@ void SpoolmanOverlay::update_scanner_status_text() {
     lv_subject_set_string(&scanner_device_status_subject_, scanner_status_buf_);
 }
 
-// ============================================================================
 // SERVER SETUP
-// ============================================================================
 
 void SpoolmanOverlay::set_setup_status(const char* text, bool is_error) {
     lv_subject_set_string(&setup_status_subject_, text);
@@ -519,9 +504,7 @@ void SpoolmanOverlay::probe_spoolman_server(const std::string& host, const std::
     });
 }
 
-// ============================================================================
 // CONFIG WRITE CHAIN
-// ============================================================================
 
 void SpoolmanOverlay::report_spoolman_error(const char* status_text, const char* toast_text,
                                             const std::string& detail) {
@@ -607,7 +590,7 @@ void SpoolmanOverlay::with_config_root(std::function<void(const std::string&)> n
     auto token = lifetime_.token();
     api_->files().get_file_roots(
         [this, token, next](const std::vector<FileRoot>& roots) {
-            // === BG THREAD: pure lookup into a local ===
+            // BG THREAD: pure lookup into a local
             const std::string root = helix::writable_root_path(roots, "config");
             token.defer("SpoolmanOverlay::config_root", [this, root, next]() {
                 config_root_abs_ = root;
@@ -636,37 +619,37 @@ void SpoolmanOverlay::resolve_spoolman_target_with_root(const std::string& confi
 
     api_->rest().get_server_config(
         [this, token, config_root_abs, on_done](const RestResponse& resp) {
-            // === BG THREAD: parse into locals only, never touch `this` ===
+            // BG THREAD: parse into locals only, never touch `this`
             std::string config_file; // absolute path, when this build exposes it
             std::string data_path;   // ditto
             std::vector<helix::LoadedConfigFile> files;
 
             if (resp.data.is_object()) {
-                const json& root = resp.data.contains("result") ? resp.data["result"] : resp.data;
+                const json* result = helix::json_util::find_member(resp.data, "result");
+                const json& root = result ? *result : resp.data;
 
-                if (root.is_object() && root.contains("config") && root["config"].is_object()) {
-                    const json& cfg = root["config"];
-                    if (cfg.contains("server") && cfg["server"].is_object()) {
-                        const json& srv = cfg["server"];
+                if (const json* cfg = helix::json_util::find_object(root, "config")) {
+                    if (const json* srv = helix::json_util::find_object(*cfg, "server")) {
                         // Only newer Moonraker builds expose these. Most do not.
-                        if (srv.contains("config_file") && srv["config_file"].is_string())
-                            config_file = srv["config_file"].get<std::string>();
-                        if (srv.contains("data_path") && srv["data_path"].is_string())
-                            data_path = srv["data_path"].get<std::string>();
+                        config_file = helix::json_util::read_field<std::string>(*srv, "config_file")
+                                          .value_or(config_file);
+                        data_path = helix::json_util::read_field<std::string>(*srv, "data_path")
+                                        .value_or(data_path);
                     }
                 }
 
                 // files[] is the config chain Moonraker actually loaded, each entry
                 // carrying the sections it defines. This is the reliable signal.
-                if (root.is_object() && root.contains("files") && root["files"].is_array()) {
-                    for (const auto& entry : root["files"]) {
+                if (const json* files_arr = helix::json_util::find_array(root, "files")) {
+                    for (const auto& entry : *files_arr) {
                         if (!entry.is_object())
                             continue;
                         helix::LoadedConfigFile lcf;
-                        if (entry.contains("filename") && entry["filename"].is_string())
-                            lcf.filename = entry["filename"].get<std::string>();
-                        if (entry.contains("sections") && entry["sections"].is_array()) {
-                            for (const auto& sec : entry["sections"]) {
+                        lcf.filename = helix::json_util::read_field<std::string>(entry, "filename")
+                                           .value_or(lcf.filename);
+                        if (const json* sections =
+                                helix::json_util::find_array(entry, "sections")) {
+                            for (const auto& sec : *sections) {
                                 if (sec.is_string())
                                     lcf.sections.push_back(sec.get<std::string>());
                             }
@@ -772,7 +755,7 @@ void SpoolmanOverlay::resolve_spoolman_target_with_root(const std::string& confi
                 helix::MoonrakerConfigManager::candidates_are_speculative(verify_path,
                                                                           config_root_abs);
 
-            // === MAIN THREAD: apply the resolution, then verify by content ===
+            // MAIN THREAD: apply the resolution, then verify by content
             token.defer(
                 "SpoolmanOverlay::resolve_target",
                 [this, info, target_path, target_candidates, verify_path, verify_candidates,
@@ -887,7 +870,7 @@ void SpoolmanOverlay::verify_config_reachable(
         "config", candidate,
         [this, token, required_sections, reported_name, candidates, index, candidate, in_place,
          speculative, on_done](const std::string& content) {
-            // === BG THREAD: pure string comparison, no `this` ===
+            // BG THREAD: pure string comparison, no `this`
             // Moonraker reports the sections it parsed when it last started, so a file
             // edited since then legitimately disagrees with the list. Only a wholesale
             // disagreement means we are looking at a different file.
@@ -1012,7 +995,7 @@ void SpoolmanOverlay::check_stale_helix_conf(const std::string& target_path,
     api_->transfers().download_file(
         "config", helix_path,
         [this, token, ready, helix_path, target_path, on_done](const std::string& helix) {
-            // === BG THREAD: pure check ===
+            // BG THREAD: pure check
             bool stale = helix::MoonrakerConfigManager::has_section(helix, "spoolman");
             token.defer("SpoolmanOverlay::stale_helix_check", [stale, ready, helix_path,
                                                                target_path, on_done]() {
@@ -1103,7 +1086,7 @@ void SpoolmanOverlay::try_local_config_fallback(const std::string& detail, const
     auto token = lifetime_.token();
     const std::string root = config_root_abs_;
     helix::http::HttpExecutor::slow().submit([this, token, root, detail, host, port]() {
-        // === BG THREAD: /proc walk (blocking IO) + pure planning, never touch `this` ===
+        // BG THREAD: /proc walk (blocking IO) + pure planning, never touch `this`
         auto plan = helix::diag::plan_local_include(helix::diag::find_moonraker_processes(), root);
         // The write lands by temp-file-plus-rename in the config's own directory, so
         // the DIRECTORY has to be writable and searchable too — a mode-666 file inside
@@ -1154,7 +1137,7 @@ void SpoolmanOverlay::append_include_locally() {
     const auto plan = local_plan_;
 
     helix::http::HttpExecutor::slow().submit([this, token, plan]() {
-        // === BG THREAD: blocking file IO, never touch `this` ===
+        // BG THREAD: blocking file IO, never touch `this`
         std::string err;
         const bool ok = helix::diag::append_include_to_local_config(plan.vendor_config_abs,
                                                                     plan.helix_conf_abs, err);
@@ -1391,9 +1374,7 @@ void SpoolmanOverlay::verify_spoolman_connected() {
         });
 }
 
-// ============================================================================
 // CHANGE, REMOVE, URL DISPLAY
-// ============================================================================
 
 void SpoolmanOverlay::update_server_url_display() {
     if (!api_)
@@ -1520,6 +1501,14 @@ void SpoolmanOverlay::remove_spoolman_config() {
 
 SpoolmanOverlay& get_spoolman_overlay() {
     return helix::lazy_global<SpoolmanOverlay>("SpoolmanOverlay");
+}
+
+void open_spoolman_settings(lv_obj_t* parent) {
+    auto& overlay = get_spoolman_overlay();
+    if (IMoonrakerAPI* api = get_moonraker_api()) {
+        overlay.set_api(api);
+    }
+    overlay.show(parent);
 }
 
 } // namespace helix::ui

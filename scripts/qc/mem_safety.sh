@@ -6,9 +6,7 @@
 # assignment through qc_trigger_re.
 # shellcheck disable=SC2034,SC2154
 
-# ====================================================================
 # Memory Safety Audit (Critical Patterns Only)
-# ====================================================================
 qc_mem_safety() {
   local EXIT_CODE=0
 if [ "$STAGED_ONLY" = true ]; then

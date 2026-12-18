@@ -112,6 +112,12 @@ class SpaghettiDetectionModal : public Modal {
 
   protected:
     void on_show() override;
+    /// Resume and turning detection off let the print go on: declined.
+    /// Abort and Tune act on the detection.
+    helix::alerts::Outcome alert_outcome(Button b) const override {
+        return b == Button::Ok || b == Button::Quaternary ? helix::alerts::Outcome::Declined
+                                                          : helix::alerts::Outcome::Acted;
+    }
     void on_ok() override { // Resume
         if (on_resume_)
             on_resume_();
@@ -144,6 +150,8 @@ class SpaghettiDetectionModal : public Modal {
     static helix::Subject tune_available_subject_;
     static char message_buf_[256];
     static helix::Subject message_subject_;
+    /// 1 once a camera frame is set on the preview; the image stays hidden until then.
+    static helix::Subject preview_shown_subject_;
     static SubjectManager subjects_;
     static bool subjects_initialized_;
 

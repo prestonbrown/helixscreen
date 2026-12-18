@@ -55,9 +55,7 @@ inline constexpr float tube_half_diagonal(float width) {
  */
 inline constexpr float kQuantBoundsSlack = 2.12132f; // 1.5 / (0.5 * sqrt(2))
 
-// ============================================================================
 // Quantized Vertex Representation
-// ============================================================================
 
 /**
  * @brief 16-bit quantized vertex for memory efficiency
@@ -73,6 +71,17 @@ struct QuantizedVertex {
     int16_t y; ///< Y coordinate in quantized units
     int16_t z; ///< Z coordinate in quantized units
 };
+
+/// A tube is drawn 10% wider than its bead, so neighbouring lines close up.
+constexpr float kTubeWidthMargin = 1.1f;
+
+/// How steeply a 4-sided tube's corner normals lean from its side toward its
+/// top: half its drawn width over half its height. A wall ribbon's tilted
+/// normals and the lit pass's per-layer band shading use the same ratio, so
+/// both shade as the tube would.
+constexpr float bead_tilt_ratio(float bead_width_mm, float height_mm) {
+    return height_mm > 0.0f ? (bead_width_mm * kTubeWidthMargin) / height_mm : 0.0f;
+}
 
 /**
  * @brief Quantization parameters for coordinate conversion
@@ -111,9 +120,7 @@ struct QuantizationParams {
     glm::vec3 dequantize_vec3(const QuantizedVertex& qv) const;
 };
 
-// ============================================================================
 // Packed Vertex Layout (for GPU upload)
-// ============================================================================
 
 /**
  * @brief Compact interleaved vertex format for GPU upload.
@@ -127,7 +134,7 @@ struct QuantizationParams {
  *
  * Positions stay int16 because the source data in RibbonVertex already is;
  * dequantizing to float on the CPU just to upload would be larger and slower
- * (on a 28 MB gcode, 3.4 GB of upload buffers instead of 2.0 GB).
+ * (on a 28 MB gcode, 3.4 GB of vertex data instead of 2.0 GB).
  *
  * Centralizes the vertex attribute layout so upload code (geometry builder)
  * and draw code (renderer) stay in sync.
@@ -146,8 +153,8 @@ struct PackedVertex {
     /// See GCodeGLESRenderer::dequant_matrix().
     int16_t position[3];
     int8_t normal[2]; ///< Octahedral-encoded unit normal; decode in vertex shader.
-    uint8_t color[4]; ///< RGBA8 — alpha unused (filled with 255) but pads the color attribute to a
-                      ///< sane 4-byte unit.
+    uint8_t color[4]; ///< RGB8 plus the outer-wall flag in alpha: 255 on an outer wall's strips,
+                      ///< 0 elsewhere. The shader rim-lights only where it is set.
 
     static constexpr size_t stride() {
         return sizeof(PackedVertex);
@@ -178,9 +185,7 @@ struct PackedVertex {
     static void encode_color(uint32_t rgb, uint8_t out[4]);
 };
 
-// ============================================================================
 // Ribbon Geometry
-// ============================================================================
 
 /**
  * @brief Single ribbon segment (flat quad, 4 vertices, 2 triangles)
@@ -217,9 +222,7 @@ using TriangleIndices = std::array<uint32_t, 3>;
  */
 using TriangleStrip = std::array<uint32_t, 4>;
 
-// ============================================================================
 // Palette Cache Types
-// ============================================================================
 
 /// Type alias for color palette cache (O(1) lookup)
 using ColorCache = std::unordered_map<uint32_t, uint8_t>;
@@ -288,7 +291,7 @@ struct RibbonGeometry {
     std::vector<uint8_t> strip_color_index;
 
     // Palette-based compression (colors stored once, indexed per strip)
-    std::vector<uint32_t> color_palette; ///< Unique colors in RGB format (max 256)
+    std::vector<uint32_t> color_palette; ///< Unique colors in RGB format (max kStripColorMask + 1)
 
     /// Maps tool_index → color_palette index. Allows recoloring VBOs by tool
     /// (e.g., AMS slot colors) without rebuilding geometry.
@@ -319,6 +322,17 @@ struct RibbonGeometry {
     size_t travel_triangle_count;    ///< Triangles for travel moves
     QuantizationParams quantization; ///< Quantization params for dequantization
     float layer_height_mm{0.2f};     ///< Layer height for Z-offset calculations during LOD
+    /// How far the lit pass tilts a band-tall wall's normal up toward the
+    /// crown of each printed layer it stands for, as the top of a one-layer
+    /// tube's side does (its bead's half width over half its layer height). A
+    /// band n layers tall is one shape, tube or ribbon, so without this it
+    /// shades as one fat bead with one broad highlight; with it, as n stacked
+    /// layers with a thin highlight each. 0 when the build has no multi-layer
+    /// bands (each layer is its own geometry).
+    float band_layer_tilt{0.0f};
+    /// Z of the first printed layer's top: where the per-layer band shading
+    /// starts counting layers.
+    float layer_phase_origin_z{0.0f};
 
     /// The weak-GPU moving mesh: the same file rebanded to every n-th layer,
     /// exterior features only, each band n layers tall. Null when the main
@@ -350,11 +364,29 @@ struct RibbonGeometry {
      * Falls back to kDefaultToolpathColor when the strip has no recorded index or
      * the index is stale relative to the palette.
      */
+    /// Top bit of a strip_color_index entry: the strip belongs to an outer
+    /// wall. The palette stops at kStripColorMask + 1 entries so neither flag
+    /// ever collides with an index.
+    static constexpr uint8_t kOuterWallStripFlag = 0x80;
+    /// The strip is a flat wall ribbon with no back face of its own, so it is
+    /// shaded from whichever side the viewer sees.
+    static constexpr uint8_t kTwoSidedStripFlag = 0x40;
+    static constexpr uint8_t kStripColorMask = 0x3F;
+
+    [[nodiscard]] bool strip_is_outer_wall(size_t strip_idx) const {
+        return strip_idx < strip_color_index.size() &&
+               (strip_color_index[strip_idx] & kOuterWallStripFlag) != 0;
+    }
+    [[nodiscard]] bool strip_is_two_sided(size_t strip_idx) const {
+        return strip_idx < strip_color_index.size() &&
+               (strip_color_index[strip_idx] & kTwoSidedStripFlag) != 0;
+    }
+
     uint32_t strip_color(size_t strip_idx) const {
         if (strip_idx >= strip_color_index.size()) {
             return kDefaultToolpathColor;
         }
-        uint8_t ci = strip_color_index[strip_idx];
+        uint8_t ci = strip_color_index[strip_idx] & kStripColorMask;
         if (ci >= color_palette.size()) {
             return kDefaultToolpathColor;
         }
@@ -372,25 +404,19 @@ struct RibbonGeometry {
             layer_strip_ranges.size() * sizeof(std::pair<size_t, size_t>) +
             layer_bboxes.size() * sizeof(AABB) + object_runs.size() * sizeof(ObjectRun) +
             layer_object_run_ranges.size() * sizeof(std::pair<uint32_t, uint32_t>);
-        // prepared_buffers is empty during build() (it is filled afterwards on a background
-        // thread), so this term only affects post-build reporting, not the budget check.
-        for (const auto& pb : prepared_buffers) {
-            total += pb.data.capacity();
-        }
         if (moving_mesh) {
             total += moving_mesh->memory_usage();
         }
         return total;
     }
 
-    /// Pre-computed interleaved vertex buffers for GPU upload (packed 12-byte layout — see
-    /// PackedVertex). Prepared on background thread to avoid blocking UI during VBO upload.
-    struct PreparedLayerBuffer {
-        std::vector<uint8_t>
-            data; ///< Raw vertex bytes; `vertex_count * PackedVertex::stride()` bytes long.
-        size_t vertex_count{0};
-    };
-    std::vector<PreparedLayerBuffer> prepared_buffers;
+    /// What this geometry holds once drawn: memory_usage() plus the VBOs the
+    /// renderer expands its strips into (expand_strips: six PackedVertex each).
+    /// The moving mesh is not included; ask it separately.
+    size_t drawn_memory_usage() const {
+        size_t own = memory_usage() - (moving_mesh ? moving_mesh->memory_usage() : 0);
+        return own + strips.size() * 6 * PackedVertex::stride();
+    }
 
     /**
      * @brief Expand a run of triangle strips into packed GPU vertices.
@@ -398,40 +424,13 @@ struct RibbonGeometry {
      * Each strip becomes 6 vertices (two triangles), so @p out must have room
      * for `strip_count * 6` PackedVertex entries.
      *
-     * Single definition of the strip→vertex expansion, shared by
-     * prepare_interleaved_buffers() and both of the renderer's upload paths.
-     * These had drifted as three hand-maintained copies of the same loop, so a
-     * change to the vertex layout meant finding every one of them.
+     * The one strip→vertex expansion: the renderer's upload calls it per layer
+     * into a reused buffer, so the expanded mesh exists only as VBOs.
      *
      * Normals come straight from the vertex (already octahedral-encoded); color
      * comes from strip_color_index[first_strip + s], one lookup per strip.
      */
     void expand_strips(size_t first_strip, size_t strip_count, PackedVertex* out) const;
-
-    /**
-     * @brief Pre-compute interleaved vertex buffers for GPU upload.
-     *
-     * Call from background thread after build(). Expands strips into the
-     * packed PackedVertex layout per layer. The renderer can then upload
-     * directly to VBOs without CPU work.
-     */
-    void prepare_interleaved_buffers();
-
-    /**
-     * @brief Patch only the color bytes inside existing prepared_buffers,
-     *        using the current color_palette.
-     *
-     * Cheap alternative to throwing away and re-building the prepared buffers
-     * when AMS / mapped tool colors arrive after the background prep has
-     * finished. Walks the same strip → expanded-vertex order as
-     * prepare_interleaved_buffers() but only writes the 4 RGBA8 bytes per
-     * vertex; positions and normals are untouched.
-     *
-     * No-op if prepared_buffers is empty. If layer/strip sizing no longer
-     * matches the prepared buffers (defensive), falls back to a full
-     * prepare_interleaved_buffers().
-     */
-    void patch_prepared_buffer_colors();
 
     /**
      * @brief Clear all geometry data
@@ -460,9 +459,7 @@ struct RibbonGeometry {
     RibbonGeometry& operator=(RibbonGeometry&& other) noexcept;
 };
 
-// ============================================================================
 // Simplification Options
-// ============================================================================
 
 /**
  * @brief Segment simplification configuration
@@ -486,9 +483,7 @@ struct SimplificationOptions {
     }
 };
 
-// ============================================================================
 // Geometry Builder
-// ============================================================================
 
 /**
  * @brief Index of the first layer holding a printed (non-auxiliary) extrusion
@@ -585,10 +580,11 @@ class GeometryBuilder {
 
     /**
      * @brief Band the build for the moving mesh
-     * @param n Band depth in layers; 1 (default) = off
+     * @param n Band depth in layers
      * @param surfaces_every_layer Keep skins on every layer, not only on band layers
+     * @param exterior_only Filter to exterior features even at n == 1
      *
-     * n > 1 keeps, counting layers from first_print_layer():
+     * n > 1, or exterior_only, keeps, counting layers from first_print_layer():
      * - on every n-th layer, band shells (is_band_shell_feature), drawn n layer heights tall
      *   so consecutive bands touch with no gaps;
      * - the whole first print layer, so the model always has its bottom;
@@ -596,9 +592,24 @@ class GeometryBuilder {
      *   surfaces_every_layer is set, so tops and bottoms do not read as holes.
      * Everything that is not a band shell is drawn one layer tall.
      */
-    void set_band_layers(int n, bool surfaces_every_layer = true) {
+    void set_band_layers(int n, bool surfaces_every_layer = true, bool exterior_only = false) {
         band_layers_ = n < 1 ? 1 : n;
         band_surfaces_every_layer_ = surfaces_every_layer;
+        band_filter_ = exterior_only || band_layers_ > 1;
+    }
+
+    /**
+     * @brief Draw outer walls as flat wall ribbons instead of tubes
+     *
+     * Each outer-wall path becomes a vertical strip, one layer tall or band-tall
+     * when banded, with a flat tread one bead wide on its top edge:
+     * kTrisPerSegRibbon triangles a segment where a 4-sided tube
+     * takes about kTrisPerSegN4. A wall seen at fit zoom is a surface, not a
+     * bead, so the strip reads the same while the GPU draws a fraction of it.
+     * Every other feature stays a tube.
+     */
+    void set_wall_ribbons(bool enable) {
+        wall_ribbons_ = enable;
     }
 
     /**
@@ -669,6 +680,41 @@ class GeometryBuilder {
                                      const QuantizationParams& quant,
                                      std::optional<TubeCap> prev_start_cap = std::nullopt);
 
+    /// The end edge of the last wall ribbon: its bottom and top vertices and the
+    /// side normal they carry, for the next connected segment to continue from.
+    struct RibbonEnd {
+        uint32_t bottom = 0;
+        uint32_t top = 0;
+        uint32_t tread_a = 0; ///< tread edge on the -normal side
+        uint32_t tread_b = 0; ///< tread edge on the +normal side
+        glm::vec3 normal{0.0f};
+        float length = 0.0f; ///< XY length of the segment that ended here
+    };
+
+    /// A bend between two wall segments gentler than this is smoothed (shared
+    /// edge, averaged normal); a sharper one stays a hard corner. Arcs a slicer
+    /// writes as short chords turn a few degrees a segment; a square corner, or
+    /// a low-poly facet edge, is meant to be seen.
+    static constexpr float kRibbonSmoothAngleDeg = 30.0f;
+    /// Only chords this short on both sides of a bend are smoothed. An averaged
+    /// normal is interpolated along the whole segment, so on a long flat wall
+    /// that ends in a slight bend it shades the entire face as if it curved: a
+    /// dark or light streak across the wall at that layer.
+    static constexpr float kRibbonSmoothMaxSegmentMm = 3.0f;
+
+    /// Is this segment drawn as a wall ribbon (an outer wall above the first
+    /// layer, with ribbons on)?
+    bool draws_as_ribbon(const ToolpathSegment& segment) const;
+
+    /// Emit one outer-wall segment as a wall ribbon: a vertical strip plus a
+    /// flat tread one bead wide on its top edge. A segment that continues
+    /// `prev` at a bend under kRibbonSmoothAngleDeg, between chords no longer than
+    /// kRibbonSmoothMaxSegmentMm, shares its end edge, whose
+    /// normal becomes the average of both sides so a curved wall shades
+    /// smoothly.
+    RibbonEnd generate_wall_ribbon(const ToolpathSegment& segment, RibbonGeometry& geometry,
+                                   const QuantizationParams& quant, std::optional<RibbonEnd> prev);
+
     glm::vec3 compute_perpendicular(const glm::vec3& direction, float width) const;
 
     /**
@@ -697,9 +743,12 @@ class GeometryBuilder {
     bool debug_face_colors_ = false;                ///< Enable per-face debug coloring
     std::vector<std::string> tool_color_palette_;   ///< Hex colors per tool (multi-color prints)
     int tube_sides_ = 16;                           ///< Tube cross-section sides (valid: 4, 8, 16)
-    int band_layers_ = 1;                           ///< Moving-mesh band depth (1 = off)
+    int band_layers_ = 1;                           ///< Moving-mesh band depth
+    bool band_filter_ = false;                      ///< Keep only band features (bands are on)
     bool band_surfaces_every_layer_ = true;         ///< Skins survive the band stride
+    bool wall_ribbons_ = false;                     ///< Outer walls as flat strips
     size_t band_first_layer_ = 0;                   ///< first_print_layer() of the file being built
+    size_t band_last_layer_ = 0;                    ///< Last layer the file prints on (bands)
 
     /// Kept by the moving mesh, and how tall: 0 = dropped, 1 = one layer, n = a band.
     int band_height_layers(const ToolpathSegment& seg) const;

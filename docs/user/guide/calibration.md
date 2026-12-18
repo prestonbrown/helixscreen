@@ -1,10 +1,151 @@
 # Calibration & Tuning
 
-HelixScreen provides built-in tools for the most common Klipper calibration tasks.
+HelixScreen provides built-in tools for the most common Klipper calibration tasks. The [Calibration screen](#the-calibration-screen) gathers them in one place, and a [guided calibration](#guided-calibration) runs the main ones in one sitting.
 
 > **Looking for touchscreen calibration?** See the [Touch Calibration Guide](touch-calibration.md).
 
 Every calibration here that moves the toolhead (Bed Mesh, Screws Tilt, Z Offset, Probe Accuracy, Quad Gantry Level and Z-Tilt, Pressure Advance, Input Shaper, Belt Tension, Tool and Nozzle Offsets, Vertical Artifact Compensation and Check, and Cold Pull) first checks whether your last print may still be on the bed. If it may, HelixScreen asks **Is the bed clear?** before anything moves. Remove the print and tap **Cleared**, which also tells the home screen the bed is clear. When the bed is already known clear, the calibration starts straight away.
+
+---
+
+## The Calibration Screen
+
+Open **Advanced > Calibration**. The screen has one tile for each calibration your printer can run, in the order they are best run in. A calibration your printer cannot run has no tile: no **Input shaper** without an accelerometer, no **Bed mesh** without a probe or bed mesh setup, no **Tool offsets** on a single-tool printer.
+
+![The Calibration screen: the Guided calibration banner with its Start button, then one tile per calibration with where it stands](../../images/user/calibration-hub.png)
+
+Tap a tile to open that calibration's own screen, described in the sections below.
+
+Each tile also says where that calibration stands:
+
+| The tile says | What it means |
+|---------------|---------------|
+| **Done** and a date, with a short value | A guided calibration measured and saved this, on that date. The value is a short summary, such as the Z offset or the bed mesh range. The Input shaper tile shows only the date, because its result has one value per axis |
+| **In config** with a value | Your printer's Klipper configuration already holds a tuned value, from before HelixScreen or from another tool. The Input shaper tile shows its two axes without the **In config** label |
+| **Never run · required** | Nothing found, and this printer's profile marks the calibration as required |
+| **Never run** | Nothing found, and the calibration is recommended for this printer |
+| **Never run · optional** | Nothing found; worth doing, but not needed for good prints |
+| **Run when needed** | A calibration to run only when you have a reason to, such as a specific print problem |
+
+Only a guided calibration (below) records a **Done** date. A calibration you run from its own tile updates your printer, but its tile keeps showing the value from the configuration.
+
+The calibration history lives on the printer, so every screen connected to the same printer sees the same dates.
+
+---
+
+## Guided Calibration
+
+A guided calibration runs several calibrations one after another and saves all their results together at the end. You can keep everything, or throw all of it away and leave the printer exactly as it was.
+
+It can run these four calibrations, where your printer has them:
+
+1. **Z offset**: the nozzle-to-bed distance
+2. **Heaters**: PID tuning (or MPC on Kalico, when the heater already uses MPC) for the nozzle, and the bed when you pick it
+3. **Bed mesh**: a new mesh in the `default` profile
+4. **Input shaper**: both axes, with the accelerometer
+
+The Z offset runs first because it is the one that may need you at the printer. After it, the rest run on their own.
+
+### Starting
+
+Start a guided calibration from either place:
+
+- The **Guided calibration** button at the top of the Calibration screen. It says how many of its calibrations have never run and how long the whole thing takes.
+- **Calibrate now** on the setup wizard's last page, **Calibrate your printer**. Setup finishes first, then the guided calibration opens. **Skip for now** finishes setup without calibrating.
+
+![The setup wizard's Calibrate your printer page: the calibrations this printer needs, how long they take, and Calibrate now](../../images/user/wizard-calibration.png)
+
+### Picking the Calibrations
+
+The first page lists the calibrations the guided run offers on your printer, one row each, with its time and what it involves: whether it needs you, uses the paper test, heats or is loud. The right end of each row says what that calibration last measured, or that it never ran.
+
+![Picking the calibrations: Z offset with Warm the bed first on, Heaters marked optional with its Bed option, Bed mesh and Input shaper, all ticked, with the total time and how long you are needed at the bottom](../../images/user/calibration-guided-pick.png)
+
+- Recommended calibrations start ticked. Optional ones start unticked.
+- A calibration your printer's profile marks as required stays ticked and cannot be unticked.
+- The total time, and how much of it needs you, update as you tick and untick.
+- **Heaters** starts unticked when your printer's configuration already has tuning for its heaters (PID values or MPC): working tuning does not need redoing. A heater with no tuning makes it start ticked again, and the printer's profile decides whether it can be unticked.
+- The **Heaters** row has a **Bed** option, shown while Heaters is ticked. By default only the nozzle is tuned; tap **Bed** to tune the bed as well, and the row's time grows by the bed's share, which can be most of an hour on a large bed. A bed with no tuning yet is always tuned: the option shows on, with a lock.
+- The **Z offset** row has **Warm the bed first**. Tap it to heat the bed before the printer probes, so the offset is measured with the bed expanded the way it is when you print. Tap it again to turn it off.
+
+Tap **Start** when the list is right, or **Skip for now** to close the guided calibration without running anything.
+
+### Before You Start
+
+The next page lists what the picked calibrations need, such as a clear bed, the build plate in place, or a sheet of paper for the paper test. Each line says which calibrations need it. Tick each line once it is done. A line HelixScreen can check by itself, like the accelerometer, is already ticked. The right side says which part of the run needs you and when you can walk away.
+
+![Before you start: three lines still to tick and the accelerometer already detected, with what happens next on the right](../../images/user/calibration-guided-prereqs.png)
+
+The button that starts the run (**Everything's ready**) becomes available when every line is ticked. Going back to the first page and returning clears the ticks, so check them again.
+
+### While It Runs
+
+The running page shows the current calibration, what it is doing, a progress bar, and roughly how long the whole run has left. The list on the left shows each calibration's result as it finishes. It also says what to watch out for: do not touch the nozzle or the bed while the heaters calibrate, keep hands clear while the bed mesh probes, and expect noise during input shaping.
+
+![A guided run in progress: the list of calibrations on the left with their results so far, and the current one's live view on the right](../../images/user/calibration-guided-running.png)
+
+You can leave this screen while the run continues. Open **Guided calibration** again to come back to where it is.
+
+A calibration that fails does not stop the run: the next one starts, and the results say what went wrong.
+
+**The Z offset step.** The run opens the Z offset screen and the printer starts homing and probing straight away: there is no intro page, and no question about whether the bed is clear (you already ticked that). With **Warm the bed first** on, the bed heats first. When the nozzle is in place, do the paper test:
+
+1. Slide the paper back and forth under the nozzle.
+2. Tap **Lower nozzle** until the paper just drags lightly. Big steps first, then 0.01 mm. Never force the nozzle into the bed.
+3. Tap **Paper drags: done**. The result is kept for the end of the run instead of being saved now, and the screen says so.
+4. Tap **Continue** to go back to the run.
+
+![The Z offset step in a guided run: step 1 of 4, the nozzle position, Raise and Lower nozzle, the step sizes, and Paper drags: done](../../images/user/calibration-guided-zoffset.png)
+
+**Skip this step** moves on to the next calibration without a Z offset.
+
+If you tap **Back**, including in the middle of the paper test, the paper test is cancelled and HelixScreen asks **Z offset not set**:
+
+![Z offset not set: Stop calibration or Continue](../../images/user/calibration-guided-z-not-set.png)
+
+- **Continue** skips the Z offset and goes on with the other calibrations.
+- **Stop calibration** ends the run. Closing the question any other way also stops the run, because the next calibrations heat and move the printer and should only start when you chose them.
+
+On printers whose firmware keeps the Z offset itself (FlashForge with ZMOD, for example), the new offset takes effect and is stored by the firmware as soon as you accept it. **Discard all** puts the old offset back.
+
+**The heaters step.** The nozzle is tuned at 210 °C, then the bed at 60 °C when the run tunes it. The progress line shows which heater is tuning and, for PID, each heating cycle as it finishes.
+
+**Heater calibration on Kalico takes several cycles.** Klipper runs a fixed five heating cycles. Kalico keeps cycling until the last cycles agree closely enough, so it can take more cycles, and each bed cycle can take several minutes. HelixScreen asks Kalico for a looser fit on the bed than on the nozzle, so a bed does not keep cycling for most of an hour. The progress line shows the cycle number, how close the last cycles agree, and what they need to reach, for example "cycle 4, 0.70 (needs 0.15)"; the bar fills as the number comes down.
+
+### Stopping
+
+Tap **Stop calibration** to end the run. HelixScreen asks first.
+
+How much stopping undoes depends on what the printer is doing at that moment:
+
+- If the current calibration has not started measuring yet (the bed mesh is still preheating or homing, the input shaper is homing or checking the accelerometer, or the Z offset screen is waiting for you), it stops without restarting anything, and the heaters the calibration turned on go off. A Z offset paper test in progress is cancelled the normal way.
+- If the printer is in the middle of a heater, bed mesh or input shaper measurement, the only way to stop it is an emergency stop followed by a firmware restart. That restart also throws away the results of the calibrations that already finished, and the results page says nothing can be saved.
+
+If the printer shuts down or restarts during a run for any other reason, the finished results are lost the same way, and each one is marked **Dropped when the printer restarted**.
+
+### Results: Save or Discard All
+
+When every calibration has ended, or after a stop, tap **See results**. Each calibration shows the value from before the run beside what the run measured, or why it failed, was skipped or was not run. A result with one value per axis, like the input shaper's, shows each axis on its own line.
+
+![Results: each calibration's value before the run and after it, with Discard all and Save and restart Klipper at the bottom](../../images/user/calibration-guided-results.png)
+
+A run saves all of its results or none of them, so there is nothing to tick or untick line by line. The line at the bottom says how many results will be saved and whether Klipper restarts.
+
+- **Save and restart Klipper** writes every result to your printer's configuration with one save. On Kalico the button reads **Save** when the save needs no restart (see below). A calibration that failed partway, for example after tuning the nozzle but not the bed, still saves the part it finished, and its line says what will be saved. The Calibration screen's tiles then show **Done** with today's date.
+- **Discard all** throws every result away and leaves your printer's configuration as it was. If a firmware-stored Z offset changed, it is set back first, and its line says what it was restored to. **Discard all** also appears when that Z offset is the only thing to undo, even though nothing else needs saving.
+- When there is nothing to save, the button reads **Done** and just closes the run.
+
+If the save fails, the reason is shown and you can try saving again or choose **Discard all**.
+
+**If the printer is unreachable** (disconnected, or Klipper not ready), **See results** and **Done** still work, so you can read the results and close the run. Saving waits until the printer is back.
+
+### What Restarts Klipper
+
+**On Klipper**, saving the configuration always restarts Klipper, so saving the results restarts it once at the end. This is normal and takes a few seconds to a minute. Your new values take effect when it is back.
+
+**On Kalico**, a save can skip the restart when everything it writes is already in effect. The guided run's heater PID values, bed mesh and input shaper settings all take effect the moment they are measured, so a run of just those saves without a restart. A run that includes a probe Z offset, or MPC heater values, still restarts Klipper, because those only take effect after a restart. The same rule applies to the Save button on the Z offset screen: its confirmation tells you whether Klipper will restart.
+
+**Discard all** restarts Klipper only when there is something to throw away. A restart is how Klipper forgets results that were measured but not saved. If nothing was measured, nothing restarts.
 
 ---
 
@@ -60,8 +201,8 @@ Tapping a row (or its Load icon) loads that profile.
 
 Assisted manual bed leveling:
 
-1. Navigate to **Advanced > Screws Tilt**
-2. Tap **Start Probing**. The printer homes, then probes every bed screw position. It homes before every probe, Re-probe included, because turning a screw moves the bed under a Z position that still reads as homed
+1. Navigate to **Advanced > Calibration > Bed screws**
+2. Tap **Start Probing**. The printer homes, then probes every bed screw position. It homes Z again before every probe, Re-probe included, because turning a screw moves the bed under a Z position that still reads as homed. X and Y are homed again unless the printer is already homed and its configuration says where Z homes (`safe_z_home` or `homing_override`)
 3. Read each screw's instruction, e.g. "Tighten 1/4 turn" or "Loosen 1/8 turn"
 4. Turn the screws, tap **Re-probe**, and repeat until the bed reads level
 
@@ -89,16 +230,16 @@ The reference screw is labeled **base** (it is the one everything else is measur
 
 ## Input Shaper
 
-![Input Shaper results: the X axis chart with shaper chips, the legend and the top of the comparison table](../../images/user/advanced-shaper.png)
+![Input Shaper results: the X axis chart with its legend and the shaper chips](../../images/user/advanced-shaper.png)
 
 Tune vibration compensation for smoother, faster prints:
 
-1. Navigate to **Advanced > Input Shaper**
+1. Navigate to **Advanced > Calibration > Input shaper**
 2. Review your current shaper configuration displayed at the top
 3. Pre-flight check verifies accelerometer is connected
 4. Select axis to test (X or Y)
 5. Tap **Calibrate** to run the resonance test. While the printer sweeps, a compact header shows a progress bar and the **Stop** button, and below it a chart draws the measured vibration live as the sweep climbs through the frequencies (see [The live chart](#the-live-chart) below). The sweep covers the frequency range your printer's own resonance-tester config specifies, so progress tracks the real sweep rather than a fixed span. Once the sweep finishes, the progress bar gives way to a spinner with an "Analyzing data... Ns" counter while the printer's host crunches the samples, and the chart stays on screen with the full curve. On slower printers the analysis alone can take a few minutes per axis; that wait is why the whole run gets a 10-minute timeout
-   **Stop** (the red button with an octagon icon, also shown in the setup wizard's Input Shaper step) ends a running test. It is an emergency stop followed by a firmware restart, because the printer cannot cancel a resonance test partway through. Use it only when something is wrong.
+   **Stop** (the red button with an octagon icon) ends a running test. It is an emergency stop followed by a firmware restart, because the printer cannot cancel a resonance test partway through. Use it only when something is wrong.
 6. View the **frequency response chart**; tap a shaper's chip to select it - the chart highlights what that shaper would leave behind
 7. Review the **comparison table** showing recommended shaper and alternatives (frequency, vibration reduction, smoothing)
 8. Check the **change summary** under the table: it shows what was active before the run ("ei @ 69.8 Hz -> mzv @ 53.8 Hz") and, when the chart has data, how much vibration the old setting would leave on today's measurements versus the new one ("Old setting on today's data: 8.4% residual - now: 7.8%")
@@ -117,7 +258,7 @@ Tune vibration compensation for smoother, faster prints:
 
 ### The live chart
 
-While a test runs, the Input Shaper screen and the setup wizard's Input Shaper step draw the axis's response as the accelerometer measures it, so you can watch the peaks appear instead of waiting minutes for a result. When the test finishes, Klipper's own analysis replaces the live curve. The live curve is only a preview: the recommended shaper, the comparison table and everything you save come from Klipper's analysis.
+While a test runs, the Input Shaper screen draws the axis's response as the accelerometer measures it, so you can watch the peaks appear instead of waiting minutes for a result. When the test finishes, Klipper's own analysis replaces the live curve. The live curve is only a preview: the recommended shaper, the comparison table and everything you save come from Klipper's analysis.
 
 The live chart needs HelixScreen to reach Klipper's accelerometer stream, which works when HelixScreen runs on the printer's own computer. Without it, or on the smallest screens (480x272), the test shows the progress bar alone and the results arrive as usual.
 
@@ -161,18 +302,24 @@ View and control your Z probe from **Advanced > Probe Management**. HelixScreen 
 
 ![Z-Offset Panel](../../images/user/advanced-zoffset.png)
 
-Interactive panel for dialing in your Z-offset when not printing. Works with all probe types — Cartographer, Beacon, BLTouch, eddy current probes, and standard probes.
+Interactive panel for dialing in your Z-offset when not printing. The [Z Offset guide](z-offset.md) covers every probe type, what Save does, and the gotchas. Works with all probe types — Cartographer, Beacon, BLTouch, eddy current probes, and standard probes.
 
-1. Navigate to **Advanced > Z-Offset**, or tap **Z-Offset Cal** in the Probe Management overlay
+1. Navigate to **Advanced > Calibration > Z offset**, or tap **Z-Offset Cal** in the Probe Management overlay
 2. Optionally enable **Warm Bed** to heat the bed before calibrating (accounts for thermal expansion)
 3. Tap **Start** — the printer homes and begins the calibration sequence
 4. Use the **+/−** adjustment buttons to lower the nozzle (paper test: adjust until paper drags slightly)
 5. Tap **Accept** when satisfied, or **Abort** to cancel
-6. The offset is saved to your Klipper config automatically. On printers whose firmware keeps the Z-offset itself (FlashForge with ZMOD, for example) HelixScreen applies it and the firmware stores it. On the Snapmaker U1 nothing stores it: the firmware re-applies each head's own stored offset whenever that head is picked up, so the result lasts only until the next tool change. With **Save Z-Offset Buttons** off in [Settings > Motion](motion.md#motion-settings), HelixScreen does not save the result: Klipper holds it until the next config save, and the completion screen says so
+6. On a printer with a probe or Z endstop, a result page follows. See [The result page](#the-result-page) below: nothing is saved until you choose **Save to Config**
+
+On printers whose firmware keeps the Z-offset itself (FlashForge with ZMOD, for example) there is no result page: HelixScreen applies the offset and the firmware stores it. On the Snapmaker U1 nothing stores it: the firmware re-applies each head's own stored offset whenever that head is picked up, so the result lasts only until the next tool change. With **Save Z-Offset Buttons** off in [Settings > Motion](motion.md#motion-settings), HelixScreen sends nothing to save: Klipper holds the offset until the next config save, and the completion screen says so.
 
 HelixScreen picks the right calibration command for your setup (`PROBE_CALIBRATE`, `Z_ENDSTOP_CALIBRATE`, or `SET_GCODE_OFFSET`) based on your printer's detected probe configuration.
 
 > **Quick access:** A **Z Calibration** button is also available on the Controls panel for one-tap access.
+
+> **In a guided calibration**, Accept keeps the offset for the run's single save instead of saving it straight away. See [The Z offset step](#while-it-runs).
+
+> **Creality K1 and K2, and touch probes:** the printer sets the nozzle height itself by touching the bed with the nozzle, so there is no Z offset calibration: the Calibration screen and the guided run leave it out. That covers the K1 and K2 pressure sensors, a Cartographer once its touch calibration has run, and a Beacon set to `home_method: contact`. A Cartographer or Beacon used only as a scanner keeps the paper test. To adjust the first layer, use the Z offset in [Print Tune](printing.md#print-tune-overlay) while a print runs.
 
 > **Tool changer?** Some printers can also measure Z automatically for every tool, including the reference one, as part of [automatic Tool Offsets calibration](#tool-offsets) — on those, this paper-test flow is hidden. Most tool changers only measure the *other* tools' offsets relative to the reference tool, so the paper test stays available to set the reference tool's own Z.
 
@@ -200,11 +347,7 @@ A tool that has never been calibrated shows `--` on each axis instead of a numbe
 
 ### Running a Calibration
 
-1. Navigate to **Advanced > Tool Offsets** —
-
-   ![Tool Offsets row in the Advanced panel](../../images/user/advanced-tool-offsets-row.png)
-
-   — or tap **Tool Offsets** on the Controls panel:
+1. Navigate to **Advanced > Calibration** and tap the **Tool offsets** tile (it appears only on a printer with more than one tool), or tap **Tool Offsets** on the Controls panel:
 
    ![Tool Offsets button on the Controls panel](../../images/user/controls-tool-offsets.png)
 
@@ -224,6 +367,10 @@ A tool that has never been calibrated shows `--` on each axis instead of a numbe
 
 Tapping **Stop** during a run performs an emergency stop, since the calibration macro can't be paused partway through, only canceled outright.
 
+### Nozzle Offset button
+
+On a printer with more than one tool, the **Calibration & Tools** card on the Controls panel can also carry a **Nozzle Offset** button. It runs a Klipper macro of your choice, for example one that measures how far one nozzle sits from another. The button stays hidden until you pick the macro under **Settings > Printing > Nozzle offset calibration** (see [Nozzle offset calibration](settings/printing.md#nozzle-offset-calibration)). Tapping it starts the macro, the toolhead moves, and the button is unavailable while another operation runs.
+
 ### FlashForge Creator 5 and 5 Pro (Reforge)
 
 On Reforge, the Tool Offsets screen above runs Reforge's own `CALIBRATE_TOOL_OFFSETS`. The confirmation shows Reforge's instruction to remove the build plate first. It measures the station, then every head in turn at 200 °C. When it finishes, **Save offsets** writes the measured results to your Klipper config with `SAVE_CONFIG`, which briefly restarts Klipper.
@@ -234,11 +381,25 @@ Reforge derives each head's offsets from its measurements, so HelixScreen doesn'
 
 On a Creator 5 Pro running Z-Mod, the printer runs its own tool offset calibration, and the Tool Offsets screen above does not open. Instead:
 
-1. Navigate to **Advanced > Tool Offsets**, or tap **Tool Offsets** on the Controls panel.
-2. The printer shows its own dialog, **CALIBRATE EXTRUDERS**, asking you to remove the build plate first.
-3. Remove the build plate, then tap **OK** to start, or **Cancel** to back out.
+1. Navigate to **Advanced > Calibration > Tool offsets**, or tap **Tool Offsets** on the Controls panel.
+2. HelixScreen asks **Calibrate which tools?** with every tool ticked. Untick any tool you want to leave as it is, then tap **Calibrate**.
+3. The printer shows its own dialog, **CALIBRATE EXTRUDERS**, asking you to remove the build plate first. It lists each tool as `T0=1` (measured) or `T0=0` (skipped), counting from `T0`, so `T0` is Tool 1 and `T3` is Tool 4.
+4. Remove the build plate, then tap **OK** to start, or **Cancel** to back out.
 
-The printer measures all four heads and keeps the results itself. HelixScreen does not show per-tool progress or results for this run; follow it on the printer and in the console. The entry appears only when Z-Mod's `CALIBRATE_EXTRUDERS` macro is present, and it is refused while a print is running.
+The printer measures the chosen tools and keeps the results itself; a tool left out keeps its previous offsets. HelixScreen shows each step of the run as a notification, and when the run finishes it shows every tool's offset from the first tool in X, Y and Z. The first tool is marked *(reference)*, and a tool that was left out is marked *(previous measurement)*: its numbers are the offsets it keeps from an earlier run. The entry appears only when Z-Mod's `CALIBRATE_EXTRUDERS` macro is present, and it is refused while a print is running.
+
+### VRTX
+
+> Added in 1.2.
+
+On a printer running [VRTX](https://github.com/Slimohan/VRTX) (a tool changer whose config provides the `VRTX_CALIBRATE` macro), the **Tool offsets** tile and the Controls panel button open the Tool Offsets screen above and run `VRTX_CALIBRATE`, which measures every tool.
+
+- **Home the printer first.** VRTX needs X, Y and Z homed and no print running. HelixScreen checks both before it asks you to confirm: it tells you to home the printer, or that tool offsets cannot be calibrated during a print.
+- **VRTX saves the results itself.** When the run finishes, the status line reads **Calibration complete - the printer saved the offsets**. There is nothing left to save, so unlike other tool changers HelixScreen does not ask you to **Save offsets** or restart Klipper.
+- **A refused run fails and saves nothing.** When VRTX declines to run, it says why in the console and does nothing. HelixScreen shows **Calibration failed** with VRTX's own reason, and no offsets change.
+- **Tools mount through `T0`, `T1` and so on.** When you pick up a tool from HelixScreen (the **Mount** button, a tap on a lane), it sends VRTX's own `T<n>` command for that tool instead of selecting the tool directly, so VRTX's offsets, standby handling and its guard after a failed change all apply. Unmounting still uses `UNSELECT_TOOL`.
+
+<!-- TODO: screenshot of Tool Offsets after a VRTX run -->
 
 ---
 
@@ -252,18 +413,21 @@ The **Vertical Artifact Compensation** row appears only on printers whose firmwa
 
 - **FlashForge Creator 5 / 5 Pro running Z-Mod**: uses Z-Mod's `CALIBRATE_VFA` macro and runs with one head you choose.
 - **FlashForge printers on their stock Klipper with the motor resonance tester** (the `[stepper_resonance_tester]` section FlashForge ships in `printer.vibration.cfg`): calibrates the whole machine at once.
+- **Snapmaker U1 on firmware 2.2.0 or later**: runs the stock screen's **Motor Vibration Compensation** calibration. It takes about 8 minutes, uses toolhead 1 and turns the compensation on when it finishes.
 
 The printer measures with its own built-in accelerometer; you do not need to add one.
 
 ### Running It
 
 1. Make sure no print is running.
-2. Navigate to **Advanced > Vertical Artifact Compensation**.
+2. Navigate to **Advanced > Calibration > Vertical artifact compensation**.
 3. On a Creator 5 with several heads, choose the **Tool** to run it with, then tap **Start**. Otherwise, confirm the dialog.
 4. If the printer is not homed, it homes first. It then measures its X and Y motors.
-5. When it finishes, the printer saves the result and restarts Klipper. The screen briefly shows the printer reconnecting; this is expected.
+5. When it finishes, the printer saves the result. On FlashForge printers it then restarts Klipper, and the screen briefly shows the printer reconnecting; this is expected. The Snapmaker U1 needs no restart.
 
-There is nothing to turn off: on printers without the calibration, the row never appears.
+On the Snapmaker U1, once the calibration has run, tapping the row opens a dialog instead: the **Compensation** switch turns it on or off (the printer keeps the setting), and **Calibrate again** runs the calibration again.
+
+On printers without the calibration, the row never appears.
 
 Afterwards, run the **Vertical Artifact Check** below to see how much the compensation helped.
 
@@ -280,7 +444,7 @@ The **Vertical Artifact Check** row appears when the printer has an acceleromete
 ### Running It
 
 1. Make sure no print is running and the bed is clear.
-2. Navigate to **Advanced > Vertical Artifact Check**.
+2. Navigate to **Advanced > Calibration > Vertical artifact check**.
 3. Tap **Start**. If the last print may still be on the bed, remove it and tap **Cleared** when asked.
 4. The printer homes if it needs to, lifts the nozzle and runs the toolhead back and forth at speeds from 20 to 300 mm/s, one motor at a time. It is loud, and takes about five minutes. The chart fills in as each speed is measured.
 
@@ -305,29 +469,76 @@ Some accelerometers sample slowly. If yours does, the results say how high it ca
 
 On FlashForge printers whose motors have **Vertical Artifact Compensation**, the check runs twice: once with the compensation off and once with it on. Faint lines on the chart are without it, bright lines with it, and the results say how much each wobble dropped. On stock FlashForge firmware the compensation uses the printer's factory settings, and the results say so.
 
+
+---
+
+## Tip Forming
+
+When a filament system unloads without a cutter, it forms the end of the filament into a tip before pulling it back: a quick pull out of the hot zone, then a few short strokes up and down in the cool part of the hotend. A clean, tapered tip slides back through the lane and into the next load. A fat, stringy or blobby one can jam at a splitter or hub. The best settings depend on your hotend and filament, and the defaults are written for other hotends, so Tip Forming helps you tune them by looking at the tip.
+
+### Requirements
+
+The **Tip forming** tile appears with AFC (Box Turtle, ACE and the other AFC units) when AFC forms tips with its own routine. It does not appear when AFC uses a custom tip forming macro. It refuses to start when unloads cut the filament, since no formed tip comes out to look at.
+
+### Setup
+
+1. Make sure no print is running.
+2. Navigate to **Advanced > Calibration > Tip forming**.
+3. Pick the lane with the arrows. AFC heats it to the temperature it uses for that lane's filament, shown below the lane.
+4. Pick your hotend: **TZ V6 2.0**, or **Measure your own** and enter three measurements in 0.5 mm steps: nozzle tip to the top of the heater block, top of the heater block to the top of the heatsink, and the heatsink's height.
+5. The drawing shows your hotend to scale, with the blue band where the cooling strokes run. It belongs inside the heatsink. The card beside it shows the suggested values.
+
+### Running a Pass
+
+Tap **Start**. The next screen lists everything the pass will do: unload another lane first if one is in the toolhead (with its own tip settings), heat the nozzle, load the lane, form the tip and unload, and eject the filament back out of the unit. The toolhead may home and park. Tap **Run the pass** to go ahead, and keep your hands clear until the filament is out.
+
+### Judging the Tip
+
+Pull the filament out of the unit if it is not out already and look at its end, then tap the picture it matches:
+
+| Tip | What it means | What the next pass changes |
+|-----|---------------|----------------------------|
+| **Clean taper** | Good | Nothing. Save these values |
+| **Long hair** | The filament was pulled out while still soft | Turns on a skinny dip, which pushes the tip briefly back into the hot zone to melt the hair off |
+| **Fat and ribbed** | The cooling strokes run too low, or too much was pushed in first | Less ramming, or the cooling band 2 mm higher |
+| **Blob** | The tip was still molten | Two more cooling strokes, and a cooler cool-down |
+
+Cut the formed end off, then push the filament back into its lane so the unit loads it again; the next pass needs it there. The result screen marks the changed values. Tap **Try again** to run a pass with them, or **Save** to keep the values the last pass ran.
+
+### Saving
+
+**Save** writes the values to the `[AFC_form_tip]` section of `AFC.cfg`, and AFC uses them from the next unload with no restart. If tip forming is turned off in AFC, HelixScreen asks whether to turn it on too. If `AFC.cfg` has no `[AFC_form_tip]` section, HelixScreen shows the lines to add by hand.
+
+Leaving without saving puts AFC's own values back. If you leave while the filament is moving, that happens once the move ends.
 ---
 
 ## Belt Tension
 
 > Added in 1.1.
 
-For CoreXY printers: compares the tension of the two belt paths by driving each one with the motors and measuring how it responds, so both paths get the same excitation every run instead of relying on a hand-plucked belt.
+For CoreXY printers: compares the tension of the two belt paths. The screen offers two ways to do it:
+
+- **Sweep** drives each belt path with the motors and measures how it responds, so both paths get the same excitation every run. It runs on its own and takes about 5 minutes. See [Running a Sweep](#running-a-sweep).
+- **Pluck** listens while you pluck each front belt by hand and compares the two tones. It homes the printer and runs the belts once around first, then stays quiet while you pluck, and takes about 2 minutes. See [Plucking the Belts](#plucking-the-belts).
 
 ### Requirements
 
-The row appears under **Advanced > Calibration** on a CoreXY printer whose Klipper config has an accelerometer. **Start Check** stays disabled until all of these hold:
+The **Belt compare** tile appears under **Advanced > Calibration** on a CoreXY printer whose Klipper config has an accelerometer. **Sweep belts** and **Pluck belts** stay disabled until all of these hold:
 
 - A **CoreXY** printer. The check compares the two diagonals only a CoreXY has, so it is unavailable on other kinematics
 - An **accelerometer** configured in Klipper, and exactly one. When more than one accelerometer reports during the sweep, the check stops with a message rather than guess which one to compare
-- **HelixScreen running on the printer's own computer.** Klipper writes its measurements to a file as it sweeps; only a HelixScreen installed on the same machine can read it. A remote session from another computer cannot run the check
-- On a printer with **less than 200 MB of memory**, the check warns you first. Klipper analyses each sweep on the printer itself, and on a small board that analysis can run out of memory and leave Klipper stuck until it is restarted
+- **HelixScreen running on the printer's own computer.** Both ways read the accelerometer live from Klipper on the same machine. A remote session from another computer cannot run them
+- On a printer with **less than 200 MB of memory**, the check warns you first. Klipper analyzes each sweep on the printer itself, and on a small board that analysis can run out of memory and leave Klipper stuck until it is restarted
 - Klipper ready, and **no print running**. The toolhead has to be free to move
 
-### Running a Check
+### Running a Sweep
 
-1. Navigate to **Advanced > Belt Tension**
-2. The panel shows what it found: your kinematics, your accelerometer, and the frequency range the sweep will cover. If a requirement is not met, the reason appears above the Start button
-3. Tap **Start Check**. The printer homes first if it needs to, runs three quick laps to settle the belts, then sweeps each belt path in turn: the toolhead moves back and forth along one diagonal while the accelerometer listens, then the other. Two full sweeps take about 5 minutes at Klipper's default settings - keep clear of the printer while it moves. Each path's curve draws live on the chart while it sweeps, as on the [Input Shaper live chart](#the-live-chart), and Klipper's analysis replaces it when the sweep ends
+1. Navigate to **Advanced > Calibration > Belt compare**
+2. The screen shows two cards, **Sweep** and **Pluck**. The Sweep card shows the frequency range the sweep will cover. If a requirement is not met, the reason appears above the cards
+
+   ![Belt Tension before a check: the Sweep and Pluck cards](../../images/user/calibration-belt-compare.png)
+
+3. Tap **Sweep belts**. The printer homes first if it needs to, runs three quick laps to settle the belts, then sweeps each belt path in turn: the toolhead moves back and forth along one diagonal while the accelerometer listens, then the other. Two full sweeps take about 5 minutes at Klipper's default settings - keep clear of the printer while it moves. Each path's curve draws live on the chart while it sweeps, as on the [Input Shaper live chart](#the-live-chart), and Klipper's analysis replaces it when the sweep ends
 4. Both curves appear on one chart, each path in its own color
 
 The sweeps stay inside the frequency range set in your printer's `[resonance_tester]` section; nothing goes past its `max_freq`. On a printer with less than 512 MB of memory or a single-core processor, the panel shows the results without a chart.
@@ -367,9 +578,16 @@ When the results show the paths differ, **Tune Belts** (**Fine-tune** if they al
 
 Before every sweep that can follow a belt adjustment, the toolhead runs three quick laps around the bed. A turned tensioner first changes only the stretch of belt next to it; the laps spread the change around the whole belt so the reading reflects it. On a printer with several toolheads the laps stay in the middle of the bed, clear of the parked tools.
 
+The laps stay inside the printer's travel and over the area your bed mesh probes. The cog at the top of the Belt Tension screen opens **Settling laps**:
+
+- **Run settling laps**: turn off if the toolhead cannot lap your bed safely. Settle the belts another way first, for example with motors-sync.
+- **Front clearance**: how far the laps keep from the front of the travel. **Auto** keeps 50 mm clear on an all-wheel-drive printer (one with `[stepper_x1]` or `[stepper_y1]`), whose front motors sit by the front frame, and adds nothing otherwise.
+
+Both choices are saved for each printer.
+
 **If your belts already match.** Tune Belts tells you so ("Belts already match", with how close they are) and asks nothing of you. **Good Enough** goes back to your results; **Calibrate Anyway** carries on to the calibration turn below if you want to tune further.
 
-**The calibration turn.** Your printer may show several peaks, and the tallest one is not always the belt: it can be a frame resonance that tension hardly moves. So HelixScreen first asks you to tighten the looser belt one full turn ("Tighten B one full turn"; on printers it does not recognise, "Tighten B noticeably"), then tap **Measure**. It sweeps both paths in full and looks for the peaks that moved with your turn; those are the ones it tunes.
+**The calibration turn.** Your printer may show several peaks, and the tallest one is not always the belt: it can be a frame resonance that tension hardly moves. So HelixScreen first asks you to tighten the looser belt one full turn ("Tighten B one full turn"; on printers it does not recognize, "Tighten B noticeably"), then tap **Measure**. It sweeps both paths in full and looks for the peaks that moved with your turn; those are the ones it tunes.
 
 - "That turn didn't register yet": the readings did not move enough to tell. Tighten the same belt one more full turn and Measure again. On some printers this is normal for the first turn
 - "Nothing followed 2 turns of B. Turn B back 2 turns, then check the mechanics": nothing moved with your turns. Undo them and look for a mechanical problem (see below) before tuning further
@@ -416,11 +634,29 @@ The screen can dim or show the screensaver while you are at the tensioner; wakin
 
 The shape warning also appears if the gap is not closing after many rounds.
 
-**Spring-tensioned and unrecognised printers** get direction-only advice, with no amount in turns, since HelixScreen cannot know what your tensioner does per turn. A spring-tensioned printer skips the calibration turn and starts measuring at once; its instruction is to release the tensioner, let the spring settle and lock it again, which resets the belt to whatever the spring gives. If two re-seats in a row do not improve things, the mechanical hint appears.
+**Spring-tensioned and unrecognized printers** get direction-only advice, with no amount in turns, since HelixScreen cannot know what your tensioner does per turn. A spring-tensioned printer skips the calibration turn and starts measuring at once; its instruction is to release the tensioner, let the spring settle and lock it again, which resets the belt to whatever the spring gives. If two re-seats in a row do not improve things, the mechanical hint appears.
 
 **On small, tall and very wide screens.** The same steps apply, laid out to fit. On a small or tall (portrait) screen the instruction, amount and gap gauge collapse into one line: tap the thin gauge to adjust the other path instead, and the two Re-test buttons share one **Re-test** menu. Buttons wrap onto their own lines in portrait so every label stays readable. On a very wide screen the chart takes the left side and the buttons and status sit in a column on the right.
 
 The matched band and the other limits are provisional while they are being checked against more printers, so treat a "matched" result as a good sign and the final full check as the verdict.
+
+### Plucking the Belts
+
+Each belt rings at its own pitch when plucked, like a guitar string: a tighter belt rings higher. Matched belts ring at the same pitch. The accelerometer on the toolhead hears that tone, so HelixScreen can compare the two front belts without a sweep.
+
+1. Navigate to **Advanced > Calibration > Belt compare** and tap **Pluck belts**. Confirm the bed is clear if asked
+2. **Settling the belts.** The printer homes if it needs to, runs the belts once around, and parks the toolhead at the spot it measures resonances from (`[resonance_tester]`'s probe point). The motors stay on: a motor left free lets the whole belt loop ring at a lower pitch than the stretch you pluck, so readings with the motors off are wrong
+3. **Listening to the room.** Keep your hands off the printer for 3 seconds. HelixScreen records the quiet first, so that a fan's steady hum is never read as a belt. If a fan hums close to the belts' note, a warning suggests turning fans off
+4. **Tap the toolhead three times** with a knuckle, lightly. This teaches HelixScreen the toolhead's own ringing, so it is never mistaken for a belt. A dot fills for each tap it hears. You can tap **Skip taps**: on many printers the toolhead rings nothing anyway
+5. **Belt A.** Pluck belt A (**Which belt is which?** at the top of the start screen shows which one that is on your printer): hook the top edge of the outer run with a finger, pull it toward you and let go. Pluck it again every few seconds. The belt's title carries the name you gave it under **Which belt is which?**, so name the belts first. If you cannot tell which belt is meant, tap **Show me** (offered until the belt's first pluck is heard): the belt's motor buzzes back and forth for a moment, then the belt starts over so the buzz is never read as a pluck. Cancel, an error or Back silences it. Each pluck appears as a chip with its reading, and the chart shows the last pluck's tone and twice its tone. Once three plucks agree, the reading appears in large type. A pluck far from the others (a double knock, or a pluck on another stretch of belt) is struck through and left out. A knock on the toolhead or frame shows as **knock** and does not count
+6. Tap **Next: belt B** and pluck the other front belt the same way, at the same spot along the belt
+7. Tap **Compare**. The screen shows both readings, how far apart they are, and which belt to tighten: the lower one. Matched belts are within 1 Hz of each other. When the belts read more than 8 Hz apart, it asks you to pluck both again before turning anything: a gap that wide is more often a pluck in the wrong place than a belt that far off
+
+Use **Pluck A** or **Pluck B** to measure one belt again after turning its tensioner; the other belt's reading stays. The belts run once around first, so the change spreads along the whole belt, and the toolhead parks at the same spot. **Start over** forgets the belt you are plucking. **Done** returns to the start.
+
+**On a slow display.** The first time you tap **Pluck belts**, HelixScreen times one reading on your printer's computer. If it is too slow to keep up with your plucks, it says so and stops; from then on **Pluck belts** stays disabled with the reason on its card, and **Sweep belts** still works. If the printer was busy with something else that time, tap **Measure again** on the card and then **Pluck belts** to measure afresh. A display with one processor core gets less time than one with several, so the screen stays responsive. The measurement is kept in `calibration.belt_pluck_read` and is redone after an update or on different hardware. Pluck mode also needs 16 MB of free memory to start.
+
+Pluck each belt at the same spot every time, and pluck firmly enough that it rings. The reading compares the two belts with each other; it does not tell you an absolute tension.
 
 ---
 
@@ -428,7 +664,7 @@ The matched band and the other limits are provisional while they are being check
 
 > Added in 1.1.
 
-Some printers can measure pressure advance themselves instead of printing a tuning tower you judge by eye. On those, a **Pressure Adv.** button appears in the Controls panel's **Calibration & Tools** card, and a **Pressure Advance** row under **Advanced > Calibration**. Today that is the **Snapmaker U1** and the **FlashForge Creator 5 Pro**; on other printers both stay hidden.
+Some printers can measure pressure advance themselves instead of printing a tuning tower you judge by eye. On those, a **Pressure Adv.** button appears in the Controls panel's **Calibration & Tools** card, and a **Pressure advance** tile under **Advanced > Calibration**. Today that is the **Snapmaker U1** and the **FlashForge Creator 5 Pro**; on other printers both stay hidden.
 
 1. Tap either entry and pick the tool to measure. Picking a tool mounts it.
 2. Set the nozzle temperature for the filament that's loaded, or tap a material preset.
@@ -446,26 +682,144 @@ Leaving the screen while it is still heating stops the run. Once measuring has s
 
 ## Pressure Advance Tuning (test tower)
 
-> Added in 1.1.
+> Added in 1.1. Rebuilt around the tower picture in 1.2.
 
 Works on any Klipper printer. HelixScreen prints a small test tower, raises pressure advance as the tower grows, and lets you take over while you watch the corners. You pick the height that looked best, and that value is applied.
 
-1. Open **Advanced > Calibration > Pressure Advance Tuning**.
-2. On a printer with more than one extruder (a tool changer or IDEX), pick which one to tune; filament lanes feeding one nozzle count as one. Tap the material preset that matches what's loaded; it sets the nozzle and bed temperature.
-3. Choose **Direct drive** or **Bowden**. That sets a sensible range (0 to 0.1 for direct drive, 0 to 1.0 for Bowden); adjust **Start K** and **End K** with **-** and **+** if you want a different range.
-4. Clear the plate, tap **Print Test Tower** and confirm. HelixScreen uploads a hollow tower 40 mm wide and about 31 mm tall (roughly 11 minutes plus heating) and starts it. It begins with your printer's own start macro (PRINT_START or similar, with the bed and nozzle temperatures), so homing, leveling and purging happen the way they do for a sliced file, and ends with your end macro. A printer without a start macro just homes and heats.
-5. The tuner fills the screen while the tower prints: the pressure advance in effect, large, and the current layer and height. The value steps up every 3 mm. Under the value, a list shows each height range printed so far and the value it printed at, newest first.
-6. Watch the corners. Tap **-** or **+** at any time (pick the step size along the bottom): the automatic steps stop and your value stays until the print ends, so you can judge it.
-7. When the print finishes, or you tap **End Test**, you get a list of height ranges and the value that was in effect for each. Measure up from the plate, find the band with sharp corners (no bulge, no gap), tap it and tap **Apply**. **Keep current** keeps whatever value you ended on. **Discard** puts back the value you started with. The end of the tower's own G-code also puts the original value back, so a print stopped any other way never leaves a test value behind.
+A picture of the tower stays on the left of every stage, so you always see where you are in the print:
 
-The values in the list are what the printer reported while each band printed, so if you changed the value from the console or a macro during the test, the list shows that too.
+| Stage | What the tower shows |
+|-------|----------------------|
+| Setup | The plan: the tower dimmed, divided into bands, each labeled with the pressure advance it will print at |
+| Starting | An outline only, because nothing has printed. The printer homes and heats, and the right side shows its temperatures |
+| Printing | The tower fills in from the bottom as layers print, with the value at the nozzle beside the layer line |
+| Picking | The finished tower, with the bands you can pick |
 
-**After you apply:**
+1. Open **Advanced > Calibration > Pressure advance tuning**.
 
-- The value is active right away, but Klipper forgets it at the next restart. Enter it as **Pressure advance** in your slicer's filament profile.
-- If Spoolman is connected and a spool is active, **Save to Spool** stores it on that spool's filament. See [Pressure advance per filament](filament-tracking.md#pressure-advance-per-filament).
+   ![Pressure Advance Tuning: material presets, Direct drive or Bowden, the Start K and End K range, and Print Tower](../../images/user/calibration-pa-tuning.png)
+   <!-- TODO: new screenshot of the setup stage with the planned tower on the left -->
+2. On a printer with more than one extruder (a tool changer or IDEX), pick which one to tune; filament lanes feeding one nozzle count as one. Tap the material preset that matches what's loaded; it sets the nozzle and bed temperature, shown beside the **Material** heading. The preset also sets the tower's speed limit: the material's **Flow** limit from [Material Temperatures](settings/printing.md#max-flow), lowered by the head's cap from [Toolhead](settings/printing.md#toolhead).
+3. Choose **Direct drive** or **Bowden**. That sets a sensible range (0 to 0.1 for direct drive, 0 to 1.0 for Bowden); adjust **Start K** and **End K** with **-** and **+** if you want a different range. A line under the choices says how many bands the tower has, how far apart their values are, and the size of the tower, a 40 mm square about 31 mm tall. It also says whether the tower starts with your printer's own start macro (PRINT_START or similar, with the bed and nozzle temperatures, so homing, leveling and purging happen the way they do for a sliced file) or homes and heats on its own because no start macro was found. The footer says how long the print runs without you. Where the limit is known, the tower fits it: the fast sections run at the speed that flow allows, and the classic tower's walls slow down to fit. A line under the choices warns when your printer's own speeds are over the limit, for example that the tower needs more flow than the material allows, and says what speed it prints at instead.
+4. Clear the plate, tap **Print Tower** and confirm **Print the test tower?**. If the toolhead has no filament, HelixScreen refuses first and offers the Filament panel. HelixScreen uploads the tower and starts it. It ends with your end macro.
+5. While the printer homes and heats, the tower shows its outline, the status reads **Heating and homing**, and the temperatures and progress of the start sit beside it. No pressure advance is sent until the first layer starts.
+6. When layers print, the tower fills in. The status line reads **Layer 12 of 155 · 2.40 mm**, and a pill reads **Ramp: band 3 of 10**. The pressure advance in effect is large, with a line under it such as **Next 0.0400 in 1.5 mm**. The value steps up every 3 mm. Print progress and time left sit under it.
+7. Watch the corners. Tap **-** or **+** at any time (pick the step size under **Step**: 0.001, 0.005, 0.01 or 0.05). The automatic steps stop, the pill turns to **Manual: the ramp has stopped at your value**, the number changes color, and your value holds to the top of the tower. Each tap sets a new value from the current layer up, so you can judge it.
+8. When the print finishes, or you tap **End Test** (and confirm **End the test print?**), the tower gets a short flourish: a light wash over it that fades, with a bright line across its top. A test ended early leaves you the bands that printed so far.
+9. Pick a height. Measure up from the plate to find where the corners are sharpest (no bulge, no gap). Then either **tap** the tower at that height or **press and drag** along it. A drag keeps picking as your finger moves, and it stays on the face where the press started, so a vertical drag that drifts sideways keeps its place. The right side shows the picked band, its height range and its pressure advance next to the value the printer had **Before the test**. Reference pictures show what sharp, too little and too much look like (they are left out on the smallest screens).
+10. Tap **Use <value>** to apply it. **Keep <value>** keeps the value the test ended on instead, without picking a band. **Discard** (top right) puts back the value you started with. A tower that is stopped any other way never leaves a test value behind: the end of the tower's own G-code puts the original value back.
+
+The values come from what the printer reported while each band printed, so if you changed the value from the console or a macro during the test, the bands show that too.
+
+**The result screen** shows the value you chose, with the value from before. A warning card reminds you to clear pressure advance in your slicer's filament profile, because a slicer that sets it overwrites this value at every print. The buttons are:
+
+- **Save to Config** writes **Pressure advance** into the extruder's section of `printer.cfg` (with a backup) and restarts Klipper.
+- **Save for <material>** stores it for that material only (see below).
+- **Save to Spool** appears when Spoolman is connected and a spool is active. It stores the value on that spool's filament. See [Pressure advance per filament](filament-tracking.md#pressure-advance-per-filament).
+- **Keep for Now** leaves the value live until Klipper restarts. Klipper forgets an applied value at the next restart unless you save it or enter it as **Pressure advance** in your slicer's filament profile.
+- **Discard** puts back the value you started with.
 
 You can leave the tuner during the print; the steps keep going. Open it again from **Tuner** in the print's **Tune** overlay.
+
+### Saving pressure advance for a material
+
+Both tuners' result screens have **Save for <material>**, named after the material you picked at setup. It stores the result for that material only, and from then on every print of that material starts with it, the same way [Z Offset by Material](z-offset-by-material.md) applies a first-layer offset. A material you have not saved anything for prints with the values in your printer's config. Saving does not restart Klipper.
+
+It needs HelixScreen's helper macros, version 2.4.0 or later, with `HELIX_MATERIAL_OFFSET` in your `PRINT_START` and your slicer passing `MATERIAL=`. The setup is the same as for [Z Offset by Material](z-offset-by-material.md#any-other-printer-helixscreens-macro); the two features share that one macro line, and each has its own switch. The button stays greyed out until the macros are installed and up to date.
+
+**Turn pressure advance off in your slicer's filament profile** (in OrcaSlicer, untick **Enable pressure advance** in the filament settings). A slicer that sets it sends its own value after your start macro has run, and that value wins for the whole print. Under a nonlinear model it is worse: the slicer's value replaces only the linear advance and keeps the tuned offset, so the print runs a mix nobody tuned.
+
+**Printers with more than one extruder** (tool changers, IDEX) don't offer it: the button stays greyed out and the setting is hidden. The material your slicer names is the first tool's, and `PRINT_START` usually runs before that tool is picked up, so one value per material would land on whichever tool happened to be active.
+
+A material whose saved entry the firmware can't run (a nonlinear model after you switch from Kalico to mainline Klipper, for example) prints with your config's values, and the console says so.
+
+Saving for a material turns the feature on. To turn it off, switch off **Pressure advance by material** under **Settings > Printing > Z Offset by Material**; prints then keep whatever pressure advance the printer already has.
+
+### Nonlinear pressure advance (Kalico)
+
+Kalico builds with the nonlinear model can run a nonlinear pressure advance model instead of a single K: the advance rises steeply at slow speeds and settles into a linear slope at fast ones. When your printer runs that firmware, the tuner's setup shows **Linear K** and **Nonlinear**. Other firmware, including Kalico's main branch and mainline Klipper, shows neither. On a printer already running the nonlinear model, the classic tower is refused: it would overwrite part of the model, so the setup points you to the Nonlinear tuner.
+
+Choose **Nonlinear** and tap **Start Tuning**. HelixScreen follows Kalico's own procedure, using the firmware's test tower, which prints slow and fast segments on every layer. The setup shows a card for each tower, with a small picture, what you will judge on it and how long it prints. The towers print at your printer's `max_accel`, so the setup reminds you to set it to the highest acceleration you print with. If the printer's config has no `[pa_test]` section, the firmware has no test tower yet: **Add Tower to Config** adds one and restarts Klipper first (you confirm **Add the test tower to the config?**).
+
+- **Direct drive, three towers:** the nonlinear offset (judge the left side), then the linear advance (the left and front sides should converge at the same height), then the time offset (the front side; light it from the far left or right, the differences are very small).
+- **Bowden, four towers:** the linear advance first, then the offset, the time offset, and the offset again.
+
+A row of segments above the tower shows which pass you are on and the value each finished pass found. If you leave partway, the tuner offers to **Continue the earlier tuning?** next time: passes already judged are kept.
+
+While a tower prints, the tower on the left fills in and the screen shows **Pass 2 of 3**, the layer, the value at the nozzle and the time left. **Stop Tower** ends it early, and you judge what has printed so far (a tower needs at least two layers to judge). You do not need to stay while it prints.
+
+**Judging a tower.** Light the tower from the side. Then set the height where the side you are judging looks best, measured up from the plate: tap or drag on the tower to put the height under your finger, or use the **-5**, **-0.5**, **+0.5** and **+5** buttons. The value at that height is shown beside it. Reference pictures show what to look for, and the screen says which side to look at and how the light should fall.
+
+**The pass with two heights: left and front.** Linear advance and the offset interact, so this pass has you set **two** heights, one for the **Left side** and one for the **Front**, and the screen shows the tower with both faces. If the left side is clean all the way up, its best height is 0.
+
+- If the two heights are within 1 mm of each other, they agree: **Use** takes their average.
+- If they are further apart, the other value of the pair is a little off. The screen says which side was lower and by how much, and the button changes to **Correct and Reprint**. HelixScreen moves the other value by about 10% and prints that tower again. This is why a pass can print more than once.
+- After four reprints without the sides agreeing, HelixScreen stops correcting and takes the middle of your last two heights.
+
+The tuner switches the extruder to the nonlinear model for the session; nothing is written to `printer.cfg` until the end, where the result screen lists each tuned value with what it was, and you choose:
+
+- **Save to Config** writes the values to the extruder's section of `printer.cfg` (with a backup), comments out `pressure_advance`, and restarts Klipper.
+- **Save for <material>** stores them for that material only (above).
+- **Keep for Now** keeps them until the next restart.
+- **Discard** puts back the model and values the extruder had before.
+
+While a nonlinear model runs, the print's **Tune** overlay labels its value **Lin. adv.**: the steps there change the linear advance. A value saved to a spool is a classic K, so it is not applied to an extruder running the nonlinear model.
+
+---
+
+## First-Layer Coach
+
+Works on any Klipper printer. HelixScreen prints a row of flat test strips, each a little lower than the one before, and changes the Z offset itself as each strip starts. You watch, back off the moment one looks too low, and afterwards pick the best strip by feel. The chosen offset is applied and saved the way every other Z-offset change is saved.
+
+This one is hands-on: stay at the printer for the whole print, about a quarter of an hour.
+
+### Before you start
+
+The coach needs Klipper's `[respond]` module, which lets the printer tell HelixScreen when each strip starts. Mainsail's and Fluidd's standard configs already include it. If the coach says your printer doesn't have it, add this line to `printer.cfg`, then restart Klipper:
+
+```ini
+[respond]
+```
+
+Load the filament you print with most, and clear the bed.
+
+### Running it
+
+1. Open **Advanced > Calibration > First-layer coach**.
+
+   ![First-Layer Coach setup: the Z offset now, and the four answers](../../images/user/calibration-first-layer-coach.png)
+2. Answer **Your first layer today**:
+   - **About right**: six strips in small 0.025 mm steps around your current offset.
+   - **Too high: lines not sticking**: six strips stepping down 0.05 mm at a time, from your current offset to 0.25 mm lower.
+   - **Too low: scraped, see-through**: six strips stepping down from 0.25 mm higher to your current offset.
+   - **Not sure**: six strips from 0.15 mm higher to 0.15 mm lower.
+
+   Those are the steps for a 0.4 mm nozzle. With a smaller nozzle the strips are thinner, so the passes that go lower than your current offset go less far, in smaller steps (with a 0.2 mm nozzle, **Too high** reaches 0.125 mm lower). No strip ever goes more than 0.25 mm below where you started, or past what your printer's Z axis allows.
+3. Tap **Start** and confirm **Print the first-layer test?**. The printer heats, homes and runs your start macro on its own (a few minutes).
+4. While the strips print, the screen shows a map of the strips with the one printing lit, the Z offset in effect, and what the next strip does (**Next strip: 0.05 lower**). The first strip is the highest, so the lowest prints last, nearest you.
+
+   ![First-Layer Coach printing: the strip map, the offset, Back up one step and Back to start height](../../images/user/calibration-first-layer-coach-printing.png)
+5. Watch each strip go down. If one looks too low (the nozzle scraping, the plastic thin or see-through), tap:
+   - **Back up one step**: back to the previous strip's height, and the descent stops there.
+   - **Back to start height**: back to where you started, and the descent stops there.
+
+   The big number is the offset the printer reports. If the printer hasn't confirmed a change after a few seconds, a red warning says so: use your printer's emergency stop if the nozzle is too low.
+
+   Either button acts at once and the print keeps going: the rest of the strips print at that height, and the map marks them **Held at** it. Klipper has already queued a second or two of moves, so the change lands just after that. Your printer's emergency stop is still there for a real emergency.
+6. When the print ends, the coach walks you through the strips one at a time. Run a fingernail across each and look closely, then compare it with the drawings:
+   - **Too high**: round lines with gaps between them; it peels off.
+   - **Right**: flat, the lines fused together, smooth.
+   - **Too low**: ridges, rough, thin or see-through.
+
+   ![First-Layer Coach judging: one strip at a time beside the three drawings](../../images/user/calibration-first-layer-coach-judging.png)
+
+   Use the arrows to move between strips and tap **This one is best** on the one you like. A strip you backed off on can't be picked: it is the too-low one, and the strip before it is the lowest you can pick.
+7. The chosen offset is applied at once. Then:
+   - **Fine-tune it** (after a coarse pass) prints six strips in 0.025 mm steps around your pick. **Try higher** or **Try lower** appears when the best strip was at the end of the pass.
+   - **Save** keeps the offset after a restart, the same way **Save** does on the Z-offset screen. Where that saves into `printer.cfg`, Klipper restarts, so it waits until no print is running and asks first. A printer that keeps its Z offset on its own has nothing to save.
+   - **Done** leaves it applied until Klipper restarts.
+
+Until you pick a strip, the printer has the offset you started with: the coach puts it back when the print ends, and **Discard** keeps it that way. Leaving the coach while the strips print holds the start height for the rest of the print.
 
 ---
 
@@ -480,7 +834,7 @@ Calibrate temperature controllers for stable heating. HelixScreen supports two c
 
 ### PID Calibration
 
-1. Navigate to **Advanced > Heater Calibration**
+1. Navigate to **Advanced > Calibration > Heaters**
 2. Select **Nozzle** or **Bed**
 3. Choose a **material preset** (PLA, PETG, ABS, etc.) or enter a custom target temperature
 4. Optionally set **fan speed** — calibrating with the fan on gives more accurate results for printing conditions
@@ -492,9 +846,11 @@ Calibrate temperature controllers for stable heating. HelixScreen supports two c
 - **Stop** ends the run early. It is an emergency stop followed by a firmware restart, because the heater test cannot be paused partway through, so use it only when something is wrong
 - A **20-minute timeout** acts as a safety net for stuck calibrations (slow-cooling beds can legitimately take longer than 15 minutes, so the limit sits above that)
 
-**When complete:**
-- View new PID values (Kp, Ki, Kd) with **old-to-new deltas** so you can see what changed
-- Tap **Save Config** to persist the new values to your Klipper configuration
+**When complete:** the [result page](#the-result-page) shows each value with its old value beside the new one (**Response (Kp)**, **Correction (Ki)**, **Damping (Kd)**). Nothing is saved until you choose **Save to Config**.
+
+If the run also switched the heater from PID to MPC or back, there is no choice to make: the printer's config already names the new control, which has no tuning until the result is saved, so HelixScreen saves it at once and restarts Klipper.
+
+**On Kalico**, PID calibration repeats heating cycles until the last ones agree closely enough, instead of Klipper's fixed five, so it can take longer, especially on the bed. HelixScreen asks for a looser fit on the bed (0.15) than on the nozzle (0.02, Kalico's own default).
 
 > **Tip:** Run PID tuning after any hardware change (new heater, thermistor, or hotend) and with the fan speed you typically use while printing.
 
@@ -502,19 +858,48 @@ Calibrate temperature controllers for stable heating. HelixScreen supports two c
 
 If you are running Kalico firmware, a **Method** selector appears with MPC and PID options. HelixScreen detects Kalico on its own, and the selector only appears when it does.
 
-1. Navigate to **Advanced > Heater Calibration**
+1. Navigate to **Advanced > Calibration > Heaters**
 2. Select **MPC** in the Method selector
 3. Select **Nozzle** or **Bed**
 4. Choose a target temperature preset
 5. For nozzle calibration, select a **fan calibration level**: Quick (3 points), Detailed (5 points), or Thorough (7 points) — more points improve accuracy but take longer
-6. If switching from PID to MPC for the first time, enter your **heater wattage** (check your heater's rating — typically 40–60W for hotends)
+6. If switching from PID to MPC for the first time, enter your **heater wattage**. HelixScreen fills it in when it knows your printer's hotend, so check it against your heater's rating, which is typically 40 to 60 W for hotends
 7. Tap **Start**
 
 **First-time MPC switch:** If your heater is currently configured for PID, HelixScreen will automatically update your Klipper configuration to MPC mode and restart Klipper before beginning calibration. A progress screen shows "Updating Configuration..." during this step.
 
-**When complete:**
-- View MPC model parameters: Heat Capacity, Sensor Response, Ambient Transfer, and Fan Transfer (nozzle only)
-- Results are automatically saved to your Klipper configuration
+**When complete:** the [result page](#the-result-page) lists the model's Heat Capacity, Sensor Response, Ambient Transfer and Fan Transfer (nozzle only). They are new values with nothing to compare against, so the Before column is blank. Nothing is saved until you choose **Save to Config**.
+
+---
+
+## The Result Page
+
+Heater calibration (PID and MPC) and the stand-alone Z offset calibration on a printer with a probe or Z endstop end on a result page instead of saving on their own. Nothing is saved until you choose.
+
+The page names what was measured (**Z offset found**, **Nozzle heater tuned**, **Bed heater tuned**) and lists each value in a table with three columns: **Value**, **Before** and **After**. Before is what the printer used until now; After is what the run measured. MPC results have no Before, so that column is blank. The smallest screens show only the table and the buttons.
+
+Under the table, two lines say what each choice does:
+
+- **Keep for Now** keeps the result in use (or, for a result that is not live until Klipper restarts, holds it) until the next restart. **In use now. A restart forgets it unless you save it.** or **Not in use yet. Klipper holds it until a save or a restart.**
+- **Save to Config** writes it to `printer.cfg`. The line says whether it restarts Klipper: **Save to Config keeps Klipper running. Discard restarts it.** or **Save to Config and Discard both restart Klipper.**
+- **Discard** throws the result away. When something is waiting to be saved, that is a Klipper restart, since a restart is what drops it.
+
+If other calibration results were already waiting to be saved when this run finished, the page lists them (**Also waiting to be saved: ...**) because **Save to Config** and **Discard** apply to everything waiting, not only this run. When nothing is waiting, the page says so and **Save to Config** is hidden.
+
+**Save to Config** and **Discard** are refused while the printer is printing, since both can restart Klipper. **Keep for Now** still works. If Klipper restarts while the page is open, the staged result is gone: the screen says so and you run the calibration again.
+
+A heater that was switched between PID and MPC as part of the run skips the choice: the printer's config already names the new control, which has no tuning until it is saved, so HelixScreen saves at once.
+
+---
+
+## Calibration Run Screens
+
+The calibration screens that move or heat the printer on their own (heater calibration, Z offset, tool offsets, belt tension, input shaper, motor ripple, screws tilt and the nozzle-offset and chute calibrations on printers that have them) share a few behaviors:
+
+- **The emergency stop button is shown** for as long as the printer is moving or heating on its own, including a start that only waits for the machine to answer. It disappears when the step finishes, fails or is canceled.
+- **The screen stays awake** while your hands are on the printer, such as the paper test of the Z offset, a belt adjustment, or a nozzle-cleaning prompt, so the screensaver or dimming does not hide the instructions. Screens that run unattended do not hold it.
+- **The intro tells you the time.** A screen that runs by itself says **Runs on its own, about N min** (a tower print says **Prints on its own, about N min**). A part that needs you says **Needs you, about N min** with what you will do.
+- **Long times read in hours.** Past one hour, times read as **1 h 30 min**, or **2 h** on the hour, instead of a large number of minutes.
 
 ---
 

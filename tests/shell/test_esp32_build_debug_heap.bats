@@ -15,7 +15,7 @@ setup() {
     git -C "$MAIN" worktree add -q "$WT" 2>/dev/null
     mkdir -p "$WT/scripts" "$WT/firmware/helixscreen-esp32/build"
     cp "$REPO_ROOT/scripts/esp32_build_debug_heap.sh" "$REPO_ROOT/scripts/pool-docker.sh" \
-        "$REPO_ROOT/scripts/helix-claim" "$WT/scripts/"
+        "$REPO_ROOT/scripts/helix-claim" "$REPO_ROOT/scripts/build-dir-mount.sh" "$WT/scripts/"
     FW="$WT/firmware/helixscreen-esp32"
 
     export HELIX_CRASH_ELF_DIR="$BATS_TEST_TMPDIR/elves"

@@ -59,31 +59,8 @@ import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-# Tests that shell out (the plugin installer suite, for one) print ANSI-coloured
-# status straight to stdout, which lands INSIDE the report when Catch2 is also
-# writing XML to stdout. The result is a complete but unparseable report: raw
-# ESC bytes are not legal XML 1.0 characters. Always generate reports with
-# `--out FILE` so the two streams cannot interleave; this filter is the belt to
-# that suspenders, so a report captured the naive way is still readable.
-ILLEGAL_XML = re.compile(
-    rb'[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]')
-
-
-class _StripControlChars:
-    """Byte-level file wrapper that drops characters XML cannot represent."""
-
-    def __init__(self, path):
-        self._f = open(path, 'rb')
-        self.stripped = 0
-
-    def read(self, n=-1):
-        chunk = self._f.read(n)
-        clean = ILLEGAL_XML.sub(b'', chunk)
-        self.stripped += len(chunk) - len(clean)
-        return clean
-
-    def close(self):
-        self._f.close()
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from catch2_xml_source import CleanReport  # noqa: E402
 
 # Assertion macros whose argument Catch2 cannot decompose. Their Expanded text
 # is always a copy of Original, so the tautology signal is meaningless for them.
@@ -129,7 +106,7 @@ def scan(report: Path, baseline: dict):
     n_skips = 0
     failed = False
 
-    src = _StripControlChars(report)
+    src = CleanReport(report)
     try:
         for event, elem in ET.iterparse(src, events=('start', 'end')):
             if event == 'start':
@@ -187,6 +164,10 @@ def scan(report: Path, baseline: dict):
             sys.stderr.write(
                 f'note: dropped {src.stripped} control byte(s) written into the '
                 f'report by test stdout; use `--out FILE` to avoid this.\n')
+        if src.replaced:
+            sys.stderr.write(
+                f'note: replaced {src.replaced} character(s) XML cannot hold, from an '
+                f'assertion that expands binary data.\n')
         src.close()
     return findings
 

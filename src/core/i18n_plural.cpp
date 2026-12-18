@@ -3,16 +3,12 @@
 
 #include "i18n_plural.h"
 
+#include "core/locale_code.h"
 #include "lvgl.h"
 
 namespace helix::ui {
 
 namespace {
-
-std::string_view primary_subtag(std::string_view lang) {
-    const auto cut = lang.find_first_of("_-");
-    return cut == std::string_view::npos ? lang : lang.substr(0, cut);
-}
 
 /// CLDR's `many` for es, fr, it and pt: a non-zero exact multiple of a million
 /// ("1 millón de", "1 million de").
@@ -23,9 +19,9 @@ bool is_exact_million(uint64_t n) {
 } // namespace
 
 PluralCategory plural_category(std::string_view lang, uint64_t n) {
-    const std::string_view code = primary_subtag(lang);
+    const std::string_view code = locale_base_language(lang);
 
-    if (code == "ja" || code == "zh") {
+    if (code == "ja" || code == "zh" || code == "ko") {
         return PluralCategory::Other;
     }
     if (code == "ru") {
@@ -34,6 +30,18 @@ PluralCategory plural_category(std::string_view lang, uint64_t n) {
         if (mod10 == 1 && mod100 != 11) {
             return PluralCategory::One;
         }
+        if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) {
+            return PluralCategory::Few;
+        }
+        return PluralCategory::Many;
+    }
+    if (code == "pl") {
+        // CLDR for integers: `one` is exactly 1 (21 and 101 are `many`).
+        if (n == 1) {
+            return PluralCategory::One;
+        }
+        const uint64_t mod10 = n % 10;
+        const uint64_t mod100 = n % 100;
         if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) {
             return PluralCategory::Few;
         }
@@ -51,7 +59,7 @@ PluralCategory plural_category(std::string_view lang, uint64_t n) {
         }
         return is_exact_million(n) ? PluralCategory::Many : PluralCategory::Other;
     }
-    // en, de, and the fallback for a language with no rule here.
+    // en, de, nl, tr, and the fallback for a language with no rule here.
     return n == 1 ? PluralCategory::One : PluralCategory::Other;
 }
 

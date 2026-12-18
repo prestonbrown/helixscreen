@@ -42,16 +42,20 @@ class FanDial {
      * @param fan_id Identifier passed to callbacks (e.g., "fan" or "fan_generic chamber")
      * @param initial_speed Initial speed percentage (0-100)
      * @param label_bottom If true, fan name label appears below the arc instead of above
+     * @param hold_index A hold on the card renames entry hold_index of the Fans
+     *        overlay (FanControlOverlay::on_fan_rename_hold); empty for none
      */
     FanDial(lv_obj_t* parent, const std::string& name, const std::string& fan_id,
-            int initial_speed = 0, bool label_bottom = false);
+            int initial_speed = 0, bool label_bottom = false, const std::string& hold_index = {});
     ~FanDial();
 
-    // Disable copy, allow move
+    // A dial stays where it was built: its label animation and its debounce
+    // timer each name the instance they were started for, and every owner
+    // holds it by a unique_ptr. So it can be neither copied nor moved.
     FanDial(const FanDial&) = delete;
     FanDial& operator=(const FanDial&) = delete;
-    FanDial(FanDial&& other) noexcept;
-    FanDial& operator=(FanDial&& other) noexcept;
+    FanDial(FanDial&&) = delete;
+    FanDial& operator=(FanDial&&) = delete;
 
     /**
      * @brief Set speed from external source (e.g., printer state update)

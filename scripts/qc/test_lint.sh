@@ -6,9 +6,7 @@
 # assignment through qc_trigger_re.
 # shellcheck disable=SC2034,SC2154
 
-# ====================================================================
 # the test-tree code lints (scripts/code_lint.sh --group tests)
-# ====================================================================
 qc_test_lint() {
   local EXIT_CODE=0 out="$QC_TMP/test_lint.out"
   SECTION_START=$(date +%s)
@@ -28,4 +26,4 @@ qc_test_lint() {
   return $EXIT_CODE
 }
 
-QC_TRIGGER_qc_test_lint='^tests/|^scripts/code_lint\.sh$'
+QC_TRIGGER_qc_test_lint='^tests/|^scripts/(code_lint\.sh|check_source_rules\.py|source_strip\.py)$'

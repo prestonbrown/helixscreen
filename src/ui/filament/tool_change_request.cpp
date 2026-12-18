@@ -7,9 +7,11 @@
 #include "ui_modal.h"
 
 #include "ams_state.h"
+#include "ams_tool_park.h"
 #include "app_globals.h"
 #include "core/update_queue.h"
 #include "display_numbering.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "safety_settings_manager.h"
 #include "spool_latch_gate.h"
@@ -42,6 +44,12 @@ AmsError needs_attention_refusal() {
                     lv_tr("Resolve it on the filament system screen, then try again"));
 }
 
+AmsError busy_refusal() {
+    return AmsError(AmsResult::BUSY, "Tool change ignored: filament system busy",
+                    lv_tr("Tool change ignored: the filament system is busy"),
+                    lv_tr("Wait for the current operation to complete"));
+}
+
 ToolChangeDecision decide_tool_change(const ToolChangeInputs& in) {
     if (in.already_active) {
         return {ToolChangeVerdict::AlreadyActive};
@@ -57,7 +65,7 @@ ToolChangeDecision decide_tool_change(const ToolChangeInputs& in) {
         return {ToolChangeVerdict::RefuseNeedsAttention, needs_attention_refusal()};
     }
     if (ams_action_holds_system(in.backend_action)) {
-        return {ToolChangeVerdict::Busy};
+        return {ToolChangeVerdict::Busy, busy_refusal()};
     }
     // Reaching here while PAUSED means the backend permits filament ops on a
     // paused job: pause-then-swap is the runout and colour-change recovery
@@ -102,8 +110,8 @@ void dispatch(int tool_index, const ToolChangeHooks& hooks) {
         });
 }
 
-/// Log and toast a verdict that dispatches nothing: refusals raise a warning,
-/// Busy and AlreadyActive raise nothing.
+/// Log and toast a verdict that dispatches nothing: refusals and Busy raise a
+/// warning, AlreadyActive raises nothing.
 void report_withheld(const ToolChangeDecision& decision, int tool_index) {
     switch (decision.verdict) {
     case ToolChangeVerdict::AlreadyActive:
@@ -111,6 +119,7 @@ void report_withheld(const ToolChangeDecision& decision, int tool_index) {
         break;
     case ToolChangeVerdict::Busy:
         spdlog::info("[ToolChange] T{} ignored: filament system busy", tool_index);
+        notify_ams_warning(decision.refusal);
         break;
     case ToolChangeVerdict::RefuseNeedsAttention:
     case ToolChangeVerdict::RefuseSpoolsOnBed:
@@ -127,12 +136,8 @@ void report_withheld(const ToolChangeDecision& decision, int tool_index) {
 }
 
 std::string full_tool_label(int tool_index) {
-    const auto& tools = ToolState::instance().tools();
-    if (tool_index < 0 || tool_index >= static_cast<int>(tools.size())) {
-        return tool_label(tool_index);
-    }
-    const ToolInfo& tool = tools[static_cast<size_t>(tool_index)];
-    return active_tool_label(tool.name, tool.index, ToolLabelForm::Full);
+    // The head the change mounts, not the lane it sends.
+    return active_head_label_for_tool(tool_index, ToolLabelForm::Full);
 }
 
 /// What an open confirmation owes its caller: the change on the primary
@@ -259,8 +264,8 @@ ToolChangeVerdict offer_tool_change(const PrinterState& printer_state, int tool_
 }
 
 bool request_tool_park(const PrinterState& printer_state) {
-    AmsBackend* backend = AmsState::instance().get_backend();
-    if (!backend || !backend->supports_tool_park()) {
+    IToolPark* park = usable_tool_park(AmsState::instance().get_backend());
+    if (!park) {
         return false;
     }
     if (printer_state.print_state().spool_latch_active()) {
@@ -277,10 +282,11 @@ bool request_tool_park(const PrinterState& printer_state) {
     const int active = ToolState::instance().active_tool_index();
     if (active < 0) {
         spdlog::debug("[ToolPark] Ignored: no tool mounted");
+        NOTIFY_INFO(lv_tr("No tool is mounted"));
         return false;
     }
     spdlog::info("[ToolPark] Parking T{}", active);
-    const AmsError err = backend->park_active_tool();
+    const AmsError err = park->park_active_tool();
     if (!err.success()) {
         notify_ams_error(err);
         return false;

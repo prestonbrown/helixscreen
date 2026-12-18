@@ -1,8 +1,10 @@
 # Settings: Devices
 
-**Settings > Devices** is where you look after the hardware and services around your printer: its camera, fans, sensors, lights, power switches and Spoolman. Rows only appear for things HelixScreen finds in your Klipper and Moonraker setup, so your list may be shorter than the one pictured.
+**Settings > Devices** is where you look after the hardware and services around your printer: its camera, fans, sensors, lights and power switches. Rows only appear for things HelixScreen finds in your Klipper and Moonraker setup, so your list may be shorter than the one pictured.
 
-On the Settings screen, the **Devices** row shows a one-line health check: *All healthy*, *Needs attention* (Hardware Health lists something worth a look) or *Problem found* (hardware the printer needs is missing).
+Spoolman's settings are not on this page: they are under [Settings > Printing > Spoolman](printing.md#spoolman).
+
+On the Settings screen, the **Devices** row shows a one-line health check: *All healthy*, *New hardware found*, *Needs attention* (hardware in use is not found) or *Problem found* (hardware the printer needs is missing).
 
 ![Devices settings, top of the page](../../../images/user/settings-devices.png)
 
@@ -12,23 +14,28 @@ On the Settings screen, the **Devices** row shows a one-line health check: *All 
 
 ## Hardware Health
 
-Compares the hardware Klipper reports with what HelixScreen expects, and lists anything that doesn't match. The row itself shows the result: **No Hardware Issues**, or a count such as **3 Hardware Issues**. Its icon turns amber when something needs attention and red when something is critical.
+Lists every piece of hardware Klipper reports (heaters, the extruders, temperature sensors, fans, LEDs, filament sensors and filament systems) and what HelixScreen does with each. The row itself shows the result: **No Hardware Issues**, a count of new items such as **3 new items**, or a count such as **3 Hardware Issues**. Its icon turns blue for new hardware, amber when something needs attention and red when something is critical.
 
 Tap it to see the list:
 
 ![Hardware Health](../../../images/user/settings-hardware-health.png)
 
+The card at the top sums up the list. New hardware alone is information, shown in blue as a count of new items with "Nothing is missing"; hardware that is not found turns it amber, and missing hardware the printer needs turns it red.
+
 | Section | Meaning |
 |---------|---------|
 | **CRITICAL** | Hardware the printer needs is missing, such as the nozzle heater |
-| **MISSING CONFIGURED** | Hardware you saved as expected is no longer found |
-| **NEWLY DISCOVERED** | New hardware HelixScreen hasn't seen before |
-| **CHANGED FROM LAST SESSION** | Hardware that was there the last time HelixScreen ran is now missing |
+| **NOT FOUND** | Hardware that is in use, or that you accepted, is no longer reported |
+| **NEW** | Hardware HelixScreen hasn't seen before |
+| **ALL HARDWARE** | Everything else, with its state: **In use** (it has a role), **Accepted**, **Ignored** or **Not a tool** |
 
-For each item you can:
+New hardware gets one notification, "N new items found", whose **View** opens this page. Hardware that is not found gets one quiet notice each time HelixScreen starts, until it comes back, you point its role at other hardware, or you ignore it.
 
-- **Ignore**: mark it as optional. HelixScreen won't warn about it again, even if it goes missing. This works on critical items too, so a machine built without a nozzle heater can stop the warning about it.
-- **Save** (new hardware only): add it to the expected list. HelixScreen will warn you if it disappears later.
+What each item offers depends on its state:
+
+- **Set up**: opens the settings page that gives it a role: **Fans** for a fan, **LED** for a light, **Sensors** for a filament sensor, a heater or a temperature sensor. A new item stops being new once you open its setup.
+- **Ignore**: HelixScreen won't warn about it again, even if it goes missing. This works on critical items too, so a machine built without a nozzle heater can stop the warning about it. **Watch** undoes it.
+- **Not a tool** (extruders): for an `[extruder1]` that is not a toolhead, such as a filament feeder driven as an extruder. Tool changes, the Tool Switcher and per-tool filament leave it out; its heater still shows with the other temperatures. It takes effect after a restart, which the page offers. A new extruder asks whether it is a tool. **It's a tool** undoes it.
 
 A Klipper machine that isn't a printer, one whose `[printer]` section sets `kinematics: none`, is never warned about a missing nozzle heater.
 
@@ -105,45 +112,7 @@ Shows light controls for a light connected to this printer. Turn it off if your 
 
 > Only shown when power devices are set up in Moonraker.
 
-Turns individual relays and smart plugs on or off. It's the same screen as **Advanced > Power Devices**, or a long-press on the power button on the home screen. See [Power Device Control](../advanced.md#power-device-control).
-
----
-
-## Spoolman
-
-Connects HelixScreen to your [Spoolman](https://github.com/Donkie/Spoolman) server for spool tracking, weight updates, label printing and barcode scanning. For the bigger picture, see [Filament Tracking & Spoolman](../filament-tracking.md).
-
-### Server Setup
-
-If Spoolman isn't set up yet, this is what you see. Enter your Spoolman server's IP address (or host name) in **IP Address / Hostname** and its **Port** (7912 by default), then tap **Connect**, or **Cancel** to leave. HelixScreen checks the connection and sets up Moonraker for you. You don't need to edit `moonraker.conf`.
-
-### Server Status
-
-Once connected, the page shows your Spoolman server and two buttons: **Change** to point at a different server, and **Remove** to disconnect it.
-
-### Sync with Spoolman
-
-Turn this on to keep spool weights up to date ("Auto-poll for weight updates"). HelixScreen asks Spoolman for new weights regularly and shows the filament left on the Home and Filament screens. Weights are also updated when a print starts, pauses or finishes.
-
-### Refresh Interval
-
-How often HelixScreen asks Spoolman for new weights: **30s**, **1 min**, **2 min** or **5 min**. Shorter is more up to date but uses more network traffic.
-
-### Switch spools at each tool change
-
-> Only shown once Spoolman is connected.
-
-Spoolman takes filament off one spool at a time: whichever spool is active. On a printer with several tools or lanes, every tool change has to switch the active spool, or one spool gets charged for filament that came from another. Some printers do this themselves (AFC, Happy Hare with its Spoolman support on, a Snapmaker U1 running the extended firmware's SpoolLink, and printers whose tool-change macros set the spool); for those this row does nothing.
-
-Turn it on to have the active spool follow the tool or lane that is printing, using the spools you linked to each tool or lane. With the [HelixPrint plugin](../helixprint-plugin.md#switch-spools-at-each-tool-change) installed, the plugin does it for every print, whichever app started it, and records which spools each print used; the print's details in [Print History](../print-history.md#print-details--reprinting) list them. Without the plugin, HelixScreen switches the spool itself, but only while it is connected and only for tools that print from their own extruder; on a remote screen, the row says so. Off by default. Not yet supported for Creality CFS and Anycubic ACE lane changes: there the active spool follows the loaded lane only while HelixScreen is connected, as before.
-
-### Label Printer
-
-Sets up a printer for spool labels with QR codes. See [Label Printing](../label-printing.md) for setup and supported printers. Not available on the ESP32 screen.
-
-### Barcode Scanner
-
-Chooses the USB or Bluetooth scanner used to scan the QR codes on your spool labels. HelixScreen finds scanners with "barcode" or "scanner" in their name on its own. If yours has a generic name (such as "TMS HIDKeyBoard"), pick it from the list here. Your choice is kept after a restart. See [Barcode Scanner](../barcode-scanner.md). Not available on the ESP32 screen.
+Turns individual relays and smart plugs on or off. A long-press on the power button on the home screen opens the same screen. See [Power Device Control](../advanced.md#power-device-control).
 
 ---
 

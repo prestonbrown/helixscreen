@@ -38,9 +38,7 @@ PlrDetectResult confirmed_detect() {
 
 } // namespace
 
-// ===========================================================================
 // Backend selection
-// ===========================================================================
 
 TEST_CASE("plr_select_backend: no capability markers => NONE", "[plr][backend]") {
     PlrCapabilitySignals caps;
@@ -78,9 +76,7 @@ TEST_CASE("plr_select_backend: both markers => SNAPMAKER wins (no probe needed)"
     REQUIRE(helix::plr_select_backend(caps) == PlrBackendType::SNAPMAKER);
 }
 
-// ===========================================================================
 // Creality availability — BOTH states required
-// ===========================================================================
 
 TEST_CASE("plr_probe_recovery_available: both states true after a completed probe",
           "[plr][backend][creality]") {
@@ -120,9 +116,7 @@ TEST_CASE("plr_probe_recovery_available: idle printer response (both false)",
     REQUIRE(helix::plr_probe_recovery_available(r) == false);
 }
 
-// ===========================================================================
 // Probe response parsing
-// ===========================================================================
 
 TEST_CASE("plr_parse_check_continue_response: idle K1C response parses",
           "[plr][backend][creality]") {
@@ -169,9 +163,7 @@ TEST_CASE("plr_parse_check_continue_response: half a payload => not completed",
     REQUIRE(r.completed == false);
 }
 
-// ===========================================================================
 // Plan building — Snapmaker (must be byte-identical to the pre-refactor gcode)
-// ===========================================================================
 
 TEST_CASE("plr_build_plan: SNAPMAKER uses the fork's restore/clear gcode", "[plr][backend]") {
     PlrRecoveryPlan plan =
@@ -194,9 +186,7 @@ TEST_CASE("plr_build_plan: SNAPMAKER does not depend on the Creality probe", "[p
     REQUIRE(plan.recovery_file.empty()); // prompt degrades to the generic body
 }
 
-// ===========================================================================
 // Plan building — Creality, including the resume-without-detect invariant
-// ===========================================================================
 
 TEST_CASE("plr_build_plan: CREALITY builds SDCARD_PRINT_FILE with ISCONTINUEPRINT=1",
           "[plr][backend][creality]") {
@@ -285,42 +275,114 @@ TEST_CASE("plr_build_plan: CREALITY sends the sidecar path relative and quoted",
     REQUIRE(plan.recovery_file == path);
 }
 
-// ===========================================================================
 // Sidecar path -> SDCARD_PRINT_FILE name
-// ===========================================================================
 
-TEST_CASE("plr_creality_sdcard_relative_name: strips the known data roots", "[plr][backend]") {
-    REQUIRE(helix::plr_creality_sdcard_relative_name("/usr/data/printer_data/gcodes/a.gcode") ==
-            "a.gcode");
-    REQUIRE(helix::plr_creality_sdcard_relative_name("/mnt/UDISK/printer_data/gcodes/a.gcode") ==
-            "a.gcode");
+TEST_CASE("plr_gcodes_relative_name: strips the known data roots", "[plr][backend]") {
+    REQUIRE(helix::plr_gcodes_relative_name("/usr/data/printer_data/gcodes/a.gcode") == "a.gcode");
+    REQUIRE(helix::plr_gcodes_relative_name("/mnt/UDISK/printer_data/gcodes/a.gcode") == "a.gcode");
 }
 
-TEST_CASE("plr_creality_sdcard_relative_name: keeps subdirectories", "[plr][backend]") {
+TEST_CASE("plr_gcodes_relative_name: keeps subdirectories", "[plr][backend]") {
     // check_subdirs=True, and the file list stores "sub/a.gcode" — dropping the
     // subdirectory would miss just as badly as leaving the root on.
-    REQUIRE(helix::plr_creality_sdcard_relative_name(
-                "/usr/data/printer_data/gcodes/sub dir/a.gcode") == "sub dir/a.gcode");
+    REQUIRE(helix::plr_gcodes_relative_name("/usr/data/printer_data/gcodes/sub dir/a.gcode") ==
+            "sub dir/a.gcode");
     // A job genuinely stored in a folder called "gcodes" keeps it: the marker
     // search takes the FIRST segment, not the last.
-    REQUIRE(helix::plr_creality_sdcard_relative_name("/opt/printer_data/gcodes/gcodes/a.gcode") ==
+    REQUIRE(helix::plr_gcodes_relative_name("/opt/printer_data/gcodes/gcodes/a.gcode") ==
             "gcodes/a.gcode");
 }
 
-TEST_CASE("plr_creality_sdcard_relative_name: relative input passes through", "[plr][backend]") {
-    REQUIRE(helix::plr_creality_sdcard_relative_name("a.gcode") == "a.gcode");
-    REQUIRE(helix::plr_creality_sdcard_relative_name("sub/a.gcode") == "sub/a.gcode");
-    REQUIRE(helix::plr_creality_sdcard_relative_name("").empty());
+namespace {
+
+helix::PrinterDiscovery qidi_q2_hw() {
+    helix::PrinterDiscovery hw;
+    hw.parse_objects(json::array({"gcode_macro DETECT_INTERRUPTION", "save_variables"}));
+    return hw;
 }
 
-TEST_CASE("plr_creality_sdcard_relative_name: unrecognizable root left alone", "[plr][backend]") {
+helix::PrinterDiscovery plain_hw() {
+    helix::PrinterDiscovery hw;
+    hw.parse_objects(json::array({"gcode_macro START_PRINT", "virtual_sdcard"}));
+    return hw;
+}
+
+} // namespace
+
+TEST_CASE("plr_resumed_job_name: a QIDI job copy names its gcodes file", "[plr][backend][2342]") {
+    const std::string qidi = helix::plr_job_copy_dir(qidi_q2_hw());
+    // QIDI's resume reopens its job copy by absolute path, and print_stats names it.
+    CHECK(helix::plr_resumed_job_name("/home/qidi/printer_data/.cache/Cube_PLA_4m42s.gcode.3mf",
+                                      qidi) == "Cube_PLA_4m42s.gcode.3mf");
+    // Older QIDI firmware names the copy relative to printer_data.
+    CHECK(helix::plr_resumed_job_name(".cache/Disc PETG.gcode", qidi) == "Disc PETG.gcode");
+    // Everything else maps as a gcodes path.
+    CHECK(helix::plr_resumed_job_name("/home/qidi/printer_data/gcodes/sub/a.gcode", qidi) ==
+          "sub/a.gcode");
+}
+
+TEST_CASE("plr_resumed_job_name: a .cache folder on another printer is an ordinary job",
+          "[plr][backend][2342]") {
+    const std::string plain = helix::plr_job_copy_dir(plain_hw());
+    CHECK(helix::plr_resumed_job_name(".cache/a.gcode", plain) == ".cache/a.gcode");
+    // QIDI's absolute copy directory names nothing else, so it maps on any printer.
+    CHECK(helix::plr_resumed_job_name("/home/qidi/printer_data/.cache/a.gcode", plain) ==
+          "a.gcode");
+}
+
+TEST_CASE("plr_resumed_job_name: a copy path that names no file comes back unchanged",
+          "[plr][backend][2342]") {
+    const std::string qidi = helix::plr_job_copy_dir(qidi_q2_hw());
+    for (const char* path :
+         {".cache/", ".cache/x/", ".cache/..", ".cache/.", "/home/qidi/printer_data/.cache/",
+          "/home/qidi/printer_data/.cache/.."}) {
+        CAPTURE(path);
+        CHECK(helix::plr_resumed_job_name(path, qidi) == path);
+    }
+}
+
+TEST_CASE("plr_resumed_job_name: a job resumed from a subfolder names the root file",
+          "[plr][backend][2342]") {
+    // The copy of "sub/part.gcode" is .cache/part.gcode: nothing in it says where it
+    // came from, so a resumed subfolder job takes a same-named root file's identity
+    // (POWER_LOSS_RECOVERY.md).
+    CHECK(helix::plr_resumed_job_name("/home/qidi/printer_data/.cache/part.gcode",
+                                      helix::plr_job_copy_dir(qidi_q2_hw())) == "part.gcode");
+}
+
+TEST_CASE("plr_build_plan: a CREALITY sidecar path never maps as a QIDI job copy",
+          "[plr][backend][creality][2342]") {
+    // The resumed file's name is compared back against the sidecar's file_path, so
+    // the Creality plan sends the sidecar's own gcodes-relative name.
+    CHECK(helix::plr_build_plan(PlrBackendType::CREALITY,
+                                "/usr/data/printer_data/gcodes/.cache/benchy.gcode",
+                                confirmed_detect())
+              .resume_gcode ==
+          "SDCARD_PRINT_FILE FILENAME=\".cache/benchy.gcode\" ISCONTINUEPRINT=1");
+    CHECK(helix::plr_build_plan(PlrBackendType::CREALITY, ".cache/benchy.gcode", confirmed_detect())
+              .resume_gcode ==
+          "SDCARD_PRINT_FILE FILENAME=\".cache/benchy.gcode\" ISCONTINUEPRINT=1");
+}
+
+TEST_CASE("plr_job_copy_dir: only a QIDI printer keeps a relative job copy",
+          "[plr][backend][2342]") {
+    CHECK(helix::plr_job_copy_dir(qidi_q2_hw()) == ".cache/");
+    CHECK(helix::plr_job_copy_dir(plain_hw()).empty());
+}
+
+TEST_CASE("plr_gcodes_relative_name: relative input passes through", "[plr][backend]") {
+    REQUIRE(helix::plr_gcodes_relative_name("a.gcode") == "a.gcode");
+    REQUIRE(helix::plr_gcodes_relative_name("sub/a.gcode") == "sub/a.gcode");
+    REQUIRE(helix::plr_gcodes_relative_name("").empty());
+}
+
+TEST_CASE("plr_gcodes_relative_name: unrecognizable root left alone", "[plr][backend]") {
     // Nothing safe to strip. Sending it unchanged fails loudly with "Unable to
     // open file" rather than silently addressing the wrong job.
-    REQUIRE(helix::plr_creality_sdcard_relative_name("/somewhere/else/a.gcode") ==
+    REQUIRE(helix::plr_gcodes_relative_name("/somewhere/else/a.gcode") ==
             "/somewhere/else/a.gcode");
 }
 
-// ===========================================================================
 // Qidi backend - passive, like Snapmaker's
 //
 // The stock PRINT_START chain (save_last_file) leaves
@@ -328,7 +390,6 @@ TEST_CASE("plr_creality_sdcard_relative_name: unrecognizable root left alone", "
 // CLEAR_LAST_FILE, which sets it false. So the variable reads true at boot
 // after power loss, and ALSO during every normal print, which the offer's
 // printer_idle gate scopes to the boot case.
-// ===========================================================================
 
 TEST_CASE("plr_select_backend: qidi macro + was_interrupted => QIDI", "[plr][backend][qidi]") {
     PlrCapabilitySignals caps;
@@ -469,6 +530,25 @@ TEST_CASE("plr_parse_saved_file reads the name and normalizes empty spellings",
     CHECK_FALSE(out.has_value());
 }
 
+TEST_CASE("plr_parse_interrupted_flag distinguishes interrupted, not interrupted and unknown",
+          "[plr][backend][qidi]") {
+    const auto frame = [](json vars) { return json{{"save_variables", {{"variables", vars}}}}; };
+
+    CHECK(helix::plr_parse_interrupted_flag(frame({{"was_interrupted", true}})) == 1);
+    CHECK(helix::plr_parse_interrupted_flag(frame({{"was_interrupted", false}})) == 0);
+
+    // Anything that is not a stated bool is "unknown" (-1), never a clean 0: a
+    // frame that says nothing must not read as "the last print finished".
+    CHECK(helix::plr_parse_interrupted_flag(json::object()) == -1);
+    CHECK(helix::plr_parse_interrupted_flag(json{{"save_variables", json::object()}}) == -1);
+    CHECK(helix::plr_parse_interrupted_flag(json{{"save_variables", 3}}) == -1);
+    CHECK(helix::plr_parse_interrupted_flag(json{{"save_variables", {{"variables", 3}}}}) == -1);
+    CHECK(helix::plr_parse_interrupted_flag(frame({{"last_file", "a.gcode"}})) == -1);
+    CHECK(helix::plr_parse_interrupted_flag(frame({{"was_interrupted", 1}})) == -1);
+    CHECK(helix::plr_parse_interrupted_flag(frame({{"was_interrupted", "true"}})) == -1);
+    CHECK(helix::plr_parse_interrupted_flag(frame({{"was_interrupted", nullptr}})) == -1);
+}
+
 TEST_CASE("plr_resume_macro_present: keyed on the RESUME_INTERRUPTED macro",
           "[plr][backend][qidi]") {
     helix::PrinterDiscovery stock;
@@ -498,9 +578,7 @@ TEST_CASE("plr_resume_macro_present: DETECT_INTERRUPTION alone marks Python-comm
     REQUIRE(fields["save_variables"].is_null());
 }
 
-// ===========================================================================
 // Provider table: subscription fields, status readers, availability
-// ===========================================================================
 
 namespace {
 
@@ -539,6 +617,26 @@ TEST_CASE("plr_required_status_fields: each firmware's fields only where discove
         CHECK(lists_field(fields, "virtual_sdcard", "file_path"));
         CHECK_FALSE(fields.contains("save_variables"));
     }
+}
+
+TEST_CASE("plr_required_status_fields: the whole object each firmware subscribes",
+          "[plr][backend]") {
+    helix::PrinterDiscovery plain;
+    plain.parse_objects(json::array({"extruder", "heater_bed", "virtual_sdcard"}));
+    CHECK(helix::plr_required_status_fields(plain) ==
+          json{{"print_stats", {"power_loss"}}, {"virtual_sdcard", {"file_path"}}});
+
+    helix::PrinterDiscovery u1;
+    u1.parse_objects(json::array({"extruder", "filament_detect"}));
+    CHECK(helix::plr_required_status_fields(u1) ==
+          json{{"print_stats", {"power_loss"}}, {"virtual_sdcard", {"pl_env_valid", "file_path"}}});
+
+    helix::PrinterDiscovery q2;
+    q2.parse_objects(json::array({"gcode_macro DETECT_INTERRUPTION", "gcode_macro PRINT_START",
+                                  "save_variables", "print_stats_manager"}));
+    CHECK(helix::plr_required_status_fields(q2) == json{{"print_stats", {"power_loss"}},
+                                                        {"save_variables", nullptr},
+                                                        {"virtual_sdcard", {"file_path"}}});
 }
 
 TEST_CASE("plr_parse_snapshot_valid: booleans only, silence is -1", "[plr][backend]") {
@@ -634,9 +732,7 @@ TEST_CASE("plr_build_plan: NONE backend yields no actions at all", "[plr][backen
     REQUIRE(plan.discard_available() == false);
 }
 
-// ===========================================================================
 // Filename safety predicate
-// ===========================================================================
 
 TEST_CASE("plr_is_safe_recovery_filename: ordinary names accepted", "[plr][backend]") {
     REQUIRE(helix::plr_is_safe_recovery_filename("benchy.gcode") == true);
@@ -662,9 +758,7 @@ TEST_CASE("plr_is_safe_recovery_filename: shlex quoting characters rejected", "[
     REQUIRE(helix::plr_is_safe_recovery_filename("a\\b.gcode") == false);
 }
 
-// ===========================================================================
 // Sidecar parsing (best-effort filename source)
-// ===========================================================================
 
 TEST_CASE("plr_parse_creality_sidecar: file_path extracted", "[plr][backend][creality]") {
     REQUIRE(helix::plr_parse_creality_sidecar(
@@ -705,9 +799,7 @@ TEST_CASE("plr_parse_power_loss_signal: numeric presence only", "[plr][backend]"
     REQUIRE_FALSE(helix::plr_parse_power_loss_signal(json::object()));
 }
 
-// ===========================================================================
 // GENERIC (HelixPrint plugin) selection: the design's precedence table
-// ===========================================================================
 
 namespace {
 
@@ -788,4 +880,142 @@ TEST_CASE("plr_build_plan: no firmware backend carries a plugin resume RPC",
         CAPTURE(static_cast<int>(b));
         CHECK(helix::plr_build_plan(b, "part.gcode", confirmed_detect()).resume_rpc.empty());
     }
+}
+
+// ===========================================================================
+// A firmware that raises its own recovery prompt
+// ===========================================================================
+
+TEST_CASE("plr_firmware_prompts_recovery: keyed on the restore prompt and its Restore macro",
+          "[plr][backend][firmware_prompt]") {
+    helix::PrinterDiscovery zmod;
+    zmod.parse_objects(
+        json::array({"gcode_macro ZRESTORE", "gcode_macro _ZRESTORE", "gcode_macro _ZRESTORE_OK"}));
+    CHECK(helix::plr_firmware_prompts_recovery(zmod));
+
+    // The prompt without its Restore action, or the action without the prompt,
+    // is a user's own macro that happens to share a name.
+    helix::PrinterDiscovery prompt_only;
+    prompt_only.parse_objects(json::array({"gcode_macro _ZRESTORE"}));
+    CHECK_FALSE(helix::plr_firmware_prompts_recovery(prompt_only));
+
+    helix::PrinterDiscovery action_only;
+    action_only.parse_objects(json::array({"gcode_macro _ZRESTORE_OK"}));
+    CHECK_FALSE(helix::plr_firmware_prompts_recovery(action_only));
+
+    helix::PrinterDiscovery mainline;
+    mainline.parse_objects(json::array({"gcode_macro START_PRINT", "save_variables"}));
+    CHECK_FALSE(helix::plr_firmware_prompts_recovery(mainline));
+}
+
+TEST_CASE("plr_offer_availability: the firmware's own recovery prompt displaces the plugin's",
+          "[plr][backend][firmware_prompt]") {
+    // The plugin has a resumable snapshot of the same interrupted job.
+    PlrCapabilitySignals caps;
+    caps.plr_feature = helix::PluginFeatureState::Ready;
+    caps.plugin_backend = helix::PlrPluginBackend::Generic;
+    caps.plugin_offer_available = true;
+    caps.plugin_recovery_file = "part.gcode";
+    REQUIRE(helix::plr_select_backend(caps) == PlrBackendType::GENERIC);
+
+    // The firmware raises its own prompt at boot: that prompt is the one offer.
+    caps.firmware_prompts_recovery = true;
+    CHECK(helix::plr_select_backend(caps) == PlrBackendType::FIRMWARE_PROMPT);
+    const auto offer = helix::plr_offer_availability(caps, helix::PlrProbeSession{});
+    CHECK(offer.backend == PlrBackendType::FIRMWARE_PROMPT);
+    CHECK_FALSE(offer.available);
+
+    const PlrRecoveryPlan plan =
+        helix::plr_build_plan(PlrBackendType::FIRMWARE_PROMPT, "part.gcode", PlrDetectResult{});
+    CHECK_FALSE(plan.resume_allowed());
+    CHECK_FALSE(plan.discard_available());
+    CHECK_FALSE(helix::plr_reoffers_after_job_drop(PlrBackendType::FIRMWARE_PROMPT));
+}
+
+TEST_CASE("plr_select_backend: a firmware recovery with its own markers keeps its row",
+          "[plr][backend][firmware_prompt]") {
+    // The prompt marker only displaces the plugin's generic recovery.
+    PlrCapabilitySignals caps;
+    caps.firmware_prompts_recovery = true;
+    caps.snapshot_valid = true;
+    CHECK(helix::plr_select_backend(caps) == PlrBackendType::SNAPMAKER);
+}
+
+TEST_CASE("plr_parse_firmware_restore_switch: save_restore, unset counting as on",
+          "[plr][backend][firmware_prompt]") {
+    CHECK(helix::plr_parse_firmware_restore_switch(json::object()) == -1);
+    CHECK(helix::plr_parse_firmware_restore_switch(json{{"print_stats", {{"state", "standby"}}}}) ==
+          -1);
+    CHECK(helix::plr_parse_firmware_restore_switch(
+              json{{"save_variables", {{"variables", json::object()}}}}) == 1);
+    CHECK(helix::plr_parse_firmware_restore_switch(
+              json{{"save_variables", {{"variables", {{"save_restore", 1}}}}}}) == 1);
+    CHECK(helix::plr_parse_firmware_restore_switch(
+              json{{"save_variables", {{"variables", {{"save_restore", 0}}}}}}) == 0);
+}
+
+TEST_CASE("plr_parse_firmware_restore_switch: one rule with the plugin's restore_switch_on",
+          "[plr][backend][firmware_prompt]") {
+    // The plugin's RESTORE_SWITCH_CASES table: an int that is not a bool counts
+    // as its value; anything else counts as on.
+    struct Case {
+        const char* name;
+        json value; // a discarded value stands for "unset"
+        int expected;
+    };
+    const Case cases[] = {
+        {"string \"0\"", "0", 1},
+        {"0.5", 0.5, 1},
+        {"false", false, 1},
+        {"null", nullptr, 1},
+        {"0", 0, 0},
+        {"1", 1, 1},
+        {"unset", json(json::value_t::discarded), 1},
+    };
+    for (const auto& c : cases) {
+        CAPTURE(c.name);
+        json vars = json::object();
+        if (!c.value.is_discarded()) {
+            vars["save_restore"] = c.value;
+        }
+        CHECK(helix::plr_parse_firmware_restore_switch(
+                  json{{"save_variables", {{"variables", vars}}}}) == c.expected);
+    }
+}
+
+TEST_CASE("plr_select_backend: the firmware prompt counts only while the firmware saves its "
+          "record",
+          "[plr][backend][firmware_prompt]") {
+    PlrCapabilitySignals caps;
+    caps.plr_feature = helix::PluginFeatureState::Ready;
+    caps.plugin_backend = helix::PlrPluginBackend::Generic;
+    caps.plugin_offer_available = true;
+    caps.firmware_prompts_recovery = true;
+
+    // Unset reads as on (the default), and 1 is on: the firmware's prompt is the offer.
+    CHECK(helix::plr_select_backend(caps) == PlrBackendType::FIRMWARE_PROMPT);
+    caps.firmware_restore_saving = true;
+    CHECK(helix::plr_select_backend(caps) == PlrBackendType::FIRMWARE_PROMPT);
+
+    // Switched off: the firmware saves no record and never prompts, so the
+    // plugin's recovery is the one offer.
+    caps.firmware_restore_saving = false;
+    CHECK(helix::plr_select_backend(caps) == PlrBackendType::GENERIC);
+    CHECK(helix::plr_offer_availability(caps, helix::PlrProbeSession{}).available);
+}
+
+TEST_CASE("plr_required_status_fields: the restore prompt's firmware subscribes its switch",
+          "[plr][backend][firmware_prompt]") {
+    helix::PrinterDiscovery zmod;
+    zmod.parse_objects(json::array({"gcode_macro _ZRESTORE", "gcode_macro _ZRESTORE_OK"}));
+    const json fields = helix::plr_required_status_fields(zmod);
+    REQUIRE(fields.contains("save_variables"));
+    CHECK(fields["save_variables"].is_null());
+
+    helix::PrinterDiscovery mainline;
+    mainline.parse_objects(json::array({"gcode_macro START_PRINT"}));
+    CHECK_FALSE(helix::plr_required_status_fields(mainline).contains("save_variables"));
+    CHECK(helix::plr_required_status_fields(zmod) == json{{"print_stats", {"power_loss"}},
+                                                          {"save_variables", nullptr},
+                                                          {"virtual_sdcard", {"file_path"}}});
 }

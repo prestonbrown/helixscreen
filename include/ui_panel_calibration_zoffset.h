@@ -3,17 +3,25 @@
 
 #pragma once
 
+#include "ui_calibration_holds.h"
+#include "ui_calibration_result.h"
+
 #include "calibration_owned_heat.h"
+#include "calibration_run.h"
 #include "core/observer_guard.h"
+#include "core/operation_timeout_guard.h"
 #include "core/static_panel_registry.h"
 #include "core/subject.h"
 #include "lvgl/lvgl.h"
-#include "operation_timeout_guard.h"
 #include "overlay_base.h"
 #include "save_config_restart.h"
+#include "src/ui/calibration/z_offset_tape.h"
 #include "subject_managed_panel.h"
+#include "z_offset_calibration_approach.h"
 #include "z_offset_utils.h"
 
+#include <functional>
+#include <memory>
 #include <optional>
 #include <string>
 
@@ -60,13 +68,14 @@ class ZOffsetCalibrationPanel : public OverlayBase {
         SAVING,    ///< ACCEPT sent, waiting for SAVE_CONFIG
         COMPLETE,  ///< Calibration finished successfully
         ERROR,     ///< Error occurred
-        WARMING    ///< Bed warming before calibration (6)
+        WARMING,   ///< Bed warming before calibration (6)
+        REVIEW     ///< The accepted result, with Save to Config / Keep for Now / Discard (7)
     };
 
     ~ZOffsetCalibrationPanel() override;
 
     //
-    // === OverlayBase Interface ===
+    // OverlayBase Interface
     //
 
     /**
@@ -130,7 +139,7 @@ class ZOffsetCalibrationPanel : public OverlayBase {
     }
 
     //
-    // === Public API ===
+    // Public API
     //
 
     /**
@@ -141,6 +150,29 @@ class ZOffsetCalibrationPanel : public OverlayBase {
     void set_api(helix::IMoonrakerAPI* api) {
         api_ = api;
     }
+
+    /// How a guided run's step ended.
+    enum class RunEnd {
+        Accepted, ///< Continue after ACCEPT answered; z is the accepted position
+        Skipped,  ///< the owner chose Skip this step
+        Left      ///< closed without accepting or skipping
+    };
+    using RunDone = std::function<void(RunEnd end, float z, helix::ZOffsetCalibrationStrategy)>;
+
+    /// Open for a guided calibration run and start at once: the run's Before
+    /// you start page stands in for the intro, so the printer homes and probes
+    /// (after warming the bed when @p warm_bed) as soon as the panel shows.
+    /// Accept only stages the result (ACCEPT, no SAVE_CONFIG: the run saves
+    /// everything at once) and Continue returns to the run. @p on_done runs once
+    /// on the main thread with how the step ended. @p step_index (0-based) and
+    /// @p step_count place it in the run's header.
+    void open_for_run(helix::IMoonrakerAPI* api, int step_index, int step_count, bool warm_bed,
+                      RunDone on_done);
+    /// The guided run stops while this panel serves it: a manual probe ends with
+    /// ABORT (nothing is sent when none is running) and the panel closes.
+    void abort_run();
+    void handle_continue_clicked();
+    void on_dismissed() override;
 
     /**
      * @brief Get current calibration state
@@ -163,7 +195,12 @@ class ZOffsetCalibrationPanel : public OverlayBase {
      */
     void on_calibration_result(bool success, const std::string& message);
 
+    /// What a state holds: warming and probing move or heat the machine; the paper
+    /// test also needs the user's hands, so the screen stays awake through it.
+    [[nodiscard]] static helix::calibration::StageNeeds stage_needs(State state);
+
   private:
+    helix::calibration::StageHolds holds_;
     void on_ui_destroyed() override;
 
     // API reference
@@ -189,6 +226,8 @@ class ZOffsetCalibrationPanel : public OverlayBase {
     /// Warm-up or probing: the start once every check has passed.
     void begin_calibration();
     /// Ask before calibrating with a tool other than the probe's reference tool.
+    /// @param reference_tool the printer tool the probe offset belongs to
+    /// @param active_tool    the mounted tool (a lane where tools are lanes)
     void confirm_tool_then_start(int reference_tool, int active_tool);
     /// Whether a calibration may still begin now: the answer to a question can
     /// arrive after the panel left the screen, a print started or Klipper went away.
@@ -209,20 +248,39 @@ class ZOffsetCalibrationPanel : public OverlayBase {
     void begin_probe_sequence(); ///< Start homing/probing (called after warming or directly)
     void adjust_z(float delta);
     void send_accept();
+    /// The mounted tool decides this start before the bed question: the mounted-tool
+    /// question asks (one shared probe, another tool mounted), or the start is refused
+    /// (the probe reads only with its own tool).
+    [[nodiscard]] bool mounted_tool_question_due() const;
     void send_abort();
+    /// The calibrate command of the run in progress with the active probe, and
+    /// where its reading is taken.
+    [[nodiscard]] helix::zoffset_cal::CalibrationCommand run_calibration_command() const;
+    /// Whether Klipper has a manual probe session open (any client's).
+    [[nodiscard]] static bool manual_probe_session_open();
+    /// Send ABORT to end an open manual probe session; changes no panel state.
+    void send_session_abort();
+    /// send_session_abort() only when a session is actually open: ABORT outside
+    /// one is "Unknown command", and a session another client opened is not ours.
+    void abort_session_if_open();
     void send_bed_off();
-    /// Puts ABORT on the wire and leaves the panel state alone.
-    void send_manual_probe_abort();
-    /// Ends a manual probe session this panel's run left open. Klipper registers
-    /// ABORT only during a session, so without one nothing is sent.
-    void abort_manual_probe_if_active();
 
     // Event handlers
     void handle_start_clicked();
     void handle_z_adjust(float delta);
     void handle_accept_clicked();
     void handle_abort_clicked();
+    /// In a run, close the panel so the run asks whether to go on; nothing
+    /// outside a run.
+    void leave_run_unaccepted();
     void handle_done_clicked();
+    void handle_result_save();
+    void handle_result_keep();
+    void handle_result_discard();
+    /// After a standalone ACCEPT: reads what Klipper staged and shows the result page.
+    void show_review();
+    /// Save to Config once the staged result is known to be there.
+    void save_staged_result();
     void handle_retry_clicked();
     void handle_warm_bed_toggled();
 
@@ -235,6 +293,10 @@ class ZOffsetCalibrationPanel : public OverlayBase {
     /// The result texts a freshly built overlay shows
     void reset_result_texts();
 
+    /// 0=IDLE, 1=PROBING, 2=ADJUSTING, 3=SAVING, 4=COMPLETE, 5=ERROR
+    helix::Subject cal_state_subject_{};
+    /// Warm bed toggle: 0=off, 1=on
+    helix::Subject warm_bed_subject_{};
     helix::Subject saved_text_subject_{};
     helix::Subject z_text_subject_{};
     helix::Subject final_text_subject_{};
@@ -244,11 +306,76 @@ class ZOffsetCalibrationPanel : public OverlayBase {
     char final_text_buf_[96] = {0};
     char error_text_buf_[512] = {0};
 
+    /// Set while the panel serves a guided run; see open_for_run().
+    RunDone run_done_;
+    /// The run's "Warm the bed first" choice, which stands in for the Warm Bed
+    /// switch while the panel serves a run.
+    bool run_warm_bed_ = false;
+    /// open_for_run() queued its show; the activation it brings starts probing.
+    bool run_start_pending_ = false;
+    /// Warm the bed before probing: the run's choice in a run, else the switch.
+    [[nodiscard]] bool wants_warm_bed() const;
+    /// 1 while the panel serves a guided run.
+    helix::Subject run_mode_subject_{};
+    helix::Subject accepting_subject_{};
+    helix::calibration::CalibrationResultView result_view_{"zoffset_result"};
+    std::unique_ptr<helix::calibration::RunFinisher> discarder_;
+    /// 1 outside a guided run: the footer hides Skip there.
+    helix::Subject not_run_subject_{};
+    helix::Subject back_text_subject_{};
+    char back_text_buf_[32] = {0};
+    // The run's header: where this step sits in the run.
+    helix::Subject run_step_count_subject_{};
+    helix::Subject run_step_current_subject_{};
+    helix::Subject run_subtitle_subject_{};
+    helix::Subject run_subtitle_short_subject_{};
+    char run_subtitle_buf_[64] = {0};
+    char run_subtitle_short_buf_[32] = {0};
+    int run_step_index_ = 0;
+    int run_step_count_ = 1;
+    /// Texts this panel formats from translated strings, written again on a
+    /// live language switch.
+    void render_translated_texts();
+    ObserverGuard language_observer_;
+
+    // The paper test's tape: the selected step (an index into ztape::kStepMicrons)
+    // and its size in microns, the Z the nozzle is at in microns, the estimated
+    // drag point in microns (ztape::kNoEstimate for none), and the line under
+    // the readout in two lengths with its tone (ztape::GuideTone).
+    helix::Subject step_subject_{};
+    helix::Subject step_microns_subject_{};
+    helix::Subject z_microns_subject_{};
+    helix::Subject estimate_subject_{};
+    helix::Subject guide_text_subject_{};
+    helix::Subject guide_short_subject_{};
+    helix::Subject guide_tone_subject_{};
+    char guide_text_buf_[128] = {0};
+    char guide_short_buf_[64] = {0};
+    /// Where the estimate comes from, set by the calibrate command sent.
+    helix::ztape::EstimateSource estimate_source_ = helix::ztape::EstimateSource::None;
+    /// The first Z of this adjusting session, and whether this panel's own
+    /// calibrate command put the nozzle there.
+    std::optional<int> session_start_microns_;
+    bool session_from_probe_ = false;
+    void begin_adjust_session(bool from_probe);
+    void refresh_guide();
+    void set_run_mode(bool on);
+    void handle_step_pick(int index);
+    void select_step(int index);
+    void handle_nudge(int direction);
+    void handle_back_clicked();
+    void handle_skip_clicked();
+    /// Tell the run how the step ended and leave run mode.
+    void finish_run(RunEnd end);
+
     // Current Z position during calibration
     float current_z_ = 0.0f;
     float final_offset_ = 0.0f;
     std::optional<helix::ZOffsetCalibrationStrategy> latched_strategy_;
     float cumulative_z_delta_ = 0.0f; ///< Tracks total Z adjustment in gcode_offset mode
+    /// The live offset a manual calibration's reset cleared
+    /// (zoffset::calibration_reset_gcode()), put back if the run is aborted.
+    std::optional<double> restore_offset_on_abort_mm_;
 
     // Warm bed for calibration
     bool tool_confirm_pending_ = false;       ///< The mounted-tool question is on screen
@@ -305,6 +432,12 @@ class ZOffsetCalibrationPanel : public OverlayBase {
 // Global instance accessor
 // Defined out of line: the ESP32 build, which excludes this panel, supplies its own.
 ZOffsetCalibrationPanel& get_global_zoffset_cal_panel();
+
+namespace helix::zoffset_cal {
+/// The bed temperature (°C) the Warm Bed warm-up heats to: the config's
+/// /calibration/warm_bed_temp, 45 when unset.
+[[nodiscard]] int warm_bed_target_c();
+} // namespace helix::zoffset_cal
 
 /**
  * @brief Initialize row click callback for opening from Advanced panel

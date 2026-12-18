@@ -64,6 +64,12 @@ inline constexpr const char* kCachedSnapshotMarker = "_helix_cached_snapshot";
  */
 inline constexpr const char* kWholeObjectsMarker = "_helix_whole_objects";
 
+/// Discovery finished: the hardware, the subscription response's status, and the
+/// generation the client gave that snapshot, which its replay presents
+/// (IMoonrakerClient::replay_status_snapshot). 0 from a client that does not track it.
+using DiscoveryCompleteCallback = std::function<void(
+    const PrinterDiscovery&, const nlohmann::json& initial_status, uint64_t status_generation)>;
+
 /**
  * @brief Abstract interface for the Moonraker WebSocket + JSON-RPC transport layer.
  *
@@ -71,8 +77,8 @@ inline constexpr const char* kWholeObjectsMarker = "_helix_whole_objects";
  * transport should depend on this interface rather than the concrete MoonrakerClient.
  * The concrete class inherits this interface (alongside hv::WebSocketClient).
  *
- * This interface IS the complete consumer contract for MoonrakerClient (Plan 3 Task 2,
- * docs/devel/specs/2026-06-10-esp32-*): every method a consumer (MoonrakerAPI, UI code,
+ * This interface IS the complete consumer contract for MoonrakerClient
+ * (docs/devel/specs/2026-06-10-esp32-*): every method a consumer (MoonrakerAPI, UI code,
  * platform client factories) calls on MoonrakerClient is declared here. Only
  * hv::WebSocketClient itself and protected/private implementation details remain on
  * the concrete class.
@@ -81,9 +87,7 @@ class IMoonrakerClient {
   public:
     virtual ~IMoonrakerClient() = default;
 
-    // ========================================================================
     // Connection Lifecycle
-    // ========================================================================
 
     /// @brief Connect to Moonraker WebSocket server
     virtual int connect(const char* url, helix::SharedCallback<void()> on_connected,
@@ -104,6 +108,14 @@ class IMoonrakerClient {
     /// re-installs its own reconnect settings, regardless of this flag.
     virtual void set_auto_reconnect(bool enabled) = 0;
 
+    /// @brief Replace the callbacks the last connect() stored, keeping the connection
+    ///
+    /// They are what a reconnect and every notify_klippy_ready run. A connection
+    /// test hands connect() its own, so the session's owner puts its back with
+    /// this once the test is over.
+    virtual void set_connection_callbacks(helix::SharedCallback<void()> on_connected,
+                                          helix::SharedCallback<void()> on_disconnected) = 0;
+
     /// @brief Why the last connect() attempt failed before it ever opened
     ///
     /// Valid once on_disconnected has fired for an attempt that never connected;
@@ -113,9 +125,7 @@ class IMoonrakerClient {
         return ConnectFailureKind::Unknown;
     }
 
-    // ========================================================================
     // JSON-RPC Protocol
-    // ========================================================================
 
     /// @brief Send JSON-RPC request without parameters
     virtual int send_jsonrpc(const std::string& method) = 0;
@@ -152,9 +162,7 @@ class IMoonrakerClient {
     get_temperature_store(std::function<void(const TemperatureStore&)> on_success,
                           helix::SharedCallback<void(const MoonrakerError&)> on_error) = 0;
 
-    // ========================================================================
     // Discovery
-    // ========================================================================
 
     /// @brief Perform printer auto-discovery sequence
     virtual void
@@ -170,20 +178,23 @@ class IMoonrakerClient {
     /// @brief Clear all cached discovery data
     virtual void clear_discovery_cache() = 0;
 
+    /// @brief Extruders every later discovery leaves out of the tools (the user marked
+    ///        them Not a tool). Main thread, before connect; discovery's parse on the
+    ///        WebSocket thread reads it under the discovery lock. Survives
+    ///        clear_discovery_cache(), so a reconnect honors it.
+    virtual void set_non_tool_extruders(std::vector<std::string> names) = 0;
+
     /// @brief Set callback for hardware discovery (early phase, before full subscription)
     virtual void
     set_on_hardware_discovered(std::function<void(const helix::PrinterDiscovery&)> cb) = 0;
 
     /// @brief Set callback for printer discovery completion
-    virtual void set_on_discovery_complete(
-        std::function<void(const helix::PrinterDiscovery&, const json& initial_status)> cb) = 0;
+    virtual void set_on_discovery_complete(DiscoveryCompleteCallback cb) = 0;
 
     /// @brief Set callback for bed mesh updates received via WebSocket
     virtual void set_bed_mesh_callback(helix::SharedCallback<void(const json&)> callback) = 0;
 
-    // ========================================================================
     // Subscriptions & Method Callbacks
-    // ========================================================================
 
     /// @brief Register callback for status update notifications
     virtual SubscriptionId register_notify_update(helix::SharedCallback<void(const json&)> cb) = 0;
@@ -219,6 +230,16 @@ class IMoonrakerClient {
     virtual void dispatch_status_update(const json& status, bool from_cached_snapshot = false,
                                         bool whole_objects = false) = 0;
 
+    /// @brief Replay the discovery subscription snapshot of @p generation
+    ///
+    /// A client that tracks the live frames since the snapshot was captured drops the
+    /// fields they wrote, and drops a snapshot a newer one has superseded. The default
+    /// replays it whole.
+    virtual void replay_status_snapshot(const json& status, uint64_t generation) {
+        (void)generation;
+        dispatch_status_update(status, /*from_cached_snapshot=*/true, /*whole_objects=*/true);
+    }
+
     /// @brief Objects merged into every printer.objects.subscribe the discovery sequence sends
     ///
     /// The result is a printer.objects.subscribe objects map (object name to null or an array
@@ -244,9 +265,7 @@ class IMoonrakerClient {
     /// nothing; the next connection's discovery subscribes the current extras.
     virtual void refresh_subscription() = 0;
 
-    // ========================================================================
     // Connection State & Observers
-    // ========================================================================
 
     /// @brief Get current connection state
     virtual ConnectionState get_connection_state() const = 0;
@@ -261,9 +280,7 @@ class IMoonrakerClient {
     /// @brief Force full reconnection with complete state reset
     virtual void force_reconnect() = 0;
 
-    // ========================================================================
     // Events & Modal Suppression
-    // ========================================================================
 
     /// @brief Register callback for transport events
     virtual void register_event_handler(MoonrakerEventCallback cb) = 0;
@@ -274,16 +291,12 @@ class IMoonrakerClient {
     /// @brief Check if disconnect modal is currently suppressed
     virtual bool is_disconnect_modal_suppressed() const = 0;
 
-    // ========================================================================
     // Request Management
-    // ========================================================================
 
     /// @brief Cancel a pending JSON-RPC request
     virtual bool cancel_request(RequestId id) = 0;
 
-    // ========================================================================
     // Owner Wiring & Configuration
-    // ========================================================================
 
     /// @brief Set callback for connection state changes
     virtual void
@@ -303,16 +316,18 @@ class IMoonrakerClient {
     /// @brief Process timeout checks for pending requests
     virtual void process_timeouts() = 0;
 
-    // ========================================================================
     // Simulation Hooks (for testing)
-    // ========================================================================
 
     /// @brief Toggle filament runout simulation (no-op in production)
     virtual void toggle_filament_runout_simulation() = 0;
 
-    // ========================================================================
+    /// @brief A config file the mock file API just wrote (no-op in production).
+    /// The mock client reads it at its next simulated restart, as Klipper
+    /// reads its config files when it starts.
+    virtual void simulate_config_file_written(const std::string& /*path*/,
+                                              const std::string& /*content*/) {}
+
     // Lifetime Guard (for SubscriptionGuard)
-    // ========================================================================
 
     /// @brief Get lifetime guard for safe destructor-aware captures
     virtual std::weak_ptr<bool> lifetime_weak() const = 0;

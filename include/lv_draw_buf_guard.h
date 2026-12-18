@@ -67,6 +67,28 @@ inline void safe_draw_buf_destroy(lv_draw_buf_t*& buf, const char* tag) {
 }
 
 /**
+ * @brief Stop handing LVGL a draw buffer whose pixels the caller owns.
+ *
+ * For a header set up with lv_draw_buf_init() over memory the caller keeps:
+ * the same wait as safe_draw_buf_destroy(), so no draw unit is still reading
+ * the pixels when the caller writes or frees them next, but nothing is freed.
+ * Nulls @p buf.
+ *
+ * MAIN THREAD ONLY - lv_draw_wait_for_finish() drives LVGL's draw units.
+ */
+inline void safe_draw_buf_release(lv_draw_buf_t*& buf, const char* tag) {
+    if (buf == nullptr) {
+        return;
+    }
+    if (lv_is_initialized()) {
+        crash_handler::breadcrumb::note(tag, "release_pre");
+        lv_draw_wait_for_finish();
+        crash_handler::breadcrumb::note(tag, "release_post");
+    }
+    buf = nullptr;
+}
+
+/**
  * @brief The area to hand lv_draw_image() for a cached frame: @p origin's top-left
  *        corner, at the buffer's own size.
  *

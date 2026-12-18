@@ -5,10 +5,13 @@
 #include "screensaver_heightfield.h"
 
 #include "screensaver_buffer.h"
+#include "screensaver_fast_math.h"
 #include "screensaver_motion.h"
 #include "screensaver_pixel_writer.h"
+#include "screensaver_workers.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstring>
 
@@ -73,8 +76,8 @@ float bilinear_sample(const float* grid, int32_t w, int32_t h, float u, float v,
     float fu = 0.0f;
     float fv = 0.0f;
     if (wrap) {
-        const float u0 = std::floor(u);
-        const float v0 = std::floor(v);
+        const float u0 = saver_floor(u);
+        const float v0 = saver_floor(v);
         fu = u - u0;
         fv = v - v0;
         i0 = screensaver::wrap_index(static_cast<int32_t>(u0), w);
@@ -96,7 +99,7 @@ float bilinear_sample(const float* grid, int32_t w, int32_t h, float u, float v,
     return a + (b - a) * fv;
 }
 
-// ---------- HeightfieldRenderer ----------
+// HeightfieldRenderer
 
 void HeightfieldRenderer::init(const HeightfieldView& view) {
     set_view(view);
@@ -109,7 +112,14 @@ void HeightfieldRenderer::set_view(const HeightfieldView& view) {
     const auto h = static_cast<size_t>(std::max(0, view_.h));
     resize_to(color_, w * h);
     resize_to(cover_, w * h);
-    resize_to(depth_, w * h);
+    if (view_.track_depth) {
+        resize_to(depth_, w * h);
+    } else {
+        release_buffer(depth_);
+    }
+    // A new view leaves whatever the buffers held: the next render clears them whole.
+    written_lo_.assign(w, 0);
+    written_hi_.assign(w, static_cast<int32_t>(h));
     resize_to(top_, w);
     resize_to(silhouette_, w);
     resize_to(silhouette_color_, w);
@@ -118,42 +128,140 @@ void HeightfieldRenderer::set_view(const HeightfieldView& view) {
     resize_to(last_color_, w);
     resize_to(last_drew_, w);
     resize_to(heights_, w);
+    resize_to(next_heights_, w);
+    resize_to(wanted_, w);
+    resize_to(rows_, w);
+    resize_to(next_rows_, w);
     resize_to(colors_, w);
     resize_to(edge_color_, w * 3);
     resize_to(edge_cover_, w * 3);
 }
 
-void HeightfieldRenderer::render(HeightfieldScene& scene) {
+void HeightfieldRenderer::render(HeightfieldScene& scene, SaverWorkers* workers) {
     const int32_t W = view_.w;
     const int32_t H = view_.h;
     samples_ = 0;
+    shaded_ = 0;
     span_pixels_ = 0;
     if (W <= 0 || H <= 0) {
         return;
     }
-    std::fill(color_.begin(), color_.end(), Rgb{});
-    std::fill(cover_.begin(), cover_.end(), uint8_t{0});
-    std::fill(depth_.begin(), depth_.end(), kNoDepth);
+    const size_t lanes = workers == nullptr ? 1
+                                            : std::min({workers->lanes(), scene.max_lanes(),
+                                                        kMaxRenderLanes, static_cast<size_t>(W)});
+    std::array<LaneTally, kMaxRenderLanes> tally{};
+    if (lanes <= 1) {
+        tally[0] = render_columns(scene, {0, W, 0});
+    } else {
+        // Lanes pull chunks of columns until none are left, so a lane on a slower core simply
+        // draws fewer of them.
+        const int32_t chunks = (W + kRenderChunkColumns - 1) / kRenderChunkColumns;
+        std::atomic<int32_t> next{0};
+        workers->run(lanes, [&](size_t lane) {
+            for (;;) {
+                const int32_t k = next.fetch_add(1, std::memory_order_relaxed);
+                if (k >= chunks) {
+                    break;
+                }
+                const int32_t x0 = k * kRenderChunkColumns;
+                const int32_t x1 = std::min(W, x0 + kRenderChunkColumns);
+                const LaneTally t = render_columns(scene, {x0, x1, lane});
+                tally[lane].samples += t.samples;
+                tally[lane].shaded += t.shaded;
+                tally[lane].span_pixels += t.span_pixels;
+            }
+        });
+    }
+    for (size_t lane = 0; lane < lanes; lane++) {
+        samples_ += tally[lane].samples;
+        shaded_ += tally[lane].shaded;
+        span_pixels_ += tally[lane].span_pixels;
+    }
+    if (view_.edge != HeightfieldEdge::SOFT_UNDER) {
+        feather_silhouette();
+    }
+}
+
+HeightfieldRenderer::LaneTally HeightfieldRenderer::render_columns(HeightfieldScene& scene,
+                                                                   const HeightfieldColumns& cols) {
+    const int32_t H = view_.h;
+    const int32_t X0 = cols.x0;
+    const int32_t X1 = cols.x1;
+    LaneTally tally;
+    // Only what the last render wrote needs clearing.
+    const bool track_depth = !depth_.empty();
+    for (int32_t x = X0; x < X1; x++) {
+        const size_t base = static_cast<size_t>(x) * H;
+        const int32_t lo = written_lo_[x];
+        const int32_t hi = written_hi_[x];
+        if (lo < hi) {
+            std::fill(color_.begin() + base + lo, color_.begin() + base + hi, Rgb{});
+            std::fill(cover_.begin() + base + lo, cover_.begin() + base + hi, uint8_t{0});
+            if (track_depth) {
+                std::fill(depth_.begin() + base + lo, depth_.begin() + base + hi, kNoDepth);
+            }
+        }
+        written_lo_[x] = H;
+        written_hi_[x] = 0;
+    }
     const auto Hf = static_cast<float>(H);
-    std::fill(top_.begin(), top_.end(), Hf);
-    std::fill(silhouette_.begin(), silhouette_.end(), Hf);
-    std::fill(last_color_.begin(), last_color_.end(), view_.below_color);
-    std::fill(last_drew_.begin(), last_drew_.end(), view_.first_slice_fills ? 1 : 0);
+    std::fill(top_.begin() + X0, top_.begin() + X1, Hf);
+    std::fill(silhouette_.begin() + X0, silhouette_.begin() + X1, Hf);
+    std::fill(last_color_.begin() + X0, last_color_.begin() + X1, view_.below_color);
+    std::fill(last_drew_.begin() + X0, last_drew_.begin() + X1, view_.first_slice_fills ? 1 : 0);
 
     const bool soft = view_.edge == HeightfieldEdge::SOFT_UNDER;
     const float feather = std::max(1.0f, view_.feather_px);
     const float inv_feather = 1.0f / feather;
 
+    // The row a height projects to in slice `s`, kept within a few screens so the row casts
+    // below stay defined.
+    const auto row_of = [this, Hf](size_t s, float height) {
+        const HeightfieldSlice& slice = slices_[s];
+        return std::clamp(view_.horizon_row +
+                              (view_.cam_h - height * slice.sink) * (view_.focal_y * slice.inv_z),
+                          -Hf, 2.0f * Hf);
+    };
+    const bool split = scene.splits_heights();
+    float* heights = heights_.data();
+    float* next = next_heights_.data();
+    float* rows = rows_.data();
+    float* next_rows = next_rows_.data();
+    if (split) {
+        scene.sample_heights(0, slices_[0], cols, heights);
+        for (int32_t x = X0; x < X1; x++) {
+            rows[x] = row_of(0, heights[x]);
+        }
+    }
     for (size_t s = 0; s < slices_.size(); s++) {
         const HeightfieldSlice& slice = slices_[s];
-        scene.sample_slice(s, slice, heights_.data(), colors_.data());
-        samples_ += static_cast<uint32_t>(W);
-        const float k = view_.focal_y * slice.inv_z;
+        if (split) {
+            const bool ahead = s + 1 < slices_.size();
+            if (ahead) {
+                scene.sample_heights(s + 1, slices_[s + 1], cols, next);
+                for (int32_t x = X0; x < X1; x++) {
+                    next_rows[x] = row_of(s + 1, next[x]);
+                }
+            }
+            // A column this slice leaves alone keeps its top through it, so whether the next
+            // slice draws there is already known.
+            for (int32_t x = X0; x < X1; x++) {
+                const bool want = s == 0 || rows[x] < top_[x] || (ahead && next_rows[x] < top_[x]);
+                wanted_[x] = want ? 1 : 0;
+                tally.shaded += want ? 1u : 0u;
+            }
+            scene.shade_slice(s, slice, cols, heights, wanted_.data(), colors_.data());
+        } else {
+            scene.sample_slice(s, slice, cols, heights, colors_.data());
+            for (int32_t x = X0; x < X1; x++) {
+                rows[x] = row_of(s, heights[x]);
+            }
+            tally.shaded += static_cast<uint32_t>(X1 - X0);
+        }
+        tally.samples += static_cast<uint32_t>(X1 - X0);
         const auto depth_mark = static_cast<uint16_t>(std::min<size_t>(s, kNoDepth - 1));
-        for (int32_t x = 0; x < W; x++) {
-            // Kept within a few screens so the row casts below stay defined.
-            const float row = std::clamp(
-                view_.horizon_row + (view_.cam_h - heights_[x] * slice.sink) * k, -Hf, 2.0f * Hf);
+        for (int32_t x = X0; x < X1; x++) {
+            const float row = rows[x];
             const Rgb c = colors_[x];
             if (s == 0) {
                 front_top_[x] = row;
@@ -169,20 +277,24 @@ void HeightfieldRenderer::render(HeightfieldScene& scene) {
                 continue;
             }
             if (s == 0 && !view_.first_slice_fills) {
-                top_[x] = std::min(yb, std::ceil(row));
+                top_[x] = std::min(yb, saver_ceil(row));
                 last_drew_[x] = 1;
                 last_color_[x] = c;
                 continue;
             }
 
-            const int32_t r_from = std::max(0, static_cast<int32_t>(std::ceil(row)));
-            const int32_t r_to = std::min(H, static_cast<int32_t>(std::ceil(yb)));
+            const int32_t r_from = std::max(0, static_cast<int32_t>(saver_ceil(row)));
+            const int32_t r_to = std::min(H, static_cast<int32_t>(saver_ceil(yb)));
             const bool grad = view_.span_gradient && last_drew_[x] != 0;
             const Rgb last = last_color_[x];
             const float inv_span = 1.0f / std::max(yb - row, 1.0f);
             Rgb* col = &color_[static_cast<size_t>(x) * H];
             uint8_t* cov = &cover_[static_cast<size_t>(x) * H];
-            uint16_t* dep = &depth_[static_cast<size_t>(x) * H];
+            uint16_t* dep = track_depth ? &depth_[static_cast<size_t>(x) * H] : nullptr;
+            if (r_from < r_to) {
+                written_lo_[x] = std::min(written_lo_[x], r_from);
+                written_hi_[x] = std::max(written_hi_[x], r_to);
+            }
             // The gradient's share of `last` in 16.16 and the feather's coverage x 255, both
             // stepped down the span: (r - row) / span and (r + 0.5 - row) / feather at row r.
             const float lead = static_cast<float>(r_from) - row;
@@ -204,7 +316,7 @@ void HeightfieldRenderer::render(HeightfieldScene& scene) {
                 if (!soft) {
                     col[r] = pix;
                     cov[r] = 255;
-                    if (dep[r] == kNoDepth) {
+                    if (dep != nullptr && dep[r] == kNoDepth) {
                         dep[r] = depth_mark;
                     }
                     continue;
@@ -218,7 +330,9 @@ void HeightfieldRenderer::render(HeightfieldScene& scene) {
                     // Fully covering an empty pixel: the colour itself.
                     cov[r] = 255;
                     col[r] = pix;
-                    dep[r] = depth_mark;
+                    if (dep != nullptr) {
+                        dep[r] = depth_mark;
+                    }
                     continue;
                 }
                 const uint32_t wcov = (255u - have) * a8; // 0 to 65025
@@ -234,20 +348,19 @@ void HeightfieldRenderer::render(HeightfieldScene& scene) {
                     static_cast<uint8_t>(std::min(255u, dst.g + (pix.g * wcov + 32512u) / 65025u));
                 dst.b =
                     static_cast<uint8_t>(std::min(255u, dst.b + (pix.b * wcov + 32512u) / 65025u));
-                if (have < 128 && now >= 128) {
+                if (dep != nullptr && have < 128 && now >= 128) {
                     dep[r] = depth_mark;
                 }
             }
-            span_pixels_ += static_cast<uint32_t>(std::max(0, r_to - r_from));
-            top_[x] = soft ? std::min(yb, row + feather) : std::min(yb, std::ceil(row));
+            tally.span_pixels += static_cast<uint32_t>(std::max(0, r_to - r_from));
+            top_[x] = soft ? std::min(yb, row + feather) : std::min(yb, saver_ceil(row));
             last_drew_[x] = 1;
             last_color_[x] = c;
         }
+        std::swap(heights, next);
+        std::swap(rows, next_rows);
     }
-
-    if (!soft) {
-        feather_silhouette();
-    }
+    return tally;
 }
 
 void HeightfieldRenderer::feather_silhouette() {
@@ -259,19 +372,21 @@ void HeightfieldRenderer::feather_silhouette() {
         if (sil >= static_cast<float>(H) || sil < 0.0f) {
             continue;
         }
-        const auto r0 = static_cast<int32_t>(std::floor(sil));
+        const auto r0 = static_cast<int32_t>(saver_floor(sil));
         const float frac = static_cast<float>(r0 + 1) - sil;
         const uint32_t cov = unit_to_u8(frac);
         const size_t i = static_cast<size_t>(x) * H + r0;
         if (cov > cover_[i]) {
             cover_[i] = static_cast<uint8_t>(cov);
             color_[i] = blend_cov({}, silhouette_color_[x], cov);
+            written_lo_[x] = std::min(written_lo_[x], r0);
+            written_hi_[x] = std::max(written_hi_[x], r0 + 1);
         }
     }
     // [1 2 1] / 4 across columns over the three rows around each silhouette, read from the
     // unsmoothed buffers before any is written back.
     const auto row_of = [this](int32_t x) {
-        return static_cast<int32_t>(std::floor(std::max(silhouette_[x], 0.0f)));
+        return static_cast<int32_t>(saver_floor(std::max(silhouette_[x], 0.0f)));
     };
     for (int32_t x = 0; x < W; x++) {
         const int32_t r0 = row_of(x);
@@ -310,6 +425,8 @@ void HeightfieldRenderer::feather_silhouette() {
             const size_t e = static_cast<size_t>(x) * 3 + k;
             cover_[i] = edge_cover_[e];
             color_[i] = edge_color_[e];
+            written_lo_[x] = std::min(written_lo_[x], r);
+            written_hi_[x] = std::max(written_hi_[x], r + 1);
         }
     }
 }
@@ -323,6 +440,9 @@ uint8_t HeightfieldRenderer::coverage_at(int32_t x, int32_t y) const {
 }
 
 uint16_t HeightfieldRenderer::depth_slice_at(int32_t x, int32_t y) const {
+    if (depth_.empty()) {
+        return kNoDepth;
+    }
     return depth_[static_cast<size_t>(x) * view_.h + y];
 }
 
@@ -344,44 +464,77 @@ void HeightfieldRenderer::resolve(const Rgb* background, Rgb flat, int32_t y_fro
     const int32_t H = view_.h;
     y_from = std::max(0, y_from);
     y_to = std::min(H, y_to);
-    for (int32_t x = 0; x < W; x++) {
-        const Rgb* col = &color_[static_cast<size_t>(x) * H];
-        const uint8_t* cov = &cover_[static_cast<size_t>(x) * H];
+    // Outside the rows render() wrote, a pixel is uncovered black and resolves to the
+    // background, already in place when the background is `frame` itself.
+    const bool in_place = background == frame.data();
+    const auto put_background = [&](size_t o) {
+        if (!in_place) {
+            frame[o] = background != nullptr ? background[o] : flat;
+        }
+    };
+    // Column-major in, row-major out: a strip of columns at a time keeps both sides in cache.
+    constexpr int32_t kStrip = 16;
+    for (int32_t x0 = 0; x0 < W; x0 += kStrip) {
+        const int32_t x1 = std::min(W, x0 + kStrip);
         for (int32_t y = y_from; y < y_to; y++) {
-            const size_t o = static_cast<size_t>(y) * W + x;
-            const uint32_t a = cov[y];
-            const Rgb c = col[y];
-            if (a >= 255) {
-                frame[o] = c;
-                continue;
+            for (int32_t x = x0; x < x1; x++) {
+                const size_t o = static_cast<size_t>(y) * W + x;
+                if (y < written_lo_[x] || y >= written_hi_[x]) {
+                    put_background(o);
+                    continue;
+                }
+                const size_t i = static_cast<size_t>(x) * H + y;
+                const uint32_t a = cover_[i];
+                const Rgb c = color_[i];
+                if (a >= 255) {
+                    frame[o] = c;
+                    continue;
+                }
+                const Rgb bg = background != nullptr ? background[o] : flat;
+                // Premultiplied over: the color plus what of the background its coverage
+                // leaves.
+                const Rgb under = a == 0 ? bg : blend_cov({}, bg, 255u - a);
+                frame[o] = {static_cast<uint8_t>(std::min(255, c.r + under.r)),
+                            static_cast<uint8_t>(std::min(255, c.g + under.g)),
+                            static_cast<uint8_t>(std::min(255, c.b + under.b))};
             }
-            const Rgb bg = background != nullptr ? background[o] : flat;
-            // Premultiplied over: the colour plus what of the background its coverage leaves.
-            const Rgb under = blend_cov({}, bg, 255u - a);
-            frame[o] = {static_cast<uint8_t>(std::min(255, c.r + under.r)),
-                        static_cast<uint8_t>(std::min(255, c.g + under.g)),
-                        static_cast<uint8_t>(std::min(255, c.b + under.b))};
         }
     }
 }
 
 size_t HeightfieldRenderer::heap_bytes() const {
     return buffer_bytes(slices_, color_, cover_, depth_, top_, silhouette_, silhouette_color_,
-                        front_top_, front_color_, last_color_, last_drew_, heights_, colors_,
-                        edge_color_, edge_cover_);
+                        front_top_, front_color_, last_color_, last_drew_, heights_, next_heights_,
+                        wanted_, rows_, next_rows_, colors_, edge_color_, edge_cover_, written_lo_,
+                        written_hi_);
 }
 
 void HeightfieldRenderer::clear() {
     release_buffers(slices_, color_, cover_, depth_, top_, silhouette_, silhouette_color_,
-                    front_top_, front_color_, last_color_, last_drew_, heights_, colors_,
-                    edge_color_, edge_cover_);
+                    front_top_, front_color_, last_color_, last_drew_, heights_, next_heights_,
+                    wanted_, rows_, next_rows_, colors_, edge_color_, edge_cover_, written_lo_,
+                    written_hi_);
     samples_ = 0;
+    shaded_ = 0;
     span_pixels_ = 0;
 }
 
-// ---------- upscale ----------
+// upscale
 
 namespace {
+
+/// Columns a 2x upscale works through at a time, its scratch on the stack.
+constexpr int32_t kUpscaleChunk = 64;
+
+/// A 2x upscale's output pixel from column sums (x4) of its own column and the neighbor on
+/// its side: 3/4 own, 1/4 side, rounded.
+Rgb lean_rgb(const uint16_t* own, const uint16_t* side) {
+    return {static_cast<uint8_t>((3u * own[0] + side[0] + 8u) >> 4),
+            static_cast<uint8_t>((3u * own[1] + side[1] + 8u) >> 4),
+            static_cast<uint8_t>((3u * own[2] + side[2] + 8u) >> 4)};
+}
+
+static_assert(sizeof(Rgb) == 3, "a 2x upscale reads a frame row as packed bytes");
 
 /// upscale_frame()'s rows and columns in output format `F`; the box is already clipped.
 template <PixelFormat F>
@@ -413,45 +566,61 @@ void upscale_rows(const std::vector<Rgb>& frame, int32_t w, int32_t scale, int32
             continue;
         }
         // Bilinear at weights 3/4 and 1/4: each output pixel leans to the neighbour on its
-        // own side, rows clamped to the band being written. Blue, green and red ride in 16-bit
-        // lanes of one word, so each sum is one add for all three.
+        // own side, rows clamped to the band being written. Done a chunk of columns at a time
+        // in two passes over plain arrays, which compilers vectorize: a column sum per byte
+        // (3/4 own row, 1/4 neighbor, x4), then each output pair leaning 1/4 toward the
+        // column on its side, rounded back to 0-255. Columns past the frame's edges repeat
+        // the edge column.
         const int32_t sy2 = std::clamp((oy & 1) == 0 ? sy - 1 : sy + 1, y_from, y_to - 1);
-        const Rgb* b = &frame[static_cast<size_t>(sy2) * w];
-        const auto lanes = [](Rgb c) {
-            return static_cast<uint64_t>(c.b) | static_cast<uint64_t>(c.g) << 16 |
-                   static_cast<uint64_t>(c.r) << 32;
-        };
-        // A column sum: 3/4 own row, 1/4 neighbour, x4.
-        const auto vert = [a, b, &lanes](int32_t sx) { return 3 * lanes(a[sx]) + lanes(b[sx]); };
-        // Leaning 1/4 toward the neighbour column, rounded: each lane back to 0-255.
-        const auto lean = [](uint64_t own, uint64_t side) {
-            constexpr uint64_t ROUND = 8 | 8ull << 16 | 8ull << 32;
-            return (3 * own + side + ROUND) >> 4 & 0x000000FF00FF00FFull;
-        };
-        const auto emit = [&](int32_t ox, uint64_t v) {
+        const auto* pa = reinterpret_cast<const uint8_t*>(a);
+        const auto* pb = reinterpret_cast<const uint8_t*>(&frame[static_cast<size_t>(sy2) * w]);
+        for (int32_t c0 = x_from; c0 < x_to; c0 += kUpscaleChunk) {
+            const int32_t c1 = std::min(x_to, c0 + kUpscaleChunk);
+            // vsum[3 * (i + 1) + ch] holds column c0 + i, for i from -1 to c1 - c0.
+            uint16_t vsum[(kUpscaleChunk + 2) * 3];
+            const int32_t lo = std::max(0, c0 - 1);
+            const int32_t hi = std::min(w - 1, c1);
+            uint16_t* vbase = vsum + 3 * (lo - (c0 - 1));
+            const int32_t n = 3 * (hi - lo + 1);
+            const uint8_t* ra = pa + static_cast<size_t>(lo) * 3;
+            const uint8_t* rb = pb + static_cast<size_t>(lo) * 3;
+            for (int32_t j = 0; j < n; j++) {
+                vbase[j] = static_cast<uint16_t>(3 * ra[j] + rb[j]);
+            }
+            if (lo > c0 - 1) {
+                std::memcpy(vsum, vsum + 3, 3 * sizeof(uint16_t));
+            }
+            const int32_t last = c1 - c0 + 1;
+            if (hi < c1) {
+                std::memcpy(vsum + 3 * last, vsum + 3 * (last - 1), 3 * sizeof(uint16_t));
+            }
+            // Output pairs that land wholly inside the canvas; an odd canvas's last column
+            // takes only its left pixel.
+            const int32_t pairs = std::clamp((cols - 2 * c0) / 2, 0, c1 - c0);
             if constexpr (F == PixelFormat::XRGB8888) {
-                const auto word = static_cast<uint32_t>(0xFF000000u | (v & 0xFF) |
-                                                        (v >> 8 & 0xFF00) | (v >> 16 & 0xFF0000));
-                std::memcpy(row + static_cast<size_t>(ox) * 4, &word, sizeof(word));
+                auto* out = reinterpret_cast<uint32_t*>(row) + static_cast<size_t>(c0) * 2;
+                for (int32_t i = 0; i < pairs; i++) {
+                    const uint16_t* v = vsum + 3 * (i + 1);
+                    const uint32_t r3 = 3u * v[0] + 8u;
+                    const uint32_t g3 = 3u * v[1] + 8u;
+                    const uint32_t b3 = 3u * v[2] + 8u;
+                    out[2 * i] = 0xFF000000u | ((r3 + v[-3]) >> 4) << 16 |
+                                 ((g3 + v[-2]) >> 4) << 8 | (b3 + v[-1]) >> 4;
+                    out[2 * i + 1] = 0xFF000000u | ((r3 + v[3]) >> 4) << 16 |
+                                     ((g3 + v[4]) >> 4) << 8 | (b3 + v[5]) >> 4;
+                }
             } else {
-                put(row, ox, oy,
-                    {static_cast<uint8_t>(v >> 32), static_cast<uint8_t>(v >> 16 & 0xFF),
-                     static_cast<uint8_t>(v & 0xFF)});
+                for (int32_t i = 0; i < pairs; i++) {
+                    const uint16_t* v = vsum + 3 * (i + 1);
+                    const int32_t ox = 2 * (c0 + i);
+                    put(row, ox, oy, lean_rgb(v, v - 3));
+                    put(row, ox + 1, oy, lean_rgb(v, v + 3));
+                }
             }
-        };
-        uint64_t prev = vert(std::max(0, x_from - 1));
-        uint64_t cur = vert(x_from);
-        for (int32_t sx = x_from; sx < x_to; sx++) {
-            const uint64_t next = sx + 1 < w ? vert(sx + 1) : cur;
-            const int32_t ox = sx * 2;
-            if (ox < cols) {
-                emit(ox, lean(cur, prev));
+            if (pairs < c1 - c0 && 2 * (c0 + pairs) < cols) {
+                const uint16_t* v = vsum + 3 * (pairs + 1);
+                put(row, 2 * (c0 + pairs), oy, lean_rgb(v, v - 3));
             }
-            if (ox + 1 < cols) {
-                emit(ox + 1, lean(cur, next));
-            }
-            prev = cur;
-            cur = next;
         }
     }
 }

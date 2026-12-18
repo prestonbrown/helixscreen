@@ -19,7 +19,7 @@ Usage: verify-dry-run-release.sh --artifact DIR --r2 DIR --base-url URL
   --r2 DIR           A local copy of the R2 dry-run/<run_id>/ prefix
   --base-url URL     The public URL of that prefix (\${R2_PUBLIC_URL}/dry-run/<run_id>/)
   --version VERSION  The version the manifests must carry (no leading v)
-  --platforms LIST   Platforms whose tarball and zip must be present
+  --platforms LIST   Platforms whose zip must be present
   --channels LIST    Channels whose manifest must be present
 EOF
 }
@@ -64,10 +64,15 @@ fi
 RELEASE_DIR="$R2/releases/v$VERSION"
 for p in $PLATFORMS; do
     for dir in "$ARTIFACT" "$RELEASE_DIR"; do
-        # The v anchors the version so pi does not match pi32's tarball.
-        tarballs=("$dir"/helixscreen-"$p"-v[0-9]*.tar.gz)
-        expect_file "${tarballs[0]}" "$p tarball in $dir"
         expect_file "$dir/helixscreen-$p.zip" "$p zip in $dir"
+    done
+done
+
+# Releases ship zips, plus the HelixPrint plugin tarball and nothing else.
+for dir in "$ARTIFACT" "$RELEASE_DIR"; do
+    for f in "$dir"/*.tar.gz; do
+        [ "$(basename "$f")" = helix-print-plugin.tar.gz ] && continue
+        [ -e "$f" ] && fail "a release ships no tarball: $f"
     done
 done
 
@@ -83,7 +88,8 @@ for ch in $CHANNELS; do
     [ -s "$manifest.minisig" ] || fail "$ch/manifest.json.minisig missing from R2"
     served=$(jq -r '.version // empty' "$manifest")
     [ "$served" = "$VERSION" ] || fail "$ch manifest carries version '$served', expected '$VERSION'"
-    refs=$(jq -r '.assets[] | ([.url, .sha256], [.zip_url, .zip_sha256]) | select(.[0] != null) | @tsv' "$manifest")
+    # An ESP32 entry also nests its over-the-air images as app and storage.
+    refs=$(jq -r '.assets[] | ([.url, .sha256], [.zip_url, .zip_sha256], [.app.url, .app.sha256], [.main.url, .main.sha256], [.storage.url, .storage.sha256]) | select(.[0] != null) | @tsv' "$manifest")
     [ -n "$refs" ] || fail "$ch manifest references no assets"
     while IFS=$'\t' read -r url sha; do
         [ -n "$url" ] || continue

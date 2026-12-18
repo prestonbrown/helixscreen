@@ -2,23 +2,22 @@
 
 /**
  * @file test_ui_ams_context_menu_dispatch.cpp
- * @brief Regression tests for the shared AMS context-menu action dispatch
+ * @brief Tests for the shared AMS context-menu action dispatch
  *
  * AmsPanel and AmsOverviewPanel each wire their own AmsContextMenu action
- * callback. The two switches drifted: Overview handled LOAD/UNLOAD/EDIT/
- * SPOOLMAN/RECOVER_POSITION/SCAN_QR and ended in `case CANCELLED: default:
- * break;`, so EJECT, SELECT_GATE, CHECK_GATE and CLEAR_SPOOL fell into the
- * default arm and were discarded with no toast and no log line. Multi-unit
- * setups render the Overview, so every AFC user with two units (e.g. BoxTurtle
- * + NightOwl) had a dead Eject button (prestonbrown/helixscreen#1258).
+ * callback. Overview's switch ends in `case CANCELLED: default: break;`, so an
+ * action only a panel's own switch handles (EJECT, SELECT_GATE, CHECK_GATE,
+ * CLEAR_SPOOL) would be discarded there with no toast and no log line.
+ * Multi-unit setups render the Overview (prestonbrown/helixscreen#1258).
  *
- * ams_dispatch_backend_action() now owns those five actions for both panels.
+ * ams_dispatch_backend_action() owns the backend-only actions for both panels.
  * These tests pin the contract: the backend-only actions are claimed, and the
  * panel-specific ones are declined so each panel's own switch still sees them.
  */
 
 #include "ui_ams_context_menu.h"
 #include "ui_ams_detail.h"
+#include "ui_ams_slot.h"
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/ams_state_test_access.h"
@@ -26,9 +25,11 @@
 #include "../test_helpers/print_state_test_drivers.h"
 #include "../ui_test_utils.h"
 #include "ams_backend_mock.h"
+#include "ams_lane_faults.h"
 #include "ams_state.h"
 #include "app_globals.h"
 #include "filament_op_slot_resolver.h"
+#include "printer_print_state.h"
 
 #include <cstddef>
 #include <memory>
@@ -58,8 +59,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "ams dispatch: claims every backend-only act
     install_mock_backend();
 
     // These five must be handled centrally. If any one of them stops being
-    // claimed here, the Overview panel silently swallows it again — which is
-    // exactly the #1258 failure mode.
+    // claimed here, the Overview panel silently swallows it (#1258).
     const MenuAction shared[] = {MenuAction::EJECT, MenuAction::RECOVER_POSITION,
                                  MenuAction::CHECK_GATE, MenuAction::PRELOAD,
                                  MenuAction::CLEAR_SPOOL};
@@ -85,7 +85,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "ams dispatch: declines panel-specific actio
         CHECK_FALSE(helix::ui::ams_dispatch_backend_action(action, 0, nullptr));
     }
 
-    // CANCELLED is a dismissal, not an operation — never claimed.
+    // CANCELLED is a dismissal, not an operation, so it is never claimed.
     CHECK_FALSE(helix::ui::ams_dispatch_backend_action(MenuAction::CANCELLED, 0, nullptr));
 }
 
@@ -103,8 +103,8 @@ TEST_CASE_METHOD(LVGLUITestFixture, "ams dispatch: EJECT reaches the backend",
     helix::test::apply_edit(*backend, 1, info);
     helix::AmsState::instance().sync_from_backend();
 
-    // The whole point of #1258: the tap must actually arrive at the backend,
-    // not be consumed by a switch that has no case for it.
+    // The tap must actually arrive at the backend, not be consumed by a switch
+    // that has no case for it (#1258).
     REQUIRE(helix::ui::ams_dispatch_backend_action(MenuAction::EJECT, 1, nullptr));
 }
 
@@ -113,7 +113,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "ams dispatch: claims actions even with no b
     helix::AmsState::instance().init_subjects(true);
     helix::AmsState::instance().set_backend(nullptr);
 
-    // With no MFS the user still gets a warning toast — the action is handled,
+    // With no MFS the user still gets a warning toast: the action is handled,
     // so the caller must not fall through and double-report it.
     CHECK(helix::ui::ams_dispatch_backend_action(MenuAction::EJECT, 0, nullptr));
     CHECK(helix::ui::ams_dispatch_backend_action(MenuAction::CLEAR_SPOOL, 0, nullptr));
@@ -142,25 +142,19 @@ TEST_CASE_METHOD(LVGLUITestFixture, "ams dispatch: clears the external spool wit
 
 // The menu publishes "ams_slot_is_loaded" / "ams_slot_can_load" into the
 // process-wide XML subject registry, which resolves by name and holds a raw
-// pointer. Those subjects used to be instance members deinited in the
-// destructor, so every destroyed menu left the two names pointing at storage it
-// no longer owned — and three separate owners construct an AmsContextMenu
-// (AmsPanel, AmsOverviewPanel, ExternalSpoolMenu), so the first teardown
-// poisoned the names for the others.
-//
-// The nightly ASan run caught the consequence rather than the cause: a later
-// lv_xml_create() binding ams_context_menu.xml called
-// lv_subject_add_observer_obj() through the stale pointer, read a reused
-// allocation's subs_ll.n_size as 0, and memzero'd an observer into a 16-byte
-// heap block. The LV_SUBJECT_TYPE_INVALID guard did not catch it precisely
-// because the storage was live garbage rather than zeroed.
+// pointer. The subjects are therefore not instance members: three separate
+// owners construct an AmsContextMenu (AmsPanel, AmsOverviewPanel,
+// ExternalSpoolMenu), so a member subject freed with its menu would leave the
+// names pointing at storage nobody owns for the others. A later lv_xml_create()
+// binding ams_context_menu.xml would then call lv_subject_add_observer_obj()
+// through the stale pointer and write an observer into a reused heap block.
 //
 // The assertion is deliberately on the ADDRESS, not on the subject's contents.
 // lv_subject_deinit() resets neither `type` nor `subs_ll.n_size` (it only frees
 // the observer nodes), so a deinited subject is indistinguishable from a live
-// one by inspection — the defect was never "deinited", it was "freed". Reading
-// through the stale pointer to prove that would be UB and would only show up
-// under a sanitizer. Comparing pointer values is total and deterministic.
+// one by inspection: the defect is "freed", not "deinited". Reading through the
+// stale pointer to prove that would be UB and would only show up under a
+// sanitizer. Comparing pointer values is total and deterministic.
 TEST_CASE_METHOD(LVGLUITestFixture, "ams context menu: subjects outlive every menu instance",
                  "[ui][ams][context_menu][subjects]") {
     auto menu = std::make_unique<helix::ui::AmsContextMenu>();
@@ -171,7 +165,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "ams context menu: subjects outlive every me
     lv_subject_t* can_load_before = lv_xml_get_subject(nullptr, "ams_slot_can_load");
     REQUIRE(can_load_before != nullptr);
 
-    menu.reset(); // storage freed — the registry still resolves both names
+    menu.reset(); // storage freed, the registry still resolves both names
 
     for (const char* name : {"ams_slot_is_loaded", "ams_slot_can_load"}) {
         lv_subject_t* subject = lv_xml_get_subject(nullptr, name);
@@ -190,16 +184,14 @@ TEST_CASE_METHOD(LVGLUITestFixture, "ams context menu: subjects outlive every me
     CHECK(lv_xml_get_subject(nullptr, "ams_slot_can_load") == can_load_before);
 }
 
-// ============================================================================
 // Clear Spool vs an active print
-// ============================================================================
 
 namespace {
 
 /// Pin the print lifecycle for one case and restore a machine-free state on
 /// the way out, even when an assertion throws. The lifecycle subject outlives
 /// every test in this binary (the fixture resets plain data, not subject
-/// values), and CLEAR_SPOOL's behaviour depends on it: a case that died with
+/// values), and CLEAR_SPOOL's behavior depends on it: a case that died with
 /// Printing latched would change what any later test's clear is allowed to do.
 struct LifecycleGuard {
     explicit LifecycleGuard(PrintState state) {
@@ -283,8 +275,8 @@ TEST_CASE_METHOD(LVGLUITestFixture,
 
     REQUIRE(warnings.size() == 3);
     for (const std::string& message : warnings) {
-        // The mock speaks Happy Hare, whose positions are gates (1-based).
-        CHECK(message.find("Gate 1") != std::string::npos);
+        // The mock speaks Happy Hare, whose positions are gates counted from 0.
+        CHECK(message.find("Gate 0") != std::string::npos);
         CHECK(message.find("feeding the current print") != std::string::npos);
     }
 }
@@ -356,9 +348,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     CHECK(backend->cleared_slots.front() == 1);
 }
 
-// ============================================================================
 // An insert the hardware read nothing about (prestonbrown/helixscreen#1710)
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLUITestFixture,
                  "ams insert: an unverified insert offers Clear, which runs Clear Spool",
@@ -399,7 +389,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
         helix::ui::offer_clear_after_unverified_insert(0);
         REQUIRE(toasts.size() == 1);
         CHECK(toasts[0].first == ToastSeverity::INFO);
-        CHECK(toasts[0].second.find("Gate 1") != std::string::npos);
+        CHECK(toasts[0].second.find("Gate 0") != std::string::npos);
         // Asking changes nothing on its own.
         CHECK_FALSE(backend->get_slot_info(0).material.empty());
 
@@ -448,19 +438,29 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     helix::ui::set_test_toast_hook(nullptr);
 }
 
-// ============================================================================
 // Clear error: a fault that outlived its dialog (prestonbrown/helixscreen#2049)
-// ============================================================================
 
 namespace {
 
 /// A backend latching a fault on one lane, the way AFC keeps error_state after
 /// the recovery that closed its dialog.
-class LatchedFaultMock : public helix::AmsBackendMock {
+class LatchedFaultMock : public helix::AmsBackendMock, public helix::ILaneFaults {
   public:
     using helix::AmsBackendMock::AmsBackendMock;
+    void* capability(helix::TypeTag tag) override {
+        if (tag == helix::type_tag<helix::ILaneFaults>()) {
+            return static_cast<helix::ILaneFaults*>(this);
+        }
+        return helix::AmsBackendMock::capability(tag);
+    }
     bool has_clearable_fault(int slot_index) const override {
         return slot_index == faulted_slot;
+    }
+    std::optional<helix::ErrorEvent> current_error_with_cause(const std::string&) const override {
+        return std::nullopt;
+    }
+    bool fault_concerns_carriage() const override {
+        return false;
     }
     helix::AmsError clear_fault(int slot_index) override {
         cleared_slots.push_back(slot_index);
@@ -480,6 +480,96 @@ LatchedFaultMock* install_latched_fault_mock() {
 }
 
 } // namespace
+
+// Mark Available: a gate the firmware marked empty after a failed pickup
+
+namespace {
+
+/// A selector backend with one gate the firmware has marked empty.
+class EmptyGateMock : public helix::AmsBackendMock {
+  public:
+    using helix::AmsBackendMock::AmsBackendMock;
+    bool gate_marked_empty(int slot_index) const override {
+        return slot_index == empty_slot;
+    }
+    helix::AmsError mark_gate_available(int slot_index) override {
+        marked_slots.push_back(slot_index);
+        return helix::AmsErrorHelper::success();
+    }
+    int empty_slot = 1;
+    std::vector<int> marked_slots;
+};
+
+EmptyGateMock* install_empty_gate_mock() {
+    helix::AmsState::instance().init_subjects(true);
+    auto owned = std::make_unique<EmptyGateMock>(4);
+    EmptyGateMock* backend = owned.get();
+    helix::AmsState::instance().set_backend(std::move(owned));
+    helix::AmsState::instance().sync_from_backend();
+    return backend;
+}
+
+} // namespace
+
+TEST_CASE_METHOD(LVGLUITestFixture, "ams dispatch: Mark Available reaches the gate selector",
+                 "[ui][ams][context_menu][dispatch][mark_available]") {
+    EmptyGateMock* backend = install_empty_gate_mock();
+
+    REQUIRE(helix::ui::ams_dispatch_backend_action(MenuAction::MARK_AVAILABLE, 1, nullptr));
+    REQUIRE(backend->marked_slots == std::vector<int>{1});
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "ams context menu: Mark Available shows only on a gate marked empty",
+                 "[ui][ams][context_menu][mark_available]") {
+    EmptyGateMock* backend = install_empty_gate_mock();
+    REQUIRE(lv_xml_register_component_from_file("A:ui_xml/ams_context_menu.xml") == LV_RESULT_OK);
+    { helix::ui::AmsContextMenu registers_subjects; }
+    lv_subject_t* mark = lv_xml_get_subject(nullptr, "ams_slot_mark_available");
+    REQUIRE(mark != nullptr);
+
+    SECTION("the empty gate, idle") {
+        helix::ui::AmsContextMenu menu;
+        REQUIRE(menu.show_near_widget(test_screen(), 1, test_screen(), false, backend));
+        CHECK(lv_subject_get_int(mark) == 2);
+        lv_obj_t* btn = lv_obj_find_by_name(test_screen(), "btn_mark_available");
+        REQUIRE(btn != nullptr);
+        CHECK_FALSE(lv_obj_is_hidden(btn));
+        CHECK_FALSE(lv_obj_has_state(btn, LV_STATE_DISABLED));
+        int tapped = -1;
+        menu.set_action_callback([&](MenuAction action, int slot) {
+            tapped = action == MenuAction::MARK_AVAILABLE ? slot : -2;
+        });
+        lv_obj_send_event(btn, LV_EVENT_CLICKED, nullptr);
+        helix::ui::UpdateQueue::instance().drain();
+        CHECK(tapped == 1);
+    }
+
+    SECTION("the empty gate, paused") {
+        LifecycleGuard hold(PrintState::Paused);
+        helix::ui::AmsContextMenu menu;
+        REQUIRE(menu.show_near_widget(test_screen(), 1, test_screen(), false, backend));
+        CHECK(lv_subject_get_int(mark) == 2);
+    }
+
+    SECTION("the empty gate, printing") {
+        LifecycleGuard hold(PrintState::Printing);
+        helix::ui::AmsContextMenu menu;
+        REQUIRE(menu.show_near_widget(test_screen(), 1, test_screen(), false, backend));
+        CHECK(lv_subject_get_int(mark) == 1);
+    }
+
+    SECTION("another gate, after the empty one was shown") {
+        {
+            helix::ui::AmsContextMenu first;
+            REQUIRE(first.show_near_widget(test_screen(), 1, test_screen(), false, backend));
+            REQUIRE(lv_subject_get_int(mark) == 2);
+        }
+        helix::ui::AmsContextMenu menu;
+        REQUIRE(menu.show_near_widget(test_screen(), 0, test_screen(), false, backend));
+        CHECK(lv_subject_get_int(mark) == 0);
+    }
+}
 
 TEST_CASE_METHOD(LVGLUITestFixture, "ams dispatch: Clear error reaches the backend's clear_fault",
                  "[ui][ams][context_menu][dispatch][stale_fault]") {
@@ -541,4 +631,71 @@ TEST_CASE_METHOD(LVGLUITestFixture,
         REQUIRE(header != nullptr);
         CHECK(std::string(lv_label_get_text(header)) == "External Spool");
     }
+}
+
+// The slot a lane menu opened from keeps its pressed look until the menu closes
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "helix::ui::AmsContextMenu: its slot stays marked until the menu closes",
+                 "[ui][ams][context_menu][slot_mark]") {
+    REQUIRE(lv_xml_register_component_from_file("A:ui_xml/ams_context_menu.xml") == LV_RESULT_OK);
+    ui_ams_slot_register();
+    auto& ams = helix::AmsState::instance();
+    ams.init_subjects(true);
+    ams.set_backend(std::make_unique<AmsBackendMock>(4));
+    ams.sync_from_backend();
+    helix::AmsBackend* backend = ams.get_backend();
+    const char* a0[] = {"slot_index", "0", nullptr};
+    const char* a1[] = {"slot_index", "1", nullptr};
+    auto* s0 = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "ams_slot", a0));
+    auto* s1 = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "ams_slot", a1));
+    REQUIRE(s0 != nullptr);
+    REQUIRE(s1 != nullptr);
+    const auto marked = [](lv_obj_t* slot) { return lv_obj_has_state(slot, LV_STATE_CHECKED); };
+
+    auto menu = std::make_unique<helix::ui::AmsContextMenu>();
+    REQUIRE(menu->show_near_widget(test_screen(), 0, s0, /*is_loaded=*/false, backend));
+    REQUIRE(marked(s0));
+    CHECK_FALSE(marked(s1));
+
+    SECTION("a backdrop tap clears it") {
+        lv_obj_t* card = lv_obj_find_by_name(test_screen(), "context_menu");
+        REQUIRE(card != nullptr);
+        lv_obj_send_event(lv_obj_get_parent(card), LV_EVENT_CLICKED, nullptr);
+        helix::ui::UpdateQueue::instance().drain();
+        CHECK_FALSE(marked(s0));
+    }
+    SECTION("an action clears it") {
+        lv_obj_t* edit = lv_obj_find_by_name(test_screen(), "btn_edit");
+        REQUIRE(edit != nullptr);
+        lv_obj_send_event(edit, LV_EVENT_CLICKED, nullptr);
+        helix::ui::UpdateQueue::instance().drain();
+        CHECK_FALSE(marked(s0));
+    }
+    SECTION("the menu deleted without hide(), as a screen clean or hot reload does, clears it") {
+        lv_obj_t* card = lv_obj_find_by_name(test_screen(), "context_menu");
+        REQUIRE(card != nullptr);
+        lv_obj_delete(lv_obj_get_parent(card));
+        CHECK_FALSE(marked(s0));
+    }
+    SECTION("the panel dropping its menu, as leaving it does, clears it") {
+        menu.reset();
+        CHECK_FALSE(marked(s0));
+    }
+    SECTION("opening on another slot moves it") {
+        REQUIRE(menu->show_near_widget(test_screen(), 1, s1, /*is_loaded=*/false, backend));
+        CHECK_FALSE(marked(s0));
+        CHECK(marked(s1));
+    }
+    SECTION("a tap on the path canvas names no slot widget") {
+        menu->hide();
+        REQUIRE(menu->show_near_widget(test_screen(), 1, test_screen(), /*is_loaded=*/false,
+                                       backend, lv_point_t{10, 10}));
+        CHECK_FALSE(marked(s0));
+        CHECK_FALSE(marked(s1));
+    }
+    menu.reset();
+    lv_obj_delete(s0);
+    lv_obj_delete(s1);
+    ams.clear_backends();
 }

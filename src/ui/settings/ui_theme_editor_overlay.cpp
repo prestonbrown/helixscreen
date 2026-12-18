@@ -4,7 +4,7 @@
 #include "ui_theme_editor_overlay.h"
 
 #include "ui_callback_helpers.h"
-#include "ui_color_picker.h"
+#include "ui_color_picker_view.h"
 #include "ui_event_safety.h"
 #include "ui_keyboard_manager.h"
 #include "ui_modal.h"
@@ -15,16 +15,19 @@
 
 #include "border_radius_sizes.h"
 #include "color_utils.h"
+#include "core/timer_guard.h"
 #include "display_settings_manager.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "lvgl.h"
 #include "settings_manager.h"
+#include "system/usage_actions.h"
 #include "theme_loader.h"
 #include "theme_manager.h"
 #include "ui/ui_widget_helpers.h"
 
 #include <spdlog/spdlog.h>
 
+#include <array>
 #include <cctype>
 #include <chrono>
 #include <cstdlib>
@@ -32,6 +35,115 @@
 #include <sys/stat.h>
 
 using namespace helix;
+
+namespace {
+/// The role the editor opens on: Primary, the color a theme is known by.
+constexpr int kFirstEditedRole = 8;
+constexpr uint32_t kPreviewDelayMs = 150;
+/// A bar at or above this brightness (0-255) carries dark text.
+constexpr int kLightBarBrightness = 128;
+/// The role bars' names, in ModePalette::color_names() order.
+constexpr std::array<const char*, 16> kRoleNames = {
+    "Screen",     "Overlay",     "Card",    "Elevated",  "Border",   "Text",
+    "Text muted", "Text subtle", "Primary", "Secondary", "Tertiary", "Info",
+    "Success",    "Warning",     "Danger",  "Focus"};
+std::string sanitize_filename(const std::string& name) {
+    std::string result;
+    result.reserve(name.size());
+
+    for (char c : name) {
+        if (std::isalnum(static_cast<unsigned char>(c))) {
+            // Keep alphanumeric characters, convert to lowercase
+            result += static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        } else if (c == ' ' || c == '-' || c == '_') {
+            // Replace spaces and dashes with underscores
+            if (!result.empty() && result.back() != '_') {
+                result += '_';
+            }
+        }
+        // Skip all other characters (punctuation, special chars, etc.)
+    }
+
+    while (!result.empty() && result.back() == '_') {
+        result.pop_back();
+    }
+
+    // Limit length
+    constexpr size_t kMaxFilenameLen = 32;
+    if (result.size() > kMaxFilenameLen) {
+        result.resize(kMaxFilenameLen);
+        while (!result.empty() && result.back() == '_') {
+            result.pop_back();
+        }
+    }
+
+    return result;
+}
+
+std::string generate_unique_filename(const std::string& base_name, const std::string& themes_dir) {
+    struct stat st {};
+
+    // Free: no user file by that name, and no shipped theme it would hide.
+    auto free = [&st, &themes_dir](const std::string& candidate) {
+        const std::string filepath = themes_dir + "/" + candidate + ".json";
+        return stat(filepath.c_str(), &st) != 0 && !helix::has_default_theme(candidate);
+    };
+    if (free(base_name)) {
+        return base_name;
+    }
+
+    // Append numbers until we find an available name
+    for (int i = 2; i < 100; ++i) {
+        const std::string candidate = base_name + "_" + std::to_string(i);
+        if (free(candidate)) {
+            return candidate;
+        }
+    }
+
+    // Fallback: use timestamp
+    auto now = std::chrono::system_clock::now();
+    auto epoch = now.time_since_epoch();
+    auto seconds = std::chrono::duration_cast<std::chrono::seconds>(epoch).count();
+
+    return base_name + "_" + std::to_string(seconds);
+}
+
+} // namespace
+
+namespace helix::settings {
+
+void apply_as_active_theme(const helix::ThemeData& theme) {
+    // Persist as active theme and apply live (no restart needed)
+    DisplaySettingsManager::instance().set_theme_name(theme.filename);
+    theme_manager_apply_theme(theme, theme_manager_is_dark_mode());
+    get_appearance_settings_overlay().sync_explorer_to_active_theme();
+}
+
+bool save_and_apply_theme(const helix::ThemeData& theme) {
+    const std::string filepath = helix::get_themes_directory() + "/" + theme.filename + ".json";
+    if (!helix::save_theme_to_file(theme, filepath)) {
+        spdlog::error("[Theme Editor] Failed to save theme to '{}'", filepath);
+        return false;
+    }
+    apply_as_active_theme(theme);
+    spdlog::info("[Theme Editor] Theme '{}' saved as {}.json and applied live", theme.name,
+                 theme.filename);
+    return true;
+}
+
+std::string new_theme_filename(const std::string& name, const std::string& themes_dir) {
+    std::string base = sanitize_filename(name);
+    if (base.empty()) {
+        base = "custom_theme";
+    }
+    return generate_unique_filename(base, themes_dir);
+}
+
+const char* theme_role_label(size_t index) {
+    return index < kRoleNames.size() ? kRoleNames[index] : "";
+}
+
+} // namespace helix::settings
 
 helix::ModePalette& ThemeEditorOverlay::get_active_palette() {
     // Edit dark or light palette based on editing mode (set by caller)
@@ -47,11 +159,32 @@ void ThemeEditorOverlay::set_editing_dark_mode(bool is_dark) {
     spdlog::debug("[ThemeEditorOverlay] Editing {} palette", is_dark ? "dark" : "light");
 }
 
-// ============================================================================
+namespace {
+/// The widget spacing slider's readout, one name per step; publish_property_values()
+/// translates it.
+const char* widget_spacing_name(int step) {
+    switch (std::clamp(step, 0, helix::kMaxWidgetSpacing)) {
+    case 0:
+        return "Standard";
+    case 1:
+        return "Roomy";
+    default:
+        return "Spacious";
+    }
+}
+
+// Never called: it puts the names above where the translation extractor finds them.
+[[maybe_unused]] void widget_spacing_translation_hints() {
+    (void)lv_tr("Standard");
+    (void)lv_tr("Roomy");
+    (void)lv_tr("Spacious");
+}
+} // namespace
+
 // OVERLAYBASE IMPLEMENTATION
-// ============================================================================
 
 ThemeEditorOverlay::~ThemeEditorOverlay() {
+    cancel_preview_timer();
     deinit_subjects();
 }
 
@@ -66,10 +199,21 @@ void ThemeEditorOverlay::init_subjects() {
         UI_MANAGED_SUBJECT_INT(border_opacity_subject_, 0, "theme_editor_border_opacity",
                                subjects_);
         UI_MANAGED_SUBJECT_INT(shadow_subject_, 0, "theme_editor_shadow", subjects_);
+        UI_MANAGED_SUBJECT_STRING(spacing_name_subject_, spacing_name_buf_, "",
+                                  "theme_editor_spacing_name", subjects_);
+        UI_MANAGED_SUBJECT_INT(separate_cards_subject_, 0, "theme_editor_separate_cards",
+                               subjects_);
+        UI_MANAGED_SUBJECT_INT(button_style_subject_, 0, "theme_editor_button_style", subjects_);
+        UI_MANAGED_SUBJECT_INT(progress_style_subject_, 0, "theme_editor_progress_style",
+                               subjects_);
+        UI_MANAGED_SUBJECT_STRING(button_radius_name_subject_, button_radius_name_buf_, "",
+                                  "theme_editor_button_radius_name", subjects_);
         UI_MANAGED_SUBJECT_STRING(save_as_status_subject_, save_as_status_buf_, "",
                                   "theme_save_as_status", subjects_);
         UI_MANAGED_SUBJECT_INT(save_as_status_shown_subject_, 0, "theme_save_as_status_shown",
                                subjects_);
+        UI_MANAGED_SUBJECT_INT(role_selected_subject_, kFirstEditedRole,
+                               "theme_editor_role_selected", subjects_);
     });
 }
 
@@ -78,9 +222,19 @@ void ThemeEditorOverlay::deinit_subjects() {
 }
 
 lv_obj_t* ThemeEditorOverlay::create(lv_obj_t* parent) {
-    // The swatches bind their colour subjects by name as the XML is built.
-    swatch_color_pool_.ensure_size(helix::ModePalette::color_names().size());
+    // The role bars bind their subjects by name as the XML is built.
+    const size_t roles = helix::ModePalette::color_names().size();
+    swatch_color_pool_.ensure_size(roles);
+    role_name_pool_.ensure_size(roles);
+    role_hex_pool_.ensure_size(roles);
+    role_light_pool_.ensure_size(roles);
+    for (size_t i = 0; i < roles && i < kRoleNames.size(); ++i) {
+        role_name_pool_.set_string(i, lv_tr(kRoleNames[i]));
+    }
     update_swatch_colors();
+    // The header's Grid | Sliders switch binds the picker's subjects as it is
+    // built, before the picker attaches.
+    helix::ui::ensure_color_picker_view_subjects();
 
     // Create overlay root from XML (uses theme_editor_overlay component)
     overlay_root_ = helix::ui::create_xml_hidden(parent, "theme_editor_overlay");
@@ -89,14 +243,28 @@ lv_obj_t* ThemeEditorOverlay::create(lv_obj_t* parent) {
         return nullptr;
     }
 
-    // Find panel widget (content container)
     panel_ = helix::ui::find_required(overlay_root_, "overlay_content", get_name());
+
+    // The picker sits in the page with no readout (the selected role bar is
+    // one) and its switch in the header (theme_editor_overlay.xml).
+    lv_obj_t* picker_host = helix::ui::find_required(overlay_root_, "theme_picker", get_name());
+    if (picker_host) {
+        helix::ui::ColorPickerConfig cfg;
+        cfg.palette = helix::ColorPalette::Theme;
+        cfg.strip = helix::ui::ColorStrip::Custom;
+        cfg.strip_caption = lv_tr("This theme");
+        cfg.custom_strip = [this] { return theme_colors(); };
+        cfg.compact_strip = true;
+        picker_.attach(picker_host, 0x808080, cfg);
+        picker_.on_change([this](uint32_t rgb) { handle_role_color(rgb); });
+    }
 
     spdlog::debug("[{}] Created overlay", get_name());
     return overlay_root_;
 }
 
 void ThemeEditorOverlay::register_callbacks() {
+    helix::ui::ThemeEditorMenu::register_callbacks();
     register_xml_callbacks({
         // Swatch click callback for color editing
         {"on_theme_swatch_clicked",
@@ -121,18 +289,36 @@ void ThemeEditorOverlay::register_callbacks() {
                  editor.handle_border_opacity_changed(value);
              } else if (strcmp(property, "shadow") == 0) {
                  editor.handle_shadow_intensity_changed(value);
+             } else if (strcmp(property, "widget_spacing") == 0) {
+                 editor.handle_widget_spacing_changed(value);
+             } else if (strcmp(property, "button_radius") == 0) {
+                 editor.handle_button_radius_changed(value);
              }
+         }},
+        {"on_theme_button_style_changed",
+         [](lv_event_t* e) {
+             get_theme_editor_overlay().handle_button_style_changed(
+                 static_cast<int>(lv_dropdown_get_selected(lv_event_get_current_target_obj(e))));
+         }},
+        {"on_theme_progress_style_changed",
+         [](lv_event_t* e) {
+             get_theme_editor_overlay().handle_progress_style_changed(
+                 static_cast<int>(lv_dropdown_get_selected(lv_event_get_current_target_obj(e))));
+         }},
+        {"on_theme_separate_cards_changed",
+         [](lv_event_t* e) {
+             get_theme_editor_overlay().handle_separate_cards_changed(
+                 lv_obj_has_state(lv_event_get_current_target_obj(e), LV_STATE_CHECKED));
          }},
         // The header's back button: unsaved edits get a discard prompt first
         {"on_theme_back_clicked", on_back_clicked},
         // Action button callbacks
         {"on_theme_save_clicked",
          [](lv_event_t*) { get_theme_editor_overlay().handle_save_clicked(); }},
-        {"on_theme_save_as_clicked",
-         [](lv_event_t*) { get_theme_editor_overlay().handle_save_as_clicked(); }},
-        {"on_theme_reset_clicked",
-         [](lv_event_t*) { get_theme_editor_overlay().handle_reset_clicked(); }},
-        // Save As dialog callbacks
+        {"on_theme_more_clicked",
+         [](lv_event_t* e) {
+             get_theme_editor_overlay().handle_more_clicked(lv_event_get_current_target_obj(e));
+         }},
         {"on_theme_save_as_confirm",
          [](lv_event_t*) { get_theme_editor_overlay().handle_save_as_confirm(); }},
         {"on_theme_save_as_cancel",
@@ -157,14 +343,19 @@ void ThemeEditorOverlay::on_activate() {
     spdlog::debug("[{}] Activated", get_name());
 }
 
+void ThemeEditorOverlay::on_deactivating(DeactivateReason reason) {
+    // The menu hangs off the screen, not the overlay: left up, its Reset would
+    // act on an editor no longer on screen.
+    hide_more_menu();
+    OverlayBase::on_deactivating(reason);
+}
+
 void ThemeEditorOverlay::cleanup() {
     spdlog::debug("[{}] Cleanup", get_name());
 
-    // Clean up color picker (may be showing a modal)
-    if (color_picker_) {
-        color_picker_.reset();
-    }
-    editing_color_index_ = -1;
+    cancel_preview_timer();
+    hide_more_menu();
+    picker_.detach();
 
     // Clean up discard confirmation dialog if showing
     if (discard_dialog_) {
@@ -185,10 +376,11 @@ void ThemeEditorOverlay::cleanup() {
 }
 
 void ThemeEditorOverlay::on_ui_destroyed() {
-    // The tree is gone: nothing may reach the swatches, and a picker or dialog
-    // opened from them has no owner left.
-    color_picker_.reset();
-    editing_color_index_ = -1;
+    // The tree is gone: nothing may reach the role bars, and a dialog opened
+    // from them has no owner left.
+    cancel_preview_timer();
+    hide_more_menu();
+    picker_.detach();
     if (discard_dialog_) {
         Modal::hide(discard_dialog_);
         discard_dialog_ = nullptr;
@@ -202,9 +394,7 @@ void ThemeEditorOverlay::on_ui_destroyed() {
     panel_ = nullptr;
 }
 
-// ============================================================================
 // THEME EDITOR API
-// ============================================================================
 
 void ThemeEditorOverlay::load_theme(const std::string& filename) {
     // Pass just the theme name - load_theme_from_file() handles path resolution
@@ -221,10 +411,8 @@ void ThemeEditorOverlay::load_theme(const std::string& filename) {
     // Clear dirty state since we just loaded
     clear_dirty();
 
-    // Update visual swatches
     update_swatch_colors();
 
-    // Update property sliders
     update_property_sliders();
 
     // Apply editing theme colors to editor UI elements (sliders, buttons, etc.)
@@ -234,22 +422,15 @@ void ThemeEditorOverlay::load_theme(const std::string& filename) {
     spdlog::info("[{}] Loaded theme '{}' for editing", get_name(), loaded.name);
 }
 
-// ============================================================================
 // PRIVATE HELPERS
-// ============================================================================
 
 void ThemeEditorOverlay::update_swatch_colors() {
     for (size_t i = 0; i < swatch_color_pool_.size(); ++i) {
-        // Get color from editing theme's active palette (dark or light based on mode)
-        const std::string& color_hex = get_active_palette().at(i);
-        if (color_hex.empty()) {
-            continue;
-        }
-
-        lv_color_t color = theme_manager_parse_hex_color(color_hex.c_str());
-        swatch_color_pool_.set_color(i, lv_color_to_u32(color) & 0xFFFFFF);
-
-        spdlog::trace("[{}] Set swatch {} to {}", get_name(), i, color_hex);
+        publish_role(i);
+    }
+    if (picker_.attached()) {
+        picker_.refresh_strip();
+        select_role(editing_color_index_ >= 0 ? editing_color_index_ : kFirstEditedRole);
     }
 }
 
@@ -259,7 +440,6 @@ void ThemeEditorOverlay::update_property_sliders() {
         return;
     }
 
-    // Update border radius slider
     lv_obj_t* radius_row = helix::ui::find_required(overlay_root_, "row_border_radius", get_name());
     lv_obj_t* radius_slider = helix::ui::find_required(radius_row, "slider", get_name());
     if (radius_slider) {
@@ -267,14 +447,12 @@ void ThemeEditorOverlay::update_property_sliders() {
                             LV_ANIM_OFF);
     }
 
-    // Update border width slider
     lv_obj_t* width_row = helix::ui::find_required(overlay_root_, "row_border_width", get_name());
     lv_obj_t* width_slider = helix::ui::find_required(width_row, "slider", get_name());
     if (width_slider) {
         lv_slider_set_value(width_slider, editing_theme_.properties.border_width, LV_ANIM_OFF);
     }
 
-    // Update border opacity slider
     lv_obj_t* opacity_row =
         helix::ui::find_required(overlay_root_, "row_border_opacity", get_name());
     lv_obj_t* opacity_slider = helix::ui::find_required(opacity_row, "slider", get_name());
@@ -282,13 +460,21 @@ void ThemeEditorOverlay::update_property_sliders() {
         lv_slider_set_value(opacity_slider, editing_theme_.properties.border_opacity, LV_ANIM_OFF);
     }
 
-    // Update shadow intensity slider
     lv_obj_t* shadow_row =
         helix::ui::find_required(overlay_root_, "row_shadow_intensity", get_name());
     lv_obj_t* shadow_slider = helix::ui::find_required(shadow_row, "slider", get_name());
     if (shadow_slider) {
         lv_slider_set_value(shadow_slider, editing_theme_.properties.shadow_intensity, LV_ANIM_OFF);
     }
+
+    lv_obj_t* spacing_row =
+        helix::ui::find_required(overlay_root_, "row_widget_spacing", get_name());
+    lv_obj_t* spacing_slider = helix::ui::find_required(spacing_row, "slider", get_name());
+    if (spacing_slider) {
+        lv_slider_set_value(spacing_slider, editing_theme_.properties.widget_spacing, LV_ANIM_OFF);
+    }
+
+    sync_button_radius_slider();
 
     spdlog::debug("[{}] Property sliders updated: border_radius_size={} ({}), border_width={}, "
                   "border_opacity={}, shadow_intensity={}",
@@ -309,6 +495,25 @@ void ThemeEditorOverlay::publish_property_values() {
     lv_subject_set_int(&border_width_subject_, props.border_width);
     lv_subject_set_int(&border_opacity_subject_, props.border_opacity);
     lv_subject_set_int(&shadow_subject_, props.shadow_intensity);
+    lv_subject_set_string(&spacing_name_subject_, lv_tr(widget_spacing_name(props.widget_spacing)));
+    lv_subject_set_int(&separate_cards_subject_,
+                       props.card_style == helix::CardStyle::Separate ? 1 : 0);
+    lv_subject_set_int(&button_style_subject_, static_cast<int>(props.button_style));
+    lv_subject_set_int(&progress_style_subject_, static_cast<int>(props.progress_style));
+    lv_subject_set_string(&button_radius_name_subject_, lv_tr(helix::BorderRadiusSizes::name(
+                                                            props.effective_button_radius_size())));
+}
+
+void ThemeEditorOverlay::sync_button_radius_slider() {
+    if (!overlay_root_) {
+        return;
+    }
+    lv_obj_t* row = helix::ui::find_required(overlay_root_, "row_button_radius", get_name());
+    lv_obj_t* slider = helix::ui::find_required(row, "slider", get_name());
+    if (slider) {
+        lv_slider_set_value(slider, editing_theme_.properties.effective_button_radius_size(),
+                            LV_ANIM_OFF);
+    }
 }
 
 void ThemeEditorOverlay::mark_dirty() {
@@ -345,9 +550,7 @@ void ThemeEditorOverlay::show_save_as_status(const char* text) {
     lv_subject_set_int(&save_as_status_shown_subject_, text[0] != '\0' ? 1 : 0);
 }
 
-// ============================================================================
 // BACK BUTTON
-// ============================================================================
 
 void ThemeEditorOverlay::on_back_clicked(lv_event_t* e) {
     LVGL_SAFE_EVENT_CB_BEGIN("[ThemeEditorOverlay] on_back_clicked");
@@ -366,9 +569,7 @@ void ThemeEditorOverlay::handle_back_clicked() {
     }
 }
 
-// ============================================================================
 // INSTANCE HANDLERS - Slider Property Changes
-// ============================================================================
 
 // Translation hints for border radius size names (dynamic lookup via BorderRadiusSizes::name()).
 // These are never called — they exist so the translation extractor can find the strings.
@@ -379,12 +580,65 @@ void ThemeEditorOverlay::handle_back_clicked() {
 }
 // clang-format on
 
+void ThemeEditorOverlay::handle_widget_spacing_changed(int value) {
+    editing_theme_.properties.widget_spacing = std::clamp(value, 0, helix::kMaxWidgetSpacing);
+    mark_dirty();
+    theme_manager_preview(editing_theme_);
+    publish_property_values();
+    spdlog::debug("[{}] Widget spacing changed to {}", get_name(),
+                  editing_theme_.properties.widget_spacing);
+}
+
+void ThemeEditorOverlay::handle_separate_cards_changed(bool separate) {
+    editing_theme_.properties.card_style =
+        separate ? helix::CardStyle::Separate : helix::CardStyle::Fused;
+    mark_dirty();
+    theme_manager_preview(editing_theme_);
+    publish_property_values();
+    spdlog::debug("[{}] Separate cards {}", get_name(), separate ? "on" : "off");
+}
+
+void ThemeEditorOverlay::handle_button_style_changed(int index) {
+    editing_theme_.properties.button_style = static_cast<helix::ButtonStyle>(
+        std::clamp(index, 0, static_cast<int>(helix::ButtonStyle::Outline)));
+    mark_dirty();
+    theme_manager_preview(editing_theme_);
+    publish_property_values();
+    spdlog::debug("[{}] Button style changed to {}", get_name(),
+                  helix::button_style_keyword(editing_theme_.properties.button_style));
+}
+
+void ThemeEditorOverlay::handle_progress_style_changed(int index) {
+    editing_theme_.properties.progress_style = static_cast<helix::ProgressStyle>(
+        std::clamp(index, 0, static_cast<int>(helix::ProgressStyle::Glass)));
+    mark_dirty();
+    theme_manager_preview(editing_theme_);
+    publish_property_values();
+    spdlog::debug("[{}] Progress style changed to {}", get_name(),
+                  helix::progress_style_keyword(editing_theme_.properties.progress_style));
+}
+
+void ThemeEditorOverlay::handle_button_radius_changed(int value) {
+    const int clamped = std::clamp(value, 0, helix::BorderRadiusSizes::count() - 1);
+    if (clamped == editing_theme_.properties.effective_button_radius_size()) {
+        return; // the slider following the border radius, not an edit
+    }
+    editing_theme_.properties.button_radius_size = clamped;
+    mark_dirty();
+    theme_manager_preview(editing_theme_);
+    publish_property_values();
+    spdlog::debug("[{}] Button radius size changed to {} ({})", get_name(), clamped,
+                  helix::BorderRadiusSizes::name(clamped));
+}
+
 void ThemeEditorOverlay::handle_border_radius_changed(int value) {
     int clamped = std::clamp(value, 0, helix::BorderRadiusSizes::count() - 1);
     editing_theme_.properties.border_radius_size = clamped;
     mark_dirty();
     theme_manager_preview(editing_theme_);
     publish_property_values();
+    // Buttons without a radius of their own follow the corners.
+    sync_button_radius_slider();
     spdlog::debug("[{}] Border radius size changed to {} ({})", get_name(), clamped,
                   helix::BorderRadiusSizes::name(clamped));
 }
@@ -413,9 +667,7 @@ void ThemeEditorOverlay::handle_shadow_intensity_changed(int value) {
     spdlog::debug("[{}] Shadow intensity changed to {}", get_name(), value);
 }
 
-// ============================================================================
 // INSTANCE HANDLERS - Action Buttons
-// ============================================================================
 
 void ThemeEditorOverlay::handle_save_clicked() {
     if (!editing_theme_.is_valid()) {
@@ -423,31 +675,36 @@ void ThemeEditorOverlay::handle_save_clicked() {
         return;
     }
 
-    // Build filepath from theme filename
-    std::string themes_dir = helix::get_themes_directory();
-    std::string filepath = themes_dir + "/" + editing_theme_.filename + ".json";
-
-    if (helix::save_theme_to_file(editing_theme_, filepath)) {
+    if (helix::settings::save_and_apply_theme(editing_theme_)) {
+        helix::usage::count(helix::usage::Action::ThemeSaved);
         clear_dirty();
         original_theme_ = editing_theme_;
-
-        // Persist as active theme and apply live (no restart needed)
-        DisplaySettingsManager::instance().set_theme_name(editing_theme_.filename);
-        theme_manager_apply_theme(editing_theme_, theme_manager_is_dark_mode());
-
-        spdlog::info("[{}] Theme '{}' saved and applied live", get_name(), editing_theme_.name);
-        helix::settings::get_appearance_settings_overlay().sync_explorer_to_active_theme();
-
         // Close the editor overlay
         helix::nav::go_back();
-    } else {
-        spdlog::error("[{}] Failed to save theme to '{}'", get_name(), filepath);
     }
 }
 
 void ThemeEditorOverlay::handle_save_as_clicked() {
-    // Show save as dialog to get new filename
     show_save_as_dialog();
+}
+
+void ThemeEditorOverlay::handle_more_clicked(lv_obj_t* anchor) {
+    if (!anchor || more_menu_.is_visible()) {
+        return;
+    }
+    more_menu_.set_action_callback([this](int action, int /*item*/) {
+        if (action == helix::ui::ThemeEditorMenu::kActionReset) {
+            handle_reset_clicked();
+        } else if (action == helix::ui::ThemeEditorMenu::kActionSaveAs) {
+            handle_save_as_clicked();
+        }
+    });
+    more_menu_.show_below_widget(lv_obj_get_screen(anchor), anchor);
+}
+
+void ThemeEditorOverlay::hide_more_menu() {
+    more_menu_.set_action_callback(nullptr);
+    more_menu_.hide();
 }
 
 void ThemeEditorOverlay::handle_reset_clicked() {
@@ -467,7 +724,6 @@ void ThemeEditorOverlay::handle_reset_clicked() {
                 editing_theme_ = original_theme_;
                 clear_dirty();
 
-                // Update UI to reflect reverted values
                 update_swatch_colors();
                 update_property_sliders();
 
@@ -494,12 +750,10 @@ void ThemeEditorOverlay::perform_reset_to_default() {
         return;
     }
 
-    // Update editing theme with default
     editing_theme_ = *result;
     original_theme_ = *result;
     clear_dirty();
 
-    // Update UI to reflect default values
     update_swatch_colors();
     update_property_sliders();
 
@@ -510,79 +764,100 @@ void ThemeEditorOverlay::perform_reset_to_default() {
     ToastManager::instance().show(ToastSeverity::SUCCESS, lv_tr("Theme reset to defaults"));
 }
 
-// ============================================================================
 // COLOR PICKER, DIALOGS
-// ============================================================================
 
 void ThemeEditorOverlay::handle_swatch_click(int palette_index) {
     if (palette_index < 0 || palette_index >= static_cast<int>(swatch_color_pool_.size())) {
         spdlog::warn("[{}] handle_swatch_click: invalid index {}", get_name(), palette_index);
         return;
     }
-
-    spdlog::debug("[{}] Swatch {} clicked, opening color picker", get_name(), palette_index);
-    show_color_picker(palette_index);
+    select_role(palette_index);
 }
 
-void ThemeEditorOverlay::show_color_picker(int palette_index) {
+void ThemeEditorOverlay::select_role(int palette_index) {
     if (palette_index < 0 ||
         palette_index >= static_cast<int>(helix::ModePalette::color_names().size())) {
-        spdlog::error("[{}] Invalid palette index {} for color picker", get_name(), palette_index);
         return;
     }
-
-    // Store which color we're editing
     editing_color_index_ = palette_index;
-
-    // Get current color hex from the active palette (dark or light based on mode)
-    const std::string& current_hex = get_active_palette().at(palette_index);
-    uint32_t current_rgb = helix::parse_hex_color(current_hex).value_or(0x808080);
-
-    // Create color picker if not already created
-    if (!color_picker_) {
-        color_picker_ = std::make_unique<helix::ui::ColorPicker>();
+    lv_subject_set_int(&role_selected_subject_, palette_index);
+    const uint32_t rgb =
+        helix::parse_hex_color(get_active_palette().at(static_cast<size_t>(palette_index)))
+            .value_or(0x808080);
+    picker_.set_label(static_cast<size_t>(palette_index) < kRoleNames.size()
+                          ? lv_tr(kRoleNames[static_cast<size_t>(palette_index)])
+                          : "");
+    picker_.set_color(rgb);
+    if (overlay_root_) {
+        const std::string name = "role_" + std::to_string(palette_index);
+        if (lv_obj_t* bar = lv_obj_find_by_name(overlay_root_, name.c_str())) {
+            // The list scrolls inside the page; measure it first, since a
+            // freshly built page has no layout yet.
+            lv_obj_update_layout(overlay_root_);
+            lv_obj_scroll_to_view(bar, LV_ANIM_OFF);
+        }
     }
+    spdlog::debug("[{}] Editing role {}", get_name(), palette_index);
+}
 
-    // Theme tokens want theme presets — a dark-surface ramp and muted accents,
-    // not the filament/LED grid's Material 500s.
-    color_picker_->set_palette(helix::ui::ColorPicker::Palette::Theme);
+void ThemeEditorOverlay::handle_role_color(uint32_t rgb) {
+    if (editing_color_index_ < 0 ||
+        editing_color_index_ >= static_cast<int>(helix::ModePalette::color_names().size())) {
+        return;
+    }
+    const auto i = static_cast<size_t>(editing_color_index_);
+    get_active_palette().at(i) = helix::color_to_hex_string(rgb);
+    publish_role(i);
+    picker_.refresh_strip();
+    mark_dirty();
+    schedule_preview();
+}
 
-    // Set callback to handle color selection
-    color_picker_->set_color_callback([this](uint32_t color_rgb,
-                                             const std::string& /* color_name */) {
-        if (editing_color_index_ < 0 ||
-            editing_color_index_ >= static_cast<int>(helix::ModePalette::color_names().size())) {
-            spdlog::warn("[{}] Color picker callback: invalid editing_color_index_ {}", get_name(),
-                         editing_color_index_);
-            return;
+void ThemeEditorOverlay::publish_role(size_t i) {
+    if (i >= swatch_color_pool_.size()) {
+        return;
+    }
+    const std::string& hex = get_active_palette().at(i);
+    if (hex.empty()) {
+        return;
+    }
+    const lv_color_t color = theme_manager_parse_hex_color(hex.c_str());
+    swatch_color_pool_.set_color(i, lv_color_to_u32(color) & 0xFFFFFF);
+    if (i < role_hex_pool_.size()) {
+        role_hex_pool_.set_string(i, hex);
+        role_light_pool_.set_int(i, theme_compute_brightness(color) >= kLightBarBrightness ? 1 : 0);
+    }
+}
+
+std::vector<uint32_t> ThemeEditorOverlay::theme_colors() const {
+    std::vector<uint32_t> out;
+    for (size_t i = 0; i < helix::ModePalette::color_names().size(); ++i) {
+        if (const auto rgb = helix::parse_hex_color(get_active_palette().at(i))) {
+            out.push_back(*rgb);
         }
+    }
+    return out;
+}
 
-        // Format color as hex string
-        char hex_buf[8];
-        std::snprintf(hex_buf, sizeof(hex_buf), "#%06X", color_rgb);
+void ThemeEditorOverlay::schedule_preview() {
+    if (preview_timer_) {
+        lv_timer_reset(preview_timer_);
+        return;
+    }
+    preview_timer_ = lv_timer_create(
+        [](lv_timer_t* t) {
+            auto* self = static_cast<ThemeEditorOverlay*>(lv_timer_get_user_data(t));
+            self->preview_timer_ = nullptr;
+            theme_manager_preview(self->editing_theme_);
+        },
+        kPreviewDelayMs, this);
+    lv_timer_set_repeat_count(preview_timer_, 1);
+}
 
-        // Update the active palette color (dark or light based on mode)
-        get_active_palette().at(editing_color_index_) = hex_buf;
-
-        if (editing_color_index_ < static_cast<int>(swatch_color_pool_.size())) {
-            swatch_color_pool_.set_color(static_cast<size_t>(editing_color_index_), color_rgb);
-        }
-
-        // Mark dirty and preview
-        mark_dirty();
-        theme_manager_preview(editing_theme_);
-
-        spdlog::info("[{}] Color {} updated to {}", get_name(), editing_color_index_, hex_buf);
-
-        // Reset editing index
-        editing_color_index_ = -1;
-    });
-
-    // Show the color picker with current color
-    lv_obj_t* screen = lv_screen_active();
-    if (!color_picker_->show_with_color(screen, current_rgb)) {
-        spdlog::error("[{}] Failed to show color picker", get_name());
-        editing_color_index_ = -1;
+void ThemeEditorOverlay::cancel_preview_timer() {
+    if (preview_timer_) {
+        helix::ui::lv_timer_cancel_safe(preview_timer_);
+        preview_timer_ = nullptr;
     }
 }
 
@@ -596,7 +871,6 @@ void ThemeEditorOverlay::show_save_as_dialog() {
     // No error line from a previous attempt
     show_save_as_status("");
 
-    // Show save as modal
     save_as_dialog_ = helix::ui::ComponentModal::show_owned("theme_save_as_modal");
     if (!save_as_dialog_) {
         spdlog::error("[{}] Failed to show Save As dialog", get_name());
@@ -659,9 +933,7 @@ void ThemeEditorOverlay::show_discard_confirmation(std::function<void()> on_disc
     }
 }
 
-// ============================================================================
 // SAVE AS DIALOG
-// ============================================================================
 
 void ThemeEditorOverlay::handle_save_as_confirm() {
     if (!save_as_dialog_) {
@@ -682,117 +954,23 @@ void ThemeEditorOverlay::handle_save_as_confirm() {
         return;
     }
 
-    std::string theme_name(raw_name);
-    std::string themes_dir = helix::get_themes_directory();
-
-    // Sanitize and generate unique filename
-    std::string base_filename = sanitize_filename(theme_name);
-    if (base_filename.empty()) {
-        base_filename = "custom_theme";
-    }
-    std::string unique_filename = generate_unique_filename(base_filename, themes_dir);
-
-    // Update theme data with new name and filename
-    editing_theme_.name = theme_name;
-    editing_theme_.filename = unique_filename;
-
-    // Save to new file
-    std::string filepath = themes_dir + "/" + unique_filename + ".json";
-    if (!helix::save_theme_to_file(editing_theme_, filepath)) {
-        spdlog::error("[{}] Failed to save theme to '{}'", get_name(), filepath);
+    helix::ThemeData saved = editing_theme_;
+    saved.name = raw_name;
+    saved.filename = helix::settings::new_theme_filename(saved.name, helix::get_themes_directory());
+    if (!helix::settings::save_and_apply_theme(saved)) {
         show_save_as_status(lv_tr("Failed to save theme file"));
         return;
     }
-
-    // Update config to use new theme
-    DisplaySettingsManager::instance().set_theme_name(unique_filename);
+    helix::usage::count(helix::usage::Action::ThemeSaved);
+    editing_theme_ = saved;
 
     // Clear dirty state
     clear_dirty();
     original_theme_ = editing_theme_;
 
-    spdlog::info("[{}] Theme saved as '{}' (file: {}.json)", get_name(), theme_name,
-                 unique_filename);
-
-    // Hide save as dialog
     Modal::hide(save_as_dialog_);
     save_as_dialog_ = nullptr;
 
-    // Apply live (no restart needed)
-    theme_manager_apply_theme(editing_theme_, theme_manager_is_dark_mode());
-
-    spdlog::info("[{}] Theme saved as '{}' and applied live", get_name(), editing_theme_.name);
-    helix::settings::get_appearance_settings_overlay().sync_explorer_to_active_theme();
-
     // Close the editor overlay
     helix::nav::go_back();
-}
-
-// ============================================================================
-// FILENAME HELPERS
-// ============================================================================
-
-std::string ThemeEditorOverlay::sanitize_filename(const std::string& name) {
-    std::string result;
-    result.reserve(name.size());
-
-    for (char c : name) {
-        if (std::isalnum(static_cast<unsigned char>(c))) {
-            // Keep alphanumeric characters, convert to lowercase
-            result += static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-        } else if (c == ' ' || c == '-' || c == '_') {
-            // Replace spaces and dashes with underscores
-            if (!result.empty() && result.back() != '_') {
-                result += '_';
-            }
-        }
-        // Skip all other characters (punctuation, special chars, etc.)
-    }
-
-    // Trim trailing underscores
-    while (!result.empty() && result.back() == '_') {
-        result.pop_back();
-    }
-
-    // Limit length
-    constexpr size_t kMaxFilenameLen = 32;
-    if (result.size() > kMaxFilenameLen) {
-        result.resize(kMaxFilenameLen);
-        // Trim trailing underscore from truncation
-        while (!result.empty() && result.back() == '_') {
-            result.pop_back();
-        }
-    }
-
-    return result;
-}
-
-std::string ThemeEditorOverlay::generate_unique_filename(const std::string& base_name,
-                                                         const std::string& themes_dir) {
-    struct stat st {};
-
-    // Check if base name is available
-    std::string candidate = base_name;
-    std::string filepath = themes_dir + "/" + candidate + ".json";
-
-    if (stat(filepath.c_str(), &st) != 0) {
-        return candidate;
-    }
-
-    // Append numbers until we find an available name
-    for (int i = 2; i < 100; ++i) {
-        candidate = base_name + "_" + std::to_string(i);
-        filepath = themes_dir + "/" + candidate + ".json";
-
-        if (stat(filepath.c_str(), &st) != 0) {
-            return candidate;
-        }
-    }
-
-    // Fallback: use timestamp
-    auto now = std::chrono::system_clock::now();
-    auto epoch = now.time_since_epoch();
-    auto seconds = std::chrono::duration_cast<std::chrono::seconds>(epoch).count();
-
-    return base_name + "_" + std::to_string(seconds);
 }

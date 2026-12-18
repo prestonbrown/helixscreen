@@ -31,7 +31,7 @@ run_gate() {
     run python3 "$GATE" --list "$FIXTURE_DIR/$name"
 }
 
-# ---------------------------------------------------------------- must catch
+# must catch
 
 @test "flags a literal style_pad_all in XML" {
     run_gate pad.xml '<component><view>
@@ -143,7 +143,7 @@ run_gate() {
     [ "$status" -eq 0 ]
 }
 
-# --------------------------------------------------------------- must ignore
+# must ignore
 
 @test "silent on a pixel value quoted inside an XML comment" {
     # The good comments in this tree document a fix by quoting the attribute
@@ -218,7 +218,7 @@ run_gate() {
     [ "$status" -eq 0 ]
 }
 
-# --------------------------------------------------------------------- opt-out
+# opt-out
 
 @test "SIZE_OK on the same line suppresses" {
     run_gate same.cpp 'void f() {
@@ -255,7 +255,7 @@ run_gate() {
     [[ "$output" == *"[xml-pad]"* ]]
 }
 
-# --------------------------------------------------------------------- ratchet
+# ratchet
 
 @test "--max-allowed at the exact count passes and says so" {
     printf '%s\n' '<component><view>
@@ -266,43 +266,39 @@ run_gate() {
     [[ "$output" == *'== baseline'* ]]
 }
 
-@test "--max-allowed above the count asks for a lower baseline at commit and fails at a push" {
+@test "--max-allowed above the count asks for a lower baseline and passes" {
     printf '%s\n' '<component><view>
   <lv_obj style_pad_all="12"/>
 </view></component>' > "$FIXTURE_DIR/below.xml"
-    run env HELIX_RATCHET_STRICT=0 python3 "$GATE" --max-allowed 5 "$FIXTURE_DIR/below.xml"
+    run python3 "$GATE" --max-allowed 5 "$FIXTURE_DIR/below.xml"
     [ "$status" -eq 0 ]
     contains 'ratchet the baseline down' "$output"
-    run env HELIX_RATCHET_STRICT=1 python3 "$GATE" --max-allowed 5 "$FIXTURE_DIR/below.xml"
-    [ "$status" -eq 1 ] || fail "under the baseline passed at a push: $output"
-    contains "scripts/qc/design_pixels.sh" "$output"
-    contains "--max-allowed: 5 -> 1" "$output"
 }
 
-@test "--max-allowed below the count fails: the ratchet only turns one way" {
+@test "--max-allowed below the count warns with the ratchet exit: the ratchet only turns one way" {
     printf '%s\n' '<component><view>
   <lv_obj style_pad_all="12" style_pad_top="8" style_pad_left="4"/>
 </view></component>' > "$FIXTURE_DIR/over.xml"
     run python3 "$GATE" --max-allowed 2 "$FIXTURE_DIR/over.xml"
-    [ "$status" -eq 1 ]
+    [ "$status" -eq 3 ]
     [[ "$output" == *'exceeds baseline'* ]]
 }
 
-# ------------------------------------------------------------- the real tree
+# the real tree
 
 # Current violation count for the committed tree.
 tree_count() {
     python3 "$GATE" --summary 2>/dev/null | awk '/^  TOTAL/ { print $2 }'
 }
 
-@test "the gate goes red when one more hardcoded pixel is added to the tree" {
+@test "the gate warns when one more hardcoded pixel is added to the tree" {
     # The proof that the ratchet works on the REAL tree, not just a fixture:
-    # one below the current count must fail. Derived, not hardcoded, so a
+    # one below the current count must warn. Derived, not hardcoded, so a
     # legitimate conversion cannot silently turn this into a no-op.
     count=$(tree_count)
     [ -n "$count" ] && [ "$count" -gt 0 ]
     run python3 "$GATE" --max-allowed "$(( count - 1 ))" --summary
-    [ "$status" -eq 1 ]
+    [ "$status" -eq 3 ]
     [[ "$output" == *'exceeds baseline'* ]]
 }
 
@@ -312,7 +308,7 @@ tree_count() {
     [ "$status" -eq 0 ]
 }
 
-# ----------------------------------------------------- post-commit tree (--staged-only)
+# post-commit tree (--staged-only)
 #
 # --staged-only is NOT "only staged files" — it scans the tree the commit WILL
 # create (index applied over HEAD via `git write-tree`). The pre-commit hook
@@ -368,4 +364,19 @@ setup_tmp_repo() {
     run python3 "$GATE_ABS" --staged-only --list
     [ "$status" -eq 0 ]
     [[ "$output" != *"[xml-pad]"* ]]
+}
+
+@test "a whole-tree run from a root under .worktrees/ scans it; a nested .worktrees/ is not" {
+    local root gate bad='<component><view>
+  <lv_obj style_pad_all="12"/>
+</view></component>'
+    gate="$PWD/$GATE"
+    root="$(make_worktree_root)"
+    mkdir -p "$root/ui_xml/.worktrees/other"
+    printf '%s\n' "$bad" > "$root/ui_xml/own_pad.xml"
+    printf '%s\n' "$bad" > "$root/ui_xml/.worktrees/other/peer_pad.xml"
+    run bash -c 'cd "$1" && python3 "$2" --list' _ "$root" "$gate"
+    [ "$status" -eq 1 ]
+    contains "ui_xml/own_pad.xml" "$output"
+    lacks "peer_pad.xml" "$output"
 }

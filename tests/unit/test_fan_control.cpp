@@ -1,6 +1,7 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "../test_helpers/sample_checks.h"
 #include "fan_gcode.h"
 #include "printer_fan_state.h"
 
@@ -79,12 +80,18 @@ TEST_CASE("Fan gcode fractional values match fixed two-decimal formatting", "[fa
         for (double v = 0.0; v <= 100.0; v += 0.037) {
             values.push_back(v);
         }
+        helix::test::SampleChecks samples;
         for (double v : values) {
             INFO("speed_percent=" << v);
-            CHECK(helix::fan_gcode("output_pin aux", v) == reference("SET_PIN PIN=aux VALUE=", v));
-            CHECK(helix::fan_gcode("fan_generic aux", v) ==
-                  reference("SET_FAN_SPEED FAN=aux SPEED=", v));
+            SAMPLE_CHECK(
+                samples,
+                helix::fan_gcode("output_pin aux", v) == reference("SET_PIN PIN=aux VALUE=", v), v);
+            SAMPLE_CHECK(samples,
+                         helix::fan_gcode("fan_generic aux", v) ==
+                             reference("SET_FAN_SPEED FAN=aux SPEED=", v),
+                         v);
         }
+        samples.done(2 * values.size());
     }
 }
 
@@ -105,4 +112,19 @@ TEST_CASE("A hotend-area output_pin fan is read-only and never commanded", "[fan
     CHECK(PrinterFanState::classify_fan_type("output_pin aux_fan", "") == FanType::OUTPUT_PIN_FAN);
     CHECK(PrinterFanState::classify_fan_type("output_pin fan1", "") == FanType::OUTPUT_PIN_FAN);
     CHECK(helix::fan_gcode("output_pin aux_fan", 50.0) == "SET_PIN PIN=aux_fan VALUE=0.50");
+}
+
+TEST_CASE("The AD5X mainboard fan is automatic; its circulation and part fans are user fans",
+          "[fan][1981]") {
+    using helix::FanType;
+    using helix::PrinterFanState;
+    CHECK(PrinterFanState::classify_fan_type("fan_generic pcb_fan", "fan_generic fanM106") ==
+          FanType::CONTROLLER_FAN);
+    CHECK_FALSE(PrinterFanState::is_fan_controllable(
+        PrinterFanState::classify_fan_type("fan_generic pcb_fan", "")));
+    // fanM106 holds the part slot, so chamber_fan is the one extra user fan.
+    CHECK(PrinterFanState::count_extra_controllable_fans(
+              {"heater_fan heat_fan", "fan_generic fanM106", "fan_generic pcb_fan",
+               "fan_generic chamber_fan"},
+              "fan_generic fanM106") == 1);
 }

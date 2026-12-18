@@ -456,6 +456,25 @@ setup_creality_k1_layout() {
     grep -q '^\[helix_print\]' "$root/usr/data/printer_data/config/moonraker.conf"
 }
 
+@test "a plugin installed through a package's latest link stays linked through latest" {
+    # PAXX's extended-pkg replaces the version dir on every upgrade and re-points
+    # latest at the new one; a link through latest survives that (#2136).
+    local root="$BATS_TEST_TMPDIR/k1"
+    setup_creality_k1_layout "$root"
+    local apps="$root/oem/apps/helixscreen"
+    mkdir -p "$apps/helixscreen-1.1.0/moonraker-plugin"
+    cp "$REPO_ROOT"/moonraker-plugin/*.sh "$REPO_ROOT"/moonraker-plugin/*.py \
+        "$apps/helixscreen-1.1.0/moonraker-plugin/"
+    ln -s helixscreen-1.1.0 "$apps/latest"
+
+    run env HOME="$root/home" HELIX_PROC_ROOT="$root/proc" \
+        sh "$apps/latest/moonraker-plugin/install.sh" --no-restart --auto
+    [ "$status" -eq 0 ] || fail "install failed: $output"
+    local link="$root/usr/data/moonraker/moonraker/moonraker/components/helix_print.py"
+    [ "$(readlink "$link")" = "$apps/latest/moonraker-plugin/helix_print.py" ] \
+        || fail "link names $(readlink "$link"), not the path through latest"
+}
+
 @test "auto uninstall finds a Creality K1 Moonraker from its running process" {
     local root="$BATS_TEST_TMPDIR/k1"
     setup_creality_k1_layout "$root"
@@ -871,7 +890,7 @@ exit 0"
 @test "the shared Moonraker helpers are defined once, in helix_print_conf.sh" {
     local fn f
     for fn in moonraker_request moonraker_answers moonraker_local_url moonraker_get \
-        moonraker_job_state moonraker_plugin_version moonraker_restart \
+        moonraker_job_state plugin_restart_mode moonraker_restart \
         running_moonraker_root running_moonraker_ids; do
         grep -q "^$fn() {$" "$REPO_ROOT/moonraker-plugin/helix_print_conf.sh" || fail "helix_print_conf.sh lacks $fn"
         for f in "$SCRIPT" "$REPO_ROOT"/scripts/lib/installer/*.sh; do
@@ -981,21 +1000,178 @@ count_helix_sections() {
     [ ! -L "$home/moonraker/moonraker/components/helix_print.py" ]
 }
 
-@test "auto install refuses a components dir it cannot write, and writes nothing" {
+# A host whose components dir rejects a link, as on a read-only squashfs:
+# an os-release naming firmware $2, an fstab, a kernel with overlayfs, a mount
+# table where the components dir sits on a read-only mount and the overlay
+# layer's dir on a writable partition, and a mount that logs its argv and
+# makes its target writable, as an overlay does.
+setup_read_only_components() {
+    local home="$1" os_id="$2"
+    setup_plain_home "$home"
+    printf 'ID=%s\nNAME="test"\n' "$os_id" > "$BATS_TEST_TMPDIR/os-release"
+    printf '/dev/root / auto ro 1 0\n' > "$BATS_TEST_TMPDIR/fstab"
+    mkdir -p "$BATS_TEST_TMPDIR/proc"
+    printf 'nodev\tproc\nnodev\toverlay\n' > "$BATS_TEST_TMPDIR/proc/filesystems"
+    printf '/dev/root / ext4 rw 0 0\n/dev/data %s ext4 rw,relatime 0 0\n/dev/sq %s squashfs ro,relatime 0 0\n' \
+        "$BATS_TEST_TMPDIR" "$home/moonraker/moonraker/components" > "$BATS_TEST_TMPDIR/proc/mounts"
+    mock_command_script "mount" "printf '%s\\n' \"\$*\" >> '$BATS_TEST_TMPDIR/mount.log'
+for last; do :; done
+chmod 0755 \"\$last\""
+    chmod 0555 "$home/moonraker/moonraker/components"
+}
+
+# install.sh, auto, against the host setup_read_only_components built.
+run_read_only_install() {
+    local home="$1"
+    run env HOME="$home" HELIX_PROC_ROOT="$BATS_TEST_TMPDIR/proc" \
+        HELIX_OS_RELEASE="$BATS_TEST_TMPDIR/os-release" HELIX_FSTAB="$BATS_TEST_TMPDIR/fstab" \
+        HELIX_COMPONENTS_OVERLAY_DIR="$BATS_TEST_TMPDIR/overlay" \
+        sh "$SCRIPT" --no-restart --auto
+    chmod 0755 "$home/moonraker/moonraker/components"
+}
+
+@test "auto install refuses a components dir it cannot write off COSMOS, and writes nothing" {
     [ "$(id -u)" -ne 0 ] || skip "running as root ignores the read-only mode"
     local home="$BATS_TEST_TMPDIR/home"
-    setup_plain_home "$home"
+    setup_read_only_components "$home" debian
     local c="$home/printer_data/config"
     cp -R "$c" "$BATS_TEST_TMPDIR/config.before"
-    chmod 0555 "$home/moonraker/moonraker/components"
+    cp "$BATS_TEST_TMPDIR/fstab" "$BATS_TEST_TMPDIR/fstab.before"
 
-    run env HOME="$home" sh "$SCRIPT" --no-restart --auto
-    chmod 0755 "$home/moonraker/moonraker/components"
+    run_read_only_install "$home"
 
-    [ "$status" -eq 1 ]
+    [ "$status" -eq 5 ] || fail "exit $status, not the read-only code: $output"
     contains "Cannot write to components directory" "$output"
     [ ! -e "$home/moonraker/moonraker/components/helix_print.py" ]
+    [ ! -e "$BATS_TEST_TMPDIR/mount.log" ] || fail "mounted on a host that is not COSMOS"
+    cmp -s "$BATS_TEST_TMPDIR/fstab.before" "$BATS_TEST_TMPDIR/fstab" || fail "fstab changed"
     diff -r "$BATS_TEST_TMPDIR/config.before" "$c" || fail "the config dir changed"
+}
+
+@test "on COSMOS, auto install puts an overlay over read-only components, lists it in fstab, and links the plugin" {
+    [ "$(id -u)" -ne 0 ] || skip "running as root ignores the read-only mode"
+    local home="$BATS_TEST_TMPDIR/home"
+    setup_read_only_components "$home" cosmos
+    local comp="$home/moonraker/moonraker/components" ov="$BATS_TEST_TMPDIR/overlay"
+    local opts="lowerdir=$comp,upperdir=$ov/upper,workdir=$ov/work"
+
+    run_read_only_install "$home"
+
+    [ "$status" -eq 0 ] || fail "install failed: $output"
+    [ "$(cat "$BATS_TEST_TMPDIR/mount.log")" = "-t overlay overlay -o $opts $comp" ] \
+        || fail "mount ran as: $(cat "$BATS_TEST_TMPDIR/mount.log")"
+    [ -d "$ov/upper" ] && [ -d "$ov/work" ] || fail "no overlay layer dirs under $ov"
+    grep -qxF "overlay $comp overlay $opts 0  0" "$BATS_TEST_TMPDIR/fstab" \
+        || fail "fstab has no matching overlay line: $(cat "$BATS_TEST_TMPDIR/fstab")"
+    [ -L "$comp/helix_print.py" ] || fail "no plugin link"
+    grep -q '^\[helix_print\]' "$home/printer_data/config/moonraker.conf"
+
+    # A second install over a fresh read-only mount lists the overlay once.
+    chmod 0555 "$comp"
+    run_read_only_install "$home"
+    [ "$status" -eq 0 ] || fail "re-install failed: $output"
+    [ "$(grep -c '^overlay ' "$BATS_TEST_TMPDIR/fstab")" -eq 1 ] || fail "fstab lists the overlay twice"
+}
+
+@test "a components dir unwritable only to this user exits 1 and does not blame a read-only firmware" {
+    [ "$(id -u)" -ne 0 ] || skip "running as root ignores the read-only mode"
+    local home="$BATS_TEST_TMPDIR/home"
+    setup_read_only_components "$home" debian
+    printf '/dev/root / ext4 rw 0 0\n' > "$BATS_TEST_TMPDIR/proc/mounts"
+
+    run_read_only_install "$home"
+
+    [ "$status" -eq 1 ] || fail "exit $status, want 1: $output"
+    contains "Cannot write to components directory" "$output"
+    ! contains "read-only" "$output" || fail "blamed a read-only filesystem: $output"
+}
+
+@test "on COSMOS, no overlay goes up when its layer would sit on the root filesystem" {
+    [ "$(id -u)" -ne 0 ] || skip "running as root ignores the read-only mode"
+    local home="$BATS_TEST_TMPDIR/home"
+    setup_read_only_components "$home" cosmos
+    printf '/dev/root / ext4 rw 0 0\n/dev/sq %s squashfs ro 0 0\n' \
+        "$home/moonraker/moonraker/components" > "$BATS_TEST_TMPDIR/proc/mounts"
+    cp "$BATS_TEST_TMPDIR/fstab" "$BATS_TEST_TMPDIR/fstab.before"
+
+    run_read_only_install "$home"
+
+    [ "$status" -eq 5 ] || fail "exit $status, not the read-only code: $output"
+    [ ! -e "$BATS_TEST_TMPDIR/mount.log" ] || fail "mounted with a layer on the root filesystem"
+    cmp -s "$BATS_TEST_TMPDIR/fstab.before" "$BATS_TEST_TMPDIR/fstab" || fail "fstab changed"
+}
+
+@test "on COSMOS, an fstab with no final newline keeps its last line, and uninstall finds the overlay line" {
+    [ "$(id -u)" -ne 0 ] || skip "running as root ignores the read-only mode"
+    local home="$BATS_TEST_TMPDIR/home" comp
+    setup_read_only_components "$home" cosmos
+    comp="$home/moonraker/moonraker/components"
+    printf '/etc/klipper/plugins /p none bind 0  0' > "$BATS_TEST_TMPDIR/fstab"
+
+    run_read_only_install "$home"
+    [ "$status" -eq 0 ] || fail "install failed: $output"
+    grep -qx '/etc/klipper/plugins /p none bind 0  0' "$BATS_TEST_TMPDIR/fstab" \
+        || fail "the last vendor line was changed: $(cat "$BATS_TEST_TMPDIR/fstab")"
+
+    printf 'overlay %s overlay rw,upperdir=%s/upper 0 0\n' "$comp" "$BATS_TEST_TMPDIR/overlay" \
+        >> "$BATS_TEST_TMPDIR/proc/mounts"
+    mock_command_script "umount" 'exit 0'
+    run env HOME="$home" HELIX_PROC_ROOT="$BATS_TEST_TMPDIR/proc" \
+        HELIX_OS_RELEASE="$BATS_TEST_TMPDIR/os-release" HELIX_FSTAB="$BATS_TEST_TMPDIR/fstab" \
+        HELIX_COMPONENTS_OVERLAY_DIR="$BATS_TEST_TMPDIR/overlay" sh "$SCRIPT" --no-restart --uninstall-auto
+    [ "$status" -eq 0 ] || fail "uninstall failed: $output"
+    [ "$(cat "$BATS_TEST_TMPDIR/fstab")" = '/etc/klipper/plugins /p none bind 0  0' ] \
+        || fail "fstab after uninstall: $(cat "$BATS_TEST_TMPDIR/fstab")"
+}
+
+@test "uninstall leaves an overlay on the components dir that is not ours mounted" {
+    [ "$(id -u)" -ne 0 ] || skip "running as root ignores the read-only mode"
+    local home="$BATS_TEST_TMPDIR/home" comp ov="$BATS_TEST_TMPDIR/overlay"
+    setup_read_only_components "$home" cosmos
+    comp="$home/moonraker/moonraker/components"
+    run_read_only_install "$home"
+    [ "$status" -eq 0 ] || fail "install failed: $output"
+    printf 'overlay %s overlay rw,lowerdir=%s,upperdir=/vendor/upper,workdir=/vendor/work 0 0\n' \
+        "$comp" "$comp" >> "$BATS_TEST_TMPDIR/proc/mounts"
+    mock_command_script "umount" "printf '%s\\n' \"\$*\" >> '$BATS_TEST_TMPDIR/umount.log'"
+
+    run env HOME="$home" HELIX_PROC_ROOT="$BATS_TEST_TMPDIR/proc" \
+        HELIX_OS_RELEASE="$BATS_TEST_TMPDIR/os-release" HELIX_FSTAB="$BATS_TEST_TMPDIR/fstab" \
+        HELIX_COMPONENTS_OVERLAY_DIR="$ov" sh "$SCRIPT" --no-restart --uninstall-auto
+
+    [ "$status" -eq 0 ] || fail "uninstall failed: $output"
+    [ ! -e "$BATS_TEST_TMPDIR/umount.log" ] || fail "unmounted: $(cat "$BATS_TEST_TMPDIR/umount.log")"
+    [ -d "$ov" ] || fail "removed the layer of an overlay still mounted"
+}
+
+@test "on COSMOS, both uninstalls drop the overlay's fstab line, unmount it and remove its layer" {
+    [ "$(id -u)" -ne 0 ] || skip "running as root ignores the read-only mode"
+    local home="$BATS_TEST_TMPDIR/home" mode
+    local comp="$home/moonraker/moonraker/components" ov="$BATS_TEST_TMPDIR/overlay"
+    for mode in --uninstall-auto --uninstall; do
+        setup_read_only_components "$home" cosmos
+        printf '# the vendor line after ours\n/a /b none bind 0  0\n' > "$BATS_TEST_TMPDIR/fstab.tail"
+        cp "$BATS_TEST_TMPDIR/fstab" "$BATS_TEST_TMPDIR/fstab.before"
+        run_read_only_install "$home"
+        [ "$status" -eq 0 ] || fail "install failed: $output"
+        cat "$BATS_TEST_TMPDIR/fstab.tail" >> "$BATS_TEST_TMPDIR/fstab"
+        cat "$BATS_TEST_TMPDIR/fstab.tail" >> "$BATS_TEST_TMPDIR/fstab.before"
+        printf 'overlay %s overlay rw,relatime,lowerdir=%s,upperdir=%s/upper,workdir=%s/work 0 0\n' \
+            "$comp" "$comp" "$ov" "$ov" >> "$BATS_TEST_TMPDIR/proc/mounts"
+        mock_command_script "umount" "printf '%s\\n' \"\$*\" >> '$BATS_TEST_TMPDIR/umount.log'"
+
+        run env HOME="$home" HELIX_PROC_ROOT="$BATS_TEST_TMPDIR/proc" \
+            HELIX_OS_RELEASE="$BATS_TEST_TMPDIR/os-release" HELIX_FSTAB="$BATS_TEST_TMPDIR/fstab" \
+            HELIX_COMPONENTS_OVERLAY_DIR="$ov" sh "$SCRIPT" --no-restart "$mode"
+
+        [ "$status" -eq 0 ] || fail "$mode: exit $status: $output"
+        [ ! -L "$comp/helix_print.py" ] || fail "$mode left the plugin link"
+        diff "$BATS_TEST_TMPDIR/fstab.before" "$BATS_TEST_TMPDIR/fstab" || fail "$mode: fstab not as before the install"
+        [ "$(cat "$BATS_TEST_TMPDIR/umount.log")" = "$comp" ] \
+            || fail "$mode: umount ran as: $(cat "$BATS_TEST_TMPDIR/umount.log")"
+        [ ! -e "$ov" ] || fail "$mode left the overlay layer"
+        rm -f "$BATS_TEST_TMPDIR/umount.log" "$BATS_TEST_TMPDIR/mount.log"
+    done
 }
 
 @test "auto install refuses a moonraker.conf it cannot write, and writes nothing" {
@@ -1405,6 +1581,51 @@ assert_updater_entry_stripped() {
     [ "$status" -eq 0 ] || fail "want 0 (current), got $status: $output"
 }
 
+# The link names a live install at ~/old-helixscreen: a copy run beside the
+# printer's install, or the tree a migration to a new install root left behind.
+setup_live_other_install() {
+    local home="$1"
+    setup_moved_install "$home"
+    mkdir -p "$home/old-helixscreen/moonraker-plugin" "$home/old-helixscreen/bin"
+    printf '# the other install\n' > "$home/old-helixscreen/moonraker-plugin/helix_print.py"
+    printf '' > "$home/old-helixscreen/bin/helix-screen"
+}
+
+@test "relink leaves a live link into another HelixScreen install alone" {
+    local home="$BATS_TEST_TMPDIR/home"
+    setup_live_other_install "$home"
+    local c="$home/printer_data/config"
+    cp -R "$c" "$BATS_TEST_TMPDIR/config.before"
+
+    run env HOME="$home" sh "$SCRIPT" --no-restart --relink
+    [ "$status" -eq 4 ] || fail "want 4 (not ours), got $status: $output"
+    [ "$(readlink "$home/moonraker/moonraker/components/helix_print.py")" = "$home/old-helixscreen/moonraker-plugin/helix_print.py" ] ||
+        fail "re-pointed: $(readlink "$home/moonraker/moonraker/components/helix_print.py")"
+    diff -r "$BATS_TEST_TMPDIR/config.before" "$c" || fail "relink edited the config"
+}
+
+@test "relink-owner takes a live link back from another HelixScreen install" {
+    local home="$BATS_TEST_TMPDIR/home"
+    setup_live_other_install "$home"
+
+    run env HOME="$home" sh "$SCRIPT" --no-restart --relink-owner
+    [ "$status" -eq 3 ] || fail "want 3 (relinked), got $status: $output"
+    [ "$(readlink "$home/moonraker/moonraker/components/helix_print.py")" = "$(dirname "$SCRIPT")/helix_print.py" ] ||
+        fail "link: $(readlink "$home/moonraker/moonraker/components/helix_print.py")"
+}
+
+@test "relink re-points a live git checkout of the plugin, which is no install" {
+    local home="$BATS_TEST_TMPDIR/home"
+    setup_git_clone_install "$home"
+    mkdir -p "$home/helix_print/moonraker-plugin"
+    printf '# a checkout\n' > "$home/helix_print/moonraker-plugin/helix_print.py"
+
+    run env HOME="$home" sh "$SCRIPT" --no-restart --relink
+    [ "$status" -eq 3 ] || fail "want 3 (relinked), got $status: $output"
+    [ "$(readlink "$home/moonraker/moonraker/components/helix_print.py")" = "$(dirname "$SCRIPT")/helix_print.py" ] ||
+        fail "link: $(readlink "$home/moonraker/moonraker/components/helix_print.py")"
+}
+
 @test "relink installs nothing where the plugin was never linked" {
     local home="$BATS_TEST_TMPDIR/home"
     setup_plain_home "$home"
@@ -1458,6 +1679,25 @@ assert_updater_entry_stripped() {
     [ "$status" -eq 0 ] || fail "want 0 (current) on the second run, got $status: $output"
 }
 
+@test "relink judges a link into another install as Moonraker sees it, inside a Forge-X chroot" {
+    local root="$BATS_TEST_TMPDIR/fx"
+    setup_forgex_layout "$root"
+    forgex_install "$root"
+    local chroot="$root/data/.mod/.forge-x"
+    local link="$chroot/root/moonraker-env/moonraker/components/helix_print.py"
+    local other=/opt/config/mod_data/old-helixscreen
+    # Live only inside the chroot: from outside it the link's text dangles.
+    mkdir -p "$chroot$other/moonraker-plugin" "$chroot$other/bin"
+    printf '# the other install\n' > "$chroot$other/moonraker-plugin/helix_print.py"
+    printf '' > "$chroot$other/bin/helix-screen"
+    ln -sf "$other/moonraker-plugin/helix_print.py" "$link"
+
+    run env HOME="$root/home" HELIX_PROC_ROOT="$root/proc" \
+        sh "$chroot$FORGEX_PLUGIN/install.sh" --no-restart --relink
+    [ "$status" -eq 4 ] || fail "want 4 (not ours), got $status: $output"
+    [ "$(readlink "$link")" = "$other/moonraker-plugin/helix_print.py" ] || fail "link: $(readlink "$link")"
+}
+
 # The app on the host side of Forge-X's bind mount: its tree and the chroot's
 # view of it are two paths to the same files. A hard link stands in for the
 # bind mount, so the two paths resolve apart and name one inode.
@@ -1498,6 +1738,30 @@ setup_forgex_bind_mounted_app() {
         "$REPO_ROOT/moonraker-plugin/helix_print_conf.sh" "$c/moonraker.conf"
     [ "$status" -eq 0 ] || fail "walk did not end (status $status)"
     [ "$(printf '%s\n' "$output" | wc -l)" -eq 2 ] || fail "files: $(printf '%s\n' "$output" | head -n 4)"
+}
+
+@test "moonraker_conf_includes resolves relative and rooted includes, leaves globs, strips CR" {
+    local c="$BATS_TEST_TMPDIR/cfg"
+    mkdir -p "$c"
+    printf '[server]\n[include user.moonraker.conf]  \r\n[include /etc/mr/extra.conf]\n[include conf.d/*.conf]\n#[include skipped.conf]\n' \
+        > "$c/moonraker.conf"
+
+    run sh -c '. "$1"; moonraker_conf_includes "$2" "$3"' sh \
+        "$REPO_ROOT/moonraker-plugin/helix_print_conf.sh" "$c/moonraker.conf" "/chroot"
+    [ "$status" -eq 0 ] || fail "$output"
+    [ "$output" = "$c/user.moonraker.conf
+/chroot/etc/mr/extra.conf
+$c/conf.d/*.conf" ] || fail "includes: $output"
+}
+
+@test "moonraker_conf_includes prints nothing for a file with no includes or no file" {
+    local c="$BATS_TEST_TMPDIR/cfg"
+    mkdir -p "$c"
+    printf '[server]\nport: 7125\n' > "$c/moonraker.conf"
+    run sh -c '. "$1"; moonraker_conf_includes "$2"; moonraker_conf_includes "$3"' sh \
+        "$REPO_ROOT/moonraker-plugin/helix_print_conf.sh" "$c/moonraker.conf" "$c/missing.conf"
+    [ "$status" -eq 0 ]
+    [ -z "$output" ] || fail "unexpected: $output"
 }
 
 @test "an auto install Moonraker refuses to restart for says Moonraker needs one, never complete" {
@@ -1953,6 +2217,44 @@ bundled_version() {
     run env HOME="$home" sh "$SCRIPT" --restart-moonraker
     [ "$status" -eq 8 ] || fail "want 8, got $status: $output"
     contains "Moonraker did not restart: its service restart is not available on this host" "$output"
+}
+
+@test "--restart-moonraker restarts Moonraker's service when its plugin version does not answer, never in place (#2252)" {
+    local home="$BATS_TEST_TMPDIR/home" mr="$BATS_TEST_TMPDIR/mr"
+    setup_plain_home "$home"
+    mock_moonraker_http "$mr"
+    echo 0.0.1 > "$mr/version"
+    bundled_version > "$mr/new_version"
+    : > "$mr/bounce" # the first request, the version probe, goes unanswered
+
+    run env HOME="$home" sh "$SCRIPT" --restart-moonraker
+
+    [ "$status" -eq 0 ] || fail "want 0, got $status: $output"
+    grep -qx 'POST http://127.0.0.1:7125/machine/services/restart?service=moonraker' "$mr/log" ||
+        fail "no service restart: $(cat "$mr/log")"
+    if grep -q 'POST .*/server/restart' "$mr/log"; then fail "an in-place restart keeps the plugin it loaded: $(cat "$mr/log")"; fi
+}
+
+@test "--restart-moonraker does not take one unanswered probe after an inert service restart for a restart (#2252)" {
+    local home="$BATS_TEST_TMPDIR/home" mr="$BATS_TEST_TMPDIR/mr"
+    setup_plain_home "$home"
+    mock_moonraker_http "$mr"
+    echo 0.0.1 > "$mr/version"
+    bundled_version > "$mr/new_version"
+    : > "$mr/inert"
+    # The first status probe after the service restart goes unanswered, once.
+    mv "$BATS_TEST_TMPDIR/bin/curl" "$BATS_TEST_TMPDIR/bin/curl.mock"
+    mock_command_script "curl" "case \"\$*\" in *services/restart*) : > '$mr/posted' ;; esac
+case \"\$*\" in *helix/status*)
+    if [ -e '$mr/posted' ] && [ ! -e '$mr/missed' ]; then : > '$mr/missed'; printf '\\n000'; exit 28; fi ;;
+esac
+exec '$BATS_TEST_TMPDIR/bin/curl.mock' \"\$@\""
+
+    run env HOME="$home" sh "$SCRIPT" --restart-moonraker
+
+    [ -e "$mr/missed" ] || fail "the probe was never missed: $(cat "$mr/log")"
+    [ "$status" -eq 8 ] || fail "want 8, got $status: $output"
+    contains "Moonraker did not restart" "$output"
 }
 
 @test "--help names every --restart-moonraker exit code the script's header lists" {

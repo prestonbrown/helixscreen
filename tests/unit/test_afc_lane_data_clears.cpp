@@ -11,8 +11,11 @@
  */
 
 #include "ams_backend_afc.h"
+#include "ams_lane_state.h"
 #include "ams_types.h"
+#include "filament_slot_override_store.h"
 #include "test_helpers/afc_lane_feed.h"
+#include "test_helpers/afc_test_access.h"
 #include "test_helpers/registered_backend.h"
 #include "test_helpers/seeded_override.h"
 
@@ -76,7 +79,6 @@ TEST_CASE("AFC lane_data names and brands yield to the user's own", "[ams][afc][
     CHECK(afc.get_slot_info(1).spool_name.empty());
 }
 
-// ============================================================================
 // Mid-repopulation payloads
 //
 // AFC empties the whole lane_data namespace at the start of every PREP and
@@ -84,7 +86,6 @@ TEST_CASE("AFC lane_data names and brands yield to the user's own", "[ams][afc][
 // namespace sits partially populated for seconds on every boot while
 // query_lane_data() is one-shot. Klipper's object list is the authority on
 // which lanes exist; the database is a supplement.
-// ============================================================================
 
 TEST_CASE("AFC lane_data never resizes a registry that already exists",
           "[ams][afc][lane-data-race]") {
@@ -125,4 +126,100 @@ TEST_CASE("AFC lane_data still bootstraps when discovery found no lanes",
 
     CHECK(afc.get_system_info().total_slots == 2);
     CHECK(afc.get_slot_info(1).spoolman_id == 2);
+}
+
+// With no filament system AmsState keeps the bypass spool's record at
+// lane_data `lane1`; AFC names its lanes from 0, so its own `lane1` is the
+// second lane, and the record must not land there.
+TEST_CASE("AFC lane_data never reads the bypass spool's record as a lane", "[ams][afc][bypass]") {
+    helix::test::RegisteredBackend<AmsBackendAfc> afc_reg(nullptr, nullptr);
+    AmsBackendAfc& afc = *afc_reg;
+    helix::test::init_afc_lanes(afc, {"lane0", "lane1", "lane2", "lane3"});
+
+    helix::ams::FilamentSlotOverride bypass;
+    bypass.material = "ASA";
+    bypass.spoolman_id = 151;
+    bypass.external_mirror = true;
+    const json record = helix::ams::to_lane_data_record(0, bypass, helix::ams::LaneKeyStyle::Lane);
+    REQUIRE(record["lane_name"] == "bypass");
+    feed_lane_data(afc, json{{"lane1", record}});
+
+    const SlotInfo lane = afc.get_slot_info(1);
+    CHECK(lane.material.empty());
+    CHECK(lane.spoolman_id == 0);
+    CHECK(lane.status != SlotStatus::AVAILABLE);
+    CHECK(helix::ui::classify_lane(lane) == helix::ui::LaneState::Empty);
+}
+
+// get_status reports an empty lane's material as null, and that clears the
+// material the lane read before, whatever surface it came from.
+TEST_CASE("AFC status material null clears the lane's material", "[ams][afc][bypass]") {
+    helix::test::RegisteredBackend<AmsBackendAfc> afc_reg(nullptr, nullptr);
+    AmsBackendAfc& afc = *afc_reg;
+    helix::test::init_afc_lanes(afc, {"lane0", "lane1"});
+
+    helix::test::feed_lane_status(afc, "lane0", json{{"material", "PLA"}});
+    REQUIRE(afc.get_slot_info(0).material == "PLA");
+
+    helix::test::feed_lane_status(afc, "lane0", json{{"material", nullptr}});
+    CHECK(afc.get_slot_info(0).material.empty());
+}
+
+// AFC.units names the hardware, and it has not arrived when lane data is all
+// the backend has: the unit it bootstraps is AFC's own, never one model's.
+TEST_CASE("AFC lane_data bootstrap names the unit after AFC until AFC.units arrives",
+          "[ams][afc][lane-data-race]") {
+    AmsBackendAfc afc(nullptr, nullptr);
+
+    feed_lane_data(afc, json{{"lane1", lane_record(1)}});
+
+    REQUIRE(afc.get_system_info().units.size() == 1);
+    CHECK(afc.get_system_info().units[0].name == "AFC");
+}
+
+// A linked spool's brand and vendor are Spoolman's word alone: no edit
+// declares them and the record keeps them only while the link stands. The
+// unlink can arrive through lane_data, whose record states neither, so that
+// paint has to take them off rather than leave the unlinked spool's on show.
+TEST_CASE("AFC lane_data unlink takes the spool's own details off the lane",
+          "[ams][afc][1195][spoolman]") {
+    helix::test::RegisteredBackend<AmsBackendAfc> afc_reg(nullptr, nullptr);
+    AmsBackendAfc& afc = *afc_reg;
+    helix::test::init_afc_lanes(afc, {"lane1", "lane2"});
+
+    feed_lane_data(afc, both_lanes(lane_record(42)));
+    SpoolInfo spool;
+    spool.id = 42;
+    spool.vendor = "Polymaker";
+    spool.filament_name = "PolyLite PLA";
+    spool.filament_id = 7;
+    spool.vendor_id = 5;
+    helix::test::spool_states(afc, 0, spool);
+    // A status frame paints what Spoolman states about the linked spool.
+    helix::test::feed_lane_status(afc, "lane1", json{{"spool_id", 42}});
+    REQUIRE(afc.get_slot_info(0).spoolman_id == 42);
+    REQUIRE(afc.get_slot_info(0).brand == "Polymaker");
+    REQUIRE(afc.get_slot_info(0).spoolman_vendor_id == 5);
+
+    feed_lane_data(afc, both_lanes(lane_record(nullptr)));
+    CHECK(afc.get_slot_info(0).spoolman_id == 0);
+    CHECK(afc.get_slot_info(0).brand.empty());
+    CHECK(afc.get_slot_info(0).spoolman_vendor_id == 0);
+}
+
+// An engaged bypass is the external spool's path. Lane data that finds a lane
+// loaded must not seat that lane over it.
+TEST_CASE("AFC lane_data does not seat a loaded lane over an engaged bypass",
+          "[ams][afc][bypass]") {
+    helix::test::RegisteredBackend<AmsBackendAfc> afc_reg(nullptr, nullptr);
+    AmsBackendAfc& afc = *afc_reg;
+    helix::test::init_afc_lanes(afc, {"lane1", "lane2"});
+
+    json params;
+    params["AFC"] = json{{"bypass_state", true}};
+    AfcTestAccess::handle_status_update(afc, json{{"params", json::array({params, 0.0})}});
+    REQUIRE(afc.get_current_slot() == -2);
+
+    feed_lane_data(afc, both_lanes(json{{"tool_loaded", true}}));
+    CHECK(afc.get_current_slot() == -2);
 }

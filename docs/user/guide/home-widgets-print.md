@@ -88,10 +88,10 @@ The Z-Offset widget shows the live Z-offset, the same number as the Z-Offset row
 | 0.5x0.5 | The offset in millimeters, two decimals, under a small icon |
 | 1x0.5, 0.5x1 | The offset to three decimals |
 | 1x1 | The offset with a caption underneath |
-| 2x1 | The same beside a small bar that flashes up or down as the offset moves, plus a **Save** button while there is something to save |
-| 2x2 and larger | A large offset, a row of up and down arrows with a step button between them, and a full-width **Save** button. On a tool changer the active tool's name appears too |
+| 2x1 | The same beside the Print Tune ruler, with the nozzle moving up or down it as the offset changes, plus a **Save** button while there is something to save |
+| 2x2 and larger | A large offset beside the same ruler, a row of up and down arrows with a step button between them, and a full-width **Save** button. On a tool changer the active tool's name appears too |
 
-- The **arrow buttons** raise or lower the offset by the chosen step. The **step button** between them cycles 0.05, 0.025, 0.01 and 0.005 mm, and the Print Tune overlay uses the same remembered step.
+- The **arrow buttons** raise or lower the offset by the chosen step. The **step button** between them cycles 0.05, 0.025, 0.01 and 0.005 mm, and the Print Tune overlay uses the same remembered step. On the 2x1 and larger tiles the ruler zooms to the step you pick, here or in Print Tune, so a finer step shows a finer scale.
 - The caption reads "mm Z-offset" until you change it. After that it shows how far you have moved since the last save, for example "+0.020 unsaved", and the number turns the warning color.
 - **Save** writes the offset to your printer's config. Klipper restarts when it does, and you are asked to confirm first. It is grayed out while a print is running.
 - On a tool changer the number is the active tool's own offset. Printers whose firmware keeps the offset itself, such as the FlashForge AD5M and AD5X on ZMOD, have nothing to save, so **Save** never appears.

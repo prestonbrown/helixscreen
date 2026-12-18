@@ -106,9 +106,21 @@ bool HeaterIconBinder::bind_subjects(lv_obj_t* root, const char* icon_name,
 
 bool HeaterIconBinder::attach_and_observe(lv_obj_t* icon) {
     animator_.attach(icon);
+    // The held reading is re-read when the last viewer leaves.
+    helix::ui::temperature::on_viewer_leaves(
+        icon,
+        [](void* self) {
+            auto* binder = static_cast<HeaterIconBinder*>(self);
+            if (binder->current_subject_) {
+                binder->cached_current_ =
+                    helix::ui::temperature::displayed_reading_deci(binder->current_subject_);
+            }
+            binder->refresh();
+        },
+        this);
 
     if (current_subject_) {
-        cached_current_ = lv_subject_get_int(current_subject_);
+        cached_current_ = helix::ui::temperature::displayed_reading_deci(current_subject_);
     }
     if (target_subject_) {
         cached_target_ = lv_subject_get_int(target_subject_);
@@ -124,10 +136,12 @@ bool HeaterIconBinder::attach_and_observe(lv_obj_t* icon) {
     if (current_subject_) {
         current_observer_ = observe<int>(
             current_subject_, this,
-            [token](HeaterIconBinder* self, int value) {
+            [token](HeaterIconBinder* self, int /*value*/) {
                 if (token.expired())
                     return;
-                self->cached_current_ = value;
+                // The value the temperature label beside it shows, so the two agree.
+                self->cached_current_ =
+                    helix::ui::temperature::displayed_reading_deci(self->current_subject_);
                 self->refresh();
             },
             current_lifetime_);
@@ -165,6 +179,8 @@ void HeaterIconBinder::refresh() {
 
 void HeaterIconBinder::unbind() {
     lifetime_.invalidate();
+    // A deleted icon took its edge observer with it, and the animator no longer names it.
+    helix::ui::temperature::stop_viewer_leaves(animator_.icon());
     animator_.detach();
     current_observer_.reset();
     target_observer_.reset();

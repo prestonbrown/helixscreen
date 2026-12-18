@@ -14,6 +14,7 @@
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_fixtures.h"
+#include "../test_helpers/keypad_reset_key.h"
 #include "ams_backend_mock.h"
 #include "ams_dryer.h"
 #include "ams_state.h"
@@ -164,7 +165,7 @@ struct DryerKeypadFixture : LVGLUITestFixture {
 };
 
 void press_start() {
-    lv_obj_send_event(find_widget("btn_start_stop"), LV_EVENT_CLICKED, nullptr);
+    lv_obj_send_event(find_widget("btn_start"), LV_EVENT_CLICKED, nullptr);
 }
 
 } // namespace
@@ -334,6 +335,16 @@ TEST_CASE_METHOD(DryerKeypadFixture, "The whole-number dryer fields refuse a dec
     CHECK(lv_obj_is_hidden(lv_obj_find_by_name(open_keypad(input), "btn_dot")));
 }
 
+TEST_CASE_METHOD(DryerKeypadFixture, "The humidity keypad resets to the target the dryer applies",
+                 "[ams][dryer][dryer_humidity][overlay][keypad]") {
+    show_overlay_with(true, 25.0f);
+    open_keypad("humidity_target_input");
+    CHECK(helix::test::keypad_press_reset() == "25");
+    ui_keypad_hide();
+    open_keypad("temp_input");
+    CHECK_FALSE(helix::test::keypad_reset_key_shown());
+}
+
 TEST_CASE_METHOD(XMLTestFixture, "The duration field opens in hours when no preset picks a value",
                  "[ams][dryer][overlay]") {
     reset_overlay_singleton();
@@ -351,7 +362,7 @@ TEST_CASE_METHOD(XMLTestFixture, "A preset's fractional hours reach its label an
 
     lv_obj_t* dropdown = find_widget("preset_dropdown");
     CHECK_THAT(std::string(lv_dropdown_get_options(dropdown)),
-               Catch::Matchers::ContainsSubstring("/1.5h"));
+               Catch::Matchers::ContainsSubstring("\xC2\xB7 1.5h"));
 
     lv_obj_t* duration = find_widget("duration_input");
     lv_textarea_set_text(duration, "");
@@ -376,7 +387,7 @@ TEST_CASE_METHOD(XMLTestFixture, "A running dry shows its phase and time left",
 
     lv_subject_t* text = lv_xml_get_subject(nullptr, "ams_env_overlay_drying_text");
     REQUIRE(text != nullptr);
-    CHECK(std::string(lv_subject_get_string(text)) == "Drying: 3:25 left");
+    CHECK(std::string(lv_subject_get_string(text)) == "Drying \xC2\xB7 3:25 left");
 
     reset_overlay_singleton();
 }

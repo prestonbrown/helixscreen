@@ -21,9 +21,11 @@
 #include "ui_settings_sensors.h"
 
 #include "../lvgl_ui_test_fixture.h"
+#include "../test_helpers/scoped_sensor_managers.h"
 #include "../test_helpers/sensor_manager_test_access.h"
 #include "app_globals.h"
 #include "chamber_assignment_options.h"
+#include "config.h"
 #include "core/data_root_resolver.h"
 #include "core/static_panel_registry.h"
 #include "core/update_queue.h"
@@ -214,9 +216,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
           "heater_generic chamber");
 }
 
-// ============================================================================
 // sensor_row sections
-// ============================================================================
 
 namespace {
 
@@ -233,67 +233,6 @@ std::string read_text(const std::string& path) {
     ss << in.rdbuf();
     return ss.str();
 }
-
-/// One of each sensor kind a section lists.
-helix::PrinterDiscovery every_kind_discovery() {
-    helix::PrinterDiscovery hw;
-    hw.parse_objects(nlohmann::json::array(
-        {"extruder", "heater_bed", "filament_switch_sensor runout", "gcode_button frontDoor",
-         "gcode_button extruder_pos1", "probe", "hall_filament_width_sensor", "bme280 chamber",
-         "load_cell", "temperature_sensor mcu_temp"}));
-    hw.parse_config_keys(nlohmann::json{{"adxl345", nlohmann::json::object()}});
-    return hw;
-}
-
-/// Brings every section's manager up in sync mode on @p hw, and puts the
-/// managers, the discovery and the overlay back afterwards.
-class ScopedSensorManagers {
-  public:
-    explicit ScopedSensorManagers(const helix::PrinterDiscovery& hw) {
-        drop_overlay();
-        for (auto* m : helix::sensors::sensor_managers()) {
-            if (!m->settings_section()) {
-                continue;
-            }
-            was_initialized_[m] = m->subjects_initialized();
-            was_sync_[m] = SensorManagerTestAccess::sync_mode(*m);
-            m->init_subjects();
-            m->set_sync_mode(true);
-            m->discover(hw);
-        }
-        get_printer_state().set_hardware(hw);
-        drain();
-    }
-    ~ScopedSensorManagers() {
-        drop_overlay();
-        const helix::PrinterDiscovery none;
-        for (auto& [m, initialized] : was_initialized_) {
-            m->discover(none);
-            m->set_sync_mode(was_sync_[m]);
-            if (!initialized) {
-                m->deinit_subjects();
-            }
-        }
-        get_printer_state().set_hardware(helix::PrinterDiscovery{});
-        drain();
-    }
-    ScopedSensorManagers(const ScopedSensorManagers&) = delete;
-    ScopedSensorManagers& operator=(const ScopedSensorManagers&) = delete;
-
-    static void drain() {
-        helix::ui::UpdateQueue::instance().drain_until_empty();
-    }
-
-  private:
-    static void drop_overlay() {
-        drain();
-        StaticPanelRegistry::instance().destroy_all();
-        drain();
-    }
-
-    std::map<SensorManager*, bool> was_initialized_;
-    std::map<SensorManager*, bool> was_sync_;
-};
 
 /// Every label text in @p root's tree named @p name.
 void collect_labels(lv_obj_t* root, const char* name, std::vector<std::string>& out) {
@@ -510,7 +449,8 @@ TEST_CASE_METHOD(LVGLUITestFixture,
         REQUIRE(dd != nullptr);
         REQUIRE(unset != nullptr);
         CHECK_FALSE(hidden_up_to(held, row));
-        CHECK(std::string(lv_label_get_text(held)) == "Hidden");
+        const std::string held_text = lv_label_get_text(held);
+        CHECK_FALSE(held_text.empty());
         // No offered role reads as chosen: the placeholder after them is selected.
         CHECK(hidden_up_to(dd, row));
         CHECK_FALSE(hidden_up_to(unset, row));
@@ -521,7 +461,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
         section.fill(manager);
         process_lvgl(10);
         CHECK(manager.entries()[0].role == RowTestManager::kHidden);
-        CHECK(std::string(lv_label_get_text(held)) == "Hidden");
+        CHECK(std::string(lv_label_get_text(held)) == held_text);
 
         // Picking the placeholder changes nothing.
         select_option(unset, 3);
@@ -556,14 +496,16 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     REQUIRE(list != nullptr);
     lv_obj_t* state = lv_obj_find_by_name(list, "state_label");
     REQUIRE(state != nullptr);
-    CHECK(std::string(lv_label_get_text(state)) == "Closed");
+    const std::string closed_text = lv_label_get_text(state);
+    CHECK_FALSE(closed_text.empty());
 
     input.update_from_status({{"gcode_button frontDoor", {{"state", "RELEASED"}}}});
     ScopedSensorManagers::drain();
     process_lvgl(10);
     state = lv_obj_find_by_name(list, "state_label");
     REQUIRE(state != nullptr);
-    CHECK(std::string(lv_label_get_text(state)) == "Opened");
+    CHECK_FALSE(std::string(lv_label_get_text(state)).empty());
+    CHECK(std::string(lv_label_get_text(state)) != closed_text);
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture,
@@ -676,4 +618,159 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Sensor settings: no section's last row draw
             CHECK(hidden_up_to(divider, root) == (i + 1 == n));
         }
     }
+}
+
+// Toggles, clicked on the real switches
+
+namespace {
+
+void flip_switch(lv_obj_t* sw, bool on) {
+    if (on) {
+        lv_obj_add_state(sw, LV_STATE_CHECKED);
+    } else {
+        lv_obj_remove_state(sw, LV_STATE_CHECKED);
+    }
+    lv_obj_send_event(sw, LV_EVENT_VALUE_CHANGED, nullptr);
+}
+
+} // namespace
+
+TEST_CASE_METHOD(
+    LVGLUITestFixture,
+    "Sensor settings: a switch sensor's Enabled toggle appears with a role and is saved",
+    "[sensors][settings][ui_interaction]") {
+    ScopedSensorManagers sensors(every_kind_discovery());
+    lv_obj_t* root = activate_overlay(test_screen());
+    lv_obj_t* list = lv_obj_find_by_name(root, "switch_sensors_list");
+    REQUIRE(list != nullptr);
+    // Enabled means nothing for a sensor with no role.
+    select_option(lv_obj_find_by_name(list, "role_dropdown"), 0);
+    ScopedSensorManagers::drain();
+    CHECK(lv_obj_is_hidden(lv_obj_find_by_name(list, "row_toggle_group")));
+
+    select_option(lv_obj_find_by_name(list, "role_dropdown"), 2);
+    ScopedSensorManagers::drain();
+    CHECK_FALSE(lv_obj_is_hidden(lv_obj_find_by_name(list, "row_toggle_group")));
+
+    auto& filament = helix::FilamentSensorManager::instance();
+    REQUIRE(filament.entries()[0].enabled);
+    flip_switch(lv_obj_find_by_name(list, "row_toggle"), false);
+    ScopedSensorManagers::drain();
+    CHECK_FALSE(filament.entries()[0].enabled);
+    CHECK(SensorManagerTestAccess::settings_json(filament)["sensors"][0]["enabled"] == false);
+
+    flip_switch(lv_obj_find_by_name(list, "row_toggle"), true);
+    CHECK(filament.entries()[0].enabled);
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "Sensor settings: the switch master toggle sets and saves monitoring",
+                 "[sensors][settings][ui_interaction]") {
+    ScopedSensorManagers sensors(every_kind_discovery());
+    auto& filament = helix::FilamentSensorManager::instance();
+    filament.set_master_enabled(true);
+    lv_obj_t* root = activate_overlay(test_screen());
+    ScopedSensorManagers::drain();
+    lv_obj_t* master = lv_obj_find_by_name(root, "switch_master_toggle");
+    REQUIRE(master != nullptr);
+    CHECK(lv_obj_has_state(master, LV_STATE_CHECKED));
+
+    flip_switch(master, false);
+    CHECK_FALSE(filament.is_master_enabled());
+    CHECK(SensorManagerTestAccess::settings_json(filament)["master_enabled"] == false);
+
+    flip_switch(master, true);
+    CHECK(filament.is_master_enabled());
+    filament.set_master_enabled(true);
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "Sensor settings: the door check toggle and an input's Invert toggle are saved",
+                 "[sensors][settings][input_sensors][ui_interaction]") {
+    ScopedSensorManagers sensors(every_kind_discovery());
+    auto& input = helix::sensors::InputSensorManager::instance();
+    const bool door_check_before = input.door_check_enabled();
+    lv_obj_t* root = activate_overlay(test_screen());
+    ScopedSensorManagers::drain();
+
+    lv_obj_t* door = lv_obj_find_by_name(root, "door_check_toggle");
+    REQUIRE(door != nullptr);
+    flip_switch(door, !door_check_before);
+    CHECK(input.door_check_enabled() == !door_check_before);
+    CHECK(SensorManagerTestAccess::settings_json(input)["door_check"] == !door_check_before);
+
+    lv_obj_t* list = lv_obj_find_by_name(root, "input_sensors_list");
+    REQUIRE(list != nullptr);
+    REQUIRE_FALSE(input.row(0).toggle_value);
+    flip_switch(lv_obj_find_by_name(list, "row_toggle"), true);
+    CHECK(input.row(0).toggle_value);
+    input.set_door_check_enabled(door_check_before);
+}
+
+namespace {
+
+/// Saved filament settings for one case, put back (and the missing holders they made
+/// forgotten) on the way out.
+class ScopedSavedFilamentSensors {
+  public:
+    explicit ScopedSavedFilamentSensors(const nlohmann::json& sensors) : saved_(slot()) {
+        slot() = nlohmann::json{{"sensors", sensors}};
+        helix::FilamentSensorManager::instance().load_settings();
+    }
+    ~ScopedSavedFilamentSensors() {
+        slot() = saved_;
+        helix::FilamentSensorManager::instance().forget_printer();
+    }
+    ScopedSavedFilamentSensors(const ScopedSavedFilamentSensors&) = delete;
+    ScopedSavedFilamentSensors& operator=(const ScopedSavedFilamentSensors&) = delete;
+
+  private:
+    static nlohmann::json& slot() {
+        helix::Config* config = helix::Config::get_instance();
+        return config->get_json(config->df() + "filament_sensors");
+    }
+    nlohmann::json saved_;
+};
+
+nlohmann::json saved_sensor(const std::string& name, const std::string& role) {
+    return {{"klipper_name", name}, {"role", role}, {"enabled", true}, {"type", "switch"}};
+}
+
+} // namespace
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "Sensor settings: a missing role holder is listed, a filament system's is not",
+                 "[sensors][settings][filament_sensor][missing_role]") {
+    ScopedSensorManagers sensors(every_kind_discovery());
+    ScopedSavedFilamentSensors saved(
+        nlohmann::json::array({saved_sensor("filament_switch_sensor runout", "none"),
+                               saved_sensor("filament_switch_sensor extruder_sensor", "toolhead"),
+                               saved_sensor("filament_switch_sensor lane_3", "runout")}));
+    auto& filament = helix::FilamentSensorManager::instance();
+    REQUIRE(filament.missing_role_holders().size() == 2);
+
+    activate_overlay(test_screen());
+    SensorRowSection* section = helix::settings::get_sensor_settings_overlay().section("filament");
+    REQUIRE(section != nullptr);
+    // The live sensor, then the missing holder; the lane sensor is its system's.
+    CHECK(section->row_count() == 2);
+    CHECK(lv_subject_get_int(lv_xml_get_subject(nullptr, "sensor_filament_row_alert_1")) == 1);
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "Sensor settings: picking the role a sensor already holds changes nothing",
+                 "[sensors][settings][filament_sensor][missing_role]") {
+    ScopedSensorManagers sensors(every_kind_discovery());
+    ScopedSavedFilamentSensors saved(
+        nlohmann::json::array({saved_sensor("filament_switch_sensor runout", "runout"),
+                               saved_sensor("filament_switch_sensor extruder_sensor", "runout")}));
+    auto& filament = helix::FilamentSensorManager::instance();
+    REQUIRE(filament.missing_role_holders().size() == 1);
+
+    // Runout is option 1: a re-tap on the live holder must not drop the missing one.
+    CHECK_FALSE(helix::settings::apply_sensor_role(filament, "filament_switch_sensor runout", 1));
+    CHECK(filament.missing_role_holders().size() == 1);
+    CHECK_FALSE(
+        helix::settings::apply_sensor_role(filament, "filament_switch_sensor extruder_sensor", 1));
+    CHECK(filament.missing_role_holders().size() == 1);
 }

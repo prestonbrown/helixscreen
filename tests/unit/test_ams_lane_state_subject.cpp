@@ -81,12 +81,14 @@ TEST_CASE_METHOD(XMLTestFixture, "init_subjects(true) after a false init still r
     // Must hold before the re-entry below: proves the names are genuinely absent, so
     // the CHECKs at the end can only pass via the re-entry registration itself.
     REQUIRE(lv_xml_get_subject(nullptr, "ams_slot_0_lane_state") == nullptr);
+    REQUIRE(lv_xml_get_subject(nullptr, "ams_cards_env_line") == nullptr);
 
     AmsState::instance().init_subjects(true); // re-entry asks for registration
     lv_subject_t* lane = lv_xml_get_subject(nullptr, "ams_slot_0_lane_state");
     CHECK(lane != nullptr);
     CHECK(lane == AmsState::instance().get_slot_lane_state_subject(0));
     CHECK(lv_xml_get_subject(nullptr, "ams_slot_count") != nullptr);
+    CHECK(lv_xml_get_subject(nullptr, "ams_cards_env_line") != nullptr);
 
     AmsState::instance().deinit_subjects();
 }
@@ -100,9 +102,9 @@ TEST_CASE_METHOD(XMLTestFixture, "lane_state subject bounds-checks its index",
 
 TEST_CASE_METHOD(XMLTestFixture, "lane_state follows the single-slot update path",
                  "[ams][lane_state][subject]") {
-    // update_slot() is the EVENT_SLOT_UPDATED fast path — update_slot_for_backend(0, n)
-    // delegates straight to it, so a backend that emits per-slot events instead of a
-    // full sync reaches this code and nothing else. Writing slot_statuses_ without
+    // update_slot() is the EVENT_SLOT_UPDATED fast path: the backend's SLOT_CHANGED
+    // event delegates straight to it, so a backend that emits per-slot events instead
+    // of a full sync reaches this code and nothing else. Writing slot_statuses_ without
     // slot_lane_states_ would leave every lane rendering surface bound to a stale
     // classification until the next full sync happened to repair it.
     auto owned = std::make_unique<AmsBackendMock>(4);

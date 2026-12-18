@@ -5,6 +5,7 @@
 #include "ui_screensaver.h"
 
 #include "../lvgl_test_fixture.h"
+#include "../test_helpers/sample_checks.h"
 #include "../test_helpers/screensaver_manager_test_access.h"
 #include "../test_helpers/screensaver_sim_kit.h"
 #include "../test_helpers/screensaver_test_access.h"
@@ -16,6 +17,7 @@
 #include "screensaver_flip_clock.h"
 #include "screensaver_flip_clock_sim.h"
 #include "screensaver_highfly.h"
+#include "screensaver_nixie_clock_sim.h"
 #include "screensaver_pixel_writer.h"
 #include "screensaver_print_colors.h"
 
@@ -150,11 +152,23 @@ helix::ui::ClockReading active_clock_reading(ScreensaverType type, uint32_t adva
     return static_cast<Saver*>(saver)->clock().reading();
 }
 
+/// Pixels inside `box` of the saver's canvas brighter than the black background.
+template <typename Saver> size_t lit_text_in(Saver& ss, const DirtyRect& box) {
+    const FrameTarget frame =
+        helix::test::frame_of(lv_canvas_get_draw_buf(SaverTestAccess::canvas(ss)));
+    const PixelWriter writer(frame);
+    size_t lit = 0;
+    for (int32_t y = box.y1; y <= box.y2; y++) {
+        for (int32_t x = box.x1; x <= box.x2; x++) {
+            lit += writer.get(x, y).g > 60 ? 1 : 0;
+        }
+    }
+    return lit;
+}
+
 } // namespace
 
-// ============================================================================
 // Faces
-// ============================================================================
 
 TEST_CASE("the clock face shows 24-hour time with a leading zero and no marker",
           "[screensaver][screensaver_flip_clock]") {
@@ -197,9 +211,7 @@ TEST_CASE("the countdown face shows H:MM:SS under an hour, past ten hours and at
     CHECK(cards_text(countdown_face(kClockMaxCountdownS + 3600)) == "999:59:59");
 }
 
-// ============================================================================
 // FlipClockState
-// ============================================================================
 
 TEST_CASE("the cards show the time, a running print's percent before its estimate, then the "
           "countdown",
@@ -366,6 +378,93 @@ TEST_CASE("the finish time on the small row wraps past midnight",
     CHECK(sub_text(state.face()) == "00:20 40%");
 }
 
+TEST_CASE("the time on the small row carries its own AM/PM in 12-hour mode, none in 24-hour",
+          "[screensaver][screensaver_flip_clock]") {
+    ClockInput in = printing(hms(0, 30));
+    in.seconds_of_day = hms(11, 50);
+    in.use_24h = false;
+    {
+        // The finish time is past noon though the clock is not.
+        FlipClockState state;
+        state.step(16, in);
+        CHECK(sub_text(state.face()) == "12:20 40%");
+        CHECK(state.face().sub_meridiem == ClockMeridiem::PM);
+    }
+    {
+        FlipClockState state;
+        ClockInput no_estimate = in;
+        no_estimate.print.remaining_s = -1;
+        state.step(16, no_estimate);
+        CHECK(sub_text(state.face()) == "11:50");
+        CHECK(state.face().sub_meridiem == ClockMeridiem::AM);
+    }
+    {
+        FlipClockState state;
+        in.use_24h = true;
+        state.step(16, in);
+        CHECK(sub_text(state.face()) == "12:20 40%");
+        CHECK(state.face().sub_meridiem == ClockMeridiem::NONE);
+    }
+    {
+        // Paused, the small row shows time left, which is no time of day.
+        FlipClockState state;
+        in.use_24h = false;
+        state.step(16, in);
+        in.print.phase = ClockPrintPhase::PAUSED;
+        state.step(16, in);
+        REQUIRE(state.mode() == ClockMode::PAUSED);
+        CHECK(state.face().sub_meridiem == ClockMeridiem::NONE);
+    }
+}
+
+TEST_CASE("the small row's AM/PM sits between its time and its percent, clear of every card",
+          "[screensaver][screensaver_flip_clock]") {
+    struct Screen {
+        int32_t w;
+        int32_t h;
+    };
+    const Screen screen =
+        GENERATE(Screen{800, 480}, Screen{480, 272}, Screen{480, 800}, Screen{1280, 720});
+    const helix::ui::CardGeometry& geometry =
+        *GENERATE(&helix::ui::kFlipCardGeometry, &helix::ui::kNixieTubeGeometry);
+    // "12:20 100%" and "9:41 4%" under a countdown.
+    const FlipShape sub = GENERATE(shape_of({2, 2, 4}), shape_of({1, 2, 2}));
+    const FlipShape shape = shape_of({2, 2, 2});
+    const uint8_t time_cards = static_cast<uint8_t>(sub.groups[0] + sub.groups[1]);
+    CAPTURE(screen.w, screen.h, sub.groups[0], sub.groups[2]);
+
+    helix::ui::ClockDrift drift;
+    drift.set_range(helix::ui::flip_centred_bounds(screen.w, screen.h, shape, sub, 1,
+                                                   ClockMeridiem::PM, geometry),
+                    screen.w, screen.h);
+    const DirtyRect whole{0, 0, screen.w - 1, screen.h - 1};
+    for (int s : {-1, 1}) {
+        const FlipLayout layout =
+            helix::ui::layout_flip_cards(screen.w, screen.h, shape, sub, s * drift.max_dx,
+                                         s * drift.max_dy, 1, ClockMeridiem::PM, geometry);
+        const DirtyRect& box = layout.sub_meridiem_box;
+        REQUIRE_FALSE(box.empty());
+        CHECK(layout.sub_meridiem == ClockMeridiem::PM);
+        CHECK(inside(box, whole));
+        CHECK(inside(box, layout.bounds()));
+        const DirtyRect& last_time = layout.cards[layout.card_count + time_cards - 1];
+        const DirtyRect& first_pct = layout.cards[layout.card_count + time_cards];
+        CHECK(box.x1 > last_time.x2);
+        CHECK(box.x2 < first_pct.x1);
+        CHECK(box.y1 >= last_time.y1);
+        CHECK(box.y2 <= last_time.y2);
+        // Tall enough for a legible font, wide enough for its two letters.
+        CHECK(box.y2 - box.y1 + 1 >= 8);
+        CHECK(box.x2 - box.x1 + 1 >= box.y2 - box.y1 + 1);
+    }
+
+    // In 24-hour mode the row has no marker.
+    const FlipLayout plain = helix::ui::layout_flip_cards(screen.w, screen.h, shape, sub, 0, 0, 1,
+                                                          ClockMeridiem::NONE, geometry);
+    CHECK(plain.sub_meridiem_box.empty());
+    CHECK(plain.sub_meridiem == ClockMeridiem::NONE);
+}
+
 TEST_CASE("the countdown ticks at wall-clock rate and ignores small estimate jitter",
           "[screensaver][screensaver_flip_clock]") {
     FlipClockState state;
@@ -486,12 +585,11 @@ TEST_CASE("the flip clock reads every print lifecycle state, and an idle printer
           ClockPrintPhase::PRINTING);
 }
 
-// ============================================================================
 // Layout
-// ============================================================================
 
 TEST_CASE("every face fits every screen shape at the widest drift, small row included",
           "[screensaver][screensaver_flip_clock]") {
+    helix::test::SampleChecks samples;
     struct Screen {
         int32_t w;
         int32_t h;
@@ -526,39 +624,52 @@ TEST_CASE("every face fits every screen shape at the widest drift, small row inc
         for (int sy : {-1, 0, 1}) {
             const FlipLayout layout = helix::ui::layout_flip_cards(
                 screen.w, screen.h, shape, faces.sub, sx * max_dx, sy * max_dy);
-            REQUIRE(layout.card_count == count);
-            REQUIRE(layout.sub_count == sub_count);
-            CHECK(layout.shape == shape);
-            CHECK(inside(layout.bounds(), whole));
+            SAMPLE_REQUIRE(samples, layout.card_count == count, (sx + 1) * 100 + (sy + 1));
+            SAMPLE_REQUIRE(samples, layout.sub_count == sub_count, (sx + 1) * 100 + (sy + 1));
+            SAMPLE_CHECK(samples, layout.shape == shape, (sx + 1) * 100 + (sy + 1));
+            SAMPLE_CHECK(samples, inside(layout.bounds(), whole), (sx + 1) * 100 + (sy + 1));
             for (size_t j = count; j < count + sub_count; j++) {
-                CHECK(inside(layout.cards[j], whole));
+                SAMPLE_CHECK(samples, inside(layout.cards[j], whole), (sx + 1) * 100 + (sy + 1));
                 // Small cards sit below the main row and are smaller than its cards.
-                CHECK(layout.cards[j].y1 > layout.cards[count - 1].y2);
-                CHECK(layout.cards[j].y2 - layout.cards[j].y1 <
-                      layout.cards[0].y2 - layout.cards[0].y1);
+                SAMPLE_CHECK(samples, layout.cards[j].y1 > layout.cards[count - 1].y2,
+                             (sx + 1) * 100 + (sy + 1));
+                SAMPLE_CHECK(samples,
+                             layout.cards[j].y2 - layout.cards[j].y1 <
+                                 layout.cards[0].y2 - layout.cards[0].y1,
+                             (sx + 1) * 100 + (sy + 1));
                 for (size_t k = j + 1; k < count + sub_count; k++) {
-                    CHECK_FALSE(layout.cards[j].intersects(layout.cards[k]));
+                    SAMPLE_CHECK_FALSE(samples, layout.cards[j].intersects(layout.cards[k]),
+                                       (sx + 1) * 100 + (sy + 1));
                 }
             }
-            CHECK(inside(layout.meridiem, layout.cards[0]));
+            SAMPLE_CHECK(samples, inside(layout.meridiem, layout.cards[0]),
+                         (sx + 1) * 100 + (sy + 1));
             for (size_t i = 0; i < count; i++) {
-                CHECK(inside(layout.cards[i], whole));
-                CHECK(layout.cards[i].x2 - layout.cards[i].x1 ==
-                      layout.cards[0].x2 - layout.cards[0].x1);
-                CHECK(layout.cards[i].y2 - layout.cards[i].y1 ==
-                      layout.cards[0].y2 - layout.cards[0].y1);
+                SAMPLE_CHECK(samples, inside(layout.cards[i], whole), (sx + 1) * 100 + (sy + 1));
+                SAMPLE_CHECK(samples,
+                             layout.cards[i].x2 - layout.cards[i].x1 ==
+                                 layout.cards[0].x2 - layout.cards[0].x1,
+                             (sx + 1) * 100 + (sy + 1));
+                SAMPLE_CHECK(samples,
+                             layout.cards[i].y2 - layout.cards[i].y1 ==
+                                 layout.cards[0].y2 - layout.cards[0].y1,
+                             (sx + 1) * 100 + (sy + 1));
                 for (size_t j = i + 1; j < count; j++) {
-                    CHECK_FALSE(layout.cards[i].intersects(layout.cards[j]));
+                    SAMPLE_CHECK_FALSE(samples, layout.cards[i].intersects(layout.cards[j]),
+                                       (sx + 1) * 100 + (sy + 1));
                 }
                 for (size_t c = 0; c < layout.colon_count; c++) {
-                    CHECK_FALSE(layout.cards[i].intersects(layout.colons[c]));
+                    SAMPLE_CHECK_FALSE(samples, layout.cards[i].intersects(layout.colons[c]),
+                                       (sx + 1) * 100 + (sy + 1));
                 }
             }
             for (size_t c = 0; c < layout.colon_count; c++) {
-                CHECK(inside(layout.colons[c], layout.bounds()));
+                SAMPLE_CHECK(samples, inside(layout.colons[c], layout.bounds()),
+                             (sx + 1) * 100 + (sy + 1));
             }
-            CHECK(layout.split_top > 0);
-            CHECK(layout.split_bottom > layout.split_top);
+            SAMPLE_CHECK(samples, layout.split_top > 0, (sx + 1) * 100 + (sy + 1));
+            SAMPLE_CHECK(samples, layout.split_bottom > layout.split_top,
+                         (sx + 1) * 100 + (sy + 1));
         }
     }
 
@@ -581,8 +692,8 @@ TEST_CASE("every face fits every screen shape at the widest drift, small row inc
     size_t i = 0;
     for (size_t g = 0; g < shape.group_count; g++) {
         for (size_t c = 1; c < shape.groups[g]; c++) {
-            CHECK(layout.cards[i + c].y1 == layout.cards[i].y1);
-            CHECK(layout.cards[i + c].x1 > layout.cards[i + c - 1].x2);
+            SAMPLE_CHECK(samples, layout.cards[i + c].y1 == layout.cards[i].y1, i + c);
+            SAMPLE_CHECK(samples, layout.cards[i + c].x1 > layout.cards[i + c - 1].x2, i + c);
         }
         i += shape.groups[g];
     }
@@ -608,9 +719,7 @@ TEST_CASE("the drift moves the cards once per step and stays within its range",
     CHECK(moved);
 }
 
-// ============================================================================
 // FlipClockSim
-// ============================================================================
 
 TEST_CASE("the flip clock draws light digits on dark cards over black, in either format",
           "[screensaver][screensaver_flip_clock]") {
@@ -832,8 +941,8 @@ TEST_CASE("only the digits that change flip, each on its own card and all at onc
         for (size_t i = 0; i < layout.card_count; i++) {
             CAPTURE(i);
             if (flips(i)) {
-                // Every changed card is at the same point of its own fold.
-                CHECK(sim.flip_progress(i) == Catch::Approx(sim.flip_progress(change.flips[0])));
+                // Every changed card is mid-fold: a one-step flip, or a run through the values
+                // between at its own quicker pace.
                 CHECK(sim.flip_progress(i) < 1.0f);
                 CHECK(bytes_differing(card_bytes(frame, layout.cards[i]), before[i]) > 0);
             } else {
@@ -841,6 +950,182 @@ TEST_CASE("only the digits that change flip, each on its own card and all at onc
                 CHECK(bytes_differing(card_bytes(frame, layout.cards[i]), before[i]) == 0);
             }
         }
+    }
+}
+
+namespace {
+
+/// The values card `i` shows while `sim` steps toward `face` in `dt`-ms frames until it rests,
+/// each once in order, and how long that took. A run with no drift step in it redraws only
+/// the moving cards' own boxes.
+struct FlipRun {
+    std::string values;
+    uint32_t ms = 0;
+    uint32_t last_flip_ms = 0; ///< from landing on the final value to rest
+};
+FlipRun run_card(FlipClockSim& sim, TestFrame& frame, const FlipFace& face, size_t i,
+                 uint32_t dt = 5, bool drift_free = true) {
+    FlipRun run;
+    run.values += sim.shown(i).digit;
+    std::vector<DirtyRect> dirty;
+    sim.step(0, frame.target, face, dirty);
+    do {
+        const char c = sim.shown(i).digit;
+        if (run.values.empty() || run.values.back() != c) {
+            run.values += c;
+            run.last_flip_ms = 0;
+        }
+        sim.step(dt, frame.target, face, dirty);
+        run.ms += dt;
+        run.last_flip_ms += dt;
+        const auto& cards = sim.layout().cards;
+        for (const DirtyRect& box : dirty) {
+            CHECK((!drift_free || std::find(cards.begin(), cards.end(), box) != cards.end()));
+        }
+    } while (sim.flipping() && run.ms < 5000);
+    return run;
+}
+
+} // namespace
+
+TEST_CASE("a card's drum turns forward through every value between, wrapping",
+          "[screensaver][screensaver_flip_clock]") {
+    using helix::ui::flip_drum_next;
+    using helix::ui::flip_drum_steps;
+    const auto path = [](char from, char to) {
+        std::string out;
+        for (char c = from; c != to && out.size() < 12;) {
+            c = flip_drum_next(c, to);
+            out += c;
+        }
+        return out;
+    };
+    CHECK(path('2', '9') == "3456789");
+    CHECK(path('8', '1') == "901");
+    CHECK(path('\0', '3') == "0123");
+    // One step back is a countdown's tick, and letters and blanks have no drum.
+    CHECK(path('5', '4') == "4");
+    CHECK(path('0', '9') == "9");
+    CHECK(path('9', 'D') == "D");
+    CHECK(path('7', '\0') == std::string(1, '\0'));
+    CHECK(flip_drum_steps('2', '9') == 7);
+    CHECK(flip_drum_steps('4', '4') == 0);
+    // Quick flips through the run, a full one to settle, and never over the cap.
+    CHECK(helix::ui::flip_step_ms(1) == kFlipDurationMs);
+    for (int steps = 2; steps <= 10; steps++) {
+        CAPTURE(steps);
+        CHECK(helix::ui::flip_step_ms(steps) <= helix::ui::kFlipRunStepMs);
+        CHECK((steps - 1) * helix::ui::flip_step_ms(steps) + kFlipDurationMs <=
+              helix::ui::kFlipRunMaxMs);
+    }
+}
+
+TEST_CASE("a card more than one step away runs through the values between, then settles",
+          "[screensaver][screensaver_flip_clock]") {
+    TestFrame frame(400, 240, PixelFormat::XRGB8888);
+    FlipClockSim sim;
+    SECTION("2 to 9 visits each value in order") {
+        sim.init(frame.target, 0, clock_face(hms(10, 2), true));
+        const FlipRun run = run_card(sim, frame, clock_face(hms(10, 9), true), 3);
+        CHECK(run.values == "23456789");
+        CHECK(run.ms <= 1100);
+        // The quick flips, then a full one into the value.
+        CHECK(run.last_flip_ms >= kFlipDurationMs);
+        CHECK(run.ms - run.last_flip_ms <= 6 * helix::ui::kFlipRunStepMs + 5);
+    }
+    SECTION("8 to 1 wraps through 9 and 0") {
+        sim.init(frame.target, 0, clock_face(hms(10, 58), true));
+        const FlipRun run = run_card(sim, frame, clock_face(hms(10, 51), true), 3);
+        CHECK(run.values == "8901");
+    }
+    SECTION("one step is one ordinary flip") {
+        sim.init(frame.target, 0, clock_face(hms(10, 8), true));
+        const FlipRun run = run_card(sim, frame, clock_face(hms(10, 9), true), 3);
+        CHECK(run.values == "89");
+        CHECK(run.ms == kFlipDurationMs);
+    }
+    SECTION("a new value mid-run carries on forward from where the drum is") {
+        sim.init(frame.target, 0, clock_face(hms(10, 2), true));
+        std::vector<DirtyRect> dirty;
+        const FlipFace first = clock_face(hms(10, 9), true);
+        sim.step(0, frame.target, first, dirty);
+        for (int i = 0; i < 400 && sim.shown(3).digit != '5'; i++) {
+            sim.step(5, frame.target, first, dirty);
+        }
+        REQUIRE(sim.shown(3).digit == '5');
+        const FlipRun run = run_card(sim, frame, clock_face(hms(10, 3), true), 3);
+        CHECK(run.values == "567890123");
+    }
+    SECTION("a new value the drum is already turning to ends the run there") {
+        sim.init(frame.target, 0, clock_face(hms(10, 2), true));
+        std::vector<DirtyRect> dirty;
+        const FlipFace first = clock_face(hms(10, 9), true);
+        sim.step(0, frame.target, first, dirty);
+        for (int i = 0; i < 400 && sim.shown(3).digit != '5'; i++) {
+            sim.step(5, frame.target, first, dirty);
+        }
+        REQUIRE(sim.flip_progress(3) < 1.0f);
+        const FlipFace five = clock_face(hms(10, 5), true);
+        const FlipRun run = run_card(sim, frame, five, 3);
+        CHECK(run.values == "5");
+        CHECK(run.ms <= helix::ui::kFlipRunStepMs + 5);
+        TestFrame rest_frame(400, 240, PixelFormat::XRGB8888);
+        FlipClockSim rest;
+        rest.init(rest_frame.target, 0, five);
+        CHECK(bytes_differing(card_bytes(frame, sim.layout().cards[3]),
+                              card_bytes(rest_frame, rest.layout().cards[3])) == 0);
+    }
+    SECTION("a drift step mid-run does not cut the run short") {
+        const FlipFace two = clock_face(hms(10, 2), true);
+        const FlipFace nine = clock_face(hms(10, 9), true);
+        sim.init(frame.target, 0, two);
+        std::vector<DirtyRect> dirty;
+        uint32_t elapsed = 0;
+        bool drifted = false;
+        // Each run starts 200 ms before a drift step, until a step moves the cards.
+        for (uint32_t minute = 1; minute < 30 && !drifted; minute++) {
+            const bool up = minute % 2 == 1;
+            sim.step(minute * kClockDriftStepMs - 200 - elapsed, frame.target, up ? two : nine,
+                     dirty);
+            const DirtyRect before = sim.layout().cards[3];
+            const FlipRun run = run_card(sim, frame, up ? nine : two, 3, 5, false);
+            elapsed = minute * kClockDriftStepMs - 200 + run.ms;
+            drifted = !(sim.layout().cards[3] == before);
+            if (drifted) {
+                CHECK(run.values == (up ? "23456789" : "9012"));
+            }
+        }
+        CHECK(drifted);
+    }
+    SECTION("a level that does not animate goes straight to the value") {
+        sim.init(frame.target, kFlipClockLevelCount - 1, clock_face(hms(10, 2), true));
+        std::vector<DirtyRect> dirty;
+        sim.step(0, frame.target, clock_face(hms(10, 9), true), dirty);
+        CHECK(sim.shown(3).digit == '9');
+        CHECK_FALSE(sim.flipping());
+    }
+}
+
+TEST_CASE("a board spins every digit card up from blank to its value when it appears",
+          "[screensaver][screensaver_flip_clock]") {
+    TestFrame frame(400, 240, PixelFormat::XRGB8888);
+    FlipClockSim sim;
+    const FlipFace face = clock_face(hms(10, 8), true);
+    std::vector<DirtyRect> dirty;
+    SECTION("at an animating level") {
+        sim.init(frame.target, 0, face);
+        sim.spin_up(frame.target, dirty);
+        CHECK(dirty.size() == 4);
+        CHECK(lit_in(frame, sim.layout().cards[3]) == 0);
+        const FlipRun run = run_card(sim, frame, face, 3);
+        CHECK(run.values == std::string(1, '\0') + "012345678");
+        CHECK(run.ms <= 1100);
+    }
+    SECTION("not at a level that does not animate") {
+        sim.init(frame.target, kFlipClockLevelCount - 1, face);
+        sim.spin_up(frame.target, dirty);
+        CHECK(dirty.empty());
+        CHECK(sim.shown(3).digit == '8');
     }
 }
 
@@ -856,6 +1141,28 @@ TEST_CASE("between changes a frame writes nothing", "[screensaver][screensaver_f
         CHECK(dirty.empty());
     }
     CHECK(bytes_differing(frame.bytes, before) == 0);
+}
+
+TEST_CASE("a small row turning from AM to PM repaints where its marker stands",
+          "[screensaver][screensaver_flip_clock]") {
+    TestFrame frame(400, 240, PixelFormat::RGB565);
+    FlipClockSim sim;
+    FlipClockState state;
+    ClockInput in = printing(hms(0, 30));
+    in.seconds_of_day = hms(11, 0);
+    state.step(16, in);
+    FlipFace face = state.face();
+    REQUIRE(face.sub_meridiem == ClockMeridiem::AM);
+    sim.init(frame.target, 0, face);
+    const DirtyRect box = sim.layout().sub_meridiem_box;
+    REQUIRE_FALSE(box.empty());
+
+    std::vector<DirtyRect> dirty;
+    face.sub_meridiem = ClockMeridiem::PM;
+    sim.step(16, frame.target, face, dirty);
+    CHECK(sim.layout().sub_meridiem == ClockMeridiem::PM);
+    CHECK(std::any_of(dirty.begin(), dirty.end(),
+                      [&box](const DirtyRect& d) { return inside(box, d); }));
 }
 
 TEST_CASE("a level that does not animate swaps the digits at once",
@@ -1020,9 +1327,7 @@ TEST_CASE("a flip clock run replays exactly and a different print draws differen
     check_replays(run, hms(2, 0, 0), hms(3, 0, 0));
 }
 
-// ============================================================================
 // FlipClockScreensaver
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "the flip clock saver counts down the print its source reports",
                  "[screensaver][screensaver_flip_clock]") {
@@ -1034,6 +1339,8 @@ TEST_CASE_METHOD(LVGLTestFixture, "the flip clock saver counts down the print it
     REQUIRE(ss.is_active());
     CHECK(ss.clock().mode() == ClockMode::COUNTDOWN);
     CHECK(cards_text(ss.clock().face()) == "1:00:00");
+    // The 3:00 PM finish time is marked on the screen.
+    CHECK(lit_text_in(ss, ss.sim().layout().sub_meridiem_box) > 0);
 
     reported.print.phase = ClockPrintPhase::PAUSED;
     advance_saver(ss, 33);

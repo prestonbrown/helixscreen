@@ -153,6 +153,16 @@ TEST_CASE_METHOD(SaveModeFixture, "Save mode shows the defaults furniture and hi
     CHECK(lv_obj_has_state(lv_obj_find_by_name(ask, "toggle"), LV_STATE_CHECKED));
 }
 
+TEST_CASE_METHOD(SaveModeFixture, "The modal names its macro under the title",
+                 "[macro][macro_params][macro_param_defaults_modal]") {
+    show_run();
+    CHECK(std::string(lv_label_get_text(widget("modal_subtitle"))) == "MY_MACRO");
+    modal.hide();
+    process_lvgl(20);
+    show_unknown_run({});
+    CHECK(std::string(lv_label_get_text(widget("modal_subtitle"))) == "PY_LOAD");
+}
+
 TEST_CASE_METHOD(SaveModeFixture, "Run mode shows none of the save-mode furniture",
                  "[macro][macro_params][macro_param_defaults_modal]") {
     show_run();
@@ -231,9 +241,7 @@ TEST_CASE_METHOD(SaveModeFixture, "A press on the closing dialog reaches nothing
     CHECK(runs == 0);
 }
 
-// =============================================================================
 // UNKNOWN macros: the free-form KEY=VALUE text
-// =============================================================================
 
 TEST_CASE_METHOD(SaveModeFixture, "An UNKNOWN macro's saved values prefill one free-form field",
                  "[macro][macro_params][macro_param_defaults_modal]") {

@@ -12,7 +12,7 @@ extern "C" {
  * Thin C bridge so the display backends (which land in libhelix-display, and are
  * force-linked with --whole-archive into helix-splash / helix-watchdog) can raise
  * a telemetry anomaly WITHOUT depending on the heavy TelemetryManager singleton.
- * The real implementation (src/system/helix_display_telemetry.cpp) forwards to
+ * The real implementation (src/diagnostics/helix_display_telemetry.cpp) forwards to
  * TelemetryManager::record_error and links into the main binary; the splash and
  * watchdog binaries link a no-op stub (tools/helix_lvgl_anomaly_stub.cpp) because
  * they have no telemetry pipeline.

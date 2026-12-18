@@ -12,12 +12,13 @@
 #include "ui_event_safety.h"
 #include "ui_fan_control_overlay.h"
 #include "ui_modal.h"
-#include "ui_status_pill.h"
+#include "ui_row_text.h"
 #include "ui_utils.h"
 
 #include "app_globals.h"
 #include "config.h"
 #include "helix-xml/src/xml/lv_xml.h"
+#include "printer_fan_state.h"
 #include "printer_state.h"
 #include "ui/ui_widget_helpers.h"
 
@@ -29,12 +30,40 @@ namespace helix::settings {
 
 using helix::ui::find_required;
 
-void FanSettingsOverlay::register_callbacks() {
+void FanSettingsOverlay::register_rename_callbacks() {
     register_xml_callbacks({
         {"on_fan_rename_confirm", [](lv_event_t*) { get_fan_settings_overlay().confirm_rename(); }},
         {"on_fan_rename_cancel", [](lv_event_t*) { get_fan_settings_overlay().cancel_rename(); }},
+    });
+}
+
+void FanSettingsOverlay::register_callbacks() {
+    register_rename_callbacks();
+    register_xml_callbacks({
         {"on_chamber_air_targets_commit",
          [](lv_event_t*) { get_printer_state().chamber_air().commit_targets(); }},
+        {"on_fan_settings_row_clicked", on_row_clicked},
+    });
+}
+
+void FanSettingsOverlay::on_row_clicked(lv_event_t* e) {
+    auto& self = get_fan_settings_overlay();
+    const auto index = helix::ui::event_user_int(e);
+    if (!index || *index < 0 || static_cast<size_t>(*index) >= self.row_objects_.size())
+        return;
+    // Copied: renaming repopulates the rows and this list with them.
+    const std::string object_name = self.row_objects_[static_cast<size_t>(*index)];
+    lv_obj_t* label = find_required(lv_event_get_current_target_obj(e), "name_label", "Fans");
+    const char* current = label ? lv_label_get_text(label) : "";
+    self.handle_fan_rename(object_name, current ? current : "");
+}
+
+void FanSettingsOverlay::init_subjects() {
+    init_subjects_guarded([this]() {
+        UI_MANAGED_SUBJECT_INT(fan_count_, 0, "fan_settings_fan_count", subjects_);
+        UI_MANAGED_SUBJECT_INT(controllable_count_, 0, "fan_settings_controllable_count",
+                               subjects_);
+        UI_MANAGED_SUBJECT_INT(auto_count_, 0, "fan_settings_auto_count", subjects_);
     });
 }
 
@@ -46,13 +75,10 @@ lv_obj_t* FanSettingsOverlay::create(lv_obj_t* parent) {
     // Containers for dynamic row population
     controllable_list_ = find_required(overlay_root_, "controllable_fans_list", get_name());
     auto_list_ = find_required(overlay_root_, "auto_fans_list", get_name());
-    no_fans_placeholder_ = find_required(overlay_root_, "no_fans_placeholder", get_name());
     return overlay_root_;
 }
 
-// ============================================================================
 // LIFECYCLE HOOKS
-// ============================================================================
 
 void FanSettingsOverlay::on_activate() {
     OverlayBase::on_activate();
@@ -63,27 +89,12 @@ void FanSettingsOverlay::on_deactivating(DeactivateReason) {
     cancel_rename(); // Dismiss rename modal if open
 }
 
-// ============================================================================
 // FAN LIST POPULATION
-// ============================================================================
-
-void FanSettingsOverlay::update_section_count(const char* badge_name, size_t count) {
-    if (!overlay_root_)
-        return;
-
-    lv_obj_t* badge = lv_obj_find_by_name(overlay_root_, badge_name);
-    if (badge) {
-        char buf[16];
-        snprintf(buf, sizeof(buf), "%zu", count);
-        ui_status_pill_set_text(badge, buf);
-    }
-}
 
 void FanSettingsOverlay::populate_fan_list(lv_obj_t* list, bool controllable) {
     if (!list)
         return;
 
-    // Clear existing rows
     uint32_t child_count = lv_obj_get_child_count(list);
     for (int i = static_cast<int>(child_count) - 1; i >= 0; i--) {
         lv_obj_t* child = lv_obj_get_child(list, i);
@@ -102,45 +113,20 @@ void FanSettingsOverlay::populate_fan_list(lv_obj_t* list, bool controllable) {
         char speed_buf[16];
         snprintf(speed_buf, sizeof(speed_buf), "%d%%", fan.speed_percent);
 
-        // Create row from XML component
         const char* type_label = lv_tr(helix::fan_type_label(fan.type));
+        const std::string index = std::to_string(row_objects_.size());
         const char* attrs[] = {
-            "fan_name",   fan.display_name.c_str(), "fan_type",  type_label,
-            "fan_object", fan.object_name.c_str(),  "fan_speed", speed_buf,
-            nullptr,
+            "fan_type", type_label, "fan_speed", speed_buf, "index", index.c_str(), nullptr,
         };
         auto* row = static_cast<lv_obj_t*>(lv_xml_create(list, "fan_settings_row", attrs));
         if (!row) {
             spdlog::warn("[{}] Failed to create row for fan: {}", get_name(), fan.object_name);
             continue;
         }
-
-        // Wire click callback on the entire row for rename
-        {
-            auto* obj_name = new std::string(fan.object_name);
-            lv_obj_set_clickable(row, true);
-            // Touch feedback: dim on press
-            lv_obj_set_style_opa(row, LV_OPA_70, LV_PART_MAIN | LV_STATE_PRESSED);
-            lv_obj_add_event_cb(
-                row,
-                [](lv_event_t* e) {
-                    LVGL_SAFE_EVENT_CB_BEGIN("[FanSettingsOverlay] row clicked");
-                    auto* name = static_cast<std::string*>(lv_event_get_user_data(e));
-                    if (name) {
-                        lv_obj_t* r = lv_event_get_current_target_obj(e);
-                        lv_obj_t* label = helix::ui::find_required(r, "name_label", "Fans");
-                        const char* current = label ? lv_label_get_text(label) : "";
-                        get_fan_settings_overlay().handle_fan_rename(*name, current ? current : "");
-                    }
-                    LVGL_SAFE_EVENT_CB_END();
-                },
-                LV_EVENT_CLICKED, obj_name);
-
-            lv_obj_add_event_cb(
-                row,
-                [](lv_event_t* e) { delete static_cast<std::string*>(lv_event_get_user_data(e)); },
-                LV_EVENT_DELETE, obj_name);
-        }
+        // Fan names are printer data, and the user renames them here.
+        helix::ui::set_row_label_text(row, "name_label", fan.display_name.c_str());
+        helix::ui::set_row_label_text(row, "object_label", fan.object_name.c_str());
+        row_objects_.push_back(fan.object_name);
 
         ++count;
     }
@@ -166,35 +152,18 @@ void FanSettingsOverlay::populate_fans() {
         }
     }
 
-    // Update section badges
-    update_section_count("controllable_fan_count", controllable_count);
-    update_section_count("auto_fan_count", auto_count);
+    lv_subject_set_int(&controllable_count_, static_cast<int>(controllable_count));
+    lv_subject_set_int(&auto_count_, static_cast<int>(auto_count));
 
-    // Show/hide sections based on fan counts
-    lv_obj_t* controllable_section =
-        find_required(overlay_root_, "controllable_section", get_name());
-    lv_obj_t* auto_section = find_required(overlay_root_, "auto_section", get_name());
+    lv_subject_set_int(&fan_count_, static_cast<int>(fans.size()));
 
-    if (controllable_section) {
-        lv_obj_set_hidden(controllable_section, controllable_count == 0);
-    }
-    if (auto_section) {
-        lv_obj_set_hidden(auto_section, auto_count == 0);
-    }
-
-    // Show empty state if no fans at all
-    if (no_fans_placeholder_) {
-        lv_obj_set_hidden(no_fans_placeholder_, !fans.empty());
-    }
-
-    // Populate row lists
+    // Populate row lists. Rows in both index row_objects_.
+    row_objects_.clear();
     populate_fan_list(controllable_list_, true);
     populate_fan_list(auto_list_, false);
 }
 
-// ============================================================================
 // FAN RENAME
-// ============================================================================
 
 void FanSettingsOverlay::handle_fan_rename(const std::string& object_name,
                                            const std::string& current_name) {
@@ -258,20 +227,21 @@ void FanSettingsOverlay::confirm_rename() {
     const char* text = lv_textarea_get_text(input);
     std::string new_name = text ? text : "";
 
-    get_printer_state().fan_state().rename_fan(pending_rename_object_, new_name);
-    spdlog::info("[{}] Renamed '{}' -> '{}'", get_name(), pending_rename_object_, new_name);
-
+    const std::string object = pending_rename_object_;
     pending_rename_object_.clear();
 
     if (rename_modal_) {
         helix::ui::modal_hide(rename_modal_);
         rename_modal_ = nullptr;
     }
+    apply_fan_name(object, new_name);
+}
 
-    // Refresh settings list to show new name
-    if (overlay_root_) {
-        populate_fans();
-    }
+void apply_fan_name(const std::string& object_name, const std::string& name) {
+    get_printer_state().fan_state().rename_fan(object_name, name);
+    spdlog::info("[Fans] Renamed '{}' -> '{}'", object_name, name);
+    // The open page shows the new name.
+    get_fan_settings_overlay().refresh();
 }
 
 void FanSettingsOverlay::cancel_rename() {

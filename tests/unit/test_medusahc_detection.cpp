@@ -59,9 +59,7 @@ json controller_tn_objects() {
 
 } // namespace
 
-// ============================================================================
 // The capability itself
-// ============================================================================
 
 TEST_CASE("MedusaHC is detected from pin_watch alongside a tool changer",
           "[printer_discovery][medusahc]") {
@@ -127,9 +125,7 @@ TEST_CASE("MedusaHC capability resets between parses", "[printer_discovery][medu
     REQUIRE_FALSE(helix::toolchanger_addon::present(hw));
 }
 
-// ============================================================================
 // The changer that runs without klipper-toolchanger
-// ============================================================================
 
 TEST_CASE("a MedusaHC without klipper-toolchanger is still a changer",
           "[printer_discovery][medusahc]") {
@@ -200,9 +196,7 @@ TEST_CASE("medusahc_calibrate alone does not make a changer", "[printer_discover
     CHECK(hw.detected_ams_systems().empty());
 }
 
-// ============================================================================
 // Regression matrix — none of these may be re-typed by MedusaHC detection
-// ============================================================================
 
 TEST_CASE("MedusaHC detection never displaces another AMS system",
           "[printer_discovery][medusahc][regression]") {
@@ -276,7 +270,6 @@ TEST_CASE("MedusaHC detection never displaces another AMS system",
     }
 }
 
-// ============================================================================
 // The general multi-tool rule: more than one hot end, whoever built it
 //
 // Tool counts come from three sources, in descending authority: the [tool N]
@@ -286,7 +279,6 @@ TEST_CASE("MedusaHC detection never displaces another AMS system",
 // neither klipper-toolchanger nor a recognised extra gives off. Registering
 // AmsType::TOOL_CHANGER for those gives them slots, per-tool spool identity and
 // the filament panel's tool selector (prestonbrown/helixscreen#1350).
-// ============================================================================
 
 namespace {
 

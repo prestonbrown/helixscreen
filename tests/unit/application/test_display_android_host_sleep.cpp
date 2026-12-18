@@ -135,9 +135,7 @@ SleepMechanism legacy_mechanism(bool use_hardware_blank, bool can_power_off) {
 
 } // namespace
 
-// ============================================================================
 // The pure selector
-// ============================================================================
 
 TEST_CASE("Android idle sleep hands the panel to the OS instead of painting an overlay",
           "[application][display][sleep][android][1245]") {
@@ -180,6 +178,41 @@ TEST_CASE("host sleep is the last resort — real panel control still wins",
             SleepMechanism::PanelPowerOff);
 }
 
+TEST_CASE("an Android kiosk tablet sleeps behind the overlay, never by host sleep",
+          "[application][display][sleep][android][kiosk]") {
+    // A kiosk keeps Android awake on purpose, so host sleep would freeze the last frame
+    // on a lit panel. Every finite timeout takes the overlay.
+    for (int timeout : {1, 60, 3600}) {
+        CAPTURE(timeout);
+        REQUIRE(helix::select_sleep_mechanism(true, false, false, timeout, true) ==
+                SleepMechanism::SoftwareOverlay);
+    }
+    REQUIRE(helix::select_sleep_mechanism(true, false, false, 0, true) ==
+            SleepMechanism::SoftwareOverlay);
+
+    // Real panel control still wins over the overlay.
+    REQUIRE(helix::select_sleep_mechanism(true, true, false, 60, true) ==
+            SleepMechanism::HardwareBlank);
+    REQUIRE(helix::select_sleep_mechanism(true, false, true, 60, true) ==
+            SleepMechanism::PanelPowerOff);
+
+    // A non-kiosk Android device keeps host sleep.
+    REQUIRE(helix::select_sleep_mechanism(true, false, false, 60, false) ==
+            SleepMechanism::HostSleep);
+}
+
+TEST_CASE("the kiosk input changes nothing off Android", "[application][display][sleep][kiosk]") {
+    for (bool hw_blank : {false, true}) {
+        for (bool power_off : {false, true}) {
+            for (int timeout : {-1, 0, 60}) {
+                CAPTURE(hw_blank, power_off, timeout);
+                REQUIRE(helix::select_sleep_mechanism(false, hw_blank, power_off, timeout, true) ==
+                        legacy_mechanism(hw_blank, power_off));
+            }
+        }
+    }
+}
+
 TEST_CASE("non-Android sleep selection is bit-for-bit the pre-#1245 behaviour",
           "[application][display][sleep][1245]") {
     // Exhaustive over the whole input space: with is_android=false the selector
@@ -196,9 +229,7 @@ TEST_CASE("non-Android sleep selection is bit-for-bit the pre-#1245 behaviour",
     }
 }
 
-// ============================================================================
 // Suspend/resume self-heal — m_display_sleeping must not stick
-// ============================================================================
 
 TEST_CASE("a suspend/resume cycle while host-sleeping forces a wake",
           "[application][display][sleep][android][1245]") {
@@ -221,9 +252,7 @@ TEST_CASE("a suspend/resume cycle while host-sleeping forces a wake",
     REQUIRE_FALSE(helix::host_sleep_needs_wake(false, 7, 7));
 }
 
-// ============================================================================
 // Wiring — enter_sleep()/restore must go through the selector
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "enter_sleep records the selected mechanism (overlay on host)",
                  "[application][display][sleep][1245]") {

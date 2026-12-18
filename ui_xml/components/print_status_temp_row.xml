@@ -1,0 +1,47 @@
+<?xml version="1.0"?>
+<!-- Copyright (C) 2025-2026 356C LLC -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Nozzle, bed and chamber as current / target on one line, for the Print
+     Status tile's largest size. The nozzle is the active extruder. Each reading
+     opens its temperature graph. -->
+<component>
+  <view extends="lv_obj"
+        width="100%" height="content" style_pad_all="0" flex_flow="row" style_pad_gap="#space_sm"
+        style_flex_main_place="space_evenly" style_flex_cross_place="center" scrollable="false" clickable="false"
+        event_bubble="true">
+    <lv_obj width="content"
+            height="content" style_pad_all="0" flex_flow="row" style_pad_gap="#space_xs" style_flex_cross_place="center"
+            scrollable="false" clickable="false" event_bubble="true">
+      <nozzle_icon size="sm" clickable="false" event_bubble="true"/>
+      <temp_display name="ps_nozzle_temp"
+                    size="xs" show_target="true" bind_current="extruder_temp" bind_target="extruder_target"
+                    hide_target_below_bp="small" event_cb="on_print_status_nozzle_temp_clicked"/>
+    </lv_obj>
+    <lv_obj width="content"
+            height="content" style_pad_all="0" flex_flow="row" style_pad_gap="#space_xs" style_flex_cross_place="center"
+            scrollable="false" clickable="false" event_bubble="true">
+      <heater_icon src="radiator" glyph_name="bed_icon_glyph" size="sm"/>
+      <temp_display name="ps_bed_temp"
+                    size="xs" show_target="true" bind_current="bed_temp" bind_target="bed_target"
+                    hide_target_below_bp="small" event_cb="on_print_status_bed_temp_clicked"/>
+    </lv_obj>
+    <lv_obj width="content"
+            height="content" style_pad_all="0" flex_flow="row" style_pad_gap="#space_xs" style_flex_cross_place="center"
+            scrollable="false" clickable="false" event_bubble="true">
+      <bind_flag_if_eq subject="printer_has_chamber" flag="hidden" ref_value="0"/>
+      <heater_icon src="fridge_industrial" glyph_name="chamber_icon_glyph" size="sm"/>
+      <!-- A chamber with a heater shows its target; a sensor-only chamber shows none. -->
+      <temp_display name="ps_chamber_temp"
+                    size="xs" show_target="true" bind_current="chamber_temp" bind_target="chamber_effective_target"
+                    bind_mode="chamber_mode" hide_target_below_bp="small"
+                    event_cb="on_print_status_chamber_temp_clicked">
+        <bind_flag_if_eq subject="printer_has_chamber_heater" flag="hidden" ref_value="0"/>
+      </temp_display>
+      <temp_display name="ps_chamber_temp_sensor_only"
+                    size="xs" show_target="false" bind_current="chamber_temp"
+                    event_cb="on_print_status_chamber_temp_clicked">
+        <bind_flag_if_eq subject="printer_has_chamber_heater" flag="hidden" ref_value="1"/>
+      </temp_display>
+    </lv_obj>
+  </view>
+</component>

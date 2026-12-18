@@ -2,6 +2,7 @@
 
 #include "ui_filament_mapping_modal.h"
 
+#include "ui_callback_helpers.h"
 #include "ui_fonts.h"
 #include "ui_row_text.h"
 #include "ui_swatch.h"
@@ -15,6 +16,7 @@
 #include "lvgl.h"
 #include "settings_manager.h"
 #include "subject_managed_panel.h"
+#include "system/usage_actions.h"
 #include "theme_manager.h"
 #include "ui/ui_widget_helpers.h"
 
@@ -68,11 +70,10 @@ void init_note_subjects() {
 FilamentMappingModal::FilamentMappingModal() {
     init_note_subjects();
     lv_xml_register_event_cb(nullptr, "filament_mapping_row_cb", row_clicked_cb);
+    lv_xml_register_event_cb(nullptr, "filament_mapping_auto_toggle_cb", auto_toggle_cb);
 }
 
-// ============================================================================
 // Configuration
-// ============================================================================
 
 void FilamentMappingModal::set_tool_info(const std::vector<helix::GcodeToolInfo>& tools) {
     tool_info_ = tools;
@@ -94,9 +95,7 @@ void FilamentMappingModal::set_start_macro_note(std::string note) {
     start_macro_note_ = std::move(note);
 }
 
-// ============================================================================
 // Modal lifecycle
-// ============================================================================
 
 void FilamentMappingModal::on_show() {
     wire_ok_button("btn_primary");
@@ -116,9 +115,9 @@ void FilamentMappingModal::on_show() {
     // published by rebuild_rows(), which every change to the picks goes through.
     lv_subject_set_string(&note_subjects().text, start_macro_note_.c_str());
 
-    tool_list_ = find_widget("mapping_tool_list");
+    tool_list_ = find_widget("mapping_tool_rows");
     if (!tool_list_) {
-        spdlog::warn("[FilamentMappingModal] Could not find mapping_tool_list widget");
+        spdlog::warn("[FilamentMappingModal] Could not find mapping_tool_rows widget");
         return;
     }
 
@@ -129,6 +128,7 @@ void FilamentMappingModal::on_show() {
 }
 
 void FilamentMappingModal::on_ok() {
+    helix::usage::count(helix::usage::Action::FilamentMappingConfirmed);
     if (on_updated_cb_) {
         on_updated_cb_(mappings_);
     }
@@ -158,9 +158,7 @@ void FilamentMappingModal::revert() {
     }
 }
 
-// ============================================================================
 // Row building
-// ============================================================================
 
 void FilamentMappingModal::rebuild_rows() {
     lv_subject_set_int(
@@ -175,13 +173,9 @@ void FilamentMappingModal::rebuild_rows() {
     slot_picker_.hide();
 
     helix::ui::safe_clean_children(tool_list_);
-    toggle_switch_ = nullptr;
 
     trigger_widgets_.clear();
     trigger_widgets_.resize(mappings_.size(), nullptr);
-
-    // Toggle row first, then tool rows
-    create_toggle_row();
 
     for (size_t i = 0; i < mappings_.size(); ++i) {
         create_tool_row(static_cast<int>(i));
@@ -244,9 +238,9 @@ lv_obj_t* FilamentMappingModal::create_tool_row(int tool_index) {
 
     if (mapped && !mapped->is_empty) {
         if (auto* chosen_swatch = helix::ui::find_required(row, "chosen_swatch", get_name())) {
-            helix::ui::apply_swatch_color(chosen_swatch, mapped->color_rgb,
-                                          mapped->multi_color_hexes,
-                                          helix::ui::swatch_finish(mapped->finish));
+            helix::ui::apply_swatch_color(
+                chosen_swatch, mapped->color_rgb, mapped->multi_color_hexes,
+                helix::ui::swatch_finish(mapped->finish), mapped->translucent);
         }
     } else if (mapped_to_empty) {
         if (auto* empty_swatch = helix::ui::find_required(row, "chosen_swatch_empty", get_name())) {
@@ -257,22 +251,11 @@ lv_obj_t* FilamentMappingModal::create_tool_row(int tool_index) {
     return row;
 }
 
-// ============================================================================
 // Display text helpers
-// ============================================================================
 
 const helix::AvailableSlot*
 FilamentMappingModal::find_mapped_slot(const helix::ToolMapping& mapping) const {
-    if (mapping.is_auto || mapping.mapped_slot < 0) {
-        return nullptr;
-    }
-    for (const auto& slot : available_slots_) {
-        if (slot.slot_index == mapping.mapped_slot &&
-            slot.backend_index == mapping.mapped_backend) {
-            return &slot;
-        }
-    }
-    return nullptr;
+    return helix::FilamentMapper::resolve_mapped_slot(mapping, available_slots_);
 }
 
 std::string FilamentMappingModal::get_slot_display_text(const helix::ToolMapping& mapping) const {
@@ -280,7 +263,7 @@ std::string FilamentMappingModal::get_slot_display_text(const helix::ToolMapping
         return lv_tr("Auto");
     }
 
-    if (mapping.mapped_slot < 0) {
+    if (!mapping.names_source()) {
         return lv_tr("Unmapped");
     }
 
@@ -292,12 +275,13 @@ std::string FilamentMappingModal::get_slot_display_text(const helix::ToolMapping
     // No AvailableSlot here to carry a noun, so the active printer answers for
     // it. lane_label() spells the whole label, so there is no buffer here for a
     // translated noun to overrun.
+    if (mapping.mapped_slot == helix::ui::kExternalSpoolSlot) {
+        return helix::FilamentMapper::external_spool_name();
+    }
     return helix::ui::active_tool_lane_label(helix::ui::active_lane_noun(), mapping.mapped_slot);
 }
 
-// ============================================================================
 // Row tap -> slot picker
-// ============================================================================
 
 void FilamentMappingModal::row_clicked_cb(lv_event_t* e) {
     auto* self = Modal::from_event<FilamentMappingModal>(e);
@@ -347,49 +331,14 @@ void FilamentMappingModal::on_slot_selected(int tool_index,
     rebuild_rows();
 }
 
-// ============================================================================
 // Toggle: keep current assignments
-// ============================================================================
 
-void FilamentMappingModal::create_toggle_row() {
-    if (!tool_list_) {
+void FilamentMappingModal::auto_toggle_cb(lv_event_t* e) {
+    auto* self = Modal::from_event<FilamentMappingModal>(e);
+    if (!self) {
         return;
     }
-
-    int32_t row_pad_v = theme_manager_get_spacing("space_sm");
-
-    // Row container
-    lv_obj_t* row = lv_obj_create(tool_list_);
-    lv_obj_remove_style_all(row);
-    lv_obj_set_size(row, LV_PCT(100), LV_SIZE_CONTENT);
-    lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
-    lv_obj_set_style_flex_main_place(row, LV_FLEX_ALIGN_SPACE_BETWEEN, 0);
-    lv_obj_set_style_flex_cross_place(row, LV_FLEX_ALIGN_CENTER, 0);
-    lv_obj_set_style_pad_ver(row, row_pad_v, 0);
-    lv_obj_set_style_pad_hor(row, 0, 0);
-    lv_obj_set_scrollable(row, false);
-
-    // Label
-    lv_obj_t* label = lv_label_create(row);
-    lv_label_set_text(label, lv_tr("Map to closest colors with matching material"));
-    lv_obj_set_flex_grow(label, 1);
-    lv_obj_set_style_text_font(label, theme_manager_get_font("font_body"), 0);
-    lv_obj_set_style_text_color(label, theme_manager_get_color("text"), 0);
-
-    // Switch
-    toggle_switch_ = lv_switch_create(row);
-    if (auto_color_map_) {
-        lv_obj_add_state(toggle_switch_, LV_STATE_CHECKED);
-    }
-
-    lv_obj_add_event_cb(
-        toggle_switch_,
-        [](lv_event_t* e) {
-            auto* self = static_cast<FilamentMappingModal*>(lv_event_get_user_data(e));
-            bool checked = lv_obj_has_state(self->toggle_switch_, LV_STATE_CHECKED);
-            self->on_toggle_changed(checked);
-        },
-        LV_EVENT_VALUE_CHANGED, this);
+    self->on_toggle_changed(helix::ui::event_checked(e));
 }
 
 void FilamentMappingModal::on_toggle_changed(bool auto_color) {

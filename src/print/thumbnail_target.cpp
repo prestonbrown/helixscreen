@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cstdint>
 
 namespace helix {
 
@@ -34,6 +35,34 @@ void ThumbnailProcessor::set_card_size_hint(int card_width, int card_height) {
     }
     g_card_hint_width.store(card_width, std::memory_order_relaxed);
     g_card_hint_height.store(card_height, std::memory_order_relaxed);
+}
+
+ThumbnailScalePlan plan_thumbnail_scale(int src_w, int src_h, const ThumbnailTarget& target) {
+    ThumbnailScalePlan plan;
+    plan.crop_w = src_w;
+    plan.crop_h = src_h;
+    if (target.fit == ThumbnailFit::Cover) {
+        // The centered window of the source with the box's shape, scaled to the box.
+        const int64_t w = src_w;
+        const int64_t h = src_h;
+        if (w * target.height > h * target.width) {
+            plan.crop_w = static_cast<int>(
+                std::clamp<int64_t>((h * target.width + target.height / 2) / target.height, 1, w));
+            plan.crop_x = (src_w - plan.crop_w) / 2;
+        } else {
+            plan.crop_h = static_cast<int>(
+                std::clamp<int64_t>((w * target.height + target.width / 2) / target.width, 1, h));
+            plan.crop_y = (src_h - plan.crop_h) / 2;
+        }
+        plan.out_w = target.width;
+        plan.out_h = target.height;
+        return plan;
+    }
+    const float scale = std::min(static_cast<float>(target.width) / static_cast<float>(src_w),
+                                 static_cast<float>(target.height) / static_cast<float>(src_h));
+    plan.out_w = std::max(static_cast<int>(static_cast<float>(src_w) * scale), 1);
+    plan.out_h = std::max(static_cast<int>(static_cast<float>(src_h) * scale), 1);
+    return plan;
 }
 
 ThumbnailTarget ThumbnailProcessor::get_target_for_card(int card_width, int card_height) {

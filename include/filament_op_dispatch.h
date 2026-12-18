@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include "ams_error.h"
 #include "ams_types.h"
+#include "external_spool_slot.h"
 
 namespace helix::ui {
 
@@ -25,10 +27,12 @@ enum class FilamentTier {
 /// Why a plan declined to dispatch. Each maps to different caller-side copy.
 enum class FilamentRefusal {
     None,
-    SelectSlot,    ///< Load: the backend wants a slot and none resolved
-    NothingLoaded, ///< Unload: the selected slot has no filament to pull
-    BypassLoaded,  ///< Load: a lane was asked for, but the bypass spool still
-                   ///< crosses the toolhead and only a hand can clear it
+    SelectSlot,     ///< Load: the backend wants a slot and none resolved
+    NothingLoaded,  ///< Unload: the selected slot has no filament to pull
+    BypassLoaded,   ///< Load: a lane was asked for, but the bypass spool still
+                    ///< crosses the toolhead and only a hand can clear it
+    BackendRefused, ///< Load: the backend would refuse this lane now;
+                    ///< FilamentOpPlan::backend_refusal says why
 };
 
 /// Which backend entry point tier 1 should call. Load is NOT always
@@ -46,6 +50,8 @@ struct FilamentOpPlan {
     FilamentRefusal refusal = FilamentRefusal::None;
     AmsCall ams_call = AmsCall::None;
     int ams_arg = -1; ///< Slot index, or tool number when ams_call == ChangeTool
+    /// The backend's own error, set only for FilamentRefusal::BackendRefused.
+    helix::AmsError backend_refusal{};
 };
 
 /**
@@ -80,6 +86,9 @@ struct BackendCaps {
     /// AmsBackend::load_swaps_seated_lane(): Load clears the seated lane itself,
     /// so a swap is still a Load and never a change_tool().
     bool load_swaps_seated_lane = false;
+    /// AmsBackend::can_load_lane(target_slot), read only for a lane target.
+    /// Success unless the backend would refuse that load right now.
+    helix::AmsError lane_load_refusal{};
 };
 
 /**
@@ -119,6 +128,14 @@ struct BackendCaps {
         return {FilamentTier::Macro, FilamentRefusal::None, AmsCall::None, target_slot};
     }
 
+    // A refusal the backend can answer in advance is decided before any tier,
+    // so no surface heats or homes for a load that will not be sent. It
+    // outranks BypassLoaded: the backend names the state the user must change.
+    if (caps.present && target_slot >= 0 && !caps.lane_load_refusal.success()) {
+        return {FilamentTier::Refused, FilamentRefusal::BackendRefused, AmsCall::None, target_slot,
+                caps.lane_load_refusal};
+    }
+
     // Bypass turns requires_slot_selection_for_load() off, which is right when
     // the op targets the bypass spool and wrong when the user named a lane.
     // Falling through would send the EXTERNAL holder's macro with no argument at
@@ -151,8 +168,9 @@ struct BackendCaps {
         // and backend agree (#968).
         //
         // Exempt: a backend whose load_filament() clears the seated lane itself
-        // (AFC's `CHANGE_TOOL LANE={n}`) gets the Load. Its change_tool() may only
-        // mount a head and move no filament.
+        // gets the Load: AFC's `CHANGE_TOOL LANE={n}` (its change_tool() may only
+        // mount a head and move no filament), and Happy Hare, whose load picks
+        // the tool mapped to the gate the way its own MMU_CHANGE_TOOL GATE= does.
         //
         // An unmapped target slot has no tool number to change to, so it falls
         // through to the plain load below rather than synthesising an unload.
@@ -168,11 +186,8 @@ struct BackendCaps {
         //     toolchange verb (unload + load).
         //   - CFS cannot reach it — its slots are mapped 1:1 to tools, so
         //     mapped_tool is never < 0.
-        // Happy Hare is the one backend whose load_filament() is a plain
-        // `MMU_LOAD GATE={n}`, and it is also the one the UI is forbidden to help:
-        // allows_implicit_chaining() is false there precisely so the screen sends
-        // one command per user action and lets the firmware refuse (#1229). An
-        // unasked-for eject is the harm that rule exists to prevent.
+        //   - Happy Hare cannot reach it: it swaps the seated lane itself, and
+        //     refuses an unmapped gate the selector is not on up front.
         if (caps.needs_unload_before_load && !caps.load_swaps_seated_lane &&
             sys.current_slot != target_slot) {
             const SlotInfo* slot_info = sys.get_slot_global(target_slot);
@@ -190,12 +205,24 @@ struct BackendCaps {
     return {FilamentTier::RawGcode, FilamentRefusal::None, AmsCall::None, target_slot};
 }
 
-/// Slot sentinel meaning "the external / bypass spool", not an AMS lane. Every
-/// backend that supports bypass reports it as current_slot == -2 (AFC from
-/// bypass_state, Happy Hare from its selector, CFS from
-/// derive_stock_bypass_locked), so it is the one negative slot that names a real
-/// physical target rather than "nothing resolved".
-inline constexpr int kExternalSpoolSlot = -2;
+/// Whether this load replaces a lane seated at the toolhead: a tool change, or a
+/// Load on a backend whose load clears the seated lane itself. The step bar
+/// shows a swap's steps for it.
+[[nodiscard]] inline bool load_is_swap(const FilamentOpPlan& plan, const AmsSystemInfo& sys,
+                                       const BackendCaps& caps, int target_slot) {
+    if (plan.ams_call == AmsCall::ChangeTool) {
+        return true;
+    }
+    return plan.ams_call == AmsCall::Load && caps.load_swaps_seated_lane && sys.filament_loaded &&
+           sys.current_slot != target_slot;
+}
+
+/// Whether a plan runs on whichever head is mounted. The macro and raw-gcode
+/// tiers name no tool, so a printer with several heads must mount the target
+/// first; a backend call mounts its own, and a refusal sends nothing.
+[[nodiscard]] inline bool plan_runs_on_mounted_head(const FilamentOpPlan& plan) {
+    return plan.tier == FilamentTier::Macro || plan.tier == FilamentTier::RawGcode;
+}
 
 /// Slot sentinel meaning "the active head: whatever the firmware has at the
 /// nozzle", reached when no lane resolved (current_slot is -1). The sidebar's

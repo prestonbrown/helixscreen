@@ -1,7 +1,7 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# Meta-tests for scripts/check_overlay_width.py — the overlay width gate.
+# Meta-tests for the overlay-width rule of scripts/check_xml_rules.py.
 #
 # The gate exists because the two overlay widths encode destination-vs-transient
 # layer, and which one an overlay gets depends on how the user reached it. The
@@ -16,7 +16,10 @@
 # constant, and widget_catalog_overlay legitimately sets width="70%". A gate
 # that fired on those would be noise on every XML commit and get switched off.
 
-GATE="scripts/check_overlay_width.py"
+load helpers
+
+GATE="scripts/check_xml_rules.py --rule overlay-width"
+GATE_ABS="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)/scripts/check_xml_rules.py"
 
 setup() {
     cd "$BATS_TEST_DIRNAME/../.." || return 1
@@ -28,10 +31,10 @@ setup() {
 run_gate() {
     local name="$1" body="$2"
     printf '%s\n' "$body" > "$FIXTURE_DIR/$name.xml"
-    run python3 "$GATE" "$FIXTURE_DIR/$name.xml"
+    run python3 $GATE "$FIXTURE_DIR/$name.xml"
 }
 
-# ---------------------------------------------------------------- must catch
+# must catch
 
 @test "flags an overlay_panel hand-picking the destination width" {
     run_gate dest '<component>
@@ -68,7 +71,7 @@ run_gate() {
     [ "$status" -eq 1 ]
 }
 
-# ---------------------------------------------------------------- must ignore
+# must ignore
 
 @test "silent on an overlay_panel with no width attribute" {
     run_gate clean '<component>
@@ -105,49 +108,16 @@ run_gate() {
     [ "$status" -eq 0 ]
 }
 
-# ------------------------------------------------------- --staged-only content
-#
-# --staged-only picks its file SET from `git diff --cached`, but must read
-# each file's STAGED content (the index blob), not the working tree. Stage a
-# violation and then revert the working file to something clean, and a gate
-# that reads the working tree reports nothing while the bad blob commits.
-
-GATE_ABS="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)/scripts/check_overlay_width.py"
-
-setup_tmp_repo() {
-    TMP_REPO="$(mktemp -d "${BATS_TEST_TMPDIR:-${BATS_TMPDIR:-/tmp}}/overlay-width-XXXXXX")"
-    cd "$TMP_REPO" || return 1
-    git init -q
-    git config user.email "test@example.com"
-    git config user.name "Test"
-    mkdir -p ui_xml
-    printf '<component>\n  <view name="x" extends="overlay_panel" title="X"/>\n</component>\n' \
-        > ui_xml/base.xml
-    git add -A && git commit -qm base
-}
-
-@test "--staged-only catches a violation in the STAGED blob, not a reverted working file" {
-    setup_tmp_repo
-    printf '<component>\n  <view name="x" extends="overlay_panel" width="#overlay_width_destination" title="X"/>\n</component>\n' \
-        > ui_xml/base.xml
-    git add ui_xml/base.xml
-    printf '<component>\n  <view name="x" extends="overlay_panel" title="X"/>\n</component>\n' \
-        > ui_xml/base.xml
-    run python3 "$GATE_ABS" --staged-only
+@test "a whole-tree run from a root under .worktrees/ scans it; a nested .worktrees/ is not" {
+    local root bad='<component>
+  <view name="x" extends="overlay_panel" width="#overlay_width_destination" title="X"/>
+</component>'
+    root="$(make_worktree_root)"
+    printf '%s\n' "$bad" > "$root/ui_xml/own_overlay.xml"
+    mkdir -p "$root/ui_xml/.worktrees/other"
+    printf '%s\n' "$bad" > "$root/ui_xml/.worktrees/other/peer_overlay.xml"
+    run bash -c 'cd "$1" && python3 "$2" --rule overlay-width' _ "$root" "$GATE_ABS"
     [ "$status" -eq 1 ]
-    [[ "$output" == *"overlay_width_destination"* ]]
-}
-
-@test "--staged-only stays silent on a clean staged file with a dirty violation on disk" {
-    setup_tmp_repo
-    # Genuinely different from the base commit (an added title_tag=), so the
-    # file shows up as staged at all - content byte-identical to HEAD stages
-    # nothing for git to report, which would pass this test for free.
-    printf '<component>\n  <view name="x" extends="overlay_panel" title="X" title_tag="X"/>\n</component>\n' \
-        > ui_xml/base.xml
-    git add ui_xml/base.xml
-    printf '<component>\n  <view name="x" extends="overlay_panel" width="#overlay_width_destination" title="X"/>\n</component>\n' \
-        > ui_xml/base.xml
-    run python3 "$GATE_ABS" --staged-only
-    [ "$status" -eq 0 ]
+    contains "ui_xml/own_overlay.xml" "$output"
+    lacks "peer_overlay.xml" "$output"
 }

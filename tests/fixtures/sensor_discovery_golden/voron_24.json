@@ -85,12 +85,12 @@
       "timelapse",
       "mmu",
       "mmu_machine",
+      "save_variables",
       "cartographer",
       "probe",
       "filament_switch_sensor runout_sensor"
     ],
     "sensors": [
-      "temperature_sensor chamber",
       "temperature_sensor chamber",
       "temperature_sensor raspberry_pi",
       "temperature_sensor mcu_temp",
@@ -254,6 +254,9 @@
       "temperature",
       "humidity"
     ],
+    "cartographer": [
+      "touch"
+    ],
     "controller_fan controller_fan": [
       "speed",
       "rpm"
@@ -271,9 +274,15 @@
       "temperature",
       "target",
       "power",
-      "pressure_advance",
       "nozzle_diameter",
-      "nozzle_volume_type"
+      "nozzle_volume_type",
+      "pressure_advance",
+      "pressure_advance_model",
+      "linear_advance",
+      "nonlinear_offset",
+      "linearization_velocity",
+      "time_offset",
+      "smooth_time"
     ],
     "fan": [
       "speed",
@@ -370,6 +379,9 @@
       "filament",
       "action",
       "reason_for_pause",
+      "pause_hint",
+      "hotend_off_time",
+      "idle_timeout_time",
       "filament_pos",
       "gate_status",
       "gate_color_rgb",
@@ -403,13 +415,24 @@
       "sync_drive",
       "spoolman_support",
       "pending_spool_id",
+      "pending_spool_id_timeout",
+      "gate_td",
+      "gate_td1_color",
       "espooler_active",
       "espooler",
       "tangle_prevention",
       "num_toolchanges",
       "slicer_tool_map",
       "toolchange_purge_volume",
-      "leds"
+      "leds",
+      "gate_remaining_weight",
+      "gate_initial_weight",
+      "drying",
+      "enabled",
+      "is_homed",
+      "next_tool",
+      "print_state",
+      "homing"
     ],
     "motion_report": [
       "live_position",
@@ -445,6 +468,7 @@
       "z_offset",
       "name"
     ],
+    "save_variables": null,
     "stepper_enable": [
       "steppers"
     ],

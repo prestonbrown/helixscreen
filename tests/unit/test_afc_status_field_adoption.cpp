@@ -112,9 +112,7 @@ json pre_807_state() {
 
 } // namespace
 
-// ============================================================================
 // #1149 — extruder_temp
-// ============================================================================
 
 TEST_CASE("AFC's per-lane extruder_temp becomes the slot's nozzle temperature",
           "[ams][afc][1149]") {
@@ -176,9 +174,7 @@ TEST_CASE("an absent extruder_temp leaves the previous nozzle temperature alone"
     CHECK(afc.get_slot_info(0).nozzle_temp_max == 250);
 }
 
-// ============================================================================
 // #1175 — the readers upstream has not shipped
-// ============================================================================
 
 // The checklist item: a pre-#807 printer must still report cleanly. Absence of
 // the key must leave afc_version_ at its "unknown" default, not blank it or

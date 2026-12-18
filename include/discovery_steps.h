@@ -2,19 +2,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
-#include "hardware_validator.h"
 #include "i_moonraker_api.h"
 #include "i_moonraker_client.h"
 #include "job_queue_state.h"
 #include "json_fwd.h"
 #include "lvgl/lvgl.h"
 #include "print_lifecycle_state.h"
-#include "printer_discovery.h"
 
 #include <cstddef>
-#include <optional>
 
 namespace helix {
+
+class PrinterDiscovery;
 
 class HardwareSetupPrompter;
 
@@ -34,7 +33,8 @@ class HardwareSetupPrompter;
 struct DiscoveryContext {
     IMoonrakerAPI& api;
     IMoonrakerClient& client;
-    /// api.hardware(): the hardware this pass discovered. Steps read hardware from here,
+    /// api.hardware(), PrinterState's live discovery: the hardware this pass discovered
+    /// once set_hardware_step has run, the first step. Steps read hardware from here,
     /// never from `snapshot`.
     const PrinterDiscovery& hw;
     /// The BG-thread copy of the hardware. set_hardware_step moves it into PrinterState,
@@ -58,8 +58,9 @@ struct DiscoveryContext {
 
     /// Written by the acknowledge step, read by the prompt step.
     bool hardware_setup_deferred = false;
-    /// Created by the validate step; the snapshot step closes it after the prompts.
-    std::optional<HardwareValidator> validator;
+    /// The client's generation for `status`, read as the subscribe response landed;
+    /// the replay presents it (IMoonrakerClient::replay_status_snapshot).
+    uint64_t status_generation = 0;
 };
 
 struct DiscoveryStep {

@@ -13,7 +13,9 @@
 # Every long_pressed handler is found and its body read:
 #   - XML  <event_cb trigger="long_pressed" callback="NAME"/>, NAME resolved through
 #     the C++ registration that names it ("NAME", lambda-or-function). A $prop callback
-#     is resolved through every instance of the component that sets the prop.
+#     is resolved through every instance of the component that sets the prop: an XML
+#     element, or a C++ attribute pair ("prop", "NAME") in a source that names the
+#     component (the lv_xml_create() attrs of a row built at run time).
 #   - C++  lv_obj_add_event_cb(obj, FN, LV_EVENT_LONG_PRESSED, ...).
 # A body passes when it calls end_press( or carries `HOLD_DECLINES_OK: <reason>` (a
 # gesture machine that needs the release, such as the keyboard's alternates popover).
@@ -31,10 +33,13 @@
 from __future__ import annotations
 
 import argparse
+import functools
 import re
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
+
+from source_strip import blank_cxx
 
 PASS_MARKERS = ("end_press(", "HOLD_DECLINES_OK")
 
@@ -42,40 +47,24 @@ CPP_REGISTRATION = re.compile(
     r"lv_obj_add_event_cb\(\s*[^,]+,\s*&?([A-Za-z_][\w:]*)\s*,\s*LV_EVENT_LONG_PRESSED\b")
 
 
-def skip_literal(text: str, i: int) -> int:
-    """Index just past the string/char literal or comment starting at i, else i."""
-    if text.startswith("//", i):
-        end = text.find("\n", i)
-        return len(text) if end < 0 else end
-    if text.startswith("/*", i):
-        end = text.find("*/", i + 2)
-        return len(text) if end < 0 else end + 2
-    if text[i] in "\"'":
-        quote = text[i]
-        j = i + 1
-        while j < len(text) and text[j] != quote:
-            j += 2 if text[j] == "\\" else 1
-        return j + 1
-    return i
+@functools.lru_cache(maxsize=None)
+def _blanked(text: str) -> str:
+    return blank_cxx(text)
 
 
 def brace_body(text: str, open_idx: int) -> str | None:
-    """The text from the '{' at open_idx through its matching '}'."""
+    """The text from the '{' at open_idx through its matching '}'. Braces inside
+    comments and literals do not count."""
+    code = _blanked(text)
     depth = 0
-    i = open_idx
-    while i < len(text):
-        j = skip_literal(text, i)
-        if j != i:
-            i = j
-            continue
-        c = text[i]
+    for i in range(open_idx, len(code)):
+        c = code[i]
         if c == "{":
             depth += 1
         elif c == "}":
             depth -= 1
             if depth == 0:
                 return text[open_idx:i + 1]
-        i += 1
     return None
 
 
@@ -110,6 +99,8 @@ def function_body(sources: dict[Path, str], name: str, near: Path | None = None)
     order = sorted(sources, key=lambda p: p != near)
     for path in order:
         text = sources[path]
+        if bare not in text:  # the regex costs a scan per word; most files lack the name
+            continue
         m = pattern.search(text)
         if m:
             body = brace_body(text, m.end() - 1)
@@ -140,12 +131,16 @@ def registered_body(sources: dict[Path, str], name: str) -> str | None:
             if rest.startswith("["):
                 return lambda_body(text, m.end())
             ident = re.match(r"&?([A-Za-z_][\w:]*)", rest)
-            if ident:
-                return function_body(sources, ident.group(1), path)
+            # The name also appears where it is set as an attribute value
+            # ("prop", "NAME", nullptr); only a registration resolves to a body.
+            body = function_body(sources, ident.group(1), path) if ident else None
+            if body is not None:
+                return body
     return None
 
 
-def xml_hold_callbacks(xml_root: Path) -> tuple[list[tuple[str, str]], list[str]]:
+def xml_hold_callbacks(xml_root: Path, sources: dict[Path, str] | None = None
+                       ) -> tuple[list[tuple[str, str]], list[str]]:
     """(where, callback name) for every long_pressed event_cb; plus parse errors."""
     found: list[tuple[str, str]] = []
     errors: list[str] = []
@@ -170,6 +165,11 @@ def xml_hold_callbacks(xml_root: Path) -> tuple[list[tuple[str, str]], list[str]
         use = re.compile(r"<" + re.escape(component) + r"\b[^>]*\b" + re.escape(prop) +
                          r'="([^"$]+)"')
         names = {m.group(1) for text in texts.values() for m in use.finditer(text)}
+        attr = re.compile(r'"' + re.escape(prop) + r'"\s*,\s*"([^"$]+)"')
+        for text in (sources or {}).values():
+            if f'"{component}"' in text:
+                code = blank_cxx(text, strings="keep")  # comments out, literals kept
+                names.update(m.group(1) for m in attr.finditer(code))
         if not names:
             errors.append(f"{where}: no instance of <{component}> sets {prop}")
         for name in sorted(names):
@@ -185,7 +185,7 @@ def check(root: Path) -> list[str]:
 
     xml_dir = root / "ui_xml"
     if xml_dir.is_dir():
-        callbacks, errors = xml_hold_callbacks(xml_dir)
+        callbacks, errors = xml_hold_callbacks(xml_dir, sources)
         problems.extend(errors)
         for where, name in callbacks:
             body = registered_body(sources, name)
@@ -196,6 +196,8 @@ def check(root: Path) -> list[str]:
                                 "nor says HOLD_DECLINES_OK")
 
     for path, text in sources.items():
+        if "LV_EVENT_LONG_PRESSED" not in text:
+            continue
         for m in CPP_REGISTRATION.finditer(text):
             line = text.count("\n", 0, m.start()) + 1
             body = function_body(sources, m.group(1), path)

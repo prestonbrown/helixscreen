@@ -5,7 +5,7 @@
 
 #if HELIX_HAS_PLUGINS
 
-#include "plugin_host.h"
+#include "plugin_host_api.h"
 
 #include <cstdint>
 #include <lvgl.h>
@@ -38,7 +38,7 @@ std::map<std::string, DirSignature> scan_plugin_dir(const std::string& dir);
 /// thread only: the timer fires from lv_timer_handler.
 class PluginDirWatcher {
   public:
-    PluginDirWatcher(PluginHost& host, std::string dir, uint32_t interval_ms = 1000);
+    PluginDirWatcher(PluginHostApi& host, std::string dir, uint32_t interval_ms = 1000);
     ~PluginDirWatcher();
     PluginDirWatcher(const PluginDirWatcher&) = delete;
     PluginDirWatcher& operator=(const PluginDirWatcher&) = delete;
@@ -49,7 +49,7 @@ class PluginDirWatcher {
     static void on_timer(lv_timer_t* timer);
     void stop();
 
-    PluginHost& host_;
+    PluginHostApi& host_;
     std::string dir_;
     std::map<std::string, DirSignature> last_;
     lv_timer_t* timer_ = nullptr;

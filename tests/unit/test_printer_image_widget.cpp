@@ -1,9 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2025-2026 356C LLC
 
+#include "ui_panel_home.h"
+
 #include "../test_fixtures.h"
 #include "../test_helpers/config_test_access.h"
+#include "../test_helpers/home_panel_test_access.h"
+#include "../test_helpers/log_capture.h"
 #include "../test_helpers/process_async_timers.h"
+#include "../test_helpers/scoped_home_layout.h"
 #include "../test_helpers/typed_mock_backend.h"
 #include "ams_state.h"
 #include "app_globals.h"
@@ -15,8 +20,11 @@
 #include "panel_widget_manager.h"
 #include "panel_widget_registry.h"
 #include "prerendered_images.h"
+#include "printer_capabilities_state.h"
 #include "printer_image_manager.h"
 #include "printer_images.h"
+#include "printer_profile_state.h"
+#include "printer_temperature_state.h"
 #include "src/ui/panel_widgets/printer_image_widget.h"
 #include "wizard_config_paths.h"
 
@@ -37,12 +45,7 @@ namespace {
 /// runs off a repeating timer.
 bool fire_one_async_call() {
     for (lv_timer_t* t = lv_timer_get_next(nullptr); t; t = lv_timer_get_next(t)) {
-        if (t->repeat_count > 0 && t->timer_cb) {
-            t->repeat_count--;
-            t->timer_cb(t);
-            if (timer_is_live(t) && t->repeat_count == 0) {
-                lv_timer_delete(t);
-            }
+        if (t->repeat_count > 0 && helix::test::fire_timer_once(t)) {
             return true;
         }
     }
@@ -56,14 +59,8 @@ void fire_due_one_shots() {
     for (int safety = 0; safety < 100; ++safety) {
         bool fired = false;
         for (lv_timer_t* t = lv_timer_get_next(nullptr); t; t = lv_timer_get_next(t)) {
-            if (t->repeat_count > 0 && t->timer_cb && !t->paused &&
-                lv_tick_elaps(t->last_run) >= t->period) {
-                t->repeat_count--;
-                t->last_run = lv_tick_get();
-                t->timer_cb(t);
-                if (timer_is_live(t) && t->repeat_count == 0) {
-                    lv_timer_delete(t);
-                }
+            if (t->repeat_count > 0 && lv_tick_elaps(t->last_run) >= t->period &&
+                helix::test::fire_timer_once(t)) {
                 fired = true;
                 break; // the callback may have changed the list
             }
@@ -111,6 +108,26 @@ TEST_CASE("classify_printer_image_change: a refresh redoes only what changed",
     }
 }
 
+TEST_CASE("printer_image_padding_px: the margin grows with the tile's shorter side",
+          "[panel_widget][printer_image][2305]") {
+    using helix::ui::printer_image_padding_px;
+    struct Row {
+        const char* what;
+        int width, height, padding;
+    };
+    // Base 12; 6% of the shorter side past that.
+    const Row rows[] = {
+        {"a small tile keeps the base", 150, 120, 12},
+        {"just at the base", 400, 200, 12},
+        {"a half-screen tile at 1080p", 860, 760, 45},
+        {"tall and narrow: the width decides", 300, 900, 18},
+    };
+    for (const auto& row : rows) {
+        CAPTURE(row.what);
+        CHECK(printer_image_padding_px(row.width, row.height, 12) == row.padding);
+    }
+}
+
 // A move or removal in grid edit mode rebuilds the page from XML, and the
 // recycled widget gets a fresh tree. Its picture must be on that tree, at the
 // exact-size copy, before the first frame draws it, or the tile visibly
@@ -141,7 +158,7 @@ TEST_CASE_METHOD(XMLTestFixture,
     build_tree(widget_obj, img);
     process_lvgl(5);
 
-    helix::PrinterImageWidget w;
+    helix::PrinterImageWidget w("printer_image");
     w.attach(widget_obj, test_screen());
     process_async_timers();
     const std::string source = src_of(img);
@@ -239,7 +256,7 @@ TEST_CASE_METHOD(XMLTestFixture,
     lv_obj_t* widget_obj = nullptr;
     lv_obj_t* img = nullptr;
     build_tree(widget_obj, img);
-    helix::PrinterImageWidget w;
+    helix::PrinterImageWidget w("printer_image");
     w.attach(widget_obj, test_screen());
     process_async_timers();
     const std::string source = pim.get_displayed_image_path(printer_images::current_screen_width());
@@ -303,7 +320,7 @@ TEST_CASE_METHOD(XMLTestFixture, "PrinterImageWidget defers image refresh out of
     // Baseline: no source before attach.
     REQUIRE(lv_image_get_src(img) == nullptr);
 
-    helix::PrinterImageWidget w;
+    helix::PrinterImageWidget w("printer_image");
     w.attach(widget_obj, test_screen());
 
     // KEY REGRESSION ASSERTION: the refresh must be DEFERRED. Immediately after
@@ -357,7 +374,7 @@ TEST_CASE_METHOD(XMLTestFixture, "PrinterImageWidget generates its image cache o
     lv_obj_set_size(img, 120, 90);
     process_lvgl(5);
 
-    helix::PrinterImageWidget widget;
+    helix::PrinterImageWidget widget("printer_image");
     widget.attach(widget_obj, test_screen());
 
     // Pump one deferral at a time and stop as soon as the refresh has applied a
@@ -444,7 +461,7 @@ TEST_CASE_METHOD(XMLTestFixture,
     // both axes, the state attach() can see before a layout pass ever runs.
     process_lvgl(5);
 
-    helix::PrinterImageWidget widget;
+    helix::PrinterImageWidget widget("printer_image");
     widget.attach(widget_obj, test_screen());
 
     bool refreshed = false;
@@ -542,7 +559,7 @@ TEST_CASE_METHOD(XMLTestFixture,
     lv_obj_t* img = nullptr;
     build_tree(widget_obj, img);
 
-    helix::PrinterImageWidget w;
+    helix::PrinterImageWidget w("printer_image");
     w.attach(widget_obj, test_screen());
     helix::ui::UpdateQueue::instance().drain();
     process_async_timers();
@@ -602,7 +619,7 @@ TEST_CASE_METHOD(XMLTestFixture,
     lv_obj_t* widget_obj = lv_obj_create(test_screen());
     lv_obj_t* img = lv_image_create(widget_obj);
     lv_obj_set_name(img, "printer_image");
-    helix::PrinterImageWidget w;
+    helix::PrinterImageWidget w("printer_image");
     w.attach(widget_obj, test_screen());
 
     lv_subject_t* label = lv_xml_get_subject(nullptr, "printer_type_text");
@@ -620,7 +637,7 @@ namespace {
 /// A PrinterImageWidget attached for a printer of @p type, with the image it shows.
 struct VariantScene {
     lv_obj_t* img = nullptr;
-    helix::PrinterImageWidget widget;
+    helix::PrinterImageWidget widget{"printer_image"};
 
     VariantScene(lv_obj_t* screen, const char* type) {
         helix::init_widget_registrations();
@@ -671,6 +688,29 @@ TEST_CASE_METHOD(XMLTestFixture,
     CHECK(scene.source() == plain);
 }
 
+// The filament-system data revision moves on every unit status update, about
+// once a second on a printer with one. The image is re-resolved only when the
+// detected hardware changes, not on each tick.
+TEST_CASE_METHOD(XMLTestFixture,
+                 "PrinterImageWidget skips the image lookup when a data tick changes no hardware",
+                 "[panel_widget][printer_image][printer_image_variants]") {
+    VariantScene scene(test_screen(), "Creality K2");
+    AmsState::instance().add_backend(std::make_unique<helix::test::TypedMockBackend>(AmsType::CFS));
+    const std::string with_cfs = scene.source();
+    REQUIRE(with_cfs.find("creality-k2-cfs") != std::string::npos);
+
+    LogCapture log;
+    for (int i = 0; i < 5; ++i) {
+        AmsState::instance().bump_data_revision();
+    }
+    CHECK(scene.source() == with_cfs);
+    CHECK(log.count_containing("[PrinterDetector] image for") == 0);
+
+    AmsState::instance().clear_backends();
+    CHECK(scene.source().find("creality-k2-cfs") == std::string::npos);
+    CHECK(log.count_containing("[PrinterDetector] image for") > 0);
+}
+
 // The top can be fitted or lifted off while connected, so the widget follows the
 // enclosure-top subject as well.
 TEST_CASE_METHOD(XMLTestFixture,
@@ -710,11 +750,11 @@ TEST_CASE_METHOD(XMLTestFixture, "PrinterImageWidget shows a sensor-only chamber
     lv_obj_t* widget_obj = lv_obj_create(test_screen());
     lv_obj_t* img = lv_image_create(widget_obj);
     lv_obj_set_name(img, "printer_image");
-    helix::PrinterImageWidget w;
+    helix::PrinterImageWidget w("printer_image");
     w.attach(widget_obj, test_screen());
     helix::ui::UpdateQueue::instance().drain();
 
-    lv_subject_t* shown = lv_xml_get_subject(nullptr, "callout_chamber_shown");
+    lv_subject_t* shown = lv_xml_get_subject(nullptr, "printer_image_callout_chamber_shown");
     REQUIRE(shown != nullptr);
     CHECK(lv_subject_get_int(shown) != 0);
 
@@ -725,4 +765,92 @@ TEST_CASE_METHOD(XMLTestFixture, "PrinterImageWidget shows a sensor-only chamber
     w.detach();
     process_async_timers();
     lv_subject_set_int(get_printer_state().temperature_state().get_chamber_temp_subject(), 0);
+}
+
+TEST_CASE_METHOD(XMLTestFixture, "PrinterImageWidget gives a bigger tile's picture a wider margin",
+                 "[panel_widget][printer_image][2305]") {
+    helix::init_widget_registrations();
+    helix::PanelWidgetManager::instance().init_widget_subjects();
+
+    helix::PrinterImageWidget w("printer_image");
+    auto attrs = w.component_attrs();
+    auto* tile = static_cast<lv_obj_t*>(
+        lv_xml_create(test_screen(), "panel_widget_printer_image", attrs.data()));
+    REQUIRE(tile != nullptr);
+    w.attach(tile, test_screen());
+    lv_obj_t* container = lv_obj_find_by_name(tile, "printer_container");
+    REQUIRE(container != nullptr);
+    const auto margin = [container] { return lv_obj_get_style_pad_left(container, LV_PART_MAIN); };
+
+    // Spans in tracks, two to a cell.
+    w.notify_size_changed(4, 4, 300, 300);
+    const int32_t two_cells = margin();
+    w.notify_size_changed(8, 8, 600, 600);
+    const int32_t four_cells = margin();
+    CHECK(two_cells > 0);
+    CHECK(four_cells > two_cells);
+    w.notify_size_changed(4, 4, 300, 300);
+    CHECK(margin() == two_cells);
+
+    w.detach();
+}
+
+TEST_CASE_METHOD(XMLTestFixture, "Every printer image copy on Home shows a newly chosen image",
+                 "[panel_widget][printer_image][home_copies]") {
+    helix::test::init_panel_widget_subjects();
+    helix::init_widget_registrations();
+    auto& images = helix::PrinterImageManager::instance();
+    images.init();
+    const std::string prior_image = images.get_active_image_id();
+
+    helix::test::ScopedHomeLayout layout(nlohmann::json::array({{{"id", "printer_image"},
+                                                                 {"enabled", true},
+                                                                 {"col", 0},
+                                                                 {"row", 0},
+                                                                 {"colspan", 4},
+                                                                 {"rowspan", 4}},
+                                                                {{"id", "printer_image:2"},
+                                                                 {"enabled", true},
+                                                                 {"col", 4},
+                                                                 {"row", 0},
+                                                                 {"colspan", 4},
+                                                                 {"rowspan", 4}}}));
+    HomePanel& panel = get_global_home_panel();
+    lv_obj_t* container = lv_obj_create(test_screen());
+    lv_obj_set_size(container, 800, 480);
+    lv_obj_update_layout(container);
+    HomePanelTestAccess::set_single_page_container(panel, container);
+    HomePanelTestAccess::populate(panel);
+    lv_obj_update_layout(container);
+
+    const auto image_of = [container](const char* tile_name) -> lv_obj_t* {
+        lv_obj_t* tile = lv_obj_find_by_name(container, tile_name);
+        REQUIRE(tile != nullptr);
+        lv_obj_t* img = lv_obj_find_by_name(tile, "printer_image");
+        REQUIRE(img != nullptr);
+        return img;
+    };
+    const auto src_of = [](lv_obj_t* img) {
+        const auto* s = static_cast<const char*>(lv_image_get_src(img));
+        return std::string(s ? s : "");
+    };
+    const auto settle = [] {
+        for (int i = 0; i < 5; ++i) {
+            helix::ui::UpdateQueue::instance().drain();
+            process_async_timers();
+        }
+    };
+    lv_obj_t* first = image_of("printer_image");
+    lv_obj_t* copy = image_of("printer_image:2");
+    settle();
+
+    images.set_active_image("shipped:anycubic-kobra");
+    settle();
+    CHECK(src_of(first).find("anycubic-kobra") != std::string::npos);
+    CHECK(src_of(copy).find("anycubic-kobra") != std::string::npos);
+
+    images.set_active_image(prior_image);
+    settle();
+    HomePanelTestAccess::clear_page_containers(panel);
+    lv_obj_delete(container);
 }

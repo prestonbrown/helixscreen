@@ -2,10 +2,14 @@
 <!-- Copyright (C) 2025-2026 356C LLC -->
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <component>
+  <api>
+    <!-- The instance subject prefix (PanelWidget::instance_subjects()). -->
+    <prop name="inst" type="string" default="exclude_map"/>
+  </api>
   <!--
-    Exclude Objects home widget. ExcludeMapWidget publishes exclude_map_rung (SizeRung),
-    exclude_map_placeholder, exclude_map_show_map, exclude_map_show_skip,
-    exclude_map_show_name and the texts; everything below binds off them. The tile never
+    Exclude Objects home widget. ExcludeMapWidget publishes ${inst}_rung (SizeRung),
+    ${inst}_placeholder, ${inst}_show_map, ${inst}_show_skip,
+    ${inst}_show_name and the texts; everything below binds off them. The tile never
     excludes anything: a tap anywhere, or the Full rung's button, opens the full map in
     print status, where the confirmation and the undo window guard the exclusion.
 
@@ -13,7 +17,7 @@
     skipped counts on two lines), 2 column (a tiny map over remaining/total), 3 cell (the
     map over "N of M printing"), 4 wide (the map beside the object printing now and the
     counts), 5 full (the map over the name, the counts and the Skip objects button).
-    exclude_map_placeholder is 1 when the tile is not printing or the print has fewer
+    ${inst}_placeholder is 1 when the tile is not printing or the print has fewer
     than two objects: an icon, with its caption from the strip rung up.
 
     The map view (the mini mode of ExcludeObjectMapView) is created by C++ inside
@@ -38,13 +42,13 @@
       <pass_through name="exclude_map_placeholder"
                     width="100%" height="content" flex_flow="column" style_flex_main_place="center"
                     style_flex_cross_place="center" style_flex_track_place="center" style_pad_row="#space_xxs">
-        <bind_flag_if_eq subject="exclude_map_placeholder" flag="hidden" ref_value="0"/>
+        <bind_flag_if_eq subject="${inst}_placeholder" flag="hidden" ref_value="0"/>
         <icon name="exclude_map_placeholder_icon"
               src="debug_step_over" size="xs" variant="muted" clickable="false" event_bubble="true"/>
         <text_tiny name="exclude_map_placeholder_caption"
-                   bind_text="exclude_map_placeholder_text" style_text_color="#text_muted" clickable="false"
+                   bind_text="${inst}_placeholder_text" style_text_color="#text_muted" clickable="false"
                    event_bubble="true">
-          <bind_flag_if_eq subject="exclude_map_rung" flag="hidden" ref_value="0"/>
+          <bind_flag_if_eq subject="${inst}_rung" flag="hidden" ref_value="0"/>
         </text_tiny>
       </pass_through>
 
@@ -52,62 +56,58 @@
       <pass_through name="exclude_map_glance"
                     width="100%" height="content" flex_flow="column" style_flex_main_place="center"
                     style_flex_cross_place="center" style_flex_track_place="center" style_pad_row="#space_xxs">
-        <bind_flag_if cond="exclude_map_placeholder eq 1 or exclude_map_rung ne 0" flag="hidden"/>
+        <bind_flag_if cond="${inst}_placeholder eq 1 or ${inst}_rung ne 0" flag="hidden"/>
         <icon name="exclude_map_glance_icon"
               src="debug_step_over" size="xs" variant="muted" clickable="false" event_bubble="true"/>
-        <text_tiny name="exclude_map_glance_count"
-                   bind_text="exclude_map_count_text" clickable="false" event_bubble="true"/>
+        <text_tiny name="exclude_map_glance_count" bind_text="${inst}_count_text" clickable="false" event_bubble="true"/>
       </pass_through>
 
       <!-- 1 strip: object and skipped counts on two lines. -->
       <pass_through name="exclude_map_strip"
                     width="100%" height="content" flex_flow="column" style_flex_main_place="center"
                     style_flex_cross_place="center" style_flex_track_place="center" style_pad_row="#space_xxs">
-        <bind_flag_if cond="exclude_map_placeholder eq 1 or exclude_map_rung ne 1" flag="hidden"/>
+        <bind_flag_if cond="${inst}_placeholder eq 1 or ${inst}_rung ne 1" flag="hidden"/>
         <text_tiny name="exclude_map_strip_objects"
-                   bind_text="exclude_map_objects_text" clickable="false" event_bubble="true"/>
+                   bind_text="${inst}_objects_text" clickable="false" event_bubble="true"/>
         <text_tiny name="exclude_map_strip_skipped"
-                   bind_text="exclude_map_skipped_text" style_text_color="#text_muted" clickable="false"
-                   event_bubble="true"/>
+                   bind_text="${inst}_skipped_text" style_text_color="#text_muted" clickable="false" event_bubble="true"/>
       </pass_through>
 
       <!-- 2..5: the map and the text under it (column, cell, full) or beside it (wide). -->
       <pass_through name="exclude_map_content"
                     width="100%" height="100%" style_pad_row="#space_xxs" style_pad_column="#space_xs">
-        <bind_flag_if_eq subject="exclude_map_show_map" flag="hidden" ref_value="0"/>
-        <bind_style_if_not_eq name="em_stacked" subject="exclude_map_rung" ref_value="4"/>
-        <bind_style_if_eq name="em_inline" subject="exclude_map_rung" ref_value="4"/>
+        <bind_flag_if_eq subject="${inst}_show_map" flag="hidden" ref_value="0"/>
+        <bind_style_if_not_eq name="em_stacked" subject="${inst}_rung" ref_value="4"/>
+        <bind_style_if_eq name="em_inline" subject="${inst}_rung" ref_value="4"/>
         <pass_through name="exclude_map_host" width="100%" height="100%" flex_grow="1"/>
         <pass_through name="exclude_map_text"
                       height="content" flex_flow="column" style_flex_main_place="center" style_flex_cross_place="center"
                       style_flex_track_place="center" style_pad_row="#space_xxs">
-          <bind_style_if_eq name="em_text_beside" subject="exclude_map_rung" ref_value="4"/>
-          <bind_style_if_not_eq name="em_text_under" subject="exclude_map_rung" ref_value="4"/>
+          <bind_style_if_eq name="em_text_beside" subject="${inst}_rung" ref_value="4"/>
+          <bind_style_if_not_eq name="em_text_under" subject="${inst}_rung" ref_value="4"/>
           <text_tiny name="exclude_map_now_caption"
                      text="Now printing" style_text_color="#text_muted" clickable="false" event_bubble="true">
-            <bind_flag_if cond="exclude_map_show_name eq 0 or exclude_map_has_current eq 0" flag="hidden"/>
+            <bind_flag_if cond="${inst}_show_name eq 0 or ${inst}_has_current eq 0" flag="hidden"/>
           </text_tiny>
           <text_small name="exclude_map_now_name"
-                      bind_text="exclude_map_current_name" long_mode="dots" style_max_width="100%" clickable="false"
+                      bind_text="${inst}_current_name" long_mode="dots" style_max_width="100%" clickable="false"
                       event_bubble="true">
-            <bind_flag_if cond="exclude_map_show_name eq 0 or exclude_map_has_current eq 0" flag="hidden"/>
+            <bind_flag_if cond="${inst}_show_name eq 0 or ${inst}_has_current eq 0" flag="hidden"/>
           </text_small>
-          <text_tiny name="exclude_map_short_count"
-                     bind_text="exclude_map_count_text" clickable="false" event_bubble="true">
-            <bind_flag_if_not_eq subject="exclude_map_rung" flag="hidden" ref_value="2"/>
+          <text_tiny name="exclude_map_short_count" bind_text="${inst}_count_text" clickable="false" event_bubble="true">
+            <bind_flag_if_not_eq subject="${inst}_rung" flag="hidden" ref_value="2"/>
           </text_tiny>
-          <text_tiny name="exclude_map_printing"
-                     bind_text="exclude_map_printing_text" clickable="false" event_bubble="true">
-            <bind_flag_if_lt subject="exclude_map_rung" flag="hidden" ref_value="3"/>
+          <text_tiny name="exclude_map_printing" bind_text="${inst}_printing_text" clickable="false" event_bubble="true">
+            <bind_flag_if_lt subject="${inst}_rung" flag="hidden" ref_value="3"/>
           </text_tiny>
           <text_tiny name="exclude_map_skipped"
-                     bind_text="exclude_map_skipped_text" style_text_color="#text_muted" clickable="false"
+                     bind_text="${inst}_skipped_text" style_text_color="#text_muted" clickable="false"
                      event_bubble="true">
-            <bind_flag_if_eq subject="exclude_map_show_name" flag="hidden" ref_value="0"/>
+            <bind_flag_if_eq subject="${inst}_show_name" flag="hidden" ref_value="0"/>
           </text_tiny>
           <ui_button name="exclude_map_skip_button"
                      width="100%" height="#button_height_sm" icon="debug_step_over" text="Skip Objects...">
-            <bind_flag_if_eq subject="exclude_map_show_skip" flag="hidden" ref_value="0"/>
+            <bind_flag_if_eq subject="${inst}_show_skip" flag="hidden" ref_value="0"/>
             <event_cb trigger="clicked" callback="exclude_map_skip_cb"/>
           </ui_button>
         </pass_through>

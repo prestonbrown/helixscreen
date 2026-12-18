@@ -11,9 +11,11 @@
 #include "env_knobs.h"
 #include "fbdev_signal_clear.h"
 #include "fbdev_size_helper.h"
+#include "fbdev_unblank.h"
 #include "framebuffer_fill.h"
 #include "input_device_scanner.h"
 #include "pending_startup_warnings.h"
+#include "render_scale.h"
 #include "touch_calibration.h"
 #include "touch_calibration_wrapper.h"
 
@@ -41,7 +43,8 @@ static_assert(sizeof(struct input_event) == 2 * sizeof(long) + 8,
               "struct input_event does not match the kernel ABI: toolchain uapi headers "
               "must be 4.16+ when time_t is 64-bit on a 32-bit target");
 
-// Optional LVGL extension in some branches/builds; weak symbol allows probing at runtime.
+// Weak: only the patched LVGL fbdev driver exports it. A build against a driver without
+// the hook leaves the symbol null, and calling it would jump to address zero.
 extern "C" void lv_linux_fbdev_set_skip_unblank(lv_display_t* disp, bool enabled)
     __attribute__((weak));
 
@@ -73,7 +76,8 @@ bool DisplayBackendFbdev::is_available() const {
         return false;
     }
 
-    // Check if we can read it (need read access for display)
+    // Check if we can open it read/write (LVGL renders into the mmap, and the
+    // blank, clear and pan paths write to the node)
     if (access(fb_device_.c_str(), R_OK | W_OK) != 0) {
         spdlog::debug("[Fbdev Backend] Framebuffer device {} not accessible (need R/W permissions)",
                       fb_device_);
@@ -159,14 +163,14 @@ lv_display_t* DisplayBackendFbdev::create_display(int width, int height) {
         return nullptr;
     }
 
-    // Skip FBIOBLANK when splash process owns the framebuffer, if LVGL provides the hook.
+    // A blank while the splash still owns the framebuffer would flash it off. An LVGL
+    // without the skip hook blanks as usual.
     if (splash_active_) {
         if (lv_linux_fbdev_set_skip_unblank != nullptr) {
             lv_linux_fbdev_set_skip_unblank(display_, true);
             spdlog::debug("[Fbdev Backend] Splash active — FBIOBLANK skip enabled");
         } else {
-            spdlog::debug(
-                "[Fbdev Backend] Splash active — LVGL skip_unblank hook unavailable in this build");
+            spdlog::debug("[Fbdev Backend] Splash active — skip-unblank hook unavailable");
         }
     }
 
@@ -225,6 +229,8 @@ lv_display_t* DisplayBackendFbdev::create_display(int width, int height) {
                  fbdev_vsync ? "Each frame waits for vertical blank"
                              : "Frames do not wait for vertical blank");
 
+    apply_render_scale();
+
     // Suppress kernel console output to framebuffer.
     // Prevents dmesg/undervoltage warnings from bleeding through LVGL's partial repaints.
     suppress_console();
@@ -232,6 +238,33 @@ lv_display_t* DisplayBackendFbdev::create_display(int width, int height) {
     spdlog::info("[Fbdev Backend] Framebuffer display created: {}x{} on {}", width, height,
                  fb_device_);
     return display_;
+}
+
+void DisplayBackendFbdev::apply_render_scale() {
+    // lv_linux_fbdev_set_file() sized the display to the framebuffer.
+    const int native_w = static_cast<int>(lv_display_get_horizontal_resolution(display_));
+    const int native_h = static_cast<int>(lv_display_get_vertical_resolution(display_));
+    const float scale = requested_render_scale();
+    if (scale > 1.0f) {
+        const int logical_w = helix_render_logical_size(native_w, scale);
+        const int logical_h = helix_render_logical_size(native_h, scale);
+        lv_linux_fbdev_set_render_scale(display_, logical_w, logical_h);
+    }
+    const int display_w = static_cast<int>(lv_display_get_horizontal_resolution(display_));
+    const int display_h = static_cast<int>(lv_display_get_vertical_resolution(display_));
+    const bool scaled = display_w != native_w || display_h != native_h;
+    if (scaled) {
+        set_applied_render_scale(scale);
+        spdlog::info("[Fbdev Backend] Render scale {:.2f}: LVGL draws {}x{}, upscaled to the "
+                     "{}x{} framebuffer on each flush",
+                     scale, display_w, display_h, native_w, native_h);
+    } else if (scale > 1.0f) {
+        spdlog::warn("[Fbdev Backend] Render scale {:.2f} refused by the driver (its warning "
+                     "says why); drawing at {}x{}",
+                     scale, native_w, native_h);
+    }
+    panel_width_ = helix::touch_panel_extent(scaled, display_w, screen_width_);
+    panel_height_ = helix::touch_panel_extent(scaled, display_h, screen_height_);
 }
 
 lv_indev_t* DisplayBackendFbdev::create_input_pointer() {
@@ -248,22 +281,50 @@ lv_indev_t* DisplayBackendFbdev::create_input_pointer() {
         return nullptr;
     }
 
-    spdlog::info("[Fbdev Backend] Creating evdev touch input on {}", touch_path);
-
-    // LVGL's evdev driver for touch input
-    touch_ = lv_evdev_create(LV_INDEV_TYPE_POINTER, touch_path.c_str());
-
-    if (touch_ == nullptr) {
-        spdlog::error("[Fbdev Backend] Failed to create evdev touch input on {}", touch_path);
+    if (!open_touch_device(touch_path, false)) {
         return nullptr;
     }
+    open_mouse_device();
+    return hook_pointer_devices();
+}
+
+lv_indev_t* DisplayBackendFbdev::reopen_input_pointer() {
+    if (touch_ == nullptr) {
+        // The calibration wrapper went with the deleted device.
+        calibration_wrapper_installed_ = false;
+        const std::string override_path =
+            touch_device_.empty() ? helix::input::touch_device_override().path : touch_device_;
+        const auto touch_path = helix::input::find_touch_reopen_path(override_path);
+        if (!touch_path || !open_touch_device(*touch_path, true)) {
+            return nullptr;
+        }
+        spdlog::info("[Fbdev Backend] Touch device reopened on {}", *touch_path);
+    }
+    return hook_pointer_devices();
+}
+
+bool DisplayBackendFbdev::open_touch_device(const std::string& touch_path, bool reopening) {
+    // A reopen retries every second while the device is away; only its success is news.
+    spdlog::log(reopening ? spdlog::level::debug : spdlog::level::info,
+                "[Fbdev Backend] Creating evdev touch input on {}", touch_path);
+
+    // LVGL's evdev driver for touch input
+    touch_ = input_wake_sources_.open_evdev(LV_INDEV_TYPE_POINTER, touch_path.c_str());
+
+    if (touch_ == nullptr) {
+        spdlog::log(reopening ? spdlog::level::debug : spdlog::level::err,
+                    "[Fbdev Backend] Failed to create evdev touch input on {}", touch_path);
+        return false;
+    }
+    touch_path_ = touch_path;
+    // Per device: only a transposed guess on this device sets it again below.
+    calibration_context_.reprogram_range = nullptr;
 
     configure_touch_gestures(touch_);
 
     // Determine if touch calibration is needed using unified logic.
     // Reads device name, phys, and capabilities from sysfs.
-    int event_num = -1;
-    sscanf(touch_path.c_str() + touch_path.rfind("event"), "event%d", &event_num);
+    const int event_num = helix::input::event_number_for_device(touch_path);
     std::string dev_name = (event_num >= 0) ? helix::input::get_input_device_name(event_num) : "";
     std::string dev_phys;
     if (event_num >= 0) {
@@ -308,8 +369,8 @@ lv_indev_t* DisplayBackendFbdev::create_input_pointer() {
 
     // Read and log ABS ranges for diagnostic purposes, and check for mismatch
     // on capacitive screens that may report coordinates for a different resolution.
-    // abs_x/abs_y/got_range are hoisted to this scope so the post-#943 legacy
-    // calibration recheck below can consult the (MT-fallback-resolved) range.
+    // abs_x/abs_y/got_range are hoisted to this scope so the legacy calibration
+    // recheck below can consult the (MT-fallback-resolved) range.
     struct input_absinfo abs_x = {};
     struct input_absinfo abs_y = {};
     bool got_range = false;
@@ -432,9 +493,8 @@ lv_indev_t* DisplayBackendFbdev::create_input_pointer() {
 
     // Which ABS range wins, loudest first: an explicit environment override, then
     // the range a three-point calibration solved for, then whatever the kernel (or
-    // the MT fallback above) declared. Only the last of those existed before
-    // #1259/#1276, so a device that has never been calibrated takes exactly the
-    // path it always did.
+    // the MT fallback above) declared. A device that has never been calibrated has
+    // no stored range, so it runs on the declared one (#1259, #1276).
     const bool env_range_override = env_min_x && env_max_x && env_min_y && env_max_y;
     const bool env_swap_override = swap_axes != nullptr;
     const helix::TouchRangeSettings stored_range = helix::load_touch_range();
@@ -471,17 +531,22 @@ lv_indev_t* DisplayBackendFbdev::create_input_pointer() {
                                       : "kernel/MT-declared ABS range");
     }
 
-    // Load affine calibration from config (saved by calibration wizard)
-    calibration_ = helix::load_touch_calibration();
+    // Load affine calibration from config (saved by calibration wizard). A reopened
+    // device keeps the one already live, which a calibration this session may have
+    // replaced or cleared; a panel first seen on a reopen has none live yet.
+    const bool first_device = !reopening || !calibration_context_.installed;
+    if (first_device) {
+        calibration_ = helix::load_touch_calibration();
+    }
 
-    // Post-#943-fix upgrade: a stored affine on a non-resistive panel whose ABS range
-    // mismatches the display was computed in the wrong (unscaled) coordinate space —
-    // those panels now ride on evdev's linear scaling applied above. The v17→v18
-    // migration set recheck_pending; decide here, where the device's resistive nature
-    // and live ABS range are known.
+    // An affine solved while MT-only digitizers got no evdev linear scaling (#943)
+    // lives in unscaled coordinates. On a non-resistive panel whose ABS range
+    // mismatches the display it fights the scaling applied above, so it is dropped.
+    // The v17 to v18 config migration sets recheck_pending for that; decide it here,
+    // where the device's resistive nature and live ABS range are known.
     helix::Config* cfg = helix::Config::get_instance();
     bool recheck_pending = cfg->get<bool>("/input/calibration/recheck_pending", false);
-    if (recheck_pending) {
+    if (recheck_pending && first_device) {
         bool is_resistive = helix::is_resistive_touchscreen_name(dev_name);
         bool abs_mismatch =
             got_range && helix::has_abs_display_mismatch(abs_x.maximum, abs_y.maximum,
@@ -502,7 +567,7 @@ lv_indev_t* DisplayBackendFbdev::create_input_pointer() {
     // calibration" (true for resistive controllers). It must NOT be cleared just
     // because a valid calibration is already loaded — needs_touch_calibration()
     // also gates the manual Settings "Touch Calibration" button (visibility +
-    // click), so clearing it here left the button dead on any already-calibrated
+    // click), so clearing it here leaves the button dead on any already-calibrated
     // device (prestonbrown/helixscreen#943, prestonbrown/helixscreen#986). The
     // boot wizard does NOT re-fire on calibrated devices because its own gate
     // (WizardTouchCalibrationStep) independently skips when
@@ -531,9 +596,16 @@ lv_indev_t* DisplayBackendFbdev::create_input_pointer() {
 
     // Always install the calibrated read callback — it handles both rotation
     // transform and affine calibration independently. Without this, rotation
-    // transform wouldn't be applied on devices that don't need affine cal.
-    helix::install_calibration_wrapper(touch_, calibration_context_, calibration_, screen_width_,
-                                       screen_height_);
+    // transform wouldn't be applied on devices that don't need affine cal. A reopened
+    // device keeps the calibration live when the old one dropped, a capture's disabled
+    // affine included.
+    if (reopening) {
+        helix::reinstall_calibration_wrapper(touch_, calibration_context_, calibration_,
+                                             panel_width_, panel_height_, applied_render_scale());
+    } else {
+        helix::install_calibration_wrapper(touch_, calibration_context_, calibration_, panel_width_,
+                                           panel_height_, applied_render_scale());
+    }
     calibration_wrapper_installed_ = true;
 
     // Record the pipeline exactly as programmed above, so a debug bundle can put
@@ -595,14 +667,16 @@ lv_indev_t* DisplayBackendFbdev::create_input_pointer() {
     }
 
     spdlog::info("[Fbdev Backend] Evdev touch input created on {}", touch_path);
+    return true;
+}
 
+void DisplayBackendFbdev::open_mouse_device() {
     // Detect USB HID mouse (in addition to touchscreen)
-    std::string mouse_path;
     const char* mouse_env = std::getenv("HELIX_MOUSE_DEVICE");
     if (mouse_env && mouse_env[0] != '\0') {
-        mouse_ = lv_evdev_create(LV_INDEV_TYPE_POINTER, mouse_env);
+        mouse_ = input_wake_sources_.open_evdev(LV_INDEV_TYPE_POINTER, mouse_env);
         if (mouse_) {
-            mouse_path = mouse_env;
+            mouse_path_ = mouse_env;
             spdlog::info("[Fbdev Backend] Mouse created on {} (env override)", mouse_env);
         }
     }
@@ -610,9 +684,9 @@ lv_indev_t* DisplayBackendFbdev::create_input_pointer() {
     if (!mouse_) {
         auto mouse_dev = helix::input::find_mouse_device();
         if (mouse_dev) {
-            mouse_ = lv_evdev_create(LV_INDEV_TYPE_POINTER, mouse_dev->path.c_str());
+            mouse_ = input_wake_sources_.open_evdev(LV_INDEV_TYPE_POINTER, mouse_dev->path.c_str());
             if (mouse_) {
-                mouse_path = mouse_dev->path;
+                mouse_path_ = mouse_dev->path;
                 spdlog::info("[Fbdev Backend] Mouse created on {} ({})", mouse_dev->path,
                              mouse_dev->name);
             }
@@ -631,18 +705,22 @@ lv_indev_t* DisplayBackendFbdev::create_input_pointer() {
         lv_indev_set_cursor(mouse_, cursor_obj);
         spdlog::info("[Fbdev Backend] Mouse cursor enabled");
     }
+}
 
+lv_indev_t* DisplayBackendFbdev::hook_pointer_devices() {
     // LVGL turns every pointer sample by the display's rotation. That is what a
     // touch panel's samples need, but a relative pointer's position is already
     // on the picture. The hook fronts both and takes each kind from the device.
-    if (const auto kind = pointer_frames_.install(touch_, touch_path, true, &touch_)) {
-        spdlog::info("[Fbdev Backend] Pointer frame hook installed on {} ({} device)", touch_path,
-                     helix::input::pointer_kind_name(*kind));
+    if (touch_ != nullptr) {
+        if (const auto kind = pointer_frames_.install(touch_, touch_path_, true, &touch_)) {
+            spdlog::info("[Fbdev Backend] Pointer frame hook installed on {} ({} device)",
+                         touch_path_, helix::input::pointer_kind_name(*kind));
+        }
     }
     if (mouse_ != nullptr) {
-        if (const auto kind = pointer_frames_.install(mouse_, mouse_path, true, &mouse_)) {
-            spdlog::info("[Fbdev Backend] Mouse frame hook installed on {} ({} device)", mouse_path,
-                         helix::input::pointer_kind_name(*kind));
+        if (const auto kind = pointer_frames_.install(mouse_, mouse_path_, true, &mouse_)) {
+            spdlog::info("[Fbdev Backend] Mouse frame hook installed on {} ({} device)",
+                         mouse_path_, helix::input::pointer_kind_name(*kind));
         }
     }
 
@@ -653,7 +731,7 @@ lv_indev_t* DisplayBackendFbdev::create_input_keyboard() {
     // Priority 1: Environment variable override
     const char* env_device = std::getenv("HELIX_KEYBOARD_DEVICE");
     if (env_device && env_device[0] != '\0') {
-        keyboard_ = lv_evdev_create(LV_INDEV_TYPE_KEYPAD, env_device);
+        keyboard_ = input_wake_sources_.open_evdev(LV_INDEV_TYPE_KEYPAD, env_device);
         if (keyboard_) {
             spdlog::info("[Fbdev Backend] Keyboard created on {} (env override)", env_device);
             return keyboard_;
@@ -664,7 +742,7 @@ lv_indev_t* DisplayBackendFbdev::create_input_keyboard() {
     // Priority 2: Auto-detect via sysfs scanning
     auto kb_dev = helix::input::find_keyboard_device();
     if (kb_dev) {
-        keyboard_ = lv_evdev_create(LV_INDEV_TYPE_KEYPAD, kb_dev->path.c_str());
+        keyboard_ = input_wake_sources_.open_evdev(LV_INDEV_TYPE_KEYPAD, kb_dev->path.c_str());
         if (keyboard_) {
             spdlog::info("[Fbdev Backend] Keyboard created on {} ({})", kb_dev->path, kb_dev->name);
             return keyboard_;
@@ -676,20 +754,14 @@ lv_indev_t* DisplayBackendFbdev::create_input_keyboard() {
 }
 
 std::string DisplayBackendFbdev::auto_detect_touch_device() const {
-    // Priority 1: Environment variable override
-    const char* env_device = std::getenv("HELIX_TOUCH_DEVICE");
-    if (env_device != nullptr && strlen(env_device) > 0) {
-        spdlog::info("[Fbdev Backend] Using touch device from HELIX_TOUCH_DEVICE: {}", env_device);
-        return env_device;
+    // Priority 1 and 2: HELIX_TOUCH_DEVICE, then the config file
+    const helix::input::TouchDeviceOverride device_override = helix::input::touch_device_override();
+    if (!device_override.path.empty()) {
+        spdlog::info("[Fbdev Backend] Using touch device from {}: {}", device_override.source,
+                     device_override.path);
+        return device_override.path;
     }
-
-    // Priority 2: Config file override
     helix::Config* cfg = helix::Config::get_instance();
-    auto device_override = cfg->get<std::string>("/input/touch_device", "");
-    if (!device_override.empty()) {
-        spdlog::info("[Fbdev Backend] Using touch device from config: {}", device_override);
-        return device_override;
-    }
 
     // Check for common misconfiguration: touch_device at root or display level
     // instead of under /input/
@@ -701,7 +773,9 @@ std::string DisplayBackendFbdev::auto_detect_touch_device() const {
                      "See docs/user/CONFIGURATION.md");
     }
 
-    // Priority 3: Capability-based detection using Linux sysfs
+    // Priority 3: the first device that reports absolute X/Y axes, found by scanning
+    // sysfs. The fallback below it only keeps pointer sources without a touchscreen
+    // (VNC through uinput) working.
     const char* input_dir = "/dev/input";
     auto touch = helix::input::find_touch_device(input_dir, "/sys/class/input");
 
@@ -776,7 +850,6 @@ void DisplayBackendFbdev::restore_console() {
 }
 
 bool DisplayBackendFbdev::clear_framebuffer(uint32_t color) {
-    // Open framebuffer to get info and clear it
     int fd = open(fb_device_.c_str(), O_RDWR);
     if (fd < 0) {
         spdlog::error("[Fbdev Backend] Cannot open {} for clearing: {}", fb_device_,
@@ -784,7 +857,6 @@ bool DisplayBackendFbdev::clear_framebuffer(uint32_t color) {
         return false;
     }
 
-    // Get variable screen info
     struct fb_var_screeninfo vinfo;
     if (ioctl(fd, FBIOGET_VSCREENINFO, &vinfo) < 0) {
         spdlog::error("[Fbdev Backend] Cannot get vscreeninfo: {}", strerror(errno));
@@ -792,7 +864,6 @@ bool DisplayBackendFbdev::clear_framebuffer(uint32_t color) {
         return false;
     }
 
-    // Get fixed screen info
     struct fb_fix_screeninfo finfo;
     if (ioctl(fd, FBIOGET_FSCREENINFO, &finfo) < 0) {
         spdlog::error("[Fbdev Backend] Cannot get fscreeninfo: {}", strerror(errno));
@@ -800,10 +871,8 @@ bool DisplayBackendFbdev::clear_framebuffer(uint32_t color) {
         return false;
     }
 
-    // Calculate framebuffer size
     size_t screensize = finfo.smem_len;
 
-    // Map framebuffer to memory
     void* fbp = mmap(nullptr, screensize, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
     if (fbp == MAP_FAILED) {
         spdlog::error("[Fbdev Backend] Cannot mmap framebuffer: {}", strerror(errno));
@@ -817,7 +886,6 @@ bool DisplayBackendFbdev::clear_framebuffer(uint32_t color) {
     spdlog::info("[Fbdev Backend] Cleared framebuffer to 0x{:08X} ({}x{}, {}bpp)", color,
                  vinfo.xres, vinfo.yres, bpp);
 
-    // Unmap and close
     munmap(fbp, screensize);
     close(fd);
 
@@ -835,31 +903,7 @@ bool DisplayBackendFbdev::unblank_display() {
         return false;
     }
 
-    // 1. Unblank the display via framebuffer ioctl
-    if (ioctl(fd, FBIOBLANK, FB_BLANK_UNBLANK) != 0) {
-        spdlog::warn("[Fbdev Backend] FBIOBLANK unblank failed: {}", strerror(errno));
-        // Continue anyway - some drivers don't support this but pan may still work
-    } else {
-        spdlog::info("[Fbdev Backend] Display unblanked via FBIOBLANK");
-    }
-
-    // 2. Get screen info and reset pan position to (0,0)
-    // This ensures we're drawing to the visible portion of the framebuffer
-    struct fb_var_screeninfo var_info;
-    if (ioctl(fd, FBIOGET_VSCREENINFO, &var_info) != 0) {
-        spdlog::warn("[Fbdev Backend] FBIOGET_VSCREENINFO failed: {}", strerror(errno));
-        close(fd);
-        // Don't return - try Allwinner backlight below
-    } else {
-        var_info.yoffset = 0;
-        if (ioctl(fd, FBIOPAN_DISPLAY, &var_info) != 0) {
-            spdlog::debug("[Fbdev Backend] FBIOPAN_DISPLAY failed: {} (may be unsupported)",
-                          strerror(errno));
-        } else {
-            spdlog::info("[Fbdev Backend] Display pan reset to yoffset=0");
-        }
-    }
-
+    helix::fbdev::unblank(fd);
     close(fd);
 
     // NOTE: Allwinner backlight control is NOT done here!
@@ -896,8 +940,11 @@ bool DisplayBackendFbdev::supports_power_off() const {
     // The framebuffer node must be readable+writable for FBIOBLANK to work.
     // We can't reliably detect ahead of time whether the panel driver honors
     // FB_BLANK_POWERDOWN, but on real fbdev HDMI/DSI panels it is the standard
-    // power-down request; drivers that ignore it simply leave the panel lit,
-    // which is no worse than the software-overlay fallback (#1049).
+    // power-down request (#1049). A driver that ignores it leaves the panel lit
+    // and still reports success, and sleep then stops all flushes, so the lit
+    // panel holds its last frame until a wake. That is worse than the software
+    // overlay, which stays black. /display/panel_power_off = 0 selects the
+    // overlay on such hardware.
     return access(fb_device_.c_str(), R_OK | W_OK) == 0;
 }
 
@@ -928,7 +975,7 @@ bool DisplayBackendFbdev::power_off() {
 bool DisplayBackendFbdev::power_on() {
     // Counterpart to power_off(): unblank and reset pan position so the next
     // render lands on the visible portion of the framebuffer. Mirrors
-    // unblank_display() so the #303 wake-race fix applies to this path too.
+    // unblank_display() so the #303 wake ordering holds on this path too.
     return unblank_display();
 }
 
@@ -942,8 +989,8 @@ bool DisplayBackendFbdev::set_calibration(const helix::TouchCalibration& cal) {
     calibration_ = cal;
     // Update the owned context directly — calibrated_read_cb reads this same
     // member. Never round-trip through lv_indev_get_user_data(touch_): that slot
-    // can be stale or corrupted (bundle LG9X482B held XML string bytes), and
-    // writing cal through a non-null garbage pointer faults.
+    // can be stale or corrupted (it has held XML string bytes), and writing cal
+    // through a non-null garbage pointer faults.
     calibration_context_.calibration = cal;
 
     if (touch_ && !calibration_wrapper_installed_) {
@@ -953,8 +1000,8 @@ bool DisplayBackendFbdev::set_calibration(const helix::TouchCalibration& cal) {
         spdlog::warn("[Fbdev Backend] Calibrated callback was not pre-installed — "
                      "installing at runtime (unexpected code path)");
 
-        helix::install_calibration_wrapper(touch_, calibration_context_, calibration_,
-                                           screen_width_, screen_height_);
+        helix::install_calibration_wrapper(touch_, calibration_context_, calibration_, panel_width_,
+                                           panel_height_, applied_render_scale());
         calibration_wrapper_installed_ = true;
 
         spdlog::info("[Fbdev Backend] Calibration callback installed at runtime: "
@@ -972,7 +1019,7 @@ bool DisplayBackendFbdev::set_calibration(const helix::TouchCalibration& cal) {
 void DisplayBackendFbdev::disable_affine_calibration() {
     // Operate on the owned member, not lv_indev_get_user_data(touch_): the
     // indev's user_data can be stale/corrupted and slip past an "if (ctx)" guard
-    // as a non-null garbage pointer, faulting on the write (bundle LG9X482B).
+    // as a non-null garbage pointer, faulting on the write.
     calibration_context_.calibration.valid = false;
     spdlog::debug("[Fbdev Backend] Affine calibration disabled for recalibration");
 }

@@ -10,16 +10,21 @@
 #include "ui_ams_sidebar.h"
 #include "ui_ams_slot.h"
 #include "ui_ams_slot_layout.h"
+#include "ui_callback_helpers.h"
 #include "ui_error_reporting.h"
 #include "ui_event_safety.h"
 #include "ui_external_spool_menu.h"
 #include "ui_filament_path_canvas.h"
+#include "ui_modal.h"
 #include "ui_nav.h"
 #include "ui_overlay_qr_scanner.h"
 #include "ui_panel_ams.h"
 #include "ui_panel_common.h"
+#include "ui_side_band.h"
 #include "ui_spool_canvas.h"
+#include "ui_spool_canvas_internal.h"
 #include "ui_system_path_canvas.h"
+#include "ui_unit_art.h"
 #include "ui_utils.h"
 #include "ui_widget_ref.h"
 
@@ -42,6 +47,7 @@
 #include "memory_monitor.h"
 #include "overlay_base.h"
 #include "printer_detector.h"
+#include "settings_manager.h"
 #include "system/crash_handler.h"
 #include "theme_manager.h"
 #include "ui/ams_drawing_utils.h"
@@ -57,9 +63,7 @@
 
 using namespace helix;
 
-// ============================================================================
 // Layout Constants
-// ============================================================================
 
 /// Zoom animation duration (ms) for detail view transitions
 static constexpr uint32_t kDetailZoomDurationMs = 200;
@@ -73,18 +77,14 @@ static constexpr int32_t kDetailZoomScaleMax = 256;
 // Global instance pointer for XML callback access (used by back button and animation callbacks)
 static std::atomic<AmsOverviewPanel*> g_overview_panel_instance{nullptr};
 
-// ============================================================================
 // Construction
-// ============================================================================
 
 AmsOverviewPanel::AmsOverviewPanel(PrinterState& printer_state, IMoonrakerAPI* api)
     : PanelBase(printer_state, api) {
     spdlog::debug("[AMS Overview] Constructed");
 }
 
-// ============================================================================
 // PanelBase Interface
-// ============================================================================
 
 void AmsOverviewPanel::init_subjects() {
     init_subjects_guarded([this]() {
@@ -122,6 +122,20 @@ void AmsOverviewPanel::init_subjects() {
             },
             AmsState::instance().get_subjects_lifetime());
 
+        // A lane the unit moves on its own streams on the unit view's path, with no
+        // operation running and nothing else in the slots changing.
+        const auto unit_view_path = [](AmsOverviewPanel* self, int) {
+            if (self->open_ && self->panel_ && self->unit_view_active_)
+                self->request_pages_sync();
+        };
+        lane_motion_observer_ =
+            observe<int>(AmsState::instance().get_path_lane_motion_subject(), this, unit_view_path,
+                         AmsState::instance().get_subjects_lifetime());
+        // A bowden move's progress advances the tip with no other subject moving.
+        bowden_progress_observer_ =
+            observe<int>(AmsState::instance().get_path_bowden_progress_subject(), this,
+                         unit_view_path, AmsState::instance().get_subjects_lifetime());
+
         // The dots are built from this count; their pitch follows it.
         page_count_observer_ = observe<int>(
             AmsState::instance().get_ams_page_count_subject(), this,
@@ -130,8 +144,8 @@ void AmsOverviewPanel::init_subjects() {
 
         // Observe external spool color changes to reactively update bypass display.
         // NOTE: set_external_spool_info() calls lv_subject_set_int() directly (not via
-        // ui_queue_update) which is safe because all current callers are on the LVGL thread.
-        // If callers from background threads are added, those must use ui_queue_update().
+        // queue_update) which is safe because all current callers are on the LVGL thread.
+        // If callers from background threads are added, those must use queue_update().
         external_spool_observer_ = observe<int>(
             AmsState::instance().get_external_spool_color_subject(), this,
             [](AmsOverviewPanel* self, int /*color_int*/) {
@@ -146,6 +160,22 @@ void AmsOverviewPanel::init_subjects() {
             AmsState::instance().get_bypass_active_subject(), this,
             [](AmsOverviewPanel* self, int /*active*/) { self->refresh_bypass_display(); },
             AmsState::instance().get_subjects_lifetime());
+
+        // Under bypass the slot stays -2 while the toolhead sensor fills or empties.
+        filament_loaded_observer_ = observe<int>(
+            AmsState::instance().get_filament_loaded_subject(), this,
+            [](AmsOverviewPanel* self, int /*loaded*/) { self->refresh_bypass_display(); },
+            AmsState::instance().get_subjects_lifetime());
+
+        // On a virtual bypass the setting alone decides whether the node is on the path, and
+        // the Device Operations toggle changes nothing the backend publishes.
+        always_show_bypass_observer_ = observe<int>(
+            SettingsManager::instance().subject_ams_always_show_bypass_spool(), this,
+            [](AmsOverviewPanel* self, int /*shown*/) {
+                self->on_state_changed("always_show_bypass");
+                self->refresh_bypass_display();
+            },
+            SettingsManager::instance().get_subjects_lifetime());
     });
 }
 
@@ -196,7 +226,6 @@ void AmsOverviewPanel::setup(lv_obj_t* panel, lv_obj_t* parent_screen) {
     // Standard overlay panel setup (header bar, responsive padding)
     ui_overlay_panel_setup_standard(panel_, parent_screen_, "overlay_header", "overview_content");
 
-    // Find the unit cards row container from XML
     cards_row_ = helix::ui::find_required(panel_, "unit_cards_row", get_name());
     if (!cards_row_) {
         return;
@@ -220,6 +249,8 @@ void AmsOverviewPanel::setup(lv_obj_t* panel, lv_obj_t* parent_screen) {
             // during render and trip lv_inv_area assertions in LVGL 9.
             lv_obj_add_event_cb(system_path_, &AmsOverviewPanel::on_system_path_size_changed,
                                 LV_EVENT_SIZE_CHANGED, this);
+            helix::ui::ui_system_path_canvas_set_parked_chip_callback(
+                system_path_, &AmsOverviewPanel::on_parked_chip, this);
         }
     }
 
@@ -246,6 +277,15 @@ void AmsOverviewPanel::setup(lv_obj_t* panel, lv_obj_t* parent_screen) {
         // and trip lv_inv_area assertions in LVGL 9.
         lv_obj_add_event_cb(detail_path_canvas_, &AmsOverviewPanel::on_path_layout_changed,
                             LV_EVENT_SIZE_CHANGED, this);
+        // The "+N units" chips beside the hub page to the units they count.
+        ui_filament_path_canvas_set_offpage_callback(detail_path_canvas_,
+                                                     &AmsOverviewPanel::on_offpage_chip, this);
+    }
+    lane_row_ = detail_widgets_.slot_grid ? lv_obj_get_parent(detail_widgets_.slot_grid) : nullptr;
+    if (lane_row_) {
+        // DECLARATIVE_OK: LV_EVENT_SCROLL has no declarative equivalent; the path follows the lanes
+        lv_obj_add_event_cb(lane_row_, &AmsOverviewPanel::on_lane_row_scrolled, LV_EVENT_SCROLL,
+                            this);
     }
     if (page_dots_) {
         lv_obj_add_event_cb(page_dots_, &AmsOverviewPanel::on_page_dots_resized,
@@ -262,7 +302,6 @@ void AmsOverviewPanel::setup(lv_obj_t* panel, lv_obj_t* parent_screen) {
     // Store global instance for callback access (back button + animation callbacks)
     g_overview_panel_instance.store(this);
 
-    // Set up the shared sidebar component
     sidebar_ = helix::ui::AmsOperationSidebar::attach(printer_state_, panel_);
 
     // Initial population from backend state
@@ -304,32 +343,34 @@ void AmsOverviewPanel::run_close() {
     if (auto* p = helix::lazy_global_if_exists<AmsOverviewPanel>()) {
         p->on_closed();
     }
+    helix::ui::release_closed_ams_trees();
 }
 
 void AmsOverviewPanel::on_closed() {
     // A close callback can run after a reopen has already pushed the panel again.
     // Its own callback was consumed by that run, so arm the next close again.
-    if (panel_ && (helix::nav::is_in_stack(panel_) || helix::nav::is_push_pending(panel_))) {
+    if (helix::nav::is_open(panel_)) {
         helix::nav::on_close(panel_, &AmsOverviewPanel::run_close);
         return;
     }
     open_ = false;
+    // The tree left the navigation stack: a side band waiting for it may take it.
+    helix::ui::SideBand::notify_released(helix::ui::SideBandContent::Ams);
     sidebar_.reset();
     // The next open starts at the overview.
-    if (unit_view_active_) {
-        reset_to_overview();
-    }
+    return_to_overview();
     if (detail_path_canvas_) {
         helix::ui::filament_path_canvas_release_buffer(detail_path_canvas_);
     }
 }
 
+bool AmsOverviewPanel::rebuild_safe() const {
+    return !helix::nav::is_open(panel_) && !(context_menu_ && context_menu_->is_visible());
+}
+
 bool AmsOverviewPanel::rebuild() {
-    if (!panel_ || helix::nav::is_showing(panel_)) {
-        return false;
-    }
-    destroy_ams_overview_panel_ui();
-    return true;
+    // A queued open the teardown's drain runs shows the tree again: it stays.
+    return panel_ && helix::ui::drop_hidden_overview_ui();
 }
 
 void AmsOverviewPanel::on_deactivating(DeactivateReason) {
@@ -341,29 +382,7 @@ void AmsOverviewPanel::on_deactivating(DeactivateReason) {
     }
 }
 
-// ============================================================================
 // Event Handling
-// ============================================================================
-
-void AmsOverviewPanel::on_unit_card_clicked(lv_event_t* e) {
-    LVGL_SAFE_EVENT_CB_BEGIN("[AMS Overview] on_unit_card_clicked");
-
-    auto* self = static_cast<AmsOverviewPanel*>(lv_event_get_user_data(e));
-    if (!self) {
-        spdlog::warn("[AMS Overview] Card clicked but panel instance is null");
-        return;
-    }
-
-    lv_obj_t* target = static_cast<lv_obj_t*>(lv_event_get_current_target(e));
-    int unit_index = static_cast<int>(reinterpret_cast<intptr_t>(lv_obj_get_user_data(target)));
-
-    spdlog::info("[AMS Overview] Unit {} clicked - showing its page", unit_index);
-
-    // Zoom into the unit view inline (swaps left column content, no overlay push)
-    self->show_unit_view(unit_index);
-
-    LVGL_SAFE_EVENT_CB_END();
-}
 
 void AmsOverviewPanel::on_detail_slot_clicked(lv_event_t* e) {
     LVGL_SAFE_EVENT_CB_BEGIN("[AMS Overview] on_detail_slot_clicked");
@@ -381,18 +400,9 @@ void AmsOverviewPanel::on_detail_slot_clicked(lv_event_t* e) {
     LVGL_SAFE_EVENT_CB_END();
 }
 
-// ============================================================================
 // Unit view (one unit per page)
-// ============================================================================
 
 namespace {
-
-/// A unit's identity across rebuilds: its name, or its first slot when it has none. The
-/// position in the backend's list is not stable, and neither is the slot a unit starts at
-/// when a backend that sorts its units gains one.
-std::string unit_key(const AmsUnit& unit) {
-    return unit.name.empty() ? "#" + std::to_string(unit.first_slot_global_index) : unit.name;
-}
 
 /// What makes two page lists the same screen: the same units in the same order, grouped the
 /// same way. The drying flags are not part of it; they only repaint the stubs.
@@ -425,10 +435,14 @@ void AmsOverviewPanel::sync_pages(bool reopen, int focus_unit) {
 
     const auto snapshot = AmsState::instance().system_info();
     const AmsSystemInfo& info = *snapshot;
-    auto pages = helix::ui::build_unit_pages(info, [&](int pos) {
-        const DryerInfo dryer = helix::dryer_info(*backend, info.units[pos].unit_index);
-        return dryer.supported && dryer.active;
-    });
+    // The pages run in the order the overview's cards stand in.
+    auto pages = helix::ui::build_unit_pages(
+        info,
+        [&](int pos) {
+            const DryerInfo dryer = helix::dryer_info(*backend, info.units[pos].unit_index);
+            return dryer.supported && dryer.active;
+        },
+        ams_draw::compute_system_tool_layout(info, backend).display_order);
     if (pages.empty()) {
         show_overview();
         return;
@@ -436,7 +450,7 @@ void AmsOverviewPanel::sync_pages(bool reopen, int focus_unit) {
     std::vector<std::string> units;
     units.reserve(pages.size());
     for (const auto& p : pages)
-        units.push_back(unit_key(info.units[p.unit_index]));
+        units.push_back(helix::ams_unit_identity(info.units[p.unit_index]));
 
     int target = focus_unit >= 0 ? helix::ui::page_of_unit(pages, focus_unit) : -1;
     if (target < 0 && reopen) {
@@ -477,7 +491,7 @@ void AmsOverviewPanel::show_current_page(const AmsSystemInfo& info, bool relayou
         return;
     const AmsUnit& unit = info.units[page.unit_index];
 
-    const std::string key = unit_key(unit);
+    const std::string key = helix::ams_unit_identity(unit);
     const bool new_unit = key != shown_unit_key_;
     shown_unit_key_ = key;
     shown_unit_pos_ = page.unit_index;
@@ -488,31 +502,20 @@ void AmsOverviewPanel::show_current_page(const AmsSystemInfo& info, bool relayou
     // environment mirror are keyed on.
     ams.set_viewed_unit(unit.unit_index);
     const helix::LogoArt logo = AmsState::get_unit_logo(unit, info);
-    ams.set_unit_page_header(ams_draw::get_unit_display_name(unit, page.unit_index), logo.path,
+    ams.set_unit_page_header(helix::ui::unit_display_name(unit, page.unit_index), logo.path,
                              logo.color);
 
-    if (relayout || new_unit || detail_slot_count_ != std::min(unit.slot_count, kMaxDetailSlots)) {
+    // A new drawing pick moves the spools, so it lays the page out again too.
+    if (relayout || new_unit || detail_slot_count_ != std::min(unit.slot_count, kMaxDetailSlots) ||
+        helix::ui::unit_art_effective_picks(info) != laid_out_drawings_) {
         create_detail_slots(info, page.unit_index);
     }
     helix::ui::ams_detail_sync_slot_states(detail_slot_widgets_, detail_slot_count_, info);
 
     if (detail_path_canvas_) {
-        // The hub box is sized for the widest unit of this hub, at the lane pitch that
-        // unit's slot row has, so it holds still as the pages go by.
-        int hub_lanes = 0;
-        for (const auto& other : pages_) {
-            if (other.group == page.group && other.unit_index < static_cast<int>(info.units.size()))
-                hub_lanes = std::max(hub_lanes, info.units[other.unit_index].slot_count);
-        }
-        int32_t lane_pitch = 0;
-        if (hub_lanes > 0 && detail_widgets_.slot_grid) {
-            lv_obj_t* slot_area = lv_obj_get_parent(detail_widgets_.slot_grid);
-            lv_obj_update_layout(slot_area);
-            const AmsSlotLayout widest =
-                helix::ui::ams_detail_slot_layout(lv_obj_get_content_width(slot_area), hub_lanes);
-            lane_pitch = widest.slot_width - widest.overlap;
-        }
-        ui_filament_path_canvas_set_fixed_hub(detail_path_canvas_, hub_lanes, lane_pitch);
+        // Each unit's lanes converge into a hub sized for them, as on the single-unit panel.
+        // The hub stays on the centered unit's center line, so paging changes only its width,
+        // and only where the lane counts differ.
         ui_filament_path_canvas_set_offpage_units(detail_path_canvas_, page.same_hub_before,
                                                   page.drying_before, page.same_hub_after,
                                                   page.drying_after);
@@ -531,6 +534,26 @@ void AmsOverviewPanel::step_page(int delta) {
     if (!backend)
         return;
     show_current_page(backend->get_system_info(), /*relayout=*/false);
+}
+
+void AmsOverviewPanel::on_parked_chip(int side, void* user_data) {
+    auto* self = static_cast<AmsOverviewPanel*>(user_data);
+    if (!self || !self->cards_row_)
+        return;
+    // One row's width toward the units past that edge; the row's snap settles
+    // it on whole tiles.
+    const int32_t step = lv_obj_get_content_width(self->cards_row_);
+    lv_obj_scroll_by_bounded(self->cards_row_, side == 0 ? step : -step, 0, LV_ANIM_ON);
+}
+
+void AmsOverviewPanel::on_offpage_chip(int side, void* user_data) {
+    auto* self = static_cast<AmsOverviewPanel*>(user_data);
+    if (!self)
+        return;
+    if (side == 0)
+        self->prev_page();
+    else
+        self->next_page();
 }
 
 bool AmsOverviewPanel::next_page() {
@@ -695,6 +718,12 @@ void AmsOverviewPanel::show_overview() {
     }
 }
 
+void AmsOverviewPanel::return_to_overview() {
+    if (unit_view_active_) {
+        reset_to_overview();
+    }
+}
+
 void AmsOverviewPanel::reset_to_overview() {
     // Zoom-out has finished or is skipped; whatever else was in flight is moot.
     unit_view_active_ = false;
@@ -728,6 +757,7 @@ void AmsOverviewPanel::create_detail_slots(const AmsSystemInfo& info, int unit_p
 
     // The environment readout is keyed on the unit's own number.
     ams_detail_pre_show_env_indicator(detail_widgets_, info.units[unit_pos].unit_index);
+    laid_out_drawings_ = helix::ui::unit_art_effective_picks(info);
 
     auto result = ams_detail_create_slots(detail_widgets_, detail_slot_widgets_, kMaxDetailSlots,
                                           unit_pos, on_detail_slot_clicked, this);
@@ -738,15 +768,17 @@ void AmsOverviewPanel::create_detail_slots(const AmsSystemInfo& info, int unit_p
                              result.layout);
     ams_detail_update_badges(detail_widgets_, detail_slot_widgets_, result.slot_count,
                              result.layout);
-    ams_detail_update_tray(detail_widgets_, detail_slot_widgets_, result.slot_count, unit_pos);
-    helix::ui::ams_detail_sync_lane_entry(detail_path_canvas_, detail_widgets_.slot_grid);
+    if (helix::ui::ams_detail_lay_out_unit(detail_widgets_, detail_slot_widgets_, result.slot_count,
+                                           unit_pos, detail_path_canvas_, relayout_passes_,
+                                           [&] { create_detail_slots(info, unit_pos); }))
+        return;
 
     spdlog::debug("[{}] Created {} detail slots via shared helpers", get_name(), result.slot_count);
 }
 
 void AmsOverviewPanel::destroy_detail_slots() {
-    // The canvas caches the slots' spool containers and reads them whenever it lays out,
-    // including while the next unit's slots are being created.
+    // The canvas lays its lanes out from this grid's slots; it gets the grid back once the next
+    // unit's slots stand in it.
     if (detail_path_canvas_) {
         ui_filament_path_canvas_set_slot_grid(detail_path_canvas_, nullptr);
     }
@@ -759,9 +791,19 @@ void AmsOverviewPanel::update_path_canvas(const AmsSystemInfo& info) {
     const AmsBackend* backend = AmsState::instance().get_backend();
     if (!backend)
         return;
-    // The whole path: lanes, hub, buffer, toolhead and bypass, as AmsPanel draws it.
-    ams_detail_setup_path_canvas(detail_path_canvas_, detail_widgets_.slot_grid, shown_unit_pos_,
-                                 backend, info);
+    // The whole path: lanes, hub, buffer, toolhead and bypass, as AmsPanel draws it. A unit
+    // the path set up this way shows too tall for it is laid out again at the size that fits.
+    if (ams_detail_setup_path_canvas(detail_path_canvas_, detail_widgets_.slot_grid,
+                                     shown_unit_pos_, backend, info) &&
+        relayout_passes_ < kMaxRelayoutPasses &&
+        shown_unit_pos_ < static_cast<int>(info.units.size())) {
+        ++relayout_passes_;
+        create_detail_slots(info, shown_unit_pos_);
+        helix::ui::ams_detail_sync_slot_states(detail_slot_widgets_, detail_slot_count_, info);
+        update_path_canvas(info);
+        --relayout_passes_;
+        return;
+    }
     refresh_page_bypass(helix::ui::bypass_node_visible_for(backend, info));
 }
 
@@ -845,6 +887,14 @@ void AmsOverviewPanel::on_unit_view_gesture(lv_event_t* e) {
     LVGL_SAFE_EVENT_CB_END();
 }
 
+void AmsOverviewPanel::on_lane_row_scrolled(lv_event_t* e) {
+    auto* self = static_cast<AmsOverviewPanel*>(lv_event_get_user_data(e));
+    if (!self || !self->detail_path_canvas_)
+        return;
+    ui_filament_path_canvas_refresh(self->detail_path_canvas_);
+    self->update_page_bypass_widgets_position();
+}
+
 void AmsOverviewPanel::on_path_layout_changed(lv_event_t* e) {
     if (auto* self = static_cast<AmsOverviewPanel*>(lv_event_get_user_data(e))) {
         self->layout_paging_controls();
@@ -859,9 +909,7 @@ void AmsOverviewPanel::on_page_dots_resized(lv_event_t* e) {
     }
 }
 
-// ============================================================================
 // Cleanup
-// ============================================================================
 
 void AmsOverviewPanel::clear_panel_reference() {
     open_ = false;
@@ -885,8 +933,11 @@ void AmsOverviewPanel::clear_panel_reference() {
     current_slot_observer_.reset();
     external_spool_observer_.reset();
     bypass_active_observer_.reset();
+    always_show_bypass_observer_.reset();
     dryer_version_observer_.reset();
     page_count_observer_.reset();
+    lane_motion_observer_.reset();
+    bowden_progress_observer_.reset();
 
     // Clean up sidebar before clearing panel references
     sidebar_.reset();
@@ -894,7 +945,6 @@ void AmsOverviewPanel::clear_panel_reference() {
     // Clear global instance pointer
     g_overview_panel_instance.store(nullptr);
 
-    // Clear widget references
     detach_widget_hooks();
     system_path_ = nullptr;
     system_path_area_ = nullptr;
@@ -903,9 +953,10 @@ void AmsOverviewPanel::clear_panel_reference() {
     cards_row_ = nullptr;
     laid_out_row_width_ = 0;
     unit_cards_.clear();
+    forget_path_room();
 
-    // Clear unit view state
     detail_container_ = nullptr;
+    lane_row_ = nullptr;
     path_container_ = nullptr;
     prev_button_ = nullptr;
     next_button_ = nullptr;
@@ -927,9 +978,7 @@ void AmsOverviewPanel::clear_panel_reference() {
     subjects_initialized_ = false;
 }
 
-// ============================================================================
 // Global Instance
-// ============================================================================
 
 static helix::ui::WidgetRef s_ams_overview_panel_obj;
 // Theme generation the cached tree was built under.
@@ -960,6 +1009,16 @@ static void ensure_overview_registered() {
             helix::nav::go_back();
         }
     });
+    // A unit card or tile carries its unit index as event user_data.
+    lv_xml_register_event_cb(nullptr, "on_ams_unit_card_clicked", [](lv_event_t* e) {
+        AmsOverviewPanel* panel = g_overview_panel_instance.load();
+        const auto unit_index = helix::ui::event_user_int(e);
+        if (!panel || !unit_index)
+            return;
+        spdlog::info("[AMS Overview] Unit {} clicked - showing its page", *unit_index);
+        // Zoom into the unit view inline (swaps left column content, no overlay push)
+        panel->show_unit_view(*unit_index);
+    });
     lv_xml_register_event_cb(nullptr, "on_ams_page_prev_clicked", [](lv_event_t* e) {
         LV_UNUSED(e);
         if (auto* panel = helix::lazy_global_if_exists<AmsOverviewPanel>())
@@ -981,7 +1040,6 @@ static void ensure_overview_registered() {
     // exactly once, before create_unit_cards() parses ams_unit_card.xml.
     helix::ui::ensure_ams_env_indicator_registered();
 
-    // Register canvas widgets
     ui_system_path_canvas_register();
     ui_filament_path_canvas_register();
 
@@ -1020,25 +1078,56 @@ static void ensure_overview_registered() {
 //   2. clear_panel_reference() as the before-delete hook — it destroys the
 //      sidebar and context-menu sub-objects that own widgets in this subtree,
 //      so it must run while the tree is still attached.
-void destroy_ams_overview_panel_ui() {
-    helix::ui::teardown_overlay_ui(
+namespace {
+bool teardown_ams_overview_panel_ui(std::function<bool()> keep_after_drain);
+} // namespace
+
+void helix::ui::destroy_ams_overview_panel_ui() {
+    teardown_ams_overview_panel_ui(nullptr);
+}
+
+namespace {
+
+// With @p keep_after_drain, a tree it keeps stays as it was, released to no one.
+bool teardown_ams_overview_panel_ui(std::function<bool()> keep_after_drain) {
+    auto hooks = helix::ui::TeardownHooks::before([]() {
+        if (auto* panel = helix::lazy_global_if_exists<AmsOverviewPanel>()) {
+            panel->clear_panel_reference();
+        }
+    });
+    const bool conditional = static_cast<bool>(keep_after_drain);
+    hooks.keep_after_drain = std::move(keep_after_drain);
+    const bool deleted = helix::ui::teardown_overlay_ui(
         s_ams_overview_panel_obj, "AmsOverviewPanel", helix::ui::TeardownDelete::DetachSubtree,
-        nullptr, helix::ui::TeardownHooks::before([]() {
-            if (auto* panel = helix::lazy_global_if_exists<AmsOverviewPanel>()) {
-                panel->clear_panel_reference();
-            }
-        }));
+        nullptr, std::move(hooks));
+    if (conditional && !deleted) {
+        return false;
+    }
+    helix::ui::SideBand::notify_released(helix::ui::SideBandContent::Ams);
+    return deleted;
+}
+
+} // namespace
+
+bool helix::ui::drop_hidden_overview_ui(const std::function<bool()>& also_keep) {
+    auto keep = [also_keep]() {
+        return helix::nav::is_showing(s_ams_overview_panel_obj) || (also_keep && also_keep());
+    };
+    if (!s_ams_overview_panel_obj || keep()) {
+        return false;
+    }
+    return teardown_ams_overview_panel_ui(keep);
 }
 
 AmsOverviewPanel& get_global_ams_overview_panel() {
     AmsOverviewPanel& panel = helix::lazy_global_with_teardown<AmsOverviewPanel>(
-        "AmsOverviewPanel", destroy_ams_overview_panel_ui, get_printer_state(),
+        "AmsOverviewPanel", helix::ui::destroy_ams_overview_panel_ui, get_printer_state(),
         get_moonraker_api());
 
     const int theme_gen = lv_subject_get_int(theme_manager_get_changed_subject());
     if (s_ams_overview_panel_obj && s_ams_overview_theme_gen != theme_gen &&
         !helix::nav::is_showing(s_ams_overview_panel_obj)) {
-        destroy_ams_overview_panel_ui();
+        helix::ui::destroy_ams_overview_panel_ui();
     }
 
     // Lazy create the panel UI if not yet created
@@ -1052,12 +1141,10 @@ AmsOverviewPanel& get_global_ams_overview_panel() {
         AmsState::instance().set_unit_view_active(false);
         AmsState::instance().set_unit_page(0, 0);
 
-        // Create the panel on the active screen
         lv_obj_t* screen = lv_screen_active();
         s_ams_overview_panel_obj = helix::ui::create_xml_hidden(screen, "ams_overview_panel");
 
         if (s_ams_overview_panel_obj) {
-            // Initialize panel observers
             if (!panel.are_subjects_initialized()) {
                 panel.init_subjects();
             }
@@ -1079,9 +1166,7 @@ AmsOverviewPanel& get_global_ams_overview_panel() {
     return panel;
 }
 
-// ============================================================================
 // Slot Context Menu (unit view)
-// ============================================================================
 
 void AmsOverviewPanel::handle_detail_slot_tap(int global_slot_index) {
     spdlog::info("[{}] Detail slot {} tapped", get_name(), global_slot_index);
@@ -1128,9 +1213,7 @@ void AmsOverviewPanel::show_detail_context_menu(int slot_index, lv_obj_t* near_w
     helix::ui::open_slot_context_menu(*context_menu_, host, slot_index, near_widget);
 }
 
-// ============================================================================
 // Bypass Spool Interaction
-// ============================================================================
 
 void AmsOverviewPanel::on_bypass_spool_clicked(lv_event_t* e) {
     if (auto* self = static_cast<AmsOverviewPanel*>(lv_event_get_user_data(e))) {
@@ -1169,12 +1252,16 @@ void AmsOverviewPanel::refresh_page_bypass(bool node) {
         ui_filament_path_canvas_set_bypass_has_spool(detail_path_canvas_, ext.has_value() && node);
         if (ext && node)
             ui_filament_path_canvas_set_bypass_color(detail_path_canvas_, ext->color_rgb);
+        const auto info = AmsState::instance().system_info();
         ui_filament_path_canvas_set_bypass_active(
             detail_path_canvas_,
-            node && lv_subject_get_int(AmsState::instance().get_bypass_active_subject()) != 0);
+            node && lv_subject_get_int(AmsState::instance().get_bypass_active_subject()) != 0 &&
+                info && helix::ui::bypass_filament_at_toolhead(*info));
         ui_filament_path_canvas_refresh(detail_path_canvas_);
     }
     update_page_bypass_widgets_position();
+    // A hidden overlay leaves no position to update: the pill still drops back.
+    helix::ui::ams_detail_keep_env_pill_clear(detail_path_canvas_);
 }
 
 void AmsOverviewPanel::refresh_system_bypass() {
@@ -1189,8 +1276,7 @@ void AmsOverviewPanel::refresh_system_bypass() {
         auto* backend = AmsState::instance().get_backend();
         if (backend) {
             AmsSystemInfo info = backend->get_system_info();
-            int current_slot = lv_subject_get_int(AmsState::instance().get_current_slot_subject());
-            bool bypass_active = info.supports_bypass && (current_slot == -2);
+            const bool bypass_active = helix::ui::bypass_filament_at_toolhead(info);
             ui_system_path_canvas_set_bypass(system_path_,
                                              helix::ui::bypass_node_visible_for(backend),
                                              bypass_active, ext_spool->color_rgb);
@@ -1239,6 +1325,18 @@ void AmsOverviewPanel::detach_widget_hooks() {
     helix::ui::remove_event_cb_if_alive(detail_path_canvas_,
                                         &AmsOverviewPanel::on_path_layout_changed, this);
     helix::ui::remove_event_cb_if_alive(page_dots_, &AmsOverviewPanel::on_page_dots_resized, this);
+    helix::ui::remove_event_cb_if_alive(lane_row_, &AmsOverviewPanel::on_lane_row_scrolled, this);
+    if (lv_is_initialized()) {
+        if (system_path_)
+            helix::ui::ui_system_path_canvas_set_parked_chip_callback(system_path_, nullptr,
+                                                                      nullptr);
+        if (detail_path_canvas_)
+            ui_filament_path_canvas_set_offpage_callback(detail_path_canvas_, nullptr, nullptr);
+    }
+    for (const auto& uc : unit_cards_) {
+        helix::ui::remove_event_cb_if_alive(uc.env_line,
+                                            &AmsOverviewPanel::on_env_line_size_changed, this);
+    }
 }
 
 AmsOverviewPanel::~AmsOverviewPanel() {
@@ -1265,36 +1363,13 @@ void AmsOverviewPanel::update_page_bypass_widgets_position() {
     if (!page_bypass_widgets_.valid() || !detail_path_canvas_ || !path_container_) {
         return;
     }
-    int32_t abs_cx = 0;
-    int32_t abs_cy = 0;
-    if (!ui_filament_path_canvas_get_bypass_merge_pos(detail_path_canvas_, &abs_cx, &abs_cy)) {
-        return;
-    }
     lv_obj_update_layout(path_container_);
-    lv_area_t parent_abs;
-    lv_obj_get_content_coords(path_container_, &parent_abs);
-    helix::ui::bypass_spool_set_position(page_bypass_widgets_, abs_cx - parent_abs.x1,
-                                         abs_cy - parent_abs.y1);
+    helix::ui::ams_detail_place_bypass_spool(detail_path_canvas_, page_bypass_widgets_);
 }
 
-// ============================================================================
 // Multi-unit Navigation
-// ============================================================================
 
 namespace {
-
-void drop_hidden_ams_panel_ui() {
-    const AmsPanel* detail = get_existing_ams_panel();
-    if (detail && detail->get_panel() && !helix::nav::is_showing(detail->get_panel())) {
-        destroy_ams_panel_ui();
-    }
-}
-
-void drop_hidden_overview_ui() {
-    if (s_ams_overview_panel_obj && !helix::nav::is_showing(s_ams_overview_panel_obj)) {
-        destroy_ams_overview_panel_ui();
-    }
-}
 
 // Critical memory pressure drops the hidden cached AMS trees, which the small-RAM
 // printers (AD5M/AD5X) need back. Linux only in practice: the monitor is never
@@ -1310,8 +1385,8 @@ void ensure_ams_pressure_responder() {
             return;
         }
         helix::ui::queue_update("AMS::drop_hidden_ui", []() {
-            drop_hidden_ams_panel_ui();
-            drop_hidden_overview_ui();
+            helix::ui::drop_hidden_ams_panel_ui();
+            helix::ui::drop_hidden_overview_ui();
         });
     });
 }
@@ -1336,7 +1411,7 @@ void push_ams_overlay(lv_obj_t* root, IPanelLifecycle* lifecycle,
 }
 
 void open_ams_overview_panel(int units) {
-    drop_hidden_ams_panel_ui();
+    helix::ui::drop_hidden_ams_panel_ui();
     open_ams_overlay(s_ams_overview_panel_obj != nullptr, [units]() {
         spdlog::info("[AMS] Multi-unit setup ({} units) - showing overview", units);
         auto& overview = get_global_ams_overview_panel();
@@ -1348,8 +1423,31 @@ void open_ams_overview_panel(int units) {
 
 } // namespace
 
+void helix::ui::release_closed_ams_trees() {
+    // Asked now and again after each teardown's drain, which can start an
+    // operation or open a modal.
+    auto blocked = []() {
+        lv_subject_t* action = AmsState::instance().get_ams_action_subject();
+        return !ams_close_drops_trees(AmsPanel::keeps_closed_trees(),
+                                      action ? static_cast<AmsAction>(lv_subject_get_int(action))
+                                             : AmsAction::IDLE,
+                                      !ModalStack::instance().empty());
+    };
+    if (blocked()) {
+        return;
+    }
+    const bool dropped_detail = drop_hidden_ams_panel_ui(blocked);
+    const bool dropped_overview = drop_hidden_overview_ui(blocked);
+    if (dropped_detail || dropped_overview) {
+        spool_render_cache_clear();
+    }
+}
+
 void helix::ui::open_ams_detail_panel() {
-    drop_hidden_overview_ui();
+    if (SideBand::take_open_request(SideBandContent::Ams)) {
+        return; // the Filament panel on screen already shows it
+    }
+    helix::ui::drop_hidden_overview_ui();
     const AmsPanel* existing = get_existing_ams_panel();
     open_ams_overlay(existing && existing->get_panel(), []() {
         spdlog::info("[AMS] Single-unit setup - showing detail panel directly");
@@ -1360,17 +1458,33 @@ void helix::ui::open_ams_detail_panel() {
     });
 }
 
+void helix::ui::hand_ams_panel_to_overview(lv_obj_t* panel_root) {
+    helix::ui::queue_update("AMS::hand_to_overview", [panel_root]() {
+        if (!panel_root || !helix::nav::is_in_stack(panel_root))
+            return;
+        helix::nav::close_overlay(panel_root);
+        navigate_to_ams_panel();
+    });
+}
+
+helix::ui::AmsView helix::ui::ams_view_for(const AmsSystemInfo& info) {
+    return info.is_multi_unit() ? AmsView::Overview : AmsView::Detail;
+}
+
 void navigate_to_ams_panel() {
     auto* backend = AmsState::instance().get_backend();
     if (!backend) {
         spdlog::warn("[AMS] navigate_to_ams_panel called with no backend");
         return;
     }
+    if (helix::ui::SideBand::take_open_request(helix::ui::SideBandContent::Ams)) {
+        return; // the Filament panel on screen already shows it
+    }
 
     // Only one of the two panels serves a given unit count; opening one drops the
     // other's hidden tree rather than holding both.
     const AmsSystemInfo info = backend->get_system_info();
-    if (info.is_multi_unit()) {
+    if (helix::ui::ams_view_for(info) == helix::ui::AmsView::Overview) {
         open_ams_overview_panel(info.unit_count());
     } else {
         helix::ui::open_ams_detail_panel();

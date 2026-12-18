@@ -21,6 +21,7 @@
 #include "filament_sensor_manager.h"
 #include "panel_widget_registry.h"
 #include "printer_discovery.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 
 #include <string>
@@ -51,14 +52,19 @@ AmsSystemInfo fps_info(float pressure) {
     return info;
 }
 
-/// The meter subjects and the override are the singleton's, read by later tests.
+/// The meter subjects are the singleton's, read by later tests.
 struct ResetMeter {
     AmsState& ams;
     ~ResetMeter() {
-        ams.set_source_override(0);
         AmsStateTestAccess::sync_clog_meter(ams, AmsSystemInfo{});
     }
 };
+
+/// The reading a meter configured with @p source shows, published onto the
+/// clog_meter_* subjects for mode() to read.
+void publish_for_source(AmsState& ams, int source) {
+    ams.publish_clog_meter(ams.clog_meter_subjects(), source, 0);
+}
 
 } // namespace
 
@@ -90,10 +96,29 @@ TEST_CASE_METHOD(LVGLTestFixture, "clog meter: a buffer reading alone is not clo
     }
 
     SECTION("a forced detector this printer lacks leaves the meter empty") {
-        ams.set_source_override(2); // Flowguard
         AmsStateTestAccess::sync_clog_meter(ams, fps_info(0.32f));
+        publish_for_source(ams, 2); // Flowguard
         CHECK(mode(ams) == 0);
     }
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "clog meter: FlowGuard keeps each end's worst reading apart",
+                 "[ams][clog][sources][flowguard]") {
+    get_printer_state().init_subjects(false);
+    auto& ams = AmsState::instance();
+    ams.init_subjects(false);
+    ResetMeter reset{ams};
+
+    AmsSystemInfo info;
+    info.flowguard_info.enabled = true;
+    info.flowguard_info.level = 0.1f;
+    info.flowguard_info.max_clog = 0.25f;
+    info.flowguard_info.max_tangle = -0.75f;
+    AmsStateTestAccess::sync_clog_meter(ams, info);
+
+    const auto subjects = ams.clog_meter_subjects();
+    CHECK(lv_subject_get_int(subjects.peak_pct) == 25);
+    CHECK(lv_subject_get_int(subjects.peak_lo_pct) == 75);
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "clog meter: a buffer fault counter is named by its system",
@@ -127,9 +152,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "clog meter: a buffer fault counter is named b
     }
 }
 
-// ===========================================================================
 // A Klipper filament_motion_sensor as the last-priority source (#1823)
-// ===========================================================================
 
 namespace {
 
@@ -178,7 +201,6 @@ struct MotionSensorFixture : LVGLTestFixture {
     ~MotionSensorFixture() override {
         AmsStateTestAccess::remove_motion_sensor_observer(ams);
         FilamentSensorManagerTestAccess::reset(fsm);
-        ams.set_source_override(0);
         print(PrintJobState::STANDBY);
         AmsStateTestAccess::sync_clog_meter(ams, AmsSystemInfo{});
         get_printer_state().set_hardware(saved_discovery);
@@ -261,11 +283,10 @@ TEST_CASE_METHOD(MotionSensorFixture, "clog meter: a motion sensor is a state, n
         CHECK(status() == static_cast<int>(ClogMeterStatus::Fault));
     }
 
-    SECTION("the danger threshold override does not draw a band on a state") {
-        ams.set_danger_threshold_override(60);
+    SECTION("a configured danger threshold does not draw a band on a state") {
         feed(motion_frame(kEncoder, true, true));
+        ams.publish_clog_meter(ams.clog_meter_subjects(), 0, 60);
         CHECK(lv_subject_get_int(ams.get_clog_meter_danger_pct_subject()) == 0);
-        ams.set_danger_threshold_override(0);
     }
 }
 
@@ -308,16 +329,16 @@ TEST_CASE_METHOD(MotionSensorFixture, "clog meter: the motion sensor only stands
     }
 
     SECTION("a forced source this printer lacks still falls back to the sensor") {
-        ams.set_source_override(2); // Flowguard
         AmsStateTestAccess::sync_clog_meter(ams, AmsSystemInfo{});
+        publish_for_source(ams, 2); // Flowguard
         CHECK(mode(ams) == static_cast<int>(ClogMeterMode::Motion));
     }
 
     SECTION("a forced source beside a backend detector does not fall back") {
-        ams.set_source_override(2); // Flowguard, absent
         AmsSystemInfo info;
         info.encoder_info.enabled = true;
         AmsStateTestAccess::sync_clog_meter(ams, info);
+        publish_for_source(ams, 2); // Flowguard, absent
         CHECK(mode(ams) == 0);
     }
 }
@@ -570,4 +591,49 @@ TEST_CASE_METHOD(LVGLTestFixture,
     REQUIRE(lv_ll_get_len(&lifecycle->subs_ll) == wired - 1);
     ams.init_subjects(false);
     CHECK(lv_ll_get_len(&lifecycle->subs_ll) == wired);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "clog meter: an encoder detector that is not counting is Off",
+                 "[ams][clog][sources]") {
+    get_printer_state().init_subjects(false);
+    auto& ams = AmsState::instance();
+    ams.init_subjects(false);
+    ResetMeter reset{ams};
+    auto status = [&ams] { return lv_subject_get_int(ams.get_clog_meter_status_subject()); };
+
+    AmsSystemInfo info;
+    info.encoder_info.enabled = true;
+    info.encoder_info.detection_length = 80.0f;
+    info.encoder_info.headroom = info.encoder_info.min_headroom = 60.0f;
+
+    SECTION("counting: the headroom left before the detector trips") {
+        AmsStateTestAccess::sync_clog_meter(ams, info);
+        CHECK(mode(ams) == static_cast<int>(ClogMeterMode::Encoder));
+        CHECK(lv_subject_get_int(ams.get_clog_meter_value_subject()) == 25);
+        CHECK(status() == static_cast<int>(ClogMeterStatus::Ok));
+        CHECK(text(ams.get_clog_meter_center_text_subject()) == "60.0mm");
+    }
+
+    SECTION("not counting: Off, and says so") {
+        info.encoder_info.tracking = false;
+        AmsStateTestAccess::sync_clog_meter(ams, info);
+        CHECK(mode(ams) == static_cast<int>(ClogMeterMode::Encoder));
+        CHECK(status() == static_cast<int>(ClogMeterStatus::Off));
+        CHECK(text(ams.get_clog_meter_center_text_subject()) == "Disarmed");
+        // No danger band: nothing is approaching the threshold.
+        CHECK(lv_subject_get_int(ams.clog_meter_subjects().danger_pct) == 100);
+
+        // Nor once a widget sets its own threshold.
+        ams.publish_clog_meter(ams.clog_meter_subjects(), 0, 60);
+        CHECK(lv_subject_get_int(ams.clog_meter_subjects().danger_pct) == 100);
+        CHECK(status() == static_cast<int>(ClogMeterStatus::Off));
+    }
+
+    SECTION("tripped: a fault, whether or not it still counts") {
+        info.encoder_info.tracking = false;
+        info.encoder_info.triggered = true;
+        info.encoder_info.headroom = info.encoder_info.min_headroom = 0.0f;
+        AmsStateTestAccess::sync_clog_meter(ams, info);
+        CHECK(status() == static_cast<int>(ClogMeterStatus::Fault));
+    }
 }

@@ -7,6 +7,7 @@
 // moonraker-plugin/helix_fitcheck.py; tests/fixtures/fit_check/cases.json
 // pins both to one table. Pure: no LVGL objects, no subjects, no I/O.
 
+#include "gcode_tools_sent.h"
 #include "json_fwd.h"
 #include "moonraker_types.h"
 
@@ -43,11 +44,17 @@ struct FitMachine {
     std::optional<double> max_bed_temp;
     std::optional<int> tool_count;
     /// The extruders alone give tool_count. A count T macros raised is
-    /// inferred, and a file past it only warns.
+    /// inferred, and a file past it only warns; past a confirmed count, only
+    /// a file needing more tools than it blocks.
     bool tool_count_confirmed = false;
     std::vector<double> nozzle_diameters; ///< by extruder number
-    /// By extruder number, normalised (fit_nozzle_volume_type()); "" when unknown.
+    /// Each extruder's flow type, "standard" or "high_flow", by extruder number;
+    /// "" where nobody knows it. Default empty.
     std::vector<std::string> nozzle_volume_types;
+    /// The extruder number each tool prints on, by tool number, where tool
+    /// numbers name lanes (a lane map); -1 for a lane with no known extruder.
+    /// Empty where tool i prints on extruder i.
+    std::vector<int> tool_extruder;
     std::string model; ///< empty when the printer's model is not known
 };
 
@@ -57,9 +64,19 @@ struct FitFile {
     std::optional<FitBox> travel; ///< every move; checked in preference to print
     std::optional<double> max_hotend_temp;
     std::optional<double> max_bed_temp;
-    std::set<int> tools;
+    std::set<int> tools; ///< the tools the file prints with (filament it consumes)
+    /// What a read of every line says the file sends, when a source read it.
+    /// The tool-count check judges `sent->tools` when they account for the
+    /// filaments used (manual swaps cover the rest and no tool macro hides a
+    /// change): a manual-swap file prints two filaments through one tool and
+    /// sends no T1. Otherwise, or unset, `tools` is judged.
+    std::optional<gcode::ToolsSent> sent;
+    /// No read of the file's lines can say what it sends (a .3mf keeps its
+    /// G-code inside the archive). Without `sent`, too many tools then only
+    /// asks: a manual filament change prints those filaments through one tool.
+    bool sent_unreadable = false;
     std::vector<double> nozzle_diameters; ///< the slicer's, by extruder
-    /// The slicer's, by extruder, normalised (fit_nozzle_volume_type()); "" when unknown.
+    /// The slicer's flow type per extruder ("standard", "high_flow" or "").
     std::vector<std::string> nozzle_volume_types;
     std::string printer_model; ///< the slicer's printer, or empty
 };
@@ -84,25 +101,30 @@ struct FitFinding {
     std::string heater; ///< TempOverMax: "extruder" or "heater_bed"
     double value = 0.0; ///< the file's position, temperature or nozzle
     double limit = 0.0; ///< the printer's limit, tool count or nozzle
-    int tool =
-        -1; ///< TooManyTools: the highest tool; NozzleMismatch, NozzleFlowMismatch: the extruder
+    /// TooManyTools: the highest tool; NozzleMismatch and NozzleFlowMismatch:
+    /// the file's tool number.
+    int tool = -1;
     std::string file_model;
     std::string printer_model;
     std::string file_volume_type;    ///< NozzleFlowMismatch: "standard" or "high_flow"
     std::string printer_volume_type; ///< NozzleFlowMismatch: "standard" or "high_flow"
 };
 
-/// What a printer reports at runtime about one extruder's nozzle, which can
-/// differ from configfile.settings when the firmware keeps the fitted nozzle
-/// elsewhere. Unset and "" mean the extruder reports nothing.
+/// What one extruder reports about its fitted nozzle. Unset or empty means it
+/// reported nothing. @c volume_type is as reported and is normalized when applied.
 struct FitLiveNozzle {
     std::optional<double> diameter;
-    std::string volume_type; ///< as reported; normalised when it is applied
+    std::string volume_type;
 };
 
-/// "standard" or "high_flow" for any spelling of a nozzle's flow type
-/// ("Standard", "High Flow", "high_flow", "HighFlow"), "" for anything else.
+/// A flow type in any spelling ("High Flow", "high-flow", " STANDARD ") as
+/// "standard" or "high_flow"; "" for anything else.
 [[nodiscard]] std::string fit_nozzle_volume_type(std::string_view text);
+
+/// A source's list of flow types, each normalized. A list in which no entry is
+/// known says nothing and becomes empty, so a later source can answer; otherwise
+/// the whole list is kept, unknown entries as "".
+[[nodiscard]] std::vector<std::string> fit_known_volume_types(const std::vector<std::string>& raw);
 
 /// The limits in configfile.settings @p settings. A delta has a print radius
 /// and its height from the towers; every other kinematics reads stepper_x,
@@ -117,17 +139,23 @@ struct FitLiveNozzle {
 [[nodiscard]] FitMachine fit_machine_for_screen(FitMachine base, std::string model,
                                                 bool filament_system, double y_shrink_mm);
 
-/// @p base with what its extruders report at runtime, @p live by extruder
-/// number: a reported diameter replaces the config's for an extruder the
-/// config lists, and a reported flow type is recorded (normalised).
+/// @p base with the nozzles the extruders report laid over the config's. @p live
+/// is indexed by extruder number; an entry may be empty. A reported diameter
+/// replaces the config's for an extruder the config lists (the list is never
+/// extended); a known flow type is recorded for any extruder, growing the list.
 [[nodiscard]] FitMachine fit_machine_with_live_nozzles(FitMachine base,
                                                        const std::vector<FitLiveNozzle>& live);
 
 /// Every way @p file does not fit @p machine, in the plugin's order: bounds by
 /// axis (min before max, the radius last), temperatures (hotend, bed), tools,
 /// nozzle diameters by extruder, nozzle flow types by extruder, model. Nozzles
-/// are compared only for the tools the file uses, when it names any.
+/// are judged only for the tools the file uses (every tool when it names none).
 [[nodiscard]] std::vector<FitFinding> check_fit(const FitMachine& machine, const FitFile& file);
+
+/// True when the tool-count verdict on @p file waits on what it sends: unread,
+/// and the filaments it uses alone would raise TooManyTools. A screen without
+/// the plugin's record then reads the file's lines (gcode::ToolsSent).
+[[nodiscard]] bool fit_wants_tools_sent(const FitMachine& machine, const FitFile& file);
 
 /// Whether any finding blocks a start.
 [[nodiscard]] bool fit_blocks(const std::vector<FitFinding>& findings);
@@ -159,7 +187,7 @@ struct FitLiveNozzle {
 struct FitHeadFacts {
     std::string printer_model;
     std::vector<double> nozzle_diameters;
-    std::vector<std::string> nozzle_volume_types; ///< normalised; "" when unknown
+    std::vector<std::string> nozzle_volume_types; ///< normalized; "" when unknown
     std::optional<double> max_hotend_temp;
     std::optional<double> max_bed_temp;
 };
@@ -169,11 +197,14 @@ struct FitHeadFacts {
 
 /// The file side of the check from what this screen holds: the plugin's
 /// analysis when it answered (@p record), else the head scan, Moonraker's
-/// metadata and the preview's model box, field by field.
+/// metadata and the preview's model box, field by field. @p tools replaces the
+/// record's filaments used when non-empty; @p sent (this screen's read of the
+/// file's lines) stands in where the record has none.
 [[nodiscard]] FitFile fit_file_from_sources(const std::optional<FitFile>& record,
                                             const FitHeadFacts* head,
                                             const std::optional<FileMetadata>& metadata,
                                             const std::optional<FitBox>& preview_bounds,
-                                            std::set<int> tools);
+                                            std::set<int> tools,
+                                            std::optional<gcode::ToolsSent> sent = std::nullopt);
 
 } // namespace helix

@@ -109,8 +109,7 @@ class LifetimeToken {
      * (`tok.expired()` check followed by inline LVGL mutation on a bg
      * thread). The correct pattern is `tok.defer([this]() { ... })`,
      * which marshals the body to the main thread before the check.
-     * See `feedback_token_defer_required.md` and the audit pending in
-     * `project_l081_recurrence_post_840.md`.
+     * `docs/devel/THREADING.md` section 2 states the rule.
      */
     [[gnu::always_inline]] inline bool expired() const {
         bool is_expired = gen_->load(std::memory_order_acquire) != snapshot_;
@@ -382,9 +381,8 @@ class AsyncLifetimeGuard {
 
 } // namespace helix
 
-// ============================================================================
 // Skip-rate telemetry — declared in this header because the three skip paths
-// below are the only producers. See `src/system/async_lifetime_guard.cpp` for
+// below are the only producers. See `src/settings/async_lifetime_guard.cpp` for
 // the implementation.
 //
 // Every deferred callback that fires with an invalidated generation counter
@@ -401,7 +399,6 @@ class AsyncLifetimeGuard {
 // overflow rolls into an "(other)" bucket. Slots are released again whenever a
 // window drains them to zero, so the bound is on tags active *per window*, not
 // on tags seen over the life of the process.
-// ============================================================================
 
 namespace helix::async_lifetime {
 

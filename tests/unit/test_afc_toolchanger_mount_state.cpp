@@ -181,9 +181,7 @@ void require_lane_data_landed(const AmsSystemInfo& info) {
 
 } // namespace
 
-// ============================================================================
 // Nothing is mounted — the machine is idle and every source agrees
-// ============================================================================
 
 TEST_CASE("AFC toolchanger: idle machine elects no current slot", "[ams][afc][1229][toolchanger]") {
     auto fixture = load_fixture("afc_toolchanger_multiunit.json");
@@ -219,9 +217,7 @@ TEST_CASE("AFC toolchanger: idle machine elects no current slot", "[ams][afc][12
     CHECK(info.current_tool == -1);
 }
 
-// ============================================================================
 // A tool that goes away must take its elected slot with it
-// ============================================================================
 
 TEST_CASE("AFC toolchanger: dropping the mounted tool clears the elected slot",
           "[ams][afc][1229][toolchanger]") {
@@ -263,9 +259,7 @@ TEST_CASE("AFC toolchanger: dropping the mounted tool clears the elected slot",
     CHECK(info.filament_loaded == false);
 }
 
-// ============================================================================
 // Klipper's toolchanger is the fallback when AFC does not report on_shuttle
-// ============================================================================
 
 TEST_CASE("AFC toolchanger: falls back to Klipper toolchanger when on_shuttle is absent",
           "[ams][afc][1229][toolchanger]") {
@@ -313,9 +307,7 @@ TEST_CASE("AFC toolchanger: falls back to Klipper toolchanger when on_shuttle is
     CHECK(info.current_slot == -1);
 }
 
-// ============================================================================
 // AFC's own on_shuttle signal, without any Klipper toolchanger object
-// ============================================================================
 
 TEST_CASE("AFC toolchanger: on_shuttle decides mount state with no Klipper toolchanger",
           "[ams][afc][1229][toolchanger]") {
@@ -368,9 +360,89 @@ TEST_CASE("AFC toolchanger: on_shuttle picks the mounted extruder's own lane",
     CHECK(info.current_slot == 0);
 }
 
-// ============================================================================
+// Klipper's toolchanger numbers the HEADS (tool T2 is extruder2); AFC numbers
+// its LANES (lane4 maps to T4, and AFC's T2 is the extruder4 lane). The first
+// frame of a connection carries toolchanger.tool_number and the mounted
+// extruder's lane together, and the head on the carriage must come out of it
+// named by its own lane's AFC tool.
+TEST_CASE("AFC toolchanger: a fresh connection names the mounted head by its seated lane",
+          "[ams][afc][2158][toolchanger]") {
+    auto fixture = load_fixture("afc_toolchanger_multiunit.json");
+
+    nlohmann::json mounted = fixture["status"];
+    mounted["AFC_extruder extruder2"]["on_shuttle"] = true;
+    mounted["AFC_extruder extruder2"]["lane_loaded"] = "lane4";
+    mounted["AFC"]["current_load"] = "lane4";
+    mounted["toolchanger"]["tool_number"] = 2;
+    mounted["toolchanger"]["tool"] = "tool T2";
+    REQUIRE(mounted["AFC_lane lane4"]["map"] == "T4");
+    REQUIRE(mounted["AFC_lane extruder4"]["map"] == "T2");
+
+    AfcToolchangerHelper afc;
+    afc.discover(fixture["object_list"]);
+    afc.feed_until_settled(mounted);
+
+    const AmsSystemInfo info = afc.get_system_info();
+    dump_state(info, afc.discovered_lanes());
+    require_lane_data_landed(info);
+
+    INFO("the mounted head was named by Klipper's tool number, not by its seated lane");
+    CHECK(info.current_tool == 4);
+}
+
+// A head with nothing loaded is still the head on the carriage: it stands for
+// the lowest AFC tool its lanes carry, never for Klipper's head number.
+TEST_CASE("AFC toolchanger: a mounted head holding no lane names its lowest tool",
+          "[ams][afc][2158][toolchanger]") {
+    auto fixture = load_fixture("afc_toolchanger_multiunit.json");
+
+    nlohmann::json mounted = fixture["status"];
+    mounted["AFC_extruder extruder2"]["on_shuttle"] = true;
+    mounted["toolchanger"]["tool_number"] = 2;
+    mounted["toolchanger"]["tool"] = "tool T2";
+    REQUIRE(mounted["AFC_extruder extruder2"]["lane_loaded"].is_null());
+    REQUIRE(mounted["AFC_lane lane3"]["map"] == "T6");
+    REQUIRE(mounted["AFC_lane lane4"]["map"] == "T4");
+
+    AfcToolchangerHelper afc;
+    afc.discover(fixture["object_list"]);
+    afc.feed_until_settled(mounted);
+
+    const AmsSystemInfo info = afc.get_system_info();
+    dump_state(info, afc.discovered_lanes());
+    require_lane_data_landed(info);
+
+    INFO("an empty mounted head was named by Klipper's tool number, not by its lanes");
+    CHECK(info.current_tool == 4);
+    CHECK(info.current_slot == -1);
+}
+
+TEST_CASE("AFC toolchanger: a mounted head no lane feeds names no tool",
+          "[ams][afc][2158][toolchanger]") {
+    auto fixture = load_fixture("afc_toolchanger_multiunit.json");
+
+    // lane2 is extruder1's only lane; route it elsewhere so no tool prints
+    // through extruder1.
+    nlohmann::json mounted = fixture["status"];
+    REQUIRE(mounted["AFC_lane lane2"]["extruder"] == "extruder1");
+    mounted["AFC_lane lane2"]["extruder"] = "extruder";
+    mounted["AFC_extruder extruder1"]["on_shuttle"] = true;
+    mounted["toolchanger"]["tool_number"] = 1;
+    mounted["toolchanger"]["tool"] = "tool T1";
+
+    AfcToolchangerHelper afc;
+    afc.discover(fixture["object_list"]);
+    afc.feed_until_settled(mounted);
+
+    const AmsSystemInfo info = afc.get_system_info();
+    dump_state(info, afc.discovered_lanes());
+    require_lane_data_landed(info);
+
+    INFO("a head no lane feeds kept a tool from an earlier source");
+    CHECK(info.current_tool == -1);
+}
+
 // Shape — the units and lanes the capture actually describes
-// ============================================================================
 
 TEST_CASE("AFC toolchanger: three units and ten lanes are discovered",
           "[ams][afc][1229][toolchanger]") {
@@ -388,9 +460,7 @@ TEST_CASE("AFC toolchanger: three units and ten lanes are discovered",
     CHECK(info.units.size() == 3);
 }
 
-// ============================================================================
 // Bypass — off in the capture, so nothing may present it as engaged
-// ============================================================================
 
 TEST_CASE("AFC toolchanger: bypass reads inactive when the firmware says so",
           "[ams][afc][1229][toolchanger][bypass]") {
@@ -408,9 +478,7 @@ TEST_CASE("AFC toolchanger: bypass reads inactive when the firmware says so",
     CHECK_FALSE(afc.is_bypass_active());
 }
 
-// ============================================================================
 // A lane whose routing is not yet known must not be treated as direct-routed
-// ============================================================================
 
 TEST_CASE("Bypass node visibility rule", "[ams][afc][1229][toolchanger][bypass]") {
     using helix::ui::bypass_node_visible;
@@ -446,9 +514,7 @@ TEST_CASE("Bypass node visibility rule", "[ams][afc][1229][toolchanger][bypass]"
     }
 }
 
-// ============================================================================
 // Firmware may report no bypass on a machine that has one
-// ============================================================================
 
 // Happy Hare defaults [mmu_machine] has_bypass to 0 for mmu_vendor "Other" — what
 // a Qidi Box under Happy Hare reports — so the owner of a working PTFE bypass gets
@@ -459,25 +525,55 @@ TEST_CASE("Bypass availability override", "[ams][bypass][override]") {
     using helix::bypass_available;
 
     SECTION("firmware saying yes needs no override") {
-        CHECK(bypass_available(true, /*force=*/false));
-        CHECK(bypass_available(true, /*force=*/true));
+        CHECK(bypass_available(true, /*force=*/false, /*overridable=*/true));
+        CHECK(bypass_available(true, /*force=*/true, /*overridable=*/true));
     }
 
     SECTION("firmware saying no hides the controls by default") {
-        CHECK_FALSE(bypass_available(false, /*force=*/false));
+        CHECK_FALSE(bypass_available(false, /*force=*/false, /*overridable=*/true));
     }
 
     SECTION("the override is the only thing that contradicts the firmware") {
-        CHECK(bypass_available(false, /*force=*/true));
+        CHECK(bypass_available(false, /*force=*/true, /*overridable=*/true));
     }
 
     SECTION("with the override off, the resolver is exactly the firmware value") {
         // Guards the short-circuit in bypass_available_for(): a machine that
         // reports a bypass must never depend on a setting to keep it.
         REQUIRE_FALSE(SettingsManager::instance().get_ams_force_bypass_controls());
-        CHECK(helix::bypass_available_for(true));
-        CHECK_FALSE(helix::bypass_available_for(false));
+        AmsSystemInfo yes;
+        yes.supports_bypass = true;
+        CHECK(helix::bypass_available_for(yes));
+        CHECK_FALSE(helix::bypass_available_for(AmsSystemInfo{}));
     }
+}
+
+// A toolhead per lane (Snapmaker U1, tool changers) or a bypass-less box has no
+// bypass for the override to reach: enable_bypass() refuses every time, so the
+// override row is not offered and turning the setting on adds no controls. Nor is
+// it offered with no filament system at all (a CFS printer with no box).
+TEST_CASE("Bypass override is offered only where the system could bypass",
+          "[ams][bypass][override]") {
+    AmsSystemInfo u1;
+    u1.type = AmsType::SNAPMAKER;
+    AmsSystemInfo hh;
+    hh.type = AmsType::HAPPY_HARE;
+    AmsSystemInfo cfs_no_box;
+    cfs_no_box.type = AmsType::CFS;
+    cfs_no_box.external_spool_only = true;
+
+    CHECK_FALSE(helix::bypass_override_offered(u1));
+    CHECK_FALSE(helix::bypass_override_offered(cfs_no_box));
+    CHECK(helix::bypass_override_offered(hh));
+    AmsSystemInfo hh_reports = hh;
+    hh_reports.supports_bypass = true;
+    CHECK_FALSE(helix::bypass_override_offered(hh_reports));
+
+    SettingsManager::instance().set_ams_force_bypass_controls(true);
+    CHECK_FALSE(helix::bypass_available_for(u1));
+    CHECK_FALSE(helix::bypass_available_for(cfs_no_box));
+    CHECK(helix::bypass_available_for(hh));
+    SettingsManager::instance().set_ams_force_bypass_controls(false);
 }
 
 TEST_CASE("AFC toolchanger: the captured machine hides its bypass node",
@@ -543,9 +639,7 @@ TEST_CASE("AFC toolchanger: a lane with unknown routing does not split its unit"
     CHECK(afc.get_unit_topology(ams_index) == PathTopology::HUB);
 }
 
-// ============================================================================
 // Routing — every AMS_1 lane goes through the hub, so the unit is not MIXED
-// ============================================================================
 
 TEST_CASE("AFC toolchanger: AMS_1 lanes all route through their hub",
           "[ams][afc][1229][toolchanger][topology]") {

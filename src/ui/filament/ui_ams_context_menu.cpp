@@ -7,6 +7,7 @@
 #include "ui_ams_edit_follow_up.h"
 #include "ui_ams_edit_overlay.h"
 #include "ui_ams_sidebar.h"
+#include "ui_ams_slot.h"
 #include "ui_button.h"
 #include "ui_callback_helpers.h"
 #include "ui_error_reporting.h"
@@ -16,6 +17,9 @@
 
 #include "ams_backend.h"
 #include "ams_bypass_policy.h"
+#include "ams_gate_selector.h"
+#include "ams_lane_faults.h"
+#include "ams_lane_nouns.h"
 #include "ams_lane_recovery.h"
 #include "ams_state.h"
 #include "ams_types.h"
@@ -28,8 +32,10 @@
 #include "i_moonraker_api.h"
 #include "pa_calibration.h"
 #include "plugin_menu_context.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "spoolman_types.h"
+#include "system/usage_actions.h"
 #include "ui/ui_widget_helpers.h"
 #include "widget_subjects.h"
 
@@ -69,6 +75,7 @@ HELIX_PSRAM_BSS helix::Subject AmsContextMenu::slot_mount_subject_;
 HELIX_PSRAM_BSS helix::Subject AmsContextMenu::slot_park_subject_;
 HELIX_PSRAM_BSS helix::Subject AmsContextMenu::slot_pa_cal_subject_;
 HELIX_PSRAM_BSS helix::Subject AmsContextMenu::slot_clear_error_subject_;
+HELIX_PSRAM_BSS helix::Subject AmsContextMenu::slot_mark_available_subject_;
 HELIX_PSRAM_BSS helix::Subject AmsContextMenu::slot_header_subject_;
 HELIX_PSRAM_BSS char AmsContextMenu::slot_header_buf_[64];
 HELIX_PSRAM_BSS helix::Subject AmsContextMenu::slot_purge_shown_subject_;
@@ -76,13 +83,12 @@ HELIX_PSRAM_BSS helix::Subject AmsContextMenu::slot_bypass_shown_subject_;
 HELIX_PSRAM_BSS helix::Subject AmsContextMenu::slot_bypass_text_subject_;
 HELIX_PSRAM_BSS char AmsContextMenu::slot_bypass_text_buf_[64];
 HELIX_PSRAM_BSS helix::Subject AmsContextMenu::slot_gate_check_subject_;
+HELIX_PSRAM_BSS helix::Subject AmsContextMenu::slot_eject_shown_subject_;
 HELIX_PSRAM_BSS helix::Subject AmsContextMenu::slot_clear_shown_subject_;
 HELIX_PSRAM_BSS helix::Subject AmsContextMenu::slot_spoolman_shown_subject_;
 HELIX_PSRAM_BSS helix::Subject AmsContextMenu::slot_scan_qr_shown_subject_;
 
-// ============================================================================
 // Construction / Destruction
-// ============================================================================
 
 void AmsContextMenu::init_subjects() {
     s_subjects.ensure_init([] {
@@ -111,6 +117,8 @@ void AmsContextMenu::init_subjects() {
         UI_MANAGED_SUBJECT_INT(slot_park_subject_, 0, "ams_slot_park", s_subjects);
         UI_MANAGED_SUBJECT_INT(slot_pa_cal_subject_, 0, "ams_slot_pa_cal", s_subjects);
         UI_MANAGED_SUBJECT_INT(slot_clear_error_subject_, 0, "ams_slot_clear_error", s_subjects);
+        UI_MANAGED_SUBJECT_INT(slot_mark_available_subject_, 0, "ams_slot_mark_available",
+                               s_subjects);
         UI_MANAGED_SUBJECT_STRING(slot_header_subject_, slot_header_buf_, "", "ams_slot_header",
                                   s_subjects);
         UI_MANAGED_SUBJECT_INT(slot_purge_shown_subject_, 0, "ams_slot_purge_shown", s_subjects);
@@ -118,6 +126,7 @@ void AmsContextMenu::init_subjects() {
         UI_MANAGED_SUBJECT_STRING(slot_bypass_text_subject_, slot_bypass_text_buf_, "",
                                   "ams_slot_bypass_text", s_subjects);
         UI_MANAGED_SUBJECT_INT(slot_gate_check_subject_, 0, "ams_slot_gate_check", s_subjects);
+        UI_MANAGED_SUBJECT_INT(slot_eject_shown_subject_, 0, "ams_slot_eject_shown", s_subjects);
         UI_MANAGED_SUBJECT_INT(slot_clear_shown_subject_, 0, "ams_slot_clear_shown", s_subjects);
         UI_MANAGED_SUBJECT_INT(slot_spoolman_shown_subject_, 0, "ams_slot_spoolman_shown",
                                s_subjects);
@@ -144,6 +153,8 @@ AmsContextMenu::AmsContextMenu() {
 }
 
 AmsContextMenu::~AmsContextMenu() {
+    // ~ContextMenu() hides after this class is gone, so on_hide() never runs from it.
+    mark_slot(nullptr);
     // The subjects are static and shared by every owner; see the header.
     spdlog::trace("[AmsContextMenu] Destroyed");
 }
@@ -153,6 +164,10 @@ AmsContextMenu::AmsContextMenu(AmsContextMenu&& other) noexcept
       backend_(other.backend_), pending_is_loaded_(other.pending_is_loaded_) {
     // Nothing to transfer for the subjects: they are static and shared.
     other.backend_ = nullptr;
+    marked_slot_.reset(other.marked_slot_.get());
+    other.marked_slot_.reset();
+    other.watch_backdrop(false);
+    watch_backdrop(marked_slot_.get() != nullptr);
 }
 
 AmsContextMenu& AmsContextMenu::operator=(AmsContextMenu&& other) noexcept {
@@ -167,13 +182,16 @@ AmsContextMenu& AmsContextMenu::operator=(AmsContextMenu&& other) noexcept {
         // Subjects are static and shared — nothing to transfer. See the move ctor.
 
         other.backend_ = nullptr;
+        mark_slot(nullptr);
+        marked_slot_.reset(other.marked_slot_.get());
+        other.marked_slot_.reset();
+        other.watch_backdrop(false);
+        watch_backdrop(marked_slot_.get() != nullptr);
     }
     return *this;
 }
 
-// ============================================================================
 // Public API
-// ============================================================================
 
 void AmsContextMenu::set_action_callback(ActionCallback callback) {
     action_callback_ = std::move(callback);
@@ -182,7 +200,6 @@ void AmsContextMenu::set_action_callback(ActionCallback callback) {
 bool AmsContextMenu::show_near_widget(lv_obj_t* parent, int slot_index, lv_obj_t* near_widget,
                                       bool is_loaded, AmsBackend* backend,
                                       std::optional<lv_point_t> tap) {
-    // Register callbacks once (idempotent)
     register_callbacks();
 
     // Store AMS-specific state BEFORE base class calls on_created
@@ -193,6 +210,10 @@ bool AmsContextMenu::show_near_widget(lv_obj_t* parent, int slot_index, lv_obj_t
     // Base class handles: XML creation, on_created callback, positioning, and
     // claiming the active-menu slot the static callbacks resolve through.
     bool result = show_anchored(parent, slot_index, near_widget, tap);
+    // The slot the menu opened from keeps its pressed look until the menu closes. A tap on
+    // the path canvas names no slot widget.
+    if (result && !tap && ui_ams_slot_get_index(near_widget) >= 0)
+        mark_slot(near_widget);
 
     spdlog::debug("[AmsContextMenu] Shown for slot {}", slot_index);
     return result;
@@ -209,7 +230,6 @@ bool AmsContextMenu::show_anchored(lv_obj_t* parent, int item_index, lv_obj_t* a
 
 bool AmsContextMenu::show_for_external_spool(lv_obj_t* parent, lv_obj_t* anchor_widget,
                                              bool offer_toggle, std::optional<lv_point_t> tap) {
-    // Register callbacks once (idempotent)
     register_callbacks();
 
     // Configure for external spool mode (no backend operations)
@@ -229,9 +249,7 @@ bool AmsContextMenu::show_for_external_spool(lv_obj_t* parent, lv_obj_t* anchor_
     return result;
 }
 
-// ============================================================================
 // ContextMenu override
-// ============================================================================
 
 void AmsContextMenu::on_created(lv_obj_t* menu_obj) {
     int slot_index = get_item_index();
@@ -240,12 +258,14 @@ void AmsContextMenu::on_created(lv_obj_t* menu_obj) {
     // has no gate to preload and no fault of its own.
     lv_subject_set_int(&slot_preload_subject_, 0);
     lv_subject_set_int(&slot_clear_error_subject_, 0);
+    lv_subject_set_int(&slot_mark_available_subject_, 0);
     // Rows only one of the two modes offers start hidden; each mode below
     // shows its own. The subjects outlive any one show, so a value left over
     // from the previous menu must not reach this one.
     lv_subject_set_int(&slot_purge_shown_subject_, 0);
     lv_subject_set_int(&slot_bypass_shown_subject_, 0);
     lv_subject_set_int(&slot_gate_check_subject_, 0);
+    lv_subject_set_int(&slot_eject_shown_subject_, 0);
     lv_subject_set_int(&slot_clear_shown_subject_, 0);
     publish_spoolman_rows();
 
@@ -263,15 +283,8 @@ void AmsContextMenu::on_created(lv_obj_t* menu_obj) {
         if (backend) {
             ext_sys = backend->get_system_info();
         }
-        const bool bypass_loaded =
-            helix::ui::read_unload_target_loaded(backend, ext_sys, helix::ui::kExternalSpoolSlot);
-
-        const helix::ui::OpButtonState ext_state = helix::ui::build_external_spool_gating_state(
-            bypass_loaded, backend && ext_sys.is_busy(),
-            get_printer_state().print_state().get_print_lifecycle(),
-            backend && backend->filament_ops_self_home());
-
-        const helix::ui::OpButtonGating ext_gating = helix::ui::compute_op_button_gating(ext_state);
+        const helix::ui::OpButtonGating ext_gating = helix::ui::read_external_spool_gating(
+            backend, get_printer_state().print_state().get_print_lifecycle());
         lv_subject_set_int(&slot_can_load_subject_, ext_gating.load_disabled ? 0 : 1);
         lv_subject_set_int(&slot_is_loaded_subject_, ext_gating.unload_disabled ? 0 : 1);
         // The lane menu retitles Unload per UnloadMode; bypass has only the one.
@@ -299,9 +312,8 @@ void AmsContextMenu::on_created(lv_obj_t* menu_obj) {
         // answer BypassToggleController refuses on, asked before the button is
         // drawn rather than after the user taps it.
         const bool bypass_offered =
-            backend &&
-            helix::bypass_toggle_offered(helix::bypass_available_for(ext_sys.supports_bypass),
-                                         ext_sys.has_hardware_bypass_sensor);
+            backend && helix::bypass_toggle_offered(helix::bypass_available_for(ext_sys),
+                                                    ext_sys.has_hardware_bypass_sensor);
         if (bypass_offered) {
             // Names the action, not the state, so it reads as a command.
             lv_subject_set_string(&slot_bypass_text_subject_, backend->is_bypass_active()
@@ -342,8 +354,7 @@ void AmsContextMenu::on_created(lv_obj_t* menu_obj) {
 
     // Check if system is busy (operation in progress). AmsSystemInfo::is_busy()
     // is the same predicate AmsSubscriptionBackend::check_preconditions() uses to
-    // refuse — this used to open-code it, which is how the filament panel came to
-    // have no busy term at all.
+    // refuse, so the menu and the backend cannot disagree about busy.
     bool system_busy = false;
     if (backend_) {
         AmsSystemInfo info = backend_->get_system_info();
@@ -373,6 +384,10 @@ void AmsContextMenu::on_created(lv_obj_t* menu_obj) {
         ops.unload_mode == UnloadMode::Unload && !acts.unload.reason.empty();
     const bool unload_enabled = ops.unload_enabled && !unload_withdrawn;
     lv_subject_set_int(&slot_is_loaded_subject_, unload_enabled ? 1 : 0);
+    // Ejecting the loaded lane runs the same heated unload first, so it is
+    // enabled exactly when Unload is.
+    lv_subject_set_int(&slot_eject_shown_subject_,
+                       ops.eject_beside_unload ? (unload_enabled ? 2 : 1) : 0);
 
     lv_obj_t* btn_unload = helix::ui::find_required(menu_obj, "btn_unload", "AmsContextMenu");
     if (btn_unload) {
@@ -462,15 +477,23 @@ void AmsContextMenu::on_created(lv_obj_t* menu_obj) {
 
     // Bookkeeping only, so no print gate: the error dialog's dismissal sends the
     // same clear mid-pause.
-    if (backend_ && backend_->has_clearable_fault(slot_index)) {
+    if (const auto* lane_faults = backend_ ? backend_->as<ILaneFaults>() : nullptr;
+        lane_faults && lane_faults->has_clearable_fault(slot_index)) {
         lv_subject_set_int(&slot_clear_error_subject_, system_busy ? 1 : 2);
     }
 
+    // A gate the firmware marked empty after a load could not pick its
+    // filament up usually still holds the spool. Moves nothing, but asserts
+    // filament for the job to draw on, so a running print waits for a pause.
+    if (const IGateSelector* gates = backend_ ? backend_->as<IGateSelector>() : nullptr;
+        gates && gates->gate_marked_empty(slot_index)) {
+        lv_subject_set_int(&slot_mark_available_subject_, system_busy || print_blocks_op ? 1 : 2);
+    }
+
     // Show Clear Spool whenever the slot carries an assignment, present or not
-    // (should_show_clear_spool). It used to be gated on an EMPTY slot, so it
-    // disappeared the moment a spool went in — exactly when stale metadata does
-    // damage, since that is when it gets printed with and when an edit aims a
-    // Spoolman write at the previous spool.
+    // (should_show_clear_spool). It is not gated on an empty slot: stale metadata
+    // does its damage once a spool is in, since that is when it gets printed with
+    // and when an edit aims a Spoolman write at the previous spool.
     if (backend_) {
         SlotInfo slot_info = backend_->get_slot_info(slot_index);
         lv_subject_set_int(&slot_clear_shown_subject_, should_show_clear_spool(slot_info) ? 1 : 0);
@@ -488,9 +511,9 @@ void AmsContextMenu::on_created(lv_obj_t* menu_obj) {
         const bool clear_blocked = print_blocks_clear || !refusal.empty();
         lv_subject_set_int(&slot_can_clear_subject_, clear_blocked ? 0 : 1);
         const std::string clear_hint =
-            print_blocks_clear
-                ? helix::ui::clear_spool_blocked_hint(backend_->lane_noun(), slot_index)
-                : refusal;
+            print_blocks_clear ? helix::ui::clear_spool_blocked_hint(
+                                     helix::lane_noun_for(*backend_, slot_index), slot_index)
+                               : refusal;
         lv_subject_set_string(&slot_clear_hint_subject_, clear_hint.c_str());
         lv_subject_set_int(&slot_clear_hint_visible_subject_, clear_hint.empty() ? 0 : 1);
     }
@@ -509,16 +532,14 @@ void AmsContextMenu::append_slot_plugin_rows(lv_obj_t* menu_obj, int slot_index)
     const AmsSystemInfo info = backend_->get_system_info();
     const plugin_menu::json context = plugin_menu::slot_context(
         backend_->get_slot_info(slot_index), slot_index, info.unit_for_slot(slot_index),
-        helix::ui::lane_label(menu_lane_noun(), slot_index));
+        helix::ui::lane_label(menu_lane_noun(slot_index), slot_index));
     helix::ui::append_plugin_rows(
         *this, lv_obj_find_by_name(menu_obj, "col_plugins"),
         plugin_menu::resolve(plugin_menu::MenuKind::FilamentSlot, context), context,
         /*divider=*/false, PluginRowLayout::Column);
 }
 
-// ============================================================================
 // Event Handlers
-// ============================================================================
 
 void AmsContextMenu::dispatch_ams_action(MenuAction action) {
     int slot = get_item_index();
@@ -529,6 +550,38 @@ void AmsContextMenu::dispatch_ams_action(MenuAction action) {
     if (callback_copy) {
         callback_copy(action, slot);
     }
+}
+
+void AmsContextMenu::mark_slot(lv_obj_t* slot) {
+    if (marked_slot_.get() == slot)
+        return;
+    ams_detail_mark_slot_menu(marked_slot_.get(), false);
+    marked_slot_.reset(slot);
+    ams_detail_mark_slot_menu(slot, true);
+    // A menu deleted without hide() (a screen cleaned, a hot reload) still releases its slot.
+    watch_backdrop(slot != nullptr);
+}
+
+void AmsContextMenu::backdrop_deleted_cb(lv_event_t* e) {
+    auto* self = static_cast<AmsContextMenu*>(lv_event_get_user_data(e));
+    self->watched_backdrop_.reset();
+    self->mark_slot(nullptr);
+}
+
+void AmsContextMenu::watch_backdrop(bool watch) {
+    if (lv_obj_t* watched = watched_backdrop_.get()) {
+        lv_obj_remove_event_cb_with_user_data(watched, backdrop_deleted_cb, this);
+        watched_backdrop_.reset();
+    }
+    if (watch && menu()) {
+        watched_backdrop_.reset(menu());
+        // DECLARATIVE_OK: LV_EVENT_DELETE cleanup of a widget this class does not own
+        lv_obj_add_event_cb(menu(), backdrop_deleted_cb, LV_EVENT_DELETE, this);
+    }
+}
+
+void AmsContextMenu::on_hide() {
+    mark_slot(nullptr);
 }
 
 void AmsContextMenu::on_backdrop_clicked() {
@@ -564,6 +617,12 @@ void AmsContextMenu::handle_unload() {
     }
 }
 
+void AmsContextMenu::handle_eject() {
+    spdlog::info("[AmsContextMenu] Eject of the loaded lane requested for slot {}",
+                 get_item_index());
+    dispatch_ams_action(MenuAction::EJECT);
+}
+
 void AmsContextMenu::handle_purge() {
     spdlog::info("[AmsContextMenu] Purge requested");
     dispatch_ams_action(MenuAction::PURGE);
@@ -582,6 +641,11 @@ void AmsContextMenu::handle_gate_check() {
 void AmsContextMenu::handle_clear_fault() {
     spdlog::info("[AmsContextMenu] Clear error requested for slot {}", get_item_index());
     dispatch_ams_action(MenuAction::CLEAR_FAULT);
+}
+
+void AmsContextMenu::handle_mark_available() {
+    spdlog::info("[AmsContextMenu] Mark available requested for slot {}", get_item_index());
+    dispatch_ams_action(MenuAction::MARK_AVAILABLE);
 }
 
 void AmsContextMenu::handle_preload() {
@@ -700,6 +764,8 @@ AmsContextMenu::decide_slot_ops(const AmsBackend* backend, int slot_index, bool 
     d.unload_enabled =
         decide_unload_enabled(system_busy, d.unload_mode, print_blocks_op,
                               backend && backend->cold_lane_ops_refused_during_print());
+    d.eject_beside_unload = d.unload_mode == UnloadMode::Unload && backend &&
+                            backend->supports_lane_eject() && backend->ejects_loaded_lane();
 
     // Filament at the toolhead that no lane claims: the lane this menu names
     // may not be the seated one, so its Unload is a guess and a cold Eject of
@@ -769,9 +835,7 @@ void AmsContextMenu::handle_scan_qr() {
     dispatch_ams_action(MenuAction::SCAN_QR);
 }
 
-// ============================================================================
 // Static Callback Registration
-// ============================================================================
 
 void AmsContextMenu::register_callbacks() {
     if (callbacks_registered_) {
@@ -782,6 +846,7 @@ void AmsContextMenu::register_callbacks() {
         {"ams_context_load_cb", on_load_cb},
         {"ams_context_unload_cb", on_unload_cb},
         {"ams_context_gate_check_cb", on_gate_check_cb},
+        {"ams_context_eject_cb", on_eject_cb},
         {"ams_context_preload_cb", on_preload_cb},
         {"ams_context_mount_cb", on_mount_cb},
         {"ams_context_park_cb", on_park_cb},
@@ -789,6 +854,7 @@ void AmsContextMenu::register_callbacks() {
         {"ams_context_edit_cb", on_edit_cb},
         {"ams_context_clear_spool_cb", on_clear_spool_cb},
         {"ams_context_clear_fault_cb", on_clear_fault_cb},
+        {"ams_context_mark_available_cb", on_mark_available_cb},
         {"ams_context_spoolman_cb", on_spoolman_cb},
         {"ams_context_scan_qr_cb", on_scan_qr_cb},
         {"ams_context_purge_cb", on_purge_cb},
@@ -799,9 +865,7 @@ void AmsContextMenu::register_callbacks() {
     spdlog::debug("[AmsContextMenu] Callbacks registered");
 }
 
-// ============================================================================
 // Static Callbacks (Instance Lookup via ContextMenu::active())
-// ============================================================================
 
 AmsContextMenu* AmsContextMenu::get_active_instance() {
     auto* self = ContextMenu::active_as<AmsContextMenu>();
@@ -822,6 +886,12 @@ void AmsContextMenu::on_unload_cb(lv_event_t* /*e*/) {
     auto* self = get_active_instance();
     if (self) {
         self->handle_unload();
+    }
+}
+
+void AmsContextMenu::on_eject_cb(lv_event_t* /*e*/) {
+    if (auto* self = get_active_instance()) {
+        self->handle_eject();
     }
 }
 
@@ -853,6 +923,12 @@ void AmsContextMenu::on_pa_cal_cb(lv_event_t* /*e*/) {
 void AmsContextMenu::on_clear_fault_cb(lv_event_t* /*e*/) {
     if (auto* self = get_active_instance()) {
         self->handle_clear_fault();
+    }
+}
+
+void AmsContextMenu::on_mark_available_cb(lv_event_t* /*e*/) {
+    if (auto* self = get_active_instance()) {
+        self->handle_mark_available();
     }
 }
 
@@ -905,13 +981,22 @@ void AmsContextMenu::on_scan_qr_cb(lv_event_t* /*e*/) {
     }
 }
 
-LaneNoun AmsContextMenu::menu_lane_noun() const {
-    return backend_ ? backend_->lane_noun() : helix::ui::active_lane_noun();
+LaneNoun AmsContextMenu::menu_lane_noun(int slot_index) const {
+    return backend_ ? helix::lane_noun_for(*backend_, slot_index) : helix::ui::active_lane_noun();
+}
+
+std::string AmsContextMenu::lane_label_for(const AmsBackend* backend, int slot_index) {
+    const std::string name = backend ? backend->lane_name(slot_index) : std::string{};
+    if (!name.empty()) {
+        return name;
+    }
+    const LaneNoun noun =
+        backend ? helix::lane_noun_for(*backend, slot_index) : helix::ui::active_lane_noun();
+    return helix::ui::active_tool_lane_label(noun, slot_index);
 }
 
 std::string AmsContextMenu::menu_lane_label(int slot_index) const {
-    const std::string name = backend_ ? backend_->lane_name(slot_index) : std::string{};
-    return name.empty() ? helix::ui::active_tool_lane_label(menu_lane_noun(), slot_index) : name;
+    return lane_label_for(backend_, slot_index);
 }
 
 void open_slot_editor(lv_obj_t* parent_screen, IMoonrakerAPI* api, int slot_index,
@@ -940,8 +1025,8 @@ void open_slot_editor(lv_obj_t* parent_screen, IMoonrakerAPI* api, int slot_inde
             // Capture the pre-edit slot BEFORE the commit: its unlink arm (clear the
             // server active spool) needs the old link.
             SlotInfo original = backend->get_slot_info(result.slot_index);
-            AmsError err = AmsState::instance().commit_slot_edit(result.slot_index, original,
-                                                                 result.slot_info);
+            AmsError err = AmsState::instance().commit_slot_edit(
+                result.slot_index, original, result.slot_info, SlotEditOrigin::User);
             // The editor reports the outcome inline: it closes once the lane
             // holds the edit and stays open saying why when it does not.
             if (err.success() || err.partially_applied) {
@@ -962,7 +1047,8 @@ void scan_qr_into_slot(const SlotMenuHost& host, int slot) {
         if (!AmsState::instance().get_backend()) {
             return;
         }
-        const auto link = AmsState::instance().link_spool_to_slot(slot, spool);
+        const auto link =
+            AmsState::instance().link_spool_to_slot(slot, spool, SlotEditOrigin::User);
         if (link.error.success() || link.error.partially_applied) {
             helix::ui::offer_edit_follow_up(slot, link.original, link.linked);
         }
@@ -979,10 +1065,13 @@ void dispatch_slot_menu_action(const SlotMenuHost& host, AmsContextMenu::MenuAct
                                int slot) {
     using MenuAction = AmsContextMenu::MenuAction;
 
-    // EJECT / RECOVER_POSITION / CHECK_GATE / PRELOAD / CLEAR_SPOOL / CLEAR_FAULT are
+    // EJECT / RECOVER_POSITION / CHECK_GATE / PRELOAD / CLEAR_SPOOL / CLEAR_FAULT /
+    // MARK_AVAILABLE are
     // pure backend calls; see ams_dispatch_backend_action().
-    if (ams_dispatch_backend_action(action, slot,
-                                    host.path_canvas ? host.path_canvas() : nullptr)) {
+    if (ams_dispatch_backend_action(
+            action, slot, host.path_canvas ? host.path_canvas() : nullptr, [host](int s) {
+                dispatch_slot_menu_action(host, AmsContextMenu::MenuAction::LOAD, s);
+            })) {
         return;
     }
 
@@ -1001,9 +1090,13 @@ void dispatch_slot_menu_action(const SlotMenuHost& host, AmsContextMenu::MenuAct
                            ams_action_to_string(info.action));
             return;
         }
-        // Preheat-aware load goes through the sidebar rather than a direct load.
+        // Preheat-aware load goes through the sidebar rather than a direct load. A
+        // panel that has released its sidebar (Load It Back after the AMS panel
+        // closed) takes the shared preheat-aware ladder instead.
         if (sidebar) {
             sidebar->handle_load_with_preheat(slot);
+        } else {
+            execute_filament_load(backend, slot, host.log_tag);
         }
         break;
 

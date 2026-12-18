@@ -6,7 +6,9 @@
 #include "core/text_io.h"
 #include "env_knobs.h"
 #include "klipper_config_parser.h"
+#include "mock/moonraker_client_mock_impl.h"
 #include "moonraker_client_mock.h"
+#include "printer_discovery.h"
 
 #include <spdlog/spdlog.h>
 
@@ -37,11 +39,11 @@ json leveling_sections(bool bed_mesh, bool qgl, bool z_tilt) {
 
 } // namespace
 
-bool MoonrakerClientMock::skip_wrappers_loaded() {
+bool MoonrakerClientMock::Impl::skip_wrappers_loaded() {
     return env_flag("HELIX_MOCK_SKIP_WRAPPERS");
 }
 
-json MoonrakerClientMock::skip_wrapper_sections() const {
+json MoonrakerClientMock::Impl::skip_wrapper_sections() const {
     if (!skip_wrappers_loaded()) {
         return json::object();
     }
@@ -59,7 +61,7 @@ json MoonrakerClientMock::skip_wrapper_sections() const {
     return sections;
 }
 
-json MoonrakerClientMock::skip_wrapper_status() const {
+json MoonrakerClientMock::Impl::skip_wrapper_status() const {
     json status = json::object();
     if (!skip_wrappers_loaded()) {
         return status;
@@ -81,7 +83,7 @@ json MoonrakerClientMock::skip_wrapper_status() const {
     return status;
 }
 
-bool MoonrakerClientMock::consume_skip(sw::Op op) {
+bool MoonrakerClientMock::Impl::consume_skip(sw::Op op) {
     if (!skip_wrappers_loaded()) {
         return false;
     }
@@ -94,7 +96,7 @@ bool MoonrakerClientMock::consume_skip(sw::Op op) {
     return true;
 }
 
-void MoonrakerClientMock::append_skip_wrapper_objects(json& objects) {
+void MoonrakerClientMock::Impl::append_skip_wrapper_objects(json& objects) {
     if (!skip_wrappers_loaded()) {
         return;
     }
@@ -117,7 +119,8 @@ void MoonrakerClientMock::append_skip_wrapper_objects(json& objects) {
 // `_HELIX_PREP` resets every flag; SET_GCODE_VARIABLE MACRO=_HELIX_PREP sets
 // one. A pre-start block carries several lines in one script, so each line is
 // read on its own. Never ends the script.
-MoonrakerClientMock::GcodeResult MoonrakerClientMock::gcode_skip_wrappers(const std::string& g) {
+MoonrakerClientMock::Impl::GcodeResult
+MoonrakerClientMock::Impl::gcode_skip_wrappers(const std::string& g) {
     if (!skip_wrappers_loaded() || g.find(sw::kPrepMacro) == std::string::npos) {
         return std::nullopt;
     }

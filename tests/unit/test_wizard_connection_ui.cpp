@@ -33,15 +33,14 @@
 
 using namespace helix;
 
-// ============================================================================
 // AsyncLifetimeGuard Integration Tests
-// ============================================================================
 // These test the lifetime-token-based callback safety that replaced the old
 // cleanup_called_ + connection_generation_ + m_alive pattern (#827).
 
 class WizardConnectionLifetimeFixture : public LVGLTestFixture {
   public:
     WizardConnectionLifetimeFixture() {
+        ui_wizard_init_subjects(); // defines connection_test_passed (idempotent)
         step = get_wizard_connection_step();
         step->init_subjects();
     }
@@ -115,9 +114,7 @@ TEST_CASE_METHOD(WizardConnectionLifetimeFixture,
     REQUIRE(callback_ran);
 }
 
-// ============================================================================
 // Klipper-down dead end (Moonraker up, Klippy in `error`)
-// ============================================================================
 // The connection step never skips, the Next/Finish buttons bind to
 // connection_test_passed, and this step raises no Skip button — so gating the
 // gate on hardware discovery made the single most common first-boot state
@@ -175,9 +172,7 @@ TEST_CASE_METHOD(WizardConnectionGateFixture, "Connection step: re-entering the 
     REQUIRE(lv_subject_get_int(&connection_test_passed) == 0);
 }
 
-// ============================================================================
 // Silent-discovery dead end (#1161)
-// ============================================================================
 // The Klipper-down fix above only helps when discovery *reports* an error.
 // MoonrakerDiscoverySequence drops its own RPC replies whenever the connection
 // generation or the discovery sequence number has moved on (is_stale() /
@@ -233,9 +228,7 @@ TEST_CASE_METHOD(WizardConnectionGateFixture,
     REQUIRE(lv_subject_get_int(&connection_test_passed) == 0);
 }
 
-// ============================================================================
 // Auto-probe timer must not outlive the step (#1173)
-// ============================================================================
 // cleanup() cancels the one-shot, so the normal navigation path is covered. A
 // teardown that destroys the step WITHOUT calling cleanup() first left it armed
 // on a freed `this` — and StaticPanelRegistry::destroy_all() runs before
@@ -264,13 +257,9 @@ TEST_CASE_METHOD(LVGLTestFixture, "Connection step: destructor cancels the auto-
     process_lvgl(150);
 }
 
-// ============================================================================
 // mDNS discovery behind a hidden section (#1217)
-// ============================================================================
 
-// ============================================================================
 // Failed connection test names what to check
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLUITestFixture,
                  "Connection step: a failed test shows the hint for the failure kind",
@@ -305,7 +294,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     REQUIRE(status != nullptr);
     const std::string text = lv_label_get_text(status);
     CHECK(text == connect_failure_status(kind, {7125, 80}));
-    CHECK(text.find(lv_tr(connect_failure_hint(kind, is_android_platform()))) == 0);
+    CHECK(text.find(lv_tr(connect_failure_hint(kind, is_sandboxed_app_platform(), false))) == 0);
     CHECK(text.find("80") != std::string::npos);
 
     // One icon shows, in the danger colour.
@@ -323,9 +312,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     step->cleanup();
 }
 
-// ============================================================================
 // Moonraker behind a web server answers only on port 80
-// ============================================================================
 
 namespace {
 
@@ -421,9 +408,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Connection step: a typed port is the only p
     CHECK(std::string(lv_label_get_text(status)) == connect_failure_status(net.failure, {7125}));
 }
 
-// ============================================================================
 // Printer discovery (mDNS and the LAN sweep)
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLUITestFixture,
                  "Connection step: with no discovery source the section stays hidden",
@@ -535,6 +520,51 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     click_test(root);
 
     CHECK(net.asked == std::vector<std::string>{"192.168.1.112:7125"});
+    lv_subject_set_string(lv_xml_get_subject(nullptr, "connection_ip"), "127.0.0.1");
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "Connection step: a keypad pick from the open list is the printer its row showed",
+                 "[wizard][connection][lan_sweep][discovery_dropdown]") {
+    WizardConnectionStep* step = get_wizard_connection_step();
+    RestoreDefaultPortField restore{step};
+    step->init_subjects();
+    step->register_callbacks();
+    auto mock = std::make_unique<MockMdnsDiscovery>();
+    MockMdnsDiscovery* mdns = mock.get();
+    step->set_mdns_discovery(std::move(mock));
+    lv_obj_t* root = step->create(test_screen());
+    REQUIRE(root != nullptr);
+    mdns->add_fake_printer("voron", "voron.local", "192.168.1.112", 7125);
+    mdns->add_fake_printer("ender", "ender.local", "192.168.1.30", 7125);
+    mdns->simulate_discovery();
+    lv_obj_t* dropdown = lv_obj_find_by_name(root, "printer_dropdown");
+    REQUIRE(dropdown != nullptr);
+    REQUIRE(lv_dropdown_get_option_count(dropdown) == 3);
+
+    // A new printer arrives ahead of the others while the list is open under the finger.
+    lv_dropdown_open(dropdown);
+    REQUIRE(lv_dropdown_is_open(dropdown));
+    mdns->clear_fake_printers();
+    mdns->add_fake_printer("prusa", "prusa.local", "192.168.1.7", 7125);
+    mdns->add_fake_printer("voron", "voron.local", "192.168.1.112", 7125);
+    mdns->add_fake_printer("ender", "ender.local", "192.168.1.30", 7125);
+    mdns->simulate_discovery();
+    CHECK(lv_dropdown_get_option_count(dropdown) == 3);
+
+    // Keypad: down twice to ender (row 2 of the rows shown), then release to pick.
+    uint32_t key = LV_KEY_DOWN;
+    lv_obj_send_event(dropdown, LV_EVENT_KEY, &key);
+    lv_obj_send_event(dropdown, LV_EVENT_KEY, &key);
+    lv_obj_send_event(dropdown, LV_EVENT_RELEASED, nullptr);
+    REQUIRE_FALSE(lv_dropdown_is_open(dropdown));
+
+    CHECK(std::string(lv_subject_get_string(lv_xml_get_subject(nullptr, "connection_ip"))) ==
+          "192.168.1.30");
+    // The new printer is listed after the pick, with ender still the one chosen.
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(lv_dropdown_get_option_count(dropdown) == 4);
+    CHECK(lv_dropdown_get_selected(dropdown) == 3);
     lv_subject_set_string(lv_xml_get_subject(nullptr, "connection_ip"), "127.0.0.1");
 }
 
@@ -684,9 +714,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Connection step: leaving the step drops a t
     CHECK(client.connect_urls.empty());
 }
 
-// ============================================================================
 // Moonraker behind its login (prestonbrown/helixscreen#1929)
-// ============================================================================
 
 namespace {
 

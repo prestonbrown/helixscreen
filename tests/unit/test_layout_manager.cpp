@@ -19,9 +19,7 @@ struct LayoutFixture {
     }
 };
 
-// ============================================================================
 // Screen dimensions
-// ============================================================================
 
 TEST_CASE_METHOD(LayoutFixture, "LayoutManager stores screen dimensions", "[layout-manager]") {
     auto& lm = LayoutManager::instance();
@@ -47,9 +45,7 @@ TEST_CASE_METHOD(LayoutFixture, "LayoutManager stores screen dimensions", "[layo
     }
 }
 
-// ============================================================================
 // Detection via init()
-// ============================================================================
 
 TEST_CASE_METHOD(LayoutFixture, "Standard landscape resolutions", "[layout-manager]") {
     auto& lm = LayoutManager::instance();
@@ -167,9 +163,7 @@ TEST_CASE_METHOD(LayoutFixture, "Square resolution is STANDARD", "[layout-manage
     REQUIRE(lm.type() == LayoutType::STANDARD);
 }
 
-// ============================================================================
 // Override
-// ============================================================================
 
 TEST_CASE_METHOD(LayoutFixture, "Override forces layout type", "[layout-manager]") {
     auto& lm = LayoutManager::instance();
@@ -212,9 +206,7 @@ TEST_CASE_METHOD(LayoutFixture, "Empty override clears override", "[layout-manag
     REQUIRE(lm.type() == LayoutType::STANDARD);
 }
 
-// ============================================================================
 // is_standard()
-// ============================================================================
 
 TEST_CASE_METHOD(LayoutFixture, "is_standard returns true only for STANDARD", "[layout-manager]") {
     auto& lm = LayoutManager::instance();
@@ -249,9 +241,7 @@ TEST_CASE_METHOD(LayoutFixture, "is_standard returns true only for STANDARD", "[
     }
 }
 
-// ============================================================================
 // name()
-// ============================================================================
 
 TEST_CASE_METHOD(LayoutFixture, "name returns correct string for each type", "[layout-manager]") {
     auto& lm = LayoutManager::instance();
@@ -284,4 +274,52 @@ TEST_CASE_METHOD(LayoutFixture, "name returns correct string for each type", "[l
         lm.init(320, 480);
         REQUIRE(lm.name() == "tiny_portrait");
     }
+}
+
+// What a resize asks of the built views (#1261)
+
+TEST_CASE("a resize is a rotation only when it crosses portrait and landscape",
+          "[layout-manager][runtime-rotation]") {
+    using helix::classify_layout_change;
+    using helix::LayoutChange;
+    using T = LayoutType;
+
+    struct Row {
+        T before;
+        T after;
+        bool tokens_moved;
+        bool scale_moved;
+        LayoutChange want;
+    };
+    const Row rows[] = {
+        {T::STANDARD, T::PORTRAIT, false, false, LayoutChange::Rotation},
+        {T::PORTRAIT, T::STANDARD, true, false, LayoutChange::Rotation},
+        {T::TINY, T::TINY_PORTRAIT, false, false, LayoutChange::Rotation},
+        {T::MICRO_PORTRAIT, T::MICRO, false, true, LayoutChange::Rotation},
+        {T::ULTRAWIDE, T::PORTRAIT, false, false, LayoutChange::Rotation},
+        // Within one orientation a class change still restyles.
+        {T::PORTRAIT, T::TINY_PORTRAIT, false, false, LayoutChange::Restyle},
+        {T::STANDARD, T::ULTRAWIDE, false, false, LayoutChange::Restyle},
+        {T::STANDARD, T::STANDARD, true, false, LayoutChange::Restyle},
+        {T::PORTRAIT, T::PORTRAIT, false, true, LayoutChange::Restyle},
+        {T::STANDARD, T::STANDARD, false, false, LayoutChange::None},
+        {T::TINY_PORTRAIT, T::TINY_PORTRAIT, false, false, LayoutChange::None},
+    };
+    for (const Row& r : rows) {
+        CAPTURE(static_cast<int>(r.before), static_cast<int>(r.after), r.tokens_moved,
+                r.scale_moved);
+        CHECK(classify_layout_change(r.before, r.after, r.tokens_moved, r.scale_moved) == r.want);
+    }
+}
+
+TEST_CASE_METHOD(LayoutFixture,
+                 "Micro layouts search their own table, portrait falls back to portrait",
+                 "[layout-manager]") {
+    auto& lm = LayoutManager::instance();
+
+    lm.init(480, 272);
+    CHECK(lm.variant_chain() == std::vector<std::string>{"micro"});
+
+    lm.init(272, 480);
+    CHECK(lm.variant_chain() == std::vector<std::string>{"micro_portrait", "portrait"});
 }

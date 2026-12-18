@@ -26,15 +26,20 @@
 
 namespace {
 
-// Default gradient colors (matching original thumbnail-gradient-bg.png)
-// Diagonal gradient: bright at top-right, dark at bottom-left
-// Lightened ~50% from original (80,0) to (123,43) for better visibility
-constexpr uint8_t kDefaultStartGray = 123; // Top-right - brighter
-constexpr uint8_t kDefaultEndGray = 43;    // Bottom-left - darker
+// How far each end of the gradient moves from the card color toward the text
+// color, in 0..255. The dark pair lifts the top-right well off the card; the
+// light pair keeps both ends close to it.
+constexpr uint8_t kDarkStartMix = 116;
+constexpr uint8_t kDarkEndMix = 14;
+constexpr uint8_t kLightStartMix = 24;
+constexpr uint8_t kLightEndMix = 80;
 
-// Light theme gradient colors
-constexpr uint8_t kLightStartGray = 235; // Top-right - brighter
-constexpr uint8_t kLightEndGray = 188;   // Bottom-left - darker
+// The widget's untinted gradient, top-right gray to bottom-left gray, drawn
+// when no theme is loaded to tint it.
+constexpr uint8_t kUntintedDarkStartGray = 123;
+constexpr uint8_t kUntintedDarkEndGray = 43;
+constexpr uint8_t kUntintedLightStartGray = 235;
+constexpr uint8_t kUntintedLightEndGray = 188;
 
 // Pre-rendered gradient buffer size
 // 256x256 on normal devices, 128x128 on constrained (saves 192KB at 32 bpp, 96KB at 16 bpp)
@@ -170,15 +175,20 @@ static void render_gradient_buffer(GradientData* data) {
                            data->end_g, data->end_b, data->dither);
 }
 
-/// Apply current theme colors to GradientData (dark/light auto-select)
+/// Apply current theme colors to GradientData
 static void apply_theme_colors(GradientData* data) {
     if (!data || !data->theme_colors)
         return;
-    bool dark = theme_manager_is_dark_mode();
-    uint8_t start_gray = dark ? kDefaultStartGray : kLightStartGray;
-    uint8_t end_gray = dark ? kDefaultEndGray : kLightEndGray;
-    data->start_r = data->start_g = data->start_b = start_gray;
-    data->end_r = data->end_g = data->end_b = end_gray;
+    const helix::ui::GradientEnds ends =
+        helix::ui::gradient_canvas_theme_ends(theme_manager_is_dark_mode());
+    const lv_color32_t a = lv_color_to_32(ends.start, LV_OPA_COVER);
+    const lv_color32_t b = lv_color_to_32(ends.end, LV_OPA_COVER);
+    data->start_r = a.red;
+    data->start_g = a.green;
+    data->start_b = a.blue;
+    data->end_r = b.red;
+    data->end_g = b.green;
+    data->end_b = b.blue;
 }
 
 /**
@@ -201,7 +211,6 @@ static void gradient_resize_to_widget(lv_obj_t* obj) {
     int32_t buf_w = std::min(w, kMaxGradientDim);
     int32_t buf_h = std::min(h, kMaxGradientDim);
 
-    // Skip if buffer already matches
     if (data->draw_buf && data->draw_buf->header.w == buf_w && data->draw_buf->header.h == buf_h)
         return;
 
@@ -240,7 +249,6 @@ static void gradient_delete_cb(lv_event_t* e) {
         // The buffer was this image widget's src until now; a blend of it may
         // still be in flight.
         helix::safe_draw_buf_destroy(data->draw_buf, "grad_cv");
-        // data automatically freed
     }
 }
 
@@ -265,7 +273,6 @@ static void* ui_gradient_canvas_xml_create(lv_xml_parser_state_t* state, const c
         return nullptr;
     }
 
-    // Initialize gradient data — theme_colors=true means auto dark/light
     auto data_ptr = std::make_unique<GradientData>();
     data_ptr->dither = true;
     data_ptr->theme_colors = true;
@@ -293,14 +300,11 @@ static void* ui_gradient_canvas_xml_create(lv_xml_parser_state_t* state, const c
     // COVER scales the buffer to fill the widget (clips overflow)
     lv_image_set_inner_align(img, LV_IMAGE_ALIGN_COVER);
 
-    // Remove default styling
     lv_obj_set_style_border_width(img, 0, 0);
     lv_obj_set_style_pad_all(img, 0, 0);
     lv_obj_set_scrollable(img, false);
 
-    // Self-size: recreate buffer when widget dimensions resolve
     lv_obj_add_event_cb(img, gradient_size_changed_cb, LV_EVENT_SIZE_CHANGED, nullptr);
-    // Cleanup handler
     lv_obj_add_event_cb(img, gradient_delete_cb, LV_EVENT_DELETE, nullptr);
 
     spdlog::trace("[GradientCanvas] Created gradient (initial {}x{} buffer)", init_size, init_size);
@@ -322,7 +326,6 @@ static void ui_gradient_canvas_xml_apply(lv_xml_parser_state_t* state, const cha
     GradientData* data = get_gradient_data(obj);
     bool colors_changed = false;
 
-    // Parse custom attributes
     for (int i = 0; attrs[i] && attrs[i + 1]; i += 2) {
         if (strcmp(attrs[i], "start_color") == 0) {
             if (data) {
@@ -344,10 +347,8 @@ static void ui_gradient_canvas_xml_apply(lv_xml_parser_state_t* state, const cha
         }
     }
 
-    // Apply standard lv_obj properties (size, position, etc.)
     lv_xml_obj_apply(state, attrs);
 
-    // Re-render gradient if colors changed
     if (colors_changed && data) {
         render_gradient_buffer(data);
         // Note: No explicit invalidate needed - LVGL will redraw when buffer is accessed
@@ -470,11 +471,10 @@ lv_draw_buf_t* ui_gradient_canvas_create_buf(int32_t width, int32_t height, bool
         return nullptr;
     }
 
-    uint8_t start_gray = dark_mode ? kDefaultStartGray : kLightStartGray;
-    uint8_t end_gray = dark_mode ? kDefaultEndGray : kLightEndGray;
-
-    render_gradient_to_buf(buf, start_gray, start_gray, start_gray, end_gray, end_gray, end_gray,
-                           true);
+    const helix::ui::GradientEnds ends = helix::ui::gradient_canvas_theme_ends(dark_mode);
+    const lv_color32_t a = lv_color_to_32(ends.start, LV_OPA_COVER);
+    const lv_color32_t b = lv_color_to_32(ends.end, LV_OPA_COVER);
+    render_gradient_to_buf(buf, a.red, a.green, a.blue, b.red, b.green, b.blue, true);
 
     if (radius > 0) {
         apply_corner_radius_mask(buf, radius);
@@ -486,6 +486,18 @@ lv_draw_buf_t* ui_gradient_canvas_create_buf(int32_t width, int32_t height, bool
 }
 
 namespace helix::ui {
+
+GradientEnds gradient_canvas_theme_ends(bool dark) {
+    const lv_color_t card = theme_manager_get_color("card_bg");
+    const lv_color_t text = theme_manager_get_color("text");
+    // Before a theme loads both lookups come back black: nothing to tint with.
+    if (lv_color_eq(card, text)) {
+        const uint8_t start = dark ? kUntintedDarkStartGray : kUntintedLightStartGray;
+        const uint8_t end = dark ? kUntintedDarkEndGray : kUntintedLightEndGray;
+        return {lv_color_make(start, start, start), lv_color_make(end, end, end)};
+    }
+    return theme_gradient_ends(card, text, dark);
+}
 
 lv_draw_buf_t* gradient_canvas_create_opaque_buf(int32_t width, int32_t height, bool dark_mode,
                                                  int32_t radius, lv_color_t behind,
@@ -529,6 +541,17 @@ lv_draw_buf_t* gradient_canvas_create_opaque_buf(int32_t width, int32_t height, 
 void gradient_canvas_render(lv_draw_buf_t* buf, lv_color_t start, lv_color_t end, bool dither) {
     render_gradient_to_buf(buf, start.red, start.green, start.blue, end.red, end.green, end.blue,
                            dither);
+}
+
+} // namespace helix::ui
+
+namespace helix::ui {
+
+GradientEnds theme_gradient_ends(lv_color_t card, lv_color_t text, bool dark) {
+    // lv_color_mix(c1, c2, mix) weighs c1 by mix/255.
+    const uint8_t start_mix = dark ? kDarkStartMix : kLightStartMix;
+    const uint8_t end_mix = dark ? kDarkEndMix : kLightEndMix;
+    return {lv_color_mix(text, card, start_mix), lv_color_mix(text, card, end_mix)};
 }
 
 } // namespace helix::ui

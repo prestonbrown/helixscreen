@@ -9,7 +9,6 @@
 #include "ui_component_keypad.h"
 #include "ui_error_reporting.h"
 #include "ui_panel_common.h"
-#include "ui_subject_registry.h"
 #include "ui_temperature_utils.h"
 #include "ui_utils.h"
 
@@ -23,7 +22,10 @@
 #include "filament_database.h"
 #include "i_moonraker_api.h"
 #include "lvgl.h"
+#include "printer_capabilities_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
+#include "system/subject_registry.h"
 #include "temp_graph_controller.h"
 #include "temperature_controller.h"
 #include "temperature_history_manager.h"
@@ -42,12 +44,10 @@
 #include <string>
 
 using namespace helix;
+using helix::temperature_rules::deci_to_degrees_f;
 using helix::ui::observe;
-using helix::ui::temperature::deci_to_degrees_f;
 
-// ============================================================================
 // Helper: heater type index
-// ============================================================================
 static int idx(HeaterType type) {
     return static_cast<int>(type);
 }
@@ -64,29 +64,17 @@ static const char* heater_label(HeaterType type) {
     return "Unknown";
 }
 
-// ============================================================================
 // Constructor
-// ============================================================================
 
 TemperatureService::TemperatureService(PrinterState& printer_state, IMoonrakerAPI* api)
     : printer_state_(printer_state), api_(api) {
-    // Preset temperatures are derived per user preset slot, not per hardcoded
-    // material. TemperatureController owns the derivation (nozzle/bed from the
-    // filament database, chamber from its documented enclosure ladder) so the
-    // service and the controller can never drift apart — they used to maintain
-    // two independent copies of the same three lookups.
-    const HeaterPresets nozzle_presets = compute_heater_presets(HeaterType::Nozzle);
-    const HeaterPresets bed_presets = compute_heater_presets(HeaterType::Bed);
-    const HeaterPresets chamber_presets = compute_heater_presets(HeaterType::Chamber);
-
     // ── Nozzle config ───────────────────────────────────────────────────
     auto& nozzle = heaters_[idx(HeaterType::Nozzle)];
     nozzle.config = {.type = HeaterType::Nozzle,
                      .name = "Nozzle",
-                     .color = helix::kTempGraphSeriesColors[0], // nozzle
+                     .color = helix::temp_graph_series_color(0), // nozzle
                      .temp_range_max = 320.0f,
                      .y_axis_increment = 80,
-                     .presets = nozzle_presets,
                      .keypad_range = {0.0f, 350.0f}};
     nozzle.cooling_threshold_deci = 400; // 40°C
     nozzle.klipper_name = "extruder";    // Updated dynamically for multi-extruder
@@ -97,10 +85,9 @@ TemperatureService::TemperatureService(PrinterState& printer_state, IMoonrakerAP
     auto& bed = heaters_[idx(HeaterType::Bed)];
     bed.config = {.type = HeaterType::Bed,
                   .name = "Bed",
-                  .color = helix::kTempGraphSeriesColors[1], // bed
+                  .color = helix::temp_graph_series_color(1), // bed
                   .temp_range_max = 140.0f,
                   .y_axis_increment = 35,
-                  .presets = bed_presets,
                   .keypad_range = {0.0f, 150.0f}};
     bed.cooling_threshold_deci = 350; // 35°C
     bed.klipper_name = "heater_bed";
@@ -111,10 +98,9 @@ TemperatureService::TemperatureService(PrinterState& printer_state, IMoonrakerAP
     auto& chamber = heaters_[idx(HeaterType::Chamber)];
     chamber.config = {.type = HeaterType::Chamber,
                       .name = "Chamber",
-                      .color = helix::kTempGraphSeriesColors[2], // chamber
+                      .color = helix::temp_graph_series_color(2), // chamber
                       .temp_range_max = 80.0f,
                       .y_axis_increment = 20,
-                      .presets = chamber_presets,
                       .keypad_range = {0.0f, 80.0f}};
     chamber.cooling_threshold_deci = 300;            // 30°C
     chamber.klipper_name = "heater_generic chamber"; // Updated from discovery
@@ -122,7 +108,6 @@ TemperatureService::TemperatureService(PrinterState& printer_state, IMoonrakerAP
     chamber.min_temp = 0;
     chamber.max_temp = 80;
 
-    // Zero all string buffers
     for (auto& h : heaters_) {
         h.display_buf.fill('\0');
         h.status_buf.fill('\0');
@@ -198,9 +183,7 @@ TemperatureService::~TemperatureService() {
     deinit_subjects();
 }
 
-// ============================================================================
 // Generic temperature/target change handlers
-// ============================================================================
 
 void TemperatureService::on_temp_changed(HeaterType type, int temp_deci) {
     auto& h = heaters_[idx(type)];
@@ -265,9 +248,7 @@ void TemperatureService::recompute_chamber_target() {
     update_status(HeaterType::Chamber);
 }
 
-// ============================================================================
 // Display + Status updates (generic)
-// ============================================================================
 
 void TemperatureService::update_display(HeaterType type) {
     if (!subjects_initialized_) {
@@ -330,9 +311,7 @@ void TemperatureService::update_status(HeaterType type) {
                   h.status_buf.data(), heating_state);
 }
 
-// ============================================================================
 // Graph updates (generic)
-// ============================================================================
 
 void TemperatureService::update_graphs(HeaterType type, float temp_deg, int64_t now_ms) {
     auto& h = heaters_[idx(type)];
@@ -344,9 +323,7 @@ void TemperatureService::update_graphs(HeaterType type, float temp_deg, int64_t 
     }
 }
 
-// ============================================================================
 // Subject init/deinit
-// ============================================================================
 
 void TemperatureService::init_subjects() {
     if (subjects_initialized_) {
@@ -354,7 +331,6 @@ void TemperatureService::init_subjects() {
         return;
     }
 
-    // Initialize display + status + heating subjects for each heater
     const char* display_names[] = {"nozzle_temp_display", "bed_temp_display",
                                    "chamber_temp_display"};
     const char* status_names[] = {"nozzle_status", "bed_status", "chamber_status"};
@@ -393,15 +369,13 @@ void TemperatureService::deinit_subjects() {
     spdlog::debug("[TempPanel] Subjects deinitialized");
 }
 
-// ============================================================================
 // Setters (backward-compat)
-// ============================================================================
 
 void TemperatureService::set_heater(HeaterType type, int current, int target) {
     auto& h = heaters_[idx(type)];
     helix::ui::temperature::validate_and_clamp_pair(
-        current, target, helix::ui::temperature::degrees_to_deci(h.min_temp),
-        helix::ui::temperature::degrees_to_deci(h.max_temp), heater_label(type));
+        current, target, helix::temperature_rules::degrees_to_deci(h.min_temp),
+        helix::temperature_rules::degrees_to_deci(h.max_temp), heater_label(type));
     h.current = current;
     h.target = target;
     update_display(type);
@@ -414,9 +388,7 @@ void TemperatureService::set_heater_limits(HeaterType type, int min_temp, int ma
     spdlog::debug("[TempPanel] {} limits updated: {}-{}°C", heater_label(type), min_temp, max_temp);
 }
 
-// ============================================================================
 // XML event callbacks - chamber-heater diagnostics (issue #1290)
-// ============================================================================
 // Both fire from the chamber card's banner and filter-fan switch inside
 // temp_graph_overlay with no instance user data, so they reach the
 // controller through the same app_globals registration production wires in
@@ -485,9 +457,7 @@ void TemperatureService::on_chamber_dryer_stop_clicked(lv_event_t* /*e*/) {
     }
 }
 
-// ============================================================================
 // MULTI-EXTRUDER SUPPORT
-// ============================================================================
 
 void TemperatureService::select_extruder(const std::string& name) {
     if (name == active_extruder_name_) {
@@ -507,7 +477,6 @@ void TemperatureService::select_extruder(const std::string& name) {
 
     auto& nozzle = heaters_[idx(HeaterType::Nozzle)];
 
-    // Rebind nozzle observers to the selected extruder's subjects
     SubjectLifetime temp_lt, target_lt;
     auto* temp_subj = printer_state_.temperature_state().get_extruder_temp_subject(name, temp_lt);
     auto* target_subj =
@@ -546,9 +515,7 @@ void TemperatureService::select_extruder(const std::string& name) {
     }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
 // Mini Combined Graph (for FilamentPanel)
-// ─────────────────────────────────────────────────────────────────────────────
 
 void TemperatureService::setup_mini_combined_graph(lv_obj_t* container) {
     if (!container) {
@@ -588,10 +555,10 @@ void TemperatureService::setup_mini_combined_graph(lv_obj_t* container) {
         // Source the localized "Nozzle [N]" label from PrinterTemperatureState
         // so the mini-graph legend matches the rest of the temp UI instead of
         // showing the raw Klipper "extruder" / "extruderN" identifier.
-        const auto& exts = printer_state_.temperature_state().extruders();
-        auto it = exts.find(charted);
-        if (it != exts.end() && !it->second.display_name.empty())
-            nozzle_spec.display_name = it->second.display_name;
+        if (std::string name = helix::ui::temperature::nozzle_display_name(
+                printer_state_.temperature_state(), charted);
+            !name.empty())
+            nozzle_spec.display_name = std::move(name);
         helix::TempGraphSeriesSpec bed_spec;
         bed_spec.klipper_name = "heater_bed";
         bed_spec.display_name = lv_tr("Bed");
@@ -600,7 +567,6 @@ void TemperatureService::setup_mini_combined_graph(lv_obj_t* container) {
         config.series = {std::move(nozzle_spec), std::move(bed_spec)};
     }
 
-    // Add chamber series if printer has a chamber heater or sensor
     {
         const auto& chamber = heaters_[idx(HeaterType::Chamber)];
         auto* heater_subj =

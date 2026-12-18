@@ -25,6 +25,7 @@
 #include "core/subject.h"
 #include "preprint_checklist.h"
 #include "print_status_chips.h"
+#include "printer_image_manager.h"
 #include "printer_image_regions.h"
 #include "src/ui/panel_widgets/exact_size_image.h"
 #include "subject_managed_panel.h"
@@ -102,6 +103,9 @@ class PrintStatusTiles {
     /// that changes their text and status every few hundred milliseconds. It reads only
     /// the heaters again and places the chips from the last full pass's other inputs.
     void request_heater_update();
+    /// A head's temperature or target moved: the heater chips alone, unless the
+    /// other-tools chip carries that head's reading.
+    void request_extruder_update();
     /// Run the pending update now.
     void update_now();
     /// Re-read the collector's checklist and publish the rows.
@@ -151,12 +155,17 @@ class PrintStatusTiles {
             bool off_target = false;
         } painted;
     };
+    /// A step name is a translated phase label: the longest is 41 bytes
+    /// (Russian, two bytes a letter), and the rest is room for longer wording.
+    static constexpr size_t kStepNameBufSize = 96;
+    /// A step time is a translated duration: "99 ч 59 мин" is 15 bytes.
+    static constexpr size_t kStepTimeBufSize = 32;
     struct StepSubjects {
         helix::Subject name{};
         helix::Subject time{};
         helix::Subject status{};
-        char name_buf[48] = "";
-        char time_buf[16] = "";
+        char name_buf[kStepNameBufSize] = "";
+        char time_buf[kStepTimeBufSize] = "";
     };
     /// Where a heater started climbing, for its progress bar.
     struct HeatStart {
@@ -179,7 +188,8 @@ class PrintStatusTiles {
     void paint_heat_chip(PrintStatusChip chip, const ChipContent& c);
     /// The active tool's badge ("T1") on a multi-tool printer, empty otherwise.
     std::string tool_badge() const;
-    ChipContent heater(PrintStatusChip chip, bool show_power);
+    /// `target_shows` false: the reading alone, as the row below shows a heater.
+    ChipContent heater(PrintStatusChip chip, bool show_power, bool target_shows = true);
     int heat_start(PrintStatusChip chip, int current, int target);
     /// Every head but the printing one, read for the other-tools chip.
     std::vector<OtherToolReading> other_tool_readings();
@@ -213,8 +223,8 @@ class PrintStatusTiles {
     helix::Subject step_current_name_{};
     helix::Subject step_current_time_{};
     char step_position_buf_[32] = "";
-    char step_current_name_buf_[48] = "";
-    char step_current_time_buf_[16] = "";
+    char step_current_name_buf_[kStepNameBufSize] = "";
+    char step_current_time_buf_[kStepTimeBufSize] = "";
 
     std::array<HeatStart, 3> heat_starts_{};
     /// Keyed by extruder name, for the other-tools chip's bar.
@@ -233,6 +243,7 @@ class PrintStatusTiles {
     mutable bool image_stale_ = true;
     mutable std::string natural_size_path_;
     std::vector<ObserverGuard> image_observers_;
+    PrinterImageManager::DetectionWatch detection_watch_;
     mutable int natural_w_ = 0;
     mutable int natural_h_ = 0;
 
@@ -249,9 +260,31 @@ class PrintStatusTiles {
         Image image;
         std::array<ChipContent, kPrintStatusChipCount> contents{};
         std::array<ChipContent, kPrintStatusChipCount> bare{};
+        /// The heaters as the row below shows them, their readings alone.
+        std::array<ChipContent, kPrintStatusChipCount> row{};
         int column_w = 0;
     };
     LaidOut laid_out_;
+
+    /// The widgets update_now() places, found by name once per tree. A tree that
+    /// is rebuilt has a new root, and on_tree_destroyed() drops them all.
+    struct Widgets {
+        lv_obj_t* root = nullptr;
+        lv_obj_t* area = nullptr;
+        lv_obj_t* image = nullptr;
+        lv_obj_t* layer = nullptr;
+        lv_obj_t* row = nullptr;
+        lv_obj_t* toolhead = nullptr;
+        std::array<lv_obj_t*, kPrintStatusChipCount> chip{};
+        std::array<lv_obj_t*, kPrintStatusChipCount> line{};
+        std::array<lv_obj_t*, kPrintStatusChipCount> glow{};
+    };
+    Widgets widgets_;
+    /// The tree's widgets, found again only when the root is not the one cached.
+    const Widgets& widgets_for(lv_obj_t* root);
+    /// True when the last full pass laid out a chip for the other heads, whose
+    /// readings only a full pass reads.
+    bool others_shown_ = false;
     CalloutLayout last_layout_;
     bool subjects_ready_ = false;
 
@@ -263,6 +296,7 @@ class PrintStatusTiles {
     ObserverGuard bed_power_observer_;
     ObserverGuard chamber_power_observer_;
     ObserverGuard temp_unit_observer_;
+    ObserverGuard print_active_observer_; ///< the speed/flow chip shows only while a job runs
 
     // Lifetimes before observers: members destroy in reverse, so each guard
     // goes while its lifetime still says whether the subject lives.

@@ -28,9 +28,7 @@ constexpr int kMode_Buffer = static_cast<int>(ClogMeterMode::Buffer);
 constexpr int kTrack = 200;
 } // namespace
 
-// ===========================================================================
 // clog_meter_tint
-// ===========================================================================
 
 TEST_CASE("clog_meter_tint: a warning is danger whatever the mode", "[clog][tint][1017]") {
     for (int mode : {kMode_Encoder, kMode_Flowguard, kMode_Buffer}) {
@@ -80,9 +78,7 @@ TEST_CASE("clog_meter_tint: a negative reading tints by magnitude", "[clog][tint
           clog_meter_tint(kMode_Encoder, 100, 0).mix_a);
 }
 
-// ===========================================================================
 // clog_meter_is_safe
-// ===========================================================================
 
 TEST_CASE("clog_meter_is_safe: a buffer at zero reports nothing", "[clog][safe][1017]") {
     CHECK(clog_meter_is_safe(kMode_Buffer, 0));
@@ -105,9 +101,7 @@ TEST_CASE("clog_meter_is_safe: no hardware is not the safe state", "[clog][safe]
     CHECK_FALSE(clog_meter_is_safe(static_cast<int>(ClogMeterMode::None), 0));
 }
 
-// ===========================================================================
 // clog_meter_status
-// ===========================================================================
 
 TEST_CASE("clog_meter_status: the backend's warning outranks the threshold",
           "[clog][status][1017]") {
@@ -147,9 +141,7 @@ TEST_CASE("clog_meter_status: an unset threshold has no opinion", "[clog][status
     CHECK(clog_meter_status(kMode_Encoder, 50, 0, 0) == ClogMeterStatus::Ok);
 }
 
-// ===========================================================================
 // ClogMeterSample — the derived state both renderers must agree on
-// ===========================================================================
 
 TEST_CASE("ClogMeterSample: only Flowguard reads out from a centre", "[clog][model][1017]") {
     // The arc encodes this as LV_ARC_MODE_SYMMETRICAL over 0..200 and the bar
@@ -195,9 +187,7 @@ TEST_CASE("ClogMeterSample: a default sample draws nothing", "[clog][model][1017
     CHECK(clog_bar_geometry(s.mode, s.value, s.danger_pct, s.peak_pct, kTrack).fill_w == 0);
 }
 
-// ===========================================================================
 // clog_bar_geometry — linear modes
-// ===========================================================================
 
 TEST_CASE("clog_bar_geometry: a linear mode fills from the left", "[clog][bar][1017]") {
     auto g = clog_bar_geometry(kMode_Encoder, /*value=*/25, /*danger=*/75, /*peak=*/40, kTrack);
@@ -224,9 +214,7 @@ TEST_CASE("clog_bar_geometry: an empty and a full linear reading", "[clog][bar][
     CHECK(full.peak_x <= kTrack - 2);
 }
 
-// ===========================================================================
 // clog_bar_geometry — Flowguard's symmetrical range
-// ===========================================================================
 
 TEST_CASE("clog_bar_geometry: Flowguard fills out from the centre", "[clog][bar][1017]") {
     const int centre = kTrack / 2;
@@ -270,18 +258,19 @@ TEST_CASE("clog_bar_geometry: Flowguard shades both ends alike on an odd track",
     }
 }
 
-TEST_CASE("clog_bar_geometry: the Flowguard peak follows the side in fault", "[clog][bar][1017]") {
-    // peak_pct is max(|clog|, |tangle|) — a magnitude with no side of its own,
-    // so it is drawn on the side the current reading leans toward.
-    auto clog = clog_bar_geometry(kMode_Flowguard, 30, 80, 60, kTrack);
-    auto tangle = clog_bar_geometry(kMode_Flowguard, -30, 80, 60, kTrack);
-    CHECK(clog.peak_x > kTrack / 2);
-    CHECK(tangle.peak_x < kTrack / 2);
+TEST_CASE("clog_bar_geometry: each Flowguard end draws its own peak", "[clog][bar][1017]") {
+    // Clog's worst on the right, tangle's on the left, wherever the reading
+    // sits now: a print that tangled and then clogged shows both.
+    for (int value : {30, -30}) {
+        CAPTURE(value);
+        auto g = clog_bar_geometry(kMode_Flowguard, value, 80, /*peak=*/60, kTrack,
+                                   /*peak_lo=*/40);
+        CHECK(g.peak_x == kTrack / 2 + kTrack * 60 / 200 - 1);
+        CHECK(g.peak_lo_x == kTrack / 2 - kTrack * 40 / 200 - 1);
+    }
 }
 
-// ===========================================================================
 // Degenerate inputs
-// ===========================================================================
 
 TEST_CASE("clog_bar_geometry: a zero-width track draws nothing", "[clog][bar][1017]") {
     // Reached on the first layout pass, before the track has been measured.
@@ -306,30 +295,29 @@ TEST_CASE("clog_bar_geometry: out-of-range values are clamped, not wrapped", "[c
     CHECK(silly_danger.danger_hi_w == 0); // shading collapses, it does not invert
 }
 
-// ===========================================================================
 // Buffer reading bands
-// ===========================================================================
 
-TEST_CASE("pressure_status: the bands, by magnitude", "[clog][status][pressure]") {
+TEST_CASE("pressure_status: off center is normal; only an end stop warns, nothing faults",
+          "[clog][status][pressure]") {
     CHECK(pressure_status(0) == ClogMeterStatus::Ok);
-    CHECK(pressure_status(kPressureWarningPct - 1) == ClogMeterStatus::Ok);
-    CHECK(pressure_status(kPressureWarningPct) == ClogMeterStatus::Warning);
-    CHECK(pressure_status(-kPressureWarningPct) == ClogMeterStatus::Warning);
-    CHECK(pressure_status(kPressureFaultPct - 1) == ClogMeterStatus::Warning);
-    CHECK(pressure_status(kPressureFaultPct) == ClogMeterStatus::Fault);
-    CHECK(pressure_status(-100) == ClogMeterStatus::Fault);
+    CHECK(pressure_status(45) == ClogMeterStatus::Ok);
+    CHECK(pressure_status(-45) == ClogMeterStatus::Ok);
+    CHECK(pressure_status(89) == ClogMeterStatus::Ok);
+    CHECK(pressure_status(-89) == ClogMeterStatus::Ok);
+    CHECK(pressure_status(90) == ClogMeterStatus::Warning);
+    CHECK(pressure_status(-90) == ClogMeterStatus::Warning);
+    CHECK(pressure_status(100) == ClogMeterStatus::Warning);
+    CHECK(pressure_status(-100) == ClogMeterStatus::Warning);
 }
 
-TEST_CASE("pressure_status_of_bias: the bands at their edges", "[clog][status][pressure]") {
-    CHECK(pressure_status_of_bias(-0.71f) == ClogMeterStatus::Fault);
-    CHECK(pressure_status_of_bias(-0.70f) == ClogMeterStatus::Fault);
-    CHECK(pressure_status_of_bias(-0.30f) == ClogMeterStatus::Warning);
-    CHECK(pressure_status_of_bias(-0.29f) == ClogMeterStatus::Ok);
+TEST_CASE("pressure_status_of_bias: the end-stop band at its edges", "[clog][status][pressure]") {
+    CHECK(pressure_status_of_bias(-0.89f) == ClogMeterStatus::Ok);
+    CHECK(pressure_status_of_bias(-0.90f) == ClogMeterStatus::Warning);
+    CHECK(pressure_status_of_bias(-0.45f) == ClogMeterStatus::Ok);
     CHECK(pressure_status_of_bias(0.0f) == ClogMeterStatus::Ok);
-    CHECK(pressure_status_of_bias(0.29f) == ClogMeterStatus::Ok);
-    CHECK(pressure_status_of_bias(0.30f) == ClogMeterStatus::Warning);
-    CHECK(pressure_status_of_bias(0.70f) == ClogMeterStatus::Fault);
-    CHECK(pressure_status_of_bias(5.0f) == ClogMeterStatus::Fault);
+    CHECK(pressure_status_of_bias(0.89f) == ClogMeterStatus::Ok);
+    CHECK(pressure_status_of_bias(0.90f) == ClogMeterStatus::Warning);
+    CHECK(pressure_status_of_bias(5.0f) == ClogMeterStatus::Warning);
     CHECK(pressure_status_of_bias(std::nanf("")) == ClogMeterStatus::Ok);
 }
 
@@ -342,7 +330,7 @@ TEST_CASE("buffer_lean: tension is tight, compression loose, a deadband between"
     CHECK(buffer_lean(0.15f) == BufferLean::Loose);
 }
 
-TEST_CASE("buffer_status_token: neutral on target, warning off it, danger at an end stop",
+TEST_CASE("buffer_status_token: neutral in use, warning at an end stop, danger on a fault",
           "[clog][status][buffer]") {
     CHECK(std::string(buffer_status_token(ClogMeterStatus::Ok)) == "text_muted");
     CHECK(std::string(buffer_status_token(ClogMeterStatus::Warning)) == "warning");
@@ -359,22 +347,17 @@ TEST_CASE("clog_meter_note: a trip reason outranks tangle prevention, which outr
     CHECK(clog_meter_note(false, false, false, false) == ClogNote::None);
 }
 
-TEST_CASE("fill_pressure_status: only the rails color a compression-only reading",
+TEST_CASE("fill_pressure_status: only a reading at either rail warns, and none faults",
           "[clog-meter][buffer][fill]") {
     using helix::ui::ClogMeterStatus;
     using helix::ui::fill_pressure_status;
-    using namespace helix::ui;
-    CHECK(kPressureFullWarningPct == 85);
-    CHECK(kPressureFullFaultPct == 95);
-    CHECK(kPressureEmptyWarningPct == 5);
     CHECK(fill_pressure_status(50, true) == ClogMeterStatus::Ok);
-    CHECK(fill_pressure_status(84, true) == ClogMeterStatus::Ok);
-    CHECK(fill_pressure_status(85, false) == ClogMeterStatus::Warning);
-    CHECK(fill_pressure_status(94, false) == ClogMeterStatus::Warning);
-    CHECK(fill_pressure_status(95, false) == ClogMeterStatus::Fault);
-    CHECK(fill_pressure_status(5, true) == ClogMeterStatus::Warning);
-    CHECK(fill_pressure_status(6, true) == ClogMeterStatus::Ok);
-    CHECK(fill_pressure_status(5, false) == ClogMeterStatus::Ok);
+    CHECK(fill_pressure_status(89, true) == ClogMeterStatus::Ok);
+    CHECK(fill_pressure_status(90, false) == ClogMeterStatus::Warning);
+    CHECK(fill_pressure_status(100, false) == ClogMeterStatus::Warning);
+    CHECK(fill_pressure_status(10, true) == ClogMeterStatus::Warning);
+    CHECK(fill_pressure_status(11, true) == ClogMeterStatus::Ok);
+    CHECK(fill_pressure_status(10, false) == ClogMeterStatus::Ok);
 }
 
 TEST_CASE("pressure_target_side: a deadband of five points either way",
@@ -388,9 +371,7 @@ TEST_CASE("pressure_target_side: a deadband of five points either way",
     CHECK(pressure_target_side(56, 50) == PressureTargetSide::Above);
 }
 
-// ===========================================================================
 // Motion: a filament motion sensor's state (#1823)
-// ===========================================================================
 
 namespace {
 constexpr int kMode_Motion = static_cast<int>(ClogMeterMode::Motion);

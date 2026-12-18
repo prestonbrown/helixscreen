@@ -205,12 +205,9 @@ TEST_CASE_METHOD(ChangeHostRestoreFixture,
     lv_subject_t* ip = lv_xml_get_subject(nullptr, "change_host_ip");
     REQUIRE(ip != nullptr);
     CHECK(std::string(lv_subject_get_string(ip)).empty());
-    lv_obj_t* add_title = lv_obj_find_by_name(dialog, "title_add_printer");
-    lv_obj_t* change_title = lv_obj_find_by_name(dialog, "title_change_host");
-    REQUIRE(add_title != nullptr);
-    REQUIRE(change_title != nullptr);
-    CHECK_FALSE(lv_obj_is_hidden(add_title));
-    CHECK(lv_obj_is_hidden(change_title));
+    lv_obj_t* title = lv_obj_find_by_name(dialog, "dialog_title");
+    REQUIRE(title != nullptr);
+    CHECK(std::string(lv_label_get_text(title)) == lv_tr("Add Printer"));
 
     net_.answer("10.9.9.9:7125");
     lv_subject_set_string(ip, "10.9.9.9");
@@ -244,9 +241,9 @@ TEST_CASE_METHOD(ChangeHostRestoreFixture, "Change Host after Add shows the save
     REQUIRE(dialog != nullptr);
     CHECK(std::string(lv_subject_get_string(lv_xml_get_subject(nullptr, "change_host_ip"))) ==
           kSavedHost);
-    lv_obj_t* change_title = lv_obj_find_by_name(dialog, "title_change_host");
-    REQUIRE(change_title != nullptr);
-    CHECK_FALSE(lv_obj_is_hidden(change_title));
+    lv_obj_t* title = lv_obj_find_by_name(dialog, "dialog_title");
+    REQUIRE(title != nullptr);
+    CHECK(std::string(lv_label_get_text(title)) == lv_tr("Change Printer Host"));
 }
 
 namespace {
@@ -270,7 +267,7 @@ TEST_CASE_METHOD(ChangeHostRestoreFixture,
                  "Change Host: saving a new host drops the old AMS backends",
                  "[change_host][connection][ams]") {
     ScopedAmsBackend printer_a_ams;
-    REQUIRE(helix::AmsState::instance().backend_count() == 1);
+    REQUIRE(helix::AmsState::instance().get_backend() != nullptr);
 
     lv_obj_t* dialog = open_and_test("10.9.9.9");
     lv_subject_set_int(lv_xml_get_subject(nullptr, "change_host_validated"), 1);
@@ -279,7 +276,7 @@ TEST_CASE_METHOD(ChangeHostRestoreFixture,
 
     // The new host's discovery builds backends only when none exist.
     CHECK(client_->get_last_url() == kTestedUrl);
-    CHECK(helix::AmsState::instance().backend_count() == 0);
+    CHECK_FALSE(helix::AmsState::instance().get_backend() != nullptr);
 }
 
 TEST_CASE_METHOD(ChangeHostRestoreFixture,
@@ -291,7 +288,7 @@ TEST_CASE_METHOD(ChangeHostRestoreFixture,
     click(dialog, "modal_cancel_btn");
 
     CHECK(client_->connect_urls.empty());
-    CHECK(helix::AmsState::instance().backend_count() == 1);
+    CHECK(helix::AmsState::instance().get_backend() != nullptr);
 }
 
 namespace {
@@ -464,7 +461,11 @@ TEST_CASE_METHOD(ChangeHostRestoreFixture, "Change Host: a typed port is the onl
     lv_obj_t* dialog = Modal::get_top();
     REQUIRE(dialog != nullptr);
     lv_subject_set_string(lv_xml_get_subject(nullptr, "change_host_ip"), "10.9.9.9");
-    lv_subject_set_string(lv_xml_get_subject(nullptr, "change_host_port"), "7125");
+    // The port field opens pre-filled with "7125"; simulate the user typing
+    // "7125" (clearing and re-entering) so the subject actually changes.
+    lv_subject_t* port_subj = lv_xml_get_subject(nullptr, "change_host_port");
+    lv_subject_set_string(port_subj, "");
+    lv_subject_set_string(port_subj, "7125");
     click(dialog, "btn_test_connection");
 
     CHECK(net_.asked == std::vector<std::string>{"10.9.9.9:7125"});
@@ -624,6 +625,49 @@ TEST_CASE_METHOD(ChangeHostRestoreFixture,
 }
 
 TEST_CASE_METHOD(ChangeHostRestoreFixture,
+                 "Add printer: a keypad pick from the open list is the printer its row showed",
+                 "[change_host][lan_sweep][discovery_dropdown]") {
+    auto mock = std::make_unique<MockMdnsDiscovery>();
+    MockMdnsDiscovery* mdns = mock.get();
+    mdns->add_fake_printer("voron", "voron.local", "192.168.1.112", 7125);
+    mdns->add_fake_printer("ender", "ender.local", "192.168.1.30", 7125);
+    helix::set_printer_discovery_source(
+        [&mock]() -> std::unique_ptr<helix::IMdnsDiscovery> { return std::move(mock); });
+    helix::ui::show_add_printer_modal(decline_add);
+    UpdateQueue::instance().drain();
+    helix::set_printer_discovery_source(nullptr);
+    lv_obj_t* dialog = Modal::get_top();
+    REQUIRE(dialog != nullptr);
+    lv_obj_t* dropdown = lv_obj_find_by_name(dialog, "printer_dropdown");
+    REQUIRE(dropdown != nullptr);
+    REQUIRE(lv_dropdown_get_option_count(dropdown) == 3);
+
+    // A new printer arrives ahead of the others while the list is open under the finger.
+    lv_dropdown_open(dropdown);
+    REQUIRE(lv_dropdown_is_open(dropdown));
+    mdns->clear_fake_printers();
+    mdns->add_fake_printer("prusa", "prusa.local", "192.168.1.7", 7125);
+    mdns->add_fake_printer("voron", "voron.local", "192.168.1.112", 7125);
+    mdns->add_fake_printer("ender", "ender.local", "192.168.1.30", 7125);
+    mdns->simulate_discovery();
+    CHECK(lv_dropdown_get_option_count(dropdown) == 3);
+
+    // Keypad: down twice to ender (row 2 of the rows shown), then release to pick.
+    uint32_t key = LV_KEY_DOWN;
+    lv_obj_send_event(dropdown, LV_EVENT_KEY, &key);
+    lv_obj_send_event(dropdown, LV_EVENT_KEY, &key);
+    lv_obj_send_event(dropdown, LV_EVENT_RELEASED, nullptr);
+    REQUIRE_FALSE(lv_dropdown_is_open(dropdown));
+
+    CHECK(std::string(lv_subject_get_string(lv_xml_get_subject(nullptr, "change_host_ip"))) ==
+          "192.168.1.30");
+    // The new printer is listed after the pick, with ender still the one chosen.
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(lv_dropdown_get_option_count(dropdown) == 4);
+    CHECK(lv_dropdown_get_selected(dropdown) == 3);
+}
+
+TEST_CASE_METHOD(ChangeHostRestoreFixture,
                  "Change Host: with no discovery source the discovered-printers row stays hidden",
                  "[change_host][lan_sweep]") {
     helix::set_printer_discovery_source(nullptr);
@@ -636,9 +680,7 @@ TEST_CASE_METHOD(ChangeHostRestoreFixture,
     CHECK(lv_obj_is_hidden(section));
 }
 
-// ============================================================================
 // The API key field (prestonbrown/helixscreen#1929)
-// ============================================================================
 
 namespace {
 

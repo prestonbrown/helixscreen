@@ -23,6 +23,8 @@
 
 namespace helix {
 
+class PrinterDiscovery;
+
 /// Entry kinds, spelled as the plugin's helix_journal.py spells them.
 namespace journal_kind {
 inline constexpr const char* kShutdown = "klippy_shutdown";
@@ -64,6 +66,9 @@ struct JournalEntry {
     std::string detail;  ///< job_end: status; pause: cause; runout: sensor name
     std::string job_id;  ///< the job history had open, if any
     std::string filename;
+    /// A pause's firmware descriptor (print_stats.exception) as JSON text;
+    /// empty when the firmware reported none. Worded by pause_descriptor.
+    std::string exception_json;
     bool recovered = false; ///< backfilled after a reconnect, not seen live
     int count = 1;          ///< occurrences this entry stands for (repeated `!!` lines)
     double last_time = 0.0; ///< the latest occurrence when count > 1, else 0
@@ -77,16 +82,15 @@ struct JournalEntry {
 std::optional<std::size_t> journal_repeat_of(const std::vector<JournalEntry>& entries,
                                              const JournalEntry& e);
 
-// ---------------------------------------------------------------------------
 // Classification, pinned to the plugin's by tests/fixtures/journal/
-// ---------------------------------------------------------------------------
 
 /// @p line without its `!!` prefix and surrounding whitespace.
 std::string journal_error_text(const std::string& line);
 
 /// The class of a `!!` line or shutdown reason: firmware, mcu, heater, homing,
-/// move, filament, command or other.
-std::string classify_journal_error(const std::string& line);
+/// move, filament, command or other. A firmware's own errors (error_wording's
+/// firmware rows) class only when @p hw detects that firmware.
+std::string classify_journal_error(const std::string& line, const PrinterDiscovery* hw = nullptr);
 
 /// Whether an error line or shutdown reason reports a lost MCU.
 bool is_mcu_disconnect(const std::string& line);
@@ -103,9 +107,7 @@ bool is_recent_cause(double cause_time, double event_time);
 /// it never says "command" as the plugin can.
 std::string journal_pause_cause(const std::vector<JournalEntry>& entries, double now);
 
-// ---------------------------------------------------------------------------
 // Source decision
-// ---------------------------------------------------------------------------
 
 enum class JournalSource {
     Plugin, ///< the plugin's journal
@@ -131,9 +133,7 @@ struct JournalPlan {
 JournalPlan decide_journal_source(PluginFeatureState state,
                                   bool recorder_built = kLocalJournalRecorderBuilt);
 
-// ---------------------------------------------------------------------------
 // Wire format (server.helix.journal, the screen's file, the debug bundle)
-// ---------------------------------------------------------------------------
 
 std::optional<JournalEntry> journal_entry_from_json(const nlohmann::json& j);
 nlohmann::json journal_entry_to_json(const JournalEntry& e);
@@ -144,27 +144,25 @@ std::vector<JournalEntry> parse_journal_result(const nlohmann::json& result);
 nlohmann::json build_event_journal_section(JournalSource source,
                                            const std::vector<JournalEntry>& entries);
 
-// ---------------------------------------------------------------------------
 // Backfill: what Moonraker retains, turned into entries newer than @p since
-// ---------------------------------------------------------------------------
 
 /// `!!` responses of server.gcode_store.
 std::vector<JournalEntry> backfill_from_gcode_store(const std::vector<GcodeStoreEntry>& store,
-                                                    double since);
+                                                    double since,
+                                                    const PrinterDiscovery* hw = nullptr);
 /// Jobs of a server.history.list result that ended after @p since.
 std::vector<JournalEntry> backfill_from_history(const nlohmann::json& result, double since);
 /// Shutdowns in a klippy.log tail. Klipper stamps them with its monotonic
 /// clock, so each is placed through the newest "Start printer at" line before
 /// it; one with no such line in the window has no wall time and is skipped.
-std::vector<JournalEntry> backfill_from_klippy_log(const std::string& log, double since);
+std::vector<JournalEntry> backfill_from_klippy_log(const std::string& log, double since,
+                                                   const PrinterDiscovery* hw = nullptr);
 /// Whether a reconnect's backfill must read klippy.log: Klipper is shut down
 /// now, or a job in the gap ended by a shutdown.
 bool backfill_needs_klippy_log(bool klippy_shutdown_now,
                                const std::vector<JournalEntry>& history_entries);
 
-// ---------------------------------------------------------------------------
 // The screen's own journal
-// ---------------------------------------------------------------------------
 
 /// Bounded by count and age, oldest first, safe from any thread.
 class LocalEventJournal {
@@ -206,9 +204,7 @@ class LocalEventJournal {
     std::uint32_t version_ = 0;
 };
 
-// ---------------------------------------------------------------------------
 // Presentation decision, shared by every view
-// ---------------------------------------------------------------------------
 
 enum class JournalSeverity { Info, Success, Warning, Error };
 

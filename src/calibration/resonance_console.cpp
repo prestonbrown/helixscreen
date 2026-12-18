@@ -5,6 +5,7 @@
 #include "core/text_io.h"
 #include "helix_regex.h"
 #include "i_moonraker_client.h"
+#include "json_utils.h"
 
 #include <algorithm>
 #include <cmath>
@@ -20,18 +21,18 @@ float ResonanceTesterConfig::sweep_seconds() const {
 
 void query_resonance_tester_config(IMoonrakerClient& client,
                                    std::function<void(ResonanceTesterConfig)> on_done) {
-    json params = {{"objects", json::object({{"configfile", json::array({"settings"})}})}};
+    json params = {
+        {"objects", json::object({{"configfile", helix::json_util::string_array({"settings"})}})}};
     client.send_jsonrpc(
         "printer.objects.query", params,
         [on_done](const json& response) {
-            if (!response.contains("result") || !response["result"].contains("status") ||
-                !response["result"]["status"].contains("configfile") ||
-                !response["result"]["status"]["configfile"].contains("settings")) {
+            const json* settings =
+                json_util::find_path(response, "result", "status", "configfile", "settings");
+            if (!settings) {
                 on_done(ResonanceTesterConfig{});
                 return;
             }
-            on_done(parse_resonance_tester_config(
-                response["result"]["status"]["configfile"]["settings"]));
+            on_done(parse_resonance_tester_config(*settings));
         },
         [on_done](const MoonrakerError&) { on_done(ResonanceTesterConfig{}); });
 }
@@ -94,8 +95,8 @@ std::optional<std::array<float, 3>> parse_probe_point(const nlohmann::json& valu
 
 ResonanceTesterConfig parse_resonance_tester_config(const nlohmann::json& settings) {
     ResonanceTesterConfig cfg;
-    const auto rt = settings.find("resonance_tester");
-    if (rt == settings.end() || !rt->is_object()) {
+    auto* rt = helix::json_util::find_object(settings, "resonance_tester");
+    if (rt == nullptr) {
         return cfg;
     }
     // configfile reports numbers, but some forks echo strings — accept both
@@ -130,11 +131,11 @@ ResonanceTesterConfig parse_resonance_tester_config(const nlohmann::json& settin
         cfg.probe_point = parse_probe_point(*pp);
     }
     auto read_chip = [&rt](const char* key) -> std::string {
-        const auto it = rt->find(key);
-        if (it == rt->end() || !it->is_string()) {
+        const auto it = helix::json_util::read_field<std::string>(*rt, key);
+        if (!it) {
             return {};
         }
-        return std::string(text_io::trim(it->get_ref<const std::string&>()));
+        return std::string(text_io::trim(*it));
     };
     cfg.accel_chip = read_chip("accel_chip");
     cfg.accel_chip_x = read_chip("accel_chip_x");

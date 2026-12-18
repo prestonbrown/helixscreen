@@ -29,7 +29,7 @@ flowchart TB
     U3 -->|last step| NET["app_net pthread, 24KB<br/>WiFi bring-up, portal, exits"]
     NET -->|WiFi up + thread gone| CONN["connect on UI thread"]
     CONN --> WS["websocket_task, 10KB internal<br/>frames, discovery, callbacks"]
-    WS -->|ui_queue_update| U5
+    WS -->|queue_update| U5
     U5 -.->|flush_cb stages chunks| SH[("PSRAM shadow FB")]
     PR["present task, prio 10<br/>vsync-aligned blit"] -->|only writer| FB[("scan-out FB, PSRAM")]
     SH --> PR
@@ -63,11 +63,11 @@ flowchart TB
 
 `helixapp` reads its sources from `app_srcs.txt`, one repo-relative path per line, and `app_srcs_excluded.txt`
 records each file left out with its reason. What stays out is the Linux shell around the app (`Application`,
-`DisplayManager`, `PrinterSession`, `main.cpp`, the libhv `MoonrakerClient`, crash handling, mDNS, Bluetooth,
+`DisplayManager`'s display backends and `init()`, `PrinterSession`, `main.cpp`, the libhv `MoonrakerClient`, crash handling, mDNS, Bluetooth,
 remote screen and the ctl server) and the subsystems the panel cannot afford or has no hardware for. Those
 subsystems compile out through the definitions in `components/helixapp/CMakeLists.txt`: `HELIX_HAS_CAMERA`,
 `GCODE_VIEWER`, `BED_MESH_3D`, `LABEL_PRINTER`, `PLUGINS`, `TIMELAPSE_VIEWER`, `BELT_TUNER`, `HIDPI_FONTS`,
-`TOOLHEAD_WIDGET` (the home Toolhead widget; the Motion panel stays), `IMAGE_TAGGER` and `CJK` are 0, and
+`TOOLHEAD_WIDGET` (the home Toolhead widget; the Motion panel stays), `IMAGE_TAGGER`, `SIDE_BAND` (the ultrawide side band; the panel is never ultrawide) and `CJK` are 0, and
 `HELIX_ENABLE_SCREENSAVER` is 0. Every other gate, the filament backends (`CFS`, `IFS`, `ACE`, `QIDI`,
 `SNAPMAKER`) among them, keeps its default from `include/helix_features.h`, which `lvgl_pch.h` brings into every
 source. `HELIX_HAS_SOUND` is a presence flag and is left undefined, so the sound paths compile to their stubs. Shared code that needs a
@@ -102,7 +102,9 @@ banned from the subset because each one links libstdc++'s locale machinery; `hel
 | `helixcore` | LVGL from `lib/lvgl` (with `patches/` applied) and `lib/helix-xml`, against the firmware's own `lv_conf.h`. LVGL's draw, core, misc and layout sources and the XML engine compile at `-O2` while the image is `-Os`; the S3 PIE SIMD blend routines come from esp_lvgl_port. Fonts are zero-filled shims that the boot fills from `.bin` faces in the asset partition |
 | `helixapp` | The app core from `app_srcs.txt`, plus the firmware's own boot (`app_boot.cpp`), WiFi backend, provisioning portal, wall clock, font aliases and the stubs above |
 | `helixnet` | `EspMoonrakerClient`, `EspHttpLane`, `esp_rest_api.cpp`, and the spdlog / `hv/json.hpp` shims the app includes. The pure decision logic (`reconnect_backoff.h`, `http_lane_queue.h`, `transport_lifecycle.h`, `link_liveness.h`) has no IDF includes, so the desktop suite tests it (`tests/unit/test_esp32_*.cpp`) |
-| `esp_websocket_client` | Espressif's client, vendored at 1.8.0 so the firmware can carry fixes to it (`VENDORED.md`) |
+| `esp_websocket_client` | Espressif's client, vendored at 1.8.0 so the firmware can carry fixes to it (`VENDORED.md`). Its `wss` branch compiles only with `HELIX_WS_TLS=1` |
+| `esp_littlefs` | joltwallet's LittleFS component, vendored at 1.23.1 (`VENDORED.md`). It skips the erase of a block that already reads erased, and `esp_littlefs_erase_ahead()` erases free blocks ahead of time: `helixapp/cfg_erase_ahead.cpp` runs it on `cfg` while the display sleeps, so a settings save erases nothing while the screen shows (#1866) |
+| `plain_tcp_transport` | The TCP transport under the websocket and HTTP clients. IDF's own builds TCP on esp-tls, which links the TLS stack (about 68 KB); the firmware speaks no TLS, so this one uses plain sockets |
 | `main` | Board bring-up, LVGL glue, touch, storage mount, OTA confirm, serial console, font registration |
 
 The dependency runs one way: `main` requires `helixapp`, which requires `helixcore` and `helixnet`. When `main` has
@@ -122,6 +124,8 @@ What must be internal, and why:
 - **The UI thread's 40KB stack** (`firmware/helixscreen-esp32/main/lvgl_glue.c#UI_THREAD_STACK_BYTES`): it writes
   settings to flash, which cannot run from a PSRAM stack.
 - **The two 32KB RGB bounce buffers** and the presenter's 16KB staging band: DMA and the refill ISR read them.
+- **The update screen's two 16KB bands**, only while an OTA install or asset recovery is on screen: the refill ISR
+  reads them with the cache off.
 - **LVGL's 38.4KB draw buffer** (`firmware/helixscreen-esp32/main/lvgl_glue.c#"static uint8_t s_draw_buf1"`),
   static so it is reserved at link time.
 - **The WebSocket task's 10KB stack**
@@ -135,13 +139,13 @@ Everything else is pushed out. A large static in firmware-compiled code carries 
 on every other platform: `AmsState`'s instance
 (`src/printer/ams_state.cpp#"static HELIX_PSRAM_BSS AmsState instance"`), the filament path planner's scratch
 (`src/ui/filament/ui_filament_path_topology.cpp#plan_scratch`), `PrinterState`, `SettingsManager`
-(`src/system/settings_manager.cpp#"static HELIX_PSRAM_BSS SettingsManager instance"`), `TelemetryManager`, `UpdateChecker`, the theme's XML
+(`src/settings/settings_manager.cpp#"static HELIX_PSRAM_BSS SettingsManager instance"`), `TelemetryManager`, `UpdateChecker`, the theme's XML
 subjects (`src/ui/theme/theme_manager.cpp#subjects`), and the subjects and hint buffers of the AMS sidebar and context
 menu (`src/ui/filament/ui_ams_sidebar.cpp`, `src/ui/filament/ui_ams_context_menu.cpp`). The
 home widgets follow the same rule: the module-level subjects and text buffers of the toolhead, host health,
 dryer, bed mesh tile and tool switcher widgets, the dryer model's subjects, and the `BedMeshState` and `PerformanceState` singletons
 they read are `HELIX_PSRAM_BSS` (`src/ui/panel_widgets/toolhead_widget.cpp`, `src/printer/bed_mesh_state.cpp#instance`,
-`src/system/performance_state.cpp#instance`), because the subjects and buffers of a handful of widgets are
+`src/diagnostics/performance_state.cpp#instance`), because the subjects and buffers of a handful of widgets are
 enough together to push `.dram0.bss` over its ceiling. Only for statics first touched after boot and never reached by DMA or an ISR. A thread that does not need internal RAM
 gets a PSRAM stack through `PsramThreadStackScope`
 ([`include/psram_thread_stack.h`](../../../include/psram_thread_stack.h)), which also bars that thread from storage
@@ -160,7 +164,7 @@ is the attribute, not a higher ceiling.
 Heap telemetry follows one rule: while the panel scans out, read counters, never walk.
 `heap_caps_get_largest_free_block()` on PSRAM walks every block with interrupts masked for 20-30ms, the bounce
 refill misses for the whole walk, and the screen glitches. So steady-state code reads `heap_caps_get_free_size()`,
-`src/system/memory_utils.cpp` reports PSRAM from counters only, and a lint test in
+`src/diagnostics/memory_utils.cpp` reports PSRAM from counters only, and a lint test in
 `scripts/code_lint.sh#lint_esp32_psram_walk` fails a walk in
 the thumbnail, print-select and print-status paths. Largest-block walks happen only on internal RAM at discrete
 milestones (`firmware/helixscreen-esp32/components/helixapp/app_boot.cpp#log_heap_milestone`) and once at 60s
@@ -186,7 +190,7 @@ main thread id, so code that must know it is on the LVGL thread asks `helix_on_u
 (`src/xml_registration.cpp#on_lvgl_thread`). LVGL runs with `LV_OS_NONE`: there is one LVGL thread and no locking.
 
 `EspMoonrakerClient` keeps the contract consumers expect from the libhv client: callbacks arrive on a background
-task (the websocket task), and consumers hop to the UI through `ui_queue_update()` / `tok.defer()`. Inside the
+task (the websocket task), and consumers hop to the UI through `helix::ui::queue_update()` / `tok.defer()`. Inside the
 client, the rule is that no websocket task ever stops itself and the UI thread never waits on one. A disconnect on
 the websocket task only records reconnect intent; the stop/start runs as a job on the `ws_transport` worker
 (`TransportLifecycle`), and sends from the UI thread are bounded at 3s
@@ -216,7 +220,7 @@ splits the heap for the next one. The order is chosen so the large, unavoidable 
    come after every UI gate has passed, and the hardware bring-up is gated
    (`wifi_backend_esp_allow_hardware_bringup()`) so a `WiFiManager` constructed earlier by a widget cannot start
    the radio on the wrong stack.
-5. Once `app_boot_ui()` returns, `ota_health_confirm()` marks the image valid
+5. Once `app_boot_ui()` returns, `ota_health_confirm()` marks a pending image valid when its assets are mounted
    (`firmware/helixscreen-esp32/main/ota_health.c#ota_health_confirm`) and the render loop starts.
 6. The first Moonraker connect waits for **both** WiFi up and `app_net` gone (`include/boot_connect_handoff.h`):
    the WebSocket task's 10KB stack allocated while `app_net`'s 24KB is still held would split the largest block for
@@ -230,7 +234,11 @@ of work, which is one `vTaskDelay(1)` here and nothing on desktop.
 ### Display, touch and rendering
 
 The panel scans out one RGB565 framebuffer in PSRAM through two internal bounce buffers that an EOF ISR refills
-(`firmware/helixscreen-esp32/main/board_display.c#board_display_init`). Two framebuffers with a pointer flip is
+(`firmware/helixscreen-esp32/main/board_display.c#board_display_init`). The driver keeps no framebuffer: lvgl_glue
+owns it and refills the bounce buffers from an IRAM-safe ISR (`firmware/helixscreen-esp32/main/lvgl_glue.c#on_bounce_empty`),
+which skips the copy while flash is written and the cache is off. While an update screen is up (an OTA install or the
+asset recovery, `lvgl_glue_set_update_screen`), the refill reads a 2-bit band of it from internal RAM instead, so the
+panel holds steady through every flash write. Two framebuffers with a pointer flip is
 ruled out on this hardware: with bounce buffers the driver loses track of which buffer feeds scan-out and the panel
 drops into its colour-cycling test pattern. Direct PSRAM scan-out without bounce buffers desyncs under redraw
 bandwidth. So tearing is solved in software (`main/lvgl_glue.c`, its header comment is the full account):
@@ -256,6 +264,25 @@ before the first lifts is queued as a release and a press. A failed probe leaves
 startup toast instead of aborting. The render loop sleeps 5-50ms between `lv_timer_handler()` calls and logs
 `slow ui cycle` and `slow refresh cycle` above 100ms, because taps wait out a long cycle.
 
+Dim, sleep and touch-to-wake are the desktop's. The firmware builds a `DisplayManager` over the board's display and
+pointer (`firmware/helixscreen-esp32/components/helixapp/display_esp.cpp#adopt_board_display`) with the LEDC
+backlight behind `BacklightBackend` (`firmware/helixscreen-esp32/components/helixapp/ledc_backlight.h`), and
+`app_boot_tick()` runs `check_display_sleep()` every loop, so the shared `DisplaySleepController` decides when to
+dim and sleep, stays awake through a print when the setting says so, and swallows the waking touch through the same
+pointer wrapper (`src/application/display_manager_sleep.cpp#sleep_aware_read_cb`). Sleep is the software overlay
+with the backlight at 0; the panel has no blank or power-off. A panel whose touch probe failed never dims or
+sleeps, since nothing could wake it. A rise of more than a quarter of the backlight's range ramps up over about
+200ms (`firmware/helixscreen-esp32/main/backlight_ramp.h`): lighting it in one step dips the board's 5V far enough
+to drop the USB serial bridge.
+
+At boot the backlight stays dark until the presenter puts the first frame on the panel
+(`firmware/helixscreen-esp32/main/board_display.c#board_display_reveal`). On a supply too weak for the backlight at
+full, the board resets each time it gets there. Two brownout or RTC-watchdog resets in a row cap the backlight at
+40% for the session and raise a "Power supply too weak for full brightness" notice. A minute up uncapped clears
+the count; a capped board stays capped until a power-on
+(`firmware/helixscreen-esp32/components/helixapp/supply_reset_guard.h`, applied in `LedcBacklight::set_brightness`).
+The asset-recovery screen reads no settings, so it caps after any supply reset (`board_display_set_ceiling`).
+
 The sdkconfig choices that keep rendering alive are measured and commented in place: 80MHz octal PSRAM (at 40MHz
 the bounce refill misses continuously), 64-byte data cache lines, a 32KB instruction cache, QIO flash, and
 `CONFIG_LCD_RGB_RESTART_IN_VSYNC` left off.
@@ -263,7 +290,7 @@ the bounce refill misses continuously), 64-byte data cache lines, a 32KB instruc
 ### What a limited UI looks like here
 
 The firmware has no `/proc`, so `PlatformCapabilities::detect()` reads no RAM and no cores and classifies it
-`EMBEDDED`, the lowest tier (`src/system/platform_capabilities.cpp#detect`). Everything gated on the tier follows:
+`EMBEDDED`, the lowest tier (`src/core/platform_capabilities.cpp#detect`). Everything gated on the tier follows:
 no pressed-scale transforms or scrollbar restyles (`full_style_effects_allowed`), the `platform_tier` subject that
 XML binds for square overlay corners, and overlays built under the "Loading..." pill
 (`NavigationManager::build_under_loading_pill`). On top of that, a few firmware-only arms:
@@ -311,7 +338,7 @@ Moonraker's HTTP `Date` header on a LAN with no internet (`wall_clock_esp.h`).
 ### Storage, settings and printers
 
 `storage_mount()` mounts two filesystems. `/assets` is the read-only `storage` partition, a packed frogfs container
-mmapped from flash: minified `ui_xml/` for every language, config JSON, a curated set of printer pictures at 200px
+mmapped from flash: minified `ui_xml/` for every language but `tr`, `ja` and `zh` (`FIRMWARE_OMITTED_LOCALES` and `CJK_LOCALES` in `scripts/esp32_stage_assets.py`; the Settings and wizard language lists end before them), config JSON, a curated set of printer pictures at 200px
 (`scripts/esp32_printer_images.py`), and every font face except LVGL's built-in `montserrat_14`. `/config` is the
 128KB `cfg` LittleFS partition, formatted on a failed mount. `app_boot_ui()` points `set_asset_root()`,
 `HELIX_DATA_DIR` and `HELIX_CONFIG_DIR` at them and injects Config storage with `ConfigFootprint::Small`
@@ -333,12 +360,17 @@ healthy ten minutes.
 
 ### Image, flash and OTA
 
-`partitions.csv` is the authority: two 6.5MB OTA app slots, the 2.75MB `storage` container, the 128KB `cfg`, `nvs`,
-`otadata` and `phy_init`. `CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE` makes an image written to the other slot pending
-until `ota_health_confirm()` runs after the shell is built, so an image that cannot reach its UI rolls back. The
-firmware carries no updater of its own: updates arrive over USB or the helixscreen.org/flash web flasher
-([`../../user/guide/install-esp32.md`](../../user/guide/install-esp32.md)). A partition table cannot change over
-OTA; a layout change needs a USB reflash, which keeps `nvs` and `cfg` at their offsets.
+`partitions.csv` is the authority: a 1.5MB recovery app in `factory` (`firmware/helixscreen-recovery`), one 11.5MB
+app slot `ota_0`, the 2.75MB `storage` container, the 128KB `cfg`, `nvs`, `otadata` and `phy_init`. The app hands
+every update to the recovery app, which installs it into `ota_0`. `CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE` keeps a
+newly installed app pending until `ota_health_confirm()` runs after the shell is built with its assets mounted, so
+an image that cannot reach its UI falls back to recovery, which reinstalls a working release. Before mounting, `app_main` hashes `storage` against the asset image the app was built beside;
+on a mismatch the app boots into the asset recovery screen instead of the shell
+(`firmware/helixscreen-esp32/components/helixapp/asset_recovery_esp.h`). Updates arrive over the air from the
+signed channel manifest (`docs/devel/ESP32_PORT.md`, "Over-the-air updates"), over USB, or through the
+helixscreen.org/flash web flasher ([`../../user/guide/install-esp32.md`](../../user/guide/install-esp32.md)). A
+partition table cannot change over OTA; a layout change needs a USB reflash, which keeps `nvs` and `cfg` at their
+offsets.
 
 Assets are a build input, not compiled in. `scripts/esp32_stage_assets.py` assembles the tree (applying
 `ui_xml_overrides/` over the shared XML), `scripts/esp32_pack_assets.py` packs it and gates it on the `storage`

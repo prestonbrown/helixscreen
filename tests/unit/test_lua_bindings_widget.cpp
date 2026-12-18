@@ -101,7 +101,7 @@ void write_tile_plugin(const std::filesystem::path& root, const std::string& id,
 }
 
 std::unique_ptr<LuaPanelWidget> tile_widget(PluginHost& host, const std::string& id) {
-    return std::make_unique<LuaPanelWidget>(id, id + "__tile", id + "__tile",
+    return std::make_unique<LuaPanelWidget>(id + "__tile", id, id + "__tile",
                                             host.runtime(id)->token());
 }
 

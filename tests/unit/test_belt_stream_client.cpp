@@ -219,6 +219,7 @@ std::vector<AccelBatch> collect_batches(const std::string& path, size_t want) {
 } // namespace
 
 TEST_CASE("socket_reachable is false for a path that does not exist", "[belt][stream][slow]") {
+    // FIXED_TMP_OK: read-only input: nothing listens at this socket
     CHECK_FALSE(BeltStreamClient::socket_reachable("/tmp/helix-belt-nope-does-not-exist.sock"));
 }
 
@@ -233,14 +234,6 @@ TEST_CASE("socket_reachable rejects an oversized path rather than truncating",
     // sun_path is 108 bytes. A silently truncated path would connect to the
     // wrong socket, which is worse than failing.
     CHECK_FALSE(BeltStreamClient::socket_reachable("/tmp/" + std::string(200, 'a')));
-}
-
-TEST_CASE("expand_home resolves a leading ~/ in the klippy socket path", "[belt][stream][slow]") {
-    CHECK(BeltStreamClient::expand_home("~/printer_data/comms/klippy.sock", "/home/pi") ==
-          "/home/pi/printer_data/comms/klippy.sock");
-    CHECK(BeltStreamClient::expand_home("/tmp/klippy.sock", "/home/pi") == "/tmp/klippy.sock");
-    CHECK(BeltStreamClient::expand_home("~other/klippy.sock", "/home/pi") == "~other/klippy.sock");
-    CHECK(BeltStreamClient::expand_home("~/klippy.sock", "") == "~/klippy.sock");
 }
 
 TEST_CASE("socket_reachable follows a ~/ path to the listener under $HOME",
@@ -586,6 +579,7 @@ TEST_CASE("client reports an error for an absent socket", "[belt][stream][slow]"
 
     BeltStreamClient client;
     const bool ok =
+        // FIXED_TMP_OK: read-only input: the client only tries to connect to this socket
         client.start("/tmp/helix-belt-absent.sock", "adxl345", nullptr, [&](const std::string& e) {
             std::lock_guard<std::mutex> lk(m);
             err = e;

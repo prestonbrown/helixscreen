@@ -60,9 +60,7 @@ class InputSettingsFixture : public LVGLTestFixture {
 
 } // namespace
 
-// ============================================================================
 // Defaults
-// ============================================================================
 
 TEST_CASE_METHOD(InputSettingsFixture, "InputSettingsManager default values after init",
                  "[input_settings]") {
@@ -76,9 +74,7 @@ TEST_CASE_METHOD(InputSettingsFixture, "InputSettingsManager default values afte
     }
 }
 
-// ============================================================================
 // Live-applied vs restart-required
-// ============================================================================
 
 TEST_CASE_METHOD(InputSettingsFixture, "InputSettingsManager restart pending flag",
                  "[input_settings]") {
@@ -142,9 +138,7 @@ TEST_CASE_METHOD(InputSettingsFixture,
     }
 }
 
-// ============================================================================
 // debug_touches
-// ============================================================================
 
 TEST_CASE_METHOD(InputSettingsFixture, "InputSettingsManager debug_touches live-apply contract",
                  "[input_settings]") {
@@ -168,9 +162,7 @@ TEST_CASE_METHOD(InputSettingsFixture, "InputSettingsManager debug_touches live-
     }
 }
 
-// ============================================================================
 // Null values on disk
-// ============================================================================
 
 TEST_CASE_METHOD(InputSettingsFixture, "InputSettingsManager null values load as the default",
                  "[input_settings][long_press][edit_mode][1245]") {

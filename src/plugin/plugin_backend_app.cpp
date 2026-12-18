@@ -17,14 +17,15 @@
 #include "moonraker_error.h"
 #include "moonraker_subscription_merge.h"
 #include "plugin_backend.h"
+#include "safe_resolve.h"
 #include "sound_manager.h"
+#include "standalone_dryer.h"
 
 #include <algorithm>
 #include <atomic>
 #include <map>
 #include <memory>
 #include <mutex>
-#include <netdb.h>
 #include <sys/socket.h>
 
 namespace helix::plugin {
@@ -55,22 +56,9 @@ bool is_this_host_ip(const std::string& ip) {
 
 /// Every address `host` resolves to, canonical numeric form; empty when it does not resolve.
 std::vector<std::string> resolve_host_ips(const std::string& host) {
-    std::vector<std::string> ips;
-    if (host.empty())
-        return ips;
-    addrinfo hints{};
-    hints.ai_family = AF_UNSPEC;
-    hints.ai_socktype = SOCK_STREAM;
-    addrinfo* result = nullptr;
-    if (getaddrinfo(host.c_str(), nullptr, &hints, &result) != 0)
-        return ips;
-    char buf[NI_MAXHOST];
-    for (addrinfo* ai = result; ai; ai = ai->ai_next) {
-        if (getnameinfo(ai->ai_addr, ai->ai_addrlen, buf, sizeof(buf), nullptr, 0,
-                        NI_NUMERICHOST) == 0)
-            ips.push_back(canonical_ip(buf));
-    }
-    freeaddrinfo(result);
+    std::vector<std::string> ips = helix::safe_resolve_ips(host);
+    for (auto& ip : ips)
+        ip = canonical_ip(ip);
     return ips;
 }
 
@@ -144,6 +132,35 @@ json plugin_objects_union() {
     return plugin_object_registry().all();
 }
 
+CappedHttpResult send_capped(const std::shared_ptr<HttpRequest>& req, size_t max_body) {
+    auto out = std::make_shared<std::string>();
+    // A raw pointer: the callback lives inside *req, so owning req here would be a
+    // reference cycle. It only runs during requests::request, which holds req.
+    HttpRequest* r = req.get();
+    req->http_cb = [r, out, max_body](HttpMessage*, http_parser_state state, const char* data,
+                                      size_t size) {
+        if (state == HP_HEADERS_COMPLETE) {
+            // libhv re-sends a request once when its connection drops, and the new
+            // response's body starts over from its first byte.
+            out->clear();
+            return;
+        }
+        if (state != HP_BODY || data == nullptr || size == 0)
+            return;
+        if (out->size() >= max_body) { // keep the cancel armed on every later chunk
+            r->Cancel();
+            return;
+        }
+        out->append(data, std::min(size, max_body - out->size()));
+        if (out->size() >= max_body)
+            r->Cancel();
+    };
+    auto resp = requests::request(req);
+    if (!resp)
+        return {};
+    return {true, static_cast<int>(resp->status_code), std::move(*out)};
+}
+
 HttpTarget plan_http_target(const std::string& url, const std::vector<std::string>& forbidden_ips) {
     HttpTarget t;
     // The client re-parses the URL at send time; parsing it the same way here is what makes
@@ -188,6 +205,12 @@ PluginBackend make_app_backend() {
         auto* api = get_moonraker_api();
         if (!api)
             return cb(failure(kNotConnected));
+        // The same restart refusal as a restart RPC: helix.gcode("FIRMWARE_RESTART")
+        // must not end a job either.
+        if (helix::api::reject_restart_script(
+                script, get_printer_state(), false,
+                [cb](const MoonrakerError& e) { cb(failure(e.message)); }, "[Plugin]"))
+            return;
         api->execute_gcode(
             script, [cb]() { cb(success()); },
             [cb](const MoonrakerError& e) { cb(failure(e.message)); });
@@ -264,26 +287,10 @@ PluginBackend make_app_backend() {
                         req->headers[it.key()] = it.value().get<std::string>();
                 }
             }
-            auto out = std::make_shared<std::string>();
-            // A raw pointer: the callback lives inside *req, so owning req here would be a
-            // reference cycle. It only runs during requests::request, which holds req.
-            HttpRequest* r = req.get();
-            req->http_cb = [r, out, max_body](HttpMessage*, http_parser_state state,
-                                              const char* data, size_t size) {
-                if (state != HP_BODY || data == nullptr || size == 0)
-                    return;
-                if (out->size() >= max_body) { // keep the cancel armed on every later chunk
-                    r->Cancel();
-                    return;
-                }
-                out->append(data, std::min(size, max_body - out->size()));
-                if (out->size() >= max_body)
-                    r->Cancel();
-            };
-            auto resp = requests::request(req);
-            if (!resp)
+            CappedHttpResult result = send_capped(req, max_body);
+            if (!result.ok)
                 return cb(failure("request to " + url + " failed"));
-            cb(success(json{{"status", resp->status_code}, {"body", *out}}));
+            cb(success(json{{"status", result.status}, {"body", std::move(result.body)}}));
         });
     };
 
@@ -324,6 +331,8 @@ PluginBackend make_app_backend() {
     b.play_sound = [](const std::string& name, SoundPriority priority) {
         SoundManager::instance().play(name, priority);
     };
+
+    b.dryers = &standalone_dryer::StandaloneDryerRegistry::instance();
 
     return b;
 }

@@ -8,6 +8,7 @@
 #include "ams_backend_happy_hare.h"
 #include "ams_backend_mock.h"
 #include "ams_state.h"
+#include "test_helpers/afc_wire.h"
 
 #include <memory>
 #include <string>
@@ -188,12 +189,11 @@ TEST_CASE_METHOD(LVGLUITestFixture,
 
 TEST_CASE_METHOD(LVGLUITestFixture, "Selector-menu Recover falls back to a confirm elsewhere",
                  "[ams][recover_state]") {
-    RecordingMock* mock = install(4);
-    mock->set_afc_mode(true);
-    REQUIRE_FALSE(mock->supports_recover_with_state());
+    helix::AmsState::instance().init_subjects(true);
+    helix::test::RegisteredAfc<> afc;
+    REQUIRE_FALSE(afc->supports_recover_with_state());
     helix::ui::ams_dispatch_selector_action(helix::ui::AmsSelectorMenu::SelectorAction::RECOVER);
     process_lvgl(20);
     CHECK(ModalStack::instance().top_dialog() != nullptr);
     CHECK(ModalStack::instance().top_component_name() != "ams_recover_state_modal");
-    helix::AmsState::instance().set_backend(nullptr);
 }

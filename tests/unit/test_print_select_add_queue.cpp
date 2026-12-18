@@ -23,6 +23,7 @@
 #include "core/update_queue.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "job_queue_state.h"
+#include "printer_capabilities_state.h"
 #include "printer_state.h"
 
 #include <functional>

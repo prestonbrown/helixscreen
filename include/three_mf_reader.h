@@ -18,6 +18,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -46,6 +47,10 @@ const zip::ZipEntry* plate_thumbnail(const PlateSummary& plate);
 /// predicted time, weight, and per-tool materials, colors and grams, slot-aligned
 /// by the slicer's filament id.
 FileMetadata plate_file_metadata(const PlateSummary& plate);
+
+/// The G-code tools @p plate uses: the slicer numbers filament N as tool N-1,
+/// and slice_info lists exactly the filaments the plate prints with.
+std::set<int> plate_tools(const PlateSummary& plate);
 
 /// The whole archive as one file's metadata: @p shown's filaments (what that
 /// plate prints with), and the predicted time and weight of every sliced plate

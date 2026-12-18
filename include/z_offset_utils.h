@@ -2,11 +2,12 @@
 
 #pragma once
 
+#include "core/observer_guard.h"
 #include "helix_shared_callback.h"
-#include "printer_state.h" // ZOffsetCalibrationStrategy
 
 #include <cstddef>
 #include <functional>
+#include <iterator>
 #include <lvgl.h>
 #include <optional>
 #include <string>
@@ -22,6 +23,7 @@ class SaveConfigWatch;
 
 namespace helix {
 class PrinterState;
+enum class ZOffsetCalibrationStrategy; // printer_profile_state.h
 } // namespace helix
 
 namespace helix::zoffset {
@@ -95,9 +97,30 @@ inline constexpr double kZOffsetMaxSessionTravelMm = 2.0;
 inline constexpr double kZStepAmountsMm[] = {0.05, 0.025, 0.01, 0.005};
 inline constexpr int kZStepDefaultIndex = 2;
 
+/// Microns of the baby-step at @p idx; an index out of range is the default.
+constexpr int step_microns(int idx) {
+    if (idx < 0 || idx >= static_cast<int>(std::size(kZStepAmountsMm))) {
+        idx = kZStepDefaultIndex;
+    }
+    return static_cast<int>(kZStepAmountsMm[idx] * 1000.0 + 0.5);
+}
+
 /// Read the user's last-chosen step index from Config, clamped to a valid
 /// index. Out-of-range or unset returns kZStepDefaultIndex.
 int persisted_step_index();
+
+/// The persisted step index as a subject, so every surface showing the step (the
+/// home tile, Print Tune) follows a change made on another.
+/// set_persisted_step_index() publishes to it. C++ observes it; no XML binds it,
+/// so it is not registered by name.
+void init_step_index_subject();
+/// Drop the subject. Idempotent.
+void deinit_step_index_subject();
+/// The published subject, or nullptr before init_step_index_subject().
+lv_subject_t* get_step_index_subject();
+/// The lifetime token an observer of get_step_index_subject() must carry. Empty
+/// (expired) before init_step_index_subject().
+[[nodiscard]] SubjectLifetime get_step_index_lifetime();
 
 /// Persist the chosen step index (per-printer). Out-of-range values are
 /// rejected outright — the previously persisted value is left untouched and
@@ -150,11 +173,12 @@ struct AdjustResult {
 AdjustResult adjust(IMoonrakerAPI* api, PrinterState* ps, double session_base_mm,
                     double current_offset_mm, double delta_mm);
 
-/// Baby-step tool @p tool_index's own Z offset by @p delta_mm: the absolute
-/// per-tool command the firmware takes, applied locally so Save sees it at once.
+/// Baby-step the Z offset of the head @p tool prints through by @p delta_mm
+/// (ToolState::offset_tool_for()): the absolute per-tool command the firmware
+/// takes, applied locally so Save sees it at once.
 /// Returns false, sending nothing, when there is no api, no reported offset to
 /// adjust from, or no command for this firmware.
-bool adjust_tool_offset(IMoonrakerAPI* api, PrinterState* ps, int tool_index, double delta_mm);
+bool adjust_tool_offset(IMoonrakerAPI* api, PrinterState* ps, int tool, double delta_mm);
 
 /// Execute strategy-aware save sequence:
 ///   PROBE_CALIBRATE -> Z_OFFSET_APPLY_PROBE -> SAVE_CONFIG
@@ -184,16 +208,13 @@ void apply_and_save(IMoonrakerAPI* api, helix::ui::SaveConfigWatch& save_watch,
                     helix::SharedCallback<void(const std::string& error)> on_error,
                     PrinterState* ps = nullptr);
 
-/// Save a calibration that ACCEPT has just staged in the printer config.
-///
-/// PROBE_CALIBRATE, Z_ENDSTOP_CALIBRATE and the scan-probe calibrations write
-/// their result into configfile on ACCEPT, so the save is SAVE_CONFIG alone.
-/// Z_OFFSET_APPLY_* is for baby-step saves: it writes the value Klipper loaded
-/// at start minus the live gcode Z offset, which here would replace the fresh
-/// result whenever an offset is set (#1994). FIRMWARE_MANAGED forwards to
-/// apply_and_save().
-///
-/// Parameters and callbacks are apply_and_save()'s.
+/// Save a calibration whose ACCEPT already staged the result in the printer
+/// config (PROBE_CALIBRATE, Z_ENDSTOP_CALIBRATE and every scan-probe calibration):
+/// SAVE_CONFIG alone. It never sends Z_OFFSET_APPLY_*, which would overwrite the
+/// staged value with "loaded at start minus the live gcode offset", and never
+/// SET_GCODE_OFFSET. A null @p api or a FIRMWARE_MANAGED @p strategy behaves as
+/// apply_and_save() does. Callable from the WebSocket thread; @p ps is cleared
+/// as in apply_and_save().
 void save_accepted_calibration(IMoonrakerAPI* api, helix::ui::SaveConfigWatch& save_watch,
                                ZOffsetCalibrationStrategy strategy,
                                helix::SharedCallback<void()> on_success,
@@ -226,6 +247,73 @@ constexpr bool save_available(const SaveAvailability& facts) {
     return facts.manual_save_supported && facts.save_enabled &&
            (facts.global_dirty || facts.tools_dirty);
 }
+
+/// Where a Save goes.
+enum class SaveRoute {
+    None,            ///< Nothing to save
+    PerMaterial,     ///< One material's entry: no motion, no SAVE_CONFIG, fine during a print
+    MachineWide,     ///< Z_OFFSET_APPLY_* and SAVE_CONFIG, which restarts Klipper
+    Refused,         ///< Machine-wide while a job holds the machine
+    MacroOwnsOffset, ///< The start macro applies per-material offsets: no fold, ever
+};
+
+/// The one decision for a Save: the per-material save writes a value and
+/// restarts nothing, so a print never withholds it; the machine-wide save
+/// restarts Klipper, so a job holding the machine refuses it; and while the
+/// start macro applies a per-material offset on its own, folding the live
+/// offset into the probe would double it at the next print
+/// (prestonbrown/helixscreen#1401), so that is refused whatever the setting.
+///
+/// @param available save_available()
+/// @param per_material Z offset by material is on and names the print's material
+/// @param macro_applies the start macro applies per-material offsets regardless
+/// @param motion_blocked machine_motion_blocked: a job holds the machine
+constexpr SaveRoute save_route(bool available, bool per_material, bool macro_applies,
+                               bool motion_blocked) {
+    if (!available) {
+        return SaveRoute::None;
+    }
+    if (per_material) {
+        return SaveRoute::PerMaterial;
+    }
+    if (macro_applies) {
+        return SaveRoute::MacroOwnsOffset;
+    }
+    return motion_blocked ? SaveRoute::Refused : SaveRoute::MachineWide;
+}
+
+/// When a calibration that ends in a test print (the First-Layer Coach) may
+/// save the offset it chose.
+enum class SaveTiming {
+    Nothing,    ///< applying it was the whole save (the firmware keeps it), or it is zero
+    Now,        ///< save now through save_dirty_offsets_shared()
+    AfterPrint, ///< the save restarts Klipper: wait for the test print to end
+};
+
+/// save_route(), asked once the chosen offset is applied, mapped to when to
+/// save. A machine-wide save runs SAVE_CONFIG, which restarts the firmware, so
+/// it waits for the routine's own test print to end even where the route would
+/// allow it; a per-material save writes a value and never waits.
+constexpr SaveTiming save_timing(SaveRoute route, bool test_print_running) {
+    switch (route) {
+    case SaveRoute::None:
+        return SaveTiming::Nothing;
+    case SaveRoute::Refused:
+        return SaveTiming::AfterPrint;
+    case SaveRoute::MachineWide:
+        return test_print_running ? SaveTiming::AfterPrint : SaveTiming::Now;
+    case SaveRoute::PerMaterial:
+    case SaveRoute::MacroOwnsOffset:
+    default:
+        return SaveTiming::Now;
+    }
+}
+
+/// Whether a save may fold the machine-wide offset into the probe or endstop:
+/// saves_global(facts), and neither Z offset by material nor a start macro that
+/// applies per-material offsets owns the gcode offset. Every caller that can
+/// fold asks this, never saves_global() alone.
+[[nodiscard]] bool folds_global(const SaveAvailability& facts);
 
 /// Whether a save may write the machine-wide offset. A surface that saves
 /// per-tool offsets on their own (the tool-offset calibration panel) still
@@ -287,6 +375,22 @@ struct SavedOffsetLine {
                                                                std::optional<int> saved_microns,
                                                                int live_microns);
 
+/// What the Tune readout leads with. A firmware that re-applies each head's own
+/// offset at pickup mixes the mounted head's calibration into the live offset,
+/// so there the readout leads with the session's babystep, which is also what a
+/// save folds in; elsewhere it leads with the live offset.
+[[nodiscard]] constexpr int headline_offset_microns(bool reapplied_per_head, int live_microns,
+                                                    int pending_microns) {
+    return reapplied_per_head ? pending_microns : live_microns;
+}
+
+/// headline_offset_microns() asked of live state.
+[[nodiscard]] int headline_offset_microns(int live_microns);
+
+/// Whether the Tune readout leads with the babystep (signed) rather than the
+/// live offset.
+[[nodiscard]] bool headline_is_babystep();
+
 /// saved_offset_line() asked of live state.
 [[nodiscard]] std::optional<SavedOffsetLine> saved_offset_line();
 
@@ -319,6 +423,11 @@ void deinit_save_available_subject();
 
 /// The published subject, or nullptr before init_save_available_subject().
 lv_subject_t* get_save_available_subject();
+
+/// `z_offset_save_motion_blocked` (0/1): the Save buttons' toolhead guard. 1
+/// while a job holds the machine and the save would be the machine-wide one;
+/// a per-material save is never blocked. nullptr before init.
+lv_subject_t* get_save_motion_blocked_subject();
 
 /// The lifetime token an observer of get_save_available_subject() must carry, so a
 /// deinit of the subject cannot leave it pointing at freed memory. Empty (expired)
@@ -357,6 +466,9 @@ lv_subject_t* get_save_available_subject();
 /// ObserverGuard::reset()) after LVGL was gone (#705).
 void save_dirty_offsets_shared();
 
+/// save_route() asked of live state: the route save_dirty_offsets_shared() takes.
+[[nodiscard]] SaveRoute current_save_route();
+
 /// True while a save started by save_dirty_offsets_shared() is running, for at
 /// most a bounded window: SAVE_CONFIG's restart drops the rpc, so a bare flag
 /// would stay latched when no callback fires.
@@ -372,14 +484,14 @@ void save_dirty_offsets(IMoonrakerAPI* api, helix::ui::SaveConfigWatch& save_wat
                         helix::SharedCallback<void(const std::string& error)> on_error,
                         PrinterState* ps = nullptr);
 
-/// Tracks Klipper restart activity observed while a SAVE_CONFIG is in flight.
-///
-/// Sampling "is a restart expected right now" at the moment a save timeout fires
-/// is useless: the recovery-suppression window (recovery_suppression::LONG, 15s)
-/// closes long before a 30s save guard first fires, so the instantaneous check
-/// is always false by then. This latches the restart instead — "was a restart
-/// seen at any point since this save began" — which is the question the timeout
-/// actually needs answered.
-///
-/// It also detects the restart *completing*. SAVE_CONFIG restarts Klipper, and
+/// The command that sets a firmware-managed Z offset to @p z_mm, which the
+/// firmware then persists itself. Outside a print it first clears the probe
+/// delta the last print left (stale_probe_delta_clear_gcode()), and then stores
+/// the offset where firmware that saves only at print end needs it
+/// (idle_store_gcode()), but only when @p stored_value_known: a printer that has
+/// reported no stored value may not have the store at all (a config that merely
+/// shares the macro names).
+[[nodiscard]] std::string firmware_managed_offset_gcode(double z_mm, const PrinterDiscovery& hw,
+                                                        bool print_active, bool stored_value_known);
+
 } // namespace helix::zoffset

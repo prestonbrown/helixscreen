@@ -2,17 +2,22 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "../test_helpers/config_dir_guard.h"
+#include "../test_helpers/unique_temp_dir.h"
 #include "core/data_root_resolver.h"
 #include "json_utils.h"
+#include "printer_event_journal.h"
 #include "system/debug_bundle_collector.h"
 #include "wifi_saved_config.h"
 
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
+#include <ctime>
 #include <filesystem>
 #include <fstream>
+#include <map>
 #include <string>
+#include <utime.h>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
@@ -108,12 +113,14 @@ TEST_CASE("Bundled DB namespaces stay an allowlist of filament overrides",
           "[debug-bundle][security]") {
     const auto namespaces = helix::DebugBundleCollector::filament_override_namespaces();
 
-    SECTION("it carries the three override stores and nothing else") {
-        REQUIRE(namespaces.size() == 3);
+    SECTION("it carries the four override stores and nothing else") {
+        REQUIRE(namespaces.size() == 4);
         CHECK(std::find(namespaces.begin(), namespaces.end(), "lane_data") != namespaces.end());
         CHECK(std::find(namespaces.begin(), namespaces.end(), "helix-screen-afc-overrides") !=
               namespaces.end());
         CHECK(std::find(namespaces.begin(), namespaces.end(), "helix-screen-hh-overrides") !=
+              namespaces.end());
+        CHECK(std::find(namespaces.begin(), namespaces.end(), "helix-screen-ifs-overrides") !=
               namespaces.end());
     }
 
@@ -169,4 +176,418 @@ TEST_CASE("The host census ships process names, never their arguments",
         CHECK_FALSE(
             helix::DebugBundleCollector::collect_system_info({}, census).contains("failed_units"));
     }
+}
+
+namespace {
+
+/// A printer's log directory on this host, handed to collect() through its
+/// LogLocator. Each file's mtime is set explicitly, so the bundle's age and
+/// staleness verdicts read from literals.
+class LocalLogDir {
+  public:
+    LocalLogDir() : root_(helix::test::unique_temp_dir("helix_bundle_logs")) {
+        std::filesystem::create_directories(root_);
+    }
+    ~LocalLogDir() {
+        std::error_code ec;
+        std::filesystem::remove_all(root_, ec);
+    }
+
+    std::string write(const std::string& name, const std::string& body, std::time_t mtime) {
+        const std::string path = root_ + "/" + name;
+        std::ofstream(path) << body;
+        const utimbuf times{mtime, mtime};
+        REQUIRE(::utime(path.c_str(), &times) == 0);
+        paths_[name] = path;
+        return path;
+    }
+
+    helix::LogLocator locator() const {
+        return [paths = paths_](const std::string& name) -> std::vector<std::string> {
+            auto it = paths.find(name);
+            if (it == paths.end())
+                return {};
+            return {it->second};
+        };
+    }
+
+  private:
+    std::string root_;
+    std::map<std::string, std::string> paths_;
+};
+
+/// A klippy.log tail as Klipper writes it: the start banner, a config dump
+/// (which the bundle elides whole), then the runtime lines a user's macros and
+/// shell commands put secrets into, among the ordinary lines a triager reads.
+const char* const kKlippyLog =
+    "Start printer at Mon Nov 16 10:00:00 2026 (1763287200.0 12.3)\n"
+    "===== Config file =====\n"
+    "[gcode_shell_command snapshot]\n"
+    "command = curl -s http://192.168.1.40:8080/?action=snapshot\n"
+    "=======================\n"
+    "Running command {curl -s http://octo:hunter2pass@192.168.1.40:8080/?action=snapshot}\n"
+    "Read 1781.2: 'NOTIFY URL=https://discord.com/api/webhooks/112233/AbCdEfGhIjKlMnOp\\n'\n"
+    "ghp_aB3dE5fG7hI9jK1lM3nO5pQ7rS9tU1vW3xY5\n"
+    "Echo: print started by owner.name@example.com\n"
+    "webhooks client 4321: Client info {'program': 'Mainsail', 'access_token': "
+    "'eyJhbGciOiJIUzI1'}\n"
+    "webhooks client 1234: New connection from 8.8.4.4\n"
+    "webhooks client 5678: New connection from 192.168.1.50\n"
+    "Host network: wlan0 ether dc:a6:32:12:34:56\n"
+    "MCU error during connect\n"
+    "Stats 1234.5: gcodein=0 mcu: mcu_awake=0.003 mcu_task_avg=0.000010\n";
+
+} // namespace
+
+/**
+ * klippy.log read off this host's disk goes through the same line scrubber as
+ * every other log in the bundle. The config dump inside it is where a user's
+ * webhook URLs, shell-command credentials and pasted tokens end up.
+ */
+TEST_CASE("A local klippy.log reaches the bundle scrubbed and otherwise intact",
+          "[debug-bundle][security]") {
+    LocalLogDir dir;
+    const std::time_t now = std::time(nullptr);
+    const std::string klippy = dir.write("klippy.log", kKlippyLog, now);
+
+    helix::BundleOptions opts;
+    opts.include_klipper_logs = true;
+    opts.log_locator = dir.locator();
+    const json bundle = helix::DebugBundleCollector::collect(opts);
+
+    REQUIRE(bundle.contains("klipper_log"));
+    const std::string log = bundle["klipper_log"].get<std::string>();
+    INFO(log);
+    // Read from the fixture, not from Moonraker or this machine's own Klipper.
+    REQUIRE(log.rfind("[read from local disk: " + klippy + ", last written ", 0) == 0);
+
+    SECTION("secrets are redacted") {
+        CHECK(log.find("discord.com/api/webhooks") == std::string::npos);
+        CHECK(log.find("AbCdEfGhIjKlMnOp") == std::string::npos);
+        CHECK(log.find("[REDACTED_WEBHOOK]") != std::string::npos);
+
+        CHECK(log.find("hunter2pass") == std::string::npos);
+        CHECK(log.find("http://[REDACTED_CREDENTIALS]@192.168.1.40:8080/?action=snapshot") !=
+              std::string::npos);
+
+        CHECK(log.find("ghp_aB3dE5fG7hI9jK1lM3nO5pQ7rS9tU1vW3xY5") == std::string::npos);
+        CHECK(log.find("\n[REDACTED_TOKEN]\n") != std::string::npos);
+
+        CHECK(log.find("owner.name@example.com") == std::string::npos);
+        CHECK(log.find("Echo: print started by [REDACTED_EMAIL]") != std::string::npos);
+
+        CHECK(log.find("dc:a6:32:12:34:56") == std::string::npos);
+        CHECK(log.find("wlan0 ether [REDACTED_MAC]") != std::string::npos);
+
+        CHECK(log.find("eyJhbGciOiJIUzI1") == std::string::npos);
+        CHECK(log.find("'program': 'Mainsail', 'access_token': [REDACTED]") != std::string::npos);
+
+        CHECK(log.find("8.8.4.4") == std::string::npos);
+        CHECK(log.find("webhooks client 1234: New connection from ip#") != std::string::npos);
+    }
+
+    SECTION("diagnostic lines survive") {
+        CHECK(log.find("Start printer at Mon Nov 16 10:00:00 2026") != std::string::npos);
+        CHECK(log.find("New connection from 192.168.1.50") != std::string::npos);
+        CHECK(log.find("MCU error during connect") != std::string::npos);
+        CHECK(log.find("Stats 1234.5: gcodein=0 mcu: mcu_awake=0.003") != std::string::npos);
+    }
+}
+
+/**
+ * The Klipper log metadata compares the klippy.log's last write with Klippy's
+ * latest connection in moonraker.log, both read through the same locator. A
+ * copy written before that connection is some earlier session's and says so.
+ */
+TEST_CASE("klipper_log_meta judges a local klippy.log against moonraker.log",
+          "[debug-bundle][klippy]") {
+    helix::LocalEventJournal::instance().clear();
+    LocalLogDir dir;
+    // 2020-01-01T00:00:00Z.
+    const std::time_t old_write = 1577836800;
+    const std::string moonraker_log =
+        "2026-11-16 10:05:00,123 [klippy_connection.py:_on_connection_established()] - "
+        "Klippy Connection Established\n";
+
+    helix::BundleOptions opts;
+    opts.include_klipper_logs = true;
+    opts.include_moonraker_logs = true;
+
+    SECTION("a klippy.log older than the connection is stale and bannered") {
+        const std::string klippy = dir.write("klippy.log", kKlippyLog, old_write);
+        dir.write("moonraker.log", moonraker_log, std::time(nullptr));
+        opts.log_locator = dir.locator();
+        const json bundle = helix::DebugBundleCollector::collect(opts);
+
+        REQUIRE(bundle.contains("klipper_log_meta"));
+        const json& meta = bundle["klipper_log_meta"];
+        INFO(meta.dump());
+        CHECK(meta["source"] == "local");
+        CHECK(meta["path"] == klippy);
+        CHECK(meta["modified"] == "2020-01-01T00:00:00Z");
+        CHECK(meta["last_stamp"] == "2026-11-16 10:00:00");
+        CHECK(meta["klippy_connected_from"] == "moonraker.log");
+        CHECK(meta["stale"] == true);
+        CHECK(bundle["klipper_log"].get<std::string>().rfind(
+                  "[helix] STALE: this klippy.log was last written 2020-01-01T00:00:00Z", 0) == 0);
+    }
+
+    SECTION("a klippy.log written since the connection is current") {
+        dir.write("klippy.log", kKlippyLog, std::time(nullptr));
+        dir.write("moonraker.log", moonraker_log, std::time(nullptr));
+        opts.log_locator = dir.locator();
+        const json bundle = helix::DebugBundleCollector::collect(opts);
+
+        REQUIRE(bundle.contains("klipper_log_meta"));
+        CHECK(bundle["klipper_log_meta"]["klippy_connected_from"] == "moonraker.log");
+        CHECK(bundle["klipper_log_meta"]["stale"] == false);
+        CHECK(bundle["klipper_log"].get<std::string>().rfind("[read from local disk: ", 0) == 0);
+    }
+}
+
+/// The launcher log comes from the locator too, so a bundle built from fixture
+/// files carries the fixture's exit records and nothing from this machine.
+TEST_CASE("The bundle's launcher_log comes from the located launcher.log",
+          "[debug-bundle][security]") {
+    LocalLogDir dir;
+    const std::string launcher =
+        dir.write("launcher.log",
+                  "[2026-11-16 10:00:00] [helix-launcher] helix-screen exited with code 139\n"
+                  "[2026-11-16 10:00:01] [helix-launcher] restarting as admin@example.com\n",
+                  std::time(nullptr));
+
+    helix::BundleOptions opts;
+    opts.log_locator = dir.locator();
+    const json bundle = helix::DebugBundleCollector::collect(opts);
+
+    REQUIRE(bundle.contains("launcher_log"));
+    const std::string log = bundle["launcher_log"].get<std::string>();
+    INFO(log);
+    CHECK(log.rfind("[read from local disk: " + launcher, 0) == 0);
+    CHECK(log.find("helix-screen exited with code 139") != std::string::npos);
+    CHECK(log.find("admin@example.com") == std::string::npos);
+    // Klipper logs were not asked for, so none ship.
+    CHECK_FALSE(bundle.contains("klipper_log"));
+}
+
+/**
+ * moonraker.log opens with Moonraker's whole configuration, written back as
+ * `key = value`, and logs every request URI. Both carry credentials: an MQTT
+ * or smart-plug password and token, a webcam's basic-auth URL, a one-shot
+ * websocket token, an API key header. The key names stay so the config reads.
+ */
+TEST_CASE("A local moonraker.log reaches the bundle with its credentials redacted",
+          "[debug-bundle][security]") {
+    LocalLogDir dir;
+    dir.write("moonraker.log",
+              "2026-11-16 10:00:00,001 [server.py:main()] - Starting Moonraker on (0.0.0.0, 7125)\n"
+              "#################### Moonraker Configuration ####################\n"
+              "[authorization]\n"
+              "force_logins = False\n"
+              "enable_api_key = True\n"
+              "trusted_clients = 192.168.1.0/24\n"
+              "[mqtt]\n"
+              "address = 192.168.1.20\n"
+              "username = printer\n"
+              "password = Hunter2-mqtt\n"
+              "[power plug]\n"
+              "type = homeassistant\n"
+              "token: eyJ0eXAiOiJKV1QiLCJhbGciOi\n"
+              "[webcam cam1]\n"
+              "stream_url = http://cam:CamPass9@192.168.1.41/stream\n"
+              "[notifier print_done]\n"
+              "url = tgram://123456789:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw/987654321\n"
+              "events = complete\n"
+              "[notifier failed]\n"
+              "url = discord://4174216298/JHMHI8qBe7bk2ZwO5U711o3dV_js\n"
+              "[notifier mail]\n"
+              "url = mailto://ownername:MailPass7@gmail.com?to=owner@example.com\n"
+              "[notifier phone]\n"
+              "url = pover://uQiRzpo4DXghDmr9QzzfQu27cmVRsG@azGDORePK8gMaC0QOYAMyEEuzJnyUi\n"
+              "klippy_ws = ws://192.168.1.50:7125/websocket\n"
+              "#################################################################\n"
+              "2026-11-16 10:00:05,120 [app.py:log_request()] - 101 GET "
+              "/websocket?token=Q8F2K1ZP7XWM&client=mainsail (192.168.1.50) 2.31ms\n"
+              "2026-11-16 10:00:06,200 [app.py:log_request()] - X-Api-Key: 6b1d3c9fa0e24e57 "
+              "Authorization: Bearer eyJhbGciOiJSUzI1Nb\n"
+              "2026-11-16 10:00:07,300 [klippy_connection.py:_on_connection_established()] - "
+              "Klippy Connection Established\n",
+              std::time(nullptr));
+
+    helix::BundleOptions opts;
+    opts.include_moonraker_logs = true;
+    opts.log_locator = dir.locator();
+    const json bundle = helix::DebugBundleCollector::collect(opts);
+
+    REQUIRE(bundle.contains("moonraker_log"));
+    const std::string log = bundle["moonraker_log"].get<std::string>();
+    INFO(log);
+    for (const char* secret :
+         {"Hunter2-mqtt", "eyJ0eXAiOiJKV1QiLCJhbGciOi", "CamPass9", "Q8F2K1ZP7XWM",
+          "6b1d3c9fa0e24e57", "eyJhbGciOiJSUzI1Nb", "AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw",
+          "JHMHI8qBe7bk2ZwO5U711o3dV_js", "MailPass7", "ownername",
+          "uQiRzpo4DXghDmr9QzzfQu27cmVRsG", "azGDORePK8gMaC0QOYAMyEEuzJnyUi"}) {
+        INFO("secret: " << secret);
+        CHECK(log.find(secret) == std::string::npos);
+    }
+    CHECK(log.find("\npassword = [REDACTED]\n") != std::string::npos);
+    // A notifier URL keeps its scheme, so the line still names the service.
+    CHECK(log.find("\nurl = tgram://[REDACTED]\n") != std::string::npos);
+    CHECK(log.find("\nurl = discord://[REDACTED]\n") != std::string::npos);
+    CHECK(log.find("\nurl = mailto://[REDACTED]\n") != std::string::npos);
+    CHECK(log.find("\nurl = pover://[REDACTED]\n") != std::string::npos);
+    // Web and websocket URLs are diagnostic and keep their host and path.
+    CHECK(log.find("\nklippy_ws = ws://192.168.1.50:7125/websocket\n") != std::string::npos);
+    CHECK(log.find("http://[REDACTED_CREDENTIALS]@192.168.1.41/stream") != std::string::npos);
+    CHECK(log.find("\ntoken: [REDACTED]\n") != std::string::npos);
+    CHECK(log.find("/websocket?token=[REDACTED]&client=mainsail (192.168.1.50)") !=
+          std::string::npos);
+    CHECK(log.find("X-Api-Key: [REDACTED] Authorization: Bearer [REDACTED]\n") !=
+          std::string::npos);
+    // Settings that only name a credential are diagnostic and stay.
+    CHECK(log.find("\nenable_api_key = True\n") != std::string::npos);
+    CHECK(log.find("\nforce_logins = False\n") != std::string::npos);
+    CHECK(log.find("\nusername = printer\n") != std::string::npos);
+    CHECK(log.find("\n[authorization]\n") != std::string::npos);
+    CHECK(log.find("Klippy Connection Established") != std::string::npos);
+}
+
+/**
+ * settings.json holds the lock PIN's hash record, the remote screen's pairing
+ * secret and browser tokens, the Wi-Fi network and password, and the API keys.
+ * A bundle carries settings for triage, so each of these must leave redacted,
+ * by its key or by the shape of its value, while plain settings still read.
+ */
+TEST_CASE("Settings secrets never reach a debug bundle", "[debug-bundle][security]") {
+    ConfigDirGuard guard("debug_bundle_settings_secrets");
+
+    const std::string legacy_pin_hash =
+        "8d969eef6ecad3c29a3a629280e686cf0c3f5d5a86aff3ca12020c923adc6c92";
+    const std::string kdf_salt = "3f9a1c0e7b2d4f6a8c1e3b5d7f9a0c2e";
+    const std::string kdf_key = "b7e4c1a9d3f60258e1c7a4b9d2f05836e9c1a7b4d0f2e5836c9a1b7d4e0f2a58";
+    const std::string kdf_record = "pbkdf2-sha512$210000$" + kdf_salt + "$" + kdf_key;
+    const std::string pair_secret = "PairCode-517283";
+    const std::string paired_token = "browser-token-7Qx2Lm9Vz4";
+    const std::string wifi_ssid = "HomeNetwork-Ssid-61c2";
+    const std::string wifi_password = "WifiPass-61c2-hunter";
+    const std::string wifi_psk = "PskValue-61c2-lima";
+    const std::string wifi_passphrase = "Passphrase-61c2-oscar";
+    const std::string moonraker_key = "MoonKey61c2abc";
+    const std::string spoolman_key = "SpoolKey61c2xyz";
+
+    json settings = {
+        {"config_version", 1},
+        {"display_name", "Bench Voron"},
+        {"security",
+         {{"pin_hash", kdf_record},
+          {"pin_hash_legacy", legacy_pin_hash},
+          {"pin_misses", 4},
+          {"pin_misses_remote", 2},
+          {"auto_lock", true}}},
+        {"remote_screen",
+         {{"enabled", true},
+          {"port", 8086},
+          {"pair_secret", pair_secret},
+          {"paired_tokens", json::array({paired_token})}}},
+        {"wifi",
+         {{"ssid", wifi_ssid},
+          {"password", wifi_password},
+          {"psk", wifi_psk},
+          {"passphrase", wifi_passphrase}}},
+        {"wifi_country", "US"},
+        {"printers", {{"default", {{"moonraker_api_key", moonraker_key}}}}},
+        {"spoolman", {{"api_key", spoolman_key}}},
+    };
+    {
+        std::ofstream out(guard.dir / "settings.json");
+        out << settings.dump();
+    }
+
+    const json collected = helix::DebugBundleCollector::collect_sanitized_settings();
+    // The guard's settings.json is the one read, or nothing below proves anything.
+    REQUIRE(collected.value("display_name", "") == "Bench Voron");
+
+    const std::string serialized = helix::json_util::safe_dump(collected);
+    for (const std::string& secret :
+         {legacy_pin_hash, kdf_record, kdf_salt, kdf_key, pair_secret, paired_token, wifi_ssid,
+          wifi_password, wifi_psk, wifi_passphrase, moonraker_key, spoolman_key}) {
+        INFO("secret: " << secret);
+        CHECK(serialized.find(secret) == std::string::npos);
+    }
+    // A miss count tells an attacker how many guesses remain before a wait.
+    CHECK(collected["security"]["pin_misses"] == json("[REDACTED]"));
+    CHECK(collected["security"]["pin_misses_remote"] == json("[REDACTED]"));
+
+    // Plain settings stay readable for triage.
+    CHECK(collected["security"]["auto_lock"] == json(true));
+    CHECK(collected["remote_screen"]["port"] == json(8086));
+    CHECK(collected["wifi_country"] == json("US"));
+}
+
+TEST_CASE("A KDF or crypt record is redacted wherever it appears", "[debug-bundle][security]") {
+    using helix::DebugBundleCollector;
+    const std::string salt = "0011223344556677889900aabbccddee";
+    const std::string record = "pbkdf2-sha512$210000$" + salt + "$ffeeddccbbaa99887766554433221100";
+
+    // Under a key no pattern names.
+    json node = {{"notes", record},
+                 {"history", json::array({"$6$rounds=5000$saltsalt$abcdefXYZ"})}};
+    const std::string out = DebugBundleCollector::sanitize_json(node).dump();
+    CHECK(out.find(salt) == std::string::npos);
+    CHECK(out.find("saltsalt") == std::string::npos);
+
+    // Inside a line of text, with the words around it kept.
+    const std::string line =
+        DebugBundleCollector::sanitize_value("stored record " + record + " for user");
+    CHECK(line.find(salt) == std::string::npos);
+    CHECK(line.find("stored record") != std::string::npos);
+    CHECK(DebugBundleCollector::sanitize_value(
+              "$argon2id$v=19$m=65536,t=3,p=4$c29tZXNhbHQ$RdescudvJCsgt3ub")
+              .find("c29tZXNhbHQ") == std::string::npos);
+    CHECK(DebugBundleCollector::sanitize_value("$2b$12$R9h/cIPz0gi.URNNX3kh2OPST9/PgBkqquzi") ==
+          "[REDACTED_HASH]");
+}
+
+TEST_CASE("A log line carrying a PIN hash or a token list is redacted",
+          "[debug-bundle][security]") {
+    using helix::DebugBundleCollector;
+    const std::string hash(64, 'a');
+    const std::string pin_line =
+        DebugBundleCollector::sanitize_value("lock: loaded pin_hash=" + hash + " from settings");
+    CHECK(pin_line.find(hash) == std::string::npos);
+    CHECK(pin_line.find("pin_hash") != std::string::npos);
+
+    const std::string tokens_line = DebugBundleCollector::sanitize_value(
+        "web: paired_tokens=[tokA1b2c3d4e5f6, tokG7h8i9j0k1l2] loaded");
+    CHECK(tokens_line.find("tokA1b2c3d4e5f6") == std::string::npos);
+    CHECK(tokens_line.find("tokG7h8i9j0k1l2") == std::string::npos);
+    CHECK(tokens_line.find("paired_tokens") != std::string::npos);
+}
+
+TEST_CASE("Printer pins, hashes and network fields stay diagnostic", "[debug-bundle][privacy]") {
+    // Klipper names its MCU pins `*_pin` and `pin`, BLTouch options start with
+    // `pin_`, and Moonraker's update manager reports git hashes: none is a
+    // secret, and a triage reader needs each of them.
+    json cfg = R"({
+        "stepper_x": {"step_pin": "PF13", "endstop_pin": "^PG6"},
+        "output_pin caselight": {"pin": "PB3"},
+        "bltouch": {"sensor_pin": "^PB7", "pin_up_touch_mode_reports_triggered": false,
+                    "pin_move_time": 0.68},
+        "update_manager": {"current_hash": "0123456789abcdef0123456789abcdef01234567",
+                           "remote_hash": "fedcba9876543210fedcba9876543210fedcba98"},
+        "gcode_macro PRINT_START": {"gcode": "SET_PIN PIN=caselight VALUE=1"},
+        "network": {"rssi": -52, "wifi_country": "US"}
+    })"_json;
+
+    const json out = helix::DebugBundleCollector::sanitize_json(cfg);
+    CHECK(out["stepper_x"]["step_pin"] == json("PF13"));
+    CHECK(out["stepper_x"]["endstop_pin"] == json("^PG6"));
+    CHECK(out["output_pin caselight"]["pin"] == json("PB3"));
+    CHECK(out["bltouch"]["sensor_pin"] == json("^PB7"));
+    CHECK(out["bltouch"]["pin_up_touch_mode_reports_triggered"] == json(false));
+    CHECK(out["bltouch"]["pin_move_time"] == json(0.68));
+    CHECK(out["update_manager"]["current_hash"] == cfg["update_manager"]["current_hash"]);
+    CHECK(out["update_manager"]["remote_hash"] == cfg["update_manager"]["remote_hash"]);
+    CHECK(out["gcode_macro PRINT_START"]["gcode"] == json("SET_PIN PIN=caselight VALUE=1"));
+    CHECK(out["network"] == cfg["network"]);
 }

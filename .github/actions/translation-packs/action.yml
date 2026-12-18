@@ -1,0 +1,13 @@
+name: Write the compact translation packs
+description: |
+  The app and helix-tests load ui_xml/translations/<lang>.hxtr, which the build
+  writes from the committed XML and git ignores. A job that runs a binary
+  downloaded from another job has the checkout's XML but no packs; this writes
+  them (standard-library python3, under a second).
+
+runs:
+  using: composite
+  steps:
+    - name: Write the compact translation packs
+      shell: bash
+      run: python3 scripts/compact_translation_pack.py write ui_xml/translations

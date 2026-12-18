@@ -2,6 +2,9 @@
 #pragma once
 
 #include "wizard_step_logic.h" // helix::WizardPresetPlan
+
+#include <string>
+
 struct _lv_obj_t;
 typedef struct _lv_obj_t lv_obj_t;
 namespace helix {
@@ -15,6 +18,7 @@ enum class StepId {
     TouchCalibration = 0,
     Language,
     Appearance,
+    ScreenPower,
     Wifi,
     Connection,
     PrinterIdentify,
@@ -23,12 +27,12 @@ enum class StepId {
     AmsIdentify,
     LedSelect,
     FilamentSensor,
-    InputShaper,
     Preferences,
     Summary,
     Telemetry,
+    Calibration,
 };
-inline constexpr int STEP_COUNT = 15;
+inline constexpr int STEP_COUNT = 16;
 
 // Plain data needed to decide skips — no LVGL, constructible in tests.
 struct StepContext {
@@ -60,5 +64,8 @@ class Step {
 };
 
 const char* to_string(StepId); // for logs/debug
+/// to_string() in snake_case (touch_calibration ... calibration): the step's
+/// name in telemetry.
+std::string telemetry_key(StepId);
 
 } // namespace helix::wizard

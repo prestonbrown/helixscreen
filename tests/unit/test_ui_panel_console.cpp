@@ -13,11 +13,13 @@
 #include "ui_utils.h"
 
 #include "../lvgl_ui_test_fixture.h"
+#include "../ui_test_utils.h"
 #include "app_globals.h"
 #include "core/static_panel_registry.h"
 #include "core/update_queue.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
+#include "moonraker_error.h"
 #include "printer_cache_registry.h"
 #include "printer_state.h"
 
@@ -48,9 +50,7 @@ const auto contains_html_spans = &helix::ui::contains_console_html_spans;
 const auto parse_html_spans = &helix::ui::parse_console_html_spans;
 } // namespace
 
-// ============================================================================
 // Error Message Detection Tests
-// ============================================================================
 
 TEST_CASE("Console: is_error_message() flags !! and a leading Error, any case",
           "[ui][error_detection]") {
@@ -89,9 +89,7 @@ TEST_CASE("Console: is_temp_message() needs a digit right after T: or B: and a s
     }
 }
 
-// ============================================================================
 // Command History Buffer Tests
-// ============================================================================
 
 TEST_CASE("Console: Up and Down walk the history cursor and stop at its ends",
           "[ui][command_history]") {
@@ -108,13 +106,11 @@ TEST_CASE("Console: Up and Down walk the history cursor and stop at its ends",
     CHECK(step(0, 3, LV_KEY_ENTER) == std::nullopt);
 }
 
-// ============================================================================
 // HTML spans
-// ============================================================================
 
 namespace {
 
-/// parse_html_spans() as one string: segments joined by '|', a coloured one as "class:text".
+/// parse_html_spans() as one string: segments joined by '|', a colored one as "class:text".
 std::string spans(const std::string& line) {
     std::string out;
     for (const auto& seg : parse_html_spans(line)) {
@@ -162,7 +158,7 @@ TEST_CASE("Console: parse_html_spans() splits a line into coloured segments", "[
                   "<span class=success--text> AND LOADED</span>",
                   "lane1 tool cmd: T0  |success:LOCKED|success: AND LOADED"},
              // An empty span is dropped; no '>' leaves the rest plain; no </span>
-             // still colours the content; an unknown class parses plain; quotes match.
+             // still colors the content; an unknown class parses plain; quotes match.
              Case{"<span class=success--text></span>", ""},
              Case{"<span class=success--text", "<span class=success--text"},
              Case{"<span class=success--text>content", "success:content"},
@@ -174,12 +170,10 @@ TEST_CASE("Console: parse_html_spans() splits a line into coloured segments", "[
     }
 }
 
-// ============================================================================
 // Tap-to-Paste: entry id resolution
 //
 // These exercise the REAL ConsolePanel::find_entry_by_id, not a replica. The
 // function is static and takes the container, so no panel instance is built.
-// ============================================================================
 
 namespace {
 
@@ -238,11 +232,9 @@ TEST_CASE("Console: find_entry_by_id resolves live entries only, never 0 or a pr
     }
 }
 
-// ============================================================================
 // should_display() — the one filtering decision, shared by the history and live
 // paths. Calls the real ConsolePanel static (not a replica) because the history
 // and live paths must agree on what the filters drop.
-// ============================================================================
 
 TEST_CASE("Console: should_display() drops noise and temperatures only under their toggles",
           "[ui][console_filter]") {
@@ -267,9 +259,7 @@ TEST_CASE("Console: should_display() drops noise and temperatures only under the
     CHECK(shown("// HELIX:READY", false, false, false));
 }
 
-// ============================================================================
 // The overlay: input and history list
-// ============================================================================
 
 using namespace helix;
 
@@ -323,6 +313,55 @@ lv_obj_t* named(lv_obj_t* root, const char* name) {
     return obj;
 }
 
+/// Every console line as drawn, oldest first: a plain label's text, or a
+/// spangroup's spans joined (the timestamped and colored render).
+std::vector<std::string> console_lines(lv_obj_t* root) {
+    lv_obj_t* container = named(root, "console_container");
+    std::vector<std::string> out;
+    const uint32_t n = lv_obj_get_child_count(container);
+    for (uint32_t i = 0; i < n; ++i) {
+        lv_obj_t* row = lv_obj_get_child(container, static_cast<int32_t>(i));
+        if (lv_obj_check_type(row, &lv_label_class)) {
+            out.emplace_back(lv_label_get_text(row));
+        } else if (lv_obj_check_type(row, &lv_spangroup_class)) {
+            std::string text;
+            const uint32_t spans = lv_spangroup_get_span_count(row);
+            for (uint32_t s = 0; s < spans; ++s) {
+                text += lv_span_get_text(lv_spangroup_get_child(row, static_cast<int32_t>(s)));
+            }
+            out.push_back(text);
+        }
+    }
+    return out;
+}
+
+bool any_line_contains(const std::vector<std::string>& lines, const std::string& needle) {
+    return std::any_of(lines.begin(), lines.end(), [&](const std::string& line) {
+        return line.find(needle) != std::string::npos;
+    });
+}
+
+/// Records every error notification for the life of the scope.
+struct ErrorToasts {
+    std::vector<std::string> seen;
+    ErrorToasts() {
+        helix::ui::set_test_notification_error_hook(
+            [this](const std::string& msg) { seen.push_back(msg); });
+    }
+    ~ErrorToasts() {
+        helix::ui::set_test_notification_error_hook(nullptr);
+    }
+};
+
+/// Type @p command and press Enter on a printer that is up, so the send reaches the client.
+void type_and_send(lv_obj_t* root, const char* command) {
+    get_printer_state().set_klippy_state_sync(helix::KlippyState::READY);
+    lv_obj_t* input = named(root, "gcode_input");
+    lv_textarea_set_text(input, command);
+    lv_obj_send_event(input, LV_EVENT_READY, nullptr);
+    helix::ui::UpdateQueue::instance().drain();
+}
+
 } // namespace
 
 TEST_CASE_METHOD(
@@ -351,4 +390,131 @@ TEST_CASE_METHOD(
     process_lvgl(50);
     root = open();
     CHECK(lv_obj_is_hidden(named(root, "empty_state")));
+}
+
+TEST_CASE_METHOD(ConsoleOverlayFx,
+                 "Console: a typed command gets the macro timeout, not the 60 s default",
+                 "[ui][console_overlay]") {
+    lv_obj_t* root = open();
+    type_and_send(root, "AFC_ACE_CALIBRATE");
+    REQUIRE(client.call_count("printer.gcode.script") == 1);
+    CHECK(client.last_send_timeout_ms() == 300000);
+}
+
+TEST_CASE_METHOD(ConsoleOverlayFx,
+                 "Console: a timed-out command is still running, so it gets a console "
+                 "line and no error toast",
+                 "[ui][console_overlay]") {
+    lv_obj_t* root = open();
+    ErrorToasts toasts;
+    client.fail_next("printer.gcode.script",
+                     MoonrakerError::timeout("printer.gcode.script", 300000));
+    type_and_send(root, "AFC_ACE_CALIBRATE");
+    REQUIRE(client.call_count("printer.gcode.script") == 1);
+
+    CHECK(toasts.seen.empty());
+    CHECK(any_line_contains(console_lines(root), "Still running; no reply after 5 min"));
+}
+
+TEST_CASE_METHOD(ConsoleOverlayFx,
+                 "Console: a command the printer rejects still raises the error toast",
+                 "[ui][console_overlay]") {
+    lv_obj_t* root = open();
+    ErrorToasts toasts;
+    client.fail_next(
+        "printer.gcode.script",
+        MoonrakerError::from_json_rpc(json{{"code", 400}, {"message", "Unknown command: BOGUS"}},
+                                      "printer.gcode.script"));
+    type_and_send(root, "BOGUS");
+    REQUIRE(client.call_count("printer.gcode.script") == 1);
+
+    REQUIRE(toasts.seen.size() == 1);
+    CHECK(toasts.seen[0].find("Unknown command: BOGUS") != std::string::npos);
+    CHECK_FALSE(any_line_contains(console_lines(root), "Still running"));
+}
+
+namespace {
+
+/// The newest tappable command line that lies wholly inside the visible log.
+lv_obj_t* visible_command_line(lv_obj_t* container) {
+    lv_area_t view;
+    lv_obj_get_coords(container, &view);
+    for (int32_t i = static_cast<int32_t>(lv_obj_get_child_count(container)) - 1; i >= 0; --i) {
+        lv_obj_t* row = lv_obj_get_child(container, i);
+        lv_area_t a;
+        lv_obj_get_coords(row, &a);
+        if (lv_obj_is_clickable(row) && a.y1 >= view.y1 && a.y2 <= view.y2) {
+            return row;
+        }
+    }
+    return nullptr;
+}
+
+struct VirtualPointer {
+    VirtualPointer() {
+        UITest::init(lv_screen_active());
+    }
+    ~VirtualPointer() {
+        UITest::cleanup();
+    }
+};
+
+/// Every scroll offset @p container passes through while this is alive, so a
+/// jump shows even when a newer line pulls the log back to the bottom later.
+struct ScrollTrace {
+    lv_obj_t* container;
+    std::vector<int32_t> offsets;
+    explicit ScrollTrace(lv_obj_t* c) : container(c) {
+        lv_obj_add_event_cb(container, on_scroll, LV_EVENT_SCROLL, this);
+    }
+    ~ScrollTrace() {
+        lv_obj_remove_event_cb_with_user_data(container, on_scroll, this);
+    }
+    static void on_scroll(lv_event_t* e) {
+        auto* self = static_cast<ScrollTrace*>(lv_event_get_user_data(e));
+        self->offsets.push_back(lv_obj_get_scroll_y(self->container));
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(ConsoleOverlayFx,
+                 "Console: tapping a sent command leaves the log where it was (#2270)",
+                 "[ui][console_overlay][console]") {
+    lv_obj_t* root = open();
+    for (int i = 0; i < 24; ++i) {
+        type_and_send(root, ("M117 line " + std::to_string(i)).c_str());
+    }
+    process_lvgl(600);
+    // Drawn once, as on screen: LVGL restyles a widget for a state change only
+    // after the widget has been rendered.
+    lv_obj_invalidate(lv_screen_active());
+    lv_refr_now(nullptr);
+    lv_obj_t* container = named(root, "console_container");
+    const int32_t bottom = lv_obj_get_scroll_y(container);
+    // The log overflows and sits on its newest line, timestamped (a spangroup per line).
+    REQUIRE(bottom > 100);
+    lv_obj_t* line = visible_command_line(container);
+    REQUIRE(line != nullptr);
+    REQUIRE(lv_obj_check_type(line, &lv_spangroup_class));
+
+    VirtualPointer pointer;
+    ScrollTrace trace(container);
+    lv_area_t a;
+    lv_obj_get_coords(line, &a);
+    // Each step runs the layout pass the next frame would, so a size change the
+    // press set off shows up before the check, not at some later frame.
+    REQUIRE(UITest::press_at((a.x1 + a.x2) / 2, (a.y1 + a.y2) / 2));
+    REQUIRE(lv_obj_has_state(line, LV_STATE_PRESSED));
+    lv_obj_update_layout(container);
+    CHECK(trace.offsets.empty());
+    CHECK(lv_obj_get_scroll_y(container) == bottom);
+
+    REQUIRE(UITest::release());
+    lv_obj_update_layout(container);
+    process_lvgl(100);
+    CHECK(trace.offsets.empty());
+    CHECK(lv_obj_get_scroll_y(container) == bottom);
+    CHECK(std::string(lv_textarea_get_text(named(root, "gcode_input"))).rfind("M117 line ", 0) ==
+          0);
 }

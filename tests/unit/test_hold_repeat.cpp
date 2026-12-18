@@ -15,6 +15,9 @@
 
 #include "hold_repeat.h"
 #include "hold_repeat_timer.h"
+#include "printer_capabilities_state.h"
+#include "printer_motion_state.h"
+#include "printer_print_state.h"
 
 #include "../catch_amalgamated.hpp"
 
@@ -98,9 +101,7 @@ TEST_CASE("a new press after cancel starts clean", "[hold_repeat]") {
     CHECK(hr.swallow_click());
 }
 
-// ============================================================================
 // The shared LVGL binding
-// ============================================================================
 
 #include "../lvgl_test_fixture.h"
 
@@ -174,9 +175,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "HoldRepeatTimer release stops ticks and keeps
     timer.cancel();
     CHECK_FALSE(timer.swallow_click());
 }
-// ============================================================================
 // Panel level: a blocked jog cancels the Z hold repeat
-// ============================================================================
 
 #include "ui_nav_manager.h"
 #include "ui_panel_motion.h"
@@ -292,8 +291,8 @@ TEST_CASE_METHOD(LVGLUITestFixture, "a hold that repeated jogs exactly once on r
                        10'000); // 100.00mm
     helix::ui::UpdateQueue::instance().drain();
 
-    // A real API over a mock client: every dispatched jog lands in the mock's
-    // gcode history as one relative-move script.
+    // A real API over a mock client: every dispatched Z jog lands in the mock's
+    // gcode history as one absolute Z move.
     MoonrakerClientMock client{MoonrakerClientMock::PrinterType::VORON_24};
     MoonrakerAPI api{client, get_printer_state()};
     IMoonrakerAPI* previous_api = get_moonraker_api();
@@ -315,7 +314,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "a hold that repeated jogs exactly once on r
     const auto jog_scripts = [&client] {
         int n = 0;
         for (const auto& script : client.gcode_script_history()) {
-            if (script.find("G91") != std::string::npos) {
+            if (script.find("G0 Z") != std::string::npos) {
                 ++n;
             }
         }
@@ -342,10 +341,8 @@ TEST_CASE_METHOD(LVGLUITestFixture, "a hold that repeated jogs exactly once on r
     helix::ui::UpdateQueue::instance().drain();
 }
 
-// ============================================================================
 // Limit feedback: a fresh press at a limit warns every time, repeat ticks
 // stay silent, and the Z buttons render their limit state.
-// ============================================================================
 
 TEST_CASE("z_direction_blocked decides from the bound the button drives toward",
           "[motion][limits]") {

@@ -16,6 +16,8 @@
 #include "moonraker_error.h"
 #include "moonraker_types.h"
 
+#include <atomic>
+#include <cstdint>
 #include <functional>
 #include <string>
 #include <vector>
@@ -64,6 +66,10 @@ class MoonrakerJobAPI : public helix::IJobAPI {
 
     static constexpr uint32_t kCancelTimeoutMs = 300000; // 5 min — CANCEL_PRINT macros can be slow
 
+    // Klipper runs CANCEL_PRINT only after the running macro ends, so a cancel
+    // during the print start answers once homing, leveling and heating are done.
+    static constexpr uint32_t kCancelInPrintStartTimeoutMs = 900000; // 15 min
+
     /**
      * @brief Constructor
      *
@@ -75,9 +81,7 @@ class MoonrakerJobAPI : public helix::IJobAPI {
                              const helix::PrinterState* state = nullptr);
     virtual ~MoonrakerJobAPI() = default;
 
-    // ========================================================================
     // Job Control Operations
-    // ========================================================================
 
     /**
      * @brief Start printing a file
@@ -103,7 +107,8 @@ class MoonrakerJobAPI : public helix::IJobAPI {
      * - Starts the print via the symlink
      * - Patches history to record the original filename
      *
-     * Use PrinterState::service_has_helix_plugin() to check availability.
+     * Use get_printer_state().plugin_status_state().service_has_helix_plugin() to check
+     * availability.
      *
      * @param original_filename Path to the original G-code file (for history)
      * @param temp_file_path Path to already-uploaded modified file (e.g., ".helix_temp/foo.gcode")
@@ -169,8 +174,14 @@ class MoonrakerJobAPI : public helix::IJobAPI {
      *
      * @param on_success Success callback
      * @param on_error Error callback
+     * @param timeout_ms How long to wait for the reply; 0 uses kCancelTimeoutMs
      */
-    void cancel_print(SuccessCallback on_success, ErrorCallback on_error) override;
+    void cancel_print(SuccessCallback on_success, ErrorCallback on_error,
+                      uint32_t timeout_ms = 0) override;
+
+    [[nodiscard]] uint32_t cancels_sent() const override {
+        return cancels_sent_.load(std::memory_order_relaxed);
+    }
 
   protected:
     /// True, with @p on_error called, while spools lie on the bed.
@@ -182,4 +193,5 @@ class MoonrakerJobAPI : public helix::IJobAPI {
 
     helix::IMoonrakerClient& client_;
     const helix::PrinterState* state_ = nullptr;
+    std::atomic<uint32_t> cancels_sent_{0};
 };

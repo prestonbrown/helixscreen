@@ -4,6 +4,7 @@
 #include "../tests/mocks/mock_printer_state.h"
 #include "core/text_io.h"
 #include "gcode_parser.h"
+#include "mock/moonraker_client_mock_impl.h"
 #include "moonraker_client_mock.h"
 #include "moonraker_client_mock_internal.h"
 
@@ -57,9 +58,9 @@ std::string normalize_gcode_command_case(const std::string& raw) {
 // The IFS mocks' commands (HELIX_MOCK_AMS=ifs-module, ifs-jacker): matched on
 // the command token exactly — a bare T<n> must not be confused with a
 // temperature parameter elsewhere in a line.
-MoonrakerClientMock::GcodeResult MoonrakerClientMock::gcode_each_command(
+MoonrakerClientMock::Impl::GcodeResult MoonrakerClientMock::Impl::gcode_each_command(
     const std::string& gcode,
-    bool (MoonrakerClientMock::*apply)(const std::string&, const std::string&)) {
+    bool (MoonrakerClientMock::Impl::*apply)(const std::string&, const std::string&)) {
     // One script can carry several commands, one per line.
     bool handled = false;
     size_t start = 0;
@@ -82,7 +83,8 @@ MoonrakerClientMock::GcodeResult MoonrakerClientMock::gcode_each_command(
 // MedusaHC commands. They match the COMMAND TOKEN exactly, not find() anywhere
 // in the line, so the bare OPEN/CLOSE feeder macros cannot be confused with a
 // substring of anything else. Only armed in the MedusaHC mock modes.
-MoonrakerClientMock::GcodeResult MoonrakerClientMock::gcode_medusa(const std::string& gcode) {
+MoonrakerClientMock::Impl::GcodeResult
+MoonrakerClientMock::Impl::gcode_medusa(const std::string& gcode) {
     const size_t token_end = gcode.find_first_of(" \t");
     const std::string cmd = gcode.substr(0, token_end);
     auto tool_param = [&]() -> int {
@@ -313,7 +315,8 @@ MoonrakerClientMock::GcodeResult MoonrakerClientMock::gcode_medusa(const std::st
     return std::nullopt;
 }
 
-MoonrakerClientMock::GcodeResult MoonrakerClientMock::gcode_respond(const std::string& gcode) {
+MoonrakerClientMock::Impl::GcodeResult
+MoonrakerClientMock::Impl::gcode_respond(const std::string& gcode) {
     if (!is_command(gcode, "RESPOND")) {
         return std::nullopt;
     }
@@ -345,7 +348,8 @@ MoonrakerClientMock::GcodeResult MoonrakerClientMock::gcode_respond(const std::s
 // command token exactly. BOX_FIND_CUT_POS and BOX_CUSTOM_COMMAND are CFS-only vocabulary, and
 // the chute jog script (BOX_CUSTOM_COMMAND aside) falls through to the generic
 // G91/G0 simulation.
-MoonrakerClientMock::GcodeResult MoonrakerClientMock::gcode_cfs(const std::string& gcode) {
+MoonrakerClientMock::Impl::GcodeResult
+MoonrakerClientMock::Impl::gcode_cfs(const std::string& gcode) {
     const size_t token_end = gcode.find_first_of(" \t");
     const std::string cmd = gcode.substr(0, token_end);
     if (cmd == "BOX_FIND_CUT_POS") {
@@ -366,7 +370,8 @@ MoonrakerClientMock::GcodeResult MoonrakerClientMock::gcode_cfs(const std::strin
 // OPENAMS_UNLOAD / OPENAMS_LOAD GROUP=<name>: flip the lane to the requested
 // group's first ready bay (bays 2 and 3 hold spools; T0 = {0,3}, T1 = {1},
 // T2 = {2}).
-MoonrakerClientMock::GcodeResult MoonrakerClientMock::gcode_openams(const std::string& script) {
+MoonrakerClientMock::Impl::GcodeResult
+MoonrakerClientMock::Impl::gcode_openams(const std::string& script) {
     // A script runs its lines in order, as Klipper does.
     GcodeResult result = std::nullopt;
     size_t start = 0;
@@ -383,7 +388,8 @@ MoonrakerClientMock::GcodeResult MoonrakerClientMock::gcode_openams(const std::s
     return result;
 }
 
-MoonrakerClientMock::GcodeResult MoonrakerClientMock::gcode_openams_line(const std::string& gcode) {
+MoonrakerClientMock::Impl::GcodeResult
+MoonrakerClientMock::Impl::gcode_openams_line(const std::string& gcode) {
     const size_t token_end = gcode.find_first_of(" \t");
     const std::string cmd = gcode.substr(0, token_end);
     if (cmd == "OAMS_CLEAR_FAULT") {
@@ -445,7 +451,8 @@ MoonrakerClientMock::GcodeResult MoonrakerClientMock::gcode_openams_line(const s
 // Snapmaker U1 commands. Unconditional: AUTO_FEEDING, PARK_EXTRUDER and
 // DEFECT_DETECTION_CONFIG are U1-only vocabulary, so no mock printer mode
 // needs to arm them, and no other printer's script can contain the tokens.
-MoonrakerClientMock::GcodeResult MoonrakerClientMock::gcode_u1_feeding(const std::string& gcode) {
+MoonrakerClientMock::Impl::GcodeResult
+MoonrakerClientMock::Impl::gcode_u1_feeding(const std::string& gcode) {
     if (apply_u1_feeding_gcode(gcode) || apply_u1_auto_mode_gcode(gcode)) {
         return 0;
     }
@@ -487,8 +494,8 @@ MoonrakerClientMock::GcodeResult MoonrakerClientMock::gcode_u1_feeding(const std
 // SET_HEATER_TEMPERATURE HEATER=<name> TARGET=<temp>, SET_TEMPERATURE_FAN_TARGET,
 // SET_PIN and the Panda Breath drying pair. The first rule of the chain that
 // matches a line handles it.
-MoonrakerClientMock::GcodeResult
-MoonrakerClientMock::gcode_heater_temperature(const std::string& gcode) {
+MoonrakerClientMock::Impl::GcodeResult
+MoonrakerClientMock::Impl::gcode_heater_temperature(const std::string& gcode) {
     double target = 0.0;
     size_t target_pos = gcode.find("TARGET=");
     if (target_pos != std::string::npos) {
@@ -560,8 +567,8 @@ MoonrakerClientMock::gcode_heater_temperature(const std::string& gcode) {
 }
 
 // Check for SET_TEMPERATURE_FAN_TARGET (temperature_fan chamber heaters)
-MoonrakerClientMock::GcodeResult
-MoonrakerClientMock::gcode_temperature_fan_target(const std::string& gcode) {
+MoonrakerClientMock::Impl::GcodeResult
+MoonrakerClientMock::Impl::gcode_temperature_fan_target(const std::string& gcode) {
     double target = 0.0;
     size_t target_pos = gcode.find("TARGET=");
     if (target_pos != std::string::npos) {
@@ -579,8 +586,8 @@ MoonrakerClientMock::gcode_temperature_fan_target(const std::string& gcode) {
 // VENDOR_OK: the stock Panda Breath binding's drying commands, simulated
 // for the panda_breath mock shape (chamber_heater_backend_panda_breath.cpp
 // builds them).
-MoonrakerClientMock::GcodeResult
-MoonrakerClientMock::gcode_panda_dry_start(const std::string& gcode) {
+MoonrakerClientMock::Impl::GcodeResult
+MoonrakerClientMock::Impl::gcode_panda_dry_start(const std::string& gcode) {
     auto int_param = [&gcode](const char* key, int fallback) {
         const size_t pos = gcode.find(key);
         if (pos == std::string::npos) {
@@ -601,14 +608,16 @@ MoonrakerClientMock::gcode_panda_dry_start(const std::string& gcode) {
     return std::nullopt;
 }
 
-MoonrakerClientMock::GcodeResult MoonrakerClientMock::gcode_panda_dry_stop(const std::string&) {
+MoonrakerClientMock::Impl::GcodeResult
+MoonrakerClientMock::Impl::gcode_panda_dry_stop(const std::string&) {
     chamber_drying_.store(false);
     spdlog::info("[MoonrakerClientMock] Chamber drying stopped");
     return std::nullopt;
 }
 
 // Check for SET_PIN (chamber filter fan: SET_PIN PIN=dragonbreath_filter VALUE=1)
-MoonrakerClientMock::GcodeResult MoonrakerClientMock::gcode_set_pin(const std::string& gcode) {
+MoonrakerClientMock::Impl::GcodeResult
+MoonrakerClientMock::Impl::gcode_set_pin(const std::string& gcode) {
     const std::string pin_obj = chamber_filter_pin_object();
     if (!pin_obj.empty()) {
         const std::string bare_pin = pin_obj.substr(11); // strip "output_pin "
@@ -624,12 +633,36 @@ MoonrakerClientMock::GcodeResult MoonrakerClientMock::gcode_set_pin(const std::s
             dispatch_status_update({{pin_obj, {{"value", value}}}});
         }
     }
+    // An LED on an output pin reports its new value, as Klipper's subscription does.
+    for (const auto& led : discovery_.leds()) {
+        if (led.rfind("output_pin ", 0) != 0) {
+            continue;
+        }
+        const std::string pin_param = "PIN=" + led.substr(11);
+        const size_t at = gcode.find(pin_param);
+        const size_t after = at + pin_param.size();
+        if (at == std::string::npos || (after < gcode.size() && gcode[after] != ' ')) {
+            continue;
+        }
+        const size_t value_pos = gcode.find("VALUE=");
+        if (value_pos == std::string::npos) {
+            continue;
+        }
+        const double value =
+            helix::text_io::parse_leading<double>(gcode.substr(value_pos + 6)).value_or(0.0);
+        {
+            std::lock_guard<std::mutex> lock(led_mutex_);
+            led_pin_values_[led] = value;
+        }
+        spdlog::info("[MoonrakerClientMock] LED pin {} set to {}", led, value);
+        dispatch_status_update({{led, {{"value", value}}}});
+    }
     return std::nullopt;
 }
 
 // Check for M-code style temperature commands
-MoonrakerClientMock::GcodeResult
-MoonrakerClientMock::gcode_extruder_target_mcode(const std::string& gcode) {
+MoonrakerClientMock::Impl::GcodeResult
+MoonrakerClientMock::Impl::gcode_extruder_target_mcode(const std::string& gcode) {
     size_t s_pos = gcode.find('S');
     if (s_pos != std::string::npos) {
         double target = std::stod(gcode.substr(s_pos + 1));
@@ -641,8 +674,8 @@ MoonrakerClientMock::gcode_extruder_target_mcode(const std::string& gcode) {
     return std::nullopt;
 }
 
-MoonrakerClientMock::GcodeResult
-MoonrakerClientMock::gcode_bed_target_mcode(const std::string& gcode) {
+MoonrakerClientMock::Impl::GcodeResult
+MoonrakerClientMock::Impl::gcode_bed_target_mcode(const std::string& gcode) {
     size_t s_pos = gcode.find('S');
     if (s_pos != std::string::npos) {
         double target = std::stod(gcode.substr(s_pos + 1));
@@ -658,8 +691,8 @@ MoonrakerClientMock::gcode_bed_target_mcode(const std::string& gcode) {
 // Bare M117 (or M117 followed only by whitespace) clears the message.
 // Klipper strips exactly one leading space after the command, so
 // "M117 hello" -> "hello" but "M117  hello" (two spaces) -> " hello".
-MoonrakerClientMock::GcodeResult
-MoonrakerClientMock::gcode_display_message(const std::string& gcode) {
+MoonrakerClientMock::Impl::GcodeResult
+MoonrakerClientMock::Impl::gcode_display_message(const std::string& gcode) {
     std::string text = gcode.substr(4);
     if (!text.empty() && text.front() == ' ') {
         text.erase(0, 1);
@@ -683,8 +716,8 @@ MoonrakerClientMock::gcode_display_message(const std::string& gcode) {
 // containing both SAVE and G91 (the CFS chute jog form) saves the mode
 // that G91 is about to change. One level deep: no shipped script nests
 // SAVE/RESTORE pairs.
-MoonrakerClientMock::GcodeResult
-MoonrakerClientMock::gcode_save_gcode_state(const std::string& gcode) {
+MoonrakerClientMock::Impl::GcodeResult
+MoonrakerClientMock::Impl::gcode_save_gcode_state(const std::string& gcode) {
     saved_gcode_relative_.store(relative_mode_.load());
     return std::nullopt;
 }
@@ -692,20 +725,23 @@ MoonrakerClientMock::gcode_save_gcode_state(const std::string& gcode) {
 // Parse motion mode commands (G90/G91)
 // G90 - Absolute positioning mode
 // G91 - Relative positioning mode
-MoonrakerClientMock::GcodeResult MoonrakerClientMock::gcode_absolute_mode(const std::string&) {
+MoonrakerClientMock::Impl::GcodeResult
+MoonrakerClientMock::Impl::gcode_absolute_mode(const std::string&) {
     relative_mode_.store(false);
     spdlog::info("[MoonrakerClientMock] Set absolute positioning mode (G90)");
     return std::nullopt;
 }
 
-MoonrakerClientMock::GcodeResult MoonrakerClientMock::gcode_relative_mode(const std::string&) {
+MoonrakerClientMock::Impl::GcodeResult
+MoonrakerClientMock::Impl::gcode_relative_mode(const std::string&) {
     relative_mode_.store(true);
     spdlog::info("[MoonrakerClientMock] Set relative positioning mode (G91)");
     return std::nullopt;
 }
 
 // M84 - Disable stepper motors (clears homed_axes + updates stepper_enable)
-MoonrakerClientMock::GcodeResult MoonrakerClientMock::gcode_disable_motors(const std::string&) {
+MoonrakerClientMock::Impl::GcodeResult
+MoonrakerClientMock::Impl::gcode_disable_motors(const std::string&) {
     motors_enabled_.store(false);
     {
         std::lock_guard<std::mutex> lock(homed_axes_mutex_);
@@ -731,7 +767,8 @@ MoonrakerClientMock::GcodeResult MoonrakerClientMock::gcode_disable_motors(const
 // G28 Y - Home Y axis only
 // G28 Z - Home Z axis only
 // G28 X Y - Home X and Y axes
-MoonrakerClientMock::GcodeResult MoonrakerClientMock::gcode_home(const std::string& gcode) {
+MoonrakerClientMock::Impl::GcodeResult
+MoonrakerClientMock::Impl::gcode_home(const std::string& gcode) {
     // Re-enable motors when homing
     motors_enabled_.store(true);
     // Check if specific axes are mentioned after G28
@@ -796,7 +833,8 @@ MoonrakerClientMock::GcodeResult MoonrakerClientMock::gcode_home(const std::stri
 // Parse movement commands (G0/G1)
 // G0 X100 Y50 Z10 - Rapid move
 // G1 X100 Y50 Z10 E5 F3000 - Linear move (E and F ignored for now)
-MoonrakerClientMock::GcodeResult MoonrakerClientMock::gcode_move(const std::string& gcode) {
+MoonrakerClientMock::Impl::GcodeResult
+MoonrakerClientMock::Impl::gcode_move(const std::string& gcode) {
     // Re-enable motors when moving
     motors_enabled_.store(true);
     bool is_relative = relative_mode_.load();
@@ -909,8 +947,8 @@ MoonrakerClientMock::GcodeResult MoonrakerClientMock::gcode_move(const std::stri
 // The matching half of SAVE_GCODE_STATE above: after the move block so a
 // jog script (SAVE, G91, G0, M400, RESTORE) restores the mode it started
 // in, the way Klipper's template wrapper does.
-MoonrakerClientMock::GcodeResult
-MoonrakerClientMock::gcode_restore_gcode_state(const std::string& gcode) {
+MoonrakerClientMock::Impl::GcodeResult
+MoonrakerClientMock::Impl::gcode_restore_gcode_state(const std::string& gcode) {
     relative_mode_.store(saved_gcode_relative_.load());
     return std::nullopt;
 }
@@ -919,7 +957,8 @@ MoonrakerClientMock::gcode_restore_gcode_state(const std::string& gcode) {
 // Klipper maps Tn to ACTIVATE_EXTRUDER for multi-extruder setups;
 // toolchanger plugins override Tn with physical tool change logic.
 // The mock simulates the result: dispatch toolhead.extruder status update.
-MoonrakerClientMock::GcodeResult MoonrakerClientMock::gcode_tool_change(const std::string& gcode) {
+MoonrakerClientMock::Impl::GcodeResult
+MoonrakerClientMock::Impl::gcode_tool_change(const std::string& gcode) {
     try {
         int tool_index = std::stoi(gcode.substr(1));
         // Build extruder name: T0 -> "extruder", T1 -> "extruder1", T2 -> "extruder2", ...
@@ -934,6 +973,14 @@ MoonrakerClientMock::GcodeResult MoonrakerClientMock::gcode_tool_change(const st
         if (is_mock_toolchanger()) {
             toolchanger_tool_ = tool_index;
             status["toolchanger"] = {{"tool_number", tool_index}};
+            toolchanger_tool_.store(tool_index);
+            double part = fan_speed_.load() / 255.0;
+            {
+                std::lock_guard<std::mutex> lock(fan_mutex_);
+                if (auto it = fan_speeds_.find("fan"); it != fan_speeds_.end())
+                    part = it->second;
+            }
+            status.merge_patch(toolchanger_fan_status(part));
         }
         dispatch_status_update(status);
     } catch (...) {
@@ -944,8 +991,8 @@ MoonrakerClientMock::GcodeResult MoonrakerClientMock::gcode_tool_change(const st
 
 // Parse print job commands (delegate to unified internal handlers)
 // SDCARD_PRINT_FILE FILENAME=xxx - Start printing a file
-MoonrakerClientMock::GcodeResult
-MoonrakerClientMock::gcode_sdcard_print_file(const std::string& gcode) {
+MoonrakerClientMock::Impl::GcodeResult
+MoonrakerClientMock::Impl::gcode_sdcard_print_file(const std::string& gcode) {
     size_t filename_pos = gcode.find("FILENAME=");
     if (filename_pos != std::string::npos) {
         size_t start = filename_pos + 9;
@@ -971,33 +1018,36 @@ MoonrakerClientMock::gcode_sdcard_print_file(const std::string& gcode) {
 }
 
 // PAUSE - Pause current print
-MoonrakerClientMock::GcodeResult MoonrakerClientMock::gcode_pause(const std::string&) {
+MoonrakerClientMock::Impl::GcodeResult MoonrakerClientMock::Impl::gcode_pause(const std::string&) {
     pause_print_internal();
     return std::nullopt;
 }
 
 // RESUME - Resume paused print
-MoonrakerClientMock::GcodeResult MoonrakerClientMock::gcode_resume(const std::string&) {
+MoonrakerClientMock::Impl::GcodeResult MoonrakerClientMock::Impl::gcode_resume(const std::string&) {
     resume_print_internal();
     return std::nullopt;
 }
 
 // CANCEL_PRINT - Cancel current print
-MoonrakerClientMock::GcodeResult MoonrakerClientMock::gcode_cancel_print(const std::string&) {
+MoonrakerClientMock::Impl::GcodeResult
+MoonrakerClientMock::Impl::gcode_cancel_print(const std::string&) {
     cancel_print_internal();
     reset_layer_pause();
     return std::nullopt;
 }
 
 // M112 - Emergency stop
-MoonrakerClientMock::GcodeResult MoonrakerClientMock::gcode_emergency_stop(const std::string&) {
+MoonrakerClientMock::Impl::GcodeResult
+MoonrakerClientMock::Impl::gcode_emergency_stop(const std::string&) {
     emergency_stop_internal();
     return std::nullopt;
 }
 
 // Fan control - M106/M107/SET_FAN_SPEED
 // M106 P0 S128 - Set fan index 0 to 50% (S is 0-255, P is fan index)
-MoonrakerClientMock::GcodeResult MoonrakerClientMock::gcode_fan_m106(const std::string& gcode) {
+MoonrakerClientMock::Impl::GcodeResult
+MoonrakerClientMock::Impl::gcode_fan_m106(const std::string& gcode) {
     int fan_index = 0;
     int speed_value = 0;
 
@@ -1033,7 +1083,8 @@ MoonrakerClientMock::GcodeResult MoonrakerClientMock::gcode_fan_m106(const std::
 }
 
 // M107 - Turn off fan
-MoonrakerClientMock::GcodeResult MoonrakerClientMock::gcode_fan_m107(const std::string& gcode) {
+MoonrakerClientMock::Impl::GcodeResult
+MoonrakerClientMock::Impl::gcode_fan_m107(const std::string& gcode) {
     int fan_index = 0;
 
     auto p_pos = gcode.find('P');
@@ -1053,8 +1104,8 @@ MoonrakerClientMock::GcodeResult MoonrakerClientMock::gcode_fan_m107(const std::
 
 // SET_FAN_SPEED - Klipper extended fan control
 // SET_FAN_SPEED FAN=nevermore SPEED=0.5
-MoonrakerClientMock::GcodeResult
-MoonrakerClientMock::gcode_set_fan_speed(const std::string& gcode) {
+MoonrakerClientMock::Impl::GcodeResult
+MoonrakerClientMock::Impl::gcode_set_fan_speed(const std::string& gcode) {
     std::string fan_name;
     double speed = 0.0;
 
@@ -1094,40 +1145,8 @@ MoonrakerClientMock::gcode_set_fan_speed(const std::string& gcode) {
 }
 
 // LED control - SET_LED LED=<name> RED=<0-1> GREEN=<0-1> BLUE=<0-1> [WHITE=<0-1>]
-MoonrakerClientMock::PressureAdvance
-MoonrakerClientMock::pressure_advance_for(const std::string& extruder) const {
-    std::lock_guard<std::mutex> lock(pressure_advance_mutex_);
-    auto it = pressure_advance_.find(extruder);
-    return it == pressure_advance_.end() ? PressureAdvance{} : it->second;
-}
-
-MoonrakerClientMock::GcodeResult
-MoonrakerClientMock::gcode_set_pressure_advance(const std::string& gcode) {
-    // Klipper defaults EXTRUDER to the active one; the mock prints on "extruder".
-    const std::string extruder =
-        helix::gcode::gcode_param_value(gcode, "EXTRUDER").value_or("extruder");
-    PressureAdvance pa = pressure_advance_for(extruder);
-    if (auto v = helix::gcode::gcode_param_value(gcode, "ADVANCE")) {
-        pa.advance = std::max(0.0, std::strtod(v->c_str(), nullptr));
-    }
-    if (auto v = helix::gcode::gcode_param_value(gcode, "SMOOTH_TIME")) {
-        pa.smooth_time = std::max(0.0, std::strtod(v->c_str(), nullptr));
-    }
-    {
-        std::lock_guard<std::mutex> lock(pressure_advance_mutex_);
-        pressure_advance_[extruder] = pa;
-    }
-    spdlog::info("[MoonrakerClientMock] SET_PRESSURE_ADVANCE {} ADVANCE={:.4f} SMOOTH_TIME={:.4f}",
-                 extruder, pa.advance, pa.smooth_time);
-    dispatch_status_update(
-        {{extruder, {{"pressure_advance", pa.advance}, {"smooth_time", pa.smooth_time}}}});
-    // Klipper's own acknowledgement, so console consumers see the same text.
-    dispatch_gcode_response(fmt::format("pressure_advance: {:.6f}", pa.advance));
-    dispatch_gcode_response(fmt::format("pressure_advance_smooth_time: {:.6f}", pa.smooth_time));
-    return std::nullopt;
-}
-
-MoonrakerClientMock::GcodeResult MoonrakerClientMock::gcode_set_led(const std::string& gcode) {
+MoonrakerClientMock::Impl::GcodeResult
+MoonrakerClientMock::Impl::gcode_set_led(const std::string& gcode) {
     std::string led_name;
     auto led_pos = gcode.find("LED=");
     if (led_pos != std::string::npos) {
@@ -1203,8 +1222,8 @@ MoonrakerClientMock::GcodeResult MoonrakerClientMock::gcode_set_led(const std::s
     return std::nullopt;
 }
 
-MoonrakerClientMock::GcodeResult
-MoonrakerClientMock::gcode_exclude_object(const std::string& gcode) {
+MoonrakerClientMock::Impl::GcodeResult
+MoonrakerClientMock::Impl::gcode_exclude_object(const std::string& gcode) {
     size_t name_pos = gcode.find("NAME=");
     if (name_pos != std::string::npos) {
         size_t start = name_pos + 5;
@@ -1260,8 +1279,8 @@ MoonrakerClientMock::gcode_exclude_object(const std::string& gcode) {
 }
 
 // EXCLUDE_OBJECT_DEFINE - Register objects for the print
-MoonrakerClientMock::GcodeResult
-MoonrakerClientMock::gcode_exclude_object_define(const std::string& gcode) {
+MoonrakerClientMock::Impl::GcodeResult
+MoonrakerClientMock::Impl::gcode_exclude_object_define(const std::string& gcode) {
     size_t name_pos = gcode.find("NAME=");
     if (name_pos != std::string::npos) {
         size_t start = name_pos + 5;
@@ -1285,8 +1304,8 @@ MoonrakerClientMock::gcode_exclude_object_define(const std::string& gcode) {
 }
 
 // SET_LED_EFFECT EFFECT=<name> [STOP=1] - Enable one LED effect, or stop one
-MoonrakerClientMock::GcodeResult
-MoonrakerClientMock::gcode_set_led_effect(const std::string& gcode) {
+MoonrakerClientMock::Impl::GcodeResult
+MoonrakerClientMock::Impl::gcode_set_led_effect(const std::string& gcode) {
     size_t effect_pos = gcode.find("EFFECT=");
     if (effect_pos != std::string::npos) {
         size_t start = effect_pos + 7;
@@ -1379,7 +1398,8 @@ MoonrakerClientMock::gcode_set_led_effect(const std::string& gcode) {
 }
 
 // STOP_LED_EFFECTS - Disable all LED effects
-MoonrakerClientMock::GcodeResult MoonrakerClientMock::gcode_stop_led_effects(const std::string&) {
+MoonrakerClientMock::Impl::GcodeResult
+MoonrakerClientMock::Impl::gcode_stop_led_effects(const std::string&) {
     spdlog::info("[MoonrakerClientMock] STOP_LED_EFFECTS: disabling all effects");
 
     json effect_status = json::object();
@@ -1419,7 +1439,7 @@ MoonrakerClientMock::GcodeResult MoonrakerClientMock::gcode_stop_led_effects(con
 // its message text). The vendor handlers come first because they match the
 // command token exactly and must claim bare words such as OPEN and T<n> before
 // the substring checks can.
-int MoonrakerClientMock::gcode_script(const std::string& raw_gcode) {
+int MoonrakerClientMock::Impl::gcode_script_body(const std::string& raw_gcode) {
     spdlog::trace("[MoonrakerClientMock] Mock gcode_script: {}", raw_gcode);
 
     // Record for test inspection (ordered history of every script handled).
@@ -1442,12 +1462,13 @@ int MoonrakerClientMock::gcode_script(const std::string& raw_gcode) {
 
     gcode_skip_wrappers(g);
     gcode_layer_pause(g);
+    gcode_led_idle(g);
     if (is_mock_ifs_module() &&
-        (r = gcode_each_command(g, &MoonrakerClientMock::apply_ifs_module_gcode))) {
+        (r = gcode_each_command(g, &MoonrakerClientMock::Impl::apply_ifs_module_gcode))) {
         return *r;
     }
     if (is_mock_zmod_ifs() &&
-        (r = gcode_each_command(g, &MoonrakerClientMock::apply_ifs_jacker_gcode))) {
+        (r = gcode_each_command(g, &MoonrakerClientMock::Impl::apply_ifs_jacker_gcode))) {
         return *r;
     }
     if (is_mock_medusahc() && (r = gcode_medusa(g))) {
@@ -1459,13 +1480,16 @@ int MoonrakerClientMock::gcode_script(const std::string& raw_gcode) {
     if (is_mock_reforge_afc() && (r = gcode_reforge_afc(g))) {
         return *r;
     }
-    if (is_mock_afc_boxturtle() && (r = gcode_afc_boxturtle(g))) {
+    if (is_mock_afc_rig() && (r = gcode_afc_rig(g))) {
         return *r;
     }
     if (is_mock_u1_snapswap() && (r = gcode_u1_snapswap(g))) {
         return *r;
     }
     if (mock_toolchanger_selected() && !is_mock_reforge_afc() && (r = gcode_toolchanger(g))) {
+        return *r;
+    }
+    if (material_zoffset_mock() != MaterialZOffsetMock::None && (r = gcode_material_zoffset(g))) {
         return *r;
     }
     if ((r = gcode_respond(raw_gcode))) {
@@ -1486,6 +1510,9 @@ int MoonrakerClientMock::gcode_script(const std::string& raw_gcode) {
     if (is_mock_lane_status() && (r = gcode_lane_status(g))) {
         return *r;
     }
+    if (is_mock_ace() && (r = gcode_ace(g))) {
+        return *r;
+    }
     if ((r = gcode_happy_hare(g))) {
         return *r;
     }
@@ -1493,6 +1520,15 @@ int MoonrakerClientMock::gcode_script(const std::string& raw_gcode) {
         return *r;
     }
     if ((r = gcode_u1_purifier(g))) {
+        return *r;
+    }
+    if ((r = gcode_u1_phase_stepping(g))) {
+        return *r;
+    }
+    if ((r = gcode_u1_machine_state(g))) {
+        return *r;
+    }
+    if ((r = gcode_ff_vds(g))) {
         return *r;
     }
 
@@ -1607,11 +1643,33 @@ int MoonrakerClientMock::gcode_script(const std::string& raw_gcode) {
         spdlog::info("[MoonrakerClientMock] MEASURE_AXES_NOISE");
         dispatch_measure_axes_noise_response();
     }
-    if (has_token(g, "SET_PRESSURE_ADVANCE")) {
+    if (is_command(g, "TUNING_TOWER")) {
+        if (auto tower = gcode_tuning_tower(g)) {
+            return *tower;
+        }
+    } else if (has_token(g, "SET_PRESSURE_ADVANCE")) {
         gcode_set_pressure_advance(g);
+    }
+    if (is_command(g, "PRINT_PA_TOWER")) {
+        if (auto tower = gcode_print_pa_tower(g)) {
+            return *tower;
+        }
     }
     if (has_token(g, "SET_LED")) {
         gcode_set_led(g);
+    }
+    if (is_command(g, "SET_NOZZLE_DIAMETER") && printer_type_ == PrinterType::CREALITY_K2_PLUS) {
+        // The K2's live nozzle size: changed at once, nothing staged for a restart.
+        const auto at = g.find("VALUE=");
+        const double mm = at == std::string::npos ? 0.0 : std::atof(g.c_str() + at + 6);
+        if (mm > 0.0) {
+            {
+                std::lock_guard<std::mutex> lock(nozzle_cal_mutex_);
+                fitted_nozzles_[0].diameter_mm = mm;
+            }
+            dispatch_status_update({{"extruder", {{"nozzle_diameter", mm}}}});
+            spdlog::info("[MoonrakerClientMock] SET_NOZZLE_DIAMETER: {}", mm);
+        }
     }
 
     if (has_token(g, "FIRMWARE_RESTART")) {
@@ -1620,8 +1678,25 @@ int MoonrakerClientMock::gcode_script(const std::string& raw_gcode) {
         trigger_restart(/*is_firmware=*/false);
     }
 
-    if (has_token(g, "PROBE_CALIBRATE") || has_token(g, "Z_ENDSTOP_CALIBRATE")) {
+    // Both only stage the new value; the running Klipper keeps the old one
+    // until a restart.
+    if (has_token(g, "Z_OFFSET_APPLY_PROBE")) {
+        stage_config_change("probe", "z_offset", "0.000");
+    }
+    if (has_token(g, "Z_OFFSET_APPLY_ENDSTOP")) {
+        stage_config_change("stepper_z", "position_endstop", "0.000");
+    }
+    // The scan probes' calibrations open the same manual probe for a paper
+    // test: Cartographer's SCAN_CALIBRATE (METHOD=manual is its default),
+    // BEACON_CALIBRATE and Klipper's PROBE_EDDY_CURRENT_CALIBRATE all start
+    // a ManualProbeHelper.
+    if (has_token(g, "PROBE_CALIBRATE") || has_token(g, "Z_ENDSTOP_CALIBRATE") ||
+        has_token(g, "CARTOGRAPHER_SCAN_CALIBRATE") || has_token(g, "BEACON_CALIBRATE") ||
+        has_token(g, "PROBE_EDDY_CURRENT_CALIBRATE")) {
         gcode_probe_calibrate(g);
+    }
+    if (is_command(g, "MOTOR_CALIBRATE")) {
+        gcode_motor_calibrate(g);
     }
     if (has_token(g, "TESTZ") && (r = gcode_testz(g))) {
         return *r;

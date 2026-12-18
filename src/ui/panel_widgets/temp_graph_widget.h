@@ -37,10 +37,6 @@ class TempGraphWidget : public PanelWidget {
     void set_config(const nlohmann::json& config) override;
     void attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) override;
     void detach() override;
-    std::string get_component_name() const override;
-    const char* id() const override {
-        return instance_id_.c_str();
-    }
     void on_size_changed(int colspan, int rowspan, int width_px, int height_px) override;
     void on_activate() override;
     void on_deactivate() override;
@@ -68,6 +64,7 @@ class TempGraphWidget : public PanelWidget {
     static void config_swatch_cb(lv_event_t* e);
     static void config_series_switch_cb(lv_event_t* e);
     static void config_follow_switch_cb(lv_event_t* e);
+    static void config_follow_tool_switch_cb(lv_event_t* e);
 
   private:
     void build_default_config();
@@ -90,6 +87,18 @@ class TempGraphWidget : public PanelWidget {
     /// controller. Used by on_activate() to detect when the overlay snapshot
     /// has drifted and a rebuild is needed (follow mode only).
     std::string current_visibility_signature() const;
+    /// The nozzle a follow-active-tool graph draws: the extruder the mounted
+    /// tool heats; with the carriage empty, the one it drew last; before any,
+    /// the printer's active extruder.
+    std::string followed_extruder() const;
+    /// Draw the followed nozzle's series and hide the other nozzles'; each
+    /// keeps recording its own history.
+    void apply_followed_tool();
+    /// Following the active tool takes effect only with several nozzles.
+    bool follows_active_tool() const;
+    /// A config this widget built follows the active tool once the printer has
+    /// several nozzles; returns true when it just started to.
+    bool adopt_follow_default();
 
     /// Tear down and rebuild the controller against the current config_,
     /// snapshotting the container pointers first (detach() nulls them).
@@ -111,7 +120,6 @@ class TempGraphWidget : public PanelWidget {
     /// instance does not rebuild on behalf of its previous attach.
     void cancel_discovery_rebuild();
 
-    std::string instance_id_;
     nlohmann::json config_;
 
     helix::ui::WidgetRef widget_obj_;
@@ -125,6 +133,14 @@ class TempGraphWidget : public PanelWidget {
     /// on the full-screen TempGraphOverlay. When false, the card uses the
     /// per-sensor `enabled` flags from `config_["sensors"]`.
     bool follow_overlay_ = false;
+    /// config "nozzle_tool_override" is "auto": of the nozzles, only the active
+    /// tool's draws (the Print Status widget's key and choice). Otherwise the
+    /// sensor list's own on/off choices decide.
+    bool follow_active_tool_ = false;
+    std::string followed_extruder_;
+    /// config_ is the default this widget built, not one saved or chosen.
+    bool default_config_built_ = false;
+    ObserverGuard active_tool_observer_;
 
     /// Signature applied during the most recent attach(); compared in
     /// on_activate() to decide whether to rebuild.
@@ -136,6 +152,7 @@ class TempGraphWidget : public PanelWidget {
     ObserverGuard extruder_version_observer_;
     ObserverGuard language_observer_;
     ObserverGuard tool_number_style_observer_;
+    ObserverGuard tools_version_observer_;
 
     /// Rename every series to its display name in the current language.
     void refresh_series_names();
@@ -155,6 +172,7 @@ class TempGraphWidget : public PanelWidget {
         void cycle_color(size_t idx);
         void set_series_on(size_t idx, bool on);
         void set_follow(bool on);
+        void set_follow_tool(bool on);
 
         const char* get_name() const override {
             return "Temperature Graph Config";
@@ -178,7 +196,7 @@ class TempGraphWidget : public PanelWidget {
         struct SensorRow {
             std::string name;    ///< Klipper sensor key
             std::string display; ///< Human-readable name
-            int color_idx = 0;   ///< Index into kTempGraphSeriesColors palette
+            int color_idx = 0;   ///< Index into the series palette (temp_graph_series_color)
         };
 
         /// Publish one subject slot per series (name, colour, on/off) and the

@@ -92,9 +92,7 @@ INITEOF
     chmod +x "$INSTALL_DIR/config/helixscreen.init"
 }
 
-# =============================================================================
 # install_service_systemd
-# =============================================================================
 
 @test "install_service_systemd: copies and templates service file" {
     create_service_template
@@ -167,9 +165,7 @@ INITEOF
     grep -q "Group=mks" "$dest"
 }
 
-# =============================================================================
 # install_service_sysv
-# =============================================================================
 
 @test "install_service_sysv: copies init script and sets executable" {
     create_init_template
@@ -195,6 +191,69 @@ INITEOF
     grep -q "DAEMON_DIR=\"$INSTALL_DIR\"" "$INIT_SCRIPT_DEST"
 }
 
+@test "install_service_sysv: an init path that links into a mod tree keeps its link and names INSTALL_DIR" {
+    # Z-Mod links /etc/init.d/S80helixscreen to a script in its own tree and
+    # re-creates that link at every boot, so the boot path runs the link target.
+    create_init_template
+    local target="$BATS_TEST_TMPDIR/zmod/.shell/root/S80helixscreen"
+    mkdir -p "$(dirname "$target")"
+    printf '#!/bin/sh\nDAEMON_DIR="/srv/helixscreen"\n' > "$target"
+    INIT_SCRIPT_DEST="$BATS_TEST_TMPDIR/etc/init.d/S80helixscreen"
+    ln -s "$target" "$INIT_SCRIPT_DEST"
+
+    install_service_sysv
+
+    [ -L "$INIT_SCRIPT_DEST" ]
+    grep -q "DAEMON_DIR=\"$INSTALL_DIR\"" "$target"
+    [ -x "$target" ]
+}
+
+@test "install_service_sysv: a relative init link keeps its link and its target names INSTALL_DIR" {
+    create_init_template
+    local target="$BATS_TEST_TMPDIR/zmod/.shell/root/S80helixscreen"
+    mkdir -p "$(dirname "$target")"
+    printf '#!/bin/sh\nDAEMON_DIR="/srv/helixscreen"\n' > "$target"
+    INIT_SCRIPT_DEST="$BATS_TEST_TMPDIR/etc/init.d/S80helixscreen"
+    ln -s ../../zmod/.shell/root/S80helixscreen "$INIT_SCRIPT_DEST"
+
+    install_service_sysv
+
+    [ -L "$INIT_SCRIPT_DEST" ]
+    [ "$(readlink "$INIT_SCRIPT_DEST")" = ../../zmod/.shell/root/S80helixscreen ]
+    grep -q "DAEMON_DIR=\"$INSTALL_DIR\"" "$target"
+}
+
+@test "install_service_sysv: an init that hands off to the install's own script is left alone" {
+    # Z-Mod's S80helixscreen execs the install's config/helixscreen.init
+    # (ghzserg/zmod#824); the file is Z-Mod's, reached through its boot-time link.
+    create_init_template
+    local target="$BATS_TEST_TMPDIR/zmod/.shell/root/S80helixscreen"
+    mkdir -p "$(dirname "$target")"
+    printf '#!/bin/sh\nINIT=%s/config/helixscreen.init\n[ -f "$INIT" ] || exit 0\nexec sh "$INIT" "$@"\n' \
+        "$INSTALL_DIR" > "$target"
+    local before
+    before=$(cat "$target")
+    INIT_SCRIPT_DEST="$BATS_TEST_TMPDIR/etc/init.d/S80helixscreen"
+    mkdir -p "$(dirname "$INIT_SCRIPT_DEST")"
+    ln -s "$target" "$INIT_SCRIPT_DEST"
+
+    install_service_sysv
+
+    [ -L "$INIT_SCRIPT_DEST" ]
+    [ "$(cat "$target")" = "$before" ]
+}
+
+@test "install_service_sysv: a hand-off to another install's script is replaced" {
+    create_init_template
+    INIT_SCRIPT_DEST="$BATS_TEST_TMPDIR/etc/init.d/S80helixscreen"
+    mkdir -p "$(dirname "$INIT_SCRIPT_DEST")"
+    printf '#!/bin/sh\nexec sh /elsewhere/config/helixscreen.init "$@"\n' > "$INIT_SCRIPT_DEST"
+
+    install_service_sysv
+
+    grep -q "DAEMON_DIR=\"$INSTALL_DIR\"" "$INIT_SCRIPT_DEST"
+}
+
 @test "install_service_sysv: uses correct INIT_SCRIPT_DEST" {
     create_init_template
     INIT_SCRIPT_DEST="$BATS_TEST_TMPDIR/etc/init.d/S80helixscreen"
@@ -205,9 +264,7 @@ INITEOF
     [ -f "$BATS_TEST_TMPDIR/etc/init.d/S80helixscreen" ]
 }
 
-# =============================================================================
 # Self-update: stale PLATFORM_HOOKS path migration
-# =============================================================================
 
 # Helper: seed an already-installed init script at INIT_SCRIPT_DEST with
 # the pre-2026-04-20 buggy PLATFORM_HOOKS path (wrong 'assets/config/' prefix).
@@ -271,6 +328,134 @@ OKEOF
     [ "$before" = "$after" ]
 }
 
+@test "install_service_sysv: self-update adds the add-on tool directories to a bare PATH line" {
+    cat > "$INIT_SCRIPT_DEST" << 'PATHEOF'
+#!/bin/sh
+export PATH="/usr/sbin:/usr/bin:/sbin:/bin:${PATH:-}"
+platform_pre_start() { echo "zmod-custom" > /tmp/marker; }
+PATHEOF
+    HELIX_SELF_UPDATE=1
+
+    install_service_sysv
+
+    grep -qxF 'export PATH="/usr/sbin:/usr/bin:/sbin:/bin:${PATH:-}:/usr/local/bin:/opt/bin:/opt/sbin"' "$INIT_SCRIPT_DEST"
+    grep -q 'zmod-custom' "$INIT_SCRIPT_DEST"
+}
+
+@test "install_service_sysv: self-update leaves a customized PATH line alone" {
+    cat > "$INIT_SCRIPT_DEST" << 'PATHEOF'
+#!/bin/sh
+export PATH="/usr/sbin:/usr/bin:/sbin:/bin:/custom/bin:${PATH:-}"
+PATHEOF
+    local before
+    before=$(md5sum "$INIT_SCRIPT_DEST" | awk '{print $1}')
+    HELIX_SELF_UPDATE=1
+
+    install_service_sysv
+
+    [ "$before" = "$(md5sum "$INIT_SCRIPT_DEST" | awk '{print $1}')" ]
+}
+
+# A sed that behaves like BusyBox sed before 1.37 on a full filesystem: under
+# -i it leaves an empty file at the name it was given and exits 0.
+fake_sed_that_empties_on_write() {
+    mkdir -p "$BATS_TEST_TMPDIR/fakebin"
+    cat > "$BATS_TEST_TMPDIR/fakebin/sed" << 'SEDEOF'
+#!/bin/sh
+for last; do :; done
+: > "$last"
+exit 0
+SEDEOF
+    chmod +x "$BATS_TEST_TMPDIR/fakebin/sed"
+    PATH="$BATS_TEST_TMPDIR/fakebin:$PATH"
+}
+
+seed_bare_path_init() {
+    cat > "$INIT_SCRIPT_DEST" << 'PATHEOF'
+#!/bin/sh
+export PATH="/usr/sbin:/usr/bin:/sbin:/bin:${PATH:-}"
+platform_pre_start() { echo "zmod-custom" > /tmp/marker; }
+PATHEOF
+    chmod 755 "$INIT_SCRIPT_DEST"
+}
+
+@test "install_service_sysv: a sed that writes nothing on a full disk leaves the init script byte-identical" {
+    seed_bare_path_init
+    local before
+    before=$(md5sum "$INIT_SCRIPT_DEST" | awk '{print $1}')
+    fake_sed_that_empties_on_write
+    HELIX_SELF_UPDATE=1
+
+    install_service_sysv
+
+    [ "$before" = "$(md5sum "$INIT_SCRIPT_DEST" | awk '{print $1}')" ]
+    [ -x "$INIT_SCRIPT_DEST" ]
+    [ -z "$(ls -A "$(dirname "$INIT_SCRIPT_DEST")" | grep -v '^S99helixscreen$')" ]
+}
+
+@test "_sed_inplace: reports a failed edit" {
+    seed_bare_path_init
+    fake_sed_that_empties_on_write
+
+    run _sed_inplace 's|bin|BIN|' "$INIT_SCRIPT_DEST"
+    [ "$status" -ne 0 ]
+}
+
+@test "_sed_inplace: a temp copy that cannot be created leaves the file untouched" {
+    seed_bare_path_init
+    local before
+    before=$(md5sum "$INIT_SCRIPT_DEST" | awk '{print $1}')
+    mkdir -p "$BATS_TEST_TMPDIR/fakebin"
+    printf '#!/bin/sh\necho "cp: No space left on device" >&2\nexit 1\n' > "$BATS_TEST_TMPDIR/fakebin/cp"
+    chmod +x "$BATS_TEST_TMPDIR/fakebin/cp"
+    PATH="$BATS_TEST_TMPDIR/fakebin:$PATH"
+
+    run _sed_inplace 's|bin|BIN|' "$INIT_SCRIPT_DEST"
+
+    [ "$status" -ne 0 ]
+    [ "$before" = "$(md5sum "$INIT_SCRIPT_DEST" | awk '{print $1}')" ]
+    [ -z "$(ls -A "$(dirname "$INIT_SCRIPT_DEST")" | grep -v '^S99helixscreen$')" ]
+}
+
+@test "_sed_inplace: an edit that changes nothing does not replace the file" {
+    seed_bare_path_init
+    local inode
+    inode=$(stat -c %i "$INIT_SCRIPT_DEST")
+
+    run _sed_inplace 's|no-such-text|other|' "$INIT_SCRIPT_DEST"
+
+    [ "$status" -eq 0 ]
+    [ "$inode" = "$(stat -c %i "$INIT_SCRIPT_DEST")" ]
+    [ -z "$(ls -A "$(dirname "$INIT_SCRIPT_DEST")" | grep -v '^S99helixscreen$')" ]
+}
+
+@test "install_service_sysv: the bare PATH rewrite keeps the init script executable" {
+    seed_bare_path_init
+    HELIX_SELF_UPDATE=1
+
+    install_service_sysv
+
+    grep -qxF 'export PATH="/usr/sbin:/usr/bin:/sbin:/bin:${PATH:-}:/usr/local/bin:/opt/bin:/opt/sbin"' "$INIT_SCRIPT_DEST"
+    [ "$(stat -c %a "$INIT_SCRIPT_DEST")" = 755 ]
+    [ -z "$(ls -A "$(dirname "$INIT_SCRIPT_DEST")" | grep -v '^S99helixscreen$')" ]
+}
+
+@test "install_service_sysv: the bare PATH rewrite edits a symlinked init script at its target" {
+    local target="$BATS_TEST_TMPDIR/mod/S80helixscreen"
+    mkdir -p "$(dirname "$target")"
+    seed_bare_path_init
+    mv "$INIT_SCRIPT_DEST" "$target"
+    ln -s "$target" "$INIT_SCRIPT_DEST"
+    HELIX_SELF_UPDATE=1
+
+    install_service_sysv
+
+    [ -L "$INIT_SCRIPT_DEST" ]
+    [ "$(readlink "$INIT_SCRIPT_DEST")" = "$target" ]
+    grep -qxF 'export PATH="/usr/sbin:/usr/bin:/sbin:/bin:${PATH:-}:/usr/local/bin:/opt/bin:/opt/sbin"' "$target"
+    [ -x "$target" ]
+}
+
 @test "install_service_sysv: self-update does not overwrite init script from tarball" {
     # Core #314 guarantee: self-update must NOT clobber the installed init
     # script with the fresh tarball copy, even while doing the surgical sed.
@@ -295,9 +480,7 @@ OKEOF
     ! grep -q 'assets/config/platform/hooks\.sh' "$INIT_SCRIPT_DEST"
 }
 
-# =============================================================================
 # install_service (dispatcher)
-# =============================================================================
 
 @test "install_service: INIT_SYSTEM=systemd calls systemd path" {
     INIT_SYSTEM="systemd"
@@ -320,14 +503,12 @@ OKEOF
     [ -x "$INIT_SCRIPT_DEST" ]
 }
 
-# =============================================================================
 # install_service: mod-managed host
 #
 # The mod does not start the payload, so the installer installs its own
 # service. set_install_paths points INIT_SCRIPT_DEST at the mod chroot's
 # /etc/init.d; install_service must take the ordinary SysV path and land the
 # script there, creating the directory, which a stock rig does not have.
-# =============================================================================
 
 @test "install_service: mod-managed host installs into the chroot init.d" {
     HOST_SERVICE_MECHANISM="mod-managed"
@@ -388,9 +569,7 @@ OKEOF
     [ -f "$INIT_SCRIPT_DEST" ]
 }
 
-# =============================================================================
 # stop_service
-# =============================================================================
 
 @test "stop_service: systemd calls systemctl stop" {
     INIT_SYSTEM="systemd"
@@ -470,9 +649,7 @@ ALTEOF
     [ "$status" -eq 0 ]
 }
 
-# =============================================================================
 # deploy_platform_hooks
-# =============================================================================
 
 @test "deploy_platform_hooks: copies hooks file for known platform" {
     local hooks_src="$INSTALL_DIR/assets/config/platform/hooks-pi.sh"
@@ -493,7 +670,7 @@ ALTEOF
 }
 
 # Regression: tarball ships hooks under assets/config/platform/, not config/platform/.
-# Before the fix, deploy_platform_hooks looked in config/platform/ and silently
+# deploy_platform_hooks must not look in config/platform/: that silently
 # emitted "No platform hooks for: <platform>" on every sysv install because the
 # tarball never put anything there.
 @test "deploy_platform_hooks: looks under assets/config/platform (not legacy config/platform)" {
@@ -538,9 +715,7 @@ EOF
     [ -f "$INSTALL_DIR/platform/hooks.sh" ]
 }
 
-# =============================================================================
 # fix_install_ownership
-# =============================================================================
 
 @test "fix_install_ownership: non-root user chowns config directory" {
     KLIPPER_USER="biqu"
@@ -662,9 +837,7 @@ EOF
     [ "$status" -eq 0 ]
 }
 
-# =============================================================================
 # fix_user_config_ownership
-# =============================================================================
 
 # printer_data/config/helixscreen with the contents a root-run install leaves.
 # The payload ships the rule script in config/.
@@ -781,9 +954,7 @@ stage_user_config_dir() {
     [ "$fix" -lt "$start" ]
 }
 
-# =============================================================================
 # fix-user-config-owner.sh and its start-time caller
-# =============================================================================
 
 # Real find against files this test user owns, so "nobody" is the wrong owner
 # and the current user is the right one. chown is always the mock.
@@ -873,6 +1044,23 @@ run_refresh_as() {
     run sh "$IDIR_REFRESH/config/refresh-service-units.sh"
 }
 
+# An update reaches the watcher units only through this refresh: the
+# Moonraker path runs it from the update unit, and every helixscreen start
+# runs it from ExecStartPre, the in-app self-update's included.
+@test "refresh-service-units: an update installs the release's watcher units" {
+    mkdir -p "$BATS_TEST_TMPDIR/opt/helixscreen/config"
+    cp "$WORKTREE_ROOT/config/helixscreen-update.service" \
+        "$WORKTREE_ROOT/config/helixscreen-update.path" "$BATS_TEST_TMPDIR/opt/helixscreen/config/"
+    run_refresh_as nobody
+    [ "$status" -eq 0 ]
+    local unit="$BATS_TEST_TMPDIR/units/helixscreen-update.service"
+    grep -qx 'SuccessExitStatus=SIGTERM' "$unit"
+    grep -q "$BATS_TEST_TMPDIR/opt/helixscreen/config/refresh-service-units.sh" "$unit"
+    run grep -nE '@@[A-Z_]+@@' "$unit" "$BATS_TEST_TMPDIR/units/helixscreen-update.path"
+    [ "$status" -eq 1 ]
+    grep -q 'ExecStartPre=+.*refresh-service-units.sh' "$WORKTREE_ROOT/config/helixscreen.service"
+}
+
 @test "refresh-service-units: repairs a wrongly owned config tree found under the service user's home" {
     run_refresh_as nobody
     [ "$status" -eq 0 ]
@@ -911,9 +1099,7 @@ run_refresh_as() {
     [ "$(cat "$CHOWN_LOG")" = "-Rh nobody:nobody $recorded" ]
 }
 
-# =============================================================================
 # _is_self_update / HELIX_SELF_UPDATE skip logic
-# =============================================================================
 
 @test "stop_service: sysv self-update skips stop" {
     INIT_SYSTEM="sysv"

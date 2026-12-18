@@ -787,10 +787,9 @@ EOF
 # A `data` hunk is visible with no build -- the binary reads ui_xml/ off the
 # source tree -- but the suite that judges it is still a compiled program, so
 # every catch2 run has to answer for the binary whether or not this hunk paid
-# for a build. The binary can be absent without this run having removed it:
-# `make test-build` drops it in prune-orphan-test-objs, a sibling prerequisite
-# of the link rather than a step before it, so a peer make in the same tree
-# removes what this one linked and still exits 0.
+# for a build. The binary can be absent without this run having removed it: a
+# peer make in the same tree drops it in prune-orphan-test-objs (whenever a
+# test source is gone) or clean-tests, after this run linked it.
 #
 # The zero-build property is the constraint on the answer. Giving `data` a build
 # would make the suite reachable and cost every XML hunk a compile and a

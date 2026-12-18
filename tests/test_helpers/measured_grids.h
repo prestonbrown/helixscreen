@@ -47,6 +47,21 @@ inline const std::vector<MeasuredGrid> kMeasuredGrids = {
     {"micro 320x240",            320,  240,   270,  232,   2,    8,  6},
     {"xxlarge portrait 1080x1920", 1080, 1920, 1056, 1756, 12,   14, 24},
     {"xxlarge portrait 1080x2400", 1080, 2400, 1056, 2236, 12,   14, 32},
+    // A panel under a UI scale lays out as its size divided by the scale, so it is
+    // pinned in layout pixels. 1080x2400 at 405 DPI (scale 1.8) measured content
+    // 1052x2120 and gutter 18 device px: the large tier's 10x20 grid.
+    {"large portrait 1080x2400 at 180%", 600, 1333, 584, 1178, 10, 10, 20},
+    {"ultrawide 1920x480",      1920,  480,  1830,  466,   5,   30,  8},
+    {"ultrawide 2560x720",      2560,  720,  2464,  700,  10,   34, 10},
+    // The iOS app lays out in SDL's logical size (native pixels less all four safe-area insets,
+    // halved), measured landscape in the iOS 18.6 simulator. The iPhone 16 (1101x558 logical,
+    // 245 DPI, scale 1.087) measured content 972x542 and gutter 5: in layout pixels, the medium
+    // tier's 14x8 grid. The iPad (A16) lays out exactly as the iPad Air 11.
+    {"ios iPhone SE 667x375",     667,  375,   583,  367,   2,   14, 10},
+    {"ios iPhone 16 1101x558 at 109%", 1013, 513, 894, 499, 5,   14,  8},
+    {"ios iPad mini 1133x719",   1133,  719,   981,  699,  10,   14, 10},
+    {"ios iPad 11in 1180x795",   1180,  795,  1028,  775,  10,   14, 10},
+    {"ios iPad Pro 13in 1376x1007", 1376, 1007, 1220,  983, 12,  16, 14},
 };
 // clang-format on
 

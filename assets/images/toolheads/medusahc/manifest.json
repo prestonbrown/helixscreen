@@ -1,0 +1,48 @@
+{
+  "id": "medusahc",
+  "aspect": 0.5812,
+  "tiers": {
+    "full": {
+      "width": 93,
+      "height": 160,
+      "back": "full.png",
+      "tint": "full_tint.png",
+      "shade": "full_shade.png",
+      "regions": {
+        "back_main": {
+          "color": "full_back_main.png",
+          "shade": "full_back_main_shade.png"
+        },
+        "back_accent": {
+          "color": "full_back_accent.png",
+          "shade": "full_back_accent_shade.png"
+        },
+        "back_panels": {
+          "color": "full_back_panels.png",
+          "shade": "full_back_panels_shade.png"
+        }
+      }
+    },
+    "path": {
+      "width": 42,
+      "height": 72,
+      "back": "path.png",
+      "tint": "path_tint.png",
+      "shade": "path_shade.png",
+      "regions": {
+        "back_main": {
+          "color": "path_back_main.png",
+          "shade": "path_back_main_shade.png"
+        },
+        "back_accent": {
+          "color": "path_back_accent.png",
+          "shade": "path_back_accent_shade.png"
+        },
+        "back_panels": {
+          "color": "path_back_panels.png",
+          "shade": "path_back_panels_shade.png"
+        }
+      }
+    }
+  }
+}

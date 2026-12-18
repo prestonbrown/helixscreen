@@ -31,21 +31,19 @@ struct PluginSwitchFeature {
     int min_version;
     /// The app does the feature itself when the plugin cannot
     bool has_fallback;
-    /// Acts on a print or a spool, so it is off until opted into
+    /// Acts on a print or the user's files, so it is off until opted into
     bool acts;
     const char* mode_subject;
     /// nullptr for a feature that owns its switch and publishes its own state
     const char* on_subject;
 };
 
-inline constexpr std::array<PluginSwitchFeature, 7> kPluginSwitchFeatures = {{
+inline constexpr std::array<PluginSwitchFeature, 6> kPluginSwitchFeatures = {{
     {kPlrFeatureName, kPlrFeatureMinVersion, false, true, "plugin_feature_mode_plr", nullptr},
     {kPrintHooksFeature, kPrintHooksMinVersion, true, true, "plugin_feature_mode_print_hooks",
      "plugin_feature_on_print_hooks"},
     {storage::kAutoCleanupFeature, storage::kAutoCleanupMinVersion, false, true,
      "plugin_feature_mode_storage_auto_cleanup", "plugin_feature_on_storage_auto_cleanup"},
-    {kFilamentAccountingFeature, kFilamentAccountingMinVersion, true, true,
-     "plugin_feature_mode_filament_accounting", "plugin_feature_on_filament_accounting"},
     {kPhotosFeature, kPhotosMinVersion, true, false, "plugin_feature_mode_photos",
      "plugin_feature_on_photos"},
     {kFitCheckFeature, kFitCheckMinVersion, false, true,
@@ -115,9 +113,7 @@ class PrinterPluginStatusState {
      */
     void deinit_subjects();
 
-    // ========================================================================
     // Setters
-    // ========================================================================
 
     /**
      * @brief Set helix plugin installed status
@@ -222,9 +218,7 @@ class PrinterPluginStatusState {
      */
     void set_helix_macros_restart_pending(bool pending);
 
-    // ========================================================================
     // Subject accessors
-    // ========================================================================
 
     /// -1 unknown, else a kHelixPlugin* value (0 absent, 1 installed and enabled)
     lv_subject_t* get_helix_plugin_installed_subject() {
@@ -309,9 +303,7 @@ class PrinterPluginStatusState {
         return &plr_saving_enabled_;
     }
 
-    // ========================================================================
     // Query methods
-    // ========================================================================
 
     /**
      * @brief Plugin presence as published, without collapsing the unknown
@@ -345,11 +337,12 @@ class PrinterPluginStatusState {
 
     helix::Subject plr_feature_state_{};
     helix::Subject helix_plugin_probe_seq_{};
+    helix::Subject firmware_supervised_{};
     helix::Subject plr_saving_enabled_{};
     helix::Subject plr_mesh_include_{};
     std::function<bool()> is_local_;
-    /// Never null. Held by pointer so printer_state.h, which holds this class by
-    /// value, compiles against json_fwd.h instead of the whole json library.
+    /// Never null. Held by pointer so this header compiles against json_fwd.h
+    /// instead of the whole json library.
     std::unique_ptr<nlohmann::json> stored_opt_ins_;
     std::array<helix::Subject, kPluginSwitchFeatures.size()> switch_mode_{};
     std::array<helix::Subject, kPluginSwitchFeatures.size()> switch_on_{};

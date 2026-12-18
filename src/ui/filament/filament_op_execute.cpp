@@ -9,8 +9,11 @@
 #include "ui_temperature_utils.h"
 
 #include "ams_backend.h"
+#include "ams_next_spool.h"
 #include "ams_print_routing.h"
 #include "ams_state.h"
+#include "ams_tool_park.h"
+#include "ams_unit_link.h"
 #include "app_globals.h"
 #include "core/update_queue.h"
 #include "filament_macro_profiles.h"
@@ -21,9 +24,11 @@
 #include "lvgl.h"
 #include "moonraker_api.h"
 #include "print_lifecycle_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "safety_settings_manager.h"
 #include "standard_macros.h"
+#include "system/usage_actions.h"
 #include "tool_state.h"
 #include "toolhead_homing.h"
 
@@ -36,9 +41,7 @@
 
 namespace helix::ui {
 
-// ============================================================================
 // Live-state half of the decision
-// ============================================================================
 
 OpNozzle resolve_op_nozzle(AmsBackend* backend, int slot, PrinterState& state,
                            const SafetyLimits& limits) {
@@ -57,7 +60,8 @@ OpNozzle resolve_op_nozzle(AmsBackend* backend, int slot, PrinterState& state,
 
     OpNozzle nozzle;
     nozzle.extruder = extruder;
-    nozzle.target_c = target ? temperature::deci_to_degrees(lv_subject_get_int(target)) : 0;
+    nozzle.target_c =
+        target ? helix::temperature_rules::deci_to_degrees(lv_subject_get_int(target)) : 0;
     nozzle.floor_c = temperature::extrusion_floor_c(limits, extruder);
     nozzle.ceiling_c = temperature::nozzle_max_temp_c(limits, extruder);
     return nozzle;
@@ -82,6 +86,9 @@ BackendCaps read_backend_caps(AmsBackend* backend, AmsSystemInfo& info_out, int 
     // is at the toolhead that no lane claims" makes the active-head sentinel a
     // resolvable unload target.
     caps.toolhead_unaccounted = backend->toolhead_filament_unaccounted().value_or(false);
+    if (target_slot >= 0) {
+        caps.lane_load_refusal = backend->can_load_lane(target_slot);
+    }
     return caps;
 }
 
@@ -107,11 +114,14 @@ FilamentHeadView read_filament_head_view(AmsBackend* backend, PrinterState& stat
     const AmsSystemInfo& sys = *snapshot;
     view.max_heads_per_op = backend->max_heads_per_filament_op();
     view.heads_dock = backend->carriage_can_be_empty();
-    view.supports_park = backend->supports_tool_park();
+    view.supports_park = usable_tool_park(backend) != nullptr;
     view.system_busy = sys.is_busy();
     view.print_blocks_op = print_blocks_filament_op(state.print_state().get_print_lifecycle(),
                                                     backend->filament_ops_self_home());
     view.print_blocks_load = print_blocks_load_now(backend, state);
+    if (const AmsError link = unit_link_refusal(*backend); !link.success()) {
+        view.link_refusal = link.user_msg;
+    }
     // Which head is on the carriage means something only where heads dock.
     if (view.heads_dock && sys.current_slot >= 0) {
         view.mounted_head = backend->head_for_slot(sys.current_slot).value_or(-1);
@@ -122,7 +132,17 @@ FilamentHeadView read_filament_head_view(AmsBackend* backend, PrinterState& stat
 
     const int count = backend->filament_head_count();
     view.heads.reserve(static_cast<size_t>(std::max(count, 0)));
+    // The slots feeding each head, read once: they decide both why a head has
+    // no source and which slot a sourceless head unloads through.
+    std::vector<std::vector<int>> feeding(static_cast<size_t>(std::max(count, 0)));
+    for (int slot = 0; slot < sys.total_slots; ++slot) {
+        const auto head = backend->head_for_slot(slot);
+        if (head && *head >= 0 && *head < count) {
+            feeding[static_cast<size_t>(*head)].push_back(slot);
+        }
+    }
     for (int head = 0; head < count; ++head) {
+        const std::vector<int>& lanes = feeding[static_cast<size_t>(head)];
         HeadState hs;
         hs.ops = backend->head_filament_ops(head);
         hs.source_slot = backend->head_source_slot(head, sys);
@@ -133,11 +153,19 @@ FilamentHeadView read_filament_head_view(AmsBackend* backend, PrinterState& stat
             }
         }
         hs.has_filament = backend->head_has_filament(head);
-        // A head with no assigned source still unloads through its own slot,
-        // where the slot of the same index feeds it.
+        // A head with no assigned source still unloads through the one slot
+        // that feeds it, where only one does.
         hs.unload_slot = hs.source_slot;
-        if (!hs.unload_slot && backend->head_for_slot(head) == head) {
-            hs.unload_slot = head;
+        if (!hs.source_slot) {
+            hs.source_gap = lanes.size() > 1 ? SourceGap::SeveralLanes : SourceGap::Unassigned;
+            if (lanes.size() > 1) {
+                for (int lane : lanes) {
+                    hs.lane_options.push_back({lane, slot_presence(backend->get_slot_info(lane))});
+                }
+            }
+            if (lanes.size() == 1) {
+                hs.unload_slot = lanes.front();
+            }
         }
         view.heads.push_back(std::move(hs));
     }
@@ -178,15 +206,22 @@ bool read_unload_target_loaded(AmsBackend* backend, const AmsSystemInfo& info, i
            backend->slot_filament_parked_in_toolhead(target_slot);
 }
 
+OpButtonGating read_external_spool_gating(AmsBackend* backend, PrintState lifecycle) {
+    AmsSystemInfo info;
+    if (backend)
+        info = backend->get_system_info();
+    return compute_op_button_gating(build_external_spool_gating_state(
+        read_unload_target_loaded(backend, info, kExternalSpoolSlot), backend && info.is_busy(),
+        lifecycle, backend && backend->filament_ops_self_home()));
+}
+
 FilamentOpPlan plan_live_unload(const BackendCaps& caps, int target_slot, bool target_is_loaded) {
     const auto& macro_info = StandardMacros::instance().get(StandardMacroSlot::UnloadFilament);
     return plan_unload(caps, target_slot, target_is_loaded, !macro_info.is_empty(),
                        macro_info.get_source() == MacroSource::CONFIGURED);
 }
 
-// ============================================================================
 // Preheat
-// ============================================================================
 
 PreheatSkip preheat_skip_reason(const FilamentOpPlan& plan, StandardMacroSlot slot,
                                 AmsBackend* backend) {
@@ -243,9 +278,7 @@ const char* preheat_skip_name(PreheatSkip reason) {
     return "none";
 }
 
-// ============================================================================
 // Homing
-// ============================================================================
 
 bool prerequisite_home_needed(FilamentTier tier, bool toolhead_homed, bool backend_delegates_homing,
                               bool macro_needs_home_first) {
@@ -276,9 +309,7 @@ bool needs_prerequisite_home(const FilamentOpPlan& plan, StandardMacroSlot slot,
     return prerequisite_home_needed(plan.tier, toolhead_homed, delegates, macro_needs_home);
 }
 
-// ============================================================================
 // Surface hooks
-// ============================================================================
 
 namespace {
 
@@ -503,9 +534,9 @@ void report_op_error(const MoonrakerError& error, const char* what) {
         return;
     }
     if (std::string(what) == "load") {
-        helix::ui::notify_error_tr(TR_NOOP("Failed to load filament: {}"), error);
+        helix::notify_error_tr(TR_NOOP("Failed to load filament: {}"), error);
     } else {
-        helix::ui::notify_error_tr(TR_NOOP("Failed to unload: {}"), error);
+        helix::notify_error_tr(TR_NOOP("Failed to unload: {}"), error);
     }
 }
 
@@ -529,9 +560,7 @@ void send_after_before_macro(const FilamentOpSurface& surface, const FilamentOpP
 
 } // namespace
 
-// ============================================================================
 // Load
-// ============================================================================
 
 // backend/slot resolution stays with each caller: a dialog whose only target is
 // the backend's own active slot does not generalize to every surface.
@@ -617,6 +646,11 @@ void dispatch_load(AmsBackend* backend, int slot, const FilamentOpSurface& surfa
         // leaving a surface stuck in a phantom "busy" (bundle 9KRXZ62P).
         if (surface.on_refused) {
             surface.on_refused(plan);
+            return;
+        }
+        if (plan.refusal == helix::ui::FilamentRefusal::BackendRefused) {
+            spdlog::info("{} Load of slot {} refused by the backend", log_tag, slot);
+            helix::ui::notify_ams_warning(plan.backend_refusal);
             return;
         }
         // SelectSlot: no lane resolved, and a surface with no picker cannot
@@ -726,6 +760,7 @@ void execute_filament_load(AmsBackend* backend, int slot, const FilamentOpSurfac
         dispatch_load(backend, slot, surface, plan, 0);
         return;
     }
+    helix::usage::count(helix::usage::Action::FilamentLoadUi);
     const PreheatSkip skip = preheat_skip_reason(plan, StandardMacroSlot::LoadFilament, backend);
     preheat_then(
         FilamentHeatOp::Load, skip, slot, surface,
@@ -741,9 +776,7 @@ void execute_filament_load(AmsBackend* backend, int slot, const FilamentOpSurfac
         });
 }
 
-// ============================================================================
 // Unload
-// ============================================================================
 
 // target_is_loaded is a caller-supplied input rather than recomputed here — see
 // unload_target_is_loaded()'s doc comment for why callers must not each answer
@@ -889,6 +922,7 @@ void execute_filament_unload(AmsBackend* backend, int slot, bool target_is_loade
         dispatch_unload(backend, slot, surface, plan, 0);
         return;
     }
+    helix::usage::count(helix::usage::Action::FilamentUnloadUi);
     const PreheatSkip skip = preheat_skip_reason(plan, StandardMacroSlot::UnloadFilament, backend);
     preheat_then(
         FilamentHeatOp::Unload, skip, slot, surface,
@@ -902,9 +936,7 @@ void execute_filament_unload(AmsBackend* backend, int slot, bool target_is_loade
         });
 }
 
-// ============================================================================
 // Purge
-// ============================================================================
 
 void run_after_purge_preamble(helix::IMoonrakerAPI* api, const char* log_tag,
                               std::function<void()> purge,
@@ -944,7 +976,7 @@ void dispatch_purge(const char* log_tag, FilamentOpTicket ticket) {
     const auto purge_failed = [log_tag, ticket](const MoonrakerError& err) {
         heat_failed(ticket);
         spdlog::error("{} Failed to purge: {}", log_tag, err.message);
-        helix::ui::notify_error_tr(TR_NOOP("Failed to purge: {}"), err);
+        helix::notify_error_tr(TR_NOOP("Failed to purge: {}"), err);
     };
 
     // Two tiers, not three: no AmsBackend exposes a purge entry point, so there
@@ -998,6 +1030,7 @@ void execute_filament_purge(const char* log_tag) {
     if (!get_moonraker_api()) {
         return;
     }
+    helix::usage::count(helix::usage::Action::FilamentPurge);
     // A purge pushes whatever is already in the melt zone: the loaded lane names it.
     AmsBackend* backend = AmsState::instance().get_backend();
     FilamentOpSurface surface;
@@ -1008,5 +1041,33 @@ void execute_filament_purge(const char* log_tag) {
         [log_tag](FilamentOpTicket ticket) { dispatch_purge(log_tag, ticket); },
         [log_tag](FilamentOpTicket ticket) { dispatch_purge(log_tag, ticket); });
 }
+
+#if HELIX_HAS_AMS_DEVICE_EXTRAS
+helix::INextSpoolAssign* next_spool_assign() {
+    AmsBackend* backend = AmsState::instance().get_backend();
+    return backend ? backend->as<helix::INextSpoolAssign>() : nullptr;
+}
+
+bool assign_next_load(int spool_id) {
+    helix::INextSpoolAssign* next = next_spool_assign();
+    if (!next) {
+        NOTIFY_WARNING("{}", lv_tr("No Multi-Filament System connected"));
+        return false;
+    }
+    const AmsError result = next->assign_next_spool(spool_id);
+    if (!result.success()) {
+        notify_ams_error(result, spool_id > 0 ? lv_tr("Assign to next load failed")
+                                              : lv_tr("Cancel next load failed"));
+        return false;
+    }
+    // A system that shows the pending spool says so in its own status line;
+    // one that does not gets the only confirmation there will be.
+    if (spool_id > 0 && !next->reports_pending_next_spool()) {
+        NOTIFY_INFO("{}", fmt::format(fmt::runtime(lv_tr("Spool #{} goes to the next lane loaded")),
+                                      spool_id));
+    }
+    return true;
+}
+#endif // HELIX_HAS_AMS_DEVICE_EXTRAS
 
 } // namespace helix::ui

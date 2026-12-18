@@ -56,11 +56,12 @@ void ThemeManager::init() {
 
     register_style_configs();
 
-    // If palettes weren't explicitly set, apply sensible Nord defaults
-    // This ensures tests and fallback scenarios have readable colors
+    // A palette nobody set gets Nord defaults, so tests and fallbacks have readable colors.
+    // One color alone cannot tell: a theme may set black text on a light background.
     auto is_palette_empty = [](const ThemePalette& p) {
-        // Check if text color is unset (all zeros = black = likely uninitialized)
-        return p.text.red == 0 && p.text.green == 0 && p.text.blue == 0;
+        auto black = [](lv_color_t c) { return c.red == 0 && c.green == 0 && c.blue == 0; };
+        return black(p.text) && black(p.screen_bg) && black(p.card_bg) && black(p.primary) &&
+               black(p.danger);
     };
 
     if (is_palette_empty(dark_palette_)) {
@@ -93,7 +94,6 @@ void ThemeManager::init() {
         light_palette_.border = lv_color_hex(0xD8DEE9);     // Nord Snow Storm
     }
 
-    // Apply current palette
     apply_palette(dark_mode_ ? dark_palette_ : light_palette_);
     initialized_ = true;
 }
@@ -115,13 +115,11 @@ lv_style_t* ThemeManager::get_style(StyleRole role) {
 void ThemeManager::register_style_configs() {
     using namespace style_configs;
 
-    // Initialize all styles
     for (size_t i = 0; i < styles_.size(); ++i) {
         styles_[i].role = static_cast<StyleRole>(i);
         lv_style_init(&styles_[i].style);
     }
 
-    // Register configure functions
     styles_[static_cast<size_t>(StyleRole::Card)].configure = configure_card;
     styles_[static_cast<size_t>(StyleRole::Dialog)].configure = configure_dialog;
     styles_[static_cast<size_t>(StyleRole::ObjBase)].configure = configure_obj_base;
@@ -130,6 +128,12 @@ void ThemeManager::register_style_configs() {
     styles_[static_cast<size_t>(StyleRole::Pressed)].configure = configure_pressed;
     styles_[static_cast<size_t>(StyleRole::CardPressed)].configure = helix::configure_card_pressed;
     styles_[static_cast<size_t>(StyleRole::Focused)].configure = configure_focused;
+    styles_[static_cast<size_t>(StyleRole::FocusRing)].configure = helix::configure_focus_ring;
+    styles_[static_cast<size_t>(StyleRole::FocusEdit)].configure = helix::configure_focus_edit;
+    styles_[static_cast<size_t>(StyleRole::FocusKnob)].configure = helix::configure_focus_knob;
+    styles_[static_cast<size_t>(StyleRole::FocusKnobEdit)].configure =
+        helix::configure_focus_knob_edit;
+    styles_[static_cast<size_t>(StyleRole::FocusTrack)].configure = helix::configure_focus_track;
 
     styles_[static_cast<size_t>(StyleRole::TextPrimary)].configure = configure_text_primary;
     styles_[static_cast<size_t>(StyleRole::TextMuted)].configure = configure_text_muted;
@@ -155,6 +159,18 @@ void ThemeManager::register_style_configs() {
     styles_[static_cast<size_t>(StyleRole::ButtonOutline)].configure = configure_button_outline;
     styles_[static_cast<size_t>(StyleRole::ButtonSuccess)].configure = configure_button_success;
     styles_[static_cast<size_t>(StyleRole::ButtonWarning)].configure = configure_button_warning;
+    styles_[static_cast<size_t>(StyleRole::ButtonPrimarySolid)].configure =
+        helix::configure_button_solid<&ThemePalette::primary>;
+    styles_[static_cast<size_t>(StyleRole::ButtonSecondarySolid)].configure =
+        helix::configure_button_solid<&ThemePalette::secondary>;
+    styles_[static_cast<size_t>(StyleRole::ButtonTertiarySolid)].configure =
+        helix::configure_button_solid<&ThemePalette::tertiary>;
+    styles_[static_cast<size_t>(StyleRole::ButtonDangerSolid)].configure =
+        helix::configure_button_solid<&ThemePalette::danger>;
+    styles_[static_cast<size_t>(StyleRole::ButtonSuccessSolid)].configure =
+        helix::configure_button_solid<&ThemePalette::success>;
+    styles_[static_cast<size_t>(StyleRole::ButtonWarningSolid)].configure =
+        helix::configure_button_solid<&ThemePalette::warning>;
     styles_[static_cast<size_t>(StyleRole::ButtonDisabled)].configure = configure_button_disabled;
     styles_[static_cast<size_t>(StyleRole::ButtonPressed)].configure = configure_button_pressed;
 
@@ -169,6 +185,10 @@ void ThemeManager::register_style_configs() {
     styles_[static_cast<size_t>(StyleRole::Slider)].configure = configure_slider;
     styles_[static_cast<size_t>(StyleRole::Spinner)].configure = configure_spinner;
     styles_[static_cast<size_t>(StyleRole::Arc)].configure = configure_arc;
+    styles_[static_cast<size_t>(StyleRole::ProgressTrack)].configure =
+        helix::configure_progress_track;
+    styles_[static_cast<size_t>(StyleRole::ProgressIndicator)].configure =
+        helix::configure_progress_indicator;
 }
 
 void ThemeManager::apply_palette(const ThemePalette& palette) {
@@ -215,14 +235,12 @@ void ThemeManager::set_dark_mode(bool dark) {
 void ThemeManager::set_palettes(const ThemePalette& light, const ThemePalette& dark) {
     light_palette_ = light;
     dark_palette_ = dark;
-    // Update current palette if already initialized
     if (initialized_) {
         apply_palette(dark_mode_ ? dark_palette_ : light_palette_);
     }
 }
 
 lv_color_t ThemeManager::get_color(std::string_view name) const {
-    // Map name to palette field
     if (name == "screen_bg")
         return current_palette_.screen_bg;
     if (name == "overlay_bg")

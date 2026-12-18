@@ -97,6 +97,7 @@
 </template>
 
 <script setup lang="ts">
+import { useReleasesStore } from '@/stores/releases'
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import type { ChartOptions } from 'chart.js'
@@ -114,6 +115,7 @@ import { formatRate } from '@/utils/format'
 import { barChartHeight, todayUtc, trimPartialDays } from '@/utils/series'
 import { groupVersionRates, type Grouped } from '@/utils/versions'
 
+const releases = useReleasesStore()
 const crashes = useDashData(api.getCrashes)
 const stab = useDashData(api.getStability)
 const data = crashes.data
@@ -185,7 +187,8 @@ const byVersion = computed(() =>
       denominator: v.session_count,
       rate: v.rate
     })),
-    new Set(filters.expand)
+    new Set(filters.expand),
+    releases.known
   )
 )
 

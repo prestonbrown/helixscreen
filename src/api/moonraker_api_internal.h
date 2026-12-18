@@ -18,6 +18,7 @@
 #include "json_utils.h"
 #include "moonraker_api.h"
 #include "moonraker_validation.h"
+#include "platform_info.h"
 #include "spdlog/spdlog.h"
 #include "system/telemetry_manager.h"
 
@@ -28,6 +29,23 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <utility>
+
+namespace helix {
+
+/**
+ * @brief True when @p obj's "filament_weights" say what each extruder used.
+ *
+ * Cura's do not. Moonraker reads its ";Filament weight = [...]" line into them: the
+ * spool weight configured for every extruder in the printer profile, used or not. It
+ * sums the same weights into "filament_weight_total", so that states no used weight
+ * either (moonraker/components/file_manager/metadata.py, Cura.parse_filament_weights).
+ */
+inline bool weights_are_filament_used(const nlohmann::json& obj) {
+    return json_util::safe_string(obj, "slicer") != "Cura";
+}
+
+} // namespace helix
 
 namespace moonraker_internal {
 
@@ -87,6 +105,29 @@ inline void report_connection_error(const MoonrakerAPI::ErrorCallback& on_error,
 }
 
 /**
+ * @brief Refuse a write under Moonraker's config root while firmware supervises
+ *        HelixScreen (prestonbrown/helixscreen#2154)
+ *
+ * That firmware owns the Moonraker and Klipper configuration, so every feature that
+ * would upload, delete, copy or move a file there stops here, whichever panel asked.
+ *
+ * @return true when refused (on_error got PERMISSION_DENIED); the caller returns
+ */
+inline bool reject_supervised_config_write(const MoonrakerAPI::ErrorCallback& on_error,
+                                           std::string_view method, std::string_view root,
+                                           std::string_view path) {
+    if (!names_config_root(root, path) || !helix::firmware_supervised()) {
+        return false;
+    }
+    spdlog::warn("[Moonraker API] {}: refused writing {}/{}: the printer's firmware manages "
+                 "its configuration",
+                 method, root, path);
+    report_error(on_error, MoonrakerErrorType::PERMISSION_DENIED, method,
+                 helix::kFirmwareSupervisedConfigRefusal);
+    return true;
+}
+
+/**
  * @brief Report a parse error (convenience wrapper)
  *
  * @param on_error Error callback (may be nullptr)
@@ -99,9 +140,7 @@ inline void report_parse_error(const MoonrakerAPI::ErrorCallback& on_error, std:
     report_error(on_error, MoonrakerErrorType::PARSE_ERROR, method, message);
 }
 
-// ============================================================================
 // HTTP RESPONSE HANDLING
-// ============================================================================
 // Consolidates the repeated HTTP response validation pattern:
 // 1. Check for null response (connection lost)
 // 2. Map HTTP status codes to error types
@@ -197,9 +236,7 @@ inline bool handle_http_response(const std::shared_ptr<HttpResponse>& resp, std:
 }
 #endif // !HELIX_PLATFORM_ESP32
 
-// ============================================================================
 // JSON EXTRACTION HELPERS
-// ============================================================================
 // Null-safe JSON field extraction. Unlike json::value(), handles fields that
 // exist but are null, returning the default value in both cases. Plain numbers
 // go through helix::json_util (json_utils.h), which also coerces the JSON strings
@@ -229,7 +266,8 @@ inline uint32_t json_count_or_zero(const nlohmann::json& j, const char* key) {
  * @return Semicolon-delimited string, or empty if not present
  */
 inline std::string json_string_list_or(const nlohmann::json& obj, const char* key) {
-    if (!obj.contains(key))
+    const nlohmann::json* found = helix::json_util::find_member(obj, key);
+    if (!found)
         return {};
 
     auto join_array = [](const nlohmann::json& arr) -> std::string {
@@ -244,7 +282,7 @@ inline std::string json_string_list_or(const nlohmann::json& obj, const char* ke
         return joined;
     };
 
-    const auto& val = obj[key];
+    const auto& val = *found;
 
     if (val.is_array())
         return join_array(val);
@@ -269,7 +307,8 @@ inline std::string json_string_list_or(const nlohmann::json& obj, const char* ke
  * @brief Parse per-tool filament weight metadata into a vector of doubles.
  *
  * Slicers vary in how they expose per-tool filament usage. We accept:
- *   - "filament_weights" as a JSON array of numbers (grams)         — preferred
+ *   - "filament_weights" as a JSON array of numbers (grams)         — preferred,
+ *     where the slicer's weights say what was used (helix::weights_are_filament_used)
  *   - "filament_used"    as a JSON array of numbers (mm or grams)   — fallback
  *   - "filament_used"    as a comma/semicolon-delimited string       — fallback
  *
@@ -308,15 +347,17 @@ inline std::vector<double> parse_filament_weights(const nlohmann::json& obj) {
         return weights;
     };
 
-    if (obj.contains("filament_weights") && obj["filament_weights"].is_array()) {
-        return parse_array(obj["filament_weights"]);
+    if (helix::weights_are_filament_used(obj)) {
+        if (const auto* arr = helix::json_util::find_array(obj, "filament_weights")) {
+            return parse_array(*arr);
+        }
     }
-    if (obj.contains("filament_used") && obj["filament_used"].is_array()) {
-        return parse_array(obj["filament_used"]);
+    if (const auto* arr = helix::json_util::find_array(obj, "filament_used")) {
+        return parse_array(*arr);
     }
     std::vector<double> weights;
-    if (obj.contains("filament_used") && obj["filament_used"].is_string()) {
-        std::string used_str = obj["filament_used"].get<std::string>();
+    if (auto used = helix::json_util::read_field<std::string>(obj, "filament_used")) {
+        std::string used_str = std::move(*used);
         const char* delims = ";,";
         size_t pos = 0;
         while (pos < used_str.size()) {

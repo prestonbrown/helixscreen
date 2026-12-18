@@ -13,10 +13,10 @@
  * hook compares the caller's thread with UpdateQueue's main thread and acts
  * on the mode set here.
  *
- * Report mode is on under --test and in helix-tests; HELIX_LVGL_THREAD_CHECK
- * overrides it (docs/devel/ENVIRONMENT_VARIABLES.md). Release builds compile
- * the LVGL-side calls out (lv_conf.h LV_HELIX_THREAD_CHECK), so this module
- * is never reached there.
+ * Abort mode is on under --test and in helix-tests, off everywhere else;
+ * HELIX_LVGL_THREAD_CHECK overrides it (docs/devel/ENVIRONMENT_VARIABLES.md).
+ * Release builds compile the LVGL-side calls out (lv_conf.h
+ * LV_HELIX_THREAD_CHECK), so this module is never reached there.
  */
 
 #include <cstddef>
@@ -35,8 +35,8 @@ enum class Action { None, Report, Abort };
 /// whether this call site has been reported already.
 [[nodiscard]] Action decide(Mode mode, bool on_lvgl_thread, bool site_reported) noexcept;
 
-/// "off" / "report" / "abort" (as HELIX_LVGL_THREAD_CHECK spells them); null,
-/// empty or anything else yields @p fallback.
+/// "off" (or "0"), "report" or "abort" (as HELIX_LVGL_THREAD_CHECK spells
+/// them); null, empty or anything else yields @p fallback.
 [[nodiscard]] Mode parse_mode(const char* value, Mode fallback) noexcept;
 
 /// The mode HELIX_LVGL_THREAD_CHECK names, else @p fallback.

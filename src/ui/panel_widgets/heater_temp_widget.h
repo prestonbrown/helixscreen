@@ -38,10 +38,7 @@ class HeaterTempWidget : public TiledPanelWidget {
 
     struct Config {
         const char* widget_id; // PanelWidget id() (e.g. "bed_temperature")
-        const char* icon_name; // icon glyph name (exercised by tests; icon lookup
-                               // itself now goes through HeaterIconBinder's own
-                               // default_icon_name(heater))
-        const char* log_tag;   // spdlog prefix, e.g. "[BedTemperatureWidget]"
+        const char* log_tag;   // spdlog prefix, e.g. "[BedTempWidget]"
         TempGraphOverlay::Mode mode;
         SubjectGetter temp_getter;   // current temperature subject (exercised by tests)
         SubjectGetter target_getter; // target temperature subject (exercised by tests)
@@ -64,13 +61,6 @@ class HeaterTempWidget : public TiledPanelWidget {
     void on_hooked_root_deleted() override;
 
   public:
-    std::string get_component_name() const override {
-        return std::string("panel_widget_") + cfg_.widget_id;
-    }
-    const char* id() const override {
-        return instance_id_.c_str();
-    }
-
     const FullPageHost& full_page() const {
         return full_page_;
     }
@@ -78,14 +68,14 @@ class HeaterTempWidget : public TiledPanelWidget {
     // Shared XML event callback. All three heater components register their
     // distinct callback names (temp_clicked_cb / bed_temp_clicked_cb /
     // chamber_temp_clicked_cb) against this one function — the bound widget is
-    // recovered from per-callback user_data, so it knows which heater it is.
+    // recovered from the tile root's user_data (panel_widget_from_event), and
+    // its Config says which heater it is.
     static void clicked_cb(lv_event_t* e);
 
   private:
     PrinterState& printer_state_;
     TemperatureService* temp_control_panel_;
     Config cfg_;
-    std::string instance_id_;
     /// The heater's temperature overlay, hosted in place when this instance
     /// covers an extra page.
     FullPageHost full_page_;
@@ -99,8 +89,7 @@ class HeaterTempWidget : public TiledPanelWidget {
     // first member torn down, invalidating every captured token before any
     // observer destructs. Without this, queued observer callbacks captured
     // via tok.defer() see token.expired() == false after the observers are
-    // already gone and dereference a half-destroyed widget. See temp_stack_widget.h
-    // (commit 45abc8c2a, bundle AX3CKAKB).
+    // already gone and dereference a half-destroyed widget. See temp_stack_widget.h.
     helix::AsyncLifetimeGuard lifetime_;
 
     void handle_temp_clicked();

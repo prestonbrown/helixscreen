@@ -31,7 +31,6 @@ void open_filament_controls() {
 
 FilamentOpsWidget::FilamentOpsWidget(const std::string& instance_id)
     : TiledPanelWidget(instance_id, TileSizing::Content{"", "", "Filament", false}),
-      instance_id_(instance_id),
       full_page_(sizing_, kFilamentOpsFunction,
                  []() -> FullPageContent& { return get_global_filament_panel(); }) {}
 

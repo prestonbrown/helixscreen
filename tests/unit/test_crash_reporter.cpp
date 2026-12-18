@@ -29,9 +29,7 @@
 using json = nlohmann::json;
 namespace fs = std::filesystem;
 
-// ============================================================================
 // Fixture: isolated temp directory and its own CrashReporter
-// ============================================================================
 
 // Friend-class access pattern (L065): keep test-only knobs out of the
 // production CrashReporter API.
@@ -63,13 +61,14 @@ class CrashReporterTestFixture {
 
     void write_crash_file(int signal = 11, const std::string& name = "SIGSEGV",
                           const std::string& version = "0.9.9",
-                          const std::vector<std::string>& bt = {"0x400abc", "0x400def"}) {
+                          const std::vector<std::string>& bt = {"0x400abc", "0x400def"},
+                          long timestamp = 1707350400) {
         std::string crash_path = (temp_dir_ / "crash.txt").string();
         std::ofstream ofs(crash_path);
         ofs << "signal:" << signal << "\n";
         ofs << "name:" << name << "\n";
         ofs << "version:" << version << "\n";
-        ofs << "timestamp:1707350400\n";
+        ofs << "timestamp:" << timestamp << "\n";
         ofs << "uptime:3600\n";
         for (const auto& addr : bt) {
             ofs << "bt:" << addr << "\n";
@@ -85,9 +84,7 @@ class CrashReporterTestFixture {
     CrashReporter cr;
 };
 
-// ============================================================================
 // Detection Tests [crash_reporter]
-// ============================================================================
 
 TEST_CASE_METHOD(CrashReporterTestFixture,
                  "CrashReporter: has_crash_report returns true when crash.txt exists",
@@ -112,9 +109,7 @@ TEST_CASE_METHOD(CrashReporterTestFixture,
     REQUIRE_FALSE(cr.has_crash_report());
 }
 
-// ============================================================================
 // Report Collection [crash_reporter]
-// ============================================================================
 
 TEST_CASE_METHOD(CrashReporterTestFixture,
                  "CrashReporter: collect_report parses signal from crash.txt", "[crash_reporter]") {
@@ -179,6 +174,145 @@ TEST_CASE_METHOD(CrashReporterTestFixture,
     CHECK(cr.report_to_json(report)["recorded_by"] == "watchdog");
     CHECK(cr.report_to_text(report).find("by the watchdog") != std::string::npos);
     CHECK(cr.generate_github_url(report).find("watchdog") != std::string::npos);
+}
+
+TEST_CASE_METHOD(CrashReporterTestFixture,
+                 "CrashReporter: an OOM kill is reported as one, with the kernel's account",
+                 "[crash_reporter][oom_kill]") {
+    namespace cr_rec = helix::crash_record;
+    cr_rec::KillEvidence ev;
+    ev.uptime_sec = 16720;
+    ev.peak_rss_kb = 48072;
+    ev.meminfo = "MemTotal:         984740 kB\nMemAvailable:     127100 kB\n";
+    ev.at_start = {3, -1};
+    ev.at_death = {4, -1};
+    ev.oom = cr_rec::OomInvocation{"kworker/0:1", "usbnet_deferred_kevent", 3};
+    REQUIRE(cr_rec::write_record_if_absent(
+        (temp_dir_ / "crash.txt").string(),
+        cr_rec::format_kill_record(ev, "1.2.3", 1707350400, "watchdog"), 0));
+
+    auto report = cr.collect_report();
+    CHECK(report.kill.cause == "oom_kill_on_system");
+    CHECK(report.kill.is_oom());
+
+    const auto j = cr.report_to_json(report);
+    CHECK(j.value("kill_cause", "") == "oom_kill_on_system");
+    CHECK(j.value("kill_oom_invoker", "") == "kworker/0:1");
+    CHECK(j.value("kill_oom_function", "") == "usbnet_deferred_kevent");
+    CHECK(j.value("kill_oom_order", -1) == 3);
+    CHECK(j.value("kill_peak_rss_kb", -1) == 48072);
+    CHECK(j.value("kill_mem_total_kb", -1) == 984740);
+    CHECK(j.value("kill_mem_available_kb", -1) == 127100);
+
+    const std::string summary = "Killed by the kernel OOM killer (invoked by kworker/0:1 in "
+                                "usbnet_deferred_kevent, order 3)";
+    CHECK(cr.report_to_text(report).find(summary) != std::string::npos);
+    CHECK(cr.generate_github_url(report).find("Killed+by+the+kernel+OOM+killer") !=
+          std::string::npos);
+
+    // Without meminfo the text names only what it has.
+    report.kill.mem_total_kb = -1;
+    report.kill.mem_available_kb = -1;
+    const std::string text = cr.report_to_text(report);
+    CHECK(text.find("Peak RSS:  48072 kB\n") != std::string::npos);
+    CHECK(text.find("-1") == std::string::npos);
+}
+
+TEST_CASE_METHOD(CrashReporterTestFixture,
+                 "CrashReporter: an OOM kill says which memory cgroup's limit bounded it",
+                 "[crash_reporter][oom_kill]") {
+    namespace cr_rec = helix::crash_record;
+    cr_rec::KillEvidence ev;
+    ev.at_start = {3, 0, 0};
+    ev.at_death = {4, 1, 1};
+    ev.oom = cr_rec::OomInvocation{"python3",          "try_charge_memcg",     0,
+                                   "CONSTRAINT_MEMCG", "/ext/firmware-config", 65536};
+    REQUIRE(cr_rec::write_record_if_absent(
+        (temp_dir_ / "crash.txt").string(),
+        cr_rec::format_kill_record(ev, "1.2.3", 1707350400, "watchdog"), 0));
+
+    auto report = cr.collect_report();
+    CHECK(report.kill.cause == "oom_kill_in_cgroup");
+    const auto j = cr.report_to_json(report);
+    CHECK(j.value("kill_oom_constraint", "") == "CONSTRAINT_MEMCG");
+    CHECK(j.value("kill_oom_memcg", "") == "/ext/firmware-config");
+    CHECK(j.value("kill_oom_memcg_limit_kb", -1LL) == 65536);
+
+    const std::string scope = "memory cgroup `/ext/firmware-config`, limit 65536 kB";
+    CHECK(cr.oom_scope_summary(report) == scope);
+    CHECK(cr.report_to_text(report).find("OOM scope: " + scope) != std::string::npos);
+
+    // A path GitHub would turn into a mention or a link stays inside the code span.
+    for (const std::string path : {"/@x", "/www.evil.example"}) {
+        report.kill.oom_memcg = path;
+        CHECK(cr.oom_scope_summary(report).rfind("memory cgroup `" + path + "`", 0) == 0);
+    }
+
+    report.kill.oom_constraint = "CONSTRAINT_NONE";
+    CHECK(cr.oom_scope_summary(report) == "the whole machine");
+    report.kill.cgroup_mem_peak_kb = 65532;
+    CHECK(cr.oom_scope_summary(report) == "the whole machine; the app's cgroup peaked at 65532 kB");
+    CHECK(cr.report_to_json(report).value("kill_cgroup_mem_peak_kb", -1LL) == 65532);
+    report.kill.oom_constraint.clear();
+    CHECK(cr.oom_scope_summary(report).empty());
+}
+
+TEST_CASE_METHOD(CrashReporterTestFixture,
+                 "CrashReporter: an OOM kill carries the CMA and GPU memory the watchdog read",
+                 "[crash_reporter][oom_kill]") {
+    namespace cr_rec = helix::crash_record;
+    cr_rec::KillEvidence ev;
+    ev.peak_rss_kb = 175008;
+    ev.meminfo = "MemTotal:         747836 kB\nMemFree:          401000 kB\n"
+                 "MemAvailable:     432700 kB\nShmem:              9000 kB\n"
+                 "AnonPages:        120000 kB\nCmaTotal:         262144 kB\n"
+                 "CmaFree:          250000 kB\n";
+    ev.at_start = {3, -1};
+    ev.at_death = {4, -1};
+    cr_rec::note_gpu_sample(ev, {"v3d vc4", 131072});
+    cr_rec::note_gpu_sample(ev, {"v3d vc4", 98304});
+    REQUIRE(cr_rec::write_record_if_absent(
+        (temp_dir_ / "crash.txt").string(),
+        cr_rec::format_kill_record(ev, "1.2.3", 1707350400, "watchdog"), 0));
+
+    auto report = cr.collect_report();
+    const auto j = cr.report_to_json(report);
+    CHECK(j.value("kill_mem_free_kb", -1) == 401000);
+    CHECK(j.value("kill_mem_cma_total_kb", -1) == 262144);
+    CHECK(j.value("kill_mem_cma_free_kb", -1) == 250000);
+    CHECK(j.value("kill_mem_shmem_kb", -1) == 9000);
+    CHECK(j.value("kill_mem_anon_kb", -1) == 120000);
+    CHECK(j.value("kill_gpu_drivers", "") == "v3d vc4");
+    CHECK(j.value("kill_gpu_mem_kb", -1) == 98304);
+    CHECK(j.value("kill_gpu_mem_peak_kb", -1) == 131072);
+
+    const std::string text = cr.report_to_text(report);
+    CHECK(text.find("CMA free:  250000 kB of 262144 kB after the kill\n") != std::string::npos);
+    CHECK(text.find("GPU:       v3d vc4, 98304 kB at the last sample, peak 131072 kB\n") !=
+          std::string::npos);
+
+    // A driver that prints no memory: the drivers alone, no -1.
+    report.kill.gpu_mem_kb = -1;
+    report.kill.gpu_mem_peak_kb = -1;
+    const std::string bare = cr.report_to_text(report);
+    CHECK(bare.find("GPU:       v3d vc4\n") != std::string::npos);
+    CHECK(bare.find("-1") == std::string::npos);
+}
+
+TEST_CASE_METHOD(CrashReporterTestFixture,
+                 "CrashReporter: a SIGKILL no OOM counter explains is not called an OOM kill",
+                 "[crash_reporter][oom_kill]") {
+    namespace cr_rec = helix::crash_record;
+    cr_rec::KillEvidence ev;
+    REQUIRE(cr_rec::write_record_if_absent(
+        (temp_dir_ / "crash.txt").string(),
+        cr_rec::format_kill_record(ev, "1.2.3", 1707350400, "watchdog"), 0));
+
+    auto report = cr.collect_report();
+    CHECK(report.kill.cause == "unknown");
+    CHECK_FALSE(report.kill.is_oom());
+    CHECK(cr.report_to_json(report).value("kill_cause", "") == "unknown");
+    CHECK(cr.report_to_text(report).find("OOM killer") == std::string::npos);
 }
 
 // An AD5X debug bundle (v0.99.53) shipped a crash.txt
@@ -264,9 +398,7 @@ TEST_CASE_METHOD(CrashReporterTestFixture, "CrashReporter: crash reports carry t
     CHECK(cr.report_to_text(report).find(report.platform + " / creator5-pro") != std::string::npos);
 }
 
-// ============================================================================
 // Log Tail [crash_reporter]
-// ============================================================================
 
 TEST_CASE_METHOD(CrashReporterTestFixture, "CrashReporter: get_log_tail returns last 50 lines",
                  "[crash_reporter]") {
@@ -355,9 +487,44 @@ TEST_CASE_METHOD(CrashReporterTestFixture,
     REQUIRE(report.log_tail.find("only_post_crash_2") != std::string::npos);
 }
 
-// ============================================================================
+// A syslog line carries no year. Each line takes the year that puts it nearest
+// the crash. Every line below sits a day or more from the crash, so no timezone
+// moves one across it.
+TEST_CASE_METHOD(CrashReporterTestFixture,
+                 "CrashReporter: a January crash keeps the previous December's syslog lines",
+                 "[crash_reporter][log_tail]") {
+    // 2026-01-02T03:55:36Z
+    write_crash_file(11, "SIGSEGV", "0.9.9", {"0x400abc"}, 1767326136);
+    std::string content;
+    content += "Dec 31 23:59:59 printer helix-screen[100]: pre_crash_december\n";
+    content += "Jan  1 00:00:01 printer helix-screen[100]: pre_crash_january\n";
+    content += "Jan  3 00:00:00 printer helix-screen[100]: post_crash_after_restart\n";
+    write_log_file(content);
+
+    auto report = cr.collect_report();
+
+    REQUIRE(report.log_tail.find("pre_crash_december") != std::string::npos);
+    REQUIRE(report.log_tail.find("pre_crash_january") != std::string::npos);
+    REQUIRE(report.log_tail.find("post_crash_after_restart") == std::string::npos);
+}
+
+TEST_CASE_METHOD(CrashReporterTestFixture,
+                 "CrashReporter: a December crash drops the next January's syslog lines",
+                 "[crash_reporter][log_tail]") {
+    // 2025-12-30T12:00:00Z
+    write_crash_file(11, "SIGSEGV", "0.9.9", {"0x400abc"}, 1767096000);
+    std::string content;
+    content += "Dec 29 00:00:00 printer helix-screen[100]: pre_crash_december\n";
+    content += "Jan  2 00:00:00 printer helix-screen[100]: post_crash_after_restart\n";
+    write_log_file(content);
+
+    auto report = cr.collect_report();
+
+    REQUIRE(report.log_tail.find("pre_crash_december") != std::string::npos);
+    REQUIRE(report.log_tail.find("post_crash_after_restart") == std::string::npos);
+}
+
 // Report Formatting [crash_reporter]
-// ============================================================================
 
 TEST_CASE_METHOD(CrashReporterTestFixture,
                  "CrashReporter: report_to_json includes all required fields", "[crash_reporter]") {
@@ -462,9 +629,7 @@ TEST_CASE_METHOD(CrashReporterTestFixture, "CrashReporter: report_to_text includ
     REQUIRE(text.find("Version") != std::string::npos);
 }
 
-// ============================================================================
 // GitHub URL Generation [crash_reporter]
-// ============================================================================
 
 TEST_CASE_METHOD(CrashReporterTestFixture, "CrashReporter: the GitHub issue body names the board",
                  "[crash_reporter]") {
@@ -530,9 +695,7 @@ TEST_CASE_METHOD(CrashReporterTestFixture,
     REQUIRE(url.find("https://github.com") == 0);
 }
 
-// ============================================================================
 // File Save [crash_reporter]
-// ============================================================================
 
 TEST_CASE_METHOD(CrashReporterTestFixture,
                  "CrashReporter: save_to_file creates crash_report.txt in config dir",
@@ -591,16 +754,7 @@ TEST_CASE_METHOD(CrashReporterTestFixture, "CrashReporter: save_to_file returns 
     cr.init(temp_dir_.string());
 }
 
-// ============================================================================
 // Singleton Lifecycle [crash_reporter]
-// ============================================================================
-
-TEST_CASE_METHOD(CrashReporterTestFixture,
-                 "CrashReporter: init with config_dir sets crash file path", "[crash_reporter]") {
-    // Write crash file and verify it is detected via the configured path
-    write_crash_file();
-    REQUIRE(cr.has_crash_report());
-}
 
 TEST_CASE_METHOD(CrashReporterTestFixture, "CrashReporter: re-init resets state cleanly",
                  "[crash_reporter]") {
@@ -642,9 +796,7 @@ TEST_CASE_METHOD(CrashReporterTestFixture, "CrashReporter: shutdown clears state
     cr.init(temp_dir_.string());
 }
 
-// ============================================================================
 // Fingerprint & Deduplication [crash_reporter]
-// ============================================================================
 
 TEST_CASE_METHOD(CrashReporterTestFixture, "CrashReporter: fingerprint matches server-side formula",
                  "[crash_reporter]") {
@@ -704,9 +856,7 @@ TEST_CASE_METHOD(CrashReporterTestFixture,
     helix::CrashHistory::instance().shutdown();
 }
 
-// ============================================================================
-// Phase 2: Fault Info & Register State in CrashReport [crash_reporter]
-// ============================================================================
+// Fault Info & Register State in CrashReport [crash_reporter]
 
 /// Helper to write a V2 crash file with fault/register fields
 void write_crash_file_v2(const fs::path& dir, int signal = 11, const std::string& name = "SIGSEGV",
@@ -825,9 +975,7 @@ TEST_CASE_METHOD(CrashReporterTestFixture, "CrashReporter: generate_github_url i
     REQUIRE(url.size() <= 2000);
 }
 
-// ============================================================================
-// Phase 3: Stack Dump, Extra Registers, Full Memory Map [crash_reporter]
-// ============================================================================
+// Stack Dump, Extra Registers, Full Memory Map [crash_reporter]
 
 /// Helper to write a V3 crash file with stack dump, extra registers, and memory map
 void write_crash_file_v3(const fs::path& dir) {
@@ -919,9 +1067,7 @@ TEST_CASE_METHOD(CrashReporterTestFixture,
     REQUIRE(j["memory_map"].size() == 3);
 }
 
-// ============================================================================
 // Heap snapshot clock plausibility
-// ============================================================================
 //
 // The snapshot is taken by the running process, so its age can never exceed the
 // process uptime. One debug bundle reported 120036989ms (33.3h) against a 9.8h

@@ -22,9 +22,7 @@
 using json = nlohmann::json;
 namespace fs = std::filesystem;
 
-// ============================================================================
 // Fixture: isolated temp directory with singleton reset
-// ============================================================================
 
 class CrashHistoryTestFixture {
   public:
@@ -64,9 +62,7 @@ class CrashHistoryTestFixture {
     fs::path temp_dir_;
 };
 
-// ============================================================================
 // Basic Operations [crash_history]
-// ============================================================================
 
 TEST_CASE_METHOD(CrashHistoryTestFixture, "CrashHistory: starts empty after init",
                  "[crash_history]") {
@@ -128,9 +124,7 @@ TEST_CASE_METHOD(CrashHistoryTestFixture, "CrashHistory: multiple entries are or
     REQUIRE(entries[1].signal == 6);
 }
 
-// ============================================================================
 // FIFO Cap [crash_history]
-// ============================================================================
 
 TEST_CASE_METHOD(CrashHistoryTestFixture, "CrashHistory: caps at MAX_ENTRIES", "[crash_history]") {
     auto& ch = helix::CrashHistory::instance();
@@ -164,9 +158,7 @@ TEST_CASE_METHOD(CrashHistoryTestFixture, "CrashHistory: FIFO drops oldest entri
     REQUIRE(entries.back().github_issue == static_cast<int>(helix::CrashHistory::MAX_ENTRIES));
 }
 
-// ============================================================================
 // Persistence [crash_history]
-// ============================================================================
 
 TEST_CASE_METHOD(CrashHistoryTestFixture, "CrashHistory: persists to disk on add_entry",
                  "[crash_history]") {
@@ -231,9 +223,7 @@ TEST_CASE_METHOD(CrashHistoryTestFixture, "CrashHistory: handles corrupt file gr
     REQUIRE(ch.size() == 0);
 }
 
-// ============================================================================
 // JSON Serialization [crash_history]
-// ============================================================================
 
 TEST_CASE_METHOD(CrashHistoryTestFixture, "CrashHistory: to_json returns array",
                  "[crash_history]") {
@@ -299,9 +289,7 @@ TEST_CASE_METHOD(CrashHistoryTestFixture,
     REQUIRE(entries[0].fault_addr.empty());
 }
 
-// ============================================================================
 // Fingerprint & Deduplication [crash_history]
-// ============================================================================
 
 TEST_CASE("crash_fingerprint: standard format matches server formula", "[crash_history]") {
     auto fp = helix::crash_fingerprint("SIGSEGV", "0.10.12", "0x400abc");
@@ -386,9 +374,7 @@ TEST_CASE_METHOD(CrashHistoryTestFixture,
     REQUIRE_FALSE(ch.has_fingerprint("SIGSEGV/0.10.13/0x400abc"));
 }
 
-// ============================================================================
 // Safety [crash_history]
-// ============================================================================
 
 TEST_CASE_METHOD(CrashHistoryTestFixture, "CrashHistory: add_entry before init is safe",
                  "[crash_history]") {

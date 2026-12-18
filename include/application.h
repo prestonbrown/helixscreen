@@ -30,6 +30,10 @@
 namespace helix {
 class Config;
 }
+namespace helix::input {
+class VolumeKeyReader;
+} // namespace helix::input
+
 #if HELIX_HAS_PLUGINS
 namespace helix::plugin {
 class PluginHost;
@@ -86,6 +90,10 @@ class Application {
      */
     int run(int argc, char** argv);
 
+    /// Advances on every return to the foreground. On iOS an unlock is one, so
+    /// display sleep reads it to wake after the OS turned the screen off.
+    static int foreground_seq();
+
   private:
     /// Allow test-only accessor to reach protected/private members
     friend class ApplicationTestAccess;
@@ -123,7 +131,16 @@ class Application {
     // connection and the UI.
     void init_process_services();
     void init_sound_services();
+    void init_volume_keys();
     void init_monitoring_services();
+
+    /// True from the moment the platform says the app is entering the
+    /// background until it returns. Any thread: the monitor thread reads it.
+    static bool app_backgrounded();
+
+    /// What the memory monitor calls once the main loop has stopped ticking for
+    /// the hang threshold. Runs on the monitor thread.
+    static void report_main_loop_stall(uint32_t stalled_ms);
 
     // Owned managers (in initialization order)
     /// Expires the callbacks Application defers to the main thread — the
@@ -139,6 +156,8 @@ class Application {
 
     std::unique_ptr<DisplayManager> m_display;
     std::unique_ptr<helix::XmlHotReloader> m_hot_reloader;
+    /// Hardware volume keys on a framebuffer or DRM display; null elsewhere.
+    std::unique_ptr<helix::input::VolumeKeyReader> m_volume_keys;
 
     helix::Config* m_config = nullptr; // Singleton, not owned
     helix::CliArgs m_args;

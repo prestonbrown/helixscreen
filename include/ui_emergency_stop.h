@@ -7,14 +7,18 @@
 
 #include "core/observer_guard.h"
 #include "core/subject.h"
+#include "display_awake_hold.h"
 #include "i_moonraker_api.h"
 #include "lvgl.h"
-#include "printer_state.h"
 #include "subject_managed_panel.h"
 
 #include <atomic>
 #include <chrono>
 #include <string>
+
+namespace helix {
+class PrinterState;
+} // namespace helix
 
 /**
  * @brief Reason the recovery dialog is being shown
@@ -103,6 +107,11 @@ static constexpr uint32_t kRestartFlagTimeout = EXTRA;
  */
 class EmergencyStopOverlay {
   public:
+    /// How long the lock screen's E-Stop must be held before it fires. A locked
+    /// screen guards against stray touches, and a confirmation dialog would open
+    /// behind the lock layer, so the hold is the confirmation.
+    static constexpr uint32_t kLockEstopHoldMs = 2000;
+
     /**
      * @brief Get singleton instance
      * @return Reference to the global EmergencyStopOverlay instance
@@ -135,6 +144,15 @@ class EmergencyStopOverlay {
      */
     void deinit_subjects();
 
+    /// The estop_visible subject (1 while a job holds the machine).
+    lv_subject_t* get_visible_subject() {
+        return &estop_visible_;
+    }
+    /// Death signal for every subject above, for observers outside the overlay.
+    [[nodiscard]] SubjectLifetime get_subjects_lifetime() const {
+        return subjects_.get_subjects_lifetime();
+    }
+
     /**
      * @brief Initialize visibility coordination
      *
@@ -156,6 +174,18 @@ class EmergencyStopOverlay {
      * called manually if needed.
      */
     void update_visibility();
+
+    /**
+     * @brief Hold the E-Stop visible while the app moves or heats the machine
+     *        itself, with no print job to say so
+     *
+     * A console script (a tuner's PRINT_START, a homing-and-heating macro run
+     * before any job exists) holds the machine while print_stats reads standby.
+     * Reference-counted; release without a matching acquire does nothing. Take
+     * it through helix::MachineBusyToken rather than by hand. Main thread only.
+     */
+    void acquire_machine_busy();
+    void release_machine_busy();
 
     /**
      * @brief Set whether confirmation dialog is required
@@ -191,6 +221,16 @@ class EmergencyStopOverlay {
      * @param duration_ms How long to suppress (default LONG)
      */
     void suppress_recovery_dialog(uint32_t duration_ms = helix::recovery_suppression::LONG);
+
+    /**
+     * @brief Suppress the recovery dialog for at least @p duration_ms from now
+     *
+     * Like suppress_recovery_dialog(), but never shortens a longer window that
+     * is already pending, so a generic restart announcement made inside a flow's
+     * own longer window (PID migration's EXTRA) leaves that window intact.
+     * Safe from any thread.
+     */
+    void extend_recovery_suppression(uint32_t duration_ms);
 
     /**
      * @brief Check if recovery dialog suppression is active
@@ -273,8 +313,9 @@ class EmergencyStopOverlay {
     // thread. Plain uint32_t here was a data race.
     std::atomic<uint32_t> suppress_recovery_until_{0};
 
-    // The recovery reason held back by an active suppression window, so the
-    // window can hand it back when it expires instead of dropping it.
+    // The recovery reason held back by an expected-restart window (suppression
+    // or a user-initiated restart), so the window can hand it back when it ends
+    // instead of dropping it. A klippy READY empties it.
     //
     // Both producers of the dialog are edge- or event-driven: the klippy_state
     // observer fires on a transition and MoonrakerEventRoute::RecoveryShutdown
@@ -305,9 +346,9 @@ class EmergencyStopOverlay {
 
     // Recovery dialog subjects (drive XML bindings in klipper_recovery_dialog.xml)
     helix::Subject recovery_title_subject_{};
-    char recovery_title_buf_[64]{};
+    char recovery_title_buf_[128]{};
     helix::Subject recovery_message_subject_{};
-    char recovery_message_buf_[512]{};
+    char recovery_message_buf_[1024]{};
     // Klipper error code split out of a JSON state_message (e.g. "key1"). Rendered
     // dim in the dialog header; recovery_has_code_ drives its visibility, since
     // bind_flag_if_eq compares ints and cannot test a string for emptiness.
@@ -315,7 +356,16 @@ class EmergencyStopOverlay {
     char recovery_code_buf_[64]{};
     helix::Subject recovery_has_code_{}; // 1=code present, 0=none (hides the label)
 
+    // Lock screen E-Stop hold: 0-100 percent of kLockEstopHoldMs, 0 when not held.
+    helix::Subject lock_estop_hold_progress_{};
+    // Main thread only, touched by the lock screen E-Stop's press events.
+    bool lock_hold_armed_ = false;
+    uint32_t lock_hold_start_tick_ = 0;
+
     bool subjects_initialized_ = false;
+
+    // Holds taken through acquire_machine_busy(). Main thread only.
+    int machine_busy_count_ = 0;
 
     // RAII subject manager for automatic cleanup
     SubjectManager subjects_;
@@ -329,9 +379,15 @@ class EmergencyStopOverlay {
     // Event handlers
     void handle_click();
     void execute_emergency_stop();
-    void confirm_emergency_stop(); ///< Close the confirmation, then stop
+    void begin_lock_hold();
+    /// Advances the hold's fill; true when it completed and fired the stop.
+    bool advance_lock_hold();
+    void reset_lock_hold();
     void show_confirmation_dialog();
     void dismiss_confirmation_dialog();
+    /// Dismiss the confirmation dialog, then execute the stop. Shared by the
+    /// dialog's confirm button and a second press of the E-Stop button.
+    void confirm_emergency_stop();
     friend class EmergencyStopOverlayTestAccess;
 
     void show_recovery_dialog();
@@ -349,9 +405,18 @@ class EmergencyStopOverlay {
     /// Stop treating a restart as in flight. Safe from any thread.
     void end_restart_window();
 
-    /// Arm the one-shot re-check for the current suppression deadline, and reset
+    /// Arm the one-shot re-check for when the expected-restart windows close, and reset
     /// the decline budget. Main thread only - it calls lv_timer_create().
     void arm_recovery_recheck();
+
+    /// Milliseconds until both expected-restart windows (the suppression window
+    /// and the user-initiated restart) have closed; 0 when neither is open.
+    uint32_t expected_restart_remaining_ms() const;
+
+    /// The reason a held SHUTDOWN or ERROR should show as, given Klippy's state
+    /// now: NONE when Klippy is READY, the state's own reason when it is SHUTDOWN
+    /// or ERROR, @p latched otherwise (a disconnect, STARTUP, or no report yet).
+    RecoveryReason reason_for_current_state(RecoveryReason latched) const;
 
     /// Arm the one-shot re-check a fixed delay from now, leaving the decline
     /// budget alone. The retry half of arm_recovery_recheck(), which cannot use
@@ -405,7 +470,9 @@ class EmergencyStopOverlay {
   private:
     // Static callbacks
     static void emergency_stop_clicked(lv_event_t* e);
-    static void lock_screen_estop_clicked(lv_event_t* e);
+    static void lock_screen_estop_pressed(lv_event_t* e);
+    static void lock_screen_estop_pressing(lv_event_t* e);
+    static void lock_screen_estop_released(lv_event_t* e);
     static void estop_dialog_cancel_clicked(lv_event_t* e);
     static void estop_dialog_confirm_clicked(lv_event_t* e);
     static void recovery_restart_klipper_clicked(lv_event_t* e);
@@ -419,6 +486,45 @@ class EmergencyStopOverlay {
 };
 
 namespace helix {
+
+/// At most one EmergencyStopOverlay::acquire_machine_busy(), released by reset()
+/// or destruction. A flow that runs a script that moves or heats the machine
+/// acquires it before the send and resets it when the script answers or the flow
+/// ends. While it is held the display also stays awake (DisplayAwakeToken): an
+/// operation the app runs or follows, a calibration above all, is watched the
+/// way a print is, and a screen saver over it hides its progress. Main thread only.
+class MachineBusyToken {
+  public:
+    MachineBusyToken() = default;
+    ~MachineBusyToken() {
+        reset();
+    }
+    MachineBusyToken(const MachineBusyToken&) = delete;
+    MachineBusyToken& operator=(const MachineBusyToken&) = delete;
+
+    void acquire() {
+        if (!held_) {
+            held_ = true;
+            EmergencyStopOverlay::instance().acquire_machine_busy();
+            awake_.acquire();
+        }
+    }
+    void reset() {
+        if (held_) {
+            held_ = false;
+            EmergencyStopOverlay::instance().release_machine_busy();
+            awake_.reset();
+        }
+    }
+    [[nodiscard]] bool held() const {
+        return held_;
+    }
+
+  private:
+    bool held_ = false;
+    DisplayAwakeToken awake_;
+};
+
 namespace ui {
 
 /// Disconnect-modal suppression window armed by begin_expected_klippy_restart().

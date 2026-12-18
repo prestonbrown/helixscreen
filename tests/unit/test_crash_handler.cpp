@@ -25,6 +25,7 @@
 #include <algorithm>
 #include <chrono>
 #include <csignal>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <ctime>
@@ -32,9 +33,13 @@
 #include <fstream>
 #include <string>
 #include <sys/mman.h>
+#ifdef __linux__
+#include <sys/prctl.h>
+#endif
 #include <sys/resource.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#include <utility>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
@@ -43,9 +48,7 @@
 using json = nlohmann::json;
 namespace fs = std::filesystem;
 
-// ============================================================================
 // Helper: create a temporary directory for test isolation
-// ============================================================================
 
 class CrashTestFixture {
   public:
@@ -93,9 +96,7 @@ class CrashTestFixture {
     std::string crash_path_;
 };
 
-// ============================================================================
 // Crash File Detection [telemetry][crash]
-// ============================================================================
 
 TEST_CASE_METHOD(CrashTestFixture, "Crash: has_crash_file needs a non-empty file",
                  "[telemetry][crash]") {
@@ -106,9 +107,7 @@ TEST_CASE_METHOD(CrashTestFixture, "Crash: has_crash_file needs a non-empty file
     REQUIRE(crash_handler::has_crash_file(crash_path()));
 }
 
-// ============================================================================
 // Crash File Format Parsing [telemetry][crash]
-// ============================================================================
 
 TEST_CASE_METHOD(CrashTestFixture, "Crash: parse reads the signal handler's record",
                  "[telemetry][crash]") {
@@ -264,6 +263,17 @@ TEST_CASE_METHOD(CrashTestFixture,
     REQUIRE_FALSE(result.is_null());
     CHECK(result["signal"] == sig);
     CHECK(result["signal_name"] == expected);
+    // The handler records the callee-saved registers, not only pc/sp/lr
+#if defined(__linux__) && defined(__x86_64__)
+    for (const char* key : {"reg_rbx", "reg_r12", "reg_r15", "reg_eflags"}) {
+#elif defined(__linux__) && defined(__aarch64__)
+    for (const char* key : {"reg_x19", "reg_x23", "reg_x28", "reg_fp", "reg_pstate"}) {
+#else
+    for (const char* key : {"reg_pc"}) {
+#endif
+        INFO("key: " << key);
+        CHECK(result.contains(key));
+    }
 }
 
 TEST_CASE_METHOD(CrashTestFixture, "Crash: a trap instruction records its fault code by name",
@@ -346,9 +356,7 @@ TEST_CASE("Crash: stop requests are not crash signals", "[telemetry][crash]") {
     }
 }
 
-// ============================================================================
 // Crash File Cleanup [telemetry][crash]
-// ============================================================================
 
 TEST_CASE_METHOD(CrashTestFixture, "Crash: remove_crash_file deletes the file, if any",
                  "[telemetry][crash]") {
@@ -361,9 +369,7 @@ TEST_CASE_METHOD(CrashTestFixture, "Crash: remove_crash_file deletes the file, i
     REQUIRE_FALSE(crash_handler::has_crash_file(crash_path()));
 }
 
-// ============================================================================
 // recent_error lines
-// ============================================================================
 
 // recent_error* labeled keys collapse into one ordered array (newest first).
 TEST_CASE_METHOD(CrashTestFixture, "Crash: parse crash file groups recent_error lines",
@@ -387,11 +393,9 @@ TEST_CASE_METHOD(CrashTestFixture, "Crash: parse crash file groups recent_error 
     REQUIRE(result["recent_errors"][2] == "oldest failure");
 }
 
-// ============================================================================
 // End-to-end: real glibc abort propagates via __abort_msg into the crash file.
 // Forks a child, triggers a malloc-corruption abort, parent reads the dump.
 // glibc-only — gated below so musl/uclibc/macOS skip cleanly.
-// ============================================================================
 #if defined(__linux__) && defined(__GLIBC__)
 #include <dlfcn.h>
 #include <sys/wait.h>
@@ -587,9 +591,7 @@ TEST_CASE_METHOD(CrashTestFixture,
 #endif // sanitizers
 #endif // __linux__ && __GLIBC__
 
-// ============================================================================
 // Wrap-safe monotonic durations (uptime, heap-snapshot age)
-// ============================================================================
 
 TEST_CASE("Crash: elapsed_ms computes wrap-safe monotonic deltas", "[telemetry][crash]") {
     using crash_handler::detail::elapsed_ms;
@@ -707,7 +709,9 @@ TEST_CASE_METHOD(CrashTestFixture, "Crash: recent ERROR log lines captured into 
     if (pid == 0) {
         crash_handler::install(crash_path());
         // Route logging through the crash error-log sink (its ctor registers
-        // the ring with the crash handler).
+        // the ring with the crash handler). Replacing the default logger is
+        // safe here and nowhere else in a test: a forked child has no thread
+        // but the caller, so nothing reads the pointer it writes.
         auto sink =
             spdlog::sink_ptr(&helix::CrashErrorLogSink::instance(), [](spdlog::sinks::sink*) {});
         auto logger = std::make_shared<spdlog::logger>("crashtest", sink);
@@ -740,9 +744,7 @@ TEST_CASE_METHOD(CrashTestFixture, "Crash: recent ERROR log lines captured into 
 }
 #endif // __linux__
 
-// ============================================================================
 // Install / Uninstall (no real signals) [telemetry][crash]
-// ============================================================================
 
 namespace {
 
@@ -791,9 +793,7 @@ TEST_CASE_METHOD(CrashTestFixture, "Crash: install and uninstall swap the SIGSEG
     }
 }
 
-// ============================================================================
 // write_exception_record [telemetry][crash]
-// ============================================================================
 //
 // The exception path writes with async-signal-safe primitives behind a
 // re-entrance guard, so it cannot re-crash under memory pressure.
@@ -814,6 +814,32 @@ TEST_CASE_METHOD(CrashTestFixture, "Crash: write_exception_record writes parseab
     REQUIRE(parsed.contains("uptime_sec"));
     REQUIRE(parsed["exception"] == "std::runtime_error: test");
 }
+
+// The record names its thread only where the handler can read the name (prctl).
+#ifdef __linux__
+TEST_CASE_METHOD(CrashTestFixture,
+                 "Crash: an exception record names the throwing thread and its frames",
+                 "[telemetry][crash]") {
+    crash_handler::install(crash_path());
+    // std::terminate runs on the thread whose exception escaped: a worker's.
+    helix::make_thread([] {
+        prctl(PR_SET_NAME, "jq-worker", 0, 0, 0);
+        crash_handler::write_exception_record("Operation not permitted");
+    }).join();
+    crash_handler::uninstall();
+
+    json parsed = crash_handler::read_crash_file(crash_path());
+    REQUIRE(parsed != nullptr);
+    CHECK(parsed["exception"] == "Operation not permitted");
+    CHECK(parsed["thread"] == "jq-worker");
+    CHECK(parsed.contains("load_base"));
+    CHECK(parsed.contains("memory_map"));
+#if defined(__linux__) && defined(__GLIBC__)
+    REQUIRE(parsed.contains("backtrace"));
+    CHECK_FALSE(parsed["backtrace"].empty());
+#endif
+}
+#endif
 
 TEST_CASE_METHOD(CrashTestFixture, "Crash: write_exception_record handles null what",
                  "[telemetry][crash]") {
@@ -906,12 +932,74 @@ TEST_CASE_METHOD(CrashTestFixture, "Crash: TelemetryManager reports the crash fi
         CHECK(event["fault_addr"] == "0x00000000");
         CHECK(event["fault_code"] == 1);
         CHECK(event["fault_code_name"] == "SEGV_MAPERR");
+        // A record with no register lines adds no register table
+        CHECK_FALSE(event.contains("extra_registers"));
         // The device id is the 64-hex SHA-256 hash
         const std::string device_id = event["device_id"];
         CHECK(device_id.size() == 64);
         CHECK(std::all_of(device_id.begin(), device_id.end(),
                           [](char c) { return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'); }));
         CHECK(crash_handler::has_crash_file(file.string()));
+    }
+    SECTION("only the callee-saved registers reach the event") {
+        // Every register any architecture writes. Argument and scratch
+        // registers can hold user data at the crash, so they stay local.
+        std::string record = "signal:11\nname:SIGSEGV\nversion:0.9.6\ntimestamp:1707350400\n"
+                             "uptime:3600\nreg_pc:0x1000\nreg_sp:0x2000\nreg_lr:0x3000\n";
+        const std::vector<std::string> callee_saved = {
+            "x19", "x20", "x21", "x22", "x23", "x24", "x25", "x26", "x27",
+            "x28", "fp",  "rbx", "r12", "r13", "r14", "r15", "s0",  "s1",
+            "s2",  "s3",  "s4",  "s5",  "s6",  "s7",  "gp"};
+        std::vector<std::string> scratch = {
+            "pstate", "rax", "rcx", "rdx", "rsi", "rdi", "r8", "r9", "r10", "r11", "eflags",
+            "at",     "v0",  "v1",  "a0",  "a1",  "a2",  "a3", "t8", "t9",  "ra",  "r0",
+            "r1",     "r2",  "r3",  "r4",  "r5",  "r6",  "r7", "ip", "cpsr"};
+        for (int i = 0; i <= 18; ++i) {
+            scratch.push_back("x" + std::to_string(i));
+        }
+        for (int i = 0; i <= 7; ++i) {
+            scratch.push_back("t" + std::to_string(i));
+        }
+        for (const auto& n : callee_saved) {
+            record += "reg_" + n + ":0x1" + n.substr(1) + "\n";
+        }
+        for (const auto& n : scratch) {
+            record += "reg_" + n + ":0x5ec\n";
+        }
+        std::ofstream(file) << record;
+        const json event = boot_telemetry_and_find_crash(temp_dir(), true);
+        REQUIRE_FALSE(event.is_null());
+        CHECK(event["reg_pc"] == "0x1000");
+        const json sent = event.value("extra_registers", json::object());
+        for (const auto& n : scratch) {
+            INFO("scratch register sent: " << n);
+            CHECK_FALSE(sent.contains(n));
+        }
+        for (const auto& n : callee_saved) {
+            INFO("callee-saved register missing: " << n);
+            CHECK(sent.value(n, "") == "0x1" + n.substr(1));
+        }
+        CHECK(sent.size() == callee_saved.size());
+    }
+    SECTION("memory map lines reach the event with file names, never directories") {
+        std::ofstream(file)
+            << "signal:11\nname:SIGSEGV\nversion:0.9.6\ntimestamp:1707350400\nuptime:3600\n"
+               "map:aaaaaac40000-aaaaac41b000 r-xp 00000000 b3:02 1234 "
+               "/home/someuser/helixscreen/bin/helix-screen\n"
+               "map:ffff9f700000-ffff9f890000 r-xp 00000000 b3:02 77 "
+               "/usr/lib/aarch64-linux-gnu/libc.so.6\n"
+               "map:aaaaac4ec000-aaaaad1ab000 rw-p 018ab000 b3:02 1234 "
+               "/home/someuser/helixscreen/bin/helix-screen\n"
+               "map:fffffe1d8000-fffffe1f9000 rw-p 00000000 00:00 0 [stack]\n";
+        const json event = boot_telemetry_and_find_crash(temp_dir(), true);
+        REQUIRE_FALSE(event.is_null());
+        CHECK(event.value("memory_map", json::array()) ==
+              json::array({"aaaaaac40000-aaaaac41b000 r-xp 00000000 b3:02 1234 helix-screen",
+                           "ffff9f700000-ffff9f890000 r-xp 00000000 b3:02 77 libc.so.6"}));
+        for (const auto& line : event.value("memory_map", json::array())) {
+            INFO("map line: " << line);
+            CHECK(line.get<std::string>().find('/') == std::string::npos);
+        }
     }
     SECTION("opted out: no event, file kept") {
         std::ofstream(file) << "signal:11\nname:SIGSEGV\nversion:0.9.6\ntimestamp:1707350400\n"
@@ -924,9 +1012,7 @@ TEST_CASE_METHOD(CrashTestFixture, "Crash: TelemetryManager reports the crash fi
     }
 }
 
-// ============================================================================
 // Fault info in the mock record and the telemetry event [telemetry][crash]
-// ============================================================================
 
 TEST_CASE_METHOD(CrashTestFixture,
                  "Crash: write_mock_crash_file includes fault and register fields",
@@ -943,9 +1029,97 @@ TEST_CASE_METHOD(CrashTestFixture,
     REQUIRE(result.contains("reg_sp"));
 }
 
-// ============================================================================
+// The full register file: formatting, read-back, old files [telemetry][crash]
+
+TEST_CASE("Crash: a register line formats as reg_<name>:0x<hex>", "[telemetry][crash]") {
+    const std::string all_f = "0x" + std::string(2 * sizeof(uintptr_t), 'f');
+    struct Row {
+        const char* name;
+        uintptr_t value;
+        std::string line;
+    };
+    const Row rows[] = {
+        {"x23", static_cast<uintptr_t>(0xd7e682f0u), "reg_x23:0xd7e682f0\n"},
+        {"pstate", 0, "reg_pstate:0x0\n"},
+        {"rbx", UINTPTR_MAX, "reg_rbx:" + all_f + "\n"},
+    };
+    for (const Row& r : rows) {
+        DYNAMIC_SECTION(r.name) {
+            char buf[64];
+            const size_t len =
+                crash_handler::detail::format_register_line(buf, sizeof(buf), r.name, r.value);
+            CHECK(std::string(buf) == r.line);
+            CHECK(len == r.line.size());
+        }
+    }
+}
+
+TEST_CASE("Crash: a register line that does not fit writes nothing", "[telemetry][crash]") {
+    const std::string line = "reg_x23:0xd7e682f0\n";
+    char buf[64];
+    // Room for the line and its NUL: written whole
+    CHECK(crash_handler::detail::format_register_line(buf, line.size() + 1, "x23", 0xd7e682f0u) ==
+          line.size());
+    CHECK(std::string(buf) == line);
+    // One byte short: nothing, and the buffer reads as empty rather than a cut line
+    CHECK(crash_handler::detail::format_register_line(buf, line.size(), "x23", 0xd7e682f0u) == 0);
+    CHECK(buf[0] == '\0');
+    CHECK(crash_handler::detail::format_register_line(buf, sizeof(buf), nullptr, 1) == 0);
+}
+
+TEST_CASE_METHOD(
+    CrashTestFixture,
+    "Crash: formatted registers read back by letters then number, without pc, sp and lr",
+    "[telemetry][crash]") {
+    std::string lines = "signal:11\nname:SIGSEGV\n";
+    const std::pair<const char*, uintptr_t> written[] = {
+        {"pc", 0x1000}, {"sp", 0x2000}, {"lr", 0x3000}, {"x10", 0xa},
+        {"x2", 0x2},    {"x23", 0x23},  {"fp", 0x2900}, {"pstate", 0x60000000},
+    };
+    for (const auto& [name, value] : written) {
+        char buf[64];
+        REQUIRE(crash_handler::detail::format_register_line(buf, sizeof(buf), name, value) > 0);
+        lines += buf;
+    }
+    write_crash_file(lines);
+    const json result = crash_handler::read_crash_file(crash_path());
+    REQUIRE_FALSE(result.is_null());
+    CHECK(result.value("reg_x23", "") == "0x23");
+
+    using Regs = std::vector<std::pair<std::string, std::string>>;
+    CHECK(crash_handler::extra_registers(result) == Regs{{"fp", "0x2900"},
+                                                         {"pstate", "0x60000000"},
+                                                         {"x2", "0x2"},
+                                                         {"x10", "0xa"},
+                                                         {"x23", "0x23"}});
+}
+
+TEST_CASE_METHOD(CrashTestFixture,
+                 "Crash: older crash files read back with the registers they have",
+                 "[telemetry][crash]") {
+    using Regs = std::vector<std::pair<std::string, std::string>>;
+    SECTION("pc, sp and lr only: no extra registers") {
+        write_crash_file("signal:11\nname:SIGSEGV\nreg_pc:0x1\nreg_sp:0x2\nreg_lr:0x3\n");
+        CHECK(crash_handler::extra_registers(crash_handler::read_crash_file(crash_path())).empty());
+    }
+    SECTION("no register lines at all") {
+        write_realistic_crash_file();
+        CHECK(crash_handler::extra_registers(crash_handler::read_crash_file(crash_path())).empty());
+    }
+    SECTION("an ARM32 record keeps r0-r10, fp, ip and cpsr") {
+        write_crash_file("signal:11\nname:SIGSEGV\nreg_pc:0x1\nreg_r10:0xa\nreg_r0:0x0\n"
+                         "reg_r1:0x62\nreg_fp:0xb0\nreg_ip:0xc0\nreg_cpsr:0x30\n");
+        CHECK(crash_handler::extra_registers(crash_handler::read_crash_file(crash_path())) ==
+              Regs{{"cpsr", "0x30"},
+                   {"fp", "0xb0"},
+                   {"ip", "0xc0"},
+                   {"r0", "0x0"},
+                   {"r1", "0x62"},
+                   {"r10", "0xa"}});
+    }
+}
+
 // Breadcrumb ring + extended parser coverage [telemetry][crash]
-// ============================================================================
 //
 // Protects the signal-handler-adjacent code paths that a future refactor
 // could silently break: ring wraparound math, string truncation in
@@ -957,7 +1131,7 @@ TEST_CASE("Crash: breadcrumb ring keeps the newest 256 entries on wraparound",
           "[telemetry][crash]") {
     // Drain the ring first — static state leaks across test cases. Writing
     // ring-size drain entries pushes any residual application breadcrumbs out.
-    // Ring size: src/system/crash_handler.cpp kBreadcrumbRingSize = 256.
+    // Ring size: src/diagnostics/crash_handler.cpp kBreadcrumbRingSize = 256.
     for (int i = 0; i < 256; ++i) {
         crash_handler::breadcrumb::note("drain", "drain");
     }
@@ -991,7 +1165,7 @@ TEST_CASE("Crash: breadcrumb ring keeps the newest 256 entries on wraparound",
 
 TEST_CASE("Crash: breadcrumb category/subject are truncated with null terminator",
           "[telemetry][crash]") {
-    // Ring size: src/system/crash_handler.cpp kBreadcrumbRingSize = 256.
+    // Ring size: src/diagnostics/crash_handler.cpp kBreadcrumbRingSize = 256.
     for (int i = 0; i < 256; ++i) {
         crash_handler::breadcrumb::note("drain", "drain");
     }

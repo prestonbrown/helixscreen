@@ -1,0 +1,17 @@
+<?xml version="1.0"?>
+<!-- Copyright (C) 2025-2026 356C LLC -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<component>
+  <!-- Which screensaver runs, shared by Settings > Display and the setup wizard. The list
+       is every saver this build has, one the CPU gate marked too heavy shown as too slow,
+       published by publish_screensaver_choices(); the labels are translation keys in the
+       screensaver registry. Hidden in builds without
+       screensavers (settings_has_screensaver = 0), and starts hidden for wherever that
+       cannot resolve. -->
+  <view name="row_screensaver"
+        extends="setting_dropdown_row" label="Screensaver" icon="television_classic"
+        description="Show instead of dimming" bind_options="settings_screensaver_options"
+        bind_selected="settings_screensaver_index" callback="on_screensaver_changed" hidden="true">
+    <bind_flag_if_eq subject="settings_has_screensaver" flag="hidden" ref_value="0"/>
+  </view>
+</component>

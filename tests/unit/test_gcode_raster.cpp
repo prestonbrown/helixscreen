@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "../../include/gcode_raster.h"
+#include "../test_helpers/sample_checks.h"
 
 #include <algorithm>
 #include <cmath>
@@ -88,7 +89,6 @@ constexpr uint32_t kOpaqueWhite = 0xFFFFFFFFu;
 
 } // namespace
 
-// ---------------------------------------------------------------------------
 // The reason this unit exists.
 //
 // gcode_layer_renderer.cpp had four near-identical thick-line rasterizers whose
@@ -108,7 +108,6 @@ constexpr uint32_t kOpaqueWhite = 0xFFFFFFFFu;
 //
 // These cases are the specification: one width formula, N contiguous rows for
 // width N, identical between AA and non-AA.
-// ---------------------------------------------------------------------------
 
 TEST_CASE("thick_line_offsets yields exactly `width` distinct integer offsets", "[gcode_raster]") {
     // Tests the width FORMULA directly rather than rasterized coverage, because
@@ -349,7 +348,6 @@ TEST_CASE("an AA line entering from off-surface lands on the right side of row 0
     }
 }
 
-// ===========================================================================
 // stroke_selection_rim(): the white silhouette, derived from the alpha tag.
 //
 // This replaced a dilate-and-overpaint halo, which was not a silhouette
@@ -358,7 +356,6 @@ TEST_CASE("an AA line entering from off-surface lands on the right side of row 0
 // where consecutive layers land on each other, and floods on a sloped one, where
 // each layer's white sticks out past the layer above it. A test cone went solid
 // white by layer 120. The cases below pin the properties that failure lacked.
-// ===========================================================================
 
 namespace {
 
@@ -554,15 +551,17 @@ TEST_CASE("degenerate rim parameters are a no-op, not a crash", "[gcode_raster]"
 TEST_CASE("accumulated coverage never lands on the reserved tag value", "[gcode_raster]") {
     Surface s(4, 4);
     // Drive the accumulator across its whole range looking for the tag.
+    helix::test::SampleChecks samples;
     for (int first = 1; first < 255; ++first) {
         for (int second = 1; second < 255; ++second) {
             Surface t(4, 4);
             blend_coverage(t.target(), 1, 1, 0x336699, static_cast<uint8_t>(first));
             blend_coverage(t.target(), 1, 1, 0x336699, static_cast<uint8_t>(second));
-            REQUIRE(t.channel(1, 1, 3) != kSelectedAlpha);
-            REQUIRE(t.channel(1, 1, 3) != kExcludedAlpha);
+            SAMPLE_REQUIRE(samples, t.channel(1, 1, 3) != kSelectedAlpha, first * 255 + second);
+            SAMPLE_REQUIRE(samples, t.channel(1, 1, 3) != kExcludedAlpha, first * 255 + second);
         }
     }
+    samples.done(254 * 254 * 2);
 }
 
 // The two-call case above cannot see the FIRST write. blend_coverage takes an
@@ -611,7 +610,6 @@ TEST_CASE("an antialiased line never tags a pixel as selected", "[gcode_raster]"
     REQUIRE(tagged == 0);
 }
 
-// ===========================================================================
 // Channel order.
 //
 // The 2D solid cache and the ghost buffer are ARGB8888, which is B, G, R, A in
@@ -620,7 +618,6 @@ TEST_CASE("an antialiased line never tags a pixel as selected", "[gcode_raster]"
 // The swap is invisible for as long as the outline token stays white, which is
 // exactly how it survived: gcode_selection_outline is #FFFFFF today, so the two
 // orders produce identical bytes and only a non-grey token separates them.
-// ===========================================================================
 
 namespace {
 /// Deliberately not grey, and with three distinct channel values, so a swapped
@@ -664,9 +661,7 @@ TEST_CASE("the two channel orders disagree on a non-grey rim", "[gcode_raster]")
     REQUIRE(bgra.mem != rgba.mem);
 }
 
-// ===========================================================================
 // Exclusion hatch: red stripes over every kExcludedAlpha pixel, nowhere else.
-// ===========================================================================
 
 namespace {
 constexpr uint32_t kGreyBody = 0x808080;
@@ -693,16 +688,18 @@ TEST_CASE("the hatch stripes exactly the excluded pixels on the stripe phase", "
     stroke_exclusion_hatch(s.target(), 6, 2, kHatch, ChannelOrder::Bgra, RowOrder::TopDown);
 
     int striped = 0;
+    helix::test::SampleChecks samples;
     for (int y = 0; y < 24; ++y) {
         for (int x = 0; x < 24; ++x) {
-            CAPTURE(x, y);
             const bool want = x < 12 && (x + y) % 6 < 2;
-            REQUIRE(is_hatch_bgra(s, x, y) == want);
+            SAMPLE_REQUIRE(samples, is_hatch_bgra(s, x, y) == want, y * 100 + x);
             striped += want;
             // Alpha is never written: the tag survives for the next pass.
-            REQUIRE(s.channel(x, y, 3) == (x < 12 ? kExcludedAlpha : 255));
+            SAMPLE_REQUIRE(samples, s.channel(x, y, 3) == (x < 12 ? kExcludedAlpha : 255),
+                           y * 100 + x);
         }
     }
+    samples.done(2 * 24 * 24);
     REQUIRE(striped > 0);
     REQUIRE(s.guard_band_clean());
 }

@@ -21,8 +21,10 @@
 # (e.g. Entware's /opt/bin, or k2-improvements' /mnt/UDISK/bin wrappers). Keeping
 # the stock system directories first ensures our killall/pidof/kill (and the
 # commands in sourced platform hooks) resolve to the real binaries at boot.
-# Appended (not replaced) so any genuinely needed non-standard tool still resolves.
-export PATH="/usr/sbin:/usr/bin:/sbin:/bin:${PATH:-}"
+# The inherited PATH follows, then the add-on tool directories a login shell
+# would reach (git from Entware, which k2-improvements adds, is in /opt/bin) but a boot
+# environment omits; they come last so they never shadow a system binary.
+export PATH="/usr/sbin:/usr/bin:/sbin:/bin:${PATH:-}:/usr/local/bin:/opt/bin:/opt/sbin"
 
 NAME="helixscreen"
 DESC="HelixScreen 3D Printer Touch UI"
@@ -44,15 +46,55 @@ DAEMON="${DAEMON_DIR}/bin/helix-screen"
 SPLASH="${DAEMON_DIR}/bin/helix-splash"
 WATCHDOG="${DAEMON_DIR}/bin/helix-watchdog"
 LAUNCHER="${DAEMON_DIR}/bin/helix-launcher.sh"
-PIDFILE="/var/run/${NAME}.pid"
+# Pid files live in /var/run. The Forge-X rig's chroot, where the payload
+# runs, can lack a usable one, and a pid file that cannot be written reads as
+# a failed start while the UI comes up: create the directory, and where it
+# cannot be created (a link to an unmounted /run), keep them in /tmp instead.
+# start, stop and status all resolve the same directory.
+RUN_DIR="/var/run"
+if [ ! -d "$RUN_DIR" ]; then
+    mkdir -p "$RUN_DIR" 2>/dev/null || true
+    [ -d "$RUN_DIR" ] || RUN_DIR="${TMPDIR:-/tmp}"
+fi
+PIDFILE="${RUN_DIR}/${NAME}.pid"
+SPLASH_PIDFILE="${RUN_DIR}/helix-splash.pid"
+
+# PIDs of the processes named $1, space-separated; exits 1 when there are none,
+# as pidof does. Mod chroots such as Z-Mod's ship no pidof, and a missing pidof
+# would read as "nothing running" to every check below, so stop would leave
+# the watchdog and app up. Without it, the process table is read directly by
+# /proc/<pid>/comm, an exact match with no fork per process: every name this
+# script looks up fits comm's 15 characters. HELIX_PROC_ROOT is the test seam.
+helix_pids() {
+    if command -v pidof >/dev/null 2>&1; then
+        pidof "$1"
+        _hp_rc=$?
+        [ "$_hp_rc" -ne 127 ] && return "$_hp_rc"
+    fi
+    _hp_found=""
+    for _hp_dir in "${HELIX_PROC_ROOT:-/proc}"/[0-9]*; do
+        _hp_pid=${_hp_dir##*/}
+        [ "$_hp_pid" = "$$" ] && continue
+        # A process that exits mid-scan takes its comm with it.
+        { IFS= read -r _hp_comm < "$_hp_dir/comm"; } 2>/dev/null || continue
+        [ "$_hp_comm" = "$1" ] || continue
+        _hp_found="${_hp_found:+$_hp_found }$_hp_pid"
+    done
+    [ -n "$_hp_found" ] || return 1
+    echo "$_hp_found"
+}
 # LOGFILE captures launcher shell echoes + crash stderr from inside the daemon
 # supervisor subshell. spdlog handles the structured app log via syslog.
 #
 # Prefer FHS /var/log when its backing filesystem is persistent (the standard
-# Unix location for daemon logs). Fall back to ${DAEMON_DIR}/logs/ when /var/log
-# is tmpfs/ramfs: a RAM-backed log competes with Klipper for memory, and one
-# burst of unexpected output (a trace level left on) can fill tmpfs and stall a
-# print. DAEMON_DIR is persistent ext4 on every SysV platform.
+# Unix location for daemon logs). Fall back to a persistent directory OUTSIDE
+# the install tree when /var/log is tmpfs/ramfs: a RAM-backed log competes with
+# Klipper for memory, and one burst of unexpected output (a trace level left on)
+# can fill tmpfs and stall a print. A log inside DAEMON_DIR travels with the
+# tree an update swaps to <DAEMON_DIR>.old and then deletes, which would leave
+# the running supervisor writing to a deleted file, so the fallback is the
+# board's state root (where the app keeps helix.log) or, when no state root
+# exists yet, a .helixscreen/logs directory beside the install.
 LOGFILE=""
 if [ -d /var/log ] && [ -w /var/log ]; then
     # Resolve any symlink first: some Yocto/BusyBox systems (e.g., Elegoo CC1
@@ -75,6 +117,26 @@ if [ -d /var/log ] && [ -w /var/log ]; then
     esac
     unset _fs _real _check
 fi
+if [ -z "$LOGFILE" ]; then
+    # Same roots as kStateRoots in include/helix_install_roots.h, minus the
+    # plain-named legacy ones that can be a payload tree.
+    for _root in /mnt/UDISK/helixscreen-state /data/.helixscreen /usr/data/helixscreen-state \
+        /user-resource/helixscreen-state /userdata/helixscreen-state /srv/helixscreen-state \
+        /opt/config/mod_data/helixscreen-state; do
+        if [ -d "$_root" ] && [ -w "$_root" ]; then
+            LOGFILE="${_root}/logs/launcher.log"
+            break
+        fi
+    done
+    if [ -z "$LOGFILE" ]; then
+        _beside="$(dirname "$DAEMON_DIR")/.helixscreen/logs"
+        if mkdir -p "$_beside" 2>/dev/null && [ -w "$_beside" ]; then
+            LOGFILE="${_beside}/launcher.log"
+        fi
+    fi
+    unset _root _beside
+fi
+# Last resort: the install tree, which an update replaces.
 [ -n "$LOGFILE" ] || LOGFILE="${DAEMON_DIR}/logs/launcher.log"
 
 # Override asset directory if ui_xml/assets/config are not under DAEMON_DIR
@@ -104,6 +166,9 @@ case "$1" in
             HELIX_PD_HELIX_DIR="$HELIX_PD_HELIX" \
                 sh "${DAEMON_DIR}/config/restore-user-config.sh" >/dev/null 2>&1 || true
         fi
+        # The app runs the same restore at every start, since a Moonraker update
+        # restarts it through the watchdog and never through this script.
+        [ -n "$HELIX_PD_HELIX" ] && export HELIX_PD_HELIX_DIR="$HELIX_PD_HELIX"
         ;;
 esac
 
@@ -125,6 +190,7 @@ fi
 unset _no_splash
 
 # Platform hook defaults (no-ops). Platform-specific hook files override these.
+platform_place_service() { :; }
 platform_stop_competing_uis() { :; }
 platform_enable_backlight() { :; }
 platform_wait_for_services() { :; }
@@ -141,10 +207,10 @@ fi
 
 # Stop splash screen
 stop_splash() {
-    if [ -f /var/run/helix-splash.pid ]; then
-        SPLASH_PID=$(cat /var/run/helix-splash.pid)
+    if [ -f "$SPLASH_PIDFILE" ]; then
+        SPLASH_PID=$(cat "$SPLASH_PIDFILE")
         kill "$SPLASH_PID" 2>/dev/null || true
-        rm -f /var/run/helix-splash.pid
+        rm -f "$SPLASH_PIDFILE"
     fi
 }
 
@@ -154,8 +220,7 @@ start() {
     # which causes "getcwd: cannot access parent directories" errors from sh and chroot.
     cd / 2>/dev/null || true
 
-    # Ensure log directory exists (under DAEMON_DIR, persistent ext4 on all SysV
-    # platforms — see LOGFILE definition above). Belt-and-suspenders truncation
+    # Ensure log directory exists (see LOGFILE definition above). Belt-and-suspenders truncation
     # in case console output ever leaks back to stdout: 5 MB is plenty for shell
     # echoes + abort traces; spdlog handles structured logs via syslog/journal.
     mkdir -p "$(dirname "$LOGFILE")" 2>/dev/null || true
@@ -168,6 +233,11 @@ start() {
     fi
 
     echo "Starting $DESC..."
+
+    # Put this shell where the platform wants the service to run (a cgroup)
+    # before anything below forks: every helper, the splash, the launcher and
+    # the app inherit the placement from here.
+    platform_place_service
 
     # Platform-specific pre-start (e.g., flag files for firmware
     # coordination). Runs for its SIDE EFFECTS only, in a subshell: the
@@ -197,9 +267,9 @@ start() {
     # usually cleared the framebuffer already. Let a dying process finish
     # before believing it is healthy. Costs nothing when nothing is running,
     # which covers boot and any restart after a clean stop.
-    if pidof "$DAEMON_NAME" >/dev/null 2>&1; then
+    if helix_pids "$DAEMON_NAME" >/dev/null 2>&1; then
         _exit_waited=0
-        while pidof "$DAEMON_NAME" >/dev/null 2>&1; do
+        while helix_pids "$DAEMON_NAME" >/dev/null 2>&1; do
             [ "$_exit_waited" -ge 3 ] && break
             sleep 1
             _exit_waited=$((_exit_waited + 1))
@@ -217,15 +287,15 @@ start() {
 
     if [ -f "$PIDFILE" ]; then
         PID=$(cat "$PIDFILE")
-        if kill -0 "$PID" 2>/dev/null && pidof "$DAEMON_NAME" >/dev/null 2>&1; then
+        if kill -0 "$PID" 2>/dev/null && helix_pids "$DAEMON_NAME" >/dev/null 2>&1; then
             echo "$NAME is already running (PID $PID)"
             return 0
         fi
         rm -f "$PIDFILE"
     fi
     # Catch the no-PIDFILE-but-running case (e.g., started outside this script)
-    if pidof "$DAEMON_NAME" >/dev/null 2>&1; then
-        RUNNING_PID=$(pidof "$DAEMON_NAME" | awk '{print $1}')
+    if helix_pids "$DAEMON_NAME" >/dev/null 2>&1; then
+        RUNNING_PID=$(helix_pids "$DAEMON_NAME" | awk '{print $1}')
         echo "$NAME is already running (PID $RUNNING_PID, no PID file)"
         return 0
     fi
@@ -248,7 +318,7 @@ start() {
         echo "Starting splash screen..."
         "$SPLASH" >/dev/null 2>&1 &
         EARLY_SPLASH_PID=$!
-        echo "$EARLY_SPLASH_PID" > /var/run/helix-splash.pid
+        echo "$EARLY_SPLASH_PID" > "$SPLASH_PIDFILE"
     elif [ "${HELIX_NO_SPLASH:-0}" = "1" ]; then
         echo "Splash screen disabled (HELIX_NO_SPLASH=1)"
     fi
@@ -338,9 +408,9 @@ stop() {
     # unblocks the launcher, which then runs its own cleanup trap and leaves on
     # its own. That also turns this into a clean shutdown instead of a SIGKILL,
     # so buffered log output survives rather than being lost with the process.
-    _wd_pids=$(pidof "$WATCHDOG_NAME" 2>/dev/null || true)
+    _wd_pids=$(helix_pids "$WATCHDOG_NAME" 2>/dev/null || true)
     if [ -n "$_wd_pids" ]; then
-        # shellcheck disable=SC2086  # intentional word splitting: pidof may list several
+        # shellcheck disable=SC2086  # intentional word splitting: helix_pids may list several
         kill $_wd_pids 2>/dev/null || true
     fi
     unset _wd_pids
@@ -372,7 +442,7 @@ stop() {
     # promptly (splash handoff, blocked I/O). The *_NAME values were resolved
     # at the top of stop().
     for proc in "$WATCHDOG_NAME" "$DAEMON_NAME" "$SPLASH_NAME"; do
-        pids=$(pidof "$proc" 2>/dev/null || true)
+        pids=$(helix_pids "$proc" 2>/dev/null || true)
         [ -n "$pids" ] || continue
         # shellcheck disable=SC2086
         kill $pids 2>/dev/null || true
@@ -380,7 +450,7 @@ stop() {
     # Give caught-SIGTERM handlers a moment, then SIGKILL any survivors.
     sleep 1
     for proc in "$WATCHDOG_NAME" "$DAEMON_NAME" "$SPLASH_NAME"; do
-        pids=$(pidof "$proc" 2>/dev/null || true)
+        pids=$(helix_pids "$proc" 2>/dev/null || true)
         [ -n "$pids" ] || continue
         # shellcheck disable=SC2086
         kill -9 $pids 2>/dev/null || true
@@ -411,12 +481,10 @@ status() {
     fi
 
     # Check if running without PID file
-    if command -v pidof >/dev/null 2>&1; then
-        PID=$(pidof "$(basename "$DAEMON")" 2>/dev/null)
-        if [ -n "$PID" ]; then
-            echo "$NAME is running (PID $PID) [no PID file]"
-            return 0
-        fi
+    PID=$(helix_pids "$(basename "$DAEMON")" 2>/dev/null)
+    if [ -n "$PID" ]; then
+        echo "$NAME is running (PID $PID) [no PID file]"
+        return 0
     fi
 
     echo "$NAME is not running"

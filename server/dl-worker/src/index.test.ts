@@ -242,11 +242,13 @@ describe("GET /{channel}/helixscreen-*.tar.gz", () => {
     expect(env.RELEASES_BUCKET._storage.has("stable/helixscreen-k1-v1.1.0.tar.gz")).toBe(false);
   });
 
-  it("does not rewrite k1-dynamic, a different artifact that shares the k1 prefix", async () => {
+  it("does not rewrite a longer key that shares the k1 prefix", async () => {
+    // "k1-decoy" is synthetic: no platform key extends k1, and the rewrite
+    // must stay anchored on the version's 'v' if one ever does.
     const env = createEnv();
     env.RELEASES_BUCKET.seed("stable/helixscreen-mips-v0.99.31.tar.gz", "mips-bytes");
     const res = await worker.fetch(
-      makeRequest("/stable/helixscreen-k1-dynamic-v0.99.31.tar.gz"),
+      makeRequest("/stable/helixscreen-k1-decoy-v0.99.31.tar.gz"),
       env,
     );
     expect(res.status).toBe(404);
@@ -302,6 +304,128 @@ describe("GET /releases/{version}/helixscreen-*.tar.gz", () => {
       env,
     );
     expect(res.status).toBe(404);
+  });
+});
+
+describe("GET /releases/{version}/helixscreen-*.zip", () => {
+  it("returns the zip with its content type and cache headers", async () => {
+    const env = createEnv();
+    env.RELEASES_BUCKET.seed("releases/v1.1.0/helixscreen-ad5m.zip", "zip-bytes");
+    const res = await worker.fetch(
+      makeRequest("/releases/v1.1.0/helixscreen-ad5m.zip"),
+      env,
+    );
+    expect(res.status).toBe(200);
+    expect(await res.text()).toBe("zip-bytes");
+    expect(res.headers.get("Content-Type")).toBe("application/zip");
+    expect(res.headers.get("Cache-Control")).toBe(
+      "public, max-age=86400, immutable",
+    );
+  });
+
+  it("returns 404 when the zip does not exist in R2", async () => {
+    const res = await worker.fetch(
+      makeRequest("/releases/v1.1.0/helixscreen-pi.zip"),
+      createEnv(),
+    );
+    expect(res.status).toBe(404);
+  });
+
+  it("does not serve a zip by channel", async () => {
+    const env = createEnv();
+    env.RELEASES_BUCKET.seed("stable/helixscreen-ad5m.zip", "zip-bytes");
+    const res = await worker.fetch(
+      makeRequest("/stable/helixscreen-ad5m.zip"),
+      env,
+    );
+    expect(res.status).toBe(404);
+  });
+
+  it("does not serve a non-helixscreen zip under releases", async () => {
+    const env = createEnv();
+    env.RELEASES_BUCKET.seed("releases/v1.1.0/other.zip", "zip-bytes");
+    const res = await worker.fetch(
+      makeRequest("/releases/v1.1.0/other.zip"),
+      env,
+    );
+    expect(res.status).toBe(404);
+  });
+});
+
+describe("GET /releases/{version}/helixscreen-esp32-*.bin", () => {
+  it("returns a board's app, main and storage images", async () => {
+    const env = createEnv();
+    for (const part of ["app", "main", "storage"]) {
+      const key = `releases/v1.2.0/helixscreen-esp32-ktouch-${part}-v1.2.0.bin`;
+      env.RELEASES_BUCKET.seed(key, `${part}-bytes`);
+      const res = await worker.fetch(makeRequest(`/${key}`), env);
+      expect(res.status).toBe(200);
+      expect(await res.text()).toBe(`${part}-bytes`);
+      expect(res.headers.get("Content-Type")).toBe("application/octet-stream");
+      expect(res.headers.get("Cache-Control")).toBe("public, max-age=86400, immutable");
+    }
+  });
+
+  it("serves no other .bin under releases or by channel", async () => {
+    const env = createEnv();
+    for (const key of [
+      "releases/v1.2.0/helixscreen-esp32-ktouch-factory-v1.2.0.bin",
+      "releases/v1.2.0/firmware.bin",
+      "stable/helixscreen-esp32-ktouch-app-v1.2.0.bin",
+    ]) {
+      env.RELEASES_BUCKET.seed(key, "bytes");
+      const res = await worker.fetch(makeRequest(`/${key}`), env);
+      expect(res.status).toBe(404);
+    }
+  });
+});
+
+describe("GET /{channel}/manifest.json.minisig", () => {
+  it("returns the signature beside the manifest", async () => {
+    const env = createEnv();
+    env.RELEASES_BUCKET.seed("stable/manifest.json.minisig", "untrusted comment: x\n");
+    const res = await worker.fetch(makeRequest("/stable/manifest.json.minisig"), env);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Content-Type")).toBe("text/plain");
+    expect(res.headers.get("Cache-Control")).toBe("public, max-age=300");
+    expect(await res.text()).toBe("untrusted comment: x\n");
+  });
+
+  it("returns 404 for an invalid channel", async () => {
+    const env = createEnv();
+    env.RELEASES_BUCKET.seed("nightly/manifest.json.minisig", "x");
+    const res = await worker.fetch(makeRequest("/nightly/manifest.json.minisig"), env);
+    expect(res.status).toBe(404);
+  });
+});
+
+describe("GET /verify/{platform}/{sha256}/helix-verify", () => {
+  const sha = "a".repeat(64);
+
+  it("returns the pinned verifier as an immutable binary", async () => {
+    const env = createEnv();
+    env.RELEASES_BUCKET.seed(`verify/mips/${sha}/helix-verify`, "ELF");
+    const res = await worker.fetch(makeRequest(`/verify/mips/${sha}/helix-verify`), env);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Content-Type")).toBe("application/octet-stream");
+    expect(res.headers.get("Cache-Control")).toBe("public, max-age=31536000, immutable");
+    expect(await res.text()).toBe("ELF");
+  });
+
+  it("returns 404 for a malformed platform, hash or file name", async () => {
+    const env = createEnv();
+    env.RELEASES_BUCKET.seed(`verify/mips/${sha}/other`, "x");
+    env.RELEASES_BUCKET.seed("verify/mips/abc/helix-verify", "x");
+    env.RELEASES_BUCKET.seed(`verify/MIPS/${sha}/helix-verify`, "x");
+    for (const path of [
+      `/verify/mips/${sha}/other`,
+      "/verify/mips/abc/helix-verify",
+      `/verify/MIPS/${sha}/helix-verify`,
+      `/verify/mips/${sha}`,
+    ]) {
+      const res = await worker.fetch(makeRequest(path), env);
+      expect(res.status, path).toBe(404);
+    }
   });
 });
 

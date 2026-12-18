@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "ui_calibration_holds.h"
 #include "ui_widget_ref.h"
 
 #include "calibration_types.h" // For ScrewTiltResult
@@ -55,7 +56,7 @@ class ScrewsTiltPanel : public OverlayBase {
     ~ScrewsTiltPanel() override;
 
     //
-    // === OverlayBase Interface ===
+    // OverlayBase Interface
     //
 
     /**
@@ -112,7 +113,7 @@ class ScrewsTiltPanel : public OverlayBase {
     void cleanup() override;
 
     //
-    // === Public API ===
+    // Public API
     //
 
     /**
@@ -147,7 +148,7 @@ class ScrewsTiltPanel : public OverlayBase {
     void on_screws_tilt_error(const std::string& message);
 
     //
-    // === Event Handlers (public for XML event_cb callbacks) ===
+    // Event Handlers (public for XML event_cb callbacks)
     //
 
     void handle_start_clicked();
@@ -159,7 +160,12 @@ class ScrewsTiltPanel : public OverlayBase {
     /// Open the share modal: full result set as text + QR for a phone.
     void handle_share_clicked();
 
+    /// What a state holds: PROBING moves the machine; RESULTS waits on the user
+    /// turning screws, so the screen stays awake.
+    [[nodiscard]] static helix::calibration::StageNeeds stage_needs(State state);
+
   private:
+    helix::calibration::StageHolds holds_;
     // State management
     State state_ = State::IDLE;
     void set_state(State new_state);
@@ -192,6 +198,9 @@ class ScrewsTiltPanel : public OverlayBase {
      * back to Klipper's own M3 default when the section is absent.
      */
     void query_screw_thread();
+
+    /// The intro's "last checked" caption and time line, in the current language.
+    void refresh_intro();
 
     // Widget references
     // Note: overlay_root_ inherited from OverlayBase
@@ -233,6 +242,7 @@ class ScrewsTiltPanel : public OverlayBase {
     // Subjects for status labels
     static constexpr size_t kProbeCountBufSize = 64;
     static constexpr size_t kErrorMsgBufSize = 256;
+    helix::Subject state_subject_{}; ///< 0=IDLE, 1=PROBING, 2=RESULTS, 3=ERROR
     helix::Subject probe_count_subject_{};
     helix::Subject error_message_subject_{};
     helix::Subject recenter_hint_subject_{};   ///< Alternative that turns fewer screws
@@ -245,6 +255,15 @@ class ScrewsTiltPanel : public OverlayBase {
     char error_message_buf_[kErrorMsgBufSize] = {};
     static constexpr size_t kRecenterHintBufSize = 160;
     char recenter_hint_buf_[kRecenterHintBufSize] = {};
+
+    // The intro: what printer.cfg says about the screws, and when they were last checked
+    helix::Subject intro_screw_count_{}; ///< screwN entries in the config; 0 until known
+    helix::Subject intro_thread_{};      ///< screw_thread as configured ("CW-M3")
+    helix::Subject intro_caption_{};
+    helix::Subject intro_time_{};
+    char intro_thread_buf_[24] = {};
+    char intro_caption_buf_[128] = {};
+    char intro_time_buf_[96] = {};
 
     // Screw data
     std::vector<ScrewTiltResult> screw_results_;

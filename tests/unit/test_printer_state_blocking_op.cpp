@@ -27,6 +27,7 @@
 #include "../../include/printer_state.h"
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/printer_state_test_access.h"
+#include "printer_print_state.h"
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
@@ -63,9 +64,7 @@ class BlockingOpFixture : public LVGLTestFixture {
 
 } // namespace
 
-// ============================================================================
 // Case 1: predicate truth table
-// ============================================================================
 
 TEST_CASE_METHOD(BlockingOpFixture,
                  "is_blocking_operation_active reflects idle_timeout + print state",
@@ -113,9 +112,7 @@ TEST_CASE_METHOD(BlockingOpFixture,
     }
 }
 
-// ============================================================================
 // Case 1b: is_external_blocking_operation_active attributes self-inflicted busy
-// ============================================================================
 
 TEST_CASE_METHOD(BlockingOpFixture, "is_external_blocking_operation_active attributes self-busy",
                  "[printer_state][busy_guard]") {
@@ -170,9 +167,7 @@ TEST_CASE_METHOD(BlockingOpFixture, "is_external_blocking_operation_active attri
     }
 }
 
-// ============================================================================
 // Case 2: idle_timeout.state JSON parse -> idle_timeout_printing_ subject
-// ============================================================================
 
 TEST_CASE_METHOD(BlockingOpFixture, "update_from_status parses idle_timeout.state into subject",
                  "[printer_state][blocking_op]") {
@@ -200,9 +195,7 @@ TEST_CASE_METHOD(BlockingOpFixture, "update_from_status parses idle_timeout.stat
     }
 }
 
-// ============================================================================
 // Case 3: once-per-episode busy-queue toast latch (#1108)
-// ============================================================================
 //
 // When benign discretionary gcode queues behind a blocking op, the guard should
 // tell the user ONCE per episode, not once per command. claim_busy_queue_toast()
@@ -265,9 +258,7 @@ TEST_CASE_METHOD(BlockingOpFixture, "claim_busy_queue_toast fires once per block
     }
 }
 
-// ============================================================================
 // Klippy-volatile state (#1129)
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture,
                  "reset_klippy_volatile clears activity state but leaves config alone",

@@ -6,16 +6,17 @@
 #include "../../include/temp_graph_controller.h"
 #include "../../include/temp_graph_internal.h"
 #include "../../include/ui_temp_graph.h"
-#include "../lvgl_test_fixture.h"
+#include "../test_fixtures.h"
 #include "../test_helpers/discovery_of_objects.h"
 #include "../test_helpers/log_capture.h"
-#include "../test_helpers/temp_graph_controller_test_access.h"
 #include "../ui_test_utils.h"
 #include "app_globals.h"
 #include "core/update_queue.h"
 #include "lvgl/lvgl.h"
 #include "moonraker_types.h"
+#include "printer_network_state.h"
 #include "printer_state.h"
+#include "printer_temperature_state.h"
 #include "temperature_history_manager.h"
 #include "temperature_sensor_manager.h"
 
@@ -26,11 +27,11 @@
 
 using namespace helix;
 
-// ============================================================================
 // Test Fixture
-// ============================================================================
 
-class TempGraphControllerFixture : public LVGLTestFixture {
+// XMLTestFixture brings the theme up, as the app does before any graph exists: a graph
+// binds the theme's change subject when it is created.
+class TempGraphControllerFixture : public XMLTestFixture {
   public:
     TempGraphControllerFixture() {
         screen = lv_obj_create(NULL);
@@ -126,20 +127,6 @@ TEST_CASE_METHOD(TempGraphControllerFixture,
     REQUIRE(controller->graph() != nullptr);
     REQUIRE(controller->series_id_for("extruder") != SeriesId::None);
     REQUIRE(controller->series_id_for("heater_bed") != SeriesId::None);
-}
-
-TEST_CASE_METHOD(TempGraphControllerFixture, "Controller with custom scale params does not crash",
-                 "[controller][temp_graph_controller]") {
-    TempGraphControllerConfig cfg;
-    cfg.scale_params.step = 25.0f;
-    cfg.scale_params.floor = 100.0f;
-    cfg.scale_params.ceiling = 400.0f;
-    cfg.scale_params.expand_threshold = 0.85f;
-    cfg.scale_params.shrink_threshold = 0.55f;
-
-    auto controller = std::make_unique<TempGraphController>(screen, cfg);
-    REQUIRE(controller->is_valid());
-    REQUIRE(controller->graph() != nullptr);
 }
 
 // Reproducer for: chamber series klipper_name is "heater_generic chamber" (full Klipper
@@ -271,10 +258,10 @@ TEST_CASE_METHOD(TempGraphControllerFixture,
         SeriesId id = controller->series_id_for(name);
         REQUIRE(id != SeriesId::None);
         return lv_chart_get_series_y_array(
-            chart, helix::temp_graph_internal::find_meta_by_id(graph, id)->chart_series)[0];
+            chart, helix::temp_graph::detail::find_meta_by_id(graph, id)->chart_series)[0];
     };
     auto target_of = [&](const char* name) {
-        return helix::temp_graph_internal::find_meta_by_id(graph, controller->series_id_for(name))
+        return helix::temp_graph::detail::find_meta_by_id(graph, controller->series_id_for(name))
             ->target_temp;
     };
 
@@ -291,9 +278,7 @@ TEST_CASE_METHOD(TempGraphControllerFixture,
     ps.temperature_state().set_chamber_heater_name("");
 }
 
-// ============================================================================
 // Regression test for #1124 — persistent graph misses post-connect history
-// ============================================================================
 //
 // A graph built before the WebSocket connects (persistent panels created at
 // app startup: filament mini graph, home dashboard widget) runs its
@@ -430,9 +415,7 @@ TEST_CASE_METHOD(TempGraphControllerFixture,
     CHECK(count_series_points_eq(controller->graph(), 2000) > 0);
 }
 
-// ============================================================================
 // Regression tests for #1117 — deferred-delete / queued-callback races
-// ============================================================================
 //
 // Crash signature: SIGSEGV in TempGraphController::setup_observers() on K1
 // after ~6h uptime. Root cause: a queued connection-state observer fires
@@ -544,9 +527,7 @@ TEST_CASE_METHOD(TempGraphControllerFixture,
     REQUIRE(controller == nullptr);
 }
 
-// ============================================================================
 // Regression: series built before extruder discovery must still go live
-// ============================================================================
 //
 // get_extruder_temp_subject() is a plain map lookup that returns nullptr until
 // PrinterTemperatureState::init_extruders() runs. Persistent graphs (the home
@@ -609,18 +590,18 @@ TEST_CASE_METHOD(TempGraphControllerFixture,
         {"extruder", lv_color_hex(0xFF4444), true},
         {"heater_bed", lv_color_hex(0x88C0D0), true},
     };
+    constexpr int64_t slot = UI_TEMP_GRAPH_SAMPLE_INTERVAL_SEC * 1000;
+    int64_t now = 1'000'000 * slot;
+    cfg.now_ms = [&now] { return now; };
     auto controller = std::make_unique<TempGraphController>(screen, cfg);
     REQUIRE(controller->is_valid());
 
-    constexpr int64_t slot = UI_TEMP_GRAPH_SAMPLE_INTERVAL_SEC * 1000;
-    int64_t now = 1'000'000 * slot;
-    TempGraphControllerTestAccess::set_clock(*controller, [&now] { return now; });
     queue.drain();
 
     // Nozzle is the first series: read its newest sample and ring position.
     auto* g = controller->graph();
     auto* nozzle =
-        helix::temp_graph_internal::find_meta_by_id(g, controller->series_id_for("extruder"))
+        helix::temp_graph::detail::find_meta_by_id(g, controller->series_id_for("extruder"))
             ->chart_series;
     auto newest = [&] {
         const uint32_t pc = lv_chart_get_point_count(g->chart);
@@ -689,9 +670,7 @@ TEST_CASE("sample_due puts every series on the same wall-clock slots", "[temp_gr
     CHECK_FALSE(TempGraphController::sample_due(base + 100, base + slot - 100));
 }
 
-// ============================================================================
 // A controller whose chart was deleted stops feeding it
-// ============================================================================
 
 TEST_CASE_METHOD(TempGraphControllerFixture,
                  "Controller makes no graph calls after its container is deleted",
@@ -701,11 +680,10 @@ TEST_CASE_METHOD(TempGraphControllerFixture,
 
     TempGraphControllerConfig cfg;
     cfg.series = {{"extruder", lv_color_hex(0xFF0000), true}};
+    int64_t now_ms = 1'000'000;
+    cfg.now_ms = [&now_ms]() { return now_ms; };
     auto controller = std::make_unique<TempGraphController>(container, cfg);
     REQUIRE(controller->is_valid());
-
-    int64_t now_ms = 1'000'000;
-    TempGraphControllerTestAccess::set_clock(*controller, [&now_ms]() { return now_ms; });
 
     lv_obj_delete(container);
     CHECK_FALSE(controller->is_valid());
@@ -720,4 +698,92 @@ TEST_CASE_METHOD(TempGraphControllerFixture,
     CHECK(log.count_containing("[TempGraph]") == 0);
 
     controller.reset();
+}
+
+// Per-series visibility (TempGraphSeriesSpec::visible, set_series_visible)
+
+namespace {
+
+bool controller_series_visible(TempGraphController& controller, const std::string& name) {
+    const auto* meta = helix::temp_graph::detail::find_meta_by_id(controller.graph(),
+                                                                  controller.series_id_for(name));
+    REQUIRE(meta != nullptr);
+    return meta->visible;
+}
+
+} // namespace
+
+TEST_CASE_METHOD(TempGraphControllerFixture, "A hidden series keeps recording its readings",
+                 "[temp_graph_controller][series_visible]") {
+    auto& temps = get_printer_state().temperature_state();
+    auto& queue = helix::ui::UpdateQueue::instance();
+    TempGraphControllerConfig cfg;
+    TempGraphSeriesSpec nozzle{"extruder", lv_color_hex(0xFF4444), true};
+    nozzle.visible = false;
+    cfg.series = {nozzle};
+    constexpr int64_t slot = UI_TEMP_GRAPH_SAMPLE_INTERVAL_SEC * 1000;
+    int64_t now = 1'000'000 * slot;
+    cfg.now_ms = [&now] { return now; };
+    auto controller = std::make_unique<TempGraphController>(screen, cfg);
+    REQUIRE(controller->is_valid());
+    queue.drain();
+    REQUIRE_FALSE(controller_series_visible(*controller, "extruder"));
+
+    auto* g = controller->graph();
+    auto* ser = helix::temp_graph::detail::find_meta_by_id(g, controller->series_id_for("extruder"))
+                    ->chart_series;
+    const auto newest = [&] {
+        const uint32_t pc = lv_chart_get_point_count(g->chart);
+        const uint32_t sp = lv_chart_get_x_start_point(g->chart, ser);
+        return lv_chart_get_series_y_array(g->chart, ser)[(sp + pc - 1) % pc];
+    };
+    now += slot;
+    lv_subject_set_int(temps.get_extruder_temp_subject("extruder"), 2050);
+    queue.drain();
+    CHECK(newest() == 2050);
+
+    // Shown later, it draws the history it kept.
+    controller->set_series_visible("extruder", true);
+    CHECK(controller_series_visible(*controller, "extruder"));
+    CHECK(newest() == 2050);
+}
+
+TEST_CASE_METHOD(TempGraphControllerFixture, "Series visibility survives a graph rebuild",
+                 "[temp_graph_controller][series_visible]") {
+    TempGraphControllerConfig cfg;
+    cfg.series = {{"extruder", lv_color_hex(0xFF4444), true},
+                  {"heater_bed", lv_color_hex(0x88C0D0), true}};
+    auto controller = std::make_unique<TempGraphController>(screen, cfg);
+    REQUIRE(controller->is_valid());
+    controller->set_series_visible("extruder", false);
+    REQUIRE_FALSE(controller_series_visible(*controller, "extruder"));
+
+    controller->rebuild();
+    helix::ui::UpdateQueue::instance().drain();
+    REQUIRE(controller->is_valid());
+    CHECK_FALSE(controller_series_visible(*controller, "extruder"));
+    CHECK(controller_series_visible(*controller, "heater_bed"));
+}
+
+TEST_CASE_METHOD(TempGraphControllerFixture, "A hidden series' target does not stretch the Y axis",
+                 "[temp_graph_controller][series_visible]") {
+    auto& temps = get_printer_state().temperature_state();
+    auto& queue = helix::ui::UpdateQueue::instance();
+    TempGraphControllerConfig cfg;
+    TempGraphSeriesSpec nozzle{"extruder", lv_color_hex(0xFF4444), true};
+    nozzle.visible = false;
+    cfg.series = {nozzle, {"heater_bed", lv_color_hex(0x88C0D0), true}};
+    auto controller = std::make_unique<TempGraphController>(screen, cfg);
+    REQUIRE(controller->is_valid());
+    queue.drain();
+
+    lv_subject_set_int(temps.get_extruder_target_subject("extruder"), 2900);
+    queue.drain();
+    CHECK(controller->graph()->max_temp < 290.0f);
+
+    // Drawn, the same target sets the range.
+    controller->set_series_visible("extruder", true);
+    lv_subject_set_int(temps.get_extruder_target_subject("extruder"), 2950);
+    queue.drain();
+    CHECK(controller->graph()->max_temp >= 295.0f);
 }

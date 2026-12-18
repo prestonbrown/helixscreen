@@ -7,6 +7,7 @@
 #include "ui_temperature_utils.h"
 
 #include "callout_layout.h"
+#include "core/breakpoint.h"
 #include "display_numbering.h"
 
 #include <functional>
@@ -49,24 +50,30 @@ struct ChipContent {
 /// `reading_alone_shows`: an off, cold heater still shows its reading, for a
 /// chamber whose temperature matters while its heater is idle or absent.
 /// Not present, or off and cold without `reading_alone_shows`: not shown.
+/// Without `target_shows` the text is the reading alone even while heating, and
+/// the heat-up bar is all that tells how far the target is (the row below).
 [[nodiscard]] ChipContent heater_chip(bool present, int current_deci, int target_deci,
                                       const ui::temperature::HeaterStatus& status, bool printing,
                                       bool show_power, std::string_view badge, int start_deci,
-                                      bool reading_alone_shows = false);
+                                      bool reading_alone_shows = false, bool target_shows = true);
 
-/// A head the other-tools chip lists: the tool that stands for it and the
-/// extruder it heats.
+/// A head the other-tools chip lists: the tool that stands for it, the
+/// extruder it heats and its index into the heads it was found among.
 struct OtherHead {
     int tool = -1;
     std::string extruder;
+    int head = -1;
 };
 
-/// The heads besides the one printing, in head order, each named by its
-/// representative tool. Lanes feeding one extruder are one head, and a head
-/// naming no extruder has no reading to list. Empty on a one-head printer, and
-/// where the heads share one heater: a parked head there reads nothing of its own.
+/// The heads besides the one printing, in head order, each standing for its
+/// representative tool. The printing head is the one holding `active_tool`, or
+/// heating `active_extruder` (the toolhead's extruder) when no tool is active.
+/// Lanes feeding one extruder are one head, and a head naming no extruder has no
+/// reading to list. Empty on a one-head printer, and where the heads share one
+/// heater: a parked head there reads nothing of its own.
 [[nodiscard]] std::vector<OtherHead> other_heads(const std::vector<PhysicalHead>& heads,
-                                                 int active_tool, bool heads_share_heater);
+                                                 int active_tool, bool heads_share_heater,
+                                                 std::string_view active_extruder = {});
 
 /// One head's reading for the other-tools chip. `start_deci` is the reading
 /// when its target was set, for the progress bar.
@@ -80,21 +87,23 @@ struct OtherToolReading {
     std::string number;
 };
 
-/// The badge and fallback number of tool `index` in `style`, the readings left at zero.
-[[nodiscard]] OtherToolReading other_tool_label(ui::ToolNumberStyle style, std::string_view name,
-                                                int index);
+/// The badge and fallback number of `head` in `style` (ui::head_badge_label()),
+/// the readings left at zero.
+[[nodiscard]] OtherToolReading other_tool_label(ui::ToolNumberStyle style,
+                                                const HeadIdentity& head);
 
-/// The chip listing every head but the printing one: "2 150° · 3 off · 4 off".
-/// A head climbing to its target leads with value / target, the chip is
-/// Active and its bar follows the first climbing head. `fits` says whether a
-/// text fits the chip's room; the full list gives way to as many heads as fit,
-/// in that order, and a count of the rest ("2 off · +2"). A climbing head
-/// always stays ("2 184 / 220° · +2"); with none climbing and no head fitting,
-/// the count alone ("+3 tools"). Configured names give way to the heads'
-/// numbers where the list with names does not fit. Expendable only while no head climbs; Dim while
-/// every head is off. Not shown with no other heads.
+/// The chip listing the other heads that have a target, pre-heating or holding:
+/// "3 184 / 220° · 2 150°". Heads with no target are left out, and with none
+/// left the chip is not shown. A head climbing to its target leads with value /
+/// target, the chip is Active and its bar follows the first climbing head.
+/// `fits` says whether a text fits the chip's room; the full list gives way to
+/// as many heads as fit, in that order, followed by a count of the rest
+/// ("· +2") only where `count_rest` allows it. The first head always stays.
+/// Configured names give way to the heads' numbers where the list with names
+/// does not fit. Expendable while no head climbs.
 [[nodiscard]] ChipContent other_tools_chip(const std::vector<OtherToolReading>& tools,
-                                           const std::function<bool(const std::string&)>& fits);
+                                           const std::function<bool(const std::string&)>& fits,
+                                           bool count_rest = true);
 
 /// The text the layout budgets the other-tools chip at: one head climbing at
 /// the widest reading, by its number, and the count of the rest, the shortest text
@@ -104,8 +113,8 @@ struct OtherToolReading {
 /// The text a heater chip is measured at when the layout picks its mode: its
 /// widest shape ("999 / 999°") after `badge` ("T1"), whatever it shows now, so
 /// neither a reading's digits nor a heater crossing its tolerance edge moves
-/// the picture.
-[[nodiscard]] std::string heater_budget_text(std::string_view badge);
+/// the picture. Without `target_shows`, the widest reading alone.
+[[nodiscard]] std::string heater_budget_text(std::string_view badge, bool target_shows = true);
 
 /// A fan chip. `kind` picks the rules: a part fan (Fan) is Active while
 /// spinning; any fan at 0% is Dim and expendable; a HotendFan at its automatic
@@ -146,7 +155,10 @@ struct OtherToolReading {
 /// Whether a heater chip carries its duty ("220° · 5%"). Only the line modes
 /// set chips beside the picture with a column of their own, and the duty goes
 /// on only while the chip, measured with it, still fits that column:
-/// `column_w` is the widest budget chip, which sized the column.
-[[nodiscard]] bool heater_power_fits(CalloutMode mode, int w_with_power, int column_w);
+/// `column_w` is the widest budget chip, which sized the column. Micro and
+/// tiny screens never carry it: there the reading and its status are all the
+/// chip has room to say.
+[[nodiscard]] bool heater_power_fits(CalloutMode mode, UiBreakpoint bp, int w_with_power,
+                                     int column_w);
 
 } // namespace helix

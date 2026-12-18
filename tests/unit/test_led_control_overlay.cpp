@@ -9,7 +9,8 @@
  * @see ui_led_control_overlay.h
  */
 
-#include "ui_color_picker.h"
+#include "ui_color_picker_view.h"
+#include "ui_modal.h"
 #include "ui_nav_manager.h"
 #include "ui_swatch.h"
 #include "ui_utils.h"
@@ -28,7 +29,9 @@
 #include "lvgl/src/widgets/label/lv_label_private.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
+#include "printer_network_state.h"
 #include "printer_state.h"
+#include "subject_initializer.h"
 
 #include <algorithm>
 #include <array>
@@ -104,6 +107,29 @@ class LedControlOverlayTestAccess {
     void tap_effects_none() {
         overlay_.handle_effects_none();
     }
+    /// Custom color needs a root whose parent hosts the picker.
+    void open_custom_color(lv_obj_t* root) {
+        overlay_.overlay_root_ = root;
+        overlay_.handle_custom_color();
+    }
+    void drop_root() {
+        overlay_.overlay_root_ = nullptr;
+    }
+    /// Opens the session's own overlay, the lazy global a teardown destroys,
+    /// on @p device with the Custom color picker showing.
+    static void open_session_picker(const std::string& device, lv_obj_t* root) {
+        auto& overlay = get_led_control_overlay();
+        overlay.init_subjects();
+        overlay.request_focus(device);
+        overlay.on_activate();
+        overlay.overlay_root_ = root;
+        overlay.handle_custom_color();
+    }
+    /// What every close does before anything destroys the overlay, a
+    /// session's end included.
+    static void deactivate_overlay() {
+        get_led_control_overlay().on_deactivating(DeactivateReason::Shutdown);
+    }
 
   private:
     helix::led::LedControlOverlay overlay_;
@@ -141,7 +167,9 @@ void drain() {
 
 // A controller wired to a mock API with a live connection, so commands reach
 // the mock wire and the native color cache.
-struct LedApplyColorFixture : public LVGLTestFixture {
+// LVGLUITestFixture registers the XML components the Custom color picker's
+// modal is built from.
+struct LedApplyColorFixture : public LVGLUITestFixture {
     MoonrakerClientMock mock_client{MoonrakerClientMock::PrinterType::VORON_24};
     helix::PrinterState state;
     std::unique_ptr<MoonrakerAPIMock> mock_api;
@@ -539,6 +567,71 @@ TEST_CASE_METHOD(LedApplyColorFixture, "overlay: the None chip stops the focused
     CHECK_FALSE(wire_mentions("EFFECT=breathe"));
 }
 
+TEST_CASE_METHOD(LedApplyColorFixture,
+                 "overlay: Cancel in Custom color restarts the effect a preview stopped",
+                 "[led][overlay][color_picker]") {
+    add_native("neopixel strip_a", true, false);
+    add_effect("led_effect fire", "neopixel strip_a", true);
+    add_effect("led_effect breathe", "neopixel strip_a", false);
+
+    helix::PrinterState ps;
+    LedControlOverlayTestAccess access;
+    access.activate("neopixel strip_a");
+    lv_obj_t* host = lv_obj_create(test_screen());
+    access.open_custom_color(lv_obj_create(host));
+    helix::ui::ColorPickerView* picker = helix::ui::ColorPickerView::active();
+    REQUIRE(picker != nullptr);
+    picker->pick_cell(3);
+    drain();
+    REQUIRE(wire_mentions("EFFECT=fire STOP=1"));
+    mock_client.clear_gcode_script_history();
+
+    lv_obj_send_event(lv_obj_find_by_name(test_screen(), "cpm_cancel"), LV_EVENT_CLICKED, nullptr);
+    drain();
+    const auto h = mock_client.gcode_script_history();
+    INFO(h.size());
+    CHECK(std::any_of(h.begin(), h.end(),
+                      [](const std::string& s) { return s == "SET_LED_EFFECT EFFECT=fire"; }));
+    CHECK_FALSE(wire_mentions("EFFECT=breathe"));
+    access.drop_root();
+}
+
+TEST_CASE_METHOD(LedApplyColorFixture,
+                 "overlay: a preview back on the original color does not restart the effect",
+                 "[led][overlay][color_picker]") {
+    add_native("neopixel strip_a", true, false);
+    add_effect("led_effect fire", "neopixel strip_a", true);
+
+    helix::PrinterState ps;
+    LedControlOverlayTestAccess access;
+    access.activate("neopixel strip_a");
+    lv_obj_t* host = lv_obj_create(test_screen());
+    access.open_custom_color(lv_obj_create(host));
+    helix::ui::ColorPickerView* picker = helix::ui::ColorPickerView::active();
+    REQUIRE(picker != nullptr);
+    const uint32_t original = picker->color();
+    picker->pick_cell(3);
+    drain();
+    mock_client.clear_gcode_script_history();
+
+    // Typing the original color back previews it; the picker stays open.
+    char hex[8];
+    std::snprintf(hex, sizeof(hex), "%06X", original);
+    picker->open_keypad();
+    for (const char* c = hex; *c; ++c) {
+        picker->keypad_key(*c);
+    }
+    picker->keypad_ok();
+    drain();
+    const auto h = mock_client.gcode_script_history();
+    CHECK_FALSE(std::any_of(h.begin(), h.end(), [](const std::string& s) {
+        return s == "SET_LED_EFFECT EFFECT=fire";
+    }));
+    lv_obj_send_event(lv_obj_find_by_name(test_screen(), "cpm_cancel"), LV_EVENT_CLICKED, nullptr);
+    drain();
+    access.drop_root();
+}
+
 TEST_CASE_METHOD(LedApplyColorFixture, "overlay: an effect chip activates that effect",
                  "[led][overlay]") {
     add_native("neopixel strip_a", true, false);
@@ -798,9 +891,7 @@ TEST_CASE_METHOD(LedApplyColorFixture, "overlay: a tapped effect chip no frame a
     CHECK(access.int_subject("led_active_chip") == -1);
 }
 
-// ============================================================================
 // The XML view over the model
-// ============================================================================
 
 namespace {
 
@@ -1208,15 +1299,14 @@ TEST_CASE_METHOD(OverlayXmlFixture, "overlay XML: the modes sit a step further f
 }
 
 TEST_CASE_METHOD(OverlayXmlFixture,
-                 "overlay XML: the LED rows and the preset grid use the same swatch component",
+                 "overlay XML: the LED rows and the color picker's strip use the same swatch",
                  "[led][overlay][xml][color_swatch]") {
-    const char* attrs[] = {"swatch_callback", "led_swatch_cb", nullptr};
-    auto* grid = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "color_swatch_grid", attrs));
-    REQUIRE(grid != nullptr);
-    // 30 presets after the grid's hidden custom-colour lead tile.
-    REQUIRE(lv_obj_get_child_count(grid) == 31);
+    helix::ui::ensure_color_picker_view_subjects();
+    const char* attrs[] = {"index", "0", nullptr};
+    auto* chip = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "color_picker_chip", attrs));
+    REQUIRE(chip != nullptr);
 
-    for (lv_obj_t* swatch : {need("led_swatch_0"), lv_obj_get_child(grid, 1)}) {
+    for (lv_obj_t* swatch : {need("led_swatch_0"), chip}) {
         REQUIRE(swatch != nullptr);
         // Built by color_swatch: a transparent ring holder around the named disc.
         lv_obj_t* disc = lv_obj_get_child(swatch, 0);
@@ -1227,4 +1317,140 @@ TEST_CASE_METHOD(OverlayXmlFixture,
         CHECK(lv_obj_get_style_radius(disc, LV_PART_MAIN) == LV_RADIUS_CIRCLE); // round
         CHECK(helix::ui::has_swatch_paint(disc));
     }
+}
+
+TEST_CASE_METHOD(LedApplyColorFixture, "overlay: the Custom color picker goes with its overlay",
+                 "[led][overlay][color_picker]") {
+    add_native("neopixel strip_a", true, false);
+    helix::PrinterState ps;
+    {
+        LedControlOverlayTestAccess access;
+        access.activate("neopixel strip_a");
+        lv_obj_t* host = lv_obj_create(test_screen());
+        access.open_custom_color(lv_obj_create(host));
+        REQUIRE(helix::ui::ColorPickerView::active() != nullptr);
+        access.drop_root();
+    }
+    drain();
+    // No picker outlives the overlay its callbacks act on.
+    CHECK(helix::ui::ColorPickerView::active() == nullptr);
+}
+
+namespace {
+
+/// The session's own overlay with a Custom color preview under way: the strip
+/// shows the pick, and the effect the preview stopped is off. Returns the
+/// original color at full brightness.
+uint32_t start_session_preview(LedApplyColorFixture& fx) {
+    fx.add_native("neopixel strip_a", true, false);
+    fx.add_effect("led_effect fire", "neopixel strip_a", true);
+    LedControlOverlayTestAccess::open_session_picker(
+        "neopixel strip_a", lv_obj_create(lv_obj_create(fx.test_screen())));
+    auto* picker = helix::ui::ColorPickerView::active();
+    REQUIRE(picker != nullptr);
+    const uint32_t original = picker->color();
+    picker->pick_cell(3);
+    drain();
+    REQUIRE(fx.wire_mentions("EFFECT=fire STOP=1"));
+    uint32_t base = 0;
+    int pct = 0;
+    double white = 0.0;
+    fx.sent("neopixel strip_a").decompose(base, pct, white);
+    REQUIRE_FALSE(within_rounding(base, original));
+    fx.mock_client.clear_gcode_script_history();
+    return original;
+}
+
+/// The light is its old self again: the strip holds the original color, and
+/// the effect the preview stopped runs.
+void check_preview_undone(const LedApplyColorFixture& fx, uint32_t original) {
+    CHECK(fx.wire_mentions("SET_LED_EFFECT EFFECT=fire"));
+    uint32_t base = 0;
+    int pct = 0;
+    double white = 0.0;
+    fx.sent("neopixel strip_a").decompose(base, pct, white);
+    CHECK(within_rounding(base, original));
+}
+
+} // namespace
+
+// The session destroys its overlays with a shutdown and a printer switch
+// (prestonbrown/helixscreen#2209). Neither is Cancel, a backdrop tap or ESC,
+// so the picker's own paths never run.
+TEST_CASE_METHOD(LedApplyColorFixture,
+                 "overlay: a teardown with the Custom color picker open puts the original back",
+                 "[led][overlay][color_picker][2209]") {
+    helix::PrinterState ps;
+    const uint32_t original = start_session_preview(*this);
+    REQUIRE(helix::lazy_global_if_exists<helix::led::LedControlOverlay>() != nullptr);
+
+    // How a printer switch ends its panels: every one destroyed, the overlay
+    // roots freed.
+    helix::ui::destroy_static_panels();
+    drain();
+    process_lvgl(1000);
+
+    check_preview_undone(*this, original);
+    CHECK(helix::ui::ColorPickerView::active() == nullptr);
+    CHECK(helix::lazy_global_if_exists<helix::led::LedControlOverlay>() == nullptr);
+}
+
+TEST_CASE_METHOD(LedApplyColorFixture,
+                 "overlay: the session undoes an open Custom color preview before the printer "
+                 "disconnects",
+                 "[led][overlay][color_picker][2209]") {
+    helix::PrinterState ps;
+    const uint32_t original = start_session_preview(*this);
+    {
+        // What the session asks of what it owns while the client can still send.
+        SubjectInitializer subjects;
+        subjects.before_disconnect();
+    }
+    drain();
+
+    // Nothing of the overlay has run yet: the session's word alone undid it.
+    check_preview_undone(*this, original);
+    CHECK(helix::ui::ColorPickerView::active() == nullptr);
+
+    helix::ui::destroy_static_panels();
+    drain();
+}
+
+TEST_CASE_METHOD(LedApplyColorFixture,
+                 "overlay: a close under the Custom color picker saves the light's own "
+                 "look",
+                 "[led][overlay][color_picker][2209]") {
+    helix::PrinterState ps;
+    const uint32_t original = start_session_preview(*this);
+
+    // A close deactivates the overlay before anything destroys it, and that
+    // is where it saves the look it shows.
+    LedControlOverlayTestAccess::deactivate_overlay();
+    drain();
+
+    check_preview_undone(*this, original);
+    CHECK(helix::ui::ColorPickerView::active() == nullptr);
+    CHECK(within_rounding(LedController::instance().last_color(), original));
+    CHECK(LedController::instance().last_brightness() == 100);
+
+    helix::ui::destroy_static_panels();
+    drain();
+}
+
+TEST_CASE_METHOD(LedApplyColorFixture,
+                 "overlay: a printer switch's own order sends nothing under an open "
+                 "preview",
+                 "[led][overlay][color_picker][2209]") {
+    helix::PrinterState ps;
+    start_session_preview(*this);
+
+    // A switch's teardown once the client is gone: every dialog swept without
+    // a hook, then every panel destroyed. Nothing there can reach the printer.
+    ModalStack::instance().clear();
+    helix::ui::destroy_static_panels();
+    drain();
+    process_lvgl(1000);
+
+    CHECK(mock_client.gcode_script_history().empty());
+    CHECK(helix::lazy_global_if_exists<helix::led::LedControlOverlay>() == nullptr);
 }

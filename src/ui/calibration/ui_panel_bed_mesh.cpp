@@ -14,13 +14,15 @@
 #include "ui_panel_bed_mesh.h"
 
 #include "ui_bed_mesh.h"
+#include "ui_calibration_time.h"
 #include "ui_callback_helpers.h"
 #include "ui_emergency_stop.h"
 #include "ui_error_reporting.h"
 #include "ui_event_safety.h"
 #include "ui_modal.h"
+#include "ui_nav.h"
 #include "ui_panel_common.h"
-#include "ui_subject_registry.h"
+#include "ui_settings_material_z_offset.h"
 #include "ui_temperature_utils.h"
 #include "ui_toast_manager.h"
 #include "ui_utils.h"
@@ -32,22 +34,35 @@
 #include "bed_mesh_profile_name.h"
 #include "bed_mesh_stats.h"
 #include "bed_plate_context.h"
+#include "calibration_catalog_inputs.h"
+#include "calibration_config_results.h"
+#include "calibration_intro_text.h"
+#include "calibration_run.h"
 #include "core/observer_factory.h"
 #include "core/static_panel_registry.h"
 #include "core/subject.h"
 #include "core/update_queue.h"
 #include "display_settings_manager.h"
+#include "filament_database.h"
 #include "format_utils.h"
+#include "gcode_response_lines.h"
+#include "gcode_wait_line.h"
 #include "i18n_plural.h"
 #include "i_moonraker_api.h"
+#include "json_utils.h"
 #include "layout_manager.h"
 #include "lvgl.h"
+#include "material_z_offset_state.h"
 #include "moonraker_error.h"
 #include "printer_detector.h"
+#include "printer_discovery.h"
 #include "printer_state.h"
 #include "standard_macros.h"
+#include "system/subject_registry.h"
 #include "temperature_controller.h"
+#include "temperature_rules.h"
 #include "theme_manager.h"
+#include "thermal_rate_model.h"
 #include "toolhead_homing.h"
 #include "ui/ui_widget_helpers.h"
 
@@ -57,22 +72,19 @@
 using namespace helix;
 
 #include <atomic>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <limits>
 #include <memory>
 #include <mutex>
 
-// ============================================================================
 // Forward declarations for the profile-row callbacks
-// ============================================================================
 static void on_profile_clicked_cb(lv_event_t* e);
 static void on_profile_rename_cb(lv_event_t* e);
 static void on_profile_delete_cb(lv_event_t* e);
 
-// ============================================================================
 // Constructor / Destructor
-// ============================================================================
 
 static constexpr const char* kBedHeater = "heater_bed";
 
@@ -134,9 +146,7 @@ BedMeshPanel::~BedMeshPanel() {
     rename_name_input_ = nullptr;
 }
 
-// ============================================================================
 // Subject Initialization
-// ============================================================================
 
 void BedMeshPanel::init_subjects() {
     init_subjects_guarded([this]() {
@@ -187,6 +197,31 @@ void BedMeshPanel::init_subjects() {
                                   helix::bed_mesh::kDefaultProfile, "bed_mesh_calibrate_name",
                                   subjects_);
 
+        // Intro
+        UI_MANAGED_SUBJECT_INT(bed_mesh_view_, 0, "bed_mesh_view", subjects_);
+        UI_MANAGED_SUBJECT_INT(bed_mesh_heat_choice_, 1, "bed_mesh_heat_choice", subjects_);
+        static constexpr const char* kHeatMaterials[] = {"PLA", "PETG", "ABS"};
+        static constexpr const char* kHeatSubjects[] = {"bed_mesh_heat_pla", "bed_mesh_heat_petg",
+                                                        "bed_mesh_heat_abs"};
+        for (size_t i = 0; i < 3; ++i) {
+            if (auto mat = filament::find_material(kHeatMaterials[i]); mat && mat->bed_temp > 0) {
+                heat_choice_bed_c_[i + 1] = mat->bed_temp;
+            }
+            const std::string degrees = fmt::format("{}°", heat_choice_bed_c_[i + 1]);
+            UI_MANAGED_SUBJECT_STRING_N(bed_mesh_heat_temp_[i], heat_temp_bufs_[i].data(),
+                                        heat_temp_bufs_[i].size(), degrees.c_str(),
+                                        kHeatSubjects[i], subjects_);
+        }
+        UI_MANAGED_SUBJECT_STRING(bed_mesh_intro_duration_, intro_duration_buf_, "",
+                                  "bed_mesh_intro_duration", subjects_);
+        UI_MANAGED_SUBJECT_STRING(bed_mesh_intro_heat_, intro_heat_buf_, "", "bed_mesh_intro_heat",
+                                  subjects_);
+        UI_MANAGED_SUBJECT_STRING(bed_mesh_intro_points_, intro_points_buf_, "",
+                                  "bed_mesh_intro_points", subjects_);
+        UI_MANAGED_SUBJECT_STRING(bed_mesh_intro_caption_, intro_caption_buf_, "",
+                                  "bed_mesh_intro_caption", subjects_);
+        set_heat_choice(1);
+
         // Self-register cleanup — ensures deinit runs before lv_deinit(). The
         // hook peeks: an absent panel has no subjects to deinit, and building
         // one here would construct a panel mid-teardown.
@@ -204,9 +239,7 @@ void BedMeshPanel::deinit_subjects() {
     deinit_subjects_base(subjects_);
 }
 
-// ============================================================================
 // Create
-// ============================================================================
 
 lv_obj_t* BedMeshPanel::create(lv_obj_t* parent) {
     if (!OverlayBase::create(parent)) {
@@ -264,9 +297,7 @@ lv_obj_t* BedMeshPanel::create(lv_obj_t* parent) {
     return overlay_root_;
 }
 
-// ============================================================================
 // Canvas / content wiring — initial create(), and surviving a rebuild
-// ============================================================================
 //
 // bed_mesh_panel.xml's top-level view branches on <if cond="ui_is_portrait eq
 // 1"> to pick between the portrait and landscape arrangements. Because that
@@ -407,9 +438,7 @@ void BedMeshPanel::rewire_after_orientation_flip() {
     apply_portrait_canvas_height();
 }
 
-// ============================================================================
 // Portrait canvas sizing
-// ============================================================================
 
 void BedMeshPanel::on_content_size_changed(lv_event_t* e) {
     auto* self = static_cast<BedMeshPanel*>(lv_event_get_user_data(e));
@@ -432,6 +461,15 @@ void BedMeshPanel::apply_portrait_canvas_height() {
     // than recurse — an unguarded loop here presents as a hung UI, not a
     // crash, since nothing throws or asserts.
     if (!overlay_root_ || applying_portrait_canvas_height_) {
+        return;
+    }
+
+    // The intro sizes the picture from its own style; a height left from the
+    // profiles view would outrank it.
+    if (lv_subject_get_int(&bed_mesh_view_) == 0) {
+        if (lv_obj_t* wrapper = lv_obj_find_by_name(overlay_root_, "canvas_wrapper")) {
+            lv_obj_remove_local_style_prop(wrapper, LV_STYLE_HEIGHT, LV_PART_MAIN);
+        }
         return;
     }
 
@@ -514,15 +552,24 @@ void BedMeshPanel::apply_portrait_canvas_height() {
     }
 }
 
-// ============================================================================
 // Callback Registration
-// ============================================================================
 
 void BedMeshPanel::register_callbacks() {
     register_xml_callbacks({
         // Header calibrate button
         {"on_bed_mesh_calibrate_clicked",
          [](lv_event_t*) { get_global_bed_mesh_panel().start_calibration(); }},
+
+        // Intro
+        {"on_bed_mesh_probe_intro",
+         [](lv_event_t*) { get_global_bed_mesh_panel().start_calibration(); }},
+        {"on_bed_mesh_show_profiles",
+         [](lv_event_t*) { get_global_bed_mesh_panel().show_view(1); }},
+        {"on_bed_mesh_back", [](lv_event_t*) { get_global_bed_mesh_panel().handle_back(); }},
+        {"on_bed_mesh_heat_choice",
+         [](lv_event_t* e) {
+             get_global_bed_mesh_panel().pick_heat_choice(helix::calibration::intro_chip_index(e));
+         }},
 
         // Profile row callbacks (5 profiles)
         {"on_profile_0_clicked", on_profile_clicked_cb},
@@ -573,15 +620,22 @@ void BedMeshPanel::register_callbacks() {
     });
 }
 
-// ============================================================================
 // Lifecycle Hooks
-// ============================================================================
 
 void BedMeshPanel::on_activate() {
     // Call base class first
     OverlayBase::on_activate();
 
     spdlog::debug("[{}] on_activate()", get_name());
+    // A wake from the screensaver keeps the view and the picked temperature.
+    if (!take_wake()) {
+        heat_choice_picked_ = false;
+        set_heat_choice(1);
+        show_view(opening_view_);
+        opening_view_ = 0;
+    } else {
+        refresh_intro_duration();
+    }
 
     // Defer layout computation and data loading to after the current timer cycle.
     // on_activate() runs inside push_overlay()'s queue_update lambda, which fires
@@ -607,6 +661,93 @@ void BedMeshPanel::on_activate() {
 
         ensure_async_rendering();
     });
+}
+
+void BedMeshPanel::show_view(int view) {
+    lv_subject_set_int(&bed_mesh_view_, view == 1 ? 1 : 0);
+    apply_portrait_canvas_height();
+}
+
+void BedMeshPanel::handle_back() {
+    if (lv_subject_get_int(&bed_mesh_view_) == 1) {
+        show_view(0);
+        return;
+    }
+    helix::nav::go_back();
+}
+
+void BedMeshPanel::set_heat_choice(int choice) {
+    if (choice < 0 || choice >= static_cast<int>(heat_choice_bed_c_.size())) {
+        return;
+    }
+    lv_subject_set_int(&bed_mesh_heat_choice_, choice);
+    const int bed_c = heat_choice_bed_c_[static_cast<size_t>(choice)];
+    refresh_intro_duration();
+    const std::string heat = fmt::format(lv_tr("heats bed to {}°"), bed_c);
+    snprintf(intro_heat_buf_, sizeof(intro_heat_buf_), "%s", heat.c_str());
+    lv_subject_set_string(&bed_mesh_intro_heat_, intro_heat_buf_);
+}
+
+int BedMeshPanel::probing_minutes_estimate() const {
+    // The last mesh's grid is the best size the panel has for the next one.
+    const BedMeshProfile* mesh =
+        api_ && api_->advanced().has_bed_mesh() ? api_->advanced().get_active_bed_mesh() : nullptr;
+    return helix::calibration::bed_mesh_probing_minutes(mesh);
+}
+
+void BedMeshPanel::refresh_intro_duration() {
+    const int choice = lv_subject_get_int(&bed_mesh_heat_choice_);
+    if (choice < 0 || choice >= static_cast<int>(heat_choice_bed_c_.size())) {
+        return;
+    }
+    const int bed_c = heat_choice_bed_c_[static_cast<size_t>(choice)];
+    int minutes = probing_minutes_estimate();
+    if (bed_c > 0) {
+        // The shared thermal model prices every other warm-up in the app.
+        const float current_c = temperature_rules::deci_to_degrees_f(
+            lv_subject_get_int(get_printer_state().temperature_state().get_bed_temp_subject()));
+        minutes += helix::calibration::heating_minutes(
+            ThermalRateManager::instance().estimate_heating_seconds(kBedHeater, current_c,
+                                                                    static_cast<float>(bed_c)));
+    }
+    const std::string text =
+        helix::calibration::time_away_line(helix::calibration::AwayKind::Runs, minutes);
+    snprintf(intro_duration_buf_, sizeof(intro_duration_buf_), "%s", text.c_str());
+    lv_subject_set_string(&bed_mesh_intro_duration_, intro_duration_buf_);
+}
+
+void BedMeshPanel::pick_heat_choice(int choice) {
+    if (choice < 0 || choice >= static_cast<int>(heat_choice_bed_c_.size())) {
+        return;
+    }
+    heat_choice_picked_ = true;
+    set_heat_choice(choice);
+}
+
+int BedMeshPanel::chosen_probe_bed_c() const {
+    if (!heat_choice_picked_) {
+        return helix::bed_mesh::kDefaultProbeBedTempC;
+    }
+    const int choice = lv_subject_get_int(&bed_mesh_heat_choice_);
+    if (choice < 0 || choice >= static_cast<int>(heat_choice_bed_c_.size())) {
+        return helix::bed_mesh::kDefaultProbeBedTempC;
+    }
+    return heat_choice_bed_c_[static_cast<size_t>(choice)];
+}
+
+void BedMeshPanel::refresh_intro_caption(const helix::MeshStats& stats) {
+    std::string caption = fmt::format("{}×{} · ", stats.cols, stats.rows);
+    caption += fmt::format(lv_tr("range {:.3f} mm"), stats.range);
+    if (const auto when = helix::calibration::last_run_month_day("bed_mesh")) {
+        caption += " · " + fmt::format(lv_tr("measured {}"), *when);
+    }
+    snprintf(intro_caption_buf_, sizeof(intro_caption_buf_), "%s", caption.c_str());
+    lv_subject_set_string(&bed_mesh_intro_caption_, intro_caption_buf_);
+
+    const std::string points = fmt::format(lv_tr("{}×{} points · saved as \"{}\""), stats.cols,
+                                           stats.rows, helix::bed_mesh::kDefaultProfile);
+    snprintf(intro_points_buf_, sizeof(intro_points_buf_), "%s", points.c_str());
+    lv_subject_set_string(&bed_mesh_intro_points_, intro_points_buf_);
 }
 
 void BedMeshPanel::ensure_async_rendering() {
@@ -657,9 +798,7 @@ void BedMeshPanel::on_ui_destroyed() {
     portrait_rewire_observer_.reset();
 }
 
-// ============================================================================
 // Profile List Update
-// ============================================================================
 
 void BedMeshPanel::update_profile_list_subjects() {
     IMoonrakerAPI* api = api_;
@@ -716,9 +855,7 @@ float BedMeshPanel::calculate_profile_range(const std::string& profile_name) {
     return mesh ? helix::compute_mesh_stats(*mesh).range : 0.0f;
 }
 
-// ============================================================================
 // Mesh Data Update
-// ============================================================================
 
 void BedMeshPanel::set_mesh_data(const std::vector<std::vector<float>>& mesh_data) {
     if (!canvas_) {
@@ -765,12 +902,12 @@ void BedMeshPanel::setup_moonraker_subscription() {
     SubscriptionId id =
         api->subscribe_notifications([this, api, token](const nlohmann::json& notification) {
             // Check if this notification contains bed_mesh data BEFORE deferring to main thread
-            if (!notification.contains("params") || !notification["params"].is_array() ||
-                notification["params"].empty()) {
+            const nlohmann::json* params_arr = json_util::find_array(notification, "params");
+            if (!params_arr || params_arr->empty()) {
                 return;
             }
-            const nlohmann::json& params = notification["params"][0];
-            if (!params.contains("bed_mesh") || !params["bed_mesh"].is_object()) {
+            const nlohmann::json& params = (*params_arr)[0];
+            if (!json_util::find_object(params, "bed_mesh")) {
                 return;
             }
 
@@ -857,6 +994,8 @@ void BedMeshPanel::on_mesh_update_internal(const BedMeshProfile& mesh) {
         return;
     }
 
+    refresh_intro_caption(stats);
+
     // Normalize mesh data: subtract mean so deviations are centered around zero.
     // This makes the 3D visualization show bed flatness (what users care about)
     // rather than absolute probe heights (which depend on Z calibration).
@@ -912,9 +1051,7 @@ void BedMeshPanel::on_mesh_update_internal(const BedMeshProfile& mesh) {
                  stats.min_z - z_mean, stats.max_z - z_mean);
 }
 
-// ============================================================================
 // Profile Operations
-// ============================================================================
 
 void BedMeshPanel::load_profile(int index) {
     if (index < 0 || index >= BED_MESH_MAX_PROFILES)
@@ -992,8 +1129,8 @@ void BedMeshPanel::remember_heaters_probing_turns_on(int nozzle_c, int bed_c) {
 }
 
 void BedMeshPanel::preheat_for_probing() {
-    remember_heaters_probing_turns_on(static_cast<int>(kProbeNozzleTemp),
-                                      static_cast<int>(kProbeBedTemp));
+    const int bed_c = chosen_probe_bed_c();
+    remember_heaters_probing_turns_on(static_cast<int>(kProbeNozzleTemp), bed_c);
 
     auto& state = get_printer_state();
     const std::string nozzle = state.temperature_state().active_extruder_name();
@@ -1021,9 +1158,9 @@ void BedMeshPanel::preheat_for_probing() {
                      helix::units::from_decidegrees(nozzle_target));
     }
 
-    if (heat_.owns(kBedHeater)) {
-        spdlog::info("[BedMeshPanel] Preheating bed to {}°C for probing", kProbeBedTemp);
-        set_temp(kBedHeater, kProbeBedTemp, "bed");
+    if (bed_c > 0 && heat_.owns(kBedHeater)) {
+        spdlog::info("[BedMeshPanel] Preheating bed to {}°C for probing", bed_c);
+        set_temp(kBedHeater, bed_c, "bed");
     } else {
         spdlog::info("[BedMeshPanel] Bed already heating (target={}°C), skipping",
                      helix::units::from_decidegrees(bed_target));
@@ -1116,6 +1253,8 @@ void BedMeshPanel::submit_calibration_name(std::string_view typed) {
 }
 
 void BedMeshPanel::begin_calibration(const std::string& name) {
+    calibration_cancelled_ = false;
+    command_sent_ = false;
     lv_subject_set_int(&bed_mesh_calibrate_state_,
                        static_cast<int>(BedMeshCalibrationState::PROBING));
     lv_subject_set_int(&bed_mesh_probe_progress_, 0);
@@ -1141,6 +1280,9 @@ void BedMeshPanel::begin_calibration(const std::string& name) {
 }
 
 void BedMeshPanel::prepare_and_probe() {
+    if (calibration_cancelled_) {
+        return;
+    }
     IMoonrakerAPI* api = api_;
     if (!api) {
         on_calibration_error("API not available");
@@ -1171,18 +1313,17 @@ void BedMeshPanel::prepare_and_probe() {
         std::string wait_cmd;
         const std::string nozzle = get_printer_state().temperature_state().active_extruder_name();
         if (heat_.owns(nozzle)) {
-            char buf[128];
-            std::snprintf(buf, sizeof(buf), "TEMPERATURE_WAIT SENSOR=%s MINIMUM=%.0f\n",
-                          nozzle.c_str(), kProbeNozzleTemp);
-            wait_cmd += buf;
+            wait_cmd += heat_wait_line(nozzle, kProbeNozzleTemp) + "\n";
         }
-        if (heat_.owns(kBedHeater)) {
-            char buf[128];
-            std::snprintf(buf, sizeof(buf), "TEMPERATURE_WAIT SENSOR=heater_bed MINIMUM=%.0f",
-                          kProbeBedTemp);
-            wait_cmd += buf;
+        if (heat_.owns(kBedHeater) && chosen_probe_bed_c() > 0) {
+            wait_cmd += heat_wait_line(kBedHeater, chosen_probe_bed_c());
         }
 
+        if (wait_cmd.empty()) {
+            // Only a cold bed was taken over: nothing heats, so nothing to wait on.
+            start_home_and_probe();
+            return;
+        }
         spdlog::info("[BedMeshPanel] Waiting for preheat: {}", wait_cmd);
 
         api->execute_gcode(
@@ -1205,6 +1346,9 @@ void BedMeshPanel::prepare_and_probe() {
 }
 
 void BedMeshPanel::start_home_and_probe() {
+    if (calibration_cancelled_) {
+        return;
+    }
     IMoonrakerAPI* api = api_;
     if (!api) {
         on_calibration_error("API not available");
@@ -1235,6 +1379,9 @@ void BedMeshPanel::start_home_and_probe() {
 }
 
 void BedMeshPanel::start_calibration_probing() {
+    if (calibration_cancelled_) {
+        return;
+    }
     IMoonrakerAPI* api = api_;
     if (!api) {
         on_calibration_error("API not available");
@@ -1267,8 +1414,9 @@ void BedMeshPanel::start_calibration_probing() {
             try {
                 const json& settings =
                     response.contains(kSettings) ? response[kSettings] : kNoSettings;
-                if (settings.contains("bed_mesh") && settings["bed_mesh"].contains("probe_count")) {
-                    const auto& pc = settings["bed_mesh"]["probe_count"];
+                if (const json* probe_count =
+                        json_util::find_path(settings, "bed_mesh", "probe_count")) {
+                    const auto& pc = *probe_count;
                     if (pc.is_array() && pc.size() >= 2) {
                         expected = pc[0].template get<int>() * pc[1].template get<int>();
                     } else if (pc.is_number_integer()) {
@@ -1281,8 +1429,9 @@ void BedMeshPanel::start_calibration_probing() {
                 // load_cell_probe (Centauri Carbon's mainline-Klipper strain
                 // gauge module) has its own samples key.
                 for (const char* section : {"probe", "bltouch", "load_cell_probe"}) {
-                    if (settings.contains(section) && settings[section].contains("samples")) {
-                        int s = settings[section]["samples"].template get<int>();
+                    if (const json* samples_v =
+                            json_util::find_path(settings, section, "samples")) {
+                        int s = samples_v->template get<int>();
                         if (s > 1) {
                             samples = s;
                             break;
@@ -1317,8 +1466,13 @@ BedMeshPanel::plan_calibration_into(const std::string& name) const {
     // parameters it takes, and brings its own heating and homing.
     const auto& info = StandardMacros::instance().get(StandardMacroSlot::BedMesh);
     auto& state = get_printer_state();
+    // A temperature picked on the intro stands in for a set target; a cold-bed
+    // pick, or none, leaves the target or the default to a sequence that heats
+    // on its own.
+    const int chosen_c = heat_choice_picked_ ? chosen_probe_bed_c() : 0;
     const int bed_temp_c = helix::bed_mesh::probe_bed_temp_c(
-        lv_subject_get_int(state.temperature_state().get_bed_target_subject()),
+        chosen_c > 0 ? chosen_c * 10
+                     : lv_subject_get_int(state.temperature_state().get_bed_target_subject()),
         lv_subject_get_int(state.temperature_state().get_bed_temp_subject()));
     auto plan = helix::bed_mesh::plan_calibration(info, name, bed_temp_c);
     if (plan.copy_to.empty()) {
@@ -1331,6 +1485,10 @@ BedMeshPanel::plan_calibration_into(const std::string& name) const {
 }
 
 void BedMeshPanel::launch_calibration(IMoonrakerAPI* api, int expected_probes, int probe_samples) {
+    if (calibration_cancelled_) {
+        return;
+    }
+    command_sent_ = true;
     // Start calibration with progress tracking. All three callbacks fire on the
     // WebSocket thread; bg_cb defers the body to main and re-checks the lifetime
     // generation atomically before invoking.
@@ -1345,9 +1503,7 @@ void BedMeshPanel::launch_calibration(IMoonrakerAPI* api, int expected_probes, i
         expected_probes, probe_samples);
 }
 
-// ============================================================================
 // Modal Management
-// ============================================================================
 
 void BedMeshPanel::show_rename_modal(const std::string& profile_name) {
     pending_rename_old_ = profile_name;
@@ -1436,9 +1592,7 @@ void BedMeshPanel::confirm_rename(const std::string& new_name) {
     execute_rename_profile(old_name, new_name);
 }
 
-// ============================================================================
 // Profile Operation Implementations
-// ============================================================================
 
 void BedMeshPanel::execute_delete_profile(const std::string& name) {
     IMoonrakerAPI* api = api_;
@@ -1540,7 +1694,7 @@ void BedMeshPanel::execute_save_config() {
     if (!api)
         return;
 
-    spdlog::info("[{}] Saving config (will restart Klipper)", get_name());
+    spdlog::info("[{}] Saving config", get_name());
 
     operation_guard_.begin(kSlowOperationTimeoutMs, [this] {
         hide_all_modals();
@@ -1550,8 +1704,8 @@ void BedMeshPanel::execute_save_config() {
 
     // SAVE_CONFIG's reply is dropped by the restart it triggers, so the watch
     // decides the outcome from Klipper coming back rather than from the rpc.
-    // Reporting the dropped rpc as a failure told the user every successful save
-    // had failed (prestonbrown/helixscreen#1359).
+    // Reporting the dropped rpc as a failure would tell the user every successful
+    // save had failed (prestonbrown/helixscreen#1359).
     save_watch_.begin(
         api, "Configuration saved - restarting",
         [this]() {
@@ -1565,11 +1719,15 @@ void BedMeshPanel::execute_save_config() {
         });
 }
 
-// ============================================================================
 // Calibration Progress Handlers
-// ============================================================================
 
 void BedMeshPanel::on_probe_progress(int current, int total) {
+    if (calibration_cancelled_) {
+        return;
+    }
+    if (in_run_ && run_hooks_.probed) {
+        run_hooks_.probed(current, total);
+    }
     if (total > 0) {
         lv_subject_set_int(&bed_mesh_probe_indeterminate_, 0);
         // Cap at 99% — completion signal handles the final transition.
@@ -1594,6 +1752,9 @@ void BedMeshPanel::on_probe_progress(int current, int total) {
 }
 
 void BedMeshPanel::on_calibration_complete() {
+    if (calibration_cancelled_) {
+        return;
+    }
     cooldown_after_probing();
     // A command reporting success proves nothing was stored where it was asked to
     // store it: judge by what the printer's profiles now hold.
@@ -1601,6 +1762,8 @@ void BedMeshPanel::on_calibration_complete() {
         [this](const helix::bed_mesh::StoredMeshes& after) {
             const auto result =
                 helix::bed_mesh::check_calibration(calibration_plan_, meshes_before_, after);
+            const auto held = after.find(result.from.empty() ? result.to : result.from);
+            calibrated_points_ = held != after.end() ? held->second : json();
             switch (result.outcome) {
             case helix::bed_mesh::CalibrationOutcome::Stored:
                 finish_calibration(result.to);
@@ -1614,16 +1777,17 @@ void BedMeshPanel::on_calibration_complete() {
                 spdlog::error("[BedMeshPanel] Calibration finished, but no stored profile holds a "
                               "new mesh (expected '{}')",
                               calibration_plan_.writes_profile);
-                NOTIFY_ERROR(lv_tr("No new mesh was stored as '{}'"), calibration_plan_.name);
-                hide_all_modals();
+                report_store_failure(fmt::format(
+                    fmt::runtime(lv_tr("No new mesh was stored as '{}'")), calibration_plan_.name));
                 return;
             }
         },
         [this](const std::string& why) {
             spdlog::error("[BedMeshPanel] Could not read the stored meshes after calibrating: {}",
                           why);
-            NOTIFY_ERROR(lv_tr("Could not save the mesh as '{}': {}"), calibration_plan_.name, why);
-            hide_all_modals();
+            report_store_failure(
+                fmt::format(fmt::runtime(lv_tr("Could not save the mesh as '{}': {}")),
+                            calibration_plan_.name, why));
         });
 }
 
@@ -1642,10 +1806,9 @@ void BedMeshPanel::read_stored_meshes(std::function<void(helix::bed_mesh::Stored
         [token, on_read](const json& response) {
             // BG: parse here, hand the result to the main thread.
             auto meshes = std::make_shared<helix::bed_mesh::StoredMeshes>();
-            if (response.contains("result") && response["result"].contains("status") &&
-                response["result"]["status"].contains("bed_mesh")) {
-                *meshes = helix::bed_mesh::stored_meshes_from_status(
-                    response["result"]["status"]["bed_mesh"]);
+            if (const json* bed_mesh =
+                    json_util::find_path(response, "result", "status", "bed_mesh")) {
+                *meshes = helix::bed_mesh::stored_meshes_from_status(*bed_mesh);
             }
             token.defer("BedMeshPanel::stored_meshes_read",
                         [on_read, meshes]() { on_read(std::move(*meshes)); });
@@ -1657,19 +1820,83 @@ void BedMeshPanel::read_stored_meshes(std::function<void(helix::bed_mesh::Stored
 }
 
 void BedMeshPanel::finish_calibration(const std::string& profile) {
+    if (calibration_cancelled_) {
+        return;
+    }
     spdlog::info("[BedMeshPanel] Calibration complete, mesh stored as '{}'", profile);
+    if (in_run_) {
+        // The run saves everything at once; nothing here asks or saves.
+        lv_subject_set_int(&bed_mesh_calibrate_state_,
+                           static_cast<int>(BedMeshCalibrationState::IDLE));
+        if (run_hooks_.stored) {
+            run_hooks_.stored(profile, helix::calibration::mesh_points_range(calibrated_points_));
+        }
+        return;
+    }
     NOTIFY_SUCCESS(lv_tr("Mesh saved as '{}'"), profile);
     hide_all_modals();
     // The profile lives in Klipper's memory until SAVE_CONFIG writes it out.
     pending_operation_ = PendingOperation::Calibrate;
-    show_save_config_modal();
+    if (!offer_material_mesh()) {
+        show_save_config_modal();
+    }
+}
+
+bool BedMeshPanel::offer_material_mesh() {
+    // A mesh probed on a cold bed belongs to no material: the bed's shape at
+    // a material's temperature is the whole point of keeping one per material.
+    const int target_deci =
+        lv_subject_get_int(get_printer_state().temperature_state().get_bed_target_subject());
+    if (target_deci <= 0) {
+        return false;
+    }
+    const std::vector<std::string> materials(
+        helix::settings::MaterialZOffsetOverlay::kMaterials.begin() + 1,
+        helix::settings::MaterialZOffsetOverlay::kMaterials.end());
+    const auto offer = helix::material_zoffset::MaterialZOffsetState::instance().mesh_offer(
+        materials, helix::temperature_rules::deci_to_degrees(target_deci));
+    if (!offer) {
+        return false;
+    }
+    const std::string material = offer->first;
+    const std::string profile = offer->second;
+    const std::string title = fmt::format(fmt::runtime(lv_tr("Save as {} mesh?")), material);
+    const std::string message = fmt::format(
+        fmt::runtime(lv_tr("Also keep this mesh for {}. Its prints that do not mesh load it at "
+                           "the start.")),
+        material);
+    helix::ui::ConfirmOptions options;
+    options.cancel_text = lv_tr("Skip");
+    options.on_cancel = [this]() { show_save_config_modal(); };
+    options.on_dismiss = [this]() { show_save_config_modal(); };
+    options.owner_token = lifetime_.token();
+    helix::ui::modal_confirm(
+        title.c_str(), message.c_str(), ModalSeverity::Info, lv_tr("Save"),
+        [this, material, profile]() {
+            save_profile_as(
+                profile,
+                [this, material]() {
+                    NOTIFY_SUCCESS(lv_tr("Mesh kept for {}"), material);
+                    show_save_config_modal();
+                },
+                [this, profile](const std::string& why) {
+                    NOTIFY_ERROR(lv_tr("Could not save the mesh as '{}': {}"), profile, why);
+                    show_save_config_modal();
+                });
+        },
+        options);
+    return true;
 }
 
 void BedMeshPanel::copy_calibrated_mesh(const std::string& from, const std::string& to) {
+    if (calibration_cancelled_) {
+        return;
+    }
     auto fail = [this, to](const std::string& why) {
         spdlog::error("[BedMeshPanel] Could not save the mesh as '{}': {}", to, why);
-        NOTIFY_ERROR(lv_tr("Could not save the mesh as '{}': {}"), to, why);
-        hide_all_modals();
+        const std::string message =
+            fmt::format(fmt::runtime(lv_tr("Could not save the mesh as '{}': {}")), to, why);
+        report_store_failure(message);
     };
     IMoonrakerAPI* api = api_;
     if (!api) {
@@ -1704,11 +1931,11 @@ void BedMeshPanel::save_profile_as(const std::string& name, std::function<void()
     static std::atomic<uint64_t> s_watch_id{0};
     const std::string watch = "bed_mesh_profile_save_" + std::to_string(++s_watch_id);
     api->register_method_callback("notify_gcode_response", watch, [refusal](const json& msg) {
-        if (!msg.contains("params") || !msg["params"].is_array() || msg["params"].empty() ||
-            !msg["params"][0].is_string()) {
+        const std::string* line_param = helix::first_gcode_response_param(msg);
+        if (!line_param) {
             return;
         }
-        const auto& line = msg["params"][0].get_ref<const std::string&>();
+        const std::string& line = *line_param;
         if (!helix::bed_mesh::is_profile_save_refusal(line)) {
             return;
         }
@@ -1748,6 +1975,9 @@ void BedMeshPanel::save_profile_as(const std::string& name, std::function<void()
 }
 
 void BedMeshPanel::on_calibration_error(const std::string& message) {
+    if (calibration_cancelled_) {
+        return;
+    }
     cooldown_after_probing();
     spdlog::error("[BedMeshPanel] Calibration error: {}", message);
     std::string clean = MoonrakerError::friendly_error_line(message);
@@ -1756,6 +1986,53 @@ void BedMeshPanel::on_calibration_error(const std::string& message) {
     lv_subject_set_string(&bed_mesh_error_message_, error_message_buf_);
     lv_subject_set_int(&bed_mesh_calibrate_state_,
                        static_cast<int>(BedMeshCalibrationState::ERROR));
+    if (in_run_ && run_hooks_.failed) {
+        run_hooks_.failed(clean, {}, message);
+    }
+}
+
+void BedMeshPanel::report_store_failure(const std::string& user_message) {
+    if (in_run_) {
+        lv_subject_set_int(&bed_mesh_calibrate_state_,
+                           static_cast<int>(BedMeshCalibrationState::IDLE));
+        if (run_hooks_.failed) {
+            run_hooks_.failed(user_message, {}, {});
+        }
+        return;
+    }
+    NOTIFY_ERROR("{}", user_message);
+    hide_all_modals();
+}
+
+void BedMeshPanel::calibrate_for_run(IMoonrakerAPI* api, RunHooks hooks) {
+    if (api) {
+        set_api(api);
+    }
+    init_subjects();
+    run_hooks_ = std::move(hooks);
+    in_run_ = true;
+    // A run probes at the default temperature, whatever the intro last showed.
+    heat_choice_picked_ = false;
+    set_heat_choice(1);
+    spdlog::info("[BedMeshPanel] Guided run: calibrating into '{}'",
+                 helix::bed_mesh::kDefaultProfile);
+    begin_calibration(helix::bed_mesh::kDefaultProfile);
+}
+
+void BedMeshPanel::end_run(RunEnd how) {
+    in_run_ = false;
+    run_hooks_ = {};
+    if (how == RunEnd::Finished) {
+        return;
+    }
+    calibration_cancelled_ = true;
+    if (how == RunEnd::Stopped) {
+        // The stop turned every heater off; there is nothing left to restore.
+        heat_.forget();
+    } else {
+        cooldown_after_probing();
+    }
+    lv_subject_set_int(&bed_mesh_calibrate_state_, static_cast<int>(BedMeshCalibrationState::IDLE));
 }
 
 void BedMeshPanel::handle_emergency_stop() {
@@ -1800,7 +2077,7 @@ void BedMeshPanel::rename_profile_checked(std::string_view typed) {
     }
     switch (check.verdict) {
     case helix::ui::bed_mesh::ProfileNameVerdict::Empty:
-        // The old callback returned silently here, so the button looked broken.
+        // Say why nothing happened; a silent return makes the button look broken.
         NOTIFY_WARNING(lv_tr("Enter a name for this profile"));
         return;
     case helix::ui::bed_mesh::ProfileNameVerdict::Unusable:
@@ -1867,9 +2144,7 @@ void BedMeshPanel::cancel_overwrite() {
     pending_overwrite_name_.clear();
 }
 
-// ============================================================================
 // Profile Row Callbacks
-// ============================================================================
 
 // Helper to extract profile index from callback name
 static int get_profile_index_from_event(lv_event_t* e) {
@@ -1920,8 +2195,10 @@ BedMeshPanel& get_global_bed_mesh_panel() {
 
 namespace helix::ui {
 
-void open_bed_mesh_panel(lv_obj_t* parent_screen) {
-    get_global_bed_mesh_panel().show(parent_screen);
+void open_bed_mesh_panel(lv_obj_t* parent_screen, bool profiles) {
+    auto& panel = get_global_bed_mesh_panel();
+    panel.set_opening_view(profiles ? 1 : 0);
+    panel.show(parent_screen);
 }
 
 } // namespace helix::ui

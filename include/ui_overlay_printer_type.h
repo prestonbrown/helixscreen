@@ -46,7 +46,7 @@ class PrinterTypeOverlay : public OverlayBase {
     void on_activate() override;
 
     //
-    // === Event Handlers (public for the callback table) ===
+    // Event Handlers (public for the callback table)
     //
 
     void handle_type_selected(const std::string& type_name);

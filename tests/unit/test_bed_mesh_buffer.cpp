@@ -1,15 +1,14 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "../test_helpers/sample_checks.h"
 #include "bed_mesh_buffer.h"
 
 #include "../catch_amalgamated.hpp"
 
 using namespace helix::mesh;
 
-// ============================================================================
 // Construction & Dimensions
-// ============================================================================
 
 TEST_CASE("PixelBuffer: dimensions and stride", "[bed_mesh]") {
     PixelBuffer buf(100, 50);
@@ -33,9 +32,7 @@ TEST_CASE("PixelBuffer: 1x1 buffer", "[bed_mesh]") {
     REQUIRE(buf.stride() == 4);
 }
 
-// ============================================================================
 // clear()
-// ============================================================================
 
 TEST_CASE("PixelBuffer: clear fills all pixels", "[bed_mesh]") {
     PixelBuffer buf(3, 2);
@@ -68,9 +65,7 @@ TEST_CASE("PixelBuffer: clear with zeros", "[bed_mesh]") {
     CHECK(p[3] == 0);
 }
 
-// ============================================================================
 // set_pixel() & BGRA byte order
-// ============================================================================
 
 TEST_CASE("PixelBuffer: set_pixel writes correct BGRA values", "[bed_mesh]") {
     PixelBuffer buf(4, 4);
@@ -106,9 +101,7 @@ TEST_CASE("PixelBuffer: set_pixel at corners", "[bed_mesh]") {
     CHECK(buf.pixel_at(9, 9)[2] == 50);
 }
 
-// ============================================================================
 // Out-of-bounds safety
-// ============================================================================
 
 TEST_CASE("PixelBuffer: out-of-bounds set_pixel is no-op", "[bed_mesh]") {
     PixelBuffer buf(5, 5);
@@ -152,9 +145,7 @@ TEST_CASE("PixelBuffer: operations on zero-size buffer", "[bed_mesh]") {
     CHECK(buf.pixel_at(0, 0) == nullptr);
 }
 
-// ============================================================================
 // fill_hline()
-// ============================================================================
 
 TEST_CASE("PixelBuffer: fill_hline draws correct span", "[bed_mesh]") {
     PixelBuffer buf(10, 5);
@@ -229,9 +220,7 @@ TEST_CASE("PixelBuffer: fill_hline zero or negative width is no-op", "[bed_mesh]
     }
 }
 
-// ============================================================================
 // Alpha blending
-// ============================================================================
 
 TEST_CASE("PixelBuffer: fill_hline alpha blending", "[bed_mesh]") {
     PixelBuffer buf(5, 1);
@@ -297,9 +286,7 @@ TEST_CASE("PixelBuffer: alpha blend mid-value accuracy", "[bed_mesh]") {
     CHECK(p[0] <= 26);
 }
 
-// ============================================================================
 // draw_line()
-// ============================================================================
 
 TEST_CASE("PixelBuffer: draw_line horizontal", "[bed_mesh]") {
     PixelBuffer buf(20, 10);
@@ -381,9 +368,7 @@ TEST_CASE("PixelBuffer: draw_line clipped to bounds", "[bed_mesh]") {
     CHECK(buf.pixel_at(5, 5)[2] == 255);
 }
 
-// ============================================================================
 // fill_triangle_solid()
-// ============================================================================
 
 TEST_CASE("BedMeshBuffer solid triangle fill", "[bed_mesh]") {
     SECTION("fills interior pixels") {
@@ -445,11 +430,13 @@ TEST_CASE("BedMeshBuffer solid triangle fill", "[bed_mesh]") {
         buf.fill_triangle_solid(100, 5, 90, 15, 110, 15, 255, 0, 0, 255);
 
         // Buffer should still be all zeros
+        helix::test::SampleChecks samples;
         for (int y = 0; y < 20; y++) {
             for (int x = 0; x < 20; x++) {
-                CHECK(buf.pixel_at(x, y)[2] == 0);
+                SAMPLE_CHECK(samples, buf.pixel_at(x, y)[2] == 0, y * 100 + x);
             }
         }
+        samples.done(20 * 20);
     }
 
     SECTION("partially off-screen clips correctly") {
@@ -478,17 +465,18 @@ TEST_CASE("BedMeshBuffer solid triangle fill", "[bed_mesh]") {
         buf2.fill_triangle_solid(25, 25, 15, 5, 5, 25, 255, 0, 0, 255);
 
         // Both should produce identical output
+        helix::test::SampleChecks samples;
         for (int y = 0; y < 30; y++) {
             for (int x = 0; x < 30; x++) {
-                CHECK(buf1.pixel_at(x, y)[2] == buf2.pixel_at(x, y)[2]);
+                SAMPLE_CHECK(samples, buf1.pixel_at(x, y)[2] == buf2.pixel_at(x, y)[2],
+                             y * 100 + x);
             }
         }
+        samples.done(30 * 30);
     }
 }
 
-// ============================================================================
 // fill_triangle_gradient()
-// ============================================================================
 
 TEST_CASE("BedMeshBuffer gradient triangle fill", "[bed_mesh]") {
     SECTION("produces color interpolation near vertices") {
@@ -554,13 +542,16 @@ TEST_CASE("BedMeshBuffer gradient triangle fill", "[bed_mesh]") {
         buf.fill_triangle_gradient(15, 5, 255, 0, 0, 5, 25, 0, 255, 0, 25, 25, 0, 0, 255, 0);
 
         // Buffer should still be all zeros
+        helix::test::SampleChecks samples;
         for (int y = 0; y < 30; y++) {
             for (int x = 0; x < 30; x++) {
                 const uint8_t* p = buf.pixel_at(x, y);
-                CHECK(p[2] == 0);
-                CHECK(p[1] == 0);
-                CHECK(p[0] == 0);
+                const std::string at = std::to_string(x) + "," + std::to_string(y);
+                SAMPLE_CHECK(samples, p[2] == 0, at);
+                SAMPLE_CHECK(samples, p[1] == 0, at);
+                SAMPLE_CHECK(samples, p[0] == 0, at);
             }
         }
+        samples.done(30 * 30 * 3);
     }
 }

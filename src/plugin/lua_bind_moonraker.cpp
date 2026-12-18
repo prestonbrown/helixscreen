@@ -237,15 +237,15 @@ int on_agent_event(lua_State* L) {
     // Runs on the WebSocket thread: inspects JSON only, then defers to the main thread.
     auto off = context(L).backend.on_notify(
         "notify_agent_event", [rtp, token, ref, event](const json& msg) {
-            auto params = msg.find("params");
-            if (params == msg.end() || !params->is_array() || params->empty() ||
-                !(*params)[0].is_object())
+            const json* payload = helix::json_util::notification_payload(msg);
+            if (payload == nullptr)
                 return;
-            const json& p0 = (*params)[0];
+            const json& p0 = *payload;
             if (helix::json_util::safe_string(p0, "event", "") != event)
                 return;
             std::string agent = helix::json_util::safe_string(p0, "agent", "");
-            json data = p0.contains("data") ? p0["data"] : json();
+            const json* data_field = helix::json_util::find_member(p0, "data");
+            json data = data_field ? *data_field : json();
             size_t bytes = pushed_bytes(data);
             token.defer("plugin_agent_event", [rtp, ref, agent, data, bytes]() {
                 if (bytes > memory_remaining(*rtp)) {
@@ -330,11 +330,11 @@ void deliver_status(LuaRuntime* rtp, LifetimeToken token,
 // The status table of a printer.objects.query reply, which the backend hands over as the
 // whole JSON-RPC message: {"result": {"status": {...}}}. Empty when it has none.
 json query_status(const json& response) {
-    auto res = response.is_object() ? response.find("result") : response.end();
-    if (res == response.end() || !res->is_object())
+    const json* res = helix::json_util::find_object(response, "result");
+    if (res == nullptr)
         return json::object();
-    auto st = res->find("status");
-    return st != res->end() && st->is_object() ? *st : json::object();
+    const json* st = helix::json_util::find_object(*res, "status");
+    return st != nullptr ? *st : json::object();
 }
 
 // Delivers `status` as a snapshot to subscription `only`, or to every live subscription
@@ -402,11 +402,10 @@ std::function<void(const json&)> make_status_handler(LuaRuntime* rtp, LifetimeTo
                 });
             return;
         }
-        auto params = msg.find("params");
-        if (params == msg.end() || !params->is_array() || params->empty() ||
-            !(*params)[0].is_object())
+        const json* payload = helix::json_util::notification_payload(msg);
+        if (payload == nullptr)
             return;
-        const json& delta = (*params)[0];
+        const json& delta = *payload;
         // A cancel between the copy and the invoke leaves alive false, so the main-thread
         // check in deliver_status never touches the released ref.
         std::vector<std::tuple<std::shared_ptr<std::atomic<bool>>, int, json>> targets;

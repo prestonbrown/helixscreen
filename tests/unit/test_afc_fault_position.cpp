@@ -28,20 +28,23 @@
  */
 
 #include "afc_fault_position.h"
+#include "fault_path_position.h"
 
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "../catch_amalgamated.hpp"
 
+using helix::LaneSensor;
+using helix::afc::afc_fault_lane_sensor;
 using helix::afc::afc_fault_position;
 using helix::afc::afc_strip_position_diagram;
+using helix::faultpath::lane_sensor_at;
 
 namespace {
 
-// ---------------------------------------------------------------------------
 // The five producers, verbatim (Python literals rendered with real newlines).
-// ---------------------------------------------------------------------------
 
 // AFC.py:1294
 const std::string kMsgHub = "filament did not trigger hub sensor, CHECK FILAMENT PATH\n"
@@ -78,9 +81,7 @@ const std::string kMsgPreGearWithLane =
 
 } // namespace
 
-// ============================================================================
 // Mapping
-// ============================================================================
 
 TEST_CASE("every AFC diagram-bearing message maps to a position", "[afc][fault][position]") {
     struct Case {
@@ -154,9 +155,7 @@ TEST_CASE("unrelated console text is not a fault position", "[afc][fault][positi
     }
 }
 
-// ============================================================================
 // Stripping
-// ============================================================================
 
 TEST_CASE("the art rows are stripped and the sentence survives byte-for-byte",
           "[afc][fault][position]") {
@@ -219,4 +218,76 @@ TEST_CASE("CRLF art rows are still recognised", "[afc][fault][position]") {
                             "TRG   LOAD   HUB   TOOL.";
     REQUIRE(afc_strip_position_diagram(msg) ==
             "filament did not trigger hub sensor, CHECK FILAMENT PATH\r");
+}
+
+// The lane sensor at fault
+
+TEST_CASE("AFC's two lane load faults are at the load sensor", "[afc][fault][sensor]") {
+    // Both fire with the prep switch made and the load switch never reached.
+    CHECK(afc_fault_lane_sensor(kMsgTrigger) == LaneSensor::LOAD);
+    CHECK(afc_fault_lane_sensor(kMsgNotLoaded) == LaneSensor::LOAD);
+    // Faults past the lane are at no lane sensor.
+    CHECK(afc_fault_lane_sensor(kMsgHub) == LaneSensor::NONE);
+    CHECK(afc_fault_lane_sensor(kMsgPreGear) == LaneSensor::NONE);
+    CHECK(afc_fault_lane_sensor(kMsgPostGear) == LaneSensor::NONE);
+}
+
+TEST_CASE("a lane fault reaches only the lane its lines name", "[afc][fault][sensor]") {
+    const std::vector<std::string> lanes{"lane1", "lane2", "lane10"};
+    const std::string msg = "lane1" + kMsgTrigger;
+    CHECK(lane_sensor_at(msg, "lane1", false, lanes) == LaneSensor::LOAD);
+    // Not lane2's, even as the current lane, and not a lane whose name merely contains it.
+    CHECK(lane_sensor_at(msg, "lane2", true, lanes) == LaneSensor::NONE);
+    CHECK(lane_sensor_at("lane10" + kMsgTrigger, "lane1", false, lanes) == LaneSensor::NONE);
+    // Several lanes, one line each: each lane reads its own line.
+    const std::string both = "lane1 filament did not trigger hub sensor\nlane2" + kMsgTrigger;
+    CHECK(lane_sensor_at(both, "lane1", false, lanes) == LaneSensor::NONE);
+    CHECK(lane_sensor_at(both, "lane2", false, lanes) == LaneSensor::LOAD);
+}
+
+TEST_CASE("a lane fault naming no lane is the current lane's", "[afc][fault][sensor]") {
+    const std::vector<std::string> lanes{"lane1", "lane2"};
+    CHECK(lane_sensor_at(kMsgNotLoaded, "lane2", true, lanes) == LaneSensor::LOAD);
+    CHECK(lane_sensor_at(kMsgNotLoaded, "lane1", false, lanes) == LaneSensor::NONE);
+}
+
+// The prep sensor at fault
+
+namespace {
+// AFC_lane.py _perform_pause_runout, verbatim.
+const std::string kMsgPrepRunout =
+    "Runout triggered for lane lane2 and runout lane is not setup to switch to another lane."
+    "\nPlease manually load next spool into toolhead and then hit resume to continue.";
+// Happy Hare 4 Mmu._runout, verbatim (the sensor name is the unprefixed mmu_entry_<gate>).
+const std::string kMsgHhEntry = "Runout detected on T2 (gate 2) by mmu_entry_2\n"
+                                "No alternative gates available after checking Gate 3: empty";
+// Happy Hare 4.0 and 4.1 Mmu._runout, verbatim.
+const std::string kMsgHhEntryNoBy = "Runout detected on mmu_entry_2\n"
+                                    "No alternative gates available after checking Gate 3: empty";
+// Happy Hare 3 Mmu._runout, verbatim.
+const std::string kMsgHhPreGate = "Runout detected on mmu_pre_gate_2\n"
+                                  "No alternative gates available after checking Gate 3: empty";
+} // namespace
+
+TEST_CASE("AFC's prep runout is at the prep sensor", "[afc][fault][sensor][prep]") {
+    CHECK(afc_fault_lane_sensor(kMsgPrepRunout) == LaneSensor::PREP);
+    const std::vector<std::string> lanes{"lane1", "lane2"};
+    CHECK(lane_sensor_at(kMsgPrepRunout, "lane2", false, lanes) == LaneSensor::PREP);
+    CHECK(lane_sensor_at(kMsgPrepRunout, "lane1", true, lanes) == LaneSensor::NONE);
+    // The minimum-weight variant is not a sensor event.
+    CHECK(afc_fault_lane_sensor("Minimum weight threshold reached for lane lane2 and runout "
+                                "lane is not setup to switch to another lane.") ==
+          LaneSensor::NONE);
+}
+
+TEST_CASE("Happy Hare's pre-gate runout is at the prep sensor",
+          "[happy_hare][fault][sensor][prep]") {
+    const std::vector<std::string> lanes{"0", "1", "2", "3"};
+    CHECK(lane_sensor_at(kMsgHhEntry, "2", true, lanes) == LaneSensor::PREP);
+    CHECK(lane_sensor_at(kMsgHhEntryNoBy, "2", true, lanes) == LaneSensor::PREP);
+    CHECK(lane_sensor_at(kMsgHhPreGate, "2", true, lanes) == LaneSensor::PREP);
+    // Other Happy Hare pauses place nothing at a lane sensor.
+    CHECK(lane_sensor_at("Runout detected on T2 (gate 2) by toolhead\nNo alternative gates", "2",
+                         true, lanes) == LaneSensor::NONE);
+    CHECK(lane_sensor_at("Gate 2 is empty!", "2", true, lanes) == LaneSensor::NONE);
 }

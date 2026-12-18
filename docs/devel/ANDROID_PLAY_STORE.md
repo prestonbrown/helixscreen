@@ -38,9 +38,12 @@ sync listing text.
 
 ### Target API level
 
-`android/app/build.gradle` sets `compileSdkVersion 36` / `targetSdkVersion 36` (AGP 8.9.1,
-Gradle 8.11.1), which Play has required for new submissions and updates since 2026-08-31.
-`minSdkVersion` is 24 (Android 7.0), the oldest bionic that has every libc call the native code makes. `aligned_alloc` arrived only at 28, so LVGL's SDL draw buffers use `posix_memalign` on Android (`patches/lvgl_sdl_sw_android_debug.patch`). API 36 behaviour changes that touch this app:
+`android/app/build.gradle` sets `compileSdkVersion 37` / `targetSdkVersion 36` (AGP 9.5.3,
+Gradle 9.6.0); target 36 is what Play has required for new submissions and updates since
+2026-08-31. Target 37 waits on the local network declaration below. AGP 9 strips native
+libraries in debug APKs too; the unstripped `libmain.so` stays under
+`app/build/intermediates/cxx/`.
+`minSdkVersion` is 24 (Android 7.0), the oldest bionic that has every libc call the native code makes. `aligned_alloc` arrived only at 28, so LVGL's SDL draw buffers use `posix_memalign` on Android (`patches/lvgl_sdl_sw.patch`). API 36 behavior changes that touch this app:
 
 - **Predictive back.** Targeting 36 stops `KEYCODE_BACK` reaching SDL by default, so the
   activity sets `android:enableOnBackInvokedCallback="false"` to keep the back key popping
@@ -53,6 +56,44 @@ Gradle 8.11.1), which Play has required for new submissions and updates since 20
 Native libraries must be 16 KB page aligned. Everything bundled is built from source with NDK
 r29, which links with 16 KB max-page-size by default; check a built APK with
 `zipalign -c -P 16 -v 4 <apk>` and `llvm-readelf -l <lib>.so` (every `LOAD` `Align` 0x4000).
+
+### Local network access (API 37, prestonbrown/helixscreen#1968)
+
+An app targeting API 37 on an Android 17+ device reaches nothing on the LAN without the
+`ACCESS_LOCAL_NETWORK` runtime permission (the Nearby devices group): TCP connects time out,
+UDP fails with `EPERM`, mDNS included. Below target 37, `INTERNET` grants it implicitly and the
+platform guidance is to neither declare nor request it.
+
+- **The app asks at launch, once per activity instance,** where the platform enforces it
+  (`LocalNetworkPermission.java`). It reports the answer to native code on create, every resume
+  and after the prompt; the connection screens then name the permission instead of the address
+  (`connect_failure_hint`, `local_network_access_denied`).
+- **The manifest declares it together with `targetSdkVersion 37`,** not before.
+- **The NsdManager picker (`DiscoveryRequest.FLAG_SHOW_PICKER`) is not enough:** it grants
+  access only to a service the user picks from an mDNS browse. Moonraker advertises only with
+  `[zeroconf]`, so most printers never appear there, and a typed address gets no access at all.
+- **Discovery keeps mDNS, the /24 sweep and manual entry** on Android. The sweep runs only while
+  a printer-setup screen shows, asks the device's own /24 for Moonraker's `/server/info`, and
+  nothing it finds leaves the device.
+
+**Play Console declaration** (App content → Sensitive permissions → Local network), required for
+apps targeting 37+ that request the permission:
+
+> HelixScreen is a touchscreen controller for Klipper 3D printers. Its core function is to
+> connect to the printer's Moonraker server on the user's local network and keep a persistent
+> WebSocket open to it, plus HTTP requests for files, thumbnails and the camera stream. Without
+> local network access the app cannot do anything.
+>
+> Device pickers are not sufficient. The NsdManager picker grants access only to a service the
+> user selects from an mDNS browse, but Moonraker advertises over mDNS only when its optional
+> zeroconf component is enabled, which most printers do not do. Users therefore add printers by
+> typing the printer's IP address, or by picking it from a scan of their own subnet for
+> Moonraker's port that runs only while the printer-setup screen is open. Neither is possible
+> through a picker. Local network data is used only to reach the user's printer; addresses and
+> hostnames found on the network stay on the device and are never collected or shared.
+
+**Data safety:** no change. Local network data stays on the device; telemetry carries no IP
+addresses or hostnames (privacy policy §5).
 
 ### Review risk: the app needs hardware a reviewer does not have
 
@@ -241,7 +282,7 @@ release for days: not uploaded yet, in review, or in a staged rollout. So on a P
 (`com.google.android.play:app-update`) and announces only the version Play reports for this
 device, decoded from its versionCode by the inverse of `scripts/android-version-code.sh`.
 Play saying no, or not answering, announces nothing. The decision is
-`src/system/android_update_source.cpp#decide_update`; sideloaded and other-store installs
+`src/update/android_update_source.cpp#decide_update`; sideloaded and other-store installs
 keep the manifest comparison and the GitHub release page.
 
 "Install Update" on a Play install starts Play's immediate update flow (Play's own
@@ -285,7 +326,7 @@ To test the full upload path without touching production, point the action at a 
 
   Three consumers call that script: `android/app/build.gradle` (the versionCode itself), `scripts/generate-whatsnew.sh` (names `changelogs/<code>.txt`), `.github/workflows/release.yml` (reads that same file back). A second copy of the arithmetic in any of them would not show in the APK, because Gradle owns the number that reaches it; what drifts is the changelog filename one side writes and the other reads back. The workflow catches that in `build-android`: when `if [ -f "$SRC" ]` misses, the else branch prints an `::error::` naming the versionCode mismatch and exits 1, and the artifact upload behind it carries `if-no-files-found: error`, so the release goes red there rather than waiting for `publish-android`, which is inert without the service-account secret. `tests/shell/test_android_version_code.bats` gates against a second copy reappearing. Query the current value with `cd android && ./gradlew -q printVersionCode` or `scripts/android-version-code.sh`.
 - **Play receives stable releases only.** `publish-android` carries `if: needs.release.outputs.channel == 'stable'`, so a tag from a `beta` or `dev` branch builds and attaches its APK to the GitHub release but never reaches Play. The versionCode is a one-way ratchet per track and the trunk's versions lead the stable line: `1.1.0-beta.1` packs to `100100031` while a `1.0.1` hotfix that follows it packs to `100000199`, so one beta upload would make the next stable hotfix unpublishable. Android beta testers sideload the APK. The condition reads the channel the branch declares rather than the tag string, matching every other routing decision in the workflow, and `tests/shell/test_android_version_code.bats` asserts both halves of the wiring.
-- **Store icon vs launcher icon.** `android/app/src/main/res/mipmap-*/ic_launcher.png` (max 192×192) is what users see on their home screen. Play Console separately requires a **512×512** store icon for the listing, generated from `assets/images/helix-icon.png` onto the launcher's #2D2D2B background and committed at `docs/store/android/icon-512.png`. Upload it manually the first time; after that it persists on the listing until you change it.
+- **Store icon vs launcher icon.** `android/app/src/main/res/mipmap-*/ic_launcher.png` (max 192×192) is what users see on their home screen. Play Console separately requires a **512×512** store icon for the listing, generated from `assets/images/helix-icon.png` onto a #2D2D2B background (the launcher icons are the same helix on transparency) and committed at `docs/store/android/icon-512.png`. Upload it manually the first time; after that it persists on the listing until you change it.
 - **Screenshot dimensions.** Current screenshots in `docs/store/android/` are 960×540. Play Store accepts anything ≥320 on each side, so these pass, but re-shooting at 1920×1080 would look crisper on large-screen previews. Not blocking.
 - **Secret hygiene.** `PLAY_SERVICE_ACCOUNT_JSON` is the key to pushing arbitrary code to production. Rotate if exposed. The service account should hold only "Release manager" scoped to this app, not account-level admin.
 

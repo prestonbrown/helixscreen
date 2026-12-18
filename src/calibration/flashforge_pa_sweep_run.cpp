@@ -28,20 +28,17 @@ using nlohmann::json;
 
 /// Each step is a few seconds of motion; the home is the long one.
 constexpr uint32_t kStepTimeoutMs = IAdvancedAPI::kProbingTimeoutMs;
-/// PA_GET's reply prints before the script returns; this long after the
-/// script returned, it is not coming.
-constexpr uint32_t kVerdictDeadlineMs = 5000;
 
 const json* query_status(const json& response) {
     if (!response.is_object()) {
         return nullptr;
     }
-    const auto result = response.find("result");
-    if (result == response.end() || !result->is_object()) {
+    auto* result = helix::json_util::find_object(response, "result");
+    if (result == nullptr) {
         return nullptr;
     }
-    const auto status = result->find("status");
-    if (status == result->end() || !status->is_object()) {
+    auto* status = helix::json_util::find_object(*result, "status");
+    if (status == nullptr) {
         return nullptr;
     }
     return &*status;
@@ -166,10 +163,10 @@ class SweepRun final : public pacal::Run, public std::enable_shared_from_this<Sw
             }
         }
         json objects = {
-            {"toolhead",
-             json::array({"homed_axes", "max_accel", "square_corner_velocity", "extruder"})},
-            {"gcode_move", json::array({"gcode_position"})},
-            {req_.extruder, json::array({"pressure_advance", "smooth_time"})},
+            {"toolhead", helix::json_util::string_array(
+                             {"homed_axes", "max_accel", "square_corner_velocity", "extruder"})},
+            {"gcode_move", helix::json_util::string_array({"gcode_position"})},
+            {req_.extruder, helix::json_util::string_array({"pressure_advance", "smooth_time"})},
             {std::string(kPinX), nullptr},
             {std::string(kPinY), nullptr},
         };
@@ -293,7 +290,8 @@ class SweepRun final : public pacal::Run, public std::enable_shared_from_this<Sw
     void locate() {
         auto self = shared_from_this();
         client_.send_jsonrpc(
-            "printer.objects.query", json{{"objects", {{"toolhead", json::array({"position"})}}}},
+            "printer.objects.query",
+            json{{"objects", {{"toolhead", helix::json_util::string_array({"position"})}}}},
             [self](const json& response) {
                 const json* toolhead = member(query_status(response), "toolhead");
                 const auto x = array_at(toolhead, "position", 0);
@@ -336,7 +334,7 @@ class SweepRun final : public pacal::Run, public std::enable_shared_from_this<Sw
 
     void read_z() {
         query_step(
-            {{"gcode_move", json::array({"gcode_position"})}},
+            {{"gcode_move", helix::json_util::string_array({"gcode_position"})}},
             [this](const json* status) {
                 sweep_->on_z(
                     array_at(member(status, "gcode_move"), "gcode_position", 2).value_or(0.f));
@@ -346,7 +344,7 @@ class SweepRun final : public pacal::Run, public std::enable_shared_from_this<Sw
 
     void check_homed() {
         query_step(
-            {{"toolhead", json::array({"homed_axes"})}},
+            {{"toolhead", helix::json_util::string_array({"homed_axes"})}},
             [this](const json* status) {
                 const json* toolhead = member(status, "toolhead");
                 const std::string homed =
@@ -362,9 +360,10 @@ class SweepRun final : public pacal::Run, public std::enable_shared_from_this<Sw
     /// seconds, then end the run rather than wait latched and hot.
     void arm_verdict_deadline() {
         const uint64_t serial = step_serial_;
+        const uint32_t deadline_ms = req_.verdict_deadline_ms;
         std::weak_ptr<SweepRun> weak = shared_from_this();
-        helix::ui::queue_update("PaSweep::verdict_deadline", [weak, serial]() {
-            helix::run_after_ms(kVerdictDeadlineMs, [weak, serial]() {
+        helix::ui::queue_update("PaSweep::verdict_deadline", [weak, serial, deadline_ms]() {
+            helix::run_after_ms(deadline_ms, [weak, serial]() {
                 if (auto self = weak.lock()) {
                     self->on_verdict_deadline(serial);
                 }
@@ -579,9 +578,12 @@ std::shared_ptr<pacal::Run> start_run(IMoonrakerAPI& api, IMoonrakerClient& clie
 void check_interrupted_run(std::function<IMoonrakerAPI*()> api_now,
                            std::function<void()> on_recovered) {
     const json objects = {
-        {std::string(kPinX), nullptr},           {std::string(kPinY), nullptr},
-        {"toolhead", json::array({"position"})}, {"idle_timeout", json::array({"state"})},
-        {"print_stats", json::array({"state"})}, {"configfile", json::array({"settings"})},
+        {std::string(kPinX), nullptr},
+        {std::string(kPinY), nullptr},
+        {"toolhead", helix::json_util::string_array({"position"})},
+        {"idle_timeout", helix::json_util::string_array({"state"})},
+        {"print_stats", helix::json_util::string_array({"state"})},
+        {"configfile", helix::json_util::string_array({"settings"})},
     };
     IMoonrakerAPI* api = api_now();
     if (!api) {

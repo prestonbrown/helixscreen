@@ -51,8 +51,17 @@ class HappyHareTestAccess {
     template <class B> static auto& user_overrides(B& b) {
         return b.user_overrides_;
     }
+    template <class B> static void console_text(B& b, std::string_view text) {
+        b.on_console_text(text);
+    }
+    template <class B> static auto& job_running_fn(B& b) {
+        return b.job_running_fn_;
+    }
     template <class B> static auto& now_fn(B& b) {
         return b.now_fn_;
+    }
+    template <class B> static auto& local_clock(B& b) {
+        return b.local_clock_;
     }
     template <class B> static auto& filament_heaters(B& b) {
         return b.filament_heaters_;
@@ -89,6 +98,15 @@ class HappyHareTestAccess {
     }
     template <class B> static auto& per_unit_gate_counts(B& b) {
         return b.per_unit_gate_counts_;
+    }
+    template <class B> static auto& config_default_ttg_map(B& b) {
+        return b.config_default_ttg_map_;
+    }
+    template <class B> static auto& config_default_es_groups(B& b) {
+        return b.config_default_es_groups_;
+    }
+    template <class B> static auto& machine_layout(B& b) {
+        return b.machine_layout_;
     }
     template <class B> static auto& active_unit(B& b) {
         return b.active_unit_;
@@ -130,6 +148,10 @@ class HappyHareTestAccess {
         b.on_started();
         // The store's first read lands through the update queue.
         helix::ui::UpdateQueue::instance().drain();
+    }
+    template <class B, class... A>
+    static decltype(auto) apply_selector_type_config(B& b, A&&... a) {
+        return b.apply_selector_type_config(std::forward<A>(a)...);
     }
     template <class B, class... A> static decltype(auto) apply_heater_config(B& b, A&&... a) {
         return b.apply_heater_config(std::forward<A>(a)...);

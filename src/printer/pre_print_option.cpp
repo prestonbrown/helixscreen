@@ -5,6 +5,7 @@
 
 #include "json_utils.h"
 #include "macro_param_cache.h"
+#include "sort_small.h"
 
 #include <spdlog/spdlog.h>
 
@@ -73,27 +74,29 @@ std::optional<PrePrintOption> parse_pre_print_option(const nlohmann::json& j) {
 
     PrePrintOption opt;
 
-    // --- id (required) ---
-    if (!j.contains("id") || !j["id"].is_string() || j["id"].get<std::string>().empty()) {
+    // id (required)
+    auto id = helix::json_util::read_field<std::string>(j, "id");
+    if (!id || id->empty()) {
         spdlog::warn("[PrePrintOption] Skipping option: missing or empty 'id' field");
         return std::nullopt;
     }
-    opt.id = j["id"].get<std::string>();
+    opt.id = std::move(*id);
 
-    // --- strategy (required) ---
-    if (!j.contains("strategy") || !j["strategy"].is_string()) {
+    // strategy (required)
+    const auto strategy = helix::json_util::read_field<std::string>(j, "strategy");
+    if (!strategy) {
         spdlog::warn("[PrePrintOption] Skipping option '{}': missing 'strategy' field", opt.id);
         return std::nullopt;
     }
-    auto kind = parse_strategy_kind(j["strategy"].get<std::string>());
+    auto kind = parse_strategy_kind(*strategy);
     if (!kind) {
         spdlog::warn("[PrePrintOption] Skipping option '{}': unknown strategy '{}'", opt.id,
-                     j["strategy"].get<std::string>());
+                     *strategy);
         return std::nullopt;
     }
     opt.strategy_kind = *kind;
 
-    // --- optional metadata ---
+    // optional metadata
     //
     // safe_* rather than .value() throughout this function: .value() throws
     // type_error.302 on a key that is PRESENT with a null value (a missing key
@@ -114,18 +117,18 @@ std::optional<PrePrintOption> parse_pre_print_option(const nlohmann::json& j) {
     opt.needs_material = helix::json_util::safe_bool(j, "needs_material", false);
 
     // category — defaults to Mechanical if absent or unknown (warned).
-    if (j.contains("category") && j["category"].is_string()) {
-        auto cat = parse_category(j["category"].get<std::string>());
+    if (const auto category = helix::json_util::read_field<std::string>(j, "category")) {
+        auto cat = parse_category(*category);
         if (cat) {
             opt.category = *cat;
         } else {
             spdlog::warn("[PrePrintOption] Option '{}': unknown category '{}', defaulting to "
                          "'mechanical'",
-                         opt.id, j["category"].get<std::string>());
+                         opt.id, *category);
         }
     }
 
-    // --- strategy payload ---
+    // strategy payload
     switch (opt.strategy_kind) {
     case PrePrintStrategyKind::MacroParam: {
         PrePrintStrategyMacroParam p;
@@ -207,8 +210,8 @@ PrePrintOptionSet parse_pre_print_option_set(const nlohmann::json& j) {
     set.macro_name = helix::json_util::safe_string(j, "macro_name");
     set.setup_gcode = helix::json_util::safe_string(j, "setup_gcode");
 
-    if (j.contains("options")) {
-        const auto& arr = j["options"];
+    if (const auto* options = helix::json_util::find_member(j, "options")) {
+        const auto& arr = *options;
         if (!arr.is_array()) {
             spdlog::warn("[PrePrintOption] 'options' is not an array; ignoring");
         } else {
@@ -226,12 +229,13 @@ PrePrintOptionSet parse_pre_print_option_set(const nlohmann::json& j) {
 }
 
 void helix::sort_pre_print_options(std::vector<PrePrintOption>& options) {
-    std::sort(options.begin(), options.end(), [](const PrePrintOption& a, const PrePrintOption& b) {
-        if (a.category != b.category) {
-            return static_cast<int>(a.category) < static_cast<int>(b.category);
-        }
-        return a.order < b.order;
-    });
+    helix::sort_small(options.begin(), options.end(),
+                      [](const PrePrintOption& a, const PrePrintOption& b) {
+                          if (a.category != b.category) {
+                              return static_cast<int>(a.category) < static_cast<int>(b.category);
+                          }
+                          return a.order < b.order;
+                      });
 }
 
 std::string render_macro_param(const PrePrintOption& opt, bool enabled) {

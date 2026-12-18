@@ -84,9 +84,7 @@ class GCodeLayerRenderer {
     GCodeLayerRenderer();
     ~GCodeLayerRenderer();
 
-    // =========================================================================
     // Data Source
-    // =========================================================================
 
     /**
      * @brief Set G-code data source (full file mode)
@@ -135,9 +133,7 @@ class GCodeLayerRenderer {
         return streaming_controller_;
     }
 
-    // =========================================================================
     // Layer Selection
-    // =========================================================================
 
     /**
      * @brief Set current layer to render
@@ -159,9 +155,7 @@ class GCodeLayerRenderer {
      */
     int get_layer_count() const;
 
-    // =========================================================================
     // Rendering
-    // =========================================================================
 
     /**
      * @brief Render current layer to LVGL draw layer
@@ -169,6 +163,43 @@ class GCodeLayerRenderer {
      * @param clip_area Clipping area for the render
      */
     void render(lv_layer_t* layer, const lv_area_t* clip_area);
+
+    /**
+     * @brief Move the caches toward the current layer without drawing anything.
+     *
+     * Everything render() does except the blits: fit, cache allocation, ghost
+     * start and publish, warm-up, one progressive batch of the solid build, the
+     * hatch and rim stamps and the SSAO pass. render() calls it first, and a
+     * timer calls it for a preview nobody is drawing. Main thread only.
+     *
+     * @return true when cache or ghost pixels changed (frame_version() moved).
+     */
+    bool advance_cache();
+
+    /**
+     * @brief Draw the ghost and the solid cache, cropped to the whole model and
+     *        contain-fit into @p dest, which also clips the draw.
+     *
+     * The crop is model_frame_area(): every layer, not just the printed ones,
+     * so it holds still as the print grows. Reads the buffers as they are at
+     * the call; it never resizes, allocates or advances them, so the caller's
+     * frame and the owner's canvas size are left alone. The ghost is skipped
+     * when its size differs from the solid cache's.
+     *
+     * @return false when there is nothing drawable yet.
+     */
+    bool draw_frame_scaled(lv_layer_t* layer, const lv_area_t& dest) const;
+
+    /// The whole model's projected box in cache pixels, clipped to the cache;
+    /// the whole cache when no fit has run. Follows the framing the cache was
+    /// drawn with, recomputed only when frame_version() moves.
+    lv_area_t model_frame_area() const;
+
+    /// Counts changes to the cache and ghost pixels: equal values mean the
+    /// buffers hold the same picture.
+    uint32_t frame_version() const {
+        return frame_version_;
+    }
 
     /**
      * @brief Check if renderer needs more frames to complete caching
@@ -221,9 +252,7 @@ class GCodeLayerRenderer {
     /// Changing it re-fits and rebuilds the caches on the next render.
     void set_framing(FitFraming framing);
 
-    // =========================================================================
     // Display Options
-    // =========================================================================
 
     /**
      * @brief Show/hide travel moves (default: OFF)
@@ -437,9 +466,7 @@ class GCodeLayerRenderer {
         return static_cast<ViewMode>(view_mode_.load(std::memory_order_relaxed));
     }
 
-    // =========================================================================
     // Colors
-    // =========================================================================
 
     /**
      * @brief Set extrusion color (overrides theme)
@@ -472,9 +499,7 @@ class GCodeLayerRenderer {
     /// the same color, so both renderers agree on an uncolored file.
     static lv_color_t default_extrusion_color();
 
-    // =========================================================================
     // Object Selection & Exclusion
-    // =========================================================================
 
     /**
      * @brief Set excluded objects (rendered with strikethrough style)
@@ -504,9 +529,7 @@ class GCodeLayerRenderer {
     /// Z height of the topmost layer drawn (current_layer), 0 with no data.
     float current_layer_z() const;
 
-    // =========================================================================
     // Viewport Control
-    // =========================================================================
 
     /**
      * @brief Auto-fit all layers to canvas
@@ -529,9 +552,7 @@ class GCodeLayerRenderer {
      */
     void set_offset(float x, float y);
 
-    // =========================================================================
     // Layer Information
-    // =========================================================================
 
     /**
      * @brief Information about the current layer
@@ -570,9 +591,7 @@ class GCodeLayerRenderer {
     lv_color_t get_segment_color(const ToolpathSegment& seg) const;
 
   private:
-    // =========================================================================
     // Internal Rendering
-    // =========================================================================
 
     /**
      * @brief Render L-shaped corner brackets around highlighted objects' bounding boxes
@@ -592,9 +611,7 @@ class GCodeLayerRenderer {
      */
     glm::ivec2 world_to_screen(float x, float y, float z = 0.0f) const;
 
-    // =========================================================================
     // Transformation Parameters (for thread-safe coordinate conversion)
-    // =========================================================================
 
     /// Transform params alias — uses shared struct from gcode_projection.h
     using TransformParams = helix::gcode::ProjectionParams;
@@ -749,6 +766,16 @@ class GCodeLayerRenderer {
     // Note: We only use draw buffers (no canvas widgets) to avoid clip area
     // contamination from overlays/toasts on lv_layer_top().
     lv_draw_buf_t* cache_buf_ = nullptr;
+    /// Bumped by note_pixels_changed(); read through frame_version().
+    uint32_t frame_version_ = 0;
+    /// model_frame_area() for model_area_version_; recomputed when the frame moves.
+    mutable lv_area_t model_area_{};
+    mutable uint32_t model_area_version_ = 0;
+    mutable bool model_area_valid_ = false;
+    /// Record that cache or ghost pixels changed.
+    void note_pixels_changed() {
+        ++frame_version_;
+    }
     int cached_up_to_layer_ = -1; // Highest layer rendered in cache
     int cached_width_ = 0;        // Dimensions cache was built for
     int cached_height_ = 0;
@@ -818,7 +845,13 @@ class GCodeLayerRenderer {
     // Ghost cache - all layers rendered once at reduced opacity
     // Note: We only use draw buffers (no canvas widgets) to avoid clip area
     // contamination from overlays/toasts on lv_layer_top().
+    /// The published ghost: &ghost_view_ once a finished build is published,
+    /// null otherwise (no ghost, or one still building).
     lv_draw_buf_t* ghost_buf_ = nullptr;
+    /// A draw-buffer header over ghost_raw_buffer_, so the finished ghost is
+    /// blitted from the pixels the worker drew instead of a second canvas-sized
+    /// copy. It does not own the pixels.
+    lv_draw_buf_t ghost_view_{};
     int ghost_cached_width_ = 0;
     int ghost_cached_height_ = 0;
     bool ghost_cache_valid_ = false;
@@ -870,6 +903,9 @@ class GCodeLayerRenderer {
 
     /// Adjust layers_per_frame based on last render time (when config_layers_per_frame_ == 0)
     void adapt_layers_per_frame();
+    /// advance_cache() without the timing: @p built is set when the solid
+    /// build ran, so the caller times and adapts over its own whole frame.
+    bool advance_cache_step(bool& built);
 
     /// Clear the solid layer cache (and its SSAO derivative) only. Leaves the
     /// ghost cache and the background ghost worker alone — the ghost pass does
@@ -932,18 +968,19 @@ class GCodeLayerRenderer {
     void restore_ssao_shading();
 
     // Ghost cache methods (LVGL-based, for main thread progressive rendering)
+    /// Drop a published ghost drawn for a canvas of another size.
     void ensure_ghost_cache(int width, int height);
     void blit_ghost_cache(lv_layer_t* target);
     void destroy_ghost_cache();
 
-    // =========================================================================
     // Background Thread Ghost Rendering
-    // =========================================================================
     // LVGL is not thread-safe, so background thread renders to a raw pixel
     // buffer using software Bresenham line drawing, then copies to LVGL buffer
     // on main thread when complete.
 
-    /// Raw pixel buffer for background thread rendering (ARGB8888)
+    /// The ghost's only pixel buffer (ARGB8888): the worker draws into it, and
+    /// once published ghost_view_ points LVGL at it. ARGB8888 at a stride of
+    /// width * 4 needs only the 4-byte alignment operator new gives.
     std::unique_ptr<uint8_t[]> ghost_raw_buffer_;
     int ghost_raw_width_ = 0;
     int ghost_raw_height_ = 0;
@@ -1023,8 +1060,9 @@ class GCodeLayerRenderer {
     /// Drives one complete ghost pass so a test can measure what it costs.
     friend class GCodeLayerRendererTestAccess;
 
-    /// Copy completed raw buffer to LVGL ghost_buf_ (called on main thread)
-    void copy_raw_to_ghost_buf();
+    /// Hand a finished build to LVGL: point ghost_buf_ at the worker's buffer
+    /// (main thread).
+    void publish_ghost_build();
 
     /// Rasterizer surface over the solid layer cache (main thread only —
     /// cache_buf_ is reallocated there). Null-data when no cache is allocated,

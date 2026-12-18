@@ -16,9 +16,14 @@
 
 namespace helix::ui {
 
-/// A remaining-time estimate this far from the running countdown resets it; nearer ones are
+/// A remaining-time estimate this far below the running countdown resets it; nearer ones are
 /// ignored, so estimator jitter never runs the seconds backwards.
 inline constexpr int32_t kClockCountdownResyncS = 10;
+/// An estimate this far above the running countdown resets it upward. Between
+/// kClockCountdownResyncS and this, the countdown holds until the estimate comes down to it: a
+/// heater or print slower than predicted lowers its estimate slower than real time, and
+/// resetting to it would step the seconds back up every time the gap reached the resync window.
+inline constexpr int32_t kClockCountdownRewindS = 300;
 /// Longest countdown a readout shows: 999:59:59.
 inline constexpr int32_t kClockMaxCountdownS = 999 * 3600 + 59 * 60 + 59;
 /// How often a clock drifts to a new position, so no pixel stays lit in one place.
@@ -71,6 +76,11 @@ enum class ClockMode : uint8_t { CLOCK, PROGRESS, COUNTDOWN, PAUSED, DONE, FAILE
 constexpr bool clock_mode_is_end(ClockMode m) {
     return m == ClockMode::DONE || m == ClockMode::FAILED || m == ClockMode::CANCELLED;
 }
+
+/// What a clock spells for a paused or ended print: "PAUSE", "DONE", "FAIL" or "STOP", or
+/// where `spell` is false that state's one stroke symbol (kGlyphPause, kGlyphCheck, kGlyphCross,
+/// kGlyphSquare); "" for every other mode. Each saver draws it its own way.
+const char* clock_state_word(ClockMode mode, bool spell);
 
 /// The 12-hour marker.
 enum class ClockMeridiem : uint8_t { NONE, AM, PM };

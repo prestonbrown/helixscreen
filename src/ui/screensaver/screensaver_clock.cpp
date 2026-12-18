@@ -4,10 +4,10 @@
 
 #include "screensaver_clock.h"
 
-#include "ui_format_utils.h"
-
+#include "display_format.h"
 #include "display_settings_manager.h"
 #include "format_utils.h"
+#include "helix/ui/text_metrics.h"
 #include "locale_formats.h"
 #include "lvgl.h"
 #include "printer_state.h"
@@ -18,6 +18,7 @@
 
 #include <algorithm>
 #include <ctime>
+#include <iterator>
 #include <utility>
 
 namespace helix::ui {
@@ -26,6 +27,9 @@ namespace {
 
 /// Breakpoint fonts a clock line may use, largest first.
 constexpr const char* kClockFonts[] = {"font_heading", "font_body", "font_small", "font_xs"};
+/// The same, led by the bold display face clock digits use.
+constexpr const char* kClockDisplayFonts[] = {"font_xl", "font_heading", "font_body", "font_small",
+                                              "font_xs"};
 
 /// A local struct tm at `minute_of_day` today, for the app's time formatters.
 struct tm tm_at_minute(int32_t minute_of_day) {
@@ -86,7 +90,7 @@ ClockPrintPhase clock_print_phase(PrintState state, PrintOutcome outcome) {
 
 std::string clock_minute_text(int32_t minute_of_day) {
     const struct tm tm_info = tm_at_minute(screensaver::wrap_index(minute_of_day, 1440));
-    return format_time(&tm_info);
+    return display_format::format_time(&tm_info);
 }
 
 ClockPrintText clock_print_text(const ClockReading& reading) {
@@ -131,7 +135,8 @@ ClockDateText clock_date_text(const ClockDate& date) {
     tm_info.tm_mon = date.month - 1;
     tm_info.tm_mday = date.day;
     tm_info.tm_wday = date.weekday;
-    return {format_localized_long_date(&tm_info), format_localized_weekday(&tm_info)};
+    return {locale::format_localized_long_date(&tm_info),
+            locale::format_localized_weekday(&tm_info)};
 }
 
 bool clock_text_same(const ClockReading& a, const ClockReading& b) {
@@ -182,24 +187,31 @@ std::string clock_meridiem_text(ClockMeridiem meridiem) {
     if (meridiem == ClockMeridiem::NONE) {
         return {};
     }
-    // The C library's AM/PM, which is what format_time() shows elsewhere in the app.
-    struct tm tm_info = tm_at_minute(meridiem == ClockMeridiem::AM ? 0 : 12 * 60);
-    char buf[16] = {};
-    strftime(buf, sizeof(buf), "%p", &tm_info);
-    return buf;
+    return helix::locale::format_localized_meridiem(meridiem == ClockMeridiem::PM);
 }
 
-const lv_font_t* clock_font_fitting(int32_t height) {
+const lv_font_t* clock_font_fitting(int32_t height, int32_t width, const char* text, bool display) {
     const lv_font_t* chosen = nullptr;
-    for (const char* token : kClockFonts) {
+    const auto fonts = display ? std::begin(kClockDisplayFonts) : std::begin(kClockFonts);
+    const auto end = display ? std::end(kClockDisplayFonts) : std::end(kClockFonts);
+    for (auto it = fonts; it != end; ++it) {
+        const char* token = *it;
         const lv_font_t* font = theme_manager_get_font(token);
         if (font == nullptr) {
             continue;
         }
         chosen = font;
-        if (theme_manager_get_font_height(font) <= height) {
-            break;
+        if (theme_manager_get_font_height(font) > height) {
+            continue;
         }
+        if (text != nullptr && width > 0) {
+            lv_point_t size{};
+            lv_text_get_size(&size, text, font, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+            if (size.x > width) {
+                continue;
+            }
+        }
+        break;
     }
     return chosen;
 }
@@ -213,19 +225,27 @@ bool SaverLabel::needs_draw(const std::string& text, const DirtyRect& box,
     return text != text_ || !(box == box_) || covered;
 }
 
+bool clock_text_fits(const lv_font_t* font, const char* text, int32_t width, int32_t height) {
+    return font != nullptr && text != nullptr && theme_manager_get_font_height(font) <= height &&
+           helix::ui::text_width(text, font) <= width;
+}
+
 bool SaverLabel::draw(SaverCanvas& canvas, const std::string& text, const DirtyRect& box, Rgb color,
                       lv_opa_t opa, lv_text_align_t align, const std::vector<DirtyRect>& under,
-                      std::vector<DirtyRect>& dirty) {
-    if (!needs_draw(text, box, under)) {
+                      std::vector<DirtyRect>& dirty, const lv_font_t* font) {
+    if (!needs_draw(text, box, under) && font == font_) {
         return false;
     }
     text_ = text;
     box_ = box;
+    font_ = font;
     if (text.empty() || box.empty()) {
         return false;
     }
 
-    const lv_font_t* font = clock_font_fitting(box.y2 - box.y1 + 1);
+    if (font == nullptr) {
+        font = clock_font_fitting(box.y2 - box.y1 + 1, box.x2 - box.x1 + 1, text_.c_str());
+    }
     if (font == nullptr) {
         return false;
     }
@@ -239,11 +259,20 @@ bool SaverLabel::draw(SaverCanvas& canvas, const std::string& text, const DirtyR
     label.align = align;
     label.text = text_.c_str();
     label.text_local = 1;
+    // A line too wide for the smallest font runs on rather than wrapping into the next line.
+    label.flag = LV_TEXT_FLAG_EXPAND;
     const int32_t font_h = theme_manager_get_font_height(font);
     const int32_t top = box.y1 + std::max(0, (box.y2 - box.y1 + 1 - font_h) / 2);
     const int32_t pad = std::max<int32_t>(0, halo_.radius);
     const DirtyRect painted{box.x1 - pad, box.y1 - pad, box.x2 + pad, box.y2 + pad};
     canvas.mark_dirty(painted.x1, painted.y1, painted.x2, painted.y2);
+    // The repaint reaches only `painted`, so a line that runs on past the box is cut there
+    // rather than left behind where the next repaint cannot clear it.
+    const lv_area_t clip{
+        std::max(layer._clip_area.x1, painted.x1), std::max(layer._clip_area.y1, painted.y1),
+        std::min(layer._clip_area.x2, painted.x2), std::min(layer._clip_area.y2, painted.y2)};
+    layer._clip_area = clip;
+    layer.phy_clip_area = clip;
     if (pad > 0 && halo_.opa > 0) {
         // The text smeared round a ring and a half ring at low opacity reads as a soft shadow.
         lv_draw_label_dsc_t shade = label;
@@ -270,6 +299,7 @@ bool SaverLabel::draw(SaverCanvas& canvas, const std::string& text, const DirtyR
 void SaverLabel::reset() {
     text_.clear();
     box_ = {};
+    font_ = nullptr;
 }
 
 } // namespace helix::ui

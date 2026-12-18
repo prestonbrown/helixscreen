@@ -12,12 +12,15 @@
 #include "chamber_air_modes.h"
 #include "chamber_heater_backend.h"
 #include "config.h"
+#include "core/http_executor.h"
 #include "core/text_io.h"
 #include "core/update_queue.h"
 #include "enclosure_top.h"
 #include "fan_tachometers.h"
+#include "firmware_activity.h"
 #include "firmware_fault_codes.h"
 #include "helix_version.h"
+#include "host_identity.h"
 #include "humidity_sensor_types.h"
 #include "hv/hssl.h"
 #include "hv/requests.h"
@@ -26,17 +29,21 @@
 #include "klipper_extruder_naming.h"
 #include "layer_pause.h"
 #include "led/led_controller.h"
+#include "led/light_hold.h"
 #include "macro_executor.h"
 #include "macro_fan_analyzer.h"
 #include "macro_manager.h"
 #include "macro_param_cache.h"
 #include "macro_patterns.h"
+#include "material_z_offset.h"
 #include "moonraker_api.h"
 #include "moonraker_auth.h"
 #include "moonraker_client.h"
 #include "moonraker_subscription_merge.h"
+#include "motion_envelope.h"
 #include "pa_calibration_run.h"
 #include "pause_descriptor.h"
+#include "platform_build.h"
 #include "platform_info.h"
 #include "plr_backend.h"
 #include "power_device_parse.h"
@@ -44,21 +51,28 @@
 #include "pre_print_preferences.h"
 #include "print_start_params.h"
 #include "print_start_profile.h"
+#include "printer_capabilities_state.h"
 #include "printer_detector.h"
+#include "printer_discovery.h"
+#include "printer_profile_state.h"
 #include "printer_state.h"
+#include "printer_versions_state.h"
 #include "screws_tilt_dialect.h"
 #include "sensor_manager.h"
 #include "sensor_state.h"
 #include "signal_macro_names.h"
+#include "standalone_dryer_providers.h"
+#include "stepper_resonance_calibration.h"
 #include "system/platform_tls.h"
 #include "tool_offsets.h"
 #include "toolchanger_addon.h"
 #include "unit_conversions.h"
+#include "webcam_selection.h"
 #include "webcam_service_health.h"
 #include "z_offset_persistence.h"
 
-#ifdef __ANDROID__
-#include "system/http_android.h"
+#ifdef HELIX_SANDBOXED_APP_BUILD
+#include "system/platform_https.h"
 #endif
 
 #include <algorithm>
@@ -70,45 +84,134 @@
 namespace helix {
 
 bool probe_snapshot_reachable(const std::string& snapshot_url) {
-#ifdef __ANDROID__
+#ifdef HELIX_SANDBOXED_APP_BUILD
     if (needs_platform_tls(snapshot_url, HV_WITH_SSL)) {
-        // This runs on the WebSocket thread, so the bridge gets the probe's total
-        // budget as one deadline over connect, handshake and response. The
-        // platform bridge has no separate connect budget, and accepts any 2xx.
+        // The bridge gets the probe's total budget as one deadline over
+        // connect, handshake and response, which bounds the HTTP worker it runs
+        // on. The platform bridge has no separate connect budget, and accepts any 2xx.
         std::string body;
-        const bool ok =
-            android::https_get_bytes(snapshot_url, HELIX_USER_AGENT, kSnapshotProbeTotalTimeoutSec,
-                                     kMaxPlatformSnapshotBytes, body);
+        const bool ok = platform_https::https_get_bytes(snapshot_url, HELIX_USER_AGENT,
+                                                        kSnapshotProbeTotalTimeoutSec,
+                                                        kMaxPlatformSnapshotBytes, body);
         if (!ok) {
             spdlog::debug("[Discovery] Snapshot probe of {} via platform TLS failed", snapshot_url);
         }
         return ok;
     }
 #endif
+    return probe_status_is_ok(snapshot_url);
+}
+
+bool probe_status_is_ok(const std::string& url, bool require_image) {
     auto req = std::make_shared<HttpRequest>();
     req->method = HTTP_GET;
-    req->url = snapshot_url;
+    req->url = url;
     req->connect_timeout = kSnapshotProbeConnectTimeoutSec;
     req->timeout = kSnapshotProbeTotalTimeoutSec;
-    auto resp = requests::request(req);
-    if (resp && resp->status_code == 200) {
+    // The status line is the whole answer: the request ends once the headers are
+    // in, so an MJPEG stream's never-ending body is never read.
+    int status = 0;
+    int redirects = 0;
+    std::string content_type;
+    HttpRequest* raw = req.get();
+    // Each redirect leg gets libhv's budgets afresh, so the probe holds its own
+    // deadline over all of them.
+    const auto deadline =
+        std::chrono::steady_clock::now() + std::chrono::seconds(kSnapshotProbeTotalTimeoutSec);
+    req->http_cb = [&status, &redirects, &content_type, raw,
+                    deadline](HttpMessage* msg, http_parser_state state, const char*, size_t) {
+        if (std::chrono::steady_clock::now() > deadline) {
+            raw->Cancel();
+            return;
+        }
+        if (state != HP_HEADERS_COMPLETE) {
+            return;
+        }
+        status = static_cast<HttpResponse*>(msg)->status_code;
+        // A redirect is followed (libhv's default), and its target's headers
+        // arrive through this callback too; cancelling here would end the
+        // request before the target is asked. libhv follows without a limit, so
+        // a loop is cut off here.
+        if (status >= 300 && status < 400) {
+            if (++redirects > kProbeMaxRedirects) {
+                raw->Cancel();
+            }
+            return;
+        }
+        content_type = msg->GetHeader("Content-Type");
+        raw->Cancel();
+    };
+    requests::request(req);
+    const bool is_image = text_io::to_lower(content_type).rfind("image/", 0) == 0;
+    if (status == 200 && (!require_image || is_image)) {
         return true;
+    }
+    if (status == 200) {
+        spdlog::debug("[Discovery] Probe of {} answered 200 with '{}', not an image", url,
+                      content_type);
+        return false;
     }
     // Distinguish the two failure shapes in the log: a status code means something
     // answered and said no; "no response" means connect or the response budget ran
     // out. The second is the one worth re-reading if a working camera is dropped.
-    if (resp) {
-        spdlog::debug("[Discovery] Snapshot probe of {} answered {}", snapshot_url,
-                      static_cast<int>(resp->status_code));
+    if (status != 0) {
+        spdlog::debug("[Discovery] Probe of {} answered {}", url, status);
     } else {
-        spdlog::debug("[Discovery] Snapshot probe of {} got no response within {}s "
-                      "(connect budget {}s)",
-                      snapshot_url, kSnapshotProbeTotalTimeoutSec, kSnapshotProbeConnectTimeoutSec);
+        spdlog::debug("[Discovery] Probe of {} got no response within {}s (connect budget {}s)",
+                      url, kSnapshotProbeTotalTimeoutSec, kSnapshotProbeConnectTimeoutSec);
     }
     return false;
 }
 
-MoonrakerDiscoverySequence::MoonrakerDiscoverySequence(MoonrakerClient& client) : client_(client) {}
+bool probe_image_reachable(const std::string& url) {
+#ifdef HELIX_SANDBOXED_APP_BUILD
+    if (needs_platform_tls(url, HV_WITH_SSL)) {
+        return false;
+    }
+#endif
+    return probe_status_is_ok(url, true);
+}
+
+bool probe_stream_reachable(const std::string& stream_url) {
+#ifdef HELIX_SANDBOXED_APP_BUILD
+    if (needs_platform_tls(stream_url, HV_WITH_SSL)) {
+        // The platform bridge reads a whole body, which a live stream never ends.
+        spdlog::debug("[Discovery] Stream probe of {} skipped: no TLS for a headers-only read",
+                      stream_url);
+        return false;
+    }
+#endif
+    return probe_status_is_ok(stream_url);
+}
+
+MoonrakerDiscoverySequence::MoonrakerDiscoverySequence(MoonrakerClient& client)
+    : client_(client), hardware_(std::make_unique<PrinterDiscovery>()) {}
+
+MoonrakerDiscoverySequence::~MoonrakerDiscoverySequence() {
+    ++*webcam_generation_;
+}
+
+void MoonrakerDiscoverySequence::set_non_tool_extruders(std::vector<std::string> names) {
+    std::lock_guard<std::mutex> lock(hardware_mutex_);
+    non_tool_extruders_ = std::move(names);
+    hardware_->set_non_tool_extruders(non_tool_extruders_);
+}
+
+PrinterDiscovery MoonrakerDiscoverySequence::hardware() const {
+    std::lock_guard<std::mutex> lock(hardware_mutex_);
+    return *hardware_;
+}
+
+void MoonrakerDiscoverySequence::invoke_hardware_discovered() {
+    if (on_hardware_discovered_) {
+        PrinterDiscovery snapshot;
+        {
+            std::lock_guard<std::mutex> lock(hardware_mutex_);
+            snapshot = *hardware_;
+        }
+        on_hardware_discovered_(snapshot);
+    }
+}
 
 void MoonrakerDiscoverySequence::clear_cache() {
     heaters_.clear();
@@ -118,9 +221,12 @@ void MoonrakerDiscoverySequence::clear_cache() {
     filament_sensors_.clear();
     {
         std::lock_guard<std::mutex> lock(hardware_mutex_);
-        hardware_ = PrinterDiscovery{};
+        *hardware_ = PrinterDiscovery{};
+        hardware_->set_non_tool_extruders(non_tool_extruders_);
     }
     discovery_completed_.store(false);
+    // A webcam probe still running belongs to the printer this cache described.
+    ++*webcam_generation_;
     MacroParamCache::instance().clear();
 }
 
@@ -132,18 +238,81 @@ bool MoonrakerDiscoverySequence::is_current_sequence(uint64_t seq) const {
     return seq == discovery_sequence_;
 }
 
+void MoonrakerDiscoverySequence::mark_step(const char* request) {
+    step_.store(request);
+    step_sent_at_.store(std::chrono::steady_clock::now().time_since_epoch().count());
+}
+
+void MoonrakerDiscoverySequence::end_pass() {
+    step_sent_at_.store(0);
+}
+
+bool MoonrakerDiscoverySequence::restart_if_stalled(std::chrono::steady_clock::time_point now,
+                                                    std::chrono::milliseconds limit) {
+    std::unique_lock<std::mutex> lock(pass_mutex_);
+    const auto sent_at = step_sent_at_.load();
+    if (sent_at == 0) {
+        return false;
+    }
+    const auto waited = std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::duration{now.time_since_epoch().count() - sent_at});
+    if (waited <= limit * (1 << consecutive_restarts_)) {
+        return false;
+    }
+    const char* step = step_.load();
+    if (consecutive_restarts_ >= kMaxStallRestarts) {
+        // Ended and its callback taken under the lock, so a start() that runs as soon as
+        // it is released keeps its own marker and callbacks.
+        end_pass();
+        helix::SharedCallback<void(const std::string&)> on_error = std::move(on_error_discovery_);
+        on_error_discovery_ = nullptr;
+        on_complete_discovery_ = nullptr;
+        lock.unlock();
+        const std::string reason = fmt::format("Discovery made no progress waiting on {}", step);
+        spdlog::error("[Moonraker Client] {} after {} restarts; giving up", reason,
+                      kMaxStallRestarts);
+        client_.emit_event(MoonrakerEventType::DISCOVERY_FAILED, reason, true);
+        if (on_error) {
+            on_error(reason);
+        }
+        return false;
+    }
+    ++consecutive_restarts_;
+    const uint64_t seq = begin_pass_locked(on_complete_discovery_, on_error_discovery_);
+    const int restart = consecutive_restarts_;
+    lock.unlock();
+    spdlog::warn("[Moonraker Client] Discovery has waited {}ms on {} with no result; starting it "
+                 "again (restart {} of {})",
+                 waited.count(), step, restart, kMaxStallRestarts);
+    run_pass(seq);
+    return true;
+}
+
+uint64_t MoonrakerDiscoverySequence::begin_pass_locked(
+    helix::SharedCallback<void()> on_complete,
+    helix::SharedCallback<void(const std::string&)> on_error) {
+    // Snapshot the connection generation for stale detection, and move the sequence on
+    // so every reply still in flight for an earlier pass is stale.
+    on_complete_discovery_ = std::move(on_complete);
+    on_error_discovery_ = std::move(on_error);
+    discovery_generation_.store(client_.connection_generation());
+    return ++discovery_sequence_;
+}
+
 void MoonrakerDiscoverySequence::start(
     helix::SharedCallback<void()> on_complete,
     helix::SharedCallback<void(const std::string& reason)> on_error) {
     spdlog::debug("[Moonraker Client] Starting printer auto-discovery");
+    uint64_t seq = 0;
+    {
+        std::lock_guard<std::mutex> lock(pass_mutex_);
+        consecutive_restarts_ = 0;
+        seq = begin_pass_locked(std::move(on_complete), std::move(on_error));
+    }
+    run_pass(seq);
+}
 
-    // Store callbacks and snapshot the connection generation for stale detection.
-    // Bump discovery_sequence_ so any in-flight callbacks from a prior start() are stale.
-    on_complete_discovery_ = std::move(on_complete);
-    on_error_discovery_ = std::move(on_error);
-    discovery_generation_ = client_.connection_generation();
-    uint64_t seq = ++discovery_sequence_;
-
+void MoonrakerDiscoverySequence::run_pass(uint64_t seq) {
     // Step 0: Identify ourselves to Moonraker to enable receiving notifications
     // Skip if we've already identified on this connection (e.g., wizard tested, then completed)
     if (identified_.load()) {
@@ -152,6 +321,7 @@ void MoonrakerDiscoverySequence::start(
         return;
     }
 
+    mark_step("server.connection.identify");
     json identify_params = {{"client_name", "HelixScreen"},
                             {"version", HELIX_VERSION},
                             {"type", "display"},
@@ -159,44 +329,63 @@ void MoonrakerDiscoverySequence::start(
 
     client_.send_jsonrpc(
         "server.connection.identify", identify_params,
-        [this, seq](const json& identify_response) {
-            if (is_stale() || !is_current_sequence(seq))
-                return;
-
-            if (identify_response.contains("result")) {
-                auto conn_id = identify_response["result"].value("connection_id", 0);
-                spdlog::info("[Moonraker Client] Identified to Moonraker (connection_id: {})",
-                             conn_id);
-                identified_.store(true);
-                helix::moonraker_auth::mark_authorized();
-            } else if (identify_response.contains("error")) {
-                const MoonrakerError err = MoonrakerError::from_json_rpc(
-                    identify_response["error"], "server.connection.identify");
-                if (stop_for_refused_login(err)) {
-                    return;
-                }
-                // Log but continue - older Moonraker versions may not support this
-                spdlog::warn("[Moonraker Client] Failed to identify: {}",
-                             identify_response["error"].dump());
-            }
-
-            // Continue with discovery regardless of identify result
-            continue_discovery(seq);
-        },
-        [this, seq](const MoonrakerError& err) {
-            if (is_stale() || !is_current_sequence(seq))
-                return;
-
-            if (stop_for_refused_login(err)) {
-                return;
-            }
-            // Log but continue - identify is not strictly required
-            spdlog::warn("[Moonraker Client] Identify request failed: {}", err.message);
-            continue_discovery(seq);
-        });
+        [this, seq](const json& identify_response) { on_identified(seq, identify_response); },
+        [this, seq](const MoonrakerError& err) { on_identify_failed(seq, err); });
 }
 
-bool MoonrakerDiscoverySequence::stop_for_refused_login(const MoonrakerError& err) {
+void MoonrakerDiscoverySequence::on_identified(uint64_t seq, const json& identify_response) {
+    if (is_stale() || !is_current_sequence(seq))
+        return;
+
+    if (const json* result = helix::json_util::find_member(identify_response, "result")) {
+        const int conn_id = helix::json_util::read_field<int>(*result, "connection_id").value_or(0);
+        spdlog::info("[Moonraker Client] Identified to Moonraker (connection_id: {})", conn_id);
+        identified_.store(true);
+        helix::moonraker_auth::mark_authorized();
+    } else if (const json* error = helix::json_util::find_member(identify_response, "error")) {
+        const MoonrakerError err =
+            MoonrakerError::from_json_rpc(*error, "server.connection.identify");
+        if (stop_for_refused_login(seq, err)) {
+            return;
+        }
+        // Log but continue - older Moonraker versions may not support this
+        spdlog::warn("[Moonraker Client] Failed to identify: {}", error->dump());
+    }
+
+    // Continue with discovery regardless of identify result
+    continue_discovery(seq);
+}
+
+void MoonrakerDiscoverySequence::on_identify_failed(uint64_t seq, const MoonrakerError& err) {
+    if (is_stale() || !is_current_sequence(seq))
+        return;
+
+    if (stop_for_refused_login(seq, err)) {
+        return;
+    }
+    // Log but continue - identify is not strictly required
+    spdlog::warn("[Moonraker Client] Identify request failed: {}", err.message);
+    continue_discovery(seq);
+}
+
+void MoonrakerDiscoverySequence::report_discovery_error(uint64_t seq, const std::string& reason) {
+    helix::SharedCallback<void(const std::string&)> cb;
+    {
+        std::lock_guard<std::mutex> lock(pass_mutex_);
+        if (!is_current_sequence(seq)) {
+            return;
+        }
+        end_pass();
+        cb = std::move(on_error_discovery_);
+        on_error_discovery_ = nullptr;
+        on_complete_discovery_ = nullptr;
+    }
+    if (cb) {
+        cb(reason);
+    }
+}
+
+bool MoonrakerDiscoverySequence::stop_for_refused_login(uint64_t seq, const MoonrakerError& err) {
     if (!helix::moonraker_auth::is_unauthorized_error(err.code, err.message)) {
         return false;
     }
@@ -204,11 +393,7 @@ bool MoonrakerDiscoverySequence::stop_for_refused_login(const MoonrakerError& er
     if (helix::moonraker_auth::mark_unauthorized()) {
         client_.emit_event(helix::moonraker_event::login_refused());
     }
-    if (on_error_discovery_) {
-        auto cb = std::move(on_error_discovery_);
-        on_complete_discovery_ = nullptr;
-        cb(err.message);
-    }
+    report_discovery_error(seq, err.message);
     return true;
 }
 
@@ -281,30 +466,88 @@ void MoonrakerDiscoverySequence::discover_sensors() {
 // imaged with, which on a stock vendor image is a distro default shared by every
 // unit of every model.
 void MoonrakerDiscoverySequence::publish_identity_locked() {
-    hardware_.set_hostname(reported_machine_name_.empty() ? reported_hostname_
-                                                          : reported_machine_name_);
+    hardware_->set_hostname(reported_machine_name_.empty() ? reported_hostname_
+                                                           : reported_machine_name_);
 }
 
-void MoonrakerDiscoverySequence::fetch_moonraker_version_fallback(uint64_t seq) {
+void MoonrakerDiscoverySequence::fetch_version_if_placeholder(uint64_t seq, const std::string& app,
+                                                              const std::string& version) {
+    if (helix::is_placeholder_version(version) && update_manager_listed_) {
+        fetch_update_manager_version(seq, app);
+    }
+}
+
+void MoonrakerDiscoverySequence::publish_versions_without_klippy(uint64_t seq,
+                                                                 const json& server_info) {
+    const auto moonraker_version =
+        helix::json_util::safe_string(server_info, "moonraker_version", "unknown");
+    bool listed = false;
+    if (const json* components = helix::json_util::find_array(server_info, "components")) {
+        listed = std::find(components->begin(), components->end(), "update_manager") !=
+                 components->end();
+    }
+    update_manager_listed_ = listed;
+    {
+        std::lock_guard<std::mutex> lock(hardware_mutex_);
+        hardware_->set_moonraker_version(moonraker_version);
+    }
+    get_printer_state().set_moonraker_version(moonraker_version);
+    fetch_version_if_placeholder(seq, "moonraker", moonraker_version);
+
+    client_.send_jsonrpc(
+        "printer.info", json::object(),
+        [this, seq](const json& printer_response) {
+            if (is_stale() || !is_current_sequence(seq))
+                return;
+            const json* result = helix::json_util::find_member(printer_response, "result");
+            if (result == nullptr)
+                return;
+            // Only the version: the rest of printer.info is discovery's to apply.
+            const auto version =
+                helix::json_util::safe_string(*result, "software_version", "unknown");
+            {
+                std::lock_guard<std::mutex> lock(hardware_mutex_);
+                hardware_->set_software_version(version);
+            }
+            get_printer_state().set_klipper_version(version);
+            fetch_version_if_placeholder(seq, "klipper", version);
+        },
+        [](const MoonrakerError& err) {
+            spdlog::debug("[Moonraker Client] printer.info while Klippy is not ready failed: {}",
+                          err.message);
+        },
+        0,     // default timeout
+        true); // silent: the Klipper version stays unknown
+}
+
+void MoonrakerDiscoverySequence::fetch_update_manager_version(uint64_t seq,
+                                                              const std::string& app) {
     client_.send_jsonrpc(
         "machine.update.status", json::object(),
-        [this, seq](const json& response) {
+        [this, seq, app](const json& response) {
             if (is_stale() || !is_current_sequence(seq))
                 return;
             const json* result = helix::json_util::find_member(response, "result");
             const std::string version =
-                result ? helix::moonraker_version_from_update_status(*result) : std::string();
+                result ? helix::version_from_update_status(*result, app) : std::string();
             if (version.empty())
                 return;
-            spdlog::debug("[Moonraker Client] Moonraker version from update_manager: {}", version);
+            spdlog::debug("[Moonraker Client] {} version from update_manager: {}", app, version);
+            const bool klipper = app == "klipper";
             {
                 std::lock_guard<std::mutex> lock(hardware_mutex_);
-                hardware_.set_moonraker_version(version);
+                if (klipper)
+                    hardware_->set_software_version(version);
+                else
+                    hardware_->set_moonraker_version(version);
             }
-            get_printer_state().set_moonraker_version(version);
+            if (klipper)
+                get_printer_state().set_klipper_version(version);
+            else
+                get_printer_state().set_moonraker_version(version);
         },
-        [](const MoonrakerError& err) {
-            spdlog::debug("[Moonraker Client] update_manager version query failed: {}",
+        [app](const MoonrakerError& err) {
+            spdlog::debug("[Moonraker Client] update_manager {} version query failed: {}", app,
                           err.message);
         },
         0,     // default timeout
@@ -316,40 +559,48 @@ void MoonrakerDiscoverySequence::fetch_moonraker_version_fallback(uint64_t seq) 
 // detect_webcam() cross-checks, which is why one query feeds both.
 void MoonrakerDiscoverySequence::parse_system_info(const json& sys_response) {
     // Extract distribution name: result.system_info.distribution.name
-    if (sys_response.contains("result") && sys_response["result"].contains("system_info") &&
-        sys_response["result"]["system_info"].contains("distribution") &&
-        sys_response["result"]["system_info"]["distribution"].contains("name") &&
-        sys_response["result"]["system_info"]["distribution"]["name"].is_string()) {
-        std::string os_name =
-            sys_response["result"]["system_info"]["distribution"]["name"].get<std::string>();
+    const json* system_info = helix::json_util::find_path(sys_response, "result", "system_info");
+    if (system_info == nullptr) {
+        return;
+    }
+    const json* distribution = helix::json_util::find_member(*system_info, "distribution");
+    if (auto name = distribution ? helix::json_util::read_field<std::string>(*distribution, "name")
+                                 : std::nullopt) {
+        std::string os_name = std::move(*name);
         {
             std::lock_guard<std::mutex> lock(hardware_mutex_);
-            hardware_.set_os_version(os_name);
+            hardware_->set_os_version(os_name);
         }
         spdlog::debug("[Moonraker Client] OS version: {}", os_name);
     }
-
-    // Extract CPU architecture from cpu_info.processor
-    if (sys_response.contains("result") && sys_response["result"].contains("system_info") &&
-        sys_response["result"]["system_info"].contains("cpu_info") &&
-        sys_response["result"]["system_info"]["cpu_info"].contains("processor") &&
-        sys_response["result"]["system_info"]["cpu_info"]["processor"].is_string()) {
-        std::string cpu_arch =
-            sys_response["result"]["system_info"]["cpu_info"]["processor"].get<std::string>();
+    if (auto codename = distribution
+                            ? helix::json_util::read_field<std::string>(*distribution, "codename")
+                            : std::nullopt) {
+        std::string os_codename = std::move(*codename);
         {
             std::lock_guard<std::mutex> lock(hardware_mutex_);
-            hardware_.set_cpu_arch(cpu_arch);
+            hardware_->set_os_codename(os_codename);
+        }
+        spdlog::debug("[Moonraker Client] OS codename: {}", os_codename);
+    }
+
+    // Extract CPU architecture from cpu_info.processor
+    const json* cpu_info = helix::json_util::find_member(*system_info, "cpu_info");
+    if (auto processor = cpu_info
+                             ? helix::json_util::read_field<std::string>(*cpu_info, "processor")
+                             : std::nullopt) {
+        std::string cpu_arch = std::move(*processor);
+        {
+            std::lock_guard<std::mutex> lock(hardware_mutex_);
+            hardware_->set_cpu_arch(cpu_arch);
         }
         spdlog::debug("[Moonraker Client] CPU architecture: {}", cpu_arch);
     }
 
     // Vendor forks publish the machine's own model name here; upstream
     // Moonraker does not send the field at all, so its absence is the norm.
-    if (sys_response.contains("result") && sys_response["result"].contains("system_info") &&
-        sys_response["result"]["system_info"].contains("machine_name") &&
-        sys_response["result"]["system_info"]["machine_name"].is_string()) {
-        std::string machine_name =
-            sys_response["result"]["system_info"]["machine_name"].get<std::string>();
+    if (auto reported = helix::json_util::read_field<std::string>(*system_info, "machine_name")) {
+        std::string machine_name = std::move(*reported);
         if (!machine_name.empty()) {
             {
                 std::lock_guard<std::mutex> lock(hardware_mutex_);
@@ -360,6 +611,93 @@ void MoonrakerDiscoverySequence::parse_system_info(const json& sys_response) {
         }
     }
 }
+
+namespace {
+// How long discovery waits on machine.system_info before going on without
+// it. A host that never answers must not stall discovery; a slow one under
+// load still answers well inside this.
+constexpr uint32_t kSystemInfoTimeoutMs = 5000;
+} // namespace
+
+namespace {
+
+/// Checks the auto-pick's addresses (webcam::check_auto_pick_reachable) and, when
+/// nothing listed is usable and @p probe_local_endpoints, this machine's usual
+/// camera ports. Blocks for up to the probes' budgets: an HTTP worker only. Once
+/// @p current stops returning true the result will be dropped, so every probe
+/// after that answers "no" at once and the worker is freed for other requests.
+void check_webcams_reachable(std::vector<WebcamInfo>& cams, bool probe_local_endpoints,
+                             const std::function<bool()>& current) {
+    if (!current()) {
+        return;
+    }
+    auto while_current = [&current](bool (*probe)(const std::string&)) {
+        return [&current, probe](const std::string& url) { return current() && probe(url); };
+    };
+    // Guard against a stale ABSOLUTE webcam URL — e.g. an install-time-detected
+    // LAN IP that has since changed via DHCP, or an IOT-subnet address unreachable
+    // from here. A registered-but-dead entry otherwise wins over (and suppresses)
+    // the localhost probe below, leaving the camera silently broken. Only the
+    // auto-pick winner is checked: its snapshot first, then, for an MJPEG camera
+    // whose snapshot does not answer, its stream (status line only), so a hung
+    // snapshot endpoint never hides a live stream. Relative URLs are skipped: they
+    // resolve against the Moonraker base and are the churn-immune case.
+    auto chosen = webcam::check_auto_pick_reachable(cams, while_current(probe_snapshot_reachable),
+                                                    while_current(probe_stream_reachable),
+                                                    while_current(probe_image_reachable));
+    if (!current()) {
+        return;
+    }
+    if (chosen) {
+        const WebcamInfo feed = webcam::feed_for(cams[*chosen]);
+        spdlog::info("[Discovery] Webcam selected: name='{}' service='{}' "
+                     "stream={} snapshot={} ({} listed)",
+                     feed.name, feed.service.empty() ? "<unset>" : feed.service,
+                     feed.stream_url.empty() ? "<none>" : feed.stream_url,
+                     feed.snapshot_url.empty() ? "<none>" : feed.snapshot_url, cams.size());
+    } else if (!probe_local_endpoints) {
+        spdlog::info("[Discovery] No usable Moonraker webcam");
+    } else {
+        // No usable Moonraker webcam — probe local camera endpoints.
+        // On the HTTP worker this runs on, never a detached std::thread:
+        // thread creation crashes on resource-constrained ARM devices
+        // (AD5M #724). These are loopback addresses, so an unbound port
+        // is refused immediately and the common "no local camera" path
+        // costs milliseconds. Runs once per discovery.
+        spdlog::info("[Discovery] No usable Moonraker webcam, probing local camera...");
+        static const char* probe_urls[] = {
+            "http://127.0.0.1:8080/?action=snapshot",
+            "http://127.0.0.1:8081/?action=snapshot",
+            "http://127.0.0.1:4408/webcam/?action=snapshot",
+        };
+        bool found = false;
+        for (const char* url : probe_urls) {
+            if (!current()) {
+                return;
+            }
+            spdlog::info("[Discovery] Probing camera at {}", url);
+            // Same two-budget probe as the configured-webcam case above.
+            // A local go2rtc is just as capable of needing a keyframe
+            // wait, and an unbound loopback port is refused instantly,
+            // so the longer response budget costs nothing here.
+            if (probe_snapshot_reachable(url)) {
+                spdlog::info("[Discovery] Local camera found at {}", url);
+                // An unnamed snapshot-only entry: the auto-pick takes it
+                // and a picker (which lists names) never offers it.
+                WebcamInfo local;
+                local.snapshot_url = url;
+                cams.push_back(std::move(local));
+                found = true;
+                break;
+            }
+        }
+        if (!found) {
+            spdlog::info("[Discovery] No local camera found");
+        }
+    }
+}
+
+} // namespace
 
 // Decide which webcams this printer has and publish the list.
 //
@@ -375,12 +713,14 @@ void MoonrakerDiscoverySequence::parse_system_info(const json& sys_response) {
 // @param service_state `service_state` out of machine.system_info, or an empty
 //        object when that query failed - which reads as "assume available".
 void MoonrakerDiscoverySequence::detect_webcam(json service_state, bool probe_local_endpoints) {
+    const uint64_t generation = ++*webcam_generation_;
     client_.send_jsonrpc(
         "server.webcams.list", json::object(),
-        [service_state = std::move(service_state), probe_local_endpoints](const json& response) {
+        [service_state = std::move(service_state), probe_local_endpoints, generation,
+         webcam_generation = webcam_generation_](const json& response) {
             std::vector<WebcamInfo> cams;
-            if (response.contains("result") && response["result"].contains("webcams")) {
-                for (const auto& entry : response["result"]["webcams"]) {
+            if (const json* webcams = helix::json_util::find_path(response, "result", "webcams")) {
+                for (const auto& entry : *webcams) {
                     WebcamInfo cam = webcam::parse_webcam_entry(entry);
                     if (!cam.enabled) {
                         spdlog::debug("[Discovery] Skipping disabled webcam '{}'", cam.name);
@@ -415,80 +755,28 @@ void MoonrakerDiscoverySequence::detect_webcam(json service_state, bool probe_lo
                 }
             }
 
-            auto is_absolute = [](const std::string& u) {
-                return u.rfind("http://", 0) == 0 || u.rfind("https://", 0) == 0;
-            };
-
-            // Guard against a stale ABSOLUTE webcam URL — e.g. an
-            // install-time-detected LAN IP that has since changed via DHCP, or
-            // an IOT-subnet address unreachable from here. A registered-but-
-            // dead entry otherwise wins over (and suppresses) the localhost
-            // probe below, leaving the camera silently broken. Probe the
-            // SNAPSHOT url only — it returns and closes, unlike an MJPEG stream
-            // that would hang until the timeout and read as a false negative.
-            // Relative URLs are skipped: they resolve against the Moonraker
-            // base and are the churn-immune case we don't need to second-guess.
-            // One probe per discovery: only the auto-pick winner is checked.
-            auto chosen = webcam::auto_pick_index(cams);
-            if (chosen) {
-                const std::string& snapshot_url = cams[*chosen].snapshot_url;
-                if (is_absolute(snapshot_url) && !probe_snapshot_reachable(snapshot_url)) {
-                    WebcamInfo& cam = cams[*chosen];
-                    spdlog::warn("[Discovery] Configured webcam '{}' unreachable at {}",
-                                 cam.name.empty() ? "<unnamed>" : cam.name, snapshot_url);
-                    cam.unavailable_reason = "unreachable at " + snapshot_url;
-                    chosen = webcam::auto_pick_index(cams);
-                }
-            }
-
-            if (chosen) {
-                const WebcamInfo feed = webcam::feed_for(cams[*chosen]);
-                spdlog::info("[Discovery] Webcam selected: name='{}' service='{}' "
-                             "stream={} snapshot={} ({} listed)",
-                             feed.name, feed.service.empty() ? "<unset>" : feed.service,
-                             feed.stream_url.empty() ? "<none>" : feed.stream_url,
-                             feed.snapshot_url.empty() ? "<none>" : feed.snapshot_url, cams.size());
-            } else if (!probe_local_endpoints) {
-                spdlog::info("[Discovery] No usable Moonraker webcam");
-            } else {
-                // No usable Moonraker webcam — probe local camera endpoints.
-                // Run synchronously on the WS callback instead of spawning a
-                // detached std::thread. Thread creation crashes on resource-
-                // constrained ARM devices (AD5M #724) — std::terminate is
-                // called even with try/catch, likely a GCC 10.3/ARM TLS bug.
-                // Synchronous probing blocks the WS thread, but these are all
-                // loopback addresses: an unbound port is refused immediately,
-                // so the common "no local camera" path costs milliseconds, not
-                // the full per-URL budget. Runs once during discovery.
-                spdlog::info("[Discovery] No usable Moonraker webcam, probing local camera...");
-                static const char* probe_urls[] = {
-                    "http://127.0.0.1:8080/?action=snapshot",
-                    "http://127.0.0.1:8081/?action=snapshot",
-                    "http://127.0.0.1:4408/webcam/?action=snapshot",
-                };
-                bool found = false;
-                for (const char* url : probe_urls) {
-                    spdlog::info("[Discovery] Probing camera at {}", url);
-                    // Same two-budget probe as the configured-webcam case above.
-                    // A local go2rtc is just as capable of needing a keyframe
-                    // wait, and an unbound loopback port is refused instantly,
-                    // so the longer response budget costs nothing here.
-                    if (probe_snapshot_reachable(url)) {
-                        spdlog::info("[Discovery] Local camera found at {}", url);
-                        // An unnamed snapshot-only entry: the auto-pick takes it
-                        // and a picker (which lists names) never offers it.
-                        WebcamInfo local;
-                        local.snapshot_url = url;
-                        cams.push_back(std::move(local));
-                        found = true;
-                        break;
-                    }
-                }
-                if (!found) {
-                    spdlog::info("[Discovery] No local camera found");
-                }
-            }
-            get_printer_state().capabilities_state().set_webcams(std::move(cams));
+            // The probes can take a hung endpoint's whole budget each, so they run
+            // on an HTTP worker, never on this WebSocket thread, whose stall would
+            // freeze status updates. A later discovery supersedes this one's result.
+            helix::http::HttpExecutor::fast().submit([cams = std::move(cams), probe_local_endpoints,
+                                                      generation,
+                                                      current = webcam_generation]() mutable {
+                check_webcams_reachable(cams, probe_local_endpoints, [&current, generation] {
+                    return current->load() == generation;
+                });
+                // The worker never touches PrinterState: it can outlive it at
+                // exit. The main thread publishes, and decides there whether a
+                // newer detection or a teardown has superseded this result.
+                helix::ui::queue_update(
+                    "MoonrakerDiscoverySequence::publish_webcams",
+                    [cams = std::move(cams), generation, current = std::move(current)]() mutable {
+                        if (current->load() != generation) {
+                            spdlog::debug("[Discovery] Webcam probe result superseded; dropped");
+                            return;
+                        }
+                        get_printer_state().capabilities_state().set_webcams(std::move(cams));
+                    });
+            });
         },
         [](const MoonrakerError& err) {
             spdlog::debug("[Discovery] Webcam detection failed: {}", err.message);
@@ -502,72 +790,72 @@ void MoonrakerDiscoverySequence::continue_discovery(uint64_t seq) {
     // Step 1: Check Klippy readiness via server.info before querying printer objects.
     // When Klippy is in STARTUP state, printer.objects.list returns JSON-RPC error
     // -32601 "Method not found", causing confusing error toasts. Gate here instead.
+    mark_step("server.info (Klippy gate)");
     client_.send_jsonrpc(
         "server.info", json(),
         [this, seq](const json& server_info_response) {
-            if (is_stale() || !is_current_sequence(seq))
-                return;
-
-            // Extract klippy_state from response
-            std::string klippy_state = "unknown";
-            if (server_info_response.contains("result") &&
-                server_info_response["result"].contains("klippy_state") &&
-                server_info_response["result"]["klippy_state"].is_string()) {
-                klippy_state = server_info_response["result"]["klippy_state"].get<std::string>();
-            }
-
-            spdlog::debug("[Moonraker Client] Klippy state gate check: {}", klippy_state);
-
-            // Read here, ahead of the object list, because the filament backends
-            // that ask it are created from that list.
-            if (const json* result =
-                    helix::json_util::find_member(server_info_response, "result")) {
-                const bool takes_tools = helix::print_start::server_takes_tool_slots(*result);
-                std::lock_guard<std::mutex> lock(hardware_mutex_);
-                hardware_.set_server_takes_print_start_tools(takes_tools);
-            }
-
-            // Allow "ready" and "shutdown" — both have valid Klipper objects.
-            // Abort on "startup", "error", or unknown states.
-            if (klippy_state != "ready" && klippy_state != "shutdown") {
-                std::string reason = fmt::format("Klippy not ready (state: {})", klippy_state);
-                spdlog::warn("[Moonraker Client] {}", reason);
-
-                // Partial discovery: power devices are Moonraker-managed, not Klipper-dependent.
-                // Query them even when Klippy isn't ready so users can power on their printer.
-                discover_power_devices();
-                discover_sensors();
-
-                // The gate also stops the subscription that would have carried
-                // Klippy's state and reason, so fetch them: a config error at
-                // connect has no other way to reach the recovery dialog.
-                client_.poll_klippy_state_until_settled();
-
-                // Deferred (retryable) — notify_klippy_ready/shutdown will retry.
-                client_.emit_event(MoonrakerEventType::DISCOVERY_DEFERRED, reason, true);
-                if (on_error_discovery_) {
-                    auto cb = std::move(on_error_discovery_);
-                    on_complete_discovery_ = nullptr;
-                    cb(reason);
-                }
-                return;
-            }
-
-            // Klippy is ready/shutdown — proceed to query printer objects
-            continue_discovery_objects(seq);
+            on_klippy_gate(seq, server_info_response);
         },
-        [this, seq](const MoonrakerError& err) {
-            if (is_stale() || !is_current_sequence(seq))
-                return;
-            // server.info failed — cannot determine Klippy state, abort discovery
-            spdlog::error("[Moonraker Client] server.info request failed: {}", err.message);
-            client_.emit_event(MoonrakerEventType::DISCOVERY_FAILED, err.message, true);
-            if (on_error_discovery_) {
-                auto cb = std::move(on_error_discovery_);
-                on_complete_discovery_ = nullptr;
-                cb(err.message);
-            }
-        });
+        [this, seq](const MoonrakerError& err) { on_klippy_gate_failed(seq, err); });
+}
+
+void MoonrakerDiscoverySequence::on_klippy_gate(uint64_t seq, const json& server_info_response) {
+    if (is_stale() || !is_current_sequence(seq))
+        return;
+
+    // Extract klippy_state from response
+    std::string klippy_state = "unknown";
+    if (const json* result = helix::json_util::find_member(server_info_response, "result")) {
+        klippy_state = helix::json_util::read_field<std::string>(*result, "klippy_state")
+                           .value_or(klippy_state);
+    }
+
+    spdlog::debug("[Moonraker Client] Klippy state gate check: {}", klippy_state);
+
+    // Read here, ahead of the object list, because the filament backends
+    // that ask it are created from that list.
+    if (const json* result = helix::json_util::find_member(server_info_response, "result")) {
+        const bool takes_tools = helix::print_start::server_takes_tool_slots(*result);
+        std::lock_guard<std::mutex> lock(hardware_mutex_);
+        hardware_->set_server_takes_print_start_tools(takes_tools);
+    }
+
+    // Allow "ready" and "shutdown" — both have valid Klipper objects.
+    // Abort on "startup", "error", or unknown states.
+    if (klippy_state != "ready" && klippy_state != "shutdown") {
+        std::string reason = fmt::format("Klippy not ready (state: {})", klippy_state);
+        spdlog::warn("[Moonraker Client] {}", reason);
+
+        // Partial discovery: power devices are Moonraker-managed, not Klipper-dependent.
+        // Query them even when Klippy isn't ready so users can power on their printer.
+        discover_power_devices();
+        discover_sensors();
+        if (const json* result = helix::json_util::find_member(server_info_response, "result")) {
+            publish_versions_without_klippy(seq, *result);
+        }
+
+        // The gate also stops the subscription that would have carried
+        // Klippy's state and reason, so fetch them: a config error at
+        // connect has no other way to reach the recovery dialog.
+        client_.poll_klippy_state_until_settled();
+
+        // Deferred (retryable) — notify_klippy_ready/shutdown will retry.
+        client_.emit_event(MoonrakerEventType::DISCOVERY_DEFERRED, reason, true);
+        report_discovery_error(seq, reason);
+        return;
+    }
+
+    // Klippy is ready/shutdown — proceed to query printer objects
+    continue_discovery_objects(seq);
+}
+
+void MoonrakerDiscoverySequence::on_klippy_gate_failed(uint64_t seq, const MoonrakerError& err) {
+    if (is_stale() || !is_current_sequence(seq))
+        return;
+    // server.info failed — cannot determine Klippy state, abort discovery
+    spdlog::error("[Moonraker Client] server.info request failed: {}", err.message);
+    client_.emit_event(MoonrakerEventType::DISCOVERY_FAILED, err.message, true);
+    report_discovery_error(seq, err.message);
 }
 
 /// Replies of one MCU query fan-out. Every reply lands on the WebSocket thread, and the
@@ -584,6 +872,7 @@ struct MoonrakerDiscoverySequence::McuQueryState {
 void MoonrakerDiscoverySequence::continue_discovery_objects(uint64_t seq) {
     // Step 2: Query available printer objects (no params required)
     // Silent=true to suppress error toast if Klippy goes away between gate and this call
+    mark_step("printer.objects.list");
     client_.send_jsonrpc(
         "printer.objects.list", json(),
         [this, seq](const json& response) { on_objects_listed(seq, response); },
@@ -593,15 +882,10 @@ void MoonrakerDiscoverySequence::continue_discovery_objects(uint64_t seq) {
     );
 }
 
-void MoonrakerDiscoverySequence::report_objects_list_failure(const std::string& reason) {
+void MoonrakerDiscoverySequence::report_objects_list_failure(uint64_t seq,
+                                                             const std::string& reason) {
     client_.emit_event(MoonrakerEventType::DISCOVERY_FAILED, reason, true);
-    spdlog::debug("[Moonraker Client] Invoking discovery on_error callback, on_error={}",
-                  on_error_discovery_ ? "valid" : "null");
-    if (on_error_discovery_) {
-        auto cb = std::move(on_error_discovery_);
-        on_complete_discovery_ = nullptr;
-        cb(reason);
-    }
+    report_discovery_error(seq, reason);
 }
 
 void MoonrakerDiscoverySequence::on_objects_list_failed(uint64_t seq, const MoonrakerError& err) {
@@ -609,7 +893,7 @@ void MoonrakerDiscoverySequence::on_objects_list_failed(uint64_t seq, const Moon
         return;
 
     spdlog::error("[Moonraker Client] printer.objects.list request failed: {}", err.message);
-    report_objects_list_failure(err.message);
+    report_objects_list_failure(seq, err.message);
 }
 
 void MoonrakerDiscoverySequence::on_objects_listed(uint64_t seq, const json& response) {
@@ -619,27 +903,29 @@ void MoonrakerDiscoverySequence::on_objects_listed(uint64_t seq, const json& res
     spdlog::debug("[Moonraker Client] printer.objects.list response: {}", response.dump());
 
     // Validate response
-    if (!response.contains("result") || !response["result"].contains("objects")) {
+    const json* objects_json = helix::json_util::find_path(response, "result", "objects");
+    if (!objects_json) {
         // Extract error message from response if available
         std::string error_reason = "Failed to query printer objects from Moonraker";
-        if (response.contains("error") && response["error"].contains("message") &&
-            response["error"]["message"].is_string()) {
-            const auto raw_reason = response["error"]["message"].get<std::string>();
+        const json* error = helix::json_util::find_member(response, "error");
+        if (auto message = error ? helix::json_util::read_field<std::string>(*error, "message")
+                                 : std::nullopt) {
+            const auto raw_reason = std::move(*message);
             spdlog::error("[Moonraker Client] printer.objects.list failed: {}", raw_reason);
             error_reason = MoonrakerError::extract_friendly_message(raw_reason);
         } else {
             spdlog::error("[Moonraker Client] printer.objects.list failed: invalid response");
-            if (response.contains("error")) {
-                spdlog::error("[Moonraker Client]   Error details: {}", response["error"].dump());
+            if (error) {
+                spdlog::error("[Moonraker Client]   Error details: {}", error->dump());
             }
         }
 
-        report_objects_list_failure(error_reason);
+        report_objects_list_failure(seq, error_reason);
         return;
     }
 
     // Parse discovered objects into typed arrays
-    const json& objects = response["result"]["objects"];
+    const json& objects = *objects_json;
     parse_objects(objects);
 
     // Early hardware discovery callback - allows AMS/MMU backends to initialize
@@ -654,7 +940,7 @@ void MoonrakerDiscoverySequence::on_objects_listed(uint64_t seq, const json& res
     json claim_query;
     {
         std::lock_guard<std::mutex> lock(hardware_mutex_);
-        claim_query = hardware_.claim_status_query();
+        claim_query = hardware_->claim_status_query();
     }
     if (claim_query.empty()) {
         spdlog::debug("[Moonraker Client] Invoking early hardware discovery callback");
@@ -664,6 +950,7 @@ void MoonrakerDiscoverySequence::on_objects_listed(uint64_t seq, const json& res
     }
 
     // Step 2: Get server information
+    mark_step("server.info");
     client_.send_jsonrpc("server.info", {}, [this, seq](const json& info_response) {
         on_server_info(seq, info_response);
     });
@@ -673,14 +960,9 @@ void MoonrakerDiscoverySequence::query_status_claims(uint64_t seq, const json& c
     client_.send_jsonrpc(
         "printer.objects.query", json{{"objects", claim_query}},
         [this, seq](const json& reply) {
-            const json* status = nullptr;
-            auto result = reply.find("result");
-            if (result != reply.end() && result->is_object()) {
-                auto it = result->find("status");
-                if (it != result->end() && it->is_object()) {
-                    status = &*it;
-                }
-            }
+            const auto* result = helix::json_util::find_object(reply, "result");
+            const json* status =
+                result ? helix::json_util::find_object(*result, "status") : nullptr;
             on_status_claims(seq, status ? *status : json::object());
         },
         [this, seq](const MoonrakerError& err) {
@@ -696,7 +978,7 @@ void MoonrakerDiscoverySequence::on_status_claims(uint64_t seq, const json& stat
         return;
     {
         std::lock_guard<std::mutex> lock(hardware_mutex_);
-        hardware_.settle_status_claims(status);
+        hardware_->settle_status_claims(status);
     }
     spdlog::debug("[Moonraker Client] Invoking early hardware discovery callback");
     invoke_hardware_discovered();
@@ -705,9 +987,13 @@ void MoonrakerDiscoverySequence::on_status_claims(uint64_t seq, const json& stat
 void MoonrakerDiscoverySequence::on_server_info(uint64_t seq, const json& info_response) {
     if (is_stale() || !is_current_sequence(seq))
         return;
-    if (info_response.contains("result")) {
-        apply_server_info(seq, info_response["result"]);
+    if (const json* result = helix::json_util::find_member(info_response, "result")) {
+        apply_server_info(seq, *result);
     }
+
+    // Fire-and-forget power device detection
+    discover_power_devices();
+    discover_sensors();
 
     // Fire-and-forget webcam detection - independent of components list.
     // Runs on every build: a platform without a camera widget still
@@ -720,31 +1006,38 @@ void MoonrakerDiscoverySequence::on_server_info(uint64_t seq, const json& info_r
     // service_state the webcam decision cross-checks (#1351). A failed
     // query is fatal for neither — webcam detection still runs, with an
     // empty service_state that reads as "assume available".
+    //
+    // Its reply also gates the next step: detection reads the codename and
+    // CPU from it, so they must land before the pass completes (#1881).
+    mark_step("machine.system_info");
     query_system_info(seq);
+}
 
-    // Fire-and-forget power device detection
-    discover_power_devices();
-    discover_sensors();
-
+void MoonrakerDiscoverySequence::query_printer_info(uint64_t seq) {
     // Step 3: Get printer information
+    mark_step("printer.info");
     client_.send_jsonrpc("printer.info", {}, [this, seq](const json& printer_response) {
         on_printer_info(seq, printer_response);
     });
 }
 
 void MoonrakerDiscoverySequence::apply_server_info(uint64_t seq, const json& result) {
-    std::string klippy_version = result.value("klippy_version", "unknown");
-    auto moonraker_version = result.value("moonraker_version", "unknown");
+    update_manager_listed_ = false;
+    // A reply's result is not always the object the method documents. These reads
+    // default where the JSON library's value() would throw, so one odd reply
+    // cannot cut this callback short and leave the rest of discovery unrequested.
+    std::string klippy_version = helix::json_util::safe_string(result, "klippy_version", "unknown");
+    auto moonraker_version = helix::json_util::safe_string(result, "moonraker_version", "unknown");
     {
         std::lock_guard<std::mutex> lock(hardware_mutex_);
-        hardware_.set_moonraker_version(moonraker_version);
+        hardware_->set_moonraker_version(moonraker_version);
     }
 
     spdlog::debug("[Moonraker Client] Moonraker version: {}", moonraker_version);
     spdlog::debug("[Moonraker Client] Klippy version: {}", klippy_version);
 
-    if (result.contains("components") && result["components"].is_array()) {
-        apply_server_components(seq, result["components"], moonraker_version);
+    if (const json* components = helix::json_util::find_array(result, "components")) {
+        apply_server_components(seq, *components, moonraker_version);
     }
 }
 
@@ -764,6 +1057,7 @@ void MoonrakerDiscoverySequence::apply_server_components(uint64_t seq, const jso
     // get re-set below if the components are detected.
     get_printer_state().set_timelapse_available(false);
     get_printer_state().capabilities_state().set_job_queue_available(false);
+    get_printer_state().capabilities_state().set_update_manager_available(false);
 
     // Check for Spoolman component and verify connection
     bool has_spoolman_component =
@@ -825,10 +1119,10 @@ void MoonrakerDiscoverySequence::apply_server_components(uint64_t seq, const jso
         get_printer_state().capabilities_state().set_job_queue_available(true);
     }
 
-    if (helix::is_placeholder_version(moonraker_version) &&
-        std::find(components.begin(), components.end(), "update_manager") != components.end()) {
-        fetch_moonraker_version_fallback(seq);
-    }
+    update_manager_listed_ =
+        std::find(components.begin(), components.end(), "update_manager") != components.end();
+    get_printer_state().capabilities_state().set_update_manager_available(update_manager_listed_);
+    fetch_version_if_placeholder(seq, "moonraker", moonraker_version);
 }
 
 void MoonrakerDiscoverySequence::query_spoolman_status(uint64_t seq) {
@@ -841,8 +1135,8 @@ void MoonrakerDiscoverySequence::query_spoolman_status(uint64_t seq) {
             if (is_stale() || !is_current_sequence(seq))
                 return;
             bool connected = false;
-            if (response.contains("result")) {
-                connected = response["result"].value("spoolman_connected", false);
+            if (const json* result = helix::json_util::find_member(response, "result")) {
+                connected = helix::json_util::safe_bool(*result, "spoolman_connected", false);
             }
             spdlog::info("[Moonraker Client] Spoolman status: connected={}", connected);
             get_printer_state().capabilities_state().set_spoolman_available(connected);
@@ -864,10 +1158,13 @@ void MoonrakerDiscoverySequence::query_timelapse_settings(uint64_t seq) {
             if (is_stale() || !is_current_sequence(seq))
                 return;
             bool enabled = false;
-            if (response.contains("result")) {
-                enabled = response["result"].value("enabled", false);
+            std::string mode;
+            if (const json* result = helix::json_util::find_member(response, "result")) {
+                enabled = helix::json_util::safe_bool(*result, "enabled", false);
+                mode = helix::json_util::safe_string(*result, "mode", "");
             }
-            spdlog::info("[Moonraker Client] Timelapse global enabled={}", enabled);
+            spdlog::info("[Moonraker Client] Timelapse global enabled={} mode={}", enabled, mode);
+            get_printer_state().set_timelapse_mode(mode);
             get_printer_state().set_timelapse_default_enabled(enabled);
         },
         [](const MoonrakerError& err) {
@@ -880,30 +1177,43 @@ void MoonrakerDiscoverySequence::query_timelapse_settings(uint64_t seq) {
 }
 
 void MoonrakerDiscoverySequence::query_system_info(uint64_t seq) {
-    const bool probe_local_cameras = helix::board::current_info().local_camera_probe_safe;
+    const bool probe_local_cameras =
+        webcam::should_probe_local_cameras(helix::board::current_info().local_camera_probe_safe,
+                                           extract_host_from_websocket_url(client_.get_last_url()));
     client_.send_jsonrpc(
         "machine.system_info", json::object(),
         [this, seq, probe_local_cameras](const json& sys_response) {
             if (is_stale() || !is_current_sequence(seq))
                 return;
             parse_system_info(sys_response);
+            query_printer_info(seq);
             detect_webcam(webcam::extract_service_state(sys_response), probe_local_cameras);
         },
         [this, seq, probe_local_cameras](const MoonrakerError& err) {
             if (is_stale() || !is_current_sequence(seq))
                 return;
-            spdlog::debug("[Moonraker Client] machine.system_info query failed, "
-                          "continuing: {}",
-                          err.message);
+            spdlog::info("[Moonraker Client] machine.system_info query failed, continuing "
+                         "without OS/CPU fields: {}",
+                         err.message);
+            query_printer_info(seq);
             detect_webcam(json::object(), probe_local_cameras);
-        });
+        },
+        kSystemInfoTimeoutMs,
+        true); // silent: a slow or absent reply only costs the OS/CPU fields
 }
 
 void MoonrakerDiscoverySequence::on_printer_info(uint64_t seq, const json& printer_response) {
     if (is_stale() || !is_current_sequence(seq))
         return;
-    if (printer_response.contains("result")) {
-        publish_printer_info(printer_response["result"]);
+    if (const json* result = helix::json_util::find_member(printer_response, "result")) {
+        publish_printer_info(*result);
+        std::string software_version;
+        {
+            std::lock_guard<std::mutex> lock(hardware_mutex_);
+            software_version = hardware_->software_version();
+        }
+        // Klipper run from outside a git checkout reports "?".
+        fetch_version_if_placeholder(seq, "klipper", software_version);
     }
 
     // Step 4: Query configfile for accelerometer detection and macro fan analysis.
@@ -918,16 +1228,16 @@ void MoonrakerDiscoverySequence::on_printer_info(uint64_t seq, const json& print
 }
 
 void MoonrakerDiscoverySequence::publish_printer_info(const json& result) {
-    auto hostname = result.value("hostname", "unknown");
+    auto hostname = helix::json_util::safe_string(result, "hostname", "unknown");
     std::string software_version;
     bool kalico = false;
     {
         std::lock_guard<std::mutex> lock(hardware_mutex_);
         reported_hostname_ = hostname;
         publish_identity_locked();
-        hardware_.apply_printer_info(result);
-        software_version = hardware_.software_version();
-        kalico = hardware_.is_kalico();
+        hardware_->apply_printer_info(result);
+        software_version = hardware_->software_version();
+        kalico = hardware_->is_kalico();
     }
     const KlippyStatus status = parse_klippy_status(result);
     const std::string& state = status.state;
@@ -983,19 +1293,19 @@ void MoonrakerDiscoverySequence::query_configfile(uint64_t seq) {
 void MoonrakerDiscoverySequence::on_configfile(uint64_t seq, const json& config_response) {
     if (is_stale() || !is_current_sequence(seq))
         return;
-    if (config_response.contains("result") && config_response["result"].contains("status") &&
-        config_response["result"]["status"].contains("configfile") &&
-        config_response["result"]["status"]["configfile"].contains("config")) {
-        apply_configfile_config(config_response["result"]["status"]["configfile"]["config"]);
+    const json* configfile =
+        helix::json_util::find_path(config_response, "result", "status", "configfile");
+    if (const json* config =
+            configfile ? helix::json_util::find_member(*configfile, "config") : nullptr) {
+        apply_configfile_config(*config);
     }
 
     // Analyze M106/M107/M141 macros from configfile.settings to detect
     // output_pin fan roles. Write role hints as default display names
     // (only when no custom name already exists).
-    if (config_response.contains("result") && config_response["result"].contains("status") &&
-        config_response["result"]["status"].contains("configfile") &&
-        config_response["result"]["status"]["configfile"].contains("settings")) {
-        apply_configfile_settings(config_response["result"]["status"]["configfile"]["settings"]);
+    if (const json* settings =
+            configfile ? helix::json_util::find_member(*configfile, "settings") : nullptr) {
+        apply_configfile_settings(*settings);
     }
 }
 
@@ -1004,9 +1314,9 @@ void MoonrakerDiscoverySequence::apply_configfile_config(const json& cfg) {
     std::shared_ptr<PrinterDiscovery> configured_hardware;
     {
         std::lock_guard<std::mutex> lock(hardware_mutex_);
-        hardware_.parse_config_keys(cfg);
-        macros_snapshot = hardware_.macros();
-        configured_hardware = std::make_shared<PrinterDiscovery>(hardware_);
+        hardware_->parse_config_keys(cfg);
+        macros_snapshot = hardware_->macros();
+        configured_hardware = std::make_shared<PrinterDiscovery>(*hardware_);
     }
     MacroParamCache::instance().populate_from_configfile(cfg, macros_snapshot);
 
@@ -1077,24 +1387,28 @@ void MoonrakerDiscoverySequence::apply_configfile_settings(const json& settings)
         // later and calls notify_build_volume_changed(), so any UI that observes the volume is
         // refreshed from the main thread.
         //
-        hardware_.parse_build_volume(settings);
-        hardware_.parse_extruder_dimensions(settings);
-        hardware_.parse_stepper_geometry(settings);
-        hardware_.parse_fit_limits(settings);
+        hardware_->parse_build_volume(settings);
+        hardware_->parse_extruder_dimensions(settings);
+        hardware_->parse_stepper_geometry(settings);
+        hardware_->parse_pa_test_size(settings);
+        hardware_->parse_respond(settings);
+        hardware_->parse_fit_limits(settings);
         spdlog::debug(
             "[Discovery] Fit-check limits: {}",
-            helix::json_util::safe_dump(helix::fit_machine_json(*hardware_.fit_machine())));
-        hardware_.parse_leveling_probe_points(settings);
-        hardware_.parse_probe_xy_offset(settings);
-        hardware_.parse_start_macro_injection(settings);
+            helix::json_util::safe_dump(helix::fit_machine_json(*hardware_->fit_machine())));
+        hardware_->parse_leveling_probe_points(settings);
+        hardware_->parse_probe_xy_offset(settings);
+        hardware_->parse_z_position_endstop(settings);
+        hardware_->parse_calibration_in_config(settings);
+        hardware_->parse_start_macro_injection(settings);
 
-        hardware_.set_host_restarting_macros(std::move(restarting));
-        hardware_.set_host_halting_macros(std::move(halting));
-        hardware_.set_led_driving_macros(std::move(led_driving));
-        hardware_.set_skip_wrappers(std::move(skip_wrappable), std::move(skip_active));
-        hardware_.set_signal_macro_scan(std::move(signal_scan));
-        hardware_.parse_sensor_toggle_command(settings);
-        hardware_.parse_screws_tilt_builtin(settings);
+        hardware_->set_host_restarting_macros(std::move(restarting));
+        hardware_->set_host_halting_macros(std::move(halting));
+        hardware_->set_led_driving_macros(std::move(led_driving));
+        hardware_->set_skip_wrappers(std::move(skip_wrappable), std::move(skip_active));
+        hardware_->set_signal_macro_scan(std::move(signal_scan));
+        hardware_->parse_sensor_toggle_command(settings);
+        hardware_->parse_screws_tilt_builtin(settings);
 
         // Record the chamber cooling fan's configured resting/off
         // target. M141 S0 resets the cooling fan to this value (35°C
@@ -1106,22 +1420,23 @@ void MoonrakerDiscoverySequence::apply_configfile_settings(const json& settings)
         // fan's object name for the lookup. Stored on hardware_ and
         // read in PrinterState::set_hardware (same path as the
         // cooling-fan name).
-        std::string fan = hardware_.chamber_cooling_fan_name();
+        std::string fan = hardware_->chamber_cooling_fan_name();
         if (!fan.empty()) {
             std::string key = fan;
             key = helix::text_io::to_lower(key);
-            if (settings.contains(key) && settings[key].contains("target_temp") &&
-                settings[key]["target_temp"].is_number()) {
-                int resting_deci =
-                    helix::units::to_decidegrees(settings[key]["target_temp"].get<double>());
-                hardware_.set_chamber_fan_resting_deci(resting_deci);
+            const json* fan_cfg = helix::json_util::find_member(settings, key.c_str());
+            if (auto target_temp =
+                    fan_cfg ? helix::json_util::read_field<double>(*fan_cfg, "target_temp")
+                            : std::nullopt) {
+                int resting_deci = helix::units::to_decidegrees(*target_temp);
+                hardware_->set_chamber_fan_resting_deci(resting_deci);
                 spdlog::debug("[Discovery] Chamber cooling fan '{}' "
                               "resting target: {} deci",
                               fan, resting_deci);
             }
         }
 
-        hardware_.parse_configured_tool_numbers(settings);
+        hardware_->parse_configured_tool_numbers(settings);
 
         // Record each fan's configured max_power. Klipper reports
         // `speed` as last_fan_value = value * max_power, so the UI
@@ -1130,25 +1445,29 @@ void MoonrakerDiscoverySequence::apply_configfile_settings(const json& settings)
         // matching Mainsail). Section names in configfile.settings are
         // lowercased by Klipper; store keyed the same way so
         // PrinterFanState::normalize_speed() (lowercased lookup) matches.
-        for (const auto& [section, cfg_vals] : settings.items()) {
+        helix::json_util::for_each_member(settings, [&](const std::string& section,
+                                                        const json& cfg_vals) {
             const auto kind = hw::classify_object(section).kind;
             const bool is_fan_section =
                 kind == hw::ObjectKind::Fan || kind == hw::ObjectKind::HeaterFan ||
                 kind == hw::ObjectKind::GenericFan || kind == hw::ObjectKind::ControllerFan ||
                 kind == hw::ObjectKind::TemperatureFan;
-            if (!is_fan_section || !cfg_vals.is_object() || !cfg_vals.contains("max_power") ||
-                !cfg_vals["max_power"].is_number()) {
-                continue;
+            const auto max_power = is_fan_section
+                                       ? helix::json_util::read_field<double>(cfg_vals, "max_power")
+                                       : std::nullopt;
+            if (!max_power) {
+                return;
             }
-            double mp = cfg_vals["max_power"].get<double>();
+            double mp = *max_power;
             if (mp <= 0.0 || mp >= 1.0) {
-                continue; // 1.0 (or invalid) means no scaling
+                return; // 1.0 (or invalid) means no scaling
             }
-            hardware_.set_fan_max_power(section, mp);
+            hardware_->set_fan_max_power(section, mp);
             spdlog::debug("[Discovery] Fan '{}' max_power: {}", section, mp);
-        }
-        hardware_.set_fan_tachometers(helix::fan_tach::map_from_config(settings));
-        for (const auto& t : hardware_.fan_tachometers()) {
+        });
+        hardware_->set_fan_tachometers(helix::fan_tach::map_from_config(settings));
+        hardware_->set_heater_fans(helix::fan_heaters::map_from_config(settings));
+        for (const auto& t : hardware_->fan_tachometers()) {
             spdlog::debug("[Discovery] Tachometer {}.{} -> '{}'", t.object, t.field, t.fan);
         }
     }
@@ -1171,7 +1490,7 @@ void MoonrakerDiscoverySequence::query_mcu_info(uint64_t seq) {
     std::vector<std::string> mcu_objects;
     {
         std::lock_guard<std::mutex> lock(hardware_mutex_);
-        mcu_objects = hardware_.mcus();
+        mcu_objects = hardware_->mcus();
     }
 
     if (mcu_objects.empty()) {
@@ -1183,6 +1502,7 @@ void MoonrakerDiscoverySequence::query_mcu_info(uint64_t seq) {
 
     // Query all MCU objects in parallel using a shared counter
     auto state = std::make_shared<McuQueryState>(mcu_objects.size());
+    mark_step("the MCU queries");
 
     for (const auto& mcu_obj : mcu_objects) {
         json mcu_query = {{mcu_obj, nullptr}};
@@ -1206,20 +1526,20 @@ void MoonrakerDiscoverySequence::on_mcu_reply(uint64_t seq, const std::string& m
     std::string mcu_version;
 
     // Extract MCU chip type and version from response
-    if (mcu_response.contains("result") && mcu_response["result"].contains("status") &&
-        mcu_response["result"]["status"].contains(mcu_obj)) {
-        const json& mcu_data = mcu_response["result"]["status"][mcu_obj];
+    if (const json* mcu_json =
+            helix::json_util::find_path(mcu_response, "result", "status", mcu_obj.c_str())) {
+        const json& mcu_data = *mcu_json;
 
-        if (mcu_data.contains("mcu_constants") && mcu_data["mcu_constants"].is_object() &&
-            mcu_data["mcu_constants"].contains("MCU") &&
-            mcu_data["mcu_constants"]["MCU"].is_string()) {
-            chip_type = mcu_data["mcu_constants"]["MCU"].get<std::string>();
+        const json* constants = helix::json_util::find_object(mcu_data, "mcu_constants");
+        if (auto mcu = constants ? helix::json_util::read_field<std::string>(*constants, "MCU")
+                                 : std::nullopt) {
+            chip_type = std::move(*mcu);
             spdlog::debug("[Moonraker Client] Detected MCU '{}': {}", mcu_obj, chip_type);
         }
 
         // Extract mcu_version for About section
-        if (mcu_data.contains("mcu_version") && mcu_data["mcu_version"].is_string()) {
-            mcu_version = mcu_data["mcu_version"].get<std::string>();
+        if (auto version = helix::json_util::read_field<std::string>(mcu_data, "mcu_version")) {
+            mcu_version = std::move(*version);
             spdlog::debug("[Moonraker Client] MCU '{}' version: {}", mcu_obj, mcu_version);
         }
     }
@@ -1288,9 +1608,9 @@ void MoonrakerDiscoverySequence::publish_mcu_results(McuQueryState& state) {
     // Update hardware discovery with MCU info
     {
         std::lock_guard<std::mutex> lock(hardware_mutex_);
-        hardware_.set_mcu(primary_mcu);
-        hardware_.set_mcu_list(mcu_list);
-        hardware_.set_mcu_versions(state.versions);
+        hardware_->set_mcu(primary_mcu);
+        hardware_->set_mcu_list(mcu_list);
+        hardware_->set_mcu_versions(state.versions);
     }
 
     if (!primary_mcu.empty()) {
@@ -1300,6 +1620,53 @@ void MoonrakerDiscoverySequence::publish_mcu_results(McuQueryState& state) {
         spdlog::info("[Moonraker Client] All MCUs: {}", json(mcu_list).dump());
     }
 }
+
+namespace {
+
+/// A capability module that subscribes whole status objects (every field) on
+/// the printers it recognizes. The module owns which printers and which
+/// objects; a new capability of this shape is one row here.
+struct SubscriptionContributor {
+    const char* name;
+    std::vector<std::string> (*required_status_objects)(const PrinterDiscovery& hw);
+};
+
+/// Every row assigns null, which no merge in the builder narrows, so the rows
+/// commute with each other and with the merges and set-if-absent blocks that
+/// follow. The plain assignments that follow the rows (toolchanger, tools,
+/// layer pause, retraction, start macros) never name an object a row returns.
+const SubscriptionContributor kSubscriptionContributors[] = {
+    // The authoritative z-offset kept outside gcode_move; without it the
+    // Z-offset row reads 0.000 whenever such a printer is idle.
+    {"z_offset_persistence", &helix::zoffset::required_status_objects},
+    // The print-area limit of firmware that widens axis_maximum for a service
+    // zone; whole-bed moves planned without it can target the zone.
+    {"motion_envelope",
+     [](const PrinterDiscovery& hw) {
+         return helix::motion_envelope::required_status_objects(hw.printer_objects());
+     }},
+    // The standing list of structured fault codes; a fault that survived a
+    // restart is never printed to the console again.
+    {"firmware_fault_codes", &helix::faultcodes::required_status_objects},
+    // Pre-print option settings the firmware keeps; they seed the print
+    // dialog's toggles.
+    {"pre_print_preferences", &helix::preprint_prefs::required_status_objects},
+    // Per-tool z-offsets kept outside the `tool T*` objects (one macro holding
+    // every tool's offsets).
+    {"tool_offsets", &helix::tool_offsets::required_status_objects},
+    // Chamber-heater backend surfaces: diagnostics object and filter fan pin.
+    {"chamber_heater_backend",
+     [](const PrinterDiscovery& hw) {
+         return helix::chamber::required_status_objects(hw.chamber_diagnostics_object(),
+                                                        hw.chamber_filter_fan_pin());
+     }},
+    // Tool-changer add-ons (dock sensors, feeder).
+    {"toolchanger_addon", &helix::toolchanger_addon::required_status_objects},
+    // Motor compensation's saved switch and whether a calibration backs it.
+    {"motor_compensation", &helix::stepper_resonance_cal::required_status_objects},
+};
+
+} // namespace
 
 json MoonrakerDiscoverySequence::build_subscription_objects(const PrinterDiscovery& hw) {
     json subscription_objects;
@@ -1352,24 +1719,22 @@ json MoonrakerDiscoverySequence::build_subscription_objects(const PrinterDiscove
     // (hw::status_fields); Klipper streams a notification per changed field, so
     // each kind is narrowed to what the parsers consume. Humidity rides on every
     // temperature kind because Moonraker omits it for sensors that do not report
-    // it. An extruder also carries pressure advance, which the tuning screens
-    // read back as the truth of what is in effect, and the fitted nozzle's
-    // diameter and flow type, which the fit check prefers to the config's where
-    // the firmware reports them (a field an object lacks comes back null or not
-    // at all). Probes are subscribed below through the sensor managers, whose
-    // fields vary per probe type.
+    // it. An extruder (hw::extruder_status_fields()) also carries pressure
+    // advance and its model, which the tuning screens read back as the truth of
+    // what is in effect, and the nozzle fitted to it (nozzle_diameter,
+    // nozzle_volume_type): the fit check prefers those to the config's, which
+    // keeps one value whatever is fitted. A firmware that has no such field
+    // answers null or leaves it out. Probe objects are subscribed further
+    // down by the sensor managers, since each probe type reports its own fields.
     for (const auto& [name, kind] : hw.object_kinds()) {
-        const auto fields = helix::hw::status_fields(kind);
+        const auto fields = kind == helix::hw::ObjectKind::Heater && is_extruder_name(name)
+                                ? helix::hw::extruder_status_fields()
+                                : helix::hw::status_fields(kind);
         if (fields.empty()) {
             continue;
         }
         if (fields.size() == 1 && fields.front() == "*") {
             subscription_objects[name] = nullptr;
-        } else if (kind == helix::hw::ObjectKind::Heater && is_extruder_name(name)) {
-            static const json extruder_fields =
-                json::array({"temperature", "target", "power", "pressure_advance",
-                             "nozzle_diameter", "nozzle_volume_type"});
-            subscription_objects[name] = extruder_fields;
         } else {
             json list = json::array();
             for (const auto field : fields) {
@@ -1386,9 +1751,9 @@ json MoonrakerDiscoverySequence::build_subscription_objects(const PrinterDiscove
 
     // Leveling-skip gates and flags (include/preprint_skip_wrappers.h).
     const json skip_fields = helix::skip_wrappers::status_fields(hw.skip_active(), hw.has_z_tilt());
-    for (auto it = skip_fields.begin(); it != skip_fields.end(); ++it) {
-        subscription_objects[it.key()] = it.value();
-    }
+    helix::json_util::for_each_member(skip_fields, [&](const std::string& key, const json& fields) {
+        subscription_objects[key] = fields;
+    });
 
     // Exclude object (for mid-print object exclusion). PrinterState reads
     // excluded_objects + objects (with name/center/polygon) + current_object.
@@ -1417,26 +1782,21 @@ json MoonrakerDiscoverySequence::build_subscription_objects(const PrinterDiscove
     subscription_objects =
         merge_subscription_objects(subscription_objects, AmsBackend::required_status_objects(hw));
 
-    // Firmware that keeps the authoritative z-offset outside gcode_move needs
-    // whatever object stores it; without this the Z-offset row reads 0.000
-    // whenever such a printer is idle. See include/z_offset_persistence.h.
-    for (const auto& obj : helix::zoffset::required_status_objects(hw)) {
-        subscription_objects[obj] = nullptr;
+    // Every capability that subscribes whole objects (kSubscriptionContributors).
+    for (const auto& row : kSubscriptionContributors) {
+        for (const auto& obj : row.required_status_objects(hw)) {
+            spdlog::trace("[Moonraker Client] {} subscribes {}", row.name, obj);
+            subscription_objects[obj] = nullptr;
+        }
     }
 
-    // Firmware that reports faults as structured codes keeps the standing
-    // list in its own status object; a fault that survived a restart is never
-    // printed to the console again, so without this subscription it stays
-    // invisible. See include/firmware_fault_codes.h.
-    for (const auto& obj : helix::faultcodes::required_status_objects(hw)) {
-        subscription_objects[obj] = nullptr;
-    }
-
-    // Firmware that keeps pre-print option settings itself holds them in its
-    // own status object; they seed the print dialog's toggles. A key another
-    // block also subscribes is one entry. See include/pre_print_preferences.h.
-    for (const auto& obj : helix::preprint_prefs::required_status_objects(hw)) {
-        subscription_objects[obj] = nullptr;
+    // The per-material Z offset table and what the start macro last applied.
+    // An object already subscribed keeps its field list (bed_mesh carries
+    // profiles). See include/material_z_offset.h.
+    for (const auto& obj : helix::material_zoffset::required_status_objects(hw)) {
+        if (!helix::json_util::has_member(subscription_objects, obj)) {
+            subscription_objects[obj] = nullptr;
+        }
     }
 
     // A removable enclosure top and chamber air control can read one status object;
@@ -1444,24 +1804,15 @@ json MoonrakerDiscoverySequence::build_subscription_objects(const PrinterDiscove
     // See include/enclosure_top.h and include/chamber_air_modes.h.
     subscription_objects = helix::merge_subscription_objects(
         subscription_objects, helix::enclosure_top::required_status_objects(hw));
+    // What the firmware says the printer is busy with (include/firmware_activity.h).
+    subscription_objects = helix::merge_subscription_objects(
+        subscription_objects, helix::firmware_activity::required_status_objects(hw));
     subscription_objects = helix::merge_subscription_objects(
         subscription_objects, helix::chamber_air::required_status_objects(hw));
 
-    // Firmware that keeps a z-offset PER TOOL needs whatever object stores it.
-    // Empty for klipper-toolchanger, whose offsets ride on the `tool T*`
-    // objects requested above; a machine keeping all four on one macro needs
-    // that macro, and without it its selector would show nothing forever.
-    // See include/tool_offsets.h.
-    for (const auto& obj : helix::tool_offsets::required_status_objects(hw)) {
-        subscription_objects[obj] = nullptr;
-    }
-
-    // Chamber-heater backend surfaces (diagnostics object + filter fan pin).
-    // See include/chamber_heater_backend.h.
-    for (const auto& obj : helix::chamber::required_status_objects(hw.chamber_diagnostics_object(),
-                                                                   hw.chamber_filter_fan_pin())) {
-        subscription_objects[obj] = nullptr;
-    }
+    // Standalone dryers read natively (their field lists, not whole objects).
+    subscription_objects = helix::merge_subscription_objects(
+        subscription_objects, helix::standalone_dryer::required_status_objects(hw));
 
     // Power-loss recovery and the structured pause cause: each module owns
     // which fields its firmwares need, including fields on the core objects
@@ -1493,12 +1844,6 @@ json MoonrakerDiscoverySequence::build_subscription_objects(const PrinterDiscove
         }
     }
 
-    // Tool-changer add-ons (dock sensors, feeder). The module owns which
-    // machines have them and what their objects are called.
-    for (const auto& object : helix::toolchanger_addon::required_status_objects(hw)) {
-        subscription_objects[object] = nullptr;
-    }
-
     // Scheduled layer pause: the macro whose variables hold the schedule.
     // See include/layer_pause.h.
     for (const auto& obj : helix::layer_pause::required_status_objects(hw)) {
@@ -1510,6 +1855,11 @@ json MoonrakerDiscoverySequence::build_subscription_objects(const PrinterDiscove
     if (hw.has_firmware_retraction()) {
         subscription_objects["firmware_retraction"] = json::array(
             {"retract_length", "retract_speed", "unretract_extra_length", "unretract_speed"});
+    }
+
+    // The firmware's idle light timer: the two fields the Chamber Light picker shows.
+    if (const auto idle_timer = helix::light_hold::idle_timer(hw)) {
+        subscription_objects[idle_timer->status_object] = json::array({"enabled", "timeout"});
     }
 
     // Print start macros — only the boolean flags PrintStartCollector reads.
@@ -1545,7 +1895,7 @@ void MoonrakerDiscoverySequence::complete_discovery_subscription(uint64_t seq) {
     PrinterDiscovery hw;
     {
         std::lock_guard<std::mutex> lock(hardware_mutex_);
-        hw = hardware_;
+        hw = *hardware_;
     }
 
     // Step 5: Subscribe to all discovered objects + core objects. The pure
@@ -1581,9 +1931,9 @@ void MoonrakerDiscoverySequence::complete_discovery_subscription(uint64_t seq) {
         const json filament_objects = AmsBackend::required_status_objects(hw);
         if (!filament_objects.empty()) {
             std::vector<std::string> names;
-            for (auto it = filament_objects.begin(); it != filament_objects.end(); ++it) {
-                names.push_back(it.key());
-            }
+            helix::json_util::for_each_member(
+                filament_objects,
+                [&](const std::string& key, const json&) { names.push_back(key); });
             spdlog::info("[Moonraker Client] Subscribing to {} filament system objects ({}): {}",
                          names.size(), ams_type_to_string(hw.mmu_type()), json(names).dump());
         }
@@ -1630,6 +1980,7 @@ void MoonrakerDiscoverySequence::send_discovery_subscribe(uint64_t seq, const Pr
     const rpc_error_policy::CallerIntent intent{/*silent=*/carried_extras,
                                                 /*surfaces_errors=*/!carried_extras};
 
+    mark_step("printer.objects.subscribe");
     client_.send_jsonrpc(
         "printer.objects.subscribe", subscribe_params,
         [this, seq, num_subscribed, hw, objects](const json& sub_response) {
@@ -1669,20 +2020,23 @@ void MoonrakerDiscoverySequence::send_discovery_subscribe(uint64_t seq, const Pr
 void MoonrakerDiscoverySequence::finish_discovery_subscription(const PrinterDiscovery& hw,
                                                                size_t num_subscribed,
                                                                const json& sub_response) {
-    if (sub_response.contains("result")) {
+    end_pass();
+    uint64_t status_generation = 0;
+    if (const json* result = helix::json_util::find_member(sub_response, "result")) {
         spdlog::info("[Moonraker Client] Subscription complete: {} objects subscribed",
                      num_subscribed);
 
         // Process initial state from subscription response
         // Moonraker returns current values in result.status
-        if (sub_response["result"].contains("status")) {
-            const auto& status = sub_response["result"]["status"];
+        if (const json* status_json = helix::json_util::find_member(*result, "status")) {
+            const auto& status = *status_json;
             spdlog::info("[Moonraker Client] Processing initial printer state from subscription");
+            // Replayed at the end of discovery, after live frames that arrive meanwhile.
+            status_generation = client_.note_status_snapshot_taken();
 
             // DEBUG: Log print_stats specifically to diagnose startup sync issues
-            if (status.contains("print_stats")) {
-                spdlog::info("[Moonraker Client] INITIAL print_stats: {}",
-                             status["print_stats"].dump());
+            if (const json* print_stats = helix::json_util::find_member(status, "print_stats")) {
+                spdlog::info("[Moonraker Client] INITIAL print_stats: {}", print_stats->dump());
             } else {
                 spdlog::warn("[Moonraker Client] INITIAL status has NO print_stats!");
             }
@@ -1714,11 +2068,11 @@ void MoonrakerDiscoverySequence::finish_discovery_subscription(const PrinterDisc
                     AmsState::instance().any_filament_batch_in_flight());
             }
         }
-    } else if (sub_response.contains("error")) {
-        spdlog::error("[Moonraker Client] Subscription failed: {}", sub_response["error"].dump());
+    } else if (const json* error = helix::json_util::find_member(sub_response, "error")) {
+        spdlog::error("[Moonraker Client] Subscription failed: {}", error->dump());
 
         // Emit discovery failed event (subscription is part of discovery)
-        client_.emit_event(moonraker_event::subscribe_failed(sub_response["error"].dump()));
+        client_.emit_event(moonraker_event::subscribe_failed(error->dump()));
     }
 
     // Discovery complete - pass initial status to the callback so the caller
@@ -1726,28 +2080,33 @@ void MoonrakerDiscoverySequence::finish_discovery_subscription(const PrinterDisc
     // dispatched from here would reach fan/sensor parsers before their subjects
     // exist. Copy hardware_ under lock before invoking callback (#562, #777).
     json initial_status;
-    if (sub_response.contains("result") && sub_response["result"].contains("status")) {
-        initial_status = sub_response["result"]["status"];
+    if (const json* status = helix::json_util::find_path(sub_response, "result", "status")) {
+        initial_status = *status;
     }
     // The objects list names the tools but not their numbers; the first status
     // does, and every consumer of the hardware takes a tool's slot from its
     // position.
-    if (initial_status.contains("toolchanger")) {
+    if (const json* toolchanger = helix::json_util::find_member(initial_status, "toolchanger")) {
         std::lock_guard<std::mutex> lock(hardware_mutex_);
-        hardware_.order_tools_by_number(initial_status["toolchanger"]);
+        hardware_->order_tools_by_number(*toolchanger);
     }
     if (on_discovery_complete_) {
         PrinterDiscovery hw_snapshot;
         {
             std::lock_guard<std::mutex> lock(hardware_mutex_);
-            hw_snapshot = hardware_;
+            hw_snapshot = *hardware_;
         }
-        on_discovery_complete_(hw_snapshot, initial_status);
+        on_discovery_complete_(hw_snapshot, initial_status, status_generation);
     }
     discovery_completed_.store(true);
-    if (on_complete_discovery_) {
-        auto cb = std::move(on_complete_discovery_);
+    helix::SharedCallback<void()> cb;
+    {
+        std::lock_guard<std::mutex> lock(pass_mutex_);
+        cb = std::move(on_complete_discovery_);
+        on_complete_discovery_ = nullptr;
         on_error_discovery_ = nullptr;
+    }
+    if (cb) {
         cb();
     }
 }
@@ -1844,8 +2203,8 @@ void MoonrakerDiscoverySequence::refresh_subscription() {
                 last_sent_objects_ = objects;
                 refresh_in_flight_ = false;
             }
-            if (response.contains("result") && response["result"].contains("status")) {
-                client_.dispatch_status_update(response["result"]["status"],
+            if (const json* status = helix::json_util::find_path(response, "result", "status")) {
+                client_.dispatch_status_update(*status,
                                                /*from_cached_snapshot=*/false,
                                                /*whole_objects=*/true);
             }
@@ -1886,9 +2245,9 @@ void MoonrakerDiscoverySequence::invoke_discovery_complete() {
         PrinterDiscovery snapshot;
         {
             std::lock_guard<std::mutex> lock(hardware_mutex_);
-            snapshot = hardware_;
+            snapshot = *hardware_;
         }
-        on_discovery_complete_(snapshot, json::object());
+        on_discovery_complete_(snapshot, json::object(), 0);
     }
 }
 
@@ -1904,14 +2263,14 @@ void MoonrakerDiscoverySequence::parse_objects(const json& objects) {
     // PrinterDiscovery classifies every name once; the buckets and the
     // subscription map are views of that classification.
     std::lock_guard<std::mutex> lock(hardware_mutex_);
-    hardware_.parse_objects(objects);
+    hardware_->parse_objects(objects);
     spdlog::debug("[Moonraker Client] Discovered: {} heaters, {} sensors, {} load cells, {} fans, "
                   "{} LEDs, {} steppers, {} filament sensors, {} MCUs",
-                  hardware_.heaters().size(), hardware_.sensors().size(),
-                  hardware_.load_cells().size(), hardware_.fans().size(), hardware_.leds().size(),
-                  hardware_.steppers().size(), hardware_.filament_sensor_names().size(),
-                  hardware_.mcus().size());
-    hardware_.set_printer_objects(all_objects);
+                  hardware_->heaters().size(), hardware_->sensors().size(),
+                  hardware_->load_cells().size(), hardware_->fans().size(),
+                  hardware_->leds().size(), hardware_->steppers().size(),
+                  hardware_->filament_sensor_names().size(), hardware_->mcus().size());
+    hardware_->set_printer_objects(all_objects);
 }
 
 void MoonrakerDiscoverySequence::parse_bed_mesh(const json& bed_mesh) {

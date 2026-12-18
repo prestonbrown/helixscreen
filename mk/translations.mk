@@ -12,14 +12,15 @@ TRANS_GEN_DIR := src/generated
 TRANS_XML := ui_xml/translations/translations.xml
 
 # Source files for translations
-TRANS_YAML := $(wildcard translations/*.yml)
+TRANS_YAML := $(wildcard translations/*.yml translations/plurals/*.yml)
 TRANS_SCRIPT := scripts/generate_translations.py
+TRANS_VARIANTS := scripts/translations/locale_variants.py scripts/translations/plural_forms.py
 
 # HELIX_LANG: optional comma-separated locale whitelist (e.g. "en" or "en,zh")
 # When set, generate_translations.py emits only those locales' packs. Base
 # locale (en) is always kept as fallback. Unset = all locales from
 # translations/*.yml. Platform Makefiles set this to shrink what ships on
-# memory-constrained targets. See mk/cross.mk (cc1).
+# memory-constrained targets. See mk/cross.mk (armv7).
 HELIX_LANG ?=
 ifneq ($(HELIX_LANG),)
     TRANS_LANG_FLAG := --languages "$(HELIX_LANG)"
@@ -36,7 +37,7 @@ TRANS_LANG_STAMP := $(TRANS_GEN_DIR)/.helix-lang-stamp
 .PHONY: $(TRANS_LANG_STAMP)-update
 $(TRANS_LANG_STAMP): $(TRANS_LANG_STAMP)-update
 	@mkdir -p $(TRANS_GEN_DIR)
-	@if [ "$$(cat $@ 2>/dev/null)" != "$(HELIX_LANG)" ]; then \
+	@if [ ! -f $@ ] || [ "$$(cat $@)" != "$(HELIX_LANG)" ]; then \
 		printf '%s' '$(HELIX_LANG)' > $@; \
 	fi
 $(TRANS_LANG_STAMP)-update:
@@ -49,7 +50,7 @@ $(TRANS_LANG_STAMP)-update:
 # dies between the two leaves a fresh-mtime master over a partial set, and the
 # next build would see the target up to date and ship it. A failed generation
 # must leave no master behind.
-$(TRANS_XML): $(TRANS_YAML) $(TRANS_SCRIPT) $(TRANS_LANG_STAMP)
+$(TRANS_XML): $(TRANS_YAML) $(TRANS_SCRIPT) $(TRANS_VARIANTS) $(TRANS_LANG_STAMP)
 	$(ECHO) "$(CYAN)Generating translations from YAML...$(if $(HELIX_LANG), (HELIX_LANG=$(HELIX_LANG)))$(RESET)"
 	$(Q)mkdir -p $(TRANS_GEN_DIR)
 	$(Q)if [ -x "$(VENV_PYTHON_TRANS)" ] && $(VENV_PYTHON_TRANS) -c "import yaml" 2>/dev/null; then \
@@ -66,6 +67,23 @@ $(TRANS_XML): $(TRANS_YAML) $(TRANS_SCRIPT) $(TRANS_LANG_STAMP)
 		exit 1; \
 	fi
 
+# The compact packs the app loads (<lang>.hxtr beside each <lang>.xml), written
+# from the per-locale XML by scripts/compact_translation_pack.py. Build output,
+# gitignored: every goal that runs or ships the app depends on this, so editing
+# a translation and running `make` is enough. The writer moves the shared key
+# table in last, so its mtime stands for the whole set. Standard-library python.
+TRANS_HXTR := ui_xml/translations/_keys.hxtr
+TRANS_PACK_SCRIPT := scripts/compact_translation_pack.py
+TRANS_PACK_INPUTS := $(filter-out ui_xml/translations/translations.xml,$(wildcard ui_xml/translations/*.xml)) \
+	$(TRANS_PACK_SCRIPT) scripts/translation_packs.py include/translation_loader.h
+
+$(TRANS_HXTR): $(TRANS_XML) $(TRANS_PACK_INPUTS)
+	$(ECHO) "$(CYAN)Writing compact translation packs...$(RESET)"
+	$(Q)python3 $(TRANS_PACK_SCRIPT) write ui_xml/translations
+
+.PHONY: translation-packs
+translation-packs: $(TRANS_HXTR)
+
 # Phony target for manual regeneration
 .PHONY: translations
 translations:
@@ -73,6 +91,7 @@ translations:
 	$(Q)mkdir -p $(TRANS_GEN_DIR)
 	$(Q)if [ -x "$(VENV_PYTHON_TRANS)" ]; then \
 		$(VENV_PYTHON_TRANS) $(TRANS_SCRIPT) && \
+		python3 $(TRANS_PACK_SCRIPT) write ui_xml/translations && \
 		echo "$(GREEN)✓ Translations regenerated$(RESET)"; \
 	else \
 		echo "$(RED)✗ Python venv not available - run 'make venv-setup'$(RESET)"; \
@@ -113,6 +132,20 @@ translation-coverage:
 	$(ECHO) "$(CYAN)Translation coverage report...$(RESET)"
 	$(Q)if [ -x "$(VENV_PYTHON_TRANS)" ]; then \
 		$(VENV_PYTHON_TRANS) $(TRANS_SYNC_SCRIPT) coverage --show-missing; \
+	else \
+		echo "$(RED)✗ Python venv not available - run 'make venv-setup'$(RESET)"; \
+		exit 1; \
+	fi
+
+# Rewrite translations/*.yml into the shape Weblate writes them in, so its next
+# commit touches only the strings a translator changed, and move any plural
+# mapping into translations/plurals/ (TRANSLATION_SYSTEM.md, "Weblate").
+# qc_translation_files fails a file in any other shape.
+.PHONY: translation-normalize
+translation-normalize:
+	$(ECHO) "$(CYAN)Normalizing locale files to Weblate's YAML shape...$(RESET)"
+	$(Q)if [ -x "$(VENV_PYTHON_TRANS)" ]; then \
+		$(VENV_PYTHON_TRANS) scripts/check_translation_files.py --fix --base none; \
 	else \
 		echo "$(RED)✗ Python venv not available - run 'make venv-setup'$(RESET)"; \
 		exit 1; \

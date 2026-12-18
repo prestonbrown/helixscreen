@@ -5,6 +5,7 @@
 #if HELIX_ENABLE_SCREENSAVER
 
 #include "screensaver.h"
+#include "screensaver_card_markers.h"
 #include "screensaver_clock.h"
 #include "screensaver_clock_saver.h"
 #include "screensaver_flip_clock_sim.h"
@@ -35,12 +36,14 @@ class FlipClockScreensaver : public ClockSaver<FlipClockSim, FlipClockState> {
     std::optional<lv_color_format_t> canvas_format() const override {
         return kLvDrawCanvasFormat;
     }
+    /// Starts the clock, then spins every card up to its value (FlipClockSim::spin_up()).
+    bool on_start() override;
     void draw_clock_text(const std::vector<DirtyRect>& under,
                          std::vector<DirtyRect>& dirty) override;
     void reset_clock_text() override;
 
   private:
-    SaverLabel meridiem_;
+    CardClockMarkers markers_;
 };
 
 } // namespace helix::ui

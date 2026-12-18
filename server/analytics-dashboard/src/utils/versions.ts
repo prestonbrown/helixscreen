@@ -45,22 +45,37 @@ function groupOf(key: string, label: string, parts: Parsed[], expandable: boolea
   return group
 }
 
+/** Newest major.minor lines shown version by version; older lines fold to one row each. */
+const KEEP_LINES = 2
+
+/** The group key of versions with no release tag. */
+export const OTHER_BUILDS = 'other'
+
+/** The versions `known` names as released, or every version when there is no index. */
+const isKnown = (known: ReadonlySet<string> | null, raw: string): boolean =>
+  known === null || known.has(raw.replace(/^v/, ''))
+
 /**
- * Collapses a long version list into something readable. The `keepLines`
+ * Collapses a long version list into something readable. The KEEP_LINES
  * newest major.minor lines are shown version by version; older lines fold to
  * one "<x.y>.x (<n> versions)" row. In a kept line, prereleases whose release
- * is not in `rows` fold to one "<x.y.z> betas (<n>)" row. A group whose key is
- * in `expanded` renders as a header row ("<x.y>.x ▾", "<x.y.z> betas ▾",
- * `expanded: true`, every member) followed by its members, so a click on the
- * header can collapse it again. Output is newest first; `n` counts members,
- * not devices.
+ * is not in `rows` fold to one "<x.y.z> betas (<n>)" row. Versions `known`
+ * (the release index's versions) does not name fold to one "other builds (<n>)"
+ * row, last, and never decide which lines are kept; a null `known` treats every
+ * version as released. A group whose key is in `expanded` renders as a header
+ * row ("<x.y>.x ▾", "<x.y.z> betas ▾", `expanded: true`, every member) followed
+ * by its members, so a click on the header can collapse it again. Output is
+ * newest first; `n` counts members, not devices.
  */
 export function groupVersions(
   rows: { name: string; count: number }[],
   expanded: ReadonlySet<string>,
-  keepLines = 2
+  known: ReadonlySet<string> | null = null
 ): Grouped[] {
-  const parsed = rows.map(parse).sort((a, b) => compareVersions(b.raw, a.raw))
+  const all = rows.map(parse).sort((a, b) => compareVersions(b.raw, a.raw))
+  const parsed = all.filter((p) => isKnown(known, p.raw))
+  const others = all.filter((p) => !isKnown(known, p.raw))
+  const keepLines = KEEP_LINES
   const lines: string[] = []
   for (const p of parsed) if (!lines.includes(p.line)) lines.push(p.line)
   const kept = new Set(lines.slice(0, keepLines))
@@ -99,6 +114,12 @@ export function groupVersions(
       if (expanded.has(key)) individual(p)
     }
   }
+  if (others.length > 0) {
+    const open = expanded.has(OTHER_BUILDS)
+    const members = inputOrder(others)
+    out.push(groupOf(OTHER_BUILDS, open ? 'other builds ▾' : `other builds (${members.length})`, members, true, open))
+    if (open) for (const p of others) individual(p)
+  }
   return out
 }
 
@@ -117,15 +138,15 @@ export function olderLines(
   rows: { name: string; count: number }[],
   reference: { name: string; count: number }[],
   expanded: ReadonlySet<string>,
-  keepLines = 2
+  known: ReadonlySet<string> | null = null
 ): Grouped[] {
   const current = new Set<string>()
   for (const p of reference.map(parse).sort((a, b) => compareVersions(b.raw, a.raw))) {
-    if (current.size >= keepLines) break
-    current.add(p.line)
+    if (current.size >= KEEP_LINES) break
+    if (isKnown(known, p.raw)) current.add(p.line)
   }
-  return groupVersions(rows, expanded, keepLines).filter(
-    (g) => !g.members.every((m) => current.has(parse({ name: m, count: 0 }).line))
+  return groupVersions(rows, expanded, known).filter(
+    (g) => g.key !== OTHER_BUILDS && !g.members.every((m) => current.has(parse({ name: m, count: 0 }).line))
   )
 }
 
@@ -139,13 +160,13 @@ export function olderLines(
 export function groupVersionRates(
   rows: { version: string; numerator: number; denominator: number; rate: number | null }[],
   expanded: ReadonlySet<string>,
-  keepLines = 2
+  known: ReadonlySet<string> | null = null
 ): (Grouped & { numerator: number; denominator: number; rate: number | null })[] {
   const byVersion = new Map(rows.map((r) => [r.version, r]))
   return groupVersions(
     rows.map((r) => ({ name: r.version, count: r.denominator })),
     expanded,
-    keepLines
+    known
   ).map((g) => {
     const members = g.members.map((m) => byVersion.get(m)!)
     const numerator = members.reduce((sum, m) => sum + m.numerator, 0)
@@ -164,9 +185,9 @@ export function versionChips(
   rows: { name: string; count: number }[],
   expanded: ReadonlySet<string>,
   shown: ReadonlySet<string>,
-  keepLines = 2
+  known: ReadonlySet<string> | null = null
 ): (Grouped & { shown: number })[] {
-  return groupVersions(rows, expanded, keepLines).map((g) => ({
+  return groupVersions(rows, expanded, known).map((g) => ({
     ...g,
     shown: g.members.filter((m) => shown.has(m)).length
   }))

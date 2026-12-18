@@ -17,7 +17,11 @@
 #include "ui_settings_machine_limits.h"
 #include "ui_settings_macro_buttons.h"
 #include "ui_settings_material_temps.h"
+#include "ui_settings_material_z_offset.h"
 #include "ui_settings_motion.h"
+#include "ui_settings_print_cost.h"
+#include "ui_settings_toolhead.h"
+#include "ui_spoolman_overlay.h"
 #include "ui_toast_manager.h"
 
 #include "app_globals.h"
@@ -26,8 +30,10 @@
 #include "plr_backend.h"
 #include "plr_plugin_rpc.h"
 #include "post_op_cooldown_manager.h"
+#include "printer_plugin_status_state.h"
 #include "safety_settings_manager.h"
 #include "settings_manager.h"
+#include "standard_macros.h"
 
 #include <spdlog/spdlog.h>
 
@@ -105,8 +111,23 @@ void apply_plr_mesh_include(bool add) {
 
 } // namespace
 
+void apply_filament_auto_cooldown(bool enabled) {
+    SettingsManager::instance().set_filament_auto_cooldown(enabled);
+    // Turning it off mid-countdown takes effect now, not when the countdown ends.
+    if (!enabled) {
+        PostOpCooldownManager::instance().cancel();
+    }
+}
+
 void PrintingSettingsOverlay::register_callbacks() {
+    // The Toolhead row's description binds this overlay's summary subject, which has
+    // to exist before the page's XML does.
+    get_toolhead_settings_overlay().ensure_subjects();
     register_xml_callbacks({
+        {"on_toolhead_settings_clicked",
+         [](lv_event_t*) {
+             get_toolhead_settings_overlay().show(get_printing_settings_overlay().parent_screen_);
+         }},
         {"on_enclosure_style_changed",
          [](lv_event_t* e) {
              SettingsManager::instance().set_enclosure_style(
@@ -124,27 +145,41 @@ void PrintingSettingsOverlay::register_callbacks() {
              helix::ui::get_ams_device_operations_overlay().show(
                  get_printing_settings_overlay().parent_screen_);
          }},
+        {"on_spoolman_settings_clicked",
+         [](lv_event_t*) {
+             helix::ui::open_spoolman_settings(get_printing_settings_overlay().parent_screen_);
+         }},
         {"on_material_temps_clicked",
          [](lv_event_t*) {
              get_material_temps_overlay().show(get_printing_settings_overlay().parent_screen_);
+         }},
+        {"on_print_cost_clicked",
+         [](lv_event_t*) {
+             get_print_cost_overlay().show(get_printing_settings_overlay().parent_screen_);
+         }},
+        {"on_material_z_offset_clicked",
+         [](lv_event_t*) {
+             get_material_z_offset_overlay().show(get_printing_settings_overlay().parent_screen_);
          }},
         {"on_allow_cold_extrude_changed",
          [](lv_event_t* e) {
              SafetySettingsManager::instance().set_allow_cold_extrude(event_checked(e));
          }},
         {"on_filament_auto_cooldown_changed",
+         [](lv_event_t* e) { apply_filament_auto_cooldown(event_checked(e)); }},
+        {"on_material_presets_heat_bed_and_chamber_changed",
          [](lv_event_t* e) {
-             const bool enabled = event_checked(e);
-             SettingsManager::instance().set_filament_auto_cooldown(enabled);
-             // Turning it off mid-countdown takes effect now, not when the countdown ends.
-             if (!enabled) {
-                 PostOpCooldownManager::instance().cancel();
-             }
+             SettingsManager::instance().set_material_presets_heat_bed_and_chamber(
+                 event_checked(e));
          }},
         {"on_tool_change_confirm_changed",
          [](lv_event_t* e) {
              SafetySettingsManager::instance().set_tool_change_require_confirmation(
                  event_checked(e));
+         }},
+        {"on_nozzle_offset_cal_changed",
+         [](lv_event_t* e) {
+             apply_standard_macro_pick(StandardMacroSlot::NozzleOffsetCal, event_selected(e));
          }},
         {"on_filament_auto_open_editor_changed",
          [](lv_event_t* e) {
@@ -210,9 +245,16 @@ void PrintingSettingsOverlay::register_callbacks() {
         get_printer_state().get_subjects_lifetime());
 }
 
+void PrintingSettingsOverlay::init_subjects() {
+    init_macro_choice_subjects();
+}
+
 void PrintingSettingsOverlay::on_activate() {
     OverlayBase::on_activate();
+    get_toolhead_settings_overlay().refresh_summary();
     query_plr_mesh_include();
+    // The nozzle-offset picker lists the printer's macros, which may have changed.
+    publish_macro_choices();
 }
 
 } // namespace helix::settings

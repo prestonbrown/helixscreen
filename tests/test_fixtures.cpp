@@ -4,26 +4,19 @@
 #include "test_fixtures.h"
 
 #include "ui_button.h"
-#include "ui_card.h"
-#include "ui_dialog.h"
 #include "ui_fault_path.h"
-#include "ui_filament_motion_glyph.h"
-#include "ui_humidity_drop.h"
 #include "ui_icon.h"
-#include "ui_plate_glow.h"
+#include "ui_nav.h"
 #include "ui_progress_bar.h"
 #include "ui_swatch.h"
-#include "ui_switch.h"
-#include "ui_temp_display.h"
 #include "ui_text.h"
 #include "ui_text_input.h"
-#include "ui_tile_rung.h"
-#include "ui_unit_art.h"
 
 #include "app_globals.h"
 #include "material_settings_manager.h"
 #include "preset_materials.h"
 #include "spdlog/spdlog.h"
+#include "test_helpers/printer_state_test_access.h"
 #include "xml_registration.h"
 
 // Forward declaration — defined in favorite_macro_widget.cpp, not exported in any header.
@@ -117,7 +110,7 @@ static void xml_test_noop_event_callback(lv_event_t* /*e*/) {
     // Intentionally empty - used for optional callbacks that weren't provided
 }
 
-XMLTestFixture::XMLTestFixture() : LVGLTestFixture() {
+XMLTestFixture::XMLTestFixture() : LVGLTestFixture(), m_state(get_printer_state()) {
     // The parent constructor created a test_screen, but theme initialization
     // (inside the one-time setup) wants no screens present to avoid hanging.
     // Delete it; we recreate a fresh screen below.
@@ -128,10 +121,11 @@ XMLTestFixture::XMLTestFixture() : LVGLTestFixture() {
 
     setup_global_xml_registrations_once();
 
-    // Fresh per-instance state. init_subjects(true) registers subjects into the
-    // global LVGL XML scope, overwriting any prior test's entries with valid
-    // pointers for the duration of this test.
+    // The global PrinterState, reset to a fresh session: the XML names and every
+    // get_printer_state() caller under test see the same subjects, as in the app.
+    helix::PrinterStateTestAccess::reset(m_state);
     m_state.init_subjects(true);
+    HelixTestFixture::restart_printer_state_observers();
 
     // The app's global subjects (home_edit_mode, platform gates, ...) are live before
     // any XML is built. A fixture that tore them down leaves the names registered
@@ -153,7 +147,7 @@ XMLTestFixture::XMLTestFixture() : LVGLTestFixture() {
     m_test_screen = lv_obj_create(nullptr);
     lv_screen_load(m_test_screen);
 
-    spdlog::debug("[XMLTestFixture] Initialized with per-instance state");
+    spdlog::debug("[XMLTestFixture] Initialized on the global PrinterState");
 }
 
 XMLTestFixture::~XMLTestFixture() {
@@ -176,11 +170,9 @@ XMLTestFixture::~XMLTestFixture() {
     }
 
     // Reverse-construction-order teardown. API holds a reference to client and
-    // state; client is standalone. Deinit subjects last — m_state's implicit
-    // member destructor runs after this function body completes.
+    // state; client is standalone. The global state stays up, as it does in the app.
     m_api.reset();
     m_client.reset();
-    m_state.deinit_subjects();
 
     spdlog::debug("[XMLTestFixture] Cleaned up");
 }
@@ -202,6 +194,8 @@ void XMLTestFixture::setup_global_xml_registrations_once() {
 
     // 3. Initialize theme (uses globals constants, registers responsive values)
     theme_manager_init(lv_display_get_default(), false); // light mode for tests
+    // What every case starts from; the first fixture to get here records it.
+    helix::test::note_theme_baseline();
 
     // 3.5 Shared cross-file styles (ui_xml/styles.xml), same as production's
     // register_xml_components(): must run after theme init so #token values in
@@ -209,29 +203,29 @@ void XMLTestFixture::setup_global_xml_registrations_once() {
     // styles.<name> reference - otherwise those references fail silently.
     lv_xml_register_component_from_file("A:ui_xml/styles.xml");
 
-    // 4. Register custom widgets (must be done before loading components that use them)
-    helix::ui::icon::register_widget(); // icon component
-    helix::ui::register_unit_art_widget();
-    helix::ui::register_humidity_drop_widget();         // humidity_drop
-    helix::ui::register_filament_motion_glyph_widget(); // filament_motion_glyph
-    helix::ui::register_plate_glow_widget();            // plate_glow
-    helix::ui::register_tile_rung_binding();            // <bind_tile_rung>
-    helix::ui::register_swatch_paint_widget();          // <swatch_paint>, inside color_swatch
-    ui_text_init();         // text_heading, text_body, text_small, text_xs
-    ui_text_input_init();   // text_input (textarea with bind_text support)
-    ui_button_init();       // ui_button with bind_icon support
-    ui_progress_bar_init(); // progress_bar (print progress, preview card)
-    ui_card_register();     // ui_card
-    ui_temp_display_init(); // temp_display
+    // 4. Register custom widgets (must be done before loading components that use them).
+    // The boots' own list, so a component a test builds finds the widgets it
+    // extends exactly as the app does. The calls after it are the ones the app
+    // makes in register_xml_components(), which this fixture does not run.
+    helix::register_custom_widgets();
+    helix::ui::register_swatch_paint_widget(); // <swatch_paint>, inside color_swatch
+    ui_text_init();                            // text_heading, text_body, text_small, text_xs
+    ui_text_input_init();                      // text_input (textarea with bind_text support)
+    ui_button_init();                          // ui_button with bind_icon support
+    ui_progress_bar_init();                    // progress_bar (print progress, preview card)
 
     // 5. Register no-op callbacks for event handlers in XML components
     lv_xml_register_event_cb(nullptr, "", xml_test_noop_event_callback);
     lv_xml_register_event_cb(nullptr, "on_header_back_clicked", xml_test_noop_event_callback);
+    helix::nav::register_user_back_callback();
 
     // nozzle_temp_panel / bed_temp_panel are `<view extends="overlay_panel">` and
     // draw the heater glyph with <nozzle_icon>. An unregistered dependency makes
     // the whole component fail to parse, so without these two the panels create
     // as nullptr and every binding test against them fails on a bare nullptr.
+    // Every header button is a <header_action>; an unregistered one would vanish
+    // and hand its bindings to the actions slot.
+    lv_xml_register_component_from_file("A:ui_xml/header_action.xml");
     lv_xml_register_component_from_file("A:ui_xml/overlay_panel.xml");
     lv_xml_register_component_from_file("A:ui_xml/components/nozzle_icon.xml");
 
@@ -246,10 +240,9 @@ void XMLTestFixture::setup_global_xml_registrations_once() {
     // every test that instantiated it until these were registered.
     lv_xml_register_component_from_file("A:ui_xml/components/preview_stack.xml");
     lv_xml_register_component_from_file("A:ui_xml/components/progress_bar.xml");
+    // The pause countdown line inside print_status_preview_card and both AMS fault modals.
+    lv_xml_register_component_from_file("A:ui_xml/components/pause_countdown_line.xml");
 
-    // Register widgets needed by favorite_macro_config_modal
-    ui_dialog_register();
-    ui_switch_register();
     // Register favorite macro widget callbacks, subjects, and the new modal component
     helix::register_favorite_macro_widgets();
     // Register no-op for optional setting_toggle_row info button callback

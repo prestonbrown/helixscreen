@@ -1,0 +1,36 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+#tabFiles { flex: 1; min-height: 0; overflow: auto; padding: 0 14px 20px; }
+#fmsgs, #fbody { max-width: 1500px; margin: 0 auto; }
+#fbody .card { margin: 8px 0 14px; }
+#fbody .card .body { padding: 10px 14px; display: flex; flex-direction: column; gap: 10px; }
+#fbody .card .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+#fbody .card .row .spacer { flex: 1; }
+#logText { margin: 0; max-height: 55vh; overflow: auto; white-space: pre-wrap; word-break: break-all;
+           font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+           background: #0d1117; border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; }
+#bundleState.bad, #fbody .bad { color: var(--bad); }
+.plugin { border-top: 1px solid var(--line); padding: 10px 0; display: flex; flex-direction: column; gap: 6px; }
+.plugin:first-child { border-top: 0; padding-top: 0; }
+.pname { font-weight: 600; }
+.pstatus { font-size: 12px; padding: 1px 8px; border-radius: 10px; border: 1px solid var(--line); color: var(--dim); }
+.pstatus.st-loaded { color: var(--accent); border-color: var(--accent); }
+.pstatus.st-faulted, .pstatus.st-invalid, .pstatus.st-incompatible { color: var(--bad); border-color: var(--bad); }
+.psetting .plabel { min-width: 140px; }
+.psetting input[type=text] { min-width: 220px; font: inherit; color: var(--text); background: var(--panel2);
+                             border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; }
+.psetting input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--accent); }
+.psetting input[type=number] { width: 90px; }
+.plog { margin: 0; max-height: 30vh; overflow: auto; white-space: pre-wrap; word-break: break-all;
+        font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        background: #0d1117; border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; }
+#tabFiles:not([hidden]) ~ #fatal { display: none; }
+#soundName { font: inherit; color: var(--text); background: var(--panel2); border: 1px solid var(--line);
+             border-radius: 6px; padding: 5px 8px; width: 12em; }
+.sound { padding: 4px 0; border-bottom: 1px solid var(--line); }
+.sound .sname { font-weight: 600; min-width: 10em; }
+.iconthumb { width: 32px; height: 32px; object-fit: contain; flex: none; }
+.hrow { padding: 4px 0; border-bottom: 1px solid var(--line); }
+.hrow .hname { font-weight: 600; min-width: 14em; }
+.htitle { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--dim); margin-top: 8px; }
+.htitle.warn { color: var(--warn); }
+#calibrationList, #hardwareList { color: var(--text); }

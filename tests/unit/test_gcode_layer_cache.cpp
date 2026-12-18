@@ -318,6 +318,41 @@ TEST_CASE("GCodeLayerCache adaptive mode", "[gcode][cache]") {
     }
 }
 
+TEST_CASE("GCodeLayerCache sizes its budget as soon as adaptive mode is enabled",
+          "[gcode][cache]") {
+    GCodeLayerCache cache(64u * 1024 * 1024);
+    REQUIRE(cache.memory_budget_bytes() == 64u * 1024 * 1024);
+
+    // Bounds one value wide: whatever memory the host reports, the adaptive
+    // budget is that value.
+    const size_t kForcedBudget = 200u * 1024 * 1024;
+    cache.set_adaptive_mode(true, 15, kForcedBudget, kForcedBudget);
+
+    CHECK(cache.memory_budget_bytes() == kForcedBudget);
+}
+
+TEST_CASE("GCodeLayerCache adapts below 1GB-class total RAM", "[gcode][cache]") {
+    struct Case {
+        size_t total_mb;
+        bool want;
+    };
+    const Case cases[] = {
+        {0, true},    // total unreadable
+        {110, true},  // AD5M
+        {300, true},  // 256-448MB normal tier
+        {470, true},  // AD5X
+        {487, true},  // QIDI Q2
+        {767, true},  //
+        {768, false}, // the line
+        {906, false}, // 1GB Raspberry Pi
+        {3800, false},
+    };
+    for (const auto& c : cases) {
+        INFO("total=" << c.total_mb << "MB");
+        CHECK(GCodeLayerCache::adaptive_for_total_ram_kb(c.total_mb * 1024) == c.want);
+    }
+}
+
 TEST_CASE("GCodeLayerCache thread safety", "[gcode][cache][thread][slow]") {
     GCodeLayerCache cache(100 * 1024);
 
@@ -382,7 +417,6 @@ TEST_CASE("GCodeLayerCache thread safety", "[gcode][cache][thread][slow]") {
     }
 }
 
-// =============================================================================
 // Main-thread stall regression
 //
 // get_or_load() used to hold mutex_ across the loader() call, which does a file
@@ -394,7 +428,6 @@ TEST_CASE("GCodeLayerCache thread safety", "[gcode][cache][thread][slow]") {
 // thumbnail-only rendering.
 //
 // The contract these pin: work on layer A must never delay work on layer B.
-// =============================================================================
 
 namespace {
 

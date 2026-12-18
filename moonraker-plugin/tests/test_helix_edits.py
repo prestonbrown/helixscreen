@@ -134,12 +134,14 @@ class TestToolRemapRules:
         (b"T12", (12, 1, 3)),
         (b"  T3 ; comment", (3, 3, 4)),
         (b"T0 PURGE=1 X_Y=2", (0, 1, 2)),
-        (b"T0 X1", None),
-        (b"T0X1", None),
+        (b"T0 X1", (0, 1, 2)),
+        (b"t1", (1, 1, 2)),
+        (b"T0X1", (0, 1, 2)),
+        (b"N10 T1", (1, 5, 6)),
+        (b"T0.5", None),
         (b"TURN", None),
         (b"T", None),
         (b"T100001", None),
-        (b"T0 =1", None),
     ])
     def test_tool_index_for_line(self, line, expected):
         assert tool_index_for_line(line) == expected
@@ -300,7 +302,8 @@ class TestPrintEdited:
         await helix_print_component.component_init()
         status = await mock_server.endpoints["/server/helix/status"](MockWebRequest({}))
         assert status["features"]["server_edits"] == {
-            "version": 1, "available": True, "enabled": True, "reason": None,
+            "version": helix_edits.SERVER_EDITS_FEATURE_VERSION, "available": True,
+            "enabled": True, "reason": None,
         }
 
     @pytest.mark.asyncio

@@ -18,6 +18,9 @@ TEST_HOST_RUN="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)/scripts/test-host-run.sh"
 setup() {
     load helpers
     load test_host_run_drop
+    # A land-gate running this file marks its own test-host runs as a gate's;
+    # each case here decides that for itself.
+    unset HELIX_TEST_GATE HELIX_TEST_GATE_PRIORITY
     export HELIX_TEST_HOST=testhost.invalid
     export HELIX_TEST_LOCK_DIR="$BATS_TEST_TMPDIR/locks"
     export HELIX_TEST_TREES_HOST="$BATS_TEST_TMPDIR/host-trees"
@@ -96,7 +99,7 @@ case "$1" in
                    # The job tag reaches the job, as docker exec -e passes it.
                    for a in "$@"; do case "$a" in HELIX_TEST_JOB=*) export "$a" ;; esac; done
                    cd "$MOCK_EXEC_DIR" || exit 1
-                   exec bash -c "make() { echo \"make \$*\" >> \"\$MOCK_EXEC_LOG\"; }; $last"
+                   exec bash -c "make() { echo \"make \$*\" >> \"\$MOCK_EXEC_LOG\"; for a; do printf \"make-arg[%s]\\n\" \"\$a\" >> \"\$MOCK_EXEC_LOG\"; done; }; $last"
                fi
                # MOCK_SWEEP_FAILS=<mirror>: the sweep fails and leaves a
                # failing shard log in that mirror, as the real one does.
@@ -199,6 +202,44 @@ mirror_of() { echo "$HELIX_TEST_TREES_HOST/$1"; }
     [ ! -e "$m/untracked-delete.txt" ]
     [ -e "$m/tracked.txt" ]
     [ -e "$m/build/keep.o" ]
+}
+
+@test "a mirror directory the runner cannot write to still loses what went stale" {
+    [ "$(id -u)" != 0 ] || skip "root writes into a read-only directory"
+    local t m
+    t=$(make_tree tree-a)
+    m=$(mirror_of tree-a)
+    mkdir -p "$t/gone/deep"
+    echo bye > "$t/gone/deep/a.txt"
+    git -C "$t" add gone
+    git -C "$t" commit -qm more --no-verify
+    cd "$t"
+    run "$TEST_HOST_RUN" test
+    [ "$status" -eq 0 ]
+    [ -e "$m/gone/deep/a.txt" ]
+
+    # On a real host the container owns the mirror, so only what runs through
+    # sudo writes there: the stand-in lends root's write for its command.
+    chmod a-w "$m"
+    export MOCK_ROOT_WRITABLE="$m"
+    mock_command_script sudo '
+shift
+[ -z "${MOCK_ROOT_WRITABLE:-}" ] || chmod u+w "$MOCK_ROOT_WRITABLE"
+"$@"
+rc=$?
+[ -z "${MOCK_ROOT_WRITABLE:-}" ] || chmod a-w "$MOCK_ROOT_WRITABLE"
+exit $rc'
+
+    git -C "$t" rm -rq gone
+    git -C "$t" commit -qm drop --no-verify
+    run "$TEST_HOST_RUN" test
+    chmod -R u+w "$m"
+    [ "$status" -eq 0 ]
+    [ ! -e "$m/gone/deep/a.txt" ]
+    [ ! -e "$m/gone" ]
+    [ -s "$m/.helix-mirror-files" ]
+    # The list of what went stale is written outside the mirror and leaves nothing behind.
+    [ -z "$(ls "$BATS_TEST_TMPDIR"/helix-mirror-stale.* 2>/dev/null)" ]
 }
 
 # A submodule at lib/<name> whose checkout lives elsewhere, reached through a
@@ -661,7 +702,7 @@ warm_build() { # <tree name>
     local m="$HELIX_TEST_TREES_HOST/$1"
     mkdir -p "$m/build/bin" "$m/build/obj"
     echo bin > "$m/build/bin/helix-tests"
-    printf '/work/trees/%s/build/obj/x.o: src/x.c /work/trees/%s-1.0/keep.h\n' "$1" "$1" > "$m/build/obj/x.d"
+    printf '/work/trees/%s/build/obj/x.o: src/x.c /work/trees/%s-1.0/keep.h \\\n /work/trees/%s/include/y.h\n# root /work/trees/%s' "$1" "$1" "$1" "$1" > "$m/build/obj/x.d"
     printf "{'d':'/work/trees/%s','i':\"-I/work/trees/%s:x\"}\n" "$1" "$1" > "$m/build/obj/x.ccj"
     touch -d '1 hour ago' "$m/build/bin/helix-tests" "$m/build/obj/x.d"
 }
@@ -704,7 +745,10 @@ warm_build() { # <tree name>
     a=$(make_tree tree-a)
     echo gone > "$a/only-in-a.txt"
     echo same > "$a/same.txt"
-    git -C "$a" add only-in-a.txt same.txt
+    # A directory tree only a holds, under a directory b keeps a file in.
+    mkdir -p "$a/assets/images/units/snapmaker_u1/4"
+    echo art > "$a/assets/images/units/snapmaker_u1/4/a.png"
+    git -C "$a" add only-in-a.txt same.txt assets
     git -C "$a" commit -qm a --no-verify
     # tree-c: three commits away from a's fork point; tree-b: one commit past a.
     git -C "$a" worktree add -q -b c "$BATS_TEST_TMPDIR/tree-c" HEAD~1
@@ -713,7 +757,11 @@ warm_build() { # <tree name>
     git -C "$a" worktree add -q -b b "$BATS_TEST_TMPDIR/tree-b"
     b=$BATS_TEST_TMPDIR/tree-b
     git -C "$b" rm -q only-in-a.txt
+    git -C "$b" rm -rq assets/images/units
     echo b-edit > "$b/tracked.txt"
+    mkdir -p "$b/assets/images"
+    echo kept > "$b/assets/images/keep.txt"
+    git -C "$b" add assets
     git -C "$b" commit -qam b --no-verify
 
     (cd "$a" && "$TEST_HOST_RUN" test >/dev/null)
@@ -732,18 +780,25 @@ warm_build() { # <tree name>
     [ -e "$mb/build/bin/helix-tests" ]
     # The seed's dependency file names this mirror's path; a sibling's path that
     # merely starts the same way is left alone, and its time is kept.
-    [ "$(cat "$mb/build/obj/x.d")" = "/work/trees/tree-b/build/obj/x.o: src/x.c /work/trees/tree-a-1.0/keep.h" ]
-    [ "$(mtime_of "$mb/build/obj/x.d")" -eq "$(mtime_of "$ma/build/obj/x.d")" ]
+    [ "$(cat "$mb/build/obj/x.d")" = "$(printf '%s\n' '/work/trees/tree-b/build/obj/x.o: src/x.c /work/trees/tree-a-1.0/keep.h \' ' /work/trees/tree-b/include/y.h' '# root /work/trees/tree-b')" ]
+    [ "$(stat -c %.9Y "$mb/build/obj/x.d")" = "$(stat -c %.9Y "$ma/build/obj/x.d")" ]
     [ "$(cat "$mb/build/obj/x.ccj")" = "{'d':'/work/trees/tree-b','i':\"-I/work/trees/tree-b:x\"}" ]
     # The files are exact: b's edit, a's extra file gone, an unchanged file
     # keeps the seed's time while a changed one is newer than the seed's build.
     [ "$(cat "$mb/tracked.txt")" = b-edit ]
     [ ! -e "$mb/only-in-a.txt" ]
+    # A directory the seed held is gone once nothing of this tree's is left in
+    # it, and so is the one above it, up to the first that still holds a file.
+    [ ! -e "$mb/assets/images/units/snapmaker_u1/4/a.png" ]
+    [ ! -e "$mb/assets/images/units/snapmaker_u1/4" ]
+    [ ! -e "$mb/assets/images/units" ]
+    [ "$(cat "$mb/assets/images/keep.txt")" = kept ]
+    [ ! -e "$mb/.helix-mirror-files.stale" ]
     [ "$(mtime_of "$mb/same.txt")" -eq "$(mtime_of "$ma/same.txt")" ]
     [ "$(mtime_of "$mb/tracked.txt")" -gt "$(mtime_of "$mb/build/bin/helix-tests")" ]
     [ "$(cat "$mb/.helix-mirror-head")" = "$(git -C "$b" rev-parse HEAD)" ]
     # The seed itself is untouched, and nothing temporary is left behind.
-    [ "$(cat "$ma/build/obj/x.d")" = "/work/trees/tree-a/build/obj/x.o: src/x.c /work/trees/tree-a-1.0/keep.h" ]
+    [ "$(cat "$ma/build/obj/x.d")" = "$(printf '%s\n' '/work/trees/tree-a/build/obj/x.o: src/x.c /work/trees/tree-a-1.0/keep.h \' ' /work/trees/tree-a/include/y.h' '# root /work/trees/tree-a')" ]
     [ ! -e "$mb+seeding" ]
 
     # A mirror that has a build/ is never seeded again, nor looks for a seed.
@@ -1050,6 +1105,26 @@ shared_checkout() {
     [ ! -e "$t/build/shard-artifacts" ]
 }
 
+@test "gate-unit runs make gate-unit in the mirror, each make override one argument" {
+    job_runner
+    run "$TEST_HOST_RUN" gate-unit GATE_CI_NPROCS=8 GATE_CI_SELECT=a.cpp,b.h "GATE_UNIT_SLOW_MARK==== a mark ==="
+    [ "$status" -eq 0 ]
+    grep -q "^make --no-print-directory gate-unit" "$MOCK_EXEC_LOG"
+    grep -qxF "make-arg[GATE_CI_SELECT=a.cpp,b.h]" "$MOCK_EXEC_LOG"
+    grep -qxF "make-arg[GATE_UNIT_SLOW_MARK==== a mark ===]" "$MOCK_EXEC_LOG"
+    grep -qF "SHARD_ARTIFACT_ROOT=build/shard-artifacts" "$MOCK_DOCKER_LOG"
+}
+
+@test "a failed gate-unit job brings its failing shards' logs back to the local tree" {
+    local t m
+    t=$(make_tree tree-g)
+    m=$(mirror_of tree-g)
+    cd "$t"
+    MOCK_SWEEP_FAILS="$m" run "$TEST_HOST_RUN" gate-unit GATE_CI_NPROCS=8
+    [ "$status" -ne 0 ]
+    [ "$(cat "$t/build/shard-artifacts/helix-shards-T1/92.log")" = "hung in: a teardown case" ]
+}
+
 # --- test and exec: arguments arrive word for word -----------------------------
 
 # A mirror run whose job command runs here, in a directory holding a stand-in
@@ -1119,6 +1194,14 @@ EOF2
     run "$TEST_HOST_RUN" exec bash ./x.sh
     [ "$status" -eq 2 ]
     contains "exec takes [--build] -- COMMAND" "$output"
+    [ ! -s "$MOCK_DOCKER_LOG" ]
+}
+
+@test "exec refuses bats, by any path, before reaching the host" {
+    job_runner
+    run "$TEST_HOST_RUN" exec -- /work/tools/bats/bin/bats tests/shell/test_uninstall.bats
+    [ "$status" -eq 2 ]
+    contains "bats does not run in the test container" "$output"
     [ ! -s "$MOCK_DOCKER_LOG" ]
 }
 

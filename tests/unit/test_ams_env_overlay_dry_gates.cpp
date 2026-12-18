@@ -55,12 +55,17 @@ class RecordingLaneRig : public AmsBackendMock {
     DryerInfo get_dryer_info(int unit) const override {
         DryerInfo d = AmsBackendMock::get_dryer_info(unit);
         d.active = report_active;
+        if (shared_rotation) {
+            d.supports_rotation = true;
+        }
         return d;
     }
 
     std::vector<DryingRequest> starts;
     std::vector<std::vector<int>> stops;
     bool report_active = false;
+    /// One shared heater that rotates its empty gates (Happy Hare 4.2).
+    static inline bool shared_rotation = false;
 };
 
 void reset_overlay_singleton() {
@@ -126,8 +131,12 @@ void tap_rotate() {
     lv_obj_send_event(find_widget("dry_rotate_chip"), LV_EVENT_CLICKED, nullptr);
 }
 
+/// Press whichever of Start and Stop the page shows.
 void press_start_stop() {
-    lv_obj_send_event(find_widget("btn_start_stop"), LV_EVENT_CLICKED, nullptr);
+    lv_obj_t* start = find_widget("btn_start");
+    lv_obj_t* button = lv_obj_is_hidden(start) ? find_widget("btn_stop") : start;
+    REQUIRE_FALSE(lv_obj_is_hidden(button));
+    lv_obj_send_event(button, LV_EVENT_CLICKED, nullptr);
 }
 
 void finish() {
@@ -137,6 +146,26 @@ void finish() {
 }
 
 } // namespace
+
+TEST_CASE_METHOD(XMLTestFixture, "A shared-heater dryer that rotates spools offers Rotate alone",
+                 "[ams][dryer][dry_gates][overlay][shared_rotation]") {
+    reset_overlay_singleton();
+    RecordingLaneRig::shared_rotation = true;
+    auto* backend = show_overlay(false);
+
+    CHECK(subject_int("env_dry_gate_count") == 0);
+    CHECK(subject_int("env_dry_rotate_visible") == 1);
+    CHECK_FALSE(lv_obj_is_hidden(find_widget("dry_gate_row")));
+    CHECK_FALSE(lv_obj_is_hidden(find_widget("dry_rotate_wrap")));
+
+    tap_rotate();
+    press_start_stop();
+    REQUIRE(backend->starts.size() == 1);
+    CHECK(backend->starts[0].gates.empty());
+    CHECK(backend->starts[0].rotate);
+    finish();
+    RecordingLaneRig::shared_rotation = false;
+}
 
 TEST_CASE_METHOD(XMLTestFixture, "A dryer that heats its gates together offers no lane chips",
                  "[ams][dryer][dry_gates][overlay]") {
@@ -164,8 +193,9 @@ TEST_CASE_METHOD(XMLTestFixture, "A per-lane dryer offers a chip per lane, all s
     REQUIRE(subject_int("env_dry_gate_count") == 4);
     CHECK_FALSE(lv_obj_is_hidden(find_widget("dry_gate_row")));
     CHECK(lv_obj_is_hidden(find_widget("zone_slots_label")));
-    CHECK(subject_string("env_dry_gate_label_0") == "1");
-    CHECK(subject_string("env_dry_gate_label_3") == "4");
+    // Named as the lane tabs name them.
+    CHECK(subject_string("env_dry_gate_label_0") == lane_label(backend->lane_noun(), 0));
+    CHECK(subject_string("env_dry_gate_label_3") == lane_label(backend->lane_noun(), 3));
     for (const char* sel : {"env_dry_gate_selected_0", "env_dry_gate_selected_1",
                             "env_dry_gate_selected_2", "env_dry_gate_selected_3"}) {
         CHECK(subject_int(sel) == 1);

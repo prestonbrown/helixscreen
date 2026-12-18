@@ -14,15 +14,21 @@
             user-select: none; -webkit-user-drag: none; }
   #screen.control { cursor: pointer; }
   .badge { position: fixed; bottom: 8px; left: 50%; transform: translateX(-50%);
-           background: rgba(0,0,0,.65); padding: 4px 10px; border-radius: 4px; display: none; }
+           background: rgba(0,0,0,.65); padding: 4px 10px; border-radius: 4px; display: none;
+           width: max-content; max-width: min(560px, calc(100vw - 32px)); text-align: center; }
   #pair { position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
-          background: rgba(0,0,0,.6); }
+          background: #111; }
   #pair form { background: #222; padding: 20px 24px; border-radius: 8px; max-width: 340px;
                text-align: center; }
   #pair h1 { font-size: 18px; margin: 0 0 8px; }
   #pair input { font-size: 24px; letter-spacing: 6px; width: 8.5em; text-align: center;
                 margin: 12px 0; padding: 6px; }
-  #pair button { font-size: 15px; padding: 6px 16px; }
+  /* The buttons of Web Setup's page (assets/web/setup/editor.css). */
+  #pair button { font: inherit; font-size: 15px; padding: 6px 16px; margin: 0 4px; cursor: pointer;
+                 color: #ddd; background: #222; border: 1px solid #333; border-radius: 5px; }
+  #pair button:hover { border-color: #4aa3ff; }
+  #pair button.primary { background: #4aa3ff; border-color: #4aa3ff; color: #04121f;
+                         font-weight: 600; }
   #pair-error { color: #f88; min-height: 1.2em; }
 </style>
 </head>
@@ -30,6 +36,7 @@
 <img id="screen" alt="Printer screen" draggable="false">
 <div id="status" class="badge"></div>
 <div id="viewonly" class="badge">View only</div>
+<div id="tappair" class="badge">Watching. Tap the screen to pair and control it.</div>
 <div id="pair">
   <form id="pair-form">
     <h1>Pair this browser</h1>
@@ -37,7 +44,8 @@
     <input id="pair-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6"
            pattern="[0-9]{6}" required>
     <div id="pair-error"></div>
-    <button type="submit">Pair</button>
+    <button type="button" id="pair-cancel">Just watch</button>
+    <button type="submit" class="primary">Pair</button>
   </form>
 </div>
 <script>
@@ -46,6 +54,7 @@
   var img = document.getElementById("screen");
   var status = document.getElementById("status");
   var viewonly = document.getElementById("viewonly");
+  var tappair = document.getElementById("tappair");
   var pair = document.getElementById("pair");
   var pairError = document.getElementById("pair-error");
   // The server caps its own encode rate; polling faster only returns cached frames.
@@ -53,7 +62,9 @@
   var kRetryMs = 1000;
   var kInfoMs = 5000;
   var timer = null;
-  var info = { w: 0, h: 0, control: false, paired: false };
+  var info = null;
+  // An unpaired browser watches; the pairing prompt opens when it asks to control.
+  var wantPair = false;
   // The pairing token lives in this page's storage and goes out as a header: Mainsail
   // opened by host name frames this page from the printer's IP, another site, and a
   // cross-site frame is sent no cookies.
@@ -75,24 +86,58 @@
   }
 
   // --- the picture ---------------------------------------------------------
+  // The screen is fetched only once the server has said what this browser may do, and
+  // never while the pairing prompt covers it.
+  // Pairing off on the printer, and this page opened by a name it does not own: the
+  // printer refuses control from here, and no code would change that.
+  function hostRefused() {
+    return !!(info && info.control && !info.paired && info.reason === "host_not_allowed");
+  }
+  function pairing() { return !!(wantPair && info && info.control && !info.paired && !hostRefused()); }
+
   function schedule(ms) {
     clearTimeout(timer);
-    if (!document.hidden) timer = setTimeout(next, ms);
+    timer = null;
+    if (!document.hidden && info && !pairing()) timer = setTimeout(next, ms);
   }
 
-  function next() {
+  // The tag of the frame on screen. Sent back as If-None-Match, it gets a 304 with no
+  // body while that frame is still the current one.
+  var shownTag = null;
+  function waiting() {
+    setStatus("Waiting for the printer screen…");
+    schedule(kRetryMs);
+  }
+  function showFrame(blob, tag) {
+    var url = URL.createObjectURL(blob);
+    // Decoded off screen first, so the old frame stays up until the new one is ready.
     var probe = new Image();
     probe.onload = function () {
-      img.src = probe.src;
+      if (pairing()) { URL.revokeObjectURL(url); return; }
+      var old = img.getAttribute("src");
+      img.src = url;
+      if (old && old.indexOf("blob:") === 0) URL.revokeObjectURL(old);
+      shownTag = tag;
       setStatus("");
       schedule(kPollMs);
     };
-    probe.onerror = function () {
-      setStatus("Waiting for the printer screen…");
-      schedule(kRetryMs);
-    };
+    probe.onerror = function () { URL.revokeObjectURL(url); waiting(); };
+    probe.src = url;
+  }
+
+  function next() {
+    var headers = {};
+    if (shownTag && img.getAttribute("src")) headers["If-None-Match"] = shownTag;
     // viewer=1 marks a person watching, which keeps the printer's screen from sleeping.
-    probe.src = "snapshot.jpg?viewer=1&t=" + Date.now();
+    fetch("snapshot.jpg?viewer=1&t=" + Date.now(), { cache: "no-store", headers: headers })
+      .then(function (r) {
+        if (pairing()) return;
+        if (r.status === 304) { setStatus(""); schedule(kPollMs); return; }
+        if (!r.ok) { waiting(); return; }
+        var tag = r.headers.get("ETag");
+        return r.blob().then(function (b) { showFrame(b, tag); });
+      })
+      .catch(waiting);
   }
 
   document.addEventListener("visibilitychange", function () {
@@ -104,14 +149,49 @@
     fetch("info", { cache: "no-store", headers: authHeaders() })
       .then(function (r) { return r.json(); })
       .then(function (j) {
+        var polling = info && !pairing();
         info = j;
-        img.classList.toggle("control", !!(info.control && info.paired));
-        show(viewonly, !info.control);
-        show(pair, !!(info.control && !info.paired));
+        if (info.paired) wantPair = false;
+        updateView(polling);
       })
-      .catch(function () {});
+      .catch(function () {
+        if (!info) setStatus("Waiting for the printer screen…");
+      });
   }
   setInterval(refreshInfo, kInfoMs);
+
+  // @p polling: whether the picture was being fetched before this change.
+  function updateView(polling) {
+    img.classList.toggle("control", !!(info.control && !hostRefused()));
+    viewonly.textContent = hostRefused()
+      ? "View only from this address. To control the printer from here, turn on Require Pairing Code in Settings > Connection > Screen Sharing, or open this page by the printer's IP address or <name>.local"
+      : "View only";
+    show(viewonly, !info.control || hostRefused());
+    show(tappair, !!(info.control && !info.paired && !wantPair && !hostRefused()));
+    show(pair, pairing());
+    if (pairing()) {
+      schedule(0);
+      var shown = img.getAttribute("src");
+      if (shown && shown.indexOf("blob:") === 0) URL.revokeObjectURL(shown);
+      img.removeAttribute("src");
+      shownTag = null;
+    } else if (!polling) {
+      schedule(0);
+    }
+  }
+
+  function askToPair() {
+    if (pairing()) return;
+    wantPair = true;
+    updateView(true);
+    document.getElementById("pair-code").focus();
+  }
+
+  document.getElementById("pair-cancel").addEventListener("click", function () {
+    wantPair = false;
+    pairError.textContent = "";
+    updateView(false);
+  });
 
   // --- pairing -------------------------------------------------------------
   document.getElementById("pair-form").addEventListener("submit", function (ev) {
@@ -163,7 +243,13 @@
     sending = true;
     var ev = queue.shift();
     post("touch", ev).then(function (r) {
-      if (r.status === 401 || r.status === 403) {
+      if (r.status === 401) {
+        // The token was forgotten on the printer: pair again to keep controlling.
+        queue = [];
+        pressed = false;
+        wantPair = true;
+        refreshInfo();
+      } else if (r.status === 403) {
         queue = [];
         refreshInfo();
       }
@@ -175,16 +261,21 @@
 
   function imagePoint(e) {
     var rect = img.getBoundingClientRect();
-    var w = img.naturalWidth || info.w, h = img.naturalHeight || info.h;
+    var w = img.naturalWidth || (info && info.w), h = img.naturalHeight || (info && info.h);
     if (!rect.width || !rect.height || !w || !h) return null;
     var x = Math.floor((e.clientX - rect.left) * w / rect.width);
     var y = Math.floor((e.clientY - rect.top) * h / rect.height);
     return { x: Math.max(0, Math.min(w - 1, x)), y: Math.max(0, Math.min(h - 1, y)) };
   }
 
-  function canControl() { return info.control && info.paired; }
+  function canControl() { return !!(info && info.control && info.paired); }
 
   img.addEventListener("pointerdown", function (e) {
+    if (info && info.control && !info.paired && !hostRefused()) {
+      e.preventDefault();
+      askToPair();
+      return;
+    }
     if (!canControl()) return;
     var p = imagePoint(e);
     if (!p) return;
@@ -208,7 +299,6 @@
   img.addEventListener("pointercancel", release);
 
   refreshInfo();
-  next();
 })();
 </script>
 </body>

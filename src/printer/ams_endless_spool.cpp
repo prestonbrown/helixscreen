@@ -23,8 +23,6 @@ std::string endless_spool_restriction_text(EndlessSpoolRestriction restriction) 
     switch (restriction) {
     case EndlessSpoolRestriction::None:
         return {};
-    case EndlessSpoolRestriction::MultiUnit:
-        return lv_tr("Cannot be changed from here on a multi-unit MMU");
     case EndlessSpoolRestriction::FirmwareManaged:
         return lv_tr("The printer's firmware chooses where to switch on runout");
     case EndlessSpoolRestriction::NotReady:
@@ -33,6 +31,8 @@ std::string endless_spool_restriction_text(EndlessSpoolRestriction restriction) 
         return lv_tr("No Endless Spool package is installed");
     case EndlessSpoolRestriction::PluginReadOnly:
         return lv_tr("Endless Spool is configured in its package, not from here");
+    case EndlessSpoolRestriction::GroupsFollowSlots:
+        return lv_tr("Groups follow each slot's material and color");
     }
     return {};
 }
@@ -99,7 +99,7 @@ EndlessSpoolStatus endless_spool_status(const EndlessSpoolCapabilities& caps) {
 
     // Second line: why it is the way it is, or why you cannot change it here.
     // Both halves matter - "nothing will switch" without "and the firmware owns
-    // that decision" is the greyed-control-with-no-explanation complaint again.
+    // that decision" is the greyed-control-with-no-explanation complaint.
     const std::string reason = endless_spool_restriction_text(caps.restriction);
     if (!reason.empty()) {
         out.text += "\n" + reason;

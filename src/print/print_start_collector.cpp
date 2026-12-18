@@ -3,8 +3,6 @@
 
 #include "print_start_collector.h"
 
-#include "ui_temperature_utils.h"
-
 #include "action_prompt_manager.h"
 #include "ams_state.h"
 #include "app_globals.h"
@@ -13,6 +11,7 @@
 #include "core/text_io.h"
 #include "core/update_queue.h"
 #include "format_utils.h"
+#include "gcode_response_lines.h"
 #include "i_moonraker_api.h"
 #include "json_utils.h"
 #include "lvgl.h"
@@ -20,6 +19,12 @@
 #include "print_start_analyzer.h"
 #include "print_start_phase_label.h"
 #include "printer_detector.h"
+#include "printer_discovery.h"
+#include "printer_motion_state.h"
+#include "printer_print_state.h"
+#include "printer_profile_state.h"
+#include "printer_state.h"
+#include "temperature_rules.h"
 #include "thermal_rate_model.h"
 #include "unit_conversions.h"
 #include "wait_line_reader.h"
@@ -75,9 +80,7 @@ bool PrintStartCollector::heater_climbed(int temp, int target, HeaterHighWater& 
     return temp < target;
 }
 
-// ============================================================================
 // STATIC PATTERN DEFINITIONS
-// ============================================================================
 
 // Pattern to detect PRINT_START macro invocation
 const helix::Regex
@@ -111,9 +114,7 @@ bool PrintStartCollector::is_respond_completion(const std::string& line) {
 const helix::Regex PrintStartCollector::heater_wait_report_pattern_(
     R"(\s*\w+:-?\d+(\.\d+)? /-?\d+(\.\d+)?(\s+\w+:-?\d+(\.\d+)? /-?\d+(\.\d+)?)*\s*)");
 
-// ============================================================================
 // CONSTRUCTOR / DESTRUCTOR
-// ============================================================================
 
 PrintStartCollector::PrintStartCollector(IMoonrakerClient& client, PrinterState& state)
     : client_(client), state_(state) {
@@ -162,9 +163,7 @@ PrintStartCollector::~PrintStartCollector() {
     }
 }
 
-// ============================================================================
 // PUBLIC METHODS
-// ============================================================================
 
 void PrintStartCollector::start() {
     if (active_.load()) {
@@ -200,19 +199,19 @@ void PrintStartCollector::start() {
     helix::MemoryMonitor::log_now("print_start_collector_start", spdlog::level::debug);
 
     // Capture start temperatures for heating fraction calculation
-    start_ext_temp_ = helix::ui::temperature::deci_to_degrees(
+    start_ext_temp_ = helix::temperature_rules::deci_to_degrees(
         lv_subject_get_int(state_.temperature_state().get_active_extruder_temp_subject()));
-    start_bed_temp_ = helix::ui::temperature::deci_to_degrees(
+    start_bed_temp_ = helix::temperature_rules::deci_to_degrees(
         lv_subject_get_int(state_.temperature_state().get_bed_temp_subject()));
     priced_heating_seconds_.reset();
     cached_ext_temp_.store(start_ext_temp_, std::memory_order_relaxed);
     cached_bed_temp_.store(start_bed_temp_, std::memory_order_relaxed);
     frame_ext_temp_.store(start_ext_temp_, std::memory_order_relaxed);
     frame_bed_temp_.store(start_bed_temp_, std::memory_order_relaxed);
-    cached_ext_target_.store(helix::ui::temperature::deci_to_degrees(lv_subject_get_int(
+    cached_ext_target_.store(helix::temperature_rules::deci_to_degrees(lv_subject_get_int(
                                  state_.temperature_state().get_active_extruder_target_subject())),
                              std::memory_order_relaxed);
-    cached_bed_target_.store(helix::ui::temperature::deci_to_degrees(lv_subject_get_int(
+    cached_bed_target_.store(helix::temperature_rules::deci_to_degrees(lv_subject_get_int(
                                  state_.temperature_state().get_bed_target_subject())),
                              std::memory_order_relaxed);
     frame_ext_target_.store(cached_ext_target_.load(std::memory_order_relaxed),
@@ -275,12 +274,12 @@ void PrintStartCollector::start() {
         if (!self->active_.load())
             return;
 
-        if (!notification.contains("params") || !notification["params"].is_array() ||
-            notification["params"].empty()) {
+        const json* params = json_util::find_array(notification, "params");
+        if (!params || params->empty()) {
             return;
         }
 
-        const auto& status = notification["params"][0];
+        const auto& status = (*params)[0];
 
         // Profile-declared phase object: a status object whose field carries
         // structured phase state, mapped through the profile's state patterns.
@@ -295,37 +294,31 @@ void PrintStartCollector::start() {
         // on is the step running. No-op unless the profile says so.
         self->handle_start_block_position(status);
 
+        // A macro's boolean field, true only when it is a JSON true.
+        const auto macro_flag = [&status](const char* object, const char* field) {
+            const json* macro = json_util::find_member(status, object);
+            return macro && json_util::read_field<bool>(*macro, field).value_or(false);
+        };
+
         // Check _START_PRINT.print_started (AD5M KAMP macro)
-        if (status.contains("gcode_macro _START_PRINT")) {
-            const auto& macro = status["gcode_macro _START_PRINT"];
-            if (macro.contains("print_started") && macro["print_started"].is_boolean() &&
-                macro["print_started"].get<bool>()) {
-                spdlog::info("[PrintStartCollector] Macro signal: print_started=true");
-                self->update_phase(PrintStartPhase::COMPLETE, lv_tr("Starting Print..."));
-                return;
-            }
+        if (macro_flag("gcode_macro _START_PRINT", "print_started")) {
+            spdlog::info("[PrintStartCollector] Macro signal: print_started=true");
+            self->update_phase(PrintStartPhase::COMPLETE, lv_tr("Starting Print..."));
+            return;
         }
 
         // Check START_PRINT.preparation_done
-        if (status.contains("gcode_macro START_PRINT")) {
-            const auto& macro = status["gcode_macro START_PRINT"];
-            if (macro.contains("preparation_done") && macro["preparation_done"].is_boolean() &&
-                macro["preparation_done"].get<bool>()) {
-                spdlog::info("[PrintStartCollector] Macro signal: preparation_done=true");
-                self->update_phase(PrintStartPhase::COMPLETE, lv_tr("Starting Print..."));
-                return;
-            }
+        if (macro_flag("gcode_macro START_PRINT", "preparation_done")) {
+            spdlog::info("[PrintStartCollector] Macro signal: preparation_done=true");
+            self->update_phase(PrintStartPhase::COMPLETE, lv_tr("Starting Print..."));
+            return;
         }
 
         // Check _HELIX_STATE.print_started (our custom macro)
-        if (status.contains("gcode_macro _HELIX_STATE")) {
-            const auto& macro = status["gcode_macro _HELIX_STATE"];
-            if (macro.contains("print_started") && macro["print_started"].is_boolean() &&
-                macro["print_started"].get<bool>()) {
-                spdlog::info("[PrintStartCollector] Helix macro signal: print_started=true");
-                self->update_phase(PrintStartPhase::COMPLETE, lv_tr("Starting Print..."));
-                return;
-            }
+        if (macro_flag("gcode_macro _HELIX_STATE", "print_started")) {
+            spdlog::info("[PrintStartCollector] Helix macro signal: print_started=true");
+            self->update_phase(PrintStartPhase::COMPLETE, lv_tr("Starting Print..."));
+            return;
         }
     });
 
@@ -711,8 +704,16 @@ void PrintStartCollector::check_purge_shape() {
             static_cast<helix::AmsAction>(lv_subject_get_int(ams.get_ams_action_subject()));
         evidence.filament_loaded = lv_subject_get_int(ams.get_filament_loaded_subject()) != 0;
     }
-    evidence.heaters_at_target = at_target(frame_ext_temp_.load(std::memory_order_relaxed),
-                                           frame_ext_target_.load(std::memory_order_relaxed)) &&
+    // A purge melts filament the print heated the nozzle for: a nozzle with no
+    // target is not purging, however warm the last print left it. The nozzle is
+    // the active tool's, which on a multi-head printer need not be T0's
+    // "extruder" object that the status frames carry.
+    auto& temps = state_.temperature_state();
+    const int ext_target = helix::temperature_rules::deci_to_degrees(
+        lv_subject_get_int(temps.get_active_extruder_target_subject()));
+    const int ext_temp = helix::temperature_rules::deci_to_degrees(
+        lv_subject_get_int(temps.get_active_extruder_temp_subject()));
+    evidence.heaters_at_target = ext_target > 0 && at_target(ext_temp, ext_target) &&
                                  at_target(frame_bed_temp_.load(std::memory_order_relaxed),
                                            frame_bed_target_.load(std::memory_order_relaxed));
 
@@ -778,13 +779,13 @@ void PrintStartCollector::check_fallback_completion() {
     int bed_target = lv_subject_get_int(state_.temperature_state().get_bed_target_subject());
 
     // Cache for thread-safe access from calculate_progress_locked()
-    cached_ext_temp_.store(helix::ui::temperature::deci_to_degrees(ext_temp),
+    cached_ext_temp_.store(helix::temperature_rules::deci_to_degrees(ext_temp),
                            std::memory_order_relaxed);
-    cached_ext_target_.store(helix::ui::temperature::deci_to_degrees(ext_target),
+    cached_ext_target_.store(helix::temperature_rules::deci_to_degrees(ext_target),
                              std::memory_order_relaxed);
-    cached_bed_temp_.store(helix::ui::temperature::deci_to_degrees(bed_temp),
+    cached_bed_temp_.store(helix::temperature_rules::deci_to_degrees(bed_temp),
                            std::memory_order_relaxed);
-    cached_bed_target_.store(helix::ui::temperature::deci_to_degrees(bed_target),
+    cached_bed_target_.store(helix::temperature_rules::deci_to_degrees(bed_target),
                              std::memory_order_relaxed);
     // Klipper sends a target only when it changes, so one set just before
     // start() reaches the subjects after the seed and never comes again as a
@@ -841,8 +842,8 @@ void PrintStartCollector::check_fallback_completion() {
     // too: a bed heating at 5.6 s/C against a 1 s/C size guess otherwise
     // counts down a sixth of its real wait.
     {
-        int new_ext = helix::ui::temperature::deci_to_degrees(ext_target);
-        int new_bed = helix::ui::temperature::deci_to_degrees(bed_target);
+        int new_ext = helix::temperature_rules::deci_to_degrees(ext_target);
+        int new_bed = helix::temperature_rules::deci_to_degrees(bed_target);
         constexpr int kTargetRiseRecomputeDegrees = 15;
         bool ext_newly_set = (weights_ext_target_ == 0 && new_ext > 0);
         bool bed_newly_set = (weights_bed_target_ == 0 && new_bed > 0);
@@ -865,6 +866,7 @@ void PrintStartCollector::check_fallback_completion() {
             // monotonic anchor so the next publish can report the corrected
             // estimate instead of clamping it back to the target-less
             // provisional one (observed frozen at 215s for a 369s prep).
+            std::lock_guard<std::mutex> lock(state_mutex_);
             last_remaining_ = 0;
         }
     }
@@ -874,7 +876,6 @@ void PrintStartCollector::check_fallback_completion() {
     bool nozzle_heating = ext_target > 0 && ext_temp < ext_target - kTempToleranceDecidegrees;
     bool temps_ready = !bed_heating && !nozzle_heating;
 
-    // =========================================================================
     // PROACTIVE DETECTION: Track preparation phases from temperature state.
     // This is a FALLBACK for printers whose firmware emits sparse/no
     // gcode_response signals (e.g. K1C) — it advances heating phases from
@@ -921,16 +922,16 @@ void PrintStartCollector::check_fallback_completion() {
         if (bed_heating && (current != PrintStartPhase::HEATING_BED)) {
             // Bed still heating — show bed phase
             spdlog::info("[PrintStartCollector] Proactive: bed heating ({}/{})",
-                         helix::ui::temperature::deci_to_degrees(bed_temp),
-                         helix::ui::temperature::deci_to_degrees(bed_target));
+                         helix::temperature_rules::deci_to_degrees(bed_temp),
+                         helix::temperature_rules::deci_to_degrees(bed_target));
             update_phase(PrintStartPhase::HEATING_BED, lv_tr("Heating Bed..."));
             return;
         }
         if (nozzle_heating && !bed_heating && current != PrintStartPhase::HEATING_NOZZLE) {
             // Bed done (or no bed target), nozzle still heating
             spdlog::info("[PrintStartCollector] Proactive: nozzle heating ({}/{})",
-                         helix::ui::temperature::deci_to_degrees(ext_temp),
-                         helix::ui::temperature::deci_to_degrees(ext_target));
+                         helix::temperature_rules::deci_to_degrees(ext_temp),
+                         helix::temperature_rules::deci_to_degrees(ext_target));
             update_phase(PrintStartPhase::HEATING_NOZZLE, lv_tr("Heating Nozzle..."));
             return;
         }
@@ -1097,7 +1098,6 @@ void PrintStartCollector::check_fallback_completion() {
         state_.print_state().set_print_start_chamber_wait(chamber_wait);
     }
 
-    // =========================================================================
     // SILENT-PHASE PROGRESSION: time-based phase advancement for firmwares
     // that run cleaning/purge as silent macros (no gcode echo between
     // temps-ready and first layer). Driven by the profile's
@@ -1107,7 +1107,6 @@ void PrintStartCollector::check_fallback_completion() {
     // (current_phase_ < entry.phase). The fourth guard means a real gcode
     // signal that already moved us past the silent phase wins — the silent
     // fallback never regresses.
-    // =========================================================================
     if (profile_ && !profile_->silent_progression().empty()) {
         if (temps_ready) {
             if (temps_ready_time_.time_since_epoch().count() == 0) {
@@ -1142,9 +1141,7 @@ void PrintStartCollector::check_fallback_completion() {
         }
     }
 
-    // =========================================================================
     // COMPLETION DETECTION: Detect when PRINT_START is done
-    // =========================================================================
 
     // Suppress timeout while mesh probing is actively progressing.
     // During mesh, the nozzle target may be 0 (macro cleared it for cooldown),
@@ -1226,9 +1223,7 @@ void PrintStartCollector::check_fallback_completion() {
     }
 }
 
-// ============================================================================
 // PRIVATE METHODS
-// ============================================================================
 
 bool PrintStartCollector::is_own_pre_start_echo_locked(const std::string& line) const {
     const std::string trimmed(helix::text_io::trim(line));
@@ -1246,8 +1241,8 @@ bool PrintStartCollector::is_own_pre_start_echo_locked(const std::string& line) 
 }
 
 void PrintStartCollector::arm_if_printer_announces_start(const json& msg) {
-    if (!msg.contains("params") || !msg["params"].is_array() || msg["params"].empty() ||
-        !msg["params"][0].is_string()) {
+    const std::string* line = helix::first_gcode_response_param(msg);
+    if (!line) {
         return;
     }
     std::shared_ptr<PrintStartProfile> profile;
@@ -1255,8 +1250,7 @@ void PrintStartCollector::arm_if_printer_announces_start(const json& msg) {
         std::lock_guard<std::mutex> lock(state_mutex_);
         profile = profile_;
     }
-    if (!profile ||
-        !profile->announces_print_start(msg["params"][0].get_ref<const std::string&>())) {
+    if (!profile || !profile->announces_print_start(*line)) {
         return;
     }
     auto self = shared_from_this();
@@ -1329,15 +1323,11 @@ void PrintStartCollector::on_gcode_response(const json& msg) {
     }
 
     // Parse notify_gcode_response format: {"method": "...", "params": ["line"]}
-    if (!msg.contains("params") || !msg["params"].is_array() || msg["params"].empty()) {
+    const std::string* line_param = helix::first_gcode_response_param(msg);
+    if (!line_param) {
         return;
     }
-
-    // I4: Type-check params[0] before extracting string reference
-    if (!msg["params"][0].is_string()) {
-        return;
-    }
-    const std::string& line = msg["params"][0].get_ref<const std::string&>();
+    const std::string& line = *line_param;
 
     // Skip empty lines and common noise
     if (line.empty() || line == "ok") {
@@ -2036,8 +2026,8 @@ void PrintStartCollector::handle_status_signals(const json& status) {
     // seen per field is the live one.
     const auto note_heater = [&status](const char* name, std::atomic<int>& temp,
                                        std::atomic<int>& target, std::atomic<bool>& target_seen) {
-        const auto heater = status.find(name);
-        if (heater == status.end() || !heater->is_object()) {
+        const auto* heater = json_util::find_object(status, name);
+        if (!heater) {
             return;
         }
         const auto t = heater->find("temperature");
@@ -2203,8 +2193,10 @@ void PrintStartCollector::query_stored_plan() {
         return;
     }
     static const std::string kStateObject = "gcode_macro _HELIX_STATE";
-    json params = {{"objects", json::object({{kStateObject, json::array({"plan"})},
-                                             {"print_stats", json::array({"total_duration"})}})}};
+    json params = {
+        {"objects",
+         json::object({{kStateObject, helix::json_util::string_array({"plan"})},
+                       {"print_stats", helix::json_util::string_array({"total_duration"})}})}};
     auto self = shared_from_this();
     const uint64_t run = run_generation_.load();
     client_.send_jsonrpc(
@@ -2213,19 +2205,19 @@ void PrintStartCollector::query_stored_plan() {
             if (run != self->run_generation_.load()) {
                 return;
             }
-            const auto result = response.find("result");
-            if (result == response.end() || !result->contains("status")) {
+            const json* status = json_util::find_path(response, "result", "status");
+            if (!status) {
                 return;
             }
-            const auto macro = (*result)["status"].find(kStateObject);
-            if (macro == (*result)["status"].end()) {
+            const auto macro = status->find(kStateObject);
+            if (macro == status->end()) {
                 return;
             }
             // An aborted start clears nothing, so a stored plan belongs to this print
             // only when the app joined a start already under way.
             constexpr double kFreshPrintSeconds = 60.0;
-            const auto stats = (*result)["status"].find("print_stats");
-            if (stats == (*result)["status"].end() ||
+            const auto stats = status->find("print_stats");
+            if (stats == status->end() ||
                 json_util::safe_double(*stats, "total_duration", 0.0) <= kFreshPrintSeconds) {
                 return;
             }
@@ -3074,9 +3066,7 @@ bool PrintStartCollector::is_completion_marker(const std::string& line) {
     return helix::regex_search(line, completion_pattern_);
 }
 
-// ============================================================================
 // COMPLETED-PHASE SET
-// ============================================================================
 
 std::set<int> PrintStartCollector::get_completed_phase_ints_locked() const {
     std::set<int> result;
@@ -3176,7 +3166,22 @@ helix::PreprintChecklistInput PrintStartCollector::checklist_input() const {
     }
     in.predicted_seconds = predictor_.predicted_phases();
     helix::apply_declared_to_checklist(declared_, in.expected_order, in.predicted_seconds);
+    // The mesh under way times itself: its row counts down what the probes
+    // still need, as the total does, not what an earlier mesh of another size took.
+    if (const auto left = live_mesh_seconds_left_locked()) {
+        in.predicted_seconds[static_cast<int>(PrintStartPhase::BED_MESH)] =
+            in.current_elapsed_seconds + static_cast<int>(*left);
+    }
     return in;
+}
+
+std::optional<float> PrintStartCollector::live_mesh_seconds_left_locked() const {
+    if (current_phase_ != PrintStartPhase::BED_MESH || mesh_probe_total_ <= 0 ||
+        mesh_seconds_per_probe_ <= 0.0f) {
+        return std::nullopt;
+    }
+    return mesh_seconds_per_probe_ *
+           static_cast<float>(std::max(0, mesh_probe_total_ - mesh_probe_current_));
 }
 
 std::chrono::seconds PrintStartCollector::phase_seconds_locked(PrintStartPhase phase) const {
@@ -3195,9 +3200,7 @@ std::chrono::seconds PrintStartCollector::phase_seconds_locked(PrintStartPhase p
     return std::chrono::duration_cast<std::chrono::seconds>(spent);
 }
 
-// ============================================================================
 // ETA DISPLAY UPDATE
-// ============================================================================
 
 void PrintStartCollector::update_eta_display() {
     if (!active_.load()) {
@@ -3259,11 +3262,9 @@ void PrintStartCollector::update_eta_display() {
                     current == static_cast<int>(PrintStartPhase::HEATING_NOZZLE)) {
                     float frac = compute_heating_fraction();
                     remaining_f += phase_dur * (1.0f - frac);
-                } else if (current == static_cast<int>(PrintStartPhase::BED_MESH) &&
-                           mesh_probe_total_ > 0 && mesh_seconds_per_probe_ > 0.0f) {
+                } else if (const auto mesh_left = live_mesh_seconds_left_locked()) {
                     // Live per-probe time extrapolation overrides historical prediction
-                    int probes_left = mesh_probe_total_ - mesh_probe_current_;
-                    remaining_f += mesh_seconds_per_probe_ * static_cast<float>(probes_left);
+                    remaining_f += *mesh_left;
                 } else {
                     remaining_f += std::max(0.0f, phase_dur - static_cast<float>(phase_elapsed));
                 }
@@ -3285,16 +3286,15 @@ void PrintStartCollector::update_eta_display() {
         // current BED_MESH phase, it IS the remaining contribution — through
         // the in-loop branch when history recorded the phase, or the
         // unrecorded-phase fallback right below.
-        mesh_live_snap = current == static_cast<int>(PrintStartPhase::BED_MESH) &&
-                         mesh_probe_total_ > 0 && mesh_seconds_per_probe_ > 0.0f;
+        const auto mesh_left = live_mesh_seconds_left_locked();
+        mesh_live_snap = mesh_left.has_value();
         // A phase the printer runs but predictor history never mapped has no
         // weights key, so the loop above contributed nothing for the mesh
         // under way. No double count: the in-loop current-phase branch only
         // runs when the key exists.
         if (mesh_live_snap &&
             predicted_phase_weights_.find(current) == predicted_phase_weights_.end()) {
-            remaining_f += mesh_seconds_per_probe_ *
-                           static_cast<float>(mesh_probe_total_ - mesh_probe_current_);
+            remaining_f += *mesh_left;
         }
         // First tick where live extrapolation becomes the mesh's contribution:
         // every publish before probe #2 armed the timing was a provisional
@@ -3315,7 +3315,7 @@ void PrintStartCollector::update_eta_display() {
         phase_elapsed_snap = phase_elapsed;
     }
 
-    // --- Diagnostic: monotonic bias data collection ---
+    // Diagnostic: monotonic bias data collection
     {
         auto pred_phases = predictor_.predicted_phases();
         int cur_phase_predicted = 0;
@@ -3329,56 +3329,63 @@ void PrintStartCollector::update_eta_display() {
                       cur_phase_predicted);
     }
 
-    // Always update the int subject for print time integration
-    // Monotonic bias: once under 2 minutes, only decrease unless overrun > 20%
-    if (remaining < 120 && last_remaining_ > 0 && last_remaining_ < 120) {
-        if (remaining > last_remaining_) {
-            float overrun_pct = static_cast<float>(remaining - last_remaining_) /
-                                std::max(1.0f, predicted_total_seconds_) * 100.0f;
-            if (overrun_pct < 20.0f) {
-                auto pred_phases = predictor_.predicted_phases();
-                int cur_phase_predicted = 0;
-                auto pp_it = pred_phases.find(current_snap);
-                if (pp_it != pred_phases.end())
-                    cur_phase_predicted = pp_it->second;
-                float per_phase_overrun_pct =
-                    static_cast<float>(remaining - last_remaining_) /
-                    std::max(1.0f, static_cast<float>(cur_phase_predicted)) * 100.0f;
-                int remaining_before_bias = remaining;
-                remaining = last_remaining_;
-                spdlog::debug("[PrintStartCollector] Monotonic bias: suppressed {}s→{}s, "
-                              "overrun={:.1f}% (total denom={:.0f}s), "
-                              "per-phase would be {:.1f}% (phase denom={}s)",
-                              last_remaining_, remaining_before_bias, overrun_pct,
-                              predicted_total_seconds_, per_phase_overrun_pct, cur_phase_predicted);
+    // The anchor is read, clamped against and written back under one lock: a
+    // phase change on the WebSocket thread releases it (update_phase), and a
+    // release landing mid-block would be overwritten by the old anchor.
+    {
+        std::lock_guard<std::mutex> anchor_lock(state_mutex_);
+        // Always update the int subject for print time integration
+        // Monotonic bias: once under 2 minutes, only decrease unless overrun > 20%
+        if (remaining < 120 && last_remaining_ > 0 && last_remaining_ < 120) {
+            if (remaining > last_remaining_) {
+                float overrun_pct = static_cast<float>(remaining - last_remaining_) /
+                                    std::max(1.0f, predicted_total_seconds_) * 100.0f;
+                if (overrun_pct < 20.0f) {
+                    auto pred_phases = predictor_.predicted_phases();
+                    int cur_phase_predicted = 0;
+                    auto pp_it = pred_phases.find(current_snap);
+                    if (pp_it != pred_phases.end())
+                        cur_phase_predicted = pp_it->second;
+                    float per_phase_overrun_pct =
+                        static_cast<float>(remaining - last_remaining_) /
+                        std::max(1.0f, static_cast<float>(cur_phase_predicted)) * 100.0f;
+                    int remaining_before_bias = remaining;
+                    remaining = last_remaining_;
+                    spdlog::debug("[PrintStartCollector] Monotonic bias: suppressed {}s→{}s, "
+                                  "overrun={:.1f}% (total denom={:.0f}s), "
+                                  "per-phase would be {:.1f}% (phase denom={}s)",
+                                  last_remaining_, remaining_before_bias, overrun_pct,
+                                  predicted_total_seconds_, per_phase_overrun_pct,
+                                  cur_phase_predicted);
+                }
             }
         }
-    }
-    // Strict monotonic guard: remaining time should never increase.
-    // Weight recomputation (e.g. new heater target discovered) can cause
-    // a large upward spike that looks jarring on screen. The underlying
-    // estimate will naturally catch up as heating progresses.
-    if (last_remaining_ > 0 && remaining > last_remaining_) {
-        spdlog::debug("[PrintStartCollector] Clamping remaining {}s→{}s (monotonic)", remaining,
-                      last_remaining_);
-        remaining = last_remaining_;
-    }
-    // Downward rate limit: a phase change recomputes `remaining` from per-phase
-    // weights, which can collapse the estimate in a single tick (e.g. 111→57→31)
-    // — that reads as broken on screen. Cap each tick's decrease (proportional,
-    // so a large estimate still converges from an overestimate while a small one
-    // glides) so the number eases down instead of snapping. The COMPLETE
-    // transition snaps to the print view, so a brief tail-end overshoot is fine.
-    if (last_remaining_ > 0 && remaining < last_remaining_) {
-        int max_drop = std::max(15, last_remaining_ / 6);
-        if (last_remaining_ - remaining > max_drop) {
-            spdlog::debug(
-                "[PrintStartCollector] Easing remaining {}s→{}s (cap {}s/tick, target {}s)",
-                last_remaining_, last_remaining_ - max_drop, max_drop, remaining);
-            remaining = last_remaining_ - max_drop;
+        // Strict monotonic guard: remaining time should never increase.
+        // Weight recomputation (e.g. new heater target discovered) can cause
+        // a large upward spike that looks jarring on screen. The underlying
+        // estimate will naturally catch up as heating progresses.
+        if (last_remaining_ > 0 && remaining > last_remaining_) {
+            spdlog::debug("[PrintStartCollector] Clamping remaining {}s→{}s (monotonic)", remaining,
+                          last_remaining_);
+            remaining = last_remaining_;
         }
+        // Downward rate limit: a phase change recomputes `remaining` from per-phase
+        // weights, which can collapse the estimate in a single tick (e.g. 111→57→31)
+        // — that reads as broken on screen. Cap each tick's decrease (proportional,
+        // so a large estimate still converges from an overestimate while a small one
+        // glides) so the number eases down instead of snapping. The COMPLETE
+        // transition snaps to the print view, so a brief tail-end overshoot is fine.
+        if (last_remaining_ > 0 && remaining < last_remaining_) {
+            int max_drop = std::max(15, last_remaining_ / 6);
+            if (last_remaining_ - remaining > max_drop) {
+                spdlog::debug(
+                    "[PrintStartCollector] Easing remaining {}s→{}s (cap {}s/tick, target {}s)",
+                    last_remaining_, last_remaining_ - max_drop, max_drop, remaining);
+                remaining = last_remaining_ - max_drop;
+            }
+        }
+        last_remaining_ = remaining;
     }
-    last_remaining_ = remaining;
 
     state_.print_state().set_preprint_remaining_seconds(remaining);
     if (predicted_total > 0) {
@@ -3415,15 +3422,13 @@ void PrintStartCollector::update_eta_display() {
                   predicted_total);
 }
 
-// ============================================================================
 // PREDICTION HISTORY PERSISTENCE
-// ============================================================================
 
 void PrintStartCollector::load_prediction_history() {
     auto entries = helix::PreprintPredictor::load_entries_from_config();
 
     // Cold (1) vs Warm (2) based on current bed temp
-    int bed_temp = helix::ui::temperature::deci_to_degrees(
+    int bed_temp = helix::temperature_rules::deci_to_degrees(
         lv_subject_get_int(state_.temperature_state().get_bed_temp_subject()));
     int temp_bucket = helix::PreprintPredictor::temp_bucket_for(static_cast<float>(bed_temp));
 
@@ -3459,9 +3464,9 @@ void PrintStartCollector::feed_thermal_sample() {
         auto& temps = state_.temperature_state();
         const auto feed = [&](const char* heater, lv_subject_t* temp, lv_subject_t* target) {
             auto& model = mgr.get_model(heater);
-            const float t = helix::ui::temperature::deci_to_degrees_f(lv_subject_get_int(temp));
-            model.note_target(helix::ui::temperature::deci_to_degrees_f(lv_subject_get_int(target)),
-                              t, now_ms);
+            const float t = helix::temperature_rules::deci_to_degrees_f(lv_subject_get_int(temp));
+            model.note_target(
+                helix::temperature_rules::deci_to_degrees_f(lv_subject_get_int(target)), t, now_ms);
             model.record_sample(t, now_ms);
         };
         feed("extruder", temps.get_active_extruder_temp_subject(),
@@ -3479,9 +3484,9 @@ void PrintStartCollector::compute_predicted_weights() {
     }
     auto& mgr = ThermalRateManager::instance();
 
-    int ext_target = helix::ui::temperature::deci_to_degrees(
+    int ext_target = helix::temperature_rules::deci_to_degrees(
         lv_subject_get_int(state_.temperature_state().get_active_extruder_target_subject()));
-    int bed_target = helix::ui::temperature::deci_to_degrees(
+    int bed_target = helix::temperature_rules::deci_to_degrees(
         lv_subject_get_int(state_.temperature_state().get_bed_target_subject()));
 
     helix::PreprintHeating heating;
@@ -3583,8 +3588,9 @@ void PrintStartCollector::query_mesh_probe_count() {
     // Query both bed_mesh (for probed_matrix from last run — authoritative point count,
     // handles adaptive meshing where probe_count config overstates actual probes)
     // and configfile settings (fallback when no prior mesh exists).
-    json params = {{"objects", json::object({{"bed_mesh", nullptr},
-                                             {"configfile", json::array({"settings"})}})}};
+    json params = {
+        {"objects", json::object({{"bed_mesh", nullptr},
+                                  {"configfile", helix::json_util::string_array({"settings"})}})}};
 
     client_.send_jsonrpc(
         "printer.objects.query", params,
@@ -3608,13 +3614,11 @@ void PrintStartCollector::query_mesh_probe_count() {
             // printers only). probe_count config overstates on adaptive printers.
             // A missing or wrong-typed result/status chain leaves total at 0 and
             // falls through to the configfile probe_count fallback below.
-            const json* result = json_util::find_member(response, "result");
-            const json* status =
-                result != nullptr ? json_util::find_member(*result, "status") : nullptr;
+            const json* status = json_util::find_path(response, "result", "status");
             if (!adaptive && status != nullptr) {
-                if (status->contains("bed_mesh") &&
-                    (*status)["bed_mesh"].contains("probed_matrix")) {
-                    const auto& pm = (*status)["bed_mesh"]["probed_matrix"];
+                if (const json* probed_matrix =
+                        json_util::find_path(*status, "bed_mesh", "probed_matrix")) {
+                    const auto& pm = *probed_matrix;
                     if (pm.is_array() && !pm.empty() && pm[0].is_array()) {
                         int rows = static_cast<int>(pm.size());
                         int cols = static_cast<int>(pm[0].size());
@@ -3633,13 +3637,9 @@ void PrintStartCollector::query_mesh_probe_count() {
             // than "Bed Mesh (5/169)" lying.
             const bool skip_config_fallback = adaptive;
             if (total == 0 && !skip_config_fallback && status != nullptr) {
-                const json* configfile = json_util::find_member(*status, "configfile");
-                const json* settings = configfile != nullptr
-                                           ? json_util::find_member(*configfile, "settings")
-                                           : nullptr;
-                if (settings != nullptr && settings->contains("bed_mesh") &&
-                    (*settings)["bed_mesh"].contains("probe_count")) {
-                    const auto& pc = (*settings)["bed_mesh"]["probe_count"];
+                if (const json* probe_count = json_util::find_path(
+                        *status, "configfile", "settings", "bed_mesh", "probe_count")) {
+                    const auto& pc = *probe_count;
                     if (pc.is_array() && pc.size() >= 2) {
                         total = json_util::as_int(pc[0], 0) * json_util::as_int(pc[1], 0);
                     } else if (pc.is_number_integer()) {
@@ -3707,7 +3707,7 @@ void PrintStartCollector::save_prediction_entry() {
             }
         }
 
-        // --- Diagnostic: predicted vs actual per-phase ---
+        // Diagnostic: predicted vs actual per-phase
         auto predicted = predictor_.predicted_phases();
         spdlog::debug("[PrintStartCollector] Print complete — predicted vs actual:");
         for (const auto& [phase, actual] : phase_durations) {

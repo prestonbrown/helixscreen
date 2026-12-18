@@ -4,6 +4,7 @@
 #include "fan_stack_widget.h"
 
 #include "ui_carousel.h"
+#include "ui_choice_subject.h"
 #include "ui_error_reporting.h"
 #include "ui_event_safety.h"
 #include "ui_fan_arc_resize.h"
@@ -23,6 +24,7 @@
 #include "grid_layout.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "i_moonraker_api.h"
+#include "json_utils.h"
 #include "observe_language.h"
 #include "panel_widget_registry.h"
 #include "panel_widget_size.h"
@@ -37,6 +39,7 @@
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
+#include <optional>
 
 #include "hv/json.hpp"
 
@@ -54,7 +57,6 @@ void register_fan_stack_widget() {
 
 namespace {
 
-// Fan-related icons available in the font
 static const char* const kFanIcons[] = {
     // clang-format off
     "fan",       "fan_off",    "cooldown",   "heat_wave",
@@ -70,6 +72,10 @@ namespace {
 // measured at. One name so the measurement and the applied font cannot drift.
 constexpr const char* kFontStacked = "font_body";
 
+// Side-by-side fan columns: the name under the speed, and the speed fonts tried, largest first.
+constexpr const char* kFontColumnName = "font_small";
+constexpr const char* kFontColumnSpeed[] = {"font_heading", "font_body"};
+
 // Widest speed the label ever shows. Measured instead of the live value so the
 // name beside it does not reflow when a fan spins up from 0% to 100%.
 constexpr const char* kWidestSpeedText = "100%";
@@ -83,16 +89,21 @@ using namespace helix;
 using helix::ui::measure_text_px;
 
 FanStackWidget::FanStackWidget(const std::string& instance_id, PrinterState& printer_state)
-    : instance_id_(instance_id), printer_state_(printer_state) {
+    : PanelWidget(instance_id), printer_state_(printer_state) {
     // Published before the manager parses the component, which drops a binding
     // whose subject is missing at parse time.
     publish_row(part_text_, "part", "P");
     publish_row(hotend_text_, "hotend", "H");
     publish_row(aux_text_, "aux", "A");
     has_aux_subject_.init_int(0);
-    const std::string has_aux = instance_id_ + "_has_aux";
+    const std::string has_aux = std::string(id()) + "_has_aux";
     subjects_.publish(has_aux.c_str(), &has_aux_subject_);
     attr_storage_.insert(attr_storage_.end(), {"has_aux_subject", has_aux});
+    shape_.publish(subjects_, std::string(id()) + "_shape", attr_storage_, false);
+    value_flow_subject_.init_int(0);
+    const std::string value_flow = std::string(id()) + "_value_flow";
+    subjects_.publish(value_flow.c_str(), &value_flow_subject_);
+    attr_storage_.insert(attr_storage_.end(), {"value_flow_subject", value_flow});
     for (const auto& a : attr_storage_) {
         attrs_.push_back(a.c_str());
     }
@@ -101,10 +112,10 @@ FanStackWidget::FanStackWidget(const std::string& instance_id, PrinterState& pri
 
 void FanStackWidget::publish_row(RowText& row, const char* role, const char* initial_name) {
     row.name.init_string(row.name_buf, nullptr, sizeof(row.name_buf), initial_name);
-    const std::string name = instance_id_ + "_" + role + "_name";
+    const std::string name = std::string(id()) + "_" + role + "_name";
     subjects_.publish(name.c_str(), &row.name);
     row.speed.init_string(row.speed_buf, nullptr, sizeof(row.speed_buf), "");
-    const std::string speed = instance_id_ + "_" + role + "_speed";
+    const std::string speed = std::string(id()) + "_" + role + "_speed";
     subjects_.publish(speed.c_str(), &row.speed);
     attr_storage_.insert(attr_storage_.end(), {std::string(role) + "_name_subject", name,
                                                std::string(role) + "_speed_subject", speed});
@@ -116,13 +127,9 @@ FanStackWidget::~FanStackWidget() {
 
 void FanStackWidget::set_config(const nlohmann::json& config) {
     config_ = config;
-    if (config.contains("fan") && config["fan"].is_string()) {
-        selected_fan_ = config["fan"].get<std::string>();
-    }
-    if (config.contains("icon") && config["icon"].is_string()) {
-        icon_name_ = config["icon"].get<std::string>();
-    }
-    spdlog::debug("[FanStackWidget] Config: {} fan={} icon={}", instance_id_,
+    selected_fan_ = json_util::read_field<std::string>(config, "fan").value_or(selected_fan_);
+    icon_name_ = json_util::read_field<std::string>(config, "icon").value_or(icon_name_);
+    spdlog::debug("[FanStackWidget] Config: {} fan={} icon={}", id(),
                   selected_fan_.empty() ? "(auto)" : selected_fan_,
                   icon_name_.empty() ? "fan (default)" : icon_name_);
 }
@@ -135,23 +142,19 @@ std::string FanStackWidget::get_component_name() const {
 }
 
 bool FanStackWidget::on_edit_configure() {
-    spdlog::info("[FanStackWidget] {} configure requested - showing picker", instance_id_);
+    spdlog::info("[FanStackWidget] {} configure requested - showing picker", id());
     show_fan_picker();
     return false;
 }
 
 bool FanStackWidget::is_carousel_mode() const {
-    if (config_.contains("display_mode") && config_["display_mode"].is_string()) {
-        return config_["display_mode"].get<std::string>() == "carousel";
-    }
-    return false;
+    return json_util::read_field<std::string>(config_, "display_mode") == "carousel";
 }
 
 void FanStackWidget::attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) {
     widget_obj_ = widget_obj;
     parent_screen_ = parent_screen;
 
-    // Pressed feedback: dim widget on touch
     lv_obj_set_style_opa(widget_obj_, LV_OPA_70, LV_PART_MAIN | LV_STATE_PRESSED);
 
     if (is_carousel_mode()) {
@@ -171,7 +174,6 @@ void FanStackWidget::attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) {
 }
 
 void FanStackWidget::attach_stack(lv_obj_t* /*widget_obj*/) {
-    // Cache label, name, and icon pointers
     part_label_ = lv_obj_find_by_name(widget_obj_, "fan_stack_part_speed");
     hotend_label_ = lv_obj_find_by_name(widget_obj_, "fan_stack_hotend_speed");
     aux_label_ = lv_obj_find_by_name(widget_obj_, "fan_stack_aux_speed");
@@ -184,7 +186,8 @@ void FanStackWidget::attach_stack(lv_obj_t* /*widget_obj*/) {
         update_speed(*row, 0);
     }
 
-    // Set rotation pivots on icons (center of 16px icon)
+    apply_icon();
+    // Rotation pivots at the icon's center, as a percentage so it holds at any glyph size
     for (lv_obj_t* icon : {part_icon_.get(), hotend_icon_.get(), aux_icon_.get()})
         set_icon_pivot(icon);
 
@@ -243,6 +246,7 @@ void FanStackWidget::detach() {
     part_label_ = nullptr;
     hotend_label_ = nullptr;
     aux_label_ = nullptr;
+    last_size_ = {};
     part_icon_ = nullptr;
     hotend_icon_ = nullptr;
     aux_icon_ = nullptr;
@@ -251,12 +255,14 @@ void FanStackWidget::detach() {
 }
 
 void FanStackWidget::on_size_changed(int colspan, int rowspan, int width_px, int height_px) {
-    // Size adaptation only applies to stack mode
     if (!widget_obj_ || is_carousel_mode())
         return;
+    last_size_ = {colspan, rowspan, width_px, height_px};
 
     static_assert(kIconAboveMinRowspan == GridLayout::TRACKS_PER_CELL + 1,
                   "The stacked layout starts one track above a whole authored cell");
+    static_assert(kColumnsMinColspan == GridLayout::TRACKS_PER_CELL + 1,
+                  "The side-by-side layout starts one track above a whole authored cell");
 
     const char* row_names[] = {"fan_stack_part_row", "fan_stack_hotend_row", "fan_stack_aux_row"};
 
@@ -279,37 +285,140 @@ void FanStackWidget::on_size_changed(int colspan, int rowspan, int width_px, int
     // per fan, the glyph moves above its name+speed pair. Same rule and same
     // arithmetic as temp_stack — see stacked_row_layout.h.
     int visible_rows = 0;
-    for (const char* rn : row_names) {
-        lv_obj_t* row = lv_obj_find_by_name(widget_obj_, rn);
-        if (row && !lv_obj_is_hidden(row))
-            visible_rows++;
+    const FanRole row_roles[] = {FanRole::Part, FanRole::Hotend, FanRole::Aux};
+    const char* visible_words[std::size(row_names)] = {};
+    for (size_t n = 0; n < std::size(row_names); n++) {
+        lv_obj_t* row = lv_obj_find_by_name(widget_obj_, row_names[n]);
+        if (row && !lv_obj_is_hidden(row)) {
+            visible_words[visible_rows++] =
+                lv_tr(fan_role_label(row_roles[n], FanLabelLength::Word));
+        }
     }
 
     const int icon_gap_px = static_cast<int>(theme_manager_get_spacing("space_xxs"));
     const int row_gap_px = static_cast<int>(theme_manager_get_spacing("space_xs"));
 
+    const lv_font_t* icon_16 = helix::theme_scaled_face("mdi_icons_16", &mdi_icons_16);
+    const lv_font_t* icon_24 = helix::theme_scaled_face("mdi_icons_24", &mdi_icons_24);
+    const lv_font_t* icon_32 = helix::theme_scaled_face("mdi_icons_32", &mdi_icons_32);
+
     // Measure the layout being considered, not the one on screen: stacking
     // buys its vertical room back as type, so ask whether the LARGER text fits.
     const lv_font_t* stacked_font = theme_manager_get_font(kFontStacked);
     const StackedRowMetrics stacked_row{
-        static_cast<int>(mdi_icons_24.line_height),
+        static_cast<int>(icon_24->line_height),
         stacked_font ? static_cast<int>(stacked_font->line_height) : 0, icon_gap_px};
 
+    // The vertical answer (or Beside) is the fallback. Side by side, each fan
+    // is a column: its glyph over a large percentage over its one-word name.
+    // The percentage takes the largest font and the glyph the largest size
+    // whose columns fit the width and height; a box with no room for the
+    // words keeps its rows, where the resolved names read better than a
+    // column of single letters.
+    const int pad_px = 2 * static_cast<int>(theme_manager_get_spacing("space_xs"));
+    const int box_px = width_px - pad_px;
+    StackLayout layout = classify_stack_layout(colspan, rowspan, box_px, height_px, visible_rows,
+                                               stacked_row, row_gap_px, ColumnWidths{});
+
+    // The big arrangements try the speed fonts largest first, each with the
+    // largest glyph that suits it: a glyph more than twice the percentage's
+    // height reads as a pictogram, not a fan with a speed, and 24px is the
+    // floor. @p fits answers for one pairing; the first that fits wins.
+    struct BigPick {
+        StackLayout layout;
+        const lv_font_t* speed_font = nullptr;
+        const lv_font_t* icon = nullptr;
+    };
+    auto pick_big = [&](auto fits) -> std::optional<BigPick> {
+        for (const char* token : kFontColumnSpeed) {
+            const lv_font_t* speed_font = theme_manager_get_font(token);
+            if (!speed_font)
+                continue;
+            for (const lv_font_t* icon : {icon_32, icon_24}) {
+                if (icon != icon_24 && icon->line_height > 2 * speed_font->line_height)
+                    continue;
+                if (const std::optional<StackLayout> found = fits(speed_font, icon))
+                    return BigPick{*found, speed_font, icon};
+            }
+        }
+        return std::nullopt;
+    };
+
+    const lv_font_t* name_font = theme_manager_get_font(kFontColumnName);
+    int widest_word = 0;
+    if (name_font) {
+        for (int i = 0; i < visible_rows; i++)
+            widest_word = std::max(widest_word, measure_text_px(visible_words[i], name_font));
+    }
+    // Smaller than the temp stack's: a fan carries one text line under its
+    // speed. margin_px counts on both sides, so this is 2*space_xs in all.
+    const int big_margin_px = static_cast<int>(theme_manager_get_spacing("space_xs"));
+
+    // Side by side, each fan a column of its glyph, its speed and its word.
+    std::optional<BigPick> columns_pick;
+    if (name_font) {
+        columns_pick = pick_big(
+            [&](const lv_font_t* speed_font, const lv_font_t* icon) -> std::optional<StackLayout> {
+                const StackedRowMetrics row{static_cast<int>(icon->line_height),
+                                            static_cast<int>(speed_font->line_height), icon_gap_px,
+                                            static_cast<int>(name_font->line_height)};
+                // The widest of the glyph, the speed at its widest and the longest
+                // name. There is no nameless column to offer (plain_px stays 0).
+                ColumnWidths cols;
+                cols.captioned_px =
+                    std::max({static_cast<int>(icon->line_height),
+                              measure_text_px(kWidestSpeedText, speed_font), widest_word});
+                cols.min_box_px = widget_size::w_normal() - pad_px;
+                cols.margin_px = big_margin_px;
+                const StackLayout candidate = classify_stack_layout(
+                    colspan, rowspan, box_px, height_px, visible_rows, row, row_gap_px, cols);
+                if (candidate.shape == StackShape::Columns)
+                    return candidate;
+                return std::nullopt;
+            });
+    }
+
+    // Taller than a cell but not wide enough for columns: one fan per line
+    // down the box, its glyph beside the large percentage and the one-word
+    // name under the percentage.
+    std::optional<BigPick> rows_pick;
+    if (name_font && !columns_pick) {
+        rows_pick = pick_big([&](const lv_font_t* speed_font,
+                                 const lv_font_t* icon) -> std::optional<StackLayout> {
+            const int icon_px = static_cast<int>(icon->line_height);
+            const StackedRowMetrics row{icon_px,
+                                        static_cast<int>(speed_font->line_height) + icon_gap_px +
+                                            static_cast<int>(name_font->line_height),
+                                        icon_gap_px};
+            ColumnWidths cols;
+            cols.beside_plain_px =
+                icon_px + row_gap_px +
+                std::max(measure_text_px(kWidestSpeedText, speed_font), widest_word);
+            cols.margin_px = big_margin_px;
+            return classify_rows(rowspan, box_px, height_px, visible_rows, row, row_gap_px, cols);
+        });
+    }
+    const BigPick* big = columns_pick ? &*columns_pick : (rows_pick ? &*rows_pick : nullptr);
+    if (big)
+        layout = big->layout;
+
+    const bool columns = layout.shape == StackShape::Columns;
+    const bool rows_big = layout.shape == StackShape::Rows;
+    // The name and speed on a line of their own under the glyph.
     const bool icon_above =
-        wants_icon_above(rowspan, height_px, visible_rows, stacked_row, row_gap_px);
+        layout.shape == StackShape::IconAbove || layout.shape == StackShape::Columns;
 
     const char* font_token = icon_above ? kFontStacked : (bigger ? "font_small" : "font_xs");
-    const lv_font_t* text_font = theme_manager_get_font(font_token);
+    const lv_font_t* text_font = big ? big->speed_font : theme_manager_get_font(font_token);
     if (!text_font)
         return;
 
-    // Icon font: xs=16px, sm/md=24px. The glyph does not follow the text a
-    // third rung up - a 32px fan over a body-size percentage reads as an icon
-    // with a caption. The spin pivot is LV_PCT(50) (set_icon_pivot), so it
-    // stays centred at either glyph size.
-    const lv_font_t* icon_font = (bigger || icon_above) ? &mdi_icons_24 : &mdi_icons_16;
+    // Icon font: 16px beside the text of a one-cell box, 24px for the stacked
+    // rows, and in columns the largest glyph (32px or 24px) that suits the
+    // speed font. The spin pivot is LV_PCT(50) (set_icon_pivot), so it stays
+    // centered at any glyph size.
+    const lv_font_t* icon_font = big ? big->icon : ((bigger || icon_above) ? icon_24 : icon_16);
 
-    // Apply text font to all speed labels
     for (lv_obj_t* label : {part_label_.get(), hotend_label_.get(), aux_label_.get()}) {
         if (label)
             lv_obj_set_style_text_font(label, text_font, 0);
@@ -364,19 +473,27 @@ void FanStackWidget::on_size_changed(int colspan, int rowspan, int width_px, int
     // own: a column reading "Part / Hotend / C" looks like a rendering fault
     // rather than a deliberate abbreviation. The longest form every VISIBLE
     // row can carry wins - a hidden aux fan must not hold the other two down.
+    //
+    // Every width below is the granted box (box_px): the laid-out content width
+    // still holds the previous size while a resize is being decided.
     NameForm stacked_form = NameForm::Letter;
     if (icon_above) {
-        int content_w = lv_obj_get_content_width(widget_obj_);
-        if (content_w <= 0)
-            content_w = width_px;
-        const int avail_px = content_w - measure_text_px(kWidestSpeedText, text_font) - row_gap_px;
+        const int content_w = box_px;
+        // Side by side, each fan has its share of the width to itself, and its
+        // name its own line under the speed.
+        const int column_w =
+            (content_w - (visible_rows - 1) * row_gap_px) / std::max(visible_rows, 1);
+        const lv_font_t* measure_font = columns ? name_font : text_font;
+        const int avail_px =
+            columns ? column_w
+                    : content_w - measure_text_px(kWidestSpeedText, text_font) - row_gap_px;
 
         auto fits_every_row = [&](NameForm f) {
             for (const auto& m : name_map) {
                 lv_obj_t* row = lv_obj_find_by_name(widget_obj_, m.row_name);
                 if (!row || lv_obj_is_hidden(row))
                     continue;
-                if (measure_text_px(name_text(m, f), text_font) > avail_px)
+                if (measure_text_px(name_text(m, f), measure_font) > avail_px)
                     return false;
             }
             return true;
@@ -389,29 +506,65 @@ void FanStackWidget::on_size_changed(int colspan, int rowspan, int width_px, int
         }
     }
 
+    // Beside the glyph the band only says the font may be the larger one; the
+    // name still has to fit on the row beside the glyph and the widest speed, in
+    // the font it is drawn in and in whatever language is showing. The longest
+    // form every visible row can carry wins, as in the stacked rows.
+    NameForm beside_form = NameForm::Letter;
+    if (!icon_above && !rows_big && bigger) {
+        const int content_w = box_px;
+        // Two gaps on the row: glyph to the name+speed pair, and name to speed.
+        const int avail_px = content_w - static_cast<int>(icon_font->line_height) -
+                             measure_text_px(kWidestSpeedText, text_font) - 2 * row_gap_px;
+        for (NameForm f : {NameForm::Resolved, NameForm::Short}) {
+            bool fits = true;
+            for (const auto& m : name_map) {
+                lv_obj_t* row = lv_obj_find_by_name(widget_obj_, m.row_name);
+                if (row && !lv_obj_is_hidden(row) &&
+                    measure_text_px(name_text(m, f), text_font) > avail_px) {
+                    fits = false;
+                    break;
+                }
+            }
+            if (fits) {
+                beside_form = f;
+                break;
+            }
+        }
+    }
+
+    // Rows: the name has the width beside the glyph to itself, on its own line
+    // under the percentage. The decision already measured the word form there.
+    NameForm rows_form = NameForm::Short;
+    if (rows_big) {
+        const int avail_px = box_px - static_cast<int>(icon_font->line_height) - row_gap_px;
+        bool fits = true;
+        for (const auto& m : name_map) {
+            lv_obj_t* row = lv_obj_find_by_name(widget_obj_, m.row_name);
+            if (row && !lv_obj_is_hidden(row) &&
+                measure_text_px(name_text(m, NameForm::Resolved), name_font) > avail_px) {
+                fits = false;
+                break;
+            }
+        }
+        if (fits)
+            rows_form = NameForm::Resolved;
+    }
+
+    const NameForm name_form = rows_big ? rows_form : (icon_above ? stacked_form : beside_form);
     for (const auto& m : name_map) {
         lv_obj_t* lbl = lv_obj_find_by_name(widget_obj_, m.obj_name);
         if (!lbl)
             continue;
-        lv_obj_set_style_text_font(lbl, text_font, 0);
+        lv_obj_set_style_text_font(lbl, (columns || rows_big) ? name_font : text_font, 0);
 
-        lv_subject_set_string(
-            m.text, name_text(m, icon_above ? stacked_form
-                                            : (bigger ? NameForm::Resolved : NameForm::Letter)));
+        lv_subject_set_string(m.text, name_text(m, name_form));
     }
 
-    // DECLARATIVE_OK: measured layout. Which way a row flows depends on the
-    // resolved font line heights and the pixel box the grid handed us, neither
-    // of which XML can express - the same exception decide_nozzle_layout()
-    // runs under. The row-flow values restore what panel_widget_fan_stack.xml
-    // authors.
-    for (const char* rn : row_names) {
-        lv_obj_t* row = lv_obj_find_by_name(widget_obj_, rn);
-        if (row) {
-            lv_obj_set_flex_flow(row, icon_above ? LV_FLEX_FLOW_COLUMN : LV_FLEX_FLOW_ROW);
-            lv_obj_set_style_pad_gap(row, icon_above ? icon_gap_px : row_gap_px, 0);
-        }
-    }
+    // The component binds the widget's and each row's flow, and the equal
+    // column share, to these.
+    shape_.apply(layout);
+    lv_subject_set_int(&value_flow_subject_, columns ? 1 : (rows_big ? 2 : 0));
 
     if (icon_above) {
         // Stacked: the glyph and the name+speed pair are both centred under
@@ -424,8 +577,18 @@ void FanStackWidget::on_size_changed(int colspan, int rowspan, int width_px, int
                 lv_obj_set_style_flex_main_place(row, LV_FLEX_ALIGN_START, 0);
             }
         }
+        // The beside layout reserves a box per label so its columns line up;
+        // stacked, each label is its own width, centered under the glyph.
+        for (const char* ln :
+             {"fan_stack_part_speed", "fan_stack_hotend_speed", "fan_stack_aux_speed",
+              "fan_stack_part_name", "fan_stack_hotend_name", "fan_stack_aux_name"}) {
+            if (lv_obj_t* lbl = lv_obj_find_by_name(widget_obj_, ln)) {
+                lv_obj_set_style_min_width(lbl, 0, 0);
+                lv_obj_set_style_text_align(lbl, LV_TEXT_ALIGN_CENTER, 0);
+            }
+        }
     } else {
-        // Beside, both tiers: line the rows up on one shared left edge.
+        // Beside and Rows: line the rows up on one shared left edge.
         // Per-row centering puts no two icons at the same x once rows hold
         // different-width text ("0%" vs "100%", "P" vs "Hotend"), so level
         // all three rows to the widest line and let the flex-column parent's
@@ -437,6 +600,9 @@ void FanStackWidget::on_size_changed(int colspan, int rowspan, int width_px, int
         // its row and clip - and right-align the number inside that box, so
         // every row ends at the same right edge and the leveled block reads
         // as justified across the widest line's width rather than left-packed.
+        //
+        // In Rows the percentage and the name under it both start at the
+        // glyph's right, so the speed box reads from the left.
         for (lv_obj_t* label : {part_label_.get(), hotend_label_.get(), aux_label_.get()}) {
             if (!label)
                 continue;
@@ -445,7 +611,8 @@ void FanStackWidget::on_size_changed(int colspan, int rowspan, int width_px, int
                              lv_obj_get_style_text_letter_space(label, LV_PART_MAIN), 0,
                              LV_COORD_MAX, LV_TEXT_FLAG_NONE);
             lv_obj_set_style_min_width(label, worst.x, 0);
-            lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_RIGHT, 0);
+            lv_obj_set_style_text_align(label, rows_big ? LV_TEXT_ALIGN_LEFT : LV_TEXT_ALIGN_RIGHT,
+                                        0);
         }
 
         // Level the name column the same way: per-row names differ in
@@ -460,9 +627,10 @@ void FanStackWidget::on_size_changed(int colspan, int rowspan, int width_px, int
         // on the xtensa ESP32 toolchain int32_t (int32_t) is long - a
         // plain int makes the max() template deduction fail there while
         // compiling clean on desktop builds.
+        // Rows draw the name on its own line, so it needs no shared box.
         int32_t name_w = 0;
         for (lv_obj_t* lbl : name_labels) {
-            const char* text = lbl ? lv_label_get_text(lbl) : nullptr;
+            const char* text = (lbl && !rows_big) ? lv_label_get_text(lbl) : nullptr;
             if (!text)
                 continue;
             lv_point_t sz = {0, 0};
@@ -472,8 +640,10 @@ void FanStackWidget::on_size_changed(int colspan, int rowspan, int width_px, int
             name_w = std::max(name_w, sz.x);
         }
         for (lv_obj_t* lbl : name_labels) {
-            if (lbl)
+            if (lbl) {
                 lv_obj_set_style_min_width(lbl, name_w, 0);
+                lv_obj_set_style_text_align(lbl, LV_TEXT_ALIGN_AUTO, 0);
+            }
         }
 
         // First pass: set rows to content width and measure the widest
@@ -507,11 +677,11 @@ void FanStackWidget::on_size_changed(int colspan, int rowspan, int width_px, int
     spdlog::debug("[FanStackWidget] on_size_changed {}x{} {}x{}px visible_rows={} -> font {} "
                   "layout {}",
                   colspan, rowspan, width_px, height_px, visible_rows, font_token,
-                  icon_above ? "icon-above" : "icon-beside");
+                  columns ? "columns"
+                          : (rows_big ? "rows" : (icon_above ? "icon-above" : "icon-beside")));
 }
 
 void FanStackWidget::bind_fans() {
-    // Reset existing per-fan observers
     part_observer_.reset();
     hotend_observer_.reset();
     aux_observer_.reset();
@@ -549,21 +719,19 @@ void FanStackWidget::bind_fans() {
             aux_display_name_ = fan.display_name;
     }
 
-    // Bind part fan
     part_observer_ = bind_fan_observer(part_fan_name_, [this](int speed) {
         part_speed_ = speed;
         update_speed(part_text_, speed);
         update_fan_animation(part_icon_, speed);
     });
 
-    // Bind hotend fan
     hotend_observer_ = bind_fan_observer(hotend_fan_name_, [this](int speed) {
         hotend_speed_ = speed;
         update_speed(hotend_text_, speed);
         update_fan_animation(hotend_icon_, speed);
     });
 
-    // Bind aux fan (its row shows only with one)
+    // The aux row shows only while an aux fan is bound.
     lv_subject_set_int(&has_aux_subject_, aux_fan_name_.empty() ? 0 : 1);
 
     aux_observer_ = bind_fan_observer(aux_fan_name_, [this](int speed) {
@@ -574,6 +742,12 @@ void FanStackWidget::bind_fans() {
 
     spdlog::debug("[FanStackWidget] Bound fans: part='{}' hotend='{}' aux='{}'", part_fan_name_,
                   hotend_fan_name_, aux_fan_name_);
+
+    // The names and the visible rows are what the layout was measured against.
+    if (last_size_.width_px > 0) {
+        on_size_changed(last_size_.colspan, last_size_.rowspan, last_size_.width_px,
+                        last_size_.height_px);
+    }
 }
 
 void FanStackWidget::bind_carousel_fans() {
@@ -645,59 +819,33 @@ void FanStackWidget::bind_carousel_fans() {
     }
 
     const lv_font_t* xs_font = theme_manager_get_font("font_xs");
-    lv_color_t text_muted = theme_manager_get_color("text_muted");
 
     for (const auto& entry : entries) {
-        // Thin wrapper page: column layout with arc core + tiny name label
-        lv_obj_t* page = lv_obj_create(lv_screen_active());
-        lv_obj_set_size(page, LV_PCT(100), LV_PCT(100));
-        lv_obj_set_style_pad_all(page, 0, 0);
-        lv_obj_set_style_pad_bottom(page, theme_manager_get_spacing("space_lg"), 0);
-        lv_obj_set_style_pad_gap(page, 0, 0);
-        lv_obj_set_flex_flow(page, LV_FLEX_FLOW_COLUMN);
-        lv_obj_set_style_flex_cross_place(page, LV_FLEX_ALIGN_CENTER, 0);
-        lv_obj_set_style_border_width(page, 0, 0);
-        lv_obj_set_style_bg_opa(page, LV_OPA_TRANSP, 0);
-        lv_obj_set_scrollable(page, false);
-        lv_obj_set_overflow_visible(page, true);
-
-        // Create the core arc widget (no card chrome, no buttons)
         char val_str[16];
         snprintf(val_str, sizeof(val_str), "%d", entry.speed_percent);
         const char* attrs[] = {"initial_value", val_str, nullptr};
-        lv_obj_t* arc_core = static_cast<lv_obj_t*>(lv_xml_create(page, "fan_arc_core", attrs));
+        auto* page =
+            static_cast<lv_obj_t*>(lv_xml_create(lv_screen_active(), "fan_carousel_page", attrs));
+        lv_obj_t* arc_core = page ? lv_obj_find_by_name(page, "dial_container") : nullptr;
         if (!arc_core) {
-            spdlog::error("[FanStackWidget] lv_xml_create('fan_arc_core') returned NULL for '{}'",
+            spdlog::error("[FanStackWidget] Failed to build a carousel page for '{}'",
                           entry.display_name);
-            lv_obj_delete_async(page);
+            if (page)
+                lv_obj_delete_async(page);
             continue;
         }
+        helix::ui::set_row_label_text(page, "fan_carousel_name", entry.display_name.c_str());
 
-        // XML component root views don't propagate their name attribute to
-        // lv_obj_set_name(), but fan_arc_resize_to_fit() needs to find
-        // "dial_container" by name. Set it explicitly.
-        lv_obj_set_name_static(arc_core, "dial_container");
-
-        // fan_arc_core uses token-based sizing for card contexts; carousel
-        // needs it to fill the tile instead.
-        lv_obj_set_size(arc_core, LV_PCT(100), LV_PCT(100));
-        lv_obj_set_flex_grow(arc_core, 1);
-
-        lv_obj_t* name_lbl = lv_label_create(page);
-        lv_label_set_text(name_lbl, entry.display_name.c_str());
-        lv_obj_set_style_text_color(name_lbl, text_muted, 0);
-        if (xs_font)
-            lv_obj_set_style_text_font(name_lbl, xs_font, 0);
-
-        // Cache arc, label, and icon pointers for observer updates
         CarouselPage cp;
         cp.arc = helix::ui::find_required(arc_core, "dial_arc", "FanStackWidget");
         cp.speed_label = helix::ui::find_required(arc_core, "speed_label", "FanStackWidget");
         cp.fan_icon = helix::ui::find_required(arc_core, "fan_icon", "FanStackWidget");
+        if (cp.fan_icon)
+            helix::ui::icon::set_source(
+                cp.fan_icon, helix::ui::icon::drawable_or(icon_name_.c_str(), kDefaultFanIcon));
         cp.object_name = entry.object_name;
         cp.is_controllable = entry.is_controllable;
 
-        // Shrink speed label font for compact display
         if (xs_font && cp.speed_label)
             lv_obj_set_style_text_font(cp.speed_label, xs_font, 0);
 
@@ -718,19 +866,6 @@ void FanStackWidget::bind_carousel_fans() {
             lv_obj_set_style_shadow_width(cp.arc, 0, LV_PART_KNOB);       // DECLARATIVE_OK: page
             lv_obj_set_style_outline_width(cp.arc, 0, LV_PART_KNOB);      // DECLARATIVE_OK: page
         }
-
-        // Make whole page clickable → open fan control overlay (when the user
-        // taps somewhere that isn't the arc itself: label, icon, empty area).
-        lv_obj_set_clickable(page, true);
-        lv_obj_set_user_data(page, this);
-        lv_obj_add_event_cb(
-            page,
-            [](lv_event_t* e) {
-                auto* self = static_cast<FanStackWidget*>(lv_event_get_user_data(e));
-                if (self)
-                    self->handle_clicked();
-            },
-            LV_EVENT_CLICKED, this);
 
         ui_carousel_add_item(carousel, page);
 
@@ -784,8 +919,7 @@ void FanStackWidget::bind_carousel_fans() {
 
     // Attach auto-resize AFTER all pages are reparented into the carousel.
     // Doing it inside the loop above would trigger an initial resize before the
-    // carousel layout is finalized, resulting in 0x0 container dimensions and
-    // the arc collapsing to kMinArcSize.
+    // carousel layout is finalized, with 0x0 container dimensions.
     lv_obj_update_layout(carousel);
     auto* state = ui_carousel_get_state(carousel);
     if (state && state->scroll_container) {
@@ -942,7 +1076,7 @@ void FanStackWidget::send_carousel_fan_speed(const std::string& object_name, int
     api->set_fan_speed(
         object_name, static_cast<double>(speed_percent), []() {},
         [object_name](const MoonrakerError& err) {
-            helix::ui::notify_error_tr(TR_NOOP("Fan control failed: {}"), err);
+            helix::notify_error_tr(TR_NOOP("Fan control failed: {}"), err);
         });
 }
 
@@ -974,7 +1108,7 @@ void FanStackWidget::show_fan_picker() {
 }
 
 void FanStackWidget::ConfigurePicker::on_created(lv_obj_t* backdrop) {
-    // --- Display mode rows ---
+    // Display mode rows
     lv_obj_t* mode_list = lv_obj_find_by_name(backdrop, "mode_list");
     if (!mode_list) {
         spdlog::error("[FanStackWidget] mode_list not found in picker XML");
@@ -984,13 +1118,12 @@ void FanStackWidget::ConfigurePicker::on_created(lv_obj_t* backdrop) {
     bool is_carousel = owner_.is_carousel_mode();
     const char* mode_labels[] = {"Stack", "Carousel"};
     const char* mode_values[] = {"stack", "carousel"};
+    constexpr const char* kModeChoice = "fan_stack_mode_choice";
+    helix::ui::set_choice(kModeChoice, is_carousel ? 1 : 0);
     for (int i = 0; i < 2; ++i) {
-        bool is_selected = (i == 0) ? !is_carousel : is_carousel;
-
+        const std::string index = std::to_string(i);
         const char* attrs[] = {
-            "selected",
-            is_selected ? "true" : "false",
-            nullptr,
+            "selected_subject", kModeChoice, "selected_value", index.c_str(), nullptr,
         };
         lv_obj_t* row =
             static_cast<lv_obj_t*>(lv_xml_create(mode_list, "picker_option_row", attrs));
@@ -1019,7 +1152,7 @@ void FanStackWidget::ConfigurePicker::on_created(lv_obj_t* backdrop) {
                 } else {
                     owner.config_.erase("display_mode");
                 }
-                spdlog::info("[FanStackWidget] {} display_mode -> {}", owner.instance_id_, mode);
+                spdlog::info("[FanStackWidget] {} display_mode -> {}", owner.id(), mode);
                 owner.save_fan_config();
                 picker->hide();
                 LVGL_SAFE_EVENT_CB_END();
@@ -1038,7 +1171,7 @@ void FanStackWidget::ConfigurePicker::on_created(lv_obj_t* backdrop) {
             LV_EVENT_DELETE, nullptr);
     }
 
-    // --- Icon grid ---
+    // Icon grid
     lv_obj_t* icon_grid = lv_obj_find_by_name(backdrop, "icon_grid");
     if (!icon_grid) {
         spdlog::error("[FanStackWidget] icon_grid not found in picker XML");
@@ -1073,15 +1206,26 @@ void FanStackWidget::select_fan(const std::string& object_name) {
     selected_fan_ = object_name;
     save_fan_config();
     picker_.hide();
-    spdlog::info("[FanStackWidget] {} selected fan: {}", instance_id_, object_name);
+    spdlog::info("[FanStackWidget] {} selected fan: {}", id(), object_name);
+}
+
+void FanStackWidget::apply_icon() {
+    const char* src = helix::ui::icon::drawable_or(icon_name_.c_str(), kDefaultFanIcon);
+    for (lv_obj_t* icon : {part_icon_.get(), hotend_icon_.get(), aux_icon_.get()})
+        if (icon)
+            helix::ui::icon::set_source(icon, src);
+    for (auto& page : carousel_pages_)
+        if (page.fan_icon)
+            helix::ui::icon::set_source(page.fan_icon, src);
 }
 
 void FanStackWidget::select_icon(const std::string& name) {
     icon_name_ = (name == kDefaultFanIcon) ? "" : name;
+    apply_icon();
     save_fan_config();
     picker_.refresh_icon_highlights();
 
-    spdlog::info("[FanStackWidget] {} selected icon: {}", instance_id_,
+    spdlog::info("[FanStackWidget] {} selected icon: {}", id(),
                  icon_name_.empty() ? "fan (default)" : icon_name_);
 }
 
@@ -1092,7 +1236,7 @@ void FanStackWidget::save_fan_config() {
     if (!icon_name_.empty())
         config["icon"] = icon_name_;
     save_widget_config(config);
-    spdlog::debug("[FanStackWidget] Saved config: {} fan={} icon={}", instance_id_,
+    spdlog::debug("[FanStackWidget] Saved config: {} fan={} icon={}", id(),
                   selected_fan_.empty() ? "(auto)" : selected_fan_,
                   icon_name_.empty() ? kDefaultFanIcon : icon_name_);
 }

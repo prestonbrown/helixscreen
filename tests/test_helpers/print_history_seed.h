@@ -11,6 +11,7 @@
 #include "moonraker_history_api.h"
 #include "print_activity.h"
 #include "print_history_manager.h"
+#include "printer_network_state.h"
 #include "printer_state.h"
 
 #include <ctime>
@@ -29,6 +30,7 @@ class TotalsHistoryAPI : public MoonrakerHistoryAPI {
     explicit TotalsHistoryAPI(helix::IMoonrakerClient& client) : MoonrakerHistoryAPI(client) {}
 
     void get_history_totals(HistoryTotalsCallback on_success, ErrorCallback on_error) override {
+        ++totals_requests;
         if (totals) {
             on_success(*totals);
             return;
@@ -37,6 +39,8 @@ class TotalsHistoryAPI : public MoonrakerHistoryAPI {
     }
 
     std::optional<PrintHistoryTotals> totals;
+    /// Every totals request, answered or not.
+    int totals_requests = 0;
 };
 
 class TotalsMoonrakerAPI : public MoonrakerAPI {

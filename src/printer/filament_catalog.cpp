@@ -2,11 +2,13 @@
 #include "filament_catalog.h"
 
 #include "core/data_root_resolver.h"
+#include "core/file_io.h"
 #include "core/text_io.h"
 #include "filament_database.h"
 #include "filament_variants.h"
 #include "helix_fs.h"
 #include "json_utils.h"
+#include "sort_small.h"
 #include "spoolman_types.h"
 #include "system/helix_paths.h"
 
@@ -14,6 +16,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cctype>
 #include <cerrno>
 #include <cstring>
 #include <memory>
@@ -48,16 +51,15 @@ std::vector<std::string> user_paths() {
 }
 
 int get_int(const nlohmann::json& j, const char* key, int def) {
-    auto it = j.find(key);
-    return (it != j.end() && it->is_number()) ? it->get<int>() : def;
+    return helix::json_util::read_field<int>(j, key).value_or(def);
 }
 
 /// Resolve one product JSON into an EffectiveFilament, inheriting from its type.
 ///
-/// The string fields go through safe_string for the same reason get_int above
-/// uses find + is_number: config/user_filaments.json is hand-editable, and
-/// nlohmann's .value() throws type_error.302 on a key that is PRESENT with a
-/// null value (a missing key is fine). This function is the single resolution
+/// Every field goes through a reader that does not throw (safe_string, get_int,
+/// read_field, find_object): config/user_filaments.json is hand-editable, and
+/// nlohmann's .value() throws type_error.302 on a key that is PRESENT with a null
+/// value (a missing key is fine). This function is the single resolution
 /// point for every catalog load path, so a throw here on one `"brand": null`
 /// would unwind out of FilamentCatalog::load_full() and take the whole catalog
 /// with it — a per-field default keeps the cost to that field.
@@ -76,15 +78,16 @@ EffectiveFilament to_effective(const nlohmann::json& p) {
     e.nozzle_max = get_int(p, "nozzle_max", type_max);
     e.nozzle_recommended = get_int(p, "nozzle", base ? base->nozzle_recommended() : 0);
     e.bed_temp = get_int(p, "bed", base ? base->bed_temp : 0);
-    e.chamber_temp_c = base ? base->chamber_temp_c : 0;
+    const auto chamber = helix::json_util::read_field<int>(p, "chamber");
+    e.chamber_temp_c = chamber.value_or(base ? base->chamber_temp_c : 0);
+    e.chamber_set = chamber.has_value();
     e.dry_temp_c = base ? base->dry_temp_c : 0;
     e.dry_time_min = base ? base->dry_time_min : 0;
-    e.density_g_cm3 = p.contains("density") && p["density"].is_number()
-                          ? p["density"].get<float>()
-                          : (base ? base->density_g_cm3 : 0.0f);
+    e.density_g_cm3 = helix::json_util::read_field<float>(p, "density")
+                          .value_or(base ? base->density_g_cm3 : 0.0f);
     e.compat_group = base ? base->compat_group : "";
 
-    if (auto it = p.find("codes"); it != p.end() && it->is_object()) {
+    if (auto* it = helix::json_util::find_object(p, "codes")) {
         for (auto& [scheme, code] : it->items()) {
             if (code.is_string())
                 e.codes[scheme] = code.get<std::string>();
@@ -138,8 +141,8 @@ std::vector<nlohmann::json> read_products(const std::vector<std::string>& paths)
         nlohmann::json doc;
         if (read_json_file(path, doc) != FileRead::Parsed)
             continue;
-        if (doc.is_object() && doc.contains("filaments") && doc["filaments"].is_array())
-            return object_entries(doc["filaments"], path.c_str());
+        if (const auto* filaments = helix::json_util::find_array(doc, "filaments"))
+            return object_entries(*filaments, path.c_str());
         if (doc.is_array()) // user overlay is a bare array
             return object_entries(doc, path.c_str());
     }
@@ -280,20 +283,45 @@ FilamentCatalog FilamentCatalog::load_full() {
                              first_existing(user_paths()));
 }
 
-std::unordered_map<std::string, std::string>
-FilamentCatalog::orca_id_map_from(const std::string& builtin_path,
-                                  const std::string& overlay_path) {
-    // catalog id -> the Orca id that product carries, built-ins first, then the
-    // overlay. An overlay entry speaks for the whole product: it may have
-    // changed what the product is, so one with no orca_id of its own carries
-    // none, rather than inheriting the built-in's.
+namespace {
+
+/// What a catalog product states about itself, inheriting nothing from its type.
+struct ProductFacts {
+    std::string type;   ///< The product's material type ("PLA")
+    int nozzle = 0;     ///< Recommended print temperature; 0 = the product states none
+    float max_flow = 0; ///< Max volumetric speed, mm³/s; 0 = the product states none
+};
+
+/// What the resident per-product index keeps about each catalog product.
+struct ProductIndex {
+    std::unordered_map<std::string, std::string> orca_ids;
+    std::unordered_map<std::string, ProductFacts> facts;
+};
+
+ProductFacts stated_facts(const nlohmann::json& p) {
+    ProductFacts t;
+    t.type = helix::json_util::safe_string(p, "type");
+    t.nozzle = get_int(p, "nozzle", 0);
+    t.max_flow = std::max(
+        0.0f, helix::json_util::read_field<float>(p, "max_volumetric_speed").value_or(0.0f));
+    return t;
+}
+
+/// The overlay replaces a built-in of the same id whole: it may have changed
+/// what the product is, so a field it leaves out is one it does not state,
+/// rather than one inherited from the built-in.
+ProductIndex product_index_from(const std::string& builtin_path, const std::string& overlay_path) {
+    ProductIndex index;
     std::unordered_map<std::string, std::string> by_product;
-    for (const auto& jp : read_products({builtin_path}))
-        by_product[helix::json_util::safe_string(jp, "id")] =
-            helix::json_util::safe_string(jp, "orca_id");
-    for (const auto& jp : read_products({overlay_path}))
-        by_product[helix::json_util::safe_string(jp, "id")] =
-            helix::json_util::safe_string(jp, "orca_id");
+    for (const auto* path : {&builtin_path, &overlay_path}) {
+        for (const auto& jp : read_products({*path})) {
+            std::string id = helix::json_util::safe_string(jp, "id");
+            if (id.empty())
+                continue;
+            by_product[id] = helix::json_util::safe_string(jp, "orca_id");
+            index.facts[std::move(id)] = stated_facts(jp);
+        }
+    }
 
     // An Orca id carried by more than one product names none of them exactly:
     // child Orca profiles inherit their parent's id, so a shared id can belong
@@ -304,41 +332,118 @@ FilamentCatalog::orca_id_map_from(const std::string& builtin_path,
             ++carriers[orca];
 
     // An id no Orca preset can match on the Moonraker path (a Bambu GF code, a
-    // display name) is no id at all: lane_data must not carry it (RFC 0001 §5).
-    std::unordered_map<std::string, std::string> out;
+    // display name) is no id at all: lane_data must not carry it (Lane Status Surface §5).
     for (auto& [id, orca] : by_product)
-        if (!id.empty() && carriers[orca] == 1 && is_usable_orca_filament_id(orca))
-            out.emplace(id, std::move(orca));
-    return out;
+        if (carriers[orca] == 1 && is_usable_orca_filament_id(orca))
+            index.orca_ids.emplace(id, std::move(orca));
+    return index;
 }
 
-namespace {
-std::mutex g_orca_ids_mutex;
-uint64_t g_orca_ids_generation = 0;
-std::shared_ptr<const std::unordered_map<std::string, std::string>> g_orca_ids;
+std::mutex g_product_index_mutex;
+uint64_t g_product_index_generation = 0;
+std::shared_ptr<const ProductIndex> g_product_index;
+
+std::shared_ptr<const ProductIndex> product_index() {
+    const uint64_t gen = g_user_overlay_generation.load(std::memory_order_acquire);
+    {
+        std::lock_guard<std::mutex> lock(g_product_index_mutex);
+        if (g_product_index && g_product_index_generation == gen)
+            return g_product_index;
+    }
+    // Built outside the lock, as in load_codes_cached(): the parse is the
+    // whole bundled catalog, and a racing build is wasted once, never wrong.
+    auto index = std::make_shared<const ProductIndex>(product_index_from(
+        first_existing(FilamentCatalog::builtin_candidate_paths()), first_existing(user_paths())));
+    std::lock_guard<std::mutex> lock(g_product_index_mutex);
+    g_product_index = index;
+    g_product_index_generation = gen;
+    return index;
+}
+
 } // namespace
+
+std::unordered_map<std::string, std::string>
+FilamentCatalog::orca_id_map_from(const std::string& builtin_path,
+                                  const std::string& overlay_path) {
+    return product_index_from(builtin_path, overlay_path).orca_ids;
+}
 
 std::string FilamentCatalog::orca_id_for(const std::string& catalog_id) {
     if (catalog_id.empty())
         return {};
-    const uint64_t gen = g_user_overlay_generation.load(std::memory_order_acquire);
-    std::shared_ptr<const std::unordered_map<std::string, std::string>> ids;
-    {
-        std::lock_guard<std::mutex> lock(g_orca_ids_mutex);
-        if (g_orca_ids && g_orca_ids_generation == gen)
-            ids = g_orca_ids;
-    }
-    if (!ids) {
-        // Built outside the lock, as in load_codes_cached(): the parse is the
-        // whole bundled catalog, and a racing build is wasted once, never wrong.
-        ids = std::make_shared<const std::unordered_map<std::string, std::string>>(orca_id_map_from(
-            first_existing(builtin_candidate_paths()), first_existing(user_paths())));
-        std::lock_guard<std::mutex> lock(g_orca_ids_mutex);
-        g_orca_ids = ids;
-        g_orca_ids_generation = gen;
-    }
-    auto it = ids->find(catalog_id);
-    return it == ids->end() ? std::string{} : it->second;
+    const auto index = product_index();
+    auto it = index->orca_ids.find(catalog_id);
+    return it == index->orca_ids.end() ? std::string{} : it->second;
+}
+
+namespace {
+/// What product @p catalog_id states, when it is a product of @p material: a
+/// pick of another material describes some earlier filament, not the one loaded.
+std::optional<ProductFacts> facts_for(const std::string& catalog_id, const std::string& material) {
+    if (catalog_id.empty() || material.empty())
+        return std::nullopt;
+    const auto index = product_index();
+    const auto it = index->facts.find(catalog_id);
+    if (it == index->facts.end() || !helix::text_io::equals_ignore_case(it->second.type, material))
+        return std::nullopt;
+    return it->second;
+}
+} // namespace
+
+int FilamentCatalog::product_nozzle_temp(const std::string& catalog_id,
+                                         const std::string& material) {
+    const auto f = facts_for(catalog_id, material);
+    return f ? f->nozzle : 0;
+}
+
+float FilamentCatalog::product_max_flow(const std::string& catalog_id,
+                                        const std::string& material) {
+    const auto f = facts_for(catalog_id, material);
+    return f ? f->max_flow : 0.0f;
+}
+
+namespace {
+/// The id scripts/import_orca_filaments.py#_slug gives a bundled product:
+/// "Generic" + "PLA Silk" is "generic-pla-silk", "PLA+" keeps its plus as "pla-plus".
+std::string bundled_product_id(std::string_view brand, std::string_view name) {
+    std::string out;
+    bool pending_sep = false;
+    const auto put = [&](unsigned char c) {
+        if (std::isalnum(c)) {
+            if (pending_sep && !out.empty())
+                out.push_back('-');
+            pending_sep = false;
+            out.push_back(static_cast<char>(std::tolower(c)));
+        } else {
+            pending_sep = true;
+        }
+    };
+    const auto put_all = [&](std::string_view text) {
+        for (unsigned char c : text) {
+            if (c == '+') {
+                pending_sep = true;
+                for (unsigned char p : std::string_view("plus"))
+                    put(p);
+                pending_sep = true;
+            } else {
+                put(c);
+            }
+        }
+    };
+    put_all(brand);
+    pending_sep = true;
+    put_all(name);
+    return out;
+}
+} // namespace
+
+std::string FilamentCatalog::generic_orca_id_for(std::string_view material,
+                                                 std::string_view match_type) {
+    if (match_type.empty())
+        return {};
+    if (std::string id = orca_id_for(bundled_product_id("Generic", material)); !id.empty())
+        return id;
+    return orca_id_for(bundled_product_id("Generic", match_type));
 }
 
 std::map<std::string, std::string> FilamentCatalog::load_user_orca_type_map() {
@@ -357,8 +462,8 @@ FilamentCatalog::load_user_orca_type_map_from(const std::string& path) {
     // the object form.
     if (!doc.is_object())
         return out;
-    auto it = doc.find("orca_type_map");
-    if (it == doc.end() || !it->is_object())
+    const auto* it = helix::json_util::find_object(doc, "orca_type_map");
+    if (!it)
         return out;
     for (const auto& [k, v] : it->items()) {
         if (v.is_string())
@@ -395,9 +500,10 @@ std::vector<nlohmann::json> FilamentCatalog::load_user_types() {
 
 std::vector<nlohmann::json> FilamentCatalog::load_user_types_from(const std::string& path) {
     nlohmann::json doc;
-    if (read_json_file(path, doc) == FileRead::Parsed && doc.is_object() && doc.contains("types") &&
-        doc["types"].is_array())
-        return object_entries(doc["types"], path.c_str());
+    if (read_json_file(path, doc) != FileRead::Parsed)
+        return {};
+    if (const auto* types = helix::json_util::find_array(doc, "types"))
+        return object_entries(*types, path.c_str());
     return {};
 }
 
@@ -638,7 +744,7 @@ std::vector<std::string> FilamentCatalog::all_families() const {
     for (const auto& p : products_) {
         insert_ci(keys, out, filament::display_family(p.type), filament::display_family(p.type));
     }
-    std::sort(out.begin(), out.end(), [](const std::string& a, const std::string& b) {
+    helix::sort_small(out.begin(), out.end(), [](const std::string& a, const std::string& b) {
         return tio::to_lower(a) < tio::to_lower(b);
     });
     return out;
@@ -660,7 +766,7 @@ FilamentCatalog::variants_in_family(const std::string& family) const {
         const std::string key = fv.label;
         insert_ci(keys, out, key, std::move(fv));
     }
-    std::sort(out.begin(), out.end(), [](const FamilyVariant& a, const FamilyVariant& b) {
+    helix::sort_small(out.begin(), out.end(), [](const FamilyVariant& a, const FamilyVariant& b) {
         if (a.label == "Basic" || b.label == "Basic") {
             return a.label == "Basic" && b.label != "Basic";
         }
@@ -672,6 +778,43 @@ FilamentCatalog::variants_in_family(const std::string& family) const {
         out.push_back({"Basic", family});
     }
     return out;
+}
+
+std::vector<std::string>
+FilamentCatalog::families_allowing(const std::vector<std::string>& allowed) const {
+    const std::optional<std::vector<std::string>> list = allowed;
+    std::set<std::string> covered;
+    std::vector<std::string> out;
+    for (const auto& family : all_families()) {
+        bool kept = false;
+        for (const auto& variant : variants_in_family(family)) {
+            if (type_allowed(list, variant.sample_type)) {
+                covered.insert(tio::to_lower(variant.sample_type));
+                kept = true;
+            }
+        }
+        if (kept) {
+            out.push_back(family);
+        }
+    }
+    std::set<std::string> keys;
+    for (const auto& family : out) {
+        keys.insert(tio::to_lower(family));
+    }
+    for (const auto& type : allowed) {
+        if (!covered.count(tio::to_lower(type))) {
+            insert_ci(keys, out, type, type);
+        }
+    }
+    return out;
+}
+
+bool type_allowed(const std::optional<std::vector<std::string>>& allowed, const std::string& type) {
+    if (!allowed) {
+        return true;
+    }
+    return std::any_of(allowed->begin(), allowed->end(),
+                       [&type](const std::string& a) { return tio::equals_ignore_case(a, type); });
 }
 
 std::vector<std::string> FilamentCatalog::brands_in_family(const std::string& family) const {
@@ -730,28 +873,28 @@ void sort_for_display(std::vector<const EffectiveFilament*>& products, const std
             return 2;
         return 1;
     };
-    std::stable_sort(products.begin(), products.end(),
-                     [&](const EffectiveFilament* a, const EffectiveFilament* b) {
-                         const int ta = tier_of(a);
-                         const int tb = tier_of(b);
-                         if (ta != tb)
-                             return ta < tb;
-                         if (ta == 0)
-                             return false;
-                         if (ta == 2) {
-                             const std::string ka = variant_key(a);
-                             const std::string kb = variant_key(b);
-                             if (ka != kb)
-                                 return ka < kb;
-                             const int ra = rank_of(a);
-                             const int rb = rank_of(b);
-                             if (ra != rb)
-                                 return ra < rb;
-                             if (ra != 1)
-                                 return false;
-                         }
-                         return tio::to_lower(a->name) < tio::to_lower(b->name);
-                     });
+    helix::sort_small(products.begin(), products.end(),
+                      [&](const EffectiveFilament* a, const EffectiveFilament* b) {
+                          const int ta = tier_of(a);
+                          const int tb = tier_of(b);
+                          if (ta != tb)
+                              return ta < tb;
+                          if (ta == 0)
+                              return false;
+                          if (ta == 2) {
+                              const std::string ka = variant_key(a);
+                              const std::string kb = variant_key(b);
+                              if (ka != kb)
+                                  return ka < kb;
+                              const int ra = rank_of(a);
+                              const int rb = rank_of(b);
+                              if (ra != rb)
+                                  return ra < rb;
+                              if (ra != 1)
+                                  return false;
+                          }
+                          return tio::to_lower(a->name) < tio::to_lower(b->name);
+                      });
 }
 
 } // namespace helix::printer

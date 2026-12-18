@@ -43,15 +43,19 @@ enum class Paint {
 };
 
 /// The paint for a tile with user colour @p rgb (0 = none) in @p state. The
-/// user's colour never replaces the unconfigured or locked look.
-Paint paint_for(uint32_t rgb, TileState state);
+/// user's colour never replaces the unconfigured or locked look, and never
+/// applies while the tile's icon keeps its own colors (@p icon_keeps_colors,
+/// from icon::keeps_own_colors), as the configure UI's disabled Color column
+/// says; the colour stays saved for a later icon that takes it.
+Paint paint_for(uint32_t rgb, TileState state, bool icon_keeps_colors);
 
 /// @p custom pulled toward @p muted_ref (the theme's muted text colour), so an
 /// inactive tile keeps its hue but drops to the weight of the theme's off state.
 lv_color_t muted(lv_color_t custom, lv_color_t muted_ref);
 
-/// Publish tile_color_swatch_color_<i> and tile_color_selected. Process
-/// lifetime; idempotent. Call before parsing XML that uses tile_color_grid.
+/// Publish tile_color_swatch_color_<i>, tile_color_selected and
+/// tile_color_icon_colors. Process lifetime; idempotent. Call before parsing XML
+/// that uses tile_color_grid.
 void register_subjects();
 
 /// Fill the swatches (the "no colour" entry shows the theme's secondary colour)
@@ -60,5 +64,10 @@ void publish_palette(uint32_t rgb);
 
 /// Ring @p rgb's swatch, or none when it is not in the palette.
 void publish_selection(uint32_t rgb);
+
+/// The icon the configure UI has selected: tile_color_icon_colors is 1 while it keeps
+/// its own colors (icon::keeps_own_colors), which disables the color grid and shows why.
+/// Call when the configure UI opens and whenever its icon changes.
+void publish_icon(const char* icon_name);
 
 } // namespace helix::tile_color

@@ -30,9 +30,7 @@ from pathlib import Path
 from typing import Optional
 
 
-# ---------------------------------------------------------------------------
 # Symbol table
-# ---------------------------------------------------------------------------
 
 class SymbolTable:
     """Parsed nm -nC output with binary-search lookup."""
@@ -126,9 +124,7 @@ class SymbolTable:
         return f"{name}+0x{offset:x}"
 
 
-# ---------------------------------------------------------------------------
 # Symbol cache
-# ---------------------------------------------------------------------------
 
 CACHE_DIR = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "helixscreen" / "symbols"
 R2_BASE_URL = os.environ.get("HELIX_R2_URL", "https://releases.helixscreen.org") + "/symbols"
@@ -139,7 +135,7 @@ GH_RELEASE_BASE = (
 # as the Thumb marker; nm addresses never do. Everything else (aarch64 pi, MIPS
 # k1/ad5x) is unaffected by the mask, but listing only the ARM32 targets keeps
 # the intent explicit.
-THUMB_PLATFORMS = frozenset({"ad5m", "cc1", "pi32"})
+THUMB_PLATFORMS = frozenset({"armv7", "ad5m", "cc1", "pi32"})
 
 
 def _http_download(url: str, dest: Path) -> Optional[int]:
@@ -155,6 +151,37 @@ def _http_download(url: str, dest: Path) -> Optional[int]:
         return -1
 
 
+# One build publishing a single binary for several boards. Which name a
+# version's symbol map carries depends on the release line: 1.1.x publishes
+# cc1.sym and ad5m.sym, 1.2 publishes the same CC1/AD5M binary once as
+# armv7.sym; the mips build likewise covers the K1 family and the AD5X.
+SHARED_BUILD_BOARDS = {
+    "armv7": ("cc1", "ad5m"),
+    "mips": ("k1", "ad5x"),
+}
+
+
+def symbol_platform_candidates(platform: str, board: Optional[str] = None) -> list[str]:
+    """Symbol map names to try for a crash, most specific first.
+
+    A board-named platform falls back to the shared build that covers it, and
+    a shared build's platform falls back to the crash's board, or to every board
+    it covers when the crash names none. A platform with a build of its own
+    (pi, pi32, k2, ...) has exactly one candidate.
+    """
+    candidates = [platform]
+    if platform in SHARED_BUILD_BOARDS:
+        boards = SHARED_BUILD_BOARDS[platform]
+        if not board:
+            candidates.extend(boards)
+        elif board in boards:
+            candidates.append(board)
+    for shared, boards in SHARED_BUILD_BOARDS.items():
+        if platform in boards:
+            candidates.append(shared)
+    return candidates
+
+
 class SymbolCache:
     """Downloads and caches symbol files from R2."""
 
@@ -166,7 +193,22 @@ class SymbolCache:
     def warnings(self) -> list[str]:
         return self._warnings
 
-    def get(self, version: str, platform: str) -> Optional[SymbolTable]:
+    def get(self, version: str, platform: str,
+            board: Optional[str] = None) -> Optional[SymbolTable]:
+        """The symbol map for a crash, under whichever name its version published.
+
+        Misses on a name the version never published are not reported when a
+        later candidate resolves.
+        """
+        warnings_before = len(self._warnings)
+        for candidate in symbol_platform_candidates(platform, board):
+            table = self._get_one(version, candidate)
+            if table is not None:
+                del self._warnings[warnings_before:]
+                return table
+        return None
+
+    def _get_one(self, version: str, platform: str) -> Optional[SymbolTable]:
         key = f"{version}/{platform}"
         if key in self._tables:
             return self._tables[key]
@@ -295,9 +337,7 @@ class SymbolCache:
         return False
 
 
-# ---------------------------------------------------------------------------
 # ASLR resolution
-# ---------------------------------------------------------------------------
 
 def symbols_are_absolute(symbols: Optional["SymbolTable"], load_base: int) -> bool:
     """Whether the symbol map already carries runtime addresses.
@@ -331,12 +371,10 @@ def is_static_platform(platform: str) -> bool:
     """
     # "mips" is the unified K1/AD5X build (static); "ad5x" stays for bundles
     # written by pre-unification builds still in the field.
-    return platform in ("ad5m", "ad5x", "mips", "cc1")
+    return platform in ("armv7", "ad5m", "ad5x", "mips", "cc1")
 
 
-# ---------------------------------------------------------------------------
 # memory_map parsing: handle binaries with multiple PT_LOAD r-xp segments
-# ---------------------------------------------------------------------------
 # A single `load_base` value can't resolve frames in binaries that mmap the
 # .text section at a file offset other than 0, or that have more than one
 # executable PT_LOAD segment (the snapmaker-u1 build, for example, maps
@@ -357,7 +395,7 @@ def parse_binary_segments(memory_map: list) -> list[tuple[int, int, int]]:
     segments in /proc/self/maps lines. Returns [] if no map data or no matches.
 
     Telemetry's `memory_map` field is already filtered to r-xp .so / helix-screen
-    lines (src/system/telemetry_manager.cpp:1217-1234), so we just match on path
+    lines (src/diagnostics/telemetry_manager.cpp:1217-1234), so we just match on path
     suffix here.
     """
     segments: list[tuple[int, int, int]] = []
@@ -429,7 +467,7 @@ def is_shared_lib_addr(addr: int, platform: str, load_base: int = 0,
     # subsystem dlopen()s libc.so, libresolv.so, libnss_dns.so at runtime.
     # Binary text is typically < 20MB starting at 0x10000.
     # NSS shared libs land at 0xa0000000+ on ARM32.
-    if platform in ("ad5m", "cc1"):
+    if platform in ("armv7", "ad5m", "cc1"):
         return addr >= 0x10000000
 
     # MIPS (unified K1/AD5X build, and legacy ad5x bundles): binary at
@@ -644,9 +682,7 @@ def resolve_backtrace(
     return frames
 
 
-# ---------------------------------------------------------------------------
 # Stack signature
-# ---------------------------------------------------------------------------
 
 def compute_signature(frames: list[dict]) -> str:
     """Hash resolved function names (no offsets) to group identical crashes.
@@ -704,9 +740,7 @@ def compute_signature(frames: list[dict]) -> str:
     return hashlib.sha256(sig_str.encode()).hexdigest()[:8]
 
 
-# ---------------------------------------------------------------------------
 # Event loading (reuses patterns from telemetry-analyze.py)
-# ---------------------------------------------------------------------------
 
 def find_project_root() -> Path:
     path = Path(__file__).resolve().parent
@@ -800,9 +834,7 @@ def load_events(
     return crashes, sessions, anomalies
 
 
-# ---------------------------------------------------------------------------
 # Platform resolution
-# ---------------------------------------------------------------------------
 
 def build_device_platform_map(sessions: list[dict]) -> dict[str, str]:
     """Map device_id → platform from session events."""
@@ -811,11 +843,20 @@ def build_device_platform_map(sessions: list[dict]) -> dict[str, str]:
         did = s.get("device_id")
         plat = (s.get("app") or {}).get("platform")
         if did and plat:
-            # Normalize rpi4_64bit → pi
-            if plat == "rpi4_64bit":
-                plat = "pi"
-            device_map[did] = plat
+            device_map[did] = _normalize_platform(plat)
     return device_map
+
+
+def _normalize_platform(plat: str) -> str:
+    return "pi" if plat == "rpi4_64bit" else plat
+
+
+def session_platform(session: Optional[dict]) -> str:
+    """The build a session ran, or "" when the session does not say."""
+    if not session:
+        return ""
+    plat = (session.get("app") or {}).get("platform") or session.get("app_platform") or ""
+    return _normalize_platform(plat)
 
 
 def get_platform(
@@ -823,9 +864,16 @@ def get_platform(
     device_map: dict[str, str],
     override: Optional[str] = None,
 ) -> str:
-    """Determine platform for a crash event."""
+    """Determine platform for a crash event.
+
+    The crash's own `app_platform` names the build that crashed; the device's
+    session map only knows its latest build, which differs after an update.
+    """
     if override:
         return override
+    own = _normalize_platform(crash.get("app_platform") or "")
+    if own:
+        return own
     did = crash.get("device_id", "")
     if did in device_map:
         return device_map[did]
@@ -840,9 +888,7 @@ def get_platform(
     return detect_platform_from_addrs(addrs)
 
 
-# ---------------------------------------------------------------------------
 # Analysis
-# ---------------------------------------------------------------------------
 
 def analyze_crashes(
     crashes: list[dict],
@@ -871,7 +917,7 @@ def analyze_crashes(
         timestamp = crash.get("timestamp", "")
 
         # Get symbols
-        symbols = symbol_cache.get(version, platform)
+        symbols = symbol_cache.get(version, platform, crash.get("app_board"))
 
         # Resolve backtrace
         load_base = crash.get("load_base")
@@ -957,9 +1003,7 @@ def analyze_crashes(
     }
 
 
-# ---------------------------------------------------------------------------
 # Anomaly events (error_encountered with code=bg_tok_expired_check, etc.)
-# ---------------------------------------------------------------------------
 
 import re as _re
 _LR_RE = _re.compile(r"\blr=0x([0-9a-fA-F]+)")
@@ -967,7 +1011,7 @@ _BT_RE = _re.compile(r"\bbt=([0-9a-fA-Fx,]+)")
 _ANCHOR_RE = _re.compile(r"\bruntime_anchor=0x([0-9a-fA-F]+)")
 
 
-_ZERO_BASE_PLATFORMS = frozenset({"ad5m", "cc1"})
+_ZERO_BASE_PLATFORMS = frozenset({"armv7", "ad5m", "cc1"})
 
 
 def _derive_anomaly_base(
@@ -1132,7 +1176,7 @@ def analyze_anomalies(
         platform = platform_override
         if not platform:
             did = ev.get("device_id", "")
-            platform = device_platform_map.get(did, "")
+            platform = session_platform(sess) or device_platform_map.get(did, "")
             if not platform and bt_hex:
                 # Heuristic from the LR/bt addresses themselves
                 addrs = []
@@ -1145,7 +1189,8 @@ def analyze_anomalies(
             if not platform:
                 platform = "unknown"
 
-        symbols = symbol_cache.get(version, platform)
+        board = (sess or {}).get("app_board") or None
+        symbols = symbol_cache.get(version, platform, board)
 
         # Derive ASLR base honestly (static→0, PIE w/o anchors→None). Never
         # let resolve_backtrace's auto-detect fire on anomaly addresses —
@@ -1306,9 +1351,7 @@ def format_anomalies_terminal(result: dict, detail: bool = False) -> str:
     return "\n".join(lines)
 
 
-# ---------------------------------------------------------------------------
 # Output formatting
-# ---------------------------------------------------------------------------
 
 def format_frame(frame: dict, index: int) -> str:
     """Format a single backtrace frame."""
@@ -1417,9 +1460,7 @@ def _fmt_duration(seconds) -> str:
     return f"{seconds / 3600:.1f}hr"
 
 
-# ---------------------------------------------------------------------------
 # CLI
-# ---------------------------------------------------------------------------
 
 def main():
     parser = argparse.ArgumentParser(

@@ -32,7 +32,7 @@ It follows the standard OverlayBase lifecycle and uses the `overlay_panel` XML c
 | `ui_xml/printer_manager_overlay.xml` | Declarative layout (3 sections) |
 | `tests/unit/test_printer_manager_overlay.cpp` | Unit tests |
 | `include/printer_image_manager.h` | Image import/conversion/selection |
-| `src/system/printer_image_manager.cpp` | PNG/JPEG to LVGL .bin pipeline |
+| `src/content/printer_image_manager.cpp` | PNG/JPEG to LVGL .bin pipeline |
 | `include/ui_overlay_printer_image.h` | Image picker overlay |
 | `src/ui/printers/ui_overlay_printer_image.cpp` | Image picker implementation |
 | `ui_xml/printer_image_overlay.xml` | Image picker layout (list + preview) |
@@ -326,8 +326,10 @@ The printer database (`assets/config/printer_database.json`) is the source of tr
 | `image` | PNG filename in `assets/images/printers/` |
 | `image_variants` | Optional ordered list of alternate images chosen by detected hardware, e.g. `[{"when": {"filament_system": "cfs"}, "image": "creality-k2-cfs.png"}]`. See [Image Lookup](#image-lookup) |
 | `print_start_profile` | Profile for print start phase detection |
-| `z_offset_calibration_strategy` | Z-offset calibration approach: `probe_calibrate`, `endstop`, or `firmware_managed` (HelixScreen offers no Save step of its own). Omit to derive from probe presence. Separate from *where the value is stored* - see `include/z_offset_persistence.h` |
+| `heater_power` | Stock heater wattage for the MPC prompt: `{"extruder": {"watts": 60, "source": "<https url>", "confidence": "high"\|"medium"}}`. Only `high` pre-fills; `medium` is a suggestion. Omit a printer rather than guess; omit `heater_bed` for AC beds whose wattage depends on mains voltage. Validated by `[heater_power]` in `tests/unit/test_printer_database_evidence.cpp` |
+| `z_offset_calibration_strategy` | Z-offset calibration approach: `probe_calibrate`, `endstop`, or `firmware_managed` (HelixScreen offers no Save step of its own). Omit to derive it from what holds Z0 (`resolve_z_offset_calibration_strategy()`, `docs/devel/Z_OFFSET_PERSISTENCE.md` § "Picking the calibration strategy"). Separate from *where the value is stored* - see `include/z_offset_persistence.h` |
 | `z_offset_persists` | `false` on a `firmware_managed` printer whose firmware does not persist a `SET_GCODE_OFFSET` adjustment, so Print Tune calls the adjustment temporary instead of auto-saved. Omit (default `true`) when the firmware persists it. An installed persistence provider (`include/z_offset_persistence.h`) counts as persisting whatever this says. |
+| `z_offset_save` | Where a Save writes the machine-wide offset on a `firmware_managed` printer whose firmware keeps no adjustment: `probe` (the probe's `z_offset`, via `Z_OFFSET_APPLY_PROBE`) or `endstop`. Calibration stays firmware-managed. Omit when the firmware persists the offset or nothing can (`resolve_z_offset_save_strategy()`). |
 | `tool_change_resets_z_offset` | `true` when activating a tool re-applies that head's stored gcode offset absolutely, replacing any adjustment; Print Tune then says a tool change resets it. Omit (default `false`) otherwise, including klipper-toolchanger, whose tool offsets leave the babystep alone. |
 | `hide_manual_z_calibration` | `true` when the printer's `CALIBRATE_TOOL_OFFSETS` routine sets every tool's Z, the reference tool included, so the manual Z calibration (paper test) entries step aside. Omit (default `false`) for a stock klipper-toolchanger, whose example macro measures the other tools against T0 and writes nothing for T0. Independent of `z_offset_calibration_strategy`: the result may still need `SAVE_CONFIG`. |
 | `heuristics` | Array of detection rules with confidence scores |
@@ -358,7 +360,7 @@ Detection scores are combined across multiple heuristics. A confidence of >= 70 
 `PrinterDetector::get_image_for_printer(name)` returns the `image` field for a given printer name. Note: there is no `PrinterDatabase` class -- the printer database is a JSON file (`assets/config/printer_database.json`) accessed through `PrinterDetector` static methods. The two-argument overload, `get_image_for_printer(name, facts)`, applies `image_variants`. `helix::printer_images::get_best_image_for_file()` then resolves a filename to an LVGL path, preferring pre-rendered `.bin` files.
 
 **What the connected printer shows** comes from one resolver,
-`src/system/printer_image_manager.cpp#get_displayed_image_path`: the
+`src/content/printer_image_manager.cpp#get_displayed_image_path`: the
 user's chosen image (`custom:` or `shipped:`) if there is one, else
 `get_detected_image_path()`, the configured printer type's image after `image_variants`.
 The home widget, the printer manager, the screensavers, the image picker's Auto-Detect
@@ -381,7 +383,7 @@ A condition key or value the build does not know makes its variant never match, 
 entry degrades to its plain image; the `[printer_database][schema]` test fails on one, and
 `scripts/check_printer_images.py` fails on a variant image that is not on disk. A new
 condition is a new `HardwareFacts` field, a branch in `condition_holds()`, and its
-gathering in `PrinterImageManager` (`src/system/printer_image_manager.cpp#detected_hardware_facts`). The home widget re-resolves when AmsState's
+gathering in `PrinterImageManager` (`src/content/printer_image_manager.cpp#detected_hardware_facts`). The home widget re-resolves when AmsState's
 backend count, type or data revision changes, or the enclosure-top or chamber-heater subject does, so a filament system whose units report in after connect switches the
 image live, and one whose units drop back to disconnected switches it back; a top fitted or lifted off, or a heater assigned by hand, does the same. Conditions in one `when` all have to hold; to show one image when either of two facts holds, list two variants naming the same image. Each variant image needs its own `regions.json` entry for the callout chips.
 
@@ -508,6 +510,6 @@ Tests cover:
 
 ## Multi-Printer Management
 
-A **Manage Printers** button always appears in the Printer Manager overlay's header bar: the labelled `action_button` in landscape, the round `printer_3d` icon `action_icon_button` in portrait, where the label would crowd out the title. This navigates to the Printer List overlay for switching, adding, and deleting printers.
+A **Manage Printers** button always appears in the Printer Manager overlay's header bar: `btn_manage_printers`, a `header_action` that shows its `printer_3d` icon and label, and folds to the icon alone on micro and tiny screens and in portrait below the large breakpoint, where the label would crowd out the title. This navigates to the Printer List overlay for switching, adding, and deleting printers.
 
 See [Multi-Printer Management](MULTI_PRINTER.md) for the full developer guide on the multi-printer system.

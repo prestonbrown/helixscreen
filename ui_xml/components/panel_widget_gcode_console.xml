@@ -10,13 +10,14 @@
     <prop name="tile_label_subject" type="string" default=""/>
     <prop name="tile_dir_subject" type="string" default=""/>
     <prop name="tile_target_subject" type="string" default=""/>
-    <!-- 0 = icon tile, 1 = output tail with nothing to show yet, 2 = output tail -->
-    <prop name="tail_view_subject" type="string" default=""/>
+    <!-- This copy's subject prefix. <inst>_tail_view: 0 = icon tile, 1 = output
+         tail with nothing to show yet, 2 = output tail -->
+    <prop name="inst" type="string" default=""/>
   </api>
   <view name="panel_widget_gcode_console"
         extends="lv_obj" height="100%" flex_grow="1" style_pad_all="0" scrollable="false">
     <lv_obj name="gcode_console_icon_face" width="100%" height="100%" style_pad_all="0" scrollable="false">
-      <bind_flag_if_not_eq subject="$tail_view_subject" flag="hidden" ref_value="0"/>
+      <bind_flag_if_not_eq subject="${inst}_tail_view" flag="hidden" ref_value="0"/>
       <home_action_tile width="100%"
                         height="100%" icon="console" icon_variant="secondary" label="Console"
                         callback="gcode_console_clicked_cb" button_name="gcode_console_button" icon_name="console_icon"
@@ -29,11 +30,11 @@
             width="100%" height="100%" style_pad_all="#space_sm" scrollable="false" clickable="true" hidden="true"
             style_radius="#border_radius">
       <style name="styles.press_wash" selector="pressed"/>
-      <bind_flag_if_eq subject="$tail_view_subject" flag="hidden" ref_value="0"/>
+      <bind_flag_if_eq subject="${inst}_tail_view" flag="hidden" ref_value="0"/>
       <event_cb trigger="clicked" callback="gcode_console_clicked_cb"/>
       <text_muted name="gcode_console_tail_empty"
                   width="100%" align="center" text="No output yet" style_text_align="center" event_bubble="true">
-        <bind_flag_if_not_eq subject="$tail_view_subject" flag="hidden" ref_value="1"/>
+        <bind_flag_if_not_eq subject="${inst}_tail_view" flag="hidden" ref_value="1"/>
       </text_muted>
       <lv_obj name="gcode_console_tail_rows"
               width="100%" height="100%" style_pad_all="0" style_pad_gap="0" flex_flow="column"

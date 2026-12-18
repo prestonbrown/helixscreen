@@ -41,26 +41,6 @@ race:lv_thread_sync_signal
 # (scripts/tsan_resplit_shard.sh), and only the pieces that still abort go
 # unchecked. See prestonbrown/helixscreen#1293.
 
-# spdlog default-logger swap while background threads log.
-#
-# Several tests swap the process-global default logger mid-run to capture output:
-# test_keyboard_password_logging.cpp via helix::logging::init() for a clean ring
-# buffer, and test_split_button.cpp's SplitButtonLogCapture via
-# spdlog::set_default_logger() directly. Meanwhile the shared HttpExecutor pool
-# logs from its own threads, and spdlog::default_logger_raw() reads that pointer
-# without the registry mutex by design - it is the documented fast path - so
-# swapping the default logger while other threads log races by construction.
-#
-# Suppressed rather than fixed because production never does it: logging is
-# initialised once during startup before any thread exists (Application's
-# init_early), and the watchdog does the same in its own process.
-#
-# Scoped to the registry setter rather than to any one caller: the first attempt
-# named helix::logging::init and silenced only that test, leaving the identical
-# race from SplitButtonLogCapture reporting. Races elsewhere in spdlog still
-# report.
-race:spdlog::details::registry::set_default_logger
-
 # libhv's response writer refcount.
 #
 # ScreenHttpServer holds an HttpResponseWriterPtr per open stream, and HttpHandler
@@ -78,3 +58,16 @@ race:HttpHandler::~HttpHandler
 # request_scan() starts through the mock; WiFiManagers tests own are destroyed and
 # joined normally.
 thread:helix::WiFiManager::request_scan
+
+# lv_tick_get() without a tick callback.
+#
+# With no lv_tick_set_cb(), lv_tick_get() writes sys_irq_flag on every read: a
+# retry loop meant for an interrupt that calls lv_tick_inc(). The test binary
+# has no display driver and feeds the clock through lv_tick_inc(), so it takes
+# that path, and a background thread that reads the clock (the recovery
+# suppression deadline, set from KlipperConfigEditor's restart worker) races
+# the main thread's own reads on that flag. The app's TSAN build loads this file
+# too; there, as in every shipped build, the display driver (fbdev, DRM, SDL,
+# Wayland) installs a tick callback, lv_tick_get() is a plain call to it and
+# writes nothing, so this entry matches nothing the app does.
+race:lv_tick_get

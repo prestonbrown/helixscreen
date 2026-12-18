@@ -6,7 +6,8 @@
  * @brief Test mode flags and mock backend selection at runtime
  *
  * @pattern Runtime conditionals instead of compile-time #ifdefs
- * @threading Set once at startup; read-only thereafter
+ * @threading Set once at startup; read-only thereafter, except `sim_speedup`,
+ *            which mock workers read while tests reassign the whole struct
  *
  * @see should_mock_wifi(), should_mock_moonraker() for mock selection pattern
  */
@@ -14,6 +15,7 @@
 #pragma once
 
 #include "env_knobs.h"
+#include "relaxed_atomic.h"
 
 #include <cstdio>      // For snprintf in get_default_test_file_path()
 #include <cstdlib>     // For getenv in should_mock_remote_printer()
@@ -107,7 +109,9 @@ struct RuntimeConfig {
         -1; ///< G-code render mode override (-1=use settings, 0=auto, 1=3D, 2=2D)
 
     // Mock simulation options
-    double sim_speedup = 1.0;    ///< Simulation speedup factor (--sim-speed, requires --test)
+    /// Simulation speedup factor (--sim-speed, requires --test). Atomic because
+    /// mock worker threads read it through `helix::sim::SimSpeed::global()`.
+    helix::RelaxedAtomic<double> sim_speedup = 1.0;
     int mock_ams_gate_count = 4; ///< Number of gates for mock AMS (HELIX_AMS_GATES env var)
 
     // Development/debugging options
@@ -135,7 +139,9 @@ struct RuntimeConfig {
      * @brief Check if debug touch visualization is enabled
      *
      * When enabled, a ripple effect is drawn at each touch point for debugging
-     * touch accuracy and hit areas. Enabled via --debug-touches flag.
+     * touch accuracy and hit areas. Enabled by the --debug-touches flag, by
+     * HELIX_DEBUG_TOUCH or HELIX_DEBUG_TOUCHES in the environment, or by the
+     * settings_debug_touches setting.
      *
      * @return true if debug touch visualization is enabled
      */
@@ -233,6 +239,36 @@ struct RuntimeConfig {
     }
 
     /**
+     * @brief Whether the mock Moonraker plays dead, and how
+     *
+     * HELIX_MOCK_MOONRAKER_DOWN under --test: the mock never connects and reports
+     * the outage escalated, the outage monitor reads "no Moonraker process, port
+     * refused, booted long ago", and the restart script is simulated: nothing runs.
+     * "unsupported" also answers the restart check with "no known way".
+     * @return "restart", "unsupported", or "" when off (unset, "0", or not --test)
+     */
+    std::string mock_moonraker_down() const {
+        if (!test_mode)
+            return {};
+        const char* v = std::getenv("HELIX_MOCK_MOONRAKER_DOWN");
+        if (!v || !*v || std::string(v) == "0")
+            return {};
+        return std::string(v) == "unsupported" ? "unsupported" : "restart";
+    }
+
+    /**
+     * @brief Whether a chamber air accessory's first-fit notice may show.
+     *
+     * A mock run starts from an empty config and reports the accessory fitted,
+     * so every run would be its first fit and open two modals over whatever a
+     * screenshot or ctl script is driving. Test mode counts the notice as shown
+     * unless HELIX_MOCK_CHAMBER_AIR_NOTICE asks for it.
+     */
+    bool should_show_chamber_air_first_fit() const {
+        return !test_mode || helix::env_flag("HELIX_MOCK_CHAMBER_AIR_NOTICE");
+    }
+
+    /**
      * @brief Check if USB should use mock implementation
      * @return true if test mode is enabled
      */
@@ -283,6 +319,9 @@ struct RuntimeConfig {
     constexpr bool should_mock_sensors() const {
         return false;
     }
+    constexpr bool should_show_chamber_air_first_fit() const {
+        return true;
+    }
 #endif
 
     /**
@@ -323,6 +362,22 @@ struct RuntimeConfig {
      * @return true if the generic runout modal should be displayed
      */
     bool should_show_runout_modal() const;
+
+    enum class RunoutModalGate {
+        Show,
+        Suppress,
+        /// The backend raises its own runout fault during a job; the guidance on a
+        /// paused print waits for it (helix::runout_ownership).
+        AwaitBackendFault,
+    };
+
+    /**
+     * @brief should_show_runout_modal()'s answer, with the reason it holds the modal.
+     *
+     * AwaitBackendFault for a backend declaring raises_runout_fault_during_job;
+     * Suppress for every other reason should_show_runout_modal() says false.
+     */
+    RunoutModalGate runout_modal_gate() const;
 };
 
 /**

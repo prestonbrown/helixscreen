@@ -4,7 +4,21 @@
 <!-- Theme Colors Editor Overlay - Secondary panel for detailed color editing -->
 <!-- Navigation: Settings → Appearance → Theme Colors → Edit Colors → (this) -->
 <component>
+  <consts>
+    <px name="theme_roles_w_micro" value="190"/>
+    <px name="theme_roles_w_tiny" value="170"/>
+    <px name="theme_roles_w_small" value="180"/>
+    <px name="theme_roles_w_medium" value="190"/>
+    <px name="theme_roles_w_large" value="230"/>
+  </consts>
   <styles>
+    <!-- Bound, never inline: an inline flex_flow would outrank both. -->
+    <style name="colors_stacked" layout="flex" flex_flow="column"/>
+    <style name="colors_beside" layout="flex" flex_flow="row"/>
+    <style name="roles_row" width="100%" height="content" layout="flex" flex_flow="row"/>
+    <style name="roles_column" width="#theme_roles_w" height="100%" layout="flex" flex_flow="column"/>
+    <style name="picker_below" width="100%" height="0"/>
+    <style name="picker_beside" width="0" height="100%"/>
     <!-- 480x272 tightens every inset one step so the swatch grid and the
          pinned action row share the 272px; the other tiers keep the standard
          spacing. -->
@@ -14,47 +28,51 @@
            pad_left="#space_md" pad_right="#space_md" pad_top="#space_xs" pad_bottom="#space_sm" pad_gap="#space_xs"/>
     <style name="editor_swatches_micro"
            pad_left="#space_xs" pad_right="#space_xs" pad_top="0" pad_bottom="#space_xs" pad_gap="#space_xxs"/>
-    <style name="editor_actions"
-           pad_left="#space_lg" pad_right="#space_lg" pad_top="#space_lg" pad_bottom="#space_lg" pad_gap="#space_md"/>
-    <style name="editor_actions_micro"
-           pad_left="#space_sm" pad_right="#space_sm" pad_top="#space_xs" pad_bottom="#space_xs" pad_gap="#space_xs"/>
   </styles>
   <view name="theme_editor_overlay"
         extends="overlay_panel" title="Edit Theme Colors" title_subject="theme_editor_title" bg_color="#screen_bg"
         back_button_callback="on_theme_back_clicked">
+    <!-- The picker's Grid | Sliders switch. The selected role bar is the
+         readout (name, hex and color), so the picker shows none. Save is the
+         header's action; Reset and Save As New are behind the more button. -->
+    <overlay_panel-actions>
+      <header_action name="btn_theme_more" icon="dots_vertical" callback="on_theme_more_clicked"/>
+      <header_action name="btn_theme_save" text="Save" role="primary" callback="on_theme_save_clicked">
+        <bind_state_if_eq subject="theme_editor_dirty" state="disabled" ref_value="0"/>
+      </header_action>
+    </overlay_panel-actions>
+    <header_bar-header_content style_pad_gap="#space_sm">
+      <color_picker_tabs/>
+    </header_bar-header_content>
     <!-- Content Area - no padding, rows handle their own -->
-    <lv_obj name="overlay_content" width="100%" flex_grow="1" style_pad_top="0" scrollable="true" flex_flow="column">
+    <overlay_panel-overlay_content style_pad_top="0" scrollable="true" flex_flow="column">
       <bind_style_if_eq name="editor_content_micro" subject="ui_breakpoint" ref_value="0"/>
       <bind_style_if_ge name="editor_content" subject="ui_breakpoint" ref_value="1"/>
-      <!-- ================================================================== -->
-      <!-- THEME COLORS -->
-      <!-- ================================================================== -->
-      <setting_section_header title="THEME COLORS" icon="tune"/>
-      <!-- One card per theme colour, two to a row. The card is the touch
-           target (the swatch's index is its palette slot; the click handler
-           reads it from user_data), kept at the touch-target floor by
-           min_height so the smaller discs' cards still land a finger. -->
-      <lv_obj name="theme_swatch_list"
-              width="100%" height="content" scrollable="false" flex_flow="row_wrap"
-              style_flex_main_place="space_between">
+      <!-- The theme's 16 roles as color bars beside the picker (a column from the
+           small class up; a sideways row above it at 480x272). It fills the
+           view; the style properties follow below it. Tapping a bar edits that
+           role; the picker repaints it and the theme previews it live. -->
+      <lv_obj name="theme_colors"
+              width="100%" height="100%" style_bg_opa="0" style_border_width="0" scrollable="false" clickable="false">
+        <bind_style_if_eq name="colors_stacked" subject="ui_breakpoint" ref_value="0"/>
+        <bind_style_if_ge name="colors_beside" subject="ui_breakpoint" ref_value="1"/>
         <bind_style_if_eq name="editor_swatches_micro" subject="ui_breakpoint" ref_value="0"/>
         <bind_style_if_ge name="editor_swatches" subject="ui_breakpoint" ref_value="1"/>
-        <repeat count="16">
-          <ui_card width="49%"
-                   height="content" flex_flow="row" style_pad_all="#space_xs" style_pad_gap="#space_xs"
-                   style_radius="#border_radius_small" style_flex_cross_place="center"
-                   style_min_height="#touch_target_min" clickable="true">
-            <color_swatch name="swatch_${i}"
-                          index="${i}" color_subject="theme_editor_role_color_${i}" size="#theme_swatch_size" reach="0"
-                          hit="0" callback="on_theme_swatch_clicked"/>
-            <lv_obj width="0"
-                    height="content" flex_grow="1" flex_flow="column" style_pad_all="0" style_pad_gap="#space_xs"
-                    scrollable="false" clickable="false" event_bubble="true">
-              <text_small bind_text="swatch_${i}_desc" clickable="false" event_bubble="true"/>
-            </lv_obj>
-            <event_cb trigger="clicked" callback="on_theme_swatch_clicked" user_data="${i}"/>
-          </ui_card>
-        </repeat>
+        <lv_obj name="theme_role_list"
+                style_pad_all="#space_xxs" style_pad_gap="#space_xs" style_bg_opa="0" style_border_width="0"
+                scrollable="true" scrollbar_mode="off" clickable="false">
+          <bind_style_if_eq name="roles_row" subject="ui_breakpoint" ref_value="0"/>
+          <bind_style_if_ge name="roles_column" subject="ui_breakpoint" ref_value="1"/>
+          <repeat count="16">
+            <theme_role_bar name="role_${i}" index="${i}"/>
+          </repeat>
+        </lv_obj>
+        <lv_obj name="theme_picker"
+                flex_grow="1" style_pad_all="0" style_bg_opa="0" style_border_width="0" scrollable="false"
+                clickable="false">
+          <bind_style_if_eq name="picker_below" subject="ui_breakpoint" ref_value="0"/>
+          <bind_style_if_ge name="picker_beside" subject="ui_breakpoint" ref_value="1"/>
+        </lv_obj>
       </lv_obj>
       <!-- ================================================================== -->
       <!-- STYLE PROPERTIES -->
@@ -65,6 +83,24 @@
                           label="Border Radius" icon="cube" description="Corner roundness" min="0" max="7" value="3"
                           value_subject="theme_editor_radius_name" value_format="%s" min_icon="minus" max_icon="plus"
                           callback="on_theme_property_changed" user_data="border_radius"/>
+
+      <setting_dropdown_row name="row_button_style"
+                            label="Button Style" icon="palette" description="How action buttons are drawn"
+                            options="Solid&#10;Tonal&#10;Tinted&#10;Outline"
+                            options_tag="Solid&#10;Tonal&#10;Tinted&#10;Outline"
+                            bind_selected="theme_editor_button_style" callback="on_theme_button_style_changed"/>
+
+      <setting_slider_row name="row_button_radius"
+                          label="Button Radius" icon="cube_outline" description="Button corner roundness" min="0"
+                          max="7" value="3" value_subject="theme_editor_button_radius_name" value_format="%s"
+                          min_icon="minus" max_icon="plus" callback="on_theme_property_changed"
+                          user_data="button_radius"/>
+
+      <setting_dropdown_row name="row_progress_style"
+                            label="Progress Style" icon="progress_clock" description="How progress bars are drawn"
+                            options="Gradient&#10;Flat&#10;Glow&#10;Glass"
+                            options_tag="Gradient&#10;Flat&#10;Glow&#10;Glass"
+                            bind_selected="theme_editor_progress_style" callback="on_theme_progress_style_changed"/>
 
       <setting_slider_row name="row_border_width"
                           label="Border Width" icon="ruler" description="Default border thickness" min="0" max="6"
@@ -82,27 +118,18 @@
                           min="0" max="50" value="0" value_subject="theme_editor_shadow" min_icon="minus"
                           max_icon="plus" callback="on_theme_property_changed" user_data="shadow"/>
 
-    </lv_obj>
-    <!-- ================================================================== -->
-    <!-- ACTION BUTTONS: pinned below the scroller, so Reset / Save As / Save
-         stay reachable however long the colour list above scrolls. -->
-    <!-- ================================================================== -->
-    <lv_obj name="action_buttons" width="100%" height="content" flex_flow="row" scrollable="false">
-      <bind_style_if_eq name="editor_actions_micro" subject="ui_breakpoint" ref_value="0"/>
-      <bind_style_if_ge name="editor_actions" subject="ui_breakpoint" ref_value="1"/>
+      <setting_slider_row name="row_widget_spacing"
+                          label="Widget Spacing" icon="arrow_left_right" description="Gap between home screen widgets"
+                          min="0" max="2" value="0" value_subject="theme_editor_spacing_name" value_format="%s"
+                          min_icon="minus" max_icon="plus" callback="on_theme_property_changed"
+                          user_data="widget_spacing"/>
 
-      <ui_button name="btn_reset" height="#button_height" text="Reset" variant="secondary" flex_grow="1">
-        <event_cb trigger="clicked" callback="on_theme_reset_clicked"/>
-      </ui_button>
+      <setting_toggle_row name="row_separate_cards"
+                          label="Separate Cards" icon="view_dashboard"
+                          description="Give each home screen widget its own card" subject="theme_editor_separate_cards"
+                          callback="on_theme_separate_cards_changed"/>
 
-      <ui_button name="btn_save_as" height="#button_height" text="Save As New" variant="secondary" flex_grow="1">
-        <event_cb trigger="clicked" callback="on_theme_save_as_clicked"/>
-      </ui_button>
+    </overlay_panel-overlay_content>
 
-      <ui_button name="btn_save" height="#button_height" text="Save" variant="primary" flex_grow="1">
-        <bind_state_if_eq subject="theme_editor_dirty" state="disabled" ref_value="0"/>
-        <event_cb trigger="clicked" callback="on_theme_save_clicked"/>
-      </ui_button>
-    </lv_obj>
   </view>
 </component>

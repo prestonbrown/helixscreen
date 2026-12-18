@@ -35,6 +35,7 @@
 #include "helix-xml/src/xml/lv_xml.h"
 #include "panel_widget_manager.h"
 #include "printer_state.h"
+#include "printer_temperature_state.h"
 #include "runtime_config.h"
 #include "src/ui/panel_widgets/print_status_widget.h"
 #include "theme_manager.h"
@@ -63,7 +64,6 @@ struct AuthoredAnchor {
 class DefaultPlacementFixture : public LVGLUITestFixture {
   public:
     ~DefaultPlacementFixture() override {
-        PrintStatusWidget::destroy_formatter_for_test();
         ToolState::instance().deinit_subjects();
         helix::ui::UpdateQueue::instance().drain_until_empty();
         if (lv_display_t* d = lv_display_get_default()) {

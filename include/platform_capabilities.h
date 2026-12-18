@@ -13,19 +13,17 @@
  * Usage:
  * @code
  *   auto caps = PlatformCapabilities::detect();
- *   if (caps.supports_charts) {
- *       // Show frequency response chart
- *   } else {
- *       // Show table fallback
+ *   if (caps.tier == PlatformTier::EMBEDDED) {
+ *       // Keep to what the smallest tier can afford
  *   }
  * @endcode
- *
- * @see docs/INPUT_SHAPING_IMPLEMENTATION.md for design rationale
  */
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
+#include <vector>
 
 namespace helix {
 
@@ -38,15 +36,15 @@ namespace helix {
 enum class PlatformTier {
     /**
      * EMBEDDED: Very constrained hardware
-     * - RAM < 512MB OR single core
-     * - No charts, table view only
+     * - RAM < 512MB OR single core (or none detected)
+     * - Charts capped at 50 points, no animations
      * - Examples: AD5M printer, older SBCs
      */
     EMBEDDED,
 
     /**
      * BASIC: Mid-range embedded hardware
-     * - RAM 512-767 MB OR 2-3 cores
+     * - Not EMBEDDED, and RAM 512-767 MB OR 2-3 cores
      * - Simplified charts (50 points), no animations
      * - Examples: 512 MB boards, 2-3 core boards
      */
@@ -67,11 +65,17 @@ enum class PlatformTier {
 struct CpuInfo {
     int core_count = 0;    ///< Number of logical CPU cores
     float bogomips = 0.0f; ///< BogoMIPS value (approximate speed indicator)
-    int cpu_mhz = 0;       ///< CPU frequency in MHz (if available)
     /// Every core reported is one of Arm's in-order efficiency designs (Cortex-A5,
     /// A7, A35, A53, A55, A510, A520), read from "CPU implementer" and "CPU part".
     /// False when any core is another design or no core names one (x86, MIPS).
     bool efficiency_cores_only = false;
+    /// The cores are not all one design (big.LITTLE and the like): two cores name a different
+    /// implementer or part.
+    bool mixed_cores = false;
+    /// On mixed cores, the processor numbers of the cores that are not in-order efficiency
+    /// designs, when every core is an Arm design and both kinds are present; empty otherwise,
+    /// including mixed cores whose faster kind cannot be told from their parts.
+    std::vector<int> fast_cpus;
     /// Human-readable CPU name. Which key carries it is architecture-specific
     /// ("model name" on x86, "Hardware" on ARM, "cpu model" on MIPS), so the
     /// parser tries each; "" when none of them appears.
@@ -85,27 +89,21 @@ struct CpuInfo {
  * Use detect() for runtime detection or from_metrics() for testing.
  */
 struct PlatformCapabilities {
-    // ========================================================================
     // Detected hardware metrics
-    // ========================================================================
 
     size_t total_ram_mb = 0;            ///< Total RAM in MB from /proc/meminfo
     int cpu_cores = 0;                  ///< Number of CPU cores from /proc/cpuinfo
     float bogomips = 0.0f;              ///< BogoMIPS value (speed indicator)
     bool efficiency_cores_only = false; ///< CpuInfo::efficiency_cores_only
+    bool mixed_cores = false;           ///< CpuInfo::mixed_cores
+    std::vector<int> fast_cpus;         ///< CpuInfo::fast_cpus
 
-    // ========================================================================
     // Derived capabilities
-    // ========================================================================
 
     PlatformTier tier = PlatformTier::EMBEDDED; ///< Classified tier
-    bool supports_charts = false;               ///< Can render LVGL charts
     bool supports_animations = false;           ///< Can render smooth animations
-    size_t max_chart_points = 0;                ///< Max data points for charts
 
-    // ========================================================================
     // Tier thresholds (static constexpr for configuration)
-    // ========================================================================
 
     /// RAM below this threshold = EMBEDDED tier
     static constexpr size_t kEmbeddedRamThresholdMb = 512;
@@ -122,9 +120,7 @@ struct PlatformCapabilities {
     /// Max chart points for BASIC tier
     static constexpr size_t kBasicChartPoints = 50;
 
-    // ========================================================================
     // Factory methods
-    // ========================================================================
 
     /**
      * @brief Detect platform capabilities from system
@@ -133,9 +129,14 @@ struct PlatformCapabilities {
      * then classifies the platform tier.
      *
      * @return PlatformCapabilities with detected values
-     * @note On non-Linux systems, returns default (EMBEDDED tier)
+     * @note macOS reads the same metrics through sysctl. A system without /proc
+     *       reads zeros and classifies as EMBEDDED.
      */
     static PlatformCapabilities detect();
+
+    /// detect() once per process, for callers that ask often: the hardware does not change
+    /// while the app runs.
+    static const PlatformCapabilities& cached();
 
     /**
      * @brief Capabilities from the contents of /proc/meminfo and /proc/cpuinfo
@@ -156,9 +157,7 @@ struct PlatformCapabilities {
     static PlatformCapabilities from_metrics(size_t ram_mb, int cores, float bogomips);
 };
 
-// ============================================================================
-// Parsing functions (exposed for testing)
-// ============================================================================
+// Parsing functions
 
 /**
  * @brief Parse total RAM from /proc/meminfo content
@@ -178,6 +177,9 @@ size_t parse_meminfo_total_mb(const std::string& content);
  * @return The value in kB, or 0 when the key is absent or unparseable
  */
 uint64_t parse_meminfo_kb(const std::string& content, const std::string& key);
+
+/// parse_meminfo_kb(), telling an absent or unparseable key (nullopt) from a real 0.
+std::optional<uint64_t> find_meminfo_kb(const std::string& content, const std::string& key);
 
 /**
  * @brief Parse CPU information from /proc/cpuinfo content

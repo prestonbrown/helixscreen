@@ -164,7 +164,25 @@ struct TouchCalibration {
     /// matrix only means anything relative to a rotation. Storing it lets the
     /// runtime place the matrix in the pre-rotation space it executes in.
     int capture_rotation = 0;
+
+    /// Render scale in effect when this calibration was solved (render_scale.h).
+    ///
+    /// The matrix maps lv_evdev's output, which lands in the display LVGL lays out
+    /// on: the panel divided by the render scale. Its offsets c and f are in those
+    /// pixels, so a calibration solved at one scale is moved to another by
+    /// calibration_at_scale() before it is applied. 1 for every record written
+    /// before the scale existed, which ran at the native size.
+    float capture_scale = 1.0f;
 };
+
+/**
+ * @brief @p cal moved to a display at render scale @p scale
+ *
+ * A uniform scale leaves a, b, d and e alone and multiplies the offsets by
+ * capture_scale / scale. A calibration already at @p scale, an invalid one, or a
+ * non-positive scale comes back unchanged.
+ */
+TouchCalibration calibration_at_scale(const TouchCalibration& cal, float scale);
 
 /**
  * @brief The measured factory touch fit for @p board, or nullopt when its panel has not
@@ -326,19 +344,25 @@ inline Point apply_calibration_in_panel_space(const TouchCalibration& cal, Point
 bool invert_transform_point(const TouchCalibration& cal, Point screen, Point& out_raw);
 
 /**
- * @brief Validate calibration coefficients are finite and within reasonable bounds
+ * @brief Check that a calibration is marked valid and its coefficients are finite
+ *
+ * No magnitude bound: legitimate hardware needs scale and offset terms in the
+ * thousands to map a compressed ABS sub-range across the panel. The geometry
+ * is checked by validate_calibration_result() when a calibration is computed.
  *
  * @param cal Calibration to validate
- * @return true if all coefficients are finite and within bounds
+ * @return true if cal is marked valid and every coefficient is finite
  */
 bool is_calibration_valid(const TouchCalibration& cal);
 
 /**
- * @brief Validate calibration result by checking back-transform residuals
+ * @brief Validate a computed calibration against the points it was computed from
  *
- * Transforms each raw calibration point through the matrix and checks how close
- * the result is to the expected screen position. Also checks that the center
- * of the touch range maps to somewhere on-screen.
+ * Rejects a calibration that is not marked valid, one whose three touch points
+ * span fewer than 5 raw units on either axis (the affine would be exact but
+ * wildly noise-sensitive), and one whose back-transform residuals are further
+ * from the expected screen positions than max_residual. Also checks that the
+ * center of the touch range maps to somewhere on-screen.
  *
  * @param cal Computed calibration to validate
  * @param screen_points 3 expected screen positions
@@ -443,9 +467,8 @@ TouchRangeFit compute_range_fit(const Point screen[3], const Point raw[3], int s
 /**
  * @brief The evdev ABS range and axis swap persisted by a three-point calibration
  *
- * Absent or invalid means "use whatever range the kernel declared", which is
- * exactly what every install did before this existed - so an uncalibrated
- * device is unaffected.
+ * Absent or invalid means "use whatever range the kernel declared", so an
+ * uncalibrated device is unaffected.
  *
  * Lives here rather than in touch_calibration_wrapper.h (which owns the Config
  * load/save for it) so consumers that only need the shape - the debug bundle -
@@ -955,11 +978,12 @@ inline bool has_transposed_abs_range(int abs_max_x, int abs_max_y, int display_w
 }
 
 /**
- * @brief Decide whether a stored affine calibration should be invalidated on the
- * post-#943-fix upgrade boot. True ONLY for non-resistive panels whose ABS range
- * mismatches the display — these now ride on evdev's linear scaling, so any affine
- * captured before the fix was computed in the wrong (unscaled) coordinate space.
- * Resistive panels legitimately need their affine and are never reset.
+ * @brief Decide whether a stored affine calibration should be invalidated
+ *
+ * True ONLY for non-resistive panels whose ABS range mismatches the display:
+ * these ride on evdev's linear scaling, and an affine solved before that
+ * scaling stage existed (#943) sits in unscaled coordinates. Resistive panels
+ * legitimately need their affine and are never reset.
  */
 inline bool should_invalidate_legacy_calibration(bool recheck_pending, bool is_resistive,
                                                  bool abs_display_mismatch) {

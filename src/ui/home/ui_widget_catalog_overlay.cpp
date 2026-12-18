@@ -2,13 +2,13 @@
 
 #include "ui_widget_catalog_overlay.h"
 
+#include "ui_callback_helpers.h"
 #include "ui_effects.h"
 #include "ui_modal.h"
 #include "ui_nav.h"
 #include "ui_panel_common.h"
 #include "ui_row_text.h"
 #include "ui_selector_model.h"
-#include "ui_subject_registry.h"
 #include "ui_toast_manager.h"
 #include "ui_utils.h"
 #include "ui_widget_ref.h"
@@ -20,6 +20,7 @@
 #include "panel_widget_config.h"
 #include "panel_widget_manager.h"
 #include "panel_widget_registry.h"
+#include "system/subject_registry.h"
 #include "ui/ui_widget_helpers.h"
 
 #include <lvgl/lvgl.h>
@@ -32,10 +33,8 @@
 
 namespace helix {
 
-// ============================================================================
 // State shared between the overlay and row click callbacks.
 // Only one catalog overlay can be open at a time.
-// ============================================================================
 
 namespace {
 
@@ -58,11 +57,12 @@ struct DefRowIdentity {
     int colspan = 0;
     int rowspan = 0;
     bool gated = false;
+    bool hidden = false; ///< retired by the app's native support (hidden_when_native)
 
     bool operator==(const DefRowIdentity& other) const {
-        return gated == other.gated && colspan == other.colspan && rowspan == other.rowspan &&
-               id == other.id && display_name == other.display_name && icon == other.icon &&
-               description == other.description;
+        return gated == other.gated && hidden == other.hidden && colspan == other.colspan &&
+               rowspan == other.rowspan && id == other.id && display_name == other.display_name &&
+               icon == other.icon && description == other.description;
     }
 };
 
@@ -310,9 +310,7 @@ std::string format_track_span(int tracks) {
 
 } // namespace
 
-// ============================================================================
 // Row creation
-// ============================================================================
 
 lv_obj_t* WidgetCatalogOverlay::create_row(lv_obj_t* parent, const char* name, const char* icon,
                                            const char* description, int colspan, int rowspan,
@@ -352,20 +350,6 @@ lv_obj_t* WidgetCatalogOverlay::create_row(lv_obj_t* parent, const char* name, c
     return row;
 }
 
-/// True when this widget's hardware gate subject exists and reads 0.
-///
-/// A def with no gate subject is never gated. A gate subject that is not
-/// registered yet also reads as available: the subjects come up with the panel,
-/// and treating "not yet known" as missing hardware would grey out half the
-/// catalog during startup.
-static bool is_hardware_gated(const PanelWidgetDef& def) {
-    if (!def.hardware_gate_subject) {
-        return false;
-    }
-    lv_subject_t* gate = lv_xml_get_subject(nullptr, def.hardware_gate_subject);
-    return gate && lv_subject_get_int(gate) == 0;
-}
-
 /// Appends " (<reason>)" to a gated widget's catalog name.
 static std::string with_gate_hint(const char* display_name, const PanelWidgetDef& def) {
     std::string name(display_name);
@@ -402,7 +386,8 @@ static std::vector<const PanelWidgetDef*> all_widget_def_ptrs() {
 static std::vector<const PanelWidgetDef*> available_in_category(WidgetCategory category) {
     std::vector<const PanelWidgetDef*> out;
     for (const auto& def : get_all_widget_defs()) {
-        if (def.category == category && !is_hardware_gated(def)) {
+        if (def.category == category && !helix::widget_hidden_when_native(def) &&
+            !helix::widget_hardware_gated(def)) {
             out.push_back(&def);
         }
     }
@@ -414,7 +399,7 @@ static std::vector<const PanelWidgetDef*> available_in_category(WidgetCategory c
 static std::vector<const PanelWidgetDef*> gated_widget_defs() {
     std::vector<const PanelWidgetDef*> out;
     for (const auto& def : get_all_widget_defs()) {
-        if (is_hardware_gated(def)) {
+        if (helix::widget_hardware_gated(def) && !helix::widget_hidden_when_native(def)) {
             out.push_back(&def);
         }
     }
@@ -440,7 +425,7 @@ static std::vector<DefRowIdentity> def_row_snapshot() {
     for (const auto& def : defs) {
         out.push_back({def.id, def.display_name ? def.display_name : "", def.icon ? def.icon : "",
                        def.description ? def.description : "", def.colspan, def.rowspan,
-                       is_hardware_gated(def)});
+                       helix::widget_hardware_gated(def), helix::widget_hidden_when_native(def)});
     }
     return out;
 }
@@ -449,12 +434,13 @@ static std::vector<DefRowIdentity> def_row_snapshot() {
 ///
 /// "Placed" means holding a grid cell, not merely enabled — an instance at
 /// (-1,-1) is on no dashboard and counting it overstates what the user sees.
-static std::unordered_map<std::string, int> count_multi_placed(const PanelWidgetConfig& config) {
+/// The bare base ID (`clock`, a widget placed before it allowed instances) is an
+/// instance too, so it counts under itself.
+std::unordered_map<std::string, int> count_multi_placed(const PanelWidgetConfig& config) {
     std::unordered_map<std::string, int> multi_placed;
     for (const auto& entry : config.entries()) {
-        auto colon_pos = entry.id.find(':');
-        if (colon_pos != std::string::npos && entry.is_placed()) {
-            multi_placed[entry.id.substr(0, colon_pos)]++;
+        if (entry.is_placed()) {
+            multi_placed[entry.id.substr(0, entry.id.find(':'))]++;
         }
     }
     return multi_placed;
@@ -507,7 +493,9 @@ void WidgetCatalogOverlay::apply_search(const std::string& query) {
         if (!row) {
             continue;
         }
-        if (ui::selector_entry_matches(g_catalog_state.entries[i], query)) {
+        const auto& defs = get_all_widget_defs();
+        if (ui::selector_entry_matches(g_catalog_state.entries[i], query) &&
+            !(i < defs.size() && helix::widget_hidden_when_native(defs[i]))) {
             lv_obj_set_hidden(row, false);
             ++visible;
         } else {
@@ -531,15 +519,13 @@ void WidgetCatalogOverlay::on_search_changed(lv_event_t* e) {
     apply_search(text ? text : "");
 }
 
-// ============================================================================
 // Category grouping
-// ============================================================================
 
 std::vector<const PanelWidgetDef*>
 WidgetCatalogOverlay::widgets_in_category(WidgetCategory category) {
     std::vector<const PanelWidgetDef*> out;
     for (const auto& def : get_all_widget_defs()) {
-        if (def.category == category) {
+        if (def.category == category && !helix::widget_hidden_when_native(def)) {
             out.push_back(&def);
         }
     }
@@ -554,9 +540,7 @@ lv_obj_t* WidgetCatalogOverlay::active_category_root() {
     return g_catalog_state.category_root;
 }
 
-// ============================================================================
 // Populate rows
-// ============================================================================
 
 void WidgetCatalogOverlay::populate_category_rows(lv_obj_t* group) {
     const auto& categories = get_widget_categories();
@@ -571,13 +555,14 @@ void WidgetCatalogOverlay::populate_category_rows(lv_obj_t* group) {
             continue;
         }
         std::string subtitle = fmt::format(fmt::runtime(lv_tr("{} widgets")), count);
+        const std::string index = std::to_string(i);
 
         const char* attrs[] = {"label", lv_tr(cat.display_name), "label_tag", cat.translation_tag,
                                "icon", cat.icon, "description", subtitle.c_str(),
                                // Already translated and count-dependent — a tag
                                // would re-look-up the formatted string and miss.
                                "description_min_bp", "0", "callback", "on_catalog_category_clicked",
-                               nullptr};
+                               "index", index.c_str(), nullptr};
 
         auto* row = static_cast<lv_obj_t*>(lv_xml_create(group, "setting_action_row", attrs));
         if (!row) {
@@ -585,7 +570,6 @@ void WidgetCatalogOverlay::populate_category_rows(lv_obj_t* group) {
                          cat.display_name);
             continue;
         }
-        lv_obj_set_user_data(row, reinterpret_cast<void*>(i));
     }
 
     // Hardware-gated widgets get their own dive at the bottom rather than
@@ -617,14 +601,41 @@ void WidgetCatalogOverlay::populate_category_rows(lv_obj_t* group) {
 }
 
 void WidgetCatalogOverlay::on_category_row_clicked(lv_event_t* e) {
-    auto* row = static_cast<lv_obj_t*>(lv_event_get_current_target(e));
-    auto index = reinterpret_cast<size_t>(lv_obj_get_user_data(row));
+    const auto index = helix::ui::event_user_int(e);
     const auto& categories = get_widget_categories();
-    if (index >= categories.size()) {
-        spdlog::warn("[WidgetCatalog] Category row index {} out of range", index);
+    if (!index || *index < 0 || static_cast<size_t>(*index) >= categories.size()) {
+        spdlog::warn("[WidgetCatalog] Category row index {} out of range", index.value_or(-1));
         return;
     }
-    show_category(categories[index].id);
+    show_category(categories[static_cast<size_t>(*index)].id);
+}
+
+void WidgetCatalogOverlay::on_widget_row_clicked(lv_event_t* e) {
+    auto* row = static_cast<lv_obj_t*>(lv_event_get_current_target(e));
+    // A placed, gated or unfit row is dimmed and offers nothing.
+    if (!lv_obj_is_clickable(row)) {
+        return;
+    }
+    const char* name = lv_obj_get_name(row);
+    const PanelWidgetDef* def = name ? find_widget_def(name) : nullptr;
+    if (!def) {
+        spdlog::warn("[WidgetCatalog] Clicked row names no widget def");
+        return;
+    }
+    std::string widget_id(def->id);
+    if (def->multi_instance) {
+        auto& mgr_config = PanelWidgetManager::instance().get_widget_config("home");
+        widget_id = mgr_config.next_placeable_id(def->id);
+        spdlog::info("[WidgetCatalog] Placing multi-instance widget: {}", widget_id);
+    } else {
+        spdlog::info("[WidgetCatalog] Selected widget: {}", widget_id);
+    }
+    // Copy the callback before closing: close resets the state and deletes the row.
+    auto cb = g_catalog_state.on_select;
+    close_catalog();
+    if (cb) {
+        cb(widget_id);
+    }
 }
 
 void WidgetCatalogOverlay::on_unavailable_row_clicked(lv_event_t* /*e*/) {
@@ -649,7 +660,7 @@ lv_obj_t* WidgetCatalogOverlay::create_widget_row(
     // are both: power_device and thermistor. Skipping the gate check let you
     // add a Power tile on a printer with no Moonraker power device, which then
     // rendered as a dead control.
-    bool hardware_gated = is_hardware_gated(def);
+    bool hardware_gated = helix::widget_hardware_gated(def);
 
     // Single-instance widget: is_placed(), not is_enabled() — a widget enabled
     // at (-1,-1) is on no grid, and the catalog is the only surface that can
@@ -684,66 +695,13 @@ lv_obj_t* WidgetCatalogOverlay::create_widget_row(
     if (!row) {
         return nullptr;
     }
-    // Named for the def id so tests and `ctl` can address the row directly.
+    // Named for the def id: on_widget_row_clicked() reads it, and tests and `ctl`
+    // address the row by it.
     lv_obj_set_name(row, def.id);
-
-    // create_row() already stripped CLICKABLE when gated, placed or unfit;
-    // binding a handler anyway would leave a live callback on a dead row.
-    if (hardware_gated || already_placed || no_fit) {
-        return row;
-    }
-
-    if (def.multi_instance) {
-        // Multi-instance widget — clicking always mints a new instance.
-        // The base ID pointer comes from the static def table (stable lifetime)
-        lv_obj_add_event_cb(
-            row,
-            [](lv_event_t* ev) {
-                auto* base_id = static_cast<const char*>(lv_event_get_user_data(ev));
-                if (!base_id)
-                    return;
-                // Mint a new instance ID
-                auto& mgr_config = PanelWidgetManager::instance().get_widget_config("home");
-                std::string new_id = mgr_config.mint_instance_id(base_id);
-                spdlog::info("[WidgetCatalog] Minted multi-instance widget: {}", new_id);
-                auto cb = g_catalog_state.on_select;
-                close_catalog();
-                if (cb) {
-                    cb(new_id);
-                }
-            },
-            LV_EVENT_CLICKED, const_cast<char*>(def.id));
-    } else {
-        // Store widget ID in user data for the click handler.
-        // The ID string comes from the static widget def table, so the pointer is
-        // stable.
-        lv_obj_set_user_data(row, const_cast<char*>(def.id));
-
-        // Widget pool recycling exception: dynamic row click handler
-        lv_obj_add_event_cb(
-            row,
-            [](lv_event_t* ev) {
-                auto* widget_id = static_cast<const char*>(lv_event_get_user_data(ev));
-                if (!widget_id) {
-                    return;
-                }
-                spdlog::info("[WidgetCatalog] Selected widget: {}", widget_id);
-                // Copy callback and ID before closing (close resets state)
-                auto cb = g_catalog_state.on_select;
-                std::string id_copy(widget_id);
-                close_catalog();
-                if (cb) {
-                    cb(id_copy);
-                }
-            },
-            LV_EVENT_CLICKED, const_cast<char*>(def.id));
-    }
     return row;
 }
 
-// ============================================================================
 // Show
-// ============================================================================
 
 void WidgetCatalogOverlay::close() {
     close_catalog();
@@ -760,15 +718,20 @@ void WidgetCatalogOverlay::show(lv_obj_t* parent_screen, const PanelWidgetConfig
     lv_xml_register_event_cb(nullptr, "on_catalog_copy_layout", on_catalog_copy_layout);
     lv_xml_register_event_cb(nullptr, "on_catalog_category_clicked", on_category_row_clicked);
     lv_xml_register_event_cb(nullptr, "on_catalog_unavailable_clicked", on_unavailable_row_clicked);
+    lv_xml_register_event_cb(nullptr, "on_catalog_widget_clicked", on_widget_row_clicked);
     lv_xml_register_event_cb(nullptr, "on_catalog_search_changed", on_search_changed);
 
     // Search subjects. Registered before the overlay XML is parsed so its
-    // bind_flag_* elements resolve them, and re-initialized per open: entries
-    // from the previous open's widgets removed themselves when those widgets
-    // were deleted, and the next open must not see their values.
-    UI_SUBJECT_INIT_AND_REGISTER_INT(g_catalog_state.view, kCatalogViewBrowse,
-                                     "widget_catalog_view");
-    UI_SUBJECT_INIT_AND_REGISTER_INT(g_catalog_state.match_count, 0, "widget_catalog_match_count");
+    // bind_flag_* elements resolve them, and reset per open: the next open must
+    // not see the previous one's values.
+    g_catalog_state.view.publish_int(kCatalogViewBrowse);
+    helix::xml::register_subject_in_current_scope("widget_catalog_view", &g_catalog_state.view);
+    HELIX_SUBJECT_DEBUG_REGISTER(&g_catalog_state.view, "widget_catalog_view", LV_SUBJECT_TYPE_INT);
+    g_catalog_state.match_count.publish_int(0);
+    helix::xml::register_subject_in_current_scope("widget_catalog_match_count",
+                                                  &g_catalog_state.match_count);
+    HELIX_SUBJECT_DEBUG_REGISTER(&g_catalog_state.match_count, "widget_catalog_match_count",
+                                 LV_SUBJECT_TYPE_INT);
 
     // Create a semi-transparent dark backdrop so the home panel shows through.
     // Uses the same modal_backdrop_opacity constant as Modal dialogs (DRY).
@@ -790,7 +753,6 @@ void WidgetCatalogOverlay::show(lv_obj_t* parent_screen, const PanelWidgetConfig
     g_catalog_state.on_close = std::move(on_close);
     g_catalog_state.fits = std::move(fits);
 
-    // Create overlay from XML
     auto* overlay = helix::ui::create_xml_hidden(parent_screen, "widget_catalog_overlay");
     if (!overlay) {
         spdlog::error("[WidgetCatalog] Failed to create widget_catalog_overlay from XML");
@@ -887,8 +849,7 @@ void WidgetCatalogOverlay::show(lv_obj_t* parent_screen, const PanelWidgetConfig
             release_catalog_state();
             // The pop that triggered this callback has already run, so the
             // widget is off the stack and safe to reclaim. Without this the
-            // header back button leaks the whole tree the same way close_catalog
-            // used to.
+            // header back button leaks the whole tree.
             retire_overlay(overlay, "catalog_root_reclaim");
             spdlog::debug("[WidgetCatalog] Closed via navigation go_back");
         }
@@ -903,9 +864,7 @@ void WidgetCatalogOverlay::show(lv_obj_t* parent_screen, const PanelWidgetConfig
                  get_widget_categories().size(), get_all_widget_defs().size());
 }
 
-// ============================================================================
 // Category sub-page
-// ============================================================================
 
 void WidgetCatalogOverlay::show_category(WidgetCategory category) {
     const WidgetCategoryDef* def = find_widget_category(category);
@@ -980,9 +939,7 @@ void WidgetCatalogOverlay::show_widget_page(const char* title, const char* title
     spdlog::info("[WidgetCatalog] Dived into '{}' ({} widgets)", title_tag, defs.size());
 }
 
-// ============================================================================
 // Hardware gate changes
-// ============================================================================
 
 void WidgetCatalogOverlay::refresh_gated_rows() {
     if (!g_catalog_state.overlay_root || !g_catalog_state.config) {

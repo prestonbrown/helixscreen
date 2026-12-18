@@ -2,6 +2,8 @@
 #pragma once
 #include "esp_err.h"
 
+#include <stdbool.h>
+
 // Mounts both partitions the app needs before UI/asset access:
 //   /assets    <- "storage" partition: a read-only packed frogfs container
 //                 (minified ui_xml in every shipped language + config JSON +
@@ -14,3 +16,6 @@
 // Logs mounted/total bytes for both. Returns the first mount failure (storage
 // checked first); callers decide whether that's fatal.
 esp_err_t storage_mount(void);
+
+// Whether /assets is mounted.
+bool storage_assets_mounted(void);

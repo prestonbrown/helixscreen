@@ -8,6 +8,7 @@
 #include "ui_spool_canvas.h"
 #include "ui_toast_manager.h"
 
+#include "color_recents.h"
 #include "core/update_queue.h"
 #include "label_printer_settings.h"
 #if HELIX_HAS_LABEL_PRINTER
@@ -18,6 +19,7 @@
 #include "core/subject.h"
 #include "i_moonraker_api.h"
 #include "lvgl.h"
+#include "spoolman_catalog_search.h"
 #include "spoolman_slot_saver.h"
 #include "theme_manager.h"
 
@@ -38,9 +40,7 @@ namespace helix::ui {
 // Static member initialization
 bool SpoolEditModal::callbacks_registered_ = false;
 
-// ============================================================================
 // Construction / Destruction
-// ============================================================================
 
 SpoolEditModal::SpoolEditModal() {
     spdlog::debug("[SpoolEditModal] Constructed");
@@ -52,9 +52,7 @@ SpoolEditModal::~SpoolEditModal() {
     spdlog::trace("[SpoolEditModal] Destroyed");
 }
 
-// ============================================================================
 // Public API
-// ============================================================================
 
 void SpoolEditModal::set_completion_callback(CompletionCallback callback) {
     completion_callback_ = std::move(callback);
@@ -76,9 +74,7 @@ bool SpoolEditModal::show_for_spool(lv_obj_t* parent, const SpoolInfo& spool, IM
     return true;
 }
 
-// ============================================================================
 // Modal Hooks
-// ============================================================================
 
 void SpoolEditModal::on_show() {
     // Suppress field change events during initial population — setting textarea
@@ -103,9 +99,7 @@ void SpoolEditModal::on_hide() {
     spdlog::debug("[SpoolEditModal] on_hide()");
 }
 
-// ============================================================================
 // Internal Methods
-// ============================================================================
 
 void SpoolEditModal::init_subjects() {
     if (subjects_initialized_) {
@@ -303,7 +297,8 @@ void SpoolEditModal::update_spool_preview() {
     uint32_t rgb = helix::parse_hex_color(working_spool_.color_hex)
                        .value_or(lv_color_to_u32(theme_manager_get_color("text_muted")) & 0xFFFFFF);
     helix::ui::spool_canvas_set_filament(canvas, rgb, working_spool_.multi_color_hexes,
-                                         helix::ui::swatch_finish(working_spool_.finish()));
+                                         helix::ui::swatch_finish(working_spool_.finish()),
+                                         working_spool_.is_translucent());
 
     // Set fill level from remaining weight; an unweighed spool draws full, the
     // same answer SlotInfo::display_fill_level() gives for a lane with no weights.
@@ -380,9 +375,7 @@ void SpoolEditModal::update_save_button_text() {
     lv_subject_set_string(&save_button_text_subject_, is_dirty() ? lv_tr("Save") : lv_tr("Close"));
 }
 
-// ============================================================================
 // Event Handlers
-// ============================================================================
 
 void SpoolEditModal::handle_close() {
     spdlog::debug("[SpoolEditModal] Close requested");
@@ -455,6 +448,12 @@ void SpoolEditModal::handle_save() {
     auto on_all_saved = [this, token, spool_id]() {
         spdlog::info("[SpoolEditModal] All changes saved for spool {}", spool_id);
         token.defer("SpoolEditModal::on_all_saved", [this]() {
+            // A saved color change commits the color: it joins the filament recents.
+            if (working_spool_.color_hex != original_spool_.color_hex) {
+                if (const auto rgb = helix::parse_hex_color(working_spool_.color_hex)) {
+                    helix::ColorRecents::remember(helix::ColorRecents::Kind::Filament, *rgb);
+                }
+            }
             ToastManager::instance().show(ToastSeverity::SUCCESS, lv_tr("Spool saved"), 2000);
             if (completion_callback_) {
                 completion_callback_(true);
@@ -502,15 +501,19 @@ void SpoolEditModal::handle_color_clicked() {
 
     color_picker_.set_color_callback([this](uint32_t color_rgb, const std::string& color_name) {
         // Update working spool with new color
-        char hex_buf[8];
-        snprintf(hex_buf, sizeof(hex_buf), "%06X", color_rgb);
-        working_spool_.color_hex = std::string("#") + hex_buf;
+        // A translucent filament stays translucent under a new color.
+        const bool translucent = working_spool_.is_translucent();
+        working_spool_.color_hex =
+            std::string("#") + helix::spoolman::color_hex_for(color_rgb, translucent);
+        // One picked color replaces a multi-color filament's list, so the
+        // save sends color_hex and clears the list.
+        working_spool_.multi_color_hexes.clear();
+        working_spool_.multi_color_direction.clear();
         // color_hex is the only colour Spoolman stores, and the only one
         // build_spool_patches() PATCHes. The picker's colour word is a display
         // string; it must not land in filament_name, which is the user's own
         // Spoolman filament name.
 
-        // Update color label and spool preview
         const std::string display = color_name.empty() ? working_spool_.color_hex : color_name;
         lv_subject_set_string(&color_subject_, display.c_str());
         update_spool_preview();
@@ -542,15 +545,14 @@ void SpoolEditModal::handle_print_label() {
     };
 
     if (!helix::maybe_show_ipp_print_modal(working_spool_, print_cb)) {
-        ToastManager::instance().show(ToastSeverity::INFO, lv_tr("Printing label..."), 2000);
+        ToastManager::instance().show(ToastSeverity::INFO, helix::printing_label_message().c_str(),
+                                      2000);
         helix::print_spool_label(working_spool_, print_cb);
     }
 }
 #endif
 
-// ============================================================================
 // Static Callback Registration
-// ============================================================================
 
 void SpoolEditModal::register_callbacks() {
     if (callbacks_registered_) {

@@ -1,5 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""AntHead: printed side legs around a grey fan panel, under a compact extruder with a hex knob."""
+"""AntHead: printed side legs around a grey fan panel, under a compact extruder with a hex knob.
+
+Its printed parts take the owner's colors: the purple legs, fan frame, cap and extruder body main, the grey lever arm
+and hex knob accent, and the grey fan panel panels."""
 import math
 
 from ..head import Drawing, HeadDef, rounded
@@ -40,20 +43,24 @@ def _side_fan(d, x, cy, cz, r):
 def _legs(d):
     right = [(0.145, BODY_TOP - 0.04), (0.205, BODY_TOP - 0.04), (0.222, 0.5), (0.218, 0.1), (0.178, 0.0), (0.118, 0.0), (0.145, 0.1)]
     for s in (1, -1):
-        d.solid(rounded([(s * x, z) for x, z in right], 0.012), 0.0, DEPTH, BODY, bevel=0.012)
+        with d.scene.painted("main"):
+            d.solid(rounded([(s * x, z) for x, z in right], 0.012), 0.0, DEPTH, BODY, bevel=0.012)
 
 
 def _fan_panel(d):
     panel = [(-0.145, BODY_TOP - 0.03), (0.145, BODY_TOP - 0.03), (0.145, 0.125), (0.0, 0.045), (-0.145, 0.125)]
-    d.face(panel, 0.002, PANEL)
+    with d.scene.painted("panels"):
+        d.face(panel, 0.002, PANEL)
     octagon = [(-0.07, 0.105), (0.07, 0.105), (0.115, 0.15), (0.115, 0.37), (0.07, 0.415), (-0.07, 0.415), (-0.115, 0.37), (-0.115, 0.15)]
-    d.face(octagon, 0.001, BODY)
+    with d.scene.painted("main"):
+        d.face(octagon, 0.001, BODY)
     if d.detail:
-        for i in range(10):
-            t = 2 * math.pi * (i + 0.5) / 10
-            hexagon = _ring(0.112 * math.cos(t) * 0.92, 0.26 + 0.135 * math.sin(t), 0.024, 6)
-            for a, b in zip(hexagon, hexagon[1:] + hexagon[:1]):
-                d.scene.line([(a[0], 0.0, a[1]), (b[0], 0.0, b[1])], PANEL, 0.004)
+        with d.scene.painted("panels"):
+            for i in range(10):
+                t = 2 * math.pi * (i + 0.5) / 10
+                hexagon = _ring(0.112 * math.cos(t) * 0.92, 0.26 + 0.135 * math.sin(t), 0.024, 6)
+                for a, b in zip(hexagon, hexagon[1:] + hexagon[:1]):
+                    d.scene.line([(a[0], 0.0, a[1]), (b[0], 0.0, b[1])], PANEL, 0.004)
     d.fan(0.0, 0.26, 0.09, -0.001, blade="#232427")
     # The micron mark above the fan.
     mu = "#eeeef0"
@@ -67,14 +74,17 @@ def _fan_panel(d):
 def _extruder(d):
     _cylinder_y(d, 0.02, 0.8, 0.15, 0.2, 0.34, "#2b2c30", "#232427", n=24)
     body = [(-0.16, 0.6), (0.17, 0.6), (0.125, 0.66), (0.08, 0.66), (0.112, 0.8), (0.162, 0.93), (0.065, 1.0), (-0.02, 0.95), (-0.12, 0.93), (-0.19, 0.82)]
-    d.solid(body, 0.0, 0.19, BODY, bevel=0.018)
+    with d.scene.painted("main"):
+        d.solid(body, 0.0, 0.19, BODY, bevel=0.018)
     # The lever arm up the right, flush with the housing, its black tension screw at the top.
-    d.solid([(0.08, 0.66), (0.125, 0.66), (0.19, 0.84), (0.2, 0.93), (0.162, 0.93), (0.112, 0.8)], 0.0, 0.13, PANEL, bevel=0.01)
+    with d.scene.painted("accent"):
+        d.solid([(0.08, 0.66), (0.125, 0.66), (0.19, 0.84), (0.2, 0.93), (0.162, 0.93), (0.112, 0.8)], 0.0, 0.13, PANEL, bevel=0.01)
     # The tension screw runs into the body from the right, its black knob on the end.
     _cylinder_x(d, 0.04, 0.905, 0.012, 0.195, 0.25, "#b9bbc0", "#b9bbc0", n=10)
     _cylinder_x(d, 0.04, 0.905, 0.042, 0.25, 0.292, HOLE, DARK, n=14)
     # The hex knob on the left.
-    _cylinder_y(d, -0.074, 0.76, 0.085, -0.05, 0.01, PANEL, "#6a6f77", n=6, start=math.pi / 6)
+    with d.scene.painted("accent"):
+        _cylinder_y(d, -0.074, 0.76, 0.085, -0.05, 0.01, PANEL, "#6a6f77", n=6, start=math.pi / 6)
     d.disc(-0.074, 0.76, 0.03, -0.052, "#3c3e43", sides=6)
     if d.detail:
         for x, z in ((0.03, 0.85), (0.04, 0.72), (0.1, 0.63), (-0.15, 0.625)):
@@ -89,7 +99,8 @@ def draw_art(scene, tier):
     # In the gap between the legs, drawn on top so the legs never cut it off.
     d.face([(-0.012, 0.05), (0.012, 0.05), (0.004, TIP[2]), (-0.004, TIP[2])], -0.001, "#ffffff", lane=0)
     cap = rounded([(-0.205, BODY_TOP - 0.06), (0.205, BODY_TOP - 0.06), (0.205, BODY_TOP - 0.02), (0.155, BODY_TOP), (-0.155, BODY_TOP), (-0.205, BODY_TOP - 0.02)], 0.012)
-    d.solid(cap, 0.0, DEPTH, BODY, bevel=0.01)
+    with scene.painted("main"):
+        d.solid(cap, 0.0, DEPTH, BODY, bevel=0.01)
     _extruder(d)
 
 

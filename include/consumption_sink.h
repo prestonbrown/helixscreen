@@ -13,6 +13,8 @@
 
 namespace helix {
 
+class AmsBackend;
+
 /// Concrete sink type tag. Used instead of `dynamic_cast` for branch logic
 /// (Phase 5 per-extruder routing filters out AMS sinks from external sinks
 /// via this tag; the tracker test helper uses it to count AMS sinks).
@@ -131,6 +133,10 @@ class AmsSlotSink : public IConsumptionSink {
     [[nodiscard]] int backend_index() const {
         return backend_index_;
     }
+    /// The backend holding this slot, or nullptr. The registry gives every
+    /// registered backend sinks; the printer's filament system is backend 0,
+    /// the one AmsState::get_backend() returns.
+    [[nodiscard]] AmsBackend* backend() const;
     [[nodiscard]] int slot_index() const {
         return slot_index_;
     }
@@ -151,6 +157,9 @@ class AmsSlotSink : public IConsumptionSink {
     float density_g_cm3_ = 0.0f;
     float diameter_mm_ = filament::kDefaultDiameterMm;
     float last_written_weight_g_ = 0.0f;
+    /// The weight the printer holds for this slot as far as the meter knows:
+    /// the snapshot's, or the last one persisted. flush() writes only past it.
+    float last_persisted_weight_g_ = 0.0f;
     uint32_t last_persist_tick_ms_ = 0;
     uint32_t persist_interval_override_ms_ = 0;
 

@@ -24,6 +24,7 @@
 #include "../lvgl_test_fixture.h"
 #include "config.h"
 #include "gcode_pause_scan.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 
 #include <algorithm>

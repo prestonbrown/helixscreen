@@ -10,18 +10,22 @@
 #include "ui_panel_ams_overview.h"
 #include "ui_row_text.h"
 #include "ui_system_path_canvas.h"
+#include "ui_system_path_plan.h"
 #include "ui_unit_art.h"
 #include "ui_utils.h"
 #include "ui_widget_ref.h"
 
 #include "ams_backend.h"
 #include "ams_dryer.h"
+#include "ams_lane_nouns.h"
+#include "ams_shared_spool_lanes.h"
 #include "ams_state.h"
 #include "ams_types.h"
 #include "ams_unit_pages.h"
 #include "display_numbering.h"
 #include "display_settings_manager.h"
 #include "helix-xml/src/xml/lv_xml.h"
+#include "hub_buffer_meter.h"
 #include "lane_count_label.h"
 #include "lvgl.h"
 #include "printer_detector.h"
@@ -44,8 +48,21 @@ static constexpr int32_t kMiniBarMinWidthPx = 6;
 /// Maximum bar width for mini slot bars
 static constexpr int32_t kMiniBarMaxWidthPx = 14;
 
-/// Height of each mini slot bar (decorative, no need for responsive scaling)
+/// A tile's art stands this tall against its width: the drawings run close to 4:3.
+static constexpr int32_t kTileArtHeightPct = 75;
+
+/// A tile in a row too long for the screen is at least this share of the largest the
+/// height allows.
+static constexpr int32_t kTileMinSharePct = 45;
+
+/// Height of each mini slot bar on a card (decorative, no need for responsive scaling)
 static constexpr int32_t kMiniBarHeightPx = 40;
+
+/// A tall bar is never shorter than this, however little art area the tile has.
+static constexpr int32_t kTallBarMinHeightPx = 6;
+
+/// A tile's lane bars are at most this many times taller than wide.
+static constexpr int32_t kTileBarAspect = 4;
 
 int32_t helix::ui::overview_peek_card_width(int32_t row_width, int32_t gap,
                                             const std::vector<int32_t>& min_widths) {
@@ -71,6 +88,23 @@ int32_t helix::ui::overview_peek_card_width(int32_t row_width, int32_t gap,
     return floor_width;
 }
 
+helix::ui::OverviewTileFit helix::ui::overview_tile_fit(int count, int32_t row_w, int32_t gap,
+                                                        int32_t art_room_h, int32_t min_w) {
+    OverviewTileFit fit;
+    if (count <= 0 || row_w <= 0)
+        return fit;
+    // The art stands 3:4, so the height left for it caps the width. A row of many units
+    // scrolls rather than shrink its tiles below a little under half that size: a tile is a
+    // tap target first.
+    const int32_t tallest = LV_MAX(LV_MAX(1, min_w), art_room_h * 100 / kTileArtHeightPct);
+    min_w = LV_MAX(LV_MAX(1, min_w), tallest * kTileMinSharePct / 100);
+    const int whole_at_min = static_cast<int>(LV_MAX(1, (row_w + gap) / (min_w + gap)));
+    fit.across = LV_MIN(count, whole_at_min);
+    const int32_t share = (row_w - (fit.across - 1) * gap) / fit.across;
+    fit.width = LV_MAX(1, fit.across < count ? share : LV_MIN(share, tallest));
+    return fit;
+}
+
 // overflow_visible only widens the clip by the extended draw size, and the readout hangs past
 // the tile's corner by this much.
 static void tile_readout_ext_draw_cb(lv_event_t* e) {
@@ -85,21 +119,47 @@ static void set_slot_count_label(lv_obj_t* label, helix::ui::LaneNoun noun, int 
     lv_label_set_text(label, helix::ui::lane_count_label(noun, slot_count).c_str());
 }
 
-/// A tile's art stands this tall against its width: the drawings run close to 4:3.
-static constexpr int32_t kTileArtHeightPct = 75;
+/// The gap between @p bars_container's bars: its own column padding, so the width the bars are
+/// sized to is the width the container lays them out in.
+static int32_t bars_gap(lv_obj_t* bars_container) {
+    return lv_obj_get_style_pad_column(bars_container, LV_PART_MAIN);
+}
+
+/// Whether @p unit's bars stand in for a toolchanger's heads: a PARALLEL unit's tile with no
+/// drawing. They fill the art's area. Any other unit's bars are a small strip.
+static bool tall_bars(bool tile, bool has_art, const AmsUnit& unit) {
+    return tile && !has_art && unit.topology == PathTopology::PARALLEL;
+}
+
+/// The bar height of a unit's lane bars: the art area's height when @p tall, less the status
+/// line under each bar, else the card's fixed height.
+static int32_t measured_bar_height(lv_obj_t* bars_container, bool tall) {
+    if (!tall)
+        return kMiniBarHeightPx;
+    lv_obj_update_layout(bars_container);
+    // The widget is the bar plus its status line underneath.
+    return LV_MAX(kTallBarMinHeightPx, lv_obj_get_content_height(bars_container) -
+                                           ams_draw::kStatusLineHeightPx -
+                                           ams_draw::kStatusLineGapPx);
+}
 
 /// The measured width one mini bar gets for this container and lane count.
 /// Both create_mini_bars() and the update-path rebuild check recompute it, so
 /// the two can never disagree about when a rebuild is due.
-static int32_t measured_bar_width(lv_obj_t* bars_container, int slot_count) {
+static int32_t measured_bar_width(lv_obj_t* bars_container, int slot_count, bool tall) {
     lv_obj_update_layout(bars_container);
     int32_t container_width = lv_obj_get_content_width(bars_container);
     if (container_width <= 0) {
         container_width = 80; // Fallback if layout not yet calculated
     }
-    int32_t gap = theme_manager_get_spacing("space_xxs");
+    int32_t gap = bars_gap(bars_container);
+    // A tile's bars stand as tall as the art would, so they are as wide as a tall bar looks right.
+    const int32_t max_width =
+        tall
+            ? LV_MAX(kMiniBarMaxWidthPx, measured_bar_height(bars_container, true) / kTileBarAspect)
+            : kMiniBarMaxWidthPx;
     return ams_draw::calc_bar_width(container_width, slot_count, gap, kMiniBarMinWidthPx,
-                                    kMiniBarMaxWidthPx);
+                                    max_width);
 }
 
 /// One bit per lane of @p unit, set when that lane's spool lives upstream of
@@ -113,16 +173,66 @@ static uint32_t upstream_lane_mask(const AmsUnit& unit) {
     uint32_t mask = 0;
     const int lanes = static_cast<int>(unit.slots.size());
     for (int s = 0; s < lanes && s < 32; ++s) {
-        if (backend->upstream_slot(unit.first_slot_global_index + s).has_value()) {
+        if (helix::upstream_slot(*backend, unit.first_slot_global_index + s).has_value()) {
             mask |= (1u << s);
         }
     }
     return mask;
 }
 
-// ============================================================================
+/// The bars a card draws for @p unit: its lanes less the ones @p skip_mask hands upstream.
+static int drawn_lane_count(const AmsUnit& unit, uint32_t skip_mask) {
+    const int lanes = static_cast<int>(unit.slots.size());
+    int drawn = 0;
+    for (int s = 0; s < lanes; ++s) {
+        if (s >= 32 || !(skip_mask & (1u << s))) {
+            ++drawn;
+        }
+    }
+    return drawn;
+}
+
+/// How @p unit's card fits in @p bars_container's width, with the environment
+/// line @p env_line_w wide (0 for none).
+static helix::ui::UnitCardFit card_fit(lv_obj_t* bars_container, const AmsUnit& unit,
+                                       int32_t env_line_w) {
+    return helix::ui::decide_unit_card_fit(
+        lv_obj_get_content_width(bars_container), drawn_lane_count(unit, upstream_lane_mask(unit)),
+        kMiniBarMinWidthPx, bars_gap(bars_container), env_line_w);
+}
+
+/// @p unit's skip mask with every drawn lane past the first @p bars_shown added,
+/// so a unit with more lanes than fit draws the ones that do.
+static uint32_t bars_mask(const AmsUnit& unit, int bars_shown) {
+    uint32_t mask = upstream_lane_mask(unit);
+    const int lanes = static_cast<int>(unit.slots.size());
+    int drawn = 0;
+    for (int s = 0; s < lanes && s < 32; ++s) {
+        if (mask & (1u << s)) {
+            continue;
+        }
+        if (drawn >= bars_shown) {
+            mask |= (1u << s);
+        }
+        ++drawn;
+    }
+    return mask;
+}
+
+/// How many of @p unit's lanes to hand ams_lane_bar_create_range() with @p mask:
+/// up to the last lane drawn, since the mask holds no more than 32 lanes.
+static int bars_end(const AmsUnit& unit, uint32_t mask) {
+    const int lanes = static_cast<int>(unit.slots.size());
+    int end = 0;
+    for (int s = 0; s < lanes && s < 32; ++s) {
+        if (!(mask & (1u << s))) {
+            end = s + 1;
+        }
+    }
+    return end;
+}
+
 // Unit Card Management
-// ============================================================================
 
 void AmsOverviewPanel::refresh_units() {
     if (!cards_row_) {
@@ -156,25 +266,25 @@ void AmsOverviewPanel::refresh_units() {
         // Unit count changed - rebuild all cards
         spdlog::debug("[{}] Unit count changed {} -> {}, rebuilding cards", get_name(),
                       old_unit_count, new_unit_count);
-        create_unit_cards(info, backend->lane_noun());
+        create_unit_cards(info, *backend);
     } else {
         // Same number of units - update existing cards in place. unit_cards_ is in
         // DISPLAY order (see create_unit_cards), so each card names its own unit.
         for (auto& uc : unit_cards_) {
             if (uc.unit_index >= 0 && uc.unit_index < new_unit_count)
-                update_unit_card(uc, info.units[uc.unit_index], backend->lane_noun());
+                update_unit_card(uc, info.units[uc.unit_index], *backend);
         }
     }
 
-    // Art flattens at its widget's size, so the row is sized first.
+    // Art flattens at its widget's size, so the row is sized first, then given
+    // back the height the path's tubes need, and only then drawn.
     layout_unit_row();
+    refresh_system_path(info, current_slot);
+    fit_path_room();
     for (auto& uc : unit_cards_) {
         if (uc.unit_index >= 0 && uc.unit_index < new_unit_count)
             apply_card_art(uc, info.units[uc.unit_index], info);
     }
-
-    // Update system path visualization
-    refresh_system_path(info, current_slot);
 }
 
 bool AmsOverviewPanel::unit_has_art(const AmsSystemInfo& info, int unit_index) {
@@ -203,35 +313,156 @@ void AmsOverviewPanel::layout_unit_row() {
         return;
     laid_out_row_width_ = row_width;
 
-    std::vector<int32_t> min_widths;
-    for (const auto& uc : unit_cards_) {
-        if (uc.card)
-            min_widths.push_back(lv_obj_get_style_min_width(uc.card, LV_PART_MAIN));
+    const bool tiles = std::any_of(unit_cards_.begin(), unit_cards_.end(),
+                                   [](const UnitCard& uc) { return uc.tile; });
+    const int32_t gap = lv_obj_get_style_pad_column(cards_row_, LV_PART_MAIN);
+    if (tiles) {
+        layout_tiles(row_width, gap);
+    } else {
+        std::vector<int32_t> min_widths;
+        for (const auto& uc : unit_cards_) {
+            if (uc.card)
+                min_widths.push_back(lv_obj_get_style_min_width(uc.card, LV_PART_MAIN));
+        }
+        const int32_t peek_width = helix::ui::overview_peek_card_width(row_width, gap, min_widths);
+        for (const auto& uc : unit_cards_) {
+            if (!uc.card)
+                continue;
+            if (peek_width > 0) {
+                lv_obj_set_flex_grow(uc.card, 0);
+                lv_obj_set_width(uc.card, peek_width);
+            } else {
+                lv_obj_remove_local_style_prop(uc.card, LV_STYLE_WIDTH, LV_PART_MAIN);
+                lv_obj_set_flex_grow(uc.card, 1);
+            }
+        }
+        lv_obj_update_layout(cards_row_);
     }
-    const int32_t peek_width = helix::ui::overview_peek_card_width(
-        row_width, lv_obj_get_style_pad_column(cards_row_, LV_PART_MAIN), min_widths);
 
+    for (const auto& uc : unit_cards_) {
+        if (uc.readout_room)
+            lv_obj_set_hidden(uc.readout_room, false); // DECLARATIVE_OK: measured below
+    }
+    lv_obj_update_layout(cards_row_);
+
+    for (const auto& uc : unit_cards_) {
+        if (!uc.readout_room)
+            continue;
+        const bool holds = helix::ui::overview_tile_holds_readout(
+            lv_obj_get_width(uc.card), lv_obj_get_width(uc.readout_room));
+        lv_obj_set_hidden(uc.readout_room, !holds); // DECLARATIVE_OK: measured layout
+    }
+}
+
+int32_t AmsOverviewPanel::tile_art_room() const {
+    // The tiles take the height the path does not need: in landscape the column's height less
+    // the path's share and the name line; in portrait, where the panel scrolls, a tile is at
+    // most half the row wide.
+    lv_obj_t* column = lv_obj_get_parent(cards_row_);
+    const int32_t name_h = theme_manager_get_spacing("ams_unit_name_h");
+    lv_subject_t* portrait = lv_xml_get_subject(nullptr, "ui_is_portrait");
+    if (!column || (portrait && lv_subject_get_int(portrait) == 1))
+        return lv_obj_get_content_width(cards_row_) * kTileArtHeightPct / 200;
+    lv_obj_update_layout(column);
+    const int32_t column_h = lv_obj_get_content_height(column);
+    const int32_t path_h = column_h * kOverviewPathSharePct / 100;
+    const int32_t row_pad = lv_obj_get_style_pad_bottom(cards_row_, LV_PART_MAIN) +
+                            lv_obj_get_style_pad_row(column, LV_PART_MAIN);
+    return LV_MAX(0, column_h - path_h - name_h - row_pad - path_extra_);
+}
+
+bool AmsOverviewPanel::fit_path_room() {
+    const bool tiles = std::any_of(unit_cards_.begin(), unit_cards_.end(),
+                                   [](const UnitCard& uc) { return uc.tile; });
+    const helix::ui::syspath::SystemPathData* data =
+        system_path_ ? helix::ui::syspath::system_path_data(system_path_) : nullptr;
+    lv_subject_t* portrait = lv_xml_get_subject(nullptr, "ui_is_portrait");
+    const auto relayout = [this](int32_t extra) {
+        path_extra_ = extra;
+        layout_unit_row();
+        push_unit_anchors(/*relayout=*/true);
+    };
+    const auto shortfall = [this, data]() {
+        lv_area_t coords;
+        lv_obj_get_coords(system_path_, &coords);
+        return helix::ui::syspath::overview_lean_shortfall(*data, coords);
+    };
+    if (!tiles || !data || !cards_row_ || (portrait && lv_subject_get_int(portrait) == 1)) {
+        if (path_extra_ == 0)
+            return false;
+        relayout(0);
+        return true;
+    }
+    // A shortfall this small is slack worth keeping, not height to hand back.
+    constexpr int32_t kSlackPx = 8;
+    const int32_t start = path_extra_;
+    int32_t need = shortfall();
+    if ((need <= 0 && need > -kSlackPx) || need == settled_need_)
+        return false;
+    const int32_t floor_art =
+        theme_manager_get_spacing("ams_tile_min_width") * kTileArtHeightPct / 100;
+    const int32_t cap = LV_MAX(0, tile_art_room() + path_extra_ - floor_art);
+    if (need > 0) {
+        // Take height from the tiles until the tubes lean; tiles that still leave
+        // them level would cost the tiles for nothing, so they keep their size.
+        for (int pass = 0; pass < kMaxRelayoutPasses && need > 0 && path_extra_ < cap; ++pass) {
+            relayout(LV_MIN(cap, path_extra_ + need));
+            need = shortfall();
+        }
+        if (need > 0 && path_extra_ != 0)
+            relayout(0);
+    } else if (path_extra_ > 0) {
+        // Hand back what the tubes no longer need, unless that leaves them level.
+        const int32_t before = path_extra_;
+        relayout(LV_MAX(0, path_extra_ + need));
+        if (shortfall() > 0)
+            relayout(before);
+    }
+    // The layout this settles on, by the shortfall it leaves: the next refresh
+    // with the same shortfall has nothing new to try.
+    settled_need_ = shortfall();
+    if (path_extra_ != start)
+        spdlog::debug("[{}] Path room: {} px taken from the tiles", get_name(), path_extra_);
+    return path_extra_ != start;
+}
+
+void AmsOverviewPanel::layout_tiles(int32_t row_width, int32_t gap) {
+    const int count = static_cast<int>(unit_cards_.size());
+    const helix::ui::OverviewTileFit fit = helix::ui::overview_tile_fit(
+        count, row_width, gap, tile_art_room(), theme_manager_get_spacing("ams_tile_min_width"));
+    const bool overflow = fit.across < count;
+    // DECLARATIVE_OK: measured layout; a row that fits stands centered, one that scrolls
+    // starts at its left edge and snaps a tile at a time, so no tile rests cut off.
+    lv_obj_set_style_flex_main_place(
+        cards_row_, overflow ? LV_FLEX_ALIGN_START : LV_FLEX_ALIGN_CENTER, LV_PART_MAIN);
+    lv_obj_set_scroll_snap_x(cards_row_, overflow ? LV_SCROLL_SNAP_START : LV_SCROLL_SNAP_NONE);
     for (const auto& uc : unit_cards_) {
         if (!uc.card)
             continue;
-        if (uc.compact_width > 0) {
-            lv_obj_set_flex_grow(uc.card, 0);
-            lv_obj_set_width(uc.card, uc.compact_width);
-        } else if (peek_width > 0) {
-            lv_obj_set_flex_grow(uc.card, 0);
-            lv_obj_set_width(uc.card, peek_width);
-        } else {
-            lv_obj_remove_local_style_prop(uc.card, LV_STYLE_WIDTH, LV_PART_MAIN);
-            lv_obj_set_flex_grow(uc.card, 1);
-        }
+        lv_obj_set_flex_grow(uc.card, 0);
+        lv_obj_set_width(uc.card, fit.width);
+        if (uc.art_stage)
+            lv_obj_set_height(uc.art_stage, fit.width * kTileArtHeightPct / 100);
     }
     lv_obj_update_layout(cards_row_);
+    spdlog::debug("[{}] Tiles: {} at {}x{} px, {} across in a {} px row", get_name(), count,
+                  fit.width, fit.width * kTileArtHeightPct / 100, fit.across, row_width);
+}
 
+void AmsOverviewPanel::hide_clipped_card_names() {
+    if (!cards_row_)
+        return;
+    lv_area_t row;
+    lv_obj_get_coords(cards_row_, &row);
     for (const auto& uc : unit_cards_) {
-        if (uc.has_art && uc.art_stage)
-            lv_obj_set_height(uc.art_stage, lv_obj_get_width(uc.card) * kTileArtHeightPct / 100);
+        if (!uc.card || !uc.name_label)
+            continue;
+        lv_area_t card;
+        lv_obj_get_coords(uc.card, &card);
+        const bool whole = card.x1 >= row.x1 && card.x2 <= row.x2;
+        // DECLARATIVE_OK: measured against the row's scroll position
+        lv_obj_set_style_opa(uc.name_label, whole ? LV_OPA_COVER : LV_OPA_TRANSP, LV_PART_MAIN);
     }
-    lv_obj_update_layout(cards_row_);
 }
 
 void AmsOverviewPanel::on_cards_row_resized(lv_event_t* e) {
@@ -245,7 +476,7 @@ void AmsOverviewPanel::on_cards_row_resized(lv_event_t* e) {
         self->on_state_changed("[AmsOverviewPanel] cards row resized");
 }
 
-void AmsOverviewPanel::create_unit_cards(const AmsSystemInfo& info, helix::ui::LaneNoun noun) {
+void AmsOverviewPanel::create_unit_cards(const AmsSystemInfo& info, const AmsBackend& backend) {
     if (!cards_row_) {
         return;
     }
@@ -258,6 +489,8 @@ void AmsOverviewPanel::create_unit_cards(const AmsSystemInfo& info, helix::ui::L
     lv_obj_update_layout(cards_row_);
     helix::ui::safe_clean_children(cards_row_);
     unit_cards_.clear();
+    // New tiles start at their full height: fit_path_room() decides their path room afresh.
+    forget_path_room();
 
     const int unit_count = static_cast<int>(info.units.size());
     if (unit_count > AmsState::kMaxUnits) {
@@ -296,7 +529,10 @@ void AmsOverviewPanel::create_unit_cards(const AmsSystemInfo& info, helix::ui::L
         uc.has_art = unit_has_art(info, i);
         const bool as_tile = uc.has_art || any_art;
         // A tile takes the card's name: the tour and ctl recipes find a unit by it.
-        const char* attrs[] = {"absent",
+        const std::string index = std::to_string(i);
+        const char* attrs[] = {"index",
+                               index.c_str(),
+                               "absent",
                                absent.c_str(),
                                as_tile ? "name" : "logo_color",
                                as_tile ? "ams_unit_card" : logo_color.c_str(),
@@ -327,20 +563,9 @@ void AmsOverviewPanel::create_unit_cards(const AmsSystemInfo& info, helix::ui::L
             continue;
         }
 
-        // Flex grow so cards share available width equally; a bars tile stays compact.
-        if (uc.has_art || !as_tile)
-            lv_obj_set_flex_grow(uc.card, 1);
-        else {
-            lv_obj_set_style_min_width(uc.card, 0, LV_PART_MAIN);
-            uc.compact_width = theme_manager_get_spacing("ams_tile_art_max_h") * 3 / 2;
-            lv_obj_set_width(uc.card, uc.compact_width);
-        }
-
-        // Store unit index for click handler
-        // NOTE: lv_obj_add_event_cb used here (not XML event_cb) because each dynamically
-        // created card needs per-instance user_data (unit index) that XML bindings can't provide.
-        lv_obj_set_user_data(uc.card, reinterpret_cast<void*>(static_cast<intptr_t>(i)));
-        lv_obj_add_event_cb(uc.card, on_unit_card_clicked, LV_EVENT_CLICKED, this);
+        // Cards share the row's width; tiles are sized by layout_tiles().
+        uc.tile = as_tile;
+        lv_obj_set_flex_grow(uc.card, as_tile ? 0 : 1);
 
         // Find child widgets declared in XML
         // required-names: ams_unit_tile ams_unit_card
@@ -348,7 +573,9 @@ void AmsOverviewPanel::create_unit_cards(const AmsSystemInfo& info, helix::ui::L
         if (as_tile) {
             // required-names: ams_unit_tile
             lv_obj_t* stage = helix::ui::find_required(uc.card, "tile_stage", get_name());
-            uc.art_stage = uc.has_art ? stage : nullptr;
+            uc.art_stage = stage;
+            // required-names: ams_unit_tile
+            uc.readout_room = helix::ui::find_required(uc.card, "tile_readout_room", get_name());
             for (lv_obj_t* clip : {uc.card, stage}) {
                 // DECLARATIVE_OK: extended draw size has no XML form
                 lv_obj_add_event_cb(clip, tile_readout_ext_draw_cb, LV_EVENT_REFR_EXT_DRAW_SIZE,
@@ -376,13 +603,23 @@ void AmsOverviewPanel::create_unit_cards(const AmsSystemInfo& info, helix::ui::L
         // required-names: ams_unit_tile ams_unit_card
         if (lv_obj_t* ind = helix::ui::find_required(uc.card, "env_indicator", get_name())) {
             lv_obj_set_user_data(ind, reinterpret_cast<void*>(static_cast<intptr_t>(i)));
+            if (!as_tile) {
+                // A card's readout shares the line under its bars; a tile keeps its own.
+                uc.env_line = ind;
+                // DECLARATIVE_OK: LV_EVENT_SIZE_CHANGED has no declarative equivalent; a
+                // reading or a dryer that changes the line's width re-decides whether it fits.
+                lv_obj_add_event_cb(ind, &AmsOverviewPanel::on_env_line_size_changed,
+                                    LV_EVENT_SIZE_CHANGED, this);
+            }
         }
 
         // Set dynamic content only — unit name and slot count vary per unit
-        uc.display_name = ams_draw::get_unit_display_name(unit, i);
+        uc.display_name = helix::ui::unit_display_name(unit, i);
         helix::ui::set_row_label_text(uc.card, "unit_name", uc.display_name.c_str());
 
-        set_slot_count_label(uc.slot_count_label, noun, unit.slot_count);
+        set_slot_count_label(uc.slot_count_label,
+                             helix::lane_noun_for(backend, unit.first_slot_global_index),
+                             unit.slot_count);
 
         // Create the mini bars for this unit (dynamic — slot count varies)
         create_mini_bars(uc, unit);
@@ -407,14 +644,14 @@ void AmsOverviewPanel::create_unit_cards(const AmsSystemInfo& info, helix::ui::L
 }
 
 void AmsOverviewPanel::update_unit_card(UnitCard& card, const AmsUnit& unit,
-                                        helix::ui::LaneNoun noun) {
+                                        const AmsBackend& backend) {
     if (!card.card) {
         return;
     }
 
     // Update name label. Keep display_name in step - it is the only untruncated
     // copy, and publish_cards_compact() measures it.
-    card.display_name = ams_draw::get_unit_display_name(unit, card.unit_index);
+    card.display_name = helix::ui::unit_display_name(unit, card.unit_index);
     helix::ui::set_row_label_text(card.card, "unit_name", card.display_name.c_str());
 
     // Rebuild the mini bars only when a geometry input changed (lane count or
@@ -429,19 +666,23 @@ void AmsOverviewPanel::update_unit_card(UnitCard& card, const AmsUnit& unit,
     if (card.bars_container) {
         lv_obj_update_layout(card.bars_container);
         int slot_count = static_cast<int>(unit.slots.size());
-        if (helix::ui::lane_bars_stale(card.bars_built,
-                                       {unit.first_slot_global_index, slot_count,
-                                        measured_bar_width(card.bars_container, slot_count),
-                                        upstream_lane_mask(unit)})) {
+        const int bars_shown = card_fit(card.bars_container, unit, 0).bars_shown;
+        if (helix::ui::lane_bars_stale(
+                card.bars_built, {unit.first_slot_global_index, slot_count,
+                                  measured_bar_width(card.bars_container, slot_count,
+                                                     tall_bars(card.tile, card.has_art, unit)),
+                                  bars_mask(unit, bars_shown),
+                                  measured_bar_height(card.bars_container,
+                                                      tall_bars(card.tile, card.has_art, unit))})) {
             helix::ui::safe_clean_children(card.bars_container);
             create_mini_bars(card, unit);
         }
     }
 
-    // Update slot count
-    set_slot_count_label(card.slot_count_label, noun, unit.slot_count);
+    set_slot_count_label(card.slot_count_label,
+                         helix::lane_noun_for(backend, unit.first_slot_global_index),
+                         unit.slot_count);
 
-    // Update error badge visibility and color
     if (card.error_badge) {
         bool animate = DisplaySettingsManager::instance().get_animations_enabled();
         auto worst = ams_draw::worst_unit_severity(unit);
@@ -465,17 +706,19 @@ void AmsOverviewPanel::create_mini_bars(UnitCard& card, const AmsUnit& unit) {
     // active and error decorations - flows from AmsState's per-slot subjects
     // inside ams_lane_bar, so the bars repaint in place instead of being
     // rebuilt on every refresh.
-    int32_t bar_width = measured_bar_width(card.bars_container, slot_count);
-    const uint32_t mask = upstream_lane_mask(unit);
-    card.bars_built = {unit.first_slot_global_index, slot_count, bar_width, mask};
+    // The bars take the card's full width; a unit with more lanes than fit at
+    // the floor width draws the ones that do, and its lane count says how many.
+    const bool tall = tall_bars(card.tile, card.has_art, unit);
+    int32_t bar_width = measured_bar_width(card.bars_container, slot_count, tall);
+    const int32_t bar_height = measured_bar_height(card.bars_container, tall);
+    const uint32_t mask = bars_mask(unit, card_fit(card.bars_container, unit, 0).bars_shown);
+    card.bars_built = {unit.first_slot_global_index, slot_count, bar_width, mask, bar_height};
 
     helix::ui::ams_lane_bar_create_range(card.bars_container, unit.first_slot_global_index,
-                                         slot_count, bar_width, kMiniBarHeightPx, mask);
+                                         bars_end(unit, mask), bar_width, bar_height, mask);
 }
 
-// ============================================================================
 // System Path
-// ============================================================================
 
 void AmsOverviewPanel::push_unit_anchors(bool relayout) {
     if (!system_path_ || !cards_row_)
@@ -506,6 +749,59 @@ void AmsOverviewPanel::push_unit_anchors(bool relayout) {
     if (narrowest != LV_COORD_MAX) {
         publish_cards_compact(narrowest);
     }
+    publish_cards_env_line();
+    hide_clipped_card_names();
+}
+
+// Decide whether every unit card has room for its environment line under a full
+// row of bars, and publish it for ams_unit_card.xml. One answer for the row keeps
+// the cards alike: a unit whose line does not fit, or whose lanes overflow the
+// bars, leaves every card's readout to its unit's page.
+// DECLARATIVE_OK: the widths are measured; the show/hide itself is bound in XML.
+void AmsOverviewPanel::publish_cards_env_line() {
+    auto* backend = AmsState::instance().get_backend();
+    if (!backend || unit_cards_.empty()) {
+        return;
+    }
+    const auto snapshot = AmsState::instance().system_info();
+    const AmsSystemInfo& info = *snapshot;
+    const int unit_count = static_cast<int>(info.units.size());
+
+    bool line = true;
+    for (const auto& uc : unit_cards_) {
+        if (!uc.bars_container || !uc.env_line || uc.unit_index < 0 ||
+            uc.unit_index >= unit_count || uc.unit_index >= AmsState::kMaxUnits) {
+            continue;
+        }
+        lv_subject_t* visible = AmsState::instance().get_env_ind_visible_subject(uc.unit_index);
+        if (!visible || lv_subject_get_int(visible) == 0) {
+            continue;
+        }
+        // The line's own width stands whether it is shown or not: LVGL lays out a
+        // hidden widget's children too, so this never feeds back on the answer.
+        const int32_t line_w = LV_MAX(lv_obj_get_width(uc.env_line), 1);
+        const auto fit = card_fit(uc.bars_container, info.units[uc.unit_index], line_w);
+        if (fit.environment != helix::ui::CardEnvironment::Line) {
+            line = false;
+            spdlog::debug("[{}] Unit {} environment line {}px dropped: card content {}px, {} of "
+                          "its lanes fit",
+                          get_name(), uc.unit_index, line_w,
+                          lv_obj_get_content_width(uc.bars_container), fit.bars_shown);
+        }
+    }
+
+    lv_subject_t* subj = AmsState::instance().get_cards_env_line_subject();
+    if (subj && lv_subject_get_int(subj) != (line ? 1 : 0)) {
+        lv_subject_set_int(subj, line ? 1 : 0);
+        spdlog::debug("[{}] Unit cards environment: {}", get_name(),
+                      line ? "one line under the bars" : "left to each unit's page");
+    }
+}
+
+void AmsOverviewPanel::on_env_line_size_changed(lv_event_t* e) {
+    // DECLARATIVE_OK: LV_EVENT_SIZE_CHANGED has no declarative equivalent.
+    if (auto* self = static_cast<AmsOverviewPanel*>(lv_event_get_user_data(e)))
+        self->publish_cards_env_line();
 }
 
 // Decide whether the unit cards have to shed decoration to stay readable, and
@@ -586,11 +882,9 @@ void AmsOverviewPanel::refresh_system_path(const AmsSystemInfo& info, int curren
 
     push_unit_anchors(/*relayout=*/true);
 
-    // Set active unit based on current slot
     int active_unit = info.get_active_unit_index();
     ui_system_path_canvas_set_active_unit(system_path_, active_unit);
 
-    // Set filament color from active slot
     if (current_slot >= 0) {
         const SlotInfo* slot = info.get_slot_global(current_slot);
         if (slot) {
@@ -598,11 +892,10 @@ void AmsOverviewPanel::refresh_system_path(const AmsSystemInfo& info, int curren
         }
     }
 
-    // Set whether filament is fully loaded
     ui_system_path_canvas_set_filament_loaded(system_path_, info.filament_loaded);
 
     // Set bypass path state (canvas draws the connecting lines only)
-    bool bypass_active = info.supports_bypass && (current_slot == -2);
+    const bool bypass_active = helix::ui::bypass_filament_at_toolhead(info);
     uint32_t bypass_color = 0x888888; // Default gray when no external spool assigned
     auto ext_spool = AmsState::instance().get_external_spool_info();
     if (ext_spool) {
@@ -658,10 +951,8 @@ void AmsOverviewPanel::refresh_system_path(const AmsSystemInfo& info, int curren
 
         if (i < static_cast<int>(tool_layout.units.size())) {
             const auto& utl = tool_layout.units[i];
-            const auto& routed = info.units[i].lane_is_hub_routed;
-            ui_system_path_canvas_set_unit_tools(
-                system_path_, i, utl.tool_count, utl.first_physical_tool,
-                static_cast<int>(std::count(routed.begin(), routed.end(), true)));
+            ui_system_path_canvas_set_unit_tools(system_path_, i, utl.tool_count,
+                                                 utl.first_physical_tool);
 
             // The unit's hub and the buffer under it: the box the unit view shows
             // for the hub's first unit. Units on one hub get one group number.
@@ -672,7 +963,7 @@ void AmsOverviewPanel::refresh_system_path(const AmsSystemInfo& info, int curren
             }
             helix::ui::ui_system_path_canvas_set_unit_hub(
                 system_path_, i, helix::ui::overview_hub_group(tool_layout, i), buffer.present,
-                buffer.fault, buffer.label);
+                buffer.fault, helix::ui::buffer_meter_position(buffer.bias, buffer.state));
         }
     }
 
@@ -690,27 +981,55 @@ void AmsOverviewPanel::refresh_system_path(const AmsSystemInfo& info, int curren
 
     ui_system_path_canvas_set_total_tools(system_path_, tool_layout.total_physical_tools);
     ui_system_path_canvas_set_active_tool(system_path_, active_tool);
+
+    // Each tool's own lane as the backend reads it at that tool, so a parked, loaded tool shows
+    // its filament: the furthest of the lanes mapped to it.
+    {
+        std::vector<std::pair<PathSegment, uint32_t>> held(
+            static_cast<size_t>(std::max(tool_layout.total_physical_tools, 0)),
+            {PathSegment::NONE, 0});
+        for (int s = 0; backend && s < info.total_slots; ++s) {
+            const SlotInfo* slot = info.get_slot_global(s);
+            if (!slot || slot->mapped_tool < 0)
+                continue;
+            const auto it = tool_layout.virtual_to_physical.find(slot->mapped_tool);
+            if (it == tool_layout.virtual_to_physical.end() || it->second < 0 ||
+                it->second >= static_cast<int>(held.size()))
+                continue;
+            const PathSegment seg = backend->get_slot_filament_segment(s);
+            if (seg > held[static_cast<size_t>(it->second)].first)
+                held[static_cast<size_t>(it->second)] = {seg, slot->color_rgb};
+        }
+        for (size_t t = 0; t < held.size(); ++t)
+            helix::ui::ui_system_path_canvas_set_tool_lane(
+                system_path_, static_cast<int>(t), static_cast<int>(held[t].first), held[t].second);
+    }
     ui_system_path_canvas_set_current_tool(system_path_, info.current_tool);
 
-    // Toolhead badges. With extruder identity these read "E<n>" and name the
-    // physical extruder; without it they fall back to the legacy AFC lane-alias
-    // "T<n>" labels. compute_tool_badge_labels() owns that decision.
+    // Toolhead badges, as the head-label family names each head:
+    // compute_tool_badge_labels() owns that decision.
     {
         const auto badges =
             ams_draw::compute_tool_badge_labels(tool_layout, info, current_slot, active_tool);
-        if (!badges.numbers.empty()) {
-            ui_system_path_canvas_set_tool_label_prefix(system_path_, badges.prefix);
-            ui_system_path_canvas_set_tool_virtual_numbers(system_path_, badges.numbers.data(),
-                                                           static_cast<int>(badges.numbers.size()));
+        std::vector<const char*> badge_text;
+        badge_text.reserve(badges.labels.size());
+        for (const std::string& badge : badges.labels) {
+            badge_text.push_back(badge.c_str());
         }
+        ui_system_path_canvas_set_tool_badges(system_path_, badge_text.data(),
+                                              static_cast<int>(badge_text.size()));
     }
+    // Each nozzle's head is drawn in the colors saved for its own extruder.
+    ui_system_path_canvas_set_tool_extruders(system_path_,
+                                             ams_draw::compute_tool_extruders(tool_layout));
 
     // The buffer on the output line (single toolhead): the unit view's box for the
     // system reading.
     {
         const helix::ui::BufferBoxState box = helix::ui::ams_detail_buffer_box(info, -1);
-        helix::ui::ui_system_path_canvas_set_buffer(system_path_, box.present, box.fault,
-                                                    box.label);
+        helix::ui::ui_system_path_canvas_set_buffer(
+            system_path_, box.present, box.fault,
+            helix::ui::buffer_meter_position(box.bias, box.state));
     }
 
     // Filament reach, error and the toolhead sensor
@@ -723,11 +1042,13 @@ void AmsOverviewPanel::refresh_system_path(const AmsSystemInfo& info, int curren
 
         bool has_toolhead = std::any_of(info.units.begin(), info.units.end(),
                                         [](const AmsUnit& u) { return u.has_toolhead_sensor; });
-        ui_system_path_canvas_set_toolhead_sensor(system_path_, has_toolhead);
+        const bool toolhead_reads =
+            std::any_of(info.units.begin(), info.units.end(),
+                        [](const AmsUnit& u) { return u.toolhead_sensor_triggered; });
+        ui_system_path_canvas_set_toolhead_sensor(system_path_, has_toolhead, toolhead_reads);
     }
 
-    // Status text now shown in shared sidebar component (ams_sidebar.xml)
-    // No longer drawn on the canvas to avoid duplication
+    // Status text lives in the shared sidebar component (ams_sidebar.xml), not on the canvas.
 
     ui_system_path_canvas_refresh(system_path_);
 }

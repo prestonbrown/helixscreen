@@ -104,51 +104,35 @@ SSH credentials: `root` / `creality_2023`
 
 ## Cross-Compilation
 
-The K1 target uses MIPS32r2 with fully static musl linking. There is also an advanced dynamic-linking variant.
+The K1 series runs the unified `mips` build: one MIPS32r2 binary, fully static against musl, shared with the AD5X and the Creator 5 Pro. It links nothing from the printer's own glibc, so there is no separate dynamic build.
 
 ### Build via Docker (Recommended)
 
 ```bash
 # Static build: the unified mips binary (K1 series, AD5X, Creator 5); k1-docker is an alias
 make mips-docker
-
-# Dynamic build — links against K1's glibc 2.29 (advanced)
-make k1-dynamic-docker
 ```
 
 ### Build Directly (Requires Toolchain)
 
 ```bash
 make mips                           # Static (musl); `k1` and `ad5x` are aliases
-make PLATFORM_TARGET=k1-dynamic     # Dynamic (glibc)
 ```
 
 ### Build Configuration
 
-#### Static Build (PLATFORM_TARGET=mips), recommended
+#### Static Build (PLATFORM_TARGET=mips)
 
 | Setting | Value |
 |---------|-------|
 | Toolchain | crosstool-NG musl (`helixscreen/toolchain-mips`: GCC 13.2, musl 1.2.4) |
 | Architecture | MIPS32r2 little-endian, `-mnan=2008 -mfp64` (the encoding the K1 and AD5X kernels both exec) |
 | Linking | Fully static (musl) |
-| Optimization | `-Os` with LTO (size-optimized) |
+| Optimization | `-O2` with LTO |
 | Display backend | fbdev (`/dev/fb0`) |
 | SSL | Enabled (static OpenSSL) |
 | Platform define | `HELIX_PLATFORM_MIPS` |
 | Output | `build/mips/bin/helix-screen` (~8-10 MB stripped) |
-
-#### Dynamic Build (PLATFORM_TARGET=k1-dynamic) — Advanced
-
-| Setting | Value |
-|---------|-------|
-| Toolchain | Custom crosstool-NG with NaN2008+FP64 ABI |
-| Linking | Dynamic (glibc 2.29, must match K1 firmware) |
-| Critical flags | `-mnan=2008 -mfp64` (NaN2008 ABI compatibility) |
-| Dynamic linker | `/lib/ld-linux-mipsn8.so.1` |
-| Output | `build/k1-dynamic/bin/helix-screen` (~3-5 MB stripped) |
-
-The static build is recommended for its simplicity — no ABI compatibility concerns.
 
 ### CI/Release Status
 
@@ -410,20 +394,12 @@ option that clamps ordinary G-code travel while macros and service moves reach
 `position_max`. Klipper rejects unknown options, so the shipped firmware accepts it, but the
 public CrealityOfficial source does not contain it, and we have not checked its behaviour.
 
+
 ## Sound
 
-The board has an ALSA codec (`card 0: icodecsoundcard`, `/dev/snd/pcmC0D0p`) and the
-rootfs ships alsa-utils, but the static musl binary links no libasound and cannot dlopen
-the device's `libasound.so.2`. The `mips` build therefore reaches the card through the PCM
-pipe backend: a child `/usr/bin/aplay -t raw -f S16_LE -c 1 -r 44100 -` per sound burst,
-fed from the same in-process synthesis the Pi's ALSA backend uses
-(`docs/devel/SOUND_SYSTEM.md` § Backend Auto-Detection). The Settings > Sound row appears
-only when `aplay` is executable and a playback node exists under `/dev/snd`;
-`HELIX_PCM_PLAYER` names another player or disables the backend. Klipper on the K1 has no
-`M300` handler, so forcing the speaker capability override on is not a substitute.
+The board has an ALSA codec (`card 0: icodecsoundcard`, node `/dev/snd/pcmC0D0p`). ALSA accepts samples but nothing is audible, because the K1 has no speaker (#1895).
 
-`aplay` and the card were confirmed by hand on a K1 Max ([#1895](https://github.com/prestonbrown/helixscreen/issues/1895));
-the backend itself has not yet run on a printer.
+The MIPS and K1 builds link no ALSA backend: the binary is static musl and cannot load libasound. The only sound path is the PCM pipe backend, which runs a child `aplay` per sound burst (see Backend Auto-Detection in [SOUND_SYSTEM.md](../SOUND_SYSTEM.md)). It probes for an executable `aplay` and a playback node, so on a board with neither it stays off. `HELIX_PCM_PLAYER` names another player or disables it ([ENVIRONMENT_VARIABLES.md](../ENVIRONMENT_VARIABLES.md)).
 
 ## Known Limitations
 
@@ -432,7 +408,7 @@ the backend itself has not yet run on a printer.
 
 ### Architecture
 - **MIPS32r2** — Unusual ISA. Cross-compilation requires MIPS toolchain. No NEON SIMD (ARM-specific). MIPS SIMD (MSA) available but unused.
-- **NaN2008 ABI** — The K1's glibc uses NaN2008 encoding. Dynamic builds must use `-mnan=2008 -mfp64` or linking will fail at runtime.
+- **NaN2008 ABI**: the K1 userland uses the NaN2008 floating-point encoding, so the `mips` build compiles with `-mnan=2008 -mfp64` (the encoding the K1 and AD5X kernels both execute).
 
 ### Display
 - **480x800 portrait** — Same panel as K2 series. Requires software rotation to 800x480 landscape.

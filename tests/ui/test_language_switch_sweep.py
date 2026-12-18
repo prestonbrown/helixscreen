@@ -27,7 +27,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 RECIPES = REPO_ROOT / "scripts" / "screenshot-recipes.sh"
 BINARY = Path(os.environ.get("HELIX_UI_BINARY", str(REPO_ROOT / "build" / "bin" / "helix-screen")))
 RUSSIAN = REPO_ROOT / "translations" / "ru.yml"
-LANGUAGES = REPO_ROOT / "src" / "system" / "system_settings_manager.cpp"
+LANGUAGES = REPO_ROOT / "src" / "settings" / "system_settings_manager.cpp"
 
 # Edit-mode callouts drive raw pointer gestures, not screens of their own.
 SKIP = {"callouts-2x2", "callouts-4x2", "callouts-untagged"}
@@ -42,12 +42,15 @@ ALLOW = {"min", "mm", "PLA", "PETG", "ABS", "ASA", "TPU", "OK"}
 TEXT_TYPES = {"label", "dropdown"}
 
 # Widgets that show data: file, spool and AMS slot (spool) names, material and macro names, paths, the
-# licenses text, LED and temperature sensor names from the printer's config, and the title, text and
-# buttons a macro's action prompt supplies.
+# licenses text, the LED, temperature sensor and hardware object names and the fan's config object name,
+# the loaded spool's name on the AMS sidebar, and the title, text and buttons a macro's action prompt
+# supplies.
 DATA_PATH = re.compile(
-    r"licenses_text|row_install_root|loaded_material|macro_label|macro_desc|"
+    r"licenses_text|row_install_root|loaded_material|loaded_position(?![\w\[])|macro_label|macro_desc|"
     r"filename_label|spool_name|ams_slot_view\[\d+\]/name_label|led_tab_\d+/0/tab_label|"
     r"temp_sensors_list/sensor_row(\[\d+\])?/0/0/name_label|"
+    r"temp_sensor_chip_\d+/chip_label|hardware_name(?![\w\[])|"
+    r"auto_fans_list/fan_row(\[\d+\])?/1/object_label|"
     r"action_prompt_modal/.*(dialog_title|content_container|button_container|footer_container)")
 
 # Fan names generated from the mock printer's config object names.
@@ -57,7 +60,7 @@ CONFIG_NAMES = {"Controller Fan", "Nevermore Fan"}
 def _ru_index() -> int:
     """Position of "ru" in SystemSettingsManager's language list."""
     codes = re.search(r"kLanguageCodes\[\] = \{([^}]*)\}", LANGUAGES.read_text()).group(1)
-    return re.findall(r'"(\w+)"', codes).index("ru")
+    return re.findall(r'"([\w-]+)"', codes).index("ru")
 
 
 def _translatable(en: str, ru: dict) -> tuple[str, str] | None:

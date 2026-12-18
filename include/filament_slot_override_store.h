@@ -22,7 +22,6 @@
 namespace helix {
 class IMoonrakerAPI;
 }
-class FilamentSlotOverrideStoreTestAccess;
 
 namespace helix::ams {
 
@@ -42,7 +41,7 @@ inline LaneKeyStyle lane_key_style_for(AmsType t) {
 }
 
 /// The Lane Status Surface version and writer name HelixScreen's records carry
-/// (RFC 0001 §5).
+/// (Lane Status Surface §5).
 inline constexpr const char* kLaneDataLssVersion = "0.1";
 inline constexpr const char* kLaneDataWriter = "helixscreen";
 
@@ -50,11 +49,25 @@ inline constexpr const char* kLaneDataWriter = "helixscreen";
 /// HelixScreen's extras for a backend whose firmware owns lane_data.
 inline constexpr const char* kLaneDataNamespace = "lane_data";
 
-/// The RFC 0001 §5 record HelixScreen writes for @p slot_index. Every RFC key
+/// The Lane Status Surface §5 record HelixScreen writes for @p slot_index. Every spec key
 /// is present; an unknown value is null, never a placeholder. Keys only
 /// HelixScreen reads carry the helix_ prefix.
 [[nodiscard]] nlohmann::json to_lane_data_record(int slot_index, const FilamentSlotOverride& o,
                                                  LaneKeyStyle style = LaneKeyStyle::Lane);
+
+/// The OrcaSlicer filament preset id a record for @p o names, and the
+/// helix_filament_id_source marker beside it (nullptr for a catalog pick's own
+/// id). The linked spool's own Orca id first, because the tracker wins on
+/// identity (Lane Status Surface §6); then an id the catalog records for this
+/// one product; failing both, the family's Generic preset, a material claim
+/// rather than a product one. Empty when none applies.
+struct OrcaFilamentId {
+    std::string id;
+    const char* source = nullptr;
+    /// The id is the family's Generic preset, a material claim only.
+    bool generic = false;
+};
+[[nodiscard]] OrcaFilamentId orca_filament_id_for(const FilamentSlotOverride& o);
 
 /// Parse a lane record, ours or another writer's, back into its slot index and
 /// fields. Reads the RFC spellings first and the legacy ones (`vendor`,
@@ -67,19 +80,20 @@ from_lane_data_record(const nlohmann::json& j);
 /// The defaults are AFC's: its lane holds the weight, not the brand or name.
 struct ExtrasFields {
     bool remaining_weight = false;
+    bool total_weight = true;
     bool brand = true;
     bool spool_name = true;
 };
 
 /// The record an extras namespace stores: only what the firmware cannot hold
-/// (colour name, catalog pick, total weight, and whichever of @p fields the
-/// firmware does not hold) and HelixScreen's bookkeeping. A spool id, material
+/// (colour name, catalog pick, and whichever of @p fields the firmware does
+/// not hold) and HelixScreen's bookkeeping. A spool id, material
 /// or colour in it is ignored on read and never written: the firmware's value
 /// is the lane's.
 [[nodiscard]] FilamentSlotOverride extras_only(const FilamentSlotOverride& o,
                                                ExtrasFields fields = {});
 
-/// True when @p wire names a writer other than HelixScreen (RFC 0001 S2). A
+/// True when @p wire names a writer other than HelixScreen (Lane Status Surface S2). A
 /// record with no writer is legacy and replaceable.
 [[nodiscard]] bool written_by_another_producer(const nlohmann::json& wire);
 
@@ -93,7 +107,7 @@ struct LaneDataRecord {
 };
 
 /// Parse a whole namespace document, one record per slot. Records are matched
-/// by their inner `lane` field, never the key (RFC 0001 S3); when two records
+/// by their inner `lane` field, never the key (Lane Status Surface S3); when two records
 /// name one slot, the one under our canonical key wins. Non-object siblings
 /// (`seated`) are skipped, and a record that does not parse costs its slot
 /// only.
@@ -106,9 +120,12 @@ parse_namespace_document(const nlohmann::json& namespace_doc, LaneKeyStyle key_s
 /// that fails is reported, never queued.
 class FilamentSlotOverrideStore {
   public:
-    FilamentSlotOverrideStore(IMoonrakerAPI* api, std::string backend_id,
-                              LaneKeyStyle key_style = LaneKeyStyle::Lane,
-                              std::string ns = kLaneDataNamespace);
+    /// @param load_timeout How long a blocking read waits for its database
+    ///        answer before it gives up and reports nothing.
+    FilamentSlotOverrideStore(
+        IMoonrakerAPI* api, std::string backend_id, LaneKeyStyle key_style = LaneKeyStyle::Lane,
+        std::string ns = kLaneDataNamespace,
+        std::chrono::milliseconds load_timeout = std::chrono::milliseconds(5000));
 
     [[nodiscard]] const std::string& namespace_name() const {
         return namespace_;
@@ -175,7 +192,7 @@ class FilamentSlotOverrideStore {
     void save_async(int slot_index, const FilamentSlotOverride& override, SaveCallback cb);
 
     /// Whether the record last read for @p slot_index names another writer, so
-    /// a save would be refused (RFC 0001 S2).
+    /// a save would be refused (Lane Status Surface S2).
     [[nodiscard]] bool written_by_another(int slot_index) const {
         return !writer_refusal(slot_index).empty();
     }
@@ -206,8 +223,6 @@ class FilamentSlotOverrideStore {
     }
 
   private:
-    friend class ::FilamentSlotOverrideStoreTestAccess;
-
     /// One database get, waited for up to load_timeout_. nullopt when the key
     /// is absent or the read failed.
     std::optional<nlohmann::json> get_item_blocking(const std::string& ns, const std::string& key);
@@ -219,7 +234,7 @@ class FilamentSlotOverrideStore {
     std::string backend_id_;
     LaneKeyStyle key_style_;
     std::string namespace_;
-    std::chrono::milliseconds load_timeout_{5000};
+    std::chrono::milliseconds load_timeout_;
 
     std::function<void()> on_written_;
     std::function<void(int)> on_write_failed_;
@@ -242,9 +257,7 @@ class FilamentSlotOverrideStore {
     [[nodiscard]] std::string write_gate(int slot_index) const;
 };
 
-// =============================================================================
 // Shared persist tail
-// =============================================================================
 
 /// Schedule @p store's save of @p record for @p slot_index. A failure is
 /// logged (naming @p noun) and withdraws @p lane's pending edit, so the lane
@@ -261,9 +274,7 @@ void persist_staged_override(FilamentSlotOverrideStore* store, std::mutex& mutex
                              int slot_index, const std::string& tag, const char* noun,
                              LaneId lane = kInvalidLaneId);
 
-// =============================================================================
 // Shared firmware -> lane_data mirror helper
-// =============================================================================
 //
 // AFC and Happy Hare publish lane_data themselves (their Klipper plugins write
 // directly to the Moonraker DB), so OrcaSlicer's MoonrakerPrinterAgent can
@@ -309,7 +320,8 @@ bool mirror_firmware_to_lane_data(FilamentSlotOverrideStore* store,
                                   std::unordered_map<int, FilamentSlotOverride>& overrides,
                                   int slot_index, uint32_t firmware_color,
                                   const std::string& firmware_material, bool slot_has_filament,
-                                  MirrorPolicy policy, const std::string& log_tag);
+                                  MirrorPolicy policy, const std::string& log_tag,
+                                  std::optional<bool> firmware_translucent = std::nullopt);
 
 /// Discard a slot's stored record, in memory and on the printer. No-op when
 /// the slot has no entry. Caller MUST hold the backend's mutex protecting
@@ -334,9 +346,7 @@ bool persist_override_external_identity(FilamentSlotOverrideStore* store,
                                         int slot_index, const Observation& spoolman,
                                         const std::string& log_tag);
 
-// =============================================================================
 // The bypass spool's record
-// =============================================================================
 //
 // The bypass (external) spool is a lane record like any other, told apart by
 // its lane_name rather than by its index: the index is the lane one past the
@@ -346,11 +356,22 @@ bool persist_override_external_identity(FilamentSlotOverrideStore* store,
 /// The lane_name of the bypass spool's record.
 inline constexpr const char* kBypassLaneName = "bypass";
 
+/// Whether the raw record @p record (one value of a lane namespace) is the
+/// bypass spool's, not a lane's. Every reader of a lane namespace asks this
+/// before matching a record to a lane: with no filament system AmsState keeps
+/// the bypass record at `lane1`, which is also the name of a real lane on
+/// firmware that names its lanes from 0.
+[[nodiscard]] bool is_bypass_record(const nlohmann::json& record);
+
 /// The record HelixScreen writes for the bypass spool @p spool.
 [[nodiscard]] FilamentSlotOverride external_lane_record(const SlotInfo& spool);
 
 /// external_lane_record() run backwards: the bypass spool a record describes.
 [[nodiscard]] SlotInfo external_spool_from_record(const FilamentSlotOverride& record);
+
+/// Whether @p a and @p b describe the same bypass spool: the same link,
+/// material, color, brand and name.
+[[nodiscard]] bool same_bypass_spool(const FilamentSlotOverride& a, const FilamentSlotOverride& b);
 
 /// The bypass spool's record in one namespace read, with the index it sits at.
 [[nodiscard]] std::optional<std::pair<int, FilamentSlotOverride>>
@@ -360,9 +381,7 @@ find_bypass_record(const std::unordered_map<int, LaneDataRecord>& records);
 /// the read found none. Main thread.
 void file_bypass_record(const FilamentSlotOverride* record);
 
-// =============================================================================
 // Shared per-slot firmware-observation baseline tracker
-// =============================================================================
 
 /// Classification of one firmware observation against the per-slot baseline.
 enum class FingerprintEvent {
@@ -446,11 +465,16 @@ class SlotFingerprintTracker {
 /// record already carries the observed value, so steady-state polls save
 /// nothing.
 ///
-/// `overrides` must outlive the binding (the sink holds a reference to it);
-/// a backend passes its own member, so that is its lifetime. Call with the
-/// same lock discipline the backend uses around observe(): the seeding is
-/// synchronous here, the sink later runs inline under that lock.
-void bind_fingerprint_persistence(SlotFingerprintTracker& tracker, FilamentSlotOverrideStore* store,
+/// `store` is the owner's own pointer to its lane record store, read on every
+/// call rather than captured: a restart replaces the store while the tracker
+/// lives on, and a sink holding the store itself would write through one
+/// already freed. `store` and `overrides` must outlive the binding (the sink
+/// holds references to both); a backend passes its own members, so that is
+/// their lifetime. Call with the same lock discipline the backend uses around
+/// observe(): the seeding is synchronous here, the sink later runs inline
+/// under that lock, which is the one that guards the store pointer.
+void bind_fingerprint_persistence(SlotFingerprintTracker& tracker,
+                                  std::unique_ptr<FilamentSlotOverrideStore>& store,
                                   std::unordered_map<int, FilamentSlotOverride>& overrides);
 
 } // namespace helix::ams

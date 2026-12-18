@@ -27,8 +27,8 @@
  * `std::chrono::steady_clock::time_point`, so mixing the two timelines in one
  * subtraction does not compile.
  *
- * @threading `SimulatedClock::now()` is safe from any thread. A `SimSpeed` is
- *            an immutable value.
+ * @threading `SimulatedClock::now()` and `SimSpeed::global()` are safe from any
+ *            thread. A `SimSpeed` is an immutable value.
  */
 
 #pragma once

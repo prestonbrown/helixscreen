@@ -24,7 +24,10 @@
             width="100%" height="content" style_pad_all="0" flex_flow="$status_flow" style_flex_main_place="center"
             style_flex_cross_place="center" style_flex_track_place="center" style_pad_row="#space_xs"
             style_pad_column="#space_sm" scrollable="false" clickable="false" event_bubble="true">
-      <text_small bind_text="print_start_message" clickable="false" event_bubble="true"/>
+      <!-- Capped at the row's width: a long phase message truncates instead of
+           running past the host's edge. -->
+      <text_small bind_text="print_start_message"
+                  style_max_width="100%" long_mode="dots" clickable="false" event_bubble="true"/>
       <text_small name="print_start_eta"
                   bind_text="print_start_time_left" style_text_color="#text_muted" clickable="false" event_bubble="true"/>
     </lv_obj>

@@ -273,31 +273,15 @@ TEST_CASE("Only an update restart under a restarting service is handed off",
     CHECK_FALSE(hand_clean_exit_to_service_manager(false, nullptr));
 }
 
-TEST_CASE("An explicit -r holds for every launch without reading the saved rotation",
-          "[watchdog][rotation]") {
-    int reads = 0;
-    auto read_saved = [&reads] {
-        ++reads;
-        return 270;
-    };
-
-    CHECK(rotation_for_launch(90, read_saved) == 90);
-    CHECK(rotation_for_launch(90, read_saved) == 90);
-    CHECK(reads == 0);
-}
-
-TEST_CASE("Without -r each launch reads the rotation saved since the last one",
-          "[watchdog][rotation]") {
-    // Settings saves 270 while helix-screen runs at 90, then restarts it through
-    // the watchdog, which is still the same process.
-    int saved = 90;
-    auto read_saved = [&saved] { return saved; };
-
-    CHECK(rotation_for_launch(0, read_saved) == 90);
-    saved = 270;
-    CHECK(rotation_for_launch(0, read_saved) == 270);
-    saved = 0;
-    CHECK(rotation_for_launch(0, read_saved) == 0);
+TEST_CASE("An update restart with the rollback guard armed goes back to the launcher",
+          "[watchdog][restart][auto_update]") {
+    // SysV has no restarting service, but the launcher must start the new
+    // version under its guard.
+    CHECK(hand_clean_exit_to_service_manager(true, nullptr, true));
+    CHECK(hand_clean_exit_to_service_manager(true, "1", true));
+    // An ordinary clean exit still respawns in place, armed or not.
+    CHECK_FALSE(hand_clean_exit_to_service_manager(false, nullptr, true));
+    CHECK_FALSE(hand_clean_exit_to_service_manager(false, "1", true));
 }
 
 TEST_CASE("Only a crash-loop dialog gives up on waiting, at its deadline",
@@ -314,4 +298,62 @@ TEST_CASE("The crash-loop deadline survives the tick counter wrapping",
     const unsigned shown = 0xFFFFFFFFu - 1000u;
     CHECK_FALSE(crash_loop_deadline_passed(true, shown, shown + 2000u));
     CHECK(crash_loop_deadline_passed(true, shown, shown + kCrashLoopDialogDeadlineMs));
+}
+
+TEST_CASE("After an OOM kill the relaunch waits until the kills stop", "[watchdog][oom_settle]") {
+    using V = OomEpisode::Verdict;
+    OomEpisode ep(7);
+
+    SECTION("no further kill: quiet after the shorter first period") {
+        CHECK(ep.observe(1, 7) == V::Wait);
+        CHECK(ep.observe(kOomFirstQuietSec - 1, 7) == V::Wait);
+        CHECK(ep.observe(kOomFirstQuietSec, 7) == V::Quiet);
+        CHECK(ep.later_kills() == 0);
+    }
+    SECTION("a later kill restarts the quiet period from that kill") {
+        // A burst: the app's kill, then another 24 s later (#2259).
+        CHECK(ep.observe(24, 8) == V::Wait);
+        CHECK(ep.observe(kOomQuietSec, 8) == V::Wait);
+        CHECK(ep.observe(24 + kOomQuietSec - 1, 8) == V::Wait);
+        CHECK(ep.observe(24 + kOomQuietSec, 8) == V::Quiet);
+        CHECK(ep.later_kills() == 1);
+    }
+    SECTION("kills that never stop end the wait at its cap") {
+        long t = 0;
+        for (long long count = 8; t + 10 < kOomSettleMaxSec; ++count) {
+            t += 10;
+            CHECK(ep.observe(t, count) == V::Wait);
+        }
+        CHECK(ep.observe(kOomSettleMaxSec, 99) == V::Capped);
+    }
+    SECTION("an unreadable counter neither restarts nor extends the wait") {
+        CHECK(ep.observe(kOomFirstQuietSec - 1, -1) == V::Wait);
+        CHECK(ep.observe(kOomFirstQuietSec, -1) == V::Quiet);
+        CHECK(ep.later_kills() == 0);
+    }
+}
+
+TEST_CASE("An explicit rotation is used for every launch without reading the saved one",
+          "[watchdog][rotation]") {
+    int reads = 0;
+    const auto saved = [&reads] {
+        ++reads;
+        return 270;
+    };
+
+    CHECK(helix::watchdog::rotation_for_launch(90, saved) == 90);
+    CHECK(helix::watchdog::rotation_for_launch(90, saved) == 90);
+    CHECK(reads == 0);
+}
+
+TEST_CASE("Without an explicit rotation each launch reads the saved one afresh",
+          "[watchdog][rotation]") {
+    int saved_value = 90;
+    const auto saved = [&saved_value] { return saved_value; };
+
+    CHECK(helix::watchdog::rotation_for_launch(0, saved) == 90);
+    saved_value = 270;
+    CHECK(helix::watchdog::rotation_for_launch(0, saved) == 270);
+    saved_value = 0;
+    CHECK(helix::watchdog::rotation_for_launch(0, saved) == 0);
 }

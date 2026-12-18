@@ -7,7 +7,9 @@
 #include <cstdint>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <vector>
 
@@ -27,6 +29,7 @@ struct EffectiveFilament {
     int nozzle_recommended = 0;
     int bed_temp = 0;
     int chamber_temp_c = 0;
+    bool chamber_set = false; ///< the product itself names a chamber temperature
     int dry_temp_c = 0;
     int dry_time_min = 0;
     float density_g_cm3 = 0.0f;
@@ -79,10 +82,36 @@ class FilamentCatalog {
      * write. Thread-safe.
      */
     static std::string orca_id_for(const std::string& catalog_id);
+    /**
+     * @brief Orca's preset `filament_id` for the Generic preset of a material family
+     *
+     * The bundled "Generic <name>" product whose name is @p material, else the
+     * one whose name is @p match_type (orca_match_type() of it): "PLA Silk" is
+     * Generic PLA Silk, "ABS+" Generic ABS. "" when @p match_type is empty or
+     * neither has a usable id of its own (orca_id_for()). Thread-safe.
+     */
+    static std::string generic_orca_id_for(std::string_view material, std::string_view match_type);
     /// The map orca_id_for() serves, from explicit paths (tests). An overlay
     /// entry for a built-in id replaces its Orca id, with none when it carries none.
     static std::unordered_map<std::string, std::string>
     orca_id_map_from(const std::string& builtin_path, const std::string& overlay_path);
+
+    /**
+     * @brief The print temperature picked product @p catalog_id states for a
+     *        lane holding @p material, or 0
+     *
+     * 0 also when the product's type is not @p material: such a pick
+     * describes some earlier filament, not the one loaded. Served from the
+     * same resident per-product index as orca_id_for(), rebuilt after a
+     * user-overlay write. An overlay entry speaks for the whole product.
+     * Thread-safe.
+     */
+    static int product_nozzle_temp(const std::string& catalog_id, const std::string& material);
+
+    /// The max volumetric speed (mm³/s) product @p catalog_id states for a lane
+    /// holding @p material, or 0: the same rule and index as product_nozzle_temp().
+    /// A product that states none inherits its type's, which the caller reads.
+    static float product_max_flow(const std::string& catalog_id, const std::string& material);
 
     /// Bumped by every successful user-overlay write; the cache keys off it.
     /// Exposed so tests can assert invalidation rather than infer it.
@@ -193,6 +222,12 @@ class FilamentCatalog {
     /// the family itself as "Basic".
     std::vector<FamilyVariant> variants_in_family(const std::string& family) const;
 
+    /// all_families() narrowed to the types on @p allowed (type_allowed()): a
+    /// family stays when one of its variants' sample types is allowed, and an
+    /// allowed type no variant carries (AD5X's "SILK") is its own family, in
+    /// its list spelling, so a firmware material is never out of reach.
+    std::vector<std::string> families_allowing(const std::vector<std::string>& allowed) const;
+
     /// Every brand with at least one product in @p family (case-insensitive
     /// family match on display_family()), deduped case-insensitively and
     /// alphabetical. "Generic" appears only when a Generic product exists.
@@ -231,5 +266,12 @@ class FilamentCatalog {
 /// base-type products ahead of each variant type's own run, alphabetical within
 /// a run with "Support..." last. Stable, so equal rows keep catalog order.
 void sort_for_display(std::vector<const EffectiveFilament*>& products, const std::string& family);
+
+/// Whether @p type is on @p allowed, case-insensitively: a firmware list may
+/// spell "pla" where the catalog says "PLA". No list allows every type. The
+/// one rule for filtering material choices to what a filament system accepts
+/// (AmsBackend::get_supported_materials()).
+[[nodiscard]] bool type_allowed(const std::optional<std::vector<std::string>>& allowed,
+                                const std::string& type);
 
 } // namespace helix::printer

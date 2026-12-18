@@ -84,10 +84,11 @@ Z belts are deliberately unsupported; see the header comment on
 
 | File | Role |
 |------|------|
-| `src/ui/calibration/ui_panel_belt_tension.cpp`, `include/ui_panel_belt_tension.h`, `ui_xml/panel_belt_tension.xml` | The panel: five view states (START, RUNNING, RESULTS, ERROR, TUNING), subjects, gate wiring, run queue, re-test and ghost bookkeeping |
+| `src/ui/calibration/ui_panel_belt_tension.cpp`, `include/ui_panel_belt_tension.h`, `ui_xml/panel_belt_tension.xml` | The panel: six view states (START, RUNNING, RESULTS, ERROR, TUNING, PLUCK), subjects, gate wiring, run queue, re-test and ghost bookkeeping. START offers two cards, Sweep (this doc) and Pluck (the pluck mode, `BELT_TUNER.md`); one gate serves both |
 | `src/ui/calibration/ui_belt_path_sketch.cpp` | The START-screen sketch widget drawing the two diagonals, labelled with the path names |
 | `src/ui/calibration/ui_belt_path_names.cpp`, `include/ui_belt_path_names.h` | `belt_path_name`: every visible path name, from the saved layout |
 | `src/ui/calibration/ui_belt_names_modal.cpp`, `ui_xml/belt_names_modal.xml` | "Which belt is which?": Identify and the layout choice |
+| `src/ui/calibration/ui_belt_settle_modal.cpp`, `ui_xml/belt_settle_modal.xml` | The header cog's "Settling laps" options: run them or not, and the front clearance |
 | `src/calibration/belt_tune_session.cpp`, `include/belt_tune_session.h` | `BeltTuneSession`: the tuning loop's pure logic (zone candidates, already-matched entry, calibration, baseline pair and repeatability, centroid tracking, outcomes, advice, power hint) and the `belt_tune` thresholds |
 | `src/calibration/belt_settle.cpp`, `include/belt_settle.h` | `plan_belt_settle`: the settling laps' plan and script |
 | `src/ui/calibration/ui_belt_gap_gauge.cpp`, `include/ui_belt_gap_gauge.h` | The `<belt_gap_gauge>` widget and its pure helpers `belt_gap_gauge_x` / `belt_gap_severity` |
@@ -309,9 +310,24 @@ plausibly under them (fixtures in `tests/fixtures/belt_sweeps/`, named by axis):
 | K2 Plus | 20-120 | 92.2% | Good match |
 | U1 | 5-100 | 81.7% | Fair match (main pair 3 Hz apart) |
 | Voron 2.4 (Kalico) | 5-135 | 48.3% | Poor match (uneven belts, gantry due for re-racking) |
+| Voron 2.4, four later full sweeps | 5-135 | 24.6 to 72.9% | Poor match (none reads Good) |
 
 A rerun of the same machine moves the number: the AD5M read 98.4% and the Voron 43.7% on a
-second capture, so a cutoff a few points from a printer's reading can flip its verdict.
+second capture, so a cutoff a few points from a printer's reading can flip its verdict. The
+spread is the machine's: three K1C captures read 98.9, 99.1 and 99.2%, while `voron24_settled`
+and its no-turn repeat read 35.0 and 24.6% although each path repeats itself at 95 to 98%.
+
+The later Voron sweeps (`voron24_settled`, `voron24_settled_repeat`, `voron24_turn1`,
+`voron24_turn2`, pinned in `tests/unit/test_belt_compare.cpp`) are the captures taken through
+the machine's tuning session. None reads Good, so the fixtures hold no known-good Voron. For
+the open question whether Fair also needs a pair-distance condition: the U1 reads 81.7% with
+its main pair 3 Hz apart, and `voron24_turn1` reads 72.9% with a 3 Hz pair too, on the other
+side of the Fair line.
+
+The narrow captures (`voron24_narrow_*`) are no reference. They excite 118.6-135 Hz only,
+the results screen never scores a narrow sweep, and over the full range the number follows
+how alike the unexcited floor is outside the swept window: `voron24_narrow_r1` and `_r2` read
+91.5 and 91.4%, `voron24_narrow_tuned_r1` 27.7%.
 
 Belt modes sit where the machine puts them (40-60 Hz on the small factory printers,
 110-130 Hz on the Voron), so no fixed "belt band" would work across the fleet. No capture
@@ -364,13 +380,22 @@ rectangles, back to the probe point's X/Y, `M400`, `RESTORE_GCODE_STATE`.
 |------|-------|
 | Inset from `axis_minimum` / `axis_maximum` | max(`kInsetMinMm` 20 mm, `kInsetSpanFraction` 7% of the span) |
 | Inset with several toolheads | `kMultiToolInsetSpanFraction`: the laps keep to the central half of each axis, because parked tools and their docks sit inside the travel. `BeltSettleInputs::tool_count` comes from `ToolState::has_multiple_toolheads()` |
+| Probed plate | The laps also stay inside `[bed_mesh]` `mesh_min` / `mesh_max` (`BuildVolume::plate_*`, `BeltSettleInputs::plate`) when the config declares one. The plate only shrinks the rectangle, never widens it |
+| Front clearance | The laps keep `front_clearance_mm` behind `axis_minimum` Y, from `belt_front_clearance_mm(setting, awd)`: the per-printer `settings_belt_front_clearance` when set (25, 50 or 100 mm in the dialog), else `kAwdFrontClearanceMm` (50) on an all-wheel-drive printer, else none. AWD is `[stepper_x1]` or `[stepper_y1]` in the config (`PrinterDiscovery::has_awd_steppers`): its front motors sit by the front frame, inside the travel (#2327) |
 | Speed | min(`kSpeedMaxMmS` 300, 0.6 x `max_velocity`); acceleration untouched |
 | Timeout | max(60 s, 4 x the planned duration) |
+
+**Skipping them.** The per-printer `settings_belt_settle_laps` (the header cog's "Run settling
+laps" switch) turns the laps off for every sweep and pluck: `begin_run` goes straight to the
+sweep, `pluck_settle_then` straight to listening, and `settle_seconds` counts nothing. It is for
+a printer whose toolhead cannot lap the bed safely; its owner settles the belts another way,
+such as motors-sync.
 
 `src/calibration/belt_tension_calibrator.cpp#settle` plans before it homes, so a refusal sends nothing, then homes
 (`ensure_homed_then`) and runs the script. A refusal lands on ERROR with its reason
 (`settle_refusal_message` in the panel): no axis limits yet, no `probe_points` (no safe
-height), no `max_velocity` yet, or a lap side under `kMinSideMm`. A print in progress never
+height), no `max_velocity` yet, or a lap side under `kMinSideMm` (a front clearance can cause
+it). A print in progress never
 gets this far: the Start gate refuses it. The panel re-reads `[resonance_tester]` for its
 probe point before every settle (`src/ui/calibration/ui_panel_belt_tension.cpp#start_settle`), the run title reads
 "Settling belts" while they run, and every duration estimate counts them (`settle_seconds`).

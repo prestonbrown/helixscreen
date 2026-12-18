@@ -10,7 +10,6 @@
 
 #include "ui_callback_helpers.h"
 #include "ui_panel_history_dashboard.h"
-#include "ui_settings_updates.h"
 #if HELIX_HAS_SNAKE_GAME
 #include "ui_snake_game.h"
 #endif
@@ -25,8 +24,7 @@
 // Fallback when contributors.h is not generated (e.g., Android CMake builds
 // without git available). Keep in sync with actual contributors from git log.
 inline constexpr const char* kContributors[] = {
-    "Andrew Basson",  "Justin Hayes", "Pierre Poissinger", "Preston Brown", "RNGIllSkillz",
-    "Sergei Rozhkov", "Timo V",
+    "Andrew Basson", "Pierre Poissinger", "Preston Brown", "RNGIllSkillz", "Sergei Rozhkov",
 };
 inline constexpr int kContributorCount = sizeof(kContributors) / sizeof(kContributors[0]);
 #endif
@@ -39,7 +37,6 @@ inline constexpr int kContributorCount = sizeof(kContributors) / sizeof(kContrib
 #include "lvgl.h"
 #include "replace_method_callback.h"
 #include "system/diagnostics.h"
-#include "system/update_checker.h"
 #include "theme_manager.h"
 #include "ui/ui_widget_helpers.h"
 #include "wizard_config_paths.h"
@@ -61,9 +58,7 @@ AboutSettingsOverlay::~AboutSettingsOverlay() {
 #endif
 }
 
-// ============================================================================
 // INITIALIZATION
-// ============================================================================
 
 void AboutSettingsOverlay::init_subjects() {
     init_subjects_guarded([this]() {
@@ -182,16 +177,6 @@ void AboutSettingsOverlay::register_callbacks() {
                      lv_subject_set_int(subject, new_value ? 1 : 0);
                  }
 
-                 // The two Update Channel rows swap on that subject, and toggling
-                 // beta also moves the effective channel whenever Dev is stored, so
-                 // the row arriving on screen needs its selection re-seeded. A root
-                 // of nullptr (Updates never opened) is a no-op.
-                 UpdatesSettingsOverlay::sync_update_channel_rows(
-                     get_updates_settings_overlay().get_root(),
-                     static_cast<int>(UpdateChecker::instance().get_channel()));
-                 // With Dev stored, beta decides whether Moonraker should offer beta.
-                 UpdateChecker::instance().sync_moonraker_channel();
-
                  ToastManager::instance().show(
                      ToastSeverity::SUCCESS,
                      new_value ? lv_tr("Beta features: ON") : lv_tr("Beta features: OFF"), 1500);
@@ -217,9 +202,7 @@ lv_obj_t* AboutSettingsOverlay::create(lv_obj_t* parent) {
     return overlay_root_;
 }
 
-// ============================================================================
 // LIFECYCLE
-// ============================================================================
 
 void AboutSettingsOverlay::on_activate() {
     OverlayBase::on_activate();
@@ -241,7 +224,7 @@ void AboutSettingsOverlay::on_activate() {
     auto now = std::chrono::steady_clock::now();
     auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(now - last_deactivate_);
     if (elapsed.count() > 500) {
-        helix::SoundManager::instance().play_file("assets/sounds/space_debris.mod",
+        helix::SoundManager::instance().play_file("assets/sounds/pole_position_nights.mod",
                                                   SoundPriority::EVENT);
     } else {
         spdlog::debug("[{}] Skipping tracker start - re-activated {}ms after deactivation",
@@ -257,9 +240,7 @@ void AboutSettingsOverlay::on_deactivating(DeactivateReason) {
 #endif
 }
 
-// ============================================================================
 // CONTRIBUTOR MARQUEE
-// ============================================================================
 
 void AboutSettingsOverlay::setup_contributor_marquee() {
     lv_obj_t* marquee_container =
@@ -291,9 +272,7 @@ void AboutSettingsOverlay::setup_contributor_marquee() {
                   kContributorCount);
 }
 
-// ============================================================================
 // INFO ROWS
-// ============================================================================
 
 void AboutSettingsOverlay::populate_info_rows() {
     // Version

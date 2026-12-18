@@ -1,7 +1,7 @@
 // Copyright (C) 2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The generic Lane Status Surface consumer (lane-status-spec RFC 0001): which
+// The generic Lane Status Surface consumer (lane-status-spec): which
 // printers it claims, how each spec field lands on the slots, and what it does
 // with absent, extra and foreign data. The payloads follow SPEC.md §2.1 and §5.
 
@@ -13,6 +13,7 @@
 #include "core/update_queue.h"
 #include "lane_status_parse.h"
 #include "printer_discovery.h"
+#include "test_helpers/mock_printer.h"
 #include "test_helpers/registered_backend.h"
 
 #include <string>
@@ -86,9 +87,7 @@ helix::PrinterDiscovery discover(const std::vector<std::string>& names) {
 
 } // namespace
 
-// ============================================================================
 // Detection
-// ============================================================================
 
 TEST_CASE("lane_status claims a printer only when no backend of its own does",
           "[ams][lane_status][discovery]") {
@@ -100,7 +99,7 @@ TEST_CASE("lane_status claims a printer only when no backend of its own does",
         // It subscribes the spec's keys by name, and nothing else.
         const json objects = AmsBackendLaneStatus::required_status_objects(hw);
         REQUIRE(objects.contains("lane_status"));
-        CHECK(objects["lane_status"].size() == 12);
+        CHECK(objects["lane_status"].size() == 13);
         CHECK(helix::AmsBackend::required_status_objects(hw).contains("lane_status"));
     }
     SECTION("a vendor backend beside it keeps the printer") {
@@ -118,9 +117,7 @@ TEST_CASE("lane_status claims a printer only when no backend of its own does",
     }
 }
 
-// ============================================================================
 // Each field mapped
-// ============================================================================
 
 TEST_CASE_METHOD(HelixTestFixture, "every lane_status key lands on the system",
                  "[ams][lane_status]") {
@@ -203,9 +200,7 @@ TEST_CASE_METHOD(HelixTestFixture, "every lane_data field lands on its lane",
     CHECK(b.get_slot_info(2).status == SlotStatus::EMPTY); // loaded: false
 }
 
-// ============================================================================
 // Absent, extra and foreign data
-// ============================================================================
 
 TEST_CASE_METHOD(HelixTestFixture, "an absent or extra key changes nothing it should not",
                  "[ams][lane_status]") {
@@ -275,9 +270,21 @@ TEST_CASE("lane_data records join by lane_name under the writer rule", "[ams][la
     CHECK(joined[2]->identity.material == "TPU");
 }
 
-// ============================================================================
+TEST_CASE("lane_status parse keeps current_lane only while it names a listed lane",
+          "[ams][lane_status][2044]") {
+    json object = {{"spec_version", "0.1"}, {"lanes", {"E1", "E2"}}, {"current_lane", "E2"}};
+    CHECK(helix::lane_status::parse_status(object).current_lane == "E2");
+
+    // A producer that drops the lane from its list, or names one it never
+    // listed, leaves no lane to feed the active extruder.
+    object["lanes"] = {"E1"};
+    CHECK(helix::lane_status::parse_status(object).current_lane.empty());
+    object["lanes"] = {"E1", "E2"};
+    object["current_lane"] = "E9";
+    CHECK(helix::lane_status::parse_status(object).current_lane.empty());
+}
+
 // Commands
-// ============================================================================
 
 TEST_CASE_METHOD(HelixTestFixture, "a controller's listed commands are sent; nothing else is",
                  "[ams][lane_status]") {
@@ -307,4 +314,14 @@ TEST_CASE_METHOD(HelixTestFixture, "a controller's listed commands are sent; not
         CHECK(b.apply_user_edit(2, b.get_slot_info(2)).result == AmsResult::NOT_SUPPORTED);
         CHECK_FALSE(b.clear_spool_refusal(2).empty());
     }
+}
+
+// The factory
+
+TEST_CASE("the factory builds the lane status backend for a printer that reports it",
+          "[ams][lane_status][factory][2044]") {
+    MockPrinter printer;
+    auto backend = helix::AmsBackend::create(AmsType::LANE_STATUS, &printer.api, &printer.client);
+    REQUIRE(backend != nullptr);
+    CHECK(backend->get_type() == AmsType::LANE_STATUS);
 }

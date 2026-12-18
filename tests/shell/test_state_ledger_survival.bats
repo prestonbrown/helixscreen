@@ -5,7 +5,8 @@
 # includes, settings seeds, K2 camera marker) must live in printer_data and be
 # symlinked from the install dir, so Moonraker's type:web rmtree of the install
 # dir cannot delete them. A ledger that was never written must stay absent: an
-# empty seeded marker would read as "migrated".
+# empty seeded marker would read as "migrated". The same restore writes the
+# Klipper recovery helper (bin/helix-recover.sh) back from the payload's table.
 
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 RESTORE="$WORKTREE_ROOT/config/restore-user-config.sh"
@@ -231,6 +232,43 @@ hooks_fixture() {
     [ -x "$INSTALL_DIR/platform/hooks.sh" ]
 }
 
+@test "a web update gets the Klipper recovery helper back, executable" {
+    . "$WORKTREE_ROOT/scripts/lib/installer/service.sh"
+    unset _HELIX_RECOVERY_SOURCED
+    . "$WORKTREE_ROOT/scripts/lib/installer/recovery.sh"
+    ship_payload() {
+        mkdir -p "$INSTALL_DIR/assets/config/platform"
+        cp "$WORKTREE_ROOT/assets/config/platform/hooks-k1.sh" \
+            "$WORKTREE_ROOT/assets/config/platform/klipper-recovery.sh" \
+            "$INSTALL_DIR/assets/config/platform/"
+        cp "$RESTORE" "$INSTALL_DIR/config/restore-user-config.sh"
+    }
+    ship_payload
+    deploy_platform_hooks "$INSTALL_DIR" k1
+    install_recovery_script "$INSTALL_DIR" k1
+    setup_config_symlink
+    local installed
+    installed=$(cat "$INSTALL_DIR/bin/helix-recover.sh")
+
+    # Moonraker: rmtree, then a zip holding the scripts and the templates.
+    simulate_web_update
+    ship_payload
+    [ ! -e "$INSTALL_DIR/bin/helix-recover.sh" ]
+
+    HELIX_PD_HELIX_DIR="$PD" run sh "$INSTALL_DIR/config/restore-user-config.sh"
+    [ "$status" -eq 0 ]
+    [ -x "$INSTALL_DIR/bin/helix-recover.sh" ]
+    [ "$(cat "$INSTALL_DIR/bin/helix-recover.sh")" = "$installed" ]
+}
+
+@test "the restore writes no recovery helper where the platform needs none" {
+    mkdir -p "$INSTALL_DIR/assets/config/platform"
+    cp "$WORKTREE_ROOT/assets/config/platform/klipper-recovery.sh" "$INSTALL_DIR/assets/config/platform/"
+    echo pi > "$INSTALL_DIR/config/.platform_hook"
+    restore_recovery_script
+    [ ! -e "$INSTALL_DIR/bin/helix-recover.sh" ]
+}
+
 @test "a standalone run touches only the printer_data it was pointed at" {
     mkdir -p "$PD"
     echo mine > "$INSTALL_DIR/config/.camera_migrated"
@@ -392,10 +430,18 @@ real_vs_pd() {
 }
 
 @test "a packaged copy older than the release is dropped without a copy" {
+    HELIX_PD_HELIX_DIR="$PD"
     real_vs_pd helixscreen.env 'HELIX_X=default' 'HELIX_X=mine' before
     [ -L "$INSTALL_DIR/config/helixscreen.env" ]
     [ "$(cat "$PD/helixscreen.env")" = 'HELIX_X=mine' ]
     [ ! -e "$PD/helixscreen.env.pre-restore" ]
+}
+
+@test "into a dir the scan found, an older copy is still kept aside, since its age may lie" {
+    unset HELIX_PD_HELIX_DIR
+    real_vs_pd helixscreen.env 'HELIX_X=default' 'HELIX_X=mine' before
+    [ -L "$INSTALL_DIR/config/helixscreen.env" ]
+    [ "$(cat "$PD/helixscreen.env.pre-restore")" = 'HELIX_X=default' ]
 }
 
 @test "an existing pre-restore copy is rotated, not overwritten" {
@@ -457,4 +503,60 @@ real_vs_pd() {
 
 @test "uninstall removes the platform hook record from printer_data too" {
     grep -q 'remove_state_file "$(_ledger_path .platform_hook)"' "$WORKTREE_ROOT/scripts/lib/installer/uninstall.sh"
+}
+
+# --- no record: whose printer_data is it? (prestonbrown/helixscreen#2350) ---
+
+# Two printer_data dirs the scan can find, and the real discovery code.
+use_scan() {
+    unset HELIX_PD_HELIX_DIR
+    OTHER="$BATS_TEST_TMPDIR/other/printer_data/config/helixscreen"
+    OWN="$BATS_TEST_TMPDIR/own/printer_data/config/helixscreen"
+    mkdir -p "$OTHER" "$OWN"
+    echo '{"from":"other"}' > "$OTHER/settings.json"
+    HELIX_PD_HELIX_CANDIDATES="$OTHER $OWN"
+    unset -f discover_pd_helix
+    HELIX_RESTORE_LIB_ONLY=1 . "$RESTORE"
+    IDIR="$INSTALL_DIR"
+    echo '{}' > "$INSTALL_DIR/release_info.json"
+    touch -d '@1000000000' "$INSTALL_DIR/release_info.json"
+}
+
+@test "with no record, an install on its own settings.json keeps it and says why" {
+    use_scan
+    echo '{"from":"own"}' > "$INSTALL_DIR/config/settings.json"
+    touch -d '@1000000500' "$INSTALL_DIR/config/settings.json"
+
+    run discover_pd_helix
+    [ "$status" -eq 0 ]
+    [ -z "$(discover_pd_helix 2>/dev/null)" ]
+    contains "has its own settings.json" "$output"
+
+    restore_config_symlinks 2>/dev/null
+    [ ! -L "$INSTALL_DIR/config/settings.json" ]
+    grep -q '"own"' "$INSTALL_DIR/config/settings.json"
+    [ ! -e "$INSTALL_DIR/config/settings.json.pre-restore" ]
+}
+
+@test "with no record, the dir config/ already links into wins over the first one found" {
+    use_scan
+    echo '{"from":"own"}' > "$OWN/settings.json"
+    ln -s "$OWN/settings.json" "$INSTALL_DIR/config/settings.json"
+    [ "$(discover_pd_helix 2>/dev/null)" = "$OWN" ]
+}
+
+@test "with no record, a config/ holding only the release's defaults is relinked after a web update" {
+    use_scan
+    echo '{"config_version":0}' > "$INSTALL_DIR/config/settings.json"
+    touch -d '@1000000000' "$INSTALL_DIR/config/settings.json"
+    [ "$(discover_pd_helix 2>/dev/null)" = "$OTHER" ]
+}
+
+@test "a recorded printer_data that is gone is not replaced by one the scan finds" {
+    use_scan
+    HELIX_PD_HELIX_DIR="$BATS_TEST_TMPDIR/gone"
+    run discover_pd_helix
+    [ "$status" -eq 0 ]
+    [ -z "$(discover_pd_helix 2>/dev/null)" ]
+    contains "does not exist" "$output"
 }

@@ -11,15 +11,25 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- ACCESS_LOCAL_NETWORK (Moonraker on the LAN) is declared together with
+         targetSdkVersion 37: below that INTERNET grants LAN access implicitly, and the
+         platform asks apps not to declare or request it (LocalNetworkPermission.java). -->
+    <!-- Kiosk installs start at boot (KioskBootReceiver) -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
-    <!-- Touchscreen (not required - works on emulator too) -->
+    <!-- Neither is required: phones and tablets still install, and Android TV
+         (no touchscreen, leanback UI) is not filtered out. -->
     <uses-feature
         android:name="android.hardware.touchscreen"
+        android:required="false" />
+    <uses-feature
+        android:name="android.software.leanback"
         android:required="false" />
 
     <application
         android:label="@string/app_name"
         android:icon="@mipmap/ic_launcher"
+        android:banner="@drawable/tv_banner"
         android:allowBackup="true"
         android:fullBackupContent="@xml/backup_rules"
         android:dataExtractionRules="@xml/data_extraction_rules"
@@ -31,7 +41,7 @@
             android:label="@string/app_name"
             android:alwaysRetainTaskState="true"
             android:launchMode="singleInstance"
-            android:screenOrientation="sensorLandscape"
+            android:screenOrientation="fullUser"
             android:configChanges="layoutDirection|locale|orientation|uiMode|screenLayout|screenSize|smallestScreenSize|keyboard|keyboardHidden|navigation"
             android:preferMinimalPostProcessing="true"
             android:enableOnBackInvokedCallback="false"
@@ -43,6 +53,46 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Android TV home row; shows android:banner. -->
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
         </activity>
+
+        <!-- Kiosk mode: makes HelixScreen eligible as the home app, so a
+             dedicated tablet boots straight into it. Disabled by default so a
+             phone never offers it as a launcher; KioskSwitchActivity turns it
+             on and off. -->
+        <activity-alias
+            android:name="org.helixscreen.app.KioskHome"
+            android:targetActivity="org.helixscreen.app.HelixActivity"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- Kiosk on/off switch for adb only: DUMP is held by the adb shell and
+             cannot be granted to an ordinary app, so no other app can turn a
+             phone into a kiosk. -->
+        <activity
+            android:name="org.helixscreen.app.KioskSwitchActivity"
+            android:theme="@android:style/Theme.NoDisplay"
+            android:permission="android.permission.DUMP"
+            android:excludeFromRecents="true"
+            android:exported="true" />
+
+        <!-- Starts HelixScreen at boot once KioskHome is enabled; a no-op otherwise. -->
+        <receiver
+            android:name="org.helixscreen.app.KioskBootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

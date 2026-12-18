@@ -40,6 +40,7 @@ The Standard Macros system provides a unified registry that maps semantic operat
 | `clean_nozzle` | Nozzle cleaning | CLEAN_NOZZLE, NOZZLE_WIPE, WIPE_NOZZLE, CLEAR_NOZZLE | HELIX_CLEAN_NOZZLE |
 | `heat_soak` | Chamber/bed soak | HEAT_SOAK, CHAMBER_SOAK, SOAK | - |
 | `park_toolhead` | Park the toolhead | PARK, PARK_TOOLHEAD, TOOLHEAD_PARK | HELIX_PARK_TOOLHEAD (not shipped) |
+| `nozzle_offset_cal` | Nozzle offset calibration | none (user picks it in Settings > Printing > Filament, shown with 2+ tools) | none; the Controls Nozzle Offset tile stays hidden until it is set |
 
 > **Park fallback note:** `HELIX_PARK_TOOLHEAD` is a reserved name with no
 > definition in `assets/config/helix_macros.cfg`, so the fallback tier never

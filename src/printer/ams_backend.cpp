@@ -9,8 +9,11 @@
 #include "ams_backend_lane_status.h"
 #include "ams_backend_openams.h"
 #include "ams_dryer.h"
+#include "ams_lane_nouns.h"
+#include "ams_shared_spool_lanes.h"
 #include "ams_state.h"
 #include "ams_step_model.h"
+#include "display_numbering.h"
 #include "settings_manager.h"
 #include "system/afc_message_dedup.h"
 #ifdef HELIX_ENABLE_MOCKS
@@ -51,6 +54,7 @@ struct BackendClassOps {
     AmsBackendRow::Construct construct = nullptr;
     AmsBackendRow::OwnsFilamentSensor owns_filament_sensor = nullptr;
     AmsBackendRow::RequiredStatusObjects required_status_objects = nullptr;
+    const char* private_lane_record_namespace = nullptr;
 };
 
 template <class Backend>
@@ -74,9 +78,9 @@ nlohmann::json ifs_required_status_objects(const PrinterDiscovery& hw) {
     }
     return objects;
 }
-constexpr BackendClassOps kIfsOps{construct_backend<AmsBackendAd5xIfs>,
-                                  AmsBackendAd5xIfs::owns_filament_sensor,
-                                  ifs_required_status_objects};
+constexpr BackendClassOps kIfsOps{
+    construct_backend<AmsBackendAd5xIfs>, AmsBackendAd5xIfs::owns_filament_sensor,
+    ifs_required_status_objects, AmsBackendAd5xIfs::kOverrideNamespace};
 } // namespace
 } // namespace helix
 #else
@@ -164,15 +168,15 @@ constexpr BackendClassOps kSnapmakerOps{};
 namespace helix {
 
 namespace {
-// Task 15 R2: ACE (500ms REST poll) and AD5X IFS (5s whole-file HTTP poll)
-// are the only AMS backends that need a raw HTTP transport instead of the
-// WebSocket JSON-RPC channel every other backend rides. On ESP32 that
-// transport is the Task 10 HTTP lane (EspHttpLane) — a single dedicated
-// worker thread with a bounded, capped fetch model — still an evaluation arm
-// pending a real-hardware budget/latency measurement, so it's gated by
-// CONFIG_HELIX_AMS_HTTP_POLL_BACKENDS (default n). Flipping the flag is the
-// only delta between "unsupported on this screen" and a real backend.
-// Desktop always supports both (unconditional real HTTP stack).
+// ACE (500ms REST poll) and AD5X IFS (5s whole-file HTTP poll) are the only
+// AMS backends that need a raw HTTP transport instead of the WebSocket
+// JSON-RPC channel every other backend rides. On ESP32 that transport is
+// EspHttpLane: a single dedicated worker thread with a bounded, capped fetch
+// model, and an evaluation arm pending a real-hardware budget/latency
+// measurement, so it is gated by CONFIG_HELIX_AMS_HTTP_POLL_BACKENDS (default
+// n). Flipping the flag is the only delta between "unsupported on this
+// screen" and a real backend. Desktop always supports both (unconditional
+// real HTTP stack).
 #if defined(ESP_PLATFORM)
 bool http_poll_ams_backends_supported() {
     // A Kconfig bool set to 'n' (the default) is OMITTED from sdkconfig.h
@@ -192,9 +196,7 @@ constexpr bool http_poll_ams_backends_supported() {
 #endif
 } // namespace
 
-// ============================================================================
 // Endless Spool - shared validation, reset loop and eligibility rule
-// ============================================================================
 
 namespace {
 
@@ -205,6 +207,19 @@ AmsError endless_spool_self_backup_error(int slot_index) {
                     "Slot " + std::to_string(slot_index) +
                         " cannot be its own endless spool backup",
                     "A slot cannot back itself up", "Select a different backup slot", slot_index);
+}
+
+/// The one refusal of an edit the firmware would drop while the feature is off.
+AmsError endless_spool_off_error() {
+    return AmsError(AmsResult::WRONG_STATE,
+                    "The firmware ignores endless spool edits while the feature is off",
+                    lv_tr("Endless Spool is turned off"),
+                    lv_tr("Turn Endless Spool on, then edit the backups"));
+}
+
+/// Whether @p caps refuses an edit right now because the feature is off.
+bool endless_spool_edit_needs_enabling(const helix::printer::EndlessSpoolCapabilities& caps) {
+    return caps.edits_need_enabled && caps.enabled != helix::printer::EndlessSpoolEnabled::On;
 }
 
 /// The one read-only rejection, carrying the backend's translated reason.
@@ -221,6 +236,15 @@ AmsError endless_spool_read_only_error(helix::printer::EndlessSpoolRestriction r
 
 int AmsBackend::endless_spool_slot_count() const {
     return get_system_info().total_slots;
+}
+
+std::optional<int> AmsBackend::runout_backup_for(int slot) const {
+    const auto caps = get_endless_spool_capabilities();
+    const auto config = get_endless_spool_config();
+    if (!caps.editable() && config.empty()) {
+        return std::nullopt;
+    }
+    return helix::printer::endless_spool_backup_for(config, slot);
 }
 
 AmsError AmsBackend::set_endless_spool_backup(int slot_index, int backup_slot) {
@@ -248,6 +272,9 @@ AmsError AmsBackend::set_endless_spool_backup(int slot_index, int backup_slot) {
         if (backup_slot == slot_index) {
             return endless_spool_self_backup_error(slot_index);
         }
+    }
+    if (endless_spool_edit_needs_enabling(caps)) {
+        return endless_spool_off_error();
     }
 
     return apply_endless_spool_backup(slot_index, backup_slot);
@@ -300,6 +327,131 @@ AmsError AmsBackend::reset_endless_spool() {
     return first_error;
 }
 
+#if HELIX_HAS_TOOL_MAP_EDITOR
+// Whole-map editing
+
+bool AmsBackend::tool_map_tools_editable() const {
+    if (!owns_tool_mapping_table()) {
+        return false;
+    }
+    const std::vector<int> mapping = get_tool_mapping();
+    if (mapping.empty()) {
+        return false;
+    }
+    return can_set_tool_mapping(0, std::max(0, mapping[0])).success();
+}
+
+helix::printer::ToolMapState AmsBackend::tool_map_state() const {
+    helix::printer::ToolMapState state;
+    state.tool_to_slot = get_tool_mapping();
+    const auto caps = get_endless_spool_capabilities();
+    if (caps.editable()) {
+        state.endless_spool = helix::printer::endless_spool_draft_vector(
+            get_endless_spool_config(), caps.editability, endless_spool_slot_count());
+    }
+    return state;
+}
+
+AmsError AmsBackend::apply_tool_map(const helix::printer::ToolMapState& target) {
+    const helix::printer::ToolMapState live = tool_map_state();
+    const bool tools_change = target.tool_to_slot != live.tool_to_slot;
+    const bool endless_change = target.endless_spool != live.endless_spool;
+
+    if (tools_change) {
+        if (target.tool_to_slot.size() != live.tool_to_slot.size()) {
+            return AmsError(AmsResult::WRONG_STATE, "Tool count changed under the edit",
+                            lv_tr("The printer's tools changed. Reopen the Tool Map."), "");
+        }
+        for (size_t tool = 0; tool < target.tool_to_slot.size(); ++tool) {
+            if (target.tool_to_slot[tool] == live.tool_to_slot[tool]) {
+                continue;
+            }
+            AmsError err = can_set_tool_mapping(static_cast<int>(tool), target.tool_to_slot[tool]);
+            if (!err.success()) {
+                return err;
+            }
+        }
+    }
+    if (endless_change) {
+        const auto caps = get_endless_spool_capabilities();
+        if (!caps.editable()) {
+            return caps.available() ? endless_spool_read_only_error(caps.restriction)
+                                    : AmsErrorHelper::not_supported("Endless spool");
+        }
+        if (endless_spool_edit_needs_enabling(caps)) {
+            return endless_spool_off_error();
+        }
+        const int slot_count = endless_spool_slot_count();
+        if (slot_count <= 0 || target.endless_spool.size() != static_cast<size_t>(slot_count)) {
+            return endless_spool_read_only_error(helix::printer::EndlessSpoolRestriction::NotReady);
+        }
+        for (int slot = 0; slot < slot_count; ++slot) {
+            const int value = target.endless_spool[static_cast<size_t>(slot)];
+            if (caps.editability == helix::printer::EndlessSpoolEditability::Group) {
+                if (value < 0) {
+                    return AmsErrorHelper::invalid_slot(lane_noun(), slot, slot_count - 1);
+                }
+            } else if (value == slot) {
+                return endless_spool_self_backup_error(slot);
+            } else if (value < -1 || value >= slot_count) {
+                return AmsErrorHelper::invalid_slot(lane_noun(), value, slot_count - 1);
+            }
+        }
+    }
+
+    if (tools_change) {
+        spdlog::info("[AMS Backend] Applying tool map edit");
+        AmsError result = apply_tool_mapping_batch(target.tool_to_slot);
+        if (!result.success()) {
+            return result;
+        }
+        std::lock_guard<std::mutex> lock(authored_mappings_mutex_);
+        for (size_t tool = 0; tool < target.tool_to_slot.size(); ++tool) {
+            if (target.tool_to_slot[tool] != live.tool_to_slot[tool]) {
+                authored_mappings_[static_cast<int>(tool)] = target.tool_to_slot[tool];
+            }
+        }
+    }
+    if (endless_change) {
+        spdlog::info("[AMS Backend] Applying endless spool edit");
+        return apply_endless_spool_batch(target.endless_spool);
+    }
+    return AmsErrorHelper::success();
+}
+
+AmsError AmsBackend::apply_tool_mapping_batch(const std::vector<int>& target) {
+    const std::vector<int> live = get_tool_mapping();
+    for (size_t tool = 0; tool < target.size() && tool < live.size(); ++tool) {
+        if (target[tool] == live[tool]) {
+            continue;
+        }
+        AmsError result = set_tool_mapping_impl(static_cast<int>(tool), target[tool]);
+        if (!result.success()) {
+            return result;
+        }
+    }
+    return AmsErrorHelper::success();
+}
+
+AmsError AmsBackend::apply_endless_spool_batch(const std::vector<int>& target) {
+    const auto caps = get_endless_spool_capabilities();
+    if (caps.editability != helix::printer::EndlessSpoolEditability::PerSlot) {
+        return AmsErrorHelper::not_supported("Endless spool group edit");
+    }
+    const std::vector<int> live = tool_map_state().endless_spool;
+    for (size_t slot = 0; slot < target.size() && slot < live.size(); ++slot) {
+        if (target[slot] == live[slot]) {
+            continue;
+        }
+        AmsError result = apply_endless_spool_backup(static_cast<int>(slot), target[slot]);
+        if (!result.success()) {
+            return result;
+        }
+    }
+    return AmsErrorHelper::success();
+}
+#endif // HELIX_HAS_TOOL_MAP_EDITOR
+
 helix::printer::BackupEligibility
 AmsBackend::endless_spool_backup_eligibility(int slot_index, int backup_slot) const {
     using helix::printer::BackupEligibility;
@@ -325,6 +477,13 @@ AmsBackend::endless_spool_backup_eligibility(int slot_index, int backup_slot) co
 OperationStepModel operation_step_model(const AmsBackend& backend, StepOperationType op) {
     if (const IStepOperation* const steps = backend.as<IStepOperation>()) {
         return steps->get_operation_step_model(op);
+    }
+    // The coarse bar follows the action, so an operation the action does not
+    // show (AFC's lane eject) has nothing for it to step through.
+    if (backend.get_system_info().hidden_operation) {
+        OperationStepModel none;
+        none.suppressed = true;
+        return none;
     }
     OperationStepModel model;
     for (const auto& p : backend.toolchange_phase_template(op)) {
@@ -395,7 +554,11 @@ std::vector<helix::printer::EnvironmentZone> AmsBackend::get_environment_zones(i
             // collide on id == "" and let update_from_backend()'s id-match bind the
             // wrong zone's values.
             z.id = au.name.empty() ? "unit-" + std::to_string(unit_idx) : au.name;
-            z.label = au.display_name.empty() ? au.name : au.display_name;
+            // The unit's name as every other screen shows it. A nameless unit keeps the
+            // empty label, which zone_display_label() turns into a translated one.
+            z.label = au.display_name.empty() && au.name.empty()
+                          ? std::string{}
+                          : helix::ui::unit_display_name(au, unit_idx);
             z.unit_index = unit_idx;
             z.gates.reserve(static_cast<size_t>(au.slot_count));
             for (int g = 0; g < au.slot_count; ++g) {
@@ -415,6 +578,21 @@ std::vector<helix::printer::EnvironmentZone> AmsBackend::get_environment_zones(i
 DryerInfo dryer_info(const AmsBackend& backend, int unit) {
     const IDryer* const dryer = backend.as<IDryer>();
     return dryer ? dryer->get_dryer_info(unit) : DryerInfo{.supported = false};
+}
+
+helix::ui::LaneNoun lane_noun_for(const AmsBackend& backend, int global_slot) {
+    const auto* const nouns = backend.as<ILaneNouns>();
+    return nouns ? nouns->lane_noun_for(global_slot) : backend.lane_noun();
+}
+
+std::optional<int> upstream_slot(const AmsBackend& backend, int slot_index) {
+    const auto* const shared = backend.as<ISharedSpoolLanes>();
+    return shared ? shared->upstream_slot(slot_index) : std::nullopt;
+}
+
+int spool_display_number(const AmsBackend& backend, int slot_index) {
+    const auto* const shared = backend.as<ISharedSpoolLanes>();
+    return shared ? shared->spool_display_number(slot_index) : ui::lane_number(slot_index);
 }
 
 HeadFilamentOps AmsBackend::head_filament_ops(int /*head*/) const {
@@ -514,8 +692,10 @@ AmsError AmsBackend::commit_user_edit(int slot_index, const SlotInfo& original,
     // lands. The edit states the new binding, so an earlier Pending it amends
     // names the new spool too.
     const std::uint64_t filed_before = helix::ams::pending_filings(lane);
-    helix::ams::file_pending(
-        lane, helix::ams::user_edit_observation(original, applied, !firmware_owns_lane_identity()));
+    helix::ams::Observation edit =
+        helix::ams::user_edit_observation(original, applied, !firmware_owns_lane_identity());
+    narrow_edit_to_echoes(edit);
+    helix::ams::file_pending(lane, edit);
 
     AmsError err = apply_user_edit(slot_index, applied);
     // A partly applied edit still changed what it applied.
@@ -583,7 +763,6 @@ match_material(const std::string& material, const std::vector<std::string>& list
                const std::vector<std::pair<std::string, std::string>>& aliases) {
     const std::string input_lc = helix::text_io::to_lower(material);
 
-    // Case-insensitive exact match against the whitelist.
     for (const auto& s : list) {
         if (helix::text_io::to_lower(s) == input_lc) {
             return s;
@@ -598,7 +777,6 @@ match_material(const std::string& material, const std::vector<std::string>& list
         }
     }
 
-    // compat_group match via the filament database.
     auto info = filament::find_material(material);
     if (info.has_value() && info->compat_group != nullptr) {
         std::string_view group(info->compat_group);
@@ -625,15 +803,46 @@ std::string AmsBackend::normalize_material(const std::string& material) const {
 
 #ifdef HELIX_ENABLE_MOCKS
 
-// Helper to create mock backend with optional features.
-//
 // `mock_client` (when non-null) is the client the caller wants the AMS mock
 // bound to. The AMS mock subscribes to its active-gcode-tool notifications so
 // the active-tool indicator follows the gcode (mock-side proxy for production's
 // printer.mmu.tool / toolchanger.tool_number).
 static std::unique_ptr<AmsBackendMock>
 create_mock_with_features(int gate_count, IMoonrakerClient* mock_client = nullptr) {
+    const std::string ams_type = helix::mock::effective_mock_ams(std::getenv("HELIX_MOCK_AMS"),
+                                                                 std::getenv("HELIX_MOCK_PRINTER"));
+    if (const int real = helix::mock::mock_real_lane_count(ams_type, gate_count);
+        real != gate_count) {
+        spdlog::info("[AMS Backend] Mock {} is built with {} lanes; ignoring {} gates", ams_type,
+                     real, gate_count);
+        gate_count = real;
+    }
+    // HELIX_MOCK_AMS_UNITS=<lanes>,<lanes>,...: Happy Hare with one MMU unit per entry,
+    // which sets the lane count.
+    std::vector<int> unit_layout;
+    if (const char* units_env = std::getenv("HELIX_MOCK_AMS_UNITS")) {
+        std::string_view rest(units_env);
+        while (!rest.empty()) {
+            const size_t comma = rest.find(',');
+            const auto lanes =
+                helix::text_io::parse_leading<int>(std::string(rest.substr(0, comma)));
+            rest = comma == std::string_view::npos ? std::string_view{} : rest.substr(comma + 1);
+            if (lanes && *lanes > 0) {
+                unit_layout.push_back(*lanes);
+            }
+        }
+        if (!unit_layout.empty()) {
+            gate_count = 0;
+            for (const int lanes : unit_layout) {
+                gate_count += lanes;
+            }
+        }
+    }
     auto mock = std::make_unique<AmsBackendMock>(gate_count);
+    if (unit_layout.size() > 1) {
+        mock->set_unit_layout(unit_layout);
+        spdlog::info("[AMS Backend] Mock Happy Hare with {} units", unit_layout.size());
+    }
 
     // Find the moonraker mock to subscribe to. get_moonraker_client_mock() is
     // the registered client narrowed to the concrete mock type — non-null only
@@ -659,44 +868,20 @@ create_mock_with_features(int gate_count, IMoonrakerClient* mock_client = nullpt
                       "current_tool will stay at default (not simulator-driven)");
     }
 
-    // ========================================================================
     // HELIX_MOCK_AMS — topology/type selection
-    // ========================================================================
-    const std::string ams_type = helix::mock::effective_mock_ams(std::getenv("HELIX_MOCK_AMS"),
-                                                                 std::getenv("HELIX_MOCK_PRINTER"));
-
     if (!ams_type.empty()) {
-        if (ams_type == "quattro_box" || ams_type == "quattrobox") {
-            mock->set_afc_mode(true);
-            mock->set_afc_unit_name("Quattro_Box QuattroBox_1");
-            spdlog::info("[AMS Backend] Mock Quattro Box mode enabled");
-        } else if (ams_type == "ercf" || ams_type == "tradrack") {
-            mock->set_unit_model(ams_type == "ercf" ? "ERCF" : "Tradrack");
-            spdlog::info("[AMS Backend] Mock selector rail: {}", ams_type);
-        } else if (ams_type == "mixed") {
-            mock->set_mixed_topology_mode(true);
-            spdlog::info("[AMS Backend] Mock mixed topology mode enabled");
-        } else if (ams_type == "multi") {
-            mock->set_multi_unit_mode(true);
-            spdlog::info("[AMS Backend] Mock multi-unit mode enabled");
-        } else if (ams_type == "torture") {
-            mock->set_torture_mode(true);
-            spdlog::info("[AMS Backend] Mock torture profile enabled (5 units / 16 lanes)");
-        } else if (ams_type == "stealth") {
-            mock->set_stealth_mode(true);
-            spdlog::info("[AMS Backend] Mock stealth profile enabled (5 units / 7 toolheads)");
-        } else if (ams_type == "vivid") {
-            mock->set_vivid_mixed_mode(true);
-            spdlog::info("[AMS Backend] Mock ViViD mixed mode enabled");
-        } else if (ams_type == "htlf_toolchanger" || ams_type == "htlf_tc" || ams_type == "htlf") {
-            mock->set_htlf_toolchanger_mode(true);
-            spdlog::info("[AMS Backend] Mock HTLF+Toolchanger mode enabled");
+        // A Happy Hare unit reaches here only on a persona that publishes no `mmu`.
+        if (const helix::mock::HappyHareMockUnit* unit =
+                helix::mock::happy_hare_mock_unit(ams_type);
+            unit && unit != &helix::mock::kHappyHareErcf) {
+            mock->set_unit_model(std::string(unit->vendor), unit->selector_type == "VirtualSelector"
+                                                                ? PathTopology::HUB
+                                                                : PathTopology::LINEAR);
+            spdlog::info("[AMS Backend] Mock Happy Hare {} unit", unit->vendor);
         }
     }
 
-    // ========================================================================
     // HELIX_MOCK_REMAP_READY — declared remap route, not usable yet
-    // ========================================================================
     // The AD5X-IFS-before-`_IFS_VARS` shape: RemapStrategy::Native declared,
     // remap_ready() false, so every "can this printer remap" gate answers no.
     // It is the state all three readiness-gated UI surfaces act on (the
@@ -712,20 +897,16 @@ create_mock_with_features(int gate_count, IMoonrakerClient* mock_client = nullpt
         }
     }
 
-    // ========================================================================
     // HELIX_MOCK_REMAP — seed per-tool→slot mapping (test-only)
     // CSV of "tool:slot" pairs, e.g. "0:3,2:1". Sets each named slot's
     // firmware tool mapping so FilamentMapper::compute_defaults() resolves the
     // tool to that slot — lets the two-tone swatch show a non-identity remap.
-    // ========================================================================
     if (const char* remap_env = std::getenv("HELIX_MOCK_REMAP")) {
         mock->apply_remap_overrides(remap_env);
         spdlog::info("[AMS Backend] Mock remap overrides applied: '{}'", remap_env);
     }
 
-    // ========================================================================
     // HELIX_MOCK_AMS_STATE — visual scenario
-    // ========================================================================
     const char* mock_state_env = std::getenv("HELIX_MOCK_AMS_STATE");
     std::string state_scenario;
 
@@ -741,9 +922,7 @@ create_mock_with_features(int gate_count, IMoonrakerClient* mock_client = nullpt
         spdlog::info("[AMS Backend] Mock state scenario: {}", state_scenario);
     }
 
-    // ========================================================================
     // Orthogonal features (kept separate)
-    // ========================================================================
 
     // Enable mock dryer by default (disable with HELIX_MOCK_DRYER=0)
     const char* dryer_env = std::getenv("HELIX_MOCK_DRYER");
@@ -785,10 +964,35 @@ create_mock_with_features(int gate_count, IMoonrakerClient* mock_client = nullpt
         spdlog::info("[AMS Backend] Mock environment mode: {}", env_mode);
     }
 
-    // Applied after every other mock option, each of which can rebuild the unit.
-    if (ams_type == "ace") {
-        mock->set_ace_identity();
-        spdlog::info("[AMS Backend] Mock ACE identity enabled");
+    // HELIX_MOCK_AMS_FILL=<pct>,<pct>,...: each lane's remaining weight as a share of its spool;
+    // "empty" clears that lane to a bare bay, "ghost" takes its spool out and keeps its name,
+    // "prepfault" faults it at its prep sensor.
+    if (const char* fill_env = std::getenv("HELIX_MOCK_AMS_FILL")) {
+        std::string_view rest(fill_env);
+        for (int slot = 0; !rest.empty(); ++slot) {
+            const size_t comma = rest.find(',');
+            const std::string_view item = rest.substr(0, comma);
+            rest = comma == std::string_view::npos ? std::string_view{} : rest.substr(comma + 1);
+            if (item == "empty") {
+                mock->force_slot_cleared(slot);
+                continue;
+            }
+            // A lane whose spool was taken out but whose identity is kept: a ghost.
+            if (item == "ghost") {
+                mock->force_slot_status(slot, SlotStatus::EMPTY);
+                continue;
+            }
+            if (item == "prepfault") {
+                mock->set_slot_error(slot, SlotError{"Runout at the prep sensor", SlotError::ERROR,
+                                                     LaneSensor::PREP});
+                continue;
+            }
+            const auto pct = helix::text_io::parse_leading<float>(std::string(item));
+            const float total = mock->get_slot_info(slot).total_weight_g;
+            if (pct && total > 0.0f)
+                mock->update_slot_weight(slot, total * *pct / 100.0f, total, false);
+        }
+        spdlog::info("[AMS Backend] Mock lane fill: {}", fill_env);
     }
 
     // Simulate mid-print tool change progress (3rd of 5 swaps) for visual testing
@@ -834,18 +1038,16 @@ static std::unique_ptr<AmsBackend> try_create_mock(IMoonrakerClient* mock_client
 }
 #endif
 
-// ============================================================================
 // One row per backend
-// ============================================================================
 
 namespace {
 
-constexpr BackendClassOps kHappyHareOps{construct_backend<AmsBackendHappyHare>,
-                                        AmsBackendHappyHare::owns_filament_sensor,
-                                        AmsBackendHappyHare::required_status_objects};
-constexpr BackendClassOps kAfcOps{construct_backend<AmsBackendAfc>,
-                                  AmsBackendAfc::owns_filament_sensor,
-                                  AmsBackendAfc::required_status_objects};
+constexpr BackendClassOps kHappyHareOps{
+    construct_backend<AmsBackendHappyHare>, AmsBackendHappyHare::owns_filament_sensor,
+    AmsBackendHappyHare::required_status_objects, AmsBackendHappyHare::kOverrideNamespace};
+constexpr BackendClassOps kAfcOps{
+    construct_backend<AmsBackendAfc>, AmsBackendAfc::owns_filament_sensor,
+    AmsBackendAfc::required_status_objects, AmsBackendAfc::kOverrideNamespace};
 constexpr BackendClassOps kOpenAmsOps{construct_backend<AmsBackendOpenAms>, nullptr,
                                       AmsBackendOpenAms::required_status_objects};
 // Sized and wired by set_discovery() before start().
@@ -883,7 +1085,8 @@ constexpr AmsBackendRow make_row(AmsType type, const BackendClassOps& ops, bool 
             tool_changer,
             filament_system,
             name_aliases,
-            telemetry_feature};
+            telemetry_feature,
+            ops.private_lane_record_namespace};
 }
 
 // NONE comes first: it answers for a value with no row. AmsBackend::required_status_objects()
@@ -947,6 +1150,16 @@ bool AmsBackend::sensor_belongs_to_backend(AmsType type, const std::string& bare
     return owns && owns(bare_name, discovery);
 }
 
+std::vector<std::string> AmsBackend::private_lane_record_namespaces() {
+    std::vector<std::string> out;
+    for (const auto& row : kBackendRows) {
+        if (row.private_lane_record_namespace != nullptr) {
+            out.emplace_back(row.private_lane_record_namespace);
+        }
+    }
+    return out;
+}
+
 bool AmsBackend::sensor_name_names_filament_system(std::string_view lower_name) {
     const auto has_any = [lower_name](const auto& keywords) {
         for (const char* keyword : keywords) {
@@ -969,6 +1182,13 @@ nlohmann::json AmsBackend::required_status_objects(const helix::PrinterDiscovery
         const nlohmann::json from = row.required_status_objects(hw);
         for (auto it = from.begin(); it != from.end(); ++it) {
             objects[it.key()] = it.value();
+        }
+    }
+    // A tag reader that is not the producer publishes its own object, read by
+    // whichever backend names the lanes it reports (SPEC.md §2.4).
+    if (hw.mmu_type() != AmsType::NONE) {
+        for (const auto& name : helix::lane_tags::reader_objects(hw.printer_objects())) {
+            objects[name] = nullptr;
         }
     }
     return objects;
@@ -1013,9 +1233,7 @@ std::unique_ptr<AmsBackend> AmsBackend::create(AmsType detected_type, IMoonraker
     return row.construct(api, client, hw);
 }
 
-// ============================================================================
 // Routing provenance
-// ============================================================================
 
 AmsError AmsBackend::set_tool_mapping(int tool_number, int slot_index) {
     AmsError result = set_tool_mapping_impl(tool_number, slot_index);

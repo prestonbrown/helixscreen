@@ -16,6 +16,8 @@
 #include "connection_state.h"
 #include "filament_insert_policy.h"
 #include "filament_sensor_manager.h"
+#include "printer_network_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "settings_manager.h"
 

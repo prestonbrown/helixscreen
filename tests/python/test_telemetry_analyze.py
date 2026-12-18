@@ -29,9 +29,7 @@ NOZZLE_TEMP_BUCKETS = telemetry_analyze.NOZZLE_TEMP_BUCKETS
 BED_TEMP_BUCKETS = telemetry_analyze.BED_TEMP_BUCKETS
 
 
-# =============================================================================
 # Helpers
-# =============================================================================
 
 
 def make_session_event(
@@ -131,9 +129,7 @@ def write_event_file(tmp_path, events, year="2026", month="02", day="09", name="
     return fpath
 
 
-# =============================================================================
 # Test: bucket_value helper
-# =============================================================================
 
 
 class TestBucketValue:
@@ -177,9 +173,7 @@ class TestBucketValue:
         assert bucket_value(60, BED_TEMP_BUCKETS) == "60-80C"
 
 
-# =============================================================================
 # Test: Event Loading
-# =============================================================================
 
 
 class TestLoadEvents:
@@ -332,9 +326,7 @@ class TestLoadEvents:
         assert "auto_update" in feat
 
 
-# =============================================================================
 # Test: Adoption Metrics
-# =============================================================================
 
 
 class TestAdoptionMetrics:
@@ -496,9 +488,7 @@ class TestAdoptionMetrics:
         assert result["host_arch_distribution"]["x86_64"] == 1
 
 
-# =============================================================================
 # Test: Print Metrics
-# =============================================================================
 
 
 class TestPrintMetrics:
@@ -677,9 +667,7 @@ class TestPrintMetrics:
         assert by_kin["cartesian"]["rate"] == 0.0
 
 
-# =============================================================================
 # Test: Crash Metrics
-# =============================================================================
 
 
 class TestCrashMetrics:
@@ -819,9 +807,7 @@ class TestCrashMetrics:
         assert by_ver["1.1.0"] == 1
 
 
-# =============================================================================
 # Test: Edge Cases
-# =============================================================================
 
 
 class TestEdgeCases:
@@ -878,9 +864,7 @@ class TestEdgeCases:
 
 
 
-# =============================================================================
 # Test: Output Formatters
-# =============================================================================
 
 
 class TestOutputFormatters:
@@ -966,3 +950,83 @@ class TestOutputFormatters:
     def test_fmt_duration_hours(self):
         """Duration formatter handles hours."""
         assert TelemetryAnalyzer._fmt_duration(7200) == "2.0hr"
+
+
+# Test: Screen time and feature actions
+
+
+def make_panel_usage_event(device_id, **fields):
+    event = {
+        "schema_version": 3,
+        "event": "panel_usage",
+        "device_id": device_id,
+        "boot_id": "boot-" + device_id,
+        "timestamp": "2026-02-09T12:00:00Z",
+        "session_duration_sec": 3600,
+        "panel_time_sec": {"home": 3600},
+        "panel_visits": {"home": 1},
+    }
+    event.update(fields)
+    return event
+
+
+class TestScreenTimeAndFeatureActions:
+    """compute_panel_usage_metrics() over the screen-time and feature maps."""
+
+    def test_awake_time_merges_panels_and_overlays(self, tmp_path):
+        write_event_file(
+            tmp_path,
+            [
+                make_panel_usage_event(
+                    "dev-001",
+                    panel_active_sec={"home": 600},
+                    overlay_time_sec={"camera_fullscreen": 900},
+                    screen_idle_sec=2100,
+                ),
+                make_panel_usage_event(
+                    "dev-002",
+                    panel_active_sec={"home": 300},
+                    screen_idle_sec=900,
+                ),
+            ],
+        )
+        analyzer = TelemetryAnalyzer()
+        analyzer.load_events(str(tmp_path))
+        result = analyzer.compute_panel_usage_metrics()
+
+        assert result["awake_time_by_screen_sec"] == {
+            "camera_fullscreen": 900,
+            "home": 900,
+        }
+        assert result["idle_share"] == pytest.approx(3000 / 7200, abs=0.001)
+
+    def test_feature_actions_count_devices_and_uses(self, tmp_path):
+        write_event_file(
+            tmp_path,
+            [
+                make_panel_usage_event(
+                    "dev-001", feature_actions={"coach_run_started": 3}
+                ),
+                make_panel_usage_event(
+                    "dev-001", feature_actions={"coach_run_started": 1}
+                ),
+                make_panel_usage_event(
+                    "dev-002",
+                    feature_actions={"coach_run_started": 1, "theme_saved": 1},
+                    modal_opens={"job_queue_modal": 2},
+                ),
+            ],
+        )
+        analyzer = TelemetryAnalyzer()
+        analyzer.load_events(str(tmp_path))
+        result = analyzer.compute_panel_usage_metrics()
+
+        assert result["feature_actions"]["coach_run_started"] == {
+            "uses": 5,
+            "devices": 2,
+        }
+        assert result["feature_actions"]["theme_saved"] == {
+            "uses": 1,
+            "devices": 1,
+        }
+        assert result["modal_opens"] == {"job_queue_modal": 2}

@@ -1,0 +1,167 @@
+diff --git a/include/lvgl/drivers/display/lv_linux_fbdev.h b/include/lvgl/drivers/display/lv_linux_fbdev.h
+--- a/include/lvgl/drivers/display/lv_linux_fbdev.h
++++ b/include/lvgl/drivers/display/lv_linux_fbdev.h
+@@ -55,6 +55,15 @@
+ void lv_linux_fbdev_set_vsync(lv_display_t * disp, bool enabled);
+ 
+ /**
++ * Render at a logical size below the panel's and upscale every flush into the framebuffer.
++ * The logical size is the panel's, unrotated; rotation is applied in the same copy.
++ * Sets the display's resolution to it. A size equal to the panel's (or invalid) turns
++ * scaling off and restores the native resolution. Call after lv_linux_fbdev_set_file().
++ * Partial render mode only.
++ */
++void lv_linux_fbdev_set_render_scale(lv_display_t * disp, int32_t logical_w, int32_t logical_h);
++
++/**
+  * Enable red/blue channel swap in the flush callback.
+  * Use for framebuffers with BGR pixel order (e.g., some Allwinner SoCs).
+  * On Linux (non-BSD) builds, auto-detected from fb_var_screeninfo if not called explicitly.
+diff --git a/src/drivers/display/fb/lv_linux_fbdev.c b/src/drivers/display/fb/lv_linux_fbdev.c
+--- a/src/drivers/display/fb/lv_linux_fbdev.c
++++ b/src/drivers/display/fb/lv_linux_fbdev.c
+@@ -32,6 +32,10 @@
+ #include "../../../draw/sw/lv_draw_sw.h"
+ #include "../../../misc/lv_area_private.h"
+ 
++/* HelixScreen's render-scale blit (include/render_scale.h, src/platform/render_scale.cpp):
++ * the upscale and the rotation in one pass, where the desktop unit tests run it. */
++#include "render_scale.h"
++
+ /*********************
+  *      DEFINES
+  *********************/
+@@ -79,6 +83,11 @@
+     bool vsync_enabled;
+     bool skip_unblank;
+     bool swap_rb;
++    /* Render scale: LVGL draws render_logical_w x render_logical_h (the panel,
++     * unrotated) and each flush upscales into the native framebuffer. 0 = off. */
++    int32_t render_logical_w;
++    int32_t render_logical_h;
++    int32_t * render_cols;
+ } lv_linux_fb_t;
+ 
+ /**********************
+@@ -91,6 +100,7 @@
+ static void swap_rb_line_16(uint8_t * dst, const uint8_t * src, int32_t pixel_count);
+ static void swap_rb_line_24(uint8_t * dst, const uint8_t * src, int32_t pixel_count);
+ static void swap_rb_line_32(uint8_t * dst, const uint8_t * src, int32_t pixel_count);
++static bool flush_scaled(lv_display_t * disp, lv_linux_fb_t * dsc, const lv_area_t * area, uint8_t * color_p);
+ 
+ /**********************
+  *  STATIC VARIABLES
+@@ -377,6 +387,41 @@
+     dsc->swap_rb = enabled;
+ }
+ 
++void lv_linux_fbdev_set_render_scale(lv_display_t * disp, int32_t logical_w, int32_t logical_h)
++{
++    LV_CHECK_ARG(disp != NULL, return);
++    lv_linux_fb_t * dsc = lv_display_get_driver_data(disp);
++    const int32_t native_w = (int32_t)dsc->vinfo.xres;
++    const int32_t native_h = (int32_t)dsc->vinfo.yres;
++    if(logical_w <= 0 || logical_h <= 0 || logical_w > native_w || logical_h > native_h ||
++       (logical_w == native_w && logical_h == native_h)) {
++        dsc->render_logical_w = 0;
++        dsc->render_logical_h = 0;
++        lv_display_set_resolution(disp, native_w, native_h);
++        return;
++    }
++#if !LV_LINUX_FBDEV_MMAP || LV_LINUX_FBDEV_RENDER_MODE != LV_DISPLAY_RENDER_MODE_PARTIAL
++    LV_LOG_WARN("Render scale needs a mapped framebuffer and partial render mode; drawing at the native size");
++    return;
++#else
++    const uint32_t px_size = lv_color_format_get_size(lv_display_get_color_format(disp));
++    if(px_size * 8 != dsc->vinfo.bits_per_pixel) {
++        LV_LOG_WARN("Render scale: the %u-byte color format does not match the %ubpp framebuffer; "
++                    "drawing at the native size", (unsigned)px_size, (unsigned)dsc->vinfo.bits_per_pixel);
++        return;
++    }
++#endif
++    int32_t * cols = lv_realloc(dsc->render_cols, sizeof(int32_t) * (size_t)native_w);
++    LV_ASSERT_MALLOC(cols);
++    if(cols == NULL) return;
++    dsc->render_cols = cols;
++    dsc->render_logical_w = logical_w;
++    dsc->render_logical_h = logical_h;
++    lv_display_set_resolution(disp, logical_w, logical_h);
++    LV_LOG_INFO("Render scale: %" LV_PRId32 "x%" LV_PRId32 " logical on a %" LV_PRId32 "x%" LV_PRId32 " panel",
++                logical_w, logical_h, native_w, native_h);
++}
++
+ bool lv_linux_fbdev_get_swap_rb(lv_display_t * disp)
+ {
+     LV_CHECK_ARG(disp != NULL, return false);
+@@ -420,6 +465,7 @@
+     }
+     if(dsc->rotated_buf) lv_free(dsc->rotated_buf);
+     if(dsc->swap_line_buf) lv_free(dsc->swap_line_buf);
++    if(dsc->render_cols) lv_free(dsc->render_cols);
+     if(dsc->draw_buf_1) lv_free(dsc->draw_buf_1);
+     if(dsc->draw_buf_2) lv_free(dsc->draw_buf_2);
+     if(dsc->devname) lv_free((void *)dsc->devname);
+@@ -461,6 +507,11 @@
+         return;
+     }
+ 
++    if(flush_scaled(disp, dsc, area, color_p)) {
++        lv_display_flush_ready(disp);
++        return;
++    }
++
+     const lv_color_format_t cf = lv_display_get_color_format(disp);
+     const uint32_t px_size = lv_color_format_get_size(cf);
+ 
+@@ -598,6 +649,51 @@
+     lv_display_flush_ready(disp);
+ }
+ 
++
++/* True when the render scale is on and this flush went to the framebuffer scaled. */
++static bool flush_scaled(lv_display_t * disp, lv_linux_fb_t * dsc, const lv_area_t * area, uint8_t * color_p)
++{
++#if LV_LINUX_FBDEV_MMAP && LV_LINUX_FBDEV_RENDER_MODE == LV_DISPLAY_RENDER_MODE_PARTIAL
++    if(dsc->render_logical_w <= 0 || dsc->render_cols == NULL) return false;
++    const lv_color_format_t cf = lv_display_get_color_format(disp);
++    const uint32_t px_size = lv_color_format_get_size(cf);
++    if(px_size * 8 != dsc->vinfo.bits_per_pixel) return false;
++
++    helix_render_blit_t b;
++    b.src = color_p;
++    b.src_stride = (int32_t)lv_draw_buf_width_to_stride(lv_area_get_width(area), cf);
++    b.area.x1 = area->x1;
++    b.area.y1 = area->y1;
++    b.area.x2 = area->x2;
++    b.area.y2 = area->y2;
++    b.quarter_turns = (int)lv_display_get_rotation(disp);
++    b.logical_w = dsc->render_logical_w;
++    b.logical_h = dsc->render_logical_h;
++    b.native_w = (int32_t)dsc->vinfo.xres;
++    b.native_h = (int32_t)dsc->vinfo.yres;
++    b.dst = (uint8_t *)dsc->fbp + dsc->vinfo.xoffset * px_size + dsc->vinfo.yoffset * dsc->finfo.line_length;
++    b.dst_stride = (int32_t)dsc->finfo.line_length;
++    b.px_size = px_size;
++    b.swap_rb = dsc->swap_rb;
++    b.col_scratch = dsc->render_cols;
++    helix_render_blit(&b);
++
++    if(dsc->force_refresh) {
++        dsc->vinfo.activate |= FB_ACTIVATE_NOW | FB_ACTIVATE_FORCE;
++        if(ioctl(dsc->fbfd, FBIOPUT_VSCREENINFO, &(dsc->vinfo)) == -1) {
++            perror("Error setting var screen info");
++        }
++    }
++    return true;
++#else
++    LV_UNUSED(disp);
++    LV_UNUSED(dsc);
++    LV_UNUSED(area);
++    LV_UNUSED(color_p);
++    return false;
++#endif
++}
++
+ static uint32_t tick_get_cb(void)
+ {
+     struct timespec t;

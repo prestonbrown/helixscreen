@@ -2,6 +2,7 @@
 
 #include "gcode_edit_list.h"
 
+#include "json_utils.h"
 #include "utf8_validation.h"
 
 #include <cstdint>
@@ -82,8 +83,8 @@ std::optional<int64_t> small_int(const json& v) {
 }
 
 const std::string* string_member(const json& obj, const char* key) {
-    const auto it = obj.find(key);
-    return it != obj.end() && it->is_string() ? it->get_ptr<const std::string*>() : nullptr;
+    const json* value = helix::json_util::find_member(obj, key);
+    return value != nullptr && value->is_string() ? value->get_ptr<const std::string*>() : nullptr;
 }
 
 std::optional<json> remap_edit(const std::map<int, int>& remap) {
@@ -200,11 +201,12 @@ std::optional<EditList> from_server_edits(const json& edits) {
         const auto line = line_it == edit.end() ? std::nullopt : small_int(*line_it);
 
         if (*action == kToolRemap) {
+            const json* map = helix::json_util::find_member(args, "map");
             if (edits.size() != 1 || !line || *line != 0 || !expect.empty() || args.size() != 1 ||
-                !args.contains("map")) {
+                !map) {
                 return std::nullopt;
             }
-            auto remap = parse_map(args["map"]);
+            auto remap = parse_map(*map);
             if (!remap) {
                 return std::nullopt;
             }
@@ -241,8 +243,8 @@ std::optional<EditList> from_server_edits(const json& edits) {
             }
             mod.comment = *comment;
         }
-        if (args.contains("end_line")) {
-            const auto end = small_int(args["end_line"]);
+        if (const json* end_line = helix::json_util::find_member(args, "end_line")) {
+            const auto end = small_int(*end_line);
             if (!end || *end < *line) {
                 return std::nullopt;
             }
@@ -271,8 +273,8 @@ EditedPrintFailure classify_print_edited_failure(const MoonrakerError& error) {
     const auto starts_with = [&error](std::string_view prefix) {
         return error.message.compare(0, prefix.size(), prefix) == 0;
     };
-    if ((error.code == -32601 && starts_with("Method not found")) ||
-        (error.code == 400 && starts_with("Invalid edit list")) || error.code == 503) {
+    if (error.is_method_not_found() || (error.code == 400 && starts_with("Invalid edit list")) ||
+        error.code == 503) {
         return EditedPrintFailure::Unsupported;
     }
     return EditedPrintFailure::Refused;

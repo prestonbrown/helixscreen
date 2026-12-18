@@ -15,6 +15,7 @@
 #include "filament_sensor_manager.h"
 #include "i_moonraker_client.h"
 #include "lvgl/lvgl.h"
+#include "printer_discovery.h"
 #include "printer_hardware.h"
 #include "printer_state.h"
 #include "ui/ui_widget_helpers.h"
@@ -27,17 +28,13 @@
 #include <string>
 #include <vector>
 
-// ============================================================================
 // Global Instance
-// ============================================================================
 
 WizardFilamentSensorSelectStep* get_wizard_filament_sensor_select_step() {
     return &helix::lazy_global<WizardFilamentSensorSelectStep>("WizardFilamentSensorSelectStep");
 }
 
-// ============================================================================
 // Constructor / Destructor
-// ============================================================================
 
 WizardFilamentSensorSelectStep::WizardFilamentSensorSelectStep() {
     spdlog::debug("[{}] Instance created", get_name());
@@ -57,9 +54,7 @@ WizardFilamentSensorSelectStep::~WizardFilamentSensorSelectStep() {
     screen_root_ = nullptr;
 }
 
-// ============================================================================
 // AMS Sensor Detection
-// ============================================================================
 
 bool WizardFilamentSensorSelectStep::is_standalone(const std::string& name) {
     return is_standalone_filament_sensor(get_printer_state().get_discovery(), name,
@@ -85,9 +80,7 @@ void WizardFilamentSensorSelectStep::filter_standalone_sensors() {
                  standalone_sensors_.size(), all_sensors.size());
 }
 
-// ============================================================================
 // Subject Initialization
-// ============================================================================
 
 void WizardFilamentSensorSelectStep::init_subjects() {
     spdlog::debug("[{}] Initializing subjects", get_name());
@@ -101,9 +94,7 @@ void WizardFilamentSensorSelectStep::init_subjects() {
     spdlog::debug("[{}] Subjects initialized", get_name());
 }
 
-// ============================================================================
 // Static Callbacks (XML event_cb pattern)
-// ============================================================================
 
 static void on_runout_sensor_dropdown_changed(lv_event_t* e) {
     auto* dropdown = static_cast<lv_obj_t*>(lv_event_get_current_target(e));
@@ -116,9 +107,7 @@ static void on_runout_sensor_dropdown_changed(lv_event_t* e) {
     }
 }
 
-// ============================================================================
 // Callback Registration
-// ============================================================================
 
 void WizardFilamentSensorSelectStep::register_callbacks() {
     lv_xml_register_event_cb(nullptr, "on_runout_sensor_dropdown_changed",
@@ -126,22 +115,18 @@ void WizardFilamentSensorSelectStep::register_callbacks() {
     spdlog::debug("[{}] Registered dropdown callback", get_name());
 }
 
-// ============================================================================
 // Dropdown Population
-// ============================================================================
 
 void WizardFilamentSensorSelectStep::populate_dropdowns() {
     if (!screen_root_)
         return;
 
-    // Build sensor items list: "None" + sensor names
     sensor_items_.clear();
     sensor_items_.push_back("None");
     for (const auto& sensor : standalone_sensors_) {
         sensor_items_.push_back(sensor.klipper_name);
     }
 
-    // Build options string for dropdown (newline-separated)
     std::string options;
     for (size_t i = 0; i < sensor_items_.size(); i++) {
         if (i > 0)
@@ -154,7 +139,6 @@ void WizardFilamentSensorSelectStep::populate_dropdowns() {
         }
     }
 
-    // Find and populate the runout dropdown
     lv_obj_t* runout_dropdown =
         helix::ui::find_required(screen_root_, "runout_sensor_dropdown", get_name());
 
@@ -174,24 +158,19 @@ std::string WizardFilamentSensorSelectStep::get_klipper_name_for_index(int dropd
     return sensor_items_[static_cast<size_t>(dropdown_index)];
 }
 
-// ============================================================================
 // Screen Creation
-// ============================================================================
 
 lv_obj_t* WizardFilamentSensorSelectStep::create(lv_obj_t* parent) {
     spdlog::debug("[{}] Creating filament sensor select screen", get_name());
 
-    // Safety check
     if (screen_root_) {
         spdlog::warn("[{}] Screen pointer not null - cleanup may not have been called properly",
                      get_name());
         screen_root_ = nullptr;
     }
 
-    // Filter sensors to get standalone (non-AMS) sensors
     filter_standalone_sensors();
 
-    // Create screen from XML
     screen_root_ =
         static_cast<lv_obj_t*>(lv_xml_create(parent, "wizard_filament_sensor_select", nullptr));
     if (!screen_root_) {
@@ -218,7 +197,6 @@ lv_obj_t* WizardFilamentSensorSelectStep::create(lv_obj_t* parent) {
         }
     }
 
-    // If no sensor is configured with RUNOUT role, try to guess the best one
     if (!has_configured_runout && !standalone_sensors_.empty()) {
         std::vector<std::string> sensor_names;
         sensor_names.reserve(standalone_sensors_.size());
@@ -232,7 +210,6 @@ lv_obj_t* WizardFilamentSensorSelectStep::create(lv_obj_t* parent) {
                       guess.empty() ? "(empty)" : guess);
 
         if (!guess.empty()) {
-            // Find the index of the guessed sensor
             for (size_t i = 0; i < standalone_sensors_.size(); i++) {
                 if (standalone_sensors_[i].sensor_name == guess) {
                     int dropdown_index = static_cast<int>(i + 1); // +1 because index 0 is "None"
@@ -247,16 +224,13 @@ lv_obj_t* WizardFilamentSensorSelectStep::create(lv_obj_t* parent) {
         spdlog::debug("[{}] No standalone sensors available for guessing", get_name());
     }
 
-    // Populate dropdowns
     populate_dropdowns();
 
     spdlog::debug("[{}] Screen created successfully", get_name());
     return screen_root_;
 }
 
-// ============================================================================
 // Refresh
-// ============================================================================
 
 void WizardFilamentSensorSelectStep::schedule_deferred_refresh() {
     // Re-arming must not stack a second one-shot behind a still-pending one.
@@ -306,7 +280,6 @@ void WizardFilamentSensorSelectStep::refresh() {
     spdlog::info("[{}] Sensor count changed ({} -> {}), refreshing dropdown", get_name(), old_count,
                  standalone_sensors_.size());
 
-    // If sensors were just discovered and none selected, run auto-selection
     if (old_count == 0 && !standalone_sensors_.empty()) {
         if (lv_subject_get_int(&runout_sensor_selected_) == 0) {
             std::vector<std::string> sensor_names;
@@ -330,13 +303,10 @@ void WizardFilamentSensorSelectStep::refresh() {
         }
     }
 
-    // Re-populate dropdown with new sensor list
     populate_dropdowns();
 }
 
-// ============================================================================
 // Skip Logic
-// ============================================================================
 
 size_t WizardFilamentSensorSelectStep::get_standalone_sensor_count() const {
     // Query FilamentSensorManager directly as the single source of truth
@@ -359,7 +329,6 @@ void WizardFilamentSensorSelectStep::auto_configure_single_sensor() {
     auto& sensor_mgr = helix::FilamentSensorManager::instance();
     auto all_sensors = sensor_mgr.get_sensors();
 
-    // Find the single non-AMS sensor
     for (const auto& sensor : all_sensors) {
         if (is_standalone(sensor.sensor_name)) {
             spdlog::info("[{}] Auto-configuring single sensor '{}' as RUNOUT", get_name(),
@@ -372,9 +341,7 @@ void WizardFilamentSensorSelectStep::auto_configure_single_sensor() {
     }
 }
 
-// ============================================================================
 // Cleanup
-// ============================================================================
 
 void WizardFilamentSensorSelectStep::cleanup() {
     spdlog::debug("[{}] Cleaning up resources", get_name());
@@ -395,7 +362,6 @@ void WizardFilamentSensorSelectStep::cleanup() {
             }
         }
 
-        // Apply new role assignment based on dropdown selection
         std::string runout_name =
             get_klipper_name_for_index(lv_subject_get_int(&runout_sensor_selected_));
 
@@ -405,23 +371,18 @@ void WizardFilamentSensorSelectStep::cleanup() {
             spdlog::info("[{}] Assigned RUNOUT role to: {}", get_name(), runout_name);
         }
 
-        // Persist to disk
         sensor_mgr.save_settings();
     } else {
         spdlog::warn("[{}] Subjects not initialized, skipping role assignment", get_name());
     }
 
-    // Reset UI references
     screen_root_ = nullptr;
 
     spdlog::debug("[{}] Cleanup complete", get_name());
 }
 
-// ============================================================================
 // Validation
-// ============================================================================
 
 bool WizardFilamentSensorSelectStep::is_validated() const {
-    // Always return true for baseline implementation
     return true;
 }

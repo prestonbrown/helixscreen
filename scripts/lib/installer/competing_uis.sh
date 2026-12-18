@@ -41,21 +41,24 @@ COMPETING_UIS="guppyscreen GuppyScreen grumpyscreen Grumpyscreen KlipperScreen k
 #   - The unit runs /home/<klipper-user>/QD_Q2/bin/client, which outlives the
 #     unit as a bare process. Its basename is `client`, so pidof would match
 #     unrelated processes on a general-purpose SBC; it is matched by full path.
-#   - A unit a later firmware renames still runs the client or its start.sh
-#     launcher, so units are discovered by what their ExecStart runs rather
-#     than by what they are called. Match those entry points, not the whole
-#     bin directory: it also contains tuning.sh for makerbase-tuning, which
-#     must remain enabled. Require a token boundary to spare similarly named
-#     helpers and backup scripts too.
 #     This arm has no state gate at all, so it also reaches a stock screen the
 #     vendor ships neither running nor enabled, and it folds case because a
 #     unit name's capitalisation is the vendor's to change.
 #
+#   - A unit whose name no list can know is found by what its ExecStart runs,
+#     so a renamed unit is still caught. Only the screen's entry points count:
+#     `bin/client` and `bin/start.sh` of the stock tree (QD_Q2 on the Q2 and
+#     Max 4, QIDI_Client on the Plus 5), each required to end at a token
+#     boundary so `client-helper` and `start.sh.bak` stay out. The same bin/
+#     directory holds tuning.sh, which the vendor unit makerbase-tuning.service
+#     runs and which must stay enabled, so matching the directory itself would
+#     take it down too.
+#
 # Nothing either arm matches can exist off a QIDI box, so the handler needs no
 # hostname gate. Both arms are reversible and recorded, so uninstall's
 # reenable_disabled_services() puts the stock screen back.
-QIDI_STOCK_UI_BINS="/home/mks/QD_Q2/bin/client /home/qidi/QD_Q2/bin/client"
-QIDI_STOCK_UI_EXEC_PATTERN='QD_Q2/bin/(client|start\.sh)([^[:alnum:]_.-]|$)|qidiclient|qidi-client|makerbase-client'
+QIDI_STOCK_UI_BINS="/home/mks/QD_Q2/bin/client /home/qidi/QD_Q2/bin/client /home/qidi/QIDI_Client/bin/qidiclient"
+QIDI_STOCK_UI_EXEC_PATTERN='(QD_Q2|QIDI_Client)/bin/(client|start\.sh)([^[:alnum:]_.-]|$)|qidiclient|qidi-client|makerbase-client'
 
 # Wayland compositors that hold the DRM/KMS master. On Armbian/Pi-class boards
 # (e.g. BTT CB1) KlipperScreen commonly runs *inside* one of these; the
@@ -72,7 +75,8 @@ WAYLAND_COMPOSITORS="cage weston labwc sway wayfire"
 DISPLAY_MANAGERS="lightdm gdm3 gdm sddm xdm nodm slim"
 
 # Record a disabled service for later re-enablement
-# Args: $1 = type ("systemd", "systemd-dropin" or "sysv-chmod"), $2 = target (service name or script path)
+# Args: $1 = type ("systemd", "systemd-dropin", "systemd-enabled" or "sysv-chmod"),
+#       $2 = target (service name or script path)
 record_disabled_service() {
     local type="$1"
     local target="$2"
@@ -121,6 +125,8 @@ competing_ui_dropin() {
 # Units taken down in this run, by resolved Id: gdm3 is an alias of
 # gdm.service on Debian, and both names must land on the one real unit.
 _TAKEN_DOWN_UNITS=""
+# 1 once a vendor stock screen unit is among them.
+_TAKEN_DOWN_STOCK_UI=""
 
 # Stop and disable a competing systemd unit, and add a drop-in that refuses
 # to start it while HelixScreen is installed. disable only removes the wants
@@ -140,6 +146,7 @@ _take_down_unit() {
     case "$unit" in *.*) ;; *) unit="$unit.service" ;; esac
     case " $_TAKEN_DOWN_UNITS " in *" $unit "*) return 0 ;; esac
     _TAKEN_DOWN_UNITS="$_TAKEN_DOWN_UNITS $unit"
+    _is_vendor_stock_ui_unit "$unit" && _TAKEN_DOWN_STOCK_UI=1
 
     dropin=$(competing_ui_dropin "$unit")
     if $SUDO mkdir -p "$(dirname "$dropin")" 2>/dev/null \
@@ -154,6 +161,63 @@ _take_down_unit() {
     $SUDO systemctl disable "$unit" 2>/dev/null || true
     record_disabled_service "$record" "$unit"
     $SUDO systemctl reset-failed "$unit" 2>/dev/null || true
+}
+
+# Vendor stock screen units whose client starts Klipper itself: WonderMaker
+# (and QIDI firmware 1.1.x) ship klipper.service disabled and let
+# makerbase-client run `systemctl restart klipper` after its own boot steps.
+VENDOR_STOCK_UI_UNITS="makerbase-client qidi-client"
+
+# True when $1 (a unit name, with or without .service) is the vendor's own
+# stock screen: a name from VENDOR_STOCK_UI_UNITS, or a unit whose ExecStart
+# runs the QIDI client. KlipperScreen, GuppyScreen and the like are the
+# owner's choice and are never the vendor's.
+_is_vendor_stock_ui_unit() {
+    local name="${1%.service}" known
+    for known in $VENDOR_STOCK_UI_UNITS; do
+        [ "$name" = "$known" ] && return 0
+    done
+    _qidi_stock_ui_units | grep -qxF "$name.service"
+}
+
+# True when klipper.service runs but is disabled: the sign that a stock screen
+# client is what starts it. Disabled and stopped is the owner's choice.
+_klipper_runs_without_boot_start() {
+    systemctl is-active --quiet klipper.service 2>/dev/null || return 1
+    [ "$(systemctl is-enabled klipper.service 2>/dev/null)" = "disabled" ]
+}
+
+# True when the install will enable klipper.service: the plan's Enable row is
+# decided here from the names detect_competing_uis found.
+# Reads: COMPETING_UIS_FOUND
+klipper_boot_enable_planned() {
+    local ui
+    [ "$INIT_SYSTEM" = "systemd" ] || return 1
+    for ui in ${COMPETING_UIS_FOUND:-}; do
+        _is_vendor_stock_ui_unit "$ui" && _klipper_runs_without_boot_start && return 0
+    done
+    return 1
+}
+
+# Enable klipper.service when the vendor's own stock screen UI was just taken
+# down, so Klipper keeps starting at boot without the client that started it.
+#
+# Recorded as systemd-enabled, so uninstall disables the unit again. Klipper must
+# not start ahead of the returning client: its boot scan of the CAN bus counts
+# only the toolheads Klipper has not claimed yet, and rewrites printer.cfg when
+# that count differs from the configured one.
+enable_klipper_at_boot() {
+    [ "$INIT_SYSTEM" = "systemd" ] || return 0
+    [ "$_TAKEN_DOWN_STOCK_UI" = "1" ] || return 0
+    _klipper_runs_without_boot_start || return 0
+
+    log_info "Enabling klipper.service, so Klipper starts at boot without the stock screen UI..."
+    if $SUDO systemctl enable klipper.service 2>/dev/null; then
+        record_disabled_service "systemd-enabled" "klipper.service"
+    else
+        log_warn "Could not enable klipper.service, so Klipper will not start at the next boot."
+        log_warn "Run: sudo systemctl enable klipper.service"
+    fi
 }
 
 # True when this installer runs inside a desktop session, where stopping the
@@ -425,7 +489,9 @@ stop_sovol_competing_uis() {
 # case. QIDI-class boxes resolve to pi, so they are matched by fingerprint.
 _host_ships_a_stock_ui() {
     case "${platform:-}" in
-        ad5m|ad5x|k1|k2|cc1|m1|snapmaker-u1) return 0 ;;
+        # The community K2 image ships no stock UI.
+        k2) ! image_ships_helixscreen_units k2; return ;;
+        ad5m|ad5x|k1|cc1|m1|snapmaker-u1) return 0 ;;
     esac
     command -v _is_qidi_class_sbc >/dev/null 2>&1 && _is_qidi_class_sbc
 }
@@ -936,6 +1002,8 @@ stop_competing_uis() {
     stop_wayland_compositors
 
     stop_display_managers
+
+    enable_klipper_at_boot
 
     if [ "$found_any" = true ]; then
         log_info "Waiting for competing UIs to stop..."

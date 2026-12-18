@@ -4,7 +4,7 @@
 // helix-watchdog. Both link against the patched LVGL (which references these
 // bridges for telemetry / crash diagnosis) but do not link the telemetry
 // manager or the crash handler. The real implementations live in
-// src/system/helix_lvgl_anomaly.cpp and src/system/crash_handler.cpp.
+// src/diagnostics/helix_lvgl_anomaly.cpp and src/diagnostics/crash_handler.cpp.
 //
 // Why stubs instead of weak-undef-to-NULL: the bridges are declared
 // __attribute__((weak)) extern in the LVGL patches, which on glibc/musl
@@ -22,7 +22,7 @@ extern "C" void helix_lvgl_anomaly(const char* /*code*/, const char* /*context*/
 // Display-backend telemetry bridge (helix_display_telemetry.h). The display
 // backends are force-linked (--whole-archive) into splash/watchdog, but neither
 // runs a telemetry pipeline, so drop the report. Real impl lives in
-// src/system/helix_display_telemetry.cpp.
+// src/diagnostics/helix_display_telemetry.cpp.
 extern "C" void helix_display_telemetry_error(const char* /*category*/, const char* /*code*/,
                                               const char* /*detail*/) {}
 

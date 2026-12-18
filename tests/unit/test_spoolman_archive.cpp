@@ -20,6 +20,7 @@
 #include "core/update_queue.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
+#include "moonraker_client_mock_spoolman.h"
 #include "printer_state.h"
 #include "spoolman_types.h"
 
@@ -169,8 +170,13 @@ TEST_CASE("context menu withholds Archive from the active spool only, and titles
           "[spoolman][archive]") {
     SpoolmanArchiveFixture f;
     SpoolmanPanel& panel = get_global_spoolman_panel();
-    SpoolmanPanelTestAccess::seed_cached_spools(
-        panel, {make_spool(41, "Ambrosia Pink"), make_spool(42, "")});
+    // A refresh also learns Spoolman's currency (the mock's EUR) for the price line.
+    panel.init_subjects();
+    panel.refresh_spools();
+    helix::ui::UpdateQueue::instance().drain();
+    SpoolInfo priced = make_spool(41, "Ambrosia Pink");
+    priced.price = 24.5;
+    SpoolmanPanelTestAccess::seed_cached_spools(panel, {priced, make_spool(42, "")});
     SpoolmanPanelTestAccess::set_active_spool_id(panel, 41);
 
     // The menu's subjects outlive each show, so each spool must get its own answer
@@ -198,6 +204,9 @@ TEST_CASE("context menu withholds Archive from the active spool only, and titles
         CHECK(lv_obj_is_hidden(subtitle) == (c.subtitle == nullptr));
         if (c.subtitle) {
             CHECK(std::string(lv_label_get_text(subtitle)) == c.subtitle);
+            lv_obj_t* price = lv_obj_find_by_name(lv_screen_active(), "spool_price_label");
+            REQUIRE(price != nullptr);
+            CHECK(std::string(lv_label_get_text(price)).find("€24.50") != std::string::npos);
         }
 
         SpoolmanPanelTestAccess::hide_context_menu(panel);
@@ -246,4 +255,39 @@ TEST_CASE("a queued refresh on a resurrected shell panel does nothing", "[spoolm
 
     REQUIRE(0 == std::memcmp(&before, &node, sizeof(lv_subject_t)));
     node = pristine; // ~Subject frees this node
+}
+
+TEST_CASE("the spool menu prices a spool in the currency Spoolman reports", "[spoolman][price]") {
+    SpoolmanArchiveFixture f;
+    SpoolmanPanel& panel = get_global_spoolman_panel();
+    panel.init_subjects();
+    panel.register_callbacks();
+    REQUIRE(panel.create(lv_screen_active()) != nullptr);
+    SpoolInfo& spool = f.client.spoolman_mock().get_mock_spools()[0];
+    spool.price = 24.5;
+    panel.refresh_spools();
+    helix::ui::UpdateQueue::instance().drain();
+
+    // Tap the spool's own row in the list.
+    lv_obj_t* row = nullptr;
+    const auto find_row = [&](auto&& self, lv_obj_t* obj) -> void {
+        if (lv_obj_get_user_data(obj) == reinterpret_cast<void*>(static_cast<intptr_t>(spool.id)))
+            row = obj;
+        for (uint32_t i = 0; !row && i < lv_obj_get_child_count(obj); ++i)
+            self(self, lv_obj_get_child(obj, static_cast<int32_t>(i)));
+    };
+    find_row(find_row, panel.get_panel());
+    REQUIRE(row != nullptr);
+    lv_obj_send_event(row, LV_EVENT_CLICKED, nullptr);
+
+    lv_obj_t* price = lv_obj_find_by_name(lv_screen_active(), "spool_price_label");
+    REQUIRE(price != nullptr);
+    // The mock Spoolman's currency is EUR.
+    CHECK(std::string(lv_label_get_text(price))
+              .find("\xE2\x82\xAC"
+                    "24.50") != std::string::npos);
+    lv_obj_send_event(lv_obj_find_by_name(lv_screen_active(), "context_backdrop"), LV_EVENT_CLICKED,
+                      nullptr);
+    f.process_lvgl(50);
+    CHECK(lv_obj_find_by_name(lv_screen_active(), "spool_price_label") == nullptr);
 }

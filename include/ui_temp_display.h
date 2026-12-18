@@ -50,6 +50,8 @@
  * |----------------|---------|---------|--------------------------------------------------|
  * | size           | string  | "md"    | Font size: "sm", "md", or "lg"                   |
  * | show_target    | bool    | "false" | Show "/ target" portion (opt-in)                 |
+ * | trailing_target| bool    | "false" | With show_target, "205.3°C / 210°": the target   |
+ * |                |         |         | small and muted after the unit, "/ Off" when off |
  * | align_current  | bool    | "false" | Current reading at a fixed, right-aligned width  |
  * |                |         |         | so stacked displays line up at the separator     |
  * | bind_current   | subject | -       | Subject name for current temp (decidegrees×10) |
@@ -114,7 +116,7 @@ extern "C" {
  * Call this during UI initialization, after fonts are registered but
  * BEFORE loading any XML components that use <temp_display>.
  *
- * Called from Application::register_widgets(), after helix::ui::icon::register_widget()
+ * Called from helix::register_custom_widgets(), after helix::ui::icon::register_widget()
  */
 void ui_temp_display_init(void);
 

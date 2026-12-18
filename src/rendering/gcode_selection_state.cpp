@@ -2,6 +2,7 @@
 
 #include "gcode_selection_state.h"
 
+#include <cctype>
 #include <functional>
 
 namespace helix::gcode {
@@ -30,6 +31,26 @@ size_t hash_name_set(const std::unordered_set<std::string>& names) {
 }
 
 } // namespace
+
+bool name_looks_like_support(std::string_view name) {
+    static constexpr std::string_view kSupport = "support";
+    if (name.size() < kSupport.size()) {
+        return false;
+    }
+    for (size_t i = 0; i <= name.size() - kSupport.size(); ++i) {
+        bool match = true;
+        for (size_t j = 0; j < kSupport.size(); ++j) {
+            if (std::tolower(static_cast<unsigned char>(name[i + j])) != kSupport[j]) {
+                match = false;
+                break;
+            }
+        }
+        if (match) {
+            return true;
+        }
+    }
+    return false;
+}
 
 InvalidationScope SelectionState::set_excluded(const std::unordered_set<std::string>& names) {
     if (names == excluded_) {
@@ -61,15 +82,12 @@ void SelectionState::rebuild_index_map(const std::vector<std::string>& name_tabl
 
 void SelectionState::refresh_flags() {
     flags_.assign(name_table_.size(), 0);
-    if (excluded_.empty() && highlighted_.empty()) {
-        return;
-    }
     for (size_t i = 0; i < name_table_.size(); ++i) {
         const std::string& name = name_table_[i];
         if (name.empty()) {
             continue;
         }
-        uint8_t f = 0;
+        uint8_t f = name_looks_like_support(name) ? kSupportBit : 0;
         if (excluded_.count(name) > 0) {
             f |= kExcludedBit;
         }

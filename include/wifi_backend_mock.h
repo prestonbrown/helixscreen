@@ -7,11 +7,14 @@
 
 #include <atomic>
 #include <condition_variable>
+#include <functional>
+#include <map>
 #include <mutex>
 #include <optional>
 #include <random>
 #include <set>
 #include <thread>
+#include <utility>
 #include <vector>
 
 /**
@@ -51,9 +54,7 @@ class WifiBackendMock : public WifiBackend {
     WifiBackendMock();
     ~WifiBackendMock();
 
-    // ========================================================================
     // WifiBackend Interface Implementation
-    // ========================================================================
 
     WiFiError start() override;
     void start_async() override;
@@ -64,6 +65,7 @@ class WifiBackendMock : public WifiBackend {
     WiFiError get_scan_results(std::vector<WiFiNetwork>& networks) override;
     WiFiError connect_network(const std::string& ssid, const std::string& password,
                               bool is_hidden) override;
+    WiFiError connect_saved_network(const std::string& ssid) override;
     WiFiError disconnect_network() override;
     WiFiError set_radio_enabled(bool on) override;
     bool is_radio_enabled() const override;
@@ -141,6 +143,12 @@ class WifiBackendMock : public WifiBackend {
         return join_displaces_wired_link_;
     }
 
+    /// Test hook run just before clear_connection() takes the status lock, so a
+    /// test can land a connect on another network at that point.
+    void set_before_connection_clear_for_test(std::function<void()> hook) {
+        before_connection_clear_for_test_ = std::move(hook);
+    }
+
     /// Test helpers for callers that must never block on a status read: the
     /// threads get_status() ran on since the last clear, and a gate that makes
     /// the next get_status() take its answer, then wait for release.
@@ -150,12 +158,25 @@ class WifiBackendMock : public WifiBackend {
     void release_held_status();
 
   private:
-    // ========================================================================
     // Internal State
-    // ========================================================================
 
+    /// The connection as a disconnect or a forget on the control lane needs it,
+    /// read under status_mutex_: the radio toggle clears it on its caller's thread.
+    /// Clears the connection if there is one (and, when only_ssid is set, it is
+    /// to that network), checking and clearing under one hold of status_mutex_
+    /// so a connect completing onto another network between the two cannot
+    /// lose its connection. Returns whether it cleared; cleared_ssid receives
+    /// the network that was dropped.
+    bool clear_connection(const std::string* only_ssid, std::string* cleared_ssid = nullptr);
+    void set_connected_state_locked(bool connected, const std::string& ssid, const std::string& ip,
+                                    int signal);
+
+    std::function<void()> before_connection_clear_for_test_;
     bool running_;
-    std::mutex status_mutex_; ///< get_status() runs on workers; tests write the state
+    /// Guards the connection: get_status() reads it on workers and the control
+    /// lane reads it through clear_connection(), while the radio toggle, a connect
+    /// that completes and tests write it.
+    std::mutex status_mutex_;
     std::condition_variable status_cv_;
     std::vector<std::thread::id> status_callers_;
     bool hold_next_status_{false};
@@ -167,7 +188,9 @@ class WifiBackendMock : public WifiBackend {
     /// Bumped on each address change; shared so an event feed may outlive us.
     std::shared_ptr<std::atomic<unsigned>> address_generation_ =
         std::make_shared<std::atomic<unsigned>>(0);
-    bool radio_enabled_{true};
+    /// The radio toggle reaches the backend from its caller's thread and from a
+    /// control-lane operation, so the flag is atomic rather than under status_mutex_.
+    std::atomic<bool> radio_enabled_{true};
     bool join_displaces_wired_link_{false};
     std::optional<helix::wifi::WifiInterface> resolved_interface_;
     mutable std::mutex country_mutex_; ///< get/set_country() run on the control lane
@@ -182,6 +205,9 @@ class WifiBackendMock : public WifiBackend {
     std::mutex sim_wait_mutex_; ///< Pairs with sim_wait_cv_ so a cancel wakes a simulated delay
     std::condition_variable sim_wait_cv_;
 
+    /// Guards mock_networks_ and rng_: get_scan_results() varies the signals on
+    /// its caller's thread while the connect thread looks the network up.
+    std::mutex networks_mutex_;
     // Mock networks (realistic variety with passwords)
     std::vector<MockWiFiNetwork> mock_networks_;
     std::mt19937 rng_; // Random number generator for signal variations
@@ -192,14 +218,16 @@ class WifiBackendMock : public WifiBackend {
     // connect_network() rather than only after the simulated connect delay
     // completes, mirroring how the real backend's SAVE_CONFIG happens before
     // the CONNECTED event.
-    std::set<std::string> saved_networks_;
+    std::map<std::string, std::string> saved_networks_; ///< SSID -> password it joined with
 
-    // ========================================================================
     // Internal Helpers
-    // ========================================================================
 
     void init_mock_networks();
-    void vary_signal_strengths(); // Add realism with signal variations
+    void vary_signal_strengths(); // Add realism with signal variations; holds networks_mutex_
+    /// A copy of the first mock row named @p ssid, taken under networks_mutex_.
+    std::optional<MockWiFiNetwork> find_mock_network(const std::string& ssid);
+    /// rng_() % @p bound, under networks_mutex_.
+    uint32_t roll(uint32_t bound);
 
     // Thread functions for async scan/connect simulation
     void scan_thread_func();

@@ -30,6 +30,8 @@
     <prop name="label_tag" type="string" default=""/>
     <!-- The tile's FullPageState subject; the placeholder steps aside at 2. -->
     <prop name="state_subject" type="string" default=""/>
+    <!-- Where the widget's view is built (FullPageHost::body()). -->
+    <slot name="full_page_body"/>
   </api>
   <view extends="lv_obj"
         width="100%" height="100%" style_pad_all="0" style_pad_gap="0" scrollable="false" clickable="false"

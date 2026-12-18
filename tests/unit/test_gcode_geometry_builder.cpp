@@ -4,7 +4,9 @@
 #include "gcode_geometry_builder.h"
 #include "gcode_parser.h"
 #include "gcode_selection_style.h"
+#include "geometry_budget_manager.h"
 
+#include <cmath>
 #include <glm/gtc/matrix_transform.hpp>
 #include <limits>
 #include <optional>
@@ -85,9 +87,7 @@ SimplificationOptions merging(bool on, float tolerance_mm = 0.1f) {
 
 } // namespace
 
-// ============================================================================
 // QuantizationParams and SimplificationOptions
-// ============================================================================
 
 TEST_CASE("Geometry Builder: QuantizationParams keeps the box and round-trips inside it",
           "[gcode][geometry][quantization][edge]") {
@@ -167,9 +167,7 @@ TEST_CASE("Geometry Builder: SimplificationOptions::validate clamps to its range
     CHECK(options.min_segment_length_mm == Approx(0.0001f));
 }
 
-// ============================================================================
 // RibbonGeometry
-// ============================================================================
 
 TEST_CASE("Geometry Builder: RibbonGeometry - construction and destruction",
           "[gcode][geometry][ribbon]") {
@@ -181,6 +179,49 @@ TEST_CASE("Geometry Builder: RibbonGeometry - construction and destruction",
     REQUIRE(geometry.strip_color_index.empty());
     REQUIRE(geometry.color_palette.empty());
     REQUIRE(geometry.color_cache != nullptr);
+}
+
+/// Inverse of PackedVertex::encode_normal (the vertex shader's oct_decode).
+static glm::vec3 decode_normal(const int8_t enc[2]) {
+    glm::vec3 n(enc[0] / 127.0f, enc[1] / 127.0f, 0.0f);
+    n.z = 1.0f - std::abs(n.x) - std::abs(n.y);
+    if (n.z < 0.0f) {
+        const float sx = n.x >= 0.0f ? 1.0f : -1.0f;
+        const float sy = n.y >= 0.0f ? 1.0f : -1.0f;
+        const float x = (1.0f - std::abs(n.y)) * sx;
+        n.y = (1.0f - std::abs(n.x)) * sy;
+        n.x = x;
+    }
+    return glm::normalize(n);
+}
+
+// A bead is wide and flat (a 0.506 mm first-layer line is 0.2 mm tall). Lit
+// with normals pointing radially out from the tube's centre, the band of its top
+// surface either side of the crest tilts 70-80 degrees and draws the seam
+// between neighbouring lines black. The surface itself tilts far less there.
+TEST_CASE("Geometry Builder: a flat bead's normals follow its surface, not its centre",
+          "[gcode][geometry][ribbon]") {
+    GeometryBuilder builder;
+    builder.set_layer_height(0.2f);
+    builder.set_budget_tube_sides(16);
+    RibbonGeometry geometry = builder.build(
+        file_of({{0.2f, {extrusion({0, 0, 0.2f}, {10, 0, 0.2f}, FeatureType::Unknown, 0.506f)}}}),
+        merging(false));
+    REQUIRE_FALSE(geometry.vertices.empty());
+
+    // Along +X, the cross-section lies in the Y-Z plane; caps face along X.
+    int upper_side = 0;
+    for (const auto& v : geometry.vertices) {
+        const glm::vec3 n = decode_normal(v.normal);
+        if (std::abs(n.x) > 0.5f || n.z <= 0.05f) {
+            continue; // a cap, or the lower half or the bead's very side
+        }
+        ++upper_side;
+        const float tilt_deg = glm::degrees(std::acos(std::min(1.0f, n.z)));
+        INFO("normal " << n.x << "," << n.y << "," << n.z);
+        CHECK(tilt_deg < 50.0f);
+    }
+    CHECK(upper_side > 0);
 }
 
 TEST_CASE("Geometry Builder: RibbonVertex is 8 bytes", "[gcode][geometry][ribbon]") {
@@ -205,7 +246,6 @@ TEST_CASE("Geometry Builder: RibbonGeometry - clear", "[gcode][geometry][ribbon]
     geometry.strip_layer_index.push_back(2);
     geometry.layer_strip_ranges.push_back({0, 1});
     geometry.max_layer_index = 2;
-    geometry.prepared_buffers.push_back({std::vector<uint8_t>(48), 4});
     REQUIRE(geometry.memory_usage() > 0);
 
     geometry.clear();
@@ -216,12 +256,11 @@ TEST_CASE("Geometry Builder: RibbonGeometry - clear", "[gcode][geometry][ribbon]
     REQUIRE(geometry.color_palette.empty());
     REQUIRE(geometry.extrusion_triangle_count == 0);
     REQUIRE(geometry.moving_mesh == nullptr);
-    // The layer index and the GPU staging copy go too, or a cleared viewer keeps
-    // drawing layers from the previous file.
+    // The layer index goes too, or a cleared viewer keeps drawing layers from
+    // the previous file.
     CHECK(geometry.strip_layer_index.empty());
     CHECK(geometry.layer_strip_ranges.empty());
     CHECK(geometry.max_layer_index == 0);
-    CHECK(geometry.prepared_buffers.empty());
     CHECK(geometry.memory_usage() == 0);
 }
 
@@ -254,9 +293,7 @@ TEST_CASE("Geometry Builder: RibbonGeometry - memory usage", "[gcode][geometry][
     REQUIRE(geometry.memory_usage() == before_mesh + 256 * sizeof(RibbonVertex));
 }
 
-// ============================================================================
 // GeometryBuilder - colour
-// ============================================================================
 
 TEST_CASE("Geometry Builder: auxiliary geometry never reaches the ribbon",
           "[gcode][geometry][aux_skip]") {
@@ -334,9 +371,7 @@ TEST_CASE("Geometry Builder: Color computation - no palette or color is one colo
     CHECK((geometry.color_palette[0] & 0xFFFFFFu) == 0x26A69Au);
 }
 
-// ============================================================================
 // GeometryBuilder - what a build collects, merges and emits
-// ============================================================================
 
 TEST_CASE("Geometry Builder: a build counts its input, merges only collinear runs, and emits "
           "geometry for extrusions",
@@ -561,9 +596,7 @@ TEST_CASE("Geometry Builder: BuildStats - statistics tracking", "[gcode][geometr
     REQUIRE(stats.simplification_ratio <= 1.0f);
 }
 
-// ============================================================================
 // Budget integration tests
-// ============================================================================
 
 TEST_CASE("GeometryBuilder: respects tube_sides from BudgetConfig", "[gcode][budget][builder]") {
     const ParsedGCodeFile gcode = zigzag(100, 1.0f);
@@ -601,76 +634,28 @@ TEST_CASE("GeometryBuilder: budget abort returns with flag set", "[gcode][budget
     REQUIRE(builder.was_budget_exceeded());
 }
 
-// ============================================================================
-// prepare_interleaved_buffers() Tests
-// ============================================================================
-
-TEST_CASE("prepare_interleaved_buffers produces correct buffer count and vertex counts",
-          "[gcode][geometry][prepared_buffers]") {
-    // Build geometry from a 2-layer gcode
-    ParsedGCodeFile gcode;
-
-    // Layer 0
-    Layer layer0;
-    layer0.z_height = 0.2f;
-    for (int i = 0; i < 3; ++i) {
-        ToolpathSegment seg;
-        float x = static_cast<float>(i) * 5.0f;
-        seg.start = {x, 0.0f, 0.2f};
-        seg.end = {x + 4.0f, 0.0f, 0.2f};
-        seg.is_extrusion = true;
-        seg.width = 0.4f;
-        layer0.segments.push_back(seg);
-    }
-    gcode.layers.push_back(std::move(layer0));
-
-    // Layer 1
-    Layer layer1;
-    layer1.z_height = 0.4f;
-    for (int i = 0; i < 2; ++i) {
-        ToolpathSegment seg;
-        float x = static_cast<float>(i) * 5.0f;
-        seg.start = {x, 0.0f, 0.4f};
-        seg.end = {x + 4.0f, 0.0f, 0.4f};
-        seg.is_extrusion = true;
-        seg.width = 0.4f;
-        layer1.segments.push_back(seg);
-    }
-    gcode.layers.push_back(std::move(layer1));
-
-    gcode.total_segments = 5;
-    gcode.global_bounding_box.expand({0, 0, 0.2f});
-    gcode.global_bounding_box.expand({15, 1, 0.4f});
-
-    GeometryBuilder builder;
+// The in-build check charges each strip's GPU copy too, as the tier estimate
+// does: a limit the compact geometry alone stays under still trips (#2227).
+TEST_CASE("GeometryBuilder: budget check counts the GPU copy of each strip",
+          "[gcode][budget][builder][2227]") {
+    const ParsedGCodeFile gcode = zigzag(10000, 0.5f);
     SimplificationOptions opts;
     opts.enable_merging = false;
-    auto geom = builder.build(gcode, opts);
 
-    REQUIRE(!geom.layer_strip_ranges.empty());
+    GeometryBuilder unlimited;
+    unlimited.set_budget_tube_sides(4);
+    const size_t compact = unlimited.build(gcode, opts).memory_usage();
 
-    geom.prepare_interleaved_buffers();
-
-    // Buffer count matches number of layers
-    REQUIRE(geom.prepared_buffers.size() == geom.layer_strip_ranges.size());
-
-    // Each buffer's vertex_count == strip_count * 6 (2 triangles = 6 verts per strip)
-    for (size_t i = 0; i < geom.layer_strip_ranges.size(); ++i) {
-        size_t strip_count = geom.layer_strip_ranges[i].second;
-        REQUIRE(geom.prepared_buffers[i].vertex_count == strip_count * 6);
-        // Data is raw bytes — one PackedVertex (20B) per vertex.
-        REQUIRE(geom.prepared_buffers[i].data.size() ==
-                geom.prepared_buffers[i].vertex_count * PackedVertex::stride());
-    }
-
-    // Empty geometry prepares nothing.
-    RibbonGeometry empty;
-    empty.prepare_interleaved_buffers();
-    CHECK(empty.prepared_buffers.empty());
+    GeometryBuilder builder;
+    builder.set_budget_tube_sides(4);
+    builder.set_budget_limit(compact + compact / 5);
+    builder.build(gcode, opts);
+    REQUIRE(builder.was_budget_exceeded());
 }
 
-TEST_CASE("prepare_interleaved_buffers data matches manual expansion",
-          "[gcode][geometry][prepared_buffers]") {
+// expand_strips() Tests
+
+TEST_CASE("expand_strips data matches manual expansion", "[gcode][geometry][expand_strips]") {
     // Minimal geometry: 1 layer, 1 segment
     ParsedGCodeFile gcode;
     Layer layer;
@@ -680,6 +665,9 @@ TEST_CASE("prepare_interleaved_buffers data matches manual expansion",
     seg.end = {20.0f, 10.0f, 0.2f};
     seg.is_extrusion = true;
     seg.width = 0.4f;
+    // An outer wall's strips carry the rim flag in alpha; any other line, 0.
+    const bool outer_wall = GENERATE(false, true);
+    seg.feature_type = outer_wall ? FeatureType::OuterWall : FeatureType::InnerWall;
     layer.segments.push_back(seg);
     gcode.layers.push_back(std::move(layer));
     gcode.total_segments = 1;
@@ -693,29 +681,24 @@ TEST_CASE("prepare_interleaved_buffers data matches manual expansion",
 
     REQUIRE(!geom.strips.empty());
     REQUIRE(!geom.vertices.empty());
+    REQUIRE(geom.strip_is_outer_wall(0) == outer_wall);
 
-    geom.prepare_interleaved_buffers();
-
-    REQUIRE(geom.prepared_buffers.size() >= 1);
-    auto& buf = geom.prepared_buffers[0];
-    REQUIRE(buf.vertex_count > 0);
-    REQUIRE(buf.data.size() == buf.vertex_count * PackedVertex::stride());
+    std::vector<PackedVertex> packed(6);
+    geom.expand_strips(0, 1, packed.data());
 
     // Manually expand the first strip and compare against the packed layout.
     const auto& strip = geom.strips[0];
     static constexpr int kTriIndices[6] = {0, 1, 2, 1, 3, 2};
-    const auto* packed = reinterpret_cast<const PackedVertex*>(buf.data.data());
 
     for (int ti = 0; ti < 6; ++ti) {
         const auto& vert = geom.vertices[strip[static_cast<size_t>(kTriIndices[ti])]];
         glm::vec3 pos = geom.quantization.dequantize_vec3(vert.position);
 
         // Color is per-strip, not per-vertex.
-        uint32_t rgb = 0x26A69A; // Default teal
-        if (!geom.strip_color_index.empty() &&
-            geom.strip_color_index[0] < geom.color_palette.size()) {
-            rgb = geom.color_palette[geom.strip_color_index[0]];
-        }
+        // The flag shares the index byte, so the palette lookup masks it off.
+        REQUIRE(!geom.color_palette.empty());
+        const uint32_t rgb = geom.color_palette[0];
+        REQUIRE(geom.strip_color(0) == rgb);
         uint8_t expected_color[4];
         PackedVertex::encode_color(rgb, expected_color);
         // Normals are stored pre-encoded in the vertex — the packed bytes must
@@ -739,15 +722,13 @@ TEST_CASE("prepare_interleaved_buffers data matches manual expansion",
         REQUIRE(pv.color[0] == expected_color[0]);
         REQUIRE(pv.color[1] == expected_color[1]);
         REQUIRE(pv.color[2] == expected_color[2]);
-        REQUIRE(pv.color[3] == expected_color[3]);
+        REQUIRE(pv.color[3] == (outer_wall ? 255 : 0));
         REQUIRE(pv.normal[0] == expected_normal[0]);
         REQUIRE(pv.normal[1] == expected_normal[1]);
     }
 }
 
-// ============================================================================
 // PackedVertex GPU layout
-// ============================================================================
 
 TEST_CASE("Geometry Builder: PackedVertex is 12 bytes with GL-friendly offsets",
           "[gcode][geometry][packed_vertex]") {
@@ -811,9 +792,6 @@ TEST_CASE("Geometry Builder: moving RibbonGeometry preserves every member",
     src.max_layer_index = 7;
     src.quantization.scale_factor = 123.5f;
     src.quantization.min_bounds = {1.0f, 2.0f, 3.0f};
-    src.prepared_buffers.resize(3);
-    src.prepared_buffers[1].vertex_count = 42;
-    src.prepared_buffers[1].data.assign(42 * PackedVertex::stride(), uint8_t{7});
     src.strips.push_back({0, 1, 2, 3});
     src.strips.push_back({4, 5, 6, 7});
     src.strip_color_index = {3, 9};
@@ -838,9 +816,6 @@ TEST_CASE("Geometry Builder: moving RibbonGeometry preserves every member",
         // moving view even though the mesh was built.
         REQUIRE(dst.moving_mesh != nullptr);
         CHECK(dst.moving_mesh->max_layer_index == 4);
-        REQUIRE(dst.prepared_buffers.size() == 3);
-        CHECK(dst.prepared_buffers[1].vertex_count == 42);
-        CHECK(dst.prepared_buffers[1].data.size() == 42 * PackedVertex::stride());
         // Dropping strip_color_index on a move would recolor the whole model to
         // the default teal, since strip_color() falls back when the index is missing.
         REQUIRE(dst.strip_color_index.size() == dst.strips.size());
@@ -866,9 +841,7 @@ TEST_CASE("Geometry Builder: moving RibbonGeometry preserves every member",
     }
 }
 
-// ============================================================================
 // Per-object vertex runs (GLES selection silhouette)
-// ============================================================================
 //
 // The 3D shell pass needs to draw one object's triangles out of a VBO that is
 // grouped per LAYER and carries no object identity. RibbonGeometry::object_runs is
@@ -1116,9 +1089,7 @@ TEST_CASE("Geometry Builder: segments outside any object do not join a run",
           layer_vertices);
 }
 
-// ===========================================================================
 // AABB helpers + the tube-expansion constants
-// ===========================================================================
 
 TEST_CASE("default_plate_bbox is the 200x200 fallback for an empty box", "[gcode][aabb]") {
     // Callers substitute this when a box is empty, because the +/-inf sentinels
@@ -1195,9 +1166,7 @@ TEST_CASE("Geometry Builder: a cancelled build emits no geometry", "[gcode][geom
     REQUIRE(cancelled.vertices.empty());
 }
 
-// ============================================================================
 // Moving mesh band layers
-// ============================================================================
 //
 // The weak-GPU moving mesh is this builder run with set_band_layers(n): exterior
 // shells are kept on every n-th layer, counted from the first printed layer, and
@@ -1266,6 +1235,25 @@ TEST_CASE("Geometry Builder: band layers keep only exterior features of every n-
     REQUIRE(geometry.layer_strip_ranges[1].second == 0);
 }
 
+TEST_CASE("Geometry Builder: 1-layer exterior bands keep every layer's walls and drop infill",
+          "[gcode][geometry][bands]") {
+    GeometryBuilder builder;
+    builder.set_band_layers(1, true, /*exterior_only=*/true);
+    RibbonGeometry geometry = builder.build(make_banded_gcode(9), band_options());
+
+    // Nine outer walls, plus the infill of the first printed layer only.
+    REQUIRE(builder.last_stats().input_segments == 10);
+    std::set<uint16_t> layers(geometry.strip_layer_index.begin(), geometry.strip_layer_index.end());
+    REQUIRE(layers.size() == 9);
+
+    SECTION("without exterior_only, 1 still means no banding") {
+        GeometryBuilder plain;
+        plain.set_band_layers(1);
+        plain.build(make_banded_gcode(9), band_options());
+        REQUIRE(plain.last_stats().input_segments == 18);
+    }
+}
+
 TEST_CASE("Geometry Builder: a band is n layer heights tall and bands touch",
           "[gcode][geometry][bands]") {
     GeometryBuilder builder;
@@ -1280,6 +1268,23 @@ TEST_CASE("Geometry Builder: a band is n layer heights tall and bands touch",
     REQUIRE(hi0 - lo0 == Approx(0.6f).margin(0.02f)); // 3 * 0.2 mm
     REQUIRE(lo0 == Approx(0.0f).margin(0.02f));
     REQUIRE(lo3 == Approx(hi0).margin(0.02f));
+}
+
+TEST_CASE("Geometry Builder: the last band stops at the model's last layer",
+          "[gcode][geometry][bands]") {
+    // 8 layers in 3-layer bands: bands start on layers 0, 3 and 6, and the
+    // last has only layers 6 and 7 left. It spans 1.2 mm (one layer under
+    // layer 6's path) to 1.6 mm (layer 7's top), not up to 1.8 mm.
+    for (bool ribbons : {false, true}) {
+        GeometryBuilder builder;
+        builder.set_band_layers(3);
+        builder.set_wall_ribbons(ribbons);
+        RibbonGeometry geometry = builder.build(make_banded_gcode(8), band_options());
+        const auto [lo6, hi6] = layer_z_extent(geometry, 6);
+        INFO("ribbons " << ribbons);
+        CHECK(lo6 == Approx(1.2f).margin(0.02f));
+        CHECK(hi6 == Approx(1.6f).margin(0.02f));
+    }
 }
 
 TEST_CASE("Geometry Builder: bands keep every extrusion when the file names no feature types",
@@ -1386,4 +1391,191 @@ TEST_CASE("Geometry Builder: band layers default to off", "[gcode][geometry][ban
     GeometryBuilder builder;
     RibbonGeometry geometry = builder.build(make_banded_gcode(3), band_options());
     REQUIRE(builder.last_stats().input_segments == 6); // every layer, every feature
+}
+
+// Wall ribbons
+
+TEST_CASE("Geometry Builder: wall ribbons draw an outer wall as one two-sided strip",
+          "[gcode][geometry][bands][ribbons]") {
+    GeometryBuilder builder;
+    builder.set_band_layers(1, true, /*exterior_only=*/true);
+    builder.set_wall_ribbons(true);
+    RibbonGeometry geometry = builder.build(make_banded_gcode(9), band_options());
+
+    // Layer 3 keeps only its outer wall: a two-sided wall strip and a tread,
+    // both outer wall. The tread is one-sided so its two edges keep their own
+    // normals.
+    const auto [first, count] = geometry.layer_strip_ranges[3];
+    REQUIRE(count == 2);
+    REQUIRE(geometry.strip_is_two_sided(first));
+    REQUIRE(geometry.strip_is_outer_wall(first));
+    REQUIRE(geometry.strip_is_outer_wall(first + 1));
+    REQUIRE_FALSE(geometry.strip_is_two_sided(first + 1));
+
+    // The tread lies flat on the wall's top edge (layer 3's path Z, 0.8 mm),
+    // one bead wide (the segment's 0.4 mm) across the wall.
+    const auto& tread = geometry.strips[first + 1];
+    const glm::vec3 a = geometry.quantization.dequantize_vec3(geometry.vertices[tread[0]].position);
+    const glm::vec3 b = geometry.quantization.dequantize_vec3(geometry.vertices[tread[2]].position);
+    REQUIRE(a.z == Approx(0.8f).margin(0.02f));
+    REQUIRE(b.z == Approx(0.8f).margin(0.02f));
+    REQUIRE(glm::distance(a, b) == Approx(0.4f).margin(0.01f));
+    // The wall strip's normals tilt as a 4-sided tube's corners do: up at the
+    // top edge, down at the bottom, by the bead's half width (0.4 mm * 1.1 / 2)
+    // against its half height (0.1 mm).
+    const auto& wall = geometry.strips[first];
+    const glm::vec3 side_dir = glm::normalize(glm::cross(glm::vec3(1, 0, 0), glm::vec3(0, 0, 1)));
+    std::array<int8_t, 2> top_n{};
+    std::array<int8_t, 2> bottom_n{};
+    PackedVertex::encode_normal(glm::normalize(side_dir / 0.22f + glm::vec3(0, 0, 1) / 0.1f),
+                                top_n.data());
+    PackedVertex::encode_normal(glm::normalize(side_dir / 0.22f - glm::vec3(0, 0, 1) / 0.1f),
+                                bottom_n.data());
+    REQUIRE(geometry.vertices[wall[2]].normal[0] == top_n[0]); // TL
+    REQUIRE(geometry.vertices[wall[2]].normal[1] == top_n[1]);
+    REQUIRE(geometry.vertices[wall[0]].normal[0] == bottom_n[0]); // BL
+    REQUIRE(geometry.vertices[wall[0]].normal[1] == bottom_n[1]);
+
+    // The tread is a tube's top face: each edge takes the top-corner normal on
+    // its own side.
+    std::array<int8_t, 2> edge_b{};
+    std::array<int8_t, 2> edge_a{};
+    PackedVertex::encode_normal(glm::normalize(side_dir / 0.22f + glm::vec3(0, 0, 1) / 0.1f),
+                                edge_b.data());
+    PackedVertex::encode_normal(glm::normalize(-side_dir / 0.22f + glm::vec3(0, 0, 1) / 0.1f),
+                                edge_a.data());
+    REQUIRE(geometry.vertices[tread[2]].normal[0] == edge_b[0]); // start, +side edge
+    REQUIRE(geometry.vertices[tread[2]].normal[1] == edge_b[1]);
+    REQUIRE(geometry.vertices[tread[0]].normal[0] == edge_a[0]); // start, -side edge
+    REQUIRE(geometry.vertices[tread[0]].normal[1] == edge_a[1]);
+
+    // The first printed layer is the footprint and keeps its tubes.
+    const auto [first0, count0] = geometry.layer_strip_ranges[0];
+    REQUIRE(count0 > 2);
+    REQUIRE_FALSE(geometry.strip_is_two_sided(first0));
+
+    // kTrisPerSegRibbon is what a ribbon costs: four more ribbon layers add
+    // four walls' worth of triangles and nothing else.
+    GeometryBuilder shorter;
+    shorter.set_band_layers(1, true, /*exterior_only=*/true);
+    shorter.set_wall_ribbons(true);
+    RibbonGeometry five = shorter.build(make_banded_gcode(5), band_options());
+    REQUIRE(geometry.extrusion_triangle_count - five.extrusion_triangle_count ==
+            4 * GeometryBudgetManager::kTrisPerSegRibbon);
+}
+
+TEST_CASE("Geometry Builder: only a multi-layer band asks for per-layer shading",
+          "[gcode][geometry][bands]") {
+    // The bead's half width with its 10% margin over half a layer: the ratio a
+    // one-layer tube's corner normals carry. Default bead 0.42 mm, 0.2 mm layers.
+    const float expected = (0.42f * 1.1f * 0.5f) / (0.2f * 0.5f);
+
+    GeometryBuilder banded;
+    banded.set_band_layers(3);
+    REQUIRE(banded.build(make_banded_gcode(9), band_options()).band_layer_tilt == Approx(expected));
+
+    // One-layer exterior bands and unbanded builds draw each layer themselves.
+    GeometryBuilder one_layer;
+    one_layer.set_band_layers(1, true, /*exterior_only=*/true);
+    REQUIRE(one_layer.build(make_banded_gcode(9), band_options()).band_layer_tilt == 0.0f);
+    GeometryBuilder plain;
+    REQUIRE(plain.build(make_banded_gcode(9), band_options()).band_layer_tilt == 0.0f);
+}
+
+TEST_CASE("Geometry Builder: a ribbon band spans the same height as a tube band",
+          "[gcode][geometry][bands][ribbons]") {
+    GeometryBuilder builder;
+    builder.set_band_layers(3);
+    builder.set_wall_ribbons(true);
+    RibbonGeometry geometry = builder.build(make_banded_gcode(9), band_options());
+
+    // Layer 3 (Z 0.8) is a ribbon band: from one layer under its path, 0.6 mm,
+    // up two more layers, 1.2 mm, so it meets layer 6's band with no gap.
+    const auto [lo3, hi3] = layer_z_extent(geometry, 3);
+    const auto [lo6, hi6] = layer_z_extent(geometry, 6);
+    REQUIRE(lo3 == Approx(0.6f).margin(0.02f));
+    REQUIRE(hi3 == Approx(1.2f).margin(0.02f));
+    REQUIRE(lo6 == Approx(hi3).margin(0.02f));
+}
+
+namespace {
+/// Two connected outer-wall segments on the second layer, each `length` mm,
+/// turning by `turn_deg`.
+RibbonGeometry ribbon_bend(float turn_deg, float length = 2.0f) {
+    const float t = glm::radians(turn_deg);
+    const glm::vec3 corner{60, 10, 0.4f};
+    const glm::vec3 start = corner - glm::vec3(length, 0, 0);
+    const glm::vec3 next = corner + length * glm::vec3(std::cos(t), std::sin(t), 0.0f);
+    ParsedGCodeFile gcode =
+        file_of({{0.2f, {extrusion({10, 10, 0.2f}, {60, 10, 0.2f}, FeatureType::OuterWall)}},
+                 {0.4f,
+                  {extrusion(start, corner, FeatureType::OuterWall),
+                   extrusion(corner, next, FeatureType::OuterWall)}}},
+                std::pair{glm::vec3{0, 0, 0}, glm::vec3{150, 150, 4}});
+    GeometryBuilder builder;
+    builder.set_band_layers(1, true, /*exterior_only=*/true);
+    builder.set_wall_ribbons(true);
+    return builder.build(gcode, band_options());
+}
+
+/// The normal of a tread's -side edge on a wall running along `dir`: a 4-sided
+/// tube's top corner (0.4 mm bead: half width 0.22 mm with margin, half
+/// height 0.1 mm), octahedral-encoded.
+std::array<int8_t, 2> tread_a_normal(const glm::vec3& dir) {
+    const glm::vec3 side = glm::normalize(glm::cross(dir, glm::vec3(0, 0, 1)));
+    std::array<int8_t, 2> enc{};
+    PackedVertex::encode_normal(glm::normalize(-side / 0.22f + glm::vec3(0, 0, 1) / 0.1f),
+                                enc.data());
+    return enc;
+}
+} // namespace
+
+TEST_CASE("Geometry Builder: a ribbon smooths a gentle bend and keeps a square corner hard",
+          "[gcode][geometry][bands][ribbons]") {
+    SECTION("a 10 degree bend shares the edge and averages the two sides") {
+        RibbonGeometry geometry = ribbon_bend(10.0f);
+        const auto [first, count] = geometry.layer_strip_ranges[1];
+        REQUIRE(count == 4); // wall + tread per segment
+        const auto& a = geometry.strips[first];
+        const auto& b = geometry.strips[first + 2];
+        // Strip order BL, BR, TL, TR: the second wall starts on the first's end edge.
+        REQUIRE(b[0] == a[1]);
+        REQUIRE(b[2] == a[3]);
+        // The tread's edge shows the averaging: its normal is built on the
+        // averaged side.
+        const auto& tread_a = geometry.strips[first + 1];
+        const float t = glm::radians(10.0f);
+        const auto expected =
+            tread_a_normal(glm::vec3(1, 0, 0) + glm::vec3(std::cos(t), std::sin(t), 0));
+        REQUIRE(geometry.vertices[tread_a[1]].normal[0] == expected[0]);
+        REQUIRE(geometry.vertices[tread_a[1]].normal[1] == expected[1]);
+    }
+    SECTION("a gentle bend between long segments stays hard, not a streak across the wall") {
+        RibbonGeometry geometry = ribbon_bend(10.0f, 50.0f);
+        const auto [first, count] = geometry.layer_strip_ranges[1];
+        REQUIRE(count == 4);
+        const auto& a = geometry.strips[first];
+        const auto& b = geometry.strips[first + 2];
+        REQUIRE(b[0] != a[1]);
+        const auto& tread_a = geometry.strips[first + 1];
+        const auto side_a = tread_a_normal(glm::vec3(1, 0, 0));
+        REQUIRE(geometry.vertices[tread_a[1]].normal[0] == side_a[0]);
+        REQUIRE(geometry.vertices[tread_a[1]].normal[1] == side_a[1]);
+    }
+    SECTION("a 90 degree corner starts a new edge, each side keeping its own normal") {
+        RibbonGeometry geometry = ribbon_bend(90.0f);
+        const auto [first, count] = geometry.layer_strip_ranges[1];
+        REQUIRE(count == 4);
+        const auto& a = geometry.strips[first];
+        const auto& b = geometry.strips[first + 2];
+        REQUIRE(b[0] != a[1]);
+        const auto& tread_a = geometry.strips[first + 1];
+        const auto& tread_b = geometry.strips[first + 3];
+        const auto side_a = tread_a_normal(glm::vec3(1, 0, 0));
+        const auto side_b = tread_a_normal(glm::vec3(0, 1, 0));
+        REQUIRE(geometry.vertices[tread_a[1]].normal[0] == side_a[0]);
+        REQUIRE(geometry.vertices[tread_a[1]].normal[1] == side_a[1]);
+        REQUIRE(geometry.vertices[tread_b[0]].normal[0] == side_b[0]);
+        REQUIRE(geometry.vertices[tread_b[0]].normal[1] == side_b[1]);
+    }
 }

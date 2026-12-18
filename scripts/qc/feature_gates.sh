@@ -28,4 +28,4 @@ echo ""
   return $EXIT_CODE
 }
 
-QC_TRIGGER_qc_feature_gates='^(src|include|firmware/helixscreen-esp32/components)/.*\.(c|cc|cpp|h|hpp|mm)$|^Makefile$|^mk/.*\.mk$|^android/app/jni/CMakeLists\.txt$|^firmware/helixscreen-esp32/components/helixapp/CMakeLists\.txt$|^lv_conf\.h$|^scripts/check_feature_gates\.py$'
+QC_TRIGGER_qc_feature_gates='^(src|include|firmware/helixscreen-esp32/components)/.*\.(c|cc|cpp|h|hpp|mm)$|^Makefile$|^mk/.*\.mk$|^android/app/jni/CMakeLists\.txt$|^cmake/helix_app\.cmake$|^firmware/helixscreen-esp32/components/helixapp/CMakeLists\.txt$|^lv_conf\.h$|^scripts/check_feature_gates\.py$'

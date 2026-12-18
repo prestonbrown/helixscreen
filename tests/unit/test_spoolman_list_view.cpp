@@ -6,6 +6,7 @@
 #include "ui_spool_canvas.h"
 #include "ui_spoolman_list_view.h"
 
+#include "../../src/ui/filament/ui_spool_canvas_internal.h"
 #include "../lvgl_test_fixture.h"
 #include "../lvgl_ui_test_fixture.h"
 
@@ -22,9 +23,7 @@ using namespace helix::ui;
 static_assert(SpoolmanListView::kPoolSize > SpoolmanListView::kBufferRows * 2,
               "pool must be larger than the buffer above + below the viewport");
 
-// ============================================================================
 // Unit Tests (LVGLTestFixture - minimal LVGL, no XML)
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "SpoolmanListView - setup with null container",
                  "[spoolman_list_view]") {
@@ -66,9 +65,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "SpoolmanListView - cleanup without setup",
 // pool_.empty() early return (src/ui/filament/ui_spoolman_list_view.cpp:295 and friends).
 // The XML-backed cases below cover the same calls for real.
 
-// ============================================================================
 // Integration Tests (LVGLUITestFixture - full XML component registration)
-// ============================================================================
 
 static std::vector<SpoolInfo> make_test_spools(int count) {
     std::vector<SpoolInfo> spools;
@@ -158,6 +155,34 @@ TEST_CASE_METHOD(LVGLUITestFixture, "SpoolmanListView - an 8-digit spool color k
     REQUIRE((lv_color_to_u32(ui_spool_canvas_get_color(canvas)) & 0xFFFFFF) == 0xFF0000);
 }
 
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "SpoolmanListView - a translucent spool's row draws translucent",
+                 "[spoolman_list_view][ui_integration][color][translucent]") {
+    SpoolmanListView view;
+    lv_obj_t* container = lv_obj_create(test_screen());
+    lv_obj_set_size(container, 400, 600);
+    lv_obj_set_scrollable(container, true);
+    lv_obj_set_flex_flow(container, LV_FLEX_FLOW_COLUMN);
+    view.setup(container);
+
+    auto spools = make_test_spools(2);
+    spools[0].color_hex = "#E8E8FF80";
+    spools[1].color_hex = "#2266AA";
+    view.populate(spools, 0);
+    process_lvgl(50);
+
+    const auto translucent = [&](int id) {
+        lv_obj_t* row = find_row_for_spool(container, id);
+        REQUIRE(row != nullptr);
+        lv_obj_t* canvas = lv_obj_find_by_name(row, "spool_canvas");
+        REQUIRE(canvas != nullptr);
+        REQUIRE(helix::ui::spool_canvas_data(canvas) != nullptr);
+        return helix::ui::spool_canvas_data(canvas)->translucent;
+    };
+    CHECK(translucent(spools[0].id));
+    CHECK_FALSE(translucent(spools[1].id));
+}
+
 TEST_CASE_METHOD(LVGLUITestFixture, "SpoolmanListView - active indicator moves to the new spool",
                  "[spoolman_list_view][ui_integration]") {
     SpoolmanListView view;
@@ -222,26 +247,23 @@ TEST_CASE_METHOD(LVGLUITestFixture, "SpoolmanListView - refresh_content rewrites
 
     // Asserting the pre-refresh text is what makes the post-refresh assertion
     // mean something: it proves refresh_content changed the label rather than
-    // the label having read "42g" all along.
-    REQUIRE(std::string(lv_label_get_text(weight_label)) == "1000g");
+    // the label having read "42 g" all along.
+    REQUIRE(std::string(lv_label_get_text(weight_label)) == "1000 g");
 
     spools[0].remaining_weight_g = 42.0;
     view.refresh_content(spools, 1);
     process_lvgl(50);
 
-    // "%.0fg" in configure_row (src/ui/filament/ui_spoolman_list_view.cpp:211-215).
     // Rows are recycled in place, so the label pointer stays valid.
-    REQUIRE(std::string(lv_label_get_text(weight_label)) == "42g");
+    REQUIRE(std::string(lv_label_get_text(weight_label)) == "42 g");
 }
 
-// ============================================================================
 // Container replacement (hot-reload rebuild) — prestonbrown/helixscreen#1396
 //
 // OverlayBase::rebuild() and PanelBase::rebuild() delete the widget tree and
 // re-create it via create() on the SAME panel instance. The list view is a
 // member of that panel, so it survives while every pool row and spacer it
 // cached dangles. setup() with the fresh container must drop the dead pool.
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLUITestFixture, "SpoolmanListView - container deletion drops the cached pool",
                  "[spoolman_list_view][ui_integration][hot-reload]") {

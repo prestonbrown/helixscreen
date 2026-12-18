@@ -3,12 +3,15 @@
 
 #include "ams_subscription_backend.h"
 
+#include "ams_unit_link.h"
 #include "core/http_executor.h"
+#include "filament_op_dispatch.h"
 #include "json_utils.h"
 #include "lane_source_store.h"
 #include "lane_translation.h"
 #include "moonraker_error.h"
 #include "print_lifecycle_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "toolhead_homing.h"
 
@@ -72,17 +75,24 @@ AmsError AmsSubscriptionBackend::start() {
             return extra_check;
         }
 
-        helix::SubscriptionId id = client_->register_notify_update(
-            [this, token = lifetime_.token()](const nlohmann::json& notification) {
+        helix::SubscriptionId id =
+            client_->register_notify_update([this, token = lifetime_.token(), clock = local_clock_](
+                                                const nlohmann::json& notification) {
                 // L081 Mechanism C: handle_status_update mutates members + emits events.
                 // High-volume WS notify path: every status frame goes through queue_update,
                 // matching the rest of printer state which is already main-thread-marshaled.
-                // First-fire baseline state (initial subscription frame from Klipper) used
-                // to need defer_critical to survive the splash→home scoped_freeze(); under
-                // the new buffer-not-drop semantics, plain defer is sufficient — buffered
-                // callbacks splice back into pending_ when the freeze releases.
+                // Plain defer is enough for the first-fire baseline state (the initial
+                // subscription frame from Klipper) across the splash→home scoped_freeze():
+                // defer buffers rather than drops, and buffered callbacks splice back into
+                // pending_ when the freeze releases.
+                // The arrival is stamped here, as the frame comes in: the main thread may
+                // run it seconds later, and the reactor clock reads arrival - eventtime.
+                // The clock is the callback's own copy: `this` may already be gone.
+                const auto arrived = clock();
                 token.defer("AmsSubscriptionBackend::notify_update",
-                            [this, notification]() { handle_status_update(notification); });
+                            [this, notification, arrived]() {
+                                handle_status_update(notification, arrived);
+                            });
             });
 
         if (id == helix::kInvalidSubscriptionId) {
@@ -122,12 +132,45 @@ SlotInfo AmsSubscriptionBackend::get_slot_info(int slot_index) const {
 }
 
 void AmsSubscriptionBackend::handle_status_update(const nlohmann::json& notification) {
+    handle_status_update(notification, local_clock_());
+}
+
+void AmsSubscriptionBackend::handle_status_update(
+    const nlohmann::json& notification, helix::ReactorClock::LocalClock::time_point arrived) {
     auto params = notification.find("params");
     if (params == notification.end() || !params->is_array() || params->empty() ||
         !(*params)[0].is_object()) {
         return;
     }
+    status_eventtime_ =
+        params->size() > 1 && (*params)[1].is_number() ? (*params)[1].get<double>() : 0.0;
+    bool tags_changed = false;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        reactor_clock_.observe(status_eventtime_, arrived);
+        tags_changed = lane_tags_.apply((*params)[0]);
+        if (tags_changed) {
+            for (const auto& [source, tags] : lane_tags_.sources()) {
+                for (const auto& [lane, tag] : tags.lanes) {
+                    spdlog::debug("{} {}: lane {} tag {} uid '{}'", backend_log_tag(), source, lane,
+                                  tag.present ? "present" : "absent", tag.uid);
+                }
+            }
+        }
+    }
     handle_status((*params)[0]);
+    if (tags_changed) {
+        emit_event(EVENT_STATE_CHANGED);
+    }
+}
+
+std::optional<helix::lane_tags::LaneTag> AmsSubscriptionBackend::lane_tag(int slot_index) const {
+    const std::string lane = tag_lane_name(slot_index);
+    if (lane.empty()) {
+        return std::nullopt;
+    }
+    std::lock_guard<std::mutex> lock(mutex_);
+    return lane_tags_.lane(lane);
 }
 
 void AmsSubscriptionBackend::stop() {
@@ -327,6 +370,7 @@ void AmsSubscriptionBackend::adopt_lane_records(
         }
         changed = lane_records_unread_ || previous != lane_wire_seen_;
         lane_records_unread_ = false;
+        ++lane_record_reads_;
         on_lane_records_read_locked();
     }
 
@@ -343,6 +387,7 @@ void AmsSubscriptionBackend::adopt_lane_records(
         const bool had_pending = helix::ams::lane_sources(lane).pending.has_value();
         helix::ams::Observation record = helix::ams::record_observation(entry.record);
         drop_firmware_held_fields(record);
+        reconcile_firmware_for_record(slot, record);
         helix::ams::ingest(lane, record);
         changed = changed || had_pending != helix::ams::lane_sources(lane).pending.has_value();
     }
@@ -377,6 +422,27 @@ void AmsSubscriptionBackend::adopt_lane_records(
         refresh_again_ = false;
         refresh_lane_records();
     }
+}
+
+bool AmsSubscriptionBackend::stores_multi_color() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return override_store_ != nullptr && !override_store_->holds_extras_only();
+}
+
+void AmsSubscriptionBackend::narrow_edit_to_echoes(helix::ams::Observation& edit) const {
+    if (!lane_records_private()) {
+        return;
+    }
+    edit.multi_color_hexes.reset();
+    edit.color_mode.reset();
+    if (!firmware_states_translucency()) {
+        edit.translucent.reset();
+    }
+}
+
+bool AmsSubscriptionBackend::lane_records_private() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return override_store_ != nullptr && override_store_->holds_extras_only();
 }
 
 std::optional<helix::ams::FilamentSlotOverride> AmsSubscriptionBackend::bypass_record() const {
@@ -510,11 +576,28 @@ void AmsSubscriptionBackend::persist_record_beside_firmware_locked(int slot_inde
     const uint32_t color = had_prior ? prior->second.color_rgb : 0;
     const bool color_set = had_prior && prior->second.color_set;
     const std::string material = had_prior ? prior->second.material : std::string{};
+    // Kept until the firmware echoes it only where the firmware states one.
+    const std::optional<bool> translucent = !firmware_states_translucency()
+                                                ? std::optional<bool>(info.translucent)
+                                            : had_prior ? prior->second.translucent
+                                                        : std::optional<bool>{};
+
+    if (!firmware_states_translucency()) {
+        // The firmware's echo of a new colour carries no alpha, and the mirror
+        // clears a translucency the colour change would otherwise orphan.
+        if (helix::ams::is_declarable_color(info.color_rgb) &&
+            (!color_set || (color & 0xFFFFFFu) != (info.color_rgb & 0xFFFFFFu))) {
+            translucency_awaiting_echo_[slot_index] = info.translucent;
+        } else {
+            translucency_awaiting_echo_.erase(slot_index);
+        }
+    }
 
     helix::ams::FilamentSlotOverride& staged =
         helix::ams::stage_user_override(overrides_, slot_index, info);
     staged.color_rgb = color;
     staged.color_set = color_set;
+    staged.translucent = translucent;
     staged.material = material;
     if (override_store_) {
         helix::ams::save_override_async(override_store_.get(), slot_index, staged,
@@ -528,8 +611,10 @@ void AmsSubscriptionBackend::lane_emptied(int slot_index, bool keep_identity) {
     if (it == overrides_.end()) {
         return;
     }
+    // A spool that left takes any edit still waiting for its echo with it.
+    translucency_awaiting_echo_.erase(slot_index);
     if (!keep_identity) {
-        // RFC 0001: an empty lane keeps its record, with nothing known. The
+        // Lane Status Surface: an empty lane keeps its record, with nothing known. The
         // lane's sources and the painted slot let go of the spool at once, as
         // a clear does.
         helix::ams::FilamentSlotOverride emptied;
@@ -547,22 +632,46 @@ void AmsSubscriptionBackend::lane_emptied(int slot_index, bool keep_identity) {
     }
 }
 
+void AmsSubscriptionBackend::forget_edit_awaiting_echo(int slot_index) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    translucency_awaiting_echo_.erase(slot_index);
+}
+
 bool AmsSubscriptionBackend::mirror_firmware_identity_locked(int slot_index, uint32_t color,
-                                                             const std::string& material) {
+                                                             const std::string& material,
+                                                             std::optional<bool> translucent) {
     // Another writer's record is not ours to copy into: the save would be
-    // refused, and refused again at every frame or poll.
+    // refused, and refused again at every frame or poll. A private store keeps
+    // no colour or material to copy, the firmware's own lane_data carrying them.
     if (lane_records_unread_ ||
-        (override_store_ && override_store_->written_by_another(slot_index))) {
+        (override_store_ && (override_store_->written_by_another(slot_index) ||
+                             override_store_->holds_extras_only()))) {
         return false;
+    }
+    // The first colour change after an edit that moved the colour is that
+    // edit's echo: it keeps the edit's translucency. Any later one, with no
+    // edit behind it, is another filament and clears it.
+    if (!translucent) {
+        const auto awaiting = translucency_awaiting_echo_.find(slot_index);
+        const auto record = overrides_.find(slot_index);
+        const bool color_moves = record == overrides_.end() || !record->second.color_set ||
+                                 (record->second.color_rgb & 0xFFFFFFu) != (color & 0xFFFFFFu);
+        if (awaiting != translucency_awaiting_echo_.end() && color_moves) {
+            translucent = awaiting->second;
+            translucency_awaiting_echo_.erase(awaiting);
+        }
     }
     return helix::ams::mirror_firmware_to_lane_data(
         override_store_.get(), overrides_, slot_index, color, material,
-        /*slot_has_filament=*/true, helix::ams::MirrorPolicy::OverwriteAlways, backend_log_tag());
+        /*slot_has_filament=*/true, helix::ams::MirrorPolicy::OverwriteAlways, backend_log_tag(),
+        translucent);
 }
 
 void AmsSubscriptionBackend::restate_pending_as_stored(int slot_index,
                                                        std::optional<uint32_t> color,
-                                                       const std::string& material) {
+                                                       const std::string& material,
+                                                       std::optional<float> remaining_weight_g,
+                                                       std::optional<float> total_weight_g) {
     const helix::ams::LaneId lane = lane_id(slot_index);
     const auto pending = helix::ams::lane_sources(lane).pending;
     if (!pending.has_value()) {
@@ -575,7 +684,14 @@ void AmsSubscriptionBackend::restate_pending_as_stored(int slot_index,
     if (!material.empty() && pending->material && *pending->material != material) {
         stored.material = material;
     }
-    if (stored.color_rgb || stored.material) {
+    if (remaining_weight_g && pending->remaining_weight_g &&
+        *pending->remaining_weight_g != *remaining_weight_g) {
+        stored.remaining_weight_g = *remaining_weight_g;
+    }
+    if (total_weight_g && pending->total_weight_g && *pending->total_weight_g != *total_weight_g) {
+        stored.total_weight_g = *total_weight_g;
+    }
+    if (stored.color_rgb || stored.material || stored.remaining_weight_g || stored.total_weight_g) {
         helix::ams::file_pending(lane, stored);
     }
 }
@@ -822,13 +938,16 @@ AmsError AmsSubscriptionBackend::claim_filament_op(FilamentOp op, bool check_sta
     // The read is under mutex_ for the same reason every other system_info_ read
     // in this class is: it is the field's declared discipline. Every writer today
     // happens to land on the main thread — handle_status_update() and the gcode
-    // acks all marshal through token.defer() — so an unlocked read here was
+    // acks all marshal through token.defer() — so an unlocked read here is
     // formally a race and practically quiet. Do not take that as licence to skip
     // the lock; the next background writer would make it loud.
     if (check_state) {
         if (auto e = state_preconditions_unlocked(); !e.success()) {
             return e;
         }
+    } else if (auto e = unit_link_refusal(*this); !e.success()) {
+        // A unit that does not answer refuses whichever gate its backend runs.
+        return e;
     }
     if (filament_op_in_flight_) {
         return AmsErrorHelper::busy(ams_action_to_string(filament_op_claimed_action_));
@@ -884,6 +1003,15 @@ AmsError AmsSubscriptionBackend::run_filament_op(FilamentOp op, int arg,
     case FilamentOp::Load:
         return do_load_filament(arg);
     case FilamentOp::Unload:
+        // The three sentinels name a target each backend resolves itself; any
+        // other index must name a slot, or a backend that unloads whatever is
+        // loaded would send its unload for a slot that does not exist.
+        if (arg != helix::ui::kActiveHeadSlot && arg != helix::ui::kExternalSpoolSlot &&
+            arg != kClearToolheadSlot) {
+            if (AmsError valid = validate_slot_index(arg); !valid.success()) {
+                return valid;
+            }
+        }
         return do_unload_filament(arg);
     case FilamentOp::SelectSlot:
         return do_select_slot(arg);
@@ -911,10 +1039,29 @@ AmsError AmsSubscriptionBackend::change_tool(int tool_number) {
     return run_filament_op(FilamentOp::ChangeTool, tool_number);
 }
 
-AmsError AmsSubscriptionBackend::park_active_tool() {
+bool AmsSubscriptionBackend::operation_in_flight() const {
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (system_info_.action != AmsAction::IDLE || system_info_.hidden_operation ||
+            filament_op_in_flight_) {
+            return true;
+        }
+    }
+    return tracked_run_active_.load();
+}
+
+AmsError AmsSubscriptionBackend::cancel() {
+    if (!operation_in_flight()) {
+        spdlog::info("{} Cancel with no operation in flight: nothing sent", backend_log_tag());
+        return AmsErrorHelper::success();
+    }
+    return do_cancel();
+}
+
+AmsError AmsSubscriptionBackend::run_park_active_tool(bool supported) {
     // Unsupported is the answer whatever state the backend is in, so it comes
     // before the gate's not-started and busy refusals.
-    if (!supports_tool_park()) {
+    if (!supported) {
         return AmsErrorHelper::not_supported("Tool park");
     }
     return run_filament_op(FilamentOp::ParkTool, -1);
@@ -941,7 +1088,7 @@ AmsError AmsSubscriptionBackend::state_preconditions_unlocked() const {
     if (tracked_run_active_.load()) {
         return AmsErrorHelper::busy("a device action");
     }
-    return AmsErrorHelper::success();
+    return unit_link_refusal(*this);
 }
 
 AmsError AmsSubscriptionBackend::validate_slot_index_locked(int slot_index) const {
@@ -1243,9 +1390,9 @@ void AmsSubscriptionBackend::handle_dispatch_error(
         on_error(err);
         return;
     }
-    // Historical behaviour, preserved exactly for the 8 pre-existing callers
-    // (none of which pass on_error): log and reset to IDLE so the UI doesn't
-    // get stuck on a "loading" spinner after a failed G28/payload.
+    // A caller that passes no on_error gets the default unwind: log and reset
+    // to IDLE so the UI doesn't get stuck on a "loading" spinner after a failed
+    // G28/payload.
     spdlog::error("{} G-code failed: {}", backend_log_tag(), err.message);
     std::lock_guard<std::mutex> lock(mutex_);
     system_info_.action = AmsAction::IDLE;

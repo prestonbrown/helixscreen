@@ -9,10 +9,11 @@
 #include "ui_modal.h"
 #include "ui_nav.h"
 #include "ui_temperature_utils.h"
-#include "ui_z_offset_indicator.h"
 
 #include "app_globals.h"
 #include "bed_plate_context.h"
+#include "calibration_config_results.h"
+#include "calibration_run_steps.h"
 #include "config.h"
 #include "core/observer_factory.h"
 #include "core/static_panel_registry.h"
@@ -21,6 +22,12 @@
 #include "lvgl.h"
 #include "moonraker_api.h"
 #include "motion_presets.h"
+#include "observe_language.h"
+#include "platform_info.h"
+#include "printer_calibration_state.h"
+#include "printer_discovery.h"
+#include "printer_network_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "probe_preparation.h"
 #include "probe_sensor_manager.h"
@@ -36,29 +43,27 @@
 #include <spdlog/fmt/fmt.h>
 #include <spdlog/spdlog.h>
 
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <memory>
+#include <utility>
 
 using namespace helix;
 using helix::ui::observe;
 
-// ============================================================================
 // STATIC STATE
-// ============================================================================
 
-// State subject (0=IDLE, 1=PROBING, 2=ADJUSTING, 3=SAVING, 4=COMPLETE, 5=ERROR)
-static helix::Subject s_zoffset_cal_state;
-// Warm bed toggle subject (0=off, 1=on)
-static helix::Subject s_zoffset_warm_bed;
 static bool s_callbacks_registered = false;
+
+// A scan probe's ACCEPT replies only after its post-test sweep (an Eddy coil
+// sweep), which can outlast the default timeout.
+static constexpr uint32_t kAcceptTimeoutMs = IAdvancedAPI::kProbingTimeoutMs;
 
 /// Default bed temperature for calibration warm-up (°C)
 static constexpr int kDefaultWarmBedTemp = 45;
 
-// ============================================================================
 // CONSTRUCTOR / DESTRUCTOR
-// ============================================================================
 
 ZOffsetCalibrationPanel::~ZOffsetCalibrationPanel() {
     // Applying [L011]: No mutex in destructors
@@ -75,9 +80,7 @@ ZOffsetCalibrationPanel::~ZOffsetCalibrationPanel() {
     overlay_root_ = nullptr;
 }
 
-// ============================================================================
 // SUBJECT REGISTRATION
-// ============================================================================
 
 void ZOffsetCalibrationPanel::init_subjects() {
     if (subjects_initialized_) {
@@ -87,22 +90,41 @@ void ZOffsetCalibrationPanel::init_subjects() {
 
     spdlog::debug("[ZOffsetCal] Initializing subjects");
 
-    // Register state subject (shared across all instances)
-    UI_MANAGED_SUBJECT_INT(s_zoffset_cal_state, 0, "zoffset_cal_state", subjects_);
+    UI_MANAGED_SUBJECT_INT(cal_state_subject_, 0, "zoffset_cal_state", subjects_);
     // Warm bed toggle (default off)
-    UI_MANAGED_SUBJECT_INT(s_zoffset_warm_bed, 0, "zoffset_warm_bed", subjects_);
+    UI_MANAGED_SUBJECT_INT(warm_bed_subject_, 0, "zoffset_warm_bed", subjects_);
     UI_MANAGED_SUBJECT_STRING(saved_text_subject_, saved_text_buf_, "", "zoffset_saved_text",
                               subjects_);
-    UI_MANAGED_SUBJECT_STRING(z_text_subject_, z_text_buf_, "Z: 0.000", "zoffset_z_text",
-                              subjects_);
+    UI_MANAGED_SUBJECT_STRING(z_text_subject_, z_text_buf_, "0.000", "zoffset_z_text", subjects_);
     UI_MANAGED_SUBJECT_STRING(final_text_subject_, final_text_buf_, "", "zoffset_final_text",
                               subjects_);
     UI_MANAGED_SUBJECT_STRING(error_text_subject_, error_text_buf_, "", "zoffset_error_text",
                               subjects_);
+    UI_MANAGED_SUBJECT_INT(run_mode_subject_, 0, "zoffset_cal_run_mode", subjects_);
+    UI_MANAGED_SUBJECT_INT(accepting_subject_, 0, "zoffset_accepting", subjects_);
+    result_view_.init_subjects(subjects_);
+    UI_MANAGED_SUBJECT_INT(not_run_subject_, 1, "zoffset_not_run", subjects_);
+    UI_MANAGED_SUBJECT_STRING(back_text_subject_, back_text_buf_, lv_tr("Abort"),
+                              "zoffset_back_text", subjects_);
+    UI_MANAGED_SUBJECT_INT(run_step_count_subject_, 1, "zoffset_run_step_count", subjects_);
+    UI_MANAGED_SUBJECT_INT(run_step_current_subject_, 0, "zoffset_run_step_current", subjects_);
+    UI_MANAGED_SUBJECT_STRING(run_subtitle_subject_, run_subtitle_buf_, "", "zoffset_run_subtitle",
+                              subjects_);
+    UI_MANAGED_SUBJECT_STRING(run_subtitle_short_subject_, run_subtitle_short_buf_, "",
+                              "zoffset_run_subtitle_short", subjects_);
+    UI_MANAGED_SUBJECT_INT(step_subject_, ztape::kDefaultStepIndex, "zoffset_step", subjects_);
+    UI_MANAGED_SUBJECT_INT(step_microns_subject_, ztape::step_microns(ztape::kDefaultStepIndex),
+                           "zoffset_step_microns", subjects_);
+    UI_MANAGED_SUBJECT_INT(z_microns_subject_, 0, "zoffset_z_microns", subjects_);
+    UI_MANAGED_SUBJECT_INT(estimate_subject_, ztape::kNoEstimate, "zoffset_estimate", subjects_);
+    UI_MANAGED_SUBJECT_STRING(guide_text_subject_, guide_text_buf_, "", "zoffset_guide_text",
+                              subjects_);
+    UI_MANAGED_SUBJECT_STRING(guide_short_subject_, guide_short_buf_, "", "zoffset_guide_short",
+                              subjects_);
+    UI_MANAGED_SUBJECT_INT(guide_tone_subject_, 0, "zoffset_guide_tone", subjects_);
 
     subjects_initialized_ = true;
 
-    // Register XML event callbacks (once globally)
     if (!s_callbacks_registered) {
         register_xml_callbacks({
             {"on_zoffset_start_clicked",
@@ -111,20 +133,37 @@ void ZOffsetCalibrationPanel::init_subjects() {
              [](lv_event_t*) { get_global_zoffset_cal_panel().handle_abort_clicked(); }},
             {"on_zoffset_accept_clicked",
              [](lv_event_t*) { get_global_zoffset_cal_panel().handle_accept_clicked(); }},
+            {"on_zoffset_result_save",
+             [](lv_event_t*) { get_global_zoffset_cal_panel().handle_result_save(); }},
+            {"on_zoffset_result_keep",
+             [](lv_event_t*) { get_global_zoffset_cal_panel().handle_result_keep(); }},
+            {"on_zoffset_result_discard",
+             [](lv_event_t*) { get_global_zoffset_cal_panel().handle_result_discard(); }},
             {"on_zoffset_done_clicked",
              [](lv_event_t*) { get_global_zoffset_cal_panel().handle_done_clicked(); }},
             {"on_zoffset_retry_clicked",
              [](lv_event_t*) { get_global_zoffset_cal_panel().handle_retry_clicked(); }},
-            {"on_zoffset_z_adjust",
+            {"on_zoffset_continue_clicked",
+             [](lv_event_t*) { get_global_zoffset_cal_panel().handle_continue_clicked(); }},
+            {"on_zoffset_step_pick",
              [](lv_event_t* e) {
-                 const char* delta_str = static_cast<const char*>(lv_event_get_user_data(e));
-                 if (delta_str) {
-                     float delta = strtof(delta_str, nullptr);
-                     spdlog::debug("[ZOffsetCal] Z adjust: {} (from user_data \"{}\")", delta,
-                                   delta_str);
-                     get_global_zoffset_cal_panel().handle_z_adjust(delta);
+                 const char* idx = static_cast<const char*>(lv_event_get_user_data(e));
+                 if (idx) {
+                     get_global_zoffset_cal_panel().handle_step_pick(
+                         static_cast<int>(strtol(idx, nullptr, 10)));
                  }
              }},
+            // user_data "1" raises the nozzle off the bed, "-1" lowers it
+            {"on_zoffset_nudge",
+             [](lv_event_t* e) {
+                 if (auto direction = helix::ui::event_user_int(e)) {
+                     get_global_zoffset_cal_panel().handle_nudge(*direction);
+                 }
+             }},
+            {"on_zoffset_back_clicked",
+             [](lv_event_t*) { get_global_zoffset_cal_panel().handle_back_clicked(); }},
+            {"on_zoffset_skip_clicked",
+             [](lv_event_t*) { get_global_zoffset_cal_panel().handle_skip_clicked(); }},
             {"on_zoffset_warm_bed_toggled",
              [](lv_event_t*) { get_global_zoffset_cal_panel().handle_warm_bed_toggled(); }},
         });
@@ -135,13 +174,15 @@ void ZOffsetCalibrationPanel::init_subjects() {
     spdlog::debug("[ZOffsetCal] Subjects and callbacks registered");
 }
 
-// ============================================================================
 // CREATE / SETUP
-// ============================================================================
 
 lv_obj_t* ZOffsetCalibrationPanel::create(lv_obj_t* parent) {
     if (!OverlayBase::create(parent)) {
         return nullptr;
+    }
+    // A guided run's step covers the navigation bar, as the run's own pages do.
+    if (run_done_) {
+        helix::nav::set_overlay_width_unmanaged(overlay_root_);
     }
     setup_widgets();
     return overlay_root_;
@@ -163,7 +204,7 @@ void ZOffsetCalibrationPanel::setup_widgets() {
     // A rebuild mid-run keeps the run, its timeout and its readouts: the probe is
     // still going on the printer.
     if (run_in_progress()) {
-        lv_subject_set_int(&s_zoffset_cal_state, static_cast<int>(state_));
+        lv_subject_set_int(&cal_state_subject_, static_cast<int>(state_));
         if (state_ == State::ADJUSTING) {
             show_saved_z_offset();
         }
@@ -199,6 +240,7 @@ void ZOffsetCalibrationPanel::setup_widgets() {
                 // externally
                 spdlog::info("[ZOffsetCal] Manual probe ended externally, returning to IDLE");
                 self->set_state(State::IDLE);
+                self->leave_run_unaccepted();
             }
         },
         ps.get_subjects_lifetime());
@@ -218,12 +260,18 @@ void ZOffsetCalibrationPanel::setup_widgets() {
         },
         ps.get_subjects_lifetime());
 
+    // Texts formatted here from translated strings follow a live language switch;
+    // the XML around them re-translates itself.
+    language_observer_ = helix::ui::observe_language_change(
+        this, [](ZOffsetCalibrationPanel* self) { self->render_translated_texts(); });
+    // A rebuilt tree (hot reload, layout change) shows them again too: the run
+    // header applies its literal subtitle after its binding.
+    render_translated_texts();
+
     spdlog::debug("[ZOffsetCal] Widget setup complete");
 }
 
-// ============================================================================
 // LIFECYCLE HOOKS
-// ============================================================================
 
 void ZOffsetCalibrationPanel::set_readout(helix::Subject& subject, const char* text) {
     if (subjects_initialized_) {
@@ -239,9 +287,8 @@ void ZOffsetCalibrationPanel::reset_result_texts() {
 void ZOffsetCalibrationPanel::show_saved_z_offset() {
     // The snapshot from before this calibration.
     const int saved_microns = get_printer_state().get_configured_z_offset_microns();
-    char buf[32];
-    snprintf(buf, sizeof(buf), "%.3f mm", saved_microns / 1000.0);
-    set_readout(saved_text_subject_, buf);
+    set_readout(saved_text_subject_,
+                helix::calibration::format_z_offset(saved_microns / 1000.0).c_str());
     spdlog::debug("[ZOffsetCal] Saved z-offset: {} microns ({} mm)", saved_microns,
                   saved_microns / 1000.0);
 }
@@ -251,6 +298,8 @@ void ZOffsetCalibrationPanel::on_activate() {
     OverlayBase::on_activate();
 
     spdlog::debug("[ZOffsetCal] on_activate()");
+    // A run's step starts on the activation its open queued, and only that one.
+    const bool start_run = std::exchange(run_start_pending_, false) && run_done_;
 
     // A wake from the screensaver resumes what the panel showed: a warm-up, a
     // probe, a save or a result that landed behind it, and the reference-tool
@@ -285,15 +334,15 @@ void ZOffsetCalibrationPanel::on_activate() {
     current_z_ = 0.0f;
     final_offset_ = 0.0f;
     cumulative_z_delta_ = 0.0f;
-    set_readout(z_text_subject_, "Z: 0.000");
+    set_readout(z_text_subject_, "0.000");
 
-    // Reset the visual indicator
-    if (overlay_root_) {
-        lv_obj_t* indicator =
-            helix::ui::find_required(overlay_root_, "z_offset_indicator", get_name());
-        if (indicator) {
-            ui_z_offset_indicator_set_value(indicator, 0);
-        }
+    if (subjects_initialized_) {
+        lv_subject_set_int(&z_microns_subject_, 0);
+    }
+
+    if (start_run) {
+        spdlog::info("[ZOffsetCal] Guided run: starting without the intro");
+        start_calibration();
     }
 }
 
@@ -330,6 +379,7 @@ void ZOffsetCalibrationPanel::on_deactivating(DeactivateReason reason) {
 
 void ZOffsetCalibrationPanel::cleanup() {
     spdlog::debug("[ZOffsetCal] Cleaning up");
+    holds_.release();
 
     // Cancel any pending operation timeout
     operation_guard_.end();
@@ -342,14 +392,12 @@ void ZOffsetCalibrationPanel::cleanup() {
     // Nullify widget pointers BEFORE resetting observers — any cascading
     // observer callbacks during teardown will see null and bail out.
 
-    // Reset ObserverGuards (applying [L020])
     manual_probe_active_observer_.reset();
     manual_probe_z_observer_.reset();
     klippy_state_observer_.reset();
     bed_temp_lifetime_.reset();
     bed_temp_observer_.reset();
 
-    // Call base class to set cleanup_called_ flag
     OverlayBase::cleanup();
 }
 
@@ -358,19 +406,33 @@ void ZOffsetCalibrationPanel::on_ui_destroyed() {
     // run itself lives in state_ and the state subject.
     manual_probe_active_observer_.reset();
     manual_probe_z_observer_.reset();
+    language_observer_.reset();
 }
 
-// ============================================================================
 // STATE MANAGEMENT
-// ============================================================================
+
+helix::calibration::StageNeeds ZOffsetCalibrationPanel::stage_needs(State state) {
+    const bool busy =
+        state == State::WARMING || state == State::PROBING || state == State::ADJUSTING;
+    return {/*machine_busy=*/busy, /*hands_on=*/state == State::ADJUSTING};
+}
 
 void ZOffsetCalibrationPanel::set_state(State new_state) {
     spdlog::debug("[ZOffsetCal] State change: {} -> {}", static_cast<int>(state_),
                   static_cast<int>(new_state));
+    const State old_state = state_;
     state_ = new_state;
+    holds_.apply(stage_needs(new_state));
+    if (new_state == State::ADJUSTING && old_state != State::ADJUSTING) {
+        begin_adjust_session(old_state == State::PROBING);
+    }
     if (new_state == State::IDLE || new_state == State::COMPLETE || new_state == State::ERROR) {
         latched_strategy_.reset();
         // Every way a run ends lands here, and the panel can stay open afterwards.
+        turn_off_bed_if_needed();
+    }
+    if (new_state == State::REVIEW) {
+        // The probing is over; the result page can wait as long as it likes.
         turn_off_bed_if_needed();
     }
 
@@ -398,6 +460,7 @@ void ZOffsetCalibrationPanel::set_state(State new_state) {
     case State::COMPLETE:
     case State::ERROR:
     case State::IDLE:
+    case State::REVIEW:
         operation_guard_.end();
         end_saving_restart_watch();
         save_restart_latch_.reset(); // Leaving SAVING — a later save starts clean
@@ -407,7 +470,7 @@ void ZOffsetCalibrationPanel::set_state(State new_state) {
     }
 
     // Update subject - XML bindings handle visibility automatically
-    lv_subject_set_int(&s_zoffset_cal_state, static_cast<int>(new_state));
+    lv_subject_set_int(&cal_state_subject_, static_cast<int>(new_state));
 }
 
 void ZOffsetCalibrationPanel::begin_saving_restart_watch() {
@@ -450,7 +513,8 @@ void ZOffsetCalibrationPanel::end_saving_restart_watch() {
 }
 
 void ZOffsetCalibrationPanel::arm_saving_timeout() {
-    operation_guard_.begin(kSavingTimeoutMs, [this] {
+    // In a run, SAVING waits on ACCEPT alone, which a scan probe answers late.
+    operation_guard_.begin(run_done_ ? IAdvancedAPI::kProbingTimeoutMs : kSavingTimeoutMs, [this] {
         // Fold in the suppression window as a second latch source, in case the
         // klippy observer never saw the dip. Monotonic within this save.
         save_restart_latch_.note_restart_expected(
@@ -479,9 +543,7 @@ void ZOffsetCalibrationPanel::arm_saving_timeout() {
     });
 }
 
-// ============================================================================
 // GCODE COMMANDS (strategy-aware dispatch)
-// ============================================================================
 
 using helix::zoffset_cal::ReadingPoint;
 
@@ -506,7 +568,134 @@ static std::string per_head_refusal() {
 }
 
 void ZOffsetCalibrationPanel::start_calibration() {
+    // The run's "Before you start" page already had the bed cleared, and the
+    // mounted-tool question asks for a clear bed itself: one question either way.
+    if (run_done_ || mounted_tool_question_due()) {
+        start_once_bed_clear();
+        return;
+    }
     ensure_bed_clear_then(lifetime_.token(), [this]() { start_once_bed_clear(); });
+}
+
+/// Whether a start may go ahead with the tool now on the carriage.
+static zoffset_cal::ToolGate mounted_tool_gate(ZOffsetCalibrationStrategy strategy) {
+    const auto& hw = get_printer_state().get_discovery();
+    // Compared as heads: the reference is a printer tool, and where tools are
+    // lanes the mounted lane stands for the head it sits in.
+    return zoffset_cal::mounted_reference_gate(strategy, tool_offsets::probe_reference_tool(hw),
+                                               ToolState::instance(),
+                                               tool_offsets::probe_needs_reference_mounted(hw));
+}
+
+/// Shown when the probe reads only with @p reference_tool mounted, and it is not.
+static std::string reference_tool_refusal(int reference_tool) {
+    const std::string reference = helix::ui::active_head_name_label(
+        ToolState::instance().head_identity_for_offset_tool(reference_tool));
+    return fmt::format(fmt::runtime(lv_tr("Mount {} first. This printer's probe reads only with "
+                                          "that tool.")),
+                       reference);
+}
+
+bool ZOffsetCalibrationPanel::mounted_tool_question_due() const {
+    return mounted_tool_gate(run_strategy()) != zoffset_cal::ToolGate::Proceed;
+}
+
+void ZOffsetCalibrationPanel::open_for_run(IMoonrakerAPI* api, int step_index, int step_count,
+                                           bool warm_bed, RunDone on_done) {
+    set_api(api);
+    init_subjects();
+    run_done_ = std::move(on_done);
+    run_warm_bed_ = warm_bed;
+    run_step_index_ = step_index;
+    run_step_count_ = step_count;
+    lv_subject_set_int(&run_step_count_subject_, step_count);
+    lv_subject_set_int(&run_step_current_subject_, step_index);
+    set_run_mode(true);
+    spdlog::info("[ZOffsetCal] Opened for a guided run{}", warm_bed ? ", warming the bed" : "");
+    run_start_pending_ = true;
+    show(lv_screen_active());
+}
+
+bool ZOffsetCalibrationPanel::wants_warm_bed() const {
+    if (run_done_) {
+        return run_warm_bed_;
+    }
+    return lv_subject_get_int(&warm_bed_subject_) == 1;
+}
+
+void ZOffsetCalibrationPanel::finish_run(RunEnd end) {
+    // The run chrome stays until the panel is dismissed, so its slide-out
+    // never shows the standalone header.
+    auto done = std::move(run_done_);
+    run_done_ = nullptr;
+    if (done) {
+        spdlog::info("[ZOffsetCal] Guided run step {}", end == RunEnd::Accepted ? "accepted"
+                                                        : end == RunEnd::Skipped
+                                                            ? "skipped"
+                                                            : "left unaccepted");
+        // A firmware-managed run applied the offset itself; the others report
+        // the Z position ACCEPT took, which the run reads the staged value for.
+        const auto strategy = run_strategy();
+        done(end,
+             strategy == ZOffsetCalibrationStrategy::FIRMWARE_MANAGED ? cumulative_z_delta_
+                                                                      : final_offset_,
+             strategy);
+    }
+}
+
+void ZOffsetCalibrationPanel::abort_run() {
+    run_done_ = nullptr;
+    run_start_pending_ = false;
+    if (state_ == State::PROBING || state_ == State::ADJUSTING || state_ == State::WARMING) {
+        spdlog::info("[ZOffsetCal] Guided run stopped: aborting the calibration");
+        send_abort();
+    }
+    if (is_visible()) {
+        helix::nav::go_back();
+    } else {
+        set_run_mode(false);
+    }
+}
+
+void ZOffsetCalibrationPanel::set_run_mode(bool on) {
+    if (!subjects_initialized_) {
+        return;
+    }
+    lv_subject_set_int(&run_mode_subject_, on ? 1 : 0);
+    lv_subject_set_int(&not_run_subject_, on ? 0 : 1);
+    render_translated_texts();
+}
+
+void ZOffsetCalibrationPanel::render_translated_texts() {
+    if (!subjects_initialized_) {
+        return;
+    }
+    const bool run = run_done_ != nullptr;
+    set_readout(back_text_subject_, run ? lv_tr("Back") : lv_tr("Abort"));
+    if (run) {
+        set_readout(run_subtitle_subject_,
+                    fmt::format(fmt::runtime(lv_tr("Step {} of {} · needs you")),
+                                run_step_index_ + 1, run_step_count_)
+                        .c_str());
+        set_readout(run_subtitle_short_subject_,
+                    fmt::format(fmt::runtime(lv_tr("{}/{} · needs you")), run_step_index_ + 1,
+                                run_step_count_)
+                        .c_str());
+    }
+    if (state_ == State::ADJUSTING && session_start_microns_) {
+        refresh_guide();
+    }
+}
+
+void ZOffsetCalibrationPanel::handle_continue_clicked() {
+    finish_run(state_ == State::COMPLETE ? RunEnd::Accepted : RunEnd::Left);
+    helix::nav::go_back();
+}
+
+void ZOffsetCalibrationPanel::on_dismissed() {
+    // Leaving a run's Z offset without accepting or skipping: the run asks.
+    finish_run(RunEnd::Left);
+    set_run_mode(false);
 }
 
 void ZOffsetCalibrationPanel::start_once_bed_clear() {
@@ -516,7 +705,7 @@ void ZOffsetCalibrationPanel::start_once_bed_clear() {
         return;
     }
 
-    if (get_printer_state().profile_state().z_offset_reapplied_per_head()) {
+    if (get_printer_state().profile_state().z_offset_cal_refused()) {
         spdlog::warn("[ZOffsetCal] Refusing to start: each head's own Z offset is applied at "
                      "pickup");
         on_calibration_result(false, per_head_refusal());
@@ -527,29 +716,39 @@ void ZOffsetCalibrationPanel::start_once_bed_clear() {
         return; // the mounted-tool question is already on screen
     }
 
-    // A tool changer's probe offset can belong to one tool. Asking rather than
-    // mounting it keeps a calibration entry from starting a tool change.
-    PrinterState& ps = get_printer_state();
-    const auto reference = tool_offsets::probe_reference_tool(ps.get_discovery());
-    const int active = ToolState::instance().active_tool_index();
-    if (zoffset_cal::reference_tool_gate(run_strategy(), reference, active) ==
-        zoffset_cal::ToolGate::ConfirmFirst) {
-        confirm_tool_then_start(*reference, active);
+    // A tool changer's probe offset can belong to one tool. Asking or refusing
+    // rather than mounting it keeps a calibration entry from starting a tool change.
+    const auto gate = mounted_tool_gate(run_strategy());
+    if (gate == zoffset_cal::ToolGate::Proceed) {
+        begin_calibration();
         return;
     }
-    begin_calibration();
+    const auto reference = tool_offsets::probe_reference_tool(get_printer_state().get_discovery());
+    if (gate == zoffset_cal::ToolGate::Refuse) {
+        spdlog::warn("[ZOffsetCal] Refusing to start: the probe reads only with tool {} mounted",
+                     *reference);
+        on_calibration_result(false, reference_tool_refusal(*reference));
+        return;
+    }
+    confirm_tool_then_start(*reference, ToolState::instance().active_tool_index());
 }
 
 void ZOffsetCalibrationPanel::confirm_tool_then_start(int reference_tool, int active_tool) {
-    const std::string reference = helix::ui::tool_label(reference_tool);
-    const std::string message =
+    const auto& tools = ToolState::instance();
+    const std::string reference =
+        helix::ui::active_head_name_label(tools.head_identity_for_offset_tool(reference_tool));
+    std::string message =
         active_tool >= 0
             ? fmt::format(fmt::runtime(lv_tr("{0} is mounted. With one shared probe, calibrate "
                                              "with {1}. Continue with {0}?")),
-                          helix::ui::tool_label(active_tool), reference)
+                          helix::ui::active_head_name_label_for_tool(active_tool), reference)
             : fmt::format(fmt::runtime(lv_tr("No tool is known to be mounted. With one shared "
                                              "probe, calibrate with {}. Continue anyway?")),
                           reference);
+    if (!run_done_) {
+        message += " ";
+        message += lv_tr("Clear the bed first.");
+    }
     spdlog::info("[ZOffsetCal] Tool {} mounted, probe reference is {}: asking first", active_tool,
                  reference);
 
@@ -558,6 +757,7 @@ void ZOffsetCalibrationPanel::confirm_tool_then_start(int reference_tool, int ac
     auto declined = [this]() {
         tool_confirm_pending_ = false;
         tool_confirm_dialog_ = nullptr;
+        leave_run_unaccepted();
     };
     opts.on_cancel = declined;
     opts.on_dismiss = declined;
@@ -568,6 +768,8 @@ void ZOffsetCalibrationPanel::confirm_tool_then_start(int reference_tool, int ac
         [this]() {
             tool_confirm_pending_ = false;
             tool_confirm_dialog_ = nullptr;
+            // The question asked for a clear bed, so nothing asks again.
+            mark_bed_cleared();
             if (!can_begin_now()) {
                 spdlog::info("[ZOffsetCal] Mounted-tool question answered too late, not starting");
                 return;
@@ -588,7 +790,7 @@ bool ZOffsetCalibrationPanel::can_begin_now() const {
     return api_ && is_visible() && state_ == State::IDLE &&
            lv_subject_get_int(ps.print_state().get_print_active_subject()) == 0 && klippy &&
            lv_subject_get_int(klippy) == static_cast<int>(KlippyState::READY) &&
-           !ps.profile_state().z_offset_reapplied_per_head();
+           !ps.profile_state().z_offset_cal_refused();
 }
 
 void ZOffsetCalibrationPanel::close_tool_confirm() {
@@ -601,13 +803,10 @@ void ZOffsetCalibrationPanel::close_tool_confirm() {
 }
 
 void ZOffsetCalibrationPanel::begin_calibration() {
-    // Check if warm bed is requested
-    bool warm_bed = lv_subject_get_int(&s_zoffset_warm_bed) == 1;
-    if (warm_bed) {
-        auto* cfg = Config::get_instance();
-        int temp = cfg->get<int>("/calibration/warm_bed_temp", kDefaultWarmBedTemp);
+    if (wants_warm_bed()) {
+        const int temp = zoffset_cal::warm_bed_target_c();
         warm_bed_target_deci_ =
-            helix::ui::temperature::degrees_to_deci(temp); // Convert °C to decidegrees
+            helix::temperature_rules::degrees_to_deci(temp); // Convert °C to decidegrees
 
         // Send non-blocking M140 to start heating
         char cmd[32];
@@ -642,9 +841,9 @@ void ZOffsetCalibrationPanel::begin_calibration() {
                 if (self->state_ != State::WARMING)
                     return;
 
-                spdlog::trace("[ZOffsetCal] Bed temp: {}.{}°C (target: {}°C)", temp_deci / 10,
-                              temp_deci % 10,
-                              helix::ui::temperature::deci_to_degrees(self->warm_bed_target_deci_));
+                spdlog::trace(
+                    "[ZOffsetCal] Bed temp: {}.{}°C (target: {}°C)", temp_deci / 10, temp_deci % 10,
+                    helix::temperature_rules::deci_to_degrees(self->warm_bed_target_deci_));
 
                 if (temp_deci >= self->warm_bed_target_deci_) {
                     spdlog::info("[ZOffsetCal] Bed reached target temperature, proceeding");
@@ -659,6 +858,12 @@ void ZOffsetCalibrationPanel::begin_calibration() {
     }
 }
 
+int helix::zoffset_cal::warm_bed_target_c() {
+    const Config* cfg = Config::get_instance();
+    return cfg ? cfg->get<int>("/calibration/warm_bed_temp", kDefaultWarmBedTemp)
+               : kDefaultWarmBedTemp;
+}
+
 ZOffsetCalibrationStrategy ZOffsetCalibrationPanel::run_strategy() const {
     return latched_strategy_ ? *latched_strategy_ : resolve_run_strategy();
 }
@@ -668,11 +873,18 @@ void ZOffsetCalibrationPanel::latch_run_strategy() {
 }
 
 ZOffsetCalibrationStrategy ZOffsetCalibrationPanel::resolve_run_strategy() const {
-    const auto sensors = helix::sensors::ProbeSensorManager::instance().get_sensors();
-    const auto probe_type =
-        sensors.empty() ? helix::sensors::ProbeSensorType::STANDARD : sensors[0].type;
+    const auto probe = helix::sensors::ProbeSensorManager::instance().active_probe();
+    const auto probe_type = probe ? probe->type : helix::sensors::ProbeSensorType::STANDARD;
     return zoffset_cal::run_strategy(
         get_printer_state().profile_state().z_offset_calibration_strategy(), probe_type);
+}
+
+zoffset_cal::CalibrationCommand ZOffsetCalibrationPanel::run_calibration_command() const {
+    const auto probe = helix::sensors::ProbeSensorManager::instance().active_probe();
+    const auto probe_type = probe ? probe->type : helix::sensors::ProbeSensorType::STANDARD;
+    return zoffset_cal::calibration_command(run_strategy(), probe_type,
+                                            probe ? std::string_view(probe->sensor_name)
+                                                  : std::string_view());
 }
 
 void ZOffsetCalibrationPanel::begin_probe_sequence() {
@@ -688,6 +900,7 @@ void ZOffsetCalibrationPanel::begin_probe_sequence() {
     if (strategy == ZOffsetCalibrationStrategy::FIRMWARE_MANAGED) {
         // Manual Z calibrate: home, move over the plate centre, lower to Z0.1
         cumulative_z_delta_ = 0.0f;
+        estimate_source_ = ztape::EstimateSource::None;
 
         const auto approach = zoffset_cal::calibration_approach(
             approach_inputs(*api_, ps, ReadingPoint::Nozzle, all_homed));
@@ -699,6 +912,15 @@ void ZOffsetCalibrationPanel::begin_probe_sequence() {
             return;
         }
         std::string gcode = approach.gcode + "G1 Z0.1 F300";
+        // The accept sets the offset absolutely, so the paper test must run
+        // with nothing under it where a leftover live offset would be dropped.
+        restore_offset_on_abort_mm_.reset();
+        if (const std::string reset = helix::zoffset::calibration_reset_gcode(api_->hardware());
+            !reset.empty()) {
+            gcode = reset + "\n" + gcode;
+            restore_offset_on_abort_mm_ =
+                lv_subject_get_int(ps.motion_state().get_gcode_z_offset_subject()) / 1000.0;
+        }
 
         spdlog::info("[ZOffsetCal] Starting gcode_offset calibration (center={:.1f},{:.1f})",
                      *approach.nozzle->x, *approach.nozzle->y);
@@ -742,12 +964,9 @@ void ZOffsetCalibrationPanel::begin_probe_sequence() {
                          homed_dbg ? homed_dbg : "");
         }
 
-        auto sensors = helix::sensors::ProbeSensorManager::instance().get_sensors();
-        const auto probe_type =
-            sensors.empty() ? helix::sensors::ProbeSensorType::STANDARD : sensors[0].type;
-        const auto command = zoffset_cal::calibration_command(
-            strategy, probe_type, sensors.empty() ? "" : sensors[0].sensor_name);
+        const auto command = run_calibration_command();
         const std::string& calibrate_cmd = command.gcode;
+        estimate_source_ = ztape::estimate_source_for(calibrate_cmd);
 
         // Every calibrate command reads at the current XY, so the head goes
         // over the plate centre even when nothing needed homing.
@@ -848,7 +1067,7 @@ void ZOffsetCalibrationPanel::send_accept() {
 
     // Reachable without Start: a manual probe already running at connect opens
     // this panel in ADJUSTING. Its result would land on the mounted head.
-    if (get_printer_state().profile_state().z_offset_reapplied_per_head()) {
+    if (get_printer_state().profile_state().z_offset_cal_refused()) {
         spdlog::warn("[ZOffsetCal] Refusing to accept: each head's own Z offset is applied at "
                      "pickup");
         on_calibration_result(false, per_head_refusal());
@@ -864,6 +1083,7 @@ void ZOffsetCalibrationPanel::send_accept() {
     if (strategy == ZOffsetCalibrationStrategy::FIRMWARE_MANAGED) {
         // Apply cumulative delta as gcode Z offset
         set_state(State::SAVING);
+        restore_offset_on_abort_mm_.reset();
         // ZMOD persists this as `z - _TEST_POINT.temp_z_offset`, and through
         // 1.7.2 that variable survived END_PRINT/CANCEL_PRINT - calibration
         // typically follows a print, so without clearing it first the accepted
@@ -873,14 +1093,10 @@ void ZOffsetCalibrationPanel::send_accept() {
         // Calibration is an idle activity; the print gate still holds in case
         // an accept ever fires under a running print, where the subtraction
         // excludes the live transient and is correct.
-        std::string cmd = fmt::format("SET_GCODE_OFFSET Z={:.3f}", cumulative_z_delta_);
-        if (lv_subject_get_int(get_printer_state().print_state().get_print_active_subject()) == 0) {
-            std::string clear =
-                helix::zoffset::stale_probe_delta_clear_gcode(get_printer_state().get_discovery());
-            if (!clear.empty()) {
-                cmd = clear + "\n" + cmd;
-            }
-        }
+        const std::string cmd = helix::zoffset::firmware_managed_offset_gcode(
+            cumulative_z_delta_, get_printer_state().get_discovery(),
+            lv_subject_get_int(get_printer_state().print_state().get_print_active_subject()) != 0,
+            get_printer_state().get_persisted_z_offset_microns().has_value());
         spdlog::info("[ZOffsetCal] Applying gcode_offset: {}", cmd);
 
         auto tok = lifetime_.token();
@@ -899,10 +1115,16 @@ void ZOffsetCalibrationPanel::send_accept() {
                     on_calibration_result(false, lv_tr("Failed to set Z-offset"));
                 });
             });
-    } else if (!helix::zoffset::save_enabled()) {
-        // Saving is off for this printer: ACCEPT stages the result for Klipper's
-        // next SAVE_CONFIG and nothing here sends one. The complete state says so.
-        spdlog::info("[ZOffsetCal] Z-offset saving is off - sending ACCEPT without saving");
+    } else if (run_done_ || !helix::zoffset::save_enabled()) {
+        // Saving is off for this printer, or a guided run saves everything at its
+        // end: ACCEPT stages the result for Klipper's next SAVE_CONFIG and nothing
+        // here sends one. The complete state says so.
+        spdlog::info("[ZOffsetCal] Sending ACCEPT without saving ({})",
+                     run_done_ ? "guided run" : "Z-offset saving is off");
+        if (run_done_) {
+            // A run's Continue appears only once ACCEPT has answered.
+            set_state(State::SAVING);
+        }
         auto tok = lifetime_.token();
         api_->execute_gcode(
             "ACCEPT",
@@ -917,34 +1139,24 @@ void ZOffsetCalibrationPanel::send_accept() {
                                   false, fmt::format(fmt::runtime(lv_tr("ACCEPT failed: {}")),
                                                      err.localized_message()));
                           });
-            });
+            },
+            kAcceptTimeoutMs);
     } else {
-        // Probe/endstop: ACCEPT then apply+save
+        // Probe/endstop: ACCEPT stages the result, then the result page asks
+        // whether to save it now, keep it staged or drop it.
         spdlog::info("[ZOffsetCal] Sending ACCEPT");
         set_state(State::SAVING);
+        lv_subject_set_int(&accepting_subject_, 1);
 
-        // Token + api captured on the main thread so the bg-thread ACCEPT callback never
-        // touches `this` members (no bg-thread lifetime_.token()/api_ access). api_ (the
-        // IMoonrakerAPI) outlives the panel; all `this` work is deferred to the main thread (L081).
+        // A scan probe's ACCEPT answers only after its post-test sweep, so it
+        // waits as long as a probe does.
         auto accept_token = lifetime_.token();
         api_->execute_gcode(
             "ACCEPT",
-            [this, strategy, api = api_, accept_token]() {
-                spdlog::info("[ZOffsetCal] ACCEPT success, applying and saving");
-                helix::zoffset::save_accepted_calibration(
-                    api, save_config_watch_, strategy,
-                    [this, accept_token]() {
-                        accept_token.defer(
-                            "ZOffsetCalibrationPanel::on_calibration_result(accept_ok)",
-                            [this]() { on_calibration_result(true, ""); });
-                    },
-                    [this, accept_token](const std::string& error) {
-                        std::string msg = error;
-                        accept_token.defer(
-                            "ZOffsetCalibrationPanel::on_calibration_result(accept_save_fail)",
-                            [this, msg = std::move(msg)]() { on_calibration_result(false, msg); });
-                    },
-                    &get_printer_state());
+            [this, accept_token]() {
+                spdlog::info("[ZOffsetCal] ACCEPT success, asking whether to save");
+                accept_token.defer("ZOffsetCalibrationPanel::show_review",
+                                   [this]() { show_review(); });
             },
             [this, token = lifetime_.token()](const MoonrakerError& err) {
                 // No bg-thread token.expired() — token.defer() gates on the main thread (L081).
@@ -955,9 +1167,32 @@ void ZOffsetCalibrationPanel::send_accept() {
                                                        err.localized_message()));
                             });
             },
-            // A scan-probe ACCEPT replies only after its post-test sweep (an
-            // eddy coil sweep), which can outlast the default timeout.
-            IAdvancedAPI::kProbingTimeoutMs);
+            kAcceptTimeoutMs);
+    }
+}
+
+void ZOffsetCalibrationPanel::send_session_abort() {
+    if (!api_) {
+        return;
+    }
+    spdlog::info("[ZOffsetCal] Sending ABORT");
+    api_->execute_gcode(
+        "ABORT", []() { spdlog::info("[ZOffsetCal] ABORT sent, manual probe session closed"); },
+        [](const MoonrakerError& err) {
+            spdlog::warn("[ZOffsetCal] ABORT failed: {}", err.message);
+        },
+        /*timeout_ms=*/0, /*silent=*/false, /*on_queued=*/nullptr,
+        /*caller_surfaces_errors=*/false);
+}
+
+bool ZOffsetCalibrationPanel::manual_probe_session_open() {
+    return lv_subject_get_int(
+               get_printer_state().calibration_state().get_manual_probe_active_subject()) != 0;
+}
+
+void ZOffsetCalibrationPanel::abort_session_if_open() {
+    if (api_ && manual_probe_session_open()) {
+        send_session_abort();
     }
 }
 
@@ -975,10 +1210,17 @@ void ZOffsetCalibrationPanel::send_abort() {
     const auto strategy = run_strategy();
 
     if (strategy == ZOffsetCalibrationStrategy::FIRMWARE_MANAGED) {
-        // Retract nozzle without applying any offset
+        // Retract nozzle without applying any offset, and put back the live
+        // offset the start's reset cleared.
+        std::string gcode = "G90\nG1 Z5 F1000";
+        if (restore_offset_on_abort_mm_) {
+            gcode +=
+                fmt::format("\nSET_GCODE_OFFSET Z={:.3f} MOVE=0", *restore_offset_on_abort_mm_);
+            restore_offset_on_abort_mm_.reset();
+        }
         spdlog::info("[ZOffsetCal] Aborting gcode_offset mode, retracting");
         api_->execute_gcode(
-            "G90\nG1 Z5 F1000", []() { spdlog::info("[ZOffsetCal] Retracted after abort"); },
+            gcode, []() { spdlog::info("[ZOffsetCal] Retracted after abort"); },
             // Log-only handlers on both abort paths — see adjust_z().
             [](const MoonrakerError& err) {
                 spdlog::warn("[ZOffsetCal] Retract failed: {}", err.message);
@@ -986,35 +1228,14 @@ void ZOffsetCalibrationPanel::send_abort() {
             /*timeout_ms=*/0, /*silent=*/false, /*on_queued=*/nullptr,
             /*caller_surfaces_errors=*/false);
     } else {
-        send_manual_probe_abort();
+        // Mid-run: the manual probe session is ours to close.
+        send_session_abort();
     }
 
     set_state(State::IDLE);
 }
 
-void ZOffsetCalibrationPanel::send_manual_probe_abort() {
-    spdlog::info("[ZOffsetCal] Sending ABORT");
-    api_->execute_gcode(
-        "ABORT", []() { spdlog::info("[ZOffsetCal] Aborted"); },
-        [](const MoonrakerError& err) {
-            spdlog::warn("[ZOffsetCal] ABORT failed: {}", err.message);
-        },
-        /*timeout_ms=*/0, /*silent=*/false, /*on_queued=*/nullptr,
-        /*caller_surfaces_errors=*/false);
-}
-
-void ZOffsetCalibrationPanel::abort_manual_probe_if_active() {
-    if (!api_ ||
-        lv_subject_get_int(
-            get_printer_state().calibration_state().get_manual_probe_active_subject()) == 0) {
-        return;
-    }
-    send_manual_probe_abort();
-}
-
-// ============================================================================
 // EVENT HANDLERS
-// ============================================================================
 
 void ZOffsetCalibrationPanel::handle_start_clicked() {
     spdlog::debug("[ZOffsetCal] Start clicked");
@@ -1025,15 +1246,74 @@ void ZOffsetCalibrationPanel::handle_z_adjust(float delta) {
     if (state_ != State::ADJUSTING)
         return;
     adjust_z(delta);
+}
 
-    // Flash the direction indicator
-    if (overlay_root_) {
-        lv_obj_t* indicator =
-            helix::ui::find_required(overlay_root_, "z_offset_indicator", get_name());
-        if (indicator) {
-            ui_z_offset_indicator_flash_direction(indicator, delta > 0 ? 1 : -1);
-        }
+void ZOffsetCalibrationPanel::handle_step_pick(int index) {
+    if (index < 0 || index >= ztape::kStepCount || !subjects_initialized_) {
+        return;
     }
+    select_step(index);
+}
+
+void ZOffsetCalibrationPanel::select_step(int index) {
+    lv_subject_set_int(&step_subject_, index);
+    lv_subject_set_int(&step_microns_subject_, ztape::step_microns(index));
+}
+
+void ZOffsetCalibrationPanel::handle_nudge(int direction) {
+    const int index =
+        subjects_initialized_ ? lv_subject_get_int(&step_subject_) : ztape::kDefaultStepIndex;
+    handle_z_adjust(direction * ztape::step_microns(index) / 1000.0f);
+}
+
+void ZOffsetCalibrationPanel::handle_back_clicked() {
+    // In a run, Back leaves the step unaccepted (closing aborts the probe);
+    // on its own the panel stays open, back at its start.
+    if (run_done_) {
+        helix::nav::go_back();
+        return;
+    }
+    handle_abort_clicked();
+}
+
+void ZOffsetCalibrationPanel::handle_skip_clicked() {
+    // An explicit skip: the run moves on without asking (closing aborts the probe).
+    finish_run(RunEnd::Skipped);
+    helix::nav::go_back();
+}
+
+void ZOffsetCalibrationPanel::begin_adjust_session(bool from_probe) {
+    session_start_microns_.reset();
+    session_from_probe_ = from_probe;
+    if (subjects_initialized_) {
+        select_step(ztape::kDefaultStepIndex);
+        lv_subject_set_int(&estimate_subject_, ztape::kNoEstimate);
+    }
+}
+
+void ZOffsetCalibrationPanel::refresh_guide() {
+    if (!subjects_initialized_) {
+        return;
+    }
+    const int z = static_cast<int>(std::lround(current_z_ * 1000.0f));
+    if (!session_start_microns_) {
+        session_start_microns_ = z;
+        // Only a probe this panel started puts the nozzle where the estimate
+        // assumes; a session taken over mid-way has moved since.
+        const auto source = session_from_probe_ ? estimate_source_ : ztape::EstimateSource::None;
+        const int estimate = ztape::expected_drag_microns(
+            source, session_start_microns_, get_printer_state().get_configured_z_offset_microns());
+        lv_subject_set_int(&estimate_subject_, estimate);
+        spdlog::debug("[ZOffsetCal] Adjusting from Z {} um, estimated drag point {}", z,
+                      estimate == ztape::kNoEstimate ? std::string("none")
+                                                     : std::to_string(estimate) + " um");
+    }
+    const int estimate = lv_subject_get_int(&estimate_subject_);
+    const auto full = ztape::guide(z, estimate, *session_start_microns_, false);
+    const auto brief = ztape::guide(z, estimate, *session_start_microns_, true);
+    set_readout(guide_text_subject_, full.text.c_str());
+    set_readout(guide_short_subject_, brief.text.c_str());
+    lv_subject_set_int(&guide_tone_subject_, static_cast<int>(full.tone));
 }
 
 void ZOffsetCalibrationPanel::handle_accept_clicked() {
@@ -1044,6 +1324,114 @@ void ZOffsetCalibrationPanel::handle_accept_clicked() {
 void ZOffsetCalibrationPanel::handle_abort_clicked() {
     spdlog::debug("[ZOffsetCal] Abort clicked");
     send_abort();
+    leave_run_unaccepted();
+}
+
+void ZOffsetCalibrationPanel::leave_run_unaccepted() {
+    // A run has no intro to fall back to: the panel closes and the run asks
+    // whether to go on without a Z offset (on_dismissed()).
+    if (run_done_ && is_visible()) {
+        helix::nav::go_back();
+    }
+}
+
+void ZOffsetCalibrationPanel::show_review() {
+    const std::string before = lv_subject_get_string(&saved_text_subject_);
+    const std::string position =
+        fmt::format(fmt::runtime(lv_tr("Accepted Z Position: {:.3f}")), final_offset_);
+    const auto publish = [this, before, position](const nlohmann::json& pending) {
+        lv_subject_set_int(&accepting_subject_, 0);
+        const auto staged = helix::calibration::staged_z_offset(pending);
+        const std::string after =
+            staged ? helix::calibration::format_z_offset(*staged) : std::string();
+        const auto facts = helix::calibration::staged_result_facts(
+            get_printer_state().get_discovery(), pending, [](const std::string& section) {
+                return helix::calibration::is_z_offset_section(section);
+            });
+        result_view_.publish(lv_tr("Z offset found"), position,
+                             {{lv_tr("Z offset"), before, after}},
+                             helix::calibration::result_choices(facts));
+        set_state(State::REVIEW);
+    };
+    if (!api_) {
+        publish(nlohmann::json());
+        return;
+    }
+    api_->advanced().get_save_config_pending_items(
+        lifetime_.bg_cb("ZOffsetCal.pending", publish),
+        lifetime_.bg_cb("ZOffsetCal.pending_error",
+                        [publish](const MoonrakerError&) { publish(nlohmann::json()); }));
+}
+
+void ZOffsetCalibrationPanel::handle_result_save() {
+    if (state_ != State::REVIEW || !api_ || helix::calibration::refuse_result_restart()) {
+        return;
+    }
+    spdlog::info("[ZOffsetCal] Result: Save to Config");
+    set_state(State::SAVING);
+    // A restart while the page was up drops what ACCEPT staged: then the save
+    // would write nothing of it, and "saved" would be false.
+    const auto save_if_staged = [this](const nlohmann::json& pending) {
+        const auto facts = helix::calibration::staged_result_facts(
+            get_printer_state().get_discovery(), pending, [](const std::string& section) {
+                return helix::calibration::is_z_offset_section(section);
+            });
+        if (!facts.own_staged) {
+            spdlog::warn("[ZOffsetCal] The staged result is gone; nothing to save");
+            on_calibration_result(false, lv_tr("The result is gone: Klipper restarted before it "
+                                               "was saved. Run the calibration again."));
+            return;
+        }
+        save_staged_result();
+    };
+    api_->advanced().get_save_config_pending_items(
+        lifetime_.bg_cb("ZOffsetCal.save_pending", save_if_staged),
+        lifetime_.bg_cb("ZOffsetCal.save_pending_error", [save_if_staged](const MoonrakerError&) {
+            save_if_staged(nlohmann::json());
+        }));
+}
+
+void ZOffsetCalibrationPanel::save_staged_result() {
+    auto token = lifetime_.token();
+    helix::zoffset::save_accepted_calibration(
+        api_, save_config_watch_, run_strategy(), helix::SharedCallback<void()>([this, token]() {
+            token.defer("ZOffsetCalibrationPanel::on_calibration_result(save_ok)",
+                        [this]() { on_calibration_result(true, ""); });
+        }),
+        helix::SharedCallback<void(const std::string&)>([this, token](const std::string& error) {
+            token.defer("ZOffsetCalibrationPanel::on_calibration_result(save_fail)",
+                        [this, error]() { on_calibration_result(false, error); });
+        }),
+        &get_printer_state());
+}
+
+void ZOffsetCalibrationPanel::handle_result_keep() {
+    if (state_ != State::REVIEW) {
+        return;
+    }
+    // ACCEPT staged it: Klipper keeps it until a save or a restart; nothing to send.
+    spdlog::info("[ZOffsetCal] Result: Keep for Now");
+    set_state(State::IDLE);
+    helix::nav::go_back();
+}
+
+void ZOffsetCalibrationPanel::handle_result_discard() {
+    if (state_ != State::REVIEW || helix::calibration::refuse_result_restart()) {
+        return;
+    }
+    const bool drop =
+        result_view_.choices().discard == helix::calibration::DiscardMeaning::RestartDropsIt;
+    spdlog::info("[ZOffsetCal] Result: Discard (restart={})", drop);
+    set_state(State::IDLE);
+    if (drop && api_) {
+        // A restart drops what ACCEPT staged: the guided run's discard.
+        discarder_ = std::make_unique<helix::calibration::MoonrakerRunFinisher>(*api_);
+        discarder_->discard_all(
+            []() {},
+            [](const std::string& err) {
+                NOTIFY_ERROR("{}", fmt::format(fmt::runtime(lv_tr("Discard failed: {}")), err));
+            });
+    }
 }
 
 void ZOffsetCalibrationPanel::handle_done_clicked() {
@@ -1054,14 +1442,18 @@ void ZOffsetCalibrationPanel::handle_done_clicked() {
 
 void ZOffsetCalibrationPanel::handle_retry_clicked() {
     spdlog::debug("[ZOffsetCal] Retry clicked");
-    abort_manual_probe_if_active();
+    abort_session_if_open();
     set_state(State::IDLE);
+    // A run has no intro to return to: Retry starts over at once.
+    if (run_done_) {
+        start_calibration();
+    }
 }
 
 void ZOffsetCalibrationPanel::handle_warm_bed_toggled() {
-    int current = lv_subject_get_int(&s_zoffset_warm_bed);
+    int current = lv_subject_get_int(&warm_bed_subject_);
     int toggled = current ? 0 : 1;
-    lv_subject_set_int(&s_zoffset_warm_bed, toggled);
+    lv_subject_set_int(&warm_bed_subject_, toggled);
     spdlog::info("[ZOffsetCal] Warm bed toggled: {}", toggled ? "on" : "off");
 }
 
@@ -1094,28 +1486,26 @@ void ZOffsetCalibrationPanel::before_disconnect() {
     heat_.before_disconnect();
 }
 
-// ============================================================================
 // PUBLIC METHODS
-// ============================================================================
 
 void ZOffsetCalibrationPanel::update_z_position(float z_position) {
     current_z_ = z_position;
     char buf[32];
-    snprintf(buf, sizeof(buf), "Z: %.3f", z_position);
+    snprintf(buf, sizeof(buf), "%.3f", z_position);
     set_readout(z_text_subject_, buf);
+    if (state_ == State::ADJUSTING) {
+        refresh_guide();
+    }
 
-    // Update the visual indicator (convert mm to microns)
-    if (overlay_root_) {
-        lv_obj_t* indicator =
-            helix::ui::find_required(overlay_root_, "z_offset_indicator", get_name());
-        if (indicator) {
-            int microns = static_cast<int>(z_position * 1000.0f);
-            ui_z_offset_indicator_set_value(indicator, microns);
-        }
+    if (subjects_initialized_) {
+        lv_subject_set_int(&z_microns_subject_, static_cast<int>(z_position * 1000.0f));
     }
 }
 
 void ZOffsetCalibrationPanel::on_calibration_result(bool success, const std::string& message) {
+    if (!success) {
+        lv_subject_set_int(&accepting_subject_, 0);
+    }
     if (success) {
         // Update final offset display
         const std::string accepted =
@@ -1125,14 +1515,13 @@ void ZOffsetCalibrationPanel::on_calibration_result(bool success, const std::str
     } else {
         set_readout(error_text_subject_, message.c_str());
         set_state(State::ERROR);
-        // An open session keeps the manual probe dialog up in Mainsail and Fluidd.
-        abort_manual_probe_if_active();
+        // A failed run can leave Klipper in manual probe mode, which keeps a
+        // dialog open in Mainsail and Fluidd.
+        abort_session_if_open();
     }
 }
 
-// ============================================================================
 // GLOBAL INSTANCE AND ROW CLICK HANDLER
-// ============================================================================
 
 void init_zoffset_row_handler() {
     register_xml_callbacks({

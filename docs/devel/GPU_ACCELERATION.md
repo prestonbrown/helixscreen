@@ -176,9 +176,29 @@ succeeding into llvmpipe - is worse than failing, because every pixel is still
 rasterized by the CPU and the handoff to a GPU that is not there costs extra on
 top. `gl_renderer_is_software()` in `include/gcode_gl_fallback.h` is the
 predicate. It is deliberately a different question from
-`gl_renderer_is_denylisted()` beside it: that one names hardware whose driver
-faults during 3D draws, and Panfrost is on it while still presenting through
+`gl_renderer_is_refused()` beside it: that one names drivers that crash during
+3D draws, and panfrost before Mesa 25.0 is one while still presenting through
 EGL correctly.
+
+**Panfrost and the 3D preview's draws.** Mesa's panfrost allocates each draw's
+varyings as one buffer of vertices x stride from the batch's transient pool and
+holds it until the batch is submitted. What a failed allocation there does
+depends on the release. Through 24.1, `panfrost_bo_create()` ends in
+`unreachable()` and a release build dereferences NULL inside `glDrawArrays`
+(SIGSEGV at 0x28; #966, #1084, #1085, all on Debian 12's Mesa 22.3.6). In 24.2
+and 24.3 `panfrost_bo_create()` returns NULL, but `panfrost_pool_alloc_aligned()`
+dereferences it, so the draw still crashes. From 25.0 (Mesa commit 56abe1e4) the
+pool returns a null pointer and the driver only logs it with `mesa_loge()`: the
+draw is submitted with a null varying buffer, no GL error is raised, and the
+frame can come out wrong. Neither outcome reaches `glGetError()`, so the renderer
+splits every triangle draw at `kMaxDrawVertices` and flushes between layers before a
+batch passes `kFlushEveryVertices` (`include/gcode_draw_batch.h`): never between two
+pieces of one layer, which on a CB1 (Mesa 22.3.6 and 25.0.7 alike) drops most of the
+still frame. `gl_renderer_is_refused()`
+refuses a crashing release only when those bounds are off
+(`HELIX_GPU_DRAW_CHUNKS=off`). On a CB1 (Mali-G31, about 1-2k triangles/ms) the
+time-sliced still frames already keep each batch to tens of thousands of
+triangles, so the flush rarely fires there.
 
 **Verifying the binary is the one you think it is.** A build whose link misses
 the EGL objects produces something that runs fine and presents through dumb
@@ -204,7 +224,8 @@ Measured per board, not inferred from the SoC.
 | Pi 5 | V3D | no (DSI panel reports mask `0x0`) | a `0x0` mask passes any rotation test vacuously - never verify rotation here |
 | Pi 3B | vc4 | **yes** (mask `0x35`) | the only board with a rotation-capable plane, a connected panel, and working EGL at once |
 | CB1 | Mali-G31 (Panfrost) | not measured | EGL rung verified rendering 2026-09-12 on Mesa 25.0.7; the vendor Mesa 21.3.9 in `/opt/panfrost` fails `gbm_create_device` for want of `kms_swrast`/`swrast`, so this needs Mesa 25.x |
-| Mi 4 (MSM8974, `pi32`) | Adreno 330 (freedreno) | not measured | EGL rung verified rendering 2026-09-29 on Ubuntu 24.04 armhf: every angle rotates on the GPU (`DrmRotationStrategy::GPU`) with touch matching. The only 32-bit board on the rung so far |
+
+| Mi 4 (MSM8974, `pi32`) | Adreno 330 (freedreno) | not measured | EGL rung verified rendering 2026-09-29 on Ubuntu 24.04 armhf; every angle rotates on the GPU (`DrmRotationStrategy::GPU`) with touch matching. The only 32-bit board on the rung so far |
 
 The CB1's `gbm_create_device` failure was a stale userspace Mesa, not a hardware
 limit. On current Armbian it reports `GL_RENDERER = Mali-G31 (Panfrost)`.
@@ -251,19 +272,20 @@ mode. Whether a configured resolution should make the launcher decline the rung 
 a per-board policy question, not a probe question - the probe cannot see the
 config.
 
-**Rotation stays on this rung.**
-The EGL flush presents LVGL's completed display texture through
-`lv_opengles_render_display()`. Its vertex geometry handles 90, 180, and 270
-degrees, so rotation remains on DRM/EGL even when the KMS plane has no rotation
-property. Quarter turns swap the OpenGL viewport dimensions while scanout remains
-at the panel's native mode. There is no CPU transpose and no MDP/KMS rotator
-dependency. Partial upload still sends only the flushed areas on a rotated display:
-LVGL draws at the rotated resolution the texture is reshaped to, so each area is
-already where the texture expects it (`lv_linux_drm_egl_upload_in_place()`).
+### Rotation on the EGL rung
 
-LVGL owns the display angle on this path, so absolute touch coordinates follow the
-rotated UI automatically. The relative-pointer hook prevents LVGL from rotating an
-already accumulated mouse cursor position (`include/pointer_frame_hook.h`).
+The EGL flush presents LVGL's completed texture through
+`lv_opengles_render_display()`, whose vertex geometry handles 90°, 180° and 270°.
+Quarter turns swap the GL viewport dimensions while scanout stays at the panel's
+native mode. There is no CPU transpose and no MDP/KMS rotator, so a board without a
+rotation-capable plane (a Pi DSI panel with mask `0x0`, the Mi 4) rotates like any
+other, and the backend stays DRM.
+
+- Partial upload still sends only the flushed areas on a rotated display
+  (`lv_linux_drm_egl_upload_in_place()`); only LVGL's matrix rotation forces whole frames.
+- LVGL owns the angle, so panel-attached absolute touch follows the picture. The
+  relative-pointer hook (`include/pointer_frame_hook.h`) keeps a mouse cursor from being
+  rotated a second time.
 
 ---
 
@@ -391,8 +413,16 @@ still, the moving mesh's banding sized to the cap
 n-th layer, each band n layers tall so bands touch with no gaps; the first layer
 and every top, bottom and bridge skin stay one layer tall. Slopes become steps n
 layers high, under a pixel at fit zoom for n = 2 (the Eiffel Tower test print).
-Past 4-layer bands (`kMaxStillBandLayers`) the steps read at fit zoom and the
-viewer stays 2D.
+Bands may grow to 3 mm tall (`kMaxStillBandHeightMm`: 15 layers of 0.2 mm, 30 of
+0.1 mm, 10 of 0.3 mm). A height, not a layer count, because the steps are what reads
+at fit zoom: at 6 bands of 0.2 mm a tall lattice model still reads, at 17 or more it
+turns into stacked blocks. A plan up to 25% past the limit is built at the limit, since
+the estimate runs high, and the built triangle count decides; further past it, or a build
+still over the cap, the viewer stays 2D. A still that fits with tube walls at bands no
+deeper than 2 layers (`kMaxTubeStillBandLayers`) keeps tubes, which read closest to the
+full render; one that would need deeper bands draws its outer walls as wall ribbons (a
+wall strip and a one-bead tread, 4 triangles a segment, `GeometryBuilder::set_wall_ribbons`),
+so the same cap holds them in thinner bands (`plan_capped_still`).
 
 ## nanovg: why it is unusable
 

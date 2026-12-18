@@ -5,10 +5,16 @@
 
 #include "app_globals.h"
 #include "config.h"
+#include "core/subject.h"
 #include "core/temperature_units.h"
+#include "display_numbering.h"
+#include "klipper_extruder_naming.h"
 #include "lvgl.h"
+#include "lvgl/src/core/lv_observer_private.h" // observer cb, target, user_cb, auto-free flag
+#include "lvgl/src/misc/lv_event_private.h"    // lv_event_dsc_t: a widget's bound observers
 #include "moonraker_types.h"
 #include "printer_state.h"
+#include "remote_screen_settings_manager.h"
 #include "safety_settings_manager.h"
 #include "sort_small.h"
 #include "spdlog/spdlog.h"
@@ -24,6 +30,10 @@
 namespace helix {
 namespace ui {
 namespace temperature {
+
+using helix::temperature_rules::build_heater_off_gcode;
+using helix::temperature_rules::deci_to_degrees;
+using helix::temperature_rules::format_temp_number;
 
 bool validate_and_clamp(int& temp, int min_temp, int max_temp, const char* context,
                         const char* temp_type) {
@@ -71,16 +81,13 @@ const char* get_extrusion_safety_status(int current_temp, int min_extrusion_temp
         return lv_tr("Ready");
     }
 
-    // Calculate how far below minimum we are
     static char status_buf[64];
     const std::string deficit = units::format_display_temp_delta(min_extrusion_temp - current_temp);
     snprintf(status_buf, sizeof(status_buf), lv_tr("Heating (%s below minimum)"), deficit.c_str());
     return status_buf;
 }
 
-// ============================================================================
 // Formatting Functions
-// ============================================================================
 
 namespace {
 int in_display_unit(int celsius) {
@@ -102,25 +109,6 @@ char* format_temperature_pair(int current, int target, char* buffer, size_t buff
         snprintf(buffer, buffer_size, "%d / %d%s", in_display_unit(current),
                  in_display_unit(target), unit);
     }
-    return buffer;
-}
-
-// Format a temperature number with one decimal place, dropping the decimal when
-// the integer portion is 3 digits or more (>= 100) to keep wide values compact.
-// The rule applies to the number as shown, so 40°C reads "104" in °F.
-char* format_number_compact(double value, char* buffer, size_t buffer_size) {
-    snprintf(buffer, buffer_size, value >= 100.0 ? "%.0f" : "%.1f", value);
-    return buffer;
-}
-
-char* format_temp_number(float temp, char* buffer, size_t buffer_size) {
-    return format_number_compact(units::to_display_temp(temp), buffer, buffer_size);
-}
-
-char* format_temperature_f(float temp, char* buffer, size_t buffer_size) {
-    format_temp_number(temp, buffer, buffer_size);
-    size_t len = strlen(buffer);
-    snprintf(buffer + len, buffer_size - len, "%s", units::display_temp_symbol());
     return buffer;
 }
 
@@ -169,9 +157,7 @@ char* format_temperature_range(int min_temp, int max_temp, char* buffer, size_t 
     return buffer;
 }
 
-// ============================================================================
 // Display Color Functions
-// ============================================================================
 
 HeatState classify_heat_state(int current, int target, int tolerance) {
     if (target <= 0) {
@@ -241,9 +227,7 @@ const char* get_heating_state_variant(int current_deg, int target_deg, int toler
     return heat_state_look(classify_heat_state(current_deg, target_deg, tolerance)).variant;
 }
 
-// ============================================================================
 // Heater Display
-// ============================================================================
 
 HeaterDisplayResult heater_display(int current_deci, int target_deci) {
     HeaterDisplayResult result;
@@ -267,7 +251,6 @@ HeaterDisplayResult heater_display(int current_deci, int target_deci) {
     }
     result.temp = buf;
 
-    // Calculate percentage (clamped to 0-100)
     if (target_deci <= 0) {
         result.pct = 0;
     } else {
@@ -282,66 +265,9 @@ HeaterDisplayResult heater_display(int current_deci, int target_deci) {
         classify_heat_state(shown_deci, target_deci, kDefaultAtTempToleranceDeci);
     result.state = state;
 
-    // Get color from the same heating state logic
     result.color = get_heating_state_color(state);
 
     return result;
-}
-
-// Used by cooldown's multi-line gcode batch and IMoonrakerAPI::set_temperature().
-const char* build_heater_gcode(const std::string& heater_full_name, int target_deci, char* buffer,
-                               size_t buffer_size, bool use_m141) {
-    if (heater_full_name.empty()) {
-        return nullptr;
-    }
-
-    if (use_m141) {
-        std::snprintf(buffer, buffer_size, "M141 S%d", deci_to_degrees(target_deci));
-        return buffer;
-    }
-
-    if (heater_full_name.rfind("temperature_fan ", 0) == 0) {
-        std::string fan_name = heater_full_name.substr(16);
-        std::snprintf(buffer, buffer_size,
-                      "SET_TEMPERATURE_FAN_TARGET TEMPERATURE_FAN=%s TARGET=%d", fan_name.c_str(),
-                      deci_to_degrees(target_deci));
-    } else if (heater_full_name.rfind("heater_generic ", 0) == 0) {
-        std::string object_name = heater_full_name.substr(15);
-        std::snprintf(buffer, buffer_size, "SET_HEATER_TEMPERATURE HEATER=%s TARGET=%d",
-                      object_name.c_str(), deci_to_degrees(target_deci));
-    } else {
-        // Bare heater names (extruder, heater_bed, etc.)
-        std::snprintf(buffer, buffer_size, "SET_HEATER_TEMPERATURE HEATER=%s TARGET=%d",
-                      heater_full_name.c_str(), deci_to_degrees(target_deci));
-    }
-
-    return buffer;
-}
-
-bool chamber_uses_m141(const std::string& heater_full_name, const std::string& chamber_heater_name,
-                       bool m141_available, std::optional<bool> m141_sets_heater) {
-    return m141_available && !heater_full_name.empty() && !chamber_heater_name.empty() &&
-           heater_full_name == chamber_heater_name &&
-           m141_sets_heater != std::optional<bool>(false);
-}
-
-ChamberSetpoint chamber_effective_setpoint(int heater_target_deci, int fan_target_deci,
-                                           int fan_resting_deci) {
-    // The one rule for the effective setpoint, applied by
-    // PrinterTemperatureState on every status frame:
-    // heater wins; the fan target is always the effective setpoint when
-    // it holds one, and is labeled Resting when it equals the configured resting
-    // target — the state M141 S0 parks the fan at on the K2 and that a deliberate
-    // set equal to resting is byte-identical to. The number is displayed either
-    // way; Resting only changes which glyph sits beside it.
-    if (heater_target_deci > 0)
-        return {heater_target_deci, helix::ChamberMode::Heating};
-    if (fan_target_deci > 0) {
-        return {fan_target_deci, fan_target_deci == fan_resting_deci
-                                     ? helix::ChamberMode::Resting
-                                     : helix::ChamberMode::Maintaining};
-    }
-    return {0, helix::ChamberMode::Off};
 }
 
 const char* chamber_mode_word(helix::ChamberMode mode) {
@@ -405,6 +331,31 @@ std::string heater_keypad_title(HeaterType type) {
     return {};
 }
 
+std::string nozzle_display_name(const std::string& extruder_name, const std::string& discovered) {
+    const auto& tools = ToolState::instance();
+    if (tools.tools_are_lanes() && tools.names_mounted_nozzle()) {
+        for (const PhysicalHead& head : tools.physical_heads()) {
+            if (head.extruder_name == extruder_name) {
+                return tools.nozzle_label(head.tool_indices.front());
+            }
+        }
+        // An extruder no lane feeds is still a head, named by its extruder.
+        if (const auto number = tool_number_for_extruder(extruder_name)) {
+            return std::string(lv_tr("Nozzle")) + " " +
+                   active_head_badge_label(HeadIdentity{{}, *number, {}});
+        }
+    }
+    return discovered;
+}
+
+std::string nozzle_display_name(const helix::PrinterTemperatureState& temps,
+                                const std::string& extruder_name) {
+    const auto& extruders = temps.extruders();
+    const auto it = extruders.find(extruder_name);
+    return nozzle_display_name(extruder_name,
+                               it != extruders.end() ? it->second.display_name : std::string());
+}
+
 std::string build_cooldown_gcode(const std::string& macro_gcode,
                                  const std::vector<std::string>& extruder_names,
                                  const std::string& chamber_heater_name) {
@@ -453,6 +404,154 @@ std::string resolve_cooldown_gcode(const helix::PrinterTemperatureState& temps) 
         extruder_names.push_back(name);
     }
     return build_cooldown_gcode(cooldown.gcode, extruder_names, temps.chamber_heater_name());
+}
+
+namespace {
+
+/// Marks the observer that carries a subject's shown reading. Never acts: notifies only
+/// keep it attached, and LVGL frees its user data when the subject is reset or freed.
+void shown_reading_marker_cb(lv_observer_t* /*observer*/, lv_subject_t* /*subject*/) {}
+
+/// The value @p subject's readouts show, kept on the subject itself, so it dies with
+/// the subject and a subject made later at the same address starts from its own
+/// reading. Created only when @p create (a viewer watches), so a screen nobody has
+/// watched carries none; nullptr when there is none.
+int* shown_reading_slot(lv_subject_t* subject, bool create, bool& fresh) {
+    for (auto* o = static_cast<lv_observer_t*>(lv_ll_get_head(&subject->subs_ll)); o;
+         o = static_cast<lv_observer_t*>(lv_ll_get_next(&subject->subs_ll, o))) {
+        if (o->cb == shown_reading_marker_cb) {
+            fresh = false;
+            return static_cast<int*>(o->user_data);
+        }
+    }
+    fresh = true;
+    if (!create) {
+        return nullptr;
+    }
+    auto* shown = static_cast<int*>(lv_malloc(sizeof(int)));
+    if (!shown) {
+        return nullptr;
+    }
+    *shown = lv_subject_get_int(subject);
+    lv_observer_t* marker = lv_subject_add_observer(subject, shown_reading_marker_cb, shown);
+    if (!marker) {
+        lv_free(shown);
+        return nullptr;
+    }
+    marker->auto_free_user_data = 1;
+    return shown;
+}
+
+} // namespace
+
+int displayed_reading_deci(lv_subject_t* subject) {
+    if (!subject) {
+        return 0;
+    }
+    const int reading = lv_subject_get_int(subject);
+    if (!helix::subject_is_live(subject)) {
+        return reading; // a reset subject refuses observers until it is set up again
+    }
+    const bool watching = helix::RemoteScreenSettingsManager::instance().viewer_watching();
+    bool fresh = false;
+    int* shown = shown_reading_slot(subject, watching, fresh);
+    if (!shown) {
+        return reading;
+    }
+    // A hold starts from the first reading a viewer sees; after the viewer, readings
+    // pass straight through and keep the slot current for the next one.
+    *shown = (fresh || !watching) ? reading : held_reading_deci(*shown, reading);
+    return *shown;
+}
+
+namespace {
+
+/// Set while an edge observer is being added: LVGL calls it once on the spot, which is
+/// no edge.
+bool s_adding_edge_observer = false;
+
+/// True on the notify that says the last viewer left.
+bool viewer_just_left(lv_subject_t* watching) {
+    return !s_adding_edge_observer && lv_subject_get_int(watching) == 0;
+}
+
+/// Binds @p edge_cb to the viewer-watching subject on @p obj, carrying @p fn in the
+/// observer's spare function slot and @p user_data in its data. LVGL removes it with
+/// @p obj.
+void add_viewer_edge_observer(lv_obj_t* obj, lv_observer_cb_t edge_cb, void (*fn)(void),
+                              void* user_data) {
+    lv_subject_t* watching =
+        helix::RemoteScreenSettingsManager::instance().subject_viewer_watching();
+    if (!obj || !helix::subject_is_live(watching)) {
+        return; // no screen server set up: nobody can watch
+    }
+    s_adding_edge_observer = true;
+    lv_observer_t* edge = lv_subject_add_observer_obj(watching, edge_cb, obj, user_data);
+    s_adding_edge_observer = false;
+    if (edge) {
+        edge->user_cb = fn;
+    }
+}
+
+/// Runs again every observer bound to @p edge's widget whose callback is @p readout_cb,
+/// on its own subject. LVGL lists a widget's bound observers as events whose callback
+/// is its private unsubscribe-on-delete hook, and the edge observer's own event names
+/// that hook. Only observers alive on the widget are reached, so no subject pointer is
+/// kept anywhere.
+void rerun_bound_readouts(lv_observer_t* edge, lv_observer_cb_t readout_cb) {
+    auto* obj = static_cast<lv_obj_t*>(lv_observer_get_target(edge));
+    const uint32_t count = lv_obj_get_event_count(obj);
+    lv_event_cb_t bound_hook = nullptr;
+    for (uint32_t i = 0; i < count && !bound_hook; ++i) {
+        lv_event_dsc_t* dsc = lv_obj_get_event_dsc(obj, i);
+        if (dsc && dsc->user_data == edge) {
+            bound_hook = dsc->cb;
+        }
+    }
+    if (!bound_hook) {
+        return;
+    }
+    for (uint32_t i = 0; i < count; ++i) {
+        lv_event_dsc_t* dsc = lv_obj_get_event_dsc(obj, i);
+        if (!dsc || dsc->cb != bound_hook || dsc->user_data == edge) {
+            continue;
+        }
+        auto* o = static_cast<lv_observer_t*>(dsc->user_data);
+        if (o->cb == readout_cb) {
+            readout_cb(o, o->subject);
+        }
+    }
+}
+
+void rerun_edge_cb(lv_observer_t* edge, lv_subject_t* watching) {
+    if (viewer_just_left(watching)) {
+        rerun_bound_readouts(edge, reinterpret_cast<lv_observer_cb_t>(edge->user_cb));
+    }
+}
+
+void pull_edge_cb(lv_observer_t* edge, lv_subject_t* watching) {
+    if (viewer_just_left(watching)) {
+        reinterpret_cast<void (*)(void*)>(edge->user_cb)(edge->user_data);
+    }
+}
+
+} // namespace
+
+void rerender_when_viewer_leaves(lv_obj_t* obj, lv_observer_cb_t readout_cb) {
+    add_viewer_edge_observer(obj, rerun_edge_cb, reinterpret_cast<void (*)(void)>(readout_cb),
+                             nullptr);
+}
+
+void on_viewer_leaves(lv_obj_t* obj, void (*refresh)(void* self), void* self) {
+    add_viewer_edge_observer(obj, pull_edge_cb, reinterpret_cast<void (*)(void)>(refresh), self);
+}
+
+void stop_viewer_leaves(lv_obj_t* obj) {
+    lv_subject_t* watching =
+        helix::RemoteScreenSettingsManager::instance().subject_viewer_watching();
+    if (obj && helix::subject_is_live(watching)) {
+        lv_obj_remove_from_subject(obj, watching);
+    }
 }
 
 } // namespace temperature

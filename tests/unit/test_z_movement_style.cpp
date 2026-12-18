@@ -15,9 +15,7 @@
 #include "../catch_amalgamated.hpp"
 
 using namespace helix;
-// ============================================================================
 // ZMovementStyle Enum Tests
-// ============================================================================
 
 TEST_CASE("ZMovementStyle enum values", "[z_movement_style]") {
     REQUIRE(static_cast<int>(ZMovementStyle::AUTO) == 0);

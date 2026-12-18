@@ -61,7 +61,7 @@ class SpoolmanOverlay : public OverlayBase {
     ~SpoolmanOverlay() override;
 
     //
-    // === OverlayBase Interface ===
+    // OverlayBase Interface
     //
 
     /**
@@ -129,7 +129,7 @@ class SpoolmanOverlay : public OverlayBase {
     void on_deactivating(DeactivateReason reason) override;
 
     //
-    // === Public API ===
+    // Public API
     //
 
     /**
@@ -154,7 +154,7 @@ class SpoolmanOverlay : public OverlayBase {
 
   private:
     //
-    // === Internal Methods ===
+    // Internal Methods
     //
 
     /**
@@ -218,7 +218,7 @@ class SpoolmanOverlay : public OverlayBase {
     void set_poll_ref(bool want_ref);
 
     //
-    // === State ===
+    // State
     //
 
     /// Alias for overlay_root_ to match existing pattern
@@ -237,7 +237,6 @@ class SpoolmanOverlay : public OverlayBase {
     /// Subject for sync enabled state (0=disabled, 1=enabled)
     helix::Subject sync_enabled_subject_{};
 
-    /// Subject for refresh interval in seconds
     helix::Subject refresh_interval_subject_{};
 
     /// IMoonrakerAPI for database access (not owned)
@@ -279,7 +278,7 @@ class SpoolmanOverlay : public OverlayBase {
     static constexpr bool kDefaultSyncEnabled = true;
     static constexpr int kDefaultRefreshIntervalSeconds = 30;
 
-    // === Barcode Scanner Picker ===
+    // Barcode Scanner Picker
     helix::Subject scanner_device_status_subject_{};
 
     // Server setup: the status line under the address fields (red when it
@@ -297,7 +296,7 @@ class SpoolmanOverlay : public OverlayBase {
     void handle_barcode_scanner_clicked();
     void update_scanner_status_text();
 
-    // === Server Setup Methods ===
+    // Server Setup Methods
     void probe_spoolman_server(const std::string& host, const std::string& port);
 
     /**
@@ -472,11 +471,11 @@ class SpoolmanOverlay : public OverlayBase {
      */
     void set_connecting(bool connecting);
 
-    // === Server Setup Callbacks ===
+    // Server Setup Callbacks
     void handle_connect_clicked();
     void handle_change_clicked();
 
-    // === Server Setup Widgets ===
+    // Server Setup Widgets
     lv_obj_t* host_input_ = nullptr;
     lv_obj_t* port_input_ = nullptr;
     helix::ui::WidgetRef connect_btn_;
@@ -486,5 +485,9 @@ class SpoolmanOverlay : public OverlayBase {
 
 // Defined out of line: the ESP32 build, which excludes this panel, supplies its own.
 SpoolmanOverlay& get_spoolman_overlay();
+
+/// Open Spoolman settings over @p parent: every entry point (Settings > Printing,
+/// the Spoolman panel's header, a plugin feature's home) goes through here.
+void open_spoolman_settings(lv_obj_t* parent);
 
 } // namespace helix::ui

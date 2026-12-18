@@ -3,23 +3,32 @@
 
 #include "ui_ams_detail_tray.h"
 
+#include "ui_filament_path_plan.h"
+
 #include "filament_tube_stroker.h"
 #include "sort_small.h"
 #include "theme_manager.h"
+#include "ui/ams_drawing_utils.h"
 
 #include <algorithm>
 #include <cstdio>
+#include <new>
 
 namespace helix::ui::ams_tray {
 
-TrayState s_tray;
+namespace {
+alignas(TrayState) unsigned char s_tray_storage[sizeof(TrayState)];
+} // namespace
+
+TrayState& s_tray = *new (s_tray_storage) TrayState();
 
 namespace {
 
 constexpr int kMaxLids = kAmsDetailMaxSlots;
 
 tray::ShellView shell_view() {
-    return {s_tray.box, s_tray.shell, s_tray.spool_size, s_tray.lane_x, s_tray.lane_count};
+    return {s_tray.box,    s_tray.shell,      s_tray.spool_size,
+            s_tray.lane_x, s_tray.lane_count, s_tray.colors};
 }
 
 lv_color_t tray_token(const char* name, bool dark) {
@@ -74,7 +83,7 @@ lv_point_t container_origin(lv_obj_t* obj) {
 
 void tray_back_draw_cb(lv_event_t* e) {
     lv_layer_t* layer = lv_event_get_layer(e);
-    if (!layer || !s_tray.valid)
+    if (!layer || !s_tray.valid || s_tray.art)
         return;
     load_tray_look();
     const lv_point_t o = container_origin(lv_event_get_target_obj(e));
@@ -86,13 +95,18 @@ void tray_back_draw_cb(lv_event_t* e) {
         tray::fill_convex(layer, o, f.back_wall, 4, c.back, LV_OPA_COVER);
         tray::fill_convex(layer, o, f.floor, 4, c.floor, LV_OPA_COVER);
         if (s_tray.shell)
-            tray::fill_cheek(shell_view(), layer, o, s_tray.box.fl, s_tray.shell->body);
+            tray::fill_body_side(shell_view(), layer, o, s_tray.box.fl);
         else
             tray::fill_convex(layer, o, f.left_wall, 4, c.wall, LV_OPA_COVER);
     }
     tray::edge(layer, o, f.back_wall[0], f.back_wall[1], c.edge, s_tray.opa.edge);
-    if (s_tray.shell)
+    if (s_tray.shell) {
         tray::stroke_cheek(shell_view(), layer, o, s_tray.box.fl, c.edge, s_tray.opa.edge);
+    } else {
+        // The far wall's top and bottom edges run behind the leftmost spool.
+        for (const tray::Edge& ab : tray::far_edges(f))
+            tray::edge(layer, o, ab.a, ab.b, c.edge, s_tray.opa.edge);
+    }
 
     if (simple || s_tray.lid == tray::LidMode::None)
         return;
@@ -153,14 +167,18 @@ void draw_sheen(lv_layer_t* layer, lv_point_t o, const tray::Lid& lid) {
 }
 
 /// Front wall, right side, edges and the glass lid, in front of the spools.
+
 } // namespace
 
 void tray_front_draw_cb(lv_event_t* e) {
     lv_layer_t* layer = lv_event_get_layer(e);
     if (!layer || !s_tray.valid)
         return;
-    load_tray_look();
+    // Over a unit's drawing the art is the unit; nothing stands in front of it.
+    if (s_tray.art)
+        return;
     const lv_point_t o = container_origin(lv_event_get_target_obj(e));
+    load_tray_look();
     const tray::TrayFaces f = tray::tray_faces(s_tray.box);
     const TrayColors& c = s_tray.color;
     const bool simple = helix::ui::reduced_effects();
@@ -179,15 +197,14 @@ void tray_front_draw_cb(lv_event_t* e) {
         lv_draw_rect(layer, &front, &area);
         tray::fill_convex(layer, o, f.right_side, 4, c.side, LV_OPA_COVER);
     }
-    const tray::PointF fl_t = f.front[0], fr_t = f.front[1], fr_b = f.front[2], fl_b = f.front[3];
-    const tray::PointF bl_t = f.back_wall[0], br_t = f.back_wall[1], br_b = f.back_wall[2],
-                       bl_b = f.back_wall[3];
-    const tray::PointF edges[][2] = {{fl_t, fr_t}, {fl_b, fr_b}, {fl_t, fl_b},
-                                     {fr_t, fr_b}, {fr_t, br_t}, {fr_b, br_b},
-                                     {br_t, br_b}, {fl_t, bl_t}, {fl_b, bl_b}};
     if (!s_tray.shell || simple) {
-        for (const auto& ab : edges)
-            tray::edge(layer, o, ab[0], ab[1], c.edge, s_tray.opa.edge);
+        for (const tray::Edge& ab : tray::near_edges(f))
+            tray::edge(layer, o, ab.a, ab.b, c.edge, s_tray.opa.edge);
+        // Without a shell the far wall's edges were drawn behind the spools.
+        if (s_tray.shell) {
+            for (const tray::Edge& ab : tray::far_edges(f))
+                tray::edge(layer, o, ab.a, ab.b, c.edge, s_tray.opa.edge);
+        }
     } else {
         tray::stroke_cheek(shell_view(), layer, o, s_tray.box.fr, c.edge, s_tray.opa.edge);
     }
@@ -231,6 +248,15 @@ void tray_front_draw_cb(lv_event_t* e) {
     }
     if (dock && !simple)
         tray::draw_shell_front(shell_view(), layer, o);
+}
+
+void leader_draw_cb(lv_event_t* e) {
+    lv_layer_t* layer = lv_event_get_layer(e);
+    if (!layer || !s_tray.valid || s_tray.leader_count <= 0)
+        return;
+    const lv_point_t o = container_origin(lv_event_get_target_obj(e));
+    for (int i = 0; i < s_tray.leader_count; ++i)
+        draw_leader(layer, o, s_tray.leader[i], 3, (int32_t)s_tray.spool_size);
 }
 
 } // namespace helix::ui::ams_tray

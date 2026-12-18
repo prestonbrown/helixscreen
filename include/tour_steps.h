@@ -62,7 +62,7 @@ std::vector<TourStep> build_tour_steps(bool has_ams, int seen_version = 0);
 /// who has never finished a tour, or whose state predates versioning, gets the full tour.
 int auto_start_seen_version(bool completed, int last_seen_version);
 
-/// Convenience: queries `AmsState::instance().backend_count() > 0`.
+/// Convenience: queries `AmsState::instance().is_available()`.
 bool hardware_has_ams();
 
 } // namespace helix::tour

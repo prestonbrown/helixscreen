@@ -23,12 +23,9 @@
 
 namespace helix::ui {
 
-// Static member initialization
 bool PrinterSwitchMenu::s_callbacks_registered_ = false;
 
-// ============================================================================
 // Public API
-// ============================================================================
 
 void PrinterSwitchMenu::show(lv_obj_t* parent, lv_obj_t* near_widget) {
     register_callbacks();
@@ -46,9 +43,7 @@ void PrinterSwitchMenu::show(lv_obj_t* parent, lv_obj_t* near_widget) {
     spdlog::debug("[PrinterSwitchMenu] Shown");
 }
 
-// ============================================================================
 // ContextMenu overrides
-// ============================================================================
 
 void PrinterSwitchMenu::on_created(lv_obj_t* /*menu_obj*/) {
     populate_printer_list();
@@ -58,9 +53,7 @@ void PrinterSwitchMenu::on_backdrop_clicked() {
     dispatch_switch_action(MenuAction::CANCELLED);
 }
 
-// ============================================================================
 // Printer list population
-// ============================================================================
 
 void PrinterSwitchMenu::populate_printer_list() {
     auto* cfg = Config::get_instance();
@@ -73,12 +66,10 @@ void PrinterSwitchMenu::populate_printer_list() {
         return;
     }
 
-    // Cap list height at 2/3 screen height
     lv_obj_t* screen = lv_obj_get_screen(menu());
     int screen_h = lv_obj_get_height(screen);
     lv_obj_set_style_max_height(printer_list, screen_h * 2 / 3, 0);
 
-    // Get check icon codepoint from our icon system
     const char* check_codepoint = helix::ui::icon::lookup_codepoint("check");
 
     std::vector<std::pair<lv_obj_t*, std::string>> rows;
@@ -87,8 +78,8 @@ void PrinterSwitchMenu::populate_printer_list() {
         std::string name = cfg->get_printer_display_name(id, id);
 
         const char* attrs[] = {
-            "check_text",
-            (is_active && check_codepoint) ? check_codepoint : "",
+            "check_text", check_codepoint ? check_codepoint : "",
+            "check_opa",  is_active ? "255" : "0",
             nullptr,
         };
         auto* row =
@@ -99,7 +90,6 @@ void PrinterSwitchMenu::populate_printer_list() {
         helix::ui::set_row_label_text(row, "printer_name", name.c_str());
         rows.emplace_back(row, std::move(name));
 
-        // Store printer ID for click handler
         lv_obj_set_name(row, id.c_str());
 
         lv_obj_add_event_cb(row, on_printer_row_cb, LV_EVENT_CLICKED, nullptr);
@@ -144,9 +134,7 @@ void PrinterSwitchMenu::measure_rows(lv_obj_t* printer_list,
     }
 }
 
-// ============================================================================
 // Action handlers
-// ============================================================================
 
 void PrinterSwitchMenu::handle_printer_selected(const std::string& printer_id) {
     spdlog::info("[PrinterSwitchMenu] Printer selected: {}", printer_id);
@@ -172,9 +160,7 @@ void PrinterSwitchMenu::dispatch_switch_action(MenuAction action, const std::str
     }
 }
 
-// ============================================================================
 // Static callback registration
-// ============================================================================
 
 void PrinterSwitchMenu::register_callbacks() {
     if (s_callbacks_registered_) {
@@ -189,9 +175,7 @@ void PrinterSwitchMenu::register_callbacks() {
     spdlog::debug("[PrinterSwitchMenu] Callbacks registered");
 }
 
-// ============================================================================
 // Static callbacks
-// ============================================================================
 
 PrinterSwitchMenu* PrinterSwitchMenu::get_active_instance() {
     auto* self = ContextMenu::active_as<PrinterSwitchMenu>();

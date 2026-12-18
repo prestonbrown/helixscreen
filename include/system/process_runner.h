@@ -16,6 +16,10 @@ struct CommandResult {
     int exit_code = -1;     ///< its exit status; -1 when it did not exit on its own
     std::string output;     ///< stdout and stderr together, capped
     std::string error;      ///< why it could not be spawned or waited for; empty otherwise
+    /// Its caller's cancel flag stopped it. Not a timeout: nothing was stuck.
+    /// It comes last so that a brace initializer naming the five fields before
+    /// it still reads.
+    bool cancelled = false;
 
     bool succeeded() const {
         return started && !timed_out && exit_code == 0;

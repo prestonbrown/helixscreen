@@ -78,6 +78,10 @@ class CameraWidgetTestAccess {
     static void set_status_text(CameraWidget& w, const char* text) {
         w.set_status_text(text);
     }
+    /// The tile's own status line.
+    static std::string status_text(const CameraWidget& w) {
+        return lv_subject_get_string(w.status_subject_);
+    }
     static void set_status_key(CameraWidget& w, const char* key) {
         w.set_status_key(key);
     }

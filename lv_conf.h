@@ -1,6 +1,6 @@
 /**
  * @file lv_conf.h
- * Configuration file for v9.6.0
+ * Configuration file for v9.6.1
  */
 
 /*
@@ -119,9 +119,10 @@
  * The desktop dev build keeps the thread deliberately: a draw task reading a buffer the main
  * thread has already freed can only happen while a real render thread exists, so only then
  * can tests/unit/test_info_qr_modal_stress (under ASAN) and test_draw_buf_guard's drain
- * assertion fail. Its CPU cost is irrelevant on a dev machine. HELIX_DISPLAY_SDL is set only
- * for the sdl backend, which only the native target uses. */
-#ifdef HELIX_DISPLAY_SDL
+ * assertion fail. Its CPU cost is irrelevant on a dev machine. HELIX_DISPLAY_SDL is set for
+ * the sdl backend, which the native target and the Android app use; the Android app ships, so
+ * it renders inline like every board. */
+#if defined(HELIX_DISPLAY_SDL) && !defined(__ANDROID__)
     #define LV_USE_OS LV_OS_PTHREAD
 #else
     #define LV_USE_OS LV_OS_NONE
@@ -163,7 +164,7 @@
  *  - LV_COLOR_FORMAT_ARGB8888
  *  - LV_COLOR_FORMAT_ARGB8888_PREMULTIPLIED
  */
-/* Constrained FBDEV devices (AD5M, CC1, K1/MIPS, AD5X, K2, Snapmaker U1)
+/* Constrained FBDEV devices (armv7: AD5M and CC1; ad5m-br; MIPS: K1 and AD5X; K2, Snapmaker U1)
  * render RGB565 to halve framebuffer and draw buffer memory.
  * Pi (DRM) and desktop (SDL) render 32-bit XRGB8888.
  *
@@ -171,9 +172,8 @@
  * allocations. Use these instead of hardcoding LV_COLOR_FORMAT_ARGB8888 in rendering
  * buffers; data-interchange buffers (thumbnails, .bin files, snapshots needing alpha)
  * stay ARGB8888 explicitly. */
-#if defined(HELIX_PLATFORM_AD5M) || defined(HELIX_PLATFORM_CC1) || \
-    defined(HELIX_PLATFORM_MIPS) || defined(HELIX_PLATFORM_K1) || \
-    defined(HELIX_PLATFORM_K2) || \
+#if defined(HELIX_PLATFORM_ARMV7) || defined(HELIX_PLATFORM_AD5M) || \
+    defined(HELIX_PLATFORM_MIPS) || defined(HELIX_PLATFORM_K2) || \
     defined(HELIX_PLATFORM_SNAPMAKER_U1)
     #define LV_COLOR_FORMAT_DEFAULT LV_COLOR_FORMAT_RGB565
     #define UI_NATIVE_COLOR_FORMAT LV_COLOR_FORMAT_RGB565
@@ -793,11 +793,7 @@
  *  Enable: LV_USE_FLOAT
  */
 /* Gesture recognition needs floats */
-#if !defined(HELIX_PLATFORM_CC1)
-    #define LV_USE_GESTURE_RECOGNITION 1
-#else
-    #define LV_USE_GESTURE_RECOGNITION 0
-#endif
+#define LV_USE_GESTURE_RECOGNITION 1
 
 #if LV_USE_GESTURE_RECOGNITION
 /** Scale the fingers need to pinch down to before pinch events are sent. */
@@ -997,7 +993,7 @@
 #define LV_USE_RLE 0
 
 /** LZ4 compress/decompress functions, used by LVGL's compressed binary images. */
-/* The prerendered image tiers ship LZ4-compressed (src/system/prerendered_images.cpp). */
+/* The prerendered image tiers ship LZ4-compressed (src/content/prerendered_images.cpp). */
 #define LV_USE_LZ4 1
 
 #if LV_USE_LZ4
@@ -1054,8 +1050,9 @@
  */
 #define LV_TXT_ENC LV_TXT_ENC_UTF8
 
-/** Characters to break (wrap) text on */
-#define LV_TXT_BREAK_CHARS " ,.;:-_)]}"
+/** Characters to break (wrap) text on: spaces and hyphens only, so a number, version,
+ *  time or identifier ("3.00 mm", "v1.2.3", "12:30", "flowguard_max_relief") stays whole */
+#define LV_TXT_BREAK_CHARS " -"
 
 /** If a word is at least this long, will break wherever 'prettiest'.
  *  To disable, set to a value <= 0.
@@ -1785,8 +1782,9 @@
 /** Display driver built on the TFT_eSPI Arduino library, which must be available in the build. */
 #define LV_USE_TFT_ESPI 0
 
-/** Read touchscreen, mouse and keyboard input from Linux /dev/input event devices. */
-#if defined(HELIX_DISPLAY_FBDEV) || defined(HELIX_DISPLAY_DRM)
+/** Read touchscreen, mouse and keyboard input from Linux /dev/input event devices.
+ *  HELIX_TEST_EVDEV is defined only by the unit tests' own compile of lv_evdev.c. */
+#if defined(HELIX_DISPLAY_FBDEV) || defined(HELIX_DISPLAY_DRM) || defined(HELIX_TEST_EVDEV)
     #define LV_USE_EVDEV 1
 #else
     #define LV_USE_EVDEV 0
@@ -2533,7 +2531,7 @@
 /** LV_ASSERT_OBJ */
 #define LV_USE_ASSERT_OBJ 0
 
-/* Call helix_lvgl_thread_check() (src/system/lvgl_thread_check.cpp) at the subject, timer and
+/* Call helix_lvgl_thread_check() (src/core/lvgl_thread_check.cpp) at the subject, timer and
  * object-delete entry points, so --test and the unit tests catch LVGL calls made off the LVGL
  * thread (lvgl_thread_check_hook.patch). Release builds compile the checks out. */
 #ifndef HELIX_RELEASE_BUILD
@@ -2822,9 +2820,8 @@
 /* Camera support: platforms with networking and enough RAM. Camera JPEG frames
  * decode via libturbojpeg when it is present at runtime (dlopen), otherwise via
  * stb_image. */
-#if defined(HELIX_PLATFORM_AD5M) || defined(HELIX_PLATFORM_CC1) || \
-    defined(HELIX_PLATFORM_MIPS) || defined(HELIX_PLATFORM_K1) || \
-    defined(HELIX_PLATFORM_K2) || \
+#if defined(HELIX_PLATFORM_ARMV7) || defined(HELIX_PLATFORM_AD5M) || \
+    defined(HELIX_PLATFORM_MIPS) || defined(HELIX_PLATFORM_K2) || \
     defined(HELIX_PLATFORM_SNAPMAKER_U1)
     #define HELIX_HAS_CAMERA 0
 #else

@@ -7,9 +7,7 @@
 #include "wifi_backend.h"
 
 #ifndef __APPLE__
-// ============================================================================
 // Linux Implementation: NetworkManager fallback via nmcli
-// ============================================================================
 
 #include <atomic>
 #include <condition_variable>
@@ -19,6 +17,7 @@
 #include <optional>
 #include <string>
 #include <thread>
+#include <unordered_map>
 #include <vector>
 
 /**
@@ -55,9 +54,7 @@ class WifiBackendNetworkManager : public WifiBackend {
         return !daemon_refused_access_.load();
     }
 
-    // ========================================================================
     // WifiBackend Interface Implementation
-    // ========================================================================
 
     WiFiError start() override;
     void start_async() override;
@@ -68,6 +65,9 @@ class WifiBackendNetworkManager : public WifiBackend {
     WiFiError get_scan_results(std::vector<WiFiNetwork>& networks) override;
     WiFiError connect_network(const std::string& ssid, const std::string& password,
                               bool is_hidden) override;
+    /// `nmcli device wifi connect <ssid>` with no password activates the saved
+    /// profile with its stored secret.
+    WiFiError connect_saved_network(const std::string& ssid) override;
     WiFiError disconnect_network() override;
     WiFiError set_radio_enabled(bool on) override;
     bool is_radio_enabled() const override;
@@ -94,9 +94,7 @@ class WifiBackendNetworkManager : public WifiBackend {
                                              const helix::net::Ipv4Config& config) override;
 
   private:
-    // ========================================================================
     // Internal State
-    // ========================================================================
 
     std::atomic<bool> running_{false};
     std::atomic<bool> daemon_refused_access_{false}; ///< Last start() hit a polkit denial
@@ -118,6 +116,11 @@ class WifiBackendNetworkManager : public WifiBackend {
     std::mutex networks_mutex_;
     std::vector<WiFiNetwork> cached_networks_;
 
+    // SSID of each saved Wi-Fi profile, by profile UUID. A profile's SSID
+    // costs one nmcli call, so it is read once per new UUID.
+    std::mutex saved_profiles_mutex_;
+    std::unordered_map<std::string, std::string> profile_ssids_;
+
     // Async init thread (used by start_async())
     std::thread init_thread_;
     std::atomic<bool> init_in_progress_{false};
@@ -131,6 +134,14 @@ class WifiBackendNetworkManager : public WifiBackend {
     std::atomic<bool> status_refresh_requested_{false};
     ConnectionStatus cached_status_{};        // Protected by status_mutex_
     std::atomic<bool> prev_connected_{false}; // Track transitions for event firing
+    /// The kernel's link and address notifications. NetworkManager removes the
+    /// address and the radio drops carrier the moment a link deactivates, and
+    /// adds the address when DHCP answers, so each one wakes the status poll
+    /// instead of leaving the screens on the last poll's answer for up to
+    /// kPollInterval. Null when the socket cannot be opened (the timed poll
+    /// still runs). Opened in start() before the status thread, then read only
+    /// by that thread until stop() has joined it.
+    std::unique_ptr<helix::net::LinkEvents> link_events_;
 
     // 5GHz support — computed once at start(), never changes
     std::atomic<bool> supports_5ghz_cached_{false};
@@ -147,9 +158,7 @@ class WifiBackendNetworkManager : public WifiBackend {
     // start() replaces that guess with the real answer.
     std::atomic<bool> radio_enabled_{true};
 
-    // ========================================================================
     // Internal Helpers
-    // ========================================================================
 
     /**
      * @brief Result from exec_nmcli_full() capturing both stdout and stderr
@@ -196,6 +205,11 @@ class WifiBackendNetworkManager : public WifiBackend {
      */
     static bool is_polkit_permission_error(const std::string& stderr_output);
 
+    /// What a failed saved join's nmcli stderr means: AUTHENTICATION_FAILED for
+    /// a refused or missing secret, NETWORK_NOT_FOUND when the SSID is out of
+    /// range, CONNECTION_FAILED otherwise.
+    static WiFiResult saved_join_failure(const std::string& nmcli_stderr);
+
     /**
      * @brief Find the WiFi device managed by NetworkManager
      * @return Interface name (e.g., "wlan0") or empty string
@@ -224,6 +238,22 @@ class WifiBackendNetworkManager : public WifiBackend {
      */
     std::vector<std::string> split_nmcli_fields(const std::string& line);
 
+    /// UUIDs of the Wi-Fi profiles in `nmcli -t -f TYPE,UUID connection show`
+    /// output. Only UUID-shaped values are kept: they are later spliced into an
+    /// nmcli command line.
+    std::vector<std::string> parse_wifi_profile_uuids(const std::string& output);
+
+    /// The SSID in `nmcli -t -f 802-11-wireless.ssid connection show uuid <u>`
+    /// output ("802-11-wireless.ssid:<ssid>"), "" when absent.
+    std::string parse_profile_ssid(const std::string& output);
+
+    /// SSIDs NetworkManager holds a saved Wi-Fi profile for.
+    std::vector<std::string> saved_ssids();
+
+    /// Shared body of connect_network() and connect_saved_network().
+    WiFiError start_connect(const std::string& clean_ssid, const std::string& password,
+                            bool is_hidden, bool saved_join);
+
     /**
      * @brief Validate SSID/password for shell safety and sanity
      *
@@ -245,7 +275,8 @@ class WifiBackendNetworkManager : public WifiBackend {
 
     // Thread functions for async operations
     void scan_thread_func();
-    void connect_thread_func(std::string ssid, std::string password, bool is_hidden);
+    void connect_thread_func(std::string ssid, std::string password, bool is_hidden,
+                             bool saved_join);
 
     // Result of one nmcli connect attempt (fork/exec, captures stderr).
     struct ConnectAttempt {

@@ -15,8 +15,10 @@
 #include "core/static_panel_registry.h"
 #include "core/text_io.h"
 #include "core/update_queue.h"
+#include "gcode_response_lines.h"
 #include "i_moonraker_api.h"
 #include "i_moonraker_client.h"
+#include "json_utils.h"
 #include "moonraker_error.h"
 #include "printer_discovery.h"
 #include "printer_state.h"
@@ -40,9 +42,7 @@ using helix::sensors::probe_type_to_display_string;
 using helix::sensors::ProbeSensorManager;
 using helix::sensors::ProbeSensorType;
 
-// ============================================================================
 // GLOBAL INSTANCE AND ROW CLICK HANDLER
-// ============================================================================
 
 IMoonrakerAPI* get_moonraker_api();
 IMoonrakerClient* get_moonraker_client();
@@ -69,9 +69,7 @@ void init_probe_row_handler() {
     spdlog::trace("[Probe] Row click callback registered");
 }
 
-// ============================================================================
 // XML EVENT CALLBACK REGISTRATION
-// ============================================================================
 
 /// Probe commands go through the API's send gate like every other machine
 /// command, so the homing-during-print guard and the spools-on-the-bed latch
@@ -186,13 +184,11 @@ void ui_probe_overlay_register_callbacks() {
          [](lv_event_t* /*e*/) { get_global_probe_overlay().handle_zoffset_cal(); }},
         {"on_eddy_drive_current",
          [](lv_event_t* /*e*/) {
-             auto& mgr = ProbeSensorManager::instance();
-             for (const auto& s : mgr.get_sensors()) {
-                 if (s.type == ProbeSensorType::EDDY_CURRENT) {
-                     std::string cmd = "LDC_CALIBRATE_DRIVE_CURRENT CHIP=" + s.sensor_name;
-                     send_probe_gcode(cmd.c_str(), "Eddy Drive Current Cal");
-                     return;
-                 }
+             const auto probe = ProbeSensorManager::instance().active_probe();
+             if (probe && probe->type == ProbeSensorType::EDDY_CURRENT) {
+                 std::string cmd = "LDC_CALIBRATE_DRIVE_CURRENT CHIP=" + probe->sensor_name;
+                 send_probe_gcode(cmd.c_str(), "Eddy Drive Current Cal");
+                 return;
              }
              spdlog::warn("[Probe] No eddy current sensor found for drive current cal");
          }},
@@ -247,9 +243,7 @@ void ui_probe_overlay_register_callbacks() {
     spdlog::trace("[Probe] Event callbacks registered");
 }
 
-// ============================================================================
 // OVERLAY LIFECYCLE
-// ============================================================================
 
 void ProbeOverlay::init_subjects() {
     if (subjects_initialized_) {
@@ -364,15 +358,13 @@ void ProbeOverlay::set_api(IMoonrakerAPI* api) {
     api_ = api;
 }
 
-// ============================================================================
 // DISPLAY SUBJECTS
-// ============================================================================
 
 void ProbeOverlay::update_display_subjects() {
     auto& mgr = ProbeSensorManager::instance();
-    auto sensors = mgr.get_sensors();
+    const auto probe = mgr.active_probe();
 
-    if (sensors.empty()) {
+    if (!probe) {
         snprintf(probe_display_name_buf_, sizeof(probe_display_name_buf_), "No Probe Detected");
         lv_subject_set_string(&probe_display_name_, probe_display_name_buf_);
         lv_subject_set_string(&probe_type_label_, "");
@@ -382,8 +374,7 @@ void ProbeOverlay::update_display_subjects() {
         return;
     }
 
-    // Use first sensor (primary probe)
-    const auto& sensor = sensors[0];
+    const auto& sensor = *probe;
     std::string display_name = probe_type_to_display_string(sensor.type);
     snprintf(probe_display_name_buf_, sizeof(probe_display_name_buf_), "%s", display_name.c_str());
     lv_subject_set_string(&probe_display_name_, probe_display_name_buf_);
@@ -413,6 +404,7 @@ void ProbeOverlay::update_display_subjects() {
         type_label = "Piezo Contact Probe";
         break;
     case ProbeSensorType::PRTOUCH_V2:
+    case ProbeSensorType::PRTOUCH_V3:
         type_label = "Creality Pressure Probe";
         break;
     case ProbeSensorType::LOADCELL:
@@ -474,9 +466,7 @@ void ProbeOverlay::arm_accuracy_backstop(const std::string& handler_name, uint32
     });
 }
 
-// ============================================================================
 // TYPE-SPECIFIC PANEL LOADING
-// ============================================================================
 
 void ProbeOverlay::load_type_panel() {
     if (!type_panel_container_) {
@@ -487,15 +477,14 @@ void ProbeOverlay::load_type_panel() {
     // Clear existing type panel children
     lv_obj_clean(type_panel_container_);
 
-    auto& mgr = ProbeSensorManager::instance();
-    auto sensors = mgr.get_sensors();
+    const auto probe = ProbeSensorManager::instance().active_probe();
 
-    if (sensors.empty()) {
+    if (!probe) {
         spdlog::debug("[Probe] No sensors, skipping type panel load");
         return;
     }
 
-    const auto& sensor = sensors[0];
+    const auto& sensor = *probe;
     const char* component = nullptr;
 
     switch (sensor.type) {
@@ -523,9 +512,7 @@ void ProbeOverlay::load_type_panel() {
     }
 }
 
-// ============================================================================
 // EVENT HANDLERS
-// ============================================================================
 
 void ProbeOverlay::handle_probe_accuracy() {
     ensure_bed_clear_then(lifetime_.token(), [this]() { run_probe_accuracy(); });
@@ -612,11 +599,11 @@ void ProbeOverlay::run_probe_accuracy() {
     api_->register_method_callback(
         "notify_gcode_response", probe_acc_handler_name_,
         [handler_name = probe_acc_handler_name_, api = api_](const json& msg) {
-            if (!msg.contains("params") || !msg["params"].is_array() || msg["params"].empty() ||
-                !msg["params"][0].is_string()) {
+            const std::string* line_param = helix::first_gcode_response_param(msg);
+            if (!line_param) {
                 return;
             }
-            const std::string& line = msg["params"][0].get_ref<const std::string&>();
+            const std::string& line = *line_param;
 
             // Check for individual probe sample: "probe at X,Y is z=Z"
             auto z_pos = line.find(" is z=");
@@ -815,9 +802,7 @@ void ProbeOverlay::handle_bed_mesh() {
 #endif
 }
 
-// ============================================================================
 // CONFIG VALUE LOADING
-// ============================================================================
 
 namespace helix::ui {
 // Klipper's probe.py defaults, shared by [probe], [bltouch] and [smart_effector].
@@ -846,12 +831,11 @@ std::string probe_config_display_value(const std::string& key, const std::string
 } // namespace helix::ui
 
 std::string ProbeOverlay::get_probe_config_section() const {
-    auto& mgr = ProbeSensorManager::instance();
-    auto sensors = mgr.get_sensors();
-    if (sensors.empty())
+    const auto probe = ProbeSensorManager::instance().active_probe();
+    if (!probe)
         return "probe";
 
-    switch (sensors[0].type) {
+    switch (probe->type) {
     case ProbeSensorType::BLTOUCH:
         return "bltouch";
     case ProbeSensorType::SMART_EFFECTOR:
@@ -888,8 +872,9 @@ void ProbeOverlay::load_config_values() {
                 auto set_cfg = [&](const char* key, char* buf, size_t buf_size,
                                    lv_subject_t* subject) {
                     std::string configured;
-                    if (section.contains(key) && section[key].is_string()) {
-                        configured = section[key].get<std::string>();
+                    if (const auto value =
+                            helix::json_util::read_field<std::string>(section, key)) {
+                        configured = *value;
                         probe_cfg_configured_[key] = configured;
                     }
                     snprintf(buf, buf_size, "%s",
@@ -918,9 +903,7 @@ void ProbeOverlay::load_config_values() {
         });
 }
 
-// ============================================================================
 // CONFIG EDITING
-// ============================================================================
 
 void ProbeOverlay::handle_config_edit(const std::string& field_key, const std::string& title,
                                       const std::string& description) {

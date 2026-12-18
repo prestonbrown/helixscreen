@@ -25,9 +25,7 @@
 
 #include "../catch_amalgamated.hpp"
 
-// ============================================================================
 // Mock Panel Pattern (mirrors the real AMS/timelapse/retraction pattern)
-// ============================================================================
 
 namespace {
 
@@ -81,9 +79,7 @@ int* get_or_create_panel_buggy(MockPanelGlobals& g, lv_obj_t* parent) {
 
 } // namespace
 
-// ============================================================================
 // Tests
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "Panel registry: correct cleanup enables recreation",
                  "[shutdown][registry][panel-lifecycle]") {
@@ -207,9 +203,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "Panel registry: destroy_all runs in reverse o
     REQUIRE(destruction_order[2] == "A");
 }
 
-// ============================================================================
 // Shutdown ordering: subject deinit must not resurrect a destroyed panel
-// ============================================================================
 //
 // Application::shutdown() runs StaticPanelRegistry::destroy_all() first, then
 // StaticSubjectRegistry::deinit_all(). A deinit callback written as
@@ -292,24 +286,4 @@ TEST_CASE_METHOD(LVGLTestFixture,
 
     // A still-armed tick would dispatch into the freed panel here.
     process_lvgl(50);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "Panel registry: clear does not run callbacks",
-                 "[shutdown][registry][panel-lifecycle]") {
-    auto& registry = StaticPanelRegistry::instance();
-    // destroy_all() lets a destroyer re-register through a lazy panel getter, so
-    // clear() is what leaves the registry empty.
-    registry.destroy_all();
-    registry.clear();
-
-    bool callback_ran = false;
-    registry.register_destroy("TestPanel", [&callback_ran]() { callback_ran = true; });
-
-    REQUIRE(registry.count() == 1);
-
-    // clear() removes entries WITHOUT running callbacks (used after destroy_all in soft restart)
-    registry.clear();
-
-    REQUIRE(registry.count() == 0);
-    REQUIRE_FALSE(callback_ran);
 }

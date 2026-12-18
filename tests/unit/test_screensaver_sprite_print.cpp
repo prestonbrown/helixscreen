@@ -3,6 +3,7 @@
 #include "ui_screensaver.h"
 
 #include "../lvgl_test_fixture.h"
+#include "../test_helpers/sample_checks.h"
 #include "../test_helpers/screensaver_bounce_test_access.h"
 #include "../test_helpers/screensaver_test_access.h"
 #include "platform_capabilities.h"
@@ -137,9 +138,7 @@ int extra_children(const BouncingPrinterScreensaver& ss) {
 
 } // namespace
 
-// ============================================================================
 // Bouncing printer and logo
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "the sprite fills with colour from the bottom as the print goes",
                  "[screensaver][bounce]") {
@@ -191,6 +190,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
                  "[screensaver][bounce]") {
     const bool logo = GENERATE(false, true);
     CAPTURE(logo);
+    helix::test::SampleChecks samples;
     auto ss = make_bounce(logo);
     ScreensaverStopOnExit<BouncingPrinterScreensaver> stop_on_exit{*ss};
 
@@ -213,7 +213,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
                 first = ss->confetti();
                 bursts++;
             }
-            REQUIRE(extra_children(*ss) <= 1);
+            SAMPLE_REQUIRE(samples, extra_children(*ss) <= 1, i);
         }
         // Its own timer never runs here, so the first burst is still alive.
         CHECK(bursts == 1);
@@ -226,12 +226,13 @@ TEST_CASE_METHOD(LVGLTestFixture,
         for (int round = 0; round < 3; round++) {
             CAPTURE(round);
             lv_obj_delete(ss->confetti());
-            REQUIRE(ss->confetti() == nullptr);
+            SAMPLE_REQUIRE(samples, ss->confetti() == nullptr, round);
             for (int i = 0; i < 15000 / 33 && ss->confetti() == nullptr; i++) {
                 advance_saver(*ss, 33);
             }
             CHECK(ss->confetti() != nullptr);
         }
+        samples.done(30000 / 33 + 3);
     }
 
     SECTION("the cheapest rung flashes green on every bounce instead") {
@@ -253,8 +254,9 @@ TEST_CASE_METHOD(LVGLTestFixture,
                 lv_color_eq(lv_obj_get_style_bg_color(overlay, LV_PART_MAIN), flash);
             flashes += (flashing && !was_flashing) ? 1 : 0;
             was_flashing = flashing;
-            REQUIRE(ss->confetti() == nullptr);
+            SAMPLE_REQUIRE(samples, ss->confetti() == nullptr, i);
         }
+        samples.done(30000 / 33);
         CHECK(flashes >= 3);
     }
 
@@ -312,20 +314,24 @@ TEST_CASE_METHOD(LVGLTestFixture, "a failed print tints the sprite red", "[scree
     const lv_color_t red = lv_color_make(helix::ui::kPrintFailed.r, helix::ui::kPrintFailed.g,
                                          helix::ui::kPrintFailed.b);
     // Steady through every wall it meets.
+    helix::test::SampleChecks samples;
     for (int i = 0; i < 20000 / 33; i++) {
         advance_saver(*ss, 33);
-        REQUIRE(lv_color_eq(lv_obj_get_style_image_recolor(ss->sprite(), LV_PART_MAIN), red));
-        REQUIRE(lv_obj_get_style_image_recolor_opa(ss->sprite(), LV_PART_MAIN) > LV_OPA_TRANSP);
+        SAMPLE_REQUIRE(samples,
+                       lv_color_eq(lv_obj_get_style_image_recolor(ss->sprite(), LV_PART_MAIN), red),
+                       i);
+        SAMPLE_REQUIRE(
+            samples, lv_obj_get_style_image_recolor_opa(ss->sprite(), LV_PART_MAIN) > LV_OPA_TRANSP,
+            i);
     }
+    samples.done(2 * (20000 / 33));
     // The picture keeps the progress the print reached.
     CHECK(lv_image_get_src(ss->sprite()) == ss->fill_art());
     check_fill(*ss->sprite_art(), *ss->fill_art(), fill_line(*ss->sprite_art(), 40));
     CHECK(ss->confetti() == nullptr);
 }
 
-// ============================================================================
 // Flying toasters
-// ============================================================================
 
 namespace {
 
@@ -443,6 +449,8 @@ TEST_CASE_METHOD(LVGLTestFixture, "a finished print pops toast", "[screensaver][
 
     std::vector<uint32_t> pop_starts;
     bool was_shown = false;
+    helix::test::SampleChecks samples;
+    size_t shown_frames = 0;
     for (uint32_t t = 33; t <= 9000; t += 33) {
         advance_saver(ss, 33);
         const bool shown = !lv_obj_is_hidden(pop);
@@ -466,8 +474,10 @@ TEST_CASE_METHOD(LVGLTestFixture, "a finished print pops toast", "[screensaver][
                 lv_obj_get_style_x(child, LV_PART_MAIN) == lv_obj_get_style_x(pop, LV_PART_MAIN) &&
                 lv_obj_get_style_y(child, LV_PART_MAIN) > lv_obj_get_style_y(pop, LV_PART_MAIN);
         }
-        REQUIRE(from_toaster);
+        shown_frames++;
+        SAMPLE_REQUIRE(samples, from_toaster, t);
     }
+    samples.done(shown_frames);
     REQUIRE(pop_starts.size() >= 2);
     for (size_t i = 1; i < pop_starts.size(); i++) {
         CHECK(pop_starts[i] - pop_starts[i - 1] >= 3000);
@@ -475,15 +485,15 @@ TEST_CASE_METHOD(LVGLTestFixture, "a finished print pops toast", "[screensaver][
 
     // No print, no pop.
     in = print_input(ClockPrintPhase::NONE, 0);
+    helix::test::SampleChecks idle;
     for (int i = 0; i < 4000 / 33; i++) {
         advance_saver(ss, 33);
-        REQUIRE(lv_obj_is_hidden(pop));
+        SAMPLE_REQUIRE(idle, lv_obj_is_hidden(pop), i);
     }
+    idle.done(4000 / 33);
 }
 
-// ============================================================================
 // Restarting on a finished print
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture,
                  "a bouncing saver restarted on a finished print, its old overlay not yet deleted, "

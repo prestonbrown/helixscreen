@@ -33,6 +33,9 @@ struct RunRequest {
     int tool_index = 0;
     int temp_c = 0;
     std::string extruder; ///< Klipper's name for the tool's extruder ("extruder", "extruder1")
+    /// PA_GET's reply prints before a test line's script returns; this long
+    /// after the script returned, a sweep that has no verdict ends the run.
+    uint32_t verdict_deadline_ms = 5000;
 };
 
 /// Every callback fires off the LVGL thread; route it through tok.defer.

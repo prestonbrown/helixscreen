@@ -30,6 +30,7 @@
 #include "app_globals.h"
 #include "config.h"
 #include "printer_fan_state.h"
+#include "printer_motion_state.h"
 #include "printer_state.h"
 
 #include <algorithm>
@@ -59,9 +60,7 @@ PrinterState& fresh_state() {
 
 } // namespace
 
-// ============================================================================
 // Initial State Tests - Document default initialization behavior
-// ============================================================================
 
 TEST_CASE("Fan characterization: initial values after init", "[characterization][fan][init]") {
     PrinterState& state = fresh_state();
@@ -77,9 +76,7 @@ TEST_CASE("Fan characterization: initial values after init", "[characterization]
     }
 }
 
-// ============================================================================
 // init_fans() Tests - Fan discovery and per-fan subject creation
-// ============================================================================
 
 TEST_CASE("Fan characterization: init_fans creates per-fan subjects",
           "[characterization][fan][init_fans]") {
@@ -136,9 +133,7 @@ TEST_CASE("Fan characterization: init_fans classifies each fan by its object nam
     }
 }
 
-// ============================================================================
 // Fan Speed Update Tests - JSON parsing and subject updates
-// ============================================================================
 
 TEST_CASE("Fan characterization: a status speed becomes a percent on the fan's subjects",
           "[characterization][fan][update][per-fan][faninfo]") {
@@ -181,6 +176,144 @@ TEST_CASE("Fan characterization: a status speed becomes a percent on the fan's s
     }
 }
 
+TEST_CASE("Main fan speed returns to the bare fan when the active tool names no fan",
+          "[fan][fan_state][tool_state]") {
+    lv_init_safe();
+
+    PrinterState& state = get_printer_state();
+    PrinterStateTestAccess::reset(state);
+    state.init_subjects(false);
+    auto& fans = state.fan_state();
+    fans.init_fans({"fan", "fan_generic T1_part_fan"});
+    // Both fans steady: a differential feed reports neither again.
+    state.update_from_status(
+        {{"fan", {{"speed", 0.3}}}, {"fan_generic T1_part_fan", {{"speed", 0.8}}}});
+    REQUIRE(lv_subject_get_int(fans.get_fan_speed_subject()) == 30);
+
+    fans.set_active_tool_fans("extruder1", "T1_part_fan");
+    REQUIRE(lv_subject_get_int(fans.get_fan_speed_subject()) == 80);
+
+    // T0 names no fan of its own, so the main speed reads the bare [fan] again.
+    fans.set_active_tool_fans("extruder", "");
+    CHECK(lv_subject_get_int(fans.get_fan_speed_subject()) == 30);
+
+    fans.set_active_tool_fans("", "");
+    fans.init_fans({});
+}
+
+TEST_CASE("Main fan speed ignores the bare fan while the active tool has its own part fan",
+          "[fan][fan_state][tool_state]") {
+    lv_init_safe();
+
+    PrinterState& state = get_printer_state();
+    PrinterStateTestAccess::reset(state);
+    state.init_subjects(false);
+    auto& fans = state.fan_state();
+    fans.init_fans({"fan", "fan_generic T1_part_fan"});
+    fans.set_active_tool_fans("extruder1", "T1_part_fan");
+
+    SECTION("bare fan reported after the tool fan") {
+        state.update_from_status({{"fan_generic T1_part_fan", {{"speed", 0.8}}}});
+        state.update_from_status({{"fan", {{"speed", 0.2}}}});
+    }
+    SECTION("bare fan reported before the tool fan") {
+        state.update_from_status({{"fan", {{"speed", 0.2}}}});
+        state.update_from_status({{"fan_generic T1_part_fan", {{"speed", 0.8}}}});
+    }
+    SECTION("both in one frame") {
+        state.update_from_status(
+            {{"fan", {{"speed", 0.2}}}, {"fan_generic T1_part_fan", {{"speed", 0.8}}}});
+    }
+
+    // The bare fan's reading arrived; only the main speed leaves it out.
+    REQUIRE(lv_subject_get_int(fans.get_fan_speed_subject("fan")) == 20);
+    CHECK(lv_subject_get_int(fans.get_fan_speed_subject()) == 80);
+
+    fans.set_active_tool_fans("", "");
+    fans.init_fans({});
+}
+
+TEST_CASE("Main fan speed follows the active tool's part fan over the configured one",
+          "[fan][fan_state][tool_state]") {
+    lv_init_safe();
+
+    PrinterState& state = get_printer_state();
+    PrinterStateTestAccess::reset(state);
+    state.init_subjects(false);
+    auto& fans = state.fan_state();
+
+    // The wizard left the part role on T0's fan; T1 is mounted. fan_generic
+    // fans report "speed", output_pin fans report "value".
+    struct Kind {
+        const char* t0;
+        const char* t1;
+        const char* field;
+    };
+    const Kind kind = GENERATE(Kind{"fan_generic T0_part_fan", "fan_generic T1_part_fan", "speed"},
+                               Kind{"output_pin fan0", "output_pin fan1", "value"});
+    CAPTURE(kind.t1);
+    FanRoleConfig roles;
+    roles.part_fan = kind.t0;
+    fans.init_fans({kind.t0, kind.t1}, roles);
+    fans.set_active_tool_fans("extruder1", kind.t1);
+
+    state.update_from_status({{kind.t1, {{kind.field, 0.6}}}});
+    CHECK(lv_subject_get_int(fans.get_fan_speed_subject()) == 60);
+
+    state.update_from_status({{kind.t0, {{kind.field, 0.3}}}});
+    REQUIRE(lv_subject_get_int(fans.get_fan_speed_subject(kind.t0)) == 30);
+    CHECK(lv_subject_get_int(fans.get_fan_speed_subject()) == 60);
+
+    fans.set_active_tool_fans("", "");
+    fans.init_fans({});
+}
+
+// A printer switch deinits the subjects and rebuilds the UI, and the UI built
+// then asks for the primary fans before the next printer's discovery runs.
+TEST_CASE("After a printer switch the primary fans name none of the previous printer's",
+          "[fan][fan_state][printer_switch]") {
+    lv_init_safe();
+
+    PrinterState& state = get_printer_state();
+    PrinterStateTestAccess::reset(state);
+    state.init_subjects(false);
+    auto& fans = state.fan_state();
+
+    // A toolchanger with T2 mounted.
+    FanRoleConfig toolchanger;
+    toolchanger.part_fan = "fan_generic T0_partfan";
+    toolchanger.hotend_fan = "heater_fan hotend_fan0";
+    toolchanger.aux_fan = "fan_generic BedFans";
+    fans.init_fans({"fan_generic BedFans", "fan_generic T0_partfan", "heater_fan hotend_fan0",
+                    "fan_generic T2_partfan", "heater_fan hotend_fan2"},
+                   toolchanger);
+    fans.set_heater_fans(
+        {{"heater_fan hotend_fan0", {"extruder"}}, {"heater_fan hotend_fan2", {"extruder2"}}});
+    fans.set_active_tool_fans("extruder2", "T2_partfan");
+    REQUIRE(fans.classify_primary_fans().part == "fan_generic T2_partfan");
+    REQUIRE(fans.classify_primary_fans().hotend == "heater_fan hotend_fan2");
+
+    state.deinit_subjects();
+    state.init_subjects(false);
+
+    const PrimaryFans before_discovery = fans.classify_primary_fans();
+    CHECK(before_discovery.part.empty());
+    CHECK(before_discovery.hotend.empty());
+    CHECK(before_discovery.aux.empty());
+    CHECK(fans.get_fans().empty());
+
+    FanRoleConfig single;
+    single.part_fan = "fan";
+    single.hotend_fan = "heater_fan power_fan";
+    fans.init_fans({"fan", "heater_fan power_fan", "fan_generic cavity_fan"}, single);
+    const PrimaryFans after_discovery = fans.classify_primary_fans();
+    CHECK(after_discovery.part == "fan");
+    CHECK(after_discovery.hotend == "heater_fan power_fan");
+    CHECK(after_discovery.aux == "fan_generic cavity_fan");
+
+    fans.init_fans({});
+}
+
 TEST_CASE("Fan characterization: each fan keeps its own speed, and the part fan turns off",
           "[characterization][fan][update][per-fan]") {
     PrinterState& state = fresh_state();
@@ -197,11 +330,9 @@ TEST_CASE("Fan characterization: each fan keeps its own speed, and the part fan 
     CHECK(lv_subject_get_int(state.fan_state().get_fan_speed_subject()) == 0);
 }
 
-// ============================================================================
 // max_power normalization — Klipper reports `speed` scaled by the fan's
 // configured max_power (last_fan_value = value * max_power). Divide it back out
 // so a fan running full-on reads 100%, matching Mainsail. (heater-fan 50% bug)
-// ============================================================================
 
 TEST_CASE("Fan max_power normalization", "[fan][update][max_power]") {
     PrinterState& state = fresh_state();
@@ -250,9 +381,7 @@ TEST_CASE("Fan max_power normalization", "[fan][update][max_power]") {
     }
 }
 
-// ============================================================================
 // Observer Notification Tests - Verify observers fire on fan changes
-// ============================================================================
 
 TEST_CASE("Fan characterization: observer fires when fan_speed changes",
           "[characterization][fan][observer]") {
@@ -357,9 +486,7 @@ TEST_CASE("Fan characterization: fans_version observer fires on init_fans",
     lv_observer_delete(observer);
 }
 
-// ============================================================================
 // Update Ignored Tests - Updates without init_fans or for unknown fans
-// ============================================================================
 
 TEST_CASE("Fan characterization: updates before init_fans", "[characterization][fan][no_init]") {
     PrinterState& state = fresh_state();
@@ -403,9 +530,7 @@ TEST_CASE("Fan characterization: update for undiscovered fan is ignored",
     }
 }
 
-// ============================================================================
 // Reset Cycle Tests - Verify behavior across reset_for_testing cycles
-// ============================================================================
 
 TEST_CASE("Fan characterization: per-fan subjects cleared on reset",
           "[characterization][fan][reset]") {
@@ -486,9 +611,7 @@ TEST_CASE("Fan characterization: reinitializing fans replaces previous subjects"
     REQUIRE(lv_subject_get_int(state.fan_state().get_fans_version_subject()) == 2);
 }
 
-// ============================================================================
 // Independence Tests - Verify fan updates don't affect other subjects
-// ============================================================================
 
 TEST_CASE("Fan characterization: fan update does not affect non-fan subjects",
           "[characterization][fan][independence]") {
@@ -533,9 +656,7 @@ TEST_CASE("Fan characterization: non-fan update does not affect fan subjects",
     REQUIRE(lv_subject_get_int(state.fan_state().get_fan_speed_subject("fan")) == 80);
 }
 
-// ============================================================================
 // Multiple Observer Tests - Verify observer isolation and independence
-// ============================================================================
 
 TEST_CASE("Fan characterization: observers on different fan subjects are independent",
           "[characterization][fan][observer][independence]") {
@@ -571,9 +692,7 @@ TEST_CASE("Fan characterization: observers on different fan subjects are indepen
     lv_observer_delete(per_fan_observer);
 }
 
-// ============================================================================
 // Edge Cases - Boundary values and unusual inputs
-// ============================================================================
 
 TEST_CASE("Fan characterization: edge cases and boundary values", "[characterization][fan][edge]") {
     PrinterState& state = fresh_state();
@@ -668,9 +787,7 @@ TEST_CASE("Fan characterization: fan with unusual name format", "[characterizati
     }
 }
 
-// ============================================================================
 // Init Ordering Tests - Verify init_fans must precede update_from_status
-// ============================================================================
 
 TEST_CASE("Fan characterization: init_fans before update populates per-fan speeds",
           "[characterization][fan][ordering]") {
@@ -728,9 +845,7 @@ TEST_CASE("Fan characterization: update before init_fans drops per-fan speeds",
     }
 }
 
-// ============================================================================
 // FanRoleConfig Tests - Configured fan role classification and naming
-// ============================================================================
 
 TEST_CASE("Fan role config: configured part fan classified as PART_COOLING", "[fan][role_config]") {
     PrinterState& state = fresh_state();
@@ -800,6 +915,75 @@ TEST_CASE("Fan role config: display name overrides from configured roles",
     SECTION("unconfigured fan uses auto-generated display name") {
         // "controller_fan driver_fan" not in any role config -> auto-generated
         REQUIRE(fans[4].display_name == "Driver Fan");
+    }
+}
+
+TEST_CASE(
+    "Fan role config: a role name another fan already shows also names the role fan's hardware",
+    "[fan][role_config][display_name]") {
+    PrinterState& state = fresh_state();
+
+    // The exhaust role sits on bento_mini while a fan named exhaust_fan has no role (#2245).
+    helix::FanRoleConfig roles;
+    roles.exhaust_fan = "fan_generic bento_mini";
+    state.fan_state().init_fans({"fan_generic exhaust_fan", "fan_generic bento_mini"}, roles);
+
+    auto name_of = [&](const std::string& object) {
+        for (const auto& fan : state.fan_state().get_fans()) {
+            if (fan.object_name == object) {
+                return fan.display_name;
+            }
+        }
+        return std::string("<missing>");
+    };
+
+    CHECK(name_of("fan_generic exhaust_fan") == "Exhaust Fan");
+    CHECK(name_of("fan_generic bento_mini") == "Exhaust Fan (Bento Mini Fan)");
+
+    SECTION("renaming the other fan gives the role fan its plain role name back") {
+        state.fan_state().rename_fan("fan_generic exhaust_fan", "Rear Exhaust");
+        CHECK(name_of("fan_generic exhaust_fan") == "Rear Exhaust");
+        CHECK(name_of("fan_generic bento_mini") == "Exhaust Fan");
+        state.fan_state().rename_fan("fan_generic exhaust_fan", "");
+        CHECK(name_of("fan_generic bento_mini") == "Exhaust Fan (Bento Mini Fan)");
+    }
+}
+
+TEST_CASE("Fan role config: a role fan is compared with the name the other fan actually shows",
+          "[fan][role_config][display_name]") {
+    PrinterState& state = fresh_state();
+
+    auto name_of = [&](const std::string& object) {
+        for (const auto& fan : state.fan_state().get_fans()) {
+            if (fan.object_name == object) {
+                return fan.display_name;
+            }
+        }
+        return std::string("<missing>");
+    };
+
+    SECTION("an unassigned chamber_fan shows its refined name, which no role label matches") {
+        helix::FanRoleConfig roles;
+        roles.chamber_fan = "fan_generic nevermore";
+        state.fan_state().init_fans({"temperature_fan chamber_fan", "fan_generic nevermore"},
+                                    roles);
+        REQUIRE(name_of("temperature_fan chamber_fan") == "Chamber Cooling Fan");
+        CHECK(name_of("fan_generic nevermore") == "Chamber Fan");
+    }
+
+    SECTION("a role fan whose own name is its role label gets no suffix repeating it") {
+        auto* config = Config::get_instance();
+        const std::string key = config->df() + "fans/names/fan_generic bento_mini";
+        const std::string orig = config->get<std::string>(key, "");
+        config->set(key, std::string("Exhaust Fan"));
+
+        helix::FanRoleConfig roles;
+        roles.exhaust_fan = "fan_generic exhaust_fan";
+        state.fan_state().init_fans({"fan_generic exhaust_fan", "fan_generic bento_mini"}, roles);
+        REQUIRE(name_of("fan_generic bento_mini") == "Exhaust Fan");
+        CHECK(name_of("fan_generic exhaust_fan") == "Exhaust Fan");
+
+        config->set(key, orig);
     }
 }
 
@@ -1295,9 +1479,7 @@ TEST_CASE("Fan characterization: custom display names from config",
     config->set(key1, orig1);
 }
 
-// ============================================================================
 // Task 4: FanRoleConfig::from_config with live fan list (auto-heal stale roles)
-// ============================================================================
 
 TEST_CASE("FanRoleConfig::from_config auto-heals stale part fan to live fan",
           "[characterization][fan][role][hwrole]") {
@@ -1354,7 +1536,6 @@ TEST_CASE("init_fans keeps [fan] when part role points to an absent object",
     REQUIRE(state.fan_state().get_fan_speed_subject("fan") != nullptr); // not skipped
 }
 
-// ============================================================================
 // #1181: update_fan_speed() must write the per-fan subject unconditionally,
 // never gated on the struct comparison.
 //
@@ -1364,7 +1545,6 @@ TEST_CASE("init_fans keeps [fan] when part role points to an absent object",
 // the subject when the struct also moves, so any divergence that did arise
 // would be permanent on a differential feed. The re-apply scenario that
 // actually caused #1181 is covered further down.
-// ============================================================================
 
 TEST_CASE("Fan subject is not gated on the struct comparison (#1181)",
           "[fan][reinit][subject_sync]") {
@@ -1415,7 +1595,6 @@ TEST_CASE("Fan subject always reflects latest update even when struct unchanged 
             60);
 }
 
-// ============================================================================
 // #1181: a re-init must not amnesia a fan that is still spinning.
 //
 // reapply_hardware_roles() calls init_fans() with the subscription already
@@ -1423,7 +1602,6 @@ TEST_CASE("Fan subject always reflects latest update even when struct unchanged 
 // steady speed reports nothing afterwards. If init_fans() zeroes speed_percent
 // and ever_ran, there is no event that ever restores them, so both the speed
 // readout and the part-fan classification stay wrong indefinitely.
-// ============================================================================
 
 TEST_CASE("Steady-speed fan survives a role re-apply with no new status update (#1181)",
           "[fan][reinit][subject_sync]") {
@@ -1507,9 +1685,7 @@ TEST_CASE("Promoted part fan survives a role re-apply (#1181)", "[fan][reinit][c
     REQUIRE(state.fan_state().classify_primary_fans().part == "fan_generic part_cooling");
 }
 
-// ============================================================================
 // Role display names
-// ============================================================================
 
 TEST_CASE("Fan role display names cover every assigned role", "[fan][roles][display]") {
     lv_init_safe();

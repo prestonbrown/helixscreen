@@ -1,6 +1,6 @@
 # Translation Contributor Guide
 
-HelixScreen currently ships in nine languages - English, German, Spanish, French, Italian, Japanese, Portuguese, Russian, and Chinese. Every one of them exists because someone sat down with a YAML file and a coffee and did the work.
+HelixScreen currently ships in nine languages - English, German, Spanish, French, Italian, Japanese, Portuguese, Russian, and Chinese - plus British English, a regional variant of English. Every one of them exists because someone sat down with a YAML file and a coffee and did the work.
 
 This doc is for people who want to improve an existing translation, fix a bad one, or add a language that isn't there yet. You don't need to write any code. You do need to know the language you're translating into well enough to make judgment calls - especially around domain terminology (3D printing is vocabulary-heavy).
 
@@ -13,16 +13,21 @@ For the *implementation* of the translation system - how strings get from YAML t
 | Locale | File | Status |
 |---|---|---|
 | `en` | `translations/en.yml` | Source of truth - English is the reference |
+| `en-GB` | `translations/en-GB.yml` | British English: a regional variant of `en` (see below) |
 | `de` | `translations/de.yml` | German |
 | `es` | `translations/es.yml` | Spanish |
 | `fr` | `translations/fr.yml` | French |
 | `it` | `translations/it.yml` | Italian |
 | `ja` | `translations/ja.yml` | Japanese |
+| `ko` | `translations/ko.yml` | Korean |
+| `pl` | `translations/pl.yml` | Polish |
 | `pt` | `translations/pt.yml` | Portuguese |
 | `ru` | `translations/ru.yml` | Russian |
+| `tr` | `translations/tr.yml` | Turkish |
+| `nl` | `translations/nl.yml` | Dutch |
 | `zh` | `translations/zh.yml` | Chinese (Simplified) |
 
-All files have identical keys (every key in `en.yml`, about 4,900 strings) and differ only in their translated values. If English adds a new string, `make translation-sync` propagates the key to every other language file with an empty value, which marks it as needing a translation.
+All files have identical keys (every key in `en.yml`, about 4,900 strings) and differ only in their translated values. If English adds a new string, `make translation-sync` propagates the key to every other language file with an empty value, which marks it as needing a translation. In a regional variant such as `en-GB.yml` an empty value means something else: the string inherits its base language's text.
 
 ---
 
@@ -58,12 +63,22 @@ Rules:
 - **The value is the translated string** in the target language.
 - **Format specifiers** (`%d`, `%u`, `%lu`, `%s`, `%.2f`, `{0}`, `{count}`) must be preserved exactly. Change their *position* to fit grammar if needed, but don't rename or remove them.
 - **Trailing/leading whitespace** in the key is significant. `" elapsed · "` with the spaces is a different key than `"elapsed ·"`.
+- **One line per string.** Keep each `key: value` pair on a single line, however long. The files are kept in the exact shape Weblate writes them in, and a check on every pull request names the first line that is not (`make translation-normalize` fixes it if you have the dev environment).
 
 ---
 
 ## Improving an existing translation
 
 If a string is translated awkwardly, plainly wrong, or inconsistent with how that term is used elsewhere in HelixScreen, you can fix it. This is the most common contribution to HelixScreen and the lowest-friction one - you don't need to install anything, clone the repo, or run any commands. You can do the whole thing from your browser in a few minutes.
+
+### On Weblate
+
+HelixScreen's translations are on [Hosted Weblate](https://hosted.weblate.org/projects/helixscreen/), where you translate in a web form with the English text, the glossary and other languages' versions beside each string, and no YAML at all. Sign in, pick your language and start on any string. Weblate turns your work into a pull request against this repository, and a maintainer reviews and merges it like any other. A translation that drops or changes a format field such as `%d` or `{}` cannot be saved there.
+
+Two kinds of string stay outside Weblate and are edited on GitHub instead:
+
+- **Plural forms.** Weblate shows a count string's general (`other`) form like any other string. Its `one:` / `few:` / `many:` forms live in `translations/plurals/<lang>.yml`, which Weblate never sees; fix those in the file as described below.
+- **British English** (`en-GB`) and any other regional variant. In a variant an empty value means "use the base language's text", which Weblate cannot express. See [Adding a regional variant](#adding-a-regional-variant).
 
 ### The fast path: fix one string on github.com
 
@@ -76,8 +91,12 @@ If a string is translated awkwardly, plainly wrong, or inconsistent with how tha
    | French | [translations/fr.yml](https://github.com/prestonbrown/helixscreen/blob/main/translations/fr.yml) |
    | Italian | [translations/it.yml](https://github.com/prestonbrown/helixscreen/blob/main/translations/it.yml) |
    | Japanese | [translations/ja.yml](https://github.com/prestonbrown/helixscreen/blob/main/translations/ja.yml) |
+   | Korean | [translations/ko.yml](https://github.com/prestonbrown/helixscreen/blob/main/translations/ko.yml) |
+   | Polish | [translations/pl.yml](https://github.com/prestonbrown/helixscreen/blob/main/translations/pl.yml) |
    | Portuguese | [translations/pt.yml](https://github.com/prestonbrown/helixscreen/blob/main/translations/pt.yml) |
    | Russian | [translations/ru.yml](https://github.com/prestonbrown/helixscreen/blob/main/translations/ru.yml) |
+   | Turkish | [translations/tr.yml](https://github.com/prestonbrown/helixscreen/blob/main/translations/tr.yml) |
+   | Dutch | [translations/nl.yml](https://github.com/prestonbrown/helixscreen/blob/main/translations/nl.yml) |
    | Chinese | [translations/zh.yml](https://github.com/prestonbrown/helixscreen/blob/main/translations/zh.yml) |
 
 2. **Click the pencil icon** ✏️ at the top-right of the file view. You'll need a GitHub account (free, takes two minutes). If you've never edited this repo before, GitHub will quietly fork it for you and drop you into an in-browser editor - there's nothing to set up.
@@ -95,7 +114,7 @@ If a string is translated awkwardly, plainly wrong, or inconsistent with how tha
    - Keep the surrounding `"` quotes and the `:` separator.
    - Keep any format placeholders - `%d`, `%s`, `%u`, `%lu`, `%.2f`, `{count}`, `{0}` - exactly as they appear. You can *move* them in the string to fit your language's grammar, but don't rename or remove them.
    - Keep leading/trailing spaces inside the quotes if they're already there. They're usually deliberate (alignment, punctuation spacing).
-   - If the value is split across multiple lines (a `one:` / `few:` / `many:` / `other:` block), it's a plural form - see [TRANSLATION_SYSTEM.md § Plural Rules](TRANSLATION_SYSTEM.md#plural-rules).
+   - A count string's `one:` / `few:` / `many:` forms are in `translations/plurals/<lang>.yml`, under the same key - see [TRANSLATION_SYSTEM.md § Plural Rules](TRANSLATION_SYSTEM.md#plural-rules).
 
 5. **Scroll to the bottom** and find the "Commit changes" box. Fill it in:
    - **Commit title:** `i18n(<lang>): fix <short description>` - for example, `i18n(de): fix Print Time wording`.
@@ -130,13 +149,15 @@ If you don't want to set up git but still need to make a lot of edits, you can a
 
 If you want to add a language HelixScreen doesn't ship with yet:
 
+A new language starts here in git, not on Weblate: the app needs a plural rule, a Settings entry and sometimes font coverage before the language can be selected (see [TRANSLATION_SYSTEM.md § Weblate](TRANSLATION_SYSTEM.md#new-languages)). If you would rather translate on Weblate, open an issue asking for the language; once a maintainer has added the empty file, it appears on Weblate ready to translate.
+
 ### Step 1: Copy `en.yml` to your new locale
 
 ```bash
 cp translations/en.yml translations/<locale>.yml
 ```
 
-Use the [ISO 639-1 code](https://en.wikipedia.org/wiki/List_of_ISO_639-1_codes) for `<locale>` - `pl` for Polish, `ko` for Korean, `nl` for Dutch, etc. For variants (`pt-BR` vs `pt-PT`), open an issue first - HelixScreen doesn't currently support locale variants, and adding one has implications.
+Use the [ISO 639-1 code](https://en.wikipedia.org/wiki/List_of_ISO_639-1_codes) for `<locale>` - `pl` for Polish, `ko` for Korean, `nl` for Dutch, etc. For a regional variant of a language that already ships (`pt-BR` beside `pt`, `en-GB` beside `en`), follow [Adding a regional variant](#adding-a-regional-variant) instead: it is much less work.
 
 ### Step 2: Change `locale:` at the top
 
@@ -154,28 +175,43 @@ This is a significant undertaking - realistically 10–20 hours for a solo trans
 
 ### Step 4: Handle plural forms (if your language needs them)
 
-Most entries are flat `"key": "value"` pairs. But for entries that describe a count of something, some languages need plural variants. HelixScreen supports the [CLDR plural categories](https://cldr.unicode.org/index/cldr-spec/plural-rules) (`zero`, `one`, `two`, `few`, `many`, `other`).
+Most entries are flat `"key": "value"` pairs. But for entries that describe a count of something, some languages need plural variants. HelixScreen asks for four of the [CLDR plural categories](https://cldr.unicode.org/index/cldr-spec/plural-rules): `one`, `few`, `many` and `other`. A `zero:` or `two:` form a language file carries is generated but never shown.
 
-Count strings come as an English pair: a singular key (`"1 print"`) used for exactly one, and a plural key (`"{} prints"`) for every other count. Russian example from `translations/ru.yml`:
+Count strings come as an English pair: a singular key (`"1 print"`) used for exactly one, and a plural key (`"{} prints"`) for every other count. In `translations/ru.yml` the plural key holds the `other` form, and `translations/plurals/ru.yml` holds the rest:
 
 ```yaml
+# translations/ru.yml
 "1 print": "1 печать"
+"{} prints": "{} печати"   # other: used for any category you leave out
+
+# translations/plurals/ru.yml
 "{} prints":
   one: "{} печать"     # 21, 31, 101...
   few: "{} печати"     # 2-4, 22-24...
   many: "{} печатей"   # 0, 5-20, 25-30...
-  other: "{} печати"   # required: used for any category you leave out
 ```
 
-If your language has plural variation and the string is count-dependent, convert the plural key's value from a flat string to the nested form above. Only keys the code passes to `helix::ui::tr_plural()` read the nested forms; ask in your PR if a count string you need is still a plain `lv_tr()`. See [TRANSLATION_SYSTEM.md § Plural Rules](TRANSLATION_SYSTEM.md#plural-rules) for which categories apply to your language.
+If your language has plural variation and the string is count-dependent, add the plural key with its extra forms to `translations/plurals/<lang>.yml` (start the file with `locale: <lang>` and `translations:`, like the locale file). Writing the whole `one:`/`other:` block into the locale file also works: `make translation-normalize` moves it there for you. Only keys the code passes to `helix::ui::tr_plural()` read the nested forms; ask in your PR if a count string you need is still a plain `lv_tr()`. See [TRANSLATION_SYSTEM.md § Plural Rules](TRANSLATION_SYSTEM.md#plural-rules) for which categories apply to your language.
 
 Languages that need this most heavily: Russian, Polish, Arabic, Czech, and most Slavic languages. English, German, Spanish, French, and Italian get away with `one`/`other` only. Japanese and Chinese have no plural inflection at all - flat strings are fine.
 
 ### Step 5: Register the language in code
 
-Registration lives in `src/system/system_settings_manager.cpp` (the `kLanguageOptionsText` list and `language_code_to_index`) and `src/ui/wizard/ui_wizard_language_chooser.cpp` (the first-run language picker). Open a PR without these changes - we'll guide you through the small code additions during review. The YAML file is the heavy lift; the registration is a few lines.
+Registration lives in `src/settings/system_settings_manager.cpp` (the `kLanguageOptionsText` list and `language_code_to_index`) and `src/ui/wizard/ui_wizard_language_chooser.cpp` (the first-run language picker). Open a PR without these changes - we'll guide you through the small code additions during review. The YAML file is the heavy lift; the registration is a few lines.
 
 ---
+
+## Adding a regional variant
+
+A regional variant is a language that already ships, written the way one region writes it: British English beside English, Brazilian Portuguese beside Portuguese. The locale code is the language, a hyphen and the region's [ISO 3166 code](https://en.wikipedia.org/wiki/ISO_3166-1_alpha-2), in that case: `en-GB`, `pt-BR`.
+
+A variant file holds every key, like any other locale, but **only the strings the region writes differently get a value. Leave every other value empty: an empty value inherits the base language's text.** That keeps the file honest (every value in it is a real regional difference) and means a new English string needs nothing from the variant until it has a regional spelling. `translations/en-GB.yml` is the worked example: about 100 values out of 4,900 keys.
+
+1. Create `translations/<lang>-<REGION>.yml` holding every key of `en.yml` with an empty value, and set `locale: <lang>-<REGION>` at the top.
+2. Fill in only the strings that differ. The same rules apply as for any translation: keep placeholders, G-code, Klipper and Moonraker names, product names, file names and units exactly as they are, and keep capitalization and punctuation the same as the base.
+3. Register the code. A variant sits in `SystemSettingsManager`'s language list right after its base and is named in its own words, such as "English (UK)". [TRANSLATION_SYSTEM.md § Regional Variants](TRANSLATION_SYSTEM.md#regional-variants) lists the places, including the date order and clock defaults if the region's differ from the base language's.
+
+The coverage report counts an inherited string as translated and shows how many the variant defines itself.
 
 ## What NOT to translate
 

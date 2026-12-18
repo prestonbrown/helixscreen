@@ -3,7 +3,7 @@
     <template v-if="data">
       <div class="chart-section">
         <h3>Crash Clusters</h3>
-        <ChartCaption :text="`Sample-weighted crash reports grouped by signal, fault code, version and board, ${span}, largest first; click a row to filter on its version and board`" />
+        <ChartCaption :text="`Sample-weighted crash reports grouped by signal, fault code, version, board and first in-binary frame, ${span}, largest first; click a row to filter on its version and board`" />
         <NoData v-if="data.crash_clusters.length === 0" :not-applicable="data.not_applicable.crashes" />
         <div v-else class="table-wrapper">
           <table class="data-table">
@@ -11,6 +11,7 @@
               <tr>
                 <th>Signal</th>
                 <th>Fault code</th>
+                <th>Frame</th>
                 <th>Version</th>
                 <th>Board</th>
                 <th>Crashes</th>
@@ -27,6 +28,7 @@
               >
                 <td><span class="badge" :class="signalClass(c.signal)">{{ c.signal || '-' }}</span></td>
                 <td class="mono">{{ c.fault_code || '-' }}</td>
+                <td class="mono">{{ c.frame || '-' }}</td>
                 <td><span class="badge version">{{ c.version || '-' }}</span></td>
                 <td>{{ c.board || '-' }}</td>
                 <td class="mono">{{ c.count.toLocaleString() }}</td>

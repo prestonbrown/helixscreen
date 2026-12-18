@@ -11,6 +11,7 @@
 #include "core/static_subject_registry.h"
 #include "filament_sensor_manager.h"
 #include "print_lifecycle_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "standard_macros.h"
 

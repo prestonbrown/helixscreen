@@ -16,15 +16,20 @@
 #include "../test_helpers/scoped_language.h"
 #include "../test_helpers/seeded_override.h"
 #include "../test_helpers/toolchanger_test_helper.h"
+#include "../ui_test_utils.h"
 #include "ams_backend_indx.h"
 #include "ams_error_bridge.h"
 #include "ams_state.h"
+#include "fault_surface_correlation.h"
 #include "filament_accounting.h"
+#include "gcode_error_router.h"
 #include "macro_param_cache.h"
+#include "moonraker_api.h"
 #include "moonraker_client_mock.h"
 #include "printer_discovery.h"
 #include "printer_state.h"
 #include "recovery_modal_presenter.h"
+#include "rpc_error_correlation.h"
 
 #include <any>
 #include <string>
@@ -172,7 +177,7 @@ TEST_CASE_METHOD(IndxFixture,
     CHECK(b.get_system_info().operation_detail.find("mal engagé") != std::string::npos);
 
     b.feed(json{{"save_variables", {{"variables", {{"seat_suspect", -1}}}}},
-                {"gcode_macro TOOL_POSITIONS", {{"docks_calibrated", false}}}});
+                {"indx_api", {{"screen", {{"docks_calibrated", false}}}}}});
     CHECK_FALSE(b.current_error().has_value());
     CHECK_FALSE(b.change_tool(1).success());
     CHECK(b.sent().empty());
@@ -351,9 +356,7 @@ TEST_CASE_METHOD(IndxFixture, "INDX backend: a frame that changes nothing is not
     CHECK(events == after_first + 1);
 }
 
-// ============================================================================
 // Device actions
-// ============================================================================
 
 namespace {
 
@@ -493,7 +496,7 @@ TEST_CASE_METHOD(IndxFixture, "INDX device: seat a tool by hand", "[ams][indx][d
     HeatedIndx b;
     b.set_discovery(discover(indx_objects(6, kPhase3Macros), 6));
     b.feed(json{{"save_variables", {{"variables", {{"active_tool", -1}, {"seat_suspect", 2}}}}},
-                {"gcode_macro TOOL_POSITIONS", {{"docks_calibrated", false}}}});
+                {"indx_api", {{"screen", {{"docks_calibrated", false}}}}}});
     const auto actions = b.get_device_actions();
     const auto* seat = find_action(actions, "seat_by_hand");
     REQUIRE(seat != nullptr);
@@ -651,9 +654,50 @@ TEST_CASE_METHOD(IndxFixture, "INDX device: a calibration reports when it ends",
     }
 }
 
-// ============================================================================
+// A custom CHANGE_TOOL may refuse (one that never homes inside a change). The
+// change is sent as is, and the refusal reaches the user whole: its last words
+// say what to do. Real MoonrakerAPI, mock client and GcodeErrorRouter.
+TEST_CASE_METHOD(LVGLTestFixture, "INDX: a CHANGE_TOOL refusal reaches the user in full",
+                 "[ams][indx][toolchange][errors]") {
+    const std::string refusal = "CHANGE_TOOL refused: XYZ is not homed. Inspect the printer and "
+                                "run G28 deliberately before changing tools.";
+    rpc_error_correlation::clear_for_test();
+    fault_surface_correlation::clear_for_test();
+    MoonrakerClientMock client{MoonrakerClientMock::PrinterType::VORON_24};
+    helix::PrinterState state;
+    state.init_subjects(false);
+    state.set_klippy_state_sync(KlippyState::READY);
+    client.connect("ws://mock/websocket", []() {}, []() {});
+    MoonrakerAPI api{client, state};
+    {
+        RecordingIndx b{&api, &client};
+        b.set_discovery(discover(indx_objects()));
+        b.feed(active(0));
+        helix::ui::RecoveryModalPresenter presenter(&api);
+        GcodeErrorRouter router(&api, &client, presenter);
+        std::vector<std::string> errors;
+        helix::ui::set_test_notification_error_hook(
+            [&errors](const std::string& m) { errors.push_back(m); });
+
+        // Klipper's order: the `!!` copy reaches the console, then the rpc fails.
+        client.force_next_gcode_console_reply("T1", "!! " + refusal);
+        client.force_next_gcode_error(MoonrakerErrorType::JSON_RPC_ERROR, refusal, "T1");
+        REQUIRE(b.change_tool(1).success());
+        helix::ui::UpdateQueue::instance().drain();
+        process_lvgl(400);
+        helix::ui::UpdateQueue::instance().drain();
+
+        CHECK(errors == std::vector<std::string>{refusal});
+        helix::ui::set_test_notification_error_hook(nullptr);
+    }
+    client.stop_temperature_simulation();
+    client.disconnect();
+    MacroParamCache::instance().clear();
+    rpc_error_correlation::clear_for_test();
+    fault_surface_correlation::clear_for_test();
+}
+
 // Seat-fault recovery
-// ============================================================================
 
 TEST_CASE_METHOD(IndxFixture,
                  "INDX recovery: a half-seated tool offers seat and remove behind confirms",
@@ -687,9 +731,7 @@ TEST_CASE_METHOD(IndxFixture,
     CHECK_FALSE(b.current_error().has_value());
 }
 
-// ============================================================================
 // Batch Load
-// ============================================================================
 
 namespace {
 
@@ -768,9 +810,7 @@ TEST_CASE_METHOD(IndxFixture, "INDX batch: no LOAD_FILAMENT, no batch", "[ams][i
     CHECK(b.max_heads_per_filament_op() == 1);
 }
 
-// ============================================================================
 // Heater-model follow-up after a material edit
-// ============================================================================
 
 namespace {
 
@@ -959,10 +999,24 @@ TEST_CASE_METHOD(IndxFixture, "INDX recovery: a half-seated tool holds the ERROR
     b.set_discovery(discover(indx_objects(4, kPhase3Macros)));
     b.feed(active(0));
     CHECK(b.get_current_action() == AmsAction::IDLE);
+    REQUIRE(b.change_tool(2).success());
+    REQUIRE(b.get_current_action() == AmsAction::SELECTING);
+
+    // The fault lands while the change is in flight.
     b.feed(json{{"save_variables", {{"variables", {{"seat_suspect", 2}}}}}});
     CHECK(b.get_current_action() == AmsAction::ERROR);
     CHECK_THAT(b.get_system_info().operation_detail,
                Catch::Matchers::ContainsSubstring("half seated"));
+
+    // The change ends and the fault stays the machine's answer: the frame says
+    // the tool is mounted, the macro's reply is refused, Klipper restarts.
+    b.feed(json{{"save_variables", {{"variables", {{"active_tool", 2}, {"seat_suspect", 2}}}}}});
+    CHECK(b.get_current_action() == AmsAction::ERROR);
+    b.reject_last_send(MoonrakerErrorType::JSON_RPC_ERROR, "swap failed");
+    CHECK(b.get_current_action() == AmsAction::ERROR);
+    b.on_klipper_restarted();
+    CHECK(b.get_current_action() == AmsAction::ERROR);
+
     b.feed(json{{"save_variables", {{"variables", {{"seat_suspect", -1}}}}}});
     CHECK(b.get_current_action() == AmsAction::IDLE);
 }
@@ -1010,12 +1064,11 @@ TEST_CASE_METHOD(IndxFixture, "INDX batch: a no-hotend row reads like the other 
     CHECK(ops.load_reason.find("Tool") == std::string::npos);
 
     helix::ui::BatchFilamentModal::HeadRowText text;
-    text.head_noun = helix::ui::LaneNoun::Tool;
     text.slot_noun = helix::ui::LaneNoun::Slot;
     text.head = 5;
     text.slot = 5;
     text.reason = ops.load_reason;
-    CHECK(helix::ui::BatchFilamentModal::head_row_label(text) == "Tool 6 (No hotend)");
+    CHECK(helix::ui::BatchFilamentModal::head_row_label(b, text) == "6 (No hotend)");
 }
 
 TEST_CASE_METHOD(IndxFixture, "INDX device: a new offset beside an unchanged reading is news",
@@ -1030,9 +1083,7 @@ TEST_CASE_METHOD(IndxFixture, "INDX device: a new offset beside an unchanged rea
     CHECK(events == after_first + 1);
 }
 
-// ============================================================================
 // Lane truth: T<n>.spool_id is the firmware's link for the tool.
-// ============================================================================
 
 TEST_CASE_METHOD(IndxFixture, "INDX lane truth: a link is written to the tool's spool_id variable",
                  "[ams][indx][lane_truth]") {

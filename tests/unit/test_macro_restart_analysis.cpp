@@ -162,7 +162,6 @@ TEST_CASE("The confirmation gate covers both literal names and wrappers", "[macr
     CHECK_FALSE(is_dangerous_macro("PRINT_START", hw));
 }
 
-// ---------------------------------------------------------------------------
 // The other half of #1345: what the user is TOLD when the macro runs.
 //
 // Flagging the macro got it a confirmation dialog. It did not change the
@@ -176,7 +175,6 @@ TEST_CASE("The confirmation gate covers both literal names and wrappers", "[macr
 // classify_macro_rpc_failure() is the seam. It has to absorb the dropped rpc
 // WITHOUT absorbing Klipper's own rejections, which arrive through the same
 // JSON-RPC channel.
-// ---------------------------------------------------------------------------
 
 namespace {
 
@@ -207,7 +205,6 @@ TEST_CASE("The same error from a macro that does NOT restart is still a failure"
     REQUIRE(verdict == MacroFailureReport::Error);
 }
 
-// ---------------------------------------------------------------------------
 // Restart vs halt: what the user is promised once the rpc comes back dropped.
 //
 // Both families take the host away mid-command, so both absorb the false
@@ -216,7 +213,6 @@ TEST_CASE("The same error from a macro that does NOT restart is still a failure"
 // dialog while it does; a halt sits there until someone intervenes, so the
 // dialog is exactly what the user needs and "Firmware restarting..." promises a
 // recovery that is not coming.
-// ---------------------------------------------------------------------------
 
 TEST_CASE("A dropped rpc from a halting macro is a halt, not a restart", "[macro][restart][halt]") {
     REQUIRE(classify_macro_rpc_failure(MacroHostEffect::Halts, klippy_disconnect_error()) ==

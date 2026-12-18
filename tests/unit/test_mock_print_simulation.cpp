@@ -34,9 +34,7 @@
 using namespace helix;
 using MockPrintPhase = MoonrakerClientMock::MockPrintPhase;
 
-// ============================================================================
 // Test Fixture for Print Simulation Testing
-// ============================================================================
 
 /**
  * @brief Test fixture specialized for print simulation testing
@@ -214,9 +212,7 @@ class MockPrintTestFixture {
     std::vector<json> notifications_;
 };
 
-// ============================================================================
 // Helper to extract print state from notification
-// ============================================================================
 
 static std::string get_print_state_from_notification(const json& n) {
     if (!n.contains("params") || !n["params"].is_array() || n["params"].empty()) {
@@ -230,9 +226,7 @@ static std::string get_print_state_from_notification(const json& n) {
     return status["print_stats"]["state"].get<std::string>();
 }
 
-// ============================================================================
 // Phase State Machine Tests [print][phase]
-// ============================================================================
 
 // DEFERRED: Mock print tests crash with SIGSEGV during fixture destruction
 // Similar to CommandSequencer - mock lifecycle management issue
@@ -374,9 +368,7 @@ TEST_CASE("Mock print phase state machine transitions", "[print][phase][slow]") 
     }
 }
 
-// ============================================================================
 // Speedup Factor Tests [print][speedup]
-// ============================================================================
 
 TEST_CASE("Mock print speedup factor behavior", "[print][speedup][slow]") {
     MockPrintTestFixture fixture;
@@ -453,9 +445,7 @@ TEST_CASE("Mock print speedup factor behavior", "[print][speedup][slow]") {
     }
 }
 
-// ============================================================================
 // Metadata Extraction Tests [print][metadata]
-// ============================================================================
 
 TEST_CASE("Mock print metadata extraction from G-code", "[print][metadata][slow]") {
     MockPrintTestFixture fixture;
@@ -524,9 +514,7 @@ TEST_CASE("Mock print metadata extraction from G-code", "[print][metadata][slow]
     }
 }
 
-// ============================================================================
 // Unified Handler Tests [print][handlers]
-// ============================================================================
 
 TEST_CASE("Mock print G-code and API produce identical behavior", "[print][handlers][slow]") {
     MockPrintTestFixture fixture1;
@@ -596,9 +584,7 @@ TEST_CASE("Mock print G-code and API produce identical behavior", "[print][handl
     }
 }
 
-// ============================================================================
 // Progress and Layer Tracking Tests [print][progress]
-// ============================================================================
 
 TEST_CASE("Mock print progress and layer tracking", "[print][progress][slow]") {
     MockPrintTestFixture fixture;
@@ -736,9 +722,7 @@ TEST_CASE("Mock print progress and layer tracking", "[print][progress][slow]") {
     }
 }
 
-// ============================================================================
 // Thermal Phase Tests [print][thermal]
-// ============================================================================
 
 TEST_CASE("Mock print thermal phase behavior", "[print][thermal][slow]") {
     MockPrintTestFixture fixture;
@@ -854,9 +838,7 @@ TEST_CASE("Mock print thermal phase behavior", "[print][thermal][slow]") {
     }
 }
 
-// ============================================================================
 // Status Notification Tests [print][notifications]
-// ============================================================================
 
 TEST_CASE("Mock print status notifications match Moonraker format",
           "[print][notifications][slow]") {
@@ -983,9 +965,7 @@ TEST_CASE("Mock print status notifications match Moonraker format",
     }
 }
 
-// ============================================================================
 // Edge Cases and Error Handling Tests [print][edge_cases]
-// ============================================================================
 
 TEST_CASE("Mock print edge cases and error handling", "[print][edge_cases][slow]") {
     MockPrintTestFixture fixture;
@@ -1109,9 +1089,7 @@ TEST_CASE("Mock print edge cases and error handling", "[print][edge_cases][slow]
     }
 }
 
-// ============================================================================
 // Pause/Resume Behavior Tests [print][pause_resume]
-// ============================================================================
 
 TEST_CASE("Mock print pause/resume detailed behavior", "[print][pause_resume][slow]") {
     MockPrintTestFixture fixture;
@@ -1176,9 +1154,7 @@ TEST_CASE("Mock print pause/resume detailed behavior", "[print][pause_resume][sl
     }
 }
 
-// ============================================================================
 // Capture Replay Cursor
-// ============================================================================
 
 TEST_CASE("MoonrakerClientMock: the replay cursor scales with the speedup",
           "[mock][print][replay][simclock]") {

@@ -5,7 +5,7 @@
 // and <string> constants, plus the validator for responsive constant sets.
 
 #include "core/data_root_resolver.h"
-#include "core/text_io.h"
+#include "core/file_io.h"
 #include "helix-xml/src/libs/expat/expat.h"
 #include "theme_manager.h"
 #include "theme_manager_internal.h"
@@ -27,14 +27,14 @@
 #include <unordered_map>
 #include <vector>
 
-namespace helix::theme_detail {
+namespace helix::theme::detail {
 
 const char* ui_xml_dir() {
     static const std::string dir = helix::asset_path("ui_xml");
     return dir.c_str();
 }
 
-} // namespace helix::theme_detail
+} // namespace helix::theme::detail
 
 // Helper: check if string ends with suffix
 static bool ends_with_suffix(const char* str, const char* suffix) {
@@ -216,7 +216,7 @@ std::shared_ptr<const XmlTokens> file_tokens(const char* filepath) {
 
 } // namespace
 
-int64_t helix::theme_detail::set_token_racy_window_ns(int64_t ns) {
+int64_t helix::theme::detail::set_token_racy_window_ns(int64_t ns) {
     return g_racy_window_ns.exchange(ns, std::memory_order_relaxed);
 }
 
@@ -265,7 +265,6 @@ void theme_manager_parse_xml_file_for_suffix(
 std::vector<std::string> theme_manager_find_xml_files(const char* directory, bool recursive) {
     std::vector<std::string> result;
 
-    // Handle NULL directory gracefully
     if (!directory) {
         spdlog::trace("[Theme] find_xml_files: NULL directory");
         return result;
@@ -315,7 +314,7 @@ theme_manager_parse_all_xml_for_element(const char* directory, const char* eleme
     // enabled, carries this element type, and the caller wants the canonical
     // ui_xml dir (tests, alternate dirs and uncovered types always scan live).
     if (helix::theme_tokens::answers_from_table(helix::theme_tokens::enabled(), element_type,
-                                                directory, helix::theme_detail::ui_xml_dir())) {
+                                                directory, helix::theme::detail::ui_xml_dir())) {
         return helix::theme_tokens::for_element(element_type);
     }
     std::unordered_map<std::string, std::string> token_values;
@@ -331,13 +330,12 @@ theme_manager_parse_all_xml_for_suffix(const char* directory, const char* elemen
                                        const char* suffix) {
     // Build-time token table: same fast-path guard as _for_element above.
     if (helix::theme_tokens::answers_from_table(helix::theme_tokens::enabled(), element_type,
-                                                directory, helix::theme_detail::ui_xml_dir())) {
+                                                directory, helix::theme::detail::ui_xml_dir())) {
         return helix::theme_tokens::for_suffix(element_type, suffix);
     }
 
     std::unordered_map<std::string, std::string> token_values;
 
-    // Get sorted list of all XML files
     std::vector<std::string> files = theme_manager_find_xml_files(directory);
 
     // Parse each file in alphabetical order (last-wins via map overwrite)
@@ -396,7 +394,6 @@ std::vector<std::string> theme_manager_validate_constant_sets(const char* direct
             base_names.erase(border_radius);
         }
 
-        // Check for incomplete sets (_small/_medium/_large must be complete)
         for (const auto& [base_name, flags] : base_names) {
             if (flags != 7) { // Not all three present (111 in binary)
                 std::vector<std::string> found;
@@ -436,7 +433,6 @@ std::vector<std::string> theme_manager_validate_constant_sets(const char* direct
             }
         }
 
-        // Warn about _tiny tokens without corresponding _small (likely a typo)
         for (const auto& [name, _] : tiny_tokens) {
             if (small_tokens.find(name) == small_tokens.end()) {
                 warnings.push_back("Token '" + name +
@@ -450,7 +446,6 @@ std::vector<std::string> theme_manager_validate_constant_sets(const char* direct
         auto light_tokens = suffix_tokens("color", "_light");
         auto dark_tokens = suffix_tokens("color", "_dark");
 
-        // Collect all base names that have at least one theme suffix
         std::unordered_map<std::string, int> base_names;
         for (const auto& [name, _] : light_tokens) {
             base_names[name] |= 1; // bit 0 = _light
@@ -459,7 +454,6 @@ std::vector<std::string> theme_manager_validate_constant_sets(const char* direct
             base_names[name] |= 2; // bit 1 = _dark
         }
 
-        // Check for incomplete pairs
         for (const auto& [base_name, flags] : base_names) {
             if (flags != 3) { // Not both present (11 in binary)
                 if (flags == 1) {

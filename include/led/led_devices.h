@@ -42,12 +42,19 @@ constexpr uint32_t kPre11DefaultColorPresets[] = {0xFFFFFF, 0xFFD700, 0xFF6B35, 
 /// @p saved, unless it is empty or the untouched pre-1.1 default.
 std::vector<uint32_t> migrate_color_presets(const std::vector<uint32_t>& saved);
 
-/// The printer's main light: the first NATIVE or OUTPUT_PIN device whose Klipper
-/// object name (the id after its type prefix) is chamber_light, chamber_LED,
-/// case_light or caselight, compared case-insensitively and preferred in that
-/// order. @p fallback when none matches.
+/// The printer's main light, the first of:
+/// 1. a NATIVE or OUTPUT_PIN device whose Klipper object name (the id after its
+///    type prefix) is chamber_light, chamber_LED, case_light or caselight,
+///    compared case-insensitively and preferred in that order;
+/// 2. a NATIVE or OUTPUT_PIN device whose object name has a `light` or `lights`
+///    word (frame_light, Enclosure Lights), so a named light wins over status
+///    strips such as a Stealthburner's;
+/// 3. the first of @p preferred (the user's Automatic LED Control strips) that is
+///    among @p devices;
+/// 4. @p fallback.
 std::string resolve_chamber_light(const std::vector<LedStripInfo>& devices,
-                                  const std::string& fallback);
+                                  const std::string& fallback,
+                                  const std::vector<std::string>& preferred = {});
 
 /// Device ids a light button whose `led` config is @p key drives. Empty key: the
 /// chamber light. kLightButtonAll: every switchable device. A switchable id: that
@@ -84,6 +91,14 @@ std::string device_display_name(const LedStripInfo& device);
 std::string macro_device_note(const LedMacroInfo& macro);
 
 enum class PowerState : int { Off = 0, On = 1, Unknown = 2 };
+
+/// How a light looked just before something switched it off, enough to bring it back as
+/// it was: the strip's own color channels (0.0-1.0) and the effects that were running on it.
+struct LightLook {
+    bool has_color = false; ///< a native strip with a known color; r, g, b, w hold it
+    double r = 0.0, g = 0.0, b = 0.0, w = 0.0;
+    std::vector<std::string> effects; ///< LED effects that were enabled on the strip
+};
 
 /// What the UI can say about one device right now.
 struct DeviceState {

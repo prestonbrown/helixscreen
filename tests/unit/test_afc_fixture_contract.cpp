@@ -105,9 +105,7 @@ class AfcFixtureHelper : public AmsBackendAfc {
 };
 } // namespace helix
 
-// ============================================================================
 // Field presence — the keys our parsers read must still exist upstream
-// ============================================================================
 
 TEST_CASE("AFC fixtures carry every field our parsers read", "[ams][afc][1154][fixture]") {
     SECTION("AFC global state") {
@@ -202,9 +200,7 @@ TEST_CASE("AFC fixtures carry every field our parsers read", "[ams][afc][1154][f
     }
 }
 
-// ============================================================================
 // Parse behaviour — the real payload through the real parser
-// ============================================================================
 
 TEST_CASE("AFC parses its real captured payloads into the expected state",
           "[ams][afc][1154][fixture]") {

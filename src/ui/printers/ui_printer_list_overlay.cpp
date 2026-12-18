@@ -17,8 +17,8 @@
 #include "core/static_panel_registry.h"
 #include "core/subject.h"
 #include "core/update_queue.h"
+#include "printer_network_state.h"
 #include "printer_state.h"
-#include "printer_switch_flow.h"
 #include "settings_manager.h"
 #include "ui/ui_widget_helpers.h"
 
@@ -61,7 +61,6 @@ std::string find_printer_id_from_event(lv_event_t* e) {
         if (parent) {
             const char* parent_name = lv_obj_get_name(parent);
             if (parent_name && std::string_view(parent_name) == "printer_list_container") {
-                // obj is a direct child of the container; it's the row
                 const char* row_name = lv_obj_get_name(obj);
                 if (row_name && row_name[0] != '\0') {
                     return std::string(row_name);
@@ -85,9 +84,7 @@ void close_list_then(const char* tag, std::function<void()> next) {
 
 } // namespace
 
-// =============================================================================
 // Callback Registration
-// =============================================================================
 
 void PrinterListOverlay::register_callbacks() {
     register_xml_callbacks({
@@ -111,6 +108,10 @@ void PrinterListOverlay::register_callbacks() {
              }
              get_printer_list_overlay().handle_delete_printer(id);
          }},
+        {"on_start_on_dashboard_changed",
+         [](lv_event_t* e) {
+             SettingsManager::instance().set_start_on_dashboard(event_checked(e));
+         }},
         {"on_printer_switcher_changed",
          [](lv_event_t* e) {
              bool enabled = event_checked(e);
@@ -121,9 +122,7 @@ void PrinterListOverlay::register_callbacks() {
     });
 }
 
-// =============================================================================
 // Lifecycle
-// =============================================================================
 
 void PrinterListOverlay::on_activate() {
     OverlayBase::on_activate();
@@ -131,9 +130,7 @@ void PrinterListOverlay::on_activate() {
     populate_printer_list();
 }
 
-// =============================================================================
 // Printer List Population
-// =============================================================================
 
 void PrinterListOverlay::populate_printer_list() {
     auto* cfg = Config::get_instance();
@@ -166,7 +163,6 @@ void PrinterListOverlay::populate_printer_list() {
             continue;
         }
 
-        // Tag with printer ID so callbacks can identify it
         lv_obj_set_name(row, id.c_str());
 
         if (lv_obj_t* name_label = find_required(row, "printer_name", get_name())) {
@@ -199,14 +195,13 @@ void PrinterListOverlay::populate_printer_list() {
                   active_id);
 }
 
-// =============================================================================
 // Action Handlers
-// =============================================================================
 
 void PrinterListOverlay::handle_switch_printer(const std::string& printer_id) {
     auto* cfg = Config::get_instance();
     // The active printer, while disconnected, goes through so the pick connects it.
-    if (printer_id == cfg->get_active_printer_id() && helix::printer_connection_live()) {
+    if (printer_id == cfg->get_active_printer_id() &&
+        get_printer_state().network_state().connection_live()) {
         return;
     }
     spdlog::info("[{}] Switching to printer '{}'", get_name(), printer_id);

@@ -37,7 +37,9 @@ HelixScreen works with any Klipper printer that runs Moonraker. This table gives
 | Creality Sonic Pad | **Supported** | Dedicated 32-bit build. Tested only on [SonicPad-Debian](https://github.com/Jpe230/SonicPad-Debian); stock Creality firmware is untested |
 | Creality Hi | **Preliminary** | Recognized automatically as a bed-slinger with an optional CFS. Not yet checked on hardware |
 | Elegoo Centauri Carbon | **Tested** | Needs [OpenCentauri COSMOS](https://docs.opencentauri.cc/klipper-conversion/cosmos/cosmos/) firmware 26.07.0 or newer |
+| Elegoo Centauri Carbon 2 | **Preliminary** | Recognized on OpenCentauri COSMOS, CANVAS included; not yet tested on the printer. See [Installing on the Centauri Carbon 2](guide/install-cc2.md) |
 | Snapmaker U1 (SnapSwap) | **Tested** | Needs SSH: stock firmware 1.2 or newer with its **Root access** option, or PAXX Extended Firmware. Tested on PAXX 1.2.x to 1.4.x; the stock-firmware path has not been checked on a real stock printer. Reinstall after a firmware update |
+| WonderMaker ZR Ultra-S | **Community** | Four-head tool changer. Works on stock firmware from HelixScreen 1.2; Load and Unload per head need changed printer macros. See [Installing on the ZR Ultra-S](guide/install-zr-ultra-s.md) |
 | QIDI Q2 / Plus 5 / Max 4 | **Supported** | Stock firmware works, as do FreeDi and FreeQIDI. The Plus 4 and the 3-series models (X-Smart 3, X-Plus 3, X-Max 3, Q1 Pro) have a serial display, so on those HelixScreen can only run as a remote screen |
 | Anycubic Kobra 2 Pro / Kobra 3 / 3 V2 / 3 Max / S1 / S1 Max, Sovol SV06 ACE | **Community** | Needs community firmware such as [Rinkhals](https://github.com/jbatonnet/Rinkhals). The ACE Pro is supported. Not yet tested on the team's hardware |
 | Sovol SV06 / SV08 | **Tested** | |
@@ -49,7 +51,7 @@ HelixScreen works with any Klipper printer that runs Moonraker. This table gives
 
 HelixScreen also runs on a few things that are not printers:
 
-- **BigTreeTech K-Touch** (ESP32 screen): alpha firmware that you flash from the [easy installer](guide/install-esp32.md#with-the-easy-installer) or from your browser. See [K-Touch Install](guide/install-esp32.md).
+- **BigTreeTech K-Touch** (ESP32 screen): beta firmware that you flash from your browser, or from the easy installer once it is released with HelixScreen 1.2. See [K-Touch Install](guide/install-esp32.md).
 - **Android phones and tablets**: available on [Google Play](https://play.google.com/store/apps/details?id=org.helixscreen.app). See [Can I use HelixScreen on my phone or tablet?](#can-i-use-helixscreen-on-my-phone-or-tablet).
 - **A Linux desktop**: runs in a window. See [Run HelixScreen in a Window on a Linux Desktop](guide/install-linux-desktop.md).
 
@@ -61,7 +63,7 @@ Point it at Moonraker (port `7125`), not at the Mainsail or Fluidd web page. The
 
 ### Can I use HelixScreen on my phone or tablet?
 
-Yes. The Android app is on [Google Play](https://play.google.com/store/apps/details?id=org.helixscreen.app), and you can also install the APK from the [releases page](https://github.com/prestonbrown/helixscreen/releases/latest). It needs Android 9.0 or newer and runs in landscape. It is a remote screen: it controls a printer over your network and installs nothing on the printer. An install from Google Play is signed differently from the APKs on the releases page, so moving from one to the other means uninstalling first and setting the app up again. See [Android App](INSTALL.md#android-app-experimental).
+Yes. The Android app is on [Google Play](https://play.google.com/store/apps/details?id=org.helixscreen.app), and you can also install the APK from the [releases page](https://github.com/prestonbrown/helixscreen/releases/latest). It needs Android 9.0 or newer and runs in landscape. It is a remote screen: it controls a printer over your network and installs nothing on the printer. An install from Google Play is signed differently from the APKs on the releases page, so moving from one to the other means uninstalling first and setting the app up again. See [Android App](guide/install-android.md).
 
 ### Can I use HelixScreen on a Klipper machine that isn't a printer?
 
@@ -86,7 +88,7 @@ Yes. If your `[printer]` section sets `kinematics: none`, HelixScreen knows the 
 
 **Screen sizes.** HelixScreen picks the best layout for your display on its own. 800x480 and 1024x600 are fully supported. 480x320 runs, but a few screens are tight there.
 
-**Ultrawide and portrait screens work.** HelixScreen detects an ultrawide screen (wider than about 2.5:1, such as 1920x440) or a portrait screen (narrower than about 0.8:1, such as 480x800) and adapts the navigation bar and the home dashboard. The home dashboard grid is sized from the screen with square cells, so a portrait 480x800 panel gets 4 columns by 6 rows. Portrait also has its own layouts for several panels, and panels without one use an adaptive fallback, so landscape is still the most polished. See the [Home Panel guide](guide/home-panel.md#ultrawide-and-portrait-screens) and [Display](guide/settings/display.md).
+**Ultrawide and portrait screens work.** HelixScreen detects an ultrawide screen (wider than about 2.5:1, such as 1920x440) or a portrait screen (narrower than about 0.8:1, such as 480x800) and adapts the navigation bar and the home dashboard. On an ultrawide screen, Motion sits beside Controls and the Filament System panel beside Filament, and Print Status can show the lane tray and the Tune controls without opening another screen ([Motion](guide/motion.md#on-an-ultrawide-screen), [Filament](guide/filament.md#on-an-ultrawide-screen), [Printing](guide/printing.md#during-a-print)). The home dashboard grid is sized from the screen with square cells, so a portrait 480x800 panel gets 4 columns by 6 rows. Portrait also has its own layouts for several panels, and panels without one use an adaptive fallback, so landscape is still the most polished. See the [Home Panel guide](guide/home-panel.md#ultrawide-and-portrait-screens) and [Display](guide/settings/display.md).
 
 **Rotation.** If your display is upside down or sideways, go to **Settings > Display > Screen Rotation**, pick Normal, 90° Clockwise, 180° Upside Down or 270° Clockwise, then restart HelixScreen. Touch follows the rotation by itself.
 
@@ -120,7 +122,7 @@ For an exact layer count and a steady time-remaining estimate, your slicer has t
 
 GrumpyScreen is an actively developed fork of GuppyScreen, built specifically for Simple AF and OpenCentauri COSMOS. Like its parent it uses LVGL 8, and it supports Spoolman and the AFC and Happy Hare multi-material systems. We have not measured its memory or disk use, so it does not have a column in the table above.
 
-HelixScreen's layouts are XML files, so the look of the interface can change without recompiling. It also has a home screen you design yourself, a database of more than 100 printers for automatic setup, support for the filament systems listed above, and 9 languages (English, German, Spanish, French, Italian, Japanese, Portuguese, Russian and Chinese).
+HelixScreen's layouts are XML files, so the look of the interface can change without recompiling. It also has a home screen you design yourself, a database of more than 100 printers for automatic setup, support for the filament systems listed above, and 9 languages (English, German, Spanish, French, Italian, Japanese, Portuguese, Russian and Chinese), with English in both US and UK spelling.
 
 ---
 
@@ -139,7 +141,7 @@ Whatever Pi you already own is almost certainly fine.
 | Pi Zero 2 W | Yes | Good for space-constrained setups |
 | Pi Zero (original) | No | Too slow |
 
-1GB of memory is enough. Both 32-bit and 64-bit Raspberry Pi OS work: the installer checks which one you run and downloads the matching build. You need Debian 11 (Bullseye) or newer. See [Generic Linux Install](INSTALL.md#generic-linux-install-raspberry-pi-btt-x86).
+1GB of memory is enough. Both 32-bit and 64-bit Raspberry Pi OS work: the installer checks which one you run and downloads the matching build. You need Debian 11 (Bullseye) or newer. See [Generic Linux Install](guide/install-generic.md#from-the-command-line).
 
 <a id="can-i-run-helixscreen-alongside-klipperscreenguppyscreen"></a>
 ### Can I run HelixScreen alongside KlipperScreen or GuppyScreen?
@@ -196,7 +198,7 @@ Yes. Turn on **Settings > Connection > Screen Sharing > Share Screen** and the s
 
 ### Does it work with Spoolman?
 
-Yes. Open **Advanced > Spoolman** to browse your spool inventory, and **Settings > Devices > Spoolman** to connect a server and set up weight syncing. You can assign spools to filament slots and track how much filament each print uses. See [Filament Tracking & Spoolman](guide/filament-tracking.md).
+Yes. Open **Advanced > Spoolman** to browse your spool inventory, and **Settings > Printing > Spoolman** to connect a server and set up weight syncing. You can assign spools to filament slots and track how much filament each print uses. See [Filament Tracking & Spoolman](guide/filament-tracking.md).
 
 ### Where are my lanes' spool details stored?
 
@@ -206,9 +208,9 @@ On the printer, not on the screen. Your filament system keeps what it can (color
 
 Spoolman records usage only against its **active spool**. On a multi-filament system (CFS, AFC, Happy Hare and others), HelixScreen makes a slot's linked spool active when that slot loads, so the slot has to be linked to the spool before the print starts. Matching uses the linked spool only, never the material name. See [Which spool Spoolman charges](guide/filament-tracking.md#which-spool-spoolman-charges-on-a-multi-filament-system).
 
-### Why is a spool grayed out when I pick one?
+### Why is a spool's Use button grayed out when I pick one?
 
-It is already linked to another slot or tool. On the External Spool editor, every spool linked to a slot is grayed out. To link a spool to a CFS or AMS slot, edit that slot instead. See [Editing Filament Properties](guide/filament.md#editing-filament-properties).
+That spool is in the slot feeding the current print, and a spool can't be moved out of it until the print ends. Any other spool that sits in another slot can be picked: tapping **Use** moves it, clearing the slot it was in first. See [Putting in a different spool](guide/filament-ams-panel.md#putting-in-a-different-spool).
 
 ### Does my K2 run its bed mesh twice?
 
@@ -257,18 +259,18 @@ Yes. Besides the Advanced screen's **Shutdown** and **Reboot** rows, you can put
 
 ### Can I customize the colors or layout?
 
-Yes. HelixScreen has a theme editor with 18 presets:
+Yes. HelixScreen has a theme editor with 20 presets:
 
 1. Go to **Settings > Appearance**.
 2. Tap **Theme Colors** to open the theme editor.
-3. Pick a preset: Ayu, Catppuccin, ChatGPT, Cupertino, Dracula, Everforest, Gruvbox, Hazard, HelixScreen (the default), Kanagawa, Material Design, Midnight, Nord, One Dark, Rose Pine, Solarized, Tokyo Night or Yami.
+3. Pick a preset: Ayu, Bamboo, Catppuccin, ChatGPT, Cupertino, Dracula, Everforest, Gruvbox, Hazard, HelixScreen (the default), Kanagawa, Material Design, Midnight, Nord, One Dark, Petrol, Rose Pine, Solarized, Tokyo Night or Yami.
 4. Switch between dark and light mode, and change individual colors if you like.
 
 For layout, use Edit Mode on the Home screen. **Settings > Display** also has a **UI Scale** choice, and each scale keeps its own home layout. See [Appearance](guide/settings/appearance.md).
 
 ### Does it support multiple printers?
 
-Yes. Add printers in **Settings > Connection > Printers** and switch between them there. Turn on **Show Printer Switcher** on the same page to put a printer icon in the navigation bar. You view one printer at a time. See [Connection settings](guide/settings/connection.md#printers).
+Yes. Add printers in **Settings > Connection > Printers** and switch between them there. Turn on **Show Printer Switcher** on the same page to put a printer icon in the navigation bar. It opens the Printers dashboard, which shows every printer's state, progress and camera at once; tap one to switch to it. You control one printer at a time. See [The Printers dashboard](guide/printer-manager.md#the-printers-dashboard) and [Connection settings](guide/settings/connection.md#printers).
 
 ### Can I view print history?
 
@@ -285,15 +287,15 @@ Yes, for the power devices configured in Moonraker. Open **Settings > Devices > 
 <a id="can-i-view-and-run-bed-mesh"></a>
 ### Can I view the bed mesh and run a bed mesh calibration?
 
-Yes. **Controls > Bed Mesh** shows your mesh in 3D and runs a calibration. **Advanced > Bed Leveling** also opens it. See [Calibration & Tuning](guide/calibration.md).
+Yes. **Controls > Bed Mesh** shows your mesh in 3D and runs a calibration. The **Bed mesh** tile under **Advanced > Calibration** also opens it. See [Calibration & Tuning](guide/calibration.md).
 
 ### Does it support input shaper?
 
-Yes, if an accelerometer is configured in Klipper. **Advanced > Input Shaping** runs the whole calibration, with frequency response charts, per-axis results, a shaper comparison and a Save Config step. See [Calibration & Tuning](guide/calibration.md).
+Yes, if an accelerometer is configured in Klipper. **Advanced > Calibration > Input shaper** runs the whole calibration, with frequency response charts, per-axis results, a shaper comparison and a Save Config step. See [Calibration & Tuning](guide/calibration.md).
 
 ### Does it support pressure advance tuning?
 
-Yes. **Advanced > Pressure Advance Tuning** prints a small test tower that raises pressure advance with height. You pick the height band that looked best, and HelixScreen applies the result. See [Calibration & Tuning](guide/calibration.md#pressure-advance-tuning-test-tower).
+Yes. **Advanced > Calibration > Pressure advance tuning** prints a small test tower that raises pressure advance with height. You pick the height band that looked best, and HelixScreen applies the result. See [Calibration & Tuning](guide/calibration.md#pressure-advance-tuning-test-tower).
 
 ### Does it support exclude objects?
 
@@ -331,7 +333,7 @@ Yes. Tap the printer picture on the Home screen to open the Printer Manager, the
 
 ### What languages are supported?
 
-Nine: English, German, Spanish, French, Italian, Japanese, Portuguese, Russian and Chinese. Change it in **Settings > Language & Time > Language**.
+Thirteen: English, German, Spanish, French, Italian, Portuguese, Russian, Polish, Turkish, Dutch, Chinese, Japanese and Korean. English comes in US and UK (British) spelling. Change it in **Settings > Language & Time > Language**. The BTT K-Touch has no room for Chinese, Japanese, Korean or Turkish.
 
 ### Does HelixScreen collect any data?
 

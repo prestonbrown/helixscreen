@@ -6,6 +6,7 @@
 #include "core/update_queue.h"
 #include "moonraker_api.h"
 #include "moonraker_client_mock.h"
+#include "moonraker_client_mock_spoolman.h"
 #include "pa_result_store.h"
 #include "printer_state.h"
 

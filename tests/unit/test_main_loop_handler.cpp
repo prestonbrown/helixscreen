@@ -8,9 +8,7 @@
 using namespace helix;
 using namespace helix::application;
 
-// ============================================================================
 // MainLoopHandler tests
-// ============================================================================
 
 TEST_CASE("MainLoopHandler: screenshot timing", "[mainloop][application]") {
     MainLoopHandler handler;

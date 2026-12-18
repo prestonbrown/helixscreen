@@ -13,11 +13,17 @@
 #include "ui_wizard.h"
 
 #include "app_globals.h"
+#include "chamber_light_sleep_wiring.h"
 #include "config.h"
 #include "core/update_queue.h"
 #include "filament_temperature_source.h"
 #include "hardware_setup_prompter.h"
+#include "hardware_validator.h"
+#include "nozzle_size.h"
 #include "power_device_state.h"
+#include "printer_calibration_state.h"
+#include "printer_hardware_validation_state.h"
+#include "printer_profile_state.h"
 #include "printer_state.h"
 #include "remote_screen_service.h"
 #include "sensor_state.h"
@@ -47,6 +53,11 @@ void about_print_hours_step(DiscoveryContext& ctx) {
     settings::get_about_settings_overlay().attach_print_hours(ctx.client);
 }
 
+// Which commands the printer registers decides how a nozzle size is changed.
+void nozzle_command_probe_step(DiscoveryContext& ctx) {
+    nozzle_size::probe_size_command(ctx.client);
+}
+
 void timelapse_events_step(DiscoveryContext& ctx) {
     TimelapseState::instance().attach(ctx.client);
 }
@@ -74,32 +85,24 @@ void acknowledge_deferred_hardware_step(DiscoveryContext& ctx) {
     }
 }
 
-// Hardware validation: check config expectations vs discovered hardware. Uses the
-// post-preset config so preset-mapped fan/heater names are checked against discovery, not
-// the pre-preset scaffolded defaults. validate() always runs (cheap, caches result,
-// updates the validation_result subject for the UI); the user-facing notify is gated on a
-// changed shape, or every reconnect would re-fire "expected fan not found". The
-// validator's session snapshot, taken after the prompts, tracks state across runs
-// regardless.
+// Hardware validation: record this discovery into the hardware inventory and classify
+// it. Uses the post-preset config so preset-mapped fan/heater names are judged against
+// discovery, not the pre-preset scaffolded defaults. Runs on every discovery; the notice
+// repeats nothing on a reconnect, since what is new is new once and what is not found
+// is told once per boot.
 void validate_hardware_step(DiscoveryContext& ctx) {
-    ctx.validator.emplace();
-    auto validation_result = ctx.validator->validate(Config::get_instance(), ctx.hw);
+    HardwareValidator validator;
+    auto validation_result = validator.validate(Config::get_instance(), ctx.hw);
     get_printer_state().hardware_validation_state().set_hardware_validation_result(
         validation_result);
-    if (validation_result.has_issues() && ctx.hw_changed &&
-        !Config::get_instance()->is_wizard_required() && !is_wizard_active()) {
-        ctx.validator->notify_user(validation_result);
+    if (!Config::get_instance()->is_wizard_required() && !is_wizard_active()) {
+        validator.notify_user(validation_result);
     }
 }
 
 void hardware_prompts_step(DiscoveryContext& ctx) {
     ctx.prompter->run_discovery_prompts(ctx.hw, ctx.hw_changed, ctx.print_active,
                                         ctx.hardware_setup_deferred);
-}
-
-// Save session snapshot for next comparison (even if no issues).
-void save_validation_snapshot_step(DiscoveryContext& ctx) {
-    ctx.validator->save_session_snapshot(Config::get_instance(), ctx.hw);
 }
 
 // record_session always runs (it counts sessions, including reconnects). The settings and
@@ -133,7 +136,7 @@ void moonraker_update_channel_step(DiscoveryContext&) {
 
 // Auto-navigate to Z-Offset Calibration if manual probe is already active (e.g.,
 // PROBE_CALIBRATE started from Mainsail or console before HelixScreen launched). Deferred
-// one tick: status updates from the subscription response are queued via ui_queue_update
+// one tick: status updates from the subscription response are queued via queue_update
 // and may not have landed yet at this point.
 void manual_probe_autoopen_step(DiscoveryContext& ctx) {
     IMoonrakerAPI* api = &ctx.api;
@@ -143,7 +146,7 @@ void manual_probe_autoopen_step(DiscoveryContext& ctx) {
         int probe_active =
             lv_subject_get_int(ps.calibration_state().get_manual_probe_active_subject());
         spdlog::info("[Application] Checking manual_probe at startup: is_active={}", probe_active);
-        if (probe_active == 1 && ps.profile_state().z_offset_reapplied_per_head()) {
+        if (probe_active == 1 && ps.profile_state().z_offset_cal_refused()) {
             // Accepting there ends in an absolute offset on the mounted head.
             spdlog::info("[Application] Manual probe active at startup, not opening Z-Offset "
                          "Calibration: this printer applies each head's own Z offset at pickup");
@@ -173,15 +176,22 @@ void remote_screen_webcam_step(DiscoveryContext&) {
     RemoteScreenService::instance().apply_settings();
 }
 
+// Point the firmware's display sleep reports at this session's printer, now that its
+// firmware is known, and send a wake owed to it from before the reconnect (#2344).
+void chamber_light_sleep_step(DiscoveryContext& ctx) {
+    bind_chamber_light_sleep(ctx.api.printer_state(),
+                             Config::get_instance()->get_active_printer_id());
+}
+
 constexpr DiscoveryStep kTailSteps[] = {
     {"update_checker_connected", false, update_checker_connected_step, nullptr},
     {"about_print_hours", false, about_print_hours_step, nullptr},
+    {"nozzle_command_probe", false, nozzle_command_probe_step, nullptr},
     {"timelapse_events", false, timelapse_events_step, nullptr},
     {"power_sensor_subscribe", false, power_sensor_subscribe_step, "post_subscribe"},
     {"acknowledge_deferred_hardware", false, acknowledge_deferred_hardware_step, nullptr},
-    {"validate_hardware", false, validate_hardware_step, nullptr},
+    {"validate_hardware", false, validate_hardware_step, "post_validate"},
     {"hardware_prompts", false, hardware_prompts_step, nullptr},
-    {"save_validation_snapshot", false, save_validation_snapshot_step, "post_validate"},
     {"telemetry", false, telemetry_step, "post_telemetry"},
     {"spoolman_sync", false, spoolman_sync_step, nullptr},
     {"auto_update_check", false, auto_update_check_step, nullptr},
@@ -189,6 +199,7 @@ constexpr DiscoveryStep kTailSteps[] = {
     {"filament_temperatures", false, filament_temperatures_step, nullptr},
     {"remote_screen_webcam", false, remote_screen_webcam_step, nullptr},
     {"manual_probe_autoopen", false, manual_probe_autoopen_step, nullptr},
+    {"chamber_light_sleep", false, chamber_light_sleep_step, nullptr},
 };
 
 } // namespace

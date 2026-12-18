@@ -637,9 +637,7 @@ if [[ ! -s "$SYM_FILE" ]]; then
     exit 1
 fi
 
-# =============================================================================
 # Auto-detect ASLR load base by matching _start and main to backtrace frames
-# =============================================================================
 auto_detect_load_base() {
     local -a addrs=("$@")
 
@@ -875,17 +873,15 @@ resolve_address() {
     fi
 }
 
-# =============================================================================
 # Debug info (.debug file) and addr2line support
 # When available, addr2line gives file:line info and resolves inlined frames.
-# =============================================================================
 
 # Map platform names to cross-compile prefixes for addr2line
 platform_to_cross_prefix() {
     case "${1%-fbdev}" in
         pi)         echo "aarch64-linux-gnu-" ;;
         pi32)       echo "arm-linux-gnueabihf-" ;;
-        ad5m|cc1)   echo "arm-none-linux-gnueabihf-" ;;
+        armv7|ad5m|cc1) echo "arm-none-linux-gnueabihf-" ;;
         k1)         echo "mipsel-buildroot-linux-musl-" ;;
         k2)         echo "mipsel-k1-linux-gnu-" ;;
         u1)         echo "arm-buildroot-linux-musleabihf-" ;;

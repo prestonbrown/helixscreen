@@ -28,7 +28,7 @@ run_gate() {
     run python3 "$GATE" "$FIXTURE_DIR/case.cpp"
 }
 
-# --- shapes that must fire ---------------------------------------------------
+# shapes that must fire
 
 @test "flags a raw SSID at debug" {
     run_gate 'void f() {
@@ -134,7 +134,7 @@ run_gate() {
     [ "$status" -eq 1 ]
 }
 
-# --- shapes that must NOT fire -----------------------------------------------
+# shapes that must NOT fire
 
 @test "allows a raw SSID at trace" {
     # The ring is pinned to debug even when the logger is at trace, so trace
@@ -157,6 +157,27 @@ run_gate() {
     spdlog::info("[WiFiManager] Connecting to @@", redact::ssid(target_ssid));
 }'
     [ "$status" -eq 0 ]
+}
+
+@test "allows an SSID handed to names_in_text to scrub as its second argument" {
+    run_gate 'void f() {
+    spdlog::error("[HiddenNetworkModal] Joining failed: @@", helix::redact::names_in_text(error, ssid));
+}'
+    [ "$status" -eq 0 ]
+}
+
+@test "flags an SSID passed to one-argument names_in_text, which scrubs only shapes" {
+    run_gate 'void f() {
+    spdlog::error("[WifiBackend] Joining failed: @@", helix::redact::names_in_text(ssid));
+}'
+    [ "$status" -ne 0 ]
+}
+
+@test "flags an SSID in the text argument of two-argument names_in_text" {
+    run_gate 'void f() {
+    spdlog::error("[WifiBackend] Joining failed: @@", helix::redact::names_in_text(target_ssid, other));
+}'
+    [ "$status" -ne 0 ]
 }
 
 @test "allows a redacted MAC" {
@@ -258,7 +279,7 @@ run_gate() {
     [ "$status" -eq 0 ]
 }
 
-# --- plumbing ----------------------------------------------------------------
+# plumbing
 
 @test "gate is executable and has a usage message" {
     run python3 "$GATE" --help
@@ -274,7 +295,7 @@ run_gate() {
     [[ "$output" == *"case.cpp:2"* ]]
 }
 
-# --- identifier-shape blind spots (regression: the gate shipped missing these) --
+# identifier-shape blind spots (regression: the gate shipped missing these) --
 
 @test "flags an SSID buried in a member variable name" {
     # `\bssid\b` does not match here: '_' is a word character, so there is no
@@ -324,7 +345,7 @@ run_gate() {
     done
 }
 
-# --- false-positive shapes found by the first real sweep ----------------------
+# false-positive shapes found by the first real sweep
 
 @test "does not fire on an ssid-adjacent identifier holding a command result" {
     # `ssid_result` is the wpa_cli reply ("OK\n" / "FAIL"), not a network name.
@@ -380,7 +401,7 @@ run_gate() {
     [ "$status" -eq 1 ]
 }
 
-# ------------------------------------------------------- --staged-only content
+# --staged-only content
 #
 # --staged-only picks its file SET from `git diff --cached`, but must read
 # each file's STAGED content (the index blob), not the working tree. Stage a

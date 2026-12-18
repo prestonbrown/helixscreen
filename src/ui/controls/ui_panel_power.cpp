@@ -3,13 +3,13 @@
 
 #include "ui_panel_power.h"
 
+#include "ui_callback_helpers.h"
 #include "ui_emergency_stop.h"
 #include "ui_error_reporting.h"
 #include "ui_event_safety.h"
-#include "ui_led_chip_factory.h"
 #include "ui_nav.h"
 #include "ui_panel_common.h"
-#include "ui_subject_registry.h"
+#include "ui_row_text.h"
 #include "ui_utils.h"
 
 #include "app_globals.h"
@@ -20,7 +20,9 @@
 #include "i_moonraker_api.h"
 #include "lvgl.h"
 #include "print_lifecycle_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
+#include "system/subject_registry.h"
 #include "ui/ui_widget_helpers.h"
 
 #include <spdlog/spdlog.h>
@@ -61,7 +63,6 @@ void PowerPanel::init_subjects() {
         return;
     }
 
-    // Initialize status subject for reactive binding
     UI_MANAGED_SUBJECT_STRING(status_subject_, status_buf_, status_buf_, "power_status", subjects_);
     UI_MANAGED_SUBJECT_INT(has_devices_subject_, -1, "power_has_devices", subjects_);
 
@@ -79,7 +80,6 @@ void PowerPanel::deinit_subjects() {
 }
 
 void PowerPanel::setup(lv_obj_t* panel, lv_obj_t* parent_screen) {
-    // Call base class to store panel_ and parent_screen_
     PanelBase::setup(panel, parent_screen);
 
     if (!panel_) {
@@ -95,14 +95,20 @@ void PowerPanel::setup(lv_obj_t* panel, lv_obj_t* parent_screen) {
     // DECLARATIVE_OK: LV_EVENT_DELETE cleanup has no declarative equivalent.
     lv_obj_add_event_cb(panel_, on_panel_deleted, LV_EVENT_DELETE, this);
 
-    // Register XML event callback (once)
     static bool callbacks_registered = false;
     if (!callbacks_registered) {
         lv_xml_register_event_cb(nullptr, "on_power_device_toggle", on_power_device_toggle);
+        lv_xml_register_event_cb(nullptr, "on_power_chip_clicked", [](lv_event_t* e) {
+            auto& self = get_global_power_panel();
+            auto index = helix::ui::event_user_int(e);
+            if (index && *index >= 0 &&
+                *index < static_cast<int>(self.discovered_devices_.size())) {
+                self.handle_chip_clicked(self.discovered_devices_[*index]);
+            }
+        });
         callbacks_registered = true;
     }
 
-    // Use standard overlay panel setup (wires header, back button, handles responsive padding)
     ui_overlay_panel_setup_standard(panel_, parent_screen_, "overlay_header", "overlay_content");
 
     lv_obj_t* overlay_content = helix::ui::find_required(panel_, "overlay_content", get_name());
@@ -173,7 +179,6 @@ void PowerPanel::clear_device_list() {
 void PowerPanel::populate_device_list(const std::vector<PowerDevice>& devices) {
     clear_device_list();
 
-    // Notify about discovered devices (for selection config)
     on_devices_discovered(devices);
 
     bool has_devices = !devices.empty();
@@ -182,7 +187,7 @@ void PowerPanel::populate_device_list(const std::vector<PowerDevice>& devices) {
     lv_subject_set_int(&has_devices_subject_, has_devices ? 1 : 0);
 
     if (!has_devices) {
-        status_buf_[0] = '\0'; // Clear status
+        status_buf_[0] = '\0';
         lv_subject_set_string(&status_subject_, status_buf_);
         return;
     }
@@ -191,10 +196,8 @@ void PowerPanel::populate_device_list(const std::vector<PowerDevice>& devices) {
         create_device_row(device);
     }
 
-    // Populate chip selector for home button
     populate_device_chips();
 
-    // Clear status message on success
     status_buf_[0] = '\0';
     lv_subject_set_string(&status_subject_, status_buf_);
 }
@@ -204,7 +207,6 @@ void PowerPanel::create_device_row(const PowerDevice& device) {
         return;
     }
 
-    // Convert technical name to user-friendly label
     std::string friendly_name =
         helix::get_display_name(device.device, helix::DeviceType::POWER_DEVICE);
 
@@ -215,7 +217,6 @@ void PowerPanel::create_device_row(const PowerDevice& device) {
     bool is_locked = device.locked_while_printing &&
                      job_holds_machine(printer_state_.print_state().get_print_lifecycle());
 
-    // Create row using XML component with prettified device_name prop
     const char* attrs[] = {"device_name", friendly_name.c_str(), "locked",
                            is_locked ? "true" : "false", nullptr};
     lv_obj_t* row =
@@ -226,14 +227,12 @@ void PowerPanel::create_device_row(const PowerDevice& device) {
         return;
     }
 
-    // Find the toggle within the component
     lv_obj_t* toggle = helix::ui::find_required(row, "device_toggle", get_name());
     if (!toggle) {
         helix::ui::safe_delete(row);
         return;
     }
 
-    // Set initial state based on device status
     if (device.status == "on") {
         lv_obj_add_state(toggle, LV_STATE_CHECKED);
     } else {
@@ -245,7 +244,6 @@ void PowerPanel::create_device_row(const PowerDevice& device) {
         lv_obj_add_state(toggle, LV_STATE_DISABLED);
     }
 
-    // Store device row info (use technical name for API calls)
     DeviceRow device_row;
     device_row.container = row;
     device_row.toggle = toggle;
@@ -311,10 +309,8 @@ void PowerPanel::on_power_device_toggle(lv_event_t* e) {
         if (!row) {
             spdlog::warn("[PowerPanel] Toggle has no parent row");
         } else {
-            // Retrieve index from user_data
             auto index = static_cast<size_t>(reinterpret_cast<intptr_t>(lv_obj_get_user_data(row)));
 
-            // Bounds check before accessing vector
             if (index >= self.device_rows_.size()) {
                 spdlog::warn("[PowerPanel] Invalid device_row index {} (size: {})", index,
                              self.device_rows_.size());
@@ -356,6 +352,7 @@ void PowerPanel::load_selected_devices() {
 
 void PowerPanel::set_selected_devices(const std::vector<std::string>& devices) {
     selected_devices_ = devices;
+    sync_chip_selection();
 
     Config* config = Config::get_instance();
     config->set(config->df() + "power/selected_devices", devices);
@@ -364,7 +361,6 @@ void PowerPanel::set_selected_devices(const std::vector<std::string>& devices) {
 }
 
 void PowerPanel::on_devices_discovered(const std::vector<PowerDevice>& devices) {
-    // Update discovered device list
     discovered_devices_.clear();
     for (const auto& d : devices) {
         discovered_devices_.push_back(d.device);
@@ -377,7 +373,6 @@ void PowerPanel::on_devices_discovered(const std::vector<PowerDevice>& devices) 
         spdlog::info("[{}] Auto-selected all {} discovered devices", get_name(),
                      selected_devices_.size());
     } else {
-        // Prune stale devices that no longer exist
         std::set<std::string> discovered_set(discovered_devices_.begin(),
                                              discovered_devices_.end());
         std::vector<std::string> pruned;
@@ -451,14 +446,27 @@ void PowerPanel::populate_device_chips_impl() {
 
     helix::ui::safe_clean_children(chip_container_);
 
-    std::set<std::string> selected_set(selected_devices_.begin(), selected_devices_.end());
+    chip_selected_pool_.ensure_size(discovered_devices_.size());
+    sync_chip_selection();
 
-    for (const auto& device : discovered_devices_) {
-        bool is_selected = selected_set.count(device) > 0;
-        std::string display_name = helix::get_display_name(device, helix::DeviceType::POWER_DEVICE);
-
-        helix::ui::create_led_chip(chip_container_, device, display_name, is_selected,
-                                   [this](const std::string& name) { handle_chip_clicked(name); });
+    for (size_t i = 0; i < discovered_devices_.size(); ++i) {
+        const auto& device = discovered_devices_[i];
+        const std::string index = std::to_string(i);
+        const std::string selected_subject = "power_chip_selected_" + index;
+        const char* attrs[] = {"index",
+                               index.c_str(),
+                               "selected_subject",
+                               selected_subject.c_str(),
+                               "callback",
+                               "on_power_chip_clicked",
+                               nullptr};
+        auto* chip = static_cast<lv_obj_t*>(lv_xml_create(chip_container_, "choice_chip", attrs));
+        // Device names are user text: set after creation, never as a prop.
+        if (chip) {
+            helix::ui::set_row_label_text(
+                chip, "chip_label",
+                helix::get_display_name(device, helix::DeviceType::POWER_DEVICE).c_str());
+        }
     }
 
     spdlog::debug("[{}] Populated {} device chips ({} selected)", get_name(),
@@ -466,7 +474,6 @@ void PowerPanel::populate_device_chips_impl() {
 }
 
 void PowerPanel::handle_chip_clicked(const std::string& device_name) {
-    // Toggle selection
     auto it = std::find(selected_devices_.begin(), selected_devices_.end(), device_name);
     if (it != selected_devices_.end()) {
         selected_devices_.erase(it);
@@ -474,11 +481,16 @@ void PowerPanel::handle_chip_clicked(const std::string& device_name) {
         selected_devices_.push_back(device_name);
     }
 
-    // Save immediately
+    // Save immediately; the chips follow through their subjects.
     set_selected_devices(selected_devices_);
+}
 
-    // Rebuild chips to update visual state
-    populate_device_chips();
+void PowerPanel::sync_chip_selection() {
+    const std::set<std::string> selected_set(selected_devices_.begin(), selected_devices_.end());
+    const size_t count = std::min(discovered_devices_.size(), chip_selected_pool_.size());
+    for (size_t i = 0; i < count; ++i) {
+        chip_selected_pool_.set_int(i, selected_set.count(discovered_devices_[i]) ? 1 : 0);
+    }
 }
 
 lv_obj_t* PowerPanel::get_or_create_overlay(lv_obj_t* parent_screen) {

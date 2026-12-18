@@ -13,24 +13,28 @@
 #if !defined(HELIX_PLATFORM_ESP32)
 #include "glass_gate.h"
 #endif
+#include "active_theme.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "lvgl/lvgl.h"
+#include "lvgl/src/draw/lv_draw_private.h" // task areas: no public setter
 #include "lvgl/src/themes/lv_theme_private.h"
+#include "lvgl/src/widgets/bar/lv_bar_private.h" // orientation: no public getter
 #include "platform_capabilities.h"
 #include "theme_manager.h"
 #include "theme_manager_internal.h"
 
 #include <spdlog/spdlog.h>
 
-namespace helix::theme_detail {
+namespace helix::theme::detail {
 
-// ============================================================================
 // LVGL Theme Infrastructure
-// ============================================================================
 
 // Static theme instance - persists for lifetime of app
 static lv_theme_t helix_theme;
 static lv_theme_t* default_theme_backup = nullptr;
+/// The display the default theme was last initialised against: its paddings and
+/// radii are sized from it.
+static lv_display_t* default_theme_display = nullptr;
 
 // Additional styles not in StyleRole enum (widget-specific parts)
 static lv_style_t dropdown_indicator_style;
@@ -52,6 +56,71 @@ static bool extra_styles_initialized = false;
 static void init_extra_styles(const theme_palette_t* palette);
 static void update_handle_styles(const theme_palette_t* palette, int border_radius, bool is_dark);
 static void helix_theme_apply(lv_theme_t* theme, lv_obj_t* obj);
+
+#if LV_USE_SLIDER
+/**
+ * @brief Trim a slider's track to its knob's travel.
+ *
+ * A slider's padding along its length is the knob's room past the track's ends:
+ * LVGL insets the fill and the knob's travel by it, but paints the track across
+ * the whole box, leaving bare track before the fill. Trimming the track's
+ * background, border and shadow by the same padding starts the track where the
+ * fill and the knob's centre start.
+ */
+static void trim_slider_track_to_knob_travel(lv_event_t* e) {
+    // A bar with no indicator to draw (a slider at 0) sends this event with no task.
+    lv_draw_task_t* task = lv_event_get_draw_task(e);
+    if (!task) {
+        return;
+    }
+    const auto* base = static_cast<const lv_draw_dsc_base_t*>(lv_draw_task_get_draw_dsc(task));
+    if (!base || base->part != LV_PART_MAIN) {
+        return;
+    }
+    const lv_draw_task_type_t type = lv_draw_task_get_type(task);
+    if (type != LV_DRAW_TASK_TYPE_FILL && type != LV_DRAW_TASK_TYPE_BORDER &&
+        type != LV_DRAW_TASK_TYPE_BOX_SHADOW) {
+        return;
+    }
+    lv_obj_t* obj = lv_event_get_current_target_obj(e);
+    const auto* bar = reinterpret_cast<const lv_bar_t*>(obj);
+    const bool hor = bar->orientation == LV_BAR_ORIENTATION_HORIZONTAL ||
+                     (bar->orientation != LV_BAR_ORIENTATION_VERTICAL &&
+                      lv_obj_get_width(obj) >= lv_obj_get_height(obj));
+    // A negative padding widens the fill past the track instead: nothing to trim.
+    const int32_t start = LV_MAX(0, hor ? lv_obj_get_style_pad_left(obj, LV_PART_MAIN)
+                                        : lv_obj_get_style_pad_top(obj, LV_PART_MAIN));
+    const int32_t end = LV_MAX(0, hor ? lv_obj_get_style_pad_right(obj, LV_PART_MAIN)
+                                      : lv_obj_get_style_pad_bottom(obj, LV_PART_MAIN));
+    if (start == 0 && end == 0) {
+        return;
+    }
+    const int32_t length = hor ? lv_area_get_width(&task->area) : lv_area_get_height(&task->area);
+    if (start + end >= length) {
+        return;
+    }
+    for (lv_area_t* a : {&task->area, &task->_real_area}) {
+        if (hor) {
+            a->x1 += start;
+            a->x2 -= end;
+        } else {
+            a->y1 += start;
+            a->y2 -= end;
+        }
+    }
+}
+
+static bool has_track_trim(lv_obj_t* obj) {
+    const uint32_t n = lv_obj_get_event_count(obj);
+    for (uint32_t i = 0; i < n; ++i) {
+        lv_event_dsc_t* dsc = lv_obj_get_event_dsc(obj, i);
+        if (dsc && lv_event_dsc_get_cb(dsc) == trim_slider_track_to_knob_travel) {
+            return true;
+        }
+    }
+    return false;
+}
+#endif
 
 /**
  * @brief Build theme_palette_t from ModePalette
@@ -90,20 +159,18 @@ theme_palette_t build_palette_from_mode(const helix::ModePalette& mode_palette) 
  * Falls back to the available palette if the requested mode is not supported.
  */
 const helix::ModePalette& get_current_mode_palette() {
-    if (runtime().dark && runtime().active_theme.supports_dark()) {
-        return runtime().active_theme.dark;
-    } else if (!runtime().dark && runtime().active_theme.supports_light()) {
-        return runtime().active_theme.light;
-    } else if (runtime().active_theme.supports_dark()) {
-        return runtime().active_theme.dark;
+    if (runtime().dark && helix::active_theme().supports_dark()) {
+        return helix::active_theme().dark;
+    } else if (!runtime().dark && helix::active_theme().supports_light()) {
+        return helix::active_theme().light;
+    } else if (helix::active_theme().supports_dark()) {
+        return helix::active_theme().dark;
     } else {
-        return runtime().active_theme.light;
+        return helix::active_theme().light;
     }
 }
 
-// ============================================================================
 // LVGL Theme Infrastructure - Apply Callbacks & Style Initialization
-// ============================================================================
 
 /**
  * @brief Update handle/knob styles from current theme properties
@@ -112,12 +179,11 @@ const helix::ModePalette& get_current_mode_palette() {
  * and handle_color from the active theme. Switch knobs always stay round.
  */
 static void update_handle_styles(const theme_palette_t* palette, int border_radius, bool is_dark) {
-    bool bar_knob = (runtime().active_theme.properties.handle_style == "bar");
+    bool bar_knob = (helix::active_theme().properties.handle_style == "bar");
     int32_t slider_knob_radius = bar_knob ? 2 : LV_RADIUS_CIRCLE;
 
-    // Resolve handle color token to palette color
     lv_color_t knob_color = palette->primary;
-    const auto& hc = runtime().active_theme.properties.handle_color;
+    const auto& hc = helix::active_theme().properties.handle_color;
     if (hc == "text")
         knob_color = palette->text;
     else if (hc == "secondary")
@@ -133,7 +199,6 @@ static void update_handle_styles(const theme_palette_t* palette, int border_radi
     lv_style_set_bg_color(&switch_knob_checked_style, knob_color);
     lv_style_set_border_width(&switch_knob_checked_style, 0);
 
-    // Slider track/indicator colors
     lv_style_set_bg_color(&slider_track_style, palette->border);
     lv_style_set_radius(&slider_track_style, border_radius);
     lv_style_set_bg_color(&slider_indicator_style, palette->primary);
@@ -160,17 +225,16 @@ static void update_handle_styles(const theme_palette_t* palette, int border_radi
     }
 
     // Slider knob shadow: functional depth cue
-    int knob_shadow_w = runtime().active_theme.properties.shadow_intensity > 0
-                            ? runtime().active_theme.properties.shadow_intensity
+    int knob_shadow_w = helix::active_theme().properties.shadow_intensity > 0
+                            ? helix::active_theme().properties.shadow_intensity
                             : 4;
-    int knob_shadow_opa = runtime().active_theme.properties.shadow_opa > 0
-                              ? runtime().active_theme.properties.shadow_opa
+    int knob_shadow_opa = helix::active_theme().properties.shadow_opa > 0
+                              ? helix::active_theme().properties.shadow_opa
                               : LV_OPA_30;
     lv_style_set_shadow_width(&slider_knob_style, knob_shadow_w);
     lv_style_set_shadow_color(&slider_knob_style, lv_color_black());
     lv_style_set_shadow_opa(&slider_knob_style, static_cast<lv_opa_t>(knob_shadow_opa));
 
-    // Update dropdown accent and other palette-dependent colors
     dropdown_accent_color = palette->secondary;
     lv_style_set_text_color(&checkbox_text_style, palette->text);
     lv_style_set_bg_color(&checkbox_box_style, palette->elevated_bg);
@@ -195,11 +259,9 @@ static void init_extra_styles(const theme_palette_t* palette) {
 
     dropdown_accent_color = palette->secondary;
 
-    // Dropdown indicator - MDI font for chevron
     lv_style_init(&dropdown_indicator_style);
     lv_style_set_text_font(&dropdown_indicator_style, &mdi_icons_24);
 
-    // Checkbox styles
     lv_style_init(&checkbox_text_style);
     lv_style_set_text_color(&checkbox_text_style, palette->text);
 
@@ -222,7 +284,6 @@ static void init_extra_styles(const theme_palette_t* palette) {
     lv_style_set_text_color(&checkbox_indicator_style,
                             (cb_lum > 140) ? lv_color_black() : lv_color_white());
 
-    // Switch styles
     lv_style_init(&switch_track_style);
     lv_style_set_bg_color(&switch_track_style, palette->border);
     lv_style_set_bg_opa(&switch_track_style, LV_OPA_COVER);
@@ -236,7 +297,6 @@ static void init_extra_styles(const theme_palette_t* palette) {
     lv_style_set_radius(&switch_knob_style, LV_RADIUS_CIRCLE);
     lv_style_init(&switch_knob_checked_style);
 
-    // Slider styles
     lv_style_init(&slider_track_style);
     lv_style_set_bg_opa(&slider_track_style, LV_OPA_COVER);
 
@@ -271,7 +331,6 @@ static void helix_theme_apply(lv_theme_t* theme, lv_obj_t* obj) {
 
     auto& tm = ThemeManager::instance();
 
-    // Global disabled state
     lv_obj_add_style(obj, tm.get_style(StyleRole::Disabled), LV_PART_MAIN | LV_STATE_DISABLED);
 
     // Plain lv_obj containers get transparent background (layout containers)
@@ -312,7 +371,6 @@ static void helix_theme_apply(lv_theme_t* theme, lv_obj_t* obj) {
         lv_obj_set_style_bg_color(obj, tm.current_palette().elevated_bg, LV_PART_MAIN);
         lv_obj_set_style_bg_opa(obj, LV_OPA_COVER, LV_PART_MAIN);
 
-        // Clip highlight rectangles to rounded corners
         lv_obj_set_style_clip_corner(obj, true, LV_PART_MAIN);
 
         // Add responsive line spacing (1x font height) for comfortable touch targets
@@ -322,7 +380,6 @@ static void helix_theme_apply(lv_theme_t* theme, lv_obj_t* obj) {
             lv_obj_set_style_text_line_space(obj, line_space, LV_PART_MAIN);
         }
 
-        // Compute contrast text for dropdown accent
         uint8_t lum = lv_color_luminance(dropdown_accent_color);
         lv_color_t selected_text = (lum > 140) ? lv_color_black() : lv_color_white();
 
@@ -382,6 +439,11 @@ static void helix_theme_apply(lv_theme_t* theme, lv_obj_t* obj) {
         lv_obj_add_style(obj, &slider_disabled_style, LV_PART_MAIN | LV_STATE_DISABLED);
         lv_obj_add_style(obj, &slider_disabled_style, LV_PART_INDICATOR | LV_STATE_DISABLED);
         lv_obj_add_style(obj, &slider_disabled_style, LV_PART_KNOB | LV_STATE_DISABLED);
+        if (!has_track_trim(obj)) {
+            lv_obj_set_send_draw_task_events(obj, true);
+            lv_obj_add_event_cb(obj, trim_slider_track_to_knob_travel, // DECLARATIVE_OK: draw hook
+                                LV_EVENT_DRAW_TASK_ADDED, nullptr);
+        }
     }
 #endif
 
@@ -395,9 +457,7 @@ static void helix_theme_apply(lv_theme_t* theme, lv_obj_t* obj) {
  * @brief Resolve border radius pixels from size index + current display breakpoint.
  */
 static int resolve_border_radius(const helix::ThemeProperties& props) {
-    int32_t resp_res = responsive_dimension(runtime().display);
-    const char* suffix = theme_manager_get_breakpoint_suffix(resp_res);
-    return helix::BorderRadiusSizes::pixels(props.border_radius_size, suffix);
+    return helix::theme_border_radius_px(runtime().display, props.border_radius_size);
 }
 
 /**
@@ -423,9 +483,10 @@ static ThemePalette convert_to_theme_palette(const theme_palette_t* p,
     palette.danger = p->danger;
     palette.focus = p->focus;
     palette.border_radius = resolve_border_radius(props);
-    palette.button_radius = helix::BorderRadiusSizes::button_pixels(
-        props.border_radius_size,
-        theme_manager_get_breakpoint_suffix(responsive_dimension(runtime().display)));
+    palette.button_radius =
+        helix::theme_button_radius_px(runtime().display, props.effective_button_radius_size());
+    palette.button_style = props.button_style;
+    palette.progress_style = props.progress_style;
     palette.border_width = props.border_width;
     palette.border_opacity = props.border_opacity;
     palette.shadow_width = props.shadow_intensity;
@@ -451,7 +512,7 @@ struct PalettePair {
 };
 
 PalettePair build_palette_pair() {
-    const helix::ThemeData& theme = runtime().active_theme;
+    const helix::ThemeData& theme = helix::active_theme();
     const bool has_dark = theme.supports_dark();
     const bool has_light = theme.supports_light();
     const auto& dark_src = has_dark ? theme.dark : theme.light;
@@ -485,6 +546,19 @@ void resync_palette_manager(bool is_dark) {
     tm.set_dark_mode(is_dark);
 }
 
+/// LVGL strips every style off the top and system layers when it creates the
+/// display, so they do not inherit the theme's screen style. Without the base
+/// font set here, text on them that names no font falls back to
+/// LV_FONT_DEFAULT, and a widget moved onto them after layout keeps the size
+/// it measured under the screen's font.
+static void apply_base_font_to_layers(lv_display_t* display, const lv_font_t* font) {
+    for (lv_obj_t* layer : {lv_display_get_layer_top(display), lv_display_get_layer_sys(display)}) {
+        if (layer) {
+            lv_obj_set_style_text_font(layer, font, LV_PART_MAIN);
+        }
+    }
+}
+
 /**
  * @brief Initialize the HelixScreen LVGL theme
  *
@@ -495,8 +569,7 @@ lv_theme_t* theme_init_lvgl(lv_display_t* display, const theme_palette_t* palett
                             const lv_font_t* base_font) {
     resync_palette_manager(is_dark);
 
-    // Initialize widget-specific styles not in StyleRole enum
-    const auto& props = runtime().active_theme.properties;
+    const auto& props = helix::active_theme().properties;
     init_extra_styles(palette);
     // Theme- and mode-dependent handle styles refresh on every init, not only the first.
     update_handle_styles(palette, resolve_border_radius(props), is_dark);
@@ -504,32 +577,44 @@ lv_theme_t* theme_init_lvgl(lv_display_t* display, const theme_palette_t* palett
     // Create LVGL default theme as base (we'll layer on top)
     default_theme_backup =
         lv_theme_default_init(display, palette->primary, palette->secondary, is_dark, base_font);
+    default_theme_display = display;
 
-    // Initialize our custom theme
     lv_theme_set_apply_cb(&helix_theme, helix_theme_apply);
     helix_theme.font_small = base_font;
     helix_theme.font_normal = base_font;
     helix_theme.font_large = base_font;
     helix_theme.color_primary = palette->primary;
     helix_theme.color_secondary = palette->secondary;
+    apply_base_font_to_layers(display, base_font);
 
     spdlog::trace("[Theme] Initialized HelixScreen theme via ThemeManager");
     return &helix_theme;
 }
 
 void theme_set_base_font(lv_display_t* display, const lv_font_t* font) {
-    if (!font || !default_theme_backup || helix_theme.font_normal == font)
+    // Read the live default theme: the cached pointer does not survive lv_deinit().
+    lv_theme_t* base = lv_theme_default_get();
+    if (!font || !default_theme_backup || !base)
+        return;
+    // The default theme also sizes its paddings and radii from the display it was
+    // built for, so a refresh against another display rebuilds it even when the
+    // font holds.
+    if (helix_theme.font_normal == font && default_theme_display == display)
         return;
     // The default theme's screen style carries the font every label without
     // its own inherits. Re-initialised with the colours and mode it already
     // holds, only the font moves; a light/dark switch does not re-init it.
     constexpr uint32_t kDefaultThemeDarkFlag = 1; // lv_theme_default.c MODE_DARK
-    default_theme_backup = lv_theme_default_init(
-        display, default_theme_backup->color_primary, default_theme_backup->color_secondary,
-        (default_theme_backup->flags & kDefaultThemeDarkFlag) != 0, font);
+    default_theme_backup =
+        lv_theme_default_init(display, base->color_primary, base->color_secondary,
+                              (base->flags & kDefaultThemeDarkFlag) != 0, font);
+    // LVGL keeps its old display when nothing it sizes by changed, but the theme
+    // then fits this display as built, so the next refresh here is a no-op.
+    default_theme_display = display;
     helix_theme.font_small = font;
     helix_theme.font_normal = font;
     helix_theme.font_large = font;
+    apply_base_font_to_layers(display, font);
     lv_obj_report_style_change(nullptr);
 }
 
@@ -544,9 +629,8 @@ void theme_update_colors(bool is_dark) {
 
     tm.set_dark_mode(is_dark);
 
-    // Update handle/knob styles from new theme properties and palette
     update_handle_styles(&pair.raw_for(is_dark),
-                         resolve_border_radius(runtime().active_theme.properties), is_dark);
+                         resolve_border_radius(helix::active_theme().properties), is_dark);
     // The handle styles change after the palette reports above, and sliders and switches
     // wearing them can sit on lv_layer_top or a screen that is not active.
     lv_obj_report_style_change(nullptr);
@@ -554,4 +638,4 @@ void theme_update_colors(bool is_dark) {
     spdlog::debug("[Theme] Updated colors, dark_mode={}", is_dark);
 }
 
-} // namespace helix::theme_detail
+} // namespace helix::theme::detail

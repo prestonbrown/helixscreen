@@ -17,7 +17,8 @@
 # Arguments pass to mutate_diff.py unchanged.
 set -u
 
-cd "$(git rev-parse --show-toplevel)" || exit 2
+top=$(git rev-parse --show-toplevel) || exit 2
+cd "$top" || exit 2
 
 if [ "${MUTATE_LOCAL:-0}" = 1 ]; then
     exec python3 scripts/mutate_diff.py "$@"

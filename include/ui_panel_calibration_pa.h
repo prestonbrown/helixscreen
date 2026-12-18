@@ -71,7 +71,8 @@
  * - pa_cal_spool_text (string), pa_cal_can_save_spool (int)
  * - pa_cal_error_title / _detail / _hint (string)
  * - pa_cal_action_text (string), pa_cal_action_is_stop (int)
- * - pa_cal_has_last (int), pa_cal_last_value / _last_context (string)
+ * - intro: pa_cal_has_filament / pa_cal_filament_color (int), pa_cal_filament_name /
+ *   _filament_sub / _intro_heat (string)
  */
 namespace helix::ui {
 
@@ -79,7 +80,7 @@ class PACalibrationPanel : public OverlayBase {
   public:
     /// Fixed subject slots. Chips beyond the printer's tool count are never
     /// built - <repeat> is driven by pa_cal_tool_count.
-    static constexpr int kMaxTools = 4;
+    static constexpr int kMaxTools = 8;
 
     /// Preset slots, mirroring helix::presets::kPresetCount.
     static constexpr int kPresetSlots = 4;
@@ -132,6 +133,11 @@ class PACalibrationPanel : public OverlayBase {
     bool destroy_on_close() const override {
         return true;
     }
+    /// The calibration screens run for minutes and are drawn full width beside
+    /// the nav bar, with no gap showing the panel beneath. #1178
+    [[nodiscard]] bool is_destination() const override {
+        return true;
+    }
 
     void on_activate() override;
     void on_deactivating(DeactivateReason reason) override;
@@ -174,7 +180,7 @@ class PACalibrationPanel : public OverlayBase {
     static bool printer_supports_calibration();
 
     //
-    // === Test seams ===
+    // Test seams
     //
 
     /// Drive the state machine directly, without a printer.
@@ -230,7 +236,7 @@ class PACalibrationPanel : public OverlayBase {
     /// Past the firmware command's own limit, so a late result still lands.
     static constexpr uint32_t kMeasureDeadlineGraceMs = 60000;
 
-    // --- run control ---
+    // run control
     void confirm_and_start();
     /// confirm_and_start() once the bed is known clear.
     void confirm_once_bed_clear();
@@ -251,7 +257,7 @@ class PACalibrationPanel : public OverlayBase {
     /// Stop the run in progress, if any, and forget it.
     void stop_measurement();
 
-    // --- state / display ---
+    // state / display
     void set_state(State s);
     /// Repaint the tool chips. `adopt_active` seeds the selection from the
     /// tool currently on the carriage - true only when the screen opens. On a
@@ -265,7 +271,12 @@ class PACalibrationPanel : public OverlayBase {
     void update_action_button();
     void update_phase_rows();
     void update_progress_display();
-    void publish_last_result();
+    /// The intro's filament card (the selected tool's filament and the last K)
+    /// and its heat badge.
+    void refresh_intro();
+    /// Selects the preset named like the selected tool's filament, and its
+    /// temperature, when there is one. Called as the screen opens.
+    void adopt_loaded_preset();
     /// Find the spool the result belongs to, record the result for other
     /// clients, and offer Save to Spool when the spool can hold it.
     void store_result(const std::string& provider_id);
@@ -276,7 +287,7 @@ class PACalibrationPanel : public OverlayBase {
     /// it appears, so it is never truncated into a title.
     void show_error(const std::string& message);
 
-    // --- heating ---
+    // heating
     void start_heat_tracking();
     void stop_heat_tracking();
     void on_nozzle_temp(int temp_deci);
@@ -335,7 +346,6 @@ class PACalibrationPanel : public OverlayBase {
     int attempts_seen_ = 0;
     int attempts_expected_ = 0;
 
-    // Subjects
     SubjectManager subjects_;
 
     helix::Subject state_subject_{};
@@ -345,7 +355,8 @@ class PACalibrationPanel : public OverlayBase {
     helix::Subject progress_{};
     helix::Subject result_plausible_{};
     helix::Subject action_is_stop_{};
-    helix::Subject has_last_{};
+    helix::Subject has_filament_{};
+    helix::Subject filament_color_{};
 
     helix::Subject tool_selected_[kMaxTools]{};
     helix::Subject tool_sub_[kMaxTools]{};
@@ -399,10 +410,12 @@ class PACalibrationPanel : public OverlayBase {
     char spool_text_buf_[96] = {};
     helix::Subject can_save_spool_{};
 
-    helix::Subject last_value_{};
-    char last_value_buf_[16] = {};
-    helix::Subject last_context_{};
-    char last_context_buf_[64] = {};
+    helix::Subject filament_name_{};
+    char filament_name_buf_[64] = {};
+    helix::Subject filament_sub_{};
+    char filament_sub_buf_[96] = {};
+    helix::Subject intro_heat_{};
+    char intro_heat_buf_[32] = {};
 
     /// Follows the printer's own active tool, so the chips show what is
     /// actually mounted rather than what was last tapped.

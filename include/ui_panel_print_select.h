@@ -83,27 +83,14 @@
  * @see docs/PANEL_MIGRATION.md for migration procedure
  */
 
-/**
- * @brief View mode for print select panel
- */
 enum class PrintSelectViewMode {
     CARD = 0, ///< Card grid view (default)
     LIST = 1  ///< List view with columns
 };
 
-/**
- * @brief Sort column for list view
- */
 enum class PrintSelectSortColumn { FILENAME, SIZE, MODIFIED, PRINT_TIME, FILAMENT };
 
-/**
- * @brief Sort direction
- */
 enum class PrintSelectSortDirection { ASCENDING, DESCENDING };
-
-// FileSource enum is defined in ui_print_select_usb_source.h
-
-// FileHistoryStatus and PrintFileData are now in print_file_data.h
 
 /**
  * @brief Card layout dimensions calculated from container size
@@ -137,33 +124,13 @@ inline constexpr int kCardWidthTarget = 170;
  *
  * @param container_width Content width available for cards, in pixels
  * @param card_gap        Gap between columns, in pixels
+ * @param ui_scale        The UI scale (DisplayMetrics::active_scale()): the card
+ *                        bounds grow with it, as the card's contents do
  * @return Column count, or 0 when no count yields a card within the bounds
  */
-inline int choose_card_columns(int container_width, int card_gap) {
-    if (container_width <= 0 || card_gap < 0) {
-        return 0;
-    }
-
-    int best_cols = 0;
-    int best_distance = 0;
-
-    for (int cols = 1; cols <= 10; cols++) {
-        int total_gaps = (cols - 1) * card_gap;
-        int card_width = (container_width - total_gaps) / cols;
-
-        if (card_width < kCardWidthMin || card_width > kCardWidthMax) {
-            continue;
-        }
-
-        int distance = std::abs(card_width - kCardWidthTarget);
-        if (best_cols == 0 || distance < best_distance) {
-            best_cols = cols;
-            best_distance = distance;
-        }
-    }
-
-    return best_cols;
-}
+namespace helix {
+int choose_card_columns(int container_width, int card_gap, double ui_scale = 1.0);
+} // namespace helix
 
 /**
  * @brief Card width for a given column count, matching choose_card_columns().
@@ -179,10 +146,10 @@ inline int card_width_for_columns(int container_width, int card_gap, int columns
  * @brief Decide whether a failed directory refresh should fall back to root.
  *
  * If the current directory no longer exists on the server, retrying it refreshes
- * nothing and the panel wedges (it re-requested a phantom doubled path every few
- * seconds in debug bundle TJVQDCZ6). When Moonraker reports the directory as
- * missing, drop back to root instead. Only reset when NOT already at root: if
- * root itself ever errors, resetting again would loop.
+ * nothing and the panel wedges, re-requesting a phantom doubled path every few
+ * seconds. When Moonraker reports the directory as missing, drop back to root
+ * instead. Only reset when NOT already at root: if root itself ever errors,
+ * resetting again would loop.
  *
  * Moonraker's file_manager raises "Directory does not exist (...)" (HTTP 400);
  * the message is server-side English and not localized, so a case-insensitive
@@ -224,9 +191,9 @@ inline bool connection_change_should_refresh(int previous, int state) {
  * otherwise nullptr. Never publishes an empty buffer: LVGL's
  * lv_image_src_get_type classifies a buffer whose first byte is < 0x20 (e.g. an
  * empty string) as LV_IMAGE_SRC_VARIABLE, then fails to decode it — logging
- * "lv_image_set_src: failed to get image info" (and previously crashing). Both
- * the subject init and set_selected_file() route through this so the
- * no-thumbnail sentinel is always nullptr (prestonbrown/helixscreen#990).
+ * "lv_image_set_src: failed to get image info". Both the subject init and
+ * set_selected_file() route through this so the no-thumbnail sentinel is
+ * always nullptr (prestonbrown/helixscreen#990).
  *
  * Extracted as a pure function so it can be tested without the full
  * PrintSelectPanel/LVGL fixture.
@@ -273,13 +240,8 @@ class PrintSelectPanel : public PanelBase {
     start_macro_remap_note(helix::AmsBackend::RemapStrategy strategy,
                            const helix::gcode::PrintStartCallInfo* start);
 
-    //
-    // === PanelBase Implementation ===
-    //
+    // PanelBase Implementation
 
-    /**
-     * @brief Initialize 15 reactive subjects for file selection state
-     */
     void init_subjects() override;
 
     /**
@@ -303,6 +265,11 @@ class PrintSelectPanel : public PanelBase {
     const char* get_name() const override {
         return "Print Select Panel";
     }
+
+    /// The file card grid reflows into more columns.
+    [[nodiscard]] bool uses_full_content_width() const override {
+        return true;
+    }
     const char* get_xml_component_name() const override {
         return "print_select_panel";
     }
@@ -318,14 +285,17 @@ class PrintSelectPanel : public PanelBase {
      */
     void on_activate() override;
     void on_deactivating(DeactivateReason reason) override;
+    /// Deactivating closes an open detail view, drops a queued start with no
+    /// Print in flight and leaves Print Last mode; archive reads it stops are
+    /// asked for again.
+    [[nodiscard]] bool rebuild_safe() const override {
+        const bool start_would_drop =
+            pending_queued_start_ && !pending_queued_start_->start_attempted;
+        return !detail_view_open_ && !start_would_drop && !return_to_home_on_close_;
+    }
 
-    //
-    // === Public API ===
-    //
+    // Public API
 
-    /**
-     * @brief Toggle between card and list view
-     */
     void toggle_view();
 
     /// The thumbnail key (the path its listing gave) of each listed printer file that has one,
@@ -403,7 +373,7 @@ class PrintSelectPanel : public PanelBase {
     bool refetch_after_connection_loss(size_t i, const std::string& filename,
                                        const MoonrakerError& error);
 
-    // === Sliced .3mf archives (ui_print_select_archive.cpp) ===
+    // Sliced .3mf archives (ui_print_select_archive.cpp)
 
     /**
      * @brief Reads file @p i's .3mf archive: its plates, their time and
@@ -425,6 +395,26 @@ class PrintSelectPanel : public PanelBase {
     /// Shows plate @p plate_index of file @p i's archive: its filaments for the
     /// mapping card and the start, its render, and its stats in the detail view.
     void show_archive_plate(size_t i, int plate_index);
+
+    /**
+     * @brief Gives @p file the palette of its shown plate, read from its archive.
+     *
+     * For a .3mf whose palette must be the archive's: one the printer has no
+     * metadata for, or one it starts by plate number. A printer of the second
+     * kind may list a plate's filaments in order with their ids dropped
+     * (Z-Mod's Moonraker does), where the plate's G-code numbers its tools by
+     * those ids. False, leaving @p file as it was, for any other file or a
+     * plate with no slice summary.
+     */
+    static bool take_archive_palette(PrintFileData& file);
+
+    /// Hands the detail view the tools @p file's shown plate uses, for a file
+    /// whose palette is its archive's (take_archive_palette()).
+    void show_archive_tools_in_detail(const PrintFileData& file);
+
+    /// Makes @p file's palette the selection's and hands it, with the tools its
+    /// shown plate uses, to the detail view. For the selected file only.
+    void show_archive_palette_in_detail(const PrintFileData& file);
 
     /// Publishes the selected file's plate stepper: its plate count and label.
     void update_plate_stepper();
@@ -512,25 +502,20 @@ class PrintSelectPanel : public PanelBase {
      *        detail view shows too
      * @param print_time Formatted print time
      * @param filament_weight Formatted filament weight
-     * @param layer_count Formatted layer count (or "--" if unknown)
+     * @param layer_count Total layer count, 0 if unknown
      * @param print_height Formatted print height (or "--" if unknown)
-     * @param layer_height Formatted layer height string (e.g., "0.24 mm")
+     * @param layer_height_mm Layer height in mm, 0 if unknown
      * @param filament_type Filament type/name (e.g., "ABS" or "PolyMaker PolyLite ABS")
      */
     void set_selected_file(const char* filename, const char* thumbnail_src, const char* print_time,
-                           const char* filament_weight, const char* layer_count,
-                           const char* print_height, const char* layer_height = "",
+                           const char* filament_weight, uint32_t layer_count,
+                           const char* print_height, double layer_height_mm = 0.0,
                            const char* filament_type = "");
 
-    /**
-     * @brief Show detail view overlay for selected file
-     */
     void show_detail_view();
 
-    /// Forward the "Show sliced colors" toggle to the detail view.
     void forward_sliced_colors_toggle(bool checked);
 
-    /// Open or close exclude mode in the detail view.
     void toggle_detail_exclude_mode();
 
     /**
@@ -570,9 +555,6 @@ class PrintSelectPanel : public PanelBase {
      */
     void set_return_to_home_on_close();
 
-    /**
-     * @brief Hide detail view overlay
-     */
     void hide_detail_view();
 
     /**
@@ -596,16 +578,12 @@ class PrintSelectPanel : public PanelBase {
         return print_controller_.get();
     }
 
-    /**
-     * @brief Show delete confirmation dialog
-     */
     void show_delete_confirmation();
 
     /// Explain the filament card's remap state. Reached from the card's help
     /// icon, whose XML event_cb routes here so the icon keeps working while the
     /// card itself is disabled.
     void show_remap_help();
-    /// The detail view's more button: plugin actions for the file shown.
     void show_plugin_actions();
 
     /**
@@ -714,14 +692,8 @@ class PrintSelectPanel : public PanelBase {
      */
     void on_preflight_remap();
 
-    /**
-     * @brief Delete currently selected file
-     */
     void delete_file();
 
-    /**
-     * @brief Hide delete confirmation dialog
-     */
     void hide_delete_confirmation();
 
   private:
@@ -737,9 +709,7 @@ class PrintSelectPanel : public PanelBase {
     // the shared card store (backend-specific send happens at print-start).
     void apply_remap(const std::vector<helix::ToolMapping>& updated);
 
-    //
-    // === Constants ===
-    //
+    // Constants
 
     // Card layout constants (used by calculate_card_dimensions).
     // Width bounds live at namespace scope as CARD_WIDTH_* so choose_card_columns()
@@ -750,9 +720,7 @@ class PrintSelectPanel : public PanelBase {
     static constexpr int kRowCount3MinHeight = 520;
     static constexpr const char* kFolderUpIcon = "A:assets/images/folder-up.png";
 
-    //
-    // === Widget References ===
-    //
+    // Widget References
 
     helix::ui::WidgetRef card_view_container_;
     /// Card container content size the current cards were sized for.
@@ -766,9 +734,7 @@ class PrintSelectPanel : public PanelBase {
     lv_obj_t* view_toggle_icon_ = nullptr;
     lv_obj_t* print_status_panel_widget_ = nullptr;
 
-    //
-    // === Subject Buffers ===
-    //
+    // Subject Buffers
 
     SubjectManager subjects_; ///< RAII manager for automatic subject cleanup
 
@@ -792,17 +758,18 @@ class PrintSelectPanel : public PanelBase {
     helix::Subject selected_filament_weight_subject_{};
     char selected_filament_weight_buffer_[32];
 
-    helix::Subject selected_layer_count_subject_{};
-    char selected_layer_count_buffer_[32];
+    /// Layer count and layer height as one stat (format_layer_stack())
+    helix::Subject selected_layers_subject_{};
+    char selected_layers_buffer_[48];
 
     helix::Subject selected_print_height_subject_{};
     char selected_print_height_buffer_[32];
 
-    helix::Subject selected_layer_height_subject_{};
-    char selected_layer_height_buffer_[32];
-
     helix::Subject selected_filament_type_subject_{};
     char selected_filament_type_buffer_[64]; // Longer for full names like "PolyMaker PolyLite ABS"
+    /// 1 while selected_filament_type names a material; follows it through
+    /// material_known_observer_ whoever writes it.
+    helix::Subject selected_material_known_subject_{};
 
     /// Sliced plates of the selected .3mf (the plate stepper shows from 2), the
     /// shown plate's name or number, and where it sits among them ("1/2", empty
@@ -844,9 +811,7 @@ class PrintSelectPanel : public PanelBase {
     helix::Subject blocked_reason_subject_{};
     char blocked_reason_buffer_[96];
 
-    //
-    // === Panel State ===
-    //
+    // Panel State
 
     std::vector<PrintFileData> file_list_;
     std::string current_path_;           ///< Current directory path (empty = root gcodes dir)
@@ -938,18 +903,14 @@ class PrintSelectPanel : public PanelBase {
     /// callback; this is the panel-level safety net). See in_flight_guard.h.
     helix::InFlightGuard refresh_guard_{std::chrono::milliseconds(30000)};
 
-    // Virtualized view modules (extracted for maintainability)
     std::unique_ptr<helix::ui::PrintSelectCardView> card_view_;
     std::unique_ptr<helix::ui::PrintSelectListView> list_view_;
 
-    // Detail view overlay manager (handles file detail display, delete confirmation)
     std::unique_ptr<helix::ui::PrintSelectDetailView> detail_view_;
 
-    // USB file source manager (handles Printer/USB source switching)
     std::unique_ptr<helix::ui::PrintSelectUsbSource> usb_source_;
     UsbManager* pending_usb_manager_ = nullptr;
 
-    // File data provider (handles Moonraker file fetching and metadata)
     std::unique_ptr<helix::ui::PrintSelectFileProvider> file_provider_;
 
     // Reads sliced .3mf archives on the printer; set with the API.
@@ -958,7 +919,6 @@ class PrintSelectPanel : public PanelBase {
     std::shared_ptr<std::atomic<bool>> archive_cancel_ = std::make_shared<std::atomic<bool>>(false);
     void cancel_archive_reads();
 
-    // Print start controller (handles print initiation workflow, warnings)
     std::unique_ptr<helix::ui::PrintStartController> print_controller_;
 
     // THE single tool-remap picker for every backend. Embedded so its lifecycle
@@ -968,10 +928,8 @@ class PrintSelectPanel : public PanelBase {
     // strategy lives in apply_remap().
     helix::ui::FilamentMappingModal remap_modal_;
 
-    // File sorter (handles sorting logic for file list)
     helix::ui::PrintSelectFileSorter file_sorter_;
 
-    // Path navigator (handles directory navigation logic)
     helix::ui::PrintSelectPathNavigator path_navigator_;
 
     // Observers for reactive updates (ObserverGuard handles cleanup)
@@ -982,6 +940,7 @@ class PrintSelectPanel : public PanelBase {
     ObserverGuard print_lifecycle_observer_; ///< Observes the lifecycle the button decision reads
     ObserverGuard helix_plugin_observer_;    ///< Observes plugin status for install prompt
     ObserverGuard language_observer_;        ///< Re-formats card metadata on a switch
+    ObserverGuard material_known_observer_;  ///< Derives selected_material_known
 
     /// Observer for PrintHistoryManager - updates file status when history changes
     helix::HistoryChangedCallback history_observer_;
@@ -1043,7 +1002,6 @@ class PrintSelectPanel : public PanelBase {
     // File list change notification handler name (for unregistering)
     std::string filelist_handler_name_;
 
-    // Plugin installer for helix_print Moonraker plugin
     helix::HelixPluginInstaller plugin_installer_;
     PluginInstallModal plugin_install_modal_;
     /// The startup repair of an installed plugin; after plugin_installer_, which it uses.
@@ -1057,20 +1015,19 @@ class PrintSelectPanel : public PanelBase {
     /// The boot-time prompt: opens once a session when discovery finds the
     /// plugin absent, following helix::decide_plugin_turn(). A wait for the
     /// job is resumed by the lifecycle observer, a wait for the screen by
-    /// plugin_prompt_timer_.
+    /// plugin_prompt_timer_ while the display is awake and by the wake itself.
     void maybe_prompt_plugin_install();
+    /// Re-run maybe_prompt_plugin_install() on a timer until its wait ends.
+    void arm_plugin_prompt_recheck();
     helix::PluginTurnStep plugin_prompt_wait_ = helix::PluginTurnStep::Stop;
     helix::ui::LvglTimerGuard plugin_prompt_timer_;
+    /// Guards the display-sleep callback that pauses and resumes the wait for the screen.
+    helix::AsyncLifetimeGuard plugin_prompt_lifetime_;
     /// How often a prompt waiting for the screen looks again.
     static constexpr uint32_t kPluginPromptRecheckMs = 1000;
 
-    //
-    // === Internal Methods ===
-    //
+    // Internal Methods
 
-    /**
-     * @brief Calculate optimal card dimensions for current container size
-     */
     CardDimensions calculate_card_dimensions();
 
     /**
@@ -1085,7 +1042,6 @@ class PrintSelectPanel : public PanelBase {
      */
     void populate_list_view(bool preserve_scroll = false);
 
-    /// Populate whichever view current_view_mode_ selects.
     void populate_current_view(bool preserve_scroll = false);
 
     /**
@@ -1100,9 +1056,6 @@ class PrintSelectPanel : public PanelBase {
      */
     void handle_scroll(lv_obj_t* container);
 
-    /**
-     * @brief Refresh content of currently visible cards/rows
-     */
     void refresh_visible_content();
 
     /**
@@ -1124,14 +1077,8 @@ class PrintSelectPanel : public PanelBase {
      */
     void schedule_view_refresh();
 
-    /**
-     * @brief Apply current sort settings to file_list_
-     */
     void apply_sort();
 
-    /**
-     * @brief Hide the "Recently Printed" context banner if visible
-     */
     void hide_context_banner();
 
     /**
@@ -1217,9 +1164,6 @@ class PrintSelectPanel : public PanelBase {
     /// name at the tap) is still the selected file.
     void queue_file(const std::string& filename, const std::string& tapped);
 
-    /**
-     * @brief Update sort indicator icons on column headers
-     */
     void update_sort_indicators();
 
     /**
@@ -1227,15 +1171,10 @@ class PrintSelectPanel : public PanelBase {
      */
     void ensure_detail_view_model();
 
-    /**
-     * @brief Build the detail view overlay's widget tree (first open only)
-     */
+    /// Builds the detail view overlay's widget tree, on first open only.
     void create_detail_view();
     void create_print_controller();
 
-    /**
-     * @brief Handle resize event for responsive card layout
-     */
     void handle_resize();
 
     /**
@@ -1288,9 +1227,7 @@ class PrintSelectPanel : public PanelBase {
      */
     void merge_history_into_file_list();
 
-    //
-    // === Static Callbacks (trampolines) ===
-    //
+    // Static Callbacks (trampolines)
 
     static void on_resize_static(void* user_data);
     static void on_scroll_static(lv_event_t* e);
@@ -1298,13 +1235,10 @@ class PrintSelectPanel : public PanelBase {
     static void on_file_clicked_static(lv_event_t* e);
 };
 
-// ============================================================================
 // GLOBAL INSTANCE
-// ============================================================================
 //
 // Single global instance for compatibility with main.cpp panel creation.
 // Created lazily on first use.
-// ============================================================================
 
 /**
  * @brief Get or create the global PrintSelectPanel instance

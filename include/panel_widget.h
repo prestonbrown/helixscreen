@@ -5,10 +5,12 @@
 
 #include "ui_obj_flags.h"
 
+#include "instance_subjects.h"
 #include "json_fwd.h"
 #include "lvgl/lvgl.h"
 
 #include <string>
+#include <vector>
 
 namespace helix {
 
@@ -36,6 +38,9 @@ class PanelWidget {
   public:
     virtual ~PanelWidget();
 
+    PanelWidget(const PanelWidget&) = delete;
+    PanelWidget& operator=(const PanelWidget&) = delete;
+
     /// Called BEFORE lv_xml_create() — create and register any LVGL subjects
     /// that XML bindings depend on. Default is no-op.
     virtual void init_subjects() {}
@@ -48,10 +53,9 @@ class PanelWidget {
 
     /// Return the XML component name to use for this widget. Allows widgets
     /// to select different XML layouts based on their config (e.g. carousel
-    /// vs stack mode). Default returns "panel_widget_<id>".
-    virtual std::string get_component_name() const {
-        return std::string("panel_widget_") + id();
-    }
+    /// vs stack mode). Default returns "panel_widget_<type id>", one component
+    /// for every copy.
+    virtual std::string get_component_name() const;
 
     /// Called after XML obj is created. Wire observers, animators, callbacks.
     /// @param widget_obj  The root lv_obj from lv_xml_create()
@@ -196,8 +200,23 @@ class PanelWidget {
         return false;
     }
 
-    /// Stable identifier matching PanelWidgetDef::id
-    virtual const char* id() const = 0;
+    /// This copy's id as the layout stores it: the registry id for the first
+    /// copy ("fan"), "<registry id>:<n>" for each later one ("fan:2").
+    const char* id() const {
+        return instance_id_.c_str();
+    }
+
+    /// The registry id this copy was made from (PanelWidgetDef::id): the
+    /// instance id up to its ':'.
+    const std::string& type_id() const {
+        return type_id_;
+    }
+
+    /// The attributes the manager hands this copy's component: xml_attrs(),
+    /// plus `inst` naming this copy's subject prefix once it publishes any
+    /// instance_subjects(). The pointers live as long as this widget does and
+    /// its xml_attrs() list stays unchanged.
+    std::vector<const char*> component_attrs() const;
 
     /// Panel ID this widget belongs to. Set by PanelWidgetManager before attach().
     const std::string& panel_id() const {
@@ -212,6 +231,17 @@ class PanelWidget {
     void save_widget_config(const nlohmann::json& config);
 
   protected:
+    /// @p instance_id is the id the factory was handed. Every copy of a widget
+    /// is told apart by it, so a factory forwards it unchanged.
+    explicit PanelWidget(std::string instance_id);
+
+    /// This copy's own subjects, published as "<prefix>_<suffix>" and bound in
+    /// XML as `${inst}_<suffix>` (InstanceSubjects). Add them from the
+    /// constructor: the component is parsed before attach().
+    InstanceSubjects& instance_subjects() {
+        return instance_subjects_;
+    }
+
     /// Call from widget event callbacks to track user interactions for telemetry
     void record_interaction();
 
@@ -316,6 +346,9 @@ class PanelWidget {
     lv_obj_t* delete_hook_root_ = nullptr;
 
   private:
+    std::string instance_id_;
+    std::string type_id_;
+    InstanceSubjects instance_subjects_;
     std::string panel_id_;
     bool has_granted_size_ = false;
     int granted_colspan_ = 0;

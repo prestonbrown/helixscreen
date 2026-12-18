@@ -151,10 +151,6 @@ TEST_CASE("gcode memory probe", "[.memprobe]") {
     p.sample("2 GeometryBuilder::build");
     const size_t mem_after_build = geometry->memory_usage();
 
-    geometry->prepare_interleaved_buffers();
-    p.sample("3 prepare_interleaved_buffers");
-    const size_t mem_after_prepare = geometry->memory_usage();
-
     geometry->clear();
     p.sample("4 geometry.clear()");
 
@@ -188,8 +184,7 @@ TEST_CASE("gcode memory probe", "[.memprobe]") {
                 parsed_segments, seg_capacity);
     std::printf("geometry     : vertices=%zu strips=%zu strip_colors=%zu\n", verts, strips,
                 strip_colors);
-    std::printf("memory_usage : after_build=%.2f MB after_prepare=%.2f MB\n",
-                mem_after_build / 1048576.0, mem_after_prepare / 1048576.0);
+    std::printf("memory_usage : after_build=%.2f MB\n", mem_after_build / 1048576.0);
     std::printf("layer index  : bytes=%zu\n", index_bytes);
     std::printf("streaming    : layers=%zu segments=%zu\n", streamed_layers, streamed_segments);
     std::printf("PEAK VmHWM   : %.1f MB\n", p.peak());

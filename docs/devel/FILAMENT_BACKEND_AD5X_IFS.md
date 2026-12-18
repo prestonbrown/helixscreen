@@ -192,6 +192,20 @@ empty lane, as on AFC and Happy Hare (#1071).
 
 Tool mapping: array index = tool number (T0-T15), value = physical port (1-4, 5=unmapped). The backend holds an unmapped tool as `ad5x::kUnmappedPort` (0) and translates the plugin's 5 at the parse and in `build_tool_map_value()`.
 
+#### IFS link down (`zmod_ifs.available`)
+
+The IFS talks to the printer over a serial link. When it stops answering, Klipper logs `IFS is not available` and Z-Mod publishes `zmod_ifs.available: false`, while `Ports`, `Chan` and `RawData` keep the reading from before the drop (#2240). `ad5x::read_ifs_status_object()` reads the field into `ZColorSilentResult::ifs_available`; a frame without it (older Z-Mod, or a diff frame where it did not change) says nothing, so the IFS stays available until a frame says otherwise.
+
+`AmsBackendAd5xIfs::note_ifs_available()` records the transition and logs it once (warn going down, info coming back); the `IFS_STATUS` poll path feeds it too. Going down also marks the port reading stale. The IFS counts as answering (`ifs_answering()`) only when `available` is true and a port reading has landed since it came back. While it does not answer:
+
+- `get_system_info()` reports its unit(s) `connected = false`, so the filament screens show the existing Disconnected chip (`ams_all_units_disconnected`, `ams_viewed_unit_disconnected`).
+- `apply_zcolor_result()` drops the `Ports` and `Chan` of frames that arrive while `available` is false. Lanes read `UNKNOWN`, `slot_insert_presence()` answers nullopt, and `get_slot_filament_segment()` answers NONE, so the tube stubs go neutral. `get_filament_segment()` reads the toolhead the same way. The seated lane is the exception: it stays LOADED, its tube filled to the head, while the toolhead reads filament by `head_filament_` or the head switch pair (`head_reads_loaded_locked()`; the motion sensor alone reads idle on a loaded lane).
+- The backend implements `IUnitLink` (`include/ams_unit_link.h`): `link_refusal()` answers `AmsErrorHelper::unit_offline()`, read through `unit_link_refusal()`. It is one classification with three readers. The op gate refuses with it: `AmsSubscriptionBackend::state_preconditions_unlocked()` for load, unload, tool change, eject, recover, reset, clear fault and bypass, and `claim_filament_op()` whichever `FilamentOpGate` the backend runs. `read_filament_head_view()` / `compute_machine_op_gating()` grey the sidebar's and the slot menu's actions and put its `user_msg` in the hint under them. `AmsState::collect_available_slots()` puts it in `AvailableSlot::unavailable_reason`, so the preflight check names it instead of calling the lane empty.
+- A runout raised while the IFS does not answer offers no Load (`INSERT_PRUTOK_IFS`) and no Recover (`IFS_UNLOCK`), and its detail ends with the link refusal. The modal's buttons go straight to `execute_gcode`, past the op gate, so this is where they are kept out. A dialog already on screen when the link drops loses them too: `AmsErrorBridge::refresh_shown_lane_actions()` withdraws every button the standing fault stops offering, and `RecoveryModalPresenter::on_recovery_tapped()` refuses a tap on one with the link refusal as its toast. Going offline raises no ERROR of its own, but an operation in flight when the link drops can still time out into one (`check_action_timeout()`); that fault offers no Recover and carries the same note.
+- Cancel is not refused for the link: `do_cancel()` needs only a started backend, since `cancel()` reaches it only with an operation in flight. It refuses while a Z-Mod filament change owns the action (`can_cancel_operation()`, the rule the Cancel button follows). Z-Mod's `IFS_UNLOCK` is `IFS_F18`, whose `send_command_and_wait` yields to Klipper's reactor and raises a G-code error after its timeout (10 s, then `_recover()`'s `IFS_F112` + `IFS_F18`, each bounded). Klipper never hangs, but its G-code queue is held for about 25 s, so a cancel during a print with the IFS dead stalls the print's motion that long.
+
+When `available` comes back true the lanes stay `UNKNOWN` and refused until a port reading lands: the frame saying so is a diff that does not resend Ports that did not change. The backend queries `zmod_ifs` / `zmod_color` whole (`refresh_zmod_status_objects()`); a failed answer, or one without Ports, is asked again after 2, 5 and 10 s (`kIfsRefreshRetryDelaysMs`), and after that the lanes wait for the next frame that carries Ports.
+
 #### Polling caution: IFS contention and print-time backoff
 
 Two upstream-documented platform properties bound how hard HelixScreen may lean on the
@@ -260,6 +274,8 @@ the colours stale.
 | The head has been empty for the confirm dwell | 30 s normally; **180 s** when a plugin with `variable_backup` on is installed, because that plugin's own switchover pauses, unloads and loads a replacement lane and must not be talked over |
 
 On a raise: `runout_active_ = true`, `system_info_.filament_runout = true`, and `system_info_.action = AmsAction::ERROR`. **ERROR is not decorative** — it is the only edge `AmsErrorBridge` watches, so it is the only route to `current_error()` and the recovery modal. `check_action_timeout()` early-returns on ERROR, so the fault cannot be re-timed-out on top of itself. It clears when filament returns to the switch, when the print leaves PAUSED (which is what dismisses the modal), or via `recover()` / `reset()` / `cancel()`.
+
+**Fault text.** `current_error()` (`src/printer/ams_backend_ad5x_ifs.cpp#current_error`) titles a runout "Filament runout" with the backend's own detail. Any other ERROR (a failed load or unload) carries the firmware's `!!` text in `operation_detail`; when `error_wording::classify()` knows it (ZMOD's IFS rows, English and Russian, `src/printer/flashforge_error_wording.cpp`), the dialog's title and detail are that row's summary, cause and fix, the same words the console copy of the line gets. Text no row knows keeps the firmware's words under "Filament System Error". `architecture/06-discovery-capabilities.md` § "Error wording" has the table and how a firmware adds rows.
 
 **Recovery actions** (`build_recovery_actions()` branches on `runout_active_`; the runout set is `runout_recovery_actions()`): while the head switch reads empty, Load (`INSERT_PRUTOK_IFS PRUTOK=<lane that ran out>`, primary, `requires_homed`) when `print_blocks_filament_load()` allows it, then `RESUME` (hot, not primary: zMod's RESUME refuses on an empty head switch), a Purge (hot): `_GOTO_TRASH` + `PURGE_FILAMENT` over the bin when the printer defines zMod's `_G28`, `_GOTO_TRASH` and `PURGE_FILAMENT`, else a plain `M83` + `G1 E50 F600` in place (`runout_purge_gcode()`), and `IFS_UNLOCK` (danger, cold-safe). With filament at the head, `RESUME` is primary and there is no Load. The detail text tells the user to load filament to the toolhead, then Resume. The operation-timeout fault keeps its lone `IFS_UNLOCK`.
 
@@ -491,7 +507,8 @@ The `ifs-module` mock can stage every row: `HELIX_MOCK_IFS_UNACCOUNTED`, `HELIX_
 and `HELIX_MOCK_IFS_AT_HUB` (`docs/devel/MOCK_ENVIRONMENT_VARIABLES.md`). Unit coverage: the
 decision table, the module cases and the no-bare-`IFS_UNLOAD` sweep in
 `tests/unit/test_ams_ad5x_ifs_module.cpp`, the native ZMOD cases (file read, eject) in
-`tests/unit/test_ams_backend_ad5x_ifs.cpp`, the picker, dialog and sidebar dispatch in
+`tests/unit/test_ams_backend_ad5x_ifs.cpp` and its numbered parts (one file split in its own
+order), the picker, dialog and sidebar dispatch in
 `tests/unit/test_unload_lane_choice.cpp`, the Filament panel route in
 `tests/unit/test_filament_panel_op_slot.cpp`, and the mock knobs in
 `tests/unit/test_mock_ifs_module_env.cpp`.
@@ -523,6 +540,64 @@ Nothing is copied before the first record read lands. The lane shows the edit (a
 write) until the firmware echoes it; a type the firmware spells its own way (`Silk PLA`
 → `SILK`) waits for that spelling. An LCD, Mainsail or `CHANGE_ZCOLOR` edit is simply
 the firmware's new reading and wins. A weight persist writes only the record.
+
+#### A firmware that writes `lane_data` itself (Kiln OS 1.12 and later)
+
+Some module firmware runs its own `lane_data` writer. Which firmware, from which version,
+and how its edit command spells the identity fields is `helix::lane_writer`'s knowledge
+alone (`include/firmware_lane_writer.h`, `src/printer/firmware_lane_writer.cpp`);
+the backend only asks it. Today's one row is Kiln OS: its `kiln_lanes` Moonraker component
+writes the records, and from plugin API 1.12 (`printer.ad5x_plugins.api_version`)
+`IFS_SET_MATERIAL` takes `SPOOL_ID=`, `VENDOR=`, `NAME=`, `FILAMENT_ID=` and `BED_TEMP=`
+beside `TYPE=`, `COLOR=` and `TEMP=`, and `printer.ifs_materials` states them per slot
+(djvalic/kiln-os#101).
+
+- **Waiting for the answer.** When the objects list names such a firmware
+  (`firmware_may_write_lane_records()`), the start opens no lane record store. It asks
+  for the version (`query_lane_writer`, a 5 s request timeout). A failed ask is retried
+  after 2, 5 and 10 s (`kLaneWriterRetryDelaysMs`); a Klipper that is not ready costs no
+  attempt, and the ask waits for `notify_klippy_ready`. The subscription carries the
+  version too, and the first frame that states it opens the store
+  (`apply_lane_writer_status`, at the top of `handle_status`). A reply without the
+  version, or failures once the retries have run out, open `lane_data` as on any module
+  firmware. Until then an edit is refused as busy ("Still reading the printer's lane
+  records"). Once the firmware writes `lane_data`, a lower version later in the session
+  changes nothing; a stop forgets the answer, and the next start asks again.
+- **API 1.12 or later.** The store is private, `helix-screen-ifs-overrides`
+  (`AmsBackendAd5xIfs::kOverrideNamespace`, extras only): colour name, catalog pick,
+  product name, fingerprint, weights, and vendor and name as a fallback. Every edit goes
+  out as one
+  `IFS_SET_MATERIAL SLOT= TYPE= COLOR= SPOOL_ID= VENDOR="…" NAME="…" FILAMENT_ID="…" [BED_TEMP=] [TEMP=]`,
+  every identity field set or cleared. `FILAMENT_ID` is a product's Orca id
+  (`orca_filament_id_for()`: the linked spool's, or the catalog pick's); a Generic preset
+  goes out empty, so the firmware names its own profile for the type. `BED_TEMP` and
+  `TEMP` (nozzle) go out only when this edit changed the temperature: the new value, or
+  empty when the edit cleared it. Left out, Kiln keeps the field, so a temperature set
+  on its own screen survives an edit that does not touch temperatures. The bed
+  temperature is compared with the one Kiln states (`slots.<n>.bed_temp`), which is
+  also the slot's shown bed temperature; Kiln states no user nozzle temperature (its
+  `temp` is resolved), so the nozzle one is compared with the slot's record before the
+  edit. A nozzle temperature outside the 150-350 the command
+  takes is left out, since one out of range gets the whole command refused. Text loses `"`, `\`, `#`, `;`, `*`, which Klipper would cut or unquote,
+  `'` and `%`, which Kiln refuses in a value, and control and non-ASCII bytes
+  (`lane_writer::sendable_text()`). Nothing of ours reaches `lane_data`, and the
+  firmware-to-record mirror stands down on a private store. Each slot's spool id, vendor
+  and name come from the `ifs_materials` status (`lane_writer::slot_identities()`,
+  `apply_firmware_identities_locked`, every port up to 16, dropped when the count
+  shrinks) and join that slot's `Firmware` reading, beside its color and type. A vendor
+  or name that is our record's text with the unsendable characters dropped is not a
+  reading: the record shows its full text ("Bob's", not "Bobs"). They arrive in the same frame as an edit's type and color, so the
+  edit's `Pending` covers the wait for its echo. Frames before the firmware's answer are
+  kept too, because the status sends a slot again only when it changes.
+- **Carry-over.** `lane_data` is read once, for this (`refresh_backend_keys`). The first
+  time the private store reads empty, the extras of the `lane_data` records HelixScreen wrote (signed `writer: helixscreen`, or carrying
+  `helix_*` keys under another writer's signature) are written into it once
+  (`carry_over_lane_extras_locked`). A slot that already holds a private record, an
+  edit made since, keeps it; `lane_data` is left as it is.
+- **Below 1.12, or no such object** (Forge-X, Kiln before 1.12, Z-Mod with `helix = 1`):
+  HelixScreen is the `lane_data` writer, as above.
+
+`HELIX_MOCK_AMS=ifs-module HELIX_MOCK_IFS_PLUGIN_API=1.12` runs this path in the mock.
 
 #### External-change triggers (the gcode-response listener)
 
@@ -573,7 +648,7 @@ The raw IFS commands (zmod_ifs.py registrations + docs/en/AD5X.md). `F##` number
 |---------|-----------|----------|
 | Endless Spool | `Available` in every mode (stock zMod `FirmwareManaged` / plugin `PluginReadOnly`) | `ReadOnly` always - see below |
 | Tool Mapping | Yes — `printer.ifs.tool_map` (Forge-X port) or `_IFS_VARS` (ZMOD + lessWaste/bambufy) | Forge-X: `IFS_MAP_TOOL` (one entry per module channel; AD5X: T0–T3 → 4 lanes). ZMOD: `_IFS_VARS tools=` (16-entry table). Neither signal: unsupported |
-| Bypass Mode | Yes | Via `less_waste_external` |
+| Bypass Mode | Stock zMod and the plugins report `supports_bypass`; Forge-X only behind "Enable Bypass Controls" | Plugin: `_IFS_VARS external=`. Stock zMod: direct feed via `SAVE_ZMOD_DATA` (below). Forge-X: local flag only. The path draws it as a spool fed straight into the toolhead, under the hub on the head |
 | Spoolman | Optional | Works if configured |
 | Auto-Heat on Load | No | -- |
 | Dryer | No | -- |
@@ -608,6 +683,53 @@ These capabilities are the ONLY path this state takes to the UI. The AD5X-specif
 `ams_endless_state` / `ams_endless_text`, which `AmsState` publishes from
 `get_endless_spool_capabilities()` for every backend.
 
+#### Bypass on stock zMod: direct feed
+
+Stock zMod has no bypass switch. Four of its settings decide whether a print
+runs through the IFS, or fails without it; `SAVE_ZMOD_DATA` writes them into `[save_variables]`,
+and an absent or out-of-range variable reads as zMod's default. Every
+`SAVE_ZMOD_DATA` call ends in `GET_ZMOD_DATA`, which prints about 70 `//`
+lines to the console; its `I=` parameter opens a dialog instead, so it is never sent.
+
+| Setting (`save_variables` key) | Default | Values | Read by |
+|---|---|---|---|
+| `SILENT` (`silent`) | 0 | 0 colour dialog at print start; 1 no dialog, IFS on; **2 no dialog, IFS off** (`_IFS_OFF`: `SDCARD_ENABLE_FFM ENABLE=0`, motion sensor off, so the file's `T<n>` lines change nothing) | `_ZSDCARD_PRINT_FILE` (screen off) and `_PRINT_FILE` (native screen) → `SET_ZCOLOR SILENT=` |
+| `AUTOINSERT` (`autoinsert`) | 1 | 1 a spool pushed into a port is fed toward the head (`IFS_AUTOINSERT`); 0 nothing | `_IFS_AUTOINSERT`, on the IFS board's insert event |
+| `USE_TRASH_ON_PRINT` (`use_trash_on_print`) | 1 | 0 no chute purge; 1 purge into the chute; 2 travel to the chute, the slicer purges | the colour-change macros, which an IFS-off print never runs |
+| `REMOVE_FILAMENT` (`remove_filament`) | 0 | 0 nothing; 1 unload the head through the IFS at print end (`IFS_REMOVE_CURRENT_PRUTOK`); in direct feed that marks a finished print failed (#2331). `END_PRINT` unloads on any non-zero integer, so HelixScreen reads one as 1 | `END_PRINT` |
+
+Direct feed is `AUTOINSERT=0 SILENT=2 USE_TRASH_ON_PRINT=0 REMOVE_FILAMENT=0`;
+`SILENT=2` is the one that decides it. On stock zMod (`SAVE_ZMOD_DATA` defined, no `_IFS_VARS`, no
+`[ifs]` module) the backend's bypass is that mode
+(`src/printer/ams_backend_ad5x_ifs.cpp#enable_bypass`, `include/zmod_direct_feed.h`):
+
+- Applies only where discovery finds `SAVE_ZMOD_DATA` and no `_IFS_VARS` macro (a plugin
+  machine before its first rows still has the macro) and the `[ifs]` module is not live.
+- `is_bypass_active()` reads `silent == 2`, so a restart shows the firmware's state, including
+  a `SILENT=2` set in zMod's own menu. A write HelixScreen just sent reads as its target until a
+  frame shows it, it fails, or a frame after its answer shows otherwise (the plugin's
+  `_IFS_VARS external=` write too), so the external spool's Load sees bypass at once.
+- `get_system_info()` reports `supports_bypass` wherever the firmware has a mode to switch
+  (direct feed here, `external` on a plugin), so the toggle shows without "Enable Bypass
+  Controls". On the Forge-X module it reports it only while bypass reads active.
+- Enable saves the user's four values in the printer's config section
+  (`ams/zmod_direct_feed_saved`) before one `SAVE_ZMOD_DATA` call writes 0/2/0/0. Values
+  already at `SILENT=2` are not saved, except `REMOVE_FILAMENT` when the record lacks it
+  (disable then sends `SILENT=0` with it), and enable refuses until a `save_variables` frame
+  has arrived. A frame out of direct feed with no write pending drops the record: the user
+  left direct feed in zMod's menu, so its values are stale.
+- Disable writes the saved values back and drops the record once the call succeeds. With
+  no record it sends `SILENT=0` alone. A record without `remove_filament` leaves that
+  setting as the firmware has it.
+- Both refuse while a print runs or is paused.
+- A print start sends no lane map in bypass: zMod's Moonraker adds `SILENT=1` to a start
+  carrying `tools`, which turns the IFS back on for that print
+  (`src/printer/ams_backend_ad5x_ifs.cpp#print_start_params`).
+
+The lessWaste/bambufy plugins never read these settings (they disable
+`_IFS_AUTOINSERT` and replace `_ZSDCARD_PRINT_FILE`); their bypass is
+`_IFS_VARS external=`. The Forge-X module has no runtime direct-feed mode.
+
 ### Open Issues & Debugging Notes
 
 > **Test-device history.** Until Aug 2026 HelixScreen shipped IFS support **blind** — no AD5X in the test fleet — and every IFS fix from that era was field-validated through users, primarily **raza616** (the most active AD5X/IFS reporter); treat that field evidence as ground truth for the fixes it validated. Our own rig (commissioned 2026-08-23: ZMOD 1.7.2 on stock base 1.1.7, stock Klipper 12 MCU — see `printers/FLASHFORGE_AD5X_SUPPORT.md` § "Firmware Quirks and Operating Rules") covers going-forward verification. Prefer regression tests + the mock backend (`HELIX_MOCK_AMS=ifs`) for anything that can't be exercised on hardware.
@@ -632,7 +754,8 @@ To actually crack it, capture — **while stuck**:
 |------|---------|
 | `include/ams_backend_ad5x_ifs.h` | Backend class declaration |
 | `src/printer/ams_backend_ad5x_ifs.cpp` | Full implementation |
-| `tests/unit/test_ams_backend_ad5x_ifs.cpp` | Unit tests |
+| `include/firmware_lane_writer.h` / `src/printer/firmware_lane_writer.cpp` | Which firmware writes `lane_data` itself, and its edit command's identity parameters |
+| `tests/unit/test_ams_backend_ad5x_ifs.cpp` and its numbered parts, `tests/unit/test_ams_backend_ad5x_ifs_2.cpp` to `tests/unit/test_ams_backend_ad5x_ifs_8.cpp` (their fixtures in `tests/test_helpers/ad5x_ifs_test_fixtures.h`) | Unit tests |
 | `docs/devel/printer-research/FLASHFORGE_AD5X_IFS_ANALYSIS.md` | Protocol research |
 
 ### Automatic Setup

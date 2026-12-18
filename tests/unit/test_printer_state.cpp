@@ -10,8 +10,14 @@
 #include "moonraker_client.h"
 #include "moonraker_status_notification.h"
 #include "pause_descriptor.h"
+#include "printer_capabilities_state.h"
 #include "printer_discovery.h"
+#include "printer_fan_state.h"
+#include "printer_motion_state.h"
+#include "printer_network_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
+#include "printer_temperature_state.h"
 #include "settings_manager.h"
 #include "temperature_sensor_manager.h"
 
@@ -47,11 +53,15 @@ struct InitedPrinterState {
     InitedPrinterState() {
         state.init_subjects();
     }
+    // The singletons every case starts with observe this PrinterState deferred, so a
+    // change the test makes leaves their updates queued; they run here, while the
+    // state they read is still up.
+    ~InitedPrinterState() {
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+    }
 };
 
-// ============================================================================
 // Singleton Behavior Tests
-// ============================================================================
 
 TEST_CASE("PrinterState: Singleton returns same instance", "[core][state][singleton]") {
     lv_init_safe();
@@ -91,9 +101,7 @@ TEST_CASE("PrinterState: Singleton subjects have consistent addresses",
     REQUIRE(subject1 == subject2);
 }
 
-// ============================================================================
 // Observer Pattern Tests
-// ============================================================================
 
 TEST_CASE("PrinterState: Observer fires when printer connection state changes",
           "[core][state][observer]") {
@@ -211,9 +219,7 @@ TEST_CASE("PrinterState: Multiple observers on same subject all fire", "[state][
     lv_observer_delete(observer3);
 }
 
-// ============================================================================
 // Initialization Tests
-// ============================================================================
 
 TEST_CASE("PrinterState: Initialization sets default values", "[state][init]") {
     lv_init_safe();
@@ -257,9 +263,7 @@ TEST_CASE("PrinterState: Initialization sets default values", "[state][init]") {
             static_cast<int>(NetworkStatus::CONNECTED));
 }
 
-// ============================================================================
 // Temperature Update Tests
-// ============================================================================
 // Note: Subjects store temperatures in decidegrees (temp * 10) for 0.1°C resolution.
 
 TEST_CASE("PrinterState: temperatures from status are stored in decidegrees",
@@ -299,9 +303,7 @@ TEST_CASE("PrinterState: temperatures from status are stored in decidegrees",
     }
 }
 
-// ============================================================================
 // Print Progress Tests
-// ============================================================================
 
 TEST_CASE_METHOD(InitedPrinterState, "PrinterState: Update print progress from notification",
                  "[state][progress]") {
@@ -510,9 +512,7 @@ TEST_CASE_METHOD(InitedPrinterState, "PrinterState: Progress percentage edge cas
     }
 }
 
-// ============================================================================
 // Motion/Position Tests
-// ============================================================================
 
 TEST_CASE_METHOD(InitedPrinterState, "PrinterState: Update toolhead position", "[state][motion]") {
     json notification = {
@@ -541,9 +541,7 @@ TEST_CASE_METHOD(InitedPrinterState, "PrinterState: Homed axes variations", "[st
     }
 }
 
-// ============================================================================
 // Speed/Flow Factor Tests
-// ============================================================================
 
 TEST_CASE_METHOD(InitedPrinterState, "PrinterState: Update speed and flow factors",
                  "[state][speed]") {
@@ -567,9 +565,7 @@ TEST_CASE_METHOD(InitedPrinterState, "PrinterState: Update fan speed", "[state][
     REQUIRE(lv_subject_get_int(state.fan_state().get_fan_speed_subject()) == 75);
 }
 
-// ============================================================================
 // Connection State Tests
-// ============================================================================
 
 TEST_CASE_METHOD(InitedPrinterState, "PrinterState: Set printer connection state",
                  "[state][connection]") {
@@ -623,9 +619,7 @@ TEST_CASE_METHOD(InitedPrinterState, "PrinterState: Connection state transitions
     }
 }
 
-// ============================================================================
 // Derived connection state: nav_buttons_enabled, was_ever_connected
-// ============================================================================
 
 TEST_CASE("PrinterState: nav_buttons_enabled derivation",
           "[characterization][network][nav_buttons]") {
@@ -798,11 +792,22 @@ TEST_CASE("PrinterState: was_ever_connected flag behavior",
 
         REQUIRE_FALSE(state.network_state().was_ever_connected());
     }
+
+    SECTION("is forgotten when the subjects are rebuilt, as on a printer switch") {
+        // The status icon shows a printer that has not connected yet as
+        // disconnected, not as having lost its connection.
+        state.network_state().set_printer_connection_state_internal(
+            static_cast<int>(ConnectionState::CONNECTED), "Ready");
+        REQUIRE(state.network_state().was_ever_connected() == true);
+
+        state.deinit_subjects();
+        state.init_subjects(false);
+
+        REQUIRE_FALSE(state.network_state().was_ever_connected());
+    }
 }
 
-// ============================================================================
 // Network Status Tests
-// ============================================================================
 
 TEST_CASE("PrinterState: Network status initialization", "[state][network]") {
     lv_init_safe();
@@ -857,9 +862,7 @@ TEST_CASE_METHOD(InitedPrinterState, "PrinterState: Printer and network status a
             static_cast<int>(NetworkStatus::CONNECTED));
 }
 
-// ============================================================================
 // Invalid/Malformed Data Tests
-// ============================================================================
 // These tests verify update_from_status handles edge cases gracefully.
 
 TEST_CASE("PrinterState: Empty status object is handled", "[state][error]") {
@@ -903,9 +906,7 @@ TEST_CASE("PrinterState: Partial status updates work", "[state][error]") {
     }
 }
 
-// ============================================================================
 // Comprehensive State Update Tests
-// ============================================================================
 
 TEST_CASE_METHOD(InitedPrinterState, "PrinterState: Complete printing state update",
                  "[state][integration]") {
@@ -946,9 +947,7 @@ TEST_CASE_METHOD(InitedPrinterState, "PrinterState: Complete printing state upda
     REQUIRE(lv_subject_get_int(state.fan_state().get_fan_speed_subject()) == 50);
 }
 
-// ============================================================================
 // PrintJobState Enum Tests
-// ============================================================================
 
 TEST_CASE("PrintJobState: parse_print_job_state parses Moonraker strings", "[state][enum]") {
     SECTION("Parses all standard Moonraker states") {
@@ -1125,9 +1124,7 @@ TEST_CASE_METHOD(InitedPrinterState,
             static_cast<int>(PrintJobState::ERROR));
 }
 
-// ============================================================================
 // KlippyState Tests
-// ============================================================================
 
 TEST_CASE("PrinterState: Klippy state initialization defaults to SHUTDOWN", "[state][klippy]") {
     PrinterState& state = fresh_state();
@@ -1256,9 +1253,7 @@ TEST_CASE("PrinterState: Unknown webhooks state defaults to READY", "[state][kli
             static_cast<int>(KlippyState::READY));
 }
 
-// ============================================================================
 // Kinematics / Bed Moves Tests
-// ============================================================================
 
 TEST_CASE("PrinterState: set_kinematics decides whether the bed moves on Z",
           "[state][kinematics]") {
@@ -1457,9 +1452,7 @@ TEST_CASE("PrinterState: Observer fires when bed_moves changes", "[state][kinema
     lv_observer_delete(observer);
 }
 
-// ============================================================================
 // PrintOutcome Tests (set_print_outcome method - FAILING until implemented)
-// ============================================================================
 
 TEST_CASE("PrinterState: set_print_outcome updates subject", "[state][print_outcome]") {
     PrinterState& state = fresh_state();
@@ -1478,9 +1471,7 @@ TEST_CASE("PrinterState: set_print_outcome updates subject", "[state][print_outc
     REQUIRE(after == PrintOutcome::CANCELLED);
 }
 
-// ============================================================================
 // Active Extruder / toolhead.extruder Parsing Tests
-// ============================================================================
 
 TEST_CASE("PrinterState: toolhead.extruder updates active extruder subjects",
           "[state][temp][active-extruder]") {
@@ -1540,9 +1531,7 @@ TEST_CASE("PrinterState: get_active_extruder_*_subject returns valid subjects",
     REQUIRE(state.temperature_state().get_active_extruder_target_subject() != nullptr);
 }
 
-// ============================================================================
 // set_hardware() — chamber name propagation (regression: use-after-move)
-// ============================================================================
 
 TEST_CASE("PrinterState::set_hardware propagates auto-detected chamber sensor name",
           "[state][hardware][chamber][regression]") {
@@ -1610,9 +1599,7 @@ TEST_CASE("PrinterState::set_hardware respects 'none' override for chamber",
     settings.set_chamber_heater_assignment("auto");
 }
 
-// ============================================================================
 // set_hardware(): a chamber heater assignment counts only while Klipper reports it
-// ============================================================================
 
 namespace {
 
@@ -1843,9 +1830,7 @@ TEST_CASE("PrinterState: chamber heater presence follows each discovery, never t
     CHECK(lv_subject_get_int(presence) == 0);
 }
 
-// ============================================================================
 // set_hardware(): a chamber sensor assignment counts only while Klipper reports it
-// ============================================================================
 
 namespace {
 
@@ -2039,9 +2024,7 @@ TEST_CASE("PrinterState::set_hardware: a chamber sensor override the printer rep
           TemperatureSensorRole::CHAMBER);
 }
 
-// ============================================================================
 // Subscription-restricted-null safety
-// ============================================================================
 //
 // Background: Moonraker delivers JSON null for subscribed fields the underlying
 // Klipper object lacks (e.g. Snapmaker U1's filament_motion_sensor lacks

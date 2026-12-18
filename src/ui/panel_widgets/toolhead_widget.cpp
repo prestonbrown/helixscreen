@@ -9,8 +9,8 @@
 #include "ui_icon.h"
 #include "ui_icon_codepoints.h"
 #include "ui_panel_motion.h"
-#include "ui_subject_registry.h"
 
+#include "ams_state.h"
 #include "app_globals.h"
 #include "bed_occupancy_state.h"
 #include "bed_plate_context.h"
@@ -25,20 +25,24 @@
 #include "moonraker_error.h"
 #include "observe_language.h"
 #include "panel_widget_registry.h"
+#include "print_lifecycle_state.h"
 #include "printer_capabilities_state.h"
+#include "printer_discovery.h"
+#include "printer_network_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "src/ui/panel_widgets/content_chrome.h"
-#include "src/ui/panel_widgets/live_tile_owner.h"
 #include "src/ui/panel_widgets/motion_widget.h"
 #include "src/ui/panel_widgets/panel_widget_fonts.h"
 #include "subject_managed_panel.h"
+#include "system/subject_registry.h"
 #include "text_measure.h"
 #include "theme_manager.h"
+#include "tool_change_request.h"
 #include "tool_state.h"
 #include "toolhead_homing.h"
 #include "toolhead_preset_config_modal.h"
 #include "unit_conversions.h"
-#include "widget_subjects.h"
 
 #include <spdlog/spdlog.h>
 
@@ -55,104 +59,10 @@ using helix::ui::set_int_if_changed;
 
 namespace {
 
-// The verdict and readings the widget publishes, read by panel_widget_toolhead.xml.
-// Module-level because the widget is single-instance and registration rides
-// SubjectInitializer's panel-subject phase, so the subjects exist before any XML that
-// binds them is parsed.
-HELIX_PSRAM_BSS helix::Subject s_rung_subject{};
-HELIX_PSRAM_BSS helix::Subject s_show_letters_subject{};
-HELIX_PSRAM_BSS helix::Subject s_z_only_subject{};
-HELIX_PSRAM_BSS helix::Subject s_show_rows_subject{};
-HELIX_PSRAM_BSS helix::Subject s_show_plate_subject{};
-HELIX_PSRAM_BSS helix::Subject s_show_home_subject{};
-HELIX_PSRAM_BSS helix::Subject s_show_status_subject{};
-HELIX_PSRAM_BSS helix::Subject s_homed_subjects[3]{};
-HELIX_PSRAM_BSS helix::Subject s_x_text_subject{};
-HELIX_PSRAM_BSS helix::Subject s_y_text_subject{};
-HELIX_PSRAM_BSS helix::Subject s_z_text_subject{};
-HELIX_PSRAM_BSS helix::Subject s_tool_text_subject{};
-HELIX_PSRAM_BSS helix::Subject s_speed_text_subject{};
-HELIX_PSRAM_BSS helix::Subject s_plate_interactive_subject{};
-HELIX_PSRAM_BSS helix::Subject s_ghost_active_subject{};
-HELIX_PSRAM_BSS helix::Subject s_target_shown_subject{};
-HELIX_PSRAM_BSS helix::Subject s_ghost_text_subject{};
-HELIX_PSRAM_BSS char s_x_text_buf[16];
-HELIX_PSRAM_BSS char s_y_text_buf[16];
-HELIX_PSRAM_BSS char s_z_text_buf[16];
-HELIX_PSRAM_BSS char s_tool_text_buf[32];
-HELIX_PSRAM_BSS char s_speed_text_buf[24];
-HELIX_PSRAM_BSS char s_ghost_text_buf[256];
-HELIX_PSRAM_BSS helix::Subject s_show_presets_subject{};
-HELIX_PSRAM_BSS helix::Subject s_chip_icon_only_subject{};
-HELIX_PSRAM_BSS helix::Subject s_lift_text_subject{};
-HELIX_PSRAM_BSS char s_lift_text_buf[160];
-HELIX_PSRAM_BSS helix::Subject s_preset_icon_subjects[helix::kToolheadPresetSlotCount]{};
-HELIX_PSRAM_BSS helix::Subject s_preset_label_subjects[helix::kToolheadPresetSlotCount]{};
-HELIX_PSRAM_BSS helix::Subject s_preset_state_subjects[helix::kToolheadPresetSlotCount]{};
-HELIX_PSRAM_BSS char s_preset_icon_bufs[helix::kToolheadPresetSlotCount][32];
-HELIX_PSRAM_BSS char s_preset_label_bufs[helix::kToolheadPresetSlotCount][64];
-helix::WidgetSubjects s_subjects{"ToolheadWidgetSubjects"};
-// The instance bound to the live tile. Only it publishes and acts: a transient
-// instance (a fits_at probe, a rebuild's outgoing widget) must not overwrite the
-// tile's verdict.
-helix::LiveTileOwner<helix::ToolheadWidget> s_tile;
-
-constexpr const char* kHomedSubjectNames[3] = {"toolhead_homed_x", "toolhead_homed_y",
-                                               "toolhead_homed_z"};
-constexpr const char* kPresetIconNames[helix::kToolheadPresetSlotCount] = {
-    "toolhead_preset_0_icon", "toolhead_preset_1_icon", "toolhead_preset_2_icon"};
-constexpr const char* kPresetLabelNames[helix::kToolheadPresetSlotCount] = {
-    "toolhead_preset_0_label", "toolhead_preset_1_label", "toolhead_preset_2_label"};
-/// 0 an empty slot (hidden), 1 inert (disabled), 2 live.
-constexpr const char* kPresetStateNames[helix::kToolheadPresetSlotCount] = {
-    "toolhead_preset_0_state", "toolhead_preset_1_state", "toolhead_preset_2_state"};
+/// A preset slot's state: 0 an empty slot (hidden), 1 inert (disabled), 2 live.
 constexpr int kSlotEmpty = 0;
 constexpr int kSlotInert = 1;
 constexpr int kSlotLive = 2;
-
-void toolhead_init_subjects() {
-    s_subjects.ensure_init([] {
-        UI_MANAGED_SUBJECT_INT(s_rung_subject, static_cast<int>(helix::SizeRung::Wide),
-                               "toolhead_rung", s_subjects);
-        UI_MANAGED_SUBJECT_INT(s_show_letters_subject, 0, "toolhead_show_letters", s_subjects);
-        UI_MANAGED_SUBJECT_INT(s_z_only_subject, 0, "toolhead_z_only", s_subjects);
-        UI_MANAGED_SUBJECT_INT(s_show_rows_subject, 0, "toolhead_show_rows", s_subjects);
-        UI_MANAGED_SUBJECT_INT(s_show_plate_subject, 0, "toolhead_show_plate", s_subjects);
-        UI_MANAGED_SUBJECT_INT(s_show_home_subject, 0, "toolhead_show_home", s_subjects);
-        UI_MANAGED_SUBJECT_INT(s_show_status_subject, 0, "toolhead_show_status", s_subjects);
-        for (int i = 0; i < 3; ++i) {
-            UI_MANAGED_SUBJECT_INT(s_homed_subjects[i], 0, kHomedSubjectNames[i], s_subjects);
-        }
-        UI_MANAGED_SUBJECT_STRING(s_x_text_subject, s_x_text_buf, "--", "toolhead_x_text",
-                                  s_subjects);
-        UI_MANAGED_SUBJECT_STRING(s_y_text_subject, s_y_text_buf, "--", "toolhead_y_text",
-                                  s_subjects);
-        UI_MANAGED_SUBJECT_STRING(s_z_text_subject, s_z_text_buf, "--", "toolhead_z_text",
-                                  s_subjects);
-        UI_MANAGED_SUBJECT_STRING(s_tool_text_subject, s_tool_text_buf, "", "toolhead_tool_text",
-                                  s_subjects);
-        UI_MANAGED_SUBJECT_STRING(s_speed_text_subject, s_speed_text_buf, "", "toolhead_speed_text",
-                                  s_subjects);
-        UI_MANAGED_SUBJECT_INT(s_plate_interactive_subject, 0, "toolhead_plate_interactive",
-                               s_subjects);
-        UI_MANAGED_SUBJECT_INT(s_ghost_active_subject, 0, "toolhead_ghost_active", s_subjects);
-        UI_MANAGED_SUBJECT_INT(s_target_shown_subject, 0, "toolhead_target_shown", s_subjects);
-        UI_MANAGED_SUBJECT_STRING(s_ghost_text_subject, s_ghost_text_buf, "", "toolhead_ghost_text",
-                                  s_subjects);
-        UI_MANAGED_SUBJECT_INT(s_show_presets_subject, 0, "toolhead_show_presets", s_subjects);
-        UI_MANAGED_SUBJECT_INT(s_chip_icon_only_subject, 0, "toolhead_chip_icon_only", s_subjects);
-        UI_MANAGED_SUBJECT_STRING(s_lift_text_subject, s_lift_text_buf, "", "toolhead_lift_text",
-                                  s_subjects);
-        for (std::size_t i = 0; i < helix::kToolheadPresetSlotCount; ++i) {
-            UI_MANAGED_SUBJECT_STRING(s_preset_icon_subjects[i], s_preset_icon_bufs[i], "target",
-                                      kPresetIconNames[i], s_subjects);
-            UI_MANAGED_SUBJECT_STRING(s_preset_label_subjects[i], s_preset_label_bufs[i], "",
-                                      kPresetLabelNames[i], s_subjects);
-            UI_MANAGED_SUBJECT_INT(s_preset_state_subjects[i], kSlotEmpty, kPresetStateNames[i],
-                                   s_subjects);
-        }
-    });
-}
 
 using helix::line_px;
 
@@ -500,8 +410,8 @@ struct ToolheadWidget::LiveState {
     std::string tool_label;
 };
 
-ToolheadWidget::ToolheadWidget(PrinterState& printer_state)
-    : printer_state_(printer_state),
+ToolheadWidget::ToolheadWidget(const std::string& instance_id, PrinterState& printer_state)
+    : PanelWidget(instance_id), printer_state_(printer_state),
       move_sender_(lifetime_, "ToolheadWidget",
                    {[this]() {
                         // An ack moves where the next target starts, and with it the lift
@@ -518,7 +428,37 @@ ToolheadWidget::ToolheadWidget(PrinterState& printer_state)
                                               move_sender_.target_start_z(current_z_mm()));
                 },
                 [this](const AxisTarget& target) { send_plate_target(target); },
-                []() { MotionPanel::notify_part_too_tall(); }}) {}
+                []() { MotionPanel::notify_part_too_tall(); }}) {
+    auto& own = instance_subjects();
+    subj_.rung = own.add_int("rung", static_cast<int>(SizeRung::Wide));
+    subj_.show_letters = own.add_int("show_letters", 0);
+    subj_.z_only = own.add_int("z_only", 0);
+    subj_.show_rows = own.add_int("show_rows", 0);
+    subj_.show_plate = own.add_int("show_plate", 0);
+    subj_.show_home = own.add_int("show_home", 0);
+    subj_.show_status = own.add_int("show_status", 0);
+    subj_.homed[0] = own.add_int("homed_x", 0);
+    subj_.homed[1] = own.add_int("homed_y", 0);
+    subj_.homed[2] = own.add_int("homed_z", 0);
+    subj_.x_text = own.add_string("x_text", 16, "--");
+    subj_.y_text = own.add_string("y_text", 16, "--");
+    subj_.z_text = own.add_string("z_text", 16, "--");
+    subj_.tool_text = own.add_string("tool_text", 32, "");
+    subj_.speed_text = own.add_string("speed_text", 24, "");
+    subj_.plate_interactive = own.add_int("plate_interactive", 0);
+    subj_.ghost_active = own.add_int("ghost_active", 0);
+    subj_.target_shown = own.add_int("target_shown", 0);
+    subj_.ghost_text = own.add_string("ghost_text", 256, "");
+    subj_.show_presets = own.add_int("show_presets", 0);
+    subj_.chip_icon_only = own.add_int("chip_icon_only", 0);
+    subj_.lift_text = own.add_string("lift_text", 160, "");
+    for (std::size_t i = 0; i < kToolheadPresetSlotCount; ++i) {
+        const std::string slot = "preset_" + std::to_string(i);
+        subj_.preset_icon[i] = own.add_string((slot + "_icon").c_str(), 32, "target");
+        subj_.preset_label[i] = own.add_string((slot + "_label").c_str(), 64, "");
+        subj_.preset_state[i] = own.add_int((slot + "_state").c_str(), kSlotEmpty);
+    }
+}
 
 ToolheadWidget::~ToolheadWidget() {
     detach();
@@ -545,10 +485,8 @@ ToolheadWidget::LiveState ToolheadWidget::read_live() const {
     auto& tools = ToolState::instance();
     // Several toolheads name the active one; AMS slots feeding one hotend need no label.
     if (tools.has_multiple_toolheads()) {
-        const auto* active = tools.active_tool();
-        s.tool_label = active ? active->display_label
-                              : ui::lane_label(ui::active_tool_noun(),
-                                               lv_subject_get_int(tools.get_active_tool_subject()));
+        const int active = lv_subject_get_int(tools.get_active_tool_subject());
+        s.tool_label = ui::active_head_name_label_for_tool(active);
     }
     return s;
 }
@@ -596,7 +534,6 @@ void ToolheadWidget::resolve_bed() {
 void ToolheadWidget::attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) {
     widget_obj_ = widget_obj;
     parent_screen_ = parent_screen;
-    s_tile.claim(this);
     install_delete_hook(widget_obj);
 
     plate_ = lv_obj_find_by_name(widget_obj, "toolhead_plate");
@@ -610,7 +547,7 @@ void ToolheadWidget::attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) {
         ui::mark_drag_surface(plate_);
         // mark_drag_surface makes the plate clickable; toolhead_plate_interactive decides
         // that, so its binding is applied again.
-        lv_subject_notify(&s_plate_interactive_subject);
+        lv_subject_notify(subj_.plate_interactive);
     }
 
     auto& motion = printer_state_.motion_state();
@@ -629,6 +566,26 @@ void ToolheadWidget::attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) {
         position_observers_[i] =
             ui::observe<int>(position_subjects[i], this, on_position, lifetime);
     }
+    // Z steps, lifts and the floor work in G-code Z, the space a move is sent in.
+    gcode_z_observer_ = ui::observe<int>(
+        motion.get_gcode_position_z_subject(), this,
+        [token](ToolheadWidget* self, int centimm) {
+            if (token.expired())
+                return;
+            self->move_sender_.report_z(units::from_centimm(centimm));
+            self->publish_lift_text();
+        },
+        lifetime);
+    // An offset change shifts every reported Z, so the moves counted so far no longer
+    // say where the head is.
+    gcode_z_offset_observer_ = ui::observe<int>(
+        motion.get_gcode_z_offset_subject(), this,
+        [token](ToolheadWidget* self, int) {
+            if (token.expired())
+                return;
+            self->move_sender_.forget_commanded_z();
+        },
+        lifetime);
     homed_observer_ = ui::observe<const char*>(
         motion.get_homed_axes_subject(), this,
         [token](ToolheadWidget* self, const char*) {
@@ -676,7 +633,11 @@ void ToolheadWidget::attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) {
     auto& tools = ToolState::instance();
     const auto tools_lifetime = tools.get_subjects_lifetime();
     const auto on_tool = [token](ToolheadWidget* self, int) {
-        if (token.expired() || !self->verdict_.show_status_row)
+        if (token.expired())
+            return;
+        // The AMS backend arrives after the tile: an unsaved layout's default slot follows it.
+        self->publish_presets();
+        if (!self->verdict_.show_status_row)
             return;
         self->schedule_refresh();
     };
@@ -684,6 +645,23 @@ void ToolheadWidget::attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) {
         ui::observe<int>(tools.get_tools_version_subject(), this, on_tool, tools_lifetime);
     active_tool_observer_ =
         ui::observe<int>(tools.get_active_tool_subject(), this, on_tool, tools_lifetime);
+    // Whether a tool can be docked follows the AMS backend, which connects after the tile.
+    auto& ams = AmsState::instance();
+    backend_count_observer_ = ui::observe<int>(
+        ams.get_backend_count_subject(), this,
+        [token](ToolheadWidget* self, int) {
+            if (!token.expired())
+                self->publish_presets();
+        },
+        ams.get_subjects_lifetime());
+    // A backend's units arrive in its status frames, after it is registered.
+    ams_data_observer_ = ui::observe<int>(
+        ams.get_ams_data_revision_subject(), this,
+        [token](ToolheadWidget* self, int) {
+            if (!token.expired())
+                self->publish_presets();
+        },
+        ams.get_subjects_lifetime());
     // The rest of the plate's motion gate: plate_moves_allowed() reads these too.
     const auto on_gate = [token](ToolheadWidget* self, int) {
         if (token.expired())
@@ -723,8 +701,8 @@ void ToolheadWidget::attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) {
 }
 
 void ToolheadWidget::detach() {
-    // Ends the gesture and the target while this instance still owns the subjects, so
-    // the tile it leaves shows neither.
+    // Ends the gesture and the target while this copy's subjects still publish, so the
+    // tile it leaves shows neither.
     gesture_.lost();
     press_taken_ = false;
     clear_ghost();
@@ -742,20 +720,15 @@ void ToolheadWidget::detach() {
     print_active_observer_.reset();
     for (auto& guard : position_observers_)
         guard.reset();
+    gcode_z_observer_.reset();
+    gcode_z_offset_observer_.reset();
     velocity_observer_.reset();
     bed_moves_observer_.reset();
     build_volume_observer_.reset();
     tools_version_observer_.reset();
     active_tool_observer_.reset();
-    if (ToolheadWidget* displaced = s_tile.release(this)) {
-        displaced->relayout_for_granted_size();
-        displaced->publish_state(displaced->read_live());
-        if (PlateView* view = displaced->plate_
-                                  ? static_cast<PlateView*>(lv_obj_get_user_data(displaced->plate_))
-                                  : nullptr) {
-            view->drawn.reset();
-        }
-    }
+    backend_count_observer_.reset();
+    ams_data_observer_.reset();
     plate_ = nullptr;
     widget_obj_ = nullptr;
     parent_screen_ = nullptr;
@@ -767,8 +740,6 @@ void ToolheadWidget::on_size_changed(int /*colspan*/, int /*rowspan*/, int width
     verdict_ = decide(width_px, height_px, live.printing, live.homed_all);
     decided_printing_ = live.printing;
     decided_homed_ = live.homed_all;
-    if (!s_tile.is_owner(this))
-        return;
     publish_state(live);
     // The canvas draws from state captured at refresh time; a new rung or size needs it.
     if (verdict_.show_plate)
@@ -790,19 +761,17 @@ bool ToolheadWidget::fits_at(int width_px, int height_px) const {
 }
 
 void ToolheadWidget::publish_state(const LiveState& live) {
-    if (!s_tile.is_owner(this))
-        return;
-    set_int_if_changed(&s_rung_subject, static_cast<int>(verdict_.rung));
-    set_int_if_changed(&s_show_letters_subject, verdict_.show_letters ? 1 : 0);
-    set_int_if_changed(&s_z_only_subject, verdict_.show_z_only ? 1 : 0);
-    set_int_if_changed(&s_show_rows_subject, verdict_.show_rows ? 1 : 0);
-    set_int_if_changed(&s_show_plate_subject, verdict_.show_plate ? 1 : 0);
-    set_int_if_changed(&s_show_home_subject, verdict_.show_home_button ? 1 : 0);
-    set_int_if_changed(&s_show_status_subject, verdict_.show_status_row ? 1 : 0);
-    set_int_if_changed(&s_show_presets_subject, verdict_.show_presets ? 1 : 0);
-    set_int_if_changed(&s_chip_icon_only_subject, verdict_.chip_icon_only ? 1 : 0);
+    set_int_if_changed(subj_.rung, static_cast<int>(verdict_.rung));
+    set_int_if_changed(subj_.show_letters, verdict_.show_letters ? 1 : 0);
+    set_int_if_changed(subj_.z_only, verdict_.show_z_only ? 1 : 0);
+    set_int_if_changed(subj_.show_rows, verdict_.show_rows ? 1 : 0);
+    set_int_if_changed(subj_.show_plate, verdict_.show_plate ? 1 : 0);
+    set_int_if_changed(subj_.show_home, verdict_.show_home_button ? 1 : 0);
+    set_int_if_changed(subj_.show_status, verdict_.show_status_row ? 1 : 0);
+    set_int_if_changed(subj_.show_presets, verdict_.show_presets ? 1 : 0);
+    set_int_if_changed(subj_.chip_icon_only, verdict_.chip_icon_only ? 1 : 0);
     for (int i = 0; i < 3; ++i)
-        set_int_if_changed(&s_homed_subjects[i], live.homed[i] ? 1 : 0);
+        set_int_if_changed(subj_.homed[i], live.homed[i] ? 1 : 0);
     publish_values(live);
     publish_interaction();
 }
@@ -810,28 +779,25 @@ void ToolheadWidget::publish_state(const LiveState& live) {
 void ToolheadWidget::publish_values(const LiveState& live) {
     if (verdict_.show_rows || verdict_.show_plate) {
         copy_string_if_changed(
-            &s_x_text_subject,
-            std::string(format_toolhead_axis(Axis::X, live.centimm[0], live.homed[0],
-                                             verdict_.compact_values))
-                .c_str());
+            subj_.x_text, std::string(format_toolhead_axis(Axis::X, live.centimm[0], live.homed[0],
+                                                           verdict_.compact_values))
+                              .c_str());
         copy_string_if_changed(
-            &s_y_text_subject,
-            std::string(format_toolhead_axis(Axis::Y, live.centimm[1], live.homed[1],
-                                             verdict_.compact_values))
-                .c_str());
+            subj_.y_text, std::string(format_toolhead_axis(Axis::Y, live.centimm[1], live.homed[1],
+                                                           verdict_.compact_values))
+                              .c_str());
     }
     if (verdict_.show_rows || verdict_.show_plate || verdict_.show_z_only) {
         copy_string_if_changed(
-            &s_z_text_subject,
-            std::string(format_toolhead_axis(Axis::Z, live.centimm[2], live.homed[2],
-                                             verdict_.compact_values))
-                .c_str());
+            subj_.z_text, std::string(format_toolhead_axis(Axis::Z, live.centimm[2], live.homed[2],
+                                                           verdict_.compact_values))
+                              .c_str());
     }
     if (verdict_.show_status_row) {
-        copy_string_if_changed(&s_tool_text_subject, live.tool_label.c_str());
+        copy_string_if_changed(subj_.tool_text, live.tool_label.c_str());
         char speed[24];
         std::snprintf(speed, sizeof(speed), lv_tr("%d mm/s"), live.velocity_mm_s);
-        copy_string_if_changed(&s_speed_text_subject, speed);
+        copy_string_if_changed(subj_.speed_text, speed);
     }
 }
 
@@ -848,20 +814,18 @@ void ToolheadWidget::on_state_changed() {
     if (live.printing != decided_printing_ || live.homed_all != decided_homed_) {
         relayout_for_granted_size();
     }
-    if (s_tile.is_owner(this)) {
-        publish_state(live);
-        schedule_refresh();
-    }
+    publish_state(live);
+    schedule_refresh();
 }
 
 void ToolheadWidget::schedule_refresh() {
-    if (!s_tile.is_owner(this) || panel_hidden_)
+    if (panel_hidden_)
         return;
     refresh_timer_.schedule_once([this]() { refresh(); });
 }
 
 void ToolheadWidget::refresh() {
-    if (!s_tile.is_owner(this) || panel_hidden_)
+    if (panel_hidden_)
         return;
     const LiveState live = read_live();
     publish_values(live);
@@ -938,7 +902,7 @@ std::optional<ToolheadPlateGeometry> ToolheadWidget::plate_geometry() const {
 }
 
 void ToolheadWidget::home_all() {
-    if (!s_tile.is_owner(this) || !verdict_.show_home_button)
+    if (!verdict_.show_home_button)
         return;
     IMoonrakerAPI* api = get_moonraker_api();
     if (!api) {
@@ -956,15 +920,12 @@ void ToolheadWidget::home_all() {
 }
 
 bool ToolheadWidget::plate_interactive() const {
-    return s_tile.is_owner(this) && plate_visible() && plate_area_ &&
-           get_moonraker_api() != nullptr &&
+    return plate_visible() && plate_area_ && get_moonraker_api() != nullptr &&
            lv_subject_get_int(printer_state_.print_state().get_print_active_subject()) == 0 &&
            plate_moves_allowed(printer_state_);
 }
 
 void ToolheadWidget::publish_interaction() {
-    if (!s_tile.is_owner(this))
-        return;
     const bool interactive = plate_interactive();
     if (!interactive) {
         if (gesture_.active())
@@ -973,15 +934,16 @@ void ToolheadWidget::publish_interaction() {
         // The move in flight finishes; nothing queued behind it may follow.
         move_sender_.reset();
     }
-    set_int_if_changed(&s_plate_interactive_subject, interactive ? 1 : 0);
+    set_int_if_changed(subj_.plate_interactive, interactive ? 1 : 0);
     publish_target_text();
     publish_presets();
     publish_lift_text();
 }
 
 void ToolheadWidget::publish_presets() {
-    if (!s_tile.is_owner(this))
-        return;
+    const bool can_dock_tool = toolhead_can_dock_tool();
+    if (!toolhead_preset_slots_saved(config_))
+        slots_ = default_toolhead_preset_slots(can_dock_tool);
     const bool moves_ok = plate_interactive();
     const bool api_ok = get_moonraker_api() != nullptr;
     for (std::size_t i = 0; i < slots_.size(); ++i) {
@@ -989,32 +951,34 @@ void ToolheadWidget::publish_presets() {
         int state = kSlotEmpty;
         if (slot.kind == ToolheadPresetSlot::Kind::Macro)
             state = api_ok ? kSlotLive : kSlotInert;
+        else if (slot.kind == ToolheadPresetSlot::Kind::DockTool)
+            state = !can_dock_tool ? kSlotEmpty // no dock here: nothing to show
+                    : job_holds_machine(printer_state_.print_state().get_print_lifecycle())
+                        ? kSlotInert
+                        : kSlotLive;
         else if (toolhead_slot_moves_toolhead(slot))
             state = moves_ok ? kSlotLive : kSlotInert;
         if (state != kSlotEmpty) {
-            copy_string_if_changed(&s_preset_icon_subjects[i], toolhead_preset_slot_icon(slot));
-            copy_string_if_changed(&s_preset_label_subjects[i],
-                                   toolhead_preset_slot_label(slot).c_str());
+            copy_string_if_changed(subj_.preset_icon[i], toolhead_preset_slot_icon(slot));
+            copy_string_if_changed(subj_.preset_label[i], toolhead_preset_slot_label(slot).c_str());
         }
-        set_int_if_changed(&s_preset_state_subjects[i], state);
+        set_int_if_changed(subj_.preset_state[i], state);
     }
 }
 
 void ToolheadWidget::publish_lift_text() {
-    if (!s_tile.is_owner(this))
-        return;
     std::string text;
     if (verdict_.show_presets && plate_interactive()) {
         const double z = current_z_mm();
         text = plate_lift_readout(
             z, current_plate_lift(printer_state_, move_sender_.target_start_z(z)));
     }
-    copy_string_if_changed(&s_lift_text_subject, text.c_str());
+    copy_string_if_changed(subj_.lift_text, text.c_str());
 }
 
 void ToolheadWidget::set_config(const nlohmann::json& config) {
     config_ = config.is_object() ? config : nlohmann::json::object();
-    slots_ = toolhead_preset_slots_from_config(config_);
+    slots_ = toolhead_preset_slots_from_config(config_, toolhead_can_dock_tool());
     publish_presets();
 }
 
@@ -1034,7 +998,7 @@ void ToolheadWidget::save_slots(const ToolheadPresetSlots& slots) {
 }
 
 void ToolheadWidget::run_preset(std::size_t index) {
-    if (!s_tile.is_owner(this) || !verdict_.show_presets || index >= slots_.size())
+    if (!verdict_.show_presets || index >= slots_.size())
         return;
     const ToolheadPresetSlot slot = slots_[index];
     if (slot.kind == ToolheadPresetSlot::Kind::Empty)
@@ -1043,6 +1007,14 @@ void ToolheadWidget::run_preset(std::size_t index) {
     if (slot.kind == ToolheadPresetSlot::Kind::Macro) {
         record_interaction();
         run_home_macro(api, {slot.macro, true, parent_screen_, "ToolheadWidget"});
+        return;
+    }
+    if (slot.kind == ToolheadPresetSlot::Kind::DockTool) {
+        // The tool park path carries its own refusals (print, spools on the bed, nothing mounted).
+        if (!toolhead_can_dock_tool())
+            return;
+        record_interaction();
+        ui::request_tool_park(printer_state_);
         return;
     }
     if (!plate_interactive())
@@ -1072,6 +1044,7 @@ void ToolheadWidget::run_preset(std::size_t index) {
         step_z(-kToolheadZStepMm);
         return;
     case ToolheadPresetSlot::Kind::Empty:
+    case ToolheadPresetSlot::Kind::DockTool:
     case ToolheadPresetSlot::Kind::Macro:
         return;
     }
@@ -1099,10 +1072,28 @@ void ToolheadWidget::park() {
 
 void ToolheadWidget::step_z(double delta_mm) {
     const double current = current_z_mm();
-    double z = move_sender_.target_start_z(current) + delta_mm;
+    const double start = move_sender_.target_start_z(current);
+    const AxisBounds bounds = move_clamp_bounds(printer_state_);
+    if (delta_mm > 0.0) {
+        // Up goes relative: an absolute target from a stale-low start would descend.
+        if (!bounds.has_z) {
+            NOTIFY_INFO(lv_tr("Axis limits unknown"));
+            return;
+        }
+        const double up = clamp_jog_delta(start, 0.0, delta_mm, bounds.z_min, bounds.z_max);
+        if (up <= AxisMove::kEpsilonMm)
+            return;
+        spdlog::info("[ToolheadWidget] Z step {:+.1f} (sent {:+.2f})", delta_mm, up);
+        move_sender_.send_delta(get_moonraker_api(), AxisMove{0.0, 0.0, up}, current);
+        return;
+    }
+    if (z_jog_below_floor(start, delta_mm)) {
+        MotionPanel::notify_z_jog_floor();
+        return;
+    }
+    double z = start + delta_mm;
     if (delta_mm < 0.0)
         z = clamp_z_down_to_current_floor(z);
-    const AxisBounds bounds = move_clamp_bounds(printer_state_);
     if (bounds.has_z)
         z = std::clamp(z, static_cast<double>(bounds.z_min), static_cast<double>(bounds.z_max));
     AxisTarget target;
@@ -1112,15 +1103,13 @@ void ToolheadWidget::step_z(double delta_mm) {
 }
 
 void ToolheadWidget::publish_target_text() {
-    if (!s_tile.is_owner(this))
-        return;
     std::optional<AxisTarget> target;
     if (gesture_.dragging() && gesture_.drag_target())
         target = gesture_.drag_target();
     else if (ghost_)
         target = ghost_;
-    set_int_if_changed(&s_ghost_active_subject, ghost_ ? 1 : 0);
-    set_int_if_changed(&s_target_shown_subject, target ? 1 : 0);
+    set_int_if_changed(subj_.ghost_active, ghost_ ? 1 : 0);
+    set_int_if_changed(subj_.target_shown, target ? 1 : 0);
 
     std::string text;
     if (target && target->x && target->y) {
@@ -1133,12 +1122,12 @@ void ToolheadWidget::publish_target_text() {
             text += lift_text;
         }
     }
-    copy_string_if_changed(&s_ghost_text_subject, text.c_str());
+    copy_string_if_changed(subj_.ghost_text, text.c_str());
 }
 
 double ToolheadWidget::current_z_mm() const {
     return units::from_centimm(
-        lv_subject_get_int(printer_state_.motion_state().get_position_z_subject()));
+        lv_subject_get_int(printer_state_.motion_state().get_gcode_position_z_subject()));
 }
 
 bool ToolheadWidget::on_plate(int screen_x, int screen_y) const {
@@ -1164,8 +1153,6 @@ std::optional<AxisTarget> ToolheadWidget::target_at(int screen_x, int screen_y) 
 }
 
 void ToolheadWidget::handle_plate_touch(BedTouch phase, lv_point_t screen_point) {
-    if (!s_tile.is_owner(this))
-        return;
     const int x = static_cast<int>(screen_point.x);
     const int y = static_cast<int>(screen_point.y);
     switch (phase) {
@@ -1232,7 +1219,7 @@ void ToolheadWidget::clear_ghost() {
 }
 
 void ToolheadWidget::move_here() {
-    if (!s_tile.is_owner(this) || !ghost_)
+    if (!ghost_)
         return;
     const AxisTarget target = *ghost_;
     clear_ghost();
@@ -1288,7 +1275,7 @@ void ToolheadWidget::clicked_cb(lv_event_t* e) {
 
 namespace {
 
-/// Forward a pointer event on the plate, with the point it fired at, to the live tile.
+/// Forward a pointer event on the plate, with the point it fired at, to its copy.
 void plate_touch_cb(lv_event_t* e, helix::BedTouch phase) {
     // A press on one of the plate's chips is the chip's.
     if (lv_event_get_target(e) != lv_event_get_current_target(e))
@@ -1298,16 +1285,16 @@ void plate_touch_cb(lv_event_t* e, helix::BedTouch phase) {
         return;
     lv_point_t point;
     lv_indev_get_point(indev, &point);
-    if (auto* owner = s_tile.owner())
-        owner->handle_plate_touch(phase, point);
+    if (auto* self = helix::panel_widget_from_event<helix::ToolheadWidget>(e))
+        self->handle_plate_touch(phase, point);
 }
 
 /// A preset slot's CLICKED. A slot tap is not a tap on the tile, which opens Motion.
 template <std::size_t Index> void preset_cb(lv_event_t* e) {
     LVGL_SAFE_EVENT_CB_BEGIN("[ToolheadWidget] preset_cb");
     lv_event_stop_bubbling(e);
-    if (auto* owner = s_tile.owner())
-        owner->run_preset(Index);
+    if (auto* self = helix::panel_widget_from_event<helix::ToolheadWidget>(e))
+        self->run_preset(Index);
     LVGL_SAFE_EVENT_CB_END();
 }
 
@@ -1316,10 +1303,9 @@ template <std::size_t Index> void preset_cb(lv_event_t* e) {
 namespace helix {
 
 void register_toolhead_widget() {
-    register_widget_factory("toolhead", [](const std::string&) {
-        return std::make_unique<ToolheadWidget>(get_printer_state());
+    register_widget_factory("toolhead", [](const std::string& instance_id) {
+        return std::make_unique<ToolheadWidget>(instance_id, get_printer_state());
     });
-    register_widget_subjects("toolhead", toolhead_init_subjects);
 
     lv_xml_register_event_cb(nullptr, "toolhead_clicked_cb", ToolheadWidget::clicked_cb);
     lv_xml_register_event_cb(nullptr, "toolhead_plate_pressed_cb",
@@ -1332,22 +1318,22 @@ void register_toolhead_widget() {
                              [](lv_event_t* e) { plate_touch_cb(e, BedTouch::Lost); });
     lv_xml_register_event_cb(nullptr, "toolhead_plate_clicked_cb", [](lv_event_t* e) {
         LVGL_SAFE_EVENT_CB_BEGIN("[ToolheadWidget] plate_clicked_cb");
-        if (auto* owner = s_tile.owner())
-            owner->plate_clicked(e);
+        if (auto* self = panel_widget_from_event<ToolheadWidget>(e))
+            self->plate_clicked(e);
         LVGL_SAFE_EVENT_CB_END();
     });
     lv_xml_register_event_cb(nullptr, "toolhead_move_here_cb", [](lv_event_t* e) {
         LVGL_SAFE_EVENT_CB_BEGIN("[ToolheadWidget] move_here_cb");
         lv_event_stop_bubbling(e);
-        if (auto* owner = s_tile.owner())
-            owner->move_here();
+        if (auto* self = panel_widget_from_event<ToolheadWidget>(e))
+            self->move_here();
         LVGL_SAFE_EVENT_CB_END();
     });
     lv_xml_register_event_cb(nullptr, "toolhead_ghost_dismiss_cb", [](lv_event_t* e) {
         LVGL_SAFE_EVENT_CB_BEGIN("[ToolheadWidget] ghost_dismiss_cb");
         lv_event_stop_bubbling(e);
-        if (auto* owner = s_tile.owner())
-            owner->clear_ghost();
+        if (auto* self = panel_widget_from_event<ToolheadWidget>(e))
+            self->clear_ghost();
         LVGL_SAFE_EVENT_CB_END();
     });
     lv_xml_register_event_cb(nullptr, "toolhead_bed_cleared_cb", [](lv_event_t* e) {
@@ -1364,8 +1350,8 @@ void register_toolhead_widget() {
         LVGL_SAFE_EVENT_CB_BEGIN("[ToolheadWidget] home_all_cb");
         // A button tap is not a tap on the tile, which opens the Motion panel.
         lv_event_stop_bubbling(e);
-        if (auto* owner = s_tile.owner())
-            owner->home_all();
+        if (auto* self = panel_widget_from_event<ToolheadWidget>(e))
+            self->home_all();
         LVGL_SAFE_EVENT_CB_END();
     });
 }

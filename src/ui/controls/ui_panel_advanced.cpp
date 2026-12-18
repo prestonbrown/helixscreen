@@ -5,7 +5,12 @@
 
 #include "ui_callback_helpers.h"
 #include "ui_modal.h"
+
+#include "printer_discovery.h"
+#include "printer_network_state.h"
+#include "printer_print_state.h"
 #if !defined(HELIX_PLATFORM_ESP32)
+#include "ui_overlay_first_layer_coach.h"
 #include "ui_overlay_pa_tuning.h"
 #endif
 #include "ui_overlay_timelapse_install.h"
@@ -13,6 +18,9 @@
 #include "ui_panel_calibration_pid.h"
 #if HELIX_HAS_CONSOLE
 #include "ui_panel_console.h"
+#endif
+#if HELIX_HAS_HOST_TERMINAL
+#include "ui_panel_host_terminal.h"
 #endif
 #include "ui_panel_macros.h"
 #include "ui_panel_spoolman.h"
@@ -33,6 +41,7 @@
 #include "panel_widget_config.h"
 #include "panel_widget_manager.h"
 #include "printer_state.h"
+#include "settings_manager.h"
 #include "src/ui/panel_widgets/shutdown_widget.h"
 #include "ui/ui_widget_helpers.h"
 
@@ -59,12 +68,12 @@ void init_global_advanced_panel(PrinterState& printer_state, IMoonrakerAPI* api)
                                                      []() { g_advanced_panel.reset(); });
 }
 
-// ============================================================================
 // CONSTRUCTOR
-// ============================================================================
 
 AdvancedPanel::AdvancedPanel(PrinterState& printer_state, IMoonrakerAPI* api)
     : PanelBase(printer_state, api) {
+    plugin_installer_.set_url_source(
+        [this]() { return api_ ? api_->get_websocket_url() : std::string(); });
     spdlog::trace("[{}] Constructor", get_name());
 }
 
@@ -72,9 +81,7 @@ AdvancedPanel::~AdvancedPanel() {
     deinit_subjects();
 }
 
-// ============================================================================
 // PANELBASE IMPLEMENTATION
-// ============================================================================
 
 void AdvancedPanel::init_subjects() {
     // Register XML event callbacks (must be done BEFORE XML is created)
@@ -82,6 +89,12 @@ void AdvancedPanel::init_subjects() {
         {"on_advanced_spoolman", on_spoolman_clicked},
         {"on_advanced_macros", on_macros_clicked},
         {"on_console_row_clicked", on_console_clicked},
+        {"on_host_terminal_row_clicked", on_host_terminal_clicked},
+        {"on_host_terminal_enabled_changed",
+         [](lv_event_t* e) {
+             helix::SettingsManager::instance().set_host_terminal_enabled(
+                 helix::ui::event_checked(e));
+         }},
         {"on_history_row_clicked", on_history_clicked},
         {"on_helix_plugin_install_clicked", on_helix_plugin_install_clicked},
         {"on_helix_plugin_uninstall_clicked", on_helix_plugin_uninstall_clicked},
@@ -95,9 +108,12 @@ void AdvancedPanel::init_subjects() {
         {"on_pid_tuning_clicked", on_pid_tuning_clicked},
         {"on_pa_tuning_clicked",
          [](lv_event_t*) { get_global_advanced_panel().handle_pa_tuning_clicked(); }},
+        {"on_first_layer_coach_clicked",
+         [](lv_event_t*) { get_global_advanced_panel().handle_first_layer_coach_clicked(); }},
         {"on_timelapse_videos_clicked", on_timelapse_videos_clicked},
         {"on_timelapse_setup_clicked", on_timelapse_setup_clicked},
-        {"on_advanced_power_clicked", on_advanced_power_clicked},
+        {"on_advanced_shutdown_clicked", on_advanced_shutdown_clicked},
+        {"on_advanced_reboot_clicked", on_advanced_reboot_clicked},
         {"on_cold_pull_row_clicked", [](lv_event_t*) { helix::ui::open_cold_pull_overlay(); }},
     });
 
@@ -120,7 +136,6 @@ void AdvancedPanel::init_subjects() {
 }
 
 void AdvancedPanel::setup(lv_obj_t* panel, lv_obj_t* parent_screen) {
-    // Call base class to store panel_ and parent_screen_
     PanelBase::setup(panel, parent_screen);
 
     if (!panel_) {
@@ -128,27 +143,13 @@ void AdvancedPanel::setup(lv_obj_t* panel, lv_obj_t* parent_screen) {
         return;
     }
 
-    // Event handlers are now declaratively bound via XML event_cb elements
+    // Event handlers are bound declaratively via XML event_cb elements
     // No imperative lv_obj_add_event_cb() calls needed
 
     // The print-active watcher outlives panel navigation (this C++ object is
     // app-lifetime), so a restart queued mid-print still finds its moment
     // after the user has left the panel.
     wire_macro_restart_observer();
-
-#if defined(HELIX_PLATFORM_ESP32)
-    // v1 Core+AMS cut has no camera → no timelapse. Force-hide the Timelapse
-    // Videos row (its open handler is a no-op stub on this build). Imperative
-    // rather than a stacked bind_flag because the row already carries a
-    // printer_has_timelapse binding and this helix-xml build has no
-    // compound-condition (subject_expr/cond) support. Compiled out on desktop →
-    // zero desktop impact.
-    if (auto* timelapse_row =
-            helix::ui::find_required(panel_, "row_timelapse_videos", get_name())) {
-        // DECLARATIVE_OK: compile-time capability (#if), no runtime subject exists
-        lv_obj_set_hidden(timelapse_row, true);
-    }
-#endif
 
     spdlog::debug("[{}] Setup complete", get_name());
 }
@@ -159,7 +160,7 @@ void AdvancedPanel::deinit_subjects() {
 
 void AdvancedPanel::on_activate() {
     spdlog::debug("[{}] Activated", get_name());
-    // Note: Plugin detection now happens automatically in discovery flow (application.cpp)
+    // Note: Plugin detection happens automatically in the discovery flow (application.cpp)
     refresh_notification_history_row();
 }
 
@@ -167,13 +168,12 @@ void AdvancedPanel::refresh_notification_history_row() {
     // The home layout is only edited on the home screen, so reading it on
     // activation is always current while this panel is up.
     const bool bell_on_home =
-        PanelWidgetManager::instance().get_widget_config("home").is_placed("notifications");
+        PanelWidgetManager::instance().get_widget_config("home").is_any_copy_placed(
+            "notifications");
     lv_subject_set_int(&show_notification_history_subject_, bell_on_home ? 0 : 1);
 }
 
-// ============================================================================
 // NAVIGATION HANDLERS
-// ============================================================================
 
 void AdvancedPanel::handle_spoolman_clicked() {
     get_global_spoolman_panel().show(parent_screen_);
@@ -186,6 +186,12 @@ void AdvancedPanel::handle_macros_clicked() {
 void AdvancedPanel::handle_console_clicked() {
 #if HELIX_HAS_CONSOLE
     get_global_console_panel().show(parent_screen_);
+#endif
+}
+
+void AdvancedPanel::handle_host_terminal_clicked() {
+#if HELIX_HAS_HOST_TERMINAL
+    helix::ui::open_host_terminal(parent_screen_);
 #endif
 }
 
@@ -208,6 +214,17 @@ void AdvancedPanel::handle_pid_tuning_clicked() {
     overlay.show(parent_screen_);
 }
 
+void AdvancedPanel::handle_first_layer_coach_clicked() {
+#if defined(HELIX_PLATFORM_ESP32)
+    // The coach is not in the v1 Core+AMS cut, and a reference here would link it.
+    helix::ui::show_feature_unavailable_toast();
+#else
+    auto& overlay = helix::ui::get_global_first_layer_coach_overlay();
+    overlay.set_api(api_);
+    overlay.show(parent_screen_);
+#endif
+}
+
 void AdvancedPanel::handle_pa_tuning_clicked() {
 #if defined(HELIX_PLATFORM_ESP32)
     // The tuner is not in the v1 Core+AMS cut, and a reference here would link it.
@@ -219,9 +236,7 @@ void AdvancedPanel::handle_pa_tuning_clicked() {
 #endif
 }
 
-// ============================================================================
 // STATIC EVENT CALLBACKS (registered via lv_xml_register_event_cb)
-// ============================================================================
 
 void AdvancedPanel::on_spoolman_clicked(lv_event_t* /*e*/) {
     get_global_advanced_panel().handle_spoolman_clicked();
@@ -233,6 +248,10 @@ void AdvancedPanel::on_macros_clicked(lv_event_t* /*e*/) {
 
 void AdvancedPanel::on_console_clicked(lv_event_t* /*e*/) {
     get_global_advanced_panel().handle_console_clicked();
+}
+
+void AdvancedPanel::on_host_terminal_clicked(lv_event_t* /*e*/) {
+    get_global_advanced_panel().handle_host_terminal_clicked();
 }
 
 void AdvancedPanel::on_history_clicked(lv_event_t* /*e*/) {
@@ -268,31 +287,30 @@ void AdvancedPanel::on_timelapse_setup_clicked(lv_event_t* /*e*/) {
     get_global_advanced_panel().handle_timelapse_setup_clicked();
 }
 
-void AdvancedPanel::on_advanced_power_clicked(lv_event_t* /*e*/) {
-    get_global_advanced_panel().handle_power_clicked();
+void AdvancedPanel::on_advanced_shutdown_clicked(lv_event_t* /*e*/) {
+    get_global_advanced_panel().handle_power_clicked(PowerIntent::Shutdown);
 }
 
-// ============================================================================
+void AdvancedPanel::on_advanced_reboot_clicked(lv_event_t* /*e*/) {
+    get_global_advanced_panel().handle_power_clicked(PowerIntent::Reboot);
+}
+
 // POWER HANDLER — shares the same dialog the home-panel power widget uses
-// ============================================================================
 
-void AdvancedPanel::handle_power_clicked() {
-    spdlog::debug("[{}] Power row clicked — opening shutdown dialog", get_name());
-    helix::show_shutdown_dialog(api_, shutdown_modal_, object_lifetime_, lv_screen_active());
+void AdvancedPanel::handle_power_clicked(PowerIntent intent) {
+    spdlog::debug("[{}] Power row clicked, opening shutdown dialog", get_name());
+    helix::show_shutdown_dialog(api_, shutdown_modal_, object_lifetime_, lv_screen_active(),
+                                intent);
 }
 
-// ============================================================================
 // TIMELAPSE SETUP HANDLER
-// ============================================================================
 
 void AdvancedPanel::handle_timelapse_setup_clicked() {
     spdlog::info("[{}] Timelapse setup clicked", get_name());
     open_timelapse_install();
 }
 
-// ============================================================================
 // HELIX HELPER MACRO HANDLERS (helix_macros.cfg)
-// ============================================================================
 
 bool AdvancedPanel::job_holds_machine_now() const {
     // job_holds_machine, not print_active: a host-side Preparing job has
@@ -547,9 +565,7 @@ void AdvancedPanel::on_klippy_state_for_skips(int state) {
         on_error);
 }
 
-// ============================================================================
 // HELIXPRINT PLUGIN HANDLERS
-// ============================================================================
 
 void AdvancedPanel::handle_helix_plugin_install_clicked() {
     spdlog::debug("[{}] HelixPrint Plugin Install clicked", get_name());
@@ -565,17 +581,13 @@ void AdvancedPanel::handle_helix_plugin_install_clicked() {
         return;
     }
 
-    // Update installer's websocket URL for local/remote detection
-    if (api_) {
-        plugin_installer_.set_websocket_url(api_->get_websocket_url());
-    }
-
-    // Show the install modal
     plugin_install_modal_.set_installer(&plugin_installer_);
     plugin_install_modal_.set_moonraker_restarter(
         [this]() { return restart_moonraker_for_plugin(); });
     plugin_install_modal_.set_job_gate(
         [this]() { return helix::ui::refuse_plugin_change_during_job(printer_state_); });
+    plugin_install_modal_.set_job_check(
+        [this]() { return helix::ui::job_blocks_plugin_change(printer_state_); });
     plugin_install_modal_.show(lv_screen_active());
 }
 
@@ -612,11 +624,6 @@ void AdvancedPanel::run_helix_plugin_uninstall() {
         return;
     }
 
-    // Update installer's websocket URL for local/remote detection
-    if (api_) {
-        plugin_installer_.set_websocket_url(api_->get_websocket_url());
-    }
-
     auto on_done = [this](UninstallOutcome outcome, const std::string& message) {
         const char* outcome_name = outcome == UninstallOutcome::SUCCESS ? "succeeded"
                                    : outcome == UninstallOutcome::NEEDS_ATTENTION
@@ -647,8 +654,7 @@ void AdvancedPanel::run_helix_plugin_uninstall() {
     };
 
     // The installer forks the bundled script and waits for it right here, on the
-    // LVGL thread — the same blocking call the install modal makes, and for the
-    // same reason (see PluginInstallModal::on_install_clicked).
+    // LVGL thread.
     if (uninstall_runner_) {
         uninstall_runner_(on_done);
     } else {

@@ -7,5 +7,5 @@
 // component includes it without an lv_conf.h.
 std::string MoonrakerError::localized_message() const {
     const char* tag = display_tag();
-    return tag ? std::string(lv_tr(tag)) : message;
+    return tag ? helix::fill_placeholders(lv_tr(tag), message_args) : message;
 }

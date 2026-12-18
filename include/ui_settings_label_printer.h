@@ -20,6 +20,60 @@
 
 namespace helix::settings {
 
+/**
+ * What Label Printer settings offers for the stored settings, as its dropdowns show it.
+ * The page and Web Setup both read it; each apply_* below is what the page's row runs.
+ */
+struct LabelPrinterChoices {
+    std::vector<std::string> types; ///< connection type keys, in the Type dropdown's order
+    int type = 0;                   ///< index of the stored type in @ref types
+    std::vector<std::string> sizes; ///< the printer's size names; empty where it detects them
+    int size = 0;                   ///< the stored size index, inside @ref sizes
+    bool qr_only = false;           ///< the stored size is too small for text: QR Only
+    int preset = 0;                 ///< the stored LabelPreset
+    int label_count_max = 0;        ///< labels on the sheet; 0 unless an IPP sheet printer
+    int label_count = 1;            ///< the stored count, inside 1..label_count_max
+};
+
+/// The connection type keys this device offers: network, usb, and bluetooth where the
+/// device has Bluetooth.
+std::vector<std::string> label_printer_types();
+
+/// A connection type's English name, as the Type dropdown shows it.
+const char* label_printer_type_name(const std::string& key);
+
+/// The choices for the stored settings.
+LabelPrinterChoices label_printer_choices();
+
+/// A stored type this device no longer offers (Bluetooth on a device without it) becomes
+/// network and is saved, so the page, Web Setup and printing all use the same printer.
+void normalize_label_printer_type();
+
+/// The choices for these settings: what the page would offer once they are stored.
+LabelPrinterChoices label_printer_choices(const std::string& type, const std::string& protocol,
+                                          const std::string& bt_name, int size, int preset,
+                                          int label_count);
+
+/// The page's rows. Each stores through LabelPrinterSettingsManager and returns false,
+/// storing nothing, for a value the page does not offer.
+bool apply_label_printer_type(const std::string& type);       ///< resets protocol and size
+bool apply_label_printer_address(const std::string& address); ///< empty clears it
+bool apply_label_printer_port(int port);
+bool apply_label_size(int index); ///< a size too small for text sets QR Only
+bool apply_label_preset(int preset);
+bool apply_label_count(int count);
+
+/**
+ * @brief The page's dropdown lists, selections and flags, as subjects its rows bind:
+ * `lp_type_options`/`lp_type_selected`, `lp_size_options`/`lp_size_selected`/
+ * `lp_size_disabled` (the printer detects its size), `lp_preset_options`/
+ * `lp_preset_selected`/`lp_preset_disabled` (QR Only forced), `lp_count_options`/
+ * `lp_count_selected`, and `lp_address_invalid` (a stored address the check refuses).
+ * Created on first use and kept for the process; every apply_* above publishes after it
+ * stores, so the page follows a change made anywhere.
+ */
+void publish_label_printer_choices();
+
 class LabelPrinterSettingsOverlay : public OverlayBase {
     friend class LabelPrinterSettingsOverlayTestAccess;
 
@@ -44,6 +98,9 @@ class LabelPrinterSettingsOverlay : public OverlayBase {
     bool is_created() const {
         return overlay_root_ != nullptr;
     }
+
+    /// Shows the stored settings: a change made elsewhere (Web Setup) reaches the open page.
+    void refresh();
 
     // Event handlers (called by the XML callback lambdas)
     void handle_address_changed();
@@ -72,13 +129,9 @@ class LabelPrinterSettingsOverlay : public OverlayBase {
 
     void init_address_input();
     void init_port_input();
-    void init_label_size_dropdown();
-    void init_preset_dropdown();
     void init_discovery_dropdown();
-    void init_printer_type_dropdown();
     void init_usb_printer_dropdown();
     void init_bt_printer_dropdown();
-    void init_label_count_dropdown();
     void start_label_printer_discovery();
     void stop_label_printer_discovery();
     void start_usb_detection();
@@ -124,6 +177,9 @@ class LabelPrinterSettingsOverlay : public OverlayBase {
     bool bt_discovering_ = false;
     helix::Subject bt_scanning_subject_{};   ///< 0=idle, 1=scanning
     helix::Subject test_printing_subject_{}; ///< 0=idle, 1=printing
+
+    /// Publishes the page's choices and its IPP flag.
+    void publish_choices();
 
   public:
     void test_printing_subject_set(int val) {

@@ -4,11 +4,26 @@
 #pragma once
 
 #include "afc_config_manager.h"
+#if HELIX_HAS_AMS_STATISTICS
+#include "afc_statistics.h"
+#endif
 #include "afc_status_parse.h"
+#include "ams_dryer.h"
+#include "ams_insert_signals.h"
+#include "ams_lane_faults.h"
+#include "ams_lane_move.h"
 #include "ams_lane_recovery.h"
+#include "ams_load_sensor_place.h"
 #include "ams_narration_matcher.h"
+#include "ams_next_spool.h"
+#include "ams_path_sensors.h"
+#include "ams_spool_retention.h"
+#include "ams_statistics_source.h"
 #include "ams_subscription_backend.h"
+#include "ams_tip_forming.h"
+#include "ams_tool_park.h"
 #include "async_lifetime_guard.h"
+#include "core/observer_guard.h"
 #include "error_event.h"
 #include "filament_slot_override_store.h"
 #include "lane_observation.h"
@@ -18,6 +33,7 @@
 #include <chrono>
 #include <cstdint>
 #include <deque>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -79,7 +95,11 @@ struct AfcLaneSensors {
     std::string filament_status;     ///< In Tool / Ready / Prep / Not Ready
     std::string filament_status_led; ///< Hex colour AFC drives the lane's status LED to
     std::string endstops;            ///< Comma-separated homing endstops configured on the lane
-    float dist_hub = 0.0f;           ///< Lane extruder's distance from the hub
+    std::string status;              ///< AFC's lane status word ("Loaded", "Ejecting", ...)
+    /// When the prep sensor last came up: a lane motor stages a spool just inserted from then
+    /// until its load sensor reads, for at most AmsBackendAfc::kPrepStagingWindow.
+    std::optional<std::chrono::steady_clock::time_point> prep_since;
+    float dist_hub = 0.0f; ///< Lane extruder's distance from the hub
 };
 
 /**
@@ -108,8 +128,7 @@ struct AfcToolState {
  * and extruder_obj.lane_loaded together, and set_unloaded() clears them
  * together, so the pairing is atomic upstream.
  *
- * Kept per extruder rather than folded into the single tool_start_sensor_ /
- * tool_end_sensor_ pair because a toolchanger has one set per toolhead, and
+ * Kept per extruder because a toolchanger has one set per toolhead, and
  * attribution is only meaningful alongside the sensors it attributes.
  */
 struct AfcExtruderSensors {
@@ -128,6 +147,19 @@ struct AfcExtruderSensors {
     /// Whether AFC ever reported on_shuttle for this extruder. Older AFC omits
     /// it entirely, and "absent" must not be read as "not mounted".
     bool has_on_shuttle = false;
+    /// Whether a tool_start / tool_end sensor is fitted, from AFC_extruder's
+    /// tool_start / tool_end pin options. Unset until AFC reports each.
+    std::optional<bool> start_sensor_fitted;
+    std::optional<bool> end_sensor_fitted;
+
+    /// Whether a toolhead sensor is fitted, as far as AFC's status has said.
+    [[nodiscard]] std::optional<bool> sensor_fitted() const {
+        if (start_sensor_fitted.value_or(false) || end_sensor_fitted.value_or(false))
+            return true;
+        if (start_sensor_fitted && end_sensor_fitted)
+            return false;
+        return std::nullopt;
+    }
 };
 
 /**
@@ -157,16 +189,133 @@ struct AfcUnitInfo {
 
 class AmsBackendAfc : public AmsSubscriptionBackend,
                       public helix::ILaneRecovery,
-                      public helix::INarrationMatcher {
+                      public helix::ILaneMove,
+                      public helix::INarrationMatcher,
+                      public helix::IDryer,
+                      public helix::ISpoolRetention,
+                      public helix::ILaneFaults,
+                      public helix::IToolPark,
+                      public helix::ILoadSensorPlace,
+#if HELIX_HAS_PATH_SENSORS
+                      public helix::IPathSensors,
+#endif
+                      public helix::IInsertSignals,
+#if HELIX_HAS_AMS_DEVICE_EXTRAS
+                      public helix::INextSpoolAssign,
+#endif
+#if HELIX_HAS_AMS_STATISTICS
+                      public helix::IAmsStatistics,
+#endif
+                      public helix::ITipForming {
   public:
+    // The namespace is PRIVATE, deliberately NOT the shared "lane_data": AFC's
+    // own plugin owns that one, deletes the whole namespace on every Klipper
+    // boot and full-POSTs each lane record, so our data would not survive and
+    // AFC's records would be ingested as if the user had authored them.
+    //
+    // This is also what restores retention across an eject, since
+    // apply_lane_status honours AFC's clears: firmware truth clears, and the
+    // override re-supplies the identity the user attached.
+    //
+    // Listed in private_lane_record_namespaces().
+    static constexpr const char* kOverrideNamespace = "helix-screen-afc-overrides";
+
     [[nodiscard]] void* capability(helix::TypeTag tag) override {
+        if (tag == helix::type_tag<helix::IDryer>()) {
+            return static_cast<helix::IDryer*>(this);
+        }
+        if (tag == helix::type_tag<helix::ILoadSensorPlace>()) {
+            return static_cast<helix::ILoadSensorPlace*>(this);
+        }
         if (tag == helix::type_tag<helix::ILaneRecovery>()) {
             return static_cast<helix::ILaneRecovery*>(this);
+        }
+        if (tag == helix::type_tag<helix::ILaneMove>()) {
+            return static_cast<helix::ILaneMove*>(this);
         }
         if (tag == helix::type_tag<helix::INarrationMatcher>()) {
             return static_cast<helix::INarrationMatcher*>(this);
         }
+        if (tag == helix::type_tag<helix::ISpoolRetention>()) {
+            return static_cast<helix::ISpoolRetention*>(this);
+        }
+        if (tag == helix::type_tag<helix::ILaneFaults>()) {
+            return static_cast<helix::ILaneFaults*>(this);
+        }
+        if (tag == helix::type_tag<helix::IToolPark>()) {
+            return static_cast<helix::IToolPark*>(this);
+        }
+        if (tag == helix::type_tag<helix::ITipForming>()) {
+            return static_cast<helix::ITipForming*>(this);
+        }
+#if HELIX_HAS_AMS_DEVICE_EXTRAS
+        if (tag == helix::type_tag<helix::INextSpoolAssign>()) {
+            return static_cast<helix::INextSpoolAssign*>(this);
+        }
+#endif
+        if (tag == helix::type_tag<helix::IInsertSignals>()) {
+            return static_cast<helix::IInsertSignals*>(this);
+        }
+#if HELIX_HAS_PATH_SENSORS
+        if (tag == helix::type_tag<helix::IPathSensors>()) {
+            return static_cast<helix::IPathSensors*>(this);
+        }
+#endif
+#if HELIX_HAS_AMS_STATISTICS
+        if (tag == helix::type_tag<helix::IAmsStatistics>()) {
+            return static_cast<helix::IAmsStatistics*>(this);
+        }
+#endif
         return AmsSubscriptionBackend::capability(tag);
+    }
+
+#if HELIX_HAS_AMS_DEVICE_EXTRAS
+    // INextSpoolAssign: SET_NEXT_SPOOL_ID (AFC_spool.py), applied on the next lane
+    // load only when AFC has Spoolman configured. AFC does not publish the pending id.
+    [[nodiscard]] const char* next_spool_refusal() const override;
+    AmsError assign_next_spool(int spool_id) override;
+    [[nodiscard]] bool reports_pending_next_spool() const override {
+        return false;
+    }
+#endif
+
+#if HELIX_HAS_PATH_SENSORS
+    // IPathSensors: each lane's prep and load, each unit's hub, each head's tool_start and
+    // tool_end. Read-only: AFC's position is read from these same sensors.
+    [[nodiscard]] std::vector<helix::PathSensor> path_sensors() const override;
+    AmsError set_path_sensor_enabled(const std::string& id, bool enabled) override;
+#endif
+
+#if HELIX_HAS_AMS_STATISTICS
+    // IAmsStatistics: the afc_stats database namespace (ams_backend_afc_statistics.cpp).
+    // AFC pushes none of it, so a fetch follows the backend's start, the screen's
+    // open, a reset and the end of each print.
+    [[nodiscard]] helix::AmsStatistics get_statistics() const override;
+    void refresh_statistics() override;
+    AmsError reset_counter(const std::string& id) override;
+#endif
+
+    // ITipForming: [AFC_form_tip] (ams_backend_afc_tip_forming.cpp).
+    [[nodiscard]] std::string tip_forming_unavailable_reason() const override;
+    [[nodiscard]] bool tip_forming_cutter_on() const override;
+    [[nodiscard]] bool tip_forming_enabled() const override;
+    [[nodiscard]] helix::tip::TipFormValues tip_forming_values() const override;
+    [[nodiscard]] bool tip_forming_enabled_in_config() const override;
+    void refresh_tip_forming(std::function<void()> done) override;
+    /// Klipper reads ready: its config may have changed, and whatever the screen
+    /// switched at runtime is gone with a restart.
+    void on_klippy_ready() override;
+    [[nodiscard]] std::string tip_forming_system_name() const override;
+    [[nodiscard]] std::string tip_forming_config_file() const override;
+    void apply_tip_forming(const helix::tip::TipFormValues& v, Done done) override;
+    void set_tip_forming_enabled(bool on, Done done) override;
+    void run_tip_forming_step(Step step, int slot_index, Done done) override;
+    void save_tip_forming(const helix::tip::TipFormValues& v, bool turn_on, Done done) override;
+
+    /// Only a machine with an AFC Toolchanger unit has AFC_UNSELECT_TOOL.
+    [[nodiscard]] bool supports_tool_park() const override;
+    AmsError park_active_tool() override final {
+        return run_park_active_tool(supports_tool_park());
     }
 
     /**
@@ -185,6 +334,15 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     /// alive; the destructor cannot, since the client may already be gone.
     void on_stopping() override;
 
+    /**
+     * @brief Apply a printer.gcode.help reply (full JSON-RPC envelope)
+     *
+     * Sets the command-presence flags the device actions and lane edits read.
+     *
+     * @return true when the reply carried a command table
+     */
+    bool apply_gcode_help_response(const nlohmann::json& response);
+
   public:
     /**
      * @brief Bare filament-sensor names AFC owns (no AMS keyword).
@@ -192,17 +350,18 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
      * Fixed extruder sensors tool_start / tool_end; per-lane sensors
      * <lane>_prep / <lane>_load / <lane>_selector for every discovered lane;
      * per-buffer sensors <buffer>_expanded / <buffer>_compressed for every
-     * discovered buffer; and the HTLF <unit>_home_pin suffix (any unit name).
-     * Reads lane/buffer names from @p discovery. Static; see
+     * discovered buffer; <hub>_Hub for every discovered AFC_hub; AFC's own
+     * quiet_mode switch; and the HTLF <unit>_home_pin suffix (any unit name).
+     * Reads lane/buffer/hub names from @p discovery. Static; see
      * AmsBackend::sensor_belongs_to_backend (#1054).
      */
     static bool owns_filament_sensor(const std::string& bare_name,
                                      const helix::PrinterDiscovery& discovery);
 
     /// Substrings of a lowercased sensor name that mark it as AFC hardware's
-    /// (BoxTurtle, quiet-mode switches) whether or not AFC was detected. See
+    /// (BoxTurtle) whether or not AFC was detected. See
     /// AmsBackend::sensor_name_names_filament_system.
-    static constexpr const char* kSensorNameKeywords[] = {"afc", "turtle", "quiet"};
+    static constexpr const char* kSensorNameKeywords[] = {"afc", "turtle"};
 
     /// What query_afc_configfile_topology() keeps from configfile.settings.
     struct ConfigfileTopology {
@@ -221,6 +380,17 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
         /// those get a tool lane, so only those can be mounted by
         /// AFC_SELECT_TOOL.
         std::set<std::string> toolchanger_extruders;
+        /// [AFC_form_tip] as Klipper read it; unset when the config has no section.
+        std::optional<helix::tip::TipFormValues> tip_form;
+        /// [AFC] form_tip_cmd; empty when the config leaves it out.
+        std::string form_tip_cmd;
+        /// [AFC] tool_cut and form_tip as Klipper read them; unset when not reported.
+        std::optional<bool> tool_cut;
+        std::optional<bool> form_tip;
+#if HELIX_HAS_AMS_STATISTICS
+        /// [AFC] tool_cut_threshold; unset when not reported.
+        std::optional<int64_t> tool_cut_threshold;
+#endif
     };
 
     /// Whether a unit's toolhead has a sensor. @p unit_extruders are the
@@ -259,6 +429,8 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
         BackendTraits t;
         // AFC firmware publishes a bypass sensor whether or not one is wired.
         t.bypass_is_virtual = true;
+        // SET_MAP trades the two lanes' tools.
+        t.remap_swaps_lanes = true;
         // AFC users have a console; the screen passes their command through rather
         // than synthesising a prerequisite operation they never asked for (#1229).
         t.allows_implicit_chaining = false;
@@ -276,7 +448,7 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
         // AFC heats the extruder itself from default_material_temps.
         t.supports_auto_heat_on_load = true;
         // TOOL_UNLOAD heats the extruder itself: AFC narrates the unload as
-        // heat, cut, unload (toolchange_phase_template() in ams_backend_afc.cpp).
+        // heat, cut, tip, retract (toolchange_phase_template() in ams_backend_afc.cpp).
         t.supports_auto_heat_on_unload = true;
         // AFC uses SET_SPOOL_ID gcode for persistence
         // AFC publishes a lane spool_id in its status
@@ -292,12 +464,30 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     }();
     [[nodiscard]] BackendTraits traits() const override {
         BackendTraits t = kTraits;
-        // Only OpenAMS units carry a temperature/humidity sensor.
+        // Only OpenAMS and ACE units carry a temperature/humidity sensor.
         t.has_environment_sensors = has_unit_environment_;
+        t.carriage_can_be_empty = carriage_can_be_empty_;
         return t;
     }
 
-    AmsError clear_message_queue() override;
+    // Dryer (ACE Pro units run through AFC; every other unit reports none)
+
+    /// The ACE unit's dryer, supported only once its object has published
+    /// `ace_dryer`; every other unit, and AFC without ACE support, has none.
+    [[nodiscard]] DryerInfo get_dryer_info(int unit = 0) const override;
+    /// `AFC_ACE_DRY UNIT=<name> TEMP=<C> DURATION=<min>`. AFC keeps FAN at its
+    /// own default: the ACE Pro firmware runs its fan at a fixed speed.
+    AmsError start_drying(float temp_c, int duration_min, int fan_pct = -1, int unit = 0) override;
+    /// `AFC_ACE_DRY_STOP UNIT=<name>`.
+    AmsError stop_drying(int unit = 0) override;
+    /// Stop and restart: AFC has no command that retargets a running cycle.
+    AmsError update_drying(float temp_c = -1, int duration_min = -1, int fan_pct = -1,
+                           int unit = 0) override;
+
+    /// AFC_CLEAR_MESSAGE. AFC keeps a persistent message queue that will not
+    /// clear until it is sent; without it the error dialog re-fires at once
+    /// because AFC keeps reporting ERROR (#497). clear_fault() sends it.
+    AmsError clear_message_queue();
     [[nodiscard]] bool manages_active_spool() const override {
         return true;
     }
@@ -331,6 +521,13 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     [[nodiscard]] PathSegment infer_error_segment() const override;
     [[nodiscard]] bool slot_has_prep_sensor(int slot_index) const override;
     [[nodiscard]] bool slot_has_load_sensor(int slot_index) const override;
+    // IInsertSignals: every AFC lane senses a spool, at its prep switch or, on a unit without
+    // prep switches, at its load switch; AFC has no tag reader.
+    [[nodiscard]] helix::InsertIdentity slot_insert_identity(int slot_index) const override;
+    [[nodiscard]] std::optional<bool> slot_insert_presence(int slot_index) const override;
+    /// An ACE unit's lanes have no load switch of their own: AFC's `load` reads the lane staged
+    /// at the hub, its filament parked just before it.
+    [[nodiscard]] bool load_sensor_at_hub(int slot_index) const override;
 
     /// True when the extruder that names this lane as loaded has filament at
     /// either of its sensors. AFC_extruder carries tool_start_status /
@@ -339,11 +536,30 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     /// being blamed on an arbitrary lane.
     [[nodiscard]] bool slot_has_filament_at_toolhead(int slot_index) const override;
 
+    /// One head per AFC extruder, in Klipper extruder order.
+    [[nodiscard]] int filament_head_count() const override;
+    /// The head of the extruder @p slot's lane feeds; head 0 on a one-extruder
+    /// machine; nullopt for a lane naming no known extruder on several.
+    [[nodiscard]] std::optional<int> head_for_slot(int slot) const override;
+    /// The lane seated in @p head, else the only lane that feeds it; nullopt
+    /// when several lanes feed it and none is seated, a choice made per lane.
+    [[nodiscard]] std::optional<int> head_source_slot(int head,
+                                                      const AmsSystemInfo& info) const override;
+    /// Whether @p head holds filament, from its own AFC_extruder: a lane seated
+    /// in it or its toolhead sensor reading. nullopt when it has reported
+    /// neither and has no sensor that could.
+    [[nodiscard]] std::optional<bool> head_has_filament(int head) const override;
+
     /// Filament at a toolhead sensor while no lane claims the toolhead —
     /// neither AFC.current (toolhead_lane_) nor any lane's persisted
     /// tool_loaded. See toolhead_is_free_unlocked() for why these three
     /// signals and NOT system_info_.filament_loaded.
     [[nodiscard]] std::optional<bool> toolhead_filament_unaccounted() const override;
+
+    /// Only klipper-toolchanger's own `status: error` is a carriage fault. A
+    /// lane fault (a jam, a load that timed out) leaves the docked heads where
+    /// they are.
+    [[nodiscard]] bool fault_concerns_carriage() const override;
 
     /// Status-driven fault, surfaced by AmsErrorBridge on the AmsAction::ERROR
     /// edge. Keyed on AFC's error_state, which upstream sets in lockstep with
@@ -382,6 +598,16 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     /// and docs/devel/FILAMENT_MANAGEMENT.md § "AFC console response contract".
     [[nodiscard]] std::optional<std::string>
     match_bare_narration_phase(const std::string& line) const override;
+    /// The phase "Unloading laneN" lights: the first step TOOL_UNLOAD runs after
+    /// naming the lane (the toolhead cut, else tip forming, else the retract).
+    [[nodiscard]] std::string unload_first_phase() const;
+
+    /// CHANGE_TOOL names the incoming lane (next_lane) before it unloads, so an
+    /// unload without one is a TOOL_UNLOAD of its own, not half a swap.
+    [[nodiscard]] std::optional<StepOperationType> firmware_step_operation() const override;
+    /// The temperature AFC's heat-wait line names, in decidegrees.
+    [[nodiscard]] std::optional<int>
+    narrated_heat_target_deci(const std::string& line) const override;
 
     /// A line naming AFC or a lane that matched no phase, minus AFC's known
     /// phase-less lines (tool-change banners, `already loaded`, buffer
@@ -396,6 +622,7 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     AmsError do_unload_filament(int slot_index) override;
     AmsError do_select_slot(int slot_index) override;
     AmsError do_change_tool(int tool_number) override;
+    AmsError do_park_active_tool() override;
 
   public:
     // Recovery
@@ -407,6 +634,21 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     /// load switch triggered, and AFC naming this exact lane as active. See
     /// can_recover_lane_position() for why each is load-bearing.
     [[nodiscard]] bool can_recover_lane_position(int slot_index) const override;
+
+    /// LANE_MOVE LANE=<lane> DISTANCE=<mm>. AFC refuses it while printing but not
+    /// while paused, so it works a strand out of the hub during a paused print.
+    AmsError move_lane(int slot_index, float distance_mm,
+                       std::function<void()> on_done = nullptr) override;
+    /// AFC_hub's hub_clear_move_dis default (AFC_hub.py), which AFC's status does
+    /// not publish, plus a margin.
+    [[nodiscard]] float jog_travel_limit_mm(int slot_index) const override;
+    /// The lane AFC.current_load names, with AFC idle and the lane not in Error.
+    [[nodiscard]] bool load_completed(int slot_index) const override;
+    static constexpr float kHubClearMoveMm = 65.0f;
+    static constexpr float kJogTravelMarginMm = 15.0f;
+    /// The AFC_hub sensor of the hub the lane's `hub` field names; nullopt for a
+    /// direct lane or a hub AFC publishes no state for.
+    [[nodiscard]] std::optional<bool> hub_holds_filament(int slot_index) const override;
     /// AFC_LANE_RESET leaves error_state and the lane's Error status set, so a
     /// reset that reports success on the lane AFC names (current_lane) ends with
     /// clear_fault() (prestonbrown/helixscreen#2049). The verdict is read off the
@@ -432,7 +674,10 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
         return true;
     }
 
-    AmsError cancel() override;
+  protected:
+    AmsError do_cancel() override;
+
+  public:
     /// Also drops the optimistic dispatch, whose ack the restart ended, and
     /// retires its generation so a late ack resolves nothing.
     void on_klipper_restarted() override;
@@ -454,6 +699,7 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     AmsError enable_bypass() override;
     AmsError disable_bypass() override;
     [[nodiscard]] bool is_bypass_active() const override;
+    [[nodiscard]] AmsError can_load_lane(int slot_index) const override;
 
     /// None where the firmware maps tools per print itself and refuses SET_MAP:
     /// a pick sent there only raises an error before the firmware asks anyway.
@@ -468,13 +714,16 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     }
 
     /// AFC owns the lane->tool map (SET_MAP) and get_tool_mapping() returns it.
+    /// On a toolchanger AFC_SELECT_TOOL on the head @p tool's lane feeds: T<n>
+    /// there runs CHANGE_TOOL and swaps filament.
+    [[nodiscard]] std::string head_select_gcode(int tool) const override;
     [[nodiscard]] bool owns_tool_mapping_table() const override {
         return true;
     }
 
     /// Per-lane remember_spool = true on EVERY reporting lane (ALL
     /// semantics — a mixed config still leaves the toggle governing the
-    /// false lanes). See AmsBackend::printer_retains_spool_info().
+    /// false lanes). See ISpoolRetention::printer_retains_spool_info().
     [[nodiscard]] bool printer_retains_spool_info() const override;
 
     /// Every lane reports remember_spool, so AFC's setting decides.
@@ -623,6 +872,13 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
      */
     AmsError apply_endless_spool_backup(int slot_index, int backup_slot) override;
 
+#if HELIX_HAS_TOOL_MAP_EDITOR
+    /// The SET_MAP sequence that reaches @p target: lanes in order, each
+    /// handed the tool the target gives it. A swap never disturbs a lane
+    /// already settled, so this takes at most one command per lane but one.
+    AmsError apply_tool_mapping_batch(const std::vector<int>& target) override;
+#endif // HELIX_HAS_TOOL_MAP_EDITOR
+
     // Allow test helper access to private members
     /// Lane sensor record for @p lane_name, creating it on first write.
     AfcLaneSensors& lane_sensors_for(const std::string& lane_name);
@@ -632,7 +888,7 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
 
     friend class AfcTestAccess;
 
-    // --- AmsSubscriptionBackend hooks ---
+    // AmsSubscriptionBackend hooks
     void on_started() override;
     [[nodiscard]] const SlotInfo* slot_info_locked(int slot_index) const override {
         const auto* entry = slots_.get(slot_index);
@@ -644,6 +900,8 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     }
     SlotInfo* cached_slot_locked(int slot_index) override;
     void prepare_lane_repaint_locked(int slot_index, SlotInfo& slot) override;
+    /// The lane's AFC config name (`lane1`), which a tag reader names it by.
+    [[nodiscard]] std::string tag_lane_name(int slot_index) const override;
 
   private:
     /// Whether AFC has Spoolman configured, from its status `spoolman` (a URL,
@@ -651,7 +909,7 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     /// SET_SPOOL_ID does nothing without one and still answers OK.
     std::optional<bool> afc_spoolman_configured_;
 
-    // === User-attached slot identity (FilamentSlotOverrideStore) =============
+    // User-attached slot identity (FilamentSlotOverrideStore)
     //
     // AFC firmware cannot hold brand, color_name or the Spoolman filament/vendor
     // ids — verified against a live lane payload and its lane_data record — so
@@ -659,15 +917,6 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     // from AFC v1.2.0, which publishes filament_name and initial_weight, but only
     // for a lane with a live Spoolman link; a user's override still outranks both.
     //
-    // The namespace is PRIVATE, deliberately NOT the shared "lane_data": AFC's
-    // own plugin owns that one, deletes the whole namespace on every Klipper
-    // boot and full-POSTs each lane record, so our data would not survive and
-    // AFC's records would be ingested as if the user had authored them.
-    //
-    // This is also what restores retention across an eject, since
-    // apply_lane_status honours AFC's clears: firmware truth clears, and the
-    // override re-supplies the identity the user attached.
-    static constexpr const char* kOverrideNamespace = "helix-screen-afc-overrides";
     // overrides_ is keyed by the lane's registry position (slots_ index), the
     // one key every per-lane store here shares, lane_id() included. Never a
     // SlotInfo field: slot_index there is unit-local, and global_index is a
@@ -690,6 +939,13 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     void apply_afc_state(const afc::StateDelta& afc, std::string& deferred_error_event,
                          bool& current_slot_set_by_afc_state, bool& afc_stated_unloaded);
 
+    /// Engaged bypass: current_slot = -2, and filament_loaded from the toolhead
+    /// sensor where one is fitted. Called after every writer that derives those
+    /// two fields from lanes. Caller holds mutex_.
+    void apply_bypass_to_system_info();
+    /// True once configfile shows an AFC_extruder with a toolhead sensor wired.
+    [[nodiscard]] bool toolhead_sensor_known_fitted() const;
+
     /**
      * @brief Apply an AFC state string to action + operation_detail
      *
@@ -704,7 +960,7 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
      */
     void apply_state_string(const std::string& raw, const char* source);
 
-    // === Stuck-action timeout ==============================================
+    // Stuck-action timeout
     //
     // AFC's busy state is re-derived from the firmware-echoed state string on
     // every status frame. When the terminating frame never arrives — a macro
@@ -771,7 +1027,7 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     /// have been applied. Caller holds mutex_.
     void apply_action_timeout_latch_locked();
 
-    // === Toolchange hold ====================================================
+    // Toolchange hold
     //
     // One CHANGE_TOOL reports Idle between its legs: at the end of TOOL_UNLOAD,
     // through the next extruder's heat wait, and between a toolchanger's dock
@@ -804,10 +1060,16 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     void apply_toolchange_hold_locked(AmsAction action_at_frame_start,
                                       const std::string& detail_at_frame_start);
 
+    /// Name the lane a load is headed for (pending_target_slot) from the
+    /// frame's final action: AFC's next_lane while a toolchange is under way,
+    /// cleared once the action is IDLE or ERROR. Runs after the hold so a held
+    /// Idle keeps the target. Caller holds mutex_.
+    void apply_load_target_locked();
+
     /// Drop the hold and show the Idle AFC reported. Caller holds mutex_.
     void release_toolchange_hold_locked();
 
-    // === Optimistic dispatch + macro-ack resolution ========================
+    // Optimistic dispatch + macro-ack resolution
     //
     // AFC answers a command it has nothing to do about — "lane3 already
     // loaded" — by acking in 4ms without ever entering a toolchange, so
@@ -830,9 +1092,10 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     /// under, so an ack that lands after a newer dispatch resolves nothing.
     uint64_t dispatch_generation_{0};
 
-    /// Set @p action optimistically for a dispatch that is about to go out and
-    /// return the generation its ack must present. Caller holds mutex_.
-    uint64_t begin_dispatch_locked(AmsAction action);
+    /// Set @p action and the lane it heads for (@p target_slot, -1 for none)
+    /// optimistically for a dispatch that is about to go out, and return the
+    /// generation its ack must present. Caller holds mutex_.
+    uint64_t begin_dispatch_locked(AmsAction action, int target_slot);
 
     /// Undo an optimistic set whose gcode never left the building. Caller must
     /// NOT hold mutex_.
@@ -842,10 +1105,10 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     /// never took the operation over. Main thread; must NOT hold mutex_.
     void finalize_dispatch_after_macro(uint64_t generation);
 
-    /// Send a filament operation: set @p action optimistically, dispatch
+    /// Send a filament operation: set @p action (and @p target_slot) optimistically, dispatch
     /// @p gcode through ensure_homed_then(), and resolve on the macro's ack.
     /// Caller must NOT hold mutex_ and must have passed check_preconditions().
-    AmsError dispatch_operation(std::string gcode, AmsAction action);
+    AmsError dispatch_operation(std::string gcode, AmsAction action, int target_slot = -1);
 
     /**
      * @brief Query current AFC state from Moonraker
@@ -881,7 +1144,8 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
      * Costs one query of the whole resolved config at startup; the same query
      * the bed-mesh and screws-tilt panels already make on demand.
      */
-    void query_afc_configfile_topology();
+    /// @param on_done runs on the main thread once the answer is applied, or failed.
+    void query_afc_configfile_topology(std::function<void()> on_done = nullptr);
 
     /**
      * @brief Klipper extruder object name for an AFC_extruder section name.
@@ -900,6 +1164,12 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
      * Caller must hold mutex_.
      */
     [[nodiscard]] std::string klipper_extruder_name_unlocked(const std::string& section_name) const;
+
+    /// The hub a bowden slider addresses: tool @p tool_index's unit's hub, or for -1 (the
+    /// single slider) the first hub. Empty when there is none. mutex_ held.
+    [[nodiscard]] std::string bowden_hub_unlocked(int tool_index) const;
+    /// What @p hub last stated as its afc_bowden_length; nullopt before it has. mutex_ held.
+    [[nodiscard]] std::optional<float> hub_bowden_length_unlocked(const std::string& hub) const;
 
     /**
      * @brief AFC_extruder SECTION name for a tool index, or "" if unknown.
@@ -926,6 +1196,17 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
      * Caller must hold mutex_.
      */
     [[nodiscard]] int tool_index_for_extruder_unlocked(const std::string& ext_name) const;
+
+    /// get_tool_mapping() for a caller already holding mutex_.
+    [[nodiscard]] std::vector<int> tool_mapping_unlocked() const;
+
+    /**
+     * @brief Lowest AFC tool whose lane feeds an AFC_extruder section, or -1.
+     *
+     * The tool a mounted head with no seated lane stands for: the same one
+     * ToolState's head grouping falls back to. Caller must hold mutex_.
+     */
+    [[nodiscard]] int lowest_tool_on_extruder_unlocked(const std::string& ext_name) const;
 
     /**
      * @brief Apply a lane_data payload's records to the slots they name
@@ -959,15 +1240,6 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     /// AFC adds in Python never appear in the objects list, so this is how an
     /// action backed by one learns whether the installed AFC has it.
     void detect_afc_commands();
-
-    /**
-     * @brief Apply a printer.gcode.help reply (full JSON-RPC envelope)
-     *
-     * Sets the command-presence flags the device actions read.
-     *
-     * @return true when the reply carried a command table
-     */
-    bool apply_gcode_help_response(const nlohmann::json& response);
 
     /// Issue the one-shot unscoped query that check_afc_feature_level() needs.
     /// @param lane_object Full Klipper object name, e.g. "AFC_stepper lane1".
@@ -1034,6 +1306,14 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     /// True when AFC publishes a `Toolchanger` unit: its heads are mounted by
     /// AFC_SELECT_TOOL, not by T{n}. @pre mutex_ held.
     [[nodiscard]] bool has_toolchanger_unit_locked() const;
+    /// WRONG_STATE when AFC would refuse a lane load (bypass mode on), else
+    /// success. @pre mutex_ held.
+    [[nodiscard]] AmsError lane_load_refusal_locked() const;
+    /// Bypass on and the toolhead sensor of a single-extruder machine reading
+    /// filament. @pre mutex_ held.
+    [[nodiscard]] bool bypass_strand_at_toolhead_locked() const;
+    /// Recompute carriage_can_be_empty_ from the units and the mount state. Caller holds mutex_.
+    void refresh_carriage_can_be_empty_locked();
 
     /// False only when configfile has answered and no AFC_extruder section
     /// named, or resolving to, @p klipper_name sets `toolchanger_unit`. AFC_SELECT_TOOL on such a
@@ -1045,7 +1325,8 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     /// position: AFC registers T<n> for every tool in every lane's map (the
     /// extras of a multi-tool lane included), so lane4 may run T7 on a
     /// four-lane unit, and SET_MAP and T<n> both refuse an unregistered one.
-    /// True for any tool >= 0 until AFC has published its registered set.
+    /// Until AFC has published its registered set, true for a tool below the
+    /// lane count or listed in a lane's map.
     /// @pre mutex_ held.
     [[nodiscard]] bool tool_registered_locked(int tool_number) const;
 
@@ -1060,8 +1341,10 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
      *        the lane it holds when it is the active tool
      *
      * @param ext_name Klipper extruder name (e.g. "extruder", "extruder1")
+     * @param swap_in_flight A toolchange is under way: no lane is elected from the head
      */
-    void apply_extruder_object(const std::string& ext_name, const afc::ExtruderObjectDelta& data);
+    void apply_extruder_object(const std::string& ext_name, bool swap_in_flight,
+                               const afc::ExtruderObjectDelta& data);
 
     /**
      * @brief Apply a unit-level Klipper object (AFC_BoxTurtle, AFC_OpenAMS)
@@ -1070,6 +1353,20 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
      * topology, and reorganizes once every unit has lanes.
      */
     void apply_unit_object(AfcUnitInfo& unit_info, const afc::UnitObjectDelta& data);
+
+    /// Derive one unit's topology from its lists, the lanes' hub routing and
+    /// the printer's extruder count.
+    void refresh_unit_topology(AfcUnitInfo& unit_info);
+
+    /// Re-derive every unit that has lanes; for a change in a lane's hub routing
+    /// or the printer's extruder count, which no unit object re-announces.
+    void refresh_all_unit_topologies();
+
+    /// Whether a unit object already applied lists this lane.
+    [[nodiscard]] bool lane_in_applied_unit(const std::string& lane_name) const;
+
+    /// rebuild_unit_map_from_klipper() once every known unit has lanes.
+    void rebuild_unit_map_when_complete();
 
     /**
      * @brief Rebuild unit_lane_map_ from unit_infos_ and reorganize slots
@@ -1123,6 +1420,12 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
      */
     void reorganize_slots();
 
+    /// The one place the slot registry reorders. Lays the lanes out as
+    /// @p unit_lanes lists them and re-resolves every slot index system_info_
+    /// holds by its lane's name. Caller holds mutex_.
+    void reorder_slots_by_name_unlocked(
+        const std::vector<std::pair<std::string, std::vector<std::string>>>& unit_lanes);
+
     /// Re-derive each unit's has_toolhead_sensor from extruder_sensor_fitted_
     /// and the extruders its unit status and lanes name. Returns true when any
     /// unit's flag changed. @pre mutex_ held.
@@ -1132,11 +1435,77 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
      * @brief Compute filament segment from sensor states (no locking)
      *
      * Internal helper called from locked contexts to avoid deadlock.
-     * Uses slots_ sensors, hub_sensors_, tool_start_sensor_, tool_end_sensor_.
+     * Uses slots_ sensors, hub_sensors_, and the toolhead sensors of the head
+     * the current lane feeds (extruder_sensors_for_lane_unlocked()).
      *
      * @return PathSegment indicating filament position
      */
     [[nodiscard]] PathSegment compute_filament_segment_unlocked() const;
+
+    /// Toolhead sensors of the head @p lane_name runs through: the extruder the
+    /// lane feeds; else (no lane, or one naming no extruder) the head on the
+    /// carriage; else the only head of a single-extruder machine. nullptr when
+    /// the lane's head has not reported, when several heads exist and none is
+    /// attributable, or when none has reported.
+    /// Every per-head toolhead decision goes through here. Caller holds mutex_.
+    [[nodiscard]] const AfcExtruderSensors*
+    extruder_sensors_for_lane_unlocked(const std::string& lane_name) const;
+
+    /// Whether a lane naming @p lane_extruder feeds AFC_extruder @p section: the
+    /// one lane-to-extruder match the heads and the toolhead sensors share.
+    [[nodiscard]] bool names_extruder_unlocked(const std::string& lane_extruder,
+                                               const std::string& section) const;
+    /// Rebuilds heads_ from extruder_names_ and their Klipper names. Called
+    /// wherever either changes. Caller holds mutex_.
+    void refresh_heads_unlocked();
+    /// The head @p slot's lane feeds; 0 on a one-head machine. Caller holds mutex_.
+    [[nodiscard]] std::optional<int> head_of_slot_unlocked(int slot) const;
+    /// The head @p lane feeds, by its extruder; 0 on a one-head machine. Caller holds mutex_.
+    [[nodiscard]] std::optional<int> head_of_lane_unlocked(const SlotInfo* lane) const;
+    /// The one lane in @p info feeding @p head, or nullopt for none or several.
+    /// Caller holds mutex_.
+    [[nodiscard]] std::optional<int> only_lane_of_head_unlocked(int head,
+                                                                const AmsSystemInfo& info) const;
+
+    /**
+     * @brief A hub sensor reads filament that no loaded lane accounts for
+     *
+     * Only while AFC is idle with no eject queued and no bypass engaged: during
+     * an operation the strand is passing through. AFC refuses every load with
+     * "Hub not clear" until the hub is cleared. Must be called with mutex_ held.
+     */
+    [[nodiscard]] bool hub_holds_unowned_strand_locked() const;
+    /// The hub AFC would refuse a load through right now: its sensor reads filament, a lane
+    /// routed through it is not direct, and no lane through it is seated. AFC.py TOOL_LOAD
+    /// refuses with "Hub not clear" on `hub_obj.state and not is_direct_hub()`. Empty when
+    /// none, or when not idle_for_strand_fault_locked(). Must be called with mutex_ held.
+    [[nodiscard]] std::string stranded_hub_locked() const;
+    /// Start or end the hold on stranded_hub_locked(); true when a republish is due once the
+    /// hold elapses. Must be called with mutex_ held.
+    bool track_hub_strand_locked();
+    /// Republish state once the hub strand hold elapses. Main thread or any: marshals itself.
+    void arm_hub_strand_timer();
+    /// Watch the print lifecycle so a strand a print held back is weighed when it ends. Main
+    /// thread; a no-op without an API or LVGL.
+    void watch_print_lifecycle();
+    /// The print lifecycle moved: start the hub strand hold if a strand now counts, and
+    /// fetch the statistics when a print ends.
+    void on_print_lifecycle_changed();
+    /// The toolhead sensor reads filament no lane owns (toolhead_filament_unaccounted()), under
+    /// the same idle conditions as the hub's. Must be called with mutex_ held.
+    [[nodiscard]] bool toolhead_holds_unowned_strand_locked() const;
+    /// AFC idle with no error, no eject queued and no bypass engaged: a strand a sensor reads
+    /// is not passing through. Must be called with mutex_ held.
+    [[nodiscard]] bool idle_for_strand_fault_locked() const;
+    /// Any toolhead sensor reads filament. Must be called with mutex_ held.
+    [[nodiscard]] bool toolhead_sensor_reads_locked() const;
+    /// toolhead_filament_unaccounted() with mutex_ already held.
+    [[nodiscard]] bool toolhead_filament_unaccounted_locked() const;
+
+    /// Set @p unit's hub sensor fields from hub_sensors_ through the hubs its unit
+    /// object lists, else a hub named after it. Leaves them alone when neither
+    /// names one. Must be called with mutex_ held.
+    void apply_unit_hub_sensor_locked(AmsUnit& unit) const;
 
     /**
      * @brief Reduce the parsed unit roster to one system-wide topology (no locking)
@@ -1171,6 +1540,18 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     [[nodiscard]] std::vector<helix::RecoveryAction>
     recovery_actions_for_lane(const std::string& lane) const;
 
+    /// The fault for AFC's "<lane> Hub not clear when trying to load" in @p detail:
+    /// worded from the status (which lane's filament is in the hub), with Load and
+    /// Resume, Eject for the lane in the hub, and Recover. nullopt for any other
+    /// text. Caller holds mutex_.
+    [[nodiscard]] std::optional<helix::ErrorEvent>
+    hub_blocked_event_locked(const std::string& detail) const;
+    /// The slot whose filament sits in the hub @p loading_lane loads through, read
+    /// from the status: the one lane through that hub AFC holds in the toolhead or
+    /// places on the shared path, else the lane the toolhead last let go of. -1 when
+    /// two lanes claim the path or nothing names one. Caller holds mutex_.
+    [[nodiscard]] int hub_lane_blocking_locked(const std::string& loading_lane) const;
+
     /// current_error()'s event with @p cause as its detail (when non-empty) and
     /// @p lane as the lane to eject. Caller holds mutex_.
     [[nodiscard]] std::optional<helix::ErrorEvent>
@@ -1180,7 +1561,7 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
      * @brief Execute a G-code command with user-facing toast notifications
      *
      * Like execute_gcode() but shows a success or error toast when the
-     * async Moonraker callback fires. Thread-safe (uses ui_queue_update()).
+     * async Moonraker callback fires. Thread-safe (uses queue_update()).
      *
      * @param gcode The G-code command to execute
      * @param success_msg Toast message on success (empty = no toast)
@@ -1214,6 +1595,14 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
 
     /// AFC_TOOLHEAD_CALIBRATION is registered (from printer.gcode.help). Guarded by mutex_.
     bool has_toolhead_calibration_{false};
+    /// AFC_SET_SPOOL_TEMP is registered: a lane's temperatures can be sent. Guarded by mutex_.
+    bool has_spool_temp_command_{false};
+    /// SET_FILAMENT_INFO is registered (AFC DEV): AFC holds a lane's vendor and
+    /// filament name. Guarded by mutex_.
+    bool has_filament_info_command_{false};
+    /// SET_FILAMENT_ID is registered: AFC holds the Orca filament id a lane's slicer
+    /// preset is matched by. Guarded by mutex_.
+    bool has_filament_id_command_{false};
 
     /// "AFC_stepper " or "AFC_lane ", learned from the first status frame that
     /// carries a lane. Only the prefix is learnable from a frame; the fields are
@@ -1222,6 +1611,9 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
 
     // Per-lane hub routing: lane_name → hub name ("direct" for direct lanes)
     std::unordered_map<std::string, std::string> lane_hub_routing_;
+    /// An input to unit topology changed after its unit object was applied;
+    /// handle_status() re-derives every unit once the frame's units are in.
+    bool unit_topology_stale_ = false;
 
     // Lanes whose "map" field listed more than one tool (AFC virtual tools, #605)
     // — dedupes the "extras are not tracked" warning so it fires once per lane,
@@ -1248,13 +1640,14 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     // the replay itself if records still resolve to nothing.
     std::optional<std::vector<afc::LaneDataRecord>> pending_tool_lane_data_;
 
-    // Slots whose tool mapping the FIRMWARE asserted via a lane "map" field.
+    // Lanes whose tool mapping the FIRMWARE asserted via a lane "map" field.
     // initialize_slots() seeds a 1:1 identity placeholder, and a T(n)-keyed
     // lane_data join that trusted it could paint another lane's spool onto a
     // slot nothing corrects until a real map arrives. apply_lane_data() only
-    // resolves tool keys through slots in this set; everything else parks.
+    // resolves tool keys through lanes in this set; everything else parks.
+    // Keyed by lane name, so a unit reorder cannot move it onto another lane.
     // Reset with the registry in initialize_slots().
-    std::set<int> firmware_mapped_slots_;
+    std::set<std::string> firmware_mapped_lanes_;
 
     // The virtual-tools firmware renamed RESET_AFC_MAPPING → AFC_RESET_MAPPING
     // (#832) and deregistered the old name. Detected by key PRESENCE of
@@ -1262,6 +1655,15 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     // opt-in to virtual tools and defaults false, so only presence is a version
     // signal.
     bool afc_reset_mapping_renamed_{false};
+
+    // multiple_tool_mapping's VALUE: AFC's enable_multiple_mapping opt-in (#832).
+    // On, SET_MAP adds the tool to the target lane and leaves that lane's other
+    // tools and current_map alone, so a remap from here is refused rather than
+    // sent as an edit that appears to do nothing.
+    bool afc_multiple_tool_mapping_{false};
+
+    // toolchanger.status reads "error": the carriage itself has faulted.
+    bool toolchanger_error_{false};
 
     /// The firmware behind these objects picks each tool's lane at print time
     /// (toolchanger_addon::firmware_picks_lanes_at_print()), and its SET_MAP
@@ -1281,13 +1683,32 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     /// initialize_slots() together with the registry it mirrors.
     std::unordered_map<std::string, AfcLaneSensors> lane_sensors_;
     std::unordered_map<std::string, bool> hub_sensors_; ///< Per-hub sensor state, keyed by hub name
-    bool tool_start_sensor_{false};                     ///< Toolhead entry sensor
-    bool tool_end_sensor_{false};                       ///< Toolhead exit/nozzle sensor
-
+    /// When the hub reading a strand no lane owns (stranded_hub_locked()) began, and the one-shot
+    /// that republishes state once it has held kHubStrandHold.
+    std::optional<std::chrono::steady_clock::time_point> hub_strand_since_;
+    helix::ui::LvglTimerGuard hub_strand_timer_;
+    /// A lane motor stages a spool inserted at its prep sensor until its load sensor reads, AFC
+    /// publishing nothing about the move (AFC_lane prep callback, unit prep_load()); a staging
+    /// that outlasts this has stopped. The one-shot republishes state when the window ends.
+    static constexpr std::chrono::milliseconds kPrepStagingWindow{20000};
+    bool lanes_seen_ = false; ///< A status frame has been read with the lanes known
+    helix::ui::LvglTimerGuard prep_staging_timer_;
+    /// Arms the one-shot for the earliest staging window still open, if any. Caller holds
+    /// mutex_.
+    void arm_prep_staging_timer_locked();
+    /// When @p lane_name's lane motor stops staging the spool at its prep sensor, nullopt when
+    /// it is not staging one: a lane-motor lane with prep up, load down and no error, from the
+    /// prep rise for kPrepStagingWindow. Caller holds mutex_.
+    [[nodiscard]] std::optional<std::chrono::steady_clock::time_point>
+    prep_staging_ends_locked(const std::string& lane_name) const;
+    /// Re-weighs the strand faults when a print stops holding the machine, which no AFC frame
+    /// need follow. Main thread.
+    ::ObserverGuard print_lifecycle_observer_;
+    static constexpr std::chrono::milliseconds kHubStrandHold{2000};
     /// Per-extruder toolhead sensors + the lane each names as loaded, keyed by
-    /// AFC_extruder name. tool_start_sensor_ / tool_end_sensor_ above stay as
-    /// the whole-system view every other caller wants; this map is what lets
-    /// slot_has_filament_at_toolhead() answer per lane.
+    /// AFC_extruder name. The only record of the toolhead sensors: a decision
+    /// about one head reads it through extruder_sensors_for_lane_unlocked(), a
+    /// machine-wide one through toolhead_sensor_reads_locked().
     std::unordered_map<std::string, AfcExtruderSensors> extruder_sensors_;
 
     /// Lane AFC currently names as active, verbatim from AFC.current_load or
@@ -1303,6 +1724,9 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     /// lane a toolchange is WORKING ON whether or not it reached the toolhead.
     /// Used by toolhead_is_free_unlocked() to mirror upstream's own guard.
     std::string toolhead_lane_;
+    /// The lane toolhead_lane_ named before it last changed: after a toolchange's
+    /// unload, the lane whose filament went back through the hub.
+    std::string previous_toolhead_lane_;
 
     /// Remaining AFC_CLEAR_MESSAGE sends allowed for the in-flight clear_fault().
     /// printer.AFC.message is a FIFO head and each clear pops one entry, so a
@@ -1365,7 +1789,11 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     std::set<std::string> acknowledged_lane_errors_;
 
     /// The SlotError a lane in AFC's `status: Error` shows. Caller holds mutex_.
-    [[nodiscard]] SlotError lane_error_locked() const;
+    /// @p lane's error from AFC's latest message, with the lane sensor that message names.
+    [[nodiscard]] SlotError lane_error_locked(const std::string& lane) const;
+    /// Errored lanes whose error places no sensor read AFC's latest message again: the
+    /// sentence can arrive in a later frame than the lane's Error status.
+    void rederive_lane_sensors_locked();
 
     /// Acknowledges the errors @p lanes still show, once AFC accepted the
     /// RESET_FAILURE that cleared them. Main thread, mutex_ not held.
@@ -1412,7 +1840,8 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     std::string last_message_type_;      ///< Type of last system message ("error", "warning", etc.)
     std::vector<std::string> hub_names_; ///< Discovered hub names
     std::vector<std::string> buffer_names_; ///< Discovered buffer names
-    float bowden_length_{450.0f};           ///< Bowden tube length from hub (default 450mm)
+    /// Each hub's afc_bowden_length, from its own status; a hub absent has not stated one.
+    std::map<std::string, float> hub_bowden_lengths_;
 
     /// T-commands AFC has actually registered with Klipper (AFC.maps, v1.2.0+).
     /// Kept as a cross-check against the mapping we derive from each lane's
@@ -1441,6 +1870,51 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     /// Lowercased AFC_OpenAMS unit name -> lowercased [AFC_OAMS] name, from configfile.
     std::unordered_map<std::string, std::string> unit_oams_names_;
     std::atomic<bool> has_unit_environment_{false};
+    /// True on a toolchanger: an AFC_Toolchanger unit is configured, or a
+    /// carriage has reported its mount state (toolchanger.status/tool_number,
+    /// or AFC_extruder on_shuttle on a multi-extruder machine). Its heads dock,
+    /// so a current tool of -1 means every head is parked. A single-toolhead
+    /// AFC never reports a carriage and keeps -1 meaning "no lane loaded".
+    /// Set by refresh_carriage_can_be_empty_locked().
+    std::atomic<bool> carriage_can_be_empty_{false};
+
+    /// An ACE Pro unit's hardware state, keyed by the unit's display name
+    /// ("ACE Ace_1", the AmsUnit::name rebuild_unit_map_from_klipper() gives it).
+    struct AfcAceUnit {
+        std::string name;       ///< AFC's unit name, the `UNIT=` of AFC_ACE_DRY
+        bool has_dryer = false; ///< The object has published `ace_dryer`
+        DryerInfo dryer;
+        std::optional<EnvironmentData> environment;
+        /// Each ACE slot's RFID tag, by 0-based slot; nullopt where none was read.
+        std::vector<std::optional<ams::TagReading>> slot_tags;
+        /// The last `ace_status` read busy: a delta may carry the status and the action apart.
+        bool busy = false;
+        /// What the ACE is doing while it moves filament (`ace_status` busy); empty at rest.
+        std::optional<afc::AceAction> action;
+    };
+    std::unordered_map<std::string, AfcAceUnit> ace_units_;
+
+    /// Folds one ACE unit object's hardware fields in. Caller holds mutex_.
+    void apply_ace_unit(const AfcUnitInfo& unit_info, const afc::AceUnitDelta& data);
+    /// Each lane's 1-based position in its unit (`AFC_lane.lane`), by lane name.
+    std::unordered_map<std::string, int> lane_unit_positions_;
+    /// The tag a CFS unit last read for each lane, by lane name; absent when none.
+    std::unordered_map<std::string, ams::TagReading> cfs_lane_tags_;
+    /// The RFID tag AFC reports for @p lane_name (an ACE slot's or a CFS lane's),
+    /// or nullopt. Caller holds mutex_.
+    [[nodiscard]] std::optional<ams::TagReading>
+    lane_rfid_tag_locked(const std::string& lane_name) const;
+    /// The ACE unit @p lane_name draws from, with its 0-based ACE slot in @p slot; null where the
+    /// lane is in no ACE unit. An ACE lane's slot is the one its `lane` index names, the unit's
+    /// lane order standing in until the lane has published it. Caller holds mutex_.
+    [[nodiscard]] const AfcAceUnit* ace_slot_of_locked(const std::string& lane_name,
+                                                       int& slot) const;
+    /// Each lane's LaneMotion from its status and its ACE's action; true when one changed.
+    /// Caller holds mutex_.
+    bool refresh_lane_motion_locked();
+
+    /// The ACE unit behind @p unit, or nullptr. Caller holds mutex_.
+    [[nodiscard]] const AfcAceUnit* ace_unit_locked(int unit) const;
 
     /// What AFC itself has said about a lane, per observation source, built up
     /// field by field across status frames and keyed by lane name the way the
@@ -1475,10 +1949,10 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
 
     /// What AFC last reported for each buffer, keyed by buffer name. This is the
     /// record; AmsUnit::buffer_health is a derived view of it. Accumulating into
-    /// the unit instead was wrong twice over: reorganize_slots() rebuilds every
-    /// AmsUnit from scratch, so the reading survived only until the next frame
+    /// the unit instead would be wrong twice over: reorganize_slots() rebuilds every
+    /// AmsUnit from scratch, so the reading would survive only until the next frame
     /// carrying a unit object, and on a multi-unit rig whose layout was not built
-    /// yet every buffer resolved to unit 0 and read-modify-wrote the previous
+    /// yet every buffer would resolve to unit 0 and read-modify-write the previous
     /// buffer's fields.
     std::unordered_map<std::string, BufferHealth> buffer_health_;
 
@@ -1503,6 +1977,12 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     /// G-code mux keys, NOT Klipper extruder names — go through
     /// klipper_extruder_name_unlocked() before deriving a tool number.
     std::vector<std::string> extruder_names_;
+    /// One head per AFC extruder, by Klipper extruder number, then name.
+    struct AfcHead {
+        std::string section; ///< AFC_extruder section name
+        std::string klipper; ///< the Klipper extruder it drives
+    };
+    std::vector<AfcHead> heads_;
 
     /// AFC_extruder SECTION name -> Klipper extruder name, read from
     /// configfile.settings["afc_extruder <section>"]["extruder_name"]. Empty
@@ -1537,26 +2017,105 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     PathSegment error_segment_{PathSegment::NONE}; ///< Inferred error location
 
     // helix::Config file managers (lazy-loaded on first device action access)
-    std::unique_ptr<AfcConfigManager> afc_config_;        ///< AFC/AFC.cfg
-    std::unique_ptr<AfcConfigManager> macro_vars_config_; ///< AFC/AFC_Macro_Vars.cfg
-    std::atomic<bool> configs_loading_{false};            ///< Currently loading config files
+    std::unique_ptr<AfcConfigManager> afc_config_; ///< AFC/AFC.cfg
+    /// The other AFC/*.cfg files by path. AFC's installer writes a unit's [AFC_hub] section
+    /// into the unit's own file (AFC/AFC_Turtle_1.cfg), not into AFC.cfg.
+    std::map<std::string, std::unique_ptr<AfcConfigManager>> unit_configs_;
+    /// The listing of AFC/ that names unit_configs_: Missing without an AFC/ directory.
+    AfcConfigManager::LoadState unit_listing_state_{AfcConfigManager::LoadState::Pending};
+    std::atomic<bool> configs_loading_{false}; ///< Currently loading config files
     std::atomic<bool> configs_loaded_{
         false}; ///< helix::Config files have been loaded (acquire/release barrier)
 
     /// Load AFC config files from printer
     void load_afc_configs();
 
+    /// List AFC/ and load every unit file in it; @p done runs once on the main thread when
+    /// the listing and each load have finished. A failed listing is retried once.
+    void load_afc_unit_configs(std::function<void()> done, int retries_left = 1);
+
+    /// The loaded file Klipper takes [AFC_hub @p hub]'s @p key from, and that section's name.
+    /// Klipper reads [include AFC/*.cfg] in sorted order and a later value wins, so this is the
+    /// last file in that order whose section sets the key, else the last holding the section.
+    /// An empty @p key asks only for a file holding the section; an empty @p hub means the
+    /// first hub section in that order.
+    struct HubConfig {
+        AfcConfigManager* config = nullptr;
+        std::string section;
+    };
+    [[nodiscard]] HubConfig hub_config_unlocked(const std::string& hub,
+                                                const std::string& key = {}) const;
+    /// The loaded AFC files in the order Klipper reads them.
+    [[nodiscard]] std::vector<AfcConfigManager*> config_files_in_load_order() const;
+    /// The hub a section names, as AFC takes it: the section name's last word.
+    [[nodiscard]] static std::string hub_name_of_section(const std::string& section);
+
+    /// Whether any [AFC_hub] section of AFC.cfg or a unit file says `cut: True`.
+    [[nodiscard]] bool any_config_hub_cuts() const;
+
+    /// Whether a fetch that could set the hub failed for a reason other than absence: the AFC/
+    /// listing or any unit file (a later file overrides what was found), or AFC.cfg when no
+    /// loaded file has the hub (@p hub_found false).
+    [[nodiscard]] bool hub_config_fetch_failed(bool hub_found) const;
+
+    /// Write config-backed setting @p action_id to the file that holds it: nothing when the
+    /// file already has @p value, a toast when the write fails or waits for a restart.
+    AmsError write_config_setting(const std::string& action_id, const std::any& value);
+
     /// Detect tip method (cut vs tip-form) from loaded AFC config.
     /// Temporary: will be replaced by direct Moonraker status query when AFC
     /// exposes tool_cut/form_tip in get_status().
     void update_tip_method_from_config();
+    /// tip_method from tip_config_ and the hubs' own `cut` status. Must be called with mutex_ held.
+    void refresh_tip_method_locked();
+    /// What AFC.cfg says about the tip, once it has loaded.
+    struct TipConfig {
+        bool tool_cut = false;
+        bool hub_cut = false;
+        bool form_tip = false;
+    };
+    std::optional<TipConfig> tip_config_;
+    /// The toolhead cut and tip forming TOOL_UNLOAD runs: a runtime switch, else what Klipper
+    /// read (configfile.settings), else AFC.cfg; both off until one of them answers.
+    /// Must be called with mutex_ held.
+    [[nodiscard]] TipConfig unload_tip_steps_locked() const;
+    /// [AFC_form_tip] as Klipper read it, then as the screen last sent it; unset until
+    /// configfile.settings answers, and with no such section.
+    std::optional<helix::tip::TipFormValues> tip_form_values_;
+    std::string form_tip_cmd_;
+    /// [AFC] tool_cut and form_tip from configfile.settings, which do not need AFC.cfg
+    /// to download; unset until it answers.
+    std::optional<bool> afc_tool_cut_setting_;
+#if HELIX_HAS_AMS_STATISTICS
+    /// [AFC] tool_cut_threshold, the blade counter's limit.
+    int64_t tool_cut_threshold_ = helix::afc::kDefaultToolCutThreshold;
+    /// The afc_stats namespace as last fetched, read against the lanes of then.
+    helix::AmsStatistics afc_statistics_;
+    /// Blade resets AFC has not yet written to afc_stats; held at 0 meanwhile.
+    helix::afc::PendingResets pending_counter_resets_;
+    /// Whether a job held the machine at the last lifecycle change, so the end of a
+    /// print fetches the statistics it changed, once.
+    bool job_was_active_ = false;
+#endif
+    std::optional<bool> afc_form_tip_setting_;
+    /// form_tip as the screen last switched it at runtime.
+    std::optional<bool> form_tip_runtime_;
+    /// One tip forming command with its answer (SET_TIP_FORMING, AFC_TOGGLE_MACRO).
+    void send_tip_forming_command(const std::string& cmd, Done done);
+    /// The save landed: the backend's own state follows it (its copy of AFC.cfg already does).
+    void tip_forming_saved(const helix::tip::TipFormValues& v, bool turn_on);
+    /// The [AFC] flags that decide which toolhead service macros a load runs
+    /// (do_poop_kick_wipe). Unset until AFC.cfg has loaded (all steps show); once loaded, a key it
+    /// omits is off, as in AFC.
+    struct ServiceStepConfig {
+        bool poop = true;
+        bool wipe = true;
+        bool kick = true;
+    };
+    std::optional<ServiceStepConfig> service_step_config_;
+    /// Each hub's `cut` from its AFC_hub status object.
+    std::unordered_map<std::string, bool> hub_cut_;
 
-    /// Helper to get macro variable as float
-    float get_macro_var_float(const std::string& key, float default_val) const;
-    /// Helper to get macro variable as bool
-    bool get_macro_var_bool(const std::string& key, bool default_val) const;
-
-    // ------------------------------------------------------------------
     // LANE_UNLOAD serialization
     //
     // Firing several LANE_UNLOAD macros back-to-back overlaps their lane LED
@@ -1566,7 +2125,6 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     // run them one at a time — when the in-flight LANE_UNLOAD completes
     // (Moonraker fires our success/error callback), we pop the next from the
     // queue and dispatch it.
-    // ------------------------------------------------------------------
     std::mutex eject_queue_mutex_;
     std::deque<std::string> pending_eject_lanes_;
     bool eject_in_flight_{false};
@@ -1575,6 +2133,13 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     /// success on enqueue — the caller does not need to re-issue if a previous
     /// eject is still running.
     AmsError enqueue_lane_unload(const std::string& lane_name);
+
+    /// Publish the eject queue as AmsSystemInfo::hidden_operation, and emit
+    /// a state change when it flips. Takes mutex_; call without it held.
+    void set_eject_queue_running(bool running);
+    /// Publish the lane the eject queue is working as AmsSystemInfo::operation_working_slot
+    /// (empty: none), and emit EVENT_STATE_CHANGED when it moves.
+    void set_ejecting_lane(const std::string& lane_name);
 
   protected:
     /// Dispatch a LANE_UNLOAD via api_->execute_gcode with completion callbacks

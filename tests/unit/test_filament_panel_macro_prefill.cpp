@@ -39,7 +39,6 @@
 #include "macro_param_cache.h"
 #include "macro_param_modal.h"
 #include "moonraker_api.h"
-#include "moonraker_client_mock.h"
 #include "post_op_cooldown_manager.h"
 #include "preset_materials.h"
 #include "printer_discovery.h"
@@ -92,9 +91,7 @@ constexpr const char* kTempBetweenTwo = "{% set l = params.LENGTH|default(100)|f
 
 } // namespace
 
-// =============================================================================
 // Load
-// =============================================================================
 
 TEST_CASE_METHOD(LVGLUITestFixture,
                  "Load runs a temperature-only macro with the live extruder target, no dialog",
@@ -160,9 +157,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     CHECK(h.sent_for("LOAD_FILAMENT").empty());
 }
 
-// =============================================================================
 // Unload and Purge take the same rule
-// =============================================================================
 
 TEST_CASE_METHOD(LVGLUITestFixture,
                  "Unload hands a temperature-only macro the live extruder target",
@@ -231,9 +226,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     CHECK(h.sent_for("PURGE").empty());
 }
 
-// =============================================================================
 // Which temperature: the hotter known one, never below the extrusion minimum
-// =============================================================================
 
 TEST_CASE_METHOD(LVGLUITestFixture, "Load never sends a live target below the extrusion minimum",
                  "[filament][prefill]") {
@@ -394,9 +387,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     CHECK(h.sent_for("PURGE") == Scripts{"PURGE PURGE_TEMP=235"});
 }
 
-// =============================================================================
 // Multi-extruder: the limits and target are the op's own extruder's
-// =============================================================================
 
 namespace {
 constexpr const char* kPurgeTempOnly =
@@ -520,9 +511,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Purge offers its temperature only as PURGE_
     CHECK(h.sent_for("PURGE").empty());
 }
 
-// =============================================================================
 // MacroParamModal: a prefill is the field's text
-// =============================================================================
 
 namespace {
 
@@ -674,9 +663,7 @@ TEST_CASE_METHOD(ParamModalFixture,
     CHECK(helix::MacroParamModalTestAccess::field_slot_count(modal) == params.size());
 }
 
-// =============================================================================
 // Purge preamble and the operation guard
-// =============================================================================
 
 // A purge preamble (home, then travel to the purge bin) runs under the homing
 // budget, which is longer than the panel's operation timeout. The operation
@@ -813,9 +800,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     CHECK_FALSE(TA::operation_active(*h.panel));
 }
 
-// ============================================================================
 // The built-in purge over a backend's waste chute
-// ============================================================================
 
 namespace {
 
@@ -848,7 +833,8 @@ TEST_CASE_METHOD(LVGLUITestFixture, "The purge fallback sends the backend's chut
 
     TA::execute_purge(*h.panel);
     helix::ui::UpdateQueue::instance().drain();
-    CHECK(h.client.last_send_script() == "TEST_CHUTE_PURGE E50 F600");
+    // The feed rate follows the loaded material's flow limit; [purge_flow] pins it.
+    CHECK(h.client.last_send_script().rfind("TEST_CHUTE_PURGE E50 F", 0) == 0);
     CHECK_FALSE(sent_any(h, "M83"));
 }
 
@@ -860,7 +846,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "The purge fallback extrudes in place with n
 
     TA::execute_purge(*h.panel);
     helix::ui::UpdateQueue::instance().drain();
-    CHECK(h.client.last_send_script() == "M83\nG1 E50 F600");
+    CHECK(h.client.last_send_script().rfind("M83\nG1 E50 F", 0) == 0);
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture, "A purge macro wins over the backend's chute purge",

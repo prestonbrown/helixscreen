@@ -18,8 +18,11 @@
 #include "helix/ui/shared_font_style.h"
 #include "helix/ui/text_metrics.h"
 #include "lvgl/lvgl.h"
+#include "lvgl/src/others/translation/lv_translation.h"
 #include "printer_temperature_state.h" // helix::ChamberMode
+#include "system/subject_registry.h"
 #include "theme_manager.h"
+#include "ui/ui_widget_helpers.h"
 #include "widget_data_registry.h"
 
 #include <spdlog/spdlog.h>
@@ -30,21 +33,17 @@
 #include <cstring>
 #include <memory>
 
-using helix::ui::temperature::deci_to_degrees;
-using helix::ui::temperature::deci_to_degrees_f;
-using helix::ui::temperature::format_temp_number;
+using helix::temperature_rules::deci_to_degrees;
+using helix::temperature_rules::deci_to_degrees_f;
+using helix::temperature_rules::format_temp_number;
 using helix::ui::temperature::get_heating_state_color;
 
-// ============================================================================
 // Constants
-// ============================================================================
 
 /** Magic number to identify temp_display widgets ("TMP1" as ASCII) */
 static constexpr uint32_t kTempDisplayMagic = 0x544D5031;
 
-// ============================================================================
 // Per-widget user data
-// ============================================================================
 
 /**
  * @brief User data stored on each temp_display widget
@@ -85,6 +84,11 @@ struct TempDisplayData {
     // their separators at one x whatever the digits are.
     bool align_current = false;
 
+    // trailing_target: "205.3°C / 210°" - the reading with its unit, then the
+    // target in the small face, muted, after a slash; "/ Off" with the heater
+    // off. The form a heater row reads in.
+    bool trailing_target = false;
+
     // Child label pointers for efficient updates
     lv_obj_t* current_label = nullptr;
     lv_obj_t* separator_label = nullptr;
@@ -121,9 +125,7 @@ static TempDisplayData* get_data(lv_obj_t* obj) {
     return s_registry.get(obj);
 }
 
-// ============================================================================
 // Internal helpers
-// ============================================================================
 
 /** Get font based on size string using shared helper */
 static const lv_font_t* get_font_for_size(const char* size) {
@@ -220,8 +222,7 @@ static void update_heating_color(TempDisplayData* data) {
     // Sensor-only mode: no target binding, so no heating state to show
     // Keep text_primary for readability (e.g., chamber temp sensor)
     if (!data->has_target_binding) {
-        lv_obj_set_style_text_color(data->current_label, theme_manager_get_color("text"),
-                                    LV_PART_MAIN);
+        helix::ui::set_local_text_color(data->current_label, theme_manager_get_color("text"));
         return;
     }
 
@@ -244,7 +245,7 @@ static void update_heating_color(TempDisplayData* data) {
             shown_deci, data->target_deci, mode,
             helix::ui::temperature::kDefaultAtTempToleranceDeci);
         lv_color_t color = helix::ui::temperature::get_heating_state_color(state);
-        lv_obj_set_style_text_color(data->current_label, color, LV_PART_MAIN);
+        helix::ui::set_local_text_color(data->current_label, color);
         return;
     }
 
@@ -252,7 +253,7 @@ static void update_heating_color(TempDisplayData* data) {
     // resolves to Off (muted/gray) via get_heating_state_color(current, 0).
     lv_color_t color = get_heating_state_color(shown_deci, data->target_deci,
                                                helix::ui::temperature::kDefaultAtTempToleranceDeci);
-    lv_obj_set_style_text_color(data->current_label, color, LV_PART_MAIN);
+    helix::ui::set_local_text_color(data->current_label, color);
 }
 
 /**
@@ -267,7 +268,12 @@ static void format_target_text(TempDisplayData* data) {
         return;
 
     if (data->target_temp == 0) {
-        snprintf(data->target_text_buf, sizeof(data->target_text_buf), "—");
+        snprintf(data->target_text_buf, sizeof(data->target_text_buf), "%s",
+                 data->trailing_target ? lv_tr("Off") : "—");
+    } else if (data->trailing_target) {
+        snprintf(data->target_text_buf, sizeof(data->target_text_buf), "%d°",
+                 data->raw ? data->target_temp
+                           : helix::units::to_display_temp_whole(data->target_temp));
     } else {
         snprintf(data->target_text_buf, sizeof(data->target_text_buf), "%d",
                  data->raw ? data->target_temp
@@ -311,25 +317,22 @@ static void update_display(TempDisplayData* data) {
     if (!data)
         return;
 
-    // Update current temp via subject
     if (data->raw) {
-        helix::ui::temperature::format_number_compact(deci_to_degrees_f(data->current_deci),
-                                                      data->current_text_buf,
-                                                      sizeof(data->current_text_buf));
+        helix::temperature_rules::format_number_compact(deci_to_degrees_f(data->current_deci),
+                                                        data->current_text_buf,
+                                                        sizeof(data->current_text_buf));
     } else {
         format_deci_temp(data->current_text_buf, sizeof(data->current_text_buf),
                          data->current_deci);
     }
     lv_subject_set_string(&data->current_text_subject, data->current_text_buf);
 
-    // Update target temp via subject (shows "--" when heater off)
     format_target_text(data);
 
     // hide_target_when_off drops the separator+target entirely once the heater
     // is off, so the tile falls back to a bare current reading.
     apply_target_visibility(data);
 
-    // Update heating accent color
     update_heating_color(data);
 }
 
@@ -340,12 +343,18 @@ static void on_click(lv_event_t* e) {
     if (!data || data->event_cb_name[0] == '\0')
         return;
 
-    // Look up the registered callback by name
     lv_event_cb_t cb = lv_xml_get_event_cb(nullptr, data->event_cb_name);
     if (cb) {
         cb(e);
     } else {
         spdlog::warn("[temp_display] Event callback '{}' not found", data->event_cb_name);
+    }
+}
+
+/** A heater-off target reads the word Off, formatted once; a language switch re-formats it. */
+static void on_language_changed(lv_event_t* e) {
+    if (TempDisplayData* data = get_data(lv_event_get_current_target_obj(e))) {
+        format_target_text(data);
     }
 }
 
@@ -379,9 +388,7 @@ static void on_delete(lv_event_t* e) {
     }
 }
 
-// ============================================================================
 // Subject observer callbacks for reactive binding
-// ============================================================================
 
 /** Observer callback for current temperature subject */
 static void current_temp_observer_cb(lv_observer_t* observer, lv_subject_t* subject) {
@@ -392,7 +399,6 @@ static void current_temp_observer_cb(lv_observer_t* observer, lv_subject_t* subj
         return;
     }
 
-    // Get the parent container and its data
     lv_obj_t* container = lv_obj_get_parent(label);
     auto* data = get_data(container);
     if (!data) {
@@ -403,16 +409,18 @@ static void current_temp_observer_cb(lv_observer_t* observer, lv_subject_t* subj
         return;
     }
 
-    int deci = lv_subject_get_int(subject);
+    const int deci = helix::ui::temperature::displayed_reading_deci(subject);
     data->current_deci = deci;
     data->current_temp = deci_to_degrees(deci);
 
     // Update color since it depends on current vs target comparison
     update_heating_color(data);
 
-    // Update the text subject (which automatically updates the label via binding)
-    format_deci_temp(data->current_text_buf, sizeof(data->current_text_buf), deci);
-    lv_subject_set_string(&data->current_text_subject, data->current_text_buf);
+    // Status re-notifies an unchanged reading on every frame (the graphs sample it), so
+    // the label takes new text only when the shown text differs.
+    char text[sizeof(data->current_text_buf)];
+    format_deci_temp(text, sizeof(text), deci);
+    helix::ui::copy_string_if_changed(&data->current_text_subject, text);
 }
 
 /** Observer callback for target temperature subject */
@@ -424,7 +432,6 @@ static void target_temp_observer_cb(lv_observer_t* observer, lv_subject_t* subje
         return;
     }
 
-    // Get the parent container and its data
     lv_obj_t* container = lv_obj_get_parent(label);
     auto* data = get_data(container);
     if (!data) {
@@ -441,14 +448,12 @@ static void target_temp_observer_cb(lv_observer_t* observer, lv_subject_t* subje
     data->target_deci = deci;
     data->target_temp = temp_deg;
 
-    // Update target text (shows "--" when heater off, actual value when on)
     format_target_text(data);
 
     // hide_target_when_off keys off target_temp, so re-evaluate here rather than
     // in update_display() — the XML-bound path never goes through it.
     apply_target_visibility(data);
 
-    // Update color based on 4-state logic
     update_heating_color(data);
 }
 
@@ -461,7 +466,6 @@ static void mode_observer_cb(lv_observer_t* observer, lv_subject_t* subject) {
         return;
     }
 
-    // Get the parent container and its data
     lv_obj_t* container = lv_obj_get_parent(label);
     auto* data = get_data(container);
     if (!data) {
@@ -476,9 +480,7 @@ static void mode_observer_cb(lv_observer_t* observer, lv_subject_t* subject) {
     update_heating_color(data);
 }
 
-// ============================================================================
 // XML widget callbacks
-// ============================================================================
 
 /**
  * XML create callback for <temp_display> widget
@@ -487,7 +489,6 @@ static void* ui_temp_display_create_cb(lv_xml_parser_state_t* state, const char*
     LV_UNUSED(attrs);
     lv_obj_t* parent = static_cast<lv_obj_t*>(lv_xml_state_get_parent(state));
 
-    // Create main container (row layout)
     lv_obj_t* container = lv_obj_create(parent);
     lv_obj_set_scrollable(container, false);
     lv_obj_set_style_bg_opa(container, LV_OPA_TRANSP, LV_PART_MAIN);
@@ -495,7 +496,6 @@ static void* ui_temp_display_create_cb(lv_xml_parser_state_t* state, const char*
     lv_obj_set_style_pad_all(container, 0, LV_PART_MAIN);
     lv_obj_set_size(container, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
 
-    // Flex row layout
     lv_obj_set_flex_flow(container, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(container, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
@@ -503,7 +503,6 @@ static void* ui_temp_display_create_cb(lv_xml_parser_state_t* state, const char*
 
     auto data_ptr = std::make_unique<TempDisplayData>();
 
-    // Parse size attribute for font selection
     const char* size = lv_xml_get_value_of(attrs, "size");
     const lv_font_t* font = get_font_for_size(size);
 
@@ -511,7 +510,6 @@ static void* ui_temp_display_create_cb(lv_xml_parser_state_t* state, const char*
     lv_color_t text_color = theme_manager_get_color("text");
     lv_color_t muted_color = theme_manager_get_color("text_muted");
 
-    // Parse show_target attribute (default is false, opt-in to show)
     const char* show_target_str = lv_xml_get_value_of(attrs, "show_target");
     if (show_target_str && strcmp(show_target_str, "true") == 0) {
         data_ptr->show_target = true;
@@ -522,6 +520,11 @@ static void* ui_temp_display_create_cb(lv_xml_parser_state_t* state, const char*
     const char* hide_when_off_str = lv_xml_get_value_of(attrs, "hide_target_when_off");
     if (hide_when_off_str && strcmp(hide_when_off_str, "true") == 0) {
         data_ptr->hide_target_when_off = true;
+    }
+
+    const char* trailing_str = lv_xml_get_value_of(attrs, "trailing_target");
+    if (trailing_str && strcmp(trailing_str, "true") == 0) {
+        data_ptr->trailing_target = true;
     }
 
     const char* align_current_str = lv_xml_get_value_of(attrs, "align_current");
@@ -546,22 +549,37 @@ static void* ui_temp_display_create_cb(lv_xml_parser_state_t* state, const char*
     helix::ui::apply_font_style(data_ptr->current_label, font);
     lv_obj_set_style_text_color(data_ptr->current_label, text_color, LV_PART_MAIN);
 
+    auto create_unit_label = [&]() {
+        data_ptr->unit_label = lv_label_create(container);
+        lv_label_set_text(data_ptr->unit_label, helix::units::display_temp_symbol());
+        helix::ui::apply_font_style(data_ptr->unit_label, font);
+        lv_obj_set_style_text_color(data_ptr->unit_label, muted_color, LV_PART_MAIN);
+    };
+    // The trailing form puts the unit beside the reading it belongs to and
+    // the target after it, in the small face.
+    if (data_ptr->trailing_target) {
+        create_unit_label();
+    }
+
     if (data_ptr->show_target) {
+        const lv_font_t* target_font = data_ptr->trailing_target ? get_font_for_size("sm") : font;
         // Create separator label. A label's trailing space adds nothing to its
         // width, so the gap after the slash is a margin of one space.
         data_ptr->separator_label = lv_label_create(container);
         lv_label_set_text(data_ptr->separator_label, " /");
-        helix::ui::apply_font_style(data_ptr->separator_label, font);
+        helix::ui::apply_font_style(data_ptr->separator_label, target_font);
         lv_obj_set_style_margin_right(data_ptr->separator_label,
-                                      lv_font_get_glyph_width(font, ' ', 0), LV_PART_MAIN);
+                                      lv_font_get_glyph_width(target_font, ' ', 0), LV_PART_MAIN);
         lv_obj_set_style_text_color(data_ptr->separator_label, muted_color, LV_PART_MAIN);
 
         data_ptr->target_label = lv_label_create(container);
-        helix::ui::apply_font_style(data_ptr->target_label, font);
-        lv_obj_set_style_text_color(data_ptr->target_label, text_color, LV_PART_MAIN);
+        helix::ui::apply_font_style(data_ptr->target_label, target_font);
+        lv_obj_set_style_text_color(data_ptr->target_label,
+                                    data_ptr->trailing_target ? muted_color : text_color,
+                                    LV_PART_MAIN);
 
-        // Initialize target text subject
-        snprintf(data_ptr->target_text_buf, sizeof(data_ptr->target_text_buf), "—");
+        snprintf(data_ptr->target_text_buf, sizeof(data_ptr->target_text_buf), "%s",
+                 data_ptr->trailing_target ? lv_tr("Off") : "—");
         data_ptr->target_text_subject.init_string(data_ptr->target_text_buf, nullptr,
                                                   sizeof(data_ptr->target_text_buf),
                                                   data_ptr->target_text_buf);
@@ -570,24 +588,24 @@ static void* ui_temp_display_create_cb(lv_xml_parser_state_t* state, const char*
         data_ptr->target_subjects_initialized = true;
     }
 
-    data_ptr->unit_label = lv_label_create(container);
-    lv_label_set_text(data_ptr->unit_label, helix::units::display_temp_symbol());
-    helix::ui::apply_font_style(data_ptr->unit_label, font);
-    lv_obj_set_style_text_color(data_ptr->unit_label, muted_color, LV_PART_MAIN);
+    if (!data_ptr->trailing_target) {
+        create_unit_label();
+    }
 
-    // Initialize current text subject
     snprintf(data_ptr->current_text_buf, sizeof(data_ptr->current_text_buf), "—");
     data_ptr->current_text_subject.init_string(data_ptr->current_text_buf, nullptr,
                                                sizeof(data_ptr->current_text_buf),
                                                data_ptr->current_text_buf);
 
-    // Bind current label to subject for reactive updates
     data_ptr->current_text_observer =
         lv_label_bind_text(data_ptr->current_label, &data_ptr->current_text_subject, nullptr);
 
-    // Register data and cleanup
     s_registry.set(container, data_ptr.release());
     lv_obj_add_event_cb(container, on_delete, LV_EVENT_DELETE, nullptr);
+#if LV_USE_TRANSLATION
+    lv_obj_add_event_cb(container, on_language_changed, LV_EVENT_TRANSLATION_LANGUAGE_CHANGED,
+                        nullptr);
+#endif
 
     // Hook reactive target visibility once data is registered. Observer target
     // is the container so on_delete's lv_obj_remove_from_subject(container, ...)
@@ -660,19 +678,22 @@ static void ui_temp_display_apply_cb(lv_xml_parser_state_t* state, const char** 
     lv_obj_t* container = static_cast<lv_obj_t*>(lv_xml_state_get_item(state));
     auto* data = get_data(container);
 
-    // Process custom binding attributes
     for (int i = 0; attrs[i]; i += 2) {
         const char* name = attrs[i];
         const char* value = attrs[i + 1];
+        // An optional binding left at its empty default installs nothing.
+        if (!value || value[0] == '\0') {
+            continue;
+        }
 
         if (strcmp(name, "bind_current") == 0) {
-            // Bind current temperature to a subject (NULL = global scope)
             lv_subject_t* subject = lv_xml_get_subject(nullptr, value);
             if (subject && data && data->current_label) {
                 lv_subject_add_observer_obj(subject, current_temp_observer_cb, data->current_label,
                                             nullptr);
-                // Set initial value
-                int deci = lv_subject_get_int(subject);
+                helix::ui::temperature::rerender_when_viewer_leaves(data->current_label,
+                                                                    current_temp_observer_cb);
+                const int deci = helix::ui::temperature::displayed_reading_deci(subject);
                 data->current_deci = deci;
                 data->current_temp = deci_to_degrees(deci);
                 format_deci_temp(data->current_text_buf, sizeof(data->current_text_buf), deci);
@@ -683,21 +704,18 @@ static void ui_temp_display_apply_cb(lv_xml_parser_state_t* state, const char** 
                 spdlog::warn("[temp_display] Subject '{}' not found for bind_current", value);
             }
         } else if (strcmp(name, "bind_target") == 0) {
-            // Bind target temperature to a subject (NULL = global scope)
             lv_subject_t* subject = lv_xml_get_subject(nullptr, value);
             if (subject && data && data->current_label) {
                 data->has_target_binding = true; // Mark as heater mode (not sensor-only)
-                // Use current_label as observer target (callback traverses to
-                // parent container to find data — works for any child label)
+                // Observe through the target label, or the current one when the
+                // display has no target label: the callback walks up to the parent
+                // container for the data, so any child label serves
                 lv_obj_t* obs_target =
                     data->target_label ? data->target_label : data->current_label;
                 lv_subject_add_observer_obj(subject, target_temp_observer_cb, obs_target, nullptr);
-                // Set initial value
                 data->target_deci = lv_subject_get_int(subject);
                 data->target_temp = deci_to_degrees(data->target_deci);
-                // Update target label text if it exists
                 format_target_text(data);
-                // Apply initial heating color
                 update_heating_color(data);
                 spdlog::trace("[temp_display] Bound target to subject '{}' ({}°C)", value,
                               data->target_temp);
@@ -723,7 +741,6 @@ static void ui_temp_display_apply_cb(lv_xml_parser_state_t* state, const char** 
                 data->has_mode_binding = true;
                 lv_subject_add_observer_obj(subject, mode_observer_cb, data->current_label,
                                             nullptr);
-                // Set initial value and recolor
                 data->current_mode = lv_subject_get_int(subject);
                 update_heating_color(data);
                 spdlog::trace("[temp_display] Bound mode to subject '{}' (mode={})", value,
@@ -743,7 +760,6 @@ static void ui_temp_display_apply_cb(lv_xml_parser_state_t* state, const char** 
                 spdlog::warn("[temp_display] Subject '{}' not found for bind_unit", value);
             }
         } else if (strcmp(name, "event_cb") == 0) {
-            // Store callback name and make widget clickable
             if (data && value && value[0] != '\0') {
                 strncpy(data->event_cb_name, value, sizeof(data->event_cb_name) - 1);
                 data->event_cb_name[sizeof(data->event_cb_name) - 1] = '\0';
@@ -754,13 +770,10 @@ static void ui_temp_display_apply_cb(lv_xml_parser_state_t* state, const char** 
         }
     }
 
-    // Apply base object properties (width, height, align, style_* etc.)
     lv_xml_obj_apply(state, attrs);
 }
 
-// ============================================================================
 // Public API
-// ============================================================================
 
 void ui_temp_display_init(void) {
     lv_xml_register_widget("temp_display", ui_temp_display_create_cb, ui_temp_display_apply_cb);
@@ -775,10 +788,10 @@ void ui_temp_display_set(lv_obj_t* obj, int current, int target) {
     }
 
     data->current_deci =
-        helix::ui::temperature::degrees_to_deci(current); // Approximate from whole degrees
+        helix::temperature_rules::degrees_to_deci(current); // Approximate from whole degrees
     data->current_temp = current;
     data->target_temp = target;
-    data->target_deci = helix::ui::temperature::degrees_to_deci(target);
+    data->target_deci = helix::temperature_rules::degrees_to_deci(target);
     update_display(data);
 }
 
@@ -790,7 +803,6 @@ void ui_temp_display_set_current(lv_obj_t* obj, int current) {
 
     data->current_temp = current;
 
-    // Update current temp via subject for efficiency
     // Note: this API takes whole degrees, so format as "XX.0"
     snprintf(data->current_text_buf, sizeof(data->current_text_buf), "%.1f",
              helix::units::to_display_temp(current));

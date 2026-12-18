@@ -9,6 +9,7 @@
 #include "filament_catalog.h"
 #include "json_utils.h"
 #include "lane_translation.h"
+#include "sort_small.h"
 
 #include <spdlog/spdlog.h>
 
@@ -99,16 +100,17 @@ bool is_tag_record(std::string_view v) {
 
 BoxFrameShape classify_box_frame(const nlohmann::json& box) {
     BoxFrameShape shape;
-    shape.has_top_level = box.contains("filament") || box.contains("map") ||
-                          box.contains("auto_refill") || box.contains("state");
-    shape.has_unit_data =
-        box.contains("T1") || box.contains("T2") || box.contains("T3") || box.contains("T4");
+    using json_util::has_member;
+    shape.has_top_level = has_member(box, "filament") || has_member(box, "map") ||
+                          has_member(box, "auto_refill") || has_member(box, "state");
+    shape.has_unit_data = has_member(box, "T1") || has_member(box, "T2") || has_member(box, "T3") ||
+                          has_member(box, "T4");
     return shape;
 }
 
 std::optional<FilamentSensorDelta> parse_filament_sensor(const nlohmann::json& params) {
-    const auto it = params.find("filament_switch_sensor filament_sensor");
-    if (it == params.end()) {
+    const auto* it = json_util::find_member(params, "filament_switch_sensor filament_sensor");
+    if (it == nullptr) {
         return std::nullopt;
     }
     FilamentSensorDelta d;
@@ -119,8 +121,8 @@ std::optional<FilamentSensorDelta> parse_filament_sensor(const nlohmann::json& p
 }
 
 std::optional<ExtruderTempDelta> parse_extruder(const nlohmann::json& params) {
-    const auto it = params.find("extruder");
-    if (it == params.end()) {
+    const auto* it = json_util::find_member(params, "extruder");
+    if (it == nullptr) {
         return std::nullopt;
     }
     ExtruderTempDelta d;
@@ -132,8 +134,8 @@ std::optional<ExtruderTempDelta> parse_extruder(const nlohmann::json& params) {
 }
 
 std::optional<MotorControlDelta> parse_motor_control(const nlohmann::json& params) {
-    const auto it = params.find("motor_control");
-    if (it == params.end()) {
+    const auto* it = json_util::find_member(params, "motor_control");
+    if (it == nullptr) {
         return std::nullopt;
     }
     MotorControlDelta d;
@@ -253,13 +255,13 @@ std::optional<int> tag_record_spoolman_id(std::string_view vender) {
 std::vector<BayVender> parse_bay_venders(const nlohmann::json& box) {
     std::vector<BayVender> out;
     for (int n = 1; n <= 4; ++n) {
-        const auto unit_it =
-            box.find("T" + std::to_string(n)); // DISPLAY_NUMBERING_OK: firmware status key
-        if (unit_it == box.end() || !unit_it->is_object()) {
+        const auto* unit_it = json_util::find_object(
+            box, "T" + std::to_string(n)); // DISPLAY_NUMBERING_OK: firmware status key
+        if (unit_it == nullptr) {
             continue;
         }
-        const auto vender_it = unit_it->find("vender");
-        if (vender_it == unit_it->end() || !vender_it->is_array()) {
+        auto* vender_it = helix::json_util::find_array(*unit_it, "vender");
+        if (vender_it == nullptr) {
             continue;
         }
         const int bays = std::min(kBaysPerBox, static_cast<int>(vender_it->size()));
@@ -274,7 +276,7 @@ std::vector<BayVender> parse_bay_venders(const nlohmann::json& box) {
 }
 
 void reserve_address_gaps(AmsSystemInfo& info) {
-    std::sort(info.units.begin(), info.units.end(), [](const AmsUnit& a, const AmsUnit& b) {
+    helix::sort_small(info.units.begin(), info.units.end(), [](const AmsUnit& a, const AmsUnit& b) {
         return a.first_slot_global_index < b.first_slot_global_index;
     });
     std::vector<AmsUnit> units;
@@ -359,33 +361,33 @@ AmsSystemInfo parse_stock_box(const nlohmann::json& box_json,
     // "== 1" also matches this field's decode exactly, per the line above.
     info.filament_runout = helix::json_util::safe_int(box_json, "filament_useup", 0) == 1;
 
-    // Parse tool mapping from "map" object
-    if (box_json.contains("map") && box_json["map"].is_object()) {
-        // Find maximum tool index to size the mapping vector
+    if (const auto* tool_map = helix::json_util::find_object(box_json, "map")) {
         int max_tool = -1;
-        for (auto& [tnn_key, tnn_val] : box_json["map"].items()) {
-            int slot = CfsMaterialDb::tnn_to_slot(tnn_key);
-            if (slot >= 0 && slot > max_tool) {
-                max_tool = slot;
-            }
-        }
+        json_util::for_each_member(*tool_map,
+                                   [&](const std::string& tnn_key, const nlohmann::json&) {
+                                       int slot = CfsMaterialDb::tnn_to_slot(tnn_key);
+                                       if (slot >= 0 && slot > max_tool) {
+                                           max_tool = slot;
+                                       }
+                                   });
         if (max_tool >= 0) {
             info.tool_to_slot_map.resize(max_tool + 1, -1);
-            for (auto& [tnn_key, tnn_val] : box_json["map"].items()) {
+            json_util::for_each_member(*tool_map, [&](const std::string& tnn_key,
+                                                      const nlohmann::json& tnn_val) {
                 // The map value is a "TnnA" string; anything else (null for an
                 // unmapped tool, or a number) would make get<std::string>()
                 // throw type_error.302 out of parse_box_status and drop the
                 // whole box frame. Skip the entry instead — same is_string()
                 // discipline as the same_material group parse below.
                 if (!tnn_val.is_string()) {
-                    continue;
+                    return;
                 }
                 int src = CfsMaterialDb::tnn_to_slot(tnn_key);
                 int dst = CfsMaterialDb::tnn_to_slot(tnn_val.get<std::string>());
                 if (src >= 0 && dst >= 0 && src < static_cast<int>(info.tool_to_slot_map.size())) {
                     info.tool_to_slot_map[src] = dst;
                 }
-            }
+            });
         }
     }
 
@@ -398,14 +400,14 @@ AmsSystemInfo parse_stock_box(const nlohmann::json& box_json,
     // because "no data" (the flat dialect never sends the field) must stay
     // distinguishable from "parsed and nothing groups".
     std::unordered_map<std::string, std::string> same_material_names;
-    if (box_json.contains("same_material") && box_json["same_material"].is_array()) {
+    if (const auto* same_material = helix::json_util::find_array(box_json, "same_material")) {
         info.endless_spool_groups_reported = true;
         // One entry per addressable bay (T1A..T4D, tnn_to_slot's domain), not
         // one per CONNECTED unit: a box whose T1 dropped must not lose T2's
         // groups to a shorter vector.
         info.endless_spool_group_ids.assign(16, -1);
         int group_ordinal = 0;
-        for (const auto& group : box_json["same_material"]) {
+        for (const auto& group : *same_material) {
             if (group.is_array() && group.size() >= 4 && group[0].is_string() &&
                 group[3].is_string()) {
                 same_material_names[group[0].get<std::string>()] = group[3].get<std::string>();
@@ -437,15 +439,15 @@ AmsSystemInfo parse_stock_box(const nlohmann::json& box_json,
     const auto cfs_catalog_snapshot = FilamentCatalog::load_codes_cached("cfs");
     const FilamentCatalog& cfs_catalog = *cfs_catalog_snapshot;
 
-    // Loop over T1-T4 units
     for (int n = 1; n <= 4; ++n) {
         std::string key = "T" + std::to_string(n); // DISPLAY_NUMBERING_OK: box object key
-        if (!box_json.contains(key) || !box_json[key].is_object()) {
+        const auto* unit_obj = helix::json_util::find_object(box_json, key.c_str());
+        if (!unit_obj) {
             spdlog::debug("[AMS CFS] {} not present or not an object", key);
             continue;
         }
 
-        const auto& unit_json = box_json[key];
+        const auto& unit_json = *unit_obj;
         // safe_string, not .value(): the per-unit scalars below are documented as
         // strings (CREALITY_CFS_K2_INTERNALS.md § "Per-Unit Fields"), but .value() with a
         // string default THROWS type_error.302 on a JSON null or a numeric value,
@@ -473,7 +475,6 @@ AmsSystemInfo parse_stock_box(const nlohmann::json& box_json,
         // of them share toolhead 0; the T<n> numbers are routes into it.
         unit.hub_tool_label = 0;
 
-        // Firmware version and serial
         std::string ver = helix::json_util::safe_string(unit_json, "version", "-1");
         if (ver != "-1" && ver != "None") {
             unit.firmware_version = ver;
@@ -515,8 +516,8 @@ AmsSystemInfo parse_stock_box(const nlohmann::json& box_json,
         // default instead. Same is_array() discipline as build_cfs_slot_uid's
         // `pick` lambda below.
         auto array_field = [&unit_json](const char* field) -> nlohmann::json {
-            auto it = unit_json.find(field);
-            if (it == unit_json.end() || !it->is_array())
+            const auto* it = json_util::find_array(unit_json, field);
+            if (!it)
                 return nlohmann::json::array();
             return *it;
         };
@@ -530,14 +531,12 @@ AmsSystemInfo parse_stock_box(const nlohmann::json& box_json,
             slot.slot_index = i;
             slot.global_index = (n - 1) * 4 + i;
 
-            // Color
             std::string color_str = "-1";
             if (i < static_cast<int>(color_arr.size()) && color_arr[i].is_string()) {
                 color_str = color_arr[i].get<std::string>();
             }
             slot.color_rgb = CfsMaterialDb::parse_color(color_str);
 
-            // Material type
             std::string mat_code_raw = "-1";
             if (i < static_cast<int>(material_arr.size()) && material_arr[i].is_string()) {
                 mat_code_raw = material_arr[i].get<std::string>();
@@ -583,7 +582,6 @@ AmsSystemInfo parse_stock_box(const nlohmann::json& box_json,
                 slot.brand = brand_from_vender(vender_str);
             }
 
-            // Remaining length
             std::string remain_str = "-1";
             if (i < static_cast<int>(remain_arr.size()) && remain_arr[i].is_string()) {
                 remain_str = remain_arr[i].get<std::string>();

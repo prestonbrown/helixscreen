@@ -10,7 +10,7 @@
  * These cases open the real overlay through PrintStatusPanel::push_overlay(),
  * close it through NavigationManager's close paths (back, navbar, overlay stack
  * clear; animations off), and read what the panel kept. A close callback that
- * runs a tick late is modelled by taking it off the widget and calling it after
+ * runs a tick late is modeled by taking it off the widget and calling it after
  * the tree was pushed again.
  */
 
@@ -19,7 +19,9 @@
 #include "ui_panel_print_status.h"
 
 #include "../lvgl_ui_test_fixture.h"
+#include "../test_helpers/log_capture.h"
 #include "../test_helpers/navigation_manager_test_access.h"
+#include "../test_helpers/print_exclude_object_manager_test_access.h"
 #include "../test_helpers/print_state_test_drivers.h"
 #include "../test_helpers/print_status_panel_test_access.h"
 #include "../test_helpers/widget_in_tree.h"
@@ -29,9 +31,6 @@
 #include "memory_utils.h"
 #include "printer_state.h"
 #include "ui/ui_widget_helpers.h"
-
-#include <spdlog/sinks/ringbuffer_sink.h>
-#include <spdlog/spdlog.h>
 
 #include <memory>
 #include <regex>
@@ -52,6 +51,15 @@ MemoryInfo low_memory_host() {
     return info;
 }
 
+/// A 128 MB board between pressure spikes: memory is not low, but the tier is small.
+MemoryInfo small_board_host() {
+    MemoryInfo info;
+    info.total_kb = 128 * 1024;
+    info.available_kb = 80 * 1024;
+    info.free_kb = 40 * 1024;
+    return info;
+}
+
 MemoryInfo roomy_host() {
     MemoryInfo info;
     info.total_kb = 4 * 1024 * 1024;
@@ -60,61 +68,25 @@ MemoryInfo roomy_host() {
     return info;
 }
 
-/// Swaps a private ring-buffer logger into spdlog's default slot for its
-/// lifetime, so the lines a case produces can be read back.
-class LogCapture {
-  public:
-    LogCapture() : sink_(std::make_shared<spdlog::sinks::ringbuffer_sink_mt>(kCapacity)) {
-        sink_->set_level(spdlog::level::trace);
-        auto logger = std::make_shared<spdlog::logger>("print_status_capture", sink_);
-        logger->set_level(spdlog::level::trace);
-        original_ = spdlog::default_logger();
-        spdlog::set_default_logger(logger);
-    }
+/// The ring a case reads its own lines back from.
+constexpr size_t kLogCapacity = 4096;
 
-    ~LogCapture() {
-        spdlog::set_default_logger(original_);
-    }
-
-    LogCapture(const LogCapture&) = delete;
-    LogCapture& operator=(const LogCapture&) = delete;
-
-    [[nodiscard]] std::vector<std::string> lines() const {
-        return sink_->last_formatted(kCapacity);
-    }
-
-    /// The number of the last tree whose destruction line reads
-    /// "destroyed: <cause_while>", or 0 when there is none. Tree numbers are
-    /// process-wide, so cases read them back rather than assume them.
-    [[nodiscard]] int destroyed_tree_number(const std::string& cause_while) const {
-        const std::regex destroyed(R"(\[info\] \[PrintStatusPanel\] Print status tree #(\d+) )"
-                                   R"(destroyed: )" +
-                                   cause_while);
-        int number = 0;
-        for (const auto& line : lines()) {
-            std::smatch m;
-            if (std::regex_search(line, m, destroyed)) {
-                number = std::stoi(m[1].str());
-            }
+/// The number of the last tree whose destruction line reads
+/// "destroyed: <cause_while>", or 0 when there is none. Tree numbers are
+/// process-wide, so cases read them back rather than assume them.
+int destroyed_tree_number(const helix::LogCapture& capture, const std::string& cause_while) {
+    const std::regex destroyed(R"(\[info\] \[PrintStatusPanel\] Print status tree #(\d+) )"
+                               R"(destroyed: )" +
+                               cause_while);
+    int number = 0;
+    for (const auto& line : capture.lines()) {
+        std::smatch m;
+        if (std::regex_search(line, m, destroyed)) {
+            number = std::stoi(m[1].str());
         }
-        return number;
     }
-
-    [[nodiscard]] int count_containing(const std::string& text) const {
-        int matches = 0;
-        for (const auto& line : lines()) {
-            if (line.find(text) != std::string::npos) {
-                ++matches;
-            }
-        }
-        return matches;
-    }
-
-  private:
-    static constexpr size_t kCapacity = 4096;
-    std::shared_ptr<spdlog::sinks::ringbuffer_sink_mt> sink_;
-    std::shared_ptr<spdlog::logger> original_;
-};
+    return number;
+}
 
 /// Home as the active main panel, animations off, and a low-memory host unless
 /// a case says otherwise.
@@ -317,6 +289,28 @@ TEST_CASE_METHOD(PrintStatusCloseFixture, "Print status decides from available m
 }
 
 TEST_CASE_METHOD(PrintStatusCloseFixture,
+                 "A small board gives the print status tree back at close with memory to spare",
+                 "[print_status][destroy_on_close]") {
+    use_memory(small_board_host);
+
+    SECTION("no job: the tree goes") {
+        set_wire_state(PrintJobState::COMPLETE);
+        lv_obj_t* tree = open_print_status();
+        close_print_status(tree);
+
+        CHECK(PrintStatusPanel::get_cached_overlay() == nullptr);
+    }
+
+    SECTION("a job holding the machine keeps it") {
+        set_wire_state(PrintJobState::PRINTING);
+        lv_obj_t* tree = open_print_status();
+        close_print_status(tree);
+
+        CHECK(PrintStatusPanel::get_cached_overlay() == tree);
+    }
+}
+
+TEST_CASE_METHOD(PrintStatusCloseFixture,
                  "A navbar close deactivates the print status tree it keeps",
                  "[print_status][destroy_on_close][navigation]") {
     set_wire_state(PrintJobState::PRINTING);
@@ -441,20 +435,34 @@ TEST_CASE_METHOD(PrintStatusCloseFixture, "A job ending keeps a kept tree that i
     CHECK(helix::test::widget_in_tree(tree));
 }
 
+// The tree is cheap; its viewer geometry is not, and kept past the job it sits
+// beside the next file's detail preview: two models at once (#2227).
 TEST_CASE_METHOD(PrintStatusCloseFixture,
-                 "A job ending keeps a hidden kept tree on a host with memory to spare",
-                 "[print_status][destroy_on_close]") {
+                 "A job ending keeps a hidden kept tree on a host with memory to spare, "
+                 "without its geometry",
+                 "[print_status][destroy_on_close][2227]") {
     use_memory(roomy_host);
     set_wire_state(PrintJobState::PRINTING);
     lv_obj_t* tree = open_print_status();
     close_print_status(tree);
     REQUIRE(PrintStatusPanel::get_cached_overlay() == tree);
 
+    lv_obj_t* viewer = PrintStatusPanelTestAccess::gcode_viewer(panel());
+    REQUIRE(viewer != nullptr);
+    helix::ui::gcode_viewer_load_file(viewer, "assets/test_gcodes/pause_markers_demo.gcode");
+    REQUIRE(wait_until(
+        [&] {
+            drain();
+            return helix::ui::gcode_viewer_has_content(viewer);
+        },
+        10000));
+
     set_wire_state(PrintJobState::COMPLETE);
     settle();
 
     CHECK(PrintStatusPanel::get_cached_overlay() == tree);
     CHECK(helix::test::widget_in_tree(tree));
+    CHECK_FALSE(helix::ui::gcode_viewer_has_content(viewer));
 }
 
 TEST_CASE_METHOD(PrintStatusCloseFixture,
@@ -483,7 +491,7 @@ TEST_CASE_METHOD(PrintStatusCloseFixture,
                  "A repeat print status tree logs WARN when a job holds the machine",
                  "[print_status][destroy_on_close][logging]") {
     set_wire_state(PrintJobState::COMPLETE);
-    LogCapture capture;
+    helix::LogCapture capture(kLogCapacity);
 
     lv_obj_t* first = open_print_status();
     close_print_status(first);
@@ -491,7 +499,7 @@ TEST_CASE_METHOD(PrintStatusCloseFixture,
     set_wire_state(PrintJobState::PRINTING);
     open_print_status();
 
-    const int first_number = capture.destroyed_tree_number("overlay close while Complete");
+    const int first_number = destroyed_tree_number(capture, "overlay close while Complete");
     REQUIRE(first_number > 0);
 
     const std::string expected =
@@ -510,12 +518,12 @@ TEST_CASE_METHOD(PrintStatusCloseFixture,
     // The capture starts after the first tree exists: how a tree built over
     // whatever an earlier case left behind is logged is not this case's subject.
     lv_obj_t* first = open_print_status();
-    LogCapture capture;
+    helix::LogCapture capture(kLogCapacity);
     close_print_status(first);
     REQUIRE(PrintStatusPanel::get_cached_overlay() == nullptr);
     open_print_status();
 
-    const int first_number = capture.destroyed_tree_number("overlay close while Complete");
+    const int first_number = destroyed_tree_number(capture, "overlay close while Complete");
     REQUIRE(first_number > 0);
 
     const std::string expected =
@@ -567,4 +575,27 @@ TEST_CASE_METHOD(PrintStatusCloseFixture,
     settle();
     CHECK(PrintStatusPanelTestAccess::is_active(panel()));
     CHECK_FALSE(PrintStatusPanelTestAccess::exclude_open(panel()));
+}
+
+TEST_CASE_METHOD(PrintStatusCloseFixture,
+                 "An exclusion in its undo window is still sent after a layout rebuild",
+                 "[print_status][runtime-rotation][exclude]") {
+    use_memory(roomy_host);
+    set_wire_state(PrintJobState::PRINTING);
+    open_print_status();
+    helix::ui::PrintExcludeObjectManager* manager =
+        PrintStatusPanelTestAccess::exclude_manager(panel());
+    REQUIRE(manager != nullptr);
+    PrintExcludeObjectManagerTestAccess::confirm_exclude(*manager, "part_1");
+    REQUIRE(manager->has_pending_timer());
+
+    REQUIRE(panel().rebuild());
+    settle();
+
+    manager = PrintStatusPanelTestAccess::exclude_manager(panel());
+    REQUIRE(manager != nullptr);
+    REQUIRE(manager->has_pending_timer());
+    PrintExcludeObjectManagerTestAccess::expire_undo_window(*manager);
+    CHECK(PrintExcludeObjectManagerTestAccess::is_awaiting_confirmation(*manager, "part_1"));
+    drain();
 }

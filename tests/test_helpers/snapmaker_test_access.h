@@ -68,9 +68,9 @@ class SnapmakerTestAccess {
     static void inject_override_store(AmsBackendSnapmaker& b,
                                       std::unique_ptr<helix::ams::FilamentSlotOverrideStore> s) {
         b.override_store_ = std::move(s);
-        // A start bound the tracker's baseline writes to the store this replaces.
-        helix::ams::bind_fingerprint_persistence(b.rfid_tracker_, b.override_store_.get(),
-                                                 b.overrides_);
+        // A backend that never started has bound no sink for the tracker's
+        // baseline writes; one that did already follows this pointer.
+        helix::ams::bind_fingerprint_persistence(b.rfid_tracker_, b.override_store_, b.overrides_);
     }
     /// Put a whole Spoolman link on the live slot — the shape a linked slot
     /// carries. The persisted override record has no filament-id field, so
@@ -96,6 +96,14 @@ class SnapmakerTestAccess {
     /// End a refeed's wait for its head's frame, as its timer does.
     static void expire_refeed_wait(AmsBackendSnapmaker& b) {
         b.finish_refeed_wait();
+    }
+    /// Age every record write-back past the settle time, as wall time
+    /// passing does.
+    static void age_record_restores(AmsBackendSnapmaker& b) {
+        std::lock_guard<std::mutex> lock(b.mutex_);
+        for (auto& at : b.record_restore_sent_at_) {
+            at -= AmsBackendSnapmaker::kRecordRestoreSettle;
+        }
     }
     /// Forget the print state, as a reconnect's on_started() does.
     static void forget_print_state(AmsBackendSnapmaker& b) {

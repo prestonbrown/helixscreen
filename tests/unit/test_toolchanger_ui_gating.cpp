@@ -12,10 +12,13 @@
 #include "ui_modal.h"
 
 #include "../lvgl_ui_test_fixture.h"
+#include "../test_helpers/afc_test_fixtures.h"
 #include "../test_helpers/registered_backend.h"
 #include "../test_helpers/seeded_override.h"
+#include "../test_helpers/toolchanger_mount_feed_fixtures.h"
 #include "../test_helpers/toolchanger_test_helper.h"
 #include "../ui_test_utils.h"
+#include "ams_backend_mock.h"
 #include "ams_state.h"
 #include "core/static_panel_registry.h"
 #include "core/update_queue.h"
@@ -57,7 +60,9 @@ class AbortingChanger : public ToolChangerHelper {
     explicit AbortingChanger(int tools) : ToolChangerHelper(tools) {}
     std::vector<std::string>* infos = nullptr;
     size_t infos_at_cancel = 99;
-    AmsError cancel() override {
+
+  protected:
+    AmsError do_cancel() override {
         infos_at_cancel = infos ? infos->size() : 0;
         return AmsErrorHelper::success();
     }
@@ -121,6 +126,9 @@ TEST_CASE_METHOD(DeviceOpsFixture, "Device Operations' Abort says Aborting befor
     ui::set_test_notification_info_hook([&infos](const std::string& m) { infos.push_back(m); });
     test::RegisteredBackend<AbortingChanger> tc(4);
     (*tc).infos = &infos;
+    // A swap under way: an idle changer has nothing to cancel.
+    (*tc).feed_status("changing", 0);
+    REQUIRE((*tc).get_current_action() == AmsAction::SELECTING);
     show();
     lv_event_cb_t abort = lv_xml_get_event_cb(nullptr, "on_ams_device_ops_abort");
     REQUIRE(abort != nullptr);
@@ -198,4 +206,67 @@ TEST_CASE_METHOD(LVGLUITestFixture, "The Load picker offers All where every head
         Modal::hide(dialog);
         process_lvgl(200);
     }
+}
+
+TEST_CASE_METHOD(DeviceOpsFixture,
+                 "Device Operations offers Abort only while something can be aborted",
+                 "[ams][device-ops][cancel][idle_cancel]") {
+    test::RegisteredBackend<AmsBackendMock> backend(4);
+    REQUIRE((*backend).can_cancel_operation());
+    auto& ams = AmsState::instance();
+    ams.set_action(AmsAction::IDLE);
+    ui::UpdateQueue::instance().drain_until_empty();
+    show();
+    CHECK(subject_value("ams_device_ops_can_abort") == 0);
+
+    ams.set_action(AmsAction::LOADING);
+    ui::UpdateQueue::instance().drain_until_empty();
+    CHECK(subject_value("ams_device_ops_can_abort") == 1);
+
+    // A fault left standing is still something cancel() acts on.
+    ams.set_action(AmsAction::ERROR);
+    ui::UpdateQueue::instance().drain_until_empty();
+    CHECK(subject_value("ams_device_ops_can_abort") == 1);
+
+    ams.set_action(AmsAction::IDLE);
+    ui::UpdateQueue::instance().drain_until_empty();
+    CHECK(subject_value("ams_device_ops_can_abort") == 0);
+}
+
+TEST_CASE_METHOD(DeviceOpsFixture, "Device Operations offers Abort through an AFC eject queue",
+                 "[ams][device-ops][cancel][idle_cancel][afc]") {
+    test::RegisteredBackend<test::AmsBackendAfcTestHelper> afc;
+    (*afc).initialize_test_lanes_with_slots(4);
+    (*afc).set_running(true);
+    (*afc).defer_lane_unload_complete = true;
+    show();
+    CHECK(subject_value("ams_device_ops_can_abort") == 0);
+
+    REQUIRE((*afc).eject_lane(0).success());
+    REQUIRE((*afc).eject_lane(1).success());
+    ui::UpdateQueue::instance().drain_until_empty();
+    // AFC reports Idle between its LANE_UNLOADs; the queue is still running.
+    REQUIRE((*afc).get_current_action() == AmsAction::IDLE);
+    CHECK(subject_value("ams_device_ops_can_abort") == 1);
+
+    (*afc).complete_pending_unload(); // the second LANE_UNLOAD goes out
+    ui::UpdateQueue::instance().drain_until_empty();
+    CHECK(subject_value("ams_device_ops_can_abort") == 1);
+
+    (*afc).complete_pending_unload(); // the queue is empty
+    ui::UpdateQueue::instance().drain_until_empty();
+    CHECK(subject_value("ams_device_ops_can_abort") == 0);
+}
+
+TEST_CASE_METHOD(DeviceOpsFixture, "Device Operations offers Abort through a mount-to-feed run",
+                 "[ams][device-ops][cancel][idle_cancel][mount_feed]") {
+    test::RegisteredBackend<test::AckingChanger> tc(4);
+    (*tc).feed_status("ready", 0);
+    show();
+    CHECK(subject_value("ams_device_ops_can_abort") == 0);
+
+    REQUIRE((*tc).load_filament(3).success());
+    ui::UpdateQueue::instance().drain_until_empty();
+    REQUIRE((*tc).get_system_info().hidden_operation);
+    CHECK(subject_value("ams_device_ops_can_abort") == 1);
 }

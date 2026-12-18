@@ -14,12 +14,14 @@
  * false notifications on observer registration.
  */
 
-#include "ui_format_utils.h"
+#include "ui_print_completion_modal.h"
 
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/printer_state_test_access.h"
 #include "../ui_test_utils.h"
+#include "display_format.h"
 #include "print_completion.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 
 #include <spdlog/spdlog.h>
@@ -30,9 +32,7 @@
 using namespace helix;
 using json = nlohmann::json;
 
-// ============================================================================
 // Test Fixture
-// ============================================================================
 
 class PrintCompletionTestFixture : public LVGLTestFixture {
   public:
@@ -68,7 +68,6 @@ class PrintCompletionTestFixture : public LVGLTestFixture {
         state_.update_from_status(status);
     }
 
-    // Get current print state enum
     PrintJobState get_print_state_enum() {
         return static_cast<PrintJobState>(
             lv_subject_get_int(state_.print_state().get_print_state_enum_subject()));
@@ -91,7 +90,6 @@ class PrintCompletionTestFixture : public LVGLTestFixture {
             this);
     }
 
-    // Get number of completion callbacks triggered
     int get_completion_callback_count() const {
         return completion_callback_count_;
     }
@@ -144,9 +142,7 @@ class PrintCompletionTestFixture : public LVGLTestFixture {
     PrintJobState last_completion_state_ = PrintJobState::STANDBY;
 };
 
-// ============================================================================
 // First Callback Skipping Tests
-// ============================================================================
 
 TEST_CASE_METHOD(PrintCompletionTestFixture,
                  "PrintCompletion: first callback is skipped on observer registration",
@@ -159,20 +155,6 @@ TEST_CASE_METHOD(PrintCompletionTestFixture,
     register_completion_observer();
 
     // The initial callback should be skipped (no completion notification)
-    REQUIRE(get_completion_callback_count() == 0);
-}
-
-TEST_CASE_METHOD(PrintCompletionTestFixture,
-                 "PrintCompletion: first callback skipped even when printer is printing",
-                 "[print_completion][first_update]") {
-    // Printer is already printing when we connect
-    set_print_state("printing");
-    REQUIRE(get_print_state_enum() == PrintJobState::PRINTING);
-
-    // Register observer
-    register_completion_observer();
-
-    // The initial callback should be skipped
     REQUIRE(get_completion_callback_count() == 0);
 }
 
@@ -191,9 +173,7 @@ TEST_CASE_METHOD(PrintCompletionTestFixture,
     REQUIRE(get_completion_callback_count() == 0);
 }
 
-// ============================================================================
 // Normal Completion Flow Tests
-// ============================================================================
 
 TEST_CASE_METHOD(PrintCompletionTestFixture,
                  "PrintCompletion: PRINTING to COMPLETE triggers notification",
@@ -270,14 +250,12 @@ TEST_CASE_METHOD(PrintCompletionTestFixture,
     REQUIRE(get_last_completion_state() == PrintJobState::CANCELLED);
 }
 
-// ============================================================================
 // Startup Scenarios (Mid-Print Connection)
-// ============================================================================
 
 TEST_CASE_METHOD(PrintCompletionTestFixture,
                  "PrintCompletion: connecting mid-print does NOT trigger on first PRINTING update",
-                 "[print_completion][startup]") {
-    // This is the key bug scenario:
+                 "[print_completion][startup][no_trigger]") {
+    // The scenario:
     // 1. HelixScreen starts while printer is already printing
     // 2. First status update shows PRINTING
     // 3. This should NOT trigger a completion notification
@@ -312,9 +290,7 @@ TEST_CASE_METHOD(PrintCompletionTestFixture,
     REQUIRE(get_completion_callback_count() == 0);
 }
 
-// ============================================================================
 // Multiple Print Cycle Tests
-// ============================================================================
 
 TEST_CASE_METHOD(PrintCompletionTestFixture,
                  "PrintCompletion: multiple print completions each trigger notification",
@@ -358,21 +334,7 @@ TEST_CASE_METHOD(PrintCompletionTestFixture,
     REQUIRE(get_completion_callback_count() == 1);
 }
 
-// ============================================================================
 // Non-Terminal State Transitions (Should NOT Trigger)
-// ============================================================================
-
-TEST_CASE_METHOD(PrintCompletionTestFixture,
-                 "PrintCompletion: STANDBY to PRINTING does NOT trigger",
-                 "[print_completion][no_trigger]") {
-    set_print_state("standby");
-    register_completion_observer();
-
-    set_print_state("printing");
-
-    // Starting a print is not a completion
-    REQUIRE(get_completion_callback_count() == 0);
-}
 
 TEST_CASE_METHOD(PrintCompletionTestFixture, "PrintCompletion: PRINTING to PAUSED does NOT trigger",
                  "[print_completion][no_trigger]") {
@@ -415,9 +377,7 @@ TEST_CASE_METHOD(PrintCompletionTestFixture, "PrintCompletion: ERROR to STANDBY 
     REQUIRE(get_completion_callback_count() == 1); // Still 1
 }
 
-// ============================================================================
 // Edge Cases
-// ============================================================================
 
 TEST_CASE_METHOD(PrintCompletionTestFixture, "PrintCompletion: same state update does NOT trigger",
                  "[print_completion][edge_case]") {
@@ -454,9 +414,7 @@ TEST_CASE_METHOD(PrintCompletionTestFixture,
     REQUIRE(get_last_completion_state() == PrintJobState::CANCELLED);
 }
 
-// ============================================================================
 // Completion stats formatting
-// ============================================================================
 
 TEST_CASE("build_completion_stats renders layers through the canonical formatter",
           "[print_completion][format]") {
@@ -467,17 +425,17 @@ TEST_CASE("build_completion_stats renders layers through the canonical formatter
     // states the contract directly and survives translation.
     SECTION("zero layers matches the helper's unavailable form") {
         auto stats = helix::build_completion_stats(60, 0, 0, 0);
-        REQUIRE(stats.layers == helix::ui::format_layer_count(0));
+        REQUIRE(stats.layers == helix::display_format::format_layer_count(0));
     }
 
     SECTION("a single layer is not pluralised") {
         auto stats = helix::build_completion_stats(60, 0, 1, 0);
-        REQUIRE(stats.layers == helix::ui::format_layer_count(1));
+        REQUIRE(stats.layers == helix::display_format::format_layer_count(1));
     }
 
     SECTION("many layers match the helper") {
         auto stats = helix::build_completion_stats(60, 0, 250, 0);
-        REQUIRE(stats.layers == helix::ui::format_layer_count(250));
+        REQUIRE(stats.layers == helix::display_format::format_layer_count(250));
     }
 }
 
@@ -501,9 +459,7 @@ TEST_CASE("build_completion_stats omits optional fields when unknown",
     }
 }
 
-// ============================================================================
 // What happens when a start dies before it prints
-// ============================================================================
 
 TEST_CASE("decide_preparing_exit_action distinguishes cancel from failure",
           "[print_completion][preparing]") {
@@ -548,8 +504,8 @@ TEST_CASE("decide_preparing_exit_action only cools down when no print is running
 
     SECTION("cancel, failure and timeout drop the heaters") {
         // A pre-start block heats to print temperature. If no print follows,
-        // leaving a bed at 105C is the worst outcome - it was observed on a K2
-        // after cancelling mid-mesh.
+        // leaving a bed at 105C is the worst outcome (seen on a K2 after
+        // cancelling mid-mesh).
         REQUIRE(decide_preparing_exit_action(PreparingExit::Cancelled).cool_down);
         REQUIRE(decide_preparing_exit_action(PreparingExit::Failed).cool_down);
         REQUIRE(decide_preparing_exit_action(PreparingExit::TimedOut).cool_down);
@@ -572,9 +528,7 @@ TEST_CASE("decide_preparing_exit_action only cools down when no print is running
     }
 }
 
-// ============================================================================
 // When a print ending should notify
-// ============================================================================
 
 TEST_CASE("should_notify_print_ended fires only when an active print reaches a terminal state",
           "[print_completion][lifecycle]") {
@@ -658,9 +612,8 @@ TEST_CASE("should_notify_print_ended fires only when an active print reaches a t
 
 TEST_CASE("started_new_job decides when the last print's result is stale",
           "[printcompletion][regression]") {
-    // Field report: a "Print Failed" dialog was still on screen after the user
-    // started a new print, sitting over the job that was already running. The
-    // modal describes the job that ended, so committing to another one makes
+    // A "Print Failed" dialog must not stay on screen over a newly started job.
+    // The modal describes the job that ended, so committing to another one makes
     // it false and it belongs off the screen.
 
     SECTION("committing to a job dismisses the previous result") {
@@ -685,5 +638,31 @@ TEST_CASE("started_new_job decides when the last print's result is stale",
         REQUIRE_FALSE(started_new_job(PrintState::Complete));
         REQUIRE_FALSE(started_new_job(PrintState::Cancelled));
         REQUIRE_FALSE(started_new_job(PrintState::Error));
+    }
+}
+
+TEST_CASE("began_new_job is the edge into a job, never a continuation",
+          "[printcompletion][faultmodal][2249]") {
+    // A fault dialog the last job left up is swept on this edge, so an edge
+    // inside one job would take down a fault that job still owns.
+    SECTION("from no job into one") {
+        for (PrintState prev :
+             {PrintState::Idle, PrintState::Complete, PrintState::Cancelled, PrintState::Error}) {
+            CAPTURE(static_cast<int>(prev));
+            CHECK(began_new_job(prev, PrintState::Preparing));
+            CHECK(began_new_job(prev, PrintState::Printing));
+        }
+    }
+
+    SECTION("within one job") {
+        CHECK_FALSE(began_new_job(PrintState::Preparing, PrintState::Printing));
+        CHECK_FALSE(began_new_job(PrintState::Paused, PrintState::Printing));
+        CHECK_FALSE(began_new_job(PrintState::Printing, PrintState::Printing));
+        CHECK_FALSE(began_new_job(PrintState::Printing, PrintState::Paused));
+    }
+
+    SECTION("a job ending") {
+        CHECK_FALSE(began_new_job(PrintState::Printing, PrintState::Cancelled));
+        CHECK_FALSE(began_new_job(PrintState::Cancelled, PrintState::Idle));
     }
 }

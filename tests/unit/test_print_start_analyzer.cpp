@@ -20,9 +20,7 @@
 
 using namespace helix;
 
-// ============================================================================
 // Test Macros (representative samples from real printers)
-// ============================================================================
 
 // Basic Voron-style PRINT_START with bed mesh and QGL
 static const char* kBasicPrintStart = R"(
@@ -94,9 +92,7 @@ M109 S{nozzle_temp}
 M190 S{bed_temp}
 )";
 
-// ============================================================================
 // Tests: Operation Detection
-// ============================================================================
 
 TEST_CASE("PrintStartAnalyzer: Basic operation detection", "[print_start][parsing]") {
     auto result = PrintStartAnalyzer::parse_macro("PRINT_START", kBasicPrintStart);
@@ -250,9 +246,7 @@ TEST_CASE("PrintStartAnalyzer: Alternative skip parameter patterns", "[print_sta
     }
 }
 
-// ============================================================================
 // Tests: Helper Functions
-// ============================================================================
 
 TEST_CASE("PrintStartAnalyzer: categorize_operation", "[print_start][helpers]") {
     REQUIRE(PrintStartAnalyzer::categorize_operation("BED_MESH_CALIBRATE") ==
@@ -267,6 +261,28 @@ TEST_CASE("PrintStartAnalyzer: categorize_operation", "[print_start][helpers]") 
     REQUIRE(PrintStartAnalyzer::categorize_operation("G28") == PrintStartOpCategory::HOMING);
     REQUIRE(PrintStartAnalyzer::categorize_operation("UNKNOWN_CMD") ==
             PrintStartOpCategory::UNKNOWN);
+}
+
+TEST_CASE("PrintStartAnalyzer: loading or clearing a stored mesh is not a bed mesh step",
+          "[print_start][parsing]") {
+    const auto result =
+        PrintStartAnalyzer::parse_macro("PRINT_START", "G28\n"
+                                                       "BED_MESH_CLEAR\n"
+                                                       "BED_MESH_PROFILE LOAD=helix_pla\n");
+    CHECK(result.has_operation(PrintStartOpCategory::HOMING));
+    CHECK_FALSE(result.has_operation(PrintStartOpCategory::BED_MESH));
+
+    CHECK(PrintStartAnalyzer::categorize_operation("BED_MESH_PROFILE") ==
+          PrintStartOpCategory::UNKNOWN);
+    CHECK(PrintStartAnalyzer::categorize_operation("BED_MESH_OFFSET") ==
+          PrintStartOpCategory::UNKNOWN);
+    // A user's own mesh macro still counts, BED_MESH_* names included.
+    CHECK(PrintStartAnalyzer::categorize_operation("ADAPTIVE_BED_MESH") ==
+          PrintStartOpCategory::BED_MESH);
+    CHECK(PrintStartAnalyzer::categorize_operation("BED_MESH_FAST") ==
+          PrintStartOpCategory::BED_MESH);
+    CHECK(PrintStartAnalyzer::categorize_operation("BED_MESH_CALIBRATE_ADAPTIVE") ==
+          PrintStartOpCategory::BED_MESH);
 }
 
 TEST_CASE("PrintStartAnalyzer: category_to_string", "[print_start][helpers]") {
@@ -296,9 +312,7 @@ TEST_CASE("PrintStartAnalyzer: summary generation", "[print_start][helpers]") {
     }
 }
 
-// ============================================================================
 // Tests: Edge Cases
-// ============================================================================
 
 TEST_CASE("PrintStartAnalyzer: Empty macro", "[print_start][edge]") {
     auto result = PrintStartAnalyzer::parse_macro("PRINT_START", "");
@@ -345,9 +359,7 @@ Quad_Gantry_Level
     REQUIRE(result.has_operation(PrintStartOpCategory::QGL));
 }
 
-// ============================================================================
 // Tests: New Helper Functions (operation_patterns.h)
-// ============================================================================
 
 TEST_CASE("PrintStart: is_bed_level_category helper", "[print_start]") {
     using helix::is_bed_level_category;
@@ -409,9 +421,7 @@ TEST_CASE("PrintStart: get_all_skip_variations includes unified BED_LEVEL", "[pr
     }
 }
 
-// ============================================================================
 // Tests: PERFORM_* Opt-In Parameter Detection (NEW)
-// ============================================================================
 
 // Opt-in macro using PERFORM_* pattern (HelixScreen standard)
 static const char* kPerformPrintStart = R"(
@@ -674,13 +684,11 @@ TEST_CASE("PrintStart: get_all_perform_variations helper", "[print_start][perfor
     }
 }
 
-// ============================================================================
 // Tests: Subdirectory Path Handling (FileInfo.path vs filename)
-// ============================================================================
 
 TEST_CASE("PrintStartAnalyzer: get_config_file_path helper", "[print_start][path]") {
-    // Tests the get_config_file_path() helper used in analyze() when processing FileInfo
-    // Bug fix: Previously used f.filename which loses subdirectory info
+    // Tests the get_config_file_path() helper used in analyze() when processing FileInfo.
+    // It must use the full path: f.filename alone loses subdirectory info.
 
     SECTION("Files in subdirectory - returns full path") {
         FileInfo file_in_subdir;
@@ -715,9 +723,7 @@ TEST_CASE("PrintStartAnalyzer: get_config_file_path helper", "[print_start][path
     }
 }
 
-// ============================================================================
 // Tests: Cached Content Search (no HTTP)
-// ============================================================================
 
 TEST_CASE("PrintStartAnalyzer searches pre-downloaded content", "[print_start]") {
     helix::PrintStartAnalyzer analyzer;
@@ -763,9 +769,7 @@ TEST_CASE("PrintStartAnalyzer cached search reports not found correctly", "[prin
     REQUIRE_FALSE(result.found);
 }
 
-// ============================================================================
 // Tests: Following Macros the Print Start Macro Calls
-// ============================================================================
 
 namespace {
 
@@ -803,6 +807,27 @@ const char* const kVoronStartPrintBody = "[gcode_macro START_PRINT]\n"
                                          "  BED_MESH_CALIBRATE\n";
 
 } // namespace
+
+TEST_CASE("PrintStartAnalyzer says whether the print start macro calls a helper macro",
+          "[print_start][follow][material_zoffset][pa_tuner]") {
+    const std::string helper = "[gcode_macro HELIX_MATERIAL_OFFSET]\n"
+                               "gcode:\n"
+                               "  RESPOND MSG=hi\n\n";
+    SECTION("called through a wrapper, in any case") {
+        auto result = analyze_single_file(helper + kWrapperPrintStart +
+                                          "\n[gcode_macro START_PRINT]\n"
+                                          "gcode:\n"
+                                          "  G28\n"
+                                          "  helix_material_offset MATERIAL={params.MATERIAL}\n");
+        REQUIRE(result.found);
+        CHECK(result.calls_macro("HELIX_MATERIAL_OFFSET"));
+    }
+    SECTION("defined but never called") {
+        auto result = analyze_single_file(helper + kUncontrolledStartPrintBody);
+        REQUIRE(result.found);
+        CHECK_FALSE(result.calls_macro("HELIX_MATERIAL_OFFSET"));
+    }
+}
 
 TEST_CASE("PrintStartAnalyzer follows a wrapper into the macro it calls", "[print_start][follow]") {
     auto result = analyze_single_file(std::string("[gcode_macro PRINT_START]\n"
@@ -1089,10 +1114,8 @@ TEST_CASE("PrintStartAnalyzer::analyze stops at a printer teardown mid-walk",
     CHECK(error.find("disconnected") != std::string::npos);
 }
 
-// ============================================================================
 // analyze(api): Klipper's configfile object first, readable files as fallback
 // (prestonbrown/helixscreen#2061)
-// ============================================================================
 
 namespace {
 
@@ -1139,7 +1162,10 @@ TEST_CASE("PrintStartAnalyzer::analyze reads the macro from Klipper's configfile
         {{"gcode_macro START_PRINT",
           {{"gcode", "\n{% if params.SKIP_MESH|default(0)|int == 0 %}\nBED_MESH_CALIBRATE\n"
                      "{% endif %}\nG28\nHEAD_PREP\n"}}},
-         {"gcode_macro HEAD_PREP", {{"gcode", "\nCLEAN_NOZZLE\n"}}}});
+         {"gcode_macro HEAD_PREP", {{"gcode", "\nCLEAN_NOZZLE\n"}}},
+         // Sections with no usable body are skipped, not read.
+         {"gcode_macro NO_BODY", {{"description", "none"}}},
+         {"gcode_macro NUMERIC_BODY", {{"gcode", 5}}}});
 
     const ApiAnalysis run = run_api_analysis(api);
 

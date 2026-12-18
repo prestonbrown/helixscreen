@@ -27,6 +27,8 @@ from helix_journal import (
     entry_key,
     is_mcu_disconnect,
     pause_cause,
+    pause_descriptor,
+    runout_sensors,
     runout_trips,
 )
 from helix_print import HELIX_SCREEN_NAMESPACE, PLUGIN_FEATURES_KEY, load_component
@@ -127,14 +129,44 @@ class TestClassifier:
         assert pause_cause([], [(now - 1, "PAUSE_AT_LAYER LAYER=3")], now) == "unknown"
 
     def test_runout_trips_only_on_present_to_absent_while_enabled(self):
-        sensors = {}
         name = "filament_switch_sensor runout"
+        sensors = {name: {"detected": True, "enabled": True}}
         assert runout_trips(sensors, {name: {"filament_detected": True, "enabled": True}}) == []
         assert runout_trips(sensors, {name: {"filament_detected": False}}) == [name]
         assert runout_trips(sensors, {name: {"filament_detected": False}}) == []
         runout_trips(sensors, {name: {"filament_detected": True, "enabled": False}})
         assert runout_trips(sensors, {name: {"filament_detected": False}}) == []
         assert runout_trips(sensors, {"toolhead": {"filament_detected": False}}) == []
+
+    def test_runout_trips_ignore_sensors_outside_the_watch_set(self):
+        # Moonraker hands every component the status of every object any of
+        # them subscribed, so a filament system's switches arrive here too.
+        watched = "filament_switch_sensor runout"
+        sensors = {watched: {"detected": True, "enabled": True}}
+        tension = "filament_switch_sensor filament_tension"
+        assert runout_trips(sensors, {tension: {"filament_detected": True}}) == []
+        assert runout_trips(sensors, {tension: {"filament_detected": False}}) == []
+        assert tension not in sensors
+
+    def test_runout_sensors_are_the_config_defined_ones_that_pause(self):
+        objects = [
+            "toolhead",
+            "filament_switch_sensor Runout",            # in printer.cfg, default pause
+            "filament_motion_sensor encoder",           # in printer.cfg, pause on
+            "filament_switch_sensor door",              # in printer.cfg, pause off
+            "filament_switch_sensor spool",             # in printer.cfg, M600 instead
+            "filament_switch_sensor filament_tension",  # Happy Hare's, runtime-made
+        ]
+        settings = {
+            "filament_switch_sensor runout": {"switch_pin": "PA1"},
+            "filament_motion_sensor encoder": {"pause_on_runout": True},
+            "filament_switch_sensor door": {"pause_on_runout": False, "runout_gcode": "  "},
+            "filament_switch_sensor spool": {"pause_on_runout": False, "runout_gcode": "M600"},
+        }
+        assert runout_sensors(objects, settings) == [
+            "filament_switch_sensor Runout", "filament_motion_sensor encoder",
+            "filament_switch_sensor spool"]
+        assert runout_sensors(objects, None) == []
 
 
 # ============================================================================
@@ -256,9 +288,78 @@ class TestRecording:
         assert journal.store.entries[0]["job"]["filename"] == "benchy.gcode"
 
     @pytest.mark.asyncio
+    async def test_pause_with_a_firmware_descriptor_records_it(self, journal):
+        descriptor = {"id": 523, "index": 1, "code": 0, "message": "no filament", "level": 2}
+        await journal.on_history_changed(_added())
+        await journal.on_gcode_received("PAUSE")
+        await journal.on_job_state_changed(
+            None, {"state": "printing"}, {"state": "paused", "exception": descriptor})
+
+        entry = journal.store.entries[0]
+        assert entry["detail"] == "command"
+        assert entry["exception"] == descriptor
+
+    @pytest.mark.asyncio
+    async def test_pause_reads_the_descriptor_klipper_holds_when_the_frame_lacks_it(self, journal):
+        descriptor = {"id": 523, "index": 0, "code": 0}
+        journal.helix.klippy_apis.query_objects.return_value = {
+            "print_stats": {"exception": descriptor}}
+        await journal.on_job_state_changed(
+            None, {"state": "printing"}, {"state": "paused"})
+
+        assert journal.store.entries[0]["exception"] == descriptor
+
+    @pytest.mark.asyncio
+    async def test_pause_without_a_descriptor_keeps_the_old_classification(self, journal):
+        journal.helix.klippy_apis.query_objects.return_value = {"print_stats": {}}
+        await journal.on_job_state_changed(
+            None, {"state": "printing"},
+            {"state": "paused", "exception": {}})
+
+        entry = journal.store.entries[0]
+        assert entry["detail"] == "unknown"
+        assert "exception" not in entry
+
+    def test_descriptor_helper_reads_only_a_populated_object(self):
+        assert pause_descriptor({"exception": {}}) is None
+        assert pause_descriptor({"exception": "x"}) is None
+        assert pause_descriptor({"exception": {"id": 1}}) == {"id": 1}
+
+    @pytest.mark.asyncio
+    async def test_frame_without_the_key_is_the_only_one_that_queries(self, journal):
+        apis = journal.helix.klippy_apis
+        apis.query_objects.reset_mock()
+        await journal.on_job_state_changed(
+            None, {"state": "printing"}, {"state": "paused", "exception": {"id": 5}})
+        apis.query_objects.assert_not_called()
+        await journal.on_job_state_changed(
+            None, {"state": "printing"}, {"state": "paused", "exception": {}})
+        apis.query_objects.assert_not_called()
+        await journal.on_job_state_changed(
+            None, {"state": "printing"}, {"state": "paused"})
+        apis.query_objects.assert_called_once()
+
+    @pytest.mark.asyncio
+    async def test_pause_keeps_the_job_it_had_before_the_query(self, journal):
+        await journal.on_history_changed(_added())
+
+        async def finish_job(*_):
+            await journal.on_history_changed(_finished("completed"))
+            return {}
+        journal.helix.klippy_apis.query_objects.side_effect = finish_job
+        await journal.on_job_state_changed(
+            None, {"state": "printing"}, {"state": "paused"})
+
+        pause = [e for e in journal.store.entries if e["kind"] == "pause"][0]
+        assert pause["job"]["filename"] == "benchy.gcode"
+
+    @pytest.mark.asyncio
     async def test_runout_trip_during_a_job(self, journal):
         apis = journal.helix.klippy_apis
-        apis.get_object_list.return_value = ["toolhead", "filament_motion_sensor encoder"]
+        apis.get_object_list.return_value = [
+            "toolhead", "filament_motion_sensor encoder", "filament_switch_sensor filament_tension"]
+        apis.query_objects.return_value = {"configfile": {"settings": {
+            "filament_motion_sensor encoder": {"pause_on_runout": True}}}}
         apis.subscribe_objects.return_value = {
             "filament_motion_sensor encoder": {"filament_detected": True, "enabled": True}}
         await journal.on_klippy_ready()
@@ -271,6 +372,9 @@ class TestRecording:
                                         {"filament_detected": True}})
         await journal.on_history_changed(_added())
         await journal.on_status_update(update)
+        tension = "filament_switch_sensor filament_tension"
+        await journal.on_status_update({tension: {"filament_detected": True}})
+        await journal.on_status_update({tension: {"filament_detected": False}})
 
         assert _kinds(journal) == ["klippy_ready", "runout"]
         assert journal.store.entries[1]["detail"] == "encoder"

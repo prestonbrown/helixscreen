@@ -17,6 +17,7 @@
 #include "plr_backend.h"
 #include "plr_plugin_rpc.h"
 #include "printer_state.h"
+#include "system/usage_actions.h"
 
 #include <spdlog/fmt/fmt.h>
 #include <spdlog/spdlog.h>
@@ -46,12 +47,12 @@ PlrRecoveryPlan g_active_plan;
 //
 // fail_fmt_tr is the ALREADY-TRANSLATED format string (lv_tr(...) called by
 // the caller, at click time, with a literal). lv_tr(...) returns a
-// static-lifetime pointer (same precedent as the button labels above), so
-// capturing it into the deferred lambda is safe. Translating at the call site
-// rather than re-calling lv_tr() on a stored raw format string keeps the
-// literal directly adjacent to lv_tr( in the source, which the translation
-// sync tool's extractor requires to discover the key — lv_tr(variable) is
-// invisible to it.
+// static-lifetime pointer (same precedent as the button labels in
+// show_plr_recovery_prompt()), so capturing it into the deferred lambda is
+// safe. Translating at the call site rather than re-calling lv_tr() on a
+// stored raw format string keeps the literal directly adjacent to lv_tr( in
+// the source, which the translation sync tool's extractor requires to
+// discover the key: lv_tr(variable) is invisible to it.
 //
 // log_tag must be a string LITERAL: it is captured by pointer into a callback
 // that outlives this frame. Never pass plan.resume_gcode.c_str().
@@ -100,10 +101,12 @@ void run_plr_resume(IMoonrakerAPI* api, const helix::PlrRecoveryPlan& plan) {
         // The plugin's resume moves the machine only after the wizard's
         // confirmations; Resume here just opens it.
         spdlog::info("[PLR] User chose Resume — opening the guided resume");
+        helix::usage::count(helix::usage::Action::PlrRecoveryGuidedStarted);
         get_plr_wizard_overlay().open(api);
         return;
     }
     spdlog::info("[PLR] User chose Resume — running '{}'", plan.resume_gcode);
+    helix::usage::count(helix::usage::Action::PlrRecoveryResumed);
     // kMacroTimeoutMs, not the 60s default: resume macros rebuild and replay
     // the interrupted job (Qidi's RESUME_INTERRUPTED rewrites the gcode via a
     // shell pipeline over the whole file before printing it), so a big file can
@@ -117,6 +120,9 @@ void run_plr_discard(IMoonrakerAPI* api, const helix::PlrRecoveryPlan& plan) {
     if (!api) {
         spdlog::error("[PLR] discard: api is null");
         return;
+    }
+    if (!plan.discard_gcode.empty() || !plan.discard_rpc_method.empty()) {
+        helix::usage::count(helix::usage::Action::PlrRecoveryDiscarded);
     }
     if (!plan.discard_gcode.empty()) {
         spdlog::info("[PLR] User chose Discard — running '{}'", plan.discard_gcode);
@@ -141,7 +147,7 @@ std::string plr_prompt_body(const std::string& file_path, const char* with_file_
     if (file_path.empty() || !with_file_fmt) {
         return generic;
     }
-    std::string name = helix::gcode::get_display_filename(file_path);
+    std::string name = helix::gcode::get_job_display_name(file_path);
     if (name.empty()) {
         return generic;
     }
@@ -172,6 +178,7 @@ void show_plr_recovery_prompt(IMoonrakerAPI* api, const helix::PlrRecoveryPlan& 
     }
 
     g_active_plan = plan;
+    helix::usage::count(helix::usage::Action::PlrRecoveryOffered);
 
     // Literals stay here (the translation extractor needs them lexically next to
     // lv_tr); only the choice between them is factored out, so it can be tested

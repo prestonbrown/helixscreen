@@ -191,9 +191,10 @@ Details that matter when reading that code:
 - **Exact-string match, 1.5 s window** (`src/api/rpc_error_correlation.cpp#kCausalWindow`). The two
   channels are causally tied - the window absorbs network jitter, nothing more. Substring
   matching would mask unrelated errors sharing a phrase.
-- **The recorded identity is Klipper's raw wording**, before `clean_error_text()` rewrites it.
+- **The recorded identity is Klipper's raw wording**, before the wording table rewords it.
   The router therefore looks up `raw_detail` first and falls back to `detail`, so a message
-  the cleaner touched ("Must home axis first" → "Must home axes first") still matches.
+  `error_wording` words ("Must home axis first" reads as a cause and a fix) still matches.
+  The table and its presenters: `architecture/06-discovery-capabilities.md` § "Error wording".
 - **Only the router's plain-TOAST arm defers and re-checks.** `present_deferred()`
   (`src/application/gcode_error_router.cpp#present_deferred`) re-runs the lookup when its timer fires,
   which is what catches an RPC reply that lands *after* the `!!` line. A CRITICAL modal fires
@@ -229,7 +230,7 @@ wins and the caller's report becomes the fallback.
   (`[resume][error-router]`).
 
 Do not confuse this ledger with `fault_surface_correlation`
-(`src/application/fault_surface_correlation.cpp`, 3 s). They are different pairs: this one
+(`src/ui/notify/fault_surface_correlation.cpp`, 3 s). They are different pairs: this one
 dedups RPC↔`!!`; that one dedups the AMS error channels A↔B. See
 `FILAMENT_MANAGEMENT.md` § "Two error channels".
 
@@ -348,3 +349,6 @@ Two things follow:
 - `LED_CONTROL.md` § the `toggle_all()` settle triple - a per-branch example of declaring both
   `on_queued` and error ownership
 - `REVIEW_RUBRIC.md` § "Tier 2" (silent failures)
+- `architecture/06-discovery-capabilities.md` § "Error wording" - the table that rewords a `!!` line's
+  detail (so `raw_detail` and `detail` differ), the coded-fault providers the router asks first, and
+  the lane-bound recovery actions (`requires_paused`, `acts_on_lane`)

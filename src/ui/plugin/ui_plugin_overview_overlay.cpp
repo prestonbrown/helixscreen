@@ -8,7 +8,6 @@
 #include "ui_settings_printing.h"
 #include "ui_settings_safety.h"
 #include "ui_settings_storage.h"
-#include "ui_spoolman_overlay.h"
 #include "ui_utils.h"
 
 #include "app_globals.h"
@@ -78,6 +77,21 @@ PluginOverviewRow plugin_overview_row(const PluginFeatureLine& line) {
     return row;
 }
 
+bool plugin_overview_leads(const PluginFeatureLine& line, PrinterPluginStatusState& status) {
+    if (line.home == PluginFeatureHome::None) {
+        return false;
+    }
+    // A switch feature's page row hides when the plugin cannot run it and
+    // nothing else can; a tap would land on a page without it.
+    for (size_t i = 0; i < kPluginSwitchFeatures.size(); ++i) {
+        if (line.name == kPluginSwitchFeatures[i].name) {
+            return static_cast<PluginSwitchMode>(lv_subject_get_int(
+                       status.get_switch_mode_subject(i))) != PluginSwitchMode::Hidden;
+        }
+    }
+    return true;
+}
+
 void PluginOverviewOverlay::refresh() {
     if (!overlay_root_ || !running_rows_ || !off_rows_ || !unavailable_rows_ ||
         !subjects_initialized_) {
@@ -136,8 +150,8 @@ void PluginOverviewOverlay::create_line(const PluginFeatureLine& line) {
         icon_variant = "muted";
         break;
     }
-    // A line with a setting leads to it, one without takes no tap.
-    const bool leads = line.home != PluginFeatureHome::None;
+    // A line with a setting that its page shows leads to it, one without takes no tap.
+    const bool leads = plugin_overview_leads(line, get_printer_state().plugin_status_state());
     std::vector<std::pair<std::string, std::string>> attrs = {
         {"label", label},
         {"label_tag", known ? line.label : ""},
@@ -189,14 +203,6 @@ void PluginOverviewOverlay::on_feature_clicked(lv_event_t* e) {
             case PluginFeatureHome::Storage:
                 helix::settings::get_storage_settings_overlay().show(overlay.parent_screen_);
                 break;
-            case PluginFeatureHome::Spoolman: {
-                auto& spoolman = helix::ui::get_spoolman_overlay();
-                if (IMoonrakerAPI* api = get_moonraker_api()) {
-                    spoolman.set_api(api);
-                }
-                spoolman.show(overlay.parent_screen_);
-                break;
-            }
             case PluginFeatureHome::Devices:
                 helix::settings::get_hardware_settings_overlay().show(overlay.parent_screen_);
                 break;

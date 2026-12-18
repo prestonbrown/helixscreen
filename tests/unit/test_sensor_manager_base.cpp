@@ -18,10 +18,12 @@
 #include "dynamic_subject_map.h"
 #include "filament_sensor_manager.h"
 #include "input_sensor_manager.h"
+#include "json_utils.h"
 #include "printer_discovery.h"
 #include "probe_sensor_manager.h"
 #include "sensor_manager.h"
 #include "width_sensor_manager.h"
+#include "wizard_config_paths.h"
 
 #include <fstream>
 #include <map>
@@ -155,9 +157,7 @@ const std::vector<std::string> kTwoSensors = {"extruder", "temperature_sensor ch
 
 } // namespace
 
-// ============================================================================
 // Discovery and reconcile
-// ============================================================================
 
 TEST_CASE_METHOD(SensorManagerFixture, "SensorManager: discover adopts objects of its kinds",
                  "[sensor_manager_base]") {
@@ -187,9 +187,7 @@ TEST_CASE_METHOD(SensorManagerFixture,
     CHECK(role_of_name("temperature_sensor board") == kChamber);
 }
 
-// ============================================================================
 // Roles
-// ============================================================================
 
 TEST_CASE_METHOD(SensorManagerFixture,
                  "SensorManager: set_role takes an exclusive role from the other holder",
@@ -212,9 +210,7 @@ TEST_CASE_METHOD(SensorManagerFixture, "SensorManager: a shared role keeps both 
     CHECK(role_of_name("temperature_sensor board") == kAux);
 }
 
-// ============================================================================
 // Publishing and threading
-// ============================================================================
 
 TEST_CASE_METHOD(SensorManagerFixture, "SensorManager: sync mode refreshes inline",
                  "[sensor_manager_base]") {
@@ -303,9 +299,7 @@ TEST_CASE_METHOD(SensorManagerFixture,
     CHECK(mgr.refresh_count == before + 2);
 }
 
-// ============================================================================
 // Settings persistence
-// ============================================================================
 
 // Each fixture is a settings shape users have on disk today. It goes through the
 // real manager: discovery of its sensors, load_settings(), then save_settings().
@@ -394,9 +388,7 @@ TEST_CASE_METHOD(SensorManagerFixture, "SensorManager: an unknown saved role rea
     CHECK(SensorManagerTestAccess::settings_json(mgr)["sensors"][0]["role"] == "none");
 }
 
-// ============================================================================
 // Settings rows
-// ============================================================================
 
 TEST_CASE_METHOD(SensorManagerFixture,
                  "SensorManager: offered_roles lists offered roles in RoleSpec order",
@@ -437,9 +429,7 @@ TEST_CASE_METHOD(SensorManagerFixture,
     CHECK(mgr.row(5).name.empty());
 }
 
-// ============================================================================
 // Registry
-// ============================================================================
 
 TEST_CASE_METHOD(SensorManagerFixture, "SensorManager: the registry walks registered managers",
                  "[sensor_manager_base]") {
@@ -459,9 +449,7 @@ TEST_CASE_METHOD(SensorManagerFixture, "SensorManager: the registry walks regist
     CHECK(mgr.sensor_count() == 2);
 }
 
-// ============================================================================
 // DynamicSubjectMap
-// ============================================================================
 
 TEST_CASE("DynamicSubjectMap removes subjects for vanished keys and expires their lifetime",
           "[sensor_manager_base]") {
@@ -502,9 +490,7 @@ TEST_CASE("DynamicSubjectMap removes subjects for vanished keys and expires thei
     CHECK_FALSE(*a_life);
 }
 
-// ============================================================================
 // The configfile pass
-// ============================================================================
 
 TEST_CASE("Only managers that read config sections rediscover on the configfile pass",
           "[sensor_manager_base]") {
@@ -583,4 +569,58 @@ TEST_CASE_METHOD(SensorManagerFixture,
     config_slot("test_sensors") =
         json{{"sensors", json::array({json{{"klipper_name", "temperature_sensor chamber"}}})}};
     CHECK(unpersisted.saved_sensor_names().empty());
+}
+
+// A role the user sets, and one it clears by giving the role away, are marked as the
+// user's; the mark is saved, read back and kept across a rediscovery.
+TEST_CASE_METHOD(SensorManagerFixture,
+                 "SensorManager: a role the user sets is marked and the mark persists",
+                 "[sensor_manager_base][1888]") {
+    discover(kTwoSensors);
+    auto user_set = [this](const std::string& name) {
+        SensorEntry e;
+        REQUIRE(mgr.find(name, e));
+        return e.role_user_set;
+    };
+    CHECK_FALSE(user_set("temperature_sensor chamber"));
+
+    mgr.set_role("temperature_sensor board", kChamber);
+    mgr.set_role("temperature_sensor chamber", kChamber);
+    CHECK(user_set("temperature_sensor board"));
+    CHECK(user_set("temperature_sensor chamber"));
+    const json saved = SensorManagerTestAccess::settings_json(mgr);
+    CHECK(helix::json_util::read_field<bool>(saved["sensors"][1], wizard::kSensorRoleUserSet) ==
+          std::optional<bool>(true));
+
+    discover(kTwoSensors);
+    CHECK(user_set("temperature_sensor board"));
+
+    config_slot("test_sensors") =
+        json{{"sensors",
+              json::array({json{{"klipper_name", "temperature_sensor board"}, {"role", "none"}}})}};
+    mgr.load_settings();
+    CHECK_FALSE(user_set("temperature_sensor board"));
+    config_slot("test_sensors")["sensors"][0][wizard::kSensorRoleUserSet] = true;
+    mgr.load_settings();
+    CHECK(user_set("temperature_sensor board"));
+}
+
+TEST_CASE_METHOD(SensorManagerFixture,
+                 "SensorManager: a missing holder's exclusive role takes nothing from a live one",
+                 "[sensor_manager_base][missing_role]") {
+    discover(kTwoSensors);
+    config_slot("test_sensors") = json{
+        {"sensors",
+         json::array({json{{"klipper_name", "temperature_sensor chamber"}, {"role", "chamber"}},
+                      json{{"klipper_name", "temperature_sensor gone"}, {"role", "chamber"}}})}};
+    mgr.load_settings();
+    REQUIRE(mgr.missing_role_holders().size() == 1);
+
+    mgr.set_role("temperature_sensor gone", kChamber);
+    CHECK(role_of_name("temperature_sensor chamber") == kChamber);
+    REQUIRE(mgr.missing_role_holders().size() == 1);
+
+    // The live sensor taking it again drops the missing holder: one place, one holder.
+    mgr.set_role("temperature_sensor chamber", kChamber);
+    CHECK(mgr.missing_role_holders().empty());
 }

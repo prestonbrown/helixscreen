@@ -30,9 +30,7 @@ struct FreshTimelapseState {
     }
 };
 
-// ============================================================================
 // Subject lifecycle
-// ============================================================================
 
 TEST_CASE_METHOD(FreshTimelapseState, "TimelapseState: init_subjects creates valid subjects",
                  "[timelapse_state]") {
@@ -64,9 +62,7 @@ TEST_CASE_METHOD(FreshTimelapseState, "TimelapseState: deinit_subjects cleans up
     flush_queue();
 }
 
-// ============================================================================
 // newframe events
-// ============================================================================
 
 TEST_CASE_METHOD(FreshTimelapseState, "TimelapseState: newframe increments frame count",
                  "[timelapse_state]") {
@@ -93,9 +89,7 @@ TEST_CASE_METHOD(FreshTimelapseState,
     state.deinit_subjects();
 }
 
-// ============================================================================
 // render events
-// ============================================================================
 
 TEST_CASE_METHOD(FreshTimelapseState, "TimelapseState: render running updates progress and status",
                  "[timelapse_state]") {
@@ -158,9 +152,7 @@ TEST_CASE_METHOD(FreshTimelapseState, "TimelapseState: render error sets error s
     state.deinit_subjects();
 }
 
-// ============================================================================
 // reset
-// ============================================================================
 
 TEST_CASE_METHOD(FreshTimelapseState, "TimelapseState: reset clears all state",
                  "[timelapse_state]") {
@@ -184,9 +176,7 @@ TEST_CASE_METHOD(FreshTimelapseState, "TimelapseState: reset clears all state",
     state.deinit_subjects();
 }
 
-// ============================================================================
 // Render complete: filename storage and callback
-// ============================================================================
 
 TEST_CASE_METHOD(FreshTimelapseState,
                  "TimelapseState: render success stores last rendered filename",
@@ -237,9 +227,7 @@ TEST_CASE_METHOD(FreshTimelapseState, "TimelapseState: reset clears last rendere
     state.deinit_subjects();
 }
 
-// ============================================================================
 // Edge cases: malformed/unknown events
-// ============================================================================
 
 TEST_CASE_METHOD(FreshTimelapseState,
                  "TimelapseState: unknown action does not crash or change state",
@@ -276,9 +264,7 @@ TEST_CASE_METHOD(FreshTimelapseState, "TimelapseState: malformed JSON with no ac
     state.deinit_subjects();
 }
 
-// ============================================================================
 // Notification throttling
-// ============================================================================
 
 TEST_CASE_METHOD(FreshTimelapseState,
                  "TimelapseState: render progress notifications throttled to 25% boundaries",
@@ -299,9 +285,7 @@ TEST_CASE_METHOD(FreshTimelapseState,
     state.deinit_subjects();
 }
 
-// ============================================================================
 // New print resets the per-print capture state
-// ============================================================================
 
 namespace {
 
@@ -373,6 +357,17 @@ TEST_CASE_METHOD(TimelapsePrintFixture,
 
     wire(PrintJobState::PRINTING);
     CHECK(frame_count() == 0);
+    CHECK(capture_info().empty());
+}
+
+TEST_CASE_METHOD(TimelapsePrintFixture, "TimelapseState: a finished render clears the caption",
+                 "[timelapse_state][new_print]") {
+    wire(PrintJobState::PRINTING);
+    frames(2);
+    REQUIRE_FALSE(capture_info().empty());
+    TimelapseState::instance().handle_timelapse_event(
+        json{{"action", "render"}, {"status", "success"}, {"filename", "v.mp4"}});
+    helix::ui::UpdateQueue::instance().drain_until_empty();
     CHECK(capture_info().empty());
 }
 

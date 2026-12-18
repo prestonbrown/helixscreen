@@ -1,10 +1,27 @@
 // Copyright (C) 2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "ui_notification.h"
+
+#include "../../fake_moonraker_client.h"
+#include "../../lvgl_ui_test_fixture.h"
+#include "../../test_helpers/gcode_error_router_test_access.h"
+#include "../../test_helpers/print_state_test_drivers.h"
+#include "../../ui_test_utils.h"
+#include "app_globals.h"
+#include "core/update_queue.h"
+#include "error_classify.h"
+#include "fault_surface_correlation.h"
 #include "gcode_error_router.h"
 #include "helix_test_fixture.h"
+#include "printer_discovery.h"
+#include "printer_event_journal.h"
+#include "printer_state.h"
+#include "recovery_modal_presenter.h"
 
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "../../catch_amalgamated.hpp"
 
@@ -176,17 +193,24 @@ TEST_CASE_METHOD(GcodeErrorRouterTest, "clean_error_text falls through when text
     REQUIRE(text == "Generic Klipper error with no code marker");
 }
 
-TEST_CASE_METHOD(GcodeErrorRouterTest, "clean_error_text applies must-home heuristic",
+TEST_CASE_METHOD(GcodeErrorRouterTest,
+                 "a must-home rejection reads worded on the console path, not raw",
                  "[gcode_error_router]") {
+    // clean_error_text only decodes envelopes; Klipper's prose is worded by the
+    // error_wording table the console classifier asks.
     std::string text = "Must home axis first";
     std::string code;
     GcodeErrorRouter::clean_error_text(text, code);
-
     REQUIRE(code.empty());
-    // Rewritten via lv_tr — exact translated string depends on i18n,
-    // but the unrelated raw phrasing should be gone.
-    REQUIRE(text != "Must home axis first");
-    REQUIRE(text.find("home") != std::string::npos);
+    CHECK(text == "Must home axis first");
+
+    helix::ClassifyContext ctx;
+    const auto e = helix::error_classify::classify("!! Must home axis first", ctx);
+    REQUIRE(e.has_value());
+    CHECK_FALSE(e->title.empty());
+    CHECK(e->detail != "Must home axis first");
+    // The dedup identity stays Klipper's own line.
+    CHECK(e->raw_detail == "Must home axis first");
 }
 
 TEST_CASE_METHOD(GcodeErrorRouterTest, "clean_error_text recovers from malformed JSON after prefix",
@@ -251,4 +275,132 @@ TEST_CASE_METHOD(GcodeErrorRouterTest,
     // Entry stamped slightly in the future (NTP step / skew): negative age
     // must not be mistaken for stale.
     REQUIRE(GcodeErrorRouter::should_surface_replay(now + 10.0, now));
+}
+
+TEST_CASE("truncate_for_toast keeps a message within the bound and cuts on a codepoint",
+          "[gcode_error_router][errors][toast_cap]") {
+    constexpr size_t kMax = GcodeErrorRouter::kToastTextMaxBytes;
+    const std::string fits(kMax, 'a');
+    CHECK(GcodeErrorRouter::truncate_for_toast(fits) == fits);
+
+    const std::string cut = GcodeErrorRouter::truncate_for_toast(std::string(kMax + 1, 'a'));
+    CHECK(cut == std::string(kMax - 3, 'a') + "...");
+
+    // Two-byte "é" and three-byte "混" runs whose plain byte cut lands mid-codepoint.
+    for (const auto& [lead, glyph] : {std::pair<std::string, std::string>{"", "é"},
+                                      std::pair<std::string, std::string>{"x", "混"}}) {
+        std::string text = lead;
+        while (text.size() <= kMax) {
+            text += glyph;
+        }
+        const std::string out = GcodeErrorRouter::truncate_for_toast(text);
+        INFO("glyph " << glyph << " -> " << out.size() << " bytes");
+        REQUIRE(out.size() <= kMax);
+        REQUIRE(out.size() >= kMax - 3 - glyph.size() + 1);
+        REQUIRE(out.substr(out.size() - 3) == "...");
+        const std::string kept = out.substr(0, out.size() - 3);
+        CHECK(kept.compare(0, lead.size(), lead) == 0);
+        CHECK((kept.size() - lead.size()) % glyph.size() == 0);
+    }
+}
+
+namespace {
+
+/// A router as the app wires it, over a printer whose discovery a case sets,
+/// with every notification the router raises recorded.
+class RouterSurfaceFixture : public LVGLUITestFixture {
+  public:
+    RouterSurfaceFixture() {
+        helix::fault_surface_correlation::clear_for_test();
+        helix::ui::set_test_notification_event_hook(
+            [this](const helix::ui::NotificationEvent& e) { events.push_back(e); });
+    }
+    ~RouterSurfaceFixture() override {
+        helix::ui::set_test_notification_event_hook(nullptr);
+        helix::test::set_wire_state(get_printer_state(), helix::PrintJobState::STANDBY);
+        get_printer_state().set_hardware(helix::PrinterDiscovery{});
+        helix::ui::UpdateQueue::instance().drain();
+        helix::fault_surface_correlation::clear_for_test();
+    }
+
+    static helix::PrinterDiscovery qidi_box_printer() {
+        helix::PrinterDiscovery hw;
+        hw.parse_objects(nlohmann::json::array(
+            {"box_extras", "box_stepper slot0", "box_stepper slot1", "extruder", "heater_bed"}));
+        return hw;
+    }
+
+    std::vector<helix::ui::NotificationEvent> errors() const {
+        std::vector<helix::ui::NotificationEvent> out;
+        for (const auto& e : events) {
+            if (e.severity == ToastSeverity::ERROR) {
+                out.push_back(e);
+            }
+        }
+        return out;
+    }
+
+    std::vector<helix::ui::NotificationEvent> events;
+};
+
+} // namespace
+
+TEST_CASE_METHOD(RouterSurfaceFixture, "a QIDI pause code raised mid-print blocks at once",
+                 "[gcode_error_router][qidi]") {
+    get_printer_state().set_hardware(qidi_box_printer());
+    helix::test::set_wire_state(get_printer_state(), helix::PrintJobState::PRINTING);
+    helix::ui::UpdateQueue::instance().drain();
+
+    helix::ui::RecoveryModalPresenter presenter(nullptr);
+    GcodeErrorRouter router(nullptr, nullptr, presenter);
+    GcodeErrorRouterTestAccess::process_line(
+        router, "!!Code:QDE_004_005; Message:Please load the filament to 1B first.");
+    helix::ui::UpdateQueue::instance().drain();
+
+    // The blocking printer-fault alert, not a held toast: QIDI's printing
+    // severity reaches the router.
+    REQUIRE(errors().size() == 1);
+    CHECK(errors()[0].title.find("Slot 2") != std::string::npos);
+    process_lvgl(250);
+    CHECK(events.size() == 1);
+    CHECK(GcodeErrorRouterTestAccess::deferred_shown_count(router) == 0);
+}
+
+TEST_CASE_METHOD(RouterSurfaceFixture,
+                 "an uncoded fault on QIDI firmware blocks at once with no twin hold",
+                 "[gcode_error_router][qidi]") {
+    // QIDI sends no code-stripped prose copy of its coded faults, so nothing
+    // is worth waiting for.
+    get_printer_state().set_hardware(qidi_box_printer());
+    helix::test::set_wire_state(get_printer_state(), helix::PrintJobState::PRINTING);
+    helix::ui::UpdateQueue::instance().drain();
+
+    helix::ui::RecoveryModalPresenter presenter(nullptr);
+    GcodeErrorRouter router(nullptr, nullptr, presenter);
+    GcodeErrorRouterTestAccess::process_line(router,
+                                             "!! Move out of range: 300.000 0.000 10.000 [0.000]");
+    helix::ui::UpdateQueue::instance().drain();
+
+    REQUIRE(errors().size() == 1);
+    process_lvgl(250);
+    CHECK(events.size() == 1);
+    CHECK(GcodeErrorRouterTestAccess::deferred_shown_count(router) == 0);
+}
+
+TEST_CASE_METHOD(RouterSurfaceFixture, "a replayed fault reads with the wording a live one gets",
+                 "[gcode_error_router][replay]") {
+    helix::test::FakeMoonrakerClient client;
+    helix::ui::RecoveryModalPresenter presenter(nullptr);
+    GcodeErrorRouter router(nullptr, &client, presenter);
+    GcodeErrorRouterTestAccess::on_connected(router);
+    REQUIRE(client.last_gcode_store_cb);
+
+    client.last_gcode_store_cb({{"!! Must home axis first: 0.000 0.000 0.000 [0.000]",
+                                 helix::wall_now_s() - 5, "response"}});
+    helix::ui::UpdateQueue::instance().drain();
+
+    REQUIRE(errors().size() == 1);
+    CHECK(errors()[0].title == "The printer needs homing first");
+    CHECK(errors()[0].message.find("A move was sent before the axes were homed") !=
+          std::string::npos);
 }

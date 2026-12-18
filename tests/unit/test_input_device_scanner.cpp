@@ -11,6 +11,7 @@
 #include <fstream>
 #include <initializer_list>
 #include <map>
+#include <vector>
 
 #include "../catch_amalgamated.hpp"
 
@@ -412,6 +413,77 @@ TEST_CASE("find_touch_device picks the touchscreen via sysfs", "[input]") {
         REQUIRE(result.has_value());
         CHECK(result->event_num == 2);
         CHECK(result->name == "Panel B");
+    }
+}
+
+TEST_CASE("a touch panel that dropped off the bus is reopened only on a real touch device",
+          "[input][display]") {
+    using helix::input::find_touch_reopen_path;
+
+    SECTION("an override is reopened once its node is back") {
+        MockInputTree tree("reopen_override_back");
+        tree.add_device(4, "Generic ABS Panel", {{"abs", "3"}}, "0019");
+
+        auto result =
+            find_touch_reopen_path(tree.dev_dir + "/event4", tree.dev_dir, tree.sysfs_dir);
+        REQUIRE(result.has_value());
+        CHECK(*result == tree.dev_dir + "/event4");
+    }
+
+    SECTION("an override whose node is still missing waits, even beside another touch panel") {
+        MockInputTree tree("reopen_override_missing");
+        tree.add_device(1, "Generic ABS Panel", {{"abs", "3"}}, "0019");
+
+        CHECK_FALSE(find_touch_reopen_path(tree.dev_dir + "/event4", tree.dev_dir, tree.sysfs_dir)
+                        .has_value());
+    }
+
+    SECTION("without an override the panel is found on the node it re-enumerated as") {
+        MockInputTree tree("reopen_renumbered");
+        tree.add_device(0, "gpio-keys", {{"abs", "0"}, {"key", caps_string({116})}}, "0019");
+        tree.add_device(5, "WaveShare WS170120", {{"abs", "3"}});
+
+        auto result = find_touch_reopen_path("", tree.dev_dir, tree.sysfs_dir);
+        REQUIRE(result.has_value());
+        CHECK(*result == tree.dev_dir + "/event5");
+    }
+
+    SECTION("without an override a node with no touch axes is never taken") {
+        // Startup on fbdev settles on the first readable event node when no
+        // touchscreen exists; a reopen that did the same would end the retry
+        // on a keyboard while the panel is still away.
+        MockInputTree tree("reopen_no_touch");
+        tree.add_device(0, "gpio-keys", {{"abs", "0"}, {"key", caps_string({116})}}, "0019");
+        tree.add_device(1, "USB Mouse", {{"rel", "3"}, {"key", mouse_key_caps()}, {"abs", "0"}});
+
+        CHECK_FALSE(find_touch_reopen_path("", tree.dev_dir, tree.sysfs_dir).has_value());
+    }
+}
+
+TEST_CASE("event_number_for_device reads the number only from an event node", "[input][display]") {
+    using helix::input::event_number_for_device;
+
+    SECTION("an event node gives its number") {
+        CHECK(event_number_for_device("/dev/input/event7") == 7);
+    }
+
+    SECTION("a path with no event node gives none") {
+        CHECK(event_number_for_device("/dev/input/mouse0") == -1);
+        CHECK(event_number_for_device("/dev/input/by-id/usb-Panel-touch") == -1);
+        CHECK(event_number_for_device("event") == -1);
+        CHECK(event_number_for_device("") == -1);
+    }
+
+    SECTION("an event name in a directory is not the node") {
+        CHECK(event_number_for_device("/tmp/event3/touch") == -1);
+    }
+
+    SECTION("a link to an event node gives the node's number") {
+        MockInputTree tree("event_number_link");
+        tree.add_device(5, "Panel", {{"abs", "3"}});
+        const std::string link = tree.dev_dir + "/by-id-panel";
+        fs::create_symlink(tree.dev_dir + "/event5", link);
+        CHECK(event_number_for_device(link) == 5);
     }
 }
 
@@ -962,4 +1034,26 @@ TEST_CASE("enumerate_usb_hid_devices returns devices with vendor/product IDs", "
         auto result = enumerate_usb_hid_devices(tree.dev_dir, tree.sysfs_dir);
         REQUIRE(result.empty());
     }
+}
+
+TEST_CASE("find_volume_key_devices picks devices by their volume key capability", "[input]") {
+    using helix::input::find_volume_key_devices;
+
+    MockInputTree tree("volume_keys");
+    tree.add_device(0, "mtk-pmic-keys", {{"key", caps_string({102, 116})}}, "0019");
+    tree.add_device(1, "generic ft5x06 (79)", {{"key", caps_string({330})}, {"abs", "3"}}, "0018");
+    tree.add_device(2, "mt6779-keypad", {{"key", caps_string({114, 115})}}, "0019");
+    tree.add_device(3, "USB Keyboard", {{"key", caps_string({30})}});
+    tree.add_device(4, "Consumer Control", {{"key", caps_string({115})}});
+    tree.add_device(5, "Volume Down Button", {{"key", caps_string({114})}}, "0019");
+
+    const auto found = find_volume_key_devices(tree.dev_dir, tree.sysfs_dir);
+    std::vector<int> events;
+    for (const auto& d : found) {
+        events.push_back(d.event_num);
+    }
+    CHECK(events == std::vector<int>{2, 4, 5});
+    REQUIRE_FALSE(found.empty());
+    CHECK(found.front().name == "mt6779-keypad");
+    CHECK(found.front().path == tree.dev_dir + "/event2");
 }

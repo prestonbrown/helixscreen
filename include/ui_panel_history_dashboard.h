@@ -8,6 +8,7 @@
 #include "core/observer_guard.h"
 #include "core/static_panel_registry.h"
 #include "core/subject.h"
+#include "helix/xml/indexed_subject_pool.h"
 #include "overlay_base.h"
 #include "print_history_data.h"
 #include "print_history_manager.h"
@@ -26,7 +27,7 @@
  * ## Navigation:
  * - Entry: Advanced Panel -> "Print History" action row
  * - Back: Returns to Advanced Panel
- * - "View Full History": Opens HistoryListPanel (Stage 3)
+ * - "View Full History": Opens HistoryListPanel
  *
  * ## Time Filtering:
  * The panel supports 5 time filters (Day/Week/Month/Year/All) that update
@@ -58,7 +59,7 @@ class HistoryDashboardPanel : public OverlayBase {
     ~HistoryDashboardPanel() override;
 
     //
-    // === OverlayBase Implementation ===
+    // OverlayBase Implementation
     //
 
     /**
@@ -93,7 +94,7 @@ class HistoryDashboardPanel : public OverlayBase {
     }
 
     //
-    // === Lifecycle Hooks ===
+    // Lifecycle Hooks
     //
 
     /**
@@ -109,7 +110,7 @@ class HistoryDashboardPanel : public OverlayBase {
     void on_deactivating(DeactivateReason reason) override;
 
     //
-    // === Public API ===
+    // Public API
     //
 
     /**
@@ -138,7 +139,7 @@ class HistoryDashboardPanel : public OverlayBase {
 
   private:
     //
-    // === Widget References ===
+    // Widget References
     //
 
     // Null once the tree is freed on close; every reader checks them.
@@ -147,20 +148,30 @@ class HistoryDashboardPanel : public OverlayBase {
     lv_chart_series_t* trend_series_ = nullptr;
 
     helix::ui::WidgetRef filament_chart_container_;
-    // Filament bar rows stored for cleanup/refresh
-    std::vector<helix::ui::WeakWidget> filament_bar_rows_;
+    /// The Filament by Type rows (history_filament_row.xml), one slot per row:
+    /// material, amount, bar colour and width, and whether the row shows.
+    helix::xml::IndexedSubjectPool fil_type_pool_{"history_fil_type",
+                                                  helix::xml::IndexedSubjectPool::Type::String, 32};
+    helix::xml::IndexedSubjectPool fil_amount_pool_{
+        "history_fil_amount", helix::xml::IndexedSubjectPool::Type::String, 32};
+    helix::xml::IndexedSubjectPool fil_color_pool_{"history_fil_color",
+                                                   helix::xml::IndexedSubjectPool::Type::Color};
+    helix::xml::IndexedSubjectPool fil_bar_w_pool_{"history_fil_bar_w",
+                                                   helix::xml::IndexedSubjectPool::Type::Int};
+    helix::xml::IndexedSubjectPool fil_shown_pool_{"history_fil_shown",
+                                                   helix::xml::IndexedSubjectPool::Type::Int};
 
-    /// Drops the chart series, bar rows and connection observer with the tree.
+    /// Drops the chart series and connection observer with the tree.
     void on_ui_destroyed() override;
 
     //
-    // === Dependencies ===
+    // Dependencies
     //
 
     PrintHistoryManager* history_manager_ = nullptr; ///< Shared history cache (DRY)
 
     //
-    // === State ===
+    // State
     //
 
     HistoryTimeFilter current_filter_ = HistoryTimeFilter::ALL_TIME;
@@ -209,7 +220,7 @@ class HistoryDashboardPanel : public OverlayBase {
     void update_coverage_note(bool partial);
 
     //
-    // === Data Fetching ===
+    // Data Fetching
     //
 
     /**
@@ -244,7 +255,7 @@ class HistoryDashboardPanel : public OverlayBase {
     void update_statistics(const std::vector<PrintHistoryJob>& jobs);
 
     //
-    // === Formatting Helpers ===
+    // Formatting Helpers
     //
 
     /**
@@ -262,7 +273,7 @@ class HistoryDashboardPanel : public OverlayBase {
     static std::string format_filament(double mm);
 
     //
-    // === Chart Helpers ===
+    // Chart Helpers
     //
 
     /**

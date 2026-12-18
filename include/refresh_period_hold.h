@@ -36,8 +36,8 @@ class RefreshPeriodHoldTestAccess;
  * - release() without a matching acquire() does nothing.
  *
  * Separate from ScreenHideHold: the static software sleep overlay hides the screen too,
- * and must not refresh fast. Defined in display_manager.cpp, which every build compiles;
- * the screensaver sources that take this hold are optional. Main thread only.
+ * and must not refresh fast. Defined in refresh_period_hold.cpp; the screensaver sources
+ * that take this hold are optional. Main thread only.
  */
 class RefreshPeriodHold {
   public:

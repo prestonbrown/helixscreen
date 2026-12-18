@@ -49,7 +49,7 @@ class SpoolmanPanel : public OverlayBase {
     SpoolmanPanel();
     ~SpoolmanPanel() override;
 
-    // === OverlayBase interface ===
+    // OverlayBase interface
     void init_subjects() override;
     void deinit_subjects();
     void register_callbacks() override;
@@ -64,11 +64,11 @@ class SpoolmanPanel : public OverlayBase {
         return true;
     }
 
-    // === Lifecycle hooks ===
+    // Lifecycle hooks
     void on_activate() override;
     void on_deactivating(DeactivateReason reason) override;
 
-    // === Public API ===
+    // Public API
     lv_obj_t* get_panel() const {
         return overlay_root_;
     }
@@ -82,27 +82,26 @@ class SpoolmanPanel : public OverlayBase {
     void refresh_spools();
 
   private:
-    // ========== UI Widget Pointers ==========
+    // UI Widget Pointers
     lv_obj_t* spool_list_ = nullptr;
 
     void on_ui_destroyed() override;
 
-    // ========== State ==========
+    // State
     std::vector<SpoolInfo> cached_spools_;
     std::vector<SpoolInfo> filtered_spools_; ///< Filtered view of cached_spools_
     int active_spool_id_ = -1;
+    std::string currency_; ///< Spoolman's currency code, for the spool menu's price line
 
-    // ========== Search ==========
     std::string search_query_;
     std::string selected_location_;           ///< Currently selected location filter ("" = All)
     bool updating_location_dropdown_ = false; ///< Guard against dropdown event feedback loop
     helix::ui::SearchDebounce search_debounce_;
 
-    // ========== Virtualized List View ==========
+    // Virtualized List View
     helix::ui::SpoolmanListView list_view_;
     bool preserve_scroll_ = false; ///< Preserve scroll position on next populate
 
-    // ========== Subjects ==========
     SubjectManager subjects_;              ///< RAII subject manager
     helix::Subject panel_state_subject_{}; ///< Panel display state (loading/empty/spools)
     helix::Subject header_title_subject_{};
@@ -110,7 +109,7 @@ class SpoolmanPanel : public OverlayBase {
     helix::Subject location_filter_shown_subject_{};
     char header_title_buf_[64];
 
-    // ========== Private Methods ==========
+    // Private Methods
     friend class SpoolmanPanelTestAccess;
 
     [[nodiscard]] const SpoolInfo* find_cached_spool(int spool_id) const;
@@ -141,21 +140,18 @@ class SpoolmanPanel : public OverlayBase {
     void print_label_for_spool(int spool_id);
 #endif
 
-    // === Context Menu ===
     helix::ui::SpoolmanContextMenu context_menu_;
     helix::ui::SpoolEditModal edit_modal_;
 
-    // === Label Printing ===
+    // Label Printing
 
-    // === Spool Wizard ===
+    // Spool Wizard
 
-    // ========== Virtualized list scroll handler ==========
+    // Virtualized list scroll handler
     static void on_scroll(lv_event_t* e);
 };
 
-// ============================================================================
 // Global Instance Accessors
-// ============================================================================
 
 /**
  * @brief Get global SpoolmanPanel instance

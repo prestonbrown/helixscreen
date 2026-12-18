@@ -71,6 +71,16 @@ EOF
     grep -q '^ALPHA$' "$SUB/one.txt"
 }
 
+@test "a patch path relative to the superproject applies to a git submodule" {
+    # mk/deps.mk's libnl recipe passes patches/<name> from the tree root,
+    # while the git backend asks its question from inside the submodule.
+    cd "$ROOT"
+    run "$BATS_TEST_DIRNAME/../../$HELPER" lib/fake patches/good.patch "fixture patch"
+    [ "$status" -eq 0 ]
+    grep -q 'fixture patch applied' <<<"$output"
+    grep -q '^ALPHA$' "$SUB/one.txt"
+}
+
 @test "recognizes an already-applied patch through the reverse check" {
     git -C "$SUB" apply "$ROOT/patches/good.patch"
     run "$HELPER" "$SUB" "$ROOT/patches/good.patch" "fixture patch"
@@ -259,6 +269,23 @@ untar_fixture() {
     [ "$(grep -c '^ALPHA$' "$SUB/one.txt")" -eq 1 ]
 
     run "$HELPER" "$SUB" "$ROOT/patches/good.patch" "fixture patch"
+    [ "$status" -eq 0 ]
+    grep -q 'fixture patch already applied' <<<"$output"
+    [ "$(grep -c '^ALPHA$' "$SUB/one.txt")" -eq 1 ]
+}
+
+# Buildroot's git download keeps each submodule's .git gitfile but not the
+# superproject's .git/modules it points at, and git refuses to run in such a
+# directory at all. mk/patches.mk names the submodule relative to the tree.
+@test "a submodule whose .git file points nowhere is patched once" {
+    untar_fixture
+    printf 'gitdir: ../../.git/modules/fake\n' > "$SUB/.git"
+    local helper="$PWD/$HELPER"
+    cd "$ROOT" || return 1
+    run "$helper" lib/fake patches/good.patch "fixture patch"
+    [ "$status" -eq 0 ]
+    grep -q 'fixture patch applied' <<<"$output"
+    run "$helper" lib/fake patches/good.patch "fixture patch"
     [ "$status" -eq 0 ]
     grep -q 'fixture patch already applied' <<<"$output"
     [ "$(grep -c '^ALPHA$' "$SUB/one.txt")" -eq 1 ]

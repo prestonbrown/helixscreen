@@ -34,7 +34,7 @@ setup() {
     export HELIX_HOME_ROOT="$BATS_TEST_TMPDIR/home"
     export HELIX_PROC_ROOT="$BATS_TEST_TMPDIR/no-proc"
     export _HELIX_KNOWN_INSTALL_DIRS="$BATS_TEST_TMPDIR/opt/helixscreen"
-    export HELIX_TTY_DEVICE=/nonexistent
+    export HELIX_TTY_DEVICE="$BATS_TEST_TMPDIR/no-tty"
     export HELIX_INSTALL_TTY=0
     export SUDO=""
     mkdir -p "$HELIX_SYSTEMD_UNIT_DIR" "$HELIX_INIT_D_DIR"
@@ -94,9 +94,7 @@ make_kiosk_install() { # dir
 
 called() { grep -qs "^$1" "$BATS_TEST_TMPDIR/calls.log"; }
 
-# ---------------------------------------------------------------------------
 # Flags
-# ---------------------------------------------------------------------------
 
 @test "--desktop and --kiosk set the flavour flag" {
     parse_installer_args --desktop
@@ -146,9 +144,7 @@ called() { grep -qs "^$1" "$BATS_TEST_TMPDIR/calls.log"; }
     contains "--kiosk" "$output"
 }
 
-# ---------------------------------------------------------------------------
 # Precedence: flag > existing install > ask or infer
-# ---------------------------------------------------------------------------
 
 @test "a flag outranks the install on disk, both ways" {
     make_desktop_install
@@ -338,9 +334,7 @@ called() { grep -qs "^$1" "$BATS_TEST_TMPDIR/calls.log"; }
     [ "$(x86_flavour_plan_text)" = "kiosk, takes over the screen (no desktop session found)" ]
 }
 
-# ---------------------------------------------------------------------------
 # Paths, download and validation
-# ---------------------------------------------------------------------------
 
 @test "the desktop root is under the XDG data dir, never ~/helixscreen" {
     [ "$(desktop_install_root)" = "$HOME/.local/share/helixscreen" ]
@@ -374,7 +368,7 @@ called() { grep -qs "^$1" "$BATS_TEST_TMPDIR/calls.log"; }
     [ "$(get_download_platform x86-desktop)" = x86-desktop ]
     [ "$(helix_self_update_asset x86-desktop)" = helixscreen-x86-desktop.zip ]
     _ensure_manifest() { return 1; }
-    local zip_filename tar_filename zip_r2 tar_r2 zip_gh tar_gh zip_http tar_http zip_sha tar_sha manifest_ok
+    local zip_filename tar_filename zip_r2 tar_r2 zip_gh tar_gh tar_http zip_sha tar_sha manifest_ok
     _release_candidates v1.2.3 "$(get_release_platform x86-desktop)"
     [ "$zip_filename" = helixscreen-x86-desktop.zip ]
     [ "$tar_filename" = helixscreen-x86-desktop-v1.2.3.tar.gz ]
@@ -443,9 +437,7 @@ called() { grep -qs "^$1" "$BATS_TEST_TMPDIR/calls.log"; }
     [ "$(plan_adds_line)" = "app menu entry" ]
 }
 
-# ---------------------------------------------------------------------------
 # The whole install, from a --local archive
-# ---------------------------------------------------------------------------
 
 # Run main() as an x86 box whose init system is whatever the test host has.
 run_main() {
@@ -541,9 +533,7 @@ make_archive() { # asset name
     desktop_root_is_ours "$DESK"
 }
 
-# ---------------------------------------------------------------------------
 # Uninstall
-# ---------------------------------------------------------------------------
 
 @test "--uninstall finds the desktop install with no flags and removes only it" {
     make_desktop_install

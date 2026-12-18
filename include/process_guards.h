@@ -2,7 +2,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include <cstddef>
 #include <string>
+#include <string_view>
+#include <vector>
 
 namespace helix {
 
@@ -27,14 +30,36 @@ void clear_crash_marker(const std::string& path) noexcept;
 /// Path of the crash-restart marker, in the writable config dir.
 const std::string& crash_marker_path();
 
-/// Record a start at @p now_epoch (seconds) in the marker file at @p marker_path and
-/// report whether enough recent starts accumulated to be a crash loop. A loop
-/// removes the marker, sets RuntimeConfig::crash_loop_safe_mode for this run and
-/// returns true; otherwise the start is appended.
-bool record_start_and_check_crash_loop(const std::string& marker_path, long long now_epoch);
+/// Starts within kCrashRestartWindowSec of each other that make a crash loop.
+inline constexpr size_t kCrashRestartMax = 3;
+inline constexpr long long kCrashRestartWindowSec = 120;
 
-/// record_start_and_check_crash_loop() against the real marker and clock. A no-op
-/// in test mode, where automation relaunches the binary rapidly by design.
+/// One recorded start: the kernel boot it ran in and its seconds since that boot.
+struct CrashLoopStart {
+    std::string boot_id;
+    long long since_boot = 0;
+};
+
+/// The starts in @p marker_text (one "<boot_id> <seconds since boot>" line each)
+/// that count toward a crash loop now: same boot as @p boot_id and at most
+/// kCrashRestartWindowSec before @p now_since_boot. A start from another boot, one
+/// later than now, and any line that does not parse are dropped. Wall-clock time
+/// is never used: boards without an RTC read the same date at every power-on.
+std::vector<CrashLoopStart> recent_starts_this_boot(std::string_view marker_text,
+                                                    std::string_view boot_id,
+                                                    long long now_since_boot);
+
+/// Record a start in boot @p boot_id at @p now_since_boot (seconds since boot) in the
+/// marker file at @p marker_path and report whether enough recent starts in this boot
+/// accumulated to be a crash loop. A loop removes the marker, sets
+/// RuntimeConfig::crash_loop_safe_mode for this run and returns true; otherwise the
+/// start is appended.
+bool record_start_and_check_crash_loop(const std::string& marker_path, std::string_view boot_id,
+                                       long long now_since_boot);
+
+/// record_start_and_check_crash_loop() against the real marker, boot id and boot
+/// clock. A no-op in test mode, where automation relaunches the binary rapidly by
+/// design.
 void crash_loop_detected_and_record();
 
 /// Promote any surviving GPU 3D / GPU blur crash-loop guard file to a persistent

@@ -55,6 +55,26 @@ std::optional<AxisKeypadParams> keypad_params_for_axis(const AxisBounds& bounds,
 bool z_direction_blocked(bool z_homed, bool bounds_known, double z, double z_min, double z_max,
                          double direction_mm);
 
+/// Segments the home bar shows with both All and XY: All, X, Y, XY and Z.
+inline constexpr int kHomeBarSegmentsWithXy = 5;
+
+/// Which of the Motion home bar's optional segments show. X, Y and Z follow
+/// the printer's individual-homing capability on their own.
+struct HomeBarSegments {
+    bool all = true;
+    bool xy = false;
+};
+
+/**
+ * @brief The Motion home bar's All and XY segments for a bar @p bar_content_w px wide.
+ *
+ * A printer that homes every axis together shows All alone. Otherwise all five
+ * show when each keeps at least @p min_segment_w (touch_target_min); a narrower
+ * bar drops All, which the jog pad's center button already does, and keeps XY.
+ */
+HomeBarSegments motion_home_bar_segments(bool individual_xyz_homing, int32_t bar_content_w,
+                                         int32_t min_segment_w);
+
 /// A block's size in px.
 struct BlockSize {
     int w = 0;
@@ -87,9 +107,6 @@ struct JogLayoutFit {
  */
 JogLayoutFit jog_layout_fit(MotionLayout layout, bool portrait, int box_w, int box_h, int gap,
                             int step_h, int step_count, int min_key);
-
-enum class JogMode { Fine = 0, Coarse = 1, Turbo = 2 };
-constexpr int kJogModeCount = 3;
 
 // Inner/outer distance pair for each mode. Labels are owned buffers so the
 // struct can travel by value out of the settings lookup.
@@ -176,7 +193,7 @@ class MotionPanel : public OverlayBase {
     MotionPanel();
     ~MotionPanel() override;
 
-    // === OverlayBase interface ===
+    // OverlayBase interface
     void init_subjects() override;
     void deinit_subjects();
     void register_callbacks() override;
@@ -192,12 +209,17 @@ class MotionPanel : public OverlayBase {
         return "Motion Panel";
     }
 
-    // === Lifecycle hooks ===
+    // Lifecycle hooks
     void on_activate() override;
     void on_deactivating(DeactivateReason reason) override;
+    /// Deactivating stops a hold-repeat and forgets the move ack; a sent move
+    /// still runs. Nothing is sent or cancelled on the printer.
+    [[nodiscard]] bool rebuild_safe() const override {
+        return true;
+    }
     void on_ui_destroyed() override;
 
-    // === Public API ===
+    // Public API
     lv_obj_t* get_panel() const {
         return overlay_root_;
     }
@@ -285,6 +307,10 @@ class MotionPanel : public OverlayBase {
     /// widget's plate raises it too.
     static void notify_part_too_tall();
 
+    /// The notice for a Z jog refused for ending below Z 0 (helix::z_jog_below_floor).
+    /// The home Toolhead widget's Z step raises it too.
+    static void notify_z_jog_floor();
+
     /// Bed tab: one pointer event at @p screen_point on the touch surface
     /// @p area. A tap moves on release to the press point; travel past a few
     /// px makes it a drag, and the head follows the finger (latest target
@@ -299,6 +325,10 @@ class MotionPanel : public OverlayBase {
     /// (jog_layout_fit()). `root` is the layout component's view; its
     /// SIZE_CHANGED event calls this, and so does a change in the step count.
     void fit_jog_layout(lv_obj_t* root);
+
+    /// Measure @p bar, a home_axis_bar, and publish its segments
+    /// (motion_home_bar_segments()). Its SIZE_CHANGED event calls this.
+    void fit_home_bar(lv_obj_t* bar);
 
     /// Bed tab: draw the reference grid and the print's outlines on the plate
     /// (its DRAW_MAIN hook).
@@ -339,8 +369,13 @@ class MotionPanel : public OverlayBase {
     helix::Subject motion_x_homed_{};
     helix::Subject motion_y_homed_{};
     helix::Subject motion_z_homed_{};
-    helix::Subject motion_all_homed_{};   ///< the home bar's All segment
-    helix::Subject motion_home_bar_xy_{}; ///< 0: the bar is too narrow for XY
+    helix::Subject motion_all_homed_{};    ///< the home bar's All segment
+    helix::Subject motion_xy_homed_{};     ///< the home bar's XY segment
+    helix::Subject motion_home_bar_all_{}; ///< 1: the home bar shows All
+    helix::Subject motion_home_bar_xy_{};  ///< 1: the home bar shows XY
+    int32_t home_bar_content_w_ = 0;       ///< the home bar's last measured content width
+    /// Publish motion_home_bar_segments() for the last measured width.
+    void apply_home_bar_segments();
     // Z button limit state (1=render disabled): a further move in that
     // button's G-code direction is impossible. up/down are screen directions,
     // the bed_moves inversion inside update_z_button_blocked() maps them.
@@ -474,6 +509,7 @@ class MotionPanel : public OverlayBase {
     ObserverGuard coordinate_mode_observer_;
     ObserverGuard language_observer_;
     ObserverGuard bed_moves_observer_;
+    ObserverGuard individual_homing_observer_;
     ObserverGuard homed_axes_observer_;
     ObserverGuard jog_ready_observer_;
     ObserverGuard layout_observer_;
@@ -537,3 +573,9 @@ class MotionPanel : public OverlayBase {
 inline MotionPanel& get_global_motion_panel() {
     return helix::lazy_global<MotionPanel>("MotionPanel");
 }
+
+/// Open the Motion overlay on @p parent_screen. Nothing opens while the Controls
+/// panel on screen already shows Motion in its ultrawide side band.
+namespace helix {
+void open_motion_panel(lv_obj_t* parent_screen);
+} // namespace helix

@@ -29,6 +29,7 @@
  * costs nothing.
  */
 
+#include "../test_helpers/sample_checks.h"
 #include "gcode_ghost_sampling.h"
 
 #include <algorithm>
@@ -89,11 +90,12 @@ TEST_CASE("plan_ghost_sampling: never fewer samples than the canvas has rows",
     // and 161 samples, so a model whose projection fills the canvas has twice
     // as many rows as samples and renders as stripes. Every row the model
     // occupies must be able to get ink.
+    helix::test::SampleChecks samples;
     for (int total = 1; total <= kRows * 8; ++total) {
         auto plan = plan_ghost_sampling(total, /*streaming=*/true, kRows);
-        CAPTURE(total);
-        REQUIRE(plan.count >= std::min(total, ghost_sample_budget(kRows)));
+        SAMPLE_REQUIRE(samples, plan.count >= std::min(total, ghost_sample_budget(kRows)), total);
     }
+    samples.done(kRows * 8);
     // The boundary the ceil version got wrong, called out by name.
     CHECK(plan_ghost_sampling(kRows + 1, true, kRows).count == kRows + 1);
 }
@@ -103,14 +105,16 @@ TEST_CASE("plan_ghost_sampling: the budget holds for every size in a dense sweep
     // The bound is a ceil-of-a-ceil, which is exactly where an off-by-one
     // would hide. Sweep every size across the first few multiples of the
     // budget rather than trusting the round numbers above.
+    helix::test::SampleChecks samples;
     for (int total = 1; total <= kRows * 8; ++total) {
         auto plan = plan_ghost_sampling(total, /*streaming=*/true, kRows);
         CAPTURE(total);
-        REQUIRE(plan.step >= 1);
-        REQUIRE(plan.count > 0);
-        REQUIRE(plan.count <= total);
-        REQUIRE(plan.count < ghost_sample_budget(kRows) * 2);
+        SAMPLE_REQUIRE(samples, plan.step >= 1, total);
+        SAMPLE_REQUIRE(samples, plan.count > 0, total);
+        SAMPLE_REQUIRE(samples, plan.count <= total, total);
+        SAMPLE_REQUIRE(samples, plan.count < ghost_sample_budget(kRows) * 2, total);
     }
+    samples.done(4 * kRows * 8);
 }
 
 TEST_CASE("plan_ghost_sampling: sampling spans the full height of the model",
@@ -183,12 +187,10 @@ TEST_CASE("plan_ghost_sampling: an unsized canvas still yields a usable stride",
     CHECK(plan.count < kGhostMinSampledLayers * 2);
 }
 
-// ---------------------------------------------------------------------------
 // The model's own Z extent, not the canvas, bounds useful work in FRONT view.
 // A layer moves dz * cos(45deg) * scale rows up the screen, so a flat plate
 // spans a few dozen rows however tall the canvas is, and every layer between
 // two samples one row apart is painted over by the next.
-// ---------------------------------------------------------------------------
 
 using helix::gcode::front_view_z_rows;
 using helix::gcode::ghost_model_budget;

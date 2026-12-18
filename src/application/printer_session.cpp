@@ -48,6 +48,8 @@
 #include "led/led_auto_state.h"
 #include "led/led_controller.h"
 #include "light_button_config.h"
+#include "light_hold_service.h"
+#include "material_z_offset_state.h"
 #include "memory_monitor.h"
 #include "mock_performance_source.h"
 #include "moonraker_api.h"
@@ -71,6 +73,7 @@
 #include "sound_manager.h"
 #include "spoolman_active_spool_sync.h"
 #include "spoolman_catalog_search.h"
+#include "standalone_dryer.h"
 #include "subject_initializer.h"
 #include "system/crash_handler.h"
 #include "system/crash_history.h"
@@ -254,7 +257,7 @@ bool PrinterSession::init_moonraker() {
 
     set_moonraker_manager(m_moonraker.get());
 
-    // Discovery callbacks on the client update the API's hardware_ and run
+    // Discovery callbacks on the client hand each pass to PrinterState and run
     // the discovery pipeline.
     setup_discovery_callbacks();
 
@@ -270,6 +273,11 @@ bool PrinterSession::init_moonraker() {
         std::make_unique<BedOccupancyState>(get_printer_state(), m_history_manager.get());
     m_bed_occupancy_state->init_subjects();
     set_bed_occupancy_state(m_bed_occupancy_state.get());
+
+    // Holds the chamber light after a stopped print, and runs service mode
+    m_light_hold_service = std::make_unique<LightHoldService>(get_printer_state());
+    m_light_hold_service->init_subjects();
+    set_light_hold_service(m_light_hold_service.get());
 
     m_job_queue_state = std::make_unique<JobQueueState>(m_moonraker->api(), get_moonraker_client());
     m_job_queue_state->init_subjects();
@@ -415,21 +423,19 @@ void PrinterSession::setup_discovery_callbacks() {
 
 #if HELIX_HAS_PLUGINS
     // Moonraker pushes notify_filelist_changed for every file operation in
-    // every root; only the plugin folder may cost a sync. The predicate is
-    // pure and runs on the WebSocket thread, the sync request hops to the
+    // every root and notify_update_response for every update line; only a
+    // plugin-folder change or a finished update may cost a sync. The predicates
+    // are pure and run on the WebSocket thread, the sync request hops to the
     // main thread through the lifetime token (unregistered in both teardowns
     // before the driver dies).
     {
         auto token = m_async.token();
-        client->register_method_callback(
-            "notify_filelist_changed", "PluginSync", [token, app](const nlohmann::json& msg) {
-                if (!helix::plugin::is_plugin_filelist_change(msg))
-                    return;
-                token.defer("PrinterSession::plugin_filelist_changed", [app]() {
-                    if (app->m_plugin_sync)
-                        app->m_plugin_sync->request_sync();
-                });
+        helix::plugin::watch_plugin_changes(*client, [token, app]() {
+            token.defer("PrinterSession::plugin_change", [app]() {
+                if (app->m_plugin_sync)
+                    app->m_plugin_sync->request_sync();
             });
+        });
     }
 
     // Plugin subscriptions ride the app's union subscription. The provider is a free
@@ -439,10 +445,7 @@ void PrinterSession::setup_discovery_callbacks() {
 #endif
 
     helix::wire_discovery(*api, *client,
-                          {m_hw_changes, [app] { return !app->m_host.shutdown_complete; },
-                           // A new discovery cycle re-arms the once-per-connection targeted
-                           // hardware-reconfig wizard guard, so a reconnect can re-offer it.
-                           [app] { app->m_prompter.begin_discovery_cycle(); },
+                          {m_hw_changes, [app] { return !app->m_host.shutdown_complete; }, nullptr,
                            [app](helix::DiscoveryContext& ctx) {
 #if HELIX_HAS_PLUGINS
                                // Every connect and reconnect re-syncs the plugin folder: it may
@@ -487,8 +490,10 @@ bool PrinterSession::connect_moonraker() {
 
     std::string moonraker_url;
     std::string http_base_url;
+    moonraker_auth::Credential credential;
 
     if (has_cli_url) {
+        credential = helix::active_printer_credential();
         moonraker_url = m_host.args.moonraker_url;
         std::string host_port = moonraker_url.substr(5);
         auto ws_pos = host_port.find("/websocket");
@@ -501,8 +506,9 @@ bool PrinterSession::connect_moonraker() {
         // local Moonraker.
         const std::string default_host =
             get_runtime_config()->should_mock_moonraker() ? "" : "localhost";
-        moonraker_url = helix::active_printer_ws_url(default_host);
-        http_base_url = helix::active_printer_http_url(default_host);
+        credential = helix::active_printer_credential(default_host);
+        moonraker_url = helix::ws_url_for(credential);
+        http_base_url = helix::http_url_for(credential);
     }
 
     // Discovery callbacks are already registered (setup_discovery_callbacks in init_moonraker).
@@ -512,7 +518,7 @@ bool PrinterSession::connect_moonraker() {
 
     // The manager's connect sets the API's HTTP base URL; discovery starts on its own once
     // the socket is up.
-    if (!helix::connect_printer(*m_moonraker, moonraker_url, http_base_url)) {
+    if (!helix::connect_printer(*m_moonraker, credential, moonraker_url, http_base_url)) {
         return false;
     }
 
@@ -618,7 +624,7 @@ bool PrinterSession::rebuild() {
 }
 
 // The one ordered teardown behind both soft restart (PrinterSwitch: the process and LVGL
-// stay alive, init_printer_state() rebuilds afterwards) and shutdown() (ProcessExit:
+// stay alive, rebuild() rebuilds afterwards) and shutdown() (ProcessExit:
 // lv_deinit() frees every widget and the process ends). Steps that differ are guarded by
 // `exiting` and say why; everything else runs identically in both scopes. Subjects stay
 // alive until StaticSubjectRegistry::deinit_all() so ObserverGuards can call
@@ -659,6 +665,9 @@ void PrinterSession::teardown_printer_scope(TeardownScope scope, DisplayManager*
     // Backends speak last while the client can still send: an operation left running
     // (a calibration holding the heaters) is ended on the printer, not abandoned there.
     AmsState::instance().before_disconnect();
+    if (m_light_hold_service) {
+        m_light_hold_service->before_disconnect();
+    }
     if (m_subjects) {
         m_subjects->before_disconnect();
     }
@@ -684,6 +693,7 @@ void PrinterSession::teardown_printer_scope(TeardownScope scope, DisplayManager*
     set_moonraker_client(nullptr);
     set_job_queue_state(nullptr);     // the object itself dies after deinit_all(), below
     set_bed_occupancy_state(nullptr); // likewise
+    set_light_hold_service(nullptr);  // likewise
     set_print_history_manager(nullptr);
     set_temperature_history_manager(nullptr);
 
@@ -719,7 +729,7 @@ void PrinterSession::teardown_printer_scope(TeardownScope scope, DisplayManager*
     // The watcher and the driver hold host references, and the driver's filelist handler
     // must not outlive the driver it feeds.
     if (m_moonraker && m_moonraker->client()) {
-        m_moonraker->client()->unregister_method_callback("notify_filelist_changed", "PluginSync");
+        helix::plugin::unwatch_plugin_changes(*m_moonraker->client());
         // Before the plugin host goes: the registry's union stops being consulted, so
         // the refresh the unload-time clears schedule shrinks the subscription back to
         // app objects instead of growing it.
@@ -757,6 +767,10 @@ void PrinterSession::teardown_printer_scope(TeardownScope scope, DisplayManager*
 
     // Unsubscribe bed mesh, power device and sensor state
     helix::BedMeshState::instance().detach();
+    // A save or file search still waiting on the old printer must never reach
+    // the next one, nor the api about to be destroyed.
+    helix::material_zoffset::MaterialZOffsetState::instance().reset_printer_scope();
+    helix::standalone_dryer::StandaloneDryerRegistry::instance().reset_printer_scope();
     if (m_moonraker && m_moonraker->api()) {
         helix::PowerDeviceState::instance().unsubscribe(*m_moonraker->api());
         helix::SensorState::instance().unsubscribe(*m_moonraker->api());
@@ -772,7 +786,7 @@ void PrinterSession::teardown_printer_scope(TeardownScope scope, DisplayManager*
     AmsState::instance().clear_backends();
 
     // Drain deferred UI callbacks BEFORE destroying panels. observe<int> and
-    // observe<const char*> defer via ui_queue_update(), so queued callbacks may hold
+    // observe<const char*> defer via queue_update(), so queued callbacks may hold
     // `this` pointers to living panels; running them after m_panels.reset() is a
     // use-after-free.
     helix::ui::update_queue_shutdown();
@@ -847,6 +861,7 @@ void PrinterSession::teardown_printer_scope(TeardownScope scope, DisplayManager*
     // object; before m_moonraker.reset() so client unregistration works.
     m_job_queue_state.reset();
     m_bed_occupancy_state.reset();
+    m_light_hold_service.reset();
 
     if (exiting) {
         // Destroy runtime CJK fonts before LVGL shutdown
@@ -886,7 +901,7 @@ void PrinterSession::teardown_printer_scope(TeardownScope scope, DisplayManager*
     // event or callback may still be walking can corrupt LVGL's global event list
     // (#776/#190/#80); m_app_layout is also the Home widget grid, where a relayout racing
     // teardown could iterate a freed container (#983). safe_delete_subtree() detaches the
-    // tree off-screen synchronously (so the immediate init_printer_state() rebuild sees a
+    // tree off-screen synchronously (so the immediate rebuild() sees a
     // clean m_screen), forces LV_LAYOUT_NONE, and frees it asynchronously.
     if (m_app_layout) {
         helix::ui::safe_delete_subtree(m_app_layout);

@@ -23,9 +23,11 @@
 #include "../../lvgl/lvgl.h"
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/discovery_of_objects.h"
+#include "../test_helpers/sample_checks.h"
 #include "../test_helpers/temperature_history_manager_test_access.h"
 #include "../ui_test_utils.h"
 #include "core/update_queue.h"
+#include "printer_temperature_state.h"
 
 #include <atomic>
 #include <chrono>
@@ -40,9 +42,7 @@
 
 using namespace helix;
 using namespace helix::ui;
-// ============================================================================
 // Test Fixture
-// ============================================================================
 
 class TemperatureHistoryManagerTestFixture : public LVGLTestFixture {
     static bool queue_initialized;
@@ -74,9 +74,7 @@ class TemperatureHistoryManagerTestFixture : public LVGLTestFixture {
     }
 
   protected:
-    // ========================================================================
     // Temperature Subject Helpers
-    // ========================================================================
 
     /**
      * @brief Set extruder temperature via PrinterState subject
@@ -116,9 +114,7 @@ class TemperatureHistoryManagerTestFixture : public LVGLTestFixture {
         helix::ui::UpdateQueue::instance().drain();
     }
 
-    // ========================================================================
     // Wait/Polling Helpers
-    // ========================================================================
 
     /**
      * @brief Wait for sample count to reach expected value
@@ -152,9 +148,7 @@ class TemperatureHistoryManagerTestFixture : public LVGLTestFixture {
 };
 bool TemperatureHistoryManagerTestFixture::queue_initialized = false;
 
-// ============================================================================
 // Test Case 1: Initial State
-// ============================================================================
 
 TEST_CASE_METHOD(TemperatureHistoryManagerTestFixture,
                  "TemperatureHistoryManager starts with no samples", "[temperature_history]") {
@@ -167,9 +161,7 @@ TEST_CASE_METHOD(TemperatureHistoryManagerTestFixture,
     REQUIRE(manager_->get_samples("heater_bed").empty());
 }
 
-// ============================================================================
 // Test Case 2: Heater Discovery
-// ============================================================================
 
 TEST_CASE_METHOD(TemperatureHistoryManagerTestFixture,
                  "TemperatureHistoryManager returns known heater names", "[temperature_history]") {
@@ -189,9 +181,7 @@ TEST_CASE_METHOD(TemperatureHistoryManagerTestFixture,
     REQUIRE(has_bed);
 }
 
-// ============================================================================
 // Test Case 3: Sample Collection from Subject
-// ============================================================================
 
 TEST_CASE_METHOD(TemperatureHistoryManagerTestFixture,
                  "TemperatureHistoryManager stores sample when temperature subject changes",
@@ -215,9 +205,7 @@ TEST_CASE_METHOD(TemperatureHistoryManagerTestFixture,
     REQUIRE(samples[0].timestamp_ms <= now_ms());
 }
 
-// ============================================================================
 // Test Case 4: Throttling (1Hz max)
-// ============================================================================
 
 TEST_CASE_METHOD(TemperatureHistoryManagerTestFixture,
                  "TemperatureHistoryManager throttles rapid updates to 1Hz",
@@ -250,9 +238,7 @@ TEST_CASE_METHOD(TemperatureHistoryManagerTestFixture,
     REQUIRE(manager_->get_sample_count("extruder") == 2);
 }
 
-// ============================================================================
 // Test Case 5: Circular Buffer Eviction
-// ============================================================================
 
 TEST_CASE_METHOD(TemperatureHistoryManagerTestFixture,
                  "TemperatureHistoryManager evicts oldest samples at HISTORY_SIZE",
@@ -260,12 +246,14 @@ TEST_CASE_METHOD(TemperatureHistoryManagerTestFixture,
     // Given: we fill the buffer with kHistorySize samples
     int64_t base_ts = now_ms();
 
+    helix::test::SampleChecks fill;
     for (int i = 0; i < TemperatureHistoryManager::kHistorySize; ++i) {
         int64_t ts = base_ts + (i * TemperatureHistoryManager::kSampleIntervalMs);
         bool stored = TemperatureHistoryManagerTestAccess::add_sample(*manager_, "extruder",
                                                                       2000 + i, 2100, ts);
-        REQUIRE(stored);
+        SAMPLE_REQUIRE(fill, stored, i);
     }
+    fill.done(TemperatureHistoryManager::kHistorySize);
 
     REQUIRE(manager_->get_sample_count("extruder") == TemperatureHistoryManager::kHistorySize);
 
@@ -292,9 +280,7 @@ TEST_CASE_METHOD(TemperatureHistoryManagerTestFixture,
     REQUIRE(samples.front().temp_deci == 2001); // Second sample is now first
 }
 
-// ============================================================================
 // Test Case 6: Multi-Heater Isolation
-// ============================================================================
 
 TEST_CASE_METHOD(TemperatureHistoryManagerTestFixture,
                  "TemperatureHistoryManager maintains separate history per heater",
@@ -321,9 +307,7 @@ TEST_CASE_METHOD(TemperatureHistoryManagerTestFixture,
     REQUIRE(bed_samples[0].temp_deci == 600);
 }
 
-// ============================================================================
 // Test Case 7: Observer Notification
-// ============================================================================
 
 TEST_CASE_METHOD(TemperatureHistoryManagerTestFixture,
                  "TemperatureHistoryManager notifies observers when samples stored",
@@ -360,9 +344,7 @@ TEST_CASE_METHOD(TemperatureHistoryManagerTestFixture,
     }
 }
 
-// ============================================================================
 // Test Case 8: Observer Removal
-// ============================================================================
 
 TEST_CASE_METHOD(TemperatureHistoryManagerTestFixture,
                  "TemperatureHistoryManager stops notifying removed observers",
@@ -390,9 +372,7 @@ TEST_CASE_METHOD(TemperatureHistoryManagerTestFixture,
     REQUIRE(callback_count.load() == 1);
 }
 
-// ============================================================================
 // Test Case 9: Time-Range Query
-// ============================================================================
 
 TEST_CASE_METHOD(TemperatureHistoryManagerTestFixture,
                  "TemperatureHistoryManager filters samples by timestamp",
@@ -428,9 +408,7 @@ TEST_CASE_METHOD(TemperatureHistoryManagerTestFixture,
     REQUIRE(all.size() == 4);
 }
 
-// ============================================================================
 // Test Case 10: Thread Safety Smoke Test
-// ============================================================================
 
 TEST_CASE_METHOD(TemperatureHistoryManagerTestFixture,
                  "TemperatureHistoryManager handles concurrent reads and writes",
@@ -489,9 +467,7 @@ TEST_CASE_METHOD(TemperatureHistoryManagerTestFixture,
     REQUIRE(static_cast<int>(final_samples.size()) == final_count);
 }
 
-// ============================================================================
 // Test Case: Unknown Heater Returns Empty
-// ============================================================================
 
 TEST_CASE_METHOD(TemperatureHistoryManagerTestFixture,
                  "TemperatureHistoryManager returns empty for unknown heater",
@@ -505,9 +481,7 @@ TEST_CASE_METHOD(TemperatureHistoryManagerTestFixture,
     REQUIRE(manager_->get_samples_since(unknown, 0).empty());
 }
 
-// ============================================================================
 // Test Case: Multiple Observers
-// ============================================================================
 
 TEST_CASE_METHOD(TemperatureHistoryManagerTestFixture,
                  "TemperatureHistoryManager notifies all registered observers",
@@ -542,9 +516,7 @@ TEST_CASE_METHOD(TemperatureHistoryManagerTestFixture,
     REQUIRE(callback2_count.load() == 2); // Incremented
 }
 
-// ============================================================================
 // Test Case: Per-Extruder Recording (multi-tool changers)
-// ============================================================================
 //
 // A tool changer exposes extruder, extruder1..extruderN. Each one needs its own
 // history bucket keyed by its real Klipper name, because TempGraphController's
@@ -655,9 +627,7 @@ TEST_CASE_METHOD(TemperatureHistoryManagerTestFixture,
     }
 }
 
-// ============================================================================
 // #1348: rejected samples are logged per state transition, not per sample
-// ============================================================================
 
 TEST_CASE_METHOD(TemperatureHistoryManagerTestFixture,
                  "TemperatureHistoryManager bounds logging for a permanently open thermistor",

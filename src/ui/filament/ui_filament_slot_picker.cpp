@@ -4,6 +4,7 @@
 
 #include "ui_utils.h"
 
+#include "ams_lane_state.h"
 #include "core/subject.h"
 #include "filament_chip_model.h"
 #include "filament_variants.h"
@@ -59,14 +60,16 @@ IndexedSubjectPool s_row_colors{"filament_picker_row", IndexedSubjectPool::Type:
                                 "_colors"};
 IndexedSubjectPool s_row_finish{"filament_picker_row", IndexedSubjectPool::Type::String, 32,
                                 "_finish"};
+IndexedSubjectPool s_row_translucent{"filament_picker_row", IndexedSubjectPool::Type::Int, 0,
+                                     "_translucent"};
 IndexedSubjectPool s_row_selected{"filament_picker_row", IndexedSubjectPool::Type::Int, 0,
                                   "_selected"};
-IndexedSubjectPool s_row_empty{"filament_picker_row", IndexedSubjectPool::Type::Int, 0, "_empty"};
+IndexedSubjectPool s_row_lane{"filament_picker_row", IndexedSubjectPool::Type::Int, 0, "_lane"};
 IndexedSubjectPool s_row_warn{"filament_picker_row", IndexedSubjectPool::Type::Int, 0, "_warn"};
 
-IndexedSubjectPool* const s_pools[] = {&s_row_label,    &s_row_material, &s_row_reason,
-                                       &s_row_color,    &s_row_colors,   &s_row_finish,
-                                       &s_row_selected, &s_row_empty,    &s_row_warn};
+IndexedSubjectPool* const s_pools[] = {
+    &s_row_label,  &s_row_material, &s_row_reason, &s_row_color, &s_row_colors,
+    &s_row_finish, &s_row_selected, &s_row_lane,   &s_row_warn,  &s_row_translucent};
 
 /// The picker on screen; the XML callbacks are global, so they reach it here.
 FilamentSlotPicker* s_shown = nullptr;
@@ -119,9 +122,7 @@ FilamentSlotPicker::~FilamentSlotPicker() {
     hide();
 }
 
-// ============================================================================
 // Show / Hide
-// ============================================================================
 
 void FilamentSlotPicker::show(lv_obj_t* parent, lv_obj_t* trigger, int tool_index,
                               const std::string& expected_material,
@@ -218,13 +219,16 @@ void FilamentSlotPicker::publish(const Options& options, const std::vector<std::
     for (std::size_t k = 0; k < rows_.size(); ++k) {
         const helix::AvailableSlot& slot = slots_[rows_[k]];
         s_row_label.set_string(k, helix::slot_row_label(slot, slots_));
-        s_row_material.set_string(k, slot.is_empty ? std::string(lv_tr("Empty")) : slot.material);
+        const helix::ui::LaneState lane = helix::ui::lane_state_of(slot.is_empty, slot.ghost);
+        s_row_material.set_string(
+            k, lane == helix::ui::LaneState::Empty ? std::string(lv_tr("Empty")) : slot.material);
         s_row_reason.set_string(k, k < reasons.size() ? reasons[k] : std::string{});
         s_row_color.set_color(k, slot.color_rgb);
         s_row_colors.set_string(k, slot.multi_color_hexes);
         s_row_finish.set_string(k, helix::filament_finish_name(slot.finish));
+        s_row_translucent.set_int(k, slot.translucent ? 1 : 0);
         s_row_selected.set_int(k, same_slot(slot, current_selection_) ? 1 : 0);
-        s_row_empty.set_int(k, slot.is_empty ? 1 : 0);
+        s_row_lane.set_int(k, static_cast<int>(lane));
         s_row_warn.set_int(
             k, !slot.is_empty && !expected_material_.empty() && !slot.material.empty() &&
                        !helix::FilamentMapper::materials_match(expected_material_, slot.material)
@@ -254,9 +258,7 @@ void FilamentSlotPicker::hide() {
     spdlog::debug("[FilamentSlotPicker] Hidden");
 }
 
-// ============================================================================
 // Taps
-// ============================================================================
 
 void FilamentSlotPicker::row_cb(lv_event_t* e) {
     // The row's choice: its index, or "auto", "extra", "cancel".
@@ -303,16 +305,13 @@ void FilamentSlotPicker::select(const Selection& sel) {
     }
 }
 
-// ============================================================================
 // Positioning
-// ============================================================================
 
 void FilamentSlotPicker::fit_card_width(lv_obj_t* card) {
     // Rows fill the card (width 100%), and a percentage child gives a
     // content-sized parent nothing to measure. Lay the children out at their
     // natural width once, take the card's width from that, then let them fill
-    // it again. The card never runs past the screen less a margin each side;
-    // a row wider than that ellipsizes its label.
+    // it again. The card never runs past the screen less a margin each side.
     // A growing label claims only leftover space, so it adds nothing to a
     // content-sized row; it stops growing for the measure.
     std::vector<lv_obj_t*> filled;
@@ -326,23 +325,69 @@ void FilamentSlotPicker::fit_card_width(lv_obj_t* card) {
     if (lv_obj_t* rows = lv_obj_find_by_name(card, "filament_picker_rows")) {
         collect(rows);
     }
-    std::vector<std::pair<lv_obj_t*, uint8_t>> grown;
+    // Each slot row's position label and material, which line up as columns.
+    struct RowColumns {
+        lv_obj_t* label;
+        lv_obj_t* material;
+        lv_obj_t* reason;
+        uint8_t label_grow;
+    };
+    std::vector<RowColumns> columns;
     for (lv_obj_t* child : filled) {
         lv_obj_set_width(child, LV_SIZE_CONTENT);
-        if (lv_obj_t* label = lv_obj_find_by_name(child, "slot_label")) {
-            grown.emplace_back(label, lv_obj_get_style_flex_grow(label, LV_PART_MAIN));
-            lv_obj_set_flex_grow(label, 0);
+        lv_obj_t* label = lv_obj_find_by_name(child, "slot_label");
+        if (!label) {
+            continue;
+        }
+        columns.push_back({label, lv_obj_find_by_name(child, "slot_material"),
+                           lv_obj_find_by_name(child, "slot_reason"),
+                           static_cast<uint8_t>(lv_obj_get_style_flex_grow(label, LV_PART_MAIN))});
+        lv_obj_set_flex_grow(label, 0);
+    }
+    lv_obj_update_layout(card);
+
+    // Every row's label and material take the widest one's width, so the
+    // material and the reason after it start at one x on every row. The width
+    // is measured from the text the rows show, so it follows the breakpoint's
+    // font and the translation.
+    int32_t label_w = 0;
+    int32_t material_w = 0;
+    for (const RowColumns& c : columns) {
+        label_w = std::max(label_w, lv_obj_get_width(c.label));
+        if (c.material) {
+            material_w = std::max(material_w, lv_obj_get_width(c.material));
+        }
+    }
+    for (const RowColumns& c : columns) {
+        lv_obj_set_width(c.label, label_w);
+        if (c.material) {
+            lv_obj_set_width(c.material, material_w);
         }
     }
     lv_obj_update_layout(card);
+
     const int32_t margin = theme_manager_get_spacing("space_md");
     const int32_t max_w = LV_HOR_RES - 2 * margin;
     const int32_t natural_w = lv_obj_get_width(card);
     for (lv_obj_t* child : filled) {
         lv_obj_set_width(child, LV_PCT(100));
     }
-    for (const auto& [label, grow] : grown) {
-        lv_obj_set_flex_grow(label, grow);
+    const bool columns_fit = natural_w <= max_w;
+    for (const RowColumns& c : columns) {
+        if (columns_fit) {
+            // The reason takes a shorter row's leftover, keeping the columns
+            // before it in place.
+            if (c.reason) {
+                lv_obj_set_flex_grow(c.reason, 1);
+            }
+        } else {
+            // Too wide for the screen: the label shrinks and ellipsizes instead.
+            lv_obj_set_width(c.label, LV_SIZE_CONTENT);
+            lv_obj_set_flex_grow(c.label, c.label_grow);
+            if (c.material) {
+                lv_obj_set_width(c.material, LV_SIZE_CONTENT);
+            }
+        }
     }
     lv_obj_set_width(card, std::min(natural_w, max_w));
 }
@@ -353,7 +398,6 @@ void FilamentSlotPicker::position_card(lv_obj_t* card) {
     int32_t card_h = lv_obj_get_height(card);
     int32_t card_w = lv_obj_get_width(card);
 
-    // Get trigger position in screen coordinates
     lv_area_t trigger_area;
     lv_obj_get_coords(trigger_, &trigger_area);
 

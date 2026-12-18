@@ -1,0 +1,85 @@
+name: Docker Image
+
+# Builds the home-server image (docker/Dockerfile.homeserver) and starts it once, so a
+# broken Dockerfile, entrypoint or compose file shows up in the PR that breaks it.
+# Nothing is published from here: the release workflow's homeserver-image job pushes the
+# image to ghcr.io on a release tag (.github/workflows/release.yml).
+
+on:
+  push:
+    branches:
+      - main
+      - "claude/**"
+      - "!claude/report-*"
+    paths:
+      - 'docker/Dockerfile.homeserver'
+      - 'docker/homeserver-entrypoint.sh'
+      - 'docker/docker-compose.homeserver.yml'
+      - '.github/workflows/docker-image.yml'
+  pull_request:
+    branches: [ main, "release/**" ]
+    paths:
+      - 'docker/Dockerfile.homeserver'
+      - 'docker/homeserver-entrypoint.sh'
+      - 'docker/docker-compose.homeserver.yml'
+      - '.github/workflows/docker-image.yml'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (startsWith(github.ref, 'refs/heads/release/') && github.sha || github.ref) }}
+  cancel-in-progress: ${{ fromJSON(github.ref != 'refs/heads/main') }}
+
+permissions:
+  contents: read
+
+jobs:
+  homeserver-image:
+    name: build and smoke-test
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          submodules: false
+
+      - name: Build the image
+        run: docker build -t helixscreen-homeserver:ci -f docker/Dockerfile.homeserver docker
+
+      - name: Entrypoint refuses to start without PRINTER_URL
+        run: |
+          set +e
+          docker run --rm helixscreen-homeserver:ci
+          rc=$?
+          echo "exit code: $rc"
+          test "$rc" -eq 64
+
+      - name: Start the container
+        # Nothing listens at the printer address: the app comes up and keeps retrying.
+        run: |
+          docker run -d --name helix -e PRINTER_URL=127.0.0.1:7125 \
+            -e PAIR_CODE=123456 -p 7130:7130 helixscreen-homeserver:ci
+
+      - name: Screen-sharing port answers
+        run: |
+          for i in $(seq 1 60); do
+            if [ "$(docker inspect -f '{{.State.Running}}' helix)" != "true" ]; then
+              echo "container exited"; docker logs helix; exit 1
+            fi
+            if curl -fsS http://127.0.0.1:7130/info; then
+              echo; exit 0
+            fi
+            sleep 1
+          done
+          echo "no answer from port 7130 after 60s"; docker logs helix; exit 1
+
+      - name: First start seeded the config volume
+        run: |
+          docker exec helix jq -e \
+            '.remote_screen.pair_secret == "123456"
+             and ([.printers[] | objects | .remote_screen.enabled] | any)' \
+            /config/settings.json
+
+      - name: Container log
+        if: always()
+        run: docker logs helix || true

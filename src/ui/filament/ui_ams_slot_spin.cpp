@@ -9,6 +9,8 @@
 #include "app_globals.h"
 #include "core/observer_factory.h"
 #include "display_settings_manager.h"
+#include "printer_motion_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "spool_spin.h"
 #include "ui/ams_drawing_utils.h"
@@ -25,7 +27,7 @@ void apply_spool_spin(AmsSlotData* data) {
         return s ? lv_subject_get_int(s) : fallback;
     };
     helix::ui::SpoolSpinInput in;
-    in.lane = data->backend_index == ams.active_backend_index() ? data->slot_index : -1;
+    in.lane = data->slot_index;
     in.current_slot = int_of(ams.get_current_slot_subject(), -1);
     in.target_slot = int_of(ams.get_pending_target_slot_subject(), -1);
     in.action = static_cast<AmsAction>(
@@ -38,13 +40,24 @@ void apply_spool_spin(AmsSlotData* data) {
         lv_subject_get_int(printer.motion_state().get_live_extruder_velocity_subject());
     in.animations_enabled = DisplaySettingsManager::instance().get_animations_enabled();
     in.reduced_effects = helix::ui::reduced_effects();
+    if (const int motion = int_of(ams.get_path_lane_motion_subject(), -1); motion >= 0) {
+        in.motion_lane = motion / 3;
+        in.motion = static_cast<LaneMotion>(motion % 3);
+    }
+    in.hidden_operation = int_of(ams.get_ams_hidden_operation_subject(), 0) != 0;
     helix::ui::ams_lane_spool_set_spin(data->lane_spool, helix::ui::decide_spool_spin(in));
 }
 
-// What else turns the spool: the print, its flow and the animations setting.
+// What else turns the spool: the print, its flow, a lane the unit moves and the animations
+// setting.
 void observe_slot_spin(AmsSlotData* data) {
     lv_obj_t* obj = data->container;
     const auto respin = [](lv_obj_t* o, int /*value*/) { apply_spool_spin(get_slot_data(o)); };
+    AmsState& ams = AmsState::instance();
+    data->lane_motion_observer =
+        observe<int>(ams.get_path_lane_motion_subject(), obj, respin, ams.get_subjects_lifetime());
+    data->hidden_operation_observer = observe<int>(ams.get_ams_hidden_operation_subject(), obj,
+                                                   respin, ams.get_subjects_lifetime());
     PrinterState& printer = get_printer_state();
     const SubjectLifetime printer_subjects = printer.get_subjects_lifetime();
     // RAW_PRINT_STATE_OK: wakes the same decision, which reads the job state above

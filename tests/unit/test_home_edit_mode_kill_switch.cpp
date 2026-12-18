@@ -28,6 +28,8 @@
 #include "input_settings_manager.h"
 #include "lock_manager.h"
 #include "lvgl_test_fixture.h"
+#include "panel_widget_manager.h"
+#include "system/usage_actions.h"
 
 #include "../catch_amalgamated.hpp"
 
@@ -100,4 +102,30 @@ TEST_CASE_METHOD(LVGLTestFixture, "home edit mode toggle gates the long-press en
         lv_obj_send_event(container, LV_EVENT_LONG_PRESSED, nullptr);
         CHECK_FALSE(HomePanelTestAccess::edit_mode_active(panel));
     }
+}
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "leaving edit mode counts a layout edit only when the layout changed",
+                 "[home][grid_edit][edit_mode][feature_actions]") {
+    using helix::usage::Action;
+    ScopedLockState lock_state;
+    ScopedInputSettings input_settings(true);
+    HomePanel& panel = get_global_home_panel();
+    lv_obj_t* container = make_long_press_container(test_screen());
+    ScopedHomePanelPage page(panel, container);
+    auto& config = helix::PanelWidgetManager::instance().get_widget_config("home");
+    const uint32_t before = helix::usage::pending(Action::HomeLayoutEdited);
+
+    lv_obj_send_event(container, LV_EVENT_LONG_PRESSED, nullptr);
+    REQUIRE(HomePanelTestAccess::edit_mode_active(panel));
+    panel.exit_grid_edit_mode();
+    CHECK(helix::usage::pending(Action::HomeLayoutEdited) == before);
+
+    lv_obj_send_event(container, LV_EVENT_LONG_PRESSED, nullptr);
+    REQUIRE(HomePanelTestAccess::edit_mode_active(panel));
+    const int added = config.add_page(config.generate_page_id());
+    REQUIRE(added >= 0);
+    panel.exit_grid_edit_mode();
+    CHECK(helix::usage::pending(Action::HomeLayoutEdited) == before + 1);
+    config.remove_page(static_cast<size_t>(added));
 }

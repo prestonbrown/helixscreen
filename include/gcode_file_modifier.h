@@ -218,9 +218,7 @@ class GCodeFileModifier {
      */
     [[nodiscard]] ModificationResult apply_streaming(const std::string& filepath);
 
-    // =========================================================================
     // Convenience methods for common operations
-    // =========================================================================
 
     /**
      * @brief Disable a detected operation by commenting it out
@@ -268,15 +266,14 @@ class GCodeFileModifier {
         const ScanResult& scan_result,
         const std::vector<std::pair<std::string, std::string>>& skip_params);
 
-    // =========================================================================
     // Static utilities
-    // =========================================================================
 
     /**
      * @brief Generate a temp file path for modified G-code
      *
      * @param original_path The original file path
-     * @return Unique temp path like /tmp/helixscreen_mod_XXXXXX.gcode
+     * @return <gcode_mod cache dir>/mod_XXXXXX_<filename>, or "" when no cache
+     *         directory is writable
      */
     [[nodiscard]] static std::string generate_temp_path(const std::string& original_path);
 

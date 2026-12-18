@@ -12,19 +12,23 @@
 #include "ui_ams_sidebar.h"
 #include "ui_ams_slot.h"
 #include "ui_button.h"
+#include "ui_bypass_spool_widget.h"
 #include "ui_endless_spool_arrows.h"
 #include "ui_filament_path_canvas.h"
 #include "ui_panel_ams.h"
 #include "ui_spool_canvas.h"
 
 #include "../test_fixtures.h"
+#include "../test_helpers/afc_wire.h"
 #include "../test_helpers/ams_state_test_access.h"
 #include "../test_helpers/backend_user_edit.h"
 #include "../test_helpers/scoped_geometry.h"
+#include "../test_helpers/u1_wire.h"
 #include "ams_backend_mock.h"
 #include "ams_state.h"
 #include "ams_types.h"
 #include "lvgl.h"
+#include "settings_manager.h"
 #include "translation_loader.h"
 
 #include <cmath>
@@ -220,7 +224,7 @@ namespace {
 
 /// Every visible sidebar action on the AMS panel at the current geometry, in
 /// every shipped language, on Happy Hare's mock (Home, Check slots), AFC's
-/// (Reset) and the Snapmaker's (Load... and Unload... for its parallel heads).
+/// (Reset) and a U1's (Load... and Unload... for its parallel heads).
 /// Each label sits inside its button and each button on screen. With
 /// @p whole_in, the languages listed must show their full text; the rest may
 /// ellipsize, inside the button.
@@ -243,11 +247,22 @@ void check_action_labels(XMLTestFixture& fx, std::initializer_list<const char*> 
 
         for (const char* backend : {"happy_hare", "afc", "snapmaker"}) {
             CAPTURE(backend);
-            auto mock = std::make_unique<AmsBackendMock>(4);
-            mock->set_afc_mode(std::strcmp(backend, "afc") == 0);
-            mock->set_snapmaker_mode(std::strcmp(backend, "snapmaker") == 0);
-            REQUIRE(mock->start().success());
-            AmsState::instance().set_backend(std::move(mock));
+            if (std::strcmp(backend, "snapmaker") == 0) {
+                auto u1 = std::make_unique<helix::test::WiredBackend<AmsBackendSnapmaker>>();
+                auto* wired = u1.get();
+                AmsState::instance().set_backend(std::move(u1));
+                REQUIRE(wired->start().success());
+                wired->fire_status(helix::test::u1_idle_frame());
+            } else if (std::strcmp(backend, "afc") == 0) {
+                auto afc = std::make_unique<helix::test::WiredBackend<AmsBackendAfc>>();
+                auto* wired = afc.get();
+                AmsState::instance().set_backend(std::move(afc));
+                helix::test::bring_up_afc(*wired, helix::test::afc_boxturtle());
+            } else {
+                auto mock = std::make_unique<AmsBackendMock>(4);
+                REQUIRE(mock->start().success());
+                AmsState::instance().set_backend(std::move(mock));
+            }
             AmsState::instance().init_subjects(true);
             AmsState::instance().sync_from_backend();
 
@@ -264,8 +279,9 @@ void check_action_labels(XMLTestFixture& fx, std::initializer_list<const char*> 
             lv_area_t screen;
             lv_obj_get_coords(fx.test_screen(), &screen);
             int checked = 0;
+            const auto* gates = AmsState::instance().get_backend()->as<IGateSelector>();
             const std::string reset_key =
-                AmsState::instance().get_backend()->as<IGateSelector>()->reset_button_label();
+                gates ? gates->reset_button_label() : std::string("Reset");
             const std::pair<const char*, std::string> buttons[] = {
                 {"btn_unload", "Unload"},
                 {"btn_batch_unload", "Unload..."},
@@ -365,4 +381,52 @@ TEST_CASE_METHOD(XMLTestFixture, "AMS panel header gear follows the device opera
 
     lv_obj_delete(panel_obj);
     AmsState::instance().set_backend(nullptr);
+}
+
+TEST_CASE_METHOD(XMLTestFixture,
+                 "AMS panel: the bypass spool on a virtual bypass follows the always-show setting",
+                 "[ui_integration][ams][bypass][bypass-always-show]") {
+    auto& settings = helix::SettingsManager::instance();
+    settings.init_subjects();
+    struct Restore {
+        bool value;
+        ~Restore() {
+            helix::SettingsManager::instance().set_ams_always_show_bypass_spool(value);
+        }
+    } restore{settings.get_ams_always_show_bypass_spool()};
+    settings.set_ams_always_show_bypass_spool(false);
+
+    // AFC publishes a virtual bypass, here disengaged.
+    AmsState::instance().init_subjects(true);
+    auto afc = std::make_unique<helix::test::WiredBackend<AmsBackendAfc>>();
+    auto* wired = afc.get();
+    AmsState::instance().set_backend(std::move(afc));
+    helix::test::bring_up_afc(*wired, helix::test::afc_boxturtle());
+    AmsState::instance().sync_from_backend();
+    register_ams_widgets_and_xml_once();
+    AmsPanel panel(state(), &api());
+    panel.init_subjects();
+    lv_obj_t* panel_obj =
+        static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "ams_panel", nullptr));
+    REQUIRE(panel_obj != nullptr);
+    panel.setup(panel_obj, test_screen());
+    panel.on_activate();
+    process_lvgl(20);
+    REQUIRE_FALSE(AmsState::instance().get_backend()->is_bypass_active());
+    lv_obj_t* box = lv_obj_find_by_name(panel_obj, "bypass_spool_box");
+    REQUIRE(box != nullptr);
+    REQUIRE(lv_obj_is_hidden(box));
+
+    // The Device Operations toggle changes nothing the backend publishes; the card follows it.
+    settings.set_ams_always_show_bypass_spool(true);
+    process_lvgl(20);
+    CHECK_FALSE(lv_obj_is_hidden(box));
+    settings.set_ams_always_show_bypass_spool(false);
+    process_lvgl(20);
+    CHECK(lv_obj_is_hidden(box));
+
+    // The backend leaves while the panel's widgets still stand: its observers touch them.
+    AmsState::instance().set_backend(nullptr);
+    process_lvgl(20);
+    lv_obj_delete(panel_obj);
 }

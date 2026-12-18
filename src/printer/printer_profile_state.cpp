@@ -19,7 +19,13 @@ ZOffsetTuneHint resolve_z_offset_tune_hint(ZOffsetCalibrationStrategy strategy,
     const ZOffsetTuneHint temporary =
         tool_change_resets ? ZOffsetTuneHint::TEMPORARY_TOOL_CHANGE : ZOffsetTuneHint::TEMPORARY;
     if (strategy != ZOffsetCalibrationStrategy::FIRMWARE_MANAGED) {
-        return save_enabled ? ZOffsetTuneHint::SAVE_ON_CONTROLS : temporary;
+        if (!save_enabled) {
+            return temporary;
+        }
+        // The adjustment lives on the mounted head until the next pickup
+        // replaces it, so the Save is what carries it to every head.
+        return tool_change_resets ? ZOffsetTuneHint::SAVE_ALL_HEADS
+                                  : ZOffsetTuneHint::SAVE_ON_CONTROLS;
     }
     if (per_head) {
         return ZOffsetTuneHint::AUTO_SAVED_PER_HEAD;
@@ -28,6 +34,57 @@ ZOffsetTuneHint resolve_z_offset_tune_hint(ZOffsetCalibrationStrategy strategy,
         return ZOffsetTuneHint::AUTO_SAVED;
     }
     return temporary;
+}
+
+ZOffsetCalibrationStrategy resolve_z_offset_save_strategy(ZOffsetCalibrationStrategy calibration,
+                                                          std::string_view db_save,
+                                                          bool external_persistence) {
+    if (calibration != ZOffsetCalibrationStrategy::FIRMWARE_MANAGED || external_persistence) {
+        return calibration;
+    }
+    if (db_save == "probe") {
+        return ZOffsetCalibrationStrategy::PROBE_CALIBRATE;
+    }
+    if (db_save == "endstop") {
+        return ZOffsetCalibrationStrategy::ENDSTOP;
+    }
+    return calibration;
+}
+
+namespace {
+
+/// Kinematics Klipper builds without a [stepper_z], so stepper_z position_endstop
+/// never exists and manual_probe.py registers no Z_ENDSTOP_CALIBRATE.
+bool kinematics_without_stepper_z(std::string_view kinematics) {
+    return kinematics == "delta" || kinematics == "rotary_delta" || kinematics == "deltesian" ||
+           kinematics == "winch";
+}
+
+} // namespace
+
+ZOffsetCalibrationStrategy resolve_z_offset_calibration_strategy(std::string_view db_strategy,
+                                                                 bool has_probe,
+                                                                 bool z_position_endstop_numeric,
+                                                                 std::string_view kinematics) {
+    if (db_strategy == "firmware_managed") {
+        return ZOffsetCalibrationStrategy::FIRMWARE_MANAGED;
+    }
+    if (db_strategy == "endstop") {
+        return ZOffsetCalibrationStrategy::ENDSTOP;
+    }
+    if (db_strategy == "probe_calibrate") {
+        return ZOffsetCalibrationStrategy::PROBE_CALIBRATE;
+    }
+    if (z_position_endstop_numeric) {
+        return ZOffsetCalibrationStrategy::ENDSTOP;
+    }
+    if (has_probe) {
+        return ZOffsetCalibrationStrategy::PROBE_CALIBRATE;
+    }
+    if (kinematics_without_stepper_z(kinematics)) {
+        return ZOffsetCalibrationStrategy::FIRMWARE_MANAGED;
+    }
+    return ZOffsetCalibrationStrategy::ENDSTOP;
 }
 
 void PrinterProfileState::init_subjects(bool register_xml) {
@@ -45,6 +102,7 @@ void PrinterProfileState::init_subjects(bool register_xml) {
                      register_xml);
     INIT_SUBJECT_INT(z_offset_reapplied_per_head, z_offset_reapplied_per_head() ? 1 : 0, subjects_,
                      register_xml);
+    INIT_SUBJECT_INT(z_offset_cal_refused, z_offset_cal_refused() ? 1 : 0, subjects_, register_xml);
     subjects_initialized_ = true;
 }
 
@@ -61,18 +119,9 @@ bool PrinterProfileState::set_printer_type(const std::string& type, bool has_pro
     // Determine what the z-cal strategy would be for this type so we can
     // skip redundant updates (auto-detect often confirms the saved type).
     auto new_options = PrinterDetector::get_pre_print_option_set(type);
-    std::string strategy_str = PrinterDetector::get_z_offset_calibration_strategy(type);
-    ZOffsetCalibrationStrategy new_strategy;
-    if (strategy_str == "firmware_managed") {
-        new_strategy = ZOffsetCalibrationStrategy::FIRMWARE_MANAGED;
-    } else if (strategy_str == "endstop") {
-        new_strategy = ZOffsetCalibrationStrategy::ENDSTOP;
-    } else if (strategy_str == "probe_calibrate") {
-        new_strategy = ZOffsetCalibrationStrategy::PROBE_CALIBRATE;
-    } else {
-        new_strategy = has_probe ? ZOffsetCalibrationStrategy::PROBE_CALIBRATE
-                                 : ZOffsetCalibrationStrategy::ENDSTOP;
-    }
+    const std::string db_strategy = PrinterDetector::get_z_offset_calibration_strategy(type);
+    ZOffsetCalibrationStrategy new_strategy = resolve_z_offset_calibration_strategy(
+        db_strategy, has_probe, z_position_endstop_numeric_, kinematics_);
 
     // An installed SET_GCODE_OFFSET wrapper persists the offset itself; the
     // type-derived strategy would fold the gcode offset into the probe and the
@@ -82,25 +131,34 @@ bool PrinterProfileState::set_printer_type(const std::string& type, bool has_pro
         new_strategy = ZOffsetCalibrationStrategy::FIRMWARE_MANAGED;
     }
 
-    const bool db_persists = PrinterDetector::z_offset_persists(type);
+    // `z_offset_persists` describes a firmware the database names as managing the
+    // offset; a stock Klipper that only lands on FIRMWARE_MANAGED for want of
+    // endstop commands persists nothing.
+    const bool db_persists = PrinterDetector::z_offset_persists(type) &&
+                             (db_strategy == "firmware_managed" ||
+                              new_strategy != ZOffsetCalibrationStrategy::FIRMWARE_MANAGED);
     const bool db_tool_change_resets = PrinterDetector::tool_change_resets_z_offset(type);
+    const ZOffsetCalibrationStrategy new_save_strategy = resolve_z_offset_save_strategy(
+        new_strategy, PrinterDetector::z_offset_save(type), external_persistence_);
     const ZOffsetTuneHint new_hint = resolve_z_offset_tune_hint(
-        new_strategy, external_persistence_, db_persists, db_tool_change_resets,
+        new_save_strategy, external_persistence_, db_persists, db_tool_change_resets,
         z_offset_save_enabled_, z_offset_per_head_);
 
     if (type == printer_type_ && new_strategy == z_offset_calibration_strategy_ &&
-        new_hint == z_offset_tune_hint_value_) {
+        new_save_strategy == z_offset_save_strategy_ && new_hint == z_offset_tune_hint_value_) {
         return false;
     }
 
     printer_type_ = type;
     pre_print_option_set_ = new_options;
     z_offset_calibration_strategy_ = new_strategy;
+    z_offset_save_strategy_ = new_save_strategy;
     z_offset_tune_hint_value_ = new_hint;
     db_z_offset_persists_ = db_persists;
     db_tool_change_resets_z_offset_ = db_tool_change_resets;
     db_enclosed_ = PrinterDetector::is_enclosed(type);
     db_hides_dot_dirs_ = PrinterDetector::klipper_hides_dot_dirs(type);
+    db_firmware_owns_error_heaters_ = PrinterDetector::firmware_owns_error_heaters(type);
 
     if (subjects_initialized_) {
         lv_subject_set_string(&printer_type_subject_, type.c_str());
@@ -111,10 +169,21 @@ bool PrinterProfileState::set_printer_type(const std::string& type, bool has_pro
 
     if (subjects_initialized_) {
         lv_subject_set_int(&z_offset_can_save_,
-                           new_strategy != ZOffsetCalibrationStrategy::FIRMWARE_MANAGED ? 1 : 0);
+                           new_save_strategy != ZOffsetCalibrationStrategy::FIRMWARE_MANAGED ? 1
+                                                                                             : 0);
         lv_subject_set_int(&z_offset_tune_hint_, static_cast<int>(new_hint));
     }
     publish_z_offset_reapplied_per_head();
+    return true;
+}
+
+bool PrinterProfileState::set_z_homing(bool z_position_endstop_numeric,
+                                       const std::string& kinematics) {
+    if (z_position_endstop_numeric_ == z_position_endstop_numeric && kinematics_ == kinematics) {
+        return false;
+    }
+    z_position_endstop_numeric_ = z_position_endstop_numeric;
+    kinematics_ = kinematics;
     return true;
 }
 
@@ -124,7 +193,7 @@ bool PrinterProfileState::set_z_offset_save_enabled(bool enabled) {
     }
     z_offset_save_enabled_ = enabled;
     const ZOffsetTuneHint new_hint = resolve_z_offset_tune_hint(
-        z_offset_calibration_strategy_, external_persistence_, db_z_offset_persists_,
+        z_offset_save_strategy_, external_persistence_, db_z_offset_persists_,
         db_tool_change_resets_z_offset_, enabled, z_offset_per_head_);
     if (new_hint == z_offset_tune_hint_value_) {
         return false;
@@ -156,6 +225,7 @@ bool PrinterProfileState::set_z_offset_per_head(bool per_head) {
 void PrinterProfileState::publish_z_offset_reapplied_per_head() {
     if (subjects_initialized_) {
         lv_subject_set_int(&z_offset_reapplied_per_head_, z_offset_reapplied_per_head() ? 1 : 0);
+        lv_subject_set_int(&z_offset_cal_refused_, z_offset_cal_refused() ? 1 : 0);
     }
 }
 

@@ -23,7 +23,7 @@
 namespace helix {
 namespace wizard {
 
-// ---- Per-printer settings (suffixes — prepend config->df() for full path) ----
+// Per-printer settings (suffixes — prepend config->df() for full path)
 // Example: config->get<T>(config->df() + wizard::BED_HEATER, default_val)
 //          resolves to e.g. "/printers/voron/heaters/bed"
 
@@ -32,6 +32,17 @@ constexpr const char* PRINTER_NAME = "printer_name";
 // The hostname the printer's Klipper reports; how mDNS re-finds it at a new address
 constexpr const char* kHostname = "hostname";
 constexpr const char* PRINTER_TYPE = "type";
+// The preset whose printer block was merged into this printer. A printer added without
+// the wizard counts as provisioned once it is set: later applies of that preset only
+// fill in what the printer lacks, as for a printer whose wizard completed.
+constexpr const char* kPresetApplied = "preset_applied";
+// Prefix of kPresetApplied's value on a printer whose type's preset was merged under no
+// recorded name; the type it had then follows. The preset that type resolves to, or one of
+// its firmware variants, counts as the one applied until a merge records the real name.
+constexpr const char* kPresetAppliedForType = "@type:";
+// On a saved sensor (<printer>/<sensors key>/sensors[i]): true once the user chose its role,
+// "none" included. A preset's later passes leave such a sensor's role alone.
+constexpr const char* kSensorRoleUserSet = "role_user_set";
 // The saved and detected printer types the saved-vs-detected mismatch warning
 // (HardwareSetupPrompter::maybe_warn_type_mismatch) was last answered for. A change to
 // either one re-arms the warning once.
@@ -88,7 +99,7 @@ constexpr const char* LED_SELECTED = "leds/selected";
 constexpr const char* MOONRAKER_HOST = "moonraker_host";
 constexpr const char* MOONRAKER_PORT = "moonraker_port";
 
-// ---- Device-level settings (absolute paths — do NOT prepend df()) ----
+// Device-level settings (absolute paths — do NOT prepend df())
 constexpr const char* WIFI_SSID = "/wifi/ssid";
 constexpr const char* WIFI_PASSWORD = "/wifi/password";
 } // namespace wizard

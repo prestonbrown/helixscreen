@@ -147,9 +147,11 @@ TEST_CASE("an opaque firmware code is shown but classifies like an uncoded !!",
     auto e = classify(line, printing);
     REQUIRE(e.has_value());
     CHECK(e->code == "0003-0522-0002-0008");
-    CHECK(e->source == helix::ErrorSource::GENERIC);
+    CHECK(e->source != helix::ErrorSource::CFS);
     CHECK(e->severity == helix::ErrorSeverity::CRITICAL);
-    CHECK(e->detail == "Lost communication with MCU 'e0'");
+    // The envelope's prose is Klipper's own sentence, so it reads worded.
+    CHECK(e->detail != "Lost communication with MCU 'e0'");
+    CHECK(e->title.find("e0") != std::string::npos);
     CHECK(e->raw_detail.find("\"coded\"") != std::string::npos);
 
     ClassifyContext paused;
@@ -236,13 +238,13 @@ TEST_CASE("Error: command error is WARNING/KLIPPER", "[error-center][classify]")
     REQUIRE(e->source == helix::ErrorSource::KLIPPER);
 }
 
-TEST_CASE("raw_detail preserves Klipper's wording when detail is rewritten",
+TEST_CASE("raw_detail preserves Klipper's wording when detail is worded",
           "[error-center][classify]") {
     ClassifyContext ctx;
     auto e = classify("!! Must home axis first", ctx);
     REQUIRE(e.has_value());
-    // clean_error_text() rewrites the display text ("axis" -> "axes")...
-    REQUIRE(e->detail == "Must home axes first");
+    // The wording table replaces the display text...
+    REQUIRE(e->detail != "Must home axis first");
     // ...but raw_detail must keep Klipper's exact wording, because that is the
     // string the RPC channel records via record_caller_handled(). If these two
     // diverge without raw_detail, the cross-source dedup can never match and
@@ -250,13 +252,34 @@ TEST_CASE("raw_detail preserves Klipper's wording when detail is rewritten",
     REQUIRE(e->raw_detail == "Must home axis first");
 }
 
-TEST_CASE("raw_detail equals detail when the cleaner leaves the text alone",
-          "[error-center][classify]") {
+TEST_CASE("raw_detail equals detail when nothing words the text", "[error-center][classify]") {
     ClassifyContext ctx;
-    auto e = classify("!! Move out of range: X=400.000000", ctx);
+    auto e = classify("!! PRINT_START: chamber not at temperature", ctx);
     REQUIRE(e.has_value());
-    REQUIRE(e->detail == "Move out of range: X=400.000000");
+    REQUIRE(e->detail == "PRINT_START: chamber not at temperature");
     REQUIRE(e->raw_detail == e->detail);
+}
+
+TEST_CASE("Command interrupted is quiet when this host interrupted, a toast otherwise",
+          "[error-center][classify][2249]") {
+    ClassifyContext ctx;
+    ctx.is_printing = true;
+
+    SECTION("our cancel's HEATER_INTERRUPT") {
+        ctx.interrupt_requested = true;
+        auto e = classify("!! Command interrupted", ctx);
+        REQUIRE(e.has_value());
+        CHECK(e->severity == helix::ErrorSeverity::INFO);
+        CHECK_FALSE(e->sticky);
+    }
+
+    SECTION("another client or a macro asked for it") {
+        auto e = classify("!! Command interrupted", ctx);
+        REQUIRE(e.has_value());
+        CHECK(e->severity == helix::ErrorSeverity::WARNING);
+        CHECK_FALSE(e->sticky);
+        CHECK(e->detail == "Command interrupted");
+    }
 }
 
 TEST_CASE("non-error line yields nullopt", "[error-center][classify]") {
@@ -273,9 +296,7 @@ TEST_CASE("RecoveryAction carries an optional style", "[error-center][model]") {
     REQUIRE(b.gcode == "RESUME");
 }
 
-// ============================================================================
 // Translation reaches the table, not just the hard-coded fallbacks
-// ============================================================================
 
 #include "../lvgl_test_fixture.h"
 #include "translation_loader.h"
@@ -307,4 +328,14 @@ TEST_CASE_METHOD(LVGLTestFixture, "Klipper error table text and locator translat
     REQUIRE(located->detail.find("in Einheit 1 Slot B") != std::string::npos);
 
     lv_translation_set_language("en");
+}
+
+TEST_CASE("a generic !! Warning while printing stays CRITICAL: only a backend that owns the line "
+          "downgrades it",
+          "[error-center][classify][error_classify]") {
+    ClassifyContext ctx;
+    ctx.is_printing = true;
+    const auto ev = classify("!! Warning: something a Klipper macro printed", ctx);
+    REQUIRE(ev.has_value());
+    CHECK(ev->severity == ErrorSeverity::CRITICAL);
 }

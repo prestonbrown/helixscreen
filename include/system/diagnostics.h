@@ -43,7 +43,7 @@ struct Paths {
 /// What this build is, and what it is driving.
 struct Identity {
     /// Release-asset key from helix::platform::current_key(). One key can
-    /// serve several filesystem layouts — "mips" is the K1 series and both
+    /// serve several boards and layouts — "mips" is the K1 series and both
     /// AD5X firmware populations — which is what mod_flavor separates.
     std::string platform_key;
     /// helix::board::current_info().key ("creator5-pro", "k1", "generic").

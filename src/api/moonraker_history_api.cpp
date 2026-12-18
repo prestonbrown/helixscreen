@@ -64,8 +64,8 @@ PrintHistoryJob helix::parse_history_job(const nlohmann::json& job_json) {
     job.exists = helix::json_util::safe_bool(job_json, "exists", false);
 
     // Metadata (may be nested or null)
-    if (job_json.contains("metadata") && job_json["metadata"].is_object()) {
-        const auto& meta = job_json["metadata"];
+    if (const json* meta_json = helix::json_util::find_object(job_json, "metadata")) {
+        const json& meta = *meta_json;
         job.filament_type = moonraker_internal::json_string_list_or(meta, "filament_type");
         job.layer_count = moonraker_internal::json_count_or_zero(meta, "layer_count");
         job.layer_height = helix::json_util::safe_double(meta, "layer_height");
@@ -74,8 +74,8 @@ PrintHistoryJob helix::parse_history_job(const nlohmann::json& job_json) {
         job.bed_temp = helix::json_util::safe_double(meta, "first_layer_bed_temp");
 
         // Parse all available thumbnails with dimensions
-        if (meta.contains("thumbnails") && meta["thumbnails"].is_array()) {
-            for (const auto& t : meta["thumbnails"]) {
+        if (const json* thumbnails = helix::json_util::find_array(meta, "thumbnails")) {
+            helix::json_util::for_each_element(*thumbnails, [&job](const json& t) {
                 ThumbnailInfo info;
                 info.relative_path = helix::json_util::safe_string(t, "relative_path", "");
                 // safe_int also coerces the string-encoded dimensions some
@@ -85,7 +85,7 @@ PrintHistoryJob helix::parse_history_job(const nlohmann::json& job_json) {
                 if (!info.relative_path.empty()) {
                     job.thumbnails.push_back(info);
                 }
-            }
+            });
         }
 
         // UUID and file size for precise history matching
@@ -110,25 +110,23 @@ PrintHistoryJob helix::parse_history_job(const nlohmann::json& job_json) {
     return job;
 }
 
-// ============================================================================
 // MoonrakerHistoryAPI Implementation
-// ============================================================================
 
 MoonrakerHistoryAPI::MoonrakerHistoryAPI(IMoonrakerClient& client) : client_(client) {}
 
 void MoonrakerHistoryAPI::get_history_list(int limit, int start, double since, double before,
                                            HistoryListCallback on_success, ErrorCallback on_error) {
-    json params = json::object();
-    params["limit"] = limit;
-    params["start"] = start;
+    helix::json_util::ObjectBuilder params_builder;
+    params_builder.add("limit", limit).add("start", start);
 
     // Only add time filters if non-zero
     if (since > 0) {
-        params["since"] = since;
+        params_builder.add("since", since);
     }
     if (before > 0) {
-        params["before"] = before;
+        params_builder.add("before", before);
     }
+    const json params = params_builder.build();
 
     spdlog::debug("[HistoryAPI] get_history_list(limit={}, start={}, since={}, before={})", limit,
                   start, since, before);
@@ -139,26 +137,25 @@ void MoonrakerHistoryAPI::get_history_list(int limit, int start, double since, d
             std::vector<PrintHistoryJob> jobs;
             uint64_t total_count = 0;
 
-            if (response.contains("result")) {
-                const auto& result = response["result"];
+            if (const json* reply = helix::json_util::find_member(response, "result")) {
+                const json& result = *reply;
                 // Use null-safe access - count might be null in edge cases
-                if (result.contains("count") && result["count"].is_number()) {
-                    total_count = result["count"].get<uint64_t>();
-                }
+                total_count =
+                    helix::json_util::read_field<uint64_t>(result, "count").value_or(total_count);
 
-                if (result.contains("jobs") && result["jobs"].is_array()) {
+                if (const json* jobs_json = helix::json_util::find_array(result, "jobs")) {
                     // A page's length is the server's to decide; on the firmware
                     // a vector that cannot grow aborts the board. This covers the
                     // page's buffer; each job's strings still allocate as parsed.
-                    if (!helix::try_reserve(jobs, result["jobs"].size())) {
+                    if (!helix::try_reserve(jobs, jobs_json->size())) {
                         moonraker_internal::report_error(on_error, MoonrakerErrorType::UNKNOWN,
                                                          "get_history_list",
                                                          "not enough memory for the history page");
                         return;
                     }
-                    for (const auto& job_json : result["jobs"]) {
+                    helix::json_util::for_each_element(*jobs_json, [&jobs](const json& job_json) {
                         jobs.push_back(parse_history_job(job_json));
-                    }
+                    });
                 }
             }
 
@@ -177,26 +174,24 @@ void MoonrakerHistoryAPI::get_history_totals(HistoryTotalsCallback on_success,
     spdlog::debug("[HistoryAPI] get_history_totals()");
 
     client_.send_jsonrpc(
-        "server.history.totals", json::object(),
+        "server.history.totals", helix::json_util::ObjectBuilder().build(),
         [on_success](const json& response) {
             PrintHistoryTotals totals;
 
-            if (response.contains("result") && response["result"].contains("job_totals") &&
-                response["result"]["job_totals"].is_object()) {
-                const auto& jt = response["result"]["job_totals"];
+            const json* job_totals = helix::json_util::find_path(response, "result", "job_totals");
+            if (job_totals && job_totals->is_object()) {
+                const json& jt = *job_totals;
                 // Null-safe numeric access for all fields
-                if (jt.contains("total_jobs") && jt["total_jobs"].is_number()) {
-                    totals.total_jobs = jt["total_jobs"].get<uint64_t>();
+                totals.total_jobs = helix::json_util::read_field<uint64_t>(jt, "total_jobs")
+                                        .value_or(totals.total_jobs);
+                if (auto total_time = helix::json_util::read_field<double>(jt, "total_time")) {
+                    totals.total_time = static_cast<uint64_t>(*total_time);
                 }
-                if (jt.contains("total_time") && jt["total_time"].is_number()) {
-                    totals.total_time = static_cast<uint64_t>(jt["total_time"].get<double>());
-                }
-                if (jt.contains("total_filament_used") && jt["total_filament_used"].is_number()) {
-                    totals.total_filament_used = jt["total_filament_used"].get<double>();
-                }
-                if (jt.contains("longest_job") && jt["longest_job"].is_number()) {
-                    totals.longest_job = jt["longest_job"].get<double>();
-                }
+                totals.total_filament_used =
+                    helix::json_util::read_field<double>(jt, "total_filament_used")
+                        .value_or(totals.total_filament_used);
+                totals.longest_job = helix::json_util::read_field<double>(jt, "longest_job")
+                                         .value_or(totals.longest_job);
                 // Note: Moonraker doesn't provide breakdown counts (completed/cancelled/failed)
                 // These must be calculated client-side from the job list if needed
             }
@@ -213,8 +208,7 @@ void MoonrakerHistoryAPI::get_history_totals(HistoryTotalsCallback on_success,
 
 void MoonrakerHistoryAPI::delete_history_job(const std::string& job_id, SuccessCallback on_success,
                                              ErrorCallback on_error) {
-    json params = json::object();
-    params["uid"] = job_id;
+    const json params = helix::json_util::ObjectBuilder().add("uid", job_id).build();
 
     spdlog::debug("[HistoryAPI] delete_history_job(uid={})", job_id);
 

@@ -72,6 +72,8 @@ endif()
 # font-face aliases, the app_main link probe, and the Task 13 WifiBackend impl.
 set(LOCAL_SRCS
     app_boot.cpp
+    cfg_erase_ahead.cpp
+    display_esp.cpp
     helixapp_platform_stubs.cpp
     helixapp_platform_stubs2.cpp
     task10_pending_stubs.cpp
@@ -83,7 +85,9 @@ set(LOCAL_SRCS
     wifi_backend_esp.cpp
     wall_clock_esp.cpp
     lan_sweep_esp.cpp
-    provisioning_esp.cpp)
+    provisioning_esp.cpp
+    ota_update_esp.cpp
+    asset_recovery_esp.cpp)
 
 idf_component_register(
     SRCS ${APP_SRCS} ${MOCK_SRCS} ${LOCAL_SRCS}
@@ -93,7 +97,13 @@ idf_component_register(
     # esp_wifi/esp_netif/esp_event/nvs_flash: the non-mock connect path
     # (app_boot.cpp, Task 8) brings up the WiFi station before connecting.
     # esp_http_server: Task 14's provisioning captive portal (provisioning_esp.cpp).
-    PRIV_REQUIRES pthread esp_timer esp_wifi esp_netif esp_event nvs_flash esp_http_server)
+    # esp_littlefs: erase-ahead on the settings partition (cfg_erase_ahead.cpp).
+    # app_update: the over-the-air update's state checks (ota_update_esp.cpp).
+    # esp_partition, mbedtls: the asset partition's boot check and rewrite
+    # (asset_recovery_esp.cpp).
+    # recovery_handoff: an update is installed by the recovery app (ota_update_esp.cpp).
+    PRIV_REQUIRES pthread esp_timer esp_wifi esp_netif esp_event nvs_flash esp_http_server
+                  esp_littlefs app_update esp_partition mbedtls recovery_handoff)
 
 # The PCH -include is C++-only: font/image .c sources compile as plain C.
 target_compile_options(${COMPONENT_LIB} PRIVATE
@@ -115,11 +125,13 @@ idf_build_get_property(helix_version HELIX_VERSION)
 idf_build_get_property(helix_version_major HELIX_VERSION_MAJOR)
 idf_build_get_property(helix_version_minor HELIX_VERSION_MINOR)
 idf_build_get_property(helix_version_patch HELIX_VERSION_PATCH)
+idf_build_get_property(helix_is_release_build HELIX_IS_RELEASE_BUILD)
 target_compile_definitions(${COMPONENT_LIB} PRIVATE
     HELIX_VERSION="${helix_version}"
     HELIX_VERSION_MAJOR=${helix_version_major}
     HELIX_VERSION_MINOR=${helix_version_minor}
     HELIX_VERSION_PATCH=${helix_version_patch}
+    HELIX_IS_RELEASE_BUILD=${helix_is_release_build}
     HELIX_GIT_HASH="esp32"
     INSTALLER_FILENAME="install.sh"
     HELIX_MAX_FONT_TIER=6
@@ -132,20 +144,39 @@ target_compile_definitions(${COMPONENT_LIB} PRIVATE
     HELIX_HAS_HIDPI_FONTS=0
     HELIX_PLATFORM_ESP32=1
     HELIX_HAS_PLUGINS=0
+    HELIX_HAS_IMAGE_ICONS=0
     HELIX_HAS_TIMELAPSE_VIEWER=0
     HELIX_HAS_CAMERA=0
     # The Motion panel covers what the Toolhead widget offers; leaving the
     # widget out saves its flash.
     HELIX_HAS_TOOLHEAD_WIDGET=0
+    # The K-Touch panel is never ultrawide, so the side band never shows there.
+    HELIX_HAS_SIDE_BAND=0
     # The K-Touch feature profile (docs/devel/ESP32_PORT.md): the G-code console
     # and the Snake easter egg stay off the 4.3-inch panel.
     HELIX_HAS_CONSOLE=0
     HELIX_HAS_SNAKE_GAME=0
+    # Path sensors as ground truth (the rule, the canvas marks, the readout) are AMS display
+    # polish, kept off the image for size (#1918).
+    HELIX_HAS_PATH_SENSORS=0
+    # No pty and no shell on the firmware: the Host Terminal and libvterm stay out.
+    HELIX_HAS_HOST_TERMINAL=0
+    # Filament statistics are a management screen, kept off the image for size (#1918).
+    HELIX_HAS_AMS_STATISTICS=0
+    # The pause countdown is AMS display polish, kept off the image for size (#1918).
+    HELIX_HAS_PAUSE_COUNTDOWN=0
+    # Filament system device extras (HH 4.x controls, next-spool, the Measured row, the
+    # Flow help) are AMS polish, kept off the image for size (#1918).
+    HELIX_HAS_AMS_DEVICE_EXTRAS=0
+    # Layout templates and their picker: the K-Touch ships the default arrangement only.
+    HELIX_HAS_LAYOUT_TEMPLATES=0
     HELIX_HAS_GCODE_VIEWER=0
     HELIX_HAS_BED_MESH_3D=0
     HELIX_HAS_LABEL_PRINTER=0
+    # The Tool Map editor is a management screen kept off the image for size (#1918).
+    HELIX_HAS_TOOL_MAP_EDITOR=0
     # No CJK font fits the storage partition (~900KB for the faces the panel
-    # uses), so zh/ja are left out of the language list and the asset image.
+    # uses), so zh/ja/ko are left out of the language list and the asset image.
     HELIX_HAS_CJK=0
     HELIX_ENABLE_SCREENSAVER=0
     HELIX_RELEASE_BUILD)
@@ -168,5 +199,4 @@ target_include_directories(${COMPONENT_LIB} SYSTEM PRIVATE
     ${REPO_ROOT}/lib/lvgl
     ${REPO_ROOT}/lib/lvgl/src
     ${REPO_ROOT}/lib/stb
-    ${REPO_ROOT}/lib/lv_markdown/src
-    ${REPO_ROOT}/lib/lv_markdown/deps/md4c)
+    ${REPO_ROOT}/lib/monocypher)

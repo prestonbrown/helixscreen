@@ -6,7 +6,6 @@
 #include "core/observer_guard.h"
 #include "invalid_sample_tracker.h"
 #include "moonraker_types.h"
-#include "printer_state.h"
 
 #include <array>
 #include <cstdint>
@@ -16,6 +15,10 @@
 #include <string>
 #include <unordered_map>
 #include <vector>
+
+namespace helix {
+class PrinterState;
+} // namespace helix
 
 /**
  * @brief Single temperature sample with timestamp
@@ -86,9 +89,7 @@ class TemperatureHistoryManager {
     TemperatureHistoryManager(const TemperatureHistoryManager&) = delete;
     TemperatureHistoryManager& operator=(const TemperatureHistoryManager&) = delete;
 
-    // ========================================================================
     // Data Access (thread-safe reads)
-    // ========================================================================
 
     /**
      * @brief Get all samples for a heater
@@ -129,9 +130,7 @@ class TemperatureHistoryManager {
      */
     [[nodiscard]] int get_sample_count(const std::string& heater_name) const;
 
-    // ========================================================================
     // Observer Pattern
-    // ========================================================================
 
     /**
      * @brief Callback type for history change notifications
@@ -183,9 +182,7 @@ class TemperatureHistoryManager {
      */
     void update_recent_sample_target(const std::string& heater_name, int target_deci);
 
-    // ========================================================================
     // Bulk Seeding
-    // ========================================================================
 
     /**
      * @brief Seed history from Moonraker's cached temperature_store

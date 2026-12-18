@@ -33,9 +33,8 @@ inline constexpr int kStandingOptionsVersion = 1;
 /// The plugin endpoint a direct start from this screen is announced to.
 inline constexpr const char* kScreenStartRpc = "server.helix.print_hooks.screen_start";
 
-/// The standing gcode of every backend, in order, newline-joined; empty when
-/// none has anything to send.
-std::string render_standing_gcode(const std::vector<const AmsBackend*>& backends);
+/// The backend's standing gcode; empty with no backend or nothing to send.
+std::string render_standing_gcode(const AmsBackend* backend);
 
 /// The database record for @p gcode: {"version": 1, "gcode": ...}.
 nlohmann::json standing_options_record(const std::string& gcode);

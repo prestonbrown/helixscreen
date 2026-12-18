@@ -229,7 +229,7 @@ class ThumbnailCache {
      * @param source_modified Source mtime; a cached PNG older than it is dropped and
      *        refetched. 0 skips the check.
      *
-     * @note Callbacks may be invoked from background thread - use ui_queue_update() for UI updates
+     * @note Callbacks may be invoked from background thread - use queue_update() for UI updates
      */
     void fetch(helix::IMoonrakerAPI* api, const std::string& relative_path,
                SuccessCallback on_success, ErrorCallback on_error, time_t source_modified = 0);
@@ -542,9 +542,7 @@ class ThumbnailCache {
      */
     [[nodiscard]] std::vector<CacheEntry> scan_locked(size_t* total_out) const;
 
-    // =========================================================================
     // In-memory index (prestonbrown/helixscreen#1207)
-    // =========================================================================
     //
     // Without it, every fetch()/fetch_optimized()/save_raw_png() would walk the
     // whole cache directory with a stat per file, whether or not anything gets

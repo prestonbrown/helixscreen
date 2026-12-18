@@ -93,7 +93,7 @@ These are non-negotiable. They're in place because violations have caused real c
 
 1. **No `lv_obj_add_event_cb()` in C++.** Use XML `<event_cb>` + `lv_xml_register_event_cb()`.
 2. **No hardcoded colors or spacing.** Use design tokens (`#card_bg`, `#space_md`).
-3. **No direct `lv_subject_set_*()` calls from background threads.** Use `ui_queue_update()` or the `AsyncLifetimeGuard` pattern.
+3. **No direct `lv_subject_set_*()` calls from background threads.** Use `helix::ui::queue_update()` or the `AsyncLifetimeGuard` pattern.
 4. **No `printf`, `cout`, or `LV_LOG_*`.** Use `spdlog`.
 5. **No `--no-verify` on commits.** If a hook fails, fix the underlying issue.
 6. **No translations on product names, material codes, or URLs.** Wrap sentences that *contain* them, not the names themselves. See [CONTRIBUTOR_GOTCHAS.md](docs/devel/CONTRIBUTOR_GOTCHAS.md).
@@ -120,7 +120,11 @@ Be a decent human. Assume good faith. Disagree on technical substance, not on pe
 
 ## License
 
-HelixScreen is licensed under [GPL v3.0 or later](LICENSE). By contributing, you agree your contributions will be licensed under the same terms. Add the SPDX header to any new source file:
+HelixScreen is licensed under [GPL v3.0 or later](LICENSE), with an [additional permission for app store distribution](LICENSE-EXCEPTIONS.md). 356C LLC holds the copyright in all of it.
+
+By submitting a contribution (a pull request, a patch, or any code, documentation, translation or asset), you assign the copyright in it to 356C LLC, and you confirm that you wrote it or otherwise have the right to assign it. 356C LLC publishes every contribution under the same terms as the rest of HelixScreen: the GPL v3.0 or later with the app store permission. Where an assignment cannot take effect under the law that applies to you, you instead grant 356C LLC a perpetual, worldwide, non-exclusive, royalty-free, irrevocable license to use, modify, sublicense and distribute your contribution under any terms, those included.
+
+Add the SPDX header to any new source file:
 
 ```cpp
 // Copyright (C) 2025-2026 356C LLC

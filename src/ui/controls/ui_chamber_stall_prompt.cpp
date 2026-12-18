@@ -13,7 +13,9 @@
 #include "helix_psram_attr.h"
 #include "i_moonraker_api.h"
 #include "lvgl.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
+#include "printer_temperature_state.h"
 #include "temperature_controller.h"
 #include "wait_line_reader.h"
 
@@ -578,6 +580,7 @@ void ChamberStallPrompt::show_prompt() {
         spdlog::error("[ChamberStall] chamber_stall_modal failed to create");
         return;
     }
+    modal->set_alert(helix::alerts::Alert::ChamberStall);
     lv_obj_t* backdrop = modal->backdrop();
     ModalStack::instance().assume_ownership(backdrop, std::move(modal));
 }

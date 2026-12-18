@@ -45,9 +45,7 @@ class AudioSettingsManager {
     /** @brief Deinitialize LVGL subjects (called by StaticSubjectRegistry) */
     void deinit_subjects();
 
-    // =========================================================================
     // GETTERS / SETTERS
-    // =========================================================================
 
     /** @brief Master sound switch */
     bool get_sounds_enabled() const {
@@ -123,13 +121,25 @@ class AudioSettingsManager {
      * picks its backend. Called once after SoundManager::initialize() so the
      * values are correct before any overlay binds to them. A later M300
      * takeover only swaps one tones-only backend for another, so a single
-     * refresh is sufficient.
+     * refresh is sufficient. The theme and device lists are left to
+     * refresh_sound_lists(), which enumerates ALSA.
      */
     void refresh_backend_subjects();
 
-    // =========================================================================
+    /**
+     * @brief Publish the sound themes and output devices the Sound page offers
+     *
+     * `settings_sound_theme_options` / `settings_sound_theme` and
+     * `settings_audio_device_options` / `settings_audio_device` (the lists, one
+     * per line, and the index of the one in use), plus `settings_audio_device_locked`
+     * (HELIX_ALSA_DEVICE pins the device). Themes come from SoundManager and devices
+     * from the ALSA enumeration, both of which can change while the app runs, so the
+     * Sound page refreshes them when it opens and after a pick. A list that did
+     * not change is not set again. No-op before init_subjects().
+     */
+    void refresh_sound_lists();
+
     // SUBJECT ACCESSORS (for XML binding)
-    // =========================================================================
 
     /** @brief Sounds enabled subject (integer: 0=off, 1=on) */
     lv_subject_t* subject_sounds_enabled() {
@@ -160,6 +170,13 @@ class AudioSettingsManager {
     SubjectManager subjects_;
     settings::PersistedSettings<Key, static_cast<size_t>(Key::COUNT)> settings_;
     helix::Subject audio_device_available_subject_{};
+    helix::Subject sound_theme_options_subject_{};
+    char sound_theme_options_buf_[512] = {};
+    helix::Subject sound_theme_index_subject_{};
+    helix::Subject audio_device_options_subject_{};
+    char audio_device_options_buf_[512] = {};
+    helix::Subject audio_device_index_subject_{};
+    helix::Subject audio_device_locked_subject_{};
     helix::Subject music_available_subject_{};
 
     bool subjects_initialized_ = false;

@@ -34,6 +34,11 @@ void stroke(lv_layer_t* layer, lv_point_t origin, const PointF* pts, int n, bool
     }
 }
 
+uint32_t shell_color(const ShellView& view, uint32_t baked, int8_t region) {
+    return view.shell ? unit_color_part(baked, region, view.shell->color_defaults, view.colors)
+                      : baked;
+}
+
 void build_lid(const ShellView& view, const TrayBox& unit_box, float lid_h, float x0, float x1,
                Lid& lid) {
     lid.box = unit_box;
@@ -42,9 +47,11 @@ void build_lid(const ShellView& view, const TrayBox& unit_box, float lid_h, floa
     if (view.shell) {
         shell_cap_polyline(unit_box, *view.shell, view.spool_size, x0, lid.left, kCapPoints);
         shell_cap_polyline(unit_box, *view.shell, view.spool_size, x1, lid.right, kCapPoints);
+        shell_lid_top_run(*view.shell, kCapPoints, lid.top_first, lid.top_last);
     } else {
         cap_polyline(unit_box, lid_h, x0, lid.left, kCapPoints);
         cap_polyline(unit_box, lid_h, x1, lid.right, kCapPoints);
+        lid.top_first = lid.top_last = -1;
     }
     // Monotone-chain hull; the right cap is the left one shifted along x.
     PointF pts[2 * kCapPoints];
@@ -122,6 +129,10 @@ void fill_cheek(const ShellView& view, lv_layer_t* layer, lv_point_t o, float x,
     }
 }
 
+void fill_body_side(const ShellView& view, lv_layer_t* layer, lv_point_t o, float x) {
+    fill_cheek(view, layer, o, x, shell_color(view, view.shell->body, view.shell->body_region));
+}
+
 /// The glass at a lid's end, reaching down to the body's contour.
 void fill_shell_cap(const ShellView& view, lv_layer_t* layer, lv_point_t o, const PointF* cap,
                     float x, lv_color_t color, lv_opa_t opa) {
@@ -150,25 +161,17 @@ void stroke_cheek(const ShellView& view, lv_layer_t* layer, lv_point_t o, float 
 /// The lid's top edges across the row: where its flat top starts and ends.
 void stroke_lid_top(lv_layer_t* layer, lv_point_t o, const Lid& lid, lv_color_t color,
                     lv_opa_t opa) {
-    float crest = lid.right[0].y;
-    for (int i = 1; i < kCapPoints; ++i)
-        crest = std::min(crest, lid.right[i].y);
-    int first = -1, last = -1;
-    for (int i = 0; i < kCapPoints; ++i) {
-        if (lid.right[i].y <= crest + 1.0f) {
-            first = first < 0 ? i : first;
-            last = i;
-        }
-    }
-    edge(layer, o, lid.left[first], lid.right[first], color, opa);
-    if (last != first)
-        edge(layer, o, lid.left[last], lid.right[last], color, opa);
+    if (lid.top_first < 0)
+        return;
+    edge(layer, o, lid.left[lid.top_first], lid.right[lid.top_first], color, opa);
+    if (lid.top_last != lid.top_first)
+        edge(layer, o, lid.left[lid.top_last], lid.right[lid.top_last], color, opa);
 }
 
 /// A unit's own front wall, rail and side, in the shell's hardware colours.
 void fill_box_side(const ShellView& view, lv_layer_t* layer, lv_point_t o, const PointF* cap,
                    float x, lv_color_t edge_color, lv_opa_t edge_opa) {
-    fill_cheek(view, layer, o, x, view.shell->body);
+    fill_body_side(view, layer, o, x);
     fill_shell_cap(view, layer, o, cap, x, lv_color_hex(view.shell->lid_color), LV_OPA_COVER);
     // The glass meets the top from the base up to the crest: the edge starts where the cap's
     // outline crosses the base's top, not at its first point above it.
@@ -191,17 +194,19 @@ void fill_box_side(const ShellView& view, lv_layer_t* layer, lv_point_t o, const
 void draw_shell_front(const ShellView& view, lv_layer_t* layer, lv_point_t o) {
     const UnitShell& shell = *view.shell;
     const TrayBox& b = view.box;
-    fill_cheek(view, layer, o, b.fr, shell.body);
-    fill_box(layer, o, b.fl, b.ft, b.fr, b.fb, shell.body, 3);
+    fill_body_side(view, layer, o, b.fr);
+    fill_box(layer, o, b.fl, b.ft, b.fr, b.fb, shell_color(view, shell.body, shell.body_region), 3);
     if (shell.corner) {
         const float block = 8.0f * view.spool_size / kShellReferenceSpool;
         const float back_x = b.fr + kDepthSkew * b.depth;
-        fill_box(layer, o, back_x - block, b.ft - b.rise, back_x, b.fb - b.rise, shell.corner);
+        fill_box(layer, o, back_x - block, b.ft - b.rise, back_x, b.fb - b.rise,
+                 shell_color(view, shell.corner, shell.corner_region));
     }
     const auto draw = [&](const FrontPart& part, float lane_x) {
         float box[4];
         front_part_box(b, part, view.spool_size, lane_x, box);
-        fill_box(layer, o, box[0], box[1], box[2], box[3], part.color, part.radius);
+        const uint32_t color = shell_color(view, part.color, part.region);
+        fill_box(layer, o, box[0], box[1], box[2], box[3], color, part.radius);
         // A unit of boxes stands in a tray: its bands run on back along the right side.
         if (shell.lid_color && part.anchor == FrontAnchor::Span) {
             const float dx = kDepthSkew * b.depth;
@@ -209,7 +214,7 @@ void draw_shell_front(const ShellView& view, lv_layer_t* layer, lv_point_t o) {
                                     {box[2], box[3]},
                                     {box[2] + dx, box[3] - b.rise},
                                     {box[2] + dx, box[1] - b.rise}};
-            fill_convex(layer, o, side, 4, lv_color_hex(part.color), LV_OPA_COVER);
+            fill_convex(layer, o, side, 4, lv_color_hex(color), LV_OPA_COVER);
         }
     };
     for (int p = 0; p < shell.front_n; ++p) {

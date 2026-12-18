@@ -17,9 +17,7 @@
 
 using namespace helix;
 
-// ============================================================================
 // Case 1: is_discretionary_gcode() token matcher
-// ============================================================================
 
 TEST_CASE("is_discretionary_gcode recognizes the discretionary command set", "[gcode][classify]") {
     SECTION("fan commands are discretionary (upper + lower case)") {
@@ -77,9 +75,7 @@ TEST_CASE("is_discretionary_gcode recognizes the discretionary command set", "[g
     }
 }
 
-// ============================================================================
 // Case 2: recovery / critical / probe-control commands are NOT discretionary
-// ============================================================================
 
 TEST_CASE("is_discretionary_gcode never blocks recovery or critical commands",
           "[gcode][classify]") {
@@ -116,9 +112,7 @@ TEST_CASE("is_discretionary_gcode never blocks recovery or critical commands",
     }
 }
 
-// ============================================================================
 // Case 3: whole-token matching (no substring / prefix false positives)
-// ============================================================================
 
 TEST_CASE("is_discretionary_gcode matches whole tokens only", "[gcode][classify]") {
     CHECK_FALSE(is_discretionary_gcode("M1090"));                     // not M109
@@ -129,9 +123,7 @@ TEST_CASE("is_discretionary_gcode matches whole tokens only", "[gcode][classify]
     CHECK_FALSE(is_discretionary_gcode("SET_LEDX R=1"));              // not SET_LED
 }
 
-// ============================================================================
 // Case 4: empty / blank input is NOT discretionary
-// ============================================================================
 
 TEST_CASE("is_discretionary_gcode returns false for empty or blank scripts", "[gcode][classify]") {
     CHECK_FALSE(is_discretionary_gcode(""));
@@ -141,9 +133,7 @@ TEST_CASE("is_discretionary_gcode returns false for empty or blank scripts", "[g
     CHECK_FALSE(is_discretionary_gcode("; only a comment"));
 }
 
-// ============================================================================
 // Case 5: multi-line scripts — discretionary ONLY if EVERY line is
-// ============================================================================
 
 TEST_CASE("is_discretionary_gcode requires every non-blank line to be discretionary",
           "[gcode][classify]") {
@@ -161,9 +151,7 @@ TEST_CASE("is_discretionary_gcode requires every non-blank line to be discretion
     }
 }
 
-// ============================================================================
 // Case 6: inline comments are stripped (comment-only line counts as blank)
-// ============================================================================
 
 TEST_CASE("is_discretionary_gcode strips inline comments", "[gcode][classify]") {
     CHECK(is_discretionary_gcode("M106 S128 ; cool"));
@@ -174,9 +162,7 @@ TEST_CASE("is_discretionary_gcode strips inline comments", "[gcode][classify]") 
     CHECK_FALSE(is_discretionary_gcode("G28 ; home first\nM106 S255"));
 }
 
-// ============================================================================
 // Case 7: gcode_contains_move() — isolates dangerous-to-queue motion (G0/G1)
-// ============================================================================
 //
 // Within the already-discretionary bucket the busy guard has to distinguish
 // commands that queue harmlessly (fan/temp/LED) from a physical MOVE that must
@@ -217,9 +203,7 @@ TEST_CASE("gcode_contains_move flags physical moves only", "[gcode][classify][mo
     }
 }
 
-// ============================================================================
 // Case 8: discretionary_gcode_noun() — command-type-aware toast wording
-// ============================================================================
 //
 // When a benign command is queued behind a blocking op, the once-per-episode
 // toast names what queued ("your temperature change will run when it's ready").

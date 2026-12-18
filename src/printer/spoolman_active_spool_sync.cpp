@@ -8,8 +8,12 @@
 #include "core/update_queue.h"
 #include "i_moonraker_client.h"
 #include "i_moonraker_sub_apis.h"
+#include "json_utils.h"
 #include "pa_tuning.h"
+#include "printer_capabilities_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
+#include "printer_temperature_state.h"
 #include "replace_method_callback.h"
 #include "spoolman_manager.h"
 #include "spoolman_types.h"
@@ -53,7 +57,7 @@ void try_assign_active_spool_to_tool(const SpoolInfo& spool) {
     // link is written where that lane's identity lives (the backend's own link
     // path: firmware, macro variable or lane record).
     const auto lane = ams.lane_feeding_tool(ToolState::instance().active_tool_index());
-    if (!lane || lane->backend_index != 0 || lane->info.spoolman_id > 0)
+    if (!lane || lane->info.spoolman_id > 0)
         return;
 
     SlotInfo linked = lane->info;
@@ -122,15 +126,10 @@ void sync_external_spool(const SpoolInfo& spool, std::string log_context) {
 }
 
 void apply_saved_pressure_advance(const SpoolInfo& spool) {
-    auto& state = get_printer_state();
-    const bool printing = job_holds_machine(state.print_state().get_print_lifecycle());
-    if (!helix::pa::should_auto_apply_on_activation(printing, spool.pressure_advance)) {
-        if (spool.pressure_advance) {
-            spdlog::info("[Application] Spool {} has K={:.4f} saved; not applied during a print",
-                         spool.id, *spool.pressure_advance);
-        }
+    if (!spool.pressure_advance) {
         return;
     }
+    auto& state = get_printer_state();
     std::vector<helix::pa::SpoolOnExtruder> mounted;
     const auto& tools = ToolState::instance().tools();
     for (size_t i = 0; i < tools.size(); ++i) {
@@ -141,6 +140,15 @@ void apply_saved_pressure_advance(const SpoolInfo& spool) {
     }
     const std::string extruder = helix::pa::extruder_for_spool(
         spool.id, mounted, state.temperature_state().active_extruder_name());
+    const bool printing = job_holds_machine(state.print_state().get_print_lifecycle());
+    const bool nonlinear = state.temperature_state().extruder_pa_model(extruder).nonlinear();
+    if (!helix::pa::should_auto_apply_on_activation(printing, nonlinear, spool.pressure_advance)) {
+        spdlog::info("[Application] Spool {} has K={:.4f} saved; not applied ({})", spool.id,
+                     *spool.pressure_advance,
+                     printing ? "during a print"
+                              : "nonlinear pressure-advance model on " + extruder);
+        return;
+    }
     spdlog::info("[Application] Applying spool {}'s saved pressure advance {:.4f} to {}", spool.id,
                  *spool.pressure_advance, extruder);
     helix::tune::set_pressure_advance(get_moonraker_api(), extruder, *spool.pressure_advance);
@@ -185,12 +193,13 @@ void sync_from_status(ISpoolmanAPI& spoolman, bool connected, int active_spool_i
 
 void on_active_spool_set(ISpoolmanAPI& spoolman, const nlohmann::json& data) {
     // Callback receives full JSON-RPC message — extract params
-    const auto& params_arr = data.contains("params") ? data["params"] : data;
+    const nlohmann::json* params_member = json_util::find_member(data, "params");
+    const auto& params_arr = params_member ? *params_member : data;
     int spool_id = 0;
     if (params_arr.is_array() && !params_arr.empty()) {
-        const auto& params = params_arr[0];
-        if (params.contains("spool_id") && !params["spool_id"].is_null()) {
-            spool_id = params["spool_id"].get<int>();
+        const auto* sid = json_util::find_member(params_arr[0], "spool_id");
+        if (sid && !sid->is_null()) {
+            spool_id = sid->get<int>();
         }
     }
 
@@ -244,16 +253,17 @@ void on_active_spool_set(ISpoolmanAPI& spoolman, const nlohmann::json& data) {
 }
 
 void on_spoolman_status_changed(ISpoolmanAPI& spoolman, const nlohmann::json& msg) {
-    const auto& params = msg.contains("params") ? msg["params"] : msg;
+    const nlohmann::json* params_member = json_util::find_member(msg, "params");
+    const auto& params = params_member ? *params_member : msg;
     if (!params.is_array() || params.empty() || !params[0].is_object()) {
         return;
     }
     const auto& status = params[0];
-    const auto it = status.find("spoolman_connected");
-    if (it == status.end() || !it->is_boolean()) {
+    const auto it = helix::json_util::read_field<bool>(status, "spoolman_connected");
+    if (!it) {
         return;
     }
-    const bool connected = it->get<bool>();
+    const bool connected = *it;
     spdlog::info("[Application] Spoolman {} (status notification)",
                  connected ? "connected" : "disconnected");
     get_printer_state().capabilities_state().set_spoolman_available(connected);

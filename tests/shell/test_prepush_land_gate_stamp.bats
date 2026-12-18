@@ -67,27 +67,40 @@ run_hook() { # push TIP to a remote that has BASE
         _ "$ROOT" "$TIP" "$BASE" "$HOOK"
 }
 
-@test "a tip the land-gate passed skips the sweep and still runs ESP32 and drift" {
+@test "a tip the land-gate passed skips the sweep and runs drift alone" {
     stamp "$TIP"
     run_hook
     [ "$status" -eq 0 ]
     contains "make land-gate passed ${TIP:0:9}" "$output"
     lacks "ran: quality-checks" "$output"
-    contains "ran: esp32_syntax_check" "$output"
+    lacks "ran: esp32_syntax_check" "$output"
     contains "ran: check_patch_drift" "$output"
 }
 
-@test "from a dirty tree, a gated tip skips the sweep and the clang gate" {
+@test "from a dirty tree, a gated tip runs drift alone, with no throwaway checkout" {
     stamp "$TIP"
     echo in-flight >"$ROOT/f"
     run_hook
     [ "$status" -eq 0 ]
-    contains "throwaway checkout" "$output"
+    lacks "throwaway checkout" "$output"
     contains "make land-gate passed ${TIP:0:9}" "$output"
     lacks "ran: quality-checks" "$output"
     lacks "ran: check_clang_diagnostics" "$output"
-    contains "ran: esp32_syntax_check" "$output"
+    lacks "ran: esp32_syntax_check" "$output"
     contains "ran: check_patch_drift" "$output"
+}
+
+@test "an annotated tag on a stamped commit counts as gated" {
+    stamp "$TIP"
+    git -C "$ROOT" tag -a -m rel v1 "$TIP"
+    TAG_OBJ=$(git -C "$ROOT" rev-parse v1)
+    [ "$TAG_OBJ" != "$TIP" ]
+    run env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE -u GIT_OBJECT_DIRECTORY \
+        bash -c 'cd "$1" && printf "refs/tags/v1 %s refs/tags/v1 %s\n" "$2" "$3" | bash "$4"' \
+        _ "$ROOT" "$TAG_OBJ" "0000000000000000000000000000000000000000" "$HOOK"
+    [ "$status" -eq 0 ]
+    contains "make land-gate passed ${TIP:0:9}" "$output"
+    lacks "ran: quality-checks" "$output"
 }
 
 @test "a stamp for another commit skips nothing" {
@@ -137,7 +150,6 @@ run_hook() { # push TIP to a remote that has BASE
     [ "$status" -eq 0 ]
     contains "make land-gate passed ${TIP:0:9} on gate.invalid; skipping" "$output"
     lacks "ran: quality-checks" "$output"
-    contains "ran: esp32_syntax_check" "$output"
     contains "ran: check_patch_drift" "$output"
     [ "$(cat "$BATS_TEST_TMPDIR/ssh-calls")" = "$(printf 'down.invalid\ngate.invalid')" ]
     grep -q "^host gate.invalid" "$HELIX_LAND_GATE_STAMP_DIR/$TIP"
@@ -188,11 +200,10 @@ run_hook() { # push TIP to a remote that has BASE
     echo in-flight >"$ROOT/f"
     run_hook
     [ "$status" -eq 0 ]
-    contains "throwaway checkout" "$output"
+    lacks "throwaway checkout" "$output"
     contains "make land-gate passed ${TIP:0:9} on gate.invalid" "$output"
     lacks "ran: quality-checks" "$output"
     lacks "ran: check_clang_diagnostics" "$output"
-    contains "ran: esp32_syntax_check" "$output"
     contains "ran: check_patch_drift" "$output"
 }
 
@@ -250,4 +261,31 @@ run_hook() { # push TIP to a remote that has BASE
     contains "(quiet.invalid: answered without the record token); running the sweep" "$output"
     contains "ran: quality-checks" "$output"
     [ ! -e "$HELIX_LAND_GATE_STAMP_DIR/$TIP" ]
+}
+
+run_push() { # <stdin lines>: push whatever refs the lines name
+    run env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE -u GIT_OBJECT_DIRECTORY \
+        bash -c 'cd "$1" && printf "%s" "$2" | bash "$3"' _ "$ROOT" "$1" "$HOOK"
+}
+
+# CI's esp32-build job is the ESP32 check: no push compiles firmware, gated or
+# not, from a clean tree or a throwaway checkout, to main, release/* or a tag.
+@test "no push runs the ESP32 firmware check" {
+    run_hook
+    [ "$status" -eq 0 ]
+    contains "ran: quality-checks" "$output"
+    lacks "ran: esp32_syntax_check" "$output"
+    echo in-flight >"$ROOT/f"
+    run_hook
+    [ "$status" -eq 0 ]
+    contains "throwaway checkout" "$output"
+    contains "ran: quality-checks" "$output"
+    lacks "ran: esp32_syntax_check" "$output"
+    stamp "$TIP"
+    for ref in refs/heads/release/1.1 refs/tags/v9.9.9; do
+        run_push "refs/heads/x $TIP $ref $BASE"$'\n'
+        [ "$status" -eq 0 ]
+        lacks "ran: quality-checks" "$output"
+        lacks "ran: esp32_syntax_check" "$output"
+    done
 }

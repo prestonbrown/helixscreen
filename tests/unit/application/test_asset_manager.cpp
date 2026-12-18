@@ -14,9 +14,7 @@
 
 #include "../../catch_amalgamated.hpp"
 
-// ============================================================================
 // AssetManager Registration State Tests
-// ============================================================================
 
 TEST_CASE("AssetManager tracks font registration state", "[application][assets]") {
     // Note: fonts may already be registered from previous tests
@@ -47,9 +45,7 @@ TEST_CASE("AssetManager::register_all registers both fonts and images", "[applic
     REQUIRE(AssetManager::images_registered() == true);
 }
 
-// ============================================================================
 // Font Registration Tests (require LVGL)
-// ============================================================================
 
 TEST_CASE_METHOD(ApplicationTestFixture, "AssetManager registers MDI icon fonts",
                  "[application][assets][fonts]") {
@@ -61,24 +57,7 @@ TEST_CASE_METHOD(ApplicationTestFixture, "AssetManager registers MDI icon fonts"
     REQUIRE(AssetManager::fonts_registered() == true);
 }
 
-TEST_CASE_METHOD(ApplicationTestFixture, "AssetManager registers Noto Sans fonts",
-                 "[application][assets][fonts]") {
-    AssetManager::register_fonts();
-
-    REQUIRE(AssetManager::fonts_registered() == true);
-}
-
-TEST_CASE_METHOD(ApplicationTestFixture, "AssetManager registers Montserrat aliases",
-                 "[application][assets][fonts]") {
-    // Montserrat fonts are aliased to Noto Sans for XML compatibility
-    AssetManager::register_fonts();
-
-    REQUIRE(AssetManager::fonts_registered() == true);
-}
-
-// ============================================================================
 // Image Registration Tests (require LVGL)
-// ============================================================================
 
 TEST_CASE_METHOD(ApplicationTestFixture, "AssetManager registers UI images",
                  "[application][assets][images]") {
@@ -87,9 +66,7 @@ TEST_CASE_METHOD(ApplicationTestFixture, "AssetManager registers UI images",
     REQUIRE(AssetManager::images_registered() == true);
 }
 
-// ============================================================================
 // Idempotency Tests
-// ============================================================================
 
 TEST_CASE("AssetManager registration is idempotent", "[application][assets]") {
     // Multiple calls should not crash or cause issues

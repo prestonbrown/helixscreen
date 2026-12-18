@@ -6,6 +6,10 @@
 
 #pragma once
 
+#include "esp_wifi_types.h"
+
+#include <string>
+
 namespace helix {
 
 // Gate flag for the esp_wifi hardware bring-up (esp_wifi_init/esp_wifi_start
@@ -36,5 +40,21 @@ void wifi_backend_esp_allow_hardware_bringup();
 // the existing on-glass retry behavior; only provisioning's own out-of-box
 // flow rolls back.
 void wifi_backend_esp_clear_stored_credentials();
+
+// Reads the persisted "wifi" NVS creds without bringing anything up, for the asset recovery
+// screen, which joins the network before the app (and its WiFiManager) can start. False when
+// no SSID is stored. NVS must already be initialized.
+bool wifi_backend_esp_read_stored_credentials(std::string& ssid, std::string& psk);
+
+// The station settings every join uses: the credentials, the weakest auth mode accepted, and an
+// all-channel scan that joins the strongest AP for the SSID. False when a credential is longer
+// than the driver takes. The backend adds its own BSSID pin, which is runtime steering state.
+bool wifi_backend_esp_station_config(wifi_config_t& config, const std::string& ssid,
+                                     const std::string& psk);
+
+// Keeps the driver's station config and last-AP record in RAM, never in its NVS namespace.
+// Every join sets the config from our own stored credentials, so nothing reads the driver's
+// copy back. Call right after esp_wifi_init().
+void wifi_backend_esp_keep_driver_config_in_ram();
 
 } // namespace helix

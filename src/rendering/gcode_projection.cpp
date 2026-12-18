@@ -11,9 +11,7 @@ namespace helix::gcode {
 
 using namespace projection;
 
-// ============================================================================
 // PROJECTION
-// ============================================================================
 
 glm::ivec2 project(const ProjectionParams& params, float x, float y, float z) {
     float sx, sy;
@@ -72,9 +70,7 @@ glm::ivec2 project(const ProjectionParams& params, float x, float y, float z) {
     return {static_cast<int>(sx), static_cast<int>(sy)};
 }
 
-// ============================================================================
 // CONTENT OFFSET
-// ============================================================================
 
 float compute_content_offset_y(float content_height_px, int canvas_height_px,
                                float bottom_occlusion) {
@@ -119,9 +115,7 @@ float parity_content_offset_y(int canvas_width_px, int canvas_height_px) {
     return (model_center_y - canvas_h * 0.5f) / canvas_h;
 }
 
-// ============================================================================
 // AUTO-FIT
-// ============================================================================
 
 AutoFitResult compute_auto_fit(const AABB& raw_bb, ViewMode view_mode, int canvas_width,
                                int canvas_height, float padding, float bottom_occlusion,

@@ -62,7 +62,7 @@ def test_unfreeze_actually_resumes_a_paused_timer(helix_app):
     # timers_paused) — a regression where lv_timer_resume() silently became a
     # no-op, or resumed the wrong pointer, would still pass every one of them.
     # perf_history_tick is a real lv_timer (MockPerformanceSource, 1s period,
-    # src/system/mock_performance_source.cpp) driving a subject readable over
+    # src/diagnostics/mock_performance_source.cpp) driving a subject readable over
     # ctl — genuinely paused by freeze's skip-list walk (it is neither the
     # UpdateQueue processor nor the display refresh timer) and genuinely
     # resumed by unfreeze, so its value is direct behavioral proof rather than

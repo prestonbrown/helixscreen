@@ -92,10 +92,15 @@ struct SaveResult {
  * into the name, the way SpoolmanDB files its own records ("PLA+ White").
  */
 struct NewFilament {
-    std::string material;       ///< filament::slicer_material() of the slot's type
-    std::string precise_type;   ///< The slot's own type ("ABS+"), for the density lookup
-    std::string name;           ///< "ABS+ Deep Gray", or the slot's own spool name
-    std::string color_hex;      ///< "4A4A4A", no '#'
+    std::string material;     ///< filament::slicer_material() of the slot's type
+    std::string precise_type; ///< The slot's own type ("ABS+"), for the density lookup
+    std::string name;         ///< "ABS+ Deep Gray", or the slot's own spool name
+    std::string color_hex;    ///< "4A4A4A", no '#'
+    /// A multi-color filament's colors, "D4AF37,C0C0C0" (Spoolman's spelling),
+    /// and its multi_color_direction ("longitudinal" or "coaxial"). Empty for one
+    /// color. A multi-color filament is filed with these and no color_hex.
+    std::string multi_color_hexes;
+    std::string multi_color_direction;
     int extruder_temp = 0;      ///< settings_extruder_temp; 0 = omitted
     int bed_temp = 0;           ///< settings_bed_temp; 0 = omitted
     int linked_filament_id = 0; ///< The record the spool points at now; never offered
@@ -167,8 +172,8 @@ class SpoolmanSlotSaver {
      * them (a spool name describes the identity it came with). Otherwise the
      * catalog product (or the precise type) followed by the colour name (the
      * slot's own, else describe_color()). Temperatures are the slot's nozzle
-     * range and catalog recommendation through spoolman::temperature_for_range()
-     * and its bed temperature.
+     * print temperature (SlotInfo::nozzle_print_temp()) and its bed
+     * temperature.
      */
     static NewFilament new_filament_for(const SlotInfo& original, const SlotInfo& edited);
 
@@ -219,6 +224,7 @@ class SpoolmanSlotSaver {
             }
             committed.color_name.clear();
             committed.multi_color_hexes.clear();
+            committed.color_mode.clear();
             if (!f.material.empty()) {
                 committed.material = f.material;
             }
@@ -346,9 +352,11 @@ class SpoolmanSlotSaver {
                          ErrorCallback on_error);
 
     /**
-     * @brief Convert uint32_t RGB to hex string like "FF0000" (no # prefix)
+     * @brief Convert uint32_t RGB to Spoolman's hex string, "FF0000" (no #
+     *        prefix), with helix::kTranslucentFilamentAlpha appended
+     *        ("FF000080") for a translucent filament
      */
-    static std::string color_to_hex(uint32_t rgb);
+    static std::string color_to_hex(uint32_t rgb, bool translucent = false);
 
     /**
      * @brief Update spool weight via API

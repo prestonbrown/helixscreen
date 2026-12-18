@@ -8,7 +8,7 @@
  *
  * Provides a JSON-RPC 2.0 interface over a Unix domain socket for controlling
  * a running HelixScreen instance. Commands are dispatched to the LVGL main
- * thread via ui_queue_update() + std::promise for thread-safe execution.
+ * thread via queue_update() + std::promise for thread-safe execution.
  *
  * Usage:
  *   RemoteControlServer server;
@@ -88,7 +88,7 @@ bool http_token_matches(const std::string& expected, const std::string& authoriz
  *
  * Singleton that listens on a Unix socket for JSON-RPC requests.
  * All UI-affecting commands are dispatched to the LVGL main thread
- * via ui_queue_update() and block on a std::promise until complete.
+ * via queue_update() and block on a std::promise until complete.
  *
  * Thread model:
  * - Accept loop runs in a dedicated background thread
@@ -152,7 +152,7 @@ class RemoteControlServer {
     // Register built-in command handlers
     void register_builtin_handlers();
 
-    // Phase 1 handlers
+    // Navigation and state handlers
     nlohmann::json handle_ping(const nlohmann::json& params);
     nlohmann::json handle_navigate(const nlohmann::json& params);
     nlohmann::json handle_go_back(const nlohmann::json& params);
@@ -167,7 +167,7 @@ class RemoteControlServer {
     nlohmann::json handle_status(const nlohmann::json& params);
     nlohmann::json handle_demo(const nlohmann::json& params);
 
-    // Phase 2 handlers
+    // Subject and unfreeze handlers
     nlohmann::json handle_get_subject(const nlohmann::json& params);
     nlohmann::json handle_set_subject(const nlohmann::json& params);
     nlohmann::json handle_list_subjects(const nlohmann::json& params);
@@ -180,7 +180,7 @@ class RemoteControlServer {
     nlohmann::json handle_resize(const nlohmann::json& params);
     nlohmann::json handle_unfreeze(const nlohmann::json& params);
 
-    // Phase 3 handlers
+    // Widget interaction handlers
     nlohmann::json handle_click(const nlohmann::json& params);
     nlohmann::json handle_set_widget_value(const nlohmann::json& params);
     nlohmann::json handle_scenario(const nlohmann::json& params);
@@ -211,6 +211,8 @@ class RemoteControlServer {
     nlohmann::json handle_pointer_move(const nlohmann::json& params);
     nlohmann::json handle_pointer_release(const nlohmann::json& params);
     nlohmann::json handle_pointer_tap(const nlohmann::json& params);
+    /// Press keys through a synthetic keypad, as a TV remote does: {"keys": ["down", "ok"]}.
+    nlohmann::json handle_key(const nlohmann::json& params);
     nlohmann::json handle_overflow(const nlohmann::json& params);
     nlohmann::json handle_home(const nlohmann::json& params);
     /// Press, hold past the long-press threshold, and release, all without
@@ -241,6 +243,12 @@ class RemoteControlServer {
 
     // Execute a function on the UI thread and wait for result
     nlohmann::json execute_on_ui_thread(std::function<nlohmann::json()> fn);
+
+    // Wake the display and wait, briefly, for it to show the active screen again.
+    // A sleeping display finishes waking on the main loop after the current
+    // update batch, and until then every widget on the screen is hidden.
+    // Transport thread only.
+    void wake_and_await_screen();
 
     // State
     std::atomic<bool> running_{false};

@@ -2,7 +2,6 @@
 #pragma once
 
 #include "ace_vocabulary.h"
-#include "ams_error.h"
 #include "ams_types.h"
 #include "json_fwd.h"
 #include "lane_observation.h"
@@ -11,7 +10,6 @@
 #include <optional>
 #include <string>
 #include <string_view>
-#include <utility>
 
 /**
  * @file ace_slot_parse.h
@@ -67,8 +65,9 @@ enum class TagRead {
 /// 3 identifying).
 [[nodiscard]] TagRead read_tag_state(const nlohmann::json& slot_json);
 
-/// empty/runout -> EMPTY; available/loaded/ready/preload/running -> AVAILABLE;
-/// anything else (including "unknown") -> UNKNOWN.
+/// empty/runout -> EMPTY; available/loaded/ready/preload/running and the ACEPRO
+/// motion words feeding/unwinding/shifting/identifying -> AVAILABLE (the spool is
+/// in the slot); anything else (including "unknown") -> UNKNOWN.
 [[nodiscard]] SlotStatus slot_status_from_string(const std::string& status_str);
 
 /// What one status-shaped object states about its dryer, under either
@@ -91,6 +90,14 @@ struct DryerDelta {
 
 [[nodiscard]] DryerDelta read_dryer_state(const nlohmann::json& data);
 
+/// The firmware's dryer `remain_time`, in seconds on both ACE generations, as
+/// whole minutes rounded up (a running cycle never reads as 0 left).
+[[nodiscard]] int dryer_remaining_minutes(int remain_time_s);
+
+/// The firmware's dryer `duration` as minutes. The ACE Pro states minutes
+/// (30-480); the ACE 2 Pro states seconds, which for any cycle exceed 480.
+[[nodiscard]] int dryer_duration_minutes(int duration);
+
 /// Fold one status-shaped object's dryer state into @p dryer, under either
 /// spelling: `dryer` (ValgACE/native) or `dryer_status` (ACEPRO driver,
 /// multiACE), each with either nested key set ({status, target_temp, duration,
@@ -98,18 +105,6 @@ struct DryerDelta {
 /// Also reads the top-level ambient `temp`, which a stated dryer current temp
 /// overrides. Absent keys leave @p dryer as it was.
 void apply_dryer_state(const nlohmann::json& data, DryerInfo& dryer);
-
-/// The refusal for a drying request outside @p dryer's range, or nullopt when
-/// @p temp_c and @p duration_min are both in range.
-[[nodiscard]] std::optional<AmsError> check_dryer_request(const DryerInfo& dryer, float temp_c,
-                                                          int duration_min);
-
-/// The (temperature, duration) a stop-and-restart adjustment of a running
-/// cycle starts with: a negative @p temp_c keeps the cycle's target, a negative
-/// @p duration_min keeps what is left of it (the session length when the dryer
-/// reports no remaining time).
-[[nodiscard]] std::pair<float, int> restart_request(const DryerInfo& dryer, float temp_c,
-                                                    int duration_min);
 
 /// A bay's hub reading, on hardware that cannot store an edit: the colour,
 /// material and brand the lane's @p record states stand over what the hub

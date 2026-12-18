@@ -119,9 +119,7 @@ class MoonrakerAdvancedAPI : public helix::IAdvancedAPI {
     MoonrakerAdvancedAPI(helix::IMoonrakerClient& client, MoonrakerAPI& api);
     virtual ~MoonrakerAdvancedAPI() = default;
 
-    // ========================================================================
     // Bed Mesh Operations (with internal state)
-    // ========================================================================
 
     /**
      * @brief Get currently active bed mesh profile
@@ -199,9 +197,7 @@ class MoonrakerAdvancedAPI : public helix::IAdvancedAPI {
     void get_available_objects(std::function<void(const std::vector<std::string>&)> on_success,
                                ErrorCallback on_error) override;
 
-    // ========================================================================
     // Bed Leveling Operations
-    // ========================================================================
 
     /**
      * @brief Start automatic bed mesh calibration with progress tracking
@@ -256,9 +252,7 @@ class MoonrakerAdvancedAPI : public helix::IAdvancedAPI {
      */
     void run_z_tilt_adjust(SuccessCallback on_success, ErrorCallback on_error) override;
 
-    // ========================================================================
     // Input Shaper Operations
-    // ========================================================================
 
     /**
      * @brief Start resonance test for input shaper calibration
@@ -333,9 +327,7 @@ class MoonrakerAdvancedAPI : public helix::IAdvancedAPI {
     void get_input_shaper_config(InputShaperConfigCallback on_success,
                                  ErrorCallback on_error) override;
 
-    // ========================================================================
     // PID Calibration Operations
-    // ========================================================================
 
     /**
      * @brief Fetch current PID values for a heater from printer configuration
@@ -376,7 +368,8 @@ class MoonrakerAdvancedAPI : public helix::IAdvancedAPI {
      */
     void start_pid_calibrate(const std::string& heater, int target_temp,
                              PIDCalibrateCallback on_complete, ErrorCallback on_error,
-                             PIDProgressCallback on_progress = nullptr) override;
+                             PIDProgressCallback on_progress = nullptr,
+                             uint32_t expected_ms = 0) override;
 
     /**
      * @brief Start MPC calibration for a heater (Kalico)
@@ -419,9 +412,7 @@ class MoonrakerAdvancedAPI : public helix::IAdvancedAPI {
     start_pa_calibrate(const helix::pacal::Procedure& proc, PACalibrateCallback on_complete,
                        ErrorCallback on_error, PAProgressCallback on_progress = nullptr) override;
 
-    // ========================================================================
     // Machine Limits Operations
-    // ========================================================================
 
     /**
      * @brief Get current machine limits
@@ -455,10 +446,14 @@ class MoonrakerAdvancedAPI : public helix::IAdvancedAPI {
      * @param on_error Called on failure
      */
     void save_config(SuccessCallback on_success, ErrorCallback on_error) override;
+    void save_config_without_restart(SuccessCallback on_success, ErrorCallback on_error) override;
+    void get_save_config_pending_items(helix::SharedCallback<void(const nlohmann::json&)> on_items,
+                                       ErrorCallback on_error) override;
+    /// The pending items in a printer.objects.query reply; null when the reply
+    /// lacks them, never an empty object standing in for "unknown".
+    [[nodiscard]] static nlohmann::json pending_items_from(const nlohmann::json& response);
 
-    // ========================================================================
     // Macro Operations
-    // ========================================================================
 
     /**
      * @brief Execute a G-code macro with optional parameters
@@ -485,9 +480,7 @@ class MoonrakerAdvancedAPI : public helix::IAdvancedAPI {
      */
     std::vector<MacroInfo> get_user_macros(bool include_system = false) const override;
 
-    // ========================================================================
     // Belt Tension Operations
-    // ========================================================================
 
     /// Mirrors IAdvancedAPI (contracts live there).
     using BeltSweepProgressCallback = IAdvancedAPI::BeltSweepProgressCallback;
@@ -526,11 +519,12 @@ class MoonrakerAdvancedAPI : public helix::IAdvancedAPI {
      * @param window Optional frequency range to limit the sweep to
      * @return Cancel handle; stops listening and suppresses every later callback
      */
-    [[nodiscard]] BeltRunCancel test_belt_resonance(
-        const std::string& axis_param, const std::string& output_name,
-        BeltSweepProgressCallback on_progress, BeltResponseCallback on_complete,
-        ErrorCallback on_error,
-        std::optional<helix::calibration::BeltSweepWindow> window = std::nullopt) override;
+    [[nodiscard]] BeltRunCancel
+    test_belt_resonance(const std::string& axis_param, const std::string& output_name,
+                        BeltSweepProgressCallback on_progress, BeltResponseCallback on_complete,
+                        ErrorCallback on_error,
+                        std::optional<helix::calibration::BeltSweepWindow> window = std::nullopt,
+                        std::function<void()> on_script_answered = nullptr) override;
 
   protected:
     helix::IMoonrakerClient& client_;

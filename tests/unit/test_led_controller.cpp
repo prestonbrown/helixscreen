@@ -14,6 +14,8 @@
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
 #include "printer_discovery.h"
+#include "printer_network_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 
 #include <algorithm>
@@ -383,9 +385,7 @@ TEST_CASE_METHOD(InitedLedControllerFixture,
     REQUIRE(ctrl.last_brightness() == before);
 }
 
-// ============================================================================
-// Phase 1: macro: prefix handling
-// ============================================================================
+// macro: prefix handling
 
 TEST_CASE_METHOD(InitedLedControllerFixture, "LedController: backend_for_strip with macro: prefix",
                  "[led][controller]") {
@@ -419,9 +419,7 @@ TEST_CASE_METHOD(InitedLedControllerFixture,
     CHECK(ctrl.toggle_power({"macro:Cabinet Light"}));
 }
 
-// ============================================================================
-// Phase 2: all_selectable_strips
-// ============================================================================
+// all_selectable_strips
 
 TEST_CASE_METHOD(InitedLedControllerFixture,
                  "LedController: all_selectable_strips includes native + WLED + macros",
@@ -482,9 +480,7 @@ TEST_CASE_METHOD(InitedLedControllerFixture,
     REQUIRE(strips.empty());
 }
 
-// ============================================================================
-// Phase 3: first_available_strip
-// ============================================================================
+// first_available_strip
 
 TEST_CASE_METHOD(InitedLedControllerFixture, "LedController: first_available_strip priority order",
                  "[led][controller]") {
@@ -541,9 +537,7 @@ TEST_CASE_METHOD(InitedLedControllerFixture,
     REQUIRE(ctrl.first_available_strip() == "macro:Desk Lamp");
 }
 
-// ============================================================================
-// Phase 4: MacroBackend state tracking + abstract API
-// ============================================================================
+// MacroBackend state tracking + abstract API
 
 TEST_CASE_METHOD(LedControllerFixture, "MacroBackend: ON_OFF has known state", "[led][macro]") {
     helix::led::MacroBackend backend;
@@ -578,9 +572,7 @@ TEST_CASE_METHOD(LedControllerFixture, "MacroBackend: TOGGLE has unknown state",
     REQUIRE(!backend.has_known_state("Desk Lamp"));
 }
 
-// ============================================================================
 // OutputPinBackend tests
-// ============================================================================
 
 TEST_CASE_METHOD(LedControllerFixture, "OutputPinBackend: enum value and is_pwm field",
                  "[led][output_pin]") {
@@ -704,9 +696,7 @@ TEST_CASE_METHOD(LedControllerFixture, "OutputPinBackend: no API safety", "[led]
     }
 }
 
-// ============================================================================
 // LED Config Version Subject Tests
-// ============================================================================
 
 TEST_CASE_METHOD(LedControllerFixture, "LedController: version subject accessible after init",
                  "[led][version]") {
@@ -759,9 +749,7 @@ TEST_CASE_METHOD(LedControllerFixture, "LedController: version observer fires on
     ctrl.deinit();
 }
 
-// ============================================================================
 // Preset LED name vs firmware mismatch (issue #360)
-// ============================================================================
 
 TEST_CASE_METHOD(
     LedControllerFixture,
@@ -850,9 +838,7 @@ TEST_CASE_METHOD(LedControllerFixture,
     ctrl.deinit();
 }
 
-// ============================================================================
 // Mock-API fixture for tests that verify actual color values sent
-// ============================================================================
 
 namespace {
 /// The strip setup_controller_with_strip() adds by default.
@@ -914,10 +900,8 @@ struct LedMockApiFixture : public HelixTestFixture {
     }
 };
 
-// ============================================================================
 // Regression: toggle on must use last_color + last_brightness, not full white
 // https://github.com/prestonbrown/helixscreen#toggle-brightness-regression
-// ============================================================================
 
 // The last look (color, white channel, brightness) is what power-on and a
 // brightness change send, scaled by the brightness; an all-zero look falls back
@@ -992,9 +976,7 @@ TEST_CASE_METHOD(LedMockApiFixture, "LedController: power-on and brightness send
     }
 }
 
-// ============================================================================
 // Unit tests: set_brightness respects last_color
-// ============================================================================
 
 TEST_CASE_METHOD(LedMockApiFixture,
                  "LedController: apply_startup_preference uses startup_brightness with last_color",
@@ -1016,7 +998,6 @@ TEST_CASE_METHOD(LedMockApiFixture,
     REQUIRE(color.b == Catch::Approx(0.165).margin(0.02));
 }
 
-// ============================================================================
 // "LED on at start" means AT START — not on every rediscovery
 //
 // notify_klippy_ready re-triggers the connected callback unconditionally, and the
@@ -1024,7 +1005,6 @@ TEST_CASE_METHOD(LedMockApiFixture,
 // re-runs LedController::init() on every discovery. So a user who turned the
 // lights off and then restarted Klipper (FIRMWARE_RESTART, M112, a klippy crash)
 // got them switched back on behind their back.
-// ============================================================================
 
 namespace {
 
@@ -1175,10 +1155,8 @@ TEST_CASE_METHOD(LedMockApiFixture,
     CHECK(count_set_led(mock_client.gcode_script_history()) == 1);
 }
 
-// ============================================================================
 // Regression: set_power(ids, true) must never emit all-zero output (LED stuck off)
 // https://github.com/prestonbrown/helixscreen — "LEDs stay off" regression
-// ============================================================================
 
 TEST_CASE_METHOD(LedMockApiFixture,
                  "LedController: last_white persists through save_config/load_config round-trip",
@@ -1222,9 +1200,7 @@ TEST_CASE_METHOD(LedMockApiFixture,
     REQUIRE(ctrl.last_white() <= 1.0);
 }
 
-// ============================================================================
-// Task 1: led_command_in_flight subject + counter scaffolding
-// ============================================================================
+// led_command_in_flight subject + counter scaffolding
 
 TEST_CASE_METHOD(LedMockApiFixture, "LedController: in-flight subject defaults to 0",
                  "[led][controller][inflight]") {
@@ -1287,9 +1263,7 @@ TEST_CASE_METHOD(LedMockApiFixture, "LedController: in-flight covers every devic
     REQUIRE(lv_subject_get_int(s) == 0);
 }
 
-// ============================================================================
-// Task 3: connection-state observer clears in-flight on disconnect
-// ============================================================================
+// connection-state observer clears in-flight on disconnect
 
 TEST_CASE_METHOD(LedMockApiFixture, "LedController: disconnect clears in-flight LED state",
                  "[led][controller][inflight]") {
@@ -1313,7 +1287,6 @@ TEST_CASE_METHOD(LedMockApiFixture, "LedController: disconnect clears in-flight 
     REQUIRE_FALSE(ctrl.light_command_in_flight());
 }
 
-// ============================================================================
 // A Klippy restart leaves the Moonraker WebSocket UP (#1129)
 //
 // printer_connection_state only tracks the Moonraker WebSocket, so a Klipper
@@ -1321,7 +1294,6 @@ TEST_CASE_METHOD(LedMockApiFixture, "LedController: disconnect clears in-flight 
 // fire. The reporter's journal proves it: led_command_in_flight stuck at 1
 // across a Klippy recovery with zero "force-clearing" lines. The klippy-state
 // observer is the safety net for any dispatch that leaks its settle callback.
-// ============================================================================
 
 namespace {
 
@@ -1431,9 +1403,7 @@ TEST_CASE_METHOD(LedMockApiFixture,
     CHECK(ctrl.light_command_in_flight());
 }
 
-// ============================================================================
 // A toggle QUEUED behind an external blocking op must still settle (#1129)
-// ============================================================================
 
 TEST_CASE_METHOD(LedMockApiFixture,
                  "LedController: a toggle queued behind a blocking op settles in-flight (#1129)",
@@ -1478,9 +1448,7 @@ TEST_CASE_METHOD(LedMockApiFixture,
     REQUIRE_FALSE(ctrl.light_command_in_flight());
 }
 
-// ============================================================================
 // WLED in-flight parity: REST toggle must grey the button the same as native
-// ============================================================================
 
 TEST_CASE_METHOD(LedMockApiFixture, "LedController: WLED toggle marks in-flight then clears on ACK",
                  "[led][controller][inflight]") {
@@ -1507,9 +1475,7 @@ TEST_CASE_METHOD(LedMockApiFixture, "LedController: WLED toggle marks in-flight 
     REQUIRE_FALSE(ctrl.light_command_in_flight());
 }
 
-// ============================================================================
 // on_queued forwarding — prerequisite for widening the discretionary table (#1129)
-// ============================================================================
 
 TEST_CASE_METHOD(LedMockApiFixture, "OutputPinBackend accepts and forwards on_queued",
                  "[led][1129]") {
@@ -1632,7 +1598,6 @@ TEST_CASE_METHOD(LedMockApiFixture,
     CHECK(lv_subject_get_int(ctrl.get_led_command_in_flight_subject()) == 0);
 }
 
-// ============================================================================
 // Draft macro devices (the "+ Add does nothing" regression)
 //
 // handle_add_macro_device() appends a blank LedMacroInfo so the settings editor
@@ -1640,7 +1605,6 @@ TEST_CASE_METHOD(LedMockApiFixture,
 // has to survive the round-trip through the controller, but everything
 // downstream of the list -- the gcode backend, the strip chips, the persisted
 // config -- must never see an unnamed entry.
-// ============================================================================
 
 TEST_CASE_METHOD(InitedLedControllerFixture,
                  "LedController: draft macro survives set_configured_macros",
@@ -1744,9 +1708,7 @@ TEST_CASE_METHOD(InitedLedControllerFixture,
     REQUIRE(ctrl.first_available_strip() == "macro:Cabinet Light");
 }
 
-// ============================================================================
 // Macro devices: no readable state
-// ============================================================================
 
 TEST_CASE_METHOD(LedControllerFixture,
                  "LedController: an ON_OFF macro device alternates on and off",
@@ -1828,9 +1790,7 @@ TEST_CASE_METHOD(LedMockApiFixture, "LedController: set_power sends nothing to a
     CHECK(ctrl.device_state("neopixel not_discovered").power == helix::led::PowerState::Unknown);
 }
 
-// ============================================================================
 // Brightness 0 means off, on every backend
-// ============================================================================
 
 namespace {
 bool history_mentions(const std::vector<std::string>& history, const std::string& needle) {
@@ -1927,9 +1887,7 @@ TEST_CASE_METHOD(LedMockApiFixture,
     CHECK(ctrl.toggle_power({"macro:Cabinet"}));
 }
 
-// ============================================================================
 // Configfile capabilities survive discovery, in the order production runs them
-// ============================================================================
 
 TEST_CASE_METHOD(InitedLedControllerFixture,
                  "LedController: configfile capabilities applied before discovery survive it",

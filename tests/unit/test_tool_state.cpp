@@ -10,6 +10,7 @@
 #include "../helix_test_fixture.h"
 #include "../test_helpers/backend_user_edit.h"
 #include "../test_helpers/config_test_access.h"
+#include "../test_helpers/toolchanger_test_helper.h"
 #include "../ui_test_utils.h"
 #include "ams_backend_mock.h"
 #include "ams_state.h"
@@ -47,9 +48,7 @@ struct ToolStateFixture : public HelixTestFixture {
     }
 };
 
-// ============================================================================
 // ToolInfo struct tests
-// ============================================================================
 
 TEST_CASE_METHOD(ToolStateFixture, "ToolInfo: default construction", "[tool][tool-state]") {
     ToolInfo info;
@@ -93,9 +92,7 @@ TEST_CASE_METHOD(ToolStateFixture,
     }
 }
 
-// ============================================================================
 // ToolState singleton tests
-// ============================================================================
 
 TEST_CASE_METHOD(ToolStateFixture, "ToolState: init_subjects creates subjects",
                  "[tool][tool-state]") {
@@ -148,9 +145,7 @@ TEST_CASE_METHOD(ToolStateFixture, "ToolState: deinit then re-init", "[tool][too
     REQUIRE(lv_subject_get_int(ts.get_tool_count_subject()) == 0);
 }
 
-// ============================================================================
 // init_tools tests
-// ============================================================================
 
 TEST_CASE_METHOD(ToolStateFixture, "ToolState: init_tools with no tools creates implicit tool",
                  "[tool][tool-state]") {
@@ -277,11 +272,15 @@ TEST_CASE_METHOD(ToolStateFixture, "ToolState: re-init with different tool count
     int v2 = lv_subject_get_int(ts.get_tools_version_subject());
     REQUIRE(ts.tool_count() == 2);
     REQUIRE(v2 == v1 + 1);
+    CHECK(lv_subject_get_int(ts.get_extruder_count_subject()) == 2);
+
+    // Back on a printer without a toolchanger, the carriage is never empty.
+    ts.init_tools(hw1);
+    CHECK(ts.active_tool() != nullptr);
+    CHECK(lv_subject_get_int(ts.get_extruder_count_subject()) == 1);
 }
 
-// ============================================================================
 // update_from_status tests
-// ============================================================================
 
 TEST_CASE_METHOD(ToolStateFixture, "ToolState: update_from_status sets active tool",
                  "[tool][tool-state]") {
@@ -498,9 +497,7 @@ TEST_CASE_METHOD(ToolStateFixture,
     CHECK(ts.active_tool() == nullptr);
 }
 
-// ============================================================================
 // Lifecycle edge case tests
-// ============================================================================
 
 TEST_CASE_METHOD(ToolStateFixture,
                  "ToolState: update_from_status captures extruder and fan from Klipper",
@@ -828,14 +825,12 @@ TEST_CASE_METHOD(ToolStateFixture,
     REQUIRE(ts.tool_count() == 3);
 
     // Set up mock AMS backend with tool-to-slot map (3 tools → 3 slots)
-    auto mock = std::make_unique<AmsBackendMock>(3);
-    mock->set_tool_changer_mode(true);
-    mock->set_operation_delay(0);
-    REQUIRE(mock->start());
-    auto* mock_ptr = mock.get();
+    auto changer = std::make_unique<helix::test::ToolChangerHelper>(3);
+    changer->feed_status("ready", 0);
+    auto* changer_ptr = changer.get();
     AmsState::instance().deinit_subjects();
     AmsState::instance().init_subjects(true);
-    AmsState::instance().set_backend(std::move(mock));
+    AmsState::instance().set_backend(std::move(changer));
     REQUIRE(AmsState::instance().get_backend() != nullptr);
 
     SECTION("tool change to T1 goes through AMS backend") {
@@ -851,18 +846,13 @@ TEST_CASE_METHOD(ToolStateFixture,
 
         CHECK(success_called);
 
-        // change_tool() runs on a real std::thread, so the action sampled right
-        // here is a race against it — and at set_operation_delay(0) that thread
-        // usually finishes first, leaving IDLE. Sampling the transient made this
-        // pass alone and fail under parallel load. Join, then assert the RESULT,
-        // which is both deterministic and a stronger claim: it proves the backend
-        // performed the change rather than merely starting something.
-        mock_ptr->wait_for_operation_thread();
-
-        const AmsSystemInfo info = mock_ptr->get_system_info();
-        CHECK(info.action == AmsAction::IDLE);
-        CHECK(info.current_slot == 1);
-        CHECK(info.filament_loaded);
+        // The backend sent the swap, and the carriage follows the firmware's
+        // report of it.
+        REQUIRE(changer_ptr->sent().size() == 1);
+        CHECK(changer_ptr->sent()[0].find("T1") != std::string::npos);
+        changer_ptr->feed_status("ready", 1);
+        helix::ui::UpdateQueue::instance().drain();
+        CHECK(changer_ptr->get_system_info().current_slot == 1);
     }
 
     SECTION("tool change to T2 via backend works") {
@@ -874,7 +864,7 @@ TEST_CASE_METHOD(ToolStateFixture,
         CHECK(success_called);
     }
 
-    mock_ptr->stop();
+    changer_ptr->stop();
     AmsState::instance().deinit_subjects();
     ts.deinit_subjects();
 }
@@ -952,9 +942,7 @@ TEST_CASE_METHOD(
     ts.deinit_subjects();
 }
 
-// ============================================================================
 // Per-tool offsets: X/Y/Z bookkeeping
-// ============================================================================
 
 namespace {
 

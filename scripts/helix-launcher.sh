@@ -57,6 +57,36 @@
 
 set -e
 
+# MemTotal in kB from HELIX_MEMINFO_FILE (/proc/meminfo); prints nothing when
+# it is unreadable or not a number, so callers never act on a guess.
+helix_mem_total_kb() {
+    _hmt=$(awk '/^MemTotal:/ { print $2; exit }' "${HELIX_MEMINFO_FILE:-/proc/meminfo}" 2>/dev/null) ||
+        _hmt=""
+    case "$_hmt" in
+        '' | *[!0-9]*) ;;
+        *) echo "$_hmt" ;;
+    esac
+    unset _hmt
+}
+
+# The oom_score_adj helix-screen takes on a board it shares with Klipper, for a
+# board of MemTotal $1 kB. Below HELIX_CONSTRAINED_MEM_KB (512 MB) the UI is a
+# real share of memory and killing it relieves real exhaustion, so it volunteers
+# first (+300). On a larger board it is a few percent of RAM, and an OOM kill
+# there is usually a high-order allocation that killing a 30 MB process cannot
+# satisfy (#2259), so it takes +100 instead. The kernel adds adj/1000 of RAM to
+# a process's resident size when it picks a victim: on a ~1 GB board +100 makes
+# a 30 MB helix-screen count as about 130 MB, behind a 150 MB Moonraker but
+# ahead of a 90 MB Klipper, which must outlive the UI because it cannot restart
+# mid-print. Unknown RAM keeps +300.
+helix_default_oom_score_adj() {
+    if [ -n "$1" ] && [ "$1" -ge "${HELIX_CONSTRAINED_MEM_KB:-524288}" ]; then
+        echo 100
+    else
+        echo 300
+    fi
+}
+
 # Co-hosted-with-Klipper detection — used below (just before exec) to decide
 # whether to nice the UI down and hand helix-screen a higher OOM score. Defined
 # here, called late, so platform hooks and the init script's
@@ -277,7 +307,8 @@ helix_env_key_allowed() {
             HELIX_DISABLE_AUTO_UPDATES | HELIX_DISPLAY_BACKEND | \
             HELIX_DISPLAY_ROTATION | HELIX_DPI | HELIX_DRM_DEVICE | \
             HELIX_EGL_PARTIAL_UPLOAD | HELIX_EGL_VSYNC | HELIX_EGL_XRGB | \
-            HELIX_FB_DEVICE | HELIX_GCODE_MODE | HELIX_GLASS | HELIX_HANG_THRESHOLD_SEC | \
+            HELIX_FB_DEVICE | HELIX_FBDEV_VSYNC | HELIX_FIRMWARE_MANAGED | HELIX_GCODE_MODE | HELIX_GLASS | \
+            HELIX_HANG_THRESHOLD_SEC | \
             HELIX_IMAGE_CACHE_KB | HELIX_KEY_DEPTH | HELIX_LOOP_MIN_SLEEP_MS | \
             HELIX_GCODE_STREAMING | HELIX_KEYBOARD_DEVICE | HELIX_LOG_DEST | \
             HELIX_LOG_FILE | HELIX_LOG_LEVEL | HELIX_LOG_RING_LINES | HELIX_MOUSE_DEVICE | \
@@ -1007,6 +1038,14 @@ helix_wait_for_predecessor() {
 # sweep by name would take the successor down with us: Z-Mod restarts the UI
 # by killing it by name and starting a new launcher while this one exits.
 helix_stop_own_children() {
+    helix_stop_children_of $$
+}
+
+# helix_stop_children_of PID: the same sweep for the processes another
+# launcher started (one this launcher runs as its child, under the rollback
+# guard). The launcher itself is left to its caller.
+helix_stop_children_of() {
+    _hso_owner=$1
     for _hso_d in "$HELIX_PROC_ROOT"/[0-9]*; do
         _hso_pid=${_hso_d##*/}
         [ "$_hso_pid" != "$$" ] || continue
@@ -1017,8 +1056,8 @@ helix_stop_own_children() {
         esac
         _hso_env=$(tr '\0' '\n' 2>/dev/null < "$_hso_d/environ") || continue
         case "$HELIX_NL$_hso_env$HELIX_NL" in
-            *"${HELIX_NL}HELIX_LAUNCHER_PID=$$${HELIX_NL}"*)
-                log "Stopping ${_hpp_prog} (PID ${_hso_pid}) left behind by this launcher"
+            *"${HELIX_NL}HELIX_LAUNCHER_PID=${_hso_owner}${HELIX_NL}"*)
+                log "Stopping ${_hpp_prog} (PID ${_hso_pid}) started by launcher ${_hso_owner}"
                 kill "$_hso_pid" 2>/dev/null || true
                 ;;
         esac
@@ -1084,12 +1123,6 @@ killall display-sleep.sh 2>/dev/null || true
 # already silenced before the inner redirect is attempted.
 { setterm --cursor off || printf '\033[?25l' > /dev/tty1; } 2>/dev/null || true
 
-# Unbind the kernel console from the framebuffer so it doesn't paint text
-# over the UI. This affects vtcon1 (the fbcon driver); vtcon0 is the dummy.
-for vtcon in /sys/class/vtconsole/vtcon*/bind; do
-    { [ -f "$vtcon" ] && echo 0 > "$vtcon"; } 2>/dev/null || true
-done
-
 # Parse launcher-specific arguments (POSIX-compatible, no arrays)
 # Passthrough args stored as space-separated string
 # CLI flags take priority over env vars; env vars are applied after env file sourcing below
@@ -1118,6 +1151,53 @@ for arg in "$@"; do
     esac
 done
 
+# The deadline where no `timeout` exists (BusyBox on COSMOS, the CC1). This
+# runs before the rollback guard, so a new binary that hangs at start would
+# otherwise hold the launcher forever. A background killer ends the probe at
+# the deadline; `wait` returns the moment the probe exits, so a probe that
+# answers costs nothing extra. Sets _pe_out and _pe_rc (137 when the killer
+# fired).
+# HELIX_EGL_PROBE_SECS shortens the deadline, for tests.
+probe_egl_with_deadline() {
+    _pe_secs="${HELIX_EGL_PROBE_SECS:-10}"
+    case "$_pe_secs" in
+        '' | *[!0-9]* | 0) _pe_secs=10 ;;
+    esac
+    _pe_dir=$(dirname "${HELIX_LOG_FILE:-/nonexistent/x}")
+    [ -d "$_pe_dir" ] && [ -w "$_pe_dir" ] || _pe_dir="${TMPDIR:-/tmp}"
+    _pe_file=$(mktemp "${_pe_dir}/helix-probe-egl.XXXXXX" 2>/dev/null) || {
+        _pe_out=""
+        _pe_rc=1
+        log "EGL probe skipped: no temporary file in ${_pe_dir}"
+        return
+    }
+    _pe_fired="${_pe_file}.fired"
+    "$1" --probe-egl >"$_pe_file" 2>&1 &
+    _pe_pid=$!
+    # The killer holds no descriptor of ours, so the sleep it leaves behind
+    # when it is stopped keeps no caller's pipe or log open; that sleep just
+    # runs out.
+    (
+        sleep "$_pe_secs"
+        # A flag that cannot be written still ends the probe: under set -e a
+        # failed redirect here would leave a hung probe running.
+        : >"$_pe_fired" 2>/dev/null || :
+        kill -9 "$_pe_pid" 2>/dev/null
+    ) </dev/null >/dev/null 2>&1 3>&- &
+    _pe_killer=$!
+    _pe_rc=0
+    wait "$_pe_pid" 2>/dev/null || _pe_rc=$?
+    # SIGKILL, not a trapped TERM: a shell may hold a trapped signal until its
+    # foreground sleep ends, which would keep this wait for the whole deadline.
+    kill -9 "$_pe_killer" 2>/dev/null || true
+    wait "$_pe_killer" 2>/dev/null || true
+    if [ -e "$_pe_fired" ]; then
+        log "EGL probe did not answer in ${_pe_secs}s; stopped it"
+    fi
+    _pe_out=$(cat "$_pe_file" 2>/dev/null)
+    rm -f "$_pe_file" "$_pe_fired"
+}
+
 # Ask a binary whether EGL comes up on a real GPU here. Exit 0 means yes, 2
 # that the binary has no display rungs to choose between, 3 that libdrm does
 # not load so only fbdev can run, anything else no.
@@ -1128,10 +1208,10 @@ done
 probe_egl() {
     if command -v timeout >/dev/null 2>&1; then
         _pe_out=$(timeout 10 "$1" --probe-egl 2>&1)
+        _pe_rc=$?
     else
-        _pe_out=$("$1" --probe-egl 2>&1)
+        probe_egl_with_deadline "$1"
     fi
-    _pe_rc=$?
     if [ -n "$_pe_out" ]; then
         log "EGL probe: $_pe_out"
     fi
@@ -1182,12 +1262,28 @@ app_display_backend() {
     esac
 }
 
+# Unbind the kernel console (fbcon) for a framebuffer UI, which it would paint
+# kernel text over. vtcon1 is fbcon; vtcon0 is the dummy. A DRM backend (drm,
+# egl) keeps fbcon bound: it sets KD_GRAPHICS on its VT, which stops the text,
+# and Ctrl+Alt+Fn needs fbcon to draw the console it switches to (#955).
+# Writing the bind file needs root; as the service user this does nothing, and
+# the unit's own ExecStartPre has already decided. HELIX_VTCONSOLE_DIR stands
+# in for /sys/class/vtconsole in tests.
+release_fbcon_for_backend() {
+    case "${1:-}" in
+        drm | egl) return 0 ;;
+    esac
+    for vtcon in "${HELIX_VTCONSOLE_DIR:-/sys/class/vtconsole}"/vtcon*/bind; do
+        { [ -f "$vtcon" ] && echo 0 > "$vtcon"; } 2>/dev/null || true
+    done
+}
+
 SPLASH_BIN="${BIN_DIR}/helix-splash"
 WATCHDOG_BIN="${BIN_DIR}/helix-watchdog"
 
 # Point OpenSSL (the app's own, libhv's default context, child processes) at a CA
 # bundle. The shipped bundle comes first, matching find_ca_store() in
-# src/system/tls_trust.cpp: stock printer stores are years old and the bundle is
+# src/network/tls_trust.cpp: stock printer stores are years old and the bundle is
 # refreshed every release. Static glibc builds embed compiled-in cert paths from
 # the Docker build container, which don't exist on the device. A user-set
 # SSL_CERT_FILE wins.
@@ -1245,9 +1341,11 @@ fi
 # ZMOD hosts carry the /ZMOD marker or FlashForge's own /usr/prog dir; a
 # Forge-X chroot has neither — and no /usr/data either, since the chroot binds
 # /usr/data at /opt — but the mod's git tree stays reachable and
-# .shell/platform.sh in it is the evidence. K1 shares mips and carries none of
-# the four markers, so the arch alone never arms this. Same rule as
-# helix::flashforge_mod_tree(). Probes resolve under
+# its descriptor in it is the evidence (.shell/platform.sh on the AD5X fork,
+# .shell/common.sh upstream). K1 shares mips and carries none of the markers,
+# so the arch alone never arms this. Same rule as helix::flashforge_mod_tree()
+# (its Forge-X half is helix::forgex_mod_tree_present(), which install_provenance
+# also calls) and scripts/lib/installer/host_profile.sh's HOST_MOD_ROOT probe. Probes resolve under
 # HELIX_AD5X_PROBE_ROOT (default /) so the bats suite can point the predicate
 # at a sandbox root instead of touching the real filesystem.
 _ad5x_root="${HELIX_AD5X_PROBE_ROOT:-/}"
@@ -1256,7 +1354,9 @@ if [ "$_arch" = "mips" ] && {
      [ -f "${_ad5x_root}/ZMOD" ] ||
      [ -d "${_ad5x_root}/usr/prog" ] ||
      [ -f "${_ad5x_root}/opt/config/mod/.shell/platform.sh" ] ||
-     [ -f "${_ad5x_root}/usr/data/config/mod/.shell/platform.sh" ]
+     [ -f "${_ad5x_root}/opt/config/mod/.shell/common.sh" ] ||
+     [ -f "${_ad5x_root}/usr/data/config/mod/.shell/platform.sh" ] ||
+     [ -f "${_ad5x_root}/usr/data/config/mod/.shell/common.sh" ]
    }; then
     _enable_heap_diag=1
 fi
@@ -1276,10 +1376,12 @@ unset _arch _kernel _enable_heap_diag
 # thumbnail workers), not allocation-bound, so the extra arenas buy no
 # measurable contention relief and cost real memory.
 #
-# Measured A/B on a CC1 (114 MB RAM), two fresh processes at the same age:
-#   default          18,360 kB RSS / 7,352 kB anon / 4 secondary arenas
+# Measured on a CC1 (114 MB RAM), fresh processes at the same age:
+#   default             18,360 kB RSS / 7,352 kB anon / 4 secondary arenas
 #   MALLOC_ARENA_MAX=2  17,060 kB RSS / 6,180 kB anon / 1 secondary arena
-# 1.3 MB RSS back, 1.17 MB of it anonymous, plus 24 MB of 32-bit address space.
+#   MALLOC_ARENA_MAX=1  anon+swap 6,016 kB against 6,385 kB at 2 (two runs
+#                       each, idle and after a panel walk); the one secondary
+#                       arena left at 2 measured 0.1-1.5 MB
 #
 # Anonymous is the expensive kind on these boards: file pages can be dropped,
 # anonymous pages can only be swapped. helix-screen's working set already keeps
@@ -1287,24 +1389,22 @@ unset _arch _kernel _enable_heap_diag
 # Klipper and Moonraker (measured on a CC1: 3675 and 5526 major faults against
 # helix-screen's 68). A Klipper stalled on flash IO is a "Timer too close".
 #
-# Gated on total RAM rather than a platform list, because a list is the thing
-# that has to be remembered for every new board and silently isn't. Measured
-# fleet: AD5M 110 MB, CC1 112 MB, K1C 209 MB, K2 Plus 488 MB, Snapmaker U1
-# 962 MB, CB1 987 MB — the 512 MB line sits inside a 2x gap, not on an edge.
+# Two tiers, gated on total RAM rather than a platform list, because a list is
+# the thing that has to be remembered for every new board and silently isn't:
+# under 256 MB (AD5M 110 MB, CC1 112 MB, K1C 209 MB) one arena, under 512 MB
+# (K2 Plus 488 MB) two, and above that glibc's default. Measured fleet: AD5M
+# 110 MB, CC1 112 MB, K1C 209 MB, K2 Plus 488 MB, Snapmaker U1 962 MB, CB1
+# 987 MB; both lines sit inside a 2x gap, not on an edge.
 # A value already set (helixscreen.env or the environment) always wins.
 : "${HELIX_MEMINFO_FILE:=/proc/meminfo}"
 HELIX_CONSTRAINED_MEM_KB=${HELIX_CONSTRAINED_MEM_KB:-524288}
-if [ -z "${MALLOC_ARENA_MAX:-}" ] && [ -r "$HELIX_MEMINFO_FILE" ]; then
-    _mem_total_kb=$(awk '/^MemTotal:/ { print $2; exit }' "$HELIX_MEMINFO_FILE" 2>/dev/null || echo "")
-    # Ignore an unreadable or non-numeric MemTotal rather than guessing.
-    case "$_mem_total_kb" in
-        '' | *[!0-9]*) ;;
-        *)
-            if [ "$_mem_total_kb" -lt "$HELIX_CONSTRAINED_MEM_KB" ]; then
-                export MALLOC_ARENA_MAX=2
-            fi
-            ;;
-    esac
+if [ -z "${MALLOC_ARENA_MAX:-}" ]; then
+    _mem_total_kb=$(helix_mem_total_kb)
+    if [ -n "$_mem_total_kb" ] && [ "$_mem_total_kb" -lt 262144 ]; then
+        export MALLOC_ARENA_MAX=1
+    elif [ -n "$_mem_total_kb" ] && [ "$_mem_total_kb" -lt "$HELIX_CONSTRAINED_MEM_KB" ]; then
+        export MALLOC_ARENA_MAX=2
+    fi
     unset _mem_total_kb
 fi
 
@@ -1318,6 +1418,7 @@ else
     unset HELIX_DISPLAY_BACKEND
 fi
 unset _app_backend
+release_fbcon_for_backend "${HELIX_DISPLAY_BACKEND:-}"
 
 # Verify main binary exists
 if [ ! -x "${MAIN_BIN}" ]; then
@@ -1402,6 +1503,24 @@ if [ -x "${WATCHDOG_BIN}" ]; then
     log "Watchdog available: crash recovery enabled"
 fi
 
+# Automatic-update rollback (#1304). The guard needs the watchdog: an update
+# restart under it hands control back to this loop. The app learns from
+# HELIX_ROLLBACK_DIR that a guard is listening, and keeps its marker files
+# there, beside the install rather than inside it so a swap leaves them alone.
+if [ "${USE_WATCHDOG}" = "1" ]; then
+    # One directory per install, so two installs beside each other never read
+    # each other's markers.
+    : "${HELIX_ROLLBACK_DIR:=$(dirname "${INSTALL_DIR}")/.helixscreen/rollback-$(basename "${INSTALL_DIR}")}"
+    if mkdir -p "${HELIX_ROLLBACK_DIR}" 2>/dev/null && [ -w "${HELIX_ROLLBACK_DIR}" ]; then
+        export HELIX_ROLLBACK_DIR
+    else
+        log "Rollback guard off: ${HELIX_ROLLBACK_DIR} is not writable"
+        unset HELIX_ROLLBACK_DIR
+    fi
+else
+    unset HELIX_ROLLBACK_DIR
+fi
+
 # Check if splash is already running (started by init script for earlier visibility)
 # If so, pass the PID to helix-screen for cleanup, and don't start another
 # HELIX_NO_SPLASH=1 disables splash entirely (for debugging)
@@ -1431,6 +1550,12 @@ cleanup() {
     # an orphan of a SIGKILLed watchdog. Never sweep by name: that is the
     # init script's stop(), and here it would also kill a successor.
     helix_stop_own_children
+    # A launch running under the rollback guard is a child launcher with its
+    # own processes.
+    if [ -n "${RB_CHILD_PID:-}" ]; then
+        helix_stop_children_of "${RB_CHILD_PID}"
+        kill "${RB_CHILD_PID}" 2>/dev/null || true
+    fi
     # Remove the GUI pidfile we advertised (CC1 gui-switcher) so a stale PID
     # can't be signalled after we exit, unless a successor's live watchdog has
     # already rewritten it. HELIX_GUI_PIDFILE is exported by the platform hook;
@@ -1520,10 +1645,10 @@ if helix_klipper_co_hosted; then
     fi
     unset _helix_nice
 
-    # Volunteer helix-screen as the kernel's first OOM victim. Co-hosted means
-    # Klipper is on this board, and Klipper cannot be restarted mid-print
-    # without ruining the job, while helix-screen has helix-watchdog sitting
-    # behind it. Measured on an AD5M (110MB total): every process sat at
+    # On a small board, volunteer helix-screen as the kernel's first OOM
+    # victim. Co-hosted means Klipper is on this board, and Klipper cannot be
+    # restarted mid-print without ruining the job, while helix-screen has
+    # helix-watchdog sitting behind it. Measured on an AD5M (110MB total): every process sat at
     # oom_score_adj 0, leaving the kill order Moonraker (score 156), Klipper
     # (92), helix-screen (69) — exactly backwards.
     #
@@ -1535,15 +1660,18 @@ if helix_klipper_co_hosted; then
     # volunteers. Raising the value is unprivileged, so this works as the
     # non-root service user; only lowering below 0 needs CAP_SYS_RESOURCE.
     #
-    # Not gated on RAM size: if Klipper is on this box then losing the UI is
-    # the cheaper outcome no matter how much memory the board has.
+    # The default follows total RAM (helix_default_oom_score_adj).
     # Override with HELIX_OOM_SCORE_ADJ=<n> in helixscreen.env (0 disables).
-    _helix_oom="${HELIX_OOM_SCORE_ADJ:-300}"
+    _helix_mem_kb=$(helix_mem_total_kb)
+    _helix_oom="${HELIX_OOM_SCORE_ADJ:-$(helix_default_oom_score_adj "$_helix_mem_kb")}"
+    _helix_mem_note="MemTotal ${_helix_mem_kb:-unknown} kB"
     if [ "${_helix_oom}" != "0" ]; then
         export HELIX_OOM_SCORE_ADJ="${_helix_oom}"
-        log "Co-hosted with Klipper/Moonraker — helix-screen oom_score_adj +${_helix_oom}"
+        log "Co-hosted with Klipper/Moonraker — helix-screen oom_score_adj +${_helix_oom} (${_helix_mem_note})"
+    else
+        log "Co-hosted with Klipper/Moonraker — helix-screen oom_score_adj 0 (${_helix_mem_note})"
     fi
-    unset _helix_oom
+    unset _helix_oom _helix_mem_kb _helix_mem_note
 fi
 
 # Runtime crash fallback predicate. Defined before the run loop so it is
@@ -1572,6 +1700,255 @@ _is_crash_exit() {
     # Non-signal exits (1-127) are also worth retrying (e.g., GL init failure)
     [ "$1" -gt 0 ] && [ "$1" -lt 128 ]
 }
+
+# --- Automatic-update rollback guard (#1304) ---------------------------------
+# After an automatic install the app leaves update_rollback.armed in
+# HELIX_ROLLBACK_DIR, naming the kept previous tree, and the watchdog hands
+# the update restart back to this loop. The guarded launch runs the NEW
+# tree's own launcher as a child of this one, so its script, platform hooks
+# and environment are on trial together with its binaries. A background
+# watcher waits for the new version to report itself healthy (.healthy) or
+# to ask for a rollback (.request, the app's crash-loop detector), and gives
+# up after the window. Anything but a healthy report or a stop (.stopping,
+# written by the watchdog, or a signal to this launcher) puts the previous
+# tree back and starts it, leaving .result for the restored app. Every guarded
+# start counts toward HELIX_ROLLBACK_MAX_STARTS before it runs, so a power
+# loss, a reset or a reboot loop runs out; a recorded stop gives its start
+# back, up to HELIX_ROLLBACK_MAX_STOPS times (.stops), after which stops
+# count too, so a loop of stops runs out as well. Under helixscreen.service a
+# healthy report first ends the launch so the service restarts with the new
+# units, and the previous tree is kept until that start is healthy too
+# (.phase = units).
+HELIX_ROLLBACK_WINDOW="${HELIX_ROLLBACK_WINDOW:-600}"
+HELIX_ROLLBACK_POLL="${HELIX_ROLLBACK_POLL:-5}"
+HELIX_ROLLBACK_MAX_STARTS="${HELIX_ROLLBACK_MAX_STARTS:-3}"
+HELIX_ROLLBACK_MAX_STOPS="${HELIX_ROLLBACK_MAX_STOPS:-10}"
+# A garbled cap would make every comparison against it false: no limit at all.
+case "${HELIX_ROLLBACK_MAX_STARTS}" in '' | *[!0-9]*) HELIX_ROLLBACK_MAX_STARTS=3 ;; esac
+case "${HELIX_ROLLBACK_MAX_STOPS}" in '' | *[!0-9]*) HELIX_ROLLBACK_MAX_STOPS=10 ;; esac
+
+helix_rollback_file() {
+    printf '%s/update_rollback.%s' "${HELIX_ROLLBACK_DIR}" "$1"
+}
+
+# helix_rollback_value FILE KEY: the first KEY=value line's value.
+helix_rollback_value() {
+    sed -n "s/^$2=//p" "$1" 2>/dev/null | head -n 1
+}
+
+# A marker exists, valid or not. The watchdog hands the update restart back
+# on exactly this, so this loop must always relaunch when it sees one.
+helix_rollback_marker_present() {
+    [ -n "${HELIX_ROLLBACK_DIR:-}" ] && [ -f "$(helix_rollback_file armed)" ]
+}
+
+# The armed marker goes last: its absence tells the app the guard is over and
+# a new install may arm, so no trial file may outlive it, and nothing may
+# remove a marker that a new install writes once it is gone.
+helix_rollback_disarm() {
+    for _hrd_f in starts stops healthy request stopping busy phase handoff guard armed; do
+        rm -f "$(helix_rollback_file "$_hrd_f")" 2>/dev/null || true
+    done
+}
+
+# helix_rollback_real DIR: DIR with every symlink resolved, or nothing.
+helix_rollback_real() {
+    (cd "$1" 2>/dev/null && pwd -P)
+}
+
+# Is $1 (resolved) the sibling ${RB_INSTALL_REAL}.old[.N] holding a binary?
+helix_rollback_is_kept_copy() {
+    case "$1" in
+        "${RB_INSTALL_REAL}.old") ;;
+        "${RB_INSTALL_REAL}.old."*)
+            case "${1#"${RB_INSTALL_REAL}.old."}" in
+                "" | *[!0-9]*) return 1 ;;
+            esac
+            ;;
+        *) return 1 ;;
+    esac
+    [ -x "$1/bin/helix-screen" ]
+}
+
+# Is a usable rollback armed for THIS install? Sets RB_PREVIOUS (resolved),
+# RB_INSTALL_REAL, RB_FROM and RB_TO. Paths are compared resolved: the app
+# names its install by /proc/self/exe, while this launcher may run through a
+# symlink. A marker naming another tree is dropped, and a kept copy it named
+# is removed when it is this install's own sibling, since nothing will
+# restore it.
+helix_rollback_armed() {
+    helix_rollback_marker_present || return 1
+    _hra_m=$(helix_rollback_file armed)
+    RB_INSTALL_REAL=$(helix_rollback_real "${INSTALL_DIR}")
+    RB_PREVIOUS=$(helix_rollback_real "$(helix_rollback_value "$_hra_m" previous_dir)")
+    RB_FROM=$(helix_rollback_value "$_hra_m" from_version)
+    RB_TO=$(helix_rollback_value "$_hra_m" to_version)
+    _hra_install=$(helix_rollback_value "$_hra_m" install_dir)
+    _hra_ok=1
+    [ -n "${RB_INSTALL_REAL}" ] || _hra_ok=0
+    [ "$(helix_rollback_real "$_hra_install")" = "${RB_INSTALL_REAL}" ] || _hra_ok=0
+    if [ "$_hra_ok" = "1" ] && helix_rollback_is_kept_copy "${RB_PREVIOUS}"; then
+        return 0
+    fi
+    log "Rollback marker unusable (install ${_hra_install}, previous ${RB_PREVIOUS:-none}); dropping it"
+    if [ -n "${RB_INSTALL_REAL}" ] && [ -n "${RB_PREVIOUS}" ] && helix_rollback_is_kept_copy "${RB_PREVIOUS}"; then
+        log "Removing the kept copy nothing will restore: ${RB_PREVIOUS}"
+        rm -rf "${RB_PREVIOUS}" 2>/dev/null || true
+    fi
+    helix_rollback_disarm
+    return 1
+}
+
+# helix_rollback_count NAME: the counter file's value, 0 when absent or garbled.
+helix_rollback_count() {
+    _hrc_v=$(cat "$(helix_rollback_file "$1")" 2>/dev/null || echo 0)
+    case "$_hrc_v" in "" | *[!0-9]*) _hrc_v=0 ;; esac
+    echo "$_hrc_v"
+}
+
+# helix_rollback_set_count NAME VALUE: replace the counter file whole. A power
+# loss mid-write leaves the old value, never an empty file that reads as 0.
+helix_rollback_set_count() {
+    _hsc_f=$(helix_rollback_file "$1")
+    { echo "$2" > "${_hsc_f}.tmp" && mv "${_hsc_f}.tmp" "${_hsc_f}"; } 2>/dev/null
+}
+
+# A guarded launch ended by a recorded stop gives back the start it spent,
+# while the stop budget lasts. The stop is recorded before the start is
+# returned: a power loss between the two writes spends both, and a start is
+# never refunded without its stop on record.
+helix_rollback_refund_start() {
+    [ ! -f "$(helix_rollback_file request)" ] || return 0
+    _hrf_stops=$(helix_rollback_count stops)
+    if [ "$_hrf_stops" -ge "${HELIX_ROLLBACK_MAX_STOPS}" ]; then
+        log "Stop ${_hrf_stops} of the rollback window exceeds HELIX_ROLLBACK_MAX_STOPS; it counts as a start"
+        return 0
+    fi
+    helix_rollback_set_count stops $((_hrf_stops + 1)) || return 0
+    _hrf_starts=$(helix_rollback_count starts)
+    [ "$_hrf_starts" -gt 0 ] || return 0
+    helix_rollback_set_count starts $((_hrf_starts - 1)) || true
+}
+
+# The new version passed: the previous tree is no longer needed.
+helix_rollback_finish_healthy() {
+    log "v${RB_TO} is healthy; removing the kept v${RB_FROM} at ${RB_PREVIOUS}"
+    rm -rf "${RB_PREVIOUS}" 2>/dev/null || true
+    helix_rollback_disarm
+}
+
+# helix_rollback_restore REASON: put the previous tree back. 0 when it is in
+# place (the caller then starts it). 1 when the swap failed (the new tree
+# stays, the marker is dropped so it is not retried every start), or when a
+# stop is underway: before the swap nothing moves and the marker stays; during
+# it the swap completes, .result is written and the marker dropped, and the
+# restored version starts on the next start instead of during the stop.
+helix_rollback_restore() {
+    [ "${HELIX_SHUTTING_DOWN:-0}" != "1" ] || return 1
+    _hrr_failed="${RB_INSTALL_REAL}.failed"
+    log "Rolling back v${RB_TO} to v${RB_FROM} (reason: $1)"
+    # The renames below change release_info.json, which helixscreen-update.path
+    # watches; this sentinel tells it the restart is handled here.
+    touch "$(dirname "${INSTALL_DIR}")/.helixscreen/self_restart_sentinel" 2>/dev/null || true
+    rm -rf "${_hrr_failed}" 2>/dev/null || true
+    if ! mv "${RB_INSTALL_REAL}" "${_hrr_failed}" 2>/dev/null; then
+        log "Rollback failed: could not move ${RB_INSTALL_REAL} aside; keeping v${RB_TO}"
+        helix_rollback_disarm
+        return 1
+    fi
+    if ! mv "${RB_PREVIOUS}" "${RB_INSTALL_REAL}" 2>/dev/null; then
+        mv "${_hrr_failed}" "${RB_INSTALL_REAL}" 2>/dev/null || true
+        log "Rollback failed: could not move ${RB_PREVIOUS} into place; keeping v${RB_TO}"
+        helix_rollback_disarm
+        return 1
+    fi
+    rm -rf "${_hrr_failed}" 2>/dev/null || true
+    helix_rollback_clear_trial_markers
+    _hrr_result=$(helix_rollback_file result)
+    { printf 'from_version=%s\nto_version=%s\nreason=%s\n' "${RB_FROM}" "${RB_TO}" "$1" \
+        > "${_hrr_result}.tmp" && mv "${_hrr_result}.tmp" "${_hrr_result}"; } 2>/dev/null || true
+    helix_rollback_disarm
+    log "Rolled back to v${RB_FROM}"
+    # A stop that arrived during the swap: the restored version starts on the
+    # next start instead of during the stop.
+    [ "${HELIX_SHUTTING_DOWN:-0}" != "1" ] || return 1
+    return 0
+}
+
+# The failed version's crash state must not carry over to the restored one: the
+# watchdog's Safe Mode marker would start it without its printer connection,
+# and the crash-restart timestamps would count toward its own crash loop.
+# These live in the app's config dir (HELIX_CONFIG_DIR, else config/ under the
+# install) and, for the Safe Mode marker, a /tmp fallback.
+helix_rollback_clear_trial_markers() {
+    for _hct_dir in "${HELIX_CONFIG_DIR:-}" "${INSTALL_DIR}/config"; do
+        [ -n "$_hct_dir" ] || continue
+        for _hct_f in safe_mode.flag .crash_restart_count gpu_3d_guard gpu_blur_guard; do
+            if [ -e "$_hct_dir/$_hct_f" ]; then
+                rm -f "$_hct_dir/$_hct_f" 2>/dev/null && log "Cleared the failed version's $_hct_dir/$_hct_f"
+            fi
+        done
+    done
+    if [ -e /tmp/helix-screen-safe-mode.flag ]; then
+        rm -f /tmp/helix-screen-safe-mode.flag 2>/dev/null &&
+            log "Cleared the failed version's /tmp/helix-screen-safe-mode.flag"
+    fi
+}
+
+# helix_rollback_stop_child PID: end a guarded launch.
+helix_rollback_stop_child() {
+    helix_stop_children_of "$1"
+    kill "$1" 2>/dev/null || true
+}
+
+# Runs in the background beside one guarded launch, as a subshell of this
+# launcher. $1: this launcher's PID (the watcher ends with it); $2: the child
+# launcher running the new version.
+helix_rollback_watch() {
+    _hrw_waited=0
+    _hrw_healthy=0
+    while :; do
+        sleep "${HELIX_ROLLBACK_POLL}"
+        _hrw_waited=$((_hrw_waited + HELIX_ROLLBACK_POLL))
+        kill -0 "$1" 2>/dev/null || return 0
+        [ -f "$(helix_rollback_file armed)" ] || return 0
+        if [ -f "$(helix_rollback_file healthy)" ]; then
+            if [ -z "${HELIX_SERVICE_RESTARTS:-}" ] ||
+                [ "$(cat "$(helix_rollback_file phase)" 2>/dev/null)" = "units" ]; then
+                helix_rollback_finish_healthy
+                return 0
+            fi
+            # helixscreen.service refreshes its units only when it restarts.
+            # That restart waits while a job holds the machine.
+            if [ "$_hrw_healthy" = "0" ]; then
+                log "v${RB_TO} is healthy; restarting the service to start it with its own units"
+                _hrw_healthy=1
+            fi
+            if [ ! -f "$(helix_rollback_file busy)" ]; then
+                { echo units > "$(helix_rollback_file phase)" &&
+                    helix_rollback_set_count starts 0 &&
+                    rm -f "$(helix_rollback_file stops)" &&
+                    touch "$(helix_rollback_file handoff)"; } 2>/dev/null || true
+                rm -f "$(helix_rollback_file healthy)" 2>/dev/null || true
+                helix_rollback_stop_child "$2"
+                return 0
+            fi
+            continue
+        fi
+        [ -f "$(helix_rollback_file request)" ] && break
+        [ "$_hrw_waited" -lt "${HELIX_ROLLBACK_WINDOW}" ] || break
+    done
+    _hrw_req=$(helix_rollback_file request)
+    [ -f "$_hrw_req" ] || printf 'reason=timeout\n' > "$_hrw_req" 2>/dev/null || true
+    log "v${RB_TO} did not come up healthy ($(helix_rollback_value "$_hrw_req" reason)); stopping it"
+    helix_rollback_stop_child "$2"
+}
+
+# Set while a launch runs under the guard: the watcher's and the child
+# launcher's PIDs.
+RB_GUARDING=0
+RB_WATCH_PID=""
+RB_CHILD_PID=""
 
 # Boot-time SIGTERM self-heal (disabled by default; the Snapmaker U1 platform
 # hook opts in via HELIX_BOOT_RESPAWN_MAX). Some firmwares send helix-screen a
@@ -1614,6 +1991,92 @@ fi
 # Use "cmd || EXIT_CODE=$?" to capture non-zero exit codes under set -e,
 # allowing the crash fallback logic below to run instead of aborting the script.
 while :; do
+    # A launcher started as the guarded child never guards itself.
+    if [ -z "${HELIX_ROLLBACK_SUPERVISOR:-}" ] && helix_rollback_armed; then
+        if [ -f "$(helix_rollback_file healthy)" ] &&
+            { [ -z "${HELIX_SERVICE_RESTARTS:-}" ] ||
+                [ "$(cat "$(helix_rollback_file phase)" 2>/dev/null)" = "units" ]; }; then
+            helix_rollback_finish_healthy
+        else
+            rm -f "$(helix_rollback_file healthy)" "$(helix_rollback_file stopping)"                 "$(helix_rollback_file handoff)" 2>/dev/null || true
+            _rb_starts=$(($(helix_rollback_count starts) + 1))
+            helix_rollback_set_count starts "$_rb_starts" || true
+            if [ "$_rb_starts" -gt "${HELIX_ROLLBACK_MAX_STARTS}" ]; then
+                if helix_rollback_restore too_many_starts; then
+                    cd "${INSTALL_DIR}" 2>/dev/null || true
+                    exec "${INSTALL_DIR}/bin/helix-launcher.sh" "$@"
+                fi
+                [ "${HELIX_SHUTTING_DOWN:-0}" != "1" ] || break
+            else
+                RB_GUARDING=1
+            fi
+        fi
+    fi
+
+    if [ "${RB_GUARDING}" = "1" ]; then
+        log "Starting v${RB_TO} under the rollback guard (start ${_rb_starts}, $(helix_rollback_count stops) stops, window ${HELIX_ROLLBACK_WINDOW}s)"
+        # Present while this guard runs; a healthy finish or a restore drops it
+        # with the rest of the trial's files.
+        echo "$$" > "$(helix_rollback_file guard)" 2>/dev/null || true
+        EXIT_CODE=0
+        # This shell's working directory is the tree it started in, which the
+        # swap moved to the kept copy; the app resolves config/ against it.
+        cd "${INSTALL_DIR}" 2>/dev/null || true
+        HELIX_ROLLBACK_SUPERVISOR=$$ "${INSTALL_DIR}/bin/helix-launcher.sh" "$@" &
+        RB_CHILD_PID=$!
+        helix_rollback_watch $$ "${RB_CHILD_PID}" &
+        RB_WATCH_PID=$!
+        wait "${RB_CHILD_PID}" || EXIT_CODE=$?
+        # A trap interrupts wait; the child is still ending.
+        while kill -0 "${RB_CHILD_PID}" 2>/dev/null; do
+            wait "${RB_CHILD_PID}" || EXIT_CODE=$?
+        done
+        kill "${RB_WATCH_PID}" 2>/dev/null || true
+        RB_CHILD_PID=""
+        RB_GUARDING=0
+        if [ "${HELIX_SHUTTING_DOWN:-0}" = "1" ]; then
+            if helix_rollback_marker_present; then
+                helix_rollback_refund_start
+                log "Stopped during the rollback window; the guard resumes on the next start"
+            else
+                log "Stopped after v${RB_TO} passed the rollback guard"
+            fi
+            break
+        fi
+        if [ -f "$(helix_rollback_file handoff)" ]; then
+            rm -f "$(helix_rollback_file handoff)" "$(helix_rollback_file stopping)" 2>/dev/null || true
+            log "Ending this launch so the service restarts v${RB_TO} with its units"
+            break
+        fi
+        if ! helix_rollback_marker_present; then
+            # Healthy and finished; the child ran its own respawn rules.
+            break
+        fi
+        if [ ! -f "$(helix_rollback_file guard)" ]; then
+            # This guard finished healthy, and the version it passed has since
+            # installed the next update: a fresh install restart, guarded anew.
+            log "Update installed; relaunching under the rollback guard"
+            continue
+        fi
+        if [ ! -f "$(helix_rollback_file request)" ] && [ -f "$(helix_rollback_file stopping)" ]; then
+            rm -f "$(helix_rollback_file stopping)" 2>/dev/null || true
+            helix_rollback_refund_start
+            log "v${RB_TO} was stopped during the rollback window; the guard resumes on the next start"
+            break
+        fi
+        if helix_rollback_armed; then
+            _rb_reason=$(helix_rollback_value "$(helix_rollback_file request)" reason)
+            if helix_rollback_restore "${_rb_reason:-exit_${EXIT_CODE}}"; then
+                cd "${INSTALL_DIR}" 2>/dev/null || true
+                exec "${INSTALL_DIR}/bin/helix-launcher.sh" "$@"
+            fi
+        fi
+        [ "${HELIX_SHUTTING_DOWN:-0}" != "1" ] || break
+        # The marker turned unusable (a manual install replaced the kept copy)
+        # or the restore failed: the marker is gone, so run what is installed.
+        continue
+    fi
+
     _run_start=$(date +%s 2>/dev/null || echo 0)
     EXIT_CODE=0
     if [ "${USE_WATCHDOG}" = "1" ]; then
@@ -1640,6 +2103,7 @@ while :; do
     if _is_crash_exit ${EXIT_CODE} && [ -n "${RETRY_BACKEND}" ]; then
         log "helix-screen (${HELIX_DISPLAY_BACKEND}) exited with code ${EXIT_CODE}, retrying with ${RETRY_BACKEND}..."
         export HELIX_DISPLAY_BACKEND="${RETRY_BACKEND}"
+        release_fbcon_for_backend "${RETRY_BACKEND}"
         if [ "${USE_WATCHDOG}" = "1" ]; then
             # shellcheck disable=SC2086
             "${WATCHDOG_BIN}" ${SPLASH_ARGS} -- \
@@ -1651,6 +2115,14 @@ while :; do
             EXIT_CODE=$?
         fi
         log "helix-screen (${RETRY_BACKEND}) fallback exited with code ${EXIT_CODE}"
+    fi
+
+    if [ -z "${HELIX_ROLLBACK_SUPERVISOR:-}" ] && [ "${HELIX_SHUTTING_DOWN:-0}" != "1" ] &&
+        helix_rollback_marker_present; then
+        # The app installed an update and the watchdog handed the restart to
+        # this loop. A marker the guard cannot use still relaunches, unguarded.
+        log "Update installed; relaunching under the rollback guard"
+        continue
     fi
 
     _run_end=$(date +%s 2>/dev/null || echo 0)

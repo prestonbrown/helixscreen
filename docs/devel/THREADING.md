@@ -166,16 +166,15 @@ void WiFiManager::handle_scan_complete(const std::string& data) {
 `AmsState`'s own state is main-thread only, with no lock: its methods assert
 `helix::ui::is_main_thread()`. A backend emitting an event on a background thread only posts a
 `queue_update()`; the queued body reads backend state and writes subjects on the main thread.
-Each backend's callback captures its index at registration time so events route to the
-correct per-backend subject storage. The queries background threads do make go to state with
+Each backend's callback captures its index at registration time, and only backend 0's events
+write the slot subjects. The queries background threads do make go to state with
 its own guard: `AmsBackendRegistry` (backend list, `std::mutex`, held across calls into a
 backend, so the order is registry -> `AmsBackend::mutex_`), `RunoutGrace` (unload grace, leaf
 mutex) and the action atomic.
 
-For secondary backends (index 1+), slot subjects live in `BackendSlotSubjects` structs rather
-than the flat `slot_colors_[]` / `slot_statuses_[]` arrays; `sync_backend(int)` and
-`update_slot_for_backend(int, int)` handle the routing. Because all subject writes happen on
-the LVGL thread, the subject values themselves need no further synchronization.
+Slot subjects are the flat `slot_colors_[]` / `slot_statuses_[]` arrays, written for backend 0
+only. Because all subject writes happen on the LVGL thread, the subject values themselves need
+no further synchronization.
 
 ---
 
@@ -277,7 +276,7 @@ Don't "fix" a missing abort in a release build.
 if (tok.expired()) return; // L081_OK: synchronous wait wrapper, dtor joins this thread
 ```
 
-See `src/system/camera_stream.cpp` for legitimate examples.
+See `src/camera/camera_stream.cpp` for legitimate examples.
 
 **The comment silences the lint gate, not the runtime detector.** For a site that runs on a
 background thread every launch, that leaves the anomaly channel emitting a hit per launch
@@ -374,7 +373,7 @@ event linked list → SIGSEGV in `lv_event_mark_deleted` (#776, #190, #80).
 **What counts as "inside a queued callback"** - everything that runs through
 `process_pending()`:
 
-- `helix::ui::queue_update(...)` / `ui_queue_update(...)` lambdas
+- `helix::ui::queue_update(...)` lambdas
 - `register_overlay_close_callback(...)` lambdas
 - `AsyncLifetimeGuard::defer(...)` / `lifetime_.defer(...)` lambdas
 - `LifetimeToken::defer(...)` / `tok.defer(...)` lambdas
@@ -537,7 +536,8 @@ reason.
 
 Every subject is a `helix::Subject` (`include/core/subject.h`), never an `lv_subject_t` held by
 value, and is set up through `init_*()`, never `lv_subject_init_*()` / `lv_subject_deinit()`, which
-LVGL 9.6 deprecates. `scripts/check_lvgl_subject_api.py` (`qc_lvgl_subject_api`) fails any site;
+LVGL 9.6 deprecates. The `lvgl-subject-api` rule of `scripts/check_source_rules.py`
+(`qc_lvgl_subject_api`) fails any site;
 a test pinning LVGL's own subject API takes `SUBJECT_API_OK: <reason>`.
 
 A `Subject` owns one `lv_subject_create()` node whose **address never changes** for the life of
@@ -698,7 +698,7 @@ first, token second** - i.e. declare the token **before** the observer:
 - **Token first:** the `weak_ptr` expires, `reset()` *skips* `lv_observer_delete()`, and a live
   observer is left orphaned on a live subject while its `LambdaObserverContext` is freed - UAF on
   the next notify. Same failure family the `created_epoch_` machinery exists to prevent
-  (`include/core/observer_guard.h`, debug bundles 449TVQ82 / X3RA4252).
+  (`include/core/observer_guard.h`, #985).
 
 When the subject is already dead, both orders are safe: the owner set `*token = false` before
 freeing it, and that flag is visible regardless of who dropped their copy when.
@@ -969,6 +969,41 @@ invariant.
 both halves of a cycle must execute in the *same process* for TSan to see it, so a filter
 narrow enough to exclude one of the two tests reports nothing.
 
+libhv is instrumented too: each sanitizer flavour builds and links its own archive
+(`build/lib/libhv-tsan.a`, `build/lib/libhv-asan.a`, objects under `build/libhv-objs-tsan/`
+and `-asan/`) next to the plain `build/lib/libhv.a`, so TSan sees accesses and atomics
+inside libhv rather than only its interceptors (`mk/deps.mk#LIBHV_FLAVOUR_FLAGS`).
+
+### libhv loop threads: stop, join, then free
+
+`hv::EventLoopThread`, and the two WiFi backends that inherit it, run their callbacks on a
+thread of their own. From any other thread the order is fixed: whatever the callbacks still
+use is scheduled on the loop or released first, then `stop()`, then `join()`, and only then
+are the remaining resources freed. The loop thread is the one that frees the loop, in
+`EventLoop::run()` once `hloop_run()` has returned, so handles into it (`hio_t`, `htimer_t`)
+are gone after the join: null the pointers that hold them and never use them again.
+
+`stop()` may be called from any thread, while a callback is still running and posting. It
+only asks the loop to stop; `patches/libhv-eventloop-stop-race.patch` keeps the loop readable
+until its thread has left it. Without it a callback's post could hand libhv a NULL loop and
+take the loop thread down with a SIGSEGV: `tests/unit/test_event_loop_stop_race.cpp` forces
+that crash under ThreadSanitizer on an unpatched tree.
+
+`EventLoopThread::stop(true)` waits for the loop thread whether or not this call is the one that
+asked the loop to stop, and `join()` recognizes the loop thread by the id it stored at its start
+(`patches/libhv-eventloopthread-join.patch`). Before it, `stop(true)` asked the loop for its thread
+id and got the caller's own back once `EventLoop::run()` had cleared the loop, so it returned without
+joining and an owner that then destroyed what a close callback still used raced `hloop_free()`.
+`tests/unit/test_event_loop_stop_race.cpp` forces both windows. A callback that must know
+whether it runs on the loop thread asks `EventLoopThread::is_loop_thread()`, never the
+loop's `isInLoopThread()`: that turns false as soon as the loop is cleared, while the
+teardown's close callbacks are still running on that thread. `BeltStreamClient::stop()`
+relies on it to leave its join to the owner when a callback stops the stream.
+
+`EventLoopThread` cannot be restarted after `stop()`, because the loop is gone once its
+thread has left `run()`. A backend that must survive being disabled keeps its thread running
+and tears its connections down instead, as both WiFi backends do in their `stop()`.
+
 ---
 
 ## 9. No deletion during input event processing
@@ -1013,7 +1048,7 @@ behind an `lv_is_initialized()` guard.
 
 ```cpp
 #include "core/timer_guard.h"
-LvglTimerGuard update_timer_;   // deleted on destruction
+LvglTimerGuard update_timer_;   // cancelled on destruction
 ```
 
 ### A raw `lv_timer_t*` must also be cancelled in the destructor
@@ -1056,7 +1091,7 @@ queued callbacks can't leak between tests. It also opts into
 ### Off-thread LVGL calls abort
 
 `helix-tests` and `--test` run with the LVGL thread check in abort mode
-(`src/system/lvgl_thread_check.cpp`, `patches/lvgl_thread_check_hook.patch`): a subject
+(`src/core/lvgl_thread_check.cpp`, `patches/lvgl_thread_check_hook.patch`): a subject
 write or notify, `lv_timer_create`/`lv_timer_delete`, or `lv_obj_delete`/`lv_obj_clean`
 reached from a thread other than UpdateQueue's main thread prints an `[LvglThreadCheck]`
 block with a backtrace to stderr and aborts. `HELIX_LVGL_THREAD_CHECK=report` instead
@@ -1136,6 +1171,7 @@ Relevant tags: `[state]` (subjects/observers), `[connection]` (WebSocket lifecyc
 | `[UpdateQueue] DROPPED (shutdown): <tag>` in a device log | Background thread enqueueing after `update_queue_shutdown()` | Real bug - find the thread that outlived shutdown (§4) |
 | Two panel widget instances, only one updates | Per-instance subject registered globally, or XML scope mismatch | Pick one: shared subject in component scope, or filter a shared subject by ID |
 | TSan `lock-order-inversion (potential deadlock)` between two managers | One holds its own `recursive_mutex` across a call into the other | Hoist the read above the lock, or snapshot under it and decide outside (§8) |
+| SIGSEGV on an event-loop thread in `hloop_post_event()`, reading near address 0, while the loop is being stopped | A callback's post read a loop that `EventLoop::stop()` on another thread had cleared | `patches/libhv-eventloop-stop-race.patch`; stop, join, then free (§8) |
 
 ---
 
@@ -1156,6 +1192,8 @@ Relevant tags: `[state]` (subjects/observers), `[connection]` (WebSocket lifecyc
 | `include/ui_widget_memory.h` | `lvgl_unique_ptr` / `lvgl_make_unique` |
 | `src/printer/printer_state.cpp` | `set_*_internal()` reference pattern |
 | `src/network/wifi_manager.cpp` | Backend integration reference |
-| `src/application/application.cpp` | Main loop and shutdown order |
+| `tests/unit/test_event_loop_stop_race.cpp` | The libhv loop-thread stop contract, under ThreadSanitizer |
+| `src/application/application.cpp` | Main loop |
+| `src/application/application_shutdown.cpp` | Shutdown order |
 | `scripts/check_l081_anti_pattern.py` | L081 lint gate |
 | `scripts/check_timer_destructor_cancel.py` | Timer dtor-cancellation lint gate |

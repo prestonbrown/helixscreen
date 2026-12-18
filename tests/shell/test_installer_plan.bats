@@ -64,7 +64,7 @@ setup() {
 }
 
 @test "tty_confirm: no terminal and no /dev/tty returns the default" {
-    HELIX_TTY_DEVICE=/nonexistent
+    HELIX_TTY_DEVICE="$BATS_TEST_TMPDIR/no-tty"
     run tty_confirm "Continue?" y < /dev/null
     [ "$status" -eq 0 ]
     run tty_confirm "Continue?" n < /dev/null
@@ -89,7 +89,7 @@ EOF
 }
 
 @test "confirm_clean_install refuses --clean with no terminal to ask" {
-    HELIX_TTY_DEVICE=/nonexistent
+    HELIX_TTY_DEVICE="$BATS_TEST_TMPDIR/no-tty"
     ASSUME_YES=false
     run confirm_clean_install < /dev/null
     [ "$status" -eq 1 ]
@@ -239,7 +239,7 @@ exit 1'
 }
 
 @test "payload_legacy_prompt_adopt declines when nothing can ask, --yes included" {
-    HELIX_TTY_DEVICE=/nonexistent
+    HELIX_TTY_DEVICE="$BATS_TEST_TMPDIR/no-tty"
     ASSUME_YES=true
     run payload_legacy_prompt_adopt /opt/helixscreen < /dev/null
     [ "$status" -eq 1 ]
@@ -386,6 +386,37 @@ _cp_setup() {
     contains "Dry run, nothing changed." "$output"
     lacks "Checked system" "$output"
     [ ! -e "$TMP_DIR" ]
+}
+
+@test "confirm_point lists the klipper.service enable the install will make" {
+    _cp_setup
+    DRY_RUN=true
+    COMPETING_UIS_FOUND=makerbase-client
+    mock_command_script "systemctl" '
+case "$1 $2" in
+    "is-active --quiet") exit 0 ;;
+    "is-enabled klipper.service") echo disabled; exit 1 ;;
+esac
+exit 3'
+    run confirm_point pi v1.2.3
+    [ "$status" -eq 0 ]
+    contains "Disable    makerbase-client" "$output"
+    contains "Enable     klipper.service" "$output"
+}
+
+@test "confirm_point lists no klipper.service enable for a screen UI the owner chose" {
+    _cp_setup
+    DRY_RUN=true
+    COMPETING_UIS_FOUND=KlipperScreen
+    mock_command_script "systemctl" '
+case "$1 $2" in
+    "is-active --quiet") exit 0 ;;
+    "is-enabled klipper.service") echo disabled; exit 1 ;;
+esac
+exit 3'
+    run confirm_point pi v1.2.3
+    [ "$status" -eq 0 ]
+    lacks "klipper.service" "$output"
 }
 
 @test "confirm_point with no terminal continues, closes Checked system and opens the log" {
@@ -580,7 +611,7 @@ _fn_body() {
 @test "--clean --dry-run shows the Remove line and stops without asking" {
     _cp_setup
     clean_mode=true DRY_RUN=true UI_TTY=0
-    HELIX_TTY_DEVICE=/nonexistent
+    HELIX_TTY_DEVICE="$BATS_TEST_TMPDIR/no-tty"
     run confirm_point pi v1.2.3 < /dev/null
     [ "$status" -eq 0 ]
     contains "  Remove     " "$output"
@@ -616,7 +647,7 @@ _fn_body() {
 @test "--clean with no terminal and no --yes refuses at the plan, before anything changes" {
     _cp_setup
     clean_mode=true UI_TTY=0
-    HELIX_TTY_DEVICE=/nonexistent
+    HELIX_TTY_DEVICE="$BATS_TEST_TMPDIR/no-tty"
     run confirm_point pi v1.2.3 < /dev/null
     [ "$status" -eq 1 ]
     contains "Refusing to run --clean without confirmation" "$output"
@@ -627,7 +658,7 @@ _fn_body() {
 @test "--clean --yes goes ahead with no terminal" {
     _cp_setup
     clean_mode=true UI_TTY=0 ASSUME_YES=true
-    HELIX_TTY_DEVICE=/nonexistent
+    HELIX_TTY_DEVICE="$BATS_TEST_TMPDIR/no-tty"
     run confirm_point pi v1.2.3 < /dev/null
     [ "$status" -eq 0 ]
     contains "Checked system" "$output"
@@ -644,7 +675,7 @@ _fn_body() {
     for sh in dash "busybox ash"; do
         $sh -c : 2>/dev/null || continue
         ran=1
-        run $sh -c "set -eu; . '$LIB/common.sh'; HELIX_TTY_DEVICE=/nonexistent ASSUME_YES=false
+        run $sh -c "set -eu; . '$LIB/common.sh'; HELIX_TTY_DEVICE='$BATS_TEST_TMPDIR/no-tty' ASSUME_YES=false
             tty_can_ask < /dev/null || echo cannot-ask
             tty_confirm 'Continue?' n < /dev/null || echo default-no"
         [ "$status" -eq 0 ] || fail "$sh ended the script: $output"

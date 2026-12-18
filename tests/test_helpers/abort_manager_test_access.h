@@ -7,6 +7,7 @@
 
 #include <spdlog/spdlog.h>
 
+#include <chrono>
 #include <mutex>
 #include <string>
 
@@ -31,6 +32,7 @@ class AbortManagerTestAccess {
         m.cancel_state_observer_.reset();
         m.abort_state_ = AbortManager::State::IDLE;
         m.escalation_level_ = 0;
+        m.heater_interrupt_sent_ms_ = 0;
         m.shutdown_recovery_in_progress_ = false;
         m.seen_shutdown_during_reconnect_ = false;
         {
@@ -101,6 +103,14 @@ class AbortManagerTestAccess {
 
     static void on_klippy_state_change(AbortManager& m, KlippyState state) {
         m.on_klippy_state_changed(state);
+    }
+
+    /// Record a HEATER_INTERRUPT sent @p ago_ms before now, as try_heater_interrupt() does.
+    static void mark_heater_interrupt_sent(AbortManager& m, int64_t ago_ms = 0) {
+        m.heater_interrupt_sent_ms_ = std::chrono::duration_cast<std::chrono::milliseconds>(
+                                          std::chrono::steady_clock::now().time_since_epoch())
+                                          .count() -
+                                      ago_ms;
     }
 
     static void set_heater_interrupt_support(AbortManager& m,

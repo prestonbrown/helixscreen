@@ -1,0 +1,311 @@
+{
+  "id": "quattro_box",
+  "lanes": 4,
+  "tiers": {
+    "full": {
+      "width": 320,
+      "back": "full_back.png",
+      "front": "full_front.png",
+      "lanes": [
+        {
+          "color": "full_lane0.png",
+          "shade": "full_lane0_shade.png",
+          "body": "full_lane0_body.png",
+          "glow": "full_lane0_glow.png",
+          "face": "full_lane0_face.png",
+          "far_face": "full_lane0_far_face.png"
+        },
+        {
+          "color": "full_lane1.png",
+          "shade": "full_lane1_shade.png",
+          "body": "full_lane1_body.png",
+          "glow": "full_lane1_glow.png",
+          "face": "full_lane1_face.png",
+          "far_face": "full_lane1_far_face.png"
+        },
+        {
+          "color": "full_lane2.png",
+          "shade": "full_lane2_shade.png",
+          "body": "full_lane2_body.png",
+          "glow": "full_lane2_glow.png",
+          "face": "full_lane2_face.png",
+          "far_face": "full_lane2_far_face.png"
+        },
+        {
+          "color": "full_lane3.png",
+          "shade": "full_lane3_shade.png",
+          "body": "full_lane3_body.png",
+          "glow": "full_lane3_glow.png",
+          "face": "full_lane3_face.png",
+          "far_face": "full_lane3_far_face.png"
+        }
+      ],
+      "regions": {
+        "back_main": {
+          "color": "full_back_main.png",
+          "shade": "full_back_main_shade.png"
+        },
+        "back_accent": {
+          "color": "full_back_accent.png",
+          "shade": "full_back_accent_shade.png"
+        },
+        "front_main": {
+          "color": "full_front_main.png",
+          "shade": "full_front_main_shade.png"
+        },
+        "front_accent": {
+          "color": "full_front_accent.png",
+          "shade": "full_front_accent_shade.png"
+        }
+      },
+      "vents": "full_vents.png",
+      "vents_lit": "full_vents_lit.png",
+      "far_vents": "full_far_vents.png"
+    },
+    "thumb": {
+      "width": 40,
+      "back": "thumb_back.png",
+      "front": "thumb_front.png",
+      "lanes": [
+        {
+          "color": "thumb_lane0.png",
+          "shade": "thumb_lane0_shade.png",
+          "body": "thumb_lane0_body.png"
+        },
+        {
+          "color": "thumb_lane1.png",
+          "shade": "thumb_lane1_shade.png",
+          "body": "thumb_lane1_body.png"
+        },
+        {
+          "color": "thumb_lane2.png",
+          "shade": "thumb_lane2_shade.png",
+          "body": "thumb_lane2_body.png"
+        },
+        {
+          "color": "thumb_lane3.png",
+          "shade": "thumb_lane3_shade.png",
+          "body": "thumb_lane3_body.png"
+        }
+      ],
+      "regions": {
+        "back_main": {
+          "color": "thumb_back_main.png",
+          "shade": "thumb_back_main_shade.png"
+        },
+        "back_accent": {
+          "color": "thumb_back_accent.png",
+          "shade": "thumb_back_accent_shade.png"
+        },
+        "front_main": {
+          "color": "thumb_front_main.png",
+          "shade": "thumb_front_main_shade.png"
+        },
+        "front_accent": {
+          "color": "thumb_front_accent.png",
+          "shade": "thumb_front_accent_shade.png"
+        }
+      }
+    }
+  },
+  "drawn": [
+    0.08085,
+    0.08439,
+    0.88129,
+    0.7982
+  ],
+  "bottom_edge": [
+    0.1175,
+    0.68531,
+    0.67173,
+    0.78189
+  ],
+  "geometry": [
+    {
+      "far": [
+        0.22677,
+        0.28952
+      ],
+      "near": [
+        0.33581,
+        0.30852
+      ],
+      "ey": [
+        0.07937,
+        -0.05328
+      ],
+      "ez": [
+        0.0,
+        -0.16428
+      ],
+      "wound": 0.93,
+      "core": 0.2381,
+      "box": [
+        0.1474,
+        0.11681,
+        0.41518,
+        0.48122
+      ],
+      "outlet": [
+        0.15748,
+        0.72219
+      ],
+      "prep": [
+        0.14627,
+        0.44262,
+        0.16532,
+        0.42984,
+        0.22265,
+        0.43983,
+        0.22265,
+        0.5384,
+        0.2036,
+        0.55118,
+        0.14627,
+        0.54119
+      ],
+      "mark": []
+    },
+    {
+      "far": [
+        0.37164,
+        0.31476
+      ],
+      "near": [
+        0.48068,
+        0.33376
+      ],
+      "ey": [
+        0.07937,
+        -0.05328
+      ],
+      "ez": [
+        0.0,
+        -0.16428
+      ],
+      "wound": 0.93,
+      "core": 0.2381,
+      "box": [
+        0.29227,
+        0.14206,
+        0.56005,
+        0.50647
+      ],
+      "outlet": [
+        0.30234,
+        0.74744
+      ],
+      "prep": [
+        0.29114,
+        0.46787,
+        0.31019,
+        0.45508,
+        0.36751,
+        0.46507,
+        0.36751,
+        0.56364,
+        0.34846,
+        0.57643,
+        0.29114,
+        0.56644
+      ],
+      "mark": []
+    },
+    {
+      "far": [
+        0.5165,
+        0.34001
+      ],
+      "near": [
+        0.62554,
+        0.35901
+      ],
+      "ey": [
+        0.07937,
+        -0.05328
+      ],
+      "ez": [
+        0.0,
+        -0.16428
+      ],
+      "wound": 0.93,
+      "core": 0.2381,
+      "box": [
+        0.43714,
+        0.1673,
+        0.70491,
+        0.53171
+      ],
+      "outlet": [
+        0.44721,
+        0.77268
+      ],
+      "prep": [
+        0.43601,
+        0.49312,
+        0.45506,
+        0.48033,
+        0.51238,
+        0.49032,
+        0.51238,
+        0.58889,
+        0.49333,
+        0.60167,
+        0.43601,
+        0.59169
+      ],
+      "mark": []
+    },
+    {
+      "far": [
+        0.66137,
+        0.36525
+      ],
+      "near": [
+        0.77041,
+        0.38425
+      ],
+      "ey": [
+        0.07937,
+        -0.05328
+      ],
+      "ez": [
+        0.0,
+        -0.16428
+      ],
+      "wound": 0.93,
+      "core": 0.2381,
+      "box": [
+        0.582,
+        0.19255,
+        0.84978,
+        0.55696
+      ],
+      "outlet": [
+        0.59207,
+        0.79793
+      ],
+      "prep": [
+        0.58087,
+        0.51836,
+        0.59992,
+        0.50558,
+        0.65725,
+        0.51556,
+        0.65725,
+        0.61413,
+        0.6382,
+        0.62692,
+        0.58087,
+        0.61693
+      ],
+      "mark": []
+    }
+  ],
+  "lane_order": [
+    0,
+    1,
+    2,
+    3
+  ]
+}

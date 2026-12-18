@@ -9,21 +9,40 @@
       "lanes": [
         {
           "color": "full_lane0.png",
-          "shade": "full_lane0_shade.png"
+          "shade": "full_lane0_shade.png",
+          "body": "full_lane0_body.png",
+          "glow": "full_lane0_glow.png",
+          "face": "full_lane0_face.png",
+          "far_face": "full_lane0_far_face.png"
         },
         {
           "color": "full_lane1.png",
-          "shade": "full_lane1_shade.png"
+          "shade": "full_lane1_shade.png",
+          "body": "full_lane1_body.png",
+          "glow": "full_lane1_glow.png",
+          "face": "full_lane1_face.png",
+          "far_face": "full_lane1_far_face.png"
         },
         {
           "color": "full_lane2.png",
-          "shade": "full_lane2_shade.png"
+          "shade": "full_lane2_shade.png",
+          "body": "full_lane2_body.png",
+          "glow": "full_lane2_glow.png",
+          "face": "full_lane2_face.png",
+          "far_face": "full_lane2_far_face.png"
         },
         {
           "color": "full_lane3.png",
-          "shade": "full_lane3_shade.png"
+          "shade": "full_lane3_shade.png",
+          "body": "full_lane3_body.png",
+          "glow": "full_lane3_glow.png",
+          "face": "full_lane3_face.png",
+          "far_face": "full_lane3_far_face.png"
         }
-      ]
+      ],
+      "vents": "full_vents.png",
+      "vents_lit": "full_vents_lit.png",
+      "far_vents": "full_far_vents.png"
     },
     "thumb": {
       "width": 40,
@@ -32,21 +51,217 @@
       "lanes": [
         {
           "color": "thumb_lane0.png",
-          "shade": "thumb_lane0_shade.png"
+          "shade": "thumb_lane0_shade.png",
+          "body": "thumb_lane0_body.png"
         },
         {
           "color": "thumb_lane1.png",
-          "shade": "thumb_lane1_shade.png"
+          "shade": "thumb_lane1_shade.png",
+          "body": "thumb_lane1_body.png"
         },
         {
           "color": "thumb_lane2.png",
-          "shade": "thumb_lane2_shade.png"
+          "shade": "thumb_lane2_shade.png",
+          "body": "thumb_lane2_body.png"
         },
         {
           "color": "thumb_lane3.png",
-          "shade": "thumb_lane3_shade.png"
+          "shade": "thumb_lane3_shade.png",
+          "body": "thumb_lane3_body.png"
         }
       ]
     }
-  }
+  },
+  "drawn": [
+    0.06911,
+    0.0857,
+    0.90268,
+    0.80431
+  ],
+  "bottom_edge": [
+    0.07006,
+    0.69572,
+    0.69314,
+    0.80431
+  ],
+  "geometry": [
+    {
+      "far": [
+        0.21581,
+        0.40083
+      ],
+      "near": [
+        0.32485,
+        0.41984
+      ],
+      "ey": [
+        0.07937,
+        -0.05328
+      ],
+      "ez": [
+        0.0,
+        -0.16428
+      ],
+      "wound": 0.93,
+      "core": 0.2381,
+      "box": [
+        0.13644,
+        0.22813,
+        0.40422,
+        0.59254
+      ],
+      "outlet": [
+        0.16975,
+        0.72098
+      ],
+      "prep": [
+        0.14699,
+        0.48454,
+        0.19239,
+        0.47707,
+        0.23601,
+        0.48467,
+        0.19061,
+        0.51514,
+        0.14699,
+        0.50754
+      ],
+      "mark": []
+    },
+    {
+      "far": [
+        0.356,
+        0.42526
+      ],
+      "near": [
+        0.46504,
+        0.44427
+      ],
+      "ey": [
+        0.07937,
+        -0.05328
+      ],
+      "ez": [
+        0.0,
+        -0.16428
+      ],
+      "wound": 0.93,
+      "core": 0.2381,
+      "box": [
+        0.27663,
+        0.25256,
+        0.54441,
+        0.61697
+      ],
+      "outlet": [
+        0.30995,
+        0.74541
+      ],
+      "prep": [
+        0.28719,
+        0.50897,
+        0.33259,
+        0.5015,
+        0.3762,
+        0.5091,
+        0.3308,
+        0.53957,
+        0.28719,
+        0.53197
+      ],
+      "mark": []
+    },
+    {
+      "far": [
+        0.49931,
+        0.45024
+      ],
+      "near": [
+        0.60835,
+        0.46924
+      ],
+      "ey": [
+        0.07937,
+        -0.05328
+      ],
+      "ez": [
+        0.0,
+        -0.16428
+      ],
+      "wound": 0.93,
+      "core": 0.2381,
+      "box": [
+        0.41994,
+        0.27753,
+        0.68772,
+        0.64195
+      ],
+      "outlet": [
+        0.45326,
+        0.77039
+      ],
+      "prep": [
+        0.43049,
+        0.53395,
+        0.47589,
+        0.52647,
+        0.51951,
+        0.53407,
+        0.47411,
+        0.56455,
+        0.43049,
+        0.55695
+      ],
+      "mark": []
+    },
+    {
+      "far": [
+        0.63951,
+        0.47467
+      ],
+      "near": [
+        0.74854,
+        0.49367
+      ],
+      "ey": [
+        0.07937,
+        -0.05328
+      ],
+      "ez": [
+        0.0,
+        -0.16428
+      ],
+      "wound": 0.93,
+      "core": 0.2381,
+      "box": [
+        0.56014,
+        0.30196,
+        0.82791,
+        0.66638
+      ],
+      "outlet": [
+        0.59345,
+        0.79482
+      ],
+      "prep": [
+        0.57069,
+        0.55838,
+        0.61609,
+        0.5509,
+        0.6597,
+        0.5585,
+        0.6143,
+        0.58898,
+        0.57069,
+        0.58138
+      ],
+      "mark": []
+    }
+  ],
+  "lane_order": [
+    0,
+    1,
+    2,
+    3
+  ]
 }

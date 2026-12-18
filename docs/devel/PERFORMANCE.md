@@ -18,6 +18,7 @@ in [`SCREENSAVERS.md`](SCREENSAVERS.md). They are linked here, not copied.
 | `scripts/perf-farm-scheduled.sh` | The same gate run unattended: a lock, a kept log per run, one JSON record per device per run in `~/.local/state/helix-perf-farm/results.jsonl`, and `--trend [device] [N]` |
 | `scripts/perf-farm/` | A systemd user timer for the scheduled run, not installed anywhere |
 | `config/perf_budgets.json` | Per-board budgets for that gate, with the calibration each budget came from |
+| `scripts/linux_perf_check.py`, `tests/perf/linux_baseline.json` | Nightly main-thread instruction counts of scripted mock scenarios and binary sizes, against a baseline |
 | `scripts/screensaver-perf/` | Screensaver and Pi 3B measurement harness (see `SCREENSAVERS.md`) |
 | `scripts/telemetry-pull.sh`, `scripts/telemetry-analyze.py` | Field memory and frame-time data from opted-in installs |
 | `include/refresh_timing.h` | Main-loop sleep caps and the timer periods that change while the display sleeps |
@@ -83,6 +84,60 @@ hidden flags). Symbolize the addresses with `nm -C build/mips/bin/helix-screen.d
 Never commit the block. On x86, gdb against the full debug binary takes many minutes to
 load; `gdb --readnever` and raw struct reads are the fast path.
 
+## The nightly instruction and size trend
+
+`scripts/linux_perf_check.py` (#2217) watches the desktop build between farm runs. CPU percent
+needs a printer and moves by a point between identical runs; instructions retired by the
+main thread over a fixed window of a fixed scenario move by a few percent, so a nightly can
+read them. Each scenario is a fresh headless `--test` instance with its own config dir and
+socket, the AD5M preset at 800x480 and `--sim-speed 3`, checked to be on its screen before a
+30 s window is counted:
+
+| Scenario | What runs |
+|---|---|
+| `print-status` | `HELIX_MOCK_AUTO_PRINT=1` with 3DBenchy under a long overflowing name, on Print Status, animations off |
+| `print-status-anim` | the same, animations on, so the filename scroll and the print animations are in the count |
+| `home-idle` | no print, on Home, animations on |
+
+Two counters. `perf` reads the hardware `instructions:u` counter of every thread through
+`perf_event_open`, at full speed; it needs a PMU the kernel exposes and
+`perf_event_paranoid` of 2 or less, which GitHub's hosted runners are not known to give.
+`callgrind` runs the app under valgrind with instrumentation off until the window, then
+counts it. A callgrind count is only comparable to a native one while the slowed process
+keeps up with the wall-clock work (the mock's 2 Hz simulation tick, LVGL's 33 ms refresh
+timer, animations), so every result records frames drawn and process CPU percent: frames
+well below the native count, or CPU near 100, mean the run fell behind and counted less work.
+Baselines are kept per counter, and a count is only judged against its own counter's.
+
+Run to run, on a 32-thread desktop (2026-11-29, main-thread instructions per 30 s, three to
+five runs): `perf` print-status 277-283M, print-status-anim 997-1001M, home-idle 156-157M;
+`callgrind` print-status 268-271M, print-status-anim 1058-1088M, home-idle 130-144M. The
+callgrind runs drew the same frames as the native ones within about 5% at 8-22% of a core,
+so they kept up. Home under callgrind is bimodal: runs that drew 32 frames read 130M, runs
+that drew 37-39 read 141-144M, so its tolerance is wider. What still varies is anything paced
+by the wall clock rather than by work: the mock's simulation tick, LVGL's refresh timer, and
+where a periodic update falls relative to the window.
+
+Sizes are text+data as `size` counts them, read from the ELF section headers so a MIPS or
+ARM binary reads on any host: the native nightly binary, and in `release.yml` each
+platform's binary and release zip.
+
+```bash
+scripts/linux_perf_check.py --binary build/bin/helix-screen --scenario print-status
+scripts/linux_perf_check.py --binary build/bin/helix-screen --scenario all --runs 3 \
+    --counter callgrind --size native=build/bin/helix-screen --out /tmp/perf.json
+```
+
+A debug build loads slowly under valgrind; `objcopy --strip-debug` a copy and pass
+`--root <tree>` so it still finds `ui_xml/` and `assets/`.
+
+**Updating a baseline.** `tests/perf/linux_baseline.json` holds one median per scenario and
+counter and one byte count per size target, with `tolerance_pct` for instructions and
+`tolerance_kb` for sizes. A change that costs more on purpose raises the number in the same
+commit and says why in the body. `"mode": "warn"` reports an overrun as a warning and exits
+0; `"enforce"` fails the nightly `perf-size` job naming the scenario. It is never part of a
+landing gate.
+
 ## CPU, measured
 
 ### Creator 5 Pro (Z-Mod, Ingenic X2600, 2 cores), 2026-11-06
@@ -114,6 +169,94 @@ Mock print at `--sim-speed 3` on the print status panel, a 1.2-dev build.
 
 `-O2` on the draw code adds 116 KB and only helps with animations on. A 1.40x
 AD5X-against-K1C render factor measured earlier did not show up here.
+
+### Whole-build `-O2` against `-Os`, Aqua screensaver, AD5M and AD5X, 2026-11-22
+
+The same main source (591285c7c3, with prestonbrown/helixscreen#2156's per-pixel paths) built
+both ways for each board, the whole build including LVGL and the other submodules. Each binary
+ran as the board's app with `HELIX_SCREENSAVER_LEVEL` pinned (the CPU gate off), Aqua started
+through `ctl screensaver aqua`, 15 s of settling, then 30 s sampled. Resident memory is
+`VmRSS`/`VmHWM` after a level 3 run and a wake. The AD5M builds came from the
+`helixscreen/toolchain-ad5m` image and both MIPS builds from zeus's `helixscreen/toolchain-mips`.
+
+| | AD5M `-Os` | AD5M `-O2` | AD5X `-Os` | AD5X `-O2` |
+|---|---:|---:|---:|---:|
+| Level 3 (100 ms frames), runs | 63.0, 62.6 | 45.8, 45.4, 45.8 | 84.3, 83.3, 83.0 | 45.3, 45.1 |
+| Level 2 (50 ms frames) | 97.6 | 90.6 | 97.1 | 88.5 |
+| Stripped binary | 16.5 MB | 21.5 MB (+30.6%) | 30.9 MB | 37.1 MB (+20.3%) |
+| `VmRSS` (`VmHWM`) | 23.3 (26.3) MB | 27.7 (30.9) MB | 36.9 (40.7) MB | 41.2 (45.0) MB |
+
+At level 3 `-O2` cuts Aqua's CPU by 27% on the AD5M (Cortex-A7) and by 46% on the AD5X
+(XBurst2); why the MIPS core gains so much more is not measured. Level 2 saturates the main thread on
+both boards at `-Os` and nearly so at `-O2`. The cost is about 4.4 MB of resident memory on
+both, mostly the larger text.
+
+The MIPS target (K1, AD5X, Creator 5) builds at `-O2`: the AD5X has 474 MB, about 320 MB of it
+available. The AD5M (108 MB, about 46 MB available) stays at `-Os`, since 4.4 MB more resident
+is too much there.
+
+`-O2` on `src/ui/screensaver/*.cpp` alone, over an `-Os` build of the same commit, gets the AD5M
+nearly all of the speed for none of the memory, so every `-Os` build compiles the screensavers at
+`-O2` (`mk/rules.mk`, keyed on `-Os` in `CXXFLAGS`):
+
+| AD5M, Aqua level 3 | `-Os` | Screensavers `-O2` | Whole build `-O2` |
+|---|---:|---:|---:|
+| CPU, runs | 63.0, 62.6, 63.7 | 47.9, 48.0 | 45.8, 45.4, 45.8 |
+| Stripped binary | 16.47 MB | 16.57 MB (+102 KB) | 21.5 MB |
+| `VmRSS` (`VmHWM`) | 23.3-23.5 (26.3-26.7) MB | 23.4 (26.4) MB | 27.7 (30.9) MB |
+
+### LVGL style cache, K1C and AD5M, 2026-11-16
+
+`LV_OBJ_STYLE_CACHE` 1 against 0 on the same source, mock print at `--sim-speed 3`, three
+interleaved rounds of three samples each (prestonbrown/helixscreen#2109). Medians:
+
+| Phase | K1C off | K1C on | AD5M off | AD5M on |
+|---|---:|---:|---:|---:|
+| Idle | 3.1 | 3.0 | 2.5 | 2.5 |
+| Print, animations on | 24.6 | 24.0 | 21.2 | 20.8 |
+| Print, animations off | 9.4 | 9.2 | 8.2 | 8.1 |
+
+A small, consistent win on both boards. On the AD5M two cache-on launches read far lower
+than the rest (16.9 with animations on, 4.0 with them off); they look like the mock print
+in a different state and are left out of the medians. The AD5M runs in Forge-X's chroot,
+which `perf-farm-check.sh` reaches through the row's `chroot` field.
+
+### Display asleep, K1C and AD5M, 2026-11-17
+
+Idle printer, the board's own Moonraker, a config copy with `"sleep_sec": 60` and
+`"dim_sec": 0`, three 60 s windows after a 110 s settle, the original service stopped. A
+temporary probe could switch each change off by environment and counted which timers ran
+(prestonbrown/helixscreen#2037). Medians, percent of one core (main-loop wakes a second).
+The K1C sleeps with the software overlay, the AD5M with hardware blank.
+
+| Build | K1C | AD5M |
+|---|---:|---:|
+| Status applied at full rate (no telemetry hold) | 2.46 (44) | 2.20 (43) |
+| Telemetry held, as on main before this work | 1.65 (40) | 1.46 (40) |
+| Plus `mcu.last_stats` on the telemetry list | 1.55 (40) | 1.38 (40) |
+| Plus input read on arrival instead of every 33 ms | 1.26 (14) | 1.11 (13) |
+| Plus the update queue, debug-touch and memory-stats timers idle | 1.18 (11) | 1.00 (10) |
+| Plus the plugin-install prompt's wait for the screen stopped while asleep | 1.15 (11) | 0.96 (9) |
+| Every status frame dropped while asleep (the ceiling, on the 1.65 build) | 1.18 (39) | 1.06 (39) |
+| Awake idle | 3.65 (65) | 3.45 (65) |
+
+The widget-binding hold (`lv_subject_hold_obj_observers()`) was measured on the earlier
+build with the input read still polled: it took the K1C from 1.51 to 1.35 and the AD5M from
+1.35 to 1.21, with no widget written and no refresh pass asleep, and the first frame after a
+wake settling in 0.3-2.5 ms.
+
+**With the hold, 2026-11-26** (main b7a2483fbd, same procedure: a side tree of the build
+beside the installed one, its own config copy, three 60 s windows after a 110 s settle,
+each window within 0.02 of the others):
+
+| Build | K1C | AD5M |
+|---|---:|---:|
+| Main with every change above plus the binding hold | 0.87 (6.6) | 0.84 (5.7) |
+
+Status arrives at about 4 frames a second on both boards (`toolhead.estimated_print_time`
+changes in every one), and each MCU reports `last_stats` once a second, which released the
+telemetry hold every second until it joined the list. What still wakes the loop asleep is
+in "Open costs".
 
 ### For comparison
 
@@ -209,6 +352,45 @@ boots it with `mem=236M@0x0` only, where a 512 MB board also gets `mem=256M@0x30
 It is a 256 MB unit, or one whose second DRAM bank does not detect. Do not read its
 memory headroom as typical.
 
+### What the AMS views keep after closing, 2026-11-22
+
+Desktop mock at 800x480, live heap from glibc `mallinfo2().uordblks` read on the main
+thread 40 s after start (once the update check's TLS setup is done, which otherwise lands
+about 0.6 MB in the window), then after the first open and close. Owners come from a
+scratch `LD_PRELOAD` allocator shim that records a backtrace for every allocation made
+after the first sample and dumps the ones still live, symbolized with `addr2line` against
+the app binary. A second and third open and close move the heap by under 5 kB.
+
+| Kept after the Happy Hare unit view closes | Bytes | Owner |
+|---|---:|---|
+| Spool render cache | 572 K | process-wide LRU in `src/ui/filament/ui_spool_canvas.cpp`: 24 new renders, 10 at 96 px and 12 at 64 px, the size a slot's spool has before layout sizes it |
+| Widget tree, XML component registration, subjects, observers | about 410 K | the tree is kept between opens (below) |
+| Spool canvas buffers | 175 K | each canvas's own ARGB pixels, in the kept tree |
+| Current-spool glow | 99 K | the glow image, shared by its layer and the glow cache |
+| Baked unit art | 70 K | `src/rendering/baked_art.cpp` |
+| Total | 1.37 MB | |
+
+The multi-unit overview (`HELIX_MOCK_AMS=multi`, AFC's Box Turtle and Night Owl) keeps 0.85 MB the same way: two flattened
+unit drawings of 122 K each, four lane fill masks of 30 K, about 56 K of spool canvases, 48
+K of spool renders, and its tree. The unit view frees its largest buffer, the 480 K path
+canvas, on close already, and the overlay backdrop behind both views holds no frame.
+
+The tree stays built on purpose where memory allows: building it is about 690 of 1250 ms
+of a reopen on the K-Touch, and critical memory pressure drops it
+(`src/ui/filament/ui_panel_ams.cpp#get_global_ams_panel`). Its buffers go with it. Below
+the good RAM tier (`MemoryInfo::keeps_closed_ui_trees()`, under 448 MB usable: the AD5M,
+CC1 and K1) every close drops both AMS trees and empties the spool render cache
+(`src/ui/filament/ui_panel_ams_overview.cpp#release_closed_ams_trees`), and the next open
+builds under the loading pill. The print status tree follows the same rule while no job
+holds the machine (`print_status_destroy_on_close`). The spool render cache was bounded at 128 entries, which at 96 px
+is 4.7 MB. It is now bounded by bytes (`spool_render_cache_budget`): 2 MiB where spools
+turn, which holds the 24 vent phases of a turning 96 px spool (885 K) beside a screen of
+still ones, and 256 KiB where `reduced_effects()` holds (the AD5M, CC1 and K1 by memory,
+the K2 by board), since spools never turn there and every canvas keeps its own pixels, so
+an unchanged spool needs no cache entry on reopen. With reduced effects the unit view now
+keeps 0.84 MB instead of 1.33 MB. An evicted state costs one render when a spool returns
+to it: 216 us at 96 px and 61 us at 64 px on the desktop, not yet measured on a board.
+
 ## Where idle CPU goes
 
 The main loop sleeps until the next LVGL timer is due (`main_loop_sleep_ms`), so idle cost
@@ -218,16 +400,46 @@ whether the screen was on or asleep, at about 0.25-0.4 ms per wake:
 
 | Timer | Period | Now |
 |---|---|---|
-| Input read (`lv_indev_read_timer_cb`) | 33 ms | unchanged: a tap shorter than the read period is lost, and wake needs the press |
-| UI update queue drain | 33 ms | 200 ms while the display sleeps (`update_queue_period_ms`) |
-| Debug-touch ripple | 30 ms, always | 500 ms while the setting is off (`debug_touch_period_ms`) |
+| Input read (`lv_indev_read_timer_cb`) | 33 ms | paused while the display sleeps for each device whose fd the backend knows (fbdev evdev): the main loop `poll()`s those fds and reads a device the moment it turns readable (`SleepInputWait`) |
+| UI update queue drain | 33 ms | paused while the display sleeps: an enqueue from another thread wakes the loop through the main-loop wake pipe, and the loop drains the queue in every pass |
+| Debug-touch ripple | 30 ms, always | 500 ms while the setting is off (`debug_touch_period_ms`), paused while the display sleeps |
 | LVGL animation timer | 33 ms | stops when no spinner is visible: a hidden `<spinner>` parks its animations and restarts on its next draw |
+
+### What sleep holds back
+
+Status keeps arriving at full rate while the display sleeps, so a frame that has to wake
+the screen (a print ending, an error, a prompt) is applied as soon as it arrives. Two holds
+cut the work done for values nobody can see:
+
+- **Telemetry status.** A status frame whose every attribute is on the telemetry list in
+  `src/printer/status_coalescer.cpp` is merged into a held delta, latest value per
+  attribute, and applied once a second (`kAsleepStatusIntervalMs`, which keeps the
+  temperature graph's 1 Hz samples). Any other attribute applies the held delta first and
+  then itself, so an attribute missing from the list is applied rather than held.
+- **Widget bindings.** `lv_subject_hold_obj_observers()` (`patches/lvgl_observer_obj_hold.patch`)
+  skips every observer bound to a widget, which every `lv_*_bind_*` and XML `bind_*` is,
+  while observers that record data still see each value. With no label changing, no layout
+  pass runs on the hidden screen.
+
+Sleep turns both on (`src/application/asleep_status_wiring.cpp#wire_asleep_status`). Before
+the first frame after a wake, the held status is applied, then the held widgets are brought
+to the current values, then the update queue is drained, so that frame shows current state.
 
 ## Open costs
 
-- **About 3% of a core while asleep is real work, not wakes.** Status updates still flow
-  through subjects into widgets nobody can see. Gating that work while the display sleeps
-  is the next lever.
+- **About 0.87% of a core asleep on the K1C, 0.84% on the AD5M** (the table above, measured
+  2026-11-26 on main, with the 1 s cap): 6.6 and 5.7 wakes a second. On the 200 ms cap build
+  the loop woke about 10 times a second: about 5 for status frames and the work other threads
+  queue, about 4 for the cap on its wait (`main_loop_sleep_ms`) and about 1 for the display
+  refresh when a label changes on the hidden screen. Awake, the
+  plugin-install prompt still looks once a second while it waits for a free screen. Status processing and the widget
+  updates behind it are most of the remaining CPU: dropping every frame read 1.18 and 1.06
+  on the build before the input wait. What the 1 s cap delays is what the loop still polls
+  for itself, a remote screen viewer's arrival; Moonraker request timeouts are checked every
+  2 s by `Application::check_timeouts` whatever the cap. Boards that read
+  input through libinput or SDL, not evdev, still poll it every 33 ms asleep: the fbdev and
+  DRM backends' evdev devices are wake sources. The
+  Creator 5 Pro read 3.0% before this work and has not been measured since.
 - **About 10% of one core while printing on the C5, 40-51% for the first 10-30 s** as the
   print status panel loads the toolpath preview. Twice the idle cost.
 - **fbdev self-heal repaints the whole screen every 10 s** (`kFbSelfhealIntervalMs`): about

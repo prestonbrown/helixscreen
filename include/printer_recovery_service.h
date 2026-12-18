@@ -59,14 +59,18 @@ struct RecoveryTiming {
 ///      knowledge is a config fault no service restart clears, and the
 ///      app's klippy state already shows it.
 ///   2. **Local exec** of `$INSTALL_DIR/bin/helix-recover.sh` (this class
-///      `fork()` + `execvp()`s it). The per-platform installer
-///      (`scripts/lib/installer/recovery.sh`) writes the script with the
-///      right `/etc/init.d/...` invocation baked in. Works even when
+///      `fork()` + `execvp()`s it). The installer and, after a Moonraker
+///      web update, `config/restore-user-config.sh` write it from the
+///      payload's table (`assets/config/platform/klipper-recovery.sh`) with
+///      the right `/etc/init.d/...` invocation baked in. Works even when
 ///      klippy is fully dead — that's the whole point. No-op on platforms
 ///      where the installer didn't ship a script (stock systemd Pi etc.).
 ///   3. `machine.services.restart klipper` — last resort. Only works on
 ///      hosts where Moonraker's `[machine] provider` is wired to a real
 ///      service manager (systemd_dbus / systemd_cli / supervisord_cli).
+///      Elsewhere Moonraker refuses it, and on_error carries a translated
+///      message telling the user to power-cycle the printer, never
+///      Moonraker's own text.
 ///
 /// Frontend stays platform-blind: this class never learns platform names.
 /// All platform knowledge lives in the shipped helix-recover.sh.

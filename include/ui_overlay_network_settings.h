@@ -40,8 +40,7 @@
  * Test subjects:
  * - any_network_connected (int) - 1 if wifi OR ethernet connected
  * - test_running (int) - 0=idle, 1=running
- * - test_gateway_status (int) - 0=pending, 1=active, 2=success, 3=failed
- * - test_internet_status (int) - 0=pending, 1=active, 2=success, 3=failed
+ * - test_result_message (string) - the network test modal's outcome line
  *
  * ## Initialization Order (CRITICAL):
  *
@@ -53,6 +52,7 @@
 #pragma once
 
 #include "ui_hidden_network_modal.h"
+#include "ui_step_progress.h"
 #include "ui_widget_ref.h"
 
 #include "core/static_panel_registry.h"
@@ -64,6 +64,7 @@
 #include "subject_managed_panel.h"
 #include "wifi_backend.h"
 
+#include <array>
 #include <memory>
 #include <optional>
 #include <string>
@@ -96,8 +97,21 @@ class NetworkSettingsOverlay : public OverlayBase {
     NetworkSettingsOverlay(const NetworkSettingsOverlay&) = delete;
     NetworkSettingsOverlay& operator=(const NetworkSettingsOverlay&) = delete;
 
+    /// The network test modal's three steps (local connection, gateway, internet) for a
+    /// tester state. A gateway that stays silent shows Failed while the test goes on.
+    static std::array<helix::StepState, 3>
+    test_step_states(NetworkTester::TestState state, const NetworkTester::TestResult& result);
+
+    /// Shows @p steps on the test modal's step widget, leaving none in a state the
+    /// last update set and this one does not name.
+    static void apply_test_steps(lv_obj_t* widget, const std::array<helix::StepState, 3>& steps);
+
+    /// The line under the test steps: the failure, the warning, or empty.
+    static std::string test_result_message(NetworkTester::TestState state,
+                                           const NetworkTester::TestResult& result);
+
     //
-    // === OverlayBase Interface ===
+    // OverlayBase Interface
     //
 
     /**
@@ -165,7 +179,7 @@ class NetworkSettingsOverlay : public OverlayBase {
     void cleanup() override;
 
     //
-    // === Public API ===
+    // Public API
     //
 
     /**
@@ -225,8 +239,8 @@ class NetworkSettingsOverlay : public OverlayBase {
     // Network test subjects
     helix::Subject any_network_connected_{}; // 1 if wifi OR ethernet connected
     helix::Subject test_running_{};
-    helix::Subject test_gateway_status_{};
-    helix::Subject test_internet_status_{};
+    helix::Subject test_result_message_{};
+    char test_result_message_buffer_[160]{};
 
     // Password modal subjects
     helix::Subject wifi_connecting_{};          // 0=idle, 1=connecting (toggles modal form)
@@ -313,6 +327,12 @@ class NetworkSettingsOverlay : public OverlayBase {
     void handle_test_network_clicked();
     void handle_add_other_clicked();
     void handle_network_item_clicked(lv_event_t* e);
+    /// Opens the password entry for a secured network, saved or not, so a
+    /// changed password can be entered. Returns true when it did.
+    bool handle_network_item_long_pressed(lv_event_t* e);
+    /// Joins @p ssid with no password typed: with the backend's stored key when
+    /// @p saved, else as an open network.
+    void join_without_password(const std::string& ssid, bool saved);
     void handle_network_settings_forget();
     void handle_country_changed(lv_event_t* e);
     void handle_network_forget_confirm();
@@ -377,6 +397,8 @@ class NetworkSettingsOverlay : public OverlayBase {
     void apply_wifi_status(const WifiBackend::ConnectionStatus& status);
     void confirm_forget(const std::string& ssid);
     void clear_network_list();
+    /// Wi-Fi is off: no rows, a count of none, and no rows to show again.
+    void show_no_networks();
     void show_password_status(const std::string& text);
 
     void handle_network_test_close();
@@ -392,9 +414,7 @@ class NetworkSettingsOverlay : public OverlayBase {
     void handle_password_connect_clicked();
 };
 
-// ============================================================================
 // Global Instance Access
-// ============================================================================
 
 /// The process-wide NetworkSettingsOverlay, built on first use.
 inline NetworkSettingsOverlay& get_network_settings_overlay() {

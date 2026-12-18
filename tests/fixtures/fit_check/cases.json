@@ -1,5 +1,5 @@
 {
-  "_comment": "File-fits-printer check. `machines`: configfile.settings, optionally what each extruder reports live (`live`, by extruder number), and the limits both parsers must read from them (moonraker-plugin/helix_fitcheck.py machine_limits + machine_with_live_nozzles, src/printer/fit_check.cpp fit_machine_from_settings + fit_machine_with_live_nozzles). `checks`: limits, a file's bounds and header, and the findings both checkers must give, in order (helix_fitcheck.py check_fit, fit_check.cpp check_fit). Read by moonraker-plugin/tests/test_helix_fitcheck.py and tests/unit/test_fit_check.cpp.",
+  "_comment": "machines: configfile.settings -> the limits both checkers read; a row with `live` then lays what the extruders report (objects with nozzle_diameter / nozzle_volume_type, null for none) over them, by extruder number. checks: a machine and a file's facts -> the findings, in order. scans: what a G-code file sends.",
   "machines": [
     {
       "name": "corexy reads its travel from stepper_x, stepper_y and stepper_z",
@@ -440,9 +440,6 @@
           "position_min": 0.0,
           "position_max": 270.0
         },
-        "heater_bed": {
-          "max_temp": 100.0
-        },
         "extruder": {
           "max_temp": 300.0,
           "nozzle_diameter": 0.4
@@ -458,6 +455,9 @@
         "extruder3": {
           "max_temp": 300.0,
           "nozzle_diameter": 0.4
+        },
+        "heater_bed": {
+          "max_temp": 100.0
         }
       },
       "live": [
@@ -528,9 +528,6 @@
           "position_min": 0.0,
           "position_max": 270.0
         },
-        "heater_bed": {
-          "max_temp": 100.0
-        },
         "extruder": {
           "max_temp": 300.0,
           "nozzle_diameter": 0.4
@@ -546,6 +543,9 @@
         "extruder3": {
           "max_temp": 300.0,
           "nozzle_diameter": 0.4
+        },
+        "heater_bed": {
+          "max_temp": 100.0
         }
       },
       "live": [
@@ -594,6 +594,73 @@
         ],
         "model": ""
       }
+    },
+    {
+      "name": "a flow type reported by an extruder the config does not list is recorded, its nozzle is not",
+      "settings": {
+        "printer": {
+          "kinematics": "corexy"
+        },
+        "stepper_x": {
+          "position_min": 0.0,
+          "position_max": 270.0
+        },
+        "stepper_y": {
+          "position_min": 0.0,
+          "position_max": 270.0
+        },
+        "stepper_z": {
+          "position_min": 0.0,
+          "position_max": 270.0
+        },
+        "extruder": {
+          "max_temp": 300.0,
+          "nozzle_diameter": 0.4
+        },
+        "extruder1": {
+          "max_temp": 300.0,
+          "nozzle_diameter": 0.4
+        },
+        "heater_bed": {
+          "max_temp": 100.0
+        }
+      },
+      "live": [
+        {},
+        {},
+        {
+          "nozzle_diameter": 0.8,
+          "nozzle_volume_type": "standard"
+        }
+      ],
+      "machine": {
+        "kinematics": "corexy",
+        "axis_min": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "axis_max": [
+          270.0,
+          270.0,
+          270.0
+        ],
+        "print_radius": null,
+        "max_extruder_temp": 300.0,
+        "max_bed_temp": 100.0,
+        "tool_count": 2,
+        "tool_count_confirmed": true,
+        "nozzle_diameters": [
+          0.4,
+          0.4
+        ],
+        "nozzle_volume_types": [
+          "",
+          "",
+          "standard"
+        ],
+        "model": ""
+      }
     }
   ],
   "checks": [
@@ -619,6 +686,7 @@
         "nozzle_diameters": [
           0.4
         ],
+        "nozzle_volume_types": [],
         "model": "Voron 2.4"
       },
       "file": {
@@ -678,6 +746,7 @@
         "tool_count": null,
         "tool_count_confirmed": true,
         "nozzle_diameters": [],
+        "nozzle_volume_types": [],
         "model": ""
       },
       "file": {
@@ -722,6 +791,7 @@
         "tool_count": null,
         "tool_count_confirmed": true,
         "nozzle_diameters": [],
+        "nozzle_volume_types": [],
         "model": ""
       },
       "file": {
@@ -787,6 +857,7 @@
         "tool_count": null,
         "tool_count_confirmed": true,
         "nozzle_diameters": [],
+        "nozzle_volume_types": [],
         "model": ""
       },
       "file": {
@@ -853,6 +924,7 @@
         "tool_count": null,
         "tool_count_confirmed": true,
         "nozzle_diameters": [],
+        "nozzle_volume_types": [],
         "model": ""
       },
       "file": {
@@ -908,6 +980,7 @@
         "tool_count": null,
         "tool_count_confirmed": true,
         "nozzle_diameters": [],
+        "nozzle_volume_types": [],
         "model": ""
       },
       "file": {
@@ -952,6 +1025,7 @@
         "tool_count": null,
         "tool_count_confirmed": true,
         "nozzle_diameters": [],
+        "nozzle_volume_types": [],
         "model": ""
       },
       "file": {
@@ -996,6 +1070,7 @@
         "tool_count": null,
         "tool_count_confirmed": true,
         "nozzle_diameters": [],
+        "nozzle_volume_types": [],
         "model": ""
       },
       "file": {
@@ -1061,6 +1136,7 @@
         "tool_count": null,
         "tool_count_confirmed": true,
         "nozzle_diameters": [],
+        "nozzle_volume_types": [],
         "model": ""
       },
       "file": {
@@ -1105,6 +1181,7 @@
         "tool_count": null,
         "tool_count_confirmed": true,
         "nozzle_diameters": [],
+        "nozzle_volume_types": [],
         "model": ""
       },
       "file": {
@@ -1148,6 +1225,7 @@
         "tool_count": null,
         "tool_count_confirmed": true,
         "nozzle_diameters": [],
+        "nozzle_volume_types": [],
         "model": ""
       },
       "file": {
@@ -1191,6 +1269,7 @@
         "tool_count": 2,
         "tool_count_confirmed": true,
         "nozzle_diameters": [],
+        "nozzle_volume_types": [],
         "model": ""
       },
       "file": {
@@ -1237,6 +1316,7 @@
         "tool_count": 2,
         "tool_count_confirmed": true,
         "nozzle_diameters": [],
+        "nozzle_volume_types": [],
         "model": ""
       },
       "file": {
@@ -1273,6 +1353,7 @@
         "tool_count": null,
         "tool_count_confirmed": true,
         "nozzle_diameters": [],
+        "nozzle_volume_types": [],
         "model": ""
       },
       "file": {
@@ -1312,6 +1393,7 @@
           0.4,
           0.4
         ],
+        "nozzle_volume_types": [],
         "model": ""
       },
       "file": {
@@ -1363,6 +1445,7 @@
         "nozzle_diameters": [
           0.4
         ],
+        "nozzle_volume_types": [],
         "model": ""
       },
       "file": {
@@ -1406,6 +1489,7 @@
         "tool_count": null,
         "tool_count_confirmed": true,
         "nozzle_diameters": [],
+        "nozzle_volume_types": [],
         "model": "Voron 2.4"
       },
       "file": {
@@ -1424,6 +1508,126 @@
           "detail": {
             "file": "Creality K1C",
             "printer": "Voron 2.4"
+          }
+        }
+      ]
+    },
+    {
+      "name": "a point revision names the same printer",
+      "machine": {
+        "kinematics": "corexy",
+        "axis_min": [
+          null,
+          null,
+          null
+        ],
+        "axis_max": [
+          null,
+          null,
+          null
+        ],
+        "print_radius": null,
+        "max_extruder_temp": null,
+        "max_bed_temp": null,
+        "tool_count": null,
+        "tool_count_confirmed": true,
+        "nozzle_diameters": [],
+        "nozzle_volume_types": [],
+        "model": "Voron V0.2"
+      },
+      "file": {
+        "print": null,
+        "travel": null,
+        "max_hotend_temp": null,
+        "max_bed_temp": null,
+        "tools": [],
+        "nozzle_diameters": [],
+        "printer_model": "Voron V0.1"
+      },
+      "findings": []
+    },
+    {
+      "name": "dropping the revision still tells printers apart",
+      "machine": {
+        "kinematics": "corexy",
+        "axis_min": [
+          null,
+          null,
+          null
+        ],
+        "axis_max": [
+          null,
+          null,
+          null
+        ],
+        "print_radius": null,
+        "max_extruder_temp": null,
+        "max_bed_temp": null,
+        "tool_count": null,
+        "tool_count_confirmed": true,
+        "nozzle_diameters": [],
+        "nozzle_volume_types": [],
+        "model": "Voron 2.4"
+      },
+      "file": {
+        "print": null,
+        "travel": null,
+        "max_hotend_temp": null,
+        "max_bed_temp": null,
+        "tools": [],
+        "nozzle_diameters": [],
+        "printer_model": "Voron V0.1"
+      },
+      "findings": [
+        {
+          "kind": "printer_model_mismatch",
+          "severity": "note",
+          "detail": {
+            "file": "Voron V0.1",
+            "printer": "Voron 2.4"
+          }
+        }
+      ]
+    },
+    {
+      "name": "only the point revision is dropped: a size named after it still tells printers apart",
+      "machine": {
+        "kinematics": "corexy",
+        "axis_min": [
+          null,
+          null,
+          null
+        ],
+        "axis_max": [
+          null,
+          null,
+          null
+        ],
+        "print_radius": null,
+        "max_extruder_temp": null,
+        "max_bed_temp": null,
+        "tool_count": null,
+        "tool_count_confirmed": true,
+        "nozzle_diameters": [],
+        "nozzle_volume_types": [],
+        "model": "Voron v2.4 300mm"
+      },
+      "file": {
+        "print": null,
+        "travel": null,
+        "max_hotend_temp": null,
+        "max_bed_temp": null,
+        "tools": [],
+        "nozzle_diameters": [],
+        "printer_model": "Voron v2.4 350mm"
+      },
+      "findings": [
+        {
+          "kind": "printer_model_mismatch",
+          "severity": "note",
+          "detail": {
+            "file": "Voron v2.4 350mm",
+            "printer": "Voron v2.4 300mm"
           }
         }
       ]
@@ -1448,6 +1652,7 @@
         "tool_count": null,
         "tool_count_confirmed": true,
         "nozzle_diameters": [],
+        "nozzle_volume_types": [],
         "model": "FlashForge Adventurer 5M (ForgeX)"
       },
       "file": {
@@ -1481,6 +1686,7 @@
         "tool_count": null,
         "tool_count_confirmed": true,
         "nozzle_diameters": [],
+        "nozzle_volume_types": [],
         "model": ""
       },
       "file": {
@@ -1514,6 +1720,7 @@
         "tool_count": 2,
         "tool_count_confirmed": false,
         "nozzle_diameters": [],
+        "nozzle_volume_types": [],
         "model": ""
       },
       "file": {
@@ -1523,6 +1730,466 @@
         "max_bed_temp": null,
         "tools": [
           0,
+          2
+        ],
+        "nozzle_diameters": [],
+        "printer_model": null
+      },
+      "findings": [
+        {
+          "kind": "too_many_tools",
+          "severity": "warn",
+          "detail": {
+            "tool": 2,
+            "limit": 2
+          }
+        }
+      ]
+    },
+    {
+      "name": "a one-tool printer prints a one-tool file whatever its tool number",
+      "machine": {
+        "kinematics": "corexy",
+        "axis_min": [
+          null,
+          null,
+          null
+        ],
+        "axis_max": [
+          null,
+          null,
+          null
+        ],
+        "print_radius": null,
+        "max_extruder_temp": null,
+        "max_bed_temp": null,
+        "tool_count": 1,
+        "tool_count_confirmed": true,
+        "nozzle_diameters": [],
+        "nozzle_volume_types": [],
+        "model": ""
+      },
+      "file": {
+        "print": null,
+        "travel": null,
+        "max_hotend_temp": null,
+        "max_bed_temp": null,
+        "tools": [
+          3
+        ],
+        "nozzle_diameters": [],
+        "printer_model": null
+      },
+      "findings": []
+    },
+    {
+      "name": "a one-tool printer blocks a file that uses two tools",
+      "machine": {
+        "kinematics": "corexy",
+        "axis_min": [
+          null,
+          null,
+          null
+        ],
+        "axis_max": [
+          null,
+          null,
+          null
+        ],
+        "print_radius": null,
+        "max_extruder_temp": null,
+        "max_bed_temp": null,
+        "tool_count": 1,
+        "tool_count_confirmed": true,
+        "nozzle_diameters": [],
+        "nozzle_volume_types": [],
+        "model": ""
+      },
+      "file": {
+        "print": null,
+        "travel": null,
+        "max_hotend_temp": null,
+        "max_bed_temp": null,
+        "tools": [
+          0,
+          3
+        ],
+        "nozzle_diameters": [],
+        "printer_model": null
+      },
+      "findings": [
+        {
+          "kind": "too_many_tools",
+          "severity": "block",
+          "detail": {
+            "tool": 3,
+            "limit": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "a manual-swap file that sends no T prints two filaments on a one-tool printer",
+      "machine": {
+        "kinematics": "corexy",
+        "axis_min": [
+          null,
+          null,
+          null
+        ],
+        "axis_max": [
+          null,
+          null,
+          null
+        ],
+        "print_radius": null,
+        "max_extruder_temp": null,
+        "max_bed_temp": null,
+        "tool_count": 1,
+        "tool_count_confirmed": true,
+        "nozzle_diameters": [],
+        "nozzle_volume_types": [],
+        "model": ""
+      },
+      "file": {
+        "print": null,
+        "travel": null,
+        "max_hotend_temp": null,
+        "max_bed_temp": null,
+        "tools": [
+          0,
+          1
+        ],
+        "nozzle_diameters": [],
+        "printer_model": null,
+        "commanded_tools": [],
+        "tool_select_macros": false,
+        "manual_change_tools": [
+          1
+        ]
+      },
+      "findings": []
+    },
+    {
+      "name": "a manual-swap file that sends only T0 prints two filaments on a one-tool printer",
+      "machine": {
+        "kinematics": "corexy",
+        "axis_min": [
+          null,
+          null,
+          null
+        ],
+        "axis_max": [
+          null,
+          null,
+          null
+        ],
+        "print_radius": null,
+        "max_extruder_temp": null,
+        "max_bed_temp": null,
+        "tool_count": 1,
+        "tool_count_confirmed": true,
+        "nozzle_diameters": [],
+        "nozzle_volume_types": [],
+        "model": ""
+      },
+      "file": {
+        "print": null,
+        "travel": null,
+        "max_hotend_temp": null,
+        "max_bed_temp": null,
+        "tools": [
+          0,
+          1
+        ],
+        "nozzle_diameters": [],
+        "printer_model": null,
+        "commanded_tools": [
+          0
+        ],
+        "tool_select_macros": false,
+        "manual_change_tools": [
+          1
+        ]
+      },
+      "findings": []
+    },
+    {
+      "name": "a file that sends T0 and T1 to a one-tool printer still blocks",
+      "machine": {
+        "kinematics": "corexy",
+        "axis_min": [
+          null,
+          null,
+          null
+        ],
+        "axis_max": [
+          null,
+          null,
+          null
+        ],
+        "print_radius": null,
+        "max_extruder_temp": null,
+        "max_bed_temp": null,
+        "tool_count": 1,
+        "tool_count_confirmed": true,
+        "nozzle_diameters": [],
+        "nozzle_volume_types": [],
+        "model": ""
+      },
+      "file": {
+        "print": null,
+        "travel": null,
+        "max_hotend_temp": null,
+        "max_bed_temp": null,
+        "tools": [
+          0,
+          1
+        ],
+        "nozzle_diameters": [],
+        "printer_model": null,
+        "commanded_tools": [
+          0,
+          1
+        ],
+        "tool_select_macros": false,
+        "manual_change_tools": []
+      },
+      "findings": [
+        {
+          "kind": "too_many_tools",
+          "severity": "block",
+          "detail": {
+            "tool": 1,
+            "limit": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "a file that selects its tools by macro is judged on the filaments it uses",
+      "machine": {
+        "kinematics": "corexy",
+        "axis_min": [
+          null,
+          null,
+          null
+        ],
+        "axis_max": [
+          null,
+          null,
+          null
+        ],
+        "print_radius": null,
+        "max_extruder_temp": null,
+        "max_bed_temp": null,
+        "tool_count": 1,
+        "tool_count_confirmed": true,
+        "nozzle_diameters": [],
+        "nozzle_volume_types": [],
+        "model": ""
+      },
+      "file": {
+        "print": null,
+        "travel": null,
+        "max_hotend_temp": null,
+        "max_bed_temp": null,
+        "tools": [
+          0,
+          1
+        ],
+        "nozzle_diameters": [],
+        "printer_model": null,
+        "commanded_tools": [],
+        "tool_select_macros": true,
+        "manual_change_tools": [
+          1
+        ]
+      },
+      "findings": [
+        {
+          "kind": "too_many_tools",
+          "severity": "block",
+          "detail": {
+            "tool": 1,
+            "limit": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "a file whose markers leave a filament unnamed is judged on the filaments",
+      "machine": {
+        "kinematics": "corexy",
+        "axis_min": [
+          null,
+          null,
+          null
+        ],
+        "axis_max": [
+          null,
+          null,
+          null
+        ],
+        "print_radius": null,
+        "max_extruder_temp": null,
+        "max_bed_temp": null,
+        "tool_count": 1,
+        "tool_count_confirmed": true,
+        "nozzle_diameters": [],
+        "nozzle_volume_types": [],
+        "model": ""
+      },
+      "file": {
+        "print": null,
+        "travel": null,
+        "max_hotend_temp": null,
+        "max_bed_temp": null,
+        "tools": [
+          0,
+          1,
+          2
+        ],
+        "nozzle_diameters": [],
+        "printer_model": null,
+        "commanded_tools": [],
+        "tool_select_macros": false,
+        "manual_change_tools": [
+          1
+        ]
+      },
+      "findings": [
+        {
+          "kind": "too_many_tools",
+          "severity": "block",
+          "detail": {
+            "tool": 2,
+            "limit": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "three filaments, two of them named by manual change markers, print on one tool",
+      "machine": {
+        "kinematics": "corexy",
+        "axis_min": [
+          null,
+          null,
+          null
+        ],
+        "axis_max": [
+          null,
+          null,
+          null
+        ],
+        "print_radius": null,
+        "max_extruder_temp": null,
+        "max_bed_temp": null,
+        "tool_count": 1,
+        "tool_count_confirmed": true,
+        "nozzle_diameters": [],
+        "nozzle_volume_types": [],
+        "model": ""
+      },
+      "file": {
+        "print": null,
+        "travel": null,
+        "max_hotend_temp": null,
+        "max_bed_temp": null,
+        "tools": [
+          0,
+          1,
+          2
+        ],
+        "nozzle_diameters": [],
+        "printer_model": null,
+        "commanded_tools": [],
+        "tool_select_macros": false,
+        "manual_change_tools": [
+          1,
+          2
+        ]
+      },
+      "findings": []
+    },
+    {
+      "name": "a tool number past the last, on a printer with tools enough, only warns",
+      "machine": {
+        "kinematics": "corexy",
+        "axis_min": [
+          null,
+          null,
+          null
+        ],
+        "axis_max": [
+          null,
+          null,
+          null
+        ],
+        "print_radius": null,
+        "max_extruder_temp": null,
+        "max_bed_temp": null,
+        "tool_count": 2,
+        "tool_count_confirmed": true,
+        "nozzle_diameters": [],
+        "nozzle_volume_types": [],
+        "model": ""
+      },
+      "file": {
+        "print": null,
+        "travel": null,
+        "max_hotend_temp": null,
+        "max_bed_temp": null,
+        "tools": [
+          1,
+          3
+        ],
+        "nozzle_diameters": [],
+        "printer_model": null
+      },
+      "findings": [
+        {
+          "kind": "too_many_tools",
+          "severity": "warn",
+          "detail": {
+            "tool": 3,
+            "limit": 2
+          }
+        }
+      ]
+    },
+    {
+      "name": "a file needing more tools than a count T macros raised only warns",
+      "machine": {
+        "kinematics": "corexy",
+        "axis_min": [
+          null,
+          null,
+          null
+        ],
+        "axis_max": [
+          null,
+          null,
+          null
+        ],
+        "print_radius": null,
+        "max_extruder_temp": null,
+        "max_bed_temp": null,
+        "tool_count": 2,
+        "tool_count_confirmed": false,
+        "nozzle_diameters": [],
+        "nozzle_volume_types": [],
+        "model": ""
+      },
+      "file": {
+        "print": null,
+        "travel": null,
+        "max_hotend_temp": null,
+        "max_bed_temp": null,
+        "tools": [
+          0,
+          1,
           2
         ],
         "nozzle_diameters": [],
@@ -1559,6 +2226,7 @@
         "tool_count": null,
         "tool_count_confirmed": false,
         "nozzle_diameters": [],
+        "nozzle_volume_types": [],
         "model": ""
       },
       "file": {
@@ -1620,6 +2288,7 @@
         "tool_count": null,
         "tool_count_confirmed": false,
         "nozzle_diameters": [],
+        "nozzle_volume_types": [],
         "model": "Creality Ender-3 V2 No"
       },
       "file": {
@@ -1655,6 +2324,7 @@
         "nozzle_diameters": [
           0.4
         ],
+        "nozzle_volume_types": [],
         "model": "Voron 0.2"
       },
       "file": {
@@ -1776,7 +2446,7 @@
         "print_radius": null,
         "max_extruder_temp": 300.0,
         "max_bed_temp": 100.0,
-        "tool_count": 4,
+        "tool_count": null,
         "tool_count_confirmed": true,
         "nozzle_diameters": [
           0.2,
@@ -1833,7 +2503,7 @@
         "print_radius": null,
         "max_extruder_temp": 300.0,
         "max_bed_temp": 100.0,
-        "tool_count": 4,
+        "tool_count": null,
         "tool_count_confirmed": true,
         "nozzle_diameters": [
           0.2,
@@ -1874,6 +2544,67 @@
       "findings": []
     },
     {
+      "name": "a file listing more flow types than the printer reports is judged only where both list one",
+      "machine": {
+        "kinematics": "corexy",
+        "axis_min": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "axis_max": [
+          270.0,
+          270.0,
+          270.0
+        ],
+        "print_radius": null,
+        "max_extruder_temp": 300.0,
+        "max_bed_temp": 100.0,
+        "tool_count": null,
+        "tool_count_confirmed": true,
+        "nozzle_diameters": [
+          0.4,
+          0.4
+        ],
+        "nozzle_volume_types": [
+          "standard",
+          "high_flow"
+        ],
+        "model": ""
+      },
+      "file": {
+        "print": null,
+        "travel": null,
+        "max_hotend_temp": null,
+        "max_bed_temp": null,
+        "tools": [],
+        "nozzle_diameters": [
+          0.4,
+          0.4,
+          0.4,
+          0.4
+        ],
+        "nozzle_volume_types": [
+          "high_flow",
+          "high_flow",
+          "high_flow",
+          "high_flow"
+        ],
+        "printer_model": null
+      },
+      "findings": [
+        {
+          "kind": "nozzle_flow_mismatch",
+          "severity": "warn",
+          "detail": {
+            "tool": 0,
+            "file": "high_flow",
+            "printer": "standard"
+          }
+        }
+      ]
+    },
+    {
       "name": "a nozzle that differs on a tool the file uses warns",
       "machine": {
         "kinematics": "corexy",
@@ -1890,7 +2621,7 @@
         "print_radius": null,
         "max_extruder_temp": 300.0,
         "max_bed_temp": 100.0,
-        "tool_count": 4,
+        "tool_count": null,
         "tool_count_confirmed": true,
         "nozzle_diameters": [
           0.2,
@@ -1958,7 +2689,7 @@
         "print_radius": null,
         "max_extruder_temp": 300.0,
         "max_bed_temp": 100.0,
-        "tool_count": 4,
+        "tool_count": null,
         "tool_count_confirmed": true,
         "nozzle_diameters": [
           0.2,
@@ -2025,7 +2756,7 @@
         "print_radius": null,
         "max_extruder_temp": 300.0,
         "max_bed_temp": 100.0,
-        "tool_count": 4,
+        "tool_count": null,
         "tool_count_confirmed": true,
         "nozzle_diameters": [
           0.2,
@@ -2092,7 +2823,7 @@
         "print_radius": null,
         "max_extruder_temp": 300.0,
         "max_bed_temp": 100.0,
-        "tool_count": 4,
+        "tool_count": null,
         "tool_count_confirmed": true,
         "nozzle_diameters": [
           0.2,
@@ -2151,7 +2882,7 @@
         "print_radius": null,
         "max_extruder_temp": 300.0,
         "max_bed_temp": 100.0,
-        "tool_count": 4,
+        "tool_count": null,
         "tool_count_confirmed": true,
         "nozzle_diameters": [
           0.2,
@@ -2225,6 +2956,368 @@
           }
         }
       ]
+    }
+  ],
+  "_scans_comment": "Whole files on a one-tool printer: what each scanner (the screen's gcode::ToolsSentScanner, the plugin's helix_analysis) reads they send, and whether the fit check then stops them. `filaments` are the tools the footer's usage names. The Orca rows copy what OrcaSlicer writes with Manual Filament Change on: \"; MANUAL_TOOL_CHANGE T<n>\" (GCodeWriter::toolchange_prefix()) then the change G-code's M600, and no T line.",
+  "scans": [
+    {
+      "name": "an Orca manual filament change: markers name T0 and T1, an M600, no T sent",
+      "gcode": "; MANUAL_TOOL_CHANGE T0\nG92 E0\nG28\nG1 X10 Y10 Z0.2 F3000\nG1 X20 Y10 E1.0\n;LAYER_CHANGE\n;Z:0.4\n; MANUAL_TOOL_CHANGE T1\nM600\nG92 E0\nG1 X20 Y20 E1.0\n; filament used [mm] = 400.00, 900.00\n; filament used [g] = 1.20, 2.70\n",
+      "filaments": [
+        0,
+        1
+      ],
+      "sent": {
+        "commanded_tools": [],
+        "manual_change_tools": [
+          0,
+          1
+        ],
+        "tool_select_macros": false
+      },
+      "blocks": false
+    },
+    {
+      "name": "an Orca manual filament change marked only at the change",
+      "gcode": "G28\nG1 X10 Y10 Z0.2 F3000\nG1 X20 Y10 E1.0\n;LAYER_CHANGE\n;Z:0.4\n; MANUAL_TOOL_CHANGE T1\nM600\nG92 E0\nG1 X20 Y20 E1.0\n; filament used [mm] = 400.00, 900.00\n; filament used [g] = 1.20, 2.70\n",
+      "filaments": [
+        0,
+        1
+      ],
+      "sent": {
+        "commanded_tools": [],
+        "manual_change_tools": [
+          1
+        ],
+        "tool_select_macros": false
+      },
+      "blocks": false
+    },
+    {
+      "name": "a marker in another case, indented, with Orca's trailing comment",
+      "gcode": "G28\nG1 X10 Y10 Z0.2 F3000\nG1 X20 Y10 E1.0\n;LAYER_CHANGE\n;Z:0.4\n   ;  manual_tool_change t1 ; change extruder\nM600\nG92 E0\nG1 X20 Y20 E1.0\n; filament used [mm] = 400.00, 900.00\n; filament used [g] = 1.20, 2.70\n",
+      "filaments": [
+        0,
+        1
+      ],
+      "sent": {
+        "commanded_tools": [],
+        "manual_change_tools": [
+          1
+        ],
+        "tool_select_macros": false
+      },
+      "blocks": false
+    },
+    {
+      "name": "a manual change after T0 sent",
+      "gcode": "G28\nG1 X10 Y10 Z0.2 F3000\nG1 X20 Y10 E1.0\n;LAYER_CHANGE\n;Z:0.4\nT0\n; MANUAL_TOOL_CHANGE T1\nM600\nG92 E0\nG1 X20 Y20 E1.0\n; filament used [mm] = 400.00, 900.00\n; filament used [g] = 1.20, 2.70\n",
+      "filaments": [
+        0,
+        1
+      ],
+      "sent": {
+        "commanded_tools": [
+          0
+        ],
+        "manual_change_tools": [
+          1
+        ],
+        "tool_select_macros": false
+      },
+      "blocks": false
+    },
+    {
+      "name": "an M600 alone vouches for no tool",
+      "gcode": "G28\nG1 X10 Y10 Z0.2 F3000\nG1 X20 Y10 E1.0\n;LAYER_CHANGE\n;Z:0.4\nM600\nG92 E0\nG1 X20 Y20 E1.0\n; filament used [mm] = 400.00, 900.00\n; filament used [g] = 1.20, 2.70\n",
+      "filaments": [
+        0,
+        1
+      ],
+      "sent": {
+        "commanded_tools": [],
+        "manual_change_tools": [],
+        "tool_select_macros": false
+      },
+      "blocks": true
+    },
+    {
+      "name": "no T and one PAUSE with two filaments is judged on the filaments",
+      "gcode": "G28\nG1 X10 Y10 Z0.2 F3000\nG1 X20 Y10 E1.0\n;LAYER_CHANGE\n;Z:0.4\nPAUSE\nG92 E0\nG1 X20 Y20 E1.0\n; filament used [mm] = 400.00, 900.00\n; filament used [g] = 1.20, 2.70\n",
+      "filaments": [
+        0,
+        1
+      ],
+      "sent": {
+        "commanded_tools": [],
+        "manual_change_tools": [],
+        "tool_select_macros": false
+      },
+      "blocks": true
+    },
+    {
+      "name": "an unlisted tool macro beside an M601 is judged on the filaments",
+      "gcode": "G28\nG1 X10 Y10 Z0.2 F3000\nG1 X20 Y10 E1.0\n;LAYER_CHANGE\n;Z:0.4\nCHANGE_TOOL LANE=lane2\nM601\nG92 E0\nG1 X20 Y20 E1.0\n; filament used [mm] = 400.00, 900.00\n; filament used [g] = 1.20, 2.70\n",
+      "filaments": [
+        0,
+        1
+      ],
+      "sent": {
+        "commanded_tools": [],
+        "manual_change_tools": [],
+        "tool_select_macros": false
+      },
+      "blocks": true
+    },
+    {
+      "name": "an unlisted tool macro beside a PAUSE is judged on the filaments",
+      "gcode": "G28\nG1 X10 Y10 Z0.2 F3000\nG1 X20 Y10 E1.0\n;LAYER_CHANGE\n;Z:0.4\nACE_CHANGE_TOOL TOOL=1\nPAUSE\nG92 E0\nG1 X20 Y20 E1.0\n; filament used [mm] = 400.00, 900.00\n; filament used [g] = 1.20, 2.70\n",
+      "filaments": [
+        0,
+        1
+      ],
+      "sent": {
+        "commanded_tools": [],
+        "manual_change_tools": [],
+        "tool_select_macros": false
+      },
+      "blocks": true
+    },
+    {
+      "name": "an unlisted tool macro beside an M0 is judged on the filaments",
+      "gcode": "G28\nG1 X10 Y10 Z0.2 F3000\nG1 X20 Y10 E1.0\n;LAYER_CHANGE\n;Z:0.4\nTOOL_CHANGE T=1\nM0\nG92 E0\nG1 X20 Y20 E1.0\n; filament used [mm] = 400.00, 900.00\n; filament used [g] = 1.20, 2.70\n",
+      "filaments": [
+        0,
+        1
+      ],
+      "sent": {
+        "commanded_tools": [],
+        "manual_change_tools": [],
+        "tool_select_macros": false
+      },
+      "blocks": true
+    },
+    {
+      "name": "T0 and T1 sent to one extruder",
+      "gcode": "G28\nG1 X10 Y10 Z0.2 F3000\nG1 X20 Y10 E1.0\n;LAYER_CHANGE\n;Z:0.4\nT0\nG1 X15 Y15\nT1\nG92 E0\nG1 X20 Y20 E1.0\n; filament used [mm] = 400.00, 900.00\n; filament used [g] = 1.20, 2.70\n",
+      "filaments": [
+        0,
+        1
+      ],
+      "sent": {
+        "commanded_tools": [
+          0,
+          1
+        ],
+        "manual_change_tools": [],
+        "tool_select_macros": false
+      },
+      "blocks": true
+    },
+    {
+      "name": "a lower-case t1 is a tool change",
+      "gcode": "G28\nG1 X10 Y10 Z0.2 F3000\nG1 X20 Y10 E1.0\n;LAYER_CHANGE\n;Z:0.4\nt0\nG1 X15 Y15\nt1\nG92 E0\nG1 X20 Y20 E1.0\n; filament used [mm] = 400.00, 900.00\n; filament used [g] = 1.20, 2.70\n",
+      "filaments": [
+        0,
+        1
+      ],
+      "sent": {
+        "commanded_tools": [
+          0,
+          1
+        ],
+        "manual_change_tools": [],
+        "tool_select_macros": false
+      },
+      "blocks": true
+    },
+    {
+      "name": "T1 with a G-code word after it is a tool change",
+      "gcode": "G28\nG1 X10 Y10 Z0.2 F3000\nG1 X20 Y10 E1.0\n;LAYER_CHANGE\n;Z:0.4\nT0\nG1 X15 Y15\nT1 X1\nG92 E0\nG1 X20 Y20 E1.0\n; filament used [mm] = 400.00, 900.00\n; filament used [g] = 1.20, 2.70\n",
+      "filaments": [
+        0,
+        1
+      ],
+      "sent": {
+        "commanded_tools": [
+          0,
+          1
+        ],
+        "manual_change_tools": [],
+        "tool_select_macros": false
+      },
+      "blocks": true
+    },
+    {
+      "name": "a T with a letter glued after its number is a tool change",
+      "gcode": "G28\nG1 X10 Y10 Z0.2 F3000\nG1 X20 Y10 E1.0\n;LAYER_CHANGE\n;Z:0.4\nT0\nG1 X15 Y15\nT1X1\nG92 E0\nG1 X20 Y20 E1.0\n; filament used [mm] = 400.00, 900.00\n; filament used [g] = 1.20, 2.70\n",
+      "filaments": [
+        0,
+        1
+      ],
+      "sent": {
+        "commanded_tools": [
+          0,
+          1
+        ],
+        "manual_change_tools": [],
+        "tool_select_macros": false
+      },
+      "blocks": true
+    },
+    {
+      "name": "a T after a line number is a tool change",
+      "gcode": "G28\nG1 X10 Y10 Z0.2 F3000\nG1 X20 Y10 E1.0\n;LAYER_CHANGE\n;Z:0.4\nN10 T0\nG1 X15 Y15\nN11 T1\nG92 E0\nG1 X20 Y20 E1.0\n; filament used [mm] = 400.00, 900.00\n; filament used [g] = 1.20, 2.70\n",
+      "filaments": [
+        0,
+        1
+      ],
+      "sent": {
+        "commanded_tools": [
+          0,
+          1
+        ],
+        "manual_change_tools": [],
+        "tool_select_macros": false
+      },
+      "blocks": true
+    },
+    {
+      "name": "a T with a decimal is another command",
+      "gcode": "G28\nG1 X10 Y10 Z0.2 F3000\nG1 X20 Y10 E1.0\n;LAYER_CHANGE\n;Z:0.4\nT0.5\nG1 X15 Y15\nG92 E0\nG1 X20 Y20 E1.0\n; filament used [mm] = 400.00, 900.00\n; filament used [g] = 1.20, 2.70\n",
+      "filaments": [
+        0,
+        1
+      ],
+      "sent": {
+        "commanded_tools": [],
+        "manual_change_tools": [],
+        "tool_select_macros": false
+      },
+      "blocks": true
+    },
+    {
+      "name": "SELECT_TOOL selects a tool by macro",
+      "gcode": "G28\nG1 X10 Y10 Z0.2 F3000\nG1 X20 Y10 E1.0\n;LAYER_CHANGE\n;Z:0.4\nSELECT_TOOL T=1\nG92 E0\nG1 X20 Y20 E1.0\n; filament used [mm] = 400.00, 900.00\n; filament used [g] = 1.20, 2.70\n",
+      "filaments": [
+        0,
+        1
+      ],
+      "sent": {
+        "commanded_tools": [],
+        "manual_change_tools": [],
+        "tool_select_macros": true
+      },
+      "blocks": true
+    },
+    {
+      "name": "KTC_T1 selects a tool by macro",
+      "gcode": "G28\nG1 X10 Y10 Z0.2 F3000\nG1 X20 Y10 E1.0\n;LAYER_CHANGE\n;Z:0.4\nKTC_T1\nG92 E0\nG1 X20 Y20 E1.0\n; filament used [mm] = 400.00, 900.00\n; filament used [g] = 1.20, 2.70\n",
+      "filaments": [
+        0,
+        1
+      ],
+      "sent": {
+        "commanded_tools": [],
+        "manual_change_tools": [],
+        "tool_select_macros": true
+      },
+      "blocks": true
+    },
+    {
+      "name": "ACTIVATE_EXTRUDER selects a tool by macro",
+      "gcode": "G28\nG1 X10 Y10 Z0.2 F3000\nG1 X20 Y10 E1.0\n;LAYER_CHANGE\n;Z:0.4\nACTIVATE_EXTRUDER EXTRUDER=extruder1\nG92 E0\nG1 X20 Y20 E1.0\n; filament used [mm] = 400.00, 900.00\n; filament used [g] = 1.20, 2.70\n",
+      "filaments": [
+        0,
+        1
+      ],
+      "sent": {
+        "commanded_tools": [],
+        "manual_change_tools": [],
+        "tool_select_macros": true
+      },
+      "blocks": true
+    },
+    {
+      "name": "MMU_CHANGE_TOOL selects a tool by macro",
+      "gcode": "G28\nG1 X10 Y10 Z0.2 F3000\nG1 X20 Y10 E1.0\n;LAYER_CHANGE\n;Z:0.4\nMMU_CHANGE_TOOL TOOL=1\nG92 E0\nG1 X20 Y20 E1.0\n; filament used [mm] = 400.00, 900.00\n; filament used [g] = 1.20, 2.70\n",
+      "filaments": [
+        0,
+        1
+      ],
+      "sent": {
+        "commanded_tools": [],
+        "manual_change_tools": [],
+        "tool_select_macros": true
+      },
+      "blocks": true
+    },
+    {
+      "name": "a listed macro beside a marked manual change still judges the filaments",
+      "gcode": "G28\nG1 X10 Y10 Z0.2 F3000\nG1 X20 Y10 E1.0\n;LAYER_CHANGE\n;Z:0.4\n; MANUAL_TOOL_CHANGE T1\nM600\nSELECT_TOOL T=1\nG92 E0\nG1 X20 Y20 E1.0\n; filament used [mm] = 400.00, 900.00\n; filament used [g] = 1.20, 2.70\n",
+      "filaments": [
+        0,
+        1
+      ],
+      "sent": {
+        "commanded_tools": [],
+        "manual_change_tools": [
+          1
+        ],
+        "tool_select_macros": true
+      },
+      "blocks": true
+    },
+    {
+      "name": "a commented-out macro selects nothing",
+      "gcode": "G28\nG1 X10 Y10 Z0.2 F3000\nG1 X20 Y10 E1.0\n;LAYER_CHANGE\n;Z:0.4\n; SELECT_TOOL T=1\n; MANUAL_TOOL_CHANGE T1\nM600\nG92 E0\nG1 X20 Y20 E1.0\n; filament used [mm] = 400.00, 900.00\n; filament used [g] = 1.20, 2.70\n",
+      "filaments": [
+        0,
+        1
+      ],
+      "sent": {
+        "commanded_tools": [],
+        "manual_change_tools": [
+          1
+        ],
+        "tool_select_macros": false
+      },
+      "blocks": false
+    },
+    {
+      "name": "three filaments with one marked change are judged on the filaments",
+      "gcode": "G28\nG1 X10 Y10 Z0.2 F3000\nG1 X20 Y10 E1.0\n;LAYER_CHANGE\n;Z:0.4\n; MANUAL_TOOL_CHANGE T1\nM600\nG92 E0\nG1 X20 Y20 E1.0\n; filament used [mm] = 400.00, 900.00, 300.00\n; filament used [g] = 1.20, 2.70, 0.90\n",
+      "filaments": [
+        0,
+        1,
+        2
+      ],
+      "sent": {
+        "commanded_tools": [],
+        "manual_change_tools": [
+          1
+        ],
+        "tool_select_macros": false
+      },
+      "blocks": true
+    },
+    {
+      "name": "three filaments, each change marked, print on one tool",
+      "gcode": "G28\nG1 X10 Y10 Z0.2 F3000\nG1 X20 Y10 E1.0\n;LAYER_CHANGE\n;Z:0.4\n; MANUAL_TOOL_CHANGE T1\nM600\nG1 X25 Y20 E1.0\n; MANUAL_TOOL_CHANGE T2\nM600\nG92 E0\nG1 X20 Y20 E1.0\n; filament used [mm] = 400.00, 900.00, 300.00\n; filament used [g] = 1.20, 2.70, 0.90\n",
+      "filaments": [
+        0,
+        1,
+        2
+      ],
+      "sent": {
+        "commanded_tools": [],
+        "manual_change_tools": [
+          1,
+          2
+        ],
+        "tool_select_macros": false
+      },
+      "blocks": false
     }
   ]
 }

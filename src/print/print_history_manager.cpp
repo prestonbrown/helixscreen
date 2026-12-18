@@ -10,6 +10,7 @@
 #include "i_moonraker_client.h"
 #include "json_utils.h"
 #include "print_history_parse.h"
+#include "printer_network_state.h"
 
 #include <spdlog/spdlog.h>
 
@@ -19,9 +20,7 @@
 
 using namespace helix;
 
-// ============================================================================
 // Construction / Destruction
-// ============================================================================
 
 PrintHistoryManager::PrintHistoryManager(IMoonrakerAPI* api, IMoonrakerClient* client)
     : api_(api), client_(client) {
@@ -39,9 +38,7 @@ PrintHistoryManager::~PrintHistoryManager() {
     }
 }
 
-// ============================================================================
 // Fetch / Refresh
-// ============================================================================
 
 int PrintHistoryManager::limit_for(HistoryScope scope) {
     return scope == HistoryScope::COMPLETE ? kCompleteJobLimit : kRecentJobLimit;
@@ -395,9 +392,7 @@ void PrintHistoryManager::forget_job(const std::string& job_id) {
     notify_observers();
 }
 
-// ============================================================================
 // Observer Pattern
-// ============================================================================
 
 void PrintHistoryManager::add_observer(HistoryChangedCallback* cb) {
     if (cb && *cb) {
@@ -418,9 +413,7 @@ void PrintHistoryManager::remove_observer(HistoryChangedCallback* cb) {
     }
 }
 
-// ============================================================================
 // Private Implementation
-// ============================================================================
 
 void PrintHistoryManager::on_history_fetched(std::vector<PrintHistoryJob>&& jobs,
                                              HistoryScope scope, int requested) {
@@ -762,8 +755,8 @@ void PrintHistoryManager::subscribe_to_notifications() {
             nlohmann::json job_json;
             if (const auto* payload = helix::json_util::notification_payload(data)) {
                 action = helix::json_util::safe_string(*payload, "action");
-                const auto job_it = payload->find("job");
-                if (job_it != payload->end() && job_it->is_object()) {
+                auto* job_it = helix::json_util::find_object(*payload, "job");
+                if (job_it != nullptr) {
                     job_json = *job_it;
                 }
             }
@@ -808,12 +801,12 @@ void PrintHistoryManager::subscribe_to_notifications() {
             std::string source_root;
             if (const auto* payload = helix::json_util::notification_payload(data)) {
                 action = helix::json_util::safe_string(*payload, "action");
-                const auto item_it = payload->find("item");
-                if (item_it != payload->end() && item_it->is_object()) {
+                auto* item_it = helix::json_util::find_object(*payload, "item");
+                if (item_it != nullptr) {
                     item_root = helix::json_util::safe_string(*item_it, "root");
                 }
-                const auto source_it = payload->find("source_item");
-                if (source_it != payload->end() && source_it->is_object()) {
+                auto* source_it = helix::json_util::find_object(*payload, "source_item");
+                if (source_it != nullptr) {
                     source_root = helix::json_util::safe_string(*source_it, "root");
                 }
             }

@@ -42,9 +42,7 @@ std::vector<std::string> candidates(const std::string& reported, const std::stri
 
 } // namespace
 
-// ============================================================================
 // Case 1 — already relative. Every stock install, unchanged by the root.
-// ============================================================================
 
 TEST_CASE("K1: a bare relative name is the only candidate", "[config_candidates]") {
     CHECK(candidates("moonraker.conf", "/usr/data/printer_data/config") ==
@@ -68,9 +66,7 @@ TEST_CASE("a relative name resolves the same with no root at all", "[config_cand
     CHECK(candidates("sub/helixscreen.conf") == std::vector<std::string>{"sub/helixscreen.conf"});
 }
 
-// ============================================================================
 // Case 2 — absolute, and under the config root. Strip the prefix.
-// ============================================================================
 
 TEST_CASE("an absolute path under the config root strips to its remainder", "[config_candidates]") {
     CHECK(candidates("/mnt/UDISK/printer_data/config/helixscreen.conf",
@@ -89,12 +85,10 @@ TEST_CASE("a trailing slash on the root does not change the strip", "[config_can
           std::vector<std::string>{"helixscreen.conf"});
 }
 
-// ============================================================================
 // Case 3 — absolute, outside the root. Speculate from the tail.
 //
 // This is the AD5M. Moonraker reports the unresolved path through one tree while
 // the file manager serves the same file through another; only the tail is common.
-// ============================================================================
 
 TEST_CASE("AD5M: an absolute path in a foreign tree yields its post-config tail",
           "[config_candidates]") {
@@ -128,9 +122,7 @@ TEST_CASE("speculation still happens when no config root was reported", "[config
           std::vector<std::string>{"moonraker.conf"});
 }
 
-// ============================================================================
 // The sibling trap, and why the answer is safe
-// ============================================================================
 
 TEST_CASE("the config_backup sibling never prefix-strips, but does speculate",
           "[config_candidates]") {
@@ -149,9 +141,7 @@ TEST_CASE("the config_backup sibling never prefix-strips, but does speculate",
           std::vector<std::string>{"helixscreen.conf"});
 }
 
-// ============================================================================
 // Nothing usable
-// ============================================================================
 
 TEST_CASE("'..' never survives into a candidate", "[config_candidates]") {
     // Relative, escaping.
@@ -200,13 +190,11 @@ TEST_CASE("every candidate is usable as a file-API path", "[config_candidates]")
     }
 }
 
-// ============================================================================
 // Speculative vs derived
 //
 // A guessed path may not lean on drift tolerance: the two compound into a
 // confident write to an unrelated file of the same name. candidates_are_speculative()
 // is the whole-list verdict SpoolmanOverlay::verify_config_reachable() keys that on.
-// ============================================================================
 
 namespace {
 bool speculative(const std::string& reported, const std::string& root = "") {

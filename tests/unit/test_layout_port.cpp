@@ -53,11 +53,62 @@ bool any_overlap(const std::vector<PortedPlacement>& v) {
     return false;
 }
 
+/// The narrowest gap, in tracks, between a seated widget's side and whatever stands
+/// next to it on that axis (another widget or the grid edge), over every row or
+/// column the widget spans. 0 when every side is flush.
+int narrowest_side_gap(const std::vector<PortedPlacement>& v, int cols, int rows) {
+    std::vector<int> owner(static_cast<size_t>(cols * rows), -1);
+    for (size_t i = 0; i < v.size(); ++i) {
+        if (!v[i].seated)
+            continue;
+        for (int y = v[i].row; y < v[i].row + v[i].rowspan; ++y)
+            for (int x = v[i].col; x < v[i].col + v[i].colspan; ++x)
+                owner[static_cast<size_t>(y * cols + x)] = static_cast<int>(i);
+    }
+    auto free_at = [&](int x, int y) { return owner[static_cast<size_t>(y * cols + x)] < 0; };
+    int narrowest = 0;
+    auto note = [&](int gap, bool bounded) {
+        if (gap > 0 && bounded && (narrowest == 0 || gap < narrowest))
+            narrowest = gap;
+    };
+    for (const auto& p : v) {
+        if (!p.seated)
+            continue;
+        // Free tracks to the right and left on every row the widget spans: the gap
+        // is the run all of them share, bounded where any row meets something.
+        int right = cols - (p.col + p.colspan), left = p.col;
+        int down = rows - (p.row + p.rowspan), up = p.row;
+        for (int y = p.row; y < p.row + p.rowspan; ++y) {
+            int r = 0;
+            while (p.col + p.colspan + r < cols && free_at(p.col + p.colspan + r, y))
+                ++r;
+            right = std::min(right, r);
+            int l = 0;
+            while (p.col - 1 - l >= 0 && free_at(p.col - 1 - l, y))
+                ++l;
+            left = std::min(left, l);
+        }
+        for (int x = p.col; x < p.col + p.colspan; ++x) {
+            int d = 0;
+            while (p.row + p.rowspan + d < rows && free_at(x, p.row + p.rowspan + d))
+                ++d;
+            down = std::min(down, d);
+            int u = 0;
+            while (p.row - 1 - u >= 0 && free_at(x, p.row - 1 - u))
+                ++u;
+            up = std::min(up, u);
+        }
+        note(right, true);
+        note(left, true);
+        note(down, true);
+        note(up, true);
+    }
+    return narrowest;
+}
+
 } // namespace
 
-// ---------------------------------------------------------------------------
 // legacy_grid_cols — the frozen pre-v22 column table
-// ---------------------------------------------------------------------------
 
 TEST_CASE("legacy_grid_cols: landscape reads the frozen breakpoint table", "[layout_port][grid]") {
     // main GRID_DIMS: micro/tiny/small/medium = 6 cols, large/xlarge = 8.
@@ -82,9 +133,7 @@ TEST_CASE("legacy_grid_cols: ultrawide divides width and floors at 4", "[layout_
     CHECK(legacy_grid_cols(1920, 440) == 12);
 }
 
-// ---------------------------------------------------------------------------
 // legacy_grid_rows — recovered from the layout, not from a table
-// ---------------------------------------------------------------------------
 
 TEST_CASE("legacy_grid_rows: taken from the tallest placement", "[layout_port][grid]") {
     std::vector<LegacyPlacement> saved = {
@@ -108,9 +157,16 @@ TEST_CASE("legacy_grid_rows: unpositioned entries do not count", "[layout_port][
     CHECK(legacy_grid_rows(saved) == 2);
 }
 
-// ---------------------------------------------------------------------------
+TEST_CASE("legacy_grid_rows: a disabled widget's stale row does not count", "[layout_port][grid]") {
+    std::vector<LegacyPlacement> saved = {
+        {"printer_image", 0, 0, 2, 2, true},
+        {"print_status", 0, 2, 2, 2, true}, // bottom edge at row 4
+        {"temp_stack", 2, 5, 1, 1, false},  // stale, below the real grid
+    };
+    CHECK(legacy_grid_rows(saved) == 4);
+}
+
 // port_legacy_layout
-// ---------------------------------------------------------------------------
 
 TEST_CASE("port_legacy_layout: a proportional grid reproduces the layout exactly",
           "[layout_port][grid]") {
@@ -231,6 +287,50 @@ TEST_CASE("port_legacy_layout: a collision costs only the colliding widget",
     CHECK_FALSE(any_overlap(out));
 }
 
+TEST_CASE("port_legacy_layout: a disabled widget's stale spot never displaces an enabled one",
+          "[layout_port][grid]") {
+    // A Q2 home page: the 4-lane filament strip across the bottom row, and a
+    // disabled widget still carrying coordinates inside that row. The live grid
+    // ignores disabled widgets, so the strip was what the user saw; the port
+    // must keep its 4x1 width rather than drop it to auto-placement.
+    std::vector<LegacyPlacement> saved = {
+        {"print_status", 0, 0, 2, 3, true},
+        {"temp_stack", 2, 3, 1, 1, false},
+        {"ams", 0, 3, 4, 1, true},
+    };
+    auto out = port_legacy_layout(saved, 6, 4, 12, 8);
+
+    const auto ams = by_id(out, "ams");
+    REQUIRE(ams.seated);
+    CHECK(ams.col == 0);
+    CHECK(ams.row == 6);
+    CHECK(ams.colspan == 8);
+    CHECK(ams.rowspan == 2);
+    CHECK_FALSE(any_overlap(out));
+}
+
+TEST_CASE("port_legacy_layout: a disabled widget's edges never move an enabled one's",
+          "[layout_port][grid]") {
+    // 6 columns onto 10 tracks is not a whole multiple: old columns 3 and 4
+    // both round to track 6 for a whole-cell widget. Were the disabled widget's
+    // edge at column 3 in the boundary map, the strip's edge at 4 would be
+    // pushed on to track 8 to keep the edges increasing.
+    ScopedWholeCellDef whole_cell("ams");
+    const LegacyPlacement strip{"ams", 0, 0, 4, 1, true};
+    const LegacyPlacement stale{"temp_stack", 3, 1, 1, 1, false};
+
+    const auto alone = by_id(port_legacy_layout({strip}, 6, 4, 10, 8), "ams");
+    const auto out = port_legacy_layout({strip, stale}, 6, 4, 10, 8);
+    const auto ams = by_id(out, "ams");
+
+    REQUIRE(alone.seated);
+    REQUIRE(ams.seated);
+    CHECK(ams.col == alone.col);
+    CHECK(ams.colspan == alone.colspan);
+    CHECK(ams.colspan == 6);
+    CHECK_FALSE(any_overlap(out));
+}
+
 TEST_CASE("port_legacy_layout: every seated widget lands inside the grid", "[layout_port][grid]") {
     std::vector<LegacyPlacement> saved = {
         {"printer_image", 0, 0, 3, 3},
@@ -269,4 +369,89 @@ TEST_CASE("port_legacy_layout: a degenerate source grid seats nothing", "[layout
     auto out2 = port_legacy_layout(saved, 6, 4, 0, 0);
     REQUIRE(out2.size() == 1);
     CHECK_FALSE(out2[0].seated);
+}
+
+TEST_CASE("port_legacy_layout: a 16-track layout ported onto 10 tracks leaves no sliver or "
+          "squeezed widget",
+          "[layout_port][grid]") {
+    // A Large-tier arrangement (16x8 tracks) moved to a 480x320 panel (10x8). The
+    // picture's right edge at track 4 lands at 2.5, a half cell, while fan_stack and
+    // notifications beside it start at track 6, which lands on 3.75 and rounds to 4.
+    // Seated as mapped, the picture stops at track 3 and leaves track 3 empty beside
+    // it, a half-cell hole that reads as a left-justified picture, and the two-track
+    // fan_stack and notifications land one track wide.
+    std::vector<LegacyPlacement> saved = {
+        {"printer_image", 0, 0, 4, 4},
+        {"fan_stack", 6, 0, 2, 2},
+        {"notifications", 6, 2, 2, 2},
+        {"print_status", 0, 4, 8, 4},
+    };
+    auto out = port_legacy_layout(saved, 16, 8, 10, 8);
+
+    CHECK_FALSE(any_overlap(out));
+    // Every seated widget holds at least the span it can draw in.
+    for (const auto& p : out) {
+        if (!p.seated)
+            continue;
+        INFO("widget " << p.id);
+        const auto* def = find_widget_def(p.id);
+        REQUIRE(def != nullptr);
+        CHECK(p.colspan >= def->effective_min_colspan());
+        CHECK(p.rowspan >= def->effective_min_rowspan());
+    }
+    REQUIRE(by_id(out, "printer_image").seated);
+    // No side of any widget is left a gap narrower than a cell.
+    const int gap = narrowest_side_gap(out, 10, 8);
+    CHECK((gap == 0 || gap >= GridLayout::TRACKS_PER_CELL));
+}
+
+TEST_CASE("port_legacy_layout: a widget squeezed below its minimum with no room is unseated",
+          "[layout_port][grid]") {
+    // fan_stack sat two tracks wide between the picture and the graph. Sixteen
+    // tracks onto ten leaves it one track, and both neighbours hold the tracks
+    // beside it, so it goes to auto-placement rather than drawing one track wide.
+    const auto* fan = find_widget_def("fan_stack");
+    REQUIRE(fan != nullptr);
+    REQUIRE(fan->effective_min_colspan() == GridLayout::TRACKS_PER_CELL);
+
+    std::vector<LegacyPlacement> saved = {
+        {"printer_image", 0, 0, 6, 2},
+        {"fan_stack", 6, 0, 2, 2},
+        {"temp_graph", 8, 0, 8, 2},
+    };
+    auto out = port_legacy_layout(saved, 16, 2, 10, 2);
+
+    CHECK(by_id(out, "printer_image").seated);
+    CHECK(by_id(out, "temp_graph").seated);
+    const auto f = by_id(out, "fan_stack");
+    CHECK_FALSE(f.seated);
+    CHECK(f.col == -1);
+    CHECK_FALSE(any_overlap(out));
+}
+
+TEST_CASE(
+    "port_legacy_layout: a widget that cannot grow into a sliver gives back the rest of a cell",
+    "[layout_port][grid]") {
+    // The picture's edge lands at track 3 and fan_stack's at track 4. With the
+    // picture held to three tracks it cannot close the one-track strip, so it
+    // gives a track back and the strip becomes a whole cell.
+    auto* picture = const_cast<PanelWidgetDef*>(find_widget_def("printer_image"));
+    REQUIRE(picture != nullptr);
+    const PanelWidgetDef saved_def = *picture;
+    picture->max_colspan = 3;
+    REQUIRE(picture->effective_min_colspan() <= 2);
+
+    std::vector<LegacyPlacement> saved = {
+        {"printer_image", 0, 0, 4, 2},
+        {"fan_stack", 6, 0, 10, 2},
+    };
+    auto out = port_legacy_layout(saved, 16, 2, 10, 2);
+    *picture = saved_def;
+
+    const auto p = by_id(out, "printer_image");
+    const auto f = by_id(out, "fan_stack");
+    REQUIRE(p.seated);
+    REQUIRE(f.seated);
+    CHECK(p.colspan == 2);
+    CHECK(f.col - (p.col + p.colspan) == GridLayout::TRACKS_PER_CELL);
 }

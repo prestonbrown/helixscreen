@@ -79,6 +79,16 @@ class ProjectRegistry:
     # for that attribute (e.g. setting_toggle_row's `disabled` is a subject
     # name, shadowing lv_obj's boolean of the same name).
 
+    bound_text_props: dict[str, list[tuple[str, str, str]]] = field(default_factory=dict)
+    # component tag -> [(text prop, tag prop, subject prop)] for each child that
+    # takes text="$text" translation_tag="$tag" bind_text="$subject": static text
+    # or a subject, whichever the caller supplies. Closed over forwarders: a
+    # component that passes all three on as its own $props joins the table.
+
+    component_children: dict[str, list[tuple[str, dict[str, str]]]] = field(default_factory=dict)
+    # component tag -> (child tag, child attributes) for every element of its
+    # file, read when closing bound_text_props.
+
     @classmethod
     def from_files(cls, paths: list[Path]) -> ProjectRegistry:
         """Scan all files and merge definitions into a single registry."""
@@ -93,7 +103,26 @@ class ProjectRegistry:
             for name in registry.const_names
             if name.endswith("_light") and name[: -len("_light")] + "_dark" in registry.const_names
         }
+        registry._close_bound_text_props()
         return registry
+
+    def _close_bound_text_props(self) -> None:
+        """Add each component that forwards a bound component's three props as
+        its own $props, until no more join."""
+        changed = True
+        while changed:
+            changed = False
+            for comp_tag, children in self.component_children.items():
+                for child_tag, attrs in children:
+                    for triple in list(self.bound_text_props.get(child_tag, [])):
+                        values = [attrs.get(prop, "") for prop in triple]
+                        if not all(v.startswith("$") and len(v) > 1 for v in values):
+                            continue
+                        outer = tuple(v[1:] for v in values)
+                        entry = self.bound_text_props.setdefault(comp_tag, [])
+                        if outer not in entry:
+                            entry.append(outer)
+                            changed = True
 
     def merge(self, other: ProjectRegistry) -> None:
         """Merge another registry's definitions into this one."""
@@ -103,6 +132,10 @@ class ProjectRegistry:
         self.event_callback_names |= other.event_callback_names
         self.font_names |= other.font_names
         self.component_view_names.update(other.component_view_names)
+        for comp_tag, children in other.component_children.items():
+            self.component_children.setdefault(comp_tag, []).extend(children)
+        for comp_tag, triples in other.bound_text_props.items():
+            self.bound_text_props.setdefault(comp_tag, []).extend(triples)
         for comp_tag, params in other.component_params.items():
             if comp_tag in self.component_params:
                 self.component_params[comp_tag] |= params
@@ -264,10 +297,11 @@ class CrossRefValidator:
         # Check style block references (<bind_style>, <lv_obj-style>, aliases).
         if elem.tag in _STYLE_REF_TAGS and "name" in elem.attributes:
             style_name = elem.attributes["name"]
-            # A `$param` reference resolves at runtime from the component's
-            # <api> default or the instantiating element, so it cannot be
-            # statically resolved — same skip as subject references.
-            if not style_name.startswith("$") and not self._style_exists(style_name):
+            # A `$param` reference, or a name composed from one (`role_${role}`),
+            # resolves at runtime from the component's <api> default or the
+            # instantiating element, so it cannot be statically resolved — same
+            # skip as subject references.
+            if "$" not in style_name and not self._style_exists(style_name):
                 diagnostics.append(
                     Diagnostic(
                         file=elem.source_file,
@@ -423,6 +457,20 @@ def _collect_registry_from_file(path: Path) -> ProjectRegistry:
 
         if prop_types:
             registry.component_params[component_tag] = prop_types
+
+        registry.component_children[component_tag] = [
+            (elem.tag, dict(elem.attributes))
+            for elem in elements
+            if any(v.startswith("$") for v in elem.attributes.values())
+        ]
+        for elem in elements:
+            attrs = elem.attributes
+            values = [attrs.get(k, "") for k in ("text", "translation_tag", "bind_text")]
+            if all(v.startswith("$") and len(v) > 1 for v in values):
+                triple = tuple(v[1:] for v in values)
+                entry = registry.bound_text_props.setdefault(component_tag, [])
+                if triple not in entry:
+                    entry.append(triple)
 
         # Find the primary <view> (direct child of <component>) with an extends attr
         for elem in elements:

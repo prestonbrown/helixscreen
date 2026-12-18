@@ -16,6 +16,10 @@
 #include "plr_wizard.h"
 #include "print_lifecycle_state.h" // PrintState, job_holds_machine
 #include "printer_detector.h"
+#include "printer_network_state.h"
+#include "printer_plugin_status_state.h"
+#include "printer_print_state.h"
+#include "printer_profile_state.h"
 #include "printer_state.h"
 
 #include <spdlog/spdlog.h>
@@ -54,6 +58,13 @@ PlrOfferController::PlrOfferController() {
     interrupted_flag_observer_ = observe<int>(
         ps.print_state().get_plr_interrupted_flag_subject(), this,
         [](PlrOfferController* self, int value) { self->on_plr_interrupted_flag_changed(value); },
+        ps.get_subjects_lifetime());
+
+    // The firmware prompt's record switch decides between that prompt and the
+    // plugin's recovery, so a switch that arrives late re-evaluates.
+    restore_saving_observer_ = observe<int>(
+        ps.print_state().get_plr_firmware_restore_saving_subject(), this,
+        [](PlrOfferController* self, int /*saving*/) { self->evaluate_offer(); },
         ps.get_subjects_lifetime());
 
     // plr_power_loss_signal is the PRIMARY trigger of the active probe. Unlike
@@ -95,6 +106,8 @@ PlrOfferController::PlrOfferController() {
             if (seq > 0) {
                 self->probe_answered_this_connect_ = true;
                 self->publish_profile();
+                // A firmware backend waiting on the plugin's answer may offer now.
+                self->evaluate_offer();
             }
         },
         ps.get_subjects_lifetime());
@@ -125,8 +138,14 @@ PlrCapabilitySignals PlrOfferController::read_signals() const {
     caps.status_recovery_file = ps.print_state().pl_recovery_file();
     caps.saved_file_gates_offer = ps.print_state().plr_saved_file_gates_offer();
     caps.saved_recovery_file = ps.print_state().plr_saved_file();
+    caps.firmware_prompts_recovery = ps.print_state().plr_firmware_prompts_recovery();
+    caps.firmware_restore_saving =
+        lv_subject_get_int(ps.print_state().get_plr_firmware_restore_saving_subject()) != 0;
     caps.plr_feature =
         ps.plugin_status_state().plugin_feature(kPlrFeatureName, kPlrFeatureMinVersion);
+    caps.plugin_answer_pending =
+        !probe_answered_this_connect_ || (caps.plr_feature == PluginFeatureState::Ready &&
+                                          !plugin_status_ && !plugin_status_failed_);
     if (plugin_status_) {
         caps.plugin_backend = plugin_status_->backend;
         caps.plugin_offer_available = plugin_status_->offer_available;
@@ -361,8 +380,11 @@ void PlrOfferController::request_plugin_status() {
                                 return;
                             }
                             // Silent: the next Klipper-ready or plugin edge asks again.
+                            // Meanwhile a firmware backend stops waiting on it.
                             plugin_status_inflight_ = false;
+                            plugin_status_failed_ = true;
                             spdlog::warn("[PLR] Plugin recovery status failed: {}", err.message);
+                            evaluate_offer();
                         }));
 }
 
@@ -371,9 +393,12 @@ void PlrOfferController::on_plr_feature_changed(int state) {
         last_plr_feature_state_ = state;
         // Saving switched on or off changes the plugin's answer.
         plugin_status_.reset();
+        plugin_status_failed_ = false;
     }
     publish_profile();
     request_plugin_status();
+    // A feature that stopped being Ready no longer holds a firmware backend back.
+    evaluate_offer();
 }
 
 void PlrOfferController::publish_profile() {
@@ -453,6 +478,7 @@ void PlrOfferController::on_connection_state_changed(int new_conn_state) {
         probe_ = PlrProbeSession{};
         plugin_status_.reset();
         plugin_status_inflight_ = false;
+        plugin_status_failed_ = false;
         published_profile_type_.reset();
         probe_answered_this_connect_ = false;
         ++connection_generation_;
@@ -469,6 +495,7 @@ void PlrOfferController::on_connection_state_changed(int new_conn_state) {
         lv_subject_set_int(ps.print_state().get_plr_resume_macro_subject(), 0);
         lv_subject_set_int(ps.print_state().get_plr_interrupted_flag_subject(), 0);
         lv_subject_set_int(ps.print_state().get_plr_power_loss_signal_subject(), 0);
+        lv_subject_set_int(ps.print_state().get_plr_firmware_restore_saving_subject(), 1);
         ps.print_state().clear_pl_recovery_file();
     }
     last_conn_state_ = new_conn_state;

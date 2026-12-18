@@ -11,10 +11,12 @@
 #include "bed_drying_controller.h"
 #include "core/temperature_units.h"
 #include "display_manager.h"
+#include "dryer_text.h"
 #include "filament_op_execute.h"
 #include "i_moonraker_api.h"
 #include "printer_state.h"
 #include "sound_manager.h"
+#include "system/usage_actions.h"
 
 #include <spdlog/fmt/fmt.h>
 #include <spdlog/spdlog.h>
@@ -27,7 +29,7 @@ namespace helix::ui {
 using namespace bed_drying;
 
 std::string BedDryingModal::material_label(const Material& m, int bed_c) {
-    return fmt::format("{}  {}  {}h", m.name, helix::units::format_display_temp(bed_c), m.hours);
+    return drying_preset_label(m.name, static_cast<float>(bed_c), m.hours * 60);
 }
 
 bool BedDryingModal::show_owned() {
@@ -99,7 +101,11 @@ void show_place_prompt() {
         ModalSeverity::Warning, lv_tr("Start drying"),
         [] {
             auto* ctrl = get_bed_drying_controller();
-            if (ctrl && !ctrl->confirm_placed()) {
+            const bool started = ctrl && ctrl->confirm_placed();
+            if (started) {
+                helix::usage::count(helix::usage::Action::DryerStartedBed);
+            }
+            if (ctrl && !started) {
                 ToastManager::instance().show(
                     ToastSeverity::ERROR,
                     lv_tr("Could not save the drying state: nothing was heated"), 6000);

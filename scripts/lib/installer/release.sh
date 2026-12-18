@@ -11,6 +11,23 @@
 [ -n "${_HELIX_RELEASE_SOURCED:-}" ] && return 0
 _HELIX_RELEASE_SOURCED=1
 
+# The manifest signature check (_check_manifest_signature), and helix_wget
+# (download_file_any_tool). The bundled installer carries both as modules of their own;
+# sourced on its own, this file brings them along.
+if [ -z "${_HELIX_BUNDLED_INSTALLER:-}" ]; then
+    # shellcheck disable=SC3028  # BASH_SOURCE under bash (the tests); LIB_DIR under ash
+    _helix_release_sh="${BASH_SOURCE:-${LIB_DIR:-scripts/lib/installer}/release.sh}"
+    # No dirname: a caller may source this with a PATH that has nothing but the shell.
+    case "$_helix_release_sh" in
+        */*) _helix_release_sh="${_helix_release_sh%/*}" ;;
+        *) _helix_release_sh="." ;;
+    esac
+    # shellcheck source=scripts/lib/installer/signature.sh
+    . "$_helix_release_sh/signature.sh"
+    # shellcheck source=scripts/lib/installer/helix_print_conf.sh
+    . "$_helix_release_sh/helix_print_conf.sh"
+fi
+
 # R2 CDN configuration (overridable via environment)
 : "${R2_BASE_URL:=https://releases.helixscreen.org}"
 # Whether R2_CHANNEL arrived from the environment (as opposed to the default
@@ -24,9 +41,16 @@ _R2_CHANNEL_FROM_ENV="${R2_CHANNEL:+yes}"
 # Cached manifest from R2 (set by get_latest_version, consumed by download_release)
 _R2_MANIFEST=""
 
+# True when the version being installed is the channel's latest, resolved by
+# get_latest_version rather than named by --version, a local archive or a package
+# (main.sh sets it). signature.sh's _check_resolved_release holds such an install
+# to the signed manifest.
+_VERSION_IS_LATEST=false
+
 # Which transport delivered _R2_MANIFEST ("https" or "http"). A hash read from
 # the plain-HTTP mirror is integrity-only — it travelled the same channel the
-# archive will — so download_release warns instead of claiming authenticity.
+# archive will — so download_release warns instead of claiming authenticity,
+# unless the manifest's signature verified (_R2_MANIFEST_SIGNATURE, signature.sh).
 _R2_MANIFEST_TRANSPORT=""
 
 # Which archive format is in use for this install. Set by download_release() or
@@ -84,9 +108,10 @@ _has_real_curl() {
 # 403 to the default Python-urllib/x.y UA, so anything backed by urllib must
 # override it -- including a system `wget` that is secretly a python shim, which
 # is what some K2 firmware ships in place of the removed BusyBox applet.
-# The fetch helpers pass it to curl and wget as well; the download helpers do
-# not, because a shim that rejects -U would turn a working 60MB transfer into a
-# retry, and their callers already fall through to the next candidate URL.
+# The fetch helpers and download_file_any_tool pass it to curl and wget as well;
+# download_file and download_file_http do not, because a shim that rejects -U
+# would turn a working 60MB transfer into a retry, and their callers already
+# fall through to the next candidate URL.
 _INSTALLER_UA="helixscreen-installer/1.0"
 
 # Core python urllib GET (fallback when curl/wget unavailable). Writes the
@@ -185,8 +210,8 @@ PYEOF
 # rejected flag never looks like an unreachable host. Prints nothing on failure.
 _wget_fetch() {
     local url=$1 out=""
-    out=$(wget -qO- --timeout=10 -U "$_INSTALLER_UA" "$url" 2>/dev/null) || out=""
-    [ -n "$out" ] || out=$(wget -qO- --timeout=10 "$url" 2>/dev/null) || out=""
+    out=$(helix_wget -qO- --timeout=10 -U "$_INSTALLER_UA" "$url" 2>/dev/null) || out=""
+    [ -n "$out" ] || out=$(helix_wget -qO- --timeout=10 "$url" 2>/dev/null) || out=""
     printf '%s' "$out"
 }
 
@@ -239,10 +264,10 @@ download_file_http() {
     local url=$1 dest=$2 max_secs=${3:-300}
     if command -v wget >/dev/null 2>&1; then
         if [ -t 2 ]; then
-            wget --timeout="$max_secs" -O "$dest" "$url" && \
+            helix_wget --timeout="$max_secs" -O "$dest" "$url" && \
                 [ -f "$dest" ] && [ -s "$dest" ]
         else
-            wget -q --timeout="$max_secs" -O "$dest" "$url" && \
+            helix_wget -q --timeout="$max_secs" -O "$dest" "$url" && \
                 [ -f "$dest" ] && [ -s "$dest" ]
         fi
     elif _has_real_curl; then
@@ -296,10 +321,10 @@ download_file() {
     elif command -v wget >/dev/null 2>&1; then
         # wget has no built-in speed floor; rely on max_secs being short for CDN calls.
         if [ -t 2 ]; then
-            wget --timeout="$max_secs" -O "$dest" "$url" && \
+            helix_wget --timeout="$max_secs" -O "$dest" "$url" && \
                 [ -f "$dest" ] && [ -s "$dest" ]
         else
-            wget -q --timeout="$max_secs" -O "$dest" "$url" && \
+            helix_wget -q --timeout="$max_secs" -O "$dest" "$url" && \
                 [ -f "$dest" ] && [ -s "$dest" ]
         fi
     elif _has_python; then
@@ -312,6 +337,38 @@ download_file() {
     else
         return 1
     fi
+}
+
+# Download a small file (a signature, the verifier) to @2, trying curl, wget and python in
+# turn until one succeeds, as fetch_url does, so a device whose curl cannot reach HTTPS while
+# its wget or python can still gets the file. Only an HTTP success counts: curl -f, wget and
+# urllib all fail on an error status. Each tool gets one try with a short timeout
+# (_SMALL_DOWNLOAD_TIMEOUT: curl's connect, wget's and urllib's per operation; helix_wget
+# stops GNU wget's 20 retries), so a blackholed host costs about 40 s per URL, not
+# minutes. Args: url dest
+_SMALL_DOWNLOAD_TIMEOUT=10
+download_file_any_tool() {
+    local url=$1 dest=$2 t=$_SMALL_DOWNLOAD_TIMEOUT
+    rm -f "$dest"
+    if _has_real_curl &&
+        curl -fsSL --connect-timeout "$t" --max-time 60 -A "$_INSTALLER_UA" \
+            -o "$dest" "$url" 2>/dev/null && [ -s "$dest" ]; then
+        return 0
+    fi
+    rm -f "$dest"
+    if command -v wget >/dev/null 2>&1; then
+        # A wget that rejects -U (an old BusyBox, a shim) gets one bare retry.
+        if { helix_wget -q -T "$t" -U "$_INSTALLER_UA" -O "$dest" "$url" 2>/dev/null ||
+            helix_wget -q -T "$t" -O "$dest" "$url" 2>/dev/null; } && [ -s "$dest" ]; then
+            return 0
+        fi
+        rm -f "$dest"
+    fi
+    if _has_python && _py_download "$url" "$dest" "$t" && [ -s "$dest" ]; then
+        return 0
+    fi
+    rm -f "$dest"
+    return 1
 }
 
 # Extract the value of a JSON string field from stdin. Args: key
@@ -342,6 +399,17 @@ parse_json_string_field() {
 # Extract "version" value from manifest JSON on stdin
 parse_manifest_version() {
     parse_json_string_field version
+}
+
+# The channel the app follows for stored /update/channel @1: an unknown value is
+# stable. UpdateChecker::effective_channel is the same rule;
+# tests/fixtures/update_channel_mapping.tsv pins both. Prints stable|beta|dev.
+helix_effective_channel() {
+    case "$1" in
+        1) echo beta ;;
+        2) echo dev ;;
+        *) echo stable ;;
+    esac
 }
 
 # Extract the value of a JSON integer field from stdin. Args: key
@@ -404,8 +472,9 @@ parse_newest_release_tag() {
 # 1=beta, 2=dev). config/settings.json is normally a symlink into
 # printer_data/config/helixscreen/; reading through it covers both layouts,
 # and _config_source_dir also reaches an install mid-migration at its old
-# root. An R2_CHANNEL from the environment wins; anything unreadable,
-# absent or out of range maps back to stable.
+# root. An R2_CHANNEL from the environment wins; otherwise the app's own
+# mapping applies (helix_effective_channel), and anything unreadable, absent or
+# out of range maps back to stable.
 resolve_update_channel() {
     if [ "${_R2_CHANNEL_FROM_ENV:-}" = "yes" ]; then
         log_info "Update channel: ${R2_CHANNEL} (R2_CHANNEL set in environment)"
@@ -419,21 +488,18 @@ resolve_update_channel() {
         num=$(parse_json_int_field channel < "$settings" 2>/dev/null) || num=""
     fi
 
-    case "$num" in
-        1) R2_CHANNEL=beta ;;
-        2) R2_CHANNEL=dev ;;
-        *) R2_CHANNEL=stable ;;
-    esac
+    R2_CHANNEL=$(helix_effective_channel "$num")
     case "$num" in
         0 | 1 | 2) _R2_CHANNEL_FROM_SETTINGS=yes ;;
     esac
     log_info "Update channel: ${R2_CHANNEL} (read from ${settings})"
 }
 
-# The channel this run installs onto, when nothing else has decided it: a
-# prerelease version (any '-' suffix, the same test scripts/release-channel.sh
-# applies to tags) on a fresh install or one with no settings.json is a beta
-# install, and the channel written into moonraker.conf must follow it. A beta
+# The channel this run installs onto, when nothing else has decided it: on a
+# fresh install or one with no settings.json, an alpha (vX.Y.Z-alpha.N, which
+# only the dev channel publishes) is a dev install and any other prerelease
+# version (a '-' suffix) a beta install, and the channel written into
+# moonraker.conf must follow it. A beta
 # or dev R2_CHANNEL from the environment is the operator naming it outright.
 # _R2_CHANNEL_TO_SEED tells seed_update_channel to persist it for the app,
 # which never replaces a channel settings.json already names.
@@ -447,6 +513,11 @@ match_channel_to_version() {
     fi
     [ "${_R2_CHANNEL_FROM_SETTINGS:-}" = "yes" ] && return 0
     case "$1" in
+        *-alpha*)
+            R2_CHANNEL=dev
+            _R2_CHANNEL_TO_SEED=yes
+            log_info "Update channel: dev (${1} is an alpha)"
+            ;;
         *-*)
             R2_CHANNEL=beta
             _R2_CHANNEL_TO_SEED=yes
@@ -544,12 +615,11 @@ _UNVERIFIED_HTTP_REFUSED=false
 #     HTTPS-incapable firmware, where no manifest hash exists to check.
 #
 # The no-hash-over-HTTP rejection is a WARNING, not an error, because it fires
-# mid-cascade in the normal case: generate-manifest.sh withholds zip_url /
-# zip_sha256 from the platforms in its ZIP_EXCLUDE_PLATFORMS list
-# (helixscreen#993), so on exactly those HTTP-only devices the zip candidate
-# has no hash and must be skipped before the tar.gz
-# candidate, which does have one, succeeds. Only download_release's final
-# all-candidates-exhausted message spells out the override.
+# mid-cascade: the zip and tar.gz candidates carry separate hashes, and a
+# release older than the zip-only manifests publishes a hash for one format and
+# not the other, so the unhashed candidate is skipped and the next one, which
+# has a hash, succeeds. Only download_release's final all-candidates-exhausted
+# message spells out the override.
 _verify_archive_hash() {
     local file=$1 expected=$2 transport=$3
     local actual
@@ -573,7 +643,24 @@ _verify_archive_hash() {
         fi
     fi
 
-    [ "$transport" = "https" ] && return 0
+    if [ "$transport" = "https" ]; then
+        if _signature_required; then
+            log_warn "No signed hash for $(basename "$file"); trusting the HTTPS connection alone."
+        fi
+        return 0
+    fi
+
+    # An installer that pins a verifier installs nothing over plain HTTP it cannot hash, and
+    # only HELIX_ALLOW_UNSIGNED, its one override, lifts that.
+    if _signature_required; then
+        if [ "${HELIX_ALLOW_UNSIGNED:-0}" = "1" ]; then
+            log_warn "Installing an UNVERIFIED plain-HTTP download (HELIX_ALLOW_UNSIGNED=1)."
+            return 0
+        fi
+        _UNVERIFIED_HTTP_REFUSED=true
+        log_warn "Refusing an unverified plain-HTTP download: $(basename "$file")"
+        return 1
+    fi
 
     if [ "${HELIX_ALLOW_UNVERIFIED_HTTP:-0}" = "1" ]; then
         log_warn "Installing an UNVERIFIED plain-HTTP download (HELIX_ALLOW_UNVERIFIED_HTTP=1)."
@@ -620,24 +707,49 @@ _ensure_manifest() {
     return 1
 }
 
-# Fetch one channel's manifest into _R2_MANIFEST / _R2_MANIFEST_TRANSPORT.
+# Fetch one channel's manifest into _R2_MANIFEST / _R2_MANIFEST_TRANSPORT, and check its
+# signature (signature.sh) before any hash in it is used: a refused signature ends the
+# install here, so no caller goes on to another channel.
 # Args: channel
 _fetch_channel_manifest() {
+    _R2_MANIFEST_SIGNATURE=""
     if check_https_capability; then
         _R2_MANIFEST=$(fetch_url "${R2_BASE_URL}/${1}/manifest.json") || true
+        _drop_non_manifest
         if [ -n "$_R2_MANIFEST" ]; then
             _R2_MANIFEST_TRANSPORT="https"
+            _judge_fetched_manifest "$1" https
             return 0
         fi
     fi
 
     _R2_MANIFEST=$(fetch_url_http "${HTTP_BASE_URL}/${1}/manifest.json") || true
+    _drop_non_manifest
     if [ -n "$_R2_MANIFEST" ]; then
         _R2_MANIFEST_TRANSPORT="http"
+        _judge_fetched_manifest "$1" http
         return 0
     fi
     _R2_MANIFEST_TRANSPORT=""
     return 1
+}
+
+# fetch_url hands back whatever body the server sent, an error page for a 403 or 5xx included.
+# Only a body with a release version is a manifest; anything else is no manifest, so the next
+# transport or channel is tried rather than judging an error page.
+_drop_non_manifest() {
+    [ -n "$_R2_MANIFEST" ] || return 0
+    [ -n "$(echo "$_R2_MANIFEST" | parse_manifest_version)" ] || _R2_MANIFEST=""
+}
+
+# Check the signature of the manifest just fetched, unless probe_release is looking ahead: it
+# writes nothing before the confirm point, so its manifest stays unjudged and download_release
+# fetches and judges its own.
+# Args: channel, transport
+_judge_fetched_manifest() {
+    [ "${_SIGNATURE_DEFERRED:-false}" = true ] && return 0
+    _check_manifest_signature "$1" "$2"
+    _apply_manifest_signature "$1"
 }
 
 # True when the cached manifest describes the exact version being downloaded.
@@ -780,7 +892,7 @@ check_https_capability() {
             return 0
         fi
         # Try a test fetch - BusyBox wget fails immediately on https URLs
-        if wget -q --timeout=5 -O /dev/null "https://github.com" 2>/dev/null; then
+        if helix_wget -q --timeout=5 -O /dev/null "https://github.com" 2>/dev/null; then
             return 0
         fi
     fi
@@ -938,15 +1050,9 @@ _try_download_candidate() {
 
     case "$dest" in
         *.zip)
-            # unzip -tqq returns 0 if the central directory + every entry CRC is valid.
-            # Fall back to python zipfile when unzip isn't present (K2 firmware).
-            if command -v unzip >/dev/null 2>&1; then
-                unzip -tqq "$dest" >/dev/null 2>&1 || return 1
-            elif _has_python; then
-                _py_unzip_test "$dest" || return 1
-            else
-                return 1
-            fi
+            # Not `unzip -t`: BusyBox before 1.32 (K1, AD5M) rejects the option
+            # and so every intact zip. _zip_integrity picks a check that works.
+            [ "$(_zip_integrity "$dest")" = ok ] || return 1
             ;;
         *)
             gunzip -t "$dest" 2>/dev/null || return 1
@@ -976,7 +1082,8 @@ _release_tag() {
 # the manifest's hashes for them. Fetches the manifest when it is not cached.
 # Sets, in the caller's scope (declare them local first): zip_filename
 # tar_filename zip_r2 tar_r2 zip_gh tar_gh zip_http tar_http zip_sha tar_sha
-# manifest_ok.
+# manifest_ok. Releases ship only the zip; the tar.gz candidates reach the
+# releases from before that, which shipped both.
 # Args: release tag (from _release_tag), release platform (get_release_platform)
 _release_candidates() {
     local version=$1 platform=$2 manifest_url
@@ -1002,8 +1109,14 @@ _release_candidates() {
         manifest_ok=true
         manifest_url=$(echo "$_R2_MANIFEST" | parse_manifest_platform_url "$platform")
     fi
+    # A zip-only manifest's url/sha256 describe the zip, not a tarball.
+    local manifest_has_tar=true
+    case "$manifest_url" in
+        "" | *.tar.gz) ;;
+        *) manifest_url="" manifest_has_tar=false ;;
+    esac
 
-    # Zip gets tried before tar at every transport.
+    # Zip gets tried before tar at each HTTPS transport.
     zip_r2="${R2_BASE_URL}/releases/${version}/${zip_filename}"
     tar_r2="${manifest_url:-${R2_BASE_URL}/releases/${version}/${tar_filename}}"
     zip_gh="https://github.com/${GITHUB_REPO}/releases/download/${version}/${zip_filename}"
@@ -1017,11 +1130,15 @@ _release_candidates() {
     # All three transports serve byte-identical artifacts (one CI job uploads
     # the same files to the GitHub release and to R2, and generates the
     # manifest from them), so one pair of hashes covers every candidate.
+    _check_resolved_release "$version" "$manifest_ok"
+
     zip_sha=""
     tar_sha=""
     if [ "$manifest_ok" = true ]; then
         zip_sha=$(echo "$_R2_MANIFEST" | parse_manifest_platform_sha256 "$platform" zip)
-        tar_sha=$(echo "$_R2_MANIFEST" | parse_manifest_platform_sha256 "$platform")
+        if [ "$manifest_has_tar" = true ]; then
+            tar_sha=$(echo "$_R2_MANIFEST" | parse_manifest_platform_sha256 "$platform")
+        fi
     fi
 }
 
@@ -1041,7 +1158,7 @@ _url_probe() {
             *) echo unknown ;;
         esac
     elif command -v wget >/dev/null 2>&1 && wget --help 2>&1 | grep -q -- '--spider'; then
-        if err=$(wget --spider -O /dev/null -T 10 "$1" 2>&1); then
+        if err=$(helix_wget --spider -O /dev/null -T 10 "$1" 2>&1); then
             echo found
         else
             case "$err" in
@@ -1070,7 +1187,12 @@ probe_release() {
     fi
     local zip_filename tar_filename zip_r2 tar_r2 zip_gh tar_gh zip_http tar_http
     local zip_sha tar_sha manifest_ok url answer unknown=false
+    # The probe only looks: download_release fetches the manifest again and checks its signature.
+    _SIGNATURE_DEFERRED=true
     _release_candidates "$(_release_tag "$1")" "$(get_release_platform "$2")"
+    _SIGNATURE_DEFERRED=false
+    _R2_MANIFEST=""
+    _R2_MANIFEST_TRANSPORT=""
     # shellcheck disable=SC2034  # consumed by plan.sh (confirm_point)
     if [ -n "$zip_sha$tar_sha" ]; then
         PROBE_SIZE_TEXT="SHA256 available"
@@ -1130,10 +1252,12 @@ print_release_with_platform_hint() {
 }
 
 # Download release archive. Prefers the unversioned .zip (consumed by both this
-# installer and Moonraker Update Manager) and falls back to the legacy versioned
-# .tar.gz if no .zip is available at any transport — kept for bridge releases
-# during the zip migration. Sets _ARCHIVE_FORMAT to record which format won.
-# Tries R2 CDN, then GitHub Releases, then the plain-HTTP mirror.
+# installer and Moonraker Update Manager) and falls back to the versioned
+# .tar.gz that releases from before the zip-only ones also shipped. Sets
+# _ARCHIVE_FORMAT to record which format won. Tries R2 CDN, then GitHub
+# Releases, then the plain-HTTP mirror. A host that cannot do HTTPS (BusyBox
+# wget on the AD5M) goes straight to the mirror, since every https://
+# candidate would fail there.
 download_release() {
     local version
     local platform
@@ -1159,9 +1283,11 @@ download_release() {
     if [ "$manifest_ok" = true ]; then
         # A hash fetched over the plain-HTTP mirror travelled the same
         # unauthenticated channel as the archive will, so it proves integrity
-        # (truncation, a stale mirror) but not authenticity. Say so rather than
-        # letting "SHA256 verified" imply more than it does.
-        if [ "${_R2_MANIFEST_TRANSPORT:-}" = "http" ]; then
+        # (truncation, a stale mirror) but not authenticity, unless the manifest's
+        # signature verified. Say so rather than letting "SHA256 verified" imply
+        # more than it does.
+        if [ "${_R2_MANIFEST_TRANSPORT:-}" = "http" ] &&
+            [ "${_R2_MANIFEST_SIGNATURE:-}" != "verified" ]; then
             log_warn "Release hashes came from the plain-HTTP mirror: they detect corruption,"
             log_warn "but cannot prove the release is genuine. Prefer an HTTPS-capable system."
         fi
@@ -1171,62 +1297,82 @@ download_release() {
 
     log_info "Downloading HelixScreen ${version} for ${platform}..."
 
-    local size
-    # --- Attempt 1: R2 CDN, zip preferred ---
-    log_info "URL: $zip_r2"
-    if _try_download_candidate "$zip_r2" "$zip_dest" https "$zip_sha"; then
-        _ARCHIVE_FORMAT="zip"
-        size=$(ls -lh "$zip_dest" | awk '{print $5}')
-        log_success "Downloaded ${zip_filename} (${size}) from CDN"
-        return 0
-    fi
-    rm -f "$zip_dest"
-    log_info "URL: $tar_r2"
-    if _try_download_candidate "$tar_r2" "$tar_dest" https "$tar_sha"; then
-        _ARCHIVE_FORMAT="tar.gz"
-        size=$(ls -lh "$tar_dest" | awk '{print $5}')
-        log_success "Downloaded ${tar_filename} (${size}) from CDN"
-        return 0
-    fi
-    rm -f "$tar_dest"
-    log_warn "CDN download failed, trying GitHub..."
+    local size https_ok=false
+    check_https_capability && https_ok=true
 
-    # --- Attempt 2: GitHub Releases ---
-    log_info "URL: $zip_gh"
-    if _try_download_candidate "$zip_gh" "$zip_dest" https "$zip_sha"; then
-        _ARCHIVE_FORMAT="zip"
-        size=$(ls -lh "$zip_dest" | awk '{print $5}')
-        log_success "Downloaded ${zip_filename} (${size}) from GitHub"
-        return 0
-    fi
-    rm -f "$zip_dest"
-    log_info "URL: $tar_gh"
-    if _try_download_candidate "$tar_gh" "$tar_dest" https "$tar_sha"; then
-        _ARCHIVE_FORMAT="tar.gz"
-        size=$(ls -lh "$tar_dest" | awk '{print $5}')
-        log_success "Downloaded ${tar_filename} (${size}) from GitHub"
-        return 0
-    fi
-    rm -f "$tar_dest"
+    # The HTTPS candidates: R2 CDN, then GitHub Releases, zip before tar at each.
+    _download_release_https() {
+        # --- Attempt 1: R2 CDN, zip preferred ---
+        log_info "URL: $zip_r2"
+        if _try_download_candidate "$zip_r2" "$zip_dest" https "$zip_sha"; then
+            _ARCHIVE_FORMAT="zip"
+            size=$(ls -lh "$zip_dest" | awk '{print $5}')
+            log_success "Downloaded ${zip_filename} (${size}) from CDN"
+            return 0
+        fi
+        rm -f "$zip_dest"
+        log_info "URL: $tar_r2"
+        if _try_download_candidate "$tar_r2" "$tar_dest" https "$tar_sha"; then
+            _ARCHIVE_FORMAT="tar.gz"
+            size=$(ls -lh "$tar_dest" | awk '{print $5}')
+            log_success "Downloaded ${tar_filename} (${size}) from CDN"
+            return 0
+        fi
+        rm -f "$tar_dest"
+        log_warn "CDN download failed, trying GitHub..."
 
-    # --- Attempt 3: plain-HTTP mirror (BusyBox wget fallback) ---
-    log_info "Trying HTTP fallback..."
-    log_info "URL: $zip_http"
-    if _try_download_candidate "$zip_http" "$zip_dest" http "$zip_sha"; then
-        _ARCHIVE_FORMAT="zip"
-        size=$(ls -lh "$zip_dest" | awk '{print $5}')
-        log_success "Downloaded ${zip_filename} (${size}) via HTTP"
-        return 0
+        # --- Attempt 2: GitHub Releases ---
+        log_info "URL: $zip_gh"
+        if _try_download_candidate "$zip_gh" "$zip_dest" https "$zip_sha"; then
+            _ARCHIVE_FORMAT="zip"
+            size=$(ls -lh "$zip_dest" | awk '{print $5}')
+            log_success "Downloaded ${zip_filename} (${size}) from GitHub"
+            return 0
+        fi
+        rm -f "$zip_dest"
+        log_info "URL: $tar_gh"
+        if _try_download_candidate "$tar_gh" "$tar_dest" https "$tar_sha"; then
+            _ARCHIVE_FORMAT="tar.gz"
+            size=$(ls -lh "$tar_dest" | awk '{print $5}')
+            log_success "Downloaded ${tar_filename} (${size}) from GitHub"
+            return 0
+        fi
+        rm -f "$tar_dest"
+        return 1
+    }
+    # The plain-HTTP mirror (server/dl-worker), zip before tar.
+    _download_release_http() {
+        log_info "Trying HTTP fallback..."
+        log_info "URL: $zip_http"
+        if _try_download_candidate "$zip_http" "$zip_dest" http "$zip_sha"; then
+            _ARCHIVE_FORMAT="zip"
+            size=$(ls -lh "$zip_dest" | awk '{print $5}')
+            log_success "Downloaded ${zip_filename} (${size}) via HTTP"
+            return 0
+        fi
+        rm -f "$zip_dest"
+        log_info "URL: $tar_http"
+        if _try_download_candidate "$tar_http" "$tar_dest" http "$tar_sha"; then
+            _ARCHIVE_FORMAT="tar.gz"
+            size=$(ls -lh "$tar_dest" | awk '{print $5}')
+            log_success "Downloaded ${tar_filename} (${size}) via HTTP"
+            return 0
+        fi
+        rm -f "$tar_dest"
+        return 1
+    }
+
+    # A host whose HTTPS probe fails (BusyBox wget on the AD5M) asks the mirror
+    # first. The probe tests github.com, so the HTTPS candidates still follow:
+    # a host that cannot reach GitHub may still reach the CDN.
+    if [ "$https_ok" = true ]; then
+        _download_release_https && return 0
+        _download_release_http && return 0
+    else
+        log_warn "HTTPS not available, trying the plain-HTTP mirror first..."
+        _download_release_http && return 0
+        _download_release_https && return 0
     fi
-    rm -f "$zip_dest"
-    log_info "URL: $tar_http"
-    if _try_download_candidate "$tar_http" "$tar_dest" http "$tar_sha"; then
-        _ARCHIVE_FORMAT="tar.gz"
-        size=$(ls -lh "$tar_dest" | awk '{print $5}')
-        log_success "Downloaded ${tar_filename} (${size}) via HTTP"
-        return 0
-    fi
-    rm -f "$tar_dest"
 
     log_error "Failed to download release."
     log_error "Tried zip: $zip_r2"
@@ -1256,7 +1402,11 @@ download_release() {
         log_error "Installing the CURRENT release instead usually fixes this — its"
         log_error "manifest carries hashes for every artifact. To accept an"
         log_error "unverified download anyway (not recommended):"
-        log_error "  HELIX_ALLOW_UNVERIFIED_HTTP=1 sh install.sh ..."
+        if _signature_required; then
+            log_error "  HELIX_ALLOW_UNSIGNED=1 sh install.sh ..."
+        else
+            log_error "  HELIX_ALLOW_UNVERIFIED_HTTP=1 sh install.sh ..."
+        fi
     fi
     exit 1
 }
@@ -1291,24 +1441,29 @@ use_local_tarball() {
 
     local dest
     dest=$(_archive_tmp_path)
-    if [ "$src" != "$dest" ]; then
-        # Resolve to absolute path so a symlink created in $TMP_DIR doesn't
-        # become dangling if the user passed a relative path. host_profile.sh
-        # owns the realpath/readlink-f fallback the BusyBox hosts need; the
-        # `|| abs_src="$src"` covers its empty-input refusal under `set -e`.
-        local abs_src
-        abs_src=$(host_canonical_path "$src") || abs_src="$src"
-
-        # Prefer a symlink to avoid copying large files on constrained devices,
-        # but *verify* the staged tarball is readable. Fall back to copying.
-        if ln -sf "$abs_src" "$dest" 2>/dev/null && [ -r "$dest" ]; then
-            : # symlink OK
-        elif cp "$abs_src" "$dest" 2>/dev/null && [ -r "$dest" ]; then
-            : # copy OK
-        else
+    # A symlink resolves relative to its own directory, so one made in TMP_DIR
+    # to a relative $src would dangle. Resolve first; an empty answer keeps
+    # $src as written.
+    local abs_src abs_dest
+    abs_src=$(host_canonical_path "$src" 2>/dev/null) || abs_src=""
+    [ -n "$abs_src" ] || abs_src="$src"
+    abs_dest=$(host_canonical_path "$dest" 2>/dev/null) || abs_dest=""
+    # The archive may already be the staging file under another spelling;
+    # clearing $dest then would delete the user's only copy.
+    if [ "$abs_src" != "$abs_dest" ]; then
+        # `|| true` on each attempt: under set -e a failed ln or cp must reach the
+        # readable check below, which is what decides.
+        rm -f "$dest"
+        ln -sf "$abs_src" "$dest" 2>/dev/null || true
+        if [ ! -r "$dest" ]; then
+            # No symlinks (FAT/exFAT), or the link dangles: copy instead.
+            rm -f "$dest"
+            cp "$abs_src" "$dest" 2>/dev/null || true
+        fi
+        if [ ! -r "$dest" ]; then
             log_error "Failed to stage archive at $dest"
-            log_error "Source: $abs_src"
-            log_error "Check that the source file exists and the temp directory is writable."
+            log_error "  Source: $abs_src"
+            log_error "  Check that the source file exists and the temp directory is writable."
             exit 1
         fi
     fi
@@ -1409,18 +1564,11 @@ settle_package_beside_installer() {
     exit 1
 }
 
-# Validate binary architecture matches the current system
-# Args: binary_path platform
-# Returns: 0 if valid, 1 if mismatch or error
-validate_binary_architecture() {
+# The first 20 bytes of @1 as space-separated hex ("7f 45 4c 46 02 ..."), or
+# whatever the first working hex reader printed when the file is not an ELF;
+# nothing when no reader could read it.
+read_elf_header() {
     local binary=$1
-    local platform=$2
-
-    if [ ! -f "$binary" ]; then
-        log_error "Binary not found: $binary"
-        return 1
-    fi
-
     # Read first 20 bytes of ELF header as space-separated hex.
     #
     # Each tool reads the file directly. Piping through `dd` made all three
@@ -1451,29 +1599,29 @@ validate_binary_architecture() {
     }
 
     candidate=$(hexdump -v -n 20 -e '1/1 "%02x "' "$binary" 2>/dev/null) || true
-    _try_header
+    _try_header || true
     if [ -z "$header" ]; then
         candidate=$(od -A n -t x1 -v -N 20 "$binary" 2>/dev/null | tr '\n' ' ' | tr -s ' ' | sed 's/^ //;s/ $//') || true
-        _try_header
+        _try_header || true
     fi
     if [ -z "$header" ]; then
         candidate=$(xxd -p -l 20 "$binary" 2>/dev/null | sed 's/../& /g;s/ $//') || true
-        _try_header
+        _try_header || true
     fi
 
     # Safety net: the original dd-piped forms. Retained so any platform whose
     # tools reject the direct-read flags behaves exactly as it did before.
     if [ -z "$header" ]; then
         candidate=$(dd if="$binary" bs=1 count=20 2>/dev/null | hexdump -v -e '1/1 "%02x "' 2>/dev/null) || true
-        _try_header
+        _try_header || true
     fi
     if [ -z "$header" ]; then
         candidate=$(dd if="$binary" bs=1 count=20 2>/dev/null | od -A n -t x1 -v 2>/dev/null | tr '\n' ' ' | tr -s ' ' | sed 's/^ //;s/ $//') || true
-        _try_header
+        _try_header || true
     fi
     if [ -z "$header" ]; then
         candidate=$(dd if="$binary" bs=1 count=20 2>/dev/null | xxd -p 2>/dev/null | sed 's/../& /g;s/ $//') || true
-        _try_header
+        _try_header || true
     fi
 
     # A file that read fine but isn't an ELF still needs the "not an ELF"
@@ -1481,6 +1629,71 @@ validate_binary_architecture() {
     if [ -z "$header" ] && [ -n "$raw" ]; then
         header=$raw
     fi
+
+    printf '%s\n' "$header"
+}
+
+# Writes member @2 of release archive @1 to stdout: a .zip is flat, a .tar.gz
+# keeps its payload under a helixscreen/ top directory. Fails, writing
+# nothing useful, when the archive or member cannot be read.
+_archive_member() {
+    case "$1" in
+        *.zip)
+            if command -v unzip >/dev/null 2>&1; then
+                unzip -p "$1" "$2"
+            else
+                python3 -c 'import sys, zipfile; sys.stdout.buffer.write(zipfile.ZipFile(sys.argv[1]).read(sys.argv[2]))' "$1" "$2"
+            fi
+            ;;
+        *) gunzip -c "$1" | tar xOf - "helixscreen/$2" ;;
+    esac
+}
+
+# The Pi build a release archive is, from the release_info.json it carries:
+# helixscreen-pi.zip names pi and helixscreen-pi32.zip names pi32. Every other
+# build (k2, snapmaker-u1, ad5m, cc1, ...) needs a firmware layout only
+# detection can find, so its archive names nothing. The archive's binary must
+# agree (64-bit ARM for pi, 32-bit ARM for pi32), or it names nothing. Never
+# fails, even under set -eu: an archive or member it cannot read names nothing.
+# Reads only, writing nothing.
+# Args: archive (.zip, or .tar.gz)
+package_build_platform() {
+    local archive=$1 info asset key want header
+    [ -f "$archive" ] || return 0
+    info=$(_archive_member "$archive" release_info.json 2>/dev/null) || info=""
+    asset=$(printf '%s\n' "$info" | parse_json_string_field asset_name) || asset=""
+    case "$asset" in
+        helixscreen-pi.zip) key=pi want=7f454c46:02:b7 ;;
+        helixscreen-pi32.zip) key=pi32 want=7f454c46:01:28 ;;
+        *) return 0 ;;
+    esac
+    # Straight off the stream: this runs before the confirm point, which promises
+    # nothing has been written yet, so there is no temp file to hold the header.
+    header=$(_archive_member "$archive" bin/helix-screen 2>/dev/null | head -c 20 |
+        od -A n -t x1 -v 2>/dev/null | tr '\n' ' ' | tr -s ' ' | sed 's/^ //;s/ $//') || header=""
+    if [ -z "$header" ]; then
+        header=$(_archive_member "$archive" bin/helix-screen 2>/dev/null | head -c 20 |
+            hexdump -v -e '1/1 "%02x "' 2>/dev/null) || header=""
+    fi
+    [ "$(printf '%s\n' "$header" | awk '{print $1 $2 $3 $4 ":" $5 ":" $19}')" = "$want" ] || return 0
+    echo "$key"
+}
+
+
+# Validate binary architecture matches the current system
+# Args: binary_path platform
+# Returns: 0 if valid, 1 if mismatch or error
+validate_binary_architecture() {
+    local binary=$1
+    local platform=$2
+
+    if [ ! -f "$binary" ]; then
+        log_error "Binary not found: $binary"
+        return 1
+    fi
+
+    local header
+    header=$(read_elf_header "$binary") || header=""
 
     if [ -z "$header" ]; then
         log_error "Cannot read binary header (no working hex reader, or file is empty)"
@@ -1510,7 +1723,7 @@ validate_binary_architecture() {
     # Determine expected values based on platform
     local expected_class expected_machine_lo expected_desc
     case "$platform" in
-        ad5m|k2|pi32)
+        ad5m|cc1|k2|pi32)
             expected_class="01"
             expected_machine_lo="28"
             expected_desc="ARM 32-bit (armv7l)"
@@ -1687,14 +1900,9 @@ _restore_install_backup() {
        $SUDO mv "$INSTALL_BACKUP" "${INSTALL_DIR}"; then
         log_warn "Rollback complete. Previous installation restored."
         # Off-partition rollback: the cross-fs mv leaves an empty
-        # helixscreen-rollback/ dir behind. Remove it, but ONLY when its final
-        # component is exactly helixscreen-rollback (never a bare mount root —
-        # see the K2 /mnt/UDISK wipe incident).
+        # helixscreen-rollback/ dir behind.
         if [ -n "${HELIX_OFFSITE_ROLLBACK_DIR:-}" ]; then
-            case "$HELIX_OFFSITE_ROLLBACK_DIR" in
-                */helixscreen-rollback)
-                    rm -rf "$HELIX_OFFSITE_ROLLBACK_DIR" 2>/dev/null || $SUDO rm -rf "$HELIX_OFFSITE_ROLLBACK_DIR" 2>/dev/null || true ;;
-            esac
+            _remove_offsite_rollback_dir "$HELIX_OFFSITE_ROLLBACK_DIR"
         fi
         return 0
     fi
@@ -1746,6 +1954,16 @@ detect_rollback_dir() {
     return 1
 }
 
+# A ${INSTALL_DIR}.old.<seconds> name nothing holds yet.
+_free_timestamped_install_backup_name() {
+    local _ftibn_n
+    _ftibn_n="$(date +%s)"
+    while [ -e "${INSTALL_DIR}.old.${_ftibn_n}" ]; do
+        _ftibn_n=$((_ftibn_n + 1))
+    done
+    echo "${INSTALL_DIR}.old.${_ftibn_n}"
+}
+
 # Roomy-partition half of the update swap: pick the backup name, clear a stale
 # one, and mv the old install aside so the new tree can take its place.
 # One caller — extract_release()'s same-filesystem swap branch. The mod-owned
@@ -1756,14 +1974,28 @@ detect_rollback_dir() {
 backup_install_dir_for_update() {
     host_refuse_mod_owned "update backup" "$INSTALL_DIR"
 
-    # Prefer INSTALL_DIR.old; if it exists and can't be removed (e.g. root-owned
-    # under NoNewPrivileges), fall back to a timestamped name so the swap succeeds.
+    # Prefer INSTALL_DIR.old. A stale one holding settings the live install
+    # lacks may be the only copy of them, so it moves to a timestamped name.
+    # One that can't be removed (e.g. root-owned under NoNewPrivileges) stays,
+    # and this run's backup takes a timestamped name so the swap succeeds.
     INSTALL_BACKUP="${INSTALL_DIR}.old"
+    if [ -d "$INSTALL_BACKUP" ] && install_tree_holds_settings_beyond "$INSTALL_BACKUP" "$INSTALL_DIR"; then
+        local _bidu_aside
+        _bidu_aside="$(_free_timestamped_install_backup_name)"
+        if mv "$INSTALL_BACKUP" "$_bidu_aside" 2>/dev/null || $SUDO mv "$INSTALL_BACKUP" "$_bidu_aside" 2>/dev/null; then
+            _warn_kept_settings_tree "Moved aside to" "$_bidu_aside"
+        fi
+    fi
     if [ -d "$INSTALL_BACKUP" ]; then
-        log_info "Removing stale backup from previous install..."
-        if ! rm -rf "$INSTALL_BACKUP" 2>/dev/null && ! $SUDO rm -rf "$INSTALL_BACKUP" 2>/dev/null; then
-            INSTALL_BACKUP="${INSTALL_DIR}.old.$(date +%s)"
-            log_warn "Could not remove stale .old dir (root-owned?); using $INSTALL_BACKUP instead"
+        if install_tree_holds_settings_beyond "$INSTALL_BACKUP" "$INSTALL_DIR"; then
+            INSTALL_BACKUP="$(_free_timestamped_install_backup_name)"
+            log_warn "Could not move aside ${INSTALL_DIR}.old, which holds its own settings; using $INSTALL_BACKUP instead"
+        else
+            log_info "Removing stale backup from previous install..."
+            if ! rm -rf "$INSTALL_BACKUP" 2>/dev/null && ! $SUDO rm -rf "$INSTALL_BACKUP" 2>/dev/null; then
+                INSTALL_BACKUP="$(_free_timestamped_install_backup_name)"
+                log_warn "Could not remove stale .old dir (root-owned?); using $INSTALL_BACKUP instead"
+            fi
         fi
     fi
 
@@ -1848,17 +2080,23 @@ payload_replace_contents() {
         fi
     done
 
-    # Merge the incoming config/ defaults without overwriting operator files
-    # - the same rule the read-only-parent in-place update applies: only
-    # entries the payload does not already have land, and directories present
-    # on both sides merge at file level.
+    # Merge the incoming config/ without overwriting operator files: entries
+    # the payload does not already have land, and directories present on both
+    # sides merge at file level. A file the release ships and owns (the init
+    # script the service is installed from, the helper scripts) is replaced,
+    # or an updated payload would keep installing the first one it received.
     if [ -d "$new_root/config" ]; then
         local subitem subbase
         mkdir -p "$dest_root/config"
         for item in "$new_root/config"/*; do
             [ -e "$item" ] || continue
             base=$(basename "$item")
-            if [ ! -e "$dest_root/config/$base" ]; then
+            if [ -f "$item" ] && [ -f "$dest_root/config/$base" ] \
+                && ! helix_is_user_config_name "$base"; then
+                if mv -f "$item" "$dest_root/config/$base" 2>/dev/null; then
+                    log_info "Updated shipped payload config: $base"
+                fi
+            elif [ ! -e "$dest_root/config/$base" ]; then
                 mv "$item" "$dest_root/config/$base" 2>/dev/null || true
                 log_info "Added new payload config default: $base"
             elif [ -d "$item" ] && [ -d "$dest_root/config/$base" ]; then
@@ -1873,6 +2111,26 @@ payload_replace_contents() {
         done
     fi
     return 0
+}
+
+# HELIX_UPDATE_KEEP_PREVIOUS=1 (set by the app's automatic install, #1304):
+# the previous install must survive this update, intact and beside the new
+# one, so the launcher can put it back if the new version never comes up
+# healthy. Only the same-filesystem swap leaves such a copy; every other
+# update shape (in place, payload, off-partition) is refused before it
+# touches the existing install.
+_keep_previous_requested() {
+    [ "${HELIX_UPDATE_KEEP_PREVIOUS:-}" = "1" ]
+}
+
+# _refuse_without_kept_copy WHY EXTRACT_DIR: stop an update that cannot keep
+# the previous install.
+_refuse_without_kept_copy() {
+    log_error "This update cannot keep the previous version to roll back to ($1); nothing was changed."
+    log_error "Install it from Settings > Updates instead."
+    cd / 2>/dev/null || true
+    rm -rf "$2"
+    exit 1
 }
 
 # Extract archive with atomic swap and rollback protection.
@@ -2040,6 +2298,7 @@ extract_release() {
     # is the standalone-install contract; the payload root must never be mv'd
     # aside or rm -rf'd as a whole, so none of it may run in this mode.
     if [ "${HELIX_MOD_PAYLOAD:-}" = "1" ]; then
+        _keep_previous_requested && _refuse_without_kept_copy "payload install" "$extract_dir"
         # shellcheck disable=SC2034  # INSTALL_SWAPPED is read by main.sh (install_state_line)
         INSTALL_SWAPPED=in-place
         if ! payload_replace_contents "$new_install" "${INSTALL_DIR}"; then
@@ -2088,6 +2347,8 @@ extract_release() {
                 log_info "Parent dir writable — using atomic swap"
                 # Fall through to the standard atomic swap path below
             else
+                _keep_previous_requested &&
+                    _refuse_without_kept_copy "parent directory read-only" "$extract_dir"
                 log_info "Self-update: replacing install contents in-place (parent read-only)..."
 
                 # The loops below rm -rf every child of INSTALL_DIR — refuse
@@ -2193,6 +2454,8 @@ extract_release() {
         swap_margin_mb=10
 
         if [ "$install_free_mb" -lt $(( new_install_mb + swap_margin_mb )) ]; then
+            _keep_previous_requested &&
+                _refuse_without_kept_copy "install partition too full to hold both versions" "$extract_dir"
             # Tight: the install partition can't hold old + new simultaneously.
             roomy=$(detect_rollback_dir "$new_install_mb" "$install_parent") || roomy=""
             if [ -n "$roomy" ]; then
@@ -2201,7 +2464,17 @@ extract_release() {
                 HELIX_OFFSITE_ROLLBACK_DIR="${roomy}/helixscreen-rollback"
                 INSTALL_BACKUP="${HELIX_OFFSITE_ROLLBACK_DIR}/helixscreen"
                 if [ -e "$INSTALL_BACKUP" ]; then
-                    rm -rf "$INSTALL_BACKUP" 2>/dev/null || $SUDO rm -rf "$INSTALL_BACKUP" 2>/dev/null || true
+                    # An earlier update that died after its move left this tree.
+                    # If it still holds its own settings they may be the only copy.
+                    if install_tree_holds_settings "$INSTALL_BACKUP"; then
+                        if ! _set_aside_rollback_tree "$INSTALL_BACKUP"; then
+                            log_error "Could not move ${INSTALL_BACKUP} aside; it holds its own settings, so it was left in place"
+                            rm -rf "$extract_dir"
+                            exit 1
+                        fi
+                    else
+                        rm -rf "$INSTALL_BACKUP" 2>/dev/null || $SUDO rm -rf "$INSTALL_BACKUP" 2>/dev/null || true
+                    fi
                 fi
                 if ! $(file_sudo "$roomy") mkdir -p "$HELIX_OFFSITE_ROLLBACK_DIR" 2>/dev/null; then
                     log_error "Failed to create off-partition rollback dir at ${HELIX_OFFSITE_ROLLBACK_DIR}"
@@ -2265,6 +2538,12 @@ extract_release() {
     fi
     # shellcheck disable=SC2034  # read by main.sh (install_state_line)
     INSTALL_SWAPPED=swapped
+    # The new tree is live from here on: an automatic install that fails past
+    # this point must still go through the rollback guard, so say so now.
+    if _keep_previous_requested && [ -n "${HELIX_UPDATE_SWAPPED_FILE:-}" ] && [ -n "${INSTALL_BACKUP:-}" ]; then
+        printf 'previous_dir=%s\n' "$INSTALL_BACKUP" > "$HELIX_UPDATE_SWAPPED_FILE" 2>/dev/null ||
+            log_warn "Could not record the swap for rollback"
+    fi
 
     # Phase 6: Restore config and settings
     # User's config always takes priority over bundled defaults so customizations
@@ -2389,14 +2668,27 @@ extract_release() {
     # restore the *old* shipped versions on top of the new ones — users would
     # be stuck on stale printer_database.json / themes / presets forever.
     # User-state files (settings.json, telemetry_*.json, custom_images/,
-    # printer_database.d/, themes/<user-themes>.json) are untouched.
+    # printer_database.d/, themes/<user-themes>.json, sounds/<user-themes>.json)
+    # are untouched.
     if [ -n "${INSTALL_BACKUP:-}" ] && [ -d "${INSTALL_BACKUP}/config" ]; then
         for _legacy_seed in printer_database.json printing_tips.json default_layout.json helix_macros.cfg; do
             $(file_sudo "${INSTALL_BACKUP}/config") rm -f "${INSTALL_BACKUP}/config/${_legacy_seed}" 2>/dev/null || true
         done
-        for _legacy_seed_dir in presets print_start_profiles sounds platform; do
+        for _legacy_seed_dir in presets print_start_profiles platform; do
             $(file_sudo "${INSTALL_BACKUP}/config") rm -rf "${INSTALL_BACKUP}/config/${_legacy_seed_dir}" 2>/dev/null || true
         done
+        # config/sounds/ holds the user's own sound themes (uploaded from Web Setup or
+        # dropped in by hand). Releases before the assets/config split shipped their
+        # themes there too, exactly these five; only an install of that layout (no
+        # assets/config/sounds) can hold such copies, and only those names go. A
+        # newer install's config/sounds is the user's alone, whatever a release
+        # later ships under the same name.
+        if [ -d "${INSTALL_BACKUP}/config/sounds" ] && [ ! -d "${INSTALL_BACKUP}/assets/config/sounds" ]; then
+            for _legacy_sound in crocketts_theme default miami_vice minimal retro; do
+                $(file_sudo "${INSTALL_BACKUP}/config/sounds") rm -f \
+                    "${INSTALL_BACKUP}/config/sounds/${_legacy_sound}.json" 2>/dev/null || true
+            done
+        fi
         # themes/defaults moved out of themes/; keep user themes (sibling files).
         $(file_sudo "${INSTALL_BACKUP}/config/themes") rm -rf "${INSTALL_BACKUP}/config/themes/defaults" 2>/dev/null || true
         # Transient crash/watchdog state must never be restored. A fresh install
@@ -2749,24 +3041,112 @@ cleanup_old_install() {
         return 0
     fi
 
-    # Clean both the standard .old and any timestamped fallback backups
+    # The automatic install's rollback copy stays, and its path goes to the
+    # app, which arms the launcher's rollback guard with it.
+    _kept_previous=""
+    if _keep_previous_requested && [ -n "${INSTALL_BACKUP:-}" ] && [ -d "$INSTALL_BACKUP" ]; then
+        case "$INSTALL_BACKUP" in
+            "${INSTALL_DIR}.old"|"${INSTALL_DIR}.old."*)
+                _kept_previous="$INSTALL_BACKUP"
+                if [ -n "${HELIX_UPDATE_PREVIOUS_FILE:-}" ] &&
+                    printf 'previous_dir=%s\n' "$_kept_previous" > "$HELIX_UPDATE_PREVIOUS_FILE"; then
+                    log_info "Kept the previous installation for rollback: $_kept_previous"
+                else
+                    log_warn "Kept the previous installation at $_kept_previous, but could not record it for rollback"
+                fi
+                ;;
+        esac
+    fi
+
+    # Clean both the standard .old and any timestamped fallback backups.
+    # This run's own backup had its settings carried into the new install. One
+    # an earlier run left that still holds its own settings may be the only
+    # copy of them, so it stays.
+    # An empty or root INSTALL_DIR would name ".old" in the working directory.
+    case "${INSTALL_DIR:-}" in
+        "" | /) log_warn "No install dir; not removing previous installation backups"; return 0 ;;
+    esac
     for _backup in "${INSTALL_DIR}.old" "${INSTALL_DIR}.old."*; do
+        [ "$_backup" = "$_kept_previous" ] && continue
+        if [ "$_backup" != "${INSTALL_BACKUP:-}" ] && install_tree_holds_settings "$_backup"; then
+            _warn_kept_settings_tree "Keeping" "$_backup"
+            continue
+        fi
         if [ -d "$_backup" ]; then
             rm -rf "$_backup" 2>/dev/null || $SUDO rm -rf "$_backup" 2>/dev/null || true
             log_info "Cleaned up previous installation backup: $_backup"
         fi
     done
 
-    # Clean the off-partition rollback backup (option B; tight-space upgrades).
-    # CRITICAL SAFETY GUARD: a past incident wiped a K2's /mnt/UDISK mount root
-    # via an unguarded rm -rf. Only ever remove a path whose final component is
-    # exactly "helixscreen-rollback" — never a bare mount root.
-    if [ -n "${HELIX_OFFSITE_ROLLBACK_DIR:-}" ] && [ -d "$HELIX_OFFSITE_ROLLBACK_DIR" ]; then
-        case "$HELIX_OFFSITE_ROLLBACK_DIR" in
-            */helixscreen-rollback)
-                rm -rf "$HELIX_OFFSITE_ROLLBACK_DIR" 2>/dev/null || $SUDO rm -rf "$HELIX_OFFSITE_ROLLBACK_DIR" 2>/dev/null || true
-                log_info "Cleaned up off-partition rollback backup: $HELIX_OFFSITE_ROLLBACK_DIR" ;;
-            *) log_warn "Refusing to remove unexpected rollback path: $HELIX_OFFSITE_ROLLBACK_DIR" ;;
-        esac
+    # The off-partition rollback backup (option B; tight-space upgrades): this
+    # run's, and any an earlier run that stopped after its swap left on a
+    # candidate mount, which this run may not have used. An earlier run's tree
+    # that still holds its own settings may be the only copy of them (its
+    # update died before the new tree moved in), so it stays.
+    if [ -n "${HELIX_OFFSITE_ROLLBACK_DIR:-}" ]; then
+        _remove_offsite_rollback_dir "$HELIX_OFFSITE_ROLLBACK_DIR"
     fi
+    local _coi_mount _coi_dir
+    for _coi_mount in ${HELIX_ROLLBACK_CANDIDATES:-$HELIX_ROLLBACK_CANDIDATES_DEFAULT}; do
+        _coi_dir="${_coi_mount%/}/helixscreen-rollback"
+        [ "$_coi_dir" = "${HELIX_OFFSITE_ROLLBACK_DIR:-}" ] && continue
+        if install_tree_holds_settings "${_coi_dir}/helixscreen"; then
+            _warn_kept_settings_tree "Keeping" "${_coi_dir}/helixscreen"
+            continue
+        fi
+        _remove_offsite_rollback_dir "$_coi_dir"
+    done
+}
+
+# Move off-partition rollback tree $1 (<mount>/helixscreen-rollback/helixscreen)
+# to the first free <mount>/helixscreen-rollback.kept.<n>, beside the rollback
+# dir rather than in it, so no sweep of helixscreen-rollback ever reaches it.
+# Says where it went. Returns non-zero if it could not be moved.
+_set_aside_rollback_tree() {
+    local _sart_base _sart_n=1
+    _sart_base="$(dirname "$1")"
+    while [ -e "${_sart_base}.kept.${_sart_n}" ]; do
+        _sart_n=$((_sart_n + 1))
+    done
+    mv "$1" "${_sart_base}.kept.${_sart_n}" 2>/dev/null ||
+        $SUDO mv "$1" "${_sart_base}.kept.${_sart_n}" 2>/dev/null || return 1
+    _warn_kept_settings_tree "Moved aside to" "${_sart_base}.kept.${_sart_n}"
+    return 0
+}
+
+# Say that install tree $2, which holds its own settings, was kept ($1 says
+# how), and how to get the settings back.
+_warn_kept_settings_tree() {
+    local _wkst_dest="printer_data/config/helixscreen"
+    if type klipper_config_dir >/dev/null 2>&1 && [ -n "$(klipper_config_dir)" ]; then
+        _wkst_dest="$(klipper_config_dir)/helixscreen"
+    fi
+    log_warn "$1 $2: an earlier install left its own settings there."
+    log_warn "  To restore them, copy $2/config/settings.json and helixscreen.env into ${_wkst_dest}/"
+}
+
+# True when $1 may be removed as an off-partition rollback dir.
+# CRITICAL SAFETY GUARD: an unguarded rm -rf once wiped a K2's /mnt/UDISK mount
+# root. Its final component must be exactly "helixscreen-rollback", so a bare
+# mount root never qualifies. Its parent must name something besides slashes,
+# so one directly under / is refused (/, //), and a path with a "." or ".."
+# component is refused outright, since /./ and /../ spell / too.
+_is_rollback_dir_path() {
+    case "$1" in
+        . | .. | ./* | ../* | */. | */.. | */./* | */../*) return 1 ;;
+        *[!/]*/helixscreen-rollback) return 0 ;;
+    esac
+    return 1
+}
+
+# Remove off-partition rollback dir $1 if it exists, through _is_rollback_dir_path.
+_remove_offsite_rollback_dir() {
+    [ -d "$1" ] || return 0
+    if _is_rollback_dir_path "$1"; then
+        rm -rf "$1" 2>/dev/null || $SUDO rm -rf "$1" 2>/dev/null || true
+        log_info "Cleaned up off-partition rollback backup: $1"
+    else
+        log_warn "Refusing to remove unexpected rollback path: $1"
+    fi
+    return 0
 }

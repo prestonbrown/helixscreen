@@ -5,18 +5,23 @@
 
 #include "app_globals.h"
 #include "async_lifetime_guard.h"
+#include "core/gcode_params.h"
 #include "core/text_io.h"
 #include "core/update_queue.h"
 #include "device_display_name.h"
 #include "filament_database.h"
 #include "i_moonraker_api.h"
+#include "json_utils.h"
 #include "lvgl.h"
 #include "moonraker_error.h"
 #include "notice.h"
+#include "printer_calibration_state.h"
 #include "printer_discovery.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "toolhead_homing.h"
 
+#include <spdlog/fmt/fmt.h>
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
@@ -122,15 +127,42 @@ std::string build_macro_gcode(const std::string& macro_name, const MacroParamRes
 
     gcode += macro_name;
     for (const auto& [key, value] : result.params) {
-        gcode += " " + key + "=" + value;
+        const auto arg = helix::gcode::gcode_param_arg(macro_name, key, value);
+        if (!arg) {
+            spdlog::warn("[MacroExecutor] Skipping {}={} for {}: a traditional command takes "
+                         "only a number",
+                         key, value, macro_name);
+            continue;
+        }
+        gcode += " " + *arg;
     }
 
     return gcode;
 }
 
+namespace {
+
+/// One gcode send that runs @p macro_name, with the reporting every macro send shares.
+MachineGcode macro_gcode_command(const std::string& macro_name, const MacroParamResult& result,
+                                 const PrinterDiscovery& hw) {
+    MachineGcode cmd;
+    cmd.gcode = build_macro_gcode(macro_name, result);
+    cmd.log_name = macro_name;
+    cmd.display_name = helix::get_display_name(macro_name, helix::DeviceType::MACRO);
+    // Resolved before the send, not inside the callback: the callback runs on
+    // the WebSocket thread, and PrinterDiscovery is not ours to read from there.
+    cmd.host_effect = macro_host_effect(macro_name, hw);
+    return cmd;
+}
+
+} // namespace
+
 void execute_machine_gcode(IMoonrakerAPI* api, const MachineGcode& cmd, const char* caller_tag) {
     if (!api) {
         spdlog::warn("{} No API available — cannot execute {}", caller_tag, cmd.log_name);
+        if (cmd.on_finished) {
+            cmd.on_finished();
+        }
         return;
     }
     spdlog::info("{} Executing: {}", caller_tag, cmd.gcode);
@@ -140,16 +172,24 @@ void execute_machine_gcode(IMoonrakerAPI* api, const MachineGcode& cmd, const ch
     const std::string tag_copy = caller_tag;
     const std::string display_name = cmd.display_name;
     const MacroHostEffect host_effect = cmd.host_effect;
+    const auto finished = [on_finished = cmd.on_finished]() {
+        if (on_finished) {
+            helix::ui::queue_update("macro_executor::on_finished", on_finished);
+        }
+    };
     api->execute_gcode(
         gcode,
-        [tag_copy, macro_copy, display_name]() {
+        [tag_copy, macro_copy, display_name, finished]() {
             spdlog::info("{} {} executed successfully", tag_copy, macro_copy);
             std::string msg = display_name + " sent";
             helix::ui::queue_update("macro_executor::execute_macro_gcode", [msg]() {
                 publish_notice({NoticeSeverity::SUCCESS, msg, 2000});
             });
+            finished();
         },
-        [api, tag_copy, macro_copy, display_name, host_effect](const MoonrakerError& err) {
+        [api, tag_copy, macro_copy, display_name, host_effect, long_running = cmd.long_running,
+         finished](const MoonrakerError& err) {
+            finished();
             const MacroFailureReport report = classify_macro_rpc_failure(host_effect, err);
             if (report == MacroFailureReport::ExpectedHalt) {
                 // The macro did what it said: the printer is stopped. Absorbed
@@ -178,11 +218,25 @@ void execute_machine_gcode(IMoonrakerAPI* api, const MachineGcode& cmd, const ch
                 publish_ui_request({UiRequestKind::ExpectKlippyRestart, -1, api});
                 return;
             }
-            spdlog::error("{} {} failed: {}", tag_copy, macro_copy, err.message);
+            // A long macro's limit expiring with the printer still busy is the
+            // macro still running. The busy flag is a subject, so it is read
+            // on the main thread, where the notice would be published.
+            const bool timed_out = long_running && err.type == MoonrakerErrorType::TIMEOUT;
+            spdlog::log(timed_out ? spdlog::level::warn : spdlog::level::err, "{} {} {}: {}",
+                        tag_copy, macro_copy, timed_out ? "reached its time limit" : "failed",
+                        err.message);
             std::string msg = display_name + " failed";
-            helix::ui::queue_update("macro_executor::execute_macro_gcode", [msg]() {
-                publish_notice({NoticeSeverity::ERROR, msg, 4000});
-            });
+            helix::ui::queue_update(
+                "macro_executor::execute_macro_gcode", [msg, tag_copy, macro_copy, timed_out]() {
+                    if (timed_out &&
+                        lv_subject_get_int(get_printer_state()
+                                               .calibration_state()
+                                               .get_idle_timeout_printing_subject()) == 1) {
+                        spdlog::info("{} {} is still running past its limit", tag_copy, macro_copy);
+                        return;
+                    }
+                    publish_notice({NoticeSeverity::ERROR, msg, 4000});
+                });
         },
         cmd.timeout_ms ? cmd.timeout_ms : IMoonrakerAPI::kMacroTimeoutMs);
 }
@@ -190,14 +244,7 @@ void execute_machine_gcode(IMoonrakerAPI* api, const MachineGcode& cmd, const ch
 void execute_macro_gcode(IMoonrakerAPI* api, const std::string& macro_name,
                          const MacroParamResult& result, const char* caller_tag,
                          const PrinterDiscovery& hw) {
-    MachineGcode cmd;
-    cmd.gcode = build_macro_gcode(macro_name, result);
-    cmd.log_name = macro_name;
-    cmd.display_name = helix::get_display_name(macro_name, helix::DeviceType::MACRO);
-    // Resolved before the send, not inside the callback: the callback runs on
-    // the WebSocket thread, and PrinterDiscovery is not ours to read from there.
-    cmd.host_effect = macro_host_effect(macro_name, hw);
-    execute_machine_gcode(api, cmd, caller_tag);
+    execute_machine_gcode(api, macro_gcode_command(macro_name, result, hw), caller_tag);
 }
 
 void start_calibration_gcode(IMoonrakerAPI* api, const MachineGcode& cmd, bool needs_home,
@@ -206,10 +253,16 @@ void start_calibration_gcode(IMoonrakerAPI* api, const MachineGcode& cmd, bool n
     if (lv_subject_get_int(
             get_printer_state().print_state().get_machine_motion_blocked_subject()) != 0) {
         publish_notice({NoticeSeverity::WARNING, lv_tr("Cannot calibrate while printing"), 3000});
+        if (cmd.on_finished) {
+            cmd.on_finished();
+        }
         return;
     }
     if (!api) {
         spdlog::warn("{} No API available — cannot start {}", caller_tag, cmd.log_name);
+        if (cmd.on_finished) {
+            cmd.on_finished();
+        }
         return;
     }
     if (!needs_home) {
@@ -224,22 +277,47 @@ void start_calibration_gcode(IMoonrakerAPI* api, const MachineGcode& cmd, bool n
         [cmd, tag](const MoonrakerError& err) {
             spdlog::error("{} Homing before {} failed: {}", tag, cmd.log_name, err.message);
             publish_notice({NoticeSeverity::ERROR, cmd.display_name + " failed", 4000});
+            if (cmd.on_finished) {
+                cmd.on_finished();
+            }
         });
 }
 
 MaterialPreheatPlan plan_material_preheat(const filament::MaterialOverride* override,
-                                          const PrinterDiscovery& hw) {
-    const std::string macro = override ? override->preheat_macro.value_or("") : "";
-    if (macro.empty()) {
+                                          const PrinterDiscovery& hw, PrintState lifecycle) {
+    if (!override || !override->names_a_macro()) {
         return {MaterialPreheatMode::TEMPERATURES, ""};
+    }
+    const std::string& macro = *override->preheat_macro;
+    // Until the printer reports its objects, an empty macro list is no
+    // observation: the preset cannot be judged yet.
+    if (!hw.objects_reported()) {
+        return {MaterialPreheatMode::MACRO_UNCONFIRMED, macro};
     }
     if (!hw.has_macro(macro)) {
         return {MaterialPreheatMode::MACRO_MISSING, macro};
     }
-    return {override->macro_handles_heating.value_or(true)
-                ? MaterialPreheatMode::MACRO_ONLY
-                : MaterialPreheatMode::TEMPERATURES_THEN_MACRO,
+    if (job_holds_machine(lifecycle)) {
+        return {MaterialPreheatMode::MACRO_HELD_BY_JOB, macro};
+    }
+    return {override->macro_heats() ? MaterialPreheatMode::MACRO_ONLY
+                                    : MaterialPreheatMode::TEMPERATURES_THEN_MACRO,
             macro};
+}
+
+namespace {
+
+/// The preheat macros sent and not yet answered, each under the number of
+/// the send that put it there. UI thread only.
+std::unordered_map<std::string, uint64_t>& preheat_macros_in_flight() {
+    static std::unordered_map<std::string, uint64_t> in_flight;
+    return in_flight;
+}
+
+} // namespace
+
+void MaterialPreheatTestAccess::forget_macros_in_flight() {
+    preheat_macros_in_flight().clear();
 }
 
 void execute_material_preheat(IMoonrakerAPI* api, const MaterialPreheatPlan& plan,
@@ -250,15 +328,48 @@ void execute_material_preheat(IMoonrakerAPI* api, const MaterialPreheatPlan& pla
         return;
     }
 
+    const bool sends_macro = plan.mode == MaterialPreheatMode::MACRO_ONLY ||
+                             plan.mode == MaterialPreheatMode::TEMPERATURES_THEN_MACRO;
+    // A tap while the macro is still running would send it a second time. The
+    // hold lasts until the send is over: at the pre-start limit, twenty
+    // minutes, it lifts even if the macro is still running, and a tap after
+    // that sends the macro again.
+    uint64_t send = 0;
+    if (sends_macro && preheat_macros_in_flight().count(plan.macro) != 0) {
+        spdlog::info("{} Preheat macro '{}' is still running; not sent again", caller_tag,
+                     plan.macro);
+        return;
+    }
+    if (sends_macro) {
+        static uint64_t sends = 0;
+        send = ++sends;
+        preheat_macros_in_flight().emplace(plan.macro, send);
+    }
+
     switch (plan.mode) {
     case MaterialPreheatMode::TEMPERATURES:
         set_temperatures();
         return;
     case MaterialPreheatMode::MACRO_MISSING:
-        spdlog::warn("{} Preheat macro '{}' not found on this printer; setting temperatures "
-                     "directly",
+        spdlog::warn("{} Preheat macro '{}' is not on this printer; nothing was sent", caller_tag,
+                     plan.macro);
+        publish_notice(
+            {NoticeSeverity::WARNING,
+             fmt::format(lv_tr("Macro {} is not on this printer, so the preset did not run"),
+                         plan.macro)});
+        return;
+    case MaterialPreheatMode::MACRO_UNCONFIRMED:
+        spdlog::info("{} Preheat macro '{}' not judged yet: the printer has not reported its "
+                     "objects; nothing was sent",
                      caller_tag, plan.macro);
+        publish_notice({NoticeSeverity::WARNING, lv_tr("Printer is not ready")});
+        return;
+    case MaterialPreheatMode::MACRO_HELD_BY_JOB:
+        spdlog::info("{} Preheat macro '{}' not sent: a job holds the machine", caller_tag,
+                     plan.macro);
         set_temperatures();
+        publish_notice(
+            {NoticeSeverity::INFO, lv_tr("Macro skipped while a job holds the printer"), 3000});
         return;
     case MaterialPreheatMode::TEMPERATURES_THEN_MACRO:
         set_temperatures();
@@ -266,7 +377,17 @@ void execute_material_preheat(IMoonrakerAPI* api, const MaterialPreheatPlan& pla
     case MaterialPreheatMode::MACRO_ONLY:
         break;
     }
-    execute_macro_gcode(api, plan.macro, {}, caller_tag, hw);
+    MachineGcode cmd = macro_gcode_command(plan.macro, MacroParamResult{}, hw);
+    cmd.timeout_ms = IMoonrakerAPI::kPreStartMacroTimeoutMs;
+    cmd.long_running = true;
+    // The send is over, however it ended: the macro may be sent again.
+    cmd.on_finished = [macro = plan.macro, send]() {
+        auto& in_flight = preheat_macros_in_flight();
+        if (const auto it = in_flight.find(macro); it != in_flight.end() && it->second == send) {
+            in_flight.erase(it);
+        }
+    };
+    execute_machine_gcode(api, cmd, caller_tag);
     spdlog::info("{} Preheat via macro '{}' (handles_heating={})", caller_tag, plan.macro,
                  plan.mode == MaterialPreheatMode::MACRO_ONLY);
 }
@@ -296,12 +417,12 @@ analyze_macros_reaching(const nlohmann::json& config_settings,
         if (section.rfind(PREFIX, 0) != 0 || !values.is_object()) {
             continue;
         }
-        auto gcode = values.find("gcode");
-        if (gcode == values.end() || !gcode->is_string()) {
+        const auto gcode = helix::json_util::read_field<std::string>(values, "gcode");
+        if (!gcode) {
             continue;
         }
         std::string name = helix::text_io::to_upper(section.substr(PREFIX_LEN));
-        std::vector<std::string> tokens = command_tokens(gcode->get<std::string>());
+        std::vector<std::string> tokens = command_tokens(*gcode);
         for (const auto& token : tokens) {
             if (seed.count(token) > 0) {
                 flagged.insert(name);
@@ -404,6 +525,9 @@ MacroRunDecision decide_macro_run(const CachedMacroInfo& cached, const MacroRunR
     if (req.dangerous && !req.dangerous_confirmed) {
         return {MacroRunAction::ConfirmDangerous, {}};
     }
+    if (req.job_holds_machine && !req.held_job_confirmed && !req.dangerous && !req.print_control) {
+        return {MacroRunAction::ConfirmHeldJob, {}};
+    }
 
     // A click that will raise no param modal - the caller never allows one, or
     // the macro takes no parameters. A saved record rides along with the
@@ -411,11 +535,11 @@ MacroRunDecision decide_macro_run(const CachedMacroInfo& cached, const MacroRunR
     // names), so an ask-off filament load still heats with the temp the
     // surface computed.
     if (!req.prompt_for_params || cached.knowledge == MacroParamKnowledge::KNOWN_NO_PARAMS) {
-        // The dangerous-macro confirm already ran; a second "Run X?" on top of
-        // it would ask the same question twice. The confirmed run still sends
+        // A dangerous or held-job confirm already ran; a second "Run X?" on
+        // top of it would ask the same question twice. The confirmed run still sends
         // the same params.
         std::map<std::string, std::string> params = plain_run_params(cached, req);
-        if (req.confirm_plain_run && !req.dangerous) {
+        if (req.confirm_plain_run && !req.dangerous && !req.held_job_confirmed) {
             return {MacroRunAction::ConfirmRun, std::move(params)};
         }
         return {MacroRunAction::Run, std::move(params)};

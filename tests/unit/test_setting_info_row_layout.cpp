@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "../lvgl_ui_test_fixture.h"
+#include "../test_helpers/scoped_breakpoint.h"
 #include "core/update_queue.h"
 #include "helix-xml/src/xml/lv_xml.h"
+
+#include <string>
 
 #include "../catch_amalgamated.hpp"
 
@@ -24,6 +27,10 @@ struct InfoRowFixture : LVGLUITestFixture {
 
     lv_obj_t* make(const char* label, const char* value) {
         const char* attrs[] = {"label", label, "icon", "info", "value", value, nullptr};
+        return create(attrs);
+    }
+
+    lv_obj_t* create(const char** attrs) {
         auto* row = static_cast<lv_obj_t*>(lv_xml_create(card_, "setting_info_row", attrs));
         REQUIRE(row != nullptr);
         lv_obj_update_layout(lv_screen_active());
@@ -82,4 +89,44 @@ TEST_CASE_METHOD(InfoRowFixture,
 
     CHECK(lv_obj_get_y(value) == lv_obj_get_y(label));
     CHECK(value_area.x2 == row_area.x2);
+}
+
+TEST_CASE_METHOD(InfoRowFixture,
+                 "setting_info_row: a description gets its own line under the label",
+                 "[xml][settings][setting_info_row]") {
+    helix::test::ScopedBreakpoint bp(UiBreakpoint::Medium);
+    const char* attrs[] = {"label", "Pairing code", "icon",        "info",
+                           "value", "1234",         "description", "Type it into the browser",
+                           nullptr};
+    lv_obj_t* row = create(attrs);
+    lv_obj_t* description = child(row, "description");
+
+    CHECK(std::string(lv_label_get_text(description)) == "Type it into the browser");
+    CHECK_FALSE(lv_obj_is_hidden(child(row, "description_line")));
+    CHECK_FALSE(lv_obj_is_hidden(child(row, "description_body")));
+    lv_area_t label_area;
+    lv_area_t description_area;
+    lv_obj_get_coords(child(row, "label"), &label_area);
+    lv_obj_get_coords(description, &description_area);
+    CHECK(description_area.y1 >= label_area.y2);
+}
+
+TEST_CASE_METHOD(InfoRowFixture, "setting_info_row: no description lays out no line for one",
+                 "[xml][settings][setting_info_row]") {
+    lv_obj_t* row = make("Kalico", "v1");
+    CHECK(lv_obj_is_hidden(child(row, "description_line")));
+}
+
+TEST_CASE_METHOD(InfoRowFixture,
+                 "setting_info_row: the description hides below its breakpoint unless told not to",
+                 "[xml][settings][setting_info_row]") {
+    helix::test::ScopedBreakpoint bp(UiBreakpoint::Tiny);
+    const char* attrs[] = {"label", "Code",        "icon", "info", "value",
+                           "1",     "description", "Why",  nullptr};
+    CHECK(lv_obj_is_hidden(child(create(attrs), "description_body")));
+
+    const char* every_size[] = {
+        "label", "Code", "icon", "info", "value", "1", "description", "Why", "description_min_bp",
+        "0",     nullptr};
+    CHECK_FALSE(lv_obj_is_hidden(child(create(every_size), "description_body")));
 }

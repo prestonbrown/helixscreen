@@ -3,10 +3,12 @@
 #pragma once
 
 #include "core/observer_guard.h"
+#include "moonraker_types.h"
 #include "print_job_ref.h"
 #include "print_lifecycle_state.h"
 
 #include <string>
+#include <vector>
 
 namespace helix {
 class IMoonrakerAPI;
@@ -82,6 +84,15 @@ bool should_notify_print_ended(PrintState prev, PrintState current, PrintOutcome
 [[nodiscard]] bool started_new_job(PrintState lifecycle);
 
 /**
+ * @brief Is @p prev -> @p current the moment a new job begins?
+ *
+ * The edge into Preparing or Printing from a lifecycle with no job running
+ * (Idle or a terminal state). Preparing -> Printing and Paused -> Printing
+ * continue the same job, so anything raised during it still belongs to it.
+ */
+[[nodiscard]] bool began_new_job(PrintState prev, PrintState current);
+
+/**
  * @brief What to do when a job stops being prepared
  *
  * A start can die before the printer ever reports a print, so nothing
@@ -106,38 +117,45 @@ struct PreparingExitAction {
 PreparingExitAction decide_preparing_exit_action(PreparingExit reason);
 
 /**
- * @brief Rendered stat strings for the print-completion modal
- *
- * Optional fields are empty when the underlying value is unknown; the modal
- * binds their visibility off that.
- */
-struct CompletionStats {
-    std::string duration;
-    std::string estimate;
-    std::string layers;
-    std::string filament;
-};
-
-/**
- * @brief Build the completion modal's stat strings
- *
- * Pure: no subjects, no LVGL objects. Every value routes through the shared
- * formatters in ui_format_utils so the modal cannot disagree with the rest of
- * the UI about how a layer count or a filament length reads.
- */
-CompletionStats build_completion_stats(int duration_secs, int estimated_secs, int total_layers,
-                                       int filament_mm);
-
-/**
  * @brief Clean up stale staged copies on startup
  *
  * Deletes all files in every staging directory on Moonraker
  * (gcode::staging_dirs(): .helix_temp and helix_staging).
  * These are temp files created when modifying G-code for prints.
+ * While the HelixPrint plugin's link directory holds a live link, nothing is
+ * deleted: the link may be the running print, and Moonraker does not say
+ * which copy it points at. The copy the plugin's power-loss snapshot resumes
+ * from is kept, and nothing is deleted while the plugin's answer is unknown.
  * Should be called after Moonraker connection is established.
  *
  * @param api IMoonrakerAPI instance to use for file operations
  */
 void cleanup_stale_helix_temp_files(IMoonrakerAPI* api);
+
+/// What the HelixPrint plugin's power-loss snapshot needs the sweep to keep.
+struct ResumeKeep {
+    std::string file; ///< The gcodes-relative file the snapshot resumes from.
+    bool all = false; ///< A snapshot waits whose file the plugin cannot name.
+    /// When positive, copies modified within this many seconds of the newest
+    /// staged copy in the directory are kept: the printer's clock, never the
+    /// screen's.
+    double keep_within_s = 0.0;
+};
+
+/// How far back the sweep keeps staged copies while the plugin's power-loss
+/// status cannot be read: a resume from an older copy is not worth a full disk.
+inline constexpr double kStagedKeepUnknownStatusS = 7.0 * 24 * 3600;
+
+/// An age cutoff before this (2020-01-01, Unix seconds) says the printer's
+/// clock is unset, so the age rule keeps everything.
+inline constexpr double kPlausibleCutoffS = 1577836800.0;
+
+/// The staged copies in @p dir (gcodes-relative paths) the startup sweep deletes,
+/// from a Moonraker listing of the gcodes root. None while a HelixPrint plugin
+/// link is live or @p keep.all; never @p keep.file. With @p keep.keep_within_s,
+/// only copies older than that before the directory's newest copy, and none
+/// when that cutoff is not plausible.
+std::vector<std::string> stale_staged_copies(const std::vector<FileInfo>& files,
+                                             const std::string& dir, const ResumeKeep& keep);
 
 } // namespace helix

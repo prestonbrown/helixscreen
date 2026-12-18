@@ -106,3 +106,64 @@ TEST_CASE("extract_host_from_websocket_url edge cases", "[host_identity]") {
         REQUIRE(helix::extract_host_from_websocket_url("ws://localhost") == "localhost");
     }
 }
+
+TEST_CASE("extract_host_from_url reads http and websocket URLs", "[host_identity]") {
+    CHECK(helix::extract_host_from_url("http://192.168.1.100:7125") == "192.168.1.100");
+    CHECK(helix::extract_host_from_url("https://printer.local/moonraker") == "printer.local");
+    CHECK(helix::extract_host_from_url("http://[::1]:7125") == "::1");
+    CHECK(helix::extract_host_from_url("ws://localhost:7125/websocket") == "localhost");
+    CHECK(helix::extract_host_from_url("ftp://printer.local").empty());
+    CHECK(helix::extract_host_from_url("").empty());
+}
+
+TEST_CASE("is_loopback_host names this machine's loopback only", "[host_identity]") {
+    CHECK(helix::is_loopback_host("localhost"));
+    CHECK(helix::is_loopback_host("LocalHost"));
+    CHECK(helix::is_loopback_host("127.0.0.1"));
+    CHECK(helix::is_loopback_host("::1"));
+    CHECK_FALSE(helix::is_loopback_host("192.168.1.5"));
+    CHECK_FALSE(helix::is_loopback_host("localhost.example.com"));
+}
+
+TEST_CASE("moonraker_connect_host reaches this machine's Moonraker over loopback",
+          "[host_identity]") {
+    const std::string lan = "192.168.1.5";
+
+    SECTION("a LAN address of this machine, with Moonraker on the wildcard or loopback") {
+        CHECK(helix::moonraker_connect_host(lan, true, {"0.0.0.0:7125"}) == "127.0.0.1");
+        CHECK(helix::moonraker_connect_host(lan, true, {"127.0.0.1:7125"}) == "127.0.0.1");
+        CHECK(helix::moonraker_connect_host(lan, true, {"192.168.1.5:7125", "0.0.0.0:7125"}) ==
+              "127.0.0.1");
+    }
+    SECTION("nothing listening yet: Moonraker is still starting on its default wildcard") {
+        CHECK(helix::moonraker_connect_host(lan, true, {}) == "127.0.0.1");
+    }
+    SECTION("a Moonraker bound only to the LAN address keeps that address") {
+        CHECK(helix::moonraker_connect_host(lan, true, {"192.168.1.5:7125"}) == lan);
+        CHECK(helix::moonraker_connect_host(lan, true, {"[::]:7125"}) == lan);
+        CHECK(helix::moonraker_connect_host(lan, true, {"[::1]:7125"}) == lan);
+    }
+    SECTION("another machine keeps its address") {
+        CHECK(helix::moonraker_connect_host(lan, false, {"0.0.0.0:7125"}) == lan);
+        CHECK(helix::moonraker_connect_host("printer.local", false, {}) == "printer.local");
+    }
+    SECTION("a loopback or empty host stays as saved") {
+        CHECK(helix::moonraker_connect_host("localhost", true, {"0.0.0.0:7125"}) == "localhost");
+        CHECK(helix::moonraker_connect_host("::1", true, {"0.0.0.0:7125"}) == "::1");
+        CHECK(helix::moonraker_connect_host("", true, {"0.0.0.0:7125"}).empty());
+    }
+}
+
+TEST_CASE("names_this_machine reads this machine's name and addresses, not loopback",
+          "[host_identity]") {
+    char buf[256] = {};
+    REQUIRE(gethostname(buf, sizeof(buf)) == 0);
+    CHECK(helix::names_this_machine(buf));
+    const std::string lan = helix::select_lan_ipv4(helix::local_interface_ips());
+    if (!lan.empty()) {
+        CHECK(helix::names_this_machine(lan));
+    }
+    CHECK_FALSE(helix::names_this_machine("192.0.2.1"));
+    CHECK_FALSE(helix::names_this_machine("printer.invalid"));
+    CHECK_FALSE(helix::names_this_machine(""));
+}

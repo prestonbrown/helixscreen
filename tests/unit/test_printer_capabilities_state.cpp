@@ -6,6 +6,7 @@
 
 #include "../lvgl_test_fixture.h"
 #include "capability_overrides.h"
+#include "core/update_queue.h"
 #include "printer_capabilities_state.h"
 #include "printer_discovery.h"
 
@@ -35,7 +36,7 @@ TEST_CASE("set_hardware sets the Shake&Tune, fan tach, LED effect and extra fan 
     full.parse_objects(json{"fan", "fan_generic exhaust", "fan_feedback", "led_effect rainbow",
                             "gcode_macro AXES_SHAPER_CALIBRATION"});
     CapabilityOverrides full_overrides;
-    full_overrides.set_hardware(full);
+    full_overrides.bind_hardware(full);
 
     caps.set_hardware(full, full_overrides);
     CHECK(cap(caps, Capability::HasShakeTune) == 1);
@@ -48,7 +49,7 @@ TEST_CASE("set_hardware sets the Shake&Tune, fan tach, LED effect and extra fan 
         PrinterDiscovery bare;
         bare.parse_objects(json{"fan"});
         CapabilityOverrides bare_overrides;
-        bare_overrides.set_hardware(bare);
+        bare_overrides.bind_hardware(bare);
 
         caps.set_hardware(bare, bare_overrides);
         CHECK(cap(caps, Capability::HasShakeTune) == 0);
@@ -71,7 +72,7 @@ PrinterDiscovery discovery_of(const json& objects, const json& config = json::ob
 
 void apply(PrinterCapabilitiesState& caps, const PrinterDiscovery& hw) {
     CapabilityOverrides overrides;
-    overrides.set_hardware(hw);
+    overrides.bind_hardware(hw);
     caps.set_hardware(hw, overrides);
 }
 
@@ -164,21 +165,21 @@ TEST_CASE("set_hardware: only fans the user controls besides part cooling are ex
     PrinterDiscovery hw;
     hw.parse_objects(json{"fan"});
     CapabilityOverrides overrides;
-    overrides.set_hardware(hw);
+    overrides.bind_hardware(hw);
     caps.set_hardware(hw, overrides);
     CHECK(cap(caps, Capability::HasExtraFans) == 0);
 
     PrinterDiscovery automatic;
     automatic.parse_objects(json{"fan", "heater_fan hotend_fan", "controller_fan mcu_fan"});
     CapabilityOverrides automatic_overrides;
-    automatic_overrides.set_hardware(automatic);
+    automatic_overrides.bind_hardware(automatic);
     caps.set_hardware(automatic, automatic_overrides);
     CHECK(cap(caps, Capability::HasExtraFans) == 0);
 
     PrinterDiscovery generic;
     generic.parse_objects(json{"fan_generic exhaust"});
     CapabilityOverrides generic_overrides;
-    generic_overrides.set_hardware(generic);
+    generic_overrides.bind_hardware(generic);
     caps.set_hardware(generic, generic_overrides);
     CHECK(cap(caps, Capability::HasExtraFans) == 1);
 
@@ -193,7 +194,7 @@ TEST_CASE("set_hardware: heat soak follows its override", "[printer_capabilities
     PrinterDiscovery hw; // no heat soak macro
     hw.parse_objects(json{"fan"});
     CapabilityOverrides overrides;
-    overrides.set_hardware(hw);
+    overrides.bind_hardware(hw);
 
     caps.set_hardware(hw, overrides);
     CHECK(cap(caps, Capability::HasHeatSoak) == 0);
@@ -213,7 +214,7 @@ TEST_CASE("set_hardware: printer_has_led follows its override", "[printer_capabi
     PrinterDiscovery hw;
     hw.parse_objects(json{"led chamber_light"});
     CapabilityOverrides overrides;
-    overrides.set_hardware(hw);
+    overrides.bind_hardware(hw);
 
     caps.set_hardware(hw, overrides);
     CHECK(cap(caps, Capability::HasLed) == 1);
@@ -224,7 +225,7 @@ TEST_CASE("set_hardware: printer_has_led follows its override", "[printer_capabi
 
     PrinterDiscovery none;
     none.parse_objects(json{"fan"});
-    overrides.set_hardware(none);
+    overrides.bind_hardware(none);
     overrides.set_override(capability::LED, OverrideState::ENABLE);
     caps.set_hardware(none, overrides);
     CHECK(cap(caps, Capability::HasLed) == 1);
@@ -238,7 +239,7 @@ TEST_CASE("set_hardware bumps the hardware generation", "[printer_capabilities]"
     caps.init_subjects(false);
     PrinterDiscovery hw;
     CapabilityOverrides overrides;
-    overrides.set_hardware(hw);
+    overrides.bind_hardware(hw);
     const int before = cap(caps, Capability::HardwareGeneration);
     caps.set_hardware(hw, overrides);
     CHECK(cap(caps, Capability::HardwareGeneration) == before + 1);
@@ -274,7 +275,7 @@ TEST_CASE("enclosure top: set from status, cleared by every new printer",
     PrinterDiscovery reporting;
     reporting.parse_objects(json{"purifier", "fm175xx_reader"});
     CapabilityOverrides reporting_overrides;
-    reporting_overrides.set_hardware(reporting);
+    reporting_overrides.bind_hardware(reporting);
     caps.set_hardware(reporting, reporting_overrides);
     CHECK_FALSE(caps.enclosure_top_fitted());
 
@@ -282,7 +283,7 @@ TEST_CASE("enclosure top: set from status, cleared by every new printer",
     PrinterDiscovery bare;
     bare.parse_objects(json{"fan"});
     CapabilityOverrides bare_overrides;
-    bare_overrides.set_hardware(bare);
+    bare_overrides.bind_hardware(bare);
     caps.set_hardware(bare, bare_overrides);
     CHECK_FALSE(caps.enclosure_top_fitted());
 
@@ -297,5 +298,36 @@ TEST_CASE("enclosure top: a report before the subjects exist is kept",
     CHECK(caps.enclosure_top_fitted());
     caps.init_subjects(false);
     CHECK(cap(caps, Capability::EnclosureTopFitted) == 1);
+    caps.deinit_subjects();
+}
+
+// A printer switch takes the subjects down, and the next init_subjects() seeds
+// them again. With them up there is no re-init (PrinterStateTestAccess::clear_data()
+// from the shared fixture between cases): clear_data() seeds them itself, or the
+// last printer's answers stay on for every later case to read.
+TEST_CASE("clear_data returns subjects that are up to the value init_subjects seeds",
+          "[printer_capabilities]") {
+    LVGLTestFixture fixture;
+    PrinterCapabilitiesState caps;
+    caps.init_subjects(false);
+
+    PrinterDiscovery full;
+    full.parse_objects(json{"fan", "fan_generic exhaust", "fan_feedback", "led_effect rainbow"});
+    CapabilityOverrides full_overrides;
+    full_overrides.bind_hardware(full);
+    caps.set_hardware(full, full_overrides);
+    caps.set_spoolman_available(true);
+    helix::ui::UpdateQueue::instance().drain();
+    REQUIRE(cap(caps, Capability::HasFanFeedback) == 1);
+    REQUIRE(cap(caps, Capability::HasExtraFans) == 1);
+    REQUIRE(cap(caps, Capability::HasLedEffects) == 1);
+    REQUIRE(cap(caps, Capability::HasSpoolman) == 1);
+
+    caps.clear_data();
+    CHECK(cap(caps, Capability::HasFanFeedback) == 0);
+    CHECK(cap(caps, Capability::HasExtraFans) == 0);
+    CHECK(cap(caps, Capability::HasLedEffects) == 0);
+    CHECK(cap(caps, Capability::HasSpoolman) == 0);
+
     caps.deinit_subjects();
 }

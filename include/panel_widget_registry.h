@@ -9,11 +9,16 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace helix {
 
 class PanelWidget;
+
+/// The widest grid, in tracks, the home layout engine builds
+/// (GridLayout::kMaxTracks): the span that means "uncapped" in a definition.
+inline constexpr int kWidgetMaxTracks = 64;
 
 using WidgetFactory = std::function<std::unique_ptr<PanelWidget>(const std::string& instance_id)>;
 using SubjectInitFn = std::function<void()>;
@@ -73,7 +78,8 @@ struct PanelWidgetDef {
     int min_rowspan = 0;         // Minimum rows (0 = use rowspan)
     int max_colspan = 0;         // Maximum columns (0 = use colspan, i.e. not scalable)
     int max_rowspan = 0;         // Maximum rows (0 = use rowspan, i.e. not scalable)
-    bool multi_instance = false; // Allows dynamic instance creation with base_id:N IDs
+    bool multi_instance = true;  // Copies may be placed, as base_id:N; false where copies would
+                                 // fight over one resource or share subject names
     /// Whether this widget resolves to half a cell on the column / row axis.
     ///
     /// An axis gets half-cell resolution when half a cell of extra room shows
@@ -104,10 +110,9 @@ struct PanelWidgetDef {
     /// printer render is meant to float on the panel background and tips is a
     /// left accent rule, not a tile.
     ///
-    /// This used to be inferred from the span — a widget exactly one cell
-    /// square merged, anything else was assumed to paint its own background.
-    /// That conflated two unrelated questions and was wrong in both directions:
-    /// a 2x1 fan_stack got no background at all, and a one-cell ams got two.
+    /// It is declared per widget, not inferred from the span: size and whether
+    /// a widget paints its own background are unrelated (a 2x1 fan_stack needs
+    /// the card, a one-cell ams paints its own).
     bool merges_into_card = true;
 
     WidgetFactory factory = nullptr;       // nullptr = pure XML or externally managed
@@ -116,6 +121,11 @@ struct PanelWidgetDef {
     /// Last so the table's positional initialisers reach it only through the
     /// two fields above it.
     WidgetScope scope = WidgetScope::Printer;
+
+    /// Klipper object whose native support retires this widget: while the app reads it
+    /// natively the widget is out of the catalog and home does not draw it, and the saved
+    /// placement stays. nullptr = never retired.
+    const char* hidden_when_native = nullptr;
 
     // Resolved accessors (0 = "use default colspan/rowspan")
     int effective_min_colspan() const {
@@ -144,6 +154,23 @@ const WidgetCategoryDef* find_widget_category(WidgetCategory id);
 const std::vector<PanelWidgetDef>& get_all_widget_defs();
 const PanelWidgetDef* find_widget_def(std::string_view id);
 
+/// The registry id an instance id was made from: "fan" for "fan:2" and for "fan".
+std::string_view widget_type_id(std::string_view instance_id);
+
+/// The XML component a copy builds unless its widget names another: "panel_widget_"
+/// plus the type id, so every copy of "fan" builds panel_widget_fan.
+std::string widget_component_name(std::string_view instance_id);
+
+/// Number of grid tracks that make up one authored cell. Authored spans (in the
+/// registry, in default_layout.json and in a saved layout) count cells; the grid
+/// lays out tracks.
+constexpr int kTracksPerCell = 2;
+
+/// Track step each axis of `widget_id` may land on: 1 where its registry entry
+/// allows half a cell, kTracksPerCell otherwise. An id with no registry entry
+/// gets the conservative whole-cell answer. Returns {col_step, row_step}.
+std::pair<int, int> widget_snap_steps(std::string_view widget_id);
+
 /// True when `widget_id` (a `base:N` instance id included) names a registered
 /// screen-scoped widget. Unknown ids, plugins among them, are not.
 bool is_screen_scoped(const std::string& widget_id);
@@ -157,6 +184,8 @@ struct RuntimeWidgetDef {
     std::string display_name;
     std::string icon;
     std::string description;
+    /// Klipper object whose native support retires this widget; empty = never.
+    std::string hidden_when_native;
     int colspan = 2, rowspan = 2, max_colspan = 0, max_rowspan = 0;
     bool supports_half_col = false, supports_half_row = false;
     WidgetFactory factory;

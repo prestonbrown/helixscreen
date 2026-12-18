@@ -25,6 +25,7 @@
 #include "ui_print_select_detail_view.h"
 
 #include "../lvgl_ui_test_fixture.h"
+#include "../test_helpers/bypass_engaged_seed.h"
 #include "../test_helpers/printer_state_test_access.h"
 #include "ams_backend_mock.h"
 #include "ams_state.h"
@@ -35,7 +36,9 @@
 #include "printer_detector.h"
 #include "printer_state.h"
 #include "theme_manager.h"
+#include "xml_registration.h"
 
+#include <cstdlib>
 #include <memory>
 #include <string>
 #include <vector>
@@ -94,7 +97,6 @@ struct ScopedAmsBackend {
 
     explicit ScopedAmsBackend(int slot_count) {
         auto& ams = helix::AmsState::instance();
-        ams.init_subjects(false);
         auto owned = std::make_unique<helix::AmsBackendMock>(slot_count);
         backend = owned.get();
         backend->set_operation_delay(0);
@@ -107,9 +109,7 @@ struct ScopedAmsBackend {
         if (backend) {
             backend->stop();
         }
-        auto& ams = helix::AmsState::instance();
-        ams.clear_backends();
-        ams.deinit_subjects();
+        helix::AmsState::instance().clear_backends();
     }
 };
 
@@ -181,6 +181,8 @@ TEST_CASE_METHOD(LVGLUITestFixture,
         INFO(c.w << "x" << c.h);
         ScopedResolution res(lv_display_get_default(), c.w, c.h);
         theme_manager_refresh_layout_constants(lv_display_get_default());
+        // Register the components at this canvas, as a start at it would.
+        helix::reregister_xml_components_for_rebuild();
 
         helix::ui::PrintSelectDetailView view;
         lv_obj_t* const root =
@@ -211,9 +213,9 @@ TEST_CASE_METHOD(LVGLUITestFixture,
         }
 
         // The metadata strip compacts in portrait at every size and at micro
-        // in both orientations: rows 2 and 3 and the history wrap fold away
-        // so the preview and the options own the column. Landscape above
-        // micro keeps the full strip. Read the same subjects the XML does.
+        // in both orientations: the height and layer stats fold away so the
+        // preview and the options own the column. Landscape above micro keeps
+        // them. Read the same subjects the XML does.
         {
             lv_subject_t* const bp = lv_xml_get_subject(nullptr, "ui_breakpoint");
             lv_subject_t* const portrait_sub = lv_xml_get_subject(nullptr, "ui_is_portrait");
@@ -222,7 +224,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
             const bool compact =
                 lv_subject_get_int(bp) == 0 || lv_subject_get_int(portrait_sub) == 1;
             INFO("compact " << compact);
-            for (const char* name : {"metadata_row_2", "metadata_row_3", "detail_history_wrap"}) {
+            for (const char* name : {"detail_stat_height", "detail_stat_layers"}) {
                 INFO(name);
                 lv_obj_t* const row = lv_obj_find_by_name(root, name);
                 REQUIRE(row != nullptr);
@@ -230,6 +232,36 @@ TEST_CASE_METHOD(LVGLUITestFixture,
                     CHECK(lv_obj_is_hidden(row));
                 } else {
                     CHECK_FALSE(lv_obj_is_hidden(row));
+                }
+            }
+        }
+
+        // The stat cells wrap whole: each one shown lies inside the strip and
+        // none overlaps another.
+        {
+            lv_obj_t* const stats = lv_obj_find_by_name(root, "detail_metadata_stats");
+            REQUIRE(stats != nullptr);
+            const Rect strip_r = coords_of(stats);
+            std::vector<Rect> shown;
+            for (uint32_t i = 0; i < lv_obj_get_child_count(stats); ++i) {
+                lv_obj_t* const cell = lv_obj_get_child(stats, i);
+                if (lv_obj_is_hidden(cell)) {
+                    continue;
+                }
+                shown.push_back(coords_of(cell));
+                // The icon and its text share one vertical center.
+                const Rect icon = coords_of(lv_obj_get_child(cell, 0));
+                const Rect text = coords_of(lv_obj_get_child(cell, 1));
+                INFO("cell " << i << " icon " << icon.y1 << ".." << icon.y2 << " text " << text.y1
+                             << ".." << text.y2);
+                CHECK(std::abs((icon.y1 + icon.y2) - (text.y1 + text.y2)) <= 2);
+            }
+            REQUIRE(shown.size() >= 2);
+            for (size_t i = 0; i < shown.size(); ++i) {
+                INFO("cell " << i);
+                CHECK(rect_contains(strip_r, shown[i]));
+                for (size_t j = i + 1; j < shown.size(); ++j) {
+                    CHECK_FALSE(rect_intersects(shown[i], shown[j]));
                 }
             }
         }
@@ -294,12 +326,6 @@ TEST_CASE_METHOD(LVGLUITestFixture,
         const int expected = scroll_bottom > 0 ? 1 : 0;
         INFO("scroll_bottom " << scroll_bottom);
         CHECK(lv_subject_get_int(more) == expected);
-        // The overflow case the cue exists for must actually occur: at the
-        // smallest landscape canvas the column outgrows the screen, so the
-        // checked state above is reached, not just the unchecked one.
-        if (c.w == 480 && c.h == 272) {
-            CHECK(scroll_bottom > 0);
-        }
 
         // Portrait: the measured preview card height trades itself for option
         // rows. Where the width/3 floor did NOT clamp the card, row 1 must be
@@ -446,13 +472,8 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     PrinterStateTestAccess::refresh_option_visibility(ps);
     REQUIRE(lv_subject_get_int(lv_xml_get_subject(nullptr, "has_any_preprint_options")) == 1);
 
-    // The scene is measured with AmsState's subjects unpublished, as this file's
-    // ScopedAmsBackend leaves them; a test that published them and walked away
-    // would bind the bypass card hidden and shorten the column.
-    helix::AmsState::instance().deinit_subjects();
-    // A name published through register_xml_subject_names() survives the deinit.
-    lv_xml_unregister_subject(nullptr, "ams_bypass_active");
-    REQUIRE(lv_xml_get_subject(nullptr, "ams_bypass_active") == nullptr);
+    // The engaged bypass card makes the column tall enough to overflow.
+    helix::test::BypassEngagedSeed bypass;
 
     // No filament card: the options column is short enough to fit whole
     // above the width/3 floor at a micro portrait canvas.

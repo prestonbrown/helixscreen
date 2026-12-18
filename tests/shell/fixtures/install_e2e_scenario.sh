@@ -42,6 +42,8 @@
 #   install-tty-no       the same, answering n
 #   install-fail-enable  fresh install of release 1 with `systemctl enable
 #                        helixscreen` failing
+#   update-fail-start    --update to release 2 with `systemctl start
+#                        helixscreen` failing
 #   net-probe      print the network interfaces the scenario can see
 
 set -uo pipefail
@@ -135,6 +137,9 @@ for step in "$@"; do
         install)
             run_installer --local /mnt/release-1/helixscreen-x86-v1.0.0.tar.gz || rc=$?
             ;;
+        install-umask077)
+            (umask 077; run_installer --local /mnt/release-1/helixscreen-x86-v1.0.0.tar.gz) || rc=$?
+            ;;
         install-progress)
             # stdout only: the HELIX-PROGRESS stream, with the human output dropped.
             run_installer --progress --local /mnt/release-1/helixscreen-x86-v1.0.0.tar.gz 2>/dev/null || rc=$?
@@ -213,6 +218,11 @@ for step in "$@"; do
             # The stub systemctl fails `enable <unit>` while this marker exists.
             touch /run/e2e-fail-enable-helixscreen
             run_installer --local /mnt/release-1/helixscreen-x86-v1.0.0.tar.gz || rc=$?
+            ;;
+        update-fail-start)
+            # The stub systemctl fails `start <unit>` while this marker exists.
+            touch /run/e2e-fail-start-helixscreen
+            run_installer --update --local /mnt/release-2/helixscreen-x86-v1.0.1.tar.gz || rc=$?
             ;;
         net-probe)
             # /proc is this namespace's own mount, so /proc/net/dev lists the

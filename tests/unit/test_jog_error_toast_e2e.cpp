@@ -47,6 +47,7 @@
 #include "../ui_test_utils.h"
 #include "core/update_queue.h"
 #include "gcode_error_router.h"
+#include "printer_print_state.h"
 #include "recovery_modal_presenter.h"
 
 #include <string>
@@ -62,11 +63,9 @@ TEST_CASE_METHOD(LVGLTestFixture, "mock jog rejection surfaces exactly one reada
                  "[api][movement][errors][mock_fidelity][e2e]") {
     rpc_error_correlation::clear_for_test();
 
-    // The capture swaps the process-wide default logger, which the mock's
-    // simulation thread reads without a lock on every log call. Installing it
-    // before connect() starts that thread, and keeping it until the thread has
-    // been joined below, orders the swap both ways. Exclusive: pushing a sink
-    // onto the shared logger instead would race that thread's sink_it_.
+    // The mock's simulation thread logs while this is alive. The capture joins
+    // the default logger through the hub, which is what lets a worker log
+    // through it at the same time.
     ExclusiveLogCapture log(512);
 
     MoonrakerClientMock mock(MoonrakerClientMock::PrinterType::VORON_24);

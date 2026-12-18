@@ -24,6 +24,8 @@ struct GuidedDeviceFlow {
     std::function<void(lv_obj_t* actions_container)> attach_status;
     /// Runs the flow when its action's button is clicked. @p label is the action's label.
     std::function<void(const std::string& label)> start;
+    /// Runs a flow that acts on one lane (RecoveryAction::lane), in place of start.
+    std::function<void(int lane)> start_on_lane;
 };
 
 /// Registers @p flow under @p id, replacing any earlier registration.
@@ -44,9 +46,19 @@ void register_builtin_guided_device_flows();
 // The per-vendor registrars register_builtin_guided_device_flows() runs. Each is
 // idempotent, since a registration replaces an earlier one under the same id.
 
+/// Registers the vendor-neutral flows a fault's recovery actions name
+/// (kOpenFilamentFlowId, kCancelPrintFlowId in error_event.h).
+void register_recovery_flows();
+
 /// Registers the Creality CFS calibration flows (`cfs_purge_chute`, `cfs_cutter`,
 /// `cfs_belt_tension`). Does nothing in a build without CFS support.
 void register_cfs_device_flows();
+
+/// Records a finished calibration the CFS device menu ran, under the Calibration
+/// screen's step id (`cutter`, `belt_tension`), so the hub tile stops saying "Never
+/// run". The same CalibrationHistory::record the routines screen ends with. Does
+/// nothing without a connected API.
+void record_cfs_calibration_run(const std::string& step_id, const std::string& summary);
 
 /// Registers the Snapmaker U1 flows (`snapmaker_nozzle_offset`). Does nothing in a
 /// build without Snapmaker support.

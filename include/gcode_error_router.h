@@ -44,6 +44,12 @@ enum class PresentAs { MODAL, TOAST, TOAST_WITH_RECOVER, MODAL_WITH_RECOVER, NON
 /// event carries one); WARNING -> toast (with a Recover action if present).
 PresentAs decide_presentation(const ErrorEvent& e);
 
+/// Whether a dialog for `e` would only restate a cause another dialog showed
+/// moments ago, such as "Filament change error: <cause>\nPausing print", and
+/// so should not open. A refusal answers the command just sent, so it always
+/// opens, and so does a dialog carrying recovery actions.
+bool dialog_restates_shown_cause(const ErrorEvent& e, PresentAs how);
+
 /// How a TOAST_WITH_RECOVER event's single action button should dispatch.
 enum class RecoverDispatch {
     ESCALATE_TO_MODAL, ///< A toast cannot render it faithfully; use the modal.
@@ -124,6 +130,14 @@ class GcodeErrorRouter {
     /// Returns `false` (suppress, log at debug) only when age is positively
     /// known to exceed the threshold -- the stale-after-restart case.
     static bool should_surface_replay(double entry_time, double now);
+
+    /// Longest toast text, in bytes, that truncate_for_toast() leaves whole.
+    static constexpr size_t kToastTextMaxBytes = 240;
+
+    /// Bounds a transient toast's text at kToastTextMaxBytes, a few wrapped
+    /// lines: a longer one is cut on a codepoint boundary and ends in "...".
+    /// Modals always get the full text.
+    static std::string truncate_for_toast(std::string text);
 
   private:
     /// Test-only access to the private presentation glue (`process_line`).
@@ -219,10 +233,6 @@ class GcodeErrorRouter {
     /// a pointer back to this router, so a fire after teardown must not run.
     /// Main-thread only.
     std::vector<lv_timer_t*> pending_deferred_;
-
-    /// Bytes-only truncation for transient toasts. Modals always get the
-    /// full text -- they wrap to multiple lines.
-    static std::string truncate_for_toast(std::string text);
 
     IMoonrakerAPI* api_;
     IMoonrakerClient* client_;

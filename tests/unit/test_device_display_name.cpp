@@ -7,9 +7,7 @@
 
 using namespace helix;
 
-// ============================================================================
 // get_display_name() - Direct Mappings
-// ============================================================================
 
 TEST_CASE("get_display_name() direct mappings", "[device_display_name][direct]") {
     SECTION("Part cooling fan") {
@@ -33,9 +31,7 @@ TEST_CASE("get_display_name() direct mappings", "[device_display_name][direct]")
     }
 }
 
-// ============================================================================
 // get_display_name() - Type-Aware Suffixes
-// ============================================================================
 
 TEST_CASE("get_display_name() type-aware suffixes", "[device_display_name][suffix]") {
     SECTION("Same name, different types") {
@@ -56,9 +52,7 @@ TEST_CASE("get_display_name() type-aware suffixes", "[device_display_name][suffi
     }
 }
 
-// ============================================================================
 // get_display_name() - Prefix Stripping
-// ============================================================================
 
 TEST_CASE("get_display_name() prefix stripping", "[device_display_name][prefix]") {
     SECTION("Heater fan prefix") {
@@ -110,9 +104,7 @@ TEST_CASE("get_display_name() prefix stripping", "[device_display_name][prefix]"
     }
 }
 
-// ============================================================================
 // get_display_name() - Redundant Suffix Avoidance
-// ============================================================================
 
 TEST_CASE("get_display_name() avoids redundant suffixes", "[device_display_name][redundant]") {
     SECTION("Already has 'fan' in name") {
@@ -163,9 +155,7 @@ TEST_CASE("get_display_name() avoids redundant suffixes", "[device_display_name]
     }
 }
 
-// ============================================================================
 // get_display_name() - Special Word Handling
-// ============================================================================
 
 TEST_CASE("get_display_name() special word handling", "[device_display_name][special]") {
     SECTION("LED uppercase") {
@@ -210,9 +200,7 @@ TEST_CASE("get_display_name() special word handling", "[device_display_name][spe
     }
 }
 
-// ============================================================================
 // get_display_name() - Macro Handling
-// ============================================================================
 
 TEST_CASE("get_display_name() macro handling", "[device_display_name][macro]") {
     SECTION("Basic macro") {
@@ -232,9 +220,7 @@ TEST_CASE("get_display_name() macro handling", "[device_display_name][macro]") {
     }
 }
 
-// ============================================================================
 // extract_device_suffix()
-// ============================================================================
 
 TEST_CASE("extract_device_suffix()", "[device_display_name][suffix]") {
     SECTION("With recognized prefix") {
@@ -258,9 +244,7 @@ TEST_CASE("extract_device_suffix()", "[device_display_name][suffix]") {
     }
 }
 
-// ============================================================================
 // prettify_name()
-// ============================================================================
 
 TEST_CASE("prettify_name() snake_case conversion", "[device_display_name][prettify]") {
     SECTION("Basic conversion") {
@@ -303,9 +287,7 @@ TEST_CASE("prettify_name() snake_case conversion", "[device_display_name][pretti
     }
 }
 
-// ============================================================================
 // Edge Cases
-// ============================================================================
 
 TEST_CASE("get_display_name() edge cases", "[device_display_name][edge]") {
     SECTION("Empty string") {
@@ -330,9 +312,7 @@ TEST_CASE("get_display_name() edge cases", "[device_display_name][edge]") {
     }
 }
 
-// ============================================================================
 // Real-World Examples (from user requirements)
-// ============================================================================
 
 TEST_CASE("get_display_name() real-world examples", "[device_display_name][examples]") {
     SECTION("User examples from requirements") {

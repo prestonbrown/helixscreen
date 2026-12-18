@@ -41,6 +41,15 @@ whichever of these the printer is running:
 - **Path 4 (multiACE)** is ACE Pro hardware on a **Snapmaker U1**, and it is the one path
   the ACE backend is deliberately kept away from - see the section below.
 
+> **Not on this table because another backend reads them:** an ACE run as an AFC unit
+> (`AFC_ACE <name>` / `AFC_ACE2 <name>` on AFC's DEV branch) belongs to `AmsBackendAfc`
+> ([FILAMENT_BACKEND_AFC.md](FILAMENT_BACKEND_AFC.md)). Forks of the Path 3 driver
+> (ducati1198/acepro-any-klipper, Yheffe/KLIPPACE) publish the Path 3 surface, but KLIPPACE
+> also registers a Happy Hare `mmu` shim that detection currently hands to the Happy Hare
+> backend. ace2k (replacement ACE 2 firmware, `ace2k*` objects) has no backend. The project
+> family tree and per-project notes:
+> [printer-research/ANYCUBIC_ACE_DRIVER_LANDSCAPE.md](printer-research/ANYCUBIC_ACE_DRIVER_LANDSCAPE.md).
+
 > The sections below (`filament_hub` schema, REST endpoints, etc.) document Paths 1-3,
 > which the backend handles today. Path 4 is documented in its own section; detection
 > recognises it and hands the printer back to the U1 backend, so the schema work below
@@ -99,12 +108,22 @@ is the only seat signal.
 
 | Field | Meaning |
 |-------|---------|
+| `ace_instances` | Unit count |
 | `current_index` | **The loaded-tool signal.** The driver's tool number across every unit (`tool = instance*4 + local_slot`; each slot also publishes its own `tool`); `-1` = nothing loaded. This is the fourth and last explicit seat signal `src/printer/ams_backend_ace.cpp#parse_ace_object` arbitrates, via `seat_from_tool_locked`, which finds the slot by the `tool` each slot publishes |
 | `target_index` | Tool number being changed *toward* mid-swap (`-1` when idle). While it names an unseated tool it is `pending_target_slot` and an idle hub reads as a driver-raised action: LOADING from an empty head; swapping out a seated tool, UNLOADING (path on the outgoing lane) until `rdm_sensor` clears, then LOADING on the target lane. The sensor is made again by the incoming strand, so a per-swap latch, not the sensor alone, holds the phase (`src/printer/ams_backend_ace.cpp#apply_target_index_locked`). |
-| `ace_instances` | Unit count |
 | `endless_spool_enabled`, `endless_spool_match_mode` | Endless-spool config (`false` / `"exact"` captured) |
 | `ace_pro_enabled` | Master switch; presence is the capability |
 | `toolhead_sensor`, `rdm_sensor` | Path sensors (toolhead, hub). With nothing seated, or during a driver-started swap, they place the strand: toolhead made = `TOOLHEAD`, hub only = `OUTPUT` (`#get_filament_segment`). A seated tool outside a swap answers `NOZZLE` once `target_index` is `-1` or the toolhead sensor is made; while the driver still targets it short of the toolhead (a retried feed keeps `target_index` on the current tool) the sensors place the strand. The driver persists `target_index` and can leave it latched on a loaded tool, which is why the toolhead sensor alone ends the retry. A seated tool with both sensors clear is a feed the driver paused on: `current_tool`/`current_slot` keep naming it, but it is published as not loaded and its slot is not stamped LOADED (`#path_empty_under_seat_locked`) |
+
+**How the backend reads it** (`src/printer/ams_backend_ace.cpp#on_started`): the bootstrap
+queries every `ace_instance_N` that discovery found (`ace_instance_0` to `3` when it found
+none) beside `ace` and `filament_hub`. It commits to the object path when an instance carries
+slots; every instance is then unit N, parsed in ascending N, and a manager-shaped `ace` in the
+same response or notify frame is parsed after the units
+(`#parse_instances_then_manager`), so the seat stamps onto populated slots. A manager-only
+frame clears or moves the seat and nothing else. Notify frames hold only the units that
+changed (`#handle_status`); a unit's frame may leave out slots, humidity or its link, and a
+field a frame does not restate keeps its last value.
 
 **Unit — `ace_instance_N.get_status()`** (the captured rig exposes `ace_instance_0`; an ACE 2 publishes the same keys plus the ones marked ACE 2):
 
@@ -123,18 +142,6 @@ is the only seat signal.
 | `connection_state` | `connected`, or `initializing` / `connecting` / `reconnecting` / `disabled`; read as the unit's link |
 | `feed_assist_slot` | The unit-local slot the driver is feed-assisting, `-1` for none. The driver turns it on at the end of a load and keeps it on through a print. The Feed Assist toggle shows it for the loaded slot (`src/printer/ams_backend_ace.cpp#feed_assist_action_locked`), carries no value until the unit has stated it, and is disabled with nothing loaded, where `ACE_ENABLE/DISABLE_FEED_ASSIST` would have no slot to mean |
 
-**How the backend reads it** (`src/printer/ams_backend_ace.cpp#on_started`,
-`#handle_status`): the bootstrap queries every `ace_instance_N` discovery found
-(`ace_instance_0`-`3` when discovery lists none) and commits to the object path when one
-carries slots (`select_ace_object`). Every `ace_instance_N` is then unit N, parsed in
-ascending N, and a manager-shaped `ace` riding the same query response or notify frame
-is parsed after them — slots land first, the seat stamps onto them. Any
-non-empty `ace` without slots counts as the manager, since its deltas name `current_index`
-only when the seat moved (`#manager_ace_object`). A
-manager-only notify frame (e.g. `current_index` flipping to `-1` on a TR) is parsed on its
-own and clears the seat. Notify frames carry per-object deltas, so a frame holds only
-the units that changed, each applied to its own unit; on the other drivers a frame with
-no slots array at all falls back to the first non-empty object rather than being dropped.
 
 **Units** (`ace_instances` of them; observed with an ACE Pro and an ACE 2). The driver
 numbers its instances in USB daisy-chain order, ACE Pro units first and ACE 2 units on the
@@ -229,7 +236,7 @@ The native GoKlipper `filament_hub.get_status()` is **flat and single-hub** (one
 | `dryer.status` | string | Dryer running/idle |
 | `dryer.target_temp` | int | Dryer target temperature |
 | `dryer.duration` | int | Configured drying duration |
-| `dryer.remain_time` | int | Remaining drying time |
+| `dryer.remain_time` | int | Remaining drying time in seconds on both generations; `duration` is minutes on the ACE Pro and seconds on the ACE 2 Pro (`src/printer/ace_slot_parse.cpp#dryer_duration_minutes`) |
 | `temp` | int | Hub temperature |
 | `slots[]` | array | Per-slot state (4 entries) |
 | `slots[].index` | int | Slot index |
@@ -266,6 +273,13 @@ These are the native verbs from GoKlipper `extras_ace.go` (ValgACE mirrors them)
 > its slots refuses them, since slot 0 would feed a second strand into its path.
 
 > Note: `ACE_RECOVER` and `ACE_RESET` are **not** native GoKlipper commands — do not send them on the native path.
+> When discovery lists `filament_hub`, `reset_available()` and `recover_available()` answer false
+> and `reset()` / `recover()` refuse with `NOT_SUPPORTED`, sending nothing.
+
+`reset()` sends `ACE_RESET` only once the backend is started and not busy (`check_preconditions()`);
+`recover()` sends `ACE_RECOVER` once it is started, busy or not, since a stuck operation is what
+recovery is for. So an ACE wedged in `LOADING` or `PAUSED` refuses the sidebar Reset and Device
+Operations' Home as busy, while Recover still goes out.
 
 ### REST Endpoints (community fallback only)
 
@@ -307,6 +321,10 @@ Where an edit goes depends on the driver:
   temperature, so an edit that does not move it re-sends what the hub holds. The hub's colour
   and material outrank the lane record. Parameters read from the driver source
   (Kobra-S1/ACEPRO, `cmd_ACE_SET_SLOT` in its ace commands module, commit 92ecc1ca); not run on hardware.
+  A material holding `%`, an apostrophe or a control character is refused with nothing sent:
+  the driver saves its inventory through Klipper's `SAVE_VARIABLE`, whose ConfigParser raises
+  on `%` and shuts Klipper down, and releases before d9b927b1 single-quote that value
+  unescaped (`src/printer/ams_backend_ace.cpp#ace_material_refusal`).
 - **Every other driver** (GoKlipper's `filament_hub`, ValgACE/BunnyACE `ace`, the REST bridge
   without `ace_manager`): nothing writes a slot, so the lane record is the edit. The colour,
   material and brand the record states stand over the hub's memory

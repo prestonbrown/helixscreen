@@ -1,0 +1,167 @@
+<?xml version="1.0"?>
+<!-- Copyright (C) 2025-2026 356C LLC -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<component>
+  <!-- Z-offset baby stepping: the offset, the Z adjuster (the calibration
+       screen's tape with bed="none", its step chips and its Raise / Lower
+       pair), and the hint that says whether the change persists. PrintTuneOverlay owns the subjects and
+       callbacks; the Print Tuning overlay and Print Status's inline Tune
+       section both instantiate it. -->
+  <api>
+    <prop name="btn_h" type="string" default="#button_height_sm"/>
+    <!-- "true" drops the tape where the section is narrow -->
+    <prop name="indicator_hidden" type="string" default="false"/>
+    <!-- The landscape Raise / Lower pair: a column of tall buttons beside the
+         steps, or, for a short narrow column, a row of two ("row", "content",
+         "#tune_pa_btn_w", "#button_height_sm"). -->
+    <prop name="dir_flow" type="string" default="column"/>
+    <!-- The portrait Raise / Lower pair: stacked beside the tape, or a row of
+         two halves ("row", "49%") where the tape is left out and the height
+         is short. -->
+    <prop name="portrait_dir_flow" type="string" default="column"/>
+    <prop name="portrait_dir_btn_w" type="string" default="100%"/>
+    <prop name="dir_w" type="string" default="#z_tune_dir_col_w"/>
+    <prop name="dir_btn_w" type="string" default="100%"/>
+    <prop name="dir_btn_h" type="string" default="#button_height"/>
+    <!-- When the help lines give way: on the smallest portrait panel, or
+         always ("ui_is_portrait ge 0") where a section's height is short -->
+    <prop name="help_hidden_cond" type="string" default="ui_is_portrait eq 1 and ui_breakpoint le 0"/>
+    <!-- "true" leaves out the closer / farther hint, where the height is short -->
+    <prop name="squish_hint_hidden" type="string" default="false"/>
+  </api>
+  <view name="z_offset_section"
+        extends="lv_obj" width="100%" height="content" style_pad_all="0" style_bg_opa="0" style_border_width="0"
+        flex_flow="column" style_pad_gap="#space_xs" scrollable="false">
+    <!-- Header Row -->
+    <lv_obj width="100%"
+            height="content" style_pad_all="0" scrollable="false" flex_flow="row" style_flex_main_place="space_between"
+            style_flex_cross_place="center" style_pad_column="#space_sm">
+      <text_body text="Z-Offset" flex_grow="1"/>
+      <!-- The offset in the printer config and what a save turns it into:
+           context for the adjustment, which stays the big number. -->
+      <text_small name="z_offset_saved_line" bind_text="tune_z_offset_saved_text" style_text_color="#text_muted">
+        <bind_flag_if_eq subject="tune_z_offset_saved_visible" flag="hidden" ref_value="0"/>
+      </text_small>
+      <text_heading name="z_offset_display" bind_text="tune_z_offset_display"/>
+    </lv_obj>
+    <!-- The tape, step chips, Raise / Lower, help line and target selector.
+         A dedicated container, because the <if> rebuilds when the
+         orientation flips and a rebuilt body lands after its siblings. -->
+    <lv_obj name="z_controls"
+            width="100%" height="content" style_pad_all="0" style_bg_opa="0" style_border_width="0" flex_flow="column"
+            style_pad_gap="#space_xs" scrollable="false">
+      <if cond="ui_is_portrait eq 1">
+        <!-- Portrait: four step chips beside a fixed-width tape would be
+           ~14px each at 272x480, so the tape shares its row with the Raise /
+           Lower pair only, and the steps get a full-width row below. The pair
+           is the step chips' height: here it sets the row's height, and it
+           stays wide, so the touch target does not shrink. -->
+        <lv_obj width="100%"
+                height="content" style_pad_all="0" flex_flow="row" style_pad_gap="#space_sm" scrollable="false">
+          <z_offset_indicator name="z_offset_indicator"
+                              width="#z_tune_indicator_w" height="#z_tune_indicator_h" mode="tape" bed="none"
+                              bind_microns="tune_z_offset_microns" bind_step_microns="tune_z_step_microns"
+                              hidden="$indicator_hidden" style_bg_color="#card_bg" style_bg_opa="255"
+                              style_radius="#zo_step_radius"/>
+          <z_adjust_buttons height="content"
+                            flex_grow="1" callback="on_tune_z_adjust" flow="$portrait_dir_flow" gap="#space_xxs"
+                            btn_w="$portrait_dir_btn_w" btn_h="$btn_h" head_hidden="true"
+                            label_hidden_cond="ui_breakpoint ge 0"/>
+        </lv_obj>
+        <z_adjust_steps width="100%"
+                        subject="z_step_selected_idx" callback="on_tune_z_step" text0="0.05" text1="0.025" text2="0.01"
+                        text3="0.005" two_rows="false" chip_h="$btn_h" gap="#space_xxs"/>
+        <!-- Hidden on a tool changer, where the target selector below takes this
+           slot, and on the smallest portrait panel, where the controls above
+           already fill the height. -->
+        <lv_obj width="100%"
+                height="content" style_pad_all="0" style_bg_opa="0" style_border_width="0" scrollable="false"
+                hidden="$squish_hint_hidden">
+          <text_small width="100%" long_mode="wrap" text="Closer = more squish | Farther = less squish">
+            <bind_flag_if cond="per_tool_z_supported eq 1 or ui_breakpoint le 0" flag="hidden"/>
+          </text_small>
+        </lv_obj>
+        <tune_z_target_row btn_h="$btn_h"/>
+        <else/>
+        <!-- Tape (left) + controls (right) side by side -->
+        <lv_obj width="100%"
+                height="content" style_pad_all="0" flex_flow="row" style_pad_gap="#space_sm" scrollable="false">
+          <z_offset_indicator name="z_offset_indicator"
+                              width="#z_tune_indicator_w" height="#z_tune_indicator_h" mode="tape" bed="none"
+                              bind_microns="tune_z_offset_microns" bind_step_microns="tune_z_step_microns"
+                              hidden="$indicator_hidden" style_bg_color="#card_bg" style_bg_opa="255"
+                              style_radius="#zo_step_radius"/>
+          <!-- Controls column: the step chips with Raise / Lower on the right -->
+          <lv_obj height="content"
+                  flex_grow="1" style_pad_all="0" flex_flow="column" style_pad_gap="#space_xxs" scrollable="false">
+            <lv_obj width="100%"
+                    height="content" style_pad_all="0" flex_flow="row" style_pad_gap="#space_sm"
+                    style_flex_cross_place="center" scrollable="false">
+              <z_adjust_steps flex_grow="1"
+                              subject="z_step_selected_idx" callback="on_tune_z_step" text0="0.05" text1="0.025"
+                              text2="0.01" text3="0.005" two_rows="false" chip_h="$btn_h" gap="#space_xxs"/>
+              <!-- Raise / Lower, stacked unless dir_flow puts them in a row -->
+              <z_adjust_buttons width="$dir_w"
+                                callback="on_tune_z_adjust" flow="$dir_flow" gap="#space_xxs" btn_w="$dir_btn_w"
+                                btn_h="$dir_btn_h" head_hidden="true" label_hidden_cond="ui_breakpoint ge 0"/>
+            </lv_obj>
+            <!-- Help text. Wraps rather than setting the row's minimum width:
+               an unwrapped label here pushes the whole z-offset row past the
+               screen edge once the string is longer than the box, which
+               English fits on one line but translations need not.
+
+               Hidden on a tool changer, where the target selector below takes
+               this slot. The swap is what keeps the section the same height:
+               the controls column has ~28px of slack under the tape at
+               800x480 and ~23px at 480x272, enough for the taller selector
+               only because the label goes away. -->
+            <lv_obj width="100%"
+                    height="content" style_pad_all="0" style_bg_opa="0" style_border_width="0" scrollable="false"
+                    hidden="$squish_hint_hidden">
+              <text_small width="100%" long_mode="wrap" text="Closer = more squish | Farther = less squish">
+                <bind_flag_if_eq subject="per_tool_z_supported" flag="hidden" ref_value="1"/>
+              </text_small>
+            </lv_obj>
+            <tune_z_target_row btn_h="$btn_h"/>
+          </lv_obj>
+        </lv_obj>
+      </if>
+    </lv_obj>
+    <!-- The help lines give way on the smallest portrait panel, where the
+         controls above them already fill the height. -->
+    <lv_obj width="100%"
+            height="content" style_pad_all="0" style_bg_opa="0" style_border_width="0" flex_flow="column"
+            scrollable="false">
+      <bind_flag_if cond="$help_hidden_cond" flag="hidden"/>
+      <!-- One of six, picked by z_offset_tune_hint (ZOffsetTuneHint in
+           include/printer_profile_state.h). -->
+      <text_small name="z_offset_help_text_manual"
+                  width="100%" long_mode="wrap"
+                  text="Temporary adjustment for this print, unless saved on Controls panel" hidden="true">
+        <bind_flag_if_not_eq subject="z_offset_tune_hint" flag="hidden" ref_value="0"/>
+      </text_small>
+      <text_small name="z_offset_help_text_auto"
+                  width="100%" long_mode="wrap" text="Z-offset is auto-saved by firmware" hidden="true">
+        <bind_flag_if_not_eq subject="z_offset_tune_hint" flag="hidden" ref_value="1"/>
+      </text_small>
+      <text_small name="z_offset_help_text_temporary"
+                  width="100%" long_mode="wrap" text="Temporary adjustment for this print" hidden="true">
+        <bind_flag_if_not_eq subject="z_offset_tune_hint" flag="hidden" ref_value="2"/>
+      </text_small>
+      <text_small name="z_offset_help_text_tool_change"
+                  width="100%" long_mode="wrap" text="Temporary for this print; a tool change resets it" hidden="true">
+        <bind_flag_if_not_eq subject="z_offset_tune_hint" flag="hidden" ref_value="3"/>
+      </text_small>
+      <text_small name="z_offset_help_text_per_head"
+                  width="100%" long_mode="wrap" text="Saved for the mounted head; other heads keep their own"
+                  hidden="true">
+        <bind_flag_if_not_eq subject="z_offset_tune_hint" flag="hidden" ref_value="4"/>
+      </text_small>
+      <text_small name="z_offset_help_text_all_heads"
+                  width="100%" long_mode="wrap"
+                  text="This head until a tool change; Save after the print to apply it to every head" hidden="true">
+        <bind_flag_if_not_eq subject="z_offset_tune_hint" flag="hidden" ref_value="5"/>
+      </text_small>
+    </lv_obj>
+  </view>
+</component>

@@ -94,6 +94,7 @@
 </template>
 
 <script setup lang="ts">
+import { useReleasesStore } from '@/stores/releases'
 import { computed } from 'vue'
 import DashSection from '@/components/DashSection.vue'
 import BarChart from '@/components/BarChart.vue'
@@ -109,6 +110,7 @@ import { formatDuration, formatTimestamp, shortDeviceId } from '@/utils/format'
 import { barChartHeight, todayUtc, trimPartialDays } from '@/utils/series'
 import { groupVersions } from '@/utils/versions'
 
+const releases = useReleasesStore()
 const { data, loading, error, span, filters } = useDashData(api.getStability)
 
 const anomalies = computed(() => data.value?.display_anomalies ?? null)
@@ -143,7 +145,8 @@ const displayCodeChartData = computed(() => ({
 const versionRows = computed(() =>
   groupVersions(
     (anomalies.value?.by_version ?? []).map(v => ({ name: v.version, count: v.count })),
-    new Set(filters.expand)
+    new Set(filters.expand),
+    releases.known
   )
 )
 

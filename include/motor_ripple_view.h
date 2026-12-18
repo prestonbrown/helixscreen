@@ -22,6 +22,9 @@ namespace helix::calibration::ripple {
                                                size_t total, bool compensated);
 /// One line per band, merged across motors, or a line saying none shook.
 [[nodiscard]] std::string ripple_band_summary(const std::vector<RippleBand>& bands);
+/// The speed ranges to keep outer walls out of, merged across motors, on one
+/// line ("80-95, 140-150 mm/s"); empty when no speed shook clearly more.
+[[nodiscard]] std::string ripple_avoid_speeds(const std::vector<RippleBand>& bands);
 /// Each ripple's worst speed with compensation off against on, with the reduction.
 [[nodiscard]] std::string ripple_reduction_summary(const SweepResult& result, bool factory_values);
 /// Values of a sweep (`xs` ascending) at n evenly spaced points from lo to

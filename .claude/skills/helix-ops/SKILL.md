@@ -22,8 +22,12 @@ abandoned spinners, and why a silent build is not a dead one: `docs/devel/SHARED
 
 ## Build parallelism
 
-- **Two `make`s in one tree delete each other's test binary.** Every shard then reports
-  `No such file or directory`; nothing is wrong with your code. Serialize, or use a worktree.
+- **A second `make` in one tree waits for the first's build**, naming the holder in a
+  timestamped `waits for .build-lock.<dir>` line (the build lock, `docs/devel/BUILD_SYSTEM.md`
+  § "The build lock"); runs use a snapshot of the binary, so a relink never pulls it from under
+  them. A make that seems stuck may be waiting: read that line before killing anything. Two builds
+  that must run at once, not in turn, need a worktree. Goals the lock does not cover
+  (`compile-prereqs`, a lone object, a standalone `splash` or `watchdog`) still race.
 - Plain `make` picks its own `-j`. Where jobpool is installed (thelio, zeus) `make` is its shim
   and every build on the box shares one pool. `docs/devel/BUILD_SYSTEM.md` § "Parallel Compilation".
 - **`scripts/helix-claim jobs` is make's `-j` only.** With a jobpool live it prints the whole pool,
@@ -32,11 +36,14 @@ abandoned spinners, and why a silent build is not a dead one: `docs/devel/SHARED
   `JOBPOOL_SLOTS`), and a container goes through `scripts/pool-docker.sh`. Called outside a make
   with a pool live, `jobs` says so on stderr; its stdout is always the bare number, since make and
   `SHARD_CONCURRENCY` parse it.
-- **On a Mac build with `gmake`**: bare `make` is Apple's 3.81, which parses the Makefile but
-  silently no-ops every `$(file ...)` and links a stale manifest.
-- **The commit hook runs only the fast gates** (seconds). The slow ones run at a push to main,
-  `release/*` or a tag, and in `land-gate`. `HELIX_QC_ALL_AT_COMMIT=1` runs every gate at commit;
-  `scripts/qc_timing.py` shows where a run's time went.
+- **On a Mac build with `gmake`**: bare `make` is Apple's 3.81, and the Makefile stops with
+  `GNU make >= 4.2 required` (the `$(file ...)` function needs it); use `gmake`.
+- **The commit hook runs only the per-file gates**, each on the staged content as the commit
+  will hold it (`QC_PER_FILE` in `scripts/quality-checks.sh`). The whole-tree gates
+  (`QC_WHOLE_TREE`) run at a push to main, `release/*` or a tag, in `land-gate` and in CI; a
+  push of work branches only runs patch drift, so a branch's whole-tree findings surface at
+  the land gate. `HELIX_QC_ALL_AT_COMMIT=1` runs every gate at commit; `scripts/qc_timing.py`
+  shows where a run's time went.
 - `make dev-timing` prints measured medians for every build, suite and test run. Quote those,
   never a guess.
 
@@ -63,6 +70,8 @@ never `EnterWorktree`. `scripts/teardown-worktree.sh my-branch` removes one, sin
 `git worktree remove` refuses here; `-n` prints the plan. Setup refuses an existing
 `.worktrees/<last-segment>`: check that it is not a peer's tree. `docs/devel/BUILD_SYSTEM.md`
 § "Git Worktrees" covers what each script does and refuses.
+With `HELIX_BUILD_ROOT=<dir>` set (thelio: `/mnt/scratch/helix-build`), setup makes the worktree's
+`build/` a symlink to `<dir>/<worktree name>` and teardown removes that target.
 
 `build/bin/helix-tests` and `helix-screen` can be one inode across worktrees. Compare `stat`
 inodes before trusting a control run against a sibling tree.
@@ -74,6 +83,10 @@ fastest free machine (thelio, then zeus; never a Mac). Quote the ETA it prints, 
 Watch its log for `: FAIL in|: TIMEOUT in` and report a failed stage the moment it lands. A red
 step: `make land-gate STAGES=<step>` reruns just it on the same clean HEAD. Stages and stamps:
 `tests/CLAUDE.md`, `scripts/CLAUDE.md`.
+
+Before `land-main` on a train, read the train's esp32-build "Size budget gate" log (it runs on
+`train/**` pushes): the `esp32 size delta` line and any WARNING. +16 KB fails the job unless a
+commit in the batch carries a `Size: <reason>` trailer.
 
 ## Sharing the tree with other sessions
 

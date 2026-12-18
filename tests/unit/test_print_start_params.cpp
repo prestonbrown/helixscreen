@@ -11,6 +11,8 @@
 #include "filament_mapper.h"
 #include "helix_plugin_features.h"
 #include "moonraker_job_api.h"
+#include "print_start_checks.h"
+#include "print_start_inputs.h"
 #include "print_start_params.h"
 #include "printer_discovery.h"
 
@@ -181,18 +183,13 @@ helix::ToolMapping mapping(int tool, int slot, int backend = 0, bool is_auto = f
 TEST_CASE("the full map carries every row and leaves Auto to the firmware",
           "[print_start_params][2033]") {
     // T0 picked onto slot 1, T1 a seed on slot 0, T2 Auto, T3 with no row.
-    CHECK(full_tool_slots({mapping(0, 1), mapping(1, 0), mapping(2, -1, 0, true)}, 0) ==
+    CHECK(full_tool_slots({mapping(0, 1), mapping(1, 0), mapping(2, -1, 0, true)}) ==
           std::map<int, int>{{0, 1}, {1, 0}});
     // An Auto row still naming a slot is Auto all the same.
-    CHECK(full_tool_slots({mapping(0, 2, 0, true)}, 0).empty());
-    // A row on another backend is not this backend's slot.
-    CHECK(full_tool_slots({mapping(0, 1), mapping(1, 3, 1)}, 0) == std::map<int, int>{{0, 1}});
-}
-
-TEST_CASE("the map belongs to the backend of its first mapped row", "[print_start_params][2033]") {
-    CHECK(mapped_backend({}) == 0);
-    CHECK(mapped_backend({mapping(0, -1, 1, true), mapping(1, 2, 1)}) == 1);
-    CHECK(mapped_backend({mapping(0, 2, -1)}) == 0);
+    CHECK(full_tool_slots({mapping(0, 2, 0, true)}).empty());
+    // A row naming no backend is the filament system's; one naming another
+    // backend is not its slot.
+    CHECK(full_tool_slots({mapping(0, 1, -1), mapping(1, 3, 1)}) == std::map<int, int>{{0, 1}});
 }
 
 TEST_CASE("the start request names a plate only for a printer-started .3mf plate",
@@ -207,4 +204,22 @@ TEST_CASE("the start request names a plate only for a printer-started .3mf plate
     route.kind = helix::print_3mf::RouteKind::ExtractPlate;
     CHECK(start_request_params(route, {{"tools", "1"}}) == PrintStartParams{{"tools", "1"}});
     CHECK(start_request_params({}, {}).empty());
+}
+
+TEST_CASE("a .3mf's palette numbers its tools only when it came from the archive",
+          "[print_start_params]") {
+    CHECK(palette_numbers_tools("cube.gcode", false));
+    CHECK_FALSE(palette_numbers_tools("sub/Card.gcode.3mf", false));
+    CHECK(palette_numbers_tools("sub/Card.gcode.3mf", true));
+
+    // A queued or reprinted start reads the printer's metadata palette.
+    helix::FileStartFacts facts;
+    facts.filename = "Card.gcode.3mf";
+    helix::PrintStartContext ctx;
+    helix::fill_file_context(ctx, facts);
+    CHECK_FALSE(ctx.palette_numbers_tools);
+    facts.filename = "cube.gcode";
+    helix::PrintStartContext gcode_ctx;
+    helix::fill_file_context(gcode_ctx, facts);
+    CHECK(gcode_ctx.palette_numbers_tools);
 }

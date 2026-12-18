@@ -15,7 +15,6 @@
 
 using namespace helix::gcode;
 
-// ---------------------------------------------------------------------------
 // apply_ssao() runs IN PLACE on the render cache and keeps an undo log of the
 // pixels it darkened, instead of darkening into a full-canvas second buffer.
 // That is a ~427KB saving against a ~6KB log, measured across a 218-layer
@@ -32,7 +31,6 @@ using namespace helix::gcode;
 // slowly darkens, or a band of stale shading follows the print up the plate.
 // Nothing crashes. These tests are the only thing standing between that and a
 // release.
-// ---------------------------------------------------------------------------
 
 namespace {
 

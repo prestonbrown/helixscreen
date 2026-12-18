@@ -3,36 +3,31 @@
 
 #include "print_completion.h"
 
-#include "ui_confetti.h"
-#include "ui_format_utils.h"
-#include "ui_icon.h"
-#include "ui_modal.h"
-#include "ui_toast_manager.h"
-#include "ui_widget_ref.h"
-
 #include "app_globals.h"
 #include "audio_settings_manager.h"
 #include "core/error_reporting.h"
 #include "core/gcode_filename.h"
-#include "core/subject.h"
-#include "display_manager.h"
-#include "display_settings_manager.h"
-#include "format_utils.h"
+#include "display_wake_request.h"
 #include "heater_type.h"
 #include "moonraker_api.h"
 #include "moonraker_manager.h"
+#include "notice.h"
+#include "plr_plugin_rpc.h"
 #include "print_completion_alert.h"
+#include "printer_print_state.h"
+#include "printer_profile_state.h"
 #include "printer_state.h"
 #include "screensaver.h"
 #include "sound_manager.h"
 #include "temperature_controller.h"
-#include "widget_subjects.h"
+#include "tuning_test_print.h"
 
 #include <spdlog/spdlog.h>
 
+#include <algorithm>
 #include <lvgl.h>
 
-using helix::gcode::get_display_filename;
+using helix::gcode::get_job_display_name;
 using helix::gcode::resolve_gcode_filename;
 
 namespace helix {
@@ -43,54 +38,6 @@ PrintStatusShownQuery set_print_status_shown_query(PrintStatusShownQuery query) 
     PrintStatusShownQuery previous = s_print_status_shown;
     s_print_status_shown = query;
     return previous;
-}
-
-// --- Subjects for declarative XML bindings in print_completion_modal.xml ---
-static helix::WidgetSubjects s_subjects{"PrintCompletion"};
-
-// String subjects with backing buffers
-static char s_title_buf[64];
-static helix::Subject s_title_subject;
-
-static char s_filename_buf[256];
-static helix::Subject s_filename_subject;
-
-static char s_duration_buf[64];
-static helix::Subject s_duration_subject;
-
-static char s_estimate_buf[64];
-static helix::Subject s_estimate_subject;
-
-static char s_layers_buf[64];
-static helix::Subject s_layers_subject;
-
-static char s_filament_buf[64];
-static helix::Subject s_filament_subject;
-
-// Int subjects for visibility flags (1=visible, 0=hidden)
-static helix::Subject s_has_estimate_subject;
-static helix::Subject s_has_filament_subject;
-
-static void init_completion_subjects() {
-    s_subjects.ensure_init([] {
-        s_title_subject.init_string(s_title_buf, nullptr, sizeof(s_title_buf), "");
-        s_filename_subject.init_string(s_filename_buf, nullptr, sizeof(s_filename_buf), "");
-        s_duration_subject.init_string(s_duration_buf, nullptr, sizeof(s_duration_buf), "");
-        s_estimate_subject.init_string(s_estimate_buf, nullptr, sizeof(s_estimate_buf), "");
-        s_layers_subject.init_string(s_layers_buf, nullptr, sizeof(s_layers_buf), "");
-        s_filament_subject.init_string(s_filament_buf, nullptr, sizeof(s_filament_buf), "");
-        s_has_estimate_subject.init_int(1);
-        s_has_filament_subject.init_int(1);
-
-        s_subjects.publish("print_completion_title", &s_title_subject);
-        s_subjects.publish("print_completion_filename", &s_filename_subject);
-        s_subjects.publish("print_completion_duration", &s_duration_subject);
-        s_subjects.publish("print_completion_estimate", &s_estimate_subject);
-        s_subjects.publish("print_completion_layers", &s_layers_subject);
-        s_subjects.publish("print_completion_filament", &s_filament_subject);
-        s_subjects.publish("print_completion_has_estimate", &s_has_estimate_subject);
-        s_subjects.publish("print_completion_has_filament", &s_has_filament_subject);
-    });
 }
 
 // Helper to cleanup the staged G-code copy after a print ends
@@ -127,6 +74,10 @@ static void cleanup_helix_temp_file(const std::string& filename) {
 
 bool started_new_job(PrintState lifecycle) {
     return lifecycle == PrintState::Preparing || lifecycle == PrintState::Printing;
+}
+
+bool began_new_job(PrintState prev, PrintState current) {
+    return started_new_job(current) && !started_new_job(prev) && prev != PrintState::Paused;
 }
 
 bool should_notify_print_ended(PrintState prev, PrintState current, PrintOutcome outcome) {
@@ -180,143 +131,6 @@ PreparingExitAction decide_preparing_exit_action(PreparingExit reason) {
     return action;
 }
 
-CompletionStats build_completion_stats(int duration_secs, int estimated_secs, int total_layers,
-                                       int filament_mm) {
-    CompletionStats out;
-    out.duration = format::duration_padded(duration_secs) + " " + lv_tr("elapsed");
-    if (estimated_secs > 0) {
-        out.estimate = std::string("est") + " " + format::duration_padded(estimated_secs);
-    }
-    out.layers =
-        ui::format_layer_count(total_layers > 0 ? static_cast<uint32_t>(total_layers) : 0U);
-    if (filament_mm > 0) {
-        out.filament =
-            format::format_filament_length(static_cast<double>(filament_mm)) + " " + lv_tr("used");
-    }
-    return out;
-}
-
-// The completion modal currently on screen, if any. Only one can be up: all
-// three outcomes share print_completion_modal and it is shown from one place,
-// so a single handle is enough where the fault registry needs a vector. A
-// handle, not a pointer: it reads nullptr once the dialog dies by any route
-// (the user's OK, a backdrop tap, ESC, our own dismissal, teardown), and a
-// freed address can be reused by a later allocation, so a stale pointer could
-// name an unrelated live widget and we would "dismiss" that instead.
-static helix::ui::WidgetRef s_completion_modal;
-
-// A completion modal is a statement about the job that just ended. Starting
-// another job makes that statement false, so the dialog has outlived its
-// condition and belongs off the screen — the user should not have to dismiss
-// the last print's result to watch the next one begin.
-static void dismiss_completion_modal_for_new_print() {
-    lv_obj_t* dialog = s_completion_modal;
-    if (!dialog) {
-        return;
-    }
-    auto& stack = ::ModalStack::instance();
-    lv_obj_t* backdrop = stack.backdrop_for(dialog);
-    // No backdrop = already acknowledged and gone. Exiting = acknowledged a
-    // frame ago and still animating out. Neither needs dismissing again.
-    if (!backdrop || stack.is_exiting(backdrop)) {
-        return;
-    }
-    // External, not Programmatic: this is not the dialog's caller closing it.
-    ::Modal::hide(dialog, ::ModalCloseReason::External);
-    spdlog::info("[PrintComplete] New print started - dismissed stale completion modal");
-}
-
-static void show_rich_completion_modal(PrintJobState state, const char* filename) {
-    init_completion_subjects();
-
-    auto& printer_state = get_printer_state();
-
-    // Get print stats (wall-clock elapsed including prep time)
-    int duration_secs = lv_subject_get_int(printer_state.print_state().get_print_elapsed_subject());
-    int total_layers =
-        lv_subject_get_int(printer_state.print_state().get_print_layer_total_subject());
-    int estimated_secs = printer_state.print_state().get_estimated_print_time();
-    int filament_mm =
-        lv_subject_get_int(printer_state.print_state().get_print_filament_used_subject());
-
-    spdlog::info("[PrintComplete] Stats: duration={}s, estimated={}s, layers={}, filament={}mm",
-                 duration_secs, estimated_secs, total_layers, filament_mm);
-
-    // Determine icon and title based on state
-    const char* icon_src = "check_circle";
-    const char* icon_variant = "success";
-    const char* title = "Print Complete";
-
-    switch (state) {
-    case PrintJobState::COMPLETE:
-        icon_src = "check_circle";
-        icon_variant = "success";
-        title = "Print Complete";
-        break;
-    case PrintJobState::CANCELLED:
-        icon_src = "cancel";
-        icon_variant = "warning";
-        title = "Print Canceled";
-        break;
-    case PrintJobState::ERROR:
-        icon_src = "alert";
-        icon_variant = "error";
-        title = "Print Failed";
-        break;
-    default:
-        break;
-    }
-
-    // Set all subjects BEFORE showing modal so XML bindings resolve immediately
-    lv_subject_set_string(&s_title_subject, lv_tr(title));
-    lv_subject_set_string(&s_filename_subject, filename);
-
-    const CompletionStats stats =
-        build_completion_stats(duration_secs, estimated_secs, total_layers, filament_mm);
-
-    lv_subject_set_string(&s_duration_subject, stats.duration.c_str());
-    lv_subject_set_string(&s_layers_subject, stats.layers.c_str());
-
-    if (!stats.estimate.empty()) {
-        lv_subject_set_string(&s_estimate_subject, stats.estimate.c_str());
-    }
-    lv_subject_set_int(&s_has_estimate_subject, stats.estimate.empty() ? 0 : 1);
-
-    if (!stats.filament.empty()) {
-        lv_subject_set_string(&s_filament_subject, stats.filament.c_str());
-    }
-    lv_subject_set_int(&s_has_filament_subject, stats.filament.empty() ? 0 : 1);
-
-    // Show modal - XML bind_text and bind_flag_if_eq resolve from subjects above
-    lv_obj_t* dialog = helix::ui::ComponentModal::show_owned("print_completion_modal");
-
-    if (!dialog) {
-        spdlog::error("[PrintComplete] Failed to create print_completion_modal");
-        return;
-    }
-
-    s_completion_modal = dialog;
-
-    // Icon src/variant must be set imperatively (no XML binding support for icon properties)
-    lv_obj_t* icon_widget = lv_obj_find_by_name(dialog, "status_icon");
-    if (icon_widget) {
-        helix::ui::icon::set_source(icon_widget, icon_src);
-        helix::ui::icon::set_variant(icon_widget, icon_variant);
-    }
-
-    // Celebrate successful prints with confetti (respects animations setting)
-    if (state == PrintJobState::COMPLETE &&
-        DisplaySettingsManager::instance().get_animations_enabled()) {
-        lv_obj_t* confetti = ui_confetti_create(lv_layer_top());
-        if (confetti) {
-            ui_confetti_burst(confetti, 100);
-            spdlog::debug("[PrintComplete] Confetti burst for successful print");
-        }
-    }
-
-    spdlog::info("[PrintComplete] Showing rich completion modal: {} ({})", title, filename);
-}
-
 // Callback for print state changes - triggers completion notifications
 static void on_print_state_changed_for_notification(lv_observer_t* observer,
                                                     lv_subject_t* subject) {
@@ -343,7 +157,12 @@ static void on_print_state_changed_for_notification(lv_observer_t* observer,
     // Level, not edge, is deliberate: the handle is cleared on the dialog's
     // death, so once it has been taken down these calls are no-ops.
     if (started_new_job(lifecycle)) {
-        dismiss_completion_modal_for_new_print();
+        publish_ui_request({UiRequestKind::DismissPrintCompletion});
+    }
+    // A fault dialog the last job left up describes a job that is over. Edge,
+    // not level: a fault raised once this job began belongs to it and stays.
+    if (began_new_job(prev_lifecycle, lifecycle)) {
+        publish_ui_request({UiRequestKind::DismissStaleFaultModals});
     }
 
     if (should_notify_print_ended(prev_lifecycle, lifecycle, outcome)) {
@@ -357,7 +176,7 @@ static void on_print_state_changed_for_notification(lv_observer_t* observer,
         std::string resolved_filename =
             (raw_filename && raw_filename[0]) ? resolve_gcode_filename(raw_filename) : "";
         std::string display_name =
-            !resolved_filename.empty() ? get_display_filename(resolved_filename) : "Unknown";
+            !resolved_filename.empty() ? get_job_display_name(resolved_filename) : "Unknown";
 
         // Cleanup temp files - delete .helix_temp/modified_* files after print ends
         // Do this before anything else so it happens regardless of notification settings
@@ -381,7 +200,12 @@ static void on_print_state_changed_for_notification(lv_observer_t* observer,
             break;
         }
 
-        const bool on_print_status = s_print_status_shown && s_print_status_shown();
+        // A PA tuner's tower ends on the tuner, whose band picker or judge
+        // screen is the result; an error still gets the modal and its reason.
+        const bool on_print_status =
+            (s_print_status_shown && s_print_status_shown()) ||
+            helix::tuning::is_tuner_print(
+                get_printer_state().print_state().get_effective_print_filename());
 
         auto mode = AudioSettingsManager::instance().get_completion_alert_mode();
 
@@ -405,7 +229,8 @@ static void on_print_state_changed_for_notification(lv_observer_t* observer,
                       on_print_status, static_cast<int>(mode), saver_running, plan.wake, plan.modal,
                       plan.toast);
 
-        if (ending == helix::PrintEnding::ERROR) {
+        if (helix::should_turn_heaters_off(
+                ending, get_printer_state().profile_state().firmware_owns_error_heaters())) {
             // Proactively turn off heaters on print error to prevent
             // indefinite heating (Klipper doesn't auto-off on error)
             if (auto* mgr = get_moonraker_manager()) {
@@ -417,13 +242,12 @@ static void on_print_state_changed_for_notification(lv_observer_t* observer,
         }
 
         if (plan.wake) {
-            if (auto* dm = DisplayManager::instance()) {
-                dm->wake_display();
-            }
+            helix::request_display_wake();
         }
         if (plan.toast) {
-            ToastSeverity severity = (current == PrintJobState::COMPLETE) ? ToastSeverity::SUCCESS
-                                                                          : ToastSeverity::WARNING;
+            NoticeSeverity severity = (current == PrintJobState::COMPLETE)
+                                          ? NoticeSeverity::SUCCESS
+                                          : NoticeSeverity::WARNING;
             std::string message = std::string("Print ") +
                                   ((current == PrintJobState::COMPLETE) ? "complete" : "canceled") +
                                   ": " + display_name;
@@ -433,18 +257,18 @@ static void on_print_state_changed_for_notification(lv_observer_t* observer,
             if (reason && *reason) {
                 message += std::string(" - ") + reason;
             }
-            ToastManager::instance().show(severity, message.c_str(), 5000);
+            publish_notice({severity, message, 5000});
         }
         if (plan.modal) {
-            show_rich_completion_modal(current, display_name.c_str());
+            UiRequest request{UiRequestKind::ShowPrintCompletion};
+            request.code = static_cast<int>(current);
+            request.text = display_name;
+            publish_ui_request(request);
         }
     }
 }
 
 ObserverGuard init_print_completion_observer() {
-    // Initialize subjects early so XML bindings are available when modal is shown
-    init_completion_subjects();
-
     spdlog::debug("[PrintComplete] Observer registered, awaiting first Moonraker update");
     return ObserverGuard(get_printer_state().print_state().get_print_lifecycle_subject(),
                          on_print_state_changed_for_notification, nullptr);
@@ -500,31 +324,97 @@ ObserverGuard init_preparing_exit_observer() {
                          on_preparing_epoch_changed, nullptr);
 }
 
-void cleanup_stale_helix_temp_files(IMoonrakerAPI* api) {
-    if (!api) {
-        spdlog::warn("[PrintComplete] Cannot cleanup stale temp files - API not available");
-        return;
-    }
+namespace {
 
+/// Whether @p path (gcodes-relative) sits in the HelixPrint plugin's link
+/// directory: `.helix_print`, the one the plugin's status names, or
+/// `helix_print`, the visible name its installer sets where Klipper skips
+/// dot-directories. The status may not have arrived when the sweep runs.
+bool is_plugin_link_path(const std::string& path) {
+    const size_t slash = path.find('/');
+    if (slash == std::string::npos) {
+        return false;
+    }
+    const std::string top = path.substr(0, slash);
+    return gcode::is_plugin_link_dir(top) || top == "helix_print";
+}
+
+} // namespace
+
+std::vector<std::string> stale_staged_copies(const std::vector<FileInfo>& files,
+                                             const std::string& dir, const ResumeKeep& keep) {
+    if (keep.all) {
+        return {};
+    }
+    // A plugin link is a print the plugin still tracks, perhaps the one running
+    // now: Moonraker's in-use check names the link, not the copy behind it, and
+    // a copy deleted under its link leaves a dangling link that fails every
+    // later SDCARD_PRINT_FILE (#2298). Moonraker lists only links whose target
+    // exists, and gives no target, so any live link keeps every copy; the
+    // plugin removes its own once the print ends.
+    const bool live_link = std::any_of(files.begin(), files.end(), [](const FileInfo& f) {
+        return !f.is_dir && is_plugin_link_path(f.path);
+    });
+    if (live_link) {
+        return {};
+    }
+    const std::string prefix = dir + "/";
+    double cutoff = 0.0;
+    if (keep.keep_within_s > 0.0) {
+        // The printer stamped its staged copies; the newest one is its "now".
+        // Files elsewhere can carry any mtime (an rsync or Samba copy keeps
+        // its source's), so they never set it.
+        double newest = 0.0;
+        for (const auto& file : files) {
+            if (!file.is_dir && file.path.rfind(prefix, 0) == 0) {
+                newest = std::max(newest, file.modified);
+            }
+        }
+        cutoff = newest - keep.keep_within_s;
+        if (!(cutoff >= kPlausibleCutoffS)) {
+            return {};
+        }
+    }
+    std::vector<std::string> stale;
+    for (const auto& file : files) {
+        if (file.is_dir || file.path.rfind(prefix, 0) != 0) {
+            continue;
+        }
+        // A job started straight from its staged copy (an archive plate) resumes
+        // from that copy after a power loss (#2321).
+        if (file.path == keep.file || (cutoff > 0.0 && file.modified >= cutoff)) {
+            continue;
+        }
+        stale.push_back(file.path);
+    }
+    return stale;
+}
+
+namespace {
+
+void sweep_staging_dirs(IMoonrakerAPI* api, const ResumeKeep& keep) {
     // Every staging directory: a printer's copies sit in the visible one when
     // its Klipper cannot print from a dot-directory, and either may hold
     // leftovers from before that was known.
     for (const std::string& dir : helix::gcode::staging_dirs()) {
         // Moonraker returns ALL files in root, not just the path requested, so
-        // the listing is filtered by path prefix here.
+        // stale_staged_copies() filters the listing by path prefix.
         api->files().list_files(
             "gcodes", dir, false,
-            [api, dir](const std::vector<FileInfo>& files) {
-                const std::string prefix = dir + "/";
-                int cleanup_count = 0;
-                for (const auto& file : files) {
-                    if (file.is_dir || file.path.rfind(prefix, 0) != 0) {
-                        continue;
-                    }
-                    cleanup_count++;
-
+            [api, dir, keep](const std::vector<FileInfo>& files) {
+                const std::vector<std::string> stale = stale_staged_copies(files, dir, keep);
+                if (keep.all) {
+                    spdlog::info("[PrintComplete] Keeping staged copies in {}: a power-loss "
+                                 "snapshot waits whose file the plugin cannot name",
+                                 dir);
+                } else if (!keep.file.empty() && keep.file.rfind(dir + "/", 0) == 0) {
+                    spdlog::info("[PrintComplete] Keeping {}: a power-loss snapshot resumes "
+                                 "from it",
+                                 keep.file);
+                }
+                for (const std::string& path : stale) {
                     // Moonraker's delete_file requires full path including root
-                    std::string filepath = "gcodes/" + file.path;
+                    std::string filepath = "gcodes/" + path;
                     api->files().delete_file(
                         filepath,
                         [filepath]() {
@@ -536,9 +426,9 @@ void cleanup_stale_helix_temp_files(IMoonrakerAPI* api) {
                         });
                 }
 
-                if (cleanup_count > 0) {
+                if (!stale.empty()) {
                     spdlog::info("[PrintComplete] Cleaning up {} stale temp files from {}",
-                                 cleanup_count, dir);
+                                 stale.size(), dir);
                 } else {
                     spdlog::debug("[PrintComplete] No stale temp files to clean up in {}", dir);
                 }
@@ -548,6 +438,45 @@ void cleanup_stale_helix_temp_files(IMoonrakerAPI* api) {
                 spdlog::debug("[PrintComplete] No {} directory to clean: {}", dir, err.message);
             });
     }
+}
+
+} // namespace
+
+void cleanup_stale_helix_temp_files(IMoonrakerAPI* api) {
+    if (!api) {
+        spdlog::warn("[PrintComplete] Cannot cleanup stale temp files - API not available");
+        return;
+    }
+    // The HelixPrint plugin's power-loss snapshot names the file its resume
+    // reads, which may be a staged copy. Without the plugin there is no such
+    // snapshot.
+    plr_rpc::request_status(
+        *api,
+        [api](const PlrPluginStatus& status) {
+            ResumeKeep keep;
+            keep.file = status.snapshot ? status.snapshot->filename : std::string();
+            keep.all = status.resume_unaccounted.value_or(false);
+            if (!status.snapshot && !status.resume_unaccounted) {
+                // A plugin too old to say whether a snapshot lost its job record:
+                // as with no answer at all, only week-old copies go.
+                keep.keep_within_s = kStagedKeepUnknownStatusS;
+            }
+            sweep_staging_dirs(api, keep);
+        },
+        [api](const MoonrakerError& err) {
+            if (err.is_method_not_found()) {
+                sweep_staging_dirs(api, ResumeKeep{});
+                return;
+            }
+            // The plugin is there but did not answer: a snapshot may resume from
+            // any recent copy, so only old ones go, and the next sweep asks again.
+            spdlog::warn("[PrintComplete] Power-loss status unknown ({}); sweeping only staged "
+                         "copies older than {} days",
+                         err.message, static_cast<int>(kStagedKeepUnknownStatusS / 86400));
+            ResumeKeep keep;
+            keep.keep_within_s = kStagedKeepUnknownStatusS;
+            sweep_staging_dirs(api, keep);
+        });
 }
 
 } // namespace helix

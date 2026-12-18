@@ -3,6 +3,7 @@
 #include "chamber_air_modes.h"
 
 #include "enclosure_top.h"
+#include "json_utils.h"
 #include "printer_discovery.h"
 #include "translation_loader.h"
 
@@ -52,17 +53,17 @@ struct Provider {
 };
 
 std::optional<double> number_at(const json& obj, const char* key) {
-    auto it = obj.find(key);
-    if (it == obj.end() || !it->is_number()) {
+    const auto it = helix::json_util::read_field<double>(obj, key);
+    if (!it) {
         return std::nullopt;
     }
-    return it->get<double>();
+    return *it;
 }
 
 /// `obj[outer][inner]` as a number, when both exist with the right types.
 std::optional<double> nested_number(const json& obj, const char* outer, const char* inner) {
-    auto it = obj.find(outer);
-    if (it == obj.end() || !it->is_object()) {
+    auto* it = helix::json_util::find_object(obj, outer);
+    if (it == nullptr) {
         return std::nullopt;
     }
     return number_at(*it, inner);
@@ -72,7 +73,7 @@ std::string percent_as_fraction(int pct) {
     return fmt::format("{:.2f}", std::clamp(pct, 0, 100) / 100.0);
 }
 
-// --- Z-Mod on the FlashForge Creator 5 Pro -----------------------------------
+// Z-Mod on the FlashForge Creator 5 Pro
 //
 // c5pro_generic.cfg: AIR_CIRCULATION_INTERNAL runs chamber_heat_fan 0.9 and
 // chamber_loop_fan 0.3 with the exhaust fans off ("ABS");
@@ -84,7 +85,7 @@ bool air_circulation_detect(const PrinterDiscovery& hw) {
            hw.has_macro("AIR_CIRCULATION_STOP");
 }
 
-// --- Snapmaker U1 Top Cover --------------------------------------------------
+// Snapmaker U1 Top Cover
 //
 // klippy/extras/purifier.py (firmware 2.x). The `purifier` object exists on every
 // U1; the cover is its accessory, reported by power_detected. Modes: 0 idle,
@@ -138,8 +139,8 @@ Reading top_cover_read(const PrinterDiscovery& hw, const json& status) {
         return r;
     }
     r.present = enclosure_top::fitted_from_status(hw, status);
-    auto obj = status.find("purifier");
-    if (obj == status.end() || !obj->is_object()) {
+    auto* obj = helix::json_util::find_object(status, "purifier");
+    if (obj == nullptr) {
         return r;
     }
     if (auto m = obj->find("mode"); m != obj->end()) {

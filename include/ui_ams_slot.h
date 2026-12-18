@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include "ams_types.h"
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -84,18 +86,26 @@ float ui_ams_slot_get_fill_level(lv_obj_t* obj);
  * @param obj         The ams_slot widget
  * @param slot_index  This slot's index (0-based)
  * @param total_count Total number of slots being displayed
+ * @param label_rows  Rows the row's labels stand in above the unit, alternating
+ *                    lane by lane; 0 decides from @p total_count and keeps up to
+ *                    four labels in their slots
+ * @param spool_rows  Rows the spools stand in (AmsSlotLayout::spool_rows). With two, every
+ *                    label stands in its own slot over its spool: a spool row holds only
+ *                    every other lane, so its labels have the room
  */
-void ui_ams_slot_set_layout_info(lv_obj_t* obj, int slot_index, int total_count);
+void ui_ams_slot_set_layout_info(lv_obj_t* obj, int slot_index, int total_count, int label_rows = 0,
+                                 int spool_rows = 1);
 
 namespace helix::ui {
-/**
- * @brief Narrow the slot's tap area to the band it owns in an overlapping row
- *
- * @param obj         The ams_slot widget
- * @param left_inset  Pixels off the left edge that belong to the left neighbour
- * @param right_inset Pixels off the right edge that belong to the right neighbour
- */
-void ams_slot_set_hit_band(lv_obj_t* obj, int32_t left_inset, int32_t right_inset);
+struct AmsSlotHitBand;
+
+/// Narrow the slot's tap area to the band it owns in an overlapping row (ui_ams_slot_layout.h).
+void ams_slot_set_hit_band(lv_obj_t* obj, const AmsSlotHitBand& band);
+
+/// Whether a lane's tool badge tells the user anything on this rig: false when
+/// the backend draws the tool elsewhere (a tool changer's toolhead labels) or
+/// every tool feeds the lane of its own number (tool_badges_add_information()).
+bool slot_tool_badges_informative();
 } // namespace helix::ui
 
 /**
@@ -150,6 +160,43 @@ lv_obj_t* ui_ams_slot_get_lane_humidity(lv_obj_t* obj);
 // NAMESPACE_OK: the widget's C API, beside its siblings
 lv_obj_t* ui_ams_slot_get_status_badge(lv_obj_t* obj);
 
+/// The slot's tool tag ("T0"), wherever it stands: in the slot, or on the labels layer beside
+/// its label (ui_ams_slot_move_tool_badge_to_layer()).
+lv_obj_t* ui_ams_slot_get_tool_badge(lv_obj_t* obj);
+
+/// Move the slot's tool tag onto @p labels_layer, which clips nothing a label stands on, so it
+/// can stand beside its label. The slot drops it at ui_ams_slot_detach_layers().
+void ui_ams_slot_move_tool_badge_to_layer(lv_obj_t* obj, lv_obj_t* labels_layer);
+
+/// Draw the slot's spool at @p spool_size px, its container sized to hold it.
+// NAMESPACE_OK: the widget's C API, beside its siblings
+void ui_ams_slot_set_spool_size(lv_obj_t* obj, int32_t spool_size);
+
+/// Size the slot's number badge: @p d px tall and at least as wide, a ring round its number
+/// in @p font. A @p d of 0 or a null @p font keeps the theme's for that part. The number's drawn
+/// glyphs stand in the middle of the ring at every size.
+// NAMESPACE_OK: the widget's C API, beside its siblings
+void ui_ams_slot_set_badge_size(lv_obj_t* obj, int32_t d, const lv_font_t* font);
+
+/// Show the "+" of an empty lane and its error dot on the slot's number badge, for a view
+/// that draws the lane's spool itself. A @p hollow badge is outlined, a ring round its number:
+/// the mark of a bay with no spool where the view draws none.
+// NAMESPACE_OK: the widget's C API, beside its siblings
+void ui_ams_slot_set_badge_marks(lv_obj_t* obj, bool plus, bool error,
+                                 helix::SlotError::Severity severity, bool hollow = false);
+
+/// The slot's material label, wherever it is parented, or nullptr.
+// NAMESPACE_OK: the widget's C API, beside its siblings
+lv_obj_t* ui_ams_slot_get_material_label(lv_obj_t* obj);
+
+/// Hide the slot's own leader line, for a view that draws the leaders itself.
+// NAMESPACE_OK: the widget's C API, beside its siblings
+void ui_ams_slot_hide_leader(lv_obj_t* obj);
+
+/// The slot's spool container, the box its spool graphic stands in, or nullptr.
+// NAMESPACE_OK: the widget's C API, beside its siblings
+lv_obj_t* ui_ams_slot_get_spool_container(lv_obj_t* obj);
+
 /// Reparents the slot's badge onto @p badge_layer at its spool corner, held
 /// inside the layer's laid-out width. Call lv_obj_update_layout() on the layer
 /// first; a layer with no width yet leaves the badge at the corner.
@@ -181,4 +228,29 @@ void ui_ams_slot_clear_highlight(lv_obj_t* obj);
 
 #ifdef __cplusplus
 }
+#endif
+
+#ifdef __cplusplus
+#include <string>
+
+/// The whole text the slot's material label shows, before any ellipsis its width cuts it to
+/// (the label's own text then holds the cut form); "" without one.
+// NAMESPACE_OK: the widget's C API, beside its siblings
+std::string ui_ams_slot_get_material_text(lv_obj_t* obj);
+
+/// The whole text the slot's material label reads in @p short_form or not
+/// (ui_ams_slot_set_label_short()), whichever it shows now.
+// NAMESPACE_OK: the widget's C API, beside its siblings
+std::string ui_ams_slot_get_material_text(lv_obj_t* obj, bool short_form);
+
+/// A label spread over a drawn unit reads its short form in @p short_form, for a row too tight
+/// for whole names; the lane card keeps the whole name.
+// NAMESPACE_OK: the widget's C API, beside its siblings
+void ui_ams_slot_set_label_short(lv_obj_t* obj, bool short_form);
+
+/// The short form the slot's unit gives its @p material (filament::short_labels(), kept apart
+/// from its neighbours'); a material it was not given for reads its own grade.
+// NAMESPACE_OK: the widget's C API, beside its siblings
+void ui_ams_slot_set_short_material(lv_obj_t* obj, const std::string& material,
+                                    const std::string& short_text);
 #endif

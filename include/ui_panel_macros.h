@@ -47,7 +47,7 @@ class MacrosPanel : public OverlayBase {
   public:
     ~MacrosPanel() override;
 
-    // === OverlayBase interface ===
+    // OverlayBase interface
     void init_subjects() override;
     void deinit_subjects();
     void register_callbacks() override;
@@ -64,7 +64,7 @@ class MacrosPanel : public OverlayBase {
         return "Macros";
     }
 
-    // === Lifecycle hooks ===
+    // Lifecycle hooks
     void on_activate() override;
     void on_deactivating(DeactivateReason reason) override;
 
@@ -80,7 +80,7 @@ class MacrosPanel : public OverlayBase {
     void on_ui_destroyed() override;
 
   public:
-    // === Public API ===
+    // Public API
     lv_obj_t* get_panel() const {
         return overlay_root_;
     }
@@ -88,12 +88,12 @@ class MacrosPanel : public OverlayBase {
   private:
     friend struct MacrosPanelTestAccess;
 
-    // === Event handlers (the XML callback table forwards here) ===
+    // Event handlers (the XML callback table forwards here)
     void handle_row_clicked(size_t index);      ///< tap: toggle (edit) or run
     bool handle_long_press();                   ///< long-press: enter edit mode; true when it did
     void handle_defaults_clicked(size_t index); ///< edit-mode tune button per row
 
-    // === Virtual list ===
+    // Virtual list
     /// The macro a row slot shows, or SIZE_MAX for a parked slot.
     size_t item_in_slot(size_t slot) const;
     /// What a macro's row binds, from the edit state and its cached parameter facts.
@@ -106,7 +106,7 @@ class MacrosPanel : public OverlayBase {
     /// Show the rows the current scroll position reaches. @p refill rebinds every slot.
     void update_visible(bool refill);
 
-    // === Edit-mode model ===
+    // Edit-mode model
     /**
      * @brief Refresh all_macros_ from the discovered hardware (sorted, incl.
      * `_`-prefixed). No-op when no IMoonrakerAPI is available (leaves the
@@ -140,13 +140,15 @@ class MacrosPanel : public OverlayBase {
      */
     std::set<std::string> seed_default_hidden() const;
 
-    // === Run path ===
+    // Run path
     void fetch_params_and_execute(const std::string& macro_name);
-    void fetch_params_and_run(const std::string& macro_name);
+    /// @p held_job_confirmed: the user accepted running it while a print holds
+    /// the machine, so the plain-run "Run X?" is not asked again.
+    void fetch_params_and_run(const std::string& macro_name, bool held_job_confirmed = false);
     void execute_with_params(const std::string& macro_name, const helix::MacroParamResult& result);
     static std::string prettify_macro_name(const std::string& name);
 
-    // === State ===
+    // State
     std::vector<std::string> all_macros_;  ///< sorted discovered macros (incl. _*)
     std::set<std::string> pending_hidden_; ///< in-flight edit-mode hidden set
     std::vector<std::string> displayed_;   ///< macros currently rendered (row order)
@@ -157,7 +159,7 @@ class MacrosPanel : public OverlayBase {
     lv_obj_t* leading_spacer_ = nullptr;
     lv_obj_t* trailing_spacer_ = nullptr;
 
-    // === Virtual list state ===
+    // Virtual list state
     static constexpr int kBufferRows = 2; ///< Rows kept beyond each edge of the viewport
     std::vector<lv_obj_t*> slots_;        ///< Row slot widgets, by slot index
     std::vector<ssize_t> slot_items_;     ///< Slot -> displayed_ index (-1 = parked)
@@ -167,7 +169,7 @@ class MacrosPanel : public OverlayBase {
     int measured_viewport_h_ = -1; ///< List content height the slot pool was sized for
     int last_leading_ = -1, last_trailing_ = -1;
 
-    // === Per-slot subject pools (grow-only; reclaimed on close) ===
+    // Per-slot subject pools (grow-only; reclaimed on close)
     helix::xml::IndexedSubjectPool name_pool_{"macro_name",
                                               helix::xml::IndexedSubjectPool::Type::String};
     // Descriptions can exceed the 64-char default.
@@ -188,8 +190,9 @@ class MacrosPanel : public OverlayBase {
     helix::MacroParamModal param_modal_;
     std::string pending_dangerous_macro_; ///< Macro awaiting danger confirmation
     std::string pending_run_macro_;       ///< Macro awaiting generic run confirmation
+    std::string pending_held_macro_;      ///< Macro awaiting the print-on-the-bed confirmation
 
-    // === Scalar subjects (registered in init_subjects; NOT reclaimed) ===
+    // Scalar subjects (registered in init_subjects; NOT reclaimed)
     SubjectManager subjects_;
     char status_buf_[64] = {};
     helix::Subject status_subject_{};          ///< "macros_status" (registered; no XML binds it)
@@ -198,10 +201,10 @@ class MacrosPanel : public OverlayBase {
     helix::Subject macro_edit_mode_{};         ///< "macro_edit_mode" (0/1)
     helix::Subject macros_edit_save_hidden_{}; ///< "macros_edit_save_hidden" (1 = Save hidden)
 
-    /// Re-runs rebuild_rows() once macros become available (late discovery /
-    /// reconnect / printer switch). nav_buttons_enabled flips to 1 only after
-    /// hardware is populated on the main thread.
+    /// Re-run rebuild_rows() when macros may have changed: a completed discovery
+    /// pass bumps the hardware generation; nav_buttons_enabled flips on reconnect.
     ObserverGuard nav_enabled_observer_;
+    ObserverGuard hardware_generation_observer_;
 };
 
 /**

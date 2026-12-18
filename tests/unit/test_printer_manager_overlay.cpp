@@ -23,6 +23,7 @@
 #include "../test_helpers/config_test_access.h"
 #include "../test_helpers/printer_manager_overlay_test_access.h"
 #include "../test_helpers/printer_state_test_access.h"
+#include "../test_helpers/toolchanger_test_helper.h"
 #include "accel_sensor_manager.h"
 #include "ams_backend_mock.h"
 #include "ams_state.h"
@@ -31,6 +32,7 @@
 #include "core/update_queue.h"
 #include "filament_sensor_manager.h"
 #include "printer_capabilities_state.h"
+#include "printer_discovery.h"
 #include "printer_manager_chips.h"
 #include "printer_state.h"
 #include "subject_debug_registry.h"
@@ -55,9 +57,7 @@ constexpr const char* kOwnedSubjectName = "pm_name_editing";
 
 } // namespace
 
-// =============================================================================
 // Destructor / Cleanup
-// =============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture,
                  "PrinterManagerOverlay: destructor cleans up initialized subjects",
@@ -139,9 +139,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "PrinterManagerOverlay: destructor safe withou
     lv_obj_delete(sentinel);
 }
 
-// =============================================================================
 // Visibility / Lifecycle State
-// =============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "PrinterManagerOverlay: cleanup sets flag", "[printer_manager]") {
     PrinterManagerOverlay overlay;
@@ -193,9 +191,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
     helix::ConfigTestAccess::active_printer_id(*cfg) = saved_active;
 }
 
-// =============================================================================
 // Name editing: a tap anywhere outside the input commits
-// =============================================================================
 
 TEST_CASE_METHOD(LVGLUITestFixture,
                  "PrinterManagerOverlay: a tap anywhere outside the name input ends the edit",
@@ -235,9 +231,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     destroy_printer_manager_overlay();
 }
 
-// =============================================================================
 // Capability chips
-// =============================================================================
 
 namespace {
 
@@ -293,9 +287,9 @@ class CapabilityChipsFixture : public LVGLUITestFixture {
         settle();
     }
 
-    /// Discovery as the app hands it over: the API's copy, PrinterState and ToolState.
+    /// Discovery as the app hands it over: PrinterState's discovery and ToolState.
     void discover(const nlohmann::json& objects) {
-        api()->hardware().parse_objects(objects);
+        helix::writable_hardware(*api()).parse_objects(objects);
         state().set_hardware(api()->hardware());
         helix::ToolState::instance().init_tools(api()->hardware());
         helix::ui::UpdateQueue::instance().drain();
@@ -408,17 +402,17 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(CapabilityChipsFixture,
                  "PrinterManagerOverlay: chip text follows the printer on every activation",
                  "[printer_manager]") {
-    api()->hardware().set_kinematics("corexy");
+    helix::writable_hardware(*api()).set_kinematics("corexy");
     REQUIRE(show() != nullptr);
     CHECK(text_of("pm_chip_text_kinematics") == "CoreXY");
     CHECK(int_of("pm_has_kinematics") == 1);
 
-    api()->hardware().set_kinematics("cartesian");
+    helix::writable_hardware(*api()).set_kinematics("cartesian");
     get_printer_manager_overlay().on_activate();
     settle();
     CHECK(text_of("pm_chip_text_kinematics") == "Cartesian");
 
-    api()->hardware().set_kinematics("");
+    helix::writable_hardware(*api()).set_kinematics("");
     get_printer_manager_overlay().on_activate();
     settle();
     CHECK(int_of("pm_has_kinematics") == 0);
@@ -427,11 +421,11 @@ TEST_CASE_METHOD(CapabilityChipsFixture,
 TEST_CASE_METHOD(CapabilityChipsFixture,
                  "PrinterManagerOverlay: new discovery while open re-texts the chips",
                  "[printer_manager]") {
-    api()->hardware().set_kinematics("corexy");
+    helix::writable_hardware(*api()).set_kinematics("corexy");
     REQUIRE(show() != nullptr);
     REQUIRE(text_of("pm_chip_text_kinematics") == "CoreXY");
 
-    api()->hardware().set_kinematics("delta");
+    helix::writable_hardware(*api()).set_kinematics("delta");
     state().capabilities_state().bump_hardware_generation();
     settle();
     CHECK(text_of("pm_chip_text_kinematics") == "Delta");
@@ -598,10 +592,9 @@ TEST_CASE_METHOD(CapabilityChipsFixture,
         CHECK(int_of("pm_has_tool_changer") == 0);
     }
     SECTION("a tool changer backend alone is no multi-filament system") {
-        auto mock = std::make_unique<helix::AmsBackendMock>(4);
-        mock->set_operation_delay(0);
-        mock->set_tool_changer_mode(true);
-        ams.set_backend(std::move(mock));
+        auto tc = std::make_unique<helix::test::ToolChangerHelper>(4);
+        tc->feed_status("ready", 0);
+        ams.set_backend(std::move(tc));
         REQUIRE(show() != nullptr);
         CHECK(int_of("pm_has_tool_changer") == 1);
         CHECK(text_of("pm_chip_text_filament_system").empty());

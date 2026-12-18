@@ -3,10 +3,13 @@
 
 #include "ui_system_path_canvas.h"
 
+#include "ui_filament_path_canvas.h"
 #include "ui_filament_path_plan.h"
 #include "ui_fonts.h"
+#include "ui_settings_toolhead.h"
 #include "ui_system_path_plan.h"
 #include "ui_toolhead_badge.h"
+#include "ui_utils.h"
 
 #include "clog_meter_geometry.h"
 #include "display_numbering.h"
@@ -15,6 +18,8 @@
 #include "helix-xml/src/xml/lv_xml_parser.h"
 #include "helix-xml/src/xml/lv_xml_widget.h"
 #include "helix-xml/src/xml/parsers/lv_xml_obj_parser.h"
+#include "helix/ui/text_metrics.h"
+#include "hub_buffer_meter.h"
 #include "lvgl/lvgl.h"
 #include "nozzle_renderer_dispatch.h"
 #include "theme_manager.h"
@@ -26,6 +31,7 @@
 #include <cmath>
 #include <cstring>
 #include <memory>
+#include <string>
 
 using namespace helix::ui::syspath;
 namespace fpath = helix::ui::fpath;
@@ -75,6 +81,8 @@ static void load_theme_colors(SystemPathData* data) {
     data->color_error = theme_manager_get_color("filament_error");
     data->color_bg = theme_manager_get_color("card_bg");
     data->color_accent = helix::ui::tube_accent();
+    data->color_success = theme_manager_get_color("success");
+    data->color_warning = theme_manager_get_color("warning");
     data->toolhead_style = helix::SettingsManager::instance().get_effective_toolhead_style();
 }
 
@@ -90,76 +98,99 @@ static void load_theme_sizes(SystemPathData* data) {
     data->border_radius = LV_MAX(4, space_xs);
     data->extruder_scale = LV_MAX(8, space_md);
     data->space_md = space_md;
+    data->space_xs = space_xs;
 
     const char* font_name = lv_xml_get_const(nullptr, "font_small");
     data->label_font = font_name ? lv_xml_get_font(nullptr, font_name) : &noto_sans_12;
+    data->label_line_h = data->label_font ? lv_font_get_line_height(data->label_font) : 0;
 }
 
-// ============================================================================
 // Drawing Helpers
-// ============================================================================
 
-static void draw_hub_box(lv_layer_t* layer, int32_t cx, int32_t cy, int32_t width, int32_t height,
-                         lv_color_t bg_color, lv_color_t border_color, lv_color_t text_color,
-                         const lv_font_t* font, int32_t radius, const char* label) {
-    // Background
+namespace {
+// A buffer shown in a box: where it sits on its travel and whether it is faulted.
+struct BoxMeter {
+    float position = 0.0f;
+    int fault = 0; // severity: -1 untinted, 0 neutral, 1 warning, 2 danger
+};
+} // namespace
+
+// A box on the path: a hub with its label, and the buffer's meter at its right end when the box
+// carries one. A box too narrow for both keeps the meter; one too short for a line of text
+// (@p labeled false) draws no label.
+static void draw_path_box(lv_layer_t* layer, const SystemPathData* data, int32_t cx, int32_t cy,
+                          int32_t width, int32_t height, lv_color_t bg, const char* label,
+                          bool labeled, const BoxMeter* meter) {
+    const lv_area_t box = {cx - width / 2, cy - height / 2, cx + width / 2, cy + height / 2};
     lv_draw_fill_dsc_t fill_dsc;
     lv_draw_fill_dsc_init(&fill_dsc);
-    fill_dsc.color = bg_color;
-    fill_dsc.radius = radius;
+    fill_dsc.color = bg;
+    fill_dsc.radius = data->border_radius;
+    lv_draw_fill(layer, &fill_dsc, &box);
 
-    lv_area_t box_area = {cx - width / 2, cy - height / 2, cx + width / 2, cy + height / 2};
-    lv_draw_fill(layer, &fill_dsc, &box_area);
-
-    // Border
     lv_draw_border_dsc_t border_dsc;
     lv_draw_border_dsc_init(&border_dsc);
-    border_dsc.color = border_color;
+    border_dsc.color = data->color_hub_border;
     border_dsc.width = 2;
-    border_dsc.radius = radius;
-    lv_draw_border(layer, &border_dsc, &box_area);
+    border_dsc.radius = data->border_radius;
+    lv_draw_border(layer, &border_dsc, &box);
 
-    // Label
-    if (label && label[0] && font) {
-        lv_draw_label_dsc_t label_dsc;
-        lv_draw_label_dsc_init(&label_dsc);
-        label_dsc.color = text_color;
-        label_dsc.font = font;
-        label_dsc.align = LV_TEXT_ALIGN_CENTER;
-        label_dsc.text = label;
-
-        int32_t font_h = lv_font_get_line_height(font);
-        lv_area_t label_area = {cx - width / 2, cy - font_h / 2, cx + width / 2, cy + font_h / 2};
-        lv_draw_label(layer, &label_dsc, &label_area);
+    const lv_font_t* font = data->label_font;
+    const bool has_label = labeled && label && label[0] && font;
+    const int32_t label_w =
+        has_label ? helix::ui::text_width(label, font, 0) + 2 * data->space_xs : 0;
+    lv_area_t label_area = box;
+    if (meter) {
+        const int32_t slot_w = helix::ui::buffer_meter_slot_width(height);
+        const bool side_by_side = has_label && label_w + slot_w <= width;
+        lv_area_t slot = box;
+        if (side_by_side) {
+            slot.x1 = box.x2 - slot_w;
+            label_area.x2 = slot.x1;
+        }
+        helix::ui::draw_buffer_meter(layer, slot, meter->position, meter->fault,
+                                     {data->color_bg, data->color_hub_border, data->color_text,
+                                      data->color_error, data->color_accent, data->color_warning,
+                                      data->color_success});
+        if (!side_by_side)
+            return;
     }
+    if (!has_label)
+        return;
+    lv_draw_label_dsc_t label_dsc;
+    lv_draw_label_dsc_init(&label_dsc);
+    label_dsc.color = data->color_text;
+    label_dsc.font = font;
+    label_dsc.align = LV_TEXT_ALIGN_CENTER;
+    label_dsc.text = label;
+    label_dsc.text_local = 1;
+    const int32_t font_h = lv_font_get_line_height(font);
+    const lv_area_t text_area = {label_area.x1, cy - font_h / 2, label_area.x2, cy + font_h / 2};
+    lv_draw_label(layer, &label_dsc, &text_area);
 }
 
-// A hub's buffer: a labeled box on the output line between the hub and the
-// nozzle, tinted by the buffer severity.
+// A junction's hub box: kHubLabel ("H" when the box is narrow), with the buffer's meter when the
+// hub carries the buffer.
+static void draw_junction_box(lv_layer_t* layer, const SystemPathData* data, int32_t cx, int32_t cy,
+                              int32_t w, int32_t h, lv_color_t bg, bool short_label, bool labeled,
+                              const BoxMeter* meter) {
+    draw_path_box(layer, data, cx, cy, w, h, bg, short_label ? "H" : kHubLabel, labeled, meter);
+}
+
+// A buffer on a route with no hub to carry it: a box holding only its meter.
 static void draw_buffer_box(lv_layer_t* layer, const SystemPathData* data, int32_t cx, int32_t cy,
-                            int32_t box_w, int32_t box_h, int fault, const char* label) {
-    lv_color_t bg = data->color_hub_bg;
-    if (fault > 0) {
-        const auto status = static_cast<helix::ui::ClogMeterStatus>(std::min(fault, 2));
-        bg = lv_color_mix(theme_manager_get_color(helix::ui::buffer_status_token(status)), bg, 85);
-    }
-    draw_hub_box(layer, cx, cy, box_w, box_h, bg, data->color_hub_border, data->color_text,
-                 data->label_font, data->border_radius, label);
+                            int32_t w, int32_t h, const BoxMeter& meter) {
+    draw_path_box(layer, data, cx, cy, w, h, data->color_hub_bg, nullptr, false, &meter);
 }
 
 // The single-toolhead layout's buffer, halfway down the trunk.
 static void draw_trunk_buffer(lv_layer_t* layer, const SystemPathData* data, const SysLayout& L) {
-    const int32_t hub_bottom = L.hub_y + L.hub_h / 2;
-    const int32_t nozzle_top =
-        helix::ui::toolhead_inlet(data->toolhead_style, L.nozzle_y, data->extruder_scale).y;
-    draw_buffer_box(layer, data, L.center_x, hub_bottom + (nozzle_top - hub_bottom) / 2,
-                    data->hub_width * 2 / 3, L.hub_h * 2 / 3, data->buffer_fault,
-                    data->buffer_label);
+    const TrunkBuffer b = trunk_buffer(*data, L);
+    draw_buffer_box(layer, data, L.center_x, b.y, data->hub_width * 2 / 3, b.h,
+                    {data->buffer_position, data->buffer_fault});
 }
 
-// ============================================================================
 // Draw
-// ============================================================================
 // system_path_draw_cb plans every tube and sensor band (plan_overview), paints
 // them with the detail views' painter, then draws the boxes, the box-edge
 // bands, the toolheads and their badges on top.
@@ -200,28 +231,27 @@ static void draw_status_beside_nozzle(lv_layer_t* layer, SystemPathData* data, c
     lv_draw_label(layer, &status_dsc, &status_area);
 }
 
-// Multi-tool hubs: "H" on a MIXED unit's stem, "Hub" on a HUB unit's, each HUB
-// hub with its buffer box below it.
+// Multi-tool boxes: each junction's hub, and the buffer on a lone route.
 static void draw_mini_hubs(lv_layer_t* layer, const SystemPathData* data,
                            const OverviewBoxes& boxes) {
-    for (int i = 0; i < data->unit_count && i < SystemPathData::kMaxUnits; i++) {
-        const HubInfo& hi = boxes.hubs[i];
-        if (!hi.valid)
-            continue;
-        const char* hub_label = hi.short_label ? "H" : "Hub";
-        draw_hub_box(layer, hi.hub_x, hi.mini_hub_y, hi.mini_hub_w, hi.mini_hub_h, hi.hub_bg_color,
-                     data->color_hub_border, data->color_text, data->label_font,
-                     data->border_radius, hub_label);
-        if (hi.buffer_h > 0) {
-            draw_buffer_box(layer, data, hi.hub_x, hi.buffer_y, hi.buffer_w, hi.buffer_h,
-                            data->unit_buffer_fault[i], data->unit_buffer_label[i]);
+    for (const HubInfo& hi : boxes.hubs) {
+        const bool has_buffer = hi.buffer_unit >= 0 && hi.buffer_unit < SystemPathData::kMaxUnits;
+        const BoxMeter meter = has_buffer ? BoxMeter{data->unit_buffer_position[hi.buffer_unit],
+                                                     data->unit_buffer_fault[hi.buffer_unit]}
+                                          : BoxMeter{};
+        if (hi.valid) {
+            draw_junction_box(layer, data, hi.hub_x, hi.mini_hub_y, hi.mini_hub_w, hi.mini_hub_h,
+                              hi.hub_bg_color, hi.short_label, hi.labeled,
+                              hi.buffer_in_hub && has_buffer ? &meter : nullptr);
         }
+        if (hi.buffer_h > 0 && has_buffer)
+            draw_buffer_box(layer, data, hi.hub_x, hi.buffer_y, hi.buffer_w, hi.buffer_h, meter);
     }
 }
 
-// Tool nozzles along the bottom row, then each one's corner badge.
+// Tool nozzles along the bottom row, then each one's badge under it.
 static void draw_tool_row(lv_layer_t* layer, SystemPathData* data, const SysLayout& L) {
-    const int32_t small_scale = small_tool_scale(*data);
+    const int32_t small_scale = L.tool_scale;
     const lv_color_t active = lv_color_hex(data->active_color);
     const int tools = LV_MIN(data->total_tools, SystemPathData::kMaxTools);
     for (int t = 0; t < tools; ++t) {
@@ -230,7 +260,8 @@ static void draw_tool_row(lv_layer_t* layer, SystemPathData* data, const SysLayo
         const int32_t head_x =
             tool_x + helix::ui::toolhead_inlet(data->toolhead_style, L.tools_y, small_scale).dx;
         draw_nozzle_for_style(layer, head_x, L.tools_y,
-                              is_active_tool ? std::optional(active) : std::nullopt, small_scale);
+                              is_active_tool ? std::optional(active) : std::nullopt, small_scale,
+                              LV_OPA_COVER, data->tool_extruders[t]);
     }
     const helix::ui::ToolBadgeLook look = helix::ui::tool_badge_look();
     for (int t = 0; t < tools; ++t) {
@@ -241,7 +272,7 @@ static void draw_tool_row(lv_layer_t* layer, SystemPathData* data, const SysLayo
                 data->toolhead_style,
                 tool_x + helix::ui::toolhead_inlet(data->toolhead_style, L.tools_y, small_scale).dx,
                 L.tools_y, small_scale),
-            data->tool_labels[t]);
+            data->tool_labels[t], helix::ui::kToolRowBadgeCorner);
     }
 }
 
@@ -252,19 +283,122 @@ static void draw_single_nozzle(lv_layer_t* layer, SystemPathData* data, const Sy
     const lv_color_t noz_color =
         bp_active ? lv_color_hex(data->bypass_color) : lv_color_hex(data->active_color);
     const int32_t head_x =
-        L.center_x +
-        helix::ui::toolhead_inlet(data->toolhead_style, L.nozzle_y, data->extruder_scale).dx;
+        L.center_x + helix::ui::toolhead_inlet(data->toolhead_style, L.nozzle_y, L.head_scale).dx;
     draw_nozzle_for_style(layer, head_x, L.nozzle_y,
                           (unit_active || bp_active) ? std::optional(noz_color) : std::nullopt,
-                          data->extruder_scale);
+                          L.head_scale);
 
     // Only when multiple slots feed one toolhead
     if (data->total_tools <= 1 && data->current_tool >= 0) {
-        helix::ui::draw_toolhead_badge(layer, helix::ui::tool_badge_look(),
-                                       helix::ui::toolhead_bounds(data->toolhead_style, head_x,
-                                                                  L.nozzle_y, data->extruder_scale),
-                                       data->current_tool_label);
+        helix::ui::draw_toolhead_badge(
+            layer, helix::ui::tool_badge_look(),
+            helix::ui::toolhead_bounds(data->toolhead_style, head_x, L.nozzle_y, L.head_scale),
+            data->current_tool_label);
     }
+}
+
+// The "+N units" chip over the tubes of the units scrolled off one edge: a pill
+// in the off-page chip's style on the detail page, laid over where their tubes
+// enter so they read as coming from off-screen.
+static void draw_parked_chips(lv_layer_t* layer, SystemPathData* data, const SysLayout& L,
+                              const OverviewBoxes& boxes, const lv_area_t& obj_coords) {
+    for (int side = 0; side < 2; ++side) {
+        data->parked_chip_drawn[side] = false;
+        const ParkedChip& p = boxes.parked[side];
+        const lv_font_t* font = data->label_font;
+        if (!p.present || p.units <= 0 || !font)
+            continue;
+        // "+9 units" where it fits clear of the visible cards' stems, "+9" where it
+        // does not; flush to the edge it stands for.
+        const int32_t pad = data->space_xs * 2;
+        const int32_t h = data->label_line_h + 2 * data->space_xs;
+        const int32_t lo = LV_MAX(L.x_off, p.room_lo);
+        const int32_t hi = LV_MIN(L.x_off + L.width - 1, p.room_hi);
+        const int32_t room = hi - lo + 1;
+        const int32_t span = p.stem_hi - p.stem_lo + 2 * pad;
+        const auto width_of = [&](const std::string& t) {
+            return LV_MAX(helix::ui::text_width(t.c_str(), font, 0) + 2 * pad, span);
+        };
+        const std::string text = fpath::offpage_chip_text(
+            p.units, [&](const std::string& t) { return width_of(t) <= room; });
+        const int32_t w = width_of(text);
+        const int32_t x1 = side > 0 ? LV_MAX(lo, hi - w + 1) : lo;
+        const int32_t y1 = LV_MAX(obj_coords.y1, L.entry_y - data->space_xs);
+        const lv_area_t chip = {x1, y1, x1 + w - 1, y1 + h - 1};
+        fpath::draw_count_pill(layer, chip,
+                               {data->color_hub_bg, data->color_hub_border, data->color_text, font,
+                                data->label_line_h},
+                               text.c_str(), LV_TEXT_ALIGN_CENTER, chip.x1, chip.x2);
+
+        data->parked_chip_area[side] = {chip.x1 - obj_coords.x1, chip.y1 - obj_coords.y1,
+                                        chip.x2 - obj_coords.x1, chip.y2 - obj_coords.y1};
+        data->parked_chip_drawn[side] = true;
+    }
+}
+
+// A tap on a "+N units" chip, or within a finger's reach of it, pages the card
+// row toward the units it stands for.
+static void system_path_click_cb(lv_event_t* e) {
+    lv_obj_t* obj = lv_event_get_target_obj(e);
+    SystemPathData* data = get_data(obj);
+    lv_indev_t* indev = lv_indev_active();
+    if (!data || !data->parked_chip_cb || !indev)
+        return;
+    lv_point_t p;
+    lv_indev_get_point(indev, &p);
+    lv_area_t coords;
+    lv_obj_get_coords(obj, &coords);
+    for (int side = 0; side < 2; ++side) {
+        // The chip's area is kept relative to the widget, so it moves with it.
+        if (data->parked_chip_drawn[side] &&
+            helix::ui::recorded_box_hit(p, data->parked_chip_area[side], {0, 0},
+                                        {coords.x1, coords.y1}, data->space_md,
+                                        helix::ui::kPathFingerPx)) {
+            data->parked_chip_cb(side, data->parked_chip_user_data);
+            return;
+        }
+    }
+}
+
+// A hold on a head opens that head's Colors row. The tool row's heads each name their extruder;
+// the single nozzle is the active tool's. A hold that opens the colors is not also a tap.
+static void system_path_long_press_cb(lv_event_t* e) {
+    lv_obj_t* obj = lv_event_get_target_obj(e);
+    SystemPathData* data = get_data(obj);
+    lv_indev_t* indev = lv_event_get_indev(e);
+    if (!data || !indev || data->unit_count <= 0)
+        return;
+    lv_point_t p;
+    lv_indev_get_point(indev, &p);
+    lv_area_t coords;
+    lv_obj_get_coords(obj, &coords);
+    const SysLayout L = compute_sys_layout(*data, coords);
+
+    std::string extruder;
+    bool on_head = false;
+    if (L.multi_tool) {
+        const int tools = LV_MIN(data->total_tools, SystemPathData::kMaxTools);
+        for (int t = 0; t < tools && !on_head; ++t) {
+            const int32_t head_x =
+                calc_tool_x(t, data->total_tools, L.x_off, L.width) +
+                helix::ui::toolhead_inlet(data->toolhead_style, L.tools_y, L.tool_scale).dx;
+            if (helix::ui::toolhead_hit(data->toolhead_style, p, head_x, L.tools_y, L.tool_scale,
+                                        helix::ui::kToolheadTapMarginPx)) {
+                // A head whose extruder is unknown is not the active tool's.
+                extruder = data->tool_extruders[t];
+                on_head = !extruder.empty();
+                break;
+            }
+        }
+    } else {
+        const int32_t head_x =
+            L.center_x +
+            helix::ui::toolhead_inlet(data->toolhead_style, L.nozzle_y, L.head_scale).dx;
+        on_head = helix::ui::toolhead_hit(data->toolhead_style, p, head_x, L.nozzle_y, L.head_scale,
+                                          helix::ui::kToolheadTapMarginPx);
+    }
+    if (on_head && helix::settings::open_head_colors(extruder))
+        helix::ui::end_press(e);
 }
 
 static void system_path_draw_cb(lv_event_t* e) {
@@ -295,15 +429,21 @@ static void system_path_draw_cb(lv_event_t* e) {
         draw_single_nozzle(layer, data, L);
     fpath::paint_tubes(layer, plan, pal);
 
+    draw_parked_chips(layer, data, L, boxes, obj_coords);
     if (L.multi_tool) {
         draw_mini_hubs(layer, data, boxes);
         fpath::paint_box_bands(layer, plan, pal);
         draw_status_centered(layer, data, L);
     } else {
-        draw_hub_box(layer, L.center_x, L.hub_y, data->hub_width, L.hub_h, boxes.combiner_bg,
-                     data->color_hub_border, data->color_text, data->label_font,
-                     data->border_radius, "Hub");
-        if (data->has_buffer)
+        if (boxes.combiner) {
+            const BoxMeter meter{data->buffer_position, data->buffer_fault};
+            const int32_t w =
+                LV_MAX(data->hub_width, junction_label_w(*data, L.hub_h, boxes.combiner_buffer));
+            draw_junction_box(layer, data, L.center_x, L.hub_y, w, L.hub_h, boxes.combiner_bg,
+                              false, boxes.combiner_labeled,
+                              boxes.combiner_buffer ? &meter : nullptr);
+        }
+        if (data->has_buffer && !boxes.combiner_buffer)
             draw_trunk_buffer(layer, data, L);
         fpath::paint_box_bands(layer, plan, pal);
         draw_status_beside_nozzle(layer, data, L);
@@ -316,9 +456,7 @@ static void system_path_draw_cb(lv_event_t* e) {
                   plan.route_count, plan.band_count);
 }
 
-// ============================================================================
 // Event Handlers
-// ============================================================================
 
 // Bypass spool clicks are handled by the BypassSpoolWidgets overlay the panel
 // places on top of this canvas — see ui_bypass_spool_widget.h.
@@ -331,9 +469,7 @@ static void system_path_delete_cb(lv_event_t* e) {
     }
 }
 
-// ============================================================================
 // XML Widget Interface
-// ============================================================================
 
 static void* system_path_xml_create(lv_xml_parser_state_t* state, const char** attrs) {
     LV_UNUSED(attrs);
@@ -358,11 +494,12 @@ static void* system_path_xml_create(lv_xml_parser_state_t* state, const char** a
     lv_obj_set_scrollable(obj, false);
     lv_obj_set_clickable(obj, true);
 
-    // Register event handlers
     lv_obj_add_event_cb(obj, system_path_draw_cb, LV_EVENT_DRAW_POST, nullptr);
     lv_obj_add_event_cb(obj, system_path_delete_cb, LV_EVENT_DELETE, nullptr);
-    // Click handling on the canvas is no longer needed — bypass clicks are
-    // captured by the BypassSpoolWidgets overlay the panel places on top.
+    // The canvas takes taps only for its "+N units" chips; bypass taps land on the
+    // BypassSpoolWidgets overlay the panel places on top.
+    lv_obj_add_event_cb(obj, system_path_click_cb, LV_EVENT_CLICKED, nullptr);
+    lv_obj_add_event_cb(obj, system_path_long_press_cb, LV_EVENT_LONG_PRESSED, nullptr);
 
     spdlog::debug("[SystemPath] Created widget via XML");
     return obj;
@@ -406,9 +543,7 @@ static void system_path_xml_apply(lv_xml_parser_state_t* state, const char** att
     }
 }
 
-// ============================================================================
 // Public API
-// ============================================================================
 
 void ui_system_path_canvas_register(void) {
     lv_xml_register_widget("system_path_canvas", system_path_xml_create, system_path_xml_apply);
@@ -442,11 +577,12 @@ lv_obj_t* ui_system_path_canvas_create(lv_obj_t* parent) {
     lv_obj_set_scrollable(obj, false);
     lv_obj_set_clickable(obj, true);
 
-    // Register event handlers
     lv_obj_add_event_cb(obj, system_path_draw_cb, LV_EVENT_DRAW_POST, nullptr);
     lv_obj_add_event_cb(obj, system_path_delete_cb, LV_EVENT_DELETE, nullptr);
-    // Click handling on the canvas is no longer needed — bypass clicks are
-    // captured by the BypassSpoolWidgets overlay the panel places on top.
+    // The canvas takes taps only for its "+N units" chips; bypass taps land on the
+    // BypassSpoolWidgets overlay the panel places on top.
+    lv_obj_add_event_cb(obj, system_path_click_cb, LV_EVENT_CLICKED, nullptr);
+    lv_obj_add_event_cb(obj, system_path_long_press_cb, LV_EVENT_LONG_PRESSED, nullptr);
 
     spdlog::debug("[SystemPath] Created widget programmatically");
     return obj;
@@ -536,50 +672,46 @@ void ui_system_path_canvas_set_unit_hub_sensor(lv_obj_t* obj, int unit_index, bo
 }
 
 namespace helix::ui {
-static void copy_label(char* dst, size_t cap, const char* label) {
-    snprintf(dst, cap, "%s", label ? label : "");
-}
-
-void ui_system_path_canvas_set_buffer(lv_obj_t* obj, bool present, int fault, const char* label) {
+void ui_system_path_canvas_set_buffer(lv_obj_t* obj, bool present, int fault, float position) {
     auto* data = get_data(obj);
     if (!data)
         return;
-    char text[sizeof(data->buffer_label)];
-    copy_label(text, sizeof(text), label);
     if (data->has_buffer == present && data->buffer_fault == fault &&
-        strcmp(data->buffer_label, text) == 0)
+        data->buffer_position == position)
         return;
     data->has_buffer = present;
     data->buffer_fault = fault;
-    memcpy(data->buffer_label, text, sizeof(text));
+    data->buffer_position = position;
     lv_obj_invalidate(obj);
 }
 
 void ui_system_path_canvas_set_unit_hub(lv_obj_t* obj, int unit_index, int hub_group, bool present,
-                                        int fault, const char* label) {
+                                        int fault, float position) {
     auto* data = get_data(obj);
     if (!data || unit_index < 0 || unit_index >= SystemPathData::kMaxUnits)
         return;
-    char text[sizeof(data->unit_buffer_label[0])];
-    copy_label(text, sizeof(text), label);
     if (data->unit_hub_group[unit_index] == hub_group &&
         data->unit_has_buffer[unit_index] == present &&
         data->unit_buffer_fault[unit_index] == fault &&
-        strcmp(data->unit_buffer_label[unit_index], text) == 0)
+        data->unit_buffer_position[unit_index] == position)
         return;
     data->unit_hub_group[unit_index] = hub_group;
     data->unit_has_buffer[unit_index] = present;
     data->unit_buffer_fault[unit_index] = fault;
-    memcpy(data->unit_buffer_label[unit_index], text, sizeof(text));
+    data->unit_buffer_position[unit_index] = position;
     lv_obj_invalidate(obj);
 }
 } // namespace helix::ui
 
-void ui_system_path_canvas_set_toolhead_sensor(lv_obj_t* obj, bool has_toolhead_sensor) {
+// NAMESPACE_OK: one of the overview canvas's C setters, beside its siblings
+void ui_system_path_canvas_set_toolhead_sensor(lv_obj_t* obj, bool has_toolhead_sensor,
+                                               bool triggered) {
     auto* data = get_data(obj);
-    if (!data || data->has_toolhead_sensor == has_toolhead_sensor)
+    if (!data || (data->has_toolhead_sensor == has_toolhead_sensor &&
+                  data->toolhead_sensor_triggered == triggered))
         return;
     data->has_toolhead_sensor = has_toolhead_sensor;
+    data->toolhead_sensor_triggered = triggered;
     lv_obj_invalidate(obj);
 }
 
@@ -615,21 +747,32 @@ void ui_system_path_canvas_set_unit_lane(lv_obj_t* obj, int unit_index, int segm
 }
 
 void ui_system_path_canvas_set_unit_tools(lv_obj_t* obj, int unit_index, int tool_count,
-                                          int first_tool, int hub_lanes) {
+                                          int first_tool) {
     auto* data = get_data(obj);
     if (!data || unit_index < 0 || unit_index >= SystemPathData::kMaxUnits)
         return;
     if (data->unit_tool_count[unit_index] == tool_count &&
-        data->unit_first_tool[unit_index] == first_tool &&
-        data->unit_hub_lanes[unit_index] == hub_lanes)
+        data->unit_first_tool[unit_index] == first_tool)
         return;
-    data->unit_hub_lanes[unit_index] = hub_lanes;
     data->unit_tool_count[unit_index] = tool_count;
     data->unit_first_tool[unit_index] = first_tool;
     lv_obj_invalidate(obj);
 }
 
 namespace helix::ui {
+void ui_system_path_canvas_set_tool_lane(lv_obj_t* obj, int tool_index, int segment,
+                                         uint32_t color) {
+    auto* data = get_data(obj);
+    if (!data || tool_index < 0 || tool_index >= SystemPathData::kMaxTools)
+        return;
+    const auto seg = static_cast<helix::PathSegment>(segment);
+    if (data->tool_lane_segment[tool_index] == seg && data->tool_lane_color[tool_index] == color)
+        return;
+    data->tool_lane_segment[tool_index] = seg;
+    data->tool_lane_color[tool_index] = color;
+    lv_obj_invalidate(obj);
+}
+
 void ui_system_path_canvas_set_unit_absent(lv_obj_t* obj, int unit_index, bool absent) {
     auto* data = get_data(obj);
     if (!data || unit_index < 0 || unit_index >= SystemPathData::kMaxUnits)
@@ -659,10 +802,10 @@ void ui_system_path_canvas_set_total_tools(lv_obj_t* obj, int total_tools) {
     if (data->total_tools == clamped)
         return;
     data->total_tools = clamped;
-    if (!data->has_virtual_numbers) {
+    if (!data->has_tool_badges) {
         for (int i = 0; i < data->total_tools; ++i) {
-            snprintf(data->tool_labels[i], sizeof(data->tool_labels[i]), "%c%d",
-                     data->tool_label_prefix, helix::ui::lane_number(i));
+            snprintf(data->tool_labels[i], sizeof(data->tool_labels[i]), "%s",
+                     helix::ui::active_toolhead_badge_label_for_tool(i).c_str());
         }
     }
     lv_obj_invalidate(obj);
@@ -682,11 +825,9 @@ void ui_system_path_canvas_set_current_tool(lv_obj_t* obj, int tool_index) {
         return;
     data->current_tool = tool_index;
     if (tool_index >= 0) {
-        // Single-nozzle mode keeps the AFC lane alias on purpose, and so ignores
-        // tool_label_prefix. With one extruder the three numbering systems cannot
-        // disagree about *which* toolhead is meant (#1229), so the alias is the
-        // only informative number available — an extruder identity here would be
-        // a constant "E0". Multi-nozzle badges go through tool_labels[] instead.
+        // Single-nozzle mode shows the loaded lane's G-code tool: with one
+        // extruder no other head can be meant (#1229), so the lane's alias is the
+        // only informative number. Multi-nozzle badges go through tool_labels[].
         snprintf(data->current_tool_label, sizeof(data->current_tool_label), "%s",
                  helix::ui::tool_label(tool_index).c_str());
     } else {
@@ -695,48 +836,54 @@ void ui_system_path_canvas_set_current_tool(lv_obj_t* obj, int tool_index) {
     lv_obj_invalidate(obj);
 }
 
-void ui_system_path_canvas_set_tool_label_prefix(lv_obj_t* obj, char prefix) {
-    auto* data = get_data(obj);
-    if (!data || prefix == '\0' || data->tool_label_prefix == prefix)
-        return;
-    data->tool_label_prefix = prefix;
-    // Reformat in place: the numbers can be unchanged while the letter flips,
-    // and set_tool_virtual_numbers() short-circuits on unchanged numbers.
-    for (int i = 0; i < SystemPathData::kMaxTools; ++i) {
-        const int n =
-            data->has_virtual_numbers ? data->tool_virtual_number[i] : helix::ui::lane_number(i);
-        snprintf(data->tool_labels[i], sizeof(data->tool_labels[i]), "%c%d", prefix, n);
-    }
-    lv_obj_invalidate(obj);
-}
-
-void ui_system_path_canvas_set_tool_virtual_numbers(lv_obj_t* obj, const int* numbers, int count) {
+void ui_system_path_canvas_set_tool_badges(lv_obj_t* obj, const char* const* badges, int count) {
     auto* data = get_data(obj);
     if (!data)
         return;
-    int n = LV_MIN(count, SystemPathData::kMaxTools);
-    bool changed = (data->has_virtual_numbers != (n > 0));
-    if (!changed) {
-        for (int i = 0; i < n && !changed; ++i) {
-            if (data->tool_virtual_number[i] != numbers[i])
-                changed = true;
+    const int n = LV_MIN(count, SystemPathData::kMaxTools);
+    bool changed = (data->has_tool_badges != (n > 0));
+    for (int i = 0; i < SystemPathData::kMaxTools; ++i) {
+        char next[sizeof(data->tool_labels[0])] = {};
+        if (badges && i < n && badges[i])
+            snprintf(next, sizeof(next), "%s", badges[i]);
+        else
+            snprintf(next, sizeof(next), "%s",
+                     helix::ui::active_toolhead_badge_label_for_tool(i).c_str());
+        if (strcmp(next, data->tool_labels[i]) != 0) {
+            memcpy(data->tool_labels[i], next, sizeof(next));
+            changed = true;
         }
     }
-    if (!changed)
+    data->has_tool_badges = (n > 0);
+    if (changed)
+        lv_obj_invalidate(obj);
+}
+
+void ui_system_path_canvas_set_tool_extruders(lv_obj_t* obj,
+                                              const std::vector<std::string>& extruders) {
+    auto* data = get_data(obj);
+    if (!data)
         return;
-    const char prefix = data->tool_label_prefix;
-    for (int i = 0; i < n; ++i) {
-        data->tool_virtual_number[i] = numbers[i];
-        snprintf(data->tool_labels[i], sizeof(data->tool_labels[i]), "%c%d", prefix, numbers[i]);
+    bool changed = false;
+    for (int i = 0; i < SystemPathData::kMaxTools; ++i) {
+        const std::string& next =
+            i < static_cast<int>(extruders.size()) ? extruders[static_cast<size_t>(i)] : "";
+        if (data->tool_extruders[i] != next) {
+            data->tool_extruders[i] = next;
+            changed = true;
+        }
     }
-    // Clear remaining entries
-    for (int i = n; i < SystemPathData::kMaxTools; ++i) {
-        const int fallback_n = helix::ui::lane_number(i);
-        data->tool_virtual_number[i] = fallback_n;
-        snprintf(data->tool_labels[i], sizeof(data->tool_labels[i]), "%c%d", prefix, fallback_n);
-    }
-    data->has_virtual_numbers = (n > 0);
-    lv_obj_invalidate(obj);
+    if (changed)
+        lv_obj_invalidate(obj);
+}
+
+void ui_system_path_canvas_get_tool_badge(lv_obj_t* obj, int tool, char* out, size_t out_size) {
+    if (!out || out_size == 0)
+        return;
+    out[0] = '\0';
+    const auto* data = get_data(obj);
+    if (data && tool >= 0 && tool < SystemPathData::kMaxTools)
+        snprintf(out, out_size, "%s", data->tool_labels[tool]);
 }
 
 void ui_system_path_canvas_set_bypass_has_spool(lv_obj_t* obj, bool has_spool) {
@@ -774,6 +921,17 @@ bool ui_system_path_canvas_get_bypass_merge_pos(lv_obj_t* obj, int32_t* cx_out, 
     }
     return true;
 }
+
+namespace helix::ui {
+void ui_system_path_canvas_set_parked_chip_callback(lv_obj_t* obj,
+                                                    void (*cb)(int side, void* user_data),
+                                                    void* user_data) {
+    if (auto* data = get_data(obj)) {
+        data->parked_chip_cb = cb;
+        data->parked_chip_user_data = user_data;
+    }
+}
+} // namespace helix::ui
 
 void ui_system_path_canvas_refresh(lv_obj_t* obj) {
     lv_obj_invalidate(obj);

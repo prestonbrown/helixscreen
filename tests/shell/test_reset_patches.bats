@@ -104,8 +104,7 @@ declared_libhv_files() {
     # file is about.
     #
     # Asserted against `make -n` output rather than the makefile text. The target
-    # used to name reset-patches as a prerequisite and now invokes it as an
-    # ordered sub-make, because `make -jN reapply-patches` is free to run two
+    # invokes reset-patches as an ordered sub-make, not a prerequisite, because `make -jN reapply-patches` is free to run two
     # prerequisites concurrently and the apply half rewrites the very files the
     # reset half is restoring. Both spellings satisfy the invariant, so only the
     # resulting order is worth pinning.

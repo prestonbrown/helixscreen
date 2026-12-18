@@ -193,7 +193,6 @@ helix_gpu_lib_open(const char* soname) { // NAMESPACE_OK: Implib.so calls it by 
         return lib;
     }
     spdlog::error("[GpuLibs] Called into {} which does not load; its functions fail", soname);
-    missing_library_handle();
     return reference_sentinel();
 }
 

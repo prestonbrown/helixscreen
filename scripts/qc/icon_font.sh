@@ -6,9 +6,7 @@
 # assignment through qc_trigger_re.
 # shellcheck disable=SC2034,SC2154
 
-# ====================================================================
 # Icon Font Validation
-# ====================================================================
 qc_icon_font() {
   local EXIT_CODE=0
 SECTION_START=$(date +%s)

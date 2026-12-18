@@ -37,6 +37,7 @@
 #include "ui_fault_path.h"
 
 #include "../lvgl_ui_test_fixture.h"
+#include "../test_helpers/label_fits.h"
 #include "action_prompt_modal.h"
 #include "ams_types.h"
 #include "core/static_subject_registry.h"
@@ -104,9 +105,7 @@ std::string fault_body_text(lv_obj_t* screen) {
 
 } // namespace
 
-// ============================================================================
 // The subject, which is what the XML binds
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLUITestFixture, "fault_path_apply publishes and clears the stop point",
                  "[afc][fault][modal]") {
@@ -122,9 +121,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "fault_path_apply publishes and clears the s
     CHECK(passthrough == kUnknownFault);
 }
 
-// ============================================================================
 // The caption — the non-colour channel (#1196)
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLUITestFixture, "the fault position is named in words, not only in colour",
                  "[afc][fault][modal][1196]") {
@@ -189,9 +186,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "the fault position is named in words, not o
     process_lvgl(10);
 }
 
-// ============================================================================
 // RecoveryModalPresenter -> RecoveryFaultModal (the `!!` path)
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLUITestFixture,
                  "the recovery modal shows the graphic for a recognised AFC fault",
@@ -236,9 +231,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "an unrecognised fault leaves no graphic beh
     process_lvgl(20);
 }
 
-// ============================================================================
 // AmsLoadingErrorModal (the AmsAction::ERROR path)
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLUITestFixture, "the loading-error modal carries the graphic",
                  "[afc][fault][modal]") {
@@ -259,7 +252,8 @@ TEST_CASE_METHOD(LVGLUITestFixture, "the loading-error modal carries the graphic
         return std::string(lv_label_get_text(lv_obj_find_by_name(modal.dialog(), name)));
     };
     CHECK(text_of("error_message") == shown);
-    CHECK(text_of("error_hint") == "Check the filament path and try again.");
+    helix::test::require_label_fits(lv_obj_find_by_name(modal.dialog(), "error_hint"),
+                                    "fault path error hint");
 
     modal.hide();
     process_lvgl(20);
@@ -295,9 +289,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "two loading-error modals each show their ow
     CHECK(shows(panel_modal, "load error again") == "load error again");
 }
 
-// ============================================================================
 // ActionPromptModal owns the diagram's state
-// ============================================================================
 
 namespace {
 

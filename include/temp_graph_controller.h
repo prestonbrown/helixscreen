@@ -23,6 +23,7 @@
 
 #include "async_lifetime_guard.h"
 #include "core/observer_guard.h"
+#include "temp_graph_palette.h"
 
 #include <chrono>
 #include <cstdint>
@@ -34,34 +35,7 @@ namespace helix {
 
 class IMoonrakerClient;
 
-// ============================================================================
-// Color palette — shared across all temp graph consumers
-// ============================================================================
-
-static constexpr int kTempGraphPaletteSize = 8;
-
-/// Nord-inspired palette: nozzle red, bed cyan, chamber green, then 5 more.
-///
-/// Deliberately theme-invariant, like the object_color_* palette. These encode
-/// *which sensor a line belongs to*, so they have to stay mutually
-/// distinguishable; semantic theme slots cannot promise that, and on Nord's
-/// light palette primary, info and focus are all #5E81AC, which would draw
-/// three series in one color. Theme-following belongs to the surfaces behind
-/// the data (the graph background reads screen_bg), not to the series.
-///
-/// This array is the only definition. Anything needing a series color indexes
-/// it rather than repeating a literal.
-extern const lv_color_t kTempGraphSeriesColors[kTempGraphPaletteSize];
-
-/// Series color at @p index as 0xRRGGBB, wrapping the palette.
-///
-/// Sensor config is persisted as JSON ints, so the lv_color_t -> hex
-/// conversion lives here instead of being re-inlined at each call site.
-uint32_t temp_graph_series_hex(int index);
-
-// ============================================================================
 // Configuration types
-// ============================================================================
 
 /**
  * @brief Describes a single temperature series to display
@@ -80,6 +54,9 @@ struct TempGraphSeriesSpec {
     bool show_target = false; ///< Whether this heater has a controllable target
     std::string
         display_name; ///< Label shown in the graph legend; falls back to klipper_name when empty
+    /// Drawn (true) or kept with its history but hidden (false); set_series_visible()
+    /// changes it.
+    bool visible = true;
 };
 
 /**
@@ -91,13 +68,17 @@ struct TempGraphControllerConfig {
     uint32_t initial_features = TEMP_GRAPH_FEATURE_LINES | TEMP_GRAPH_FEATURE_TARGET_LINES |
                                 TEMP_GRAPH_FEATURE_Y_AXIS | TEMP_GRAPH_FEATURE_X_AXIS |
                                 TEMP_GRAPH_FEATURE_GRADIENTS;
-    TempGraphScaleParams scale_params{};     ///< Y-axis auto-scaling parameters
+    TempGraphScaleParams scale_params{}; ///< Y-axis auto-scaling parameters
+    float y_axis_increment = 0.0f;       ///< degrees between Y labels; 0 picks 25 or 50 by range
+    bool grid_on_y_ticks = false;        ///< horizontal grid under the Y labels, not 5 divisions
+    bool time_grid = true;               ///< vertical grid under the time ticks
     std::vector<TempGraphSeriesSpec> series; ///< Series to display
+    /// The clock live samples are stamped with, in milliseconds since the
+    /// epoch. Empty means the wall clock.
+    std::function<int64_t()> now_ms;
 };
 
-// ============================================================================
 // Controller
-// ============================================================================
 
 /**
  * @brief Manages a temperature graph's full lifecycle
@@ -249,9 +230,11 @@ class TempGraphController {
     /// Rename the series for @p klipper_name in the legend; no-op when absent.
     void set_series_name(const std::string& klipper_name, const std::string& display_name);
 
-  private:
-    friend class TempGraphControllerTestAccess;
+    /// Draw series @p klipper_name, or keep it hidden while it goes on recording.
+    /// Survives a rebuild of the graph.
+    void set_series_visible(const std::string& klipper_name, bool visible);
 
+  private:
     /// Per-series runtime state (extends the spec with observer handles)
     struct SeriesState {
         std::string klipper_name;
@@ -268,11 +251,7 @@ class TempGraphController {
         SubjectLifetime lifetime;
     };
 
-    std::function<int64_t()> now_ms_fn_ = [] {
-        return std::chrono::duration_cast<std::chrono::milliseconds>(
-                   std::chrono::system_clock::now().time_since_epoch())
-            .count();
-    };
+    std::function<int64_t()> now_ms_fn_; ///< The config's clock, else the wall clock
 
     void create_graph();
     void setup_series();
@@ -322,8 +301,8 @@ class TempGraphController {
     /**
      * @brief Drops the attach-time sample push while reattach_observers() runs.
      *
-     * observe<int>() attaches with lv_subject_add_observer_obj(), which
-     * fires the observer once immediately — but that fire only *queues* the
+     * observe<int>() attaches with lv_subject_add_observer(), which
+     * fires the observer once immediately, but that fire only *queues* the
      * handler (core/observer_factory.h), so it lands in UpdateQueue and runs on a
      * later process_pending tick. On reconnect the subjects still hold their
      * pre-disconnect values, so that deferred fire would stamp a stale

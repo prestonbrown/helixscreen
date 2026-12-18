@@ -19,6 +19,7 @@ typedef enum {
     CONSOLE_CMD_TAP,      // a = x, b = y, panel coordinates
     CONSOLE_CMD_DOWN,     // a = x, b = y: a new finger lands, the previous one (if any) lifts
     CONSOLE_CMD_UP,       // every finger lifts
+    CONSOLE_CMD_OTA,      // a = channel: 0 stable, 1 beta, 2 dev
 } console_cmd_kind;
 
 typedef struct {
@@ -67,6 +68,15 @@ static inline console_cmd console_parse_line(const char* line) {
         cmd.kind = CONSOLE_CMD_STACK;
     } else if (strcmp(line, "up") == 0) {
         cmd.kind = CONSOLE_CMD_UP;
+    } else if (strcmp(line, "ota stable") == 0) {
+        cmd.kind = CONSOLE_CMD_OTA;
+        cmd.a = 0;
+    } else if (strcmp(line, "ota beta") == 0) {
+        cmd.kind = CONSOLE_CMD_OTA;
+        cmd.a = 1;
+    } else if (strcmp(line, "ota dev") == 0) {
+        cmd.kind = CONSOLE_CMD_OTA;
+        cmd.a = 2;
     } else if (strncmp(line, "snapline", 8) == 0) {
         const char* p = line + 8;
         if (console_parse_number(&p, CONSOLE_SNAPLINE_MAX, &cmd.a) && *p == '\0') {

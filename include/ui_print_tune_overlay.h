@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include "ui_widget_ref.h"
+
 #include "core/observer_factory.h"
 #include "core/static_panel_registry.h"
 #include "core/subject.h"
@@ -50,6 +52,33 @@ class PrintTuneOverlay : public OverlayBase {
               helix::PrinterState& printer_state);
 
     /**
+     * @brief Make the tune subjects, callbacks and live readouts work without the overlay
+     *
+     * A Tune section embedded in another view (Print Status's inline Tune)
+     * binds the same subjects and callbacks; call this before that view's XML
+     * is created. Idempotent: the overlay opening later reuses the same
+     * subjects, and callbacks and observers are replaced, never stacked.
+     *
+     * @param parent_screen Where the pressure-advance tuner opens from the section
+     */
+    void prepare_inline(helix::IMoonrakerAPI* api, helix::PrinterState& printer_state,
+                        lv_obj_t* parent_screen);
+
+    /**
+     * @brief An inline Tune section is showing
+     *
+     * Re-syncs the readouts and starts a tuning session (the Z-offset travel
+     * guard measures from here). @p section's Z indicator, if it has one,
+     * follows adjustments until the section is deleted or deactivate_inline()
+     * is called. The live readouts follow the printer while the section or
+     * the overlay shows.
+     */
+    void activate_inline(lv_obj_t* section);
+
+    /// No inline Tune section is showing any more.
+    void deactivate_inline();
+
+    /**
      * @brief Handle reset button click - resets speed/flow to 100%
      */
     void handle_reset();
@@ -83,15 +112,6 @@ class PrintTuneOverlay : public OverlayBase {
     void handle_z_adjust(int direction);
 
     /**
-     * @brief Update Z-offset icons based on printer kinematics
-     *
-     * Sets appropriate icons for CoreXY (bed moves) vs Cartesian (head moves).
-     *
-     * @param panel The tune panel widget
-     */
-    void update_z_offset_icons(lv_obj_t* panel);
-
-    /**
      * @brief Adjust speed by a delta and send G-code
      * @param delta Speed change in percent (e.g. -10, -5, -1, +1, +5, +10)
      */
@@ -108,6 +128,9 @@ class PrintTuneOverlay : public OverlayBase {
 
     /// Open the pressure-advance tuner, when a tuning print is running.
     void handle_open_pa_tuner();
+
+    /// Whether a pressure-advance tuning run is going, for the Tuner button.
+    void set_pa_session_active(bool active);
 
     /// Re-render the PA readout from the printer's reported value.
     void update_pa_display();
@@ -141,7 +164,7 @@ class PrintTuneOverlay : public OverlayBase {
     }
 
     //
-    // === OverlayBase Interface ===
+    // OverlayBase Interface
     //
 
     /**
@@ -176,27 +199,37 @@ class PrintTuneOverlay : public OverlayBase {
     void on_deactivating(DeactivateReason reason) override;
 
   protected:
-    /// Drops the observers create() set up; the next open observes again.
+    /// The overlay's tree is gone: its observers go unless an inline section
+    /// still shows the readouts.
     void on_ui_destroyed() override;
 
   private:
     void setup_panel();
+    void install_observers();
     void release_observers();
+    /// Install or remove the observers by whether the overlay or an inline
+    /// section shows.
+    void update_observers();
     /// Renders the speed/flow headlines and their live readouts, led by
     /// whichever units the speed/flow preference picks.
     void update_display();
     void sync_to_state();
 
     //
-    // === Dependencies ===
+    // Dependencies
     //
 
     helix::IMoonrakerAPI* api_ = nullptr;
 
     helix::PrinterState* printer_state_ = nullptr;
 
+    /// The inline Tune section while it shows; cleared when deleted.
+    helix::ui::WidgetRef inline_root_;
+    /// The overlay is on screen (on_activate() .. on_deactivating()).
+    bool overlay_active_ = false;
+
     //
-    // === Subject Management ===
+    // Subject Management
     //
 
     SubjectManager subjects_;
@@ -212,6 +245,8 @@ class PrintTuneOverlay : public OverlayBase {
     /// and every selection wrote all four. The XML compares against it with
     /// bind_style_if (CLAUDE.md rule 7).
     helix::Subject z_step_selected_subject_{};
+    /// The selected step in microns: what zooms the Z adjuster's tape.
+    helix::Subject z_step_microns_subject_{};
 
     /// Which z-offset the direction buttons drive: 0 machine-wide, 1 the active
     /// tool's own. Only meaningful on a tool changer — see helix::tool_offsets.
@@ -223,8 +258,6 @@ class PrintTuneOverlay : public OverlayBase {
     /// Label for the tool button ("T1"). Not tool_badge_text: that one is
     /// deliberately index-only, sized for a disc overlaid on the nozzle glyph.
     helix::Subject tune_z_tool_label_subject_{};
-    helix::Subject z_closer_icon_subject_{};  ///< Icon name for closer button (kinematic-aware)
-    helix::Subject z_farther_icon_subject_{}; ///< Icon name for farther button (kinematic-aware)
 
     /// The active extruder's reported K ("0.0420"), and whether a tuning
     /// print is running that the tuner could be reopened for.
@@ -240,8 +273,6 @@ class PrintTuneOverlay : public OverlayBase {
     char tune_speed_buf_[32] = "100%";
     char tune_flow_buf_[32] = "100%";
     char tune_z_offset_buf_[16] = "0.000mm";
-    char z_closer_icon_buf_[24] = "arrow_down";
-    char z_farther_icon_buf_[24] = "arrow_up";
     char tune_actual_speed_buf_[32] = "";
     char tune_actual_flow_buf_[32] = "";
     // Carries a translated position label and its offset value together
@@ -255,7 +286,7 @@ class PrintTuneOverlay : public OverlayBase {
     char tune_z_tool_label_buf_[64] = "Tool 1";
 
     //
-    // === State ===
+    // State
     //
 
     // Z-offset step table and travel guard live in helix::zoffset
@@ -270,7 +301,7 @@ class PrintTuneOverlay : public OverlayBase {
     int flow_percent_ = 100;
 
     //
-    // === Observers ===
+    // Observers
     //
 
     ObserverGuard speed_observer_;
@@ -281,6 +312,8 @@ class PrintTuneOverlay : public OverlayBase {
     ObserverGuard extruder_vel_observer_;
     ObserverGuard units_observer_;
     ObserverGuard pa_observer_;
+    ObserverGuard pending_z_observer_;
+    ObserverGuard per_head_z_observer_;
 };
 
 /// Lazy singleton; shared by the XML event callbacks and the panels that open it.

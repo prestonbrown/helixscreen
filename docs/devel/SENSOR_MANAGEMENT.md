@@ -41,7 +41,7 @@ Two things share the word "sensor". The managers consume **Klipper** objects, co
 | `include/printer_hardware.h` | `PrinterHardware::is_ams_sensor()`: hides filament sensors an AMS backend owns |
 | `src/ui/wizard/ui_wizard_filament_sensor_select.cpp` | First-run wizard step that assigns the RUNOUT role |
 | `src/ui/filament/ui_filament_runout_handler.cpp` | Runout guidance modal |
-| `src/ui/panel_widgets/thermistor_widget.cpp`, `humidity_widget.cpp`, `width_sensor_widget.cpp`, `filament_sensor_widget.cpp` | Home-panel widgets |
+| `src/ui/panel_widgets/thermistor_widget.cpp`, `unit_tile_widget.cpp` (humidity, width), `filament_sensor_widget.cpp` | Home-panel widgets |
 
 Each manager has a matching `*_types.h` header (`filament_sensor_types.h`, `humidity_sensor_types.h`, `load_cell_types.h`, ...) holding its role and type enums and the string conversions used for persistence and display.
 
@@ -272,7 +272,7 @@ Every fan-out walks it, so a manager listed here gets all of them with no furthe
 | `src/printer/status_dispatch.cpp#dispatch_status_frame` | `update_from_status()` for every frame |
 | `src/api/moonraker_discovery_sequence.cpp#build_subscription_objects` | `extra_subscriptions()` |
 | `src/ui/settings/ui_settings_sensors.cpp` | one Settings section per manager with a `settings_section` |
-| `src/system/telemetry_manager.cpp` | per-manager `sensor_count()` |
+| `src/diagnostics/telemetry_manager.cpp` | per-manager `sensor_count()` |
 
 Discovery is unconditional: an empty hardware list is what clears the previous printer's sensors on a printer switch.
 
@@ -298,10 +298,10 @@ All values are integers so XML can bind them. Fixed-name subjects register globa
 | `chamber_humidity`, `dryer_humidity` | Humidity | % x 10, -1 when no enabled sensor holds the role |
 | `chamber_pressure` | Humidity | Pa (hPa x 100), -1 when unavailable |
 | `probe_last_z`, `probe_z_offset` | Probe | microns, microns |
-| `filament_width_diameter`, `filament_diameter_text` | Width | microns, string (`"--"` default) |
+| `filament_width_diameter` | Width | microns |
 | `input_door_check` | Input | 0/1, the door-check setting |
 
-The count subjects double as hardware gates: `src/ui/home/panel_widget_registry.cpp` names `temp_sensor_count`, `filament_sensor_count`, `humidity_sensor_count` and `width_sensor_count` as `hardware_gate_subject`s, and `ui_xml/sensors_overlay.xml` hides each section with `bind_flag_if_eq ... ref_value="0"`.
+The count subjects double as hardware gates: `src/layout/panel_widget_registry.cpp` names `temp_sensor_count`, `filament_sensor_count`, `humidity_sensor_count` and `width_sensor_count` as `hardware_gate_subject`s, and `ui_xml/sensors_overlay.xml` hides each section with `bind_flag_if_eq ... ref_value="0"`.
 
 Each manager exposes `subjects_lifetime()`. Pass it as the fourth argument of `observe<int>()` for any observer that can outlive the manager's teardown, as `src/ui/settings/ui_settings_sensors.cpp#watch` does with the revision subject.
 
@@ -432,7 +432,7 @@ static const std::vector<HumiditySensorChip> chips = {
 
 Prefixes carry the trailing space so `aht20 ` never matches `aht20_f heater_box1`. Only BME280 reports pressure. Each chip is a `TypeSpec` in `Options::types`, so the chip index the table returns is the entry's `type`.
 
-Roles are CHAMBER and DRYER (exclusive, not offered in Settings), auto-assigned in `on_discovered()` to the first sensor whose name contains `chamber` or `dryer`. The humidity home widget turns `chamber_humidity` into the `chamber_humidity_text` string subject it binds. Happy Hare's dryer and the QIDI box read these chips' status directly through their AMS backends; see the backend docs.
+Roles are CHAMBER and DRYER (exclusive, not offered in Settings), auto-assigned in `on_discovered()` to the first sensor whose name contains `chamber` or `dryer`. The humidity home tile (`UnitTileWidget`) formats `chamber_humidity` into its own per-tile value subject. Happy Hare's dryer and the QIDI box read these chips' status directly through their AMS backends; see the backend docs.
 
 
 ## On/off Inputs
@@ -473,7 +473,7 @@ Tests: `[input_sensors]` in `tests/unit/test_input_sensor_manager.cpp` (default 
 
 ## Probe, Accelerometer, Width and Load Cell
 
-**Probe.** The object table matches exact object names (`probe`, `bltouch`, `smart_effector`, `cartographer`, `beacon`) and the `probe_eddy_current <name>` prefix; the config-only `load_cell_probe` and `dockable_probe` sections describe the generic `probe` object, so beside it they type it (a load cell) and supply its `z_offset` rather than adding a sensor. One physical probe often registers several objects: Klipper's `bltouch`, `smart_effector` and `probe_eddy_current`, Beacon and the Cartographer plugin all also register the generic `probe`. `AliasRule` (`src/sensors/probe_sensor_manager.cpp`) keeps only the most specific object (and drops an eddy object beside a named scanner), and both `on_discovered()` and `extra_subscriptions()` go through it, so such a printer has one probe sensor, subscribed once. `on_discovered()` auto-assigns Z_PROBE when exactly one probe remains and none holds it; a saved `probe_sensors` role, applied by `load_settings()` afterwards, overrides that, including a saved role of none. Settings shows a probe's role as text and does not offer a dropdown (`offered` is false), so a printer with two genuinely distinct probes and no saved choice reads -1 on the probe subjects. `set_probe_type_override()` lets the printer database retype a generic `probe` as the real hardware; `PrinterState` calls it after detection.
+**Probe.** The object table matches exact object names (`probe`, `bltouch`, `smart_effector`, `cartographer`, `beacon`) and the `probe_eddy_current <name>` prefix; the config-only `load_cell_probe` and `dockable_probe` sections describe the generic `probe` object, so beside it they type it (a load cell) and supply its `z_offset` rather than adding a sensor. A section that says `register_as_probe: False` registers no `probe` object, so it stays a sensor of its own (a K2 Plus load cell beside a Cartographer). One physical probe often registers several objects: Klipper's `bltouch`, `smart_effector` and `probe_eddy_current`, Beacon and the Cartographer plugin all also register the generic `probe`. `AliasRule` (`src/sensors/probe_sensor_manager.cpp`) keeps only the most specific object (and drops an eddy object beside a named scanner), and both `on_discovered()` and `extra_subscriptions()` go through it, so such a printer has one probe sensor, subscribed once. `on_discovered()` auto-assigns Z_PROBE, when none holds it, to the only probe, or among several to the one behind Klipper's `probe` object: that object when it is kept, else the one probe object it aliases, skipping a section that says `register_as_probe: False`. A saved `probe_sensors` role, applied by `load_settings()` afterwards, replaces that role. Every consumer that asks "which probe" calls `active_probe()` (`include/probe_sensor_manager.h#active_probe`), and the Z offset reading and `probe_z_offset` follow the same pick: the enabled Z_PROBE holder, else the sensor behind `probe`, else the only sensor, else none; never the first of `get_sensors()`. A role the user chose, including none, overrides the automatic one; a stored role the user never set does not, so a stored none (no `role_user_set`) leaves the fallback to pick that probe. Settings shows a probe's role as text and does not offer a dropdown (`offered` is false), so a printer with two genuinely distinct probes, no `probe` object and no saved choice reads -1 on the probe subjects. `set_probe_type_override()` lets the printer database retype a generic `probe` as the real hardware; `PrinterState` calls it after detection.
 
 ### Probe status keys
 
@@ -492,7 +492,7 @@ The last column omits `z_offset`, which HelixScreen requests on every probe obje
 | `probe_eddy_current <name>` | `Klipper3d/klipper: klippy/extras/probe_eddy_current.py#PrinterEddyProbe.get_status` (`ProbeCommandHelper`, built without `query_endstop`) | same four keys; `last_query` stays `false` because `QUERY_PROBE` is rejected | yes, the same object | own object: `last_z_result` |
 | `probe_eddy_current <name>` | `KalicoCrew/kalico: klippy/extras/probe_eddy_current.py#PrinterEddyProbe` | none (not listed) | yes, a `PrinterProbe` wrapper | seen as plain `probe` |
 | `beacon` | `beacon3d/beacon_klipper: beacon.py#BeaconProbe.get_status` | `last_sample`, `last_received_sample`, `last_z_result`, `last_probe_position`, `last_probe_result`, `last_offset_result`, `last_poke_result`, `model` | yes when `register_as_probe` (default for the unnamed sensor); its status is `{"name": "beacon"}` only (`BeaconProbeWrapper.get_status`) | `beacon`: `last_z_result` |
-| `cartographer` | `Cartographer3D/cartographer3d-plugin: src/cartographer/core.py#PrinterCartographer.get_status` | `scan`, `touch`, `mcu`; `scan`/`touch` each hold `current_model`, `models`, `last_z_result` (`Cartographer3D/cartographer3d-plugin: src/cartographer/probe/scan_mode.py`, `Cartographer3D/cartographer3d-plugin: src/cartographer/probe/touch_mode.py`) | yes when `register_as_probe` (default `true`); `Cartographer3D/cartographer3d-plugin: src/cartographer/adapters/klipper/probe.py#get_status` returns `name`, `last_query` (int 0/1), `last_z_result`, `last_probe_position` | `probe`: `last_query`, `last_z_result` |
+| `cartographer` | `Cartographer3D/cartographer3d-plugin: src/cartographer/core.py#PrinterCartographer.get_status` | `scan`, `touch`, `mcu`; `scan`/`touch` each hold `current_model`, `models`, `last_z_result` (`Cartographer3D/cartographer3d-plugin: src/cartographer/probe/scan_mode.py`, `Cartographer3D/cartographer3d-plugin: src/cartographer/probe/touch_mode.py`) | yes when `register_as_probe` (default `true`); `Cartographer3D/cartographer3d-plugin: src/cartographer/adapters/klipper/probe.py#get_status` returns `name`, `last_query` (int 0/1), `last_z_result`, `last_probe_position` | `probe`: `last_query`, `last_z_result`; `cartographer`: `touch` (its `current_model`, for touch homing) |
 | `cartographer` | `Cartographer3D/cartographer-klipper: cartographer.py` (v1 module, section `[cartographer]`) | `last_sample`, `model` | yes, but that wrapper has no `get_status` | nothing useful |
 | `scanner` | `Cartographer3D/cartographer-klipper: scanner.py#Scanner.get_status` (section `[scanner]`) | `last_sample`, `last_received_sample`, `model` | yes, `ScannerWrapper.get_status`: `name`, `last_z_result` | not parsed; seen as plain `probe` |
 | `probe_eddy_ng <name>` | `vvuk/eddy-ng: probe_eddy_ng.py#ProbeEddy.get_status` | `ProbeCommandHelper` keys plus `home_trigger_height`, `tap_offset`, `last_tap_z`, ... | yes, the same object | not parsed; seen as plain `probe` |
@@ -500,6 +500,7 @@ The last column omits `z_offset`, which HelixScreen requests on every probe obje
 Klicky has no module: it is a plain `[probe]` with dock macros, and `on_discovered()` retypes it from the macros.
 
 - **`last_z_result`** is set only by the `PROBE` command. Klipper stores the toolhead Z at trigger (`bed_z + z_offset`, marked deprecated in `cmd_PROBE`); Kalico and the Cartographer plugin store the Z their probe run returns; Beacon stores trigger Z minus the probe's `z_offset`.
+- **Touch homing.** A probe set up to find Z by touching the bed with the nozzle sets the nozzle height itself, so calibration offers no Z offset step (`include/probe_touch_z.h`, one row per probe): a Cartographer whose `touch.current_model` is not `none` (a touch model exists once `CARTOGRAPHER_TOUCH_CALIBRATE` has run), and a Beacon whose `[beacon]` section says `home_method: contact`. `ProbeSensorManager::z_probe_sets_z_by_touch()` answers for the Z probe.
 - **`last_query`** is the result of the last `QUERY_PROBE`, not a live endstop state; nothing publishes a live one. It drives `probe_triggered`. Klipper and Kalico publish a bool, the Cartographer plugin an int.
 - **`z_offset`** is not published by any mainline, Kalico, Beacon or Cartographer module. The Creality K1 and K2 forks publish it and update it live through `Z_OFFSET_APPLY_PROBE`; the QIDI fork publishes it with `x_offset` and `y_offset` as static config values. It is requested on every probe object: Klipper answers a requested key the module lacks with `null` (`Klipper3d/klipper: klippy/webhooks.py#_do_query` fills it with `res.get(ri, None)`), which keeps the seed `on_discovered()` read from the config section, and a number replaces it. The Flashforge firmware's `null` is that fill, not a published field. Creality's Ender-3 V3 and Elegoo have no public Klipper source to check.
 - A null or absent field never overwrites state.
@@ -507,7 +508,7 @@ Klicky has no module: it is a plain `[probe]` with dock macros, and `on_discover
 
 **Accelerometer.** Found only in `configfile.config` sections, through `Scope::SectionOnly` rows and `rediscover_on_config` (`adxl345`, `adxl345 bed`, `lis2dw hotend`, ...). A `beacon` section with `accel_scale` or `accel_axes_map` adds Beacon's onboard LIS2DW. The role INPUT_SHAPER backs `is_sensor_available(AccelSensorRole::INPUT_SHAPER)`.
 
-**Width.** Klipper allows one of each width-sensor module, so the names are fixed (`tsl1401cl`, `hall`). The first sensor is auto-assigned FLOW_COMPENSATION; `get_flow_compensation_diameter()` reads it. `filament_diameter_text` is pre-formatted for the width widget.
+**Width.** Klipper allows one of each width-sensor module, so the names are fixed (`tsl1401cl`, `hall`). The first sensor is auto-assigned FLOW_COMPENSATION; `get_flow_compensation_diameter()` reads it. The width home tile (`UnitTileWidget`) formats `filament_width_diameter` into its own per-tile value subject.
 
 **Load cell.** Auto-assigns SPOOL_WEIGHT by name, or to a lone load cell. `has_spool_weight_load_cell()` is what `src/printer/consumption_sink.cpp` asks before trusting load-cell spool weight. Load cells have no `config_key`.
 
@@ -564,7 +565,7 @@ A manager customizes its rows by overriding `row()` (a display name, a live stat
 | First-run wizard (`WizardFilamentSensorSelectStep`) | non-AMS filament sensors; assigns RUNOUT |
 | Runout guidance modal (`FilamentRunoutHandler`) | `has_real_runout()` on pause, `filament_any_runout` to auto-close |
 | Print status panel and `filament_sensor_indicator.xml` | `filament_runout_detected`, `filament_runout_scoped`, `filament_sensor_count` |
-| Home widgets | thermistor (per-sensor temp subjects), humidity (`chamber_humidity`), width (`filament_diameter_text`), filament sensor |
+| Home widgets | thermistor (per-sensor temp subjects), humidity (`chamber_humidity`), width (`filament_width_diameter`), filament sensor |
 | Temp graph, temperature history | `TemperatureSensorManager` sensor list and per-sensor subjects |
 | Telemetry | per-manager `sensor_count()` |
 
@@ -604,7 +605,7 @@ Add a row to `kRows` in `src/printer/hardware_object_table.cpp` (or a chip to `h
 4. **Register** the manager in `src/sensors/sensor_manager.cpp`: one line. Subject init, discovery, the configfile pass (when `rediscover_on_config` is set), the status fan-out, subscriptions, telemetry and the Settings section's subjects all follow.
 5. **Settings section.** Add a `setting_group` to `ui_xml/sensors_overlay.xml` gated on the manager's count subject, with a `<repeat count="sensor_<slug>_row_count">` of `sensor_row` (`role_options` in `Options::roles` order if roles are offered).
 6. **Source lists.** A new `.cpp` under `src/` goes into `firmware/helixscreen-esp32/components/helixapp/app_srcs.txt` (or `app_srcs_excluded.txt` with a reason).
-7. **Home widget**, if any: a `hardware_gate_subject` in `src/ui/home/panel_widget_registry.cpp` (see [PANEL_WIDGET_GUIDE.md](PANEL_WIDGET_GUIDE.md)).
+7. **Home widget**, if any: a `hardware_gate_subject` in `src/layout/panel_widget_registry.cpp` (see [PANEL_WIDGET_GUIDE.md](PANEL_WIDGET_GUIDE.md)).
 8. **Mock.** Add the objects and an initial status to the mock client so `--test` shows the category.
 9. **Tests.** A tagged test that discovers the new names, feeds a status frame, and round-trips settings if it persists.
 

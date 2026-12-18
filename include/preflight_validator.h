@@ -20,6 +20,8 @@ struct ToolCheck {
     bool material_ok = true;
     enum class Severity { Ok, ColorMismatch, MaterialMismatch, EmptySlot, UnknownMaterial };
     Severity severity = Severity::Ok;
+    /// An EmptySlot whose lane cannot be judged: the slot's unavailable_reason.
+    std::string reason;
 };
 
 /// A material the file names for a slot that has none set, which one tap can

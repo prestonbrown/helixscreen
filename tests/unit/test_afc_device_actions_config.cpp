@@ -3,19 +3,22 @@
 
 /**
  * @file test_afc_device_actions_config.cpp
- * @brief Unit tests for AFC config-backed device actions (Phase 3)
+ * @brief Unit tests for AFC config-backed device actions
  *
  * Tests for AFC configuration file integration with device actions:
  * - Hub & Cutter settings (from AFC.cfg)
- * - Tip Forming settings (from AFC_Macro_Vars.cfg)
  * - Purge & Wipe settings (from AFC.cfg [AFC] poop/wipe + [AFC_poop] purge_length)
  * - Purge/wipe toggles via G-code (AFC_TOGGLE_MACRO)
  * - Tip forming section visibility based on TipMethod
  */
 
+#include "../lvgl_test_fixture.h"
 #include "afc_config_manager.h"
 #include "ams_backend_afc.h"
 #include "ams_types.h"
+#include "moonraker_api_mock.h"
+#include "moonraker_client_mock.h"
+#include "printer_state.h"
 #include "test_helpers/afc_test_access.h"
 
 #include <algorithm>
@@ -45,15 +48,6 @@ afc_bowden_length: 450
 assisted_retract: False
 )";
 
-// Sample AFC_Macro_Vars.cfg content for tests
-static const char* kSampleMacroVarsCfg = R"(
-[gcode_macro AFC_MacroVars]
-variable_ramming_volume: 20
-variable_unloading_speed_start: 80
-variable_cooling_tube_length: 15
-variable_cooling_tube_retraction: 35
-)";
-
 namespace helix {
 
 /**
@@ -69,20 +63,13 @@ class AmsBackendAfcConfigHelper {
         return AfcTestAccess::afc_config(backend).get();
     }
 
-    static AfcConfigManager* get_macro_vars_config(AmsBackendAfc& backend) {
-        return AfcTestAccess::macro_vars_config(backend).get();
-    }
-
     static void create_configs(AmsBackendAfc& backend) {
         AfcTestAccess::afc_config(backend) = std::make_unique<AfcConfigManager>(nullptr);
-        AfcTestAccess::macro_vars_config(backend) = std::make_unique<AfcConfigManager>(nullptr);
     }
 
     static void load_test_configs(AmsBackendAfc& backend) {
         create_configs(backend);
         AfcTestAccess::afc_config(backend)->load_from_string(kSampleAfcCfg, "AFC/AFC.cfg");
-        AfcTestAccess::macro_vars_config(backend)->load_from_string(kSampleMacroVarsCfg,
-                                                                    "AFC/AFC_Macro_Vars.cfg");
         AfcTestAccess::configs_loaded(backend) = true;
     }
 
@@ -108,15 +95,10 @@ static const DeviceSection* find_section(const std::vector<DeviceSection>& secti
     return it != sections.end() ? &(*it) : nullptr;
 }
 
-// =============================================================================
 // Device Sections Tests
-// =============================================================================
 
-TEST_CASE("Device sections with default tip method (CUT) hide tip_forming",
-          "[ams][afc][device_actions][config]") {
+TEST_CASE("AFC device sections", "[ams][afc][device_actions][config]") {
     AmsBackendAfc backend(nullptr, nullptr);
-
-    // Default tip_method is CUT, so tip_forming should be filtered out
     auto sections = backend.get_device_sections();
 
     SECTION("toolhead section present") {
@@ -133,16 +115,15 @@ TEST_CASE("Device sections with default tip method (CUT) hide tip_forming",
         CHECK(hub->display_order == 4);
     }
 
-    SECTION("tip_forming section hidden when tip_method is CUT") {
-        auto* tip = find_section(sections, "tip_forming");
-        CHECK(tip == nullptr);
+    SECTION("no tip forming section: the tip forming tuner edits [AFC_form_tip]") {
+        CHECK(find_section(sections, "tip_forming") == nullptr);
     }
 
     SECTION("purge section present") {
         auto* purge = find_section(sections, "purge");
         REQUIRE(purge != nullptr);
         CHECK(purge->label == "Purge & Wipe");
-        CHECK(purge->display_order == 6);
+        CHECK(purge->display_order == 5);
     }
 
     SECTION("original sections still present (renamed: calibration+led -> setup)") {
@@ -156,30 +137,7 @@ TEST_CASE("Device sections with default tip method (CUT) hide tip_forming",
     }
 }
 
-TEST_CASE("Device sections show tip_forming when tip_method is TIP_FORM",
-          "[ams][afc][device_actions][config]") {
-    AmsBackendAfc backend(nullptr, nullptr);
-    AmsBackendAfcConfigHelper::set_tip_method(backend, TipMethod::TIP_FORM);
-
-    auto sections = backend.get_device_sections();
-
-    SECTION("tip_forming section visible") {
-        auto* tip = find_section(sections, "tip_forming");
-        REQUIRE(tip != nullptr);
-        CHECK(tip->label == "Tip Forming");
-        CHECK(tip->display_order == 5);
-    }
-
-    SECTION("other sections still present") {
-        CHECK(find_section(sections, "hub") != nullptr);
-        CHECK(find_section(sections, "purge") != nullptr);
-        CHECK(find_section(sections, "setup") != nullptr);
-    }
-}
-
-// =============================================================================
 // Hub Actions Tests
-// =============================================================================
 
 TEST_CASE("Hub actions present when config loaded", "[ams][afc][device_actions][config]") {
     AmsBackendAfc backend(nullptr, nullptr);
@@ -265,61 +223,69 @@ TEST_CASE("Hub actions disabled when config not loaded", "[ams][afc][device_acti
     }
 }
 
-// =============================================================================
-// Tip Forming Actions Tests
-// =============================================================================
+namespace {
 
-TEST_CASE("Tip forming actions read macro vars", "[ams][afc][device_actions][config]") {
-    AmsBackendAfc backend(nullptr, nullptr);
-    AmsBackendAfcConfigHelper::load_test_configs(backend);
-    // Tip forming actions are exposed only while tip forming is the active
-    // method — the same condition that shows the tip_forming section.
-    AmsBackendAfcConfigHelper::set_tip_method(backend, TipMethod::TIP_FORM);
+/// A backend whose AFC.cfg was fetched from a mock printer.
+struct ConfigFetchFixture : LVGLTestFixture {
+    MoonrakerClientMock client{MoonrakerClientMock::PrinterType::VORON_24};
+    helix::PrinterState state;
+    std::unique_ptr<MoonrakerAPIMock> api;
+    AmsBackendAfc backend{nullptr, nullptr};
 
-    auto actions = backend.get_device_actions();
-
-    SECTION("ramming_volume reads correct value") {
-        auto* action = find_action(actions, "ramming_volume");
-        REQUIRE(action != nullptr);
-        CHECK(action->type == ActionType::SLIDER);
-        CHECK(action->section == "tip_forming");
-        CHECK(action->enabled == true);
-        REQUIRE(action->current_value.has_value());
-        CHECK(std::any_cast<float>(action->current_value) == Catch::Approx(20.0f));
+    ConfigFetchFixture() {
+        state.init_subjects(false);
+        api = std::make_unique<MoonrakerAPIMock>(client, state);
+        // A config root holding other files: AFC's own answer 404.
+        api->transfers_mock().set_config_files({{"printer.cfg", "[printer]\n"}});
     }
 
-    SECTION("unloading_speed_start reads correct value") {
-        auto* action = find_action(actions, "unloading_speed_start");
-        REQUIRE(action != nullptr);
-        CHECK(action->type == ActionType::SLIDER);
-        CHECK(action->unit == "mm/s");
-        CHECK(action->max_value == Catch::Approx(200.0f));
-        REQUIRE(action->current_value.has_value());
-        CHECK(std::any_cast<float>(action->current_value) == Catch::Approx(80.0f));
+    std::vector<DeviceAction> fetch() {
+        AfcTestAccess::afc_config(backend) = std::make_unique<AfcConfigManager>(api.get());
+        AfcTestAccess::afc_config(backend)->load("AFC/AFC.cfg", nullptr);
+        AmsBackendAfcConfigHelper::set_configs_loaded(backend, true);
+        return backend.get_device_actions();
     }
 
-    SECTION("cooling_tube_length reads correct value") {
-        auto* action = find_action(actions, "cooling_tube_length");
-        REQUIRE(action != nullptr);
-        CHECK(action->type == ActionType::SLIDER);
-        CHECK(action->unit == "mm");
-        REQUIRE(action->current_value.has_value());
-        CHECK(std::any_cast<float>(action->current_value) == Catch::Approx(15.0f));
+    [[nodiscard]] size_t downloads_of(const std::string& path) const {
+        const auto& all = api->transfers_mock().config_downloads();
+        return static_cast<size_t>(std::count(all.begin(), all.end(), path));
     }
+};
 
-    SECTION("cooling_tube_retraction reads correct value") {
-        auto* action = find_action(actions, "cooling_tube_retraction");
-        REQUIRE(action != nullptr);
-        CHECK(action->type == ActionType::SLIDER);
-        CHECK(action->unit == "mm");
-        REQUIRE(action->current_value.has_value());
-        CHECK(std::any_cast<float>(action->current_value) == Catch::Approx(35.0f));
+constexpr const char* kConfigBackedIds[] = {
+    "hub_cut_enabled", "hub_cut_dist", "hub_bowden_length", "assisted_retract",
+    "purge_enabled",   "purge_length", "brush_enabled"};
+
+} // namespace
+
+TEST_CASE_METHOD(ConfigFetchFixture, "A printer with no AFC.cfg drops the settings it would hold",
+                 "[ams][afc][device_actions][config]") {
+    // COSMOS keeps AFC's config read-only beside Klipper's: the fetch finds no file.
+    const auto actions = fetch();
+
+    CHECK(downloads_of("AFC/AFC.cfg") == 1);
+    size_t present = 0;
+    for (const char* id : kConfigBackedIds) {
+        present += find_action(actions, id) != nullptr ? 1 : 0;
     }
+    CHECK(present == 0);
+    // Actions that need no config file stay.
+    CHECK(find_action(actions, "calibration_wizard") != nullptr);
 }
 
-// =============================================================================
-// Purge Actions Tests — now read from afc_config_ [AFC] and [AFC_poop]
-// =============================================================================
+TEST_CASE_METHOD(ConfigFetchFixture,
+                 "A failed AFC.cfg fetch is retried once, then its settings say so",
+                 "[ams][afc][device_actions][config]") {
+    api->transfers_mock().set_config_file_error("AFC/AFC.cfg",
+                                                MoonrakerError::timeout("download_file", 5000));
+    const auto actions = fetch();
+
+    CHECK(downloads_of("AFC/AFC.cfg") == 2);
+    const auto* purge = find_action(actions, "purge_length");
+    REQUIRE(purge != nullptr);
+    CHECK_FALSE(purge->enabled);
+    CHECK(purge->disable_reason == "Could not read the AFC config");
+}
 
 TEST_CASE("Purge actions read from AFC config", "[ams][afc][device_actions][config]") {
     AmsBackendAfc backend(nullptr, nullptr);
@@ -357,65 +323,13 @@ TEST_CASE("Purge actions read from AFC config", "[ams][afc][device_actions][conf
     }
 }
 
-// =============================================================================
 // Execute Hub Toggle Tests
-// =============================================================================
 
-TEST_CASE("Execute hub toggle modifies config", "[ams][afc][device_actions][config]") {
+// Purge and Brush Toggle Tests
+
+TEST_CASE("Purge and brush toggles send G-code", "[ams][afc][device_actions][config]") {
     AmsBackendAfc backend(nullptr, nullptr);
     AmsBackendAfcConfigHelper::load_test_configs(backend);
-
-    SECTION("toggle hub_cut_enabled to false") {
-        auto result = backend.execute_device_action("hub_cut_enabled", std::any(false));
-        CHECK(result.success());
-
-        // Verify config was modified
-        auto* cfg = AmsBackendAfcConfigHelper::get_afc_config(backend);
-        REQUIRE(cfg != nullptr);
-        CHECK(cfg->parser().get_bool("AFC_hub Turtle_1", "cut", true) == false);
-        CHECK(cfg->has_unsaved_changes());
-    }
-
-    SECTION("toggle assisted_retract to true") {
-        auto result = backend.execute_device_action("assisted_retract", std::any(true));
-        CHECK(result.success());
-
-        auto* cfg = AmsBackendAfcConfigHelper::get_afc_config(backend);
-        REQUIRE(cfg != nullptr);
-        CHECK(cfg->parser().get_bool("AFC_hub Turtle_1", "assisted_retract", false) == true);
-        CHECK(cfg->has_unsaved_changes());
-    }
-}
-
-// =============================================================================
-// Execute Macro Var Slider Tests
-// =============================================================================
-
-TEST_CASE("Execute macro var slider modifies config", "[ams][afc][device_actions][config]") {
-    AmsBackendAfc backend(nullptr, nullptr);
-    AmsBackendAfcConfigHelper::load_test_configs(backend);
-    // The tip-forming sliders are offered, and so run, only while tip forming is the method.
-    AmsBackendAfcConfigHelper::set_tip_method(backend, TipMethod::TIP_FORM);
-
-    SECTION("change ramming_volume") {
-        auto result = backend.execute_device_action("ramming_volume", std::any(45.0f));
-        CHECK(result.success());
-
-        auto* cfg = AmsBackendAfcConfigHelper::get_macro_vars_config(backend);
-        REQUIRE(cfg != nullptr);
-        CHECK(cfg->parser().get_float("gcode_macro AFC_MacroVars", "variable_ramming_volume",
-                                      0.0f) == Catch::Approx(45.0f));
-        CHECK(cfg->has_unsaved_changes());
-    }
-
-    SECTION("change purge_length edits afc_config_ AFC_poop section") {
-        auto result = backend.execute_device_action("purge_length", std::any(150.0f));
-        CHECK(result.success());
-
-        auto* cfg = AmsBackendAfcConfigHelper::get_afc_config(backend);
-        REQUIRE(cfg != nullptr);
-        CHECK(cfg->parser().get_float("AFC_poop", "purge_length", 0.0f) == Catch::Approx(150.0f));
-    }
 
     SECTION("purge_enabled sends G-code (always succeeds without config)") {
         // purge_enabled now uses AFC_TOGGLE_MACRO G-code, not config edits
@@ -430,16 +344,11 @@ TEST_CASE("Execute macro var slider modifies config", "[ams][afc][device_actions
     }
 }
 
-// =============================================================================
 // Config Values Match Parser Tests
-// =============================================================================
 
 TEST_CASE("Config sections show correct values from parser", "[ams][afc][device_actions][config]") {
     AmsBackendAfc backend(nullptr, nullptr);
     AmsBackendAfcConfigHelper::create_configs(backend);
-    // The macro-var SECTION below reads tip forming actions, exposed only
-    // while tip forming is the active method.
-    AmsBackendAfcConfigHelper::set_tip_method(backend, TipMethod::TIP_FORM);
 
     // Load custom config with different values
     const char* custom_afc = R"(
@@ -457,17 +366,7 @@ afc_bowden_length: 600
 assisted_retract: True
 )";
 
-    const char* custom_macros = R"(
-[gcode_macro AFC_MacroVars]
-variable_ramming_volume: 55
-variable_unloading_speed_start: 120
-variable_cooling_tube_length: 25
-variable_cooling_tube_retraction: 40
-)";
-
     AmsBackendAfcConfigHelper::get_afc_config(backend)->load_from_string(custom_afc, "AFC/AFC.cfg");
-    AmsBackendAfcConfigHelper::get_macro_vars_config(backend)->load_from_string(
-        custom_macros, "AFC/AFC_Macro_Vars.cfg");
     AmsBackendAfcConfigHelper::set_configs_loaded(backend, true);
 
     auto actions = backend.get_device_actions();
@@ -490,24 +389,6 @@ variable_cooling_tube_retraction: 40
         CHECK(std::any_cast<bool>(retract->current_value) == true);
     }
 
-    SECTION("macro var values reflect custom config") {
-        auto* ramming = find_action(actions, "ramming_volume");
-        REQUIRE(ramming != nullptr);
-        CHECK(std::any_cast<float>(ramming->current_value) == Catch::Approx(55.0f));
-
-        auto* speed = find_action(actions, "unloading_speed_start");
-        REQUIRE(speed != nullptr);
-        CHECK(std::any_cast<float>(speed->current_value) == Catch::Approx(120.0f));
-
-        auto* tube_len = find_action(actions, "cooling_tube_length");
-        REQUIRE(tube_len != nullptr);
-        CHECK(std::any_cast<float>(tube_len->current_value) == Catch::Approx(25.0f));
-
-        auto* tube_ret = find_action(actions, "cooling_tube_retraction");
-        REQUIRE(tube_ret != nullptr);
-        CHECK(std::any_cast<float>(tube_ret->current_value) == Catch::Approx(40.0f));
-    }
-
     SECTION("purge values reflect custom AFC config") {
         auto* purge_en = find_action(actions, "purge_enabled");
         REQUIRE(purge_en != nullptr);
@@ -523,9 +404,7 @@ variable_cooling_tube_retraction: 40
     }
 }
 
-// =============================================================================
 // Error Handling Tests
-// =============================================================================
 
 TEST_CASE("Config actions fail gracefully when config not loaded",
           "[ams][afc][device_actions][config]") {
@@ -534,11 +413,6 @@ TEST_CASE("Config actions fail gracefully when config not loaded",
 
     SECTION("hub toggle fails") {
         auto result = backend.execute_device_action("hub_cut_enabled", std::any(true));
-        CHECK_FALSE(result.success());
-    }
-
-    SECTION("macro var slider fails") {
-        auto result = backend.execute_device_action("ramming_volume", std::any(30.0f));
         CHECK_FALSE(result.success());
     }
 
@@ -554,29 +428,35 @@ TEST_CASE("Config actions fail gracefully when config not loaded",
     }
 }
 
-TEST_CASE("Hub slider action modifies config", "[ams][afc][device_actions][config]") {
+TEST_CASE("AFC tip method follows AFC.cfg, and is none when it does not load",
+          "[ams][afc][device_actions][config][tip_method]") {
     AmsBackendAfc backend(nullptr, nullptr);
-    AmsBackendAfcConfigHelper::load_test_configs(backend);
+    CHECK(backend.get_system_info().tip_method == TipMethod::NONE); // before AFC.cfg
 
-    SECTION("change hub_cut_dist") {
-        auto result = backend.execute_device_action("hub_cut_dist", std::any(65.0f));
-        CHECK(result.success());
-
-        auto* cfg = AmsBackendAfcConfigHelper::get_afc_config(backend);
-        REQUIRE(cfg != nullptr);
-        CHECK(cfg->parser().get_float("AFC_hub Turtle_1", "cut_dist", 0.0f) ==
-              Catch::Approx(65.0f));
-        CHECK(cfg->has_unsaved_changes());
+    struct Case {
+        const char* name;
+        const char* cfg;
+        TipMethod want;
+    };
+    const Case cases[] = {
+        {"tool_cut", "[AFC]\ntool_cut: True\nform_tip: False\n", TipMethod::CUT},
+        {"hub cut", "[AFC]\ntool_cut: False\n[AFC_hub Turtle_1]\ncut: True\n", TipMethod::CUT},
+        {"form_tip", "[AFC]\ntool_cut: False\nform_tip: True\n", TipMethod::TIP_FORM},
+        {"cut wins over form_tip", "[AFC]\ntool_cut: True\nform_tip: True\n", TipMethod::CUT},
+        {"both off", "[AFC]\ntool_cut: False\nform_tip: False\n", TipMethod::NONE},
+    };
+    for (const Case& c : cases) {
+        AmsBackendAfcConfigHelper::set_tip_method(backend, TipMethod::CUT);
+        AmsBackendAfcConfigHelper::create_configs(backend);
+        AfcTestAccess::afc_config(backend)->load_from_string(c.cfg, "AFC/AFC.cfg");
+        AfcTestAccess::update_tip_method_from_config(backend);
+        CAPTURE(c.name);
+        CHECK(backend.get_system_info().tip_method == c.want);
     }
 
-    SECTION("change hub_bowden_length") {
-        auto result = backend.execute_device_action("hub_bowden_length", std::any(800.0f));
-        CHECK(result.success());
-
-        auto* cfg = AmsBackendAfcConfigHelper::get_afc_config(backend);
-        REQUIRE(cfg != nullptr);
-        CHECK(cfg->parser().get_float("AFC_hub Turtle_1", "afc_bowden_length", 0.0f) ==
-              Catch::Approx(800.0f));
-        CHECK(cfg->has_unsaved_changes());
-    }
+    // A failed load: the method is unknown again.
+    AmsBackendAfcConfigHelper::set_tip_method(backend, TipMethod::CUT);
+    AmsBackendAfcConfigHelper::create_configs(backend);
+    AfcTestAccess::update_tip_method_from_config(backend);
+    CHECK(backend.get_system_info().tip_method == TipMethod::NONE);
 }

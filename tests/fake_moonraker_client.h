@@ -187,6 +187,18 @@ class FakeMoonrakerClient : public helix::IMoonrakerClient {
     /// How many times disconnect() was called.
     int disconnect_calls = 0;
 
+    /// How many times discover_printer() was called.
+    int discover_calls = 0;
+
+    /// The last set_auto_reconnect() value.
+    bool auto_reconnect = true;
+
+    /// How many times force_reconnect() was called.
+    int force_reconnect_calls = 0;
+
+    /// The last set_connection_timeout() value; 0 before any.
+    uint32_t connection_timeout_ms = 0;
+
     /// Deliver @p msg to every handler registered for @p method. As on the real
     /// client, register_notify_update() subscribers also get notify_status_update
     /// and notify_filelist_changed.
@@ -217,8 +229,7 @@ class FakeMoonrakerClient : public helix::IMoonrakerClient {
     /// The callbacks a consumer installed through set_on_hardware_discovered() and
     /// set_on_discovery_complete(). Empty until installed.
     std::function<void(const helix::PrinterDiscovery&)> on_hardware_discovered;
-    std::function<void(const helix::PrinterDiscovery&, const nlohmann::json&)>
-        on_discovery_complete;
+    helix::DiscoveryCompleteCallback on_discovery_complete;
 
     /// Every (method, handler) subscription still live, sorted. Take one before
     /// attaching a feature and compare after detaching it: equal means the feature
@@ -354,31 +365,47 @@ class FakeMoonrakerClient : public helix::IMoonrakerClient {
     const std::string& get_last_url() const override {
         return last_url_;
     }
-    void set_auto_reconnect(bool) override {}
-    int gcode_script(const std::string&) override {
+    void set_auto_reconnect(bool enabled) override {
+        auto_reconnect = enabled;
+    }
+    void set_connection_callbacks(helix::SharedCallback<void()> on_connected,
+                                  helix::SharedCallback<void()> on_disconnected) override {
+        on_connected_ = std::move(on_connected);
+        on_disconnected_ = std::move(on_disconnected);
+    }
+    int gcode_script(const std::string& script) override {
+        gcode_scripts.push_back(script);
         return 0;
     }
-    void get_gcode_store(int count, std::function<void(const std::vector<GcodeStoreEntry>&)>,
+    /// Every gcode_script() sent, oldest first.
+    std::vector<std::string> gcode_scripts;
+    void get_gcode_store(int count,
+                         std::function<void(const std::vector<GcodeStoreEntry>&)> on_success,
                          helix::SharedCallback<void(const MoonrakerError&)>) override {
         last_gcode_store_count = count;
+        last_gcode_store_cb = std::move(on_success);
     }
     /// The entry count the most recent get_gcode_store() asked for, or -1 if none was asked.
     int last_gcode_store_count = -1;
+    /// The most recent get_gcode_store() success callback, for a test to answer.
+    std::function<void(const std::vector<GcodeStoreEntry>&)> last_gcode_store_cb;
     void get_temperature_store(std::function<void(const TemperatureStore&)>,
                                helix::SharedCallback<void(const MoonrakerError&)>) override {}
     void discover_printer(helix::SharedCallback<void()>,
-                          helix::SharedCallback<void(const std::string&)>) override {}
+                          helix::SharedCallback<void(const std::string&)>) override {
+        ++discover_calls;
+    }
     helix::PrinterDiscovery hardware() const override {
         return {};
     }
     void parse_objects(const nlohmann::json&) override {}
     void clear_discovery_cache() override {}
+    void set_non_tool_extruders(std::vector<std::string>) override {}
     void
     set_on_hardware_discovered(std::function<void(const helix::PrinterDiscovery&)> cb) override {
         on_hardware_discovered = std::move(cb);
     }
-    void set_on_discovery_complete(
-        std::function<void(const helix::PrinterDiscovery&, const nlohmann::json&)> cb) override {
+    void set_on_discovery_complete(helix::DiscoveryCompleteCallback cb) override {
         on_discovery_complete = std::move(cb);
     }
     void set_bed_mesh_callback(helix::SharedCallback<void(const nlohmann::json&)>) override {}
@@ -401,7 +428,9 @@ class FakeMoonrakerClient : public helix::IMoonrakerClient {
     bool remove_connected_observer(const std::string&) override {
         return false;
     }
-    void force_reconnect() override {}
+    void force_reconnect() override {
+        ++force_reconnect_calls;
+    }
     void register_event_handler(helix::MoonrakerEventCallback) override {}
     void suppress_disconnect_modal(uint32_t) override {}
     bool is_disconnect_modal_suppressed() const override {
@@ -412,7 +441,9 @@ class FakeMoonrakerClient : public helix::IMoonrakerClient {
     }
     void set_state_change_callback(
         std::function<void(helix::ConnectionState, helix::ConnectionState)>) override {}
-    void set_connection_timeout(uint32_t) override {}
+    void set_connection_timeout(uint32_t timeout_ms) override {
+        connection_timeout_ms = timeout_ms;
+    }
     void set_default_request_timeout(uint32_t) override {}
     void configure_timeouts(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t) override {}
     void process_timeouts() override {}

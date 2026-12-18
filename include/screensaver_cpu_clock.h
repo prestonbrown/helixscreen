@@ -27,4 +27,8 @@ CpuSample read_process_cpu_clock();
 /// The steady clock in nanoseconds: CpuSample::wall_ns without the CPU read.
 uint64_t read_steady_clock_ns();
 
+/// CPU time the calling thread has used, in nanoseconds (CLOCK_THREAD_CPUTIME_ID): the
+/// cost of work on one thread, whatever else the board was doing meanwhile.
+uint64_t read_thread_cpu_ns();
+
 } // namespace helix::ui

@@ -51,20 +51,20 @@ The installer puts HelixScreen in `~/.local/share/helixscreen` and adds **HelixS
 
 ### Installing from a downloaded package
 
-If you downloaded `helixscreen-x86-desktop-<version>.tar.gz` from the [releases page](https://github.com/prestonbrown/helixscreen/releases), the installer installs that package and downloads nothing. Extract it and run the installer inside it:
+If you downloaded `helixscreen-x86-desktop.zip` from the [releases page](https://github.com/prestonbrown/helixscreen/releases), the installer installs that package and downloads nothing. Extract it and run the installer inside it:
 
 ```bash
-tar -xzf helixscreen-x86-desktop-*.tar.gz
+unzip helixscreen-x86-desktop.zip -d helixscreen
 ./helixscreen/install.sh --desktop
 ```
 
 Or hand the archive to any copy of the installer:
 
 ```bash
-./install.sh --desktop helixscreen-x86-desktop-<version>.tar.gz
+./install.sh --desktop helixscreen-x86-desktop.zip
 ```
 
-The installer copies the package into `~/.local/share/helixscreen`, so you can delete the extracted folder and the archive afterwards. A kiosk package (`helixscreen-x86-<version>.tar.gz`) is refused, with a message saying so.
+The installer copies the package into `~/.local/share/helixscreen`, so you can delete the extracted folder and the archive afterwards. A kiosk package (`helixscreen-x86.zip`) is refused, with a message saying so.
 
 ## First launch
 
@@ -90,14 +90,16 @@ To skip typing the address, or to point a second window at another printer, give
 
 ### Window size
 
-The window opens at 800x480, the size of a typical printer touchscreen. Pick another size with `-s`, either a size name or exact pixels:
+The window opens at 800x480, the size of a typical printer touchscreen. Resize it like any other window, by dragging an edge or corner or by maximizing it, and the layout adapts to the new size the same way it does on a printer's screen. Make it taller than it is wide and the portrait layout takes over. The window can't be made smaller than 272x272. While a dialog or the on-screen keyboard is open, the layout waits until it closes.
+
+To open the window at another size, use `-s`, either a size name or exact pixels:
 
 ```bash
 ~/.local/share/helixscreen/bin/helix-screen -s 1024x600
 ~/.local/share/helixscreen/bin/helix-screen -s large
 ```
 
-Size names are `micro`, `tiny`, `small`, `medium`, `large` and `xlarge`. The layout adapts to the size you choose, the same way it does on a printer's screen.
+Size names are `micro`, `tiny`, `small`, `medium`, `large` and `xlarge`.
 
 ### Keyboard and mouse
 
@@ -133,10 +135,10 @@ HelixScreen also keeps a backup of its settings in `~/.helixscreen`, and a later
 
 ## Running without installing
 
-You can also run the desktop package from any folder. Download `helixscreen-x86-desktop-<version>.tar.gz` from the [releases page](https://github.com/prestonbrown/helixscreen/releases/latest), then:
+You can also run the desktop package from any folder. Download `helixscreen-x86-desktop.zip` from the [releases page](https://github.com/prestonbrown/helixscreen/releases/latest), then:
 
 ```bash
-tar -xzf helixscreen-x86-desktop-*.tar.gz
+unzip helixscreen-x86-desktop.zip -d helixscreen
 ./helixscreen/bin/helix-screen --moonraker ws://192.168.1.50:7125
 ```
 

@@ -13,6 +13,7 @@
  * Run with: ./build/bin/helix-tests "[speed_flow][layout]"
  */
 
+#include "../test_helpers/sample_checks.h"
 #include "src/ui/panel_widgets/speed_flow_layout.h"
 
 #include "../catch_amalgamated.hpp"
@@ -178,20 +179,31 @@ TEST_CASE("speed_flow layout: fits is false below Glance and monotonic above",
     CHECK_FALSE(verdict_for(33, 36, false).fits);
     CHECK(verdict_for(33, 37, false).fits);
 
+    helix::test::SampleChecks samples;
+    std::size_t after_first_fit = 0;
     for (const bool printing : {false, true}) {
         bool fitted_w = false;
         for (int w = 0; w <= 300; ++w) {
             const bool now = verdict_for(w, 200, printing).fits;
-            if (fitted_w)
-                CHECK(now);
+            if (fitted_w) {
+                ++after_first_fit;
+                SAMPLE_CHECK(samples, now,
+                             "width " + std::to_string(w) +
+                                 " printing=" + std::to_string(printing));
+            }
             fitted_w = fitted_w || now;
         }
         bool fitted_h = false;
         for (int h = 0; h <= 300; ++h) {
             const bool now = verdict_for(300, h, printing).fits;
-            if (fitted_h)
-                CHECK(now);
+            if (fitted_h) {
+                ++after_first_fit;
+                SAMPLE_CHECK(samples, now,
+                             "height " + std::to_string(h) +
+                                 " printing=" + std::to_string(printing));
+            }
             fitted_h = fitted_h || now;
         }
     }
+    samples.done(after_first_fit);
 }

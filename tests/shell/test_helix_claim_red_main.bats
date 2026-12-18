@@ -33,12 +33,24 @@ teardown() {
     return 0
 }
 
-# Newest first, as gh prints them: workflow<TAB>conclusion<TAB>sha.
+# Newest first, as gh prints them: workflow<TAB>conclusion<TAB>sha[<TAB>run id].
+# `gh run view` answers with the conclusion of each job the file GH_JOBS names
+# holds (one {"name":...,"conclusion":...} a line) that the query selects, and
+# exits GH_VIEW_RC.
 mock_gh_runs() {
     printf '%s\n' "$@" > "$BATS_TEST_TMPDIR/gh.out"
     cat > "$BATS_TEST_TMPDIR/bin/gh" <<MOCK
 #!/bin/sh
-echo "\$*" > "$GH_ARGS"
+echo "\$*" >> "$GH_ARGS"
+case "\$1 \$2" in
+    "run view")
+        if [ -n "\${GH_JOBS:-}" ]; then
+            want=\$(printf '%s\n' "\$*" | sed -n 's/.*\.name=="\([^"]*\)".*/\1/p')
+            sed -n 's/^.*"name": *"\([^"]*\)", *"conclusion": *"\([^"]*\)".*$/\1\t\2/p' "\$GH_JOBS" \
+                | awk -F'\t' -v w="\$want" '\$1 == w { print \$2 }'
+        fi
+        exit "\${GH_VIEW_RC:-0}" ;;
+esac
 cat "$BATS_TEST_TMPDIR/gh.out"
 MOCK
     chmod +x "$BATS_TEST_TMPDIR/bin/gh"
@@ -75,6 +87,50 @@ TAB=$'\t'
     run "$CLAIM" take worktree:main edit --pid "$OWNER"
     [ "$status" -eq 1 ]
     contains "Code Quality old000000" "$output"
+}
+
+# Build's run fails when its macOS job does, while its Build Status job, the one
+# the branch requires, stands on the Linux jobs alone. The run's own conclusion
+# says less than that job.
+@test "a Build run is judged by its Build Status job: a cancelled macOS job alone is not red" {
+    mock_gh_runs "Build${TAB}failure${TAB}abc123456${TAB}1111"
+    printf '{"name":"build-macos","conclusion":"cancelled"}\n{"name":"Build Status","conclusion":"success"}\n' \
+        > "$BATS_TEST_TMPDIR/gh.jobs"
+    GH_JOBS="$BATS_TEST_TMPDIR/gh.jobs" run "$CLAIM" take worktree:main edit --pid "$OWNER"
+    [ "$status" -eq 0 ]
+    contains "CLAIMED" "$output"
+    contains "run view 1111 --json jobs" "$(cat "$GH_ARGS")"
+    lacks "skipping the red-main check" "$output"
+}
+
+@test "a Build run whose Build Status job failed or timed out is red" {
+    mock_gh_runs "Build${TAB}failure${TAB}abc123456${TAB}1111"
+    printf '{"name":"Build Status","conclusion":"timed_out"}\n' > "$BATS_TEST_TMPDIR/gh.jobs"
+    GH_JOBS="$BATS_TEST_TMPDIR/gh.jobs" run "$CLAIM" take worktree:main edit --pid "$OWNER"
+    [ "$status" -eq 1 ]
+    contains "Build abc123456" "$output"
+
+    # A verdict job that did not conclude clears nothing: the run's conclusion stands.
+    printf '{"name":"Build Status","conclusion":"cancelled"}\n' > "$BATS_TEST_TMPDIR/gh.jobs"
+    GH_JOBS="$BATS_TEST_TMPDIR/gh.jobs" run "$CLAIM" take worktree:main edit --pid "$OWNER"
+    [ "$status" -eq 1 ]
+    contains "Build abc123456" "$output"
+}
+
+@test "a Build run whose jobs cannot be read is judged by its own conclusion" {
+    mock_gh_runs "Build${TAB}failure${TAB}abc123456${TAB}1111"
+    GH_VIEW_RC=1 run "$CLAIM" take worktree:main edit --pid "$OWNER"
+    [ "$status" -eq 1 ]
+    contains "Build abc123456" "$output"
+    lacks "skipping the red-main check" "$output"
+}
+
+@test "a workflow with no verdict job is judged by its run, without asking for its jobs" {
+    mock_gh_runs "Code Quality${TAB}failure${TAB}abc123456${TAB}2222"
+    run "$CLAIM" take worktree:main edit --pid "$OWNER"
+    [ "$status" -eq 1 ]
+    contains "Code Quality abc123456" "$output"
+    lacks "run view" "$(cat "$GH_ARGS")"
 }
 
 @test "a failing workflow outside the main CI set does not block" {

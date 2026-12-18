@@ -16,6 +16,7 @@
  * 5. Backward compatibility (mocks work without shared state)
  */
 
+#include "../helix_test_fixture.h"
 #include "../mocks/mock_printer_state.h"
 #include "../test_helpers/mock_printer.h"
 #include "moonraker_api_mock.h"
@@ -28,9 +29,7 @@
 #include "../catch_amalgamated.hpp"
 
 using namespace helix;
-// ============================================================================
 // MockPrinterState Unit Tests
-// ============================================================================
 
 TEST_CASE("MockPrinterState basic operations", "[mock][shared_state]") {
     MockPrinterState state;
@@ -144,11 +143,11 @@ TEST_CASE("MockPrinterState thread safety", "[mock][shared_state][threading][slo
     }
 }
 
-// ============================================================================
 // Shared State Between Mocks
-// ============================================================================
 
-class SharedStateTestFixture {
+// HelixTestFixture drains what a restart's klippy notifications queue for PrinterState,
+// after the client is gone.
+class SharedStateTestFixture : public HelixTestFixture {
   public:
     SharedStateTestFixture() : client_(MoonrakerClientMock::PrinterType::VORON_24) {
         // Create shared state
@@ -259,9 +258,7 @@ TEST_CASE_METHOD(SharedStateTestFixture, "FIRMWARE_RESTART clears excluded objec
     REQUIRE(excluded.empty());
 }
 
-// ============================================================================
 // Backward Compatibility Tests
-// ============================================================================
 
 TEST_CASE("MoonrakerClientMock works without shared state",
           "[mock][shared_state][backward_compat]") {
@@ -302,9 +299,7 @@ TEST_CASE("MoonrakerAPIMock returns empty collections without shared state",
     }
 }
 
-// ============================================================================
 // Available Objects Tests
-// ============================================================================
 
 TEST_CASE_METHOD(SharedStateTestFixture,
                  "Available objects set via shared state are accessible from APIMock",
@@ -322,9 +317,7 @@ TEST_CASE_METHOD(SharedStateTestFixture,
     REQUIRE(available[3] == "Brim");
 }
 
-// ============================================================================
 // Temperature State Tests
-// ============================================================================
 
 TEST_CASE("MockPrinterState temperature state", "[mock][shared_state]") {
     MockPrinterState state;

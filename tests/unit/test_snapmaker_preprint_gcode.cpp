@@ -257,9 +257,7 @@ TEST_CASE("Snapmaker build_preprint_gcode overwrites a previous print's remap",
     REQUIRE(next.find("MAP_EXTRUDER=2") == std::string::npos);
 }
 
-// ============================================================================
 // reprint_remap — where a REPRINT's routing comes from
-// ============================================================================
 //
 // A reprint has no detail view, no swatch card and no picker, so nothing on
 // that path can recompute a colour match. Handing build_preprint_gcode an
@@ -374,9 +372,7 @@ TEST_CASE("reprint_remap: extended tools follow the table, not the 4-head defaul
             "SET_PRINT_USED_EXTRUDERS EXTRUDERS=0");
 }
 
-// ============================================================================
 // One source for "which head does this tool default to"
-// ============================================================================
 //
 // FilamentMapper::identity_filtered_remap() decides which mappings are genuine
 // remaps worth emitting by asking FirmwareRouting::head(). preprint_gcode()

@@ -10,6 +10,7 @@
 #include "wifi_backend.h"
 #include "wifi_control_breaker.h"
 #include "wifi_scan_scheduler.h"
+#include "wifi_ui_utils.h"
 
 #include <chrono>
 #include <condition_variable>
@@ -106,14 +107,38 @@ class WiFiManager {
      */
     explicit WiFiManager(std::unique_ptr<WifiBackend> backend, bool silent = true);
 
+    /// Builds a backend where nothing above can hand one down: the first
+    /// backend of the global manager get_wifi_manager() builds, and the
+    /// wpa_supplicant fallback a manager swaps to after INIT_FAILED. The
+    /// manager that asks is passed, so a test can tell its managers apart.
+    /// get_wifi_manager() asks under its own lock, so a factory that calls
+    /// get_wifi_manager() deadlocks.
+    using BackendFactory = std::function<std::unique_ptr<WifiBackend>(const WiFiManager& for_owner,
+                                                                      bool silent, bool fallback)>;
+
+    /// A backend factory installed for a scope. The previous factory goes back
+    /// when the scope ends, so nothing a test installs outlives it. A manager
+    /// asks the installed factory for a backend it would otherwise build
+    /// itself and keeps what it is handed; a null answer means the backend it
+    /// would have built. No factory is installed outside every scope.
+    class ScopedBackendFactory {
+      public:
+        explicit ScopedBackendFactory(BackendFactory factory);
+        ~ScopedBackendFactory();
+
+        ScopedBackendFactory(const ScopedBackendFactory&) = delete;
+        ScopedBackendFactory& operator=(const ScopedBackendFactory&) = delete;
+
+      private:
+        BackendFactory previous_;
+    };
+
     /**
      * @brief Destructor - ensures clean shutdown
      */
     ~WiFiManager();
 
-    // ========================================================================
     // Network Scanning
-    // ========================================================================
 
     /**
      * @brief Perform a single network scan (synchronous)
@@ -152,9 +177,7 @@ class WiFiManager {
      */
     void stop_scan();
 
-    // ========================================================================
     // Connection Management
-    // ========================================================================
 
     /**
      * @brief Connect to WiFi network
@@ -174,6 +197,18 @@ class WiFiManager {
      */
     void connect(const std::string& ssid, const std::string& password, ConnectCallback on_complete,
                  bool is_hidden = false);
+
+    /**
+     * @brief Join a network the backend reported as saved, with its stored key
+     *
+     * Same lifecycle and callback as connect(), except that it raises no toast
+     * of its own: the caller owns the one surface a failure gets. A stored key
+     * the network rejects completes with WiFiResult::AUTHENTICATION_FAILED, no
+     * saved entry with WiFiResult::NOT_SAVED, and stalled WiFi control with
+     * WiFiResult::UNRESPONSIVE (after the manager's own "not responding"
+     * warning).
+     */
+    void connect_saved(const std::string& ssid, ConnectCallback on_complete);
 
     /**
      * @brief Disconnect from current network (on the control lane)
@@ -201,9 +236,7 @@ class WiFiManager {
     void forget(const std::string& ssid,
                 helix::SharedCallback<void(bool success, const std::string& error)> on_complete);
 
-    // ========================================================================
     // Status Queries
-    // ========================================================================
     //
     // The synchronous queries below each ask the backend, which on
     // wpa_supplicant is a control-socket round trip that can wait up to 10s.
@@ -284,9 +317,7 @@ class WiFiManager {
     /// Whether the backend can move the radio (WifiBackend::supports_radio_toggle()).
     bool supports_radio_toggle();
 
-    // ========================================================================
     // Regulatory Country
-    // ========================================================================
 
     /// The one toast every WiFi action shows when control is not answering,
     /// in place of that action's own failure toast. LVGL thread.
@@ -323,9 +354,7 @@ class WiFiManager {
     void set_country_async(const std::string& code, helix::LifetimeToken token,
                            helix::SharedCallback<void(bool success)> on_done);
 
-    // ========================================================================
     // IPv4 Configuration
-    // ========================================================================
 
     /// Whether the backend can persist a static IPv4 config
     /// (helix::net::Ipv4Configurable::supports_ipv4_config()).
@@ -354,9 +383,7 @@ class WiFiManager {
         std::shared_ptr<std::atomic<bool>> abandoned, helix::LifetimeToken token,
         helix::SharedCallback<void(helix::net::Ipv4Result::Status)> on_done);
 
-    // ========================================================================
     // Hardware Detection (Legacy Compatibility)
-    // ========================================================================
 
     /**
      * @brief Check if WiFi hardware is available
@@ -492,6 +519,14 @@ class WiFiManager {
     // connection handlers and grace-timer state (helixscreen#1050).
     friend class WiFiManagerTestAccess;
 
+    // Installs @p factory and returns the one it replaces. ScopedBackendFactory
+    // is its only caller: a factory never outlives the scope that installed it.
+    static BackendFactory set_backend_factory(BackendFactory factory);
+
+    // The installed factory's answer for (silent, fallback), or what the
+    // manager builds itself when there is none or it answers null.
+    std::unique_ptr<WifiBackend> make_backend(bool silent, bool fallback);
+
     std::unique_ptr<WifiBackend> backend_;
 
     /// Expires the backend-swap callback deferred out of the NetworkManager init
@@ -538,7 +573,10 @@ class WiFiManager {
     helix::wifi::ScanScheduler scan_scheduler_;
 
     // Connection state
-    ConnectCallback connect_callback_;    // guarded by callback_mutex_
+    ConnectCallback connect_callback_; // guarded by callback_mutex_
+    // The SSID the pending join asked for: a CONNECTED naming another network
+    // is not this join's success. Guarded by callback_mutex_.
+    std::string pending_join_ssid_;
     bool connecting_in_progress_ = false; // guarded by callback_mutex_; true during connect
                                           // attempt, prevents false failure on DISCONNECTED
 
@@ -576,6 +614,9 @@ class WiFiManager {
     void handle_connected(const std::string& event_data);
     void handle_disconnected(const std::string& event_data);
     void handle_auth_failed(const std::string& event_data);
+    /// A join that ended for a reason other than a rejected key ("CONNECT_FAILED"):
+    /// reported at once with the result the backend named.
+    void handle_connect_failed(const std::string& event_data);
     void handle_init_failed(bool silent, const std::string& msg);
     // LVGL thread: logs the change, remembers a real country, and rescans
     // while a scan session is open, since the new domain can enable channels
@@ -697,10 +738,21 @@ class WiFiManager {
     // state observers, whose re-read finds the address. The watch ends when
     // the cached status has an address or no link, or after kAddressWatchMaxMs; the
     // next read that still finds none starts it again. LVGL thread only.
+    // A read that finds the address where the last one found the link waiting
+    // wakes the observers too, on whatever thread the read ran: an address that
+    // lands while no watch runs is otherwise shown only when a screen re-reads.
     static constexpr uint32_t kAddressWatchPeriodMs = 250;
     static constexpr uint32_t kAddressWatchMaxMs = 60000;
     std::unique_ptr<helix::net::LinkEvents> address_events_;
     uint32_t address_watch_elapsed_ms_ = 0;
+    // How long the joined link has waited for an address, fed by every read that
+    // answered in time; it sets the status's ipv4_overdue. Guarded by
+    // status_waiters_mutex_.
+    helix::ui::wifi::AddressWait address_wait_;
+    // A wake-up is pending for the moment the current wait turns overdue, so the
+    // screens re-read and show it. LVGL thread only.
+    bool overdue_notify_armed_ = false;
+    void arm_address_overdue_notify();
     // Any thread: starts the watch when @p status awaits an address.
     void watch_address_if_awaiting(const WifiBackend::ConnectionStatus& status);
     void start_address_watch();
@@ -824,11 +876,16 @@ class WiFiManager {
     ScanRequest request_scan(bool user_refresh);
     void apply_scan_trigger_result(const WiFiError& result, bool user_refresh);
 
-    // Bumped by connect() and disconnect(), so a connect result arriving after
+    // Bumped by every join and by disconnect(), so a connect result arriving after
     // the attempt was superseded is dropped. LVGL thread only.
     uint64_t connect_generation_ = 0;
-    void apply_connect_result(uint64_t generation, const std::string& ssid,
-                              const WiFiError& result);
+    /// Shared body of connect() and connect_saved(): @p join runs the
+    /// backend call on the control lane. @p caller_reports_failure: the
+    /// caller puts a failure in front of the user itself, so no toast here.
+    void start_join(const std::string& ssid, ConnectCallback on_complete,
+                    std::function<WiFiError(WifiBackend&)> join, bool caller_reports_failure);
+    void apply_connect_result(uint64_t generation, const std::string& ssid, const WiFiError& result,
+                              bool caller_reports_failure = false);
 
     // Toasts a forget outcome and hands it to the caller. Static: it runs
     // after the lane call and needs nothing of the manager. LVGL thread.

@@ -79,6 +79,7 @@ TEST_CASE("the table answers only covered types in the canonical dir", "[theme][
     }
 
     // A caller naming another directory wants that directory scanned.
+    // FIXED_TMP_OK: read-only input: the directory is scanned and holds nothing
     REQUIRE_FALSE(answers_from_table(true, "color", "/tmp/some-other-dir", canonical));
 
     // Disabled scans regardless.

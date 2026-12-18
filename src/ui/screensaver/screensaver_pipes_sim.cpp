@@ -17,9 +17,7 @@ using helix::ui::screensaver::shuffle_in_place;
 
 namespace helix::ui {
 
-// ============================================================================
 // Grid and growth rules
-// ============================================================================
 
 PipeGridDims pipes_grid_dims(int32_t w, int32_t h) {
     const int32_t long_side = std::max(w, h);
@@ -195,9 +193,7 @@ PipeDir pipes_choose_direction(const PipesGrid& grid, PipeNode pos, PipeDir last
     return ties[static_cast<size_t>(random_below(rng, tie_count))];
 }
 
-// ============================================================================
 // Materials and lighting
-// ============================================================================
 
 namespace {
 
@@ -233,9 +229,7 @@ Rgb pipes_shade(const PipeMaterial& m, PipeVec3 n) {
     return {c[0], c[1], c[2]};
 }
 
-// ============================================================================
 // One screen of pipes
-// ============================================================================
 
 namespace {
 
@@ -437,9 +431,7 @@ void PipesScreen::release() {
     fills_ = false;
 }
 
-// ============================================================================
 // Meshes
-// ============================================================================
 
 namespace {
 
@@ -606,9 +598,7 @@ PipeVec3 pipes_xform_point(const PipeXform& xf, PipeVec3 p) {
             p.x * xf.x.z + p.y * xf.y.z + p.z * xf.z.z + xf.t.z};
 }
 
-// ============================================================================
 // Renderer
-// ============================================================================
 
 namespace {
 
@@ -870,9 +860,7 @@ void PipesRenderer::raster_triangle(const FrameTarget& frame, const ScreenVertex
     }
 }
 
-// ============================================================================
 // Dissolve
-// ============================================================================
 
 void PipesDissolve::init(uint32_t w, uint32_t h) {
     w_ = w;
@@ -931,9 +919,7 @@ void PipesDissolve::step(uint32_t dt_ms, const FrameTarget& frame, std::vector<D
     }
 }
 
-// ============================================================================
 // PipesSim
-// ============================================================================
 
 namespace {
 

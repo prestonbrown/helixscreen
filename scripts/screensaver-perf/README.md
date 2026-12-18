@@ -95,7 +95,7 @@ binary in the CC1 toolchain image:
 
 ```bash
 mkdir -p build/screensaver-perf
-docker run --rm --user "$(id -u):$(id -g)" -v "$PWD":/src -w /src helixscreen/toolchain-cc1 \
+docker run --rm --user "$(id -u):$(id -g)" -v "$PWD":/src -w /src helixscreen/toolchain-armv7 \
   arm-none-linux-gnueabihf-gcc -std=c99 -O2 -static \
   -o build/screensaver-perf/wakeup_probe-armv7 scripts/screensaver-perf/wakeup_probe.c -lrt
 ```

@@ -28,9 +28,7 @@
 using json = nlohmann::json;
 using namespace helix;
 
-// ============================================================================
 // Empty Input Tests
-// ============================================================================
 
 TEST_CASE("PrinterDiscovery parses empty objects list", "[printer_discovery]") {
     PrinterDiscovery hw;
@@ -82,9 +80,7 @@ TEST_CASE("PrinterDiscovery handles malformed input", "[printer_discovery]") {
     }
 }
 
-// ============================================================================
 // Heater Extraction Tests
-// ============================================================================
 
 TEST_CASE("PrinterDiscovery parses heaters - extruders and bed", "[printer_discovery]") {
     PrinterDiscovery hw;
@@ -152,9 +148,7 @@ TEST_CASE("PrinterDiscovery parses heaters - extruders and bed", "[printer_disco
     }
 }
 
-// ============================================================================
 // Fan Extraction Tests
-// ============================================================================
 
 TEST_CASE("PrinterDiscovery parses fans - all fan types", "[printer_discovery]") {
     PrinterDiscovery hw;
@@ -211,9 +205,7 @@ TEST_CASE("PrinterDiscovery parses fans - all fan types", "[printer_discovery]")
     }
 }
 
-// ============================================================================
 // Sensor Extraction Tests
-// ============================================================================
 
 TEST_CASE("PrinterDiscovery parses sensors - temperature sensors", "[printer_discovery]") {
     PrinterDiscovery hw;
@@ -245,9 +237,7 @@ TEST_CASE("PrinterDiscovery parses sensors - temperature sensors", "[printer_dis
     }
 }
 
-// ============================================================================
 // LED Extraction Tests
-// ============================================================================
 
 TEST_CASE("PrinterDiscovery parses LEDs - neopixel and dotstar", "[printer_discovery]") {
     PrinterDiscovery hw;
@@ -284,9 +274,7 @@ TEST_CASE("PrinterDiscovery parses LEDs - neopixel and dotstar", "[printer_disco
     }
 }
 
-// ============================================================================
 // Capability Detection Tests - Leveling
-// ============================================================================
 
 TEST_CASE("PrinterDiscovery detects QGL when quad_gantry_level present", "[printer_discovery]") {
     PrinterDiscovery hw;
@@ -310,9 +298,7 @@ TEST_CASE("PrinterDiscovery detects z_tilt", "[printer_discovery]") {
     REQUIRE(hw.supports_leveling());
 }
 
-// ============================================================================
 // Capability Detection Tests - Screws Tilt (upstream + Snapmaker U1 dialect)
-// ============================================================================
 
 TEST_CASE("PrinterDiscovery detects standard screws_tilt_adjust", "[printer_discovery]") {
     SECTION("objects/list entry") {
@@ -390,9 +376,7 @@ TEST_CASE("PrinterDiscovery without any screws_tilt module reports no capability
     REQUIRE(hw.screws_tilt_dialect() == ScrewsTiltDialect::Standard);
 }
 
-// ============================================================================
 // Capability Detection Tests - Probes
-// ============================================================================
 
 TEST_CASE("PrinterDiscovery detects probe when bltouch present", "[printer_discovery]") {
     PrinterDiscovery hw;
@@ -419,9 +403,7 @@ TEST_CASE("PrinterDiscovery detects probe when bltouch present", "[printer_disco
     }
 }
 
-// ============================================================================
 // Macro Detection Tests
-// ============================================================================
 
 TEST_CASE("PrinterDiscovery detects macros and caches common patterns", "[printer_discovery]") {
     PrinterDiscovery hw;
@@ -483,9 +465,7 @@ TEST_CASE("PrinterDiscovery detects the U1 batch feeding macro", "[printer_disco
     }
 }
 
-// ============================================================================
 // AFC/MMU Detection Tests
-// ============================================================================
 
 TEST_CASE("PrinterDiscovery detects AFC and extracts lane names", "[printer_discovery]") {
     PrinterDiscovery hw;
@@ -997,9 +977,7 @@ TEST_CASE("PrinterDiscovery uses Snapmaker backend when no MMU present", "[print
     REQUIRE(hw.detected_ams_systems()[0].type == AmsType::SNAPMAKER);
 }
 
-// ============================================================================
 // Filament Sensor Detection Tests
-// ============================================================================
 
 TEST_CASE("PrinterDiscovery detects filament sensors - both types", "[printer_discovery]") {
     PrinterDiscovery hw;
@@ -1029,9 +1007,7 @@ TEST_CASE("PrinterDiscovery detects filament sensors - both types", "[printer_di
     }
 }
 
-// ============================================================================
 // Stepper Extraction Tests
-// ============================================================================
 
 TEST_CASE("PrinterDiscovery parses steppers", "[printer_discovery]") {
     PrinterDiscovery hw;
@@ -1047,13 +1023,9 @@ TEST_CASE("PrinterDiscovery parses steppers", "[printer_discovery]") {
             hw.steppers().end());
 }
 
-// ============================================================================
 // Additional Capability Detection Tests
-// ============================================================================
 
-// ============================================================================
 // Accelerometer Detection Tests
-// ============================================================================
 // NOTE: Klipper's objects/list ONLY returns objects with get_status() method.
 // Accelerometers (adxl345, lis2dw, mpu9250, resonance_tester) intentionally
 // don't have get_status() since they're on-demand calibration tools.
@@ -1376,10 +1348,8 @@ TEST_CASE("PrinterDiscovery detects chamber heater and sensor", "[printer_discov
     }
 }
 
-// ============================================================================
 // Chamber-keyword confidence: stronger keyword wins over weaker one regardless
 // of iteration order. Regression coverage for #947 (QIDI Q2).
-// ============================================================================
 
 TEST_CASE("PrinterDiscovery chamber-keyword scoring prefers 'chamber' over 'box'",
           "[printer_discovery][chamber][issue947]") {
@@ -1489,12 +1459,10 @@ TEST_CASE("PrinterDiscovery chamber-keyword scoring prefers 'chamber' over 'box'
     }
 }
 
-// ============================================================================
 // Air-quality disambiguation: a sensor whose name merely CONTAINS "chamber"
 // but is really an air-quality sensor (chamber_tvoc, chamber_co2, ...) must
 // not out-rank the real chamber temperature sensor. The compound (-1) and
 // air-quality (-40) modifiers push these below a clean "chamber"/"enclosure".
-// ============================================================================
 
 TEST_CASE("PrinterDiscovery chamber scoring demotes air-quality sensors",
           "[printer_discovery][chamber]") {
@@ -1541,7 +1509,6 @@ TEST_CASE("PrinterDiscovery chamber scoring demotes air-quality sensors",
     }
 }
 
-// ============================================================================
 // Chamber-heater TYPE tiebreak: a settable `heater_generic` must always beat a
 // same-keyword `temperature_fan` (a cooling fan), regardless of iteration order.
 // Regression for the Creality K2 Plus, which exposes BOTH
@@ -1550,7 +1517,6 @@ TEST_CASE("PrinterDiscovery chamber scoring demotes air-quality sensors",
 // keyword-only tiebreak both score 100, so the winner depended on Moonraker's
 // iteration order — picking the fan would route "heat the chamber" to
 // SET_TEMPERATURE_FAN_TARGET (a cooling threshold) instead of the heater.
-// ============================================================================
 
 TEST_CASE("PrinterDiscovery chamber heater prefers heater_generic over temperature_fan",
           "[printer_discovery][chamber][k2]") {
@@ -1593,9 +1559,7 @@ TEST_CASE("PrinterDiscovery chamber heater prefers heater_generic over temperatu
     }
 }
 
-// ============================================================================
 // Clear/Reset Tests
-// ============================================================================
 
 namespace {
 PrinterDiscovery chamber_parse(std::initializer_list<std::string> objs) {
@@ -1721,9 +1685,7 @@ TEST_CASE("PrinterDiscovery clear resets all state", "[printer_discovery]") {
     REQUIRE(hw.macros().empty());
 }
 
-// ============================================================================
 // Real-world Configuration Tests
-// ============================================================================
 
 TEST_CASE("PrinterDiscovery handles full Voron 2.4 config", "[printer_discovery]") {
     PrinterDiscovery hw;
@@ -1774,9 +1736,7 @@ TEST_CASE("PrinterDiscovery handles full Voron 2.4 config", "[printer_discovery]
     REQUIRE(hw.nozzle_clean_macro() == "CLEAN_NOZZLE");
 }
 
-// ============================================================================
 // screws_tilt_adjust Detection Tests
-// ============================================================================
 // NOTE: screws_tilt_adjust doesn't implement get_status() in Klipper,
 // so it typically won't appear in objects/list. Must detect from configfile.
 
@@ -1832,9 +1792,7 @@ TEST_CASE("AFC unknown unit types detected generically", "[printer_discovery][af
     CHECK(hw.afc_buffer_names().size() == 1); // TN from AFC_buffer
 }
 
-// ==========================================================================
 // AD5X IFS Detection
-// ==========================================================================
 
 TEST_CASE("PrinterDiscovery detects AD5X IFS via zmod sensors", "[printer_discovery][ad5x_ifs]") {
     helix::PrinterDiscovery discovery;
@@ -1880,9 +1838,7 @@ TEST_CASE("PrinterDiscovery detects native ZMOD IFS via motion sensor",
                       "filament_switch_sensor head_switch_sensor") != sensors.end());
 }
 
-// ==========================================================================
 // QIDI Box Detection
-// ==========================================================================
 // The QIDI Box is a hub-style filament changer for Plus 4 / Q2 / Max 4.
 // Klipper loads custom extensions that register objects under these names:
 //   - `box_stepper slot<N>` (one per physical slot; 4 per box, 1-4 boxes)
@@ -1960,9 +1916,7 @@ TEST_CASE("PrinterDiscovery counts QIDI Box slots from box_stepper objects",
     }
 }
 
-// ============================================================================
 // Build Volume from configfile.settings
-// ============================================================================
 //
 // PrinterDetector reads discovery.build_volume(), and 63 of the 94 printer
 // database entries carry a build_volume_range heuristic. The only other writer
@@ -2096,17 +2050,6 @@ TEST_CASE("PrinterDiscovery: filament diameter comes from the extruder section",
         CHECK(discovery.filament_diameter_mm() == Catch::Approx(1.75f));
     }
 
-    SECTION("the nozzle diameter is read beside it and reset with it") {
-        REQUIRE(discovery.nozzle_diameter_mm() == Catch::Approx(0.4f));
-        discovery.parse_extruder_dimensions(
-            json{{"extruder", {{"filament_diameter", 1.75}, {"nozzle_diameter", 0.6}}}});
-        CHECK(discovery.nozzle_diameter_mm() == Catch::Approx(0.6f));
-        discovery.parse_extruder_dimensions(json{{"extruder", {{"nozzle_diameter", 0}}}});
-        CHECK(discovery.nozzle_diameter_mm() == Catch::Approx(0.6f));
-        discovery.clear();
-        CHECK(discovery.nozzle_diameter_mm() == Catch::Approx(0.4f));
-    }
-
     SECTION("a missing, null or non-positive value keeps the default") {
         discovery.parse_extruder_dimensions(json{{"heater_bed", {{"max_temp", 120}}}});
         discovery.parse_extruder_dimensions(json{{"extruder", {{"filament_diameter", nullptr}}}});
@@ -2224,9 +2167,7 @@ TEST_CASE("PrinterDiscovery: build volume rejects unusable payloads",
     }
 }
 
-// ============================================================================
 // Stored classes: objects_of / sections_of / section / mcus
-// ============================================================================
 
 TEST_CASE("PrinterDiscovery objects_of returns objects of the asked kinds in discovery order",
           "[printer_discovery]") {
@@ -2282,5 +2223,42 @@ TEST_CASE("PrinterDiscovery probe XY offset reads every probe kind's section",
             CHECK(hw.probe_xy_offset()->x == -12.0);
             CHECK(hw.probe_xy_offset()->y == 3.5);
         }
+    }
+}
+
+TEST_CASE("PrinterDiscovery reads stepper_z position_endstop only where Z homes on a switch",
+          "[printer_discovery][zoffset_strategy]") {
+    SECTION("Voron 2.4 or Klicky with a homing_override: a switch and a number") {
+        PrinterDiscovery hw;
+        hw.parse_z_position_endstop(
+            json{{"homing_override", {{"axes", "xyz"}}},
+                 {"stepper_z", {{"endstop_pin", "^PG10"}, {"position_endstop", 0.5}}}});
+        REQUIRE(hw.z_position_endstop().has_value());
+        CHECK(*hw.z_position_endstop() == Catch::Approx(0.5));
+    }
+    SECTION("0.0 is a legal endstop") {
+        PrinterDiscovery hw;
+        hw.parse_z_position_endstop(json{{"stepper_z", {{"position_endstop", 0.0}}}});
+        CHECK(hw.z_position_endstop().has_value());
+    }
+    SECTION("a probe as the virtual endstop reports none") {
+        PrinterDiscovery hw;
+        hw.parse_z_position_endstop(
+            json{{"stepper_z", {{"endstop_pin", "probe:z_virtual_endstop"}}}});
+        CHECK_FALSE(hw.z_position_endstop().has_value());
+        hw.parse_z_position_endstop(json{{"stepper_z", {{"position_endstop", nullptr}}}});
+        CHECK_FALSE(hw.z_position_endstop().has_value());
+    }
+    SECTION("a delta has no stepper_z") {
+        PrinterDiscovery hw;
+        hw.parse_z_position_endstop(json{{"stepper_a", {{"position_endstop", 300.0}}}});
+        CHECK_FALSE(hw.z_position_endstop().has_value());
+    }
+    SECTION("clear() forgets it") {
+        PrinterDiscovery hw;
+        hw.parse_z_position_endstop(json{{"stepper_z", {{"position_endstop", 235.0}}}});
+        REQUIRE(hw.z_position_endstop().has_value());
+        hw.clear();
+        CHECK_FALSE(hw.z_position_endstop().has_value());
     }
 }

@@ -31,7 +31,9 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <unordered_set>
 #include <vector>
 
@@ -53,6 +55,10 @@ struct SelectionFlags {
     bool excluded = false;
     bool highlighted = false;
 };
+
+/// Whether an object name marks support material: "support" anywhere in it,
+/// any case.
+bool name_looks_like_support(std::string_view name);
 
 class SelectionState {
   public:
@@ -89,6 +95,25 @@ class SelectionState {
         return SelectionFlags{(f & kExcludedBit) != 0, (f & kHighlightedBit) != 0};
     }
 
+    /**
+     * @brief Whether the object at an interned index is support material.
+     *
+     * Hot path, like classify(): decided once per name when the map is built,
+     * so a segment loop never copies a name to ask. An index of -1 is not
+     * support. An index past the snapshot returns nullopt rather than a guess:
+     * streaming interns objects as layers load, and the caller resolves that
+     * name itself.
+     */
+    std::optional<bool> is_support(int16_t index) const {
+        if (index < 0) {
+            return false;
+        }
+        if (static_cast<size_t>(index) >= flags_.size()) {
+            return std::nullopt;
+        }
+        return (flags_[static_cast<size_t>(index)] & kSupportBit) != 0;
+    }
+
     /// Gate for the halo and shell passes, which is what makes an unselected
     /// plate cost nothing.
     bool any_highlighted() const {
@@ -121,6 +146,7 @@ class SelectionState {
   private:
     static constexpr uint8_t kExcludedBit = 1u << 0;
     static constexpr uint8_t kHighlightedBit = 1u << 1;
+    static constexpr uint8_t kSupportBit = 1u << 2;
 
     void refresh_flags();
 
@@ -131,7 +157,7 @@ class SelectionState {
     /// the map was built can refresh it without waiting for another rebuild.
     std::vector<std::string> name_table_;
 
-    /// Parallel to name_table_: kExcludedBit | kHighlightedBit per index.
+    /// Parallel to name_table_: kExcludedBit | kHighlightedBit | kSupportBit per index.
     std::vector<uint8_t> flags_;
 
     size_t highlighted_hash_ = 0;

@@ -11,11 +11,11 @@
 
 #include "ui_fonts.h"
 
+#include "theme_manager.h"
+
 #include <lvgl.h>
 
-// =============================================================================
 // Bootstrap Color Constants
-// =============================================================================
 // These colors are used before the theme system is available. They are named
 // to match theme token semantics for documentation purposes. When the theme
 // system is initialized, these same semantic names (danger, warning, etc.)
@@ -29,7 +29,6 @@
 //   kBootstrapTextMuted   -> "text_muted" (message text)
 //   kBootstrapWarning     -> "warning" (troubleshooting header)
 //   kBootstrapTextSubtle  -> "text_subtle" (suggestion text)
-// =============================================================================
 namespace {
 constexpr uint32_t kBootstrapDangerDark = 0x8B0000; // Dark red for error screen background
 constexpr uint32_t kBootstrapCardBg = 0x2D2D2D;     // Dark gray card background
@@ -67,11 +66,9 @@ void ui_show_fatal_error(const char* title, const char* message, const char* con
                          uint32_t display_ms) {
     lv_obj_t* screen = lv_screen_active();
 
-    // Red background to indicate error
     lv_obj_set_style_bg_color(screen, lv_color_hex(kBootstrapDangerDark), 0);
     lv_obj_set_style_bg_opa(screen, LV_OPA_COVER, 0);
 
-    // Container for content
     lv_obj_t* container = lv_obj_create(screen);
     lv_obj_set_size(container, LV_PCT(90), LV_PCT(90));
     lv_obj_center(container);
@@ -84,39 +81,40 @@ void ui_show_fatal_error(const char* title, const char* message, const char* con
     lv_obj_set_flex_align(container, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
 
-    // Warning icon (using MDI icon font)
     lv_obj_t* icon = lv_label_create(container);
     lv_label_set_text(icon, ICON_TRIANGLE_EXCLAMATION);
-    lv_obj_set_style_text_font(icon, &mdi_icons_32, 0);
+    lv_obj_set_style_text_font(icon, helix::theme_scaled_face("mdi_icons_32", &mdi_icons_32), 0);
     lv_obj_set_style_text_color(icon, lv_color_hex(kBootstrapDanger), 0);
 
     lv_obj_t* title_label = lv_label_create(container);
     lv_label_set_text(title_label, title);
-    lv_obj_set_style_text_font(title_label, &noto_sans_24, 0);
+    lv_obj_set_style_text_font(title_label, helix::theme_scaled_face("noto_sans_24", &noto_sans_24),
+                               0);
     lv_obj_set_style_text_color(title_label, lv_color_hex(kBootstrapText), 0);
     lv_obj_set_style_pad_top(title_label, 10, 0);
 
     lv_obj_t* msg_label = lv_label_create(container);
     lv_label_set_text(msg_label, message);
-    lv_obj_set_style_text_font(msg_label, &noto_sans_16, 0);
+    lv_obj_set_style_text_font(msg_label, helix::theme_scaled_face("noto_sans_16", &noto_sans_16),
+                               0);
     lv_obj_set_style_text_color(msg_label, lv_color_hex(kBootstrapTextMuted), 0);
     lv_obj_set_style_pad_top(msg_label, 15, 0);
     lv_obj_set_width(msg_label, LV_PCT(100));
     lv_label_set_long_mode(msg_label, LV_LABEL_LONG_MODE_WRAP);
 
-    // Suggestions header and list
     if (suggestions && suggestions[0]) {
         lv_obj_t* suggest_header = lv_label_create(container);
         lv_label_set_text(suggest_header, lv_tr("Troubleshooting:"));
-        lv_obj_set_style_text_font(suggest_header, &noto_sans_14, 0);
+        lv_obj_set_style_text_font(suggest_header,
+                                   helix::theme_scaled_face("noto_sans_14", &noto_sans_14), 0);
         lv_obj_set_style_text_color(suggest_header, lv_color_hex(kBootstrapWarning), 0);
         lv_obj_set_style_pad_top(suggest_header, 20, 0);
 
-        // List suggestions
         for (int i = 0; suggestions[i] != nullptr; i++) {
             lv_obj_t* suggest = lv_label_create(container);
             lv_label_set_text_fmt(suggest, "• %s", suggestions[i]);
-            lv_obj_set_style_text_font(suggest, &noto_sans_12, 0);
+            lv_obj_set_style_text_font(suggest,
+                                       helix::theme_scaled_face("noto_sans_12", &noto_sans_12), 0);
             lv_obj_set_style_text_color(suggest, lv_color_hex(kBootstrapTextSubtle), 0);
             lv_obj_set_style_pad_top(suggest, 5, 0);
             lv_obj_set_width(suggest, LV_PCT(100));
@@ -124,7 +122,6 @@ void ui_show_fatal_error(const char* title, const char* message, const char* con
         }
     }
 
-    // Run LVGL to display the error
     uint32_t start = fatal_get_ticks();
     while (display_ms == 0 || (fatal_get_ticks() - start) < display_ms) {
         lv_timer_handler();

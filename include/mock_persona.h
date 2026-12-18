@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
-// Compiled into every build (src/system/cli_args.cpp includes it), mock or not:
-// header-only, std and core/text_io.h only.
+// Compiled into every build (src/application/cli_args.cpp includes it), mock or not:
+// header-only, std, core/text_io.h and mock_printer_type.h only.
 
 #include "core/text_io.h"
+#include "mock_printer_type.h"
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <cstdlib>
@@ -13,25 +15,6 @@
 #include <string_view>
 
 namespace helix::mock {
-
-enum class PrinterType {
-    VORON_24,                 // Voron 2.4 (CoreXY, chamber heating)
-    VORON_TRIDENT,            // Voron Trident (3Z, CoreXY)
-    CREALITY_K1,              // Creality K1/K1C (bed slinger style)
-    CREALITY_K1_MAX,          // Creality K1 Max (the #1282 CFS capture machine)
-    FLASHFORGE_AD5M,          // FlashForge Adventurer 5M (enclosed)
-    FLASHFORGE_CREATOR5,      // FlashForge Creator 5 Pro (4-head tool changer)
-    FLASHFORGE_CREATOR5_ZMOD, // FlashForge Creator 5 Pro on Z-Mod (no klipper-toolchanger)
-    GENERIC_COREXY,           // Generic CoreXY printer
-    GENERIC_BEDSLINGER,       // Generic i3-style printer
-    MULTI_EXTRUDER,           // Multi-extruder test case (2 extruders)
-    DELTA,                    // Generic linear delta (every axis homes together)
-    ELEGOO_CC1,               // Elegoo Centauri Carbon on COSMOS (load-cell probe)
-    FLASHFORGE_AD5X,          // FlashForge Adventurer 5X (native Z-Mod IFS, mock hardware)
-    CREALITY_K2_PLUS,         // Creality K2 Plus (CFS box, chamber heater)
-    SNAPMAKER_U1,             // Snapmaker U1 (4 independent extruders, SnapSwap mock hardware)
-    FLASHFORGE_CREATOR5_AFC,  // FlashForge Creator 5 Pro on Reforge with AFC over its changer
-};
 
 /// Bit set of the objects every mock persona inherits by default.
 using DefaultObjects = std::uint32_t;
@@ -50,6 +33,10 @@ inline constexpr DefaultObjects kWidthSensor = 1u << 6; // "hall_filament_width_
 inline constexpr DefaultObjects kRunoutSensor = 1u << 7;
 /// led_effect objects + LIGHTS_* / LED_* macros.
 inline constexpr DefaultObjects kLedEffects = 1u << 8;
+/// The toolchanger mock's klipper-toolchanger fans: a `fan_generic T<n>_part_fan`
+/// and a `heater_fan T<n>_hotend_fan` per tool, in place of `fan`. A persona whose
+/// machine names its own fans omits them and keeps its own.
+inline constexpr DefaultObjects kToolchangerToolFans = 1u << 9;
 } // namespace default_object
 
 struct AxisMax {
@@ -93,7 +80,7 @@ inline constexpr PersonaHardware kCrealityK1Hardware = {
     {"heater_fan hotend_fan", "fan", "fan_generic auxiliary_fan"},
     {"neopixel logo_led"}};
 
-/// Fans mirror assets/config/presets/ad5m.json hardware/expected. No chamber light:
+/// Fans mirror assets/config/presets/ad5m.json hardware/inventory. No chamber light:
 /// a chamber_l* LED is what tells the 5M Pro apart.
 inline constexpr PersonaHardware kFlashforgeAd5mHardware = {
     {"heater_bed", "extruder"},
@@ -109,8 +96,10 @@ inline constexpr PersonaHardware kCreator5Hardware = {
      "heater_generic chamber_heater"},
     {"heater_bed", "extruder", "extruder1", "extruder2", "extruder3",
      "heater_generic chamber_heater", "temperature_sensor mcu_temp"},
+    // One part fan, the one M106 drives, and a heater_fan per head.
     {"heater_fan heat_fan", "fan_generic fanM106", "fan_generic chamber_fan",
-     "fan_generic chamber_loop_fan"},
+     "fan_generic chamber_loop_fan", "heater_fan heat_fan1", "heater_fan heat_fan2",
+     "heater_fan heat_fan3"},
     {"led chamber_led"}};
 
 inline constexpr PersonaHardware kGenericCorexyHardware = {
@@ -125,7 +114,7 @@ inline constexpr PersonaHardware kBareHardware = {
 
 /// Elegoo Centauri Carbon on COSMOS. Names mirror
 /// tests/fixtures/printers/elegoo_centauri_carbon.json and
-/// assets/config/presets/cc1.json hardware/expected.
+/// assets/config/presets/cc1.json hardware/inventory.
 inline constexpr PersonaHardware kElegooCc1Hardware = {
     {"heater_bed", "extruder"},
     {"heater_bed", "extruder", "temperature_sensor chamber", "temperature_sensor mcu_toolhead",
@@ -134,7 +123,16 @@ inline constexpr PersonaHardware kElegooCc1Hardware = {
      "temperature_fan mainboard"},
     {"led case", "led hotend"}};
 
-/// Fans and LEDs mirror assets/config/presets/ad5x.json hardware/expected.
+/// Elegoo Centauri Carbon 2 on COSMOS, from its centauri-carbon-2 machine.cfg and the
+/// enclosed.cfg COSMOS includes on the enclosed model.
+inline constexpr PersonaHardware kElegooCc2Hardware = {
+    {"heater_bed", "extruder"},
+    {"heater_bed", "extruder", "temperature_sensor chamber"},
+    {"heater_fan extruder", "fan", "fan_generic aux_fan", "fan_generic case_fan",
+     "temperature_fan mainboard"},
+    {"led case"}};
+
+/// Fans and LEDs mirror assets/config/presets/ad5x.json hardware/inventory.
 inline constexpr PersonaHardware kFlashforgeAd5xHardware = {
     {"heater_bed", "extruder"},
     {"heater_bed", "extruder", "temperature_sensor chamber"},
@@ -143,7 +141,7 @@ inline constexpr PersonaHardware kFlashforgeAd5xHardware = {
     {"led chamber_led", "led chamber_light"}};
 
 /// Names mirror tests/fixtures/printers/creality_k2_plus.json and
-/// assets/config/presets/k2.json hardware/expected. `temperature_fan chamber_fan` is
+/// assets/config/presets/k2.json hardware/inventory. `temperature_fan chamber_fan` is
 /// the M141 thermostat half of the chamber pair (its PTC-fan twin is the heater_fan of
 /// the same bare name), and a sensor too: subscription and status emission key on the
 /// sensors list.
@@ -206,7 +204,8 @@ struct PersonaDescriptor {
         return {"ad5m-mock", {220.0, 220.0, 220.0},   "corexy", NONE, "",
                 false,       &kFlashforgeAd5mHardware};
     case PrinterType::FLASHFORGE_CREATOR5:
-        return {"mock-printer", standard, "corexy", NONE, "toolchanger", false, &kCreator5Hardware};
+        return {"mock-printer", standard, "corexy",          kToolchangerToolFans,
+                "toolchanger",  false,    &kCreator5Hardware};
     case PrinterType::ELEGOO_CC1:
         return {"cosmos",
                 {256.0, 265.0, 258.0},
@@ -216,6 +215,17 @@ struct PersonaDescriptor {
                 "",
                 false,
                 &kElegooCc1Hardware,
+                "load_cell_probe"};
+    case PrinterType::ELEGOO_CC2:
+        // The Combo: COSMOS with its CANVAS enabled, under COSMOS's image-default hostname.
+        return {"cosmos",
+                {256.5, 270.0, 258.0},
+                "corexy",
+                kHappyHareMmu | CARTOGRAPHER | kBme280Chamber | kHtu21dDryer | kEbbCanMcu |
+                    kWidthSensor | kRunoutSensor | kLedEffects,
+                "canvas",
+                false,
+                &kElegooCc2Hardware,
                 "load_cell_probe"};
     case PrinterType::FLASHFORGE_AD5X:
         return {"ad5x-mock",
@@ -249,12 +259,21 @@ struct PersonaDescriptor {
     case PrinterType::FLASHFORGE_CREATOR5_AFC:
         // Reforge as its master ships it: AFC over ff_toolchange, driven by the
         // production AFC backend.
-        return {"mock-printer", standard, "corexy", kHappyHareMmu, "", true, &kCreator5Hardware};
+        return {
+            "mock-printer", standard,          "corexy", kHappyHareMmu | kToolchangerToolFans, "",
+            true,           &kCreator5Hardware};
     case PrinterType::FLASHFORGE_CREATOR5_ZMOD:
         // Travel as a Z-Mod Creator 5 Pro reports it: the purge chute sits
         // beyond the bed at X275 Y254.
-        return {"mock-printer", {310.0, 260.0, 270.0}, "corexy", kHappyHareMmu,      "",
-                true,           &kCreator5Hardware,    {},       {-5.0, -5.0, -10.0}};
+        return {"mock-printer",
+                {310.0, 260.0, 270.0},
+                "corexy",
+                kHappyHareMmu | kToolchangerToolFans,
+                "",
+                true,
+                &kCreator5Hardware,
+                {},
+                {-5.0, -5.0, -10.0}};
     case PrinterType::VORON_24:
         return {"mock-printer",
                 {175.0, 175.0, 300.0},
@@ -305,7 +324,7 @@ struct PersonaEntry {
 /// Every HELIX_MOCK_PRINTER value. Row 0 is the default persona. One row per
 /// line: scripts/screenshot.sh extracts the ids with sed.
 // clang-format off
-inline constexpr std::array<PersonaEntry, 16> kPersonas = {{
+inline constexpr std::array<PersonaEntry, 17> kPersonas = {{
     {"voron_24", PrinterType::VORON_24, "Voron 2.4", ""},
     {"voron_trident", PrinterType::VORON_TRIDENT, "Voron Trident", ""},
     {"k1", PrinterType::CREALITY_K1, "Creality K1", "Creality K1C"},
@@ -320,6 +339,7 @@ inline constexpr std::array<PersonaEntry, 16> kPersonas = {{
     {"delta", PrinterType::DELTA, "Generic Delta", ""},
     {"snapmaker_u1", PrinterType::SNAPMAKER_U1, "Snapmaker U1", ""},
     {"cc1", PrinterType::ELEGOO_CC1, "Elegoo Centauri Carbon", ""},
+    {"cc2", PrinterType::ELEGOO_CC2, "Elegoo Centauri Carbon 2 Combo", ""},
     {"ad5x", PrinterType::FLASHFORGE_AD5X, "Flashforge AD5X (Z-Mod IFS)", ""},
     {"k2", PrinterType::CREALITY_K2_PLUS, "Creality K2 Plus", ""},
 }};
@@ -374,6 +394,82 @@ inline constexpr std::array<PersonaEntry, 16> kPersonas = {{
     return {};
 }
 
+/// The tool a toolchanger mock starts with mounted: HELIX_MOCK_TOOLCHANGER_TOOL,
+/// 0 when unset or outside 0..@p tool_count-1. The printer mock and the mock
+/// tool changer backend both read it, so they agree on the mounted tool.
+[[nodiscard]] inline int toolchanger_start_tool(const char* env, int tool_count) {
+    const int tool = env ? helix::text_io::parse_leading<int>(env).value_or(0) : 0;
+    return tool >= 0 && tool < tool_count ? tool : 0;
+}
+
+/// The lane count a mock AMS mode builds when HELIX_AMS_GATES asks for `requested`: a mode
+/// that stands for a real product keeps the count inside the range that product is built in.
+/// Modes whose count is free (selector rails, KMS, HTLF, the scenario rigs) keep `requested`.
+[[nodiscard]] inline int mock_real_lane_count(std::string_view mode, int requested) {
+    struct Row {
+        std::string_view mode;
+        int min_lanes;
+        int max_lanes;
+    };
+    static constexpr Row kRows[] = {
+        {"quattro_box", 4, 4}, {"quattrobox", 4, 4},    {"ace", 4, 4},      {"afc_ace", 4, 4},
+        {"afc-ace", 4, 4},     {"afc_cfs", 4, 4},       {"afc-cfs", 4, 4},  {"hh_qidi", 4, 4},
+        {"hh_vivid", 4, 4},    {"hh_night_owl", 2, 2},  {"afc", 2, 8},      {"box_turtle", 2, 8},
+        {"boxturtle", 2, 8},   {"hh_box_turtle", 2, 8}, {"hh_yammu", 4, 4}, {"afc_bmcu", 4, 4},
+        {"afc-bmcu", 4, 4},    {"afc_ace2", 4, 4},      {"afc-ace2", 4, 4},
+    };
+    for (const Row& row : kRows) {
+        if (mode == row.mode) {
+            return std::clamp(requested, row.min_lanes, row.max_lanes);
+        }
+    }
+    return requested;
+}
+
+/// The one Happy Hare unit a mock AMS mode runs, as Happy Hare's mmu_unit publishes it.
+struct HappyHareMockUnit {
+    std::string_view mode;
+    std::string_view vendor;       ///< mmu_unit vendor: what the unit art keys on
+    std::string_view display_name; ///< mmu_unit display_name: the unit's shown name
+    /// "VirtualSelector" is a Type B unit whose lanes meet at a hub; every other selector
+    /// moves one path across the gates.
+    std::string_view selector_type;
+};
+
+/// The default persona's unit.
+inline constexpr HappyHareMockUnit kHappyHareErcf = {"", "ERCF", "ERCF", "LinearSelector"};
+
+/// The Happy Hare unit @p mode stands for: a selector rail or a vendor we have art for, the
+/// ERCF for the plain Happy Hare modes, nullptr for any other mode.
+[[nodiscard]] inline const HappyHareMockUnit* happy_hare_mock_unit(std::string_view mode) {
+    static constexpr HappyHareMockUnit kRows[] = {
+        {"ercf", "ERCF", "ERCF", "LinearSelector"},
+        {"tradrack", "Tradrack", "Tradrack", "LinearSelector"},
+        {"kms", "KMS", "KMS", "VirtualSelector"},
+        {"hh_vivid", "VVD", "BTT ViViD", "IndexedSelector"},
+        {"hh_qidi", "QIDI", "QIDI Box", "VirtualSelector"},
+        {"hh_htlf", "HTLF", "HTLF", "RotarySelector"},
+        {"hh_night_owl", "NightOwl", "Night Owl", "VirtualSelector"},
+        {"hh_box_turtle", "BoxTurtle", "Box Turtle", "VirtualSelector"},
+        {"hh_mmx", "MMX", "MMX", "ServoSelector"},
+        {"hh_3ms", "3MS", "3MS", "VirtualSelector"},
+        {"hh_emu", "EMU", "EMU", "VirtualSelector"},
+        // A YAMMU reports vendor "Other"; only its display_name names it.
+        {"hh_yammu", "Other", "YAMMU", "VirtualSelector"},
+        // Happy Hare's vendor for hardware it has no constant for: nothing names the unit.
+        {"hh_other", "Other", "MMU", "VirtualSelector"},
+    };
+    if (mode.empty() || mode == "happy_hare" || mode == "hh") {
+        return &kHappyHareErcf;
+    }
+    for (const HappyHareMockUnit& row : kRows) {
+        if (row.mode == mode) {
+            return &row;
+        }
+    }
+    return nullptr;
+}
+
 /// Which MedusaHC shipping configuration a mock AMS mode emulates. Every
 /// MedusaHC mode is mock HARDWARE: the CLI's --real-ams implication, AmsBackend's
 /// mock selection and MoonrakerClientMock all classify the mode through this.
@@ -415,11 +511,11 @@ enum class MedusaVariant {
 
 /// HELIX_MOCK_* variables only AmsBackendMock reads: its scenarios, dryer, environment,
 /// remap and buffer demos, which no production backend's frames express.
-inline constexpr std::array<const char*, 11> kMockBackendKnobs = {
-    "HELIX_MOCK_AMS_STATE",   "HELIX_MOCK_DRYER",       "HELIX_MOCK_DRYING",
-    "HELIX_MOCK_DRYER_SPEED", "HELIX_MOCK_AMS_ENV",     "HELIX_MOCK_DRYER_HUMIDITY_TARGET",
-    "HELIX_MOCK_REMAP",       "HELIX_MOCK_REMAP_READY", "HELIX_MOCK_DRYER_DEFAULT_HUMIDITY",
-    "HELIX_MOCK_NO_HUMIDITY", "HELIX_MOCK_BUFFER_STATE"};
+inline constexpr std::array<const char*, 12> kMockBackendKnobs = {
+    "HELIX_MOCK_AMS_STATE",   "HELIX_MOCK_DRYER",        "HELIX_MOCK_DRYING",
+    "HELIX_MOCK_DRYER_SPEED", "HELIX_MOCK_AMS_ENV",      "HELIX_MOCK_DRYER_HUMIDITY_TARGET",
+    "HELIX_MOCK_REMAP",       "HELIX_MOCK_REMAP_READY",  "HELIX_MOCK_DRYER_DEFAULT_HUMIDITY",
+    "HELIX_MOCK_NO_HUMIDITY", "HELIX_MOCK_BUFFER_STATE", "HELIX_MOCK_AMS_UNITS"};
 
 /// True when any kMockBackendKnobs variable is set and not empty
 /// (HELIX_MOCK_AMS_STATE=idle is the default scenario and does not count).
@@ -458,15 +554,40 @@ inline constexpr std::array<const char*, 11> kMockBackendKnobs = {
         {"cfs", "CFS"},
         {"cfs-k1", "CFS"},
         {"openams", "OpenAMS"},
+        {"ace", "ACE"},
         {"multiace", "multiACE-on-U1"},
         {"indx", "INDX"},
         {"lane_status", "lane_status"},
         {"toolchanger", "tool-changer"},
         {"tool_changer", "tool-changer"},
         {"tc", "tool-changer"},
+        {"vrtx", "tool-changer"},
+        {"a4tc", "tool-changer"},
+        {"a4t-c", "tool-changer"},
         {"afc", "AFC"},
         {"box_turtle", "AFC"},
         {"boxturtle", "AFC"},
+        {"afc_ace", "AFC"},
+        {"afc-ace", "AFC"},
+        {"afc_ace2", "AFC"},
+        {"afc-ace2", "AFC"},
+        {"afc_cfs", "AFC"},
+        {"afc-cfs", "AFC"},
+        {"quattro_box", "AFC"},
+        {"quattrobox", "AFC"},
+        {"afc_bmcu", "AFC"},
+        {"afc-bmcu", "AFC"},
+        {"multi", "AFC"},
+        {"mixed", "AFC"},
+        {"vivid", "AFC"},
+        {"htlf", "AFC"},
+        {"htlf_tc", "AFC"},
+        {"htlf_toolchanger", "AFC"},
+        {"torture", "AFC"},
+        {"stealth", "AFC"},
+        {"afc_direct", "AFC"},
+        {"canvas", "AFC"},
+        {"afc_canvas", "AFC"},
         {"snapmaker", "Snapmaker"},
         {"snapswap", "Snapmaker"},
         {"u1", "Snapmaker"},
@@ -483,8 +604,9 @@ inline constexpr std::array<const char*, 11> kMockBackendKnobs = {
         return "persona";
     }
     // Happy Hare is the default: a persona that publishes `mmu` runs the production
-    // backend, unless a knob only the mock backend serves asks for its scenario.
-    const bool happy_hare_mode = mode == "happy_hare" || mode == "hh";
+    // backend, unless a knob only the mock backend serves asks for its scenario. A mode
+    // that names a Happy Hare unit runs it whatever the knobs say.
+    const bool happy_hare_mode = !mode.empty() && happy_hare_mock_unit(mode) != nullptr;
     if ((happy_hare_mode || (mode.empty() && !mock_backend_knob_set())) &&
         inherits_default(resolve_persona(printer_env).type, default_object::kHappyHareMmu)) {
         return "Happy Hare";

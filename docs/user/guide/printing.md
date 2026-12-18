@@ -109,7 +109,7 @@ Which tiles you see depends on your printer. HelixScreen shows a tile only when 
 | **Cleaning nozzle** | Runs your nozzle cleaning macro |
 | **Purge** | Draws the purge line that primes the nozzle |
 | **Heat soak** | Runs your printer's heat soak macro (`HEAT_SOAK`, `CHAMBER_SOAK` or `SOAK`) before the print starts, so the enclosure can warm up. It is off by default, because a soak adds minutes to a print. The tile is hidden when your start macro already soaks by itself, when the sliced file soaks, and when Heat Soak is turned off in the macro settings (see [Settings > Printing](settings/printing.md)). It runs the macro with its own default values |
-| **Timelapse** or **Record Timelapse** | Records a timelapse of this print. Shown when timelapse recording is available |
+| **Timelapse** or **Record Timelapse** | Records a timelapse of this print. Shown when timelapse recording is available. In Layer mode, a file with no frame calls gets a warning when you press Print ([Timelapse](timelapse.md#the-no-timelapse-frames-warning)) |
 | **AI detection** | Switches the printer's camera-based failure detection on or off for this print. Shown on printers that have it |
 | **Pressure Advance Calibration** | Snapmaker U1 only: measures each toolhead's pressure advance before the print (see [Snapmaker U1: flow calibration](#snapmaker-u1-flow-calibration)) |
 
@@ -149,7 +149,7 @@ The U1 can measure each toolhead's pressure advance at the start of a print, usi
 
   `FORCE=1` is needed because the printer refuses this setting once a print is running without it.
 
-- **One toolhead, outside a print:** `FLOW_CALIBRATE TEMP=220` calibrates the mounted toolhead at 220 °C (use your filament's printing temperature) and saves the result. The **Pressure Advance** row under **Advanced > Calibration** and the **Pressure Adv.** button on the Controls panel run the same measurement from the touchscreen (see [Calibration](calibration.md)).
+- **One toolhead, outside a print:** `FLOW_CALIBRATE TEMP=220` calibrates the mounted toolhead at 220 °C (use your filament's printing temperature) and saves the result. The **Pressure advance** tile under **Advanced > Calibration** and the **Pressure Adv.** button on the Controls panel run the same measurement from the touchscreen (see [Calibration](calibration.md)).
 
 The manual commands above come from the U1 firmware and have not been tested end to end with HelixScreen yet.
 
@@ -182,17 +182,17 @@ When you open a file, HelixScreen compares it with your printer's own limits and
 |---------|---------------|----------------|
 | Moves past the printer's travel (or a delta's radius) | The file was sliced for a bigger bed, or places a purge line where this printer can't reach | Blocked |
 | Heats the nozzle or bed above the printer's limit | The slicer profile asks for more than the printer's heater allows | Blocked |
-| Uses a tool the printer doesn't have | For example T2 on a two-extruder printer with no filament system | Blocked; a warning with **Start Anyway** when only tool macros, not extruders, give the printer's tool count |
+| Uses a tool the printer doesn't have | For example T0, T1 and T2 on a two-extruder printer with no filament system | Blocked when the file uses more tools than the printer has extruders. A warning with **Start Anyway** when the file only numbers a tool past the last (T3 alone on a two-extruder printer) or tool macros, not extruders, give the printer's tool count. A single-extruder printer prints any file that uses one tool, whatever its number, since slicers number a one-filament file by its filament slot. Tools are counted from the tool changes the file actually sends, so a multicolor file sliced with manual filament changes (the printer pauses for you to swap filament) prints on a single-extruder printer, as long as the slicer marked each change (OrcaSlicer's **Manual Filament Change** does). A file that changes tools through a macro (such as `SELECT_TOOL`), or only pauses between colors, is judged on the colors it uses. Without the HelixPrint plugin, the screen reads the whole file for its tool changes when the number of filaments alone would stop it, so such a file can take a moment longer to start |
 | Sliced for a different nozzle size | The slicer assumed a 0.6 mm nozzle and the printer is set up for 0.4 mm | Warning, with **Start Anyway** |
-| Sliced for a High Flow nozzle on a toolhead with a standard one | The U1's own firmware refuses a High Flow job on a standard nozzle, unless your filament mapping puts that tool on a High Flow head | Warning, with **Start Anyway** |
-| Sliced for a standard nozzle on a toolhead with a High Flow one | The print works, but was not made for this nozzle | Warning, with **Start Anyway** |
+| Sliced for a High Flow nozzle on a standard one | The slicer assumed a High Flow nozzle and the printer reports a standard one | Warning, with **Start Anyway** |
+| Sliced for a standard nozzle on a High Flow one | The slicer assumed a standard nozzle and the printer reports High Flow | Warning, with **Start Anyway** |
 | Sliced for a different printer | The slicer profile names another printer model (not your own preset name) | Shown in the card only; Print is not interrupted |
 
 On a Creality K1, K1C or K1 Max with the CFS upgrade, the CFS takes 5 mm of the bed's Y travel, so the check allows 5 mm less in Y while the CFS is connected.
 
-Nozzles are checked only on the toolheads the file prints with, and tool T0 in the file is compared with the printer's first toolhead, T1 with the second and so on. Where the printer reports which nozzle each toolhead has fitted, as the Snapmaker U1 does, that is what the file is compared with; the High Flow and standard checks need such a printer and a slicer that writes the nozzle type, such as OrcaSlicer.
-
 A blocked file shows **File Does Not Fit This Printer**, naming each problem; re-slice it with a profile made for this printer. A nozzle mismatch alone shows **Sliced for a Different Setup**.
+
+Nozzle checks cover only the toolheads the file prints with. On a printer that reports the nozzle fitted to each toolhead (the Snapmaker U1), the check uses that nozzle's size and flow type instead of the printer's configuration.
 
 How much HelixScreen can see depends on whether the [HelixPrint plugin](helixprint-plugin.md) is installed:
 
@@ -257,6 +257,17 @@ The Print Status panel shows:
 - **A job tile** with the live preview of the print (including the exclude-object button), the filename, and the current layer and Z height
 - **A printer tile** with a picture of your printer and a chip for each heater, fan, the light, and speed/flow. On printers whose picture has been mapped, each chip sits beside its part with a dotted line to it, and the part glows while it is active (the nozzle warming up, a fan spinning, the light on). The bed's plate and a heated chamber glow by how hot they are, and where the picture knows the enclosure's windows the chamber's red stays inside the glass; when the chamber is warm, its glow takes the place of the light's. A heater chip turns amber when it is off its target. The speed/flow chip shows how fast the toolhead is moving right now in mm/s, with the volumetric flow in mm³/s under it, and turns amber when speed or flow is not 100%. Tap a chip for its detail; tapping speed/flow opens Tune, and tapping the light toggles it. Chips that show an ordinary value (a fan at 0%, the light off) are the first to be left out when the screen is too small for all of them
 - **A strip** along the bottom with the percentage, time remaining, finish time, time elapsed, the filament in use, the next queued job, and the buttons
+
+Print Status shows a shortened job name: a slicer's trailing settings, such as `_0.2_1h54m` or a filament name and layer time, are trimmed so the name you recognize fits. The file browser and Print History keep the full name. On the smallest screens, time remaining and finish time sit at the right edge, and the heater duty and tool-change count are left out to make room.
+
+**On ultrawide and portrait screens** the panel has room for more:
+
+- **The lane tray.** On a printer with a multi-material system or several toolheads, a card shows your slots with their filament colors and follows the active slot through the print. Tap it to open the Filament System panel. On an ultrawide screen it takes the place of the readings column, since the chips on the printer picture already show those readings. On a portrait screen it sits as a strip under the progress strip, using only height the job tile can spare. While the pre-print steps are showing, the checklist keeps the room it needs for every step, so the tray may be smaller or hidden until printing begins. On a screen too short for it, there is no tray.
+- **Tune on the screen.** While a print runs, if there is room, the Print Tuning controls (Print Speed, Flow Rate, PA and Z-Offset) appear right on the Print Status panel, and the **Tune** button disappears because you no longer need it. On an ultrawide screen they are a column just left of the buttons. On a tall portrait screen they are a card under the lane tray, without the help lines. Where there is not enough room, the **Tune** button stays and opens the overlay as usual. See [Print Tune Overlay](#print-tune-overlay) for what each control does.
+
+![Print Status during a print on a 1920x440 ultrawide screen: the lane tray in place of the readings and the Tune column left of the buttons](../../images/user/print-status-ultrawide.png)
+
+![Print Status during a print on a 480x1920 portrait screen: the lane tray strip under the progress strip and the Tune card below it](../../images/user/print-status-portrait.png)
 
 > **Note:** Exact layer counts and the most accurate time-remaining estimate require your slicer to report layer info to Klipper via `SET_PRINT_STATS_INFO`. If the count or ETA looks off, see [Troubleshooting → Layer count is wrong, stuck at 0, or total layers missing](../TROUBLESHOOTING.md#layer-count-is-wrong-stuck-at-0-or-total-layers-missing).
 
@@ -329,6 +340,8 @@ If the Moonraker-Timelapse plugin is installed, a **Timelapse** item appears in 
 
 During printing, frame captures happen automatically based on your timelapse settings (per-layer or time-based). When the print finishes, the video renders automatically if auto-render is enabled.
 
+Layer mode takes a frame only when the file calls `TIMELAPSE_TAKE_FRAME`. When a file you start has no such call, HelixScreen shows **No Timelapse Frames** and offers Hyperlapse for that print, timelapse off for that print, or printing anyway. See [Timelapse](timelapse.md#the-no-timelapse-frames-warning).
+
 ---
 
 ## Queueing a Print
@@ -366,7 +379,7 @@ You don't have to wait for a print to end before picking the next one. While a p
 3. Reset Speed & Flow, which returns both to 100%.
 4. Z-Offset, with its step sizes and the two arrow buttons.
 
-Tap **Tune** during a print to open **Print Tuning**. You can also keep the Speed / Flow and Z-Offset readings on the home screen and tap them to open it: see the [Speed / Flow](home-widgets-print.md#speed--flow-widget) and [Z-Offset](home-widgets-print.md#z-offset-widget) widgets.
+Tap **Tune** during a print to open **Print Tuning**. On an ultrawide or tall portrait screen the same controls may already be on the Print Status panel itself, with no **Tune** button (see [During a Print](#during-a-print)); they work exactly as they do here. You can also keep the Speed / Flow and Z-Offset readings on the home screen and tap them to open it: see the [Speed / Flow](home-widgets-print.md#speed--flow-widget) and [Z-Offset](home-widgets-print.md#z-offset-widget) widgets.
 
 | Setting | Range | Buttons |
 |---------|-------|---------|
@@ -397,7 +410,7 @@ The overlay also holds the Z-Offset controls (see [Z-Offset / Baby Steps](#z-off
 
 ## Z-Offset / Baby Steps
 
-Fine-tune your first layer height, during a print or while idle.
+Fine-tune your first layer height, during a print or while idle. The [Z Offset guide](z-offset.md) covers calibration, firmware-managed printers, per-tool offsets and the gotchas in full.
 
 The [Z-Offset widget](home-widgets-print.md#z-offset-widget) puts the live offset, the baby-step buttons and **Save** on the home screen.
 
@@ -432,6 +445,10 @@ Next to the Z-Offset reading, the Tune overlay can show a line such as "Saved 0.
 An adjustment made from the Tune overlay is temporary: it lasts for this print unless you save it.
 
 The Save Z-Offset buttons can be turned off for a printer with **Save Z-Offset Buttons** in **Settings > Printing > Motion** (see [Motion](motion.md#motion-settings)). They start off on tool changers, and the switch is hidden on printers whose firmware saves the offset itself.
+
+### A Z offset for each material
+
+A bed heated for PETG or ABS sits at a slightly different height than one heated for PLA. **Settings > Printing > Z Offset by Material** keeps a separate offset (and optionally a bed mesh) for each material and applies the right one at every print. With it on, **Save** writes only the print's material, works during a print, and does not restart Klipper. Setup and limitations: [Z Offset by Material](z-offset-by-material.md).
 
 **The hint under the Z-Offset controls** tells you what happens to your adjustment:
 

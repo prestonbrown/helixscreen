@@ -26,11 +26,9 @@ namespace {
 /// offers its Configure row.
 class ConfigurableWidget : public PanelWidget {
   public:
+    ConfigurableWidget() : PanelWidget("temperature") {}
     void attach(lv_obj_t*, lv_obj_t*) override {}
     void detach() override {}
-    const char* id() const override {
-        return "temperature";
-    }
     bool has_edit_configure() const override {
         return true;
     }

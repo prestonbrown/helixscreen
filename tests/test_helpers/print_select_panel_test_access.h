@@ -74,7 +74,7 @@ struct PrintSelectPanelTestAccess {
         for (auto& file : panel.file_list_) {
             if (file.filename == filename) {
                 file.metadata_fetched = false;
-                file.layer_count_str.clear();
+                file.print_time_str.clear();
                 file.print_height_str.clear();
             }
         }
@@ -106,6 +106,17 @@ struct PrintSelectPanelTestAccess {
         for (const auto& file : panel.file_list_) {
             if (!file.is_dir && file.filename == filename) {
                 panel.show_file_in_detail(file);
+                return;
+            }
+        }
+        FAIL("no listed file " << filename);
+    }
+
+    /// Tap a listed file's card: select it and open the detail view on it.
+    static void open_file(PrintSelectPanel& panel, const std::string& filename) {
+        for (size_t i = 0; i < panel.file_list_.size(); ++i) {
+            if (!panel.file_list_[i].is_dir && panel.file_list_[i].filename == filename) {
+                panel.handle_file_click(i);
                 return;
             }
         }

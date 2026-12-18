@@ -40,7 +40,7 @@ struct ScrewTiltSurface {
     }
 };
 
-namespace screw_tilt_surface_detail {
+namespace screw_tilt_surface::detail {
 
 /// Solves the n x n system in place by Gaussian elimination with partial pivoting.
 /// False when the system is singular, i.e. the points cannot pin the surface down.
@@ -73,7 +73,7 @@ inline bool solve(std::array<std::array<double, 5>, 4>& m, size_t n, std::array<
     return true;
 }
 
-} // namespace screw_tilt_surface_detail
+} // namespace screw_tilt_surface::detail
 
 /**
  * @brief Fit the bed surface through the probed screw heights
@@ -122,7 +122,7 @@ fit_screw_tilt_surface(const std::vector<ScrewTiltResult>& results, double min_h
             m[i][n] += basis[i] * r.z_height;
         }
     }
-    if (!screw_tilt_surface_detail::solve(m, n, s.coef)) {
+    if (!screw_tilt_surface::detail::solve(m, n, s.coef)) {
         return s;
     }
 

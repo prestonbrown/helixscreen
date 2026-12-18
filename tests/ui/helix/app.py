@@ -61,7 +61,7 @@ def _short_socket_path(path: Path) -> tuple[Path, str | None]:
 # Every key below is something the 8 committed goldens are actually
 # sensitive to — not accumulated state. Anything not listed here falls
 # through to the app's own compiled-in defaults (Config::get_default_config()
-# et al. in src/system/config.cpp), same as what a brand-new install sees, so
+# et al. in src/settings/config.cpp), same as what a brand-new install sees, so
 # this seed can't silently drift out of sync with reality the way a copied
 # runtime file could.
 _TEST_SEED_SETTINGS: dict = {

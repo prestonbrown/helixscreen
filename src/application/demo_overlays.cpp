@@ -11,6 +11,7 @@
 #include "ui_ams_loading_error_modal.h"
 #include "ui_dialog.h"
 #include "ui_error_reporting.h"
+#include "ui_guided_device_flow.h"
 #include "ui_guided_load_modal.h"
 #include "ui_lock_screen.h"
 #include "ui_modal.h"
@@ -21,27 +22,43 @@
 #include "ui_preflight_check_modal.h"
 #include "ui_print_tune_overlay.h"
 #include "ui_runout_guidance_modal.h"
+#include "ui_runout_other_head_modal.h"
 #include "ui_spaghetti_detection_modal.h"
+#include "ui_volume_hud.h"
 
 #include "action_prompt_manager.h"
 #include "action_prompt_modal.h"
+#include "ams_backend.h"
 #include "ams_error.h"
+#include "ams_lane_move.h"
+#include "ams_state.h"
 #include "ams_types.h"
 #include "app_globals.h"
 #include "camera_frame.h"
 #include "camera_stream.h"
 #include "color_utils.h"
 #include "core/data_root_resolver.h"
+#include "core/update_queue.h"
 #include "demo_prompt_lines.h"
+#include "display_numbering.h"
 #include "filament_macro_profiles.h"
+#include "gcode_response_lines.h"
 #include "helix-xml/src/xml/lv_xml.h"
+#include "i_moonraker_client.h"
 #include "led/ui_led_control_overlay.h"
 #include "preflight_validator.h"
 #include "recovery_fault_modal.h"
+#include "runtime_config.h"
+
+#ifdef HELIX_ENABLE_MOCKS
+#include "moonraker_client_mock.h"
+#endif
 
 #include <spdlog/spdlog.h>
 
+#include <algorithm>
 #include <memory>
+#include <optional>
 
 #if HELIX_HAS_CAMERA
 // Defined in src/ui/panel_widgets/camera_widget.cpp; that directory is not on
@@ -90,6 +107,24 @@ bool feed_prompt_lines(const std::string& name, const std::vector<std::string>& 
     return true;
 }
 
+#ifdef HELIX_ENABLE_MOCKS
+/// The mock's speed from before `demo print-live` raised it; the next demo
+/// command puts it back.
+std::optional<double>& speed_before_live_print() {
+    static std::optional<double> speed;
+    return speed;
+}
+
+void restore_speed_after_live_print() {
+    auto& speed = speed_before_live_print();
+    auto* mock = get_moonraker_client_mock();
+    if (speed && mock != nullptr) {
+        mock->set_simulation_speedup(*speed);
+    }
+    speed.reset();
+}
+#endif
+
 } // namespace
 
 // Bring up a demo overlay/modal with representative sample data. These screens
@@ -99,6 +134,9 @@ bool feed_prompt_lines(const std::string& name, const std::vector<std::string>& 
 // screenshots with the real widget lifecycle. Must run on the UI thread.
 bool show_demo_overlay(const std::string& name, std::string* error) {
     lv_obj_t* screen = lv_screen_active();
+#ifdef HELIX_ENABLE_MOCKS
+    restore_speed_after_live_print();
+#endif
 
     if (name == "preflight-material") {
         // A seated slot with no material set while a calibration that needs
@@ -177,6 +215,15 @@ bool show_demo_overlay(const std::string& name, std::string* error) {
         return helix::open_led_control_overlay(screen) != nullptr;
     }
 
+    if (name == "runout-other-head") {
+        // The chooser for continuing a runout on another head, for a runout on
+        // the head the carriage holds. Only a filament system with a plan row
+        // (the U1 mock: HELIX_MOCK_PRINTER=snapmaker_u1) offers it.
+        AmsBackend* backend = AmsState::instance().get_backend();
+        const int head = backend != nullptr ? std::max(0, backend->get_current_tool()) : 0;
+        return helix::ui::RunoutOtherHeadModal::show_owned(head);
+    }
+
     if (name == "runout-modal") {
         auto modal = std::make_unique<RunoutGuidanceModal>();
         modal->set_autofeed_capable(false);
@@ -185,6 +232,29 @@ bool show_demo_overlay(const std::string& name, std::string* error) {
         // state it rather than inheriting whatever ran last, same rule every
         // other show site follows (RunoutGuidanceModal::set_advisory()).
         modal->set_advisory(false);
+        // Offered as the runout handler offers it: where the filament system can
+        // continue on another head (the U1 mock), for the head on the carriage.
+        AmsBackend* backend = AmsState::instance().get_backend();
+        const int head = backend != nullptr ? std::max(0, backend->get_current_tool()) : 0;
+        modal->set_other_head_offered(helix::ui::RunoutOtherHeadModal::available(head));
+        modal->set_on_use_other_head(
+            [head]() { helix::ui::RunoutOtherHeadModal::show_owned(head); });
+        Modal::show_owned(std::move(modal), screen);
+        return true;
+    }
+
+    if (name == "runout-switching") {
+        // The runout dialog once the user confirmed another toolhead: the
+        // printer heats and purges the new head inside the pause, and nothing
+        // can be pressed until the outcome. Pause the mock print first for the
+        // paused button row.
+        auto modal = std::make_unique<RunoutGuidanceModal>();
+        modal->set_autofeed_capable(true);
+        modal->set_resume_blocked(false);
+        modal->set_advisory(false);
+        modal->set_other_head_offered(false);
+        modal->set_switch_progress(RunoutGuidanceModal::switching_text(
+            helix::ui::active_tool_name_label(helix::ui::tool_label(3), 3)));
         Modal::show_owned(std::move(modal), screen);
         return true;
     }
@@ -256,6 +326,120 @@ bool show_demo_overlay(const std::string& name, std::string* error) {
             lv_obj_t* backdrop = modal->backdrop();
             ModalStack::instance().assume_ownership(backdrop, std::move(modal));
         }
+        return true;
+    }
+
+    if (name == "recovery-fault-u1-load") {
+        // The dialog a U1 raises when a head's load fails during a print, worded
+        // by the active filament backend from the console line a U1 printed when
+        // Toolhead 1's extruder never gripped. Needs the U1 mock
+        // (HELIX_MOCK_PRINTER=snapmaker_u1); its feeder never fails on its own.
+        AmsBackend* backend = AmsState::instance().get_backend();
+        ClassifyContext paused;
+        paused.is_paused = true;
+        const auto e = backend ? backend->classify_error(
+                                     "!! 0002-0525-0000-0051 extruder[0]: state: load_extruding, "
+                                     "error: move_extrude!raw msg:logic error!",
+                                     paused)
+                               : std::nullopt;
+        if (!e) {
+            spdlog::warn("[Demo] recovery-fault-u1-load needs the U1 mock's filament backend");
+            return true;
+        }
+        auto modal = std::make_unique<helix::ui::RecoveryFaultModal>();
+        // The stack frees the demo instance when the dialog closes.
+        if (modal->show_fault(screen, e->title, e->detail, e->recovery_actions)) {
+            lv_obj_t* backdrop = modal->backdrop();
+            ModalStack::instance().assume_ownership(backdrop, std::move(modal));
+        }
+        return true;
+    }
+
+    if (name == "recovery-fault-hh-flowguard") {
+        // A FlowGuard clog pausing the print, worded by the Happy Hare backend
+        // from the console line Happy Hare prints for it. Needs the Happy Hare
+        // mock (HELIX_MOCK_AMS=hh); its FlowGuard never trips on its own.
+        AmsBackend* backend = AmsState::instance().get_backend();
+        ClassifyContext paused;
+        paused.is_paused = true;
+        const auto e = backend ? backend->classify_error(
+                                     "!! MMU issue detected. Print paused\nReason: A clog has been "
+                                     "detected on extruder by FlowGuard and requires manual "
+                                     "intervention\nFlowGuard trip reason: Compression stuck "
+                                     "after 12.00 mm motion and 3.00 mm relief (triggering "
+                                     "parameter: flowguard_max_relief)",
+                                     paused)
+                               : std::nullopt;
+        if (!e) {
+            spdlog::warn("[Demo] recovery-fault-hh-flowguard needs the Happy Hare mock");
+            return true;
+        }
+        auto modal = std::make_unique<helix::ui::RecoveryFaultModal>();
+        // Clog Settings opens its flow after the dialog closes, as the presenter
+        // does; the gcode buttons send nothing.
+        modal->set_action_callback([](const helix::RecoveryAction& action) {
+            if (action.guided_flow.empty()) {
+                return;
+            }
+            helix::ui::queue_update("demo_guided_flow",
+                                    [id = action.guided_flow, label = action.label]() {
+                                        const auto* flow = helix::ui::find_guided_device_flow(id);
+                                        if (flow && flow->start) {
+                                            flow->start(label);
+                                        }
+                                    });
+        });
+        // The stack frees the demo instance when the dialog closes.
+        if (modal->show_fault(screen, e->title, e->detail, e->recovery_actions)) {
+            lv_obj_t* backdrop = modal->backdrop();
+            ModalStack::instance().assume_ownership(backdrop, std::move(modal));
+        }
+        return true;
+    }
+
+    if (name == "recovery-fault-hub-blocked") {
+        // A tool change whose unload leaves the old lane's tip in the hub: the new
+        // lane's load is refused, and the fault dialog offers a jog for the lane in the
+        // hub. Needs the AFC mock with HELIX_MOCK_AMS_STATE=hubjam and a lane loaded.
+        // The demo asks for the next lane's tool and raises the dialog from the
+        // firmware's own refusal line, as a paused print would.
+        AmsBackend* backend = AmsState::instance().get_backend();
+        IMoonrakerClient* client = get_moonraker_client();
+        const AmsSystemInfo info = backend ? backend->get_system_info() : AmsSystemInfo{};
+        if (!backend || !client || !backend->as<ILaneMove>() || info.current_slot < 0 ||
+            info.total_slots < 2) {
+            spdlog::warn("[Demo] recovery-fault-hub-blocked needs the AFC mock "
+                         "(HELIX_MOCK_AMS=afc, HELIX_MOCK_AMS_STATE=hubjam) with a lane loaded");
+            return true;
+        }
+        const int target = (info.current_slot + 1) % info.total_slots;
+        static const std::string kHandler = "helix_demo_hub_blocked";
+        client->register_method_callback(
+            "notify_gcode_response", kHandler, [client](const nlohmann::json& msg) {
+                for_each_gcode_response_line(msg, [client](const std::string& line) {
+                    if (line.find("Hub not clear") == std::string::npos) {
+                        return;
+                    }
+                    helix::ui::queue_update("demo_hub_blocked", [client, line]() {
+                        client->unregister_method_callback("notify_gcode_response", kHandler);
+                        AmsBackend* b = AmsState::instance().get_backend();
+                        ClassifyContext paused;
+                        paused.is_paused = true;
+                        const auto e = b ? b->classify_error(line, paused) : std::nullopt;
+                        if (!e) {
+                            return;
+                        }
+                        auto modal = std::make_unique<helix::ui::RecoveryFaultModal>();
+                        // The stack frees the demo instance when the dialog closes.
+                        if (modal->show_fault(lv_screen_active(), e->title, e->detail,
+                                              e->recovery_actions, e->hub_blocked)) {
+                            lv_obj_t* backdrop = modal->backdrop();
+                            ModalStack::instance().assume_ownership(backdrop, std::move(modal));
+                        }
+                    });
+                });
+            });
+        backend->change_tool(backend->get_slot_info(target).mapped_tool);
         return true;
     }
 
@@ -337,6 +521,29 @@ bool show_demo_overlay(const std::string& name, std::string* error) {
         return true;
     }
 
+#ifdef HELIX_ENABLE_MOCKS
+    if (name == "print-live") {
+        // Starts the mock's sample print at high speed, so a capture can wait
+        // for a chosen print_progress and then `freeze` the simulation there.
+        // The next demo command restores the speed the mock had before.
+        auto* mock = get_moonraker_client_mock();
+        if (mock == nullptr) {
+            const std::string reason = name + ": needs the --test mock printer";
+            spdlog::warn("[Demo] {}", reason);
+            if (error != nullptr) {
+                *error = reason;
+            }
+            return false;
+        }
+        constexpr double kLivePrintSpeedup = 10.0;
+        speed_before_live_print() = mock->get_simulation_speedup();
+        mock->set_simulation_speedup(kLivePrintSpeedup);
+        mock->gcode_script(std::string("SDCARD_PRINT_FILE FILENAME=") +
+                           RuntimeConfig::kDefaultTestFile);
+        return true;
+    }
+#endif
+
     if (name == "spaghetti-detection") {
         // The response modal with the camera still attached the way a real
         // detection does. The mock publishes no reachable webcam, so
@@ -382,6 +589,13 @@ bool show_demo_overlay(const std::string& name, std::string* error) {
         // so no Load reaches the manual load there. This opens it on the active nozzle,
         // against the mock's heater: Heating, then the hand push.
         return helix::ui::GuidedLoadModal::show_manual(-1);
+    }
+
+    if (name == "volume-up" || name == "volume-down") {
+        // One press of a hardware volume key: the HUD on a desktop build, where
+        // no evdev volume rocker exists and the dummy SDL driver sends no keys.
+        helix::ui::VolumeHud::instance().step(name == "volume-up" ? 1 : -1);
+        return true;
     }
 
     if (name == "ams-error-toast") {

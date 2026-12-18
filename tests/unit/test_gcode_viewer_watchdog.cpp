@@ -149,9 +149,7 @@ TEST_CASE("watchdog: a viewer shown again counts its stall from zero", "[gcode_v
     CHECK(d.give_up);
 }
 
-// ============================================================================
 // The viewer restarts the watchdog for new content
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "watchdog: a new load starts from a fresh baseline",
                  "[gcode_viewer][watchdog]") {

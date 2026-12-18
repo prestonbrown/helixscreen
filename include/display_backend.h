@@ -15,9 +15,12 @@
 
 #include "board_identity.h"
 #include "core/data_root_resolver.h"
+#include "core/file_io.h"
 #include "core/text_io.h"
 #include "display_metrics.h"
+#include "input_wake_source_list.h"
 #include "touch_calibration.h"
+#include "vt_switch_controller.h"
 
 #include <cstdlib>
 #include <lvgl.h>
@@ -25,6 +28,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 /**
  * @brief Display backend types supported by HelixScreen
@@ -426,9 +430,7 @@ class DisplayBackend {
     /// reach so PINCH and two-finger pan are the only two-finger gestures that win.
     static void configure_touch_gestures(lv_indev_t* indev);
 
-    // ========================================================================
     // Display Creation
-    // ========================================================================
 
     /**
      * @brief Initialize the display
@@ -442,9 +444,7 @@ class DisplayBackend {
      */
     virtual lv_display_t* create_display(int width, int height) = 0;
 
-    // ========================================================================
     // Input Device Creation
-    // ========================================================================
 
     /**
      * @brief Create pointer input device (mouse/touchscreen)
@@ -471,6 +471,24 @@ class DisplayBackend {
      */
     virtual lv_indev_t* reopen_input_pointer() {
         return nullptr;
+    }
+
+    /**
+     * @brief Input devices whose events arrive on a file descriptor
+     *
+     * While the display sleeps, the main loop waits on these instead of polling them
+     * (helix::SleepInputWait). A device left out keeps its read timer.
+     */
+    virtual std::vector<helix::InputWakeSource> input_wake_sources() const {
+        return {};
+    }
+
+    /// Adds @p indev, read from @p fd, to input_wake_sources() until LVGL deletes it:
+    /// an input device opened outside the backend (the volume keys). A backend
+    /// without wake sources ignores it.
+    virtual void add_input_wake_source(lv_indev_t* indev, int fd) {
+        (void)indev;
+        (void)fd;
     }
 
     /// Whether reopen_input_pointer() can ever bring a pointer back. DisplayManager
@@ -501,9 +519,7 @@ class DisplayBackend {
         return false;
     }
 
-    // ========================================================================
     // Backend Information
-    // ========================================================================
 
     /**
      * @brief Get the backend type
@@ -518,9 +534,9 @@ class DisplayBackend {
     /**
      * @brief Check if this backend is available on the current system
      *
-     * For SDL: checks if display can be opened
-     * For FBDEV: checks if /dev/fb0 exists and is accessible
-     * For DRM: checks if /dev/dri/card0 exists and is accessible
+     * For SDL: always true
+     * For FBDEV: checks that the framebuffer can be opened read/write
+     * For DRM: checks that the configured or auto-detected card is accessible
      *
      * @return true if backend can be used
      */
@@ -652,6 +668,25 @@ class DisplayBackend {
     }
 
     /**
+     * @brief Ask for a render scale: LVGL lays out at the native size divided by
+     *        @p scale and the backend upscales every flush (render_scale.h).
+     *
+     * Must be called before create_display(). The fbdev and DRM dumb-buffer
+     * backends honor it. DRM on the EGL path logs that it ignores it; SDL (Android
+     * included, which has its own rule in the SDL driver) ignores it silently.
+     */
+    void set_render_scale(float scale) {
+        render_scale_ = scale;
+    }
+    float requested_render_scale() const {
+        return render_scale_;
+    }
+    /// The render scale the display runs at: 1 unless create_display() applied one.
+    float applied_render_scale() const {
+        return applied_render_scale_;
+    }
+
+    /**
      * @brief Whether GPU-accelerated rendering (EGL/OpenGL ES) is active.
      *
      * Only the DRM backend can drive an EGL/GLES path; all other backends
@@ -664,6 +699,17 @@ class DisplayBackend {
     }
 
     /**
+     * @brief Whether repainting the whole screen every ~20 ms costs little.
+     *
+     * Gates the black-overlay fade on boards whose backlight cannot fade
+     * (helix::select_sleep_fade). False for a CPU-blitted framebuffer, where a
+     * full-screen alpha blend per frame is slow; those boards switch instantly.
+     */
+    virtual bool full_redraw_is_cheap() const {
+        return true;
+    }
+
+    /**
      * @brief Make the next presented frame carry every pixel, not only the flushed areas.
      *
      * A backend that sends the GPU only the areas LVGL flushes keeps what it last
@@ -673,6 +719,29 @@ class DisplayBackend {
      * present whole frames have nothing to do.
      */
     virtual void request_full_upload() {}
+
+    /**
+     * @brief Let Ctrl+Alt+Fn hand the screen to another VT and back (#955)
+     *
+     * Only the running app calls this, never the splash: the switch needs the main
+     * loop to call service_vt_switch(). A backend that cannot hand the screen over,
+     * or a process with no VT, does nothing.
+     *
+     * @param wake async-signal-safe function that wakes the main loop
+     */
+    virtual void enable_vt_switching(void (*wake)() noexcept) {
+        (void)wake;
+    }
+
+    /// Acts on VT switch signals that arrived since the last call. Main thread only.
+    virtual helix::VtTransition service_vt_switch() {
+        return helix::VtTransition::None;
+    }
+
+    /// False while another VT owns the screen: nothing drawn reaches it.
+    virtual bool owns_screen() const {
+        return true;
+    }
 
     /**
      * @brief Apply a rotation, and decide what LVGL is told about it
@@ -727,11 +796,12 @@ class DisplayBackend {
     }
 
     /**
-     * @brief Detect panel orientation from DRM connector properties
+     * @brief Detect how the panel is mounted
      *
-     * Queries the kernel's DRM connector "panel orientation" property to
-     * determine if the physical panel is mounted rotated. Works even on
-     * fbdev backends since DRM is still present in the kernel.
+     * Reads the kernel command line first (video=<device>:panel_orientation=<x>)
+     * and the DRM connector's "panel orientation" property second, in builds
+     * with HELIX_DISPLAY_DRM. The connector query works on an fbdev backend
+     * too, since DRM is still present in the kernel.
      *
      * @return Rotation in degrees (0, 90, 180, 270), or -1 if not detected
      */
@@ -750,9 +820,7 @@ class DisplayBackend {
         return false; // Not supported by default
     }
 
-    // ========================================================================
     // Touch Calibration
-    // ========================================================================
 
     /**
      * @brief Apply new touch calibration coefficients
@@ -842,9 +910,7 @@ class DisplayBackend {
         return false;
     }
 
-    // ========================================================================
     // Factory Methods
-    // ========================================================================
 
     /**
      * @brief Create a specific backend type
@@ -903,7 +969,14 @@ class DisplayBackend {
         s_active = this;
     }
 
+    /// Records the scale create_display() applied, for applied_render_scale().
+    void set_applied_render_scale(float scale) {
+        applied_render_scale_ = scale;
+    }
+
   private:
+    float render_scale_ = 1.0f;
+    float applied_render_scale_ = 1.0f;
     inline static DisplayBackend* s_active =
         nullptr; // ACTIVE_INSTANCE_OK: display callback context
 };
@@ -922,7 +995,7 @@ class DisplayBackend {
  *
  *  - `--rotate` / HELIX_DISPLAY_ROTATION with no `/display/rotate` key: the
  *    display is rotated and the key reads 0.
- *  - A DRM→fbdev rotation fallback that fails on a non-EGL build, or any rotation
+ *  - A DRM→fbdev rotation fallback that fails (a non-EGL build), or any rotation
  *    asked for on SDL: the key is non-zero and the display is NOT rotated -
  *    DisplayManager logs "Continuing without rotation" and leaves it at 0.
  *
@@ -948,6 +1021,19 @@ inline int display_rotation_degrees(lv_display_t* disp = nullptr) {
 }
 
 /**
+ * @brief Render scale the display runs at, 1 when no backend applied one
+ *
+ * Asks the live backend, like display_rotation_degrees(): the setting is the
+ * request, and a backend that cannot scale leaves the display at 1.
+ */
+inline float display_render_scale() {
+    if (const DisplayBackend* backend = DisplayBackend::active()) {
+        return backend->applied_render_scale();
+    }
+    return 1.0f;
+}
+
+/**
  * @brief Is the display actually rotated right now?
  *
  * @see display_rotation_degrees() for why this asks the backend, not the
@@ -959,9 +1045,7 @@ inline bool display_is_rotated(lv_display_t* disp = nullptr) {
     return display_rotation_degrees(disp) != 0;
 }
 
-// ============================================================================
 // Backend-Specific Headers (conditionally included)
-// ============================================================================
 
 // These are only available when the corresponding backend is compiled in.
 // Check with #ifdef HELIX_DISPLAY_SDL etc.

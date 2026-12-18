@@ -2,11 +2,13 @@
 
 #include "clog_detection_config_modal.h"
 
+#include "ams_clog_detection.h"
 #include "ams_state.h"
 #include "ams_types.h"
 #include "app_globals.h"
 #include "core/subject.h"
 #include "i_moonraker_api.h"
+#include "json_utils.h"
 #include "moonraker_error.h"
 #include "panel_widget_config.h"
 #include "panel_widget_manager.h"
@@ -29,8 +31,9 @@ ClogDetectionConfigModal* get_modal(lv_event_t* e) {
 } // namespace
 
 ClogDetectionConfigModal::ClogDetectionConfigModal(const std::string& widget_id,
-                                                   const std::string& panel_id)
-    : widget_id_(widget_id), panel_id_(panel_id) {
+                                                   const std::string& panel_id,
+                                                   SavedCallback on_saved)
+    : widget_id_(widget_id), on_saved_(std::move(on_saved)), panel_id_(panel_id) {
     // Register callbacks before show() parses the XML
     lv_xml_register_event_cb(nullptr, "on_clog_source_auto", on_source_auto);
     lv_xml_register_event_cb(nullptr, "on_clog_source_encoder", on_source_encoder);
@@ -109,16 +112,13 @@ void ClogDetectionConfigModal::on_show() {
     if (dialog())
         lv_obj_set_user_data(dialog(), this);
 
-    // Load current config
     auto& wc = helix::PanelWidgetManager::instance().get_widget_config(panel_id_);
     auto config = wc.get_widget_config(widget_id_);
 
-    if (config.contains("source") && config["source"].is_number_integer())
-        source_ = config["source"].get<int>();
-    if (config.contains("danger_threshold") && config["danger_threshold"].is_number_integer())
-        danger_threshold_ = config["danger_threshold"].get<int>();
+    source_ = helix::json_util::read_integer_field(config, "source").value_or(source_);
+    danger_threshold_ = helix::json_util::read_integer_field(config, "danger_threshold")
+                            .value_or(danger_threshold_);
 
-    // Read current state from AmsState backend
     auto& ams = helix::AmsState::instance();
     auto* backend = ams.get_backend();
     if (backend) {
@@ -126,8 +126,10 @@ void ClogDetectionConfigModal::on_show() {
         detection_mode_ = info.encoder_info.detection_mode;
         // The length a manual-mode write sets, where the backend reports it;
         // the live encoder length is a different number on some firmware.
-        detection_length_ =
-            backend->clog_detection_length_setting().value_or(info.encoder_info.detection_length);
+        const auto* clog = backend->as<helix::IClogDetectionConfig>();
+        const std::optional<float> setting =
+            clog ? clog->clog_detection_length_setting() : std::nullopt;
+        detection_length_ = setting.value_or(info.encoder_info.detection_length);
 
         has_encoder_ = info.encoder_info.enabled;
         has_flowguard_ = info.flowguard_info.enabled;
@@ -140,7 +142,6 @@ void ClogDetectionConfigModal::on_show() {
     }
     original_detection_mode_ = detection_mode_;
 
-    // Clamp detection length to valid range
     if (detection_length_ < 2.0f)
         detection_length_ = 10.0f;
     if (detection_length_ > 30.0f)
@@ -158,7 +159,6 @@ void ClogDetectionConfigModal::on_show() {
         source_ = 0;
     }
 
-    // Set slider initial values
     auto* slider = helix::ui::find_required(dialog(), "threshold_slider", get_name());
     if (slider)
         lv_slider_set_value(slider, danger_threshold_, LV_ANIM_OFF);
@@ -192,9 +192,9 @@ void ClogDetectionConfigModal::on_ok() {
     auto& wc = helix::PanelWidgetManager::instance().get_widget_config(panel_id_);
     wc.set_widget_config(widget_id_, config);
 
-    auto& ams = helix::AmsState::instance();
-    ams.set_source_override(source_);
-    ams.set_danger_threshold_override(danger_threshold_);
+    if (on_saved_) {
+        on_saved_(source_, danger_threshold_);
+    }
 
     if (auto cmd = detection_save_gcode(helix::AmsState::instance().get_backend(), detection_mode_,
                                         original_detection_mode_, detection_length_,
@@ -237,8 +237,9 @@ ClogDetectionConfigModal::build_detection_mode_gcode(const helix::AmsBackend* ba
                                                      float det_length) {
     // The clog widget is offered whenever clog_meter_mode > 0, which includes
     // AFC buffer fault detection, so backends with no detection mode reach this
-    // modal too; they answer nullopt.
-    return backend ? backend->clog_detection_mode_gcode(mode, det_length) : std::nullopt;
+    // modal too; they have no IClogDetectionConfig and send nothing.
+    const auto* clog = backend ? backend->as<helix::IClogDetectionConfig>() : nullptr;
+    return clog ? clog->clog_detection_mode_gcode(mode, det_length) : std::nullopt;
 }
 
 std::optional<std::string>

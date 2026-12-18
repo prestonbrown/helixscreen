@@ -20,6 +20,7 @@
 #include "../helix_test_fixture.h"
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/scoped_env.h"
+#include "mock/moonraker_client_mock_impl.h"
 #include "moonraker_client_mock.h"
 
 #include <sstream>
@@ -259,6 +260,14 @@ const std::vector<DispatchCase>& cases() {
          true,
          {"SET_PIN PIN=x VALUE=1"},
          R"G(SET_PIN PIN=x VALUE=1 => rc=0 err=[] ;; klippy=0 phase=0 excluded= mesh=default profiles=default,adaptive, tool=-1)G"},
+
+        // An LED on an output pin reports its new value, as Klipper does.
+        {PT::VORON_24,
+         nullptr,
+         nullptr,
+         true,
+         {"SET_PIN PIN=Enclosure_LEDs VALUE=0.0000", "SET_PIN PIN=Enclosure_LEDs VALUE=1.0000"},
+         R"G(SET_PIN PIN=Enclosure_LEDs VALUE=0.0000 => rc=0 err=[] {{"method":"notify_status_update","params":[{"output_pin Enclosure_LEDs":{"value":0.0}},0.0]}} ;; SET_PIN PIN=Enclosure_LEDs VALUE=1.0000 => rc=0 err=[] {{"method":"notify_status_update","params":[{"output_pin Enclosure_LEDs":{"value":1.0}},0.0]}} ;; klippy=0 phase=0 excluded= mesh=default profiles=default,adaptive, tool=-1)G"},
 
         // --- display message -------------------------------------------------
         {PT::VORON_24, nullptr, nullptr, true, {"M117 hello"}, R"G(M117 hello => rc=0 err=[] {{"method":"notify_status_update","params":[{"display_status":{"message":"hello"}},0.0]}} ;; klippy=0 phase=0 excluded= mesh=default profiles=default,adaptive, tool=-1)G"},
@@ -778,31 +787,31 @@ const std::vector<DispatchCase>& cases() {
          R"G(SET_PRESSURE_ADVANCE ADVANCE=0.05 => rc=0 err=[] {{"method":"notify_status_update","params":[{"extruder":{"pressure_advance":0.05,"smooth_time":0.04}},0.0]}} {{"method":"notify_gcode_response","params":["pressure_advance: 0.050000"]}} {{"method":"notify_gcode_response","params":["pressure_advance_smooth_time: 0.040000"]}} ;; klippy=0 phase=0 excluded= mesh=default profiles=default,adaptive, tool=-1)G"},
 
         // --- bed mesh --------------------------------------------------------
-        {PT::VORON_24, nullptr, nullptr, true, {"BED_MESH_CALIBRATE"}, R"G(BED_MESH_CALIBRATE => rc=0 err=[] {{"method":"notify_status_update","params":[{"bed_mesh":{"mesh_max":[160.0,160.0],"mesh_min":[-160.0,-160.0],"mesh_params":{"algo":"lagrange"},"probed_matrix":"7x7","profile_name":"default","profiles":{"adaptive":{"mesh_params":{"max_x":160.0,"max_y":160.0,"min_x":-160.0,"min_y":-160.0,"x_count":7,"y_count":7},"points":"7x7"},"default":{"mesh_params":{"max_x":160.0,"max_y":160.0,"min_x":-160.0,"min_y":-160.0,"x_count":7,"y_count":7},"points":"7x7"}}}},0.0]}} ;; klippy=0 phase=0 excluded= mesh=default profiles=adaptive,default, tool=-1)G"},
+        {PT::VORON_24, nullptr, nullptr, true, {"BED_MESH_CALIBRATE"}, R"G(BED_MESH_CALIBRATE => rc=0 err=[] {{"method":"notify_status_update","params":[{"bed_mesh":{"mesh_max":[160.0,160.0],"mesh_min":[-160.0,-160.0],"mesh_params":{"algo":"lagrange"},"probed_matrix":"7x7","profile_name":"default","profiles":{"adaptive":{"mesh_params":{"max_x":160.0,"max_y":160.0,"min_x":-160.0,"min_y":-160.0,"x_count":7,"y_count":7},"points":"7x7"},"default":{"mesh_params":{"max_x":160.0,"max_y":160.0,"min_x":-160.0,"min_y":-160.0,"x_count":7,"y_count":7},"points":"7x7"}}}},0.0]}} {{"method":"notify_status_update","params":[{"configfile":{"save_config_pending":true,"save_config_pending_items":{"bed_mesh default":{"version":"1"}}}},0.0]}} ;; klippy=0 phase=0 excluded= mesh=default profiles=adaptive,default, tool=-1)G"},
         {PT::VORON_24,
          nullptr,
          nullptr,
          true,
          {"BED_MESH_CALIBRATE PROFILE=foo"},
-         R"G(BED_MESH_CALIBRATE PROFILE=foo => rc=0 err=[] {{"method":"notify_status_update","params":[{"bed_mesh":{"mesh_max":[160.0,160.0],"mesh_min":[-160.0,-160.0],"mesh_params":{"algo":"lagrange"},"probed_matrix":"7x7","profile_name":"foo","profiles":{"adaptive":{"mesh_params":{"max_x":160.0,"max_y":160.0,"min_x":-160.0,"min_y":-160.0,"x_count":7,"y_count":7},"points":"7x7"},"default":{"mesh_params":{"max_x":160.0,"max_y":160.0,"min_x":-160.0,"min_y":-160.0,"x_count":7,"y_count":7},"points":"7x7"},"foo":{"mesh_params":{"max_x":160.0,"max_y":160.0,"min_x":-160.0,"min_y":-160.0,"x_count":7,"y_count":7},"points":"7x7"}}}},0.0]}} ;; klippy=0 phase=0 excluded= mesh=foo profiles=adaptive,default,foo, tool=-1)G"},
+         R"G(BED_MESH_CALIBRATE PROFILE=foo => rc=0 err=[] {{"method":"notify_status_update","params":[{"bed_mesh":{"mesh_max":[160.0,160.0],"mesh_min":[-160.0,-160.0],"mesh_params":{"algo":"lagrange"},"probed_matrix":"7x7","profile_name":"foo","profiles":{"adaptive":{"mesh_params":{"max_x":160.0,"max_y":160.0,"min_x":-160.0,"min_y":-160.0,"x_count":7,"y_count":7},"points":"7x7"},"default":{"mesh_params":{"max_x":160.0,"max_y":160.0,"min_x":-160.0,"min_y":-160.0,"x_count":7,"y_count":7},"points":"7x7"},"foo":{"mesh_params":{"max_x":160.0,"max_y":160.0,"min_x":-160.0,"min_y":-160.0,"x_count":7,"y_count":7},"points":"7x7"}}}},0.0]}} {{"method":"notify_status_update","params":[{"configfile":{"save_config_pending":true,"save_config_pending_items":{"bed_mesh foo":{"version":"1"}}}},0.0]}} ;; klippy=0 phase=0 excluded= mesh=foo profiles=adaptive,default,foo, tool=-1)G"},
         {PT::VORON_24,
          nullptr,
          nullptr,
          true,
          {"bed_mesh_calibrate profile=foo"},
-         R"G(bed_mesh_calibrate profile=foo => rc=0 err=[] {{"method":"notify_status_update","params":[{"bed_mesh":{"mesh_max":[160.0,160.0],"mesh_min":[-160.0,-160.0],"mesh_params":{"algo":"lagrange"},"probed_matrix":"7x7","profile_name":"default","profiles":{"adaptive":{"mesh_params":{"max_x":160.0,"max_y":160.0,"min_x":-160.0,"min_y":-160.0,"x_count":7,"y_count":7},"points":"7x7"},"default":{"mesh_params":{"max_x":160.0,"max_y":160.0,"min_x":-160.0,"min_y":-160.0,"x_count":7,"y_count":7},"points":"7x7"}}}},0.0]}} ;; klippy=0 phase=0 excluded= mesh=default profiles=adaptive,default, tool=-1)G"},
+         R"G(bed_mesh_calibrate profile=foo => rc=0 err=[] {{"method":"notify_status_update","params":[{"bed_mesh":{"mesh_max":[160.0,160.0],"mesh_min":[-160.0,-160.0],"mesh_params":{"algo":"lagrange"},"probed_matrix":"7x7","profile_name":"default","profiles":{"adaptive":{"mesh_params":{"max_x":160.0,"max_y":160.0,"min_x":-160.0,"min_y":-160.0,"x_count":7,"y_count":7},"points":"7x7"},"default":{"mesh_params":{"max_x":160.0,"max_y":160.0,"min_x":-160.0,"min_y":-160.0,"x_count":7,"y_count":7},"points":"7x7"}}}},0.0]}} {{"method":"notify_status_update","params":[{"configfile":{"save_config_pending":true,"save_config_pending_items":{"bed_mesh default":{"version":"1"}}}},0.0]}} ;; klippy=0 phase=0 excluded= mesh=default profiles=adaptive,default, tool=-1)G"},
         {PT::VORON_24,
          nullptr,
          nullptr,
          true,
          {"BED_MESH_PROFILE SAVE=a"},
-         R"G(BED_MESH_PROFILE SAVE=a => rc=0 err=[] {{"method":"notify_status_update","params":[{"bed_mesh":{"mesh_max":[160.0,160.0],"mesh_min":[-160.0,-160.0],"mesh_params":{"algo":"lagrange"},"probed_matrix":"7x7","profile_name":"a","profiles":{"a":{"mesh_params":{"max_x":160.0,"max_y":160.0,"min_x":-160.0,"min_y":-160.0,"x_count":7,"y_count":7},"points":"7x7"},"adaptive":{"mesh_params":{"max_x":160.0,"max_y":160.0,"min_x":-160.0,"min_y":-160.0,"x_count":7,"y_count":7},"points":"7x7"},"default":{"mesh_params":{"max_x":160.0,"max_y":160.0,"min_x":-160.0,"min_y":-160.0,"x_count":7,"y_count":7},"points":"7x7"}}}},0.0]}} ;; klippy=0 phase=0 excluded= mesh=a profiles=a,adaptive,default, tool=-1)G"},
+         R"G(BED_MESH_PROFILE SAVE=a => rc=0 err=[] {{"method":"notify_status_update","params":[{"configfile":{"save_config_pending":true,"save_config_pending_items":{"bed_mesh a":{"version":"1"}}}},0.0]}} {{"method":"notify_status_update","params":[{"bed_mesh":{"mesh_max":[160.0,160.0],"mesh_min":[-160.0,-160.0],"mesh_params":{"algo":"lagrange"},"probed_matrix":"7x7","profile_name":"a","profiles":{"a":{"mesh_params":{"max_x":160.0,"max_y":160.0,"min_x":-160.0,"min_y":-160.0,"x_count":7,"y_count":7},"points":"7x7"},"adaptive":{"mesh_params":{"max_x":160.0,"max_y":160.0,"min_x":-160.0,"min_y":-160.0,"x_count":7,"y_count":7},"points":"7x7"},"default":{"mesh_params":{"max_x":160.0,"max_y":160.0,"min_x":-160.0,"min_y":-160.0,"x_count":7,"y_count":7},"points":"7x7"}}}},0.0]}} ;; klippy=0 phase=0 excluded= mesh=a profiles=a,adaptive,default, tool=-1)G"},
         {PT::VORON_24,
          nullptr,
          nullptr,
          true,
          {"BED_MESH_PROFILE SAVE=a", "BED_MESH_CLEAR", "BED_MESH_PROFILE LOAD=a"},
-         R"G(BED_MESH_PROFILE SAVE=a => rc=0 err=[] {{"method":"notify_status_update","params":[{"bed_mesh":{"mesh_max":[160.0,160.0],"mesh_min":[-160.0,-160.0],"mesh_params":{"algo":"lagrange"},"probed_matrix":"7x7","profile_name":"a","profiles":{"a":{"mesh_params":{"max_x":160.0,"max_y":160.0,"min_x":-160.0,"min_y":-160.0,"x_count":7,"y_count":7},"points":"7x7"},"adaptive":{"mesh_params":{"max_x":160.0,"max_y":160.0,"min_x":-160.0,"min_y":-160.0,"x_count":7,"y_count":7},"points":"7x7"},"default":{"mesh_params":{"max_x":160.0,"max_y":160.0,"min_x":-160.0,"min_y":-160.0,"x_count":7,"y_count":7},"points":"7x7"}}}},0.0]}} ;; BED_MESH_CLEAR => rc=0 err=[] {{"method":"notify_status_update","params":[{"bed_mesh":{"mesh_max":[160.0,160.0],"mesh_min":[-160.0,-160.0],"mesh_params":{"algo":"lagrange"},"probed_matrix":"0x0","profile_name":"","profiles":{"a":{"mesh_params":{"max_x":160.0,"max_y":160.0,"min_x":-160.0,"min_y":-160.0,"x_count":7,"y_count":7},"points":"7x7"},"adaptive":{"mesh_params":{"max_x":160.0,"max_y":160.0,"min_x":-160.0,"min_y":-160.0,"x_count":7,"y_count":7},"points":"7x7"},"default":{"mesh_params":{"max_x":160.0,"max_y":160.0,"min_x":-160.0,"min_y":-160.0,"x_count":7,"y_count":7},"points":"7x7"}}}},0.0]}} ;; BED_MESH_PROFILE LOAD=a => rc=0 err=[] {{"method":"notify_status_update","params":[{"bed_mesh":{"mesh_max":[160.0,160.0],"mesh_min":[-160.0,-160.0],"mesh_params":{"algo":"lagrange"},"probed_matrix":"7x7","profile_name":"a","profiles":{"a":{"mesh_params":{"max_x":160.0,"max_y":160.0,"min_x":-160.0,"min_y":-160.0,"x_count":7,"y_count":7},"points":"7x7"},"adaptive":{"mesh_params":{"max_x":160.0,"max_y":160.0,"min_x":-160.0,"min_y":-160.0,"x_count":7,"y_count":7},"points":"7x7"},"default":{"mesh_params":{"max_x":160.0,"max_y":160.0,"min_x":-160.0,"min_y":-160.0,"x_count":7,"y_count":7},"points":"7x7"}}}},0.0]}} ;; klippy=0 phase=0 excluded= mesh=a profiles=a,adaptive,default, tool=-1)G"},
+         R"G(BED_MESH_PROFILE SAVE=a => rc=0 err=[] {{"method":"notify_status_update","params":[{"configfile":{"save_config_pending":true,"save_config_pending_items":{"bed_mesh a":{"version":"1"}}}},0.0]}} {{"method":"notify_status_update","params":[{"bed_mesh":{"mesh_max":[160.0,160.0],"mesh_min":[-160.0,-160.0],"mesh_params":{"algo":"lagrange"},"probed_matrix":"7x7","profile_name":"a","profiles":{"a":{"mesh_params":{"max_x":160.0,"max_y":160.0,"min_x":-160.0,"min_y":-160.0,"x_count":7,"y_count":7},"points":"7x7"},"adaptive":{"mesh_params":{"max_x":160.0,"max_y":160.0,"min_x":-160.0,"min_y":-160.0,"x_count":7,"y_count":7},"points":"7x7"},"default":{"mesh_params":{"max_x":160.0,"max_y":160.0,"min_x":-160.0,"min_y":-160.0,"x_count":7,"y_count":7},"points":"7x7"}}}},0.0]}} ;; BED_MESH_CLEAR => rc=0 err=[] {{"method":"notify_status_update","params":[{"bed_mesh":{"mesh_max":[160.0,160.0],"mesh_min":[-160.0,-160.0],"mesh_params":{"algo":"lagrange"},"probed_matrix":"0x0","profile_name":"","profiles":{"a":{"mesh_params":{"max_x":160.0,"max_y":160.0,"min_x":-160.0,"min_y":-160.0,"x_count":7,"y_count":7},"points":"7x7"},"adaptive":{"mesh_params":{"max_x":160.0,"max_y":160.0,"min_x":-160.0,"min_y":-160.0,"x_count":7,"y_count":7},"points":"7x7"},"default":{"mesh_params":{"max_x":160.0,"max_y":160.0,"min_x":-160.0,"min_y":-160.0,"x_count":7,"y_count":7},"points":"7x7"}}}},0.0]}} ;; BED_MESH_PROFILE LOAD=a => rc=0 err=[] {{"method":"notify_status_update","params":[{"bed_mesh":{"mesh_max":[160.0,160.0],"mesh_min":[-160.0,-160.0],"mesh_params":{"algo":"lagrange"},"probed_matrix":"7x7","profile_name":"a","profiles":{"a":{"mesh_params":{"max_x":160.0,"max_y":160.0,"min_x":-160.0,"min_y":-160.0,"x_count":7,"y_count":7},"points":"7x7"},"adaptive":{"mesh_params":{"max_x":160.0,"max_y":160.0,"min_x":-160.0,"min_y":-160.0,"x_count":7,"y_count":7},"points":"7x7"},"default":{"mesh_params":{"max_x":160.0,"max_y":160.0,"min_x":-160.0,"min_y":-160.0,"x_count":7,"y_count":7},"points":"7x7"}}}},0.0]}} ;; klippy=0 phase=0 excluded= mesh=a profiles=a,adaptive,default, tool=-1)G"},
         {PT::VORON_24,
          nullptr,
          nullptr,
@@ -814,7 +823,7 @@ const std::vector<DispatchCase>& cases() {
          nullptr,
          true,
          {"BED_MESH_PROFILE SAVE=a", "BED_MESH_PROFILE REMOVE=a"},
-         R"G(BED_MESH_PROFILE SAVE=a => rc=0 err=[] {{"method":"notify_status_update","params":[{"bed_mesh":{"mesh_max":[160.0,160.0],"mesh_min":[-160.0,-160.0],"mesh_params":{"algo":"lagrange"},"probed_matrix":"7x7","profile_name":"a","profiles":{"a":{"mesh_params":{"max_x":160.0,"max_y":160.0,"min_x":-160.0,"min_y":-160.0,"x_count":7,"y_count":7},"points":"7x7"},"adaptive":{"mesh_params":{"max_x":160.0,"max_y":160.0,"min_x":-160.0,"min_y":-160.0,"x_count":7,"y_count":7},"points":"7x7"},"default":{"mesh_params":{"max_x":160.0,"max_y":160.0,"min_x":-160.0,"min_y":-160.0,"x_count":7,"y_count":7},"points":"7x7"}}}},0.0]}} ;; BED_MESH_PROFILE REMOVE=a => rc=0 err=[] {{"method":"notify_status_update","params":[{"bed_mesh":{"mesh_max":[160.0,160.0],"mesh_min":[-160.0,-160.0],"mesh_params":{"algo":"lagrange"},"probed_matrix":"7x7","profile_name":"a","profiles":{"adaptive":{"mesh_params":{"max_x":160.0,"max_y":160.0,"min_x":-160.0,"min_y":-160.0,"x_count":7,"y_count":7},"points":"7x7"},"default":{"mesh_params":{"max_x":160.0,"max_y":160.0,"min_x":-160.0,"min_y":-160.0,"x_count":7,"y_count":7},"points":"7x7"}}}},0.0]}} ;; klippy=0 phase=0 excluded= mesh=a profiles=adaptive,default, tool=-1)G"},
+         R"G(BED_MESH_PROFILE SAVE=a => rc=0 err=[] {{"method":"notify_status_update","params":[{"configfile":{"save_config_pending":true,"save_config_pending_items":{"bed_mesh a":{"version":"1"}}}},0.0]}} {{"method":"notify_status_update","params":[{"bed_mesh":{"mesh_max":[160.0,160.0],"mesh_min":[-160.0,-160.0],"mesh_params":{"algo":"lagrange"},"probed_matrix":"7x7","profile_name":"a","profiles":{"a":{"mesh_params":{"max_x":160.0,"max_y":160.0,"min_x":-160.0,"min_y":-160.0,"x_count":7,"y_count":7},"points":"7x7"},"adaptive":{"mesh_params":{"max_x":160.0,"max_y":160.0,"min_x":-160.0,"min_y":-160.0,"x_count":7,"y_count":7},"points":"7x7"},"default":{"mesh_params":{"max_x":160.0,"max_y":160.0,"min_x":-160.0,"min_y":-160.0,"x_count":7,"y_count":7},"points":"7x7"}}}},0.0]}} ;; BED_MESH_PROFILE REMOVE=a => rc=0 err=[] {{"method":"notify_status_update","params":[{"configfile":{"save_config_pending":true,"save_config_pending_items":{"bed_mesh a":null}}},0.0]}} {{"method":"notify_status_update","params":[{"bed_mesh":{"mesh_max":[160.0,160.0],"mesh_min":[-160.0,-160.0],"mesh_params":{"algo":"lagrange"},"probed_matrix":"7x7","profile_name":"a","profiles":{"adaptive":{"mesh_params":{"max_x":160.0,"max_y":160.0,"min_x":-160.0,"min_y":-160.0,"x_count":7,"y_count":7},"points":"7x7"},"default":{"mesh_params":{"max_x":160.0,"max_y":160.0,"min_x":-160.0,"min_y":-160.0,"x_count":7,"y_count":7},"points":"7x7"}}}},0.0]}} ;; klippy=0 phase=0 excluded= mesh=a profiles=adaptive,default, tool=-1)G"},
         {PT::VORON_24,
          nullptr,
          nullptr,
@@ -838,13 +847,13 @@ const std::vector<DispatchCase>& cases() {
          nullptr,
          true,
          {"BED_MESH_CALIBRATE", "BED_MESH_CLEAR"},
-         R"G(BED_MESH_CALIBRATE => rc=0 err=[] {{"method":"notify_status_update","params":[{"bed_mesh":{"mesh_max":[160.0,160.0],"mesh_min":[-160.0,-160.0],"mesh_params":{"algo":"lagrange"},"probed_matrix":"7x7","profile_name":"default","profiles":{"adaptive":{"mesh_params":{"max_x":160.0,"max_y":160.0,"min_x":-160.0,"min_y":-160.0,"x_count":7,"y_count":7},"points":"7x7"},"default":{"mesh_params":{"max_x":160.0,"max_y":160.0,"min_x":-160.0,"min_y":-160.0,"x_count":7,"y_count":7},"points":"7x7"}}}},0.0]}} ;; BED_MESH_CLEAR => rc=0 err=[] {{"method":"notify_status_update","params":[{"bed_mesh":{"mesh_max":[160.0,160.0],"mesh_min":[-160.0,-160.0],"mesh_params":{"algo":"lagrange"},"probed_matrix":"0x0","profile_name":"","profiles":{"adaptive":{"mesh_params":{"max_x":160.0,"max_y":160.0,"min_x":-160.0,"min_y":-160.0,"x_count":7,"y_count":7},"points":"7x7"},"default":{"mesh_params":{"max_x":160.0,"max_y":160.0,"min_x":-160.0,"min_y":-160.0,"x_count":7,"y_count":7},"points":"7x7"}}}},0.0]}} ;; klippy=0 phase=0 excluded= mesh= profiles=adaptive,default, tool=-1)G"},
+         R"G(BED_MESH_CALIBRATE => rc=0 err=[] {{"method":"notify_status_update","params":[{"bed_mesh":{"mesh_max":[160.0,160.0],"mesh_min":[-160.0,-160.0],"mesh_params":{"algo":"lagrange"},"probed_matrix":"7x7","profile_name":"default","profiles":{"adaptive":{"mesh_params":{"max_x":160.0,"max_y":160.0,"min_x":-160.0,"min_y":-160.0,"x_count":7,"y_count":7},"points":"7x7"},"default":{"mesh_params":{"max_x":160.0,"max_y":160.0,"min_x":-160.0,"min_y":-160.0,"x_count":7,"y_count":7},"points":"7x7"}}}},0.0]}} {{"method":"notify_status_update","params":[{"configfile":{"save_config_pending":true,"save_config_pending_items":{"bed_mesh default":{"version":"1"}}}},0.0]}} ;; BED_MESH_CLEAR => rc=0 err=[] {{"method":"notify_status_update","params":[{"bed_mesh":{"mesh_max":[160.0,160.0],"mesh_min":[-160.0,-160.0],"mesh_params":{"algo":"lagrange"},"probed_matrix":"0x0","profile_name":"","profiles":{"adaptive":{"mesh_params":{"max_x":160.0,"max_y":160.0,"min_x":-160.0,"min_y":-160.0,"x_count":7,"y_count":7},"points":"7x7"},"default":{"mesh_params":{"max_x":160.0,"max_y":160.0,"min_x":-160.0,"min_y":-160.0,"x_count":7,"y_count":7},"points":"7x7"}}}},0.0]}} ;; klippy=0 phase=0 excluded= mesh= profiles=adaptive,default, tool=-1)G"},
         {PT::VORON_24,
          nullptr,
          nullptr,
          true,
          {"BED_MESH_CALIBRATE BED_MESH_CLEAR"},
-         R"G(BED_MESH_CALIBRATE BED_MESH_CLEAR => rc=0 err=[] {{"method":"notify_status_update","params":[{"bed_mesh":{"mesh_max":[160.0,160.0],"mesh_min":[-160.0,-160.0],"mesh_params":{"algo":"lagrange"},"probed_matrix":"7x7","profile_name":"default","profiles":{"adaptive":{"mesh_params":{"max_x":160.0,"max_y":160.0,"min_x":-160.0,"min_y":-160.0,"x_count":7,"y_count":7},"points":"7x7"},"default":{"mesh_params":{"max_x":160.0,"max_y":160.0,"min_x":-160.0,"min_y":-160.0,"x_count":7,"y_count":7},"points":"7x7"}}}},0.0]}} ;; klippy=0 phase=0 excluded= mesh=default profiles=adaptive,default, tool=-1)G"},
+         R"G(BED_MESH_CALIBRATE BED_MESH_CLEAR => rc=0 err=[] {{"method":"notify_status_update","params":[{"bed_mesh":{"mesh_max":[160.0,160.0],"mesh_min":[-160.0,-160.0],"mesh_params":{"algo":"lagrange"},"probed_matrix":"7x7","profile_name":"default","profiles":{"adaptive":{"mesh_params":{"max_x":160.0,"max_y":160.0,"min_x":-160.0,"min_y":-160.0,"x_count":7,"y_count":7},"points":"7x7"},"default":{"mesh_params":{"max_x":160.0,"max_y":160.0,"min_x":-160.0,"min_y":-160.0,"x_count":7,"y_count":7},"points":"7x7"}}}},0.0]}} {{"method":"notify_status_update","params":[{"configfile":{"save_config_pending":true,"save_config_pending_items":{"bed_mesh default":{"version":"1"}}}},0.0]}} ;; klippy=0 phase=0 excluded= mesh=default profiles=adaptive,default, tool=-1)G"},
 
         // --- offsets ---------------------------------------------------------
         {PT::VORON_24,
@@ -985,6 +994,24 @@ const std::vector<DispatchCase>& cases() {
          nullptr,
          nullptr,
          true,
+         {"CARTOGRAPHER_SCAN_CALIBRATE"},
+         R"G(CARTOGRAPHER_SCAN_CALIBRATE => rc=0 err=[] {{"method":"notify_status_update","params":[{"manual_probe":{"is_active":true,"z_position":5.0,"z_position_lower":null,"z_position_upper":null}},0.0]}} ;; klippy=0 phase=0 excluded= mesh=default profiles=default,adaptive, tool=-1)G"},
+        {PT::VORON_24,
+         nullptr,
+         nullptr,
+         true,
+         {"BEACON_CALIBRATE"},
+         R"G(BEACON_CALIBRATE => rc=0 err=[] {{"method":"notify_status_update","params":[{"manual_probe":{"is_active":true,"z_position":5.0,"z_position_lower":null,"z_position_upper":null}},0.0]}} ;; klippy=0 phase=0 excluded= mesh=default profiles=default,adaptive, tool=-1)G"},
+        {PT::VORON_24,
+         nullptr,
+         nullptr,
+         true,
+         {"PROBE_EDDY_CURRENT_CALIBRATE CHIP=btt_eddy"},
+         R"G(PROBE_EDDY_CURRENT_CALIBRATE CHIP=btt_eddy => rc=0 err=[] {{"method":"notify_status_update","params":[{"manual_probe":{"is_active":true,"z_position":5.0,"z_position_lower":null,"z_position_upper":null}},0.0]}} ;; klippy=0 phase=0 excluded= mesh=default profiles=default,adaptive, tool=-1)G"},
+        {PT::VORON_24,
+         nullptr,
+         nullptr,
+         true,
          {"PROBE_CALIBRATE", "PROBE_CALIBRATE"},
          R"G(PROBE_CALIBRATE => rc=0 err=[] {{"method":"notify_status_update","params":[{"manual_probe":{"is_active":true,"z_position":5.0,"z_position_lower":null,"z_position_upper":null}},0.0]}} ;; PROBE_CALIBRATE => rc=0 err=[] ;; klippy=0 phase=0 excluded= mesh=default profiles=default,adaptive, tool=-1)G"},
         {PT::VORON_24,
@@ -1036,13 +1063,13 @@ const std::vector<DispatchCase>& cases() {
          nullptr,
          true,
          {"PROBE_CALIBRATE", "ACCEPT"},
-         R"G(PROBE_CALIBRATE => rc=0 err=[] {{"method":"notify_status_update","params":[{"manual_probe":{"is_active":true,"z_position":5.0,"z_position_lower":null,"z_position_upper":null}},0.0]}} ;; ACCEPT => rc=0 err=[] {{"method":"notify_status_update","params":[{"manual_probe":{"is_active":false,"z_position":5.0,"z_position_lower":null,"z_position_upper":null}},0.0]}} ;; klippy=0 phase=0 excluded= mesh=default profiles=default,adaptive, tool=-1)G"},
+         R"G(PROBE_CALIBRATE => rc=0 err=[] {{"method":"notify_status_update","params":[{"manual_probe":{"is_active":true,"z_position":5.0,"z_position_lower":null,"z_position_upper":null}},0.0]}} ;; ACCEPT => rc=0 err=[] {{"method":"notify_status_update","params":[{"configfile":{"save_config_pending":true,"save_config_pending_items":{"probe":{"z_offset":"5.000"}}}},0.0]}} {{"method":"notify_status_update","params":[{"manual_probe":{"is_active":false,"z_position":5.0,"z_position_lower":null,"z_position_upper":null}},0.0]}} ;; klippy=0 phase=0 excluded= mesh=default profiles=default,adaptive, tool=-1)G"},
         {PT::VORON_24,
          nullptr,
          nullptr,
          true,
          {"PROBE_CALIBRATE", "ACCEPT now"},
-         R"G(PROBE_CALIBRATE => rc=0 err=[] {{"method":"notify_status_update","params":[{"manual_probe":{"is_active":true,"z_position":5.0,"z_position_lower":null,"z_position_upper":null}},0.0]}} ;; ACCEPT now => rc=0 err=[] {{"method":"notify_status_update","params":[{"manual_probe":{"is_active":false,"z_position":5.0,"z_position_lower":null,"z_position_upper":null}},0.0]}} ;; klippy=0 phase=0 excluded= mesh=default profiles=default,adaptive, tool=-1)G"},
+         R"G(PROBE_CALIBRATE => rc=0 err=[] {{"method":"notify_status_update","params":[{"manual_probe":{"is_active":true,"z_position":5.0,"z_position_lower":null,"z_position_upper":null}},0.0]}} ;; ACCEPT now => rc=0 err=[] {{"method":"notify_status_update","params":[{"configfile":{"save_config_pending":true,"save_config_pending_items":{"probe":{"z_offset":"5.000"}}}},0.0]}} {{"method":"notify_status_update","params":[{"manual_probe":{"is_active":false,"z_position":5.0,"z_position_lower":null,"z_position_upper":null}},0.0]}} ;; klippy=0 phase=0 excluded= mesh=default profiles=default,adaptive, tool=-1)G"},
         {PT::VORON_24,
          nullptr,
          nullptr,
@@ -1474,4 +1501,28 @@ TEST_CASE_METHOD(LVGLTestFixture, "a single-tool print keeps the simulated activ
         [&multi_published](int tool, uint32_t) { multi_published.push_back(tool); });
     REQUIRE(multi.gcode_script("SDCARD_PRINT_FILE FILENAME=Benchbin_MK4_MMU3.gcode") == 0);
     CHECK(multi_published == std::vector<int>{1});
+}
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "a heater calibration holds its heater at the target until it ends, then "
+                 "stages its gains",
+                 "[mock][gcode_dispatch][calibration_live]") {
+    // Klipper heats the heater to the calibration temperature for the whole
+    // calibration and turns it off at the end; the guided run's heater card
+    // shows that target.
+    MoonrakerClientMock mock(PT::VORON_24);
+    REQUIRE(mock.gcode_script("PID_CALIBRATE HEATER=extruder TARGET=210") == 0);
+    CHECK(mock.extruder_target() == 210.0);
+    for (int i = 0; i < 80 && mock.extruder_target() != 0.0; ++i) {
+        process_lvgl(100);
+    }
+    CHECK(mock.extruder_target() == 0.0);
+    // Klipper stages the new gains for the next SAVE_CONFIG as it reports them.
+    CHECK(mock.impl().save_config_pending());
+    const auto staged = mock.impl().save_config_pending_items();
+    REQUIRE(staged.contains("extruder"));
+    CHECK(staged["extruder"]["control"] == "pid");
+    CHECK(staged["extruder"].contains("pid_kp"));
+    CHECK(staged["extruder"].contains("pid_ki"));
+    CHECK(staged["extruder"].contains("pid_kd"));
 }

@@ -79,12 +79,10 @@ class DebounceFixture {
 
 } // namespace
 
-// ---------------------------------------------------------------------------
 // Case 1: Bounce collapse — the repro. ONE physical contact arrives as several
 // press/release cycles inside the refractory window; only one sample commits.
 // (This is the behavior the TEMP repro asserted; it FAILED against the legacy
 // sample-on-press default.)
-// ---------------------------------------------------------------------------
 TEST_CASE_METHOD(DebounceFixture,
                  "Debounce: one contact's press/release bursts collapse to 1 sample",
                  "[touch][calibration][debounce]") {
@@ -110,10 +108,8 @@ TEST_CASE_METHOD(DebounceFixture,
     REQUIRE(panel_->get_state() == TouchCalibrationPanel::State::POINT_1);
 }
 
-// ---------------------------------------------------------------------------
 // Case 2: Deliberate taps — clean, well-spaced taps each commit, filling a
 // point and advancing the state machine.
-// ---------------------------------------------------------------------------
 TEST_CASE_METHOD(DebounceFixture, "Debounce: deliberate well-spaced taps fill a point",
                  "[touch][calibration][debounce]") {
     panel_->start();
@@ -130,12 +126,10 @@ TEST_CASE_METHOD(DebounceFixture, "Debounce: deliberate well-spaced taps fill a 
     REQUIRE(panel_->get_state() == TouchCalibrationPanel::State::POINT_2);
 }
 
-// ---------------------------------------------------------------------------
 // Case: noise rejection must reset the sample count BEFORE the failure callback
 // runs (#943/#986). The failure callback refreshes the "touch N of 3"
 // instruction label; if it observed current_sample still at kSamplesRequired,
 // the "(current_sample + 1) of total" math renders "touch 4 of 3".
-// ---------------------------------------------------------------------------
 TEST_CASE_METHOD(DebounceFixture,
                  "Debounce: noise rejection resets sample count before failure callback",
                  "[touch][calibration][debounce]") {
@@ -163,9 +157,7 @@ TEST_CASE_METHOD(DebounceFixture,
     REQUIRE(panel_->get_state() == TouchCalibrationPanel::State::POINT_1);
 }
 
-// ---------------------------------------------------------------------------
 // Case 3: Threshold guard — taps spaced JUST over kRefractoryMs all commit.
-// ---------------------------------------------------------------------------
 TEST_CASE_METHOD(DebounceFixture, "Debounce: taps just over the refractory window all commit",
                  "[touch][calibration][debounce]") {
     panel_->start();
@@ -185,11 +177,9 @@ TEST_CASE_METHOD(DebounceFixture, "Debounce: taps just over the refractory windo
     REQUIRE(panel_->get_state() == TouchCalibrationPanel::State::POINT_2);
 }
 
-// ---------------------------------------------------------------------------
 // Case 4: Flaky-release stall-timeout — a press that never gets a clean release
 // still commits via the stall fallback, so a panel that drops releases is not
 // uncalibratable.
-// ---------------------------------------------------------------------------
 TEST_CASE_METHOD(DebounceFixture, "Debounce: stall-timeout commits a press with no release",
                  "[touch][calibration][debounce]") {
     panel_->start();
@@ -207,9 +197,7 @@ TEST_CASE_METHOD(DebounceFixture, "Debounce: stall-timeout commits a press with 
     REQUIRE(TouchCalibrationPanelTestAccess::press_pending(*panel_) == false);
 }
 
-// ---------------------------------------------------------------------------
 // Case 5: End-to-end — 3 points x 3 well-spaced taps reaches VERIFY.
-// ---------------------------------------------------------------------------
 TEST_CASE_METHOD(DebounceFixture, "Debounce: full 3-point flow reaches VERIFY",
                  "[touch][calibration][debounce]") {
     panel_->start();
@@ -230,7 +218,6 @@ TEST_CASE_METHOD(DebounceFixture, "Debounce: full 3-point flow reaches VERIFY",
     REQUIRE(cal->valid == true);
 }
 
-// ---------------------------------------------------------------------------
 // Case 6: Opt-out — with debounce OFF, on_press samples immediately and the
 // bounce burst reproduces the legacy 3-samples-per-contact failure. This
 // documents the escape hatch.
@@ -239,7 +226,6 @@ TEST_CASE_METHOD(DebounceFixture, "Debounce: full 3-point flow reaches VERIFY",
 // so toggling HELIX_TOUCH_CAL_DEBOUNCE per-test is not reliable in-process.
 // Instead we force the panel's gate OFF via the test seam (set_debounce_enabled)
 // — exactly what the env value would seed in the constructor.
-// ---------------------------------------------------------------------------
 TEST_CASE_METHOD(DebounceFixture, "Debounce OFF: legacy sample-on-press reproduces the burst",
                  "[touch][calibration][debounce]") {
     TouchCalibrationPanelTestAccess::set_debounce_enabled(*panel_, false);

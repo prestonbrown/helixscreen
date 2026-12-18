@@ -112,7 +112,7 @@ struct MotorRippleRunner::Impl : std::enable_shared_from_this<MotorRippleRunner:
     std::string cleanup_script() const {
         std::string s = restore_gcode(req.plan);
         if (req.mode == Mode::CompensationCompare && req.toggle.present()) {
-            s += "\n" + req.toggle.disable_gcode;
+            s += "\n" + req.toggle.restore_gcode;
         }
         if (!req.tool_return_gcode.empty()) {
             s += "\n" + req.tool_return_gcode;

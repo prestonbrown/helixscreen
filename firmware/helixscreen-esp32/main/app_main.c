@@ -10,10 +10,16 @@
 // enough; the internal-DRAM demand simply exceeded the free budget.
 
 #include "app_boot.h"
+#include "asset_image_id.h"
+#include "asset_recovery_esp.h"
+#include "board_display.h"
 #include "esp_log.h"
 #include "esp_ota_ops.h"
+#include "esp_system.h"
 #include "ktouch.h"
 #include "lvgl_glue.h"
+#include "ota_health.h"
+#include "ota_update_esp.h"
 #include "sdkconfig.h"
 #include "storage_mount.h"
 
@@ -40,21 +46,67 @@ static const char* TAG = "helixscreen";
 extern void helixnet_link_probe(void);
 static void (*volatile s_helixnet_keep)(void) = helixnet_link_probe;
 
+// Assets (/assets, read-only frogfs) and config (/config, writable LittleFS) must be mounted
+// before the UI reads them. Fatal-ish: the shell boots off /assets, so a failure here is loud
+// rather than a silent missing file later. Assets that hash right and still do not mount mean
+// this app cannot read its own image.
+static void mount_storage(void) {
+    esp_err_t storage_err = storage_mount();
+    if (storage_err != ESP_OK) {
+        ESP_LOGE(TAG, "storage_mount failed: %s (asset/config storage unavailable)",
+                 esp_err_to_name(storage_err));
+    }
+    ota_health_set_assets_ready(storage_assets_mounted());
+    if (!storage_assets_mounted()) {
+        ota_health_assets_unusable();
+    }
+    ota_update_set_available(true);
+}
+
+// The recovery screen wrote and verified this app's assets: mount them and boot the app on the
+// UI thread, as a power-on with matching assets would, and confirm a pending image. Restarting
+// before the confirm would hand the bootloader a still-pending image, which it marks aborted,
+// booting the previous slot. Once confirmed, restart: this run brought WiFi up and down before
+// the shell, and the internal RAM it left fragmented can refuse the connect thread's stack,
+// which nothing in this run recovers from. The next boot finds the assets matching, and reports
+// an update recovery gave back: this run restarts before it could.
+static void continue_boot_after_assets(void) {
+    mount_storage();
+    app_boot_ui();
+    ota_health_confirm(true);
+    ESP_LOGI(TAG, "assets installed and the app confirmed; restarting into a clean boot");
+    esp_restart();
+}
+
 void app_main(void) {
     (void)s_helixnet_keep;
     const esp_partition_t* running = esp_ota_get_running_partition();
     ESP_LOGI(TAG, "helixscreen-esp32 booting from partition '%s' @ 0x%08" PRIx32, running->label,
              running->address);
 
-    // Assets (/assets, read-only frogfs) and config (/config, writable
-    // LittleFS) must be mounted before the UI reads them. Fatal-ish: the shell
-    // boots off /assets, so a failure here is loud rather than a silent missing
-    // file later.
-    esp_err_t storage_err = storage_mount();
-    if (storage_err != ESP_OK) {
-        ESP_LOGE(TAG, "storage_mount failed: %s (asset/config storage unavailable)",
-                 esp_err_to_name(storage_err));
+    // The asset partition has no A/B twin, so it must hold exactly the image this app was built
+    // beside. When it does not, nothing on it is mounted or read: the recovery screen fetches
+    // the right image and then boots the app in this same run (continue_boot_after_assets).
+    bool assets_match = true;
+#if CONFIG_HELIX_ASSET_CHECK
+    assets_match = asset_storage_matches(HELIX_ASSET_SHA256, HELIX_ASSET_SIZE);
+#endif
+    if (!assets_match) {
+        ota_health_set_assets_ready(false);
+        asset_recovery_set_image(HELIX_ASSET_SHA256, HELIX_ASSET_SIZE);
+        asset_recovery_set_continue(continue_boot_after_assets);
+        // No settings are read here to keep a run of supply resets in, so any supply reset
+        // caps the screen that brings WiFi up for the download.
+        board_display_set_ceiling(app_boot_supply_ceiling_without_streak());
+        // An update's first start, the heaviest: its WiFi and asset writes run with the panel
+        // held at the supply cap until continue_boot_after_assets() confirms it.
+        ota_health_hold_backlight_until_confirmed();
+        lvgl_glue_start(asset_recovery_ui, asset_recovery_tick);
+        return;
     }
+
+    mount_storage();
+    ota_health_hold_backlight_until_confirmed();
 
     // Create the UI pthread FIRST — its thread body brings up the panel + LVGL +
     // the real shell. This precedes the network task spawn below so the boot's

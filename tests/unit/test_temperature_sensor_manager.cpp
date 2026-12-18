@@ -18,6 +18,7 @@
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/discovery_of_objects.h"
 #include "../test_helpers/log_capture.h"
+#include "../test_helpers/notice_capture.h"
 #include "../test_helpers/sensor_manager_test_access.h"
 #include "../ui_test_utils.h"
 #include "core/update_queue.h"
@@ -39,9 +40,7 @@ using namespace helix;
 using namespace helix::sensors;
 using json = nlohmann::json;
 
-// ============================================================================
 // Test Access
-// ============================================================================
 
 namespace helix::sensors {
 class TemperatureSensorManagerTestAccess {
@@ -62,9 +61,7 @@ class TemperatureSensorManagerTestAccess {
 };
 } // namespace helix::sensors
 
-// ============================================================================
 // Test Fixture
-// ============================================================================
 
 class TemperatureSensorTestFixture : public LVGLTestFixture {
   public:
@@ -115,9 +112,7 @@ class TemperatureSensorTestFixture : public LVGLTestFixture {
 
 // Static members
 
-// ============================================================================
 // Type Helper Tests (temperature_sensor_types.h)
-// ============================================================================
 
 TEST_CASE("TemperatureSensorTypes - role string conversion", "[temperature][types]") {
     SECTION("temp_role_to_string") {
@@ -163,9 +158,7 @@ TEST_CASE("TemperatureSensorTypes - type string conversion", "[temperature][type
     }
 }
 
-// ============================================================================
 // Sensor Discovery Tests
-// ============================================================================
 
 TEST_CASE_METHOD(TemperatureSensorTestFixture, "TemperatureSensorManager - discovery",
                  "[temperature][discovery]") {
@@ -182,6 +175,17 @@ TEST_CASE_METHOD(TemperatureSensorTestFixture, "TemperatureSensorManager - disco
         REQUIRE(configs[0].sensor_name == "mcu_temp");
         REQUIRE(configs[0].type == TemperatureSensorType::TEMPERATURE_SENSOR);
         REQUIRE(configs[0].enabled == true);
+    }
+
+    SECTION("Skips temperature_sensor objects that report a switch or a weight") {
+        std::vector<std::string> sensors = {
+            "temperature_sensor chamber_temp", "temperature_sensor cutValue",
+            "temperature_sensor weightValue", "temperature_sensor filamentValue"};
+        mgr().discover(helix::test::discovery_of(sensors));
+
+        auto configs = mgr().get_sensors();
+        REQUIRE(configs.size() == 1);
+        REQUIRE(configs[0].klipper_name == "temperature_sensor chamber_temp");
     }
 
     SECTION("Discovers temperature_fan objects") {
@@ -237,9 +241,7 @@ TEST_CASE_METHOD(TemperatureSensorTestFixture, "TemperatureSensorManager - disco
     }
 }
 
-// ============================================================================
 // Auto-Categorization Tests
-// ============================================================================
 
 TEST_CASE_METHOD(TemperatureSensorTestFixture, "TemperatureSensorManager - auto-categorization",
                  "[temperature][roles]") {
@@ -296,9 +298,7 @@ TEST_CASE_METHOD(TemperatureSensorTestFixture, "TemperatureSensorManager - auto-
     }
 }
 
-// ============================================================================
 // Display Name Tests
-// ============================================================================
 
 TEST_CASE_METHOD(TemperatureSensorTestFixture, "TemperatureSensorManager - display names",
                  "[temperature][display]") {
@@ -335,9 +335,7 @@ TEST_CASE_METHOD(TemperatureSensorTestFixture, "TemperatureSensorManager - displ
     }
 }
 
-// ============================================================================
 // State Update Tests
-// ============================================================================
 
 TEST_CASE_METHOD(TemperatureSensorTestFixture, "TemperatureSensorManager - state updates",
                  "[temperature][state]") {
@@ -391,9 +389,7 @@ TEST_CASE_METHOD(TemperatureSensorTestFixture, "TemperatureSensorManager - state
     }
 }
 
-// ============================================================================
 // Sorted Output Tests
-// ============================================================================
 
 TEST_CASE_METHOD(TemperatureSensorTestFixture, "TemperatureSensorManager - sorted output",
                  "[temperature][sorting]") {
@@ -417,9 +413,7 @@ TEST_CASE_METHOD(TemperatureSensorTestFixture, "TemperatureSensorManager - sorte
     }
 }
 
-// ============================================================================
 // Edge Cases
-// ============================================================================
 
 TEST_CASE_METHOD(TemperatureSensorTestFixture, "TemperatureSensorManager - edge cases",
                  "[temperature][edge]") {
@@ -447,9 +441,7 @@ TEST_CASE_METHOD(TemperatureSensorTestFixture, "TemperatureSensorManager - edge 
     }
 }
 
-// ============================================================================
 // Chamber Override Log Level
-// ============================================================================
 
 namespace {} // namespace
 
@@ -490,9 +482,7 @@ TEST_CASE_METHOD(
     REQUIRE(levels[0] == spdlog::level::debug);
 }
 
-// ============================================================================
 // heater_generic objects
-// ============================================================================
 
 TEST_CASE_METHOD(TemperatureSensorTestFixture,
                  "TemperatureSensorManager - heater_generic is a sensor with a target",
@@ -588,9 +578,7 @@ TEST_CASE_METHOD(TemperatureSensorTestFixture,
     CHECK(names["heater_generic chamber"] != names["temperature_sensor chamber"]);
 }
 
-// ============================================================================
 // Discovery by kind
-// ============================================================================
 
 TEST_CASE_METHOD(
     TemperatureSensorTestFixture,
@@ -709,9 +697,7 @@ TEST_CASE_METHOD(TemperatureSensorTestFixture,
         CHECK(c.role == TemperatureSensorRole::CHAMBER);
 }
 
-// ============================================================================
 // Per-sensor subject lifetime
-// ============================================================================
 
 TEST_CASE_METHOD(TemperatureSensorTestFixture,
                  "TemperatureSensorManager - a vanished sensor's subjects are removed and expire",
@@ -762,9 +748,7 @@ TEST_CASE_METHOD(TemperatureSensorTestFixture,
     CHECK(mgr().get_temp_subject("heater_generic dryer") != nullptr);
 }
 
-// ============================================================================
 // MCU and host by sensor_type, stepper driver overtemperature
-// ============================================================================
 
 TEST_CASE_METHOD(TemperatureSensorTestFixture,
                  "TemperatureSensorManager - a sensor_type names the MCU and host sensors",
@@ -789,18 +773,10 @@ TEST_CASE_METHOD(TemperatureSensorTestFixture,
     CHECK(roles["temperature_sensor chamber_probe"] == TemperatureSensorRole::CHAMBER);
 }
 
-namespace {
-std::vector<helix::Notice> g_driver_notices;
-void capture_notice(const helix::Notice& n) {
-    g_driver_notices.push_back(n);
-}
-} // namespace
-
 TEST_CASE_METHOD(TemperatureSensorTestFixture,
                  "TemperatureSensorManager - a driver overtemperature raises one notice per rise",
                  "[temperature][driver_overtemp]") {
-    g_driver_notices.clear();
-    const helix::NoticeSubscriber previous = helix::set_notice_subscriber(capture_notice);
+    helix::test::ScopedNoticeCapture notices;
 
     mgr().discover(helix::test::discovery_of({"tmc2209 stepper_z", "tmc2240 stepper_x"}));
     auto frame = [this](const char* driver, json drv_status) {
@@ -808,47 +784,51 @@ TEST_CASE_METHOD(TemperatureSensorTestFixture,
     };
 
     frame("tmc2209 stepper_z", {{"cs_actual", 16}});
-    CHECK(g_driver_notices.empty());
+    CHECK(notices.all().empty());
 
     frame("tmc2209 stepper_z", {{"cs_actual", 16}, {"otpw", 1}});
-    REQUIRE(g_driver_notices.size() == 1);
-    CHECK(g_driver_notices[0].severity == helix::NoticeSeverity::WARNING);
-    CHECK(g_driver_notices[0].message.find("stepper_z") != std::string::npos);
+    REQUIRE(notices.all().size() == 1);
+    CHECK(notices.all()[0].severity == helix::NoticeSeverity::WARNING);
+    CHECK(notices.all()[0].message.find("stepper_z") != std::string::npos);
 
     // Staying hot, or a frame without drv_status, raises nothing more.
     frame("tmc2209 stepper_z", {{"cs_actual", 20}, {"otpw", 1}});
     mgr().update_from_status({{"tmc2240 stepper_x", {{"temperature", 61.0}}}});
-    CHECK(g_driver_notices.size() == 1);
+    CHECK(notices.all().size() == 1);
 
     // Clearing re-arms it.
     frame("tmc2209 stepper_z", {{"cs_actual", 16}});
     frame("tmc2209 stepper_z", {{"t120", 1}});
-    REQUIRE(g_driver_notices.size() == 2);
+    REQUIRE(notices.all().size() == 2);
 
     // A shutdown on top of the warning is worse, so it raises again, as an error.
     frame("tmc2209 stepper_z", {{"otpw", 1}, {"ot", 1}});
-    REQUIRE(g_driver_notices.size() == 3);
-    CHECK(g_driver_notices[2].severity == helix::NoticeSeverity::ERROR);
+    REQUIRE(notices.all().size() == 3);
+    CHECK(notices.all()[2].severity == helix::NoticeSeverity::ERROR);
     frame("tmc2209 stepper_z", {{"otpw", 1}});
-    CHECK(g_driver_notices.size() == 3);
+    CHECK(notices.all().size() == 3);
 
     // A null drv_status (motors off) clears; the TMC2240 reports flags too.
     frame("tmc2209 stepper_z", nullptr);
     frame("tmc2209 stepper_z", {{"otpw", 1}});
     frame("tmc2240 stepper_x", {{"otpw", 1}});
-    REQUIRE(g_driver_notices.size() == 5);
-    CHECK(g_driver_notices[4].message.find("stepper_x") != std::string::npos);
+    REQUIRE(notices.all().size() == 5);
+    CHECK(notices.all()[4].message.find("stepper_x") != std::string::npos);
 
     // An object that is not a driver is never read for flags.
     mgr().update_from_status({{"temperature_sensor x", {{"drv_status", {{"ot", 1}}}}}});
-    CHECK(g_driver_notices.size() == 5);
+    CHECK(notices.all().size() == 5);
 
     // Another printer with drivers of the same names: its hot driver notifies.
     mgr().discover(helix::test::discovery_of({"tmc2209 stepper_z", "tmc2240 stepper_x"}));
     frame("tmc2209 stepper_z", {{"otpw", 1}});
-    CHECK(g_driver_notices.size() == 6);
+    CHECK(notices.all().size() == 6);
 
-    helix::set_notice_subscriber(previous);
+    // Subjects rebuilt for a new session start with no driver remembered as hot.
+    mgr().deinit_subjects();
+    mgr().init_subjects();
+    frame("tmc2209 stepper_z", {{"otpw", 1}});
+    CHECK(notices.all().size() == 7);
 }
 
 TEST_CASE_METHOD(TemperatureSensorTestFixture,
@@ -894,4 +874,25 @@ TEST_CASE_METHOD(TemperatureSensorTestFixture,
         chips, {{"tmc2240 stepper_x", true}, {"temperature_sensor hotbox", true}});
     CHECK_FALSE(chips[0].visible);
     CHECK(chips[1].visible);
+}
+
+TEST_CASE("Temp graph: a chamber sensor chip is told apart from the chamber heater chip",
+          "[temperature][temp_graph_overlay]") {
+    // The chamber heater series comes first and keeps the plain name.
+    const auto both =
+        temp_graph_chip_labels({"Chamber", "Bed", "Chamber Temperature"}, "{} Sensor");
+    REQUIRE(both.size() == 3);
+    CHECK(both[0] == "Chamber");
+    CHECK(both[2] != both[0]);
+    CHECK(both[2].find("Chamber") == 0);
+
+    // No collision, no rewording: a lone chamber series and an unrelated sensor.
+    const auto alone = temp_graph_chip_labels({"Chamber", "Hotbox Temperature"}, "{} Sensor");
+    CHECK(alone[0] == "Chamber");
+    CHECK(alone[1] == "Hotbox");
+
+    // A sensor that already carries its chip type never collides.
+    const auto chip =
+        temp_graph_chip_labels({"Chamber", "Chamber Temperature (BME280)"}, "{} Sensor");
+    CHECK(chip[1] == "Chamber Temperature (BME280)");
 }

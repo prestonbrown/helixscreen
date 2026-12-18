@@ -40,7 +40,7 @@ lv_color_t tube_blend(lv_color_t c1, lv_color_t c2, float factor) {
 
 // Stroke a path with N concentric passes.
 void stroke_path(lv_layer_t* layer, const pg::FilamentPath& path, const TubePass* passes,
-                 int n_passes) {
+                 int n_passes, bool open_start, bool open_end) {
     if (path.count <= 0)
         return;
 
@@ -71,8 +71,8 @@ void stroke_path(lv_layer_t* layer, const pg::FilamentPath& path, const TubePass
                 dsc.p1.y = s.p0.y;
                 dsc.p2.x = s.p1.x;
                 dsc.p2.y = s.p1.y;
-                dsc.round_start = first || round_joints;
-                dsc.round_end = last || round_joints;
+                dsc.round_start = first ? !open_start : round_joints;
+                dsc.round_end = last ? !open_end : round_joints;
                 lv_draw_line(layer, &dsc);
             } else {
                 // ARC: rendered as a fan of short straight chords at FLOAT
@@ -138,8 +138,10 @@ void stroke_path(lv_layer_t* layer, const pg::FilamentPath& path, const TubePass
                     dsc.p2.y = cur_y;
                     // Opaque passes: round caps at every chord joint (see
                     // round_joints above).
-                    dsc.round_start = (first && (c == 0)) || round_joints;
-                    dsc.round_end = (last && (c == n_chords - 1)) || round_joints;
+                    const bool path_start = first && c == 0;
+                    const bool path_end = last && c == n_chords - 1;
+                    dsc.round_start = path_start ? !open_start : round_joints;
+                    dsc.round_end = path_end ? !open_end : round_joints;
                     lv_draw_line(layer, &dsc);
 
                     prev_a = cur_a;

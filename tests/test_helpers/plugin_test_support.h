@@ -88,6 +88,8 @@ struct FakeBackend {
     std::vector<std::pair<std::string, json>> object_sets;
     int notify_unregistered = 0;
     int status_unregistered = 0;
+    /// What backend().dryers points at; null leaves helix.dryer unavailable.
+    helix::standalone_dryer::IStandaloneDryerSink* dryers = nullptr;
 
     PluginBackend backend() {
         PluginBackend b;
@@ -126,6 +128,7 @@ struct FakeBackend {
                                                                : "ui";
             requests.push_back({"sound", name, priority, {}, {}, {}, 0});
         };
+        b.dryers = dryers;
         return b;
     }
 };

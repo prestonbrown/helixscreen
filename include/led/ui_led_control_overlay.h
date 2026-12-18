@@ -20,6 +20,10 @@ namespace helix {
 class PrinterState;
 }
 
+namespace helix::ui {
+class ColorPickerModal;
+}
+
 namespace helix::led {
 
 /**
@@ -38,6 +42,9 @@ class LedControlOverlay : public OverlayBase {
     friend class LedControlOverlayTestAccess;
 
   public:
+    LedControlOverlay();
+    ~LedControlOverlay() override;
+
     void init_subjects() override;
     const char* xml_component() const override {
         return "led_control_overlay";
@@ -64,6 +71,12 @@ class LedControlOverlay : public OverlayBase {
     void on_activate() override;
     void on_deactivating(DeactivateReason reason) override;
     void cleanup() override;
+
+    /// Ends a Custom color preview that is still open: the light goes back to
+    /// its own color, and the effect the preview stopped runs again. Every
+    /// close calls it first, before the overlay saves the look it shows; the
+    /// session calls it as its last word, while the printer can still be told.
+    void before_disconnect();
 
     /// Freed on close; the next open rebuilds it. Focus and the current look live
     /// in members, the page in subjects, so nothing is lost with the widgets.
@@ -135,6 +148,8 @@ class LedControlOverlay : public OverlayBase {
     /// stopping its effects first.
     void apply_current_color();
     void stop_focused_effects();
+    /// Start @p names again: the effects a color preview stopped.
+    void restart_effects(const std::vector<std::string>& names);
 
     SubjectManager subjects_;
 
@@ -198,6 +213,10 @@ class LedControlOverlay : public OverlayBase {
     std::optional<int> pending_effect_chip_;
     std::vector<bool> pending_effects_snapshot_;
     unsigned pending_effect_gen_ = 0;
+
+    /// The Custom color picker. Its callbacks capture this overlay, so it lives
+    /// and dies with it; created on first use.
+    std::unique_ptr<helix::ui::ColorPickerModal> color_picker_;
 };
 
 } // namespace helix::led

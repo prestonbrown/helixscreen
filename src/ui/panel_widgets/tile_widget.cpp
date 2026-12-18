@@ -13,10 +13,10 @@ namespace {
 /// cases, never a live reading, so a size accepted while a tile reads one thing
 /// still draws the widest thing it can ever show.
 ///
-/// Only tiles with no widget class of their own. Every other centred-icon tile
+/// Only tiles with no widget class of their own. Every other centered-icon tile
 /// owns a TileSizing on its own class, including the three heaters, which share
-/// HeaterTempWidget, and power_device and filament, whose classes live outside
-/// src/ui/panel_widgets.
+/// HeaterTempWidget, power_device (PowerDeviceWidget, under src/ui/widgets) and
+/// filament (FilamentSensorWidget).
 struct TileContentRow {
     const char* id;
     const char* widest_value;
@@ -26,14 +26,20 @@ struct TileContentRow {
     /// A part of the tile is sized off the glyph, so the component takes
     /// tile_drawn_subject.
     bool glyph_sized_part;
+    /// What stands where the glyph would publishes the least height it draws
+    /// in, and the caption gives way to it (TileSizing::follow_icon_min_height).
+    bool icon_min_height = false;
 };
 
 constexpr TileContentRow kPureXmlTiles[] = {
     {"notifications", "", "", "Alerts", false, true},
     {"firmware_restart", "", "", "Restart", false, false},
-    {"humidity", "100%", "100%", "Humidity", true, false},
     {"lock", "", "", "Lock", false, false},
-    {"width_sensor", "8.88 mm", "8.88 mm", "Width", true, false},
+    {"files", "", "", "Files", false, false},
+    // The spool view stands where a glyph would, and the caption is the one
+    // panel_widget_ams.xml draws. A tile whose glyph box is too short for a
+    // row of spools draws them without the caption.
+    {"ams", "", "", "Filament", false, false, true},
 };
 
 } // namespace
@@ -50,12 +56,16 @@ void register_tile_widgets() {
         }
         TileSizing::Content content{row.widest_value, row.widest_current, row.label, row.has_value};
         const bool glyph_sized_part = row.glyph_sized_part;
+        const bool icon_min_height = row.icon_min_height;
         register_widget_factory(
-            row.id, [content, glyph_sized_part](const std::string& instance_id) {
+            row.id, [content, glyph_sized_part, icon_min_height](const std::string& instance_id) {
                 auto widget = std::make_unique<TileWidget>(instance_id, content);
+                TileSizing* sizing = widget->tile_sizing();
                 if (glyph_sized_part) {
-                    TileSizing* sizing = widget->tile_sizing();
                     sizing->add_subject_attr("tile_drawn_subject", sizing->drawn_subject_name());
+                }
+                if (icon_min_height) {
+                    sizing->follow_icon_min_height();
                 }
                 return widget;
             });

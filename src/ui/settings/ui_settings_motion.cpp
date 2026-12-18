@@ -23,9 +23,7 @@
 
 namespace helix::settings {
 
-// ============================================================================
 // ROW DESCRIPTORS
-// ============================================================================
 
 namespace {
 
@@ -114,9 +112,7 @@ bool field_in_range(int raw) {
 
 } // namespace
 
-// ============================================================================
 // GLOBAL INSTANCE
-// ============================================================================
 
 static MotionSettingsOverlay& get_motion_settings_overlay() {
     return lazy_global<MotionSettingsOverlay>("MotionSettingsOverlay");
@@ -128,9 +124,7 @@ void show_motion_settings_overlay() {
     overlay.show(lv_screen_active());
 }
 
-// ============================================================================
 // CONSTRUCTOR / DESTRUCTOR
-// ============================================================================
 
 MotionSettingsOverlay::~MotionSettingsOverlay() {
     // persist_timer_ cancels itself as a member; a still-pending write dies
@@ -142,9 +136,7 @@ void MotionSettingsOverlay::set_api(IMoonrakerAPI* api) {
     api_ = api;
 }
 
-// ============================================================================
 // INITIALIZATION
-// ============================================================================
 
 void MotionSettingsOverlay::init_subjects() {
     for (size_t i = 0; i < kFieldCount; ++i) {
@@ -207,9 +199,7 @@ void MotionSettingsOverlay::deinit_subjects() {
     deinit_subjects_base(subjects_);
 }
 
-// ============================================================================
 // LIFECYCLE HOOKS
-// ============================================================================
 
 void MotionSettingsOverlay::on_activate() {
     OverlayBase::on_activate();
@@ -240,9 +230,7 @@ void MotionSettingsOverlay::on_deactivating(DeactivateReason) {
     }
 }
 
-// ============================================================================
 // DISPLAY REFRESH
-// ============================================================================
 
 void MotionSettingsOverlay::format_display(size_t i) {
     const FieldSpec& spec = kFieldSpecs[i];
@@ -329,9 +317,7 @@ void MotionSettingsOverlay::refresh_sliders() {
     }
 }
 
-// ============================================================================
 // EVENT HANDLERS
-// ============================================================================
 
 void MotionSettingsOverlay::handle_jog_speed_changed(bool is_z, int mm_s) {
     const size_t i =
@@ -380,12 +366,15 @@ void MotionSettingsOverlay::handle_field_clicked(Field field) {
         config.max_value = bounds.max;
         config.initial_value = static_cast<float>(mm_min_to_mm_s(effective_mm_min(
             spec.is_z ? settings.get_jog_speed_z() : settings.get_jog_speed_xy())));
+        config.default_value = static_cast<float>(
+            mm_min_to_mm_s(effective_mm_min(settings.get_jog_speed_default(spec.is_z))));
         config.allow_decimal = false;
         config.unit_label = "mm/s";
     } else if (spec.kind == Kind::Clearance) {
         config.initial_value = static_cast<float>(settings.get_bed_map_clearance_mm());
         config.min_value = static_cast<float>(kBedMapClearanceMinMm);
         config.max_value = static_cast<float>(kBedMapClearanceMaxMm);
+        config.default_value = static_cast<float>(settings.get_bed_map_clearance_default_mm());
         config.allow_decimal = false;
         config.unit_label = "mm";
     } else {
@@ -395,6 +384,8 @@ void MotionSettingsOverlay::handle_field_clicked(Field field) {
         config.initial_value = settings.get_jog_distance(spec.mode, spec.outer);
         config.min_value = bounds.min;
         config.max_value = bounds.max;
+        // The other ring bounds this one, so a default past it shows no reset key.
+        config.default_value = SettingsManager::get_jog_distance_default(spec.mode, spec.outer);
         config.allow_decimal = true;
         config.unit_label = "mm";
     }
@@ -460,9 +451,7 @@ void MotionSettingsOverlay::handle_reset_distances() {
         opts);
 }
 
-// ============================================================================
 // KEYPAD
-// ============================================================================
 
 void MotionSettingsOverlay::on_keypad_value(float value, void* user_data) {
     auto* self = static_cast<MotionSettingsOverlay*>(user_data);

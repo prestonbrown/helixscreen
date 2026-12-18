@@ -1,0 +1,79 @@
+// Copyright (C) 2025-2026 356C LLC
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#include "environment_config.h"
+
+#include "env_knobs.h"
+
+#include <cstdlib>
+
+namespace helix::config {
+
+std::optional<int> EnvironmentConfig::get_int(const char* name, int min, int max) {
+    const char* value = std::getenv(name);
+    if (value == nullptr || *value == '\0') {
+        return std::nullopt;
+    }
+
+    char* endptr = nullptr;
+    long parsed = strtol(value, &endptr, 10);
+
+    // Check for conversion errors:
+    // - endptr == value means no digits found
+    // - *endptr != '\0' means trailing non-numeric characters
+    if (endptr == value || *endptr != '\0') {
+        return std::nullopt;
+    }
+
+    if (parsed < min || parsed > max) {
+        return std::nullopt;
+    }
+
+    return static_cast<int>(parsed);
+}
+
+bool EnvironmentConfig::exists(const char* name) {
+    return std::getenv(name) != nullptr;
+}
+
+std::optional<std::string> EnvironmentConfig::get_string(const char* name) {
+    const char* value = std::getenv(name);
+    if (value == nullptr) {
+        return std::nullopt;
+    }
+    return std::string(value);
+}
+
+// Application-specific helpers
+
+std::optional<int> EnvironmentConfig::get_auto_quit_seconds() {
+    // HELIX_AUTO_QUIT_MS: 100ms - 3600000ms (1 hour)
+    auto ms = get_int("HELIX_AUTO_QUIT_MS", 100, 3600000);
+    if (!ms) {
+        return std::nullopt;
+    }
+    // Ceiling division.
+    return (*ms + 999) / 1000;
+}
+
+bool EnvironmentConfig::get_screenshot_enabled() {
+    return env_flag("HELIX_AUTO_SCREENSHOT");
+}
+
+std::optional<int> EnvironmentConfig::get_mock_ams_gates() {
+    return get_int("HELIX_AMS_GATES", 1, 16);
+}
+
+bool EnvironmentConfig::get_benchmark_mode() {
+    return exists("HELIX_BENCHMARK");
+}
+
+std::optional<std::string> EnvironmentConfig::get_screen_size() {
+    return get_string("HELIX_SCREEN_SIZE");
+}
+
+std::optional<std::string> EnvironmentConfig::get_data_dir() {
+    return get_string("HELIX_DATA_DIR");
+}
+
+} // namespace helix::config

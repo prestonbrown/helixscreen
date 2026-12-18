@@ -21,6 +21,7 @@
 #include "print_history_parse.h"
 #include "print_photos.h"
 #include "print_photos_controller.h"
+#include "printer_capabilities_state.h"
 #include "printer_plugin_status_state.h"
 #include "printer_state.h"
 #include "webcam_selection.h"

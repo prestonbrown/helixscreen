@@ -3,11 +3,12 @@
 
 /**
  * @file test_ams_sidebar_batch_steps.cpp
- * @brief The step bar a head-picker batch shows on a changer that mounts to feed.
+ * @brief The step bar on a changer that mounts to feed.
  *
  * The batch path names its operation to the bar. Left to read the first frame,
  * the bar takes an unload of a loaded head for a tool swap and an unload of an
- * empty one for a load.
+ * empty one for a load. A tool change the sidebar did not start is a swap, not
+ * a filament load, even when the carriage starts out empty.
  */
 
 #include "ui_ams_sidebar.h"
@@ -23,6 +24,7 @@
 #include "filament_action_set.h"
 #include "mount_feed_sequence.h"
 #include "printer_discovery.h"
+#include "printer_temperature_state.h"
 #include "test_helpers/ams_sidebar_xml.h"
 #include "toolchanger_addon.h"
 
@@ -57,9 +59,9 @@ class FeedChanger : public helix::test::ToolChangerHelper {
         return helix::AmsErrorHelper::success();
     }
 
-    helix::AmsError cancel() override {
+    helix::AmsError do_cancel() override {
         ++cancel_calls_;
-        return ToolChangerHelper::cancel();
+        return ToolChangerHelper::do_cancel();
     }
 
     [[nodiscard]] bool can_cancel_operation() const override {
@@ -164,11 +166,11 @@ struct BatchStepsFixture : public XMLTestFixture {
         REQUIRE(lv_obj_get_child_count(container) > 0);
         lv_obj_t* bar = lv_obj_get_child(container, 0);
         std::vector<std::string> out;
-        // Step rows carry an indicator and a label; the connectors carry nothing.
+        // Step rows carry a label; the connectors carry nothing.
         for (uint32_t i = 0; i < lv_obj_get_child_count(bar); ++i) {
             lv_obj_t* item = lv_obj_get_child(bar, static_cast<int32_t>(i));
-            if (lv_obj_get_child_count(item) >= 2) {
-                out.emplace_back(lv_label_get_text(lv_obj_get_child(item, 1)));
+            if (lv_obj_t* label = lv_obj_find_by_name(item, "step_label")) {
+                out.emplace_back(lv_label_get_text(label));
             }
         }
         return out;
@@ -189,7 +191,7 @@ TEST_CASE_METHOD(BatchStepsFixture,
     CHECK(AmsState::instance().get_active_step_operation() == StepOperationType::UNLOAD);
     const auto shown = labels();
     REQUIRE(shown.size() == helix::mount_feed::bar_rows(/*load=*/false, 6).size());
-    CHECK(shown.front() == "Tool 1 (1/6): Mount tool");
+    CHECK(shown.front() == "Tool 1 (1/6): Pick up tool");
     CHECK(shown[2] == "Tool 1 (1/6): Retract filament");
     CHECK(shown.back() == "Tool 6 (6/6): Restore tool");
 }
@@ -250,7 +252,7 @@ TEST_CASE_METHOD(BatchStepsFixture,
     CHECK(AmsState::instance().get_active_step_operation() == StepOperationType::UNLOAD);
     const auto shown = labels();
     REQUIRE(shown.size() == helix::mount_feed::bar_rows(/*load=*/false, 3).size());
-    CHECK(shown.front() == "Tool 1 (1/3): Mount tool");
+    CHECK(shown.front() == "Tool 1 (1/3): Pick up tool");
     CHECK(shown[2] == "Tool 1 (1/3): Retract filament");
 }
 
@@ -357,4 +359,40 @@ TEST_CASE_METHOD(BatchStepsFixture, "The sidebar withholds Cancel when the backe
     changer_->cancellable_ = false;
     pick(HeadPickOp::Unload, {0, 1, 2});
     CHECK_FALSE(cancel_shown());
+}
+
+TEST_CASE_METHOD(BatchStepsFixture,
+                 "A pickup onto an empty carriage shows the pickup steps, not a filament load",
+                 "[ams][sidebar][mount_feed][pickup]") {
+    // MedusaHC: dock sensors name the carriage, the controller names the
+    // direction and reports the gripper.
+    helix::PrinterDiscovery hw;
+    hw.parse_objects(nlohmann::json::array(
+        {"medusahc", "pin_watch io", "extruder", "extruder1", "extruder2", "extruder3"}));
+    changer_->set_tool_sensor(helix::toolchanger_addon::resolve_tool_sensor(hw));
+    changer_->feed(nlohmann::json{
+        {"medusahc", {{"operation", "idle"}, {"current_tool", -1}, {"feeder_open", false}}}});
+    helix::ui::UpdateQueue::instance().drain();
+    AmsState::instance().sync_from_backend();
+    helix::ui::UpdateQueue::instance().drain();
+    REQUIRE(AmsState::instance().system_info()->current_slot < 0);
+    changer_->sent_.clear();
+
+    // The Filament panel's Pick up: a tool change this sidebar did not start.
+    REQUIRE(changer_->change_tool(0).success());
+    helix::ui::UpdateQueue::instance().drain();
+    AmsState::instance().sync_from_backend();
+    helix::ui::UpdateQueue::instance().drain();
+    changer_->feed(nlohmann::json{
+        {"medusahc", {{"operation", "picking"}, {"current_tool", -1}, {"feeder_open", true}}}});
+    helix::ui::UpdateQueue::instance().drain();
+    AmsState::instance().sync_from_backend();
+    helix::ui::UpdateQueue::instance().drain();
+
+    CHECK(labels() ==
+          std::vector<std::string>{"Release filament", "Pick up tool", "Grip filament"});
+    // The swap alone goes out: nothing heats, feeds or purges.
+    REQUIRE(changer_->sent_.size() == 1);
+    CHECK(changer_->sent_.front().find("SET_HEATER_TEMPERATURE") == std::string::npos);
+    CHECK(changer_->sent_.front().find("G1 E") == std::string::npos);
 }

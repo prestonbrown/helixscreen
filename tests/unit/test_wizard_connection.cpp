@@ -6,9 +6,7 @@
 
 #include "../catch_amalgamated.hpp"
 
-// ============================================================================
 // IP/Hostname Validation Tests
-// ============================================================================
 
 TEST_CASE("Wizard Connection: IP address validation", "[wizard][connection][validation]") {
     SECTION("Valid IPv4 addresses") {
@@ -89,9 +87,7 @@ TEST_CASE("Wizard Connection: IP address validation", "[wizard][connection][vali
     }
 }
 
-// ============================================================================
 // Port Number Validation Tests
-// ============================================================================
 
 TEST_CASE("Wizard Connection: Port validation", "[wizard][connection][validation]") {
     SECTION("Valid port numbers") {
@@ -151,9 +147,7 @@ TEST_CASE("Wizard Connection: Port validation", "[wizard][connection][validation
     }
 }
 
-// ============================================================================
 // Default Host Resolution Tests
-// ============================================================================
 // Regression guard for "127.0.0.1 not pre-filled sometimes in the setup wizard":
 // factory reset and --wizard re-runs persist an empty moonraker_host, which
 // Config::get returns verbatim. resolve_moonraker_host_default() must treat an
@@ -162,31 +156,29 @@ TEST_CASE("Wizard Connection: Port validation", "[wizard][connection][validation
 
 TEST_CASE("Wizard Connection: Default host resolution", "[wizard][connection][prefill]") {
     SECTION("Empty stored host falls back to localhost (non-Android)") {
-        REQUIRE(resolve_moonraker_host_default("", false) == "127.0.0.1");
+        REQUIRE(helix::resolve_moonraker_host_default("", false) == "127.0.0.1");
     }
 
     SECTION("Whitespace-only stored host falls back to localhost (non-Android)") {
-        REQUIRE(resolve_moonraker_host_default("   ", false) == "127.0.0.1");
+        REQUIRE(helix::resolve_moonraker_host_default("   ", false) == "127.0.0.1");
     }
 
     SECTION("Empty stored host stays empty on Android") {
         // Moonraker is always remote on Android — no localhost default.
-        REQUIRE(resolve_moonraker_host_default("", true).empty());
+        REQUIRE(helix::resolve_moonraker_host_default("", true).empty());
     }
 
     SECTION("A real stored host is preserved verbatim (non-Android)") {
-        REQUIRE(resolve_moonraker_host_default("192.168.1.50", false) == "192.168.1.50");
-        REQUIRE(resolve_moonraker_host_default("printer.local", false) == "printer.local");
+        REQUIRE(helix::resolve_moonraker_host_default("192.168.1.50", false) == "192.168.1.50");
+        REQUIRE(helix::resolve_moonraker_host_default("printer.local", false) == "printer.local");
     }
 
     SECTION("A real stored host is preserved on Android too") {
-        REQUIRE(resolve_moonraker_host_default("192.168.1.50", true) == "192.168.1.50");
+        REQUIRE(helix::resolve_moonraker_host_default("192.168.1.50", true) == "192.168.1.50");
     }
 }
 
-// ============================================================================
 // URL Construction Tests
-// ============================================================================
 
 TEST_CASE("Wizard Connection: URL construction", "[wizard][connection]") {
     SECTION("Valid URL construction") {
@@ -229,9 +221,7 @@ TEST_CASE("Wizard Connection: URL construction", "[wizard][connection]") {
     }
 }
 
-// ============================================================================
 // Connection State Tests
-// ============================================================================
 
 TEST_CASE("Wizard Connection: State validation", "[wizard][connection][state]") {
     SECTION("Connection validation flag") {
@@ -272,16 +262,13 @@ TEST_CASE("Wizard Connection: State validation", "[wizard][connection][state]") 
 
         // These would be actual status messages set in the implementation
         for (const auto& test : status_tests) {
-            // Verify expected status format
             REQUIRE(test.expected_status.length() > 0);
             REQUIRE(test.expected_status.length() < 256); // Buffer size limit
         }
     }
 }
 
-// ============================================================================
 // Input Sanitization Tests
-// ============================================================================
 
 TEST_CASE("Wizard Connection: Input sanitization", "[wizard][connection][security]") {
     SECTION("Command injection prevention") {
@@ -335,9 +322,7 @@ TEST_CASE("Wizard Connection: Input sanitization", "[wizard][connection][securit
     }
 }
 
-// ============================================================================
 // Performance Tests
-// ============================================================================
 
 TEST_CASE("Wizard Connection: Performance", "[wizard][connection][performance][.benchmark]") {
     SECTION("Validation performance") {

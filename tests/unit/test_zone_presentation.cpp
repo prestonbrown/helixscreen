@@ -6,6 +6,7 @@
 #include "ui_zone_presentation.h"
 
 #include "../test_fixtures.h"
+#include "../test_helpers/happy_hare_zone_rig.h"
 #include "../test_helpers/zero_lane_numbering.h"
 #include "ams_backend_mock.h"
 #include "ams_state.h"
@@ -48,6 +49,7 @@ void reset_overlay_singletons() {
 // read it once, so a later re-fetch has a single deterministic value to catch.
 class RereadMock : public AmsBackendMock {
   public:
+    RereadMock() : AmsBackendMock(6) {}
     void set_unit0_temp(float temp_c) {
         override_temp_c_ = temp_c;
     }
@@ -190,6 +192,17 @@ TEST_CASE("Zones spanning units are detected", "[ams][zones][presentation]") {
     std::vector<EnvironmentZone> across = same;
     across[1].unit_index = 1;
     CHECK(zones_span_units(across));
+
+    // A standalone dryer's chambers each carry their own handle, yet are one device.
+    std::vector<EnvironmentZone> chambers = {passive_lane(0, 30.0f), passive_lane(1, 30.0f)};
+    for (auto& z : chambers) {
+        z.host = helix::printer::ZoneHostKind::Standalone;
+        z.device_id = "vds";
+    }
+    chambers[1].unit_index = 41;
+    CHECK_FALSE(zones_span_units(chambers));
+    chambers[1].device_id = "other";
+    CHECK(zones_span_units(chambers));
 }
 
 TEST_CASE("A gate range reads as a range, a single gate as one number",
@@ -229,9 +242,7 @@ TEST_CASE_METHOD(XMLTestFixture, "Clicking an overview row opens that zone",
                  "[ams][zones][overview]") {
     reset_overlay_singletons();
 
-    auto backend = std::make_unique<AmsBackendMock>();
-    backend->set_multi_unit_mode(true);
-    backend->set_environment_mode("mixed");
+    auto backend = helix::test::heated_box_beside_emu();
     auto* raw = backend.get();
     AmsState::instance().set_backend(std::move(backend));
 
@@ -285,9 +296,7 @@ TEST_CASE_METHOD(XMLTestFixture, "Unit headers appear only where the set spans u
                  "[ams][zones][overview]") {
     reset_overlay_singletons();
 
-    auto backend = std::make_unique<AmsBackendMock>();
-    backend->set_multi_unit_mode(true);
-    backend->set_environment_mode("mixed");
+    auto backend = helix::test::heated_box_beside_emu();
     auto* raw = backend.get();
     AmsState::instance().set_backend(std::move(backend));
 
@@ -328,9 +337,7 @@ TEST_CASE_METHOD(XMLTestFixture,
                  "[ams][zones][overview]") {
     reset_overlay_singletons();
 
-    auto backend = std::make_unique<AmsBackendMock>();
-    backend->set_multi_unit_mode(true);
-    backend->set_environment_mode("mixed");
+    auto backend = helix::test::heated_box_beside_emu();
     auto* raw = backend.get();
     AmsState::instance().set_backend(std::move(backend));
     const std::string type_name = raw->get_system_info().type_name;
@@ -366,9 +373,7 @@ TEST_CASE_METHOD(XMLTestFixture, "The overview subtitle has no plural to get wro
                  "[ams][zones][overview]") {
     reset_overlay_singletons();
 
-    auto backend = std::make_unique<AmsBackendMock>();
-    backend->set_multi_unit_mode(true);
-    backend->set_environment_mode("mixed");
+    auto backend = helix::test::heated_box_beside_emu();
     auto* raw = backend.get();
     AmsState::instance().set_backend(std::move(backend));
 
@@ -394,7 +399,7 @@ TEST_CASE_METHOD(XMLTestFixture, "Returning to the list re-fetches its zones",
     reset_overlay_singletons();
 
     auto backend = std::make_unique<RereadMock>();
-    backend->set_multi_unit_mode(true);
+    backend->set_unit_layout({4, 2});
     backend->set_environment_mode("capped");
     auto* raw = backend.get();
     AmsState::instance().set_backend(std::move(backend));
@@ -431,9 +436,7 @@ TEST_CASE_METHOD(XMLTestFixture, "A re-fetch on activation does not narrow the s
                  "[ams][zones][overview]") {
     reset_overlay_singletons();
 
-    auto backend = std::make_unique<AmsBackendMock>();
-    backend->set_multi_unit_mode(true);
-    backend->set_environment_mode("mixed");
+    auto backend = helix::test::heated_box_beside_emu();
     auto* raw = backend.get();
     AmsState::instance().set_backend(std::move(backend));
 
@@ -459,14 +462,11 @@ TEST_CASE_METHOD(XMLTestFixture, "Overview rows name positions in the backend's 
                  "[ams][zones][overview][i18n]") {
     reset_overlay_singletons();
 
-    // A multi-unit AmsBackendMock reports AFC, whose noun is Lane. Every other
-    // surface on this printer says lane, so a row reading "Slots 1-4" is the one
-    // place the UI switches vocabulary on the user.
-    auto backend = std::make_unique<AmsBackendMock>();
-    backend->set_multi_unit_mode(true);
-    backend->set_environment_mode("mixed");
+    // Happy Hare's noun is Gate. Every other surface on this printer says gate, so a
+    // row reading "Slots 1-4" is the one place the UI switches vocabulary on the user.
+    auto backend = helix::test::heated_box_beside_emu();
     auto* raw = backend.get();
-    REQUIRE(raw->lane_noun() == LaneNoun::Lane);
+    REQUIRE(raw->lane_noun() == LaneNoun::Gate);
     AmsState::instance().set_backend(std::move(backend));
 
     auto zones = raw->get_environment_zones(-1);
@@ -486,17 +486,17 @@ TEST_CASE_METHOD(XMLTestFixture, "Overview rows name positions in the backend's 
         CHECK(text.find("Slot") == std::string::npos);
         if (zones[i].gates.size() > 1) {
             saw_range = true;
-            CHECK(text.rfind("Lanes ", 0) == 0);
-            CHECK(text == "Lanes " + lane_number_text(zones[i].gates.front()) + "-" +
+            CHECK(text.rfind("Gates ", 0) == 0);
+            CHECK(text == "Gates " + lane_number_text(zones[i].gates.front()) + "-" +
                               lane_number_text(zones[i].gates.back()));
         } else {
             saw_single = true;
-            CHECK(text.rfind("Lane ", 0) == 0);
+            CHECK(text.rfind("Gate ", 0) == 0);
             // An unnamed single-gate zone has nothing but the position to call
             // itself, so the row's title is the same word again.
             lv_subject_t* label = lv_xml_get_subject(nullptr, ("zone_ov_label_" + index).c_str());
             REQUIRE(label != nullptr);
-            CHECK(std::string(lv_subject_get_string(label)).rfind("Lane ", 0) == 0);
+            CHECK(std::string(lv_subject_get_string(label)).rfind("Gate ", 0) == 0);
         }
     }
     CHECK(saw_range);

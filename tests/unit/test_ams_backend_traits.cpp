@@ -18,6 +18,7 @@
 #include "ams_backend_cfs.h"
 #include "ams_backend_happy_hare.h"
 #include "ams_backend_indx.h"
+#include "ams_backend_lane_status.h"
 #include "ams_backend_mock.h"
 #include "ams_backend_multiace.h"
 #include "ams_backend_openams.h"
@@ -43,33 +44,12 @@ BackendTraits comparable(const AmsBackendMock& mock, const BackendTraits& real) 
     return t;
 }
 
-template <class Real> void check_persona(void (AmsBackendMock::*set_persona)(bool)) {
-    AmsBackendMock mock(4);
-    if (set_persona) {
-        (mock.*set_persona)(true);
-    }
-    CHECK(comparable(mock, Real::kTraits) == Real::kTraits);
-}
-
 } // namespace
 
-TEST_CASE("Mock personas answer their real backend's traits",
+TEST_CASE("The mock's default persona answers Happy Hare's traits",
           "[ams][mock][traits][tool_switcher][1784]") {
-    SECTION("Happy Hare (default persona)") {
-        check_persona<AmsBackendHappyHare>(nullptr);
-    }
-    SECTION("AFC") {
-        check_persona<AmsBackendAfc>(&AmsBackendMock::set_afc_mode);
-    }
-    SECTION("Tool changer") {
-        check_persona<AmsBackendToolChanger>(&AmsBackendMock::set_tool_changer_mode);
-    }
-    SECTION("AD5X IFS") {
-        check_persona<AmsBackendAd5xIfs>(&AmsBackendMock::set_ifs_mode);
-    }
-    SECTION("Snapmaker U1") {
-        check_persona<AmsBackendSnapmaker>(&AmsBackendMock::set_snapmaker_mode);
-    }
+    const AmsBackendMock mock(4);
+    CHECK(comparable(mock, AmsBackendHappyHare::kTraits) == AmsBackendHappyHare::kTraits);
 }
 
 TEST_CASE("Mock environment sensors follow the configured environment mode",
@@ -106,6 +86,8 @@ TEST_CASE("Real kTraits keep the answers the UI branches on", "[ams][traits]") {
     // Reset is offered only where it clears something the backend keeps.
     CHECK_FALSE(AmsBackendSnapmaker::kTraits.supports_reset);
     CHECK_FALSE(AmsBackendToolChanger::kTraits.supports_reset);
+    CHECK_FALSE(AmsBackendQidi::kTraits.supports_reset);
+    CHECK_FALSE(AmsBackendLaneStatus::kTraits.supports_reset);
     // Only a backend silent until its firmware starts holds the UI's action.
     CHECK(AmsBackendHappyHare::kTraits.holds_optimistic_action);
     CHECK_FALSE(AmsBackendAfc::kTraits.holds_optimistic_action);
@@ -189,23 +171,59 @@ TEST_CASE("Each optional interface answers only on the backends that implement i
         const IInsertSignals* insert = nullptr;
         const IDryer* dryer = nullptr;
         const IPrintRouting* routing = nullptr;
+        const ISpoolRetention* retention = nullptr;
+        const IClogDetectionConfig* clog = nullptr;
+        const IFirmwarePromptDedup* prompt_dedup = nullptr;
+        const ISharedSpoolLanes* shared_spools = nullptr;
+        const ILaneFaults* lane_faults = nullptr;
+        const IRunoutOtherHead* runout_other_head = nullptr;
+        const IPrintAreaIntrusion* print_area = nullptr;
+        const ISpoolmanTagLinks* tag_links = nullptr;
+        const IEditFollowUp* edit_follow_up = nullptr;
+        const IToolPark* park = nullptr;
     };
     const Row rows[] = {
         {.backend = &ace, .dryer = &ace},
-        {.backend = &ad5x, .steps = &ad5x, .routing = &ad5x},
+        {.backend = &ad5x, .steps = &ad5x, .insert = &ad5x, .routing = &ad5x},
         {.backend = &multi_ace,
          .steps = &multi_ace,
          .insert = &multi_ace,
          .dryer = &multi_ace,
-         .routing = &multi_ace},
+         .routing = &multi_ace,
+         .shared_spools = &multi_ace,
+         .runout_other_head = &multi_ace,
+         .park = &multi_ace},
         {.backend = &openams, .dryer = &openams},
         {.backend = &qidi, .dryer = &qidi},
-        {.backend = &snapmaker, .steps = &snapmaker, .insert = &snapmaker, .routing = &snapmaker},
-        {.backend = &indx, .feeder = &indx, .steps = &indx},
-        {.backend = &tool_changer, .feeder = &tool_changer, .steps = &tool_changer},
-        {.backend = &afc, .recovery = &afc, .narration = &afc},
-        {.backend = &cfs, .calibration = &cfs, .routing = &cfs},
-        {.backend = &happy_hare, .gates = &happy_hare, .dryer = &happy_hare},
+        {.backend = &snapmaker,
+         .steps = &snapmaker,
+         .insert = &snapmaker,
+         .routing = &snapmaker,
+         .runout_other_head = &snapmaker,
+         .park = &snapmaker},
+        {.backend = &indx, .feeder = &indx, .steps = &indx, .edit_follow_up = &indx, .park = &indx},
+        {.backend = &tool_changer,
+         .feeder = &tool_changer,
+         .steps = &tool_changer,
+         .park = &tool_changer},
+        {.backend = &afc,
+         .recovery = &afc,
+         .narration = &afc,
+         .insert = &afc,
+         .dryer = &afc,
+         .retention = &afc,
+         .lane_faults = &afc,
+         .park = &afc},
+        {.backend = &cfs,
+         .calibration = &cfs,
+         .routing = &cfs,
+         .print_area = &cfs,
+         .tag_links = &cfs},
+        {.backend = &happy_hare,
+         .gates = &happy_hare,
+         .dryer = &happy_hare,
+         .clog = &happy_hare,
+         .prompt_dedup = &happy_hare},
         {.backend = &mock, .gates = &mock, .dryer = &mock, .routing = &mock},
     };
     struct NothingImplementsThis {};
@@ -220,6 +238,16 @@ TEST_CASE("Each optional interface answers only on the backends that implement i
         CHECK(row.backend->as<IInsertSignals>() == row.insert);
         CHECK(row.backend->as<IDryer>() == row.dryer);
         CHECK(row.backend->as<IPrintRouting>() == row.routing);
+        CHECK(row.backend->as<ISpoolRetention>() == row.retention);
+        CHECK(row.backend->as<IClogDetectionConfig>() == row.clog);
+        CHECK(row.backend->as<IFirmwarePromptDedup>() == row.prompt_dedup);
+        CHECK(row.backend->as<ISharedSpoolLanes>() == row.shared_spools);
+        CHECK(row.backend->as<ILaneFaults>() == row.lane_faults);
+        CHECK(row.backend->as<IRunoutOtherHead>() == row.runout_other_head);
+        CHECK(row.backend->as<IPrintAreaIntrusion>() == row.print_area);
+        CHECK(row.backend->as<ISpoolmanTagLinks>() == row.tag_links);
+        CHECK(row.backend->as<IEditFollowUp>() == row.edit_follow_up);
+        CHECK(row.backend->as<IToolPark>() == row.park);
         // A start that promises a pre-print step needs something to build it.
         CHECK((!row.backend->requires_preprint_send() || row.routing != nullptr));
         CHECK(row.backend->as<NothingImplementsThis>() == nullptr);
@@ -230,37 +258,20 @@ TEST_CASE("Each optional interface answers only on the backends that implement i
     CHECK_FALSE(dryer_info(afc, 0).supported);
 }
 
-TEST_CASE("Mock AFC load leaves only the new lane loaded", "[ams][mock][traits]") {
-    AmsBackendMock mock(4);
-    mock.set_afc_mode(true);
-    mock.set_operation_delay(0);
-    REQUIRE(mock.start());
-    REQUIRE(mock.has_per_slot_loaded_authority());
-
-    const int prior = mock.get_current_slot();
-    REQUIRE(prior >= 0);
-    REQUIRE(mock.slot_is_actively_loaded(prior));
-
-    int target = -1;
-    for (int i = 0; i < mock.get_system_info().total_slots; ++i) {
-        if (i != prior && mock.get_slot_info(i).status == SlotStatus::AVAILABLE) {
-            target = i;
-            break;
-        }
+TEST_CASE("A backend with no dryer interface reports no dryer", "[ams][traits][dryer][2044]") {
+    // No units either: the question is asked for a unit index that does not exist.
+    AmsBackendToolChanger tool_changer(nullptr, nullptr);
+    AmsBackendAd5xIfs ad5x(nullptr, nullptr);
+    const AmsBackend* const backends[] = {&tool_changer, &ad5x};
+    for (const AmsBackend* backend : backends) {
+        REQUIRE(backend->as<IDryer>() == nullptr);
+        const DryerInfo dryer = dryer_info(*backend, 3);
+        CHECK_FALSE(dryer.supported);
+        CHECK_FALSE(dryer.active);
     }
-    REQUIRE(target >= 0);
-
-    REQUIRE(mock.load_filament(target).success());
-    mock.wait_for_operation_thread();
-
-    CHECK(mock.slot_is_actively_loaded(target));
-    CHECK_FALSE(mock.slot_is_actively_loaded(prior));
-    mock.stop();
 }
 
-// ============================================================================
 // Runout ownership
-// ============================================================================
 
 namespace {
 
@@ -393,4 +404,29 @@ TEST_CASE("every backend's constant traits number tools from 1", "[ams][traits][
         CHECK(row.traits.tool_number_style == ToolNumberStyle::Physical);
     }
     CHECK(AmsBackendMultiAce(nullptr, nullptr).tool_number_style() == ToolNumberStyle::Physical);
+}
+
+TEST_CASE("reset and recover are unavailable where they always refuse",
+          "[ams][traits][reset_availability]") {
+    AmsBackendQidi qidi(nullptr, nullptr);
+    AmsBackendSnapmaker snapmaker(nullptr, nullptr);
+    AmsBackendMultiAce multi_ace(nullptr, nullptr);
+    AmsBackendLaneStatus lane_status(nullptr, nullptr);
+    AmsBackendOpenAms openams_without_api(nullptr, nullptr);
+    struct Row {
+        const char* name;
+        AmsBackend* backend;
+    };
+    const Row rows[] = {{"QIDI Box", &qidi},
+                        {"Snapmaker U1", &snapmaker},
+                        {"MultiACE", &multi_ace},
+                        {"Lane Status", &lane_status},
+                        {"OpenAMS without its UI API", &openams_without_api}};
+    for (const Row& row : rows) {
+        CAPTURE(row.name);
+        CHECK_FALSE(row.backend->reset_available());
+        CHECK_FALSE(row.backend->recover_available());
+        CHECK(row.backend->reset().result == AmsResult::NOT_SUPPORTED);
+        CHECK(row.backend->recover().result == AmsResult::NOT_SUPPORTED);
+    }
 }

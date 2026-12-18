@@ -71,9 +71,9 @@ from source_strip import blank_cxx
 #   if (token && token->expired()) return;           // optional<LifetimeToken>
 #   if (auto t = wp.lock(); t && t->expired()) ...   // shared_ptr<LifetimeToken>
 # Both `.expired()` and `->expired()` access patterns. The runtime detector
-# fires on either (it lives inside LifetimeToken::expired() itself); the lint
-# previously only matched `.expired()`, letting optional/shared_ptr<Token>
-# callsites in AfcConfigManager etc. evade gating until telemetry surfaced them.
+# fires on either (it lives inside LifetimeToken::expired() itself), so the lint
+# matches both; matching only `.expired()` lets optional/shared_ptr<Token>
+# callsites (AfcConfigManager and the like) evade the gate.
 # `expired_no_lvgl()` is the audited-callsite spelling (see
 # include/async_lifetime_guard.h). It skips the *runtime* report, so this
 # static gate is the only thing left watching those sites — match it here or
@@ -366,6 +366,10 @@ def scan_source(src: str, checks: tuple = LIFETIME_CHECK_RES) -> list[tuple[int,
     necessarily what sits on disk) can scan that directly instead of a re-read
     that would silently prefer the working tree.
     """
+    # Every lifetime check names expired() or is_valid(); a file naming neither
+    # skips the blanking, the costly part.
+    if checks is LIFETIME_CHECK_RES and "expired" not in src and "is_valid" not in src:
+        return []
     lines = src.splitlines()
     if not lines:
         return []
@@ -587,7 +591,15 @@ DEFAULT_SCAN_DIRS = (
     'src/led',
     'src/print',
     'src/sensors',
-    'src/system',
+    'src/camera',
+    'src/diagnostics',
+    'src/klipper',
+    'src/label_printer',
+    'src/settings',
+    'src/sound',
+    'src/update',
+    'src/content',
+    'src/layout',
     'src/api',
     'src/network',
     'src/platform',
@@ -652,7 +664,7 @@ def main() -> int:
         freeze_files = discover_files([Path(d) for d in FREEZE_SCAN_DIRS])
 
     # Skip the detector implementation itself and the header that defines the API.
-    skip = {Path('src/system/async_lifetime_guard.cpp'),
+    skip = {Path('src/settings/async_lifetime_guard.cpp'),
             Path('include/async_lifetime_guard.h')}
     mech_c_files = [f for f in mech_c_files if f not in skip]
     freeze_files = [f for f in freeze_files if f not in skip]

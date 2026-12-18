@@ -13,6 +13,7 @@
 #include "core/gcode_filename.h"
 #include "job_queue_start.h"
 #include "job_queue_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 
 #include <spdlog/spdlog.h>
@@ -66,9 +67,7 @@ void finish_started_queued_job(AsyncLifetimeGuard& lifetime, IMoonrakerAPI* api,
         }));
 }
 
-// ============================================================================
 // QueuedJobStarter
-// ============================================================================
 
 QueuedJobStarter::QueuedJobStarter(PrinterState& printer_state, IMoonrakerAPI* api)
     : printer_state_(printer_state), api_(api), prep_source_([this]() {
@@ -253,8 +252,7 @@ void QueuedJobStarter::gather(const JobQueueEntry& job, QueuedJobOptions saved) 
         [this, gen](const std::optional<FileMetadata>& metadata) {
             // A footer that cannot answer falls back to reading the whole file.
             if (gen == start_generation_ && in_flight_ && metadata) {
-                arm_stall_watchdog(kStallMs +
-                                   static_cast<uint32_t>(metadata->size / kSlowestReadBytesPerMs));
+                arm_stall_watchdog(file_facts_stall_ms(*metadata));
             }
         });
 }

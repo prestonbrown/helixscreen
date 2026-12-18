@@ -278,6 +278,17 @@ class ContextMenu {
     }
 
     /**
+     * @brief Called by hide() while the menu is still up, on every path that hides it
+     *
+     * A row pick, the backdrop, the close button and an owner's teardown go through hide(). A
+     * menu that holds resources beside its widgets (preview canvases) frees them here. Two
+     * paths do not reach a subclass's override: ~ContextMenu() calls hide() after the subclass
+     * is gone, so a subclass frees its own in its destructor; and a screen swap deletes the
+     * menu without hide(), which only an LV_EVENT_DELETE handler on the menu sees.
+     */
+    virtual void on_hide() {}
+
+    /**
      * @brief Card width policy, applied before the card's children resolve
      * Default: leave the width the XML declared.
      */
@@ -394,6 +405,17 @@ class ContextMenu {
      * never reflowed.
      */
     static constexpr const char* kColumnsName = "menu_columns";
+
+    /**
+     * @brief Name of the optional column of plugin rows inside a menu card
+     *
+     * When the card is taller than the screen allows, this column gives up the
+     * excess and scrolls on its own, so the app's own columns stay in view.
+     */
+    static constexpr const char* kPluginColumnName = "col_plugins";
+
+    /// Shortest a scrolling plugin column gets: its heading and two rows.
+    static constexpr int32_t kPluginColumnMinRows = 3;
 
     /** @brief Name of a column group's heading block (label + rule), if it has one */
     static constexpr const char* kColumnHeadingName = "col_heading";

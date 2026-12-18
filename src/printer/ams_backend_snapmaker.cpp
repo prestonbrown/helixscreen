@@ -7,15 +7,18 @@
 #include "ams_device_sections.h"
 #include "ams_error.h"
 #include "ams_fault_event.h"
+#include "ams_lane_nouns.h"
 #include "ams_state.h"
 #include "app_globals.h"
 #include "batch_feed_reconcile.h"
-#include "core/notification_api.h"
+#include "color_utils.h"
+#include "config.h"
 #include "core/text_io.h"
 #include "display_numbering.h"
 #include "filament_database.h"
 #include "filament_slot_override.h"
 #include "filament_slot_override_store.h"
+#include "firmware_fault_codes.h"
 #include "json_utils.h"
 #include "klipper_extruder_naming.h"
 #include "lane_source_store.h"
@@ -28,9 +31,13 @@
 #include "post_op_cooldown_manager.h"
 #include "print_start_inputs.h"
 #include "printer_discovery.h"
+#include "printer_print_state.h"
+#include "printer_state.h"
 #include "settings_manager.h"
 #include "snapmaker_channel_state.h"
+#include "snapmaker_exceptions.h"
 #include "snapmaker_nozzle_offset.h"
+#include "snapmaker_nozzle_properties.h"
 #include "snapmaker_resume.h"
 #include "snapmaker_screws_tilt.h"
 #include "snapmaker_status_parse.h"
@@ -52,6 +59,16 @@
 namespace helix {
 
 namespace {
+
+/// The firmware's full load of @p head: heat, pick, feed, extrude and purge.
+std::string load_head_gcode(int head) {
+    return fmt::format("AUTO_FEEDING EXTRUDER={} LOAD=1", head);
+}
+
+/// The firmware's full unload of @p head, through the same state machine as a load.
+std::string unload_head_gcode(int head) {
+    return fmt::format("AUTO_FEEDING EXTRUDER={} UNLOAD=1", head);
+}
 
 /// Parses a pending insert verdict may hold while waiting for the tag
 /// reader's filament_detect.info entry. Status frames arrive about once a
@@ -184,7 +201,7 @@ constexpr std::string_view kSoftCompatGroup = "TPU";
     return token;
 }
 
-// User-facing message for a *_fail channel_state (Change 2). The firmware
+// User-facing message for a *_fail channel_state. The firmware
 // signals the failure in channel_state itself (e.g. "load_fail") independently
 // of the channel_error token, so surface a direction-aware message when a fail
 // state lands. lane_index is 0-based.
@@ -201,12 +218,20 @@ constexpr std::string_view kSoftCompatGroup = "TPU";
     return lane + lv_tr("Load failed");
 }
 
-// The status line for a channel fault, in the current language.
+// The status line for a channel fault, in the current language. A token with no
+// wording of its own on an operation that failed reads as that failure: the
+// coded raise that follows explains the cause, and the token is a firmware word.
 [[nodiscard]] std::string channel_fault_detail(bool from_error_token, const std::string& error,
                                                const std::string& op_state,
                                                helix::ui::LaneNoun noun, int lane_index) {
-    return from_error_token ? friendly_channel_error(error, noun, lane_index)
-                            : friendly_channel_state_fail(op_state, noun, lane_index);
+    if (!from_error_token) {
+        return friendly_channel_state_fail(op_state, noun, lane_index);
+    }
+    std::string text = friendly_channel_error(error, noun, lane_index);
+    if (text == error && snapmaker::classify_channel_state(op_state).is_fail) {
+        return friendly_channel_state_fail(op_state, noun, lane_index);
+    }
+    return text;
 }
 
 using snapmaker::ChannelStateInfo;
@@ -214,9 +239,7 @@ using snapmaker::classify_channel_state;
 
 } // namespace
 
-// ============================================================================
 // Construction
-// ============================================================================
 
 nlohmann::json AmsBackendSnapmaker::required_status_objects(const helix::PrinterDiscovery& hw) {
     nlohmann::json objects = nlohmann::json::object();
@@ -234,7 +257,8 @@ nlohmann::json AmsBackendSnapmaker::required_status_objects(const helix::Printer
     // Each head's toolchanger state, merged by discovery onto the extruder's heater fields.
     for (const auto& name : hw.heaters()) {
         if (is_extruder_name(name))
-            objects[name] = {"state", "park_pin", "active_pin", "activating_move"};
+            objects[name] = helix::json_util::string_array(
+                {"state", "park_pin", "active_pin", "activating_move"});
     }
     // The batch macro's `doing` variable drives batch-feed progress, so it needs a
     // subscription to be readable while a feed runs. Klipper keeps the config's case
@@ -271,8 +295,8 @@ AmsBackendSnapmaker::AmsBackendSnapmaker(IMoonrakerAPI* api, helix::IMoonrakerCl
 
     AmsUnit unit;
     unit.unit_index = 0;
-    unit.name = "SnapSwap";
-    unit.display_name = "SnapSwap";
+    unit.name = kUnitName;
+    unit.display_name = kUnitName;
     unit.slot_count = kNumTools;
     unit.first_slot_global_index = 0;
     unit.connected = true;
@@ -310,9 +334,7 @@ AmsBackendSnapmaker::AmsBackendSnapmaker(IMoonrakerAPI* api, helix::IMoonrakerCl
     spdlog::debug("[AMS Snapmaker] Backend created with {} tools", kNumTools);
 }
 
-// ============================================================================
 // Lifecycle
-// ============================================================================
 
 void AmsBackendSnapmaker::set_discovery(const helix::PrinterDiscovery& discovery) {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -371,6 +393,7 @@ void AmsBackendSnapmaker::on_started() {
         task_official_.fill(std::nullopt);
         task_type_.fill(std::nullopt);
         task_color_.fill(std::nullopt);
+        task_translucent_.fill(false);
         task_subtype_.fill(std::nullopt);
         tag_slot_values_.fill(std::nullopt);
         tag_readings_.fill(std::nullopt);
@@ -381,7 +404,9 @@ void AmsBackendSnapmaker::on_started() {
         // per-print marks survive (apply_print_state_locked).
         print_state_.reset();
         main_state_.reset();
+        action_code_.reset();
         record_restore_sent_.fill(false);
+        record_restores_made_.fill(0);
         insert_since_declaration_.fill(false);
     }
     if (!api_)
@@ -394,19 +419,17 @@ void AmsBackendSnapmaker::on_started() {
         pending_insert_passes_.fill(0);
         insert_verdict_.fill(InsertIdentity::NotRead);
         feed_presence_seen_.fill(false);
-        // The sink names the store being replaced; the new one's first read rebinds it.
-        rfid_tracker_.set_baseline_sink(nullptr);
+        hand_fed_head_.fill(false);
+        switch_was_raised_.fill(false);
     }
     open_lane_record_store("snapmaker");
 }
 
 void AmsBackendSnapmaker::on_lane_records_read_locked() {
-    helix::ams::bind_fingerprint_persistence(rfid_tracker_, override_store_.get(), overrides_);
+    helix::ams::bind_fingerprint_persistence(rfid_tracker_, override_store_, overrides_);
 }
 
-// ============================================================================
 // State Queries
-// ============================================================================
 
 namespace {
 /// What each U1 step projects to, by the phase index classify_channel_state()
@@ -459,8 +482,8 @@ void AmsBackendSnapmaker::refresh_translated_texts() {
         return;
     }
     ChannelFaultText& text = *channel_fault_text_;
-    text.shown = channel_fault_detail(text.from_error_token, text.error, text.op_state, lane_noun(),
-                                      text.lane);
+    text.shown = channel_fault_detail(text.from_error_token, text.error, text.op_state,
+                                      helix::lane_noun_for(*this, text.lane), text.lane);
     system_info_.operation_detail = text.shown;
 }
 
@@ -524,9 +547,7 @@ lv_subject_t* AmsBackendSnapmaker::get_operation_step_index_subject(StepOperatio
     return AmsState::instance().get_ams_operation_phase_subject();
 }
 
-// ============================================================================
 // Path Visualization
-// ============================================================================
 
 PathSegment AmsBackendSnapmaker::get_filament_segment() const {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -549,7 +570,7 @@ PathSegment AmsBackendSnapmaker::slot_segment_locked(int i) const {
     // filament_loaded for the picked tool, so the aggregate and per-slot paths
     // agree. The switch alone cannot say "loaded" (it still reads filament
     // after an unload), which is why parked stays distinct from the latch.
-    if (loaded_at_toolhead_[i] || parked_in_toolhead_locked(i))
+    if (head_loaded_locked(i) || parked_in_toolhead_locked(i))
         return PathSegment::NOZZLE;
 
     // The feeder's port sensor is the lane's entry sensor: filament it alone
@@ -590,9 +611,7 @@ PathSegment AmsBackendSnapmaker::infer_error_segment() const {
     return PathSegment::NONE;
 }
 
-// ============================================================================
 // Filament Operations
-// ============================================================================
 
 AmsError AmsBackendSnapmaker::do_load_filament(int slot_index) {
     auto err = validate_slot_index(slot_index);
@@ -610,14 +629,14 @@ AmsError AmsBackendSnapmaker::do_load_filament(int slot_index) {
     // filament-detected gate (which silent-returns when PRINTING=1 and the
     // port sensor reads no filament — the exact runout-recovery state).
     //
-    // Trail of bad guesses, in order:
-    //   1. T{n} — no-op when target tool already active (Klipper logged
-    //      "Extruder extruderN already active"). That's always the case
-    //      after a runout, so loads did nothing.
-    //   2. AUTO_FEEDING EXTRUDER={n} — silent no-op because no LOAD
-    //      parameter was passed; cmd_FEED_AUTO fell through.
-    //   3. SM_PRINT_AUTO_FEED — gated on print_task_config.extruders_used,
-    //      which can be all-false on a partially-extruded paused print.
+    // Alternatives, and why each fails as a load:
+    //   T{n} is a no-op when the target tool is already active (Klipper logs
+    //   "Extruder extruderN already active"), which is always the case after
+    //   a runout.
+    //   AUTO_FEEDING EXTRUDER={n} with no LOAD parameter is the silent no-op
+    //   described above.
+    //   SM_PRINT_AUTO_FEED is gated on print_task_config.extruders_used,
+    //   which can be all-false on a partially-extruded paused print.
     // The firmware's cmd_FEED_AUTO is the definitive reference; see
     // /home/lava/klipper/klippy/extras/filament_feed.py around line 1681.
     //
@@ -628,19 +647,18 @@ AmsError AmsBackendSnapmaker::do_load_filament(int slot_index) {
     case FilamentOpEligibility::FeederUnavailable:
         if (auto_load_off(channel_snapshot(slot_index))) {
             return AmsErrorHelper::slot_ineligible(
-                lane_noun(), slot_index,
+                helix::lane_noun_for(*this, slot_index), slot_index,
                 TR_NOOP("Auto loading is off; turn it on under Print Behavior"));
         }
         [[fallthrough]];
     case FilamentOpEligibility::AlreadyLoaded:
     case FilamentOpEligibility::SensorDisabled:
-        return AmsErrorHelper::slot_ineligible(lane_noun(), slot_index,
+        return AmsErrorHelper::slot_ineligible(helix::lane_noun_for(*this, slot_index), slot_index,
                                                filament_op_eligibility_reason(eligibility));
     default:
         break;
     }
-    return dispatch_feed(fmt::format("AUTO_FEEDING EXTRUDER={} LOAD=1", slot_index),
-                         kEventLoadComplete, slot_index);
+    return dispatch_feed(load_head_gcode(slot_index), kEventLoadComplete, slot_index);
 }
 
 bool AmsBackendSnapmaker::unload_heats_hotend(int slot_index) const {
@@ -665,7 +683,7 @@ AmsError AmsBackendSnapmaker::do_unload_filament(int slot_index) {
     // On a plain U1 that's fine, but it breaks aftermarket feeders that hook
     // the unload-finish state: the DnG-Crafts U1-Ace mod retracts the Anycubic
     // ACE Pro spool only when a channel reaches "unload_finish", so the bare
-    // macro left filament dangling at the toolhead (prestonbrown/helixscreen#974).
+    // macro leaves filament dangling at the toolhead (prestonbrown/helixscreen#974).
     //
     // Resolve which extruder to unload: callers usually pass nothing (-1,
     // "the currently loaded one"), so fall back to current_slot. If we still
@@ -684,8 +702,7 @@ AmsError AmsBackendSnapmaker::do_unload_filament(int slot_index) {
     if (err.result != AmsResult::SUCCESS)
         return err;
 
-    return dispatch_feed(fmt::format("AUTO_FEEDING EXTRUDER={} UNLOAD=1", extruder),
-                         kEventUnloadComplete);
+    return dispatch_feed(unload_head_gcode(extruder), kEventUnloadComplete);
 }
 
 AmsError AmsBackendSnapmaker::dispatch_feed(std::string gcode, const char* complete_event,
@@ -869,7 +886,22 @@ bool AmsBackendSnapmaker::can_unload_from_toolhead(int slot_index) const {
         return false;
     }
     // Loaded to the nozzle: the channel_state latch. See the header note.
-    return loaded_at_toolhead_[slot_index];
+    return head_loaded_locked(slot_index);
+}
+
+const std::string& AmsBackendSnapmaker::channel_state_locked(int head) const {
+    static const std::string kNone;
+    if (head < 0 || head >= kNumTools) {
+        return kNone;
+    }
+    return channel_snapshots_[static_cast<size_t>(head)].state;
+}
+
+std::optional<bool> AmsBackendSnapmaker::at_extruder_locked(int head) const {
+    if (head < 0 || head >= kNumTools) {
+        return std::nullopt;
+    }
+    return channel_snapshots_[static_cast<size_t>(head)].at_extruder;
 }
 
 bool AmsBackendSnapmaker::slot_has_filament_at_toolhead(int slot_index) const {
@@ -878,7 +910,7 @@ bool AmsBackendSnapmaker::slot_has_filament_at_toolhead(int slot_index) const {
         return false;
     }
     // channel_state latch, NOT the toolhead switch; see the header note.
-    return loaded_at_toolhead_[slot_index];
+    return head_loaded_locked(slot_index);
 }
 
 std::optional<bool> AmsBackendSnapmaker::head_has_filament(int head) const {
@@ -893,7 +925,7 @@ bool AmsBackendSnapmaker::slot_filament_parked_in_toolhead(int slot_index) const
     if (slot_index < 0 || slot_index >= kNumTools) {
         return false;
     }
-    return parked_in_toolhead_locked(slot_index);
+    return parked_in_toolhead_locked(slot_index) || load_failed_into_head_locked(slot_index);
 }
 
 bool AmsBackendSnapmaker::slot_is_actively_loaded(int slot_index) const {
@@ -915,15 +947,29 @@ AmsBackendSnapmaker::ChannelSnapshot AmsBackendSnapmaker::channel_snapshot(int s
 
 HeadFilamentOps AmsBackendSnapmaker::head_filament_ops(int head) const {
     HeadFilamentOps ops = AmsBackend::head_filament_ops(head);
-    if (head < 0 || head >= kNumTools || !feeder_absent(channel_snapshot(head))) {
+    if (head < 0 || head >= kNumTools) {
+        return ops;
+    }
+    const ChannelSnapshot snap = channel_snapshot(head);
+    bool fed_past_feeder = false;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        fed_past_feeder = hand_fed_head_[head];
+    }
+    if (!feeder_absent(snap) && !fed_past_feeder) {
         return ops;
     }
     ops.load = FilamentOpSupport::Manual;
-    ops.load_reason =
-        auto_load_off(channel_snapshot(head))
-            ? lv_tr("Auto loading is off for this toolhead. Turn it on under Print Behavior, or "
-                    "load the filament by hand.")
-            : lv_tr("This toolhead has no automatic feeder. Load the filament by hand.");
+    if (auto_load_off(snap)) {
+        ops.load_reason = lv_tr("Auto loading is off for this toolhead. Turn it on under Print "
+                                "Behavior, or load the filament by hand.");
+    } else if (feeder_absent(snap)) {
+        ops.load_reason =
+            lv_tr("This toolhead has no automatic feeder. Load the filament by hand.");
+    } else {
+        ops.load_reason = lv_tr("The filament went into the toolhead past its feeder. Load it by "
+                                "hand.");
+    }
     ops.guided_hand_load = true;
     return ops;
 }
@@ -990,6 +1036,7 @@ AmsError AmsBackendSnapmaker::do_change_tool(int tool_number) {
         pending_tool_ = tool_number;
         pending_until_ = std::chrono::steady_clock::now() + kToolChangeWindow;
     }
+    // HEAD_LABEL_OK: Snapmaker's tools are its heads; T<n> mounts head n
     auto result = execute_gcode(fmt::format("T{}", tool_number));
     if (!result.success()) {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -1009,9 +1056,7 @@ AmsError AmsBackendSnapmaker::do_park_active_tool() {
     return execute_gcode("PARK_EXTRUDER");
 }
 
-// ============================================================================
 // Recovery (not supported)
-// ============================================================================
 
 AmsError AmsBackendSnapmaker::recover() {
     return AmsErrorHelper::not_supported("Recover not supported on Snapmaker");
@@ -1031,13 +1076,11 @@ void AmsBackendSnapmaker::on_klipper_restarted() {
     AmsSubscriptionBackend::on_klipper_restarted();
 }
 
-AmsError AmsBackendSnapmaker::cancel() {
+AmsError AmsBackendSnapmaker::do_cancel() {
     return AmsErrorHelper::not_supported("Cancel not supported on Snapmaker");
 }
 
-// ============================================================================
 // Resume Preparation
-// ============================================================================
 
 // NOTE: This method has no caller in tree. No auto-recover-on-pause path
 // consumes it: field testing showed the
@@ -1137,16 +1180,21 @@ void AmsBackendSnapmaker::prepare_for_resume(int slot_index, ResumeReadyCallback
         }
     }
 
-    // The presence switch cannot vouch for a head whose last load failed:
-    // filament can reach it and stop short of the nozzle. Resume is the retry
-    // for the head it resumes on; any other head has to be loaded first, since
-    // loading it would leave it picked up when RESUME runs.
+    // The presence switch cannot vouch for a head whose last load failed: filament can stop
+    // short of the nozzle. Resume is the retry for the head it resumes on; any other head has
+    // to be loaded first, or loading it would leave it picked up when RESUME runs. A head fed
+    // past its feeder never reaches load_finish, and its feeder has nothing to refeed.
     int unconfirmed = -1;
     bool may_refeed = false;
+    bool hand_fed = false;
     {
         std::lock_guard<std::mutex> lock(mutex_);
+        hand_fed = slot >= 0 && slot < kNumTools && hand_fed_head_[slot];
+        if (hand_fed && sensor_filament_present_[slot]) {
+            load_unconfirmed_[slot] = false;
+        }
         unconfirmed = unconfirmed_load_head_locked(slot);
-        may_refeed = slot >= 0 && slot < kNumTools && resume_may_refeed_locked(slot);
+        may_refeed = slot >= 0 && slot < kNumTools && !hand_fed && resume_may_refeed_locked(slot);
     }
     if (unconfirmed >= 0 && unconfirmed == slot && may_refeed) {
         spdlog::warn("{} prepare_for_resume: tool {} last load unconfirmed — retrying it "
@@ -1182,7 +1230,9 @@ void AmsBackendSnapmaker::prepare_for_resume(int slot_index, ResumeReadyCallback
                                                            helix::ui::tool_label(slot), slot,
                                                            helix::ui::ToolLabelForm::Full) +
                                  ": " + lv_tr("Filament runout"),
-                             lv_tr("Load it in the filament panel, then tap Resume.")));
+                             hand_fed ? lv_tr("Push filament into the toolhead by hand, then tap "
+                                              "Resume.")
+                                      : lv_tr("Load it in the filament panel, then tap Resume.")));
             }
             return;
         }
@@ -1200,7 +1250,7 @@ void AmsBackendSnapmaker::prepare_for_resume(int slot_index, ResumeReadyCallback
         // fails, so on a head an automatic feeder serves, a feeder reporting a
         // failure outranks it. RESUME extrudes into the head before it prints,
         // which is the wrong thing to do to a jam.
-        if (feeder_serves_head(snap) && feed_failure_reported(snap)) {
+        if (!hand_fed && feeder_serves_head(snap) && feed_failure_reported(snap)) {
             spdlog::warn("{} prepare_for_resume: tool {} sensor reads present but the feeder "
                          "reads '{}' (error '{}') — {} before RESUME",
                          backend_log_tag(), slot, snap.state, snap.error,
@@ -1424,9 +1474,10 @@ void AmsBackendSnapmaker::settle_refeed(int slot, ResumeReadyCallback on_ready) 
 
 AmsError AmsBackendSnapmaker::unconfirmed_load_error(int head, std::string technical,
                                                      bool retry_on_resume) const {
-    const std::string tool = helix::ui::tool_label_in_form(tool_noun(), display_tool_number_style(),
-                                                           helix::ui::tool_label(head), head,
-                                                           helix::ui::ToolLabelForm::Full);
+    const std::string tool = helix::ui::tool_label_in_form(
+        tool_noun(), display_tool_number_style(),
+        // HEAD_LABEL_OK: Snapmaker's tools are its heads, so the tool number names the head
+        helix::ui::tool_label(head), head, helix::ui::ToolLabelForm::Full);
     return AmsError(
         AmsResult::COMMAND_FAILED, std::move(technical),
         fmt::format(fmt::runtime(lv_tr("{} didn't load. Check that its hotend is seated and do a "
@@ -1434,7 +1485,7 @@ AmsError AmsBackendSnapmaker::unconfirmed_load_error(int head, std::string techn
                     tool),
         retry_on_resume
             ? fmt::format(fmt::runtime(lv_tr("Tap Resume to try the load again from {}.")),
-                          AmsErrorHelper::position_label(lane_noun(), head))
+                          AmsErrorHelper::position_label(helix::lane_noun_for(*this, head), head))
             : std::string(lv_tr("Load it in the filament panel, then tap Resume.")));
 }
 
@@ -1518,6 +1569,7 @@ void AmsBackendSnapmaker::warn_unloaded_used_heads(const std::string& filename, 
                 const bool firmware_loads = static_cast<size_t>(head) < extruders_used_.size() &&
                                             extruders_used_[static_cast<size_t>(head)];
                 if (!feeder_serves_head(snap) || firmware_loads || feeder_reports_loaded(snap) ||
+                    fed_past_feeder_locked(head) ||
                     helix::snapmaker::channel_state_in_progress(snap.state)) {
                     continue;
                 }
@@ -1526,15 +1578,16 @@ void AmsBackendSnapmaker::warn_unloaded_used_heads(const std::string& filename, 
         }
         for (int head : unloaded) {
             const std::string tool = helix::ui::tool_label_in_form(
+                // HEAD_LABEL_OK: Snapmaker's tools are its heads, so the tool number names the head
                 tool_noun(), display_tool_number_style(), helix::ui::tool_label(head), head,
                 helix::ui::ToolLabelForm::Full);
             spdlog::warn("{} '{}' uses tool {}, whose feeder reports it not loaded",
                          backend_log_tag(), filename, head);
-            ui_notification_warning(
+            publish_notification(
+                NoticeSeverity::WARNING,
                 fmt::format(fmt::runtime(lv_tr("{} isn't loaded. The print will pause when it "
                                                "needs it.")),
-                            tool)
-                    .c_str());
+                            tool));
         }
     };
     if (file_tools_probe_) {
@@ -1557,9 +1610,7 @@ void AmsBackendSnapmaker::warn_unloaded_used_heads(const std::string& filename, 
         nullptr, nullptr, FileRead::Footer);
 }
 
-// ============================================================================
 // Configuration
-// ============================================================================
 
 AmsError AmsBackendSnapmaker::apply_user_edit(int slot_index, const SlotInfo& info) {
     auto err = validate_slot_index(slot_index);
@@ -1592,11 +1643,18 @@ AmsError AmsBackendSnapmaker::apply_user_edit(int slot_index, const SlotInfo& in
         // record; type and colour go to print_task_config below, and the
         // record copies them from the firmware's echo.
         persist_record_beside_firmware_locked(slot_index, info);
+        const auto idx = static_cast<size_t>(slot_index);
         if (record_write) {
-            const auto idx = static_cast<size_t>(slot_index);
-            // This write is the record's restore until the firmware echoes it.
-            record_restore_sent_[idx] = true;
-            sent_record_[idx] = SentRecord{info.material, info.color_rgb & 0xFFFFFFu};
+            // This write is the record's restore until the firmware echoes it,
+            // and a restore before that echo writes this edit again.
+            record_restores_made_[idx] = 0;
+            note_record_written_locked(idx);
+            sent_record_[idx] =
+                SentRecord{info.material, info.color_rgb & 0xFFFFFFu, info.translucent,
+                           /*unechoed=*/true, task_type_[idx].value_or("")};
+        } else if (task_type_[idx].has_value()) {
+            // The record already states this edit, or a tag owns it.
+            forget_unechoed_edit_locked(idx);
         }
     }
 
@@ -1620,9 +1678,7 @@ AmsError AmsBackendSnapmaker::can_set_tool_mapping(int /*tool_number*/, int /*sl
     return AmsErrorHelper::not_supported("Tool mapping not supported on Snapmaker");
 }
 
-// ============================================================================
 // Bypass (not applicable)
-// ============================================================================
 
 AmsError AmsBackendSnapmaker::enable_bypass() {
     return AmsErrorHelper::not_supported("Bypass not supported on Snapmaker");
@@ -1632,7 +1688,6 @@ AmsError AmsBackendSnapmaker::disable_bypass() {
     return AmsErrorHelper::not_supported("Bypass not supported on Snapmaker");
 }
 
-// ============================================================================
 namespace {
 
 /// The tracker fingerprint for one RFID reading, built from exactly the fields
@@ -1691,7 +1746,6 @@ std::optional<helix::ams::SpoolEvidence> evidence_from_fingerprint(const std::st
 } // namespace
 
 // Status Update Handling
-// ============================================================================
 
 void AmsBackendSnapmaker::apply_extruders_locked(const snapmaker::StatusDelta& delta,
                                                  FrameEffects& fx) {
@@ -1701,21 +1755,22 @@ void AmsBackendSnapmaker::apply_extruders_locked(const snapmaker::StatusDelta& d
             continue;
         }
 
+        // The tool state (pins, activating move, offset, counters, fitted
+        // nozzle) feeds the toolchanger logic and the runout checks. The fitted
+        // nozzle is also on screen, so a new one is a state change.
+        auto& tool = extruder_states_[static_cast<size_t>(i)];
+        const auto nozzle_before = std::make_pair(tool.nozzle_diameter, tool.nozzle_volume_type);
+        tool.apply(*extruder);
+        if (std::make_pair(tool.nozzle_diameter, tool.nozzle_volume_type) != nozzle_before) {
+            fx.changed = true;
+        }
+
         // A parked tool is not the loaded one. LOADED itself is written only by
         // the per-frame recompute after the sensor parse: an active pin says the
         // tool is on the carriage, not that it has filament at the nozzle.
         auto* slot = system_info_.units[0].get_slot(i);
         if (slot && extruder->park_pin.value_or(false) && slot->status != SlotStatus::AVAILABLE) {
             slot->status = SlotStatus::AVAILABLE;
-            fx.changed = true;
-        }
-
-        auto& state = extruder_states_[i];
-        const auto diameter = state.nozzle_diameter;
-        const auto volume_type = state.nozzle_volume_type;
-        state.apply(*extruder);
-        // The nozzle rows show these.
-        if (state.nozzle_diameter != diameter || state.nozzle_volume_type != volume_type) {
             fx.changed = true;
         }
     }
@@ -1780,7 +1835,6 @@ void AmsBackendSnapmaker::apply_active_tool_locked(const snapmaker::StatusDelta&
         has_extruder_data = false;
     }
     if (has_extruder_data && active != system_info_.current_tool) {
-        // Demote previous active tool from LOADED to AVAILABLE
         if (system_info_.current_tool >= 0 && system_info_.current_tool < kNumTools) {
             auto* prev_slot = system_info_.units[0].get_slot(system_info_.current_tool);
             if (prev_slot && prev_slot->status == SlotStatus::LOADED) {
@@ -2015,6 +2069,9 @@ void AmsBackendSnapmaker::apply_feed_channel_locked(const snapmaker::FeedChannel
     if (channel.filament_detected) {
         snap.filament_detected = *channel.filament_detected;
     }
+    if (channel.filament_at_extruder) {
+        snap.at_extruder = *channel.filament_at_extruder;
+    }
     if (channel.module_exist) {
         snap.module_exist = *channel.module_exist;
         snap.module_reported = true;
@@ -2102,35 +2159,19 @@ void AmsBackendSnapmaker::apply_feed_channel_locked(const snapmaker::FeedChannel
 }
 
 void AmsBackendSnapmaker::apply_port_presence_locked(int i, bool detected, FrameEffects& fx) {
-    // The port flag mirrors into port_sensor_filament_present_ so
-    // is_stuck_motion_sensor_runout can distinguish a real runout (both sensors
-    // false) from a stale motion-sensor false positive (motion=false,
-    // port=true).
-    // Mirror into port_sensor_filament_present_ so
-    // is_stuck_motion_sensor_runout can distinguish a real
-    // runout (both sensors false) from a stale motion-sensor
-    // false positive (motion=false, port=true). Tracked
-    // independent of slot->status because slot status flips
-    // to AVAILABLE/LOADED based on extruder pin state which
-    // is orthogonal to the port sensor reading.
+    // Mirrored for is_stuck_motion_sensor_runout: a real runout reads both sensors false, a
+    // stale motion sensor reads motion=false, port=true. Independent of slot->status.
     if (i >= 0 && i < kNumTools) {
-        // The port flag's false -> true edge is an
-        // insert into the channel; the first sighting
-        // is the baseline, not an edge. The tag
-        // reader's answer lands a frame or two later,
-        // so the edge holds a pending verdict for the
-        // info loop to judge (#1710). A drop cancels
-        // one: the spool left before any read.
+        // The port flag's false -> true edge is an insert into the channel; the first
+        // sighting is the baseline, not an edge. The tag reader's answer lands a frame
+        // or two later, so the edge holds a pending verdict for the info loop to judge
+        // (#1710). A drop cancels one: the spool left before any read.
         //
-        // A feed the firmware itself drives - its own
-        // tool-change unload/load, or one of our
-        // batch ops - drops and raises this flag too,
-        // and no spool changed hands, so it arms
-        // nothing. The edge runs before this frame's
-        // channel_state parse, so the gate reads the
-        // channel's last reported state; the state
-        // parse below cancels anything the ordering
-        // missed.
+        // A feed the firmware itself drives - its own tool-change unload/load, or one
+        // of our batch ops - drops and raises this flag too, and no spool changed
+        // hands, so it arms nothing. The edge runs before this frame's channel_state
+        // parse, so the gate reads the channel's last reported state; the state parse
+        // below cancels anything the ordering missed.
         const bool firmware_driven = batch_.active || helix::snapmaker::channel_state_in_progress(
                                                           channel_snapshots_[i].state);
         if (detected && feed_presence_seen_[i] && !port_sensor_filament_present_[i] &&
@@ -2138,6 +2179,7 @@ void AmsBackendSnapmaker::apply_port_presence_locked(int i, bool detected, Frame
             pending_insert_passes_[i] = 1;
             insert_verdict_[i] = InsertIdentity::NotRead;
             insert_since_declaration_[i] = true;
+            forget_unechoed_edit_locked(i);
         } else if (!detected) {
             pending_insert_passes_[i] = 0;
         }
@@ -2198,7 +2240,7 @@ void AmsBackendSnapmaker::apply_channel_progress_locked(int i, const std::string
         fx.in_progress_head = i;
     }
 
-    // "Loaded at toolhead" latch (the core fix). Driven purely
+    // "Loaded at toolhead" latch. Driven purely
     // from channel_state transitions, NOT the motion sensor
     // (which fails to clear after an unload on current firmware).
     // SET on load_finish; CLEAR on unload_finish / wait_insert /
@@ -2220,19 +2262,14 @@ void AmsBackendSnapmaker::apply_channel_outcome_locked(int i, const std::string&
                                                        const ChannelStateInfo& op_info,
                                                        const std::string& error,
                                                        bool outcome_is_new, FrameEffects& fx) {
-    // Error surfacing: either a firmware channel_error token OR
-    // a *_fail channel_state (Change 2). Preserve the multi-color
-    // false-alarm guard — the firmware reports
-    // channel_error="no_filament" for ANY empty lane, and briefly
-    // a *_fail channel_state when it auto-feeds a lane deliberately
-    // left unloaded for a multi-color print (heads 0+2 used, head 1
-    // empty). Neither must latch the whole backend into
-    // action=Error and pop a spurious modal on such an idle empty
-    // non-active lane. An error is real when the lane holds
-    // filament (lane not empty), is the active lane, or an
-    // operation is genuinely underway on it (an in-progress
-    // LOADING/UNLOADING state — a *_fail is terminal, so the same
-    // empty-lane guard applies to it as to the no_filament token).
+    // Error surfacing: either a firmware channel_error token OR a *_fail channel_state.
+    // Preserve the multi-color false-alarm guard — the firmware reports channel_error="no_filament"
+    // for ANY empty lane, and briefly a *_fail channel_state when it auto-feeds a lane deliberately
+    // left unloaded for a multi-color print (heads 0+2 used, head 1 empty). Neither must latch the
+    // whole backend into action=Error and pop a spurious modal on such an idle empty non-active
+    // lane. An error is real when the lane holds filament (lane not empty), is the active lane, or
+    // an operation is genuinely underway on it (an in-progress LOADING/UNLOADING state — a *_fail
+    // is terminal, so the same empty-lane guard applies to it as to the no_filament token).
     const bool has_error_token = error != "ok" && !error.empty() && error != "none";
     if (has_error_token || op_info.is_fail) {
         const auto* slot = system_info_.units[0].get_slot(i);
@@ -2246,8 +2283,8 @@ void AmsBackendSnapmaker::apply_channel_outcome_locked(int i, const std::string&
                           error, op_state, i);
         } else {
             system_info_.action = AmsAction::ERROR;
-            system_info_.operation_detail =
-                channel_fault_detail(has_error_token, error, op_state, lane_noun(), i);
+            system_info_.operation_detail = channel_fault_detail(has_error_token, error, op_state,
+                                                                 helix::lane_noun_for(*this, i), i);
             channel_fault_text_ = ChannelFaultText{i, has_error_token, error, op_state,
                                                    system_info_.operation_detail};
             fx.changed = true;
@@ -2271,18 +2308,13 @@ void AmsBackendSnapmaker::apply_channel_outcome_locked(int i, const std::string&
             // tool's LOADED status and filament_loaded are
             // derived from it after the sensor parse.
             //
-            // current_slot / current_tool are NOT reset here:
-            // they track which toolhead is picked up on the
-            // carriage (toolhead.extruder is the authority, set
-            // in the extruder-pin parse above), which is
-            // independent of whether feeder filament is at the
-            // nozzle. A tool fed without the feeders (TPU loaded
-            // straight into the toolhead) stays picked up while
-            // its channel reports unload_finish permanently, and
-            // unload_active_filament() needs current_slot to
-            // name that tool: with no slot it dispatches the
-            // bare INNER_FILAMENT_UNLOAD, which the firmware
-            // runs on T0.
+            // current_slot / current_tool are NOT reset here: they track which toolhead is picked
+            // up on the carriage (toolhead.extruder is the authority, set in the extruder-pin parse
+            // above), which is independent of whether feeder filament is at the nozzle. A tool fed
+            // without the feeders (TPU loaded straight into the toolhead) stays picked up while its
+            // channel reports unload_finish permanently, and unload_active_filament() needs
+            // current_slot to name that tool: with no slot it dispatches the bare
+            // INNER_FILAMENT_UNLOAD, which the firmware runs on T0.
             if (op_state == "unload_finish" && outcome_is_new) {
                 // Deferred to after the lock, as emit_event is:
                 // calls into AmsState stay outside our mutex,
@@ -2501,15 +2533,23 @@ void AmsBackendSnapmaker::apply_task_slot_identity_locked(
         if (ptc.filament_sub_type[i]) {
             task_subtype_[static_cast<size_t>(i)] = *ptc.filament_sub_type[i];
         }
+        if (ptc.filament_color_multi[i]) {
+            task_color_multi_[static_cast<size_t>(i)] = *ptc.filament_color_multi[i];
+        }
         if (ptc.filament_official[i]) {
             task_official_[static_cast<size_t>(i)] = *ptc.filament_official[i];
         }
         if (ptc.filament_color_rgba[i]) {
-            if (const auto rgb = snapmaker::rgb_from_rgba_hex(*ptc.filament_color_rgba[i])) {
-                task_color_[static_cast<size_t>(i)] = *rgb;
-                slot->color_rgb = *rgb;
+            if (const auto color = snapmaker::color_from_rgba_hex(*ptc.filament_color_rgba[i])) {
+                task_color_[static_cast<size_t>(i)] = color->rgb;
+                task_translucent_[static_cast<size_t>(i)] = color->translucent;
+                slot->color_rgb = color->rgb;
+                slot->translucent = color->translucent;
             }
             fx.changed = true;
+        }
+        if (ptc.filament_type[i] || ptc.filament_color_rgba[i]) {
+            settle_unechoed_edit_locked(static_cast<size_t>(i));
         }
     }
 }
@@ -2560,14 +2600,13 @@ void AmsBackendSnapmaker::derive_active_tool_loaded_locked(FrameEffects& fx) {
     if (system_info_.current_tool >= 0 && system_info_.current_tool < kNumTools) {
         const int t = system_info_.current_tool;
         const bool switch_known = toolhead_switch_reported_[t];
-        const bool in_toolhead =
-            switch_known ? sensor_filament_present_[t] : loaded_at_toolhead_[t];
+        const bool in_toolhead = switch_known ? sensor_filament_present_[t] : head_loaded_locked(t);
         if (system_info_.filament_loaded != in_toolhead) {
             system_info_.filament_loaded = in_toolhead;
             fx.changed = true;
         }
         const bool at_nozzle =
-            loaded_at_toolhead_[t] && (!switch_known || sensor_filament_present_[t]);
+            head_loaded_locked(t) && (!switch_known || sensor_filament_present_[t]);
         auto* slot = system_info_.units[0].get_slot(t);
         if (slot && at_nozzle && slot->status == SlotStatus::AVAILABLE) {
             slot->status = SlotStatus::LOADED;
@@ -2653,7 +2692,8 @@ void AmsBackendSnapmaker::converge_lanes_locked(FrameEffects& fx) {
         const bool record_reset = task_type_[ti] && is_unset_task_field(*task_type_[ti]);
         if (holds_filament && !record_reset) {
             if (task_type_[ti] && task_color_[ti]) {
-                mirror_firmware_identity_locked(i, *task_color_[ti], *task_type_[ti]);
+                mirror_firmware_identity_locked(i, *task_color_[ti], *task_type_[ti],
+                                                task_translucent_[ti]);
             } else if (const auto& tag = tag_firmware_[ti];
                        tag && tag->color_rgb && tag->material) {
                 mirror_firmware_identity_locked(i, *tag->color_rgb, *tag->material);
@@ -2673,7 +2713,7 @@ void AmsBackendSnapmaker::converge_lanes_locked(FrameEffects& fx) {
         // yet", not "no filament".
         if (feed_presence_seen_[i]) {
             helix::ams::Observation sensed(helix::ams::ObservationSource::Sensed);
-            sensed.present = port_sensor_filament_present_[i] || loaded_at_toolhead_[i];
+            sensed.present = port_sensor_filament_present_[i] || head_loaded_locked(i);
             helix::ams::ingest(lane_id(i), sensed);
         }
 
@@ -2703,8 +2743,10 @@ void AmsBackendSnapmaker::record_tag_reading_locked(int slot_index, const Snapma
         kept = std::move(reading);
     }
 
-    // No lane record carries a multi-colour, so the tag's is laid onto the slot
-    // here, except while an edit's colour is on its way to the head.
+    // The firmware mirror's lane record names no list, so the tag's is laid
+    // onto the slot here (a user's own multi-color edit, which the record
+    // does state, lands over it), except while an edit's colour is on its
+    // way to the head.
     if (const auto pending = helix::ams::lane_sources(lane_id(slot_index)).pending;
         pending.has_value() && pending->color_rgb.has_value()) {
         return;
@@ -2714,7 +2756,17 @@ void AmsBackendSnapmaker::record_tag_reading_locked(int slot_index, const Snapma
         slot.multi_color_hexes = now;
     } else if (!previous_multi.empty() && slot.multi_color_hexes == previous_multi) {
         slot.multi_color_hexes.clear();
+        slot.color_mode.clear();
     }
+}
+
+bool AmsBackendSnapmaker::tag_owns_filament_record(int slot_index) const {
+    if (slot_index < 0 || slot_index >= kNumTools) {
+        return false;
+    }
+    std::lock_guard<std::mutex> lock(mutex_);
+    // plan_record_write_locked() sends nothing for such a head.
+    return !record_write_needs_force_locked(slot_index).has_value();
 }
 
 std::optional<helix::ams::TagReading> AmsBackendSnapmaker::tag_reading(int slot_index) const {
@@ -2738,6 +2790,7 @@ void AmsBackendSnapmaker::file_head_firmware_locked(int head) {
         stated.material = *task_type_[idx];
         if (task_color_[idx]) {
             stated.color_rgb = *task_color_[idx];
+            stated.translucent = task_translucent_[idx];
         }
         says_anything = true;
     }
@@ -2796,6 +2849,7 @@ bool AmsBackendSnapmaker::retract_tag_reading_locked(int slot_index, SlotInfo& s
     if (const auto& kept = tag_readings_[i]; kept && !kept->multi_color_hexes.empty() &&
                                              slot.multi_color_hexes == kept->multi_color_hexes) {
         slot.multi_color_hexes.clear();
+        slot.color_mode.clear();
     }
     tag_readings_[i].reset();
     if (cache->product_name.has_value()) {
@@ -2834,6 +2888,7 @@ void AmsBackendSnapmaker::converge_locked(FrameEffects& fx) {
     derive_active_tool_loaded_locked(fx);
     demote_runout_slots_locked(fx);
     converge_lanes_locked(fx);
+    converge_hand_fed_slots_locked(fx);
     track_active_port_present_locked(fx);
 }
 
@@ -2860,19 +2915,22 @@ void AmsBackendSnapmaker::handle_status(const nlohmann::json& status) {
                 print_filename_ = file->get<std::string>();
                 frame_names_file = true;
             }
+            if (const nlohmann::json* total = helix::json_util::find_member(*ps, "total_duration");
+                total && total->is_number()) {
+                print_total_duration_ = total->get<double>();
+            }
             if (const nlohmann::json* state = helix::json_util::find_member(*ps, "state");
                 state && state->is_string()) {
-                const bool was_in_progress = print_in_progress_locked();
                 apply_print_state_locked(state->get<std::string>());
                 frame_names_state = true;
-                // The nozzle rows are unavailable while a print is in progress.
-                const bool nozzle_rows = std::any_of(
-                    extruder_states_.begin(), extruder_states_.end(), [](const auto& e) {
-                        return e.nozzle_diameter.has_value() || e.nozzle_volume_type.has_value();
-                    });
-                if (nozzle_rows && print_in_progress_locked() != was_in_progress) {
-                    fx.changed = true;
-                }
+            }
+        }
+        if (const nlohmann::json* manager =
+                helix::json_util::find_member(status, "machine_state_manager");
+            manager != nullptr) {
+            if (const nlohmann::json* code = helix::json_util::find_member(*manager, "action_code");
+                code != nullptr && code->is_number_integer()) {
+                action_code_ = code->get<int>();
             }
         }
         if (const auto main_state = snapmaker::screws_tilt::main_state_from_status(status)) {
@@ -2895,6 +2953,7 @@ void AmsBackendSnapmaker::handle_status(const nlohmann::json& status) {
         apply_working_slot_locked(fx);
 
         apply_print_task_config_locked(delta, fx);
+        note_pause_records_locked(fx);
         fx.check_used_heads = used_heads_check_due_locked(frame_names_state, frame_names_file);
         fx.check_used_heads_file = print_filename_;
         fx.check_used_heads_print = print_generation_;
@@ -2902,6 +2961,7 @@ void AmsBackendSnapmaker::handle_status(const nlohmann::json& status) {
         apply_toolhead_sensors_locked(delta, fx);
 
         converge_locked(fx);
+        finish_extension_locked(fx.changed);
 
         fx.official_repairs = official_flag_repairs_locked();
         fx.record_restores = record_restores_locked();
@@ -2953,6 +3013,10 @@ void AmsBackendSnapmaker::dispatch_effects(const FrameEffects& fx) {
         finish_refeed_wait();
     }
 
+    if (fx.persist_running_records) {
+        write_persisted_running_records();
+    }
+
     if (fx.check_used_heads) {
         std::string file = fx.check_used_heads_file;
         if (file.empty()) {
@@ -2967,9 +3031,7 @@ void AmsBackendSnapmaker::dispatch_effects(const FrameEffects& fx) {
     }
 }
 
-// ============================================================================
 // Override layering
-// ============================================================================
 
 void AmsBackendSnapmaker::check_hardware_event_clear(SlotInfo& slot, int slot_index,
                                                      const helix::ams::SpoolEvidence& observed) {
@@ -3022,6 +3084,7 @@ void AmsBackendSnapmaker::check_hardware_event_clear(SlotInfo& slot, int slot_in
     // policy. Caller already holds mutex_.
     (void)ovr_it; // erased inside clear_override_locked
     clear_override_locked(slot_index, &slot);
+    forget_unechoed_edit_locked(static_cast<size_t>(slot_index));
     slot.spool_name = tag_product_line(lane_id(slot_index));
 }
 
@@ -3041,12 +3104,11 @@ void AmsBackendSnapmaker::clear_override_fields(SlotInfo& slot) const {
 }
 
 void AmsBackendSnapmaker::after_override_cleared_locked(int slot_index, SlotInfo& slot) {
+    forget_unechoed_edit_locked(static_cast<size_t>(slot_index));
     slot.spool_name = tag_product_line(lane_id(slot_index));
 }
 
-// ============================================================================
 // Internal Helpers
-// ============================================================================
 
 std::vector<int> AmsBackendSnapmaker::task_routing(const std::vector<bool>& extruders_used,
                                                    const std::vector<int>& extruder_map) {
@@ -3174,13 +3236,13 @@ std::string AmsBackendSnapmaker::preprint_gcode(const std::set<int>& tools_used,
     // Emit SET_PRINT_EXTRUDER_MAP for EVERY used tool, including the ones landing
     // on their firmware-default head.
     //
-    // Emitting only the genuine remaps left the rest at whatever the PREVIOUS
+    // Emitting only the genuine remaps leaves the rest at whatever the PREVIOUS
     // print wrote: the command sets one entry and resets nothing, and the
     // firmware's reset_print_info() does not run between our send and the print.
-    // So a job that remapped T0->head2 left extruder_map_table[0]=2 behind, and
+    // So a job that remapped T0->head2 leaves extruder_map_table[0]=2 behind, and
     // the next job — needing plain T0->head0 and therefore emitting nothing for
-    // it — printed from head 2. That also corrupted the SET_PRINT_USED_EXTRUDERS
-    // line below, which assumed the default applied. Writing each used entry
+    // it — prints from head 2. That also corrupts the SET_PRINT_USED_EXTRUDERS
+    // line below, which assumes the default applies. Writing each used entry
     // explicitly makes the table say exactly what this print means, which is
     // also what lets get_tool_mapping() be read back as truth.
     //
@@ -3248,9 +3310,11 @@ std::string AmsBackendSnapmaker::build_filament_config_gcode(int head, const Slo
                     "FILAMENT_SUBTYPE={}{}{}",
                     head, vendor, IMoonrakerAPI::gcode_param_value(slot.material),
                     IMoonrakerAPI::gcode_param_value(subtype), soft_arg, force_arg);
-    const std::string colour =
-        fmt::format("SET_PRINT_FILAMENT_CONFIG CONFIG_EXTRUDER={} FILAMENT_COLOR_RGBA={:06X}FF{}",
-                    head, slot.color_rgb & 0xFFFFFFu, force_arg);
+    // The alpha byte carries translucency; the firmware keeps it in
+    // filament_color_rgba and filament_color_multi.alpha.
+    const std::string colour = fmt::format(
+        "SET_PRINT_FILAMENT_CONFIG CONFIG_EXTRUDER={} FILAMENT_COLOR_RGBA={:06X}{:02X}{}", head,
+        slot.color_rgb & 0xFFFFFFu, helix::filament_alpha(slot.translucent), force_arg);
     switch (lines) {
     case RecordLines::Identity:
         return identity;
@@ -3365,7 +3429,8 @@ AmsBackendSnapmaker::plan_record_write_locked(int head, const SlotInfo& info,
         // never alone.
         const bool colour_known = task_color_[idx].has_value();
         const bool colour_differs =
-            colour_known && *task_color_[idx] != (info.color_rgb & 0xFFFFFFu);
+            colour_known && (*task_color_[idx] != (info.color_rgb & 0xFFFFFFu) ||
+                             task_translucent_[idx] != info.translucent);
         if (identity_differs && (colour_differs || !colour_known)) {
             lines = RecordLines::Both;
         } else if (identity_differs) {
@@ -3470,12 +3535,20 @@ std::vector<std::pair<int, std::string>> AmsBackendSnapmaker::record_restores_lo
         }
         if (!is_unset_task_field(*task_type_[idx])) {
             record_restore_sent_[idx] = false;
+            record_restores_made_[idx] = 0;
+            continue;
+        }
+        // A write the record never echoed was overtaken by a clear the
+        // firmware queued before it: past the settle time it goes again.
+        if (record_restore_sent_[idx] &&
+            (record_restores_made_[idx] >= kMaxRecordRestores ||
+             std::chrono::steady_clock::now() - record_restore_sent_at_[idx] <
+                 kRecordRestoreSettle)) {
             continue;
         }
         // A read still pending may yet name a different spool than the
         // declaration.
-        if (record_restore_sent_[idx] || insert_since_declaration_[idx] ||
-            pending_insert_passes_[idx] > 0) {
+        if (insert_since_declaration_[idx] || pending_insert_passes_[idx] > 0) {
             continue;
         }
         // The firmware's clear does not say the spool left: unload-at-end
@@ -3483,7 +3556,7 @@ std::vector<std::pair<int, std::string>> AmsBackendSnapmaker::record_restores_lo
         // in since is one nobody has named.
         const bool spool_in_lane =
             (feed_presence_seen_[idx] && port_sensor_filament_present_[idx]) ||
-            loaded_at_toolhead_[idx];
+            head_loaded_locked(head);
         if (!spool_in_lane ||
             helix::snapmaker::channel_state_in_progress(channel_snapshots_[idx].state)) {
             continue;
@@ -3491,20 +3564,66 @@ std::vector<std::pair<int, std::string>> AmsBackendSnapmaker::record_restores_lo
         // The record copies every type the firmware states, so a type alone
         // is no reason to rewrite the head (each write resets its flow
         // calibration): only a record that also names the spool, which only
-        // an edit or a Spoolman link puts there.
-        const auto ovr = overrides_.find(head);
-        if (ovr == overrides_.end() || ovr->second.material.empty() ||
-            !record_names_spool(ovr->second)) {
-            continue;
+        // an edit or a Spoolman link puts there, or an edit the firmware has
+        // not stated yet.
+        if (unechoed_edit_locked(head) == nullptr) {
+            const auto ovr = overrides_.find(head);
+            if (ovr == overrides_.end() || ovr->second.material.empty() ||
+                !record_names_spool(ovr->second)) {
+                continue;
+            }
         }
         std::string gcode = unset_record_restore_locked(head);
         if (gcode.empty()) {
             continue;
         }
-        record_restore_sent_[idx] = true;
+        if (record_restore_sent_[idx]) {
+            spdlog::info("{} head {} record still names no filament {}s after write {} of {}; "
+                         "writing the declaration again",
+                         backend_log_tag(), head, kRecordRestoreSettle.count(),
+                         record_restores_made_[idx], kMaxRecordRestores);
+        }
+        note_record_written_locked(idx);
         out.emplace_back(head, std::move(gcode));
     }
     return out;
+}
+
+void AmsBackendSnapmaker::note_record_written_locked(size_t idx) {
+    record_restore_sent_[idx] = true;
+    record_restore_sent_at_[idx] = std::chrono::steady_clock::now();
+    ++record_restores_made_[idx];
+}
+
+const AmsBackendSnapmaker::SentRecord* AmsBackendSnapmaker::unechoed_edit_locked(int head) const {
+    const auto& sent = sent_record_[static_cast<size_t>(head)];
+    return sent && sent->unechoed ? &*sent : nullptr;
+}
+
+void AmsBackendSnapmaker::settle_unechoed_edit_locked(size_t idx) {
+    auto& sent = sent_record_[idx];
+    if (!sent || !sent->unechoed || !task_type_[idx] || is_unset_task_field(*task_type_[idx])) {
+        return;
+    }
+    const std::string& type = *task_type_[idx];
+    if (helix::text_io::equals_ignore_case(type, sent->material)) {
+        if (!task_color_[idx] ||
+            (*task_color_[idx] == sent->color_rgb && task_translucent_[idx] == sent->translucent)) {
+            sent->unechoed = false;
+        }
+        return;
+    }
+    if (!helix::text_io::equals_ignore_case(type, sent->replaced_material)) {
+        spdlog::debug("{} head {} record names {} over the unechoed edit {}; the edit stands down",
+                      backend_log_tag(), idx, type, sent->material);
+        sent->unechoed = false;
+    }
+}
+
+void AmsBackendSnapmaker::forget_unechoed_edit_locked(size_t idx) {
+    if (auto& sent = sent_record_[idx]) {
+        sent->unechoed = false;
+    }
 }
 
 std::string AmsBackendSnapmaker::unset_record_restore_locked(int head) const {
@@ -3521,15 +3640,22 @@ std::string AmsBackendSnapmaker::unset_record_restore_locked(int head) const {
     if (!slot) {
         return {};
     }
-    // The type and colour written back are the record's: the last ones the
-    // firmware itself stated, which the record copied before the reset.
+    // The type and color written back are the edit the firmware has not
+    // stated yet, else the record's: the last ones the firmware itself
+    // stated, which the record copied before the reset.
     SlotInfo restore = *slot;
-    if (const auto ovr = overrides_.find(head); ovr != overrides_.end()) {
+    if (const SentRecord* edit = unechoed_edit_locked(head)) {
+        restore.material = edit->material;
+        restore.color_rgb = edit->color_rgb;
+        restore.translucent = edit->translucent;
+    } else if (const auto ovr = overrides_.find(head); ovr != overrides_.end()) {
         if (!ovr->second.material.empty()) {
             restore.material = ovr->second.material;
         }
         if (ovr->second.color_set) {
             restore.color_rgb = ovr->second.color_rgb;
+            // The reset record reads FF; the record kept the alpha.
+            restore.translucent = ovr->second.translucent.value_or(slot->translucent);
         }
     }
     return build_filament_config_gcode(head, restore, *needs_force);
@@ -3619,6 +3745,69 @@ void AmsBackendSnapmaker::send_resume_repairs_then(std::vector<std::pair<int, st
         /*caller_surfaces_errors=*/false);
 }
 
+// A coded fault the U1 table words (snapmaker::word_fault): the fault-code
+// classifier's event with our summary as its title and the cause and fix as its
+// text. A feeder failure that pauses a print waits on the user, so it blocks
+// with the ways on; idle, it answers the command the user just sent.
+std::optional<helix::ErrorEvent>
+AmsBackendSnapmaker::classify_coded_fault(const std::string& raw_line,
+                                          const helix::ClassifyContext& ctx) const {
+    const auto code = snapmaker::decode_exception_code(raw_line);
+    if (!code) {
+        return std::nullopt;
+    }
+    const auto worded = snapmaker::word_fault(*code);
+    if (!worded) {
+        return std::nullopt;
+    }
+    auto e = helix::faultcodes::classify(get_printer_state().get_discovery(), raw_line);
+    if (!e) {
+        return std::nullopt;
+    }
+    e->title = worded->summary;
+    e->detail = worded->detail;
+    e->runout_lane = snapmaker::runout_head(*code);
+    const bool job_waits = ctx.is_printing || ctx.is_paused || ctx.is_job_paused;
+    // The firmware keeps a runout standing after the print it paused ends, and
+    // replays it on every reconnect. With no job waiting it is a leftover; a
+    // live idle runout is the filament sensor's own "Filament removed" notice.
+    if (e->runout_lane >= 0 && !job_waits) {
+        e->leftover = true;
+        return e;
+    }
+    if (code->id != snapmaker::kFeedingModuleId) {
+        return e;
+    }
+    e->command_refusal = !job_waits;
+    if (!job_waits ||
+        snapmaker::severity_of(code->level) == snapmaker::ExceptionSeverity::Informational) {
+        return e;
+    }
+    // The way on is the failed operation again, which the firmware heats and picks
+    // for itself; Resume refuses until the head reports a finished load. A fault
+    // with no retry, or naming no head, leaves the choice to the Filament panel.
+    const auto retry = snapmaker::feed_retry(*code);
+    const bool head_known = code->index >= 0 && code->index < kNumTools;
+    helix::RecoveryAction load_again{lv_tr("Open Filament"), "",
+                                     "ams_backend_snapmaker::feed_retry", "primary"};
+    load_again.guided_flow = helix::kOpenFilamentFlowId;
+    if (head_known && retry != snapmaker::FeedRetry::None) {
+        const bool load = retry == snapmaker::FeedRetry::Load;
+        load_again.label = load ? lv_tr("Load") : lv_tr("Unload");
+        load_again.guided_flow = load ? helix::kLoadLaneFlowId : helix::kUnloadLaneFlowId;
+        load_again.lane = code->index;
+    }
+    helix::RecoveryAction cancel{lv_tr("Cancel Print"), "",
+                                 "ams_backend_snapmaker::feed_cancel_print", "danger"};
+    cancel.guided_flow = helix::kCancelPrintFlowId;
+    e->recovery_actions = {std::move(load_again),
+                           std::move(cancel),
+                           {lv_tr("Close"), "", "ams_backend_snapmaker::feed_dismiss"}};
+    e->severity = helix::ErrorSeverity::CRITICAL;
+    e->sticky = true;
+    return e;
+}
+
 // The U1 blocks RESUME whenever a used extruder still reads filament_type
 // "" or "NONE" in print_task_config: INNER_CHECK_AND_RELOAD_FILAMENT_INFO
 // raises `e<N> not edit filament`. Tagless third-party spools land here,
@@ -3633,6 +3822,9 @@ AmsBackendSnapmaker::classify_error(const std::string& raw_line,
                                     const helix::ClassifyContext& ctx) const {
     if (!helix::is_bang_line(raw_line)) {
         return std::nullopt;
+    }
+    if (auto coded = classify_coded_fault(raw_line, ctx)) {
+        return coded;
     }
 
     // Only meaningful against a job the user is trying to continue. Echoing the
@@ -3710,23 +3902,9 @@ std::vector<bool> end_unload_list(const snapmaker::PrintPreferences& p,
 }
 
 constexpr std::string_view kEndUnloadPrefix = "snapmaker_end_unload_t";
-constexpr std::string_view kNozzleDiameterPrefix = "snapmaker_nozzle_diameter_t";
-constexpr std::string_view kNozzleFlowPrefix = "snapmaker_nozzle_flow_t";
-constexpr const char* kToolheadSection = "toolhead";
 
-/// The failure a nozzle change that was answered reports. @p reason is the
-/// firmware's or the transport's words, empty when neither gave any.
-AmsError nozzle_refusal(const std::string& reason) {
-    AmsError error = AmsErrorHelper::command_failed(snapmaker::nozzle::kMethod, reason);
-    error.user_msg = reason.empty()
-                         ? std::string(lv_tr("Nozzle not changed: the printer did not confirm it"))
-                         : fmt::format(fmt::runtime(lv_tr("Nozzle not changed: {}")), reason);
-    error.suggestion.clear();
-    return error;
-}
-
-/// The tool a per-tool action id (@p prefix, then the tool number) names, or
-/// nullopt for an id that is not one.
+/// The tool number at the end of an action id that starts with @p prefix;
+/// nullopt when the id has another prefix or no number.
 std::optional<size_t> tool_from_action_id(std::string_view prefix, const std::string& action_id) {
     if (action_id.rfind(prefix, 0) != 0) {
         return std::nullopt;
@@ -3744,10 +3922,6 @@ std::optional<size_t> tool_from_action_id(std::string_view prefix, const std::st
     return static_cast<size_t>(*parsed);
 }
 
-bool is_nozzle_action(const std::string& action_id) {
-    return tool_from_action_id(kNozzleDiameterPrefix, action_id) ||
-           tool_from_action_id(kNozzleFlowPrefix, action_id);
-}
 } // namespace
 
 std::vector<bool> AmsBackendSnapmaker::soft_heads() const {
@@ -3770,22 +3944,6 @@ std::vector<helix::printer::DeviceSection> AmsBackendSnapmaker::get_device_secti
     // Nothing reported yet - an empty section is worse than none.
     if (!print_preferences().empty() || auto_load_reported()) {
         out.push_back(helix::printer::device_section(kPrintPrefsSection, 50, ""));
-    }
-    const auto nozzles = reported_nozzles();
-    if (std::any_of(nozzles.begin(), nozzles.end(),
-                    [](const auto& n) { return n.diameter || n.volume_type; })) {
-        out.push_back(helix::printer::device_section(
-            kToolheadSection, 60, TR_NOOP("Nozzle size and flow type per head")));
-    }
-    return out;
-}
-
-std::array<snapmaker::nozzle::Nozzle, snapmaker::kToolCount>
-AmsBackendSnapmaker::reported_nozzles() const {
-    std::lock_guard<std::mutex> lock(mutex_);
-    std::array<snapmaker::nozzle::Nozzle, snapmaker::kToolCount> out;
-    for (size_t i = 0; i < out.size() && i < extruder_states_.size(); ++i) {
-        out[i] = {extruder_states_[i].nozzle_diameter, extruder_states_[i].nozzle_volume_type};
     }
     return out;
 }
@@ -3843,93 +4001,7 @@ std::vector<helix::printer::DeviceAction> AmsBackendSnapmaker::get_device_action
 
     append_auto_load_actions(out);
 
-    // Each head's nozzle, one row per field the head reports. A head reading a
-    // value no option names shows it as unknown rather than as an option.
-    namespace nozzle = snapmaker::nozzle;
-    const auto nozzles = reported_nozzles();
-    bool in_progress = false;
-    std::array<bool, snapmaker::kToolCount> changing{};
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        in_progress = print_in_progress_locked();
-        changing = nozzle_change_in_flight_;
-    }
-    auto per_head = [&](DeviceAction a, int head) {
-        a.slot_index = head;
-        a.tool_index = head;
-        if (changing[static_cast<size_t>(head)]) {
-            a.enabled = false;
-            a.disable_reason = TR_NOOP("Wait for the current operation to complete");
-        }
-        // The firmware refuses the change while printing or paused.
-        if (in_progress) {
-            a.enabled = false;
-            a.disable_reason = TR_NOOP("Finish or cancel the print first");
-        }
-        out.push_back(std::move(a));
-    };
-    for (size_t h = 0; h < nozzles.size(); ++h) {
-        const int head = static_cast<int>(h);
-        if (const auto& d = nozzles[h].diameter) {
-            const std::string shown = nozzle::diameter_option(*d);
-            per_head(DeviceAction::dropdown(std::string(kNozzleDiameterPrefix) + std::to_string(h),
-                                            "Nozzle diameter", kToolheadSection,
-                                            nozzle::diameter_options(),
-                                            shown.empty() ? std::any{} : std::any(shown))
-                         .with_option_confirm(
-                             nozzle::diameter_option(0.2),
-                             TR_NOOP("A 0.2 mm nozzle can't print every filament, including "
-                                     "PA, PC, TPU and carbon- or glass-filled types. If this "
-                                     "head has one of them loaded, the printer clears its "
-                                     "filament info and you'll need to set it again."),
-                             TR_NOOP("Change")),
-                     head);
-        }
-        if (const auto& t = nozzles[h].volume_type) {
-            const std::string shown = nozzle::flow_option(*t);
-            DeviceAction flow = DeviceAction::dropdown(
-                std::string(kNozzleFlowPrefix) + std::to_string(h), "Nozzle flow", kToolheadSection,
-                nozzle::flow_options(), shown.empty() ? std::any{} : std::any(shown));
-            if (!nozzle::flow_selectable(nozzles[h])) {
-                flow.enabled = false;
-                flow.disable_reason = TR_NOOP("High Flow needs a 0.4 mm nozzle");
-            }
-            per_head(std::move(flow), head);
-        }
-    }
     return out;
-}
-
-AmsBackendSnapmaker::NozzleChange
-AmsBackendSnapmaker::build_nozzle_change(const std::string& action_id,
-                                         const std::any& value) const {
-    namespace nozzle = snapmaker::nozzle;
-    const auto diameter_head = tool_from_action_id(kNozzleDiameterPrefix, action_id);
-    const auto flow_head = tool_from_action_id(kNozzleFlowPrefix, action_id);
-    const auto head = diameter_head ? diameter_head : flow_head;
-    const auto nozzles = reported_nozzles();
-    if (!head || *head >= nozzles.size()) {
-        return {};
-    }
-    const auto [choice, err] = printer::device_action_value<std::string>(value, "setting");
-    if (!err) {
-        return {};
-    }
-    const nozzle::Nozzle& reported = nozzles[*head];
-    nozzle::Nozzle wanted;
-    if (diameter_head) {
-        wanted.diameter = nozzle::diameter_from_option(choice);
-        // A row exists only for a field the head reports.
-        if (!wanted.diameter || !reported.diameter) {
-            return {};
-        }
-    } else {
-        wanted.volume_type = nozzle::volume_type_from_option(choice);
-        if (!wanted.volume_type || !reported.volume_type) {
-            return {};
-        }
-    }
-    return {true, nozzle::change_params(static_cast<int>(*head), reported, wanted)};
 }
 
 std::string AmsBackendSnapmaker::build_preference_gcode(const std::string& action_id,
@@ -3995,9 +4067,6 @@ std::string AmsBackendSnapmaker::build_preference_gcode(const std::string& actio
 
 AmsError AmsBackendSnapmaker::do_execute_device_action(const std::string& action_id,
                                                        const std::any& value) {
-    if (is_nozzle_action(action_id)) {
-        return do_run_device_action(action_id, value, nullptr);
-    }
     const std::string gcode = build_preference_gcode(action_id, value);
     if (gcode.empty()) {
         return AmsErrorHelper::not_supported(action_id);
@@ -4024,97 +4093,88 @@ AmsError AmsBackendSnapmaker::do_execute_device_action(const std::string& action
     return execute_gcode(gcode);
 }
 
-AmsError AmsBackendSnapmaker::do_run_device_action(const std::string& action_id,
-                                                   const std::any& value,
-                                                   DeviceActionDone on_done) {
-    if (!is_nozzle_action(action_id)) {
-        return AmsSubscriptionBackend::do_run_device_action(action_id, value, std::move(on_done));
-    }
-    NozzleChange change = build_nozzle_change(action_id, value);
-    if (!change.valid) {
-        return AmsErrorHelper::not_supported(action_id);
-    }
-    if (!change.params) {
-        spdlog::debug("{} {}: the head already reports that; nothing sent", backend_log_tag(),
-                      action_id);
-        if (on_done) {
-            on_done(AmsErrorHelper::success());
-        }
-        return AmsErrorHelper::success();
-    }
-    return send_nozzle_change(std::move(*change.params), std::move(on_done));
+namespace {
+
+/// The failure a nozzle change that was answered reports. @p reason is the
+/// firmware's or the transport's words, empty when neither gave any.
+AmsError nozzle_refusal(const std::string& reason) {
+    AmsError error = AmsErrorHelper::command_failed(snapmaker::nozzle::kMethod, reason);
+    error.user_msg = reason.empty()
+                         ? std::string(lv_tr("Nozzle not changed: the printer did not confirm it"))
+                         : fmt::format(fmt::runtime(lv_tr("Nozzle not changed: {}")), reason);
+    error.suggestion.clear();
+    return error;
+}
+
+} // namespace
+
+AmsError AmsBackendSnapmaker::change_nozzle(const nlohmann::json& params,
+                                            DeviceActionDone on_done) {
+    return send_nozzle_change(params, std::move(on_done));
 }
 
 AmsError AmsBackendSnapmaker::send_nozzle_change(nlohmann::json params, DeviceActionDone on_done) {
+    namespace nozzle = snapmaker::nozzle;
     if (!client_) {
         return AmsErrorHelper::not_connected("No Moonraker client");
     }
-    const int head = json_util::safe_int(params, "extruder", -1);
-    if (head < 0 || head >= static_cast<int>(nozzle_change_in_flight_.size())) {
-        return AmsErrorHelper::not_supported(snapmaker::nozzle::kMethod);
+    const int head = helix::json_util::safe_int(params, "extruder", -1);
+    if (head < 0 || static_cast<size_t>(head) >= nozzle_change_in_flight_.size()) {
+        return AmsErrorHelper::not_supported(nozzle::kMethod);
     }
     {
         std::lock_guard<std::mutex> lock(mutex_);
+        if (nozzle_change_in_flight_[static_cast<size_t>(head)]) {
+            return AmsErrorHelper::busy("a nozzle change");
+        }
         nozzle_change_in_flight_[static_cast<size_t>(head)] = true;
     }
     emit_event(EVENT_STATE_CHANGED);
-    spdlog::info("{} Nozzle change: {}", backend_log_tag(), params.dump());
-    // The firmware refuses inside a successful reply, so the reply is read
-    // before anything counts as changed. A change it takes arrives as an
-    // extruder status update, which is what moves the row.
+    spdlog::info("[AMS Snapmaker] Changing T{}'s nozzle: {}", head, params.dump());
+
+    // Both callbacks run on the main thread, and not at all once the backend is gone.
     client_->send_jsonrpc(
-        snapmaker::nozzle::kMethod, params,
-        lifetime_.bg_cb(
-            "AmsBackendSnapmaker::nozzle_change.reply",
-            [this, on_done, head, params](const nlohmann::json& response) {
-                const auto reply = snapmaker::nozzle::read_reply(response);
-                finish_nozzle_change(
-                    head, reply.kind == snapmaker::nozzle::ReplyKind::Accepted ? &params : nullptr);
-                switch (reply.kind) {
-                case snapmaker::nozzle::ReplyKind::Accepted:
-                    spdlog::info("{} Nozzle change accepted", backend_log_tag());
-                    if (on_done) {
-                        on_done(AmsErrorHelper::success());
-                    }
-                    return;
-                case snapmaker::nozzle::ReplyKind::Refused:
-                    nozzle_change_failed(nozzle_refusal(reply.message), on_done);
-                    return;
-                case snapmaker::nozzle::ReplyKind::Unexpected:
-                    spdlog::warn("{} Nozzle change: unexpected reply {}", backend_log_tag(),
-                                 response.dump());
-                    nozzle_change_failed(nozzle_refusal({}), on_done);
-                    return;
-                }
-            }),
-        lifetime_.bg_cb("AmsBackendSnapmaker::nozzle_change.error",
-                        [this, on_done, head](const MoonrakerError& err) {
-                            finish_nozzle_change(head, nullptr);
-                            // No answer does not say the change was refused.
-                            nozzle_change_failed(
-                                err.type == MoonrakerErrorType::TIMEOUT ||
-                                        err.type == MoonrakerErrorType::CONNECTION_LOST
-                                    ? AmsErrorHelper::timeout(snapmaker::nozzle::kMethod)
-                                    : nozzle_refusal(err.message),
-                                on_done);
+        nozzle::kMethod, params,
+        lifetime_.bg_cb("AmsBackendSnapmaker::nozzle_change.reply",
+                        [this, head, params, on_done](const nlohmann::json& response) {
+                            const nozzle::Reply reply = nozzle::read_reply(response);
+                            finish_nozzle_change(head);
+                            switch (reply.kind) {
+                            case nozzle::ReplyKind::Accepted:
+                                spdlog::info("[AMS Snapmaker] Nozzle change accepted for T{}",
+                                             head);
+                                if (on_done) {
+                                    on_done(AmsErrorHelper::success());
+                                }
+                                break;
+                            case nozzle::ReplyKind::Refused:
+                                nozzle_change_failed(nozzle_refusal(reply.message), on_done);
+                                break;
+                            case nozzle::ReplyKind::Unexpected:
+                                spdlog::warn("[AMS Snapmaker] Unexpected nozzle change reply: {}",
+                                             response.dump());
+                                nozzle_change_failed(nozzle_refusal({}), on_done);
+                                break;
+                            }
                         }),
-        snapmaker::nozzle::kTimeoutMs, /*silent=*/true);
+        lifetime_.bg_cb("AmsBackendSnapmaker::nozzle_change.error",
+                        [this, head, on_done](const MoonrakerError& err) {
+                            finish_nozzle_change(head);
+                            const bool no_answer = err.type == MoonrakerErrorType::TIMEOUT ||
+                                                   err.type == MoonrakerErrorType::CONNECTION_LOST;
+                            nozzle_change_failed(no_answer
+                                                     ? AmsErrorHelper::timeout(nozzle::kMethod)
+                                                     : nozzle_refusal(err.message),
+                                                 on_done);
+                        }),
+        nozzle::kTimeoutMs, /*silent=*/true);
     return AmsErrorHelper::success();
 }
 
-void AmsBackendSnapmaker::finish_nozzle_change(int head, const nlohmann::json* accepted) {
+void AmsBackendSnapmaker::finish_nozzle_change(int head) {
     {
         std::lock_guard<std::mutex> lock(mutex_);
-        const auto h = static_cast<size_t>(head);
-        nozzle_change_in_flight_[h] = false;
-        if (accepted != nullptr && h < extruder_states_.size()) {
-            extruder_states_[h].apply(snapmaker::parse_extruder_delta(nlohmann::json{
-                {"nozzle_diameter",
-                 accepted->contains("diameter") ? (*accepted)["diameter"] : nlohmann::json()},
-                {"nozzle_volume_type", accepted->contains("volume_type")
-                                           ? (*accepted)["volume_type"]
-                                           : nlohmann::json()}}));
-        }
+        nozzle_change_in_flight_[static_cast<size_t>(head)] = false;
     }
     emit_event(EVENT_STATE_CHANGED);
 }
@@ -4143,6 +4203,226 @@ AmsBackendSnapmaker::get_endless_spool_capabilities() const {
             .editability = EndlessSpoolEditability::ReadOnly,
             .restriction = EndlessSpoolRestriction::FirmwareManaged,
             .switchable = true};
+}
+
+// Running filament records, persisted per printer
+
+namespace {
+
+constexpr const char* kRunningRecordsKey = "snapmaker/running_records";
+
+nlohmann::json record_to_json(const helix::runout_other_head::FilamentRecord& r) {
+    helix::json_util::ObjectBuilder record;
+    record.add("vendor", r.vendor)
+        .add("type", r.type)
+        .add("subtype", r.subtype)
+        .add_strings("colors", r.colors)
+        .add("alpha", r.alpha)
+        .add("multi_mode", r.multi_mode);
+    return record.build();
+}
+
+std::optional<helix::runout_other_head::FilamentRecord> record_from_json(const nlohmann::json& j) {
+    if (!j.is_object()) {
+        return std::nullopt;
+    }
+    helix::runout_other_head::FilamentRecord r;
+    r.vendor = helix::json_util::safe_string(j, "vendor", "");
+    r.type = helix::json_util::safe_string(j, "type", "");
+    r.subtype = helix::json_util::safe_string(j, "subtype", "");
+    r.alpha = helix::json_util::safe_int(j, "alpha", 0xFF);
+    r.multi_mode = helix::json_util::safe_int(j, "multi_mode", 0);
+    if (const nlohmann::json* colors = helix::json_util::find_member(j, "colors");
+        colors && colors->is_array()) {
+        for (const auto& c : *colors) {
+            if (c.is_string()) {
+                r.colors.push_back(c.get<std::string>());
+            }
+        }
+    }
+    if (r.vendor.empty() || r.type.empty()) {
+        return std::nullopt;
+    }
+    return r;
+}
+
+} // namespace
+
+std::optional<AmsBackendSnapmaker::PersistedRunningRecords>
+AmsBackendSnapmaker::read_persisted_running_records() {
+    const helix::Config* config = helix::Config::get_instance();
+    if (!config) {
+        return std::nullopt;
+    }
+    const nlohmann::json* j = config->try_get_json(config->df() + kRunningRecordsKey);
+    if (!j || !j->is_object()) {
+        return std::nullopt;
+    }
+    PersistedRunningRecords saved;
+    saved.file = helix::json_util::safe_string(*j, "file", "");
+    saved.total_duration = helix::json_util::safe_double(*j, "total_duration", 0.0);
+    if (saved.file.empty()) {
+        return std::nullopt;
+    }
+    if (const nlohmann::json* heads = helix::json_util::find_member(*j, "heads");
+        heads && heads->is_array()) {
+        for (size_t i = 0; i < heads->size() && i < saved.records.size(); ++i) {
+            saved.records[i] = record_from_json((*heads)[i]);
+        }
+    }
+    return saved;
+}
+
+void AmsBackendSnapmaker::store_persisted_running_records(
+    const std::optional<PersistedRunningRecords>& saved) {
+    helix::Config* config = helix::Config::get_instance();
+    if (!config) {
+        return;
+    }
+    const std::string key = config->df() + kRunningRecordsKey;
+    if (!saved) {
+        if (!config->exists(key)) {
+            return;
+        }
+        config->set<nlohmann::json>(key, nullptr);
+    } else {
+        nlohmann::json heads = nlohmann::json::array();
+        for (const auto& r : saved->records) {
+            heads.push_back(r ? record_to_json(*r) : nlohmann::json(nullptr));
+        }
+        helix::json_util::ObjectBuilder doc;
+        doc.add("file", saved->file)
+            .add("total_duration", saved->total_duration)
+            .add("heads", std::move(heads));
+        config->set<nlohmann::json>(key, doc.build());
+    }
+    config->save();
+}
+
+std::optional<helix::runout_other_head::FilamentRecord>
+AmsBackendSnapmaker::task_record_locked(int head) const {
+    // The record Auto-Replenish compares: vendor, type, subtype and colour
+    // record. A head whose vendor or type reads NONE is never a candidate.
+    const auto idx = static_cast<size_t>(head);
+    const auto& multi = task_color_multi_[idx];
+    if (!task_vendor_[idx] || is_unset_task_field(*task_vendor_[idx]) || !task_type_[idx] ||
+        is_unset_task_field(*task_type_[idx]) || !multi) {
+        return std::nullopt;
+    }
+    return helix::runout_other_head::FilamentRecord{.vendor = *task_vendor_[idx],
+                                                    .type = *task_type_[idx],
+                                                    .subtype =
+                                                        task_subtype_[idx].value_or(std::string{}),
+                                                    .colors = multi->colors,
+                                                    .alpha = multi->alpha,
+                                                    .multi_mode = multi->mode};
+}
+
+void AmsBackendSnapmaker::note_pause_records_locked(FrameEffects& fx) {
+    if (!persisted_records_read_) {
+        persisted_records_read_ = true;
+        persisted_records_ = read_persisted_running_records();
+    }
+    if (!print_in_progress_locked()) {
+        running_records_.fill(std::nullopt);
+        pause_records_.fill(std::nullopt);
+        // Only a reported state ends the print: a frame before the first
+        // print_stats says nothing about it.
+        if (print_state_ && persisted_records_) {
+            persisted_records_.reset();
+            fx.persist_running_records = true;
+        }
+        return;
+    }
+    const bool paused = *print_state_ == "paused";
+    if (paused && persisted_records_ &&
+        std::none_of(running_records_.begin(), running_records_.end(),
+                     [](const auto& r) { return r.has_value(); })) {
+        // A process that starts into the pause never saw the print run. What an
+        // earlier one saw stands in, if it saw this print.
+        const auto& saved = *persisted_records_;
+        if (!print_filename_.empty() && saved.file == print_filename_ && print_total_duration_ &&
+            *print_total_duration_ >= saved.total_duration) {
+            running_records_ = saved.records;
+            spdlog::info("{} Recovered the running filament records of '{}' from before a restart",
+                         backend_log_tag(), saved.file);
+        }
+    }
+    bool running_changed = false;
+    for (int i = 0; i < kNumTools; ++i) {
+        const auto idx = static_cast<size_t>(i);
+        if (!paused) {
+            pause_records_[idx].reset();
+            if (auto record = task_record_locked(i)) {
+                if (!(running_records_[idx] == record)) {
+                    running_changed = true;
+                }
+                running_records_[idx] = std::move(record);
+            }
+            continue;
+        }
+        auto& kept = pause_records_[idx];
+        if (!kept) {
+            kept = running_records_[idx] ? running_records_[idx] : task_record_locked(i);
+        }
+    }
+    if (running_changed && !print_filename_.empty()) {
+        persisted_records_ = PersistedRunningRecords{
+            .file = print_filename_,
+            .total_duration = print_total_duration_.value_or(0.0),
+            .records = running_records_,
+        };
+        fx.persist_running_records = true;
+    }
+}
+
+void AmsBackendSnapmaker::write_persisted_running_records() {
+    std::optional<PersistedRunningRecords> snapshot;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        snapshot = persisted_records_;
+    }
+    store_persisted_running_records(snapshot);
+}
+
+std::optional<helix::runout_other_head::RunoutFacts>
+AmsBackendSnapmaker::runout_other_head_facts(int runout_head) const {
+    namespace roh = helix::runout_other_head;
+    if (runout_head < 0 || runout_head >= kNumTools) {
+        return std::nullopt;
+    }
+    std::lock_guard<std::mutex> lock(mutex_);
+    roh::RunoutFacts facts;
+    facts.runout_head = runout_head;
+    facts.paused = print_state_ && *print_state_ == "paused";
+    facts.active_head = system_info_.current_tool;
+    facts.auto_switch_enabled = print_preferences_.auto_replenish;
+    const auto& kept = pause_records_[static_cast<size_t>(runout_head)];
+    facts.original = kept ? kept : task_record_locked(runout_head);
+    facts.routing = extruder_map_table_;
+    // RESUME refuses while the action code is not IDLE, and INNER_RESUME holds
+    // PRINT_RESUMING or PRINT_REPLENISHING through its heat, purge and clean,
+    // with the print still paused (fluidd.cfg INNER_RESUME, pause_resume.py
+    // cmd_RESUME). The firmware's own Auto-Replenish runs inside that window.
+    facts.printer_busy = facts.paused && action_code_ && *action_code_ != kActionCodeIdle;
+    for (int i = 0; i < kNumTools; ++i) {
+        const auto& snap = channel_snapshots_[static_cast<size_t>(i)];
+        const auto& ext = extruder_states_[static_cast<size_t>(i)];
+        roh::HeadFacts h;
+        h.head = i;
+        h.nozzle_diameter = ext.nozzle_diameter;
+        h.nozzle_flow = ext.nozzle_volume_type.value_or(std::string{});
+        // The firmware's own tests (print_task_config.py
+        // cmd_INNER_AUTO_REPLENISH_FILAMENT): the feeder can supply the head
+        // now, or it finished a load into it.
+        h.feeder_can_supply = snap.module_exist && !snap.disable_auto && snap.filament_detected &&
+                              snap.sensor_enabled;
+        h.loaded_by_feeder = snap.state == "load_finish" || h.feeder_can_supply;
+        h.load_failed = snap.state == "load_fail";
+        h.record = task_record_locked(i);
+        facts.heads.push_back(std::move(h));
+    }
+    return facts;
 }
 
 AmsError AmsBackendSnapmaker::apply_endless_spool_enabled(bool enabled) {

@@ -9,7 +9,7 @@
  * Step states for progress indicator
  */
 namespace helix {
-enum class StepState { Pending = 0, Active = 1, Completed = 2 };
+enum class StepState { Pending = 0, Active = 1, Completed = 2, Failed = 3 };
 } // namespace helix
 
 /**
@@ -27,12 +27,13 @@ typedef struct {
  * @param steps Array of step definitions
  * @param step_count Number of steps
  * @param horizontal true for horizontal layout, false for vertical (default)
- * @param scope_name Component scope name for loading theme colors (e.g., "step_progress_test"), or
- * nullptr for defaults
- * @return Created widget (flex container with step items)
+ * @return Created widget: a step_progress component holding one step_progress_step_h
+ *         or step_progress_step_v per step (ui_xml/components/step_progress*.xml). Each
+ *         step's state and label live in subjects the bar owns, which its step components
+ *         and connectors bind; the setters below write those subjects.
  */
 lv_obj_t* ui_step_progress_create(lv_obj_t* parent, const ui_step_t* steps, int step_count,
-                                  bool horizontal, const char* scope_name = nullptr);
+                                  bool horizontal);
 
 /**
  * Update the current active step (automatically sets previous steps to completed)
@@ -49,6 +50,25 @@ void ui_step_progress_set_current(lv_obj_t* widget, int step_index);
  * @param step_index 0-based step index to mark as completed
  */
 void ui_step_progress_set_completed(lv_obj_t* widget, int step_index);
+
+/**
+ * Mark a specific step as failed: a warning-colored dot with a cross. Other steps
+ * keep their state.
+ *
+ * @param widget Step progress widget
+ * @param step_index 0-based step index to mark as failed
+ */
+// NAMESPACE_OK: the widget's C API, beside its siblings
+void ui_step_progress_set_failed(lv_obj_t* widget, int step_index);
+
+/**
+ * Put a specific step back to pending (no spinner, no mark). Other steps keep their state.
+ *
+ * @param widget Step progress widget
+ * @param step_index 0-based step index
+ */
+// NAMESPACE_OK: the widget's C API, beside its siblings
+void ui_step_progress_set_pending(lv_obj_t* widget, int step_index);
 
 /**
  * Update a step's label text
@@ -75,11 +95,15 @@ void ui_step_progress_set_current_label_only(lv_obj_t* widget, bool on);
 lv_obj_t* ui_step_progress_get_caption(lv_obj_t* widget);
 
 /**
- * Which step the caption names: the active step; with none active, the last one
+ * Which step the caption names: the active or failed step; with none, the last one
  * completed; with none completed either, the first. -1 for no steps.
  */
 // NAMESPACE_OK: the widget's C API, beside its siblings
 int ui_step_progress_caption_step(const helix::StepState* states, int step_count);
+
+/// Test-only introspection: the state of step @p step_index, Pending for a bad index.
+// NAMESPACE_OK: the widget's C API, beside its siblings
+helix::StepState ui_step_progress_test_get_state(lv_obj_t* widget, int step_index);
 
 /**
  * Test-only introspection: return the connector line object drawn between step

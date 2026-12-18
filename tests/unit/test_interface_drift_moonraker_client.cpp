@@ -85,8 +85,7 @@ static_assert(
                        std::function<void(const helix::PrinterDiscovery&)>)>);
 static_assert(
     std::is_same_v<decltype(&helix::IMoonrakerClient::set_on_discovery_complete),
-                   void (helix::IMoonrakerClient::*)(
-                       std::function<void(const helix::PrinterDiscovery&, const json&)>)>);
+                   void (helix::IMoonrakerClient::*)(helix::DiscoveryCompleteCallback)>);
 static_assert(std::is_same_v<decltype(&helix::IMoonrakerClient::set_bed_mesh_callback),
                              void (helix::IMoonrakerClient::*)(helix::SharedCallback<void(const json&)>)>);
 // clang-format on

@@ -99,10 +99,10 @@ class PrintStartControllerTestAccess {
     /// The record is AmsState's, shared by every controller; @p c is kept so
     /// call sites read as the controller's snapshot. The type is left
     /// unrecorded, which any backend matches.
-    static void seed_saved_mapping(helix::ui::PrintStartController& /*c*/, std::vector<int> mapping,
-                                   int backend_index) {
-        helix::AmsState::instance().set_pending_tool_map_restore(
-            backend_index, helix::AmsType::NONE, std::move(mapping));
+    static void seed_saved_mapping(helix::ui::PrintStartController& /*c*/,
+                                   std::vector<int> mapping) {
+        helix::AmsState::instance().set_pending_tool_map_restore(helix::AmsType::NONE,
+                                                                 std::move(mapping));
     }
 
     static void restore(helix::ui::PrintStartController& c) {

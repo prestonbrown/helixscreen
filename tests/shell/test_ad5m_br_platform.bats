@@ -81,11 +81,50 @@ setup() {
         echo "$output"
         return 1
     }
-    echo "$output" | grep -q 'DHELIX_PWM_AUTO_EXPORT' || {
-        echo "Expected -DHELIX_PWM_AUTO_EXPORT in ad5m CXXFLAGS (stock kernel ships pwm6 unexported):"
+    echo "$output" | grep -q 'DHELIX_HAS_PWM_SOUND' || {
+        echo "Expected -DHELIX_HAS_PWM_SOUND in ad5m CXXFLAGS (its buzzer is on the sysfs PWM controller):"
         echo "$output"
         return 1
     }
+}
+
+@test "ad5m-br keeps the compile-time AD5M platform, never the armv7 runtime probe" {
+    run make -n PLATFORM_TARGET=ad5m-br CROSS_COMPILE= CC=gcc CXX=g++ print-target-cflags
+    [ "$status" -eq 0 ]
+    echo "$output" | grep -q 'DHELIX_PLATFORM_AD5M' || {
+        echo "Expected -DHELIX_PLATFORM_AD5M in ad5m-br TARGET_CFLAGS (Klipper Mod's chroot need not show the probe's markers):"
+        echo "$output"
+        return 1
+    }
+    ! echo "$output" | grep -q 'DHELIX_PLATFORM_ARMV7' || {
+        echo "Unexpected -DHELIX_PLATFORM_ARMV7 in ad5m-br TARGET_CFLAGS:"
+        echo "$output"
+        return 1
+    }
+}
+
+@test "ad5m and cc1 spell the one armv7 build" {
+    local armv7 spelled
+    # print-cxxflags heads its output with the spelling it was given; the flags are
+    # what must match.
+    run make -n PLATFORM_TARGET=armv7 CROSS_COMPILE= CC=gcc CXX=g++ print-cxxflags
+    [ "$status" -eq 0 ]
+    armv7=$(echo "$output" | grep -v '^Building for:')
+    echo "$armv7" | grep -q 'DHELIX_PLATFORM_ARMV7' || {
+        echo "Expected -DHELIX_PLATFORM_ARMV7 in armv7 CXXFLAGS:"
+        echo "$armv7"
+        return 1
+    }
+    for target in ad5m cc1; do
+        run make -n PLATFORM_TARGET=$target CROSS_COMPILE= CC=gcc CXX=g++ print-cxxflags
+        [ "$status" -eq 0 ]
+        spelled=$(echo "$output" | grep -v '^Building for:')
+        [ "$spelled" = "$armv7" ] || {
+            echo "$target CXXFLAGS differ from armv7's:"
+            diff <(echo "$armv7") <(echo "$spelled")
+            return 1
+        }
+    done
 }
 
 @test "ad5x: tracker enabled for the jz PC-speaker path" {
@@ -93,11 +132,6 @@ setup() {
     [ "$status" -eq 0 ]
     echo "$output" | grep -q 'DHELIX_HAS_TRACKER' || {
         echo "Expected -DHELIX_HAS_TRACKER in ad5x CXXFLAGS (tracker rides the jz PC-speaker path - per-note buffers through the fx-pwm daemon, no PCM render loop):"
-        echo "$output"
-        return 1
-    }
-    ! echo "$output" | grep -q 'DHELIX_PWM_AUTO_EXPORT' || {
-        echo "Unexpected -DHELIX_PWM_AUTO_EXPORT (pwm6 function unverified on ad5x):"
         echo "$output"
         return 1
     }
@@ -127,5 +161,20 @@ setup() {
         echo "Expected -lssl in ad5m-br LDFLAGS:"
         echo "$output"
         return 1
+    }
+}
+
+# Buildroot's TARGET_CONFIGURE_OPTS passes the toolchain as CC/CXX and never sets
+# CROSS_COMPILE. The build must still take the cross path: target tuning, and no
+# host include path, which Buildroot's compiler wrapper refuses outright.
+@test "ad5m-br: a Buildroot-style CC without CROSS_COMPILE builds for the target" {
+    local cc=/opt/br/host/bin/arm-buildroot-linux-gnueabihf-gcc
+    run env -u CROSS_COMPILE make -n PLATFORM_TARGET=ad5m-br CC="$cc" CXX="${cc%gcc}g++" print-cxxflags
+    [ "$status" -eq 0 ] || { echo "$output"; return 1; }
+    ! echo "$output" | grep -q '/usr/include/libusb-1.0' || {
+        echo "Host libusb include path in a Buildroot ad5m-br build:"; echo "$output"; return 1
+    }
+    echo "$output" | grep -qE 'mtune=cortex-a7' || {
+        echo "ad5m-br target tuning missing (took the host branch):"; echo "$output"; return 1
     }
 }

@@ -15,12 +15,15 @@
  * what is under test is the bookkeeping around the command, not the gcode.
  */
 
+#include "ui_modal.h"
 #include "ui_panel_controls.h"
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_fixtures.h"
 #include "../test_helpers/controls_panel_test_access.h"
+#include "app_globals.h"
 #include "core/update_queue.h"
+#include "home_macro_run.h"
 #include "led/led_controller.h"
 #include "macro_param_cache.h"
 #include "macro_param_defaults.h"
@@ -117,6 +120,18 @@ TEST_CASE_METHOD(XMLTestFixture, "Quick action releases the guard on failure",
     REQUIRE_FALSE(ControlsPanelTestAccess::guard_active(panel));
 }
 
+TEST_CASE_METHOD(XMLTestFixture,
+                 "Nozzle offset calibration releases the guard when its macro has gone",
+                 "[controls][quick_action][nozzle_offset_cal]") {
+    ControlsPanel panel(state(), &api());
+    StandardMacros::instance().set_macro(StandardMacroSlot::NozzleOffsetCal, "");
+
+    ControlsPanelTestAccess::run_nozzle_offset_cal(panel);
+    drain();
+
+    REQUIRE_FALSE(ControlsPanelTestAccess::guard_active(panel));
+}
+
 TEST_CASE("Homing quick actions carry a message for every outcome", "[controls][quick_action]") {
     // A quick action with an empty `completed` leaves the user watching a button
     // that never reports finishing. Holding all five strings in one struct is
@@ -130,9 +145,7 @@ TEST_CASE("Homing quick actions carry a message for every outcome", "[controls][
     REQUIRE(text.failed_fmt.find("{}") != std::string::npos);
 }
 
-// =============================================================================
 // Saved parameter defaults on the macro quick buttons
-// =============================================================================
 
 namespace {
 
@@ -238,9 +251,7 @@ TEST_CASE_METHOD(QuickButtonMacroFixture, "Quick button sends no params without 
     CHECK_FALSE(script_sent_containing(mock_client, "MY_MACRO TEMP"));
 }
 
-// =============================================================================
 // The dedicated leveling buttons
-// =============================================================================
 
 TEST_CASE_METHOD(QuickButtonMacroFixture, "Leveling buttons run the macro assigned to Bed Level",
                  "[controls][quick_action][leveling_macro]") {
@@ -295,9 +306,7 @@ TEST_CASE_METHOD(QuickButtonMacroFixture, "The QGL button sends its own command 
     CHECK(script_sent_containing(mock_client, "QUAD_GANTRY_LEVEL"));
 }
 
-// =============================================================================
 // The light toggle in a Quick Actions slot
-// =============================================================================
 
 namespace helix {
 void register_led_widget();
@@ -341,4 +350,101 @@ TEST_CASE_METHOD(QuickButtonMacroFixture,
 
     CHECK(script_sent_containing(mock_client, "chamber_light"));
     CHECK_FALSE(script_sent_containing(mock_client, "sb_leds"));
+}
+
+// =============================================================================
+// A print on the bed: every surface that runs a user macro asks first
+// =============================================================================
+
+namespace {
+
+void job_is(const char* print_state) {
+    get_printer_state().update_from_status(
+        {{"print_stats", {{"state", print_state}, {"filename", "part.gcode"}}}});
+    helix::ui::UpdateQueue::instance().drain();
+}
+
+/// Taps the top dialog's Run button.
+void accept_top_dialog(LVGLUITestFixture& fx) {
+    lv_obj_t* dialog = ModalStack::instance().top_dialog();
+    REQUIRE(dialog != nullptr);
+    lv_obj_t* run = lv_obj_find_by_name(dialog, "btn_primary");
+    REQUIRE(run != nullptr);
+    lv_obj_send_event(run, LV_EVENT_CLICKED, nullptr);
+    fx.process_lvgl(50);
+    helix::ui::UpdateQueue::instance().drain();
+}
+
+} // namespace
+
+TEST_CASE_METHOD(QuickButtonMacroFixture,
+                 "Quick button asks once before a macro while a print is paused",
+                 "[controls][quick_action][macro][held_job]") {
+    configure_macro("MY_MACRO");
+    build_and_activate();
+    job_is("paused");
+
+    ControlsPanelTestAccess::execute_macro(panel, 0);
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK_FALSE(script_sent_containing(mock_client, "MY_MACRO"));
+    REQUIRE(ModalStack::instance().top_dialog() != nullptr);
+
+    accept_top_dialog(*this);
+    CHECK(script_sent_containing(mock_client, "MY_MACRO"));
+    CHECK(ModalStack::instance().top_dialog() == nullptr);
+    job_is("standby");
+}
+
+TEST_CASE_METHOD(QuickButtonMacroFixture,
+                 "A home macro control asks before a macro while a print is paused, "
+                 "even with its own confirmation off",
+                 "[home_macro][macro][held_job]") {
+    configure_macro("MY_MACRO");
+    helix::MacroParamDefaultRecord record;
+    record.ask_for_params = false;
+    helix::MacroParamDefaults::instance().set("MY_MACRO", record);
+
+    const helix::HomeMacroRun run{"MY_MACRO", /*require_confirmation=*/false, test_screen(),
+                                  "Test"};
+    helix::run_home_macro(&mock_api, run);
+    helix::ui::UpdateQueue::instance().drain();
+    REQUIRE(script_sent_containing(mock_client, "MY_MACRO"));
+    mock_client.clear_gcode_script_history();
+
+    job_is("paused");
+    helix::run_home_macro(&mock_api, run);
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK_FALSE(script_sent_containing(mock_client, "MY_MACRO"));
+    REQUIRE(ModalStack::instance().top_dialog() != nullptr);
+
+    accept_top_dialog(*this);
+    CHECK(script_sent_containing(mock_client, "MY_MACRO"));
+    CHECK(ModalStack::instance().top_dialog() == nullptr);
+    job_is("standby");
+}
+
+TEST_CASE_METHOD(QuickButtonMacroFixture,
+                 "Print-control macros, by name or by the cancel/pause/resume slots, skip the "
+                 "held-job dialog",
+                 "[home_macro][macro][held_job]") {
+    auto& macros = StandardMacros::instance();
+    macros.reset();
+    CHECK(macros.is_print_control_macro("CANCEL_PRINT"));
+    CHECK(macros.is_print_control_macro("pause"));
+    CHECK(macros.is_print_control_macro("RESUME"));
+    CHECK_FALSE(macros.is_print_control_macro("CLEAN_NOZZLE"));
+    CHECK_FALSE(macros.is_print_control_macro("VENDOR_STOP_JOB"));
+    CHECK_FALSE(macros.is_print_control_macro(""));
+
+    // A firmware's own cancel macro, assigned to the slot, counts too.
+    macros.set_macro(StandardMacroSlot::Cancel, "VENDOR_STOP_JOB");
+    CHECK(macros.is_print_control_macro("VENDOR_STOP_JOB"));
+
+    job_is("paused");
+    helix::run_home_macro(
+        &mock_api, {"VENDOR_STOP_JOB", /*require_confirmation=*/false, test_screen(), "Test"});
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(script_sent_containing(mock_client, "VENDOR_STOP_JOB"));
+    CHECK(ModalStack::instance().top_dialog() == nullptr);
+    job_is("standby");
 }

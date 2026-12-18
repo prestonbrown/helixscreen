@@ -6,10 +6,14 @@
 // same lists, so every writer here holds discovery_mutex_.
 
 #include "chamber_heater_backend.h"
+#include "core/text_io.h"
+#include "env_knobs.h"
 #include "macro_param_cache.h"
+#include "mock/moonraker_client_mock_impl.h"
 #include "mock_persona.h"
 #include "moonraker_client_mock.h"
 #include "moonraker_client_mock_internal.h"
+#include "printer_discovery.h"
 #include "timelapse_host_mock.h"
 #include "tool_state.h"
 
@@ -18,8 +22,10 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <cctype>
 #include <cstddef>
 #include <cstdlib>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -32,6 +38,24 @@
 using namespace helix;
 
 namespace {
+
+/// The objects VRTX (Slimohan/VRTX) adds beside klipper-toolchanger on a hotend swapper:
+/// its T<n> macros over `_VRTX_T`, its settings macro, the shared extruder motor
+/// ([extruder_stepper]) and its calibration commands. VRTX defines no CALIBRATE_TOOL_OFFSETS.
+void push_vrtx_objects(json& objects, int tool_count) {
+    objects.push_back("save_variables");
+    objects.push_back("extruder_stepper shared_drive");
+    objects.push_back("gcode_macro _VRTX_TOOLS_SETTINGS");
+    objects.push_back("gcode_macro _VRTX_T");
+    for (int i = 0; i < tool_count; ++i) {
+        objects.push_back("gcode_macro T" + std::to_string(i));
+    }
+    for (const char* macro :
+         {"VRTX_CALIBRATE", "VRTX_CALIBRATE_XY", "VRTX_CALIBRATE_Z", "VRTX_SET_TEMP",
+          "VRTX_TOOLS_OFF", "VRTX_TOOLS_STATUS", "VRTX_SET_FILAMENT", "VRTX_RESUME"}) {
+        objects.push_back(std::string("gcode_macro ") + macro);
+    }
+}
 
 /// Registry consult: is this object a chamber HEATER (heater_generic /
 /// temperature_fan whose bare name a chamber-heater backend claims)?
@@ -74,9 +98,120 @@ void assign_names(std::vector<std::string>& out, const std::array<std::string_vi
     }
 }
 
+/// @p objects with each name kept once, at its first position. Klipper lists every
+/// object once; a persona's own lists repeat inherited defaults (a chamber sensor, a
+/// chamber fan, a chamber heater, a per-head runout switch), and both object lists the
+/// mock assembles pass through here before discovery parses them.
+std::vector<std::string> first_listed(const json& objects) {
+    std::vector<std::string> out;
+    out.reserve(objects.size());
+    std::unordered_set<std::string> listed;
+    for (const auto& obj : objects) {
+        std::string name = obj.get<std::string>();
+        if (listed.insert(name).second) {
+            out.push_back(std::move(name));
+        }
+    }
+    return out;
+}
+
 } // namespace
 
-void MoonrakerClientMock::update_cached_chamber_key() {
+namespace {
+
+/// The one-line options of a config file's [extruder] section, by lowercased
+/// name, as a restart reads them; nullopt when the file has no [extruder].
+/// Enough for the keys a mock restart reads back, not a config parser.
+std::optional<std::map<std::string, std::string>> extruder_options(const std::string& content) {
+    std::optional<std::map<std::string, std::string>> options;
+    bool in_extruder = false;
+    std::istringstream lines(content);
+    std::string raw;
+    while (std::getline(lines, raw)) {
+        const std::string line =
+            std::string(helix::text_io::trim(std::string_view(raw).substr(0, raw.find('#'))));
+        if (line.empty() || line[0] == ';' || std::isspace(static_cast<unsigned char>(raw[0]))) {
+            continue;
+        }
+        if (line.front() == '[') {
+            in_extruder = line == "[extruder]";
+            if (in_extruder && !options) {
+                options.emplace();
+            }
+            continue;
+        }
+        const auto delim = line.find_first_of(":=");
+        if (!in_extruder || delim == std::string::npos) {
+            continue;
+        }
+        (*options)[helix::text_io::to_lower(helix::text_io::trim(line.substr(0, delim)))] =
+            std::string(helix::text_io::trim(line.substr(delim + 1)));
+    }
+    return options;
+}
+
+} // namespace
+
+void MoonrakerClientMock::Impl::simulate_config_file_written_body(const std::string& path,
+                                                                  const std::string& content) {
+    std::lock_guard<std::mutex> lock(written_config_mutex_);
+    written_config_[path] = content;
+}
+
+void MoonrakerClientMock::Impl::apply_written_config() {
+    std::map<std::string, std::string> written;
+    {
+        std::lock_guard<std::mutex> lock(written_config_mutex_);
+        written.swap(written_config_);
+    }
+    for (const auto& [path, content] : written) {
+        const auto extruder = extruder_options(content);
+        if (!extruder) {
+            continue;
+        }
+        const auto control = extruder->find("control");
+        const auto fan = extruder->find("cooling_fan");
+        if (control != extruder->end()) {
+            extruder_control_ = control->second;
+        }
+        extruder_cooling_fan_ = fan != extruder->end() ? fan->second : std::string();
+        spdlog::info("[MoonrakerClientMock] Restart reads {}: [extruder] control={} "
+                     "cooling_fan='{}'",
+                     path, kalico_extruder_control(), extruder_cooling_fan_);
+    }
+}
+
+std::map<std::string, std::string> MoonrakerClientMock::Impl::kalico_heater_config_files() {
+    const char* control = std::getenv("HELIX_MOCK_KALICO_CONTROL");
+    if (!helix::env_flag("HELIX_MOCK_KALICO") || control == nullptr ||
+        std::string(control) != "pid") {
+        return {};
+    }
+    return {{"printer.cfg", "[printer]\nkinematics: corexy\n\n"
+                            "[extruder]\ncontrol: pid\npid_kp: 22.865\npid_ki: 1.292\n"
+                            "pid_kd: 101.178\n\n"
+                            "[heater_bed]\ncontrol: pid\npid_kp: 70.0\npid_ki: 1.5\n"
+                            "pid_kd: 900.0\n"}};
+}
+
+std::string MoonrakerClientMock::Impl::kalico_extruder_control() const {
+    if (!extruder_control_.empty()) {
+        return extruder_control_;
+    }
+    const char* env = std::getenv("HELIX_MOCK_KALICO_CONTROL");
+    return (env && *env) ? std::string(env) : std::string("mpc");
+}
+
+bool MoonrakerClientMock::Impl::is_stepper_z_endstop_null() const {
+    return stepper_z_endstop_null_.value_or(mock_internal::mock_probe_type(printer_type_) !=
+                                            "none");
+}
+
+json MoonrakerClientMock::Impl::stepper_z_position_endstop() const {
+    return is_stepper_z_endstop_null() ? json(nullptr) : json(235.0);
+}
+
+void MoonrakerClientMock::Impl::update_cached_chamber_key() {
     cached_chamber_status_key_.clear();
     for (const auto& h : discovery_.heaters()) {
         if (h == "heater_bed" || h.rfind("extruder", 0) == 0) {
@@ -94,7 +229,7 @@ void MoonrakerClientMock::update_cached_chamber_key() {
 // PRECONDITION: caller holds discovery_mutex_. Reached only from
 // populate_capabilities() and rebuild_hardware_from_lists(), both of which take it.
 // Locking here instead would self-deadlock — discovery_mutex_ is not recursive.
-void MoonrakerClientMock::override_chamber_heater(const std::string& heater_obj) {
+void MoonrakerClientMock::Impl::override_chamber_heater(const std::string& heater_obj) {
     auto& heaters = discovery_.heaters();
     // Registry-matched erase: a later "heater_generic chamber" replaces a
     // dragonbreath heater and vice versa (find("chamber") would miss the
@@ -112,7 +247,7 @@ void MoonrakerClientMock::override_chamber_heater(const std::string& heater_obj)
     update_cached_chamber_key();
 }
 
-void MoonrakerClientMock::populate_capabilities() {
+void MoonrakerClientMock::Impl::populate_capabilities() {
     // Held for the whole body: the simulation thread may already be running (connect()
     // starts it before discover_printer() calls this) and iterates these same lists.
     std::lock_guard<std::mutex> discovery_lock(discovery_mutex_);
@@ -133,6 +268,9 @@ void MoonrakerClientMock::populate_capabilities() {
     // The second hub lane feeds a second extruder.
     if (is_mock_openams() && (openams_two_lane_units() || openams_fleet_lane_units())) {
         mock_objects.push_back("extruder1");
+    }
+    for (int e = 1; e < afc_rig_extruder_count(); ++e) {
+        mock_objects.push_back("extruder" + std::to_string(e));
     }
     mock_objects.push_back("bed_mesh");
 
@@ -369,6 +507,34 @@ void MoonrakerClientMock::populate_capabilities() {
             mock_objects.push_back(obj);
         }
         break;
+    case PrinterType::ELEGOO_CC2:
+        // COSMOS's shared macros, and the CC2's own from its macros.cfg (M6211, G180) and
+        // machine.cfg (the front-cover switch).
+        for (const char* obj : {"configfile",
+                                "print_stats",
+                                "virtual_sdcard",
+                                "pause_resume",
+                                "display_status",
+                                "screws_tilt_adjust",
+                                "gcode_macro _COSMOS_SETTINGS",
+                                "gcode_macro SAVE_CONFIG",
+                                "gcode_macro _KAMP_Settings",
+                                "gcode_macro LINE_PURGE",
+                                "gcode_macro ELEGOO_PURGE",
+                                "gcode_macro SMART_PARK",
+                                "gcode_macro PRINT_START",
+                                "gcode_macro PRINT_END",
+                                "gcode_macro CLEAN_NOZZLE",
+                                "gcode_macro MOVE_TO_TRAY",
+                                "gcode_macro KICK",
+                                "gcode_macro M6211",
+                                "gcode_macro G180",
+                                "gcode_macro CUT_FILAMENT",
+                                "gcode_macro CALIBRATE_Z_OFFSET",
+                                "gcode_button toolhead_front_cover_detection"}) {
+            mock_objects.push_back(obj);
+        }
+        break;
     case PrinterType::FLASHFORGE_AD5X:
         // The stock AD5X's public IFS macro, which names the machine. The IFS
         // itself is native Z-Mod's, published by the persona's default AMS mode
@@ -381,6 +547,20 @@ void MoonrakerClientMock::populate_capabilities() {
         }
         break;
     case PrinterType::CREALITY_K2_PLUS:
+        if (helix::env_flag("HELIX_MOCK_KALICO")) {
+            // The Kalico port's K2 Plus (tests/fixtures/printers/
+            // creality_k2_plus_jacobean.json): `[belt_mdl x]` / `[belt_mdl y]`
+            // tensioners, the BELT_TENSION macro, and motor_control's Python
+            // CALIBRATE_CUT_POS, which is no gcode_macro. `box` rides on
+            // is_mock_cfs() (HELIX_MOCK_AMS=cfs); the cutter calibration needs it.
+            for (const char* obj :
+                 {"motor_control", "fan_feedback", "temperature_sensor mcu_temp",
+                  "chamber_heater_circulation_fan chamber_heater_fan", "belt_mdl x", "belt_mdl y",
+                  "gcode_macro BELT_TENSION", "led_idle_manager"}) {
+                mock_objects.push_back(obj);
+            }
+            break;
+        }
         // The K2 Plus capture's identifying objects. `box` rides on is_mock_cfs().
         // The stock firmware's belt-tension and cutter-calibration macros put the
         // CFS calibration buttons on screen (#2059).
@@ -400,7 +580,10 @@ void MoonrakerClientMock::populate_capabilities() {
               "defect_detection", "gcode_macro FILAMENT_DT_UPDATE", "gcode_macro FILAMENT_DT_QUERY",
               "gcode_macro EXTRUDER_OFFSET_ACTION_PROBE_CALIBRATE_ALL",
               "gcode_macro _EXTRUDER_OFFSET_ACTION_PRESTART",
-              "gcode_macro _EXTRUDER_OFFSET_ACTION_EXIT"}) {
+              "gcode_macro _EXTRUDER_OFFSET_ACTION_EXIT",
+              // Firmware 2.2.0's motor phase stepping.
+              "phase_stepping", "phase_stepping stepper_x", "phase_stepping stepper_y",
+              "phase_stepping_calibrate", "stepper_resonance_calibrate"}) {
             mock_objects.push_back(obj);
         }
         // The per-head hooks the offset calibration steps run.
@@ -432,6 +615,14 @@ void MoonrakerClientMock::populate_capabilities() {
     // has_exclude_object_ in PrinterDiscovery so capability-gated features
     // (e.g. adaptive bed mesh) light up under --test.
     mock_objects.push_back("exclude_object");
+
+    // Kalico's pa_test module: its object and the config section that enables it.
+    if (pa_test_enabled()) {
+        mock_objects.push_back("pa_test");
+        extra_config_settings_["pa_test"] = {
+            {"height", 50.0},        {"layer_height", 0.2},     {"first_layer_height", 0.2},
+            {"slow_velocity", 25.0}, {"medium_velocity", 50.0}, {"fast_velocity", 80.0}};
+    }
 
     // Add common macros for all printer types (for testing macro panel)
     mock_objects.push_back("gcode_macro START_PRINT");
@@ -483,6 +674,9 @@ void MoonrakerClientMock::populate_capabilities() {
     if (helix::mock::timelapse_plugin_present()) {
         mock_objects.push_back("timelapse");
     }
+    // HELIX_MOCK_MATERIAL_ZOFFSET: a per-material Z offset table and its start macro.
+    append_material_zoffset_objects(mock_objects);
+
     // HELIX_MOCK_TIMELAPSE=helix-macros: helper macros loaded, no TIMELAPSE_TAKE_FRAME.
     if (helix::mock::timelapse_helix_macros_loaded()) {
         for (const char* m : {"HELIX_READY", "HELIX_ENDED", "HELIX_RESET", "HELIX_START_PRINT",
@@ -499,6 +693,11 @@ void MoonrakerClientMock::populate_capabilities() {
     if (is_mock_happy_hare()) {
         mock_objects.push_back("mmu");
         mock_objects.push_back("mmu_machine");
+        // Happy Hare persists its statistics and counters in save_variables.
+        if (std::find(mock_objects.begin(), mock_objects.end(), "save_variables") ==
+            mock_objects.end()) {
+            mock_objects.push_back("save_variables");
+        }
     }
 
     // Probe objects: HELIX_MOCK_PROBE_TYPE, else the persona's own probe
@@ -560,6 +759,14 @@ void MoonrakerClientMock::populate_capabilities() {
     } else if (printer_type_ == PrinterType::ELEGOO_CC1) {
         // The chassis runout switch, named as in assets/config/presets/cc1.json.
         mock_objects.push_back("filament_switch_sensor filament_sensor");
+    } else if (printer_type_ == PrinterType::ELEGOO_CC2) {
+        // COSMOS's canvas.cfg removes the CC2's own runout sensors; without a CANVAS they
+        // read through canvas_filament_sensor.
+        if (!is_mock_afc_rig()) {
+            mock_objects.push_back("canvas_filament_sensor");
+            mock_objects.push_back("filament_switch_sensor filament_sensor");
+            mock_objects.push_back("filament_motion_sensor filament_motion");
+        }
     } else if (printer_type_ == PrinterType::FLASHFORGE_AD5X) {
         // The toolhead switch, named as in assets/config/presets/ad5x.json.
         mock_objects.push_back("filament_switch_sensor head_switch_sensor");
@@ -589,7 +796,8 @@ void MoonrakerClientMock::populate_capabilities() {
             // screen is reachable in --test. Stock Klipper has none.
             mock_objects.push_back("filament_parameters");
         }
-        for (int i = 0; i < 4; ++i) {
+        const int tool_count = reforge ? 4 : toolchanger_tool_count();
+        for (int i = 0; i < tool_count; ++i) {
             mock_objects.push_back("tool T" + std::to_string(i));
         }
         // klipper-toolchanger's example config: the nozzle-contact probe and
@@ -598,7 +806,11 @@ void MoonrakerClientMock::populate_capabilities() {
         if (!reforge) {
             mock_objects.push_back("tools_calibrate");
         }
-        mock_objects.push_back("gcode_macro CALIBRATE_TOOL_OFFSETS");
+        if (mock_vrtx_selected()) {
+            push_vrtx_objects(mock_objects, tool_count);
+        } else {
+            mock_objects.push_back("gcode_macro CALIBRATE_TOOL_OFFSETS");
+        }
     }
 
     // MedusaHC mock mode (HELIX_MOCK_AMS=medusahc[-ktc|-tn]): a hotend changer
@@ -647,12 +859,25 @@ void MoonrakerClientMock::populate_capabilities() {
     }
 
     // A stock U1's SnapSwap (HELIX_MOCK_AMS=snapmaker): the U1's feed objects,
-    // which real discovery reads as AmsType::SNAPMAKER.
+    // which real discovery reads as AmsType::SNAPMAKER, and its fault-code
+    // channel, which carries no standing faults here.
     if (is_mock_u1_snapswap()) {
-        for (const char* obj : {"filament_detect", "filament_feed left", "filament_feed right",
-                                "print_task_config", "machine_state_manager"}) {
+        for (const char* obj :
+             {"filament_detect", "filament_feed left", "filament_feed right", "print_task_config",
+              "machine_state_manager", "exception_manager"}) {
             if (std::find(mock_objects.begin(), mock_objects.end(), obj) == mock_objects.end()) {
                 mock_objects.push_back(obj);
+            }
+        }
+        // HELIX_MOCK_U1_EMPTY_PORTS=<head digits>: those heads' spools ran
+        // out at the port (an empty feeder), as after a real runout.
+        if (const char* empty = std::getenv("HELIX_MOCK_U1_EMPTY_PORTS")) {
+            for (const char* c = empty; *c != '\0'; ++c) {
+                if (*c >= '0' && *c < '0' + kU1Channels) {
+                    const auto head = static_cast<size_t>(*c - '0');
+                    u1_filament_detected_[head] = false;
+                    u1_channel_state_[head] = "wait_insert";
+                }
             }
         }
     }
@@ -686,6 +911,9 @@ void MoonrakerClientMock::populate_capabilities() {
             mock_objects.push_back("filament_switch_sensor lane" + std::to_string(i));
         }
         mock_objects.push_back("filament_switch_sensor toolhead");
+        if (!ifs_module_plugin_api().empty()) {
+            mock_objects.push_back("ad5x_plugins");
+        }
         spdlog::info("[MoonrakerClientMock] Standalone IFS module mock: ifs + ifs_materials + "
                      "4 lane sensors + toolhead");
     }
@@ -693,9 +921,10 @@ void MoonrakerClientMock::populate_capabilities() {
     // Native Z-Mod IFS mock modes (HELIX_MOCK_AMS=ifs, ifs-jacker): Z-Mod's own IFS
     // objects and the stock IFS sensors, which discovery reads as AD5X IFS.
     if (is_mock_zmod_ifs()) {
-        for (const char* obj : {"zmod", "zmod_ifs", "zmod_color", "save_variables",
-                                "filament_motion_sensor ifs_motion_sensor",
-                                "filament_switch_sensor head_switch_sensor"}) {
+        for (const char* obj :
+             {"zmod", "zmod_ifs", "zmod_color", "save_variables", "gcode_macro SAVE_ZMOD_DATA",
+              "filament_motion_sensor ifs_motion_sensor",
+              "filament_switch_sensor head_switch_sensor"}) {
             if (std::find(mock_objects.begin(), mock_objects.end(), obj) == mock_objects.end()) {
                 mock_objects.push_back(obj);
             }
@@ -729,22 +958,37 @@ void MoonrakerClientMock::populate_capabilities() {
         append_indx_objects(mock_objects);
     }
 
-    // AFC on one Box Turtle (HELIX_MOCK_AMS=afc): real discovery claims AFC
-    // from these and builds the production AmsBackendAfc.
-    if (is_mock_afc_boxturtle()) {
-        append_afc_boxturtle_objects(mock_objects);
+    // An AFC rig (HELIX_MOCK_AMS=afc and the multi-unit modes): real discovery
+    // claims AFC from these and builds the production AmsBackendAfc.
+    if (is_mock_afc_rig()) {
+        append_afc_rig_objects(mock_objects);
     }
 
     // Lane Status Surface mock hardware (HELIX_MOCK_AMS=lane_status): the
     // neutral object, which real discovery hands the generic backend.
     if (is_mock_lane_status()) {
         mock_objects.push_back("lane_status");
+        mock_objects.push_back(kMockLaneTagsObject);
+    }
+
+    // ACEPRO mock hardware (HELIX_MOCK_AMS=ace): the three objects the driver
+    // registers for one ACE Pro, as a Kobra X running it lists them.
+    if (is_mock_ace()) {
+        for (const char* obj : {"ace_state", "ace_instance_0", "ace"}) {
+            mock_objects.push_back(obj);
+        }
+    }
+
+    // HELIX_MOCK_FF_VDS: the ff-vds Klipper module's status object.
+    if (ff_vds_enabled()) {
+        mock_objects.push_back("ff_vds");
     }
 
     append_skip_wrapper_objects(mock_objects);
+    const std::vector<std::string> all_objects = first_listed(mock_objects);
 
     // Parse objects into hardware discovery (unified hardware access)
-    discovery_.modify_hardware([&](PrinterDiscovery& hw) { hw.parse_objects(mock_objects); });
+    discovery_.modify_hardware([&](PrinterDiscovery& hw) { hw.parse_objects(json(all_objects)); });
 
     // Mock accelerometer configuration for input shaper wizard testing
     // Real Klipper doesn't expose accelerometers in objects list (no get_status()),
@@ -773,7 +1017,7 @@ void MoonrakerClientMock::populate_capabilities() {
     // Stepper travel limits, matching the configfile.settings the query and
     // subscribe handlers report. The real discovery sequence derives the build
     // volume from these before detection runs, so the mock has to carry them or
-    // --test detects against an empty volume the live path no longer sees.
+    // --test detects against an empty volume the live path never sees.
     const auto axis_max = persona.axis_max;
     const auto axis_min = persona.axis_min;
     mock_config["stepper_x"] = {{"position_min", axis_min.x},
@@ -784,7 +1028,15 @@ void MoonrakerClientMock::populate_capabilities() {
                                 {"position_max", axis_max.y},
                                 {"rotation_distance", 40.0},
                                 {"full_steps_per_rotation", 200}};
-    mock_config["stepper_z"] = {{"position_min", axis_min.z}, {"position_max", axis_max.z}};
+    // motors-sync runs on all-wheel-drive printers: the second X and Y motors
+    // come with it, as [stepper_x1] / [stepper_y1].
+    const bool awd =
+        std::find(all_objects.begin(), all_objects.end(), "motors_sync") != all_objects.end();
+    awd_steppers_.store(awd);
+    mock_config.merge_patch(awd_stepper_sections());
+    mock_config["stepper_z"] = {{"position_min", axis_min.z},
+                                {"position_max", axis_max.z},
+                                {"position_endstop", stepper_z_position_endstop()}};
     for (const auto& [name, settings] : extra_config_settings_.items()) {
         mock_config[name] = settings;
     }
@@ -799,6 +1051,11 @@ void MoonrakerClientMock::populate_capabilities() {
         hw.parse_config_keys(mock_config);
         hw.parse_build_volume(mock_config);
         hw.parse_probe_xy_offset(mock_config);
+        hw.parse_z_position_endstop(mock_config);
+        hw.parse_calibration_in_config(mock_config);
+        if (awd) {
+            hw.parse_stepper_geometry(mock_config);
+        }
         macros_snapshot = hw.macros();
     });
 
@@ -808,17 +1065,7 @@ void MoonrakerClientMock::populate_capabilities() {
     spdlog::debug("[MoonrakerClientMock] Mock config: adxl345, resonance_tester, kinematics={}",
                   kinematics());
 
-    // Populate printer objects for hardware discovery. Klipper lists each object
-    // once; a persona's own lists can repeat an inherited default (a chamber
-    // sensor, a chamber heater, a macro), so keep only the first.
-    std::vector<std::string> all_objects;
-    std::unordered_set<std::string> listed;
-    for (const auto& obj : mock_objects) {
-        std::string name = obj.get<std::string>();
-        if (listed.insert(name).second) {
-            all_objects.push_back(std::move(name));
-        }
-    }
+    // Populate printer objects for hardware discovery.
     discovery_.modify_hardware([&](PrinterDiscovery& hw) { hw.set_printer_objects(all_objects); });
     update_cached_chamber_key();
 
@@ -838,8 +1085,7 @@ void MoonrakerClientMock::populate_capabilities() {
 
     // Also populate filament_sensors vector for subscription (same as real parse_objects)
     discovery_.filament_sensors().clear();
-    for (const auto& obj : mock_objects) {
-        std::string name = obj.get<std::string>();
+    for (const auto& name : all_objects) {
         if (name.rfind("filament_switch_sensor ", 0) == 0 ||
             name.rfind("filament_motion_sensor ", 0) == 0) {
             discovery_.filament_sensors().push_back(name);
@@ -850,7 +1096,7 @@ void MoonrakerClientMock::populate_capabilities() {
                   discovery_.hardware().macros().size(), discovery_.filament_sensors().size());
 }
 
-void MoonrakerClientMock::rebuild_hardware_from_lists() {
+void MoonrakerClientMock::Impl::rebuild_hardware_from_lists() {
     // See populate_capabilities(). The set_* helpers release their own lock before
     // calling this, so taking it here is a fresh acquisition, not a nested one.
     std::lock_guard<std::mutex> discovery_lock(discovery_mutex_);
@@ -893,6 +1139,10 @@ void MoonrakerClientMock::rebuild_hardware_from_lists() {
     for (const auto& obj : additional_objects_) {
         objects.push_back(obj);
     }
+    // The ff-vds module is not part of any discovery list, so a rebuild keeps it here.
+    if (ff_vds_enabled()) {
+        objects.push_back("ff_vds");
+    }
 
     // Chamber-backend surfaces (bare diagnostics object, filter-fan pin) are
     // not derivable from the discovery lists — parse_objects() classifies
@@ -916,24 +1166,20 @@ void MoonrakerClientMock::rebuild_hardware_from_lists() {
         }
     }
 
+    const std::vector<std::string> all_objects = first_listed(objects);
     discovery_.modify_hardware([&](PrinterDiscovery& hw) {
-        hw.parse_objects(objects);
+        hw.parse_objects(json(all_objects));
         // parse_objects() clears printer_objects_; repopulate from the same
-        // array the way populate_capabilities() does (and the real discovery
+        // list the way populate_capabilities() does (and the real discovery
         // sequence does at moonraker_discovery_sequence.cpp), or
         // objects.list and the chamber-backend status helpers go dark after
         // a rebuild.
-        std::vector<std::string> all_objects;
-        all_objects.reserve(objects.size());
-        for (const auto& obj : objects) {
-            all_objects.push_back(obj.get<std::string>());
-        }
         hw.set_printer_objects(all_objects);
     });
     update_cached_chamber_key();
 }
 
-void MoonrakerClientMock::discover_printer(
+void MoonrakerClientMock::Impl::discover_printer_body(
     helix::SharedCallback<void()> on_complete,
     helix::SharedCallback<void(const std::string& reason)> on_error) {
     // The sequence finishes inside the locked call, but its outcome is
@@ -949,7 +1195,7 @@ void MoonrakerClientMock::discover_printer(
     auto outcome = std::make_shared<Outcome>();
     {
         std::lock_guard<std::mutex> discovery_lock(discovery_mutex_);
-        MoonrakerClient::discover_printer(
+        hub_.MoonrakerClient::discover_printer(
             [outcome, on_complete]() {
                 if (outcome->deferring) {
                     outcome->completed = true;
@@ -973,7 +1219,7 @@ void MoonrakerClientMock::discover_printer(
     }
 }
 
-void MoonrakerClientMock::populate_hardware() {
+void MoonrakerClientMock::Impl::populate_hardware() {
     // See populate_capabilities(). The clear()/assign below are exactly the writes
     // that freed string buffers out from under the simulation thread.
     std::lock_guard<std::mutex> discovery_lock(discovery_mutex_);
@@ -995,7 +1241,7 @@ void MoonrakerClientMock::populate_hardware() {
     // the controller-tn variant ships no [tool N] objects. A U1's SnapSwap is four
     // heads too.
     if (is_mock_toolchanger() || is_mock_medusahc() || is_mock_u1_snapswap()) {
-        const int tools = is_mock_medusahc() ? medusa_tool_count() : 4;
+        const int tools = is_mock_medusahc() ? medusa_tool_count() : toolchanger_tool_count();
         for (int t = 1; t < tools; ++t) {
             const std::string ext = "extruder" + std::to_string(t);
             // Klipper exposes secondary extruders as both a heater and a sensor
@@ -1011,6 +1257,24 @@ void MoonrakerClientMock::populate_hardware() {
         }
         spdlog::debug("[MoonrakerClientMock] {} mock: registered {} extruders",
                       is_mock_medusahc() ? "MedusaHC" : "Toolchanger", tools);
+    }
+    // klipper-toolchanger refuses a [fan] beside tool fans: each tool carries a
+    // fan_generic part fan and a heater_fan on its own extruder instead.
+    if (has_toolchanger_tool_fans()) {
+        auto& fans = discovery_.fans();
+        fans.erase(std::remove_if(fans.begin(), fans.end(),
+                                  [](const std::string& f) {
+                                      return f == "fan" || f == "heater_fan hotend_fan";
+                                  }),
+                   fans.end());
+        for (int t = 0; t < toolchanger_tool_count(); ++t) {
+            fans.push_back("fan_generic " + mock_internal::toolchanger_part_fan(t));
+            fans.push_back("heater_fan " + mock_internal::toolchanger_hotend_fan(t));
+        }
+    }
+    if (is_mock_toolchanger()) {
+        toolchanger_tool_.store(helix::mock::toolchanger_start_tool(
+            std::getenv("HELIX_MOCK_TOOLCHANGER_TOOL"), toolchanger_tool_count()));
     }
 
     // Initialize LED states (all off by default)

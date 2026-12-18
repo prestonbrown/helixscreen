@@ -4,11 +4,12 @@
 #include "moonraker_api_mock.h"
 
 #include "../tests/mocks/mock_printer_state.h"
-#include "core/text_io.h"
+#include "core/file_io.h"
 #include "core/update_queue.h"
 #include "env_knobs.h"
 #include "gcode_parser.h"
 #include "macro_manager.h"
+#include "mock/moonraker_client_mock_impl.h"
 #include "mock_planted_gcodes.h"
 #include "moonraker_client_mock.h"
 #include "moonraker_client_mock_internal.h"
@@ -61,9 +62,7 @@ MoonrakerFileTransferAPIMock::MoonrakerFileTransferAPIMock(MoonrakerClient& clie
         "[MoonrakerFileTransferAPIMock] Created - HTTP methods will use local test files");
 }
 
-// ============================================================================
 // MoonrakerAdvancedAPIMock Implementation
-// ============================================================================
 
 MoonrakerAdvancedAPIMock::MoonrakerAdvancedAPIMock(MoonrakerClient& client, MoonrakerAPI& api)
     : MoonrakerAdvancedAPI(client, api) {}
@@ -80,6 +79,15 @@ MoonrakerAPIMock::MoonrakerAPIMock(MoonrakerClient& client, PrinterState& state)
     job_api_ = std::make_unique<helix::MoonrakerJobAPIMock>(client, &state);
     rest_api_ = std::make_unique<MoonrakerRestAPIMock>(client, get_http_base_url());
     timelapse_api_ = std::make_unique<MoonrakerTimelapseAPIMock>(client, get_http_base_url());
+
+    if (auto files = MoonrakerClientMock::Impl::material_zoffset_config_files(); !files.empty()) {
+        files_mock().set_config_files(files);
+        transfers_mock().set_config_files(files);
+    } else if (auto heater = MoonrakerClientMock::Impl::kalico_heater_config_files();
+               !heater.empty()) {
+        files_mock().set_config_files(heater);
+        transfers_mock().set_config_files(heater);
+    }
 }
 
 MoonrakerAdvancedAPIMock& MoonrakerAPIMock::advanced_mock() {
@@ -141,9 +149,7 @@ MoonrakerTimelapseAPIMock& MoonrakerAPIMock::timelapse_mock() {
     return static_cast<MoonrakerTimelapseAPIMock&>(*timelapse_api_);
 }
 
-// ============================================================================
 // Connection/Subscription/Database Proxy Overrides (mock no-ops)
-// ============================================================================
 
 SubscriptionId
 MoonrakerAPIMock::subscribe_notifications(helix::SharedCallback<void(const json&)> callback) {
@@ -176,6 +182,7 @@ void MoonrakerAPIMock::suppress_disconnect_modal(uint32_t duration_ms) {
 void MoonrakerAPIMock::get_gcode_store(
     int /*count*/, std::function<void(const std::vector<GcodeStoreEntry>&)> on_success,
     helix::SharedCallback<void(const MoonrakerError&)> /*on_error*/) {
+    ++gcode_store_calls_;
     if (on_success) {
         double now = static_cast<double>(std::time(nullptr));
         std::vector<GcodeStoreEntry> entries = {
@@ -338,46 +345,73 @@ void MoonrakerFileAPIMock::list_files(const std::string& root, const std::string
     MoonrakerFileAPI::list_files(root, path, recursive, std::move(on_success), std::move(on_error));
 }
 
+namespace {
+
+/// What server.files.get_directory answers for @p path, from a recursive listing of the root.
+void answer_directory(const std::vector<FileInfo>& files, const std::string& path,
+                      const IFilesAPI::FileListCallback& on_success,
+                      const IFilesAPI::ErrorCallback& on_error) {
+    const std::string prefix = path.empty() ? std::string() : path + "/";
+    std::vector<FileInfo> out;
+    std::set<std::string> dirs;
+    for (const auto& f : files) {
+        const std::string full = f.path.empty() ? f.filename : f.path;
+        if (f.is_dir || full.rfind(prefix, 0) != 0)
+            continue;
+        const std::string rest = full.substr(prefix.size());
+        const size_t slash = rest.find('/');
+        if (slash == std::string::npos) {
+            FileInfo info = f;
+            info.filename = rest;
+            info.path.clear();
+            out.push_back(std::move(info));
+        } else {
+            dirs.insert(rest.substr(0, slash));
+        }
+    }
+    if (out.empty() && dirs.empty() && !path.empty()) {
+        if (on_error)
+            on_error(MoonrakerError::file_not_found("get_directory", path));
+        return;
+    }
+    for (const auto& dir : dirs) {
+        FileInfo info;
+        info.filename = dir;
+        info.is_dir = true;
+        out.push_back(std::move(info));
+    }
+    if (on_success)
+        on_success(out);
+}
+
+} // namespace
+
 void MoonrakerFileAPIMock::get_directory(const std::string& root, const std::string& path,
                                          FileListCallback on_success, ErrorCallback on_error) {
     if (root != "config") {
         MoonrakerFileAPI::get_directory(root, path, std::move(on_success), std::move(on_error));
         return;
     }
+    // An AFC mock rig's own files, as download_file() serves them, when no config root
+    // was injected.
+    if (config_files_.empty()) {
+        if (const auto afc = MoonrakerClientMock::Impl::afc_rig_config_files(); !afc.empty()) {
+            std::vector<FileInfo> listing;
+            for (const auto& [file_path, content] : afc) {
+                FileInfo info;
+                info.path = file_path;
+                info.filename = helix::gcode::get_filename_basename(file_path);
+                info.size = content.size();
+                listing.push_back(std::move(info));
+            }
+            answer_directory(listing, path, on_success, on_error);
+            return;
+        }
+    }
     list_files(
         root, "", true,
         [path, on_success, on_error](const std::vector<FileInfo>& files) {
-            const std::string prefix = path.empty() ? std::string() : path + "/";
-            std::vector<FileInfo> out;
-            std::set<std::string> dirs;
-            for (const auto& f : files) {
-                const std::string full = f.path.empty() ? f.filename : f.path;
-                if (f.is_dir || full.rfind(prefix, 0) != 0)
-                    continue;
-                const std::string rest = full.substr(prefix.size());
-                const size_t slash = rest.find('/');
-                if (slash == std::string::npos) {
-                    FileInfo info = f;
-                    info.filename = rest;
-                    info.path.clear();
-                    out.push_back(std::move(info));
-                } else {
-                    dirs.insert(rest.substr(0, slash));
-                }
-            }
-            if (out.empty() && dirs.empty() && !path.empty()) {
-                if (on_error)
-                    on_error(MoonrakerError::file_not_found("get_directory", path));
-                return;
-            }
-            for (const auto& dir : dirs) {
-                FileInfo info;
-                info.filename = dir;
-                info.is_dir = true;
-                out.push_back(std::move(info));
-            }
-            if (on_success)
-                on_success(out);
+            answer_directory(files, path, on_success, on_error);
         },
         on_error);
 }
@@ -392,9 +426,7 @@ void MoonrakerFileAPIMock::delete_file(const std::string& filename, SuccessCallb
     }
 }
 
-// ============================================================================
 // MoonrakerJobAPIMock
-// ============================================================================
 
 helix::MoonrakerJobAPIMock::MoonrakerJobAPIMock(helix::IMoonrakerClient& client,
                                                 const helix::PrinterState* state)
@@ -518,7 +550,7 @@ std::optional<std::string> mock_toolchanger_config_file(const std::string& path)
  "generic_PLA_generic_unload_temp": 250, "generic_PETG-CF_generic_load_temp": 270,
  "generic_PETG-CF_generic_unload_temp": 270})"},
     };
-    if (!MoonrakerClientMock::mock_toolchanger_selected()) {
+    if (!MoonrakerClientMock::Impl::mock_toolchanger_selected()) {
         return std::nullopt;
     }
     auto it = kFiles.find(path);
@@ -570,6 +602,13 @@ void MoonrakerFileTransferAPIMock::download_file(const std::string& root, const 
             spdlog::debug("[MoonrakerAPIMock] Serving toolchanger firmware file: {}", path);
             if (on_success)
                 on_success(*content);
+            return;
+        }
+        const auto afc = MoonrakerClientMock::Impl::afc_rig_config_files();
+        if (const auto it = afc.find(path); it != afc.end()) {
+            spdlog::debug("[MoonrakerAPIMock] Serving AFC rig file: {}", path);
+            if (on_success)
+                on_success(it->second);
             return;
         }
     }
@@ -790,9 +829,16 @@ void MoonrakerFileTransferAPIMock::download_file_tail(const std::string& root,
 
 void MoonrakerFileTransferAPIMock::download_file_to_path(
     const std::string& root, const std::string& path, const std::string& dest_path,
-    StringCallback on_success, ErrorCallback on_error, ProgressCallback on_progress) {
+    StringCallback on_success, ErrorCallback on_error, ProgressCallback on_progress,
+    CancelFlag cancelled) {
     (void)on_progress; // Progress callback ignored in mock
     download_destinations_.push_back(dest_path);
+    if (cancelled && cancelled->load()) {
+        if (on_error) {
+            on_error(MoonrakerError::unknown("Download cancelled", "download_file_to_path"));
+        }
+        return;
+    }
 
     // Config root: serve HELIX_MOCK_PLUGINS_DIR and the injected config root by full path,
     // so a config download lands on disk exactly what the in-memory root holds.
@@ -954,18 +1000,45 @@ void MoonrakerFileTransferAPIMock::upload_file_from_path(
     }
 }
 
+void MoonrakerFileTransferAPIMock::release_held_config_uploads() {
+    auto held = std::move(held_config_uploads_);
+    held_config_uploads_.clear();
+    for (auto& upload : held) {
+        if (!config_files_.empty()) {
+            config_files_[upload.path] = upload.content;
+        }
+        if (upload.on_success) {
+            upload.on_success();
+        }
+    }
+}
+
 void MoonrakerFileTransferAPIMock::upload_file(const std::string& root, const std::string& path,
                                                const std::string& content,
                                                SuccessCallback on_success, ErrorCallback on_error) {
-    (void)on_error; // Unused - mock always succeeds
-
     spdlog::info("[MoonrakerAPIMock] Mock upload_file: root='{}', path='{}', size={} bytes", root,
                  path, content.size());
+    if (root == "config") {
+        config_uploads_.push_back(path);
+        if (hold_config_uploads_) {
+            held_config_uploads_.push_back({path, content, std::move(on_success)});
+            return;
+        }
+        if (const auto it = config_upload_errors_.find(path); it != config_upload_errors_.end()) {
+            if (on_error) {
+                on_error(it->second);
+            }
+            return;
+        }
+    }
 
     // Record writes to the injected config root so tests can assert on what a
     // config edit actually wrote, and so a later download reads it back.
     if (root == "config" && !config_files_.empty()) {
         config_files_[path] = content;
+    }
+    if (root == "config") {
+        client_.simulate_config_file_written(path, content);
     }
     // A gcode upload is kept on disk, so starting a print of it reads the
     // file's own metadata (layer count, estimate) as Moonraker would.
@@ -1140,9 +1213,7 @@ void MoonrakerFileTransferAPIMock::download_thumbnail(const std::string& thumbna
     }
 }
 
-// ============================================================================
 // Power Device Methods
-// ============================================================================
 
 void MoonrakerAPIMock::get_power_devices(PowerDevicesCallback on_success, ErrorCallback on_error) {
     (void)on_error; // Mock never fails
@@ -1216,9 +1287,7 @@ void MoonrakerAPIMock::set_device_power(const std::string& device, const std::st
     helix::PowerDeviceState::instance().update_device_status(device, new_state ? "on" : "off");
 }
 
-// ============================================================================
 // Sensor Mock
-// ============================================================================
 
 void MoonrakerAPIMock::get_sensors(SensorsCallback on_success, ErrorCallback /*on_error*/) {
     spdlog::info("[MoonrakerAPIMock] Returning mock sensors");
@@ -1237,9 +1306,7 @@ void MoonrakerAPIMock::get_sensors(SensorsCallback on_success, ErrorCallback /*o
     }
 }
 
-// ============================================================================
 // MoonrakerRestAPIMock Implementation
-// ============================================================================
 
 MoonrakerRestAPIMock::MoonrakerRestAPIMock(MoonrakerClient& client,
                                            const std::string& http_base_url)
@@ -1359,9 +1426,7 @@ void MoonrakerRestAPIMock::get_server_config(RestCallback on_success, ErrorCallb
     }
 }
 
-// ============================================================================
 // Mock klippy UDS
-// ============================================================================
 
 namespace {
 
@@ -1396,7 +1461,8 @@ void drain_backlog(int listen_fd) {
 const char* mock_klippy_uds_address() {
     static int listen_fd = -1;
     static const std::string path = [] {
-        const std::string p = "/tmp/helix-mock-klippy-" + std::to_string(getpid()) + ".sock";
+        const std::string p =
+            helix::mock::scratch_dir() + "/helix-mock-klippy-" + std::to_string(getpid()) + ".sock";
         ::unlink(p.c_str());
         const int fd = ::socket(AF_UNIX, SOCK_STREAM, 0);
         if (fd >= 0) {
@@ -1426,9 +1492,7 @@ const char* mock_klippy_uds_address() {
 
 } // namespace
 
-// ============================================================================
 // Shared State Methods
-// ============================================================================
 
 void MoonrakerAPIMock::set_mock_state(std::shared_ptr<MockPrinterState> state) {
     mock_state_ = state;
@@ -1453,9 +1517,7 @@ std::vector<std::string> MoonrakerAPIMock::get_available_objects_from_mock() con
     return {};
 }
 
-// ============================================================================
 // MockScrewsTiltState Implementation
-// ============================================================================
 
 MockScrewsTiltState::MockScrewsTiltState() {
     reset();
@@ -1606,9 +1668,7 @@ std::string MockScrewsTiltState::diff_to_adjustment(float diff_mm) {
     return std::string(buf);
 }
 
-// ============================================================================
 // MoonrakerAdvancedAPIMock - Calibration Overrides
-// ============================================================================
 
 void MoonrakerAdvancedAPIMock::calculate_screws_tilt(ScrewTiltCallback on_success,
                                                      ErrorCallback /*on_error*/) {
@@ -1701,9 +1761,7 @@ void MoonrakerAdvancedAPIMock::start_bed_mesh_calibrate(
     lv_timer_set_repeat_count(timer, ctx->total + 1); // +1 for final completion check
 }
 
-// ============================================================================
 // MoonrakerRestAPIMock - REST Endpoint Methods
-// ============================================================================
 
 void MoonrakerRestAPIMock::call_rest_get(const std::string& endpoint, RestCallback on_complete) {
     spdlog::debug("[MoonrakerAPIMock] REST GET: {}", endpoint);
@@ -1802,9 +1860,7 @@ void MoonrakerRestAPIMock::call_rest_post(const std::string& endpoint, const nlo
     }
 }
 
-// ============================================================================
 // MoonrakerTimelapseAPIMock Implementation
-// ============================================================================
 
 MoonrakerTimelapseAPIMock::MoonrakerTimelapseAPIMock(MoonrakerClient& client,
                                                      const std::string& http_base_url)

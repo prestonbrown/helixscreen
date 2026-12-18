@@ -27,6 +27,10 @@
 
 namespace helix::settings {
 
+/// Dark mode as the Appearance page's toggle sets it: stored, and the active
+/// theme re-applied in that mode. Main thread.
+void apply_dark_mode(bool enabled);
+
 class AppearanceSettingsOverlay : public OverlayBase {
   public:
     const char* get_name() const override {
@@ -41,10 +45,9 @@ class AppearanceSettingsOverlay : public OverlayBase {
 
     void init_subjects() override;
     void register_callbacks() override;
-    void on_activate() override;
 
     //
-    // === Theme explorer (called from the callback table) ===
+    // Theme explorer (called from the callback table)
     //
 
     void handle_theme_settings_clicked();
@@ -66,8 +69,6 @@ class AppearanceSettingsOverlay : public OverlayBase {
     void apply_preview_palette_to_screen_popups();
 
   private:
-    void init_toolhead_style_dropdown();
-    void init_gcode_mode_dropdown();
     void init_theme_preset_dropdown(lv_obj_t* root);
 
     /// Theme Explorer overlay (primary - for browsing and selecting themes)

@@ -2,11 +2,24 @@
 #include "android_asset_extractor.h"
 
 #include "app_constants.h"
+#include "system/child_process.h"
 
 #include <spdlog/spdlog.h>
 
 #include <filesystem>
 #include <fstream>
+
+#ifdef __ANDROID__
+#include "helix_version.h"
+
+#include <SDL.h>
+#include <android/asset_manager.h>
+#include <android/asset_manager_jni.h>
+#include <cstdlib>
+#include <jni.h>
+#include <sstream>
+#include <vector>
+#endif
 
 namespace fs = std::filesystem;
 
@@ -61,13 +74,11 @@ AssetExtractionResult extract_assets_if_needed(const std::string& source_dir,
     return AssetExtractionResult::EXTRACTED;
 }
 
-// ---------------------------------------------------------------------------
 // Extraction-gate policy (pure, host-testable)
 //
 // The Android entry point further down compiles only under __ANDROID__, so the
 // decisions it makes live here as free functions a host unit test can drive
 // directly. The public header carries the entry points; these carry the policy.
-// ---------------------------------------------------------------------------
 
 /// Strip trailing newline/CR/space that a text asset or an on-disk marker
 /// picks up from whatever wrote it.
@@ -161,6 +172,16 @@ int remove_compiled_font_sources(const std::string& fonts_dir) {
     return removed;
 }
 
+/// Drops the extracted ui_xml/translations/ before an extraction refills it. The
+/// APK ships the compact packs alone, and extraction only adds files, so an
+/// upgraded install would otherwise keep the translation XML (about 12 MB) and
+/// any own key table a language has outgrown, which no longer pairs with its
+/// values.
+void remove_extracted_translations(const std::string& target_dir) {
+    std::error_code ec;
+    fs::remove_all(fs::path(target_dir) / "ui_xml" / "translations", ec);
+}
+
 AndroidStorageLayout android_storage_layout(const std::string& internal_storage) {
     std::string root = internal_storage;
     while (root.size() > 1 && root.back() == '/') {
@@ -170,16 +191,6 @@ AndroidStorageLayout android_storage_layout(const std::string& internal_storage)
 }
 
 #ifdef __ANDROID__
-
-#include "helix_version.h"
-
-#include <SDL.h>
-#include <android/asset_manager.h>
-#include <android/asset_manager_jni.h>
-#include <cstdlib>
-#include <jni.h>
-#include <sstream>
-#include <vector>
 
 // Get AAssetManager from the Android Activity via JNI
 static AAssetManager* get_asset_manager() {
@@ -371,7 +382,7 @@ void android_extract_assets_if_needed() {
     AAssetManager* mgr = get_asset_manager();
     if (!mgr) {
         spdlog::error("[AndroidAssets] Could not get AAssetManager, app will lack UI resources");
-        setenv("HELIX_DATA_DIR", target_dir.c_str(), 1);
+        helix::set_process_env("HELIX_DATA_DIR", target_dir.c_str());
         return;
     }
 
@@ -401,7 +412,7 @@ void android_extract_assets_if_needed() {
 
     if (asset_extraction_can_skip(apk_stamp, disk_stamp)) {
         spdlog::info("[AndroidAssets] Build stamp matches ({}), skipping extraction", disk_stamp);
-        setenv("HELIX_DATA_DIR", target_dir.c_str(), 1);
+        helix::set_process_env("HELIX_DATA_DIR", target_dir.c_str());
         return;
     }
     spdlog::info("[AndroidAssets] Build stamp differs: apk='{}' disk='{}' - re-extracting",
@@ -431,6 +442,7 @@ void android_extract_assets_if_needed() {
         // Font C sources, compiled into the library and left out of the APK
         // (compiledFontSources in build.gradle).
         remove_compiled_font_sources(target_dir + "/assets/fonts");
+        remove_extracted_translations(target_dir);
     }
 
     // Walk MANIFEST.txt — every directory in the APK, one per line, in a stable
@@ -442,7 +454,7 @@ void android_extract_assets_if_needed() {
     if (manifest.empty()) {
         spdlog::error("[AndroidAssets] No manifest — aborting extraction. App will lack "
                       "UI resources (printer database, themes, presets, etc.).");
-        setenv("HELIX_DATA_DIR", target_dir.c_str(), 1);
+        helix::set_process_env("HELIX_DATA_DIR", target_dir.c_str());
         return;
     }
 
@@ -491,7 +503,7 @@ void android_extract_assets_if_needed() {
     }
 
     // Set HELIX_DATA_DIR so ensure_project_root_cwd() chdir's here
-    setenv("HELIX_DATA_DIR", target_dir.c_str(), 1);
+    helix::set_process_env("HELIX_DATA_DIR", target_dir.c_str());
     spdlog::info("[AndroidAssets] Set HELIX_DATA_DIR={}", target_dir);
 }
 

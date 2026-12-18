@@ -15,6 +15,12 @@ class PrintSelectDetailViewTestAccess {
     static void begin_viewer_load(helix::ui::PrintSelectDetailView& view, const std::string& path) {
         view.begin_viewer_load(path);
     }
+    /// Name the file the view shows without show(), for a view no test screen holds.
+    static void set_current_filename(helix::ui::PrintSelectDetailView& view,
+                                     const std::string& filename) {
+        view.current_filename_ = filename;
+    }
+
     static lv_obj_t* gcode_viewer(const helix::ui::PrintSelectDetailView& view) {
         return view.gcode_viewer_;
     }

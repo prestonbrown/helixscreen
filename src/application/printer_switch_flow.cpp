@@ -20,8 +20,11 @@
 #include "home_layout_sync.h"
 #include "print_lifecycle_state.h"
 #include "printer_cache_registry.h"
+#include "printer_network_state.h"
+#include "printer_print_state.h"
 #include "printer_retarget.h"
 #include "printer_state.h"
+#include "system/usage_actions.h"
 
 #include <spdlog/spdlog.h>
 
@@ -79,9 +82,7 @@ void forget_previous_connection() {
 } // namespace
 
 bool printer_connection_live() {
-    const auto state = static_cast<ConnectionState>(lv_subject_get_int(
-        get_printer_state().network_state().get_printer_connection_state_subject()));
-    return state != ConnectionState::DISCONNECTED && state != ConnectionState::FAILED;
+    return get_printer_state().network_state().connection_live();
 }
 
 PrinterSwitchFlow::PrinterSwitchFlow(Config*& config, AsyncLifetimeGuard& async, Restart restart)
@@ -320,6 +321,10 @@ bool PrinterSwitchFlow::switch_printer(const std::string& printer_id) {
     }
     // A wizard left by a switch has nothing for a late cancel to restore.
     clear_wizard_previous_printer_id();
+    // Reconnecting the printer already chosen is not a switch.
+    if (printer_id != previous_id) {
+        helix::usage::count(helix::usage::Action::PrinterSwitched);
+    }
 
     // Per-printer state lives at /printers/<active>/… and is reached via Config::df().
     // The active printer just changed, so df() now points at the new printer — fire every

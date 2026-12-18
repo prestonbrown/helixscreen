@@ -12,6 +12,7 @@
 #include "layer_estimate.h"
 #include "pause_descriptor.h"
 #include "plr_backend.h"
+#include "print_start_phase.h"
 #include "printer_print_state.h"
 #include "printer_state.h" // For enum definitions
 #include "sound_manager.h"
@@ -58,12 +59,12 @@ void PrinterPrintState::update_from_status(const nlohmann::json& status, bool wh
 PrinterPrintState::PrintDurations
 PrinterPrintState::read_print_durations(const nlohmann::json& stats) {
     PrintDurations durations;
-    if (auto it = stats.find("print_duration"); it != stats.end() && it->is_number()) {
-        durations.print_s = it->get<double>();
+    if (const auto it = helix::json_util::read_field<double>(stats, "print_duration")) {
+        durations.print_s = *it;
     }
     // total_duration = wall-clock elapsed since job started (includes prep, pauses)
-    if (auto it = stats.find("total_duration"); it != stats.end() && it->is_number()) {
-        durations.total_s = it->get<double>();
+    if (const auto it = helix::json_util::read_field<double>(stats, "total_duration")) {
+        durations.total_s = *it;
     }
     return durations;
 }
@@ -142,11 +143,11 @@ bool PrinterPrintState::apply_print_job_state(const nlohmann::json& status,
     // A printer-announced start learns its identity when the printer takes
     // the job, even when the file's name is the one print_stats already held.
     bool identity_follows_job = false;
-    auto state_it = stats.find("state");
-    if (state_it == stats.end() || !state_it->is_string()) {
+    const auto state_it = helix::json_util::read_field<std::string>(stats, "state");
+    if (!state_it) {
         return identity_follows_job;
     }
-    std::string state_str = state_it->get<std::string>();
+    std::string state_str = *state_it;
     PrintJobState new_state = parse_print_job_state(state_str.c_str());
     auto current_state = static_cast<PrintJobState>(lv_subject_get_int(&print_state_enum_));
     auto current_outcome = static_cast<PrintOutcome>(lv_subject_get_int(&print_outcome_));
@@ -197,6 +198,8 @@ bool PrinterPrintState::apply_print_job_state(const nlohmann::json& status,
             unfreeze_progress_display();
             slicer_progress_ = 0.0;
             slicer_progress_active_ = false;
+            file_progress_fraction_ = -1.0;
+            eta_prep_end_ = {};
             // This frame's own message is already applied.
             if (!frame_has_message) {
                 lv_subject_set_string(&print_message_, "");
@@ -300,8 +303,8 @@ bool PrinterPrintState::apply_print_job_state(const nlohmann::json& status,
 
 void PrinterPrintState::apply_print_filename(const nlohmann::json& stats,
                                              bool identity_follows_job) {
-    if (auto fn_it = stats.find("filename"); fn_it != stats.end() && fn_it->is_string()) {
-        std::string filename = fn_it->get<std::string>();
+    if (const auto fn_it = helix::json_util::read_field<std::string>(stats, "filename")) {
+        std::string filename = *fn_it;
         if (strcmp(lv_subject_get_string(&print_filename_), filename.c_str()) != 0) {
             // Order matters, exactly as it does in set_print_thumbnail():
             // the identity must be visible BEFORE any observer of
@@ -329,6 +332,11 @@ void PrinterPrintState::apply_pause_cause(const nlohmann::json& stats, bool fram
         print_exception_id_ = cause->id;
         print_exception_code_ = cause->code;
         print_exception_message_ = std::move(cause->message);
+        print_exception_reason_ = std::move(cause->reason);
+        const nlohmann::json* raw = json_util::find_member(stats, "exception");
+        print_exception_json_ =
+            raw != nullptr && raw->is_object() && !raw->empty() ? raw->dump() : std::string();
+        print_exception_runout_lane_ = cause->runout_lane;
     }
     if (lv_subject_get_int(&print_exception_) != print_exception_code_) {
         lv_subject_set_int(&print_exception_, print_exception_code_);
@@ -373,16 +381,16 @@ PrinterPrintState::apply_info_layers(const nlohmann::json& stats) {
     spdlog::trace("[LayerTracker] print_stats.info received: {}",
                   helix::json_util::safe_dump(info));
 
-    if (auto it = info.find("current_layer"); it != info.end() && it->is_number()) {
-        const int current_layer = it->get<int>();
+    if (const auto it = helix::json_util::read_field<int>(info, "current_layer")) {
+        const int current_layer = *it;
         note_reported_layer(current_layer, "print_stats.info");
         from_info.current = true;
         slicer_layers_reported_ = true;
         slicer_current_layer_ = current_layer;
     }
 
-    if (auto it = info.find("total_layer"); it != info.end() && it->is_number()) {
-        const int total_layer = it->get<int>();
+    if (const auto it = helix::json_util::read_field<int>(info, "total_layer")) {
+        const int total_layer = *it;
         note_reported_layer_total(total_layer, "print_stats.info");
         from_info.total = true;
         slicer_layers_reported_ = true;
@@ -395,8 +403,8 @@ void PrinterPrintState::apply_print_counters(const nlohmann::json& stats,
                                              const PrintDurations& durations) {
     // Accept estimated_time from status updates (mock includes this; real Moonraker
     // sends it via file metadata API instead, handled by print status panel callback)
-    if (auto it = stats.find("estimated_time"); it != stats.end() && it->is_number()) {
-        int est = static_cast<int>(it->get<double>());
+    if (const auto it = helix::json_util::read_field<double>(stats, "estimated_time")) {
+        int est = static_cast<int>(*it);
         if (est > 0 && estimated_print_time_ == 0) {
             estimated_print_time_ = est;
             spdlog::debug("[PrinterPrintState] Estimated time from status: {}s", est);
@@ -404,8 +412,8 @@ void PrinterPrintState::apply_print_counters(const nlohmann::json& stats,
     }
 
     // Track filament usage (Moonraker reports in mm)
-    if (auto it = stats.find("filament_used"); it != stats.end() && it->is_number()) {
-        lv_subject_set_int(&print_filament_used_, static_cast<int>(it->get<double>()));
+    if (const auto it = helix::json_util::read_field<double>(stats, "filament_used")) {
+        lv_subject_set_int(&print_filament_used_, static_cast<int>(*it));
     }
 
     // The durations again, after the state edge: what an observer of that
@@ -418,18 +426,26 @@ void PrinterPrintState::apply_print_counters(const nlohmann::json& stats,
     if (durations.total_s) {
         // Estimate remaining from progress using print_duration (actual print time),
         // NOT total_duration (which includes prep/preheat and inflates the estimate)
-        PrintEtaInputs eta_in;
-        eta_in.progress_pct = lv_subject_get_int(&print_progress_);
-        eta_in.print_duration_s = lv_subject_get_int(&print_duration_);
-        eta_in.slicer_estimate_s = estimated_print_time_;
-        eta_in.preprint_remaining_s = lv_subject_get_int(&preprint_remaining_);
-
-        const int remaining = eta_estimator_.remaining_seconds(eta_in);
+        const int remaining = eta_estimator_.remaining_seconds(eta_inputs());
         if (remaining != PrintEtaEstimator::kNoEstimate &&
             lv_subject_get_int(&print_time_left_) != remaining) {
             lv_subject_set_int(&print_time_left_, remaining);
         }
     }
+}
+
+PrintEtaInputs PrinterPrintState::eta_inputs() {
+    PrintEtaInputs in;
+    in.progress_pct = lv_subject_get_int(&print_progress_);
+    in.progress_fraction = slicer_progress_active_ ? slicer_progress_ : file_progress_fraction_;
+    in.file_fraction = file_progress_fraction_;
+    in.print_duration_s = lv_subject_get_int(&print_duration_);
+    in.prep_clock_s = eta_prep_end_.clock_s;
+    in.prep_file_fraction = eta_prep_end_.file_fraction;
+    in.slicer_estimate_s = estimated_print_time_;
+    in.preprint_remaining_s = lv_subject_get_int(&preprint_remaining_);
+    in.excluded_share = excluded_work_share_;
+    return in;
 }
 
 void PrinterPrintState::apply_display_status(const nlohmann::json& status, bool whole_objects) {
@@ -446,9 +462,9 @@ void PrinterPrintState::apply_display_status(const nlohmann::json& status, bool 
     // later display_status carrying only an M117 message leaves this member
     // untouched and still reaches the publish below, handing it the byte
     // position as though it were the slicer's estimate.
-    if (display.contains("progress") && display["progress"].is_number() &&
-        get_print_lifecycle() != PrintState::Paused) {
-        double raw = display["progress"].get<double>();
+    const auto progress = json_util::read_field<double>(display, "progress");
+    if (progress && get_print_lifecycle() != PrintState::Paused) {
+        double raw = *progress;
         slicer_progress_ = raw;
         if (raw > 0.0 && !slicer_progress_active_) {
             slicer_progress_active_ = true;
@@ -463,14 +479,16 @@ void PrinterPrintState::apply_display_status(const nlohmann::json& status, bool 
     // so this is the state the frame reports.
     const bool job_ended =
         job_has_ended(static_cast<PrintJobState>(lv_subject_get_int(&print_state_enum_)));
-    if (display.contains("message") && whole_objects && job_ended) {
+    const auto* message = json_util::find_member(display, "message");
+    if (message && whole_objects && job_ended) {
         spdlog::debug("[PrinterPrintState] Subscription response for an ended job: "
                       "display message left as shown");
-    } else if (display.contains("message")) {
-        const char* msg = display["message"].is_string()
-                              ? display["message"].get_ref<const std::string&>().c_str()
-                              : ""; // null or non-string clears the message
+    } else if (message) {
+        const char* msg = message->is_string() ? message->get_ref<const std::string&>().c_str()
+                                               : ""; // null or non-string clears the message
         if (strcmp(lv_subject_get_string(&display_message_), msg) != 0) {
+            // Set before the subject so its observers read this frame's provenance.
+            display_message_from_snapshot_ = whole_objects;
             lv_subject_set_string(&display_message_, msg);
         }
         update_display_message_visible();
@@ -495,14 +513,15 @@ void PrinterPrintState::apply_extruder_filament_used(const nlohmann::json& statu
     // accessor (no rehash, lv_subject_set_int is atomic on the int).
     for (int idx = 0; idx < kMaxExtruderScan; ++idx) {
         std::string key = (idx == 0) ? "extruder" : "extruder" + std::to_string(idx);
-        auto json_it = status.find(key);
-        if (json_it == status.end() || !json_it->is_object()) {
+        auto* json_it = helix::json_util::find_object(status, key);
+        if (json_it == nullptr) {
             continue;
         }
-        if (!json_it->contains("filament_used") || !(*json_it)["filament_used"].is_number()) {
+        const auto filament_used = json_util::read_field<double>(*json_it, "filament_used");
+        if (!filament_used) {
             continue;
         }
-        int mm = static_cast<int>((*json_it)["filament_used"].get<double>());
+        int mm = static_cast<int>(*filament_used);
         auto map_it = extruder_filament_used_.find(idx);
         if (map_it == extruder_filament_used_.end()) {
             // Cannot happen after init_subjects() pre-population; defensive log.
@@ -522,7 +541,7 @@ void PrinterPrintState::cache_gcode_z(const nlohmann::json& status) {
     // gcode_position is [X, Y, Z, E] in raw mm (NOT centimm — only motion_state
     // converts). This lives at the top level of the status payload, so it may
     // arrive on an update that carries no virtual_sdcard.
-    if (auto gm_it = status.find("gcode_move"); gm_it != status.end() && gm_it->is_object()) {
+    if (auto* gm_it = helix::json_util::find_object(status, "gcode_move")) {
         if (auto pos_it = gm_it->find("gcode_position");
             pos_it != gm_it->end() && pos_it->is_array() && pos_it->size() >= 3 &&
             (*pos_it)[2].is_number()) {
@@ -543,9 +562,7 @@ void PrinterPrintState::apply_virtual_sdcard(const nlohmann::json& status,
     // SD playback active flag — drives prepare_for_resume's dirty-bed
     // restart UX. Coexists independently with PrintJobState; do not
     // gate on other fields being present.
-    if (sdcard.contains("is_active") && sdcard["is_active"].is_boolean()) {
-        sdcard_active_ = sdcard["is_active"].get<bool>();
-    }
+    sdcard_active_ = json_util::read_field<bool>(sdcard, "is_active").value_or(sdcard_active_);
 
     // Power-loss recovery: plr_backend owns which keys carry the
     // validated-snapshot flag and the recovery file, and their type rules
@@ -558,10 +575,21 @@ void PrinterPrintState::apply_virtual_sdcard(const nlohmann::json& status,
         pl_recovery_file_ = *fp;
     }
 
-    if (!sdcard.contains("progress") || !sdcard["progress"].is_number()) {
+    const auto file_progress = json_util::read_field<double>(sdcard, "progress");
+    if (!file_progress) {
         return;
     }
-    int file_progress_pct = helix::units::json_to_percent(sdcard, "progress");
+    int file_progress_pct = helix::units::to_percent(*file_progress);
+    // Not while paused, for the reason display_status is not read then.
+    if (get_print_lifecycle() != PrintState::Paused) {
+        file_progress_fraction_ = *file_progress;
+        // The byte position stands still through PRINT_START, so Moonraker
+        // may not have resent it since this print's reset. Then the first
+        // position after preparation ends is where printing began.
+        if (eta_prep_end_.clock_s > 0 && eta_prep_end_.file_fraction < 0.0) {
+            eta_prep_end_.file_fraction = *file_progress;
+        }
+    }
 
     // Update print_progress_ subject (skipped when slicer is active
     // but only file progress arrived — slicer is authoritative)
@@ -581,12 +609,15 @@ void PrinterPrintState::apply_virtual_sdcard(const nlohmann::json& status,
     // this same update, since slicer-supplied values are
     // authoritative (cancel-stale-progress semantics during
     // pause/resume, etc.).
-    if (!from_info.current && sdcard.contains("layer") && sdcard["layer"].is_number_integer()) {
-        note_reported_layer(sdcard["layer"].get<int>(), "virtual_sdcard");
+    if (!from_info.current) {
+        if (const auto layer = json_util::read_integer_field(sdcard, "layer")) {
+            note_reported_layer(*layer, "virtual_sdcard");
+        }
     }
-    if (!from_info.total && sdcard.contains("layer_count") &&
-        sdcard["layer_count"].is_number_integer()) {
-        note_reported_layer_total(sdcard["layer_count"].get<int>(), "virtual_sdcard");
+    if (!from_info.total) {
+        if (const auto layer_count = json_util::read_integer_field(sdcard, "layer_count")) {
+            note_reported_layer_total(*layer_count, "virtual_sdcard");
+        }
     }
 
     estimate_layer_from_progress(file_progress_pct);
@@ -657,6 +688,11 @@ void PrinterPrintState::apply_plr_interrupted(const nlohmann::json& status) {
         spdlog::debug("[PrinterPrintState] PLR interrupted flag = {} (power-loss recovery)",
                       plr_flag);
         lv_subject_set_int(&plr_interrupted_flag_, plr_flag);
+    }
+    const int restore_saving = helix::plr_parse_firmware_restore_switch(status);
+    if (restore_saving >= 0 &&
+        lv_subject_get_int(&plr_firmware_restore_saving_) != restore_saving) {
+        lv_subject_set_int(&plr_firmware_restore_saving_, restore_saving);
     }
 }
 

@@ -19,8 +19,10 @@
 #include "../helix_test_fixture.h"
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/mock_personas.h"
+#include "../test_helpers/printer_state_test_access.h"
 #include "../ui_test_utils.h"
 #include "core/update_queue.h"
+#include "printer_discovery.h"
 
 #include <chrono>
 #include <thread>
@@ -29,9 +31,7 @@
 
 using namespace helix;
 
-// ============================================================================
 // Test Fixtures
-// ============================================================================
 
 /**
  * @brief Test fixture for MoonrakerAPI domain operations with mock client
@@ -51,7 +51,8 @@ class MoonrakerAPIDomainTestFixture : public LVGLTestFixture {
         api = std::make_unique<MoonrakerAPI>(mock_client, state);
 
         // Run discovery, then hand the hardware to the API as Application does
-        mock_client.discover_printer([this]() { api->hardware() = mock_client.hardware(); });
+        mock_client.discover_printer(
+            [this]() { helix::writable_hardware(*api) = mock_client.hardware(); });
     }
 
     ~MoonrakerAPIDomainTestFixture() {
@@ -69,14 +70,11 @@ class MoonrakerAPIDomainTestFixture : public LVGLTestFixture {
     std::unique_ptr<MoonrakerAPI> api;
 };
 
-// ============================================================================
 // Hardware Guessing Tests - PrinterHardware
-// ============================================================================
 
 TEST_CASE_METHOD(MoonrakerAPIDomainTestFixture,
                  "PrinterHardware::guess_bed_heater returns correct heater",
                  "[printer][guessing]") {
-    // VORON_24 mock should have heater_bed
     PrinterHardware hw(api->hardware().heaters(), api->hardware().sensors(), api->hardware().fans(),
                        api->hardware().leds());
     std::string bed_heater = hw.guess_bed_heater();
@@ -86,7 +84,6 @@ TEST_CASE_METHOD(MoonrakerAPIDomainTestFixture,
 TEST_CASE_METHOD(MoonrakerAPIDomainTestFixture,
                  "PrinterHardware::guess_hotend_heater returns correct heater",
                  "[printer][guessing]") {
-    // VORON_24 mock should have extruder
     PrinterHardware hw(api->hardware().heaters(), api->hardware().sensors(), api->hardware().fans(),
                        api->hardware().leds());
     std::string hotend_heater = hw.guess_hotend_heater();
@@ -137,9 +134,7 @@ TEST_CASE_METHOD(MoonrakerAPIDomainTestFixture, "PrinterHardware::guess_main_led
     REQUIRE(hw.guess_main_led_strip() == "led caselight");
 }
 
-// ============================================================================
 // Hardware Guessing - Multiple Printer Types
-// ============================================================================
 
 TEST_CASE_METHOD(HelixTestFixture, "PrinterHardware guessing works for multiple printer types",
                  "[printer][guessing][printers]") {
@@ -196,9 +191,7 @@ TEST_CASE_METHOD(HelixTestFixture, "PrinterHardware guessing works for multiple 
     }
 }
 
-// ============================================================================
 // All Printer Types Tests
-// ============================================================================
 
 TEST_CASE_METHOD(HelixTestFixture,
                  "PrinterHardware and MoonrakerAPI domain methods work for all printer types",
@@ -213,7 +206,6 @@ TEST_CASE_METHOD(HelixTestFixture,
             mock.connect("ws://mock/websocket", []() {}, []() {});
             mock.discover_printer([]() {});
 
-            // Test PrinterHardware guessing
             PrinterHardware hw(mock.hardware().heaters(), mock.hardware().sensors(),
                                mock.hardware().fans(), mock.hardware().leds());
 
@@ -254,9 +246,7 @@ TEST_CASE_METHOD(MoonrakerAPIDomainTestFixture,
     api->set_bed_mesh_presence_observer(nullptr);
 }
 
-// ============================================================================
 // Database operations: error path with null callbacks
-// ============================================================================
 
 // An unconnected MoonrakerClient refuses at its pre-send guard and invokes the
 // error callback synchronously, so these drive the `if (on_error)` branch of
@@ -297,9 +287,7 @@ TEST_CASE_METHOD(MoonrakerAPIDomainTestFixture,
         offline_api.database_post_item("helix", "key", json{{"val", 1}}, nullptr, nullptr));
 }
 
-// ============================================================================
 // Client state reached through the API
-// ============================================================================
 
 // The mock inherits these from MoonrakerClient, so they run the real client's code.
 

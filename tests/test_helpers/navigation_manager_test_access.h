@@ -9,6 +9,28 @@
 
 class NavigationManagerTestAccess {
   public:
+    /// Whether a user back press is waiting for the next pop.
+    static bool user_back_marked(const NavigationManager& nav) {
+        return nav.user_back_target_.get() != nullptr;
+    }
+
+    /// What retiring a closed overlay asks for: the settled release of what it left.
+    static void request_heap_trim(NavigationManager& nav) {
+        nav.request_heap_trim();
+    }
+
+    /// Stand in for push_overlay() covering the main panel (or its activation
+    /// clearing that again).
+    static void set_main_panel_covered(NavigationManager& nav, bool covered) {
+        nav.main_panel_deactivated_for_overlay_ = covered;
+    }
+
+    /// Stand in for the close of the last overlay on a stack that holds no
+    /// main panel under it, whose restored activation nothing can deliver.
+    static void set_restore_pending(NavigationManager& nav, bool pending) {
+        nav.restore_activation_pending_ = pending;
+    }
+
     /// Stand in for a panel switch whose loading pill is up.
     static void set_nav_scrim_active(NavigationManager& nav, bool active) {
         nav.nav_scrim_active_ = active;
@@ -38,17 +60,9 @@ class NavigationManagerTestAccess {
         nav.backdrop_.nested_[overlay] = backdrop;
     }
 
-    /// Create the darkened snapshot backdrop, as the first push_overlay() does.
-    /// `arriving` is the overlay being pushed; null when the test drives the
-    /// snapshot with nothing arriving.
-    static void adopt_overlay_backdrop(NavigationManager& nav, lv_obj_t* screen,
-                                       lv_obj_t* arriving = nullptr) {
-        nav.adopt_overlay_backdrop(screen, arriving);
-    }
-
-    /// Re-take the backdrop snapshot from the live tree.
-    static void refresh_overlay_backdrop(NavigationManager& nav) {
-        nav.refresh_overlay_backdrop();
+    /// Create the dim-layer backdrop, as the first push_overlay() does.
+    static void adopt_overlay_backdrop(NavigationManager& nav, lv_obj_t* screen) {
+        nav.adopt_overlay_backdrop(screen);
     }
 
     /// Seed panel_stack_ without going through the queued push path, so a test

@@ -13,6 +13,7 @@
 
 #include <filesystem>
 #include <fstream>
+#include <optional>
 #include <string>
 #include <unistd.h>
 
@@ -20,7 +21,6 @@
 
 using namespace helix;
 
-// ============================================================================
 // is_gcode_2d_streaming_safe_impl Tests
 //
 // The gate prices what a streaming render allocates: the layer index (one
@@ -31,7 +31,6 @@ using namespace helix;
 //
 // Expected totals below are computed by hand rather than from the gate's own
 // constants: a test that recomputes the formula agrees with any formula.
-// ============================================================================
 
 namespace {
 
@@ -244,9 +243,7 @@ TEST_CASE("2D streaming: zero file size", "[memory][streaming][edge]") {
                                             display_width, display_height, kOnTmpfs));
 }
 
-// ============================================================================
 // MemoryInfo Tests
-// ============================================================================
 
 TEST_CASE("MemoryInfo: is_constrained threshold", "[memory]") {
     MemoryInfo info;
@@ -277,14 +274,12 @@ TEST_CASE("MemoryInfo: available_mb conversion", "[memory]") {
     REQUIRE(info.available_mb() == 1);
 }
 
-// ============================================================================
 // oom_score_adj Tests
 //
 // helix-launcher.sh exports HELIX_OOM_SCORE_ADJ only when Klipper is co-hosted;
 // helix-screen applies it to itself so that under memory pressure the kernel
 // kills the UI (which helix-watchdog restarts) instead of Klipper (which
 // cannot be restarted mid-print).
-// ============================================================================
 
 TEST_CASE("parse_oom_score_adj: absent or empty value is not applicable", "[memory][oom]") {
     int adj = -12345;
@@ -379,3 +374,538 @@ TEST_CASE("resonance memory check refuses on headroom, warns on total", "[memory
     // Unreadable memory info never blocks.
     CHECK(helix::resonance_memory_check(helix::MemoryInfo{}) == ResonanceMemory::OK);
 }
+
+// Heap trim rate limit
+
+TEST_CASE("Heap trim: the first trim is always due, later ones hold a 30 s floor",
+          "[memory][heap-trim]") {
+    struct Case {
+        uint32_t now;
+        std::optional<uint32_t> last;
+        bool want;
+    };
+    const Case cases[] = {
+        {0, std::nullopt, true},
+        {5000, std::nullopt, true},
+        {10000, 10000, false},
+        {39999, 10000, false},
+        {40000, 10000, true},
+        {100000, 10000, true},
+        // The tick wraps at 2^32 ms; elapsed time is measured across it.
+        {0x00001000u, 0xFFFFF000u, false},
+        {0x00005000u, 0xFFFFE000u, false},
+        {0x00007530u, 0x00000000u, true},
+        {0x00007000u, 0xFFFF9000u, true},
+        {0x00001000u, 0xFFFF0000u, true},
+        {0xFFFFF100u, 0xFFFFF000u, false},
+    };
+    for (const auto& c : cases) {
+        INFO("now=" << c.now << " last=" << (c.last ? std::to_string(*c.last) : "none"));
+        CHECK(heap_trim_due(c.now, c.last) == c.want);
+    }
+}
+
+TEST_CASE("Heap trim: release_free_heap trims exactly where the libc can", "[memory][heap-trim]") {
+#if defined(__GLIBC__) && !defined(__UCLIBC__)
+    CHECK(heap_trim_supported());
+#else
+    CHECK_FALSE(heap_trim_supported());
+#endif
+    CHECK(release_free_heap() == heap_trim_supported());
+}
+
+// Periodic heap trim decision
+
+// A read the backstop called for: the free-growth rule alone decides it.
+constexpr HeapReadReason kNoRssRise = HeapReadReason::kBackstop;
+
+TEST_CASE("should_trim_heap_periodically: below the threshold there is nothing to trim",
+          "[memory][heap-trim][2215]") {
+    constexpr size_t kMb = 1024 * 1024;
+    HeapTrimState state;
+
+    SECTION("an unreadable free count never trims and changes nothing") {
+        REQUIRE(state.lowest_free == std::nullopt);
+        CHECK_FALSE(should_trim_heap_periodically(state, std::nullopt, 0, kNoRssRise));
+        CHECK(state.last_trim_ms == std::nullopt);
+    }
+
+    SECTION("a reading under the threshold never trims") {
+        CHECK_FALSE(
+            should_trim_heap_periodically(state, kHeapTrimFreeThresholdBytes - 1, 0, kNoRssRise));
+        CHECK(state.last_trim_ms == std::nullopt);
+    }
+
+    SECTION("an unreadable reading after a trim keeps the memory of it") {
+        REQUIRE(should_trim_heap_periodically(state, 50 * kMb, 1000, kNoRssRise));
+        CHECK_FALSE(should_trim_heap_periodically(state, std::nullopt,
+                                                  kHeapTrimMinIntervalMs + 1000, kNoRssRise));
+        CHECK(state.lowest_free == 50 * kMb);
+    }
+
+    SECTION("a reading under the threshold after a trim forgets it") {
+        REQUIRE(should_trim_heap_periodically(state, 50 * kMb, 1000, kNoRssRise));
+        CHECK_FALSE(should_trim_heap_periodically(state, kHeapTrimFreeThresholdBytes - 1, 2000,
+                                                  kNoRssRise));
+        CHECK(state.lowest_free == std::nullopt);
+        // The same 50 MB is a new rise, but the floor still counts from the trim.
+        CHECK_FALSE(should_trim_heap_periodically(state, 50 * kMb,
+                                                  1000 + kHeapTrimMinIntervalMs - 1, kNoRssRise));
+        CHECK(state.lowest_free == std::nullopt); // a refused first rise records no low
+        CHECK(should_trim_heap_periodically(state, 50 * kMb, 1000 + kHeapTrimMinIntervalMs,
+                                            kNoRssRise));
+    }
+}
+
+TEST_CASE("should_trim_heap_periodically: the first trim waits for the threshold, later ones for "
+          "that much rise",
+          "[memory][heap-trim][2215]") {
+    constexpr size_t kMb = 1024 * 1024;
+    constexpr uint32_t kLater = kHeapTrimMinIntervalMs; // the floor has passed at kLater
+    HeapTrimState state;
+
+    SECTION("the threshold itself is enough for the first trim") {
+        REQUIRE(should_trim_heap_periodically(state, kHeapTrimFreeThresholdBytes, 0, kNoRssRise));
+        CHECK(state.last_trim_ms == 0);
+        CHECK(state.lowest_free == kHeapTrimFreeThresholdBytes);
+    }
+
+    SECTION("a level held after a trim is not a rise") {
+        REQUIRE(should_trim_heap_periodically(state, 60 * kMb, 0, kNoRssRise));
+        CHECK_FALSE(should_trim_heap_periodically(state, 60 * kMb, kLater, kNoRssRise));
+        CHECK_FALSE(should_trim_heap_periodically(state, 60 * kMb + kHeapTrimFreeThresholdBytes - 1,
+                                                  10 * kLater, kNoRssRise));
+        CHECK(state.lowest_free == 60 * kMb);
+    }
+
+    SECTION("a rise of the threshold above the low trims again") {
+        REQUIRE(should_trim_heap_periodically(state, 60 * kMb, 0, kNoRssRise));
+        CHECK(should_trim_heap_periodically(state, 60 * kMb + kHeapTrimFreeThresholdBytes, kLater,
+                                            kNoRssRise));
+        CHECK(state.lowest_free == 60 * kMb + kHeapTrimFreeThresholdBytes);
+        CHECK(state.last_trim_ms == kLater);
+    }
+}
+
+TEST_CASE("should_trim_heap_periodically: free space that drops and comes back is stranded again",
+          "[memory][heap-trim][2215]") {
+    constexpr size_t kMb = 1024 * 1024;
+    constexpr uint32_t kLater = kHeapTrimMinIntervalMs; // the floor has passed at kLater
+    HeapTrimState state;
+
+    SECTION("a swing as wide as the threshold trims again at the old level") {
+        REQUIRE(should_trim_heap_periodically(state, 300 * kMb, 0, kNoRssRise));
+        CHECK_FALSE(should_trim_heap_periodically(state, 100 * kMb, kLater, kNoRssRise));
+        CHECK(state.lowest_free == 100 * kMb);
+        CHECK(should_trim_heap_periodically(state, 300 * kMb, 2 * kLater, kNoRssRise));
+        CHECK(state.lowest_free == 300 * kMb);
+    }
+
+    SECTION("a narrower swing does not") {
+        REQUIRE(should_trim_heap_periodically(state, 300 * kMb, 0, kNoRssRise));
+        CHECK_FALSE(should_trim_heap_periodically(state, 290 * kMb, kLater, kNoRssRise));
+        CHECK_FALSE(should_trim_heap_periodically(state, 300 * kMb, 2 * kLater, kNoRssRise));
+        CHECK(state.lowest_free == 290 * kMb);
+    }
+
+    SECTION("the low follows the free space down while the floor holds") {
+        REQUIRE(should_trim_heap_periodically(state, 100 * kMb, 0, kNoRssRise));
+        CHECK_FALSE(should_trim_heap_periodically(state, 40 * kMb, 1000, kNoRssRise));
+        CHECK(state.lowest_free == 40 * kMb);
+        // 40 MB above that low is a rise, and the floor has passed.
+        CHECK(should_trim_heap_periodically(state, 80 * kMb, kLater, kNoRssRise));
+    }
+}
+
+TEST_CASE(
+    "should_trim_heap_periodically: the floor between trims holds without consuming the sample",
+    "[memory][heap-trim][2215]") {
+    constexpr size_t kMb = 1024 * 1024;
+    constexpr uint32_t kT0 = 7000;
+    HeapTrimState state;
+    REQUIRE(should_trim_heap_periodically(state, 50 * kMb, kT0, kNoRssRise));
+    const size_t grown = 50 * kMb + kHeapTrimFreeThresholdBytes;
+
+    SECTION("a sample inside the floor is refused and nothing is recorded") {
+        CHECK_FALSE(should_trim_heap_periodically(state, grown, kT0 + kHeapTrimMinIntervalMs - 1,
+                                                  kNoRssRise));
+        CHECK(state.last_trim_ms == kT0);
+        CHECK(state.lowest_free == 50 * kMb);
+        // The first sample after the floor fires while the free space still qualifies.
+        CHECK(
+            should_trim_heap_periodically(state, grown, kT0 + kHeapTrimMinIntervalMs, kNoRssRise));
+    }
+
+    SECTION("the floor is measured across the counter's wrap") {
+        HeapTrimState wrapping;
+        constexpr uint32_t kBeforeWrap = 0xFFFFF000u;
+        REQUIRE(should_trim_heap_periodically(wrapping, 50 * kMb, kBeforeWrap, kNoRssRise));
+        CHECK_FALSE(should_trim_heap_periodically(wrapping, grown, 0x00001000u, kNoRssRise));
+        CHECK(should_trim_heap_periodically(wrapping, grown, 0x00007000u, kNoRssRise));
+    }
+}
+
+TEST_CASE("should_trim_heap_periodically: an RSS rise trims whatever the free count's low",
+          "[memory][heap-trim][2215]") {
+    constexpr size_t kMb = 1024 * 1024;
+    constexpr uint32_t kLater = kHeapTrimMinIntervalMs; // the floor has passed at kLater
+    HeapTrimState state;
+    // A 200 MB spike trimmed: the free chunks stay, so the count stays at 192 MB.
+    REQUIRE(should_trim_heap_periodically(state, 192 * kMb, 0, kNoRssRise));
+
+    SECTION("a spike that refaults the trimmed chunks trims again at the same free level") {
+        CHECK(should_trim_heap_periodically(state, 192 * kMb, kLater, HeapReadReason::kRssRose));
+        CHECK(state.last_trim_ms == kLater);
+        CHECK_FALSE(state.rss_rise_pending);
+    }
+
+    SECTION("the same level without an RSS rise does not") {
+        CHECK_FALSE(should_trim_heap_periodically(state, 192 * kMb, kLater, kNoRssRise));
+    }
+
+    SECTION("an RSS rise with less than the threshold free does not, and is forgotten") {
+        CHECK_FALSE(should_trim_heap_periodically(state, kHeapTrimFreeThresholdBytes - 1, kLater,
+                                                  HeapReadReason::kRssRose));
+        CHECK_FALSE(state.rss_rise_pending);
+        CHECK(state.last_trim_ms == 0);
+    }
+
+    SECTION("an RSS rise inside the floor carries to the first read after it") {
+        CHECK_FALSE(
+            should_trim_heap_periodically(state, 192 * kMb, kLater - 1, HeapReadReason::kRssRose));
+        CHECK(state.rss_rise_pending);
+        CHECK(should_trim_heap_periodically(state, 192 * kMb, kLater, kNoRssRise));
+    }
+
+    SECTION("a trim answers the rise: the next read without one does not trim") {
+        REQUIRE(should_trim_heap_periodically(state, 192 * kMb, kLater, HeapReadReason::kRssRose));
+        CHECK_FALSE(should_trim_heap_periodically(state, 192 * kMb, 2 * kLater, kNoRssRise));
+    }
+}
+
+TEST_CASE("heap_read_due: the allocator is read once RSS rose by the threshold, or the backstop "
+          "elapsed",
+          "[memory][heap-trim][2215]") {
+    constexpr size_t kMbOfKb = 1024; // kB per MB: RSS readings are in kB
+    const size_t kThresholdKb = kHeapTrimFreeThresholdBytes / 1024;
+    HeapReadGate gate;
+
+    SECTION("the first sample reads") {
+        CHECK(heap_read_due(gate, 50 * kMbOfKb, 1000) == HeapReadReason::kBackstop);
+        CHECK(gate.lowest_rss_kb == 50 * kMbOfKb);
+        CHECK(gate.last_read_ms == 1000);
+    }
+
+    SECTION("an RSS within the threshold of its low is not read") {
+        REQUIRE(heap_read_due(gate, 50 * kMbOfKb, 1000) == HeapReadReason::kBackstop);
+        CHECK(heap_read_due(gate, 50 * kMbOfKb + kThresholdKb - 1, 2000) ==
+              HeapReadReason::kNotDue);
+        CHECK(gate.lowest_rss_kb == 50 * kMbOfKb);
+        CHECK(gate.last_read_ms == 1000);
+    }
+
+    SECTION("a drop, then a rise of the threshold above the new low, reads") {
+        REQUIRE(heap_read_due(gate, 50 * kMbOfKb, 1000) == HeapReadReason::kBackstop);
+        CHECK(heap_read_due(gate, 20 * kMbOfKb, 2000) == HeapReadReason::kNotDue);
+        CHECK(gate.lowest_rss_kb == 20 * kMbOfKb);
+        CHECK(heap_read_due(gate, 20 * kMbOfKb + kThresholdKb - 1, 3000) ==
+              HeapReadReason::kNotDue);
+        CHECK(heap_read_due(gate, 20 * kMbOfKb + kThresholdKb, 4000) == HeapReadReason::kRssRose);
+        CHECK(gate.lowest_rss_kb == 20 * kMbOfKb + kThresholdKb);
+        CHECK(gate.last_read_ms == 4000);
+    }
+
+    SECTION("a rise once the backstop has elapsed reads as a rise") {
+        constexpr uint32_t kT0 = 7000;
+        REQUIRE(heap_read_due(gate, 50 * kMbOfKb, kT0) == HeapReadReason::kBackstop);
+        CHECK(heap_read_due(gate, 50 * kMbOfKb + kThresholdKb, kT0 + kHeapTrimReadBackstopMs) ==
+              HeapReadReason::kRssRose);
+    }
+
+    SECTION("without a rise, the backstop reads") {
+        constexpr uint32_t kT0 = 7000;
+        REQUIRE(heap_read_due(gate, 50 * kMbOfKb, kT0) == HeapReadReason::kBackstop);
+        CHECK(heap_read_due(gate, 50 * kMbOfKb, kT0 + kHeapTrimReadBackstopMs - 1) ==
+              HeapReadReason::kNotDue);
+        CHECK(heap_read_due(gate, 50 * kMbOfKb, kT0 + kHeapTrimReadBackstopMs) ==
+              HeapReadReason::kBackstop);
+    }
+
+    SECTION("the backstop is measured across the counter's wrap") {
+        constexpr uint32_t kBeforeWrap = 0xFFFFF000u; // + kHeapTrimReadBackstopMs is 0x000483E0
+        REQUIRE(heap_read_due(gate, 50 * kMbOfKb, kBeforeWrap) == HeapReadReason::kBackstop);
+        CHECK(heap_read_due(gate, 50 * kMbOfKb, 0x000483DFu) == HeapReadReason::kNotDue);
+        CHECK(heap_read_due(gate, 50 * kMbOfKb, 0x000483E0u) == HeapReadReason::kBackstop);
+    }
+}
+
+TEST_CASE("periodic heap trim: a device's own threshold replaces the default",
+          "[memory][heap-trim][2215]") {
+    constexpr size_t kThreshold = kHeapTrimFreeThresholdConstrainedBytes;
+    REQUIRE(kThreshold < kHeapTrimFreeThresholdBytes);
+
+    SECTION("the trim answers free space at the device threshold") {
+        HeapTrimState state;
+        CHECK_FALSE(
+            should_trim_heap_periodically(state, kThreshold - 1, 0, kNoRssRise, kThreshold));
+        CHECK(should_trim_heap_periodically(state, kThreshold, 1000, kNoRssRise, kThreshold));
+        // A later trim waits for a rise of the device threshold above the last one.
+        constexpr uint32_t kLater = 1000 + kHeapTrimMinIntervalMs;
+        CHECK_FALSE(should_trim_heap_periodically(state, 2 * kThreshold - 1, kLater, kNoRssRise,
+                                                  kThreshold));
+        CHECK(should_trim_heap_periodically(state, 2 * kThreshold, kLater, kNoRssRise, kThreshold));
+    }
+
+    SECTION("the allocator is read once the RSS rose by the device threshold") {
+        constexpr size_t kThresholdKb = kThreshold / 1024;
+        HeapReadGate gate;
+        REQUIRE(heap_read_due(gate, 20 * 1024, 1000, kThreshold) == HeapReadReason::kBackstop);
+        CHECK(heap_read_due(gate, 20 * 1024 + kThresholdKb - 1, 2000, kThreshold) ==
+              HeapReadReason::kNotDue);
+        CHECK(heap_read_due(gate, 20 * 1024 + kThresholdKb, 3000, kThreshold) ==
+              HeapReadReason::kRssRose);
+    }
+}
+
+// Per-process memory for telemetry [memory][proc_stat]
+
+TEST_CASE("parse_proc_stat reads comm, major faults, start time and resident pages",
+          "[memory][proc_stat]") {
+    ProcStat st;
+    // A comm may hold spaces and parentheses; it ends at the LAST ')'.
+    REQUIRE(parse_proc_stat("812 (my (odd) name) S 1 812 812 0 -1 4194560 2000 0 37 0 50 20 0 0 20 "
+                            "0 3 0 1500 123456789 9000 18446744073709551615",
+                            st));
+    CHECK(st.comm == "my (odd) name");
+    CHECK(st.major_faults == 37);
+    CHECK(st.rss_pages == 9000);
+    CHECK(st.start_ticks == 1500);
+
+    CHECK_FALSE(parse_proc_stat("", st));
+    CHECK_FALSE(parse_proc_stat("812 (truncated) S 1 812", st));
+    CHECK_FALSE(parse_proc_stat(
+        "812 no-parens S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21", st));
+}
+
+TEST_CASE("parse_proc_stat reads the scheduler state right after the LAST ')'",
+          "[memory][proc_stat]") {
+    struct Row {
+        const char* comm;
+        const char* state;
+    };
+    // R is a loop busy on the CPU, S a wait that has a channel, D a wait on storage.
+    const Row rows[] = {
+        {"helix-screen", "R"},
+        {"my (odd) name", "S"},
+        {"(helix-screen)", "D"},
+    };
+    ProcStat st;
+    for (const Row& r : rows) {
+        INFO("comm: " << r.comm);
+        // "pid (comm) state", then fields 4 to 25.
+        REQUIRE(parse_proc_stat(std::string("812 (") + r.comm + ") " + r.state +
+                                    " 1 812 812 0 -1 4194560 2000 0 37 0 50 20 0 0 20 "
+                                    "0 3 0 1500 123456789 9000 18446744073709551615",
+                                st));
+        CHECK(st.state == r.state);
+    }
+}
+
+TEST_CASE("parse_proc_wchan keeps a kernel symbol name and calls an address or '0' none",
+          "[memory][proc_stat]") {
+    struct Row {
+        const char* text;
+        const char* want;
+    };
+    // 31 characters is the cap: a shorter or equal name stays whole, a longer one is cut to it.
+    const Row named[] = {
+        {"futex_do_wait", "futex_do_wait"},
+        {"poll_schedule_timeout\n", "poll_schedule_timeout"},
+        {"__schedule", "__schedule"},
+        {"bpf_prog_0123456789abcdef_xdp", "bpf_prog_0123456789abcdef_xdp"},
+        {"do_syscall_64_and_then_wait_fo", "do_syscall_64_and_then_wait_fo"},
+        {"do_syscall_64_and_then_wait_for", "do_syscall_64_and_then_wait_for"},
+        {"do_syscall_64_and_then_wait_for_", "do_syscall_64_and_then_wait_for"},
+        {"do_syscall_64_and_then_wait_for_the_disk_to_answer", "do_syscall_64_and_then_wait_for"},
+    };
+    for (const Row& r : named) {
+        INFO("text: " << r.text);
+        const auto wchan = parse_proc_wchan(r.text);
+        REQUIRE(wchan.has_value());
+        CHECK(*wchan == r.want);
+    }
+
+    // The kernel writes "0" for a thread that is not waiting anywhere. A kernel with no
+    // symbol names writes the channel's address, and only a bare name names a channel.
+    for (const char* none : {"0", "", "3223061844", "futex_do_wait+0x8c"}) {
+        INFO("text: " << none);
+        CHECK_FALSE(parse_proc_wchan(none).has_value());
+    }
+}
+
+TEST_CASE("telemetry_process_name passes only known program names", "[memory][proc_stat]") {
+    struct Row {
+        const char* comm;
+        const char* want;
+    };
+    const Row rows[] = {
+        {"helix-screen", "helix-screen"},
+        {"moonraker", "moonraker"},
+        {"ustreamer", "ustreamer"},
+        {"KlipperScreen", "KlipperScreen"},
+        {"lmd", "lmd"},
+        // The kernel keeps 15 characters of a comm; a longer known name still matches.
+        {"systemd-journal", "systemd-journald"},
+        {"python3", "python3"},
+        {"python3.11", "python3.11"},
+        // Free text a binary's builder chose: never sent as is.
+        {"jsmith-sync", "other"},
+        {"printer3-cam", "other"},
+        {"python_jsmith", "other"},
+        {"helix-screen2", "other"},
+        {"kworker/0:1H", "other"},
+        {"", "other"},
+    };
+    for (const Row& r : rows) {
+        INFO("comm: " << r.comm);
+        CHECK(telemetry_process_name(r.comm) == r.want);
+    }
+}
+
+TEST_CASE("telemetry_process_name names interpreter services from a fixed allowlist",
+          "[memory][proc_stat]") {
+    using namespace std::string_literals;
+    struct Row {
+        const char* comm;
+        std::string cmdline;
+        const char* want;
+    };
+    const Row rows[] = {
+        {"python3",
+         "/home/pi/klippy-env/bin/python\0/home/pi/klipper/klippy/klippy.py\0"
+         "/home/pi/printer_data/config/printer.cfg\0-l\0/tmp/klippy.log\0"s,
+         "klipper"},
+        {"python",
+         "/home/pi/moonraker-env/bin/python\0/home/pi/moonraker/moonraker/moonraker.py\0"
+         "-d\0/home/pi/printer_data\0"s,
+         "moonraker"},
+        {"python3", "python3\0-m\0moonraker\0"s, "moonraker"},
+        {"python3",
+         "/home/pi/moonraker-obico-env/bin/python3\0-m\0moonraker_obico.app\0"
+         "-c\0/home/pi/printer_data/config/moonraker-obico.cfg\0"s,
+         "obico"},
+        {"python3", "/usr/bin/python3\0/home/pi/KlipperScreen/screen.py\0"s, "klipperscreen"},
+        {"bash", "/bin/bash\0/usr/local/bin/crowsnest\0-c\0/home/pi/crowsnest.conf\0"s,
+         "crowsnest"},
+        {"python3", "python3\0-m\0octoapp\0"s, "octoapp"},
+        {"python3.11", "/opt/spoolman/.venv/bin/python\0-m\0uvicorn\0spoolman.main:app\0"s,
+         "spoolman"},
+        // Not on the allowlist: the bare interpreter, never an argument.
+        {"python3", "python3\0/home/pi/secret_project/run.py\0--token\0abc\0"s, "python3"},
+        // argv[0] alone names no service, even a venv named after one.
+        {"python3", "/home/pi/klippy-env/bin/python3\0"s, "python3"},
+        {"node", "node\0/srv/app/server.js\0"s, "node"},
+        {"sh", ""s, "sh"},
+        // Not an interpreter: its comm, whatever the arguments say.
+        {"ustreamer", "/usr/bin/ustreamer\0--host\0moonraker\0"s, "ustreamer"},
+        {"helix-screen", "/opt/helix/helix-screen\0klippy.py\0"s, "helix-screen"},
+        {"jsmith-sync", "/home/jsmith/bin/jsmith-sync\0moonraker\0"s, "other"},
+    };
+    for (const Row& r : rows) {
+        INFO("comm: " << r.comm);
+        CHECK(telemetry_process_name(r.comm, r.cmdline) == r.want);
+    }
+}
+
+namespace {
+
+/// A fake /proc with one stat file per pid.
+struct FakeProc {
+    std::filesystem::path root =
+        std::filesystem::temp_directory_path() / ("helix_fake_proc_" + std::to_string(::getpid()));
+    FakeProc() {
+        std::filesystem::remove_all(root);
+        std::filesystem::create_directories(root / "self");
+        std::filesystem::create_directories(root / "sys");
+    }
+    ~FakeProc() {
+        std::error_code ec;
+        std::filesystem::remove_all(root, ec);
+    }
+    void add(const std::string& pid, const std::string& comm, long rss_pages, long majflt = 0) {
+        std::filesystem::create_directories(root / pid);
+        std::ofstream(root / pid / "stat")
+            << pid << " (" << comm << ") S 1 1 1 0 -1 0 10 0 " << majflt
+            << " 0 5 5 0 0 20 0 1 0 100 1000000 " << rss_pages << " 18446744073709551615\n";
+    }
+};
+
+} // namespace
+
+TEST_CASE("top_processes_by_rss lists the largest resident processes, largest first",
+          "[memory][proc_stat]") {
+    FakeProc proc;
+    proc.add("101", "klippy", 51200);                       // 200 MB at 4 KB pages
+    proc.add("102", "moonraker", 25600);                    // 100 MB
+    proc.add("103", "helix-screen", 12800);                 // 50 MB
+    proc.add("104", "jsmith-cam", 2560);                    // 10 MB
+    proc.add("2", "kthreadd", 0);                           // kernel threads hold no RSS
+    std::filesystem::create_directories(proc.root / "105"); // exited between readdir and open
+    proc.add("106", "python3", 1280);                       // 5 MB
+    std::ofstream(proc.root / "106" / "cmdline") << std::string("python3\0-m\0moonraker\0", 21);
+
+    const auto top = top_processes_by_rss(3, proc.root.c_str(), 4);
+    REQUIRE(top.size() == 3);
+    CHECK(top[0].name == "klippy");
+    CHECK(top[0].rss_mb == 200);
+    CHECK(top[1].name == "moonraker");
+    CHECK(top[1].rss_mb == 100);
+    CHECK(top[2].name == "helix-screen");
+    CHECK(top[2].rss_mb == 50);
+
+    // Fewer processes than asked for: every one with resident memory.
+    const auto all = top_processes_by_rss(10, proc.root.c_str(), 4);
+    REQUIRE(all.size() == 5);
+    CHECK(all[3].name == "other");     // not a known program
+    CHECK(all[4].name == "moonraker"); // named from its cmdline, not "python3"
+    CHECK(top_processes_by_rss(3, "/nonexistent-proc-root", 4).empty());
+}
+
+#ifdef __linux__
+TEST_CASE("read_main_thread_wchan reads the main thread's wait channel", "[memory][proc_stat]") {
+    FakeProc proc;
+    proc.add("self", "helix-screen", 100);
+    const auto wchan = (proc.root / "self" / "wchan").string();
+    std::ofstream(wchan) << "futex_do_wait";
+    const auto channel = read_main_thread_wchan(wchan.c_str());
+    REQUIRE(channel.has_value());
+    CHECK(*channel == "futex_do_wait");
+
+    // A running thread waits nowhere: the kernel's "0" is none, not a channel named "0".
+    std::ofstream(wchan, std::ios::trunc) << "0";
+    CHECK_FALSE(read_main_thread_wchan(wchan.c_str()).has_value());
+
+    CHECK_FALSE(read_main_thread_wchan("/nonexistent-proc-root/self/wchan").has_value());
+}
+#endif
+
+#ifdef __linux__
+TEST_CASE("read_proc_stat reads one stat file into its record", "[memory][proc_stat]") {
+    FakeProc proc;
+    proc.add("self", "helix-screen", 100, 4242);
+    const auto stat = (proc.root / "self" / "stat").string();
+    const auto record = read_proc_stat(stat.c_str());
+    REQUIRE(record.has_value());
+    CHECK(record->comm == "helix-screen");
+    CHECK(record->state == "S");
+    CHECK(record->major_faults == 4242);
+    CHECK(record->rss_pages == 100);
+
+    // A stat line too short to hold rss is not a whole record.
+    std::ofstream(stat, std::ios::trunc) << "100 (helix-screen) S 1 100";
+    CHECK_FALSE(read_proc_stat(stat.c_str()).has_value());
+    CHECK_FALSE(read_proc_stat("/nonexistent-proc-root/self/stat").has_value());
+    // This process's own file is there to be read.
+    CHECK(read_proc_stat().has_value());
+}
+#endif

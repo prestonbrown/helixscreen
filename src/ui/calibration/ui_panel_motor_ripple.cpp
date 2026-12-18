@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ui_panel_motor_ripple.h"
 
+#include "ui_calibration_time.h"
 #include "ui_callback_helpers.h"
 #include "ui_frequency_response_chart.h"
 #include "ui_nav.h"
@@ -11,11 +12,15 @@
 #include "i_moonraker_api.h"
 #include "i_moonraker_client.h"
 #include "json_utils.h"
+#include "locale_formats.h"
+#include "motion_envelope.h"
 #include "motor_ripple_analysis.h"
 #include "motor_ripple_store.h"
 #include "motor_ripple_view.h"
 #include "platform_capabilities.h"
+#include "printer_capabilities_state.h"
 #include "printer_discovery.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "runtime_config.h"
 #include "stepper_resonance_calibration.h"
@@ -29,7 +34,9 @@
 #include <spdlog/fmt/fmt.h>
 #include <spdlog/spdlog.h>
 
+#include <algorithm>
 #include <cstdlib>
+#include <ctime>
 
 #include "hv/json.hpp"
 
@@ -39,6 +46,13 @@ namespace ripple = calibration::ripple;
 using json = nlohmann::json;
 
 namespace {
+
+/// The printer's motor compensation toggle as of its last status report.
+stepper_resonance_cal::CompensationToggle current_compensation_toggle(const PrinterDiscovery& hw) {
+    const auto& caps = get_printer_state().capabilities_state();
+    return stepper_resonance_cal::compensation_toggle(
+        hw, {caps.motor_compensation_on(), caps.motor_compensation_calibrated()});
+}
 
 constexpr const char* kSeriesTokens[3] = {"info", "warning", "success"};
 constexpr size_t kChartPoints = 151; ///< 2 mm/s apart over 0-300 mm/s
@@ -79,6 +93,8 @@ MotorRipplePanel& get_motor_ripple_panel() {
 MotorRipplePanel::MotorRipplePanel() = default;
 
 MotorRipplePanel::~MotorRipplePanel() {
+    destroy_chart();
+    holds_.release();
     runner_.reset();
     deinit_subjects_base(subjects_);
 }
@@ -98,6 +114,11 @@ void MotorRipplePanel::init_subjects() {
         UI_MANAGED_SUBJECT_STRING(reduction_text_, reduction_buf_, "", "ripple_reduction_text",
                                   subjects_);
         UI_MANAGED_SUBJECT_STRING(error_text_, error_buf_, "", "ripple_error_text", subjects_);
+        UI_MANAGED_SUBJECT_INT(now_, 0, "ripple_now", subjects_);
+        UI_MANAGED_SUBJECT_STRING(now_speeds_, now_speeds_buf_, "", "ripple_now_speeds", subjects_);
+        UI_MANAGED_SUBJECT_STRING(now_caption_, now_caption_buf_, "", "ripple_now_caption",
+                                  subjects_);
+        UI_MANAGED_SUBJECT_STRING(intro_time_, intro_time_buf_, "", "ripple_intro_time", subjects_);
     });
 }
 
@@ -138,7 +159,7 @@ void MotorRipplePanel::before_show() {
         return;
     }
     const auto& hw = api->hardware();
-    const auto toggle = stepper_resonance_cal::compensation_toggle(hw);
+    const auto toggle = current_compensation_toggle(hw);
     compare_mode_ = toggle.present();
     lv_subject_set_int(&compare_, compare_mode_ ? 1 : 0);
     const auto kin = ripple::ripple_kinematics(hw.kinematics());
@@ -149,12 +170,11 @@ void MotorRipplePanel::before_show() {
                                  get_printer_state().motion_state().get_max_velocity_subject())))
             .size(),
         compare_mode_);
-    std::string intro = fmt::format(
-        fmt::runtime(lv_tr("The toolhead runs back and forth at speeds from 20 to 300 mm/s while "
-                           "the accelerometer measures how hard each motor shakes. It takes "
-                           "about {0} minutes and it is loud. The speeds that shake most are "
-                           "the ones to keep your outer walls away from.")),
-        minutes);
+    set_text(intro_time_, calibration::time_away_line(calibration::AwayKind::Runs, minutes));
+    std::string intro =
+        lv_tr("The toolhead runs back and forth at speeds from 20 to 300 mm/s while the "
+              "accelerometer measures how hard each motor shakes. The speeds that shake most are "
+              "the ones to keep your outer walls away from.");
     if (compare_mode_) {
         intro += "\n";
         intro += lv_tr("This printer has motor compensation, so the check runs twice: with it "
@@ -166,7 +186,35 @@ void MotorRipplePanel::before_show() {
                        "the bed.");
     }
     set_text(intro_text_, intro);
+    refresh_now();
     set_view(View::Start);
+}
+
+void MotorRipplePanel::refresh_now() {
+    const auto& saved = ripple::RippleResultCache::instance().result();
+    if (!saved) {
+        lv_subject_set_int(&now_, static_cast<int>(NowState::Never));
+        set_text(now_speeds_, "");
+    } else {
+        const std::string speeds = ripple::ripple_avoid_speeds(saved->bands);
+        lv_subject_set_int(&now_,
+                           static_cast<int>(speeds.empty() ? NowState::Clear : NowState::Speeds));
+        set_text(now_speeds_, speeds);
+    }
+    std::string when;
+    if (saved && saved->unix_time > 0) {
+        const auto t = static_cast<std::time_t>(saved->unix_time);
+        struct tm local {};
+        if (localtime_r(&t, &local)) {
+            when = locale::format_localized_month_day(&local);
+        }
+    }
+    set_text(now_caption_,
+             when.empty()
+                 ? std::string(lv_tr("Finds the speeds that leave fine vertical lines"))
+                 : fmt::format(fmt::runtime(lv_tr(
+                                   "Checked {} · finds the speeds that leave fine vertical lines")),
+                               when));
 }
 
 void MotorRipplePanel::on_dismissed() {
@@ -174,14 +222,20 @@ void MotorRipplePanel::on_dismissed() {
         spdlog::info("[MotorRipple] Closed mid-run: cancelling");
         runner_->cancel();
     }
+    holds_.release();
 }
 
 void MotorRipplePanel::on_ui_destroyed() {
     destroy_chart();
 }
 
+helix::calibration::StageNeeds MotorRipplePanel::stage_needs(View view) {
+    return {/*machine_busy=*/view == View::Running, /*hands_on=*/false};
+}
+
 void MotorRipplePanel::set_view(View v) {
     lv_subject_set_int(&view_, static_cast<int>(v));
+    holds_.apply(stage_needs(v));
 }
 
 void MotorRipplePanel::fail(const std::string& reason) {
@@ -243,7 +297,7 @@ void MotorRipplePanel::begin_with_facts(const calibration::LiveSweepFacts& facts
     ripple::MotorRippleRunner::Request req;
     req.mode = compare_mode_ ? ripple::MotorRippleRunner::Mode::CompensationCompare
                              : ripple::MotorRippleRunner::Mode::Sweep;
-    req.toggle = stepper_resonance_cal::compensation_toggle(hw);
+    req.toggle = current_compensation_toggle(hw);
     req.klippy_socket = facts.socket_path;
     // A print started from another client between two steps owns the printer.
     req.motion_blocked = []() {
@@ -278,10 +332,13 @@ void MotorRipplePanel::begin_with_facts(const calibration::LiveSweepFacts& facts
 
     // The limits a run must put back, read now rather than from config: a
     // slicer's SET_VELOCITY_LIMIT may already have changed them.
-    const json objects = {
+    json objects = {
         {"toolhead", json::array({"axis_minimum", "axis_maximum", "max_velocity", "max_accel",
                                   "minimum_cruise_ratio", "max_accel_to_decel", "position"})},
         {"gcode_move", json::array({"homing_origin"})}};
+    for (const auto& obj : motion_envelope::required_status_objects(hw.printer_objects())) {
+        objects[obj] = nullptr;
+    }
     client->send_jsonrpc(
         "printer.objects.query", json{{"objects", objects}},
         lifetime_.bg_cb(
@@ -294,15 +351,8 @@ void MotorRipplePanel::begin_with_facts(const calibration::LiveSweepFacts& facts
                     fail(lv_tr("The printer did not report its toolhead limits."));
                     return;
                 }
-                const json* lo = member(th, "axis_minimum");
-                const json* hi = member(th, "axis_maximum");
                 auto& p = req.plan;
-                p.x_min = array_at(lo, 0);
-                p.y_min = array_at(lo, 1);
-                p.x_max = array_at(hi, 0);
-                p.y_max = array_at(hi, 1);
-                p.max_z = array_at(hi, 2);
-                p.has_xy_limits = lo && hi && p.x_max > p.x_min && p.y_max > p.y_min;
+                calibration::ripple::read_sweep_limits(*status, p);
                 p.current_z = array_at(member(th, "position"), 2);
                 p.origin_x = array_at(origin, 0);
                 p.origin_y = array_at(origin, 1);
@@ -429,7 +479,7 @@ void MotorRipplePanel::on_done(const ripple::SweepResult& result) {
     }
     set_text(summary_text_, summary);
     IMoonrakerAPI* api = get_moonraker_api();
-    const auto toggle = api ? stepper_resonance_cal::compensation_toggle(api->hardware())
+    const auto toggle = api ? current_compensation_toggle(api->hardware())
                             : stepper_resonance_cal::CompensationToggle{};
     set_text(reduction_text_,
              result.compensated_sweeps.empty()

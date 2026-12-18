@@ -19,10 +19,10 @@ Key properties:
 | File | Purpose |
 |------|---------|
 | `include/config.h` | Config class: `df()`, CRUD methods, `slugify()`, `kCurrentConfigVersion` |
-| `src/system/config.cpp` | Config v4 schema, multi-printer CRUD |
-| `src/system/config_migrations.cpp` | `normalize_versionless_document()` |
-| `include/application.h` | `switch_printer()`, `add_printer_via_wizard()`, `cancel_add_printer_wizard()`, soft restart state |
-| `src/application/application.cpp` | Soft restart lifecycle: `tear_down_printer_state()`, `init_printer_state()` |
+| `src/settings/config.cpp` | Config v4 schema, multi-printer CRUD |
+| `src/settings/config_migrations.cpp` | `normalize_versionless_document()` |
+| `include/printer_session.h` | `PrinterSession`: `switch_printer()`, `add_printer_via_wizard()`, `cancel_add_printer_wizard()`, soft restart state |
+| `src/application/printer_session.cpp` | Soft restart lifecycle: `PrinterSession::tear_down_printer_state()`, `PrinterSession::rebuild()` |
 | `include/ui_printer_switch_menu.h` | `PrinterSwitchMenu` context menu (extends `ContextMenu`) |
 | `src/ui/printers/ui_printer_switch_menu.cpp` | Navbar badge popup: printer list, checkmark active, add button |
 | `include/ui_printer_list_overlay.h` | `PrinterListOverlay` (extends `OverlayBase`) |
@@ -114,7 +114,7 @@ The badge appears when `show_printer_switcher` is non-zero.
       "fans": { "part": "fan", "hotend": "heater_fan hotend_fan" },
       "leds": { "strip": "", "selected": [] },
       "default_macros": { ... },
-      "hardware": { "optional": [], "expected": [], "last_snapshot": {} },
+      "hardware": { "inventory": {} },
       "filament": { ... },
       "panel_widgets": { ... },
       "printer_image": "shipped:voron-v2"
@@ -242,7 +242,7 @@ Switching printers performs a "soft restart" -- the LVGL display stays alive, bu
 20. Delete LVGL widget tree (lv_obj_delete on app_layout)
 ```
 
-### init_printer_state() (Steps 1-10)
+### PrinterSession::rebuild() (Steps 1-10)
 
 ```
  1. Reinitialize UpdateQueue (before moonraker - background threads need the queue)
@@ -280,7 +280,7 @@ User taps navbar printer badge
     1. Set re-entrancy guard
     2. Config::set_active_printer(printer_id) + save
     3. tear_down_printer_state()
-    4. init_printer_state()
+    4. PrinterSession::rebuild()
     5. Navigate to Home panel
     6. Show toast: "Connected to {printer_name}"
     7. Clear re-entrancy guard
@@ -296,6 +296,16 @@ PrinterListOverlay::handle_switch_printer()
 
 ---
 
+## Printers Dashboard
+
+The navbar printer badge opens the Printers dashboard (`PrinterDashboardOverlay`, `src/ui/printers/ui_printer_dashboard_overlay.cpp`) on every build but ESP32, which keeps the switcher menu. It shows each configured printer as a tile (camera frame, or the printer's picture) or a row, attention-first, and a tap switches to that printer.
+
+- **Watching:** while the overlay is active, each printer has a `PrinterPeek` (`src/printer/printer_peek.cpp`) over its own watch-only client (`MoonrakerManager::create_watch_client`). A watch-only client writes nothing global: no PrinterState, telemetry connection state or lost-connection notice. Deactivating the overlay destroys every peek, so a printer switch starts with no peer connections open.
+- **Model:** `include/printer_dashboard_model.h` holds the pure rules: status deltas, tile state, order, grid fit and tile text. Its cases are `[printer-dashboard]`; the peek's are `[printer-peek]`.
+- **Cameras:** one `CameraView::start_feed` per visible tile, at most 10 fps, paused while the display sleeps, and retried 30 s after a stream gives up.
+- **Saved state:** `/dashboard/view` (tiles or rows), `/printers/<id>/dashboard_last_seen` (written when the overlay closes), and the `start_on_dashboard` setting, which opens the dashboard at startup when more than one printer is set up.
+- **Dev:** `HELIX_MOCK_DASHBOARD_REAL=1` watches the configured real printers from a `--test` session (`MOCK_ENVIRONMENT_VARIABLES.md`).
+
 ## Add Printer Flow
 
 ```
@@ -308,7 +318,7 @@ User taps "+ Add Printer" (in PrinterSwitchMenu or PrinterListOverlay)
     5. Set as active printer, save config
     6. tear_down_printer_state()
     7. Register cancel callback (cancel_add_printer_wizard)
-    8. init_printer_state()
+    8. PrinterSession::rebuild()
        └── is_wizard_required() returns true → wizard launches
     9. Clear re-entrancy guard
 ```
@@ -332,7 +342,7 @@ cancel_add_printer_wizard()
   4. Defer via queue_update (inside click handler):
      a. Clear wizard state
      b. tear_down_printer_state()
-     c. init_printer_state()
+     c. PrinterSession::rebuild()
      d. Navigate to Home
 ```
 
@@ -381,7 +391,7 @@ if (data["printers"].size() <= 1) {
 Visibility is driven by the `show_printer_switcher` user setting (toggled from
 Settings > Connection > Printers). Entry points:
 - **Navbar printer badge** (`nav_printer_badge`) -- gated on the `show_printer_switcher` subject
-- **Printer Manager > Manage Printers** header button (`action_button`) -- always present in the Printer Manager overlay
+- **Printer Manager > Manage Printers** header button (`btn_manage_printers`) -- always present in the Printer Manager overlay
 
 The `show_printer_switcher` setting persists to `/printers/show_printer_switcher` in config
 (default false) and is mirrored into an LVGL subject by `SettingsManager`.
@@ -550,7 +560,7 @@ The list is repopulated on every `on_activate()` to reflect config changes.
 
 ### PrinterManagerOverlay (Manage Printers Button)
 
-The Printer Manager overlay's header bar carries a "Manage Printers" action button (`action_button` in landscape, the icon-only `action_icon_button` in portrait; both call `pm_manage_printers_clicked`). Clicking it opens the `PrinterListOverlay`.
+The Printer Manager overlay's header bar carries a "Manage Printers" action button (`btn_manage_printers`, a `header_action` calling `pm_manage_printers_clicked` that folds to its icon on small and narrow portrait screens). Clicking it opens the `PrinterListOverlay`.
 
 ---
 

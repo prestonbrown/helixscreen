@@ -57,6 +57,16 @@ sudo ufw status
 sudo ufw allow 7125/tcp
 ```
 
+### "Moonraker Isn't Running"
+
+**What it means:** HelixScreen runs on the printer, and Moonraker, the service it talks to the printer through, has stopped and is not coming back on its own. The usual cause is the printer running out of memory: the system stops a large process to free some, and Moonraker is often the one it picks. HelixScreen shows this after the connection has been down for about a minute, and never in the first few minutes after the printer starts. A print that was running keeps running: Klipper prints on its own. If you close the dialog, it stays closed until the connection comes back.
+
+**What to do:** tap **Restart Moonraker**. HelixScreen restarts the service and reconnects once it answers. If the dialog offers only **Reconnect**, HelixScreen has no way to restart Moonraker on this printer (Adventurer 5M and AD5X firmwares, a Snapmaker U1 whose HelixScreen comes with the Extended Firmware, a host running more than one Moonraker, or a system that does not allow it): turn the printer off and on again.
+
+When HelixScreen runs on a different machine from the printer, the same title means that machine answered but nothing listens on Moonraker's port. HelixScreen cannot restart a service on another machine, so restart Moonraker there (from Mainsail or Fluidd, `sudo systemctl restart moonraker` over SSH) or turn the printer off and on again.
+
+If Moonraker keeps stopping, send a debug bundle: it records the out-of-memory reports that show which process was stopped and why.
+
 ### Login Required, or "Unauthorized" everywhere
 
 **Symptoms:**
@@ -317,6 +327,8 @@ If Klipper shuts down, hits an error, or loses contact with the printer's contro
 | **Restart Klipper** | Performs a soft restart of Klipper, it reloads your configuration and reconnects to the printer without power-cycling anything. | The quickest first thing to try after a **Printer Shutdown** or **Printer Error**. Good when nothing physical is wrong and you just need Klipper to come back to a ready state. |
 | **Firmware Restart** | Does everything Restart Klipper does, and also resets the printer's control board (MCU) firmware. | Use when a plain Restart Klipper isn't enough, for example after fixing a configuration error, or when the control board itself shut down or lost communication. |
 | **X** (top right) | Closes the dialog without doing anything. The printer stays exactly as it was, still shut down, errored, or disconnected. | When you want to read logs, check wiring, or fix a config file first, and you'll restart afterward. Closing it does **not** fix anything on its own. |
+
+**What the message says.** For the errors HelixScreen recognizes, the dialog's title is a short plain-language summary, such as "The printer's computer fell behind" for Klipper's `Timer too close`. Under it come what went wrong, what to do about it, and then Klipper's own message, word for word, so you can still search for it or paste it into a support thread. HelixScreen recognizes Klipper's and Kalico's common errors, and on FlashForge printers the extra messages ZMOD, Forge-X and OpenCreator add. An error it doesn't recognize is shown in Klipper's own words. The same summary is used for the print's stop reason, and error pop-ups during a print read the same way: the summary as the title, then the cause and the fix. For a configuration error, Klipper's message stays underneath because it names the setting or file to correct.
 
 > **Note:** When the printer is fully disconnected, HelixScreen can't send restart commands to it, so the restart buttons are hidden and only the **X** that closes the dialog is left. Once the connection comes back, the restart buttons return.
 

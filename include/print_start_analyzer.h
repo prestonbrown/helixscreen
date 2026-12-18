@@ -27,6 +27,7 @@
 #include <map>
 #include <set>
 #include <string>
+#include <string_view>
 #include <vector>
 
 // Forward declarations
@@ -34,9 +35,7 @@
 namespace helix {
 class IMoonrakerAPI;
 
-// ============================================================================
 // Utility Functions
-// ============================================================================
 
 /**
  * @brief Get the correct file path from FileInfo for subdirectory support
@@ -52,9 +51,7 @@ class IMoonrakerAPI;
     return file.path.empty() ? file.filename : file.path;
 }
 
-// ============================================================================
 // Data Structures
-// ============================================================================
 
 /**
  * @brief Alias for OperationCategory
@@ -89,7 +86,7 @@ struct PrintStartOperation {
  * @brief Result of analyzing a PRINT_START macro
  */
 struct PrintStartAnalysis {
-    // === Macro Discovery ===
+    // Macro Discovery
     bool found = false;     ///< A print start macro was found
     std::string macro_name; ///< Actual name found (e.g., "PRINT_START", "START_PRINT")
     /// Config file containing the macro (e.g., "macros.cfg"); empty when it was
@@ -101,18 +98,18 @@ struct PrintStartAnalysis {
     /// Some macro in the chain calls _HELIX_PLAN, so a plan is about to arrive.
     bool declares_plan = false;
 
-    // === Detected Operations ===
+    // Detected Operations
     std::vector<PrintStartOperation> operations;
 
-    // === Existing Parameters ===
+    // Existing Parameters
     std::vector<std::string> known_params; ///< e.g., ["BED", "EXTRUDER", "CHAMBER"]
 
-    // === Controllability ===
+    // Controllability
     bool is_controllable = false;  ///< At least one op has skip param
     size_t controllable_count = 0; ///< How many ops are already controllable
     size_t total_ops_count = 0;    ///< Total detected operations
 
-    // === Helper Methods ===
+    // Helper Methods
 
     /**
      * @brief Check if a specific operation category was detected
@@ -124,15 +121,17 @@ struct PrintStartAnalysis {
      */
     [[nodiscard]] const PrintStartOperation* get_operation(PrintStartOpCategory category) const;
 
+    /// Some macro the print start macro runs, itself included, is @p name
+    /// (case-insensitive). Only macros the printer defines are followed.
+    [[nodiscard]] bool calls_macro(std::string_view name) const;
+
     /**
      * @brief Generate a summary string for logging/debugging
      */
     [[nodiscard]] std::string summary() const;
 };
 
-// ============================================================================
 // PrintStartAnalyzer Class
-// ============================================================================
 
 /**
  * @brief Analyzes PRINT_START macros to detect controllable operations
@@ -197,7 +196,7 @@ class PrintStartAnalyzer {
     /// The config file Klipper starts reading from.
     static constexpr const char* kRootConfigFile = "printer.cfg";
 
-    // === Static Parsing Methods (for unit testing) ===
+    // Static Parsing Methods (for unit testing)
 
     /**
      * @brief Parse macro gcode to detect operations
@@ -222,7 +221,7 @@ class PrintStartAnalyzer {
     /// How many macro calls deep analyze() follows from the print start macro.
     static constexpr int kMaxFollowDepth = 8;
 
-    // === Macro Name Candidates (public for helper functions) ===
+    // Macro Name Candidates (public for helper functions)
     static constexpr const char* kMacroNames[] = {"PRINT_START", "START_PRINT", "_PRINT_START",
                                                   "_START_PRINT"};
     static constexpr size_t kMacroNamesCount = 4;
@@ -231,7 +230,7 @@ class PrintStartAnalyzer {
                                                      "_END_PRINT"};
 
   private:
-    // === Parsing Helpers ===
+    // Parsing Helpers
 
     /**
      * @brief Detect operations in macro gcode

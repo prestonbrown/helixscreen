@@ -11,9 +11,9 @@
 #   make PLATFORM_TARGET=pi32-fbdev  # Cross-compile for Pi (armhf, fbdev fallback)
 #   make PLATFORM_TARGET=pi-both  # Pi 64-bit: compile once, link DRM + fbdev
 #   make PLATFORM_TARGET=pi32-both  # Pi 32-bit: compile once, link DRM + fbdev
-#   make PLATFORM_TARGET=ad5m  # Cross-compile for Adventurer 5M (armv7-a, bundled toolchain)
+#   make PLATFORM_TARGET=armv7 # One armv7-a binary for the Adventurer 5M and Centauri Carbon 1
+#                              # (`ad5m` and `cc1` are spellings of it)
 #   make PLATFORM_TARGET=ad5m-br # Adventurer 5M via buildroot-provided toolchain (kmod)
-#   make PLATFORM_TARGET=cc1   # Cross-compile for Centauri Carbon 1 (armv7-a)
 #   make PLATFORM_TARGET=mips  # Cross-compile for MIPS32 devices (K1)
 #   make PLATFORM_TARGET=k1    # Alias for mips (Creality K1 series)
 #   make PLATFORM_TARGET=ad5x  # Cross-compile for FlashForge AD5X (mips)
@@ -29,8 +29,7 @@
 #   make pi32-docker           # Docker-based Pi build (32-bit, DRM+GLES)
 #   make pi32-fbdev-docker     # Docker-based Pi build (32-bit, fbdev fallback)
 #   make pi32-all-docker       # Docker-based Pi build (both 32-bit variants)
-#   make ad5m-docker           # Docker-based AD5M build
-#   make cc1-docker            # Docker-based CC1 build
+#   make armv7-docker          # Docker-based AD5M + CC1 build (ad5m-docker, cc1-docker)
 #   make k1-docker             # Docker-based K1/MIPS build
 #   make ad5x-docker           # Docker-based AD5X/MIPS build
 #   make creator5-docker       # Docker-based Creator 5 Pro/MIPS build (unified mips image)
@@ -41,9 +40,7 @@
 #   make x86-all-docker        # Docker-based x86_64 build (both variants)
 #   make x86-desktop-docker    # Docker-based x86_64 desktop build (SDL window)
 
-# =============================================================================
 # Docker Build Configuration
-# =============================================================================
 
 # NPROC_DOCKER_RUN: Number of parallel jobs for Docker builds
 # Capped at 8 to prevent resource exhaustion in containerized environments
@@ -51,9 +48,7 @@
 _NPROC_HOST := $(shell nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4)
 NPROC_DOCKER_RUN ?= $(shell echo $$(($(_NPROC_HOST) > 8 ? 8 : $(_NPROC_HOST))))
 
-# =============================================================================
 # Target Platform Definitions
-# =============================================================================
 
 # musl gives every thread 128 KiB unless the binary's PT_GNU_STACK asks for more
 # (musl >= 1.1.21; K1 ships 1.2.4, K2 1.2.5), and the Moonraker callbacks run on
@@ -66,9 +61,7 @@ MUSL_THREAD_STACK_LDFLAGS := -Wl,-z,stack-size=1048576
 PLATFORM_TARGET ?= native
 
 ifeq ($(PLATFORM_TARGET),pi)
-    # -------------------------------------------------------------------------
     # Raspberry Pi (Mainsail OS) - aarch64 / ARM64
-    # -------------------------------------------------------------------------
     CROSS_COMPILE ?= aarch64-linux-gnu-
     TARGET_ARCH := aarch64
     TARGET_TRIPLE := aarch64-linux-gnu
@@ -104,10 +97,8 @@ ifeq ($(PLATFORM_TARGET),pi)
     ENABLE_EGL_RUNG := yes
 
 else ifeq ($(PLATFORM_TARGET),pi-fbdev)
-    # -------------------------------------------------------------------------
     # Raspberry Pi (aarch64) - fbdev only, no GL dependencies
     # Fallback for systems without EGL/GLES2/GBM libraries.
-    # -------------------------------------------------------------------------
     CROSS_COMPILE ?= aarch64-linux-gnu-
     TARGET_ARCH := aarch64
     TARGET_TRIPLE := aarch64-linux-gnu
@@ -128,11 +119,9 @@ else ifeq ($(PLATFORM_TARGET),pi-fbdev)
     FONT_TIERS := all
 
 else ifeq ($(PLATFORM_TARGET),pi-both)
-    # -------------------------------------------------------------------------
     # Raspberry Pi (aarch64) - Dual-link mode: compile once, link DRM + fbdev
     # Produces both build/pi/bin/helix-screen (DRM) and build/pi-fbdev/bin/helix-screen (fbdev)
     # in a single compilation pass. Used by CI to cut build time in half.
-    # -------------------------------------------------------------------------
     CROSS_COMPILE ?= aarch64-linux-gnu-
     TARGET_ARCH := aarch64
     TARGET_TRIPLE := aarch64-linux-gnu
@@ -152,9 +141,7 @@ else ifeq ($(PLATFORM_TARGET),pi-both)
     ENABLE_EGL_RUNG := yes
 
 else ifeq ($(PLATFORM_TARGET),pi32)
-    # -------------------------------------------------------------------------
     # Raspberry Pi 32-bit (MainsailOS armhf) - armv7-a hard-float
-    # -------------------------------------------------------------------------
     # For 32-bit Raspberry Pi OS / MainsailOS (armv7l).
     # Covers Pi 2/3/4/5 running 32-bit userland.
     # Same strategy as 64-bit Pi: dynamic linking, static OpenSSL, DRM display.
@@ -184,10 +171,8 @@ else ifeq ($(PLATFORM_TARGET),pi32)
     ENABLE_EGL_RUNG := yes
 
 else ifeq ($(PLATFORM_TARGET),pi32-fbdev)
-    # -------------------------------------------------------------------------
     # Raspberry Pi 32-bit (armhf) - fbdev only, no GL dependencies
     # Fallback for systems without EGL/GLES2/GBM libraries.
-    # -------------------------------------------------------------------------
     CROSS_COMPILE ?= arm-linux-gnueabihf-
     TARGET_ARCH := armv7-a
     TARGET_TRIPLE := arm-linux-gnueabihf
@@ -208,11 +193,9 @@ else ifeq ($(PLATFORM_TARGET),pi32-fbdev)
     FONT_TIERS := all
 
 else ifeq ($(PLATFORM_TARGET),pi32-both)
-    # -------------------------------------------------------------------------
     # Raspberry Pi 32-bit (armhf) - Dual-link mode: compile once, link DRM + fbdev
     # Produces both build/pi32/bin/helix-screen (DRM) and build/pi32-fbdev/bin/helix-screen (fbdev)
     # in a single compilation pass. Used by CI to cut build time in half.
-    # -------------------------------------------------------------------------
     CROSS_COMPILE ?= arm-linux-gnueabihf-
     TARGET_ARCH := armv7-a
     TARGET_TRIPLE := arm-linux-gnueabihf
@@ -233,15 +216,16 @@ else ifeq ($(PLATFORM_TARGET),pi32-both)
     PI_DUAL_LINK := yes
     ENABLE_EGL_RUNG := yes
 
-else ifeq ($(PLATFORM_TARGET),ad5m)
-    # -------------------------------------------------------------------------
-    # Flashforge Adventurer 5M - Cortex-A7 (armv7-a hard-float)
-    # Specs: 800x480 display, 110MB RAM, glibc 2.25
-    # -------------------------------------------------------------------------
+else ifneq ($(filter armv7 ad5m cc1,$(PLATFORM_TARGET)),)
+    # Unified armv7 build - ONE binary for the Flashforge Adventurer 5M and the
+    # Elegoo Centauri Carbon 1 (both Cortex-A7, armv7-a hard-float, fbdev, evdev
+    # touch). `armv7`, `ad5m` and `cc1` are three spellings of this one target;
+    # the board is told apart at runtime (helix::board::resolve: an OpenCentauri
+    # COSMOS host is the CC1), never at compile time.
+    # Specs: AD5M 800x480, 110MB RAM, glibc 2.25; CC1 480x272, 112MB RAM, glibc 2.23.
     # FULLY STATIC BUILD: Link everything statically to avoid glibc version
-    # conflicts. The ARM toolchain's sysroot has glibc 2.33 symbols, but AD5M
-    # only has glibc 2.25. Static linking sidesteps this entirely.
-    # Trade-off: Larger binary (~5-8MB vs ~2MB) but guaranteed compatibility.
+    # conflicts. The ARM toolchain's sysroot has glibc 2.33 symbols, and the boards
+    # ship 2.25 (AD5M) and 2.23 (CC1). Static linking makes both irrelevant.
     CROSS_COMPILE ?= arm-none-linux-gnueabihf-
     TARGET_ARCH := armv7-a
     TARGET_TRIPLE := arm-none-linux-gnueabihf
@@ -251,18 +235,24 @@ else ifeq ($(PLATFORM_TARGET),ad5m)
     # -ffunction-sections/-fdata-sections: Allow linker to remove unused sections
     # -Wno-error=conversion: LVGL headers have int32_t->float conversions that GCC flags
     # -DHELIX_RELEASE_BUILD: Disables debug features like LV_USE_ASSERT_STYLE
-    # NOTE: AD5M framebuffer is 32bpp (ARGB8888), as is lv_conf.h (LV_COLOR_DEPTH=32)
+    # NOTE: both panels' framebuffers are 32bpp, but lv_conf.h builds every
+    # constrained fbdev target at LV_COLOR_DEPTH=16 (RGB565). The two depths
+    # differ on purpose; do not "fix" one to match the other.
     # -funwind-tables: Emit ARM unwind info (.ARM.exidx) so backtrace() can walk
     # the full call stack in crash reports. ~5-10% code size, zero runtime cost.
+    # It is also required for C++ exception unwinding while libstdc++/libhv/openssl
+    # (which throw) are statically linked; -fno-unwind-tables gives zero delta
+    # because the tables come from libstdc++.
     TARGET_CFLAGS := -march=armv7-a -mfpu=neon-vfpv4 -mfloat-abi=hard -mtune=cortex-a7 \
         -Os -flto -ffunction-sections -fdata-sections -funwind-tables \
-        -Wno-error=conversion -Wno-error=sign-conversion -DHELIX_RELEASE_BUILD -DHELIX_PLATFORM_AD5M
+        -Wno-error=conversion -Wno-error=sign-conversion -DHELIX_RELEASE_BUILD -DHELIX_PLATFORM_ARMV7
     # Feature gates are set as MAKE VARIABLES, never as -D in TARGET_CFLAGS.
     # mk/cross.mk is included at Makefile:284, well before the `?= 1` defaults,
     # so `:=` here wins and exactly one -D is emitted. A -DHELIX_HAS_X=0 in
     # TARGET_CFLAGS silently does NOTHING: the gate block appends its own
     # -DHELIX_HAS_X=1 afterwards and the last -D on the command line wins.
-    HELIX_HAS_LABEL_PRINTER := 0
+    # Neither board has a vendor AMS. AFC/Happy Hare stay ON (user-installable),
+    # and so does the label printer.
     HELIX_HAS_CFS := 0
     HELIX_HAS_IFS := 0
     HELIX_HAS_ACE := 0
@@ -271,26 +261,43 @@ else ifeq ($(PLATFORM_TARGET),ad5m)
     # -Wl,--gc-sections: Remove unused sections during linking (works with -ffunction-sections)
     # -flto: Must match compiler flag for LTO to work
     # -static: Fully static binary - no runtime dependencies on system libs
-    # This avoids glibc version mismatch (binary needs 2.33, system has 2.25)
     # -lstdc++fs: Required for std::experimental::filesystem on GCC 10.x
-    # -u pthread_join/-u pthread_detach: libstdc++'s thread.o references both
-    # weakly, and ld does not extract an archive member to satisfy a weak
-    # undefined symbol. Without a strong reference they stay unresolved, ld
-    # rewrites each call site to nop.w, and std::thread::join()/detach() fall
-    # through to __throw_system_error carrying the pthread_t handle as the
-    # error code instead of joining. Listing -lpthread does not prevent this.
+    # -u pthread_*: libstdc++ reaches pthread through weak
+    # references (std::thread's join and detach, std::shared_mutex's
+    # try_lock/try_lock_shared, ~condition_variable's pthread_cond_destroy),
+    # and ld does not extract an archive member to satisfy a weak undefined
+    # symbol. glibc before 2.34 keeps libpthread in its own archive, so a
+    # function nothing references strongly stays unresolved and ld rewrites
+    # each call to nop.w: join() throws instead of joining, and a shared_mutex
+    # try_lock "succeeds" without locking, so the real unlock leaves phantom
+    # readers that hang the next wrlock forever (#2252). Each -u is a strong
+    # reference that makes ld extract the function: every pthread entry point
+    # libstdc++ names weakly behind a std:: primitive (thread, shared_mutex,
+    # shared_timed_mutex, timed_mutex, condition_variable). --whole-archive
+    # -lpthread cannot do it here: the link names libpthread.a a second time,
+    # and its members collide with themselves.
+    # check_static_pthread_symbols.sh (STATIC_PTHREAD_CHECK, at `symbols`)
+    # fails the build when one is missing.
     TARGET_LDFLAGS := -Wl,--gc-sections -flto -static -lstdc++fs \
-                      -Wl,-u,pthread_join -Wl,-u,pthread_detach
+                      -Wl,-u,pthread_join -Wl,-u,pthread_detach \
+                      -Wl,-u,pthread_rwlock_tryrdlock -Wl,-u,pthread_rwlock_trywrlock \
+                      -Wl,-u,pthread_rwlock_timedrdlock -Wl,-u,pthread_rwlock_timedwrlock \
+                      -Wl,-u,pthread_rwlock_clockrdlock -Wl,-u,pthread_rwlock_clockwrlock \
+                      -Wl,-u,pthread_mutex_timedlock -Wl,-u,pthread_mutex_clocklock \
+                      -Wl,-u,pthread_cond_destroy
+    STATIC_PTHREAD_CHECK := yes
     # SSL enabled for HTTPS/WSS support with Moonraker
     ENABLE_SSL := yes
     DISPLAY_BACKEND := fbdev
     ENABLE_SDL := no
     ENABLE_GLES_3D := no
-    # AD5M: 110 MB total over a disk-backed swap file. Measured with a saver drawing:
-    # zero Klipper major faults across 730 s, and no detectable RSS cost.
+    # Both boards were measured with a saver drawing. AD5M (110 MB over a disk-backed
+    # swap file): zero Klipper major faults across 730 s and no detectable RSS cost.
+    # CC1 (114 MB, zram swap): Klipper faulted at 0.247/s against 0.251/s for the same
+    # binary restarted without one, so the load is the restart, not the saver.
     ENABLE_SCREENSAVER := yes
     ENABLE_EVDEV := yes
-    BUILD_SUBDIR := ad5m
+    BUILD_SUBDIR := armv7
     # Mock backends are dev/test scaffolding. The Makefile defaults ENABLE_MOCKS
     # to yes, so without this override the shipped binary would carry the full
     # mock Moonraker client. mk/cross.mk is included before the Makefile's `?=`,
@@ -299,19 +306,36 @@ else ifeq ($(PLATFORM_TARGET),ad5m)
     ENABLE_MOCKS := no
     # Strip binary for size on memory-constrained device
     STRIP_BINARY := yes
-    FONT_TIERS := medium large
+    # The AD5M's 800x480 panel selects medium and large, the CC1's 480x272 micro
+    # and tiny. The four together link the same font set as medium and large alone
+    # (measured: 16,793,512 bytes stripped either way), so the CC1's tiers cost
+    # the AD5M nothing.
+    FONT_TIERS := micro tiny medium large
+    # HELIX_LANG filter (mk/translations.mk) is available here but NOT set —
+    # users must be able to pick any of the 9 shipped locales at runtime. When
+    # the runtime-loaded translation .bin infrastructure lands, we can ship
+    # English compiled-in + all others on disk and get the ~500 KB win back.
 
 else ifeq ($(PLATFORM_TARGET),ad5m-br)
-    # -------------------------------------------------------------------------
     # Flashforge Adventurer 5M - buildroot-compat variant for AD5M Klipper Mod
-    # integration. Parallels `ad5m` but:
+    # integration. Parallels `armv7` but:
+    #   - Builds for the AD5M alone, so it keeps the compile-time "ad5m" platform
+    #     key and board: Klipper Mod runs it in a chroot where the runtime probe's
+    #     markers need not be visible, and a miss would cost the AD5M's touch fit,
+    #     state paths, updates and rollback
     #   - Expects CROSS_COMPILE from caller (buildroot's arm-buildroot-linux-gnueabihf-)
     #   - No -static (buildroot links dynamically against its sysroot)
     #   - No strip (buildroot strips target binaries itself)
     #   - Dynamic OpenSSL (buildroot ships libssl; no static-link needed)
-    # All other CPU tuning, size optimizations, and asset gates match `ad5m`.
-    # -------------------------------------------------------------------------
-    # CROSS_COMPILE is NOT defaulted here — buildroot passes it via TARGET_CONFIGURE_OPTS.
+    # All other CPU tuning, size optimizations, and asset gates match `armv7`;
+    # it keeps the AD5M's own font tiers and no label printer.
+    # CROSS_COMPILE is NOT defaulted here. Buildroot's TARGET_CONFIGURE_OPTS hands
+    # over CC/CXX and never CROSS_COMPILE, so a cross CC (…-gcc) supplies the
+    # prefix; without one the build would take the host branch (host include
+    # paths, desktop flags) for an ARM target.
+    ifeq ($(CROSS_COMPILE),)
+        CROSS_COMPILE := $(patsubst %gcc,%,$(filter %-gcc,$(lastword $(CC))))
+    endif
     TARGET_ARCH := armv7-a
     TARGET_TRIPLE := arm-buildroot-linux-gnueabihf
     TARGET_CFLAGS := -march=armv7-a -mfpu=neon-vfpv4 -mfloat-abi=hard -mtune=cortex-a7 \
@@ -329,90 +353,20 @@ else ifeq ($(PLATFORM_TARGET),ad5m-br)
     DISPLAY_BACKEND := fbdev
     ENABLE_SDL := no
     ENABLE_GLES_3D := no
-    # Same board as ad5m, so it carries savers on the same evidence.
+    # Same board as the armv7 AD5M, so it carries savers on the same evidence.
     ENABLE_SCREENSAVER := yes
     ENABLE_EVDEV := yes
     BUILD_SUBDIR := ad5m-br
-    # Matches the `ad5m` target's size treatment (see its ENABLE_MOCKS block).
+    # Matches the `armv7` target's size treatment (see its ENABLE_MOCKS block).
     ENABLE_MOCKS := no
     # No strip — buildroot strips target binaries itself
     STRIP_BINARY := no
     FONT_TIERS := medium large
 
-else ifeq ($(PLATFORM_TARGET),cc1)
-    # -------------------------------------------------------------------------
-    # Elegoo Centauri Carbon 1 - Allwinner R528 (armv7-a Cortex-A7)
-    # Specs: 480x272 display, 112MB RAM, glibc 2.23
-    # -------------------------------------------------------------------------
-    # FULLY STATIC BUILD: Same strategy as AD5M. Link everything statically to
-    # avoid glibc version conflicts. CC1 has glibc 2.23 (even older than AD5M's
-    # 2.25), making static linking essential.
-    # Trade-off: Larger binary (~5-8MB vs ~2MB) but guaranteed compatibility.
-    CROSS_COMPILE ?= arm-none-linux-gnueabihf-
-    TARGET_ARCH := armv7-a
-    TARGET_TRIPLE := arm-none-linux-gnueabihf
-    # Memory-optimized build flags (same as AD5M — similar hardware constraints):
-    # -Os: Optimize for size (vs -O2 for speed)
-    # -flto: Link-Time Optimization for dead code elimination
-    # -ffunction-sections/-fdata-sections: Allow linker to remove unused sections
-    # -Wno-error=conversion: LVGL headers have int32_t->float conversions that GCC flags
-    # -DHELIX_RELEASE_BUILD: Disables debug features like LV_USE_ASSERT_STYLE
-    # NOTE: the CC1 panel's framebuffer is 32bpp (simpledrm, 480x272), but lv_conf.h
-    # builds every constrained fbdev target, CC1 included, at LV_COLOR_DEPTH=16 (RGB565).
-    # The two depths differ on purpose; do not "fix" one to match the other.
-    # -funwind-tables: Emit ARM unwind info (.ARM.exidx) so backtrace() can walk
-    # the full call stack in crash reports. ~5-10% code size, zero runtime cost.
-    # NOTE: ALSO required for C++ exception unwinding — cannot be dropped while
-    # libstdc++/libhv/openssl (which throw) are statically linked. Attempting to
-    # strip via -fno-unwind-tables yielded zero delta (tables come from libstdc++).
-    TARGET_CFLAGS := -march=armv7-a -mfpu=neon-vfpv4 -mfloat-abi=hard -mtune=cortex-a7 \
-        -Os -flto -ffunction-sections -fdata-sections -funwind-tables \
-        -Wno-error=conversion -Wno-error=sign-conversion -DHELIX_RELEASE_BUILD -DHELIX_PLATFORM_CC1
-    # AMS: Centauri Carbon has no vendor AMS. AFC/Happy Hare stay ON (user-installable).
-    HELIX_HAS_CFS := 0
-    HELIX_HAS_IFS := 0
-    HELIX_HAS_ACE := 0
-    HELIX_HAS_QIDI := 0
-    HELIX_HAS_SNAPMAKER := 0
-    # -Wl,--gc-sections: Remove unused sections during linking (works with -ffunction-sections)
-    # -flto: Must match compiler flag for LTO to work
-    # -static: Fully static binary - no runtime dependencies on system libs
-    # This avoids glibc version mismatch (binary needs 2.33, system has 2.23)
-    # -lstdc++fs: Required for std::experimental::filesystem on GCC 10.x
-    # -u pthread_join/-u pthread_detach: libstdc++'s thread.o references both
-    # weakly, and ld does not extract an archive member to satisfy a weak
-    # undefined symbol. Without a strong reference they stay unresolved, ld
-    # rewrites each call site to nop.w, and std::thread::join()/detach() fall
-    # through to __throw_system_error carrying the pthread_t handle as the
-    # error code instead of joining. Listing -lpthread does not prevent this.
-    TARGET_LDFLAGS := -Wl,--gc-sections -flto -static -lstdc++fs \
-                      -Wl,-u,pthread_join -Wl,-u,pthread_detach
-    # SSL enabled for HTTPS/WSS support with Moonraker
-    ENABLE_SSL := yes
-    DISPLAY_BACKEND := fbdev
-    ENABLE_SDL := no
-    ENABLE_GLES_3D := no
-    # CC1: 114 MB total, zram swap. Measured with a saver drawing: Klipper faulted at
-    # 0.247/s against 0.251/s for the same binary restarted without one, so the load is
-    # the restart, not the saver.
-    ENABLE_SCREENSAVER := yes
-    ENABLE_EVDEV := yes
-    BUILD_SUBDIR := cc1
-    # Matches the `ad5m` target's size treatment (see its ENABLE_MOCKS block).
-    ENABLE_MOCKS := no
-    # Strip binary for size on memory-constrained device
-    STRIP_BINARY := yes
-    FONT_TIERS := micro tiny
-    # HELIX_LANG filter (mk/translations.mk) is available here but NOT set —
-    # users must be able to pick any of the 9 shipped locales at runtime. When
-    # the runtime-loaded translation .bin infrastructure lands, we can ship
-    # English compiled-in + all others on disk and get the ~500 KB win back.
-
 else ifneq ($(filter mips k1 ad5x,$(PLATFORM_TARGET)),)
-    # -------------------------------------------------------------------------
     # Unified MIPS32 build - ONE binary for the Creality K1 series, the
-    # FlashForge AD5X and the FlashForge Creator 5 Pro (all Ingenic
-    # XBurst2/X2600, 800x480-effective, fbdev, evdev touch). `mips`, `k1`
+    # FlashForge AD5X and the FlashForge Creator 5 Pro (Ingenic XBurst2: X2000E
+    # on the K1 series, X2600 on the AD5X and Creator 5 Pro; fbdev, evdev touch). `mips`, `k1`
     # and `ad5x` are three spellings of this one target, and `make creator5`
     # recurses into it; the board is told apart at runtime, never at compile
     # time.
@@ -422,8 +376,7 @@ else ifneq ($(filter mips k1 ad5x,$(PLATFORM_TARGET)),)
     # accept a nan2008 ELF (a static mips32r2/nan2008/fp64 probe ran on both,
     # 2026-09-17), so nan2008 - required by the AD5X - is the shared encoding,
     # and -march=mips32r2 is the shared ISA floor: the K1 advertises only
-    # mips32r2, so r5-only instructions are the one thing this build gives up
-    # relative to a dedicated AD5X target.
+    # mips32r2, so r5-only instructions are the one thing this build gives up.
     #
     # FULLY STATIC BUILD with the ct-ng musl toolchain (helixscreen/toolchain-mips:
     # GCC 13.2, musl 1.2.4, everything -mnan=2008 -mfp64). Static makes the target's
@@ -442,8 +395,9 @@ else ifneq ($(filter mips k1 ad5x,$(PLATFORM_TARGET)),)
     #   `syntax error: unexpected "("`)
     # -mfp64: full 64-bit FPU, matches both boards' FPU abiflags
     #
-    # Size optimization:
-    # -Os: Optimize for size
+    # Speed and size:
+    # -O2: the screensavers' per-pixel loops run about 40% faster than at -Os on XBurst2,
+    #   for a binary about 24% larger
     # -funwind-tables: Emit DWARF unwind info for crash backtrace quality
     # -fmerge-all-constants: Merge duplicate string/numeric constants
     # -fno-ident: Don't embed GCC version string
@@ -456,7 +410,7 @@ else ifneq ($(filter mips k1 ad5x,$(PLATFORM_TARGET)),)
     # for submodule builds even though final binary is static
     #
     TARGET_CFLAGS := -march=mips32r2 -mtune=mips32r2 -mnan=2008 -mfp64 \
-        -Os -flto=auto -ffunction-sections -fdata-sections \
+        -O2 -flto=auto -ffunction-sections -fdata-sections \
         -fno-omit-frame-pointer -funwind-tables \
         -fmerge-all-constants -fno-ident \
         -Wno-error=conversion -Wno-error=sign-conversion -DHELIX_RELEASE_BUILD -DHELIX_PLATFORM_MIPS
@@ -498,60 +452,9 @@ else ifneq ($(filter mips k1 ad5x,$(PLATFORM_TARGET)),)
     # ad5x: medium large). Panels differ per board, so both ends ship.
     FONT_TIERS := small medium large
 
-else ifeq ($(PLATFORM_TARGET),k1-dynamic)
-    # -------------------------------------------------------------------------
-    # Creality K1 Series - Dynamic Linking (Ingenic X2000E MIPS32r2)
-    # Specs: 480x800 panel used rotated, so 800x480 landscape (K1/K1C/K1Max and K2
-    # alike), 256MB RAM, glibc 2.29. Panel geometry of record is
-    # assets/config/platforms.json; these lines are a reader's summary of it.
-    # -------------------------------------------------------------------------
-    # DYNAMIC BUILD: Links against K1's native glibc 2.29 system libraries.
-    # Requires custom NaN2008+FP64 toolchain (built via crosstool-NG).
-    # Project-specific libraries (libhv, libnl, wpa) are statically linked.
-    # System libraries (libc, libstdc++, libm, etc.) are dynamically linked.
-    CROSS_COMPILE ?= mipsel-k1-linux-gnu-
-    TARGET_ARCH := mips32r2
-    TARGET_TRIPLE := mipsel-k1-linux-gnu
-    # NaN2008 + FP64 flags are critical for ABI compatibility with K1 firmware
-    # GCC 7.x is also pinned for ABI reasons: this build runs against the
-    # device's libstdc++ 6.0.24 (GCC 7.x). The static mips build has no such
-    # runtime, which is why it can move to a newer compiler.
-    # No LTO: GCC 7.5 static toolchain doesn't ship liblto_plugin.so
-    # -isystem include/compat: Filesystem shim — GCC 7 only has <experimental/filesystem>
-    # -funwind-tables: Emit DWARF unwind info so backtrace() can walk the full
-    # call stack in crash reports. Small code size cost, zero runtime cost.
-    TARGET_CFLAGS := -march=mips32r2 -mtune=mips32r2 -mnan=2008 -mfp64 \
-        -Os -ffunction-sections -fdata-sections -funwind-tables \
-        -fno-omit-frame-pointer \
-        -isystem include/compat \
-        -Wno-error=conversion -Wno-error=sign-conversion \
-        -DHELIX_RELEASE_BUILD -DHELIX_PLATFORM_K1
-    # AMS: CFS stays ON - see the mips block.
-    HELIX_HAS_IFS := 0
-    HELIX_HAS_ACE := 0
-    HELIX_HAS_QIDI := 0
-    HELIX_HAS_SNAPMAKER := 0
-    # Dynamic linking with NaN2008 dynamic linker
-    # NO -static flag! System libs resolved at runtime on the K1.
-    TARGET_LDFLAGS := -Wl,--gc-sections -Wl,-O2 -Wl,--as-needed \
-        -Wl,--dynamic-linker=/lib/ld-linux-mipsn8.so.1
-    ENABLE_SSL := yes
-    DISPLAY_BACKEND := fbdev
-    ENABLE_SDL := no
-    ENABLE_GLES_3D := no
-    # K1 dynamic: same board as k1/mips, so a saver is affordable. A running saver costs no
-    # detectable RSS, and the load gate measures CPU on the board and steps down.
-    ENABLE_SCREENSAVER := yes
-    ENABLE_EVDEV := yes
-    BUILD_SUBDIR := k1-dynamic
-    STRIP_BINARY := yes
-    FONT_TIERS := small medium
-
 else ifeq ($(PLATFORM_TARGET),k2)
-    # -------------------------------------------------------------------------
     # Creality K2 Series - Allwinner T113 / sun8iw20p1 (ARM Cortex-A7, dual-core)
     # Specs: 480x800 display (portrait), ~512MB RAM, glibc 2.29 rootfs (Tina Linux)
-    # -------------------------------------------------------------------------
     # FULLY STATIC BUILD with musl: Same proven strategy as K1 target.
     # Uses Bootlin's armv7-eabihf musl toolchain (32-bit ARM hard-float).
     #
@@ -598,10 +501,8 @@ else ifeq ($(PLATFORM_TARGET),k2)
     FONT_TIERS := large xlarge
 
 else ifeq ($(PLATFORM_TARGET),snapmaker-u1)
-    # -------------------------------------------------------------------------
     # Snapmaker U1 - Rockchip RK3562 ARM64 (aarch64)
     # Specs: 3.5" 480x320 32bpp display, 961MB RAM, Debian Trixie, glibc
-    # -------------------------------------------------------------------------
     # DRM backend with DRM keepalive: Platform hooks hold /dev/dri/card0 open
     # before killing the stock UI, preventing CRTC teardown. HelixScreen then
     # takes over as DRM master for proper double-buffered page flipping.
@@ -634,9 +535,7 @@ else ifeq ($(PLATFORM_TARGET),snapmaker-u1)
     FONT_TIERS := tiny small
 
 else ifeq ($(PLATFORM_TARGET),x86)
-    # -------------------------------------------------------------------------
     # x86_64 Debian SBCs - DRM/KMS display
-    # -------------------------------------------------------------------------
     # Native x86_64 build inside a Bullseye Docker container for glibc 2.31
     # compatibility. Same dynamic-linking strategy as Pi: system glibc,
     # static OpenSSL. Runs on both Debian Bullseye and Bookworm x86_64.
@@ -659,10 +558,8 @@ else ifeq ($(PLATFORM_TARGET),x86)
     FONT_TIERS := all
 
 else ifeq ($(PLATFORM_TARGET),x86-fbdev)
-    # -------------------------------------------------------------------------
     # x86_64 Debian SBCs - fbdev only, no GL dependencies
     # Fallback for systems without EGL/GLES2/GBM libraries.
-    # -------------------------------------------------------------------------
     CROSS_COMPILE :=
     TARGET_ARCH := x86_64
     TARGET_TRIPLE := x86_64-linux-gnu
@@ -682,11 +579,9 @@ else ifeq ($(PLATFORM_TARGET),x86-fbdev)
     FONT_TIERS := all
 
 else ifeq ($(PLATFORM_TARGET),x86-both)
-    # -------------------------------------------------------------------------
     # x86_64 Debian SBCs - Dual-link mode: compile once, link DRM + fbdev
     # Produces both build/x86/bin/helix-screen (DRM) and build/x86-fbdev/bin/helix-screen (fbdev)
     # in a single compilation pass. Used by CI to cut build time in half.
-    # -------------------------------------------------------------------------
     CROSS_COMPILE :=
     TARGET_ARCH := x86_64
     TARGET_TRIPLE := x86_64-linux-gnu
@@ -705,9 +600,7 @@ else ifeq ($(PLATFORM_TARGET),x86-both)
     PI_DUAL_LINK := yes
 
 else ifeq ($(PLATFORM_TARGET),x86-desktop)
-    # -------------------------------------------------------------------------
     # x86_64 Linux desktops - the app in an SDL window beside the user's desktop
-    # -------------------------------------------------------------------------
     # Its own compile, never a relink of x86-both: HELIX_DISPLAY_SDL selects
     # LV_USE_SDL in lv_conf.h, so every LVGL object differs from the DRM build.
     # Built in the same Bullseye container as x86. SDL2 comes from lib/sdl2 and
@@ -731,7 +624,6 @@ else ifeq ($(PLATFORM_TARGET),x86-desktop)
     FONT_TIERS := all
 
 else ifeq ($(PLATFORM_TARGET),yocto)
-    # -------------------------------------------------------------------------
     # Yocto / BitBake cross-build (OpenCentauri COSMOS → Centauri Carbon 1 today;
     # generic enough for any future Yocto machine/BSP).
     #
@@ -741,7 +633,6 @@ else ifeq ($(PLATFORM_TARGET),yocto)
     # conflict — the recipe's DEPENDS supplies every vendored library we'd
     # otherwise build from submodule (libhv, spdlog, fmt, alsa-lib, libdrm,
     # libusb, libnl, wpa-supplicant, etc.). See docs/devel/printers/ELEGOO_CENTAURI_CARBON_YOCTO.md.
-    # -------------------------------------------------------------------------
     # Bitbake passes CROSS_COMPILE=yocto- as a sentinel; clear it so the
     # prefix-based CC/CXX override below does not run (bitbake's CC already
     # has the full path + machine flags baked in).
@@ -767,9 +658,7 @@ else ifeq ($(PLATFORM_TARGET),yocto)
     YOCTO_BUILD := yes
 
 else ifeq ($(PLATFORM_TARGET),native)
-    # -------------------------------------------------------------------------
     # Native desktop build (macOS / Linux)
-    # -------------------------------------------------------------------------
     CROSS_COMPILE :=
     TARGET_ARCH := $(shell uname -m)
     TARGET_TRIPLE :=
@@ -781,7 +670,7 @@ else ifeq ($(PLATFORM_TARGET),native)
     BUILD_SUBDIR :=
 
 else
-    $(error Unknown PLATFORM_TARGET: $(PLATFORM_TARGET). Valid options: native, pi, pi32, x86, x86-desktop, ad5m, ad5m-br, cc1, mips, k1, ad5x, k1-dynamic, k2, snapmaker-u1, yocto)
+    $(error Unknown PLATFORM_TARGET: $(PLATFORM_TARGET). Valid options: native, pi, pi32, x86, x86-desktop, armv7, ad5m, ad5m-br, cc1, mips, k1, ad5x, k2, snapmaker-u1, yocto)
 endif
 
 # pi32 compiles against Debian armhf (armv7) headers, whose shared_ptr uses the
@@ -816,9 +705,7 @@ ifneq ($(filter pi pi-both pi32 pi32-both x86 x86-both,$(PLATFORM_TARGET)),)
     DLOPEN_GPU_LIBS := yes
 endif
 
-# =============================================================================
 # Cross-Compiler Configuration
-# =============================================================================
 
 ifneq ($(CROSS_COMPILE),)
     # Override compilers for cross-compilation
@@ -829,13 +716,6 @@ ifneq ($(CROSS_COMPILE),)
     STRIP := $(CROSS_COMPILE)strip
     RANLIB := $(CROSS_COMPILE)gcc-ranlib
     LD := $(CROSS_COMPILE)ld
-
-    # k1-dynamic: GCC 7.5 static toolchain doesn't ship liblto_plugin.so,
-    # so gcc-ar/gcc-ranlib fail. Use plain ar/ranlib (LTO is disabled anyway).
-    ifeq ($(PLATFORM_TARGET),k1-dynamic)
-        AR := $(CROSS_COMPILE)ar
-        RANLIB := $(CROSS_COMPILE)ranlib
-    endif
 
     # Re-apply ccache wrapping: the CC/CXX assignments above clobber the
     # ccache prefix the main Makefile sets (~line 143), so without this
@@ -877,9 +757,7 @@ ifneq ($(PLATFORM_TARGET),)
 endif
 endif
 
-# =============================================================================
 # Target-Specific Flags
-# =============================================================================
 
 ifdef TARGET_CFLAGS
     CFLAGS += $(TARGET_CFLAGS)
@@ -888,9 +766,7 @@ ifdef TARGET_CFLAGS
     SUBMODULE_CXXFLAGS += $(TARGET_CFLAGS)
 endif
 
-# =============================================================================
 # HELIX_MAX_FONT_TIER - compile-time maximum font tier linked for this platform
-# =============================================================================
 # Derived from FONT_TIERS (set per-platform above). Used by theme_manager to
 # distinguish expected-missing fonts (pruned by tier) from unexpected-missing
 # fonts (build bug). Tier numbers: micro=0, tiny=1, small=2, medium=3, large=4,
@@ -919,9 +795,7 @@ CXXFLAGS += -DHELIX_MAX_FONT_TIER=$(HELIX_MAX_FONT_TIER)
 SUBMODULE_CFLAGS += -DHELIX_MAX_FONT_TIER=$(HELIX_MAX_FONT_TIER)
 SUBMODULE_CXXFLAGS += -DHELIX_MAX_FONT_TIER=$(HELIX_MAX_FONT_TIER)
 
-# =============================================================================
 # Size flags for device builds
-# =============================================================================
 # -fno-rtti  on every non-native target. The codebase is RTTI-free by policy
 #            and lint-enforced (scripts/code_lint.sh); a grep for
 #            non-comment typeid/dynamic_cast across src/ and include/ returns
@@ -944,7 +818,7 @@ endif
 # ad5m-br is the same AD5M hardware built with the buildroot-provided
 # toolchain (kmod) rather than the Docker cross-toolchain, so it sits in the
 # same 110-128MB class as ad5m and cc1 and gets the same treatment.
-ifneq (,$(filter cc1 ad5m ad5m-br,$(PLATFORM_TARGET)))
+ifneq (,$(filter armv7 ad5m cc1 ad5m-br,$(PLATFORM_TARGET)))
     CFLAGS += -DNDEBUG
     CXXFLAGS += -DNDEBUG
     SUBMODULE_CFLAGS += -DNDEBUG
@@ -953,28 +827,7 @@ endif
 
 # For size-optimized targets, override -O2 with -Os
 # (GCC uses last optimization flag, but this makes it explicit)
-ifeq ($(PLATFORM_TARGET),ad5m)
-    CFLAGS := $(subst -O2,-Os,$(CFLAGS))
-    CXXFLAGS := $(subst -O2,-Os,$(CXXFLAGS))
-    SUBMODULE_CFLAGS := $(subst -O2,-Os,$(SUBMODULE_CFLAGS))
-    SUBMODULE_CXXFLAGS := $(subst -O2,-Os,$(SUBMODULE_CXXFLAGS))
-endif
-
-ifeq ($(PLATFORM_TARGET),cc1)
-    CFLAGS := $(subst -O2,-Os,$(CFLAGS))
-    CXXFLAGS := $(subst -O2,-Os,$(CXXFLAGS))
-    SUBMODULE_CFLAGS := $(subst -O2,-Os,$(SUBMODULE_CFLAGS))
-    SUBMODULE_CXXFLAGS := $(subst -O2,-Os,$(SUBMODULE_CXXFLAGS))
-endif
-
-ifeq ($(PLATFORM_TARGET),k1)
-    CFLAGS := $(subst -O2,-Os,$(CFLAGS))
-    CXXFLAGS := $(subst -O2,-Os,$(CXXFLAGS))
-    SUBMODULE_CFLAGS := $(subst -O2,-Os,$(SUBMODULE_CFLAGS))
-    SUBMODULE_CXXFLAGS := $(subst -O2,-Os,$(SUBMODULE_CXXFLAGS))
-endif
-
-ifeq ($(PLATFORM_TARGET),k1-dynamic)
+ifneq (,$(filter armv7 ad5m cc1,$(PLATFORM_TARGET)))
     CFLAGS := $(subst -O2,-Os,$(CFLAGS))
     CXXFLAGS := $(subst -O2,-Os,$(CXXFLAGS))
     SUBMODULE_CFLAGS := $(subst -O2,-Os,$(SUBMODULE_CFLAGS))
@@ -1077,11 +930,9 @@ endif
 # Constrained FBDEV devices (AD5M, CC1, K1/MIPS, AD5X, K2, U1) use 16 (RGB565).
 # Pi (DRM) and desktop (SDL) use 32 (ARGB8888).
 
-# =============================================================================
 # Cross-Compilation Build Targets
-# =============================================================================
 
-.PHONY: pi pi-both pi32 pi32-both ad5m ad5m-br cc1 mips k1 ad5x creator5 k1-dynamic k2 snapmaker-u1 x86 x86-both pi-docker pi32-docker ad5m-docker cc1-docker mips-docker k1-docker ad5x-docker creator5-docker k1-dynamic-docker k2-docker ustreamer-k2 snapmaker-u1-docker x86-docker x86-fbdev-docker x86-all-docker x86-desktop-docker docker-toolchains docker-toolchain-snapmaker-u1 docker-toolchain-x86 cross-info ensure-docker ensure-buildx maybe-stop-colima
+.PHONY: pi pi-both pi32 pi32-both armv7 ad5m ad5m-br cc1 mips k1 ad5x creator5 k2 snapmaker-u1 x86 x86-both pi-docker pi32-docker armv7-docker ad5m-docker cc1-docker mips-docker k1-docker ad5x-docker creator5-docker k2-docker ustreamer-k2 snapmaker-u1-docker x86-docker x86-fbdev-docker x86-all-docker x86-desktop-docker docker-toolchains docker-toolchain-snapmaker-u1 docker-toolchain-x86 cross-info ensure-docker ensure-buildx maybe-stop-colima
 
 # Persistent ccache for Docker builds — bind-mounts a host directory so the
 # cache survives across container runs (the container is --rm).  Per-platform
@@ -1107,7 +958,10 @@ ensure-ccache-dir = @mkdir -p "$(DOCKER_CCACHE_BASE)/$(1)"
 # already under $(CURDIR).
 WORKTREE_LIB_REAL := $(sort $(foreach e,$(wildcard lib/*),\
     $(if $(findstring $(CURDIR)/,$(realpath $(e))/),,$(patsubst %/,%,$(dir $(realpath $(e)))))))
-DOCKER_WORKTREE_MOUNT := $(foreach p,$(WORKTREE_LIB_REAL),-v "$(p)":"$(p)")
+# A build/ symlink onto another drive (HELIX_BUILD_ROOT) dangles the same way:
+# mount its real directory at its own path.
+BUILD_DIR_REAL := $(shell scripts/build-dir-mount.sh "$(CURDIR)")
+DOCKER_WORKTREE_MOUNT := $(foreach p,$(WORKTREE_LIB_REAL) $(BUILD_DIR_REAL),-v "$(p)":"$(p)")
 
 # Build provenance. The same mount boundary hides the git metadata: a worktree's
 # .git is a FILE reading "gitdir: $(MAIN)/.git/worktrees/<name>", and that path
@@ -1177,17 +1031,16 @@ pi32:
 	@echo "$(CYAN)$(BOLD)Cross-compiling for Raspberry Pi 32-bit (armv7-a)...$(RESET)"
 	$(Q)$(MAKE) PLATFORM_TARGET=pi32 $(SUBMAKE_J) all
 
-ad5m:
-	@echo "$(CYAN)$(BOLD)Cross-compiling for Adventurer 5M (armv7-a)...$(RESET)"
-	$(Q)$(MAKE) PLATFORM_TARGET=ad5m $(SUBMAKE_J) all
+armv7:
+	@echo "$(CYAN)$(BOLD)Cross-compiling the unified armv7 binary (AD5M + CC1)...$(RESET)"
+	$(Q)$(MAKE) PLATFORM_TARGET=armv7 $(SUBMAKE_J) all
+
+ad5m: armv7
+cc1: armv7
 
 ad5x:
 	@echo "$(CYAN)$(BOLD)Cross-compiling for Adventurer 5X (mips)...$(RESET)"
 	$(Q)$(MAKE) PLATFORM_TARGET=ad5x $(SUBMAKE_J) all
-
-cc1:
-	@echo "$(CYAN)$(BOLD)Cross-compiling for Centauri Carbon 1 (armv7-a)...$(RESET)"
-	$(Q)$(MAKE) PLATFORM_TARGET=cc1 $(SUBMAKE_J) all
 
 mips:
 	@echo "$(CYAN)$(BOLD)Cross-compiling the unified MIPS32 binary (K1 series + AD5X)...$(RESET)"
@@ -1195,10 +1048,6 @@ mips:
 
 k1: mips
 creator5: mips
-
-k1-dynamic:
-	@echo "$(CYAN)$(BOLD)Cross-compiling for Creality K1 series (MIPS32, dynamic linking)...$(RESET)"
-	$(Q)$(MAKE) PLATFORM_TARGET=k1-dynamic $(SUBMAKE_J) all
 
 k2:
 	@echo "$(CYAN)$(BOLD)Cross-compiling for Creality K2 series (ARM Cortex-A7)...$(RESET)"
@@ -1392,43 +1241,27 @@ define extract-ca-certs
 		|| echo "$(YELLOW)⚠ Could not extract CA certificates (HTTPS may rely on device certs)$(RESET)"
 endef
 
-ad5m-docker: ensure-docker
-	@echo "$(CYAN)$(BOLD)Cross-compiling for Adventurer 5M via Docker...$(RESET)"
-	@if ! docker image inspect helixscreen/toolchain-ad5m >/dev/null 2>&1; then \
+armv7-docker: ensure-docker
+	@echo "$(CYAN)$(BOLD)Cross-compiling the unified armv7 binary (AD5M + CC1) via Docker...$(RESET)"
+	@if ! docker image inspect helixscreen/toolchain-armv7 >/dev/null 2>&1; then \
 		echo "$(YELLOW)Docker image not found. Building toolchain first...$(RESET)"; \
-		$(MAKE) docker-toolchain-ad5m; \
+		$(MAKE) docker-toolchain-armv7; \
 	fi
-	$(call ensure-ccache-dir,ad5m)
-	$(Q)scripts/pool-docker.sh docker run --rm --user $$(id -u):$$(id -g) -v "$(CURDIR)":/src $(DOCKER_HOST_CONTEXT) -w /src $(call docker-ccache-args,ad5m) helixscreen/toolchain-ad5m \
-		make PLATFORM_TARGET=ad5m SKIP_OPTIONAL_DEPS=1 $(DOCKER_REMOTE_CONTROL) $(DOCKER_DIAG_UPLOADS) $(DOCKER_MOCKS) $(DOCKER_SCREENSAVER) -j$(NPROC_DOCKER_RUN)
-	$(call extract-ca-certs,ad5m)
+	$(call ensure-ccache-dir,armv7)
+	$(Q)scripts/pool-docker.sh docker run --rm --user $$(id -u):$$(id -g) -v "$(CURDIR)":/src $(DOCKER_HOST_CONTEXT) -w /src $(call docker-ccache-args,armv7) helixscreen/toolchain-armv7 \
+		make PLATFORM_TARGET=armv7 SKIP_OPTIONAL_DEPS=1 $(DOCKER_REMOTE_CONTROL) $(DOCKER_DIAG_UPLOADS) $(DOCKER_MOCKS) $(DOCKER_SCREENSAVER) -j$(NPROC_DOCKER_RUN)
+	$(call extract-ca-certs,armv7)
 	@$(MAKE) --no-print-directory maybe-stop-colima
+
+# ad5m and cc1 are spellings of the unified armv7 target: same toolchain image,
+# same binary out of build/armv7.
+ad5m-docker: armv7-docker
+cc1-docker: armv7-docker
 
 # ad5x is a spelling of the unified mips target: same toolchain image, same
 # binary out of build/mips. Kept so `make ad5x-docker` muscle memory and the
 # docs that name it keep working.
 ad5x-docker: mips-docker
-
-cc1-docker: ensure-docker
-	@echo "$(CYAN)$(BOLD)Cross-compiling for Centauri Carbon 1 via Docker...$(RESET)"
-	@if ! docker image inspect helixscreen/toolchain-cc1 >/dev/null 2>&1; then \
-		echo "$(YELLOW)Docker image not found. Building toolchain first...$(RESET)"; \
-		$(MAKE) docker-toolchain-cc1; \
-	fi
-	@# Generate translations on the host FIRST (docker image lacks python/yaml).
-	@# Pass PLATFORM_TARGET=cc1 so cross.mk sets HELIX_LANG for the generator.
-	@$(MAKE) --no-print-directory PLATFORM_TARGET=cc1 $(TRANS_XML)
-	$(call ensure-ccache-dir,cc1)
-	$(Q)scripts/pool-docker.sh docker run --rm --user $$(id -u):$$(id -g) -v "$(CURDIR)":/src $(DOCKER_HOST_CONTEXT) -w /src $(call docker-ccache-args,cc1) helixscreen/toolchain-cc1 \
-		make PLATFORM_TARGET=cc1 SKIP_OPTIONAL_DEPS=1 $(DOCKER_REMOTE_CONTROL) $(DOCKER_DIAG_UPLOADS) $(DOCKER_MOCKS) $(DOCKER_SCREENSAVER) -j$(NPROC_DOCKER_RUN)
-	$(call extract-ca-certs,cc1)
-	@# Restore the full-language translation packs so the committed XML in
-	@# ui_xml/translations/ doesn't drift from git HEAD after a CC1 build. The
-	@# stamp file detects that HELIX_LANG is now empty and regenerates all locales.
-	@$(MAKE) --no-print-directory $(TRANS_XML) >/dev/null 2>&1 \
-		&& echo "$(DIM)✓ Restored full translation packs (repo clean)$(RESET)" \
-		|| echo "$(YELLOW)⚠ Could not restore full translation packs — run 'make translations'$(RESET)"
-	@$(MAKE) --no-print-directory maybe-stop-colima
 
 mips-docker: ensure-docker
 	@echo "$(CYAN)$(BOLD)Cross-compiling the unified MIPS32 binary (K1 + AD5X) via Docker...$(RESET)"
@@ -1448,18 +1281,6 @@ mips-docker: ensure-docker
 k1-docker: mips-docker
 
 creator5-docker: mips-docker
-
-k1-dynamic-docker: ensure-docker
-	@echo "$(CYAN)$(BOLD)Cross-compiling for Creality K1 series (dynamic) via Docker...$(RESET)"
-	@if ! docker image inspect helixscreen/toolchain-k1-dynamic >/dev/null 2>&1; then \
-		echo "$(YELLOW)Docker image not found. Building toolchain first...$(RESET)"; \
-		$(MAKE) docker-toolchain-k1-dynamic; \
-	fi
-	$(call ensure-ccache-dir,k1-dynamic)
-	$(Q)scripts/pool-docker.sh docker run --rm --user $$(id -u):$$(id -g) -v "$(CURDIR)":/src $(DOCKER_HOST_CONTEXT) -w /src $(call docker-ccache-args,k1-dynamic) helixscreen/toolchain-k1-dynamic \
-		make PLATFORM_TARGET=k1-dynamic SKIP_OPTIONAL_DEPS=1 $(DOCKER_REMOTE_CONTROL) $(DOCKER_DIAG_UPLOADS) $(DOCKER_MOCKS) -j$(NPROC_DOCKER_RUN)
-	$(call extract-ca-certs,k1-dynamic)
-	@$(MAKE) --no-print-directory maybe-stop-colima
 
 k2-docker: ensure-docker
 	@echo "$(CYAN)$(BOLD)Cross-compiling for Creality K2 series via Docker...$(RESET)"
@@ -1539,7 +1360,7 @@ maybe-stop-colima:
 	fi
 
 # Build Docker toolchain images
-docker-toolchains: docker-toolchain-pi docker-toolchain-pi32 docker-toolchain-ad5m docker-toolchain-cc1 docker-toolchain-k1 docker-toolchain-mips docker-toolchain-k1-dynamic docker-toolchain-k2 docker-toolchain-snapmaker-u1 docker-toolchain-x86
+docker-toolchains: docker-toolchain-pi docker-toolchain-pi32 docker-toolchain-armv7 docker-toolchain-k1 docker-toolchain-mips docker-toolchain-k2 docker-toolchain-snapmaker-u1 docker-toolchain-x86
 	@echo "$(GREEN)$(BOLD)All Docker toolchains built successfully$(RESET)"
 
 docker-toolchain-pi: ensure-buildx
@@ -1550,13 +1371,11 @@ docker-toolchain-pi32: ensure-buildx
 	@echo "$(CYAN)Building Raspberry Pi 32-bit toolchain Docker image...$(RESET)"
 	$(Q)docker buildx build -t helixscreen/toolchain-pi32 -f docker/Dockerfile.pi32 docker/
 
-docker-toolchain-ad5m: ensure-buildx
-	@echo "$(CYAN)Building Adventurer 5M toolchain Docker image...$(RESET)"
-	$(Q)docker buildx build --platform linux/amd64 -t helixscreen/toolchain-ad5m -f docker/Dockerfile.ad5m docker/
+docker-toolchain-armv7: ensure-buildx
+	@echo "$(CYAN)Building unified armv7 (AD5M + CC1) toolchain Docker image...$(RESET)"
+	$(Q)docker buildx build --platform linux/amd64 -t helixscreen/toolchain-armv7 -f docker/Dockerfile.armv7 docker/
 
-docker-toolchain-cc1: ensure-buildx
-	@echo "$(CYAN)Building Centauri Carbon 1 toolchain Docker image...$(RESET)"
-	$(Q)docker buildx build --platform linux/amd64 -t helixscreen/toolchain-cc1 -f docker/Dockerfile.cc1 docker/
+docker-toolchain-ad5m docker-toolchain-cc1: docker-toolchain-armv7
 
 docker-toolchain-k1: ensure-buildx
 	@echo "$(CYAN)Building MIPS32 K1 toolchain Docker image...$(RESET)"
@@ -1565,10 +1384,6 @@ docker-toolchain-k1: ensure-buildx
 docker-toolchain-mips: ensure-buildx
 	@echo "$(CYAN)Building unified MIPS (K1 + AD5X) toolchain Docker image...$(RESET)"
 	$(Q)docker buildx build -t helixscreen/toolchain-mips -f docker/Dockerfile.mips docker/
-
-docker-toolchain-k1-dynamic: ensure-buildx
-	@echo "$(CYAN)Building Creality K1 series (dynamic) toolchain Docker image...$(RESET)"
-	$(Q)docker buildx build -t helixscreen/toolchain-k1-dynamic -f docker/Dockerfile.k1-dynamic docker/
 
 docker-toolchain-k2: ensure-buildx
 	@echo "$(CYAN)Building Creality K2 series toolchain Docker image...$(RESET)"
@@ -1598,21 +1413,19 @@ help-cross:
 	echo "$${C}Docker Cross-Compilation (recommended):$${X}"; \
 	echo "  $${G}pi-docker$${X}            - Build for Raspberry Pi (aarch64) via Docker"; \
 	echo "  $${G}pi32-docker$${X}          - Build for Raspberry Pi 32-bit (armhf) via Docker"; \
-	echo "  $${G}ad5m-docker$${X}          - Build for Adventurer 5M (armv7-a) via Docker"; \
-	echo "  $${G}cc1-docker$${X}           - Build for Centauri Carbon 1 (armv7-a) via Docker"; \
+	echo "  $${G}armv7-docker$${X}         - Build the unified armv7 binary (AD5M + CC1) via Docker"; \
+	echo "  $${G}ad5m-docker$${X}          - Same build, AD5M spelling"; \
+	echo "  $${G}cc1-docker$${X}           - Same build, Centauri Carbon 1 spelling"; \
 	echo "  $${G}k1-docker$${X}            - Build for Creality K1 series (MIPS32, static) via Docker"; \
 	echo "  $${G}creator5-docker$${X}      - Build for FlashForge Creator 5 Pro (MIPS32, static) via Docker"; \
-	echo "  $${G}k1-dynamic-docker$${X}    - Build for Creality K1 series (MIPS32, dynamic) via Docker"; \
 	echo "  $${G}k2-docker$${X}            - Build for Creality K2 series (ARM, static) via Docker"; \
 	echo "  $${G}snapmaker-u1-docker$${X}  - Build for Snapmaker U1 (aarch64, static) via Docker"; \
 	echo "  $${G}x86-docker$${X}           - Build for x86_64 Debian SBCs (DRM+GLES) via Docker"; \
 	echo "  $${G}docker-toolchains$${X}    - Build all Docker toolchain images"; \
 	echo "  $${G}docker-toolchain-pi$${X}  - Build Pi toolchain image only"; \
 	echo "  $${G}docker-toolchain-pi32$${X} - Build Pi 32-bit toolchain image only"; \
-	echo "  $${G}docker-toolchain-ad5m$${X} - Build AD5M toolchain image only"; \
-	echo "  $${G}docker-toolchain-cc1$${X}  - Build CC1 toolchain image only"; \
+	echo "  $${G}docker-toolchain-armv7$${X} - Build the armv7 (AD5M + CC1) toolchain image only"; \
 	echo "  $${G}docker-toolchain-k1$${X}  - Build K1 static toolchain image only"; \
-	echo "  $${G}docker-toolchain-k1-dynamic$${X} - Build K1 dynamic toolchain image only"; \
 	echo "  $${G}docker-toolchain-k2$${X}  - Build K2 toolchain image only"; \
 	echo "  $${G}docker-toolchain-snapmaker-u1$${X} - Build Snapmaker U1 toolchain image only"; \
 	echo "  $${G}docker-toolchain-x86$${X}  - Build x86_64 Debian toolchain image only"; \
@@ -1620,11 +1433,9 @@ help-cross:
 	echo "$${C}Direct Cross-Compilation (requires local toolchain):$${X}"; \
 	echo "  $${G}pi$${X}                   - Cross-compile for Raspberry Pi (64-bit)"; \
 	echo "  $${G}pi32$${X}                 - Cross-compile for Raspberry Pi (32-bit)"; \
-	echo "  $${G}ad5m$${X}                 - Cross-compile for Adventurer 5M"; \
-	echo "  $${G}cc1$${X}                  - Cross-compile for Centauri Carbon 1"; \
+	echo "  $${G}armv7$${X}                - Cross-compile the unified armv7 binary (AD5M + CC1)"; \
 	echo "  $${G}k1$${X}                   - Cross-compile for Creality K1 series (static)"; \
 	echo "  $${G}creator5$${X}             - Cross-compile for FlashForge Creator 5 Pro (unified mips build)"; \
-	echo "  $${G}k1-dynamic$${X}           - Cross-compile for Creality K1 series (dynamic)"; \
 	echo "  $${G}k2$${X}                   - Cross-compile for Creality K2 series"; \
 	echo "  $${G}snapmaker-u1$${X}         - Cross-compile for Snapmaker U1 (aarch64)"; \
 	echo ""; \
@@ -1648,7 +1459,7 @@ help-cross:
 	echo "  $${G}ad5m-ssh$${X}             - SSH into the AD5M"; \
 	echo ""; \
 	echo "$${C}CC1 Deployment:$${X}"; \
-	echo "  $${G}deploy-cc1$${X}           - Deploy and restart in background"; \
+	echo "  $${G}deploy-cc1$${X}           - Deploy and restart through the init script"; \
 	echo "  $${G}deploy-cc1-fg$${X}        - Deploy and run in foreground (debug)"; \
 	echo "  $${G}deploy-cc1-bin$${X}       - Deploy binaries only (fast iteration)"; \
 	echo "  $${G}cc1-test$${X}             - Full cycle: docker build + deploy + run (fg)"; \
@@ -1660,12 +1471,6 @@ help-cross:
 	echo "  $${G}deploy-k1-bin$${X}        - Deploy binaries only (fast iteration)"; \
 	echo "  $${G}k1-test$${X}              - Full cycle: docker build + deploy + run (fg)"; \
 	echo "  $${G}k1-ssh$${X}               - SSH into the K1"; \
-	echo ""; \
-	echo "$${C}K1 Deployment - Dynamic:$${X}"; \
-	echo "  $${G}deploy-k1-dynamic$${X}    - Deploy and restart in background"; \
-	echo "  $${G}deploy-k1-dynamic-fg$${X} - Deploy and run in foreground (debug)"; \
-	echo "  $${G}deploy-k1-dynamic-bin$${X} - Deploy binaries only (fast iteration)"; \
-	echo "  $${G}k1-dynamic-test$${X}      - Full cycle: docker build + deploy + run (fg)"; \
 	echo ""; \
 	echo "$${C}K2 Deployment (UNTESTED):$${X}"; \
 	echo "  $${G}deploy-k2$${X}            - Deploy and restart in background"; \
@@ -1687,9 +1492,9 @@ help-cross:
 	echo "  $${Y}AD5M_HOST$${X}=hostname   - AD5M hostname/IP (default: ad5m.local)"; \
 	echo "  $${Y}AD5M_USER$${X}=user       - AD5M username (default: root)"; \
 	echo "  $${Y}AD5M_DEPLOY_DIR$${X}=path - AD5M deploy directory (default: /opt/helixscreen)"; \
-	echo "  $${Y}CC1_HOST$${X}=hostname     - CC1 hostname/IP (default: cc1.local)"; \
-	echo "  $${Y}CC1_USER$${X}=user         - CC1 username (default: root)"; \
-	echo "  $${Y}CC1_DEPLOY_DIR$${X}=path   - CC1 deploy directory (default: /opt/helixscreen)"; \
+	echo "  $${Y}CC1_HOST$${X}=hostname    - CC1 hostname/IP (default: cc1.local)"; \
+	echo "  $${Y}CC1_USER$${X}=user        - CC1 username (default: root)"; \
+	echo "  $${Y}CC1_DEPLOY_DIR$${X}=path  - CC1 deploy directory (default: /user-resource/helixscreen)"; \
 	echo "  $${Y}K1_HOST$${X}=hostname     - K1 hostname/IP (default: k1.local)"; \
 	echo "  $${Y}K1_USER$${X}=user         - K1 username (default: root)"; \
 	echo "  $${Y}K1_DEPLOY_DIR$${X}=path   - K1 deploy directory (default: /usr/data/helixscreen)"; \
@@ -1706,9 +1511,7 @@ help-cross:
 	echo "  Display backend: $(DISPLAY_BACKEND)"; \
 	echo "  SDL enabled: $(ENABLE_SDL)"
 
-# =============================================================================
 # Common Deployment Settings
-# =============================================================================
 
 # Rsync flags for asset sync: delete stale files, checksum-based skip, exclude junk
 DEPLOY_RSYNC_FLAGS := -avzz --delete --checksum
@@ -1722,20 +1525,6 @@ DEPLOY_ASSET_EXCLUDES := --exclude='test_gcodes' --exclude='gcode' --exclude='.D
 	--exclude='assets/fonts/*.c' --exclude='assets/fonts/*.ttf' --exclude='assets/fonts/*.otf' --exclude='assets/fonts/.clang-format' \
 	--exclude='*.icns' --exclude='mdi-icon-metadata.json.gz' --exclude='moonraker-plugin/tests' \
 	$(DEPLOY_RUNTIME_EXCLUDES)
-# Zero the owner/group recorded in every archive we create.
-#
-# A bare `tar -czvf` stamps each entry with the build machine's numeric uid/gid
-# (1001 for the GitHub Actions runner, 1000 for a local build host). Root
-# extracts with --same-owner by default on both GNU and BusyBox tar, so the
-# install lands owned by a uid that has no /etc/passwd entry on the printer.
-#
-# GNU tar and bsdtar spell this differently and neither accepts the other's
-# form, and release packaging runs on both (Linux in CI, macOS locally) — so
-# probe once here rather than guessing.
-TAR_OWNER_FLAGS := $(shell if tar --owner=0 --group=0 -cf /dev/null -T /dev/null >/dev/null 2>&1; \
-	then echo --owner=0 --group=0 --numeric-owner; \
-	else echo --uid 0 --gid 0 --numeric-owner; fi)
-
 # Tar-compatible excludes (same patterns, different syntax)
 DEPLOY_TAR_EXCLUDES := --exclude='test_gcodes' --exclude='gcode' --exclude='.DS_Store' --exclude='*.pyc' --exclude='settings*.json' --exclude='helixconfig*.json' --exclude='helixscreen.env' --exclude='._*' \
 	--exclude='assets/fonts/*.c' --exclude='assets/fonts/*.ttf' --exclude='assets/fonts/*.otf' --exclude='assets/fonts/.clang-format' \
@@ -1747,6 +1536,46 @@ DEPLOY_NO_TRACKER := --exclude='*.mod'
 # tar syntax:
 DEPLOY_TAR_NO_TRACKER := --exclude='*.mod'
 DEPLOY_ASSET_DIRS := ui_xml assets config moonraker-plugin
+# The app reads the compact translation packs, never the XML they are written
+# from, so every copy of ui_xml/ to a device carries the packs alone.
+DEPLOY_ASSET_EXCLUDES += --exclude='ui_xml/translations/*.xml'
+DEPLOY_TAR_EXCLUDES += --exclude='ui_xml/translations/*.xml'
+
+# The staged dev-feature build scripts/lab-farm.sh runs beside an install (#1910):
+# build/lab/<LAB_PLATFORM>.tar holding bin/helix-screen, helix-splash, helix-launcher.sh,
+# .build-features and .lab-platform (the name the runner checks: ad5m and cc1 share a build
+# dir), the asset dirs with the deploy excludes, and the prerendered images. It carries no
+# helix-watchdog, no platform/hooks.sh and no moonraker-plugin: the staged launcher then arms
+# no rollback guard and runs no platform start hook, and the app's plugin self-heal finds no
+# install.sh to point Moonraker's plugin link at the stage with. It does not compile; build first with
+# `make <platform>-docker` (never HELIX_PACKAGING=1: a packaged binary has no ctl server).
+# LAB_PLATFORM names the payload; ad5m and cc1 share build/armv7, so each comes from its own
+# build of that tree.
+#   make lab-payload LAB_PLATFORM=pi|pi32|mips|ad5m|cc1|k2|snapmaker-u1
+LAB_BUILD_DIR_ad5m := armv7
+LAB_BUILD_DIR_cc1 := armv7
+LAB_BIN_DIR = build/$(or $(LAB_BUILD_DIR_$(LAB_PLATFORM)),$(LAB_PLATFORM))/bin
+LAB_PAYLOAD = build/lab/$(LAB_PLATFORM).tar
+LAB_STAGE_TMP = build/lab/.stage-$(LAB_PLATFORM)
+LAB_ASSET_DIRS = $(filter-out moonraker-plugin,$(DEPLOY_ASSET_DIRS))
+
+.PHONY: lab-payload
+lab-payload:
+	@[ -n "$(LAB_PLATFORM)" ] || { echo "$(RED)Usage: make lab-payload LAB_PLATFORM=<pi|pi32|mips|ad5m|cc1|k2|snapmaker-u1>$(RESET)"; exit 2; }
+	$(call require-built,$(LAB_BIN_DIR),$(LAB_PLATFORM)-docker,helix-screen helix-splash .build-features)
+	@grep -qx 'remote_control=yes' $(LAB_BIN_DIR)/.build-features || { \
+		echo "$(RED)$(LAB_BIN_DIR) is a packaged build (remote_control=no): it has no ctl server to walk$(RESET)"; exit 1; }
+	@rm -rf $(LAB_STAGE_TMP) && mkdir -p $(LAB_STAGE_TMP)/bin
+	@cp $(LAB_BIN_DIR)/helix-screen $(LAB_BIN_DIR)/helix-splash $(LAB_BIN_DIR)/.build-features $(LAB_STAGE_TMP)/bin/
+	@cp scripts/helix-launcher.sh $(LAB_STAGE_TMP)/bin/ && chmod +x $(LAB_STAGE_TMP)/bin/*
+	@echo '$(LAB_PLATFORM)' > $(LAB_STAGE_TMP)/bin/.lab-platform
+	@COPYFILE_DISABLE=1 tar -cf - $(DEPLOY_TAR_EXCLUDES) $(if $(filter pi pi32,$(LAB_PLATFORM)),,$(DEPLOY_TAR_NO_TRACKER)) $(LAB_ASSET_DIRS) | tar -xof - -C $(LAB_STAGE_TMP)
+	@for d in prerendered printers/prerendered; do \
+		if [ -d build/assets/images/$$d ]; then mkdir -p $(LAB_STAGE_TMP)/assets/images/$$d && cp build/assets/images/$$d/*.bin $(LAB_STAGE_TMP)/assets/images/$$d/ 2>/dev/null; fi; \
+	done; true
+	@tar -cf $(LAB_PAYLOAD) -C $(LAB_STAGE_TMP) bin $(LAB_ASSET_DIRS)
+	@rm -rf $(LAB_STAGE_TMP)
+	@echo "$(GREEN)✓ $(LAB_PAYLOAD) from $(LAB_BIN_DIR)$(RESET)"
 
 # Binaries helix-screen now carries itself: the EGL rung and the fbdev rung.
 # An older deploy's copies would otherwise sit in bin/ as dead weight.
@@ -1825,6 +1654,27 @@ define require-built
 	@for f in $(3); do test -f $(1)/$$f || { echo "$(RED)Error: $(1)/$$f not found. Run 'make $(2)' first.$(RESET)"; exit 1; }; done
 endef
 
+# Stop every running HelixScreen on the device before anything is synced.
+# $(1) = SSH target. A systemd unit that cannot be stopped (non-root ssh user,
+# sudo wants a password) ends the deploy here: killing a Restart=always unit's
+# process only makes systemd respawn it from a half-synced bin/.
+define deploy-stop-app
+	@ssh $(1) 'sh -s' < scripts/deploy-stop-app-remote.sh; rc=$$?; \
+	if [ $$rc -eq 3 ]; then \
+		echo "$(RED)Refusing to deploy: the helixscreen systemd service on $(1) is running and could not be stopped.$(RESET)"; \
+		echo "$(RED)Syncing now would let systemd restart it from a half-copied install.$(RESET)"; \
+		echo "Fix one of:"; \
+		echo "  - allow passwordless sudo for systemctl for the ssh user on the device, e.g."; \
+		echo "      echo '<user> ALL=(root) NOPASSWD: /usr/bin/systemctl' | sudo tee /etc/sudoers.d/helixscreen-deploy"; \
+		echo "  - or stop it with a TTY so sudo can prompt, then rerun the deploy:"; \
+		echo "      ssh -t $(1) 'sudo systemctl stop helixscreen-update.path helixscreen && sudo systemctl stop helixscreen-update.path'"; \
+		exit 1; \
+	elif [ $$rc -ne 0 ]; then \
+		echo "$(RED)Could not stop HelixScreen on $(1) (ssh exit $$rc) - not syncing$(RESET)"; \
+		exit 1; \
+	fi
+endef
+
 define deploy-common
 	@echo "$(CYAN)Deploying HelixScreen to $(1):$(2)...$(RESET)"
 	@# Generate pre-rendered splash images if missing (all small-display platforms use the same files)
@@ -1844,24 +1694,7 @@ define deploy-common
 		echo "$(DIM)Generating 3D splash images...$(RESET)"; \
 		$(MAKE) gen-splash-3d; \
 	fi
-	@# Stop every running instance before anything is synced. A systemd unit
-	@# that cannot be stopped (non-root ssh user, sudo wants a password) ends
-	@# the deploy here: killing a Restart=always unit's process only makes
-	@# systemd respawn it from a half-synced bin/.
-	@ssh $(1) 'sh -s' < scripts/deploy-stop-app-remote.sh; rc=$$?; \
-	if [ $$rc -eq 3 ]; then \
-		echo "$(RED)Refusing to deploy: the helixscreen systemd service on $(1) is running and could not be stopped.$(RESET)"; \
-		echo "$(RED)Syncing now would let systemd restart it from a half-copied install.$(RESET)"; \
-		echo "Fix one of:"; \
-		echo "  - allow passwordless sudo for systemctl for the ssh user on the device, e.g."; \
-		echo "      echo '<user> ALL=(root) NOPASSWD: /usr/bin/systemctl' | sudo tee /etc/sudoers.d/helixscreen-deploy"; \
-		echo "  - or stop it with a TTY so sudo can prompt, then rerun the deploy:"; \
-		echo "      ssh -t $(1) 'sudo systemctl stop helixscreen-update.path helixscreen && sudo systemctl stop helixscreen-update.path'"; \
-		exit 1; \
-	elif [ $$rc -ne 0 ]; then \
-		echo "$(RED)Could not stop HelixScreen on $(1) (ssh exit $$rc) - not syncing$(RESET)"; \
-		exit 1; \
-	fi
+	$(call deploy-stop-app,$(1))
 	ssh $(1) "mkdir -p $(2)/bin"
 	ssh $(1) "rm -f $(2)/*.xml 2>/dev/null || true"
 	@# Sync binaries and launcher to bin/
@@ -1874,6 +1707,8 @@ define deploy-common
 		rsync -avzz $(3)/libhelix-bluetooth.so $(1):$(2)/bin/; \
 	fi
 	rsync -avzz scripts/helix-launcher.sh $(1):$(2)/bin/
+	rsync -avzz scripts/helix-udhcpc.sh $(1):$(2)/bin/
+	rsync -avzz scripts/helix-moonraker-service.sh $(1):$(2)/bin/
 	@# Sync installer script (needed for auto-updates)
 	rsync -avzz $(INSTALLER_BUNDLE) $(1):$(2)/
 	@# Sync assets (--delete removes stale files)
@@ -1901,9 +1736,52 @@ define deploy-common
 	$(call deploy-platform-hooks,$(1),$(2),$(4))
 endef
 
-# =============================================================================
+# The BusyBox devices (AD5M, K1, CC1) have no rsync and often no sftp-server, so
+# their deploys move files as cat/ssh and tar/ssh streams. These macros are the
+# shared transfer steps; each device's target keeps what is its own (how the app is
+# stopped and started, platform hooks, init script).
+
+# Ship the binaries and launcher scripts into <dir>/bin.
+# $(1) = SSH target, $(2) = deploy dir, $(3) = host bin dir,
+# $(4) = scripts/ files to ship beside the binaries.
+define deploy-ship-binaries
+	@echo "$(DIM)Transferring binaries...$(RESET)"
+	cat $(3)/helix-screen | ssh $(1) "cat > $(2)/bin/helix-screen && chmod +x $(2)/bin/helix-screen"
+	cat $(3)/helix-splash | ssh $(1) "cat > $(2)/bin/helix-splash && chmod +x $(2)/bin/helix-splash"
+	@if [ -f $(3)/helix-watchdog ]; then \
+		cat $(3)/helix-watchdog | ssh $(1) "cat > $(2)/bin/helix-watchdog && chmod +x $(2)/bin/helix-watchdog"; \
+	fi
+	@for f in $(4); do \
+		cat scripts/$$f | ssh $(1) "cat > $(2)/bin/$$f && chmod +x $(2)/bin/$$f" || exit 1; \
+	done
+endef
+
+# Ship the asset directories and the prerendered images.
+# $(1) = SSH target, $(2) = deploy dir, $(3) = extra tar excludes (may be empty).
+define deploy-ship-assets
+	@echo "$(DIM)Transferring assets...$(RESET)"
+	COPYFILE_DISABLE=1 tar -cf - $(DEPLOY_TAR_EXCLUDES) $(3) $(DEPLOY_ASSET_DIRS) | ssh $(1) "cd $(2) && tar -xof - && chmod -R go-w ."
+	@if [ -d build/assets/images/prerendered ] && ls build/assets/images/prerendered/*.bin >/dev/null 2>&1; then \
+		echo "$(DIM)Transferring pre-rendered images...$(RESET)"; \
+		ssh $(1) "mkdir -p $(2)/assets/images/prerendered $(2)/assets/images/printers/prerendered"; \
+		COPYFILE_DISABLE=1 tar -cf - -C build/assets/images prerendered | ssh $(1) "cd $(2)/assets/images && tar -xof - && chmod -R go-w ."; \
+	fi
+	@if [ -d build/assets/images/printers/prerendered ] && ls build/assets/images/printers/prerendered/*.bin >/dev/null 2>&1; then \
+		COPYFILE_DISABLE=1 tar -cf - -C build/assets/images/printers prerendered | ssh $(1) "cd $(2)/assets/images/printers && tar -xof - && chmod -R go-w ."; \
+	fi
+endef
+
+# Ship the CA bundle HTTPS verification needs, when the build produced one.
+# $(1) = SSH target, $(2) = deploy dir, $(3) = host path of ca-certificates.crt.
+define deploy-ship-certs
+	@if [ -f $(3) ]; then \
+		echo "$(DIM)Transferring CA certificates...$(RESET)"; \
+		ssh $(1) "mkdir -p $(2)/certs"; \
+		cat $(3) | ssh $(1) "cat > $(2)/certs/ca-certificates.crt"; \
+	fi
+endef
+
 # Pi Deployment Configuration
-# =============================================================================
 
 # Pi deployment settings (can override via environment or command line)
 # Example: make deploy-pi PI_HOST=192.168.1.50 PI_USER=pi
@@ -1920,9 +1798,7 @@ else
     PI_SSH_TARGET := $(PI_HOST)
 endif
 
-# =============================================================================
 # Pi Deployment Targets
-# =============================================================================
 
 # Restart helix-screen on the Pi (64- and 32-bit share the device) and re-arm
 # the update watcher that deploy-common stopped.
@@ -1964,9 +1840,7 @@ pi-ssh:
 # Full cycle: build + deploy + run in foreground
 pi-test: pi-docker deploy-pi-fg
 
-# =============================================================================
 # Pi AddressSanitizer Deployment Targets
-# =============================================================================
 # Deploys the SANITIZE=address build (build/pi-asan/bin/) and starts the
 # binary with ASAN_OPTIONS configured for the wizard-transition investigation.
 # Suppressions file is shipped to the device alongside the binary.
@@ -1975,8 +1849,11 @@ pi-test: pi-docker deploy-pi-fg
 
 # Pi-side ASAN runtime config. detect_leaks=0 because LSan trips on every
 # normal LVGL image cache entry; abort_on_error=1 so the first UAF takes the
-# process down with a coredump-style report; fast_unwind_on_malloc=0 makes
-# stack traces reliable at the cost of speed (worth it for a stress run).
+# process down with a coredump-style report. Allocation stacks use the fast
+# unwinder: the slow one runs on every malloc and costs well over a core on a
+# Pi-class board (130-160% CPU at idle on a CB1), enough that Moonraker drops
+# the WebSocket. For complete allocation stacks, pass PI_ASAN_OPTIONS with
+# fast_unwind_on_malloc=0 instead.
 #
 # asan.supp holds LeakSanitizer (`leak:`) rules, which belong in LSAN_OPTIONS,
 # NOT ASAN_OPTIONS:suppressions= — feeding a leak-only file to ASAN's own
@@ -1984,7 +1861,7 @@ pi-test: pi-docker deploy-pi-fg
 # suppressions" (hit while reproducing 783DVYKD, 2026-06-16). Keep them split.
 # (LSAN_OPTIONS is only consulted when detect_leaks=1, but homing the file there
 # keeps it correct if leak detection is re-enabled.)
-PI_ASAN_OPTIONS ?= detect_leaks=0:abort_on_error=1:fast_unwind_on_malloc=0:print_stacktrace=1:halt_on_error=1:strip_path_prefix=/src/
+PI_ASAN_OPTIONS ?= detect_leaks=0:abort_on_error=1:fast_unwind_on_malloc=1:malloc_context_size=8:print_stacktrace=1:halt_on_error=1:strip_path_prefix=/src/
 PI_LSAN_OPTIONS ?= suppressions=$(PI_DEPLOY_DIR)/asan.supp
 
 deploy-pi-asan:
@@ -2006,9 +1883,7 @@ deploy-pi-asan-fg: deploy-pi-asan
 # Full cycle: ASAN build + deploy + run in foreground.
 pi-asan-test: pi-asan-docker deploy-pi-asan-fg
 
-# =============================================================================
 # Pi 32-bit Deployment Targets
-# =============================================================================
 # Shares PI_HOST/PI_USER/PI_DEPLOY_DIR with 64-bit Pi (same device, different binary arch)
 
 .PHONY: deploy-pi32 deploy-pi32-fg deploy-pi32-bin pi32-test
@@ -2065,9 +1940,7 @@ deploy-pi32-asan-fg: deploy-pi32-asan
 # Full cycle: ASAN build + deploy + run in foreground.
 pi32-asan-test: pi32-asan-docker deploy-pi32-asan-fg
 
-# =============================================================================
 # AD5M Deployment Configuration
-# =============================================================================
 
 # AD5M deployment settings (can override via environment or command line)
 # Example: make deploy-ad5m AD5M_HOST=192.168.1.100
@@ -2077,12 +1950,10 @@ pi32-asan-test: pi32-asan-docker deploy-pi32-asan-fg
 # INSTALLER's own detection, asked of the device by scripts/device-profile.sh.
 # Override with AD5M_DEPLOY_DIR if needed.
 #
-# This used to be hand-rolled here, a two-branch `if [ -d ... ]` sitting next to
-# the installer's four-way detect_mod_flavor(), and the two copies drifted: no
-# zmod branch at all (so hooks-ad5m-zmod.sh was unreachable from a deploy), the
-# /opt/config/mod/.root test placed BEFORE /ZMOD (so a ZMOD rig got the Forge-X
-# hooks), and only /root/printer_software vs /opt/helixscreen for the directory
-# (so it missed both ZMOD's /srv/helixscreen and the Forge-X payload root).
+# A second hand-rolled copy of the installer's four-way detect_mod_flavor() would
+# drift from it: it would miss the zmod branch (hooks-ad5m-zmod.sh), test
+# /opt/config/mod/.root before /ZMOD (a ZMOD rig would get the Forge-X hooks),
+# and miss ZMOD's /srv/helixscreen and the Forge-X payload root.
 # See the header of scripts/device-profile.sh.
 AD5M_HOST ?= ad5m.local
 AD5M_USER ?= root
@@ -2105,15 +1976,13 @@ AD5M_HOOK_KEY = $(call device-profile-value,PLATFORM_HOOK_KEY,$(AD5M_PROFILE))
 AD5M_MOD_FLAVOR = $(call device-profile-value,MOD_FLAVOR,$(AD5M_PROFILE))
 AD5M_SERVICE_MECHANISM = $(call device-profile-value,SERVICE_MECHANISM,$(AD5M_PROFILE))
 
-# =============================================================================
 # AD5M Deployment Targets
-# =============================================================================
 
 .PHONY: deploy-ad5m deploy-ad5m-fg deploy-ad5m-bin ad5m-ssh ad5m-test
 
 # Deploy full application to AD5M using tar/scp (AD5M BusyBox has no rsync)
 deploy-ad5m:
-	$(call require-built,build/ad5m/bin,remote-ad5m,helix-screen helix-splash)
+	$(call require-built,build/armv7/bin,remote-ad5m,helix-screen helix-splash)
 	@echo "$(CYAN)Deploying HelixScreen to $(AD5M_SSH_TARGET):$(AD5M_DEPLOY_DIR)...$(RESET)"
 	@echo "$(DIM)  firmware=$(AD5M_MOD_FLAVOR) hooks=$(AD5M_HOOK_KEY) services=$(AD5M_SERVICE_MECHANISM)$(RESET)"
 	@# Generate pre-rendered images if missing
@@ -2132,35 +2001,13 @@ deploy-ad5m:
 	@# Stop running processes and wait for them to exit (prevents "Text file busy")
 	ssh $(AD5M_SSH_TARGET) "killall helix-watchdog helix-screen helix-splash 2>/dev/null; sleep 0.5; killall -9 helix-watchdog helix-screen helix-splash 2>/dev/null; while pidof helix-screen helix-splash helix-watchdog >/dev/null 2>&1; do sleep 0.2; done; true"
 	ssh $(AD5M_SSH_TARGET) "mkdir -p $(AD5M_DEPLOY_DIR)/bin"
-	@# Transfer binaries via cat/ssh (AD5M has no scp sftp-server)
-	@echo "$(DIM)Transferring binaries...$(RESET)"
-	cat build/ad5m/bin/helix-screen | ssh $(AD5M_SSH_TARGET) "cat > $(AD5M_DEPLOY_DIR)/bin/helix-screen && chmod +x $(AD5M_DEPLOY_DIR)/bin/helix-screen"
-	cat build/ad5m/bin/helix-splash | ssh $(AD5M_SSH_TARGET) "cat > $(AD5M_DEPLOY_DIR)/bin/helix-splash && chmod +x $(AD5M_DEPLOY_DIR)/bin/helix-splash"
-	@if [ -f build/ad5m/bin/helix-watchdog ]; then \
-		cat build/ad5m/bin/helix-watchdog | ssh $(AD5M_SSH_TARGET) "cat > $(AD5M_DEPLOY_DIR)/bin/helix-watchdog && chmod +x $(AD5M_DEPLOY_DIR)/bin/helix-watchdog"; \
-	fi
-	cat scripts/helix-launcher.sh | ssh $(AD5M_SSH_TARGET) "cat > $(AD5M_DEPLOY_DIR)/bin/helix-launcher.sh && chmod +x $(AD5M_DEPLOY_DIR)/bin/helix-launcher.sh"
+	@# AD5M has no scp sftp-server, so everything goes over cat/ssh and tar/ssh
+	$(call deploy-ship-binaries,$(AD5M_SSH_TARGET),$(AD5M_DEPLOY_DIR),build/armv7/bin,helix-launcher.sh helix-udhcpc.sh helix-moonraker-service.sh)
 	@# Transfer installer script (needed for auto-updates)
 	cat $(INSTALLER_BUNDLE) | ssh $(AD5M_SSH_TARGET) "cat > $(AD5M_DEPLOY_DIR)/$(INSTALLER_FILENAME) && chmod +x $(AD5M_DEPLOY_DIR)/$(INSTALLER_FILENAME)"
-	@# Transfer assets via tar (uses shared DEPLOY_TAR_EXCLUDES and DEPLOY_ASSET_DIRS)
-	@# AD5M now has tracker support (PWM PCM mode) — include .mod files
-	@echo "$(DIM)Transferring assets...$(RESET)"
-	COPYFILE_DISABLE=1 tar -cf - $(DEPLOY_TAR_EXCLUDES) $(DEPLOY_ASSET_DIRS) | ssh $(AD5M_SSH_TARGET) "cd $(AD5M_DEPLOY_DIR) && tar -xof - && chmod -R go-w ."
-	@# Transfer pre-rendered images
-	@if [ -d build/assets/images/prerendered ] && ls build/assets/images/prerendered/*.bin >/dev/null 2>&1; then \
-		echo "$(DIM)Transferring pre-rendered images...$(RESET)"; \
-		ssh $(AD5M_SSH_TARGET) "mkdir -p $(AD5M_DEPLOY_DIR)/assets/images/prerendered $(AD5M_DEPLOY_DIR)/assets/images/printers/prerendered"; \
-		COPYFILE_DISABLE=1 tar -cf - -C build/assets/images prerendered | ssh $(AD5M_SSH_TARGET) "cd $(AD5M_DEPLOY_DIR)/assets/images && tar -xof - && chmod -R go-w ."; \
-	fi
-	@if [ -d build/assets/images/printers/prerendered ] && ls build/assets/images/printers/prerendered/*.bin >/dev/null 2>&1; then \
-		COPYFILE_DISABLE=1 tar -cf - -C build/assets/images/printers prerendered | ssh $(AD5M_SSH_TARGET) "cd $(AD5M_DEPLOY_DIR)/assets/images/printers && tar -xof - && chmod -R go-w ."; \
-	fi
-	@# Deploy CA certificates for HTTPS verification
-	@if [ -f build/ad5m/certs/ca-certificates.crt ]; then \
-		echo "$(DIM)Transferring CA certificates...$(RESET)"; \
-		ssh $(AD5M_SSH_TARGET) "mkdir -p $(AD5M_DEPLOY_DIR)/certs"; \
-		cat build/ad5m/certs/ca-certificates.crt | ssh $(AD5M_SSH_TARGET) "cat > $(AD5M_DEPLOY_DIR)/certs/ca-certificates.crt"; \
-	fi
+	@# AD5M has tracker support (PWM PCM mode), so the .mod files ship
+	$(call deploy-ship-assets,$(AD5M_SSH_TARGET),$(AD5M_DEPLOY_DIR),)
+	$(call deploy-ship-certs,$(AD5M_SSH_TARGET),$(AD5M_DEPLOY_DIR),build/armv7/certs/ca-certificates.crt)
 	@# AD5M-specific: Deploy platform hooks. The key is whatever the installer's
 	@# own resolve_platform_hook_key() chose for this rig (via AD5M_PROFILE), so
 	@# a ZMOD box gets hooks-ad5m-zmod.sh and a Forge-X box hooks-ad5m-forgex.sh
@@ -2198,7 +2045,7 @@ deploy-ad5m:
 			fi; \
 		fi'
 	@echo "$(GREEN)✓ Deployed to $(AD5M_HOST):$(AD5M_DEPLOY_DIR)$(RESET)"
-	$(call sync-device-features,$(AD5M_SSH_TARGET),$(AD5M_DEPLOY_DIR),build/ad5m/bin)
+	$(call sync-device-features,$(AD5M_SSH_TARGET),$(AD5M_DEPLOY_DIR),build/armv7/bin)
 	@echo "$(CYAN)Restarting helix-screen on $(AD5M_HOST)...$(RESET)"
 	ssh $(AD5M_SSH_TARGET) "cd $(AD5M_DEPLOY_DIR) && ./bin/helix-launcher.sh >/dev/null 2>&1 &"
 	@echo "$(GREEN)✓ helix-screen restarted in background$(RESET)"
@@ -2206,28 +2053,26 @@ deploy-ad5m:
 
 # Deploy and run in foreground with verbose logging (for interactive debugging)
 deploy-ad5m-fg:
-	$(call require-built,build/ad5m/bin,remote-ad5m,helix-screen helix-splash)
-	$(call deploy-common,$(AD5M_SSH_TARGET),$(AD5M_DEPLOY_DIR),build/ad5m/bin)
+	$(call require-built,build/armv7/bin,remote-ad5m,helix-screen helix-splash)
+	$(call deploy-common,$(AD5M_SSH_TARGET),$(AD5M_DEPLOY_DIR),build/armv7/bin)
 	@echo "$(CYAN)Starting helix-screen on $(AD5M_HOST) (foreground, verbose)...$(RESET)"
 	ssh -t $(AD5M_SSH_TARGET) "cd $(AD5M_DEPLOY_DIR) && ./bin/helix-launcher.sh --debug"
 
 # Deploy binaries only (fast, for quick iteration)
 deploy-ad5m-bin:
-	$(call require-built,build/ad5m/bin,remote-ad5m,helix-screen)
+	$(call require-built,build/armv7/bin,remote-ad5m,helix-screen)
 	@echo "$(CYAN)Deploying binaries only to $(AD5M_SSH_TARGET):$(AD5M_DEPLOY_DIR)/bin...$(RESET)"
 	ssh $(AD5M_SSH_TARGET) "killall helix-watchdog helix-screen helix-splash 2>/dev/null; sleep 0.5; killall -9 helix-watchdog helix-screen helix-splash 2>/dev/null; while pidof helix-screen helix-splash helix-watchdog >/dev/null 2>&1; do sleep 0.2; done; true"
 	ssh $(AD5M_SSH_TARGET) "mkdir -p $(AD5M_DEPLOY_DIR)/bin"
-	scp -O build/ad5m/bin/helix-screen build/ad5m/bin/helix-splash $(AD5M_SSH_TARGET):$(AD5M_DEPLOY_DIR)/bin/
-	@if [ -f build/ad5m/bin/helix-watchdog ]; then scp -O build/ad5m/bin/helix-watchdog $(AD5M_SSH_TARGET):$(AD5M_DEPLOY_DIR)/bin/; fi
+	scp -O build/armv7/bin/helix-screen build/armv7/bin/helix-splash $(AD5M_SSH_TARGET):$(AD5M_DEPLOY_DIR)/bin/
+	@if [ -f build/armv7/bin/helix-watchdog ]; then scp -O build/armv7/bin/helix-watchdog $(AD5M_SSH_TARGET):$(AD5M_DEPLOY_DIR)/bin/; fi
 	@echo "$(GREEN)✓ Binaries deployed$(RESET)"
-	$(call sync-device-features,$(AD5M_SSH_TARGET),$(AD5M_DEPLOY_DIR),build/ad5m/bin)
+	$(call sync-device-features,$(AD5M_SSH_TARGET),$(AD5M_DEPLOY_DIR),build/armv7/bin)
 	@echo "$(CYAN)Restarting helix-screen on $(AD5M_HOST)...$(RESET)"
 	ssh $(AD5M_SSH_TARGET) "killall helix-watchdog helix-screen helix-splash 2>/dev/null || true; sleep 1; cd $(AD5M_DEPLOY_DIR) && ./bin/helix-launcher.sh >/dev/null 2>&1 &"
 	@echo "$(GREEN)✓ helix-screen restarted$(RESET)"
 
-# =============================================================================
 # AD5X deploy
-# =============================================================================
 # The AD5X does NOT resolve via mDNS, so the host is required rather than
 # defaulted, the way the K2's is.
 AD5X_HOST ?=
@@ -2278,40 +2123,38 @@ ad5m-ssh:
 # Full cycle: remote build + deploy + run in foreground
 ad5m-test: remote-ad5m deploy-ad5m-fg
 
-# =============================================================================
 # CC1 Deployment Configuration
-# =============================================================================
-
-# Centauri Carbon 1 deployment settings (can override via environment or command line)
+# Elegoo Centauri Carbon 1 (COSMOS stock firmware): BusyBox, no rsync, so the
+# transfer steps are the AD5M/K1 macros above.
+#
 # Example: make deploy-cc1 CC1_HOST=192.168.1.100
 #
-# Deploy directory defaults to /user-resource/helixscreen (COSMOS stock firmware
-# install path). COSMOS mounts / read-only, so /opt does not exist; writable
-# space lives under /data and /user-resource. Override CC1_DEPLOY_DIR for
-# alternate firmware variants (Forge-X, OpenCentauri) as needed.
+# COSMOS mounts / read-only and has no /opt. Writable space is /data and
+# /user-resource, and /user-resource is the install path the installer uses.
+# Override CC1_DEPLOY_DIR for Forge-X or OpenCentauri.
 #
-# Start/stop goes through /etc/init.d/helixscreen (the install script registers
-# it under S80/S90). This preserves splash, watchdog, and platform hooks rather
-# than racing them with killall.
+# The app is started and stopped through the init script the installer registers
+# (S80/S90), which keeps the splash, the watchdog and the platform hooks in play.
+# Killing processes by name is only the fallback for a device without it.
 CC1_HOST ?= cc1.local
 CC1_USER ?= root
 CC1_DEPLOY_DIR ?= /user-resource/helixscreen
 CC1_INIT_SCRIPT ?= /etc/init.d/helixscreen
-
-# Build SSH target for CC1
 CC1_SSH_TARGET := $(CC1_USER)@$(CC1_HOST)
 
-# =============================================================================
 # CC1 Deployment Targets
-# =============================================================================
 
 .PHONY: deploy-cc1 deploy-cc1-fg deploy-cc1-bin cc1-ssh cc1-test
 
-# Deploy full application to CC1 using tar/ssh
+# Stop the app on the CC1: the init script first, then process names, then the lock.
+define cc1-stop-app
+	ssh $(CC1_SSH_TARGET) "$(CC1_INIT_SCRIPT) stop 2>/dev/null || { killall helix-watchdog helix-screen helix-splash 2>/dev/null; sleep 1; killall -9 helix-watchdog helix-screen helix-splash 2>/dev/null; }; rm -f /tmp/helix-screen.lock; true"
+endef
+
+# Deploy the full application to the CC1
 deploy-cc1:
-	$(call require-built,build/cc1/bin,cc1-docker,helix-screen helix-splash)
+	$(call require-built,build/armv7/bin,cc1-docker,helix-screen helix-splash)
 	@echo "$(CYAN)Deploying HelixScreen to $(CC1_SSH_TARGET):$(CC1_DEPLOY_DIR)...$(RESET)"
-	@# Generate pre-rendered images if missing
 	@if [ ! -f build/assets/images/prerendered/splash-logo-medium.bin ]; then \
 		echo "$(DIM)Generating pre-rendered splash images...$(RESET)"; \
 		$(MAKE) gen-images; \
@@ -2320,63 +2163,36 @@ deploy-cc1:
 		echo "$(DIM)Generating pre-rendered printer images...$(RESET)"; \
 		$(MAKE) gen-printer-images; \
 	fi
-	@# Stop running processes via init script (falls back to killall for pre-init installs)
-	ssh $(CC1_SSH_TARGET) "if [ -x $(CC1_INIT_SCRIPT) ]; then $(CC1_INIT_SCRIPT) stop || true; else killall helix-watchdog helix-screen helix-splash 2>/dev/null || true; sleep 1; killall -9 helix-watchdog helix-screen helix-splash 2>/dev/null || true; fi; rm -f /tmp/helix-screen.lock; mkdir -p $(CC1_DEPLOY_DIR)/bin"
-	@# Transfer binaries via cat/ssh
-	@echo "$(DIM)Transferring binaries...$(RESET)"
-	cat build/cc1/bin/helix-screen | ssh $(CC1_SSH_TARGET) "cat > $(CC1_DEPLOY_DIR)/bin/helix-screen && chmod +x $(CC1_DEPLOY_DIR)/bin/helix-screen"
-	cat build/cc1/bin/helix-splash | ssh $(CC1_SSH_TARGET) "cat > $(CC1_DEPLOY_DIR)/bin/helix-splash && chmod +x $(CC1_DEPLOY_DIR)/bin/helix-splash"
-	@if [ -f build/cc1/bin/helix-watchdog ]; then \
-		cat build/cc1/bin/helix-watchdog | ssh $(CC1_SSH_TARGET) "cat > $(CC1_DEPLOY_DIR)/bin/helix-watchdog && chmod +x $(CC1_DEPLOY_DIR)/bin/helix-watchdog"; \
-	fi
-	cat scripts/helix-launcher.sh | ssh $(CC1_SSH_TARGET) "cat > $(CC1_DEPLOY_DIR)/bin/helix-launcher.sh && chmod +x $(CC1_DEPLOY_DIR)/bin/helix-launcher.sh"
-	@# Transfer installer script (needed for auto-updates)
+	$(call cc1-stop-app)
+	ssh $(CC1_SSH_TARGET) "mkdir -p $(CC1_DEPLOY_DIR)/bin"
+	$(call deploy-ship-binaries,$(CC1_SSH_TARGET),$(CC1_DEPLOY_DIR),build/armv7/bin,helix-launcher.sh)
 	cat $(INSTALLER_BUNDLE) | ssh $(CC1_SSH_TARGET) "cat > $(CC1_DEPLOY_DIR)/$(INSTALLER_FILENAME) && chmod +x $(CC1_DEPLOY_DIR)/$(INSTALLER_FILENAME)"
-	@# Transfer assets via tar (uses shared DEPLOY_TAR_EXCLUDES and DEPLOY_ASSET_DIRS)
-	@echo "$(DIM)Transferring assets...$(RESET)"
-	COPYFILE_DISABLE=1 tar -cf - $(DEPLOY_TAR_EXCLUDES) $(DEPLOY_TAR_NO_TRACKER) $(DEPLOY_ASSET_DIRS) | ssh $(CC1_SSH_TARGET) "cd $(CC1_DEPLOY_DIR) && tar -xof - && chmod -R go-w ."
+	$(call deploy-ship-assets,$(CC1_SSH_TARGET),$(CC1_DEPLOY_DIR),$(DEPLOY_TAR_NO_TRACKER))
 	$(call deploy-platform-hooks,$(CC1_SSH_TARGET),$(CC1_DEPLOY_DIR),cc1)
-	@# Transfer pre-rendered images
-	@if [ -d build/assets/images/prerendered ] && ls build/assets/images/prerendered/*.bin >/dev/null 2>&1; then \
-		echo "$(DIM)Transferring pre-rendered images...$(RESET)"; \
-		ssh $(CC1_SSH_TARGET) "mkdir -p $(CC1_DEPLOY_DIR)/assets/images/prerendered $(CC1_DEPLOY_DIR)/assets/images/printers/prerendered"; \
-		COPYFILE_DISABLE=1 tar -cf - -C build/assets/images prerendered | ssh $(CC1_SSH_TARGET) "cd $(CC1_DEPLOY_DIR)/assets/images && tar -xof - && chmod -R go-w ."; \
-	fi
-	@if [ -d build/assets/images/printers/prerendered ] && ls build/assets/images/printers/prerendered/*.bin >/dev/null 2>&1; then \
-		COPYFILE_DISABLE=1 tar -cf - -C build/assets/images/printers prerendered | ssh $(CC1_SSH_TARGET) "cd $(CC1_DEPLOY_DIR)/assets/images/printers && tar -xof - && chmod -R go-w ."; \
-	fi
-	@# Deploy CA certificates for HTTPS verification
-	@if [ -f build/cc1/certs/ca-certificates.crt ]; then \
-		echo "$(DIM)Transferring CA certificates...$(RESET)"; \
-		ssh $(CC1_SSH_TARGET) "mkdir -p $(CC1_DEPLOY_DIR)/certs"; \
-		cat build/cc1/certs/ca-certificates.crt | ssh $(CC1_SSH_TARGET) "cat > $(CC1_DEPLOY_DIR)/certs/ca-certificates.crt"; \
-	fi
+	$(call deploy-ship-certs,$(CC1_SSH_TARGET),$(CC1_DEPLOY_DIR),build/armv7/certs/ca-certificates.crt)
 	@echo "$(GREEN)✓ Deployed to $(CC1_HOST):$(CC1_DEPLOY_DIR)$(RESET)"
-	$(call sync-device-features,$(CC1_SSH_TARGET),$(CC1_DEPLOY_DIR),build/cc1/bin)
+	$(call sync-device-features,$(CC1_SSH_TARGET),$(CC1_DEPLOY_DIR),build/armv7/bin)
 	@echo "$(CYAN)Starting helix-screen on $(CC1_HOST)...$(RESET)"
 	ssh $(CC1_SSH_TARGET) "if [ -x $(CC1_INIT_SCRIPT) ]; then $(CC1_INIT_SCRIPT) start; else cd $(CC1_DEPLOY_DIR) && ./bin/helix-launcher.sh >/dev/null 2>&1 & fi"
 	@echo "$(GREEN)✓ helix-screen started$(RESET)"
 	@echo "$(DIM)Logs: ssh $(CC1_SSH_TARGET) 'tail -f /tmp/helixscreen.log'$(RESET)"
 
-# Deploy and run in foreground with verbose logging (for interactive debugging)
+# Deploy and run in the foreground with verbose logging (for interactive debugging)
 deploy-cc1-fg:
-	$(call require-built,build/cc1/bin,cc1-docker,helix-screen helix-splash)
-	$(call deploy-common,$(CC1_SSH_TARGET),$(CC1_DEPLOY_DIR),build/cc1/bin,cc1)
+	$(call require-built,build/armv7/bin,cc1-docker,helix-screen helix-splash)
+	$(call deploy-common,$(CC1_SSH_TARGET),$(CC1_DEPLOY_DIR),build/armv7/bin,cc1)
 	@echo "$(CYAN)Starting helix-screen on $(CC1_HOST) (foreground, verbose)...$(RESET)"
 	ssh -t $(CC1_SSH_TARGET) "cd $(CC1_DEPLOY_DIR) && ./bin/helix-launcher.sh --debug"
 
 # Deploy binaries only (fast, for quick iteration)
 deploy-cc1-bin:
-	$(call require-built,build/cc1/bin,cc1-docker,helix-screen)
+	$(call require-built,build/armv7/bin,cc1-docker,helix-screen)
 	@echo "$(CYAN)Deploying binaries only to $(CC1_SSH_TARGET):$(CC1_DEPLOY_DIR)/bin...$(RESET)"
-	ssh $(CC1_SSH_TARGET) "if [ -x $(CC1_INIT_SCRIPT) ]; then $(CC1_INIT_SCRIPT) stop || true; else killall helix-watchdog helix-screen helix-splash 2>/dev/null || true; sleep 1; killall -9 helix-watchdog helix-screen helix-splash 2>/dev/null || true; fi; rm -f /tmp/helix-screen.lock; mkdir -p $(CC1_DEPLOY_DIR)/bin"
-	cat build/cc1/bin/helix-screen | ssh $(CC1_SSH_TARGET) "cat > $(CC1_DEPLOY_DIR)/bin/helix-screen && chmod +x $(CC1_DEPLOY_DIR)/bin/helix-screen"
-	cat build/cc1/bin/helix-splash | ssh $(CC1_SSH_TARGET) "cat > $(CC1_DEPLOY_DIR)/bin/helix-splash && chmod +x $(CC1_DEPLOY_DIR)/bin/helix-splash"
-	@if [ -f build/cc1/bin/helix-watchdog ]; then \
-		cat build/cc1/bin/helix-watchdog | ssh $(CC1_SSH_TARGET) "cat > $(CC1_DEPLOY_DIR)/bin/helix-watchdog && chmod +x $(CC1_DEPLOY_DIR)/bin/helix-watchdog"; \
-	fi
+	$(call cc1-stop-app)
+	ssh $(CC1_SSH_TARGET) "mkdir -p $(CC1_DEPLOY_DIR)/bin"
+	$(call deploy-ship-binaries,$(CC1_SSH_TARGET),$(CC1_DEPLOY_DIR),build/armv7/bin,)
 	@echo "$(GREEN)✓ Binaries deployed$(RESET)"
-	$(call sync-device-features,$(CC1_SSH_TARGET),$(CC1_DEPLOY_DIR),build/cc1/bin)
+	$(call sync-device-features,$(CC1_SSH_TARGET),$(CC1_DEPLOY_DIR),build/armv7/bin)
 	@echo "$(CYAN)Restarting helix-screen on $(CC1_HOST)...$(RESET)"
 	ssh $(CC1_SSH_TARGET) "if [ -x $(CC1_INIT_SCRIPT) ]; then $(CC1_INIT_SCRIPT) start; else cd $(CC1_DEPLOY_DIR) && ./bin/helix-launcher.sh >/dev/null 2>&1 & fi"
 	@echo "$(GREEN)✓ helix-screen restarted$(RESET)"
@@ -2388,9 +2204,7 @@ cc1-ssh:
 # Full cycle: docker build + deploy + run in foreground
 cc1-test: cc1-docker deploy-cc1-fg
 
-# =============================================================================
 # Snapmaker U1 Deployment Configuration
-# =============================================================================
 # Snapmaker U1 deployment settings
 # Specs: Rockchip RK3562 ARM64, 3.5" 480x320 display, 961MB RAM, Debian Trixie
 # Deploy to /home/lava/helixscreen (persistent across reboots — /opt/ is overlay)
@@ -2402,9 +2216,7 @@ SNAPMAKER_U1_USER ?= root
 SNAPMAKER_U1_SSH_TARGET := $(SNAPMAKER_U1_USER)@$(SNAPMAKER_U1_HOST)
 SNAPMAKER_U1_DEPLOY_DIR ?= /userdata/helixscreen
 
-# =============================================================================
 # Snapmaker U1 Deployment Targets
-# =============================================================================
 
 .PHONY: deploy-snapmaker-u1 deploy-snapmaker-u1-fg deploy-snapmaker-u1-bin snapmaker-u1-ssh
 
@@ -2439,6 +2251,8 @@ define snapmaker-u1-deploy-common
 	fi
 	@echo "  $(DIM)Setting up auto-start...$(RESET)"
 	scp scripts/snapmaker-u1-setup-autostart.sh $(SNAPMAKER_U1_SSH_TARGET):/tmp/
+	ssh $(SNAPMAKER_U1_SSH_TARGET) "mkdir -p $(SNAPMAKER_U1_DEPLOY_DIR)/scripts"
+	scp scripts/lib/installer/u1_stock_ui.sh $(SNAPMAKER_U1_SSH_TARGET):$(SNAPMAKER_U1_DEPLOY_DIR)/scripts/
 	ssh $(SNAPMAKER_U1_SSH_TARGET) "sh /tmp/snapmaker-u1-setup-autostart.sh $(SNAPMAKER_U1_DEPLOY_DIR)"
 	@# Mirror the installer's setup_config_symlink: helixscreen.env lives at the
 	@# Klipper-convention path (printer_data/config/helixscreen/) so Mainsail/Fluidd
@@ -2487,9 +2301,7 @@ deploy-snapmaker-u1-bin:
 snapmaker-u1-ssh:
 	ssh $(SNAPMAKER_U1_SSH_TARGET)
 
-# =============================================================================
 # K1 Deployment Configuration
-# =============================================================================
 # Creality K1 series deployment settings
 # Based on pellcorp/creality Simple AF structure
 #
@@ -2505,9 +2317,7 @@ K1_DEPLOY_DIR ?= /usr/data/helixscreen
 # Build SSH target for K1
 K1_SSH_TARGET := $(K1_USER)@$(K1_HOST)
 
-# =============================================================================
 # K1 Deployment Targets
-# =============================================================================
 
 .PHONY: deploy-k1 deploy-k1-fg deploy-k1-bin k1-ssh k1-test
 
@@ -2530,27 +2340,9 @@ deploy-k1:
 	fi
 	@# Stop running processes and prepare directory
 	ssh $(K1_SSH_TARGET) "killall helix-watchdog helix-screen helix-splash 2>/dev/null || true; sleep 1; killall -9 helix-watchdog helix-screen helix-splash 2>/dev/null || true; rm -f /tmp/helix-screen.lock; mkdir -p $(K1_DEPLOY_DIR)/bin"
-	@# Transfer binaries via cat/ssh
-	@echo "$(DIM)Transferring binaries...$(RESET)"
-	cat build/mips/bin/helix-screen | ssh $(K1_SSH_TARGET) "cat > $(K1_DEPLOY_DIR)/bin/helix-screen && chmod +x $(K1_DEPLOY_DIR)/bin/helix-screen"
-	cat build/mips/bin/helix-splash | ssh $(K1_SSH_TARGET) "cat > $(K1_DEPLOY_DIR)/bin/helix-splash && chmod +x $(K1_DEPLOY_DIR)/bin/helix-splash"
-	@if [ -f build/mips/bin/helix-watchdog ]; then \
-		cat build/mips/bin/helix-watchdog | ssh $(K1_SSH_TARGET) "cat > $(K1_DEPLOY_DIR)/bin/helix-watchdog && chmod +x $(K1_DEPLOY_DIR)/bin/helix-watchdog"; \
-	fi
-	cat scripts/helix-launcher.sh | ssh $(K1_SSH_TARGET) "cat > $(K1_DEPLOY_DIR)/bin/helix-launcher.sh && chmod +x $(K1_DEPLOY_DIR)/bin/helix-launcher.sh"
-	@# Transfer assets via tar
-	@echo "$(DIM)Transferring assets...$(RESET)"
-	COPYFILE_DISABLE=1 tar -cf - $(DEPLOY_TAR_EXCLUDES) $(DEPLOY_TAR_NO_TRACKER) $(DEPLOY_ASSET_DIRS) | ssh $(K1_SSH_TARGET) "cd $(K1_DEPLOY_DIR) && tar -xof - && chmod -R go-w ."
+	$(call deploy-ship-binaries,$(K1_SSH_TARGET),$(K1_DEPLOY_DIR),build/mips/bin,helix-launcher.sh)
+	$(call deploy-ship-assets,$(K1_SSH_TARGET),$(K1_DEPLOY_DIR),$(DEPLOY_TAR_NO_TRACKER))
 	$(call deploy-platform-hooks,$(K1_SSH_TARGET),$(K1_DEPLOY_DIR),k1)
-	@# Transfer pre-rendered images
-	@if [ -d build/assets/images/prerendered ] && ls build/assets/images/prerendered/*.bin >/dev/null 2>&1; then \
-		echo "$(DIM)Transferring pre-rendered images...$(RESET)"; \
-		ssh $(K1_SSH_TARGET) "mkdir -p $(K1_DEPLOY_DIR)/assets/images/prerendered $(K1_DEPLOY_DIR)/assets/images/printers/prerendered"; \
-		COPYFILE_DISABLE=1 tar -cf - -C build/assets/images prerendered | ssh $(K1_SSH_TARGET) "cd $(K1_DEPLOY_DIR)/assets/images && tar -xof - && chmod -R go-w ."; \
-	fi
-	@if [ -d build/assets/images/printers/prerendered ] && ls build/assets/images/printers/prerendered/*.bin >/dev/null 2>&1; then \
-		COPYFILE_DISABLE=1 tar -cf - -C build/assets/images/printers prerendered | ssh $(K1_SSH_TARGET) "cd $(K1_DEPLOY_DIR)/assets/images/printers && tar -xof - && chmod -R go-w ."; \
-	fi
 	@# Install/update init script for boot persistence
 	@echo "$(DIM)Installing init script...$(RESET)"
 	@cat config/helixscreen.init | ssh $(K1_SSH_TARGET) '\
@@ -2595,89 +2387,7 @@ k1-ssh:
 # Full cycle: docker build + deploy + run in foreground
 k1-test: k1-docker deploy-k1-fg
 
-# =============================================================================
-# K1 Dynamic Deployment Targets
-# =============================================================================
-# Same as K1 static targets but using build/k1-dynamic/ paths
-
-.PHONY: deploy-k1-dynamic deploy-k1-dynamic-fg deploy-k1-dynamic-bin k1-dynamic-test
-
-# Deploy full application to K1 (dynamic build) using tar/ssh
-deploy-k1-dynamic:
-	$(call require-built,build/k1-dynamic/bin,k1-dynamic-docker,helix-screen helix-splash)
-	@echo "$(CYAN)Deploying HelixScreen (dynamic) to $(K1_SSH_TARGET):$(K1_DEPLOY_DIR)...$(RESET)"
-	@# Generate pre-rendered images if missing
-	@if [ ! -f build/assets/images/prerendered/splash-logo-medium.bin ]; then \
-		echo "$(DIM)Generating pre-rendered splash images...$(RESET)"; \
-		$(MAKE) gen-images; \
-	fi
-	@if [ ! -d build/assets/images/printers/prerendered ] || [ -z "$$(ls -A build/assets/images/printers/prerendered/*.bin 2>/dev/null)" ]; then \
-		echo "$(DIM)Generating pre-rendered printer images...$(RESET)"; \
-		$(MAKE) gen-printer-images; \
-	fi
-	@if [ ! -f build/assets/images/prerendered/splash-3d-dark-medium.bin ]; then \
-		echo "$(DIM)Generating 3D splash images for K1...$(RESET)"; \
-		$(MAKE) gen-splash-3d-k1; \
-	fi
-	@# Stop running processes and prepare directory
-	ssh $(K1_SSH_TARGET) "killall helix-watchdog helix-screen helix-splash 2>/dev/null || true; sleep 1; killall -9 helix-watchdog helix-screen helix-splash 2>/dev/null || true; rm -f /tmp/helix-screen.lock; mkdir -p $(K1_DEPLOY_DIR)/bin"
-	@# Transfer binaries via cat/ssh
-	@echo "$(DIM)Transferring binaries...$(RESET)"
-	cat build/k1-dynamic/bin/helix-screen | ssh $(K1_SSH_TARGET) "cat > $(K1_DEPLOY_DIR)/bin/helix-screen && chmod +x $(K1_DEPLOY_DIR)/bin/helix-screen"
-	cat build/k1-dynamic/bin/helix-splash | ssh $(K1_SSH_TARGET) "cat > $(K1_DEPLOY_DIR)/bin/helix-splash && chmod +x $(K1_DEPLOY_DIR)/bin/helix-splash"
-	@if [ -f build/k1-dynamic/bin/helix-watchdog ]; then \
-		cat build/k1-dynamic/bin/helix-watchdog | ssh $(K1_SSH_TARGET) "cat > $(K1_DEPLOY_DIR)/bin/helix-watchdog && chmod +x $(K1_DEPLOY_DIR)/bin/helix-watchdog"; \
-	fi
-	cat scripts/helix-launcher.sh | ssh $(K1_SSH_TARGET) "cat > $(K1_DEPLOY_DIR)/bin/helix-launcher.sh && chmod +x $(K1_DEPLOY_DIR)/bin/helix-launcher.sh"
-	@# Transfer assets via tar
-	@echo "$(DIM)Transferring assets...$(RESET)"
-	COPYFILE_DISABLE=1 tar -cf - $(DEPLOY_TAR_EXCLUDES) $(DEPLOY_TAR_NO_TRACKER) $(DEPLOY_ASSET_DIRS) | ssh $(K1_SSH_TARGET) "cd $(K1_DEPLOY_DIR) && tar -xof - && chmod -R go-w ."
-	$(call deploy-platform-hooks,$(K1_SSH_TARGET),$(K1_DEPLOY_DIR),k1)
-	@# Transfer pre-rendered images
-	@if [ -d build/assets/images/prerendered ] && ls build/assets/images/prerendered/*.bin >/dev/null 2>&1; then \
-		echo "$(DIM)Transferring pre-rendered images...$(RESET)"; \
-		ssh $(K1_SSH_TARGET) "mkdir -p $(K1_DEPLOY_DIR)/assets/images/prerendered $(K1_DEPLOY_DIR)/assets/images/printers/prerendered"; \
-		COPYFILE_DISABLE=1 tar -cf - -C build/assets/images prerendered | ssh $(K1_SSH_TARGET) "cd $(K1_DEPLOY_DIR)/assets/images && tar -xof - && chmod -R go-w ."; \
-	fi
-	@if [ -d build/assets/images/printers/prerendered ] && ls build/assets/images/printers/prerendered/*.bin >/dev/null 2>&1; then \
-		COPYFILE_DISABLE=1 tar -cf - -C build/assets/images/printers prerendered | ssh $(K1_SSH_TARGET) "cd $(K1_DEPLOY_DIR)/assets/images/printers && tar -xof - && chmod -R go-w ."; \
-	fi
-	@echo "$(GREEN)✓ Deployed to $(K1_HOST):$(K1_DEPLOY_DIR)$(RESET)"
-	$(call sync-device-features,$(K1_SSH_TARGET),$(K1_DEPLOY_DIR),build/k1-dynamic/bin)
-	@echo "$(CYAN)Starting helix-screen on $(K1_HOST)...$(RESET)"
-	ssh $(K1_SSH_TARGET) "cd $(K1_DEPLOY_DIR) && ./bin/helix-launcher.sh >/dev/null 2>&1 &"
-	@echo "$(GREEN)✓ helix-screen started in background$(RESET)"
-	@echo "$(DIM)Logs: ssh $(K1_SSH_TARGET) 'tail -f /var/log/messages | grep helix'$(RESET)"
-
-# Deploy and run in foreground with verbose logging (for interactive debugging)
-deploy-k1-dynamic-fg:
-	$(call require-built,build/k1-dynamic/bin,k1-dynamic-docker,helix-screen helix-splash)
-	$(call deploy-common,$(K1_SSH_TARGET),$(K1_DEPLOY_DIR),build/k1-dynamic/bin,k1)
-	@echo "$(CYAN)Starting helix-screen on $(K1_HOST) (foreground, verbose)...$(RESET)"
-	ssh -t $(K1_SSH_TARGET) "cd $(K1_DEPLOY_DIR) && ./bin/helix-launcher.sh --debug"
-
-# Deploy binaries only (fast, for quick iteration)
-deploy-k1-dynamic-bin:
-	$(call require-built,build/k1-dynamic/bin,k1-dynamic-docker,helix-screen)
-	@echo "$(CYAN)Deploying binaries only to $(K1_SSH_TARGET):$(K1_DEPLOY_DIR)/bin...$(RESET)"
-	ssh $(K1_SSH_TARGET) "killall helix-watchdog helix-screen helix-splash 2>/dev/null || true; sleep 1; killall -9 helix-watchdog helix-screen helix-splash 2>/dev/null || true; rm -f /tmp/helix-screen.lock; mkdir -p $(K1_DEPLOY_DIR)/bin"
-	cat build/k1-dynamic/bin/helix-screen | ssh $(K1_SSH_TARGET) "cat > $(K1_DEPLOY_DIR)/bin/helix-screen && chmod +x $(K1_DEPLOY_DIR)/bin/helix-screen"
-	cat build/k1-dynamic/bin/helix-splash | ssh $(K1_SSH_TARGET) "cat > $(K1_DEPLOY_DIR)/bin/helix-splash && chmod +x $(K1_DEPLOY_DIR)/bin/helix-splash"
-	@if [ -f build/k1-dynamic/bin/helix-watchdog ]; then \
-		cat build/k1-dynamic/bin/helix-watchdog | ssh $(K1_SSH_TARGET) "cat > $(K1_DEPLOY_DIR)/bin/helix-watchdog && chmod +x $(K1_DEPLOY_DIR)/bin/helix-watchdog"; \
-	fi
-	@echo "$(GREEN)✓ Binaries deployed$(RESET)"
-	$(call sync-device-features,$(K1_SSH_TARGET),$(K1_DEPLOY_DIR),build/k1-dynamic/bin)
-	@echo "$(CYAN)Restarting helix-screen on $(K1_HOST)...$(RESET)"
-	ssh $(K1_SSH_TARGET) "killall helix-watchdog helix-screen helix-splash 2>/dev/null || true; sleep 1; killall -9 helix-watchdog helix-screen helix-splash 2>/dev/null || true; rm -f /tmp/helix-screen.lock; cd $(K1_DEPLOY_DIR) && ./bin/helix-launcher.sh >/dev/null 2>&1 &"
-	@echo "$(GREEN)✓ helix-screen restarted$(RESET)"
-
-# Full cycle: docker build + deploy + run in foreground
-k1-dynamic-test: k1-dynamic-docker deploy-k1-dynamic-fg
-
-# =============================================================================
 # K2 Deployment Configuration
-# =============================================================================
 #
 # Creality K2 series deployment (K2, K2 Pro, K2 Plus)
 # Based on K1 deployment pattern but adapted for K2 differences:
@@ -2702,12 +2412,29 @@ K2_USER ?= root
 # fit on.
 K2_DEPLOY_DIR ?= /mnt/UDISK/helixscreen
 
+# True on the device when systemd runs and has a helixscreen unit, as on
+# Jacobean's K2 image; stock K2 firmware is OpenWrt with procd and SysV scripts.
+K2_SYSTEMD_TEST := [ -d /run/systemd/system ] && systemctl cat helixscreen >/dev/null 2>&1
+
+# The platform-hook key comes from the installer's own rule, asked of the device
+# by scripts/device-profile.sh: the community K2 image takes no hooks, stock
+# firmware takes the k2 ones. Lazily memoized like AD5M_PROFILE. A probe that
+# got no answer at all (no PLATFORM line) falls back to the stock key; an empty
+# key from a probe that answered is the image's answer and stays empty.
+K2_PROFILE = $(eval K2_PROFILE := $(shell scripts/device-profile.sh $(K2_SSH_TARGET) -o ConnectTimeout=5 2>/dev/null))$(K2_PROFILE)
+K2_HOOK_KEY = $(if $(call device-profile-value,PLATFORM,$(K2_PROFILE)),$(call device-profile-value,PLATFORM_HOOK_KEY,$(K2_PROFILE)),k2)
+
+# Start HelixScreen on the K2 the way its firmware does: through the systemd
+# unit where there is one, or by its launcher.
+define k2-start
+	@echo "$(CYAN)Starting helix-screen on $(K2_HOST)...$(RESET)"
+	@ssh $(K2_SSH_TARGET) "if $(K2_SYSTEMD_TEST); then systemctl start helixscreen; else cd $(K2_DEPLOY_DIR) && ./bin/helix-launcher.sh >/dev/null 2>&1 & fi"
+endef
+
 # Build SSH target for K2 (lazy evaluation — only errors when deploy targets actually use it)
 K2_SSH_TARGET = $(if $(K2_HOST),$(K2_USER)@$(K2_HOST),$(error K2_HOST is required. K2 does not resolve via mDNS. Use: make deploy-k2 K2_HOST=192.168.x.x))
 
-# =============================================================================
 # K2 Deployment Targets
-# =============================================================================
 
 .PHONY: deploy-k2 deploy-k2-fg deploy-k2-bin k2-ssh k2-test
 
@@ -2725,9 +2452,10 @@ deploy-k2:
 		$(MAKE) gen-printer-images; \
 	fi
 	@# Stop running processes, remove stale lock, and prepare directory
-	ssh $(K2_SSH_TARGET) "killall helix-watchdog helix-screen helix-splash 2>/dev/null || true; sleep 1; killall -9 helix-watchdog helix-screen helix-splash 2>/dev/null || true; rm -f /tmp/helix-screen.lock; mkdir -p $(K2_DEPLOY_DIR)/bin $(K2_DEPLOY_DIR)/platform"
+	$(call deploy-stop-app,$(K2_SSH_TARGET))
+	ssh $(K2_SSH_TARGET) "rm -f /tmp/helix-screen.lock; mkdir -p $(K2_DEPLOY_DIR)/bin $(K2_DEPLOY_DIR)/platform"
 	@# Platform hooks stop the stock display-server cleanly via procd.
-	$(call deploy-platform-hooks,$(K2_SSH_TARGET),$(K2_DEPLOY_DIR),k2)
+	$(call deploy-platform-hooks,$(K2_SSH_TARGET),$(K2_DEPLOY_DIR),$(K2_HOOK_KEY))
 	@# Transfer binaries via cat/ssh
 	@echo "$(DIM)Transferring binaries...$(RESET)"
 	cat build/k2/bin/helix-screen | ssh $(K2_SSH_TARGET) "cat > $(K2_DEPLOY_DIR)/bin/helix-screen && chmod +x $(K2_DEPLOY_DIR)/bin/helix-screen"
@@ -2771,8 +2499,13 @@ deploy-k2:
 	@# helpers. The ledger entry appended after the carve-out's verify
 	@# mirrors record_disabled_service, so uninstall reverses a dev deploy
 	@# too (prestonbrown/helixscreen#1667).
-	@echo "$(DIM)Installing init script + procd shim + web-server carve-out...$(RESET)"
-	@COPYFILE_DISABLE=1 tar -cf - -C config helixscreen.init helixscreen-k2-procd-shim.sh k2-webserver.init \
+	@# Firmware that boots with systemd (Jacobean's K2 image) starts HelixScreen
+	@# from its own helixscreen.service and has no procd: its unit stays as it is.
+	@if ssh $(K2_SSH_TARGET) "$(K2_SYSTEMD_TEST)"; then \
+		echo "$(DIM)systemd starts HelixScreen here: leaving its unit as it is$(RESET)"; \
+	else \
+	echo "$(DIM)Installing init script + procd shim + web-server carve-out...$(RESET)"; \
+	COPYFILE_DISABLE=1 tar -cf - -C config helixscreen.init helixscreen-k2-procd-shim.sh k2-webserver.init \
 		| ssh $(K2_SSH_TARGET) 'set -e; \
 			cd /tmp && tar -xof - && \
 			cp helixscreen.init /etc/init.d/S99helixscreen && \
@@ -2803,11 +2536,11 @@ deploy-k2:
 				echo "sysv-created:/etc/init.d/helix-k2-webserver" >> $(K2_DEPLOY_DIR)/config/.disabled_services; \
 			/etc/init.d/helix-k2-webserver start || true; \
 			rm -f /tmp/helixscreen.init /tmp/helixscreen-k2-procd-shim.sh /tmp/k2-webserver.init; \
-			echo "Init script + procd shim + web-server carve-out installed (boot symlinks verified)"'
+			echo "Init script + procd shim + web-server carve-out installed (boot symlinks verified)"' || exit 1; \
+	fi
 	@echo "$(GREEN)✓ Deployed to $(K2_HOST):$(K2_DEPLOY_DIR)$(RESET)"
 	$(call sync-device-features,$(K2_SSH_TARGET),$(K2_DEPLOY_DIR),build/k2/bin)
-	@echo "$(CYAN)Starting helix-screen on $(K2_HOST)...$(RESET)"
-	ssh $(K2_SSH_TARGET) "cd $(K2_DEPLOY_DIR) && ./bin/helix-launcher.sh >/dev/null 2>&1 &"
+	$(k2-start)
 	@echo "$(GREEN)✓ helix-screen started in background$(RESET)"
 	@echo "$(DIM)Logs: ssh $(K2_SSH_TARGET) 'logread -f | grep helix'$(RESET)"
 
@@ -2815,14 +2548,16 @@ deploy-k2:
 # Note: K2 has no rsync (BusyBox) — uses same tar/ssh transfer as deploy-k2
 deploy-k2-fg: deploy-k2
 	@echo "$(CYAN)Restarting helix-screen on $(K2_HOST) (foreground, verbose)...$(RESET)"
-	ssh $(K2_SSH_TARGET) "killall helix-watchdog helix-screen helix-splash 2>/dev/null || true; sleep 1; killall -9 helix-watchdog helix-screen helix-splash 2>/dev/null || true; rm -f /tmp/helix-screen.lock"
+	$(call deploy-stop-app,$(K2_SSH_TARGET))
+	ssh $(K2_SSH_TARGET) "rm -f /tmp/helix-screen.lock"
 	ssh -t $(K2_SSH_TARGET) "cd $(K2_DEPLOY_DIR) && ./bin/helix-launcher.sh --debug"
 
 # Deploy binaries only (fast, for quick iteration)
 deploy-k2-bin:
 	$(call require-built,build/k2/bin,k2-docker,helix-screen)
 	@echo "$(CYAN)Deploying binaries only to $(K2_SSH_TARGET):$(K2_DEPLOY_DIR)/bin...$(RESET)"
-	ssh $(K2_SSH_TARGET) "killall helix-watchdog helix-screen helix-splash 2>/dev/null || true; sleep 1; killall -9 helix-watchdog helix-screen helix-splash 2>/dev/null || true; rm -f /tmp/helix-screen.lock; mkdir -p $(K2_DEPLOY_DIR)/bin"
+	$(call deploy-stop-app,$(K2_SSH_TARGET))
+	ssh $(K2_SSH_TARGET) "rm -f /tmp/helix-screen.lock; mkdir -p $(K2_DEPLOY_DIR)/bin"
 	cat build/k2/bin/helix-screen | ssh $(K2_SSH_TARGET) "cat > $(K2_DEPLOY_DIR)/bin/helix-screen && chmod +x $(K2_DEPLOY_DIR)/bin/helix-screen"
 	cat build/k2/bin/helix-splash | ssh $(K2_SSH_TARGET) "cat > $(K2_DEPLOY_DIR)/bin/helix-splash && chmod +x $(K2_DEPLOY_DIR)/bin/helix-splash"
 	@if [ -f build/k2/bin/helix-watchdog ]; then \
@@ -2830,9 +2565,7 @@ deploy-k2-bin:
 	fi
 	@echo "$(GREEN)✓ Binaries deployed$(RESET)"
 	$(call sync-device-features,$(K2_SSH_TARGET),$(K2_DEPLOY_DIR),build/k2/bin)
-	@echo "$(CYAN)Restarting helix-screen on $(K2_HOST)...$(RESET)"
-	ssh $(K2_SSH_TARGET) "killall helix-watchdog helix-screen helix-splash 2>/dev/null || true; sleep 1; cd $(K2_DEPLOY_DIR) && ./bin/helix-launcher.sh >/dev/null 2>&1 &"
-	@echo "$(GREEN)✓ helix-screen restarted$(RESET)"
+	$(k2-start)
 
 # Convenience: SSH into the K2
 k2-ssh:
@@ -2841,18 +2574,16 @@ k2-ssh:
 # Full cycle: docker build + deploy + run in foreground
 k2-test: k2-docker deploy-k2-fg
 
-# =============================================================================
 # Release Packaging
-# =============================================================================
-# Creates distributable tar.gz archives for each platform
+# Creates one distributable zip archive per platform
 # Includes: binaries, ui_xml, config, assets (fonts/images only, no test files)
 
 RELEASE_DIR := releases
 VERSION := $(shell cat VERSION.txt 2>/dev/null || echo "dev")
-# Release filenames include 'v' prefix to match git tag convention (v0.9.3)
+# The release version carries the 'v' prefix of the git tag convention (v0.9.3)
 RELEASE_VERSION := v$(VERSION)
 
-# Top-level asset dirs to include in release tarballs, derived from the shared
+# Top-level asset dirs to include in release archives, derived from the shared
 # packaging manifest (scripts/gen-packaging-manifest.sh) minus test-data dirs
 # that are too large to ship. This replaces a hand-maintained whitelist, which
 # is prone to silently missing a directory — assets/config and assets/sounds
@@ -2945,13 +2676,16 @@ endef
 DEV_PANEL_XML := glyphs_panel.xml
 
 # Stage ui_xml/ + config/ + moonraker-plugin/ into a release tree, minus the
-# dev-panel layouts and the plugin's dev-only files. moonraker-plugin must ride
-# every release: HelixPluginInstaller (src/system/helix_plugin_installer.cpp)
+# dev-panel layouts, the plugin's dev-only files and the translation XML: the
+# `ship` step fails the release unless every language's compact pack matches its
+# XML, then deletes the XML. moonraker-plugin must ride
+# every release: HelixPluginInstaller (src/update/helix_plugin_installer.cpp)
 # resolves <install>/moonraker-plugin/install.sh next to bin/helix-screen, and
 # without it the in-UI plugin install/uninstall fails on every release install.
 # Args: $(1) = staged release root (e.g. $(RELEASE_DIR)/helixscreen)
 define release-copy-xml-config
 	@cp -r ui_xml config moonraker-plugin $(1)/
+	@python3 scripts/compact_translation_pack.py ship ui_xml/translations $(1)/ui_xml/translations
 	@rm -f $(addprefix $(1)/ui_xml/,$(DEV_PANEL_XML))
 	@rm -rf $(1)/moonraker-plugin/tests $(1)/moonraker-plugin/TESTING_PLAN.md
 	@find $(1)/moonraker-plugin -type d -name __pycache__ -prune -exec rm -rf {} +
@@ -2972,7 +2706,7 @@ endef
 # single source of truth shared with the installer's runtime fallback — so the
 # baked value and the fallback can't diverge and send Moonraker after the wrong
 # (or non-zip) asset (prestonbrown/helixscreen#993).
-# Args: $(1) = platform key (pi, pi32, ad5m, ad5x, cc1, k1, k1-dynamic, k2,
+# Args: $(1) = platform key (pi, pi32, ad5m, ad5x, cc1, k1, k2,
 #              snapmaker-u1, x86)
 define write-release-info
 	@asset=$$(. scripts/lib/installer/platform.sh >/dev/null 2>&1 && helix_self_update_asset $(1)); \
@@ -3034,30 +2768,48 @@ INSTALLER_SOURCES := $(wildcard scripts/lib/installer/*.sh)
 .PHONY: installer
 installer: $(INSTALLER_BUNDLES)
 
-$(INSTALLER_BUNDLE): scripts/bundle-installer.sh $(INSTALLER_SOURCES)
+# HELIX_VERIFY_PINS=<file> pins each release platform's helix-verify into install.sh
+# (scripts/helix-verify-pins.sh writes it; the release workflow passes it). The stamp holds the
+# pins the bundle was made with, so a different pins file, or none, rebuilds it.
+HELIX_VERIFY_PINS ?=
+INSTALLER_PINS_STAMP := $(INSTALLER_BUNDLE_DIR)/.verify-pins
+
+$(INSTALLER_PINS_STAMP): FORCE
 	@mkdir -p $(@D)
-	@sh scripts/bundle-installer.sh -o $@ >/dev/null
+	@{ [ -z "$(HELIX_VERIFY_PINS)" ] || cat "$(HELIX_VERIFY_PINS)"; } > $@.tmp
+	@if cmp -s $@.tmp $@; then rm -f $@.tmp; else mv $@.tmp $@; fi
+
+$(INSTALLER_BUNDLE): scripts/bundle-installer.sh $(INSTALLER_SOURCES) $(INSTALLER_PINS_STAMP)
+	@mkdir -p $(@D)
+	@HELIX_VERIFY_PINS="$(HELIX_VERIFY_PINS)" sh scripts/bundle-installer.sh -o $@ >/dev/null
 
 $(UNINSTALLER_BUNDLE): scripts/bundle-uninstaller.sh $(INSTALLER_SOURCES)
 	@mkdir -p $(@D)
 	@sh scripts/bundle-uninstaller.sh -o $@ >/dev/null
 
 deploy-pi deploy-pi-fg deploy-pi-asan deploy-pi32 deploy-pi32-fg deploy-pi32-asan \
-deploy-ad5m deploy-ad5m-fg deploy-cc1 deploy-cc1-fg deploy-k1-fg deploy-k1-dynamic-fg: $(INSTALLER_BUNDLES)
+deploy-ad5m deploy-ad5m-fg deploy-cc1 deploy-cc1-fg deploy-k1-fg: $(INSTALLER_BUNDLES)
 
-.PHONY: release-pi release-pi32 release-ad5m release-cc1 release-mips release-k1 release-ad5x release-k1-dynamic release-k2 release-snapmaker-u1 release-x86 release-x86-desktop release-all release-clean pi-fbdev-docker pi32-fbdev-docker pi-all-docker pi32-all-docker x86-fbdev-docker x86-all-docker
+.PHONY: release-pi release-pi32 release-armv7 release-ad5m release-cc1 release-mips release-k1 release-ad5x release-k2 release-snapmaker-u1 release-x86 release-x86-desktop release-all release-clean pi-fbdev-docker pi32-fbdev-docker pi-all-docker pi32-all-docker x86-fbdev-docker x86-all-docker
 
 # Host CA bundle packaged when a platform has no toolchain-extracted one.
 CA_BUNDLE ?= /etc/ssl/certs/ca-certificates.crt
 
 # Per-platform packaging facts consumed by release-package. A platform absent
 # from a list takes the default.
+
+# The build directory a package is assembled from: build/<platform> unless the
+# platform names another. The armv7 binary ships as one package per board, each
+# with its own board's splash, printer art and preset, so the AD5M and CC1
+# packages both take build/armv7.
+REL_BUILD.ad5m := armv7
+REL_BUILD.cc1 := armv7
+release-build-dir = $(or $(REL_BUILD.$(1)),$(1))
 REL_LABEL.pi := Pi
 REL_LABEL.pi32 := Pi 32-bit
-REL_LABEL.ad5m := AD5M
-REL_LABEL.cc1 := CC1
+REL_LABEL.ad5m := AD5M (armv7)
+REL_LABEL.cc1 := CC1 (armv7)
 REL_LABEL.mips := unified MIPS (K1 + AD5X)
-REL_LABEL.k1-dynamic := K1 Dynamic
 REL_LABEL.k2 := K2
 REL_LABEL.snapmaker-u1 := Snapmaker U1
 REL_LABEL.x86 := x86
@@ -3073,7 +2825,7 @@ REL_PRESET.k2 := k2
 REL_PRESET.snapmaker-u1 := snapmaker_u1
 
 # Scripts shipped in scripts/ beside the uninstaller.
-REL_SCRIPTS.snapmaker-u1 := scripts/snapmaker-u1-setup-autostart.sh
+REL_SCRIPTS.snapmaker-u1 := scripts/snapmaker-u1-setup-autostart.sh scripts/lib/installer/u1_stock_ui.sh
 
 # Closing-line suffix for packages that publish extra names.
 REL_NOTE.mips := (+ k1/ad5x transition aliases)
@@ -3098,28 +2850,31 @@ endef
 # Every released K1/AD5X binary computes its self-update asset from its own
 # platform key ("k1"/"ad5x") and downloads by that name, so the names must keep
 # existing with unified content until no deployed binary reports those keys
-# anymore. The in-app updater prefers the versioned tar.gz, Moonraker the
-# unversioned zip - ship both.
+# anymore.
 define release-post-mips
 	@cp $(RELEASE_DIR)/helixscreen-mips.zip $(RELEASE_DIR)/helixscreen-k1.zip
 	@cp $(RELEASE_DIR)/helixscreen-mips.zip $(RELEASE_DIR)/helixscreen-ad5x.zip
-	@cp $(RELEASE_DIR)/helixscreen-mips-$(RELEASE_VERSION).tar.gz $(RELEASE_DIR)/helixscreen-k1-$(RELEASE_VERSION).tar.gz
-	@cp $(RELEASE_DIR)/helixscreen-mips-$(RELEASE_VERSION).tar.gz $(RELEASE_DIR)/helixscreen-ad5x-$(RELEASE_VERSION).tar.gz
 endef
 
-# Assemble helixscreen-<plat>.zip and helixscreen-<plat>-<version>.tar.gz from
+# Assemble helixscreen-<plat>.zip from
 # build/<plat>/ and the source tree. $(1) = platform key. The release-<plat>
 # targets below carry only their prerequisites.
 define release-package
 	@echo "$(CYAN)$(BOLD)Packaging $(REL_LABEL.$(1)) release v$(VERSION)...$(RESET)"
-	$(call release-assert-features,build/$(1)/bin)
+	$(call release-assert-features,build/$(call release-build-dir,$(1))/bin)
 	@mkdir -p $(RELEASE_DIR)/helixscreen/bin
-	@cp build/$(1)/bin/helix-screen $(RELEASE_DIR)/helixscreen/bin/
-	@if [ -f build/$(1)/bin/helix-splash ]; then cp build/$(1)/bin/helix-splash $(RELEASE_DIR)/helixscreen/bin/; fi
-	@if [ -f build/$(1)/bin/helix-watchdog ]; then cp build/$(1)/bin/helix-watchdog $(RELEASE_DIR)/helixscreen/bin/; fi
-	@if [ -f build/$(1)/bin/libhelix-bluetooth.so ]; then cp build/$(1)/bin/libhelix-bluetooth.so $(RELEASE_DIR)/helixscreen/bin/; fi
+	@cp build/$(call release-build-dir,$(1))/bin/helix-screen $(RELEASE_DIR)/helixscreen/bin/
+	@if [ -f build/$(call release-build-dir,$(1))/bin/helix-splash ]; then cp build/$(call release-build-dir,$(1))/bin/helix-splash $(RELEASE_DIR)/helixscreen/bin/; fi
+	@if [ -f build/$(call release-build-dir,$(1))/bin/helix-watchdog ]; then cp build/$(call release-build-dir,$(1))/bin/helix-watchdog $(RELEASE_DIR)/helixscreen/bin/; fi
+	@# helix-verify, the manifest-signature checker install.sh --update runs (mk/verify.mk).
+	@if [ -f build/$(call release-build-dir,$(1))/bin/helix-verify ]; then cp build/$(call release-build-dir,$(1))/bin/helix-verify $(RELEASE_DIR)/helixscreen/bin/; fi
+	@if [ -f build/$(call release-build-dir,$(1))/bin/libhelix-bluetooth.so ]; then cp build/$(call release-build-dir,$(1))/bin/libhelix-bluetooth.so $(RELEASE_DIR)/helixscreen/bin/; fi
 	$(release-bin-extra-$(1))
 	@cp scripts/helix-launcher.sh $(RELEASE_DIR)/helixscreen/bin/
+	@# The event script for the DHCP client the app starts on a Wi-Fi join (wifi_dhcp_client.cpp).
+	@cp scripts/helix-udhcpc.sh $(RELEASE_DIR)/helixscreen/bin/
+	@# Restarts this host's Moonraker when it has died (moonraker_service.cpp).
+	@cp scripts/helix-moonraker-service.sh $(RELEASE_DIR)/helixscreen/bin/
 	$(call release-copy-xml-config,$(RELEASE_DIR)/helixscreen)
 	@# Release ships the template only; a preset, when the platform has one, is the first-run default.
 	@rm -f $(RELEASE_DIR)/helixscreen/config/settings.json $(RELEASE_DIR)/helixscreen/config/settings-test.json $(RELEASE_DIR)/helixscreen/config/helixconfig.json $(RELEASE_DIR)/helixscreen/config/helixconfig-test.json
@@ -3151,9 +2906,9 @@ define release-package
 	@# certs. The toolchain image's copy (extract-ca-certs) wins; CI never runs
 	@# the *-docker targets, so the build host's bundle stands in. An absent or
 	@# empty bundle fails the release rather than shipping none.
-	@ca=build/$(1)/certs/ca-certificates.crt; [ -s "$$ca" ] || ca="$(CA_BUNDLE)"; \
+	@ca=build/$(call release-build-dir,$(1))/certs/ca-certificates.crt; [ -s "$$ca" ] || ca="$(CA_BUNDLE)"; \
 	if [ ! -s "$$ca" ]; then \
-		echo "$(RED)$(BOLD)✗ No CA bundle for $(1): build/$(1)/certs/ca-certificates.crt and CA_BUNDLE=$(CA_BUNDLE) are missing or empty.$(RESET)"; \
+		echo "$(RED)$(BOLD)✗ No CA bundle for $(1): build/$(call release-build-dir,$(1))/certs/ca-certificates.crt and CA_BUNDLE=$(CA_BUNDLE) are missing or empty.$(RESET)"; \
 		exit 1; \
 	fi; \
 	mkdir -p $(RELEASE_DIR)/helixscreen/certs; \
@@ -3164,11 +2919,10 @@ define release-package
 	@xattr -cr $(RELEASE_DIR)/helixscreen 2>/dev/null || true
 	$(call write-release-info,$(1))
 	@cd $(RELEASE_DIR)/helixscreen && zip -qr ../helixscreen-$(1).zip .
-	@cd $(RELEASE_DIR) && COPYFILE_DISABLE=1 tar $(TAR_OWNER_FLAGS) -czvf helixscreen-$(1)-$(RELEASE_VERSION).tar.gz helixscreen
 	@rm -rf $(RELEASE_DIR)/helixscreen
 	$(release-post-$(1))
-	@echo "$(GREEN)✓ Created $(RELEASE_DIR)/helixscreen-$(1)-$(RELEASE_VERSION).tar.gz + helixscreen-$(1).zip$(if $(REL_NOTE.$(1)), $(REL_NOTE.$(1)))$(RESET)"
-	@ls -lh $(RELEASE_DIR)/helixscreen-$(1)-$(RELEASE_VERSION).tar.gz $(RELEASE_DIR)/helixscreen-$(1).zip
+	@echo "$(GREEN)✓ Created $(RELEASE_DIR)/helixscreen-$(1).zip$(if $(REL_NOTE.$(1)), $(REL_NOTE.$(1)))$(RESET)"
+	@ls -lh $(RELEASE_DIR)/helixscreen-$(1).zip
 endef
 
 # Package Pi release
@@ -3179,13 +2933,19 @@ release-pi: $(INSTALLER_BUNDLES) | build/pi/bin/helix-screen build/pi/bin/helix-
 release-pi32: $(INSTALLER_BUNDLES) | build/pi32/bin/helix-screen build/pi32/bin/helix-splash
 	$(call release-package,pi32)
 
-# Package AD5M release
-release-ad5m: $(INSTALLER_BUNDLES) | build/ad5m/bin/helix-screen build/ad5m/bin/helix-splash
+# Package the unified armv7 release: one binary serving the AD5M and the
+# Centauri Carbon 1, shipped as helixscreen-ad5m.zip and helixscreen-cc1.zip.
+# Each package keeps only its own board's splash classes and printer renders
+# (release-clean-assets prunes by the board's platforms.json panel) and bakes
+# its own preset, so neither board carries the other's art.
+release-armv7: $(INSTALLER_BUNDLES) | build/armv7/bin/helix-screen build/armv7/bin/helix-splash
 	$(call release-package,ad5m)
-
-# Package CC1 release
-release-cc1: $(INSTALLER_BUNDLES) | build/cc1/bin/helix-screen build/cc1/bin/helix-splash
 	$(call release-package,cc1)
+
+# Spellings kept so `make release-ad5m` / `release-cc1` keep working; both
+# produce the two per-board packages from the one binary.
+release-ad5m: release-armv7
+release-cc1: release-armv7
 
 # Package the unified MIPS release: one binary serving the Creality K1 series
 # and the FlashForge AD5X. No config/settings.json is baked in - the payload
@@ -3199,10 +2959,6 @@ release-mips: $(INSTALLER_BUNDLES) | build/mips/bin/helix-screen build/mips/bin/
 # working; both produce the identical unified package.
 release-k1: release-mips
 release-ad5x: release-mips
-
-# Package K1 Dynamic release
-release-k1-dynamic: $(INSTALLER_BUNDLES) | build/k1-dynamic/bin/helix-screen build/k1-dynamic/bin/helix-splash
-	$(call release-package,k1-dynamic)
 
 # Package K2 release
 release-k2: $(INSTALLER_BUNDLES) | build/k2/bin/helix-screen build/k2/bin/helix-splash
@@ -3221,10 +2977,18 @@ release-x86: $(INSTALLER_BUNDLES) | build/x86/bin/helix-screen build/x86/bin/hel
 release-x86-desktop: $(INSTALLER_BUNDLES) | build/x86-desktop/bin/helix-screen
 	$(call release-package,x86-desktop)
 
+# Every goal that copies ui_xml/ to a device or into a package needs the
+# compact translation packs written first (translation-packs, mk/translations.mk).
+deploy-pi deploy-pi-fg deploy-pi-asan deploy-pi32 deploy-pi32-fg deploy-pi32-asan \
+deploy-ad5m deploy-ad5m-fg deploy-cc1 deploy-cc1-fg deploy-k1 deploy-k1-fg deploy-k2 \
+deploy-snapmaker-u1 deploy-snapmaker-u1-fg lab-payload \
+release-pi release-pi32 release-armv7 release-mips release-k2 release-snapmaker-u1 \
+release-x86 release-x86-desktop: translation-packs
+
 # Package all releases
-release-all: release-pi release-pi32 release-ad5m release-cc1 release-mips release-k1-dynamic release-k2 release-snapmaker-u1 release-x86 release-x86-desktop
+release-all: release-pi release-pi32 release-armv7 release-mips release-k2 release-snapmaker-u1 release-x86 release-x86-desktop
 	@echo "$(GREEN)$(BOLD)✓ All releases packaged in $(RELEASE_DIR)/$(RESET)"
-	@ls -lh $(RELEASE_DIR)/*.tar.gz $(RELEASE_DIR)/*.zip
+	@ls -lh $(RELEASE_DIR)/*.zip
 
 # Clean release artifacts
 release-clean:
@@ -3234,7 +2998,7 @@ release-clean:
 # Aliases for package-* — trigger the full build + package workflow.
 # The legacy scripts/package.sh wrapper was deleted; these targets are now
 # the single entry point for building release artifacts.
-.PHONY: package-ad5m package-cc1 package-pi package-pi32 package-mips package-k1 package-ad5x package-k1-dynamic package-k2 package-snapmaker-u1 package-x86 package-x86-desktop package-all
+.PHONY: package-armv7 package-ad5m package-cc1 package-pi package-pi32 package-mips package-k1 package-ad5x package-k2 package-snapmaker-u1 package-x86 package-x86-desktop package-all
 
 # THE marker that separates a production build from a developer one. Everything
 # a developer builds gets the helixctl server (see the ENABLE_REMOTE_CONTROL
@@ -3252,8 +3016,9 @@ package-%: HELIX_PACKAGING := 1
 # the platform's panel geometry from assets/config/platforms.json and generates
 # exactly the classes the panel can select, so this list carries no resolution
 # knowledge of its own.
-package-ad5m: ad5m-docker gen-images-ad5m gen-splash-3d-ad5m gen-printer-images release-ad5m
-package-cc1: cc1-docker gen-images gen-splash-3d-cc1 gen-printer-images release-cc1
+package-armv7: armv7-docker gen-images gen-splash-3d-armv7 gen-printer-images release-armv7
+package-ad5m: armv7-docker gen-images-ad5m gen-splash-3d-ad5m gen-printer-images release-ad5m
+package-cc1: armv7-docker gen-images gen-splash-3d-cc1 gen-printer-images release-cc1
 package-pi: pi-all-docker gen-images gen-splash-3d-pi gen-printer-images release-pi
 package-pi32: pi32-all-docker gen-images gen-splash-3d-pi32 gen-printer-images release-pi32
 package-mips: mips-docker gen-images gen-splash-3d-mips gen-printer-images release-mips
@@ -3261,12 +3026,11 @@ package-mips: mips-docker gen-images gen-splash-3d-mips gen-printer-images relea
 # release, narrowed only to that board's splash classes.
 package-k1: mips-docker gen-images gen-splash-3d-k1 gen-printer-images release-mips
 package-ad5x: mips-docker gen-images gen-splash-3d-ad5x gen-printer-images release-mips
-package-k1-dynamic: k1-dynamic-docker gen-images gen-splash-3d-k1-dynamic gen-printer-images release-k1-dynamic
 package-k2: k2-docker gen-images gen-splash-3d-k2 gen-printer-images release-k2
 package-snapmaker-u1: snapmaker-u1-docker gen-images gen-splash-3d-snapmaker-u1 gen-printer-images release-snapmaker-u1
 package-x86: x86-all-docker gen-images gen-splash-3d-x86 gen-printer-images release-x86
 package-x86-desktop: x86-desktop-docker gen-images gen-splash-3d-x86-desktop gen-printer-images release-x86-desktop
-package-all: package-ad5m package-cc1 package-pi package-pi32 package-mips package-k1-dynamic package-k2 package-snapmaker-u1 package-x86 package-x86-desktop
+package-all: package-armv7 package-pi package-pi32 package-mips package-k2 package-snapmaker-u1 package-x86 package-x86-desktop
 
 # Convenience alias (verb-target → target-verb)
 .PHONY: ad5m-deploy

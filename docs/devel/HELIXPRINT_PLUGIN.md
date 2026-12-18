@@ -31,8 +31,11 @@ most, because it is the one that is not always connected and cannot afford to re
 
 ### Ground rules
 
-- **Opt-in for anything that acts on a print the screen did not start.** Each such feature has
-  its own switch, off by default.
+- **Opt-in for anything that acts on a print the screen did not start, or on the user's
+  files.** Each such feature has its own switch, off by default. Spool switching
+  (`filament_accounting`) is not one of them: it never deducts, stays out of the way wherever
+  something else switches the spool, and without it a multi-tool printer charges the wrong
+  spools, so it is on wherever Moonraker loads `[spoolman]`, with no settings switch.
 - **Every feature attempts an app-side fallback.** Where the fallback is weak or impossible, the
   feature's section says so under **Fallback**; a feature with none is plugin-only, and its row
   says so (`NeedsPlugin`).
@@ -45,6 +48,26 @@ most, because it is the one that is not always connected and cannot afford to re
   is written twice, once in C++ and once in Python. The one exception is power-loss recovery,
   whose resume script is built from a file scan that runs in the plugin, serves every client
   (the K-Touch cannot scan files) and duplicates no backend's G-code.
+- **A firmware that owns HelixScreen owns the plugin too.** When `HELIX_FIRMWARE_MANAGED` says a
+  firmware supervises HelixScreen, or the app runs from a firmware's own package
+  (`board::firmware_manages_updates()`, the Snapmaker U1 under PAXX today),
+  `HelixPluginInstaller::firmware_owns_plugin()` is true: the prompt never appears,
+  `install_local*` and `uninstall_local` refuse, startup self-repair skips its check, and the
+  install dialog says the plugin must come from the firmware
+  (`src/update/helix_plugin_installer.cpp#firmware_owns_plugin`). The package tree is
+  unreadable to Moonraker's user and the components directory is reset at every boot, so an
+  install from the screen could not work there anyway (#2136, #2154).
+- **A read-only Moonraker gets the plugin through an overlay on COSMOS only.** COSMOS ships
+  Moonraker's components on a read-only squashfs, so `install.sh` mounts an overlay over that
+  directory (writable layer under `/data/helix/moonraker-components`) and lists it in the
+  persistent `/etc/fstab`, as COSMOS mounts Klipper's plugins
+  (`moonraker-plugin/install.sh#mount_components_overlay`). The layer must sit on a mounted
+  partition, never the root filesystem. Both uninstalls drop that line, and unmount the
+  overlay and remove its layer only when its `upperdir` is ours (`remove_components_overlay`).
+  A missing layer at boot only fails that one mount, and Moonraker starts without the plugin.
+  Elsewhere a components directory on a read-only filesystem exits `EXIT_INSTALL_READ_ONLY`
+  (5), and the install dialog says the firmware keeps Moonraker read-only; one that is only
+  unwritable to this user exits 1.
 - **App-only work stays in the app.** Learned ETA correction reads history the app already
   has, so it is not a plugin feature.
 
@@ -123,7 +146,7 @@ self.register_feature(
 
 | Argument | Meaning |
 |----------|---------|
-| `acts` | `True` for a feature that acts on a print, a spool or the user's files. Its `plugin_features` default is off; an observer's is on |
+| `acts` | `True` for a feature that acts on a print or the user's files. Its `plugin_features` default is off; every other feature's is on |
 | `switch` | An async callable that owns the feature's on/off. With one, the `plugin_features` key is never read |
 | `probe` | Live availability, `(available, reason)`, read on each status call instead of the fixed `available` / `reason` |
 | `extra` | Extra fields merged into the feature's status entry (PLR uses it) |
@@ -318,8 +341,9 @@ remote. With no plugin entry, a fallback switch shows the stored opt-in
 A feature that owns its switch (PLR) passes its own subject and callback and gets the same
 modes.
 
-**Which features get a switch.** A feature that acts on a print, a spool or the user's files,
-and an observer with an app fallback the user may want off (photos). Pure observers (file
+**Which features get a switch.** A feature that acts on a print or the user's files, and an
+observer with an app fallback the user may want off (photos). Spool switching has none: its
+`plugin_features` key is a config-only way out (Filament Accounting). Pure observers (file
 analysis, event journal, storage report) and transports (server edits, config edit, vendor
 push) get no switch anywhere. Homes, each a `PluginFeatureHome`:
 
@@ -328,12 +352,14 @@ push) get no switch anywhere. Homes, each a `PluginFeatureHome`:
 | `print_hooks` | Settings > Printing | `Printing` | yes |
 | `plr` | Settings > Printing | `Printing` | no |
 | `fit_check_blocks_autostart` | Settings > Safety & Alerts | `Safety` | no |
-| `filament_accounting` | Settings > Devices > Spoolman, Weight Sync group | `Spoolman` | yes |
 | `photos` | Settings > Devices, under Camera | `Devices` | yes |
 | `storage_auto_cleanup` | Settings > System > Storage | `Storage` | no |
 
 The event journal has a view but no switch: Printer Events, opened from the notification
-history header.
+history header. An entry keeps the text the printer gave, a firmware's JSON envelope
+included, for the debug bundle and the logs; the row reads that envelope as its message
+(`src/printer/printer_event_journal.cpp#describe_journal_entry`, through
+`decode_firmware_error_text()`).
 
 ### The overview
 
@@ -459,7 +485,8 @@ failed twice; a change retries, a restart does not: namespace `helix_analysis_fa
 `.gcode/.g/.gco`, 404 for a missing file. Record shape (schema 1: tools with per-field
 `sources`, bounds, header, objects, layers, pauses, thumbnail): README § File Analysis and the
 `helix_analysis.py` docstring. `thumbnail` is set only when the plugin published one (the
-largest embedded PNG, else a generated top-down render) because Moonraker's metadata had none;
+largest embedded PNG, else a generated shaded isometric view of the extrusion height map,
+transparent background, at most `ISO_MAX_COLUMNS` columns a side) because Moonraker's metadata had none;
 listing it in Moonraker's metadata is best effort across versions. `objects` keeps label-only
 objects (`; printing object`, `M486`) that Klipper cannot exclude.
 
@@ -514,16 +541,12 @@ sidecar-vs-file index equality and the loader against the mock
 ## File-Fits-Printer Check (`fit_check_blocks_autostart` v1)
 
 Compares a file with the printer's own limits and gives findings `{kind, severity, detail}`:
-`out_of_bounds` and `temp_over_max` (block: stop a start), `too_many_tools` (block, or warn
-when only `T` macros raised the tool count), `nozzle_mismatch` (warn: the screen asks before a
-start), `nozzle_flow_mismatch` (warn, either way round: file tool i is compared with extruder i,
-and a printer's own filament mapping can put it on another head) and `printer_model_mismatch` (note: shown in the file details only). Nozzles come
-from `configfile.settings`, replaced per extruder by the `nozzle_diameter` and
-`nozzle_volume_type` an extruder reports in its status where the firmware keeps the fitted
-nozzle outside the config (the Snapmaker U1); the file's flow types come from Orca's
-`nozzle_volume_type` config comment, else Moonraker's `filament_volume_type` metadata.
-Nozzles are compared only for the tools the file uses (all extruders when it names none),
-file tool i against extruder i. The screen runs it
+`out_of_bounds` and `temp_over_max` (block: stop a start), `too_many_tools` (block when the
+file uses more tools than the printer's extruders; warn when it only numbers a tool past the last,
+or only `T` macros raised the count; nothing for a one-tool file on a one-tool printer), `nozzle_mismatch` and `nozzle_flow_mismatch`
+(both warn: the screen asks before a start, and the plugin never holds one for them; the flow
+finding warns in both directions, High Flow on a standard nozzle and standard on a High Flow
+one) and `printer_model_mismatch` (note: shown in the file details only). The screen runs it
 as a print-start gate and shows it in the file details; the plugin, when opted in, holds a
 slicer's upload-and-print that would be blocked. Acts on a print: opt-in through
 `plugin_features.fit_check_blocks_autostart`, default off, plugin-only. Switch: Settings >
@@ -531,14 +554,15 @@ Safety & Alerts > Hold slicer prints that do not fit.
 
 | File | Role |
 |------|------|
-| `moonraker-plugin/helix_fitcheck.py` | Pure `machine_limits(settings)`, `machine_with_live_nozzles(limits, live)`, `nozzle_volume_type(text)`, `check_fit(machine, facts)`, `fit_file_from_record(record)`, `may_autostart(enabled, findings)`, `holds_upload(form_args, print_exts)`; `FitCheck` (upload hook, converter gate, `hold_wanted`, notification; queries each configured extruder's `nozzle_diameter` / `nozzle_volume_type`) |
+| `moonraker-plugin/helix_fitcheck.py` | Pure `machine_limits(settings)`, `machine_with_live_nozzles(limits, live)`, `nozzle_volume_type(value)`, `check_fit(machine, facts)`, `fit_file_from_record(record)`, `may_autostart(enabled, findings)`, `holds_upload(form_args, print_exts)`; `FitCheck` (upload hook, converter gate, `hold_wanted`, notification) |
 | `moonraker-plugin/helix_file_queue.py` | `UPLOAD_HOLD_S`, `already_started`, `start_or_queue`, `store_without_print`, shared with the .3mf converter |
 | `moonraker-plugin/helix_3mf.py` | `Helix3mfConverter.start_gate` / `hold_wanted`: a converted upload-and-print asks the gate, under the same deadline |
-| `include/fit_check.h`, `src/printer/fit_check.cpp` | The C++ twin: `FitSeverity` (Note, Warn, Block), `fit_machine_from_settings`, `fit_machine_with_live_nozzles`, `fit_nozzle_volume_type`, `check_fit`, `fit_blocks`, `fit_warns`, `fit_worst`, `fit_machine_for_screen`, `fit_head_facts`, `fit_file_from_sources`, `fit_findings_text`; exception-free, compiled for the K-Touch |
+| `include/fit_check.h`, `src/printer/fit_check.cpp` | The C++ twin: `FitSeverity` (Note, Warn, Block), `fit_machine_from_settings`, `check_fit`, `fit_blocks`, `fit_warns`, `fit_worst`, `fit_machine_for_screen`, `fit_machine_with_live_nozzles`, `fit_nozzle_volume_type`, `fit_head_facts`, `fit_file_from_sources`, `fit_findings_text`; exception-free, compiled for the K-Touch |
 | `include/gcode_wait_line.h#heater_target_line` | The heater target lines the head scan reads (M104/M109/M140/M190/SET_HEATER_TEMPERATURE), beside the wait-line classifier |
 | `tests/fixtures/fit_check/cases.json` | The one table both checkers are held to (limit cases and check cases) |
 | `src/printer/print_start_checks.cpp#gate_fit_check` | The gate, right after `printer_stopping_command` in `default_print_start_gates` |
-| `src/printer/print_start_inputs.cpp#current_fit_machine` | Limits from `PrinterDiscovery::fit_machine()` (parsed from `configfile.settings` at discovery), plus the database model, the filament-system rule and the nozzles the extruders report (`ExtruderInfo::nozzle_diameter` / `nozzle_volume_type`, subscribed in `src/api/moonraker_discovery_sequence.cpp`) |
+| `src/printer/print_start_inputs.cpp#current_fit_machine` | Limits from `PrinterDiscovery::fit_machine()` (parsed from `configfile.settings` at discovery), plus the database model, the filament-system rule, then the nozzles the extruders report (`fit_machine_with_live_nozzles`, from `nozzle_size::inputs_from_state`) and the flow types the user set |
+| `moonraker-plugin/helix_fitcheck.py#machine_with_live_nozzles` | One `query_objects` for every configured extruder's `nozzle_diameter` and `nozzle_volume_type` before an upload is judged; a failed query logs at INFO and leaves the config's nozzles to check |
 | `src/ui/print/ui_print_select_detail_view.cpp#refresh_fit_check` | The detail card, above the filament card: `detail_fit_check_severity` (0 no finding, then one past the worst: 1 note, 2 warn, 3 block) and `detail_fit_check_text` (every finding) |
 
 **Limits.** A delta reads `print_radius` (else `delta_radius`), Z from `minimum_z_position`
@@ -546,13 +570,18 @@ Safety & Alerts > Hold slicer prints that do not fit.
 `position_min` (default 0) / `position_max`, widened by `dual_carriage`. Max temps: the hottest
 `extruder*` `max_temp`, `heater_bed` `max_temp`. Tools: extruders and `gcode_macro t<n>`;
 `tool_count_confirmed` holds when the extruders alone give the count. Nozzles:
-`nozzle_diameter` by extruder number.
+`nozzle_diameter` by extruder number. Where an extruder reports its fitted nozzle (`nozzle_diameter`,
+`nozzle_volume_type`: the Snapmaker U1 firmware only, stock Klipper answers null) that replaces
+the config's diameter and gives a flow type; a printer that reports neither is judged by its config.
 
 **Rules.** The file side checks travel bounds when the record has both ends, else print
 bounds; exactly at a limit passes (epsilon 1e-4), one step over fails; a delta fails only when
 a box edge (not a corner) is past the radius. A tool past a confirmed count blocks; past a
-count only `T` macros raised, it warns (Start Anyway). Nozzles compare per extruder over the
-shorter list (0.005 mm). Models compare by ASCII letters and digits, lowercased, and mismatch
+count only `T` macros raised, it warns (Start Anyway). Nozzle sizes (0.005 mm) and flow types
+compare only for the tools the file uses (every tool when it names none), file tool i with
+extruder i, or with the extruder its lane feeds where tool numbers name lanes; a tool with no
+known extruder, and a flow type unknown on either side, check nothing. All size findings come
+before all flow findings. A printer's own filament remapping at print start is not followed. Models compare by ASCII letters and digits, lowercased, and mismatch
 only when neither contains the other. The file's model is `printer_model`, else Cura's
 `TARGET_MACHINE.NAME`, else `MACHINE_NAME`, in that order on both sides
 (`helix_analysis.header_from_config`, `fit_head_facts`); never a preset name such as
@@ -564,8 +593,9 @@ none, so it never reports `printer_model_mismatch`. The gate asks only for a war
 
 **File facts on the screen.** `fit_file_from_sources(record, head, metadata, preview, tools)`:
 the plugin's record (`FileAnalysisRecord::fit`, parsed from `bounds` / `header`) field by field,
-else the 200 KB head scan (`ScanResult::fit_head`), metadata `first_layer_*_temp` and
-`nozzle_diameter`, and `helix::ui::gcode_viewer_get_model_bounds()` (the full parse box or
+else the 200 KB head scan (`ScanResult::fit_head`), metadata `first_layer_*_temp`,
+`nozzle_diameter_list` (a Snapmaker fork's per-extruder sizes, before the single
+`nozzle_diameter`) and `filament_volume_type` (filament i is taken to print on extruder i), and `helix::ui::gcode_viewer_get_model_bounds()` (the full parse box or
 `LayerIndexStats`). A queued start (`fill_file_context`) has the record and metadata only. The
 detail view asks for the record once per open (`request_fit_record`, from `on_activate`); a
 `pending` reply is ignored and the fallback facts stand until the view is opened again, since
@@ -574,7 +604,19 @@ nothing listens for `notify_analysis_ready` there.
 **Tool count.** The screen nulls the tool count whenever any filament backend exists (the
 unresolved-tools gate covers lanes); the plugin always nulls it, since it cannot see a filament
 system's `T` commands. So `too_many_tools` never holds a slicer start and fires on the screen
-only on a printer with no filament system.
+only on a printer with no filament system. The tools counted are the record's `commanded_tools`
+(the `T<n>` lines the file sends) when they account for the filaments it uses, else those
+filaments: a manual filament change prints two filaments on one tool through `M600` and sends no
+`T1`. They account for them when the file selects no tool by macro (`tool_select_macros`:
+`SELECT_TOOL`, `KTC_T<n>`, `ACTIVATE_EXTRUDER`, `MMU_CHANGE_TOOL`) and every filament it uses is
+a tool it sends, one OrcaSlicer's `; MANUAL_TOOL_CHANGE T<n>` markers name
+(`manual_change_tools`), or its starting tool: the first `T` sent, else the lowest filament no
+marker names. Pause lines (`M600`, `M601`, `PAUSE`, `M0`) vouch for nothing, since any pause can
+sit beside an unlisted tool-change macro (`moonraker-plugin/helix_fitcheck.py#tools_judged`,
+`src/printer/fit_check.cpp#tools_judged`).
+Without the plugin the screen reads the same three facts from the file itself
+(`gcode::ToolsSentScanner`) when the filaments alone would block; `cases.json` `scans` pins both
+scanners to one table.
 
 **Plugin hold.** Which uploads: one into `gcodes` whose form asks for the print (`print=true`)
 of a file Moonraker prints (`holds_upload`, with the extensions read from Moonraker's own
@@ -753,9 +795,13 @@ of `toolhead.position[3]` above a high-water mark (retracts are not counted twic
 without a charge when `toolhead.extruder` changes or the active spool is switched. Usage is
 right exactly when the active spool is switched at every tool or lane change. This feature
 switches it for printers whose filament system does not, and records per job what each spool
-was charged. **It never deducts**, so double counting is impossible by construction. Acts on a
-spool: opt-in through `plugin_features.filament_accounting`, default off. Switch: Settings >
-Devices > Spoolman > Switch spools at each tool change (Weight Sync group).
+was charged. **It never deducts**, so double counting is impossible by construction. It is
+registered `acts=False`: on unless `plugin_features.filament_accounting` is `false`, with no
+settings switch. That key is the way out for a printer that switches spools in a way
+`active_spool_owner` misses; the user guide gives the `curl` that writes it. Available only
+while Moonraker loads `[spoolman]` (`FilamentAccounting#availability`, reason `no_spoolman`,
+which the overview hides through `kSpoolmanAbsentReasons`): with no deductor there is nothing
+to switch and no record to keep.
 
 Who already switches the active spool (source survey, 2026-10-20):
 
@@ -854,15 +900,19 @@ stored record, the live ledger (`status: "in_progress"`) of the job printing, or
   itself. Pinned by `cases.json` `keys`.
 - App `filament_accounting_sender(plugin_feature("filament_accounting", 1), opted_in, owner,
   role)`: owner not Helix -> None; Ready -> Plugin; Disabled -> None; Absent -> App when opted
-  in and Sender.
+  in and Sender. `opted_in` is `filament_accounting_opted_in()` of the record: true unless
+  the key holds `false`, the plugin's own rule.
 - `filament_usage_available(state)`: the history detail asks the plugin when the feature is
   reported at all (Ready or Disabled; records outlive the switch).
 
 **Fallback.** `FilamentAccountingController` switches the active spool when the active tool
 changes mid-print, for tools that print from their own extruder with a spool assigned to the
 tool (`ToolInfo::spoolman_id`, `backend_index < 0`): only while the feature is not Ready, only
-when opted in and the owner is Helix, only for the Sender, and only after this connection's
-plugin probe. It reads the current active spool (`get_spoolman_status`) and applies
+when not turned off and the owner is Helix, only for the Sender, and only after this connection's
+plugin probe. It reads `plugin_features` itself at each plugin probe and each job start
+(`FilamentAccountingController#read_opt_ins`), so a `curl` change reaches the next print; until
+a read succeeds it switches nothing (`fallback_sender`), since an unread record would read as
+on over a user's `false`; a failed read keeps the last good one. A missing record is a successful read. It reads the current active spool (`get_spoolman_status`) and applies
 `decide_spool_switch`. Backend-fed lanes on a Helix-owned printer are switched by the lane-load
 sync. The fallback misses changes while the app is down, does nothing for single-extruder lane
 changes, and records no per-job usage; the plugin closes those gaps.
@@ -894,12 +944,14 @@ it the screen keeps its own and backfills gaps on reconnect. Observer: `always_o
 
 | File | Role |
 |------|------|
-| `moonraker-plugin/helix_journal.py` | Pure rules (`classify_error`, `is_mcu_disconnect`, `pause_cause`, `runout_trips`, `JournalStore`) and `HelixJournal` |
+| `moonraker-plugin/helix_journal.py` | Pure rules (`classify_error`, `is_mcu_disconnect`, `pause_cause`, `runout_sensors`, `runout_trips`, `JournalStore`) and `HelixJournal` |
 | `tests/fixtures/journal/error_line_classes.json` | Pins the Python and C++ `!!` classifiers to one table |
 | `include/printer_event_journal.h`, `src/printer/printer_event_journal.cpp` | `JournalEntry`, `classify_journal_error`, `decide_journal_source`, wire and backfill parsers, `describe_journal_entry` (firmware-compiled) |
 | `include/event_journal_recorder.h`, `src/application/event_journal_recorder.cpp` | `EventJournalRecorder` (the fallback recorder and reconnect backfill) and `LocalEventJournal` |
 | `src/ui/printers/ui_printer_events_overlay.cpp`, `ui_xml/printer_events_overlay.xml` | The Printer Events view, opened from the notification history header |
-| `src/system/debug_bundle_collector.cpp#build_event_journal` | The debug bundle's `event_journal` section |
+| `src/diagnostics/debug_bundle_collector.cpp#build_event_journal` | The debug bundle's `event_journal` section |
+
+**Pause descriptor.** A pause whose job-state frame (else a `print_stats.exception` query) carries a non-empty descriptor records it raw as `exception` beside the usual `detail`. The screen words it with `pause_descriptor::reason_of` (the print status's wording, else the descriptor's message) and falls back to `detail`; its own recorder keeps the latched descriptor the same way. A reader that ignores `exception` shows the `detail` row, and an entry without it reads as before.
 
 **Endpoint.** `server.helix.journal {since=0, limit=100}` (limit capped at 500) returns
 `{entries, truncated, latest_id, enabled}`, oldest first; `latest_id` is the next `since`. Each
@@ -1154,7 +1206,7 @@ key.
 | File | Role |
 |------|------|
 | `moonraker-plugin/helix_config.py` | Reader (`read_config`), planner (`plan_edits`), writer (`write_plan`, `atomic_write`, backups), `HelixConfig` |
-| `include/klipper_config_editor.h`, `src/system/klipper_config_editor.cpp` | `KlipperConfigEditor`, `config_edit_route`, `plan_plugin_config_edits`, `plugin_config_edit_backups`, `config_edit_target_file`, `config_backup_path` |
+| `include/klipper_config_editor.h`, `src/klipper/klipper_config_editor.cpp` | `KlipperConfigEditor`, `config_edit_route`, `plan_plugin_config_edits`, `plugin_config_edit_backups`, `config_edit_target_file`, `config_backup_path` |
 | `tests/fixtures/klipper_config_tree/` | One fixture tree and `expected.json` both suites read |
 
 **Endpoints.** `server.helix.config {section?}`: the include-resolved config, per option
@@ -1285,8 +1337,8 @@ strip's (`safe_replace_file`). The report is stored in the `helix_print` namespa
 `nothing` run does not replace a stored `done`. A change of state sends
 `notify_helix_features_changed`.
 
-**Firmware-managed installs** (the markers of
-`scripts/lib/installer/main.sh#_refuse_if_firmware_managed`): report only. Whether the firmware's own config should
+**Firmware-managed installs** (the question
+`scripts/lib/installer/main.sh#_refuse_if_firmware_managed` asks; `paxx_runs_helixscreen` for paxx): report only. Whether the firmware's own config should
 be renamed there is open in #2006.
 
 **Endpoint.** `server.helix.signal_migration`: README § Signal Macro Migration has the shape.
@@ -1296,6 +1348,51 @@ reports it ready and answers `state: "nothing"`.
 
 **Testing.** `pytest moonraker-plugin/tests/test_strip_phase_tracking.py
 moonraker-plugin/tests/test_helix_signal_migration.py`.
+
+---
+
+## Companion Status (`companion_status` v1)
+
+A relay for companion displays on the same printer (helix-knomi). They want HelixScreen's own
+view of the print: the PRINT_START phase and the progress and ETA the app shows, none of which
+Moonraker holds. Moonraker sends no notification for a database write, so the app posts the
+status to the plugin and the plugin broadcasts it.
+
+**Plugin** (`helix_companion.py`, `HelixCompanion`). `POST /server/helix/companion_status`
+(JSON-RPC `server.helix.companion_status`) with `{"status": {...}}` validates the status (an
+object, `version` 1, at most 2048 bytes as canonical JSON), keeps it as the last copy in memory (a read returns null once it is older than 60 s)
+and broadcasts `notify_helix_companion_status` with params `[status]` when it differs from
+the last one broadcast (canonical JSON, as `helix_vendor_push.py` does), or when an equal one
+arrives 10 s after the last broadcast (the app's keepalive; a display drops what it shows when
+nothing arrives for a while). A POST with no `status`
+answers `{"status": <last copy, null when none or older than 60 s>}`. The endpoint is POST-only because Moonraker names the
+JSON-RPC methods of an endpoint that takes several request types `get_<name>` and `post_<name>`.
+The feature has no switch (`always_on`) and `acts` is false.
+
+**Message v1** (keys exactly):
+
+| Key | Value |
+|-----|-------|
+| `version` | `1` |
+| `phase` | the PRINT_START phase name (`print_start_phase_name()`: `HEATING_BED`, `QGL`, ...), `null` while IDLE |
+| `phase_progress` | 0-100 |
+| `phase_message` | the phase's status line, `""` when none |
+| `preprint_remaining_s` | predicted PRINT_START time left, `null` when unknown |
+| `progress` | 0-100, the percent the app displays (`get_print_progress_display_subject`) |
+| `eta_s` | the ETA the app shows (`get_print_time_left_subject`), `null` when unknown |
+| `layer`, `layers` | the app's layer and layer count, `null` when the file reports no layers |
+
+**App** (`include/companion_status_publisher.h`). `CompanionStatusPublisher` observes the print
+state, plugin status and connection subjects and calls `server.helix.companion_status` only when
+`companion_status_may_send(feature, connected)` holds, `feature` being `current_plugin_feature("companion_status", 1)`
+(`include/vendor_state_push.h`): `Ready`, and from a probe of the current connection, as
+`VendorStateTracker` judges it, with the publisher's own count of disconnects as the connection (the client's `connection_generation()` does not move on libhv's automatic reconnect). It sends on change, at most once per second (`CompanionStatusPacer`), and
+again every 15 s while a print or PRINT_START is in progress, so a plugin that restarted holds
+the status again; the plugin broadcasts an unchanged repeat only when 10 s have passed since its last broadcast, which keeps a display's copy from expiring. A new connection, a new probe, or the feature
+becoming `Ready` sends at once. The call is not on the Lua allowlist (`reject_plugin_rpc` refuses it): only
+this publisher posts it, over the client.
+
+**Testing.** `pytest moonraker-plugin/tests/test_helix_companion.py`; `make t F='[companion_status]'`.
 
 ---
 

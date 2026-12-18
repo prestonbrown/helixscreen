@@ -1,0 +1,73 @@
+<?xml version="1.0"?>
+<!-- Copyright (C) 2025-2026 356C LLC -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- What the machine is doing: a colored dot and one word. printer_machine_status is a
+     MachineStatus (include/machine_status.h): 0 offline, 1 reconnecting, 2 unreachable,
+     3 Klipper starting, 4 restarting, 5 Klipper error, 6 idle, 7 preparing, 8 printing,
+     9 paused, 10 complete, 11 canceled, 12 failed. The three link-down states all read
+     "Offline" and differ by dot, as the navbar's printer dot does. PrinterStateWidget
+     publishes ${inst}_show_word: 0 when the box holds the dot alone. A tap opens Print
+     Status while a job runs. -->
+<component>
+  <api>
+    <prop name="inst" type="string" default="printer_state"/>
+  </api>
+  <styles>
+    <style name="printer_state_dot_muted" bg_color="#text_muted"/>
+  </styles>
+  <view name="panel_widget_printer_state"
+        extends="lv_obj" width="100%" height="100%" style_pad_hor="#space_sm" style_pad_ver="#space_xxs"
+        style_pad_gap="#space_sm" style_bg_opa="0%" scrollable="false" flex_flow="row" style_flex_cross_place="center"
+        style_flex_track_place="center">
+    <event_cb trigger="clicked" callback="printer_state_clicked_cb"/>
+    <lv_obj name="printer_state_dot"
+            width="#space_md" height="#space_md" style_radius="#space_md" style_bg_opa="255" style_border_width="0"
+            style_pad_all="0" clickable="false" scrollable="false">
+      <style name="printer_state_dot_muted"/>
+      <bind_style_if name="styles.connection_dot_up"
+                     cond="printer_machine_status eq 7 or printer_machine_status eq 8 or printer_machine_status eq 10"/>
+      <bind_style_if name="styles.connection_dot_trying"
+                     cond="printer_machine_status eq 1 or printer_machine_status eq 3 or printer_machine_status eq 4 or printer_machine_status eq 9"/>
+      <bind_style_if name="styles.connection_dot_down"
+                     cond="printer_machine_status eq 2 or printer_machine_status eq 5 or printer_machine_status eq 12"/>
+    </lv_obj>
+    <lv_obj name="printer_state_words"
+            width="content" height="content" style_pad_all="0" style_bg_opa="0%" style_border_width="0"
+            clickable="false" scrollable="false">
+      <bind_flag_if_eq subject="${inst}_show_word" flag="hidden" ref_value="0"/>
+      <text_body name="printer_state_word_offline" text="Offline" clickable="false" hidden="true">
+        <bind_flag_if_gt subject="printer_machine_status" flag="hidden" ref_value="2"/>
+      </text_body>
+      <text_body name="printer_state_word_starting" text="Starting" clickable="false" hidden="true">
+        <bind_flag_if_not_eq subject="printer_machine_status" flag="hidden" ref_value="3"/>
+      </text_body>
+      <text_body name="printer_state_word_restarting" text="Restarting" clickable="false" hidden="true">
+        <bind_flag_if_not_eq subject="printer_machine_status" flag="hidden" ref_value="4"/>
+      </text_body>
+      <text_body name="printer_state_word_error" text="Error" clickable="false" hidden="true">
+        <bind_flag_if_not_eq subject="printer_machine_status" flag="hidden" ref_value="5"/>
+      </text_body>
+      <text_body name="printer_state_word_idle" text="Idle" clickable="false" hidden="true">
+        <bind_flag_if_not_eq subject="printer_machine_status" flag="hidden" ref_value="6"/>
+      </text_body>
+      <text_body name="printer_state_word_preparing" text="Preparing" clickable="false" hidden="true">
+        <bind_flag_if_not_eq subject="printer_machine_status" flag="hidden" ref_value="7"/>
+      </text_body>
+      <text_body name="printer_state_word_printing" text="Printing" clickable="false" hidden="true">
+        <bind_flag_if_not_eq subject="printer_machine_status" flag="hidden" ref_value="8"/>
+      </text_body>
+      <text_body name="printer_state_word_paused" text="Paused" clickable="false" hidden="true">
+        <bind_flag_if_not_eq subject="printer_machine_status" flag="hidden" ref_value="9"/>
+      </text_body>
+      <text_body name="printer_state_word_complete" text="Complete" clickable="false" hidden="true">
+        <bind_flag_if_not_eq subject="printer_machine_status" flag="hidden" ref_value="10"/>
+      </text_body>
+      <text_body name="printer_state_word_canceled" text="Canceled" clickable="false" hidden="true">
+        <bind_flag_if_not_eq subject="printer_machine_status" flag="hidden" ref_value="11"/>
+      </text_body>
+      <text_body name="printer_state_word_failed" text="Failed" clickable="false" hidden="true">
+        <bind_flag_if_not_eq subject="printer_machine_status" flag="hidden" ref_value="12"/>
+      </text_body>
+    </lv_obj>
+  </view>
+</component>

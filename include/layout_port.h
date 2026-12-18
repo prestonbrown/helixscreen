@@ -16,6 +16,9 @@ struct LegacyPlacement {
     int row = -1;
     int colspan = 1;
     int rowspan = 1;
+    /// A disabled widget keeps its saved coordinates but held no space on the
+    /// old grid, so it never takes a spot an enabled widget needs.
+    bool enabled = true;
 };
 
 /// The same placement mapped onto the square-cell TRACK grid.
@@ -62,6 +65,12 @@ int legacy_grid_rows(const std::vector<LegacyPlacement>& saved, int cached_rows 
 /// declares half-cell support on that axis; otherwise it snaps to a whole cell,
 /// which is the same rule `GridEditMode::snap_step_for()` enforces during a
 /// drag. Entries without a grid position pass through unseated.
+///
+/// A seated widget holds at least its minimum span; one mapped narrower grows into
+/// free tracks beside it, or is left unseated for auto-placement. No seated
+/// half-cell widget is left a gap narrower than a cell beside it: one
+/// that would be grows into the gap, or, where its span cannot, gives back the
+/// rest of a cell.
 std::vector<PortedPlacement> port_legacy_layout(const std::vector<LegacyPlacement>& saved,
                                                 int old_cols, int old_rows, int new_cols,
                                                 int new_rows);

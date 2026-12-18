@@ -3,9 +3,8 @@
 
 #pragma once
 
-#include "ui_coalesced_timer.h"
-
 #include "async_lifetime_guard.h"
+#include "core/coalesced_timer.h"
 #include "core/observer_guard.h"
 #include "helix_callback.h"
 #include "print_history_data.h"
@@ -133,9 +132,7 @@ class PrintHistoryManager {
     PrintHistoryManager(const PrintHistoryManager&) = delete;
     PrintHistoryManager& operator=(const PrintHistoryManager&) = delete;
 
-    // ========================================================================
     // Data Access
-    // ========================================================================
 
     /**
      * @brief Get raw jobs list (for History panels)
@@ -233,9 +230,7 @@ class PrintHistoryManager {
      */
     [[nodiscard]] std::vector<PrintHistoryJob> get_jobs_since(double since) const;
 
-    // ========================================================================
     // Fetch / Refresh
-    // ========================================================================
 
     /// Jobs a RECENT load asks for. Matches Moonraker's own default page size,
     /// and covers a week of prints without escalating on any printer running
@@ -378,9 +373,7 @@ class PrintHistoryManager {
      */
     void forget_job(const std::string& job_id);
 
-    // ========================================================================
     // Observer Pattern
-    // ========================================================================
 
     /**
      * @brief Register observer callback by pointer

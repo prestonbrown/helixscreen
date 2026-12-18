@@ -22,7 +22,8 @@
     <style name="styles.press_wash" selector="pressed"/>
     <style name="park_disabled" selector="disabled"/>
     <bind_state_if_lt subject="active_tool" state="disabled" ref_value="0"/>
-    <icon name="tool_switcher_park_icon" src="eject" size="sm" variant="primary" clickable="false" event_bubble="true"/>
+    <icon name="tool_switcher_park_icon"
+          src="garage_variant" size="sm" variant="primary" clickable="false" event_bubble="true"/>
     <text_small name="tool_switcher_park_label" text="Park" clickable="false" event_bubble="true">
       <bind_flag_if_eq subject="$two_line" flag="hidden" ref_value="0"/>
     </text_small>

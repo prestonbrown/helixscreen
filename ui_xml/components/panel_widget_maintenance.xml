@@ -2,11 +2,15 @@
 <!-- Copyright (C) 2025-2026 356C LLC -->
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <component>
+  <api>
+    <!-- The instance subject prefix (PanelWidget::instance_subjects()). -->
+    <prop name="inst" type="string" default="maintenance"/>
+  </api>
   <!--
     Maintenance meters home tile. maintenance_model publishes the most-due meters as ranked
     rows (maintenance_r<k>_*) and the one closest to due (maintenance_worst_*);
-    MaintenanceWidget publishes maintenance_rung (SizeRung), maintenance_show_total,
-    maintenance_ring_d and maintenance_tile_rows (how many ranked rows fit). A tap opens the
+    MaintenanceWidget publishes ${inst}_rung (SizeRung), ${inst}_show_total,
+    ${inst}_ring_d and ${inst}_tile_rows (how many ranked rows fit). A tap opens the
     overview, where meters' tasks and reminder intervals are.
 
     Rungs: 0 glance (the ring with the hours left inside), 1 strip (the meter's short name
@@ -30,14 +34,14 @@
 
     <!-- Glance, Column, Cell and Wide: the ring, with the name under it or the rows beside it. -->
     <pass_through name="mt_main" width="100%" height="100%" style_pad_row="#space_xxs" style_pad_column="#space_sm">
-      <bind_flag_if cond="maintenance_rung eq 1 or maintenance_rung eq 5" flag="hidden"/>
-      <bind_style_if_eq name="mt_row" subject="maintenance_rung" ref_value="4"/>
-      <bind_style_if_not_eq name="mt_column" subject="maintenance_rung" ref_value="4"/>
+      <bind_flag_if cond="${inst}_rung eq 1 or ${inst}_rung eq 5" flag="hidden"/>
+      <bind_style_if_eq name="mt_row" subject="${inst}_rung" ref_value="4"/>
+      <bind_style_if_not_eq name="mt_column" subject="${inst}_rung" ref_value="4"/>
       <!-- An arc draws its circle from its top-left corner, so the dial is a square the
            widget sizes. -->
       <pass_through name="mt_dial">
-        <bind_style_prop prop="width" subject="maintenance_ring_d"/>
-        <bind_style_prop prop="height" subject="maintenance_ring_d"/>
+        <bind_style_prop prop="width" subject="${inst}_ring_d"/>
+        <bind_style_prop prop="height" subject="${inst}_ring_d"/>
         <helix_progress_arc name="mt_ring"
                             width="100%" height="100%" align="center" bind_value="maintenance_worst_pct"
                             bg_start_angle="270" bg_end_angle="269" start_angle="270" end_angle="270"
@@ -49,25 +53,25 @@
         </helix_progress_arc>
         <text_small name="mt_ring_hours"
                     align="center" bind_text="maintenance_worst_left" clickable="false" event_bubble="true">
-          <bind_style_if_ge name="mt_font_body" subject="maintenance_rung" ref_value="3"/>
+          <bind_style_if_ge name="mt_font_body" subject="${inst}_rung" ref_value="3"/>
           <bind_style_if_eq name="styles.maint_text_warn" subject="maintenance_worst_status" ref_value="1"/>
           <bind_style_if_eq name="styles.maint_text_danger" subject="maintenance_worst_status" ref_value="2"/>
         </text_small>
       </pass_through>
       <text_tiny name="mt_ring_name"
                  bind_text="maintenance_worst_name" style_text_color="#text_muted" clickable="false" event_bubble="true">
-        <bind_flag_if cond="maintenance_rung eq 0 or maintenance_rung eq 4" flag="hidden"/>
+        <bind_flag_if cond="${inst}_rung eq 0 or ${inst}_rung eq 4" flag="hidden"/>
       </text_tiny>
       <!-- Wide: the most-due meters beside the ring, as many as fit. -->
       <pass_through name="mt_list"
                     width="100%" height="content" flex_grow="1" flex_flow="column" style_flex_main_place="center"
                     style_pad_row="#space_xxs">
-        <bind_flag_if_not_eq subject="maintenance_rung" flag="hidden" ref_value="4"/>
+        <bind_flag_if_not_eq subject="${inst}_rung" flag="hidden" ref_value="4"/>
         <repeat count="4">
           <pass_through name="mt_list_row_${i}"
                         width="100%" height="content" flex_flow="row" style_flex_main_place="space_between"
                         style_flex_cross_place="center" style_pad_column="#space_xs">
-            <bind_flag_if cond="maintenance_r${i}_on eq 0 or maintenance_tile_rows le ${i}" flag="hidden"/>
+            <bind_flag_if cond="maintenance_r${i}_on eq 0 or ${inst}_tile_rows le ${i}" flag="hidden"/>
             <text_small name="mt_list_name_${i}"
                         bind_text="maintenance_r${i}_short" style_text_color="#text_muted" clickable="false"
                         event_bubble="true"/>
@@ -85,7 +89,7 @@
     <pass_through name="mt_strip"
                   width="100%" height="content" flex_flow="row" style_flex_main_place="center"
                   style_flex_cross_place="center" style_pad_column="#space_xs">
-      <bind_flag_if_not_eq subject="maintenance_rung" flag="hidden" ref_value="1"/>
+      <bind_flag_if_not_eq subject="${inst}_rung" flag="hidden" ref_value="1"/>
       <text_small name="mt_strip_name"
                   bind_text="maintenance_worst_name" style_text_color="#text_muted" clickable="false"
                   event_bubble="true"/>
@@ -99,7 +103,7 @@
     <pass_through name="mt_full"
                   width="100%" height="100%" flex_flow="column" style_flex_main_place="space_evenly"
                   style_flex_cross_place="start" style_pad_row="#space_xxs">
-      <bind_flag_if_not_eq subject="maintenance_rung" flag="hidden" ref_value="5"/>
+      <bind_flag_if_not_eq subject="${inst}_rung" flag="hidden" ref_value="5"/>
       <pass_through name="mt_title_row"
                     width="100%" height="content" flex_flow="row" style_flex_cross_place="center"
                     style_pad_column="#space_xs">
@@ -108,7 +112,7 @@
       </pass_through>
       <repeat count="4">
         <pass_through name="mt_row_${i}" width="100%" height="content" flex_flow="column" style_pad_row="#space_xxs">
-          <bind_flag_if cond="maintenance_r${i}_on eq 0 or maintenance_tile_rows le ${i}" flag="hidden"/>
+          <bind_flag_if cond="maintenance_r${i}_on eq 0 or ${inst}_tile_rows le ${i}" flag="hidden"/>
           <pass_through width="100%"
                         height="content" flex_flow="row" style_flex_main_place="space_between"
                         style_flex_cross_place="center" style_pad_column="#space_xs">
@@ -135,7 +139,7 @@
       </repeat>
       <text_tiny name="mt_total"
                  bind_text="maintenance_total_text" style_text_color="#text_muted" clickable="false" event_bubble="true">
-        <bind_flag_if_eq subject="maintenance_show_total" flag="hidden" ref_value="0"/>
+        <bind_flag_if_eq subject="${inst}_show_total" flag="hidden" ref_value="0"/>
       </text_tiny>
     </pass_through>
   </view>

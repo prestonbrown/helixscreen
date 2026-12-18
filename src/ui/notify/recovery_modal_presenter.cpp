@@ -12,12 +12,17 @@
 
 #include "action_prompt_manager.h"
 #include "active_material_provider.h"
+#include "ams_firmware_prompt_dedup.h"
+#include "ams_lane_move.h"
 #include "ams_state.h"
+#include "ams_unit_link.h"
 #include "app_constants.h"
 #include "app_globals.h"
+#include "core/observer_factory.h"
 #include "core/temperature_units.h"
 #include "core/timer_guard.h"
 #include "core/update_queue.h"
+#include "display_wake_request.h"
 #include "error_event.h"
 #include "error_modal_view.h"
 #include "i_moonraker_api.h"
@@ -26,6 +31,7 @@
 #include "moonraker_types.h"
 #include "printer_state.h"
 #include "rpc_error_correlation.h"
+#include "runout_surface_ownership.h"
 #include "safety_settings_manager.h"
 #include "temperature_controller.h"
 #include "toolhead_homing.h"
@@ -35,8 +41,30 @@
 #include <algorithm>
 #include <cmath>
 #include <functional>
+#include <optional>
 
 namespace {
+
+/// Whether every button on the showing firmware prompt is one of @p dedup's
+/// own dialog actions. A prompt carrying any other button keeps that action
+/// only while it stays up.
+bool prompt_buttons_all_own(const helix::IFirmwarePromptDedup& dedup) {
+    const auto* prompts = helix::ActionPromptManager::instance();
+    const helix::PromptData* prompt = prompts ? prompts->get_current_prompt() : nullptr;
+    if (prompt == nullptr) {
+        return true;
+    }
+    return std::all_of(prompt->buttons.begin(), prompt->buttons.end(),
+                       [&dedup](const helix::PromptButton& button) {
+                           return dedup.firmware_prompt_button_is_own(
+                               button.gcode.empty() ? button.label : button.gcode);
+                       });
+}
+
+/// Whether @p e is the fault the firmware prompt titled @p title repeats.
+bool repeats_fault(const helix::ErrorEvent& e, const std::string& title) {
+    return !e.firmware_prompt.empty() && title.rfind(e.firmware_prompt, 0) == 0;
+}
 
 /// Poll cadence while waiting for the nozzle. Fast enough that the recovery
 /// fires within a frame of reaching temperature, slow enough to cost nothing.
@@ -55,7 +83,7 @@ constexpr int kTempThresholdC = 5;
 
 int nozzle_current_c() {
     auto* subj = get_printer_state().temperature_state().get_active_extruder_temp_subject();
-    return subj ? helix::ui::temperature::deci_to_degrees(lv_subject_get_int(subj)) : 0;
+    return subj ? helix::temperature_rules::deci_to_degrees(lv_subject_get_int(subj)) : 0;
 }
 
 } // namespace
@@ -75,7 +103,42 @@ bool RecoveryModalPresenter::is_visible() const {
     return modal_ && modal_->is_visible();
 }
 
+const helix::ErrorEvent* RecoveryModalPresenter::shown_fault() const {
+    return is_visible() && !shown_detail_.empty() ? &shown_fault_ : nullptr;
+}
+
+bool RecoveryModalPresenter::stands_in_for_prompt(const std::string& title) const {
+    const helix::ErrorEvent* fault = shown_fault();
+    return fault && repeats_fault(*fault, title);
+}
+
 namespace {
+/// The link refusal when @p gcode is a button of the filament system's fault that
+/// the fault no longer offers because its unit stopped answering: the button was
+/// built before the link dropped. nullopt for every other tap.
+std::optional<std::string> refused_by_unit_link(const helix::ErrorEvent& shown,
+                                                const std::string& gcode) {
+    const helix::AmsBackend* backend = helix::AmsState::instance().get_backend();
+    if (backend == nullptr) {
+        return std::nullopt;
+    }
+    const helix::AmsError link = helix::unit_link_refusal(*backend);
+    if (link.success()) {
+        return std::nullopt;
+    }
+    const auto standing = helix::AmsState::instance().standing_fault_for(shown);
+    if (!standing) {
+        return std::nullopt;
+    }
+    const bool still_offered =
+        std::any_of(standing->recovery_actions.begin(), standing->recovery_actions.end(),
+                    [&gcode](const helix::RecoveryAction& a) { return a.gcode == gcode; });
+    if (still_offered) {
+        return std::nullopt;
+    }
+    return link.user_msg;
+}
+
 /// Whether two recovery sets offer the user the same choices. Compares what the
 /// modal actually renders and dispatches — label and gcode — so a set that
 /// merely restyles a button is still "the same", while one that adds or changes
@@ -103,6 +166,15 @@ void RecoveryModalPresenter::mark_handled() {
     handled_actions_ = active_actions_;
 }
 
+void RecoveryModalPresenter::begin_fault_episode() {
+    forget_handled_fault();
+    // The filament system faulted again after the watched load went out: that is
+    // the load's answer, and whatever it shows replaces the offer of Resume.
+    if (load_watch_lane_ >= 0 && load_sent_) {
+        stop_load_watch();
+    }
+}
+
 void RecoveryModalPresenter::forget_handled_fault() {
     handled_detail_.clear();
     handled_actions_.clear();
@@ -119,7 +191,23 @@ void RecoveryModalPresenter::dismiss() {
     forget_handled_fault();
 }
 
-void RecoveryModalPresenter::present(const helix::ErrorEvent& e) {
+void RecoveryModalPresenter::present(const helix::ErrorEvent& event) {
+    // While a tapped load is followed, a different fault is that load's answer:
+    // it failed, and the print is still paused on it. The fault the load answered
+    // coming round again (a detail tick while the nozzle heats) is not; an ERROR
+    // edge after the load went out is (begin_fault_episode()).
+    if (load_watch_lane_ >= 0 && !(event.detail == handled_detail_ &&
+                                   same_actions(handled_actions_, event.recovery_actions))) {
+        stop_load_watch();
+        forget_handled_fault();
+    }
+    // The hub card jogs a lane, which the firmware allows only while the print is
+    // paused; anywhere else the fault shows without it.
+    helix::ErrorEvent e = event;
+    if (e.hub_blocked && !get_printer_state().is_paused()) {
+        e.hub_blocked.reset();
+    }
+
     // Dedup: if the same detail AND the same action set are still on screen, do
     // not re-show. A dismissed-but-ongoing fault clears shown_detail_ so it can
     // re-show.
@@ -136,6 +224,7 @@ void RecoveryModalPresenter::present(const helix::ErrorEvent& e) {
     if (modal_ && modal_->is_visible() && e.detail == shown_detail_ &&
         same_actions(active_actions_, e.recovery_actions)) {
         spdlog::debug("[RecoveryModalPresenter] Skipping duplicate (still visible): {}", e.detail);
+        helix::runout_ownership::note_fault_dialog(e, modal_->dialog());
         return;
     }
 
@@ -178,32 +267,41 @@ void RecoveryModalPresenter::present(const helix::ErrorEvent& e) {
 
     active_actions_ = e.recovery_actions;
     shown_detail_ = e.detail;
+    shown_fault_ = e;
+
+    // The fault waits on the user; a sleeping screen or a screensaver would hide it.
+    helix::request_display_wake();
 
     // modal_title_for falls back to "Printer Error" for an untitled event. Replacing
     // visible content hides the old dialog first, as a programmatic close, which
     // the dismiss callback does not report.
     lv_obj_t* screen = lv_screen_active();
-    const bool shown =
-        screen && modal_->show_fault(screen, modal_title_for(e), e.detail, e.recovery_actions);
+    const bool shown = screen && modal_->show_fault(screen, modal_title_for(e), e.detail,
+                                                    e.recovery_actions, e.hub_blocked);
     if (!shown) {
         spdlog::warn("[RecoveryModal] show_fault failed; falling back to alert");
         shown_detail_.clear();
         ui_notification_printer_fault(modal_title_for(e), e.detail.c_str());
+        helix::runout_ownership::note_fault_alert(e, modal_title_for(e));
         return;
     }
+    helix::runout_ownership::note_fault_dialog(e, modal_->dialog());
 
-    // A filament system's own error dialog for this fault would sit behind ours
-    // with a subset of its buttons.
+    // The firmware's own dialog for this fault would sit behind ours: one the
+    // fault names itself, or a filament system's with a subset of its buttons.
     if (helix::ActionPromptManager::is_showing()) {
         const std::string title = helix::ActionPromptManager::current_prompt_name();
-        AmsState& ams = AmsState::instance();
-        for (int i = 0; i < ams.backend_count(); ++i) {
-            const AmsBackend* backend = ams.get_backend(i);
-            if (backend && backend->duplicates_firmware_prompt(title)) {
-                spdlog::debug("[RecoveryModal] closing duplicate firmware prompt: {}", title);
-                helix::ActionPromptManager::dismiss_active();
-                break;
-            }
+        if (repeats_fault(e, title)) {
+            spdlog::debug("[RecoveryModal] closing the firmware prompt this fault repeats: {}",
+                          title);
+            helix::ActionPromptManager::dismiss_active();
+            return;
+        }
+        const AmsBackend* backend = AmsState::instance().get_backend();
+        const auto* dedup = backend ? backend->as<helix::IFirmwarePromptDedup>() : nullptr;
+        if (dedup && dedup->duplicates_firmware_prompt(title) && prompt_buttons_all_own(*dedup)) {
+            spdlog::debug("[RecoveryModal] closing duplicate firmware prompt: {}", title);
+            helix::ActionPromptManager::dismiss_active();
         }
     }
 }
@@ -237,6 +335,19 @@ void RecoveryModalPresenter::on_recovery_tapped(const std::string& gcode) {
         return;
     }
 
+    if (action && action->requires_paused && !get_printer_state().is_paused()) {
+        spdlog::warn("[RecoveryModal] Refusing {}: the print is no longer paused", tag);
+        ToastManager::instance().show(ToastSeverity::WARNING,
+                                      lv_tr("The print is no longer paused"), 6000);
+        return;
+    }
+
+    if (const auto refusal = refused_by_unit_link(shown_fault_, gcode)) {
+        spdlog::warn("[RecoveryModal] Refusing {}: {}", tag, *refusal);
+        ToastManager::instance().show(ToastSeverity::WARNING, refusal->c_str(), 6000);
+        return;
+    }
+
     if (!api_) {
         spdlog::warn("[RecoveryModal] No API client; cannot execute gcode: {}", gcode);
         return;
@@ -259,7 +370,83 @@ void RecoveryModalPresenter::on_recovery_tapped(const std::string& gcode) {
         return;
     }
 
+    if (action && action->resume_after_load_lane >= 0) {
+        watch_load(action->resume_after_load_lane, gcode);
+    }
     continue_recovery(gcode, tag, label, needs_hot_nozzle);
+}
+
+void RecoveryModalPresenter::watch_load(int lane, const std::string& gcode) {
+    load_watch_lane_ = lane;
+    load_watch_gcode_ = gcode;
+    load_sent_ = false;
+    auto& ams = AmsState::instance();
+    load_watch_ = helix::ui::observe<int>(
+        ams.get_ams_data_revision_subject(), this,
+        [](RecoveryModalPresenter* self, int) { self->check_load(); }, ams.get_subjects_lifetime());
+}
+
+void RecoveryModalPresenter::stop_load_watch() {
+    load_watch_.reset();
+    load_watch_lane_ = -1;
+    load_watch_gcode_.clear();
+    load_sent_ = false;
+}
+
+bool RecoveryModalPresenter::resume_still_due(int lane) const {
+    if (!get_printer_state().is_paused() || is_visible()) {
+        return false;
+    }
+    const AmsBackend* backend = AmsState::instance().get_backend();
+    const ILaneMove* lanes = backend ? backend->as<ILaneMove>() : nullptr;
+    return lanes != nullptr && lanes->load_completed(lane);
+}
+
+void RecoveryModalPresenter::check_load() {
+    if (load_watch_lane_ < 0) {
+        return;
+    }
+    // Resumed or cancelled elsewhere: nothing left to offer.
+    if (!get_printer_state().is_paused()) {
+        stop_load_watch();
+        return;
+    }
+    const AmsBackend* backend = AmsState::instance().get_backend();
+    const ILaneMove* lanes = backend ? backend->as<ILaneMove>() : nullptr;
+    if (lanes == nullptr) {
+        stop_load_watch();
+        return;
+    }
+    if (!lanes->load_completed(load_watch_lane_)) {
+        return;
+    }
+    const int lane = load_watch_lane_;
+    spdlog::info("[RecoveryModal] Lane {} loaded; offering Resume", lane);
+    stop_load_watch();
+    offer_resume(lane);
+}
+
+void RecoveryModalPresenter::offer_resume(int lane) {
+    helix::ui::ConfirmOptions options;
+    options.owner_token = lifetime_.token();
+    helix::ui::modal_confirm(
+        lv_tr("Filament loaded"), lv_tr("The lane is loaded. Resume the print?"),
+        ModalSeverity::Info, lv_tr("Resume"),
+        [this, lane]() {
+            // The answer can come long after the offer: the print resumed or was
+            // cancelled elsewhere, the lane left the toolhead, or a fault is up.
+            if (!resume_still_due(lane)) {
+                spdlog::warn("[RecoveryModal] Resume refused: lane {} no longer ready", lane);
+                ToastManager::instance().show(ToastSeverity::WARNING,
+                                              lv_tr("The print can no longer resume from here"),
+                                              6000);
+                return;
+            }
+            // Resuming extrudes on the next move, so it needs the hotend up.
+            continue_recovery("RESUME", "recovery::resume_after_load", lv_tr("Resume"),
+                              /*needs_hot_nozzle=*/true);
+        },
+        options);
 }
 
 void RecoveryModalPresenter::on_guided_flow_tapped(const helix::RecoveryAction& action) {
@@ -269,9 +456,13 @@ void RecoveryModalPresenter::on_guided_flow_tapped(const helix::RecoveryAction& 
                  action.guided_flow);
     // Deferred past the dialog's own close, which runs after this callback and
     // must not land on top of the flow's surface.
-    helix::ui::queue_update("recovery_guided_flow", [id = action.guided_flow,
-                                                     label = action.label]() {
+    helix::ui::queue_update("recovery_guided_flow", [id = action.guided_flow, label = action.label,
+                                                     lane = action.lane]() {
         const GuidedDeviceFlow* flow = find_guided_device_flow(id);
+        if (flow && flow->start_on_lane && lane >= 0) {
+            flow->start_on_lane(lane);
+            return;
+        }
         if (!flow || !flow->start) {
             spdlog::warn("[RecoveryModal] Guided flow '{}' is not registered; nothing opened", id);
             return;
@@ -297,6 +488,9 @@ void RecoveryModalPresenter::continue_recovery(const std::string& gcode, const s
 }
 
 void RecoveryModalPresenter::dispatch_recovery(const std::string& gcode, const std::string& tag) {
+    if (load_watch_lane_ >= 0 && gcode == load_watch_gcode_) {
+        load_sent_ = true;
+    }
     if (!api_)
         return;
     api_->execute_gcode(

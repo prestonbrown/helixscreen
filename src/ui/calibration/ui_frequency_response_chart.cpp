@@ -11,6 +11,7 @@
 
 #include "ui_frequency_response_chart.h"
 
+#include "core/observer_factory.h"
 #include "display_settings_manager.h"
 #include "lvgl/src/misc/lv_text_private.h" // lv_text_get_width
 #include "theme_manager.h"
@@ -145,15 +146,20 @@ struct ui_frequency_response_chart_t {
     FrequencySeriesData series[kMaxSeries];
     int next_series_id = 0;
 
+    bool x_end_labels_only = false; ///< Label only freq_min and freq_max, each with its unit
+    bool peak_labels = false;       ///< Write each marked peak's frequency above its dot
+    char peak_label_text[kMaxSeries][24] = {};
+
+    /// Repaints the plot background when the theme or mode changes.
+    ObserverGuard theme_observer;
+
     // Peak dot pulse animation state (0-255 opacity cycle)
     int32_t pulse_phase = 255; ///< Current glow opacity (animated)
     lv_anim_t pulse_anim = {};
     bool pulse_active = false;
 };
 
-// ============================================================================
 // Internal helpers
-// ============================================================================
 
 /**
  * @brief Find series by ID
@@ -403,9 +409,46 @@ static void update_chart_series(ui_frequency_response_chart_t* chart, FrequencyS
     lv_chart_refresh(chart->chart);
 }
 
-// ============================================================================
+/**
+ * @brief Paint the plot in the active palette's card surface
+ *
+ * LVGL's default theme styles a chart once, in the mode the app started in, and
+ * does not follow a light/dark switch; the plot takes its color from the palette
+ * instead, now and on every theme change.
+ */
+static void apply_plot_colors(ui_frequency_response_chart_t* chart) {
+    if (!chart || !chart->chart) {
+        return;
+    }
+    lv_obj_set_style_bg_color(chart->chart, ThemeManager::instance().current_palette().card_bg,
+                              LV_PART_MAIN);
+}
+
 // Creation/Destruction
-// ============================================================================
+
+/**
+ * @brief Detach the chart from its widgets when its root dies
+ *
+ * The root can die with its parent tree before the owner calls destroy(). The
+ * theme observer, pulse animation and widget pointers all reach those widgets,
+ * so they go here; destroy() then frees only the struct.
+ */
+static void on_root_deleted(lv_event_t* e) {
+    auto* chart = static_cast<ui_frequency_response_chart_t*>(lv_event_get_user_data(e));
+    if (!chart) {
+        return;
+    }
+    chart->theme_observer.reset();
+    if (chart->pulse_active) {
+        lv_anim_delete(chart, nullptr);
+        chart->pulse_active = false;
+    }
+    for (int i = 0; i < kMaxSeries; i++) {
+        chart->series[i].lv_series = nullptr;
+    }
+    chart->chart = nullptr;
+    chart->root = nullptr;
+}
 
 ui_frequency_response_chart_t* ui_frequency_response_chart_create(lv_obj_t* parent) {
     if (!parent) {
@@ -440,6 +483,14 @@ ui_frequency_response_chart_t* ui_frequency_response_chart_create(lv_obj_t* pare
 
     // Store pointer in user data for retrieval
     lv_obj_set_user_data(chart->root, chart);
+    // DECLARATIVE_OK: LV_EVENT_DELETE cleanup
+    lv_obj_add_event_cb(chart->root, on_root_deleted, LV_EVENT_DELETE, chart);
+
+    if (lv_subject_t* theme = theme_manager_get_changed_subject()) {
+        chart->theme_observer = helix::ui::observe<int>(
+            theme, chart, [](ui_frequency_response_chart_t* c, int) { apply_plot_colors(c); },
+            subject_never_freed());
+    }
 
     // Default to EMBEDDED tier (configure_for_platform will set up properly)
     chart->tier = helix::PlatformTier::EMBEDDED;
@@ -454,6 +505,12 @@ ui_frequency_response_chart_t* ui_frequency_response_chart_create(lv_obj_t* pare
 
 void ui_frequency_response_chart_destroy(ui_frequency_response_chart_t* chart) {
     if (!chart) {
+        return;
+    }
+
+    // An owner's destructor can run after lv_deinit(); only the struct is left to free.
+    if (!lv_is_initialized()) {
+        delete chart;
         return;
     }
 
@@ -474,7 +531,8 @@ void ui_frequency_response_chart_destroy(ui_frequency_response_chart_t* chart) {
         chart_ptr->series[i].amplitudes.clear();
     }
 
-    // Delete root widget (also deletes chart if present)
+    // Delete root widget (also deletes chart if present). on_root_deleted()
+    // nulls root when the tree died first.
     if (chart_ptr->root) {
         lv_obj_delete(chart_ptr->root);
     }
@@ -482,9 +540,7 @@ void ui_frequency_response_chart_destroy(ui_frequency_response_chart_t* chart) {
     spdlog::trace("[FreqChart] Destroyed");
 }
 
-// ============================================================================
 // Series Management
-// ============================================================================
 
 int ui_frequency_response_chart_add_series(ui_frequency_response_chart_t* chart, const char* name,
                                            lv_color_t color) {
@@ -524,7 +580,6 @@ int ui_frequency_response_chart_add_series(ui_frequency_response_chart_t* chart,
     strncpy(series->name, name, kMaxNameLen - 1);
     series->name[kMaxNameLen - 1] = '\0';
 
-    // Create LVGL series if in chart mode
     if (chart->chart_mode && chart->chart) {
         series->lv_series = lv_chart_add_series(chart->chart, color, LV_CHART_AXIS_PRIMARY_Y);
         if (series->lv_series) {
@@ -549,12 +604,10 @@ void ui_frequency_response_chart_remove_series(ui_frequency_response_chart_t* ch
         return;
     }
 
-    // Remove LVGL series if present
     if (series->lv_series && chart->chart) {
         lv_chart_remove_series(chart->chart, series->lv_series);
     }
 
-    // Clear data
     series->frequencies.clear();
     series->amplitudes.clear();
 
@@ -789,9 +842,7 @@ void ui_frequency_response_chart_clear_cursor(ui_frequency_response_chart_t* cha
     spdlog::debug("[FreqChart] Sweep cursor cleared");
 }
 
-// ============================================================================
 // Data Management
-// ============================================================================
 
 void ui_frequency_response_chart_set_data(ui_frequency_response_chart_t* chart, int series_id,
                                           const float* frequencies, const float* amplitudes,
@@ -824,7 +875,6 @@ void ui_frequency_response_chart_set_data(ui_frequency_response_chart_t* chart, 
         series->amplitudes.assign(amplitudes, amplitudes + count);
     }
 
-    // Update LVGL chart if in chart mode
     if (chart->chart_mode && chart->chart && series->lv_series) {
         update_chart_series(chart, series);
     }
@@ -864,9 +914,7 @@ void ui_frequency_response_chart_clear(ui_frequency_response_chart_t* chart) {
     spdlog::debug("[FreqChart] Cleared all data");
 }
 
-// ============================================================================
 // Peak Marking
-// ============================================================================
 
 void ui_frequency_response_chart_mark_peak(ui_frequency_response_chart_t* chart, int series_id,
                                            float peak_freq, float peak_amplitude) {
@@ -924,6 +972,29 @@ void ui_frequency_response_chart_mark_peak(ui_frequency_response_chart_t* chart,
                   peak_amplitude);
 }
 
+// NAMESPACE_OK: matches this file's C-style chart API
+void ui_frequency_response_chart_set_x_end_labels_only(ui_frequency_response_chart_t* chart,
+                                                       bool end_only) {
+    if (!chart || chart->x_end_labels_only == end_only) {
+        return;
+    }
+    chart->x_end_labels_only = end_only;
+    if (chart->chart) {
+        lv_obj_invalidate(chart->chart);
+    }
+}
+
+// NAMESPACE_OK: matches this file's C-style chart API
+void ui_frequency_response_chart_set_peak_labels(ui_frequency_response_chart_t* chart, bool on) {
+    if (!chart || chart->peak_labels == on) {
+        return;
+    }
+    chart->peak_labels = on;
+    if (chart->chart) {
+        lv_obj_invalidate(chart->chart);
+    }
+}
+
 void ui_frequency_response_chart_clear_peak(ui_frequency_response_chart_t* chart, int series_id) {
     if (!chart) {
         return;
@@ -958,9 +1029,7 @@ void ui_frequency_response_chart_clear_peak(ui_frequency_response_chart_t* chart
     spdlog::debug("[FreqChart] Cleared peak for series {}", series_id);
 }
 
-// ============================================================================
 // Configuration
-// ============================================================================
 
 void ui_frequency_response_chart_set_freq_range(ui_frequency_response_chart_t* chart, float min,
                                                 float max) {
@@ -1000,9 +1069,7 @@ lv_obj_t* ui_frequency_response_chart_get_obj(ui_frequency_response_chart_t* cha
     return chart ? chart->root : nullptr;
 }
 
-// ============================================================================
 // Draw Callbacks
-// ============================================================================
 
 /**
  * @brief Draw subtle grid lines behind chart data
@@ -1180,14 +1247,32 @@ static void draw_peak_dots_cb(lv_event_t* e) {
         dot_area.y2 = abs_y + kDotRadius;
         lv_draw_rect(layer, &dot_dsc, &dot_area);
 
+        if (chart->peak_labels) {
+            const lv_font_t* font = theme_manager_get_font("font_small");
+            const int32_t label_h = theme_manager_get_font_height(font);
+            const int32_t half_w = ui_frequency_response_chart_x_label_half_width(font);
+            char* text = chart->peak_label_text[i];
+            snprintf(text, sizeof(chart->peak_label_text[0]), "%.1f %s", series->peak_freq,
+                     chart->x_unit.c_str());
+            lv_draw_label_dsc_t label_dsc;
+            lv_draw_label_dsc_init(&label_dsc);
+            label_dsc.base.obj = chart->chart;
+            label_dsc.color = theme_manager_get_color("text");
+            label_dsc.font = font;
+            label_dsc.align = LV_TEXT_ALIGN_CENTER;
+            label_dsc.text = text;
+            const lv_area_t plot{content_x1, content_y1, content_x2, content_y2};
+            const lv_area_t label_area = ui_frequency_response_chart_peak_label_area(
+                abs_x, abs_y, kGlowRadius, half_w, label_h, plot);
+            lv_draw_label(layer, &label_dsc, &label_area);
+        }
+
         spdlog::trace("[FreqChart] Drew peak dot for series {} at ({}, {})", series->id, abs_x,
                       abs_y);
     }
 }
 
-// ============================================================================
 // Custom Draw Helpers (muted and styled series, sweep cursor)
-// ============================================================================
 
 /**
  * @brief Chart plot area: the content box inside the chart widget's padding
@@ -1259,9 +1344,7 @@ static void stroke_polyline(lv_layer_t* layer, lv_draw_line_dsc_t dsc, const Cha
     }
 }
 
-// ============================================================================
 // Muted Series Drawing
-// ============================================================================
 
 /**
  * @brief Draw muted series as thin translucent polylines on top of chart data
@@ -1313,9 +1396,7 @@ static void draw_muted_series_cb(lv_event_t* e) {
     }
 }
 
-// ============================================================================
 // Styled Series and Sweep Cursor Drawing
-// ============================================================================
 
 /**
  * @brief Draw the sweep cursor and glow/fill-styled series in the draw-post pass
@@ -1475,9 +1556,7 @@ static void draw_styled_series_cb(lv_event_t* e) {
     }
 }
 
-// ============================================================================
 // Axis Label Draw Callbacks
-// ============================================================================
 
 /**
  * @brief Draw X-axis frequency labels below the chart content area
@@ -1607,6 +1686,27 @@ int32_t ui_frequency_response_chart_x_label_center(int32_t tick_x, int32_t half_
     return std::clamp(tick_x, x_min + half_w, x_max - half_w);
 }
 
+// NAMESPACE_OK: joins the header's global ui_frequency_response_chart_* API
+lv_area_t ui_frequency_response_chart_peak_label_area(int32_t dot_x, int32_t dot_y,
+                                                      int32_t clearance, int32_t half_w,
+                                                      int32_t label_h, const lv_area_t& plot) {
+    // Room between the label and the top gridline.
+    constexpr int32_t kLineGap = 2;
+    const int32_t above_top = dot_y - clearance - label_h;
+    if (above_top >= plot.y1 + kLineGap) {
+        const int32_t cx =
+            ui_frequency_response_chart_x_label_center(dot_x, half_w, plot.x1, plot.x2);
+        return {cx - half_w, above_top, cx + half_w, dot_y - clearance};
+    }
+    // The curve falls away either side of its peak, so the dot's own height is clear.
+    const int32_t top = std::max(plot.y1 + kLineGap, dot_y - label_h / 2);
+    int32_t x1 = dot_x + clearance;
+    if (x1 + 2 * half_w > plot.x2) {
+        x1 = dot_x - clearance - 2 * half_w;
+    }
+    return {x1, top, x1 + 2 * half_w, top + label_h};
+}
+
 static void draw_x_axis_labels_cb(lv_event_t* e) {
     lv_obj_t* chart_obj = lv_event_get_target_obj(e);
     lv_layer_t* layer = lv_event_get_layer(e);
@@ -1671,6 +1771,22 @@ static void draw_x_axis_labels_cb(lv_event_t* e) {
     // Persistent label buffers (LVGL may defer drawing)
     static char freq_labels[8][16];
     int label_idx = 0;
+
+    if (chart->x_end_labels_only) {
+        for (float freq : {chart->freq_min, chart->freq_max}) {
+            char* buf = freq_labels[label_idx++];
+            snprintf(buf, sizeof(freq_labels[0]), "%s",
+                     ui_frequency_response_chart_format_x_label(freq, true, chart->x_unit.c_str())
+                         .c_str());
+            const int32_t x = freq == chart->freq_min ? content_x1 : content_x2;
+            const int32_t cx =
+                ui_frequency_response_chart_x_label_center(x, half_w, coords.x1, coords.x2);
+            lv_area_t label_area{cx - half_w, label_y, cx + half_w, label_y + label_height};
+            label_dsc.text = buf;
+            lv_draw_label(layer, &label_dsc, &label_area);
+        }
+        return;
+    }
 
     // Ticks sit on round multiples of the interval, so a band starting at
     // 5 Hz reads 25, 50, ... rather than 5, 30, 55. The first carries the unit.
@@ -1783,9 +1899,7 @@ static void draw_y_axis_labels_cb(lv_event_t* e) {
     }
 }
 
-// ============================================================================
 // Hardware Adaptation
-// ============================================================================
 
 // NAMESPACE_OK: joins the header's global ui_frequency_response_chart_* API
 void ui_frequency_response_chart_configure_for_platform(ui_frequency_response_chart_t* chart,
@@ -1824,7 +1938,6 @@ void ui_frequency_response_chart_configure_for_platform(ui_frequency_response_ch
 
     // Create or destroy LVGL chart widget based on mode
     if (chart->chart_mode && !chart->chart) {
-        // Create LVGL chart
         chart->chart = lv_chart_create(chart->root);
         if (chart->chart) {
             lv_obj_set_size(chart->chart, LV_PCT(100), LV_PCT(100));
@@ -1850,6 +1963,7 @@ void ui_frequency_response_chart_configure_for_platform(ui_frequency_response_ch
 
             // Style
             lv_obj_set_style_bg_opa(chart->chart, LV_OPA_COVER, LV_PART_MAIN);
+            apply_plot_colors(chart);
             lv_obj_set_style_border_width(chart->chart, 0, LV_PART_MAIN);
             lv_obj_set_style_line_width(chart->chart, 2, LV_PART_ITEMS);
             lv_obj_set_style_width(chart->chart, 0, LV_PART_INDICATOR);

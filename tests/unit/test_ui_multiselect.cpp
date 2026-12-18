@@ -8,8 +8,7 @@
 
 #include "ui_multiselect.h"
 
-#include "../lvgl_test_fixture.h"
-#include "asset_manager.h"
+#include "../lvgl_ui_test_fixture.h"
 #include "theme_manager.h"
 
 #include <algorithm>
@@ -18,39 +17,11 @@
 
 using namespace helix::ui;
 
-// ============================================================================
-// Fixture with theme initialized (eliminates theme token warnings)
-// ============================================================================
+// The app's own XML and theme registration, so multiselect_row builds with the
+// widgets and tokens it builds with on screen.
+using MultiSelectTestFixture = LVGLUITestFixture;
 
-class MultiSelectTestFixture : public LVGLTestFixture {
-    static bool s_theme_initialized;
-
-  public:
-    MultiSelectTestFixture() : LVGLTestFixture() {
-        if (!s_theme_initialized) {
-            // Theme init requires no screens present
-            if (m_test_screen) {
-                lv_obj_delete(m_test_screen);
-                m_test_screen = nullptr;
-            }
-
-            AssetManager::register_all();
-            lv_xml_register_component_from_file("A:ui_xml/globals.xml");
-            theme_manager_init(lv_display_get_default(), false);
-            s_theme_initialized = true;
-
-            // Recreate test screen with theme applied
-            m_test_screen = lv_obj_create(nullptr);
-            lv_screen_load(m_test_screen);
-        }
-    }
-};
-
-bool MultiSelectTestFixture::s_theme_initialized = false;
-
-// ============================================================================
 // Basic Lifecycle Tests
-// ============================================================================
 
 TEST_CASE_METHOD(MultiSelectTestFixture, "UiMultiselect: default state", "[multiselect]") {
     UiMultiselect ms;
@@ -71,9 +42,25 @@ TEST_CASE_METHOD(MultiSelectTestFixture, "UiMultiselect: attach and detach", "[m
     REQUIRE_FALSE(ms.is_attached());
 }
 
-// ============================================================================
+TEST_CASE_METHOD(MultiSelectTestFixture,
+                 "UiMultiselect: a container deleted first leaves it detached, its rows dropped",
+                 "[multiselect]") {
+    // A modal's tree can die before the modal instance that owns the multiselect.
+    UiMultiselect ms;
+    lv_obj_t* container = lv_obj_create(test_screen());
+    ms.attach(container);
+    ms.set_items({{"a", "Alpha"}, {"b", "Beta"}});
+    REQUIRE(ms.is_attached());
+
+    lv_obj_delete(container);
+    CHECK_FALSE(ms.is_attached());
+
+    // Detaching (as its destructor does) must not reach into the freed container.
+    ms.detach();
+    CHECK(ms.item_count() == 0);
+}
+
 // Item Management
-// ============================================================================
 
 TEST_CASE_METHOD(MultiSelectTestFixture, "UiMultiselect: set items", "[multiselect]") {
     UiMultiselect ms;
@@ -141,11 +128,36 @@ TEST_CASE_METHOD(MultiSelectTestFixture, "UiMultiselect: initial selection state
     REQUIRE(keys.size() == 2);
     REQUIRE(keys[0] == "a");
     REQUIRE(keys[1] == "c");
+
+    auto ticked = [&](const char* name) {
+        lv_obj_t* row = lv_obj_find_by_name(container, name);
+        REQUIRE(row != nullptr);
+        return lv_obj_has_state(lv_obj_find_by_name(row, "check"), LV_STATE_CHECKED);
+    };
+    CHECK(ticked("item_a"));
+    CHECK_FALSE(ticked("item_b"));
+    CHECK(ticked("item_c"));
 }
 
-// ============================================================================
+TEST_CASE_METHOD(MultiSelectTestFixture,
+                 "UiMultiselect: a replacement list starts from its own selection",
+                 "[multiselect]") {
+    UiMultiselect ms;
+    lv_obj_t* container = lv_obj_create(test_screen());
+    ms.attach(container);
+
+    ms.set_items({{"a", "Alpha", true}});
+    // The new row takes the first row's subject: it must not inherit the tick.
+    ms.set_items({{"x", "Xray", false}, {"y", "Yankee", true}});
+    lv_obj_t* row_x = lv_obj_find_by_name(container, "item_x");
+    lv_obj_t* row_y = lv_obj_find_by_name(container, "item_y");
+    REQUIRE(row_x != nullptr);
+    REQUIRE(row_y != nullptr);
+    CHECK_FALSE(lv_obj_has_state(lv_obj_find_by_name(row_x, "check"), LV_STATE_CHECKED));
+    CHECK(lv_obj_has_state(lv_obj_find_by_name(row_y, "check"), LV_STATE_CHECKED));
+}
+
 // Selection Operations
-// ============================================================================
 
 TEST_CASE_METHOD(MultiSelectTestFixture, "UiMultiselect: set_selected", "[multiselect]") {
     UiMultiselect ms;
@@ -181,9 +193,7 @@ TEST_CASE_METHOD(MultiSelectTestFixture, "UiMultiselect: select_all and deselect
     REQUIRE(ms.get_selected_count() == 0);
 }
 
-// ============================================================================
 // Callback Tests
-// ============================================================================
 
 TEST_CASE_METHOD(MultiSelectTestFixture, "UiMultiselect: callback fires on set_selected",
                  "[multiselect]") {
@@ -241,9 +251,7 @@ TEST_CASE_METHOD(MultiSelectTestFixture, "UiMultiselect: set_items without attac
     REQUIRE(ms.item_count() == 0);
 }
 
-// ============================================================================
 // Move Semantics
-// ============================================================================
 
 TEST_CASE_METHOD(MultiSelectTestFixture, "UiMultiselect: move constructor", "[multiselect]") {
     UiMultiselect ms;
@@ -328,4 +336,66 @@ TEST_CASE_METHOD(MultiSelectTestFixture, "UiMultiselect: no All row unless asked
     ms.attach(container);
     ms.set_items({{"0", "T0"}, {"1", "T1"}});
     CHECK(lv_obj_find_by_name(container, "item_all") == nullptr);
+}
+
+TEST_CASE_METHOD(MultiSelectTestFixture,
+                 "UiMultiselect: All starts checked when every enabled row arrives selected",
+                 "[multiselect][batch]") {
+    lv_obj_t* container = lv_obj_create(test_screen());
+    UiMultiselect ms;
+    ms.attach(container);
+    ms.set_select_all_label("All");
+    lv_obj_t* all_check = nullptr;
+    auto all_checked = [&] {
+        lv_obj_t* all = lv_obj_find_by_name(container, "item_all");
+        REQUIRE(all != nullptr);
+        all_check = lv_obj_find_by_name(all, "check");
+        REQUIRE(all_check != nullptr);
+        return lv_obj_has_state(all_check, LV_STATE_CHECKED);
+    };
+
+    ms.set_items({{"0", "T0", true}, {"1", "T1", true}, {"2", "T2", false, false}});
+    CHECK(all_checked());
+
+    ms.set_items({{"0", "T0", true}, {"1", "T1", false}});
+    CHECK_FALSE(all_checked());
+}
+
+TEST_CASE_METHOD(MultiSelectTestFixture,
+                 "UiMultiselect: rows divide but the last, and a disabled row is muted and inert",
+                 "[multiselect]") {
+    lv_obj_t* container = lv_obj_create(test_screen());
+    UiMultiselect ms;
+    ms.attach(container);
+    ms.set_select_all_label("All");
+    ms.set_items({{"0", "T0"}, {"1", "T1", false, false}});
+
+    auto divided = [](lv_obj_t* row) {
+        return lv_obj_get_style_border_width(row, LV_PART_MAIN) == 1 &&
+               lv_obj_get_style_border_side(row, LV_PART_MAIN) == LV_BORDER_SIDE_BOTTOM;
+    };
+    lv_obj_t* all = lv_obj_find_by_name(container, "item_all");
+    lv_obj_t* row0 = lv_obj_find_by_name(container, "item_0");
+    lv_obj_t* row1 = lv_obj_find_by_name(container, "item_1");
+    REQUIRE(all != nullptr);
+    REQUIRE(row0 != nullptr);
+    REQUIRE(row1 != nullptr);
+    CHECK(divided(all));
+    CHECK(divided(row0));
+    CHECK(lv_obj_get_style_border_width(row1, LV_PART_MAIN) == 0);
+
+    CHECK(lv_obj_is_clickable(row0));
+    CHECK_FALSE(lv_obj_is_clickable(row1));
+    CHECK(lv_obj_has_state(lv_obj_find_by_name(row1, "check"), LV_STATE_DISABLED));
+    lv_obj_t* label0 = lv_obj_get_child(row0, 0);
+    lv_obj_t* label1 = lv_obj_get_child(row1, 0);
+    // The row paints with the theme's XML tokens, read here the same way.
+    auto token = [](const char* name) {
+        const char* v = lv_xml_get_const(nullptr, name);
+        REQUIRE(v != nullptr);
+        return lv_xml_to_color(v);
+    };
+    REQUIRE_FALSE(lv_color_eq(token("text"), token("text_muted")));
+    CHECK(lv_color_eq(lv_obj_get_style_text_color(label0, LV_PART_MAIN), token("text")));
+    CHECK(lv_color_eq(lv_obj_get_style_text_color(label1, LV_PART_MAIN), token("text_muted")));
 }

@@ -27,6 +27,7 @@
 #include "hardware_fingerprint.h"
 #include "moonraker_client_mock.h"
 #include "printer_discovery.h"
+#include "test_helpers/mock_client_subclass.h"
 
 #include <sstream>
 #include <string>
@@ -41,9 +42,9 @@ namespace {
 /// MoonrakerClient::discover_printer -> discovery_.start(), while send_jsonrpc()
 /// still resolves through the mock's method handler registry.
 /// Same approach as TestDiscoveryClient in test_discovery_klippy_gate.cpp.
-class RediscoveryClient : public MoonrakerClientMock {
+class RediscoveryClient : public helix::testing::MockClientSubclass {
   public:
-    using MoonrakerClientMock::MoonrakerClientMock;
+    using MockClientSubclass::MockClientSubclass;
 
     void discover_printer_real(helix::SharedCallback<void()> on_complete,
                                helix::SharedCallback<void(const std::string&)> on_error) {
@@ -63,11 +64,11 @@ struct Pass {
 
 Pass run_pass(RediscoveryClient& client) {
     Pass p;
-    client.set_on_discovery_complete(
-        [&p](const helix::PrinterDiscovery& hw, const nlohmann::json& /*initial_status*/) {
-            p.hw = hw;
-            p.fingerprint = helix::compute_hardware_fingerprint(hw);
-        });
+    client.set_on_discovery_complete([&p](const helix::PrinterDiscovery& hw,
+                                          const nlohmann::json& /*initial_status*/, uint64_t) {
+        p.hw = hw;
+        p.fingerprint = helix::compute_hardware_fingerprint(hw);
+    });
     client.discover_printer_real([&p]() { p.completed = true; },
                                  [&p](const std::string& reason) {
                                      p.errored = true;
@@ -137,13 +138,11 @@ std::string describe_delta(const helix::PrinterDiscovery& a, const helix::Printe
 
 } // namespace
 
-// ============================================================================
-
 TEST_CASE("Re-discovery on the same connection keeps the hardware fingerprint stable",
           "[discovery][hardware_fingerprint][rediscovery]") {
     LVGLTestFixture fixture;
 
-    RediscoveryClient client;
+    helix::testing::ShutdownFirst<RediscoveryClient> client;
     client.set_klippy_state(MoonrakerClientMock::KlippyState::READY);
 
     // Three passes, no disconnect between them: pass 1 is the WebSocket-connect
@@ -204,7 +203,7 @@ TEST_CASE("Re-discovery preserves identity fields that parse_objects clears",
     // queries) and they feed the fingerprint. A replay that re-clears them but
     // fails to repopulate one would move the fingerprint without any hardware
     // having changed. Asserted separately from the hash so the cause is legible.
-    RediscoveryClient client;
+    helix::testing::ShutdownFirst<RediscoveryClient> client;
     client.set_klippy_state(MoonrakerClientMock::KlippyState::READY);
 
     Pass p1 = run_pass(client);

@@ -8,6 +8,7 @@
 #include "ui_ams_slot_layout.h"
 
 #include "../lvgl_ui_test_fixture.h"
+#include "../test_helpers/sample_checks.h"
 #include "../ui_test_utils.h"
 
 #include <algorithm>
@@ -109,8 +110,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     lv_obj_set_style_pad_column(row, -layout.overlap, LV_PART_MAIN);
     for (int i = 0; i < kCount; ++i) {
         lv_obj_set_width(slots[i], layout.slot_width);
-        const helix::ui::AmsSlotHitBand band = helix::ui::ams_slot_hit_band(layout, i, kCount);
-        helix::ui::ams_slot_set_hit_band(slots[i], band.left_inset, band.right_inset);
+        helix::ui::ams_slot_set_hit_band(slots[i], helix::ui::ams_slot_hit_band(layout, i, kCount));
     }
     lv_obj_update_layout(row);
     lv_area_t bands[kCount];
@@ -129,6 +129,8 @@ TEST_CASE_METHOD(LVGLUITestFixture,
 
     // Every pixel across the row, at the spool's middle and at the error dot's
     // height, belongs to the slot whose band holds it.
+    helix::test::SampleChecks samples;
+    std::size_t probed = 0;
     for (int32_t y : rows_y) {
         for (int32_t x = bands[0].x1; x <= bands[kCount - 1].x2; ++x) {
             int owner = -1;
@@ -137,11 +139,16 @@ TEST_CASE_METHOD(LVGLUITestFixture,
                     owner = i;
             }
             lv_point_t p{x, y};
-            CAPTURE(x, y, owner);
-            REQUIRE(owner >= 0);
-            REQUIRE(slot_owning(lv_indev_search_obj(row, &p), slots, kCount) == slots[owner]);
+            const std::string label = "x " + std::to_string(x) + " y " + std::to_string(y) +
+                                      " owner " + std::to_string(owner);
+            probed += 2;
+            SAMPLE_REQUIRE(samples, owner >= 0, label);
+            SAMPLE_REQUIRE(samples,
+                           slot_owning(lv_indev_search_obj(row, &p), slots, kCount) == slots[owner],
+                           label);
         }
     }
+    samples.done(probed);
     lv_obj_delete(row);
 }
 

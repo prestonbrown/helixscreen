@@ -6,17 +6,24 @@
 #include "accel_sensor_manager.h"
 #include "app_globals.h"
 #include "bed_mesh_probe_parser.h"
+#include "connection_state.h"
 #include "core/error_reporting.h"
+#include "core/gcode_params.h"
 #include "core/observer_factory.h"
 #include "core/observer_guard.h"
+#include "core/operation_timeout_guard.h"
 #include "core/text_io.h"
 #include "core/update_queue.h"
+#include "gcode_response_lines.h"
 #include "gcode_unknown_command.h"
 #include "helix_regex.h"
 #include "json_utils.h"
 #include "moonraker_api.h"
 #include "moonraker_validation.h"
-#include "operation_timeout_guard.h"
+#include "pid_calibrate_tolerance.h"
+#include "printer_calibration_state.h"
+#include "printer_discovery.h"
+#include "printer_network_state.h"
 #include "printer_state.h"
 #include "probe_preparation.h"
 #include "resonance_console.h"
@@ -32,57 +39,66 @@
 #include <atomic>
 #include <chrono>
 #include <cmath>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <set>
 
 using namespace helix;
 
-// ============================================================================
+namespace {
+
+/// Appends each array row of @p matrix that holds at least one number to @p out,
+/// keeping only the numeric cells. Rows that are not arrays are skipped.
+void append_float_rows(const json& matrix, std::vector<std::vector<float>>& out) {
+    json_util::for_each_element(matrix, [&](const json& row) {
+        if (!row.is_array()) {
+            return;
+        }
+        std::vector<float> row_vec;
+        json_util::for_each_element(row, [&](const json& val) {
+            if (val.is_number()) {
+                row_vec.push_back(val.template get<float>());
+            }
+        });
+        if (!row_vec.empty()) {
+            out.push_back(std::move(row_vec));
+        }
+    });
+}
+
+} // namespace
+
 // MoonrakerAdvancedAPI Implementation
-// ============================================================================
 
 MoonrakerAdvancedAPI::MoonrakerAdvancedAPI(IMoonrakerClient& client, MoonrakerAPI& api)
     : client_(client), api_(api) {}
 
-// ============================================================================
 // Domain Service Operations - Bed Mesh
-// ============================================================================
 
 void MoonrakerAdvancedAPI::update_bed_mesh(const json& bed_mesh) {
     std::lock_guard<std::mutex> lock(bed_mesh_mutex_);
 
     spdlog::debug("[MoonrakerAPI] update_bed_mesh called with keys: {}", [&]() {
         std::string keys;
-        for (auto it = bed_mesh.begin(); it != bed_mesh.end(); ++it) {
+        json_util::for_each_member(bed_mesh, [&](const std::string& key, const json&) {
             if (!keys.empty())
                 keys += ", ";
-            keys += it.key();
-        }
+            keys += key;
+        });
         return keys;
     }());
 
     // Parse active profile name
-    if (bed_mesh.contains("profile_name") && !bed_mesh["profile_name"].is_null()) {
-        active_bed_mesh_.name = bed_mesh["profile_name"].template get<std::string>();
+    const json* profile_name = json_util::find_member(bed_mesh, "profile_name");
+    if (profile_name && !profile_name->is_null()) {
+        active_bed_mesh_.name = profile_name->get<std::string>();
     }
 
     // Parse probed_matrix (2D array of Z heights)
-    if (bed_mesh.contains("probed_matrix") && bed_mesh["probed_matrix"].is_array()) {
+    if (const json* probed_matrix = json_util::find_array(bed_mesh, "probed_matrix")) {
         active_bed_mesh_.probed_matrix.clear();
-        for (const auto& row : bed_mesh["probed_matrix"]) {
-            if (row.is_array()) {
-                std::vector<float> row_vec;
-                for (const auto& val : row) {
-                    if (val.is_number()) {
-                        row_vec.push_back(val.template get<float>());
-                    }
-                }
-                if (!row_vec.empty()) {
-                    active_bed_mesh_.probed_matrix.push_back(row_vec);
-                }
-            }
-        }
+        append_float_rows(*probed_matrix, active_bed_mesh_.probed_matrix);
 
         // Update dimensions
         active_bed_mesh_.y_count = static_cast<int>(active_bed_mesh_.probed_matrix.size());
@@ -92,83 +108,66 @@ void MoonrakerAdvancedAPI::update_bed_mesh(const json& bed_mesh) {
     }
 
     // Parse mesh bounds (check that elements are numbers, not null)
-    if (bed_mesh.contains("mesh_min") && bed_mesh["mesh_min"].is_array() &&
-        bed_mesh["mesh_min"].size() >= 2 && bed_mesh["mesh_min"][0].is_number() &&
-        bed_mesh["mesh_min"][1].is_number()) {
-        active_bed_mesh_.mesh_min[0] = bed_mesh["mesh_min"][0].template get<float>();
-        active_bed_mesh_.mesh_min[1] = bed_mesh["mesh_min"][1].template get<float>();
+    if (const json* bound = json_util::find_array(bed_mesh, "mesh_min");
+        bound && bound->size() >= 2 && (*bound)[0].is_number() && (*bound)[1].is_number()) {
+        active_bed_mesh_.mesh_min[0] = (*bound)[0].get<float>();
+        active_bed_mesh_.mesh_min[1] = (*bound)[1].get<float>();
     }
 
-    if (bed_mesh.contains("mesh_max") && bed_mesh["mesh_max"].is_array() &&
-        bed_mesh["mesh_max"].size() >= 2 && bed_mesh["mesh_max"][0].is_number() &&
-        bed_mesh["mesh_max"][1].is_number()) {
-        active_bed_mesh_.mesh_max[0] = bed_mesh["mesh_max"][0].template get<float>();
-        active_bed_mesh_.mesh_max[1] = bed_mesh["mesh_max"][1].template get<float>();
+    if (const json* bound = json_util::find_array(bed_mesh, "mesh_max");
+        bound && bound->size() >= 2 && (*bound)[0].is_number() && (*bound)[1].is_number()) {
+        active_bed_mesh_.mesh_max[0] = (*bound)[0].get<float>();
+        active_bed_mesh_.mesh_max[1] = (*bound)[1].get<float>();
     }
 
     // Parse available profiles and their mesh data
-    if (bed_mesh.contains("profiles") && bed_mesh["profiles"].is_object()) {
+    if (const json* profiles = json_util::find_object(bed_mesh, "profiles")) {
         bed_mesh_profiles_.clear();
         stored_bed_mesh_profiles_.clear();
 
-        spdlog::debug("[MoonrakerAPI] Parsing {} bed mesh profiles", bed_mesh["profiles"].size());
+        spdlog::debug("[MoonrakerAPI] Parsing {} bed mesh profiles", profiles->size());
 
-        for (auto& [profile_name, profile_data] : bed_mesh["profiles"].items()) {
-            bed_mesh_profiles_.push_back(profile_name);
+        json_util::for_each_member(
+            *profiles, [&](const std::string& profile_name, const json& profile_data) {
+                bed_mesh_profiles_.push_back(profile_name);
 
-            // Parse and store mesh data for this profile (if available)
-            if (profile_data.is_object()) {
-                BedMeshProfile profile;
-                profile.name = profile_name;
+                // Parse and store mesh data for this profile (if available)
+                if (profile_data.is_object()) {
+                    BedMeshProfile profile;
+                    profile.name = profile_name;
 
-                // Parse points array (Moonraker calls it "points", not "probed_matrix")
-                if (profile_data.contains("points") && profile_data["points"].is_array()) {
-                    for (const auto& row : profile_data["points"]) {
-                        if (row.is_array()) {
-                            std::vector<float> row_vec;
-                            for (const auto& val : row) {
-                                if (val.is_number()) {
-                                    row_vec.push_back(val.template get<float>());
-                                }
-                            }
-                            if (!row_vec.empty()) {
-                                profile.probed_matrix.push_back(row_vec);
-                            }
-                        }
+                    // Parse points array (Moonraker calls it "points", not "probed_matrix")
+                    if (const json* points = json_util::find_array(profile_data, "points")) {
+                        append_float_rows(*points, profile.probed_matrix);
+                    }
+
+                    // Parse mesh bounds
+                    if (const json* params = json_util::find_object(profile_data, "mesh_params")) {
+                        if (const json* v = json_util::find_member(*params, "min_x"))
+                            profile.mesh_min[0] = v->get<float>();
+                        if (const json* v = json_util::find_member(*params, "min_y"))
+                            profile.mesh_min[1] = v->get<float>();
+                        if (const json* v = json_util::find_member(*params, "max_x"))
+                            profile.mesh_max[0] = v->get<float>();
+                        if (const json* v = json_util::find_member(*params, "max_y"))
+                            profile.mesh_max[1] = v->get<float>();
+                        if (const json* v = json_util::find_member(*params, "x_count"))
+                            profile.x_count = v->get<int>();
+                        if (const json* v = json_util::find_member(*params, "y_count"))
+                            profile.y_count = v->get<int>();
+                    }
+
+                    if (!profile.probed_matrix.empty()) {
+                        stored_bed_mesh_profiles_[profile_name] = std::move(profile);
                     }
                 }
-
-                // Parse mesh bounds
-                if (profile_data.contains("mesh_params") &&
-                    profile_data["mesh_params"].is_object()) {
-                    const auto& params = profile_data["mesh_params"];
-                    if (params.contains("min_x"))
-                        profile.mesh_min[0] = params["min_x"].template get<float>();
-                    if (params.contains("min_y"))
-                        profile.mesh_min[1] = params["min_y"].template get<float>();
-                    if (params.contains("max_x"))
-                        profile.mesh_max[0] = params["max_x"].template get<float>();
-                    if (params.contains("max_y"))
-                        profile.mesh_max[1] = params["max_y"].template get<float>();
-                    if (params.contains("x_count"))
-                        profile.x_count = params["x_count"].template get<int>();
-                    if (params.contains("y_count"))
-                        profile.y_count = params["y_count"].template get<int>();
-                }
-
-                if (!profile.probed_matrix.empty()) {
-                    stored_bed_mesh_profiles_[profile_name] = std::move(profile);
-                }
-            }
-        }
+            });
     }
 
     // Parse algorithm from mesh_params (if available)
-    if (bed_mesh.contains("mesh_params") && bed_mesh["mesh_params"].is_object()) {
-        const json& params = bed_mesh["mesh_params"];
-        if (params.contains("algo") && params["algo"].is_string()) {
-            active_bed_mesh_.algo = params["algo"].template get<std::string>();
-        }
+    if (const json* params = json_util::find_object(bed_mesh, "mesh_params")) {
+        active_bed_mesh_.algo =
+            json_util::read_field<std::string>(*params, "algo").value_or(active_bed_mesh_.algo);
     }
 
     if (active_bed_mesh_.probed_matrix.empty()) {
@@ -221,25 +220,23 @@ MoonrakerAdvancedAPI::get_bed_mesh_profile(const std::string& profile_name) cons
 void MoonrakerAdvancedAPI::get_excluded_objects(
     std::function<void(const std::set<std::string>&)> on_success, ErrorCallback on_error) {
     // Query exclude_object state from Klipper
-    json params = {{"objects", json::object({{"exclude_object", nullptr}})}};
+    json params =
+        helix::json_util::objects_params(helix::json_util::null_object({"exclude_object"}));
 
     client_.send_jsonrpc(
         "printer.objects.query", params,
         [on_success](const json& response) {
             std::set<std::string> excluded;
 
-            if (response.contains("result") && response["result"].contains("status") &&
-                response["result"]["status"].contains("exclude_object")) {
-                const json& exclude_obj = response["result"]["status"]["exclude_object"];
-
+            if (const json* exclude_obj =
+                    json_util::find_path(response, "result", "status", "exclude_object")) {
                 // excluded_objects is an array of object names
-                if (exclude_obj.contains("excluded_objects") &&
-                    exclude_obj["excluded_objects"].is_array()) {
-                    for (const auto& obj : exclude_obj["excluded_objects"]) {
+                if (const json* names = json_util::find_array(*exclude_obj, "excluded_objects")) {
+                    json_util::for_each_element(*names, [&](const json& obj) {
                         if (obj.is_string()) {
                             excluded.insert(obj.get<std::string>());
                         }
-                    }
+                    });
                 }
             }
 
@@ -254,24 +251,23 @@ void MoonrakerAdvancedAPI::get_excluded_objects(
 void MoonrakerAdvancedAPI::get_available_objects(
     std::function<void(const std::vector<std::string>&)> on_success, ErrorCallback on_error) {
     // Query exclude_object state from Klipper
-    json params = {{"objects", json::object({{"exclude_object", nullptr}})}};
+    json params =
+        helix::json_util::objects_params(helix::json_util::null_object({"exclude_object"}));
 
     client_.send_jsonrpc(
         "printer.objects.query", params,
         [on_success](const json& response) {
             std::vector<std::string> objects;
 
-            if (response.contains("result") && response["result"].contains("status") &&
-                response["result"]["status"].contains("exclude_object")) {
-                const json& exclude_obj = response["result"]["status"]["exclude_object"];
-
+            if (const json* exclude_obj =
+                    json_util::find_path(response, "result", "status", "exclude_object")) {
                 // objects is an array of {name, center, polygon} objects
-                if (exclude_obj.contains("objects") && exclude_obj["objects"].is_array()) {
-                    for (const auto& obj : exclude_obj["objects"]) {
-                        if (obj.is_object() && obj.contains("name") && obj["name"].is_string()) {
-                            objects.push_back(obj["name"].get<std::string>());
+                if (const json* entries = json_util::find_array(*exclude_obj, "objects")) {
+                    json_util::for_each_element(*entries, [&](const json& obj) {
+                        if (auto name = json_util::read_field<std::string>(obj, "name")) {
+                            objects.push_back(std::move(*name));
                         }
-                    }
+                    });
                 }
             }
 
@@ -283,9 +279,7 @@ void MoonrakerAdvancedAPI::get_available_objects(
         on_error);
 }
 
-// ============================================================================
 // ADVANCED PANEL STUB IMPLEMENTATIONS
-// ============================================================================
 // These methods are placeholders for future implementation.
 
 namespace helix {
@@ -391,60 +385,93 @@ class CalibrationCollectorCore {
         fallback_.edge_immediate = edge_immediate;
     }
 
+    /// False for a macro that moves no toolhead (MPC_CALIBRATE): idle_timeout
+    /// never reads busy while it runs, so the busy->idle edge says nothing about
+    /// it, and its wait stays on its own lines, Klipper's state and the
+    /// backstop whatever the transport did. Set before arming.
+    void set_busy_flag_tracks_macro(bool tracks) {
+        busy_flag_tracks_macro_ = tracks;
+    }
+
+    /// The driver's execute_gcode() returned: an error from here on came after
+    /// the request went out. Before it, a transport error is the client
+    /// refusing to send (no socket, a full queue), and nothing is running.
+    void note_sent() {
+        sent_.store(true);
+    }
+    [[nodiscard]] bool sent() const {
+        return sent_.load();
+    }
+
     /// Arm the busy->idle follow-up after an absorbed transport error. Runs on
     /// the main thread (observer attach and the backstop timer both require
     /// it); the driver's error callback may fire on the WebSocket thread, so
     /// the work is queued.
-    void arm_idle_fallback(PrinterState& state, uint32_t backstop_ms) {
+    /// @param stream_intact True when the RPC timed out on a live socket. The
+    ///        response stream never broke, so a line-driven collector has lost
+    ///        no result line, and an idle printer proves nothing: MPC_CALIBRATE
+    ///        moves no toolhead, so idle_timeout reads idle for the whole run.
+    ///        Such a collector ignores idle reports and ends only on its own
+    ///        lines or the backstop.
+    void arm_idle_fallback(PrinterState& state, uint32_t backstop_ms, bool stream_intact) {
         auto owner = owner_.lock();
         if (!owner) {
             return; // the collector is already being destroyed
         }
         // The captured owner reference keeps the collector, and with it this core,
         // alive until the drain.
+        helix::ui::queue_update("CalibrationCollectorCore::arm_idle_fallback",
+                                // QUEUE_RAW_THIS_OK: owner reference above.
+                                [this, owner, &state, backstop_ms, stream_intact]() {
+                                    if (completed() || fallback_.armed) {
+                                        return;
+                                    }
+                                    fallback_.armed = true;
+                                    fallback_.awaits_lines_only =
+                                        !fallback_.edge_immediate &&
+                                        (stream_intact || !busy_flag_tracks_macro_);
+                                    if (fallback_.awaits_lines_only) {
+                                        watch_while_awaiting_lines(state);
+                                    } else {
+                                        watch_idle_edge(state);
+                                    }
+                                    fallback_.state = &state;
+                                    fallback_.backstop_ms = backstop_ms;
+                                    begin_backstop(backstop_ms);
+                                });
+    }
+
+    /// The macro reported progress, so it is still running: an armed backstop
+    /// starts its wait over, for at least kStallReports of the longest gap
+    /// between reports so far, since a large bed under a tight tolerance runs
+    /// minutes per cycle. A calibration that keeps reporting is never cut off
+    /// by a fixed ceiling; one that stops reporting fails a full window after
+    /// its last report. Any thread; the timing is taken on the main thread.
+    void note_progress() {
+        auto owner = owner_.lock();
+        if (!owner) {
+            return; // the collector is already being destroyed
+        }
         helix::ui::queue_update(
             // QUEUE_RAW_THIS_OK: owner reference above.
-            "CalibrationCollectorCore::arm_idle_fallback", [this, owner, &state, backstop_ms]() {
-                if (completed() || fallback_.armed) {
+            "CalibrationCollectorCore::note_progress", [this, owner]() {
+                const uint32_t now = lv_tick_get();
+                if (progress_seen_) {
+                    longest_gap_ms_ = std::max(longest_gap_ms_, now - last_progress_tick_);
+                }
+                progress_seen_ = true;
+                last_progress_tick_ = now;
+                if (completed() || !fallback_.armed) {
                     return;
                 }
-                fallback_.armed = true;
-                std::shared_ptr<bool> subject_lifetime;
-                lv_subject_t* idle_subject =
-                    state.calibration_state().get_idle_timeout_printing_subject(subject_lifetime);
-                if (idle_subject) {
-                    fallback_.was_busy_at_arm = lv_subject_get_int(idle_subject) == 1;
-                    // The subject is freed by PrinterCalibrationState's
-                    // deinit_subjects() on a printer switch (and by test
-                    // re-init); the lifetime token makes the observer's
-                    // removal skip the freed node instead of chasing it.
-                    fallback_.observer = helix::ui::observe<int>(
-                        idle_subject, this,
-                        [idle_subject](CalibrationCollectorCore* self, int printing) {
-                            self->on_idle_report(idle_subject, printing == 1);
-                        },
-                        subject_lifetime);
-                }
-                fallback_.backstop.begin(backstop_ms, [this, idle_subject]() {
-                    if (!fallback_.armed) {
-                        return;
-                    }
-                    const bool still_busy = idle_subject && lv_subject_get_int(idle_subject) == 1;
-                    if (still_busy) {
-                        conclude_unrecovered("printer still busy after extended wait");
-                    } else if (fallback_.edge_immediate && !fallback_.was_busy_at_arm) {
-                        // The re-read has to give the same answer the idle
-                        // reports give: a printer never seen busy proves nothing
-                        // ran, and completion for these collectors means
-                        // claiming data the printer may never have produced.
-                        conclude_unrecovered(kMacroMayNotHaveRun);
-                    } else {
-                        // Idle after a run we saw start: the edge itself was
-                        // missed, not the completion.
-                        conclude_idle();
-                    }
-                });
-                s_armed_backstop.store(&fallback_.backstop, std::memory_order_release);
+                const uint64_t stall = uint64_t{longest_gap_ms_} * kStallReports;
+                const auto window = static_cast<uint32_t>(
+                    std::min<uint64_t>(std::max<uint64_t>(fallback_.backstop_ms, stall),
+                                       std::numeric_limits<uint32_t>::max()));
+                spdlog::debug("[{}] Progress while waiting out a lost RPC; backstop restarts "
+                              "at {} s",
+                              handler_name_, window / 1000);
+                begin_backstop(window);
             });
     }
 
@@ -455,6 +482,8 @@ class CalibrationCollectorCore {
         fallback_.on_idle = nullptr;
         fallback_.on_unrecovered = nullptr;
         fallback_.observer.reset();
+        fallback_.klippy_observer.reset();
+        fallback_.link_observer.reset();
         fallback_.backstop.end();
         fallback_.grace.end();
         clear_armed_timers();
@@ -480,6 +509,113 @@ class CalibrationCollectorCore {
     }
 
   private:
+    /// (Re)start the backstop: when it fires, a printer still busy is wedged,
+    /// and an idle one finished without the edge reaching us. Main thread.
+    void begin_backstop(uint32_t ms) {
+        fallback_.backstop.begin(ms, [this]() {
+            if (!fallback_.armed) {
+                return;
+            }
+            // Fetched when due: a printer switch frees the subject mid-wait.
+            lv_subject_t* idle_subject =
+                fallback_.state
+                    ? fallback_.state->calibration_state().get_idle_timeout_printing_subject()
+                    : nullptr;
+            const bool still_busy = idle_subject && lv_subject_get_int(idle_subject) == 1;
+            if (still_busy) {
+                conclude_unrecovered("printer still busy after extended wait");
+            } else if (fallback_.awaits_lines_only) {
+                conclude_unrecovered(kNoResultInExtendedWait);
+            } else if (fallback_.edge_immediate && !fallback_.was_busy_at_arm) {
+                // The re-read has to give the same answer the idle
+                // reports give: a printer never seen busy proves nothing
+                // ran, and completion for these collectors means
+                // claiming data the printer may never have produced.
+                conclude_unrecovered(kMacroMayNotHaveRun);
+            } else {
+                // Idle after a run we saw start: the edge itself was
+                // missed, not the completion.
+                conclude_idle();
+            }
+        });
+        s_armed_backstop.store(&fallback_.backstop, std::memory_order_release);
+    }
+
+    /// Follow the printer's busy flag: its busy->idle edge ends the run. Main thread.
+    void watch_idle_edge(PrinterState& state) {
+        std::shared_ptr<bool> subject_lifetime;
+        lv_subject_t* idle_subject =
+            state.calibration_state().get_idle_timeout_printing_subject(subject_lifetime);
+        if (!idle_subject) {
+            return;
+        }
+        fallback_.was_busy_at_arm = lv_subject_get_int(idle_subject) == 1;
+        // The subject is freed by PrinterCalibrationState's deinit_subjects() on
+        // a printer switch (and by test re-init); the lifetime token makes the
+        // observer's removal skip the freed node instead of chasing it.
+        fallback_.observer = helix::ui::observe<int>(
+            idle_subject, this,
+            [idle_subject](CalibrationCollectorCore* self, int printing) {
+                self->on_idle_report(idle_subject, printing == 1);
+            },
+            subject_lifetime);
+    }
+
+    /// The stream is intact, so only the collector's own lines answer, but two
+    /// changes end the wait sooner: Klipper leaving READY (an e-stop, a restart,
+    /// a disconnect from Moonraker) prints no result line, and a dropped socket
+    /// can lose one, so the busy->idle edge takes over from there. Main thread.
+    void watch_while_awaiting_lines(PrinterState& state) {
+        auto& net = state.network_state();
+        fallback_.klippy_was_ready = false;
+        fallback_.link_was_up = false;
+        fallback_.klippy_observer = helix::ui::observe<int>(
+            net.get_klippy_state_subject(), this,
+            [](CalibrationCollectorCore* self, int klippy) { self->on_klippy_report(klippy); },
+            state.get_subjects_lifetime());
+        fallback_.link_observer = helix::ui::observe<int>(
+            net.get_printer_connection_state_subject(), this,
+            [&state](CalibrationCollectorCore* self, int link) {
+                self->on_link_report(state, link);
+            },
+            state.get_subjects_lifetime());
+    }
+
+    /// Only a move away from a READY this wait has seen counts: the subject's
+    /// placeholder before any report is SHUTDOWN.
+    void on_klippy_report(int klippy) {
+        if (!fallback_.armed || !fallback_.awaits_lines_only) {
+            return;
+        }
+        if (klippy == static_cast<int>(KlippyState::READY)) {
+            fallback_.klippy_was_ready = true;
+            return;
+        }
+        if (fallback_.klippy_was_ready) {
+            conclude_unrecovered(kKlipperStopped);
+        }
+    }
+
+    void on_link_report(PrinterState& state, int link) {
+        if (!fallback_.armed || !fallback_.awaits_lines_only || !busy_flag_tracks_macro_) {
+            return;
+        }
+        if (link == static_cast<int>(ConnectionState::CONNECTED)) {
+            fallback_.link_was_up = true;
+            return;
+        }
+        if (!fallback_.link_was_up) {
+            return;
+        }
+        spdlog::debug("[{}] Socket dropped while waiting out a timed-out RPC; following the "
+                      "printer's busy flag from here",
+                      handler_name_);
+        fallback_.awaits_lines_only = false;
+        fallback_.klippy_observer.reset();
+        fallback_.link_observer.reset();
+        watch_idle_edge(state);
+    }
+
     /// The armed fallback's view of the printer's busy flag, deferred out of
     /// the subject notification by observe<int>().
     void on_idle_report(lv_subject_t* subject, bool busy_now) {
@@ -581,6 +717,15 @@ class CalibrationCollectorCore {
     std::string handler_name_;
     std::atomic<bool> registered_{false};
     std::atomic<bool> completed_{false};
+    bool busy_flag_tracks_macro_ = true;
+    std::atomic<bool> sent_{false};
+
+    /// A stall is this many of the longest gap between progress reports.
+    static constexpr uint32_t kStallReports = 3;
+    /// Progress timing, main thread only (note_progress()).
+    bool progress_seen_ = false;
+    uint32_t last_progress_tick_ = 0;
+    uint32_t longest_gap_ms_ = 0;
 
     /// How long the line-driven collectors let result lines trail the
     /// busy->idle edge before concluding they were lost to the outage.
@@ -590,6 +735,13 @@ class CalibrationCollectorCore {
     /// macro reached it before the socket dropped.
     static constexpr const char* kMacroMayNotHaveRun =
         "the macro may not have run before the connection dropped";
+
+    /// The backstop's answer when the stream stayed up and no result came.
+    static constexpr const char* kNoResultInExtendedWait =
+        "sent no result within the extended wait";
+
+    /// The answer when Klipper leaves READY before the result arrives.
+    static constexpr const char* kKlipperStopped = "Klipper stopped before the result arrived";
 
     /// Atomic because the destructor may run on the WebSocket thread while a
     /// later calibration arms from the main thread.
@@ -606,11 +758,23 @@ class CalibrationCollectorCore {
     struct IdleEdgeFallback {
         bool armed = false;
         bool edge_immediate = false;
+        /// Armed on a live socket by a line-driven collector: idle reports are
+        /// ignored and only result lines or the backstop end the run.
+        bool awaits_lines_only = false;
+        /// What the lines-only wait has seen of Klipper and the socket.
+        bool klippy_was_ready = false;
+        bool link_was_up = false;
+        ObserverGuard klippy_observer;
+        ObserverGuard link_observer;
         /// Subject value at arm time. For edge_immediate collectors an idle
         /// report while this is false means the macro may never have run at
         /// all (the socket was already down at send): completing as success
         /// would claim a mesh the printer never probed.
         bool was_busy_at_arm = false;
+        /// The state whose idle subject the backstop re-reads, and the wait it
+        /// was armed with.
+        PrinterState* state = nullptr;
+        uint32_t backstop_ms = 0;
         ObserverGuard observer;
         OperationTimeoutGuard backstop;
         OperationTimeoutGuard grace;
@@ -643,13 +807,14 @@ void report_collector_rpc_error(const char* cmd, PrinterState& state,
                                 const MoonrakerAdvancedAPI::ErrorCallback& on_error,
                                 const MoonrakerError& err, uint32_t backstop_ms,
                                 const helix::SharedCallback<void()>& extra = nullptr) {
-    if (err.is_transport_loss()) {
+    if (err.command_may_still_run(collector->sent())) {
         if (extra)
             extra();
         spdlog::warn("[MoonrakerAPI] {} RPC lost to the transport ({}); collector still "
                      "listening - calibration may still be running",
                      cmd, (err.type == MoonrakerErrorType::TIMEOUT ? "timeout" : "disconnect"));
-        collector->arm_idle_fallback(state, backstop_ms);
+        collector->arm_idle_fallback(state, backstop_ms,
+                                     /*stream_intact=*/err.type == MoonrakerErrorType::TIMEOUT);
         return;
     }
     spdlog::error("[MoonrakerAPI] Failed to send {}: {}", cmd, err.message);
@@ -708,23 +873,31 @@ class PIDCalibrateCollector : public std::enable_shared_from_this<PIDCalibrateCo
     void mark_completed() {
         core_.mark_completed();
     }
-    void arm_idle_fallback(PrinterState& state, uint32_t backstop_ms) {
-        core_.arm_idle_fallback(state, backstop_ms);
+    void arm_idle_fallback(PrinterState& state, uint32_t backstop_ms, bool stream_intact) {
+        core_.arm_idle_fallback(state, backstop_ms, stream_intact);
+    }
+    void note_sent() {
+        core_.note_sent();
+    }
+    [[nodiscard]] bool sent() const {
+        return core_.sent();
     }
 
     void on_gcode_response(const json& msg) {
         if (core_.completed())
             return;
-        if (!msg.contains("params") || !msg["params"].is_array() || msg["params"].empty() ||
-            !msg["params"][0].is_string())
+        const std::string* line_param = helix::first_gcode_response_param(msg);
+        if (!line_param) {
             return;
+        }
 
-        const std::string& line = msg["params"][0].get_ref<const std::string&>();
+        const std::string& line = *line_param;
         spdlog::trace("[PIDCalibrateCollector] Received: {}", line);
 
-        // Check for progress: "sample:1 pwm:0.5 asymmetry:0.2 tolerance:n/a"
+        // Check for progress: "sample:1 pwm:0.5 asymmetry:0.2 tolerance:n/a"; asymmetry
+        // goes negative when the heater loses heat faster than it gains it.
         static const helix::Regex sample_regex(
-            R"(sample:(\d+)\s+pwm:[\d.]+\s+asymmetry:[\d.]+\s+tolerance:(\S+))");
+            R"(sample:(\d+)\s+pwm:[\d.]+\s+asymmetry:-?[\d.]+\s+tolerance:(\S+))");
         helix::RegexMatch progress_match;
         if (helix::regex_search(line, progress_match, sample_regex)) {
             int sample_num = text_io::parse_leading<int>(progress_match[1].str()).value_or(0);
@@ -735,6 +908,7 @@ class PIDCalibrateCollector : public std::enable_shared_from_this<PIDCalibrateCo
             }
             spdlog::debug("[PIDCalibrateCollector] Progress: sample={} tolerance={}", sample_num,
                           tolerance_val);
+            core_.note_progress();
             if (on_progress_)
                 on_progress_(sample_num, tolerance_val);
             return;
@@ -886,11 +1060,12 @@ class PACalibrateCollector : public std::enable_shared_from_this<PACalibrateColl
     void on_gcode_response(const json& msg) {
         if (completed_.load())
             return;
-        if (!msg.contains("params") || !msg["params"].is_array() || msg["params"].empty() ||
-            !msg["params"][0].is_string())
+        const std::string* line_param = helix::first_gcode_response_param(msg);
+        if (!line_param) {
             return;
+        }
 
-        const std::string& line = msg["params"][0].get_ref<const std::string&>();
+        const std::string& line = *line_param;
         spdlog::trace("[PACalibrateCollector] Received: {}", line);
 
         // Result first: on firmwares that apply the value through
@@ -1021,6 +1196,7 @@ class MPCCalibrateCollector : public std::enable_shared_from_this<MPCCalibrateCo
                                "the result arrived");
             },
             [this](const std::string& why) { complete_error("MPC_CALIBRATE " + why); });
+        core_.set_busy_flag_tracks_macro(false);
     }
 
     void unregister() {
@@ -1030,19 +1206,26 @@ class MPCCalibrateCollector : public std::enable_shared_from_this<MPCCalibrateCo
     void mark_completed() {
         core_.mark_completed();
     }
-    void arm_idle_fallback(PrinterState& state, uint32_t backstop_ms) {
-        core_.arm_idle_fallback(state, backstop_ms);
+    void arm_idle_fallback(PrinterState& state, uint32_t backstop_ms, bool stream_intact) {
+        core_.arm_idle_fallback(state, backstop_ms, stream_intact);
+    }
+    void note_sent() {
+        core_.note_sent();
+    }
+    [[nodiscard]] bool sent() const {
+        return core_.sent();
     }
 
     void on_gcode_response(const json& msg) {
         if (core_.completed())
             return;
-        if (!msg.contains("params") || !msg["params"].is_array() || msg["params"].empty() ||
-            !msg["params"][0].is_string())
+        const std::string* text_param = helix::first_gcode_response_param(msg);
+        if (!text_param) {
             return;
+        }
 
         // Kalico sends the whole result block as one multi-line respond_info.
-        const std::string& text = msg["params"][0].get_ref<const std::string&>();
+        const std::string& text = *text_param;
         for (std::string_view line : text_io::Lines(text, '\n')) {
             if (core_.completed())
                 return;
@@ -1109,6 +1292,7 @@ class MPCCalibrateCollector : public std::enable_shared_from_this<MPCCalibrateCo
         // Klipper's respond_info marks every line "// "; the user reads the sentence.
         const std::string description = line.rfind("// ", 0) == 0 ? line.substr(3) : line;
         spdlog::debug("[MPCCalibrateCollector] Progress: phase={} desc={}", phase, description);
+        core_.note_progress();
         if (on_progress_)
             on_progress_(phase, kTotalPhases, description);
     }
@@ -1302,8 +1486,14 @@ class ScrewsTiltCollector : public std::enable_shared_from_this<ScrewsTiltCollec
     void mark_completed() {
         core_.mark_completed();
     }
-    void arm_idle_fallback(PrinterState& state, uint32_t backstop_ms) {
-        core_.arm_idle_fallback(state, backstop_ms);
+    void arm_idle_fallback(PrinterState& state, uint32_t backstop_ms, bool stream_intact) {
+        core_.arm_idle_fallback(state, backstop_ms, stream_intact);
+    }
+    void note_sent() {
+        core_.note_sent();
+    }
+    [[nodiscard]] bool sent() const {
+        return core_.sent();
     }
 
     /**
@@ -1335,12 +1525,12 @@ class ScrewsTiltCollector : public std::enable_shared_from_this<ScrewsTiltCollec
         }
 
         // notify_gcode_response format: {"method": "notify_gcode_response", "params": ["line"]}
-        if (!msg.contains("params") || !msg["params"].is_array() || msg["params"].empty() ||
-            !msg["params"][0].is_string()) {
+        const std::string* line_param = helix::first_gcode_response_param(msg);
+        if (!line_param) {
             return;
         }
 
-        const std::string& line = msg["params"][0].get_ref<const std::string&>();
+        const std::string& line = *line_param;
         spdlog::trace("[ScrewsTiltCollector] Received: {}", line);
 
         // Check for unknown command error (screws_tilt_adjust not configured)
@@ -1494,8 +1684,14 @@ class InputShaperCollector : public std::enable_shared_from_this<InputShaperColl
     void mark_completed() {
         core_.mark_completed();
     }
-    void arm_idle_fallback(PrinterState& state, uint32_t backstop_ms) {
-        core_.arm_idle_fallback(state, backstop_ms);
+    void arm_idle_fallback(PrinterState& state, uint32_t backstop_ms, bool stream_intact) {
+        core_.arm_idle_fallback(state, backstop_ms, stream_intact);
+    }
+    void note_sent() {
+        core_.note_sent();
+    }
+    [[nodiscard]] bool sent() const {
+        return core_.sent();
     }
 
     /**
@@ -1547,12 +1743,12 @@ class InputShaperCollector : public std::enable_shared_from_this<InputShaperColl
             return;
         }
 
-        if (!msg.contains("params") || !msg["params"].is_array() || msg["params"].empty() ||
-            !msg["params"][0].is_string()) {
+        const std::string* line_param = helix::first_gcode_response_param(msg);
+        if (!line_param) {
             return;
         }
 
-        const std::string& line = msg["params"][0].get_ref<const std::string&>();
+        const std::string& line = *line_param;
         spdlog::trace("[InputShaperCollector] Received: {}", line);
 
         // Activity watchdog. There is no line to match on for "the calibration
@@ -2048,12 +2244,12 @@ class BeltResonanceCollector : public std::enable_shared_from_this<BeltResonance
         if (core_.completed()) {
             return;
         }
-        if (!msg.contains("params") || !msg["params"].is_array() || msg["params"].empty() ||
-            !msg["params"][0].is_string()) {
+        const std::string* line_param = helix::first_gcode_response_param(msg);
+        if (!line_param) {
             return;
         }
 
-        const std::string& line = msg["params"][0].get_ref<const std::string&>();
+        const std::string& line = *line_param;
         spdlog::trace("[BeltResonanceCollector] Received: {}", line);
 
         if (line.rfind("!! ", 0) == 0 || line.rfind("Error: ", 0) == 0) {
@@ -2178,8 +2374,14 @@ class NoiseCheckCollector : public std::enable_shared_from_this<NoiseCheckCollec
     void mark_completed() {
         core_.mark_completed();
     }
-    void arm_idle_fallback(PrinterState& state, uint32_t backstop_ms) {
-        core_.arm_idle_fallback(state, backstop_ms);
+    void arm_idle_fallback(PrinterState& state, uint32_t backstop_ms, bool stream_intact) {
+        core_.arm_idle_fallback(state, backstop_ms, stream_intact);
+    }
+    void note_sent() {
+        core_.note_sent();
+    }
+    [[nodiscard]] bool sent() const {
+        return core_.sent();
     }
 
     void on_gcode_response(const json& msg) {
@@ -2187,12 +2389,12 @@ class NoiseCheckCollector : public std::enable_shared_from_this<NoiseCheckCollec
             return;
         }
 
-        if (!msg.contains("params") || !msg["params"].is_array() || msg["params"].empty() ||
-            !msg["params"][0].is_string()) {
+        const std::string* line_param = helix::first_gcode_response_param(msg);
+        if (!line_param) {
             return;
         }
 
-        const std::string& line = msg["params"][0].get_ref<const std::string&>();
+        const std::string& line = *line_param;
         spdlog::trace("[NoiseCheckCollector] Received: {}", line);
 
         // Check for unknown command error (no accelerometer configured)
@@ -2352,8 +2554,14 @@ class BedMeshProgressCollector : public std::enable_shared_from_this<BedMeshProg
     void mark_completed() {
         core_.mark_completed();
     }
-    void arm_idle_fallback(PrinterState& state, uint32_t backstop_ms) {
-        core_.arm_idle_fallback(state, backstop_ms);
+    void arm_idle_fallback(PrinterState& state, uint32_t backstop_ms, bool stream_intact) {
+        core_.arm_idle_fallback(state, backstop_ms, stream_intact);
+    }
+    void note_sent() {
+        core_.note_sent();
+    }
+    [[nodiscard]] bool sent() const {
+        return core_.sent();
     }
 
     /// Called when the JSON-RPC response returns successfully — the command
@@ -2370,12 +2578,12 @@ class BedMeshProgressCollector : public std::enable_shared_from_this<BedMeshProg
         }
 
         // notify_gcode_response format: {"method": "notify_gcode_response", "params": ["line"]}
-        if (!msg.contains("params") || !msg["params"].is_array() || msg["params"].empty() ||
-            !msg["params"][0].is_string()) {
+        const std::string* line_param = helix::first_gcode_response_param(msg);
+        if (!line_param) {
             return;
         }
 
-        const std::string& line = msg["params"][0].get_ref<const std::string&>();
+        const std::string& line = *line_param;
         spdlog::trace("[BedMeshProgressCollector] Received: {}", line);
 
         // Check for errors first
@@ -2570,6 +2778,7 @@ void MoonrakerAdvancedAPI::start_bed_mesh_calibrate(const BedMeshCommand& comman
         },
         command.self_prepares ? kSelfPreparedCalibrationTimeoutMs
                               : kCalibrationTimeoutMs + prep_timeout_ms);
+    collector->note_sent();
 }
 
 void MoonrakerAdvancedAPI::calculate_screws_tilt(ScrewTiltCallback on_success,
@@ -2631,6 +2840,7 @@ void MoonrakerAdvancedAPI::calculate_screws_tilt(ScrewTiltCallback on_success,
                                        on_error, err, kCalibrationTimeoutMs + prep_timeout_ms);
         },
         kCalibrationTimeoutMs + prep_timeout_ms);
+    collector->note_sent();
 }
 
 void MoonrakerAdvancedAPI::run_qgl(SuccessCallback /*on_success*/, ErrorCallback on_error) {
@@ -2685,6 +2895,7 @@ void MoonrakerAdvancedAPI::start_resonance_test(char axis, ShaperProgressCallbac
                 [collector]() { collector->log_stall_diagnostics("SHAPER_CALIBRATE RPC lost"); });
         },
         kShaperTimeoutMs);
+    collector->note_sent();
 }
 
 void MoonrakerAdvancedAPI::start_klippain_shaper_calibration(const std::string& /*axis*/,
@@ -2727,6 +2938,7 @@ void MoonrakerAdvancedAPI::measure_axes_noise(NoiseCheckCallback on_complete,
                                        on_error, err, kShaperTimeoutMs);
         },
         kShaperTimeoutMs);
+    collector->note_sent();
 }
 
 void MoonrakerAdvancedAPI::get_input_shaper_config(InputShaperConfigCallback on_success,
@@ -2735,7 +2947,7 @@ void MoonrakerAdvancedAPI::get_input_shaper_config(InputShaperConfigCallback on_
 
     // Query configfile to get saved input_shaper settings from printer.cfg
     // (the input_shaper runtime object is empty — config lives in configfile)
-    json params = {{"objects", json::object({{"configfile", json::array({"config"})}})}};
+    json params = helix::json_util::configfile_params({"config"});
 
     client_.send_jsonrpc(
         "printer.objects.query", params,
@@ -2775,12 +2987,9 @@ void MoonrakerAdvancedAPI::get_input_shaper_config(InputShaperConfigCallback on_
                 }
             };
 
-            if (response.contains("result") && response["result"].contains("status") &&
-                response["result"]["status"].contains("configfile") &&
-                response["result"]["status"]["configfile"].contains("config") &&
-                response["result"]["status"]["configfile"]["config"].contains("input_shaper")) {
-                const auto& shaper =
-                    response["result"]["status"]["configfile"]["config"]["input_shaper"];
+            if (const json* shaper_json = json_util::find_path(
+                    response, "result", "status", "configfile", "config", "input_shaper")) {
+                const auto& shaper = *shaper_json;
 
                 config.shaper_type_x = read_string(shaper, "shaper_type_x");
                 config.shaper_type_y = read_string(shaper, "shaper_type_y");
@@ -2824,13 +3033,14 @@ void MoonrakerAdvancedAPI::get_machine_limits(MachineLimitsCallback on_success,
     spdlog::debug("[Moonraker API] Querying machine limits from toolhead");
 
     // Query toolhead object for current velocity/acceleration limits
-    json params = {{"objects", {{"toolhead", nullptr}}}};
+    json params = helix::json_util::objects_params(helix::json_util::null_object({"toolhead"}));
 
     client_.send_jsonrpc(
         "printer.objects.query", params,
         [on_success, on_error](const json& response) {
-            if (!response.contains("result") || !response["result"].contains("status") ||
-                !response["result"]["status"].contains("toolhead")) {
+            const json* toolhead_json =
+                json_util::find_path(response, "result", "status", "toolhead");
+            if (!toolhead_json) {
                 spdlog::warn("[Moonraker API] Toolhead object not available in response");
                 if (on_error) {
                     MoonrakerError err = MoonrakerError::unknown("Toolhead object not available");
@@ -2839,7 +3049,7 @@ void MoonrakerAdvancedAPI::get_machine_limits(MachineLimitsCallback on_success,
                 return;
             }
 
-            const auto& toolhead = response["result"]["status"]["toolhead"];
+            const auto& toolhead = *toolhead_json;
             MachineLimits limits;
 
             // Extract limits with safe defaults
@@ -2912,6 +3122,35 @@ void MoonrakerAdvancedAPI::save_config(SuccessCallback on_success, ErrorCallback
     api_.execute_gcode("SAVE_CONFIG", std::move(on_success), std::move(on_error));
 }
 
+void MoonrakerAdvancedAPI::save_config_without_restart(SuccessCallback on_success,
+                                                       ErrorCallback on_error) {
+    spdlog::info("[MoonrakerAPI] Sending SAVE_CONFIG RESTART=0");
+    api_.execute_gcode("SAVE_CONFIG RESTART=0", std::move(on_success), std::move(on_error));
+}
+
+json MoonrakerAdvancedAPI::pending_items_from(const json& response) {
+    const json* items = json_util::find_path(response, "result", "status", "configfile",
+                                             "save_config_pending_items");
+    return items && items->is_object() ? *items : json(nullptr);
+}
+
+void MoonrakerAdvancedAPI::get_save_config_pending_items(
+    helix::SharedCallback<void(const json&)> on_items, ErrorCallback on_error) {
+    json params = helix::json_util::configfile_params({"save_config_pending_items"});
+    client_.send_jsonrpc(
+        "printer.objects.query", params,
+        [on_items](const json& response) {
+            if (on_items) {
+                on_items(pending_items_from(response));
+            }
+        },
+        [on_error](const MoonrakerError& err) {
+            if (on_error) {
+                on_error(err);
+            }
+        });
+}
+
 void MoonrakerAdvancedAPI::execute_macro(const std::string& name,
                                          const std::map<std::string, std::string>& params,
                                          SuccessCallback on_success, ErrorCallback on_error,
@@ -2965,10 +3204,14 @@ void MoonrakerAdvancedAPI::execute_macro(const std::string& name,
         }
 
         // Safe to include - quote if it has spaces
-        if (value.find(' ') != std::string::npos) {
+        if (value.find(' ') != std::string::npos && !helix::gcode::is_traditional_gcode(name)) {
             gcode += " " + key + "=\"" + value + "\"";
+        } else if (const auto arg = helix::gcode::gcode_param_arg(name, key, value)) {
+            gcode += " " + *arg;
         } else {
-            gcode += " " + key + "=" + value;
+            spdlog::warn("[Moonraker API] Skipping {}={} for {}: a traditional command takes "
+                         "only a number",
+                         key, value, name);
         }
     }
 
@@ -2991,21 +3234,19 @@ std::vector<MacroInfo> MoonrakerAdvancedAPI::get_user_macros(bool /*include_syst
     return {};
 }
 
-// ============================================================================
 // Advanced Panel Operations - PID Calibration
-// ============================================================================
 
 void MoonrakerAdvancedAPI::get_heater_pid_values(
     const std::string& heater, MoonrakerAdvancedAPI::PIDCalibrateCallback on_complete,
     MoonrakerAdvancedAPI::ErrorCallback on_error) {
-    json params = {{"objects", json::object({{"configfile", json::array({"settings"})}})}};
+    json params = helix::json_util::configfile_params({"settings"});
 
     client_.send_jsonrpc(
         "printer.objects.query", params,
         [heater, on_complete, on_error](const json& response) {
-            if (!response.contains("result") || !response["result"].contains("status") ||
-                !response["result"]["status"].contains("configfile") ||
-                !response["result"]["status"]["configfile"].contains("settings")) {
+            const json* settings_json =
+                json_util::find_path(response, "result", "status", "configfile", "settings");
+            if (!settings_json) {
                 spdlog::debug("[Moonraker API] configfile.settings not available in response");
                 if (on_error) {
                     on_error(MoonrakerError::unknown("configfile.settings not available",
@@ -3014,9 +3255,8 @@ void MoonrakerAdvancedAPI::get_heater_pid_values(
                 return;
             }
 
-            const json& settings = response["result"]["status"]["configfile"]["settings"];
-
-            if (!settings.contains(heater)) {
+            const json* heater_json = json_util::find_member(*settings_json, heater.c_str());
+            if (!heater_json) {
                 if (on_error) {
                     on_error(MoonrakerError::unknown("Heater '" + heater + "' not in config",
                                                      "get_pid_values"));
@@ -3024,11 +3264,14 @@ void MoonrakerAdvancedAPI::get_heater_pid_values(
                 return;
             }
 
-            const json& h = settings[heater];
-            if (h.contains("pid_kp") && h.contains("pid_ki") && h.contains("pid_kd")) {
-                const json& kp_v = h["pid_kp"];
-                const json& ki_v = h["pid_ki"];
-                const json& kd_v = h["pid_kd"];
+            const json& h = *heater_json;
+            const json* kp_p = json_util::find_member(h, "pid_kp");
+            const json* ki_p = json_util::find_member(h, "pid_ki");
+            const json* kd_p = json_util::find_member(h, "pid_kd");
+            if (kp_p && ki_p && kd_p) {
+                const json& kp_v = *kp_p;
+                const json& ki_v = *ki_p;
+                const json& kd_v = *kd_p;
                 if (!(kp_v.is_number() || kp_v.is_boolean()) ||
                     !(ki_v.is_number() || ki_v.is_boolean()) ||
                     !(kd_v.is_number() || kd_v.is_boolean())) {
@@ -3066,14 +3309,14 @@ void MoonrakerAdvancedAPI::get_heater_pid_values(
 void MoonrakerAdvancedAPI::get_heater_control_type(
     const std::string& heater, MoonrakerAdvancedAPI::HeaterControlTypeCallback on_complete,
     MoonrakerAdvancedAPI::ErrorCallback on_error) {
-    json params = {{"objects", json::object({{"configfile", json::array({"settings"})}})}};
+    json params = helix::json_util::configfile_params({"settings"});
 
     client_.send_jsonrpc(
         "printer.objects.query", params,
         [heater, on_complete, on_error](const json& response) {
-            if (!response.contains("result") || !response["result"].contains("status") ||
-                !response["result"]["status"].contains("configfile") ||
-                !response["result"]["status"]["configfile"].contains("settings")) {
+            const json* settings_json =
+                json_util::find_path(response, "result", "status", "configfile", "settings");
+            if (!settings_json) {
                 spdlog::debug(
                     "[Moonraker API] configfile.settings not available for control type query");
                 if (on_error) {
@@ -3083,9 +3326,8 @@ void MoonrakerAdvancedAPI::get_heater_control_type(
                 return;
             }
 
-            const json& settings = response["result"]["status"]["configfile"]["settings"];
-
-            if (!settings.contains(heater)) {
+            const json* heater_json = json_util::find_member(*settings_json, heater.c_str());
+            if (!heater_json) {
                 if (on_error) {
                     on_error(MoonrakerError::unknown("Heater '" + heater + "' not in config",
                                                      "get_heater_control_type"));
@@ -3093,7 +3335,7 @@ void MoonrakerAdvancedAPI::get_heater_control_type(
                 return;
             }
 
-            const json& h = settings[heater];
+            const json& h = *heater_json;
             std::string control = json_util::safe_string(h, "control", "pid");
             const bool names_cooling_fan = !json_util::safe_string(h, "cooling_fan", "").empty();
             spdlog::debug("[Moonraker API] Heater '{}' control type: {}, cooling_fan named: {}",
@@ -3113,20 +3355,25 @@ void MoonrakerAdvancedAPI::get_heater_control_type(
 void MoonrakerAdvancedAPI::start_pid_calibrate(
     const std::string& heater, int target_temp,
     MoonrakerAdvancedAPI::PIDCalibrateCallback on_complete, ErrorCallback on_error,
-    PIDProgressCallback on_progress) {
+    PIDProgressCallback on_progress, uint32_t expected_ms) {
     spdlog::info("[MoonrakerAPI] Starting PID calibration for {} at {}°C", heater, target_temp);
+    // A big bed on mainline's fixed cycles can outlast kPidTimeoutMs twice over
+    // without printing one progress line, so the waits follow its estimate.
+    const auto wait_ms = static_cast<uint32_t>(
+        std::min<uint64_t>(std::max<uint64_t>(kPidTimeoutMs, uint64_t{expected_ms} * 3 / 2),
+                           std::numeric_limits<uint32_t>::max()));
 
     auto collector = std::make_shared<PIDCalibrateCollector>(client_, std::move(on_complete),
                                                              on_error, std::move(on_progress));
     collector->start();
 
-    char cmd[64];
-    snprintf(cmd, sizeof(cmd), "PID_CALIBRATE HEATER=%s TARGET=%d", heater.c_str(), target_temp);
+    const std::string cmd = helix::pid::calibrate_command(
+        api_.hardware().pid_calibrate_takes_tolerance(), heater, target_temp);
 
     // silent=true: PID errors are handled by the collector and UI panel, not global toast
     api_.execute_gcode(
         cmd, nullptr,
-        [collector, on_error](const MoonrakerError& err) {
+        [collector, on_error, wait_ms](const MoonrakerError& err) {
             // The notify_gcode_response collector — not this RPC — is the authority for
             // PID_CALIBRATE completion. Slow-cooling beds can run longer than the RPC
             // timeout (#988), and a dropped socket is the transport vanishing, not the
@@ -3137,9 +3384,10 @@ void MoonrakerAdvancedAPI::start_pid_calibrate(
             // A genuine RPC
             // error (heater misconfigured) is still terminal.
             report_collector_rpc_error("PID_CALIBRATE", get_printer_state(), collector, on_error,
-                                       err, kPidTimeoutMs);
+                                       err, wait_ms);
         },
-        kPidTimeoutMs, true);
+        wait_ms, true);
+    collector->note_sent();
 }
 
 helix::SharedCallback<void()>
@@ -3216,11 +3464,10 @@ void MoonrakerAdvancedAPI::start_mpc_calibrate(
                                        err, kMpcTimeoutMs);
         },
         kMpcTimeoutMs, true);
+    collector->note_sent();
 }
 
-// ============================================================================
 // Belt Tension Operations
-// ============================================================================
 
 void MoonrakerAdvancedAPI::detect_belt_hardware(BeltHardwareCallback on_complete,
                                                 ErrorCallback on_error) {
@@ -3246,20 +3493,15 @@ void MoonrakerAdvancedAPI::detect_belt_hardware(BeltHardwareCallback on_complete
 
             // Step 2: Query kinematics type
             json query_params;
-            query_params["objects"]["configfile"] = json::array({"settings"});
+            query_params["objects"]["configfile"] = helix::json_util::string_array({"settings"});
             client_.send_jsonrpc(
                 "printer.objects.query", query_params,
                 [hw, on_complete, on_error](const json& config_response) mutable {
-                    if (config_response.contains("result") &&
-                        config_response["result"].contains("status") &&
-                        config_response["result"]["status"].contains("configfile") &&
-                        config_response["result"]["status"]["configfile"].contains("settings")) {
-                        const auto& settings =
-                            config_response["result"]["status"]["configfile"]["settings"];
-
-                        if (settings.contains("printer") &&
-                            settings["printer"].contains("kinematics")) {
-                            const auto& kinematics = settings["printer"]["kinematics"];
+                    if (const json* settings = json_util::find_path(
+                            config_response, "result", "status", "configfile", "settings")) {
+                        if (const json* kinematics_json =
+                                json_util::find_path(*settings, "printer", "kinematics")) {
+                            const auto& kinematics = *kinematics_json;
                             if (!kinematics.is_string()) {
                                 spdlog::error(
                                     "[MoonrakerAPI] Failed to parse kinematics: not a string");
@@ -3305,7 +3547,7 @@ void MoonrakerAdvancedAPI::detect_belt_hardware(BeltHardwareCallback on_complete
 MoonrakerAdvancedAPI::BeltRunCancel MoonrakerAdvancedAPI::test_belt_resonance(
     const std::string& axis_param, const std::string& output_name,
     BeltSweepProgressCallback on_progress, BeltResponseCallback on_complete, ErrorCallback on_error,
-    std::optional<calibration::BeltSweepWindow> window) {
+    std::optional<calibration::BeltSweepWindow> window, std::function<void()> on_script_answered) {
     spdlog::info("[MoonrakerAPI] Starting belt resonance test: axis={}, name={}", axis_param,
                  output_name);
 
@@ -3340,15 +3582,21 @@ MoonrakerAdvancedAPI::BeltRunCancel MoonrakerAdvancedAPI::test_belt_resonance(
     // arriving, so the collector stays registered and the run finishes on its
     // terminal line. Anything else is Moonraker refusing the script.
     api_.execute_gcode(
-        gcode, []() {},
-        [collector](const MoonrakerError& err) {
+        gcode,
+        [on_script_answered]() {
+            if (on_script_answered)
+                on_script_answered();
+        },
+        [collector, on_script_answered](const MoonrakerError& err) {
             if (err.is_transport_loss()) {
                 spdlog::debug("[MoonrakerAPI] TEST_RESONANCES RPC lost to the transport ({}); "
                               "collector still listening - the sweep may still be running",
                               err.message);
-                return;
+            } else {
+                collector->complete_error(err.message);
             }
-            collector->complete_error(err.message);
+            if (on_script_answered)
+                on_script_answered();
         },
         IAdvancedAPI::kShaperTimeoutMs, /*silent=*/false, /*on_queued=*/nullptr,
         /*caller_surfaces_errors=*/true);
@@ -3359,5 +3607,3 @@ MoonrakerAdvancedAPI::BeltRunCancel MoonrakerAdvancedAPI::test_belt_resonance(
         }
     };
 }
-
-// ============================================================================

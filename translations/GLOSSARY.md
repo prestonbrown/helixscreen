@@ -68,94 +68,116 @@ translation agents (the relevant column is injected into their prompts).
 - **Spool**: the physical spool noun — keep one rendering per locale.
 - **Light**: ambiguous (theme "Light" vs LED light) — translate by context; not
   a fixed glossary term.
+- **Buffer** is the mechanical spring or slider in the tube between a filament
+  unit and the extruder, never memory. The noun follows Bambu's HMS catalogue
+  (`resources/hms/hms_<lang>_*.json` in Bambu Studio), which names this part in
+  every locale: de `Puffer`, fr `Tampon`, es `búfer`, ja `バッファー` (not
+  `バッファ`), zh `缓冲器` (Bambu and Creality both; `缓冲区` is the computing
+  sense). Its states are a spring pair: **Compressed** is pushed in, **Expanded**
+  is pulled out under tension, so Expanded renders as stretched (de `Gedehnt`, fr
+  `Étiré`, es `Estirado`, it `Esteso`, pt `Esticado`, zh `拉伸`), never as
+  relaxed or as swollen. The buffer's middle position has its own context key,
+  `buffer|Neutral` (translate only the text after the bar), so it can say
+  centered (zh `中位`, de `Mittelstellung`) while plain `Neutral` stays the LED
+  white tone.
 
 ## Glossary
 
 
 ### Hardware / filament path
 
-| English | de | es | fr | it | ja | pt | ru | zh |
-|---|---|---|---|---|---|---|---|---|
-| Filament | Filament | Filamento | Filament | Filamento | フィラメント | Filamento | Филамент | 耗材 |
-| Nozzle | Düse | Boquilla | Buse | Ugello | ノズル | Bico | Сопло | 喷嘴 |
-| Bed | Heizbett | Cama | Plateau | Piano | ベッド | Mesa | Стол | 热床 |
-| Heater | Heizung | Calentador | Chauffage | Riscaldatore | ヒーター | Aquecedor | Нагреватель | 加热器 |
-| Chamber | Kammer | Cámara | Enceinte | Camera | チャンバー | Câmara | Камера | 腔体 |
-| Extruder | Extruder | Extrusor | Extrudeur | Estrusore | エクストルーダー | Extrusor | Экструдер | 挤出机 |
-| Fan | Lüfter | Ventilador | Ventilateur | Ventola | ファン | Ventoinha | Вентилятор | 风扇 |
-| Fans | Lüfter | Ventiladores | Ventilateurs | Ventole | ファン | Ventoinhas | Вентиляторы | 风扇 |
-| Spool | Spule | Bobina | Bobine | Bobina | スプール | Carretel | Катушка | 料盘 |
-| Printer | Drucker | Impresora | Imprimante | Stampante | プリンター | Impressora | Принтер | 打印机 |
-| Vendor | Hersteller | Fabricante | Fabricant | Produttore | ベンダー | Fabricante | Производитель | 供应商 |
-| Slot | Slot | Ranura | Slot | Slot | スロット | Slot | Слот | 槽位 |
-| Lane | Spur | Carril | Voie | Corsia | レーン | Lane | Канал | 耗材通道 |
-| Gate | Gate | Gate | Gate | Gate | ゲート | Gate | Шлюз | 通道 |
-| Feeder | Zuführung | Alimentador | Alimentateur | Alimentatore | フィーダー | Alimentador | Фидер | 送料器 |
-| Tool | Werkzeug | Herramienta | Outil | Strumento | ツール | Ferramenta | Инструмент | 工具 |
-| Toolhead | Werkzeugkopf | Cabezal | Tête d'outil | Testina | ツールヘッド | Cabeçote | Печатающая головка | 工具头 |
-| Slots | Slots | Ranuras | Slots | Slot | スロット | Slots | Слоты | 槽位 |
-| Lanes | Spuren | Carriles | Voies | Corsie | レーン | Lanes | Каналы | 耗材通道 |
-| Gates | Gates | Gates | Gates | Gate | ゲート | Gates | Шлюзы | 通道 |
-| Feeders | Zuführungen | Alimentadores | Alimentateurs | Alimentatori | フィーダー | Alimentadores | Фидеры | 送料器 |
-| Tools | Werkzeuge | Herramientas | Outils | Strumenti | ツール | Ferramentas | Инструменты | 工具 |
-| Toolheads | Werkzeugköpfe | Cabezales | Têtes d'outil | Testine | ツールヘッド | Cabeçotes | Печатающие головки | 工具头 |
+| English | de | es | fr | it | ja | ko | nl | pl | pt | ru | tr | zh |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Filament | Filament | Filamento | Filament | Filamento | フィラメント | 필라멘트 | Filament | Filament | Filamento | Филамент | Filament | 耗材 |
+| Nozzle | Düse | Boquilla | Buse | Ugello | ノズル | 노즐 | Nozzle | Dysza | Bico | Сопло | Nozul | 喷嘴 |
+| Bed | Heizbett | Cama | Plateau | Piano | ベッド | 베드 | Bed | Stół | Mesa | Стол | Tabla | 热床 |
+| Heater | Heizung | Calentador | Chauffage | Riscaldatore | ヒーター | 히터 | Verwarming | Grzałka | Aquecedor | Нагреватель | Isıtıcı | 加热器 |
+| Chamber | Kammer | Cámara | Enceinte | Camera | チャンバー | 챔버 | Kamer | Komora | Câmara | Камера | Kabin | 腔体 |
+| Extruder | Extruder | Extrusor | Extrudeur | Estrusore | エクストルーダー | 익스트루더 | Extruder | Ekstruder | Extrusor | Экструдер | Ekstrüder | 挤出机 |
+| Fan | Lüfter | Ventilador | Ventilateur | Ventola | ファン | 팬 | Ventilator | Wentylator | Ventoinha | Вентилятор | Fan | 风扇 |
+| Fans | Lüfter | Ventiladores | Ventilateurs | Ventole | ファン | 팬 | Ventilatoren | Wentylatory | Ventoinhas | Вентиляторы | Fanlar | 风扇 |
+| Spool | Spule | Bobina | Bobine | Bobina | スプール | 스풀 | Spoel | Szpula | Carretel | Катушка | Makara | 料盘 |
+| Printer | Drucker | Impresora | Imprimante | Stampante | プリンター | 프린터 | Printer | Drukarka | Impressora | Принтер | Yazıcı | 打印机 |
+| Vendor | Hersteller | Fabricante | Fabricant | Produttore | ベンダー | 제조사 | Fabrikant | Producent | Fabricante | Производитель | Üretici | 供应商 |
+| Slot | Slot | Ranura | Slot | Slot | スロット | 슬롯 | Slot | Slot | Slot | Слот | Yuva | 槽位 |
+| Lane | Spur | Carril | Voie | Corsia | レーン | 레인 | Baan | Tor | Lane | Канал | Kanal | 耗材通道 |
+| Gate | Gate | Gate | Gate | Gate | ゲート | 게이트 | Gate | Gate | Gate | Шлюз | Geçit | 通道 |
+| Feeder | Zuführung | Alimentador | Alimentateur | Alimentatore | フィーダー | 피더 | Toevoer | Podajnik | Alimentador | Фидер | Besleyici | 送料器 |
+| Tool | Werkzeug | Herramienta | Outil | Strumento | ツール | 툴 | Tool | Narzędzie | Ferramenta | Инструмент | Baskı Kafası | 工具 |
+| Toolhead | Werkzeugkopf | Cabezal | Tête d'outil | Testina | ツールヘッド | 툴헤드 | Printkop | Głowica | Cabeçote | Печатающая головка | Baskı Kafası | 工具头 |
+| Slots | Slots | Ranuras | Slots | Slot | スロット | 슬롯 | Slots | Sloty | Slots | Слоты | Yuvalar | 槽位 |
+| Lanes | Spuren | Carriles | Voies | Corsie | レーン | 레인 | Banen | Tory | Lanes | Каналы | Kanallar | 耗材通道 |
+| Gates | Gates | Gates | Gates | Gate | ゲート | 게이트 | Gates | Gate'y | Gates | Шлюзы | Geçitler | 通道 |
+| Feeders | Zuführungen | Alimentadores | Alimentateurs | Alimentatori | フィーダー | 피더 | Toevoeren | Podajniki | Alimentadores | Фидеры | Besleyiciler | 送料器 |
+| Tools | Werkzeuge | Herramientas | Outils | Strumenti | ツール | 툴 | Tools | Narzędzia | Ferramentas | Инструменты | Araçlar | 工具 |
+| Toolheads | Werkzeugköpfe | Cabezales | Têtes d'outil | Testine | ツールヘッド | 툴헤드 | Printkoppen | Głowice | Cabeçotes | Печатающие головки | Baskı Kafaları | 工具头 |
 
 ### Filament features
 
-| English | de | es | fr | it | ja | pt | ru | zh |
-|---|---|---|---|---|---|---|---|---|
-| Endless Spool | Endlosspule | Bobina infinita | Bobine infinie | Bobina infinita | エンドレススプール | Carretel infinito | Бесконечная катушка | 无限料盘 |
-| Filament Mapping | Filament-Zuordnung | Mapeo de Filamento | Mappage du filament | Mappatura filamento | フィラメントマッピング | Mapeamento de Filamento | Сопоставление филамента | 耗材映射 |
-| Assigned Tool | Zugewiesenes Werkzeug | Herramienta asignada | Outil attribué | Strumento assegnato | 割り当てツール | Ferramenta atribuída | Назначенный инструмент | 已分配工具 |
+| English | de | es | fr | it | ja | ko | nl | pl | pt | ru | tr | zh |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Endless Spool | Endlosspule | Bobina infinita | Bobine infinie | Bobina infinita | エンドレススプール | 무한 스풀 | Eindeloze spoel | Nieskończona szpula | Carretel infinito | Бесконечная катушка | Kesintisiz Makara | 无限料盘 |
+| Filament Mapping | Filament-Zuordnung | Mapeo de Filamento | Mappage du filament | Mappatura filamento | フィラメントマッピング | 필라멘트 매핑 | Filamenttoewijzing | Mapowanie filamentu | Mapeamento de Filamento | Сопоставление филамента | Filament Eşleştirmesi | 耗材映射 |
+| Assigned Tool | Zugewiesenes Werkzeug | Herramienta asignada | Outil attribué | Strumento assegnato | 割り当てツール | 할당된 툴 | Toegewezen tool | Przypisane narzędzie | Ferramenta atribuída | Назначенный инструмент | Atanan Baskı Kafası | 已分配工具 |
+
+### Filament buffer
+
+| English | de | es | fr | it | ja | ko | nl | pl | pt | ru | tr | zh |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Buffer | Puffer | Búfer | Tampon | Buffer | バッファー | 버퍼 | Buffer | Bufor | Buffer | Буфер | Tampon | 缓冲器 |
+| Filament Buffer | Filamentpuffer | Búfer de filamento | Tampon de filament | Buffer filamento | フィラメントバッファー | 필라멘트 버퍼 | Filamentbuffer | Bufor filamentu | Buffer de filamento | Буфер филамента | Filament Tamponu | 耗材缓冲器 |
+| Compressed | Komprimiert | Comprimido | Comprimé | Compresso | 圧縮 | 압축됨 | Ingedrukt | Ściśnięty | Comprimido | Сжат | Sıkışmış | 压缩 |
+| Expanded | Gedehnt | Estirado | Étiré | Esteso | 伸長 | 인장됨 | Uitgerekt | Rozciągnięty | Esticado | Растянут | Genişlemiş | 拉伸 |
+| buffer\|Neutral | Mittelstellung | Centrado | Centré | Centrato | 中央 | buffer\|중립 | Middenstand | Neutralny | Centrado | Нейтрален | buffer\|Nötr | 中位 |
 
 ### Actions
 
-| English | de | es | fr | it | ja | pt | ru | zh |
-|---|---|---|---|---|---|---|---|---|
-| Save | Speichern | Guardar | Enregistrer | Salva | 保存 | Salvar | Сохранить | 保存 |
-| Cancel | Abbrechen | Cancelar | Annuler | Annulla | キャンセル | Cancelar | Отмена | 取消 |
-| Close | Schließen | Cerrar | Fermer | Chiudi | 閉じる | Fechar | Закрыть | 关闭 |
-| Delete | Löschen | Eliminar | Supprimer | Elimina | 削除 | Excluir | Удалить | 删除 |
-| Edit | Bearbeiten | Editar | Modifier | Modifica | 編集 | Editar | Редактировать | 编辑 |
-| Retry | Wiederholen | Reintentar | Réessayer | Riprova | 再試行 | Tentar Novamente | Повторить | 重试 |
-| Install | Installieren | Instalar | Installer | Installa | インストール | Instalar | Установить | 安装 |
-| Uninstall | Deinstallieren | Desinstalar | Désinstaller | Disinstalla | アンインストール | Desinstalar | Удалить | 卸载 |
-| Update | Aktualisieren | Actualizar | Mettre à jour | Aggiorna | 更新 | Atualizar | Обновить | 更新 |
-| Print | Drucken | Imprimir | Imprimer | Stampa | 印刷 | Imprimir | Печать | 打印 |
-| Pause | Pause | Pausar | Pause | Pausa | 一時停止 | Pausar | Пауза | 暂停 |
-| Resume | Fortsetzen | Reanudar | Reprendre | Riprendi | 再開 | Retomar | Продолжить | 恢复 |
-| Configure | Konfigurieren | Configurar | Configurer | Configura | 設定 | Configurar | Настроить | 配置 |
-| Restart | Neustart | Reiniciar | Redémarrer | Riavvia | 再起動 | Reiniciar | Перезапуск | 重启 |
+| English | de | es | fr | it | ja | ko | nl | pl | pt | ru | tr | zh |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Save | Speichern | Guardar | Enregistrer | Salva | 保存 | 저장 | Opslaan | Zapisz | Salvar | Сохранить | Kaydet | 保存 |
+| Cancel | Abbrechen | Cancelar | Annuler | Annulla | キャンセル | 취소 | Annuleren | Anuluj | Cancelar | Отмена | İptal | 取消 |
+| Close | Schließen | Cerrar | Fermer | Chiudi | 閉じる | 닫기 | Sluiten | Zamknij | Fechar | Закрыть | Kapat | 关闭 |
+| Delete | Löschen | Eliminar | Supprimer | Elimina | 削除 | 삭제 | Verwijderen | Usuń | Excluir | Удалить | Sil | 删除 |
+| Edit | Bearbeiten | Editar | Modifier | Modifica | 編集 | 편집 | Bewerken | Edytuj | Editar | Редактировать | Düzenle | 编辑 |
+| Retry | Wiederholen | Reintentar | Réessayer | Riprova | 再試行 | 다시 시도 | Opnieuw proberen | Ponów | Tentar Novamente | Повторить | Tekrar Dene | 重试 |
+| Install | Installieren | Instalar | Installer | Installa | インストール | 설치 | Installeren | Zainstaluj | Instalar | Установить | Yükle | 安装 |
+| Uninstall | Deinstallieren | Desinstalar | Désinstaller | Disinstalla | アンインストール | 제거 | De-installeren | Odinstaluj | Desinstalar | Удалить | Kaldır | 卸载 |
+| Update | Aktualisieren | Actualizar | Mettre à jour | Aggiorna | 更新 | 업데이트 | Bijwerken | Aktualizuj | Atualizar | Обновить | Güncelle | 更新 |
+| Print | Drucken | Imprimir | Imprimer | Stampa | 印刷 | 출력 | Printen | Drukuj | Imprimir | Печать | Baskı | 打印 |
+| Pause | Pause | Pausar | Pause | Pausa | 一時停止 | 일시정지 | Pauzeren | Pauza | Pausar | Пауза | Duraklat | 暂停 |
+| Resume | Fortsetzen | Reanudar | Reprendre | Riprendi | 再開 | 재개 | Hervatten | Wznów | Retomar | Продолжить | Devam Et | 恢复 |
+| Configure | Konfigurieren | Configurar | Configurer | Configura | 設定 | 구성 | Configureren | Konfiguruj | Configurar | Настроить | Yapılandır | 配置 |
+| Restart | Neustart | Reiniciar | Redémarrer | Riavvia | 再起動 | 재시작 | Herstarten | Uruchom ponownie | Reiniciar | Перезапуск | Yeniden Başlat | 重启 |
 
 ### Status
 
-| English | de | es | fr | it | ja | pt | ru | zh |
-|---|---|---|---|---|---|---|---|---|
-| Connected | Verbunden | Conectado | Connecté | Connesso | 接続済み | Conectado | Подключен | 已连接 |
-| Disconnected | Getrennt | Desconectado | Déconnecté | Disconnesso | 切断 | Desconectado | Отключено | 已断开 |
-| Unknown | Unbekannt | Desconocido | Inconnu | Sconosciuto | 不明 | Desconhecido | Неизвестно | 未知 |
-| None | Keine | Ninguno | Aucun | Nessuno | なし | Nenhum | Нет | 无 |
-| Off | Aus | Apagado | Éteint | Off | オフ | Desligado | Выкл | 关 |
-| On | Ein | Encendido | Allumé | On | オン | Ligado | Вкл | 开 |
-| Available | Verfügbar | Disponible | Disponible | Disponibile | 利用可能 | Disponível | Доступен | 可用 |
-| Enabled | Aktiviert | Activado | Activé | Abilitato | 有効 | Habilitado | Включено | 已启用 |
-| Error | Fehler | Error | Erreur | Errore | エラー | Erro | Ошибка | 错误 |
-| Warning | Warnung | Advertencia | Avertissement | Avviso | 警告 | Aviso | Предупреждение | 警告 |
-| Settings | Einstellungen | Ajustes | Paramètres | Impostazioni | 設定 | Configurações | Настройки | 设置 |
+| English | de | es | fr | it | ja | ko | nl | pl | pt | ru | tr | zh |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Connected | Verbunden | Conectado | Connecté | Connesso | 接続済み | 연결됨 | Verbonden | Połączono | Conectado | Подключен | Bağlandı | 已连接 |
+| Disconnected | Getrennt | Desconectado | Déconnecté | Disconnesso | 切断 | 연결 끊김 | Niet verbonden | Rozłączono | Desconectado | Отключено | Bağlantı Kesildi | 已断开 |
+| Unknown | Unbekannt | Desconocido | Inconnu | Sconosciuto | 不明 | 알 수 없음 | Onbekend | Nieznane | Desconhecido | Неизвестно | Bilinmiyor | 未知 |
+| None | Keine | Ninguno | Aucun | Nessuno | なし | 없음 | Geen | Brak | Nenhum | Нет | Yok | 无 |
+| Off | Aus | Apagado | Éteint | Off | オフ | 끄기 | Uit | Wył. | Desligado | Выкл | Kapalı | 关 |
+| On | Ein | Encendido | Allumé | On | オン | 켜기 | Aan | Wł. | Ligado | Вкл | Açık | 开 |
+| Available | Verfügbar | Disponible | Disponible | Disponibile | 利用可能 | 사용 가능 | Beschikbaar | Dostępny | Disponível | Доступен | Kullanılabilir | 可用 |
+| Enabled | Aktiviert | Activado | Activé | Abilitato | 有効 | 활성화됨 | Ingeschakeld | Włączone | Habilitado | Включено | Etkin | 已启用 |
+| Error | Fehler | Error | Erreur | Errore | エラー | 오류 | Fout | Błąd | Erro | Ошибка | Hata | 错误 |
+| Warning | Warnung | Advertencia | Avertissement | Avviso | 警告 | 경고 | Waarschuwing | Ostrzeżenie | Aviso | Предупреждение | Uyarı | 警告 |
+| Settings | Einstellungen | Ajustes | Paramètres | Impostazioni | 設定 | 설정 | Instellingen | Ustawienia | Configurações | Настройки | Ayarlar | 设置 |
 
 ### Progress
 
-| English | de | es | fr | it | ja | pt | ru | zh |
-|---|---|---|---|---|---|---|---|---|
-| Loading... | Lade... | Cargando... | Chargement... | Caricamento... | 読み込み中... | Carregando... | Загрузка... | 正在加载... |
-| Downloading... | Wird heruntergeladen... | Descargando... | Téléchargement... | Download in corso... | ダウンロード中... | Baixando... | Загрузка... | 下载中... |
-| Detecting... | Wird erkannt... | Detectando... | Détection... | Rilevamento in corso... | 検出中... | Detectando... | Обнаружение... | 正在检测... |
-| Checking... | Prüfe... | Comprobando... | Vérification... | Verifica in corso... | 確認中... | Verificando... | Проверка... | 检查中... |
+| English | de | es | fr | it | ja | ko | nl | pl | pt | ru | tr | zh |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Loading... | Lade... | Cargando... | Chargement... | Caricamento... | 読み込み中... | 로드 중... | Laden... | Wczytywanie... | Carregando... | Загрузка... | Yükleniyor... | 正在加载... |
+| Downloading... | Wird heruntergeladen... | Descargando... | Téléchargement... | Download in corso... | ダウンロード中... | 다운로드 중... | Downloaden... | Pobieranie... | Baixando... | Загрузка... | İndiriliyor... | 下载中... |
+| Detecting... | Wird erkannt... | Detectando... | Détection... | Rilevamento in corso... | 検出中... | 감지 중... | Detecteren... | Wykrywanie... | Detectando... | Обнаружение... | Algılanıyor... | 正在检测... |
+| Checking... | Prüfe... | Comprobando... | Vérification... | Verifica in corso... | 確認中... | 확인 중... | Controleren... | Sprawdzanie... | Verificando... | Проверка... | Kontrol ediliyor... | 检查中... |
 
 ### Connectivity
 
-| English | de | es | fr | it | ja | pt | ru | zh |
-|---|---|---|---|---|---|---|---|---|
-| Bluetooth not available | Bluetooth nicht verfügbar | Bluetooth no disponible | Bluetooth non disponible | Bluetooth non disponibile | Bluetooth が利用できません | Bluetooth não disponível | Bluetooth недоступен | 蓝牙不可用 |
+| English | de | es | fr | it | ja | ko | nl | pl | pt | ru | tr | zh |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Bluetooth not available | Bluetooth nicht verfügbar | Bluetooth no disponible | Bluetooth non disponible | Bluetooth non disponibile | Bluetooth が利用できません | Bluetooth 사용 불가 | Bluetooth niet beschikbaar | Bluetooth niedostępny | Bluetooth não disponível | Bluetooth недоступен | Bluetooth kullanılamıyor | 蓝牙不可用 |
 
 <!-- Terms not yet translated in every locale (skipped): Disabled -->

@@ -100,6 +100,8 @@ class FaultPathHold {
 
     /// fault_path_apply(), remembering what to hand back.
     std::string apply(const std::string& message);
+    /// Publish @p segment directly (NONE hides the strip), remembering what to hand back.
+    void set(PathSegment segment);
 
     /// Hand the strip back (fault_path_restore()). No-op when not held.
     void release();

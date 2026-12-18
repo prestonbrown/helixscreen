@@ -3,9 +3,10 @@
 
 #include "wifi_ui_utils.h"
 
+#include "core/file_io.h"
 #include "core/log_redact.h"
-#include "core/text_io.h"
 #include "helix_fs.h"
+#include "lvgl.h"
 
 #include <spdlog/spdlog.h>
 
@@ -139,6 +140,25 @@ bool wifi_scan_spans_multiple_bands(const std::vector<WiFiNetwork>& networks) {
     return seen != 0 && (seen & (seen - 1)) != 0;
 }
 
+JoinAction wifi_join_action(bool is_secured, bool saved) {
+    if (!is_secured)
+        return JoinAction::ConnectOpen;
+    return saved ? JoinAction::ConnectSaved : JoinAction::AskPassword;
+}
+
+bool wifi_saved_join_needs_password(WiFiResult result) {
+    return result == WiFiResult::AUTHENTICATION_FAILED || result == WiFiResult::NOT_SAVED ||
+           result == WiFiResult::NOT_SUPPORTED || result == WiFiResult::TIMEOUT ||
+           result == WiFiResult::CONNECTION_FAILED;
+}
+
+std::string wifi_saved_join_retry_message(WiFiResult result) {
+    if (result == WiFiResult::AUTHENTICATION_FAILED) {
+        return lv_tr("The saved password was not accepted. Enter the password.");
+    }
+    return lv_tr("Could not connect with the saved settings. Enter the password.");
+}
+
 std::string wifi_get_device_mac(const std::string& interface) {
 #ifdef __APPLE__
     // macOS: Parse ifconfig output for ether line
@@ -146,7 +166,6 @@ std::string wifi_get_device_mac(const std::string& interface) {
     const std::string result =
         helix::run_capture("ifconfig " + interface + " 2>/dev/null", exit_code);
 
-    // Parse for "ether XX:XX:XX:XX:XX:XX" line
     const std::string ether_prefix = "ether ";
     size_t ether_pos = result.find(ether_prefix);
     if (ether_pos == std::string::npos) {
@@ -291,7 +310,59 @@ LinkPhase link_phase(const WifiBackend::ConnectionStatus& status) {
     if (!status.connected) {
         return LinkPhase::Disconnected;
     }
-    return status.awaiting_ipv4 ? LinkPhase::GettingAddress : LinkPhase::Online;
+    if (!status.awaiting_ipv4) {
+        return LinkPhase::Online;
+    }
+    return status.ipv4_overdue ? LinkPhase::NoAddress : LinkPhase::GettingAddress;
+}
+
+std::string display_ssid(const std::string& ssid) {
+    std::string out;
+    for (const unsigned char c : ssid) {
+        switch (c) {
+        case '\n':
+            out += "\\n";
+            break;
+        case '\r':
+            out += "\\r";
+            break;
+        case '\t':
+            out += "\\t";
+            break;
+        case '\033':
+            out += "\\e";
+            break;
+        default:
+            if (c < 32 || c == 127) {
+                static constexpr char kHex[] = "0123456789abcdef";
+                out += "\\x";
+                out += kHex[c >> 4];
+                out += kHex[c & 0xf];
+            } else {
+                out += static_cast<char>(c);
+            }
+        }
+    }
+    return out;
+}
+
+bool AddressWait::observe(const WifiBackend::ConnectionStatus& status, Clock::time_point now) {
+    if (!status.connected || !status.ip_address.empty()) {
+        since_.reset();
+        return false;
+    }
+    if (!since_) {
+        since_ = now;
+    }
+    return now - *since_ >= kNoAddressAfter;
+}
+
+std::optional<AddressWait::Clock::duration> AddressWait::remaining(Clock::time_point now) const {
+    if (!since_) {
+        return std::nullopt;
+    }
+    const auto left = *since_ + kNoAddressAfter - now;
+    return left > Clock::duration::zero() ? left : Clock::duration::zero();
 }
 
 } // namespace wifi

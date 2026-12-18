@@ -5,7 +5,7 @@
 #include "../test_helpers/unique_temp_dir.h"
 #include "app_constants.h"
 #include "config_backup.h"
-#include "core/text_io.h"
+#include "core/file_io.h"
 
 #include <spdlog/sinks/ringbuffer_sink.h>
 #include <spdlog/spdlog.h>
@@ -315,6 +315,7 @@ TEST_CASE("backup_fallback_dir uses HOME env var", "[config_backup]") {
     // recomputing would silently aim every later test in the shard at the
     // developer's real backup directory.
     const std::string prev_ref = helix::app_constants::update::detail::backup_fallback_dir_ref();
+    // FIXED_TMP_OK: read-only input: computed from HOME, the directory is never opened
     setenv("HOME", "/tmp/fake_home", 1);
     helix::app_constants::update::detail::backup_fallback_dir_ref() =
         helix::app_constants::update::sanitize_home(std::getenv("HOME")) + "/.helixscreen";
@@ -404,7 +405,7 @@ TEST_CASE("rolling backup written on startup ensures fresh recovery data", "[con
     REQUIRE(helix::text_io::read_file(primary).value_or("") ==
             R"({"moonraker_host":"192.168.1.50","wizard_completed":true})");
 
-    // Simulate upgrade wiping the config (tarball default removed, Phase 6 failed)
+    // Simulate an upgrade that wiped the config (tarball default removed, restore failed)
     fs::remove(config);
     REQUIRE_FALSE(fs::exists(config));
 
@@ -415,8 +416,8 @@ TEST_CASE("rolling backup written on startup ensures fresh recovery data", "[con
 }
 
 TEST_CASE("default config blocks backup recovery without tarball removal fix", "[config_backup]") {
-    // Demonstrates the bug: if a default settings.json exists (from tarball),
-    // restore_from_backup skips recovery because "target exists".
+    // If a default settings.json exists (from the tarball), restore_from_backup
+    // skips recovery because the target exists.
     TmpDir dir("default_blocks");
 
     std::string target = dir.file("settings.json");
@@ -427,22 +428,22 @@ TEST_CASE("default config blocks backup recovery without tarball removal fix", "
     // Tarball default in target
     write_file(target, R"({"moonraker_host":"127.0.0.1"})");
 
-    // restore_from_backup refuses because target exists — this is the bug scenario
+    // restore_from_backup refuses because the target exists
     REQUIRE_FALSE(restore_from_backup(target, "Config", {backup}));
     // User's config is NOT recovered; default remains
     REQUIRE(helix::text_io::read_file(target).value_or("") == R"({"moonraker_host":"127.0.0.1"})");
 }
 
 TEST_CASE("missing config triggers backup recovery after tarball removal fix", "[config_backup]") {
-    // With the fix: tarball default is removed before Phase 6, so if restore
-    // fails, the file is missing and restore_from_backup kicks in.
+    // The installer removes the tarball default before restoring, so when restore
+    // fails the file is missing and restore_from_backup kicks in.
     TmpDir dir("fix_recovery");
 
     std::string target = dir.file("settings.json");
     std::string backup = dir.file("settings.json.backup");
 
     write_file(backup, R"({"moonraker_host":"192.168.1.50"})");
-    // No target file (tarball default was removed by the fix)
+    // No target file: the tarball default was removed
     REQUIRE_FALSE(fs::exists(target));
 
     REQUIRE(restore_from_backup(target, "Config", {backup}));

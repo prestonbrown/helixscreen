@@ -8,6 +8,7 @@
 #include "core/observer_factory.h"
 #include "core/update_queue.h"
 #include "i_moonraker_client.h"
+#include "printer_network_state.h"
 #include "printer_state.h"
 #include "system/crash_handler.h"
 #include "temperature_history_manager.h"
@@ -19,9 +20,20 @@
 #include <algorithm>
 #include <chrono>
 #include <cstdint>
+#include <string>
 #include <vector>
 
-namespace helix::temp_graph_internal {
+namespace helix::temp_graph::detail {
+
+namespace {
+
+int64_t wall_clock_ms() {
+    return std::chrono::duration_cast<std::chrono::milliseconds>(
+               std::chrono::system_clock::now().time_since_epoch())
+        .count();
+}
+
+} // namespace
 
 // Compress a time-ordered (ascending) list of sample timestamps down to at most
 // `max_points` by bucketing the span into `max_points` equal time slices and
@@ -68,39 +80,52 @@ std::vector<int> decimate_indices(const std::vector<int64_t>& timestamps_ms, int
     return keep;
 }
 
-} // namespace helix::temp_graph_internal
+} // namespace helix::temp_graph::detail
 
 namespace helix {
 
+using helix::temperature_rules::deci_to_degrees_f;
 using helix::ui::observe;
-using helix::ui::temperature::deci_to_degrees_f;
 
-// ============================================================================
 // Shared color palette
-// ============================================================================
 
-const lv_color_t kTempGraphSeriesColors[kTempGraphPaletteSize] = {
-    lv_color_hex(0xFF4444), // Nozzle (red)
-    lv_color_hex(0x88C0D0), // Bed (cyan / nord8)
-    lv_color_hex(0xA3BE8C), // Chamber (green / nord14)
-    lv_color_hex(0xEBCB8B), // Yellow / nord13
-    lv_color_hex(0xB48EAD), // Purple / nord15
-    lv_color_hex(0xD08770), // Orange / nord12
-    lv_color_hex(0x5E81AC), // Blue / nord10
-    lv_color_hex(0xBF616A), // Dark red / nord11
-};
+namespace {
 
-uint32_t temp_graph_series_hex(int index) {
+/// The token of palette slot @p index, wrapped, with @p variant ("" for the
+/// active theme's, "_dark" or "_light" for one set).
+std::string series_token(int index, const char* variant) {
     const int slot =
         ((index % kTempGraphPaletteSize) + kTempGraphPaletteSize) % kTempGraphPaletteSize;
-    const lv_color_t c = kTempGraphSeriesColors[slot];
-    return (static_cast<uint32_t>(c.red) << 16) | (static_cast<uint32_t>(c.green) << 8) |
-           static_cast<uint32_t>(c.blue);
+    return "temp_series_" + std::to_string(slot) + variant;
 }
 
-// ============================================================================
+} // namespace
+
+lv_color_t temp_graph_series_color(int index) {
+    return theme_manager_get_color(series_token(index, "").c_str());
+}
+
+int temp_graph_series_index(lv_color_t color) {
+    for (int i = 0; i < kTempGraphPaletteSize; ++i) {
+        for (const char* variant : {"_dark", "_light"}) {
+            if (lv_color_eq(theme_manager_get_color(series_token(i, variant).c_str()), color)) {
+                return i;
+            }
+        }
+    }
+    return -1;
+}
+
+lv_color_t temp_graph_series_color_for_theme(lv_color_t color) {
+    const int slot = temp_graph_series_index(color);
+    return slot >= 0 ? temp_graph_series_color(slot) : color;
+}
+
+uint32_t temp_graph_series_hex(int index) {
+    return lv_color_to_u32(temp_graph_series_color(index)) & 0xFFFFFF;
+}
+
 // Construction / Destruction
-// ============================================================================
 
 namespace {
 // A series plots the chamber's subjects only when it names the chamber: the
@@ -128,7 +153,8 @@ std::vector<TempGraphController*>& live_controllers() {
 
 TempGraphController::TempGraphController(lv_obj_t* container,
                                          const TempGraphControllerConfig& config)
-    : config_(config), container_(container) {
+    : config_(config), container_(container),
+      now_ms_fn_(config.now_ms ? config.now_ms : &temp_graph::detail::wall_clock_ms) {
     live_controllers().push_back(this);
 
     create_graph();
@@ -186,9 +212,7 @@ TempGraphController::~TempGraphController() {
     spdlog::debug("[TempGraphController] Destroyed");
 }
 
-// ============================================================================
 // Public interface
-// ============================================================================
 
 void TempGraphController::set_features(uint32_t features) {
     if (is_valid()) {
@@ -348,11 +372,10 @@ void TempGraphController::reattach_observers() {
     // LVGL callback only *queues* the handler (core/observer_factory.h:344), so the
     // attach-time fires have not run yet when setup_observers() returns.
     // Restoring the flag inline here would restore it before a single one of
-    // them executed — the no-op this replaces. Instead, clear it from a
-    // callback queued right after them. UpdateQueue's pending_ is a FIFO, and
-    // process_pending() drains it in order, so the clear is guaranteed to run
-    // after every attach-time fire has been dropped and before any sample that
-    // arrives on a later tick.
+    // them executed, a no-op. Instead, clear it from a callback queued right
+    // after them. UpdateQueue's pending_ is a FIFO, and process_pending() drains
+    // it in order, so the clear is guaranteed to run after every attach-time fire
+    // has been dropped and before any sample that arrives on a later tick.
     suppress_attach_fire_ = true;
     forget_latest_readings();
     setup_observers();
@@ -368,6 +391,18 @@ void TempGraphController::set_series_name(const std::string& klipper_name,
     }
 }
 
+void TempGraphController::set_series_visible(const std::string& klipper_name, bool visible) {
+    for (auto& spec : config_.series) {
+        if (spec.klipper_name == klipper_name) {
+            spec.visible = visible;
+        }
+    }
+    const SeriesId id = series_id_for(klipper_name);
+    if (is_valid() && id != SeriesId::None) {
+        ui_temp_graph_show_series(graph_, id, visible);
+    }
+}
+
 SeriesId TempGraphController::series_id_for(const std::string& klipper_name) const {
     for (const auto& s : series_) {
         if (s.klipper_name == klipper_name) {
@@ -377,9 +412,7 @@ SeriesId TempGraphController::series_id_for(const std::string& klipper_name) con
     return SeriesId::None;
 }
 
-// ============================================================================
 // Graph creation
-// ============================================================================
 
 void TempGraphController::create_graph() {
     if (!container_) {
@@ -391,7 +424,6 @@ void TempGraphController::create_graph() {
     if (!graph_)
         return;
 
-    // Size chart to fill container
     lv_obj_t* chart = ui_temp_graph_get_chart(graph_);
     if (chart) {
         lv_obj_set_size(chart, LV_PCT(100), LV_PCT(100));
@@ -404,12 +436,11 @@ void TempGraphController::create_graph() {
 
     ui_temp_graph_set_axis_size(graph_, config_.axis_size);
     ui_temp_graph_set_features(graph_, config_.initial_features);
+    ui_temp_graph_set_grid(graph_, config_.grid_on_y_ticks, config_.time_grid);
     ui_temp_graph_set_point_count(graph_, config_.point_count);
 }
 
-// ============================================================================
 // Series setup
-// ============================================================================
 
 void TempGraphController::setup_series() {
     if (!graph_)
@@ -426,12 +457,15 @@ void TempGraphController::setup_series() {
             continue;
         }
 
+        if (!spec.visible) {
+            ui_temp_graph_show_series(graph_, series_id, false);
+        }
+
         SeriesState state;
         state.klipper_name = spec.klipper_name;
         state.series_id = series_id;
         state.show_target = spec.show_target;
 
-        // Determine if this uses a dynamic subject
         if (spec.klipper_name.find("extruder") == 0 &&
             ps.temperature_state().extruder_count() > 1) {
             state.is_dynamic = true;
@@ -446,9 +480,7 @@ void TempGraphController::setup_series() {
     spdlog::trace("[TempGraphController] Setup {} series", series_.size());
 }
 
-// ============================================================================
 // Observer setup
-// ============================================================================
 
 void TempGraphController::setup_observers() {
     // Belt-and-suspenders against deferred-delete races (#1117): a queued
@@ -759,9 +791,7 @@ void TempGraphController::setup_connection_observer() {
     }
 }
 
-// ============================================================================
 // History backfill
-// ============================================================================
 
 void TempGraphController::backfill_history() {
     auto* history_mgr = get_temperature_history_manager();
@@ -782,16 +812,14 @@ void TempGraphController::backfill_history() {
         if (samples.empty())
             continue;
 
-        // Decimate to <= point_count by time-bucketing (keeps the newest sample).
         std::vector<int64_t> sample_ts;
         sample_ts.reserve(samples.size());
         for (const auto& sample : samples)
             sample_ts.push_back(sample.timestamp_ms);
-        auto kept = temp_graph_internal::decimate_indices(sample_ts, config_.point_count);
+        auto kept = temp_graph::detail::decimate_indices(sample_ts, config_.point_count);
         if (kept.empty())
             continue;
 
-        // Build parallel temp / target arrays for one-call replay.
         std::vector<float> temps;
         std::vector<float> targets;
         temps.reserve(kept.size());
@@ -832,21 +860,19 @@ void TempGraphController::backfill_history() {
     }
 }
 
-// ============================================================================
 // Auto-range
-// ============================================================================
 
 void TempGraphController::apply_auto_range() {
     if (!is_valid())
         return;
 
-    // Find max relevant temperature (from data and targets)
     float max_temp = graph_->max_visible_temp;
     for (const auto& s : series_) {
         if (s.show_target && s.series_id != SeriesId::None) {
             for (int j = 0; j < graph_->series_count; j++) {
                 auto& meta = graph_->series_meta[j];
-                if (meta.id == s.series_id && meta.show_target && meta.target_temp > max_temp) {
+                if (meta.id == s.series_id && meta.visible && meta.show_target &&
+                    meta.target_temp > max_temp) {
                     max_temp = meta.target_temp;
                 }
             }
@@ -861,7 +887,9 @@ void TempGraphController::apply_auto_range() {
 
     ui_temp_graph_set_temp_range(graph_, 0.0f, y_axis_max_);
 
-    float y_increment = (y_axis_max_ <= 150.0f) ? 25.0f : 50.0f;
+    float y_increment = config_.y_axis_increment > 0.0f ? config_.y_axis_increment
+                        : (y_axis_max_ <= 150.0f)       ? 25.0f
+                                                        : 50.0f;
     bool show_y = (ui_temp_graph_get_features(graph_) & TEMP_GRAPH_FEATURE_Y_AXIS) != 0;
     ui_temp_graph_set_y_axis(graph_, y_increment, show_y);
 

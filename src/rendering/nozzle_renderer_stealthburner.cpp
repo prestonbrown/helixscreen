@@ -3,8 +3,8 @@
 /// @file nozzle_renderer_stealthburner.cpp
 /// @brief Voron Stealthburner toolhead renderer implementation
 ///
-/// Ported from toolhead_icon_scaled.c - a traced SVG of the Stealthburner
-/// using LVGL polygon primitives for vector rendering.
+/// A traced SVG of the Stealthburner, drawn with LVGL polygon primitives for
+/// vector rendering.
 
 #include "nozzle_renderer_stealthburner.h"
 
@@ -13,10 +13,8 @@
 #include <cmath>
 #include <iterator>
 
-// ============================================================================
 // Polygon Data (1000x1000 design space, centered at 500,500)
 // Traced from Voron Stealthburner SVG
-// ============================================================================
 
 static const lv_point_t pts_housing[] = {
     {583, 928}, {560, 920}, {554, 914}, {538, 872}, {530, 877}, {529, 896}, {504, 900}, {497, 908},
@@ -139,10 +137,7 @@ static const lv_point_t pts_facet_10[] = {
     {290, 796}, {291, 792}, {293, 796}, {307, 788}, {324, 791}, {344, 867}, {323, 898},
 };
 
-// Maximum polygon size (pts_housing has 71 points)
-// ============================================================================
 // Helper Functions
-// ============================================================================
 
 /// @brief Draw a filled circle using triangle fan (clean, simple rendering)
 /// @param layer LVGL draw layer
@@ -191,9 +186,7 @@ enum : uint8_t {
 };
 } // namespace
 
-// ============================================================================
 // Main Drawing Function
-// ============================================================================
 
 void draw_nozzle_stealthburner(lv_layer_t* layer, int32_t cx, int32_t cy,
                                std::optional<lv_color_t> filament, int32_t scale_unit,

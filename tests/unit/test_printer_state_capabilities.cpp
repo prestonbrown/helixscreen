@@ -17,8 +17,10 @@
 #include "../ui_test_utils.h"
 #include "app_globals.h"
 #include "core/update_queue.h"
+#include "printer_capabilities_state.h"
 #include "printer_detector.h"
 #include "printer_discovery.h"
+#include "printer_profile_state.h"
 #include "printer_state.h"
 
 #include "../catch_amalgamated.hpp"
@@ -43,9 +45,7 @@ TEST_CASE("PrinterState: printer type lookup is case-insensitive",
     REQUIRE_FALSE(state.profile_state().pre_print_option_set().empty());
 }
 
-// ============================================================================
 // Capability answers that arrive before the subjects exist
-// ============================================================================
 
 /**
  * Discovery runs on the WebSocket thread and its answers reach PrinterState
@@ -126,14 +126,14 @@ TEST_CASE("PrinterCapabilitiesState: a force sensor offers pressure advance meas
     PrinterDiscovery plain;
     plain.parse_objects(nlohmann::json::array({"extruder"}));
     plain.set_printer_objects({"extruder"});
-    overrides.set_hardware(plain);
+    overrides.bind_hardware(plain);
     caps.set_hardware(plain, overrides);
     CHECK(lv_subject_get_int(caps.subject(Capability::CanAddPaCal)) == 0);
 
     PrinterDiscovery sensor;
     sensor.parse_objects(nlohmann::json::array({"extruder", "load_cell_probe"}));
     sensor.set_printer_objects({"extruder", "load_cell_probe"});
-    overrides.set_hardware(sensor);
+    overrides.bind_hardware(sensor);
     caps.set_hardware(sensor, overrides);
     CHECK(lv_subject_get_int(caps.subject(Capability::CanAddPaCal)) == 1);
     CHECK(lv_subject_get_int(caps.subject(Capability::HasPaCal)) == 0);
@@ -146,7 +146,7 @@ TEST_CASE("PrinterCapabilitiesState: every setter's pre-init answer survives ini
     PrinterDiscovery hardware;
     hardware.parse_objects(nlohmann::json::array({"ff_pa", "timelapse"}));
     CapabilityOverrides overrides;
-    overrides.set_hardware(hardware);
+    overrides.bind_hardware(hardware);
 
     PrinterCapabilitiesState caps;
     caps.set_hardware(hardware, overrides);
@@ -173,9 +173,25 @@ TEST_CASE("PrinterCapabilitiesState: every setter's pre-init answer survives ini
     caps.deinit_subjects();
 }
 
-// ============================================================================
+TEST_CASE("PrinterCapabilitiesState: the ripple check needs an accelerometer and X geometry",
+          "[printer_state][capabilities][ripple]") {
+    lv_init_safe();
+    PrinterDiscovery hardware;
+    hardware.parse_config_keys(nlohmann::json{{"adxl345", nlohmann::json::object()}});
+    hardware.set_kinematics("corexy");
+    CapabilityOverrides overrides;
+    PrinterCapabilitiesState caps;
+    caps.init_subjects(false);
+
+    caps.set_hardware(hardware, overrides);
+    CHECK(lv_subject_get_int(caps.subject(Capability::SupportsRippleCheck)) == 0);
+    hardware.parse_stepper_geometry(nlohmann::json{{"stepper_x", {{"rotation_distance", 40}}}});
+    caps.set_hardware(hardware, overrides);
+    CHECK(lv_subject_get_int(caps.subject(Capability::SupportsRippleCheck)) == 1);
+    caps.deinit_subjects();
+}
+
 // External z-offset persistence override (prestonbrown/helixscreen#1401)
-// ============================================================================
 
 TEST_CASE("PrinterState: an external z-offset persistence provider forces firmware-managed save",
           "[printer_state][capabilities][1401]") {
@@ -214,9 +230,7 @@ TEST_CASE("PrinterState: an external z-offset persistence provider forces firmwa
     REQUIRE(lv_subject_get_int(state.profile_state().get_z_offset_can_save_subject()) == 1);
 }
 
-// ============================================================================
 // Refuting an over-matched persistence provider (prestonbrown/helixscreen#1401)
-// ============================================================================
 //
 // One provider row is keyed on the SET_GCODE_OFFSET wrapper object, which
 // proves a wrapper is installed but not that it stores the offset - benign
@@ -407,4 +421,90 @@ TEST_CASE("PrinterState: the enclosure top follows status frames",
         state.update_from_status(kTopFitted);
         CHECK_FALSE(caps.enclosure_top_fitted());
     }
+}
+
+// Z-offset strategy from the discovered Z endstop
+
+namespace {
+
+/// A discovery snapshot: a probe when @p probe, stepper_z position_endstop
+/// when @p endstop_mm is set, and the given kinematics.
+helix::PrinterDiscovery z_homing_discovery(bool probe, std::optional<double> endstop_mm,
+                                           const char* kinematics) {
+    helix::PrinterDiscovery hw;
+    nlohmann::json objects = nlohmann::json::array({"gcode_move", "toolhead"});
+    if (probe) {
+        objects.push_back("probe");
+    }
+    hw.parse_objects(objects);
+    hw.parse_config_keys(nlohmann::json{{"printer", {{"kinematics", kinematics}}}});
+    nlohmann::json stepper_z = nlohmann::json::object();
+    if (endstop_mm) {
+        stepper_z["position_endstop"] = *endstop_mm;
+    }
+    hw.parse_z_position_endstop(nlohmann::json{{"stepper_z", stepper_z}});
+    return hw;
+}
+
+} // namespace
+
+TEST_CASE("PrinterState: a probe printer that homes Z on a switch saves to the endstop",
+          "[printer_state][capabilities][zoffset_strategy]") {
+    LVGLTestFixture fixture;
+    helix::PrinterState state;
+    state.init_subjects(false);
+
+    state.set_hardware(z_homing_discovery(true, 0.5, "corexy"));
+    state.set_printer_type_sync("Unknown Printer");
+    CHECK(state.profile_state().z_offset_calibration_strategy() ==
+          ZOffsetCalibrationStrategy::ENDSTOP);
+    // The saved value the UI shows is the one the save writes.
+    CHECK_FALSE(state.z_offset_reference_is_probe());
+}
+
+TEST_CASE("PrinterState: a type resolved before discovery is re-resolved by its snapshot",
+          "[printer_state][capabilities][zoffset_strategy]") {
+    // The saved type is applied at startup, before hardware is known.
+    LVGLTestFixture fixture;
+    helix::PrinterState state;
+    state.init_subjects(false);
+    state.set_printer_type_sync("Unknown Printer");
+    REQUIRE(state.profile_state().z_offset_calibration_strategy() ==
+            ZOffsetCalibrationStrategy::ENDSTOP);
+
+    SECTION("Tap: the probe is the Z endstop") {
+        state.set_hardware(z_homing_discovery(true, std::nullopt, "corexy"));
+        CHECK(state.profile_state().z_offset_calibration_strategy() ==
+              ZOffsetCalibrationStrategy::PROBE_CALIBRATE);
+        CHECK(state.z_offset_reference_is_probe());
+    }
+    SECTION("Voron 2.4: a Z switch and a probe") {
+        state.set_hardware(z_homing_discovery(true, 0.5, "corexy"));
+        CHECK(state.profile_state().z_offset_calibration_strategy() ==
+              ZOffsetCalibrationStrategy::ENDSTOP);
+    }
+    SECTION("a probe-less delta") {
+        state.set_hardware(z_homing_discovery(false, std::nullopt, "delta"));
+        CHECK(state.profile_state().z_offset_calibration_strategy() ==
+              ZOffsetCalibrationStrategy::FIRMWARE_MANAGED);
+    }
+}
+
+TEST_CASE("PrinterState: a Z endstop reading that lands after discovery re-resolves",
+          "[printer_state][capabilities][zoffset_strategy]") {
+    LVGLTestFixture fixture;
+    helix::PrinterState state;
+    state.init_subjects(false);
+    state.set_hardware(z_homing_discovery(true, std::nullopt, "corexy"));
+    state.set_printer_type_sync("Unknown Printer");
+    REQUIRE(state.profile_state().z_offset_calibration_strategy() ==
+            ZOffsetCalibrationStrategy::PROBE_CALIBRATE);
+
+    state.set_z_position_endstop_known_internal(true);
+    CHECK(state.profile_state().z_offset_calibration_strategy() ==
+          ZOffsetCalibrationStrategy::ENDSTOP);
+
+    state.set_z_position_endstop_known_internal(false);
+    CHECK(state.profile_state().z_offset_calibration_strategy() ==
+          ZOffsetCalibrationStrategy::PROBE_CALIBRATE);
 }

@@ -102,8 +102,8 @@ class MountOps {
  * otherwise-unmounted removable devices read-only, letting the backend's
  * existing mount-table detection pick the drive up. It never mounts a device
  * the mount table already lists, and never unmounts a mount it did not
- * create - including the stale entry a yanked stick leaves behind, which it
- * does clean up (lazily, when busy).
+ * create. A mount of its own whose device was yanked it does clean up,
+ * lazily when busy.
  */
 class UsbAutomount {
   public:

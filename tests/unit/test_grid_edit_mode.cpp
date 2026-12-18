@@ -9,6 +9,7 @@
 #include "../test_helpers/grid_edit_scene.h"
 #include "../test_helpers/scoped_whole_cell_def.h"
 #include "../ui_test_utils.h"
+#include "app_globals.h"
 #include "config.h"
 #include "grid_edit_mode.h"
 #include "grid_layout.h"
@@ -63,6 +64,8 @@ TEST_CASE("PanelWidgetEntry::disable_and_unplace surrenders the cell with the fl
 
 TEST_CASE_METHOD(LVGLTestFixture, "GridEditMode: enter, exit and selection are tracked and guarded",
                  "[grid_edit][edit_mode][selection][catalog]") {
+    // enter() and exit() publish the navbar's edit-mode subjects; idempotent.
+    app_globals_init_subjects();
     GridEditMode em;
     REQUIRE_FALSE(em.is_active());
     REQUIRE_FALSE(em.is_catalog_open());
@@ -183,8 +186,9 @@ TEST_CASE("clamp_span: a span is held to the widget's registry range per axis",
         {"humidity over the maximum", "humidity", 9, 9, 4, 4},
         {"humidity inside the range", "humidity", 3, 3, 3, 3},
         {"humidity at the maximum", "humidity", 4, 4, 4, 4},
-        {"printer_image over the maximum", "printer_image", 9, 7,
-         printer_image->effective_max_colspan(), printer_image->effective_max_rowspan()},
+        {"printer_image past the widest grid", "printer_image", GridLayout::kMaxTracks + 8,
+         GridLayout::kMaxTracks + 8, GridLayout::kMaxTracks, GridLayout::kMaxTracks},
+        {"printer_image taller than it is wide", "printer_image", 6, 10, 6, 10},
         {"printer_image under the minimum", "printer_image", 0, 0,
          printer_image->effective_min_colspan(), printer_image->effective_min_rowspan()},
         {"printer_image inside the range", "printer_image", 2, 2, 2, 2},
@@ -760,7 +764,7 @@ TEST_CASE_METHOD(XMLTestFixture,
 
     // PanelWidgetConfig::load() appends registry defaults onto the FIRST page
     // parsed (parse_widget_array's append_registry_defaults, gated on
-    // pages_.empty() in src/system/panel_widget_config.cpp), so the test's
+    // pages_.empty() in src/layout/panel_widget_config.cpp), so the test's
     // two widgets live on a second page, the same trick test_grid_edit_drag_path
     // uses. main_page_index points AT that second page, the page edit mode
     // enters.
@@ -879,9 +883,7 @@ TEST_CASE("find_catalog_placement: shrinks toward the minimum, rowspan first, wh
     }
 }
 
-// ---------------------------------------------------------------------------
 // Undoing a trash removal from its toast
-// ---------------------------------------------------------------------------
 
 namespace {
 

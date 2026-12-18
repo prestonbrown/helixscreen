@@ -34,7 +34,8 @@
     Used by both AmsPanel (single-unit view) and AmsOverviewPanel (detail mode).
     C++ resolves child widgets via lv_obj_find_by_name():
     - "slot_grid": flex row container for ams_slot widgets (created dynamically)
-    - "labels_layer": overlay for material labels when 5+ slots overlap
+    - "labels_layer": overlay for material labels above the unit, and the dotted
+      leaders from them to their spools
     - "slot_tray": visual "holder" that renders ON TOP of spool bottoms
 
     Z-order (front to back): badge_layer > slot_tray > labels_layer > slot_grid
@@ -52,17 +53,25 @@
         scrollable="false">
     <!-- Slot container — holds grid, tray, labels and badges. Flex-grows to fill
          the row beside the pill. Uses width="1" per L066 so LVGL flex
-         allocates based on grown width, not content width. -->
-    <lv_obj name="slot_container" width="1" height="content" flex_grow="1" style_pad_all="0" scrollable="false">
+         allocates based on grown width, not content width. A row of more lanes
+         than fit at a usable size is laid out wider than it (AmsSlotLayout::content_width)
+         and scrolls sideways here; a row that fits leaves nothing to scroll. -->
+    <lv_obj name="slot_container"
+            width="1" height="content" flex_grow="1" style_pad_all="0" scrollable="true" scroll_dir="hor"
+            scrollbar_mode="auto">
+      <!-- A hold on a drawn unit with color regions, its slots' row included, opens the
+           unit's Colors rows. -->
+      <event_cb trigger="long_pressed" callback="on_ams_unit_view_long_pressed"/>
       <!-- Slot Grid — back wall of 3D tray drawn via DRAW_MAIN callback on this object -->
       <lv_obj name="slot_grid"
               width="100%" height="content" style_pad_all="0" style_pad_bottom="#space_xs" style_pad_row="0"
               style_pad_column="0" flex_flow="row" style_flex_main_place="start" style_flex_cross_place="start"
               scrollable="false">
+        <event_cb trigger="long_pressed" callback="on_ams_unit_view_long_pressed"/>
         <!-- Slots created dynamically by ams_detail_create_slots() -->
       </lv_obj>
       <!-- Labels Layer - renders on top of overlapping slots for 5+ gates -->
-      <lv_obj name="labels_layer" width="100%" height="content" style_pad_all="0" scrollable="false" clickable="false"/>
+      <lv_obj name="labels_layer" width="100%" height="100%" style_pad_all="0" scrollable="false" clickable="false"/>
       <!-- Tray - the box's front wall, right side and glass lid, drawn in front of the
            spools. Covers the whole container; ams_detail_update_tray() places the faces. -->
       <lv_obj name="slot_tray"
@@ -72,11 +81,12 @@
       <lv_obj name="badge_layer" width="100%" height="100%" style_pad_all="0" scrollable="false" clickable="false"/>
     </lv_obj>
     <!-- Environment pill (temp/humidity), hidden when the unit has no sensors. It
-         takes its width from the row, so the box narrows to make room, and
-         ams_detail_update_tray() stands it against the box's right end at the
-         box's height. Hidden, it gives the width back. -->
+         floats over the unit view, so where it stands never sizes the row:
+         ams_detail_update_tray() records its place against the unit and
+         update_env_pill() stands it there, keeping its width in the row beside a
+         unit with no drawing. Hidden, it gives the width back. -->
     <ams_env_pill name="env_indicator"
-                  style_margin_left="#space_xxs" temp_text="ams_env_ind_detail_temp_text"
+                  floating="true" style_margin_left="#space_xxs" temp_text="ams_env_ind_detail_temp_text"
                   humidity_text="ams_env_ind_detail_humidity_text" humidity="ams_env_ind_detail_humidity"
                   humidity_status="ams_env_ind_detail_humidity_status"
                   humidity_visible="ams_env_ind_detail_humidity_visible" visible="ams_env_ind_detail_visible"

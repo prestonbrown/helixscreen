@@ -2,12 +2,19 @@
 // tests/unit/test_print_control_buttons.cpp
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "../lvgl_test_fixture.h"
+#include "../test_helpers/gcode_error_router_test_access.h"
+#include "../test_helpers/happy_hare_test_fixtures.h"
 #include "../test_helpers/print_control_buttons_test_access.h"
 #include "../test_helpers/printer_state_test_access.h"
+#include "../test_helpers/registered_backend.h"
 #include "app_globals.h"
 #include "core/update_queue.h"
+#include "gcode_error_router.h"
 #include "print_control_buttons.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
+#include "recovery_modal_presenter.h"
+#include "system_settings_manager.h"
 
 #include <lvgl.h>
 #include <string>
@@ -70,11 +77,28 @@ TEST_CASE_METHOD(ControlButtonsFixture, "primary label tracks print state",
     REQUIRE(read_int("print_control_stop_enabled") == 0);
 }
 
+TEST_CASE_METHOD(ControlButtonsFixture, "primary label is translated and follows a language switch",
+                 "[print_control][i18n]") {
+    auto& settings = helix::SystemSettingsManager::instance();
+    settings.init_subjects();
+    set_print_state(helix::PrintJobState::PRINTING);
+    REQUIRE(read_str("print_control_primary_label") == "Pause");
+
+    settings.set_language("ru");
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    REQUIRE(std::string(lv_tr("Pause")) != "Pause");
+    CHECK(read_str("print_control_primary_label") == lv_tr("Pause"));
+
+    settings.set_language("en");
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    CHECK(read_str("print_control_primary_label") == "Pause");
+}
+
 // Enable state depends on StandardMacros slot availability. In the unit-test
 // harness no printer discovery runs, so the Pause/Resume/Cancel slots are
 // EMPTY (kFallbackMacros has "" for all three, and init() is never called).
 // The pure enable logic (active && pending==None && slot_ok) is fully covered
-// by Task 1's [print_control_view] tests; here we assert the controller wires
+// by the [print_control_view] tests; here we assert the controller wires
 // the slot-availability gate through correctly: with empty slots, the primary
 // button is disabled even while PRINTING/PAUSED.
 TEST_CASE_METHOD(ControlButtonsFixture, "primary disabled when macro slots empty",
@@ -117,6 +141,33 @@ TEST_CASE_METHOD(ControlButtonsFixture, "pending action set then cleared on stat
     set_print_state(helix::PrintJobState::PAUSED); // real state arrives -> observer clears pending
     REQUIRE(read_int("print_pending_action") == static_cast<int>(PendingAction::None));
     REQUIRE(read_str("print_control_primary_label") == "Resume");
+}
+
+// Happy Hare sends its notices as `!!` lines ("Alert: Automatically heating
+// ..."), often while its own RESUME reheats. Only a real error counts against
+// the pending resume.
+TEST_CASE_METHOD(ControlButtonsFixture, "a Happy Hare notice is no error against a pending resume",
+                 "[print_control][happy_hare][gcode_error][slow]") {
+    using helix::ui::PendingAction;
+
+    helix::test::RegisteredBackend<helix::AmsBackendHappyHareTestHelper> hh_reg;
+    hh_reg->initialize_test_gates(4);
+    helix::ui::RecoveryModalPresenter presenter(nullptr);
+    helix::GcodeErrorRouter router(nullptr, nullptr, presenter);
+
+    set_print_state(helix::PrintJobState::PAUSED);
+    ButtonsAccess::set_pending(PendingAction::Resuming);
+
+    GcodeErrorRouterTestAccess::process_line(
+        router, "!! Alert: Automatically heating extruder to gatemap temp (230C)");
+    CHECK_FALSE(ButtonsAccess::resume_error_seen());
+
+    GcodeErrorRouterTestAccess::process_line(router, "!! Warning: probe offset out of range");
+    CHECK(ButtonsAccess::resume_error_seen());
+
+    helix::ui::UpdateQueue::instance().drain();
+    process_lvgl(400);
+    helix::ui::UpdateQueue::instance().drain();
 }
 
 // A `!!` does not end a macro: RESPOND TYPE=error prints one and the macro
@@ -177,8 +228,8 @@ TEST_CASE_METHOD(ControlButtonsFixture, "klipper error with nothing pending is i
     REQUIRE(read_str("print_control_primary_label") == "Pause");
 }
 
-// Regression test for the nightly [slow] crash (segfault in lv_observer_delete
-// during ~PrintControlButtons at process exit, plus mid-run
+// Guards against a crash (segfault in lv_observer_delete during
+// ~PrintControlButtons at process exit, plus mid-run
 // "malloc(): unaligned tcache chunk detected" aborts).
 //
 // PrintControlButtons is a process-lifetime singleton that observes the GLOBAL
@@ -191,28 +242,27 @@ TEST_CASE_METHOD(ControlButtonsFixture, "klipper error with nothing pending is i
 //
 // reset_all() (run at every test boundary, while subjects are still
 // alive) detaches the controller's observer. This test asserts that invariant.
-// Deliberately does NOT use ControlButtonsFixture — it drives the lifecycle by
-// hand so the assertion targets reset_all() directly. If has_observer()
-// stays true after reset_all(), the REQUIRE_FALSE fails (and the follow-on
-// deinit_subjects() walks freed memory).
+// Deliberately does NOT use ControlButtonsFixture: it drives the lifecycle by hand so
+// the assertions target reset_all() directly. reset_all() brings the controller back
+// up, as the app keeps it, and its observer carries PrinterState's subjects lifetime,
+// so tearing the subject down afterwards (what a later test or process exit does)
+// leaves a guard that never walks a freed lv_observer_t*.
 TEST_CASE_METHOD(LVGLTestFixture,
-                 "reset_all detaches PrintControlButtons observer before subject teardown",
+                 "reset_all leaves PrintControlButtons safe across a PrinterState teardown",
                  "[print_control][slow]") {
     using helix::ui::PrintControlButtons;
 
-    // Stand up fresh PrinterState subjects and the controller observing them,
-    // mirroring what a ControlButtonsFixture-based test leaves behind.
     helix::PrinterStateTestAccess::reset(get_printer_state());
     get_printer_state().init_subjects(false);
     PrintControlButtons::instance().init_subjects();
-    REQUIRE(ButtonsAccess::has_observer()); // precondition: observer is live
+    REQUIRE(ButtonsAccess::has_observer());
 
-    // reset_all() must detach the controller while print_state_enum is alive.
     HelixTestFixture::reset_all();
-    REQUIRE_FALSE(ButtonsAccess::has_observer());
+    REQUIRE(ButtonsAccess::has_observer());
 
-    // With the observer detached, tearing the subject down (what a later test or
-    // process exit does) never walks a dangling lv_observer_t*. A
-    // leftover observer makes this the SIGSEGV / heap corruption site.
     REQUIRE_NOTHROW(get_printer_state().deinit_subjects());
+    // The guard's own removal, after its subject died, is the step that would walk
+    // freed memory without the lifetime token.
+    REQUIRE_NOTHROW(ButtonsAccess::reset());
+    get_printer_state().init_subjects(true);
 }

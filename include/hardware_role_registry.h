@@ -26,7 +26,7 @@ enum class HardwareCategory { Fan, Heater, Led, FilamentSensor };
 enum class RoleResolutionStatus {
     Resolved,   // saved value is live and valid -- keep it
     AutoHealed, // saved value invalid; a confident replacement was chosen
-    Unresolved, // no confident replacement -- needs guided reconfig
+    Unresolved, // no confident replacement -- reported not found, or settled
 };
 
 struct RoleResolution {
@@ -74,33 +74,18 @@ std::string resolve_role_from_config(HardwareRoleId id, Config* config,
 /// @return true if any role changed.
 bool heal_heater_roles(Config* config, const std::vector<std::string>& heaters);
 
-/// Collect the deduped, registry-ordered set of wizard steps whose guided
-/// hardware roles cannot be confidently resolved against discovered hardware.
-///
-/// For each guided registry descriptor: the discovered list is chosen by category
-/// (Fan -> hw.fans(), Heater -> hw.heaters(); other categories are skipped). The
-/// saved role is read from config (default = canonical_default). An empty saved
-/// value is treated as unconfigured and skipped. When resolve_role() returns
-/// Unresolved, the descriptor's wizard_step is added (once). Returns empty when
-/// config is null or every guided role resolves.
-std::vector<helix::wizard::StepId> unresolved_guided_steps(Config* config,
-                                                           const PrinterDiscovery& hw);
+/// Every fan and heater this printer has reported at any earlier discovery. An empty
+/// list means that category is unknown (nothing recorded, or none of it was reported).
+struct SeenHardware {
+    std::vector<std::string> fans;
+    std::vector<std::string> heaters;
+};
 
-/// Mark every guided role that is STILL Unresolved against `hw` AND has a present
-/// (non-empty) saved key as declined by writing "" to its config key, then save()
-/// once if anything changed. Mirrors unresolved_guided_steps() but records the
-/// user's "cancel" so an unsatisfiable role (no candidate hardware exists) is not
-/// re-offered on every reconnect. Absent keys and resolvable roles are left
-/// untouched. Returns true if any key was changed.
-bool decline_unresolved_guided_roles(Config* config, const PrinterDiscovery& hw);
-
-/// End of a targeted reconfig session, shared by its Finish and Cancel paths:
-/// decline every guided role still Unresolved against `hw`. A session step can
-/// only resolve the roles it has a control for — the fan step has no aux
-/// dropdown — so a preset-saved role with no live match (e.g. fans/aux naming
-/// a fan the printer does not have) can never be satisfied inside the session;
-/// skipping this on Finish relaunches the wizard on every boot. Returns true
-/// if any key was changed.
-bool settle_targeted_reconfig(Config* config, const PrinterDiscovery& hw);
+/// Settle every guided role that is Unresolved against @p hw and names an object this
+/// printer has never reported (a preset's stock name on a printer without it): write
+/// "" (unconfigured) and save once. A role whose object was seen stays as saved, so the
+/// validator reports it not found until it comes back or is re-pointed. A category
+/// @p seen knows nothing of is left alone. Returns true if any key changed.
+bool settle_unreported_roles(Config* config, const PrinterDiscovery& hw, const SeenHardware& seen);
 
 } // namespace helix

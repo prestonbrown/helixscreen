@@ -15,6 +15,7 @@
 #include "application.h"
 #include "async_lifetime_guard.h"
 #include "bench_gcode_cmd.h"
+#include "bench_pin_kdf_cmd.h"
 #include "core/data_root_resolver.h"
 #include "helix_version.h"
 #include "probe_egl_cmd.h"
@@ -31,10 +32,11 @@
 #include <exception>
 #include <unistd.h>
 
-// SDL2 redefines main → SDL_main via this header.
-// On Android, the SDL Java activity loads libmain.so and calls SDL_main().
-// Without this include, the symbol is missing and the app crashes on launch.
-#ifdef HELIX_PLATFORM_ANDROID
+// SDL2 redefines main → SDL_main via this header. On Android, the SDL Java
+// activity loads libmain.so and calls SDL_main(); on iOS, SDL2main's main()
+// starts UIKit and calls SDL_main() from the app delegate. Without this include,
+// the symbol is missing and the app crashes on launch.
+#if defined(HELIX_PLATFORM_ANDROID) || defined(HELIX_PLATFORM_IOS)
 #include <SDL.h>
 #endif
 
@@ -144,6 +146,9 @@ int main(int argc, char** argv) {
     // A measurement tool, run beside a live instance: no config, logging or lock.
     if (argc >= 2 && strcmp(argv[1], "bench-gcode") == 0) {
         return helix::bench::run_bench_gcode(argc, argv);
+    }
+    if (argc >= 2 && strcmp(argv[1], "bench-pin-kdf") == 0) {
+        return helix::bench::run_bench_pin_kdf(argc, argv);
     }
 
     // Before any subsystem that can touch SDL audio. With overwrite=0, this

@@ -3,8 +3,10 @@
 
 #include "core/text_io.h"
 #include "env_knobs.h"
+#include "json_utils.h"
+#include "mock/moonraker_client_mock_impl.h"
 #include "moonraker_client_mock_internal.h"
-#include "snapmaker_nozzle_offset.h"
+#include "printer_discovery.h"
 
 #include <spdlog/spdlog.h>
 
@@ -19,6 +21,15 @@ namespace helix::sim {
 
 MockFilamentSensorEnvState mock_filament_sensor_env_state(const std::string& short_name) {
     MockFilamentSensorEnvState out;
+    // A U1 head whose spool ran out at its port (HELIX_MOCK_U1_EMPTY_PORTS) has
+    // no filament at its toolhead switch either: a runout empties both.
+    if (const char* ports = std::getenv("HELIX_MOCK_U1_EMPTY_PORTS")) {
+        for (const char* c = ports; *c != '\0'; ++c) {
+            if (*c >= '0' && *c <= '9' && short_name == std::string("e") + *c + "_filament") {
+                out.filament_detected = false;
+            }
+        }
+    }
     const char* env = std::getenv("HELIX_MOCK_FILAMENT_STATE");
     if (!env) {
         return out;
@@ -93,13 +104,36 @@ static json chamber_heater_configfile_sections(const MoonrakerClientMock* self) 
 // as the object list then has no such macro either.
 static json toolchanger_configfile_sections(const MoonrakerClientMock* self) {
     json sections = json::object();
-    if (self->hardware().has_tool_changer()) {
+    if (self->hardware().has_tool_changer() && !MoonrakerClientMock::Impl::mock_vrtx_selected()) {
         sections["gcode_macro CALIBRATE_TOOL_OFFSETS"] = {
             {"gcode", "_CALIBRATE_TOOL_OFFSETS_IMPL"},
             {"description",
              "Measures every tool's XYZ offset on the nozzle sensor. Clean all nozzles first."}};
     }
-    sections.merge_patch(self->medusa_config_sections());
+    sections.merge_patch(self->impl().medusa_config_sections());
+    // Every tool has its own [extruderN] heater section, as a real toolchanger's config
+    // does; the nozzle size reads each head's diameter from it.
+    if (self->impl().is_mock_toolchanger() || self->impl().is_mock_medusahc()) {
+        const int tools = self->impl().is_mock_medusahc()
+                              ? MoonrakerClientMock::Impl::medusa_tool_count()
+                              : MoonrakerClientMock::Impl::toolchanger_tool_count();
+        for (int t = 1; t < tools; ++t) {
+            sections["extruder" + std::to_string(t)] = {
+                {"min_temp", self->impl().get_extruder_min_temp()},
+                {"max_temp", self->impl().get_extruder_max_temp()},
+                {"min_extrude_temp", self->impl().get_extruder_min_extrude_temp()},
+                {"nozzle_diameter", 0.4}};
+        }
+    }
+    if (self->impl().has_toolchanger_tool_fans()) {
+        // Klipper keys configfile.settings sections lowercased.
+        for (int t = 0; t < MoonrakerClientMock::Impl::toolchanger_tool_count(); ++t) {
+            sections[helix::text_io::to_lower("heater_fan " +
+                                              mock_internal::toolchanger_hotend_fan(t))] = {
+                {"heater", t == 0 ? std::string("extruder") : "extruder" + std::to_string(t)},
+                {"fan_speed", mock_internal::toolchanger_hotend_fan_speed(t)}};
+        }
+    }
     return sections;
 }
 
@@ -108,7 +142,7 @@ static json toolchanger_configfile_sections(const MoonrakerClientMock* self) {
 // the printer announces a door opening itself.
 static json input_button_configfile_sections(const MoonrakerClientMock* self) {
     json sections = json::object();
-    if (self->get_printer_type() == helix::mock::PrinterType::FLASHFORGE_CREATOR5_ZMOD) {
+    if (self->impl().get_printer_type() == helix::mock::PrinterType::FLASHFORGE_CREATOR5_ZMOD) {
         for (const char* door : {"frontDoor", "topDoor"}) {
             sections[std::string("gcode_button ") + door] = {
                 {"pin", "!PB0"},
@@ -123,7 +157,7 @@ static json input_button_configfile_sections(const MoonrakerClientMock* self) {
 // It has no status object, so this section is the only sign of it.
 static json pa_adjust_configfile_sections(const MoonrakerClientMock* self) {
     json sections = json::object();
-    if (self->get_printer_type() == helix::mock::PrinterType::FLASHFORGE_CREATOR5_ZMOD) {
+    if (self->impl().get_printer_type() == helix::mock::PrinterType::FLASHFORGE_CREATOR5_ZMOD) {
         sections["pa_adjust"] = json::object();
     }
     return sections;
@@ -133,7 +167,7 @@ static json pa_adjust_configfile_sections(const MoonrakerClientMock* self) {
 // lists; empty for a persona that omits them.
 static json led_effect_configfile_sections(const MoonrakerClientMock* self) {
     json sections = json::object();
-    if (helix::mock::descriptor(self->get_printer_type()).omit &
+    if (helix::mock::descriptor(self->impl().get_printer_type()).omit &
         helix::mock::default_object::kLedEffects) {
         return sections;
     }
@@ -154,7 +188,7 @@ static void append_led_effect_status(json& status_obj, const json& objects,
                                      const MoonrakerClientMock* self) {
     for (auto it = objects.begin(); it != objects.end(); ++it) {
         if (it.key().rfind("led_effect ", 0) == 0) {
-            status_obj[it.key()] = {{"enabled", self->led_effect_enabled(it.key())},
+            status_obj[it.key()] = {{"enabled", self->impl().led_effect_enabled(it.key())},
                                     {"run_complete", false},
                                     {"frame_rate", 24.0}};
         }
@@ -258,7 +292,7 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
         [](MoonrakerClientMock* self, const json& /*params*/,
            helix::SharedCallback<void(const json&)> success_cb,
            helix::SharedCallback<void(const MoonrakerError&)> error_cb) -> bool {
-        auto klippy = self->get_klippy_state();
+        auto klippy = self->impl().get_klippy_state();
 
         // When Klippy is not ready (STARTUP/ERROR), Klipper returns Method not found
         if (klippy == MoonrakerClientMock::KlippyState::STARTUP ||
@@ -312,9 +346,17 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
         };
         json commands = json::object();
         for (const auto& [name, desc] : kCommands) {
-            if (!self->is_gcode_command_unregistered(name)) {
+            if (!self->impl().is_gcode_command_unregistered(name)) {
                 commands[name] = desc;
             }
+        }
+        if (self->impl().get_printer_type() == MoonrakerClientMock::PrinterType::CREALITY_K2_PLUS) {
+            commands["SET_NOZZLE_DIAMETER"] = "Set the nozzle diameter";
+        }
+        if (self->impl().is_mock_afc_rig()) {
+            // The AFC DEV lane commands the AFC mock answers.
+            commands["AFC_SET_SPOOL_TEMP"] = "Set spool temperatures for a lane";
+            commands["SET_FILAMENT_INFO"] = "Sets filament vendor and name for a lane";
         }
         if (success_cb) {
             success_cb(json{{"result", commands}});
@@ -330,16 +372,16 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
         (void)error_cb;
         json status_obj = json::object();
         // Volume the persona reports through configfile settings and toolhead.
-        const auto& persona = helix::mock::descriptor(self->get_printer_type());
+        const auto& persona = helix::mock::descriptor(self->impl().get_printer_type());
         const auto axis_max = persona.axis_max;
         const auto axis_min = persona.axis_min;
 
-        if (params.contains("objects")) {
-            auto& objects = params["objects"];
+        if (const json* objects_field = helix::json_util::find_member(params, "objects")) {
+            const json& objects = *objects_field;
 
             // webhooks state
             if (objects.contains("webhooks")) {
-                auto klippy = self->get_klippy_state();
+                auto klippy = self->impl().get_klippy_state();
                 std::string state_str = "ready";
                 switch (klippy) {
                 case MoonrakerClientMock::KlippyState::STARTUP:
@@ -361,12 +403,13 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
             for (const auto& [name, fields] : objects.items()) {
                 (void)fields;
                 if (name == "extruder") {
-                    status_obj[name] = {{"target", self->extruder_target()}};
+                    status_obj[name] = {{"target", self->impl().extruder_target()}};
                 } else if (name.size() > 8 && name.rfind("extruder", 0) == 0) {
                     const int index =
                         helix::text_io::parse_leading<int>(name.substr(8)).value_or(-1);
                     if (index >= 1) {
-                        status_obj[name] = {{"target", self->secondary_extruder_target(index)}};
+                        status_obj[name] = {
+                            {"target", self->impl().secondary_extruder_target(index)}};
                     }
                 }
             }
@@ -374,7 +417,7 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
             // print_stats (for get_print_state)
             if (objects.contains("print_stats")) {
                 // Use get_print_phase to derive print state string
-                auto phase = self->get_print_phase();
+                auto phase = self->impl().get_print_phase();
                 std::string state_str = "standby";
                 switch (phase) {
                 case MoonrakerClientMock::MockPrintPhase::IDLE:
@@ -403,7 +446,7 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
             // configfile (for update_safety_limits_from_printer + input shaper config)
             if (objects.contains("configfile")) {
                 // Build config section with input_shaper if configured
-                json config_section = {{"printer", {{"kinematics", self->kinematics()}}}};
+                json config_section = {{"printer", {{"kinematics", self->impl().kinematics()}}}};
 
                 // Accelerometer. The subscribe handler below and
                 // populate_capabilities() both already report it; without it
@@ -411,8 +454,8 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
                 // sequence saw a printer with no accelerometer.
                 config_section.merge_patch(get_mock_accel_config());
 
-                if (self->is_input_shaper_configured()) {
-                    config_section["input_shaper"] = self->build_input_shaper_config();
+                if (self->impl().is_input_shaper_configured()) {
+                    config_section["input_shaper"] = self->impl().build_input_shaper_config();
                 }
 
                 // Bed screws. PrinterDiscovery detects the capability from
@@ -431,19 +474,19 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
 
                 // Probe section — where ProbeSensorManager::on_discovered()
                 // reads z_offset from on the real discovery path.
-                config_section.merge_patch(get_mock_probe_config(self->get_printer_type()));
+                config_section.merge_patch(get_mock_probe_config(self->impl().get_printer_type()));
 
                 // Build extruder settings based on HELIX_MOCK_KALICO env var
                 json extruder_settings = {
-                    {"min_temp", self->get_extruder_min_temp()},
-                    {"max_temp", self->get_extruder_max_temp()},
-                    {"min_extrude_temp", self->get_extruder_min_extrude_temp()},
+                    {"min_temp", self->impl().get_extruder_min_temp()},
+                    {"max_temp", self->impl().get_extruder_max_temp()},
+                    {"min_extrude_temp", self->impl().get_extruder_min_extrude_temp()},
                     {"nozzle_diameter", 0.4}};
-                if (is_mock_kalico()) {
+                if (is_mock_kalico() && self->impl().kalico_extruder_control() == "mpc") {
                     extruder_settings["control"] = "mpc";
                     extruder_settings["heater_power"] = 50.0;
-                    if (!self->extruder_cooling_fan().empty()) {
-                        extruder_settings["cooling_fan"] = self->extruder_cooling_fan();
+                    if (!self->impl().extruder_cooling_fan().empty()) {
+                        extruder_settings["cooling_fan"] = self->impl().extruder_cooling_fan();
                     }
                 } else {
                     extruder_settings["control"] = "pid";
@@ -452,16 +495,12 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
                     extruder_settings["pid_kd"] = 101.178;
                 }
 
-                // Probe-equipped printers (endstop_pin: probe:z_virtual_endstop)
-                // get a JSON null here rather than a number — see
+                // A probe used as the Z endstop reports null; see
                 // set_stepper_z_endstop_null().
-                json stepper_z_settings = {{"position_min", axis_min.z},
-                                           {"position_max", axis_max.z}};
-                if (self->is_stepper_z_endstop_null()) {
-                    stepper_z_settings["position_endstop"] = nullptr;
-                } else {
-                    stepper_z_settings["position_endstop"] = 235.0;
-                }
+                json stepper_z_settings = {
+                    {"position_min", axis_min.z},
+                    {"position_max", axis_max.z},
+                    {"position_endstop", self->impl().stepper_z_position_endstop()}};
 
                 status_obj["configfile"] = {
                     {"settings",
@@ -471,7 +510,7 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
                         // Same kinematics the config payload reports, so a
                         // settings reader (belt hardware detect) and a config
                         // reader (bed moves detection) see the same machine.
-                        {"kinematics", self->kinematics()}}},
+                        {"kinematics", self->impl().kinematics()}}},
                       {"stepper_x",
                        {{"position_min", axis_min.x},
                         {"position_max", axis_max.x},
@@ -487,13 +526,25 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
                       // Resonance sweep bounds — the input shaper collector
                       // reads these to scale sweep progress to the range this
                       // printer will actually test.
-                      {"resonance_tester", self->resonance_tester_settings()},
+                      {"resonance_tester", self->impl().resonance_tester_settings()},
                       // Bed screw geometry — the screws-tilt panel reads
-                      // screw_thread from here to size its level tolerance.
+                      // screw_thread from here to size its level tolerance,
+                      // and counts the screwN entries for its intro. The
+                      // screws match MockScrewsTiltState's.
                       {"screws_tilt_adjust",
                        {{"screw_thread", kMockScrewThread},
+                        {"screw1", {30.0, 30.0}},
+                        {"screw1_name", "front_left"},
+                        {"screw2", {200.0, 30.0}},
+                        {"screw2_name", "front_right"},
+                        {"screw3", {200.0, 200.0}},
+                        {"screw3_name", "rear_right"},
+                        {"screw4", {30.0, 200.0}},
+                        {"screw4_name", "rear_left"},
                         {"speed", 50.0},
                         {"horizontal_move_z", 10.0}}},
+                      // [respond]: the mock answers RESPOND as Klipper's module does.
+                      {"respond", {{"default_type", "echo"}, {"default_prefix", "echo:"}}},
                       {"heater_bed",
                        {{"min_temp", 0.0},
                         {"max_temp", 120.0},
@@ -510,11 +561,13 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
                 // Klipper lists every gcode_macro in settings too, with its gcode
                 // text; the macro call-graph analyzers read them from there.
                 status_obj["configfile"]["settings"].merge_patch(get_mock_gcode_macro_config());
-                const json skip_sections = self->skip_wrapper_sections();
+                const json skip_sections = self->impl().skip_wrapper_sections();
                 status_obj["configfile"]["settings"].merge_patch(skip_sections);
+                status_obj["configfile"]["settings"].merge_patch(
+                    self->impl().awd_stepper_sections());
                 status_obj["configfile"]["config"].merge_patch(skip_sections);
                 status_obj["configfile"]["config"].merge_patch(chamber_sections);
-                for (const auto& [name, settings] : self->extra_config_settings().items()) {
+                for (const auto& [name, settings] : self->impl().extra_config_settings().items()) {
                     status_obj["configfile"]["settings"][name] = settings;
                 }
                 const json toolchanger_sections = toolchanger_configfile_sections(self);
@@ -527,23 +580,27 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
                 status_obj["configfile"]["config"].merge_patch(pa_adjust_configfile_sections(self));
                 status_obj["configfile"]["settings"].merge_patch(
                     pa_adjust_configfile_sections(self));
-                const json reforge_sections = self->reforge_afc_config_sections();
+                const json reforge_sections = self->impl().reforge_afc_config_sections();
                 status_obj["configfile"]["settings"].merge_patch(reforge_sections);
                 status_obj["configfile"]["config"].merge_patch(reforge_sections);
+                const json afc_sections = self->impl().afc_rig_config_sections();
+                status_obj["configfile"]["settings"].merge_patch(afc_sections);
+                status_obj["configfile"]["config"].merge_patch(afc_sections);
                 status_obj["configfile"]["settings"].merge_patch(
-                    self->happy_hare_config_sections());
+                    self->impl().happy_hare_config_sections());
 
                 // Whether a SAVE_CONFIG is owed, and for what. Klipper publishes
                 // these on configfile itself, not under settings/config, and
                 // anything routed through configfile.set() - here
                 // SAVE_TOOL_PARAMETER - sets them.
-                status_obj["configfile"]["save_config_pending"] = self->save_config_pending();
+                status_obj["configfile"]["save_config_pending"] =
+                    self->impl().save_config_pending();
                 status_obj["configfile"]["save_config_pending_items"] =
-                    self->save_config_pending_items();
+                    self->impl().save_config_pending_items();
 
                 // [bed_mesh] probe_count — the print-start collector's
                 // entry-time query reads this to size the mesh denominator.
-                if (const auto* probe_count = self->config_bed_mesh_probe_count()) {
+                if (const auto* probe_count = self->impl().config_bed_mesh_probe_count()) {
                     status_obj["configfile"]["settings"]["bed_mesh"] = {
                         {"probe_count", json::array({probe_count->first, probe_count->second})}};
                 }
@@ -551,7 +608,7 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
 
             // bed_mesh (stored profiles, read around a mesh calibration)
             if (objects.contains("bed_mesh")) {
-                status_obj["bed_mesh"] = self->bed_mesh_status();
+                status_obj["bed_mesh"] = self->impl().bed_mesh_status();
             }
 
             // toolhead (for get_machine_limits)
@@ -566,13 +623,13 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
                     {"position", {0.0, 0.0, 0.0, 0.0}},
                     {"axis_minimum", mock_internal::toolhead_axis_minimum(persona)},
                     {"axis_maximum", mock_internal::toolhead_axis_maximum(persona)},
-                    {"homed_axes", self->get_homed_axes()},
-                    {"extruder", self->toolhead_extruder()}};
+                    {"homed_axes", self->impl().get_homed_axes()},
+                    {"extruder", self->impl().toolhead_extruder()}};
             }
 
             // stepper_enable (for motors_enabled state - immediate response to M84)
             if (objects.contains("stepper_enable")) {
-                bool enabled = self->are_motors_enabled();
+                bool enabled = self->impl().are_motors_enabled();
                 status_obj["stepper_enable"] = {{"steppers",
                                                  {{"stepper_x", enabled},
                                                   {"stepper_y", enabled},
@@ -587,11 +644,11 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
                 // - "Idle" when idle timeout has triggered
                 // - "Ready" when active but not printing
                 std::string idle_state;
-                auto phase = self->get_print_phase();
+                auto phase = self->impl().get_print_phase();
                 if (phase == MoonrakerClientMock::MockPrintPhase::PRINTING ||
                     phase == MoonrakerClientMock::MockPrintPhase::PREHEAT) {
                     idle_state = "Printing";
-                } else if (self->is_idle_timeout_triggered()) {
+                } else if (self->impl().is_idle_timeout_triggered()) {
                     idle_state = "Idle";
                 } else {
                     idle_state = "Ready";
@@ -603,19 +660,19 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
             // the objects this variant actually ships, so a consumer that reads
             // the wrong schema finds nothing rather than a convenient default.
             if (objects.contains("medusahc")) {
-                if (auto medusa = self->medusa_status_json(); !medusa.empty()) {
+                if (auto medusa = self->impl().medusa_status_json(); !medusa.empty()) {
                     status_obj["medusahc"] = medusa;
                 }
             }
-            const auto medusa_macros = self->medusa_macro_status_json();
+            const auto medusa_macros = self->impl().medusa_macro_status_json();
             for (const auto& [name, value] : medusa_macros.items()) {
                 if (objects.contains(name)) {
                     status_obj[name] = value;
                 }
             }
             // INDX (HELIX_MOCK_AMS=indx): only the objects asked for.
-            if (self->is_mock_indx()) {
-                const auto indx = self->indx_status_json();
+            if (self->impl().is_mock_indx()) {
+                const auto indx = self->impl().indx_status_json();
                 for (const auto& [name, value] : indx.items()) {
                     if (objects.contains(name)) {
                         status_obj[name] = value;
@@ -624,58 +681,88 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
             }
             // OpenAMS (HELIX_MOCK_AMS=openams): the claim query and the
             // subscribe snapshot both read the manager's status.
-            if (objects.contains("oams_manager") && self->is_mock_openams()) {
-                status_obj["oams_manager"] = self->openams_status_json();
+            if (objects.contains("oams_manager") && self->impl().is_mock_openams()) {
+                status_obj["oams_manager"] = self->impl().openams_status_json();
             }
-            if (objects.contains("lane_status") && self->is_mock_lane_status()) {
-                status_obj["lane_status"] = self->lane_status_json();
+            if (objects.contains("lane_status") && self->impl().is_mock_lane_status()) {
+                status_obj["lane_status"] = self->impl().lane_status_json();
             }
-            self->merge_mock_ams_hardware_status(status_obj, &objects);
+            if (objects.contains(MoonrakerClientMock::Impl::kMockLaneTagsObject) &&
+                self->impl().is_mock_lane_status()) {
+                status_obj[MoonrakerClientMock::Impl::kMockLaneTagsObject] =
+                    self->impl().lane_tags_json();
+            }
+            self->impl().merge_mock_ams_hardware_status(status_obj, &objects);
+            if (objects.contains("save_variables")) {
+                const json hh_variables = self->impl().happy_hare_save_variables();
+                for (const auto& [key, value] : hh_variables.items()) {
+                    status_obj["save_variables"]["variables"][key] = value;
+                }
+            }
             // multiACE on a U1: both feeder sides at rest, so the backend's
-            // first frame carries each head's channel state and Auto loading.
-            if (self->is_mock_multiace()) {
+            // first frame carries each head's channel state and Auto loading, and
+            // the ACE units with them, so the backend reports every unit at once.
+            if (self->impl().is_mock_multiace()) {
+                if (objects.contains("ace")) {
+                    status_obj["ace"] = self->impl().multiace_status_json();
+                }
+                if (objects.contains("print_task_config")) {
+                    status_obj["print_task_config"] =
+                        self->impl().multiace_print_task_config_json();
+                }
                 if (objects.contains("filament_feed left")) {
-                    status_obj["filament_feed left"] = self->u1_feed_side_json(0);
+                    status_obj["filament_feed left"] = self->impl().u1_feed_side_json(0);
                 }
                 if (objects.contains("filament_feed right")) {
-                    status_obj["filament_feed right"] = self->u1_feed_side_json(2);
+                    status_obj["filament_feed right"] = self->impl().u1_feed_side_json(2);
                 }
             }
             // Z-Mod's colour registry (creator5_zmod persona) and IFS state
             // (HELIX_MOCK_AMS=ifs-jacker).
             if (objects.contains("zmod_color")) {
-                status_obj["zmod_color"] = self->zmod_color_status();
+                status_obj["zmod_color"] = self->impl().zmod_color_status();
             }
             if (objects.contains("zmod_ifs")) {
-                if (auto ifs = self->zmod_ifs_status(); !ifs.empty()) {
+                if (auto ifs = self->impl().zmod_ifs_status(); !ifs.empty()) {
                     status_obj["zmod_ifs"] = std::move(ifs);
                 }
             }
             // Stock FlashForge driver-latch pins (creator5_zmod persona).
             for (const char* pin : {"output_pin enable_pin_tmc_x", "output_pin enable_pin_tmc_y"}) {
                 if (objects.contains(pin)) {
-                    if (auto st = self->pa_latch_pin_status(pin); !st.empty()) {
+                    if (auto st = self->impl().pa_latch_pin_status(pin); !st.empty()) {
                         status_obj[pin] = st;
                     }
                 }
             }
             // The U1 defect_detection module's stored config.
             if (objects.contains("defect_detection")) {
-                if (auto dd = self->defect_detection_status(); !dd.empty()) {
+                if (auto dd = self->impl().defect_detection_status(); !dd.empty()) {
                     status_obj["defect_detection"] = dd;
+                }
+            }
+            // The ff-vds module's chambers (HELIX_MOCK_FF_VDS).
+            if (objects.contains("ff_vds")) {
+                if (auto vds = self->impl().ff_vds_status(); !vds.empty()) {
+                    status_obj["ff_vds"] = vds;
                 }
             }
             // The U1 top module's purifier, which reports the top fitted.
             if (objects.contains("purifier")) {
-                if (auto purifier = self->purifier_status(); !purifier.empty()) {
+                if (auto purifier = self->impl().purifier_status(); !purifier.empty()) {
                     status_obj["purifier"] = purifier;
+                }
+            }
+            if (objects.contains("stepper_resonance_calibrate")) {
+                if (auto ps = self->impl().phase_stepping_status(); !ps.empty()) {
+                    status_obj["stepper_resonance_calibrate"] = ps;
                 }
             }
             for (auto it = objects.begin(); it != objects.end(); ++it) {
                 if (it.key() != "pin_watch" && it.key().rfind("pin_watch ", 0) != 0) {
                     continue;
                 }
-                if (auto pw = self->pin_watch_status_json(); !pw.empty()) {
+                if (auto pw = self->impl().pin_watch_status_json(); !pw.empty()) {
                     status_obj[it.key()] = pw;
                 }
             }
@@ -713,55 +800,66 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
                     tool_number = tool_suffix[1] - '0';
                 }
                 status_obj[key] = {
-                    {"gcode_x_offset", self->tool_offset(tool_number, helix::Axis::X)},
-                    {"gcode_y_offset", self->tool_offset(tool_number, helix::Axis::Y)},
-                    {"gcode_z_offset", self->tool_offset(tool_number, helix::Axis::Z)}};
+                    {"gcode_x_offset", self->impl().tool_offset(tool_number, helix::Axis::X)},
+                    {"gcode_y_offset", self->impl().tool_offset(tool_number, helix::Axis::Y)},
+                    {"gcode_z_offset", self->impl().tool_offset(tool_number, helix::Axis::Z)}};
             }
 
             // LED effect objects (enabled state of the SET_LED_EFFECT model)
             append_led_effect_status(status_obj, objects, self);
 
             // HELIX_MOCK_SKIP_WRAPPERS: the skip flags and leveling `applied`.
-            const json wrapper_status = self->skip_wrapper_status();
+            const json wrapper_status = self->impl().skip_wrapper_status();
             for (const auto& [name, status] : wrapper_status.items()) {
                 if (objects.contains(name)) {
                     status_obj[name] = status;
                 }
             }
-            const json layer_pause_status = self->layer_pause_status();
+            const json layer_pause_status = self->impl().layer_pause_status();
             for (const auto& [name, status] : layer_pause_status.items()) {
                 if (objects.contains(name)) {
                     status_obj[name] = status;
                 }
             }
+            // Held in a local: items() over the returned temporary would outlive it.
+            const json led_idle_status = self->impl().led_idle_status();
+            for (const auto& [name, status] : led_idle_status.items()) {
+                if (objects.contains(name)) {
+                    status_obj[name] = status;
+                }
+            }
 
-            // The U1 reports each head's calibrated offset and its fitted nozzle
-            // (kept outside the config; printer.control.nozzle_properties changes
-            // it) on its extruder, and the offset calibration state on
-            // machine_state_manager.
-            if (self->get_printer_type() == MoonrakerClientMock::PrinterType::SNAPMAKER_U1) {
+            if (self->impl().get_printer_type() ==
+                    MoonrakerClientMock::PrinterType::CREALITY_K2_PLUS &&
+                objects.contains("extruder")) {
+                status_obj["extruder"]["nozzle_diameter"] =
+                    self->impl().fitted_nozzle(0).diameter_mm;
+            }
+
+            if (self->impl().get_printer_type() == MoonrakerClientMock::PrinterType::SNAPMAKER_U1) {
                 if (objects.contains("machine_state_manager")) {
                     status_obj["machine_state_manager"]["main_state"] =
-                        self->nozzle_calibration_active()
-                            ? helix::snapmaker::nozzle_offset::kMainStateXyzOffsetCalibrate
-                            : 0;
+                        self->impl().u1_main_state();
                 }
+                // The U1 reports each head's calibrated offset and fitted nozzle (kept
+                // outside the config; printer.control.nozzle_properties changes it) on
+                // its extruder, and the offset-calibration state on machine_state_manager.
                 for (int head = 0; head < 4; ++head) {
                     const std::string name =
                         head == 0 ? std::string("extruder") : "extruder" + std::to_string(head);
                     if (objects.contains(name)) {
-                        const auto o = self->nozzle_offset(head);
+                        const auto o = self->impl().nozzle_offset(head);
                         status_obj[name]["extruder_offset"] = {o[0], o[1], o[2]};
-                        const auto [diameter, volume_type] = self->nozzle_properties(head);
-                        status_obj[name]["nozzle_diameter"] = diameter;
-                        status_obj[name]["nozzle_volume_type"] = volume_type;
+                        const auto fitted = self->impl().fitted_nozzle(head);
+                        status_obj[name]["nozzle_diameter"] = fitted.diameter_mm;
+                        status_obj[name]["nozzle_volume_type"] = fitted.volume_type;
                     }
                 }
             }
 
             // Test-set status objects (set_object_status()): served only when
             // the query asks for the object, like every branch above.
-            for (const auto& [name, status] : self->object_status_overrides().items()) {
+            for (const auto& [name, status] : self->impl().object_status_overrides().items()) {
                 if (objects.contains(name)) {
                     status_obj[name] = status;
                 }
@@ -791,16 +889,16 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
 
         json status_obj = json::object();
         // Volume the persona reports through configfile settings and toolhead.
-        const auto& persona = helix::mock::descriptor(self->get_printer_type());
+        const auto& persona = helix::mock::descriptor(self->impl().get_printer_type());
         const auto axis_max = persona.axis_max;
         const auto axis_min = persona.axis_min;
 
-        if (params.contains("objects")) {
-            auto& objects = params["objects"];
+        if (const json* objects_field = helix::json_util::find_member(params, "objects")) {
+            const json& objects = *objects_field;
 
             // webhooks state
             if (objects.contains("webhooks")) {
-                auto klippy = self->get_klippy_state();
+                auto klippy = self->impl().get_klippy_state();
                 std::string state_str = "ready";
                 switch (klippy) {
                 case MoonrakerClientMock::KlippyState::STARTUP:
@@ -820,7 +918,7 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
 
             // print_stats
             if (objects.contains("print_stats")) {
-                auto phase = self->get_print_phase();
+                auto phase = self->impl().get_print_phase();
                 std::string state_str = "standby";
                 switch (phase) {
                 case MoonrakerClientMock::MockPrintPhase::IDLE:
@@ -860,12 +958,9 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
 
             // extruder
             if (objects.contains("extruder")) {
-                status_obj["extruder"] = {
-                    {"temperature", 25.0},
-                    {"target", 0.0},
-                    {"power", 0.0},
-                    {"pressure_advance", self->pressure_advance_for("extruder").advance},
-                    {"smooth_time", self->pressure_advance_for("extruder").smooth_time}};
+                status_obj["extruder"] = {{"temperature", 25.0}, {"target", 0.0}, {"power", 0.0}};
+                status_obj["extruder"].update(self->impl().pressure_advance_status(
+                    self->impl().pressure_advance_for("extruder")));
             }
 
             // Toolchanger secondary extruders (HELIX_MOCK_AMS=toolchanger and
@@ -875,26 +970,33 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
             for (int t = 1; t <= 5; ++t) {
                 const std::string ext = "extruder" + std::to_string(t);
                 if (objects.contains(ext)) {
-                    const double target = self->secondary_extruder_target(t);
-                    status_obj[ext] = {
-                        {"temperature", self->secondary_extruder_temp(t)},
-                        {"target", target},
-                        {"power", target > 0 ? 0.5 : 0.0},
-                        {"pressure_advance", self->pressure_advance_for(ext).advance},
-                        {"smooth_time", self->pressure_advance_for(ext).smooth_time}};
+                    const double target = self->impl().secondary_extruder_target(t);
+                    status_obj[ext] = {{"temperature", self->impl().secondary_extruder_temp(t)},
+                                       {"target", target},
+                                       {"power", target > 0 ? 0.5 : 0.0}};
+                    status_obj[ext].update(self->impl().pressure_advance_status(
+                        self->impl().pressure_advance_for(ext)));
                 }
             }
 
-            // The U1 reports each head's fitted nozzle on its extruder, here as
-            // in the objects query: the app reads it from this snapshot.
-            if (self->get_printer_type() == MoonrakerClientMock::PrinterType::SNAPMAKER_U1) {
+            // The K2 reports its nozzle on `extruder` (SET_NOZZLE_DIAMETER changes it).
+            if (self->impl().get_printer_type() ==
+                    MoonrakerClientMock::PrinterType::CREALITY_K2_PLUS &&
+                objects.contains("extruder")) {
+                status_obj["extruder"]["nozzle_diameter"] =
+                    self->impl().fitted_nozzle(0).diameter_mm;
+            }
+
+            // The U1 reports each head's fitted nozzle on its extruder; the app reads
+            // it from this snapshot.
+            if (self->impl().get_printer_type() == MoonrakerClientMock::PrinterType::SNAPMAKER_U1) {
                 for (int head = 0; head < 4; ++head) {
                     const std::string name =
                         head == 0 ? std::string("extruder") : "extruder" + std::to_string(head);
                     if (objects.contains(name)) {
-                        const auto [diameter, volume_type] = self->nozzle_properties(head);
-                        status_obj[name]["nozzle_diameter"] = diameter;
-                        status_obj[name]["nozzle_volume_type"] = volume_type;
+                        const auto fitted = self->impl().fitted_nozzle(head);
+                        status_obj[name]["nozzle_diameter"] = fitted.diameter_mm;
+                        status_obj[name]["nozzle_volume_type"] = fitted.volume_type;
                     }
                 }
             }
@@ -909,11 +1011,14 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
                     {"position", {0.0, 0.0, 0.0, 0.0}},
                     {"axis_minimum", mock_internal::toolhead_axis_minimum(persona)},
                     {"axis_maximum", mock_internal::toolhead_axis_maximum(persona)},
-                    {"homed_axes", self->get_homed_axes()},
-                    {"extruder", self->toolhead_extruder()},
+                    {"homed_axes", self->impl().get_homed_axes()},
+                    {"extruder", self->impl().toolhead_extruder()},
                     {"print_time", 0.0},
                     {"estimated_print_time", 0.0},
-                    {"extruder", "extruder"}};
+                    {"extruder",
+                     self->impl().is_mock_toolchanger() && self->impl().toolchanger_tool() > 0
+                         ? "extruder" + std::to_string(self->impl().toolchanger_tool())
+                         : std::string("extruder")}};
             }
 
             // virtual_sdcard
@@ -926,7 +1031,7 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
 
             // fan (part cooling fan)
             if (objects.contains("fan")) {
-                status_obj["fan"] = mock_internal::part_fan_status(0.0);
+                status_obj["fan"] = mock_internal::tach_fan_status(0.0);
             }
 
             // Print-start / state macros — the discovery sequence subscribes to
@@ -938,6 +1043,12 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
             }
             if (objects.contains("gcode_macro START_PRINT")) {
                 status_obj["gcode_macro START_PRINT"] = {{"preparation_done", false}};
+            }
+            const json material_zoffset = self->impl().material_zoffset_status_json();
+            for (const auto& [name, value] : material_zoffset.items()) {
+                if (objects.contains(name)) {
+                    status_obj[name] = value;
+                }
             }
             if (objects.contains("gcode_macro _HELIX_STATE")) {
                 status_obj["gcode_macro _HELIX_STATE"] = {{"print_started", false}};
@@ -953,21 +1064,37 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
             }
 
             // OpenAMS (HELIX_MOCK_AMS=openams): the subscribe snapshot.
-            if (objects.contains("oams_manager") && self->is_mock_openams()) {
-                status_obj["oams_manager"] = self->openams_status_json();
+            if (objects.contains("oams_manager") && self->impl().is_mock_openams()) {
+                status_obj["oams_manager"] = self->impl().openams_status_json();
             }
-            if (objects.contains("lane_status") && self->is_mock_lane_status()) {
-                status_obj["lane_status"] = self->lane_status_json();
+            if (objects.contains("lane_status") && self->impl().is_mock_lane_status()) {
+                status_obj["lane_status"] = self->impl().lane_status_json();
             }
-            self->merge_mock_ams_hardware_status(status_obj, &objects);
+            if (objects.contains(MoonrakerClientMock::Impl::kMockLaneTagsObject) &&
+                self->impl().is_mock_lane_status()) {
+                status_obj[MoonrakerClientMock::Impl::kMockLaneTagsObject] =
+                    self->impl().lane_tags_json();
+            }
+            if (const json* mmu_fields = helix::json_util::find_member(objects, "mmu")) {
+                self->impl().set_happy_hare_subscribed_fields(*mmu_fields);
+            }
+            self->impl().merge_mock_ams_hardware_status(status_obj, &objects);
             // multiACE on a U1: both feeder sides at rest, so the backend's
-            // first frame carries each head's channel state and Auto loading.
-            if (self->is_mock_multiace()) {
+            // first frame carries each head's channel state and Auto loading, and
+            // the ACE units with them, so the backend reports every unit at once.
+            if (self->impl().is_mock_multiace()) {
+                if (objects.contains("ace")) {
+                    status_obj["ace"] = self->impl().multiace_status_json();
+                }
+                if (objects.contains("print_task_config")) {
+                    status_obj["print_task_config"] =
+                        self->impl().multiace_print_task_config_json();
+                }
                 if (objects.contains("filament_feed left")) {
-                    status_obj["filament_feed left"] = self->u1_feed_side_json(0);
+                    status_obj["filament_feed left"] = self->impl().u1_feed_side_json(0);
                 }
                 if (objects.contains("filament_feed right")) {
-                    status_obj["filament_feed right"] = self->u1_feed_side_json(2);
+                    status_obj["filament_feed right"] = self->impl().u1_feed_side_json(2);
                 }
             }
 
@@ -975,19 +1102,19 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
             // the objects this variant actually ships, so a consumer that reads
             // the wrong schema finds nothing rather than a convenient default.
             if (objects.contains("medusahc")) {
-                if (auto medusa = self->medusa_status_json(); !medusa.empty()) {
+                if (auto medusa = self->impl().medusa_status_json(); !medusa.empty()) {
                     status_obj["medusahc"] = medusa;
                 }
             }
-            const auto medusa_macros = self->medusa_macro_status_json();
+            const auto medusa_macros = self->impl().medusa_macro_status_json();
             for (const auto& [name, value] : medusa_macros.items()) {
                 if (objects.contains(name)) {
                     status_obj[name] = value;
                 }
             }
             // INDX (HELIX_MOCK_AMS=indx): only the objects asked for.
-            if (self->is_mock_indx()) {
-                const auto indx = self->indx_status_json();
+            if (self->impl().is_mock_indx()) {
+                const auto indx = self->impl().indx_status_json();
                 for (const auto& [name, value] : indx.items()) {
                     if (objects.contains(name)) {
                         status_obj[name] = value;
@@ -997,38 +1124,49 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
             // Z-Mod's colour registry (creator5_zmod persona) and IFS state
             // (HELIX_MOCK_AMS=ifs-jacker).
             if (objects.contains("zmod_color")) {
-                status_obj["zmod_color"] = self->zmod_color_status();
+                status_obj["zmod_color"] = self->impl().zmod_color_status();
             }
             if (objects.contains("zmod_ifs")) {
-                if (auto ifs = self->zmod_ifs_status(); !ifs.empty()) {
+                if (auto ifs = self->impl().zmod_ifs_status(); !ifs.empty()) {
                     status_obj["zmod_ifs"] = std::move(ifs);
                 }
             }
             // Stock FlashForge driver-latch pins (creator5_zmod persona).
             for (const char* pin : {"output_pin enable_pin_tmc_x", "output_pin enable_pin_tmc_y"}) {
                 if (objects.contains(pin)) {
-                    if (auto st = self->pa_latch_pin_status(pin); !st.empty()) {
+                    if (auto st = self->impl().pa_latch_pin_status(pin); !st.empty()) {
                         status_obj[pin] = st;
                     }
                 }
             }
             // The U1 defect_detection module's stored config.
             if (objects.contains("defect_detection")) {
-                if (auto dd = self->defect_detection_status(); !dd.empty()) {
+                if (auto dd = self->impl().defect_detection_status(); !dd.empty()) {
                     status_obj["defect_detection"] = dd;
+                }
+            }
+            // The ff-vds module's chambers (HELIX_MOCK_FF_VDS).
+            if (objects.contains("ff_vds")) {
+                if (auto vds = self->impl().ff_vds_status(); !vds.empty()) {
+                    status_obj["ff_vds"] = vds;
                 }
             }
             // The U1 top module's purifier, which reports the top fitted.
             if (objects.contains("purifier")) {
-                if (auto purifier = self->purifier_status(); !purifier.empty()) {
+                if (auto purifier = self->impl().purifier_status(); !purifier.empty()) {
                     status_obj["purifier"] = purifier;
+                }
+            }
+            if (objects.contains("stepper_resonance_calibrate")) {
+                if (auto ps = self->impl().phase_stepping_status(); !ps.empty()) {
+                    status_obj["stepper_resonance_calibrate"] = ps;
                 }
             }
             for (auto it = objects.begin(); it != objects.end(); ++it) {
                 if (it.key() != "pin_watch" && it.key().rfind("pin_watch ", 0) != 0) {
                     continue;
                 }
-                if (auto pw = self->pin_watch_status_json(); !pw.empty()) {
+                if (auto pw = self->impl().pin_watch_status_json(); !pw.empty()) {
                     status_obj[it.key()] = pw;
                 }
             }
@@ -1051,9 +1189,9 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
                         it.key().substr(it.key().find(' ') + 1));
                     // The K2 Plus's toolhead switch follows the loaded bay.
                     const bool detected = it.key() == "filament_switch_sensor filament_sensor" &&
-                                                  self->get_printer_type() ==
+                                                  self->impl().get_printer_type() ==
                                                       helix::mock::PrinterType::CREALITY_K2_PLUS
-                                              ? self->cfs_toolhead_filament_detected()
+                                              ? self->impl().cfs_toolhead_filament_detected()
                                               : env.filament_detected;
                     status_obj[it.key()] = {{"filament_detected", detected},
                                             {"enabled", env.enabled},
@@ -1085,9 +1223,9 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
                     tool_names.push_back(name);
                 }
                 // Beside a MedusaHC, pin_watch keeps tool_number on the docks' tool.
-                const int tool_number = self->is_mock_medusahc()
-                                            ? self->sync_medusa_toolchanger_tool()
-                                            : self->toolchanger_tool();
+                const int tool_number = self->impl().is_mock_medusahc()
+                                            ? self->impl().sync_medusa_toolchanger_tool()
+                                            : self->impl().toolchanger_tool();
                 status_obj["toolchanger"] = {{"status", "ready"},
                                              {"tool_number", tool_number},
                                              {"tool_numbers", tool_numbers},
@@ -1125,11 +1263,13 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
                         // in the session must be reflected
                         // here, or a reconnect would
                         // silently revert what the user set.
-                        {"gcode_x_offset", self->tool_offset(tool_number, helix::Axis::X)},
-                        {"gcode_y_offset", self->tool_offset(tool_number, helix::Axis::Y)},
-                        {"gcode_z_offset", self->tool_offset(tool_number, helix::Axis::Z)},
+                        {"gcode_x_offset", self->impl().tool_offset(tool_number, helix::Axis::X)},
+                        {"gcode_y_offset", self->impl().tool_offset(tool_number, helix::Axis::Y)},
+                        {"gcode_z_offset", self->impl().tool_offset(tool_number, helix::Axis::Z)},
                         {"extruder", extruder_for_tool},
-                        {"fan", "fan"}};
+                        {"fan", self->impl().has_toolchanger_tool_fans()
+                                    ? mock_internal::toolchanger_part_fan(tool_number)
+                                    : std::string("fan")}};
                 }
             }
 
@@ -1147,7 +1287,7 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
 
             // stepper_enable (for motor state)
             if (objects.contains("stepper_enable")) {
-                bool enabled = self->are_motors_enabled();
+                bool enabled = self->impl().are_motors_enabled();
                 status_obj["stepper_enable"] = {{"steppers",
                                                  {{"stepper_x", enabled},
                                                   {"stepper_y", enabled},
@@ -1158,11 +1298,11 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
             // idle_timeout (for activity state)
             if (objects.contains("idle_timeout")) {
                 std::string idle_state;
-                auto phase = self->get_print_phase();
+                auto phase = self->impl().get_print_phase();
                 if (phase == MoonrakerClientMock::MockPrintPhase::PRINTING ||
                     phase == MoonrakerClientMock::MockPrintPhase::PREHEAT) {
                     idle_state = "Printing";
-                } else if (self->is_idle_timeout_triggered()) {
+                } else if (self->impl().is_idle_timeout_triggered()) {
                     idle_state = "Idle";
                 } else {
                     idle_state = "Ready";
@@ -1179,22 +1319,29 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
 
             // display_status (for progress/message display)
             if (objects.contains("display_status")) {
-                status_obj["display_status"] = {{"progress", 0.0},
-                                                {"message", self->current_display_message()}};
+                status_obj["display_status"] = {
+                    {"progress", 0.0}, {"message", self->impl().current_display_message()}};
             }
 
             // LED effect objects (for tracking enabled state)
             append_led_effect_status(status_obj, objects, self);
 
             // HELIX_MOCK_SKIP_WRAPPERS: the skip flags and leveling `applied`.
-            const json wrapper_status = self->skip_wrapper_status();
+            const json wrapper_status = self->impl().skip_wrapper_status();
             for (const auto& [name, status] : wrapper_status.items()) {
                 if (objects.contains(name)) {
                     status_obj[name] = status;
                 }
             }
-            const json layer_pause_status = self->layer_pause_status();
+            const json layer_pause_status = self->impl().layer_pause_status();
             for (const auto& [name, status] : layer_pause_status.items()) {
+                if (objects.contains(name)) {
+                    status_obj[name] = status;
+                }
+            }
+            // Held in a local: items() over the returned temporary would outlive it.
+            const json led_idle_status = self->impl().led_idle_status();
+            for (const auto& [name, status] : led_idle_status.items()) {
                 if (objects.contains(name)) {
                     status_obj[name] = status;
                 }
@@ -1223,7 +1370,7 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
                         // Same kinematics the config payload reports, so a
                         // settings reader (belt hardware detect) and a config
                         // reader (bed moves detection) see the same machine.
-                        {"kinematics", self->kinematics()}}},
+                        {"kinematics", self->impl().kinematics()}}},
                       {"stepper_x",
                        {{"position_min", axis_min.x},
                         {"position_max", axis_max.x},
@@ -1237,9 +1384,9 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
                       {"stepper_z",
                        {{"position_min", axis_min.z},
                         {"position_max", axis_max.z},
-                        {"position_endstop", 235.0}}},
+                        {"position_endstop", self->impl().stepper_z_position_endstop()}}},
                       {"extruder", extruder_settings2},
-                      {"resonance_tester", self->resonance_tester_settings()},
+                      {"resonance_tester", self->impl().resonance_tester_settings()},
                       {"heater_bed",
                        {{"min_temp", 0.0},
                         {"max_temp", 120.0},
@@ -1250,14 +1397,14 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
                     // config section contains raw Klipper config keys (used for sensor discovery)
                     {"config", [&]() {
                          json cfg = get_mock_accel_config();
-                         cfg["printer"] = {{"kinematics", self->kinematics()}};
-                         if (self->is_input_shaper_configured()) {
-                             cfg["input_shaper"] = self->build_input_shaper_config();
+                         cfg["printer"] = {{"kinematics", self->impl().kinematics()}};
+                         if (self->impl().is_input_shaper_configured()) {
+                             cfg["input_shaper"] = self->impl().build_input_shaper_config();
                          }
                          cfg.merge_patch(led_effect_configfile_sections(self));
                          // Gcode macro templates for param detection testing
                          cfg.merge_patch(get_mock_gcode_macro_config());
-                         cfg.merge_patch(get_mock_probe_config(self->get_printer_type()));
+                         cfg.merge_patch(get_mock_probe_config(self->impl().get_printer_type()));
                          return cfg;
                      }()}};
 
@@ -1268,11 +1415,13 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
                 // Klipper lists every gcode_macro in settings too, with its gcode
                 // text; the macro call-graph analyzers read them from there.
                 status_obj["configfile"]["settings"].merge_patch(get_mock_gcode_macro_config());
-                const json skip_sections = self->skip_wrapper_sections();
+                const json skip_sections = self->impl().skip_wrapper_sections();
                 status_obj["configfile"]["settings"].merge_patch(skip_sections);
+                status_obj["configfile"]["settings"].merge_patch(
+                    self->impl().awd_stepper_sections());
                 status_obj["configfile"]["config"].merge_patch(skip_sections);
                 status_obj["configfile"]["config"].merge_patch(chamber_sections);
-                for (const auto& [name, settings] : self->extra_config_settings().items()) {
+                for (const auto& [name, settings] : self->impl().extra_config_settings().items()) {
                     status_obj["configfile"]["settings"][name] = settings;
                 }
                 const json toolchanger_sections = toolchanger_configfile_sections(self);
@@ -1285,25 +1434,29 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
                 status_obj["configfile"]["config"].merge_patch(pa_adjust_configfile_sections(self));
                 status_obj["configfile"]["settings"].merge_patch(
                     pa_adjust_configfile_sections(self));
-                const json reforge_sections = self->reforge_afc_config_sections();
+                const json reforge_sections = self->impl().reforge_afc_config_sections();
                 status_obj["configfile"]["settings"].merge_patch(reforge_sections);
                 status_obj["configfile"]["config"].merge_patch(reforge_sections);
+                const json afc_sections = self->impl().afc_rig_config_sections();
+                status_obj["configfile"]["settings"].merge_patch(afc_sections);
+                status_obj["configfile"]["config"].merge_patch(afc_sections);
                 status_obj["configfile"]["settings"].merge_patch(
-                    self->happy_hare_config_sections());
+                    self->impl().happy_hare_config_sections());
 
                 // Whether a SAVE_CONFIG is owed, and for what. Klipper publishes
                 // these on configfile itself, not under settings/config, and
                 // anything routed through configfile.set() - here
                 // SAVE_TOOL_PARAMETER - sets them.
-                status_obj["configfile"]["save_config_pending"] = self->save_config_pending();
+                status_obj["configfile"]["save_config_pending"] =
+                    self->impl().save_config_pending();
                 status_obj["configfile"]["save_config_pending_items"] =
-                    self->save_config_pending_items();
+                    self->impl().save_config_pending_items();
             }
 
             // Chamber backend diagnostics + filter pin initial state (e.g.
             // dragonbreath trio via HELIX_MOCK_OBJECTS), limited to the
             // objects this subscription asked for.
-            self->append_chamber_backend_status(status_obj, 0.0, &objects);
+            self->impl().append_chamber_backend_status(status_obj, 0.0, &objects);
         }
 
         if (success_cb) {
@@ -1337,8 +1490,13 @@ json mock_probe_status(helix::mock::PrinterType type) {
     if (probe_type == "cartographer") {
         const json mode = {
             {"current_model", "default"}, {"models", "default"}, {"last_z_result", nullptr}};
+        // Scan only unless HELIX_MOCK_CARTOGRAPHER_TOUCH=1 loads a touch model: a touch
+        // model means the printer sets Z by touch, which drops the Z offset step.
+        const bool touch = helix::env_flag("HELIX_MOCK_CARTOGRAPHER_TOUCH");
+        const json no_touch = {
+            {"current_model", "none"}, {"models", ""}, {"last_z_result", nullptr}};
         st["cartographer"] = {{"scan", mode},
-                              {"touch", mode},
+                              {"touch", touch ? mode : no_touch},
                               {"mcu", {{"last_sample", nullptr}, {"constants", nullptr}}}};
         st["probe"] = {{"name", "cartographer"},
                        {"last_query", 0},

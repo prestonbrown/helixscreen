@@ -9,10 +9,8 @@
 
 #include "../catch_amalgamated.hpp"
 
-// ============================================================================
 // ColorTransform::select_flush_region — the slice of a flush's px_map the LUT
 // walk must cover (prestonbrown/helixscreen#1592)
-// ============================================================================
 
 namespace {
 

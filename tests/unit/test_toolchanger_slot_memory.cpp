@@ -36,8 +36,8 @@
 #include "filament_slot_override_store.h"
 #include "lane_source_store.h"
 #include "moonraker_api_mock.h"
-#include "moonraker_client_mock.h"
 #include "printer_state.h"
+#include "spool_remaining_format.h"
 #include "test_helpers/registered_backend.h"
 #include "test_helpers/seeded_override.h"
 
@@ -102,12 +102,11 @@ class SlotMemoryHelper : public helix::AmsBackendToolChanger {
 
 /// Redirects the local override cache for the test's lifetime.
 ///
-/// NOT the same as TmpCacheDir in test_filament_slot_override_store.cpp: that
-/// one pairs with FilamentSlotOverrideStoreTestAccess::set_cache_directory(),
-/// which needs the store object. Here the store lives inside the backend and is
-/// built by additional_start_checks(), so the only reachable lever is the
-/// HELIX_CONFIG_DIR env var that get_user_config_dir() reads. Without this the
-/// store's cache write lands in the developer's real ~/.helixscreen.
+/// The store lives inside the backend and is built by
+/// additional_start_checks(), so the case holds no store to redirect, and the
+/// reachable lever is the HELIX_CONFIG_DIR env var that get_user_config_dir()
+/// reads. Without this the store's cache write lands in the developer's real
+/// ~/.helixscreen.
 struct ScopedCacheDir {
     std::filesystem::path path;
     std::string previous;
@@ -270,6 +269,26 @@ TEST_CASE("A clear without a preceding commit still drops the record",
     CHECK(slot.remaining_weight_g == -1);
 }
 
+TEST_CASE("Clear Spool forgets how a tool's multi-color filament runs",
+          "[ams][toolchanger][slot_memory][1661]") {
+    helix::test::RegisteredBackend<SlotMemoryHelper> h_reg(4);
+    SlotMemoryHelper& h = *h_reg;
+    helix::SlotInfo picked = blue_petg();
+    picked.spoolman_id = 0;
+    picked.multi_color_hexes = "1E5AA8,FFFFFF";
+    picked.color_mode = "gradient";
+    helix::test::edit_slot_as_user(h, 1, picked);
+    REQUIRE_FALSE(h.get_slot_info(1).multi_color_hexes.empty());
+    REQUIRE(h.get_slot_info(1).color_mode == "gradient");
+
+    h.clear_slot_override(1);
+
+    // A mode without its colors would draw a one-color spool as a gradient.
+    auto slot = h.get_slot_info(1);
+    CHECK(slot.multi_color_hexes.empty());
+    CHECK(slot.color_mode.empty());
+}
+
 TEST_CASE("A status frame does not undo the user's edit", "[ams][toolchanger][slot_memory]") {
     helix::test::RegisteredBackend<SlotMemoryHelper> h_reg(4);
     SlotMemoryHelper& h = *h_reg;
@@ -334,17 +353,18 @@ TEST_CASE("An edit that also remaps a tool keeps both", "[ams][toolchanger][slot
     helix::test::edit_slot_as_user(h, 1, info);
     helix::test::spool_states(h, 1, blue_petg_spool());
 
+    // One script: T3 parks on the spare 1000 while T1 takes 3, then takes 1.
     REQUIRE(h.sent().size() == 1);
-    CHECK(h.sent()[0] == "ASSIGN_TOOL TOOL=\"tool T1\" N=3");
+    CHECK(h.sent()[0] == "ASSIGN_TOOL TOOL=\"tool T3\" N=1000\n"
+                         "ASSIGN_TOOL TOOL=\"tool T1\" N=3\n"
+                         "ASSIGN_TOOL TOOL=\"tool T3\" N=1");
 
     h.set_tools(4);
     CHECK(h.get_slot_info(1).color_rgb == 0x1E5AA8);
     CHECK(h.get_slot_info(1).material == "PETG");
 }
 
-// ============================================================================
 // A slot write reaches AmsState's slot subjects
-// ============================================================================
 
 namespace {
 
@@ -401,7 +421,7 @@ TEST_CASE_METHOD(PublishedToolChanger, "a meter tick on a tool changer reaches t
     REQUIRE(h.is_filament_loaded());
     REQUIRE(h.get_current_slot() == 0);
     REQUIRE(lv_subject_get_int(ams.get_slot_fill_subject(0)) == 50);
-    REQUIRE(std::string(lv_subject_get_string(ams.get_current_weight_text_subject())) == "500g");
+    REQUIRE(std::string(lv_subject_get_string(ams.get_current_weight_text_subject())) == "50%");
 
     helix::AmsSlotSink sink(0, 0);
     sink.snapshot(0.0F);
@@ -416,10 +436,9 @@ TEST_CASE_METHOD(PublishedToolChanger, "a meter tick on a tool changer reaches t
     CHECK(lv_subject_get_int(ams.get_slot_fill_subject(0)) == metered.display_fill_pct());
     CHECK(std::string(lv_subject_get_string(ams.get_slot_remaining_subject(0))) ==
           metered.remaining_length_display());
-    char loaded_weight[32];
-    snprintf(loaded_weight, sizeof(loaded_weight), "%.0fg", metered.remaining_weight_g);
+    // The loaded card's narrow line: the percent alone.
     CHECK(std::string(lv_subject_get_string(ams.get_current_weight_text_subject())) ==
-          loaded_weight);
+          helix::format_spool_remaining_short(metered.remaining_weight_g, metered.total_weight_g));
 }
 
 TEST_CASE_METHOD(PublishedToolChanger,
@@ -450,9 +469,7 @@ TEST_CASE_METHOD(PublishedToolChanger,
     CHECK(std::string(lv_subject_get_string(ams.get_slot_material_subject(1))) == "PETG");
 }
 
-// ============================================================================
 // Moonraker round-trip
-// ============================================================================
 //
 // The tests above run with a null API on purpose: they pin the re-layering,
 // which is where the wipe was. They cannot see whether anything reaches
@@ -622,9 +639,7 @@ TEST_CASE("Starting with a live API does not deadlock",
     helix::ui::UpdateQueue::instance().drain();
 }
 
-// ============================================================================
 // A lane whose only identity is its Spoolman record
-// ============================================================================
 //
 // No stored override describes such a lane, so every place the backend lays its
 // lanes onto freshly built slots has to paint it whether or not overrides_

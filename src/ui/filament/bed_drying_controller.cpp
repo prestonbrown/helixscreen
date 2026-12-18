@@ -16,7 +16,11 @@
 #include "lvgl.h"
 #include "motion_presets.h"
 #include "panel_widget_manager.h"
+#include "printer_discovery.h"
+#include "printer_network_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
+#include "printer_temperature_state.h"
 #include "settings_manager.h"
 #include "spdlog/spdlog.h"
 #include "temperature_controller.h"
@@ -185,12 +189,16 @@ void BedDryingController::cancel_timer() {
     timer_ = nullptr;
 }
 
-std::optional<bool> BedDryingController::toolhead_loaded() const {
+std::optional<bool> current_toolhead_loaded() {
     const auto& fsm = FilamentSensorManager::instance();
     lv_subject_t* ams_loaded = AmsState::instance().get_filament_loaded_subject();
     return toolhead_loaded_from(sensor_answer(fsm, FilamentSensorRole::TOOLHEAD),
                                 sensor_answer(fsm, FilamentSensorRole::RUNOUT),
                                 ams_loaded && lv_subject_get_int(ams_loaded) != 0);
+}
+
+std::optional<bool> BedDryingController::toolhead_loaded() const {
+    return current_toolhead_loaded();
 }
 
 int BedDryingController::bed_temp_for(const Material& material) const {
@@ -245,8 +253,11 @@ BedDryingController::State BedDryingController::state() const {
 }
 
 void BedDryingController::set_latch(bool on) {
-    state_.print_state().set_spool_latch(on, on && tc_ ? tc_->chamber_dryer_tokens()
-                                                       : std::vector<std::string>{});
+    std::vector<std::string> tokens;
+    if (on && tc_) {
+        tokens = tc_->chamber_dryer_tokens();
+    }
+    state_.print_state().set_spool_latch(on, std::move(tokens));
 }
 
 void BedDryingController::restore() {

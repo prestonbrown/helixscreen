@@ -20,6 +20,8 @@
 
 #pragma once
 
+#include "ui_sensor_rows.h"
+
 #include "core/observer_guard.h"
 #include "core/static_panel_registry.h"
 #include "core/subject.h"
@@ -36,73 +38,36 @@
 namespace helix::settings {
 
 /**
- * @brief The row subjects of one Settings > Sensors section.
+ * @brief One Settings > Sensors section: SensorRows filled from a SensorManager.
  *
- * Owns sensor_<slug>_row_<field>_<i> for every row it has ever shown, plus
- * sensor_<slug>_row_count. Subjects grow on demand and are never shrunk while
- * the section lives, so a `<repeat>` rebuild never binds a dead subject; they
- * register with the SubjectManager passed in and deinit with it, which must
- * therefore be destroyed before this section.
- *
- * Edits arrive from sensor_row's callbacks with user_data "<slug>:<i>" and go to
- * the section of that slug: a role pick maps the option index through the
- * manager's offered_roles(), never by enum value.
+ * The slug is the manager's settings_section(). A role pick maps the option index through
+ * the manager's offered_roles(), never by enum value.
  */
-class SensorRowSection {
+class SensorRowSection : public SensorRows {
   public:
     SensorRowSection(sensors::SensorManager& manager, SubjectManager& subjects);
-    ~SensorRowSection();
-    SensorRowSection(const SensorRowSection&) = delete;
-    SensorRowSection& operator=(const SensorRowSection&) = delete;
 
-    [[nodiscard]] const std::string& slug() const {
-        return slug_;
-    }
     [[nodiscard]] sensors::SensorManager& manager() const {
         return *manager_;
     }
 
-    /// Write every listed sensor of @p manager into the row subjects, growing
-    /// them first, then set the row count.
+    /// Write every listed sensor of @p manager into the row subjects.
     void fill(const sensors::SensorManager& manager);
 
-    /// Rows the last fill() listed.
-    [[nodiscard]] size_t row_count() const {
-        return slots_.size();
-    }
-
-    /// The user picked option @p option in row @p row's role dropdown.
-    void pick_role(size_t row, int option);
-    /// The user flipped row @p row's toggle (Enabled or Invert, per the row).
-    void set_toggle(size_t row, bool on);
+    void pick_role(size_t row, int option) override;
+    void set_toggle(size_t row, bool on) override;
 
     /// Refill on every revision of the manager, then call @p after_fill;
     /// stop() ends it.
     void watch(std::function<void()> after_fill);
     void stop();
 
-    /// The live section for @p slug, or nullptr.
-    [[nodiscard]] static SensorRowSection* find(const std::string& slug);
-
   private:
-    struct Row;
-    struct Slot {
-        std::string klipper_name;
-        sensors::RowToggle toggle = sensors::RowToggle::None;
-    };
-
-    void grow(size_t rows);
     /// Whether a revision can have changed what the rows show: always for a
     /// manager whose rows show readings, else only when its entries changed.
     [[nodiscard]] bool rows_may_have_changed() const;
 
     sensors::SensorManager* manager_;
-    SubjectManager& subjects_;
-    std::string slug_;
-    std::string count_id_;
-    helix::Subject count_{};
-    std::vector<std::unique_ptr<Row>> rows_;
-    std::vector<Slot> slots_;
     std::vector<sensors::SensorEntry> filled_entries_; ///< entries the last fill() read
     ObserverGuard revision_observer_;
     std::function<void()> after_fill_;
@@ -180,5 +145,21 @@ struct ChamberAssignmentLabels;
 
 /// Translated labels both chamber assignment dropdowns are built from.
 ChamberAssignmentLabels chamber_assignment_labels();
+
+/// What a row's role pick runs, on the screen and from a browser: option @p option of
+/// @p manager's offered roles for @p klipper_name, saved. False, changing nothing, for an
+/// option the manager does not offer or the role the sensor already holds.
+bool apply_sensor_role(sensors::SensorManager& manager, const std::string& klipper_name,
+                       int option);
+
+/// What a row's toggle runs: enables the sensor or inverts it, as @p toggle says, saved.
+void apply_sensor_toggle(sensors::SensorManager& manager, const std::string& klipper_name,
+                         sensors::RowToggle toggle, bool on);
+
+/// What the switch sensors' Enable Monitoring switch runs.
+void apply_filament_monitoring(bool on);
+
+/// What the inputs' "Warn if a door is open" switch runs.
+void apply_door_check(bool on);
 
 } // namespace helix::settings

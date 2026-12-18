@@ -4,8 +4,6 @@
 /**
  * @file ui_print_start_controller.cpp
  * @brief Controller for print initiation workflow
- *
- * Extracted from ui_panel_print_select.cpp to separate print start concerns.
  */
 
 #include "ui_print_start_controller.h"
@@ -13,9 +11,11 @@
 #include "ui_bed_drying_modal.h"
 #include "ui_error_reporting.h"
 #include "ui_event_safety.h"
+#include "ui_gcode_viewer.h"
 #include "ui_modal.h"
 #include "ui_nav.h"
 #include "ui_panel_print_status.h"
+#include "ui_print_gate_choice_modal.h"
 #include "ui_print_preparation_manager.h"
 #include "ui_print_select_detail_view.h"
 
@@ -27,8 +27,8 @@
 #include "app_globals.h"
 #include "config.h"
 #include "core/data_root_resolver.h"
+#include "core/file_io.h"
 #include "core/observer_factory.h"
-#include "core/text_io.h"
 #include "core/update_queue.h"
 #include "filament_sensor_manager.h"
 #include "helix_fs.h"
@@ -36,11 +36,16 @@
 #include "input_sensor_manager.h"
 #include "json_utils.h"
 #include "lvgl.h"
+#include "material_z_offset_state.h"
 #include "pre_start_exclude.h"
 #include "print_3mf.h"
 #include "print_job_ref.h"
+#include "printer_discovery.h"
+#include "printer_network_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "system/helix_paths.h"
+#include "timelapse_state.h"
 #include "tool_state.h"
 
 #include <spdlog/spdlog.h>
@@ -58,9 +63,7 @@ namespace helix::ui {
 namespace tio = helix::text_io;
 namespace hfs = helix::fs;
 
-// ============================================================================
 // Constructor / Destructor
-// ============================================================================
 
 PrintStartController::PrintStartController(PrinterState& printer_state, IMoonrakerAPI* api)
     : printer_state_(printer_state), api_(api), gate_list_(helix::default_print_start_gates()) {
@@ -74,11 +77,11 @@ PrintStartController::~PrintStartController() {
     if (owns_restore_observers()) {
         const auto& saved = AmsState::instance().pending_tool_map_restore();
         spdlog::warn("[PrintStartController] Destroyed with pending remap restore "
-                     "({} tools on backend {}) — this controller will not restore it",
-                     saved.mapping.size(), saved.backend_index);
+                     "({} tools) — this controller will not restore it",
+                     saved.mapping.size());
     }
 
-    // Clear observers before modal cleanup. All four must be reset here, not
+    // Clear observers before modal cleanup. All five must be reset here, not
     // just the print-state one: each holds a context pointing at this object,
     // and the klippy/AMS guards stay armed across a whole deferred-restore wait
     // (ObserverGuard, never release() — #579).
@@ -99,9 +102,7 @@ PrintStartController::~PrintStartController() {
     spdlog::trace("[PrintStartController] Destroyed");
 }
 
-// ============================================================================
 // Setup
-// ============================================================================
 
 void PrintStartController::set_api(IMoonrakerAPI* api) {
     api_ = api;
@@ -150,9 +151,7 @@ bool PrintStartController::is_ready() const {
     return !filename_.empty() && (detail_view_ != nullptr || prep_manager_ != nullptr);
 }
 
-// ============================================================================
 // Print Initiation
-// ============================================================================
 
 void PrintStartController::initiate() {
     // Safety: reject print starts during startup grace period.
@@ -180,29 +179,29 @@ void PrintStartController::initiate() {
         lv_subject_set_int(can_print_subject_, 0);
     }
 
-    // Check if a print is already active before allowing a new one to start
-    if (!printer_state_.print_state().can_start_new_print()) {
-        // RAW_PRINT_STATE_OK: the preparing axis is carried separately here by
-        // can_start_new_print(); this arm asks only what the printer reports.
-        PrintJobState current_state = printer_state_.print_state().get_print_job_state();
-        const char* state_str = print_job_state_to_string(current_state);
-        NOTIFY_ERROR(lv_tr("Cannot start print: printer is {}"), state_str);
-        spdlog::warn("[PrintStartController] Attempted to start print while printer is in {} state",
-                     state_str);
+    if (refuse_while_printer_busy()) {
         end_without_print();
         return;
     }
 
-    // Ordered pre-print gate pipeline: insufficient spool weight, bypass
-    // engaged on a lane print, unaccounted toolhead filament, required
-    // filament present, unresolved tools, material compatibility. Each
-    // warning dialog drives its own continuation (proceed resumes at the next
-    // gate with a freshly gathered context).
+    // This start supersedes a reprint still waiting on its file checks or on
+    // a gate dialog: two starts must not race to the printer from one
+    // controller.
+    abandon_pending_reprint();
+    end_live_reprint_gates();
+    timelapse_choice_.reset();
+
+    // Ordered pre-print gate pipeline (helix::default_print_start_gates()):
+    // printer-stopping command, fit, mixed-temperature materials, insufficient
+    // spool weight, insufficient lane weight, bypass engaged on a lane print,
+    // unaccounted toolhead filament, required filament present, unresolved
+    // tools, material compatibility, door open, outer wall speed, timelapse
+    // frames. Each warning dialog drives its own continuation (proceed resumes
+    // at the next gate with a freshly gathered context).
     run_gates_from(0);
 }
 
 void PrintStartController::execute_print_start() {
-    // OPTIMISTIC UI: Disable button immediately to prevent double-clicks
     if (can_print_subject_) {
         lv_subject_set_int(can_print_subject_, 0);
     }
@@ -237,12 +236,23 @@ void PrintStartController::execute_print_start() {
     // print start takes the map, these are what decide this print.
     helix::PrintStartParams start_params = print_start_params();
 
+    // With Z offset by material on, the start macro applies the material this
+    // file prints most of, rather than the slicer's first filament.
+    std::string primary_material;
+    if (helix::material_zoffset::MaterialZOffsetState::instance().active()) {
+        const helix::PrintStartContext facts = gather_print_start_context();
+        if (facts.metadata) {
+            primary_material = helix::material_zoffset::primary_material_for_file(
+                *facts.metadata, facts.tool_grams,
+                printer_state_.get_discovery().filament_diameter_mm());
+        }
+    }
+
     // Timelapse application lives SOLELY in
     // PrintPreparationManager::start_print(), which dispatches the timelapse
     // RuntimeCommand in BOTH directions (on/off). Writing it here too would
     // double-write on print start (#1094).
 
-    // Capture callbacks for use in lambdas
     auto on_started = on_print_started_;
     auto on_cancelled = on_print_cancelled_;
     auto update_button = update_print_button_;
@@ -260,9 +270,13 @@ void PrintStartController::execute_print_start() {
     // the background-thread completion chain cannot dangle.
     PrinterState* ps = &printer_state_;
 
+    const std::optional<helix::GateChoice> timelapse_choice = timelapse_choice_;
+    timelapse_choice_.reset();
+
     auto start_now = [this, ps, prep_manager, filename_to_print, path = path_, thumbnail_path,
                       on_started, on_cancelled, update_button, show_detail, exclude_picks,
-                      scan_key = file_scan_key(), start_params]() {
+                      scan_key = file_scan_key(), start_params, primary_material,
+                      timelapse_choice]() {
         // Navigate to print status panel IMMEDIATELY (optimistic navigation)
         // The busy overlay will show on top during download/upload operations.
         // On failure, we'll navigate back to the detail overlay.
@@ -281,6 +295,19 @@ void PrintStartController::execute_print_start() {
             navigate_to_print_status_();
         }
 
+        helix::material_zoffset::MaterialZOffsetState::instance().note_screen_start(
+            api_, primary_material, gcode::join_gcode_path(path, filename_to_print));
+
+        if (timelapse_choice == helix::GateChoice::TimelapseOff && api_) {
+            // Owed before the start sends enabled=False, so the flag comes back
+            // at this print's end even across a restart.
+            helix::TimelapseState::instance().begin_print_without_timelapse(
+                api_->timelapse(), printer_state_.print_state().get_print_lifecycle_subject(),
+                printer_state_.get_subjects_lifetime());
+            prep_manager->force_start_option_off("timelapse");
+        }
+        const bool hyperlapse = timelapse_choice == helix::GateChoice::TimelapseHyperlapse;
+
         prep_manager->start_print(
             filename_to_print, path,
             // Navigation callback - called when Moonraker confirms print start
@@ -289,7 +316,6 @@ void PrintStartController::execute_print_start() {
             // The object picks follow it: Klipper resets exclude_object as a print starts.
             helix::ui::with_pre_start_exclusions(
                 [ps, filename_to_print, path, thumbnail_path, on_started]() {
-                    // Construct full path for metadata lookup (e.g., usb/flowrate_0.gcode)
                     std::string full_path = gcode::join_gcode_path(path, filename_to_print);
                     helix::ui::queue_update(
                         "PrintStartController::execute_print_start",
@@ -304,7 +330,7 @@ void PrintStartController::execute_print_start() {
                             // info
                             if (!thumbnail_path.empty()) {
                                 // Tag it with the same identity handed to
-                                // set_thumbnail_source() above: the manager cannot infer
+                                // set_print_identity_override() above: the manager cannot infer
                                 // it here, since Moonraker may not have reported the
                                 // print filename yet.
                                 helix::get_active_print_media_manager().set_thumbnail_path(
@@ -325,10 +351,12 @@ void PrintStartController::execute_print_start() {
                 exclude_picks),
             // Completion callback
             // NOTE: Called from background HTTP thread - must defer LVGL calls to main thread
-            [update_button, show_detail, on_cancelled, ps](bool success, const std::string& error) {
+            [update_button, show_detail, on_cancelled, ps, api = api_,
+             hyperlapse](bool success, const std::string& error) {
                 helix::ui::queue_update(
                     "PrintStartController::execute_print_start",
-                    [success, error, update_button, show_detail, on_cancelled, ps]() {
+                    [success, error, update_button, show_detail, on_cancelled, ps, api,
+                     hyperlapse]() {
                         // Not end_without_print(): that runs before any navigation, and
                         // refreshes the button and reports the cancel together. Here every
                         // failure reports the cancel, an abandoned start (no error) included,
@@ -336,6 +364,19 @@ void PrintStartController::execute_print_start() {
                         // unwind the navigation and re-show the file view it belongs to.
                         if (!success && on_cancelled) {
                             on_cancelled();
+                        }
+                        if (!success) {
+                            helix::ui::gcode_viewer_discard_handoff();
+                            helix::material_zoffset::MaterialZOffsetState::instance()
+                                .note_screen_start_failed(api);
+                            helix::TimelapseState::instance().start_ended_without_print();
+                        }
+                        if (success && hyperlapse && api) {
+                            // The plugin starts its Hyperlapse timer when the mode
+                            // changes mid-print, so the switch waits for the start.
+                            helix::TimelapseState::instance().record_print_as_hyperlapse(
+                                api->timelapse(), ps->print_state().get_print_lifecycle_subject(),
+                                ps->get_subjects_lifetime());
                         }
                         if (success) {
                             // Deliberately does NOT end preparation: the RPC
@@ -365,7 +406,6 @@ void PrintStartController::execute_print_start() {
                                     "after failure");
                                 helix::nav::go_back(); // Pop print status overlay
 
-                                // Re-show the detail view so user can retry
                                 if (show_detail) {
                                     show_detail();
                                 }
@@ -375,7 +415,6 @@ void PrintStartController::execute_print_start() {
                                     "leaving navigation alone after failure");
                             }
 
-                            // Re-enable button on failure
                             if (update_button) {
                                 update_button();
                             }
@@ -430,9 +469,18 @@ void PrintStartController::send_backend_preprint_then(const std::set<int>& tools
         }
     };
 
+    // A print running from this backend's engaged external spool is mapped onto
+    // it: the map goes to this backend, so only its own bypass decides.
+    const std::map<int, int> sent_remap =
+        routed
+            ? helix::external_spool_print_remap(tools_used, backend->is_bypass_active(),
+                                                print_routing->print_map_reaches_external_spool(),
+                                                remap)
+            : remap;
+
     // A remap the backend cannot honor stops the print here, before anything
     // is sent, with the same report a printer-side refusal gets below.
-    if (const AmsError refused = print_routing->check_preprint_remap(tools_used, remap);
+    if (const AmsError refused = print_routing->check_preprint_remap(tools_used, sent_remap);
         !refused.success()) {
         LOG_ERROR_INTERNAL("[PrintStartController] pre-print remap refused: {}",
                            refused.technical_msg);
@@ -443,7 +491,7 @@ void PrintStartController::send_backend_preprint_then(const std::set<int>& tools
         return;
     }
 
-    std::string gcode = routed ? print_routing->build_preprint_gcode(tools_used, remap)
+    std::string gcode = routed ? print_routing->build_preprint_gcode(tools_used, sent_remap)
                                : print_routing->build_unrouted_preprint_gcode(tools_used);
 
     if (gcode.empty()) {
@@ -522,6 +570,20 @@ void PrintStartController::report_preprint_failure(const std::string& reason) {
                                                "The print was not started.")));
 }
 
+bool PrintStartController::refuse_while_printer_busy() {
+    if (printer_state_.print_state().can_start_new_print()) {
+        return false;
+    }
+    // RAW_PRINT_STATE_OK: the preparing axis is carried separately here by
+    // can_start_new_print(); this arm asks only what the printer reports.
+    PrintJobState current_state = printer_state_.print_state().get_print_job_state();
+    const char* state_str = print_job_state_to_string(current_state);
+    NOTIFY_ERROR(lv_tr("Cannot start print: printer is {}"), state_str);
+    spdlog::warn("[PrintStartController] Attempted to start print while printer is in {} state",
+                 state_str);
+    return true;
+}
+
 bool PrintStartController::refuse_while_filament_op_runs() {
     if (!AmsState::instance().any_operation_running_here()) {
         return false;
@@ -596,14 +658,13 @@ void PrintStartController::resolve_archive_reprint(const std::string& filename,
         /*silent=*/true);
 }
 
+// path is used for the preparing-job identity; the start RPC takes the bare name.
 void PrintStartController::reprint_impl(const std::string& filename, const std::string& path,
                                         const std::set<int>& tools_used,
                                         const std::optional<std::map<int, int>>& routing,
                                         helix::SharedCallback<void()> on_started,
                                         helix::SharedCallback<void()> on_error, int archive_plate,
                                         std::optional<int> native_plate) {
-    // path is used for the preparing-job identity; the start RPC takes the bare name.
-
     if (!api_) {
         spdlog::error("[PrintStartController] initiate_reprint: no API");
         if (on_error) {
@@ -643,6 +704,171 @@ void PrintStartController::reprint_impl(const std::string& filename, const std::
         return;
     }
 
+    // A reprint asks the same pre-print questions as any other start, through
+    // the same gates, about the file it reprints; the gates end in the
+    // reprint's own start. The loader is this controller's, so its answer
+    // never outlives it. A load still unanswered is superseded, and its
+    // caller hears so.
+    abandon_pending_reprint();
+    if (!reprint_gate_facts_) {
+        reprint_gate_facts_ = std::make_unique<helix::FileStartFactsLoader>(api_);
+    }
+    reprint_gate_facts_->set_api(api_);
+    reprint_pending_ = true;
+    pending_reprint_on_error_ = on_error;
+    // Each step answers within the transfer stall window until the file's
+    // size is known; then the read is allowed that size too.
+    arm_reprint_stall_watchdog(filename, app_constants::transfer::STALL_MS);
+    reprint_gate_facts_->load(
+        filename,
+        [this, filename, path, tools_used, routing, on_started, on_error, archive_plate,
+         native_plate](helix::FileStartFacts facts) {
+            reprint_pending_ = false;
+            pending_reprint_on_error_ = nullptr;
+            reprint_stall_.reset();
+            // The printer and this screen moved on while the file was read: a
+            // start already waiting on a dialog here, or one the printer took,
+            // keeps it, and this reprint ends.
+            if (print_gate_modal_ || reprint_gates_ || divert_to_spool_removal() ||
+                refuse_while_filament_op_runs() || refuse_while_printer_busy()) {
+                spdlog::info("[PrintStartController] Not reprinting {}: the start it checked "
+                             "for is no longer free",
+                             filename);
+                if (on_error) {
+                    on_error();
+                }
+                return;
+            }
+            // The tools the caller saw print are this job's; the file read
+            // answers for a caller that has none.
+            if (!tools_used.empty()) {
+                facts.tools_used = tools_used;
+            }
+            const std::set<int> start_tools = tools_used.empty() && archive_plate == 0
+                                                  ? helix::file_tools_used(facts)
+                                                  : tools_used;
+            // The lanes this reprint's pre-print send will route to, which are
+            // the lanes the gates must judge.
+            std::optional<std::map<int, int>> remap;
+            if (AmsBackend* backend = AmsState::instance().get_backend();
+                backend && backend->requires_preprint_send()) {
+                remap = reprint_routing(*backend, routing, start_tools);
+                // With the routing unknown, a firmware that returns to identity
+                // at each print end runs tool n on head n, which the unrouted
+                // pre-print step relies on too.
+                if (!remap && backend->print_routing_resets_to_identity()) {
+                    remap = std::map<int, int>{};
+                }
+            }
+            reprint_gates_ =
+                ReprintGateRun{std::move(facts),
+                               [this, filename, path, start_tools, routing, on_started, on_error,
+                                archive_plate, native_plate]() {
+                                   start_reprint(filename, path, start_tools, routing, on_started,
+                                                 on_error, archive_plate, native_plate);
+                               },
+                               on_error, std::move(remap)};
+            run_gates_from(0);
+        },
+        nullptr,
+        [this, filename](const std::optional<FileMetadata>& metadata) {
+            if (reprint_pending_ && metadata) {
+                arm_reprint_stall_watchdog(filename, helix::file_facts_stall_ms(*metadata));
+            }
+        },
+        reprint_file_read(tools_used, archive_plate));
+}
+
+std::optional<std::map<int, int>>
+PrintStartController::reprint_routing(const AmsBackend& backend,
+                                      const std::optional<std::map<int, int>>& routing,
+                                      const std::set<int>& tools_used) {
+    const IPrintRouting* const print_routing = backend.as<IPrintRouting>();
+    auto remap =
+        routing ? routing
+                : helix::FilamentMapper::reprint_remap(
+                      print_routing ? print_routing->last_print_tool_mapping() : std::vector<int>{},
+                      tools_used);
+    if (!remap && print_routing && print_routing->default_print_routing_is_identity()) {
+        // The firmware's own default is tool n = slot n, so the empty remap
+        // sends exactly that for the file's tools and overwrites any map the
+        // printer still holds for its next print.
+        remap = std::map<int, int>{};
+    }
+    return remap;
+}
+
+void PrintStartController::abandon_pending_reprint() {
+    if (!reprint_pending_) {
+        return;
+    }
+    spdlog::info("[PrintStartController] Dropping a reprint whose file checks had not answered");
+    if (reprint_gate_facts_) {
+        reprint_gate_facts_->cancel();
+    }
+    reprint_stall_.reset();
+    reprint_pending_ = false;
+    auto on_error = std::move(pending_reprint_on_error_);
+    pending_reprint_on_error_ = nullptr;
+    if (on_error) {
+        on_error();
+    }
+}
+
+void PrintStartController::end_live_reprint_gates() {
+    if (!reprint_gates_) {
+        return;
+    }
+    spdlog::info("[PrintStartController] Ending a reprint still answering its gates");
+    auto on_end = std::move(reprint_gates_->on_end);
+    reprint_gates_.reset();
+    // A programmatic hide runs none of the dialog's callbacks.
+    if (print_gate_modal_) {
+        helix::ui::modal_hide(print_gate_modal_);
+        print_gate_modal_ = nullptr;
+    }
+    if (on_end) {
+        on_end();
+    }
+}
+
+helix::FileRead PrintStartController::reprint_file_read(const std::set<int>& tools_used,
+                                                        int archive_plate) {
+    // Only a pre-print send needs the file's tools badly enough to download
+    // the whole file for them; the gates' palette and grams never earn that.
+    AmsBackend* backend = AmsState::instance().get_backend();
+    const bool tools_needed =
+        tools_used.empty() && archive_plate == 0 && backend && backend->requires_preprint_send();
+    return tools_needed ? helix::FileRead::Whole : helix::FileRead::Footer;
+}
+
+void PrintStartController::arm_reprint_stall_watchdog(const std::string& filename, uint32_t ms) {
+    lv_timer_t* timer = lv_timer_create(
+        [](lv_timer_t* t) {
+            auto* self = static_cast<PrintStartController*>(lv_timer_get_user_data(t));
+            // LVGL deletes a finished one-shot itself.
+            self->reprint_stall_.release();
+            if (!self->reprint_pending_) {
+                return;
+            }
+            spdlog::warn("[PrintStartController] Not reprinting {}: its file checks did not "
+                         "answer in time",
+                         self->reprint_stall_file_);
+            NOTIFY_WARNING(lv_tr("Failed to reprint: {}"), self->reprint_stall_file_);
+            self->abandon_pending_reprint();
+        },
+        ms, this);
+    lv_timer_set_repeat_count(timer, 1);
+    reprint_stall_file_ = filename;
+    reprint_stall_.reset(timer);
+}
+
+void PrintStartController::start_reprint(const std::string& filename, const std::string& path,
+                                         const std::set<int>& tools_used,
+                                         const std::optional<std::map<int, int>>& routing,
+                                         helix::SharedCallback<void()> on_started,
+                                         helix::SharedCallback<void()> on_error, int archive_plate,
+                                         std::optional<int> native_plate) {
     helix::warn_printer_stop_check_skipped("a reprint", filename,
                                            "a reprint does not scan the file");
 
@@ -740,76 +966,52 @@ void PrintStartController::reprint_impl(const std::string& filename, const std::
     // path. On native-send error the modal is shown and on_error runs.
     AmsBackend* backend = AmsState::instance().get_backend();
     if (backend && backend->requires_preprint_send()) {
-        auto preprint = [this, routing, start, on_error](const std::set<int>& tools_used) {
-            // Read again here: the file read below answers later, and the
-            // backend may have been replaced meanwhile.
-            AmsBackend* backend = AmsState::instance().get_backend();
-            if (!backend || !backend->requires_preprint_send()) {
-                start();
-                return;
-            }
-            // Where the reprint's routing comes from. The normal start path reads
-            // the detail view's colour/type match; a reprint has no detail view, no
-            // swatch card and no picker, so the only thing that knows how this job
-            // was routed is the printer, and only while its task was configured,
-            // which is what last_print_tool_mapping() snapshots. An empty remap is
-            // not "no routing": build_preprint_gcode resolves a tool it is not told
-            // about to that tool's firmware-default head.
-            const IPrintRouting* const print_routing = backend->as<IPrintRouting>();
-            auto remap = routing ? routing
-                                 : helix::FilamentMapper::reprint_remap(
-                                       print_routing ? print_routing->last_print_tool_mapping()
-                                                     : std::vector<int>{},
-                                       tools_used);
-            if (!remap && print_routing && print_routing->default_print_routing_is_identity()) {
-                // The firmware's own default is tool n = slot n, so the empty remap
-                // sends exactly that for the file's tools and overwrites any map the
-                // printer still holds for its next print.
-                remap = std::map<int, int>{};
-            } else if (!remap) {
-                // Not known (no configured task observed, e.g. the app started after
-                // the print ended). Sending a map here means inventing a routing: an
-                // identity map is a confident wrong answer for exactly the files that
-                // need one, so none is written. A firmware whose routing returns to
-                // identity at each print end still runs the file's tools at their own
-                // slots, and can be told which those are; any other gets only the
-                // routing-free per-print preferences.
-                spdlog::warn("[PrintStartController] Reprint: no recorded print routing; sending "
-                             "no extruder map rather than writing a default one over it");
-            }
+        // The pre-print step tells the firmware which heads to feed and unload;
+        // a reprint with no tools in hand has the file's, read for the gates. A
+        // file that answers nothing keeps the routing-free step.
 
-            // The abort path has to retire the job this function armed above.
-            // execute_print_start() avoids the problem by arming INSIDE its
-            // success-only lambda; reprint arms before the pre-send because the
-            // pre-send is itself part of the window. Handing on_error straight
-            // through would leave the job armed on a rejected pre-send, and
-            // print_in_progress is published from it - so can_start_new_print()
-            // would refuse every later print until the watchdog fired.
-            auto abort = [this, on_error]() {
-                printer_state_.print_state().retire_preparing(helix::PreparingExit::Failed);
-                if (on_error) {
-                    on_error();
-                }
-            };
-            if (!remap && backend->print_routing_resets_to_identity()) {
-                send_backend_preprint_then(tools_used, {}, start, abort, /*routed=*/false);
-                return;
-            }
-            // With the routing unknown only the routing-free part goes out (an
-            // empty tool set): the backend's per-print preferences.
-            send_backend_preprint_then(remap ? tools_used : std::set<int>{},
-                                       remap ? *remap : std::map<int, int>{}, start, abort);
-        };
-        // The pre-print step tells the firmware which heads to feed and unload,
-        // so a reprint with no tools in hand reads them from the file first, the
-        // same reading the slicer-start check uses. A file that answers nothing
-        // keeps the routing-free step.
-        if (tools_used.empty() && archive_plate == 0) {
-            read_file_tools(filename, preprint);
-        } else {
-            preprint(tools_used);
+        // Where the reprint's routing comes from. The normal start path reads
+        // the detail view's colour/type match; a reprint has no detail view, no
+        // swatch card and no picker, so the only thing that knows how this job
+        // was routed is the printer, and only while its task was configured,
+        // which is what last_print_tool_mapping() snapshots. An empty remap is
+        // not "no routing": build_preprint_gcode resolves a tool it is not told
+        // about to that tool's firmware-default head.
+        auto remap = reprint_routing(*backend, routing, tools_used);
+        if (!remap) {
+            // Not known (no configured task observed, e.g. the app started after
+            // the print ended). Sending a map here means inventing a routing: an
+            // identity map is a confident wrong answer for exactly the files that
+            // need one, so none is written. A firmware whose routing returns to
+            // identity at each print end still runs the file's tools at their own
+            // slots, and can be told which those are; any other gets only the
+            // routing-free per-print preferences.
+            spdlog::warn("[PrintStartController] Reprint: no recorded print routing; sending "
+                         "no extruder map rather than writing a default one over it");
         }
-        return; // start fires from the send continuation — do NOT also start here
+
+        // The abort path has to retire the job this function armed above.
+        // execute_print_start() avoids the problem by arming INSIDE its
+        // success-only lambda; reprint arms before the pre-send because the
+        // pre-send is itself part of the window. Handing on_error straight
+        // through would leave the job armed on a rejected pre-send, and
+        // print_in_progress is published from it - so can_start_new_print()
+        // would refuse every later print until the watchdog fired.
+        auto abort = [this, on_error]() {
+            printer_state_.print_state().retire_preparing(helix::PreparingExit::Failed);
+            if (on_error) {
+                on_error();
+            }
+        };
+        if (!remap && backend->print_routing_resets_to_identity()) {
+            send_backend_preprint_then(tools_used, {}, start, abort, /*routed=*/false);
+            return;
+        }
+        // With the routing unknown only the routing-free part goes out (an
+        // empty tool set): the backend's per-print preferences.
+        send_backend_preprint_then(remap ? tools_used : std::set<int>{},
+                                   remap ? *remap : std::map<int, int>{}, start, abort);
+        return; // start fires from the send continuation, so nothing starts here
     }
 
     // A reprint sends no per-print tool map (helix::print_start): it has no card,
@@ -819,9 +1021,27 @@ void PrintStartController::reprint_impl(const std::string& filename, const std::
     start();
 }
 
-// ============================================================================
 // Gate Pipeline
-// ============================================================================
+
+namespace {
+/// Point @p ctx at the heads a reprint's pre-print send routes to
+/// (PrintStartController::reprint_routing()): @p remap's head for each tool it
+/// names, and the firmware-default head (tool n = head n) for a tool it leaves
+/// out, which only an identity-default backend's empty remap does.
+void apply_reprint_routing(helix::PrintStartContext& ctx, const std::map<int, int>& remap) {
+    ctx.effective_remap = remap;
+    for (auto& m : ctx.mappings) {
+        if (m.tool_index < 0) {
+            continue;
+        }
+        const auto it = remap.find(m.tool_index);
+        m.mapped_slot = it != remap.end() ? it->second : m.tool_index;
+        m.mapped_backend = 0;
+        m.is_auto = false;
+        m.reason = helix::ToolMapping::MatchReason::FIRMWARE_MAPPING;
+    }
+}
+} // namespace
 
 helix::PrintStartContext PrintStartController::gather_print_start_context() const {
     helix::PrintStartContext ctx;
@@ -835,25 +1055,32 @@ helix::PrintStartContext PrintStartController::gather_print_start_context() cons
     ctx.filament_diameter_mm = printer_state_.get_discovery().filament_diameter_mm();
     ctx.has_active_backend = ams.get_backend() != nullptr;
     ctx.multiple_toolheads = helix::ToolState::instance().has_multiple_toolheads();
-    for (int i = 0; i < ams.backend_count(); ++i) {
-        if (auto* backend = ams.get_backend(i)) {
-            // One presenting no filament system feeds the external spool alone,
-            // so the printer's own sensors answer for it, not its lanes.
-            if (backend->get_system_info().presents_filament_system()) {
-                ctx.ams_manages_filament = true;
-            }
-            if (backend->auto_unloads_after_print()) {
-                ctx.any_auto_unload_backend = true;
-            }
-            ctx.toolhead_unaccounted.push_back(backend->toolhead_filament_unaccounted());
-            ctx.toolhead_clearable.push_back(backend->can_clear_unaccounted_toolhead());
-        } else {
-            ctx.toolhead_unaccounted.push_back(std::nullopt);
-            ctx.toolhead_clearable.push_back(false);
+    if (auto* backend = ams.get_backend()) {
+        // One presenting no filament system feeds the external spool alone,
+        // so the printer's own sensors answer for it, not its lanes.
+        if (backend->get_system_info().presents_filament_system()) {
+            ctx.ams_manages_filament = true;
         }
+        if (backend->auto_unloads_after_print()) {
+            ctx.any_auto_unload_backend = true;
+        }
+        ctx.lane_answers_to_one_tool = backend->lane_answers_to_one_tool();
+        ctx.routed_tool_lanes = backend->get_tool_mapping();
+        ctx.pending_tool_lanes = ams.pending_tool_map_restore().mapping;
+        ctx.toolhead_unaccounted.push_back(backend->toolhead_filament_unaccounted());
+        ctx.toolhead_clearable.push_back(backend->can_clear_unaccounted_toolhead());
     }
 
-    if (detail_view_) {
+    if (reprint_gates_) {
+        // filament_colors_ is the file Print Files has open, not this one.
+        ctx.filament_color_count = reprint_gates_->facts.palette.colors.size();
+        // A reprint starts without apply_filament_remaps(): it sends no table.
+        ctx.start_sends_tool_table = false;
+        helix::fill_file_context(ctx, reprint_gates_->facts);
+        if (const auto& remap = reprint_gates_->remap) {
+            apply_reprint_routing(ctx, *remap);
+        }
+    } else if (detail_view_) {
         ctx.has_file_facts = true;
         ctx.metadata = detail_view_->get_file_metadata();
         ctx.mappings = detail_view_->get_filament_mappings();
@@ -861,6 +1088,7 @@ helix::PrintStartContext PrintStartController::gather_print_start_context() cons
         ctx.available_slots = detail_view_->get_available_slots();
         ctx.filament_materials = detail_view_->get_filament_materials();
         ctx.tools_used = detail_view_->get_tools_used();
+        ctx.palette_numbers_tools = detail_view_->palette_numbers_tools();
         ctx.effective_remap = detail_view_->get_effective_remap();
         ctx.tool_grams = detail_view_->get_tool_grams();
         ctx.fit_file = detail_view_->get_fit_file();
@@ -868,13 +1096,25 @@ helix::PrintStartContext PrintStartController::gather_print_start_context() cons
         helix::fill_file_context(ctx, *file_facts_);
     }
     ctx.fit_machine = helix::current_fit_machine();
-    if (!ctx.has_file_facts) {
+    if (reprint_gates_) {
+        ctx.printer_stop.not_run_reason = "a reprint does not scan the file";
+    } else if (!ctx.has_file_facts) {
         ctx.printer_stop.not_run_reason = "no file detail view";
     } else if (auto* prep = active_prep_manager()) {
         ctx.printer_stop = prep->printer_stop_check_for(file_scan_key());
     } else {
         ctx.printer_stop.not_run_reason = "no file scanner";
     }
+    if (auto* prep = active_prep_manager()) {
+        // The option exists only while moonraker-timelapse records this printer.
+        ctx.timelapse_on = prep->get_option_state("timelapse") == PrePrintOptionState::ENABLED &&
+                           timelapse_choice_ != helix::GateChoice::TimelapseOff;
+        if (!reprint_gates_ && ctx.has_file_facts) {
+            ctx.timelapse_frames = prep->timelapse_frames_for(file_scan_key());
+        }
+    }
+    ctx.timelapse_layer_mode = helix::TimelapseState::instance().layer_mode() &&
+                               timelapse_choice_ != helix::GateChoice::TimelapseHyperlapse;
     if (ctx.ams_manages_filament && ctx.has_active_backend) {
         ctx.empty_required_lanes =
             helix::FilamentSensorManager::instance().find_empty_required_lanes(ctx.tools_used,
@@ -897,7 +1137,7 @@ void PrintStartController::run_gates_from(size_t index) {
     // A start with no detail view has no screen that read the file, so an
     // unrun printer-stopping command check ends it, at every (re-)entry: the
     // macros can be read again while a dialog waits.
-    if (!detail_view_ && file_facts_ &&
+    if (!reprint_gates_ && !detail_view_ && file_facts_ &&
         ctx.printer_stop.state == helix::PrinterStopCheck::State::NotRun) {
         spdlog::warn("[PrintStartController] Not starting {}: printer-stopping command check "
                      "did not run ({})",
@@ -908,7 +1148,8 @@ void PrintStartController::run_gates_from(size_t index) {
         end_without_print();
         return;
     }
-    if (index == 0 && ctx.printer_stop.state == helix::PrinterStopCheck::State::NotRun) {
+    if (index == 0 && !reprint_gates_ &&
+        ctx.printer_stop.state == helix::PrinterStopCheck::State::NotRun) {
         helix::warn_printer_stop_check_skipped(detail_view_ ? "the print select panel"
                                                             : "a queued job start",
                                                filename_, ctx.printer_stop.not_run_reason);
@@ -930,6 +1171,43 @@ void PrintStartController::run_gates_from(size_t index) {
         // or ESC.
         auto cancel = [this] { on_gate_cancel(); };
 
+        if (result.verdict == helix::CheckResult::Verdict::Warn &&
+            result.alternatives.size() == 2) {
+            // Each callback runs from the dialog's own handler while the
+            // controller is alive; the token keeps a late one from reaching it.
+            auto tok = lifetime_.token();
+            auto guarded = [tok](auto fn) {
+                return [tok, fn]() {
+                    if (!tok.expired()) {
+                        fn();
+                    }
+                };
+            };
+            const auto first = result.alternatives[0].choice;
+            const auto second = result.alternatives[1].choice;
+            helix::ui::PrintGateChoiceModal::Config config;
+            config.title = result.title;
+            config.message = result.body;
+            config.first_choice = result.alternatives[0].label;
+            config.second_choice = result.alternatives[1].label;
+            config.proceed = result.proceed_label;
+            config.on_first = guarded([this, first] { on_gate_choice(first); });
+            config.on_second = guarded([this, second] { on_gate_choice(second); });
+            config.on_proceed = guarded([this] { on_gate_proceed(); });
+            config.on_cancel = guarded(cancel);
+            config.alert = result.alert;
+            print_gate_modal_ = helix::ui::PrintGateChoiceModal::show_owned(std::move(config));
+            if (!print_gate_modal_) {
+                spdlog::error("[PrintStartController] Failed to create gate dialog for '{}'",
+                              gate_list_[i].name);
+                end_gate_run_without_print();
+                return;
+            }
+            spdlog::debug("[PrintStartController] Gate '{}' offered choices - showing dialog",
+                          gate_list_[i].name);
+            return; // the dialog drives continuation
+        }
+
         if (result.verdict == helix::CheckResult::Verdict::Block) {
             // A hard stop explains itself and offers only OK.
             spdlog::warn("[PrintStartController] Gate '{}' blocked the print start",
@@ -937,13 +1215,14 @@ void PrintStartController::run_gates_from(size_t index) {
             helix::ui::AlertOptions alert_opts;
             alert_opts.on_dismiss = cancel;
             alert_opts.owner_token = lifetime_.token();
+            alert_opts.alert = result.alert;
             print_gate_modal_ =
                 helix::ui::modal_alert(result.title.c_str(), result.body.c_str(),
                                        ModalSeverity::Error, lv_tr("OK"), cancel, alert_opts);
             if (!print_gate_modal_) {
                 spdlog::error("[PrintStartController] Failed to create gate dialog for '{}'",
                               gate_list_[i].name);
-                end_without_print();
+                end_gate_run_without_print();
             }
             return;
         }
@@ -952,6 +1231,7 @@ void PrintStartController::run_gates_from(size_t index) {
         opts.on_cancel = cancel;
         opts.on_dismiss = cancel;
         opts.owner_token = lifetime_.token();
+        opts.alert = result.alert;
         print_gate_modal_ = helix::ui::modal_confirm(
             result.title.c_str(), result.body.c_str(),
             result.severity == helix::GateSeverity::Error  ? ModalSeverity::Error
@@ -961,14 +1241,32 @@ void PrintStartController::run_gates_from(size_t index) {
         if (!print_gate_modal_) {
             spdlog::error("[PrintStartController] Failed to create gate dialog for '{}'",
                           gate_list_[i].name);
-            end_without_print();
+            end_gate_run_without_print();
             return;
         }
         spdlog::debug("[PrintStartController] Gate '{}' warned - showing dialog",
                       gate_list_[i].name);
         return; // the dialog drives continuation
     }
+    if (reprint_gates_) {
+        auto start = std::move(reprint_gates_->start);
+        reprint_gates_.reset();
+        start();
+        return;
+    }
     execute_print_start();
+}
+
+void PrintStartController::end_gate_run_without_print() {
+    if (reprint_gates_) {
+        auto on_end = std::move(reprint_gates_->on_end);
+        reprint_gates_.reset();
+        if (on_end) {
+            on_end();
+        }
+        return;
+    }
+    end_without_print();
 }
 
 void PrintStartController::on_gate_proceed() {
@@ -981,16 +1279,23 @@ void PrintStartController::on_gate_proceed() {
                     [this]() { run_gates_from(gate_resume_index_ + 1); });
 }
 
+void PrintStartController::on_gate_choice(helix::GateChoice choice) {
+    spdlog::info("[PrintStartController] Gate '{}' answered: {}",
+                 gate_list_[gate_resume_index_].name,
+                 choice == helix::GateChoice::TimelapseHyperlapse ? "Hyperlapse for this print"
+                                                                  : "timelapse off");
+    timelapse_choice_ = choice;
+    on_gate_proceed();
+}
+
 void PrintStartController::on_gate_cancel() {
     print_gate_modal_ = nullptr;
-    end_without_print();
+    end_gate_run_without_print();
     spdlog::debug("[PrintStartController] Print cancelled by user (gate: {})",
                   gate_list_[gate_resume_index_].name);
 }
 
-// ============================================================================
 // Filament Remap Lifecycle
-// ============================================================================
 
 bool PrintStartController::should_warn_remap_unsupported(const AmsBackend& backend) {
     // A backend that applies the remap via its firmware-native pre-print path
@@ -1008,16 +1313,6 @@ bool PrintStartController::should_warn_remap_unsupported(const AmsBackend& backe
 }
 
 namespace {
-// Only a lane the user picked, or one auto color matching chose, asks the
-// printer to change. Every other entry is a seed that means "follow the
-// printer", and a seed taken before the printer's table last moved would
-// overwrite it. A free-lane fallback is a guess with no colour behind it, so it
-// never overwrites the printer's table either (prestonbrown/helixscreen#1862).
-bool sends_remap(const helix::ToolMapping& m) {
-    return !m.is_auto && m.mapped_slot >= 0 &&
-           (m.user_picked || m.reason == helix::ToolMapping::MatchReason::COLOR_MATCH);
-}
-
 // True when @p live already holds every lane @p saved restores. A tool unmapped
 // before the print (-1) has no lane to go back to and is never sent, so it
 // matches whatever the live table says.
@@ -1033,12 +1328,16 @@ bool restore_landed(const std::vector<int>& saved, const std::vector<int>& live)
 
 helix::PrintStartParams PrintStartController::print_start_params() const {
     const auto ctx = gather_print_start_context();
-    const int backend_idx = helix::print_start::mapped_backend(ctx.mappings);
-    auto* backend = AmsState::instance().get_backend(backend_idx);
+    auto* backend = AmsState::instance().get_backend();
     if (!backend) {
         return {};
     }
-    const auto tool_slots = helix::print_start::full_tool_slots(ctx.mappings, backend_idx);
+    if (!ctx.palette_numbers_tools) {
+        spdlog::info("[PrintStartController] The palette does not number this file's tools; "
+                     "the printer maps them itself");
+        return {};
+    }
+    const auto tool_slots = helix::print_start::full_tool_slots(ctx.mappings);
     if (tool_slots.empty()) {
         return {};
     }
@@ -1050,7 +1349,8 @@ helix::PrintStartParams PrintStartController::print_start_params() const {
 }
 
 bool PrintStartController::apply_filament_remaps() {
-    const auto mappings = gather_print_start_context().mappings;
+    const auto ctx = gather_print_start_context();
+    const auto& mappings = ctx.mappings;
     if (mappings.empty()) {
         return false;
     }
@@ -1063,17 +1363,11 @@ bool PrintStartController::apply_filament_remaps() {
     // print's end like any other restore.
     // Copied: the record is replaced below while the send loop still asks it.
     PendingToolMapRestore pending = ams.pending_tool_map_restore();
-    const auto lane_for = [&pending](const helix::ToolMapping& m) {
-        if (sends_remap(m)) {
-            return m.mapped_slot;
-        }
-        if (!pending.empty() && !m.is_auto && m.mapped_slot >= 0 &&
-            m.mapped_backend == pending.backend_index && m.tool_index >= 0 &&
-            m.tool_index < static_cast<int>(pending.mapping.size()) &&
-            pending.mapping[static_cast<size_t>(m.tool_index)] == m.mapped_slot) {
-            return m.mapped_slot;
-        }
-        return -1;
+    // A palette that does not number the file's tools names no lane for any of
+    // them; a pending restore still goes on below.
+    const bool rows_name_tools = ctx.palette_numbers_tools;
+    const auto lane_for = [&pending, rows_name_tools](const helix::ToolMapping& m) {
+        return helix::print_start_lane_sent(m, pending.mapping, rows_name_tools);
     };
 
     // A pending record goes on even when nothing is asked for: this print's end
@@ -1091,28 +1385,9 @@ bool PrintStartController::apply_filament_remaps() {
         return false;
     }
 
-    // Use the backend of the first mapping that asks for a lane; with none,
-    // the pending record's, so a print that remaps nothing never drops it.
-    // Multi-backend remap is not yet supported — warn if mappings span backends.
-    int backend_idx = pending.empty() ? 0 : pending.backend_index;
-    bool backend_set = false;
-    for (const auto& m : mappings) {
-        if (m.mapped_backend >= 0 && lane_for(m) >= 0) {
-            if (!backend_set) {
-                backend_idx = m.mapped_backend;
-                backend_set = true;
-            } else if (m.mapped_backend != backend_idx) {
-                spdlog::warn("[PrintStartController] Mappings span multiple backends "
-                             "({} and {}) — only backend {} will be remapped",
-                             backend_idx, m.mapped_backend, backend_idx);
-                break;
-            }
-        }
-    }
-
-    auto* backend = ams.get_backend(backend_idx);
+    auto* backend = ams.get_backend();
     if (!backend) {
-        spdlog::warn("[PrintStartController] Backend {} not found", backend_idx);
+        spdlog::warn("[PrintStartController] No filament backend to remap");
         return false;
     }
 
@@ -1126,27 +1401,25 @@ bool PrintStartController::apply_filament_remaps() {
     // Only warn when the backend can do NONE of the three.
     if (!helix::printer::can_write_mapping_table(*backend)) {
         if (should_warn_remap_unsupported(*backend)) {
-            spdlog::warn("[PrintStartController] Backend (idx={}) does not support editable tool "
+            spdlog::warn("[PrintStartController] Backend does not support editable tool "
                          "mapping — {} explicit remap(s) will be ignored",
-                         backend_idx, mappings.size());
+                         mappings.size());
             NOTIFY_WARNING("{}",
                            lv_tr("Filament Mapping isn't supported on this printer, so the print "
                                  "uses the tools assigned on the printer"));
         } else {
-            spdlog::debug("[PrintStartController] Backend (idx={}) applies remap via its "
-                          "pre-print path — skipping generic remap send (no warning)",
-                          backend_idx);
+            spdlog::debug("[PrintStartController] Backend applies remap via its "
+                          "pre-print path — skipping generic remap send (no warning)");
         }
         return false;
     }
 
-    // A record for another backend, or one this backend's type no longer
-    // matches, does not describe the table about to be written.
-    if (!pending.empty() &&
-        (pending.backend_index != backend_idx || !pending.matches_type(backend->get_type()))) {
-        spdlog::warn("[PrintStartController] Dropping the pending restore for backend {} ({}): "
-                     "this print remaps backend {} ({})",
-                     pending.backend_index, ams_type_to_string(pending.backend_type), backend_idx,
+    // A record this backend's type no longer matches does not describe the
+    // table about to be written.
+    if (!pending.empty() && !pending.matches_type(backend->get_type())) {
+        spdlog::warn("[PrintStartController] Dropping the pending restore taken from a {}: "
+                     "this print remaps a {}",
+                     ams_type_to_string(pending.backend_type),
                      ams_type_to_string(backend->get_type()));
         ams.clear_pending_tool_map_restore();
         clear_persisted_remap_state();
@@ -1166,12 +1439,11 @@ bool PrintStartController::apply_filament_remaps() {
     if (kept_pending) {
         ams.claim_pending_tool_map_restore();
         spdlog::info("[PrintStartController] Keeping the unrestored firmware mapping ({} tools) "
-                     "from backend {} as this print's snapshot",
-                     ams.pending_tool_map_restore().mapping.size(), backend_idx);
+                     "as this print's snapshot",
+                     ams.pending_tool_map_restore().mapping.size());
     } else {
-        ams.set_pending_tool_map_restore(backend_idx, backend->get_type(), current);
-        spdlog::info("[PrintStartController] Saved firmware mapping ({} tools) from backend {}",
-                     current.size(), backend_idx);
+        ams.set_pending_tool_map_restore(backend->get_type(), current);
+        spdlog::info("[PrintStartController] Saved firmware mapping ({} tools)", current.size());
     }
 
     // Send remap commands for changed mappings only.
@@ -1185,15 +1457,14 @@ bool PrintStartController::apply_filament_remaps() {
         if (lane < 0) {
             continue;
         }
-        // A slot number names a lane only within its own backend.
-        if ((m.mapped_backend < 0 ? 0 : m.mapped_backend) != backend_idx) {
-            spdlog::warn("[PrintStartController] T{} is mapped to backend {}, not the remapped "
-                         "backend {}: not sent",
-                         m.tool_index, m.mapped_backend, backend_idx);
+        // A slot number names a lane of the filament system, backend 0.
+        if (m.mapped_backend > 0) {
+            spdlog::warn("[PrintStartController] T{} is mapped to backend {}, not the filament "
+                         "system: not sent",
+                         m.tool_index, m.mapped_backend);
             continue;
         }
 
-        // Check if this mapping differs from current firmware mapping
         int current_slot = -1;
         if (m.tool_index >= 0 && m.tool_index < static_cast<int>(current.size())) {
             current_slot = current[static_cast<size_t>(m.tool_index)];
@@ -1447,17 +1718,16 @@ void PrintStartController::restore_filament_mapping() {
         return; // NOT delivered: keep the record and the persisted file
     }
 
-    auto* backend = ams.get_backend(saved.backend_index);
+    auto* backend = ams.get_backend();
     if (!backend) {
-        spdlog::warn("[PrintStartController] Backend {} gone — cannot restore mapping",
-                     saved.backend_index);
+        spdlog::warn("[PrintStartController] Backend gone — cannot restore mapping");
         ams.clear_pending_tool_map_restore();
         return;
     }
     if (!saved.matches_type(backend->get_type())) {
-        spdlog::warn("[PrintStartController] Backend {} is now {}, not the {} its mapping was "
+        spdlog::warn("[PrintStartController] Backend is now {}, not the {} its mapping was "
                      "saved from — dropping the restore",
-                     saved.backend_index, ams_type_to_string(backend->get_type()),
+                     ams_type_to_string(backend->get_type()),
                      ams_type_to_string(saved.backend_type));
         finish_restore();
         return;
@@ -1465,14 +1735,12 @@ void PrintStartController::restore_filament_mapping() {
     // Only a table-writing route can take a record back. Without one every
     // entry is refused before it is sent, and the record would retry for good.
     if (backend->get_remap_strategy() != AmsBackend::RemapStrategy::Native) {
-        spdlog::info("[PrintStartController] Backend {} has no mapping table to restore into — "
-                     "dropping the restore",
-                     saved.backend_index);
+        spdlog::info("[PrintStartController] Backend has no mapping table to restore into — "
+                     "dropping the restore");
         finish_restore();
         return;
     }
 
-    // Get current mapping to compare
     auto current_mapping = backend->get_tool_mapping();
 
     if (saved.outlived_a_print) {
@@ -1557,7 +1825,7 @@ bool PrintStartController::retained_restore_sendable() const {
     if (saved.empty()) {
         return false;
     }
-    auto* backend = AmsState::instance().get_backend(saved.backend_index);
+    auto* backend = AmsState::instance().get_backend();
     if (!backend) {
         return false;
     }
@@ -1658,13 +1926,12 @@ void PrintStartController::check_restore_confirmed() {
         return;
     }
 
-    auto* backend = AmsState::instance().get_backend(saved.backend_index);
+    auto* backend = AmsState::instance().get_backend();
     if (!backend) {
         // Backend disappeared mid-wait. Nothing can confirm now, and holding the
         // record would block every future restore, so give up on THIS one but
         // leave the persisted file for the next startup to replay.
-        spdlog::warn("[PrintStartController] Backend {} gone while awaiting restore confirmation",
-                     saved.backend_index);
+        spdlog::warn("[PrintStartController] Backend gone while awaiting restore confirmation");
         awaiting_restore_confirmation_ = false;
         ams_data_observer_.reset();
         return;
@@ -1700,9 +1967,7 @@ void PrintStartController::check_restore_confirmed() {
     finish_restore();
 }
 
-// ============================================================================
 // Crash Recovery Persistence
-// ============================================================================
 
 static constexpr const char* kPendingRemapFilename = "pending_remap.json";
 
@@ -1756,7 +2021,7 @@ std::optional<nlohmann::json> read_remap_file() {
         converted["printers"][Config::get_instance()->get_active_printer_id()] = std::move(j);
         return converted;
     }
-    if (!j.contains("printers") || !j["printers"].is_object()) {
+    if (!helix::json_util::find_object(j, "printers")) {
         j["printers"] = nlohmann::json::object();
     }
     return j;
@@ -1860,7 +2125,8 @@ void PrintStartController::recover_pending_remap(ReportedPrintActivity activity)
         return;
     }
 
-    if (backend_idx < 0 || mapping.empty()) {
+    // The record names backend 0, the printer's filament system.
+    if (backend_idx != 0 || mapping.empty()) {
         spdlog::debug("[PrintStartController] Invalid pending remap entry — removing");
         clear_persisted_remap_state();
         return;
@@ -1873,10 +2139,8 @@ void PrintStartController::recover_pending_remap(ReportedPrintActivity activity)
         return;
     }
 
-    // Load saved state and decide between immediate vs deferred restore.
     const int type_val = helix::json_util::safe_int(j, "backend_type", 0);
-    ams.set_pending_tool_map_restore(backend_idx, static_cast<AmsType>(type_val),
-                                     std::move(mapping));
+    ams.set_pending_tool_map_restore(static_cast<AmsType>(type_val), std::move(mapping));
     const auto& saved = ams.pending_tool_map_restore();
 
     // If a print is still active, the user's remap is still LOAD-BEARING —
@@ -1888,28 +2152,28 @@ void PrintStartController::recover_pending_remap(ReportedPrintActivity activity)
     // default here, which only means the observer arms when the status lands.
     if (activity == ReportedPrintActivity::Active) {
         spdlog::info("[PrintStartController] Crash recovery: found pending remap "
-                     "({} tools, backend {}) — print still active, "
+                     "({} tools) — print still active, "
                      "deferring restore until print ends",
-                     saved.mapping.size(), saved.backend_index);
+                     saved.mapping.size());
         observe_lifecycle_for_restore();
     } else if (activity == ReportedPrintActivity::Unknown) {
         spdlog::info("[PrintStartController] Crash recovery: found pending remap "
-                     "({} tools, backend {}) — the printer has not reported its print state, "
+                     "({} tools) — the printer has not reported its print state, "
                      "waiting for its first report",
-                     saved.mapping.size(), saved.backend_index);
+                     saved.mapping.size());
         observe_print_report_for_restore();
     } else {
         spdlog::info("[PrintStartController] Crash recovery: found pending remap "
-                     "({} tools, backend {}) — restoring",
-                     saved.mapping.size(), saved.backend_index);
+                     "({} tools) — restoring",
+                     saved.mapping.size());
         restore_filament_mapping();
     }
 }
 
-void adopt_hand_tool_mapping(int backend_index, int tool, int slot) {
+void adopt_hand_tool_mapping(int tool, int slot) {
     auto& ams = AmsState::instance();
     const auto& saved = ams.pending_tool_map_restore();
-    if (saved.empty() || saved.backend_index != backend_index ||
+    if (saved.empty() ||
         job_holds_machine(get_printer_state().print_state().get_print_lifecycle())) {
         return;
     }
@@ -1920,7 +2184,7 @@ void adopt_hand_tool_mapping(int backend_index, int tool, int slot) {
                  "keeps it there",
                  tool, slot);
 
-    auto* backend = ams.get_backend(backend_index);
+    auto* backend = ams.get_backend();
     // On a lane-keyed table the edit took the lane from whichever tool held
     // it, so a saved entry naming that lane would take it back from @p tool.
     if (backend) {

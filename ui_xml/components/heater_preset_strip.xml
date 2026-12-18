@@ -1,0 +1,105 @@
+<?xml version="1.0"?>
+<!-- Copyright (C) 2026 356C LLC -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- A heater page's preset block (temp_graph_overlay.xml, every heater, both
+     orientations): the three presets (heater_preset_button.xml), Off and
+     Custom, every button #heater_preset_h tall, at the bottom of whatever
+     height the host gives the block. On the smallest screens, in portrait
+     (where the chart wants the height), and for presets that are
+     temperatures alone, they take two rows, the presets three across over
+     Off and Custom; elsewhere three rows, two across, with Custom the full
+     width, so a material name keeps its room. A preset shows
+     chosen while the heater's target ($target) equals its own, as Motion's
+     step choices do, and Off goes disabled while the target is already off.
+     The host publishes, per button b (0 Off, 1-3 the presets),
+     ${scope}_${b}_visible and ${scope}_${b}_target (deci-degrees, as $target
+     reads), and per preset slot s (0-2) ${scope}_${s}_temp, this heater's
+     temperature for it, and ${scope}_${s}_mark_beside_name. -->
+<component>
+  <api>
+    <!-- Names the buttons ${heater}_preset_off, _preset_1-3 and _btn_custom,
+         and the rows ${heater}_preset_row_1 and _2. -->
+    <prop name="heater" type="string" default="nozzle"/>
+    <prop name="scope" type="string" default="temp_graph_preset"/>
+    <!-- The heater's target, deci-degrees. -->
+    <prop name="target" type="string" default="target_nozzle_target"/>
+    <!-- 1: a preset is a material, its name over this heater's temperature.
+         0: a preset is the temperature alone. -->
+    <prop name="material" type="string" default="1"/>
+    <!-- 1 for the nozzle: presets and Custom dim while the filament system
+         refuses nozzle heat, and a preset carries its material's macro mark. -->
+    <prop name="heats_nozzle" type="string" default="0"/>
+  </api>
+  <styles>
+    <style name="hp_row"
+           width="100%" height="content" pad_all="0" pad_column="#space_xs" bg_opa="0" border_width="0" layout="flex"
+           flex_flow="row"/>
+  </styles>
+  <!-- The shape follows the breakpoint, so the <if> is the view's only child:
+       a rebuilt branch lands at the end of its parent. -->
+  <view extends="lv_obj"
+        width="100%" height="content" style_pad_all="0" style_border_width="0" style_bg_opa="0" scrollable="false"
+        flex_flow="column" style_flex_main_place="end" style_pad_gap="#space_xs">
+    <if cond="ui_breakpoint lt 1 or ui_is_portrait eq 1 or ${material} eq 0">
+      <lv_obj name="${heater}_preset_row_1" scrollable="false">
+        <style name="hp_row"/>
+        <heater_preset_button width="0"
+                              flex_grow="1" heater="$heater" slot="0" button="1" scope="$scope" target="$target"
+                              material="$material" heats_nozzle="$heats_nozzle"/>
+        <heater_preset_button width="0"
+                              flex_grow="1" heater="$heater" slot="1" button="2" scope="$scope" target="$target"
+                              material="$material" heats_nozzle="$heats_nozzle"/>
+        <heater_preset_button width="0"
+                              flex_grow="1" heater="$heater" slot="2" button="3" scope="$scope" target="$target"
+                              material="$material" heats_nozzle="$heats_nozzle"/>
+      </lv_obj>
+      <lv_obj name="${heater}_preset_row_2" scrollable="false">
+        <style name="hp_row"/>
+        <!-- Off turns the heater off and never dims: it is disabled only while
+             the heater is already off. -->
+        <ui_button name="${heater}_preset_off"
+                   width="0" height="#heater_preset_h" flex_grow="1" icon="cooldown" text="Off">
+          <style name="styles.heater_off"/>
+          <bind_state_if cond="${target} eq ${scope}_0_target" state="disabled"/>
+          <bind_flag_if_eq subject="${scope}_0_visible" flag="hidden" ref_value="0"/>
+          <event_cb trigger="clicked" callback="on_temp_graph_preset_clicked"/>
+        </ui_button>
+        <ui_button name="${heater}_btn_custom"
+                   width="0" height="#heater_preset_h" flex_grow="1" icon="keyboard" text="Custom" variant="secondary">
+          <bind_style_if name="styles.heat_blocked" cond="ams_nozzle_heat_blocked eq 1 and ${heats_nozzle} eq 1"/>
+          <event_cb trigger="clicked" callback="on_temp_graph_custom_clicked"/>
+        </ui_button>
+      </lv_obj>
+      <else/>
+      <lv_obj name="${heater}_preset_row_1" scrollable="false">
+        <style name="hp_row"/>
+        <heater_preset_button width="0"
+                              flex_grow="1" heater="$heater" slot="0" button="1" scope="$scope" target="$target"
+                              material="$material" heats_nozzle="$heats_nozzle"/>
+        <heater_preset_button width="0"
+                              flex_grow="1" heater="$heater" slot="1" button="2" scope="$scope" target="$target"
+                              material="$material" heats_nozzle="$heats_nozzle"/>
+      </lv_obj>
+      <lv_obj name="${heater}_preset_row_2" scrollable="false">
+        <style name="hp_row"/>
+        <heater_preset_button width="0"
+                              flex_grow="1" heater="$heater" slot="2" button="3" scope="$scope" target="$target"
+                              material="$material" heats_nozzle="$heats_nozzle"/>
+        <!-- DUPLICATE_NAME_OK: one shape of the block is built at a time -->
+        <ui_button name="${heater}_preset_off"
+                   width="0" height="#heater_preset_h" flex_grow="1" icon="cooldown" text="Off">
+          <style name="styles.heater_off"/>
+          <bind_state_if cond="${target} eq ${scope}_0_target" state="disabled"/>
+          <bind_flag_if_eq subject="${scope}_0_visible" flag="hidden" ref_value="0"/>
+          <event_cb trigger="clicked" callback="on_temp_graph_preset_clicked"/>
+        </ui_button>
+      </lv_obj>
+      <!-- DUPLICATE_NAME_OK: one shape of the block is built at a time -->
+      <ui_button name="${heater}_btn_custom"
+                 width="100%" height="#heater_preset_h" icon="keyboard" text="Custom" variant="secondary">
+        <bind_style_if name="styles.heat_blocked" cond="ams_nozzle_heat_blocked eq 1 and ${heats_nozzle} eq 1"/>
+        <event_cb trigger="clicked" callback="on_temp_graph_custom_clicked"/>
+      </ui_button>
+    </if>
+  </view>
+</component>

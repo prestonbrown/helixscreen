@@ -7,6 +7,8 @@
 #include "ui_debug_bundle_modal.h"
 #include "ui_info_qr_modal.h"
 #include "ui_modal.h"
+
+#include "printer_hardware_validation_state.h"
 #if HELIX_HAS_PLUGINS
 #include "plugins_overlay.h"
 #endif
@@ -16,12 +18,16 @@
 #include "ui_settings_appearance.h"
 #include "ui_settings_connection.h"
 #include "ui_settings_display.h"
+#if !defined(HELIX_PLATFORM_ESP32)
+#include "firmware_update_check.h"
+#endif
 #include "ui_settings_hardware.h"
 #include "ui_settings_hardware_health.h"
 #include "ui_settings_help.h"
 #include "ui_settings_language_time.h"
 #include "ui_settings_printing.h"
 #include "ui_settings_safety.h"
+#include "ui_settings_sensors.h"
 #include "ui_settings_sound.h"
 #include "ui_settings_system.h"
 #include "ui_settings_touch.h"
@@ -56,21 +62,22 @@
 #include "standard_macros.h"
 #include "system/telemetry_manager.h"
 #include "system/update_checker.h"
+#include "system/update_rollback.h"
 #include "system_settings_manager.h"
 #include "theme_manager.h"
 #include "wifi_manager.h"
 #include "wizard_config_paths.h"
 
+#include <spdlog/fmt/fmt.h>
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
 #include <memory>
+#include <utility>
 
 using namespace helix;
 
-// ============================================================================
 // CONSTRUCTOR
-// ============================================================================
 
 SettingsPanel::SettingsPanel(PrinterState& printer_state, IMoonrakerAPI* api)
     : PanelBase(printer_state, api) {
@@ -85,9 +92,17 @@ SettingsPanel::~SettingsPanel() {
     // Note: Don't log here - spdlog may be destroyed during static destruction
 }
 
-// ============================================================================
+SettingsPanel::EthernetManagerFactory
+SettingsPanel::set_ethernet_manager_factory(EthernetManagerFactory factory) {
+    ethernet_manager_.reset();
+    return std::exchange(ethernet_manager_factory_, std::move(factory));
+}
+
+void SettingsPanel::set_wifi_manager(std::shared_ptr<WiFiManager> wifi_manager) {
+    wifi_manager_ = std::move(wifi_manager);
+}
+
 // PANELBASE IMPLEMENTATION
-// ============================================================================
 
 void SettingsPanel::init_subjects() {
     if (subjects_initialized_) {
@@ -98,14 +113,13 @@ void SettingsPanel::init_subjects() {
     // Initialize visibility subjects (controls which settings are shown)
     // Note: show_beta_features subject is initialized globally in app_globals.cpp
 
-    // Platform visibility subjects — hidden on Android where OS manages these
-    bool on_android = helix::is_android_platform();
+    // Platform visibility subjects — hidden in an app-store build, where the OS manages these
+    bool on_app = helix::is_sandboxed_app_platform();
 
-    // Task 13: un-hidden on ESP32 now that WifiBackend over esp_wifi
-    // (wifi_backend_esp.cpp) backs wifi_manager.h for real — Ethernet stays
-    // out of scope (ethernet_manager.h still resolves to the
-    // helixapp_platform_stubs.cpp seam; no ESP32 wired-network HIL exists).
-    bool show_network_settings = !on_android;
+    // Shown on ESP32: WifiBackend over esp_wifi (wifi_backend_esp.cpp) backs
+    // wifi_manager.h. Ethernet is out of scope there (ethernet_manager.h resolves
+    // to the helixapp_platform_stubs.cpp seam; no ESP32 wired-network HIL exists).
+    bool show_network_settings = !on_app;
     UI_MANAGED_SUBJECT_INT(show_network_settings_subject_, show_network_settings ? 1 : 0,
                            "show_network_settings", subjects_);
 
@@ -131,9 +145,34 @@ void SettingsPanel::init_subjects() {
                            (install_suppressed && !externally_managed) ? 1 : 0,
                            "updates_unavailable", subjects_);
 
+    // Install overnight restarts the screen with nobody watching, so it is offered
+    // only where a failed install puts the previous version back on its own.
+#if defined(HELIX_PLATFORM_ESP32)
+    const bool overnight_available = false;
+#else
+    const bool overnight_available =
+        !install_suppressed && helix::update::auto_rollback_supported();
+#endif
+    UI_MANAGED_SUBJECT_INT(auto_update_overnight_subject_, overnight_available ? 1 : 0,
+                           "auto_update_overnight_available", subjects_);
+
     // 0 until Application::init_plugins loads at least one plugin, so the row
     // stays hidden until there is something to show
     UI_MANAGED_SUBJECT_INT(plugins_available_subject_, 0, "settings_plugins_available", subjects_);
+
+    // The Firmware Update row: 0 no such page (the firmware build), 1 the page for
+    // update_manager alone, 2 the page that can also apply this printer's own firmware
+#if defined(HELIX_PLATFORM_ESP32)
+    const int firmware_update_page = 0;
+#else
+    const int firmware_update_page =
+        helix::fwupdate::vendor_apply_available(
+            helix::fwupdate::provider_for(helix::fwupdate::current_host_facts()))
+            ? 2
+            : 1;
+#endif
+    UI_MANAGED_SUBJECT_INT(firmware_update_subject_, firmware_update_page,
+                           "settings_firmware_update", subjects_);
 
     // Live status line under each stateful root row; refresh_status_lines()
     // fills these in, first from setup() and then on every return to the root.
@@ -152,6 +191,11 @@ void SettingsPanel::init_subjects() {
                               "settings_status_language_time", subjects_);
     UI_MANAGED_SUBJECT_STRING(settings_status_updates_subject_, settings_status_updates_buf_, "",
                               "settings_status_updates", subjects_);
+    // refresh_status_lines() replaces it with a version a remote check found.
+    UI_MANAGED_SUBJECT_STRING(settings_status_firmware_update_subject_,
+                              settings_status_firmware_update_buf_,
+                              lv_tr("Update printer software and firmware"),
+                              "settings_status_firmware_update", subjects_);
 
     // Note: BedMeshPanel subjects are initialized in main.cpp during startup
 
@@ -195,9 +239,7 @@ void SettingsPanel::on_activate() {
     refresh_status_lines();
 }
 
-// ============================================================================
 // SETUP HELPERS
-// ============================================================================
 
 namespace {
 // A subject owned by an overlay not yet created (e.g. update_new_version,
@@ -240,10 +282,10 @@ void SettingsPanel::refresh_status_lines() {
                     printer_state_.hardware_validation_state().get_hardware_status_level_subject()))
             .c_str());
 
-    if (helix::is_android_platform()) {
-        // Android manages Wi-Fi and Ethernet itself — both backends compile to
-        // nullptr there (wifi_backend.cpp, ethernet_backend.cpp under
-        // __ANDROID__) — so probing either just logs errors/warnings for
+    if (helix::is_sandboxed_app_platform()) {
+        // The phone's OS manages Wi-Fi and Ethernet itself, and both backends
+        // compile to nullptr in an app build (wifi_backend.cpp,
+        // ethernet_backend.cpp), so probing either just logs errors/warnings for
         // nothing. Show the printer host instead.
         lv_subject_set_string(
             &settings_status_connection_subject_,
@@ -256,7 +298,8 @@ void SettingsPanel::refresh_status_lines() {
         render_connection_status();
 
         if (!ethernet_manager_) {
-            ethernet_manager_ = std::make_unique<EthernetManager>();
+            ethernet_manager_ = ethernet_manager_factory_ ? ethernet_manager_factory_()
+                                                          : std::make_unique<EthernetManager>();
         }
         const uint32_t seq = ++connection_probe_seq_;
         auto tok = lifetime_.token();
@@ -270,15 +313,16 @@ void SettingsPanel::refresh_status_lines() {
                 render_connection_status();
             });
         });
-        get_wifi_manager()->get_status_async(
-            tok, [this, seq](const WifiBackend::ConnectionStatus& status) {
-                if (seq != connection_probe_seq_) {
-                    return;
-                }
-                last_wifi_phase_ = helix::ui::wifi::link_phase(status);
-                last_wifi_ssid_ = status.ssid;
-                render_connection_status();
-            });
+        // The manager the root was given, or the global one.
+        std::shared_ptr<WiFiManager> wifi = wifi_manager_ ? wifi_manager_ : get_wifi_manager();
+        wifi->get_status_async(tok, [this, seq](const WifiBackend::ConnectionStatus& status) {
+            if (seq != connection_probe_seq_) {
+                return;
+            }
+            last_wifi_phase_ = helix::ui::wifi::link_phase(status);
+            last_wifi_ssid_ = status.ssid;
+            render_connection_status();
+        });
     }
 
     lv_subject_set_string(
@@ -292,6 +336,15 @@ void SettingsPanel::refresh_status_lines() {
                                   status_string_subject("update_new_version", ""), helix_version(),
                                   lv_subject_get_int(&updates_firmware_managed_subject_) != 0)
                               .c_str());
+
+#if !defined(HELIX_PLATFORM_ESP32)
+    // A remote check that found new printer firmware marks the Firmware Update row.
+    const auto firmware = helix::fwupdate::remote_update_found();
+    lv_subject_set_string(
+        &settings_status_firmware_update_subject_,
+        firmware ? fmt::format(fmt::runtime(lv_tr("{} available")), firmware->version).c_str()
+                 : lv_tr("Update printer software and firmware"));
+#endif
 }
 
 void SettingsPanel::render_connection_status() {
@@ -301,9 +354,7 @@ void SettingsPanel::render_connection_status() {
             .c_str());
 }
 
-// ============================================================================
 // EVENT HANDLERS
-// ============================================================================
 
 void SettingsPanel::show_restart_prompt() {
     // Already showing
@@ -325,6 +376,12 @@ const UiRequestRegistration s_hardware_health_registration{
         helix::nav::set_active(PanelId::Settings);
         get_global_settings_panel().handle_hardware_health_clicked();
     }};
+const UiRequestRegistration s_sensor_settings_registration{
+    UiRequestKind::OpenSensorSettings, [](const UiRequest&) {
+        helix::nav::set_active(PanelId::Settings);
+        helix::settings::get_sensor_settings_overlay().show(
+            get_global_settings_panel().parent_screen());
+    }};
 } // namespace
 
 void SettingsPanel::handle_hardware_health_clicked() {
@@ -335,9 +392,7 @@ void SettingsPanel::handle_hardware_health_clicked() {
     overlay.show(parent_screen_);
 }
 
-// ============================================================================
 // GLOBAL INSTANCE
-// ============================================================================
 
 SettingsPanel& get_global_settings_panel() {
     return helix::lazy_global<SettingsPanel>("SettingsPanel", get_printer_state(), nullptr);

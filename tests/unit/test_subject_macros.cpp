@@ -18,9 +18,7 @@
 
 #include "../catch_amalgamated.hpp"
 
-// ============================================================================
 // INIT_SUBJECT_INT Tests
-// ============================================================================
 
 TEST_CASE("INIT_SUBJECT_INT macro", "[state][subject][macro]") {
     // Use LVGLTestFixture to ensure LVGL is initialized
@@ -41,9 +39,7 @@ TEST_CASE("INIT_SUBJECT_INT macro", "[state][subject][macro]") {
     }
 }
 
-// ============================================================================
 // INIT_SUBJECT_STRING Tests
-// ============================================================================
 
 TEST_CASE("INIT_SUBJECT_STRING macro", "[state][subject][macro]") {
     // Use LVGLTestFixture to ensure LVGL is initialized
@@ -65,9 +61,7 @@ TEST_CASE("INIT_SUBJECT_STRING macro", "[state][subject][macro]") {
     }
 }
 
-// ============================================================================
 // XML-name withdrawal on teardown
-// ============================================================================
 
 // Regression test for the nightly TSan SIGSEGV in the panel-widget gate
 // coalescing test (2026-08-17 through 08-19).

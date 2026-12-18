@@ -3,15 +3,16 @@
 
 #include "wifi_backend_netd.h"
 
+#include "core/log_redact.h"
 #include "helix_thread.h"
 #include "spdlog/spdlog.h"
+#include "wifi_backend_wpa_supplicant.h"
 #include "wifi_ui_utils.h"
 
 #if !defined(__APPLE__) && !defined(__ANDROID__)
-// ============================================================================
 // Linux Implementation: netd line-protocol client
-// ============================================================================
 
+#include <algorithm>
 #include <cctype>
 #include <cerrno>
 #include <cstdlib>
@@ -58,15 +59,13 @@ std::string default_mac_reader() {
 
 } // namespace
 
-// ============================================================================
 // Lifecycle
-// ============================================================================
 
 WifiBackendNetd::WifiBackendNetd(int reconnect_ms, int scan_watchdog_ms, MacReader mac_reader,
-                                 int liveness_probe_ms, int liveness_giveup_ms)
+                                 int liveness_probe_ms, int liveness_giveup_ms, int phase_grace_ms)
     : hv::EventLoopThread(nullptr), reconnect_ms_(reconnect_ms),
       scan_watchdog_ms_(scan_watchdog_ms), liveness_probe_ms_(liveness_probe_ms),
-      liveness_giveup_ms_(liveness_giveup_ms),
+      liveness_giveup_ms_(liveness_giveup_ms), phase_grace_ms_(phase_grace_ms),
       mac_reader_(mac_reader ? std::move(mac_reader) : MacReader(default_mac_reader)) {
     spdlog::debug("[WifiBackendNetd] Initialized (netd mode)");
 }
@@ -255,9 +254,7 @@ bool WifiBackendNetd::is_running() const {
     return init_succeeded_.load();
 }
 
-// ============================================================================
 // Init / connection management (loop thread)
-// ============================================================================
 
 void WifiBackendNetd::init_netd() {
     read_mac_address_if_empty();
@@ -269,7 +266,7 @@ void WifiBackendNetd::init_netd() {
 
     std::string error;
     if (!open_connection(error)) {
-        spdlog::warn("[WifiBackendNetd] Init failed: {}", error);
+        spdlog::warn("[WifiBackendNetd] Init failed: {}", helix::redact::names_in_text(error));
         emit_init_failed_once(error);
         signal_init_complete(error);
         return;
@@ -304,6 +301,10 @@ void WifiBackendNetd::cleanup_netd() {
     if (scan_watchdog_timer_ != kNoTimer) {
         loop()->killTimer(scan_watchdog_timer_);
         scan_watchdog_timer_ = kNoTimer;
+    }
+    if (phase_grace_timer_ != kNoTimer) {
+        loop()->killTimer(phase_grace_timer_);
+        phase_grace_timer_ = kNoTimer;
     }
     cancel_liveness_probe();
     // trigger_scan() returning success OBLIGATES an eventual SCAN_COMPLETE —
@@ -443,16 +444,13 @@ void WifiBackendNetd::try_reconnect() {
         spdlog::info("[WifiBackendNetd] Reconnected to the network daemon");
         return;
     }
-    spdlog::debug("[WifiBackendNetd] Reconnect failed: {}", error);
+    spdlog::debug("[WifiBackendNetd] Reconnect failed: {}", helix::redact::names_in_text(error));
     arm_reconnect_timer();
 }
 
-// ============================================================================
 // Read path (loop thread)
-// ============================================================================
 
 void WifiBackendNetd::_on_read(hio_t* io, void* data, int nbyte) {
-    // Static trampoline: extract the instance and forward.
     auto* instance = static_cast<WifiBackendNetd*>(hio_context(io));
     if (instance != nullptr) {
         instance->on_read(data, nbyte);
@@ -592,8 +590,16 @@ bool WifiBackendNetd::handle_line(const std::string& line) {
 
     {
         std::lock_guard<std::mutex> lock(snapshot_mutex_);
-        if (helix::netd::parse_snapshot_line(line, snapshot_))
+        const std::string state_before = snapshot_.state;
+        if (helix::netd::parse_snapshot_line(line, snapshot_)) {
+            // PROGRESS names a phase of the current STATE, and the daemon may
+            // send the two in separate reads: a new state never inherits the
+            // last one's phase.
+            if (snapshot_.state != state_before) {
+                snapshot_.progress.clear();
+            }
             return true;
+        }
     }
     // Anything else is a newer daemon's addition: ignored (forward compat).
     return false;
@@ -627,34 +633,91 @@ void WifiBackendNetd::handle_ack(const helix::netd::Ack& ack) {
     }
 }
 
-void WifiBackendNetd::handle_snapshot_diff(const helix::netd::NetdSnapshot& after) {
+void WifiBackendNetd::handle_snapshot_diff(const helix::netd::NetdSnapshot& after,
+                                           bool phase_grace_spent) {
+    const ConnectionStatus link = status_from_snapshot(after);
+
+    // A joined link whose STATE alone reads CONNECTING is undecided: the
+    // daemon names the phase (DHCP_WAIT keeps the link joined) in a PROGRESS
+    // line that can land in the next read. Deciding now would report a
+    // disconnect the next line retracts. The verdict waits for that line or
+    // for the grace to run out; whichever diff comes first settles it.
+    const bool phase_pending = !phase_grace_spent && last_link_.connected && !link.connected &&
+                               after.mode == "WIFI" && after.state == "CONNECTING" &&
+                               after.progress.empty();
+    if (phase_pending) {
+        if (phase_grace_timer_ == kNoTimer) {
+            phase_grace_timer_ = loop()->setTimeout(phase_grace_ms_, [this](hv::TimerID) {
+                phase_grace_timer_ = kNoTimer;
+                helix::netd::NetdSnapshot current;
+                {
+                    std::lock_guard<std::mutex> lock(snapshot_mutex_);
+                    current = snapshot_;
+                }
+                handle_snapshot_diff(current, true);
+            });
+        }
+        return;
+    }
+    if (phase_grace_timer_ != kNoTimer) {
+        loop()->killTimer(phase_grace_timer_);
+        phase_grace_timer_ = kNoTimer;
+    }
+    // CONNECTED is the daemon's own verdict (CONNECTED/ONLINE), so a join
+    // whose DHCP times out still ends as a failed join. Never fire CONNECTED
+    // for mode==ETHERNET.
     const bool now_connected = after.connected_state() && after.mode == "WIFI";
-    if (now_connected && !was_connected_) {
-        // Association counts even before an address arrives (wpa COMPLETED
-        // parity). Never fire CONNECTED for mode==ETHERNET.
+    // A join in flight ends at the daemon's next connected verdict, even when
+    // the old link stayed joined while the daemon moved to the new one.
+    const bool join_landed = now_connected && !last_connected_state_ && connect_in_flight_.load();
+    // The daemon can send the SSID in a later read than the CONNECTED state.
+    // A join whose CONNECTED named another SSID (or none) is answered again
+    // when the SSID it asked for lands, so the manager can match it.
+    std::string join_target;
+    {
+        std::lock_guard<std::mutex> lock(snapshot_mutex_);
+        join_target = join_target_ssid_;
+    }
+    const bool target_landed = now_connected && was_connected_ && awaiting_join_ssid_ &&
+                               !after.ssid.empty() && after.ssid == join_target;
+    if (now_connected && (!was_connected_ || join_landed || target_landed)) {
+        awaiting_join_ssid_ = connect_in_flight_.load() && after.ssid != join_target;
         auth_failure_latched_.store(false);
         connect_in_flight_.store(false);
         // Reaching WIFI means the transport flipped and wlan0 exists now; on a
         // box that booted in ETHERNET mode the init-time MAC read found
         // nothing. The empty guard makes this a no-op once resolved.
         read_mac_address_if_empty();
-        dispatch_event("CONNECTED", after.state);
+        dispatch_event("CONNECTED", after.ssid.empty()
+                                        ? std::string()
+                                        : helix::wifi::wifi_connected_event_data(after.ssid));
         flush_deferred_scan();
-    } else if (!now_connected && was_connected_) {
-        // ANY loss of the connected state is a disconnect — including drops
-        // that pass through an intermediate state first (RETRYING on beacon
-        // loss, DHCP_WAIT, or the MODE flipping to ETHERNET). Gating on
-        // terminal states only would consume was_connected_ on the
-        // intermediate push and swallow the drop entirely: CONNECTED ->
-        // RETRYING -> DISCONNECTED must still surface as one DISCONNECTED.
-        // A join that ends via this transition (no CONNECTED edge, no ERR
-        // ack) is over too — leaving connect_in_flight_ latched here would
-        // block every subsequent trigger_scan() (the single-flight gate).
+        was_connected_ = true;
+    } else if (!link.connected && was_connected_) {
+        // ANY loss of the joined link is a disconnect, including drops that
+        // pass through an intermediate state first (RETRYING on beacon loss,
+        // or the MODE flipping to ETHERNET): CONNECTED -> RETRYING ->
+        // DISCONNECTED surfaces as one DISCONNECTED. A join that ends via
+        // this transition (no CONNECTED edge, no ERR ack) is over too, and a
+        // latched connect_in_flight_ would block every later trigger_scan()
+        // (the single-flight gate).
         connect_in_flight_.store(false);
+        awaiting_join_ssid_ = false;
         dispatch_event("DISCONNECTED", after.state);
         flush_deferred_scan();
+        was_connected_ = false;
+    } else if (link.connected != last_link_.connected ||
+               link.awaiting_ipv4 != last_link_.awaiting_ipv4 ||
+               link.ip_address != last_link_.ip_address) {
+        // No connection edge announces a join entering DHCP, a connected link
+        // falling back to it (NetworkManager's 100 -> 70) or DHCP finishing,
+        // so a change in what get_status() reports is said here.
+        spdlog::debug("[WifiBackendNetd] Link changed (state={} progress={} awaiting_ipv4={})",
+                      after.state, after.progress, link.awaiting_ipv4);
+        dispatch_event("ADDRESS_CHANGED", after.state);
     }
-    was_connected_ = now_connected;
+    last_connected_state_ = now_connected;
+    last_link_ = link;
 }
 
 void WifiBackendNetd::finish_scan(helix::netd::Ack::Kind completing) {
@@ -693,9 +756,7 @@ void WifiBackendNetd::finish_scan(helix::netd::Ack::Kind completing) {
     dispatch_event("SCAN_COMPLETE", "");
 }
 
-// ============================================================================
 // Write path (any thread)
-// ============================================================================
 
 bool WifiBackendNetd::write_line_from_loop(const std::string& line) {
     // LOOP THREAD ONLY. io_/fd_ are mutated only by open_connection() and
@@ -829,9 +890,7 @@ void WifiBackendNetd::cancel_liveness_probe() {
     }
 }
 
-// ============================================================================
 // WifiBackend Interface Implementation
-// ============================================================================
 
 WiFiError WifiBackendNetd::trigger_scan() {
     if (!is_running()) {
@@ -916,6 +975,7 @@ WiFiError WifiBackendNetd::get_scan_results(std::vector<WiFiNetwork>& networks) 
         for (const auto& row : scan_rows_) {
             per_bss.emplace_back(row.ssid, wifi_signal_percent_from_dbm(row.signal_dbm),
                                  row.secured, row.secured ? "PSK" : "", row.frequency_mhz);
+            per_bss.back().saved = row.saved;
         }
     }
     // One row per SSID: mesh and dual-band APs broadcast several BSSes, and
@@ -959,8 +1019,9 @@ WiFiError WifiBackendNetd::connect_network(const std::string& ssid, const std::s
                           "the snapshot");
             // Dispatch on the loop thread, where snapshot diffs fire events,
             // so ordering against real transitions stays single-threaded.
-            loop()->runInLoop(
-                [this, state = current.state]() { dispatch_event("CONNECTED", state); });
+            loop()->runInLoop([this, ssid = current.ssid]() {
+                dispatch_event("CONNECTED", helix::wifi::wifi_connected_event_data(ssid));
+            });
             return WiFiErrorHelper::success();
         }
     }
@@ -968,6 +1029,10 @@ WiFiError WifiBackendNetd::connect_network(const std::string& ssid, const std::s
     // A new join attempt re-arms the auth latch: a fresh wrong password must
     // fire AUTH_FAILED again even if the previous attempt already had.
     auth_failure_latched_.store(false);
+    {
+        std::lock_guard<std::mutex> lock(snapshot_mutex_);
+        join_target_ssid_ = ssid;
+    }
     connect_in_flight_.store(true);
 
     // Single-flight: the daemon runs one op at a time, and a user-initiated
@@ -1000,6 +1065,21 @@ WiFiError WifiBackendNetd::connect_network(const std::string& ssid, const std::s
     return WiFiErrorHelper::success();
 }
 
+WiFiError WifiBackendNetd::connect_saved_network(const std::string& ssid) {
+    bool saved = false;
+    {
+        std::lock_guard<std::mutex> lock(scan_mutex_);
+        saved = std::any_of(scan_rows_.begin(), scan_rows_.end(),
+                            [&ssid](const auto& row) { return row.saved && row.ssid == ssid; });
+    }
+    if (!saved) {
+        return WiFiError(WiFiResult::NOT_SAVED, "netd reports no saved entry",
+                         "This network is not saved", "Enter the network password");
+    }
+    // A CONNECT_WIFI without psk leaves the daemon on its stored key.
+    return connect_network(ssid, "", false);
+}
+
 WiFiError WifiBackendNetd::disconnect_network() {
     if (!is_running()) {
         return WiFiError(WiFiResult::NOT_INITIALIZED, "Backend not started",
@@ -1027,11 +1107,25 @@ WifiBackend::ConnectionStatus WifiBackendNetd::get_status() {
         snapshot = snapshot_;
         status.mac_address = mac_address_;
     }
-    // Association counts even with an empty IP (wpa COMPLETED parity), and
-    // ethernet mode is not "connected wifi". Reads never touch the socket.
-    status.connected = snapshot.connected_state() && snapshot.mode == "WIFI";
+    // Reads never touch the socket.
+    ConnectionStatus mapped = status_from_snapshot(snapshot);
+    mapped.mac_address = status.mac_address;
+    return mapped;
+}
+
+WifiBackend::ConnectionStatus
+WifiBackendNetd::status_from_snapshot(const helix::netd::NetdSnapshot& snapshot) {
+    ConnectionStatus status;
+    // Joined counts before an address arrives (wpa COMPLETED and NM state 70
+    // parity), and ethernet mode is not "connected wifi".
+    status.connected = snapshot.joined_state() && snapshot.mode == "WIFI";
+    status.awaiting_ipv4 = status.connected && snapshot.awaiting_address();
     status.ssid = snapshot.ssid;
-    status.ip_address = snapshot.ip;
+    // The IP field is merged across pushes, so outside a joined link with its
+    // address it can still hold the previous link's.
+    if (status.connected && !status.awaiting_ipv4) {
+        status.ip_address = snapshot.ip;
+    }
     status.signal_strength = parse_signal_percent(snapshot.signal);
     status.frequency_mhz = 0; // the protocol carries no association frequency
     return status;
@@ -1103,12 +1197,22 @@ bool WifiBackendNetd::supports_wpa_supplicant_fallback() const {
     // so wpa_supplicant may only be started when the daemon is provably absent
     // — an init failure with a live daemon must leave WiFi down rather than
     // put two clients on one radio. open_connection() supplies that proof.
-    // ...and only when the daemon is absent from the SYSTEM, not merely from the
-    // socket. netd is what loads the WiFi driver, so on a firmware that ships it
-    // a down daemon leaves no interface for wpa_supplicant to take: swapping
-    // would replace an accurate failure with a misleading one and abandon the
-    // reconnect that recovers when the daemon returns.
-    return daemon_unreachable_.load() && !helix::netd::binary_present();
+    if (!daemon_unreachable_.load())
+        return false;
+    if (!helix::netd::binary_present())
+        return true;
+    // An installed daemon that is down usually means no radio at all: netd loads
+    // the WiFi driver, so swapping would replace an accurate failure with a
+    // misleading one and abandon the reconnect that recovers when it returns.
+    // A firmware that ships the binary but boots its own stack instead (a board
+    // the binary cannot run on, a stock-network recovery boot) has a supplicant
+    // already running the radio. Admitting wpa_supplicant there takes every
+    // sign that netd is gone and that supplicant is live: netd launches its own
+    // supplicant before it binds its socket, and a socket that is present but
+    // refused or timed out is a wedged daemon that may still hold one.
+    return !helix::netd::socket_present() &&
+           !helix::netd::daemon_process_running(WifiBackendWpaSupplicant::proc_root()) &&
+           WifiBackendWpaSupplicant::supplicant_accepting();
 }
 
 bool WifiBackendNetd::supports_radio_toggle() const {

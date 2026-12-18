@@ -4,6 +4,7 @@
 
 #include "memory_monitor.h"
 
+#include <mutex>
 #include <string>
 
 namespace helix {
@@ -15,11 +16,17 @@ namespace helix {
 // thresholds. Follows the tests/test_helpers/ TestAccess pattern.
 class MemoryMonitorTestAccess {
   public:
+    static MemoryMonitor::WarningCallback warning_callback(MemoryMonitor& monitor) {
+        std::lock_guard<std::mutex> lock(monitor.callback_mutex_);
+        return monitor.warning_callback_;
+    }
+
     static void fire_warning(MemoryMonitor& monitor, MemoryPressureLevel level,
                              const std::string& reason, const MemoryStats& stats,
-                             const MemoryInfo& sys_info, int64_t growth_kb) {
+                             const MemoryInfo& sys_info, int64_t growth_kb,
+                             const char* reason_code = "") {
         monitor.fire_warning(level, reason, stats, sys_info, growth_kb, /*report=*/true,
-                             /*dispatch=*/true);
+                             /*dispatch=*/true, reason_code);
     }
 };
 

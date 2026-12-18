@@ -3,6 +3,7 @@
 
 #include "ui_print_select_file_sorter.h"
 
+#include "../test_helpers/sample_checks.h"
 #include "print_file_data.h"
 
 #include "../catch_amalgamated.hpp"
@@ -11,9 +12,7 @@ using helix::ui::PrintSelectFileSorter;
 using helix::ui::SortColumn;
 using helix::ui::SortDirection;
 
-// ============================================================================
 // Helper Functions
-// ============================================================================
 
 /**
  * @brief Create a file entry for testing
@@ -44,9 +43,7 @@ static PrintFileData make_dir(const std::string& name) {
     return dir;
 }
 
-// ============================================================================
 // Sorting by Filename Tests
-// ============================================================================
 
 TEST_CASE("[FileSorter] Sorting by filename ascending", "[FileSorter]") {
     PrintSelectFileSorter sorter;
@@ -87,9 +84,7 @@ TEST_CASE("[FileSorter] Sorting by filename descending", "[FileSorter]") {
     REQUIRE(files[2].filename == "apple.gcode");
 }
 
-// ============================================================================
 // Sorting by Size Tests
-// ============================================================================
 
 TEST_CASE("[FileSorter] Sorting by size", "[FileSorter]") {
     PrintSelectFileSorter sorter;
@@ -110,9 +105,7 @@ TEST_CASE("[FileSorter] Sorting by size", "[FileSorter]") {
     REQUIRE(files[2].filename == "large.gcode");
 }
 
-// ============================================================================
 // Sorting by Modified Date Tests
-// ============================================================================
 
 TEST_CASE("[FileSorter] Sorting by modified date", "[FileSorter]") {
     PrintSelectFileSorter sorter;
@@ -133,9 +126,7 @@ TEST_CASE("[FileSorter] Sorting by modified date", "[FileSorter]") {
     REQUIRE(files[2].filename == "recent.gcode");
 }
 
-// ============================================================================
 // Sorting by Print Time Tests
-// ============================================================================
 
 TEST_CASE("[FileSorter] Sorting by print time", "[FileSorter]") {
     PrintSelectFileSorter sorter;
@@ -156,9 +147,7 @@ TEST_CASE("[FileSorter] Sorting by print time", "[FileSorter]") {
     REQUIRE(files[2].filename == "long_time.gcode");
 }
 
-// ============================================================================
 // Sorting by Filament Tests
-// ============================================================================
 
 TEST_CASE("[FileSorter] Sorting by filament", "[FileSorter]") {
     PrintSelectFileSorter sorter;
@@ -179,9 +168,7 @@ TEST_CASE("[FileSorter] Sorting by filament", "[FileSorter]") {
     REQUIRE(files[2].filename == "high_filament.gcode");
 }
 
-// ============================================================================
 // Directories First Tests
-// ============================================================================
 
 TEST_CASE("[FileSorter] Directories always first", "[FileSorter]") {
     PrintSelectFileSorter sorter;
@@ -249,9 +236,7 @@ TEST_CASE("[FileSorter] Directories always first", "[FileSorter]") {
     }
 }
 
-// ============================================================================
 // Parent Directory ".." Always First Tests
-// ============================================================================
 
 TEST_CASE("[FileSorter] Parent directory '..' always sorts first", "[FileSorter]") {
     // NOTE: Default sort is MODIFIED DESCENDING. All directories get
@@ -329,9 +314,7 @@ TEST_CASE("[FileSorter] Parent directory '..' always sorts first", "[FileSorter]
     }
 }
 
-// ============================================================================
 // Toggle Sort Direction Tests
-// ============================================================================
 
 TEST_CASE("[FileSorter] Toggle sort direction", "[FileSorter]") {
     PrintSelectFileSorter sorter;
@@ -366,9 +349,7 @@ TEST_CASE("[FileSorter] Toggle sort direction", "[FileSorter]") {
     REQUIRE(files[2].filename == "c.gcode");
 }
 
-// ============================================================================
 // New Column Resets Direction Tests
-// ============================================================================
 
 TEST_CASE("[FileSorter] New column resets to ascending", "[FileSorter]") {
     PrintSelectFileSorter sorter;
@@ -396,9 +377,7 @@ TEST_CASE("[FileSorter] New column resets to ascending", "[FileSorter]") {
     REQUIRE(files[2].filename == "b.gcode"); // 3000 bytes
 }
 
-// ============================================================================
 // Edge Cases
-// ============================================================================
 
 TEST_CASE("[FileSorter] Empty list handling", "[FileSorter]") {
     PrintSelectFileSorter sorter;
@@ -449,6 +428,7 @@ TEST_CASE("[FileSorter] Duplicate entries survive every column and direction", "
                           SortColumn::PRINT_TIME, SortColumn::FILAMENT};
     const auto directions = {SortDirection::ASCENDING, SortDirection::DESCENDING};
 
+    helix::test::SampleChecks samples;
     for (auto column : columns) {
         for (auto direction : directions) {
             std::vector<PrintFileData> files;
@@ -460,10 +440,11 @@ TEST_CASE("[FileSorter] Duplicate entries survive every column and direction", "
             sorter.set_sort(column, direction);
             sorter.apply_sort(files);
 
-            REQUIRE(files.size() == 200);
+            SAMPLE_REQUIRE(samples, files.size() == 200, files.size());
             for (const auto& f : files) {
-                REQUIRE(f.filename == "same.gcode");
+                SAMPLE_REQUIRE(samples, f.filename == "same.gcode", f.filename);
             }
         }
     }
+    samples.done(columns.size() * directions.size() * (1 + 200));
 }

@@ -16,12 +16,14 @@
  */
 
 #include "ui_button.h"
+#include "ui_icon_codepoints.h"
 #include "ui_modal.h"
 
+#include "../test_helpers/log_capture.h"
 #include "../test_helpers/widget_in_tree.h"
 #include "async_lifetime_guard.h"
 #include "core/update_queue.h"
-#include "logging_init.h"
+#include "system/telemetry_manager.h"
 
 // LVGLUITestFixture registers ALL XML components, so print_cancel_confirm_modal
 // (a self-contained dialog with no subject bindings) builds its real widget
@@ -80,7 +82,7 @@ class StackOwnedModal : public Modal {
 
 /// Calls the static overload on its own dialog from on_hide(), standing in for
 /// a hook that reaches back into modal teardown — e.g. AmsLoadingErrorModal and
-/// ColorPicker both invoke a caller-supplied dismiss callback from on_hide().
+/// ColorPickerModal both invoke a caller-supplied dismiss callback from on_hide().
 /// The owner must already be cleared by then or this recurses forever.
 class ReentrantModal : public Modal {
   public:
@@ -134,9 +136,7 @@ lv_obj_t* make_z_order_sentinel(lv_obj_t* screen) {
 
 } // namespace
 
-// ============================================================================
 // Owner-aware static hide
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLUITestFixture, "Static Modal::hide runs instance teardown for owned modal",
                  "[modal][1230]") {
@@ -241,9 +241,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "on_hide reaching back into static hide does
     CHECK(ModalStack::instance().stack_empty());
 }
 
-// ============================================================================
 // Stacking: the next modal down must be raised on the delegate path too
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLUITestFixture, "Hiding an owned modal raises the modal beneath it",
                  "[modal][1230]") {
@@ -275,9 +273,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Hiding an owned modal raises the modal bene
     CHECK(ModalStack::instance().stack_empty());
 }
 
-// ============================================================================
 // Regression: the static (unowned) path is unchanged
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLUITestFixture,
                  "A modal whose backdrop was deleted behind the stack stays inert",
@@ -397,9 +393,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Hiding a statically shown top modal raises 
     CHECK(ModalStack::instance().stack_empty());
 }
 
-// ============================================================================
 // The owner-less path has to disarm its own dialog
-// ============================================================================
 
 // The buttons that matter are NOT direct children. print_cancel_confirm_modal
 // mounts a modal_button_row, whose own view is an lv_obj wrapping a divider and
@@ -560,9 +554,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Instance hide disarms through the shared pa
     CHECK(ModalStack::instance().stack_empty());
 }
 
-// ============================================================================
 // The confirmation helpers are owned by an instance (#1379)
-// ============================================================================
 
 // modal_confirm()/modal_alert() pushed through the static factory with
 // owner = nullptr would leave nothing observing their close: no on_hide(), no
@@ -624,9 +616,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "A helper dialog disarms through its owner",
     CHECK(ModalStack::instance().stack_empty());
 }
 
-// ============================================================================
 // The declarative form attaches nothing to a widget (#1383)
-// ============================================================================
 
 // modal_confirm() takes std::function, so on_ok() invokes it directly and the
 // modal closes itself. No lv_event_cb_t reaches a button and there is no
@@ -735,9 +725,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "ESC reports a dismissal, not the cancel cal
     CHECK(cancelled == 0);
 }
 
-// ============================================================================
 // The dismissal callback's lifetime tie (#1379 review follow-up)
-// ============================================================================
 
 // on_dismiss is a std::function the caller supplies, and the dialog outlives its
 // exit animation - so a capture whose owner dies first is a use-after-free. That
@@ -1077,9 +1065,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "A button with no callback reports a dismiss
     CHECK(ModalStack::instance().stack_empty());
 }
 
-// ============================================================================
 // A caller's own close is not a dismissal
-// ============================================================================
 
 // on_dismiss fired on ANY close where no button callback ran - including the
 // caller's own Modal::hide() from teardown. Deferred through async_call, the
@@ -1146,18 +1132,14 @@ TEST_CASE_METHOD(LVGLUITestFixture, "The stack names the component a dialog was 
 
 TEST_CASE_METHOD(LVGLUITestFixture, "Hiding a static modal logs which dialog closed",
                  "[modal][ui]") {
-    helix::logging::LogConfig cfg;
-    cfg.target = helix::logging::LogTarget::Console;
-    cfg.enable_console = false;
-    cfg.level = spdlog::level::info;
-    helix::logging::init(cfg);
+    helix::LogCapture log(256, spdlog::level::debug);
 
     lv_obj_t* dialog = Modal::show("print_cancel_confirm_modal");
     REQUIRE(dialog != nullptr);
     Modal::hide(dialog, ModalCloseReason::BackdropTap);
 
-    CHECK(helix::logging::tail_ring_buffer(20).find(
-              "Hiding modal 'print_cancel_confirm_modal' (backdrop tap)") != std::string::npos);
+    CHECK(log.text().find("Hiding modal 'print_cancel_confirm_modal' (backdrop tap)") !=
+          std::string::npos);
 }
 
 // Each confirmation carries its own captions and severity, so a dialog opened
@@ -1192,7 +1174,24 @@ TEST_CASE_METHOD(LVGLUITestFixture, "stacked confirmations keep their own captio
     CHECK(text_of(upper, "btn_secondary") == "Nope");
 
     // The warning icon belongs to the lower dialog, the error icon to the upper.
-    CHECK_FALSE(lv_obj_is_hidden(lv_obj_find_by_name(lower, "icon_warning")));
-    CHECK(lv_obj_is_hidden(lv_obj_find_by_name(lower, "icon_error")));
-    CHECK_FALSE(lv_obj_is_hidden(lv_obj_find_by_name(upper, "icon_error")));
+    auto icon_of = [](lv_obj_t* dlg) {
+        lv_obj_t* icon = lv_obj_find_by_name(dlg, "dialog_icon");
+        REQUIRE(icon != nullptr);
+        CHECK_FALSE(lv_obj_is_hidden(icon));
+        return std::string(lv_label_get_text(icon));
+    };
+    CHECK(icon_of(lower) == helix::ui::icon::lookup_codepoint("alert"));
+    CHECK(icon_of(upper) == helix::ui::icon::lookup_codepoint("alert_octagon"));
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture, "The top modal's name reaches the telemetry snapshot",
+                 "[modal][telemetry][2215]") {
+    lv_obj_t* dialog = Modal::show(kTestComponent);
+    REQUIRE(dialog != nullptr);
+    CHECK(helix::telemetry_context::top_modal() == kTestComponent);
+
+    Modal::hide(dialog);
+    CHECK(helix::telemetry_context::top_modal().empty());
+    process_lvgl(50);
+    CHECK(ModalStack::instance().stack_empty());
 }

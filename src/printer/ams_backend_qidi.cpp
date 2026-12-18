@@ -6,18 +6,22 @@
 #include "ams_device_action_value.h"
 #include "ams_device_sections.h"
 #include "ams_error.h"
+#include "app_globals.h"
 #include "color_utils.h"
-#include "core/temperature_units.h"
 #include "core/text_io.h"
 #include "core/update_queue.h"
 #include "display_numbering.h"
+#include "dryer_request.h"
 #include "filament_macro_profiles.h"
+#include "json_utils.h"
 #include "lane_apply.h"
 #include "lane_source_store.h"
 #include "lane_translation.h"
 #include "macro_param_cache.h"
 #include "notice.h"
 #include "printer_discovery.h"
+#include "printer_state.h"
+#include "qidi_fault_codes.h"
 #include "settings_manager.h"
 #include "slot_registry.h"
 
@@ -35,10 +39,10 @@
 #include <string_view>
 #include <utility>
 
-// Stub backend for the QIDI Box filament changer. Read-path mirrors
+// Backend for the QIDI Box filament changer. Read-path mirrors
 // save_variables onto AmsSystemInfo; write-path (load/unload/change_tool)
-// is still not implemented pending field-test access (issue #954 brought
-// the protocol reference; hardware validation still gated on Sib6019).
+// is always enabled but not yet validated on real hardware (#1030; protocol
+// reference #954; hardware validation still gated on Sib6019).
 
 namespace helix {
 
@@ -147,12 +151,12 @@ void resize_qidi_units(AmsSystemInfo& info, int box_count) {
 // known.
 constexpr int kQidiDefaultLoadTempC = 250;
 
-// Task 15 R2: cap for the officiall_filas_list.cfg fetch below. The file is a
-// small generated INI (fila<N>/colordict/vendor_list sections); this is
-// generous enough that a real stock file never hits it. download_file_partial
-// fails loud on an over-cap response rather than silently truncating (see
+// Cap for the officiall_filas_list.cfg fetch below. The file is a small
+// generated INI (fila<N>/colordict/vendor_list sections); this is generous
+// enough that a real stock file never hits it. download_file_partial fails
+// loud on an over-cap response rather than silently truncating (see
 // esp_http_lane.cpp on ESP32), so an oversized file degrades exactly like any
-// other fetch failure here — non-fatal, temps stay at defaults.
+// other fetch failure here: non-fatal, temps stay at defaults.
 constexpr size_t kQidiFilasListCapBytes = 32 * 1024;
 
 int load_temp_for_slot(const SlotInfo& slot) {
@@ -201,12 +205,11 @@ nlohmann::json AmsBackendQidi::required_status_objects(const helix::PrinterDisco
         // box_extras carries box_drying_state.box<N>.{dry_state, end_time} for the
         // dryer countdown; save_variables carries slot/box state. Subscribing keeps
         // both pushing live to handle_status().
-        objects["box_extras"] = nullptr;
-        objects["save_variables"] = nullptr;
+        objects = helix::json_util::null_object({"box_extras", "save_variables"});
         // Each slot's firmware-resolved filament info, the only resolution
         // for a string product id. Only the "box" field: the rest of the
         // controller is load-state chatter.
-        objects["multi_color_controller"] = nlohmann::json::array({"box"});
+        objects["multi_color_controller"] = helix::json_util::string_array({"box"});
     }
     return objects;
 }
@@ -242,7 +245,7 @@ AmsBackendQidi::AmsBackendQidi(IMoonrakerAPI* api, helix::IMoonrakerClient* clie
 
 AmsBackendQidi::~AmsBackendQidi() = default;
 
-// --- Lifecycle hooks ---
+// Lifecycle hooks
 
 std::optional<helix::ams::TagReading> AmsBackendQidi::tag_reading(int slot_index) const {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -267,7 +270,7 @@ void AmsBackendQidi::on_lane_records_read_locked() {
     for (auto& entry : overrides_) {
         entry.second.fingerprint = normalize_legacy_fingerprint(entry.second.fingerprint);
     }
-    helix::ams::bind_fingerprint_persistence(rfid_tracker_, override_store_.get(), overrides_);
+    helix::ams::bind_fingerprint_persistence(rfid_tracker_, override_store_, overrides_);
 }
 
 void AmsBackendQidi::on_started() {
@@ -275,8 +278,6 @@ void AmsBackendQidi::on_started() {
         // A start is a new session: the tag readings described the last one.
         std::lock_guard<std::mutex> lock(mutex_);
         tag_readings_.clear();
-        // The sink names the store being replaced; the new one's first read rebinds it.
-        rfid_tracker_.set_baseline_sink(nullptr);
     }
     open_lane_record_store("qidi");
 
@@ -297,17 +298,16 @@ void AmsBackendQidi::on_started() {
     // objects. A machine may have 0..4 physical boxes; missing objects are
     // harmless in Moonraker's query response, and save_variables.box_count gates
     // which units are actually modeled.
-    auto objects =
-        nlohmann::json::object({{"save_variables", nullptr},
-                                {"box_extras", nullptr},
-                                {"multi_color_controller", nlohmann::json::array({"box"})}});
+    std::vector<std::string> names{"save_variables", "box_extras"};
     for (int box = 1; box <= kQidiMaxBoxes; ++box) {
-        objects[fmt::format("heater_generic heater_box{}", box)] = nullptr;
-        objects[fmt::format("aht20_f heater_box{}", box)] = nullptr;
-        objects[fmt::format("temperature_sensor heater_temp_a_box{}", box)] = nullptr;
-        objects[fmt::format("temperature_sensor heater_temp_b_box{}", box)] = nullptr;
+        names.push_back(fmt::format("heater_generic heater_box{}", box));
+        names.push_back(fmt::format("aht20_f heater_box{}", box));
+        names.push_back(fmt::format("temperature_sensor heater_temp_a_box{}", box));
+        names.push_back(fmt::format("temperature_sensor heater_temp_b_box{}", box));
     }
-    nlohmann::json params = {{"objects", std::move(objects)}};
+    auto objects = helix::json_util::null_object(names);
+    objects["multi_color_controller"] = helix::json_util::string_array({"box"});
+    nlohmann::json params = helix::json_util::objects_params(std::move(objects));
 
     auto token = lifetime_.token();
     client_->send_jsonrpc("printer.objects.query", params, [this, token](nlohmann::json response) {
@@ -320,32 +320,23 @@ void AmsBackendQidi::on_started() {
     // Query printer.configfile.settings to refine dryer_info_.max_temp_c from
     // the real Klipper settable ceiling (max_temp or target_max_temp_heater_generic).
     {
-        nlohmann::json cfg_params = {
-            {"objects", nlohmann::json::object({{"configfile", {"settings"}}})}};
+        const nlohmann::json cfg_params = helix::json_util::configfile_params({"settings"});
         auto cfg_token = lifetime_.token();
         client_->send_jsonrpc(
             "printer.objects.query", cfg_params,
             [this, cfg_token](nlohmann::json response) {
-                cfg_token.defer("AmsBackendQidi::apply_config_settings", [this,
-                                                                          response = std::move(
-                                                                              response)]() {
-                    // Guard every level before indexing.
-                    // `response` is const in this
-                    // non-mutable lambda, so operator[]
-                    // resolves to the const overload — on a
-                    // missing key that is a live assert(),
-                    // an uncatchable SIGABRT.
-                    if (!response.contains("result") || !response["result"].contains("status") ||
-                        !response["result"]["status"].contains("configfile") ||
-                        !response["result"]["status"]["configfile"].contains("settings") ||
-                        !response["result"]["status"]["configfile"]["settings"].is_object()) {
-                        spdlog::warn("{} configfile settings unavailable", backend_log_tag());
-                        return;
-                    }
-                    const auto& settings = response["result"]["status"]["configfile"]["settings"];
-                    apply_config_settings(settings);
-                    emit_event(EVENT_STATE_CHANGED);
-                });
+                cfg_token.defer("AmsBackendQidi::apply_config_settings",
+                                [this, response = std::move(response)]() {
+                                    const auto* settings = json_util::find_path(
+                                        response, "result", "status", "configfile", "settings");
+                                    if (!settings || !settings->is_object()) {
+                                        spdlog::warn("{} configfile settings unavailable",
+                                                     backend_log_tag());
+                                        return;
+                                    }
+                                    apply_config_settings(*settings);
+                                    emit_event(EVENT_STATE_CHANGED);
+                                });
             },
             [this](const MoonrakerError& err) {
                 spdlog::warn("{} configfile query failed: {}", backend_log_tag(), err.message);
@@ -357,10 +348,10 @@ void AmsBackendQidi::on_started() {
     // canonical Klipper config location used by box_extras.py.
     //
     // download_file_partial (bounded, in-memory), not download_file
-    // (unbounded): the latter is a hard stub on ESP32 (Task 10's HTTP lane
-    // only supports capped fetches — see esp_rest_api.cpp). Same Range-GET
-    // semantics on desktop (moonraker_file_transfer_api.cpp), so this isn't
-    // an ESP-only change.
+    // (unbounded): the latter is a hard stub on ESP32 (EspHttpLane only
+    // supports capped fetches; see esp_rest_api.cpp). Same Range-GET
+    // semantics on desktop (moonraker_file_transfer_api.cpp), so this is not
+    // an ESP-only call.
     if (api_) {
         auto fila_token = lifetime_.token();
         api_->transfers().download_file_partial(
@@ -383,12 +374,12 @@ void AmsBackendQidi::apply_query_response(const nlohmann::json& response) {
     if (!response.is_object()) {
         return;
     }
-    auto result_it = response.find("result");
-    if (result_it == response.end() || !result_it->is_object()) {
+    auto* result_it = helix::json_util::find_object(response, "result");
+    if (result_it == nullptr) {
         return;
     }
-    auto status_it = result_it->find("status");
-    if (status_it == result_it->end() || !status_it->is_object()) {
+    auto* status_it = helix::json_util::find_object(*result_it, "status");
+    if (status_it == nullptr) {
         return;
     }
     handle_status(*status_it);
@@ -398,8 +389,7 @@ void AmsBackendQidi::handle_status(const nlohmann::json& notification) {
     // Controller info first, so a save_variables frame in the same
     // notification resolves its string ids against it.
     bool controller_changed = false;
-    if (auto mcc_it = notification.find("multi_color_controller");
-        mcc_it != notification.end() && mcc_it->is_object()) {
+    if (const auto* mcc_it = json_util::find_object(notification, "multi_color_controller")) {
         std::lock_guard<std::mutex> lock(mutex_);
         controller_changed = apply_controller_status_locked(*mcc_it);
     }
@@ -408,10 +398,10 @@ void AmsBackendQidi::handle_status(const nlohmann::json& notification) {
     // `{"save_variables": {"variables": {...}}}`. Unwrap and feed the inner
     // variables payload to parse_save_variables.
     bool parsed_variables = false;
-    auto sv_it = notification.find("save_variables");
-    if (sv_it != notification.end() && sv_it->is_object()) {
-        auto vars_it = sv_it->find("variables");
-        if (vars_it != sv_it->end() && vars_it->is_object()) {
+    auto* sv_it = helix::json_util::find_object(notification, "save_variables");
+    if (sv_it != nullptr) {
+        auto* vars_it = helix::json_util::find_object(*sv_it, "variables");
+        if (vars_it != nullptr) {
             parse_save_variables(*vars_it);
             parsed_variables = true;
         }
@@ -436,8 +426,7 @@ void AmsBackendQidi::handle_status(const nlohmann::json& notification) {
 
     // box_extras carries box_drying_state.box<N>.{dry_state, end_time}
     // which drives the countdown timer shown in the dryer UI.
-    if (auto be_it = notification.find("box_extras");
-        be_it != notification.end() && be_it->is_object()) {
+    if (const auto* be_it = json_util::find_object(notification, "box_extras")) {
         apply_box_extras(*be_it);
     }
 }
@@ -564,7 +553,6 @@ void AmsBackendQidi::apply_heater_status(const nlohmann::json& notification) {
             env->humidity_pct = *reading.humidity;
             env->has_humidity = true;
         }
-        // Per-box dryer state: write each box's heater reading into its own unit.
         if (i < dryer_info_.size()) {
             if (reading.temp) {
                 dryer_info_[i].current_temp_c = *reading.temp;
@@ -660,12 +648,16 @@ void AmsBackendQidi::parse_save_variables(const nlohmann::json& variables) {
     }
     std::lock_guard<std::mutex> lock(mutex_);
 
-    for (auto it = variables.begin(); it != variables.end(); ++it) {
-        const std::string& key = it.key();
-        if (key.rfind("filament_slot", 0) == 0 || key.rfind("color_slot", 0) == 0 ||
-            key.rfind("vendor_slot", 0) == 0) {
-            identity_vars_[key] = it.value();
-        }
+    helix::json_util::for_each_member(
+        variables, [&](const std::string& key, const nlohmann::json& v) {
+            if (key.rfind("filament_slot", 0) == 0 || key.rfind("color_slot", 0) == 0 ||
+                key.rfind("vendor_slot", 0) == 0) {
+                identity_vars_[key] = v;
+            }
+        });
+
+    if (const auto* step = helix::json_util::find_member(variables, "retry_step")) {
+        retry_step_ = step->is_string() ? step->get<std::string>() : std::string();
     }
 
     const qidi::SaveVariables parsed =
@@ -960,7 +952,7 @@ void AmsBackendQidi::parse_save_variables(const nlohmann::json& variables) {
     // word alone, which carries no notion of "seated at the extruder"; only the
     // last_load_slot block below it writes current_slot / filament_loaded. A
     // payload that repeats slot<M> without repeating last_load_slot therefore
-    // demoted the seated slot to AVAILABLE while the aggregate still named it,
+    // demotes the seated slot to AVAILABLE while the aggregate still names it,
     // which is the disagreement has_per_slot_loaded_authority() cannot tolerate
     // (#1199).
     //
@@ -1024,7 +1016,7 @@ void AmsBackendQidi::apply_filas_list(const std::string& content) {
                  vendor_names_.size());
 }
 
-// --- State queries ---
+// State queries
 
 AmsSystemInfo AmsBackendQidi::get_system_info() const {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -1044,7 +1036,7 @@ bool AmsBackendQidi::is_bypass_active() const {
     return false;
 }
 
-// --- Path visualisation ---
+// Path visualisation
 
 PathSegment AmsBackendQidi::get_filament_segment() const {
     return PathSegment::NONE;
@@ -1058,7 +1050,7 @@ PathSegment AmsBackendQidi::infer_error_segment() const {
     return PathSegment::NONE;
 }
 
-// --- Filament operations ---
+// Filament operations
 //
 // The write-path is always enabled. Every QIDI write op logs at info (a per-op
 // entry log here, plus the raw G-code via execute_gcode) so field behavior is
@@ -1255,7 +1247,7 @@ AmsError AmsBackendQidi::do_change_tool(int tool_number) {
     return do_load_filament(slot_index);
 }
 
-// --- Recovery ---
+// Recovery
 
 AmsError AmsBackendQidi::recover() {
     spdlog::warn("{} {} not yet implemented", backend_log_tag(), __func__);
@@ -1267,9 +1259,92 @@ AmsError AmsBackendQidi::reset() {
     return AmsErrorHelper::not_supported("QIDI Box reset");
 }
 
-AmsError AmsBackendQidi::cancel() {
+AmsError AmsBackendQidi::do_cancel() {
     spdlog::warn("{} {} not yet implemented", backend_log_tag(), __func__);
     return AmsErrorHelper::not_supported("QIDI Box cancel");
+}
+
+namespace {
+
+/// QIDI's own retry: TRY_MOVE_AGAIN re-runs the step retry_step names, heating
+/// first where it needs to, and resumes the print when nothing new fails. The
+/// event blocks so the buttons show (a warning toast carries none).
+void offer_try_again(helix::ErrorEvent& e, int slot) {
+    e.severity = helix::ErrorSeverity::CRITICAL;
+    e.sticky = true;
+    helix::RecoveryAction retry{lv_tr("Retry"), "TRY_MOVE_AGAIN", "qidi::try_move_again",
+                                "primary"};
+    retry.acts_on_lane = slot;
+    retry.requires_paused = true;
+    e.recovery_actions = {retry, {lv_tr("OK"), "", "qidi::dismiss", ""}};
+}
+
+/// The step retry_step records for TRY_MOVE_AGAIN, when it is one TRY_MOVE_AGAIN
+/// retries: its code and the global slot (0-based) it re-runs.
+struct RetryableStep {
+    qidi::FaultCode code;
+    int slot = -1;
+};
+
+/// retry_step's slot number is 1-based: `_00` is the firmware's "no slot".
+std::optional<RetryableStep> retryable_step(const std::string& retry_step) {
+    int slot_number = 0;
+    const auto code = qidi::decode_retry_step(retry_step, &slot_number);
+    if (!code || !qidi::try_again_retries(*code) || slot_number < 1) {
+        return std::nullopt;
+    }
+    return RetryableStep{*code, slot_number - 1};
+}
+
+/// The dialog has nowhere to go but OK until retry_step catches up.
+void offer_dismiss(helix::ErrorEvent& e) {
+    e.severity = helix::ErrorSeverity::CRITICAL;
+    e.sticky = true;
+    e.recovery_actions = {{lv_tr("OK"), "", "qidi::dismiss", ""}};
+}
+
+} // namespace
+
+std::optional<helix::ErrorEvent>
+AmsBackendQidi::classify_error(const std::string& raw_line,
+                               const helix::ClassifyContext& ctx) const {
+    const auto code = qidi::decode_fault_code(raw_line);
+    if (!code || !qidi::try_again_retries(*code)) {
+        return std::nullopt;
+    }
+    std::optional<RetryableStep> pending;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        // TRY_MOVE_AGAIN is in the Plus 4 and Q2 Box modules; the Max 4's
+        // dialect has not been seen to carry it.
+        if (box_uses_multi_color_) {
+            return std::nullopt;
+        }
+        pending = retryable_step(retry_step_);
+    }
+    auto e = qidi::classify_fault_line(raw_line, ctx);
+    if (!e) {
+        return e;
+    }
+    // The console line goes out at once; retry_step reaches us with the next
+    // status push. The Box owns the fault either way, and its blocked-slot
+    // fault (current_error) then carries the same words with Retry, which the
+    // recovery dialog takes in place.
+    // Only into a paused print: retry_step and the slot state persist, so
+    // anywhere else Retry would heat and move filament on stale state.
+    if (ctx.is_paused && pending && pending->code == *code) {
+        offer_try_again(*e, pending->slot);
+        // The rule the standing copy follows too: Retry only under text that
+        // names the slot it moves filament on.
+        helix::keep_lane_actions_named(e->recovery_actions, qidi::named_slot(raw_line));
+    } else {
+        offer_dismiss(*e);
+    }
+    return e;
+}
+
+int AmsBackendQidi::lane_named_in(const std::string& text) const {
+    return qidi::named_slot(text);
 }
 
 std::optional<helix::ErrorEvent> AmsBackendQidi::current_error() const {
@@ -1290,6 +1365,27 @@ std::optional<helix::ErrorEvent> AmsBackendQidi::current_error() const {
     }
     if (blocked < 0)
         return std::nullopt;
+    // retry_step words the fault only while the slot it names reads blocked;
+    // then the console raise and this standing fault carry the same wording,
+    // and one presentation covers both. Retry re-runs retry_step's slot, so it
+    // is offered only on the slot the dialog names.
+    if (const auto pending = box_uses_multi_color_ ? std::nullopt : retryable_step(retry_step_);
+        pending && pending->slot == blocked) {
+        const std::string label =
+            fmt::format("{}{}", blocked / 4 + 1, static_cast<char>('A' + blocked % 4));
+        auto worded = qidi::classify_fault_line(
+            fmt::format("Code:{}; Message:{}", qidi::format_fault_code(pending->code), label), {});
+        if (worded) {
+            // Retry only into a paused print; at boot or idle the persisted
+            // fault shows with OK and the Filament panel's own operations.
+            if (get_printer_state().is_paused()) {
+                offer_try_again(*worded, blocked);
+            } else {
+                offer_dismiss(*worded);
+            }
+            return worded;
+        }
+    }
     helix::ErrorEvent e;
     e.source = helix::ErrorSource::QIDI;
     e.severity = helix::ErrorSeverity::CRITICAL;
@@ -1302,7 +1398,7 @@ std::optional<helix::ErrorEvent> AmsBackendQidi::current_error() const {
     // A CRITICAL event with empty recovery_actions renders via RecoveryModalPresenter
     // as a button-less ActionPromptModal — non-dismissible UI trap. Provide one
     // dismiss affordance. An empty gcode is the dismiss spelling: the modal
-    // closes and sends nothing (#1172; this used to need a Klipper comment).
+    // closes and sends nothing (#1172).
     // Recovery gcode is absent: QIDI BLOCKED slot clearance is unknown; ships blind
     // (no QIDI hardware). (prestonbrown/helixscreen#1041)
     e.recovery_actions = {{lv_tr("OK"), "", "qidi::dismiss", ""}};
@@ -1347,7 +1443,7 @@ AmsError AmsBackendQidi::eject_lane(int slot_index) {
                          " DISTANCE=" + std::to_string(-eject_distance_mm()));
 }
 
-// --- Configuration ---
+// Configuration
 
 int AmsBackendQidi::resolve_fila_id(const std::map<int, FilaProfile>& profiles,
                                     const std::string& material, const std::string& name) {
@@ -1388,7 +1484,6 @@ int AmsBackendQidi::resolve_vendor_id(const std::map<int, std::string>& vendors,
             }
         }
     }
-    // Fall back to the "Generic" vendor when present.
     for (const auto& [id, name] : vendors) {
         if (helix::text_io::to_lower(name) == "generic") {
             return id;
@@ -1694,7 +1789,7 @@ void AmsBackendQidi::clear_override_fields(SlotInfo& slot) const {
     slot.nozzle_temp_max = 0;
 }
 
-// --- Bypass ---
+// Bypass
 
 AmsError AmsBackendQidi::enable_bypass() {
     spdlog::warn("{} {} not yet implemented", backend_log_tag(), __func__);
@@ -1706,7 +1801,7 @@ AmsError AmsBackendQidi::disable_bypass() {
     return AmsErrorHelper::not_supported("QIDI Box disable_bypass");
 }
 
-// --- Dryer / box-heater control (issue #1019) ---
+// Dryer / box-heater control (issue #1019)
 
 DryerInfo AmsBackendQidi::get_dryer_info(int unit) const {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -1716,10 +1811,9 @@ DryerInfo AmsBackendQidi::get_dryer_info(int unit) const {
     DryerInfo out = dryer_info_[static_cast<size_t>(unit)];
     const std::time_t end = dry_end_epoch_[static_cast<size_t>(unit)];
     if (end > 0) {
-        const std::time_t now = now_fn_();
-        const int remaining = static_cast<int>((end - now) / 60);
-        out.remaining_min = remaining > 0 ? remaining : 0;
-        out.active = remaining > 0;
+        const DryerCountdown left = dryer_countdown(end, now_fn_());
+        out.remaining_min = left.remaining_min;
+        out.active = left.running;
     }
     return out;
 }
@@ -1730,31 +1824,17 @@ AmsError AmsBackendQidi::start_drying(float temp_c, int duration_min, int fan_pc
     spdlog::info("{} start_drying(temp={}C, dur={}min, box={})", backend_log_tag(), temp_c,
                  duration_min, box);
 
-    float min_temp, max_temp;
-    int max_duration;
+    DryerLimits limits;
     {
         std::lock_guard<std::mutex> lock(mutex_);
         if (unit < 0 || unit >= static_cast<int>(dryer_info_.size())) {
             return AmsErrorHelper::not_supported("Dryer");
         }
-        const size_t u = static_cast<size_t>(unit);
-        min_temp = dryer_info_[u].min_temp_c;
-        max_temp = dryer_info_[u].max_temp_c;
-        max_duration = dryer_info_[u].max_duration_min;
+        limits = DryerLimits::of(dryer_info_[static_cast<size_t>(unit)]);
     }
-    if (temp_c < min_temp || temp_c > max_temp) {
-        return AmsError(AmsResult::COMMAND_FAILED,
-                        "Temperature out of range: " + std::to_string(temp_c),
-                        lv_tr("Invalid temperature"),
-                        fmt::format(lv_tr("Set temperature between {} and {}"),
-                                    units::format_display_temp(static_cast<int>(min_temp)),
-                                    units::format_display_temp(static_cast<int>(max_temp))));
-    }
-    if (duration_min <= 0 || duration_min > max_duration) {
-        return AmsError(AmsResult::COMMAND_FAILED,
-                        "Duration out of range: " + std::to_string(duration_min),
-                        lv_tr("Invalid duration"),
-                        fmt::format(lv_tr("Set duration between 1 and {} minutes"), max_duration));
+    const auto verdict = classify_dryer_request(limits, temp_c, duration_min);
+    if (!verdict.accepted()) {
+        return dryer_refusal_error(verdict, limits);
     }
 
     const int temp_i = static_cast<int>(temp_c);
@@ -1804,9 +1884,7 @@ AmsError AmsBackendQidi::stop_drying(int unit) {
                          " TARGET=0");
 }
 
-// ============================================================================
 // Device actions: lane eject distance and speed
-// ============================================================================
 
 std::vector<helix::printer::DeviceSection> AmsBackendQidi::get_device_sections() const {
     return {helix::printer::device_section("filament_control", 0,

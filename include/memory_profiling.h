@@ -20,7 +20,6 @@ namespace helix {
 /**
  * @brief Memory profiling subsystem
  *
- * Extracted from main.cpp to improve separation of concerns.
  * Integrates with LVGL timers and Unix signals for reporting.
  */
 class MemoryProfiler {
@@ -34,41 +33,6 @@ class MemoryProfiler {
      * @param enable_periodic If true, log memory stats every 30 seconds
      */
     static void init(bool enable_periodic);
-
-    /**
-     * @brief Request a memory snapshot
-     *
-     * Thread-safe. Typically called from signal handler.
-     * The actual logging happens on the next LVGL timer tick.
-     */
-    static void request_snapshot();
-
-    /**
-     * @brief Log current memory usage immediately
-     *
-     * @param label Label for the log entry (e.g., "startup", "periodic", "signal")
-     */
-    static void log_snapshot(const char* label = "manual");
-
-    /**
-     * @brief Enable or disable periodic reporting
-     *
-     * @param enabled If true, log memory stats every 30 seconds
-     */
-    static void set_periodic_enabled(bool enabled);
-
-    /**
-     * @brief Check if periodic reporting is enabled
-     */
-    static bool is_periodic_enabled();
-
-    /**
-     * @brief Shutdown memory profiling and clean up resources
-     *
-     * Deletes the LVGL timer. Safe to call during shutdown.
-     * Checks lv_is_initialized() to avoid crash during static destruction.
-     */
-    static void shutdown();
 };
 
 } // namespace helix

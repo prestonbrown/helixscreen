@@ -95,9 +95,7 @@ ObserverGuard observe(lv_subject_t* subject, Owner* owner, Handler&& handler,
                                 dispatch, lifetime);
 }
 
-// ============================================================================
 // Domain-Specific Observer Helpers
-// ============================================================================
 
 /**
  * @brief Create print state observer with typed PrintJobState
@@ -153,17 +151,20 @@ ObserverGuard observe_print_state(lv_subject_t* subject, Panel* panel, Handler&&
  * @param lifetime Death signal for @p subject. Same rule as observe<int>():
  *        print_lifecycle belongs to PrinterState, so every caller not owned by
  *        PrinterState wants one.
+ * @param dispatch As for observe_print_state(). Immediate when the handler pairs the
+ *        value with print_lifecycle_prev, which the next transition overwrites.
  * @return ObserverGuard for RAII cleanup
  */
 template <typename Panel, typename Handler>
 ObserverGuard observe_print_lifecycle(lv_subject_t* subject, Panel* panel, Handler&& handler,
-                                      const SubjectLifetime& lifetime) {
+                                      const SubjectLifetime& lifetime,
+                                      Dispatch dispatch = Dispatch::Deferred) {
     return observe<int>(
         subject, panel,
         [handler = std::forward<Handler>(handler)](Panel* p, int state_int) {
             handler(p, static_cast<PrintState>(state_int));
         },
-        lifetime);
+        lifetime, dispatch);
 }
 
 } // namespace helix::ui

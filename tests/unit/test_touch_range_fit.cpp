@@ -85,9 +85,7 @@ int raw_for_pixel(int pixel, int out_span, int min_v, int max_v) {
 
 } // namespace
 
-// ============================================================================
 // A panel that already reports in screen space
-// ============================================================================
 
 TEST_CASE("compute_range_fit: identity panel recovers the display range",
           "[touch][touch-calibration][range-fit]") {
@@ -120,9 +118,7 @@ TEST_CASE("compute_range_fit: identity panel recovers the display range",
     }
 }
 
-// ============================================================================
 // #1259: transposed axes with one of them inverted (T1 Pro class)
-// ============================================================================
 //
 // The panel is wired so raw Y drives screen X (13 -> 0, 470 -> 479) and raw X
 // drives screen Y INVERTED (243 -> 0, 16 -> 271), on a 480x272 display. That is
@@ -220,9 +216,7 @@ TEST_CASE("compute_range_fit: T1 Pro range reaches both display edges",
     CHECK(bottom_right.y >= H - 5);
 }
 
-// ============================================================================
 // #1276: the digitizer emits a narrow slice of the range it declares
-// ============================================================================
 
 TEST_CASE("compute_range_fit: compressed emitted range (SV06 Ace class)",
           "[touch][touch-calibration][range-fit][1276]") {
@@ -271,9 +265,7 @@ TEST_CASE("compute_range_fit: compressed emitted range (SV06 Ace class)",
     CHECK(solved_far.y >= H - 3);
 }
 
-// ============================================================================
 // Rotation and shear: what the axis-aligned range cannot carry
-// ============================================================================
 
 namespace {
 
@@ -362,9 +354,7 @@ TEST_CASE("compute_range_fit: a sub-pixel residual is left switched off",
     CHECK_FALSE(fit.residual.valid);
 }
 
-// ============================================================================
 // Degenerate inputs must decline, not guess
-// ============================================================================
 
 TEST_CASE("compute_range_fit: collinear raw points yield no fit",
           "[touch][touch-calibration][range-fit][edge]") {
@@ -418,9 +408,7 @@ TEST_CASE("compute_range_fit: a degenerate display size yields no fit",
     CHECK_FALSE(compute_range_fit(screen, raw, 0, 480).valid);
 }
 
-// ============================================================================
 // The solved range never collapses the panel
-// ============================================================================
 
 TEST_CASE("compute_range_fit: a valid fit never returns min == max on an axis",
           "[touch][touch-calibration][range-fit][edge]") {
@@ -451,9 +439,7 @@ TEST_CASE("compute_range_fit: a valid fit never returns min == max on an axis",
     }
 }
 
-// ============================================================================
 // Panel plumbing: the raw reading has to survive the capture path
-// ============================================================================
 //
 // Modelled on the #1276 shape: the driver declares 0..4095 on both axes, the
 // glass only emits 900..3200 / 700..3800, so what the panel captures (affine
@@ -582,9 +568,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK_FALSE(panel.get_range_fit().valid);
 }
 
-// ============================================================================
 // The read-callback seam that supplies those raw readings
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "calibrated_read_cb: stashes the raw reading from raw_source",
                  "[touch][touch-calibration][range-fit][wrapper]") {
@@ -705,9 +689,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
     lv_indev_delete(indev);
 }
 
-// ============================================================================
 // Committing: exactly one of the two shapes, never both
-// ============================================================================
 
 namespace {
 
@@ -779,6 +761,7 @@ void reset_stored_calibration_keys() {
     cfg->set<bool>("/input/calibration/valid", false);
     cfg->set<bool>("/input/touch_range/valid", false);
     cfg->get_json("/input/touch_range").erase("rotation");
+    cfg->get_json("/input/calibration").erase("scale");
 }
 
 } // namespace
@@ -927,6 +910,7 @@ TEST_CASE("commit_calibration_result: the persisted affine carries the solve's r
     RangeFakeSink sink;
     TouchCalibration cal = some_affine();
     cal.capture_rotation = 90;
+    cal.capture_scale = 1.5f;
 
     TouchRangeFit fit{};
     fit.valid = true;
@@ -945,9 +929,13 @@ TEST_CASE("commit_calibration_result: the persisted affine carries the solve's r
     REQUIRE(sink.range_called);
     REQUIRE(sink.applied_count == 1);
     CHECK(sink.stored.capture_rotation == 90);
+    // Its offsets are in the pixels of the render scale it was solved at.
+    CHECK(sink.stored.capture_scale == 1.5f);
 
     Config* cfg = Config::get_instance();
     CHECK(cfg->get<int>("/input/calibration/rotation", -1) == 90);
+    CHECK(cfg->get<double>("/input/calibration/scale", 0.0) == Approx(1.5));
+    CHECK(load_touch_calibration().capture_scale == Approx(1.5));
 
     reset_stored_calibration_keys();
 }
@@ -1104,9 +1092,7 @@ TEST_CASE("commit_calibration_result: no fit keeps a live stored range and its s
     cfg->get_json("/input/calibration").erase("rotation");
 }
 
-// ============================================================================
 // A driver whose advertised ABS range is the display transposed
-// ============================================================================
 
 // The FlashForge Creator 5's Goodix controller advertises ABS_MT_POSITION_X/Y as
 // 800x480 while the framebuffer is 480x800 portrait, and emits coordinates that

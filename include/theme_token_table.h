@@ -2,23 +2,32 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <string>
 #include <unordered_map>
 
 namespace helix::theme_tokens {
 
+/// Element type of a token; the index into kTokenTypeNames.
+enum class TokenType : uint8_t { Color = 0, Px = 1, String = 2 };
+inline constexpr const char* kTokenTypeNames[] = {"color", "px", "string"};
+
 /// One <color>/<px>/<string> design token from ui_xml/*.xml, resolved
 /// last-wins across alphabetically-sorted files (same semantics as the
-/// runtime scanner in theme_manager.cpp).
+/// runtime scanner in theme_manager.cpp). Four bytes instead of three
+/// pointers: the table is ~1,800 entries and ships in the ESP32 app image.
 struct TokenEntry {
-    const char* type; // "color" | "px" | "string"
-    const char* name; // full token name (suffix included)
-    const char* value;
+    uint16_t name;       // offset of the NUL-terminated name in k_token_names
+    uint16_t value : 14; // offset of the NUL-terminated value in k_token_values
+    uint16_t type : 2;   // TokenType
 };
+static_assert(sizeof(TokenEntry) == 4, "TokenEntry packs into one 32-bit word");
 
 // Defined in src/generated/theme_token_table.cpp (make regen-tokens).
 extern const TokenEntry k_token_table[];
 extern const size_t k_token_table_count;
+extern const char k_token_names[];
+extern const char k_token_values[];
 
 /// True when the aggregation functions should consult the table instead of
 /// scanning ui_xml/. Default: ON for HELIX_PLATFORM_ESP32 and

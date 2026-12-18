@@ -15,11 +15,14 @@
 #include "ui_widget_ref.h"
 
 #include "async_lifetime_guard.h"
+#include "core/timer_guard.h"
 #include "helix_shared_callback.h"
 #include "helix_type_tag.h"
 #include "lvgl/lvgl.h"
 #include "subject_managed_panel.h"
+#include "system/alert_outcomes.h"
 
+#include <chrono>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -60,9 +63,7 @@ enum class ModalCloseReason {
                   ///< dismissal) - not the caller, so a dismissal reports
 };
 
-// ============================================================================
 // MODAL CLASS
-// ============================================================================
 
 /**
  * @brief Unified modal dialog system
@@ -112,9 +113,7 @@ class Modal {
     Modal(Modal&&) = delete;
     Modal& operator=(Modal&&) = delete;
 
-    // ========================================================================
     // STATIC FACTORY API (for simple modals)
-    // ========================================================================
 
     /**
      * @brief Show a modal with no owner (tests only)
@@ -207,9 +206,7 @@ class Modal {
      */
     static bool rebuild_top();
 
-    // ========================================================================
     // INSTANCE LOOKUP (for XML event callbacks)
-    // ========================================================================
 
     /**
      * @brief The instance whose dialog the event's widget sits in
@@ -247,9 +244,7 @@ class Modal {
         return helix::kUndeclaredKind;
     }
 
-    // ========================================================================
     // INSTANCE API (for subclassed modals)
-    // ========================================================================
 
     /**
      * @brief Show this modal instance
@@ -295,9 +290,7 @@ class Modal {
         return backdrop_;
     }
 
-    // ========================================================================
     // PURE VIRTUAL (must implement in subclass)
-    // ========================================================================
 
     /**
      * @brief Human-readable name for logging
@@ -309,9 +302,17 @@ class Modal {
      */
     virtual const char* component_name() const = 0;
 
-    // ========================================================================
+    /**
+     * @brief A fixed id telemetry counts this modal under in place of its component name
+     *
+     * nullptr (the default) counts the component name. A modal whose component
+     * is someone else's text (a plugin's) returns a fixed id.
+     */
+    virtual const char* telemetry_id() const {
+        return nullptr;
+    }
+
     // HOOKS (override in subclass)
-    // ========================================================================
 
     /**
      * @brief Called after modal is created and visible
@@ -360,6 +361,16 @@ class Modal {
     }
 
     /**
+     * @brief Called on a tap on the backdrop (default: closes)
+     *
+     * A modal that must stay up while something it reports is in progress
+     * overrides this to ignore the tap.
+     */
+    virtual void on_backdrop_tap() {
+        hide(ModalCloseReason::BackdropTap);
+    }
+
+    /**
      * @brief Called when Tertiary button is clicked (default: hides)
      *
      * Used for 3-button modals like runout guidance (Load/Resume/Cancel Print).
@@ -391,7 +402,41 @@ class Modal {
         hide(ModalCloseReason::ButtonPress);
     }
 
+    /**
+     * @brief Tag this showing as a system alert (system/alert_outcomes.h)
+     *
+     * Counts it shown now, and the first button press, backdrop tap, ESC or
+     * system sweep that closes it as its outcome; a close the app makes itself
+     * adds none. Call once the dialog is up.
+     */
+    void set_alert(helix::alerts::Alert alert) {
+        alert_.show(alert);
+    }
+
+    /// set_alert() on the instance that owns @p dialog, for a dialog shown
+    /// through ComponentModal::show_owned(). No-op for an unowned dialog.
+    static void set_alert(lv_obj_t* dialog, helix::alerts::Alert alert);
+
+    /// The user's answer to the alert @p dialog shows, for a dialog whose
+    /// buttons are XML callbacks rather than Modal's button hooks. Only the
+    /// first outcome counts; no-op for a dialog that is not a tagged alert.
+    static void answer_alert(lv_obj_t* dialog, helix::alerts::Outcome outcome);
+
   protected:
+    enum class Button { Ok, Cancel, Tertiary, Quaternary, Quinary, Senary };
+
+    /// What a press of @p b means for a tagged alert: Cancel declines, every
+    /// other button goes ahead. A dialog whose buttons mean otherwise overrides it.
+    virtual helix::alerts::Outcome alert_outcome(Button b) const {
+        return b == Button::Cancel ? helix::alerts::Outcome::Declined
+                                   : helix::alerts::Outcome::Acted;
+    }
+
+    /// Records @p o for a tagged alert; only the first outcome counts.
+    void resolve_alert(helix::alerts::Outcome o) {
+        alert_.resolve(o);
+    }
+
     // Modal state
     helix::ui::WidgetRef backdrop_;
     helix::ui::WidgetRef dialog_;
@@ -433,6 +478,8 @@ class Modal {
     void wire_senary_button(const char* name = "btn_senary");
 
   private:
+    helix::alerts::Tracker alert_;
+
     // Internal implementation
     bool create_and_show(lv_obj_t* parent, const char* comp_name, const char** attrs);
     void destroy();
@@ -462,9 +509,7 @@ class Modal {
     static void senary_button_cb(lv_event_t* e);
 };
 
-// ============================================================================
 // MODAL MANAGER (internal stack tracking)
-// ============================================================================
 
 /**
  * @brief Internal singleton for modal stack management
@@ -520,6 +565,20 @@ class ModalStack {
     // Check if any modals are visible (not counting those in exit animation)
     bool empty() const;
 
+    /// The backdrops still on screen in their exit animation. A snapshot taken for
+    /// a new modal leaves them out: they are gone a moment later.
+    std::vector<lv_obj_t*> exiting_backdrops() const;
+
+    /// Re-take the picture behind every visible modal now, lowest first, each with
+    /// itself and every modal above it hidden so it shows what is beneath it.
+    void refresh_backdrops();
+
+    /// refresh_backdrops() once @p delay_ms has passed, for a change beneath the
+    /// modals (navigation) whose animations need that long to settle. Calls
+    /// before it runs fold into one, timed from the latest. No-op with no modal
+    /// showing.
+    void schedule_backdrop_refresh(uint32_t delay_ms);
+
     /// Bring every visible (non-exiting) backdrop to the front, bottom to top, so
     /// the stack keeps its order above anything created after it (an overlay).
     void raise_visible_to_foreground();
@@ -573,7 +632,17 @@ class ModalStack {
 
     // Mark a modal as exiting (animation in progress, ignore further hide() calls)
     // Returns true if found and marked, false if not found or already exiting
-    bool mark_exiting(lv_obj_t* backdrop);
+    // A close for a backdrop tap or ESC (@p reason) is the user's dismissal; any
+    // other is a button choice or the app's own.
+    bool mark_exiting(lv_obj_t* backdrop, ModalCloseReason reason = ModalCloseReason::Programmatic);
+
+    /// Takes the input group's focus out of @p backdrop's dialog before the dialog leaves
+    /// the group, so LVGL never moves it on itself: that move focuses the previous group
+    /// member (on a settings overlay, its last row), and its scroll-on-focus scrolls the
+    /// screen behind the dialog. The focus goes back, unscrolled, to what held it when the
+    /// dialog opened, if that is still shown and enabled; otherwise nothing holds it until the
+    /// next key or tap. A dialog opened from this one inherits where its focus goes back to.
+    void return_focus(lv_obj_t* backdrop);
 
     // Check if a modal is currently in exit animation
     bool is_exiting(lv_obj_t* backdrop) const;
@@ -603,10 +672,17 @@ class ModalStack {
         /// Who asked for this modal; empty for the app's own. A plugin dialog
         /// carries its plugin id.
         std::string tag;
+        /// What held the input group's focus outside the dialog when it opened: closing
+        /// the dialog gives the focus back to it (return_focus).
+        helix::ui::WeakWidget focus_before;
+        /// The id panel_usage counts this dialog under.
+        std::string usage_id;
+        bool closed_by_user = false; /**< closing for a backdrop tap or ESC */
     };
 
     std::vector<ModalEntry> stack_;
     int external_covers_ = 0;
+    helix::ui::LvglTimerGuard refresh_timer_;
 
     static void exit_animation_done(lv_anim_t* anim);
 
@@ -615,11 +691,19 @@ class ModalStack {
     static void finish_exit(lv_obj_t* backdrop);
 };
 
-// ============================================================================
 // MODAL FREE FUNCTIONS (in helix::ui namespace)
-// ============================================================================
 
 namespace helix::ui {
+
+/**
+ * @brief Size a dialog's content scroll area to what it needs and the screen allows.
+ *
+ * Grows the scroll area by the content it hides while the dialog fits the screen
+ * less a margin, and shrinks it when the dialog is taller than that. ModalStack
+ * runs it on every push and again on the next tick, after on_show() has filled
+ * the content.
+ */
+void fit_dialog_to_screen(lv_obj_t* dialog);
 
 // Canonical widget name carrying a modal's title text. Every C++ site that
 // reads or writes a modal title by name (duplicate-title suppression in
@@ -661,9 +745,8 @@ class ModalDialogAttrs {
   private:
     std::string title_, message_, primary_, secondary_;
     const char* primary_variant_ = "primary";
-    const char* hide_info_;
-    const char* hide_warning_;
-    const char* hide_error_;
+    const char* icon_;
+    const char* icon_variant_;
     const char* hide_secondary_;
     std::vector<const char*> attrs_;
 };
@@ -771,6 +854,10 @@ struct ConfirmOptions {
     /// The confirm button carries the danger style: what it starts cannot be
     /// taken back (a tool can drop, a print stops).
     bool destructive = false;
+
+    /// Set when the dialog is a system alert from the fixed list: confirm
+    /// counts as acted, cancel as declined, any other close as dismissed.
+    std::optional<helix::alerts::Alert> alert;
 };
 
 /**
@@ -784,6 +871,9 @@ struct AlertOptions {
 
     /// See ConfirmOptions::owner_token
     std::optional<helix::LifetimeToken> owner_token;
+
+    /// See ConfirmOptions::alert; the OK button counts as acted.
+    std::optional<helix::alerts::Alert> alert;
 };
 
 /**
@@ -828,6 +918,19 @@ std::string config_rewrite_message(std::string_view what);
 lv_obj_t* confirm_config_rewrite(const char* title, std::string_view what, const char* confirm_text,
                                  helix::SharedCallback<void()> on_confirm,
                                  const ConfirmOptions& options = {});
+
+/**
+ * @brief "Run Macro During Print?" before a user macro runs while a print holds the machine
+ *
+ * Any macro may move the toolhead over the part on the bed. Every surface
+ * that runs a user macro shows this one dialog when decide_macro_run()
+ * answers ConfirmHeldJob, so the wording and severity cannot drift apart.
+ *
+ * @param display_name The macro as the user knows it (get_display_name())
+ */
+lv_obj_t* confirm_macro_during_print(const std::string& display_name,
+                                     helix::SharedCallback<void()> on_confirm,
+                                     const ConfirmOptions& options = {});
 
 /**
  * @brief Single-button alert whose callback never touches a widget

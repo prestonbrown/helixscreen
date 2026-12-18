@@ -401,7 +401,6 @@ class LedController {
         return output_pin_;
     }
 
-    // Discovery
     void discover_from_hardware(const helix::PrinterDiscovery& hardware);
 
     /// The led capability is turned off for this printer: its firmware declares
@@ -456,6 +455,13 @@ class LedController {
     /// What is known about one device's power, brightness and hue right now.
     [[nodiscard]] DeviceState device_state(const std::string& id) const;
 
+    /// How @p id looks now: a native strip's color channels and the effects running on it.
+    [[nodiscard]] LightLook capture_look(const std::string& id) const;
+
+    /// Bring @p id back to @p look: the strip's own color, then each of its effects. A device
+    /// with no captured color is switched on as set_power(true) does.
+    void restore_look(const std::string& id, const LightLook& look, bool silent = false);
+
     /// Switch exactly @p ids on or off.
     void set_power(const std::vector<std::string>& ids, bool on, bool silent = false);
 
@@ -503,6 +509,11 @@ class LedController {
     // LED on at start preference
     [[nodiscard]] bool get_led_on_at_start() const;
     void set_led_on_at_start(bool enabled);
+
+    /// "Keep light on after a failed print": a paused, failed or canceled print
+    /// switches the chamber light on and holds it (helix::light_hold).
+    [[nodiscard]] bool get_keep_light_after_failure() const;
+    void set_keep_light_after_failure(bool enabled);
 
     [[nodiscard]] int get_startup_brightness() const;
     void set_startup_brightness(int brightness_pct);
@@ -630,6 +641,7 @@ class LedController {
     std::vector<std::string> discovered_led_macros_; // Raw macro names from hardware
     bool led_on_at_start_ = false;
     int startup_brightness_ = 80;
+    bool keep_light_after_failure_ = false;
 
     /// One-shot latch for apply_startup_preference(). Deliberately NOT reset by
     /// init(): printer_discovery re-runs init() on every discovery, and a Klippy

@@ -1,11 +1,15 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "ui_callback_helpers.h"
+#include "ui_emergency_stop.h"
 #include "ui_event_safety.h"
 #include "ui_nav_manager.h"
 
 #include "app_globals.h"
+#include "bed_drying_controller.h"
 #include "core/observer_factory.h"
+#include "printer_network_state.h"
 #include "printer_state.h"
 #include "settings_manager.h"
 #include "theme_manager.h"
@@ -36,12 +40,21 @@ lv_obj_t* NavigationManager::navbar_target_at(lv_obj_t* navbar, const lv_point_t
     return nullptr;
 }
 
+void NavigationManager::register_navbar_callback() {
+    lv_xml_register_event_cb(nullptr, "on_nav_clicked", nav_button_clicked_cb);
+}
+
 void NavigationManager::nav_button_clicked_cb(lv_event_t* event) {
     LVGL_SAFE_EVENT_CB_BEGIN("nav_button_clicked_cb");
 
     auto& mgr = NavigationManager::instance();
     lv_event_code_t code = lv_event_get_code(event);
-    int panel_id = (int)(uintptr_t)lv_event_get_user_data(event);
+    const std::optional<int> bound = helix::ui::event_user_int(event);
+    if (!bound || *bound < 0 || *bound >= kUiPanelCount) {
+        spdlog::warn("[NavigationManager] nav click without a valid panel id");
+        return;
+    }
+    const int panel_id = *bound;
 
     spdlog::trace("[NavigationManager] nav_button_clicked_cb fired: code={}, panel_id={}, "
                   "active_panel={}",
@@ -83,8 +96,6 @@ void NavigationManager::wire_events(lv_obj_t* navbar) {
             continue;
         }
 
-        lv_obj_add_event_cb(btn, nav_button_clicked_cb, LV_EVENT_CLICKED, (void*)(uintptr_t)i);
-
         // Remove focus ring — nav buttons use icon color swap for active state
         lv_obj_set_click_focusable(btn, false);
         lv_group_remove_obj(btn);
@@ -105,25 +116,40 @@ void NavigationManager::wire_events(lv_obj_t* navbar) {
     printer_badge_.wire(navbar);
 
     // The printer badge is the one navbar element a setting can add or remove
-    // while the user is looking at it, and its toggle lives inside an overlay —
-    // so the navbar the user sees is the backdrop's frozen snapshot, not the
-    // widget the binding just un-hid. Re-take the snapshot so the change lands
-    // immediately instead of waiting for the stack to pop.
-    printer_switcher_observer_ = observe<int>(
-        SettingsManager::instance().subject_show_printer_switcher(), this,
-        [](NavigationManager* mgr, int /* shown */) { mgr->refresh_overlay_backdrop(); },
-        SettingsManager::instance().get_subjects_lifetime());
+    // while the user is looking at it, and its toggle can sit behind an open
+    // modal, whose blurred backdrop is a picture of the navbar. Re-take it so the
+    // change lands immediately instead of waiting for the modal to close.
+    auto refresh_on_change = [](NavigationManager* mgr, int /* value */) {
+        mgr->refresh_modal_backdrops_after_settle();
+    };
+    printer_switcher_observer_ =
+        observe<int>(SettingsManager::instance().subject_show_printer_switcher(), this,
+                     refresh_on_change, SettingsManager::instance().get_subjects_lifetime());
 
-    // A live theme or mode switch from inside an overlay (Settings > Appearance)
-    // repaints the navbar widget the snapshot hides, so re-take it too. The
-    // change subject fires after the repaint, so the new shot shows the new mode.
-    // It also fires on subscription and on re-applies of the same palette, which
-    // change no pixel.
+    // The E-stop and bed-drying slots open in the navbar on their own, often
+    // while a modal is up. The live buttons re-flow to make room; a modal's
+    // picture of them has to as well, or the old spacing shows under the live
+    // E-stop.
+    auto& estop = EmergencyStopOverlay::instance();
+    estop_slot_observer_ = observe<int>(estop.get_visible_subject(), this, refresh_on_change,
+                                        estop.get_subjects_lifetime());
+    if (auto* drying = get_bed_drying_controller()) {
+        drying_slot_observer_ = observe<int>(drying->get_state_subject(), this, refresh_on_change,
+                                             drying->get_subjects_lifetime());
+    }
+
+    // A live theme or mode switch repaints the navbar a modal's picture shows,
+    // so re-take it. The change subject fires after the repaint, so the new
+    // shot shows the new mode. It also fires on subscription and on re-applies
+    // of the same palette, which change no pixel.
     theme_observer_ = observe<int>(
         theme_manager_get_changed_subject(), this,
         [](NavigationManager* mgr, int /* generation */) {
-            if (mgr->backdrop_.palette_changed())
-                mgr->refresh_overlay_backdrop();
+            std::string key = helix::ui::active_palette_key();
+            if (key != mgr->modal_palette_key_) {
+                mgr->modal_palette_key_ = std::move(key);
+                mgr->refresh_modal_backdrops_after_settle();
+            }
         },
         subject_never_freed());
 

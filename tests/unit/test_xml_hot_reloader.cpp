@@ -25,9 +25,7 @@
 
 namespace fs = std::filesystem;
 
-// ============================================================================
 // Test access helper
-// ============================================================================
 
 class XmlHotReloaderTestAccess {
   public:
@@ -44,9 +42,7 @@ class XmlHotReloaderTestAccess {
     }
 };
 
-// ============================================================================
 // Fixture: temp directory with XML files
-// ============================================================================
 
 class HotReloadFixture {
   public:
@@ -92,9 +88,7 @@ class HotReloadFixture {
     fs::path sub_dir_;
 };
 
-// ============================================================================
 // component_name_from_path [hot-reload]
-// ============================================================================
 
 TEST_CASE("component_name_from_path strips .xml extension", "[hot-reload]") {
     REQUIRE(XmlHotReloaderTestAccess::component_name_from_path("home_panel.xml") == "home_panel");
@@ -113,9 +107,7 @@ TEST_CASE("component_name_from_path handles file without extension", "[hot-reloa
     REQUIRE(XmlHotReloaderTestAccess::component_name_from_path("no_extension") == "no_extension");
 }
 
-// ============================================================================
 // Initial scan [hot-reload]
-// ============================================================================
 
 TEST_CASE_METHOD(HotReloadFixture, "initial scan finds XML files in directory", "[hot-reload]") {
     create_xml("panel_a.xml");
@@ -175,6 +167,7 @@ TEST_CASE_METHOD(HotReloadFixture, "initial scan handles non-existent directory 
 
     helix::XmlHotReloader hr;
     hr.set_reload_callback([](const std::string&, const std::string&) {});
+    // FIXED_TMP_OK: read-only input: the directory does not exist
     hr.start({temp_dir_.string(), "/tmp/nonexistent_dir_12345"}, 50);
 
     // Should still track the one file from the valid directory
@@ -194,9 +187,7 @@ TEST_CASE_METHOD(HotReloadFixture, "initial scan with empty directory tracks zer
     hr.stop();
 }
 
-// ============================================================================
 // LVGL path mapping [hot-reload]
-// ============================================================================
 
 TEST_CASE_METHOD(HotReloadFixture, "file_to_lvgl_path maps to A: prefixed relative path",
                  "[hot-reload]") {
@@ -217,9 +208,7 @@ TEST_CASE_METHOD(HotReloadFixture, "file_to_lvgl_path maps to A: prefixed relati
     hr.stop();
 }
 
-// ============================================================================
 // Start/stop lifecycle [hot-reload]
-// ============================================================================
 
 TEST_CASE_METHOD(HotReloadFixture, "stop without start is safe", "[hot-reload]") {
     helix::XmlHotReloader hr;
@@ -303,9 +292,7 @@ TEST_CASE_METHOD(HotReloadFixture, "destructor stops the polling thread", "[hot-
     }
 }
 
-// ============================================================================
 // Change detection [hot-reload]
-// ============================================================================
 
 TEST_CASE_METHOD(HotReloadFixture, "scan_and_reload detects file modification", "[hot-reload]") {
     create_xml("my_panel.xml", "<view><lv_obj/></view>");
@@ -488,9 +475,7 @@ TEST_CASE_METHOD(HotReloadFixture, "scan_and_reload detects multiple files chang
     REQUIRE(reloaded[1] == "panel_b");
 }
 
-// ============================================================================
 // Manual scan_and_reload (no polling thread) [hot-reload]
-// ============================================================================
 
 TEST_CASE_METHOD(HotReloadFixture, "scan_and_reload can be called manually without start",
                  "[hot-reload]") {
@@ -521,9 +506,7 @@ TEST_CASE_METHOD(HotReloadFixture, "scan_and_reload can be called manually witho
     REQUIRE(reloaded.size() == 1);
 }
 
-// ============================================================================
 // Recursive scan [hot-reload]
-// ============================================================================
 
 TEST_CASE_METHOD(HotReloadFixture, "recursive scan finds files in nested subdirs", "[hot-reload]") {
     auto ultrawide_dir = temp_dir_ / "ultrawide";
@@ -585,9 +568,7 @@ TEST_CASE_METHOD(HotReloadFixture, "after_reload callback fires with component n
     REQUIRE(after_log == std::vector<std::string>{"motion_panel"});
 }
 
-// ============================================================================
 // Parse-then-swap failure handling [hot-reload]
-// ============================================================================
 
 /// Overwrite a tracked XML file with new content + guarantee mtime changes
 /// (some filesystems have 1s granularity, so we sleep to be safe).
@@ -667,9 +648,7 @@ TEST_CASE_METHOD(HotReloadFixture, "empty file is deferred (editor mid-write)", 
     hr.stop();
 }
 
-// ============================================================================
 // Non-reloadable components [hot-reload]
-// ============================================================================
 
 TEST_CASE_METHOD(HotReloadFixture, "globals.xml is never reloaded", "[hot-reload]") {
     // globals owns every XML subject and the runtime theme constants;
@@ -705,8 +684,8 @@ TEST_CASE_METHOD(HotReloadFixture, "components with C++-injected constants are n
                  "[hot-reload]") {
     // Marked the way a panel marks the component it extends from C++, so the
     // case does not depend on another test having built that panel first.
-    helix::keep_xml_component_registered("color_picker");
-    create_xml("color_picker.xml", "<component><view/></component>");
+    helix::keep_xml_component_registered("kept_probe");
+    create_xml("kept_probe.xml", "<component><view/></component>");
 
     std::vector<std::string> reloaded;
     helix::XmlHotReloader hr;
@@ -714,7 +693,7 @@ TEST_CASE_METHOD(HotReloadFixture, "components with C++-injected constants are n
         [&](const std::string& name, const std::string&) { reloaded.push_back(name); });
     hr.start({temp_dir_.string()}, 10000);
 
-    overwrite_xml(temp_dir_ / "color_picker.xml", "<component><view/><!--edited--></component>");
+    overwrite_xml(temp_dir_ / "kept_probe.xml", "<component><view/><!--edited--></component>");
     hr.scan_and_reload();
     REQUIRE(reloaded.empty());
 

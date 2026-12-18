@@ -1,0 +1,377 @@
+// Copyright (C) 2025-2026 356C LLC
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "moonraker_performance_source.h"
+
+#include "hardware_object_table.h"
+#include "i_moonraker_api.h"
+#include "json_utils.h"
+#include "moonraker_types.h"
+#include "rest_response.h"
+
+#include <spdlog/spdlog.h>
+
+#include <algorithm>
+
+#include "hv/json.hpp"
+
+namespace helix {
+namespace perf {
+
+using nlohmann::json;
+
+static constexpr char kHandlerName[] = "MoonrakerPerformanceSource";
+
+MoonrakerPerformanceSource::MoonrakerPerformanceSource(IMoonrakerAPI* api) : api_(api) {}
+
+MoonrakerPerformanceSource::~MoonrakerPerformanceSource() {
+    stop();
+}
+
+void MoonrakerPerformanceSource::start() {
+    if (running_)
+        return;
+    running_ = true;
+
+    // Subscribe to live proc_stat push notifications. These persist across
+    // reconnects, so register them once up front (no WS needed).
+    // register_method_callback delivers the full WS message to the callback;
+    // params are at j["params"][0].
+    api_->register_method_callback(
+        "notify_proc_stat_update", kHandlerName,
+        lifetime_.bg_cb("MoonrakerPerformanceSource::notify_proc_stat", [this](const json& j) {
+            // Runs on main thread via bg_cb defer.
+            if (const json* body = helix::json_util::notification_payload(j))
+                on_proc_stat_payload(*body);
+        }));
+
+    // Re-fetch proc_stats on Klippy ready (firmware restart).
+    api_->register_method_callback(
+        "notify_klippy_ready", kHandlerName,
+        lifetime_.bg_cb("MoonrakerPerformanceSource::notify_klippy_ready", [this](const json&) {
+            // Runs on main thread via bg_cb defer.
+            run_initial_handshake();
+        }));
+
+    // Hook notify_status_update for MCU live frames. MCU objects are
+    // subscribed by MoonrakerDiscoverySequence as part of the single union
+    // subscription — issuing our own printer.objects.subscribe here would
+    // replace the main subscription and wipe heater/print_stats/fan updates
+    // (Moonraker docs: "A new request will override a previous request").
+    //
+    // Use subscribe_notifications (notify_callbacks_) instead of
+    // register_method_callback (method_callbacks_): only notify_callbacks_
+    // is fanned out by MoonrakerClient::dispatch_status_update, which is
+    // how the discovery-sequence subscribe response delivers the initial
+    // MCU snapshot. method_callbacks_ would only receive subsequent live
+    // WS frames, leaving MCU rows blank until Klipper's first incremental
+    // push.
+    status_sub_id_ = api_->subscribe_notifications(
+        lifetime_.bg_cb("MoonrakerPerformanceSource::notify_status", [this](const json& j) {
+            // Runs on main thread via bg_cb defer.
+            // notify_callbacks_ also receives notify_filelist_changed. Filter
+            // by the key shape: the params[0] payload differs per method.
+            const json* payload = helix::json_util::notification_payload(j);
+            if (!payload)
+                return;
+            const json& obj = *payload;
+            for (auto it = obj.begin(); it != obj.end(); ++it) {
+                const std::string& key = it.key();
+                if (hw::classify_object(key).kind == hw::ObjectKind::Mcu) {
+                    on_mcu_status_update(key, it.value());
+                }
+            }
+        }));
+
+    // Hook the WS connect event for the proc_stats REST fetch. Requires the
+    // HTTP base URL to be set, which Application configures AFTER
+    // PerformanceState::set_source(). add_connected_observer fires immediately
+    // if already connected, or on the next WS open / Klippy ready transition.
+    api_->get_client().add_connected_observer(
+        kHandlerName, lifetime_.bg_cb("MoonrakerPerformanceSource::on_connected", [this]() {
+            // Runs on main thread via bg_cb defer.
+            run_initial_handshake();
+        }));
+}
+
+std::optional<MoonrakerPerformanceSource::DiskUsageMb>
+MoonrakerPerformanceSource::parse_disk_usage(const json& response) {
+    const json* du = helix::json_util::find_path(response, "result", "disk_usage");
+    if (!du || !du->is_object())
+        return std::nullopt;
+    const auto total_field = helix::json_util::read_field<double>(*du, "total");
+    const auto free_field = helix::json_util::read_field<double>(*du, "free");
+    if (!total_field || !free_field)
+        return std::nullopt;
+    const double total = *total_field;
+    const double free_bytes = *free_field;
+    if (total <= 0.0 || free_bytes < 0.0)
+        return std::nullopt;
+    constexpr double kBytesPerMb = 1024.0 * 1024.0;
+    constexpr double kMaxMb = 4294967295.0;
+    return DiskUsageMb{static_cast<uint32_t>(std::min(total / kBytesPerMb, kMaxMb)),
+                       static_cast<uint32_t>(std::min(free_bytes / kBytesPerMb, kMaxMb))};
+}
+
+void MoonrakerPerformanceSource::set_disk_wanted(bool wanted) {
+    if (wanted == disk_wanted_)
+        return;
+    disk_wanted_ = wanted;
+    if (wanted && running_)
+        fetch_disk_usage(true);
+}
+
+void MoonrakerPerformanceSource::note_disk_read(bool ok) {
+    if (!disk_misses_.record(ok))
+        return;
+    // The listing keeps answering without a disk_usage block, or not at all: stop
+    // showing a figure that is no longer being refreshed.
+    latest_.host_disk_total_mb.reset();
+    latest_.host_disk_free_mb.reset();
+    if (cb_)
+        cb_(latest_);
+}
+
+void MoonrakerPerformanceSource::fetch_disk_usage(bool force) {
+    const auto now = std::chrono::steady_clock::now();
+    if (!disk_read_due(disk_wanted_, disk_request_in_flight_, now - last_disk_request_, force))
+        return;
+    disk_request_in_flight_ = true;
+    last_disk_request_ = now;
+    api_->get_client().send_jsonrpc(
+        "server.files.get_directory", json{{"path", "gcodes"}},
+        lifetime_.bg_cb("MoonrakerPerformanceSource::disk_usage",
+                        [this](const json& response) {
+                            // Runs on main thread via bg_cb defer.
+                            disk_request_in_flight_ = false;
+                            const auto usage = parse_disk_usage(response);
+                            note_disk_read(usage.has_value());
+                            if (!usage) {
+                                spdlog::debug("[perf] get_directory carried no disk_usage");
+                                return;
+                            }
+                            latest_.host_disk_total_mb = usage->total_mb;
+                            latest_.host_disk_free_mb = usage->free_mb;
+                            if (cb_)
+                                cb_(latest_);
+                        }),
+        lifetime_.bg_cb("MoonrakerPerformanceSource::disk_usage_error",
+                        [this](const MoonrakerError& err) {
+                            // Runs on main thread via bg_cb defer.
+                            disk_request_in_flight_ = false;
+                            spdlog::debug("[perf] disk usage read failed: {}", err.message);
+                            note_disk_read(false);
+                        }));
+}
+
+void MoonrakerPerformanceSource::run_initial_handshake() {
+    // A read sent before a disconnect never answers; a new connection starts clean.
+    disk_request_in_flight_ = false;
+    fetch_disk_usage(true);
+
+    // Initial host-stats snapshot via REST GET /machine/proc_stats.
+    // RestResponse.data contains the full JSON-RPC-like body; the actual
+    // payload is under resp.data["result"].
+    api_->rest().call_rest_get(
+        "/machine/proc_stats",
+        lifetime_.bg_cb(
+            "MoonrakerPerformanceSource::initial_proc_stats", [this](const RestResponse& resp) {
+                // Runs on main thread via bg_cb defer.
+                if (!resp.success) {
+                    spdlog::debug("[perf] initial proc_stats failed: {}", resp.error);
+                    return;
+                }
+                if (const json* result = helix::json_util::find_object(resp.data, "result")) {
+                    on_proc_stat_payload(*result);
+                }
+            }));
+
+    // MCU live updates ride the main union subscription set up by
+    // MoonrakerDiscoverySequence (see "Hook notify_status_update" in start()).
+}
+
+void MoonrakerPerformanceSource::stop() {
+    if (!running_)
+        return;
+    running_ = false;
+
+    // Invalidate the lifetime guard — all in-flight bg_cb wrappers become no-ops.
+    lifetime_.invalidate();
+
+    api_->unregister_method_callback("notify_proc_stat_update", kHandlerName);
+    api_->unregister_method_callback("notify_klippy_ready", kHandlerName);
+    api_->get_client().remove_connected_observer(kHandlerName);
+
+    if (status_sub_id_ != 0) {
+        api_->unsubscribe_notifications(status_sub_id_);
+        status_sub_id_ = 0;
+    }
+
+    mcu_state_.clear();
+    latest_ = {};
+    disk_request_in_flight_ = false;
+    disk_misses_ = {};
+    last_disk_request_ = {};
+}
+
+// on_proc_stat_payload  (main thread)
+
+void MoonrakerPerformanceSource::on_proc_stat_payload(const json& body) {
+    if (!body.is_object())
+        return;
+
+    // system_cpu_usage: { "cpu": <aggregate 0-100>, "cpu0": ..., ... }
+    if (const json* cu = helix::json_util::find_object(body, "system_cpu_usage")) {
+        if (auto cpu = helix::json_util::read_field<float>(*cu, "cpu"))
+            latest_.host_cpu_pct = *cpu;
+    }
+
+    // cpu_temp: scalar °C
+    if (auto cpu_temp = helix::json_util::read_field<float>(body, "cpu_temp"))
+        latest_.host_cpu_temp_c = *cpu_temp;
+
+    // system_memory: { "total": <kB>, "available": <kB>, ... }
+    if (const json* m = helix::json_util::find_object(body, "system_memory")) {
+        const auto total_field = helix::json_util::read_field<uint64_t>(*m, "total");
+        const auto avail_field = helix::json_util::read_field<uint64_t>(*m, "available");
+        if (total_field && avail_field) {
+            const auto total_kb = *total_field;
+            const auto avail_kb = *avail_field;
+            if (total_kb > 0) {
+                latest_.host_mem_free_mb = static_cast<uint32_t>(avail_kb / 1024);
+                latest_.host_mem_pct_used =
+                    100.0f * (1.0f - static_cast<float>(avail_kb) / static_cast<float>(total_kb));
+            }
+        }
+    }
+
+    // throttled: { "bits": <uint32>, "flags": [<string>, ...] }
+    if (const json* th = helix::json_util::find_object(body, "throttled")) {
+        uint32_t bits = helix::json_util::read_field<uint32_t>(*th, "bits").value_or(0);
+        std::vector<std::string> flags;
+        if (const json* flags_arr = helix::json_util::find_array(*th, "flags")) {
+            for (const auto& f : *flags_arr)
+                if (f.is_string())
+                    flags.push_back(f.get<std::string>());
+        }
+        latest_.host_throttle_bits = bits;
+        latest_.host_throttle_text = format_throttle_text(bits, flags);
+    }
+
+    fetch_disk_usage(false);
+
+    if (cb_)
+        cb_(latest_);
+}
+
+// on_mcu_status_update  (main thread)
+
+void MoonrakerPerformanceSource::on_mcu_status_update(const std::string& name,
+                                                      const json& payload) {
+    if (!payload.is_object())
+        return;
+    auto& st = mcu_state_[name];
+
+    bool updated = false;
+
+    // mcu_awake: cumulative seconds the MCU spent executing work.
+    // Compute load = Δawake / Δwall; gate on minimum dt to avoid noise.
+    if (const json* ls = helix::json_util::find_object(payload, "last_stats")) {
+        if (auto mcu_awake = helix::json_util::read_field<double>(*ls, "mcu_awake")) {
+            const double awake = *mcu_awake;
+            const auto now = std::chrono::steady_clock::now();
+            // Leave load absent on the first sample and on degenerate deltas;
+            // downstream subjects honour `present = 0` for std::nullopt so the
+            // UI bar hides instead of snapping to 0%.
+            std::optional<float> load;
+            if (st.initialized) {
+                const double d_awake = awake - st.last_awake;
+                const double d_t = std::chrono::duration<double>(now - st.last_t).count();
+                if (d_t >= 0.1 && d_awake >= 0.0)
+                    load = static_cast<float>(d_awake / d_t);
+            }
+            st.last_awake = awake;
+            st.last_t = now;
+            st.initialized = true;
+
+            bool found = false;
+            for (auto& m : latest_.mcus) {
+                if (m.name == name) {
+                    m.load = load;
+                    found = true;
+                    break;
+                }
+            }
+            if (!found) {
+                McuStat m;
+                m.name = name;
+                m.load = load;
+                m.retransmits = st.retrans;
+                latest_.mcus.push_back(std::move(m));
+                // Keep sorted for stable UI ordering.
+                std::sort(latest_.mcus.begin(), latest_.mcus.end(),
+                          [](const McuStat& a, const McuStat& b) { return a.name < b.name; });
+            }
+            updated = true;
+        }
+    }
+
+    // bytes_retransmit: cumulative retransmit byte counter. Klipper publishes
+    // this INSIDE last_stats (see Status_Reference.html#mcu: "last_stats.<name>")
+    // — it never appears at the top level.
+    if (const json* ls = helix::json_util::find_object(payload, "last_stats")) {
+        if (auto retrans = helix::json_util::read_field<uint64_t>(*ls, "bytes_retransmit")) {
+            st.retrans = *retrans;
+            for (auto& m : latest_.mcus) {
+                if (m.name == name) {
+                    m.retransmits = st.retrans;
+                    break;
+                }
+            }
+            updated = true;
+        }
+    }
+
+    if (updated && cb_)
+        cb_(latest_);
+}
+
+// format_throttle_text (static)
+
+std::string
+MoonrakerPerformanceSource::format_throttle_text(uint32_t bits,
+                                                 const std::vector<std::string>& flags) {
+    if (bits == 0)
+        return "";
+
+    // Use Moonraker-provided flag strings when available.
+    if (!flags.empty()) {
+        std::string out;
+        for (size_t i = 0; i < flags.size(); ++i) {
+            if (i)
+                out += ", ";
+            out += flags[i];
+        }
+        return out;
+    }
+
+    // Fallback bit-decode table (Raspberry Pi throttle register layout).
+    std::string out;
+    if (bits & 0x00001)
+        out += "Under-voltage now; ";
+    if (bits & 0x00002)
+        out += "Freq capped now; ";
+    if (bits & 0x00004)
+        out += "Throttled now; ";
+    if (bits & 0x10000)
+        out += "Under-voltage previously; ";
+    if (bits & 0x20000)
+        out += "Freq capped previously; ";
+    if (bits & 0x40000)
+        out += "Throttled previously; ";
+    if (!out.empty())
+        out.erase(out.size() - 2); // strip trailing "; "
+    return out;
+}
+
+} // namespace perf
+} // namespace helix

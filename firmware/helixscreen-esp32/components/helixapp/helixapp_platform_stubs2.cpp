@@ -6,6 +6,7 @@
 #include "ui_overlay_ipv4_settings.h"
 #include "ui_panel_spoolman.h"
 #include "ui_spoolman_overlay.h"
+#include "ui_tap_audit.h"
 
 #include "app_globals.h"
 #include "bluetooth_loader.h"
@@ -45,14 +46,6 @@
 #include "hv/json.hpp"
 
 // --- DisplayManager (SDL/DRM/fbdev backends; ESP32 uses esp_lcd) -----------
-// The header contract allows instance() to return nullptr when no Application
-// has constructed one — exactly the slice's situation, so no static instance
-// is needed.
-DisplayManager* DisplayManager::instance() {
-    return nullptr;
-}
-void DisplayManager::wake_display() {}
-void DisplayManager::hold_flush_for_power_off() {}
 void DisplayManager::register_resize_callback(ResizeCallback) {}
 bool DisplayManager::needs_touch_calibration() const {
     return false;
@@ -77,6 +70,13 @@ void note(const char*, const char*, long) noexcept {}
 // demanded hooks here.
 void TelemetryManager::record_error(const std::string&, const std::string&, const std::string&) {}
 void TelemetryManager::notify_overlay_opened(const std::string&) {}
+void TelemetryManager::notify_top_overlay_changed(const std::string&) {}
+void TelemetryManager::notify_screen_idle(bool) {}
+void TelemetryManager::notify_modal_opened(const std::string&) {}
+void TelemetryManager::notify_overlay_closed(const std::string&, bool) {}
+void TelemetryManager::notify_modal_closed(const std::string&, bool) {}
+void TelemetryManager::notify_wizard_step(const std::string&, int) {}
+void TelemetryManager::notify_wizard_finished() {}
 void TelemetryManager::notify_connection_state_changed(int) {}
 void TelemetryManager::record_hardware_profile() {}
 
@@ -97,12 +97,18 @@ namespace helix {
 bool is_android_platform() {
     return false;
 }
-bool platform_host_power_supported() {
-    // Mirrors src/system/platform_info.cpp (excluded from this cut): host power
-    // is available everywhere except Android. show_shutdown_dialog()'s backstop
-    // (e49f8968e) is the first kept TU to reach this — ESP32 drives the printer
-    // host's machine.shutdown/reboot over WiFi, so the answer is true here.
-    return !is_android_platform();
+bool is_sandboxed_app_platform() {
+    return false;
+}
+// No OS permission gates the panel's network.
+bool local_network_access_denied() {
+    return false;
+}
+// src/platform/platform_info.cpp is not in this cut. The panel cannot power
+// itself (no SystemPower in the firmware), so its power dialog is printer-only:
+// machine.shutdown/reboot over WiFi.
+bool platform_screen_power_supported() {
+    return false;
 }
 } // namespace helix
 
@@ -150,6 +156,9 @@ void SpoolmanOverlay::before_show() {}
 SpoolmanOverlay& get_spoolman_overlay() {
     static HELIX_PSRAM_BSS SpoolmanOverlay overlay;
     return overlay;
+}
+void open_spoolman_settings(lv_obj_t* parent) {
+    get_spoolman_overlay().show(parent);
 }
 } // namespace ui
 } // namespace helix
@@ -517,7 +526,7 @@ void UpdateChecker::init() {
 }
 void UpdateChecker::on_language_changed() {}
 void UpdateChecker::clear_cache() {}
-void UpdateChecker::start_download() {}
+void UpdateChecker::start_download(InstallOrigin) {}
 void UpdateChecker::cancel_download() {}
 lv_subject_t* UpdateChecker::download_status_subject() {
     return &download_status_subject_;
@@ -535,6 +544,7 @@ namespace hv {
 WebSocketClient::WebSocketClient(EventLoopPtr) {}
 WebSocketClient::~WebSocketClient() = default;
 void WebSocketClient::setReconnect(reconn_setting_t*) {}
+void WebSocketClient::setConnectTimeout(int) {}
 
 } // namespace hv
 
@@ -556,12 +566,7 @@ ssize_t readlink(const char*, char*, size_t) {
 // Round 3 — third batch of link-loop demands.
 // ============================================================================
 
-// --- DisplayManager screensaver/backlight, third batch (sysfs backlight) -----
-void DisplayManager::set_dim_timeout(int) {}
-void DisplayManager::set_backlight_brightness(int) {}
-bool DisplayManager::has_backlight_control() const {
-    return false;
-}
+// --- DisplayManager calibration readout ------------------------------------
 helix::TouchCalibration DisplayManager::get_current_calibration() const {
     return {};
 }
@@ -687,6 +692,8 @@ int resolve_label_printer_channel(const std::string&, int) {
 // --- TelemetryManager, third batch (see rounds 1-2) ---------------------------
 void TelemetryManager::notify_widget_interaction(const std::string&) {}
 void TelemetryManager::notify_print_started_in_app() {}
+void TelemetryManager::notify_print_cancel_requested() {}
+void TelemetryManager::notify_filament_op_cancel_requested() {}
 
 // The lock-free crash/telemetry context globals normally defined in
 // telemetry_manager.cpp — subject pipeline and panels write them
@@ -696,6 +703,25 @@ namespace telemetry_context {
 std::atomic<int> print_state_int{-1};
 std::atomic<int> active_panel_int{-1};
 std::atomic<bool> gcode_renderer_loaded{false};
+std::atomic<int> klippy_state_int{-1};
+TimedState conn_state{-1};
+TimedState display_sleep{0};
+std::atomic<bool> screensaver_active{false};
+std::atomic<bool> awake_hold_held{false};
+std::atomic<bool> job_holding_machine{false};
+std::atomic<bool> awake_holds_lapsed{false};
+std::atomic<int> gcode_viewer_render_mode{0};
+std::atomic<uint32_t> gcode_watchdog_kicks{0};
+// NavigationManager records the top overlay for the hang reporter; the
+// firmware has no telemetry, so the record goes nowhere.
+void set_top_overlay(std::string) {}
+std::string top_overlay() {
+    return {};
+}
+void set_top_modal(std::string) {}
+std::string top_modal() {
+    return {};
+}
 } // namespace telemetry_context
 } // namespace helix
 
@@ -715,7 +741,9 @@ void UpdateChecker::on_channel_changed() {}
 void UpdateChecker::sync_moonraker_channel() {}
 // The notification history panel's "show update" action. Nothing posts an
 // update notification in this slice, so the action is never dispatched.
-void UpdateChecker::show_update_notification() {}
+namespace helix::ui {
+void show_update_notification() {}
+} // namespace helix::ui
 void UpdateChecker::report_download_status(DownloadStatus, int, const std::string&,
                                            const std::string&) {}
 std::optional<UpdateChecker::ReleaseInfo> UpdateChecker::get_cached_update() const {
@@ -790,8 +818,10 @@ std::string app_get_install_root() {
 
 // --- DisplayManager, fourth batch (see rounds 1-3) -----------------------------
 void DisplayManager::enable_affine_calibration() {}
-bool DisplayManager::has_dimming_control() const {
-    return false;
+void DisplayManager::disable_affine_calibration() {}
+// GT911 reports panel coordinates directly; there is no evdev range to read back.
+helix::LiveTouchRange DisplayManager::current_touch_range() const {
+    return {};
 }
 bool DisplayManager::is_software_rotated() const {
     return false;
@@ -812,3 +842,8 @@ nlohmann::json TelemetryManager::get_queue_snapshot() const {
 std::vector<UsbGcodeFile> UsbManager::scan_for_gcode(const std::string&, int) const {
     return {};
 }
+
+// The firmware sends no telemetry, so taps are not audited.
+namespace helix::tap_audit {
+void on_pointer_sample(lv_indev_t*, bool, lv_point_t) {}
+} // namespace helix::tap_audit

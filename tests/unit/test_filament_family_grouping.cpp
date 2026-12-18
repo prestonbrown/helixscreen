@@ -15,12 +15,14 @@
 #include "ui_filament_catalog_selector.h"
 
 #include "../test_fixtures.h"
+#include "../test_helpers/sample_checks.h"
 #include "ams_backend_ad5x_ifs.h"
 #include "core/update_queue.h"
 #include "filament_catalog.h"
 #include "filament_database.h"
 #include "filament_mapper.h"
 #include "filament_variants.h"
+#include "material_settings_manager.h"
 
 #include <algorithm>
 #include <fstream>
@@ -87,9 +89,7 @@ bool contains(const std::vector<std::string>& v, const std::string& s) {
 
 } // namespace
 
-// ===========================================================================
 // Family derivation — the affix table and the explicit override table
-// ===========================================================================
 
 TEST_CASE("family derivation reduces suffix variants to their base polymer",
           "[filament][family][derivation]") {
@@ -106,6 +106,49 @@ TEST_CASE("family derivation reduces suffix variants to their base polymer",
     CHECK(filament::display_family("PP-CF") == "PP");
     CHECK(filament::display_family("ABS-CF") == "ABS");
     CHECK(filament::display_family("PC-GF") == "PC");
+}
+
+TEST_CASE("filled grade keeps its fillers and drops finishes and ratings",
+          "[filament][family][derivation][short-label]") {
+    // Fillers the variant table marks filled stay: they change how the lane prints.
+    CHECK(filament::display_grade("PLA-CF") == "PLA-CF");
+    CHECK(filament::display_grade("PA-GF") == "PA-GF");
+    CHECK(filament::display_grade("PETG-CF") == "PETG-CF");
+    CHECK(filament::display_grade("Silk PLA-CF") == "PLA-CF");
+    CHECK(filament::display_grade("Wood PLA") == "Wood PLA");
+    // Finishes, speed ratings and plain grades read their family.
+    CHECK(filament::display_grade("Silk PLA") == "PLA");
+    CHECK(filament::display_grade("Matte PLA") == "PLA");
+    CHECK(filament::display_grade("PLA-HS") == "PLA");
+    CHECK(filament::display_grade("PLA") == "PLA");
+    CHECK(filament::display_grade("") == "");
+}
+
+TEST_CASE("a unit's short labels keep its lanes apart", "[filament][family][short-label]") {
+    using V = std::vector<std::string>;
+    // Alone, each reads its grade.
+    CHECK(filament::short_labels({"Silk PLA", "PETG", "PLA-CF"}) == V{"PLA", "PETG", "PLA-CF"});
+    // Names that would read alike read what sets each apart.
+    CHECK(filament::short_labels({"PLA", "Silk PLA", "PLA+"}) == V{"PLA", "Silk", "PLA+"});
+    // The same name twice is the same filament: both read the grade.
+    CHECK(filament::short_labels({"Silk PLA", "Silk PLA"}) == V{"PLA", "PLA"});
+    // A variant that would still read like another's reads its whole name.
+    const V three = filament::short_labels({"Silk PLA", "Silk PLA-HS", "PLA"});
+    CHECK(three == V{"Silk", "Silk PLA-HS", "PLA"});
+    CHECK(filament::short_labels({"", "PLA"}) == V{"", "PLA"});
+}
+
+TEST_CASE("filled grade reads hand-typed names once, filler and all",
+          "[filament][family][derivation][short-label]") {
+    CHECK(filament::display_grade("silk pla-cf") == "PLA-CF");
+    CHECK(filament::display_grade("pla-cf") == "PLA-CF");
+    CHECK(filament::display_grade("PETG CF") == "PETG-CF");
+    // Nothing the database knows to reduce to: the name stands as typed, its filler once.
+    CHECK(filament::display_grade("CF") == "CF");
+    // A finish drops even with no polymer named.
+    CHECK(filament::display_grade("Silk CF") == "CF");
+    CHECK(filament::display_grade("Wood-CF") == "Wood-CF");
+    CHECK(filament::display_grade("Foo-CF") == "Foo-CF");
 }
 
 TEST_CASE("family derivation strips known variant PREFIXES", "[filament][family][derivation]") {
@@ -220,9 +263,7 @@ TEST_CASE("extract_base_material strips a trailing plus", "[filament][family][de
     CHECK(filament::extract_base_material("+") == "+");
 }
 
-// ===========================================================================
 // Grade awareness: filled vs unfilled, one step below family
-// ===========================================================================
 
 TEST_CASE("grades_match forgives marketing grades", "[filament][family][grade]") {
     // "+" is a toughener brand suffix, not a filler. Same polymer, same
@@ -307,9 +348,7 @@ TEST_CASE("every filled database material reads as filled", "[filament][family][
     }
 }
 
-// ===========================================================================
 // materials_compatible: one answer to "same polymer?"
-// ===========================================================================
 
 TEST_CASE("materials_compatible reduces before comparing groups", "[filament][family][compat]") {
     CHECK(filament::materials_compatible("PLA", "PLA-CF"));
@@ -346,9 +385,7 @@ TEST_CASE("materials_compatible stays permissive for genuinely unknown names",
     CHECK(filament::materials_compatible("Unobtainium", "Unobtainium"));
 }
 
-// ===========================================================================
 // Blast-radius guard: materials_match() must be unchanged
-// ===========================================================================
 
 TEST_CASE("base extraction preserves compat group for every database material",
           "[filament][family][derivation][regression]") {
@@ -387,9 +424,7 @@ TEST_CASE("materials_match behavior is unchanged by family grouping",
     CHECK_FALSE(FilamentMapper::materials_match("PC-ABS", "PC"));
 }
 
-// ===========================================================================
 // THE Orca regression guard — emitted material strings must not change
-// ===========================================================================
 
 TEST_CASE("grouping never alters the type string a product emits",
           "[filament][family][regression][orca]") {
@@ -411,6 +446,7 @@ TEST_CASE("grouping never alters the type string a product emits",
     REQUIRE(raw.all_products().size() > 300); // catalog actually loaded
 
     size_t checked = 0;
+    helix::test::SampleChecks samples;
     for (const auto& jp : doc["filaments"]) {
         std::string id = jp.value("id", "");
         std::string json_type = jp.value("type", "");
@@ -418,15 +454,16 @@ TEST_CASE("grouping never alters the type string a product emits",
             continue;
         const auto* p = raw.resolve_id(id);
         INFO("product id=" << id << " json type=" << json_type);
-        REQUIRE(p != nullptr);
+        SAMPLE_REQUIRE(samples, p != nullptr, id);
         // The emitted material string, byte-identical to the asset.
-        CHECK(p->type == json_type);
+        SAMPLE_CHECK(samples, p->type == json_type, id);
         // Deriving a family must not be able to rewrite it.
-        CHECK_FALSE(filament::display_family(p->type).empty());
-        CHECK(p->type == json_type);
+        SAMPLE_CHECK_FALSE(samples, filament::display_family(p->type).empty(), id);
+        SAMPLE_CHECK(samples, p->type == json_type, id);
         ++checked;
     }
     CHECK(checked > 300);
+    samples.done(4 * checked);
 
     // Generic ASA variants keep their distinct type strings.
     bool saw_asa_cf = false, saw_asa_gf = false;
@@ -486,9 +523,7 @@ TEST_CASE_METHOD(XMLTestFixture, "selector emits the product's own type, not the
     helix::ui::UpdateQueue::instance().drain();
 }
 
-// ===========================================================================
 // Picker grouping behavior
-// ===========================================================================
 
 TEST_CASE_METHOD(XMLTestFixture,
                  "ASA-CF and ASA-GF sit under one ASA heading and stay distinguishable",
@@ -598,11 +633,8 @@ TEST_CASE_METHOD(XMLTestFixture, "a variant-only row is chipped with the type it
     // the chip the CF row would read as an unremarkable sibling of the base row
     // while emitting a different string.
     //
-    // (This used to probe two Generic products BOTH named "PETG-CF" — one typed
-    // PETG, one typed PETG-CF. That pair was a catalog duplication bug, since
-    // fixed by merging them, so the collision no longer exists to test. The
-    // property under test is unchanged: rows emitting different materials must
-    // render distinguishably.)
+    // The property under test: rows emitting different materials must render
+    // distinguishably.
     auto products = sel.products_for_test();
     const EffectiveFilament* base = nullptr;
     const EffectiveFilament* typed = nullptr;
@@ -732,9 +764,7 @@ TEST_CASE_METHOD(XMLTestFixture, "family grouping collapses the type dropdown",
     helix::ui::UpdateQueue::instance().drain();
 }
 
-// ===========================================================================
 // AD5X firmware whitelist must still gate variants
-// ===========================================================================
 
 #if HELIX_HAS_IFS
 TEST_CASE_METHOD(XMLTestFixture, "AD5X whitelist filters entries, not just headings",

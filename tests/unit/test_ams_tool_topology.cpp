@@ -35,26 +35,31 @@
 
 #include "../catch_amalgamated.hpp"
 
-TEST_CASE("Table-owning backends produce a ToolTopology", "[ams][topology]") {
+TEST_CASE("Table-owning backends produce a ToolTopology", "[ams][topology][head-identity]") {
+    // A lane backend's tool numbers name lanes; a tool changer's name heads.
     SECTION("AFC") {
         AfcProbe afc;
-        CHECK(helix::build_ams_topology(&afc, 0).has_value());
+        const auto topo = helix::build_ams_topology(&afc);
+        REQUIRE(topo.has_value());
+        CHECK(topo->tools_are_lanes);
     }
     SECTION("Happy Hare") {
         HappyHareProbe hh;
-        CHECK(helix::build_ams_topology(&hh, 0).has_value());
+        CHECK(helix::build_ams_topology(&hh).has_value());
     }
     SECTION("CFS") {
         CfsProbe cfs;
-        CHECK(helix::build_ams_topology(&cfs, 0).has_value());
+        CHECK(helix::build_ams_topology(&cfs).has_value());
     }
     SECTION("QIDI Box") {
         QidiProbe qidi;
-        CHECK(helix::build_ams_topology(&qidi, 0).has_value());
+        CHECK(helix::build_ams_topology(&qidi).has_value());
     }
     SECTION("ToolChanger") {
         ToolChangerProbe tc;
-        CHECK(helix::build_ams_topology(&tc, 0).has_value());
+        const auto topo = helix::build_ams_topology(&tc);
+        REQUIRE(topo.has_value());
+        CHECK_FALSE(topo->tools_are_lanes);
     }
 }
 
@@ -66,13 +71,13 @@ TEST_CASE("Snapmaker produces no topology despite being able to remap",
     // whose tools ARE its extruders.
     SnapmakerProbe sm;
     REQUIRE(helix::printer::can_remap(sm));
-    CHECK_FALSE(helix::build_ams_topology(&sm, 0).has_value());
+    CHECK_FALSE(helix::build_ams_topology(&sm).has_value());
 }
 
 TEST_CASE("ACE produces no topology", "[ams][topology]") {
     // Single tool, many slots — the backend does not own the tool list.
     AceProbe ace;
-    CHECK_FALSE(helix::build_ams_topology(&ace, 0).has_value());
+    CHECK_FALSE(helix::build_ams_topology(&ace).has_value());
 }
 
 TEST_CASE("AD5X IFS produces no topology until the wire tool_map is discovered",
@@ -82,13 +87,13 @@ TEST_CASE("AD5X IFS produces no topology until the wire tool_map is discovered",
     // over that, which it would if the gate asked any question but table
     // ownership.
     helix::test::StartedBackend<Ad5xIfsProbe> ad5x;
-    CHECK_FALSE(helix::build_ams_topology(&ad5x, 0).has_value());
+    CHECK_FALSE(helix::build_ams_topology(&ad5x).has_value());
 
     // The module's echo shape: string tool keys, 1-based lanes.
     ad5x.fire_status(helix::test::ad5x_identity_tool_map_frame());
-    CHECK(helix::build_ams_topology(&ad5x, 0).has_value());
+    CHECK(helix::build_ams_topology(&ad5x).has_value());
 }
 
 TEST_CASE("No backend produces no topology", "[ams][topology]") {
-    CHECK_FALSE(helix::build_ams_topology(nullptr, 0).has_value());
+    CHECK_FALSE(helix::build_ams_topology(nullptr).has_value());
 }

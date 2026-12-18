@@ -54,14 +54,21 @@ class WiFiManagerTestAccess {
         wm.handle_disconnected(data);
     }
 
-    /// Simulate an in-flight connect() without invoking the backend.
-    static void begin_connect(WiFiManager& wm, ConnectCallback cb) {
+    /// Simulate an in-flight connect() to @p ssid without invoking the backend.
+    static void begin_connect(WiFiManager& wm, ConnectCallback cb, const std::string& ssid = "") {
         wm.connect_callback_ = std::move(cb);
+        wm.pending_join_ssid_ = ssid;
         wm.connecting_in_progress_ = true;
     }
 
     static void fire_auth_failed(WiFiManager& wm, const std::string& data) {
         wm.handle_auth_failed(data);
+    }
+
+    /// Deliver @p result as the current connect attempt's outcome for @p ssid,
+    /// as the backend's connect callback does.
+    static void finish_connect(WiFiManager& wm, const std::string& ssid, const WiFiError& result) {
+        wm.apply_connect_result(wm.connect_generation_, ssid, result);
     }
 
     /// Drive handle_init_failed() exactly as the backend's INIT_FAILED event
@@ -75,15 +82,6 @@ class WiFiManagerTestAccess {
     /// outstanding; permanently false once a backend swap strands one.
     static bool scan_should_trigger(const WiFiManager& wm) {
         return wm.scan_scheduler_.should_trigger();
-    }
-
-    /// The backend object the manager is currently driving. Tests read its
-    /// dynamic type after an INIT_FAILED to tell a real fallback swap from an
-    /// untouched backend — an address comparison would not, since the
-    /// replacement is allocated after the old backend is freed and routinely
-    /// lands on the same bytes.
-    static WifiBackend* backend(const WiFiManager& wm) {
-        return wm.backend_.get();
     }
 
     /// Arm the connect watchdog the way connect() does after the backend

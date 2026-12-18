@@ -99,7 +99,7 @@ Every G-code response line is checked in this order. First match wins, and a mat
 | 3 | RESPOND completion | Regex matching `print` adjacent to `start`/`started`/`starting` in either word order. Many users end PRINT_START with `RESPOND MSG="Print started!"` - an authoritative COMPLETE. |
 | 4 | Profile signal formats | Exact prefix + value lookup (e.g. Forge-X `// State: HOMING...`). |
 | 5 | PRINT_START marker | Regex: `PRINT_START\|START_PRINT\|_PRINT_START` (case-insensitive). Sets INITIALIZING once per session. |
-| 6 | Engine probe heuristics | `// Adapted probe count: N,M` and `probe at X,Y is z=Z` lines are consumed as mesh data - they update the probe counters and never reach the profile patterns. A `probe at` line at a configured leveling point is consumed as QGL/Z_TILT instead (Signal Sources row 6). |
+| 6 | Engine probe heuristics | `probe at X,Y is z=Z` lines are consumed as mesh data - they update the probe counters and never reach the profile patterns. A `probe at` line at a configured leveling point is consumed as QGL/Z_TILT instead (Signal Sources row 6). A `// Adapted probe count: N,M` line sets the probe total and then goes on to the profile patterns, where the generic and K2 profiles take it, and the `// Adapted mesh bounds` line before it, as the start of the bed mesh: Klipper echoes nothing a macro runs, so inside a PRINT_START these are often the only mesh lines on the console. |
 | 7 | Profile regex patterns | `response_patterns` from the loaded profile JSON. |
 
 Structured state and physical inference never pass through this chain: they arrive as status frames on `notify_status_update`, not as console lines, and are handled beside it (`handle_phase_object_status()`, `handle_status_signals()` in `src/print/print_start_collector.cpp`).
@@ -628,7 +628,7 @@ Timeouts are deliberately reluctant: active mesh probing suppresses every one bu
 - The collector is a `shared_ptr` owned by `MoonrakerManager`, recreated on every printer switch. Every background-thread entry point holds it via `weak_ptr` (`s_collector`) and drops out if the collector was replaced.
 - `profile_` is a `shared_ptr` that is read-only after `start()`. No mutex needed for reads.
 - `state_mutex_` protects `detected_phases_`, `current_phase_`, `print_start_detected_`, and `printing_state_start_`. Console lines, probe lines, and the bed-mesh flap fire on the WS thread; the collector serializes everything through `state_mutex_`. `lv_tr` at that call site is the documented #1219 debt family - follow the existing `note_bed_mesh_presence` shape if you add a sibling.
-- `update_phase()` calls `state_.set_print_start_state()` **outside** the lock (it posts to the UI thread via `ui_queue_update()`).
+- `update_phase()` calls `state_.set_print_start_state()` **outside** the lock (it posts to the UI thread via `helix::ui::queue_update()`).
 - WebSocket callbacks run on a background thread - both `on_gcode_response` and the status-frame handlers (`handle_phase_object_status()`, `handle_status_signals()`) - so a profile match never touches LVGL directly. `check_fallback_completion()` runs on the main thread from the ETA timer.
 - Position and fallback observers fire on the main thread via queued subject sets. Their guards are permanent for the manager's lifetime and early-out on `!active_` before locking - the same shape as the heater-target fallback observers.
 - `MoonrakerManager::shutdown()` RELEASES (not resets) every observer guard: subjects may already be deinitialized at that point (#579 family). Any new guard must be added there.

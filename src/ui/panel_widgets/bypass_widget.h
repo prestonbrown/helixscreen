@@ -16,7 +16,8 @@ namespace helix {
 
 /// Home-panel Bypass tile. Pure renderer: state comes from the ams_bypass_* /
 /// print_active / ams_external_spool_* subjects; the only C++ behavior is the
-/// click and the dynamic color of the external-spool dot (XML styles cannot
+/// click, the sizing (the spool row is measured only while bypass is engaged)
+/// and the dynamic color of the external-spool dot (XML styles cannot
 /// bind non-constant colors).
 ///
 /// The click opens the external-spool context menu rather than toggling
@@ -27,14 +28,11 @@ namespace helix {
 /// away.
 class BypassWidget : public TiledPanelWidget {
   public:
-    BypassWidget();
+    explicit BypassWidget(const std::string& instance_id);
     ~BypassWidget() override;
 
     void attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) override;
     void detach() override;
-    const char* id() const override {
-        return "bypass";
-    }
 
     static void clicked_cb(lv_event_t* e);
 

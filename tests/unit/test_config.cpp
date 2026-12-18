@@ -7,7 +7,7 @@
 #include "app_constants.h"
 #include "config.h"
 #include "config_testing.h"
-#include "core/text_io.h"
+#include "core/file_io.h"
 #include "runtime_config.h"
 #include "test_helpers/unique_temp_dir.h"
 #include "wizard_config_paths.h"
@@ -136,9 +136,7 @@ class ConfigTestFixture {
 };
 } // namespace helix
 
-// ============================================================================
 // get(): reads existing values, throws on missing or mistyped keys
-// ============================================================================
 
 TEST_CASE_METHOD(ConfigTestFixture, "Config: get() returns existing values at any depth",
                  "[core][config][get]") {
@@ -185,9 +183,7 @@ TEST_CASE_METHOD(ConfigTestFixture, "Config: get() with type mismatch throws exc
     REQUIRE_THROWS(config.get<int>(config.df() + "moonraker_host"));
 }
 
-// ============================================================================
 // get() with a default: the stored value wins, the default fills any gap
-// ============================================================================
 
 TEST_CASE_METHOD(ConfigTestFixture, "Config: get() with default returns value or default",
                  "[core][config][get][default]") {
@@ -227,9 +223,7 @@ TEST_CASE_METHOD(ConfigTestFixture, "Config: get() with default returns value or
     }
 }
 
-// ============================================================================
 // set() operations
-// ============================================================================
 
 TEST_CASE_METHOD(ConfigTestFixture, "Config: set() creates and updates keys at any depth",
                  "[config][set]") {
@@ -269,9 +263,7 @@ TEST_CASE_METHOD(ConfigTestFixture, "Config: set() handles different types", "[c
     REQUIRE(config.get<std::string>(config.df() + "moonraker_port") == "9090");
 }
 
-// ============================================================================
 // is_wizard_required(): only a boolean true wizard_completed skips the wizard
-// ============================================================================
 
 TEST_CASE_METHOD(ConfigTestFixture, "Config: is_wizard_required() reads wizard_completed",
                  "[config][wizard]") {
@@ -317,10 +309,8 @@ TEST_CASE_METHOD(ConfigTestFixture, "Config: is_wizard_required() reads wizard_c
     }
 }
 
-// ============================================================================
 // Wizard Config Path Constants Tests - Verify suffix format (v3 multi-printer)
 // Constants are now suffixes — callers prepend config->df() for full path.
-// ============================================================================
 
 // Every per-printer constant is a SUFFIX that callers append to Config::df(),
 // which already ends in '/'. A leading slash would build
@@ -383,9 +373,7 @@ TEST_CASE("WizardConfigPaths: device-level constants are absolute paths",
     }
 }
 
-// ============================================================================
 // Display Config Migration Tests - Phase 1 of display config refactoring
-// ============================================================================
 
 TEST_CASE_METHOD(ConfigTestFixture, "Config: display settings readable when populated",
                  "[config][display][migration]") {
@@ -442,13 +430,9 @@ TEST_CASE_METHOD(ConfigTestFixture, "Config: migrates /display/calibration to /i
     REQUIRE_FALSE(display_contains("calibration"));
 }
 
-// ============================================================================
 // Display Config Migration Tests - Comprehensive coverage
-// ============================================================================
 
-// ----------------------------------------------------------------------------
 // Migration Detection Tests
-// ----------------------------------------------------------------------------
 
 TEST_CASE_METHOD(ConfigTestFixture, "Config: migration skips config already in new format",
                  "[config][display][migration]") {
@@ -468,9 +452,7 @@ TEST_CASE_METHOD(ConfigTestFixture, "Config: migration skips config already in n
     REQUIRE(config.get<int>("/display/sleep_sec") == 300);
 }
 
-// ----------------------------------------------------------------------------
 // Individual Key Migration Tests
-// ----------------------------------------------------------------------------
 
 TEST_CASE_METHOD(ConfigTestFixture,
                  "Config: migrates touch_calibration coefficients to /input/calibration",
@@ -544,11 +526,9 @@ TEST_CASE_METHOD(ConfigTestFixture, "Config: partial migration handles only exis
     REQUIRE_FALSE(calibration_contains("a"));
 }
 
-// ----------------------------------------------------------------------------
 // Default values: read through the two public paths that build them, each read
 // with a fallback no default equals (kAbsentSentinel) so an absent or wrong key
 // fails instead of echoing. House style: tests/unit/test_config_migrations.cpp.
-// ----------------------------------------------------------------------------
 
 namespace {
 
@@ -562,13 +542,13 @@ struct ConfigDefault {
 };
 
 /// The defaults get_default_config() builds, keyed by JSON pointer.
-/// /display/* comes from get_default_display_config() (src/system/config.cpp:90);
-/// /input/* from the literal in get_default_config() (src/system/config.cpp:1364)
-/// and the ensure-block that mirrors it (src/system/config.cpp:1886).
+/// /display/* comes from get_default_display_config() (src/settings/config.cpp:90);
+/// /input/* from the literal in get_default_config() (src/settings/config.cpp:1364)
+/// and the ensure-block that mirrors it (src/settings/config.cpp:1886).
 /// Deliberately absent: /display/rotate — see the rotate case below.
 const std::vector<ConfigDefault>& expected_defaults() {
     static const std::vector<ConfigDefault> table = {
-        {"/display/sleep_sec", 1200},
+        {"/display/sleep_sec", 3600},
         {"/display/dim_sec", 600},
         {"/display/dim_brightness", 30},
         {"/display/drm_device", ""},
@@ -594,8 +574,8 @@ const std::vector<ConfigDefault>& expected_defaults() {
 
 /// Builds a config the way first boot does: an empty sandbox directory with no
 /// settings.json, so Config::init() takes the "Create default config" branch
-/// (src/system/config.cpp:1766) and then runs the ensure-defaults blocks
-/// (src/system/config.cpp:1872, :1886). HELIX_CONFIG_DIR keeps the
+/// (src/settings/config.cpp:1766) and then runs the ensure-defaults blocks
+/// (src/settings/config.cpp:1872, :1886). HELIX_CONFIG_DIR keeps the
 /// backup-restore search paths inside the temp dir so the host config cannot
 /// leak in and supply the values under test.
 class FreshConfigFixture {
@@ -669,9 +649,7 @@ TEST_CASE_METHOD(FreshConfigFixture, "Config: a first-boot config has no display
     REQUIRE(config.get<int>("/display/rotate", -1) == -1);
 }
 
-// ----------------------------------------------------------------------------
 // Edge Cases
-// ----------------------------------------------------------------------------
 
 TEST_CASE_METHOD(ConfigTestFixture, "Config: migration preserves existing /display/ values",
                  "[config][display][edge]") {
@@ -772,9 +750,7 @@ TEST_CASE_METHOD(
     REQUIRE_FALSE(data_contains("display_sleep_sec"));
 }
 
-// ============================================================================
 // Log Level Integration Test (using real Config::init())
-// ============================================================================
 // This test calls the REAL Config::init() function with a temp file to verify
 // the actual default config behavior.
 
@@ -811,9 +787,7 @@ TEST_CASE("Config::init() should NOT write log_level to new config file",
     std::filesystem::remove_all(temp_dir);
 }
 
-// ============================================================================
 // LANGUAGE CONFIG TESTS
-// ============================================================================
 
 TEST_CASE_METHOD(ConfigTestFixture, "Config: language defaults to en and round-trips via /language",
                  "[config][language]") {
@@ -828,9 +802,7 @@ TEST_CASE_METHOD(ConfigTestFixture, "Config: language defaults to en and round-t
     REQUIRE(config.get_language() == "de");
 }
 
-// ============================================================================
 // Config Versioning & Migration Tests
-// ============================================================================
 
 /// RAII guard: redirect BOTH backup tiers (the $HOME fallback and the
 /// /var/lib/helixscreen StateDirectory primary) to a temp dir so neither
@@ -1052,9 +1024,7 @@ TEST_CASE_METHOD(ConfigTestFixture, "Config: factory reset removes rolling backu
     std::filesystem::remove_all(temp_dir);
 }
 
-// ============================================================================
 // Versionless (version 0) documents: the single /printer shape
-// ============================================================================
 
 TEST_CASE("Config: every shipped preset loads as a fresh install in the /printers shape",
           "[core][config][migration][preset]") {
@@ -1320,9 +1290,7 @@ TEST_CASE("Config: version-0 migration sets the printer switcher only for one pr
     }
 }
 
-// ============================================================================
 // v13 → v14: fold legacy telemetry_config.json into settings.json
-// ============================================================================
 
 TEST_CASE("Config: v13→v14 folds legacy telemetry_config.json into settings",
           "[core][config][migration][v14]") {
@@ -1504,9 +1472,7 @@ TEST_CASE_METHOD(ConfigTestFixture, "Config: v14→v15 restores the AD5X sleep p
     }
 }
 
-// ============================================================================
 // Multi-printer CRUD
-// ============================================================================
 
 TEST_CASE_METHOD(ConfigTestFixture, "Config: slugify converts names to URL-safe IDs",
                  "[core][config][multi-printer]") {
@@ -1745,12 +1711,10 @@ TEST_CASE_METHOD(ConfigTestFixture, "Config: remove_printer keeps a valid active
     }
 }
 
-// ---------------------------------------------------------------------------
 // archive_printer(): the non-destructive removal stale-printer recovery uses.
 // remove_printer() erases a fully configured printer (host, heaters, macros,
 // sensors) with no way back; archive_printer() keeps a verbatim copy under
 // /removed_printers.
-// ---------------------------------------------------------------------------
 
 TEST_CASE_METHOD(ConfigTestFixture,
                  "Config: archive_printer preserves the full printer node under /removed_printers",
@@ -1905,11 +1869,9 @@ TEST_CASE_METHOD(ConfigTestFixture,
     REQUIRE_FALSE(get_data()["printers"].contains("voron"));
 }
 
-// ---------------------------------------------------------------------------
 // /removed_printers retention. Nothing reads the archive back yet, so an
 // unbounded one is pure growth in settings.json and in every rolling backup of
 // it.
-// ---------------------------------------------------------------------------
 
 TEST_CASE_METHOD(ConfigTestFixture,
                  "Config: archive_printer keeps only the most recently archived printers",
@@ -2011,9 +1973,7 @@ TEST_CASE_METHOD(ConfigTestFixture, "Config: is_wizard_required prefers the per-
     REQUIRE_FALSE(config.is_wizard_required());
 }
 
-// ============================================================================
 // Preset detection tests
-// ============================================================================
 
 // The marker lives under the active printer, not at the config root
 // (test_config_preset_per_printer.cpp covers multi-printer isolation and the
@@ -2088,9 +2048,7 @@ TEST_CASE_METHOD(ConfigTestFixture, "save preserves symlink when config path is 
     fs::remove_all(tmp);
 }
 
-// ============================================================================
 // RAII guard for HOME and both backup tiers
-// ============================================================================
 
 namespace {
 
@@ -2130,12 +2088,10 @@ struct HomeGuard {
 
 } // namespace
 
-// ============================================================================
 // Tarball Default Detection Tests (Moonraker web update config clobber)
 //
 // HomeGuard redirects both backup tiers into the temp dir, so these run on
 // developer machines with HelixScreen installed as well as on clean CI boxes.
-// ============================================================================
 
 namespace {
 
@@ -2659,9 +2615,41 @@ TEST_CASE("Config::init() carries the update channel across the migration floor"
     }
 }
 
-// ============================================================================
+// v9→v10: each "power" widget becomes the next power_device instance on its panel,
+// numbered past the highest one any page of that panel already holds.
+TEST_CASE("Config: v9→v10 renumbers power widgets past the panel's highest power_device",
+          "[core][config][migration][v10]") {
+    json power_page = {{"widgets", json::array({{{"id", "power"}}, {{"id", "temps"}}})}};
+    json v9_config = {
+        {"config_version", 9},
+        {"active_printer_id", "k1c"},
+        {"printers",
+         {{"show_printer_switcher", false},
+          {"k1c",
+           {{"panel_widgets",
+             {{"home",
+               {{"pages", json::array({{{"widgets", json::array({{{"id", "power_device:3"}}})}},
+                                       power_page,
+                                       {{"widgets", json::array({{{"id", "power"}}})}}})}}},
+              {"controls", {{"pages", json::array({power_page})}}}}}}}}}};
+
+    SettingsFile file("helix_test_v9_to_v10", v9_config);
+    BackupGuard guard;
+    Config test_config;
+    test_config.init(file.path);
+
+    const std::string home = "/printers/k1c/panel_widgets/home/pages/";
+    CHECK(test_config.get<std::string>(home + "1/widgets/0/id") == "power_device:4");
+    CHECK(test_config.get<std::string>(home + "2/widgets/0/id") == "power_device:5");
+    CHECK(test_config.get<std::string>(home + "1/widgets/0/config/device") == "__all__");
+    CHECK(test_config.get<std::string>(home + "1/widgets/0/config/icon") == "power_cycle");
+    CHECK(test_config.get<std::string>(home + "1/widgets/1/id") == "temps");
+    // Another panel counts from its own widgets.
+    CHECK(test_config.get<std::string>(
+              "/printers/k1c/panel_widgets/controls/pages/0/widgets/0/id") == "power_device:1");
+}
+
 // v10→v11 migration: PID heat rates to shared thermal path + strip heating phases
-// ============================================================================
 
 TEST_CASE("Config: v10→v11 migration moves heat rates and strips heating phases",
           "[core][config][migration][v11]") {
@@ -2827,9 +2815,7 @@ TEST_CASE("Config: v11→v12 migration does not overwrite canonical keys already
     REQUIRE_FALSE(test_config.exists("/printers/k1c/printer/chamber_sensor"));
 }
 
-// ============================================================================
 // v15→v16 migration: screensaver off on BASIC/EMBEDDED tier with Flying Toasters
-// ============================================================================
 
 // A pre-v16 config carrying Flying Toasters (type 1) on a BASIC or EMBEDDED tier
 // is switched off and queues a one-time notice; any other tier or screensaver,
@@ -2931,7 +2917,6 @@ TEST_CASE("Config: v16→v17 migration renames retired Voron printer_image IDs",
     }
 }
 
-// ============================================================================
 // Test-Mode Backup Isolation Tests (#1105)
 //
 // `--test` declares its own config (config/settings-test.json) but the backup
@@ -2939,7 +2924,6 @@ TEST_CASE("Config: v16→v17 migration renames retired Voron printer_image IDs",
 // A missing test config was therefore silently overwritten with a stale real
 // config, and saving in test mode clobbered the real user's rolling backup with
 // test data. Test mode must never read or write production backups.
-// ============================================================================
 
 namespace {
 
@@ -3064,9 +3048,7 @@ TEST_CASE("Config::init() adopts a production backup only outside test mode",
     }
 }
 
-// ============================================================================
 // Rolling-backup writes from save()
-// ============================================================================
 
 namespace {
 
@@ -3159,6 +3141,44 @@ TEST_CASE("Config::save() refreshes the rolling backup only for a finished produ
     }
 }
 
+// The rolling backups belong to the printer's installed HelixScreen. A copy
+// beside it (set_writes_shared_backups(false), as Application sets it) still
+// restores a missing config from them, and never writes or removes them.
+TEST_CASE("Config: a copy that is not the printer's install leaves its rolling backups alone",
+          "[core][config][backup-isolation][side_install]") {
+    BackupSandbox env("side_install_backup");
+    ConfigDirEnvGuard config_dir_guard;
+    ConfigTestModeGuard test_mode(false);
+    env.write_primary_backup(production_backup_json());
+    const std::string env_backup = app_constants::update::env_backup_primary();
+
+    SECTION("init, save and a factory reset write nothing there") {
+        std::ofstream(env.config_path()) << wizard_state_config_json(true).dump(2);
+        std::ofstream(std::filesystem::path(env.config_path()).parent_path() / "helixscreen.env")
+            << "HELIX_LOG_LEVEL=debug\n";
+        Config test_config;
+        test_config.set_writes_shared_backups(false);
+        test_config.init(env.config_path());
+        test_config.set("/brightness", 9);
+        REQUIRE(test_config.save());
+
+        CHECK(env.read_primary_backup().value("brightness", 0) == 42);
+        CHECK_FALSE(std::filesystem::exists(app_constants::update::config_backup_fallback()));
+        CHECK_FALSE(std::filesystem::exists(env_backup));
+
+        test_config.reset_to_defaults();
+        CHECK(env.primary_backup_exists());
+    }
+
+    SECTION("a missing config is still restored from them") {
+        Config test_config;
+        test_config.set_writes_shared_backups(false);
+        test_config.init(env.config_path());
+
+        CHECK(test_config.get<std::string>("/active_printer_id", "") == "real-production-printer");
+    }
+}
+
 TEST_CASE("Config::resolve_path applies HELIX_CONFIG_DIR without losing the filename",
           "[core][config]") {
     ConfigDirEnvGuard config_dir_guard; // start from a known-unset env
@@ -3183,6 +3203,7 @@ TEST_CASE("Config::resolve_path applies HELIX_CONFIG_DIR without losing the file
     }
 
     SECTION("override swaps the directory and keeps the filename") {
+        // FIXED_TMP_OK: read-only input: resolve_path only joins the directory
         setenv("HELIX_CONFIG_DIR", "/tmp/helix-resolve-path", 1);
         // The test/prod distinction rides on the filename, so it must survive.
         REQUIRE(Config::resolve_path("config/settings.json") ==
@@ -3192,6 +3213,7 @@ TEST_CASE("Config::resolve_path applies HELIX_CONFIG_DIR without losing the file
     }
 
     SECTION("a trailing slash on the override does not double the separator") {
+        // FIXED_TMP_OK: read-only input: resolve_path only joins the directory
         setenv("HELIX_CONFIG_DIR", "/tmp/helix-resolve-path/", 1);
         REQUIRE(Config::resolve_path("config/settings.json") ==
                 "/tmp/helix-resolve-path/settings.json");
@@ -3217,7 +3239,6 @@ TEST_CASE("Config::resolve_path applies HELIX_CONFIG_DIR without losing the file
     }
 }
 
-// ============================================================================
 // init() must persist migrations through save()'s atomic temp-file + rename
 // path, not a bare truncate-in-place ofstream.
 //
@@ -3230,7 +3251,6 @@ TEST_CASE("Config::resolve_path applies HELIX_CONFIG_DIR without losing the file
 // is exactly what a power cut during first-boot migration would freeze in
 // place. The inode/hard-link assertions below are the ones that discriminate;
 // the content assertions state what the user actually cares about.
-// ============================================================================
 
 TEST_CASE("Config::init() persists migrations by atomic replace, not truncate-in-place",
           "[core][config][migration][atomic-save]") {
@@ -3344,7 +3364,6 @@ TEST_CASE("Config::init() loads a read-only settings.json instead of condemning 
     REQUIRE(fs::exists(cfg));
 }
 
-// ============================================================================
 // Invalid UTF-8 must not cost the user their settings (#1493).
 //
 // nlohmann's default error handler is error_handler_t::strict: dump() throws
@@ -3352,7 +3371,6 @@ TEST_CASE("Config::init() loads a read-only settings.json instead of condemning 
 // The strings that reach settings.json are the ones nothing validates — SSIDs,
 // printer and tool names, file names — so the document has to stay writable
 // with the offending bytes replaced, not be dropped whole.
-// ============================================================================
 
 TEST_CASE("Config::save() persists a document holding invalid UTF-8",
           "[core][config][save][utf8]") {
@@ -3384,4 +3402,78 @@ TEST_CASE("Config::save() persists a document holding invalid UTF-8",
     CHECK(name.rfind("Voron ", 0) == 0);
     CHECK(name.find(" 2.4") != std::string::npos);
     CHECK(name.find('\xff') == std::string::npos);
+}
+
+// Factory defaults: the whole document, compared with ==
+
+TEST_CASE_METHOD(ConfigTestFixture, "Config: reset_to_defaults builds the exact factory document",
+                 "[config][defaults][golden]") {
+    config.reset_to_defaults();
+    json doc = ConfigTestAccess::data(config);
+
+    // /input is covered key by key above; its touch_range is part of this builder.
+    const json touch_range = doc["input"]["touch_range"];
+    doc.erase("input");
+    CHECK(touch_range == json::parse(R"({"valid":false,"swap_axes":false,"min_x":0,"max_x":0,
+                                         "min_y":0,"max_y":0})"));
+
+    // 0.1f widens to the double 0.10000000149011612, not 0.1.
+    json expected = json::parse(R"({
+      "config_version": 0,
+      "active_printer_id": "default",
+      "log_path": "/tmp/helixscreen.log",
+      "dark_mode": true,
+      "theme": {"preset": 0},
+      "display": {"sleep_sec": 3600, "dim_sec": 600, "dim_brightness": 30, "drm_device": "",
+                  "gcode_render_mode": 0, "bed_mesh_render_mode": 0, "gpu_3d_blocked": false,
+                  "gpu_blur_blocked": false},
+      "gcode_viewer": {"tube_sides": 4},
+      "brightness": 80,
+      "sounds_enabled": false,
+      "completion_alert": 2,
+      "wizard_completed": false,
+      "wifi_expected": false,
+      "language": "en",
+      "printers": {
+        "show_printer_switcher": false,
+        "default": {
+          "moonraker_api_key": false,
+          "moonraker_host": "",
+          "moonraker_port": 7125,
+          "heaters": {"bed": "heater_bed", "hotend": "extruder"},
+          "temp_sensors": {"bed": "heater_bed", "hotend": "extruder"},
+          "motion": {"jog_speed_xy": 6000, "jog_speed_z": 600, "show_actual_position": false,
+                     "bed_map_clearance": 5, "layout": 0,
+                     "fine_inner": 0.10000000149011612, "fine_outer": 1.0,
+                     "coarse_inner": 1.0, "coarse_outer": 10.0,
+                     "turbo_inner": 10.0, "turbo_outer": 50.0},
+          "fans": {"part": "fan", "hotend": "heater_fan hotend_fan", "chamber": "",
+                   "exhaust": ""},
+          "leds": {"strip": "", "selected": []},
+          "extra_sensors": {},
+          "hardware": {"inventory": {}},
+          "default_macros": {
+            "load_filament": {"label": "Load", "gcode": "LOAD_FILAMENT"},
+            "unload_filament": {"label": "Unload", "gcode": "UNLOAD_FILAMENT"},
+            "macro_1": {"label": "Clean Nozzle", "gcode": "HELIX_CLEAN_NOZZLE"},
+            "macro_2": {"label": "Bed Level", "gcode": "HELIX_BED_MESH_IF_NEEDED"},
+            "cooldown": "SET_HEATER_TEMPERATURE HEATER=extruder TARGET=0\nSET_HEATER_TEMPERATURE HEATER=heater_bed TARGET=0"
+          }
+        }
+      }
+    })");
+    expected["config_version"] = kCurrentConfigVersion;
+
+    CHECK(doc == expected);
+    CHECK(doc.dump() == expected.dump());
+}
+
+TEST_CASE_METHOD(FreshConfigFixture, "Config: a first-boot config takes the host in its printer",
+                 "[config][defaults][golden]") {
+    const json& printer = ConfigTestAccess::data(config)["printers"]["default"];
+    CHECK(printer["moonraker_host"] == "127.0.0.1");
+    CHECK(printer["moonraker_port"] == 7125);
+    CHECK(config.get<int>("/printers/default/moonraker_port", 0) == 7125);
+    CHECK(printer["motion"]["fine_inner"] == 0.10000000149011612);
+    CHECK(printer["default_macros"].size() == 5);
 }

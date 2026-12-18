@@ -52,10 +52,11 @@ class NetworkTester {
      * @brief Test results
      */
     struct TestResult {
-        bool gateway_ok = false;   ///< Gateway is reachable
-        bool internet_ok = false;  ///< Internet is reachable
-        std::string gateway_ip;    ///< Default gateway IP address
-        std::string error_message; ///< Error message if test failed
+        bool gateway_ok = false;     ///< Gateway is reachable
+        bool internet_ok = false;    ///< Internet is reachable
+        std::string gateway_ip;      ///< Default gateway IP address
+        std::string error_message;   ///< Error message if test failed
+        std::string warning_message; ///< Set when the test passed with a caveat
     };
 
     /**
@@ -64,6 +65,27 @@ class NetworkTester {
      * @param result Test results (partial during execution, final on COMPLETED/FAILED)
      */
     using Callback = std::function<void(TestState, const TestResult&)>;
+
+    /// The two network probes a test runs; tests substitute fakes.
+    struct Probes {
+        std::function<std::string()> default_gateway;      ///< "" when there is none
+        std::function<bool(const std::string&, int)> ping; ///< host, timeout seconds
+    };
+
+    /**
+     * @brief Run the test sequence on the calling thread
+     *
+     * The gateway is looked up, pinged, and the internet is pinged whether or not
+     * the gateway answered: routers often drop ICMP, so a silent gateway is a
+     * warning when the internet is reachable. Only a missing default route or an
+     * unreachable internet fails the test.
+     *
+     * @param on_state Called for each state change with the result so far
+     * @param cancelled Checked between steps; the sequence stops silently when set
+     * @return Final result
+     */
+    static TestResult run_sequence(const Probes& probes, const Callback& on_state,
+                                   const std::atomic<bool>& cancelled);
 
     /**
      * @brief Constructor

@@ -11,7 +11,7 @@
 
 namespace helix {
 
-/// Any producer of the Lane Status Surface (lane-status-spec RFC 0001): the
+/// Any producer of the Lane Status Surface (lane-status-spec): the
 /// `lane_status` Klipper object for live state, and the `lane_data` records
 /// its producer writes for identity, joined by lane name.
 ///
@@ -22,6 +22,12 @@ namespace helix {
 /// backend of its own never reaches this one: discovery tries it last.
 class AmsBackendLaneStatus : public AmsSubscriptionBackend {
   public:
+    /// The lanes are another producer's records, written through its own
+    /// commands, and none of them takes a color list yet.
+    [[nodiscard]] bool stores_multi_color() const override {
+        return false;
+    }
+
     AmsBackendLaneStatus(IMoonrakerAPI* api, helix::IMoonrakerClient* client);
     ~AmsBackendLaneStatus() override = default;
 
@@ -49,8 +55,27 @@ class AmsBackendLaneStatus : public AmsSubscriptionBackend {
 
     AmsError recover() override;
     AmsError reset() override;
-    AmsError cancel() override;
+    /// The spec defines no reset or recovery command: both always refuse.
+    [[nodiscard]] bool reset_available() const override {
+        return false;
+    }
+    [[nodiscard]] bool recover_available() const override {
+        return false;
+    }
+    /// Constant capability answers; see BackendTraits.
+    static constexpr BackendTraits kTraits = [] {
+        BackendTraits t;
+        t.supports_reset = false;
+        return t;
+    }();
+    [[nodiscard]] BackendTraits traits() const override {
+        return kTraits;
+    }
 
+  protected:
+    AmsError do_cancel() override;
+
+  public:
     /// The producer owns every record; an edit here would be a second writer.
     AmsError apply_user_edit(int slot_index, const SlotInfo& info) override;
     void clear_slot_override(int slot_index) override;

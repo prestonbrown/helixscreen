@@ -18,8 +18,8 @@
 #include "ui_panel_motion.h"
 #include "ui_panel_screws_tilt.h"
 #include "ui_position_utils.h"
+#include "ui_service_mode.h"
 #include "ui_settings_sensors.h"
-#include "ui_subject_registry.h"
 #include "ui_temperature_utils.h"
 #include "ui_toast_manager.h"
 #include "ui_utils.h"
@@ -27,6 +27,7 @@
 #include "app_globals.h"
 #include "bed_plate_context.h"
 #include "core/observer_factory.h"
+#include "core/operation_timeout_guard.h"
 #include "core/static_panel_registry.h"
 #include "core/temp_unit_subject.h"
 #include "core/temperature_units.h"
@@ -37,17 +38,22 @@
 #include "i18n_plural.h"
 #include "lvgl.h"
 #include "moonraker_api.h"
-#include "operation_timeout_guard.h"
+#include "observe_language.h"
+#include "printer_fan_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "quick_action_slots.h"
 #include "sort_small.h"
 #include "standard_macros.h"
 #include "subject_managed_panel.h"
+#include "system/subject_registry.h"
+#include "target_tool.h"
 #include "temperature_controller.h"
 #include "temperature_sensor_manager.h"
 #include "temperature_service.h"
 #include "theme_manager.h"
 #include "tile_grid_fit.h"
+#include "tool_picker.h"
 #include "tool_state.h"
 #include "ui/ui_cleanup_helpers.h"
 #include "ui/ui_widget_helpers.h"
@@ -63,8 +69,8 @@
 #include <memory>
 
 using namespace helix;
+using helix::temperature_rules::deci_to_degrees;
 using helix::ui::observe;
-using helix::ui::temperature::deci_to_degrees;
 
 // Forward declarations for class-based API
 class MotionPanel;
@@ -82,11 +88,65 @@ void format_fan_speed(int pct, char* buf, size_t size) {
     }
 }
 
+/// Motion's icon sits beside its label where the button lays them inline; where
+/// the label cannot fit beside it the icon goes, so the label always shows whole.
+void fit_motion_button(lv_obj_t* any) {
+    lv_obj_t* button = any;
+    while (button && !lv_obj_find_by_name(button, "btn_motion_icon")) {
+        button = lv_obj_get_parent(button);
+    }
+    lv_obj_t* icon = button ? lv_obj_find_by_name(button, "btn_motion_icon") : nullptr;
+    lv_obj_t* label = button ? lv_obj_find_by_name(button, "btn_motion_label") : nullptr;
+    lv_obj_t* line = icon ? lv_obj_get_parent(icon) : nullptr;
+    if (!label || !line) {
+        return;
+    }
+    bool fits = true;
+    if (lv_obj_get_style_flex_flow(line, LV_PART_MAIN) == LV_FLEX_FLOW_ROW) {
+        fits = helix::ui::fits_beside(lv_obj_get_content_width(button),
+                                      lv_obj_get_width(icon) +
+                                          lv_obj_get_style_pad_column(line, LV_PART_MAIN),
+                                      helix::ui::label_width(label));
+    }
+    // DECLARATIVE_OK: measured layout; whether the icon fits depends on drawn widths.
+    lv_obj_set_hidden(icon, !fits);
+}
+
+/// Where Motors Off carries its caption the row splits evenly with Motion; a
+/// caption longer than its half takes what it needs from Motion, down to Motion's
+/// own width, and wraps inside the tile beyond that.
+void fit_motors_tile(lv_obj_t* any) {
+    lv_obj_t* slot = any;
+    while (slot && !lv_obj_find_by_name(slot, "btn_motors")) {
+        slot = lv_obj_get_parent(slot);
+    }
+    lv_obj_t* row = slot ? lv_obj_get_parent(slot) : nullptr;
+    lv_obj_t* button = slot ? lv_obj_find_by_name(slot, "btn_motors") : nullptr;
+    lv_obj_t* caption = button ? lv_obj_find_by_name(button, "home_tile_caption") : nullptr;
+    lv_obj_t* motion = row ? lv_obj_find_by_name(row, "btn_motion") : nullptr;
+    if (!caption || !motion) {
+        return;
+    }
+    // DECLARATIVE_OK: measured layout; the slot's minimum follows the drawn caption.
+    if (lv_obj_is_hidden(caption)) {
+        lv_obj_remove_local_style_prop(slot, LV_STYLE_MIN_WIDTH, LV_PART_MAIN);
+        return;
+    }
+    lv_obj_t* motion_content = lv_obj_get_child(motion, 0);
+    const int32_t motion_need = (motion_content ? lv_obj_get_width(motion_content) : 0) +
+                                lv_obj_get_style_pad_left(motion, LV_PART_MAIN) +
+                                lv_obj_get_style_pad_right(motion, LV_PART_MAIN);
+    const int32_t room = lv_obj_get_content_width(row) -
+                         lv_obj_get_style_pad_column(row, LV_PART_MAIN) - motion_need;
+    const int32_t want = helix::ui::label_width(caption) +
+                         lv_obj_get_style_pad_left(button, LV_PART_MAIN) +
+                         lv_obj_get_style_pad_right(button, LV_PART_MAIN);
+    lv_obj_set_style_min_width(slot, std::max<int32_t>(0, std::min(want, room)), LV_PART_MAIN);
+}
+
 } // namespace
 
-// ============================================================================
 // CONSTRUCTOR
-// ============================================================================
 
 ControlsPanel::ControlsPanel(PrinterState& printer_state, IMoonrakerAPI* api)
     : PanelBase(printer_state, api) {
@@ -104,64 +164,16 @@ ControlsPanel::~ControlsPanel() {
     // panel teardown removes the dialog.
 }
 
-// ============================================================================
-// DEPENDENCY INJECTION
-// ============================================================================
-
-void ControlsPanel::set_temp_control_panel(TemperatureService* temp_panel) {
-    temp_control_panel_ = temp_panel;
-    spdlog::trace("[{}] TemperatureService reference set", get_name());
-}
-
-helix::TemperatureController* ControlsPanel::controller() const {
-    return temp_control_panel_ ? temp_control_panel_->controller() : nullptr;
-}
-
-// ============================================================================
 // PANELBASE IMPLEMENTATION
-// ============================================================================
 
 void ControlsPanel::init_subjects() {
     if (subjects_initialized_) {
         spdlog::warn("[{}] init_subjects() called twice - ignoring", get_name());
         return;
     }
+    side_band_.init_subjects();
 
-    // Initialize dashboard display subjects for card live data
     // Using UI_MANAGED_SUBJECT_* macros for automatic RAII cleanup via SubjectManager
-
-    // Nozzle label (dynamic for multi-tool)
-    UI_MANAGED_SUBJECT_STRING(nozzle_label_subject_, nozzle_label_buf_, lv_tr("Nozzle"),
-                              "controls_nozzle_label", subjects_);
-
-    // The chosen tool's nozzle in decidegrees, for the row's temp_display, and
-    // whether the row offers a tool chooser at all.
-    UI_MANAGED_SUBJECT_INT(nozzle_cur_deci_subject_, 0, "controls_nozzle_cur_deci", subjects_);
-    UI_MANAGED_SUBJECT_INT(nozzle_tgt_deci_subject_, 0, "controls_nozzle_tgt_deci", subjects_);
-    UI_MANAGED_SUBJECT_INT(nozzle_multi_head_subject_, 0, "controls_nozzle_multi_head", subjects_);
-
-    // Nozzle temperature display
-    UI_MANAGED_SUBJECT_STRING(nozzle_temp_subject_, nozzle_temp_buf_, "—", "controls_nozzle_temp",
-                              subjects_);
-    UI_MANAGED_SUBJECT_INT(nozzle_pct_subject_, 0, "controls_nozzle_pct", subjects_);
-    UI_MANAGED_SUBJECT_STRING(nozzle_status_subject_, nozzle_status_buf_, "",
-                              "controls_nozzle_status", subjects_);
-    UI_MANAGED_SUBJECT_INT(nozzle_status_state_subject_, 0, "controls_nozzle_status_state",
-                           subjects_);
-
-    // Bed temperature display
-    UI_MANAGED_SUBJECT_STRING(bed_temp_subject_, bed_temp_buf_, "—", "controls_bed_temp",
-                              subjects_);
-    UI_MANAGED_SUBJECT_INT(bed_pct_subject_, 0, "controls_bed_pct", subjects_);
-    UI_MANAGED_SUBJECT_STRING(bed_status_subject_, bed_status_buf_, "", "controls_bed_status",
-                              subjects_);
-    UI_MANAGED_SUBJECT_INT(bed_status_state_subject_, 0, "controls_bed_status_state", subjects_);
-
-    // Chamber temperature display
-    UI_MANAGED_SUBJECT_STRING(chamber_status_subject_, chamber_status_buf_, "",
-                              "controls_chamber_status", subjects_);
-    UI_MANAGED_SUBJECT_INT(chamber_status_state_subject_, 0, "controls_chamber_status_state",
-                           subjects_);
 
     // Sensors beyond the dedicated rows ("N more sensors" link on the temperature card)
     UI_MANAGED_SUBJECT_STRING(more_sensors_subject_, more_sensors_buf_, "", "controls_more_sensors",
@@ -169,8 +181,8 @@ void ControlsPanel::init_subjects() {
     UI_MANAGED_SUBJECT_INT(more_sensors_count_, 0, "controls_more_sensors_count", subjects_);
 
     UI_MANAGED_SUBJECT_INT(calib_grid_labels_, 1, "calib_grid_labels", subjects_);
+    UI_MANAGED_SUBJECT_INT(nozzle_offset_cal_set_, 0, "controls_nozzle_offset_cal_set", subjects_);
 
-    // Fan speed display
     UI_MANAGED_SUBJECT_STRING(fan_speed_subject_, fan_speed_buf_, lv_tr("Off"),
                               "controls_fan_speed", subjects_);
     UI_MANAGED_SUBJECT_INT(fan_pct_subject_, 0, "controls_fan_pct", subjects_);
@@ -188,7 +200,6 @@ void ControlsPanel::init_subjects() {
     UI_MANAGED_SUBJECT_INT(z_homed_, 0, "z_homed", subjects_);
     UI_MANAGED_SUBJECT_INT(all_homed_, 0, "all_homed", subjects_);
 
-    // Position display subjects for Position card
     // Format: numeric value only (axis label is static in XML for proper alignment)
     std::strcpy(controls_pos_x_buf_, "   —   mm");
     std::strcpy(controls_pos_y_buf_, "   —   mm");
@@ -200,7 +211,6 @@ void ControlsPanel::init_subjects() {
     UI_MANAGED_SUBJECT_STRING(controls_pos_z_subject_, controls_pos_z_buf_, "   —   mm",
                               "controls_pos_z", subjects_);
 
-    // Speed override display subject
     std::strcpy(speed_override_buf_, "100%");
     UI_MANAGED_SUBJECT_STRING(speed_override_subject_, speed_override_buf_, "100%",
                               "controls_speed_pct", subjects_);
@@ -208,12 +218,10 @@ void ControlsPanel::init_subjects() {
     // Operation timeout guard (disables buttons while homing/QGL/Z-tilt in progress)
     operation_guard_.init_subject("controls_operation_in_progress", subjects_);
 
-    // Z-offset display subject for live tuning
     std::strcpy(controls_z_offset_buf_, "+0.000mm");
     UI_MANAGED_SUBJECT_STRING(controls_z_offset_subject_, controls_z_offset_buf_, "+0.000mm",
                               "controls_z_offset", subjects_);
 
-    // Observe homed_axes from PrinterState to update homing subjects using string observer
     homed_axes_observer_ = observe<const char*>(
         printer_state_.motion_state().get_homed_axes_subject(), this,
         [](ControlsPanel* self, const char* axes) {
@@ -270,8 +278,12 @@ void ControlsPanel::init_subjects() {
          [](lv_event_t*) { get_global_controls_panel().handle_calibration_pa(); }},
         {"on_calibration_screws",
          [](lv_event_t*) { get_global_controls_panel().handle_calibration_screws(); }},
+        {"on_calibration_nozzle_offset",
+         [](lv_event_t*) { get_global_controls_panel().handle_calibration_nozzle_offset(); }},
         {"on_calibration_motors",
          [](lv_event_t*) { get_global_controls_panel().handle_calibration_motors(); }},
+        {"on_controls_service_mode",
+         [](lv_event_t*) { get_global_controls_panel().handle_service_mode(); }},
         {"on_calib_grid_layout_changed",
          [](lv_event_t* e) { update_calib_grid(lv_event_get_current_target_obj(e)); }},
 
@@ -297,32 +309,27 @@ void ControlsPanel::init_subjects() {
         // Cards and rows that open a full overlay
         {"on_controls_quick_actions",
          [](lv_event_t*) { get_global_controls_panel().handle_quick_actions_clicked(); }},
-        {"on_nozzle_temp_clicked",
-         [](lv_event_t*) { get_global_controls_panel().handle_nozzle_temp_clicked(); }},
-        {"on_bed_temp_clicked",
-         [](lv_event_t*) { get_global_controls_panel().handle_bed_temp_clicked(); }},
-        {"on_chamber_temp_clicked",
-         [](lv_event_t*) { get_global_controls_panel().handle_chamber_temp_clicked(); }},
         {"on_controls_cooling",
          [](lv_event_t*) { get_global_controls_panel().handle_cooling_clicked(); }},
         {"on_controls_more_sensors",
          [](lv_event_t*) { get_global_controls_panel().handle_secondary_temps_clicked(); }},
         {"on_controls_secondary_fans",
          [](lv_event_t*) { get_global_controls_panel().handle_secondary_fans_clicked(); }},
-
-        // Pencil icons: open the temperature keypad
-        {"on_controls_nozzle_tool_changed",
+        {"controls_motors_fit",
          [](lv_event_t* e) {
-             auto* dd = static_cast<lv_obj_t*>(lv_event_get_current_target(e));
-             get_global_controls_panel().select_nozzle_tool(
-                 static_cast<int>(lv_dropdown_get_selected(dd)));
+             fit_motors_tile(static_cast<lv_obj_t*>(lv_event_get_current_target(e)));
          }},
-        {"on_nozzle_target_edit",
-         [](lv_event_t*) { get_global_controls_panel().handle_nozzle_target_edit(); }},
-        {"on_bed_target_edit",
-         [](lv_event_t*) { get_global_controls_panel().handle_bed_target_edit(); }},
-        {"on_chamber_target_edit",
-         [](lv_event_t*) { get_global_controls_panel().handle_chamber_target_edit(); }},
+        {"controls_motion_fit",
+         [](lv_event_t* e) {
+             fit_motion_button(static_cast<lv_obj_t*>(lv_event_get_current_target(e)));
+         }},
+
+        // The temperature card's tool chip: aim the card at another tool
+        {"on_controls_target_tool_chip",
+         [](lv_event_t* e) {
+             helix::ui::open_target_tool_picker(
+                 static_cast<lv_obj_t*>(lv_event_get_current_target(e)));
+         }},
     });
 
     subjects_initialized_ = true;
@@ -333,8 +340,8 @@ void ControlsPanel::deinit_subjects() {
     if (!subjects_initialized_) {
         return;
     }
+    side_band_.deinit_subjects();
 
-    temp_observers_.clear();
     subjects_.deinit_all();
 
     subjects_initialized_ = false;
@@ -342,7 +349,6 @@ void ControlsPanel::deinit_subjects() {
 }
 
 void ControlsPanel::setup(lv_obj_t* panel, lv_obj_t* parent_screen) {
-    // Call base class to store panel_ and parent_screen_
     PanelBase::setup(panel, parent_screen);
 
     if (!panel_) {
@@ -355,8 +361,6 @@ void ControlsPanel::setup(lv_obj_t* panel, lv_obj_t* parent_screen) {
     // Cache dynamic container for secondary fans
     // required-names: controls_panel
     secondary_fans_list_ = helix::ui::find_required(panel_, "secondary_fans_list", get_name());
-    // Optional: a layout may leave the chooser out.
-    nozzle_tool_dropdown_ = lv_obj_find_by_name(panel_, "nozzle_tool_dropdown");
 
     // Bind heating icon animators for nozzle/bed/chamber status visualization.
     // The binder owns its own temperature observers, so the panel does not need
@@ -365,13 +369,18 @@ void ControlsPanel::setup(lv_obj_t* panel, lv_obj_t* parent_screen) {
     bed_icon_binder_.bind(panel_, printer_state_, helix::HeaterType::Bed);
     chamber_icon_binder_.bind(panel_, printer_state_, helix::HeaterType::Chamber);
 
-    // Register observers for live data updates
+    // The temperature card shows the shared target tool, read from this
+    // panel's printer state.
+    helix::ui::TargetTool::instance().attach(printer_state_);
+
     register_observers();
 
     // Populate secondary fans on initial setup (will be empty until discovery)
     populate_secondary_fans();
 
     update_more_sensors();
+
+    side_band_.bind(panel_);
 
     spdlog::debug("[{}] Setup complete", get_name());
 }
@@ -395,45 +404,21 @@ void ControlsPanel::on_activate() {
     // Re-read the slot config: the user may have changed settings
     quick_actions_.reload();
 
+    side_band_.on_host_activate();
+
     spdlog::trace("[{}] Panel activated", get_name());
 }
 
-void ControlsPanel::on_deactivating(DeactivateReason) {
+void ControlsPanel::on_deactivating(DeactivateReason reason) {
     active_ = false;
+    side_band_.on_host_deactivate(reason);
     spdlog::trace("[{}] Panel deactivated, observer callbacks will skip UI updates", get_name());
 }
 
 void ControlsPanel::refresh_all_displays() {
-    // Re-read cached values from subjects and update all formatted displays
-    // Rebinding replays the chosen tool's current values into the cache.
-    nozzle_observers_.invalidate();
-    sync_nozzle_tool();
-    if (auto* subj = printer_state_.temperature_state().get_bed_temp_subject()) {
-        cached_bed_temp_ = lv_subject_get_int(subj);
-    }
-    if (auto* subj = printer_state_.temperature_state().get_bed_target_subject()) {
-        cached_bed_target_ = lv_subject_get_int(subj);
-    }
-    if (auto* subj = printer_state_.temperature_state().get_chamber_temp_subject()) {
-        cached_chamber_temp_ = lv_subject_get_int(subj);
-    }
-    if (auto* subj = printer_state_.temperature_state().get_chamber_target_subject()) {
-        cached_chamber_target_ = lv_subject_get_int(subj); // keypad seed
-    }
-    if (auto* subj = printer_state_.temperature_state().get_chamber_effective_target_subject()) {
-        cached_chamber_effective_target_ = lv_subject_get_int(subj); // status display
-    }
-    if (auto* subj = printer_state_.temperature_state().get_chamber_mode_subject()) {
-        cached_chamber_mode_ = lv_subject_get_int(subj); // M141 control mode
-    }
-    update_nozzle_temp_display();
-    update_bed_temp_display();
-    update_chamber_temp_display();
     update_fan_display();
-    update_nozzle_label();
     update_speed_display();
 
-    // Re-read position subjects
     if (auto* subj = printer_state_.motion_state().get_gcode_position_x_subject()) {
         int centimm = lv_subject_get_int(subj);
         format_position(centimm, controls_pos_x_buf_, sizeof(controls_pos_x_buf_));
@@ -450,7 +435,6 @@ void ControlsPanel::refresh_all_displays() {
         lv_subject_set_string(&controls_pos_z_subject_, controls_pos_z_buf_);
     }
 
-    // Re-read Z-offset subjects
     if (auto* subj = printer_state_.motion_state().get_pending_z_offset_delta_subject()) {
         update_z_offset_delta_display(lv_subject_get_int(subj));
     }
@@ -459,82 +443,15 @@ void ControlsPanel::refresh_all_displays() {
     spdlog::trace("[{}] All displays refreshed after activation", get_name());
 }
 
-// ============================================================================
 // PRIVATE HELPERS
-// ============================================================================
 
 void ControlsPanel::register_observers() {
-    // Subscribe to temperature updates using bundle (replaces 4 individual observers)
-    // Always cache the raw value; skip expensive formatting when panel is hidden
-    // The bundle carries the bed; the nozzle follows the row's chosen tool
-    // through sync_nozzle_tool(), so its half here is inert.
-    temp_observers_.setup_sync(
-        this, printer_state_, [](ControlsPanel*, int) {}, [](ControlsPanel*, int) {},
-        [](ControlsPanel* self, int value) {
-            self->cached_bed_temp_ = value;
-            if (self->active_)
-                self->update_bed_temp_display();
-        },
-        [](ControlsPanel* self, int value) {
-            self->cached_bed_target_ = value;
-            if (self->active_)
-                self->update_bed_temp_display();
-        });
-
-    // Subscribe to chamber temperature (current, raw heater target, and effective target).
-    // Note: We check are_subjects_initialized() because observers may fire immediately
-    // upon registration, but subjects aren't initialized until init_subjects() is called.
-    chamber_temp_observer_ = observe<int>(
-        printer_state_.temperature_state().get_chamber_temp_subject(chamber_temp_lifetime_), this,
-        [](ControlsPanel* self, int value) {
-            self->cached_chamber_temp_ = value;
-            if (self->are_subjects_initialized() && self->active_)
-                self->update_chamber_temp_display();
-        },
-        chamber_temp_lifetime_);
-    // Raw heater target is kept for keypad seed only (shows the currently entered
-    // heater setpoint when the user opens the keypad to edit the chamber target).
-    chamber_target_observer_ = observe<int>(
-        printer_state_.temperature_state().get_chamber_target_subject(chamber_target_lifetime_),
-        this,
-        [](ControlsPanel* self, int value) {
-            self->cached_chamber_target_ = value;
-            // Status display uses cached_chamber_effective_target_, not this value.
-        },
-        chamber_target_lifetime_);
-    // Effective target is the canonical display value: heater target when heating,
-    // cooling-fan ceiling when maintaining, 0 when off — drives the status string.
-    chamber_effective_target_observer_ = observe<int>(
-        printer_state_.temperature_state().get_chamber_effective_target_subject(
-            chamber_effective_target_lifetime_),
-        this,
-        [](ControlsPanel* self, int value) {
-            self->cached_chamber_effective_target_ = value;
-            if (self->are_subjects_initialized() && self->active_)
-                self->update_chamber_temp_display();
-        },
-        chamber_effective_target_lifetime_);
-    // M141 control mode (Off/Heating/Maintaining) — needed so the status string
-    // leads with the correct mode word rather than the raw thermal state.
-    chamber_mode_observer_ = observe<int>(
-        printer_state_.temperature_state().get_chamber_mode_subject(chamber_mode_lifetime_), this,
-        [](ControlsPanel* self, int value) {
-            self->cached_chamber_mode_ = value;
-            if (self->are_subjects_initialized() && self->active_)
-                self->update_chamber_temp_display();
-        },
-        chamber_mode_lifetime_);
-
-    // The card strings are formatted from the cached Celsius values; a °C/°F
-    // switch formats them again, leaving the heater subjects alone.
-    temp_unit_observer_ = helix::ui::observe_temp_unit_change(this, [](ControlsPanel* self) {
-        if (!self->are_subjects_initialized() || !self->active_) {
-            return;
-        }
-        self->update_nozzle_temp_display();
-        self->update_bed_temp_display();
-        self->update_chamber_temp_display();
-    });
+    // Klipper restarts and config changes re-resolve the slot, so the tile
+    // follows the registry rather than sampling it once.
+    macros_version_observer_ = observe<int>(
+        StandardMacros::instance().get_macros_version_subject(), this,
+        [](ControlsPanel* self, int) { self->sync_nozzle_offset_cal_set(); },
+        StandardMacros::instance().get_subjects_lifetime());
 
     // Subscribe to fan updates (skip formatting when hidden)
     fan_observer_ = observe<int>(
@@ -567,27 +484,20 @@ void ControlsPanel::register_observers() {
         },
         printer_state_.get_subjects_lifetime());
 
-    // Subscribe to active tool changes for dynamic nozzle label
-    active_tool_observer_ = observe<int>(
-        helix::ToolState::instance().get_active_tool_subject(), this,
-        [](ControlsPanel* self, int tool_idx) {
-            // A tool change anywhere moves the row to the mounted tool.
-            self->nozzle_tool_.on_active_tool_changed(tool_idx);
-            self->sync_nozzle_tool();
-        },
-        helix::ToolState::instance().get_subjects_lifetime());
-    tools_version_observer_ = observe<int>(
-        helix::ToolState::instance().get_tools_version_subject(), this,
-        [](ControlsPanel* self, int) { self->populate_nozzle_tool_dropdown(); },
-        helix::ToolState::instance().get_subjects_lifetime());
-    extruder_version_observer_ = observe<int>(
-        printer_state_.temperature_state().get_extruder_version_subject(), this,
-        [](ControlsPanel* self, int) {
-            self->nozzle_observers_.invalidate();
-            self->sync_nozzle_tool();
-        },
-        printer_state_.temperature_state().get_subjects_lifetime());
-    update_nozzle_label(); // Set initial value
+    // Text formatted here with lv_tr() is re-formatted in the new language. While
+    // the panel is hidden the fan texts wait for on_activate(), which rebuilds them.
+    language_observer_ = helix::ui::observe_language_change(this, [](ControlsPanel* self) {
+        self->update_more_sensors();
+        // The Motors Off caption changed width without its tile changing size.
+        if (lv_obj_t* slot =
+                self->panel_ ? lv_obj_find_by_name(self->panel_, "motors_slot") : nullptr)
+            fit_motors_tile(slot);
+        if (self->active_) {
+            self->update_fan_display();
+            if (self->secondary_fans_list_)
+                self->populate_secondary_fans();
+        }
+    });
 
     // Sensor discovery can land off the main thread; the link's subjects are touched there.
     temp_sensor_count_observer_ = observe<int>(
@@ -614,20 +524,23 @@ void ControlsPanel::register_observers() {
         [](ControlsPanel* self, int centimm) {
             if (!self->active_)
                 return;
-            format_position(centimm, self->controls_pos_x_buf_, sizeof(self->controls_pos_x_buf_));
-            lv_subject_set_string(&self->controls_pos_x_subject_, self->controls_pos_x_buf_);
+            char tmp[sizeof(self->controls_pos_x_buf_)];
+            format_position(centimm, tmp, sizeof(tmp));
+            lv_subject_set_string(&self->controls_pos_x_subject_, tmp);
         },
         [](ControlsPanel* self, int centimm) {
             if (!self->active_)
                 return;
-            format_position(centimm, self->controls_pos_y_buf_, sizeof(self->controls_pos_y_buf_));
-            lv_subject_set_string(&self->controls_pos_y_subject_, self->controls_pos_y_buf_);
+            char tmp[sizeof(self->controls_pos_y_buf_)];
+            format_position(centimm, tmp, sizeof(tmp));
+            lv_subject_set_string(&self->controls_pos_y_subject_, tmp);
         },
         [](ControlsPanel* self, int centimm) {
             if (!self->active_)
                 return;
-            format_position(centimm, self->controls_pos_z_buf_, sizeof(self->controls_pos_z_buf_));
-            lv_subject_set_string(&self->controls_pos_z_subject_, self->controls_pos_z_buf_);
+            char tmp[sizeof(self->controls_pos_z_buf_)];
+            format_position(centimm, tmp, sizeof(tmp));
+            lv_subject_set_string(&self->controls_pos_z_subject_, tmp);
         });
 
     // Subscribe to speed/flow factor updates (skip formatting when hidden)
@@ -677,97 +590,7 @@ void ControlsPanel::register_observers() {
     spdlog::trace("[{}] Observers registered for dashboard live data", get_name());
 }
 
-// ============================================================================
 // DISPLAY UPDATE HELPERS
-// ============================================================================
-
-bool ControlsPanel::nozzle_tool_mounted() const {
-    // One head is always the mounted one, whatever ToolState lists.
-    const auto& ts = helix::ToolState::instance();
-    return !ts.has_multiple_toolheads() || nozzle_tool() == ts.active_tool_index();
-}
-
-int ControlsPanel::nozzle_tool() const {
-    return nozzle_tool_.current(helix::ToolState::instance().tool_count());
-}
-
-std::string ControlsPanel::nozzle_extruder_name() const {
-    const auto& tools = helix::ToolState::instance().tools();
-    const int tool = nozzle_tool();
-    if (tool < static_cast<int>(tools.size())) {
-        const auto& name = tools[static_cast<size_t>(tool)].extruder_name;
-        if (name && !name->empty()) {
-            return *name;
-        }
-    }
-    return "extruder";
-}
-
-void ControlsPanel::select_nozzle_tool(int tool) {
-    nozzle_tool_.pick(tool);
-    sync_nozzle_tool();
-}
-
-void ControlsPanel::populate_nozzle_tool_dropdown() {
-    const auto& ts = helix::ToolState::instance();
-    if (subjects_initialized_) {
-        lv_subject_set_int(&nozzle_multi_head_subject_, ts.has_multiple_toolheads() ? 1 : 0);
-    }
-    if (nozzle_tool_dropdown_ && ts.has_multiple_toolheads()) {
-        std::string options;
-        for (const auto& tool : ts.tools()) {
-            if (!options.empty()) {
-                options += '\n';
-            }
-            options +=
-                helix::ui::active_tool_label(tool.name, tool.index, helix::ui::ToolLabelForm::Full);
-        }
-        lv_dropdown_set_options(nozzle_tool_dropdown_, options.c_str());
-    }
-    sync_nozzle_tool();
-}
-
-void ControlsPanel::sync_nozzle_tool() {
-    update_nozzle_label();
-    const auto& tools = helix::ToolState::instance().tools();
-    if (nozzle_tool_dropdown_ && nozzle_tool() < static_cast<int>(tools.size())) {
-        lv_dropdown_set_selected(nozzle_tool_dropdown_, static_cast<uint32_t>(nozzle_tool()));
-        // The closed control sits beside the nozzle glyph and the temperature,
-        // so it shows the tool's number as the screen counts it (the graph's
-        // nozzle picker does the same), or its configured name; the open list
-        // spells out "Tool 1 (T0)".
-        const auto& tool = tools[static_cast<size_t>(nozzle_tool())];
-        const std::string closed = helix::ui::active_tool_badge_label(tool.name, tool.index);
-        lv_dropdown_set_text(nozzle_tool_dropdown_, closed.c_str());
-        helix::ui::fit_dropdown_to_text(nozzle_tool_dropdown_);
-    }
-    nozzle_observers_.bind<ControlsPanel>(
-        printer_state_.temperature_state(), nozzle_extruder_name(), nozzle_tool_mounted(), this,
-        [](ControlsPanel* self, int value) {
-            self->cached_extruder_temp_ = value;
-            if (self->subjects_initialized_) {
-                lv_subject_set_int(&self->nozzle_cur_deci_subject_, value);
-            }
-            if (self->active_)
-                self->update_nozzle_temp_display();
-        },
-        [](ControlsPanel* self, int value) {
-            self->cached_extruder_target_ = value;
-            if (self->subjects_initialized_) {
-                lv_subject_set_int(&self->nozzle_tgt_deci_subject_, value);
-            }
-            if (self->active_)
-                self->update_nozzle_temp_display();
-        });
-}
-
-void ControlsPanel::update_nozzle_label() {
-    auto label = helix::ToolState::instance().nozzle_label(nozzle_tool());
-    std::snprintf(nozzle_label_buf_, sizeof(nozzle_label_buf_), "%s", label.c_str());
-    if (subjects_initialized_) {
-        lv_subject_set_string(&nozzle_label_subject_, nozzle_label_buf_);
-    }
-}
 
 void ControlsPanel::update_more_sensors() {
     if (!subjects_initialized_) {
@@ -788,53 +611,6 @@ void ControlsPanel::update_more_sensors() {
     lv_subject_set_int(&more_sensors_count_, count);
 }
 
-void ControlsPanel::update_nozzle_temp_display() {
-    auto result =
-        helix::ui::temperature::heater_display(cached_extruder_temp_, cached_extruder_target_);
-
-    std::snprintf(nozzle_temp_buf_, sizeof(nozzle_temp_buf_), "%s", result.temp.c_str());
-    lv_subject_set_string(&nozzle_temp_subject_, nozzle_temp_buf_);
-
-    lv_subject_set_int(&nozzle_pct_subject_, result.pct);
-
-    auto nozzle = helix::ui::temperature::classify_heater_status(
-        cached_extruder_temp_, cached_extruder_target_,
-        lv_subject_get_int(printer_state_.get_heater_power_subject(helix::HeaterType::Nozzle)));
-    lv_subject_set_int(&nozzle_status_state_subject_, static_cast<int>(nozzle.state));
-    std::snprintf(nozzle_status_buf_, sizeof(nozzle_status_buf_), "%s", nozzle.duty.c_str());
-    lv_subject_set_string(&nozzle_status_subject_, nozzle_status_buf_);
-}
-
-void ControlsPanel::update_bed_temp_display() {
-    auto result = helix::ui::temperature::heater_display(cached_bed_temp_, cached_bed_target_);
-
-    std::snprintf(bed_temp_buf_, sizeof(bed_temp_buf_), "%s", result.temp.c_str());
-    lv_subject_set_string(&bed_temp_subject_, bed_temp_buf_);
-
-    lv_subject_set_int(&bed_pct_subject_, result.pct);
-
-    auto bed = helix::ui::temperature::classify_heater_status(
-        cached_bed_temp_, cached_bed_target_,
-        lv_subject_get_int(printer_state_.get_heater_power_subject(helix::HeaterType::Bed)));
-    lv_subject_set_int(&bed_status_state_subject_, static_cast<int>(bed.state));
-    std::snprintf(bed_status_buf_, sizeof(bed_status_buf_), "%s", bed.duty.c_str());
-    lv_subject_set_string(&bed_status_subject_, bed_status_buf_);
-}
-
-void ControlsPanel::update_chamber_temp_display() {
-    // Delegate to the shared classifier so this panel and the temp-graph overlay
-    // always produce identical output (single source of truth). Maintaining
-    // mode treats the target as a cooling ceiling, so the classifier needs the
-    // mode, not just the numbers.
-    auto chamber = helix::ui::temperature::classify_heater_status(
-        cached_chamber_temp_, cached_chamber_effective_target_,
-        lv_subject_get_int(printer_state_.get_heater_power_subject(helix::HeaterType::Chamber)),
-        static_cast<helix::ChamberMode>(cached_chamber_mode_));
-    lv_subject_set_int(&chamber_status_state_subject_, static_cast<int>(chamber.state));
-    std::snprintf(chamber_status_buf_, sizeof(chamber_status_buf_), "%s", chamber.duty.c_str());
-    lv_subject_set_string(&chamber_status_subject_, chamber_status_buf_);
-}
-
 void ControlsPanel::update_fan_display() {
     // Suppress Moonraker-driven updates while the user is actively dragging the slider
     // or within a short window after release, to prevent jumpy snap-back from stale values
@@ -849,8 +625,9 @@ void ControlsPanel::update_fan_display() {
                       ? lv_subject_get_int(printer_state_.fan_state().get_fan_speed_subject())
                       : 0;
 
-    format_fan_speed(fan_pct, fan_speed_buf_, sizeof(fan_speed_buf_));
-    lv_subject_set_string(&fan_speed_subject_, fan_speed_buf_);
+    char tmp[sizeof(fan_speed_buf_)];
+    format_fan_speed(fan_pct, tmp, sizeof(tmp));
+    lv_subject_set_string(&fan_speed_subject_, tmp);
     lv_subject_set_int(&fan_pct_subject_, fan_pct);
 }
 
@@ -897,7 +674,6 @@ void ControlsPanel::populate_secondary_fans() {
     secondary_fan_rows_.clear();
     helix::ui::safe_clean_children(secondary_fans_list_);
 
-    // Collect non-part-cooling fans and sort by display priority
     const auto& fans = printer_state_.fan_state().get_fans();
     std::vector<const helix::FanInfo*> secondary_fans;
     for (const auto& fan : fans) {
@@ -940,7 +716,6 @@ void ControlsPanel::populate_secondary_fans() {
         visible_count++;
     }
 
-    // Show "N additional fans >" row if there are more fans than visible
     int additional = static_cast<int>(secondary_fans.size()) - visible_count;
     if (additional > 0) {
         char more_buf[96];
@@ -948,11 +723,12 @@ void ControlsPanel::populate_secondary_fans() {
                       helix::ui::tr_plural("%d additional fan", "%d additional fans",
                                            static_cast<uint64_t>(additional)),
                       additional);
-        const char* attrs[] = {"caption", more_buf, nullptr};
+        char short_buf[16];
+        std::snprintf(short_buf, sizeof(short_buf), "+%d", additional);
+        const char* attrs[] = {"caption", more_buf, "caption_short", short_buf, nullptr};
         lv_xml_create(secondary_fans_list_, "controls_fan_more_row", attrs);
     }
 
-    // Subscribe to per-fan speed subjects for reactive updates
     subscribe_to_secondary_fan_speeds();
 
     spdlog::trace("[{}] Populated {} secondary fans ({} visible, {} additional)", get_name(),
@@ -996,126 +772,10 @@ void ControlsPanel::handle_save_z_offset() {
     helix::zoffset::save_dirty_offsets_shared();
 }
 
-// ============================================================================
 // V2 CARD CLICK HANDLERS
-// ============================================================================
 
 void ControlsPanel::handle_quick_actions_clicked() {
-    get_global_motion_panel().show(parent_screen_);
-}
-
-void ControlsPanel::handle_nozzle_temp_clicked() {
-    spdlog::debug("[{}] Nozzle temp clicked - opening temperature graph", get_name());
-    // On a multi-head printer the row shows a chosen tool; the graph opens on it.
-    const std::string tool = helix::ToolState::instance().has_multiple_toolheads()
-                                 ? nozzle_extruder_name()
-                                 : std::string{};
-    get_global_temp_graph_overlay().open(TempGraphOverlay::Mode::Nozzle, parent_screen_, tool);
-}
-
-void ControlsPanel::handle_bed_temp_clicked() {
-    spdlog::debug("[{}] Bed temp clicked - opening temperature graph", get_name());
-    get_global_temp_graph_overlay().open(TempGraphOverlay::Mode::Bed, parent_screen_);
-}
-
-int ControlsPanel::target_edit_max(helix::HeaterType type, int fallback_deg) const {
-    return static_cast<int>(
-        helix::keypad_ceiling(controller(), type, static_cast<float>(fallback_deg)));
-}
-
-void ControlsPanel::handle_nozzle_target_edit() {
-    show_temperature_keypad<&ControlsPanel::handle_custom_nozzle_confirmed>(
-        "Nozzle Temperature", cached_extruder_target_, 200,
-        target_edit_max(helix::HeaterType::Nozzle, nozzle_max_temp_));
-}
-
-void ControlsPanel::handle_bed_target_edit() {
-    show_temperature_keypad<&ControlsPanel::handle_custom_bed_confirmed>(
-        "Bed Temperature", cached_bed_target_, 60,
-        target_edit_max(helix::HeaterType::Bed, bed_max_temp_));
-}
-
-void ControlsPanel::handle_chamber_target_edit() {
-    // Seed from the effective target (heater target when Heating, fan target when
-    // Maintaining) so the keypad pre-fills the value the card already shows. The
-    // raw heater target reads 0 during M141 maintain mode and would otherwise seed 0.
-    show_temperature_keypad<&ControlsPanel::handle_custom_chamber_confirmed>(
-        "Chamber Temperature", cached_chamber_effective_target_, 50,
-        target_edit_max(helix::HeaterType::Chamber, chamber_max_temp_));
-}
-
-void ControlsPanel::handle_custom_nozzle_confirmed(float value) {
-    spdlog::info("[{}] Custom nozzle temperature confirmed: {}°C", get_name(),
-                 static_cast<int>(value));
-
-    // Convert degrees to decidegrees for storage (matches PrinterState internal format)
-    cached_extruder_target_ = helix::units::to_decidegrees(value);
-
-    // The mounted tool goes by HeaterType so the controller's nozzle guards
-    // apply; a docked tool chosen on the row is named by its extruder.
-    const std::string extruder = nozzle_extruder_name();
-    // Mounted by tool index: after a park Klipper still names the last tool's
-    // extruder active.
-    const bool mounted = nozzle_tool_mounted();
-    if (auto* c = controller()) {
-        const helix::SendOptions opts{
-            .toast = true,
-            .on_success =
-                [target = static_cast<int>(value)]() {
-                    NOTIFY_SUCCESS(lv_tr("Nozzle target set to {}"),
-                                   helix::units::format_display_temp(target));
-                },
-            // A refused or failed send leaves the printer's own target, which
-            // the next keypad opens on.
-            .on_error =
-                [this](const MoonrakerError&) {
-                    object_lifetime_.defer("ControlsPanel::nozzle_target_refused", [this]() {
-                        nozzle_observers_.invalidate();
-                        sync_nozzle_tool();
-                    });
-                }};
-        if (mounted) {
-            c->set_target(helix::HeaterType::Nozzle, value, opts);
-        } else {
-            c->set_target(extruder, value, opts);
-        }
-    }
-}
-
-void ControlsPanel::handle_custom_bed_confirmed(float value) {
-    spdlog::info("[{}] Custom bed temperature confirmed: {}°C", get_name(),
-                 static_cast<int>(value));
-
-    // Convert degrees to decidegrees for storage (matches PrinterState internal format)
-    cached_bed_target_ = helix::units::to_decidegrees(value);
-
-    if (auto* c = controller()) {
-        c->set_target(helix::HeaterType::Bed, value,
-                      {.toast = true, .on_success = [target = static_cast<int>(value)]() {
-                           NOTIFY_SUCCESS(lv_tr("Bed target set to {}"),
-                                          helix::units::format_display_temp(target));
-                       }});
-    }
-}
-
-void ControlsPanel::handle_custom_chamber_confirmed(float value) {
-    spdlog::info("[{}] Custom chamber temperature confirmed: {}°C", get_name(),
-                 static_cast<int>(value));
-
-    cached_chamber_target_ = helix::units::to_decidegrees(value);
-
-    if (auto* c = controller()) {
-        c->set_target(helix::HeaterType::Chamber, value,
-                      {.toast = true, .on_success = [target = static_cast<int>(value)]() {
-                           NOTIFY_SUCCESS(lv_tr("Chamber target set to {}"),
-                                          helix::units::format_display_temp(target));
-                       }});
-    }
-}
-
-void ControlsPanel::handle_chamber_temp_clicked() {
-    spdlog::debug("[{}] Chamber temp clicked - opening temperature graph", get_name());
-    get_global_temp_graph_overlay().open(TempGraphOverlay::Mode::Chamber, parent_screen_);
+    helix::open_motion_panel(parent_screen_);
 }
 
 void ControlsPanel::handle_cooling_clicked() {
@@ -1132,9 +792,7 @@ void ControlsPanel::handle_secondary_fans_clicked() {
     }
 }
 
-// ============================================================================
 // QUICK ACTION BUTTON HANDLERS
-// ============================================================================
 
 void ControlsPanel::run_quick_action(uint32_t timeout_ms, const QuickActionText& text,
                                      const QuickActionDispatch& dispatch) {
@@ -1254,9 +912,7 @@ void ControlsPanel::run_z_tilt() {
                      });
 }
 
-// ============================================================================
 // SPEED/FLOW OVERRIDE HANDLERS
-// ============================================================================
 
 void ControlsPanel::update_speed_display() {
     int speed_pct = 100;
@@ -1267,9 +923,7 @@ void ControlsPanel::update_speed_display() {
     lv_subject_set_string(&speed_override_subject_, speed_override_buf_);
 }
 
-// ============================================================================
 // FAN SLIDER HANDLER
-// ============================================================================
 
 void ControlsPanel::handle_fan_slider_changed(int value) {
     // Defensive validation - slider should already be 0-100 but clamp anyway
@@ -1282,18 +936,22 @@ void ControlsPanel::handle_fan_slider_changed(int value) {
     lv_subject_set_string(&fan_speed_subject_, fan_speed_buf_);
     lv_subject_set_int(&fan_pct_subject_, value);
 
+    // The card shows the printer's part cooling fan, which can be a named fan
+    // rather than the bare [fan]; command the same one.
+    std::string part_fan = printer_state_.fan_state().classify_primary_fans().part;
+    if (part_fan.empty())
+        part_fan = "fan";
+
     if (api_) {
         api_->set_fan_speed(
-            "fan", static_cast<double>(value), []() { /* Silent success */ },
+            part_fan, static_cast<double>(value), []() { /* Silent success */ },
             [](const MoonrakerError& err) {
-                helix::ui::notify_error_tr(TR_NOOP("Fan control failed: {}"), err);
+                helix::notify_error_tr(TR_NOOP("Fan control failed: {}"), err);
             });
     }
 }
 
-// ============================================================================
 // CALIBRATION HANDLERS
-// ============================================================================
 
 void ControlsPanel::handle_motors_clicked() {
     spdlog::debug("[{}] Motors Disable card clicked - showing confirmation", get_name());
@@ -1385,14 +1043,57 @@ void ControlsPanel::handle_calibration_screws() {
 #endif
 }
 
+void ControlsPanel::sync_nozzle_offset_cal_set() {
+    // Only a macro the user assigned counts: the slot has no detection or fallback.
+    const bool set =
+        !StandardMacros::instance().get(StandardMacroSlot::NozzleOffsetCal).get_macro().empty();
+    lv_subject_set_int(&nozzle_offset_cal_set_, set ? 1 : 0);
+}
+
+void ControlsPanel::handle_calibration_nozzle_offset() {
+    ensure_bed_clear_then(lifetime_.token(), [this]() { run_nozzle_offset_cal(); });
+}
+
+void ControlsPanel::run_nozzle_offset_cal() {
+    spdlog::debug("[{}] Nozzle offset calibration clicked", get_name());
+    run_quick_action(IAdvancedAPI::kLevelingTimeoutMs,
+                     {lv_tr("Nozzle offset calibration started..."),
+                      lv_tr("Nozzle offset calibration complete"),
+                      lv_tr("Nozzle offset calibration timed out"),
+                      lv_tr("Nozzle offset calibration may still be running — response timed out"),
+                      lv_tr("Nozzle offset calibration failed: {}")},
+                     [this](IMoonrakerAPI::SuccessCallback ok, IMoonrakerAPI::ErrorCallback err) {
+                         // The slot can empty between the press and here (a restart marks
+                         // its macro missing); report it so the guard and toast end.
+                         if (!StandardMacros::instance().execute(
+                                 StandardMacroSlot::NozzleOffsetCal, api_,
+                                 [ok]() {
+                                     if (ok)
+                                         ok();
+                                 },
+                                 [err](const MoonrakerError& e) {
+                                     if (err)
+                                         err(e);
+                                 },
+                                 IAdvancedAPI::kLevelingTimeoutMs)) {
+                             MoonrakerError none;
+                             none.type = MoonrakerErrorType::UNKNOWN;
+                             none.message = lv_tr("No macros available");
+                             err(none);
+                         }
+                     });
+}
+
+void ControlsPanel::handle_service_mode() {
+    helix::ui::toggle_service_mode(service_mode_dialog_, object_lifetime_.token());
+}
+
 void ControlsPanel::handle_calibration_motors() {
     spdlog::debug("[{}] Disable Motors button clicked", get_name());
     handle_motors_clicked();
 }
 
-// ============================================================================
 // XML CALLBACKS
-// ============================================================================
 
 // Unified macro callback - extracts index from user_data
 void ControlsPanel::on_macro(lv_event_t* e) {
@@ -1457,9 +1158,7 @@ void ControlsPanel::update_secondary_fan_speed(const std::string& object_name, i
     }
 }
 
-// ============================================================================
 // MORE-SENSORS LINK
-// ============================================================================
 
 void ControlsPanel::handle_secondary_temps_clicked() {
     spdlog::debug("[{}] Secondary temps overflow clicked - opening sensors overlay", get_name());
@@ -1467,9 +1166,7 @@ void ControlsPanel::handle_secondary_temps_clicked() {
     overlay.show(parent_screen_);
 }
 
-// ============================================================================
 // GLOBAL INSTANCE (needed by main.cpp)
-// ============================================================================
 
 ControlsPanel& get_global_controls_panel() {
     return helix::lazy_global<ControlsPanel>("ControlsPanel", get_printer_state(), nullptr);

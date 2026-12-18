@@ -20,12 +20,15 @@
 #include "lvgl/lvgl.h"
 #include "lvgl/src/core/lv_obj_private.h"       // obj->styles: LVGL has no style iterator
 #include "lvgl/src/core/lv_obj_style_private.h" // _lv_obj_style_t fields
+#include "panel_widget_size.h"
 #include "sound_manager.h"
 #include "theme_manager.h"
+#include "ui/ui_widget_helpers.h"
 
 #include <spdlog/spdlog.h>
 
 #include <cstring>
+#include <iterator>
 #include <optional>
 #include <unordered_set>
 #include <vector>
@@ -60,6 +63,25 @@ struct UiButtonData {
     // never reflows. op_idle_glyph caches the original icon codepoint so the idle
     // glyph can be restored after busy/done.
     lv_obj_t* op_spinner{nullptr};
+    // Latest bind_op_state value (valid once op_state_bound), re-rendered when the
+    // icon's hidden request changes.
+    int op_state{0};
+    bool op_state_bound{false};
+    // icon_hidden_subject / ui_button_set_icon_hidden asked for a text-only button.
+    // The op-state glyph, check and spinner all live in the icon slot, so none of
+    // them may show while this is set.
+    bool icon_hidden_requested{false};
+    // icon_fit="auto": the icon shows beside the label only while the button is
+    // wide enough for both, and the button is label-only otherwise.
+    // icon_fit="icon" is the opposite call: the icon wins and the label shows
+    // beside it only while the button is wide enough for both.
+    bool icon_fit_auto{false};
+    bool icon_fit_icon{false};
+    bool icon_no_fit{false};
+    bool label_no_fit{false};
+    // label_hidden_* / ui_button_set_label_hidden asked for an icon-only button.
+    bool label_hidden_requested{false};
+    bool in_fit_pass{false};
 
     // The height the button declares in XML, which the row layout returns to
     // when a stacked button unstacks. A button sized by its container
@@ -122,6 +144,19 @@ std::unordered_set<const lv_obj_t*>& live_ui_buttons() {
     return s;
 }
 
+// A button showing its icon and no label carries this state, so XML styles
+// with selector="user_4" can give the icon-only shape (header_action's circle)
+// while the same button with its label showing keeps its pill.
+constexpr lv_state_t kIconOnlyState = LV_STATE_USER_4;
+
+void sync_icon_only_state(lv_obj_t* btn, const UiButtonData* data) {
+    // A busy op-state spinner stands in the icon's slot.
+    const bool icon_shown = (data->icon && !lv_obj_is_hidden(data->icon)) ||
+                            (data->op_spinner && !lv_obj_is_hidden(data->op_spinner));
+    const bool label_shown = data->label && !lv_obj_is_hidden(data->label);
+    lv_obj_set_state(btn, kIconOnlyState, icon_shown && !label_shown);
+}
+
 /**
  * @brief Resolve an icon font by XML const name (e.g. icon_font_sm/md/lg)
  *
@@ -165,7 +200,6 @@ static const lv_font_t* get_button_icon_font() {
     return s_icon_font;
 }
 
-// ---------------------------------------------------------------------------
 // op-state spinner (bind_op_state busy animation)
 //
 // A self-contained Material-style indeterminate arc spinner rendered inside the
@@ -173,7 +207,6 @@ static const lv_font_t* get_button_icon_font() {
 // animation callbacks (lv_anim_delete keys on obj+exec_cb, so the callbacks must
 // be distinct from the standalone <spinner> widget's). The arc is sized to the
 // icon line-height so the button width never reflows between idle and busy.
-// ---------------------------------------------------------------------------
 namespace op_spinner_anim {
 
 constexpr uint32_t kRotationDurationMs = 1568;
@@ -281,34 +314,42 @@ void clear_local_prop(lv_obj_t* obj, lv_style_prop_t prop) {
     }
 }
 
-void set_local_text_color(lv_obj_t* obj, lv_color_t color) {
-    lv_style_value_t cur;
-    if (lv_obj_get_local_style_prop(obj, LV_STYLE_TEXT_COLOR, &cur, LV_PART_MAIN) == LV_RESULT_OK &&
-        lv_color_eq(cur.color, color))
-        return;
-    lv_obj_set_style_text_color(obj, color, LV_PART_MAIN);
+/// The theme's shared variant styles: the accent variants first (those a theme's
+/// button_style draws), then their solid twins, then the rest.
+constexpr StyleRole kAccentVariantRoles[] = {StyleRole::ButtonPrimary,  StyleRole::ButtonSecondary,
+                                             StyleRole::ButtonTertiary, StyleRole::ButtonDanger,
+                                             StyleRole::ButtonSuccess,  StyleRole::ButtonWarning};
+constexpr StyleRole kOtherVariantRoles[] = {StyleRole::Button,
+                                            StyleRole::ButtonGhost,
+                                            StyleRole::ButtonTransparent,
+                                            StyleRole::ButtonOutline,
+                                            StyleRole::ButtonPrimarySolid,
+                                            StyleRole::ButtonSecondarySolid,
+                                            StyleRole::ButtonTertiarySolid,
+                                            StyleRole::ButtonDangerSolid,
+                                            StyleRole::ButtonSuccessSolid,
+                                            StyleRole::ButtonWarningSolid,
+                                            StyleRole::ButtonDisabled,
+                                            StyleRole::ButtonPressed};
+
+bool is_role_style(const lv_style_t* style, const StyleRole* roles, size_t count) {
+    auto& tm = ThemeManager::instance();
+    for (size_t i = 0; i < count; i++) {
+        if (style == tm.get_style(roles[i])) {
+            return true;
+        }
+    }
+    return false;
 }
 
-/**
- * The text colour a button's author put on it: a local style_text_color, or an XML
- * style bound onto it (bind_style) that carries one, in its default state. The shared
- * variant styles do not count, so a variant's own colour still yields to the contrast
- * pick. Styles are searched in precedence order, local first.
- */
-std::optional<lv_color_t> authored_text_color(const lv_obj_t* btn) {
-    auto& tm = ThemeManager::instance();
-    const StyleRole variant_roles[] = {StyleRole::Button,
-                                       StyleRole::ButtonPrimary,
-                                       StyleRole::ButtonSecondary,
-                                       StyleRole::ButtonTertiary,
-                                       StyleRole::ButtonDanger,
-                                       StyleRole::ButtonGhost,
-                                       StyleRole::ButtonTransparent,
-                                       StyleRole::ButtonOutline,
-                                       StyleRole::ButtonSuccess,
-                                       StyleRole::ButtonWarning,
-                                       StyleRole::ButtonDisabled,
-                                       StyleRole::ButtonPressed};
+bool is_variant_style(const lv_style_t* style) {
+    return is_role_style(style, kAccentVariantRoles, std::size(kAccentVariantRoles)) ||
+           is_role_style(style, kOtherVariantRoles, std::size(kOtherVariantRoles));
+}
+
+/// The button's styles in precedence order (local first) that apply to its main
+/// part in the default state.
+template <typename Fn> void for_each_default_style(const lv_obj_t* btn, Fn&& fn) {
     for (uint32_t i = 0; i < btn->style_cnt; i++) {
         const _lv_obj_style_t& entry = btn->styles[i];
         if (entry.is_theme || entry.is_trans || entry.is_disabled || !entry.style) {
@@ -318,20 +359,55 @@ std::optional<lv_color_t> authored_text_color(const lv_obj_t* btn) {
             lv_obj_style_get_selector_state(entry.selector) != LV_STATE_DEFAULT) {
             continue;
         }
-        bool is_variant = false;
-        for (StyleRole role : variant_roles) {
-            is_variant = is_variant || entry.style == tm.get_style(role);
-        }
-        if (is_variant) {
-            continue;
-        }
-        lv_style_value_t value;
-        if (lv_style_get_prop(entry.style, LV_STYLE_TEXT_COLOR, &value) == LV_STYLE_RES_FOUND) {
-            return value.color;
+        if (fn(entry.style)) {
+            return;
         }
     }
-    return std::nullopt;
 }
+
+/**
+ * The text colour a button's author put on it: a local style_text_color, or an XML
+ * style bound onto it (bind_style) that carries one, in its default state. The shared
+ * variant styles do not count, so a variant's own colour still yields to the contrast
+ * pick. Styles are searched in precedence order, local first.
+ */
+std::optional<lv_color_t> authored_text_color(const lv_obj_t* btn) {
+    std::optional<lv_color_t> found;
+    for_each_default_style(btn, [&](const lv_style_t* style) {
+        lv_style_value_t value;
+        if (!is_variant_style(style) &&
+            lv_style_get_prop(style, LV_STYLE_TEXT_COLOR, &value) == LV_STYLE_RES_FOUND) {
+            found = value.color;
+        }
+        return found.has_value();
+    });
+    return found;
+}
+
+} // namespace
+
+// The accent variant style is checked against the button's own fill, so a fill an
+// author bound on top of it (bind_style) falls back to the contrast pick.
+// NAMESPACE_OK: joins this header's global ui_button_* free-function API
+std::optional<lv_color_t> ui_button_themed_text_color(lv_obj_t* btn) {
+    std::optional<lv_color_t> found;
+    for_each_default_style(btn, [&](const lv_style_t* style) {
+        if (!is_role_style(style, kAccentVariantRoles, std::size(kAccentVariantRoles))) {
+            return false;
+        }
+        lv_style_value_t text;
+        lv_style_value_t fill;
+        if (lv_style_get_prop(style, LV_STYLE_TEXT_COLOR, &text) == LV_STYLE_RES_FOUND &&
+            lv_style_get_prop(style, LV_STYLE_BG_COLOR, &fill) == LV_STYLE_RES_FOUND &&
+            lv_color_eq(fill.color, lv_obj_get_style_bg_color(btn, LV_PART_MAIN))) {
+            found = text.color;
+        }
+        return true;
+    });
+    return found;
+}
+
+namespace {
 
 /**
  * @brief Update button text color for contrast against the button background
@@ -364,15 +440,15 @@ void update_button_text_contrast(lv_obj_t* btn) {
     lv_opa_t bg_opa = lv_obj_get_style_bg_opa(btn, LV_PART_MAIN);
     bool is_ghost = bg_opa < LV_OPA_50;
 
-    // Determine text color based on button type
     lv_color_t text_color;
     if (const auto authored = authored_text_color(btn)) {
         text_color = *authored;
+    } else if (const auto themed = ui_button_themed_text_color(btn)) {
+        // A disabled accent button drops its accent, so it never reads as live.
+        text_color = is_disabled ? theme_manager_get_color("text_muted") : *themed;
     } else if (is_ghost) {
-        // Ghost/transparent button - use theme text color
         text_color = theme_manager_get_color("text");
     } else {
-        // Solid button - calculate contrast against effective background
         lv_color_t bg = lv_obj_get_style_bg_color(btn, LV_PART_MAIN);
 
         // Disabled buttons render at 50% opacity, so blend with screen bg
@@ -395,7 +471,7 @@ void update_button_text_contrast(lv_obj_t* btn) {
     auto set_contrast = [&](lv_obj_t* obj) {
         if (!obj)
             return;
-        set_local_text_color(obj, text_color);
+        helix::ui::set_local_text_color(obj, text_color);
         set_local_opa(obj, LV_STYLE_TEXT_OPA, text_opa);
     };
 
@@ -430,6 +506,16 @@ void update_button_text_contrast(lv_obj_t* btn) {
     }
 }
 
+/// The square the icon slot occupies: the op-state spinner is sized to the icon
+/// font's line height, which can exceed the glyph's own width.
+int32_t icon_slot_size(const lv_obj_t* icon) {
+    const lv_font_t* font = lv_obj_get_style_text_font(icon, LV_PART_MAIN);
+    const int32_t line = font ? static_cast<int32_t>(lv_font_get_line_height(font)) : 16;
+    return LV_MAX(line, lv_obj_get_self_width(const_cast<lv_obj_t*>(icon)));
+}
+
+void update_icon_fit(lv_obj_t* btn, UiButtonData* data);
+
 std::vector<helix::ui::WeakWidget>& pending_contrast() {
     static std::vector<helix::ui::WeakWidget> pending;
     return pending;
@@ -449,6 +535,8 @@ void drain_pending_contrast() {
         // A style bound after create (bind_style, bind_style_if) can bring a
         // content minimum to a column button.
         fit_column_min_width(btn, d);
+        // Padding, gap and border changes move the room the icon has.
+        update_icon_fit(btn, d);
     }
 }
 
@@ -554,6 +642,86 @@ void fit_column_min_width(lv_obj_t* btn, UiButtonData* data) {
     }
 }
 
+/// Does the icon slot (glyph, check or spinner) show at all?
+bool icon_slot_visible(const UiButtonData* data) {
+    return !data->icon_hidden_requested && !data->icon_no_fit;
+}
+
+void apply_op_state(lv_obj_t* btn, UiButtonData* data, int op_state);
+
+/// Re-render the icon slot after its visibility inputs changed.
+void refresh_icon_slot(lv_obj_t* btn, UiButtonData* data) {
+    if (data->op_state_bound) {
+        // The op state decides what the slot shows (glyph, spinner or check).
+        apply_op_state(btn, data, data->op_state);
+    } else {
+        lv_obj_set_hidden(data->icon, !icon_slot_visible(data));
+    }
+    if (data->min_width_content) {
+        fit_column_min_width(btn, data);
+    }
+    sync_icon_only_state(btn, data);
+}
+
+/// icon_fit="auto": show the icon beside the label only when the button's width
+/// holds both, so a narrow or short button never stacks them or clips the label.
+/// The button keeps the label's width as its minimum, so the decision does not
+/// depend on whether the icon is showing.
+void update_icon_fit(lv_obj_t* btn, UiButtonData* data) {
+    if (!(data->icon_fit_auto || data->icon_fit_icon) || !data->icon || !data->label ||
+        data->in_fit_pass) {
+        return;
+    }
+    data->in_fit_pass = true;
+    const int32_t chrome = lv_obj_get_style_space_left(btn, LV_PART_MAIN) +
+                           lv_obj_get_style_space_right(btn, LV_PART_MAIN);
+    const int32_t icon_w = icon_slot_size(data->icon);
+    if (data->icon_fit_icon) {
+        // The icon slot always holds its width; the label shows beside it only
+        // when the button is wide enough for both.
+        const int32_t label_w = lv_obj_get_self_width(data->label);
+        const int32_t gap = lv_obj_get_style_pad_column(btn, LV_PART_MAIN);
+        const int32_t min_w = icon_w + chrome;
+        if (lv_obj_get_style_min_width(btn, LV_PART_MAIN) != min_w) {
+            // DECLARATIVE_OK: measured from the button's own parts, which XML cannot name
+            lv_obj_set_style_min_width(btn, min_w, LV_PART_MAIN);
+        }
+        const bool no_fit = !data->label_hidden_requested &&
+                            lv_obj_get_width(btn) < icon_w + gap + label_w + chrome;
+        if (no_fit != data->label_no_fit) {
+            data->label_no_fit = no_fit;
+            lv_obj_set_hidden(data->label, data->label_hidden_requested || no_fit);
+            sync_icon_only_state(btn, data);
+        }
+        data->in_fit_pass = false;
+        return;
+    }
+    // A collapsed label leaves an icon-only button: nothing to fit against, so
+    // the icon holds its slot and the button's minimum is the icon's.
+    const bool label_shown = !lv_obj_is_hidden(data->label);
+    const int32_t label_w = label_shown ? lv_obj_get_self_width(data->label) : 0;
+    const int32_t gap = lv_obj_get_style_pad_column(btn, LV_PART_MAIN);
+    const int32_t min_w = (label_shown ? label_w : icon_w) + chrome;
+    if (lv_obj_get_style_min_width(btn, LV_PART_MAIN) != min_w) {
+        // DECLARATIVE_OK: measured from the button's own parts, which XML cannot name
+        lv_obj_set_style_min_width(btn, min_w, LV_PART_MAIN);
+    }
+    const bool no_fit = label_shown && lv_obj_get_width(btn) < icon_w + gap + label_w + chrome;
+    if (no_fit != data->icon_no_fit) {
+        data->icon_no_fit = no_fit;
+        refresh_icon_slot(btn, data);
+    }
+    data->in_fit_pass = false;
+}
+
+void button_resized_cb(lv_event_t* e) {
+    auto* btn = static_cast<lv_obj_t*>(lv_event_get_current_target(e));
+    auto* data = static_cast<UiButtonData*>(lv_obj_get_user_data(btn));
+    if (data && data->magic == UiButtonData::kMagic) {
+        update_icon_fit(btn, data);
+    }
+}
+
 /// The label or icon of a button changed size. A flex_grow button with a
 /// content minimum takes at least that width from its row, but the row only
 /// reruns its layout when one of its own children resizes, and a grow item
@@ -567,6 +735,9 @@ void part_resized_cb(lv_event_t* e) {
         return;
     }
     auto* data = static_cast<UiButtonData*>(lv_obj_get_user_data(btn));
+    if (data && data->magic == UiButtonData::kMagic) {
+        update_icon_fit(btn, data);
+    }
     if (data && data->magic == UiButtonData::kMagic && data->min_width_content &&
         (data->label == part || data->icon == part) && is_column(btn)) {
         apply_stacked_min_width(btn, data);
@@ -610,10 +781,8 @@ lv_obj_t* create_button_icon(lv_obj_t* btn, const char* icon_name,
         return nullptr;
     }
 
-    // Lookup icon codepoint
     const char* codepoint = helix::ui::icon::lookup_codepoint(icon_name);
     if (!codepoint) {
-        // Try stripping legacy prefix
         const char* stripped = helix::ui::icon::strip_legacy_prefix(icon_name);
         if (stripped != icon_name) {
             codepoint = helix::ui::icon::lookup_codepoint(stripped);
@@ -635,7 +804,6 @@ lv_obj_t* create_button_icon(lv_obj_t* btn, const char* icon_name,
         font = resolve_icon_font(const_name);
     }
 
-    // Create icon as lv_label with MDI font
     lv_obj_t* icon = lv_label_create(btn);
     lv_label_set_text(icon, codepoint);
     lv_obj_set_style_text_font(icon, font, LV_PART_MAIN);
@@ -644,6 +812,34 @@ lv_obj_t* create_button_icon(lv_obj_t* btn, const char* icon_name,
 
     spdlog::trace("[ui_button] Created icon '{}' -> codepoint", icon_name);
     return icon;
+}
+
+/// The shared style role for a variant name; @p solid picks an accent variant's
+/// solid twin. An unknown name is primary.
+StyleRole button_variant_role(const char* variant, bool solid) {
+    struct Row {
+        const char* name;
+        StyleRole role;
+        StyleRole solid_role;
+    };
+    static constexpr Row kRows[] = {
+        {"primary", StyleRole::ButtonPrimary, StyleRole::ButtonPrimarySolid},
+        {"secondary", StyleRole::ButtonSecondary, StyleRole::ButtonSecondarySolid},
+        {"tertiary", StyleRole::ButtonTertiary, StyleRole::ButtonTertiarySolid},
+        {"danger", StyleRole::ButtonDanger, StyleRole::ButtonDangerSolid},
+        {"success", StyleRole::ButtonSuccess, StyleRole::ButtonSuccessSolid},
+        {"warning", StyleRole::ButtonWarning, StyleRole::ButtonWarningSolid},
+        {"ghost", StyleRole::ButtonGhost, StyleRole::ButtonGhost},
+        {"transparent", StyleRole::ButtonTransparent, StyleRole::ButtonTransparent},
+        {"outline", StyleRole::ButtonOutline, StyleRole::ButtonOutline},
+    };
+    for (const Row& row : kRows) {
+        if (strcmp(variant, row.name) == 0) {
+            return solid ? row.solid_role : row.role;
+        }
+    }
+    spdlog::warn("[ui_button] Unknown variant '{}', defaulting to primary", variant);
+    return solid ? StyleRole::ButtonPrimarySolid : StyleRole::ButtonPrimary;
 }
 
 /**
@@ -663,17 +859,60 @@ lv_obj_t* create_button_icon(lv_obj_t* btn, const char* icon_name,
  * - icon_position: "left" (default), "right", "top" or "bottom". Honoured whether
  *   the icon comes from the static icon= attribute or from a bind_icon subject.
  * - label_align: "center" (default) or "start"; where a long_mode label puts its text.
+ * - icon_fit: "auto" shows the icon beside the label only while the button is wide
+ *   enough for both, and the label alone otherwise (op-state check and spinner
+ *   included). Needs a width that does not depend on the icon (width="0" with
+ *   flex_grow); the button's minimum is the label's width. While the label is
+ *   collapsed by a label_hidden_* binding the icon always shows.
+ *   "icon" is the opposite call: the icon always shows, and the label shows beside
+ *   it only while the button is wide enough for both. Same width advice; the
+ *   button's minimum is the icon slot plus its padding.
  *
  * @param state XML parser state
  * @param attrs XML attributes
  * @return Created button object
  */
+namespace {
+
+/**
+ * The theme's button padding (LVGL's PAD_SMALL, about 9px a side at 480x272) leaves a
+ * 24-26px micro button too little room for its 18px icon, so at the micro breakpoint every
+ * ui_button takes micro_button_pad_ver instead. It is a shared style added when the button
+ * is created, ahead of its XML styles, so a <style> or style_pad_* on the button still
+ * wins; at every other breakpoint it is empty and the theme's padding stands.
+ */
+lv_style_t* micro_button_pad_style() {
+    static lv_style_t style;
+    static bool initialized = false;
+    if (!initialized) {
+        lv_style_init(&style);
+        initialized = true;
+    }
+    const bool micro = helix::widget_size::current_breakpoint() == UiBreakpoint::Micro;
+    lv_style_value_t current{};
+    const bool has = lv_style_get_prop(&style, LV_STYLE_PAD_TOP, &current) == LV_STYLE_RES_FOUND;
+    if (micro) {
+        const auto pad = static_cast<int32_t>(theme_manager_get_spacing("micro_button_pad_ver"));
+        if (!has || current.num != pad) {
+            lv_style_set_pad_ver(&style, pad);
+            lv_obj_report_style_change(&style);
+        }
+    } else if (has) {
+        lv_style_remove_prop(&style, LV_STYLE_PAD_TOP);
+        lv_style_remove_prop(&style, LV_STYLE_PAD_BOTTOM);
+        lv_obj_report_style_change(&style);
+    }
+    return &style;
+}
+
+} // namespace
+
 void* ui_button_create(lv_xml_parser_state_t* state, const char** attrs) {
     lv_obj_t* parent = static_cast<lv_obj_t*>(lv_xml_state_get_parent(state));
 
-    // Create button with default height from theme system
     lv_obj_t* btn = lv_button_create(parent);
     lv_obj_set_height(btn, theme_manager_get_spacing("button_height"));
+    lv_obj_add_style(btn, micro_button_pad_style(), LV_PART_MAIN);
 
     // If focusable="false", remove from default input group
     // This prevents keyboard Tab navigation focus (and focus ring)
@@ -686,37 +925,16 @@ void* ui_button_create(lv_xml_parser_state_t* state, const char** attrs) {
         }
     }
 
-    // Parse variant attribute (default: primary)
     const char* variant_str = lv_xml_get_value_of(attrs, "variant");
     if (!variant_str) {
         variant_str = "primary";
     }
 
-    // Apply shared style based on variant
-    auto& tm = ThemeManager::instance();
-    lv_style_t* style = nullptr;
-    if (strcmp(variant_str, "primary") == 0) {
-        style = tm.get_style(StyleRole::ButtonPrimary);
-    } else if (strcmp(variant_str, "secondary") == 0) {
-        style = tm.get_style(StyleRole::ButtonSecondary);
-    } else if (strcmp(variant_str, "danger") == 0) {
-        style = tm.get_style(StyleRole::ButtonDanger);
-    } else if (strcmp(variant_str, "success") == 0) {
-        style = tm.get_style(StyleRole::ButtonSuccess);
-    } else if (strcmp(variant_str, "tertiary") == 0) {
-        style = tm.get_style(StyleRole::ButtonTertiary);
-    } else if (strcmp(variant_str, "warning") == 0) {
-        style = tm.get_style(StyleRole::ButtonWarning);
-    } else if (strcmp(variant_str, "ghost") == 0) {
-        style = tm.get_style(StyleRole::ButtonGhost);
-    } else if (strcmp(variant_str, "transparent") == 0) {
-        style = tm.get_style(StyleRole::ButtonTransparent);
-    } else if (strcmp(variant_str, "outline") == 0) {
-        style = tm.get_style(StyleRole::ButtonOutline);
-    } else {
-        spdlog::warn("[ui_button] Unknown variant '{}', defaulting to primary", variant_str);
-        style = tm.get_style(StyleRole::ButtonPrimary);
-    }
+    // solid="true" keeps an accent variant solid whatever the theme's button_style:
+    // a dialog's confirming action.
+    const char* solid_str = lv_xml_get_value_of(attrs, "solid");
+    const bool solid = solid_str && lv_xml_to_bool(solid_str);
+    lv_style_t* style = ui_button_variant_style(variant_str, solid);
 
     if (style) {
         lv_obj_add_style(btn, style, LV_PART_MAIN);
@@ -732,18 +950,14 @@ void* ui_button_create(lv_xml_parser_state_t* state, const char** attrs) {
     }
     const char* label_text = text_is_subject ? "" : text;
 
-    // Parse translation_tag attribute for i18n support
     const char* translation_tag = lv_xml_get_value_of(attrs, "translation_tag");
 
-    // Parse icon attribute
     const char* icon_name = lv_xml_get_value_of(attrs, "icon");
     // Optional icon size override: "sm" (default), "md", "lg". Maps to
     // icon_font_<size> in globals.xml so icon-only buttons can scale up
     // on small displays without bumping icon_font_sm globally.
     const char* icon_size = lv_xml_get_value_of(attrs, "icon_size");
 
-    // Parse icon_position attribute (default: left)
-    // Supported values: "left" (default), "right", "top", "bottom"
     const char* icon_pos_str = lv_xml_get_value_of(attrs, "icon_position");
     bool icon_on_right = (icon_pos_str && strcmp(icon_pos_str, "right") == 0);
     bool icon_on_top = (icon_pos_str && strcmp(icon_pos_str, "top") == 0);
@@ -760,7 +974,6 @@ void* ui_button_create(lv_xml_parser_state_t* state, const char** attrs) {
         vertical_layout = true;
     }
 
-    // Allocate user data to track icon/label
     UiButtonData* data = new UiButtonData{.magic = UiButtonData::kMagic,
                                           .icon = nullptr,
                                           .label = nullptr,
@@ -775,7 +988,6 @@ void* ui_button_create(lv_xml_parser_state_t* state, const char** attrs) {
 
     if (has_icon && has_text) {
         if (vertical_layout) {
-            // Icon + text: use vertical flex layout (column)
             lv_obj_set_flex_flow(btn, LV_FLEX_FLOW_COLUMN);
             lv_obj_set_flex_align(btn, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
                                   LV_FLEX_ALIGN_CENTER);
@@ -783,12 +995,10 @@ void* ui_button_create(lv_xml_parser_state_t* state, const char** attrs) {
             lv_obj_set_style_pad_row(btn, 0, LV_PART_MAIN);
 
             if (icon_on_bottom) {
-                // Text first, then icon
                 data->label = lv_label_create(btn);
                 lv_label_set_text(data->label, label_text);
                 data->icon = create_button_icon(btn, icon_name, icon_size);
             } else {
-                // Icon first (top), then text
                 data->icon = create_button_icon(btn, icon_name, icon_size);
                 data->label = lv_label_create(btn);
                 lv_label_set_text(data->label, label_text);
@@ -801,26 +1011,22 @@ void* ui_button_create(lv_xml_parser_state_t* state, const char** attrs) {
                                          LV_PART_MAIN);
             }
         } else {
-            // Icon + text: use horizontal flex layout (row)
             lv_obj_set_flex_flow(btn, LV_FLEX_FLOW_ROW);
             lv_obj_set_flex_align(btn, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
                                   LV_FLEX_ALIGN_CENTER);
             lv_obj_set_style_pad_column(btn, theme_manager_get_spacing("space_xs"), LV_PART_MAIN);
 
             if (icon_on_right) {
-                // Text first, then icon
                 data->label = lv_label_create(btn);
                 lv_label_set_text(data->label, label_text);
                 data->icon = create_button_icon(btn, icon_name, icon_size);
             } else {
-                // Icon first (left), then text
                 data->icon = create_button_icon(btn, icon_name, icon_size);
                 data->label = lv_label_create(btn);
                 lv_label_set_text(data->label, label_text);
             }
         }
     } else if (has_icon) {
-        // Icon only: center the icon, no label needed
         data->icon = create_button_icon(btn, icon_name, icon_size);
         if (data->icon) {
             lv_obj_center(data->icon);
@@ -842,7 +1048,6 @@ void* ui_button_create(lv_xml_parser_state_t* state, const char** attrs) {
             data->label = lv_label_create(btn);
             lv_label_set_text(data->label, label_text);
         } else {
-            // Text only without explicit layout: center the label
             data->label = lv_label_create(btn);
             lv_label_set_text(data->label, label_text);
             lv_obj_center(data->label);
@@ -878,7 +1083,6 @@ void* ui_button_create(lv_xml_parser_state_t* state, const char** attrs) {
         lv_label_set_translation_tag(data->label, translation_tag);
     }
 
-    // Store user data on button
     lv_obj_set_user_data(btn, data);
     // Track this address as a live ui_button so deferred work can verify the
     // button hasn't been freed and its address reused (#1111).
@@ -889,7 +1093,6 @@ void* ui_button_create(lv_xml_parser_state_t* state, const char** attrs) {
     lv_obj_add_event_cb(btn, button_clicked_sound_cb, LV_EVENT_CLICKED, nullptr);
     lv_obj_add_event_cb(btn, button_delete_cb, LV_EVENT_DELETE, nullptr);
 
-    // Apply initial text contrast for buttons with text=/icon= attrs
     update_button_text_contrast(btn);
 
     // Defer a second pass for "shell" buttons whose XML children aren't
@@ -941,14 +1144,11 @@ void icon_subject_observer_cb(lv_observer_t* observer, lv_subject_t* subject) {
     // starting with 0xF3 (U+F0000..U+FFFFF range)
     const unsigned char first_byte = static_cast<unsigned char>(icon_value[0]);
     if (first_byte >= 0xF0) {
-        // Value is already a codepoint - use directly
         lv_label_set_text(icon, icon_value);
         spdlog::trace("[ui_button] bind_icon: updated to codepoint");
     } else {
-        // Value is an icon name - look up the codepoint
         const char* codepoint = helix::ui::icon::lookup_codepoint(icon_value);
         if (!codepoint) {
-            // Try stripping legacy prefix
             const char* stripped = helix::ui::icon::strip_legacy_prefix(icon_value);
             if (stripped != icon_value) {
                 codepoint = helix::ui::icon::lookup_codepoint(stripped);
@@ -964,7 +1164,6 @@ void icon_subject_observer_cb(lv_observer_t* observer, lv_subject_t* subject) {
         }
     }
 
-    // Re-apply text contrast if we have the button reference
     if (btn) {
         update_button_text_contrast(btn);
     }
@@ -1032,15 +1231,20 @@ void apply_op_state(lv_obj_t* btn, UiButtonData* data, int op_state) {
     if (!data || data->magic != UiButtonData::kMagic || !data->icon) {
         return;
     }
+    data->op_state = op_state;
+    data->op_state_bound = true;
+    const bool slot_visible = icon_slot_visible(data);
 
     switch (op_state) {
     case 1: { // busy: hide glyph, show animated spinner
-        lv_obj_t* arc = ensure_op_spinner(btn, data);
         lv_obj_set_hidden(data->icon, true);
+        lv_obj_t* arc = slot_visible ? ensure_op_spinner(btn, data) : data->op_spinner;
         if (arc) {
-            lv_obj_set_hidden(arc, false);
             op_spinner_anim::stop(arc); // restart cleanly if re-entered
-            op_spinner_anim::start(arc);
+            lv_obj_set_hidden(arc, !slot_visible);
+            if (slot_visible) {
+                op_spinner_anim::start(arc);
+            }
         }
         break;
     }
@@ -1053,7 +1257,7 @@ void apply_op_state(lv_obj_t* btn, UiButtonData* data, int op_state) {
         if (check_cp) {
             lv_label_set_text(data->icon, check_cp);
         }
-        lv_obj_set_hidden(data->icon, false);
+        lv_obj_set_hidden(data->icon, !slot_visible);
         break;
     }
     case 0:
@@ -1065,10 +1269,11 @@ void apply_op_state(lv_obj_t* btn, UiButtonData* data, int op_state) {
         if (data->op_idle_glyph[0] != '\0') {
             lv_label_set_text(data->icon, data->op_idle_glyph);
         }
-        lv_obj_set_hidden(data->icon, false);
+        lv_obj_set_hidden(data->icon, !slot_visible);
         break;
     }
     }
+    sync_icon_only_state(btn, data);
     update_button_text_contrast(btn);
 }
 
@@ -1113,7 +1318,6 @@ void ui_button_apply(lv_xml_parser_state_t* state, const char** attrs) {
     //   bind_text="subject"  → LVGL-standard attribute, always a subject (no '@' needed)
     // Both paths share the same binding logic below.
 
-    // Determine subject name from text="@..." or bind_text="..."
     const char* subject_name = nullptr;
     const char* fmt_attr = nullptr;
     const char* text_val = lv_xml_get_value_of(attrs, "text");
@@ -1125,7 +1329,6 @@ void ui_button_apply(lv_xml_parser_state_t* state, const char** attrs) {
         subject_name = (bind_text_val[0] == '@') ? bind_text_val + 1 : bind_text_val;
         fmt_attr = lv_xml_get_value_of(attrs, "bind_text-fmt");
     } else if (text_val && text_val[0] == '@') {
-        // text="@subject" — strip '@' prefix
         subject_name = text_val + 1;
         fmt_attr = lv_xml_get_value_of(attrs, "text-fmt");
     }
@@ -1170,19 +1373,16 @@ void ui_button_apply(lv_xml_parser_state_t* state, const char** attrs) {
         }
     }
 
-    // Handle bind_icon - bind the internal icon to a string subject
     const char* bind_icon = lv_xml_get_value_of(attrs, "bind_icon");
     if (bind_icon && data && data->magic == UiButtonData::kMagic) {
         lv_subject_t* subject = lv_xml_get_subject(&state->scope, bind_icon);
         if (subject) {
-            // If button has no icon yet, create one now
             if (!data->icon) {
                 data->icon = lv_label_create(btn);
                 lv_obj_set_style_text_font(data->icon, get_button_icon_font(), LV_PART_MAIN);
                 // DECLARATIVE_OK: the widget's own icon relays its size (see part_resized_cb)
                 lv_obj_add_event_cb(data->icon, part_resized_cb, LV_EVENT_SIZE_CHANGED, nullptr);
 
-                // Position icon appropriately
                 if (data->label) {
                     // Icon + text: set up flex layout matching the position the
                     // button declared at create time. Mirrors the static-icon
@@ -1206,13 +1406,11 @@ void ui_button_apply(lv_xml_parser_state_t* state, const char** attrs) {
                         lv_obj_set_flex_flow(btn, LV_FLEX_FLOW_ROW);
                         lv_obj_set_style_pad_column(btn, theme_manager_get_spacing("space_xs"),
                                                     LV_PART_MAIN);
-                        // Position icon before or after text based on icon_on_right
                         lv_obj_move_to_index(data->icon, data->icon_on_right ? -1 : 0);
                     }
                     spdlog::trace("[ui_button] bind_icon: created icon with {} flex layout",
                                   data->icon_vertical ? "column" : "row");
                 } else {
-                    // Icon only: center it
                     lv_obj_center(data->icon);
                     spdlog::trace("[ui_button] bind_icon: created centered icon-only");
                 }
@@ -1224,13 +1422,10 @@ void ui_button_apply(lv_xml_parser_state_t* state, const char** attrs) {
             if (icon_value && strlen(icon_value) > 0) {
                 const unsigned char first_byte = static_cast<unsigned char>(icon_value[0]);
                 if (first_byte >= 0xF0) {
-                    // Value is already a codepoint - use directly
                     lv_label_set_text(data->icon, icon_value);
                 } else {
-                    // Value is an icon name - look up the codepoint
                     const char* codepoint = helix::ui::icon::lookup_codepoint(icon_value);
                     if (!codepoint) {
-                        // Try stripping legacy prefix
                         const char* stripped = helix::ui::icon::strip_legacy_prefix(icon_value);
                         if (stripped != icon_value) {
                             codepoint = helix::ui::icon::lookup_codepoint(stripped);
@@ -1244,10 +1439,8 @@ void ui_button_apply(lv_xml_parser_state_t* state, const char** attrs) {
                 }
             }
 
-            // Add observer to update icon when subject changes
             lv_subject_add_observer_obj(subject, icon_subject_observer_cb, data->icon, btn);
 
-            // Re-apply contrast after adding icon
             update_button_text_contrast(btn);
             spdlog::trace("[ui_button] Bound icon to subject '{}'", bind_icon);
         } else {
@@ -1284,7 +1477,6 @@ void ui_button_apply(lv_xml_parser_state_t* state, const char** attrs) {
         }
     }
 
-    // Handle long_mode - set label text truncation mode (dots, clip, scroll, etc.)
     const char* long_mode = lv_xml_get_value_of(attrs, "long_mode");
     if (long_mode && data && data->magic == UiButtonData::kMagic && data->label) {
         lv_label_long_mode_t mode = LV_LABEL_LONG_MODE_WRAP; // default
@@ -1315,7 +1507,6 @@ void ui_button_apply(lv_xml_parser_state_t* state, const char** attrs) {
     const char* btn_name = lv_obj_get_name(btn);
     if (btn_name && strlen(btn_name) > 0) {
         if (data && data->magic == UiButtonData::kMagic && data->icon) {
-            // Set icon name as "{button_name}_icon"
             char icon_name[128];
             snprintf(icon_name, sizeof(icon_name), "%s_icon", btn_name);
             lv_obj_set_name(data->icon, icon_name);
@@ -1332,10 +1523,15 @@ void ui_button_apply(lv_xml_parser_state_t* state, const char** attrs) {
     const char* label_hidden_subject = lv_xml_get_value_of(attrs, "label_hidden_subject");
     const char* label_hidden_ref = lv_xml_get_value_of(attrs, "label_hidden_if_eq");
     if (label_hidden_bp) {
-        label_hidden_subject = "ui_breakpoint";
+        label_hidden_subject = helix::kBreakpointSubjectName;
         label_hidden_ref = label_hidden_bp;
     }
-    if (data && data->magic == UiButtonData::kMagic && data->label) {
+    // Hiding the label collapses the button to its icon, so a button with no
+    // icon, static or bound, takes no label-hiding binding: it would go blank.
+    const char* bind_icon_attr = lv_xml_get_value_of(attrs, "bind_icon");
+    const bool can_collapse = data && data->magic == UiButtonData::kMagic && data->label &&
+                              (data->icon || (bind_icon_attr && bind_icon_attr[0] != '\0'));
+    if (can_collapse) {
         bind_part_hidden(state, btn, label_hidden_subject, label_hidden_ref, "label",
                          [](lv_observer_t* o, lv_subject_t* s) {
                              auto* target = static_cast<lv_obj_t*>(lv_observer_get_target_obj(o));
@@ -1348,8 +1544,7 @@ void ui_button_apply(lv_xml_parser_state_t* state, const char** attrs) {
     // The expression spelling: label_hidden_cond="ui_is_portrait and ui_breakpoint lt 3"
     // hides the label while the condition holds, resolved in this button's scope.
     const char* label_hidden_cond = lv_xml_get_value_of(attrs, "label_hidden_cond");
-    if (label_hidden_cond && label_hidden_cond[0] != '\0' && data &&
-        data->magic == UiButtonData::kMagic && data->label) {
+    if (label_hidden_cond && label_hidden_cond[0] != '\0' && can_collapse) {
         lv_xml_expr_t* expr = lv_xml_expr_compile(
             label_hidden_cond,
             [](void* ctx, const char* name) -> lv_subject_t* {
@@ -1366,6 +1561,16 @@ void ui_button_apply(lv_xml_parser_state_t* state, const char** attrs) {
         } else {
             spdlog::warn("[ui_button] label_hidden_cond '{}' does not compile", label_hidden_cond);
         }
+    }
+
+    const char* icon_fit = lv_xml_get_value_of(attrs, "icon_fit");
+    const bool fit_icon = icon_fit && strcmp(icon_fit, "icon") == 0;
+    if (icon_fit && (strcmp(icon_fit, "auto") == 0 || fit_icon) && data &&
+        data->magic == UiButtonData::kMagic && data->icon && data->label) {
+        data->icon_fit_auto = !fit_icon;
+        data->icon_fit_icon = fit_icon;
+        // DECLARATIVE_OK: the widget's own size drives the fit decision
+        lv_obj_add_event_cb(btn, button_resized_cb, LV_EVENT_SIZE_CHANGED, nullptr);
     }
 
     // The icon's spelling of label_hidden_subject: a button that reads as text
@@ -1393,7 +1598,7 @@ void ui_button_apply(lv_xml_parser_state_t* state, const char** attrs) {
         data->row_height_set = true;
     }
     if (stacked_bp && data && data->magic == UiButtonData::kMagic && data->icon && data->label) {
-        lv_subject_t* bp_subject = lv_xml_get_subject(&state->scope, "ui_breakpoint");
+        lv_subject_t* bp_subject = lv_xml_get_subject(&state->scope, helix::kBreakpointSubjectName);
         if (bp_subject) {
             intptr_t ref_val = static_cast<intptr_t>(atoi(stacked_bp));
             lv_subject_add_observer_obj(
@@ -1437,9 +1642,19 @@ void ui_button_apply(lv_xml_parser_state_t* state, const char** attrs) {
                          subject ? "has no stacked_if_eq" : "not found");
         }
     }
+
+    if (data && data->magic == UiButtonData::kMagic) {
+        sync_icon_only_state(btn, data);
+    }
 }
 
 } // namespace
+
+// NAMESPACE_OK: joins this header's global ui_button_* free-function API
+lv_style_t* ui_button_variant_style(const char* variant, bool solid) {
+    return ThemeManager::instance().get_style(
+        button_variant_role(variant ? variant : "primary", solid));
+}
 
 // Exported for teardown paths that null user_data across a widget tree (see
 // Modal::disarm_tree): they must leave ui_button's own allocation in place so
@@ -1509,14 +1724,13 @@ void ui_button_set_label_hidden(lv_obj_t* btn, bool hidden) {
     if (!data || data->magic != UiButtonData::kMagic || !data->label) {
         return;
     }
-    if (hidden) {
-        lv_obj_set_hidden(data->label, true);
-    } else {
-        lv_obj_set_hidden(data->label, false);
-    }
+    data->label_hidden_requested = hidden;
+    lv_obj_set_hidden(data->label, hidden || data->label_no_fit);
     if (data->min_width_content) {
         fit_column_min_width(btn, data);
     }
+    update_icon_fit(btn, data);
+    sync_icon_only_state(btn, data);
 }
 
 // NAMESPACE_OK: joins this header's global ui_button_* free-function API
@@ -1528,14 +1742,8 @@ void ui_button_set_icon_hidden(lv_obj_t* btn, bool hidden) {
     if (!data || data->magic != UiButtonData::kMagic || !data->icon) {
         return;
     }
-    if (hidden) {
-        lv_obj_set_hidden(data->icon, true);
-    } else {
-        lv_obj_set_hidden(data->icon, false);
-    }
-    if (data->min_width_content) {
-        fit_column_min_width(btn, data);
-    }
+    data->icon_hidden_requested = hidden;
+    refresh_icon_slot(btn, data);
 }
 
 // NAMESPACE_OK: joins this header's global ui_button_* free-function API

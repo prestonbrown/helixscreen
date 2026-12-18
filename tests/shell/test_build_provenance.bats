@@ -238,7 +238,7 @@ PY
     # per-target variable written on the docker rule instead of the package rule
     # would give one of them the developer default.
     for t in package-ad5m package-cc1 package-pi package-pi32 package-mips \
-             package-k1 package-ad5x package-k1-dynamic package-k2 \
+             package-k1 package-ad5x package-k2 \
              package-snapmaker-u1 package-x86; do
         run make -n "$t"
         # See the note above on why status is not asserted here.
@@ -292,4 +292,34 @@ PY
     run grep -F 'build-features' mk/pi-dual-link.mk
     [ "$status" -eq 0 ]
     [[ "$output" == *'remote_control'* ]]
+}
+
+# --- a build/ symlink onto another drive resolves inside the container -------
+
+@test "the docker context mounts a build/ symlink's real directory, and nothing for a real dir" {
+    tmp="$BATS_TEST_TMPDIR/tree"
+    mkdir -p "$tmp/real-scratch" "$tmp/plain/build"
+    mkdir -p "$tmp/linked"
+    ln -s "$tmp/real-scratch" "$tmp/linked/build"
+    run ./scripts/build-dir-mount.sh "$tmp/linked"
+    [ "$status" -eq 0 ]
+    [ "$output" = "$tmp/real-scratch" ]
+    run ./scripts/build-dir-mount.sh "$tmp/plain"
+    [ "$status" -eq 0 ]
+    [ -z "$output" ]
+    run ./scripts/build-dir-mount.sh "$tmp/nothing-here"
+    [ -z "$output" ]
+}
+
+@test "DOCKER_HOST_CONTEXT in a tree with a build/ symlink carries -v for its target" {
+    tmp="$BATS_TEST_TMPDIR/ctx"
+    mkdir -p "$tmp/scratch" "$tmp/scripts"
+    cp scripts/build-dir-mount.sh "$tmp/scripts/"
+    ln -s "$tmp/scratch" "$tmp/build"
+    printf 'include %s/mk/cross.mk\nshow:\n\t@echo "$(DOCKER_HOST_CONTEXT)"\n' "$PWD" > "$tmp/probe.mk"
+    run make --no-print-directory -s -C "$tmp" -f probe.mk show
+    [[ "$output" == *"-v $tmp/scratch:$tmp/scratch"* ]] || { echo "$output" >&2; return 1; }
+    rm "$tmp/build"; mkdir "$tmp/build"
+    run make --no-print-directory -s -C "$tmp" -f probe.mk show
+    [[ "$output" != *"$tmp/scratch"* ]]
 }

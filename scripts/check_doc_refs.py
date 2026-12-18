@@ -113,7 +113,7 @@ def prune_dirs(root, dirs, extra=()):
 EXEMPT_SUBSTRINGS = (
     # Metasyntactic. scripts/CLAUDE.md documents the citation format itself
     # and has to show the shape; 'path/to/' cannot collide with a real file
-    # the way a bare 'file.cpp' would (src/system/config_storage_file.cpp).
+    # the way a bare 'file.cpp' would (src/settings/config_storage_file.cpp).
     'path/to/',
     'superpowers/',        # docs/superpowers/ is local-only working space; nothing
                            # there is tracked; refs to it are not resolvable on a
@@ -145,6 +145,10 @@ EXEMPT_SUBSTRINGS = (
     # cites the K2's own AI tuning state. Nothing named user_print_refer.json
     # will ever exist in this repo.
     'user_print_refer.json',
+    # Untracked and per-checkout: each lab host keeps its private device rows
+    # in config/perf_budgets.local.json (gitignored), so it exists only where a
+    # farm is configured and never in a clean tree.
+    'perf_budgets.local.json',
 )
 
 # Tokens that are obviously placeholders rather than real paths.

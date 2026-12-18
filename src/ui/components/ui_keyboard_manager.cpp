@@ -7,6 +7,7 @@
 #include "ui_effects.h"
 #include "ui_event_safety.h"
 #include "ui_fonts.h"
+#include "ui_key_nav.h"
 #include "ui_keycap_style.h"
 #include "ui_nav_manager.h"
 #include "ui_text_edit_menu.h"
@@ -73,9 +74,7 @@ bool buttonmatrix_button_area(lv_obj_t* obj, uint32_t btn_id, lv_area_t* out) {
 static constexpr int32_t kKeyboardSlideDurationMs = 200;
 static constexpr int32_t kKeyboardExitDurationMs = 150;
 
-// ============================================================================
 // STATIC DATA
-// ============================================================================
 
 // Alternative character mapping table (Gboard-style layout)
 const KeyboardManager::AltCharMapping KeyboardManager::alt_char_map_[] = {
@@ -174,18 +173,14 @@ static const lv_buttonmatrix_ctrl_t kb_ctrl_num_improved[] = {
     static_cast<lv_buttonmatrix_ctrl_t>(LV_BUTTONMATRIX_CTRL_CHECKED | 1),
     static_cast<lv_buttonmatrix_ctrl_t>(LV_BUTTONMATRIX_CTRL_CHECKED | 1)};
 
-// ============================================================================
 // SINGLETON INSTANCE
-// ============================================================================
 
 KeyboardManager& KeyboardManager::instance() {
     static KeyboardManager instance;
     return instance;
 }
 
-// ============================================================================
 // HELPER METHODS
-// ============================================================================
 
 const char* KeyboardManager::find_alternatives(char base_char) const {
     // A user-reordered list wins over the shipped order for this session.
@@ -284,15 +279,9 @@ void KeyboardManager::show_overlay(const lv_area_t* key_area, const char* altern
         return;
     }
 
-    overlay_ = lv_obj_create(screen);
-    if (!overlay_) {
-        spdlog::error("[KeyboardManager] show_overlay: failed to create overlay");
-        return;
-    }
-
     size_t alt_count = strlen(alternatives);
-    // Size overlay cells proportional to the current keyboard font so they
-    // stay usable at micro (CC1 480×272) and scale up cleanly on larger panels.
+    // Size the cells from the popup's font so they stay usable at micro
+    // (CC1 480x272) and scale up cleanly on larger panels.
     const lv_font_t* overlay_font = theme_manager_get_font("font_heading");
     if (!overlay_font)
         overlay_font = &noto_sans_20;
@@ -303,46 +292,25 @@ void KeyboardManager::show_overlay(const lv_area_t* key_area, const char* altern
     int32_t overlay_width = (static_cast<int32_t>(alt_count) * char_width) + (padding * 2);
     int32_t overlay_height = char_height;
 
-    lv_obj_set_size(overlay_, overlay_width, overlay_height);
-
-    const char* card_bg_str =
-        lv_xml_get_const(NULL, theme_manager_is_dark_mode() ? "card_bg_dark" : "card_bg_light");
-    if (card_bg_str) {
-        lv_obj_set_style_bg_color(overlay_, theme_manager_parse_hex_color(card_bg_str),
-                                  LV_PART_MAIN);
+    const std::string width_str = std::to_string(overlay_width);
+    const std::string height_str = std::to_string(overlay_height);
+    const std::string pad_str = std::to_string(padding);
+    const char* popup_attrs[] = {"width", width_str.c_str(), "height", height_str.c_str(),
+                                 "pad",   pad_str.c_str(),   nullptr};
+    overlay_ = static_cast<lv_obj_t*>(lv_xml_create(screen, "keyboard_alt_popup", popup_attrs));
+    if (!overlay_) {
+        spdlog::error("[KeyboardManager] show_overlay: failed to create overlay");
+        return;
     }
-    lv_obj_set_style_bg_opa(overlay_, LV_OPA_90, LV_PART_MAIN);
-    lv_obj_set_style_border_width(overlay_, 2, LV_PART_MAIN);
-
-    const char* border_color_str = lv_xml_get_const(NULL, "success");
-    if (border_color_str) {
-        lv_obj_set_style_border_color(overlay_, theme_manager_parse_hex_color(border_color_str),
-                                      LV_PART_MAIN);
-    }
-
-    lv_obj_set_style_radius(overlay_, 8, LV_PART_MAIN);
-    lv_obj_set_style_shadow_width(overlay_, 10, LV_PART_MAIN);
-    lv_obj_set_style_shadow_opa(overlay_, LV_OPA_30, LV_PART_MAIN);
-
-    lv_obj_set_flex_flow(overlay_, LV_FLEX_FLOW_ROW);
-    lv_obj_set_style_flex_main_place(overlay_, LV_FLEX_ALIGN_SPACE_EVENLY, LV_PART_MAIN);
-    lv_obj_set_style_flex_cross_place(overlay_, LV_FLEX_ALIGN_CENTER, LV_PART_MAIN);
-    lv_obj_set_style_pad_all(overlay_, padding, LV_PART_MAIN);
-
-    const char* text_color_str =
-        lv_xml_get_const(NULL, theme_manager_is_dark_mode() ? "text_dark" : "text_light");
-    lv_color_t text_color = text_color_str ? theme_manager_parse_hex_color(text_color_str)
-                                           : theme_manager_get_color("text");
 
     for (size_t i = 0; i < alt_count; i++) {
-        lv_obj_t* label = lv_label_create(overlay_);
         char char_str[2] = {alternatives[i], '\0'};
-        lv_label_set_text(label, char_str);
-        lv_obj_set_style_text_font(label, overlay_font, LV_PART_MAIN);
-        lv_obj_set_style_text_color(label, text_color, LV_PART_MAIN);
-        lv_obj_set_flex_grow(label, 1);
-        lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
-        lv_obj_set_user_data(label, (void*)(uintptr_t)alternatives[i]);
+        const char* cell_attrs[] = {"text", char_str, nullptr};
+        auto* cell =
+            static_cast<lv_obj_t*>(lv_xml_create(overlay_, "keyboard_alt_cell", cell_attrs));
+        if (cell) {
+            lv_obj_set_user_data(cell, (void*)(uintptr_t)alternatives[i]);
+        }
     }
 
     int32_t key_center_x = (key_area->x1 + key_area->x2) / 2;
@@ -408,9 +376,7 @@ void KeyboardManager::apply_keyboard_mode() {
     lv_obj_invalidate(keyboard_);
 }
 
-// ============================================================================
 // EVENT CALLBACKS
-// ============================================================================
 
 void KeyboardManager::textarea_focus_event_cb(lv_event_t* e) {
     LVGL_SAFE_EVENT_CB_BEGIN("textarea_focus_event_cb");
@@ -418,6 +384,16 @@ void KeyboardManager::textarea_focus_event_cb(lv_event_t* e) {
     auto& mgr = KeyboardManager::instance();
     lv_event_code_t code = lv_event_get_code(e);
     lv_obj_t* textarea = lv_event_get_target_obj(e);
+
+    // A key or remote moving focus onto a field only highlights it; OK raises the keyboard
+    // (KeyNavigator), and its move into the keyboard leaves the keyboard up.
+    lv_obj_t* key_target = helix::ui::KeyNavigator::instance().moving_focus_to();
+    if (code == LV_EVENT_FOCUSED && key_target == textarea) {
+        return;
+    }
+    if (code == LV_EVENT_DEFOCUSED && key_target != nullptr && key_target == mgr.get_instance()) {
+        return;
+    }
 
     if (code == LV_EVENT_FOCUSED) {
         // Suppress keyboard when focus is a side effect of scrolling — LVGL fires
@@ -521,21 +497,21 @@ void KeyboardManager::longpress_event_handler(lv_event_t* e) {
         if (mgr.longpress_state_ == LP_PRESSED && mgr.alternatives_ != nullptr) {
             mgr.longpress_state_ = LP_LONG_DETECTED;
 
-            // The real key rect, not a hardcoded 50px box around the touch point.
-            // This is both the popover anchor and the "released back on the key"
-            // hit test below, so a fixed box mis-sized the overlay on large screens
-            // and swallowed neighbouring keys on small ones.
+            // The real key rect, not a fixed box around the touch point. This is both
+            // the popover anchor and the "released back on the key" hit test below, so
+            // a fixed box is the wrong size for the overlay on large screens and
+            // swallows neighboring keys on small ones.
             lv_area_t btn_area;
             if (!buttonmatrix_button_area(keyboard, mgr.pressed_btn_id_, &btn_area)) {
                 // No real rect for this key, so abandon the long-press rather than
-                // invent one. The previous fallback — a fixed 50px box around
-                // press_point_ — turned "unknown" into "wrong": if press_point_ did
-                // not match the button (a second pointer device, a stale sample), the
-                // box landed on a different key, the popover drew over it, and the
-                // release was judged outside, silently cancelling. Staying in
-                // LP_PRESSED instead lets the release fall through to the normal
-                // VALUE_CHANGED path, so the key types its primary character. Losing
-                // the alternate is a far better failure than typing nothing.
+                // invent one. A fixed box around press_point_ would turn "unknown" into
+                // "wrong": if press_point_ did not match the button (a second pointer
+                // device, a stale sample), the box would land on a different key, the
+                // popover would draw over it, and the release would be judged outside,
+                // silently canceling. Staying in LP_PRESSED instead lets the release
+                // fall through to the normal VALUE_CHANGED path, so the key types its
+                // primary character. Losing the alternate is a far better failure than
+                // typing nothing.
                 spdlog::warn("[KeyboardManager] No button rect for id {} — long-press skipped",
                              mgr.pressed_btn_id_);
                 mgr.longpress_state_ = LP_PRESSED;
@@ -549,9 +525,9 @@ void KeyboardManager::longpress_event_handler(lv_event_t* e) {
 
             // Nothing is inserted yet. Insertion happens on RELEASE so that sliding
             // onto an exposed alternative selects it, and sliding away cancels.
-            // Inserting here (the old auto-insert path) made the overlay decorative:
-            // the character was already committed before the user could aim at it,
-            // and sliding away to cancel still left it in the field.
+            // Inserting here would make the overlay decorative: the character would
+            // be committed before the user could aim at it, and sliding away to
+            // cancel would still leave it in the field.
             spdlog::info("[KeyboardManager] LONG_PRESSED '{}' - overlay shown, awaiting release",
                          mgr.pressed_char_ ? mgr.log_char(mgr.pressed_char_) : '?');
         }
@@ -572,7 +548,7 @@ void KeyboardManager::longpress_event_handler(lv_event_t* e) {
 
             spdlog::info("[KeyboardManager] Long-press mode active, checking release position");
 
-            // What a release with no sliding commits. Insertion now happens on
+            // What a release with no sliding commits. Insertion happens on
             // release rather than on long-press, so this must also cover the
             // no-indev path below — otherwise the keystroke is silently dropped.
             const char in_place_char =
@@ -630,7 +606,7 @@ void KeyboardManager::longpress_event_handler(lv_event_t* e) {
                     // Held and released without sliding. A long-press is a deliberate
                     // request for the alternate, so honour it rather than falling back
                     // to the primary — this is the one-gesture path (hold 'f' -> '_')
-                    // that users rely on, and it is what the old auto-insert did.
+                    // that users rely on.
                     // With auto_insert_alt_ off, the release lands on the primary
                     // instead and the alternate requires sliding onto the popover.
                     if (in_place_char != 0 && mgr.context_textarea_ != nullptr) {
@@ -750,7 +726,6 @@ void KeyboardManager::keyboard_event_cb(lv_event_t* e) {
 
             } else if (btn_text && strcmp(btn_text, ICON_KEYBOARD_RETURN) == 0) {
                 if (mgr.context_textarea_) {
-                    // Multiline textareas: insert newline, keep keyboard open
                     if (!lv_textarea_get_one_line(mgr.context_textarea_)) {
                         lv_textarea_add_char(mgr.context_textarea_, '\n');
                         spdlog::debug("[KeyboardManager] Enter: newline inserted (multiline)");
@@ -762,7 +737,6 @@ void KeyboardManager::keyboard_event_cb(lv_event_t* e) {
                     lv_obj_t* ta_before = mgr.context_textarea_;
                     lv_obj_send_event(ta_before, LV_EVENT_READY, nullptr);
                     if (mgr.context_textarea_ != ta_before) {
-                        // Handler switched to a new textarea — keyboard already reassigned
                         spdlog::debug("[KeyboardManager] Enter: advanced to next field");
                         return;
                     }
@@ -780,7 +754,6 @@ void KeyboardManager::keyboard_event_cb(lv_event_t* e) {
                 spdlog::trace("[KeyboardManager] Backspace");
             }
         } else {
-            // Regular printing key — insert text into textarea
             if (mgr.context_textarea_ && btn_text) {
                 if (strcmp(btn_text, keyboard_layout_get_spacebar_text()) == 0) {
                     lv_textarea_add_char(mgr.context_textarea_, ' ');
@@ -848,7 +821,7 @@ const lv_font_t* pick_hint_font(int32_t btn_h, int32_t btn_w) {
 
     // Prefer proportional sizing, but fall back to the smallest font that fits at
     // all. On a micro panel even font_xs exceeds a third of the row height, and
-    // returning nothing there erased every hint on the keyboard — strictly worse
+    // returning nothing there erases every hint on the keyboard — strictly worse
     // than a snug one, since an invisible hint teaches the user nothing.
     // compute_hint_area() still refuses anything that cannot physically fit.
     return chosen ? chosen : smallest;
@@ -868,8 +841,8 @@ bool KeyboardManager::compute_hint_area(const lv_area_t& btn, int32_t hint_w, in
     // Gap scales with the KEY, not the glyph. On a cramped micro key the hint has to
     // hug the corner to stay clear of the key's own centred letter; on a large key a
     // wider gap reads as deliberate rather than crammed. Deriving it from the glyph
-    // instead gave every size roughly the same relative gap, which is exactly wrong
-    // — the small keys are the ones short of room.
+    // instead gives every size roughly the same relative gap, which is exactly wrong:
+    // the small keys are the ones short of room.
     int32_t inset = btn_h / 20;
     if (inset < 1) {
         inset = 1;
@@ -966,7 +939,7 @@ void KeyboardManager::keyboard_draw_alternative_chars(lv_event_t* e) {
                 label_dsc.font = hint_font;
                 label_dsc.color = gray_color;
                 // Muted enough to stay secondary to the key's own letter, opaque
-                // enough to read without leaning in. LV_OPA_60 was too faint.
+                // enough to read without leaning in. LV_OPA_60 is too faint.
                 label_dsc.opa = LV_OPA_80;
 
                 char alt_str[2] = {alternatives[0], '\0'};
@@ -982,9 +955,7 @@ void KeyboardManager::keyboard_draw_alternative_chars(lv_event_t* e) {
     LVGL_SAFE_EVENT_CB_END();
 }
 
-// ============================================================================
 // KEYBOARD MANAGER IMPLEMENTATION
-// ============================================================================
 
 namespace {
 // Keyboard slide-up / screen-shift animations, gated once for all four call
@@ -1422,10 +1393,8 @@ void KeyboardManager::show(lv_obj_t* textarea) {
 
     spdlog::info("[KeyboardManager] Showing keyboard for textarea: {}", (void*)textarea);
 
-    // Track which textarea receives key input from our custom handler
     context_textarea_ = textarea;
 
-    // Cancel any in-progress hide animation
     lv_anim_delete(keyboard_, nullptr);
 
     KeyboardHint hint = ui_text_input_get_keyboard_hint(textarea);
@@ -1440,6 +1409,9 @@ void KeyboardManager::show(lv_obj_t* textarea) {
 
     lv_keyboard_set_textarea(keyboard_, textarea);
     lv_obj_set_hidden(keyboard_, false);
+    // Published before the layout pass below, so a view that changes shape for
+    // the keyboard has done so by the time the page lift is measured.
+    DisplaySettingsManager::instance().set_soft_keyboard_visible(true);
     lv_obj_move_to_index(keyboard_, -1);
     lv_obj_update_layout(screen);
     {
@@ -1450,7 +1422,6 @@ void KeyboardManager::show(lv_obj_t* textarea) {
         NavigationManager::instance().set_navbar_estop_keyboard_top(kb_area.y1);
     }
 
-    // Animate keyboard sliding up from bottom
     if (keyboard_animations_enabled()) {
         int32_t keyboard_height = lv_obj_get_height(keyboard_);
         lv_obj_set_style_translate_y(keyboard_, keyboard_height, LV_PART_MAIN);
@@ -1534,8 +1505,8 @@ void KeyboardManager::hide() {
         return;
     }
 
-    // Cancel any in-progress show animation
     lv_anim_delete(keyboard_, nullptr);
+    DisplaySettingsManager::instance().set_soft_keyboard_visible(false);
 
     longpress_reset();
     longpress_state_ = LP_IDLE;
@@ -1543,7 +1514,6 @@ void KeyboardManager::hide() {
     lv_keyboard_set_textarea(keyboard_, nullptr);
     NavigationManager::instance().set_navbar_estop_keyboard_top(-1);
 
-    // Animate keyboard sliding down (or hide instantly if animations disabled)
     if (keyboard_animations_enabled()) {
         int32_t keyboard_height = lv_obj_get_height(keyboard_);
 
@@ -1560,10 +1530,12 @@ void KeyboardManager::hide() {
             lv_obj_t* kb = static_cast<lv_obj_t*>(anim->var);
             lv_obj_set_hidden(kb, true);
             lv_obj_set_style_translate_y(kb, 0, LV_PART_MAIN);
+            helix::ui::KeyNavigator::instance().scope_changed();
         });
         lv_anim_start(&slide_anim);
     } else {
         lv_obj_set_hidden(keyboard_, true);
+        helix::ui::KeyNavigator::instance().scope_changed();
     }
 
     spdlog::debug("[KeyboardManager] Restoring screen children to y=0");
@@ -1631,7 +1603,6 @@ void KeyboardManager::reset() {
     // reason (#776); safe_delete_deferred() nulls overlay_ and no-ops if already null.
     helix::ui::safe_delete_deferred(overlay_);
 
-    // Reset all state so init() can be called again
     longpress_state_ = LP_IDLE;
     pressed_btn_id_ = 0;
     pressed_char_ = 0;

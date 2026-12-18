@@ -5,6 +5,7 @@
 
 #include "async_lifetime_guard.h"
 #include "core/observer_guard.h"
+#include "helix_shared_callback.h"
 #include "json_fwd.h"
 #include "mock_http_file_server.h"
 #include "moonraker_events.h"
@@ -14,6 +15,7 @@
 #include <atomic>
 #include <memory>
 #include <queue>
+#include <utility>
 
 // Forward declarations
 namespace helix {
@@ -29,12 +31,14 @@ class PrinterState;
 }
 class PrintStartCollector;
 namespace helix {
+class MoonrakerDownMonitor;
 class MoonrakerManagerTestAccess;
 class PrintStopReasonTracker;
 } // namespace helix
 
-// Need full enum definition for inline helper function
-#include "printer_state.h"
+// Need full enum definitions for inline helper functions
+#include "klippy_state.h"
+#include "print_job_state.h"
 
 namespace helix {
 /// Settle the saved printer type for a launch with HELIX_MOCK_PRINTER set.
@@ -84,6 +88,20 @@ class MoonrakerManager {
     MoonrakerManager& operator=(MoonrakerManager&&) = delete;
 
     /**
+     * @brief A watch-only client for a printer other than the active one: the
+     *        multi-printer dashboard's view of it (MoonrakerClient::set_watch_only).
+     *
+     * Under --test it is a mock printer instead, picked by @p mock_seed so a
+     * dashboard of several printers shows several states: seed % 4 is 0 printing,
+     * 1 paused mid-print, 2 idle, 3 unreachable (nullptr, as a printer that never
+     * answers). Null on the ESP32 firmware, which has no dashboard.
+     *
+     * @param api_key The watched printer's Moonraker API key, empty for none.
+     */
+    static std::unique_ptr<helix::IMoonrakerClient> create_watch_client(std::string api_key,
+                                                                        int mock_seed);
+
+    /**
      * @brief Initialize Moonraker client and API
      * @param runtime_config Runtime configuration for mock modes
      * @param config Application config for timeouts
@@ -110,6 +128,16 @@ class MoonrakerManager {
      * @return 0 on success, non-zero on failure
      */
     int connect(const std::string& websocket_url, const std::string& http_base_url);
+
+    /**
+     * @brief Make the client's live connection this session's again
+     *
+     * A connection test (the setup wizard's) connects the client with its own
+     * callbacks, a short dial timeout and no auto-reconnect. Without this, the next Klipper restart
+     * runs the test's callback instead of discovery, and nothing re-subscribes
+     * (#2320). Keeps the connection as it is.
+     */
+    void reclaim_connection();
 
     /**
      * @brief Process queued notifications on main thread
@@ -429,6 +457,14 @@ class MoonrakerManager {
     void create_client(const RuntimeConfig& runtime_config);
     void configure_timeouts(helix::Config* config);
     void register_callbacks();
+
+    /// The callbacks connect() hands the client: discovery on every connect and
+    /// Klipper ready, and the loopback fallback on a refused connect.
+    std::pair<helix::SharedCallback<void()>, helix::SharedCallback<void()>> connection_callbacks();
+
+    /// Build m_down_monitor: the real probe and restart script, or the
+    /// HELIX_MOCK_MOONRAKER_DOWN simulation. None for any other mock printer.
+    void create_down_monitor(const RuntimeConfig& runtime_config);
     void create_api(const RuntimeConfig& runtime_config);
 
     /// Present one Moonraker event. MAIN THREAD ONLY — the registered event
@@ -463,6 +499,9 @@ class MoonrakerManager {
     /// observers themselves (moonraker_manager.cpp).
     struct PrintStartWiring;
     std::unique_ptr<helix::PrintStopReasonTracker> m_print_stop_reason;
+
+    /// Decides whether an outage is Moonraker itself being down (process_timeouts()).
+    std::unique_ptr<helix::MoonrakerDownMonitor> m_down_monitor;
     ObserverGuard m_preparing_epoch_observer;
     ObserverGuard m_print_start_profile_observer;
     ObserverGuard m_print_start_observer;
@@ -506,6 +545,9 @@ class MoonrakerManager {
 #endif
 
     // Destruction flag for async callback safety [L012]
+    /// moonraker_connection_timeout_ms as configure_timeouts() read it.
+    uint32_t m_connection_timeout_ms = kDefaultConnectionTimeoutMs;
+    static constexpr uint32_t kDefaultConnectionTimeoutMs = 10000;
     std::shared_ptr<std::atomic<bool>> m_alive = std::make_shared<std::atomic<bool>>(true);
 
     // Generation guard for callbacks that must run on the main thread. Used by

@@ -6,15 +6,13 @@
 # assignment through qc_trigger_re.
 # shellcheck disable=SC2034,SC2154
 
-# ====================================================================
 # Every component src/ creates by name through lv_xml_create is registered
-# ====================================================================
 qc_xml_create_registered() {
   local EXIT_CODE=0
 SECTION_START=$(date +%s)
 echo -n "🧩 Checking lv_xml_create component registration..."
 
-if python3 scripts/check_xml_create_registered.py >/tmp/xml_create_registered.out 2>&1; then
+if python3 scripts/check_source_rules.py --rule xml-create-registered >/tmp/xml_create_registered.out 2>&1; then
   section_time $SECTION_START
   echo ""
   cat /tmp/xml_create_registered.out
@@ -22,7 +20,7 @@ else
   section_time $SECTION_START
   echo ""
   cat /tmp/xml_create_registered.out
-  echo "   Run: python3 scripts/check_xml_create_registered.py"
+  echo "   Run: python3 scripts/check_source_rules.py --rule xml-create-registered"
   EXIT_CODE=1
 fi
 
@@ -31,4 +29,4 @@ echo ""
   return $EXIT_CODE
 }
 
-QC_TRIGGER_qc_xml_create_registered='^src/|^scripts/check_xml_create_registered\.py$'
+QC_TRIGGER_qc_xml_create_registered='^src/|^ui_xml/|^scripts/check_source_rules\.py$'

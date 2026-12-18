@@ -1,0 +1,21 @@
+# Creator 5 Pro on Z-Mod 1.7.5: the console of CALIBRATE_EXTRUDERS T0=1 T1=1 T2=0 T3=1 as
+# zmod_color.py cmd_T_CALIBRATE_EXTRUDERS prints it (respond_info lines carry the '// ' framing),
+# with the positions from the printer's /usr/data/firmwareRes/config/extruder.json. T2 is left
+# out, so its summary line repeats the position the file already held.
+// Starting automatic extruder calibration...
+// [CALIB] TS: ...
+// 1: center=(27.4512, 213.6021) Z=-1.6010
+// 2: center=(27.4480, 213.5984) Z=-1.5990
+// [CALIB] TS: X=27.4480 Y=213.5984 Z=-1.5990
+// [CALIB] T0: ...
+// [CALIB] T0: X=14.816852 Y=213.866394 Z=1.751736
+// [CALIB] T1: ...
+// [CALIB] T1: X=14.890363 Y=213.422256 Z=1.594444
+// [CALIB] T2: Skipped (parameter T2=0)
+// [CALIB] T3: ...
+// [CALIB] T3: X=15.059766 Y=213.420853 Z=1.753472
+// Calibration complete.
+// T0: X=14.816852 Y=213.866394 Z=1.751736
+// T1: X=14.890363 Y=213.422256 Z=1.594444
+// T2: X=14.928038 Y=213.516876 Z=1.562153
+// T3: X=15.059766 Y=213.420853 Z=1.753472

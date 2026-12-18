@@ -31,7 +31,7 @@ void AmsState::set_dryer_mirror_unit(int unit) {
 void AmsState::sync_dryer_from_backend() {
     assert_main_thread();
 
-    auto* backend = get_backend(0);
+    auto* backend = get_backend();
     if (!backend) {
         lv_subject_set_int(&dryer_supported_, 0);
         lv_subject_set_int(&dryer_active_, 0);
@@ -65,7 +65,7 @@ void AmsState::adjust_modal_temp(int delta_c) {
 
     float min_temp = static_cast<float>(kMinDryerTempC);
     float max_temp = static_cast<float>(kMaxDryerTempC);
-    auto* backend = get_backend(0);
+    auto* backend = get_backend();
     if (backend) {
         DryerInfo dryer = helix::dryer_info(*backend, dryer_mirror_unit_);
         min_temp = dryer.min_temp_c;
@@ -84,7 +84,7 @@ void AmsState::adjust_modal_duration(int delta_min) {
     assert_main_thread();
 
     int max_duration = kMaxDryerDurationMin;
-    auto* backend = get_backend(0);
+    auto* backend = get_backend();
     if (backend) {
         DryerInfo dryer = helix::dryer_info(*backend, dryer_mirror_unit_);
         max_duration = dryer.max_duration_min;

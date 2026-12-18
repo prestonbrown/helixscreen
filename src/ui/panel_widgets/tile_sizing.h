@@ -144,6 +144,13 @@ class TileSizing {
     void publish_instance_subject(SubjectManager& owner, lv_subject_t* subject, const char* prop,
                                   const char* suffix);
 
+    /// The icon is content with a least height of its own, which it publishes
+    /// to prop tile_icon_min_h_subject (an int, px; 0 for none). A verdict
+    /// whose label would leave the icon less than that drops the label
+    /// (yield_label_to_icon). Call from the widget's constructor, before the
+    /// component is parsed.
+    void follow_icon_min_height();
+
     const std::string& icon_subject_name() const {
         return icon_name_;
     }
@@ -190,8 +197,11 @@ class TileSizing {
     helix::Subject direction_subject_{};
     helix::Subject show_target_subject_{};
     helix::Subject drawn_rung_subject_{};
+    helix::Subject icon_min_h_subject_{};
+    bool follows_icon_min_h_ = false;
     SubjectManager subjects_;
     ObserverGuard label_setting_observer_;
+    ObserverGuard icon_min_h_observer_;
 };
 
 } // namespace helix

@@ -17,6 +17,7 @@
 #include "ams_unit_shell.h"
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
 
 namespace helix::ui::tray {
@@ -28,7 +29,9 @@ inline constexpr float kDepthRise = 0.09f;         // back edges rise this share
 inline constexpr float kSpoolFloorGap = 2.0f;      // flange bottom above the floor's front edge
 inline constexpr float kLidGap = 1.0f;             // lid crest above the spool tops
 inline constexpr float kSpoolWidth = 0.294f;       // flange-to-flange width / spool size
-inline constexpr float kPitchClearance = 16.0f;    // free space between neighbouring spools
+// Lane pitch over flange-to-flange width: an AMS, ACE Pro or QIDI Box stands its
+// 67 mm wide spools about 90 mm apart.
+inline constexpr float kPackedPitch = 1.35f;
 
 struct PointF {
     float x = 0;
@@ -43,13 +46,19 @@ struct TrayBox {
 
 float box_depth(float spool_size);
 float box_rise(float depth);
-/// Slot pitch for a spool size: its footprint, half the lid-cap tuck, and the clearance.
+/// Slot pitch for a spool size: the spool's width at the real units' packing, so
+/// neighbouring flanges overlap in the drawing as they do in a photo.
 float spool_pitch(float spool_size);
+/// Front-plane distance from an end spool's centre to the unit's end: the spool's half
+/// width plus the shell's clearance, or a flange's depth for the generic box.
+float end_cap_width(const UnitShell* shell, float spool_size);
 PointF proj(const TrayBox& b, float x, float y, float z);
+/// Drawn width of a unit of @p lanes spools of @p spool_size: the pitches between its
+/// lanes, a generic end cap each side and the right side face.
+float unit_width(int lanes, float spool_size);
+/// The largest spool size, at most @p max_size, whose unit of @p lanes fits @p width.
+int32_t fit_spool_size(float width, int lanes, int32_t max_size);
 
-/// Front-plane distance from an end spool's centre to the unit's end: it clears only the
-/// flange, and never more than half the lane pitch, so a squeezed row stays in its container.
-float cap_width(const UnitShell& shell, float spool_size, float pitch);
 /// Point @p i of the body's top edge, on the side plane at @p x.
 PointF cheek_point(const TrayBox& b, const UnitShell& shell, float spool_size, float x, int i);
 /// The screen box of one front part, for the lane at front-plane @p lane_x (ignored unless
@@ -59,6 +68,11 @@ void front_part_box(const TrayBox& b, const FrontPart& part, float spool_size, f
 /// @p n points of a unit's real lid profile at plane @p x, front to back.
 void shell_cap_polyline(const TrayBox& b, const UnitShell& shell, float spool_size, float x,
                         PointF* out, int n);
+/// Sample @p i of @p n of a unit's lid profile, front to back: its depth share and height.
+ProfilePoint shell_cap_sample(const UnitShell& shell, int i, int n);
+/// The samples (of @p n) where the lid's flat top starts and ends, front to back, judged by the
+/// profile's height: on screen the back of a level top stands higher than its front.
+bool shell_lid_top_run(const UnitShell& shell, int n, int& first, int& last);
 /// Where the body's top edge lies under @p upper, a point of the lid's end at plane @p x.
 PointF cheek_under(const TrayBox& b, const UnitShell& shell, float spool_size, float x,
                    PointF upper);
@@ -67,6 +81,16 @@ struct TrayFaces {
     PointF back_wall[4], floor[4], left_wall[4], front[4], right_side[4];
 };
 TrayFaces tray_faces(const TrayBox& b);
+
+/// One edge of the tray box, between two of its corners.
+struct Edge {
+    PointF a, b;
+};
+/// The edges that stand in front of the spools: the front face, the right side and the back's
+/// right corner.
+std::array<Edge, 7> near_edges(const TrayFaces& f);
+/// The far wall's top and floor edges, which run behind the leftmost spool.
+std::array<Edge, 2> far_edges(const TrayFaces& f);
 
 /// Front-plane centre y of a spool standing on the floor.
 float spool_front_cy(const TrayBox& b, float flange_ry);
@@ -90,11 +114,33 @@ float unit_top_y(const TrayBox& b, float lid_h, bool has_lid);
 PointF lane_badge_origin(const TrayBox& b, float lane_x, float lane_half, float badge_w,
                          float badge_h, float inset);
 
+/// A lane's number badge beside the drawn mark at its outlet (a sensor block over the port):
+/// the badge's top-left before its transform, and the scale its centered transform takes.
+struct BadgeBesideMark {
+    PointF origin;
+    float scale = 1.0f;
+    /// False where the room beside the mark holds the badge only narrower than the least width
+    /// asked: the caller stands it elsewhere rather than draw a sliver or nothing.
+    bool fits = true;
+};
+/// The badge, @p badge_w by @p badge_h, drawn @p gap right of the mark's right edge
+/// @p mark_right, its middle level with the mark's (@p mark_mid_y), at the largest scale up to
+/// @p max_scale that keeps it @p gap short of @p right_limit: the next lane's mark, or the
+/// drawing's right end. It fits where it is drawn at least @p min_w wide, and wider than 0.
+BadgeBesideMark badge_beside_mark(float mark_right, float mark_mid_y, float badge_w, float badge_h,
+                                  float gap, float right_limit, float max_scale = 1.0f,
+                                  float min_w = 0.0f);
+
 /// Left edge of the environment pill that stands against the box's right end:
 /// the box's back-right corner, where its right side face ends.
 float pill_left_x(const TrayBox& b);
 /// The same, moved right as far as needed to stand clear of @p clear_of.
 float pill_left_x(const TrayBox& b, float clear_of);
+
+/// Dots every @p step px along the polyline @p pts (@p n points), the spacing carried
+/// across its corners, each rounded to a whole pixel. Writes at most @p max and
+/// returns the count.
+int leader_dots(const PointF* pts, int n, float step, PointF* out, int max);
 
 enum class LidMode : uint8_t { None, Unit, PerLane };
 /// Any climate data gets glass: a unit reading or a dryer covers the row, per-lane

@@ -29,9 +29,7 @@ setup() {
     export HELIX_STATE_ROOT_HOME="$BATS_TEST_TMPDIR/root/.helixscreen"
 }
 
-# ============================================================================
 # Sentinel helpers
-# ============================================================================
 
 @test "_uninstalling_sentinel_paths is defined" {
     type _uninstalling_sentinel_paths >/dev/null 2>&1
@@ -90,9 +88,7 @@ setup() {
     [ -f "$parent/.helixscreen/.uninstalling" ]
 }
 
-# ============================================================================
 # Order-of-operations: moonraker section gone BEFORE install dir
-# ============================================================================
 
 @test "bundle main(): _drop_uninstalling_sentinel runs before remove_installation" {
     # Source-level assertion: the sentinel drop must precede the install-dir
@@ -159,9 +155,7 @@ setup() {
     [ "$sentinel_line" -lt "$rm_line" ]
 }
 
-# ============================================================================
 # Sentinel-aware update.service template
-# ============================================================================
 
 @test "helixscreen-update.service template has .uninstalling guard" {
     grep -q "/var/lib/helixscreen/.uninstalling" \
@@ -170,9 +164,7 @@ setup() {
         "$WORKTREE_ROOT/config/helixscreen-update.service"
 }
 
-# ============================================================================
 # Self-delete guards
-# ============================================================================
 
 @test "uninstall.sh defines guard_self_delete" {
     type guard_self_delete >/dev/null 2>&1
@@ -231,9 +223,7 @@ setup() {
     echo "$output" | grep -qi "Refusing to run"
 }
 
-# ============================================================================
 # Sentinel sweep — file is actually removed, not just the parent dir
-# ============================================================================
 
 @test "_sweep_uninstalling_sentinel removes the sentinel file" {
     local parent="$BATS_TEST_TMPDIR/opt"
@@ -259,9 +249,7 @@ setup() {
     echo "$output" | grep -q "^$BATS_TEST_TMPDIR/var/lib/helixscreen/.uninstalling$"
 }
 
-# ============================================================================
 # Determinism: every consumer builds its own bundle, and they must agree byte for byte
-# ============================================================================
 
 @test "bundle-uninstaller.sh regenerates identical output (idempotent)" {
     local regen="$BATS_TEST_TMPDIR/uninstall-regen.sh"
@@ -273,4 +261,25 @@ setup() {
     local regen="$BATS_TEST_TMPDIR/install-regen.sh"
     "$WORKTREE_ROOT/scripts/bundle-installer.sh" -o "$regen"
     diff "$INSTALL_BUNDLE" "$regen"
+}
+
+@test "bundle-installer.sh with one pins file regenerates identical output, pins included" {
+    local pins="$BATS_TEST_TMPDIR/pins.txt" a="$BATS_TEST_TMPDIR/a.sh" b="$BATS_TEST_TMPDIR/b.sh"
+    printf 'pi %s\nmips %s\n' "$(printf 'a%.0s' $(seq 64))" "$(printf 'b%.0s' $(seq 64))" > "$pins"
+    HELIX_VERIFY_PINS="$pins" "$WORKTREE_ROOT/scripts/bundle-installer.sh" -o "$a"
+    HELIX_VERIFY_PINS="$pins" "$WORKTREE_ROOT/scripts/bundle-installer.sh" -o "$b"
+    diff "$a" "$b"
+    grep -q "mips) echo \"$(printf 'b%.0s' $(seq 64))\" ;;" "$a"
+    # The generated table comes after signature.sh's empty one, so it is the one that runs.
+    [ "$(grep -c '^_helix_verify_pin() {$' "$a")" -eq 2 ]
+    [ "$(grep -n '^_helix_verify_pin() {$' "$a" | tail -1 | cut -d: -f1)" -gt \
+        "$(grep -n '^# Module: signature.sh' "$a" | cut -d: -f1)" ]
+}
+
+@test "bundle-installer.sh refuses a malformed pins file rather than drop a platform" {
+    local pins="$BATS_TEST_TMPDIR/pins.txt"
+    printf 'pi deadbeef\n' > "$pins"
+    run env HELIX_VERIFY_PINS="$pins" "$WORKTREE_ROOT/scripts/bundle-installer.sh" -o "$BATS_TEST_TMPDIR/x.sh"
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"malformed pin line 1"* ]]
 }

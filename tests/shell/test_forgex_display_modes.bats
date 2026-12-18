@@ -1055,8 +1055,8 @@ EOF
 # --- uninstall must put the display mode back where it was ---
 
 @test "uninstall restores the display mode the printer arrived with (FEATHER)" {
-    # Regression guard: uninstall_forgex used to hardcode a restore to GUPPY.
-    # Now that 1.4.2 defaults to FEATHER, that would leave an uninstalled
+    # Guard: uninstall_forgex must not hardcode a restore to GUPPY. With 1.4.2
+    # defaulting to FEATHER, that would leave an uninstalled
     # printer on a mode it never had.
     write_variables_cfg FEATHER
     configure_forgex_display
@@ -1113,9 +1113,9 @@ EOF
 
 @test "uninstall_forgex restores the display once per run (stacked callers)" {
     # The armed uninstall and both generic restore paths all call
-    # uninstall_forgex in one process. The second call used to find the record
-    # consumed, fall back to GUPPY, and rewrite a still-HEADLESS rig to a mode
-    # it never had -- the HEADLESS-arrival defect reintroduced by stacking.
+    # uninstall_forgex in one process. A second call finds the record
+    # consumed and must not fall back to GUPPY: that rewrites a still-HEADLESS
+    # rig to a mode it never had.
     write_variables_cfg HEADLESS
     printf 'HEADLESS\n' > "$PREV_DISPLAY_F"
 

@@ -3,6 +3,9 @@
 
 #pragma once
 
+#include <string>
+#include <vector>
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -13,16 +16,18 @@ extern "C" {
  * @file ui_system_path_canvas.h
  * @brief System path visualization widget for multi-unit AMS overview panel
  *
- * Draws a schematic "system path" showing unit outputs converging through
- * a combiner/hub to a single toolhead. Each unit is represented by an
- * entry point at the top, with lines converging to a central combiner box,
- * then a single output line to the nozzle.
+ * Draws a schematic "system path" from each unit to the toolhead(s) it feeds.
+ * Each unit card stands for the merge of its own lanes, so one line leaves
+ * it. A hub box is drawn only where two or more lines enter one nozzle: one
+ * box at that junction, one line out to the nozzle (nozzle_feed()).
  *
  * Visual layout (vertical, top to bottom):
  *   - Entry points at top (one per unit, under its unit card)
- *   - Lines from each unit converging toward center_x
- *   - Hub box labeled "Hub"
- *   - Single output line down from hub
+ *   - Lines from each unit toward the nozzle it feeds
+ *   - A hub box ("HUB", with the buffer's mini meter when the hub carries the
+ *     buffer) where two or more lines meet
+ *   - The output line down to the nozzle, with a box holding the buffer's meter
+ *     on a lone line that has one
  *   - Simplified nozzle icon at bottom
  *
  * The tubes and sensor bands are planned into the same route plan as the
@@ -59,11 +64,11 @@ lv_obj_t* ui_system_path_canvas_create(lv_obj_t* parent);
 void ui_system_path_canvas_set_unit_count(lv_obj_t* obj, int count);
 
 /**
- * @brief Set the X centre of a unit's entry stem
+ * @brief Set the X center of a unit's entry stem
  *
  * @param obj The system_path_canvas widget
  * @param unit_index Unit index (0-7)
- * @param center_x Unit card centre, in pixels relative to this canvas's left edge
+ * @param center_x Unit card center, in pixels relative to this canvas's left edge
  *
  * The caller MUST re-push this whenever the unit-card row scrolls: that row is an
  * independently scrollable container, so an anchor sampled once goes stale and
@@ -155,7 +160,10 @@ void ui_system_path_canvas_set_unit_hub_sensor(lv_obj_t* obj, int unit_index, bo
  * @param obj The system_path_canvas widget
  * @param has_toolhead_sensor Whether the system has a toolhead entry sensor
  */
-void ui_system_path_canvas_set_toolhead_sensor(lv_obj_t* obj, bool has_toolhead_sensor);
+/// @p triggered: the sensor reads filament. With nothing on the trunk and the error at the
+/// toolhead, the run into the head fills in the error color (a strand no lane owns).
+void ui_system_path_canvas_set_toolhead_sensor(lv_obj_t* obj, bool has_toolhead_sensor,
+                                               bool triggered = false);
 
 /**
  * @brief Set how far the active filament has reached (a PathSegment value)
@@ -180,33 +188,47 @@ void ui_system_path_canvas_set_unit_lane(lv_obj_t* obj, int unit_index, int segm
                                          uint32_t color);
 
 /**
+ * @brief Set the lane a physical tool holds: how far it reached at that tool (a PathSegment
+ *        value) and its filament color (0xRRGGBB)
+ *
+ * A tool other than the active one draws its line in this color once that reading reaches
+ * its toolhead, so a parked, loaded tool still shows its filament.
+ */
+namespace helix::ui {
+void ui_system_path_canvas_set_tool_lane(lv_obj_t* obj, int tool_index, int segment,
+                                         uint32_t color);
+} // namespace helix::ui
+
+/**
  * @brief Set the buffer on the output line (single-toolhead layout)
  *
- * A box between the hub and the nozzle, drawn with the label and tint the unit
- * view's buffer box has: BufferBoxState::label and ::fault of
- * ams_detail_buffer_box(info, -1).
+ * Drawn as the meter the unit view's hub carries, from ams_detail_buffer_box(info, -1).
+ * With two or more units it sits in the combiner's box; with one, in a box of its own on
+ * the output line.
  *
  * @param obj The system_path_canvas widget
  * @param present Whether the system reading has a buffer
  * @param fault Severity: -1 untinted, 0 neutral, 1 warning, 2 danger
- * @param label Box label ("FPS", "BUF")
+ * @param position Where it sits on its travel, buffer_meter_position()
  */
 namespace helix::ui {
-void ui_system_path_canvas_set_buffer(lv_obj_t* obj, bool present, int fault, const char* label);
+void ui_system_path_canvas_set_buffer(lv_obj_t* obj, bool present, int fault, float position);
 
 /**
  * @brief Set a unit's hub and the buffer under it (several-toolhead layout)
  *
- * Units given the same non-zero @p hub_group draw one hub box where their
- * lanes join; 0 is a unit on a hub of its own. The buffer box under a shared
- * hub is the one set on its lowest unit.
+ * Units given the same non-zero @p hub_group are on one physical hub; 0 is a
+ * unit on a hub of its own. Every line into one nozzle meets in one box, so a
+ * shared hub is drawn as that box. The buffer is drawn in the junction's hub
+ * box when the lowest unit there with a buffer has one, or as a box on the
+ * line of a unit that feeds its nozzle alone.
  *
  * @param present Whether the hub has a buffer
  * @param fault Severity as in ui_system_path_canvas_set_buffer()
- * @param label Box label
+ * @param position As in ui_system_path_canvas_set_buffer()
  */
 void ui_system_path_canvas_set_unit_hub(lv_obj_t* obj, int unit_index, int hub_group, bool present,
-                                        int fault, const char* label);
+                                        int fault, float position);
 } // namespace helix::ui
 
 /**
@@ -222,7 +244,7 @@ void ui_system_path_canvas_set_unit_hub(lv_obj_t* obj, int unit_index, int hub_g
  * @param first_tool First tool index for this unit (e.g., 0 for BT, 4 for OpenAMS)
  */
 void ui_system_path_canvas_set_unit_tools(lv_obj_t* obj, int unit_index, int tool_count,
-                                          int first_tool, int hub_lanes = 0);
+                                          int first_tool);
 
 /**
  * @brief Mark a unit column as a box that is not on the bus
@@ -271,29 +293,32 @@ void ui_system_path_canvas_set_active_tool(lv_obj_t* obj, int tool_index);
 void ui_system_path_canvas_set_current_tool(lv_obj_t* obj, int tool_index);
 
 /**
- * @brief Set virtual tool numbers for badge labels
+ * @brief Set each physical nozzle's toolhead badge
  *
- * Maps physical nozzle positions to AFC virtual tool numbers for display.
- * When set, tool badges show the virtual number (e.g., "T4") instead of
- * the physical position index (e.g., "T1").
- *
- * @param obj The system_path_canvas widget
- * @param numbers Array of virtual tool numbers (one per physical tool)
- * @param count Number of entries in the array
+ * @p badges[i] is nozzle i's, as ams_draw::compute_tool_badge_labels() spells
+ * it; a nozzle at or past @p count is badged as tool i's head.
  */
-void ui_system_path_canvas_set_tool_virtual_numbers(lv_obj_t* obj, const int* numbers, int count);
+void ui_system_path_canvas_set_tool_badges(lv_obj_t* obj, const char* const* badges, int count);
+
+/// Each physical nozzle's Klipper extruder (ToolLayout::physical_to_extruder_name), for the
+/// colors its head is drawn in; a nozzle past the end, or named "", is drawn as the active head.
+void ui_system_path_canvas_set_tool_extruders(lv_obj_t* obj,
+                                              const std::vector<std::string>& extruders);
+
+/// Nozzle @p tool's badge as it will be drawn, copied into @p out (empty past the end).
+void ui_system_path_canvas_get_tool_badge(lv_obj_t* obj, int tool, char* out, size_t out_size);
 
 /**
- * @brief Set the letter prefixed to every toolhead badge number
+ * @brief Who pages the card row when a "+N units" chip is tapped
  *
- * 'T' (the default) means the numbers are AFC per-lane `map` aliases; 'E' means
- * they are Klipper extruder identities. The two disagree on tool changers
- * (#1229), so the letter is what tells the user which one is on screen.
- *
- * @param obj The system_path_canvas widget
- * @param prefix Badge letter; ignored when '\0'
+ * The chip stands over the tubes of the units scrolled off one edge of the card
+ * row; @p cb gets side 0 for the left edge, 1 for the right.
  */
-void ui_system_path_canvas_set_tool_label_prefix(lv_obj_t* obj, char prefix);
+namespace helix::ui {
+void ui_system_path_canvas_set_parked_chip_callback(lv_obj_t* obj,
+                                                    void (*cb)(int side, void* user_data),
+                                                    void* user_data);
+} // namespace helix::ui
 
 /**
  * @brief Force redraw of the path visualization

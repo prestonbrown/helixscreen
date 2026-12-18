@@ -43,21 +43,6 @@ constexpr size_t kMdnsBufferSize = 2048;
 constexpr int kSocketTimeoutMs = 500;
 
 /**
- * @brief Extract display name from a full hostname
- *
- * Removes ".local" suffix if present to get a human-readable name.
- * Example: "voron.local" -> "voron", "printer" -> "printer"
- */
-std::string extract_display_name(const std::string& hostname) {
-    const std::string suffix = ".local";
-    if (hostname.size() > suffix.size() &&
-        hostname.compare(hostname.size() - suffix.size(), suffix.size(), suffix) == 0) {
-        return hostname.substr(0, hostname.size() - suffix.size());
-    }
-    return hostname;
-}
-
-/**
  * @brief Convert IPv4 sockaddr to string
  */
 std::string sockaddr_to_string(const struct sockaddr_in* addr) {
@@ -89,11 +74,7 @@ struct ServiceRecord {
 
     /// Best available display name: TXT "ty" > TXT "product" > hostname
     std::string best_display_name() const {
-        if (!txt.model_name.empty())
-            return txt.model_name;
-        if (!txt.product.empty())
-            return txt.product;
-        return extract_display_name(hostname);
+        return mdns_display_name(txt, hostname);
     }
 };
 
@@ -406,21 +387,10 @@ class MdnsDiscovery::Impl {
         }
 
         // Check if list changed (or if this is the first update)
-        bool changed = false;
         bool first_update = !initial_update_sent_.load();
         {
             std::lock_guard<std::mutex> lock(mutex_);
-
-            if (new_printers.size() != printers_.size()) {
-                changed = true;
-            } else {
-                for (const auto& printer : new_printers) {
-                    if (std::find(printers_.begin(), printers_.end(), printer) == printers_.end()) {
-                        changed = true;
-                        break;
-                    }
-                }
-            }
+            const bool changed = discovered_printers_differ(new_printers, printers_);
 
             // Dispatch if list changed OR if this is the first update (even if empty)
             if (changed || first_update) {
@@ -440,7 +410,7 @@ class MdnsDiscovery::Impl {
     }
 
     /**
-     * @brief Dispatch update to main thread via ui_queue_update()
+     * @brief Dispatch update to main thread via queue_update()
      *
      * Must be called with mutex_ held.
      */
@@ -483,9 +453,7 @@ class MdnsDiscovery::Impl {
     std::map<std::string, std::string> address_cache_; // hostname -> IP
 };
 
-// ============================================================================
 // MdnsDiscovery public interface
-// ============================================================================
 
 MdnsDiscovery::MdnsDiscovery(std::string service_type)
     : impl_(std::make_unique<Impl>(std::move(service_type))) {}

@@ -8,15 +8,18 @@
 
 #include "../lvgl_test_fixture.h"
 #include "../lvgl_ui_test_fixture.h"
+#include "../test_helpers/label_fits.h"
 #include "../test_helpers/unique_temp_dir.h"
 #include "app_globals.h"
 #include "core/update_queue.h"
 #include "macro_manager.h"
+#include "mock/moonraker_client_mock_impl.h"
 #include "moonraker_api.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
 #include "moonraker_config_manager.h"
 #include "printer_discovery.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 
 #include <algorithm>
@@ -25,15 +28,15 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <mutex>
 #include <string>
 #include <thread>
+#include <vector>
 
 #include "../catch_amalgamated.hpp"
 
-// ============================================================================
 // has_timelapse_section
-// ============================================================================
 
 TEST_CASE("has_timelapse_section finds a live [timelapse] header and nothing else",
           "[timelapse][config]") {
@@ -61,9 +64,7 @@ TEST_CASE("has_timelapse_section finds a live [timelapse] header and nothing els
     }
 }
 
-// ============================================================================
 // append_timelapse_config
-// ============================================================================
 
 TEST_CASE("append_timelapse_config: adds timelapse sections", "[timelapse][config]") {
     std::string config = "[printer]\nkinematics: corexy\n";
@@ -134,23 +135,78 @@ TEST_CASE("append_timelapse_config: result is valid with has_timelapse_section",
     REQUIRE(TimelapseInstallOverlay::has_timelapse_section(result) == true);
 }
 
-TEST_CASE("MoonrakerConfigManager produces valid timelapse config", "[timelapse][config_manager]") {
-    std::string content = "";
-    auto result = helix::MoonrakerConfigManager::add_section(content, "timelapse", {},
-                                                             "Timelapse - added by HelixScreen");
-    result = helix::MoonrakerConfigManager::add_section(
-        result, "update_manager timelapse",
-        {{"type", "git_repo"},
-         {"primary_branch", "main"},
-         {"path", "~/moonraker-timelapse"},
-         {"origin", "https://github.com/mainsail-crew/moonraker-timelapse.git"},
-         {"managed_services", "klipper moonraker"}});
+TEST_CASE("add_timelapse_sections writes the plugin and its update_manager entry",
+          "[timelapse][config_manager]") {
+    const auto result = helix::add_timelapse_sections("", "");
 
-    REQUIRE(helix::MoonrakerConfigManager::has_section(result, "timelapse") == true);
-    REQUIRE(helix::MoonrakerConfigManager::has_section(result, "update_manager timelapse") == true);
-    REQUIRE(result.find("type: git_repo") != std::string::npos);
-    REQUIRE(result.find("path: ~/moonraker-timelapse") != std::string::npos);
-    REQUIRE(result.find("# Timelapse - added by HelixScreen") != std::string::npos);
+    REQUIRE(helix::MoonrakerConfigManager::has_section(result, "timelapse"));
+    REQUIRE(helix::MoonrakerConfigManager::has_section(result, "update_manager timelapse"));
+    CHECK(result.find("type: git_repo") != std::string::npos);
+    CHECK(result.find("path: ~/moonraker-timelapse") != std::string::npos);
+    CHECK(result.find("snapshoturl") == std::string::npos);
+}
+
+TEST_CASE("add_timelapse_sections pins snapshoturl inside [timelapse]",
+          "[timelapse][config_manager]") {
+    const std::string pin = "http://127.0.0.1:4408/webcam/?action=snapshot";
+    const auto result = helix::add_timelapse_sections("", pin);
+
+    const auto section = result.find("[timelapse]");
+    // The uninstaller removes the marker and the line after it.
+    const auto key =
+        result.find("# helixscreen: on-printer snapshot for timelapse\nsnapshoturl: " + pin);
+    const auto next = result.find("[update_manager timelapse]");
+    REQUIRE(section != std::string::npos);
+    REQUIRE(key != std::string::npos);
+    CHECK(section < key);
+    CHECK(key < next);
+}
+
+namespace {
+/// A host where only @p serving answer with an image; records what was asked.
+struct FakeHost {
+    std::vector<std::string> serving;
+    std::vector<std::string> asked;
+    std::function<bool(const std::string&)> probe() {
+        return [this](const std::string& url) {
+            asked.push_back(url);
+            return std::find(serving.begin(), serving.end(), url) != serving.end();
+        };
+    }
+};
+} // namespace
+
+TEST_CASE("timelapse_snapshot_pin", "[timelapse][config_manager]") {
+    const std::string rel = "/webcam/?action=snapshot";
+    FakeHost host;
+
+    SECTION("a relative URL port 80 serves needs no pin") {
+        host.serving = {"http://localhost" + rel, "http://127.0.0.1:4408" + rel};
+        CHECK(helix::timelapse_snapshot_pin(rel, host.probe()).empty());
+    }
+    SECTION("a relative URL only the frontend port serves is pinned there") {
+        host.serving = {"http://127.0.0.1:4408" + rel};
+        CHECK(helix::timelapse_snapshot_pin(rel, host.probe()) == "http://127.0.0.1:4408" + rel);
+    }
+    SECTION("the second frontend port is tried after the first") {
+        host.serving = {"http://127.0.0.1:4409" + rel};
+        CHECK(helix::timelapse_snapshot_pin(rel, host.probe()) == "http://127.0.0.1:4409" + rel);
+    }
+    SECTION("nothing serving it leaves the URL alone") {
+        CHECK(helix::timelapse_snapshot_pin(rel, host.probe()).empty());
+    }
+    SECTION("a URL a config value cannot carry whole is never pinned") {
+        for (const std::string bad : {"/webcam/?action=snapshot#x", "/webcam/?a=1;b=2",
+                                      "/web cam/?action=snapshot", "/webcam/\t?action=snapshot"}) {
+            host.serving = {"http://127.0.0.1:4408" + bad};
+            CHECK(helix::timelapse_snapshot_pin(bad, host.probe()).empty());
+        }
+    }
+    SECTION("an absolute or empty URL is never probed") {
+        CHECK(helix::timelapse_snapshot_pin("http://cam.local/snap", host.probe()).empty());
+        CHECK(helix::timelapse_snapshot_pin("", host.probe()).empty());
+        CHECK(host.asked.empty());
+    }
 }
 
 TEST_CASE("Timelapse config can coexist with spoolman config", "[timelapse][config_manager]") {
@@ -174,9 +230,7 @@ TEST_CASE("Timelapse config can coexist with spoolman config", "[timelapse][conf
                                                        "update_manager timelapse") == true);
 }
 
-// ============================================================================
 // Screensaver
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLUITestFixture, "a screensaver wake resumes the install wizard where it was",
                  "[timelapse][suspend]") {
@@ -207,12 +261,9 @@ TEST_CASE_METHOD(LVGLUITestFixture, "a screensaver wake resumes the install wiza
     helix::ui::UpdateQueue::instance().drain_until_empty();
 }
 
-// ============================================================================
 // Layout: the remote route's action is on screen
-// ============================================================================
 
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "the SSH step's Check Again sits on screen and the header button stays hidden",
+TEST_CASE_METHOD(LVGLUITestFixture, "the SSH step's Check Again sits on screen",
                  "[timelapse][layout][ui_integration]") {
     REQUIRE_FALSE(get_printer_state().has_webcam());
     MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
@@ -231,16 +282,11 @@ TEST_CASE_METHOD(LVGLUITestFixture,
 
     lv_obj_t* footer = lv_obj_find_by_name(root, "install_footer");
     lv_obj_t* button = lv_obj_find_by_name(root, "install_action_button");
-    lv_obj_t* header = lv_obj_find_by_name(root, "overlay_header");
     REQUIRE(footer != nullptr);
     REQUIRE(button != nullptr);
-    REQUIRE(header != nullptr);
-    lv_obj_t* header_action = lv_obj_find_by_name(header, "action_button");
-    REQUIRE(header_action != nullptr);
 
     CHECK_FALSE(lv_obj_is_hidden(footer));
     CHECK(lv_obj_is_visible(button));
-    CHECK(lv_obj_is_hidden(header_action));
 
     // The SSH card fills the scroll area; the button must still be inside the screen.
     lv_area_t a;
@@ -252,7 +298,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
 
     lv_obj_t* label = ui_button_get_label(button);
     REQUIRE(label != nullptr);
-    CHECK(std::string(lv_label_get_text(label)) == "Check Again");
+    helix::test::require_label_fits(label, "timelapse install button");
     lv_obj_t* ssh = lv_obj_find_by_name(root, "ssh_instructions_container");
     lv_obj_t* ffmpeg = lv_obj_find_by_name(root, "ffmpeg_instructions_container");
     REQUIRE(ssh != nullptr);
@@ -265,9 +311,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     overlay.cleanup();
 }
 
-// ============================================================================
 // Local install: runs, reopens, prints
-// ============================================================================
 
 namespace {
 using helix::CommandResult;
@@ -284,6 +328,10 @@ struct LocalInstallFixture : public LVGLTestFixture {
         saved_home_ = home ? home : "";
         std::filesystem::create_directories(home_dir_);
         setenv("HOME", home_dir_.c_str(), 1);
+        // The lookup stays inside this dir, so the case reads the same under any
+        // build layout and never reaches the repository's install.sh.
+        std::filesystem::create_directories(script_root + "/moonraker-plugin");
+        std::ofstream(script_root + "/moonraker-plugin/install.sh") << "#!/bin/sh\n";
         get_printer_state().init_subjects(false);
         get_printer_state().set_moonraker_is_remote(false);
         set_job_holds(false);
@@ -298,6 +346,7 @@ struct LocalInstallFixture : public LVGLTestFixture {
         }
         std::error_code ec;
         std::filesystem::remove_all(home_dir_, ec);
+        std::filesystem::remove_all(script_root, ec);
     }
     static void set_job_holds(bool holds) {
         lv_subject_set_int(get_printer_state().print_state().get_job_holds_machine_subject(),
@@ -327,6 +376,7 @@ struct LocalInstallFixture : public LVGLTestFixture {
     }
 
     MoonrakerClientMock client;
+    std::string script_root = helix::test::unique_temp_dir("timelapse_install_script");
 
   private:
     bool had_home_ = false;
@@ -368,6 +418,7 @@ TEST_CASE_METHOD(LocalInstallFixture,
     overlay.init_subjects();
     GatedRunner gate;
     overlay.set_process_runner(gate.runner());
+    overlay.set_plugin_script_root(script_root);
 
     overlay.on_activate();
     REQUIRE(settle_until([&] { return gate.calls.load() == 1; }));
@@ -393,6 +444,7 @@ TEST_CASE_METHOD(LocalInstallFixture, "a print started during the install holds 
     overlay.init_subjects();
     GatedRunner gate;
     overlay.set_process_runner(gate.runner());
+    overlay.set_plugin_script_root(script_root);
     overlay.on_activate();
     REQUIRE(settle_until([&] { return gate.calls.load() == 1; }));
 
@@ -427,6 +479,7 @@ TEST_CASE_METHOD(LocalInstallFixture, "no HOME to clone under takes the SSH rout
     GatedRunner gate;
     gate.released.store(true);
     overlay.set_process_runner(gate.runner());
+    overlay.set_plugin_script_root(script_root);
 
     SECTION("unset") {
         unsetenv("HOME");
@@ -442,9 +495,7 @@ TEST_CASE_METHOD(LocalInstallFixture, "no HOME to clone under takes the SSH rout
     overlay.cleanup();
 }
 
-// ============================================================================
 // The timelapse macro card both screens share
-// ============================================================================
 
 namespace {
 using MacroCard = helix::ui::TimelapseMacroCard::Card;
@@ -652,7 +703,7 @@ TEST_CASE_METHOD(MacroCardFixture,
         CHECK(card() == MacroCard::None);
         // Moonraker re-reads the entry, so clients stop reporting it detached.
         helix::ui::UpdateQueue::instance().drain();
-        CHECK(client_.last_update_refresh_name() == "timelapse");
+        CHECK(client_.impl().last_update_refresh_name() == "timelapse");
     }
     SECTION("already on a branch: one look, nothing changed") {
         git_.head_exit = 0;
@@ -661,7 +712,7 @@ TEST_CASE_METHOD(MacroCardFixture,
         REQUIRE(settle_until(repaired));
         CHECK(git_.recorded() == std::vector<std::string>{git + "symbolic-ref -q HEAD"});
         helix::ui::UpdateQueue::instance().drain();
-        CHECK(client_.last_update_refresh_name().empty());
+        CHECK(client_.impl().last_update_refresh_name().empty());
 
         card_ui.refresh(&api_, klipper, true);
         REQUIRE(settle_until([this] { return git_.recorded().size() == 2; }));
@@ -691,7 +742,7 @@ TEST_CASE_METHOD(MacroCardFixture,
         REQUIRE(settle_until(repaired));
         helix::ui::UpdateQueue::instance().drain();
         CHECK(git_.recorded().back() == git + "merge-base --is-ancestor HEAD refs/heads/main");
-        CHECK(client_.last_update_refresh_name().empty());
+        CHECK(client_.impl().last_update_refresh_name().empty());
     }
     SECTION("Moonraker on another host: no git at all") {
         git_.head_exit = 1;

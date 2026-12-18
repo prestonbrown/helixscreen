@@ -7,6 +7,16 @@
 
       <p v-if="missing" class="empty-state">No report for {{ week }}</p>
       <template v-else>
+        <DashSection v-if="report?.usage" title="Usage" :loading="loading" :error="error">
+          <UsageDigestCard :digest="report.usage" />
+        </DashSection>
+        <DashSection v-if="report?.friction || report?.friction_skipped" title="Friction" :loading="loading" :error="error">
+          <FrictionDigestCard v-if="report.friction" :digest="report.friction" />
+          <p v-else class="empty-state">Friction {{ report.friction_skipped }}.</p>
+        </DashSection>
+        <DashSection v-if="report?.releases?.length" title="Releases against the stable before each" :loading="loading" :error="error">
+          <ReleaseCallsTable v-for="c in report.releases" :key="c.version" :comparison="c" source-note="As the weekly run read it." />
+        </DashSection>
         <HealthReportBody :data="report?.health ?? null" :loading="loading" :error="error" />
 
         <DashSection title="Findings" :loading="loading" :error="error">
@@ -73,6 +83,9 @@ import AppLayout from '@/components/AppLayout.vue'
 import ChartCaption from '@/components/ChartCaption.vue'
 import DashSection from '@/components/DashSection.vue'
 import HealthReportBody from '@/components/HealthReportBody.vue'
+import ReleaseCallsTable from '@/components/ReleaseCallsTable.vue'
+import UsageDigestCard from '@/components/UsageDigestCard.vue'
+import FrictionDigestCard from '@/components/FrictionDigestCard.vue'
 import NoData from '@/components/NoData.vue'
 import { useLoaded } from '@/composables/useLoaded'
 import { api } from '@/services/api'

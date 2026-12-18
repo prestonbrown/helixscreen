@@ -83,6 +83,11 @@ enum class SweepAxis {
 [[nodiscard]] std::optional<std::string> accel_chip_for_sweep(const ResonanceTesterConfig& cfg,
                                                               SweepAxis axis);
 
+/// The accelerometer chip(s) the X and Y shaper sweeps record with, for the
+/// calibration intro: one name, or "X: chip, Y: chip" when the axes differ. Empty
+/// when [resonance_tester] names no chip (accel_chip_for_sweep for X and Y).
+[[nodiscard]] std::string accel_chips_label(const ResonanceTesterConfig& cfg);
+
 /// The ramp Klipper sweeps: the window floored and ceiled as
 /// test_belt_resonance sends it, else the config's range; the config's rate.
 /// nullopt when the result is not SweepPlan::valid().
@@ -165,6 +170,11 @@ class IAccelBatchSource {
 /// when RuntimeConfig::should_mock_moonraker(), else klippy's dump endpoint
 /// through an unchanged BeltStreamClient.
 [[nodiscard]] std::unique_ptr<IAccelBatchSource> make_accel_batch_source(const SweepPlan& plan);
+
+/// The source Belt Tension's pluck mode listens on: the mock printer's scripted pluck
+/// session (MockPluckBatchSource) when RuntimeConfig::should_mock_moonraker(), else
+/// klippy's dump endpoint through an unchanged BeltStreamClient.
+[[nodiscard]] std::unique_ptr<IAccelBatchSource> make_pluck_batch_source();
 
 class LiveSweepPreview {
   public:

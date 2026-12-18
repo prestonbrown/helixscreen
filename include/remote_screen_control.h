@@ -27,6 +27,38 @@ constexpr int kPairFailuresBeforeRotate = 50;
 constexpr size_t kMaxPairedBrowsers = 8;
 /// Header a paired browser presents its token in.
 constexpr const char* kPairHeaderName = "X-Helix-Pair";
+/// The largest request body the screen server reads. The router's header stage
+/// refuses anything larger (request_body_allowed) before libhv stores a byte of it:
+/// the connection gets a 413, or is closed when the body has not arrived with the
+/// headers.
+constexpr size_t kMaxRequestBodyBytes = 32 * 1024;
+/// The ceiling at the header stage for a Web Setup upload route, which streams its
+/// body to a file and holds none of it in memory; each route checks its own,
+/// smaller limit before it accepts a byte.
+constexpr size_t kMaxUploadBytes = 1024 * 1024;
+
+/// The Web Setup upload routes, each a POST whose body streams to a file.
+constexpr const char* kSoundUploadPath = "/setup/api/upload/sound";
+constexpr const char* kIconUploadPath = "/setup/api/upload/icon";
+
+/// Whether a request is one of the upload routes: a POST to exactly one of their
+/// paths. Only these may carry a body over kMaxRequestBodyBytes; any other method or
+/// path, under /setup/api/upload/ or not, keeps the small cap, since libhv buffers a
+/// body that no state handler takes.
+bool is_setup_upload_route(bool is_post, const std::string& path);
+
+/// Whether @p name may go into a Content-Disposition header as a quoted filename: 1 to 255
+/// printable ASCII characters with no '"' or '\\', so it can neither end the quoted
+/// string nor start another header line.
+bool is_safe_attachment_name(const std::string& name);
+
+/// Whether a request's body may be read, judged from its headers alone, whatever
+/// the method or route: a chunked body, or a stated Content-Length over
+/// @p max_bytes, is refused. A POST must also state its length; any other method
+/// may omit it (no body).
+bool request_body_allowed(bool is_post, const std::string& content_length,
+                          const std::string& transfer_encoding,
+                          size_t max_bytes = kMaxRequestBodyBytes);
 
 /// One pointer event from the control page, in served-image pixels, which are the
 /// display's logical coordinates.
@@ -48,15 +80,52 @@ enum class TouchGate {
     MissingHeader,  ///< 403: X-Helix-Touch: 1, which forces a CORS preflight we never answer
     OriginMismatch, ///< 403
     NotPaired,      ///< 401: facing the LAN without a paired browser's token
+    HostNotAllowed, ///< 403: pairing is off and Host is not the printer's own address
 };
+
+/// Whether a request facing the LAN counts as paired for control.
+enum class TouchPairing {
+    Paired,         ///< a paired browser's token, or pairing off and a direct address
+    NotPaired,      ///< pairing on and no paired browser's token
+    HostNotAllowed, ///< pairing off, no token, and Host is a name this device does not own
+};
+
+/// Reason string sent in a HostNotAllowed refusal and in `GET info`.
+constexpr const char* kHostNotAllowedReason = "host_not_allowed";
+
+/// Whether @p host (a Host header, port optional) addresses this device directly: an
+/// IPv4 literal, a bracketed IPv6 literal, `localhost`, or `<first label of
+/// device_hostname>.local`; case-insensitive, a trailing dot allowed. The bare host name
+/// is refused: a single label (`raspberrypi`) resolves through search domains, LLMNR or
+/// NBNS, which an attacker on those paths can answer. A DNS-rebinding page sends its own
+/// domain as Host and can never send one of the accepted forms.
+bool host_addresses_device(const std::string& host, const std::string& device_hostname);
+
+/// Pairing for a request facing the LAN (prestonbrown/helixscreen#2231). A paired
+/// browser's token always counts. With @p pairing_required off, a request without one
+/// counts only when its Host addresses the device directly: pairing is what stops DNS
+/// rebinding, so the Host check takes its place. Forwarding headers never feed it: a
+/// rebound page is same-origin and may set them.
+TouchPairing touch_pairing(bool pairing_required, bool token_paired, const std::string& host,
+                           const std::string& device_hostname);
+
+/// The host a reverse proxy in front of the installer's nginx route says the browser
+/// addressed: the first `X-Forwarded-Host` entry, else the `host=` of the first
+/// `Forwarded` element. Empty unless @p behind_nginx: only then does every request arrive
+/// through that route (the server binds 127.0.0.1), which passes the client's headers on
+/// unchanged. A server facing the LAN takes these headers from anyone, so it ignores them.
+std::string trusted_forwarded_host(bool behind_nginx, const std::string& x_forwarded_host,
+                                   const std::string& forwarded);
 
 /// Whether a touch POST may drive the screen. Pure. @p origin may be empty (a
 /// same-origin request from some browsers); when present its host:port must be
-/// @p host. Pairing is only consulted in @p lan_mode: behind nginx, auth_request
-/// already authenticated the request.
-TouchGate check_touch_request(bool control_allowed, bool lan_mode, const std::string& content_type,
-                              const std::string& x_helix_touch, const std::string& origin,
-                              const std::string& host, bool paired);
+/// @p host or a non-empty @p forwarded_host (from trusted_forwarded_host). @p pairing
+/// (from touch_pairing) is consulted only when @p require_paired: touch and the setup API
+/// ask it in both modes, pairing itself does not.
+TouchGate check_touch_request(bool control_allowed, bool require_paired,
+                              const std::string& content_type, const std::string& x_helix_touch,
+                              const std::string& origin, const std::string& host,
+                              const std::string& forwarded_host, TouchPairing pairing);
 
 /**
  * @brief Pairing for a screen server that faces the LAN.
@@ -81,6 +150,10 @@ class PairingStore {
     /// On Paired, @p token_out is the new browser token.
     PairResult try_pair(const std::string& code, std::string& token_out);
     bool is_paired(const std::string& token);
+    /// Whether @p token is paired, without counting it as used.
+    bool holds(const std::string& token) const;
+    /// Forget one browser, persisted as forget_all() is; false when it was not paired.
+    bool revoke(const std::string& token);
     /// Forget every browser and change the code.
     void forget_all();
     std::string code() const;

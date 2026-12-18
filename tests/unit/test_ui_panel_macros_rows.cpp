@@ -5,6 +5,7 @@
 // and what tapping that row does. Rows are found by walking the list, never by
 // pool or subject index, so these cases hold whatever builds the rows.
 
+#include "ui_modal.h"
 #include "ui_panel_macros.h"
 #include "ui_toast_manager.h"
 #include "ui_utils.h"
@@ -20,6 +21,8 @@
 #include "macro_param_cache.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
+#include "printer_discovery.h"
+#include "printer_network_state.h"
 #include "printer_state.h"
 #include "safety_settings_manager.h"
 #include "settings_manager.h"
@@ -65,7 +68,7 @@ class MacrosRowsFixture : public XMLTestFixture {
         REQUIRE(register_component("macro_card"));
         REQUIRE(register_component("macro_panel"));
         panel.deinit_subjects();
-        panel.init_subjects();
+        panel.ensure_subjects();
         panel.register_callbacks();
     }
 
@@ -211,6 +214,26 @@ TEST_CASE_METHOD(MacrosRowsFixture, "Macros with nothing to show reach the empty
     CHECK(lv_obj_is_hidden(list()));
 }
 
+// On a first connect nav is enabled at the printer.info seed, before the discovery pass
+// completes, so a list built then is empty until the completed pass arrives.
+TEST_CASE_METHOD(MacrosRowsFixture,
+                 "A discovery that completes after nav is enabled fills the Macros list",
+                 "[macros][macros_rows][discovery_owner]") {
+    helix::PrinterState& ps = get_printer_state();
+    lv_subject_set_int(ps.network_state().get_nav_buttons_enabled_subject(), 1);
+    MoonrakerAPIMock live_api{mock_client, ps};
+    set_moonraker_api(&live_api);
+    open({});
+    REQUIRE(labels().empty());
+
+    helix::PrinterDiscovery hw;
+    hw.parse_objects(nlohmann::json{"gcode_macro CLEAN_NOZZLE", "gcode_macro PRINT_START"});
+    ps.set_hardware(hw);
+
+    CHECK(labels() == std::vector<std::string>{shown("CLEAN_NOZZLE"), shown("PRINT_START")});
+    set_moonraker_api(nullptr);
+}
+
 TEST_CASE_METHOD(MacrosRowsFixture, "Tapping a Macros row runs the macro it names",
                  "[macros][macros_rows]") {
     open({"CLEAN_NOZZLE", "LOAD_FILAMENT", "PRINT_START"});
@@ -237,7 +260,7 @@ TEST_CASE_METHOD(MacrosRowsFixture, "Macros edit mode toggles a row and Save hid
     CHECK_FALSE(checked(row_named("LOAD_FILAMENT")));
     CHECK(checked(row_named("PRINT_START")));
 
-    lv_obj_t* save = lv_obj_find_by_name(root, "action_button");
+    lv_obj_t* save = lv_obj_find_by_name(root, "btn_save");
     REQUIRE(save != nullptr);
     lv_obj_send_event(save, LV_EVENT_CLICKED, nullptr);
     settle();
@@ -502,4 +525,36 @@ TEST_CASE_METHOD(MacrosRowsFixture, "A Macros edit toggle survives scrolling its
     settle();
     CHECK_FALSE(checked(row_named(macros[2])));
     CHECK(checked(row_named(macros[3])));
+}
+
+TEST_CASE_METHOD(MacrosRowsFixture,
+                 "A Macros row asks once before running while a print is paused, "
+                 "but never for a print-control macro",
+                 "[macros][macros_rows][held_job]") {
+    open({"CANCEL_PRINT", "CLEAN_NOZZLE"});
+    set_moonraker_api(&mock_api);
+    get_printer_state().update_from_status(
+        {{"print_stats", {{"state", "paused"}, {"filename", "part.gcode"}}}});
+    settle();
+
+    tap(row_named("CLEAN_NOZZLE"));
+    CHECK(toasts.empty());
+    lv_obj_t* dialog = ModalStack::instance().top_dialog();
+    REQUIRE(dialog != nullptr);
+    lv_obj_t* run = lv_obj_find_by_name(dialog, "btn_primary");
+    REQUIRE(run != nullptr);
+    lv_obj_send_event(run, LV_EVENT_CLICKED, nullptr);
+    settle();
+    REQUIRE(toasts.size() == 1);
+    CHECK(toasts[0] == shown("CLEAN_NOZZLE") + " sent");
+    CHECK(ModalStack::instance().top_dialog() == nullptr);
+
+    tap(row_named("CANCEL_PRINT"));
+    CHECK(ModalStack::instance().top_dialog() == nullptr);
+    REQUIRE(toasts.size() == 2);
+    CHECK(toasts[1] == shown("CANCEL_PRINT") + " sent");
+
+    get_printer_state().update_from_status(
+        {{"print_stats", {{"state", "standby"}, {"filename", ""}}}});
+    settle();
 }

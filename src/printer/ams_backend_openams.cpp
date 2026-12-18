@@ -5,7 +5,9 @@
 
 #include "ams_fault_event.h"
 #include "core/update_queue.h"
+#include "dryer_request.h"
 #include "i_moonraker_api.h"
+#include "json_utils.h"
 #include "lane_apply.h"
 #include "lane_source_store.h"
 #include "lane_translation.h"
@@ -35,8 +37,7 @@ constexpr const char* kCancel = openams::kCommandCancel;
 constexpr const char* kReset = openams::kCommandReset;
 
 const json* object_member(const json& object, const char* key) {
-    auto it = object.find(key);
-    return it != object.end() && it->is_object() ? &(*it) : nullptr;
+    return helix::json_util::find_object(object, key);
 }
 
 /// A fault code in plain words; an unfamiliar code reads as the unit's own text.
@@ -74,8 +75,7 @@ bool apply_unit_faults(std::vector<AmsUnit>& units,
 }
 
 std::string string_member(const json& object, const char* key) {
-    auto it = object.find(key);
-    return it != object.end() && it->is_string() ? it->get<std::string>() : std::string();
+    return helix::json_util::read_field<std::string>(object, key).value_or(std::string());
 }
 
 } // namespace
@@ -84,8 +84,8 @@ json AmsBackendOpenAms::required_status_objects(const PrinterDiscovery& hw) {
     json objects = json::object();
     if (hw.mmu_type() == AmsType::OPENAMS) {
         objects[openams::kManagerObject] =
-            json::array({"api_version", "schema", "ready", "commands", "lanes", "units", "groups",
-                         "devices", "lanes_by_fps"});
+            helix::json_util::string_array({"api_version", "schema", "ready", "commands", "lanes",
+                                            "units", "groups", "devices", "lanes_by_fps"});
     }
     return objects;
 }
@@ -98,9 +98,7 @@ AmsBackendOpenAms::AmsBackendOpenAms(IMoonrakerAPI* api, IMoonrakerClient* clien
     system_info_.supports_bypass = false;
 }
 
-// ============================================================================
 // Lifecycle and status
-// ============================================================================
 
 void AmsBackendOpenAms::on_started() {
     if (!api_) {
@@ -124,8 +122,8 @@ void AmsBackendOpenAms::on_started() {
                 // The notification carries the status
                 // object; an older one carries less.
                 json status;
-                const auto params = note.find("params");
-                if (params != note.end() && params->is_array() && !params->empty()) {
+                const auto* params = json_util::find_array(note, "params");
+                if (params != nullptr && !params->empty()) {
                     status = (*params)[0];
                 }
                 token.defer("AmsBackendOpenAms::spoolman_status", [this, status]() {
@@ -363,9 +361,7 @@ void AmsBackendOpenAms::parse_snapshot_locked() {
     }
 }
 
-// ============================================================================
 // State queries
-// ============================================================================
 
 AmsSystemInfo AmsBackendOpenAms::get_system_info() const {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -446,9 +442,7 @@ bool AmsBackendOpenAms::can_unload_from_toolhead(int slot_index) const {
     return AmsSubscriptionBackend::can_unload_from_toolhead(slot_index);
 }
 
-// ============================================================================
 // Filament operations
-// ============================================================================
 
 AmsError AmsBackendOpenAms::manager_accepts_locked() const {
     if (!api_supported_) {
@@ -737,9 +731,7 @@ AmsError AmsBackendOpenAms::do_change_tool(int tool_number) {
     return begin_operation(AmsAction::LOADING, slot, gcode, kEventLoadComplete);
 }
 
-// ============================================================================
 // Recovery
-// ============================================================================
 
 std::string AmsBackendOpenAms::clear_script_locked() const {
     std::string script;
@@ -824,6 +816,11 @@ AmsError AmsBackendOpenAms::reset() {
     return execute_gcode(script);
 }
 
+bool AmsBackendOpenAms::reset_available() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return api_supported_ && !clear_script_locked().empty();
+}
+
 AmsError AmsBackendOpenAms::recover() {
     return reset();
 }
@@ -839,7 +836,7 @@ void AmsBackendOpenAms::on_klipper_restarted() {
     AmsSubscriptionBackend::on_klipper_restarted();
 }
 
-AmsError AmsBackendOpenAms::cancel() {
+AmsError AmsBackendOpenAms::do_cancel() {
     std::string command;
     {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -885,13 +882,9 @@ AmsError AmsBackendOpenAms::clear_fault(int slot_index) {
     return AmsErrorHelper::success();
 }
 
-// ============================================================================
 // Slot identity
-// ============================================================================
 
-// ============================================================================
 // Dryer
-// ============================================================================
 
 DryerInfo AmsBackendOpenAms::get_dryer_info(int unit) const {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -928,10 +921,20 @@ AmsError AmsBackendOpenAms::start_drying(float temp_c, int duration_min, int fan
                 }
             }
         }
-        const float target = dryer.info.clamp_temp(temp_c);
-        const int seconds = std::clamp(duration_min, 1, openams::kMaxDryerSeconds / 60) * 60;
+        // Seven days is the firmware's ceiling whatever the capabilities state.
+        DryerLimits limits = DryerLimits::of(dryer.info);
+        limits.max_duration_min = openams::kMaxDryerSeconds / 60;
+        if (!(limits.max_temp_c > 0.0f)) {
+            spdlog::warn("{} Unit {} states no dryer ceiling ({}); judging against {}°C",
+                         backend_log_tag(), unit, limits.max_temp_c, limits.ceiling_c());
+        }
+        const auto verdict = classify_dryer_request(limits, temp_c, duration_min);
+        if (!verdict.accepted()) {
+            return dryer_refusal_error(verdict, limits);
+        }
+        const int seconds = verdict.duration_min * 60;
         gcode = fmt::format("OAMS_DRYER_START OAMS={} TARGET={:g} DURATION={}", unit_oams_idx_[u],
-                            target, seconds);
+                            verdict.temp_c, seconds);
         requested_dry_min_[unit] = seconds / 60;
         dry_cycle_.erase(unit);
     }
@@ -990,7 +993,8 @@ void AmsBackendOpenAms::query_component_status() {
     client_->send_jsonrpc(
         "server.openams_spoolman.status", json::object(),
         [this, token](const json& response) {
-            json status = response.contains("result") ? response["result"] : response;
+            const json* result = json_util::find_member(response, "result");
+            json status = result ? *result : response;
             token.defer("AmsBackendOpenAms::component_status",
                         [this, status]() { adopt_component_status(status); });
         },
@@ -1051,8 +1055,8 @@ void AmsBackendOpenAms::adopt_component_status(const json& status) {
                     g != spool->end() && g->is_number()) {
                     firmware.remaining_weight_g = g->get<float>();
                 }
-                if (const auto g = spool->find("initial_g"); g != spool->end() && g->is_number()) {
-                    firmware.total_weight_g = g->get<float>();
+                if (const auto g = helix::json_util::read_field<float>(*spool, "initial_g")) {
+                    firmware.total_weight_g = *g;
                 }
             }
         }
@@ -1171,11 +1175,10 @@ void AmsBackendOpenAms::clear_override_fields(SlotInfo& slot) const {
     slot.material.clear();
     slot.color_rgb = kAmsDefaultSlotColor;
     slot.multi_color_hexes.clear();
+    slot.color_mode.clear();
 }
 
-// ============================================================================
 // Tool mapping and bypass
-// ============================================================================
 
 AmsError AmsBackendOpenAms::can_set_tool_mapping(int /*tool_number*/, int /*slot_index*/) const {
     return AmsErrorHelper::not_supported("OpenAMS tool mapping");

@@ -34,8 +34,9 @@ import shutil
 import sys
 from pathlib import Path
 
+import compact_translation_pack
 import esp32_printer_images
-from translation_packs import MERGED_CATALOGUE, UNLOADED_TRANSLATION_FILES
+from translation_packs import MERGED_CATALOGUE, pack_sources
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_OUT = REPO_ROOT / "firmware" / "helixscreen-esp32" / "build" / "littlefs_staging"
@@ -47,12 +48,16 @@ DEFAULT_OUT = REPO_ROOT / "firmware" / "helixscreen-esp32" / "build" / "littlefs
 # under ui_xml/ (so ui_xml_overrides/app_layout.xml replaces ui_xml/app_layout.xml).
 UI_XML_OVERRIDES_DIR = REPO_ROOT / "firmware" / "helixscreen-esp32" / "ui_xml_overrides"
 
-# ui_xml subtrees/files excluded from staging.
-EXCLUDED_XML_DIRS = ("micro",)
 # Languages that need a CJK font. The firmware builds HELIX_HAS_CJK=0 and ships
 # no CJK face, so their packs would render as empty boxes; --with-cjk is for a
 # build that ships the font.
-CJK_LOCALES = ("ja", "zh")
+CJK_LOCALES = ("ja", "zh", "ko")
+
+# Languages the firmware leaves out to fit the storage partition (partitions.csv),
+# on top of the CJK ones; none today. One left out goes at the tail of
+# kLanguageCodes in src/settings/system_settings_manager.cpp, ahead of the CJK
+# pair, so the firmware's Settings and wizard language lists end before it.
+FIRMWARE_OMITTED_LOCALES = ()
 
 
 def strip_xml_comments(text: str) -> str:
@@ -157,8 +162,6 @@ def stage_ui_xml(ui_xml_dir: Path, out_dir: Path) -> int:
     total = 0
     for src in sorted(ui_xml_dir.rglob("*.xml")):
         rel = src.relative_to(ui_xml_dir)
-        if rel.parts and rel.parts[0] in EXCLUDED_XML_DIRS:
-            continue
         if rel.parts and rel.parts[0] == "translations":
             continue  # handled by stage_translations
         if src.name == MERGED_CATALOGUE:
@@ -195,30 +198,25 @@ def stage_ui_xml_overrides(overrides_dir: Path, out_dir: Path) -> int:
 
 def stage_translations(ui_xml_dir: Path, out_dir: Path,
                        with_cjk: bool = False) -> tuple[int, list[str]]:
-    """Minify and stage the per-language translation files, all but en.xml and,
-    unless with_cjk, the CJK_LOCALES. en.xml maps every tag to itself and the
-    runtime never loads it: English lookups fall back to the tag
-    (src/system/translation_loader.cpp#ensure_translation_loaded), so on the
-    firmware it would be flash spent on nothing. Returns (raw bytes written,
-    included language codes)."""
+    """Stage the per-language translation packs as compact packs
+    (scripts/compact_translation_pack.py): one key table plus a value table per
+    language, so the English tags are stored once instead of once per language.
+    Leaves out en.xml, the FIRMWARE_OMITTED_LOCALES and, unless with_cjk, the
+    CJK_LOCALES. en.xml maps every tag to itself and the runtime never loads it:
+    English lookups fall back to the tag
+    (src/core/translation_loader.cpp#ensure_translation_loaded). Returns (raw
+    bytes written, included language codes)."""
     translations_dir = ui_xml_dir / "translations"
     if not translations_dir.is_dir():
         return 0, []
 
-    included: list[str] = []
-    total = 0
-    for src in sorted(translations_dir.glob("*.xml")):
-        if src.name in UNLOADED_TRANSLATION_FILES:
-            continue
-        if src.stem in CJK_LOCALES and not with_cjk:
-            continue
-        minified = minify_xml(src.read_text(encoding="utf-8"))
-        dest = out_dir / "ui_xml" / "translations" / src.name
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        dest.write_text(minified, encoding="utf-8")
-        total += len(minified.encode("utf-8"))
-        included.append(src.stem)
-    return total, included
+    xml_packs = {lang: src for lang, src in pack_sources(translations_dir).items()
+                 if lang not in FIRMWARE_OMITTED_LOCALES
+                 and (with_cjk or lang not in CJK_LOCALES)}
+    if not xml_packs:
+        return 0, []
+    total = compact_translation_pack.write_packs(xml_packs, out_dir / "ui_xml" / "translations")
+    return total, list(xml_packs)
 
 
 def _stage_minified_json(src: Path, dest: Path) -> int:
@@ -291,7 +289,7 @@ def stage_filaments(assets_dir: Path, out_dir: Path) -> int:
 def stage_printer_images(out_dir: Path, renditions: Path = esp32_printer_images.DEFAULT_OUT) -> int:
     """Copy the downscaled printer pictures to assets/images/printers/, the path
     PrinterImageWidget's fallback resolution expects relative to the asset root
-    (see src/system/prerendered_images.cpp get_prerendered_printer_path /
+    (see src/content/prerendered_images.cpp get_prerendered_printer_path /
     get_best_printer_image callers). Regenerates them first when absent or
     stale, and raises SystemExit when that fails: an image without pictures
     shows an empty home widget. Returns raw bytes copied."""
@@ -361,7 +359,7 @@ def main() -> int:
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT,
                         help=f"staging output directory (default: {DEFAULT_OUT})")
     parser.add_argument("--with-cjk", action="store_true",
-                        help="also stage the ja/zh packs (only for a build that ships a CJK font)")
+                        help="also stage the ja/zh/ko packs (only for a build that ships a CJK font)")
     args = parser.parse_args()
 
     out_dir: Path = args.out

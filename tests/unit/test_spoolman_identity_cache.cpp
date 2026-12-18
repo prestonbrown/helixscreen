@@ -18,8 +18,6 @@
  *    algorithmic colour word, plus the fallback ladder underneath it.
  */
 
-#include "ui_color_picker.h"
-
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/ams_state_test_access.h"
 #include "../test_helpers/backend_user_edit.h"
@@ -35,6 +33,8 @@
 #include "lvgl.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
+#include "moonraker_client_mock_spoolman.h"
+#include "printer_capabilities_state.h"
 #include "printer_state.h"
 #include "spoolman_manager.h"
 #include "spoolman_slot_saver.h"
@@ -47,11 +47,9 @@
 
 using namespace helix;
 
-// ============================================================================
 // TestAccess — the identity cache has no public reset, and the 5s refresh
 // debounce has to be defeated to poll twice inside one test (L065: friend class,
 // no test-only methods on the production class).
-// ============================================================================
 
 class SpoolmanIdentityTestAccess {
   public:
@@ -132,9 +130,7 @@ std::string material_text() {
 
 } // namespace
 
-// ============================================================================
 // Fixture
-// ============================================================================
 
 class IdentityCacheFixture : public LVGLTestFixture {
   public:
@@ -174,9 +170,7 @@ class IdentityCacheFixture : public LVGLTestFixture {
     }
 };
 
-// ============================================================================
 // 1. Cache semantics
-// ============================================================================
 
 TEST_CASE_METHOD(IdentityCacheFixture, "SpoolmanManager identity: a miss is nullopt",
                  "[spoolman][identity]") {
@@ -327,9 +321,7 @@ TEST_CASE_METHOD(IdentityCacheFixture,
     CHECK(SpoolmanManager::find_identity(43).has_value());
 }
 
-// ============================================================================
 // 2. The poll path — identity from the fetch that already happens
-// ============================================================================
 
 namespace {
 
@@ -471,9 +463,7 @@ TEST_CASE_METHOD(IdentityCacheFixture,
     CHECK(SpoolmanManager::find_identity(900).has_value());
 }
 
-// ============================================================================
 // 3. The label, end to end through AmsState
-// ============================================================================
 
 namespace {
 
@@ -658,9 +648,7 @@ TEST_CASE_METHOD(IdentityCacheFixture,
     ams.deinit_subjects();
 }
 
-// ============================================================================
 // 4. Arming the poll, and telling the UI when an identity lands
-// ============================================================================
 
 TEST_CASE_METHOD(IdentityCacheFixture,
                  "SpoolmanManager polling: a request made before Spoolman is available still arms",

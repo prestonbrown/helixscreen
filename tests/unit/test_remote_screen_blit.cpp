@@ -87,6 +87,44 @@ TEST_CASE("blit: every src x dst format pair converts one known pixel", "[remote
     }
 }
 
+TEST_CASE("blit: an RGB888 capture copies straight into a 24bpp target", "[remote_screen][blit]") {
+    const std::vector<uint8_t> src = {0x11, 0x22, 0x33, 0x44, 0x55, 0x66}; // two B,G,R pixels
+    Target t(2, 1, 24);
+    auto r = blit_remote_frame(
+        frame_of(src.data(), 0, 0, 1, 0, 6, RemoteScreenPixelFormat::RGB888, 2, 1), t.view);
+    REQUIRE(r.status == BlitStatus::Copied);
+    CHECK(t.bytes == src);
+}
+
+TEST_CASE("blit: pairs with no conversion are refused and write nothing", "[remote_screen][blit]") {
+    struct Pair {
+        const char* name;
+        RemoteScreenPixelFormat fmt;
+        int src_bpp;
+        int dst_bpp;
+    };
+    // An RGB888 source into 16 or 32bpp would be read at the wrong stride, and a
+    // 16 or 32bpp source into 24bpp written at one.
+    const Pair pairs[] = {
+        {"RGB888 into 16bpp", RemoteScreenPixelFormat::RGB888, 3, 16},
+        {"RGB888 into 32bpp", RemoteScreenPixelFormat::RGB888, 3, 32},
+        {"RGB565 into 24bpp", RemoteScreenPixelFormat::RGB565, 2, 24},
+        {"BGRA into 24bpp", RemoteScreenPixelFormat::BGRA8888, 4, 24},
+    };
+    for (const auto& p : pairs) {
+        DYNAMIC_SECTION(p.name) {
+            // Exactly one row of source: a refused pair must not read past it.
+            std::vector<uint8_t> src(static_cast<size_t>(4 * p.src_bpp), 0x7E);
+            Target t(4, 1, p.dst_bpp);
+            auto f =
+                frame_of(src.data(), 0, 0, 3, 0, static_cast<uint32_t>(4 * p.src_bpp), p.fmt, 4, 1);
+            f.px_map_len = src.size();
+            CHECK(blit_remote_frame(f, t.view).status == BlitStatus::UnknownFormat);
+            CHECK(t.bytes == std::vector<uint8_t>(t.bytes.size(), 0));
+        }
+    }
+}
+
 TEST_CASE("blit: partial-mode origin reads the rect's own row 0", "[remote_screen][blit]") {
     // A 4x2 source holding only the dirty rect, which sits at (10,20) on a 32x32 display.
     std::vector<uint8_t> src(4 * 2 * 4);
@@ -151,5 +189,53 @@ TEST_CASE("blit: Unknown format and null px_map return their statuses", "[remote
               .status == BlitStatus::NoSource);
     CHECK(remote_frame_src_bpp(RemoteScreenPixelFormat::BGRA8888) == 4);
     CHECK(remote_frame_src_bpp(RemoteScreenPixelFormat::RGB565) == 2);
+    CHECK(remote_frame_src_bpp(RemoteScreenPixelFormat::RGB888) == 3);
     CHECK(remote_frame_src_bpp(RemoteScreenPixelFormat::Unknown) == 0);
+}
+
+TEST_CASE("blit: with compare on, changed says whether any written byte differed",
+          "[remote_screen][blit]") {
+    // One case per conversion path: each compares in its own loop.
+    struct Path {
+        const char* name;
+        RemoteScreenPixelFormat fmt;
+        int src_bpp;
+        int dst_bpp;
+    };
+    const Path paths[] = {
+        {"same format", RemoteScreenPixelFormat::BGRA8888, 4, 32},
+        {"RGB565 to 32bpp", RemoteScreenPixelFormat::RGB565, 2, 32},
+        {"BGRA to 16bpp", RemoteScreenPixelFormat::BGRA8888, 4, 16},
+    };
+    for (const Path& p : paths) {
+        DYNAMIC_SECTION(p.name) {
+            std::vector<uint8_t> src(4 * 2 * static_cast<size_t>(p.src_bpp), 0x5A);
+            const auto f =
+                frame_of(src.data(), 0, 0, 3, 1, static_cast<uint32_t>(4 * p.src_bpp), p.fmt, 4, 2);
+            Target t(4, 2, p.dst_bpp);
+            t.view.compare = true;
+
+            CHECK(blit_remote_frame(f, t.view).changed); // an empty target differs
+            const std::vector<uint8_t> after_first = t.bytes;
+            CHECK_FALSE(blit_remote_frame(f, t.view).changed);
+            CHECK(t.bytes == after_first);
+
+            // One color byte of the last pixel alone (BGRA's alpha does not reach RGB565).
+            src[src.size() - 2] ^= 0xFF;
+            const auto r = blit_remote_frame(f, t.view);
+            CHECK(r.changed);
+            CHECK(t.bytes != after_first);
+            CHECK_FALSE(blit_remote_frame(f, t.view).changed);
+        }
+    }
+}
+
+TEST_CASE("blit: with compare off, changed stays false", "[remote_screen][blit]") {
+    const std::vector<uint8_t> src = {0x11, 0x22, 0x33, 0x44};
+    Target t(1, 1, 32);
+    auto r = blit_remote_frame(
+        frame_of(src.data(), 0, 0, 0, 0, 4, RemoteScreenPixelFormat::BGRA8888, 1, 1), t.view);
+    REQUIRE(r.status == BlitStatus::Copied);
+    CHECK(t.bytes == src);
+    CHECK_FALSE(r.changed);
 }

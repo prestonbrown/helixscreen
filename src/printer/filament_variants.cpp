@@ -2,6 +2,7 @@
 
 #include "filament_variants.h"
 
+#include "core/file_io.h"
 #include "core/text_io.h"
 #include "filament_catalog.h"
 #include "filament_database.h"
@@ -392,7 +393,38 @@ const std::string* find_library_type(const std::string& candidate) {
     return nullptr;
 }
 
+/// The words that mark a recycled grade, longest first so "Recycled" and "Re"
+/// are tried before the bare "r".
+constexpr std::string_view kRecycledMarkers[] = {"recycled", "re", "r"};
+
+bool is_recycled_marker(std::string_view word) {
+    return std::any_of(
+        std::begin(kRecycledMarkers), std::end(kRecycledMarkers),
+        [word](std::string_view m) { return helix::text_io::equals_ignore_case(word, m); });
+}
+
 } // namespace
+
+// NAMESPACE_OK: namespace filament, beside extract_base_material
+std::string recycled_polymer(std::string_view name) {
+    for (std::string_view marker : kRecycledMarkers) {
+        if (name.size() <= marker.size() ||
+            !helix::text_io::equals_ignore_case(name.substr(0, marker.size()), marker)) {
+            continue;
+        }
+        std::string_view rest = name.substr(marker.size());
+        while (!rest.empty() && is_separator(rest.front())) {
+            rest.remove_prefix(1);
+        }
+        if (rest.empty()) {
+            continue;
+        }
+        if (const auto material = find_material(rest)) {
+            return std::string(material->name);
+        }
+    }
+    return {};
+}
 
 std::string extract_base_material(std::string_view name) {
     std::string_view work = helix::text_io::trim(name);
@@ -456,10 +488,11 @@ bool is_filled_grade(std::string_view name) {
 
 std::string display_family(std::string_view type) {
     std::string base = extract_base_material(type);
-    // A recycled grade ("rPLA") is a material of its own to the database, but
-    // a variant of its polymer on the shelf: it files under that family.
-    if (base.size() > 1 && base[0] == 'r' && find_material(std::string_view(base).substr(1))) {
-        return base.substr(1);
+    // A recycled grade ("rPLA", "RePETG") is a material of its own to the
+    // database, but a variant of its polymer on the shelf: it files under that
+    // family.
+    if (std::string polymer = recycled_polymer(base); !polymer.empty()) {
+        return polymer;
     }
     // A type we cannot reduce is its own family — one heading, one entry — so
     // user-overlay and firmware-only types stay reachable instead of vanishing.
@@ -494,6 +527,70 @@ bool variant_leads_with_word(const std::string& label) {
 } // namespace
 
 // NAMESPACE_OK: namespace filament, beside extract_base_material
+std::string display_grade(std::string_view type) {
+    const std::string_view typed = helix::text_io::trim(type);
+    if (typed.empty())
+        return {};
+    const std::set<std::string> fillers = filled_affixes_of(typed);
+    if (fillers.empty())
+        return display_family(typed);
+    // Only a family the database knows reduces, spelled its way ("pla-cf" reads "PLA-CF"); a
+    // name that is all affixes ("Silk CF") or an unknown polymer stands as typed.
+    const auto material = find_material(display_family(typed));
+    if (!material)
+        return std::string(typed);
+    std::string grade = material->name;
+    for (const std::string& filler : fillers) {
+        // The table's own spelling: "Wood", not the upper-cased key.
+        for (const VariantAffix& affix : kVariantAffixes) {
+            if (helix::text_io::equals_ignore_case(filler, affix.name)) {
+                grade = compose_family_type(grade, affix.name);
+                break;
+            }
+        }
+    }
+    return grade;
+}
+
+// NAMESPACE_OK: namespace filament, beside extract_base_material
+std::vector<std::string> short_labels(const std::vector<std::string>& types) {
+    const size_t n = types.size();
+    std::vector<std::string> out(n);
+    for (size_t i = 0; i < n; ++i)
+        out[i] = display_grade(types[i]);
+    // Lanes whose different names read alike: true for each such lane.
+    const auto alike = [&](const std::vector<std::string>& labels) {
+        std::vector<bool> hit(n, false);
+        for (size_t i = 0; i < n; ++i) {
+            for (size_t j = 0; j < n && !hit[i]; ++j) {
+                hit[i] = j != i && !labels[i].empty() &&
+                         helix::text_io::equals_ignore_case(labels[i], labels[j]) &&
+                         !helix::text_io::equals_ignore_case(helix::text_io::trim(types[i]),
+                                                             helix::text_io::trim(types[j]));
+            }
+        }
+        return hit;
+    };
+    const std::vector<bool> first = alike(out);
+    for (size_t i = 0; i < n; ++i) {
+        if (!first[i])
+            continue;
+        const std::string_view typed = helix::text_io::trim(types[i]);
+        if (helix::text_io::equals_ignore_case(typed, out[i]))
+            continue;
+        out[i] = typed.find(' ') == std::string_view::npos
+                     ? std::string(typed)
+                     : variant_label(typed, display_family(typed));
+    }
+    const std::vector<bool> still = alike(out);
+    for (size_t i = 0; i < n; ++i) {
+        if (still[i])
+            out[i] = std::string(helix::text_io::trim(types[i]));
+    }
+    return out;
+}
+
+// NAMESPACE_OK: namespace filament, beside extract_base_material
 std::string variant_label(std::string_view type, std::string_view family) {
     std::string_view work = helix::text_io::trim(type);
     if (work.empty()) {
@@ -522,7 +619,7 @@ std::string variant_label(std::string_view type, std::string_view family) {
     if (rem.empty()) {
         return "Basic";
     }
-    if (helix::text_io::equals_ignore_case(rem, "r")) {
+    if (is_recycled_marker(rem)) {
         return "Recycled";
     }
     return std::string(rem);

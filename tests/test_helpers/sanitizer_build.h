@@ -17,6 +17,16 @@ namespace helix::test {
 #endif
 #endif
 
+// ThreadSanitizer alone: a forked child of a threaded process may not start a
+// thread there (TSan's die_after_fork), so a case whose child needs one skips.
+#if defined(__SANITIZE_THREAD__)
+#define HELIX_TEST_TSAN_BUILD 1
+#elif defined(__has_feature)
+#if __has_feature(thread_sanitizer)
+#define HELIX_TEST_TSAN_BUILD 1
+#endif
+#endif
+
 #ifdef HELIX_TEST_SANITIZER_BUILD
 constexpr int kSanitizerSlowdown = 20;
 #else

@@ -13,17 +13,19 @@
   </styles>
   <view name="settings_language_time_overlay" extends="overlay_panel" title="Language &amp; Time" bg_color="#screen_bg">
     <!-- Content Area - no padding, rows handle their own -->
-    <lv_obj name="overlay_content" width="100%" flex_grow="1" scrollable="true" flex_flow="column">
+    <overlay_panel-overlay_content scrollable="true" flex_flow="column">
       <bind_style_if_eq name="content_micro" subject="ui_breakpoint" ref_value="0"/>
       <bind_style_if_ge name="content_standard" subject="ui_breakpoint" ref_value="1"/>
       <setting_group name="group_language_time">
         <!-- Language Dropdown -->
         <setting_dropdown_row name="row_language"
                               label="Language" icon="translate" description="Choose display language"
+                              bind_options="settings_language_options" bind_selected="settings_language"
                               callback="on_language_changed"/>
-        <!-- Timezone Dropdown (options populated dynamically in C++) -->
+        <!-- Timezone Dropdown: the offered zones, published by DisplaySettingsManager -->
         <setting_dropdown_row name="row_timezone"
-                              label="Timezone" icon="clock" description="Set local timezone for time display" options=""
+                              label="Timezone" icon="clock" description="Set local timezone for time display"
+                              bind_options="settings_timezone_options" bind_selected="settings_timezone"
                               callback="on_timezone_changed"/>
         <!-- Time Format Dropdown -->
         <setting_dropdown_row name="row_time_format"
@@ -42,6 +44,6 @@
         <bind_style_if_eq name="spacer_micro" subject="ui_breakpoint" ref_value="0"/>
         <bind_style_if_ge name="spacer_standard" subject="ui_breakpoint" ref_value="1"/>
       </lv_obj>
-    </lv_obj>
+    </overlay_panel-overlay_content>
   </view>
 </component>

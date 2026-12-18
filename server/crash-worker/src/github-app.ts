@@ -4,7 +4,8 @@
 // Token minting and the API fetch wrapper live in server/shared/github.ts.
 
 import type { CrashReport, ResolvedBacktrace } from "./symbol-resolver";
-import { githubFetch } from "../../shared/github";
+import { githubFetch, releaseTagVersions } from "../../shared/github";
+import { oomFingerprint, oomKill, oomKillSummary } from "./oom-kill";
 
 /** Minimal shape of a GitHub issue from the search API. */
 interface GitHubSearchIssue {
@@ -15,11 +16,6 @@ interface GitHubSearchIssue {
 interface GitHubSearchResponse {
   total_count: number;
   items: GitHubSearchIssue[];
-}
-
-/** Entry from the git/matching-refs API. */
-interface GitHubRef {
-  ref: string;
 }
 
 /**
@@ -40,18 +36,9 @@ export async function isKnownRelease(
   repo: string,
   version: string
 ): Promise<boolean> {
-  const tag = `v${version}`;
   try {
-    const res = await githubFetch(
-      `/repos/${owner}/${repo}/git/matching-refs/tags/${encodeURIComponent(tag)}`,
-      token
-    );
-    if (!res.ok) return true;
-
-    const refs = await res.json();
-    if (!Array.isArray(refs)) return true;
-
-    return refs.some((r) => (r as GitHubRef)?.ref === `refs/tags/${tag}`);
+    const versions = await releaseTagVersions(token, owner, repo, version);
+    return versions === null || versions.has(version);
   } catch {
     return true;
   }
@@ -125,11 +112,15 @@ export function normalizeSymbol(symbol: string | undefined): string {
  *
  * Falls back to the old signal/version/PC shape when the top frame has no
  * symbol - no map published for that build, or a fault inside a shared library.
+ *
+ * An OOM kill has no crash symbol: see oomFingerprint() for its key.
  */
 export function crashFingerprint(
   report: CrashReport,
   resolved?: ResolvedBacktrace | null
 ): string {
+  const kill = oomKill(report);
+  if (kill) return oomFingerprint(report, kill);
   const ver = report.app_version || "unknown";
 
   const symbol = normalizeSymbol(resolved?.frames?.[0]?.symbol);
@@ -164,6 +155,14 @@ export async function findExistingIssue(
   return data.total_count > 0 ? data.items[0] : null;
 }
 
+/** The version and the kernel's account of an OOM kill, for its occurrence comment. */
+function oomOccurrenceLine(report: CrashReport): string {
+  const kill = oomKill(report);
+  if (!kill) return "";
+  // app_version passed isVersionShapeValid() before any issue work starts.
+  return `- **Kill:** ${oomKillSummary(kill)} in v${report.app_version}`;
+}
+
 /**
  * Add a comment to an existing issue noting an additional occurrence.
  */
@@ -182,6 +181,7 @@ export async function addDuplicateComment(
     `- **Timestamp:** ${report.timestamp || new Date().toISOString()}`,
     `- **Platform:** ${report.platform || "unknown"}`,
     `- **Uptime:** ${report.uptime_seconds != null ? report.uptime_seconds + "s" : "unknown"}`,
+    oomOccurrenceLine(report),
     report.ram_mb ? `- **RAM:** ${report.ram_mb} MB` : "",
     report.printer_model ? `- **Printer:** ${report.printer_model}` : "",
     "",

@@ -101,9 +101,7 @@ bool vec_has(const std::vector<std::string>& v, const std::string& s) {
 
 } // namespace
 
-// ============================================================================
 // Detection
-// ============================================================================
 
 TEST_CASE("tool offsets: a single-toolhead printer has none", "[tool_offsets]") {
     // This is what gates the tune panel's tool selector. A printer with one
@@ -128,9 +126,7 @@ TEST_CASE("tool offsets: klipper-toolchanger needs no extra subscription", "[too
     CHECK(to_::required_status_objects(toolchanger_printer()).empty());
 }
 
-// ============================================================================
 // Precedence: the trap that makes row order load-bearing
-// ============================================================================
 
 TEST_CASE("tool offsets: the TOOL_OFFSET macro outranks klipper-toolchanger", "[tool_offsets]") {
     // A MedusaHC ships [toolchanger] and [tool T0..T3], so it matches BOTH
@@ -220,9 +216,7 @@ TEST_CASE("tool offsets: a printer without per-tool offsets reads nothing", "[to
         to_::read_tool_offset_microns(to_::OffsetReader{}, frame, Axis::Z, 0, "T0").has_value());
 }
 
-// ============================================================================
 // Config casing: detection is case-insensitive, Klipper's keys are not
-// ============================================================================
 
 TEST_CASE("tool offsets: a mixed-case macro is subscribed as printer.cfg spells it",
           "[tool_offsets]") {
@@ -285,9 +279,7 @@ TEST_CASE("tool offsets: a mixed-case macro still owns its frame", "[tool_offset
     CHECK(*to_::read_tool_offset_microns(reader, frame, Axis::Z, 1, "T1") == -200);
 }
 
-// ============================================================================
 // Reading
-// ============================================================================
 
 TEST_CASE("tool offsets: klipper-toolchanger reads off the tool's own object", "[tool_offsets]") {
     const to_::OffsetReader reader = to_::resolve_reader(toolchanger_printer());
@@ -357,9 +349,7 @@ TEST_CASE("tool offsets: a malformed or empty frame is ignored", "[tool_offsets]
                     .has_value());
 }
 
-// ============================================================================
 // Writing and persisting
-// ============================================================================
 
 TEST_CASE("tool offsets: the klipper-toolchanger write is a bare decimal", "[tool_offsets]") {
     // klipper-toolchanger runs VALUE= through Python's ast.literal_eval(), so
@@ -434,9 +424,7 @@ TEST_CASE("tool offsets: a negative tool index emits nothing", "[tool_offsets]")
     CHECK(to_::set_tool_offset_gcode(tool_offset_macro_printer(), Axis::Z, -1, -50).empty());
 }
 
-// ============================================================================
 // Axes: which of X / Y / Z each firmware keeps
-// ============================================================================
 
 TEST_CASE("tool offsets: klipper-toolchanger writes X and Y through their own parameter",
           "[tool_offsets]") {
@@ -608,9 +596,7 @@ TEST_CASE("tool offsets: a malformed X field is not a reading", "[tool_offsets]"
                     .has_value());
 }
 
-// ============================================================================
 // Read-only models: offsets the printer measures and keeps itself
-// ============================================================================
 
 namespace {
 
@@ -671,6 +657,30 @@ TEST_CASE("tool offsets: INDX reads save_variables", "[tool_offsets]") {
     CHECK_FALSE(to_::read_global_z_offset_microns(reader, text).has_value());
 }
 
+TEST_CASE("tool offsets: the INDX Suite's screen copy is read first", "[tool_offsets][indx]") {
+    auto reader = to_::resolve_reader(indx_printer());
+    const json offsets = json::array({{{"x", 0.0}, {"y", 0.0}, {"z", 0.0}},
+                                      {{"x", 0.2}, {"y", nullptr}, {"z", -0.01}},
+                                      nullptr});
+    const json frame = {
+        {"indx_api", {{"screen", {{"offsets", offsets}, {"global_z_offset", 0.07}}}}},
+        {"save_variables",
+         {{"variables", {{"t1_offset_x", 0.12}, {"t1_offset_y", -0.045}, {"t2_offset_z", 0.3}}}}}};
+    CHECK(to_::read_tool_offset_microns(reader, frame, Axis::X, 1, "T1") == 200);
+    CHECK(to_::read_tool_offset_microns(reader, frame, Axis::Z, 1, "T1") == -10);
+    CHECK(to_::read_global_z_offset_microns(reader, frame) == 70);
+    // A saved zero is a reading.
+    CHECK(to_::read_tool_offset_microns(reader, frame, Axis::Z, 0, "T0") == 0);
+    // Null on the screen is never saved, not zero: save_variables answers, or nothing does.
+    CHECK(to_::read_tool_offset_microns(reader, frame, Axis::Y, 1, "T1") == -45);
+    CHECK(to_::read_tool_offset_microns(reader, frame, Axis::Z, 2, "T2") == 300);
+    const json screen_only = {{"indx_api", {{"screen", {{"offsets", offsets}}}}}};
+    CHECK_FALSE(to_::read_tool_offset_microns(reader, screen_only, Axis::Y, 1, "T1").has_value());
+    CHECK_FALSE(to_::read_tool_offset_microns(reader, screen_only, Axis::X, 2, "T2").has_value());
+    CHECK_FALSE(to_::read_tool_offset_microns(reader, screen_only, Axis::X, 5, "T5").has_value());
+    CHECK_FALSE(to_::read_global_z_offset_microns(reader, screen_only).has_value());
+}
+
 TEST_CASE("tool offsets: models without a global Z read none", "[tool_offsets]") {
     auto reader = to_::resolve_reader(toolchanger_printer());
     CHECK_FALSE(to_::read_global_z_offset_microns(reader, indx_frame()).has_value());
@@ -681,14 +691,14 @@ TEST_CASE("tool offsets: only klipper-toolchanger's probe offset belongs to T0",
           "[tool_offsets][reference_tool]") {
     // Every move adds the mounted tool's own gcode offsets, measured against T0.
     CHECK(to_::probe_reference_tool(toolchanger_printer()) == std::optional<int>(0));
+    // A shared probe may still read right with a remapped or per-tool probe: asked, not refused.
+    CHECK_FALSE(to_::probe_needs_reference_mounted(toolchanger_printer()));
     CHECK_FALSE(to_::probe_reference_tool(plain_printer()).has_value());
     CHECK_FALSE(to_::probe_reference_tool(tool_offset_macro_printer()).has_value());
     CHECK_FALSE(to_::probe_reference_tool(stock_medusahc_printer()).has_value());
 }
 
-// ============================================================================
 // Reforge (ff_toolchange): read like klipper-toolchanger, saved by SAVE_CONFIG
-// ============================================================================
 
 namespace {
 

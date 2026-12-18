@@ -12,7 +12,10 @@
 #include "filament_op_execute.h"
 #include "i_moonraker_api.h"
 #include "lvgl.h"
+#include "printer_network_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
+#include "printer_temperature_state.h"
 #include "tool_state.h"
 
 #include <spdlog/spdlog.h>

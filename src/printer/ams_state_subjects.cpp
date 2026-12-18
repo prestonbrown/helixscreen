@@ -18,7 +18,10 @@
 #include "core/subject.h"
 #include "core/temp_unit_subject.h"
 #include "printer_cache_registry.h"
+#include "printer_network_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
+#include "printer_temperature_state.h"
 #include "settings_manager.h"
 #include "state/subject_macros.h"
 
@@ -75,6 +78,7 @@ void AmsState::init_subjects(bool register_xml) {
         install_print_state_observer();
         install_klippy_state_observer();
         install_connection_state_observer();
+        install_heat_hold_observer();
         install_print_lifecycle_observer();
         if (register_xml) {
             register_xml_subject_names();
@@ -84,16 +88,17 @@ void AmsState::init_subjects(bool register_xml) {
 
     spdlog::trace("[AMS State] Initializing subjects");
 
-    // Backend selector subjects
+    // Backend registry subjects
     INIT_SUBJECT_INT(backend_count, 0, subjects_, register_xml);
     INIT_SUBJECT_INT(ams_data_revision, 0, subjects_, register_xml);
-    INIT_SUBJECT_INT(active_backend, 0, subjects_, register_xml);
+    INIT_SUBJECT_INT(ams_operation_ignored, 0, subjects_, register_xml);
 
     // System-level subjects
     INIT_SUBJECT_INT(ams_type, static_cast<int>(AmsType::NONE), subjects_, register_xml);
     INIT_SUBJECT_INT(ams_is_tool_changer, 0, subjects_, register_xml);
     INIT_SUBJECT_INT(ams_nozzle_heat_blocked, 0, subjects_, register_xml);
     INIT_SUBJECT_INT(ams_can_cancel, 0, subjects_, register_xml);
+    INIT_SUBJECT_INT(ams_hidden_operation, 0, subjects_, register_xml);
     INIT_SUBJECT_INT(ams_lane_records_ready, 0, subjects_, register_xml);
     INIT_SUBJECT_INT(ams_is_filament_system, 0, subjects_, register_xml);
     INIT_SUBJECT_INT(ams_action, static_cast<int>(AmsAction::IDLE), subjects_, register_xml);
@@ -150,7 +155,13 @@ void AmsState::init_subjects(bool register_xml) {
         helix::xml::register_subject_in_current_scope("ams_supports_bypass", &supports_bypass_);
     INIT_SUBJECT_INT(ams_slot_count, 0, subjects_, register_xml);
     INIT_SUBJECT_INT(ams_cards_compact, 0, subjects_, register_xml);
+    INIT_SUBJECT_INT(ams_cards_env_line, 0, subjects_, register_xml);
     INIT_SUBJECT_INT(ams_feeder_open, 0, subjects_, register_xml);
+    INIT_SUBJECT_INT(ams_path_sensor_count, 0, subjects_, register_xml);
+    INIT_SUBJECT_INT(ams_path_sensor_conflict, 0, subjects_, register_xml);
+#if HELIX_HAS_PATH_SENSORS
+    INIT_SUBJECT_INT(ams_path_sensors_version, 0, subjects_, register_xml);
+#endif
     INIT_SUBJECT_INT(slots_version, 0, subjects_, register_xml);
     INIT_SUBJECT_INT(tool_map_version, 0, subjects_, register_xml);
     // Default 1 (present) so non-auto-feed / unknown backends never gate Resume (#991).
@@ -197,11 +208,20 @@ void AmsState::init_subjects(bool register_xml) {
     INIT_SUBJECT_INT(ams_current_toolchange, -1, subjects_, register_xml);
     INIT_SUBJECT_INT(ams_number_of_toolchanges, 0, subjects_, register_xml);
     INIT_SUBJECT_STRING(toolchange_text, "", subjects_, register_xml);
+    INIT_SUBJECT_STRING(toolchange_next_text, "", subjects_, register_xml);
+    INIT_SUBJECT_INT(toolchange_next_color, static_cast<int>(kNoFilamentPaint), subjects_,
+                     register_xml);
+    INIT_SUBJECT_INT(toolchange_next_shown, 0, subjects_, register_xml);
+    INIT_SUBJECT_INT(ams_next_load_spool, 0, subjects_, register_xml);
+    INIT_SUBJECT_STRING(ams_next_load_text, "", subjects_, register_xml);
+    INIT_SUBJECT_STRING(ams_next_load_text_short, "", subjects_, register_xml);
 
     // Filament path visualization subjects
     INIT_SUBJECT_INT(path_topology, static_cast<int>(PathTopology::HUB), subjects_, register_xml);
     INIT_SUBJECT_INT(path_filament_segment, static_cast<int>(PathSegment::NONE), subjects_,
                      register_xml);
+    INIT_SUBJECT_INT(path_lane_motion, -1, subjects_, register_xml);
+    INIT_SUBJECT_INT(path_bowden_progress, -1, subjects_, false);
 
     // Dryer subjects (for AMS systems with integrated drying)
     INIT_SUBJECT_INT(dryer_supported, 0, subjects_, register_xml);
@@ -243,6 +263,13 @@ void AmsState::init_subjects(bool register_xml) {
         helix::xml::register_subject_in_current_scope("ams_current_weight_text",
                                                       &current_weight_text_);
 
+    current_has_material_.init_int(0);
+    subjects_.register_subject(&current_has_material_,
+                               register_xml ? "ams_current_has_material" : nullptr);
+    if (register_xml)
+        helix::xml::register_subject_in_current_scope("ams_current_has_material",
+                                                      &current_has_material_);
+
     current_has_weight_.init_int(0);
     subjects_.register_subject(&current_has_weight_,
                                register_xml ? "ams_current_has_weight" : nullptr);
@@ -254,6 +281,7 @@ void AmsState::init_subjects(bool register_xml) {
     // Read by C++ alongside current_color (ui_ams_current_tool.cpp), never bound in XML.
     INIT_SUBJECT_STRING(current_colors, "", subjects_, false);
     INIT_SUBJECT_STRING(current_finish, "", subjects_, false);
+    INIT_SUBJECT_INT(current_translucent, 0, subjects_, false);
     INIT_SUBJECT_INT(current_fill_pct, 0, subjects_,
                      register_xml); // SUBJECT_OK: AmsOperationSidebar draws it on the loaded spool
 
@@ -273,11 +301,16 @@ void AmsState::init_subjects(bool register_xml) {
     INIT_SUBJECT_INT(
         clog_meter_peak_pct, 0, subjects_,
         register_xml); // SUBJECT_OK: ClogMeterModel observes it via clog_meter_subjects()
+    INIT_SUBJECT_INT(
+        clog_meter_peak_lo_pct, 0, subjects_,
+        register_xml); // SUBJECT_OK: ClogMeterModel observes it via clog_meter_subjects()
     INIT_SUBJECT_STRING(clog_meter_center_text, "", subjects_, register_xml);
     INIT_SUBJECT_STRING(clog_meter_label_left, "", subjects_, register_xml);
     INIT_SUBJECT_STRING(clog_meter_label_right, "", subjects_, register_xml);
     INIT_SUBJECT_INT(clog_meter_note_kind, 0, subjects_, register_xml);
     INIT_SUBJECT_STRING(clog_meter_note_text, "", subjects_, register_xml);
+    // Observed by configured clog meters (AmsState::publish_clog_meter), never bound in XML.
+    INIT_SUBJECT_INT(clog_meter_revision, 0, subjects_, false);
 
     // Filament buffer reading, system level
     INIT_SUBJECT_INT(buffer_present, 0, subjects_, register_xml);
@@ -595,12 +628,12 @@ void AmsState::init_subjects(bool register_xml) {
     if (registry_.count() == 0) {
         auto backend = AmsBackend::create(AmsType::NONE, nullptr, nullptr);
         if (backend) {
-            // Register first, start second, as init_backends_from_hardware()
+            // Register first, start second, as init_backend_from_hardware()
             // does. A backend answers kInvalidLaneId for every slot until
             // add_backend() stamps its index, so anything start() files before
             // then lands on no lane and is dropped.
             set_backend(std::move(backend));
-            if (auto* b = get_backend(0)) {
+            if (auto* b = get_backend()) {
                 b->start();
             }
             sync_from_backend();
@@ -640,12 +673,13 @@ void AmsState::init_subjects(bool register_xml) {
     install_print_state_observer();
     install_klippy_state_observer();
     install_connection_state_observer();
+    install_heat_hold_observer();
     install_print_lifecycle_observer();
     // The unit readouts are formatted from the backend's Celsius readings; a
     // °C/°F switch formats them again from the same snapshot.
     temp_unit_observer_ = helix::ui::observe_temp_unit_change(this, [](AmsState* self) {
-        if (auto* backend = self->get_backend(0)) {
-            if (const auto snapshot = self->read_system_info(0)) {
+        if (auto* backend = self->get_backend()) {
+            if (const auto snapshot = self->read_system_info()) {
                 self->sync_unit_environment(backend, *snapshot);
             }
         }
@@ -672,6 +706,10 @@ void AmsState::install_klippy_state_observer() {
             self->last_klippy_state_ = state;
             constexpr int kReady = static_cast<int>(KlippyState::READY);
             if (state != kReady) {
+                // A Klipper that is not ready runs no load or unload, and its
+                // lane readings are no lane truth.
+                self->clear_heat_hold();
+                self->rearm_lanes_emptying();
                 return;
             }
             const bool restarted = self->klippy_ready_seen_ && prev != -1 && prev != kReady;
@@ -682,16 +720,14 @@ void AmsState::install_klippy_state_observer() {
             if (!became_ready) {
                 return;
             }
-            for (int i = 0; i < self->backend_count(); ++i) {
-                AmsBackend* backend = self->get_backend(i);
-                if (!backend) {
-                    continue;
-                }
-                if (restarted) {
-                    backend->on_klipper_restarted();
-                }
-                backend->on_klippy_ready();
+            AmsBackend* backend = self->get_backend();
+            if (!backend) {
+                return;
             }
+            if (restarted) {
+                backend->on_klipper_restarted();
+            }
+            backend->on_klippy_ready();
         },
         get_printer_state().get_subjects_lifetime());
 }
@@ -717,14 +753,23 @@ void AmsState::install_connection_state_observer() {
                 return;
             }
             self->connection_lost_ = true;
+            // Nothing heats for an operation the link no longer reports.
+            self->clear_heat_hold();
             self->sync_lane_records_ready();
-            for (int i = 0; i < self->backend_count(); ++i) {
-                if (AmsBackend* backend = self->get_backend(i)) {
-                    backend->on_connection_lost();
-                }
+            if (AmsBackend* backend = self->get_backend()) {
+                backend->on_connection_lost();
             }
         },
         get_printer_state().get_subjects_lifetime());
+}
+
+void AmsState::install_heat_hold_observer() {
+    heat_hold_temp_observer_.reset();
+    auto& temps = get_printer_state().temperature_state();
+    heat_hold_temp_observer_ = helix::ui::observe<int>(
+        temps.get_active_extruder_temp_subject(), this,
+        [](AmsState* self, int /*deci*/) { self->check_heat_hold(); },
+        temps.get_subjects_lifetime());
 }
 
 void AmsState::install_print_state_observer() {
@@ -733,6 +778,9 @@ void AmsState::install_print_state_observer() {
     // safely skip lv_observer_delete() if PrinterState already deinit'd its
     // subjects (e.g. between tests).
     print_state_observer_.reset();
+#if HELIX_HAS_PATH_SENSORS
+    path_truth_recheck_timer_.reset();
+#endif
     auto lifetime = get_printer_state().print_state().get_static_subjects_lifetime();
     // RAW_PRINT_STATE_OK: subscribes to the WIRE deliberately - recompute_action_detail()
     // labels what the printer reports, and reads the same subject.
@@ -758,10 +806,10 @@ void AmsState::register_xml_subject_names() {
     // (prestonbrown/helixscreen#1374). scripts/check_ams_xml_mirror.py fails
     // the commit when the two name sets differ.
 
-    // Backend selector subjects
+    // Backend registry subjects
     helix::xml::register_subject_in_current_scope("backend_count", &backend_count_);
     helix::xml::register_subject_in_current_scope("ams_data_revision", &ams_data_revision_);
-    helix::xml::register_subject_in_current_scope("active_backend", &active_backend_);
+    helix::xml::register_subject_in_current_scope("ams_operation_ignored", &ams_operation_ignored_);
 
     // System-level subjects
     helix::xml::register_subject_in_current_scope("ams_type", &ams_type_);
@@ -769,6 +817,7 @@ void AmsState::register_xml_subject_names() {
     helix::xml::register_subject_in_current_scope("ams_nozzle_heat_blocked",
                                                   &ams_nozzle_heat_blocked_);
     helix::xml::register_subject_in_current_scope("ams_can_cancel", &ams_can_cancel_);
+    helix::xml::register_subject_in_current_scope("ams_hidden_operation", &ams_hidden_operation_);
     helix::xml::register_subject_in_current_scope("ams_lane_records_ready",
                                                   &ams_lane_records_ready_);
     helix::xml::register_subject_in_current_scope("ams_is_filament_system",
@@ -792,7 +841,15 @@ void AmsState::register_xml_subject_names() {
     helix::xml::register_subject_in_current_scope("ams_supports_bypass", &supports_bypass_);
     helix::xml::register_subject_in_current_scope("ams_slot_count", &ams_slot_count_);
     helix::xml::register_subject_in_current_scope("ams_cards_compact", &ams_cards_compact_);
+    helix::xml::register_subject_in_current_scope("ams_cards_env_line", &ams_cards_env_line_);
     helix::xml::register_subject_in_current_scope("ams_feeder_open", &ams_feeder_open_);
+    helix::xml::register_subject_in_current_scope("ams_path_sensor_count", &ams_path_sensor_count_);
+    helix::xml::register_subject_in_current_scope("ams_path_sensor_conflict",
+                                                  &ams_path_sensor_conflict_);
+#if HELIX_HAS_PATH_SENSORS
+    helix::xml::register_subject_in_current_scope("ams_path_sensors_version",
+                                                  &ams_path_sensors_version_);
+#endif
     helix::xml::register_subject_in_current_scope("slots_version", &slots_version_);
     helix::xml::register_subject_in_current_scope("tool_map_version", &tool_map_version_);
     helix::xml::register_subject_in_current_scope("active_tool_port_present",
@@ -818,10 +875,18 @@ void AmsState::register_xml_subject_names() {
     helix::xml::register_subject_in_current_scope("ams_number_of_toolchanges",
                                                   &ams_number_of_toolchanges_);
     helix::xml::register_subject_in_current_scope("toolchange_text", &toolchange_text_);
+    helix::xml::register_subject_in_current_scope("toolchange_next_text", &toolchange_next_text_);
+    helix::xml::register_subject_in_current_scope("toolchange_next_color", &toolchange_next_color_);
+    helix::xml::register_subject_in_current_scope("toolchange_next_shown", &toolchange_next_shown_);
+    helix::xml::register_subject_in_current_scope("ams_next_load_spool", &ams_next_load_spool_);
+    helix::xml::register_subject_in_current_scope("ams_next_load_text", &ams_next_load_text_);
+    helix::xml::register_subject_in_current_scope("ams_next_load_text_short",
+                                                  &ams_next_load_text_short_);
 
     // Filament path visualization subjects
     helix::xml::register_subject_in_current_scope("path_topology", &path_topology_);
     helix::xml::register_subject_in_current_scope("path_filament_segment", &path_filament_segment_);
+    helix::xml::register_subject_in_current_scope("path_lane_motion", &path_lane_motion_);
 
     // Dryer subjects
     helix::xml::register_subject_in_current_scope("dryer_supported", &dryer_supported_);
@@ -846,6 +911,8 @@ void AmsState::register_xml_subject_names() {
     helix::xml::register_subject_in_current_scope("ams_current_slot_text", &current_slot_text_);
     helix::xml::register_subject_in_current_scope("ams_current_weight_text", &current_weight_text_);
     helix::xml::register_subject_in_current_scope("ams_current_has_weight", &current_has_weight_);
+    helix::xml::register_subject_in_current_scope("ams_current_has_material",
+                                                  &current_has_material_);
     helix::xml::register_subject_in_current_scope("current_color", &current_color_);
     helix::xml::register_subject_in_current_scope(
         "current_fill_pct",
@@ -869,6 +936,10 @@ void AmsState::register_xml_subject_names() {
     helix::xml::register_subject_in_current_scope(
         "clog_meter_peak_pct",
         &clog_meter_peak_pct_); // SUBJECT_OK: ClogMeterModel observes it via clog_meter_subjects()
+    helix::xml::register_subject_in_current_scope(
+        "clog_meter_peak_lo_pct",
+        &clog_meter_peak_lo_pct_); // SUBJECT_OK: ClogMeterModel observes it via
+                                   // clog_meter_subjects()
     helix::xml::register_subject_in_current_scope("clog_meter_center_text",
                                                   &clog_meter_center_text_);
     helix::xml::register_subject_in_current_scope("clog_meter_label_left", &clog_meter_label_left_);
@@ -1032,15 +1103,20 @@ void AmsState::deinit_subjects() {
     print_state_observer_.reset();
     klippy_state_observer_.reset();
     connection_state_observer_.reset();
+    heat_hold_temp_observer_.reset();
+    clear_heat_hold();
     temp_unit_observer_.reset();
     motion_sensor_observer_.reset();
     print_lifecycle_observer_.reset();
 
-    // IMPORTANT: clear_backends() MUST precede subjects_.deinit_all() because
-    // BackendSlotSubjects are managed outside SubjectManager for lifetime reasons
+    // clear_backends() writes subjects (reset_backend_subjects()), so it runs
+    // while they are still alive.
     clear_backends();
+#if HELIX_HAS_AMS_DEVICE_EXTRAS
+    // Its tick writes ams_next_load_text, which deinit_all() frees.
+    next_load_tick_.reset();
+#endif
 
-    // Use SubjectManager for automatic cleanup of all registered subjects
     subjects_.deinit_all();
 
     initialized_ = false;
@@ -1283,178 +1359,50 @@ std::string AmsState::unit_logo_color_subject_name(int unit_index) {
     return unit_flag_subject_name(unit_index, "logo_color");
 }
 
-lv_subject_t*
-AmsState::backend_slot_subject(int backend_index, int slot_index, SubjectLifetime& lifetime,
-                               std::vector<helix::Subject> BackendSlotSubjects::*member,
-                               helix::Subject (&primary)[kMaxSlots]) {
+lv_subject_t* AmsState::slot_subject(int slot_index, SubjectLifetime& lifetime,
+                                     helix::Subject (&subjects)[kMaxSlots]) {
     assert_main_thread();
     lifetime.reset();
-    if (backend_index == 0) {
-        if (slot_index < 0 || slot_index >= kMaxSlots) {
-            return nullptr;
-        }
-        lifetime = get_subjects_lifetime();
-        return &primary[slot_index];
-    }
-    int sec_idx = backend_index - 1;
-    if (sec_idx < 0 || sec_idx >= static_cast<int>(secondary_slot_subjects_.size())) {
+    if (slot_index < 0 || slot_index >= kMaxSlots) {
         return nullptr;
     }
-    auto& subs = secondary_slot_subjects_[sec_idx];
-    if (slot_index < 0 || slot_index >= subs.slot_count) {
-        return nullptr;
-    }
-    lifetime = subs.lifetime;
-    return &(subs.*member)[slot_index];
+    lifetime = get_subjects_lifetime();
+    return &subjects[slot_index];
 }
 
-lv_subject_t* AmsState::get_slot_color_subject(int backend_index, int slot_index) {
-    SubjectLifetime unused;
-    return get_slot_color_subject(backend_index, slot_index, unused);
+lv_subject_t* AmsState::get_slot_color_subject(int slot_index, SubjectLifetime& lifetime) {
+    return slot_subject(slot_index, lifetime, slot_colors_);
 }
 
-lv_subject_t* AmsState::get_slot_status_subject(int backend_index, int slot_index) {
-    SubjectLifetime unused;
-    return get_slot_status_subject(backend_index, slot_index, unused);
+lv_subject_t* AmsState::get_slot_status_subject(int slot_index, SubjectLifetime& lifetime) {
+    return slot_subject(slot_index, lifetime, slot_statuses_);
 }
 
-lv_subject_t* AmsState::get_slot_material_subject(int backend_index, int slot_index) {
-    SubjectLifetime unused;
-    return get_slot_material_subject(backend_index, slot_index, unused);
+lv_subject_t* AmsState::get_slot_fill_subject(int slot_index, SubjectLifetime& lifetime) {
+    return slot_subject(slot_index, lifetime, slot_fills_);
 }
 
-lv_subject_t* AmsState::get_slot_name_subject(int backend_index, int slot_index) {
-    SubjectLifetime unused;
-    return get_slot_name_subject(backend_index, slot_index, unused);
+lv_subject_t* AmsState::get_slot_material_subject(int slot_index, SubjectLifetime& lifetime) {
+    return slot_subject(slot_index, lifetime, slot_materials_);
 }
 
-lv_subject_t* AmsState::get_slot_color_subject(int backend_index, int slot_index,
-                                               SubjectLifetime& lifetime) {
-    return backend_slot_subject(backend_index, slot_index, lifetime, &BackendSlotSubjects::colors,
-                                slot_colors_);
+lv_subject_t* AmsState::get_slot_name_subject(int slot_index, SubjectLifetime& lifetime) {
+    return slot_subject(slot_index, lifetime, slot_names_);
 }
 
-lv_subject_t* AmsState::get_slot_status_subject(int backend_index, int slot_index,
-                                                SubjectLifetime& lifetime) {
-    return backend_slot_subject(backend_index, slot_index, lifetime, &BackendSlotSubjects::statuses,
-                                slot_statuses_);
+lv_subject_t* AmsState::get_slot_paint_subject(int slot_index, SubjectLifetime& lifetime) {
+    return slot_subject(slot_index, lifetime, slot_paints_);
 }
 
-lv_subject_t* AmsState::get_slot_fill_subject(int backend_index, int slot_index,
-                                              SubjectLifetime& lifetime) {
-    return backend_slot_subject(backend_index, slot_index, lifetime, &BackendSlotSubjects::fills,
-                                slot_fills_);
+lv_subject_t* AmsState::get_slot_lane_state_subject(int slot_index, SubjectLifetime& lifetime) {
+    return slot_subject(slot_index, lifetime, slot_lane_states_);
 }
 
-lv_subject_t* AmsState::get_slot_material_subject(int backend_index, int slot_index,
-                                                  SubjectLifetime& lifetime) {
-    return backend_slot_subject(backend_index, slot_index, lifetime,
-                                &BackendSlotSubjects::materials, slot_materials_);
+lv_subject_t* AmsState::get_slot_has_error_subject(int slot_index, SubjectLifetime& lifetime) {
+    return slot_subject(slot_index, lifetime, slot_has_error_);
 }
 
-lv_subject_t* AmsState::get_slot_name_subject(int backend_index, int slot_index,
-                                              SubjectLifetime& lifetime) {
-    return backend_slot_subject(backend_index, slot_index, lifetime, &BackendSlotSubjects::names,
-                                slot_names_);
-}
-
-lv_subject_t* AmsState::get_slot_paint_subject(int backend_index, int slot_index,
-                                               SubjectLifetime& lifetime) {
-    return backend_slot_subject(backend_index, slot_index, lifetime, &BackendSlotSubjects::paints,
-                                slot_paints_);
-}
-
-lv_subject_t* AmsState::get_slot_lane_state_subject(int backend_index, int slot_index,
-                                                    SubjectLifetime& lifetime) {
-    return backend_slot_subject(backend_index, slot_index, lifetime,
-                                &BackendSlotSubjects::lane_states, slot_lane_states_);
-}
-
-lv_subject_t* AmsState::get_slot_has_error_subject(int backend_index, int slot_index,
-                                                   SubjectLifetime& lifetime) {
-    return backend_slot_subject(backend_index, slot_index, lifetime,
-                                &BackendSlotSubjects::has_errors, slot_has_error_);
-}
-
-lv_subject_t* AmsState::get_slot_error_severity_subject(int backend_index, int slot_index,
-                                                        SubjectLifetime& lifetime) {
-    return backend_slot_subject(backend_index, slot_index, lifetime,
-                                &BackendSlotSubjects::severities, slot_error_severity_);
-}
-
-void AmsState::BackendSlotSubjects::init(int count) {
-    slot_count = count;
-    colors.resize(count);
-    statuses.resize(count);
-    fills.resize(count);
-    lane_states.resize(count);
-    has_errors.resize(count);
-    severities.resize(count);
-    paints.resize(count);
-    material_bufs.resize(count);
-    materials.resize(count);
-    name_bufs.resize(count);
-    names.resize(count);
-    for (int i = 0; i < count; ++i) {
-        colors[i].init_int(static_cast<int>(kAmsDefaultSlotColor));
-        statuses[i].init_int(static_cast<int>(SlotStatus::UNKNOWN));
-        fills[i].init_int(-1);
-        lane_states[i].init_int(static_cast<int>(helix::ui::LaneState::Empty));
-        has_errors[i].init_int(0);
-        severities[i].init_int(static_cast<int>(SlotError::Severity::INFO));
-        paints[i].init_int(0);
-        materials[i].init_string(material_bufs[i].data(), nullptr,
-                                 BackendSlotSubjects::kMaterialBufSize, "");
-        names[i].init_string(name_bufs[i].data(), nullptr, kSlotNameBufSize, "");
-    }
-    // Fresh lifetime token: observers bound via the token'd accessors expire
-    // when deinit() invalidates it on backend rediscovery.
-    lifetime = std::make_shared<bool>(true);
-}
-
-void AmsState::BackendSlotSubjects::deinit() {
-    // Invalidate the lifetime token FIRST so any live observer's weak_ptr is
-    // dead before the subjects it points at are freed (#705 ordering).
-    if (lifetime) {
-        *lifetime = false;
-    }
-    lifetime.reset();
-    for (auto& c : colors)
-        c.reset();
-    for (auto& s : statuses)
-        s.reset();
-    for (auto* group :
-         {&fills, &lane_states, &has_errors, &severities, &paints, &materials, &names})
-        for (auto& subj : *group)
-            subj.reset();
-    colors.clear();
-    statuses.clear();
-    fills.clear();
-    lane_states.clear();
-    has_errors.clear();
-    severities.clear();
-    paints.clear();
-    materials.clear();
-    material_bufs.clear();
-    names.clear();
-    name_bufs.clear();
-    slot_count = 0;
-}
-
-void AmsState::BackendSlotSubjects::write(int i, const SlotInfo& slot) {
-    lv_subject_set_int(&colors[i], static_cast<int>(slot.color_rgb));
-    lv_subject_set_int(&statuses[i], static_cast<int>(slot.status));
-    lv_subject_set_int(&fills[i], slot.display_fill_pct());
-    lv_subject_set_int(&paints[i], slot.paint_key());
-    lv_subject_set_int(&lane_states[i], static_cast<int>(helix::ui::classify_lane(slot)));
-    // No prev buffer, so LVGL notifies on every copy; compare here instead.
-    if (strcmp(lv_subject_get_string(&materials[i]), slot.material.c_str()) != 0)
-        lv_subject_set_string(&materials[i], slot.material.c_str());
-    write_slot_name(&names[i], kSlotNameBufSize, slot);
-    bool has_error = false;
-    int severity = 0;
-    slot_error_state(slot, has_error, severity);
-    lv_subject_set_int(&has_errors[i], has_error ? 1 : 0);
-    lv_subject_set_int(&severities[i], severity);
+lv_subject_t* AmsState::get_slot_error_severity_subject(int slot_index, SubjectLifetime& lifetime) {
+    return slot_subject(slot_index, lifetime, slot_error_severity_);
 }
 } // namespace helix

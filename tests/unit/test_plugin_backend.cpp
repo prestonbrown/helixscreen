@@ -4,11 +4,18 @@
 #if HELIX_HAS_PLUGINS
 
 #include "../lvgl_test_fixture.h"
+#include "../test_helpers/print_state_test_drivers.h"
+#include "../test_helpers/scripted_http_responder.h"
 #include "app_globals.h"
 #include "core/update_queue.h"
+#include "hv/HttpMessage.h"
+#include "moonraker_api.h"
 #include "moonraker_client_mock.h"
 #include "plugin_backend.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
+#include "safe_resolve.h"
+#include "standalone_dryer.h"
 
 #include <chrono>
 #include <future>
@@ -42,6 +49,8 @@ TEST_CASE("app backend reports no connection instead of crashing", "[plugin][bac
     // Sound goes to the app's sound manager, which with no audio backend plays nothing.
     REQUIRE(b.play_sound);
     b.play_sound("button_tap", SoundPriority::UI);
+    // A plugin's dryers register with the app's one registry.
+    CHECK(b.dryers == &helix::standalone_dryer::StandaloneDryerRegistry::instance());
 }
 
 TEST_CASE("app backend rejects roots other than gcodes and config", "[plugin][backend]") {
@@ -61,6 +70,23 @@ TEST_CASE("plan_http_target refuses every spelling of this machine", "[plugin][b
           "http://evil.com#@127.0.0.1:7125/x", "http://0.0.0.0:7125/x", "http://[::]:7125/x",
           "http://127.1/x", "http://2130706433/x", "http://[::1]/x", "http://[::ffff:127.0.0.1]/x",
           "http://localhost:7125/x", "https://127.0.0.1/"}) {
+        INFO(url);
+        HttpTarget t = plan_http_target(url, none);
+        CHECK_FALSE(t.ok);
+        CHECK(t.error.find("printer host") != std::string::npos);
+    }
+}
+
+TEST_CASE("safe_resolve_ips gives every spelling of an IPv6 literal one form",
+          "[plugin][backend]") {
+    CHECK(helix::safe_resolve_ips("0:0:0:0:0:0:0:1") == std::vector<std::string>{"::1"});
+    CHECK(helix::safe_resolve_ips("::ffff:7f00:1") == std::vector<std::string>{"::ffff:127.0.0.1"});
+    CHECK(helix::safe_resolve_ips("").empty());
+}
+
+TEST_CASE("plan_http_target refuses a long-form loopback IPv6 literal", "[plugin][backend]") {
+    const std::vector<std::string> none;
+    for (const char* url : {"http://[0:0:0:0:0:0:0:1]/x", "http://[::ffff:7f00:1]:7125/x"}) {
         INFO(url);
         HttpTarget t = plan_http_target(url, none);
         CHECK_FALSE(t.ok);
@@ -91,6 +117,23 @@ TEST_CASE("plan_http_target leaves an https URL unpinned", "[plugin][backend]") 
     REQUIRE(t.ok);
     CHECK(t.connect_url == "https://93.184.216.34/x");
     CHECK(t.host_header.empty());
+}
+
+TEST_CASE("a plugin HTTP body that drops once holds only the retried response",
+          "[plugin][backend][slow]") {
+    const std::string body = "0123456789abcdefghij";
+    const std::string head = "HTTP/1.1 200 OK\r\nContent-Length: 20\r\n\r\n";
+    helix::test::ScriptedResponder server(
+        std::vector<std::string>{head + body.substr(0, 8), head + body});
+    auto req = std::make_shared<HttpRequest>();
+    req->method = HTTP_GET;
+    req->url = server.base_url() + "/x";
+
+    const CappedHttpResult result = send_capped(req, 1024);
+
+    REQUIRE(result.ok);
+    CHECK(result.status == 200);
+    CHECK(result.body == body);
 }
 
 TEST_CASE("app backend http refuses the printer's own host", "[plugin][backend]") {
@@ -283,6 +326,12 @@ TEST_CASE_METHOD(PluginCallFixture, "plugin call refuses PLR abort and discard",
     check_helix_method_refused(*this, "server.helix.plr.discard");
 }
 
+TEST_CASE_METHOD(PluginCallFixture, "plugin call refuses server.helix.companion_status",
+                 "[plugin][backend][plugin_rpc]") {
+    // Only the app's own publisher posts it, over its client rather than this call.
+    check_helix_method_refused(*this, "server.helix.companion_status");
+}
+
 TEST_CASE_METHOD(PluginCallFixture, "plugin call refuses an unknown server.helix method",
                  "[plugin][backend][plugin_rpc]") {
     check_helix_method_refused(*this, "server.helix.foo");
@@ -311,6 +360,44 @@ TEST_CASE_METHOD(PluginCallFixture, "plugin call keeps the print_modified path g
     call("server.helix.print_modified",
          {{"original_filename", "a.gcode"}, {"temp_file_path", ".helix_temp/b.gcode"}});
     CHECK(mock.last_send_method() == "server.helix.print_modified");
+}
+
+TEST_CASE_METHOD(PluginCallFixture, "plugin helix.gcode restarts Klipper only when no job holds it",
+                 "[plugin][backend][plugin_rpc][restart_guard]") {
+    auto& ps = get_printer_state();
+    ps.set_klippy_state_sync(helix::KlippyState::READY);
+    MoonrakerAPI api(mock, ps);
+    mock.connect("ws://mock/websocket", []() {}, []() {});
+    helix::IMoonrakerAPI* previous_api = get_moonraker_api();
+    set_moonraker_api(&api);
+
+    const auto gcode = [this](const std::string& script) {
+        RpcResult out;
+        make_app_backend().gcode(script, [&](RpcResult r) { out = std::move(r); });
+        return out;
+    };
+    SECTION("a job holds the machine") {
+        helix::test::set_wire_state(ps, helix::PrintJobState::PRINTING);
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+        for (const char* script : {"FIRMWARE_RESTART", "restart", "SAVE_CONFIG"}) {
+            INFO(script);
+            const RpcResult r = gcode(script);
+            CHECK_FALSE(r.ok);
+            CHECK(r.error == "Can't restart Klipper while a print is running.");
+        }
+        CHECK(mock.gcode_script_history().empty());
+        // Kalico's SAVE_CONFIG RESTART=0 leaves Klipper running.
+        gcode("SAVE_CONFIG RESTART=0");
+        CHECK_FALSE(mock.gcode_script_history().empty());
+    }
+    SECTION("idle") {
+        gcode("FIRMWARE_RESTART");
+        CHECK_FALSE(mock.gcode_script_history().empty());
+    }
+    set_moonraker_api(previous_api);
+    mock.disconnect();
+    helix::test::set_wire_state(ps, helix::PrintJobState::STANDBY);
+    helix::ui::UpdateQueue::instance().drain_until_empty();
 }
 
 #endif // HELIX_HAS_PLUGINS

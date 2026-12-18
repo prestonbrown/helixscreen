@@ -33,7 +33,7 @@ run_gate() {
     run python3 "$GATE" "$FIXTURE_DIR/$name.cpp"
 }
 
-# --- the shape that crashes -------------------------------------------------
+# the shape that crashes
 
 @test "flags the #1146 shape: a fully-qualified queue_update capturing this" {
     run_gate qualified '
@@ -152,7 +152,7 @@ void A::f(Ctx ctx) {
     [[ "$output" == *':3:'* ]]
 }
 
-# --- correct idioms that must stay silent -----------------------------------
+# correct idioms that must stay silent
 
 @test "accepts lifetime_.bg_cb, the canonical fix" {
     run_gate bg_cb '
@@ -254,7 +254,7 @@ void A::f() {
     [ "$status" -eq 0 ]
 }
 
-# --- opt-out ----------------------------------------------------------------
+# opt-out
 
 @test "QUEUE_RAW_THIS_OK on the line suppresses it" {
     run_gate opt_out_inline '
@@ -305,7 +305,7 @@ void A::f() {
     [[ "$output" == *':4:'* ]]
 }
 
-# --- ratchet ----------------------------------------------------------------
+# ratchet
 
 @test "--max-allowed at the exact count passes and says so" {
     printf '%s\n' '
@@ -352,17 +352,16 @@ void A::f() {
     [[ "$output" == *'[&]'* ]]
 }
 
-# --- the real tree ----------------------------------------------------------
+# the real tree
 
 @test "catches all nine sites in ui_spool_wizard.cpp as it stood before d54a943e5" {
     # The strongest test in the file: a real file, a real fix, a known count.
     # Synthetic fixtures only prove the detector matches what its author
     # imagined; this proves it matches what actually shipped broken.
     #
-    # The pre-fix source is vendored rather than read back with
-    # `git show d54a943e5^:src/ui/filament/ui_spool_wizard.cpp`: CI checks out at
-    # fetch-depth 1, so that object does not exist on the runner and the test
-    # failed on the fetch, never reaching the detector. Vendoring also keeps it
+    # The broken source is vendored rather than read back with `git show`: CI
+    # checks out at fetch-depth 1, so the old object does not exist on the
+    # runner and the test would fail on the fetch, never reaching the detector. Vendoring also keeps it
     # working in worktrees, archive exports, and any shallow clone.
     #
     # Stored .cpp.txt and copied to .cpp here on purpose. The gate filters
@@ -382,7 +381,7 @@ void A::f() {
     [[ "$output" == *'✅'* ]]
 }
 
-# ------------------------------------------------------- --staged-only content
+# --staged-only content
 #
 # --staged-only picks its file SET from `git diff --cached`, but must read
 # each file's STAGED content (the index blob), not the working tree. Stage a

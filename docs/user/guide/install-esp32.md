@@ -1,8 +1,8 @@
-# Installing HelixScreen on the BTT K-Touch (ESP32) - Alpha
+# Installing HelixScreen on the BTT K-Touch (ESP32) - Beta
 
 The BigTreeTech K-Touch is a small standalone touchscreen built around an ESP32-S3 chip. HelixScreen runs on it as firmware: the panel joins your WiFi and talks to your printer's Moonraker, like any other [remote screen](../INSTALL.md#remote-screen-setup-run-on-a-separate-device). Nothing is installed on the printer.
 
-> **Support status in 1.1: alpha.** The K-Touch firmware is built with every 1.1 release, beta or stable, but it is an early port: expect rough edges and missing features (see [What doesn't work yet](#what-doesnt-work-yet-on-the-k-touch)). Because it is an alpha, a release whose firmware build fails ships without it; if a release has no K-Touch zip, use the one before or after it. The 1.0 releases have no K-Touch firmware. Flashing replaces BigTreeTech's stock firmware on the panel.
+> **Support status: beta.** The K-Touch firmware is built with every release since the 1.1 betas, but it is the newest port: expect rough edges and missing features (see [What doesn't work yet](#what-doesnt-work-yet-on-the-k-touch)). Because it is a beta, a release whose firmware build fails ships without it; if a release has no K-Touch zip, use the one before or after it. The 1.0 releases have no K-Touch firmware. Flashing replaces BigTreeTech's stock firmware on the panel.
 
 ## Getting started
 
@@ -17,6 +17,8 @@ To update later, flash again from the same page with **Erase device** left untic
 The rest of this page covers the same install from the easy installer or a terminal, first-boot setup, updating, recovery and other ESP32-S3 panels.
 
 ## With the easy installer
+
+> **Coming with HelixScreen 1.2:** the easy installer is not released yet. Until it is, use the [browser flasher](#getting-started) or a terminal.
 
 The [HelixScreen easy installer](https://helixscreen.org/installer/) is a desktop app (Windows, macOS, Linux) that can flash the K-Touch over USB, with no Python, esptool or browser needed. It installs the newest beta build. If your copy of the easy installer does not list the K-Touch, use the [browser flasher](#getting-started) instead.
 
@@ -90,9 +92,19 @@ This writes the new firmware and keeps your WiFi network and settings. Run it fr
 
 The factory-image command from [From a terminal](#from-a-terminal-esptool) also works for an update, but the panel forgets its WiFi network, so you go through the hotspot setup again. Your other settings are kept either way.
 
+### Moving from 1.1 to 1.2
+
+HelixScreen 1.2 lays out the K-Touch's memory differently: it adds a small recovery program that installs updates and puts the panel back together when an update goes wrong. The new layout can only be written over USB, so the first 1.2 install has to be one of the USB methods above. The `@flash_args` command keeps your WiFi network and settings; the factory image and the browser flasher with **Erase device** ticked forget the WiFi network, and the panel opens the WiFi setup screen on its next start.
+
 ## Recovery
 
-If the panel will not start, or keeps restarting, erase it completely and install fresh:
+From 1.2, when HelixScreen fails to start after an update, the panel starts its recovery program on its own. It shows **Recovery** at the top, downloads the last version that worked (or the newest release) over WiFi, installs it and restarts. Leave the panel on while it shows **Do not power off**; if the power goes off anyway, it starts over on the next power-on.
+
+When the recovery program has no WiFi network to download from, it shows a plain **WiFi setup** screen: join the `HelixScreen-XXXX` network from your phone; the setup page usually opens by itself, or open `http://192.168.4.1`. Pick your network, enter the password and tap **Join**. It also keeps trying your saved network every few minutes, so a router that was simply slow to start needs nothing from you.
+
+If an update cannot be downloaded after three tries, for example because the download server is unreachable, the panel goes back to the version it was running.
+
+If the panel will not start at all, or keeps restarting, erase it completely and install fresh:
 
 ```bash
 python3 -m esptool --chip esp32s3 -p PORT erase_flash
@@ -118,15 +130,23 @@ To install it, open **Advanced** on the K-Touch and tap the plugin's **Install**
 
 Without the plugin, those files show no thumbnail and the per-tool filament checks have nothing to go on. Nothing else on the K-Touch needs the plugin.
 
+## Screen dimming and sleep
+
+The K-Touch dims and sleeps on the same timers as other screens. Set them under **Settings > Display**: [Screen Dim](settings/display.md#screen-dim) says how long it waits before dimming, and [Display Sleep](settings/display.md#display-sleep) how long before the screen turns off. **Brightness** sets how bright it is the rest of the time, and [Sleep While Printing](settings/display.md#sleep-while-printing) works as it does elsewhere. The K-Touch has no screensavers, so its Screen Dim row just dims.
+
+- **Touch the screen to wake it.** The touch that wakes a dimmed or sleeping K-Touch never presses anything under your finger. Lift it, then tap what you want.
+- **Sleep turns the backlight off.** The panel itself stays powered. The backlight comes back up over about a fifth of a second rather than in one step.
+- **A K-Touch whose touch panel was not found never dims or sleeps**, since nothing could wake it.
+
 ## What doesn't work yet on the K-Touch
 
 - The camera feed and QR code features
 - The 2D G-code view and the 3D bed mesh view
-- Chinese and Japanese (the panel has no room for their font)
+- Chinese, Japanese, Korean and Turkish (the panel has no room for them)
 - Sounds, screensavers, label printers, belt tuning, the timelapse viewer, and screen plugins (the ones listed under Settings > Plugins on other screens)
 - Updating over WiFi
 
-What does work is listed under [ESP32-S3 Firmware](beta-features.md#esp32-s3-firmware-alpha) in the beta features guide.
+What does work is listed under [ESP32-S3 Firmware](beta-features.md#esp32-s3-firmware-beta) in the beta features guide.
 
 ## Other ESP32-S3 panels
 
@@ -142,5 +162,5 @@ Bringing one up means describing its pins and screen timings in a new board file
 
 ## See also
 
-- [Beta Features: ESP32-S3 Firmware](beta-features.md#esp32-s3-firmware-alpha): what the alpha includes
+- [Beta Features: ESP32-S3 Firmware](beta-features.md#esp32-s3-firmware-beta): what the beta includes
 - [Installation overview](../INSTALL.md): all other platforms

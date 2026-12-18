@@ -8,6 +8,8 @@
 #include <string>
 #include <vector>
 
+#include "hv/json.hpp"
+
 // Test-only seam. TelemetryManager declares this class as a friend, so a test
 // can observe whether try_send() cleared its send-interval gate.
 //
@@ -35,6 +37,11 @@ class TelemetryManagerTestAccess {
     static nlohmann::json hw_ams_section(const TelemetryManager& t,
                                          const helix::PrinterDiscovery& hw) {
         return t.build_hw_ams_section(hw);
+    }
+
+    /// The hardware profile's `macros` section for @p hw.
+    static nlohmann::json hw_macros_section(const helix::PrinterDiscovery& hw) {
+        return TelemetryManager::build_hw_macros_section(hw);
     }
 
     /// Make do_send() a no-op so try_send() can be called without HTTP. Leaves
@@ -97,6 +104,17 @@ class TelemetryManagerTestAccess {
 
     static void unfreeze_clock(TelemetryManager& t) {
         t.manual_clock_.reset();
+    }
+
+    /// The UTC day (days since 1970-01-01) telemetry dates are taken on;
+    /// nullopt goes back to the real date.
+    static void set_today(TelemetryManager& t, std::optional<int64_t> day) {
+        t.manual_day_ = day;
+    }
+
+    /// The Unix seconds telemetry reads as now; nullopt goes back to the real clock.
+    static void set_wall_time(TelemetryManager& t, std::optional<int64_t> sec) {
+        t.manual_wall_sec_ = sec;
     }
 
     /// Move the session trackers' clock forward, so a test can place a

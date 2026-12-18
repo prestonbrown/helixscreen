@@ -2,11 +2,16 @@
 
 #include "ui/ams_drawing_utils.h"
 
+#include "ui_row_text.h"
+
 #include "ams_backend.h"
+#include "ams_shared_spool_lanes.h"
 #include "ams_state.h"
 #include "display_numbering.h"
 #include "sort_small.h"
 #include "theme_manager.h"
+#include "tool_state.h"
+#include "ui/ui_widget_helpers.h"
 
 #include <spdlog/spdlog.h>
 
@@ -17,9 +22,7 @@
 
 namespace ams_draw {
 
-// ============================================================================
 // Color Utilities
-// ============================================================================
 
 lv_color_t lighten_color(lv_color_t c, uint8_t amount) {
     return lv_color_make(std::min(255, c.red + amount), std::min(255, c.green + amount),
@@ -39,9 +42,7 @@ lv_color_t blend_color(lv_color_t c1, lv_color_t c2, float factor) {
                          static_cast<uint8_t>(c1.blue + (c2.blue - c1.blue) * factor));
 }
 
-// ============================================================================
 // Severity & Error Helpers
-// ============================================================================
 
 lv_color_t severity_color(helix::SlotError::Severity severity) {
     switch (severity) {
@@ -64,9 +65,7 @@ helix::SlotError::Severity worst_unit_severity(const helix::AmsUnit& unit) {
     return worst;
 }
 
-// ============================================================================
 // Data Helpers
-// ============================================================================
 
 int floor_fill_pct(int pct, int min_pct) {
     // Canonical fill semantics (SlotInfo::display_fill_pct): real ratio when
@@ -94,29 +93,9 @@ int32_t calc_bar_width(int32_t container_width, int slot_count, int32_t gap, int
     return std::clamp(width, min_width, max_width);
 }
 
-// ============================================================================
 // Presentation Helpers
-// ============================================================================
 
-std::string get_unit_display_name(const helix::AmsUnit& unit, int unit_index) {
-    // Prefer display_name (short, pretty) over internal name
-    std::string raw;
-    if (!unit.display_name.empty()) {
-        raw = unit.display_name;
-    } else if (!unit.name.empty()) {
-        raw = unit.name;
-    } else {
-        return "Unit " + std::to_string(helix::ui::display_ordinal(unit_index));
-    }
-
-    // Replace underscores with spaces for readability
-    std::replace(raw.begin(), raw.end(), '_', ' ');
-    return raw;
-}
-
-// ============================================================================
 // LVGL Widget Factories
-// ============================================================================
 
 lv_obj_t* create_transparent_container(lv_obj_t* parent) {
     lv_obj_t* c = lv_obj_create(parent);
@@ -128,9 +107,7 @@ lv_obj_t* create_transparent_container(lv_obj_t* parent) {
     return c;
 }
 
-// ============================================================================
 // Pulse Animation
-// ============================================================================
 
 static void pulse_scale_anim_cb(void* var, int32_t value) {
     auto* obj = static_cast<lv_obj_t*>(var);
@@ -215,9 +192,7 @@ void stop_pulse(lv_obj_t* dot) {
     lv_obj_set_style_shadow_opa(dot, LV_OPA_TRANSP, LV_PART_MAIN);
 }
 
-// ============================================================================
 // Error Badge
-// ============================================================================
 
 lv_obj_t* create_error_badge(lv_obj_t* parent, int32_t size) {
     lv_obj_t* badge = lv_obj_create(parent);
@@ -253,9 +228,7 @@ void update_error_badge(lv_obj_t* badge, bool has_error, helix::SlotError::Sever
     }
 }
 
-// ============================================================================
 // Slot Bar Column
-// ============================================================================
 
 SlotColumn create_slot_column(lv_obj_t* parent, int32_t bar_width, int32_t bar_height,
                               int32_t bar_radius) {
@@ -287,9 +260,7 @@ SlotColumn create_slot_column(lv_obj_t* parent, int32_t bar_width, int32_t bar_h
     return col;
 }
 
-// ============================================================================
 // Logo Helpers
-// ============================================================================
 
 void apply_logo(lv_obj_t* image, const helix::AmsUnit& unit, const helix::AmsSystemInfo& info) {
     if (!image) {
@@ -320,9 +291,23 @@ void apply_logo(lv_obj_t* image, const std::string& type_name) {
     }
 }
 
-// ============================================================================
 // System Tool Layout
-// ============================================================================
+
+std::vector<std::string> compute_tool_extruders(const SystemToolLayout& layout) {
+    std::vector<std::string> out(static_cast<size_t>(std::max(layout.total_physical_tools, 0)));
+    for (size_t t = 0; t < out.size(); ++t) {
+        if (t < layout.physical_to_extruder_name.size() &&
+            !layout.physical_to_extruder_name[t].empty()) {
+            out[t] = layout.physical_to_extruder_name[t];
+            continue;
+        }
+        const int label =
+            t < layout.physical_to_virtual_label.size() ? layout.physical_to_virtual_label[t] : -1;
+        out[t] = helix::ToolState::instance().extruder_name_for_tool(
+            label >= 0 ? label : static_cast<int>(t));
+    }
+    return out;
+}
 
 SystemToolLayout compute_system_tool_layout(const helix::AmsSystemInfo& info,
                                             const helix::AmsBackend* backend) {
@@ -741,8 +726,16 @@ SystemToolLayout compute_system_tool_layout(const helix::AmsSystemInfo& info,
     }
     result.display_order.resize(result.units.size());
     std::iota(result.display_order.begin(), result.display_order.end(), 0);
+    // Among units whose lines start at one nozzle, one feeding fewer nozzles goes first: its
+    // line drops to the shared nozzle on the left instead of crossing the others' lines.
     helix::sort_small(result.display_order.begin(), result.display_order.end(),
-                      [&order_key](int a, int b) { return order_key[a] < order_key[b]; });
+                      [&order_key, &result](int a, int b) {
+                          if (order_key[a] != order_key[b])
+                              return order_key[a] < order_key[b];
+                          const int ta = result.units[static_cast<size_t>(a)].tool_count;
+                          const int tb = result.units[static_cast<size_t>(b)].tool_count;
+                          return ta > 0 && tb > 0 && ta < tb;
+                      });
 
     // Physical→extruder-name map. Positions no branch could identify stay empty.
     result.physical_to_extruder_name.assign(total_physical, std::string());
@@ -771,10 +764,9 @@ ToolBadgeLabels compute_tool_badge_labels(const SystemToolLayout& layout,
     ToolBadgeLabels out;
 
     if (layout_has_extruder_identity(layout)) {
-        out.prefix = 'E';
-        out.numbers.reserve(layout.physical_to_extruder_name.size());
+        out.labels.reserve(layout.physical_to_extruder_name.size());
         for (const auto& name : layout.physical_to_extruder_name) {
-            out.numbers.push_back(helix::ui::lane_number(*helix::tool_number_for_extruder(name)));
+            out.labels.push_back(helix::ui::active_extruder_head_badge_label(name));
         }
         return out;
     }
@@ -783,80 +775,54 @@ ToolBadgeLabels compute_tool_badge_labels(const SystemToolLayout& layout,
         return out;
     }
 
-    out.prefix = 'T';
-    out.numbers = layout.physical_to_virtual_label;
-
-    // Legacy behaviour: for HUB units the static hub label is replaced by the
-    // loaded lane's own virtual tool number (show "T6" when AMS_1 lane 3 is
-    // loaded, not "T4").
-    if (active_physical_tool >= 0 && active_physical_tool < static_cast<int>(out.numbers.size()) &&
-        current_slot >= 0) {
-        const helix::SlotInfo* active_slot_info = info.get_slot_global(current_slot);
-        if (active_slot_info && active_slot_info->mapped_tool >= 0) {
-            out.numbers[active_physical_tool] = active_slot_info->mapped_tool;
-        }
-    }
-
+    std::vector<int> tools = layout.physical_to_virtual_label;
     // With several toolheads, a toolhead fed by a hub shared across units (identified
     // by its hub id) is badged by its position: the hub's filament groups are not toolheads.
     if (layout.total_physical_tools > 1) {
         for (const auto& group : layout.hub_groups) {
             if (!group.hub_id.empty() && group.physical_tool >= 0 &&
-                group.physical_tool < static_cast<int>(out.numbers.size())) {
-                out.numbers[group.physical_tool] = group.physical_tool;
+                group.physical_tool < static_cast<int>(tools.size())) {
+                tools[group.physical_tool] = group.physical_tool;
             }
+        }
+    }
+    out.labels.reserve(tools.size());
+    for (const int tool : tools) {
+        out.labels.push_back(helix::ui::active_toolhead_badge_label_for_tool(tool));
+    }
+
+    // A lone toolhead behind a hub reads the loaded lane's G-code tool: with one
+    // head there is no other head to confuse it with.
+    if (layout.total_physical_tools == 1 && active_physical_tool == 0 && current_slot >= 0) {
+        const helix::SlotInfo* active_slot_info = info.get_slot_global(current_slot);
+        if (active_slot_info && active_slot_info->mapped_tool >= 0) {
+            // HEAD_LABEL_OK: a hub-fed tool is the slicer's name for the loaded lane
+            out.labels[0] = helix::ui::tool_label(active_slot_info->mapped_tool);
         }
     }
     return out;
 }
 
-std::string lane_badge_text(int number) { // NAMESPACE_OK: sits with create_lane_badge in ams_draw
+std::string
+lane_badge_text(int number) { // NAMESPACE_OK: sits with the lane badge helpers in ams_draw
     return number < 0 ? std::string() : std::to_string(number);
 }
 
 void set_lane_badge_number(lv_obj_t* badge, int lane_number) { // NAMESPACE_OK: in ams_draw
-    if (lv_obj_t* lbl = badge ? lv_obj_get_child(badge, 0) : nullptr) {
-        lv_label_set_text(lbl, lane_badge_text(lane_number).c_str());
-    }
-}
-
-lv_obj_t* create_lane_badge(lv_obj_t* parent, int lane_number, int32_t size, bool active) {
-    if (!parent)
-        return nullptr;
-    lv_obj_t* badge = lv_obj_create(parent);
-    lv_obj_set_size(badge, size, size);
-    lv_obj_set_style_radius(badge, LV_RADIUS_CIRCLE, LV_PART_MAIN);
-    lv_obj_set_style_bg_opa(badge, LV_OPA_COVER, LV_PART_MAIN);
-    lv_obj_set_style_border_width(badge, 1, LV_PART_MAIN);
-    lv_obj_set_style_border_color(badge, theme_manager_get_color("card_bg"), LV_PART_MAIN);
-    lv_obj_set_style_pad_all(badge, 0, LV_PART_MAIN);
-    lv_obj_align(badge, LV_ALIGN_BOTTOM_RIGHT, -2, -2);
-    lv_obj_set_scrollable(badge, false);
-    lv_obj_set_event_bubble(badge, true);
-    lv_obj_t* lbl = lv_label_create(badge);
-    lv_label_set_text(lbl, lane_badge_text(lane_number).c_str());
-    const lv_font_t* f = theme_manager_get_font("font_xs");
-    if (f)
-        lv_obj_set_style_text_font(lbl, f, LV_PART_MAIN);
-    lv_obj_center(lbl);
-    lv_obj_set_event_bubble(lbl, true);
-    set_lane_badge_active(badge, active);
-    return badge;
+    helix::ui::set_row_label_text(badge, "lane_badge_label", lane_badge_text(lane_number).c_str());
 }
 
 void set_lane_badge_active(lv_obj_t* badge, bool active) {
     if (!badge)
         return;
-    lv_color_t bg =
-        active ? theme_manager_get_color("success") : theme_manager_get_color("ams_badge_bg");
-    lv_obj_set_style_bg_color(badge, bg, LV_PART_MAIN);
-    if (lv_obj_get_child_count(badge) > 0) {
-        // Both fills are accents, so the number starts from the palette text colour and
-        // shifts toward its pole as 4:1 needs
-        lv_obj_set_style_text_color(
-            lv_obj_get_child(badge, 0),
-            theme_manager_get_contrast_adjusted_text(theme_manager_get_color("text"), bg),
-            LV_PART_MAIN);
+    lv_obj_set_state(badge, LV_STATE_CHECKED, active);
+    if (lv_obj_t* lbl = lv_obj_find_by_name(badge, "lane_badge_label")) {
+        // Both fills are accents, so the number starts from the palette text color and
+        // shifts toward its pole as 4:1 needs.
+        // DECLARATIVE_OK: the text color is computed for contrast against the state's fill
+        helix::ui::set_local_text_color(lbl, theme_manager_get_contrast_adjusted_text(
+                                                 theme_manager_get_color("text"),
+                                                 lv_obj_get_style_bg_color(badge, LV_PART_MAIN)));
     }
 }
 
@@ -904,22 +870,25 @@ std::vector<int> hub_groups_of_tool(const ams_draw::SystemToolLayout& layout, in
     return groups;
 }
 
-std::string upstream_lane_caption(const helix::AmsSystemInfo& info,
-                                  const helix::AmsBackend& backend, int slot) {
-    const auto upstream = backend.upstream_slot(slot);
-    if (!upstream) {
-        return {};
-    }
-    for (size_t u = 0; u < info.units.size(); ++u) {
-        const helix::AmsUnit& unit = info.units[u];
-        if (*upstream >= unit.first_slot_global_index &&
-            *upstream < unit.first_slot_global_index + unit.slot_count) {
-            const int local = *upstream - unit.first_slot_global_index;
-            return unit_scoped_label(ams_draw::get_unit_display_name(unit, static_cast<int>(u)),
-                                     lane_number_text(local));
-        }
-    }
-    return {};
-}
-
 } // namespace helix::ui
+
+void helix::ui::draw_leader(lv_layer_t* layer, lv_point_t origin, const tray::PointF* pts, int n,
+                            int32_t spool_size) {
+    if (!layer || !pts || n < 2)
+        return;
+    const int32_t dot = spool_size >= 80 ? 2 : 1;
+    const float step = (float)(2 * dot + 1);
+    lv_draw_rect_dsc_t dsc;
+    lv_draw_rect_dsc_init(&dsc);
+    dsc.bg_color = theme_manager_get_color("text_muted");
+    dsc.bg_opa = LV_OPA_80;
+    constexpr int kMaxDots = 256;
+    tray::PointF dots[kMaxDots];
+    const int count = tray::leader_dots(pts, n, step, dots, kMaxDots);
+    for (int k = 0; k < count; ++k) {
+        const int32_t x = origin.x + (int32_t)dots[k].x - dot / 2;
+        const int32_t y = origin.y + (int32_t)dots[k].y - dot / 2;
+        const lv_area_t a = {x, y, x + dot - 1, y + dot - 1};
+        lv_draw_rect(layer, &dsc, &a);
+    }
+}

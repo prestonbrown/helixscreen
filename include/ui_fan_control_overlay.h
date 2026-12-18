@@ -10,13 +10,16 @@
 #include "core/static_panel_registry.h"
 #include "core/subject.h"
 #include "overlay_base.h"
-#include "printer_state.h"
 #include "subject_managed_panel.h"
 #include "ui/animated_value.h"
 
 #include <memory>
 #include <optional>
 #include <vector>
+
+namespace helix {
+class PrinterState;
+} // namespace helix
 
 namespace helix {
 class IMoonrakerAPI;
@@ -50,7 +53,7 @@ class FanControlOverlay : public OverlayBase {
     ~FanControlOverlay() override;
 
     //
-    // === OverlayBase Implementation ===
+    // OverlayBase Implementation
     //
 
     const char* xml_component() const override {
@@ -96,6 +99,11 @@ class FanControlOverlay : public OverlayBase {
         api_ = api;
     }
 
+    /// Every fan dial's and status card's pressed and long_pressed callback. A
+    /// stationary hold off the dial renames the card's fan; a card with no
+    /// hold_index (a home-screen dial) does nothing.
+    static void on_fan_rename_hold(lv_event_t* e);
+
   private:
     /// Drops the dials and cards on close. The root's delete hook cannot: the
     /// close resets overlay_root_ before the deferred delete reaches it.
@@ -109,6 +117,16 @@ class FanControlOverlay : public OverlayBase {
     /// Unsubscribe observers, stop spin animations, destroy the dials and
     /// forget the cards. Their widgets must still be alive.
     void release_fan_widgets();
+
+    /// What a long press on a fan card renames.
+    struct RenameTarget {
+        std::string object_name;
+        std::string display_name;
+    };
+    /// One per dial and status card; a card's index here is its hold's event user_data.
+    std::vector<RenameTarget> rename_targets_;
+    /// Record a card's rename target and return its index as the card's hold_index.
+    std::string add_rename_target(const std::string& object_name, const std::string& display_name);
 
     /**
      * @brief Populate fan widgets from helix::PrinterState
@@ -154,20 +172,20 @@ class FanControlOverlay : public OverlayBase {
     void unsubscribe_from_fan_speeds();
 
     //
-    // === Injected Dependencies ===
+    // Injected Dependencies
     //
 
     helix::PrinterState& printer_state_;
     helix::IMoonrakerAPI* api_ = nullptr;
 
     //
-    // === Widget References ===
+    // Widget References
     //
 
     lv_obj_t* fans_container_ = nullptr; ///< Single flex-wrap container for all fans
 
     //
-    // === Animated FanDial Instances ===
+    // Animated FanDial Instances
     //
 
     /**
@@ -190,17 +208,18 @@ class FanControlOverlay : public OverlayBase {
     std::vector<AnimatedFanDial> animated_fan_dials_;
 
     //
-    // === Auto Fan Card Tracking ===
+    // Auto Fan Card Tracking
     //
 
     struct AutoFanCard {
         std::string object_name;
         lv_obj_t* card = nullptr;
-        /// The card's speed line, which its component binds. Heap-held so the
-        /// binding's address survives the vector growing.
+        /// The card's speed line, which its component binds, and its tachometer
+        /// line under it. Heap-held so the bindings' addresses survive the vector growing.
         struct SpeedText {
             helix::Subject subject{};
-            char buf[32] = {};
+            char buf[16] = {};
+            helix::Subject rpm{}; ///< 0 hides the tachometer line
             std::string name;
             SubjectManager manager;
         };
@@ -212,7 +231,7 @@ class FanControlOverlay : public OverlayBase {
     std::vector<AutoFanCard> auto_fan_cards_;
 
     //
-    // === Observer Guards ===
+    // Observer Guards
     //
 
     ObserverGuard fans_observer_;                    ///< Structural changes (fan discovery)
@@ -224,11 +243,11 @@ class FanControlOverlay : public OverlayBase {
     bool fans_rebuild_pending_ = false; ///< Coalesces rapid fans_version observer notifications
 
     //
-    // === Fan Icon Spin Animation ===
+    // Fan Icon Spin Animation
     //
 
     void update_auto_fan_animation(AutoFanCard& card, int speed_pct);
-    /// The card's speed line: "40%", or "40% · 3100 RPM" with a tachometer reading.
+    /// The card's speed line ("40%") and its tachometer reading (0 when there is none).
     static void set_auto_fan_speed_text(AutoFanCard::SpeedText& speed, int speed_pct,
                                         std::optional<int> rpm);
     void refresh_all_auto_fan_animations();

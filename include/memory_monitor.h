@@ -26,6 +26,7 @@
 #include <condition_variable>
 #include <functional>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <thread>
 #include <vector>
@@ -63,6 +64,9 @@ struct MemoryThresholds {
     /// pressure, and holding it does not make it critical.
     uint32_t sustained_warning_secs_to_critical = 60;
 
+    /// Free arena growth the periodic heap trim answers (should_trim_heap_periodically).
+    size_t heap_trim_free_bytes = kHeapTrimFreeThresholdBytes;
+
     /// Build thresholds appropriate for the device tier
     static MemoryThresholds for_device(const MemoryInfo& info);
 };
@@ -91,6 +95,7 @@ struct MemoryStats {
 struct MemoryWarningEvent {
     MemoryPressureLevel level = MemoryPressureLevel::none;
     std::string reason;
+    std::string reason_code; ///< stable id of the cause; see memory_pressure_cause_code()
     MemoryStats stats;
     MemoryInfo system_info;
     int64_t growth_5min_kb = 0;
@@ -101,7 +106,8 @@ struct MemoryWarningEvent {
  * @brief Background memory monitoring thread with threshold evaluation
  *
  * Singleton that periodically samples memory usage, evaluates pressure
- * thresholds, and fires callbacks when limits are breached.
+ * thresholds, and fires callbacks when limits are breached. Its 30 s deep
+ * sample also returns stranded free heap to the OS (trim_stranded_heap).
  * Only active on Linux (reads /proc/self/status).
  */
 class MemoryMonitor {
@@ -216,10 +222,11 @@ class MemoryMonitor {
 
     void monitor_loop();
     void check_main_loop_liveness();
+    void trim_stranded_heap(size_t rss_kb);
     void evaluate_thresholds(const MemoryStats& stats);
     void fire_warning(MemoryPressureLevel level, const std::string& reason,
                       const MemoryStats& stats, const MemoryInfo& sys_info, int64_t growth_kb,
-                      bool report, bool dispatch);
+                      bool report, bool dispatch, const char* reason_code = "");
 
     friend class MemoryMonitorTestAccess;
 
@@ -253,6 +260,12 @@ class MemoryMonitor {
     size_t rss_history_count_ = 0;
     int deep_sample_counter_ = 0; ///< Counts 5s ticks; deep sample every 6th (30s)
 
+    // The periodic heap trim's memory of its last trim, and of when the
+    // allocator was last worth reading. Cleared by start() before the monitor
+    // thread exists, then touched only by that thread, on the deep sample.
+    HeapTrimState heap_trim_{};
+    HeapReadGate heap_read_gate_{};
+
     // Rate limiting per level: responder dispatch and reports are separate,
     // because responders re-run on a cadence while reports go out on change.
     static constexpr int kNumLevels = 4;
@@ -261,7 +274,7 @@ class MemoryMonitor {
     MemoryReportState report_state_{};
 
     /// When the level first reached `warning` and stayed there; reset whenever
-    /// it drops below warning. Feeds compute_pressure_level's escalation.
+    /// it drops below warning. Feeds assess_memory_pressure()'s escalation.
     std::chrono::steady_clock::time_point warning_since_{};
 };
 
@@ -297,6 +310,10 @@ std::string describe_memory_pressure(const MemoryPressureAssessment& assessment,
                                      const MemoryStats& stats, const MemoryThresholds& thresholds,
                                      const MemoryInfo& sys_info, int64_t growth_kb);
 
+/// Stable snake_case id of a cause (for example "rss_warning"). Unlike the reason
+/// text it carries no measurements, so telemetry can group warnings on it.
+const char* memory_pressure_cause_code(MemoryPressureCause cause);
+
 /// Decide whether this sample is worth a log line and a telemetry event.
 ///
 /// Reports a rise to a higher level, and growth of at least @p growth_step_kb
@@ -308,13 +325,23 @@ std::string describe_memory_pressure(const MemoryPressureAssessment& assessment,
 bool should_report_memory_pressure(MemoryReportState& state, MemoryPressureLevel level,
                                    size_t rss_kb, size_t growth_step_kb, bool interval_elapsed);
 
-/// Compute pressure level from stats — extracted for testability
-/// @param sustained_warning_secs How long the level has already been at
-///        `warning` without clearing. 0 for an instantaneous classification.
-MemoryPressureLevel compute_pressure_level(const MemoryStats& stats,
-                                           const MemoryThresholds& thresholds,
-                                           MemoryPressureLevel current_level,
-                                           const MemoryInfo& sys_info, int64_t growth_kb,
-                                           uint32_t sustained_warning_secs = 0);
+/// Gap between two warning-or-worse dispatches past which the pressure is taken
+/// to have let go in between: while it holds, the monitor re-dispatches each
+/// level every 5 minutes.
+constexpr int64_t kHeapReleaseRearmMs = 10 * 60 * 1000;
+
+/// The highest level that has already returned freed heap in this episode.
+struct HeapReleaseState {
+    MemoryPressureLevel released = MemoryPressureLevel::none;
+    std::optional<int64_t> last_dispatch_ms; ///< Last warning-or-worse dispatch
+};
+
+/// Decide whether a pressure dispatch at @p level should return freed heap to
+/// the OS. Each rise to warning or critical releases once; the same level
+/// re-dispatched while it holds does not. A dispatch below warning, or a gap
+/// of more than kHeapReleaseRearmMs since the last warning-or-worse dispatch,
+/// ends the episode so the next rise releases again.
+bool should_release_heap_on_pressure(HeapReleaseState& state, MemoryPressureLevel level,
+                                     int64_t now_ms);
 
 } // namespace helix

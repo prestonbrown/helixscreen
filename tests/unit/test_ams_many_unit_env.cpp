@@ -75,10 +75,11 @@ class FleetMock : public AmsBackendMock {
         DryerInfo d;
         d.supported = true;
         d.active = (unit == drying_unit);
-        d.remaining_min = 135;
+        d.remaining_min = remaining_min;
         return d;
     }
 
+    int remaining_min = 135;
     int disconnected_unit = -1;
     int drying_unit = kPast;
     float bump = 0.0f;
@@ -212,4 +213,17 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     helix::ui::UpdateQueue::instance().drain();
     process_lvgl(10);
     AmsState::instance().deinit_subjects();
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture, "The env chip shows no countdown for an unreported time left",
+                 "[ams][pages][env][drying_report]") {
+    FleetMock* mock = install();
+    mock->remaining_min = 0;
+    auto& ams = AmsState::instance();
+    ams.sync_from_backend();
+    ams.set_detail_env_unit(kPast);
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(subject_int("ams_env_ind_detail_drying_active") == 1);
+    CHECK(subject_str("ams_env_ind_detail_drying_text").empty());
+    AmsState::instance().set_backend(nullptr);
 }

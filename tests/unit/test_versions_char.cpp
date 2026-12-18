@@ -25,14 +25,13 @@
 #include "../ui_test_utils.h"
 #include "app_globals.h"
 #include "printer_state.h"
+#include "printer_versions_state.h"
 
 #include "../catch_amalgamated.hpp"
 
 using namespace helix;
 using namespace helix::ui;
-// ============================================================================
 // Initialization Tests - Document default initialization behavior
-// ============================================================================
 
 TEST_CASE("Versions characterization: klipper_version initializes to em dash",
           "[characterization][versions][init]") {
@@ -57,67 +56,24 @@ TEST_CASE_METHOD(FreshPrinterState,
     REQUIRE(std::string(version) == "—");
 }
 
-// ============================================================================
 // Version Subject Update Tests - Verify subject updates work correctly
-// ============================================================================
 
 TEST_CASE_METHOD(FreshPrinterState,
-                 "Versions characterization: klipper_version subject accepts string updates",
+                 "Versions characterization: each version setter publishes the display form",
                  "[characterization][versions][setter]") {
-    lv_subject_t* subject = state.versions_state().get_klipper_version_subject();
+    state.set_klipper_version(" v0.12.0-108-g2c7a9d58\n");
+    state.set_moonraker_version("v0.8.0");
+    state.set_os_version("Debian GNU/Linux 12 (bookworm)");
+    UpdateQueue::instance().drain();
 
-    SECTION("typical version string") {
-        lv_subject_set_string(subject, "v0.12.0-108-g2c7a9d58");
-
-        const char* version = lv_subject_get_string(subject);
-        REQUIRE(std::string(version) == "v0.12.0-108-g2c7a9d58");
-    }
-
-    SECTION("simple version string") {
-        lv_subject_set_string(subject, "v0.12.0");
-
-        const char* version = lv_subject_get_string(subject);
-        REQUIRE(std::string(version) == "v0.12.0");
-    }
-
-    SECTION("empty version string") {
-        lv_subject_set_string(subject, "");
-
-        const char* version = lv_subject_get_string(subject);
-        REQUIRE(std::string(version) == "");
-    }
+    auto text = [](lv_subject_t* s) { return std::string(lv_subject_get_string(s)); };
+    CHECK(text(state.versions_state().get_klipper_version_subject()) == "v0.12.0-108-g2c7a9d58");
+    CHECK(text(state.versions_state().get_moonraker_version_subject()) == "v0.8.0");
+    CHECK(text(state.versions_state().get_os_version_subject()) ==
+          "Debian GNU/Linux 12 (bookworm)");
 }
 
-TEST_CASE_METHOD(FreshPrinterState,
-                 "Versions characterization: moonraker_version subject accepts string updates",
-                 "[characterization][versions][setter]") {
-    lv_subject_t* subject = state.versions_state().get_moonraker_version_subject();
-
-    SECTION("typical version string") {
-        lv_subject_set_string(subject, "v0.8.0-143-g2c7a9d58");
-
-        const char* version = lv_subject_get_string(subject);
-        REQUIRE(std::string(version) == "v0.8.0-143-g2c7a9d58");
-    }
-
-    SECTION("simple version string") {
-        lv_subject_set_string(subject, "v0.8.0");
-
-        const char* version = lv_subject_get_string(subject);
-        REQUIRE(std::string(version) == "v0.8.0");
-    }
-
-    SECTION("empty version string") {
-        lv_subject_set_string(subject, "");
-
-        const char* version = lv_subject_get_string(subject);
-        REQUIRE(std::string(version) == "");
-    }
-}
-
-// ============================================================================
 // Version Subject Independence Tests
-// ============================================================================
 
 TEST_CASE_METHOD(FreshPrinterState, "Versions characterization: version subjects are independent",
                  "[characterization][versions][independence]") {
@@ -141,9 +97,7 @@ TEST_CASE_METHOD(FreshPrinterState, "Versions characterization: version subjects
     }
 }
 
-// ============================================================================
 // Reset Cycle Tests - Verify subjects reset to default values
-// ============================================================================
 
 TEST_CASE_METHOD(FreshPrinterState,
                  "Versions characterization: versions reset to em dash after reset cycle",
@@ -196,7 +150,6 @@ TEST_CASE_METHOD(FreshPrinterState,
     REQUIRE(std::string(lv_subject_get_string(moonraker)) == "v0.8.0");
 }
 
-// ============================================================================
 // Placeholder Normalization Tests
 //
 // Some Moonraker forks (QIDI's on the Q2 / Max 4) report a literal "?" instead
@@ -204,7 +157,6 @@ TEST_CASE_METHOD(FreshPrinterState,
 // missing key. Neither is meaningful to display, so the public setters collapse
 // them (and empty/whitespace) to a translated "Unknown". A real version passes
 // through untouched. Regression coverage for prestonbrown/helixscreen#1068.
-// ============================================================================
 
 TEST_CASE_METHOD(FreshPrinterState, "Versions: placeholder version strings normalize to Unknown",
                  "[versions][setter][normalization]") {
@@ -274,9 +226,7 @@ TEST_CASE_METHOD(FreshPrinterState, "Versions: placeholder version strings norma
     }
 }
 
-// ============================================================================
 // Observer Notification Tests - Verify observers fire on state changes
-// ============================================================================
 
 TEST_CASE_METHOD(FreshPrinterState,
                  "Versions characterization: observer fires when klipper_version changes",

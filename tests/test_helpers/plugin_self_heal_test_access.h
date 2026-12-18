@@ -4,6 +4,8 @@
 
 #include "plugin_self_heal.h"
 
+#include <string>
+
 namespace helix {
 
 // Test-only access to the once-per-start latch of the plugin's startup check.
@@ -12,6 +14,11 @@ struct PluginSelfHealTestAccess {
     /// true: it never runs, so a test about something else cannot reach install.sh --relink.
     static void set_ran_this_start(bool ran) {
         PluginSelfHeal::ran_this_start_ = ran;
+    }
+
+    /// Where the check reads Moonraker's process: a directory shaped like /proc.
+    static void set_proc_root(const std::string& root) {
+        PluginSelfHeal::proc_root_ = root;
     }
 
     /// A pending restart waits for the screen, with its recheck timer armed.

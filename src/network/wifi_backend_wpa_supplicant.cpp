@@ -3,9 +3,11 @@
 
 #include "wifi_backend_wpa_supplicant.h"
 
+#include "board_identity.h"
 #include "core/error_reporting.h"
 #include "core/log_redact.h"
 #include "core/run_capture.h"
+#include "core/text_io.h"
 #include "core/update_queue.h"
 #include "helix_thread.h"
 #include "lvgl.h"
@@ -17,6 +19,8 @@
 #include "wifi_saved_config.h"
 #include "wifi_ui_utils.h"
 
+#include <cctype>
+#include <optional>
 #include <string_view>
 
 // find_network_id() is pure string parsing with no OS dependency, and its
@@ -24,49 +28,292 @@
 // unit-tested on macOS — so its definition lives outside the guard too,
 // unlike the wpa_ctrl-dependent implementation below.
 namespace helix::wifi::detail {
-std::string find_network_id(const std::string& list_networks_reply, const std::string& ssid) {
-    if (list_networks_reply.empty() || ssid.empty())
-        return {};
+std::string wpa_ssid_text(const std::string& ssid) {
+    std::string out;
+    for (const unsigned char c : ssid) {
+        switch (c) {
+        case '"':
+            out += "\\\"";
+            break;
+        case '\\':
+            out += "\\\\";
+            break;
+        case '\033':
+            out += "\\e";
+            break;
+        case '\n':
+            out += "\\n";
+            break;
+        case '\r':
+            out += "\\r";
+            break;
+        case '\t':
+            out += "\\t";
+            break;
+        default:
+            if (c >= 32 && c <= 126) {
+                out += static_cast<char>(c);
+            } else {
+                static constexpr char kHex[] = "0123456789abcdef";
+                out += "\\x";
+                out += kHex[c >> 4];
+                out += kHex[c & 0xf];
+            }
+        }
+    }
+    return out;
+}
 
+namespace {
+std::string hex_bytes(const std::string& bytes) {
+    static constexpr char kHex[] = "0123456789abcdef";
+    std::string hex;
+    for (const unsigned char c : bytes) {
+        hex += kHex[c >> 4];
+        hex += kHex[c & 0xf];
+    }
+    return hex;
+}
+
+int hex_digit(char c) {
+    if (c >= '0' && c <= '9')
+        return c - '0';
+    if (c >= 'a' && c <= 'f')
+        return c - 'a' + 10;
+    if (c >= 'A' && c <= 'F')
+        return c - 'A' + 10;
+    return -1;
+}
+} // namespace
+
+std::string wpa_ssid_from_text(const std::string& text) {
+    std::string out;
+    for (size_t i = 0; i < text.size(); ++i) {
+        if (text[i] != '\\' || i + 1 >= text.size()) {
+            out += text[i];
+            continue;
+        }
+        const char e = text[i + 1];
+        switch (e) {
+        case '\\':
+        case '"':
+            out += e;
+            ++i;
+            continue;
+        case 'n':
+            out += '\n';
+            ++i;
+            continue;
+        case 'r':
+            out += '\r';
+            ++i;
+            continue;
+        case 't':
+            out += '\t';
+            ++i;
+            continue;
+        case 'e':
+            out += '\033';
+            ++i;
+            continue;
+        case 'x':
+            if (i + 3 < text.size() && hex_digit(text[i + 2]) >= 0 && hex_digit(text[i + 3]) >= 0) {
+                out += static_cast<char>(hex_digit(text[i + 2]) * 16 + hex_digit(text[i + 3]));
+                i += 3;
+                continue;
+            }
+            break;
+        default:
+            break;
+        }
+        out += text[i];
+    }
+    return out;
+}
+
+std::string wpa_ssid_value(const std::string& ssid) {
+    const bool plain = std::all_of(ssid.begin(), ssid.end(), [](unsigned char c) {
+        return c >= 32 && c <= 126 && c != '"' && c != '\\';
+    });
+    return plain ? "\"" + ssid + "\"" : hex_bytes(ssid);
+}
+
+std::string validate_ssid(const std::string& ssid) {
+    if (ssid.empty() || ssid.size() > 32) {
+        LOG_ERROR_INTERNAL("Invalid SSID length: {}", ssid.size());
+        return "";
+    }
+    if (ssid.find('\0') != std::string::npos) {
+        LOG_ERROR_INTERNAL("SSID contains a NUL byte");
+        return "";
+    }
+    return ssid;
+}
+
+namespace {
+// One LIST_NETWORKS row: "id\tssid\tbssid\tflags". Splitting is tab-only, since
+// SSIDs may contain spaces.
+struct ListRow {
+    std::string id;
+    std::string ssid;
+    std::string flags;
+};
+
+// Calls @p fn for each row of a raw LIST_NETWORKS reply until it returns true.
+template <typename Fn> void for_each_list_row(const std::string& reply, Fn&& fn) {
     // Skip the header line ("network id / ssid / bssid / flags").
-    size_t line_start = list_networks_reply.find('\n');
+    size_t line_start = reply.find('\n');
     if (line_start == std::string::npos)
-        return {};
+        return;
     line_start += 1;
 
-    while (line_start < list_networks_reply.size()) {
-        const size_t line_end = list_networks_reply.find('\n', line_start);
+    while (line_start < reply.size()) {
+        const size_t line_end = reply.find('\n', line_start);
         const size_t line_len =
             (line_end == std::string::npos) ? std::string::npos : line_end - line_start;
-        const std::string line = list_networks_reply.substr(line_start, line_len);
+        const std::string line = reply.substr(line_start, line_len);
 
         const size_t tab1 = line.find('\t');
         if (tab1 != std::string::npos) {
+            ListRow row;
+            row.id = line.substr(0, tab1);
             const size_t tab2 = line.find('\t', tab1 + 1);
-            const std::string this_ssid = (tab2 == std::string::npos)
-                                              ? line.substr(tab1 + 1)
-                                              : line.substr(tab1 + 1, tab2 - tab1 - 1);
-            if (this_ssid == ssid)
-                return line.substr(0, tab1);
+            row.ssid = (tab2 == std::string::npos) ? line.substr(tab1 + 1)
+                                                   : line.substr(tab1 + 1, tab2 - tab1 - 1);
+            if (tab2 != std::string::npos) {
+                const size_t tab3 = line.find('\t', tab2 + 1);
+                if (tab3 != std::string::npos)
+                    row.flags = line.substr(tab3 + 1);
+            }
+            if (fn(row))
+                return;
         }
 
         if (line_end == std::string::npos)
             break;
         line_start = line_end + 1;
     }
+}
+} // namespace
+
+std::string find_network_id(const std::string& list_networks_reply, const std::string& ssid) {
+    if (list_networks_reply.empty() || ssid.empty())
+        return {};
+    std::string found;
+    for_each_list_row(list_networks_reply, [&](const ListRow& row) {
+        if (row.ssid == ssid || row.ssid == wpa_ssid_text(ssid)) {
+            found = row.id;
+            return true;
+        }
+        return false;
+    });
+    return found;
+}
+
+std::vector<std::string> find_network_ids(const std::string& list_networks_reply,
+                                          const std::string& ssid) {
+    std::vector<std::string> ids;
+    if (ssid.empty())
+        return ids;
+    for_each_list_row(list_networks_reply, [&](const ListRow& row) {
+        if (row.ssid == ssid || row.ssid == wpa_ssid_text(ssid))
+            ids.push_back(row.id);
+        return false;
+    });
+    return ids;
+}
+
+std::vector<std::string> list_network_ids(const std::string& list_networks_reply) {
+    std::vector<std::string> ids;
+    for_each_list_row(list_networks_reply, [&](const ListRow& row) {
+        ids.push_back(row.id);
+        return false;
+    });
+    return ids;
+}
+
+bool networks_left_selected(const std::string& list_networks_reply) {
+    bool any_disabled = false;
+    bool any_enabled = false;
+    for_each_list_row(list_networks_reply, [&](const ListRow& row) {
+        if (row.flags.find("[DISABLED]") != std::string::npos)
+            any_disabled = true;
+        else
+            any_enabled = true;
+        return any_disabled && any_enabled;
+    });
+    return any_disabled && any_enabled;
+}
+
+std::string event_network_id(const std::string& event) {
+    static constexpr std::string_view kKey = "id=";
+    for (size_t at = event.find(kKey); at != std::string::npos; at = event.find(kKey, at + 1)) {
+        // "[id=3" or " id=3"; never the tail of "ssid=" or "bssid=".
+        if (at == 0 || (event[at - 1] != '[' && event[at - 1] != ' '))
+            continue;
+        const size_t begin = at + kKey.size();
+        size_t end = begin;
+        while (end < event.size() && std::isdigit(static_cast<unsigned char>(event[end])))
+            ++end;
+        if (end > begin)
+            return event.substr(begin, end - begin);
+    }
     return {};
 }
 
-// Character/length rules for a value that will be spliced into a
-// wpa_supplicant SET_NETWORK command. Pure predicate, no logging — shared by
-// validate_wpa_string() below (which additionally logs *what* failed, for
-// non-secret fields like an SSID) and reconcile_saved_networks() (which must
-// validate a stored PSK without ever routing it through a diagnostic that
-// echoes the offending byte). Declared in the header outside the __APPLE__
+namespace {
+// The value of @p key in a STATUS reply when wpa_state=COMPLETED, else "".
+std::string completed_status_value(const std::string& status_reply, std::string_view key) {
+    bool completed = false;
+    std::string value;
+    size_t start = 0;
+    while (start < status_reply.size()) {
+        size_t end = status_reply.find('\n', start);
+        if (end == std::string::npos)
+            end = status_reply.size();
+        const std::string_view line(status_reply.data() + start, end - start);
+        if (line == "wpa_state=COMPLETED")
+            completed = true;
+        else if (line.size() > key.size() && line.substr(0, key.size()) == key &&
+                 line[key.size()] == '=')
+            value = std::string(line.substr(key.size() + 1));
+        start = end + 1;
+    }
+    return completed ? value : std::string();
+}
+} // namespace
+
+std::string status_joined_network_id(const std::string& status_reply) {
+    return completed_status_value(status_reply, "id");
+}
+
+std::string status_joined_ssid(const std::string& status_reply) {
+    return wpa_ssid_from_text(completed_status_value(status_reply, "ssid"));
+}
+
+std::optional<int> priority_to_lead(const std::vector<std::pair<std::string, int>>& priorities,
+                                    const std::string& id) {
+    std::optional<int> own;
+    std::optional<int> highest_other;
+    for (const auto& [net_id, priority] : priorities) {
+        if (net_id == id)
+            own = priority;
+        else if (!highest_other || priority > *highest_other)
+            highest_other = priority;
+    }
+    if (!highest_other || (own && *own > *highest_other))
+        return std::nullopt;
+    return *highest_other + 1;
+}
+
+// Character/length rules for a PSK spliced into a quoted SET_NETWORK value.
+// Pure predicate, no logging — shared by validate_wpa_string() below (which
+// additionally logs which rule failed) and reconcile_saved_networks() (which
+// must validate a stored PSK without any diagnostic). Declared in the header outside the __APPLE__
 // guard, like find_network_id, so it can be unit-tested directly instead of
 // only indirectly through platform-specific backend behaviour.
 bool wpa_string_is_valid(const std::string& input) {
-    for (char c : input) {
+    for (const unsigned char c : input) {
         if (c == '"' || c == '\\' || c == '\n' || c == '\r' || c == '\t' || c < 32 || c == 127)
             return false;
     }
@@ -74,10 +321,9 @@ bool wpa_string_is_valid(const std::string& input) {
 }
 
 // Thin wrapper over wpa_string_is_valid(): one rule set, two behaviours. Logs
-// the specific violation on failure, so this must only be called with values
-// safe to echo into a log line — an SSID, never a PSK or other secret.
-// reconcile_saved_networks() validates a stored PSK via wpa_string_is_valid()
-// directly instead of this function, for exactly that reason.
+// which rule failed, by field name and length only, for the password a user
+// just typed. reconcile_saved_networks() validates a stored PSK via
+// wpa_string_is_valid() directly and logs nothing about it.
 std::string validate_wpa_string(const std::string& input, const std::string& field_name) {
     if (wpa_string_is_valid(input))
         return input;
@@ -101,10 +347,9 @@ bool is_hidden_scan_ssid(const std::string& ssid) {
 } // namespace helix::wifi::detail
 
 #if !defined(__APPLE__) && !defined(__ANDROID__)
-// ============================================================================
 // Linux Implementation: Full wpa_supplicant integration
-// ============================================================================
 
+#include "wifi_wpa_ctrl_io.h"
 #include "wpa_ctrl.h"
 
 #include <algorithm>
@@ -129,7 +374,7 @@ namespace fs = std::filesystem;
 /// wpa_ctrl_open() binds a UNIX datagram reply socket in /tmp by default.
 /// Under PrivateTmp=true the real /tmp is a private mount — wpa_supplicant
 /// (running outside the namespace) cannot sendto() the reply address, so
-/// wpa_ctrl_attach() blocks until timeout.
+/// wpa_ctrl_fd_attach() blocks until timeout.
 ///
 /// We prefer /run/helixscreen (created by RuntimeDirectory=helixscreen in the
 /// service unit).  Falls back to /tmp for manual/non-systemd launches.
@@ -195,14 +440,8 @@ std::string read_ctrl_interface_from_conf(const std::string& conf_path) {
     return {};
 }
 
-bool wpa_config_has_network(const std::string& config_contents, const std::string& ssid) {
-    if (ssid.empty())
-        return false;
-
-    // wpa_supplicant writes `\tssid="name"` inside each network block. Match the
-    // quoted form exactly so a partial name ("Home" vs "HomeGuest") can't pass.
-    const std::string needle = "ssid=\"" + ssid + "\"";
-
+namespace {
+bool config_has_token(const std::string& config_contents, const std::string& needle) {
     size_t pos = 0;
     while ((pos = config_contents.find(needle, pos)) != std::string::npos) {
         const size_t after = pos + needle.size();
@@ -219,6 +458,21 @@ bool wpa_config_has_network(const std::string& config_contents, const std::strin
         if (ends_clean && starts_clean)
             return true;
         pos = after;
+    }
+    return false;
+}
+} // namespace
+
+bool wpa_config_has_network(const std::string& config_contents, const std::string& ssid) {
+    if (ssid.empty())
+        return false;
+
+    // wpa_supplicant writes `\tssid="name"` inside each network block, or the
+    // name's bytes in hex when one is not printable ASCII. Match the whole token
+    // so a partial name ("Home" vs "HomeGuest") can't pass.
+    for (const std::string& needle : {"ssid=\"" + ssid + "\"", "ssid=" + hex_bytes(ssid)}) {
+        if (config_has_token(config_contents, needle))
+            return true;
     }
     return false;
 }
@@ -436,7 +690,13 @@ static std::vector<std::string> wpa_socket_dirs() {
 /// non-p2p control socket. Mirrors init_wpa()'s own socket search exactly (same
 /// order, same is_socket + "p2p" filter) so resolve_and_store_interface()
 /// probes candidates from the same directory init_wpa() just connected into.
-static std::string resolve_wpa_ctrl_directory() {
+/// A per-interface control socket: a socket that is not a p2p-dev endpoint.
+static bool is_interface_ctrl_socket(const fs::path& path) {
+    std::error_code ec;
+    return fs::is_socket(path, ec) && path.string().find("p2p") == std::string::npos;
+}
+
+std::string WifiBackendWpaSupplicant::control_directory() {
     for (const auto& base_path : wpa_socket_dirs()) {
         std::error_code ec;
         if (!fs::is_directory(base_path, ec) || ec)
@@ -445,19 +705,42 @@ static std::string resolve_wpa_ctrl_directory() {
         for (const auto& entry : fs::directory_iterator(base_path, ec)) {
             if (ec)
                 break;
-            if (fs::is_socket(entry.path()) &&
-                entry.path().string().find("p2p") == std::string::npos) {
+            if (is_interface_ctrl_socket(entry.path()))
                 return base_path;
-            }
         }
     }
     return {};
 }
 
-WifiBackendWpaSupplicant::WifiBackendWpaSupplicant(int scan_watchdog_ms)
+std::string WifiBackendWpaSupplicant::proc_root() {
+    return wpa_proc_root();
+}
+
+bool WifiBackendWpaSupplicant::supplicant_accepting() {
+    if (helix::wifi::detail::list_wpa_daemons(wpa_proc_root()).empty())
+        return false;
+    const std::string dir = control_directory();
+    if (dir.empty())
+        return false;
+    std::error_code ec;
+    for (const auto& entry : fs::directory_iterator(dir, ec)) {
+        if (ec)
+            break;
+        if (is_interface_ctrl_socket(entry.path()) &&
+            check_socket_permissions(entry.path().string()).success())
+            return true;
+    }
+    return false;
+}
+
+WifiBackendWpaSupplicant::WifiBackendWpaSupplicant(int scan_watchdog_ms, int join_watchdog_ms,
+                                                   int auth_fail_resolve_ms)
     : hv::EventLoopThread(nullptr), conn(nullptr),
       mon_conn(nullptr), // Initialize monitor connection
-      scan_watchdog_ms_(scan_watchdog_ms) {
+      scan_watchdog_ms_(scan_watchdog_ms), join_watchdog_ms_(join_watchdog_ms),
+      auth_fail_resolve_ms_(auth_fail_resolve_ms),
+      dhcp_(std::make_unique<helix::wifi::DhcpClientKeeper>(
+          helix::board::current_info().app_starts_wifi_dhcp, helix::wifi::system_dhcp_probes())) {
     spdlog::debug("[WifiBackend] Initialized (wpa_supplicant mode)");
 }
 
@@ -492,7 +775,6 @@ WiFiError WifiBackendWpaSupplicant::start() {
     spdlog::debug("[WifiBackend] Starting wpa_supplicant backend...");
     shutdown_requested_ = false;
 
-    // Pre-flight checks before starting event loop
     WiFiError preflight_result = check_system_prerequisites();
     if (!preflight_result.success()) {
         // User-facing critical error - wpa_supplicant not running or no permissions
@@ -536,7 +818,6 @@ WiFiError WifiBackendWpaSupplicant::start() {
         init_complete_ = false;
         loop()->runInLoop(std::bind(&WifiBackendWpaSupplicant::init_wpa, this));
     } else {
-        // Start new event loop thread with initialization callback
         spdlog::info("[WifiBackend] Starting event loop thread");
         init_complete_ = false;
         try {
@@ -551,7 +832,6 @@ WiFiError WifiBackendWpaSupplicant::start() {
         }
     }
 
-    // Wait for init_wpa() to complete (with timeout)
     {
         std::unique_lock<std::mutex> lock(init_mutex_);
         if (!init_cv_.wait_for(lock, std::chrono::seconds(5),
@@ -646,6 +926,7 @@ void WifiBackendWpaSupplicant::stop() {
     }
 
     spdlog::info("[WifiBackend] Disabling WiFi backend (keeping event loop alive)");
+    end_join_by_user();
 
     // Reset init state so is_running() returns false and start() can re-init.
     // Clear init_succeeded_ too — the control connections are about to be torn
@@ -660,7 +941,7 @@ void WifiBackendWpaSupplicant::stop() {
     // The promise is held in a shared_ptr captured BY VALUE into the lambda. This
     // closes a use-after-free race where stop()'s
     // 2s wait_for times out — typically because the event loop is still inside a
-    // prior init_wpa() blocked on wpa_ctrl_attach() for 5+ seconds — and the local
+    // prior init_wpa() blocked on the ATTACH request for 5+ seconds — and the local
     // promise is destroyed before the queued cleanup lambda runs. The lambda would
     // then call set_value() on freed memory and crash in
     // std::__future_base::_State_baseV2::_M_do_set with PC=0. The shared_ptr keeps
@@ -689,20 +970,16 @@ void WifiBackendWpaSupplicant::stop() {
     spdlog::debug("[WifiBackend] WiFi backend disabled");
 }
 
-// ============================================================================
 // System Validation and Permission Checking
-// ============================================================================
 
 WiFiError WifiBackendWpaSupplicant::check_system_prerequisites() {
     spdlog::debug("[WifiBackend] Performing system prerequisites check");
 
-    // 1. Check WiFi hardware availability
     WiFiError hw_result = check_wifi_hardware();
     if (!hw_result.success()) {
         return hw_result;
     }
 
-    // 2. Check if any wpa_supplicant sockets exist
     std::vector<std::string> socket_paths = wpa_socket_dirs();
     bool socket_found = false;
     std::string accessible_socket;
@@ -722,12 +999,10 @@ WiFiError WifiBackendWpaSupplicant::check_system_prerequisites() {
                 if (fs::is_socket(entry.path())) {
                     std::string socket_path = entry.path().string();
 
-                    // Skip P2P sockets
                     if (socket_path.find("p2p") == std::string::npos) {
                         socket_found = true;
                         spdlog::debug("[WifiBackend] Found wpa_supplicant socket: {}", socket_path);
 
-                        // Check permissions for this socket
                         WiFiError perm_result = check_socket_permissions(socket_path);
                         if (perm_result.success()) {
                             accessible_socket = socket_path;
@@ -776,7 +1051,6 @@ WiFiError WifiBackendWpaSupplicant::check_socket_permissions(const std::string& 
     const char* cli_dir = resolve_wpa_client_dir();
     struct wpa_ctrl* test_ctrl = wpa_ctrl_open2(socket_path.c_str(), cli_dir);
     if (!test_ctrl) {
-        // Get more specific error information
         int err = errno;
         std::string error_detail = "wpa_ctrl_open failed: " + std::string(strerror(err));
 
@@ -823,7 +1097,6 @@ WiFiError WifiBackendWpaSupplicant::check_wifi_hardware() {
             for (const auto& entry : fs::directory_iterator(net_path)) {
                 std::string iface = entry.path().filename().string();
 
-                // Check for common WiFi interface patterns
                 if (iface.find("wlan") == 0 || iface.find("wlp") == 0 || iface.find("wlx") == 0 ||
                     iface.find("wifi") == 0) {
                     // Verify it's a wireless interface by checking for wireless directory
@@ -851,7 +1124,6 @@ WiFiError WifiBackendWpaSupplicant::check_wifi_hardware() {
         iface_list += (iface_list.empty() ? "" : ", ") + n;
     spdlog::debug("[WifiBackend] WiFi-capable interface(s) present: {}", iface_list);
 
-    // Check RF-kill status
     try {
         const std::string rfkill_path = "/sys/class/rfkill";
         if (fs::exists(rfkill_path)) {
@@ -906,9 +1178,7 @@ WiFiError WifiBackendWpaSupplicant::check_wifi_hardware() {
     return WiFiErrorHelper::success();
 }
 
-// ============================================================================
 // wpa_supplicant Communication
-// ============================================================================
 
 void WifiBackendWpaSupplicant::init_wpa() {
     spdlog::trace("[WifiBackend] init_wpa() called in event loop thread");
@@ -952,7 +1222,6 @@ void WifiBackendWpaSupplicant::init_wpa() {
         }
     }
 
-    // Helper to signal completion and notify waiters
     auto signal_init_complete = [this]() {
         init_complete_ = true;
         init_cv_.notify_all();
@@ -984,7 +1253,6 @@ void WifiBackendWpaSupplicant::init_wpa() {
         spdlog::debug("[WifiBackend] Using client socket dir: {}", cli_dir);
     }
 
-    // Open control connection (for sending commands)
     bool ctrl_open = false;
     {
         std::lock_guard<std::mutex> lock(cmd_mutex_);
@@ -1011,7 +1279,6 @@ void WifiBackendWpaSupplicant::init_wpa() {
         return;
     }
 
-    // Open monitor connection (for receiving events)
     mon_conn = wpa_ctrl_open2(wpa_socket.c_str(),
                               cli_dir); // SECURITY: Use member variable to prevent leak
     if (mon_conn == nullptr) {
@@ -1021,8 +1288,8 @@ void WifiBackendWpaSupplicant::init_wpa() {
         return;
     }
 
-    // Check for shutdown before the potentially blocking wpa_ctrl_attach().
-    // This is the critical check: wpa_ctrl_attach() can block for 5+ seconds
+    // Check for shutdown before the potentially blocking ATTACH request.
+    // This is the critical check: the ATTACH request can block for 5+ seconds
     // when wpa_supplicant is unresponsive, and the destructor may be waiting.
     if (shutdown_requested_.load()) {
         spdlog::debug("[WifiBackend] Shutdown requested before attach, aborting");
@@ -1032,8 +1299,7 @@ void WifiBackendWpaSupplicant::init_wpa() {
         return;
     }
 
-    // Attach to wpa_supplicant event stream
-    if (wpa_ctrl_attach(mon_conn) != 0) {
+    if (helix::wifi::wpa_ctrl_fd_attach(wpa_ctrl_get_fd(mon_conn), true) != 0) {
         LOG_ERROR_INTERNAL("Failed to attach to wpa_supplicant events");
         dispatch_event("INIT_FAILED", "Failed to attach to wpa_supplicant events");
         wpa_ctrl_close(mon_conn);
@@ -1043,7 +1309,6 @@ void WifiBackendWpaSupplicant::init_wpa() {
     }
     spdlog::debug("[WifiBackend] Attached to wpa_supplicant event stream");
 
-    // Get file descriptor for monitor socket
     int monfd = wpa_ctrl_get_fd(mon_conn);
     if (monfd < 0) {
         LOG_ERROR_INTERNAL("Failed to get monitor socket file descriptor");
@@ -1078,7 +1343,6 @@ void WifiBackendWpaSupplicant::init_wpa() {
         return;
     }
 
-    // Set up I/O callbacks
     hio_set_context(mon_io_, this); // Store 'this' pointer for static callback
     hio_setcb_read(mon_io_, WifiBackendWpaSupplicant::_handle_wpa_events); // Static trampoline
     hio_read_start(mon_io_); // Start monitoring socket for events
@@ -1120,7 +1384,7 @@ void WifiBackendWpaSupplicant::resolve_and_store_interface() {
     helix::wifi::Roots roots;
     roots.sys = wpa_sys_root();
     roots.proc = wpa_proc_root();
-    roots.ctrl = resolve_wpa_ctrl_directory();
+    roots.ctrl = control_directory();
 
     if (roots.ctrl.empty()) {
         spdlog::warn(
@@ -1145,7 +1409,8 @@ void WifiBackendWpaSupplicant::resolve_and_store_interface() {
         char resp[4096];
         size_t len = sizeof(resp) - 1;
         const std::string cmd = "STATUS";
-        int result = wpa_ctrl_request(probe_conn, cmd.c_str(), cmd.length(), resp, &len, nullptr);
+        int result = helix::wifi::wpa_ctrl_fd_request(wpa_ctrl_get_fd(probe_conn), cmd.c_str(),
+                                                      cmd.length(), resp, &len);
         wpa_ctrl_close(probe_conn);
 
         if (result != 0 || len >= sizeof(resp))
@@ -1162,13 +1427,11 @@ void WifiBackendWpaSupplicant::resolve_and_store_interface() {
     }
 
     // Seed radio_enabled_ from the actual hardware state. The atomic
-    // defaults to true and, until now, nothing ever corrected it from a real
-    // rfkill read — so a radio already soft-blocked when the process starts
-    // (the block survives a reboot; see check_wifi_hardware()) showed the UI
-    // toggle ON over a radio that cannot associate, the same class of state
-    // lie this branch exists to eliminate. No rfkill node at all means there
-    // is nothing to query; default to enabled rather than reporting a false
-    // "off".
+    // defaults to true, so without a real rfkill read a radio already
+    // soft-blocked at process start (the block survives a reboot; see
+    // check_wifi_hardware()) would show the UI toggle ON over a radio that
+    // cannot associate. No rfkill node at all means there is nothing to
+    // query; default to enabled rather than reporting a false "off".
     {
         bool hw_radio_enabled = true;
         if (resolved && !resolved->rfkill_node.empty()) {
@@ -1213,6 +1476,26 @@ void WifiBackendWpaSupplicant::cleanup_wpa() {
     // or after the loop's death from the destructor (resolve_scan guards the
     // killTimer for that path).
     resolve_scan();
+    // A join in flight dies with the connections too: its unproven entry goes
+    // while the control connection still stands, and the next start()
+    // re-enables what it left disabled (reconcile_saved_networks()).
+    if (const auto join = take_pending_join(); join && conn) {
+        if (join->added) {
+            send_command("REMOVE_NETWORK " + join->id);
+        }
+        // Left disabled, the others would read as radio-off at the next
+        // start, and nothing would re-enable them.
+        if (radio_enabled_.load()) {
+            send_command("ENABLE_NETWORK all");
+        }
+        persist_carried(*join);
+    }
+    if (join_watchdog_timer_ != kNoTimer) {
+        if (event_loop_active() && loop()) {
+            loop()->killTimer(join_watchdog_timer_);
+        }
+        join_watchdog_timer_ = kNoTimer;
+    }
 
     spdlog::trace("[WifiBackend] Cleaning up wpa_supplicant connections");
 
@@ -1226,11 +1509,11 @@ void WifiBackendWpaSupplicant::cleanup_wpa() {
         mon_io_ = nullptr;
     }
 
-    // Close monitor connection (detach from events)
     if (mon_conn) {
         spdlog::trace("[WifiBackend] Detaching from wpa_supplicant events");
-        wpa_ctrl_detach(mon_conn); // Detach from event stream
-        wpa_ctrl_close(mon_conn);  // Close monitor connection
+        helix::wifi::wpa_ctrl_fd_attach(wpa_ctrl_get_fd(mon_conn),
+                                        false); // Detach from event stream
+        wpa_ctrl_close(mon_conn);               // Close monitor connection
         mon_conn = nullptr;
     }
 
@@ -1283,10 +1566,9 @@ void WifiBackendWpaSupplicant::handle_wpa_events(void* data, int len) {
         return;
     }
 
-    // Convert to string (may contain newlines)
     std::string event = std::string(static_cast<char*>(data), len);
 
-    spdlog::trace("[WifiBackend] Event received: {}", event);
+    spdlog::trace("[WifiBackend] Event received: {}", helix::redact::names_in_text(event));
 
     // Determine which callback (if any) should receive this event
     std::string callback_name = map_event_to_callback(event);
@@ -1297,6 +1579,14 @@ void WifiBackendWpaSupplicant::handle_wpa_events(void* data, int len) {
         return;
     }
 
+    if (callback_name == "CONNECTED") {
+        link_joined_ = true;
+        check_dhcp_after_join();
+    } else if (callback_name == "DISCONNECTED") {
+        link_joined_ = false;
+        dhcp_->on_link_lost();
+    }
+
     if (callback_name == "SCAN_COMPLETE") {
         // The scan obligation's normal resolution: the real event arrived, so
         // the watchdog is no longer owed (#1407). This runs on the loop
@@ -1305,7 +1595,20 @@ void WifiBackendWpaSupplicant::handle_wpa_events(void* data, int len) {
         resolve_scan();
     }
 
+    if (callback_name == "CONNECTED") {
+        // The manager matches a join to the network that answered it.
+        const std::string ssid = helix::wifi::detail::status_joined_ssid(send_command("STATUS"));
+        dispatch_event(callback_name,
+                       ssid.empty() ? std::string() : helix::wifi::wifi_connected_event_data(ssid));
+        on_connected_event(event);
+        return;
+    }
+
     dispatch_event(callback_name, event);
+
+    if (callback_name == "AUTH_FAILED") {
+        on_auth_failed_event(event);
+    }
 }
 
 void WifiBackendWpaSupplicant::_handle_wpa_events(hio_t* io, void* data, int readbyte) {
@@ -1325,12 +1628,12 @@ static constexpr int kMaxStaleReplies = 16;
 
 // Helper function to sanitize commands for logging (remove passwords)
 static std::string sanitize_command_for_log(const std::string& cmd) {
-    // Check if command contains password
     if (cmd.find(" psk ") != std::string::npos) {
         size_t psk_pos = cmd.find(" psk ");
         return cmd.substr(0, psk_pos + 5) + "\"[REDACTED]\"";
     }
-    return cmd;
+    // SET_NETWORK <id> ssid "<name>" carries the network name.
+    return helix::redact::names_in_text(cmd);
 }
 
 void WifiBackendWpaSupplicant::reopen_ctrl_locked() {
@@ -1351,8 +1654,9 @@ void WifiBackendWpaSupplicant::reopen_ctrl_locked() {
 }
 
 std::string WifiBackendWpaSupplicant::send_command(const std::string& cmd) {
-    // Lock to prevent concurrent access from LVGL thread (get_status) and
-    // event loop thread (get_scan_results) — wpa_ctrl is not thread-safe.
+    // wpa_ctrl is not thread-safe: the manager's worker pool (get_status, user
+    // operations) and the event loop thread (CONNECTED's STATUS) share this
+    // connection.
     std::lock_guard<std::mutex> lock(cmd_mutex_);
 
     if (conn == nullptr) {
@@ -1374,8 +1678,10 @@ std::string WifiBackendWpaSupplicant::send_command(const std::string& cmd) {
 
     // Anything already queued on this connection was sent before this request,
     // so it cannot be its reply: a late answer to an earlier request, or a
-    // stray datagram. Left in place, wpa_ctrl_request() would return it.
-    for (int dropped = 0; dropped < kMaxStaleReplies && wpa_ctrl_pending(conn) > 0; ++dropped) {
+    // stray datagram. Left in place, wpa_ctrl_fd_request() would return it.
+    for (int dropped = 0;
+         dropped < kMaxStaleReplies && helix::wifi::wpa_ctrl_fd_pending(wpa_ctrl_get_fd(conn)) > 0;
+         ++dropped) {
         size_t stale_len = sizeof(resp) - 1;
         if (wpa_ctrl_recv(conn, resp, &stale_len) != 0)
             break;
@@ -1383,7 +1689,8 @@ std::string WifiBackendWpaSupplicant::send_command(const std::string& cmd) {
                       stale_len, safe_cmd);
     }
 
-    int result = wpa_ctrl_request(conn, cmd.c_str(), cmd.length(), resp, &len, nullptr);
+    int result = helix::wifi::wpa_ctrl_fd_request(wpa_ctrl_get_fd(conn), cmd.c_str(), cmd.length(),
+                                                  resp, &len);
     const auto outcome = helix::wifi::detail::classify_ctrl_request(result);
     if (outcome != helix::wifi::detail::CtrlRequestOutcome::Reply) {
         LOG_ERROR_INTERNAL("Command failed: {} (error code: {})", safe_cmd, result);
@@ -1398,7 +1705,6 @@ std::string WifiBackendWpaSupplicant::send_command(const std::string& cmd) {
         return "";
     }
 
-    // Null-terminate response
     resp[len] = '\0';
 
     // SECURITY: Don't log password responses
@@ -1411,9 +1717,7 @@ std::string WifiBackendWpaSupplicant::send_command(const std::string& cmd) {
     return std::string(resp, len);
 }
 
-// ============================================================================
 // WifiBackend Interface Implementation
-// ============================================================================
 
 bool WifiBackendWpaSupplicant::is_running() const {
     // "Running" means we have live wpa_supplicant connections, not merely that
@@ -1540,6 +1844,10 @@ WiFiError WifiBackendWpaSupplicant::get_scan_results(std::vector<WiFiNetwork>& n
             spdlog::debug("[WifiBackend] 5GHz support detected from scan results");
         }
         networks = wifi_merge_networks_by_ssid(parsed);
+        const std::string saved_list = send_command("LIST_NETWORKS");
+        for (auto& net : networks) {
+            net.saved = !helix::wifi::detail::find_network_id(saved_list, net.ssid).empty();
+        }
         if (networks.size() < parsed.size()) {
             spdlog::debug("[WifiBackend] Deduplicated {} networks to {} unique SSIDs",
                           parsed.size(), networks.size());
@@ -1586,11 +1894,30 @@ void WifiBackendWpaSupplicant::mirror_if_volatile(const std::string& conf_path) 
 }
 
 void WifiBackendWpaSupplicant::reconcile_saved_networks() {
+    // A join SELECT_NETWORK started and nothing resolved (power cut, crash, a
+    // build that never re-enabled) leaves every other saved network disabled
+    // in the config, with no fallback when the selected one disappears.
+    std::string list_reply = send_command("LIST_NETWORKS");
+    // An entry still marked unproven is what a join left behind when the
+    // process died mid-join, and the others are still disabled behind it.
+    const bool interrupted_join = remove_unproven_entries(list_reply);
+    if (interrupted_join) {
+        list_reply = send_command("LIST_NETWORKS");
+    }
+    if (interrupted_join || helix::wifi::detail::networks_left_selected(list_reply)) {
+        spdlog::info("[WifiBackend] Reconcile: re-enabling saved networks left disabled");
+        if (enable_others_unless_superseded({})) {
+            send_command("SAVE_CONFIG");
+            const auto conf = read_wpa_conf_after_save();
+            if (!conf.path.empty()) {
+                mirror_if_volatile(conf.path);
+            }
+        }
+    }
+
     const auto saved = helix::wifi::store::load();
     if (saved.empty())
         return;
-
-    const std::string list_reply = send_command("LIST_NETWORKS");
 
     size_t restored = 0;
     size_t already_present = 0;
@@ -1602,12 +1929,10 @@ void WifiBackendWpaSupplicant::reconcile_saved_networks() {
             continue;
         }
 
-        // Defence in depth: connect_network() already validated these
-        // characters before anything was written to the store, but the store
-        // is a plain file on disk and this loop is about to splice both
-        // fields into wpa_supplicant's quoted command protocol.
-        const std::string clean_ssid =
-            helix::wifi::detail::validate_wpa_string(net.ssid, "stored SSID");
+        // The store is a plain file on disk. The SSID is bounded here and sent
+        // quoted or hex by wpa_ssid_value(); the PSK is spliced into a quoted
+        // value, so it must pass the PSK character rules.
+        const std::string clean_ssid = helix::wifi::detail::validate_ssid(net.ssid);
         if (clean_ssid.empty()) {
             spdlog::warn("[WifiBackend] Reconcile: skipping a stored network with an invalid SSID");
             ++skipped;
@@ -1648,8 +1973,8 @@ void WifiBackendWpaSupplicant::reconcile_saved_networks() {
             continue;
         }
 
-        bool ok =
-            send_command("SET_NETWORK " + network_id + " ssid \"" + clean_ssid + "\"") == "OK\n";
+        bool ok = send_command("SET_NETWORK " + network_id + " ssid " +
+                               helix::wifi::detail::wpa_ssid_value(clean_ssid)) == "OK\n";
         if (ok) {
             ok = clean_psk.empty()
                      ? send_command("SET_NETWORK " + network_id + " key_mgmt NONE") == "OK\n"
@@ -1693,11 +2018,12 @@ WiFiError WifiBackendWpaSupplicant::connect_network(const std::string& ssid,
                          "WiFi system not ready");
     }
 
-    // SECURITY: Validate inputs to prevent command injection
-    std::string clean_ssid = helix::wifi::detail::validate_wpa_string(ssid, "SSID");
+    // The SSID reaches the supplicant quoted or hex (wpa_ssid_value), so any
+    // bytes are safe; the password is spliced into a quoted value and must pass
+    // the PSK character rules.
+    std::string clean_ssid = helix::wifi::detail::validate_ssid(ssid);
     if (clean_ssid.empty()) {
-        return WiFiError(WiFiResult::INVALID_PARAMETERS,
-                         "SSID contains invalid characters (quotes, control chars, etc.)",
+        return WiFiError(WiFiResult::INVALID_PARAMETERS, "SSID is empty or longer than 32 bytes",
                          "Invalid network name", "Check that the network name is correct");
     }
 
@@ -1709,152 +2035,104 @@ WiFiError WifiBackendWpaSupplicant::connect_network(const std::string& ssid,
 
     spdlog::info("[WifiBackend] Connecting to network '{}'", helix::redact::ssid(clean_ssid));
 
-    // Step 1: Reuse an existing saved entry for this SSID when one exists,
-    // otherwise add a new one. An unconditional ADD_NETWORK on every connect
-    // piles up duplicate all-enabled entries, which give wpa_supplicant more
-    // candidates to roam between after a reboot (including back onto a
-    // network the user explicitly forgot).
-    //
-    // reused_existing tracks whether network_id was newly ADD_NETWORK'd by
-    // THIS call. The failure-cleanup REMOVE_NETWORK calls below must only
-    // fire when it was — removing a reused id would delete a network the
-    // user already had saved, which is worse than a duplicate entry.
-    std::string network_id =
-        helix::wifi::detail::find_network_id(send_command("LIST_NETWORKS"), clean_ssid);
-    const bool reused_existing = !network_id.empty();
-    if (reused_existing) {
-        spdlog::debug("[WifiBackend] Reusing network id {} for '{}'", network_id,
-                      helix::redact::ssid(clean_ssid));
-    } else {
-        std::string add_result = send_command("ADD_NETWORK");
-        if (add_result.empty() || add_result == "FAIL\n") {
-            NOTIFY_ERROR("{}", lv_tr("Failed to save WiFi network"));
-            return WiFiErrorHelper::connection_failed("Failed to add network to wpa_supplicant");
-        }
+    // The join runs on an entry of its own. A saved entry for the same SSID
+    // keeps its key until this one is proven: success removes it (one entry
+    // per SSID, so nothing duplicate is left to roam between), failure removes
+    // the new one. Nothing is saved to disk before the join resolves.
+    const std::string saved_id = saved_entry_id(send_command("LIST_NETWORKS"), clean_ssid);
 
-        // Parse network ID (should be a number)
-        network_id = add_result;
-        // Remove trailing newline
-        if (!network_id.empty() && network_id.back() == '\n') {
-            network_id.pop_back();
-        }
+    std::string network_id = send_command("ADD_NETWORK");
+    if (network_id.empty() || network_id == "FAIL\n") {
+        NOTIFY_ERROR("{}", lv_tr("Failed to save WiFi network"));
+        return WiFiErrorHelper::connection_failed("Failed to add network to wpa_supplicant");
+    }
+    if (network_id.back() == '\n') {
+        network_id.pop_back();
+    }
+    // SECURITY: the id is spliced into every later command.
+    if (network_id.empty() || !std::all_of(network_id.begin(), network_id.end(), [](char c) {
+            return std::isdigit(static_cast<unsigned char>(c));
+        })) {
+        return WiFiError(WiFiResult::BACKEND_ERROR,
+                         "wpa_supplicant returned invalid network ID: " + network_id,
+                         "Internal WiFi error", "Try restarting WiFi services");
+    }
+    spdlog::debug("[WifiBackend] Joining through new network id {}", network_id);
 
-        // SECURITY: Validate network ID is actually a number
-        for (char c : network_id) {
-            if (!std::isdigit(c)) {
-                return WiFiError(WiFiResult::BACKEND_ERROR,
-                                 "wpa_supplicant returned invalid network ID: " + network_id,
-                                 "Internal WiFi error", "Try restarting WiFi services");
-            }
-        }
+    // Every failure below drops the entry this call added; a saved one is untouched.
+    auto abandon = [&](const std::string& technical) {
+        send_command("REMOVE_NETWORK " + network_id);
+        NOTIFY_ERROR("{}", lv_tr("Failed to save WiFi network"));
+        return WiFiErrorHelper::connection_failed(technical);
+    };
 
-        spdlog::debug("[WifiBackend] Added network with ID: {}", network_id);
+    if (send_command("SET_NETWORK " + network_id + " ssid " +
+                     helix::wifi::detail::wpa_ssid_value(clean_ssid)) != "OK\n") {
+        return abandon("Failed to configure network SSID");
     }
 
-    // Step 2: Set SSID
-    std::string set_ssid_cmd = "SET_NETWORK " + network_id + " ssid \"" + clean_ssid + "\"";
-    std::string ssid_result = send_command(set_ssid_cmd);
-    if (ssid_result != "OK\n") {
-        LOG_ERROR_INTERNAL("Failed to set SSID: {}", ssid_result);
-        // Clean up: remove the network we just added. Never remove a reused
-        // id — that would delete credentials the user already had saved.
-        if (!reused_existing) {
-            send_command("REMOVE_NETWORK " + network_id);
-        }
-        NOTIFY_ERROR("{}", lv_tr("Failed to save WiFi network"));
-        return WiFiErrorHelper::connection_failed("Failed to configure network SSID");
+    // A new key for a saved network keeps that network's security settings
+    // (an SAE-only router stays SAE). The entry is marked unproven until it
+    // connects, so a start after a crash mid-join removes it.
+    const std::string replaced_id_str =
+        saved_id.empty() ? std::string()
+                         : copy_entry_settings(saved_id, network_id, !clean_password.empty());
+    if (send_command("SET_NETWORK " + network_id + " id_str \"" + kUnprovenIdStr + "\"") !=
+        "OK\n") {
+        return abandon("Failed to mark the new network entry");
     }
 
     // A hidden AP broadcasts no SSID, so it never appears in scan results;
     // scan_ssid=1 makes the supplicant direct-probe for it instead of
-    // matching beacons only. Applied to reused entries too: one saved as
-    // visible still needs the probe when the user re-joins it as hidden.
-    if (is_hidden) {
-        const std::string scan_ssid_cmd = "SET_NETWORK " + network_id + " scan_ssid 1";
-        if (send_command(scan_ssid_cmd) != "OK\n") {
-            LOG_ERROR_INTERNAL("Failed to set scan_ssid: {}", scan_ssid_cmd);
-            // Never remove a reused id — see the Step 1 comment.
-            if (!reused_existing) {
-                send_command("REMOVE_NETWORK " + network_id);
-            }
-            NOTIFY_ERROR("{}", lv_tr("Failed to save WiFi network"));
-            return WiFiErrorHelper::connection_failed("Failed to configure hidden network scan");
-        }
+    // matching beacons only.
+    if (is_hidden && send_command("SET_NETWORK " + network_id + " scan_ssid 1") != "OK\n") {
+        return abandon("Failed to configure hidden network scan");
     }
 
-    // Step 3: Set security (PSK for secured networks, key_mgmt for open)
     if (clean_password.empty()) {
-        // Open network
-        std::string set_open_cmd = "SET_NETWORK " + network_id + " key_mgmt NONE";
-        std::string open_result = send_command(set_open_cmd);
-        if (open_result != "OK\n") {
-            LOG_ERROR_INTERNAL("Failed to set open security: {}", open_result);
-            // Never remove a reused id — see the Step 1 comment.
-            if (!reused_existing) {
-                send_command("REMOVE_NETWORK " + network_id);
-            }
-            NOTIFY_ERROR("{}", lv_tr("Failed to save WiFi network"));
-            return WiFiErrorHelper::connection_failed("Failed to configure open network security");
+        if (send_command("SET_NETWORK " + network_id + " key_mgmt NONE") != "OK\n") {
+            return abandon("Failed to configure open network security");
         }
-        spdlog::debug("[WifiBackend] Configured as open network");
-    } else {
-        // Secured network with PSK
-        std::string set_psk_cmd = "SET_NETWORK " + network_id + " psk \"" + clean_password + "\"";
-        std::string psk_result = send_command(set_psk_cmd);
-        if (psk_result != "OK\n") {
-            LOG_ERROR_INTERNAL(
-                "Failed to set PSK"); // Don't log the actual result (may contain password)
-            // Never remove a reused id — see the Step 1 comment.
-            if (!reused_existing) {
-                send_command("REMOVE_NETWORK " + network_id);
-            }
-            NOTIFY_ERROR(lv_tr("Failed to connect to '{}'. Check password."),
-                         helix::redact::ssid(clean_ssid));
-            return WiFiErrorHelper::authentication_failed(ssid);
-        }
-        spdlog::debug("[WifiBackend] Configured with PSK");
+    } else if (send_command("SET_NETWORK " + network_id + " psk \"" + clean_password + "\"") !=
+               "OK\n") {
+        // Don't log the reply: it may echo the password.
+        send_command("REMOVE_NETWORK " + network_id);
+        NOTIFY_ERROR(lv_tr("Failed to connect to '{}'. Check password."),
+                     helix::redact::ssid(clean_ssid));
+        return WiFiErrorHelper::authentication_failed(ssid);
     }
 
-    // Step 4: Enable and select network
-    std::string enable_cmd = "ENABLE_NETWORK " + network_id;
-    std::string enable_result = send_command(enable_cmd);
-    if (enable_result != "OK\n") {
-        LOG_ERROR_INTERNAL("Failed to enable network: {}", enable_result);
-        // Never remove a reused id — see the Step 1 comment.
-        if (!reused_existing) {
-            send_command("REMOVE_NETWORK " + network_id);
-        }
-        NOTIFY_ERROR("{}", lv_tr("Failed to save WiFi network"));
-        return WiFiErrorHelper::connection_failed("Failed to enable network configuration");
+    if (send_command("ENABLE_NETWORK " + network_id) != "OK\n") {
+        return abandon("Failed to enable network configuration");
     }
-    spdlog::debug("[WifiBackend] Network {} enabled, selecting for connection", network_id);
 
-    // Step 5: Select network (disconnect others)
-    std::string select_cmd = "SELECT_NETWORK " + network_id;
-    std::string select_result = send_command(select_cmd);
+    PendingJoin join;
+    join.id = network_id;
+    join.ssid = clean_ssid;
+    join.password = clean_password;
+    join.replaces = saved_id;
+    join.added = true;
+    join.id_str = replaced_id_str;
+    const std::string select_result = select_and_track(std::move(join));
     if (select_result != "OK\n") {
         LOG_ERROR_INTERNAL("Failed to select network: {}", select_result);
-        // Never remove a reused id — see the Step 1 comment.
-        if (!reused_existing) {
-            send_command("REMOVE_NETWORK " + network_id);
-        }
+        send_command("REMOVE_NETWORK " + network_id);
         NOTIFY_ERROR(lv_tr("Failed to connect to '{}'"), helix::redact::ssid(clean_ssid));
         return WiFiErrorHelper::connection_failed("Failed to select network for connection");
     }
 
-    // Step 6: Save config so WiFi persists across reboots
-    // wpa_supplicant writes to its -c config file (which may be symlinked to
-    // persistent storage by platform-specific scripts, e.g. Snapmaker U1's
-    // /etc/network/if-pre-up.d/wpa-conf.sh)
-    //
-    // The reply is not trusted: the U1's wpa_supplicant answers OK and never
-    // writes the file, so the old `save_result == "OK\n"` check logged
-    // "saved to disk" while the credentials existed only in daemon memory and
-    // died at the next power-off. Re-read the config and look for the SSID.
-    const std::string save_result = send_command("SAVE_CONFIG");
-    const auto conf = read_wpa_conf_after_save();
+    spdlog::info("[WifiBackend] Network configuration complete, connecting to '{}'",
+                 helix::redact::ssid(ssid));
+    return WiFiErrorHelper::success();
+}
 
-    if (helix::wifi::detail::classify_save_result(save_result, conf.contents, clean_ssid) ==
+void WifiBackendWpaSupplicant::persist_credentials(const Credentials& join,
+                                                   const std::string& save_result,
+                                                   const WpaConfSnapshot& conf) {
+    // The reply is not trusted: the U1's wpa_supplicant answers OK and never
+    // writes the file, so the credentials would live only in daemon memory and
+    // die at the next power-off. The re-read config must name the SSID.
+    if (helix::wifi::detail::classify_save_result(save_result, conf.contents, join.ssid) ==
         helix::wifi::detail::SavePersistence::Persisted) {
         spdlog::debug("[WifiBackend] Credentials verified on disk at {}", conf.path);
         mirror_if_volatile(conf.path);
@@ -1862,27 +2140,328 @@ WiFiError WifiBackendWpaSupplicant::connect_network(const std::string& ssid,
         spdlog::warn("[WifiBackend] Cannot verify credential persistence: no -c config path "
                      "found for the running wpa_supplicant (SAVE_CONFIG replied '{}')",
                      save_result);
-        helix::wifi::store::save({clean_ssid, password});
+        helix::wifi::store::save({join.ssid, join.password});
     } else if (!conf.readable) {
-        // Unreadable is not the same claim as "did not record it" — wpa may
+        // Unreadable is not the same claim as "did not record it": wpa may
         // have written the file perfectly well where we cannot look. Our store
-        // is the fallback either way, so the outcome is unchanged; only the
-        // message stops asserting something we did not observe.
+        // is the fallback either way; only the message differs.
         spdlog::warn("[WifiBackend] Cannot verify credential persistence: {} is not readable by "
-                     "this process ({}) (SAVE_CONFIG replied '{}') — saved to HelixScreen's own "
+                     "this process ({}) (SAVE_CONFIG replied '{}'), saved to HelixScreen's own "
                      "store instead",
                      conf.path, describe_conf_access(conf.path), save_result);
-        helix::wifi::store::save({clean_ssid, password});
+        helix::wifi::store::save({join.ssid, join.password});
     } else {
-        spdlog::warn("[WifiBackend] {} did not record this network (SAVE_CONFIG replied '{}') — "
+        spdlog::warn("[WifiBackend] {} did not record this network (SAVE_CONFIG replied '{}'), "
                      "saved to HelixScreen's own store instead",
                      conf.path, save_result);
-        helix::wifi::store::save({clean_ssid, password});
+        helix::wifi::store::save({join.ssid, join.password});
+    }
+}
+
+WiFiError WifiBackendWpaSupplicant::connect_saved_network(const std::string& ssid) {
+    if (!is_running()) {
+        return WiFiError(WiFiResult::NOT_INITIALIZED, "Backend not started",
+                         "WiFi system not ready");
+    }
+    const std::string clean_ssid = helix::wifi::detail::validate_ssid(ssid);
+    if (clean_ssid.empty()) {
+        return WiFiError(WiFiResult::INVALID_PARAMETERS, "SSID is empty or longer than 32 bytes",
+                         "Invalid network name", "Check that the network name is correct");
     }
 
-    spdlog::info("[WifiBackend] Network configuration complete, connecting to '{}'",
-                 helix::redact::ssid(ssid));
+    // The saved entry is used exactly as stored: no SET_NETWORK of any kind,
+    // so its key is never rewritten.
+    const std::string network_id = saved_entry_id(send_command("LIST_NETWORKS"), clean_ssid);
+    if (network_id.empty()) {
+        return WiFiError(WiFiResult::NOT_SAVED, "No saved wpa_supplicant entry for the network",
+                         "This network is not saved", "Enter the network password");
+    }
+
+    spdlog::info("[WifiBackend] Connecting to saved network '{}' (id {})",
+                 helix::redact::ssid(clean_ssid), network_id);
+
+    // Selecting the network already joined makes the supplicant do nothing, so
+    // no CONNECTED would ever answer this join: answer it from STATUS.
+    if (helix::wifi::detail::status_joined_network_id(send_command("STATUS")) == network_id) {
+        if (event_loop_active() && loop()) {
+            loop()->runInLoop([this, clean_ssid]() {
+                dispatch_event("CONNECTED", helix::wifi::wifi_connected_event_data(clean_ssid));
+            });
+        }
+        return WiFiErrorHelper::success();
+    }
+
+    const std::string enable_result = send_command("ENABLE_NETWORK " + network_id);
+    if (enable_result != "OK\n") {
+        LOG_ERROR_INTERNAL("Failed to enable saved network: {}", enable_result);
+        return WiFiErrorHelper::connection_failed("Failed to enable saved network");
+    }
+    PendingJoin join;
+    join.id = network_id;
+    join.ssid = clean_ssid;
+    const std::string select_result = select_and_track(std::move(join));
+    if (select_result != "OK\n") {
+        LOG_ERROR_INTERNAL("Failed to select saved network: {}", select_result);
+        return WiFiErrorHelper::connection_failed("Failed to select network for connection");
+    }
     return WiFiErrorHelper::success();
+}
+
+std::string WifiBackendWpaSupplicant::select_and_track(PendingJoin join) {
+    uint64_t generation = 0;
+    std::string result;
+    {
+        // SELECT and its record are one step for enable_others_unless_superseded():
+        // re-enabling cannot land between a newer join's SELECT and its record.
+        std::lock_guard<std::mutex> lock(join_mutex_);
+        result = send_command("SELECT_NETWORK " + join.id);
+        if (result != "OK\n") {
+            return result;
+        }
+        if (pending_join_) {
+            // The superseded join's unproven entry would otherwise stay
+            // enabled and be saved by the next finish, beside the real one.
+            if (pending_join_->added && pending_join_->id != join.id) {
+                send_command("REMOVE_NETWORK " + pending_join_->id);
+            }
+            for (auto& cred : pending_join_->carried) {
+                join.carried.push_back(std::move(cred));
+            }
+        }
+        generation = ++join_generation_;
+        join.generation = generation;
+        pending_join_ = std::move(join);
+    }
+    // Timer ids are loop-thread state, as for the scan watchdog.
+    if (event_loop_active() && loop()) {
+        loop()->runInLoop(
+            [this, generation]() { arm_join_watchdog(generation, join_watchdog_ms_); });
+    }
+    return result;
+}
+
+void WifiBackendWpaSupplicant::arm_join_watchdog(uint64_t generation, int timeout_ms) {
+    if (join_watchdog_timer_ != kNoTimer) {
+        loop()->killTimer(join_watchdog_timer_);
+        join_watchdog_timer_ = kNoTimer;
+    }
+    join_watchdog_timer_ = loop()->setTimeout(timeout_ms, [this, generation](hv::TimerID) {
+        join_watchdog_timer_ = kNoTimer;
+        const auto join = take_pending_join(generation);
+        if (!join) {
+            return;
+        }
+        spdlog::info("[WifiBackend] Join did not complete, re-enabling the other saved networks");
+        finish_join(*join, /*joined=*/false);
+    });
+}
+
+std::optional<WifiBackendWpaSupplicant::PendingJoin>
+WifiBackendWpaSupplicant::take_pending_join(std::optional<uint64_t> generation) {
+    std::lock_guard<std::mutex> lock(join_mutex_);
+    if (!pending_join_ || (generation && *generation != pending_join_->generation)) {
+        return std::nullopt;
+    }
+    std::optional<PendingJoin> join = std::move(pending_join_);
+    pending_join_.reset();
+    return join;
+}
+
+void WifiBackendWpaSupplicant::on_connected_event(const std::string& event) {
+    const std::string joined = helix::wifi::detail::event_network_id(event);
+    std::optional<PendingJoin> join;
+    {
+        std::lock_guard<std::mutex> lock(join_mutex_);
+        // While the join is in flight every other network is disabled, so an
+        // event without an id can only be the selected one.
+        if (!pending_join_ || (!joined.empty() && joined != pending_join_->id)) {
+            return;
+        }
+        join = std::move(pending_join_);
+        pending_join_.reset();
+    }
+    if (join_watchdog_timer_ != kNoTimer) {
+        loop()->killTimer(join_watchdog_timer_);
+        join_watchdog_timer_ = kNoTimer;
+    }
+    finish_join(*join, /*joined=*/true);
+}
+
+void WifiBackendWpaSupplicant::on_auth_failed_event(const std::string& event) {
+    const std::string rejected = helix::wifi::detail::event_network_id(event);
+    uint64_t generation = 0;
+    {
+        std::lock_guard<std::mutex> lock(join_mutex_);
+        if (!pending_join_ || (!rejected.empty() && rejected != pending_join_->id)) {
+            return;
+        }
+        generation = pending_join_->generation;
+    }
+    // A rejected key ends the join soon, not at the join watchdog. Not at once:
+    // some adapters report WRONG_KEY mid-handshake and then connect (#1050), so
+    // the resolution waits out WiFiManager's grace for that CONNECTED.
+    if (auth_fail_armed_generation_ == generation) {
+        return;
+    }
+    auth_fail_armed_generation_ = generation;
+    arm_join_watchdog(generation, auth_fail_resolve_ms_);
+}
+
+void WifiBackendWpaSupplicant::finish_join(const PendingJoin& join, bool joined) {
+    const std::string list = send_command("LIST_NETWORKS");
+    if (joined) {
+        // The proven key replaces the entry it was typed for.
+        if (!join.replaces.empty() && join.replaces != join.id) {
+            send_command("REMOVE_NETWORK " + join.replaces);
+        }
+        if (join.added) {
+            send_command("SET_NETWORK " + join.id + " id_str " +
+                         (join.id_str.empty() ? std::string("\"\"") : join.id_str));
+        }
+        std::vector<std::pair<std::string, int>> priorities;
+        for (const auto& id : helix::wifi::detail::list_network_ids(list)) {
+            if (id == join.replaces && id != join.id)
+                continue;
+            priorities.emplace_back(id, network_priority(id));
+        }
+        if (const auto lead = helix::wifi::detail::priority_to_lead(priorities, join.id)) {
+            send_command("SET_NETWORK " + join.id + " priority " + std::to_string(*lead));
+        }
+    } else if (join.added) {
+        // A key that never connected is dropped; the saved entry it was typed
+        // for still holds the old one.
+        send_command("REMOVE_NETWORK " + join.id);
+    }
+
+    std::vector<Credentials> to_persist = join.carried;
+    if (joined && join.added) {
+        to_persist.push_back({join.ssid, join.password});
+    }
+    if (!enable_others_unless_superseded(to_persist)) {
+        return;
+    }
+
+    const std::string save_result = send_command("SAVE_CONFIG");
+    const auto conf = read_wpa_conf_after_save();
+    for (const auto& cred : to_persist) {
+        persist_credentials(cred, save_result, conf);
+    }
+    if (to_persist.empty() && !conf.path.empty()) {
+        mirror_if_volatile(conf.path);
+    }
+}
+
+bool WifiBackendWpaSupplicant::enable_others_unless_superseded(
+    const std::vector<Credentials>& to_persist) {
+    if (before_enable_others_for_test_) {
+        before_enable_others_for_test_();
+    }
+    std::lock_guard<std::mutex> lock(join_mutex_);
+    if (pending_join_) {
+        spdlog::debug("[WifiBackend] A newer join is in flight; leaving the others to it");
+        pending_join_->carried.insert(pending_join_->carried.end(), to_persist.begin(),
+                                      to_persist.end());
+        return false;
+    }
+    const std::string enabled = send_command("ENABLE_NETWORK all");
+    if (enabled.compare(0, 2, "OK") != 0) {
+        LOG_WARN_INTERNAL("ENABLE_NETWORK all returned: {}", enabled);
+    }
+    return true;
+}
+
+namespace {
+// A GET_NETWORK reply that carries a value: not empty and not FAIL.
+std::optional<std::string> network_value(std::string reply) {
+    while (!reply.empty() && (reply.back() == '\n' || reply.back() == '\r'))
+        reply.pop_back();
+    if (reply.empty() || reply.compare(0, 4, "FAIL") == 0 || reply.find('\n') != std::string::npos)
+        return std::nullopt;
+    return reply;
+}
+} // namespace
+
+std::string WifiBackendWpaSupplicant::copy_entry_settings(const std::string& from,
+                                                          const std::string& to, bool keyed) {
+    static constexpr const char* kSettings[] = {"key_mgmt", "ieee80211w", "scan_ssid", "proto",
+                                                "pairwise", "group",      "bssid",     "freq_list"};
+    for (const char* field : kSettings) {
+        const auto value = network_value(send_command("GET_NETWORK " + from + " " + field));
+        if (!value) {
+            continue;
+        }
+        // A typed key keeps only a key type it can be: a stale key_mgmt=NONE
+        // on a secured network would never match the router.
+        if (std::string_view(field) == "key_mgmt" &&
+            (!keyed || (value->find("PSK") == std::string::npos &&
+                        value->find("SAE") == std::string::npos))) {
+            continue;
+        }
+        send_command("SET_NETWORK " + to + " " + field + " " + *value);
+    }
+    const auto id_str = network_value(send_command("GET_NETWORK " + from + " id_str"));
+    if (!id_str || is_unproven_id_str(*id_str)) {
+        return std::string();
+    }
+    return *id_str;
+}
+
+bool WifiBackendWpaSupplicant::is_unproven_id_str(const std::string& id_str) {
+    return id_str == std::string("\"") + kUnprovenIdStr + "\"" || id_str == kUnprovenIdStr;
+}
+
+std::string WifiBackendWpaSupplicant::saved_entry_id(const std::string& list_networks_reply,
+                                                     const std::string& ssid) {
+    std::string pending_added;
+    {
+        std::lock_guard<std::mutex> lock(join_mutex_);
+        if (pending_join_ && pending_join_->added) {
+            pending_added = pending_join_->id;
+        }
+    }
+    // A join's own unproven entry is not a saved network: replacing it, or
+    // joining it as saved, would keep its marker on a network the user joined.
+    for (const auto& id : helix::wifi::detail::find_network_ids(list_networks_reply, ssid)) {
+        if (id == pending_added) {
+            continue;
+        }
+        const auto id_str = network_value(send_command("GET_NETWORK " + id + " id_str"));
+        if (id_str && is_unproven_id_str(*id_str)) {
+            continue;
+        }
+        return id;
+    }
+    return std::string();
+}
+
+void WifiBackendWpaSupplicant::persist_carried(const PendingJoin& join) {
+    if (join.carried.empty()) {
+        return;
+    }
+    const std::string save_result = send_command("SAVE_CONFIG");
+    const auto conf = read_wpa_conf_after_save();
+    for (const auto& cred : join.carried) {
+        persist_credentials(cred, save_result, conf);
+    }
+}
+
+bool WifiBackendWpaSupplicant::remove_unproven_entries(const std::string& list_networks_reply) {
+    bool removed = false;
+    for (const auto& id : helix::wifi::detail::list_network_ids(list_networks_reply)) {
+        const auto id_str = network_value(send_command("GET_NETWORK " + id + " id_str"));
+        if (id_str && is_unproven_id_str(*id_str)) {
+            spdlog::info("[WifiBackend] Removing network id {} left by a join that never finished",
+                         id);
+            send_command("REMOVE_NETWORK " + id);
+            removed = true;
+        }
+    }
+    return removed;
+}
+
+int WifiBackendWpaSupplicant::network_priority(const std::string& id) {
+    const auto value = network_value(send_command("GET_NETWORK " + id + " priority"));
+    return value ? helix::text_io::parse_leading<int>(*value).value_or(0) : 0;
 }
 
 WiFiError WifiBackendWpaSupplicant::disconnect_network() {
@@ -1893,6 +2472,13 @@ WiFiError WifiBackendWpaSupplicant::disconnect_network() {
 
     std::string result = send_command("DISCONNECT");
     if (result == "OK\n") {
+        end_join_by_user();
+        // An abandoned join must not leave the other networks disabled. After
+        // DISCONNECT the supplicant stays off the air until asked to
+        // reconnect, so re-enabling them joins nothing now.
+        if (const auto join = take_pending_join()) {
+            finish_join(*join, /*joined=*/false);
+        }
         spdlog::debug("[WifiBackend] Disconnect successful");
         return WiFiErrorHelper::success();
     } else if (result.empty()) {
@@ -1936,12 +2522,26 @@ WiFiError WifiBackendWpaSupplicant::set_radio_enabled(bool on) {
         // daemon, then block the radio. Reversed, the DISCONNECT may never
         // reach a blocked interface.
         send_command("DISCONNECT");
+        // Radio off disables every network on purpose (radio on re-enables
+        // them); only a join's unproven entry is dropped. Proven credentials
+        // it carried are saved first, with the others enabled, so the config
+        // never records the join's SELECT state.
+        if (const auto join = take_pending_join()) {
+            if (join->added) {
+                send_command("REMOVE_NETWORK " + join->id);
+            }
+            if (!join->carried.empty()) {
+                send_command("ENABLE_NETWORK all");
+                persist_carried(*join);
+            }
+        }
         const std::string disabled = send_command("DISABLE_NETWORK all");
         if (disabled.compare(0, 2, "OK") != 0)
             LOG_WARN_INTERNAL("DISABLE_NETWORK all returned: {}", disabled);
         if (!set_rfkill_soft_block(true)) {
             spdlog::info("[WifiBackend] No rfkill switch — radio off is association-only");
         }
+        end_join_by_user();
         spdlog::info("[WifiBackend] Radio disabled");
     }
 
@@ -1959,10 +2559,9 @@ WiFiError WifiBackendWpaSupplicant::forget_network(const std::string& ssid) {
                          "WiFi system not ready");
     }
 
-    std::string clean_ssid = helix::wifi::detail::validate_wpa_string(ssid, "SSID");
+    std::string clean_ssid = helix::wifi::detail::validate_ssid(ssid);
     if (clean_ssid.empty()) {
-        return WiFiError(WiFiResult::INVALID_PARAMETERS,
-                         "SSID contains invalid characters (quotes, control chars, etc.)",
+        return WiFiError(WiFiResult::INVALID_PARAMETERS, "SSID is empty or longer than 32 bytes",
                          "Invalid network name", "Check that the network name is correct");
     }
 
@@ -1983,12 +2582,19 @@ WiFiError WifiBackendWpaSupplicant::forget_network(const std::string& ssid) {
     }
 
     if (!network_id.empty()) {
+        // Forgetting the joined network ends the join; another saved one does not.
+        // By id: STATUS prints the SSID escaped, which the name given here is not.
+        const bool forgets_joined =
+            helix::wifi::detail::status_field(send_command("STATUS"), "id") == network_id;
         const std::string remove_result = send_command("REMOVE_NETWORK " + network_id);
         if (remove_result != "OK\n") {
             LOG_ERROR_INTERNAL("Failed to remove network {}: {}", network_id, remove_result);
             return WiFiError(WiFiResult::BACKEND_ERROR,
                              "wpa_supplicant REMOVE_NETWORK failed: " + remove_result,
                              "Failed to forget network");
+        }
+        if (forgets_joined) {
+            end_join_by_user();
         }
 
         // Same persistence problem connect_network() works around: SAVE_CONFIG's
@@ -2094,9 +2700,65 @@ bool WifiBackendWpaSupplicant::set_rfkill_soft_block(bool blocked) {
     return true;
 }
 
+std::string WifiBackendWpaSupplicant::lookup_ipv4(const std::string& netdev) const {
+    return ipv4_lookup_ ? ipv4_lookup_(netdev) : helix::ui::wifi::iface_global_ipv4(netdev);
+}
+
+void WifiBackendWpaSupplicant::end_join_by_user() {
+    link_joined_ = false;
+    const auto iface = resolved_interface();
+    dhcp_->release(iface ? iface->netdev : std::string());
+}
+
+void WifiBackendWpaSupplicant::check_dhcp_after_join() {
+    if (!link_joined_ || !dhcp_->join_pending()) {
+        return;
+    }
+    const auto iface = resolved_interface();
+    if (!iface || iface->netdev.empty()) {
+        return;
+    }
+    const bool has_ipv4 = !lookup_ipv4(iface->netdev).empty();
+    const auto outcome =
+        dhcp_->on_joined(iface->netdev, has_ipv4, std::chrono::steady_clock::now());
+    if (outcome == helix::wifi::DhcpClientKeeper::Outcome::Waiting && event_loop_active() &&
+        loop()) {
+        // Ask again once the grace is over; a later read or event may decide it first.
+        loop()->setTimeout(static_cast<int>(helix::wifi::DhcpClientKeeper::kStartGrace.count()) +
+                               250,
+                           [this](hv::TimerID) { check_dhcp_after_join(); });
+    }
+    if (dhcp_->client_pid() > 0) {
+        watch_other_carriers();
+    }
+}
+
+void WifiBackendWpaSupplicant::watch_other_carriers() {
+    if (carrier_timer_ != kNoTimer || !event_loop_active() || !loop()) {
+        return;
+    }
+    const auto own_iface = [this]() {
+        const auto iface = resolved_interface();
+        return iface ? iface->netdev : std::string();
+    };
+    // The first reading is the baseline a later change is measured against.
+    dhcp_->on_other_carriers(helix::wifi::detail::other_carriers(wpa_sys_root(), own_iface()),
+                             std::chrono::steady_clock::now());
+    carrier_timer_ = loop()->setInterval(kCarrierPollMs, [this, own_iface](hv::TimerID) {
+        if (dhcp_->client_pid() <= 0) {
+            loop()->killTimer(carrier_timer_);
+            carrier_timer_ = kNoTimer;
+            return;
+        }
+        dhcp_->on_other_carriers(helix::wifi::detail::other_carriers(wpa_sys_root(), own_iface()),
+                                 std::chrono::steady_clock::now());
+    });
+}
+
 WifiBackend::ConnectionStatus WifiBackendWpaSupplicant::get_status() {
     ConnectionStatus status = {};
     status.connected = false;
+    bool state_known = false;
 
     std::string raw_status = send_command("STATUS");
     if (raw_status.empty()) {
@@ -2107,7 +2769,6 @@ WifiBackend::ConnectionStatus WifiBackendWpaSupplicant::get_status() {
         return status;
     }
 
-    // Parse key=value pairs from STATUS output
     std::istringstream stream(raw_status);
     std::string line;
 
@@ -2115,7 +2776,6 @@ WifiBackend::ConnectionStatus WifiBackendWpaSupplicant::get_status() {
         if (line.empty())
             continue;
 
-        // Find key=value separator
         size_t eq_pos = line.find('=');
         if (eq_pos == std::string::npos)
             continue;
@@ -2124,10 +2784,10 @@ WifiBackend::ConnectionStatus WifiBackendWpaSupplicant::get_status() {
         std::string value = line.substr(eq_pos + 1);
 
         if (key == "wpa_state") {
-            // Check if fully connected
+            state_known = true;
             status.connected = (value == "COMPLETED");
         } else if (key == "ssid") {
-            status.ssid = value;
+            status.ssid = helix::wifi::detail::wpa_ssid_from_text(value);
         } else if (key == "bssid") {
             status.bssid = value;
         } else if (key == "address") {
@@ -2171,14 +2831,28 @@ WifiBackend::ConnectionStatus WifiBackendWpaSupplicant::get_status() {
         }
     }
 
+    // STATUS prints the interface's address in every state, so a link that
+    // dropped still carries the address it had until DHCP gives it up.
+    if (!status.connected) {
+        status.ip_address.clear();
+    }
     // STATUS leaves out ip_address on some builds while the kernel holds one.
     if (status.connected && status.ip_address.empty()) {
         if (const auto iface = resolved_interface(); iface && !iface->netdev.empty()) {
-            status.ip_address = ipv4_lookup_ ? ipv4_lookup_(iface->netdev)
-                                             : helix::ui::wifi::iface_global_ipv4(iface->netdev);
+            status.ip_address = lookup_ipv4(iface->netdev);
         }
     }
     status.awaiting_ipv4 = status.connected && status.ip_address.empty();
+
+    // A join made before this backend started brings no CONNECTED event.
+    if (status.connected) {
+        link_joined_ = true;
+        if (dhcp_->join_pending() && event_loop_active() && loop()) {
+            loop()->runInLoop([this]() { check_dhcp_after_join(); });
+        }
+    } else if (state_known && link_joined_.exchange(false)) {
+        dhcp_->on_link_lost();
+    }
 
     // Only log when status actually changes (reduces log noise)
     bool status_changed =
@@ -2277,9 +2951,7 @@ void WifiBackendWpaSupplicant::resolve_5ghz_support() {
     }
 }
 
-// ============================================================================
 // Helper Methods (encapsulate wpa_supplicant ugliness)
-// ============================================================================
 
 std::vector<WiFiNetwork> WifiBackendWpaSupplicant::parse_scan_results(const std::string& raw) {
     std::vector<WiFiNetwork> networks;
@@ -2318,11 +2990,18 @@ std::vector<WiFiNetwork> WifiBackendWpaSupplicant::parse_scan_results(const std:
         std::string signal_str = fields[2];
         std::string flags = fields[3];
         // SSID may be missing entirely for hidden networks
-        std::string ssid = (fields.size() >= 5) ? fields[4] : "";
+        const std::string ssid_text = (fields.size() >= 5) ? fields[4] : "";
 
         // Skip hidden networks (empty, missing or zero-byte SSID)
-        if (helix::wifi::detail::is_hidden_scan_ssid(ssid)) {
+        if (helix::wifi::detail::is_hidden_scan_ssid(ssid_text)) {
             spdlog::trace("[WifiBackend] Skipping hidden network: {}", helix::redact::mac(bssid));
+            continue;
+        }
+        // The real name: shown as it is, and joined with these bytes.
+        std::string ssid = helix::wifi::detail::wpa_ssid_from_text(ssid_text);
+        if (ssid.find('\0') != std::string::npos) {
+            spdlog::trace("[WifiBackend] Skipping a network whose name holds a NUL byte: {}",
+                          helix::redact::mac(bssid));
             continue;
         }
 
@@ -2335,14 +3014,12 @@ std::vector<WiFiNetwork> WifiBackendWpaSupplicant::parse_scan_results(const std:
             continue;
         }
 
-        // Convert dBm to percentage
         int signal_percent = dbm_to_percentage(signal_dbm);
 
         // Detect security type
         bool is_secured = false;
         std::string security_type = detect_security_type(flags, is_secured);
 
-        // Parse frequency
         int freq_mhz = 0;
         try {
             freq_mhz = std::stoi(freq_str);
@@ -2350,7 +3027,6 @@ std::vector<WiFiNetwork> WifiBackendWpaSupplicant::parse_scan_results(const std:
             // Ignore parse errors, keep 0
         }
 
-        // Create network entry
         WiFiNetwork network(ssid, signal_percent, is_secured, security_type, freq_mhz);
         networks.push_back(network);
 
@@ -2401,9 +3077,7 @@ std::string WifiBackendWpaSupplicant::detect_security_type(const std::string& fl
 }
 
 #else
-// ============================================================================
 // macOS Stub Implementation: No-op for simulator
-// ============================================================================
 
 // Empty file - all methods are inline in header
 

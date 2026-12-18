@@ -29,7 +29,7 @@ json printer_with(json printer_fields, json sensors) {
 
 json migrate(json config) {
     config["config_version"] = 31;
-    helix::config_detail::run_versioned_migrations(config, "");
+    helix::config::detail::run_versioned_migrations(config, "");
     REQUIRE(config["config_version"] == helix::kCurrentConfigVersion);
     return config;
 }

@@ -16,11 +16,13 @@
 #include "ams_backend_ad5x_ifs.h"
 #include "ams_state.h"
 #include "ams_types.h"
+#include "json_utils.h"
 #include "printer_discovery.h"
 #include "test_helpers/ad5x_ifs_test_access.h"
 #include "test_helpers/backend_harness.h"
 #include "test_helpers/backend_user_edit.h"
 #include "test_helpers/mock_printer.h"
+#include "test_helpers/scoped_language.h"
 
 #include <algorithm>
 #include <array>
@@ -108,8 +110,13 @@ class TestableModuleBackend : public AmsBackendAd5xIfs {
 
     helix::AmsError execute_gcode(const std::string& gcode) override {
         captured_gcodes.push_back(gcode);
+        if (fail_gcode) {
+            return helix::AmsErrorHelper::command_failed(gcode, "refused");
+        }
         return helix::AmsErrorHelper::success();
     }
+    /// The next commands fail, as a printer refusing them would.
+    bool fail_gcode = false;
     helix::AmsError execute_gcode(const std::string& gcode,
                                   helix::SharedCallback<void()>) override {
         captured_gcodes.push_back(gcode);
@@ -774,6 +781,17 @@ TEST_CASE("AD5X IFS module driver_error surfaces as ERROR", "[ams][ad5x_ifs][ifs
                                {"loaded_channels", json::array()}}}});
     CHECK(backend.get_current_action() == helix::AmsAction::ERROR);
     CHECK(backend.get_system_info().operation_detail.find("overcurrent") != std::string::npos);
+
+    // Without the board's own words the line is a catalog key, worded when shown.
+    helix::test::StartedBackend<AmsBackendAd5xIfs> bare;
+    bare.fire_status(module_ifs_frame(0, {}, "ready"));
+    bare.fire_status(json{{"ifs",
+                           {{"activity", "driver_error"},
+                            {"active_channel", 0},
+                            {"loaded_channels", json::array()}}}});
+    helix::ScopedLanguage fr("fr");
+    REQUIRE(bare.current_error().has_value());
+    CHECK(bare.current_error()->detail == "Erreur du pilote IFS");
 }
 
 TEST_CASE("AD5X IFS module clear_fault leaves a driver fault standing and sends nothing",
@@ -1139,6 +1157,10 @@ TEST_CASE("AD5X IFS module ops dispatch the module's macros", "[ams][ad5x_ifs][i
     SECTION("fault recovery and abort use the module's commands") {
         REQUIRE(backend.recover().success());
         CHECK(backend.has_gcode("IFS_RESET_DRIVER"));
+        // A timed-out operation leaves the ERROR an abort answers.
+        Ad5xIfsTestAccess::set_action(backend, helix::AmsAction::LOADING);
+        Ad5xIfsTestAccess::check_action_timeout(backend, std::chrono::seconds(120));
+        REQUIRE(backend.get_current_action() == helix::AmsAction::ERROR);
         REQUIRE(backend.cancel().success());
         CHECK(backend.has_gcode("IFS_STOP"));
         CHECK_FALSE(backend.has_gcode_containing("IFS_UNLOCK"));
@@ -1169,6 +1191,21 @@ TEST_CASE("AD5X IFS apply_user_edit writes through IFS_SET_MATERIAL on the modul
     // also have run: nothing answers its read, which would fail the call above.
 }
 
+TEST_CASE("AD5X IFS an edit writes its lane record once",
+          "[ams][ad5x_ifs][ifs_module][lane_truth][2044]") {
+    helix::test::StartedBackend<TestableModuleBackend> backend;
+    backend.fire_status(module_ifs_frame(0, {1, 2, 3, 4}));
+
+    // What the firmware cannot carry (the brand) is what the record is for.
+    helix::SlotInfo info = backend.get_slot_info(1);
+    info.brand = "Polymaker";
+    const size_t posts = backend.wire().fake_client().rpc_count("server.database.post_item");
+    REQUIRE(helix::test::apply_edit(backend, 1, info).success());
+
+    // One record, one write to the printer's database.
+    CHECK(backend.wire().fake_client().rpc_count("server.database.post_item") == posts + 1);
+}
+
 TEST_CASE("AD5X IFS module poll stand-down", "[ams][ad5x_ifs][ifs_module]") {
     helix::test::StartedBackend<TestableModuleBackend> backend;
     // Seat lane 2 so an unload takes the toolhead route, whose dispatch calls
@@ -1185,9 +1222,12 @@ TEST_CASE("AD5X IFS module poll stand-down", "[ams][ad5x_ifs][ifs_module]") {
     REQUIRE(backend.unload_filament(1).success());
     CHECK(Ad5xIfsTestAccess::zcolor_schedule_count(backend) == before);
 
-    // And a manual resync is a no-op rather than a re-read.
+    // And a manual resync is a no-op rather than a re-read, of the IFS; the lane
+    // records are still read again.
+    const size_t reads = backend.wire().fake_client().rpc_count("server.database.get_item");
     backend.request_resync();
     CHECK(Ad5xIfsTestAccess::zcolor_schedule_count(backend) == before);
+    CHECK(backend.wire().fake_client().rpc_count("server.database.get_item") > reads);
 }
 
 TEST_CASE_METHOD(LVGLTestFixture,
@@ -1218,4 +1258,549 @@ TEST_CASE_METHOD(LVGLTestFixture,
 
     ams.clear_backends();
     ams.deinit_subjects();
+}
+
+// A firmware that writes lane_data itself (helix::lane_writer)
+
+namespace {
+
+json plugins_frame(const char* api_version) {
+    return json{{"ad5x_plugins", {{"api_version", api_version}, {"enabled", json::array()}}}};
+}
+
+helix::PrinterDiscovery module_discovery(bool with_plugins) {
+    helix::PrinterDiscovery hw;
+    std::vector<std::string> objects{"toolhead", "extruder", "save_variables", "ifs",
+                                     "ifs_materials"};
+    if (with_plugins) {
+        objects.emplace_back("ad5x_plugins");
+    }
+    hw.set_printer_objects(objects);
+    return hw;
+}
+
+/// A module backend wired, registered (so its lanes file), told what the
+/// objects list holds, and started.
+struct LaneWriterRig {
+    explicit LaneWriterRig(bool with_plugins) : backend(*registered) {
+        backend.set_discovery(module_discovery(with_plugins));
+        REQUIRE(backend.start().success());
+        helix::ui::UpdateQueue::instance().drain();
+    }
+    /// The namespaces every database write so far went to.
+    std::vector<std::string> written_namespaces() {
+        std::vector<std::string> out;
+        for (const auto& call : backend.wire().fake_client().rpc_calls) {
+            if (call.method == "server.database.post_item") {
+                out.push_back(helix::json_util::safe_string(call.params, "namespace"));
+            }
+        }
+        return out;
+    }
+    bool wrote_to(const std::string& ns) {
+        const auto all = written_namespaces();
+        return std::find(all.begin(), all.end(), ns) != all.end();
+    }
+    helix::test::RegisteredBackend<helix::test::WiredBackend<TestableModuleBackend>> registered;
+    helix::test::WiredBackend<TestableModuleBackend>& backend;
+};
+
+/// The writes so far to @p ns, as {key, value}.
+std::vector<std::pair<std::string, json>> writes_to(LaneWriterRig& rig, const std::string& ns) {
+    std::vector<std::pair<std::string, json>> out;
+    for (const auto& call : rig.backend.wire().fake_client().rpc_calls) {
+        if (call.method == "server.database.post_item" &&
+            helix::json_util::safe_string(call.params, "namespace") == ns) {
+            out.emplace_back(helix::json_util::safe_string(call.params, "key"),
+                             call.params.contains("value") ? call.params["value"] : json());
+        }
+    }
+    return out;
+}
+
+/// The queries for who writes lane_data: the ones naming ad5x_plugins.
+std::vector<const helix::test::FakeMoonrakerClient::RpcCall*>
+lane_writer_queries(LaneWriterRig& rig) {
+    std::vector<const helix::test::FakeMoonrakerClient::RpcCall*> out;
+    for (const auto& call : rig.backend.wire().fake_client().rpc_calls) {
+        if (call.method == "printer.objects.query" && call.params.contains("objects") &&
+            call.params["objects"].contains("ad5x_plugins")) {
+            out.push_back(&call);
+        }
+    }
+    return out;
+}
+
+helix::SlotInfo linked_spool_edit() {
+    helix::SlotInfo info;
+    info.color_rgb = 0x7EC8E3;
+    info.material = "PLA";
+    info.brand = "Polymaker";
+    info.spool_name = "Matte PLA";
+    info.spoolman_id = 42;
+    return info;
+}
+
+} // namespace
+
+TEST_CASE("AD5X IFS on a firmware that writes lane_data sends the whole slot identity",
+          "[ams][ad5x_ifs][ifs_module][lane_writer]") {
+    LaneWriterRig rig(/*with_plugins=*/true);
+    rig.backend.fire_status(plugins_frame("1.12"));
+    rig.backend.fire_status(module_ifs_frame(0, {1, 2, 3, 4}));
+    helix::ui::UpdateQueue::instance().drain();
+    REQUIRE(rig.backend.firmware_writes_lane_records() == true);
+
+    SECTION("a Generic preset goes out empty, temperatures the edit left alone not at all") {
+        REQUIRE(helix::test::apply_edit(rig.backend, 1, linked_spool_edit()).success());
+        CHECK(rig.backend.captured_gcodes ==
+              std::vector<std::string>{"IFS_SET_MATERIAL SLOT=2 TYPE=PLA COLOR=7EC8E3 SPOOL_ID=42 "
+                                       "VENDOR=\"Polymaker\" NAME=\"Matte PLA\" FILAMENT_ID="});
+    }
+    SECTION("a product's Orca id and set temperatures go out") {
+        helix::SlotInfo info = linked_spool_edit();
+        info.spoolman_orca_filament_id = "GFL99";
+        info.bed_temp = 65;
+        info.nozzle_temp_min = 210;
+        info.nozzle_temp_max = 220;
+        REQUIRE(helix::test::apply_edit(rig.backend, 1, info).success());
+        CHECK(rig.backend.captured_gcodes ==
+              std::vector<std::string>{"IFS_SET_MATERIAL SLOT=2 TYPE=PLA COLOR=7EC8E3 SPOOL_ID=42 "
+                                       "VENDOR=\"Polymaker\" NAME=\"Matte PLA\" "
+                                       "FILAMENT_ID=\"GFL99\" BED_TEMP=65 TEMP=215"});
+
+        // The next edit keeps them: the printer keeps its own.
+        info.color_rgb = 0x112233;
+        REQUIRE(helix::test::apply_edit(rig.backend, 1, info).success());
+        REQUIRE(rig.backend.captured_gcodes.size() == 2);
+        CHECK(rig.backend.captured_gcodes[1].find("TEMP=") == std::string::npos);
+
+        // An edit that clears them sends them empty.
+        info.bed_temp = 0;
+        info.nozzle_temp_min = 0;
+        info.nozzle_temp_max = 0;
+        REQUIRE(helix::test::apply_edit(rig.backend, 1, info).success());
+        REQUIRE(rig.backend.captured_gcodes.size() == 3);
+        const std::string& cleared = rig.backend.captured_gcodes[2];
+        CHECK(cleared.substr(cleared.size() - 16) == " BED_TEMP= TEMP=");
+    }
+
+    // Our own notes go to the private namespace; lane_data is the firmware's.
+    CHECK(rig.wrote_to(AmsBackendAd5xIfs::kOverrideNamespace));
+    CHECK_FALSE(rig.wrote_to("lane_data"));
+}
+
+TEST_CASE("AD5X IFS refuses an edit until the firmware says who writes lane_data",
+          "[ams][ad5x_ifs][ifs_module][lane_writer]") {
+    LaneWriterRig rig(/*with_plugins=*/true);
+    rig.backend.fire_status(module_ifs_frame(0, {1, 2, 3, 4}));
+    rig.backend.fire_status(module_materials_frame());
+    const helix::AmsError refused = helix::test::apply_edit(rig.backend, 1, linked_spool_edit());
+    helix::ui::UpdateQueue::instance().drain();
+
+    CHECK(refused.result == helix::AmsResult::BUSY);
+    CHECK_FALSE(rig.backend.firmware_writes_lane_records().has_value());
+    CHECK(rig.written_namespaces().empty());
+    CHECK(rig.backend.captured_gcodes.empty());
+
+    // Once it has said, the same edit goes out as it now must.
+    rig.backend.fire_status(plugins_frame("1.12"));
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    REQUIRE(helix::test::apply_edit(rig.backend, 1, linked_spool_edit()).success());
+    REQUIRE(rig.backend.captured_gcodes.size() == 1);
+    CHECK(rig.backend.captured_gcodes.front().rfind(
+              "IFS_SET_MATERIAL SLOT=2 TYPE=PLA COLOR=7EC8E3 SPOOL_ID=42 ", 0) == 0);
+    CHECK_FALSE(rig.wrote_to("lane_data"));
+}
+
+TEST_CASE("AD5X IFS asks again from the start once stopped and started",
+          "[ams][ad5x_ifs][ifs_module][lane_writer]") {
+    LaneWriterRig rig(/*with_plugins=*/true);
+    rig.backend.fire_status(plugins_frame("1.12"));
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    REQUIRE(rig.backend.firmware_writes_lane_records() == true);
+
+    rig.backend.stop();
+    CHECK_FALSE(rig.backend.firmware_writes_lane_records().has_value());
+    REQUIRE(rig.backend.start().success());
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    CHECK_FALSE(rig.backend.firmware_writes_lane_records().has_value());
+    rig.backend.fire_status(plugins_frame("1.11"));
+    CHECK(rig.backend.firmware_writes_lane_records() == false);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "AD5X IFS asks again when the lane_data writer query fails",
+                 "[ams][ad5x_ifs][ifs_module][lane_writer]") {
+    LaneWriterRig rig(/*with_plugins=*/true);
+    REQUIRE(lane_writer_queries(rig).size() == 1);
+    // Each ask carries its own short timeout.
+    CHECK(lane_writer_queries(rig).back()->timeout_ms ==
+          AmsBackendAd5xIfs::kLaneWriterQueryTimeoutMs);
+    const auto fail_last = [&rig](const MoonrakerError& err) {
+        lane_writer_queries(rig).back()->error_cb(err);
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+    };
+    const auto wait_ms = [this](int ms) {
+        process_lvgl(ms);
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+    };
+    const MoonrakerError timed_out = MoonrakerError::timeout("printer.objects.query", 5000);
+
+    SECTION("a failed ask waits before it asks again, and an answer opens the store") {
+        fail_last(timed_out);
+        CHECK(lane_writer_queries(rig).size() == 1);
+        wait_ms(AmsBackendAd5xIfs::kLaneWriterRetryDelaysMs[0] + 100);
+        const auto queries = lane_writer_queries(rig);
+        REQUIRE(queries.size() == 2);
+        CHECK_FALSE(rig.backend.firmware_writes_lane_records().has_value());
+        queries.back()->success_cb(json{{"result", {{"status", plugins_frame("1.12")}}}});
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+        CHECK(rig.backend.firmware_writes_lane_records() == true);
+    }
+    SECTION("asks that keep failing leave HelixScreen the writer once the waits run out") {
+        for (const uint32_t delay : AmsBackendAd5xIfs::kLaneWriterRetryDelaysMs) {
+            fail_last(timed_out);
+            CHECK_FALSE(rig.backend.firmware_writes_lane_records().has_value());
+            wait_ms(static_cast<int>(delay) + 100);
+        }
+        CHECK(lane_writer_queries(rig).size() ==
+              AmsBackendAd5xIfs::kLaneWriterRetryDelaysMs.size() + 1);
+        fail_last(timed_out);
+        CHECK(rig.backend.firmware_writes_lane_records() == false);
+    }
+    SECTION("Klipper not ready is no answer: the ask waits for it") {
+        for (int i = 0; i < 6; ++i) {
+            fail_last(
+                MoonrakerError::not_ready("printer.objects.query", "Klippy host not connected"));
+            wait_ms(20000);
+        }
+        CHECK(lane_writer_queries(rig).size() == 1);
+        CHECK_FALSE(rig.backend.firmware_writes_lane_records().has_value());
+        REQUIRE(rig.backend.wire().fake_client().fire_notification("notify_klippy_ready",
+                                                                   json::object()));
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+        CHECK(lane_writer_queries(rig).size() == 2);
+    }
+    SECTION("a reply without the version leaves HelixScreen the writer") {
+        lane_writer_queries(rig).back()->success_cb(
+            json{{"result", {{"status", {{"ad5x_plugins", json::object()}}}}}});
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+        CHECK(rig.backend.firmware_writes_lane_records() == false);
+        rig.backend.fire_status(module_ifs_frame(0, {1, 2, 3, 4}));
+        REQUIRE(helix::test::apply_edit(rig.backend, 1, linked_spool_edit()).success());
+        CHECK(rig.wrote_to("lane_data"));
+    }
+}
+
+TEST_CASE("AD5X IFS stays the lane_data writer below the firmware version that writes it",
+          "[ams][ad5x_ifs][ifs_module][lane_writer]") {
+    const bool with_plugins = GENERATE(true, false);
+    CAPTURE(with_plugins);
+    LaneWriterRig rig(with_plugins);
+    if (with_plugins) {
+        rig.backend.fire_status(plugins_frame("1.11"));
+    } else {
+        // No such firmware: the store opens at start, as it always has.
+        CHECK_FALSE(rig.backend.firmware_writes_lane_records().value_or(true));
+    }
+    rig.backend.fire_status(module_ifs_frame(0, {1, 2, 3, 4}));
+    helix::ui::UpdateQueue::instance().drain();
+
+    REQUIRE(helix::test::apply_edit(rig.backend, 1, linked_spool_edit()).success());
+
+    CHECK(rig.backend.captured_gcodes ==
+          std::vector<std::string>{"IFS_SET_MATERIAL SLOT=2 TYPE=PLA COLOR=7EC8E3"});
+    CHECK(rig.wrote_to("lane_data"));
+    CHECK_FALSE(rig.wrote_to(AmsBackendAd5xIfs::kOverrideNamespace));
+}
+
+TEST_CASE("AD5X IFS keeps the firmware the lane_data writer for the session",
+          "[ams][ad5x_ifs][ifs_module][lane_writer]") {
+    LaneWriterRig rig(/*with_plugins=*/true);
+    rig.backend.fire_status(plugins_frame("1.12"));
+    rig.backend.fire_status(plugins_frame("1.11"));
+    rig.backend.fire_status(module_ifs_frame(0, {1, 2, 3, 4}));
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    CHECK(rig.backend.firmware_writes_lane_records() == true);
+
+    REQUIRE(helix::test::apply_edit(rig.backend, 1, linked_spool_edit()).success());
+    CHECK_FALSE(rig.wrote_to("lane_data"));
+}
+
+namespace {
+
+/// An `ifs_materials` frame of a firmware that keeps each slot's identity:
+/// slot 1 linked to spool @p spool_id, the others unset.
+json identity_materials_frame(int spool_id, const char* vendor, const char* name) {
+    const json unset{{"spool_id", nullptr},
+                     {"vendor", nullptr},
+                     {"name", nullptr},
+                     {"filament_id", nullptr},
+                     {"bed_temp", nullptr}};
+    json slots = json::object();
+    for (const char* n : {"1", "2", "3", "4"}) {
+        slots[n] = json{{"type", "PLA"}, {"color", "#A03CF7"}, {"temp", 220.0}};
+        slots[n].update(unset);
+    }
+    slots["1"].update(json{{"spool_id", spool_id},
+                           {"vendor", vendor},
+                           {"name", name},
+                           {"filament_id", "OFDSrzZ8"},
+                           {"bed_temp", 60.0}});
+    return json{{"ifs_materials", {{"available", true}, {"channel_count", 4}, {"slots", slots}}}};
+}
+
+} // namespace
+
+TEST_CASE("AD5X IFS reads the spool link from the firmware's status",
+          "[ams][ad5x_ifs][ifs_module][lane_writer]") {
+    LaneWriterRig rig(/*with_plugins=*/true);
+    rig.backend.fire_status(plugins_frame("1.12"));
+    rig.backend.fire_status(module_ifs_frame(0, {1, 2, 3, 4}));
+    rig.backend.fire_status(identity_materials_frame(7, "Polymaker", "Galaxy"));
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+
+    // The private store is empty, so all three are the firmware's.
+    helix::SlotInfo slot = rig.backend.get_slot_info(0);
+    CHECK(slot.spoolman_id == 7);
+    CHECK(slot.brand == "Polymaker");
+    CHECK(slot.spool_name == "Galaxy");
+    CHECK(slot.material == "PLA");
+
+    // A later frame naming another spool is the reading at once.
+    rig.backend.fire_status(identity_materials_frame(9, "Elegoo", "Rapid"));
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    slot = rig.backend.get_slot_info(0);
+    CHECK(slot.spoolman_id == 9);
+    CHECK(slot.brand == "Elegoo");
+}
+
+namespace {
+
+/// An `ifs_materials` frame of a firmware that keeps each slot's identity:
+/// every port in 1..@p ports PLA and unset, with @p stated laid over slot @p port.
+json materials_with_identity(int ports, int port, const json& stated) {
+    json slots = json::object();
+    for (int n = 1; n <= ports; ++n) {
+        slots[std::to_string(n)] =
+            json{{"type", "PLA"},          {"color", "#A03CF7"}, {"temp", 220.0},
+                 {"spool_id", nullptr},    {"vendor", nullptr},  {"name", nullptr},
+                 {"filament_id", nullptr}, {"bed_temp", nullptr}};
+    }
+    slots[std::to_string(port)].update(stated);
+    return json{{"ifs_materials", {{"available", true}, {"slots", slots}}}};
+}
+
+} // namespace
+
+TEST_CASE("AD5X IFS takes the identity of a port past four from the frame that adds it",
+          "[ams][ad5x_ifs][ifs_module][lane_writer]") {
+    LaneWriterRig rig(/*with_plugins=*/true);
+    rig.backend.fire_status(plugins_frame("1.12"));
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+
+    json slots = json::array();
+    for (int i = 1; i <= 8; ++i) {
+        slots.push_back({{"ID", std::to_string(i)},
+                         {"Material", "PLA"},
+                         {"HEX", "A03CF7"},
+                         {"hasFilament", true}});
+    }
+    json frame = materials_with_identity(8, 6, {{"spool_id", 9}, {"vendor", "Elegoo"}});
+    frame["zmod_color"] = {{"ifs", true}, {"channel", 0}, {"color_limit", 8}, {"slots", slots}};
+    rig.backend.fire_status(frame);
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+
+    REQUIRE(rig.backend.get_system_info().total_slots == 8);
+    CHECK(rig.backend.get_slot_info(5).spoolman_id == 9);
+    CHECK(rig.backend.get_slot_info(5).brand == "Elegoo");
+}
+
+TEST_CASE("AD5X IFS compares a bed temperature edit with the one the firmware holds",
+          "[ams][ad5x_ifs][ifs_module][lane_writer]") {
+    LaneWriterRig rig(/*with_plugins=*/true);
+    rig.backend.fire_status(plugins_frame("1.12"));
+    rig.backend.fire_status(module_ifs_frame(0, {1, 2, 3, 4}));
+    helix::SlotInfo info = linked_spool_edit();
+    info.bed_temp = 65;
+    REQUIRE(helix::test::apply_edit(rig.backend, 1, info).success());
+    REQUIRE(rig.backend.captured_gcodes.back().find(" BED_TEMP=65") != std::string::npos);
+    // The edit's echo.
+    rig.backend.fire_status(materials_with_identity(
+        4, 2,
+        {{"spool_id", 42}, {"vendor", "Polymaker"}, {"name", "Matte PLA"}, {"bed_temp", 65}}));
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    CHECK(rig.backend.get_slot_info(1).bed_temp == 65);
+
+    // Changed to 70 on the printer's own screen: the slot shows it.
+    rig.backend.fire_status(materials_with_identity(
+        4, 2,
+        {{"spool_id", 42}, {"vendor", "Polymaker"}, {"name", "Matte PLA"}, {"bed_temp", 70}}));
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    CHECK(rig.backend.get_slot_info(1).bed_temp == 70);
+
+    // Saving 65 again changes the printer's 70, so it goes out.
+    REQUIRE(helix::test::apply_edit(rig.backend, 1, info).success());
+    CHECK(rig.backend.captured_gcodes.back().find(" BED_TEMP=65") != std::string::npos);
+}
+
+TEST_CASE("AD5X IFS shows its own full text for a vendor the command had to strip",
+          "[ams][ad5x_ifs][ifs_module][lane_writer]") {
+    LaneWriterRig rig(/*with_plugins=*/true);
+    rig.backend.fire_status(plugins_frame("1.12"));
+    rig.backend.fire_status(module_ifs_frame(0, {1, 2, 3, 4}));
+    helix::SlotInfo info = linked_spool_edit();
+    info.brand = "Bob's";
+    info.spool_name = "PLA-CF 15%";
+    REQUIRE(helix::test::apply_edit(rig.backend, 1, info).success());
+
+    rig.backend.fire_status(materials_with_identity(
+        4, 2, {{"spool_id", 42}, {"vendor", "Bobs"}, {"name", "PLA-CF 15"}}));
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    CHECK(rig.backend.get_slot_info(1).brand == "Bob's");
+    CHECK(rig.backend.get_slot_info(1).spool_name == "PLA-CF 15%");
+
+    // A vendor the printer states differently is its reading.
+    rig.backend.fire_status(materials_with_identity(
+        4, 2, {{"spool_id", 42}, {"vendor", "Elegoo"}, {"name", "PLA-CF 15"}}));
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    CHECK(rig.backend.get_slot_info(1).brand == "Elegoo");
+}
+
+TEST_CASE("AD5X IFS takes an identity the status stated before the firmware's answer",
+          "[ams][ad5x_ifs][ifs_module][lane_writer]") {
+    LaneWriterRig rig(/*with_plugins=*/true);
+    // The subscription's first frame lands before the plugin version is known,
+    // and the status sends the slot again only when it changes.
+    rig.backend.fire_status(module_ifs_frame(0, {1, 2, 3, 4}));
+    rig.backend.fire_status(identity_materials_frame(7, "Polymaker", "Galaxy"));
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    CHECK(rig.backend.get_slot_info(0).spoolman_id != 7);
+
+    rig.backend.fire_status(plugins_frame("1.12"));
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    CHECK(rig.backend.get_slot_info(0).spoolman_id == 7);
+    CHECK(rig.backend.get_slot_info(0).brand == "Polymaker");
+}
+
+TEST_CASE("AD5X IFS reads lane_data once, for its own notes, on a firmware that writes it",
+          "[ams][ad5x_ifs][ifs_module][lane_writer]") {
+    LaneWriterRig rig(/*with_plugins=*/true);
+    rig.backend.wire().respond_to_namespace("lane_data", json::object());
+    rig.backend.wire().respond_to_namespace(AmsBackendAd5xIfs::kOverrideNamespace, json::object());
+    rig.backend.fire_status(plugins_frame("1.12"));
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    rig.backend.request_resync();
+    rig.backend.request_resync();
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+
+    int lane_data_reads = 0;
+    for (const auto& call : rig.backend.wire().fake_client().rpc_calls) {
+        if (call.method == "server.database.get_item" &&
+            helix::json_util::safe_string(call.params, "namespace") == "lane_data") {
+            ++lane_data_reads;
+        }
+    }
+    CHECK(lane_data_reads == 1);
+}
+
+TEST_CASE("AD5X IFS shows no spool link from an edit the printer refused",
+          "[ams][ad5x_ifs][ifs_module][lane_writer]") {
+    LaneWriterRig rig(/*with_plugins=*/true);
+    rig.backend.fire_status(plugins_frame("1.12"));
+    rig.backend.fire_status(module_ifs_frame(0, {1, 2, 3, 4}));
+    rig.backend.fire_status(identity_materials_frame(7, "Old", "Spool"));
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+
+    rig.backend.fail_gcode = true;
+    REQUIRE_FALSE(helix::test::apply_edit(rig.backend, 0, linked_spool_edit()).success());
+    // The next frame repaints the slot from what the firmware states.
+    rig.backend.fire_status(module_materials_frame());
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    CHECK(rig.backend.get_slot_info(0).spoolman_id == 7);
+}
+
+TEST_CASE("AD5X IFS carries its own lane_data notes into an empty private store",
+          "[ams][ad5x_ifs][ifs_module][lane_writer]") {
+    LaneWriterRig rig(/*with_plugins=*/true);
+    const json ours{{"lane", "0"},
+                    {"writer", "helixscreen"},
+                    {"material", "PLA"},
+                    {"color", "#A03CF7"},
+                    {"spool_id", 7},
+                    {"total_weight_g", 1000.0},
+                    {"helix_color_name", "Sunset Violet"}};
+    // Kiln may have signed one of ours before it was read: our keys still say whose.
+    const json resigned{
+        {"lane", "2"}, {"writer", "kiln"}, {"material", "ABS"}, {"helix_catalog_id", "pick-3"}};
+    const json kilns{{"lane", "1"}, {"writer", "kiln"}, {"material", "PETG"}};
+    rig.backend.wire().respond_to_namespace(
+        "lane_data", {{"lane1", ours}, {"lane2", kilns}, {"lane3", resigned}});
+
+    SECTION("an empty private store takes them once") {
+        rig.backend.wire().respond_to_namespace(AmsBackendAd5xIfs::kOverrideNamespace,
+                                                json::object());
+        rig.backend.fire_status(plugins_frame("1.12"));
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+
+        auto carried = writes_to(rig, AmsBackendAd5xIfs::kOverrideNamespace);
+        std::sort(carried.begin(), carried.end(),
+                  [](const auto& a, const auto& b) { return a.first < b.first; });
+        REQUIRE(carried.size() == 2);
+        CHECK(carried[0].first == "lane1");
+        CHECK(carried[0].second["helix_color_name"] == "Sunset Violet");
+        CHECK(carried[0].second["total_weight_g"] == 1000.0);
+        // A private record keeps no spool id: the firmware's is the lane's.
+        CHECK(carried[0].second["spool_id"].is_null());
+        CHECK(carried[1].first == "lane3");
+        CHECK(carried[1].second["helix_catalog_id"] == "pick-3");
+        CHECK(writes_to(rig, "lane_data").empty());
+
+        // A later read finds the private store holding them: nothing again.
+        rig.backend.request_resync();
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+        CHECK(writes_to(rig, AmsBackendAd5xIfs::kOverrideNamespace).size() == 2);
+    }
+    SECTION("an edit made before lane_data is read keeps its record") {
+        rig.backend.wire().respond_to_namespace(AmsBackendAd5xIfs::kOverrideNamespace,
+                                                json::object());
+        rig.backend.wire().hold_namespace("lane_data");
+        rig.backend.fire_status(plugins_frame("1.12"));
+        rig.backend.fire_status(module_ifs_frame(0, {1, 2, 3, 4}));
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+
+        helix::SlotInfo edit = linked_spool_edit();
+        edit.color_name = "Ice Blue";
+        REQUIRE(helix::test::apply_edit(rig.backend, 0, edit).success());
+
+        // Now the lane_data read lands, ours for lane 1 among it.
+        const helix::test::FakeMoonrakerClient::RpcCall* read = nullptr;
+        for (const auto& call : rig.backend.wire().fake_client().rpc_calls) {
+            if (call.method == "server.database.get_item" &&
+                helix::json_util::safe_string(call.params, "namespace") == "lane_data") {
+                read = &call;
+            }
+        }
+        REQUIRE(read != nullptr);
+        read->success_cb(json{{"result", {{"value", {{"lane1", ours}, {"lane3", resigned}}}}}});
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+
+        // Lane 1 holds the edit's record only; lane 3 is carried.
+        std::vector<std::string> lane1_names;
+        for (const auto& [key, value] : writes_to(rig, AmsBackendAd5xIfs::kOverrideNamespace)) {
+            if (key == "lane1") {
+                lane1_names.push_back(helix::json_util::safe_string(value, "helix_color_name"));
+            }
+        }
+        CHECK(lane1_names == std::vector<std::string>{"Ice Blue"});
+        CHECK(writes_to(rig, AmsBackendAd5xIfs::kOverrideNamespace).size() == 2);
+    }
+    SECTION("a private store already holding records takes nothing") {
+        rig.backend.wire().respond_to_namespace(
+            AmsBackendAd5xIfs::kOverrideNamespace,
+            {{"lane3", {{"lane", "2"}, {"helix_color_name", "Kept"}}}});
+        rig.backend.fire_status(plugins_frame("1.12"));
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+        CHECK(writes_to(rig, AmsBackendAd5xIfs::kOverrideNamespace).empty());
+    }
 }

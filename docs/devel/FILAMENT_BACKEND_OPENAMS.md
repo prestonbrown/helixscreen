@@ -82,15 +82,16 @@ kind, never which backend produced it. So:
   0..100 axis with the set point as a dashed line;
 - it is worded against the target: "At target" within 5 points either way
   (`kPressureTargetDeadbandPct`), otherwise "Above target" or "Below target";
-- color appears only near the rails (`include/clog_meter_geometry.h`): 85% and up
-  warning, 95% and up danger, 5% and under warning while the lane has filament loaded
-  (the feed is not engaging). Regulating anywhere else, however far from the target, is
-  neutral;
+- color appears only at the rails (`include/clog_meter_geometry.h`): 90% and up warns,
+  as does 10% and under while the lane has filament loaded (the feed is not engaging).
+  Regulating anywhere else, however far from the target, is neutral, and the reading
+  alone never shows danger;
 - the Filament Buffer widget, the loaded-spool card and the Buffer Status modal read
   the lane feeding the current slot, else the first unit with a sensor (with several
   lanes loaded there is no current slot); the path canvas draws the unit's own lane;
-- the path canvas draws the buffer box labelled **FPS** because the buffer reports
-  pressure (`ui_ams_detail.cpp`), tinted only by the rail status and passing no bias;
+- the path canvas draws the buffer's tension control on the trunk, its thumb placing the
+  pressure against the set point (`buffer_position()`): empty fully expanded, the set point
+  centered, full fully compressed;
 - tapping it opens the Buffer Status modal: the gauge, "FPS 62%" and "target 50%",
   the word against the target and the last minute as a trace line.
 
@@ -100,7 +101,7 @@ the Clog Detection widget has nothing to show. See
 
 A lane with no `set_point` has no target to place the reading against, so the gauge
 draws with no tick, the pressure reads "Pressure: N%" with no word beside it, and only
-the rails tint. A manager that publishes no `pressure` gets no buffer box.
+the rails tint. A manager that publishes no `pressure` gets no tension control.
 
 ## Operations
 
@@ -180,8 +181,8 @@ needed for the drawing, so klipper_openams (which publishes nothing else) draws 
 
 The overview's unit view pages through the units: those units are consecutive pages of one
 hub group, and paging swaps the unit and its lanes while the hub, the lane's FPS box and the
-toolhead stay where they are. The group's other units show as dashed stubs ("N units", with a
-dryer glyph when one is drying) on either side of the hub. See "The unit view" in
+toolhead stay where they are. The group's other units show as chips on either side of the hub
+("+N units", with a dryer glyph when one is drying); a tap on one pages to them. See "The unit view" in
 `FILAMENT_MANAGEMENT.md` for the page model.
 
 ## Slot identity
@@ -242,6 +243,7 @@ OpenAMS reports no colour, material or spool identity, so a lane's identity is i
 | Endless spool | Read-only once the manager is ready: each group of two or more slots is a runout-backup group (`FirmwareManaged`, `src/printer/ams_backend_openams.cpp#get_endless_spool_capabilities`) |
 | Runout surface | No error hook, so the generic runout modal and toast remain (`runtime_config.cpp`) |
 | Environment sensors | Per unit from `devices.<unit>.environment` (`temp_c`, `rh_pct`), into `AmsUnit::environment`; openams only |
+| Unit hardware | `devices.<unit>.family` (or `capabilities.family`: `ams1`, `ams2`, `ams_ht`, a klipper-mmu device id) into `AmsUnit::model`, which picks the unit art; openams only |
 | Dryer | Per unit, see below; openams only |
 | Filament pressure | Per lane, from `lanes[].pressure` and `set_point`; drawn as the FPS box with bias tint and the buffer slider |
 
@@ -252,15 +254,17 @@ A unit offers drying when `devices.<unit>.capabilities.dryer` is true and
 reports the unit's range (`dryer_target_min_c` / `dryer_target_max_c`), whether it is running
 (any `dryer.state` other than off, idle or fault), its target, the time left, the chamber
 temperature (`telemetry.dryer.chamber_c`) and the fan. The generic environment indicator and
-overlay drive it per unit. Start clamps the target to the unit's range and the duration to
-1 s - 7 days and sends `OAMS_DRYER_START OAMS=<units[].id> TARGET=<C> DURATION=<s>`; stop sends
+overlay drive it per unit. Start refuses a target outside the unit's range or a duration
+outside 1 minute - 7 days, sending nothing, and otherwise sends `OAMS_DRYER_START OAMS=<units[].id> TARGET=<C> DURATION=<s>`; stop sends
 `OAMS_DRYER_STOP OAMS=<idx>`. A unit with `dryer_requires_unloaded` (the AMS 2 Pro) refuses
 to start while any of its bays is loaded. klipper_openams publishes no `devices`, so it shows
 no climate readout and no dryer.
 
 ## Tests
 
-`tests/unit/test_ams_backend_openams.cpp` (`[openams]`) covers the discovery claim (a
+`tests/unit/test_ams_backend_openams.cpp` and `tests/unit/test_ams_backend_openams_2.cpp`
+(`[openams]`, one file split in its own order; both take their fixtures from
+`tests/test_helpers/ams_backend_openams_fixtures.h`) cover the discovery claim (a
 supported API claims the printer; a pre-API manager, unknown version or failed query does
 not; AFC keeps it in either object order), the snapshot model, partial updates, and the
 public `load_filament()` / `change_tool()` / `unload_filament()` entry points. It checks

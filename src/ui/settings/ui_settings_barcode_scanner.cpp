@@ -5,10 +5,12 @@
 #include "ui_callback_helpers.h"
 #include "ui_event_safety.h"
 #include "ui_modal.h"
+#include "ui_row_text.h"
 #include "ui_toast_manager.h"
 #include "ui_utils.h"
 
 #include "bluetooth_loader.h"
+#include "config.h"
 #include "core/log_redact.h"
 #include "core/update_queue.h"
 #include "helix_thread.h"
@@ -23,29 +25,18 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <iterator>
 #include <thread>
 
 namespace helix::ui {
 
-namespace {
-struct RowData {
-    std::string vendor_product; // empty = auto-detect
-    std::string device_name;
-    std::string bt_mac; // empty for USB rows
-};
-} // namespace
-
-// ============================================================================
 // CONSTRUCTOR / DESTRUCTOR
-// ============================================================================
 
 BarcodeScannerSettingsOverlay::~BarcodeScannerSettingsOverlay() {
     stop_bt_discovery();
 }
 
-// ============================================================================
 // INITIALIZATION
-// ============================================================================
 
 void BarcodeScannerSettingsOverlay::init_subjects() {
     auto& loader = helix::bluetooth::BluetoothLoader::instance();
@@ -54,13 +45,8 @@ void BarcodeScannerSettingsOverlay::init_subjects() {
 
     UI_MANAGED_SUBJECT_INT(bt_discovering_subject_, 0, "scanner_bt_discovering", subjects_);
 
-    const std::string km = helix::SettingsManager::instance().get_scanner_keymap();
-    int km_idx = 0;
-    if (km == "qwertz")
-        km_idx = 1;
-    else if (km == "azerty")
-        km_idx = 2;
-    UI_MANAGED_SUBJECT_INT(keymap_index_subject_, km_idx, "scanner_keymap_index", subjects_);
+    UI_MANAGED_SUBJECT_INT(keymap_index_subject_, scanner_keymap_index(), "scanner_keymap_index",
+                           subjects_);
 
     UI_MANAGED_SUBJECT_STRING(current_device_label_subject_, current_device_label_buf_, "",
                               "scanner_current_device_label", subjects_);
@@ -93,24 +79,23 @@ void BarcodeScannerSettingsOverlay::register_callbacks() {
              auto* self = OverlayBase::from_event<BarcodeScannerSettingsOverlay>(e);
              if (!self)
                  return;
-             auto* row = lv_event_get_current_target_obj(e);
-             auto* data = row ? static_cast<RowData*>(lv_obj_get_user_data(row)) : nullptr;
-             if (!data)
+             const DeviceRow* found = self->device_row_from_event(e);
+             if (!found)
                  return;
-             self->handle_device_selected(data->vendor_product, data->device_name, data->bt_mac);
+             // Copied: selecting repopulates the list, which drops the row.
+             const DeviceRow row = *found;
+             self->handle_device_selected(row.vendor_product, row.device_name, row.bt_mac);
          }},
         {"on_bs_row_forget",
          [](lv_event_t* e) {
              auto* self = OverlayBase::from_event<BarcodeScannerSettingsOverlay>(e);
              if (!self)
                  return;
-             // The forget button is a child of the row; walk up to find the RowData.
-             auto* btn = lv_event_get_current_target_obj(e);
-             auto* row = btn ? lv_obj_get_parent(btn) : nullptr;
-             auto* data = row ? static_cast<RowData*>(lv_obj_get_user_data(row)) : nullptr;
-             if (!data || data->bt_mac.empty())
+             const DeviceRow* row = self->device_row_from_event(e);
+             if (!row || row->bt_mac.empty())
                  return;
-             self->handle_bt_forget(data->bt_mac);
+             const std::string mac = row->bt_mac;
+             self->handle_bt_forget(mac);
          }},
         {"on_bs_bt_scanner_selected",
          [](lv_event_t* e) {
@@ -167,9 +152,7 @@ void BarcodeScannerSettingsOverlay::register_callbacks() {
     });
 }
 
-// ============================================================================
 // LIFECYCLE
-// ============================================================================
 
 void BarcodeScannerSettingsOverlay::on_activate() {
     OverlayBase::on_activate();
@@ -257,9 +240,7 @@ void BarcodeScannerSettingsOverlay::on_deactivating(DeactivateReason) {
     btn_bt_forget_ = nullptr;
 }
 
-// ============================================================================
 // INTERNAL HELPERS
-// ============================================================================
 
 void BarcodeScannerSettingsOverlay::refresh_current_selection_label() {
     auto id = helix::SettingsManager::instance().get_scanner_device_id();
@@ -268,92 +249,54 @@ void BarcodeScannerSettingsOverlay::refresh_current_selection_label() {
     lv_subject_set_string(&current_device_label_subject_, text);
 }
 
-// ============================================================================
 // DEVICE LIST POPULATION
-// ============================================================================
 
-void BarcodeScannerSettingsOverlay::add_usb_row(lv_obj_t* container, const std::string& label,
-                                                const std::string& sublabel,
-                                                const std::string& vendor_product) {
+void BarcodeScannerSettingsOverlay::add_device_row(lv_obj_t* container, const char* icon,
+                                                   const std::string& label,
+                                                   const std::string& sublabel, bool selected,
+                                                   DeviceRow row) {
     if (!container)
         return;
 
-    const bool selected =
-        !vendor_product.empty() &&
-        vendor_product == helix::SettingsManager::instance().get_scanner_device_id();
-
+    const std::string index = std::to_string(device_rows_.size());
     const char* attrs[] = {
-        "row_icon",     "usb",
-        "row_label",    label.c_str(),
-        "row_sublabel", sublabel.c_str(),
-        "hide_check",   selected ? "false" : "true",
-        "hide_forget",  "true",
+        "row_icon",    icon,
+        "hide_check",  selected ? "false" : "true",
+        "hide_forget", row.bt_mac.empty() ? "true" : "false",
+        "index",       index.c_str(),
         nullptr,
     };
-    lv_obj_t* row =
+    lv_obj_t* obj =
         static_cast<lv_obj_t*>(lv_xml_create(container, "barcode_scanner_device_row", attrs));
-    if (!row)
+    if (!obj)
         return;
-
-    auto* data = new RowData{vendor_product, label, std::string{}};
-    lv_obj_set_user_data(row, data);
-
-    // LV_EVENT_DELETE cleanup: frees heap-allocated RowData for this row.
-    // lv_obj_add_event_cb is intentionally used here — LV_EVENT_DELETE cannot
-    // be expressed in XML, and this is the same pattern used in ScannerPickerModal.
-    lv_obj_add_event_cb(
-        row,
-        [](lv_event_t* e) {
-            if (lv_event_get_code(e) != LV_EVENT_DELETE)
-                return;
-            delete static_cast<RowData*>(
-                lv_obj_get_user_data(static_cast<lv_obj_t*>(lv_event_get_target(e))));
-        },
-        LV_EVENT_DELETE, nullptr);
+    // Device names come from the hardware.
+    helix::ui::set_row_label_text(obj, "row_label", label.c_str());
+    helix::ui::set_row_label_text(obj, "row_sublabel", sublabel.c_str());
+    device_rows_.push_back(std::move(row));
 }
 
-void BarcodeScannerSettingsOverlay::add_auto_detect_row(lv_obj_t* container) {
-    if (!container)
-        return;
-
-    const bool selected = helix::SettingsManager::instance().get_scanner_device_id().empty() &&
-                          helix::SettingsManager::instance().get_scanner_bt_address().empty();
-
-    const char* attrs[] = {
-        "row_icon",     "magnify",
-        "row_label",    lv_tr("Auto-detect"),
-        "row_sublabel", lv_tr("Use first HID scanner found"),
-        "hide_check",   selected ? "false" : "true",
-        "hide_forget",  "true",
-        nullptr,
-    };
-    lv_obj_t* row =
-        static_cast<lv_obj_t*>(lv_xml_create(container, "barcode_scanner_device_row", attrs));
-    if (!row)
-        return;
-
-    auto* data = new RowData{std::string{}, "Auto-detect", std::string{}};
-    lv_obj_set_user_data(row, data);
-
-    lv_obj_add_event_cb(
-        row,
-        [](lv_event_t* e) {
-            if (lv_event_get_code(e) != LV_EVENT_DELETE)
-                return;
-            delete static_cast<RowData*>(
-                lv_obj_get_user_data(static_cast<lv_obj_t*>(lv_event_get_target(e))));
-        },
-        LV_EVENT_DELETE, nullptr);
+const BarcodeScannerSettingsOverlay::DeviceRow*
+BarcodeScannerSettingsOverlay::device_row_from_event(lv_event_t* e) const {
+    const auto index = helix::ui::event_user_int(e);
+    if (!index || *index < 0 || static_cast<size_t>(*index) >= device_rows_.size())
+        return nullptr;
+    return &device_rows_[static_cast<size_t>(*index)];
 }
 
 void BarcodeScannerSettingsOverlay::populate_device_list() {
     if (usb_list_)
         helix::ui::safe_clean_children(usb_list_);
+    device_rows_.clear();
     if (!usb_list_)
         return;
 
     // Auto-detect always first
-    add_auto_detect_row(usb_list_);
+    auto& settings = helix::SettingsManager::instance();
+    const bool auto_selected =
+        settings.get_scanner_device_id().empty() && settings.get_scanner_bt_address().empty();
+    add_device_row(usb_list_, "magnify", lv_tr("Auto-detect"), lv_tr("Use first HID scanner found"),
+                   auto_selected, DeviceRow{std::string{}, "Auto-detect", std::string{}});
 
     auto devices = helix::input::enumerate_usb_hid_devices();
     spdlog::debug("[{}] Enumerated {} HID devices", get_name(), devices.size());
@@ -364,7 +307,9 @@ void BarcodeScannerSettingsOverlay::populate_device_list() {
             continue; // BT HIDs handled via dropdown
         const std::string vendor_product = dev.vendor_id + ":" + dev.product_id;
         const std::string sublabel = vendor_product + "  " + dev.event_path;
-        add_usb_row(usb_list_, dev.name, sublabel, vendor_product);
+        const bool selected = vendor_product == settings.get_scanner_device_id();
+        add_device_row(usb_list_, "usb", dev.name, sublabel, selected,
+                       DeviceRow{vendor_product, dev.name, std::string{}});
         usb_count++;
     }
 }
@@ -447,13 +392,51 @@ void BarcodeScannerSettingsOverlay::handle_device_selected(const std::string& ve
     populate_device_list(); // redraw so checkmark moves to new selection
 }
 
+int scanner_keymap_index() {
+    const std::string km = helix::SettingsManager::instance().get_scanner_keymap();
+    for (size_t i = 0; i < std::size(kScannerKeymaps); ++i) {
+        if (km == kScannerKeymaps[i]) {
+            return static_cast<int>(i);
+        }
+    }
+    return 0;
+}
+
+bool apply_scanner_keymap(int index) {
+    if (index < 0 || index >= static_cast<int>(std::size(kScannerKeymaps))) {
+        return false;
+    }
+    store_scanner_keymap(kScannerKeymaps[index]);
+    return true;
+}
+
+std::string stored_scanner_keymap() {
+    return Config::get_instance()->get<std::string>("/scanner/keymap", "qwerty");
+}
+
+void store_scanner_keymap(const std::string& keymap) {
+    const bool listed = std::any_of(std::begin(kScannerKeymaps), std::end(kScannerKeymaps),
+                                    [&keymap](const char* k) { return keymap == k; });
+    // The scanner reads an unlisted layout as US, as it does at startup.
+    const std::string used = listed ? keymap : std::string("qwerty");
+    helix::SettingsManager::instance().set_scanner_keymap(used);
+    helix::UsbScannerMonitor::set_active_layout(helix::UsbScannerMonitor::parse_keymap(used));
+    if (!listed) {
+        Config* config = Config::get_instance();
+        config->set<std::string>("/scanner/keymap", keymap);
+        config->save();
+    }
+}
+
+void BarcodeScannerSettingsOverlay::refresh() {
+    if (subjects_initialized_ &&
+        lv_subject_get_int(&keymap_index_subject_) != scanner_keymap_index()) {
+        lv_subject_set_int(&keymap_index_subject_, scanner_keymap_index());
+    }
+}
+
 void BarcodeScannerSettingsOverlay::handle_keymap_changed(int dropdown_index) {
-    const char* values[] = {"qwerty", "qwertz", "azerty"};
-    if (dropdown_index < 0 || dropdown_index >= 3)
-        return;
-    helix::SettingsManager::instance().set_scanner_keymap(values[dropdown_index]);
-    helix::UsbScannerMonitor::set_active_layout(
-        helix::UsbScannerMonitor::parse_keymap(values[dropdown_index]));
+    apply_scanner_keymap(dropdown_index);
 }
 
 void BarcodeScannerSettingsOverlay::start_bt_discovery() {
@@ -535,8 +518,7 @@ void BarcodeScannerSettingsOverlay::stop_bt_discovery() {
 void BarcodeScannerSettingsOverlay::pair_bt_device(const std::string& mac,
                                                    const std::string& name) {
     auto msg = fmt::format("{} {}?", lv_tr("Pair with"), name);
-    // mac/name ride in the capture; the old lv_event_cb_t form carried them in
-    // a heap PairData that needed an LV_EVENT_DELETE net to free.
+    // mac/name ride in the capture, so nothing on the heap needs freeing on dismissal.
     helix::ui::ConfirmOptions opts;
     opts.owner_token = lifetime_.token(); // gates the confirm on this overlay
     auto* dialog = helix::ui::modal_confirm(
@@ -555,7 +537,7 @@ void BarcodeScannerSettingsOverlay::pair_bt_device(const std::string& mac,
                 auto shared_ctx = bt_ctx_;
                 auto token = lifetime_.token();
 
-                // Wrap spawn in try/catch per feedback_no_bare_threads_arm.md (#724).
+                // Thread spawn can fail, so it sits in try/catch (#724).
                 try {
                     helix::make_thread([this, mac, name, shared_ctx, token]() {
                         auto& ldr = helix::bluetooth::BluetoothLoader::instance();
@@ -701,7 +683,7 @@ void BarcodeScannerSettingsOverlay::handle_bt_forget(const std::string& mac) {
     spdlog::info("[{}] Forgetting BT scanner {}", get_name(), helix::redact::mac(mac));
 
     auto tok = lifetime_.token();
-    // Wrap spawn in try/catch per feedback_no_bare_threads_arm.md (#724).
+    // Thread spawn can fail, so it sits in try/catch (#724).
     // `this` is captured so the inner tok.defer lambda can access member state;
     // it is never dereferenced on the BG thread, and tok.defer silently drops
     // if the overlay has been destroyed (singleton lifetime + token guard).

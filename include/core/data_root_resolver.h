@@ -20,6 +20,21 @@ namespace helix {
 std::string resolve_data_root_from_exe(const std::string& exe_path);
 
 /**
+ * @brief The absolute path the binary was invoked by, symlinks left in place
+ *
+ * /proc/self/exe names the binary's real file, so a build/ directory that is a
+ * symlink (HELIX_BUILD_ROOT) hides the tree holding ui_xml/. argv[0] still
+ * names that tree.
+ *
+ * @param argv0 argv[0] as the process received it
+ * @param cwd   Absolute working directory at startup, before any chdir()
+ * @return @p argv0 when absolute; @p cwd joined with it when it names a
+ *         relative path; empty for a bare name found through PATH, or when
+ *         @p cwd is not absolute
+ */
+std::string invoked_exe_path(const std::string& argv0, const std::string& cwd);
+
+/**
  * @brief Check whether a directory is a valid HelixScreen data root
  *
  * A valid data root must contain a ui_xml/ subdirectory.
@@ -61,14 +76,13 @@ std::string get_data_dir();
 /**
  * @brief Root directory containing ui_xml/ and assets/
  *
- * Defaults to "." — byte-compatible with the historical CWD assumption
- * (Application chdir()s into the data root at startup, so relative paths
- * already resolve). Embedded targets with no working directory (ESP-IDF
- * VFS has none — every relative path fails there) call
- * set_asset_root("/littlefs") before any UI/theme init.
+ * Defaults to ".", the data root Application chdir()s into at startup, so
+ * relative paths resolve against it. Embedded targets with no working
+ * directory (ESP-IDF VFS has none: every relative path fails there) call
+ * set_asset_root("/assets") before any UI/theme init.
  *
- * Same thread-safety caveats as get_user_config_dir(): set once during
- * single-threaded startup, read-only afterwards.
+ * Not synchronized: set once during single-threaded startup, read-only
+ * afterwards.
  */
 const std::string& asset_root();
 
@@ -80,7 +94,7 @@ void set_asset_root(const std::string& root);
  *
  * Identity when the root is "." (desktop: asset_path("ui_xml") == "ui_xml",
  * keeping every existing path byte-identical); prefix-joined otherwise
- * ("/littlefs/ui_xml").
+ * ("/assets/ui_xml").
  */
 std::string asset_path(const std::string& relpath);
 
@@ -92,7 +106,7 @@ std::string asset_path(const std::string& relpath);
  * lv_fs open): the literal is only correct when asset_root is "." (desktop), and
  * silently fails on firmware where the bundle is mounted at "/assets"
  * ("A:ui_xml/..." → missing file; the correct path is "A:/assets/ui_xml/...").
- * Byte-identical to the old literal on desktop.
+ * On desktop the result is byte-identical to that literal.
  */
 std::string asset_component_uri(const std::string& relpath);
 

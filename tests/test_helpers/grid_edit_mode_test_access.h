@@ -23,6 +23,13 @@ struct GridEditModeTestAccess {
         return em.snap_preview_row_;
     }
 
+    /// Whether a rectangle is free of every placed entry on the page on screen.
+    static bool cell_free_of_placed(const GridEditMode& em, int col, int row, int colspan,
+                                    int rowspan) {
+        return em.page_occupancy("", GridEditMode::Occupants::AllPlaced)
+            .can_place(col, row, colspan, rowspan);
+    }
+
     /// The event shield, which draws the lattice: a test can confirm the shield
     /// object survives a selection change or a page switch.
     static lv_obj_t* shield(const GridEditMode& em) {

@@ -3,20 +3,15 @@
 
 /**
  * @file test_header_button_cap.cpp
- * @brief The header action button must fit inside header_height at every tier
+ * @brief Header buttons must fit inside header_height at every tier
  *
- * header_bar.xml's action_button_height default is `content`, so most headers
- * self-size correctly. But three panels pass #button_height explicitly, and
  * button_height's ladder exceeds header_height's from the LARGE tier up
- * (72>60, 80>68, 96>80). The button then renders taller than the bar that
- * contains it, centers via style_flex_cross_place, and clips off the top of
- * the screen — measured at 480x800 as header h=68, button h=80, y=-6.
- *
- * header_button_height is the cap applied via style_max_height. This file pins
- * the invariant that makes the cap correct: it must be strictly smaller than
- * header_height at EVERY tier, or the cap is a no-op at that tier. It also
- * pins that the cap is actually WIRED to the XML elements — token values
- * alone don't catch a revert of the style_max_height attributes themselves.
+ * (72>60, 80>68, 96>80), so a header button sized by it renders taller than
+ * its bar and clips off the top of the screen. header_button_height is the
+ * height every header_action takes and the z-offset save's cap. This file pins
+ * that it is strictly smaller than header_height at EVERY tier, and that the
+ * XML actually uses it: token values alone do not catch a revert of the
+ * attributes.
  */
 
 #include "theme_manager.h"
@@ -71,39 +66,34 @@ TEST_CASE("header_button_height resolves from the vertical axis",
     CHECK(theme_manager_token_uses_vertical_axis("header_height"));
 }
 
-TEST_CASE("header_bar.xml actually applies the cap to both action buttons",
+TEST_CASE("the header button cap is applied where header buttons are styled",
           "[theme][header][header-button-cap]") {
-    // The two cases above only exercise TOKEN VALUES, via
-    // theme_manager_parse_all_xml_for_suffix / theme_manager_token_uses_vertical_axis.
-    // None of them read the <ui_button> elements themselves, so none would
-    // notice if style_max_height="#header_button_height" were reverted from
-    // action_button / action_button_2 while the token definitions stayed put —
-    // that revert IS the regression this whole cap exists to prevent, and it
-    // would leave both token-only cases green. This case closes that gap
-    // by reading header_bar.xml directly and pinning the attribute onto both
-    // button elements, no LVGL init required.
-    std::ifstream file("ui_xml/header_bar.xml");
-    REQUIRE(file.is_open());
-    std::stringstream buffer;
-    buffer << file.rdbuf();
-    const std::string xml = buffer.str();
+    // The cases above read only TOKEN VALUES. A revert of the max_height
+    // attribute itself, with the tokens left in place, is the regression the
+    // cap exists to prevent, so this reads the XML.
+    auto read = [](const char* path) {
+        std::ifstream file(path);
+        REQUIRE(file.is_open());
+        std::stringstream buffer;
+        buffer << file.rdbuf();
+        return buffer.str();
+    };
 
-    // Isolate each button's own opening tag (up to its first unescaped '>')
-    // so the check is pinned to that element, not just "the attribute exists
-    // somewhere in the file."
-    auto element_has_cap = [&](const std::string& name) {
-        const std::string needle = "name=\"" + name + "\"";
+    // The opening tag that carries `needle`, up to its first '>'.
+    auto tag_with = [](const std::string& xml, const std::string& needle) {
         const auto tag_start = xml.find(needle);
         REQUIRE(tag_start != std::string::npos);
         const auto tag_end = xml.find('>', tag_start);
         REQUIRE(tag_end != std::string::npos);
-        const std::string tag = xml.substr(tag_start, tag_end - tag_start);
-        return tag.find("style_max_height=\"#header_button_height\"") != std::string::npos;
+        return xml.substr(tag_start, tag_end - tag_start);
     };
 
-    // Exact-quoted match: "action_button" does not match "action_button_2"'s
-    // element because the quote immediately follows the name.
-    CHECK(element_has_cap("action_button"));
-    CHECK(element_has_cap("action_button_2"));
-    CHECK(element_has_cap("action_icon_button"));
+    const std::string header = read("ui_xml/header_bar.xml");
+    CHECK(tag_with(header, "name=\"header_save_z_offset\"")
+              .find("style_max_height=\"#header_button_height\"") != std::string::npos);
+
+    const std::string action = read("ui_xml/header_action.xml");
+    CHECK(
+        tag_with(action, "<view extends=\"ui_button\"").find(" height=\"#header_button_height\"") !=
+        std::string::npos);
 }

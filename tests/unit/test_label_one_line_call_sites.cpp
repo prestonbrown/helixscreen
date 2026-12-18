@@ -21,7 +21,6 @@
 #include "app_globals.h"
 #include "core/update_queue.h"
 #include "job_queue_state.h"
-#include "panel_widget_manager.h"
 #include "panel_widget_size.h"
 #include "printer_fan_state.h"
 #include "printer_state.h"
@@ -40,7 +39,6 @@ using helix::test::held_to_one_line;
 
 TEST_CASE_METHOD(LVGLUITestFixture, "job queue tile holds the filename to one line",
                  "[one_line][job_queue]") {
-    PanelWidgetManager::instance().init_widget_subjects();
     JobQueueState jqs(nullptr, nullptr);
     ScopedJobQueueSubjects subject_guard;
     jqs.init_subjects();
@@ -54,7 +52,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "job queue tile holds the filename to one li
     JobQueueStateTestAccess::deliver_status(jqs, status);
 
     {
-        PanelWidgetHarness<JobQueueWidget> h(test_screen());
+        PanelWidgetHarness<JobQueueWidget> h(test_screen(), "job_queue");
         h.resize(1, 1, 114, 54);
         process_lvgl(30);
         lv_obj_t* hero = h.child("jq_hero");
@@ -65,7 +63,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "job queue tile holds the filename to one li
     set_job_queue_state(nullptr);
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "step progress caption holds one line",
+TEST_CASE_METHOD(XMLTestFixture, "step progress caption holds one line",
                  "[one_line][step_caption]") {
     lv_obj_t* parent = lv_obj_create(test_screen());
     lv_obj_set_size(parent, 264, 120);
@@ -73,7 +71,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "step progress caption holds one line",
         {{"Heat", StepState::Active},
          {"Purge a very long distance before the swap", StepState::Pending}}};
     lv_obj_t* widget = ui_step_progress_create(parent, steps.data(), static_cast<int>(steps.size()),
-                                               /*horizontal=*/true, nullptr);
+                                               /*horizontal=*/true);
     REQUIRE(widget != nullptr);
     ui_step_progress_set_current_label_only(widget, true);
     lv_obj_t* caption = ui_step_progress_get_caption(widget);

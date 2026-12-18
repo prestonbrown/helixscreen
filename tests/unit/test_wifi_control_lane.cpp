@@ -6,13 +6,13 @@
 // not be asked twice for a scan it is already running.
 
 #include "../lvgl_test_fixture.h"
+#include "../test_helpers/wifi_fallback_recorder.h"
 #include "../test_helpers/wifi_manager_test_access.h"
 #include "../ui_test_utils.h"
 #include "async_lifetime_guard.h"
 #include "core/http_executor.h"
 #include "core/update_queue.h"
 #include "wifi_backend_mock.h"
-#include "wifi_backend_wpa_supplicant.h"
 #include "wifi_control_breaker.h"
 #include "wifi_manager.h"
 
@@ -37,6 +37,10 @@ namespace {
 
 // Outlives any one backend, so a test can ask after the manager is gone.
 std::atomic<int> g_forget_calls{0};
+
+/// Longer than the address watch lasts, so this much virtual time leaves the
+/// watch given up.
+constexpr int kPastAddressWatchMs = 70 * 1000;
 
 /// Every control call parks while `stall()` is in force, standing in for a
 /// wpa_supplicant whose driver wedged: wpa_ctrl waits out its reply deadline.
@@ -416,7 +420,7 @@ TEST_CASE_METHOD(ControlLaneFixture,
     wm->set_enabled_async(true, guard.token(), [&](bool ok, bool) { radio_ok = ok; });
 
     REQUIRE(wait_until([&] { return connect_result && forgot && radio_ok; }, 2000));
-    CHECK(*connect_result == WiFiResult::TIMEOUT);
+    CHECK(*connect_result == WiFiResult::UNRESPONSIVE);
     CHECK_FALSE(*forgot);
     CHECK_FALSE(*radio_ok);
     CHECK_FALSE(WiFiManagerTestAccess::connecting(*wm));
@@ -451,7 +455,7 @@ TEST_CASE_METHOD(ControlLaneFixture, "user actions fail at once while WiFi contr
 
     // Answered on the next pass, not after the stuck call.
     REQUIRE(wait_until([&] { return connect_result && forget_error && radio_ok; }, 200));
-    CHECK(*connect_result == WiFiResult::TIMEOUT);
+    CHECK(*connect_result == WiFiResult::UNRESPONSIVE);
     CHECK(*forget_error == "WiFi isn't responding");
     CHECK_FALSE(*radio_ok);
 
@@ -582,11 +586,15 @@ TEST_CASE_METHOD(ControlLaneFixture, "calls after the lane has closed are not ru
     }
 }
 
-// The wpa_supplicant backend is Linux-only (wifi_backend_wpa_supplicant.h).
-#ifndef __APPLE__
+// The fallback exists on the Linux desktop path alone; wifi_manager.cpp compiles
+// the swap out elsewhere, under the same guard.
+#if !defined(__APPLE__) && !defined(__ANDROID__) && !defined(ESP_PLATFORM)
 TEST_CASE_METHOD(ControlLaneFixture,
                  "the wpa_supplicant fallback does not hold the UI thread for the lane",
                  "[wifi][wifi_control_lane]") {
+    // The manager was given its first backend, so the factory is asked for the
+    // fallback alone; the recorder counts those asks and what they handed.
+    helix::test::FallbackRecorder recorder;
     backend->stall();
     wm->start_scan([](const std::vector<WiFiNetwork>&) {});
     REQUIRE(wait_until([&] { return backend->triggers() == 1; }));
@@ -612,16 +620,12 @@ TEST_CASE_METHOD(ControlLaneFixture,
         worst = std::max(worst, std::chrono::steady_clock::now() - t0);
     }
     CHECK(worst < kNeverWaited);
-    REQUIRE(dynamic_cast<WifiBackendWpaSupplicant*>(WiFiManagerTestAccess::backend(*wm)) ==
-            nullptr);
+    REQUIRE(recorder.asks() == 0);
 
     // The swap happens once the call in progress returns; what was queued for
     // the failed backend is answered, not sent.
     backend->release();
-    REQUIRE(wait_until([&] {
-        return dynamic_cast<WifiBackendWpaSupplicant*>(WiFiManagerTestAccess::backend(*wm)) !=
-               nullptr;
-    }));
+    REQUIRE(wait_until([&] { return recorder.starts() > 0; }));
     backend = nullptr; // freed by the swap
     REQUIRE(wait_until([&] { return forgot.has_value(); }));
     CHECK_FALSE(*forgot);
@@ -728,10 +732,12 @@ TEST_CASE_METHOD(ControlLaneFixture,
     CHECK(cached.ssid.empty());
 }
 
-// The wpa_supplicant backend is Linux-only (wifi_backend_wpa_supplicant.h).
-#ifndef __APPLE__
+// The fallback exists on the Linux desktop path alone; wifi_manager.cpp compiles
+// the swap out elsewhere, under the same guard.
+#if !defined(__APPLE__) && !defined(__ANDROID__) && !defined(ESP_PLATFORM)
 TEST_CASE_METHOD(ControlLaneFixture, "the wpa_supplicant fallback starts with the breaker closed",
                  "[wifi][wifi_control_lane][wifi_breaker]") {
+    helix::test::FallbackRecorder recorder;
     WiFiManagerTestAccess::set_breaker_config(*wm, {50, 3, 400, 2000});
     backend->set_status_delay_ms(80);
     for (int i = 0; i < 3; ++i) {
@@ -741,10 +747,7 @@ TEST_CASE_METHOD(ControlLaneFixture, "the wpa_supplicant fallback starts with th
     backend->set_status_delay_ms(0);
 
     WiFiManagerTestAccess::fire_init_failed(*wm, /*silent=*/true, "init failed");
-    REQUIRE(wait_until([&] {
-        return dynamic_cast<WifiBackendWpaSupplicant*>(WiFiManagerTestAccess::backend(*wm)) !=
-               nullptr;
-    }));
+    REQUIRE(wait_until([&] { return recorder.starts() > 0; }));
     backend = nullptr; // freed by the swap
     CHECK_FALSE(WiFiManagerTestAccess::breaker_open(*wm));
 }
@@ -810,4 +813,32 @@ TEST_CASE_METHOD(ControlLaneFixture,
     const int before = fires.load();
     backend->set_connected_state(true, "Home", "10.0.0.9", 70);
     REQUIRE(wait_until([&] { return fires.load() > before; }, 3000));
+}
+
+TEST_CASE_METHOD(
+    ControlLaneFixture,
+    "An address found by a plain read after the watch gave up wakes the state observers",
+    "[wifi][wifi_dhcp_pending][2101]") {
+    std::atomic<int> fires{0};
+    wm->add_state_observer(guard.token(), [&fires]() { fires.fetch_add(1); });
+
+    backend->set_connected_state(true, "Home", "", 70);
+    REQUIRE(read_status().awaiting_ipv4);
+    process_lvgl(kPastAddressWatchMs);
+
+    // Nothing polls the mock's events now: the address arrives unseen.
+    int before = fires.load();
+    backend->set_connected_state(true, "Home", "10.0.0.9", 70);
+    process_lvgl(1000);
+    REQUIRE(fires.load() == before);
+
+    const WifiBackend::ConnectionStatus status = read_status();
+    REQUIRE(status.ip_address == "10.0.0.9");
+    REQUIRE(wait_until([&] { return fires.load() > before; }, 3000));
+
+    // One announcement: a read that sees nothing new wakes nobody.
+    before = fires.load();
+    read_status();
+    process_lvgl(500);
+    CHECK(fires.load() == before);
 }

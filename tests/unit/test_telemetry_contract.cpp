@@ -14,21 +14,31 @@
  * goldens instead of comparing; review the diff before committing it.
  */
 
+#include "../lvgl_test_fixture.h"
 #include "../test_helpers/display_manager_test_access.h"
 #include "../test_helpers/printer_state_test_access.h"
 #include "../test_helpers/scoped_moonraker_api.h"
 #include "../test_helpers/scoped_moonraker_client.h"
 #include "../test_helpers/telemetry_test_fixture.h"
 #include "../ui_test_utils.h"
+#include "connection_state.h"
 #include "core/update_queue.h"
+#include "display_idle_decision.h"
+#include "klippy_state.h"
+#include "memory_utils.h"
 #include "moonraker_api.h"
 #include "moonraker_client_mock.h"
 #include "printer_discovery.h"
 #include "printer_state.h"
+#include "test_helpers/mock_client_subclass.h"
 
+#include <atomic>
+#include <cstdio>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <memory>
+#include <optional>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -99,7 +109,7 @@ helix::PrinterDiscovery contract_printer() {
 
 /// A mock client whose discovered hardware is contract_printer(), at a
 /// loopback Moonraker address.
-class ContractClient : public MoonrakerClientMock {
+class ContractClient : public helix::testing::MockClientSubclass {
   public:
     helix::PrinterDiscovery hardware() const override {
         return contract_printer();
@@ -107,6 +117,8 @@ class ContractClient : public MoonrakerClientMock {
     const std::string& get_last_url() const override {
         return url_;
     }
+
+    using MoonrakerClientMock::set_connection_state;
 
   private:
     std::string url_ = "ws://127.0.0.1:7125/websocket";
@@ -153,15 +165,12 @@ class ContractBacklight : public BacklightBackend {
 /// exist only while a DisplayManager does.
 class ScopedContractDisplay {
   public:
-    ScopedContractDisplay() : previous_(DisplayManager::instance()) {
+    ScopedContractDisplay() {
         DisplayManagerTestAccess::set_backend(dm_, std::make_unique<ContractDisplayBackend>());
         DisplayManagerTestAccess::set_backlight(dm_, std::make_unique<ContractBacklight>());
         DisplayManagerTestAccess::set_use_hardware_blank(dm_, true);
         DisplayManagerTestAccess::set_size(dm_, 800, 480);
-        DisplayManagerTestAccess::set_active_instance(&dm_);
-    }
-    ~ScopedContractDisplay() {
-        DisplayManagerTestAccess::set_active_instance(previous_);
+        published_.emplace(&dm_);
     }
 
     ScopedContractDisplay(const ScopedContractDisplay&) = delete;
@@ -169,7 +178,7 @@ class ScopedContractDisplay {
 
   private:
     DisplayManager dm_;
-    DisplayManager* previous_;
+    std::optional<ActiveDisplayManagerScope> published_;
 };
 
 /// One golden value that does not come from the test's inputs, and the fixed
@@ -212,6 +221,9 @@ const std::vector<Pinned>& pinned_values() {
         {"session", "app.host_mod", "<host>", false},
         {"session", "host.arch", "<host>", true},
         {"session", "host.cpu_model", "<host>", true},
+        {"session", "host.board_model", "<host>", true},
+        {"session", "host.soc", "<host>", true},
+        {"session", "host.gpu_driver", "<host>", true},
         {"session", "host.cpu_cores", 0, true},
         {"session", "host.ram_total_mb", 0, true},
         {"memory_snapshot", "rss_kb", 0, false},
@@ -251,9 +263,38 @@ const std::vector<Pinned>& pinned_values() {
         {"settings_snapshot", "theme_changed", false, false},
         {"settings_snapshot", "multi_printer", false, false},
         {"settings_snapshot", "home_widgets", json::array({"<state>"}), false},
+        {"memory_snapshot", "print_state", 0, false},
+        // Process-wide state other tests leave wherever they ended; the "_sec" fields exist
+        // only once a state was published.
+        {"memory_snapshot", "conn_state", 0, false},
+        {"memory_snapshot", "conn_state_sec", 0, true},
+        {"memory_snapshot", "klippy_state", 0, false},
+        {"memory_snapshot", "display_sleep", 0, false},
+        {"memory_snapshot", "display_sleep_sec", 0, true},
+        {"memory_snapshot", "fd_count", 0, true},
+        {"memory_snapshot", "thread_count", 0, true},
+        // Screen and LVGL state other tests leave behind.
+        {"memory_snapshot", "top_overlay", "<state>", false},
+        {"memory_snapshot", "top_modal", "<state>", false},
+        {"memory_snapshot", "lv_timer_count", 0, false},
+        {"memory_snapshot", "lv_anim_count", 0, false},
+        {"memory_snapshot", "frames_rendered", 0, false},
+        {"memory_snapshot", "screensaver_active", false, false},
+        {"memory_snapshot", "awake_hold", false, false},
+        {"memory_snapshot", "job_holds_machine", false, false},
+        {"memory_snapshot", "awake_holds_lapsed", false, false},
+        {"memory_snapshot", "gcode_renderer_loaded", false, false},
+        {"memory_snapshot", "gcode_viewer_render_mode", 0, false},
+        {"memory_snapshot", "gcode_watchdog_kicks", 0, false},
         {"memory_warning", "print_state", 0, false},
         {"memory_warning", "active_panel", 0, false},
+        {"error_encountered", "active_panel", 0, false},
+        {"session", "app.gcode_render_mode", "<state>", false},
+        {"session", "app.gpu_3d_blocked", false, false},
         {"memory_warning", "gcode_renderer_loaded", false, false},
+        // The processes of the machine running the test.
+        {"memory_warning", "top_processes", json::array({{{"name", "<host>"}, {"rss_mb", 0}}}),
+         true},
         {"hardware_profile", "sensors.filament", 0, false},
         {"hardware_profile", "sensors.load_cell", 0, false},
         {"hardware_profile", "sensors.temperature_extra", 0, false},
@@ -336,10 +377,10 @@ TEST_CASE_METHOD(TelemetryTestFixture, "Contract: every event matches its golden
     state.set_printer_type_sync("Voron 2.4");
     helix::ui::UpdateQueue::instance().drain_until_empty();
 
-    ContractClient client;
+    helix::testing::ShutdownFirst<ContractClient> client;
     ScopedMoonrakerClient installed_client(&client);
     MoonrakerAPI api(client, state);
-    api.hardware() = contract_printer();
+    helix::writable_hardware(api) = contract_printer();
     ScopedMoonrakerApi installed_api(&api);
     ScopedContractDisplay display;
 
@@ -347,7 +388,7 @@ TEST_CASE_METHOD(TelemetryTestFixture, "Contract: every event matches its golden
     tm.set_enabled(true);
     tm.clear_queue();
     const auto events = record_one_of_every_event(tm, *this);
-    REQUIRE(events.size() == 17);
+    REQUIRE(events.size() == 20);
 
     const bool update = std::getenv("HELIX_UPDATE_GOLDENS") != nullptr;
     for (const auto& [name, raw] : events) {
@@ -370,6 +411,259 @@ TEST_CASE_METHOD(TelemetryTestFixture, "Contract: every event matches its golden
         CHECK(diff.empty());
     }
 }
+
+TEST_CASE_METHOD(TelemetryTestFixture,
+                 "memory snapshot: the high-water mark and the print state are integers",
+                 "[telemetry][contract][2215]") {
+    // The golden pins both to a placeholder, since one is the host's and the
+    // other the process's state; this reads real values. The print observer
+    // publishes the raw PrintJobState value, and the snapshot copies it.
+    auto& tm = TelemetryManager::instance();
+    tm.set_enabled(true);
+    constexpr int kPrinting = static_cast<int>(helix::PrintJobState::PRINTING);
+    helix::telemetry_context::print_state_int.store(kPrinting);
+    tm.record_memory_snapshot("hourly");
+    helix::telemetry_context::print_state_int.store(-1);
+
+    json snapshot = json::value_t::discarded;
+    int snapshots = 0;
+    for (const auto& event : tm.get_queue_snapshot()) {
+        if (event.value("event", "") == "memory_snapshot") {
+            snapshot = event;
+            ++snapshots;
+        }
+    }
+    REQUIRE(snapshots == 1);
+
+    CHECK(snapshot.contains("vm_hwm_kb"));
+    CHECK(snapshot["vm_hwm_kb"].is_number_integer());
+    CHECK(snapshot.contains("print_state"));
+    CHECK(snapshot["print_state"].is_number_integer());
+    CHECK(snapshot["print_state"] == kPrinting);
+#if defined(__linux__)
+    // Read from this process, where a high-water mark is never below the RSS.
+    REQUIRE(snapshot["rss_kb"] > 0);
+    CHECK(snapshot["vm_hwm_kb"] >= snapshot["rss_kb"]);
+#endif
+}
+
+namespace {
+json take_memory_snapshot(TelemetryManager& tm) {
+    tm.record_memory_snapshot("hourly");
+    json snapshot = json::value_t::discarded;
+    int snapshots = 0;
+    for (const auto& event : tm.get_queue_snapshot()) {
+        if (event.value("event", "") == "memory_snapshot") {
+            snapshot = event;
+            ++snapshots;
+        }
+    }
+    REQUIRE(snapshots == 1);
+    return snapshot;
+}
+} // namespace
+
+TEST_CASE_METHOD(TelemetryTestFixture,
+                 "memory snapshot: connection, klippy and display-sleep state are published",
+                 "[telemetry][contract][2215]") {
+    namespace tc = helix::telemetry_context;
+    auto& tm = TelemetryManager::instance();
+    tm.set_enabled(true);
+    const int old_klippy = tc::klippy_state_int.load();
+    tc::conn_state.publish(static_cast<int>(helix::ConnectionState::FAILED));
+    tc::klippy_state_int.store(static_cast<int>(helix::KlippyState::ERROR));
+    tc::display_sleep.publish(
+        helix::display_sleep_code(true, false, helix::SleepMechanism::PanelPowerOff));
+
+    const json snapshot = take_memory_snapshot(tm);
+    tc::klippy_state_int.store(old_klippy);
+
+    CHECK(snapshot["conn_state"] == static_cast<int>(helix::ConnectionState::FAILED));
+    CHECK(snapshot["klippy_state"] == static_cast<int>(helix::KlippyState::ERROR));
+    CHECK(snapshot["display_sleep"] == 3);
+    REQUIRE(snapshot.contains("conn_state_sec"));
+    REQUIRE(snapshot.contains("display_sleep_sec"));
+    CHECK(snapshot["conn_state_sec"] >= 0);
+    CHECK(snapshot["display_sleep_sec"] >= 0);
+}
+
+TEST_CASE_METHOD(TelemetryTestFixture,
+                 "the client and PrinterState publish their state for the snapshot",
+                 "[telemetry][2215]") {
+    namespace tc = helix::telemetry_context;
+    helix::testing::ShutdownFirst<ContractClient> client;
+    client.set_connection_state(helix::ConnectionState::FAILED);
+    CHECK(tc::conn_state.code.load() == static_cast<int>(helix::ConnectionState::FAILED));
+    client.set_connection_state(helix::ConnectionState::CONNECTED);
+    CHECK(tc::conn_state.code.load() == static_cast<int>(helix::ConnectionState::CONNECTED));
+
+    auto& state = get_printer_state();
+    state.set_klippy_state_sync(helix::KlippyState::STARTUP);
+    CHECK(tc::klippy_state_int.load() == static_cast<int>(helix::KlippyState::STARTUP));
+    state.set_klippy_state_sync(helix::KlippyState::READY);
+    CHECK(tc::klippy_state_int.load() == static_cast<int>(helix::KlippyState::READY));
+}
+
+namespace {
+/// Restores the screen context every UI-activity test writes, however the test ends.
+struct UiSnapshotFixture : LVGLTestFixture, TelemetryTestFixture {
+    ~UiSnapshotFixture() {
+        namespace tc = helix::telemetry_context;
+        tc::screensaver_active.store(false);
+        tc::awake_hold_held.store(false);
+        tc::job_holding_machine.store(false);
+        tc::awake_holds_lapsed.store(false);
+        tc::gcode_renderer_loaded.store(false);
+        tc::gcode_viewer_render_mode.store(0);
+        tc::set_top_overlay("");
+        tc::set_top_modal("");
+    }
+};
+
+struct TimerDeleter {
+    void operator()(lv_timer_t* timer) const {
+        lv_timer_delete(timer);
+    }
+};
+using TimerPtr = std::unique_ptr<lv_timer_t, TimerDeleter>;
+
+/// The newest memory_snapshot in the queue.
+json last_memory_snapshot(TelemetryManager& tm) {
+    json snapshot = json::value_t::discarded;
+    for (const auto& event : tm.get_queue_snapshot()) {
+        if (event.value("event", "") == "memory_snapshot") {
+            snapshot = event;
+        }
+    }
+    REQUIRE_FALSE(snapshot.is_discarded());
+    return snapshot;
+}
+} // namespace
+
+TEST_CASE_METHOD(UiSnapshotFixture, "memory snapshot: each screen-hold flag reads its own source",
+                 "[telemetry][2215][ui-activity]") {
+    namespace tc = helix::telemetry_context;
+    struct Flag {
+        std::atomic<bool>* source;
+        const char* field;
+    };
+    const Flag flags[] = {
+        {&tc::screensaver_active, "screensaver_active"},
+        {&tc::awake_hold_held, "awake_hold"},
+        {&tc::job_holding_machine, "job_holds_machine"},
+        {&tc::awake_holds_lapsed, "awake_holds_lapsed"},
+        {&tc::gcode_renderer_loaded, "gcode_renderer_loaded"},
+    };
+    auto& tm = TelemetryManager::instance();
+    tm.set_enabled(true);
+
+    // One flag set at a time: a field reading another flag's source shows the wrong one.
+    for (const Flag& set : flags) {
+        for (const Flag& f : flags) {
+            f.source->store(&f == &set);
+        }
+        tm.record_memory_snapshot("hourly");
+        const json snapshot = last_memory_snapshot(tm);
+        for (const Flag& f : flags) {
+            INFO("set " << set.field << ", reading " << f.field);
+            CHECK(snapshot[f.field] == (&f == &set));
+        }
+    }
+}
+
+TEST_CASE_METHOD(UiSnapshotFixture,
+                 "memory snapshot: what the UI runs, and counts since the previous snapshot",
+                 "[telemetry][2215][ui-activity]") {
+    namespace tc = helix::telemetry_context;
+    auto& tm = TelemetryManager::instance();
+    tm.set_enabled(true);
+    tc::gcode_viewer_render_mode.store(2);
+    tc::set_top_overlay("print_status_panel");
+    tc::set_top_modal("print_cancel_modal");
+
+    // The previous snapshot is the baseline the counted fields start from.
+    tm.record_memory_snapshot("hourly");
+    const int timers_before = last_memory_snapshot(tm)["lv_timer_count"].get<int>();
+    tm.record_frame_time(20000);
+    tm.record_frame_time(20000);
+    tm.record_frame_time(100); // an idle pass that drew nothing
+    tm.record_frame_time(20000);
+    tc::gcode_watchdog_kicks.fetch_add(4);
+
+    json snapshot;
+    {
+        TimerPtr a(lv_timer_create([](lv_timer_t*) {}, 1000, nullptr));
+        TimerPtr b(lv_timer_create([](lv_timer_t*) {}, 1000, nullptr));
+        tm.record_memory_snapshot("hourly");
+        snapshot = last_memory_snapshot(tm);
+    }
+
+    CHECK(snapshot["frames_rendered"] == 3);
+    CHECK(snapshot["gcode_watchdog_kicks"] == 4);
+    CHECK(snapshot["lv_timer_count"] == timers_before + 2);
+    CHECK(snapshot["lv_anim_count"].is_number_integer());
+    CHECK(snapshot["top_overlay"] == "print_status_panel");
+    CHECK(snapshot["top_modal"] == "print_cancel_modal");
+    CHECK(snapshot["gcode_viewer_render_mode"] == 2);
+
+    // Nothing rendered or kicked since: the counted fields start again from zero.
+    tm.record_memory_snapshot("hourly");
+    const json next = last_memory_snapshot(tm);
+    CHECK(next["frames_rendered"] == 0);
+    CHECK(next["gcode_watchdog_kicks"] == 0);
+}
+
+TEST_CASE("TimedState restarts its clock only when the value changes", "[telemetry][2215]") {
+    helix::telemetry_context::TimedState state{-1};
+    CHECK(state.seconds_in_state() == -1);
+    state.publish(2);
+    CHECK(state.seconds_in_state() == 0);
+    state.since_ms.store(1); // pretend the state was entered long ago
+    state.publish(2);
+    CHECK(state.since_ms.load() == 1);
+    CHECK(state.seconds_in_state() > 0);
+    state.publish(3);
+    CHECK(state.since_ms.load() != 1);
+    CHECK(state.seconds_in_state() == 0);
+}
+
+TEST_CASE("display_sleep_code gives each display state its own number", "[telemetry][2215]") {
+    using helix::SleepMechanism;
+    CHECK(helix::display_sleep_code(false, false, SleepMechanism::SoftwareOverlay) == 0);
+    CHECK(helix::display_sleep_code(false, true, SleepMechanism::HardwareBlank) == 1);
+    CHECK(helix::display_sleep_code(true, false, SleepMechanism::HardwareBlank) == 2);
+    CHECK(helix::display_sleep_code(true, false, SleepMechanism::PanelPowerOff) == 3);
+    CHECK(helix::display_sleep_code(true, false, SleepMechanism::HostSleep) == 4);
+    CHECK(helix::display_sleep_code(true, false, SleepMechanism::SoftwareOverlay) == 5);
+    // Sleeping outranks dimmed.
+    CHECK(helix::display_sleep_code(true, true, SleepMechanism::PanelPowerOff) == 3);
+}
+
+#if defined(__linux__)
+TEST_CASE("memory snapshot: fd and thread counts read this process", "[telemetry][2215]") {
+    const auto fds = helix::read_open_fd_count();
+    const auto threads = helix::read_thread_count();
+    REQUIRE(fds.has_value());
+    REQUIRE(threads.has_value());
+    CHECK(*fds >= 3);
+    CHECK(*threads >= 1);
+
+    // A directory scan holds its own descriptor open while it lists, and that one is not
+    // the process's.
+    size_t listed = 0;
+    for (const auto& entry : std::filesystem::directory_iterator("/proc/self/fd")) {
+        (void)entry;
+        ++listed;
+    }
+    CHECK(static_cast<size_t>(*fds) + 1 == listed);
+
+    // One more open descriptor shows up in the count.
+    FILE* extra = std::fopen("/proc/self/status", "r");
+    REQUIRE(extra != nullptr);
+    CHECK(*helix::read_open_fd_count() == *fds + 1);
+    std::fclose(extra);
+}
+#endif
 
 TEST_CASE("Contract: every pinned path names a field some event carries", "[telemetry][contract]") {
     // A pin whose field was renamed would silently stop pinning anything; the

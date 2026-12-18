@@ -34,6 +34,7 @@ class CheckType(Enum):
     DEPRECATED_ATTRIBUTE = "deprecated-attribute"
     INVALID_STATE_QUALIFIER = "invalid-state-qualifier"
     NEGATED_CONST_REF = "negated-const-ref"
+    TEXT_AFTER_BIND_TEXT = "text-after-bind-text"
 
 
 @dataclass

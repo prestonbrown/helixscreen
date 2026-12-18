@@ -81,7 +81,6 @@ int get_streaming_threshold_percent() {
 }
 
 size_t calculate_streaming_threshold(size_t available_memory_kb, int threshold_percent) {
-    // Calculate max memory usage allowed
     float threshold_ratio = static_cast<float>(threshold_percent) / 100.0f;
     size_t max_memory_bytes = available_memory_kb * 1024 * threshold_ratio;
 

@@ -3,15 +3,17 @@
 // Out-of-line PrinterDiscovery members: the object-list scan and config parsers.
 
 #include "ace_vocabulary.h"         // ace::kInstanceObjectPrefix
+#include "afc_status_parse.h"       // afc::is_unit_lane_class_object
 #include "ams_types.h"              // ams_type_to_string
 #include "chamber_heater_backend.h" // chamber::match, chamber::keyword_confidence
 #include "core/text_io.h"
 #include "display_numbering.h" // helix::ui::tool_label
 #include "json_utils.h"
-#include "klipper_extruder_naming.h" // count_extruder_names
+#include "klipper_extruder_naming.h" // is_extruder_name
 #include "lane_status_parse.h"       // lane_status::kObject
 #include "macro_patterns.h"
 #include "openams_api.h" // OpenAMS claims only a manager speaking its API
+#include "printer_detector.h"
 #include "printer_discovery.h"
 #include "start_macro_injection.h"
 #include "toolchanger_addon.h" // zmod_c5_present
@@ -209,9 +211,7 @@ void PrinterDiscovery::parse_objects(const nlohmann::json& objects) {
             continue;
         }
 
-        // ================================================================
         // Capability flags
-        // ================================================================
         if (name == "quad_gantry_level") {
             has_qgl_ = true;
         } else if (name == "z_tilt") {
@@ -246,9 +246,7 @@ void PrinterDiscovery::parse_objects(const nlohmann::json& objects) {
         // Accelerometers (adxl345, lis2dw, mpu9250, resonance_tester) intentionally
         // don't have get_status() since they're on-demand calibration tools.
         // Use parse_config_keys() instead to detect accelerometers from configfile.
-        // ================================================================
         // MMU/AMS detection
-        // ================================================================
         else if (name == "mmu") {
             has_mmu_ = true;
             mmu_type_ = AmsType::HAPPY_HARE;
@@ -340,8 +338,8 @@ void PrinterDiscovery::parse_objects(const nlohmann::json& objects) {
                 mmu_servo_names_.push_back(servo_name);
             }
         }
-        // AFC_stepper: may be lanes (Box Turtle) or motor components (Vivid).
-        // Collected separately; only used as lanes if no AFC_lane objects exist.
+        // AFC_stepper: may be lanes (Box Turtle) or motor components (ViViD drive and
+        // selector). Collected separately and sorted out after the loop.
         else if (name.rfind("AFC_stepper ", 0) == 0) {
             std::string stepper_name = name.substr(12); // Remove "AFC_stepper " prefix
             if (!stepper_name.empty()) {
@@ -368,6 +366,11 @@ void PrinterDiscovery::parse_objects(const nlohmann::json& objects) {
             if (!lane_name.empty()) {
                 afc_lane_names_.push_back(lane_name);
             }
+        }
+        // A unit type's own lane class (`AFC_canvas_lane CANVAS_1`): the lane also
+        // registers as `AFC_lane <name>`, which names it above.
+        else if (helix::afc::is_unit_lane_class_object(name)) {
+            // Nothing to collect: the AFC_lane alias carries the lane.
         }
         // AFC unit-level objects (BoxTurtle, OpenAMS, ViViD, NightOwl, etc.)
         // Any AFC_ object not matching known component prefixes is a unit type
@@ -451,6 +454,8 @@ void PrinterDiscovery::parse_objects(const nlohmann::json& objects) {
             has_indx_ = true;
         } else if (name == "save_variables") {
             has_save_variables_ = true;
+        } else if (name == "mod_params") {
+            has_mod_params_ = true;
         } else if (name == "spoollink") {
             has_spoollink_ = true;
         }
@@ -461,9 +466,7 @@ void PrinterDiscovery::parse_objects(const nlohmann::json& objects) {
                 tool_names_.push_back(tool_name);
             }
         }
-        // ================================================================
         // Macro detection
-        // ================================================================
         else if (name.rfind("gcode_macro ", 0) == 0) {
             std::string macro_name = name.substr(12); // Remove "gcode_macro " prefix
             std::string upper_macro = helix::text_io::to_upper(macro_name);
@@ -515,17 +518,13 @@ void PrinterDiscovery::parse_objects(const nlohmann::json& objects) {
             }
 
             if (purge_line_macro_.empty()) {
-                static const std::vector<std::string> purge_patterns = {"PURGE_LINE", "PRIME_LINE",
-                                                                        "INTRO_LINE", "LINE_PURGE"};
-                if (matches_any(upper_macro, purge_patterns)) {
+                if (matches_any(upper_macro, macro_patterns::purge())) {
                     purge_line_macro_ = macro_name;
                 }
             }
 
             if (heat_soak_macro_.empty()) {
-                static const std::vector<std::string> soak_patterns = {"HEAT_SOAK", "CHAMBER_SOAK",
-                                                                       "SOAK", "BED_SOAK"};
-                if (matches_any(upper_macro, soak_patterns)) {
+                if (matches_any(upper_macro, macro_patterns::heat_soak())) {
                     heat_soak_macro_ = macro_name;
                 }
             }
@@ -576,7 +575,9 @@ void PrinterDiscovery::parse_objects(const nlohmann::json& objects) {
     if (afc_lane_names_.empty() && !afc_stepper_names.empty()) {
         afc_lane_names_ = std::move(afc_stepper_names);
     } else if (!afc_lane_names_.empty() && !afc_stepper_names.empty()) {
-        // Mixed setup: merge AFC_stepper lane names not already in AFC_lane list
+        // Mixed rig (a Box Turtle beside a CANVAS, OpenAMS or ViViD): a stepper named
+        // lane* with no AFC_lane twin is a Box Turtle lane. Other steppers are motors
+        // (Vivid_1_drive, HTLF_Selector) or a lane's AFC_stepper alias (CANVAS_n).
         std::unordered_set<std::string> existing(afc_lane_names_.begin(), afc_lane_names_.end());
         for (auto& name : afc_stepper_names) {
             if (name.rfind("lane", 0) == 0 && existing.find(name) == existing.end()) {
@@ -632,7 +633,10 @@ void PrinterDiscovery::parse_objects(const nlohmann::json& objects) {
     //
     // Never overwrites real tool objects - a klipper-toolchanger name is
     // arbitrary, and ASSIGN_TOOL can remap it.
-    const std::size_t extruder_heater_count = helix::count_extruder_names(heaters_);
+    // An extruder marked Not a tool (a filament feeder driven as [extruder1]) is
+    // left out, so it never makes a single-hotend printer a tool changer.
+    tool_objects_reported_ = !tool_names_.empty();
+    const std::size_t extruder_heater_count = tool_extruder_names().size();
     if (tool_names_.empty() && extruder_heater_count > 1) {
         for (std::size_t i = 0; i < extruder_heater_count; ++i) {
             tool_names_.push_back(helix::ui::tool_label(static_cast<int>(i)));
@@ -805,7 +809,7 @@ void PrinterDiscovery::rebuild_buckets() {
 nlohmann::json PrinterDiscovery::claim_status_query() const {
     nlohmann::json query = nlohmann::json::object();
     if (has_openams_manager_ && !has_mmu_) {
-        query[openams::kManagerObject] = nlohmann::json::array({"api_version", "schema"});
+        query[openams::kManagerObject] = helix::json_util::string_array({"api_version", "schema"});
     }
     return query;
 }
@@ -827,6 +831,8 @@ void PrinterDiscovery::settle_status_claims(const nlohmann::json& status) {
 
 void PrinterDiscovery::register_detected_ams_systems() {
     detected_ams_systems_.clear();
+    // Every branch but the last registers a system that lays out its own tools.
+    filament_system_lays_out_tools_ = true;
 
     // Register the filament management backend. When a real MMU (AFC, Happy
     // Hare, etc.) is present, it always wins — even on Snapmaker U1 hardware
@@ -851,7 +857,7 @@ void PrinterDiscovery::register_detected_ams_systems() {
         // A producer no backend here knows: the generic lane_status reader.
         // After every native fallback, so a status-only producer that wraps a
         // system HelixScreen reads natively leaves it to that backend
-        // (lane-status-spec RFC 0001 §4).
+        // (Lane Status Surface §4).
         mmu_type_ = AmsType::LANE_STATUS;
         detected_ams_systems_.push_back({mmu_type_, ams_type_to_string(mmu_type_)});
     } else if (!tool_names_.empty() && (has_tool_changer_ || tool_names_.size() > 1)) {
@@ -864,6 +870,9 @@ void PrinterDiscovery::register_detected_ams_systems() {
         // Still last in the chain, so a real MMU always keeps its backend.
         mmu_type_ = AmsType::TOOL_CHANGER;
         detected_ams_systems_.push_back({mmu_type_, ams_type_to_string(mmu_type_)});
+        filament_system_lays_out_tools_ = false;
+    } else {
+        filament_system_lays_out_tools_ = false;
     }
 }
 
@@ -875,10 +884,9 @@ void PrinterDiscovery::parse_config_keys(const nlohmann::json& config) {
     // Extract kinematics from [printer] section
     // Klipper's toolhead.kinematics status field returns null (it's an object reference),
     // so configfile.config.printer.kinematics is the reliable source
-    if (config.contains("printer") && config["printer"].is_object()) {
-        const auto& printer = config["printer"];
-        if (printer.contains("kinematics") && printer["kinematics"].is_string()) {
-            kinematics_ = printer["kinematics"].get<std::string>();
+    if (const auto* printer = json_util::find_object(config, "printer")) {
+        if (auto kinematics = json_util::read_field<std::string>(*printer, "kinematics")) {
+            kinematics_ = std::move(*kinematics);
             spdlog::debug("[PrinterDiscovery] Kinematics from config: {}", kinematics_);
         }
     }
@@ -931,13 +939,12 @@ bool PrinterDiscovery::parse_build_volume(const nlohmann::json& settings) {
 
     BuildVolume volume{};
     auto read = [&settings](const char* section, const char* field, float& out) {
-        const auto s = settings.find(section);
-        if (s == settings.end() || !s->is_object()) {
+        auto* s = helix::json_util::find_object(settings, section);
+        if (s == nullptr) {
             return;
         }
-        const auto f = s->find(field);
-        if (f != s->end() && f->is_number()) {
-            out = f->get<float>();
+        if (const auto f = helix::json_util::read_field<float>(*s, field)) {
+            out = *f;
         }
     };
     read("stepper_x", "position_min", volume.x_min);
@@ -991,8 +998,8 @@ bool PrinterDiscovery::parse_build_volume(const nlohmann::json& settings) {
 
     // The probed area is the plate the head can safely reach; travel
     // beyond it may hold tool docks or a purge bucket.
-    const auto mesh = settings.find("bed_mesh");
-    if (mesh != settings.end() && mesh->is_object()) {
+    auto* mesh = helix::json_util::find_object(settings, "bed_mesh");
+    if (mesh != nullptr) {
         const auto lo = mesh->find("mesh_min");
         const auto hi = mesh->find("mesh_max");
         auto is_xy = [](const nlohmann::json& v) {
@@ -1019,6 +1026,21 @@ bool PrinterDiscovery::parse_build_volume(const nlohmann::json& settings) {
                   volume.x_min, volume.x_max, volume.y_min, volume.y_max, volume.z_max,
                   volume.declared_bed_x, volume.declared_bed_y);
     return true;
+}
+
+std::optional<double> PrinterDiscovery::read_z_position_endstop(const nlohmann::json& settings) {
+    if (!settings.is_object()) {
+        return std::nullopt;
+    }
+    auto* section = helix::json_util::find_object(settings, "stepper_z");
+    if (section == nullptr) {
+        return std::nullopt;
+    }
+    const auto value = helix::json_util::read_field<double>(*section, "position_endstop");
+    if (!value) {
+        return std::nullopt;
+    }
+    return *value;
 }
 
 void PrinterDiscovery::parse_probe_xy_offset(const nlohmann::json& settings) {
@@ -1062,12 +1084,31 @@ void PrinterDiscovery::apply_printer_info(const nlohmann::json& result) {
     software_version_ = json_util::safe_string(result, "software_version", "unknown");
     if (json_util::safe_string(result, "app") == "Kalico") {
         is_kalico_ = true;
+        save_config_takes_restart_param_ = true;
+        pid_calibrate_takes_tolerance_ = true;
     }
+}
+
+std::vector<std::string> PrinterDiscovery::tool_extruder_names() const {
+    // Real tool objects number their own tools; a mark there would only shift the
+    // extruders ToolState maps onto them by index.
+    const bool honor_marks = !tool_objects_reported_;
+    std::vector<std::string> out;
+    for (const auto& h : heaters_) {
+        if (helix::is_extruder_name(h) &&
+            (!honor_marks || std::find(non_tool_extruders_.begin(), non_tool_extruders_.end(), h) ==
+                                 non_tool_extruders_.end()) &&
+            std::find(out.begin(), out.end(), h) == out.end()) {
+            out.push_back(h);
+        }
+    }
+    return out;
 }
 
 void PrinterDiscovery::clear() {
     objects_.clear();
     sections_.clear();
+    has_respond_.reset();
 
     // Hardware lists
     heaters_.clear();
@@ -1085,6 +1126,8 @@ void PrinterDiscovery::clear() {
     afc_extruder_names_.clear();
     tool_names_.clear();
     tool_numbers_.clear();
+    tool_objects_reported_ = false;
+    filament_system_lays_out_tools_ = false;
     filament_sensor_names_.clear();
     width_sensor_objects_.clear();
     mmu_encoder_names_.clear();
@@ -1129,6 +1172,7 @@ void PrinterDiscovery::clear() {
     has_indx_ = false;
     has_lane_status_ = false;
     has_save_variables_ = false;
+    has_mod_params_ = false;
     has_spoollink_ = false;
     has_pa_adjust_ = false;
     has_chamber_heater_ = false;
@@ -1142,15 +1186,19 @@ void PrinterDiscovery::clear() {
     chamber_cooling_fan_name_.clear();
     chamber_fan_resting_deci_ = 0;
     filament_diameter_mm_ = filament::kDefaultDiameterMm;
-    nozzle_diameter_mm_ = kDefaultNozzleDiameterMm;
     stepper_x_geometry_.reset();
     stepper_y_geometry_.reset();
+    has_awd_steppers_ = false;
     fit_machine_.reset();
     leveling_probe_points_.clear();
     probe_xy_offset_.reset();
+    z_position_endstop_.reset();
+    calibration_in_config_.clear();
+    heater_controls_in_config_.clear();
     firmware_runs_start_macro_before_file_ = false;
     fan_max_power_.clear();
     fan_tachometers_.clear();
+    heater_fans_.clear();
     configured_tool_numbers_.clear();
     has_led_ = false;
     led_effects_.clear();
@@ -1167,6 +1215,8 @@ void PrinterDiscovery::clear() {
     has_speaker_ = false;
     has_fan_feedback_ = false;
     is_kalico_ = false;
+    save_config_takes_restart_param_ = false;
+    pid_calibrate_takes_tolerance_ = false;
     mmu_type_ = AmsType::NONE;
     qidi_box_slot_count_ = 0;
     detected_ams_systems_.clear();
@@ -1176,6 +1226,7 @@ void PrinterDiscovery::clear() {
     software_version_.clear();
     moonraker_version_.clear();
     os_version_.clear();
+    os_codename_.clear();
     cpu_arch_.clear();
     kinematics_.clear();
     build_volume_ = BuildVolume{};
@@ -1192,15 +1243,15 @@ namespace {
 /// (rename_existing), or empty when nothing wraps it. @p section is the
 /// lowercase configfile key.
 std::string renamed_builtin(const nlohmann::json& settings, const char* section) {
-    const auto wrapper = settings.find(section);
-    if (wrapper == settings.end() || !wrapper->is_object()) {
+    auto* wrapper = helix::json_util::find_object(settings, section);
+    if (wrapper == nullptr) {
         return {};
     }
-    const auto renamed = wrapper->find("rename_existing");
-    if (renamed == wrapper->end() || !renamed->is_string()) {
+    const auto renamed = helix::json_util::read_field<std::string>(*wrapper, "rename_existing");
+    if (!renamed) {
         return {};
     }
-    return renamed->get<std::string>();
+    return *renamed;
 }
 
 } // namespace
@@ -1220,8 +1271,8 @@ bool PrinterDiscovery::parse_screws_tilt_builtin(const nlohmann::json& settings)
 }
 
 void PrinterDiscovery::parse_extruder_dimensions(const nlohmann::json& settings) {
-    const auto extruder = settings.find("extruder");
-    if (extruder == settings.end() || !extruder->is_object()) {
+    auto* extruder = helix::json_util::find_object(settings, "extruder");
+    if (extruder == nullptr) {
         return;
     }
     auto read_positive = [&extruder](const char* key, float& out) {
@@ -1231,14 +1282,52 @@ void PrinterDiscovery::parse_extruder_dimensions(const nlohmann::json& settings)
         }
     };
     read_positive("filament_diameter", filament_diameter_mm_);
-    read_positive("nozzle_diameter", nozzle_diameter_mm_);
+}
+
+void PrinterDiscovery::parse_respond(const nlohmann::json& settings) {
+    has_respond_ = helix::json_util::find_object(settings, "respond") != nullptr;
+}
+
+void PrinterDiscovery::parse_pa_test_size(const nlohmann::json& settings) {
+    pa_test_size_mm_.reset();
+    pa_test_config_.reset();
+    auto* section = helix::json_util::find_object(settings, "pa_test");
+    if (section == nullptr) {
+        return;
+    }
+    const auto positive = [&section](const char* key) -> std::optional<float> {
+        const auto v = section->find(key);
+        if (v == section->end() || !v->is_number() || !(v->get<float>() > 0.0f)) {
+            return std::nullopt;
+        }
+        return v->get<float>();
+    };
+    const auto x = positive("size_x");
+    const auto y = positive("size_y");
+    if (x && y) {
+        pa_test_size_mm_ = std::make_pair(*x, *y);
+    }
+    helix::pa::PaTestConfig c;
+    if (pa_test_size_mm_) {
+        c.size_x_mm = x.value();
+        c.size_y_mm = y.value();
+    }
+    c.height_mm = positive("height").value_or(c.height_mm);
+    c.layer_height_mm = positive("layer_height").value_or(c.layer_height_mm);
+    c.first_layer_height_mm = positive("first_layer_height").value_or(c.first_layer_height_mm);
+    c.perimeters = static_cast<int>(positive("perimeters").value_or(c.perimeters));
+    c.brim_width_mm = positive("brim_width").value_or(c.brim_width_mm);
+    c.slow_velocity_mm_s = positive("slow_velocity").value_or(c.slow_velocity_mm_s);
+    c.medium_velocity_mm_s = positive("medium_velocity").value_or(c.medium_velocity_mm_s);
+    c.fast_velocity_mm_s = positive("fast_velocity").value_or(c.fast_velocity_mm_s);
+    pa_test_config_ = c;
 }
 
 void PrinterDiscovery::parse_stepper_geometry(const nlohmann::json& settings) {
     auto read =
         [&settings](const char* section) -> std::optional<calibration::ripple::MotorGeometry> {
-        const auto s = settings.find(section);
-        if (s == settings.end() || !s->is_object()) {
+        auto* s = helix::json_util::find_object(settings, section);
+        if (s == nullptr) {
             return std::nullopt;
         }
         const auto rd = s->find("rotation_distance");
@@ -1251,8 +1340,8 @@ void PrinterDiscovery::parse_stepper_geometry(const nlohmann::json& settings) {
         if (steps != s->end() && steps->is_number_integer() && steps->get<int>() > 0) {
             g.full_steps_per_rotation = steps->get<int>();
         }
-        const auto gear = s->find("gear_ratio");
-        if (gear != s->end() && gear->is_array()) {
+        auto* gear = helix::json_util::find_array(*s, "gear_ratio");
+        if (gear != nullptr) {
             for (const auto& pair : *gear) {
                 if (pair.is_array() && pair.size() == 2 && pair[0].is_number() &&
                     pair[1].is_number() && pair[1].get<float>() > 0.0f) {
@@ -1264,17 +1353,20 @@ void PrinterDiscovery::parse_stepper_geometry(const nlohmann::json& settings) {
     };
     stepper_x_geometry_ = read("stepper_x");
     stepper_y_geometry_ = read("stepper_y");
+    // All-wheel drive: a second motor on a belt path, two of the four by the front frame.
+    has_awd_steppers_ = helix::json_util::find_object(settings, "stepper_x1") != nullptr ||
+                        helix::json_util::find_object(settings, "stepper_y1") != nullptr;
 }
 
 void PrinterDiscovery::parse_leveling_probe_points(const nlohmann::json& settings) {
     leveling_probe_points_.clear();
     auto read = [&](const char* section, PrintStartPhase phase) {
-        const auto s = settings.find(section);
-        if (s == settings.end() || !s->is_object()) {
+        auto* s = helix::json_util::find_object(settings, section);
+        if (s == nullptr) {
             return;
         }
-        const auto pts = s->find("points");
-        if (pts == s->end() || !pts->is_array()) {
+        auto* pts = helix::json_util::find_array(*s, "points");
+        if (pts == nullptr) {
             return;
         }
         std::vector<LevelingProbePoint> parsed;
@@ -1296,17 +1388,16 @@ void PrinterDiscovery::order_tools_by_number(const nlohmann::json& toolchanger_s
     if (!toolchanger_status.is_object()) {
         return;
     }
-    const auto listed = toolchanger_status.find("tool_names");
-    if (listed == toolchanger_status.end() || !listed->is_array()) {
+    auto* listed = helix::json_util::find_array(toolchanger_status, "tool_names");
+    if (listed == nullptr) {
         return;
     }
 
     // klipper-toolchanger names each tool by its config section, "tool Left".
     static constexpr std::string_view kSectionPrefix = "tool ";
     // tool_numbers[i] is the number of tool_names[i] (klipper/extras/toolchanger.py).
-    const auto numbers = toolchanger_status.find("tool_numbers");
-    const bool has_numbers = numbers != toolchanger_status.end() && numbers->is_array() &&
-                             numbers->size() == listed->size();
+    const auto* numbers = json_util::find_array(toolchanger_status, "tool_numbers");
+    const bool has_numbers = numbers != nullptr && numbers->size() == listed->size();
 
     std::vector<std::string> ordered;
     std::vector<int> ordered_numbers;
@@ -1362,12 +1453,12 @@ void PrinterDiscovery::parse_configured_tool_numbers(const nlohmann::json& setti
         if (section.rfind(kSectionPrefix, 0) != 0 || !values.is_object()) {
             continue;
         }
-        const auto number = values.find("tool_number");
-        if (number == values.end() || !number->is_number_integer()) {
+        const auto number = helix::json_util::read_integer_field(values, "tool_number");
+        if (!number) {
             continue;
         }
         configured_tool_numbers_[helix::text_io::to_lower(section.substr(kSectionPrefix.size()))] =
-            number->get<int>();
+            *number;
     }
 }
 
@@ -1407,6 +1498,57 @@ bool PrinterDiscovery::contains_word(const std::string& name, const std::string&
         const bool left_ok = (pos == 0) || (name[pos - 1] == '_');
         const bool right_ok = (end == name.size()) || (name[end] == '_');
         if (left_ok && right_ok) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool PrinterDiscovery::has_filament_system(AmsType type) const {
+    if (type == AmsType::NONE) {
+        return false;
+    }
+    return mmu_type_ == type || std::find(coexisting_systems_.begin(), coexisting_systems_.end(),
+                                          type) != coexisting_systems_.end();
+}
+
+bool PrinterDiscovery::has_macro(const std::string& name) const {
+    return macros_.count(helix::text_io::to_upper(name)) > 0;
+}
+
+std::string PrinterDiscovery::macro_config_name(const std::string& name) const {
+    auto it = macro_config_names_.find(helix::text_io::to_upper(name));
+    return it == macro_config_names_.end() ? std::string{} : it->second;
+}
+
+bool PrinterDiscovery::macro_restarts_host(const std::string& name) const {
+    return host_restarting_macros_.count(helix::text_io::to_upper(name)) > 0;
+}
+
+bool PrinterDiscovery::macro_halts_host(const std::string& name) const {
+    return host_halting_macros_.count(helix::text_io::to_upper(name)) > 0;
+}
+
+bool PrinterDiscovery::print_macros_drive_leds() const {
+    static constexpr const char* kPrintMacroNames[] = {
+        "PRINT_START", "START_PRINT", "_PRINT_START", "_START_PRINT",
+        "PRINT_END",   "END_PRINT",   "_PRINT_END",   "_END_PRINT"};
+    for (const char* name : kPrintMacroNames) {
+        if (led_driving_macros_.count(name) > 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool PrinterDiscovery::has_helix_macro(const std::string& macro_name) const {
+    return helix_macros_.count(helix::text_io::to_upper(macro_name)) > 0;
+}
+
+bool PrinterDiscovery::matches_any(const std::string& name,
+                                   const std::vector<std::string>& patterns) {
+    for (const auto& pattern : patterns) {
+        if (name == pattern) {
             return true;
         }
     }

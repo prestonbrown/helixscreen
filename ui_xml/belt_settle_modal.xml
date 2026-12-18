@@ -1,0 +1,55 @@
+<?xml version="1.0"?>
+<!-- Copyright (C) 2025-2026 356C LLC -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Belt Tension: the laps the toolhead runs before a sweep or a pluck. Each -->
+<!-- choice is saved per printer the moment it is tapped. -->
+<!-- NOTE: Backdrop created programmatically by Modal system -->
+<component>
+  <view name="belt_settle_modal" extends="dialog_frame" width="80%" title="Settling laps" icon="cog">
+    <dialog_frame-body style_pad_gap="#space_sm">
+      <setting_toggle_row name="row_settle_laps"
+                          label="Run settling laps"
+                          description="Lap the bed before measuring, so a tensioner turn spreads along the belt"
+                          subject="settings_belt_settle_laps" callback="belt_settle_laps_cb"/>
+      <!-- Inset to line up with the setting row's text above -->
+      <text_small width="100%"
+                  style_pad_hor="#space_lg"
+                  text="Turn off if the toolhead cannot lap the bed safely. Settle the belts yourself first, for example with motors-sync."
+                  long_mode="wrap" style_text_color="#text_muted">
+        <bind_flag_if_eq subject="settings_belt_settle_laps" flag="hidden" ref_value="1"/>
+      </text_small>
+      <!-- settings_belt_front_clearance: mm, 0 = Auto -->
+      <lv_obj name="bt_settle_clearance"
+              width="100%" height="content" style_pad_all="0" style_pad_hor="#space_lg" flex_flow="column"
+              style_pad_row="#space_xs" scrollable="false">
+        <bind_flag_if_eq subject="settings_belt_settle_laps" flag="hidden" ref_value="0"/>
+        <text_body text="Front clearance"/>
+        <text_small name="bt_settle_auto_note"
+                    width="100%" bind_text="bt_settle_auto_note" long_mode="wrap" style_text_color="#text_muted"/>
+        <lv_obj width="100%"
+                height="content" style_pad_all="0" flex_flow="row" style_pad_column="#space_xs" scrollable="false">
+          <choice_button name="btn_clearance_0"
+                         width="0" height="#button_height_sm" flex_grow="1" text="Auto" long_mode="dots"
+                         subject="settings_belt_front_clearance" value="0" callback="belt_settle_clearance_cb"
+                         user_data="0"/>
+          <choice_button name="btn_clearance_25"
+                         width="0" height="#button_height_sm" flex_grow="1" text="25 mm" long_mode="dots"
+                         subject="settings_belt_front_clearance" value="25" callback="belt_settle_clearance_cb"
+                         user_data="25"/>
+          <choice_button name="btn_clearance_50"
+                         width="0" height="#button_height_sm" flex_grow="1" text="50 mm" long_mode="dots"
+                         subject="settings_belt_front_clearance" value="50" callback="belt_settle_clearance_cb"
+                         user_data="50"/>
+          <choice_button name="btn_clearance_100"
+                         width="0" height="#button_height_sm" flex_grow="1" text="100 mm" long_mode="dots"
+                         subject="settings_belt_front_clearance" value="100" callback="belt_settle_clearance_cb"
+                         user_data="100"/>
+        </lv_obj>
+      </lv_obj>
+    </dialog_frame-body>
+    <dialog_frame-footer>
+      <modal_button_row hide_secondary="true"
+                        primary_name="btn_settle_done" primary_text="Done" primary_callback="on_modal_ok_clicked"/>
+    </dialog_frame-footer>
+  </view>
+</component>

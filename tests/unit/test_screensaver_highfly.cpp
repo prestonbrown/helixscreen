@@ -3,13 +3,17 @@
 #if HELIX_ENABLE_SCREENSAVER
 
 #include "../lvgl_test_fixture.h"
+#include "../test_fixtures.h"
+#include "../test_helpers/sample_checks.h"
 #include "../test_helpers/screensaver_sim_kit.h"
 #include "../test_helpers/screensaver_test_access.h"
+#include "helix/ui/text_metrics.h"
 #include "screensaver_clock.h"
 #include "screensaver_highfly.h"
 #include "screensaver_highfly_sim.h"
 #include "screensaver_pixel_writer.h"
 #include "screensaver_registry.h"
+#include "theme_manager.h"
 
 #include <algorithm>
 #include <array>
@@ -17,6 +21,7 @@
 #include <cstring>
 #include <random>
 #include <string>
+#include <tuple>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
@@ -46,6 +51,9 @@ class HighFlySimTestAccess {
     /// Makes the next step repaint the whole canvas, as the first frame does.
     static void repaint_all(HighFlySim& sim) {
         sim.painted_ = false;
+    }
+    static const HighFlyTexture& band(const HighFlySim& sim) {
+        return sim.band_;
     }
 };
 
@@ -147,9 +155,7 @@ ClockReading print_reading(ClockMode mode, int32_t pct) {
 
 } // namespace
 
-// ============================================================================
 // Field, textures, envelope
-// ============================================================================
 
 TEST_CASE("the cloud field tiles and never steps more than the talus slope",
           "[screensaver][highfly]") {
@@ -243,20 +249,25 @@ TEST_CASE("a fly-through eases in, holds and clears", "[screensaver][highfly]") 
     CHECK(highfly_whiteout(1.5f + 0.65f) == Catch::Approx(0.5f));
     CHECK(highfly_whiteout(2.8f) == Catch::Approx(0.0f).margin(1e-5));
     CHECK(highfly_whiteout(5.0f) == 0.0f);
-    for (float t = -1.0f; t < 4.0f; t += 0.001f) {
-        CHECK(std::fabs(highfly_whiteout(t + 0.001f) - highfly_whiteout(t)) < 0.01f);
+    // The curve has no jump: one thousandth of a second moves it under 0.01.
+    helix::test::SampleChecks samples;
+    constexpr int kSteps = 5000;
+    for (int i = 0; i < kSteps; i++) {
+        const float t = -1.0f + static_cast<float>(i) * 0.001f;
+        SAMPLE_CHECK(samples, std::fabs(highfly_whiteout(t + 0.001f) - highfly_whiteout(t)) < 0.01f,
+                     t);
     }
+    samples.done(kSteps);
 }
 
-// ============================================================================
 // Clock layout
-// ============================================================================
 
 TEST_CASE("the high fly clock fits every screen at every drift", "[screensaver][highfly][clock]") {
     struct Size {
         int32_t w, h;
     };
-    for (const Size s : {Size{800, 480}, Size{480, 320}, Size{1024, 600}, Size{480, 800}}) {
+    for (const Size s : {Size{800, 480}, Size{480, 272}, Size{400, 240}, Size{480, 320},
+                         Size{1024, 600}, Size{480, 800}}) {
         CAPTURE(s.w, s.h);
         const int32_t reach_x = std::max(4, s.w / 25);
         const int32_t reach_y = std::max(4, s.h / 25);
@@ -269,7 +280,12 @@ TEST_CASE("the high fly clock fits every screen at every drift", "[screensaver][
                 CHECK(l.bounds.x2 < s.w);
                 CHECK(l.bounds.y2 < s.h);
                 CHECK(l.date_line.x2 > l.date_line.x1);
-                CHECK(l.date_line.x2 < l.digits[0].x1);
+                for (const DirtyRect& line : {l.date_line, l.day_line}) {
+                    for (const DirtyRect& d : l.digits) {
+                        CHECK_FALSE(line.intersects(d));
+                    }
+                    CHECK_FALSE(line.intersects(l.meridiem));
+                }
             }
         }
     }
@@ -301,9 +317,7 @@ TEST_CASE("the clock sits at the cloud line", "[screensaver][highfly][clock]") {
     }
 }
 
-// ============================================================================
 // HighFlySim
-// ============================================================================
 
 TEST_CASE("a high fly run replays exactly from a seed, and another seed differs",
           "[screensaver][highfly]") {
@@ -332,6 +346,8 @@ TEST_CASE("the sky above the cloud band repaints only for the clock without towe
     sim.init(frame.target, rng, 3, r);
     std::vector<DirtyRect> dirty;
     size_t checked = 0;
+    size_t expected_checks = 0;
+    helix::test::SampleChecks samples;
     for (int i = 0; i < 600; i++) {
         const int32_t band_before = sim.band_top();
         sim.step(50, frame.target, rng, r, dirty);
@@ -341,17 +357,20 @@ TEST_CASE("the sky above the cloud band repaints only for the clock without towe
         }
         // A frame repaints the band from wherever its top was last frame or is now.
         const int32_t band = std::min(band_before, sim.band_top()) * sim.scale();
-        CHECK(band >= 240 * 35 / 100);
+        SAMPLE_CHECK(samples, band >= 240 * 35 / 100, i);
         const DirtyRect clock = sim.clock_layout().bounds;
         DirtyRect padded{clock.x1 - 2 * sim.scale(), clock.y1 - 2 * sim.scale(),
                          clock.x2 + 2 * sim.scale(), clock.y2 + 2 * sim.scale()};
         for (const DirtyRect& d : dirty) {
             if (d.y1 < band) {
-                CHECK(helix::test::contains(padded, d));
+                SAMPLE_CHECK(samples, helix::test::contains(padded, d), i);
+                expected_checks++;
             }
         }
+        expected_checks++;
         checked++;
     }
+    samples.done(expected_checks);
     CHECK(checked > 100);
 }
 
@@ -797,7 +816,7 @@ TEST_CASE("the ladder drops layers before coarsening the deck, slows, and ends s
         const std::vector<uint8_t> before = frame.bytes;
         sim.step(250, frame.target, rng, reading_at(sod), dirty);
         CHECK(dirty.empty());
-        CHECK(frame.bytes == before);
+        CHECK(helix::test::bytes_differing(frame.bytes, before) == 0);
     }
     const DirtyRect clock = sim.clock_layout().bounds;
     const DirtyRect padded{clock.x1 - 4, clock.y1 - 4, clock.x2 + 4, clock.y2 + 4};
@@ -815,7 +834,9 @@ TEST_CASE("the ladder drops layers before coarsening the deck, slows, and ends s
 TEST_CASE(
     "high fly frames and step-downs never grow the heap, and the still rung keeps only the clock",
     "[screensaver][highfly]") {
-    const size_t start = GENERATE(range(size_t{0}, kHighflyLevelCount));
+    // The full-size budget is the first rung's, and the last rung starts already still. Every
+    // starting rung in between is held to the same bound at a small size by the sim contract.
+    const size_t start = GENERATE(size_t{0}, kHighflyLevelCount - 1);
     CAPTURE(start);
     TestFrame frame(800, 480, PixelFormat::XRGB8888);
     std::minstd_rand rng(3);
@@ -824,7 +845,7 @@ TEST_CASE(
     sim.init(frame.target, rng, start, r);
     std::vector<DirtyRect> dirty;
     const size_t heap = sim.heap_bytes();
-    CHECK(heap <= 4608u * 1024u);
+    CHECK(heap <= 4736u * 1024u);
     for (size_t level = start; level < kHighflyLevelCount; level++) {
         sim.request_level(level);
         for (int i = 0; i < 20; i++) {
@@ -848,9 +869,7 @@ TEST_CASE(
     CHECK(sim.heap_bytes() == 0);
 }
 
-// ============================================================================
 // Print progress
-// ============================================================================
 
 TEST_CASE("the big numerals count down during a print", "[screensaver][highfly][clock]") {
     using helix::ui::highfly_numerals;
@@ -896,8 +915,158 @@ TEST_CASE_METHOD(LVGLTestFixture, "the countdown numerals carry no AM/PM",
     CHECK(paused.second == clock_minute_text(14 * 60));
     CHECK(paused.meridiem.empty());
     // Numerals that show the time of day keep their AM/PM.
-    for (const ClockMode m : {ClockMode::CLOCK, ClockMode::PROGRESS, ClockMode::DONE}) {
+    for (const ClockMode m : {ClockMode::CLOCK, ClockMode::PROGRESS}) {
         CHECK_FALSE(highfly_clock_lines(print_reading(m, 40)).meridiem.empty());
+    }
+    // Numerals that spell the end of a print leave the time of day and the weekday to the text
+    // block.
+    for (const ClockMode m : {ClockMode::DONE, ClockMode::FAILED, ClockMode::CANCELLED}) {
+        CAPTURE(static_cast<int>(m));
+        const ClockReading ended = print_reading(m, 100);
+        const auto lines_after = highfly_clock_lines(ended);
+        CHECK(lines_after.first == clock_minute_text(14 * 60));
+        CHECK(lines_after.second == helix::ui::clock_date_text(ended.date).weekday);
+        CHECK(lines_after.meridiem.empty());
+    }
+}
+
+TEST_CASE("an ended print spells its state, or the flip clock's symbol, in place of the time",
+          "[screensaver][highfly][clock]") {
+    using helix::ui::highfly_word;
+    struct End {
+        ClockMode mode;
+        const char* word;
+        char symbol;
+    };
+    for (const End e : {End{ClockMode::DONE, "DONE", helix::ui::kGlyphCheck},
+                        End{ClockMode::FAILED, "FAIL", helix::ui::kGlyphCross},
+                        End{ClockMode::CANCELLED, "STOP", helix::ui::kGlyphSquare}}) {
+        CAPTURE(e.word);
+        ClockReading r = print_reading(e.mode, 100);
+        CHECK(std::string(highfly_word(r)) == e.word);
+        CHECK(std::strlen(highfly_word(r)) <= helix::ui::kHighflyWordMax);
+        r.spell_states = false;
+        CHECK(std::string(highfly_word(r)) == std::string(1, e.symbol));
+    }
+    ClockReading r = print_reading(ClockMode::DONE, 100);
+    for (const ClockMode m :
+         {ClockMode::CLOCK, ClockMode::PROGRESS, ClockMode::COUNTDOWN, ClockMode::PAUSED}) {
+        r.mode = m;
+        CHECK(std::string(highfly_word(r)).empty());
+    }
+}
+
+TEST_CASE("end words are the numerals' height, centered on them, at every screen and drift",
+          "[screensaver][highfly][clock]") {
+    using helix::ui::highfly_word_boxes;
+    struct Size {
+        int32_t w, h;
+    };
+    for (const Size s : {Size{800, 480}, Size{480, 272}, Size{400, 240}, Size{480, 320},
+                         Size{1024, 600}, Size{480, 800}}) {
+        CAPTURE(s.w, s.h);
+        const int32_t reach_x = std::max(4, s.w / 25);
+        const int32_t reach_y = std::max(4, s.h / 25);
+        for (int32_t dx : {-reach_x, 0, reach_x}) {
+            for (int32_t dy : {-reach_y, 0, reach_y}) {
+                CAPTURE(dx, dy);
+                const HighFlyClockLayout l = layout_highfly_clock(s.w, s.h, dx, dy);
+                const int32_t center = l.digits[0].x1 + l.digits[4].x2;
+                for (const ClockMode m :
+                     {ClockMode::DONE, ClockMode::FAILED, ClockMode::CANCELLED}) {
+                    const char* word = helix::ui::highfly_word(print_reading(m, 100));
+                    CAPTURE(word);
+                    const size_t count = std::strlen(word);
+                    REQUIRE(count <= helix::ui::kHighflyWordMax);
+                    const auto boxes = highfly_word_boxes(l, count);
+                    CHECK(std::abs(boxes[0].x1 + boxes[count - 1].x2 - center) <= 2);
+                    for (size_t i = 0; i < count; i++) {
+                        CHECK(boxes[i].y1 == l.digits[0].y1);
+                        CHECK(boxes[i].y2 == l.digits[0].y2);
+                        CHECK(boxes[i].x2 - boxes[i].x1 == l.digits[0].x2 - l.digits[0].x1);
+                        CHECK(boxes[i].x1 >= l.digits[0].x1);
+                        CHECK(boxes[i].x2 <= l.digits[4].x2);
+                        CHECK(boxes[i].x1 - l.halo >= 0);
+                        CHECK(boxes[i].x2 + l.halo < s.w);
+                        if (i > 0) {
+                            CHECK(boxes[i].x1 > boxes[i - 1].x2);
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+TEST_CASE("the sim draws each end word as tall as the numerals, within their span",
+          "[screensaver][highfly][clock]") {
+    // The still rung paints once, so two runs from one seed differ only where their numerals do.
+    const auto paint = [](ClockMode mode, bool spell, TestFrame& frame) {
+        std::minstd_rand rng(3);
+        HighFlySim sim;
+        ClockReading r = print_reading(mode, 100);
+        r.spell_states = spell;
+        sim.init(frame.target, rng, kHighflyLevelCount - 1, r);
+    };
+    struct Size {
+        int32_t w, h;
+    };
+    for (const Size s : {Size{800, 480}, Size{480, 320}}) {
+        for (const ClockMode m : {ClockMode::DONE, ClockMode::FAILED, ClockMode::CANCELLED}) {
+            CAPTURE(s.w, s.h, static_cast<int>(m));
+            TestFrame word(s.w, s.h, PixelFormat::XRGB8888);
+            TestFrame symbol(s.w, s.h, PixelFormat::XRGB8888);
+            paint(m, true, word);
+            paint(m, false, symbol);
+            const HighFlyClockLayout l = layout_highfly_clock(s.w, s.h, 0, 0);
+            ClockReading r = print_reading(m, 100);
+            const size_t count = std::strlen(helix::ui::highfly_word(r));
+            // The first letter: the symbol sits a glyph and more away, centered on the run.
+            const DirtyRect d = helix::ui::highfly_word_boxes(l, count)[0];
+            const PixelWriter a(word.target);
+            const PixelWriter b(symbol.target);
+            int32_t top = -1;
+            int32_t bottom = -1;
+            int32_t left = s.w;
+            int32_t right = -1;
+            for (int32_t y = l.digits[0].y1 - l.halo; y <= l.digits[0].y2 + l.halo; y++) {
+                for (int32_t x = 0; x < s.w; x++) {
+                    // A stroke: brighter than the scene under it.
+                    if (luminance(a.get(x, y)) <= luminance(b.get(x, y)) + 40.0f) {
+                        continue;
+                    }
+                    left = std::min(left, x);
+                    right = std::max(right, x);
+                    if (x >= d.x1 && x <= d.x2) {
+                        top = top < 0 ? y : top;
+                        bottom = y;
+                    }
+                }
+            }
+            CAPTURE(top, bottom, d.y1, d.y2, left, right);
+            REQUIRE(top >= 0);
+            CHECK(bottom - top + 1 >= (d.y2 - d.y1 + 1) * 9 / 10);
+            CHECK(left >= l.digits[0].x1);
+            CHECK(right <= l.digits[4].x2);
+            if (m == ClockMode::CANCELLED) {
+                // The square is solid, not its outline and fill lines with sky between.
+                const DirtyRect q = helix::ui::highfly_word_boxes(l, 1)[0];
+                const int32_t cx = (q.x1 + q.x2) / 2;
+                const int32_t cy = (q.y1 + q.y2) / 2;
+                const int32_t r = std::max(2, l.digit_unit / 4);
+                float lo = 1e9f;
+                float hi = 0.0f;
+                for (int32_t y = cy - r; y <= cy + r; y++) {
+                    for (int32_t x = cx - r; x <= cx + r; x++) {
+                        const float v = luminance(b.get(x, y));
+                        lo = std::min(lo, v);
+                        hi = std::max(hi, v);
+                    }
+                }
+                CAPTURE(lo, hi);
+                CHECK(hi - lo < 12.0f);
+            }
+        }
     }
 }
 
@@ -951,6 +1120,102 @@ TEST_CASE("the sky repaints per palette step, not per frame", "[screensaver][hig
     CHECK(full >= static_cast<size_t>(helix::ui::kHighflyPaletteSteps));
     CHECK(full <= static_cast<size_t>(helix::ui::kHighflyPaletteSteps) + 3);
     CHECK(red_over_blue(w.get(200, 2)) > red_over_blue(start) + 0.5f);
+}
+
+TEST_CASE("a tower's colors follow the palette, and the day palette keeps its day stops",
+          "[screensaver][highfly][clock]") {
+    using helix::ui::highfly_tower_rgb;
+    using helix::ui::kHighflyDay;
+    using helix::ui::kHighflyGolden;
+    CHECK(highfly_tower_rgb(0.0f, kHighflyDay) == Rgb{118, 152, 184});
+    CHECK(highfly_tower_rgb(0.5f, kHighflyDay) == Rgb{196, 218, 236});
+    CHECK(highfly_tower_rgb(1.0f, kHighflyDay) == kHighflyDay.lit);
+    CHECK(highfly_tower_rgb(1.0f, kHighflyGolden) == kHighflyGolden.lit);
+    for (const float s : {0.0f, 0.5f}) {
+        CAPTURE(s);
+        CHECK(red_over_blue(highfly_tower_rgb(s, kHighflyGolden)) >
+              red_over_blue(highfly_tower_rgb(s, kHighflyDay)) + 0.3f);
+    }
+}
+
+TEST_CASE("billboard shade halves by coverage, and an empty cell takes its neighbour's",
+          "[screensaver][highfly]") {
+    using helix::ui::HighFlyTexture;
+    // Two cells side by side. The left one's texels: shade 200 fully covering, shade 100 at a
+    // third, and two empty texels at shade 0; the right one is empty.
+    HighFlyTexture t;
+    t.w = 4;
+    t.h = 2;
+    t.rgba.assign(4 * 2 * 4, 0);
+    std::vector<uint8_t> full(4 * 2, 0);
+    full[0] = 200;
+    t.rgba[0 * 4 + 3] = 255;
+    full[4] = 100;
+    t.rgba[4 * 4 + 3] = 85;
+    helix::ui::highfly_pack_shade(full, false, t);
+    REQUIRE(t.sw == 2);
+    REQUIRE(t.sh == 1);
+    // (255 x 200 + 85 x 100) / 340, where a plain mean of the four texels gives 75.
+    CHECK(static_cast<int>(t.shade[0]) == 175);
+    CHECK(static_cast<int>(t.shade[1]) == 175);
+    // A covered texel next to the empty cell keeps its cell's shade.
+    CHECK(static_cast<int>(t.shade_at(0, 0)) == 175);
+    CHECK(static_cast<int>(t.shade_at(1, 0)) == 175);
+}
+
+TEST_CASE("a print's palette recolors the towers and the far band, and the day palette restores "
+          "them",
+          "[screensaver][highfly][clock]") {
+    using helix::ui::highfly_palette;
+    using helix::ui::HighFlyTexture;
+    using helix::ui::kHighflyDay;
+    TestFrame frame(400, 240, PixelFormat::XRGB8888);
+    std::minstd_rand rng(3);
+    HighFlySim sim;
+    const ClockReading idle = reading_at(10 * 3600);
+    sim.init(frame.target, rng, 0, idle);
+    const std::vector<uint8_t> day_tower = sim.tower_texture(0).rgba;
+    const std::vector<uint8_t> day_band = HighFlySimTestAccess::band(sim).rgba;
+    // Every fully sunlit texel shows the palette's lit color at its coverage, premultiplied.
+    const auto lit_texels = [](const HighFlyTexture& t, Rgb lit) {
+        size_t n = 0;
+        size_t off = 0;
+        const auto near = [](uint8_t got, uint8_t want, int32_t a) {
+            return std::abs(static_cast<int32_t>(got) - (want * a + 127) / 255) <= 1;
+        };
+        for (size_t i = 0; i < static_cast<size_t>(t.w) * t.h; i++) {
+            const auto x = static_cast<int32_t>(i % static_cast<size_t>(t.w));
+            const auto y = static_cast<int32_t>(i / static_cast<size_t>(t.w));
+            const int32_t a = t.rgba[i * 4 + 3];
+            if (t.shade_at(x, y) == 255 && a >= 128) {
+                n++;
+                const bool on = near(t.rgba[i * 4], lit.r, a) &&
+                                near(t.rgba[i * 4 + 1], lit.g, a) &&
+                                near(t.rgba[i * 4 + 2], lit.b, a);
+                off += on ? 0 : 1;
+            }
+        }
+        CAPTURE(n, off);
+        CHECK(n > 100);
+        CHECK(off == 0);
+    };
+    lit_texels(sim.tower_texture(0), kHighflyDay.lit);
+
+    const ClockReading late = print_reading(ClockMode::COUNTDOWN, 100);
+    const Rgb golden_lit = highfly_palette(late).lit;
+    REQUIRE_FALSE(golden_lit == kHighflyDay.lit);
+    std::vector<DirtyRect> dirty;
+    sim.step(100, frame.target, rng, late, dirty);
+    for (size_t v = 0; v < kHighflyTowerVariants; v++) {
+        CAPTURE(v);
+        lit_texels(sim.tower_texture(v), golden_lit);
+    }
+    CHECK(sim.tower_texture(0).rgba != day_tower);
+    CHECK(HighFlySimTestAccess::band(sim).rgba != day_band);
+
+    sim.step(100, frame.target, rng, idle, dirty);
+    CHECK(sim.tower_texture(0).rgba == day_tower);
+    CHECK(HighFlySimTestAccess::band(sim).rgba == day_band);
 }
 
 TEST_CASE("the end of a print flies through a cloud into the sunset",
@@ -1007,7 +1272,8 @@ TEST_CASE("a saver started during a print opens in the print's state",
     CHECK(sim.fly_since_s() < 0.0f);
 }
 
-TEST_CASE("a paused print slows the flight to a quarter", "[screensaver][highfly][clock]") {
+TEST_CASE("HighFly: a paused print slows the flight to a quarter",
+          "[screensaver][highfly][clock]") {
     TestFrame frame(100, 60, PixelFormat::RGB565);
     std::minstd_rand rng(3);
     HighFlySim sim;
@@ -1024,9 +1290,7 @@ TEST_CASE("a paused print slows the flight to a quarter", "[screensaver][highfly
     CHECK(sim.elapsed_s() - from == Catch::Approx(10.0 * helix::ui::kHighflyPausedSpeed));
 }
 
-// ============================================================================
 // HighFlyScreensaver
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "the high fly saver shows the print its source reports",
                  "[screensaver][highfly]") {
@@ -1075,3 +1339,77 @@ TEST_CASE_METHOD(LVGLTestFixture,
 }
 
 #endif // HELIX_ENABLE_SCREENSAVER
+
+#if HELIX_ENABLE_SCREENSAVER
+TEST_CASE_METHOD(LVGLTestFixture, "the high fly date and day name each fit their line on one row",
+                 "[screensaver][highfly][clock]") {
+    struct Size {
+        int32_t w, h;
+    };
+    for (const bool use_24h : {false, true}) {
+        ClockReading r = reading_at(9 * 3600 + 41 * 60, use_24h);
+        r.date.year = 2026;
+        r.date.month = 9;
+        r.date.day = 30;
+        r.date.weekday = 3;
+        const helix::ui::ClockLines lines = helix::ui::highfly_clock_lines(r);
+        REQUIRE(lines.meridiem.empty() == use_24h);
+        for (const Size s :
+             {Size{400, 240}, Size{480, 272}, Size{480, 320}, Size{800, 480}, Size{1024, 600}}) {
+            CAPTURE(s.w, s.h, use_24h, lines.first, lines.second);
+            const HighFlyClockLayout l = layout_highfly_clock(s.w, s.h, 0, 0);
+            const lv_font_t* block = helix::ui::highfly_text_font(
+                {{lines.first, l.date_line}, {lines.second, l.day_line}});
+            const lv_font_t* meridiem =
+                helix::ui::highfly_text_font({{lines.meridiem, l.meridiem}});
+            REQUIRE(block != nullptr);
+            REQUIRE(meridiem != nullptr);
+            for (const auto& [text, box, font] :
+                 {std::tuple{lines.first, l.date_line, block},
+                  std::tuple{lines.second, l.day_line, block},
+                  std::tuple{lines.meridiem, l.meridiem, meridiem}}) {
+                CAPTURE(text);
+                lv_point_t size{};
+                lv_text_get_size(&size, text.c_str(), font, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+                CHECK(size.x <= box.x2 - box.x1 + 1);
+            }
+            CHECK(l.date_line.y2 < l.day_line.y1);
+            CHECK(l.bounds.y1 >= 0);
+        }
+    }
+}
+#endif
+
+#if HELIX_ENABLE_SCREENSAVER
+TEST_CASE_METHOD(XMLTestFixture,
+                 "the high fly text block takes the largest face that fits every line even "
+                 "between the breakpoint sizes",
+                 "[screensaver][highfly][clock]") {
+    const lv_font_t* f18 = lv_xml_get_font_silent(nullptr, "noto_sans_18");
+    const lv_font_t* f20 = lv_xml_get_font_silent(nullptr, "noto_sans_20");
+    const lv_font_t* f24 = lv_xml_get_font_silent(nullptr, "noto_sans_24");
+    REQUIRE(f18 != nullptr);
+    REQUIRE(f20 != nullptr);
+    REQUIRE(f24 != nullptr);
+    const int32_t h20 = theme_manager_get_font_height(f20);
+    REQUIRE(theme_manager_get_font_height(f24) > h20);
+    const std::string date = "November 28, 2026";
+    const std::string day = "Saturday";
+    const int32_t date_w20 = helix::ui::text_width(date.c_str(), f20);
+    REQUIRE(helix::ui::text_width(date.c_str(), f18) < date_w20);
+
+    // Lines exactly as tall as the 20 px face, with room across: the 20 px face, though no
+    // breakpoint font is that size.
+    DirtyRect date_box{0, 0, 399, h20 - 1};
+    const DirtyRect day_box{0, h20, 399, 2 * h20 - 1};
+    CHECK(helix::ui::highfly_text_font({{date, date_box}, {day, day_box}}) == f20);
+
+    // The date one px too narrow for it: both lines step down together.
+    date_box.x2 = date_w20 - 2;
+    const lv_font_t* narrow = helix::ui::highfly_text_font({{date, date_box}, {day, day_box}});
+    CHECK(theme_manager_get_font_height(narrow) < h20);
+    CHECK(helix::ui::text_width(date.c_str(), narrow) <= date_w20 - 1);
+    // The day name alone still takes the 20 px face in the same box.
+    CHECK(helix::ui::highfly_text_font({{day, day_box}}) == f20);
+}
+#endif

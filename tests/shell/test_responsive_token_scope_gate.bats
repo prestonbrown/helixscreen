@@ -1,8 +1,8 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# Meta-tests for scripts/check_responsive_token_scope.py — the responsive-token
-# location gate.
+# Meta-tests for the responsive-token-scope rule of scripts/check_xml_rules.py,
+# the responsive-token location gate.
 #
 # Token discovery calls theme_manager_find_xml_files() with recursive=false,
 # which skips subdirectories outright (src/ui/theme/theme_token_scan.cpp), so token
@@ -24,7 +24,7 @@
 
 load helpers
 
-GATE="scripts/check_responsive_token_scope.py"
+GATE="scripts/check_xml_rules.py --rule responsive-token-scope"
 
 setup() {
     cd "$BATS_TEST_DIRNAME/../.." || return 1
@@ -38,10 +38,10 @@ run_gate() {
     local subdir="$1" name="$2" body="$3"
     mkdir -p "$FIXTURE_DIR/ui_xml/$subdir"
     printf '%s\n' "$body" > "$FIXTURE_DIR/ui_xml/$subdir/$name.xml"
-    run python3 "$GATE" "$FIXTURE_DIR/ui_xml/$subdir/$name.xml"
+    run python3 $GATE "$FIXTURE_DIR/ui_xml/$subdir/$name.xml"
 }
 
-# ------------------------------------------------- the shape that breaks the UI
+# the shape that breaks the UI
 
 @test "flags a <px> responsive token declared in ui_xml/components/" {
     run_gate components card '<component>
@@ -109,7 +109,7 @@ run_gate() {
     [[ "$output" == *"top-level"* ]]
 }
 
-# ---------------------------------------------- idioms that must stay silent
+# idioms that must stay silent
 
 @test "silent on a responsive token at the top level of ui_xml/" {
     # This is where they belong — globals.xml and the per-feature token files
@@ -125,8 +125,8 @@ run_gate() {
 }
 
 @test "silent on a component-local const with no responsive suffix" {
-    # ui_xml/components/color_swatch_grid.xml and friends do exactly this; those
-    # resolve through the component's own <consts> scope, not auto-discovery.
+    # A component's own <consts> block resolves through that component's scope,
+    # not auto-discovery, so an unsuffixed const there is fine.
     run_gate components swatch_grid '<component>
   <consts>
     <px name="grid_gap" value="6"/>
@@ -187,4 +187,22 @@ run_gate() {
     [ "$status" -eq 0 ]
 }
 
-# ------------------------------------------------------------- the real tree
+# the real tree
+
+@test "a whole-tree run from a root under .worktrees/ scans it; a nested .worktrees/ is not" {
+    local root gate bad='<component>
+  <consts>
+    <px name="card_gutter_small" value="8"/>
+  </consts>
+  <view name="card" extends="lv_obj"/>
+</component>'
+    gate="$PWD/${GATE%% *}"
+    root="$(make_worktree_root)"
+    mkdir -p "$root/ui_xml/components" "$root/ui_xml/.worktrees/other/components"
+    printf '%s\n' "$bad" > "$root/ui_xml/components/own_card.xml"
+    printf '%s\n' "$bad" > "$root/ui_xml/.worktrees/other/components/peer_card.xml"
+    run bash -c 'cd "$1" && python3 "$2" --rule responsive-token-scope' _ "$root" "$gate"
+    [ "$status" -eq 1 ]
+    contains "own_card.xml" "$output"
+    lacks "peer_card.xml" "$output"
+}

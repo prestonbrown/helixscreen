@@ -16,8 +16,9 @@
 #include "ui_ams_lane_spool.h"
 #include "ui_ams_sidebar.h"
 #include "ui_ams_slot.h"
-#include "ui_color_picker.h"
+#include "ui_color_picker_view.h"
 #include "ui_guided_device_flow.h"
+#include "ui_print_completion_modal.h"
 #include "ui_tile_edit_callout.h"
 
 #include "../lvgl_ui_test_fixture.h"
@@ -26,9 +27,9 @@
 #include "detection_manager.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "lock_manager.h"
-#include "print_completion.h"
 #include "src/ui/panel_widgets/dryer_model.h"
 #include "src/ui/panel_widgets/filament_sensor_widget.h"
+#include "src/ui/panel_widgets/print_status_model.h"
 #include "src/ui/panel_widgets/print_status_widget.h"
 #include "tile_color.h"
 
@@ -61,10 +62,10 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     // The fixture runs helix::register_xml_components(), which registers both.
     CHECK(survives_switch("XmlSubjects"));
 
-    helix::ui::ensure_swatch_grid_subjects();
-    CHECK(survives_switch("SwatchGridSubjects"));
-    // Not run either: the colour grid's selection subject still resolves by name.
-    CHECK(lv_xml_get_subject(nullptr, "color_picker_selected_swatch") != nullptr);
+    helix::ui::ensure_color_picker_view_subjects();
+    CHECK(survives_switch("ColorPickerView"));
+    // Not run either: the picker's grid selection still resolves by name.
+    CHECK(lv_xml_get_subject(nullptr, "color_picker_cell_selected") != nullptr);
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture,
@@ -117,16 +118,16 @@ TEST_CASE_METHOD(LVGLUITestFixture,
         {"CfsCutterSubjects", "cfs_cutter_status", [&] { attach_status("cfs_cutter"); }, true},
 #endif
         {"IndxFlowSubjects", "indx_flow_status", [&] { attach_status("indx_cycle_all"); }, true},
-        {"FilamentSensorWidget", "filament_tile_state",
+        {"FilamentSensorWidget", "filament_tile_source",
          [] { helix::register_filament_sensor_widget(); }, false},
         {"DryerModelSubjects", "home_dryer_available", [] { helix::dryer_model::init_subjects(); },
          false},
         {"PrintCompletion", "print_completion_has_estimate",
-         [] { ObserverGuard completion = init_print_completion_observer(); }, false},
+         [] { helix::init_print_completion_subjects(); }, false},
         {"LockManager", "lock_pin_set", [] { helix::LockManager::instance().init_subjects(); },
          false},
-        {"PrintStatusWidgetSubjects", "print_status_view",
-         [] { PrintStatusWidget::init_static_subjects(); }, false},
+        {"PrintStatusModelSubjects", "print_status_idle_detail",
+         [] { helix::print_status_model_init_subjects(); }, false},
         {"TileColorSubjects", "tile_color_selected", [] { helix::tile_color::register_subjects(); },
          true},
         {"TileEditCallout", "tile_callout_title",

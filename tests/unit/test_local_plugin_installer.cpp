@@ -9,9 +9,11 @@
  * Run with: ./build/bin/helix-tests "[timelapse][local_install]"
  */
 
+#include "../test_helpers/firmware_supervised_override.h"
 #include "../test_helpers/scoped_env.h"
 #include "../test_helpers/unique_temp_dir.h"
 #include "helix_plugin_installer.h"
+#include "platform_info.h"
 #include "timelapse_host_mock.h"
 #include "timelapse_local_installer.h"
 
@@ -130,9 +132,7 @@ void make_existing_checkout(const TempHome& home) {
 
 } // namespace
 
-// ============================================================================
 // Route
-// ============================================================================
 
 TEST_CASE("timelapse setup takes the local route only for a local Moonraker it can install on",
           "[timelapse][local_install]") {
@@ -165,9 +165,7 @@ TEST_CASE("timelapse setup takes the local route only for a local Moonraker it c
     }
 }
 
-// ============================================================================
 // Command sequence
-// ============================================================================
 
 TEST_CASE("the timelapse macros are included only when Klipper lacks them",
           "[timelapse][local_install]") {
@@ -340,6 +338,21 @@ TEST_CASE("a failed clone stops the install and names git's last line",
     CHECK(fake.calls == std::vector<std::string>{clone_cmd(plan)});
 }
 
+TEST_CASE("a clone stopped by its cancel flag is reported as cancelled rather than timed out",
+          "[timelapse][local_install]") {
+    TempHome home;
+    FakeRunner fake;
+    const auto plan = home.plan();
+    CommandResult stopped;
+    stopped.started = true;
+    stopped.cancelled = true;
+    fake.answers[clone_cmd(plan)] = stopped;
+    const auto result = install_plugin_locally(timelapse_plugin_recipe(), plan, fake.runner());
+
+    CHECK(result.outcome == LocalPluginOutcome::Failed);
+    CHECK(result.detail == "cancelled");
+}
+
 TEST_CASE("a clone stopped part way leaves nothing that blocks the retry",
           "[timelapse][local_install]") {
     TempHome home;
@@ -424,9 +437,7 @@ TEST_CASE("make_timelapse_install_plan names the clone under home", "[timelapse]
     CHECK_FALSE(plan.repo_present);
 }
 
-// ============================================================================
 // HelixPrint through the same engine
-// ============================================================================
 
 TEST_CASE("HelixPrint's recipe runs only install.sh --auto: nothing to fetch, no dependencies",
           "[timelapse][local_install][plugin_installer]") {
@@ -451,9 +462,7 @@ TEST_CASE("HelixPrint's recipe runs only install.sh --auto: nothing to fetch, no
     CHECK(fake.calls.size() == 1);
 }
 
-// ============================================================================
 // Mock knob
-// ============================================================================
 
 TEST_CASE("HELIX_MOCK_TIMELAPSE values", "[timelapse][local_install]") {
     using mock::TimelapseHost;
@@ -471,9 +480,7 @@ TEST_CASE("HELIX_MOCK_TIMELAPSE values", "[timelapse][local_install]") {
     CHECK_FALSE(mock::parse_timelapse_helix_macros(nullptr));
 }
 
-// ============================================================================
 // The real runner
-// ============================================================================
 
 #if defined(__linux__)
 TEST_CASE("run_process children read /dev/null and hold none of the app's descriptors",
@@ -503,9 +510,22 @@ TEST_CASE("a cancelled runner ends its command at once",
     const auto r = run({"sleep", "30"}, 60);
     const auto elapsed = std::chrono::steady_clock::now() - start;
     CHECK_FALSE(r.succeeded());
-    CHECK(r.timed_out);
+    CHECK(r.cancelled);
+    CHECK_FALSE(r.timed_out);
     CHECK(elapsed < std::chrono::seconds(5));
 
     cancel.store(false);
     CHECK(run({"true"}, 10).succeeded());
+}
+
+TEST_CASE("firmware that supervises HelixScreen gets no clone, link or checkout repair",
+          "[timelapse][local_install][firmware_supervised]") {
+    helix::test::FirmwareSupervisedFor on(true);
+    TempHome home;
+    FakeRunner fake;
+    const auto plan = home.plan();
+    const auto result = install_plugin_locally(timelapse_plugin_recipe(), plan, fake.runner(), {});
+    CHECK(result.outcome == LocalPluginOutcome::Failed);
+    CHECK_FALSE(attach_checkout_to_branch(timelapse_plugin_recipe(), plan.repo_dir, fake.runner()));
+    CHECK(fake.calls.empty());
 }

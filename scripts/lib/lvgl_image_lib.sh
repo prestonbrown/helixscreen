@@ -16,9 +16,7 @@ if [ -n "$_LVGL_IMAGE_LIB_SOURCED" ]; then
 fi
 _LVGL_IMAGE_LIB_SOURCED=1
 
-# ==============================================================================
 # Environment Setup
-# ==============================================================================
 
 # Find project directory (parent of scripts/)
 _LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -44,9 +42,7 @@ LVGL_YELLOW='\033[0;33m'
 LVGL_CYAN='\033[0;36m'
 LVGL_NC='\033[0m'
 
-# ==============================================================================
 # Dependency Checking
-# ==============================================================================
 
 # Check that LVGLImage.py and PIL are available
 # Returns 0 if OK, exits with error message if not
@@ -65,9 +61,7 @@ lvgl_check_deps() {
     fi
 }
 
-# ==============================================================================
 # Image Rendering
-# ==============================================================================
 
 # Render a single image to LVGL .bin format
 #

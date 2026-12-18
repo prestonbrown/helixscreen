@@ -11,6 +11,7 @@
  */
 
 #include "../lvgl_test_fixture.h"
+#include "../test_helpers/sample_checks.h"
 #include "mock_persona.h"
 #include "moonraker_client_mock.h"
 #include "printer_discovery.h"
@@ -161,10 +162,11 @@ TEST_CASE_METHOD(LVGLTestFixture, "Every persona reports its descriptor on every
                 CHECK_FALSE(frame.contains("heater_generic chamber"));
 
             // Klipper lists each object once.
+            helix::test::SampleChecks once;
             for (auto it = objs.begin(); it != objs.end(); ++it) {
-                INFO(*it);
-                CHECK(std::find(std::next(it), objs.end(), *it) == objs.end());
+                SAMPLE_CHECK(once, std::find(std::next(it), objs.end(), *it) == objs.end(), *it);
             }
+            once.done(objs.size());
         }
     }
 }
@@ -228,10 +230,13 @@ TEST_CASE_METHOD(LVGLTestFixture, "Width sensor status follows the persona on ev
 
             std::lock_guard<std::mutex> lock(mu);
             REQUIRE(frames.size() > 2);
+            helix::test::SampleChecks pushed;
             for (size_t i = 0; i < frames.size(); ++i) {
                 INFO("frame " << i << " of " << frames.size());
-                CHECK(frames[i].contains("hall_filament_width_sensor") == has_width);
+                SAMPLE_CHECK(pushed, frames[i].contains("hall_filament_width_sensor") == has_width,
+                             i);
             }
+            pushed.done(frames.size());
         }
     }
 }

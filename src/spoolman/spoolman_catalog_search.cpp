@@ -5,12 +5,14 @@
 
 #include "color_utils.h"
 #include "core/text_io.h"
+#include "filament_color_mode.h"
 #include "filament_mapper.h"
 #include "filament_variants.h"
 #include "moonraker_error.h"
 
 #include <algorithm>
 #include <cctype>
+#include <cstdio>
 #include <optional>
 
 namespace helix {
@@ -90,19 +92,88 @@ std::string normalize_color_hex(const std::string& hex) {
         }
         c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
     }
+    if (s.size() == 8 && s.compare(6, 2, "FF") == 0) {
+        s.resize(6);
+    }
     return s;
+}
+
+std::string color_hex_for(uint32_t rgb, bool translucent) {
+    char buf[12];
+    if (translucent) {
+        std::snprintf(buf, sizeof(buf), "%06X%02X", rgb & 0xFFFFFFu, helix::filament_alpha(true));
+    } else {
+        std::snprintf(buf, sizeof(buf), "%06X", rgb & 0xFFFFFFu);
+    }
+    return buf;
+}
+
+std::string color_list_with_alpha(const std::string& csv, bool translucent) {
+    std::string out;
+    size_t start = 0;
+    while (start <= csv.size()) {
+        const size_t comma = csv.find(',', start);
+        const std::string hex = normalize_color_hex(std::string(text_io::trim(
+            csv.substr(start, comma == std::string::npos ? std::string::npos : comma - start))));
+        if (!hex.empty()) {
+            char alpha[3];
+            std::snprintf(alpha, sizeof(alpha), "%02X", helix::filament_alpha(translucent));
+            out += (out.empty() ? "" : ",") + normalize_color_hex(hex.substr(0, 6) + alpha);
+        }
+        if (comma == std::string::npos) {
+            break;
+        }
+        start = comma + 1;
+    }
+    return out;
+}
+
+std::string normalize_color_list(const std::string& csv) {
+    std::string out;
+    size_t count = 0;
+    size_t start = 0;
+    while (start <= csv.size()) {
+        const size_t comma = csv.find(',', start);
+        const std::string hex = normalize_color_hex(std::string(text_io::trim(
+            csv.substr(start, comma == std::string::npos ? std::string::npos : comma - start))));
+        if (!hex.empty()) {
+            out += (out.empty() ? "" : ",") + hex;
+            ++count;
+        }
+        if (comma == std::string::npos) {
+            break;
+        }
+        start = comma + 1;
+    }
+    return count >= 2 ? out : std::string{};
 }
 
 const FilamentInfo* find_matching_filament(const std::vector<FilamentInfo>& filaments,
                                            const std::string& material, const std::string& name,
-                                           const std::string& color_hex) {
+                                           const std::string& color_hex,
+                                           const std::string& multi_color_hexes,
+                                           const std::string& direction) {
+    const std::string wanted_name = normalized_name(name);
+    const std::string wanted_list = normalize_color_list(multi_color_hexes);
+    if (!wanted_list.empty()) {
+        const std::string wanted_dir = helix::color_mode::to_spoolman_direction(direction);
+        for (const auto& f : filaments) {
+            if (f.material == material &&
+                normalize_color_list(f.multi_color_hexes) == wanted_list &&
+                helix::color_mode::to_spoolman_direction(f.multi_color_direction) == wanted_dir &&
+                normalized_name(f.filament_name) == wanted_name) {
+                return &f;
+            }
+        }
+        return nullptr;
+    }
     const std::string needle = normalize_color_hex(color_hex);
     if (needle.empty()) {
         return nullptr;
     }
-    const std::string wanted_name = normalized_name(name);
     for (const auto& f : filaments) {
         if (f.material == material && normalize_color_hex(f.color_hex) == needle &&
+            normalize_color_list(f.multi_color_hexes).empty() &&
             normalized_name(f.filament_name) == wanted_name) {
             return &f;
         }
@@ -122,17 +193,6 @@ std::string new_filament_name(const std::string& product, const std::string& col
 std::string filament_display_name(const FilamentInfo& filament, const std::string& color_name) {
     std::string name(text_io::trim(filament.filament_name));
     return name.empty() ? new_filament_name(filament.material, color_name) : name;
-}
-
-int temperature_for_range(int min_temp, int max_temp, int recommended) {
-    if (recommended > 0 && (min_temp <= 0 || recommended >= min_temp) &&
-        (max_temp <= 0 || recommended <= max_temp)) {
-        return recommended;
-    }
-    if (min_temp > 0 && max_temp > 0) {
-        return (min_temp + max_temp) / 2;
-    }
-    return std::max({min_temp, max_temp, 0});
 }
 
 const FilamentInfo* find_similar_filament(const std::vector<FilamentInfo>& filaments,

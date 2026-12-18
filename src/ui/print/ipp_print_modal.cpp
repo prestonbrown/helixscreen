@@ -8,6 +8,8 @@
 #include "ui_toast_manager.h"
 
 #include "core/static_panel_registry.h"
+#include "core/static_subject_registry.h"
+#include "core/subject.h"
 #include "core/update_queue.h"
 #include "ipp_printer.h"
 #include "label_printer_settings.h"
@@ -15,6 +17,7 @@
 #include "label_renderer.h"
 #include "lvgl.h"
 #include "sheet_label_layout.h"
+#include "subject_managed_panel.h"
 
 #include <spdlog/spdlog.h>
 
@@ -23,13 +26,32 @@
 
 namespace helix {
 
-// ============================================================================
-// Static callback registration
-// ============================================================================
+namespace {
 
-// ============================================================================
+/// The sheet template's name, shown beside "Template".
+char s_template_name_buf[64] = "";
+helix::Subject s_template_name_subject{};
+SubjectManager s_subjects;
+bool s_subjects_registered = false;
+
+/// Idempotent; deinit is self-registered with StaticSubjectRegistry so a rebuilt
+/// component scope never outlives the subject.
+void register_modal_subjects() {
+    if (s_subjects_registered)
+        return;
+    s_template_name_subject.init_string(s_template_name_buf, nullptr, sizeof(s_template_name_buf),
+                                        "");
+    s_subjects.publish("ipp_print_template_name", &s_template_name_subject);
+    StaticSubjectRegistry::instance().register_deinit("IppPrintModalSubjects", []() {
+        s_subjects.deinit_all();
+        s_subjects_registered = false;
+    });
+    s_subjects_registered = true;
+}
+
+} // namespace
+
 // IppPrintModal
-// ============================================================================
 
 IppPrintModal::IppPrintModal() = default;
 
@@ -37,13 +59,14 @@ void IppPrintModal::show_for_spool(const SpoolInfo& spool, PrintCallback callbac
     spool_ = spool;
     callback_ = std::move(callback);
 
-    // Determine max labels from current sheet template
     const auto& templates = helix::label::get_sheet_templates();
     auto& settings = LabelPrinterSettingsManager::instance();
     int tmpl_idx =
         std::clamp(settings.get_label_size_index(), 0, static_cast<int>(templates.size()) - 1);
     max_labels_ = templates[tmpl_idx].labels_per_sheet();
 
+    register_modal_subjects();
+    lv_subject_set_string(&s_template_name_subject, templates[tmpl_idx].name.c_str());
     show(lv_screen_active());
 }
 
@@ -60,12 +83,6 @@ void IppPrintModal::init_dropdowns() {
         std::clamp(settings.get_label_size_index(), 0, static_cast<int>(templates.size()) - 1);
     const auto& tmpl = templates[tmpl_idx];
 
-    auto* name_label = find_widget("template_name");
-    if (name_label) {
-        lv_label_set_text(name_label, tmpl.name.c_str());
-    }
-
-    // Populate label count dropdown (1 through max_labels_)
     auto* count_dd = find_widget("dropdown_count");
     if (count_dd) {
         std::string options;
@@ -81,7 +98,6 @@ void IppPrintModal::init_dropdowns() {
         lv_dropdown_set_selected(count_dd, saved);
     }
 
-    // Populate start position dropdown (Position 1 through max)
     auto* start_dd = find_widget("dropdown_start");
     if (start_dd) {
         std::string options;
@@ -105,11 +121,9 @@ void IppPrintModal::on_ok() {
 
     spdlog::info("[IppPrintModal] Printing {} label(s) starting at position {}", count, start + 1);
 
-    // Save label count preference for next time
     auto& settings = LabelPrinterSettingsManager::instance();
     settings.set_label_count(count);
 
-    // Get label size and render
     auto sizes = IppPrinter::supported_sizes_static();
     int size_idx =
         std::clamp(settings.get_label_size_index(), 0, static_cast<int>(sizes.size()) - 1);
@@ -126,7 +140,6 @@ void IppPrintModal::on_ok() {
         return;
     }
 
-    // Configure and print via IPP
     static IppPrinter ipp_printer;
     apply_ipp_target(ipp_printer);
     ipp_printer.set_sheet_template(size_idx);
@@ -137,16 +150,15 @@ void IppPrintModal::on_ok() {
     ipp_printer.print(bitmap, label_size, cb);
 
     hide();
-    ToastManager::instance().show(ToastSeverity::INFO, lv_tr("Printing label..."), 2000);
+    ToastManager::instance().show(ToastSeverity::INFO, helix::printing_label_message().c_str(),
+                                  2000);
 }
 
 void IppPrintModal::on_cancel() {
     hide();
 }
 
-// ============================================================================
 // Free function
-// ============================================================================
 
 bool maybe_show_ipp_print_modal(const SpoolInfo& spool, PrintCallback callback) {
     auto& settings = LabelPrinterSettingsManager::instance();

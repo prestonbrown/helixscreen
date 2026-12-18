@@ -16,6 +16,7 @@
 #include "lvgl.h"
 #include "motor_ripple_view.h"
 #include "pa_calibration.h"
+#include "printer_discovery.h"
 #include "printer_fan_state.h"
 #include "sound_manager.h"
 #include "state/subject_macros.h"
@@ -48,6 +49,7 @@ constexpr CapabilityDef kCapabilityDefs[] = {
     {Capability::HasSpeaker, "printer_has_speaker", 0},
     {Capability::HasTimelapse, "printer_has_timelapse", 0},
     {Capability::HasJobQueue, "printer_has_job_queue", 0},
+    {Capability::HasUpdateManager, "printer_has_update_manager", 0},
     {Capability::HasPurgeLine, "printer_has_purge_line", 0},
     {Capability::HasFirmwareRetraction, "printer_has_firmware_retraction", 0},
     {Capability::HasIndividualXyzHoming, "printer_has_individual_xyz_homing", 1},
@@ -86,6 +88,8 @@ constexpr CapabilityDef kCapabilityDefs[] = {
     {Capability::HasLedEffects, "printer_has_led_effects", 0},
     {Capability::HasLedObject, "printer_has_led_object", 0},
     {Capability::EnclosureTopFitted, "printer_enclosure_top_fitted", 0},
+    {Capability::MotorCompensationOn, "printer_motor_compensation_on", 0},
+    {Capability::MotorCompensationCalibrated, "printer_motor_compensation_calibrated", 0},
     {Capability::HardwareGeneration, "printer_hardware_generation", 0},
 };
 static_assert(std::size(kCapabilityDefs) == kCapabilityCount);
@@ -101,6 +105,20 @@ constexpr bool defs_in_enum_order() {
 static_assert(defs_in_enum_order());
 
 } // namespace
+
+void PrinterCapabilitiesState::clear_data() {
+    // Values latched while the subjects were down are replayed by the next
+    // init_subjects(), so a latched answer would seed the next printer's.
+    pending_capability_values_.fill(std::nullopt);
+    stepper_z_endstop_microns_ = 0;
+    // A subject that is up gets no re-init to seed it: it goes back to the
+    // value one would, or it keeps the last printer's answer.
+    if (subjects_initialized_) {
+        for (const auto& def : kCapabilityDefs) {
+            set_capability(def.cap, def.initial);
+        }
+    }
+}
 
 void PrinterCapabilitiesState::init_subjects(bool register_xml) {
     if (subjects_initialized_) {
@@ -222,6 +240,8 @@ void PrinterCapabilitiesState::set_hardware(const PrinterDiscovery& hardware,
     // A new printer's report arrives in its first status frame, which discovery
     // dispatches after this, so the previous printer's answer never carries over.
     set_capability(Capability::EnclosureTopFitted, 0);
+    set_capability(Capability::MotorCompensationOn, 0);
+    set_capability(Capability::MotorCompensationCalibrated, 0);
 
     set_capability(Capability::HasExtraFans,
                    PrinterFanState::count_extra_controllable_fans(hardware.fans()) > 0 ? 1 : 0);
@@ -269,7 +289,6 @@ void PrinterCapabilitiesState::set_hardware(const PrinterDiscovery& hardware,
         Capability::HasTimelapse,
         (hardware.has_timelapse() || capability_value(Capability::HasTimelapse) != 0) ? 1 : 0);
 
-    // Firmware retraction capability (for G10/G11 retraction settings)
     set_capability(Capability::HasFirmwareRetraction, hardware.has_firmware_retraction() ? 1 : 0);
 
     // Chamber temperature sensor and heater capabilities
@@ -287,7 +306,6 @@ void PrinterCapabilitiesState::set_hardware(const PrinterDiscovery& hardware,
     set_capability(Capability::HasChamberAirOff,
                    helix::chamber_air::offers(hardware, AirMode::Off) ? 1 : 0);
 
-    // Screws tilt adjust capability
     set_capability(Capability::HasScrewsTilt, hardware.has_screws_tilt() ? 1 : 0);
     set_capability(Capability::HasExcludeObject, hardware.has_exclude_object() ? 1 : 0);
     set_capability(Capability::HasLayerPause, helix::layer_pause::supported(hardware) ? 1 : 0);
@@ -351,7 +369,7 @@ void PrinterCapabilitiesState::set_sound_backend_available(bool available) {
 }
 
 void PrinterCapabilitiesState::set_spoolman_available(bool available) {
-    // Thread-safe: Use ui_queue_update to update LVGL subject from any thread
+    // Thread-safe: Use queue_update to update LVGL subject from any thread
     async_lifetime_.defer("PrinterCapabilitiesState::set_spoolman_available", [this, available]() {
         set_capability(Capability::HasSpoolman, available ? 1 : 0);
         spdlog::debug("[PrinterCapabilitiesState] Spoolman availability set: {}", available);
@@ -402,7 +420,7 @@ void PrinterCapabilitiesState::set_webcam_available(bool available, const std::s
 }
 
 void PrinterCapabilitiesState::set_timelapse_available(bool available) {
-    // Thread-safe: Use ui_queue_update to update LVGL subject from any thread
+    // Thread-safe: Use queue_update to update LVGL subject from any thread
     async_lifetime_.defer("PrinterCapabilitiesState::set_timelapse_available", [this, available]() {
         set_capability(Capability::HasTimelapse, available ? 1 : 0);
         spdlog::debug("[PrinterCapabilitiesState] Timelapse availability set: {}", available);
@@ -410,13 +428,19 @@ void PrinterCapabilitiesState::set_timelapse_available(bool available) {
 }
 
 void PrinterCapabilitiesState::set_job_queue_available(bool available) {
-    // Thread-safe: Use ui_queue_update to update LVGL subject from any thread
+    // Thread-safe: Use queue_update to update LVGL subject from any thread
     async_lifetime_.defer("PrinterCapabilitiesState::set_job_queue_available", [this, available]() {
         set_capability(Capability::HasJobQueue, available ? 1 : 0);
         spdlog::debug("[PrinterCapabilitiesState] Job queue availability "
                       "set: {}",
                       available);
     });
+}
+
+void PrinterCapabilitiesState::set_update_manager_available(bool available) {
+    async_lifetime_.defer(
+        "PrinterCapabilitiesState::set_update_manager_available",
+        [this, available]() { set_capability(Capability::HasUpdateManager, available ? 1 : 0); });
 }
 
 void PrinterCapabilitiesState::set_purge_line(bool has_purge_line) {
@@ -470,6 +494,16 @@ void PrinterCapabilitiesState::set_enclosure_top_fitted(bool fitted) {
     set_capability(Capability::EnclosureTopFitted, fitted ? 1 : 0);
 }
 
+void PrinterCapabilitiesState::set_motor_compensation(std::optional<bool> saved_on,
+                                                      std::optional<bool> calibrated) {
+    if (saved_on) {
+        set_capability(Capability::MotorCompensationOn, *saved_on ? 1 : 0);
+    }
+    if (calibrated) {
+        set_capability(Capability::MotorCompensationCalibrated, *calibrated ? 1 : 0);
+    }
+}
+
 void PrinterCapabilitiesState::set_has_chamber_sensor(bool available) {
     set_capability(Capability::HasChamberSensor, available ? 1 : 0);
     update_has_chamber();
@@ -509,7 +543,7 @@ void PrinterCapabilitiesState::update_has_chamber() {
 }
 
 void PrinterCapabilitiesState::set_power_device_count(int count) {
-    // Thread-safe: Use ui_queue_update to update LVGL subject from any thread
+    // Thread-safe: Use queue_update to update LVGL subject from any thread
     async_lifetime_.defer("PrinterCapabilitiesState::set_power_device_count", [this, count]() {
         set_capability(Capability::PowerDeviceCount, count);
         spdlog::debug("[PrinterCapabilitiesState] Power device count set: {}", count);
@@ -517,7 +551,7 @@ void PrinterCapabilitiesState::set_power_device_count(int count) {
 }
 
 void PrinterCapabilitiesState::set_sensor_count(int count) {
-    // Thread-safe: Use ui_queue_update to update LVGL subject from any thread
+    // Thread-safe: Use queue_update to update LVGL subject from any thread
     async_lifetime_.defer("PrinterCapabilitiesState::set_sensor_count", [this, count]() {
         set_capability(Capability::SensorCount, count);
         spdlog::debug("[PrinterCapabilitiesState] Sensor count set: {}", count);

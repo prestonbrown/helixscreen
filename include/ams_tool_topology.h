@@ -26,12 +26,11 @@ namespace helix {
  * tested against each backend directly. It is otherwise reachable only through a
  * full AmsState sync, which is why nothing pinned which backends it fires for.
  */
-[[nodiscard]] std::optional<ToolTopology> build_ams_topology(AmsBackend* backend,
-                                                             int backend_index);
+[[nodiscard]] std::optional<ToolTopology> build_ams_topology(AmsBackend* backend);
 
 /// As above, reading slot extruders and the slot count from @p info, a
 /// snapshot of @p backend's system info the caller already holds.
-[[nodiscard]] std::optional<ToolTopology> build_ams_topology(AmsBackend* backend, int backend_index,
+[[nodiscard]] std::optional<ToolTopology> build_ams_topology(AmsBackend* backend,
                                                              const AmsSystemInfo& info);
 
 } // namespace helix

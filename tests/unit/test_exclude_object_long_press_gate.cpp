@@ -36,6 +36,7 @@
 #include "../../include/printer_state.h"
 #include "../../include/ui_print_exclude_object_manager.h"
 #include "../lvgl_ui_test_fixture.h"
+#include "printer_excluded_objects_state.h"
 
 #include <memory>
 #include <string>
@@ -171,9 +172,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "a second long-press does not displace the p
     CHECK(h.manager->get_pending_object() == "Part_1");
 }
 
-// ============================================================================
 // Every way the confirmation closes resolves the pending guard
-// ============================================================================
 
 namespace {
 

@@ -202,9 +202,7 @@ bool settle_done(const std::atomic<bool>& done) {
 
 } // namespace
 
-// ============================================================================
 // Decision semantics [diag-uploads]
-// ============================================================================
 
 TEST_CASE("diag upload gate: unmarked build defaults off, env overrides both ways",
           "[diag-uploads]") {
@@ -227,9 +225,7 @@ TEST_CASE("diag upload gate: unmarked build defaults off, env overrides both way
     CHECK_FALSE(helix::diag::uploads_enabled());
 }
 
-// ============================================================================
 // Pipe A: DebugBundleCollector::upload_async [diag-uploads][debug-bundle]
-// ============================================================================
 
 TEST_CASE_METHOD(DiagUploadGateFixture,
                  "upload_async: unmarked build refuses without collecting or uploading",
@@ -306,9 +302,7 @@ TEST_CASE_METHOD(DiagUploadGateFixture,
     CHECK(bundle_stub_.request_count() == 1);
 }
 
-// ============================================================================
 // Pipe B: CrashReporter::try_auto_send [diag-uploads][crash_reporter]
-// ============================================================================
 
 TEST_CASE_METHOD(DiagUploadGateFixture, "try_auto_send: unmarked build refuses and falls back",
                  "[diag-uploads][crash_reporter]") {
@@ -334,9 +328,7 @@ TEST_CASE_METHOD(DiagUploadGateFixture, "try_auto_send: opted-in build sends to 
     CHECK(crash_stub_.request_count() == 1);
 }
 
-// ============================================================================
 // Payload channel marker [diag-uploads]
-// ============================================================================
 
 TEST_CASE("payload marker: bundle and crash report both carry diag_upload_marked",
           "[diag-uploads][slow]") {
@@ -353,9 +345,7 @@ TEST_CASE("payload marker: bundle and crash report both carry diag_upload_marked
     CHECK(report_json["diag_upload_marked"] == json(helix::diag::marked_build()));
 }
 
-// ============================================================================
 // Pipe C: the `ctl log` RPC through the real dispatch machinery [diag-uploads]
-// ============================================================================
 
 namespace {
 
@@ -438,4 +428,13 @@ TEST_CASE_METHOD(DiagUploadGateFixture,
 
     close(fd);
     server.stop();
+}
+
+TEST_CASE("DebugBundleCollector: the UI perf report rides along only when it parses",
+          "[debug-bundle]") {
+    helix::BundleOptions opts;
+    opts.ui_perf_json = R"({"frames": {"drawn": 12}})";
+    CHECK(helix::DebugBundleCollector::collect(opts)["ui_perf"]["frames"]["drawn"] == 12);
+    opts.ui_perf_json = "{not json";
+    CHECK_FALSE(helix::DebugBundleCollector::collect(opts).contains("ui_perf"));
 }

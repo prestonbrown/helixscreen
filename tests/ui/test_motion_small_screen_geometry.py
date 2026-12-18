@@ -79,10 +79,17 @@ def _open_motion(app: HelixApp) -> None:
     app.wait_for("nav_buttons_enabled", 1, timeout=30)
     app.navigate("controls")
     app.wait_idle()
-    app.click("btn_motion")
+    # Portrait hides the Motion button and the Position card opens Motion; the
+    # landscape layouts keep the button.
+    try:
+        app.click("btn_motion")
+        opener = "btn_motion"
+    except HelixCtlError:
+        app.click("card_position")
+        opener = "card_position"
     app.wait_idle()
     assert "motion_panel" in app.current().get("overlays", []), (
-        "clicking btn_motion did not open the motion overlay")
+        f"clicking {opener} did not open the motion overlay")
     app.freeze()
     app.set("gcode_position_x", _WIDE_XY)
     app.set("gcode_position_y", _WIDE_XY)
@@ -127,12 +134,12 @@ def test_landscape_header_coords_fit_and_pad_grew(size, pad_floor, tmp_path):
             assert coords["hidden"] is False, f"{size}: header coords hidden in landscape"
 
             # The coordinate group must clear both neighbours: the title on the
-            # left and the cog (action_icon_button) on the right. The cog only
+            # left and the cog (btn_motion_settings) on the right. The cog only
             # exists from the SMALL tier up; below it the header's own right
             # edge is the limit.
             right_edge = _right(coords)
             try:
-                next_left = _geom(app, "action_icon_button")["x"]
+                next_left = _geom(app, "btn_motion_settings")["x"]
             except HelixCtlError:
                 next_left = _right(_geom(app, "overlay_header"))
             assert right_edge + 4 <= next_left, (
@@ -268,8 +275,9 @@ def _assert_wide_values_rendered(app: HelixApp, prefix: str) -> None:
 def test_unfilled_header_slot_leaves_control_overlay_geometry(tmp_path):
     """A header_bar that fills nothing renders exactly as it did pre-slot.
 
-    bed_mesh uses header_bar with no slot children; its overlay header box is
-    pinned to the measured pre-slot value. The slot collapses to width=content
+    bed_mesh uses header_bar with no slot children; its overlay header box
+    (a full-width calibration screen, flush with the nav rail) is pinned to the
+    measured pre-slot value. The slot collapses to width=content
     with nothing inside, so this only breaks if the slot starts costing layout.
     """
     app, before = _run_app("800x480", tmp_path)
@@ -284,9 +292,58 @@ def test_unfilled_header_slot_leaves_control_overlay_geometry(tmp_path):
             assert any("bed_mesh" in o for o in overlays), (
                 "clicking btn_bed_mesh did not open the bed mesh overlay")
             header = _geom(app, "overlay_header")
-            assert (header["x"], header["y"], header["w"], header["h"]) == (92, 0, 708, 56), (
+            assert (header["x"], header["y"], header["w"], header["h"]) == (76, 0, 724, 56), (
                 f"bed_mesh header is {header['x'], header['y'], header['w'], header['h']}, "
-                "expected the pre-slot (92, 0, 708, 56) - an unfilled header_content "
+                "expected the pre-slot (76, 0, 724, 56) - an unfilled header_content "
                 "slot must cost no layout")
+    finally:
+        _restore_size(before)
+
+
+@pytest.mark.parametrize("size", ["480x400", "800x480", "1024x600"])
+def test_jog_mode_labels_fit_their_buttons(size, tmp_path):
+    """Fine / Coarse / Turbo share the bottom row with the home bar; each label
+    must sit inside its button's content box, not spill past it and clip."""
+    app, before = _run_app(size, tmp_path)
+    try:
+        with app:
+            _open_motion(app)
+            for name in ("jog_mode_fine", "jog_mode_coarse", "jog_mode_turbo"):
+                widgets = app.geom(name, 2)["widgets"]
+                button = widgets[0]
+                labels = [w for w in widgets[1:]
+                          if not w["hidden"] and not w["name"].endswith("_icon")]
+                assert labels, f"{size}: {name} shows no label"
+                for label in labels:
+                    assert label["w"] <= button["content_w"], (
+                        f"{size}: {name} label is {label['w']}px wide in a "
+                        f"{button['content_w']}px content box, so it clips")
+    finally:
+        _restore_size(before)
+
+
+# The title's own width at each size, measured off a screenshot with the
+# shortest readout: "MOTION" in the heading face. The title grows into any slack,
+# so a floor at its natural width is what a squeezed title falls under.
+_TITLE_FLOOR = [
+    ("480x320", 64),
+    ("480x400", 82),
+    ("800x480", 104),
+    ("1024x600", 112),
+]
+
+
+@pytest.mark.parametrize("size,floor", _TITLE_FLOOR, ids=[s for s, _ in _TITLE_FLOOR])
+def test_header_title_stays_whole_with_three_digit_coords(size, floor, tmp_path):
+    """The readout gives way to the title: with 350.00 / 350.00 / 250.00 showing,
+    "MOTION" keeps at least its natural width."""
+    app, before = _run_app(size, tmp_path)
+    try:
+        with app:
+            _open_motion(app)
+            title = _geom(app, "header_title")["w"]
+            assert title >= floor, (
+                f"{size}: title is {title}px wide with 3-digit coords, floor {floor}px: "
+                "the readout squeezes it")
     finally:
         _restore_size(before)

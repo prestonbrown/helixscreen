@@ -83,9 +83,7 @@ struct PrintFileData {
     std::string size_str;
     std::string print_time_str;
     std::string filament_str;
-    std::string layer_count_str;  ///< Formatted layer count string
     std::string print_height_str; ///< Formatted print height string
-    std::string layer_height_str; ///< Formatted layer height string (e.g., "0.24 mm")
 
     // Metadata loading state (travels with file during sorting)
     bool metadata_fetched = false; ///< True if metadata has been loaded
@@ -140,9 +138,7 @@ struct PrintFileData {
     uint32_t esp_thumbnail_shown = 0;
 #endif
 
-    // ========================================================================
     // FACTORY METHODS
-    // ========================================================================
 
     /**
      * @brief Create PrintFileData from Moonraker FileInfo

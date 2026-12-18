@@ -9,6 +9,7 @@
 // of the three layouts one platform key is serving, does a board with a partial
 // /proc degrade or crash, and does the LAN address leave the machine.
 
+#include "../test_helpers/log_capture.h"
 #include "../test_helpers/scoped_env.h"
 #include "platform_info.h"
 #include "system/debug_bundle_collector.h"
@@ -17,13 +18,9 @@
 #include "test_helpers/scoped_board.h"
 #include "test_helpers/unique_temp_dir.h"
 
-#include <spdlog/sinks/ostream_sink.h>
-#include <spdlog/spdlog.h>
-
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
-#include <sstream>
 #include <string>
 
 #include "../catch_amalgamated.hpp"
@@ -51,9 +48,7 @@ void write_file(const fs::path& p, const std::string& body) {
 
 } // namespace
 
-// ============================================================================
 // Paths: an override must win over the platform default
-// ============================================================================
 
 TEST_CASE("diagnostics reports an overridden cache dir, not the platform default",
           "[diagnostics]") {
@@ -119,9 +114,7 @@ TEST_CASE("the updater staging dir is a sibling of the install root", "[diagnost
     REQUIRE(helix::diagnostics::staging_dir_for("").empty());
 }
 
-// ============================================================================
 // Identity: one platform key, three filesystem layouts
-// ============================================================================
 
 TEST_CASE("the mod flavor separates the layouts one platform key serves", "[diagnostics]") {
     TempDir tmp;
@@ -144,17 +137,10 @@ TEST_CASE("diagnostics names the board", "[diagnostics]") {
 
 TEST_CASE("the startup log line names the board", "[diagnostics]") {
     helix::test::ScopedBoard board(helix::board::Board::Creator5Pro);
-    std::ostringstream captured;
-    auto sink = std::make_shared<spdlog::sinks::ostream_sink_mt>(captured);
-    sink->set_pattern("%v");
-    auto capture = std::make_shared<spdlog::logger>("diag_capture", sink);
-    capture->set_level(spdlog::level::trace);
-    auto original = spdlog::default_logger();
-    spdlog::set_default_logger(capture);
+    helix::TextLogCapture capture;
     helix::diagnostics::log_diagnostics();
-    spdlog::set_default_logger(original);
 
-    CHECK(captured.str().find("creator5-pro") != std::string::npos);
+    CHECK(capture.get_captured().find("creator5-pro") != std::string::npos);
 }
 
 TEST_CASE("the bundle form carries the board", "[diagnostics]") {
@@ -169,9 +155,7 @@ TEST_CASE("collect() reports a mod flavor for every host", "[diagnostics]") {
     REQUIRE_FALSE(id.platform_key.empty());
 }
 
-// ============================================================================
 // Machine: a partial /proc degrades, it does not crash
-// ============================================================================
 
 TEST_CASE("machine facts degrade when /proc is missing", "[diagnostics]") {
     TempDir tmp;
@@ -225,9 +209,7 @@ TEST_CASE("machine facts read this host", "[diagnostics]") {
 }
 #endif
 
-// ============================================================================
 // Bundle form: the address leaves the struct intact and the bundle sanitized
-// ============================================================================
 
 TEST_CASE("the bundle form sanitizes the moonraker url, the struct keeps it", "[diagnostics]") {
     // TEST-NET-3 (RFC 5737): routable-shaped, nobody's real printer.

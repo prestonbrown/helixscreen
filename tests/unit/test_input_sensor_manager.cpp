@@ -25,6 +25,7 @@
 #include "input_sensor_manager.h"
 #include "input_sensor_types.h"
 #include "printer_discovery.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "tool_state.h"
 

@@ -72,9 +72,7 @@ no_pool() {
     export PATH
 }
 
-# ---------------------------------------------------------------------------
 # helix-claim hold
-# ---------------------------------------------------------------------------
 
 @test "hold runs the command under jobpool hold when jobpool is installed" {
     fake_pool
@@ -96,9 +94,18 @@ no_pool() {
     [ ! -e "$FAKE_LOG" ]
 }
 
-# ---------------------------------------------------------------------------
+@test "hold --fallback sizes a run with no pool and never reaches jobpool" {
+    no_pool
+    run "$CLAIM" hold -n 8 --fallback 4 -- sh -c 'echo "slots=$JOBPOOL_SLOTS"'
+    [ "$output" = "slots=4" ]
+    fake_pool
+    run "$CLAIM" hold -n 8 --fallback 4 -- sh -c 'echo "slots=$JOBPOOL_SLOTS"'
+    [ "$output" = "slots=5" ]
+    grep -q '^hold -n 8 ' "$FAKE_LOG"
+    lacks "fallback" "$(cat "$FAKE_LOG")"
+}
+
 # make test-shell: the bats suite's -j is the hold
-# ---------------------------------------------------------------------------
 
 # make test-shell with bats and GNU parallel replaced by echoes; the fake
 # bats also reports the slot file it was handed. Temp files land in
@@ -192,9 +199,7 @@ test_shell_without_parallel() {
     ! contains "BATS " "$output"
 }
 
-# ---------------------------------------------------------------------------
 # parallel-jobs-file.sh: bats's parallel, reading the slot file
-# ---------------------------------------------------------------------------
 
 @test "parallel-jobs-file hands GNU parallel the slot file, and only its --jobs" {
     printf '#!/bin/sh\nprintf "%%s\\n" "$@"\n' > "$BIN/parallel"
@@ -251,9 +256,7 @@ EOF
     [ "$(cat "$suite/max")" -gt 2 ]
 }
 
-# ---------------------------------------------------------------------------
 # pool-docker.sh
-# ---------------------------------------------------------------------------
 
 @test "pool-docker: a container make joins the pool and loses its -j" {
     fake_pool
@@ -410,9 +413,7 @@ cached_ninja() {
     [ "$output" = "$want" ]
 }
 
-# ---------------------------------------------------------------------------
 # Native cross builds: the sub-make stays in the pool
-# ---------------------------------------------------------------------------
 
 cross_submake() {
     (cd "$(scratch_tree)" && env PATH="$(path_without_jobpool)" make -n --no-print-directory MAKE='echo SUBMAKE' "$@" 2>&1)
@@ -429,9 +430,7 @@ cross_submake() {
     contains "SUBMAKE PLATFORM_TARGET=pi -j" "$output"
 }
 
-# ---------------------------------------------------------------------------
 # helix-claim resources names heavy runners outside the pool
-# ---------------------------------------------------------------------------
 
 # A runner reparented away from this suite (which runs under a hold), so only
 # its own environment decides; prints its pid. ninja is a binary, so a copy of

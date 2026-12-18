@@ -11,7 +11,10 @@ load helpers
 REPO_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 GATE="$REPO_ROOT/scripts/land-gate.sh"
 
-ALL_STEPS="app-build ci-shards slow bats ui plugin python theme-tokens xml-schema lint-xml lvgl-event-codes esp32 no-mocks quality"
+# What make gate-unit prints between the sweep's output and the slow tier's.
+MARK="=== land-gate slow tier ==="
+
+ALL_STEPS="app-build ci-shards slow bats ui plugin python theme-tokens xml-schema lint-xml lvgl-event-codes no-mocks splash-link packaging-link quality"
 
 # Every make here is a stub, and a stub must never reach the real make or the
 # jobpool shim: JOBPOOL=0 keeps the shim out of any make that does run, and the
@@ -49,29 +52,46 @@ eval "rc=\${RC_$(echo "$t" | tr - _):-0}"
 exit "$rc"'
     mock_command_script fake-test-host-run '
 echo "host-run $*" >> "$CALLS"
+echo "host-run gate ${HELIX_TEST_GATE:-unset}" >> "$CALLS.env"
 case "$1" in
     sweep) echo "host sweep $*"; exit "${RC_host_ci:-0}" ;;
+    # make gate-unit: the sweep output, then the slow tier output after the mark,
+    # ending with its verdict line; HOST_GATE_UNIT_DIES ends the job before it.
+    gate-unit)
+        mark=""
+        for a in "$@"; do case "$a" in GATE_UNIT_SLOW_MARK=*) mark=${a#*=} ;; esac; done
+        echo "host ci-shards output"
+        [ "${RC_host_ci:-0}" = 0 ] || echo "x Shard 3 had test failures"
+        [ -z "${HOST_GATE_UNIT_DIES:-}" ] || exit 1
+        echo "$mark"
+        echo "host slow output"
+        echo "$mark exit ${RC_host_slow:-0} in 7s"
+        echo "after the job"
+        exit "${RC_host_ci:-0}" ;;
     --probe) exit 1 ;;
 esac'
     # take exits $CLAIM_TAKE_RC (default 0); every call is recorded.
     mock_command_script fake-claim '
 echo "claim $*" >> "$CALLS"
 case "$1" in take) exit "${CLAIM_TAKE_RC:-0}" ;; esac'
-    # The ESP32 check exits $RC_esp32 (default 0) and records its arguments.
-    mock_command_script fake-esp32 '
-echo "esp32 $*" >> "$CALLS"
-echo "output of esp32"
-exit "${RC_esp32:-0}"'
-    # The no-mocks check, likewise, with $RC_no_mocks.
+    # The no-mocks check exits $RC_no_mocks (default 0) and records its arguments.
     mock_command_script fake-no-mocks '
 echo "no-mocks $*" >> "$CALLS"
 echo "output of no-mocks"
 exit "${RC_no_mocks:-0}"'
     export MAKE=fake-make TEST_HOST_RUN=fake-test-host-run HELIX_CLAIM=fake-claim
-    export ESP32_CHECK=fake-esp32 NO_MOCKS_CHECK=fake-no-mocks LAND_GATE_BASE_REF=HEAD
+    export NO_MOCKS_CHECK=fake-no-mocks LAND_GATE_BASE_REF=HEAD
+    export SPLASH_LINK_BIN_DIR="$BATS_TEST_TMPDIR/splash-bin"
+    mkdir -p "$SPLASH_LINK_BIN_DIR"
+    touch "$SPLASH_LINK_BIN_DIR/helix-splash" "$SPLASH_LINK_BIN_DIR/helix-watchdog"
+    chmod +x "$SPLASH_LINK_BIN_DIR"/helix-*
     export HELIX_TEST_HOST=testhost.invalid HELIX_BUILD_HOSTS_FILE=/nonexistent
     unset CI_SHARDS CI_SHARD_TIMEOUT
     export TEST_HOST=0
+    # These tests drive the gate's wiring with every step running; the plan's
+    # narrowing has its own tests in test_land_gate_select.bats.
+    export HELIX_GATE_FULL=1
+    unset LAND_GATE_CHANGED_FILE
 }
 
 # No test here runs make in the real tree: a recipe is checked by copying its
@@ -90,8 +110,8 @@ row() { # <status> <step>: the table row for step has that status
     for s in $ALL_STEPS; do row PASS "$s"; done
     contains "LAND GATE: PASS" "$output"
     grep -qx "make app" "$CALLS"
-    grep -qx "make test-shell BATS_REQUIRED=1 BATS_APP=without" "$CALLS"
-    grep -qx "make test-shell BATS_REQUIRED=1 BATS_APP=needs" "$CALLS"
+    grep -qx "make test-shell BATS_REQUIRED=1 BATS_APP=without BATS_ALL=1" "$CALLS"
+    grep -qx "make test-shell BATS_REQUIRED=1 BATS_APP=needs BATS_ALL=1" "$CALLS"
     grep -qx "make test-ui-ci" "$CALLS"
     grep -qx "make test-plugin" "$CALLS"
     grep -qx "make test-python" "$CALLS"
@@ -100,23 +120,18 @@ row() { # <status> <step>: the table row for step has that status
     grep -qx "make lint-xml" "$CALLS"
     grep -qx "make check-lvgl-event-codes" "$CALLS"
     grep -qx "make quality" "$CALLS"
-    grep -qx "esp32 --require --base $(git rev-parse HEAD) --head HEAD" "$CALLS"
     grep -qx "no-mocks --base $(git rev-parse HEAD)" "$CALLS"
+    # CI's esp32-build job is the ESP32 check; the gate compiles no firmware.
+    refute_grep "^esp32 " "$CALLS"
+    ! printf '%s\n' "$output" | grep -Eq "^  [A-Z]+ +esp32 "
 }
 
 @test "the no-mocks check measures from the merge-base; with none its row fails" {
     LAND_GATE_BASE_REF=refs/heads/no-such-branch-for-the-gate run "$GATE"
     [ "$status" -eq 1 ]
     row FAIL no-mocks
-    refute_grep "^no-mocks " "$CALLS"
-}
-
-@test "the ESP32 check measures from the merge-base with the base ref; with none its row fails" {
-    LAND_GATE_BASE_REF=refs/heads/no-such-branch-for-the-gate run "$GATE"
-    [ "$status" -eq 1 ]
-    row FAIL esp32
     contains "no merge-base between HEAD and refs/heads/no-such-branch-for-the-gate" "$output"
-    refute_grep "^esp32 " "$CALLS"
+    refute_grep "^no-mocks " "$CALLS"
 }
 
 @test "the C++ suite runs once, in CI's 8-shard layout, and CI_SHARDS changes it" {
@@ -132,7 +147,7 @@ row() { # <status> <step>: the table row for step has that status
 @test "a CI-layout shard gets CI's step budget, not the sweep's 300s, and CI_SHARD_TIMEOUT changes it" {
     [ "$(sed -n '/name: Run unit tests/,/run:/s/.*timeout-minutes: *//p' "$REPO_ROOT/.github/workflows/build.yml")" = 10 ]
     TEST_HOST=1 run "$GATE"
-    grep -qx "host-run sweep NPROCS=8 SHARD_TIMEOUT=600 SHARD_CRASH_FAILS=1" "$CALLS"
+    grep -qx "host-run gate-unit GATE_CI_NPROCS=8 GATE_CI_SHARD_TIMEOUT=600 GATE_CI_SELECT= GATE_SLOW_SELECT= GATE_UNIT_SLOW_MARK=$MARK" "$CALLS"
     : >"$CALLS"
     CI_SHARD_TIMEOUT=900 run "$GATE"
     grep -qx "make unit-sweep NPROCS=8 SHARD_TIMEOUT=900 SHARD_CRASH_FAILS=1" "$CALLS"
@@ -143,7 +158,7 @@ row() { # <status> <step>: the table row for step has that status
     local target step
     for pair in app:app-build unit-sweep:ci-shards test-slow:slow test-shell:bats test-ui-ci:ui test-plugin:plugin test-python:python \
                 check-theme-tokens:theme-tokens check-xml-schema:xml-schema lint-xml:lint-xml \
-                check-lvgl-event-codes:lvgl-event-codes esp32:esp32 no-mocks:no-mocks; do
+                check-lvgl-event-codes:lvgl-event-codes no-mocks:no-mocks; do
         target=${pair%%:*} step=${pair#*:}
         eval "export RC_$(echo "$target" | tr - _)=3"
         run "$GATE"
@@ -155,36 +170,194 @@ row() { # <status> <step>: the table row for step has that status
     done
 }
 
-@test "the slow tier runs after the CI-layout run, in the same place" {
+@test "here the slow tier runs after the CI-layout run" {
     run "$GATE"
     [ "$status" -eq 0 ]
     [ "$(order_of "end unit-sweep")" -lt "$(order_of "start test-slow")" ]
     [ "$(order_of "end test-slow")" -lt "$(order_of "start quality")" ]
+}
 
-    : >"$CALLS"
+@test "on the test host the slow tier shares the CI-layout run's job, and keeps its own row and log" {
     TEST_HOST=1 run "$GATE"
     [ "$status" -eq 0 ]
-    grep -qx "host-run exec -- make --no-print-directory test-slow SHARD_CRASH_FAILS=1" "$CALLS"
+    [ "$(grep -c "^host-run " "$CALLS")" -eq 1 ]
+    grep -qx "host-run gate-unit GATE_CI_NPROCS=8 GATE_CI_SHARD_TIMEOUT=600 GATE_CI_SELECT= GATE_SLOW_SELECT= GATE_UNIT_SLOW_MARK=$MARK" "$CALLS"
     refute_grep "^make test-slow" "$CALLS"
+    refute_grep "^host-run exec" "$CALLS"
+    row PASS ci-shards
+    row PASS slow
+    printf '%s\n' "$output" | grep -Eq "^  PASS +slow +7s"
+    [ "$(cat "$LAND_GATE_LOGDIR/slow.log")" = "host slow output" ]
+    grep -qx "host ci-shards output" "$LAND_GATE_LOGDIR/ci-shards.log"
 }
 
 @test "a red CI-layout run on the test host fails the gate" {
     TEST_HOST=1 RC_host_ci=1 run "$GATE"
     [ "$status" -eq 1 ]
     row FAIL ci-shards
+    row PASS slow
 }
 
-@test "a failed app build skips the UI steps and fails the gate" {
+@test "every test-host run the gate makes is marked as a gate's, so other runs there step down" {
+    unset HELIX_TEST_GATE
+    TEST_HOST=1 run "$GATE"
+    [ "$status" -eq 0 ]
+    [ -s "$CALLS.env" ]
+    [ "$(grep -cvx "host-run gate 1" "$CALLS.env")" -eq 0 ]
+}
+
+@test "a red CI-layout run's log ends with the shard failure, not the slow tier's output" {
+    TEST_HOST=1 RC_host_ci=1 run "$GATE"
+    [ "$status" -eq 1 ]
+    row FAIL ci-shards
+    grep -qx "x Shard 3 had test failures" "$LAND_GATE_LOGDIR/ci-shards.log"
+    refute_grep "host slow output" "$LAND_GATE_LOGDIR/ci-shards.log"
+    refute_grep "$MARK" "$LAND_GATE_LOGDIR/ci-shards.log"
+    [ "$(cat "$LAND_GATE_LOGDIR/slow.log")" = "host slow output" ]
+    contains "x Shard 3 had test failures" "$output"
+    lacks "host slow output" "$output"
+}
+
+@test "a red slow tier on the test host fails its own row and the gate, not ci-shards" {
+    TEST_HOST=1 RC_host_slow=3 run "$GATE"
+    [ "$status" -eq 1 ]
+    row PASS ci-shards
+    row FAIL slow
+    contains "LAND GATE: FAIL" "$output"
+}
+
+@test "a test-host job that ends before the slow tier reports fails the slow row" {
+    TEST_HOST=1 HOST_GATE_UNIT_DIES=1 run "$GATE"
+    [ "$status" -eq 1 ]
+    row FAIL ci-shards
+    row FAIL slow
+    grep -Eq "^\[[0-9]{2}:[0-9]{2}:[0-9]{2}\] no result: the test-host job ended before the slow tier reported" "$LAND_GATE_LOGDIR/slow.log"
+}
+
+@test "the gate and make gate-unit print the same slow-tier mark" {
+    local gate mk
+    gate=$(sed -n 's/^GATE_UNIT_SLOW_MARK="\(.*\)"$/\1/p' "$GATE")
+    mk=$(sed -n 's/^GATE_UNIT_SLOW_MARK := //p' "$REPO_ROOT/mk/tests.mk")
+    [ -n "$gate" ] && [ "$gate" = "$mk" ]
+}
+
+# make gate-unit, with the build and the two sub-makes stubbed: the sub-make
+# records its arguments, and test-slow waits for unit-sweep to start, so the
+# recipe passes only when the two run side by side.
+gate_unit_fragment() {
+    local dir="$BATS_TEST_TMPDIR/gu"
+    mkdir -p "$dir"
+    {
+        printf 'BUILD_DIR := build\nTEST_BIN := build/bin/helix-tests\n'
+        printf 'timeout_run = timeout -k 1 $(1)\n'
+        mk_fragment "$REPO_ROOT/mk/tests.mk" '^GATE_UNIT_DIR =' gate-unit
+        printf '\ntest-build:\n\t@echo "build" >> "$(CALLS)"\n'
+    } >"$dir/Makefile"
+    mock_command_script fake-sub-make '
+t=""; for a in "$@"; do case "$a" in -*|*=*) ;; *) t=$a ;; esac; done
+echo "sub $*" >> "$CALLS"
+case "$t" in
+    unit-sweep) touch "$CALLS.sweep-started"; echo "sweep output"; sleep 1; exit "${RC_sweep:-0}" ;;
+    test-slow)
+        for _ in $(seq 50); do [ -e "$CALLS.sweep-started" ] && break; sleep 0.1; done
+        [ -e "$CALLS.sweep-started" ] || { echo "slow ran alone"; exit 9; }
+        echo "slow output"; sleep "${SLOW_SECS:-0}"; exit "${RC_slow:-0}" ;;
+esac'
+    (cd "$dir" && make --no-print-directory -f Makefile gate-unit MAKE=fake-sub-make CALLS="$CALLS" "$@")
+}
+
+@test "make gate-unit builds once, then runs the CI layout and the slow tier side by side over that binary" {
+    run gate_unit_fragment GATE_CI_NPROCS=8 GATE_CI_SHARD_TIMEOUT=600 GATE_CI_SELECT=a.cpp,b.h GATE_SLOW_SELECT=
+    [ "$status" -eq 0 ]
+    [ "$(grep -cx build "$CALLS")" -eq 1 ]
+    grep -qx "sub --no-print-directory -o build/bin/helix-tests SKIP_COMPILE_COMMANDS=1 SHARD_CRASH_FAILS=1 unit-sweep NPROCS=8 SHARD_TIMEOUT=600 TEST_SELECT_CHANGED=a.cpp,b.h" "$CALLS"
+    grep -qx "sub --no-print-directory -o build/bin/helix-tests SKIP_COMPILE_COMMANDS=1 SHARD_CRASH_FAILS=1 test-slow TEST_SELECT_CHANGED=" "$CALLS"
+    [ "$(printf '%s\n' "$output" | head -n 1)" = "sweep output" ]
+    contains "=== land-gate slow tier ===
+slow output
+=== land-gate slow tier === exit 0 in " "$output"
+}
+
+@test "make gate-unit bounds the slow tier: a hang reports exit 124 for the slow row, and the sweep still passes" {
+    SLOW_SECS=30 run gate_unit_fragment GATE_SLOW_TIMEOUT=1
+    [ "$status" -eq 0 ]
+    contains "killed after 1s (GATE_SLOW_TIMEOUT)" "$output"
+    printf '%s\n' "$output" | tail -n 1 | grep -Eq "^=== land-gate slow tier === exit 124 in [0-9]+s$"
+}
+
+@test "a slow tier that timed out in the test-host job reads TIMEOUT in its own row" {
+    TEST_HOST=1 RC_host_slow=124 run "$GATE"
+    [ "$status" -eq 1 ]
+    row PASS ci-shards
+    row TIMEOUT slow
+}
+
+# run_serial_slow on its own, with a stand-in binary that hangs.
+@test "the [slow][serial] run is bounded by TEST_TIMEOUT and says it was killed" {
+    local dir="$BATS_TEST_TMPDIR/serial"
+    mkdir -p "$dir"
+    printf '#!/bin/sh\nsleep 30\n' >"$dir/hang"
+    chmod +x "$dir/hang"
+    {
+        printf 'TEST_BIN := ./hang\nTEST_TIMEOUT := 1\ntimeout_run = timeout -k 1 $(1)\n'
+        sed -n '/^define run_serial_slow/,/^endef/p' "$REPO_ROOT/mk/tests.mk"
+        printf 'serial:\n\t@$(call run_serial_slow,"[slow][serial]"); echo "rc=$$?"\n'
+    } >"$dir/Makefile"
+    run make --no-print-directory -C "$dir" serial
+    contains "the [slow][serial] run was killed after 1s" "$output"
+    contains "rc=124" "$output"
+}
+
+@test "make gate-unit exits with the sweep's status and reports the slow tier's on its last line" {
+    RC_slow=4 run gate_unit_fragment
+    [ "$status" -eq 0 ]
+    printf '%s\n' "$output" | tail -n 1 | grep -Eq "^=== land-gate slow tier === exit 4 in [0-9]+s$"
+    : >"$CALLS"; rm -f "$CALLS.sweep-started"
+    RC_sweep=3 run gate_unit_fragment
+    [ "$status" -ne 0 ]
+    # make adds its own error line after the recipe's last one.
+    printf '%s\n' "$output" | grep -v '^make: \*\*\*' | tail -n 1 | grep -Eq "^=== land-gate slow tier === exit 0 in [0-9]+s$"
+}
+
+@test "a failed app build blocks the UI steps and fails the gate" {
     RC_app=2 run "$GATE"
     [ "$status" -eq 1 ]
     row FAIL app-build
-    row SKIP ui
-    row SKIP plugin
-    row SKIP no-mocks
-    row SKIP quality
+    row BLOCKED ui
+    row BLOCKED plugin
+    row BLOCKED no-mocks
+    row BLOCKED splash-link
+    row BLOCKED packaging-link
+    row BLOCKED quality
     refute_grep "make test-ui-ci" "$CALLS"
     refute_grep "^no-mocks " "$CALLS"
     row PASS bats
+}
+
+@test "packaging-link builds the release configuration in its own build dir; a failed link fails the gate" {
+    run "$GATE"
+    [ "$status" -eq 0 ]
+    row PASS packaging-link
+    grep -qx "make app HELIX_PACKAGING=1 BUILD_DIR=build/packaging-link" "$CALLS"
+
+    HOOK_app='case "$*" in *HELIX_PACKAGING=1*) exit 3 ;; esac' run "$GATE"
+    [ "$status" -eq 1 ]
+    row FAIL packaging-link
+    row PASS app-build
+}
+
+@test "splash-link builds CI's splash and watchdog targets and needs both binaries" {
+    run "$GATE"
+    [ "$status" -eq 0 ]
+    row PASS splash-link
+    grep -qx "make watchdog PLATFORM_TARGET=x86-fbdev SKIP_OPTIONAL_DEPS=1" "$CALLS"
+    rm "$SPLASH_LINK_BIN_DIR/helix-watchdog"
+    run "$GATE"
+    [ "$status" -eq 1 ]
+    row FAIL splash-link
+    contains "helix-watchdog missing" "$(cat "$LAND_GATE_LOGDIR/splash-link.log")"
+    RC_watchdog=2 run "$GATE"
+    row FAIL splash-link
 }
 
 # order_of <event>: its line number in the stubs' start/end log.
@@ -203,17 +376,34 @@ order_of() { grep -nx "$1" "$CALLS.order" | head -n 1 | cut -d: -f1; }
     [ "$(order_of "end unit-sweep")" -lt "$(order_of "start quality")" ]
 }
 
+@test "splash-link starts after quality ends, wherever quality runs" {
+    UNIT_SWEEP_SECS=2 run "$GATE"
+    [ "$status" -eq 0 ]
+    row PASS splash-link
+    [ "$(order_of "end quality")" -lt "$(order_of "start watchdog")" ]
+    : >"$CALLS.order"
+    TEST_HOST=1 run "$GATE"
+    [ "$status" -eq 0 ]
+    [ "$(order_of "end quality")" -lt "$(order_of "start watchdog")" ]
+}
+
+@test "splash-link does not wait for a unit lane that died without a quality row" {
+    HOOK_unit_sweep="$(kill_lane_hook unit)" run "$GATE"
+    [ "$status" -eq 1 ]
+    row PASS splash-link
+}
+
 @test "bats still runs when the app build fails" {
     RC_app=2 run "$GATE"
     [ "$status" -eq 1 ]
     row PASS bats
 }
 
-@test "a local C++ run after a failed app build still skips quality" {
+@test "a local C++ run after a failed app build still blocks quality" {
     RC_app=2 run "$GATE"
     [ "$status" -eq 1 ]
     row PASS ci-shards
-    row SKIP quality
+    row BLOCKED quality
     refute_grep "make quality" "$CALLS"
 }
 
@@ -233,11 +423,11 @@ order_of() { grep -nx "$1" "$CALLS.order" | head -n 1 | cut -d: -f1; }
 @test "TEST_HOST=1 sends the C++ run to the test host, once, and runs none here" {
     TEST_HOST=1 run "$GATE"
     [ "$status" -eq 0 ]
-    [ "$(grep -c "^host-run sweep" "$CALLS")" -eq 1 ]
-    grep -qx "host-run sweep NPROCS=8 SHARD_TIMEOUT=600 SHARD_CRASH_FAILS=1" "$CALLS"
+    [ "$(grep -c "^host-run gate-unit" "$CALLS")" -eq 1 ]
+    grep -qx "host-run gate-unit GATE_CI_NPROCS=8 GATE_CI_SHARD_TIMEOUT=600 GATE_CI_SELECT= GATE_SLOW_SELECT= GATE_UNIT_SLOW_MARK=$MARK" "$CALLS"
     refute_grep "make unit-sweep" "$CALLS"
-    grep -qx "make test-shell BATS_REQUIRED=1 BATS_APP=without" "$CALLS"
-    grep -qx "make test-shell BATS_REQUIRED=1 BATS_APP=needs" "$CALLS"
+    grep -qx "make test-shell BATS_REQUIRED=1 BATS_APP=without BATS_ALL=1" "$CALLS"
+    grep -qx "make test-shell BATS_REQUIRED=1 BATS_APP=needs BATS_ALL=1" "$CALLS"
     grep -qx "make test-ui-ci" "$CALLS"
 }
 
@@ -246,14 +436,14 @@ order_of() { grep -nx "$1" "$CALLS.order" | head -n 1 | cut -d: -f1; }
     [ "$status" -eq 0 ]
     local applied swept
     applied=$(grep -nx "make apply-patches" "$CALLS" | head -n 1 | cut -d: -f1)
-    swept=$(grep -n "^host-run sweep" "$CALLS" | head -n 1 | cut -d: -f1)
+    swept=$(grep -n "^host-run gate-unit" "$CALLS" | head -n 1 | cut -d: -f1)
     [ -n "$applied" ] && [ -n "$swept" ] && [ "$applied" -lt "$swept" ]
     [ "$(order_of "end apply-patches")" -lt "$(order_of "start app")" ]
     : >"$CALLS"
     TEST_HOST=1 RC_apply_patches=2 run "$GATE"
     [ "$status" -eq 1 ]
     contains "output of apply-patches" "$output"
-    refute_grep "^host-run sweep" "$CALLS"
+    refute_grep "^host-run gate-unit" "$CALLS"
     refute_grep "^make app$" "$CALLS"
 }
 
@@ -290,12 +480,87 @@ order_of() { grep -nx "$1" "$CALLS.order" | head -n 1 | cut -d: -f1; }
     contains "HELIX_HEADLESS=1 SDL_VIDEODRIVER=dummy" "$output"
 }
 
-@test "CI's unit-test step uses the filter the sweep passes, with explicit shard flags" {
-    local ci
-    ci=$(grep -F 'helix-tests "~[.] ~[slow]" --shard-count $NPROCS --shard-index $i' \
-        "$REPO_ROOT/.github/workflows/build.yml")
-    [ -n "$ci" ]
-    grep -qxF '        NPROCS=8' "$REPO_ROOT/.github/workflows/build.yml"
+# A fake helix-tests for the CI-parity case, in python: it lists 32 cases,
+# three of them named in the real weights file, each in a file of its own (so
+# the plan names every case on its own line), and logs the spec it was asked to
+# list to $FAKE_LOG. Listed with an --input-file it lists the names the file
+# quotes; run with one, it copies the file to $FAKE_RUNS/<file name>.
+parity_fake() { # <path>
+    local names="$BATS_TEST_TMPDIR/fake-names"
+    awk -F'\t' 'NR > 3 && $2 !~ /[&<>"\\]/ { print $2; if (++n == 3) exit }' \
+        "$REPO_ROOT/tests/shard_weights.tsv" >"$names"
+    for i in $(seq 1 29); do echo "cheap case $i" >>"$names"; done
+    export FAKE_NAMES="$names"
+    cat >"$1" <<'PY'
+#!/usr/bin/env python3
+import os, re, shutil, sys
+args = sys.argv[1:]
+src = args[args.index("--input-file") + 1] if "--input-file" in args else None
+if "--list-tests" in args:
+    if src:
+        names = [re.sub(r"\\(.)", r"\1", l.strip()[1:-1]) for l in open(src) if l.strip()]
+    else:
+        with open(os.environ["FAKE_LOG"], "a") as log:
+            log.write("list " + " ".join(args[: args.index("--list-tests")]) + "\n")
+        names = open(os.environ["FAKE_NAMES"]).read().splitlines()
+    print("<MatchingTests>" + "".join(
+        f"<TestCase><Name>{n}</Name><SourceInfo><File>tests/unit/f{i}.cpp</File></SourceInfo></TestCase>"
+        for i, n in enumerate(names)) + "</MatchingTests>")
+    sys.exit(0)
+shutil.copy(src, os.path.join(os.environ["FAKE_RUNS"], os.path.basename(src)))
+k = sum(1 for l in open(src) if l.strip())
+print(f"All tests passed ({k} assertions in {k} test cases)")
+PY
+    chmod +x "$1"
+}
+
+# build.yml's "Run unit tests" step, its ${{ matrix.leg }} set to $1.
+ci_unit_step() { # <leg>
+    awk '/- name: Run unit tests/ { step = 1; next }
+         step && /^ *- name:/ { exit }
+         step && /run: \|/ { body = 1; next }
+         body { print }' "$REPO_ROOT/.github/workflows/build.yml" |
+        sed "s/\${{ matrix.leg }}/$1/g"
+}
+
+# The gate is worth its name only while a case shares a process with the same
+# neighbours as in CI: CI's unit legs and the gate's ci-shards sweep (unit-sweep
+# at CI_SHARDS shards) must list the same selection and run the same plan files.
+@test "CI's unit legs run the shard plan the gate's ci-shards sweep runs" {
+    local fake="$BATS_TEST_TMPDIR/fake-tests" ci="$BATS_TEST_TMPDIR/ci" shards leg
+    export FAKE_LOG FAKE_RUNS
+    parity_fake "$fake"
+
+    mkdir -p "$ci/build/bin" "$ci/tests" "$BATS_TEST_TMPDIR/ci-runs"
+    cp "$fake" "$ci/build/bin/helix-tests"
+    ln -s "$REPO_ROOT/scripts" "$ci/scripts"
+    cp "$REPO_ROOT/tests/shard_weights.tsv" "$ci/tests/"
+    FAKE_LOG="$BATS_TEST_TMPDIR/ci-list.log" FAKE_RUNS="$BATS_TEST_TMPDIR/ci-runs"
+    legs=$(sed -n 's/^ *leg: \[\(.*\)\]$/\1/p' "$REPO_ROOT/.github/workflows/build.yml" | tr -d ,)
+    [ -n "$legs" ]
+    for leg in $legs; do
+        ci_unit_step "$leg" >"$BATS_TEST_TMPDIR/ci-step-$leg.sh"
+        run bash -e -c "cd '$ci' && . '$BATS_TEST_TMPDIR/ci-step-$leg.sh'"
+        [ "$status" -eq 0 ] || fail "CI leg $leg: $output"
+    done
+
+    # The gate's ci-shards step: unit-sweep at make's CI_SHARDS shards.
+    unset MAKE
+    shards=$(scratch_make -s --eval 'parity-ci-shards: ; @echo $(CI_SHARDS)' parity-ci-shards)
+    [ -n "$shards" ]
+    # land-gate.sh run by hand takes the same count.
+    grep -qxF "CI_SHARDS=\${CI_SHARDS:-$shards}" "$REPO_ROOT/scripts/land-gate.sh"
+    mkdir -p "$BATS_TEST_TMPDIR/gate-runs"
+    FAKE_LOG="$BATS_TEST_TMPDIR/gate-list.log" FAKE_RUNS="$BATS_TEST_TMPDIR/gate-runs"
+    run scratch_make -o test-build unit-sweep TEST_BIN="$fake" NPROCS="$shards" \
+        SHARD_ARTIFACT_ROOT="$BATS_TEST_TMPDIR" ENV_LEAK_GATE=0
+    [ "$status" -eq 0 ] || fail "gate sweep: $output"
+
+    diff <(sort -u "$BATS_TEST_TMPDIR/ci-list.log") <(sort -u "$BATS_TEST_TMPDIR/gate-list.log") ||
+        fail "CI and the gate list different selections"
+    [ "$(ls "$BATS_TEST_TMPDIR/gate-runs" | wc -l)" -eq "$shards" ]
+    diff -r "$BATS_TEST_TMPDIR/ci-runs" "$BATS_TEST_TMPDIR/gate-runs" ||
+        fail "CI and the gate ran different shard plans"
 }
 
 @test "a step past LAND_GATE_STEP_TIMEOUT is killed and reads TIMEOUT, failing the gate" {
@@ -475,11 +740,11 @@ gate_in_tree() { run bash -c 'cd "$1" && shift && "$@"' _ "$T" "$GATE" "$@"; }
     : >"$CALLS"
     gate_in_tree --rerun ui
     [ "$status" -eq 0 ]
-    [ "$(grep '^make' "$CALLS")" = "$(printf 'make app\nmake test-shell BATS_REQUIRED=1 BATS_APP=without\nmake test-shell BATS_REQUIRED=1 BATS_APP=needs\nmake test-ui-ci\nmake quality')" ]
+    [ "$(grep '^make' "$CALLS")" = "$(printf 'make app\nmake test-shell BATS_REQUIRED=1 BATS_APP=without BATS_ALL=1\nmake test-shell BATS_REQUIRED=1 BATS_APP=needs BATS_ALL=1\nmake test-ui-ci\nmake quality')" ]
     [ -f "$HELIX_LAND_GATE_STAMP_DIR/$SHA" ]
 }
 
-@test "a rerun whose app build fails records its dependents SKIP and stamps nothing" {
+@test "a rerun whose app build fails records its dependents BLOCKED and stamps nothing" {
     stamp_tree
     RC_test_ui_ci=1 gate_in_tree
     [ "$status" -eq 1 ]
@@ -487,9 +752,9 @@ gate_in_tree() { run bash -c 'cd "$1" && shift && "$@"' _ "$T" "$GATE" "$@"; }
     RC_app=2 gate_in_tree --rerun ui
     [ "$status" -eq 1 ]
     row FAIL app-build
-    row SKIP ui
-    row SKIP bats
-    row SKIP quality
+    row BLOCKED ui
+    row BLOCKED bats
+    row BLOCKED quality
     refute_grep "make test-ui-ci" "$CALLS"
     [ ! -e "$HELIX_LAND_GATE_STAMP_DIR/$SHA" ]
 }
@@ -501,14 +766,14 @@ gate_in_tree() { run bash -c 'cd "$1" && shift && "$@"' _ "$T" "$GATE" "$@"; }
     [ "$status" -eq 1 ]
     row PASS bats
     : >"$CALLS"
-    RC_test_shell=1 gate_in_tree --rerun app-build,plugin,no-mocks
+    RC_test_shell=1 gate_in_tree --rerun app-build,plugin,no-mocks,splash-link,packaging-link
     [ "$status" -eq 1 ]
-    grep -qx "make test-shell BATS_REQUIRED=1 BATS_APP=without" "$CALLS"
-    grep -qx "make test-shell BATS_REQUIRED=1 BATS_APP=needs" "$CALLS"
+    grep -qx "make test-shell BATS_REQUIRED=1 BATS_APP=without BATS_ALL=1" "$CALLS"
+    grep -qx "make test-shell BATS_REQUIRED=1 BATS_APP=needs BATS_ALL=1" "$CALLS"
     row PASS app-build
     row FAIL bats
     [ ! -e "$HELIX_LAND_GATE_STAMP_DIR/$SHA" ]
-    gate_in_tree --rerun app-build,plugin,no-mocks
+    gate_in_tree --rerun app-build,plugin,no-mocks,splash-link,packaging-link
     [ "$status" -eq 0 ]
     [ -f "$HELIX_LAND_GATE_STAMP_DIR/$SHA" ]
 }
@@ -540,6 +805,22 @@ gate_in_tree() { run bash -c 'cd "$1" && shift && "$@"' _ "$T" "$GATE" "$@"; }
 # would; the lane then never writes the rows of its remaining steps.
 kill_lane_hook() {
     printf '%s' 'p=$PPID; while [ "${p:-1}" -gt 1 ]; do case "$(ps -o args= -p "$p")" in *"--lane '"$1"'"*) kill -9 "$p"; break ;; esac; p=$(ps -o ppid= -p "$p" | tr -d " "); done'
+}
+
+@test "a gate told to stop exits only once its lanes have" {
+    # The python step takes two seconds to stop after TERM, as a build does.
+    HOOK_test_python="trap 'sleep 2; touch \"$BATS_TEST_TMPDIR/lane-stopped\"; exit 1' TERM; sleep 30 & wait" \
+        "$GATE" >/dev/null 2>&1 &
+    local g=$!
+    local i=0
+    while ! grep -q "^start test-python" "$CALLS.order" 2>/dev/null && [ "$i" -lt 100 ]; do
+        sleep 0.1
+        i=$((i + 1))
+    done
+    sleep 0.3
+    kill -TERM "$g"
+    wait "$g" || true
+    [ -e "$BATS_TEST_TMPDIR/lane-stopped" ]
 }
 
 @test "a second run of a commit whose lane dies leaves no earlier PASS standing" {
@@ -743,7 +1024,7 @@ teardown() {
 @test "with no history the gate says it has no measured time, and records one" {
     run "$GATE"
     [ "$status" -eq 0 ]
-    contains "no measured land-gate time yet for local sweeps" "$output"
+    contains "no measured land-gate time yet for full gates with local sweeps" "$output"
     read -r _ secs verdict where _ <"$LAND_GATE_HISTORY"
     [[ "$secs" =~ ^[0-9]+$ ]] || fail "seconds not recorded: $secs"
     [ "$verdict" = PASS ]
@@ -784,17 +1065,17 @@ teardown() {
     mock_command_script uname 'echo Darwin'
     TEST_HOST=1 run "$GATE"
     [ "$status" -eq 0 ]
-    grep -qx "host-run sweep NPROCS=8 SHARD_TIMEOUT=600 SHARD_CRASH_FAILS=1" "$CALLS"
+    grep -qx "host-run gate-unit GATE_CI_NPROCS=8 GATE_CI_SHARD_TIMEOUT=600 GATE_CI_SELECT= GATE_SLOW_SELECT= GATE_UNIT_SLOW_MARK=$MARK" "$CALLS"
 }
 
 @test "bats starts beside the app build; only the half that drives the binary waits for it" {
     HOOK_app='sleep 2' HOOK_test_shell='echo "shell$vars" >> "$CALLS.order"' run "$GATE"
     [ "$status" -eq 0 ]
     row PASS bats
-    grep -qx "make test-shell BATS_REQUIRED=1 BATS_APP=without" "$CALLS"
-    grep -qx "make test-shell BATS_REQUIRED=1 BATS_APP=needs" "$CALLS"
-    [ "$(order_of "shell BATS_REQUIRED=1 BATS_APP=without")" -lt "$(order_of "end app")" ]
-    [ "$(order_of "end app")" -lt "$(order_of "shell BATS_REQUIRED=1 BATS_APP=needs")" ]
+    grep -qx "make test-shell BATS_REQUIRED=1 BATS_APP=without BATS_ALL=1" "$CALLS"
+    grep -qx "make test-shell BATS_REQUIRED=1 BATS_APP=needs BATS_ALL=1" "$CALLS"
+    [ "$(order_of "shell BATS_REQUIRED=1 BATS_APP=without BATS_ALL=1")" -lt "$(order_of "end app")" ]
+    [ "$(order_of "end app")" -lt "$(order_of "shell BATS_REQUIRED=1 BATS_APP=needs BATS_ALL=1")" ]
 }
 
 @test "a bats half past the step timeout reads TIMEOUT" {
@@ -821,7 +1102,7 @@ teardown() {
     HOOK_test_shell='case "$vars" in *without*) exit 4 ;; esac' run "$GATE"
     [ "$status" -eq 1 ]
     row FAIL bats
-    grep -qx "make test-shell BATS_REQUIRED=1 BATS_APP=needs" "$CALLS"
+    grep -qx "make test-shell BATS_REQUIRED=1 BATS_APP=needs BATS_ALL=1" "$CALLS"
 }
 
 @test "patches/ is applied before any lane starts, so bats and the freshness checks read patched submodules" {
@@ -841,10 +1122,9 @@ teardown() {
     [ "$(order_of "start quality")" -lt "$(order_of "end test-ui-ci")" ]
 }
 
-@test "the gate's quality sweep leaves tests/python to the python step" {
-    MAKE_QUALITY_HOOK='echo "skip python: ${HELIX_QC_SKIP_PYTHON_TESTS:-no}" >> "$CALLS"' run "$GATE"
+@test "tests/python runs in the gate's python step" {
+    run "$GATE"
     [ "$status" -eq 0 ]
-    grep -qx "skip python: 1" "$CALLS"
     grep -qx "make test-python" "$CALLS"
 }
 
@@ -857,7 +1137,7 @@ teardown() {
     [ "$(echo "$line" | awk '{print $6}')" = "$(git rev-parse HEAD)" ]
     contains " lint-xml=FAIL:" "$line"
     contains " app-build=PASS:" "$line"
-    [ "$(echo "$line" | grep -o ' [a-z0-9-]*=[A-Z]*:' | wc -l)" -eq 14 ]
+    [ "$(echo "$line" | grep -o ' [a-z0-9-]*=[A-Z]*:' | wc -l)" -eq 15 ]
 }
 
 @test "app-build records what it recompiled, which shared stamps moved, and the ccache delta" {
@@ -873,7 +1153,10 @@ teardown() {
     echo 10 >"$BATS_TEST_TMPDIR/misses"
     mock_command_script fake-ccache 'printf "cache_miss\t%s\ndirect_cache_hit\t5\ncleanups_performed\t7\n" "$(cat "'"$BATS_TEST_TMPDIR"'/misses")"'
     export LAND_GATE_CCACHE=fake-ccache
-    HOOK_app='echo "cc -O3" >"$LAND_GATE_OBJ_DIR/.build-flags"; : >"$LAND_GATE_OBJ_DIR/ui/new.o"; echo 13 >"'"$BATS_TEST_TMPDIR"'/misses"' run "$GATE"
+    # The gate counts the objects newer than a marker it touches just before the
+    # build. File times move a kernel tick at a time (4 ms at 250 Hz), so the
+    # new object waits a few: made in the marker's own tick, it is not newer.
+    HOOK_app='echo "cc -O3" >"$LAND_GATE_OBJ_DIR/.build-flags"; sleep 0.02; : >"$LAND_GATE_OBJ_DIR/ui/new.o"; echo 13 >"'"$BATS_TEST_TMPDIR"'/misses"' run "$GATE"
     [ "$status" -eq 0 ]
     local why="$LAND_GATE_LOGDIR/app-build.why.log"
     [ -f "$why" ]

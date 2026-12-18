@@ -12,7 +12,9 @@
 // libhv's committed cpputil/json.hpp renames constants (PRECISION -> kPrecision
 // and others), and this copy carries one block marked HELIX LOCAL CHANGE (the
 // std::string input adapter). When libhv is bumped, re-vendor from upstream
-// nlohmann/json and carry that block across.
+// nlohmann/json and carry that block across. Firmware code parses with a callback
+// (filament_database.cpp reads only the material types out of filaments.json), so
+// the callback parser stays.
 
 #pragma once
 

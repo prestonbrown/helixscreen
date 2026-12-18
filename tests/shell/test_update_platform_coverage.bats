@@ -13,7 +13,7 @@
 #
 # These tests enforce that:
 #   1. Every -DHELIX_PLATFORM_* define in mk/cross.mk has a matching branch
-#      in src/system/platform_table.cpp::current_key().
+#      in src/platform/platform_table.cpp::current_key().
 #   2. Every PLATFORM_TARGET in the release.yml matrix has a corresponding
 #      entry in the known_platforms allowlist in test_update_checker.cpp
 #      (so a missing branch fails unit tests instead of silently shipping).
@@ -28,7 +28,7 @@
 
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 CROSS_MK="$WORKTREE_ROOT/mk/cross.mk"
-PLATFORM_TABLE_CPP="$WORKTREE_ROOT/src/system/platform_table.cpp"
+PLATFORM_TABLE_CPP="$WORKTREE_ROOT/src/platform/platform_table.cpp"
 TEST_UPDATE_CHECKER_CPP="$WORKTREE_ROOT/tests/unit/test_update_checker.cpp"
 RELEASE_YML="$WORKTREE_ROOT/.github/workflows/release.yml"
 PLATFORM_SH="$WORKTREE_ROOT/scripts/lib/installer/platform.sh"
@@ -159,7 +159,7 @@ _release_matrix_platforms() {
     # Retired platform keys the worker deliberately still accepts. Removing
     # one from here (and from the worker) is a fleet decision -- telemetry
     # showing the key no longer appears in checkins -- not a code cleanup.
-    local retired="ad5x"
+    local retired="k1 ad5x cc1"
 
     local missing=""
     for r in $returns; do
@@ -227,14 +227,21 @@ _release_matrix_platforms() {
 
     # Every platform the matrix builds ships helixscreen-<platform>.zip, so each
     # must self-update to exactly its own artifact. Catches both a missing asset
-    # (k1-dynamic.zip class) and a wrong-but-existing asset (ad5x->k1.zip class).
+    # (helixscreen-<key>.zip never built) and a wrong-but-existing asset
+    # (ad5x->k1.zip class). The armv7 build ships no package of its own, only
+    # one per board it serves, so the installer's platforms are those boards.
     local bad=""
+    local p b
     for p in $matrix; do
-        local asset
-        asset=$(helix_self_update_asset "$p")
-        if [ "$asset" != "helixscreen-$p.zip" ]; then
-            bad="$bad ${p}->${asset}(want helixscreen-${p}.zip)"
-        fi
+        local boards="$p"
+        [ "$p" = armv7 ] && boards="ad5m cc1"
+        for b in $boards; do
+            local asset
+            asset=$(helix_self_update_asset "$b")
+            if [ "$asset" != "helixscreen-$b.zip" ]; then
+                bad="$bad ${b}->${asset}(want helixscreen-${b}.zip)"
+            fi
+        done
     done
 
     if [ -n "$bad" ]; then
@@ -259,8 +266,6 @@ _release_matrix_platforms() {
 
     # Non-matrix platforms borrow another platform's artifact. The borrow target
     # must itself be a built asset, or Moonraker hits the #993 fallback.
-    #   k1-dynamic (dev/debug variant) -> unified mips
-    [ "$(helix_self_update_asset k1-dynamic)" = "helixscreen-mips.zip" ]
     # The board spellings collapse onto the unified asset, which the matrix
     # builds; the k1/ad5x zip names exist only as identical-content aliases.
     [ "$(helix_self_update_asset k1)" = "helixscreen-mips.zip" ]

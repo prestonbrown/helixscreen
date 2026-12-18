@@ -3,6 +3,7 @@
 
 #if HELIX_ENABLE_SCREENSAVER
 
+#include "../test_helpers/sample_checks.h"
 #include "../test_helpers/screensaver_sim_kit.h"
 #include "screensaver_pipes_sim.h"
 #include "screensaver_pixel_writer.h"
@@ -63,9 +64,7 @@ int channel_sum(Rgb c) {
 
 } // namespace
 
-// ============================================================================
 // Grid and growth rules
-// ============================================================================
 
 TEST_CASE("the grid follows the screen's aspect with 15 nodes on the long axis",
           "[screensaver][pipes_sim]") {
@@ -143,16 +142,19 @@ TEST_CASE("the heaviest straight weight always goes straight while it can",
     PipesGrid grid;
     grid.reset({15, 9, 15});
     std::minstd_rand rng(11);
+    helix::test::SampleChecks samples;
     for (int i = 0; i < 1000; i++) {
-        REQUIRE(pipes_choose_direction(grid, {7, 4, 7}, PipeDir::POS_X, 100, rng) ==
-                PipeDir::POS_X);
+        SAMPLE_REQUIRE(
+            samples,
+            pipes_choose_direction(grid, {7, 4, 7}, PipeDir::POS_X, 100, rng) == PipeDir::POS_X, i);
     }
     grid.take({8, 4, 7});
     for (int i = 0; i < 1000; i++) {
         const PipeDir d = pipes_choose_direction(grid, {7, 4, 7}, PipeDir::POS_X, 100, rng);
-        REQUIRE(d != PipeDir::POS_X);
-        REQUIRE(d != PipeDir::NONE);
+        SAMPLE_REQUIRE(samples, d != PipeDir::POS_X, i);
+        SAMPLE_REQUIRE(samples, d != PipeDir::NONE, i);
     }
+    samples.done(3000);
 }
 
 TEST_CASE("straight carries its weight against the empty turns", "[screensaver][pipes_sim]") {
@@ -231,11 +233,13 @@ TEST_CASE("joints mix a third balls, the rest elbows, and a teapot 1 in 1000",
 TEST_CASE("a pipe's straight weight is 1-4, or 25-100 one time in 20", "[screensaver][pipes_sim]") {
     std::minstd_rand rng(9);
     std::array<int, 101> counts{};
+    helix::test::SampleChecks samples;
     for (int i = 0; i < 100000; i++) {
         const int w = pipes_choose_weight_straight(rng);
-        REQUIRE(((w >= 1 && w <= 4) || (w >= 25 && w <= 100)));
+        SAMPLE_REQUIRE(samples, ((w >= 1 && w <= 4) || (w >= 25 && w <= 100)), i);
         counts[static_cast<size_t>(w)]++;
     }
+    samples.done(100000);
     int heavy = 0;
     for (int w = 25; w <= 100; w++) {
         heavy += counts[static_cast<size_t>(w)];
@@ -250,9 +254,7 @@ TEST_CASE("a pipe's straight weight is 1-4, or 25-100 one time in 20", "[screens
     CHECK(counts[100] > 0);
 }
 
-// ============================================================================
 // One screen of pipes
-// ============================================================================
 
 TEST_CASE("pieces sit where the original draws them", "[screensaver][pipes_sim]") {
     const PipeGridDims dims{15, 9, 15};
@@ -301,6 +303,8 @@ TEST_CASE("pieces sit where the original draws them", "[screensaver][pipes_sim]"
 
 TEST_CASE("a screen begins with one pipe on a taken node", "[screensaver][pipes_sim]") {
     std::set<int> counts;
+    helix::test::SampleChecks samples;
+    size_t pipe_samples = 0;
     for (uint32_t seed = 1; seed <= 300; seed++) {
         std::minstd_rand rng(seed);
         PipesScreen screen;
@@ -313,17 +317,19 @@ TEST_CASE("a screen begins with one pipe on a taken node", "[screensaver][pipes_
                 continue;
             }
             alive++;
+            pipe_samples++;
             positions.insert({p.pos.x, p.pos.y, p.pos.z});
-            CHECK_FALSE(screen.grid().empty(p.pos));
-            CHECK(p.material < kPipeMaterialCount);
-            CHECK(p.segment_count == 0);
+            SAMPLE_CHECK_FALSE(samples, screen.grid().empty(p.pos), seed);
+            SAMPLE_CHECK(samples, p.material < kPipeMaterialCount, seed);
+            SAMPLE_CHECK(samples, p.segment_count == 0, seed);
         }
-        CHECK(alive == screen.pipes_counted());
-        CHECK(alive == screen.pipes_started());
-        CHECK(positions.size() == static_cast<size_t>(alive));
-        CHECK_FALSE(out.empty());
+        SAMPLE_CHECK(samples, alive == screen.pipes_counted(), seed);
+        SAMPLE_CHECK(samples, alive == screen.pipes_started(), seed);
+        SAMPLE_CHECK(samples, positions.size() == static_cast<size_t>(alive), seed);
+        SAMPLE_CHECK_FALSE(samples, out.empty(), seed);
         counts.insert(alive);
     }
+    samples.done(3 * pipe_samples + 4 * 300);
     CHECK(counts == std::set<int>{kPipesActive});
 }
 
@@ -391,6 +397,7 @@ TEST_CASE("a screen that fills the grid never grows a teapot", "[screensaver][pi
     PipesScreen screen;
     std::vector<PipePiece> out;
     size_t pieces = 0;
+    helix::test::SampleChecks samples;
     for (uint32_t seed = 1; seed <= 2000; seed++) {
         std::minstd_rand rng(seed);
         out.clear();
@@ -400,9 +407,10 @@ TEST_CASE("a screen that fills the grid never grows a teapot", "[screensaver][pi
         }
         pieces += out.size();
         for (const PipePiece& p : out) {
-            REQUIRE(p.kind != PipePieceKind::TEAPOT);
+            SAMPLE_REQUIRE(samples, p.kind != PipePieceKind::TEAPOT, seed);
         }
     }
+    samples.done(pieces);
     CHECK(pieces > 20000);
     REQUIRE(screen.fills_grid());
     screen.release();
@@ -462,9 +470,7 @@ TEST_CASE("a screen replays exactly from a seed", "[screensaver][pipes_sim]") {
     helix::test::check_replays(run, 77, 78);
 }
 
-// ============================================================================
 // Materials and lighting
-// ============================================================================
 
 TEST_CASE("the material table is the original's 16", "[screensaver][pipes_sim]") {
     REQUIRE(kPipeMaterialCount == 16);
@@ -502,7 +508,10 @@ TEST_CASE("pipes_shade is GL fixed-function lighting", "[screensaver][pipes_sim]
 TEST_CASE("the brightest point of a material faces the half vector", "[screensaver][pipes_sim]") {
     std::minstd_rand rng(31);
     std::normal_distribution<float> gauss;
+    helix::test::SampleChecks samples;
+    size_t materials = 0;
     for (const PipeMaterial& m : kPipeMaterials) {
+        materials++;
         const int peak = channel_sum(pipes_shade(m, pipes_half_vector()));
         for (int i = 0; i < 200; i++) {
             PipeVec3 n{gauss(rng), gauss(rng), gauss(rng)};
@@ -510,14 +519,13 @@ TEST_CASE("the brightest point of a material faces the half vector", "[screensav
             n = {n.x / len, n.y / len, n.z / len};
             // The diffuse term pulls the true maximum a hair from H toward L, worth under a
             // unit per channel; anywhere else is darker.
-            CHECK(peak + 3 >= channel_sum(pipes_shade(m, n)));
+            SAMPLE_CHECK(samples, peak + 3 >= channel_sum(pipes_shade(m, n)), i);
         }
     }
+    samples.done(200 * materials);
 }
 
-// ============================================================================
 // Meshes
-// ============================================================================
 
 namespace {
 
@@ -579,24 +587,32 @@ TEST_CASE("every mesh has unit outward normals and outward winding", "[screensav
     REQUIRE(!elbow.tris.empty());
     REQUIRE(!teapot.tris.empty());
 
+    helix::test::SampleChecks samples;
+    size_t vertex = 0;
     for (const PipeVertex& v : cyl.verts) {
-        CHECK(length(v.n) == Catch::Approx(1.0f).margin(1e-4));
-        CHECK(dot(v.n, {v.p.x, v.p.y, 0.0f}) > 0.0f);
+        SAMPLE_CHECK(samples, length(v.n) == Catch::Approx(1.0f).margin(1e-4), vertex);
+        SAMPLE_CHECK(samples, dot(v.n, {v.p.x, v.p.y, 0.0f}) > 0.0f, vertex);
+        vertex++;
     }
+    const size_t cyl_verts = vertex;
     for (const PipeVertex& v : ball.verts) {
-        CHECK(length(v.n) == Catch::Approx(1.0f).margin(1e-4));
-        CHECK(dot(v.n, v.p) > 0.0f);
+        SAMPLE_CHECK(samples, length(v.n) == Catch::Approx(1.0f).margin(1e-4), vertex);
+        SAMPLE_CHECK(samples, dot(v.n, v.p) > 0.0f, vertex);
+        vertex++;
     }
     for (const PipeVertex& v : elbow.verts) {
-        CHECK(length(v.n) == Catch::Approx(1.0f).margin(1e-4));
+        SAMPLE_CHECK(samples, length(v.n) == Catch::Approx(1.0f).margin(1e-4), vertex);
+        vertex++;
     }
+    for (const PipeVertex& v : teapot.verts) {
+        SAMPLE_CHECK(samples, length(v.n) == Catch::Approx(1.0f).margin(1e-3), vertex);
+        vertex++;
+    }
+    samples.done(2 * cyl_verts + 2 * ball.verts.size() + elbow.verts.size() + teapot.verts.size());
     for (const PipeMesh* m : {&cyl, &ball, &elbow}) {
         const auto [good, total] = outward_winding(*m);
         CHECK(total > 0);
         CHECK(good == total);
-    }
-    for (const PipeVertex& v : teapot.verts) {
-        CHECK(length(v.n) == Catch::Approx(1.0f).margin(1e-3));
     }
     const auto [good, total] = outward_winding(teapot);
     REQUIRE(total > 1000);
@@ -694,9 +710,7 @@ TEST_CASE("an elbow's centreline bends round (0, r, -r)", "[screensaver][pipes_s
     }
 }
 
-// ============================================================================
 // Renderer
-// ============================================================================
 
 namespace {
 
@@ -1009,14 +1023,16 @@ TEST_CASE("at scale 2 every 2x2 block is one colour", "[screensaver][pipes_sim]"
     TestFrame f(160, 96, PixelFormat::XRGB8888);
     r.draw(f.target, ball_at({0, 0, 40}, 8));
     REQUIRE(lit_pixels(f.target) > 0);
+    helix::test::SampleChecks samples;
     for (int32_t y = 0; y < 96; y += 2) {
         for (int32_t x = 0; x < 160; x += 2) {
             const Rgb c = f.at(x, y);
-            CHECK(f.at(x + 1, y) == c);
-            CHECK(f.at(x, y + 1) == c);
-            CHECK(f.at(x + 1, y + 1) == c);
+            SAMPLE_CHECK(samples, f.at(x + 1, y) == c, (y / 2) * 80 + x / 2);
+            SAMPLE_CHECK(samples, f.at(x, y + 1) == c, (y / 2) * 80 + x / 2);
+            SAMPLE_CHECK(samples, f.at(x + 1, y + 1) == c, (y / 2) * 80 + x / 2);
         }
     }
+    samples.done(11520);
 }
 
 TEST_CASE("a released renderer holds no buffers", "[screensaver][pipes_sim]") {
@@ -1027,9 +1043,7 @@ TEST_CASE("a released renderer holds no buffers", "[screensaver][pipes_sim]") {
     CHECK(r.heap_bytes() == 0);
 }
 
-// ============================================================================
 // Dissolve
-// ============================================================================
 
 namespace {
 
@@ -1139,9 +1153,7 @@ TEST_CASE("two dissolves from one seed clear in the same order", "[screensaver][
     helix::test::check_replays(order, 11, 12);
 }
 
-// ============================================================================
 // PipesSim
-// ============================================================================
 
 namespace {
 
@@ -1279,8 +1291,11 @@ TEST_CASE("a level's scale waits for the next screen", "[screensaver][pipes_sim]
     CHECK(sim.renderer().scale() == 1);
     sim.request_level(2);
     std::vector<DirtyRect> dirty;
+    helix::test::SampleChecks samples;
+    size_t waited = 0;
     while (sim.screens_started() < 2) {
-        REQUIRE(sim.renderer().scale() == 1);
+        waited++;
+        SAMPLE_REQUIRE(samples, sim.renderer().scale() == 1, waited);
         sim.step(100, f.target, rng, kNoPrint, dirty);
     }
     CHECK(sim.renderer().scale() == 2);
@@ -1288,9 +1303,11 @@ TEST_CASE("a level's scale waits for the next screen", "[screensaver][pipes_sim]
     sim.step(100, f.target, rng, kNoPrint, dirty);
     CHECK(sim.renderer().scale() == 2);
     while (sim.screens_started() < 3) {
-        REQUIRE(sim.renderer().scale() == 2);
+        waited++;
+        SAMPLE_REQUIRE(samples, sim.renderer().scale() == 2, waited);
         sim.step(100, f.target, rng, kNoPrint, dirty);
     }
+    samples.done(waited);
     CHECK(sim.renderer().scale() == 1);
 }
 
@@ -1300,13 +1317,15 @@ TEST_CASE("PipesSim dirties every pixel its step changes", "[screensaver][pipes_
     std::minstd_rand rng(12);
     sim.init(f.target, rng, 2, kNoPrint);
     bool dissolved = false;
+    helix::test::SampleChecks samples;
     for (int i = 0; i < 3000; i++) {
         const std::vector<uint8_t> before = f.snapshot();
         std::vector<DirtyRect> dirty;
         sim.step(50, f.target, rng, kNoPrint, dirty);
         dissolved = dissolved || sim.phase() == PipesPhase::DISSOLVING;
-        REQUIRE(diff_against(before, f, dirty).uncovered == 0);
+        SAMPLE_REQUIRE(samples, diff_against(before, f, dirty).uncovered == 0, i);
     }
+    samples.done(3000);
     CHECK(dissolved);
     CHECK(sim.screens_started() >= 2);
 }
@@ -1337,23 +1356,25 @@ TEST_CASE("both depths run the same scene", "[screensaver][pipes_sim]") {
     std::minstd_rand rng_b(6);
     a.init(f32.target, rng_a, 0, kNoPrint);
     b.init(f16.target, rng_b, 0, kNoPrint);
+    helix::test::SampleChecks samples;
     std::vector<DirtyRect> dirty;
     for (int i = 0; i < 400; i++) {
         a.step(100, f32.target, rng_a, kNoPrint, dirty);
         b.step(100, f16.target, rng_b, kNoPrint, dirty);
         dirty.clear();
-        REQUIRE(a.screen().pipes() == b.screen().pipes());
-        REQUIRE(a.yrot_deg() == b.yrot_deg());
+        SAMPLE_REQUIRE(samples, a.screen().pipes() == b.screen().pipes(), i);
+        SAMPLE_REQUIRE(samples, a.yrot_deg() == b.yrot_deg(), i);
     }
     for (int32_t y = 0; y < 96; y++) {
         for (int32_t x = 0; x < 160; x++) {
             const Rgb p = f32.at(x, y);
             const Rgb q = f16.at(x, y);
-            REQUIRE(std::abs(p.r - q.r) <= 8);
-            REQUIRE(std::abs(p.g - q.g) <= 4);
-            REQUIRE(std::abs(p.b - q.b) <= 8);
+            SAMPLE_REQUIRE(samples, std::abs(p.r - q.r) <= 8, y * 160 + x);
+            SAMPLE_REQUIRE(samples, std::abs(p.g - q.g) <= 4, y * 160 + x);
+            SAMPLE_REQUIRE(samples, std::abs(p.b - q.b) <= 8, y * 160 + x);
         }
     }
+    samples.done(46880);
 }
 
 namespace {
@@ -1366,8 +1387,10 @@ void run_screen_at(helix::test::SimRun<PipesSim>& run, size_t level, size_t heap
     while (run.sim.screens_started() < screens + 1) {
         run.step(100, kNoPrint);
         run.dirty.clear();
-        if (heap != 0) {
-            REQUIRE(run.sim.heap_bytes() == heap);
+        // Silent when it passes: a screen takes hundreds of steps.
+        if (heap != 0 && run.sim.heap_bytes() != heap) {
+            FAIL("the sim's heap moved from " << heap << " to " << run.sim.heap_bytes()
+                                              << " bytes at level " << level);
         }
     }
     REQUIRE(run.sim.renderer().scale() == kPipesLevels[level].scale);
@@ -1439,9 +1462,7 @@ TEST_CASE("a cleared pipes sim holds no buffers", "[screensaver][pipes_sim]") {
     CHECK(sim.screen().grid().heap_bytes() == 0);
 }
 
-// ============================================================================
 // The print
-// ============================================================================
 
 namespace {
 
@@ -1474,7 +1495,10 @@ int fast_forward_to_end(helix::test::SimRun<PipesSim>& run, const ClockReading& 
         const size_t before = run.sim.nodes_taken();
         run.step(100, print);
         run.dirty.clear();
-        REQUIRE(run.sim.nodes_taken() - before <= 2 * kPipesFastForwardSteps);
+        // Silent when it passes: a fast-forward is hundreds of calls.
+        if (run.sim.nodes_taken() - before > 2 * kPipesFastForwardSteps) {
+            FAIL("call " << calls << " grew " << run.sim.nodes_taken() - before << " nodes");
+        }
     }
     return calls;
 }
@@ -1489,18 +1513,20 @@ TEST_CASE("a print fills one screen as it goes", "[screensaver][pipes_sim]") {
     helix::test::SimRun<PipesSim> run(4, 160, 96);
     run.init(0, print_at(ClockMode::PROGRESS, 0));
     REQUIRE(run.sim.print_screen());
+    helix::test::SampleChecks samples;
     for (int32_t pct = 0; pct <= 75; pct++) {
         const ClockReading print = print_at(ClockMode::COUNTDOWN, pct);
         for (int i = 0; i < 20; i++) {
             run.step(100, print);
             run.dirty.clear();
-            REQUIRE(run.sim.phase() == PipesPhase::GROWING);
+            SAMPLE_REQUIRE(samples, run.sim.phase() == PipesPhase::GROWING, pct * 20 + i);
         }
         if (pct > 0 && pct % 25 == 0) {
             INFO("at " << pct << "%");
             CHECK(std::abs(taken_share(run.sim) - pct / 100.0) <= 0.05);
         }
     }
+    samples.done(76 * 20);
     CHECK(run.sim.screens_started() == 1);
 
     // An hour paused grows nothing, and the print resuming owes nothing.
@@ -1587,7 +1613,10 @@ TEST_CASE("a screen opened on a paused print shows the paused progress",
         const size_t before = run.sim.nodes_taken();
         run.step(100, paused);
         run.dirty.clear();
-        REQUIRE(run.sim.nodes_taken() - before <= 2 * kPipesFastForwardSteps);
+        // Silent when it passes: one check per step.
+        if (run.sim.nodes_taken() - before > 2 * kPipesFastForwardSteps) {
+            FAIL("step " << i << " grew " << run.sim.nodes_taken() - before << " nodes");
+        }
     }
     CHECK(std::abs(taken_share(run.sim) - 0.70) <= 0.05);
     // Paused, it carries nothing past the reported progress.
@@ -1641,11 +1670,15 @@ TEST_CASE("a finished print's screen regrows slowly after its hold", "[screensav
     REQUIRE(run.sim.end_drawn());
 
     // The frame that set the teapot was the hold's first.
+    helix::test::SampleChecks samples;
+    size_t held = 0;
     for (uint32_t t = 0; t + 200 < kPipesDoneHoldMs; t += 100) {
         run.step(100, done);
-        REQUIRE(run.sim.phase() == PipesPhase::GROWING);
-        REQUIRE(run.sim.screens_started() == 1);
+        held++;
+        SAMPLE_REQUIRE(samples, run.sim.phase() == PipesPhase::GROWING, t);
+        SAMPLE_REQUIRE(samples, run.sim.screens_started() == 1, t);
     }
+    samples.done(2 * held);
     run.step(100, done);
     REQUIRE(run.sim.phase() == PipesPhase::DISSOLVING);
     for (int i = 0; i < 400 && run.sim.phase() == PipesPhase::DISSOLVING; i++) {

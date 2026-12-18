@@ -166,15 +166,15 @@ H
 @test "the real Makefile: packaged flags and sources, and the flags stamp left alone" {
     local scratch="$BATS_TEST_TMPDIR/obj" stamp dev packaged srcs before
     cd "$REPO_ROOT" || return 1
-    dev=$(scratch_make -s print-compile-command F=src/system/config.cpp 2>/dev/null)
+    dev=$(scratch_make -s print-compile-command F=src/settings/config.cpp 2>/dev/null)
     contains "-DHELIX_ENABLE_MOCKS" "$dev"
     stamp="$(scratch_tree)/build/obj/.build-flags"
     before=$(cat "$stamp")
-    packaged=$(scratch_make -s print-compile-command F=src/system/config.cpp \
+    packaged=$(scratch_make -s print-compile-command F=src/settings/config.cpp \
         HELIX_PACKAGING=1 ENABLE_MOCKS=no "OBJ_DIR=$scratch" 2>/dev/null)
     lacks "-DHELIX_ENABLE_MOCKS" "$packaged"
     [ "$(cat "$stamp")" = "$before" ] || fail "the packaged parse rewrote the flags stamp"
     srcs=$(scratch_make -s print-var-APP_SRCS HELIX_PACKAGING=1 ENABLE_MOCKS=no "OBJ_DIR=$scratch" 2>/dev/null)
-    contains "src/system/config.cpp" "$srcs"
+    contains "src/settings/config.cpp" "$srcs"
     lacks "src/printer/ams_backend_mock.cpp" "$srcs"
 }

@@ -2,9 +2,12 @@
 #pragma once
 #include "json_fwd.h"
 #include "printer_detector.h"
-#include "printer_discovery.h"
 
 #include <string>
+namespace helix {
+class PrinterDiscovery;
+} // namespace helix
+
 namespace helix::detect {
 std::string format_detect_verdict(const PrinterDetectionResult& result,
                                   const std::string& runner_up_preset);

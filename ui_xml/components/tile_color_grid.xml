@@ -5,12 +5,18 @@
      row_wrap of swatches, the last being "no colour". The colours and the ring
      come from tile_color_swatch_color_<i> and tile_color_selected, which
      tile_color::publish_palette() fills when a configure UI opens; the fixed
-     count matches the palette. Swatches are named tile_color_swatch_<i>. -->
+     count matches the palette. Swatches are named tile_color_swatch_<i>.
+     While the selected icon keeps its own colors (tile_color_icon_colors, from
+     tile_color::publish_icon) the swatches are disabled and a line under them
+     says why. -->
 <component>
   <api>
     <!-- Required: each host names its own click handler; the swatch index is its user_data. -->
     <prop name="swatch_callback" type="string"/>
   </api>
+  <styles>
+    <style name="swatch_off" opa="90"/>
+  </styles>
   <view name="tile_color_grid"
         extends="lv_obj" width="100%" height="content" flex_flow="row_wrap" style_pad_all="#space_xs"
         style_pad_gap="#swatch_grid_gap" scrollable="false">
@@ -18,7 +24,15 @@
       <color_swatch name="tile_color_swatch_${i}"
                     index="${i}" color_subject="tile_color_swatch_color_${i}" selected_subject="tile_color_selected"
                     callback="$swatch_callback" size="#swatch_grid_size" hit="#swatch_grid_gap_half"
-                    reach="#swatch_grid_ring_reach" ring="styles.grid_swatch_ring"/>
+                    reach="#swatch_grid_ring_reach" ring="styles.grid_swatch_ring">
+        <style name="swatch_off" selector="disabled"/>
+        <bind_state_if_eq subject="tile_color_icon_colors" state="disabled" ref_value="1"/>
+      </color_swatch>
     </repeat>
+    <text_small name="tile_color_icon_colors_hint"
+                width="100%" text="This icon keeps its own colors." style_text_color="#text_muted" long_mode="wrap"
+                hidden="true">
+      <bind_flag_if_eq subject="tile_color_icon_colors" flag="hidden" ref_value="0"/>
+    </text_small>
   </view>
 </component>

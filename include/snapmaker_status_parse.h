@@ -3,6 +3,7 @@
 #pragma once
 
 #include "json_fwd.h"
+#include "lane_translation.h"
 #include "snapmaker_print_preferences.h"
 
 #include <array>
@@ -32,9 +33,8 @@ struct ExtruderDelta {
     std::optional<int> switch_count;
     std::optional<int> retry_count;
     std::optional<int> error_count;
-    /// The fitted nozzle, which the firmware keeps outside the config.
-    std::optional<double> nozzle_diameter;         ///< mm
-    std::optional<std::string> nozzle_volume_type; ///< "standard" | "high_flow"
+    std::optional<double> nozzle_diameter;         ///< mm; only a finite, positive reading
+    std::optional<std::string> nozzle_volume_type; ///< "standard" or "high_flow"
 };
 
 /// Per-extruder tool state from Snapmaker custom Klipper fields
@@ -47,9 +47,9 @@ struct ExtruderToolState {
     int switch_count = 0;                             ///< Total tool changes for this extruder
     int retry_count = 0;                              ///< Tool change retries
     int error_count = 0;                              ///< Tool change errors
-    /// The fitted nozzle as the head reports it; unset until it has.
-    std::optional<double> nozzle_diameter;
-    std::optional<std::string> nozzle_volume_type;
+    std::optional<double> nozzle_diameter;            ///< fitted nozzle, mm; unset until reported
+    std::optional<std::string>
+        nozzle_volume_type; ///< "standard" or "high_flow"; unset until reported
 
     /// Overlays the fields @p delta carries; an omitted field keeps its value.
     void apply(const ExtruderDelta& delta);
@@ -98,11 +98,21 @@ struct FilamentDetectDelta {
 struct FeedChannelDelta {
     int lane = 0;
     std::optional<bool> filament_detected; ///< the port sensor
+    /// The sensor at the head's extruder: false means the head holds no filament.
+    std::optional<bool> filament_at_extruder;
     std::optional<std::string> channel_state;
     std::optional<std::string> channel_action_state;
     std::optional<std::string> channel_error;
     std::optional<bool> module_exist;
     std::optional<bool> disable_auto;
+};
+
+/// A head's `filament_color_multi` entry: the colour record the firmware's
+/// Auto-Replenish compares, field for field, when it looks for a replacement.
+struct ColorRecord {
+    std::vector<std::string> colors; ///< "RRGGBB" each, as the firmware spells it
+    int alpha = 0xFF;
+    int mode = 0;
 };
 
 /// The `print_task_config` object: the task manager's record of the print and
@@ -124,12 +134,19 @@ struct PrintTaskConfigDelta {
     std::array<std::optional<bool>, kToolCount> filament_official;
     /// Hex RGBA, as the firmware spells it; see rgb_from_rgba_hex.
     std::array<std::optional<std::string>, kToolCount> filament_color_rgba;
+    /// The full colour record; nullopt where an entry is missing or malformed.
+    std::array<std::optional<ColorRecord>, kToolCount> filament_color_multi;
 };
 
 /// The RGB a `filament_color_rgba` entry names (the lane-colour grammar: bare or
 /// `#`-prefixed hex, with or without an alpha byte), or nullopt when it names
 /// none.
 [[nodiscard]] std::optional<uint32_t> rgb_from_rgba_hex(const std::string& hex);
+
+/// The color a `filament_color_rgba` entry names, with its translucency: an
+/// alpha byte below FF (a tag's ALPHA, or one written back) is a translucent
+/// filament. nullopt when it names none.
+[[nodiscard]] std::optional<ams::ColorReading> color_from_rgba_hex(const std::string& hex);
 
 /// One per-tool runout sensor object: `filament_motion_sensor e{N}_filament`
 /// (the Snapmaker default) or the generic `filament_switch_sensor` form.

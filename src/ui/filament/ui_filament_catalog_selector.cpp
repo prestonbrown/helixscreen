@@ -85,8 +85,15 @@ void FilamentCatalogSelector::on_row_clicked_cb(lv_event_t* e) {
     auto* row = lv_event_get_current_target_obj(e);
     FilamentCatalogSelector* self = from_event(e);
     const char* id = row ? lv_obj_get_name(row) : nullptr;
-    if (self && id)
-        self->handle_row_selected(id);
+    if (!self || !id)
+        return;
+    self->handle_row_selected(id);
+    const auto* ef = self->highlighted();
+    if (ef && self->on_row_tapped_) {
+        // Copied: the host's handler may close the dialog this selector drives.
+        const RowTappedCallback tapped = self->on_row_tapped_;
+        tapped(*ef);
+    }
 }
 
 void FilamentCatalogSelector::on_row_edit_cb(lv_event_t* e) {
@@ -185,6 +192,10 @@ void FilamentCatalogSelector::set_selection_changed(SelectionChangedCallback cb)
     on_selection_changed_ = std::move(cb);
 }
 
+void FilamentCatalogSelector::set_row_tapped(RowTappedCallback cb) {
+    on_row_tapped_ = std::move(cb);
+}
+
 lv_obj_t* FilamentCatalogSelector::find_child(const char* name) const {
     return root_ ? lv_obj_find_by_name(root_, name) : nullptr;
 }
@@ -195,6 +206,10 @@ std::string FilamentCatalogSelector::current_vendor() const {
         return {};
     uint32_t sel = lv_dropdown_get_selected(dd);
     return sel < vendor_order_.size() ? vendor_order_[sel] : std::string{};
+}
+
+const std::string& FilamentCatalogSelector::favorites_vendor() {
+    return kFavoritesVendor;
 }
 
 bool FilamentCatalogSelector::is_favorites_vendor(const std::string& vendor) {
@@ -387,14 +402,7 @@ std::string FilamentCatalogSelector::family_of(const std::string& type) {
 }
 
 bool FilamentCatalogSelector::type_allowed(const std::string& type) const {
-    if (!allowed_types_)
-        return true;
-    // Case-insensitive match: a backend whitelist may spell a type differently
-    // than the catalog ("pla" vs "PLA").
-    const std::string type_lc = helix::text_io::to_lower(type);
-    return std::any_of(allowed_types_->begin(), allowed_types_->end(), [&](const std::string& a) {
-        return helix::text_io::to_lower(a) == type_lc;
-    });
+    return helix::printer::type_allowed(allowed_types_, type);
 }
 
 void FilamentCatalogSelector::sync_type_group_visibility() {
@@ -459,15 +467,14 @@ void FilamentCatalogSelector::populate_type_dropdown() {
     }
 
     if (families.empty()) {
-        // The vendor dropdown offers every live Spoolman vendor (6f3e5639f),
-        // but the bundled catalog carries only 21 brands. Picking one it has
-        // never heard of — "Ambrosia", "Likesilk", most of a real Spoolman
-        // library — matches no product, and this dropdown then rendered with
-        // ZERO rows, so the material could not be set at all (K2 Plus,
-        // 2026-08-24). A firmware whitelist already backfills the same hole for
-        // backends that publish one (8ff1c582d); CFS publishes none, so nothing
-        // caught it. Offer every family the catalog knows from any brand — the
-        // type is a property of the filament, not of who sold it.
+        // The vendor dropdown offers every live Spoolman vendor, but the bundled
+        // catalog carries only 21 brands. A vendor it has never heard of
+        // ("Ambrosia", "Likesilk", most of a real Spoolman library) matches no
+        // product, and this dropdown would have ZERO rows, so the material could
+        // not be set at all. A firmware whitelist backfills the same hole for
+        // backends that publish one; CFS publishes none. Offer every family the
+        // catalog knows from any brand: the type is a property of the filament,
+        // not of who sold it.
         for (const auto& type : catalog_.all_types()) {
             if (!type_allowed(type))
                 continue;

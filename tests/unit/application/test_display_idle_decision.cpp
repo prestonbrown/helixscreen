@@ -9,8 +9,10 @@
  * the rule the row pins.
  */
 
+#include "../../test_helpers/sample_checks.h"
 #include "display_idle_decision.h"
 
+#include <iterator>
 #include <vector>
 
 #include "../../catch_amalgamated.hpp"
@@ -192,6 +194,35 @@ TEST_CASE("decide_idle truth table", "[display][idle_decision]") {
                   i.preview_elapsed_ms = 0;
               }),
          IdleAction::Wake},
+        // --- A print starting ---
+        {"sleeping, idle, print started",
+         with(make(S, 999999, 60, 120), [](auto& i) { i.print_started = true; }), IdleAction::Wake},
+        {"dimmed, idle, print started",
+         with(make(D, 90000, 60, 120), [](auto& i) { i.print_started = true; }), IdleAction::Wake},
+        {"preview inside its grace, print started",
+         with(make(D, 100, 60, 120),
+              [](auto& i) {
+                  i.is_preview = true;
+                  i.preview_elapsed_ms = 0;
+                  i.print_started = true;
+              }),
+         IdleAction::Wake},
+        // --- HELIX_SCREENSAVER_NOW ---
+        {"awake, saver forced, startup activity",
+         with(make(A, 100, 0, 0), [](auto& i) { i.saver_forced = true; }), IdleAction::None},
+        {"awake, saver forced, past the activity window, no timeouts",
+         with(make(A, 500, 0, 0), [](auto& i) { i.saver_forced = true; }), IdleAction::StartSaver},
+        // The controller restarts the idle clock on every tick that inhibits sleep entry.
+        {"awake, saver forced while sleep entry is inhibited",
+         with(make(A, 0, 60, 120),
+              [](auto& i) {
+                  i.saver_forced = true;
+                  i.inhibit_entry = true;
+              }),
+         IdleAction::None},
+        {"awake, saver forced, sleep already due",
+         with(make(A, 999999, 60, 120), [](auto& i) { i.saver_forced = true; }),
+         IdleAction::StartSaver},
     };
 
     REQUIRE(rows.size() >= 40);
@@ -213,6 +244,7 @@ TEST_CASE("decide_idle: a remote viewer caps idle at dim", "[display][idle_decis
         const int timeouts[] = {0, 1, 30, 60, 120, 600};
         const uint32_t inactive[] = {0, 499, 1000, 30000, 60000, 120000, 600000, 3600000};
         int sleep_due_rows = 0;
+        helix::test::SampleChecks samples;
         for (IdleState st : {A, D}) {
             for (int dim_s : timeouts) {
                 for (int sleep_s : timeouts) {
@@ -228,12 +260,13 @@ TEST_CASE("decide_idle: a remote viewer caps idle at dim", "[display][idle_decis
                             const auto d = helix::decide_idle(viewed(in));
                             INFO("state " << static_cast<int>(st) << " dim " << dim_s << " sleep "
                                           << sleep_s << " inactive " << ms << " caps " << caps);
-                            CHECK(d.action != IdleAction::Sleep);
+                            SAMPLE_CHECK(samples, d.action != IdleAction::Sleep, caps);
                         }
                     }
                 }
             }
         }
+        samples.done(2 * std::size(timeouts) * std::size(timeouts) * std::size(inactive) * 4);
         // The sweep has to include ticks that sleep unviewed, or it proves nothing.
         REQUIRE(sleep_due_rows > 100);
     }
@@ -349,5 +382,63 @@ TEST_CASE("wake_should_auto_lock truth table", "[display][idle_decision]") {
         INFO(r.label);
         CHECK(helix::wake_should_auto_lock(r.sleeping, r.dimmed, r.preview, r.enabled, r.pin) ==
               r.want);
+    }
+}
+
+TEST_CASE("pointer_loss_ends_power_off truth table", "[display][idle_decision][2069]") {
+    using helix::SleepMechanism;
+    struct LossRow {
+        const char* label;
+        bool sleeping;
+        SleepMechanism mechanism;
+        bool want;
+    };
+    const LossRow rows[] = {
+        {"lost while the panel is powered off", true, SleepMechanism::PanelPowerOff, true},
+        {"lost under the overlay: the panel stays powered", true, SleepMechanism::SoftwareOverlay,
+         false},
+        {"lost under a hardware blank", true, SleepMechanism::HardwareBlank, false},
+        {"lost under host sleep", true, SleepMechanism::HostSleep, false},
+        {"lost while awake after a power-off sleep", false, SleepMechanism::PanelPowerOff, false},
+    };
+    for (const auto& r : rows) {
+        INFO(r.label);
+        CHECK(helix::pointer_loss_ends_power_off(r.sleeping, r.mechanism) == r.want);
+    }
+}
+
+TEST_CASE("DisconnectedHoldLapse: holds lapse after a continuous outage of the lapse time",
+          "[display][idle_decision][disconnected-hold-lapse]") {
+    using helix::kDisconnectedHoldLapseMs;
+    // Start near the top of the 32-bit clock so the outage spans a wrap.
+    const uint32_t t0 = UINT32_MAX - 1000U;
+    helix::DisconnectedHoldLapse lapse;
+
+    SECTION("connected, the holds apply however long it has been") {
+        CHECK(lapse.holds_apply(true, t0));
+        CHECK(lapse.holds_apply(true, t0 + 3U * kDisconnectedHoldLapseMs));
+    }
+    SECTION("9:59 into an outage they apply, at 10:00 they lapse") {
+        CHECK(lapse.holds_apply(false, t0));
+        CHECK(lapse.holds_apply(false, t0 + kDisconnectedHoldLapseMs - 1000U));
+        CHECK_FALSE(lapse.holds_apply(false, t0 + kDisconnectedHoldLapseMs));
+        CHECK_FALSE(lapse.holds_apply(false, t0 + 2U * kDisconnectedHoldLapseMs));
+    }
+    SECTION("an outage longer than the clock's wrap stays lapsed until a reconnect") {
+        CHECK(lapse.holds_apply(false, t0));
+        CHECK_FALSE(lapse.holds_apply(false, t0 + kDisconnectedHoldLapseMs));
+        // 2^32 ms after the outage began the clock reads t0 again.
+        CHECK_FALSE(lapse.holds_apply(false, t0));
+        CHECK_FALSE(lapse.holds_apply(false, t0 + 1000U));
+        CHECK(lapse.holds_apply(true, t0 + 2000U));
+    }
+    SECTION("a reconnect restores them and a later outage starts its own clock") {
+        CHECK(lapse.holds_apply(false, t0));
+        CHECK_FALSE(lapse.holds_apply(false, t0 + kDisconnectedHoldLapseMs));
+        CHECK(lapse.holds_apply(true, t0 + kDisconnectedHoldLapseMs + 1U));
+        const uint32_t t1 = t0 + 2U * kDisconnectedHoldLapseMs;
+        CHECK(lapse.holds_apply(false, t1));
+        CHECK(lapse.holds_apply(false, t1 + kDisconnectedHoldLapseMs - 1U));
+        CHECK_FALSE(lapse.holds_apply(false, t1 + kDisconnectedHoldLapseMs));
     }
 }

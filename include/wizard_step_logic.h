@@ -31,10 +31,10 @@ inline constexpr const char* kWizardPresetProvisional = "preset_provisional";
 /// A preset seeded before the wizard ever ran (install-time detection, factory
 /// image) is authoritative immediately — that fast path is the whole point of
 /// shipping presets. A preset written *by* the printer-identify step is only
-/// provisional until the run finishes: the marker alone made an interrupted
-/// wizard (crash, power cut, user quits) come back with identify, every
-/// hardware picker and the summary gone, locking the user to a pick they never
-/// confirmed and offering no in-app way back.
+/// provisional until the run finishes. The marker alone must not collapse the
+/// steps: an interrupted wizard (crash, power cut, user quits) would otherwise
+/// come back without identify, every hardware picker and the summary, locking
+/// the user to a pick they never confirmed, with no in-app way back.
 ///
 /// Within the same process the preset stays authoritative, so the existing
 /// in-run "preset applied during identify cleanup → collapse the rest"
@@ -58,20 +58,20 @@ void wizard_reset_preset_session_state();
 
 /// Config key (appended to Config::df()) recording that this printer's wizard
 /// finished without ever reaching Klipper, so the hardware pickers had nothing
-/// to offer and hardware/expected was never populated.
+/// to offer and the hardware inventory was never recorded.
 ///
 /// Per-printer from the start, alongside `preset` and kWizardPresetProvisional.
 /// A root-level flag would make a second printer inherit — or clear — the first
 /// one's debt (#1162 for the preset marker; the same trap).
 inline constexpr const char* kWizardHardwareSetupDeferred = "hardware_setup_deferred";
 
-/// Whether a finishing wizard run owes its expected-hardware snapshot to a
+/// Whether a finishing wizard run owes its hardware inventory record to a
 /// later boot.
 ///
 /// Finishing setup while Klipper is in `error` is allowed, since otherwise
 /// that state is an inescapable dead end. But discovery never ran, so the
 /// heater/fan/LED/sensor pickers had empty lists and the user selected
-/// nothing. Committing that as the expected-hardware
+/// nothing. Committing that as the hardware inventory
 /// snapshot makes the first boot where Klipper does come up report every fan,
 /// filament sensor and LED as newly appeared (#1160).
 ///
@@ -102,12 +102,10 @@ bool wizard_hardware_setup_deferred(Config* config);
 /// @return true if a debt was present and cleared
 bool wizard_clear_hardware_setup_deferred(Config* config);
 
-// ============================================================================
 // Id-based pure navigation over the step registry. Operates on a vector of
 // {StepId, skipped} entries — the registry-driven representation. No LVGL;
 // fully testable. This is the sole navigation API; the wizard and tests both
 // drive it.
-// ============================================================================
 
 namespace wizard {
 enum class StepId;

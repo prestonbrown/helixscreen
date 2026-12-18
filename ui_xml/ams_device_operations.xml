@@ -5,13 +5,26 @@
 <!-- Quick Actions, system info, and progressive disclosure sections -->
 <component>
   <view name="ams_device_operations"
-        extends="overlay_panel" title="Multi-Filament System Management" bg_color="#screen_bg">
+        extends="overlay_panel" z_offset_save_subject="" title="Multi-Filament System Management" bg_color="#screen_bg">
     <!-- Content Area (scrollable) -->
-    <lv_obj name="overlay_content"
-            width="100%" flex_grow="1" style_pad_all="#space_md" scrollable="true" flex_flow="column"
-            style_pad_gap="#space_md">
+    <overlay_panel-overlay_content style_pad_all="#space_md"
+                                   scrollable="true" flex_flow="column" style_pad_gap="#space_md">
       <!-- System info line (e.g. "System: AFC · v1.2.3") -->
       <text_muted name="system_info_label" width="100%" bind_text="ams_device_ops_system_info"/>
+      <!-- The nozzle size of each head lives with the machine's other toolhead settings -->
+      <setting_group name="toolhead_settings_group">
+        <setting_action_row name="row_toolhead_settings"
+                            label="Toolhead settings" icon="nozzle" bind_description="toolhead_settings_summary"
+                            description_min_bp="0" callback="on_ams_device_ops_toolhead_settings"/>
+      </setting_group>
+      <!-- The filament path's sensors: their count, how many are off, amber when one contradicts the path -->
+      <setting_group name="path_sensors_group">
+        <bind_flag_if cond="ams_path_sensor_count eq 0" flag="hidden"/>
+        <setting_action_row name="row_path_sensors"
+                            label="Sensors" icon="filament_sensor" bind_description="ams_path_sensors_summary"
+                            status_alert="ams_path_sensor_conflict" description_min_bp="0"
+                            callback="on_ams_device_ops_path_sensors"/>
+      </setting_group>
       <!-- ================================================================== -->
       <!-- Card 1: Quick Actions & Behavior                                    -->
       <!-- ================================================================== -->
@@ -80,7 +93,12 @@
                 <text_small text="Controlled by hardware sensor"/>
               </lv_obj>
             </lv_obj>
-            <status_pill name="bypass_status_pill" text="Inactive" variant="muted"/>
+            <status_pill name="bypass_active_pill" text="Active" variant="success">
+              <bind_flag_if_eq subject="ams_bypass_active" flag="hidden" ref_value="0"/>
+            </status_pill>
+            <status_pill name="bypass_inactive_pill" text="Inactive" variant="muted">
+              <bind_flag_if_eq subject="ams_bypass_active" flag="hidden" ref_value="1"/>
+            </status_pill>
           </lv_obj>
         </lv_obj>
         <!-- Auto-Heat Info Row (shown when supported) -->
@@ -124,8 +142,8 @@
           <bind_flag_if cond="ams_device_ops_tags_name_spools and printer_has_spoolman" flag="hidden" invert="true"/>
         </setting_toggle_row>
         <!-- Offer the bypass controls on a machine whose firmware reports none.
-             Shown only while the firmware says no, so it stays available for the
-             user to switch back off. Happy Hare defaults [mmu_machine] has_bypass
+             Shown only while the firmware says no and the system could act on
+             a yes, so it stays available for the user to switch back off. Happy Hare defaults [mmu_machine] has_bypass
              to 0 for mmu_vendor "Other" (a Qidi Box reports exactly that), yet
              its select_bypass() never checks the flag — MMU_SELECT_BYPASS
              deselects the gear steppers and reports gate -2 either way. -->
@@ -133,7 +151,7 @@
                             label="Enable Bypass Controls" icon="source_branch"
                             description="Firmware reports no bypass. Enable if you feed filament straight to the extruder"
                             subject="ams_force_bypass_controls" callback="on_ams_force_bypass_controls_toggled">
-          <bind_flag_if_eq subject="ams_device_ops_fw_supports_bypass" flag="hidden" ref_value="1"/>
+          <bind_flag_if_eq subject="ams_device_ops_bypass_override_offered" flag="hidden" ref_value="0"/>
         </setting_toggle_row>
         <!-- Endless Spool on/off, for every backend whose firmware takes the
              switch. Checked follows the backend's reported state, not the tap. -->
@@ -143,6 +161,13 @@
                             callback="on_ams_endless_spool_toggled">
           <bind_flag_if_eq subject="ams_endless_spool_switchable" flag="hidden" ref_value="0"/>
         </setting_toggle_row>
+        <!-- The whole tool map and Endless Spool backups, edited as one draft
+             (AmsToolMapOverlay), where the backend lets either be changed. -->
+        <setting_action_row name="row_tool_map"
+                            label="Tool Map" icon="swap_horizontal" description="Remap tools and Endless Spool backups"
+                            callback="on_ams_tool_map_clicked">
+          <bind_flag_if_eq subject="ams_device_ops_can_edit_tool_map" flag="hidden" ref_value="0"/>
+        </setting_action_row>
         <!-- Reset Endless Spool failover (shown only on backends whose
              endless-spool mapping the UI may write — AFC per-slot edges,
              single-unit Happy Hare groups, and the mock. Read-only systems
@@ -182,6 +207,65 @@
         </lv_obj>
       </ui_card>
       <!-- ================================================================== -->
+      <!-- Unit Type: the drawing a unit is shown as, for units that report   -->
+      <!-- nothing that identifies them. Automatic keeps detection; the pick   -->
+      <!-- changes only the drawing, never how the system is driven. Hidden   -->
+      <!-- when no unit has a drawing to pick (builds without unit art).       -->
+      <!-- ================================================================== -->
+      <ui_card name="unit_type_card"
+               width="100%" height="content" style_radius="#border_radius" style_pad_all="#space_sm" flex_flow="column"
+               style_pad_gap="0">
+        <bind_flag_if_eq subject="ams_unit_type_available" flag="hidden" ref_value="0"/>
+        <setting_row name="row_unit_type_unit" label="Unit" icon="view_grid" description="The unit whose drawing to set">
+          <bind_flag_if_eq subject="ams_unit_type_many_units" flag="hidden" ref_value="0"/>
+          <lv_dropdown name="unit_dropdown"
+                       width="40%" height="content" style_min_height="#touch_target_min" style_radius="#border_radius"
+                       bind_options="ams_unit_type_units" bind_value="ams_unit_type_unit">
+            <event_cb trigger="value_changed" callback="on_ams_unit_type_unit_changed"/>
+          </lv_dropdown>
+        </setting_row>
+        <setting_row name="row_unit_type"
+                     label="Unit Type" icon="image_area"
+                     description="The drawing shown for this unit. Automatic uses what the system reports">
+          <lv_dropdown name="unit_type_dropdown"
+                       width="40%" height="content" style_min_height="#touch_target_min" style_radius="#border_radius"
+                       bind_options="ams_unit_type_options" bind_value="ams_unit_type_selected">
+            <event_cb trigger="value_changed" callback="on_ams_unit_type_changed"/>
+          </lv_dropdown>
+        </setting_row>
+        <!-- Colors: the colors a printed unit was printed in. Shown only when the unit's
+             drawing bakes color regions; Original keeps the drawing's own colors. -->
+        <lv_obj name="unit_colors_rows"
+                width="100%" height="content" style_pad_all="0" style_pad_gap="0" style_bg_opa="0"
+                style_border_width="0" flex_flow="column" scrollable="false">
+          <bind_flag_if_eq subject="ams_unit_colors_available" flag="hidden" ref_value="0"/>
+          <setting_row name="row_unit_colors"
+                       label="Colors" icon="palette" description="The colors this unit was printed in">
+            <lv_dropdown name="unit_colors_dropdown"
+                         width="40%" height="content" style_min_height="#touch_target_min" style_radius="#border_radius"
+                         bind_options="ams_unit_colors_options" bind_value="ams_unit_colors_option">
+              <event_cb trigger="value_changed" callback="on_ams_unit_colors_changed"/>
+            </lv_dropdown>
+          </setting_row>
+          <setting_row name="row_unit_color_main" label="Frame" description="The frame, posts and rails">
+            <bind_flag_if_eq subject="ams_unit_color_main_drawn" flag="hidden" ref_value="0"/>
+            <color_swatch name="unit_color_main_swatch"
+                          index="0" color_subject="ams_unit_color_main" callback="on_ams_unit_color_clicked"/>
+          </setting_row>
+          <setting_row name="row_unit_color_accent" label="Accents" description="Drive blocks and trim">
+            <bind_flag_if_eq subject="ams_unit_color_accent_drawn" flag="hidden" ref_value="0"/>
+            <color_swatch name="unit_color_accent_swatch"
+                          index="1" color_subject="ams_unit_color_accent" callback="on_ams_unit_color_clicked"/>
+          </setting_row>
+          <setting_row name="row_unit_color_panels"
+                       label="Panels and Corners" description="Honeycomb panels, corner blocks and trays">
+            <bind_flag_if_eq subject="ams_unit_color_panels_drawn" flag="hidden" ref_value="0"/>
+            <color_swatch name="unit_color_panels_swatch"
+                          index="2" color_subject="ams_unit_color_panels" callback="on_ams_unit_color_clicked"/>
+          </setting_row>
+        </lv_obj>
+      </ui_card>
+      <!-- ================================================================== -->
       <!-- Section List (progressive disclosure — rows push detail overlays) -->
       <!-- ================================================================== -->
       <ui_card name="sections_card"
@@ -193,6 +277,13 @@
                 width="100%" height="content" style_pad_all="0" flex_flow="column" style_pad_gap="0" scrollable="false">
           <!-- Section rows added dynamically: icon + label + chevron -->
         </lv_obj>
+        <!-- Lifetime statistics and maintenance counters, for a system that keeps them -->
+        <setting_action_row name="row_ams_statistics"
+                            label="Statistics" icon="chart_line" description="Swaps, slot health and service counters"
+                            callback="on_ams_statistics_clicked" badge="ams_device_ops_counters_over_text"
+                            badge_count="ams_device_ops_counters_over" badge_variant="danger">
+          <bind_flag_if_eq subject="ams_device_ops_has_statistics" flag="hidden" ref_value="0"/>
+        </setting_action_row>
       </ui_card>
       <!-- ================================================================== -->
       <!-- No Backend Message (shown when no AMS connected)                   -->
@@ -205,6 +296,6 @@
         <text_muted name="no_backend_text"
                     width="100%" text="No Multi-Filament System connected." style_text_align="center"/>
       </ui_card>
-    </lv_obj>
+    </overlay_panel-overlay_content>
   </view>
 </component>

@@ -12,7 +12,6 @@
 #include "ui_icon_picker.h"
 #include "ui_temperature_utils.h"
 #include "ui_text.h"
-#include "ui_text_entry_modal.h"
 #include "ui_utils.h"
 
 #include "app_globals.h"
@@ -20,14 +19,15 @@
 #include "core/subject.h"
 #include "core/temp_unit_subject.h"
 #include "core/temperature_units.h"
-#include "core/text_io.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "helix/xml/indexed_subject_pool.h"
 #include "helix_psram_attr.h"
+#include "json_utils.h"
 #include "lvgl.h"
 #include "panel_widget_manager.h"
 #include "panel_widget_registry.h"
 #include "printer_state.h"
+#include "src/ui/panel_widgets/unit_override.h"
 #include "temperature_controller.h"
 #include "temperature_sensor_manager.h"
 #include "theme_manager.h"
@@ -62,7 +62,7 @@ void register_thermistor_widget() {
 } // namespace helix
 
 using namespace helix;
-using helix::ui::temperature::deci_to_degrees_f;
+using helix::temperature_rules::deci_to_degrees_f;
 
 /// Strip redundant " Temperature" suffix — the widget context already implies it
 /// "Chamber Temperature" -> "Chamber", "Chamber Temperature (BME280)" -> "Chamber (BME280)".
@@ -92,12 +92,6 @@ static constexpr const char* kDefaultIcon = "thermometer";
 
 /// The widest unit a reading carries with no override, for sizing the tile.
 constexpr const char* kDefaultUnit = "\u00B0C";
-constexpr const char* kUnitOverrideKey = "unit_override";
-/// Longest unit text the dialog accepts, in characters.
-constexpr uint32_t kMaxUnitChars = 8;
-/// Longest unit text stored, in bytes: kMaxUnitChars of four-byte UTF-8, and
-/// within the subject buffers that draw it.
-constexpr size_t kMaxUnitBytes = kMaxUnitChars * 4;
 
 /// What the tile measures: its widest reading, carrying @p unit.
 helix::TileSizing::Content sizing_content(const std::string& unit) {
@@ -225,7 +219,7 @@ void thermistor_widget_init_subjects() {
 } // namespace helix
 
 ThermistorWidget::ThermistorWidget(const std::string& instance_id)
-    : TiledPanelWidget(instance_id, sizing_content(kDefaultUnit)), instance_id_(instance_id),
+    : TiledPanelWidget(instance_id, sizing_content(kDefaultUnit)),
       page_prefix_(instance_id + "_thermistor_page"),
       page_temp_(std::make_unique<IndexedSubjectPool>(
           page_prefix_.c_str(), IndexedSubjectPool::Type::String, 48, "_temp")),
@@ -271,14 +265,12 @@ void ThermistorWidget::attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) {
 }
 
 void ThermistorWidget::attach_single() {
-    // Apply custom icon
     lv_obj_t* icon_obj = lv_obj_find_by_name(widget_obj_, "thermistor_icon");
     if (icon_obj) {
-        const char* icon = icon_name_.empty() ? kDefaultIcon : icon_name_.c_str();
+        const char* icon = helix::ui::icon::drawable_or(icon_name_.c_str(), kDefaultIcon);
         helix::ui::icon::set_source(icon_obj, icon);
     }
 
-    // If no sensor saved (set_config provided none), auto-select first available
     if (selected_sensor_.empty()) {
         auto& tsm = helix::sensors::TemperatureSensorManager::instance();
         auto sensors = tsm.get_sensors_sorted();
@@ -363,10 +355,8 @@ void ThermistorWidget::bind_carousel_sensors() {
 
     auto& tsm = helix::sensors::TemperatureSensorManager::instance();
 
-    // Determine which sensors to show
     std::vector<std::string> display_sensors;
     if (sensors_.empty()) {
-        // Show all available sensors
         for (const auto& s : tsm.get_sensors_sorted()) {
             display_sensors.push_back(s.klipper_name);
         }
@@ -383,7 +373,6 @@ void ThermistorWidget::bind_carousel_sensors() {
     auto token = lifetime_.token();
 
     for (const auto& klipper_name : display_sensors) {
-        // Resolve display name
         std::string display_name = klipper_name;
         for (const auto& s : tsm.get_sensors_sorted()) {
             if (s.klipper_name == klipper_name) {
@@ -422,7 +411,7 @@ void ThermistorWidget::bind_carousel_sensors() {
         }
 
         const std::string index_text = std::to_string(page_idx);
-        const char* icon_src = icon_name_.empty() ? kDefaultIcon : icon_name_.c_str();
+        const char* icon_src = helix::ui::icon::drawable_or(icon_name_.c_str(), kDefaultIcon);
         const char* page_attrs[] = {
             "prefix", page_prefix_.c_str(), "index", index_text.c_str(), "icon", icon_src, nullptr};
         // DECLARATIVE_OK: ui_carousel_add_item() owns its pages' scroll container and indicators,
@@ -481,6 +470,7 @@ void ThermistorWidget::forget_tile_widgets() {
 }
 
 void ThermistorWidget::handle_clicked() {
+    record_interaction();
     if (is_carousel_mode()) {
         spdlog::info("[ThermistorWidget] Clicked carousel - showing configure picker");
         show_configure_picker();
@@ -608,30 +598,27 @@ void ThermistorWidget::select_icon(const std::string& name) {
     lv_obj_t* icon_obj =
         widget_obj_ ? lv_obj_find_by_name(widget_obj_, "thermistor_icon") : nullptr;
     if (icon_obj) {
-        const char* effective = icon_name_.empty() ? kDefaultIcon : icon_name_.c_str();
+        const char* effective = helix::ui::icon::drawable_or(icon_name_.c_str(), kDefaultIcon);
         helix::ui::icon::set_source(icon_obj, effective);
     }
 
     // Move the selection ring if the grid that raised this is still on screen
     configure_picker_.refresh_icon_highlights();
 
-    spdlog::info("[ThermistorWidget] {} selected icon: {}", instance_id_,
+    spdlog::info("[ThermistorWidget] {} selected icon: {}", id(),
                  icon_name_.empty() ? "thermometer (default)" : icon_name_);
 }
 
 std::string ThermistorWidget::unit_text(const std::optional<std::string>& unit_override) {
-    return unit_override ? *unit_override : std::string(helix::units::display_temp_symbol());
+    return unit_override::resolve(unit_override, helix::units::display_temp_symbol());
 }
 
 void ThermistorWidget::set_unit_override(std::optional<std::string> unit) {
-    if (unit) {
-        unit = std::string(text_io::utf8_prefix(*unit, kMaxUnitBytes));
-    }
-    unit_override_ = std::move(unit);
+    unit_override_ = unit_override::clamp(std::move(unit));
     save_config();
     apply_unit();
     configure_picker_.fill_unit_row();
-    spdlog::info("[ThermistorWidget] {} unit: {}", instance_id_,
+    spdlog::info("[ThermistorWidget] {} unit: {}", id(),
                  unit_override_ ? "\"" + *unit_override_ + "\"" : std::string("default"));
 }
 
@@ -652,27 +639,9 @@ void ThermistorWidget::apply_unit() {
 void ThermistorWidget::show_unit_entry(ThermistorWidget* self, LifetimeToken token,
                                        std::string panel, std::string instance_id,
                                        std::string initial) {
-    helix::ui::TextEntryModal::Config entry;
-    entry.title = lv_tr("Unit text");
-    entry.initial = std::move(initial);
-    entry.placeholder = lv_tr("Leave empty for no unit");
-    entry.accept_text = lv_tr("Save");
-    entry.max_length = kMaxUnitChars;
-    // A rebuild retires the token; the edit then goes straight to the stored
-    // config and the rebuilt tile reads it from there.
-    entry.on_accept = [self, token, panel = std::move(panel),
-                       id = std::move(instance_id)](const std::string& text) {
-        if (!token.expired()) { // L081_OK: on_accept runs on the UI thread, from the OK button
-            self->set_unit_override(text);
-            return;
-        }
-        auto& mgr = PanelWidgetManager::instance();
-        nlohmann::json config = mgr.get_widget_config(panel).get_widget_config(id);
-        config[kUnitOverrideKey] = std::string(text_io::utf8_prefix(text, kMaxUnitBytes));
-        mgr.get_widget_config(panel).set_widget_config(id, config);
-        mgr.notify_config_changed(panel);
-    };
-    helix::ui::TextEntryModal::show_owned(std::move(entry));
+    unit_override::show_entry([self](const std::string& text) { self->set_unit_override(text); },
+                              std::move(token), std::move(panel), std::move(instance_id),
+                              std::move(initial));
 }
 
 void ThermistorWidget::on_temp_changed(int decidegrees) {
@@ -703,29 +672,22 @@ void ThermistorWidget::update_display() {
 void ThermistorWidget::set_config(const nlohmann::json& config) {
     config_ = config;
 
-    // Read icon
-    if (config.contains("icon") && config["icon"].is_string()) {
-        icon_name_ = config["icon"].get<std::string>();
-    }
+    icon_name_ = json_util::read_field<std::string>(config, "icon").value_or(icon_name_);
 
-    unit_override_.reset();
-    if (config.contains(kUnitOverrideKey) && config[kUnitOverrideKey].is_string()) {
-        unit_override_ = std::string(
-            text_io::utf8_prefix(config[kUnitOverrideKey].get<std::string>(), kMaxUnitBytes));
-    }
+    unit_override_ = unit_override::from_config(config);
     apply_unit();
 
     // Migrate old format: {"sensor": "x"} -> sensors_ vector
-    if (config.contains("sensor") && config["sensor"].is_string()) {
-        selected_sensor_ = config["sensor"].get<std::string>();
+    if (auto sensor = json_util::read_field<std::string>(config, "sensor")) {
+        selected_sensor_ = *sensor;
         sensors_ = {selected_sensor_};
         resolve_display_name();
         spdlog::debug("[ThermistorWidget] Config: sensor={}", selected_sensor_);
     }
     // New format: {"sensors": [...], "display_mode": "carousel"}
-    if (config.contains("sensors") && config["sensors"].is_array()) {
+    if (const nlohmann::json* sensors = json_util::find_array(config, "sensors")) {
         sensors_.clear();
-        for (const auto& s : config["sensors"]) {
+        for (const auto& s : *sensors) {
             if (s.is_string()) {
                 sensors_.push_back(s.get<std::string>());
             }
@@ -754,10 +716,7 @@ bool ThermistorWidget::on_edit_configure() {
 }
 
 bool ThermistorWidget::is_carousel_mode() const {
-    if (config_.contains("display_mode") && config_["display_mode"].is_string()) {
-        return config_["display_mode"].get<std::string>() == "carousel";
-    }
-    return false;
+    return json_util::read_field<std::string>(config_, "display_mode") == "carousel";
 }
 
 void ThermistorWidget::save_config() {
@@ -773,11 +732,7 @@ void ThermistorWidget::save_config() {
     } else {
         config.erase("icon");
     }
-    if (unit_override_) {
-        config[kUnitOverrideKey] = *unit_override_;
-    } else {
-        config.erase(kUnitOverrideKey);
-    }
+    unit_override::to_config(config, unit_override_);
     config_ = config;
     save_widget_config(config);
     spdlog::debug("[ThermistorWidget] Saved config: {} sensors, mode={} icon={}", sensors_.size(),
@@ -871,7 +826,8 @@ void ThermistorWidget::ConfigurePicker::fill_rows() {
 
 void ThermistorWidget::ConfigurePicker::fill_unit_row() {
     const auto& unit = owner_.unit_override_;
-    const std::string shown = unit && unit->empty() ? std::string(lv_tr("None")) : unit_text(unit);
+    const std::string shown =
+        unit_override::unit_row_value(unit, helix::units::display_temp_symbol());
     lv_subject_set_string(&s_cfg_unit_subject, shown.c_str());
     lv_subject_set_int(&s_cfg_unit_custom_subject, unit ? 1 : 0);
 }
@@ -884,7 +840,7 @@ void ThermistorWidget::ConfigurePicker::edit_unit() {
     ThermistorWidget* owner = &owner_;
     LifetimeToken token = owner_.lifetime_.token();
     std::string panel = owner_.panel_id();
-    std::string id = owner_.instance_id_;
+    std::string id = owner_.id();
     std::string initial = unit_text(owner_.unit_override_);
     commit();
     show_unit_entry(owner, std::move(token), std::move(panel), std::move(id), std::move(initial));
@@ -915,14 +871,12 @@ void ThermistorWidget::ConfigurePicker::on_created(lv_obj_t* backdrop) {
     // Icon picker section - the divider above it comes from the XML
     lv_obj_t* context_menu = card();
     if (context_menu) {
-        // Icon section title
         lv_obj_t* icon_title = lv_label_create(context_menu);
         lv_label_set_text(icon_title, lv_tr("Icon"));
         lv_obj_set_style_text_font(icon_title, lv_font_get_default(), 0);
         lv_obj_set_style_text_color(icon_title, theme_manager_get_color("text"), 0);
         lv_obj_set_width(icon_title, LV_PCT(100));
 
-        // Icon grid (wrap flow)
         lv_obj_t* icon_grid = lv_obj_create(context_menu);
         lv_obj_set_name(icon_grid, "thermistor_icon_grid");
         lv_obj_set_width(icon_grid, LV_PCT(100));
@@ -988,7 +942,6 @@ void ThermistorWidget::apply_sensor_selection(const std::vector<std::string>& se
 
     sensors_ = selected;
 
-    // Auto-detect mode: multiple sensors → carousel, single → single
     bool was_carousel = is_carousel_mode();
     bool want_carousel = sensors_.size() > 1;
     if (want_carousel) {
@@ -1083,11 +1036,11 @@ void ThermistorWidget::show_page_temp(size_t page, int decidegrees) {
     char number[16];
     // An override is text only: the reading shows as the sensor reports it.
     if (unit_override_) {
-        helix::ui::temperature::format_number_compact(deci_to_degrees_f(decidegrees), number,
-                                                      sizeof(number));
+        helix::temperature_rules::format_number_compact(deci_to_degrees_f(decidegrees), number,
+                                                        sizeof(number));
     } else {
-        helix::ui::temperature::format_temp_number(deci_to_degrees_f(decidegrees), number,
-                                                   sizeof(number));
+        helix::temperature_rules::format_temp_number(deci_to_degrees_f(decidegrees), number,
+                                                     sizeof(number));
     }
     page_temp_->set_string(page, number + unit_text(unit_override_));
     if (page < page_deci_.size()) {

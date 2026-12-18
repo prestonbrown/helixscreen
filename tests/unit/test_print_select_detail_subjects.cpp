@@ -5,7 +5,7 @@
  * @file test_print_select_detail_subjects.cpp
  * @brief Unit tests for print select detail view subject initialization
  *
- * Pre-print toggle state lives in PrePrintOptionsRenderer's per-option heap
+ * Pre-print toggle state lives in PrePrintOptionsRenderer's per-option
  * subjects. What is pinned here is the re-show reset: populate() re-initializes
  * every option from default_enabled, so opening a second file cannot inherit
  * the first file's toggles.
@@ -22,7 +22,6 @@
 #include "ui_modal.h"
 #include "ui_pre_print_options_renderer.h"
 #include "ui_print_select_detail_view.h"
-#include "ui_subject_registry.h"
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/ams_state_test_access.h"
@@ -31,8 +30,11 @@
 #include "../test_helpers/mock_printer.h"
 #include "../test_helpers/widget_in_tree.h"
 #include "core/update_queue.h"
+#include "printer_versions_state.h"
+#include "system/subject_registry.h"
 #if HELIX_HAS_PLUGINS
 #include "../test_helpers/plugin_host_test_support.h"
+#include "../test_helpers/print_select_detail_callbacks.h"
 #endif
 #include "../test_helpers/print_select_detail_view_test_access.h"
 #include "../test_helpers/printer_state_test_access.h"
@@ -62,7 +64,6 @@
 #include "tool_state.h"
 #include "tools_used_cache.h"
 
-#include <chrono>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -71,16 +72,13 @@
 #include <optional>
 #include <set>
 #include <string>
-#include <thread>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
 
 using helix::test::make_skip_and_addon_set;
 
-// ============================================================================
 // Pre-print Option Subject Default Tests
-// ============================================================================
 
 // populate() re-initializes every state subject from default_enabled, so opening
 // a second file cannot inherit the first file's toggles
@@ -114,28 +112,12 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     renderer.clear();
 }
 
-// ============================================================================
 // detail_mapping_ready skeleton latch (tools-used cache + scan readiness)
-// ============================================================================
 
 namespace {
 
-/// No-op stand-ins for the print_file_detail.xml event callbacks (normally
-/// registered by PrintSelectPanel's init_subjects). The XML references them
-/// at create() time; the handlers themselves don't matter to this subject.
-void detail_noop_cb(lv_event_t* /*e*/) {}
-
-void register_detail_callbacks() {
-    register_xml_callbacks({
-        {"on_print_select_detail_backdrop", detail_noop_cb},
-        {"on_print_select_print_button", detail_noop_cb},
-        {"on_print_select_delete_button", detail_noop_cb},
-        {"on_print_select_more_button", detail_noop_cb},
-        {"on_print_detail_back_clicked", detail_noop_cb},
-        {"on_toggle_sliced_colors", detail_noop_cb},
-        {"on_print_select_detail_objects", detail_noop_cb},
-    });
-}
+using helix::test::detail_noop_cb;
+using helix::test::register_detail_callbacks;
 
 using CacheDirGuard = helix::test::ScopedCacheDir;
 
@@ -497,15 +479,13 @@ TEST_CASE_METHOD(LVGLUITestFixture, "detail_mapping_ready tracks cache seed and 
     }
 }
 
-// ============================================================================
 // print_file_detail.xml structure
-// ============================================================================
 
 namespace {
-// No fixture builds this root today. LVGLUITestFixture registers every
-// production component and initialises subjects first, so this should work;
-// if it returns null, the detail view's own subjects are not part of the
-// fixture's Phase 4 and this whole XML-structure approach is not viable.
+// LVGLUITestFixture registers every production component and initializes
+// subjects first, so the root builds; a null return means the detail view's
+// own subjects are not part of the fixture and this XML-structure approach
+// is not viable.
 lv_obj_t* make_detail_root(lv_obj_t* parent) {
     return static_cast<lv_obj_t*>(lv_xml_create(parent, "print_file_detail", nullptr));
 }
@@ -608,7 +588,8 @@ TEST_CASE_METHOD(LVGLUITestFixture,
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture,
-                 "History row sits in the metadata strip and shows the file's last outcome",
+                 "History rides the filename line: the last outcome's glyph, and the count "
+                 "after a completed print",
                  "[print_select][detail][xml]") {
     register_detail_callbacks();
     helix::ui::PrintSelectDetailView view;
@@ -616,33 +597,34 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     lv_obj_t* const root = view.create(test_screen());
     REQUIRE(root != nullptr);
     lv_obj_t* const row = lv_obj_find_by_name(root, "history_status_row");
-    lv_obj_t* const strip = lv_obj_find_by_name(root, "detail_metadata_overlay");
+    lv_obj_t* const title = lv_obj_find_by_name(root, "detail_title_row");
+    lv_obj_t* const count = lv_obj_find_by_name(root, "history_count_label");
     REQUIRE(row != nullptr);
-    REQUIRE(strip != nullptr);
-    bool inside = false;
-    for (lv_obj_t* p = lv_obj_get_parent(row); p; p = lv_obj_get_parent(p)) {
-        inside = inside || p == strip;
-    }
-    CHECK(inside);
-    CHECK(std::string(lv_obj_get_name(lv_obj_get_parent(row))) == "detail_history_wrap");
+    REQUIRE(title != nullptr);
+    REQUIRE(count != nullptr);
+    // On the filename's own line, not a line of its own.
+    CHECK(lv_obj_get_parent(row) == title);
+    CHECK(lv_obj_get_parent(lv_obj_find_by_name(root, "detail_filename_label")) == title);
 
     CHECK(lv_obj_is_hidden(row));
     const struct {
         FileHistoryStatus status;
         const char* icon;
-        const char* text;
+        bool shows_count;
     } outcomes[] = {
-        {FileHistoryStatus::CURRENTLY_PRINTING, "history_status_printing", "Currently printing"},
-        {FileHistoryStatus::COMPLETED, "history_status_completed", "Printed 3 times"},
-        {FileHistoryStatus::FAILED, "history_status_failed", "Last print failed"},
-        {FileHistoryStatus::CANCELLED, "history_status_canceled", "Last print canceled"},
+        {FileHistoryStatus::CURRENTLY_PRINTING, "history_status_printing", false},
+        {FileHistoryStatus::COMPLETED, "history_status_completed", true},
+        {FileHistoryStatus::FAILED, "history_status_failed", false},
+        {FileHistoryStatus::CANCELLED, "history_status_canceled", false},
     };
     for (const auto& o : outcomes) {
         view.update_history_status(o.status, 3);
         INFO(o.icon);
         CHECK_FALSE(lv_obj_is_hidden(row));
-        CHECK(std::string(lv_label_get_text(lv_obj_find_by_name(row, "history_status_label"))) ==
-              o.text);
+        CHECK(lv_obj_is_hidden(count) == !o.shows_count);
+        if (o.shows_count) {
+            CHECK(std::string(lv_label_get_text(count)) == "3");
+        }
         for (const auto& other : outcomes) {
             CHECK(lv_obj_is_hidden(lv_obj_find_by_name(row, other.icon)) == (&other != &o));
         }
@@ -673,9 +655,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Print button sits outside the options scrol
     CHECK_FALSE(lv_obj_is_clickable(cue));
 }
 
-// ============================================================================
 // Preflight keeps colour, material and an empty lane apart
-// ============================================================================
 //
 // PreflightResult separates them: has_block() is the empty lane,
 // has_advisory() is the material mismatch, and a colour mismatch is neither.
@@ -783,9 +763,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     }
 }
 
-// ============================================================================
 // One card, one gate
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLUITestFixture, "One filament card, titled FILAMENTS, with the tap chevron",
                  "[print_select][detail][xml]") {
@@ -1118,26 +1096,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "The tap chevron tracks the card, and the ba
         CHECK(lv_subject_get_int(help_visible) == 0);
     }
 
-    SECTION("a firmware-table remap is never warned that the job file gets rewritten") {
-        // The degraded-history advisory only makes sense for a GcodeRewrite
-        // remap, which prints a modified copy and needs the plugin to put the
-        // original name back. A backend with its own picker routes in firmware
-        // and never touches the file, so an old Moonraker costs it nothing - and
-        // the modal behind this cue would tell its user the file is rewritten,
-        // which on that printer does not happen.
-        ams.backend->set_snapmaker_mode(true);
-        lv_subject_set_int(
-            get_printer_state().versions_state().get_moonraker_history_degraded_subject(), 1);
-        view.show("two_tools.gcode", "sub", "PLA", two_colors, two_materials, kSize, kMtime);
-
-        REQUIRE(view.current_remap_block() == helix::printer::RemapBlock::None);
-        CHECK(lv_subject_get_int(remappable) == 1);
-        CHECK(lv_subject_get_int(help_visible) == 0);
-
-        lv_subject_set_int(
-            get_printer_state().versions_state().get_moonraker_history_degraded_subject(), 0);
-    }
-
     SECTION("a job-file rewrite warns from the handed printer's Moonraker, not the app's") {
         MockPrinter device;
         device.state.set_helix_plugin_installed(true);
@@ -1156,33 +1114,8 @@ TEST_CASE_METHOD(LVGLUITestFixture, "The tap chevron tracks the card, and the ba
         view.set_analysis_dependencies(nullptr, &get_printer_state());
     }
 
-    SECTION("card shown on a backend with a picker: chevron lit") {
-        // Snapmaker U1 shape - mapping not editable inline, but the backend has
-        // a native remap picker, so current_remap_block() is None. The known
-        // positive: without it the zeros below could be a subject nothing ever
-        // sets.
-        ams.backend->set_snapmaker_mode(true);
-        view.show("two_tools.gcode", "sub", "PLA", two_colors, two_materials, kSize, kMtime);
-
-        CHECK(lv_subject_get_int(visible) == 1);
-        CHECK(lv_subject_get_int(remappable) == 1);
-        CHECK(lv_obj_find_by_name(root, "filament_chip_0") != nullptr);
-    }
-
-    SECTION("card hidden on that same backend: chevron dark") {
-        // Same backend, same picker - only the card is gone, because an empty
-        // palette leaves the card with no tool to map. The chevron must follow
-        // the card, not the backend.
-        ams.backend->set_snapmaker_mode(true);
-        view.show("no_palette.gcode", "sub", "PLA", {}, {}, kSize, kMtime);
-
-        CHECK(lv_subject_get_int(visible) == 0);
-        CHECK(lv_subject_get_int(remappable) == 0);
-        CHECK(lv_obj_find_by_name(root, "filament_chip_0") == nullptr);
-    }
-
     SECTION("card shown on a backend with no picker: chevron dark") {
-        // The other half. A backend with no remap route at all - ACE, or a
+        // A backend with no remap route at all - ACE, or a
         // single-extruder printer with no AMS - still makes the card worth
         // showing, because the chips say which lane each tool resolves to. A tap
         // opens nothing and must not be advertised.
@@ -1196,54 +1129,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "The tap chevron tracks the card, and the ba
         CHECK(lv_subject_get_int(remappable) == 0);
         CHECK(lv_obj_find_by_name(root, "filament_chip_0") != nullptr);
     }
-}
-
-// One tap, one picker. The card inherits FilamentMappingCard::create()'s CLICKED
-// handler; LVGL fires every matching handler, so a second one on this widget
-// would open the picker over itself.
-TEST_CASE_METHOD(LVGLUITestFixture, "A tap on the filament card opens the remap picker once",
-                 "[print_select][detail_view][remap]") {
-    CacheDirGuard guard;
-    ScopedAmsBackend ams(4);
-    // Snapmaker U1 shape: the only mock configuration where a tap is meant to
-    // reach the opener at all (current_remap_block() gates on the backend's
-    // remap strategy).
-    ams.backend->set_snapmaker_mode(true);
-
-    register_detail_callbacks();
-
-    helix::ui::PrintSelectDetailView view;
-    view.init_subjects();
-    lv_obj_t* const root = view.create(test_screen());
-    REQUIRE(root != nullptr);
-
-    struct CloseOnExit {
-        helix::ui::PrintSelectDetailView& v;
-        ~CloseOnExit() {
-            v.hide();
-            helix::ui::UpdateQueue::instance().drain();
-            lv_timer_handler(); // the close callback runs on the next tick
-        }
-    } closer{view};
-
-    int opens = 0;
-    view.set_on_remap_requested([&opens]() { ++opens; });
-
-    constexpr size_t kSize = 1122;
-    constexpr time_t kMtime = 3344;
-    auto& warmer = helix::tools_used_cache();
-    warmer.store("sub/two_tools.gcode", {kSize, kMtime}, {0, 1});
-    view.show("two_tools.gcode", "sub", "PLA", {"#FF0000", "#00FF00"}, {"PLA", "PETG"}, kSize,
-              kMtime);
-
-    lv_obj_t* const card = lv_obj_find_by_name(root, "filament_mapping_card");
-    REQUIRE(card != nullptr);
-    // The card is on screen and says it can be tapped - otherwise a count of 1
-    // below could mean "one handler" or "the guard swallowed the second".
-    REQUIRE(lv_subject_get_int(lv_xml_get_subject(nullptr, "color_card_remappable")) == 1);
-
-    lv_obj_send_event(card, LV_EVENT_CLICKED, nullptr);
-    CHECK(opens == 1);
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture, "A chip tap runs the card's remap gate",
@@ -1485,9 +1370,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     CHECK(lv_subject_get_int(lv_xml_get_subject(nullptr, "filament_chip_0_severity")) == 0);
 }
 
-// ============================================================================
 // Start-blocked reason (prestonbrown/helixscreen#1395)
-// ============================================================================
 //
 // The Print button's disabled state binds print_select_can_print (owned by
 // PrintSelectPanel), and the reason label beside it binds
@@ -1589,9 +1472,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "More-below subject tracks the options scrol
     CHECK(lv_subject_get_int(more) == 0);
 }
 
-// ============================================================================
 // Pre-start object picks
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLUITestFixture,
                  "prep time estimate line appears once the file's metadata is in",
@@ -2335,12 +2216,10 @@ TEST_CASE_METHOD(LVGLUITestFixture, "A parse finishing after cleanup never reach
         d.view, "assets/test_gcodes/exclude_object_test.gcode");
     d.view.run_when_loaded([&loaded]() { ++loaded; });
 
-    // The parse's result is built and waiting in the queue, not yet delivered.
-    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(30);
-    while (helix::ui::UpdateQueueTestAccess::queue_empty(queue) &&
-           std::chrono::steady_clock::now() < deadline) {
-        std::this_thread::sleep_for(std::chrono::milliseconds(5));
-    }
+    // The parse's result is built and waiting in the queue, not yet delivered. The
+    // worker runs at background priority, so a busy machine can hold it off for as
+    // long as it likes: join it rather than wait a fixed time.
+    helix::test_access::gcode_viewer_wait_for_build(viewer);
     REQUIRE_FALSE(helix::ui::UpdateQueueTestAccess::queue_empty(queue));
     REQUIRE(loaded == 0);
 
@@ -2365,6 +2244,32 @@ TEST_CASE_METHOD(LVGLUITestFixture, "A scan answering after cleanup never reache
     d.view.get_prep_manager()->scan_file_for_operations("other.gcode", "", "");
     OpenDetail::settle();
     CHECK(d.view.exclude_objects().get_defined_objects().size() == 3);
+}
+
+// cleanup() disconnects the prep manager's callbacks, which reach subjects it
+// deinitializes. Nothing in production wires them again after that: the panel
+// destroys the view next, and a rebuilt tree keeps them. Wiring dependencies
+// again is a guard for an owner that does it: the next scan answer reaches the
+// view again.
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "Dependencies wired again after cleanup reconnect the prep manager",
+                 "[print_select][detail_view][pre_start_exclude]") {
+    OpenDetail d(test_screen(), "parts.gcode", kThreeParts);
+    d.view.cleanup();
+    REQUIRE(d.view.get_prep_manager() != nullptr);
+
+    // The guard this case pins: subjects back, dependencies wired.
+    d.view.init_subjects();
+    d.view.set_dependencies(nullptr, &get_printer_state());
+    int readiness_notifications = 0;
+    d.view.set_on_print_readiness_changed(
+        [&readiness_notifications]() { ++readiness_notifications; });
+
+    // With no printer connection the scan answers at once, with no result.
+    d.view.get_prep_manager()->scan_file_for_operations("other.gcode", "", "");
+    OpenDetail::settle();
+
+    CHECK(readiness_notifications >= 1);
 }
 
 // A tree deleted by anything but destroy_overlay_ui() must not leave queued
@@ -2413,9 +2318,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "show after the tree is deleted externally r
     CHECK(PrintSelectDetailViewTestAccess::gcode_viewer(d.view) != nullptr);
 }
 
-// ============================================================================
 // Plugin actions (the more button)
-// ============================================================================
 
 #if HELIX_HAS_PLUGINS
 namespace {

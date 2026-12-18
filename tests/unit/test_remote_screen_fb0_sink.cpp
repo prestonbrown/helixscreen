@@ -449,7 +449,6 @@ TEST_CASE("Fb0MailboxSink: frame inside px_map_len still mirrors", "[remote_scre
     ::unlink(path.c_str());
 }
 
-// ---------------------------------------------------------------------------
 // PARTIAL render mode: px_map is the AREA origin, not the buffer origin.
 //
 // lv_conf.h sets LV_LINUX_FBDEV_RENDER_MODE = PARTIAL with BUFFER_SIZE 60, so
@@ -458,7 +457,6 @@ TEST_CASE("Fb0MailboxSink: frame inside px_map_len still mirrors", "[remote_scre
 // stride, and flushes layer->draw_buf->data — so the rect's pixels start at
 // row 0, column 0 of px_map, NOT at their absolute display coordinates.
 // px_map_x/px_map_y carry that origin so the blit can index relative to it.
-// ---------------------------------------------------------------------------
 
 // An area-origin frame: px_map holds ONLY the dirty rect, tightly strided.
 namespace {
@@ -592,7 +590,6 @@ TEST_CASE("Fb0MailboxSink: rect starting before the source origin is skipped",
     ::unlink(path.c_str());
 }
 
-// ---------------------------------------------------------------------------
 // The LVGL contract that px_map_x/px_map_y exist to carry.
 //
 // The sink cannot see the render mode; it trusts the producer's declared source
@@ -601,7 +598,6 @@ TEST_CASE("Fb0MailboxSink: rect starting before the source origin is skipped",
 // asserts it, so the assumption behind the #1334 fix cannot rot silently — the
 // fbdev fallback path has no desktop equivalent (SDL is DIRECT), so nothing
 // else in the suite would notice if LVGL changed here.
-// ---------------------------------------------------------------------------
 namespace {
 
 struct FlushRecord {

@@ -29,6 +29,7 @@
 #include "../test_helpers/planted_gcode.h"
 #include "../test_helpers/print_history_manager_test_access.h"
 #include "print_activity.h"
+#include "printer_network_state.h"
 #include "src/ui/panel_widgets/print_stats_widget.h"
 
 #include <atomic>
@@ -155,7 +156,7 @@ TEST_CASE_METHOD(PrintStatsLifetimeFixture,
     }
     REQUIRE(cached_time < server.total_time);
 
-    PrintStatsWidget widget;
+    PrintStatsWidget widget("print_stats");
     lv_obj_t* tile = attach_wide_tile(widget);
     widget.on_activate();
 
@@ -184,7 +185,7 @@ TEST_CASE_METHOD(PrintStatsLifetimeFixture,
 
     load_capped_cache(3);
 
-    PrintStatsWidget widget;
+    PrintStatsWidget widget("print_stats");
 
     // First attach: activate, then tear down before the in-flight totals reply
     // is drained, exactly as a grid rebuild does. The reply is dropped by the
@@ -235,7 +236,7 @@ TEST_CASE_METHOD(PrintStatsLifetimeFixture,
     const double window_start = local_day_starts(static_cast<std::time_t>(now))[0];
     REQUIRE_FALSE(manager_->covers_since(window_start));
 
-    PrintStatsWidget widget;
+    PrintStatsWidget widget("print_stats");
     lv_obj_t* obj = lv_obj_create(test_screen());
     widget.attach(obj, test_screen());
     widget.on_activate();

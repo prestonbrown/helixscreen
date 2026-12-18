@@ -158,9 +158,7 @@ json clean_config() {
 
 } // namespace
 
-// ============================================================================
 // Work items 1/2/4 — startup probes must not vivify
-// ============================================================================
 
 TEST_CASE_METHOD(ConfigPollutionFixture,
                  "Config #1129: LED startup path creates no null nodes in settings.json",
@@ -209,6 +207,8 @@ TEST_CASE_METHOD(ConfigPollutionFixture,
                      "not even an object",
                      {{"name", "filament_switch_sensor real"},
                       {"klipper_name", "filament_switch_sensor real"}}});
+    // Seen at an earlier discovery, so its absence now is reported.
+    cfg["printers"]["voronv2"]["hardware"]["inventory"] = {{"filament_switch_sensor real", "seen"}};
     write_and_init(cfg);
 
     helix::PrinterDiscovery hardware;
@@ -234,15 +234,15 @@ TEST_CASE_METHOD(ConfigPollutionFixture,
                  "[config][hardware][pollution]") {
     write_and_init(clean_config());
 
-    // Config::init() pre-creates hardware/{optional,expected,last_snapshot},
+    // Config::init() pre-creates hardware/inventory,
     // which would mask a vivifying probe. Drop the whole section first so the
     // probes below are genuinely reading absent paths.
     ConfigTestAccess::data(config)["printers"]["voronv2"].erase("hardware");
     REQUIRE_FALSE(config.exists("/printers/voronv2/hardware"));
 
     // Pure queries — none of these should write anything.
-    REQUIRE_FALSE(HardwareValidator::is_hardware_optional(&config, "neopixel case_lights"));
-    REQUIRE_FALSE(HardwareValidator::load_session_snapshot(&config).has_value());
+    REQUIRE_FALSE(HardwareValidator::is_hardware_ignored(&config, "neopixel case_lights"));
+    REQUIRE(HardwareValidator::load_seen_hardware(&config).fans.empty());
 
     REQUIRE_FALSE(config.exists("/printers/voronv2/hardware"));
 
@@ -290,9 +290,7 @@ TEST_CASE_METHOD(ConfigPollutionFixture, "Config #1129: get_string_array reads s
     REQUIRE(mixed == std::vector<std::string>{"a", "b"});
 }
 
-// ============================================================================
 // Work item 3/4 — migration v19 -> v20
-// ============================================================================
 
 TEST_CASE_METHOD(ConfigPollutionFixture,
                  "Config migration v20: erases the orphan top-level led and printer nodes",

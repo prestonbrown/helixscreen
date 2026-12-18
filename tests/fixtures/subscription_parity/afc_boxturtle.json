@@ -26,29 +26,61 @@
     "lanes",
     "hubs",
     "extruders",
-    "buffers"
+    "buffers",
+    "maps",
+    "next_lane",
+    "multiple_tool_mapping",
+    "position_saved",
+    "spoolman",
+    "version"
   ],
   "AFC_BoxTurtle Turtle_1": [
     "lanes",
     "extruders",
     "hubs",
-    "buffers"
+    "buffers",
+    "cfs",
+    "ace_dryer",
+    "ace_dryer_target",
+    "ace_dryer_remain",
+    "ace_dryer_duration",
+    "ace_temp",
+    "ace_humidity",
+    "ace_slots",
+    "ace_status",
+    "ace_action"
   ],
   "AFC_buffer Turtle_1": [
     "state",
     "distance_to_fault",
     "error_sensitivity",
     "fault_detection_enabled",
-    "lanes"
+    "lanes",
+    "active_lane",
+    "fault_timer",
+    "multiplier",
+    "multiplier_high",
+    "multiplier_low",
+    "rotation_distance",
+    "set_point",
+    "smoothed_fps"
   ],
   "AFC_extruder extruder": [
+    "extruder_name",
+    "is_standalone",
     "lane_loaded",
+    "next_pickup",
+    "on_shuttle",
+    "status",
+    "tool_end",
     "tool_end_status",
+    "tool_start",
     "tool_start_status"
   ],
   "AFC_hub Turtle_1": [
     "state",
-    "afc_bowden_length"
+    "afc_bowden_length",
+    "cut"
   ],
   "AFC_stepper lane1": [
     "bed_temp",
@@ -64,6 +96,7 @@
     "filament_status_led",
     "hub",
     "initial_weight",
+    "lane",
     "load",
     "loaded_to_hub",
     "map",
@@ -97,6 +130,7 @@
     "filament_status_led",
     "hub",
     "initial_weight",
+    "lane",
     "load",
     "loaded_to_hub",
     "map",
@@ -137,9 +171,15 @@
     "temperature",
     "target",
     "power",
-    "pressure_advance",
     "nozzle_diameter",
-    "nozzle_volume_type"
+    "nozzle_volume_type",
+    "pressure_advance",
+    "pressure_advance_model",
+    "linear_advance",
+    "nonlinear_offset",
+    "linearization_velocity",
+    "time_offset",
+    "smooth_time"
   ],
   "fan": [
     "speed",

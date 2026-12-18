@@ -1,0 +1,9 @@
+<?xml version="1.0"?>
+<translations languages="qx">
+  <translation tag="&quot;%s&quot; failed to load" qx="&quot;%s&quot; ne se charge pas"/>
+  <translation tag="Cancel" qx="Annuler"/>
+  <translation tag="Line one&#10;line two" qx="Ligne un&#10;ligne deux"/>
+  <translation tag="Untranslated here"/>
+  <translation tag="buffer|Neutral" qx="Neutre"/>
+  <translation tag="{} of {}" qx="{} sur {}"/>
+</translations>

@@ -29,9 +29,7 @@
 
 using namespace helix;
 
-// ============================================================================
 // Test Fixture
-// ============================================================================
 
 /**
  * @brief Test fixture for TouchCalibrationPanel tests
@@ -109,18 +107,14 @@ class TouchCalibrationPanelTestFixture {
     }
 };
 
-// ============================================================================
 // Initial State Tests
-// ============================================================================
 
 TEST_CASE_METHOD(TouchCalibrationPanelTestFixture, "TouchCalibrationPanel: Initial state is IDLE",
                  "[touch-calibration][state][init]") {
     REQUIRE(panel_->get_state() == TouchCalibrationPanel::State::IDLE);
 }
 
-// ============================================================================
 // Start Calibration Tests
-// ============================================================================
 
 TEST_CASE_METHOD(TouchCalibrationPanelTestFixture,
                  "TouchCalibrationPanel: start() transitions to POINT_1",
@@ -146,9 +140,7 @@ TEST_CASE_METHOD(TouchCalibrationPanelTestFixture,
     REQUIRE(panel_->get_state() == TouchCalibrationPanel::State::POINT_1);
 }
 
-// ============================================================================
 // Point Capture Sequence Tests
-// ============================================================================
 
 TEST_CASE_METHOD(TouchCalibrationPanelTestFixture,
                  "TouchCalibrationPanel: capture_point advances POINT_1 to POINT_2",
@@ -199,9 +191,7 @@ TEST_CASE_METHOD(TouchCalibrationPanelTestFixture,
     REQUIRE(cal->valid == true);
 }
 
-// ============================================================================
 // Verification Accept Tests
-// ============================================================================
 
 TEST_CASE_METHOD(TouchCalibrationPanelTestFixture,
                  "TouchCalibrationPanel: accept() in VERIFY transitions to COMPLETE",
@@ -241,9 +231,7 @@ TEST_CASE_METHOD(TouchCalibrationPanelTestFixture,
     REQUIRE(callback_called_ == false);
 }
 
-// ============================================================================
 // Verification Retry Tests
-// ============================================================================
 
 TEST_CASE_METHOD(TouchCalibrationPanelTestFixture,
                  "TouchCalibrationPanel: retry() in VERIFY returns to POINT_1",
@@ -287,9 +275,7 @@ TEST_CASE_METHOD(TouchCalibrationPanelTestFixture,
     REQUIRE(panel_->get_state() == TouchCalibrationPanel::State::POINT_2);
 }
 
-// ============================================================================
 // Cancel Tests
-// ============================================================================
 
 TEST_CASE_METHOD(TouchCalibrationPanelTestFixture,
                  "TouchCalibrationPanel: cancel() from IDLE stays in IDLE",
@@ -361,9 +347,7 @@ TEST_CASE_METHOD(TouchCalibrationPanelTestFixture,
     REQUIRE(callback_received_valid_ == false);
 }
 
-// ============================================================================
 // Invalid State Transition Tests
-// ============================================================================
 
 TEST_CASE_METHOD(TouchCalibrationPanelTestFixture,
                  "TouchCalibrationPanel: capture_point in IDLE is no-op",
@@ -400,9 +384,7 @@ TEST_CASE_METHOD(TouchCalibrationPanelTestFixture,
     REQUIRE(panel_->get_state() == TouchCalibrationPanel::State::COMPLETE);
 }
 
-// ============================================================================
 // Target Position Tests
-// ============================================================================
 
 TEST_CASE_METHOD(TouchCalibrationPanelTestFixture,
                  "TouchCalibrationPanel: get_target_position returns correct inset points",
@@ -455,9 +437,7 @@ TEST_CASE_METHOD(TouchCalibrationPanelTestFixture,
     REQUIRE(target.y == 120);
 }
 
-// ============================================================================
 // Screen Size Configuration Tests
-// ============================================================================
 
 TEST_CASE_METHOD(TouchCalibrationPanelTestFixture,
                  "TouchCalibrationPanel: set_screen_size updates target positions",
@@ -475,9 +455,7 @@ TEST_CASE_METHOD(TouchCalibrationPanelTestFixture,
     REQUIRE(target_after.y != target_before.y);
 }
 
-// ============================================================================
 // Full Workflow Tests
-// ============================================================================
 
 TEST_CASE_METHOD(TouchCalibrationPanelTestFixture,
                  "TouchCalibrationPanel: complete workflow IDLE -> COMPLETE",
@@ -531,9 +509,7 @@ TEST_CASE_METHOD(TouchCalibrationPanelTestFixture,
     REQUIRE(callback_received_valid_ == true);
 }
 
-// ============================================================================
 // Screen Size Change Tests
-// ============================================================================
 
 TEST_CASE_METHOD(TouchCalibrationPanelTestFixture,
                  "TouchCalibrationPanel: retry after screen size change uses new size",
@@ -591,9 +567,7 @@ TEST_CASE_METHOD(TouchCalibrationPanelTestFixture,
     REQUIRE(new0.y == 216); // 1080 * 0.20
 }
 
-// ============================================================================
 // Failure Callback Tests (Degenerate Points)
-// ============================================================================
 
 /**
  * @brief Test fixture with failure callback tracking
@@ -676,9 +650,7 @@ TEST_CASE_METHOD(TouchCalibrationPanelFailureFixture,
     REQUIRE(failure_called_ == false);
 }
 
-// ============================================================================
 // Axis Swap Integration Tests (panel-level)
-// ============================================================================
 
 TEST_CASE_METHOD(TouchCalibrationPanelFailureFixture,
                  "TouchCalibrationPanel: swapped axes produce clean calibration via capture_point",
@@ -725,9 +697,7 @@ TEST_CASE_METHOD(TouchCalibrationPanelFailureFixture,
     REQUIRE(cal->axes_swapped == false);
 }
 
-// ============================================================================
 // Recovery Tests
-// ============================================================================
 
 TEST_CASE_METHOD(TouchCalibrationPanelFailureFixture,
                  "TouchCalibrationPanel: recovery after degenerate points",
@@ -760,9 +730,7 @@ TEST_CASE_METHOD(TouchCalibrationPanelFailureFixture,
     REQUIRE(completion_valid_ == true);
 }
 
-// ============================================================================
 // Multi-Sample Noise Rejection Tests (via add_sample)
-// ============================================================================
 
 TEST_CASE_METHOD(TouchCalibrationPanelFailureFixture,
                  "TouchCalibrationPanel: consistent samples produce valid median",
@@ -812,7 +780,6 @@ TEST_CASE_METHOD(TouchCalibrationPanelFailureFixture,
     REQUIRE(failure_called_ == false);
 }
 
-// ============================================================================
 // Press-Debounce Tests (issue #943)
 //
 // Capacitive panels emit multiple press/release cycles per single physical
@@ -824,7 +791,6 @@ TEST_CASE_METHOD(TouchCalibrationPanelFailureFixture,
 // NOTE: the comprehensive behavioral suite lives in
 // test_touch_calibration_debounce.cpp ([debounce] tag). The cases here cover
 // the panel-level integration of on_press/on_release with the state machine.
-// ============================================================================
 
 /**
  * @brief Fixture for press-debounce tests with a controllable injected clock.
@@ -942,7 +908,6 @@ TEST_CASE_METHOD(TouchCalibrationPanelDebounceFixture,
     REQUIRE(panel_->get_state() == TouchCalibrationPanel::State::POINT_2);
 }
 
-// ============================================================================
 // VERIFY-entry callback (#943/#986)
 //
 // The overlay re-enables the original calibration the instant the panel enters
@@ -952,7 +917,6 @@ TEST_CASE_METHOD(TouchCalibrationPanelDebounceFixture,
 // left VERIFY running on raw, Y-inverted coordinates (bottom Accept unhittable
 // on the AD5M resistive panel). These cases lock the callback to the transition
 // for every commit path.
-// ============================================================================
 
 TEST_CASE_METHOD(TouchCalibrationPanelDebounceFixture,
                  "TouchCalibrationPanel: verify-entry callback fires once via release-commit",

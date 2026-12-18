@@ -27,8 +27,15 @@ namespace {
 // draws land in the buffer instead of being clipped.
 constexpr float kCanvasTopOverhangRatio = 0.15f;
 
-int32_t layered_overhang(int32_t widget_h) {
-    return LV_MAX(50, static_cast<int32_t>(widget_h * kCanvasTopOverhangRatio));
+// A staggered back row's lanes leave their spools higher still, as high as they rise (a drawn
+// unit's lanes reach up by the widget's own negative margin instead).
+int32_t layered_overhang(const FilamentPathData* data, int32_t widget_h) {
+    int32_t rise = 0;
+    if (data && !data->art_sensors) {
+        for (int32_t r : data->lane_entry_rise)
+            rise = LV_MAX(rise, r);
+    }
+    return LV_MAX(50, static_cast<int32_t>(widget_h * kCanvasTopOverhangRatio)) + rise;
 }
 
 // A 1x1 transparent buffer the canvas points at while it owns no real one, so
@@ -128,7 +135,7 @@ void layered_render_overlay(lv_obj_t* obj, FilamentPathData* data) {
     refresh_theme_colors(data);
     lv_canvas_fill_bg(data->layers.overlay_canvas, lv_color_black(), LV_OPA_TRANSP);
 
-    int32_t overhang = layered_overhang(lv_obj_get_height(obj));
+    int32_t overhang = layered_overhang(data, lv_obj_get_height(obj));
     lv_area_t buf_area = layered_compute_buf_area(obj, overhang);
 
     lv_layer_t layer;
@@ -140,6 +147,8 @@ void layered_render_overlay(lv_obj_t* obj, FilamentPathData* data) {
     layer.buf_area = buf_area;
     layer._clip_area = buf_area;
     layer.phy_clip_area = buf_area;
+    data->layers.painted_x = buf_area.x1;
+    data->layers.painted_y = buf_area.y1 + overhang;
     render_overlay_content(obj, &layer, data);
     lv_canvas_finish_layer(data->layers.overlay_canvas, &layer);
 }
@@ -167,7 +176,7 @@ void layered_refresh(lv_obj_t* obj) {
     if (w <= 0 || h <= 0)
         return; // layout not finished yet — SIZE_CHANGED will retry
 
-    int32_t overhang = layered_overhang(h);
+    int32_t overhang = layered_overhang(data, h);
     int32_t total_h = h + overhang;
 
     if (w != data->layers.canvas_w || total_h != data->layers.canvas_h) {
@@ -231,6 +240,9 @@ void layered_release_buffer(FilamentPathData* data) {
     if (ls.overlay_canvas)
         lv_canvas_set_draw_buf(ls.overlay_canvas, empty_canvas_buf());
     layered_destroy_buffers(data);
+    // The hub face's sheared pieces are painted again with the canvas.
+    data->hub_label_shear.release();
+    data->hub_meter_shear.release();
     ls.canvas_w = 0;
     ls.canvas_h = 0;
     ls.overlay_dirty = true;
@@ -238,7 +250,13 @@ void layered_release_buffer(FilamentPathData* data) {
 }
 
 void layered_on_draw(lv_obj_t* obj, FilamentPathData* data) {
-    if (data->layers.refresh_deferred)
+    lv_area_t a;
+    lv_obj_get_coords(obj, &a);
+    const bool moved = data->layers.render_count > 0 &&
+                       (a.x1 != data->layers.painted_x || a.y1 != data->layers.painted_y);
+    if (moved)
+        layered_schedule_repaint(obj, data);
+    else if (data->layers.refresh_deferred)
         data->layers.refresh_timer.schedule_once([obj]() { layered_refresh(obj); });
 }
 
@@ -251,7 +269,12 @@ namespace {
 // overlay canvas's overhang above the widget (user data = the widget).
 void overhang_ext_draw_cb(lv_event_t* e) {
     auto* widget = static_cast<lv_obj_t*>(lv_event_get_user_data(e));
-    lv_event_set_ext_draw_size(e, layered_overhang(lv_obj_get_height(widget)));
+    // A widget pulled up over the spool box by a negative top margin stands that far above its
+    // container too, and its container must let it draw there.
+    const int32_t margin = lv_obj_get_style_margin_top(widget, LV_PART_MAIN);
+    const bool container = lv_event_get_current_target_obj(e) != widget;
+    lv_event_set_ext_draw_size(e, layered_overhang(get_data(widget), lv_obj_get_height(widget)) +
+                                      (container ? std::max<int32_t>(0, -margin) : 0));
 }
 
 } // namespace
@@ -263,7 +286,7 @@ bool layered_setup_canvases(lv_obj_t* obj, FilamentPathData* data) {
         w = kDefaultWidth;
     if (h <= 0)
         h = kDefaultHeight;
-    int32_t overhang = layered_overhang(h);
+    int32_t overhang = layered_overhang(data, h);
     int32_t total_h = h + overhang;
 
     // Canvases extend above the widget, into the spool box above it: LVGL

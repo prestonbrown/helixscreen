@@ -105,7 +105,7 @@ private:
 
 ### Singleton Subject Cleanup Pattern
 
-**Canonical example:** `src/printer/ams_state.cpp`, `src/system/settings_manager.cpp`
+**Canonical example:** `src/printer/ams_state.cpp`, `src/settings/settings_manager.cpp`
 
 Singletons with LVGL subjects must register cleanup to avoid Static Destruction Order Fiasco:
 
@@ -330,6 +330,12 @@ shows one caption centred under the row, naming the step `ui_step_progress_capti
 picks: the active one, else the last completed, else the first. The caption follows
 `set_current()`, `set_completed()` and `set_label()`. The AMS operation sidebar turns it on
 for its horizontal stepper (a narrow portrait screen).
+
+Each step's state is an int subject the bar owns (0 pending, 1 active, 2 done, 3 failed),
+and its label a string subject; the step components bind them, so the setters only write
+subjects. A list XML already drives, like the guided calibration run's
+(`calibration_run_step_row`), uses the same `step_progress_step_v` row and
+`step_progress_dot` with its own subjects: no number, no connector, a ring while pending.
 
 ---
 
@@ -568,14 +574,14 @@ Versioned migration system for upgrading existing user configs on update.
 
 **Adding a migration:**
 1. Bump `kCurrentConfigVersion` in `include/config.h`
-2. Write `migrate_vN_to_vM(json& config, const std::string& config_path)` in `src/system/config_migrations.cpp` (anonymous namespace)
+2. Write `migrate_vN_to_vM(json& config, const std::string& config_path)` in `src/settings/config_migrations.cpp` (anonymous namespace)
 3. Add `{M, migrate_vN_to_vM},` to the end of `kMigrations`
 4. Update `get_default_config()` if the new key needs a default for fresh installs
 5. Write tests in `tests/unit/test_config.cpp` with tags `[config][migration][versioning]`
 
 **Rules:** Migrations are append-only, idempotent, never overwrite user data, and log what they do.
 
-**Full docs:** [CONFIG_MIGRATION.md](CONFIG_MIGRATION.md) | **Key files:** `include/config.h`, `src/system/config_migrations.cpp`
+**Full docs:** [CONFIG_MIGRATION.md](CONFIG_MIGRATION.md) | **Key files:** `include/config.h`, `src/settings/config_migrations.cpp`
 
 ---
 
@@ -629,7 +635,7 @@ lv_subject_t* target = pts.get_active_extruder_target_subject();
 lv_subject_t* t1_temp = pts.get_extruder_temp_subject("extruder1");
 if (t1_temp) {
     int deci = lv_subject_get_int(t1_temp);   // 2053 = 205.3C
-    float degrees = helix::ui::temperature::deci_to_degrees_f(deci);
+    float degrees = helix::temperature_rules::deci_to_degrees_f(deci);
 }
 
 // Enumerate all extruders
@@ -688,30 +694,23 @@ add_observer(observe<int>(
 // <bind_flag_if_eq subject="tool_count" flag="hidden" ref_value="1"/>
 ```
 
-### Multi-Backend AMS Access
+### AMS Backend Access
 
 ```cpp
 #include "ams_state.h"
 
 auto& ams = AmsState::instance();
 
-// Number of filament system backends
-int count = ams.backend_count();
+// The printer's filament system, or nullptr when it has none
+AmsBackend* backend = ams.get_backend();
 
-// Access specific backend
-AmsBackend* primary = ams.get_backend(0);
-AmsBackend* secondary = ams.get_backend(1);
-
-// Per-backend slot subjects (for UI binding)
-lv_subject_t* color = ams.get_slot_color_subject(/*backend=*/1, /*slot=*/0);
-lv_subject_t* status = ams.get_slot_status_subject(/*backend=*/1, /*slot=*/0);
-
-// Switch active backend (updates all system-level subjects)
-ams.set_active_backend(1);
-
-// Observe backend count changes
-// <bind_flag_if_gt subject="backend_count" flag="hidden" ref_value="1"/>
+// Per-slot subjects; the token'd form hands out the lifetime observers must hold
+lv_subject_t* color = ams.get_slot_color_subject(/*slot=*/0);
+SubjectLifetime lt;
+lv_subject_t* status = ams.get_slot_status_subject(/*slot=*/0, lt);
 ```
+
+A printer has one filament system (FILAMENT_MANAGEMENT.md § "One Filament System per Printer").
 
 **Full docs:** [TOOL_ABSTRACTION.md](TOOL_ABSTRACTION.md), [MULTI_EXTRUDER_TEMPERATURE.md](MULTI_EXTRUDER_TEMPERATURE.md), [FILAMENT_MANAGEMENT.md](FILAMENT_MANAGEMENT.md)
 

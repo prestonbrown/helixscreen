@@ -23,6 +23,8 @@ namespace helix {
 class TemperatureController;
 class BedDryingController;
 class StandingPrintOptionsController;
+class ThemePalettePublisher;
+class CompanionStatusPublisher;
 class FilamentAccountingController;
 class PrintPhotosController;
 class PluginStatusRefresh;
@@ -30,6 +32,9 @@ class PluginStatusRefresh;
 namespace helix::ui {
 class FilamentOpHeater;
 class ColdPullRunner;
+#if !defined(HELIX_PLATFORM_ESP32)
+class TipFormRunner;
+#endif
 class PlrOfferController;
 class ChamberStallPrompt;
 } // namespace helix::ui
@@ -157,12 +162,18 @@ class SubjectInitializer {
     std::unique_ptr<helix::ui::PlrOfferController> m_plr_offer_controller;
     std::unique_ptr<helix::ui::ChamberStallPrompt> m_chamber_stall_prompt;
     std::unique_ptr<helix::StandingPrintOptionsController> m_standing_print_options;
+    std::unique_ptr<helix::ThemePalettePublisher> m_theme_palette_publisher;
+    std::unique_ptr<helix::CompanionStatusPublisher> m_companion_status_publisher;
     std::unique_ptr<helix::FilamentAccountingController> m_filament_accounting;
     std::unique_ptr<helix::PrintPhotosController> m_print_photos;
     std::unique_ptr<helix::PluginStatusRefresh> m_plugin_status_refresh;
     std::unique_ptr<helix::TemperatureController> m_temp_controller;
     std::unique_ptr<helix::ui::FilamentOpHeater> m_filament_op_heater;
     std::unique_ptr<helix::ui::ColdPullRunner> m_cold_pull_runner;
+#if !defined(HELIX_PLATFORM_ESP32)
+    // The tip forming tuner: the overlay can close mid-pass, with trial values live.
+    std::unique_ptr<helix::ui::TipFormRunner> m_tip_form_runner;
+#endif
     std::unique_ptr<helix::BedDryingController> m_bed_drying;
     std::unique_ptr<TemperatureService> m_temp_control_panel;
     // Registered as a shared resource by this object, owned by MoonrakerManager.

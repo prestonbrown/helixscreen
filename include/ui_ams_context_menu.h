@@ -4,6 +4,7 @@
 #pragma once
 
 #include "ui_context_menu.h"
+#include "ui_widget_ref.h"
 
 #include "ams_types.h"
 #include "core/subject.h"
@@ -61,6 +62,11 @@ class AmsContextMenu : public ContextMenu {
     /// dropped.
     static void init_subjects();
 
+    /// What the lane menus call the lane at @p slot_index: @p backend's own lane name
+    /// when it has one ("2B" on a CFS), else the numbered label ("Gate 3"). With no
+    /// backend, the active printer's word.
+    [[nodiscard]] static std::string lane_label_for(const AmsBackend* backend, int slot_index);
+
     friend class ::AmsContextMenuTestAccess;
 
   public:
@@ -81,6 +87,7 @@ class AmsContextMenu : public ContextMenu {
         MOUNT,            ///< Mount the tool this slot feeds
         PARK,             ///< Put the mounted tool back in its dock
         CLEAR_FAULT,      ///< Clear a fault the firmware still latches on this slot
+        MARK_AVAILABLE,   ///< Tell the firmware a gate it marked empty has filament
         CALIBRATE_PA      ///< Measure pressure advance for the filament at the nozzle
     };
 
@@ -169,13 +176,25 @@ class AmsContextMenu : public ContextMenu {
     /// A tap outside a single-select action menu chooses nothing, so it reports
     /// CANCELLED through this menu's own callback rather than the base's.
     void on_backdrop_clicked() override;
+    /// Releases the slot it holds marked (ams_detail_mark_slot_menu()).
+    void on_hide() override;
 
   private:
+    /// Mark @p slot as the one this menu is open for, releasing any other.
+    void mark_slot(lv_obj_t* slot);
+    /// The slot widget held in its pressed look while this menu is open.
+    WidgetRef marked_slot_;
+    /// Watch (or stop watching) this menu's backdrop for a delete that skips hide().
+    void watch_backdrop(bool watch);
+    static void backdrop_deleted_cb(lv_event_t* e);
+    /// The backdrop the delete watch is on, while it is.
+    WidgetRef watched_backdrop_;
+
     /// Around @p anchor, or hanging off @p tap when the anchor is a canvas.
     bool show_anchored(lv_obj_t* parent, int item_index, lv_obj_t* anchor,
                        std::optional<lv_point_t> tap);
 
-    // === AMS-specific state ===
+    // AMS-specific state
     ActionCallback action_callback_;
 
     /**
@@ -183,7 +202,7 @@ class AmsContextMenu : public ContextMenu {
      */
     void dispatch_ams_action(MenuAction action);
 
-    // === Subjects for button enable/disable states ===
+    // Subjects for button enable/disable states
     //
     // Static, like BufferStatusModal's, and for the same two reasons. The XML
     // registry is keyed by name for the whole process, so per-instance storage
@@ -233,8 +252,11 @@ class AmsContextMenu : public ContextMenu {
     // 1 when Calibrate PA is offered for the slot.
     static helix::Subject slot_pa_cal_subject_;
     // Clear error for a fault that outlived its dialog
-    // (AmsBackend::has_clearable_fault()): 0 hidden, 1 disabled, 2 enabled.
+    // (ILaneFaults::has_clearable_fault()): 0 hidden, 1 disabled, 2 enabled.
     static helix::Subject slot_clear_error_subject_;
+    // Mark Available for a gate the firmware marked empty
+    // (IGateSelector::gate_marked_empty()): 0 hidden, 1 disabled, 2 enabled.
+    static helix::Subject slot_mark_available_subject_;
     // Card header: the lane's own name, or "External Spool".
     static helix::Subject slot_header_subject_;
     static char slot_header_buf_[64];
@@ -246,6 +268,8 @@ class AmsContextMenu : public ContextMenu {
     static char slot_bypass_text_buf_[64];
     // Check Slot (AmsBackend::supports_gate_check()): 0 hidden, 1 disabled, 2 enabled.
     static helix::Subject slot_gate_check_subject_;
+    // Eject beside Unload on the loaded lane: 0 hidden, 1 disabled, 2 enabled.
+    static helix::Subject slot_eject_shown_subject_;
     // 1 = the slot carries an assignment, so Clear Spool is offered.
     static helix::Subject slot_clear_shown_subject_;
     // Spoolman rows, 1 = shown. Snapshotted per show so the card is measured
@@ -256,10 +280,10 @@ class AmsContextMenu : public ContextMenu {
     /// Sets the Spoolman row subjects from printer_has_spoolman.
     static void publish_spoolman_rows();
 
-    // === Backend the menu's actions are gated on ===
+    // Backend the menu's actions are gated on
     AmsBackend* backend_ = nullptr;
 
-    // === Pending state for on_created ===
+    // Pending state for on_created
     // True when the slot is loaded/active per backend->can_unload_from_toolhead().
     // Gates BOTH the Unload action (enabled) and the Load action (suppressed) —
     // a slot the firmware considers seated should not offer Load.
@@ -279,9 +303,10 @@ class AmsContextMenu : public ContextMenu {
     bool external_spool_mode_ = false;  ///< True when showing menu for external spool (bypass)
     bool external_offer_toggle_ = true; ///< show_for_external_spool()'s offer_toggle
 
-    // === Event Handlers ===
+    // Event Handlers
     void handle_load();
     void handle_unload();
+    void handle_eject();
     void handle_gate_check();
     void handle_preload();
     void handle_mount();
@@ -290,6 +315,7 @@ class AmsContextMenu : public ContextMenu {
     void handle_edit();
     void handle_clear_spool();
     void handle_clear_fault();
+    void handle_mark_available();
     void handle_purge();
     void handle_bypass_toggle();
     void handle_spoolman();
@@ -297,7 +323,7 @@ class AmsContextMenu : public ContextMenu {
 
     /// The word this menu spells a position with. The backend the menu was
     /// shown for owns the answer; with none, the active printer's does.
-    LaneNoun menu_lane_noun() const;
+    LaneNoun menu_lane_noun(int slot_index) const;
     /// What this menu calls the lane at @p slot_index: the backend's own lane
     /// name when it has one ("2B" on a CFS), else the numbered label ("Gate 3").
     std::string menu_lane_label(int slot_index) const;
@@ -305,7 +331,7 @@ class AmsContextMenu : public ContextMenu {
     /// lane menu only: the external spool takes no plugin items.
     void append_slot_plugin_rows(lv_obj_t* menu_obj, int slot_index);
 
-    // === Static Callback Registration ===
+    // Static Callback Registration
     static void register_callbacks();
 
     /// One slot's Load/Unload decision, in the terms the menu renders from.
@@ -317,6 +343,8 @@ class AmsContextMenu : public ContextMenu {
         std::optional<bool> presence;    ///< slot_presence(), tri-state
         UnloadMode unload_mode = UnloadMode::Unavailable;
         bool unload_enabled = false;
+        /// The loaded lane also offers Eject (AmsBackend::ejects_loaded_lane()).
+        bool eject_beside_unload = false;
         bool can_load = false;
     };
 
@@ -420,12 +448,13 @@ class AmsContextMenu : public ContextMenu {
 
     static bool callbacks_registered_;
 
-    // === Static Callbacks ===
+    // Static Callbacks
     /// The menu on screen as an AmsContextMenu, or nullptr. Thin wrapper over
     /// ContextMenu::active_as() that also logs the unexpected empty case.
     static AmsContextMenu* get_active_instance();
     static void on_load_cb(lv_event_t* e);
     static void on_unload_cb(lv_event_t* e);
+    static void on_eject_cb(lv_event_t* e);
     static void on_gate_check_cb(lv_event_t* e);
     static void on_preload_cb(lv_event_t* e);
     static void on_mount_cb(lv_event_t* e);
@@ -434,6 +463,7 @@ class AmsContextMenu : public ContextMenu {
     static void on_edit_cb(lv_event_t* e);
     static void on_clear_spool_cb(lv_event_t* e);
     static void on_clear_fault_cb(lv_event_t* e);
+    static void on_mark_available_cb(lv_event_t* e);
     static void on_purge_cb(lv_event_t* e);
     static void on_bypass_toggle_cb(lv_event_t* e);
     static void on_spoolman_cb(lv_event_t* e);

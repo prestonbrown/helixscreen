@@ -78,8 +78,12 @@ CONFIG_FREERTOS_USE_TRACE_FACILITY=y
 # bootloader reverts to the previous slot.
 CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y
 
-# TLS to Moonraker is optional/LAN; the default cert bundle costs ~636KB.
+# No TLS: Moonraker is plain ws:// and http:// on the LAN, and nothing else is
+# contacted. The default cert bundle alone costs ~636KB. esp_http_client gets no
+# https transport, and components/plain_tcp_transport replaces IDF's esp-tls
+# based TCP transport, so the TLS stack (mbedtls ssl, x509, pk) is not linked.
 CONFIG_MBEDTLS_CERTIFICATE_BUNDLE=n
+CONFIG_ESP_HTTP_CLIENT_ENABLE_HTTPS=n
 
 # Separate TX lock for esp_websocket_client: without it a send can block 10s+
 # behind an in-progress receive (esp-idf#14918), and Moonraker traffic is
@@ -133,9 +137,14 @@ CONFIG_FREERTOS_PLACE_FUNCTIONS_INTO_FLASH=y
 # recovery survives the cache-disabled flash windows (WiFi PHY cal, OTA
 # otadata) that motivated the old =y: interrupts resume, the next vsync sees
 # the miss, and the panel restarts cleanly instead of latching corrupt.
-# LCD_RGB_ISR_IRAM_SAFE remains unusable: the refill ISR reads the PSRAM
-# framebuffer, unreachable while cache is off (panic, measured).
 # CONFIG_LCD_RGB_RESTART_IN_VSYNC is not set
+
+# The RGB ISR stays live while flash is written (cache off). The driver keeps no
+# framebuffer; lvgl_glue's on_bounce_empty refills the bounce buffers and never
+# touches PSRAM while the cache is off or a flash operation is holding this core.
+# An update screen is then fed from internal RAM, so the panel holds steady
+# through an OTA or asset download.
+CONFIG_LCD_RGB_ISR_IRAM_SAFE=y
 
 # Task WDT window: default 5s. Deferred panels are built on first navigation via
 # a single un-yieldable lv_xml_create on the UI thread that starves the idle task
@@ -145,12 +154,9 @@ CONFIG_FREERTOS_PLACE_FUNCTIONS_INTO_FLASH=y
 # temporary 8s margin is no longer needed and the default 5s stands.
 CONFIG_ESP_TASK_WDT_TIMEOUT_S=5
 
-# mbedTLS ECP curve trim (flash diet): the only TLS peer this device ever
-# contacts is api.github.com/objects.githubusercontent.com for OTA/version
-# checks, which negotiates TLS1.3 X25519 with a P-256 leaf / P-384 chain
-# (probed 2026-07-16). Keep exactly those three; the other 9 curves are dead
-# code (~30-70KB). Moonraker traffic is plain ws:// on LAN. Re-widen only if a
-# new TLS endpoint appears.
+# mbedTLS ECP curve trim (flash diet): X25519, P-256 and P-384 stay, the
+# curves a TLS 1.3 peer such as api.github.com negotiates, should a TLS
+# endpoint ever be added; the other 9 curves are dead code (~30-70KB).
 CONFIG_MBEDTLS_ECP_DP_SECP192R1_ENABLED=n
 CONFIG_MBEDTLS_ECP_DP_SECP224R1_ENABLED=n
 CONFIG_MBEDTLS_ECP_DP_SECP521R1_ENABLED=n
@@ -160,6 +166,9 @@ CONFIG_MBEDTLS_ECP_DP_SECP256K1_ENABLED=n
 CONFIG_MBEDTLS_ECP_DP_BP256R1_ENABLED=n
 CONFIG_MBEDTLS_ECP_DP_BP384R1_ENABLED=n
 CONFIG_MBEDTLS_ECP_DP_BP512R1_ENABLED=n
+# GCM with a non-AES cipher (ARIA, Camellia...) is a TLS cipher-suite option, and
+# nothing here speaks TLS; WiFi's GCMP is AES. ~2.5 KB per the option's help.
+CONFIG_MBEDTLS_GCM_SUPPORT_NON_AES_CIPHER=n
 
 # Event + timer task stacks, raised from the IDF defaults (2304 / 3584).
 # The system event task runs wifi_event_handler, whose handlers reach
@@ -194,3 +203,19 @@ CONFIG_ESP_IPC_TASK_STACK_SIZE=1792
 # Moonraker session up (84KB without; spec 2026-07-13 budget table).
 CONFIG_ESP_WIFI_IRAM_OPT=n
 CONFIG_ESP_WIFI_RX_IRAM_OPT=n
+# SAE-PK WPA3 networks are rare; dropping the support saves ~5 KB.
+CONFIG_ESP_WIFI_ENABLE_SAE_PK=n
+
+# Error codes log as numbers, not names: the name table costs about 8KB of
+# the app slot.
+CONFIG_ESP_ERR_TO_NAME_LOOKUP=n
+
+# littlefs reads the cfg partition through a memory map, so its reads, and the check
+# that lets a pre-erased block skip its erase (components/esp_littlefs), leave the flash
+# cache on. Every cache-off window stalls the RGB panel's PSRAM scan-out (#1866).
+CONFIG_LITTLEFS_MMAP_PARTITION=y
+
+# Panic handler code and its strings in IRAM/DRAM. A panic that leaves the flash cache
+# unusable (one raised inside a cache suspend or resume) still prints its reason and
+# registers instead of flooding the console until the watchdog resets the board.
+CONFIG_ESP_PANIC_HANDLER_IRAM=y

@@ -9,10 +9,12 @@
 #include "../ui_test_utils.h"
 #include "core/update_queue.h"
 #include "lvgl/lvgl.h"
+#include "printer_network_state.h"
 
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
+#include <array>
 #include <cstdlib>
 
 #include "../catch_amalgamated.hpp"
@@ -103,9 +105,7 @@ TEST_CASE_METHOD(NavigationTestFixture, "All panels are accessible", "[core][nav
     }
 }
 
-// ============================================================================
 // L081 Mech D defense: indev reset primitive
-// ============================================================================
 // The nav teardown paths (go_back, switch_to_panel_impl, clear_overlay_stack)
 // each call lv_indev_reset(nullptr, nullptr) before destroying widgets, so
 // any in-flight pointer event can't dispatch to memory we're about to free.
@@ -140,14 +140,13 @@ TEST_CASE_METHOD(NavigationTestFixture, "lv_indev_reset(NULL, NULL) clears in-fl
     lv_obj_delete(widget);
 }
 
-// ============================================================================
 // Navbar Icon Visibility Tests (XML Integration)
-// ============================================================================
 // These tests verify that navbar icons show/hide correctly based on
 // connection state and klippy state. They require full XML registration.
 
 #include "../lvgl_ui_test_fixture.h"
 #include "app_globals.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 
 /// Puts an int subject back the way it was found, on every exit path. Catch2
@@ -523,6 +522,45 @@ TEST_CASE_METHOD(NavbarIconTestFixture,
     }
 }
 
+// Each nav button, as the XML binds it, switches to its own panel.
+TEST_CASE_METHOD(NavbarIconTestFixture, "Navbar: tapping a nav button switches to its panel",
+                 "[navbar][ui_integration]") {
+    REQUIRE(navbar_ != nullptr);
+    std::array<lv_obj_t*, kUiPanelCount> panels{};
+    for (auto& p : panels) {
+        p = lv_obj_create(test_screen());
+    }
+    auto& nav = NavigationManager::instance();
+    nav.set_panels(panels.data());
+    set_nav_buttons_enabled(true);
+    // Controls and Filament need a connected printer with Klipper ready.
+    lv_subject_t* conn = state().network_state().get_printer_connection_state_subject();
+    lv_subject_t* klippy = state().network_state().get_klippy_state_subject();
+    const int old_conn = lv_subject_get_int(conn);
+    const int old_klippy = lv_subject_get_int(klippy);
+    lv_subject_set_int(conn, 2);
+    lv_subject_set_int(klippy, 0);
+    nav.set_active(PanelId::Home);
+
+    struct Tap {
+        const char* button;
+        PanelId panel;
+    };
+    for (const Tap& tap :
+         {Tap{"nav_btn_settings", PanelId::Settings}, Tap{"nav_btn_filament", PanelId::Filament},
+          Tap{"nav_btn_advanced", PanelId::Advanced}, Tap{"nav_btn_controls", PanelId::Controls},
+          Tap{"nav_btn_home", PanelId::Home}}) {
+        CAPTURE(tap.button);
+        lv_obj_t* button = lv_obj_find_by_name(navbar_, tap.button);
+        REQUIRE(button != nullptr);
+        lv_obj_send_event(button, LV_EVENT_CLICKED, nullptr);
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+        CHECK(nav.get_active() == tap.panel);
+    }
+    lv_subject_set_int(conn, old_conn);
+    lv_subject_set_int(klippy, old_klippy);
+}
+
 // The edit buttons need the bar's room at 480x272, so the nav buttons, which
 // edit mode disables anyway, leave it while edit mode lasts.
 TEST_CASE_METHOD(NavbarIconTestFixture, "Navbar: edit mode hides the nav buttons",
@@ -573,6 +611,22 @@ class AppShellTestFixture : public LVGLUITestFixture {
 
     lv_obj_t* shell_ = nullptr;
 };
+
+TEST_CASE_METHOD(AppShellTestFixture,
+                 "App shell: the firmware activity banner shows what the printer is busy with",
+                 "[navbar][ui_integration][firmware_activity]") {
+    REQUIRE(shell_ != nullptr);
+    lv_obj_t* banner = lv_obj_find_by_name(shell_, "firmware_activity_banner");
+    REQUIRE(banner != nullptr);
+    auto& print = get_printer_state().print_state();
+    CHECK(lv_obj_is_hidden(banner));
+
+    print.set_firmware_activity("Calibrating motor vibration compensation", true);
+    CHECK_FALSE(lv_obj_is_hidden(banner));
+
+    print.set_firmware_activity(nullptr, false);
+    CHECK(lv_obj_is_hidden(banner));
+}
 
 TEST_CASE_METHOD(AppShellTestFixture, "App shell: the nav bar changes edges with ui_is_portrait",
                  "[navbar][ui_integration]") {
@@ -643,9 +697,7 @@ TEST_CASE_METHOD(AppShellTestFixture, "App shell: the nav bar changes edges with
     REQUIRE(port_nav_y + port_nav_h == shell_h);
 }
 
-// ============================================================================
 // Overlay Instance Registration Tests
-// ============================================================================
 
 #include "ui_nav_manager.h"
 
@@ -693,9 +745,7 @@ TEST_CASE_METHOD(NavbarIconTestFixture, "Overlay registration accepts IPanelLife
     lv_obj_delete(test_overlay);
 }
 
-// ============================================================================
 // Self-healing panel_stack_ against out-of-band widget deletion (bundle ZW6ATWSL)
-// ============================================================================
 // Regression for the SIGSEGV where OverlayBase::destroy_overlay_ui() deletes an
 // overlay that is still on panel_stack_ (the klippy MCU-shutdown teardown path),
 // leaving a dangling pointer that the next push_overlay() dereferences via
@@ -844,9 +894,7 @@ TEST_CASE_METHOD(NavbarIconTestFixture,
     lv_obj_delete(rebuilt);
 }
 
-// ============================================================================
 // Backdrop tap must not dismiss the overlay while the on-screen keyboard is up
-// ============================================================================
 // Reported on Snapmaker U1 v0.91: entering the Spoolman IP was impossible — the
 // on-screen keyboard closed and the settings overlay popped on nearly every
 // keystroke. Overlays are narrower than the screen (hor_res - nav_width) and sit
@@ -896,9 +944,7 @@ TEST_CASE_METHOD(NavbarIconTestFixture,
     lv_obj_delete(base);
 }
 
-// ============================================================================
 // Overlay freed BEFORE the deferred push drains (bundle MBUX7WUN)
-// ============================================================================
 // push_overlay() queues its whole body via queue_update, capturing the raw
 // overlay_panel pointer. If the overlay is destroyed between the queue call and
 // the drain — e.g. a print that fails Klipper config validation
@@ -949,9 +995,7 @@ TEST_CASE_METHOD(NavbarIconTestFixture,
     lv_obj_delete(base);
 }
 
-// ============================================================================
 // push_overlay onto an EMPTY stack must not deref panel_stack_.back() (UB)
-// ============================================================================
 // push_overlay's "deactivate previous overlay" else-branch derefs
 // panel_stack_.back(). With the old `is_first_overlay = (size() == 1)`, an empty
 // stack (size 0) fell into that else-branch and called back() on an empty vector
@@ -984,9 +1028,7 @@ TEST_CASE_METHOD(NavbarIconTestFixture, "push_overlay onto empty stack does not 
     REQUIRE(nav.is_panel_in_stack(overlay) == false);
 }
 
-// ============================================================================
 // is_panel_on_top: "will go_back() pop THIS panel?" (#1221)
-// ============================================================================
 // A deferred callback that pushed an overlay earlier cannot assume it is still
 // the top when it finally runs. PrintStartController's failure handler pushed
 // print status, then called go_back() up to a minute later after a preparation

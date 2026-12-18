@@ -14,16 +14,14 @@
 #include <cmath>
 #include <iterator>
 
-// ============================================================================
 // Polygon Data (design space: width=1000, height=1334)
 // Traced from A4T SVG (viewBox 0 0 766 1021)
 // Visual center measured from bounding box: X=500, Y=667
-// ============================================================================
 
 static constexpr int kDesignCenterX = 500;
 static constexpr int kDesignCenterY = 630;
 
-// --- Silhouette (overall outline) ---
+// Silhouette (overall outline)
 static const lv_point_t pts_silhouette[] = {
     {135, 673},  {125, 1169}, {172, 1174}, {255, 1284}, {370, 1289}, {386, 1263}, {386, 1211},
     {433, 1169}, {563, 1169}, {616, 1216}, {610, 1253}, {621, 1258}, {626, 1289}, {684, 1279},
@@ -42,7 +40,7 @@ static const lv_point_t pts_silhouette_nozzle[] = {
     {563, 1284}, {574, 1279}, {574, 1237}, {590, 1211}, {558, 1190}, {433, 1190},
 };
 
-// --- Body (main gray surface) ---
+// Body (main gray surface)
 static const lv_point_t pts_body_0[] = {
     {168, 1006}, {171, 1140}, {211, 1138}, {315, 1282}, {351, 1285}, {387, 1211}, {421, 1176},
     {484, 1168}, {585, 1180}, {644, 1284}, {679, 1283}, {784, 1138}, {831, 1149}, {832, 1028},
@@ -68,7 +66,7 @@ static const lv_point_t pts_body_2[] = {
     {818, 361}, {815, 342}, {811, 340}, {808, 333}, {811, 329}, {809, 272},
 };
 
-// --- Surface detail (mid-gray) ---
+// Surface detail (mid-gray)
 static const lv_point_t pts_detail_0[] = {
     {459, 150}, {462, 158}, {453, 160}, {422, 150}, {409, 150}, {375, 158}, {366, 167}, {344, 227},
     {355, 270}, {392, 327}, {400, 324}, {508, 220}, {563, 217}, {585, 166}, {636, 180}, {644, 159},
@@ -94,7 +92,7 @@ static const lv_point_t pts_detail_2[] = {
     {378, 473}, {376, 468}, {390, 429}, {332, 370}, {333, 323},
 };
 
-// --- Dark features (fan opening, screw holes, background cutouts) ---
+// Dark features (fan opening, screw holes, background cutouts)
 static const lv_point_t pts_fan_opening[] = {
     {370, 763}, {352, 797}, {348, 821}, {357, 825}, {362, 856}, {380, 907}, {388, 922},
     {405, 942}, {442, 969}, {479, 980}, {537, 977}, {572, 959}, {603, 932}, {617, 912},
@@ -122,7 +120,7 @@ static const lv_point_t pts_screw_right[] = {
     {712, 1124}, {699, 1110}, {685, 1102}, {658, 1108}, {646, 1122}, {642, 1133}, {642, 1143},
 };
 
-// --- Highlights ---
+// Highlights
 static const lv_point_t pts_highlight_top_left[] = {
     {517, 134}, {458, 139}, {455, 143}, {456, 157}, {407, 148}, {384, 157}, {421, 152}, {454, 162},
     {471, 157}, {463, 155}, {464, 151}, {483, 148}, {553, 148}, {553, 142}, {549, 139}, {520, 135},
@@ -148,7 +146,7 @@ static const lv_point_t pts_highlight_cube_top[] = {
     {498, 1079}, {532, 1058}, {530, 1054}, {501, 1038}, {493, 1039}, {464, 1055}, {474, 1065},
 };
 
-// --- Green shadow (darkest green tone) ---
+// Green shadow (darkest green tone)
 static const lv_point_t pts_green_shadow_0[] = {
     {627, 382}, {624, 426}, {649, 416}, {656, 409}, {651, 408}, {649, 400},
     {677, 384}, {685, 371}, {705, 328}, {705, 309}, {699, 280}, {685, 309},
@@ -164,7 +162,7 @@ static const lv_point_t pts_green_shadow_band[] = {
     {226, 551}, {362, 546}, {631, 546}, {792, 551}, {795, 548},
 };
 
-// --- Green dark ---
+// Green dark
 static const lv_point_t pts_green_dark_0[] = {
     {607, 439}, {623, 444}, {628, 382}, {690, 305}, {754, 133}, {751, 130},
     {708, 226}, {690, 273}, {690, 282}, {634, 354}, {621, 366}, {589, 411},
@@ -182,7 +180,7 @@ static const lv_point_t pts_green_dark_band[] = {
     {594, 613}, {564, 647}, {551, 654}, {449, 654}, {435, 646},
 };
 
-// --- Bright green (A4T signature color) ---
+// Bright green (A4T signature color)
 static const lv_point_t pts_green_bright_band[] = {
     {646, 545}, {219, 549}, {215, 556}, {213, 569}, {215, 606}, {286, 600}, {338, 601},
     {383, 606}, {403, 609}, {434, 647}, {446, 655}, {543, 656}, {552, 656}, {566, 649},
@@ -201,7 +199,7 @@ static const lv_point_t pts_green_bright_ptfe[] = {
     {635, 111}, {646, 125}, {640, 78},  {639, 1},   {550, 0},
 };
 
-// --- Copper nozzle ---
+// Copper nozzle
 static const lv_point_t pts_copper[] = {
     {465, 1194}, {436, 1191}, {428, 1196}, {428, 1214}, {433, 1228}, {435, 1271},
     {446, 1290}, {453, 1294}, {496, 1298}, {541, 1295}, {546, 1301}, {550, 1295},
@@ -223,9 +221,7 @@ enum : uint8_t {
 };
 } // namespace
 
-// ============================================================================
 // Main Drawing Function
-// ============================================================================
 
 void draw_nozzle_a4t(lv_layer_t* layer, int32_t cx, int32_t cy, std::optional<lv_color_t> filament,
                      int32_t scale_unit, lv_opa_t opa) {

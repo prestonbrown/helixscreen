@@ -6,6 +6,8 @@
 #include "ui_modal.h"
 #include "ui_utils.h"
 
+#include "notice.h"
+
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
@@ -15,10 +17,17 @@ namespace helix::ui {
 
 namespace {
 
-// Dialogs raised for a printer-side fault. Main-thread only: every mutation
-// happens either beside a modal_alert() call or inside an LV_EVENT_DELETE
-// handler, both of which LVGL already guarantees run on the main thread.
-std::vector<lv_obj_t*> s_fault_modals;
+// A dialog raised for a printer-side fault, and the dedup key it was raised
+// with (empty: none).
+struct TrackedFault {
+    lv_obj_t* dialog;
+    std::string key;
+};
+
+// Main-thread only: every mutation happens either beside a modal_alert() call
+// or inside an LV_EVENT_DELETE handler, both of which LVGL already guarantees
+// run on the main thread.
+std::vector<TrackedFault> s_fault_modals;
 
 // Drop the handle whenever the dialog dies by ANY route — the user's OK, a
 // backdrop tap, our own sweep, ModalStack::clear() at teardown. Without this the
@@ -27,10 +36,10 @@ std::vector<lv_obj_t*> s_fault_modals;
 // name an unrelated live widget.
 void forget_fault_modal(lv_event_t* e) {
     auto* dialog = static_cast<lv_obj_t*>(lv_event_get_target(e));
-    auto it = std::find(s_fault_modals.begin(), s_fault_modals.end(), dialog);
-    if (it != s_fault_modals.end()) {
-        s_fault_modals.erase(it);
-    }
+    s_fault_modals.erase(
+        std::remove_if(s_fault_modals.begin(), s_fault_modals.end(),
+                       [dialog](const TrackedFault& entry) { return entry.dialog == dialog; }),
+        s_fault_modals.end());
 }
 
 // The dialog currently restating the printer fault, or nullptr.
@@ -52,11 +61,12 @@ int hide_fault_modals() {
     // Modal::hide() can delete the backdrop synchronously when there is no exit
     // animation to run, which fires forget_fault_modal() and mutates
     // s_fault_modals mid-iteration. Walk a detached copy.
-    std::vector<lv_obj_t*> pending;
+    std::vector<TrackedFault> pending;
     pending.swap(s_fault_modals);
 
     int dismissed = 0;
-    for (lv_obj_t* dialog : pending) {
+    for (const TrackedFault& entry : pending) {
+        lv_obj_t* dialog = entry.dialog;
         // Untracked = already acknowledged and the widgets are gone. Exiting =
         // acknowledged a frame ago and still animating out. Counting either
         // would report dismissals this sweep did not make.
@@ -71,24 +81,104 @@ int hide_fault_modals() {
     return dismissed;
 }
 
+// The title is the key up to its first newline.
+std::string title_of(const std::string& key) {
+    return key.substr(0, key.find('\n'));
+}
+
+// A fault whose text keeps changing in ways the key cannot fold must not stack
+// without bound: past kMaxFaultModalsPerTitle the oldest one under the title goes.
+void retire_oldest_with_title(const std::string& key) {
+    const std::string title = title_of(key);
+    std::vector<lv_obj_t*> live;
+    for (const TrackedFault& entry : s_fault_modals) {
+        if (!entry.key.empty() && title_of(entry.key) == title && modal_live(entry.dialog)) {
+            live.push_back(entry.dialog);
+        }
+    }
+    // The dialog about to be tracked takes one slot.
+    while (live.size() + 1 > static_cast<size_t>(kMaxFaultModalsPerTitle)) {
+        Modal::hide(live.front(), ModalCloseReason::External);
+        live.erase(live.begin());
+    }
+}
+
 } // namespace
 
-void track_fault_modal(lv_obj_t* dialog) {
+std::string fault_dedup_key(const char* title, const char* message) {
+    const std::string text = std::string(title ? title : "") + "\n" + (message ? message : "");
+    std::string key;
+    key.reserve(text.size());
+    // A name Klipper quotes ('mcu1', 'EBBCan') is what tells two faults apart, so
+    // its digits stay; every other number (coordinates, counters, line numbers,
+    // clock ticks) collapses. A quote opens only at the start of a token and closes
+    // only at the end of one, so the apostrophe in "can't" or "it's" is plain text.
+    const auto is_word = [](char c) {
+        return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
+    };
+    bool quoted = false;
+    bool in_number = false;
+    for (size_t i = 0; i < text.size(); ++i) {
+        const char ch = text[i];
+        if (ch == '\'') {
+            if (quoted) {
+                quoted = i + 1 < text.size() && is_word(text[i + 1]);
+            } else {
+                quoted = i == 0 || !is_word(text[i - 1]);
+            }
+        }
+        const bool digit = ch >= '0' && ch <= '9';
+        if (digit && !quoted) {
+            if (!in_number) {
+                key += '#';
+            }
+            in_number = true;
+            continue;
+        }
+        // A '.' inside a number belongs to it.
+        if (in_number && ch == '.') {
+            continue;
+        }
+        in_number = false;
+        key += ch;
+    }
+    return key;
+}
+
+bool fault_modal_showing(const std::string& key) {
+    if (key.empty()) {
+        return false;
+    }
+    return std::any_of(
+        s_fault_modals.begin(), s_fault_modals.end(),
+        [&key](const TrackedFault& entry) { return entry.key == key && modal_live(entry.dialog); });
+}
+
+void track_fault_modal(lv_obj_t* dialog, const std::string& key) {
     if (!dialog) {
         return; // modal_alert() already logged why it failed
     }
-    s_fault_modals.push_back(dialog);
+    if (!key.empty()) {
+        retire_oldest_with_title(key);
+    }
+    s_fault_modals.push_back({dialog, key});
     // DECLARATIVE_OK: LV_EVENT_DELETE cleanup has no declarative equivalent.
     lv_obj_add_event_cb(dialog, forget_fault_modal, LV_EVENT_DELETE, nullptr);
 }
 
-int dismiss_fault_modals() {
+int dismiss_fault_modals(const char* reason) {
     const int dismissed = hide_fault_modals();
     if (dismissed > 0) {
-        spdlog::info("[FaultModal] Printer fault cleared - dismissed {} stale modal(s)", dismissed);
+        spdlog::info("[FaultModal] {} - dismissed {} stale modal(s)", reason, dismissed);
     }
     return dismissed;
 }
+
+namespace {
+const UiRequestRegistration s_new_job_request{
+    UiRequestKind::DismissStaleFaultModals,
+    [](const UiRequest&) { dismiss_fault_modals("New print started"); }};
+} // namespace
 
 void set_fault_carrier(lv_obj_t* dialog) {
     // Callers may hold a dialog a backdrop tap already deleted. backdrop_for()

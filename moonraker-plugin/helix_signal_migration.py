@@ -22,6 +22,7 @@ on by default. On a printer whose firmware owns the HelixScreen install
 """
 
 import asyncio
+import configparser
 import logging
 import os
 import time
@@ -41,15 +42,12 @@ ENDPOINT = "/server/helix/signal_migration"
 
 # Firmwares that own the HelixScreen install, and with it the config this
 # migration would edit, by the markers the installer detects them with:
-# the Snapmaker U1's extended firmware (paxx) by its firmware-managed guard
-# (scripts/lib/installer/main.sh#_refuse_if_firmware_managed), Z-Mod and
-# Forge-X by detect_mod_flavor and host_profile_probe
+# Z-Mod and Forge-X by detect_mod_flavor and host_profile_probe
 # (scripts/lib/installer/platform.sh, scripts/lib/installer/host_profile.sh).
+# The Snapmaker U1's extended firmware (paxx) is paxx_runs_helixscreen below.
 # A chroot path matches only where Moonraker runs outside it; a Moonraker
 # inside one sees the mod tree Forge-X binds at /opt/config.
 FIRMWARE_MANAGED_MARKERS = (
-    ("paxx", "oem/apps/helixscreen", os.path.isdir),
-    ("paxx", "etc/hooks/lmd.d/30-helixscreen.sh", os.path.isfile),
     ("zmod", "ZMOD", os.path.isfile),
     ("zmod", "usr/data/.mod/.zmod/usr/bin", os.path.isdir),
     ("forge_x", "usr/data/config/mod/.shell/common.sh", os.path.isfile),
@@ -62,8 +60,57 @@ FIRMWARE_MANAGED_MARKERS = (
 )
 
 
+PAXX_LMD_HOOK = "etc/hooks/lmd.d/30-helixscreen.sh"
+PAXX_CONFIG = "oem/printer_data/config/extended/extended2.cfg"
+PAXX_PACKAGE_BIN = "oem/apps/helixscreen/latest/bin/helix-screen"
+
+
+PAXX_DEFAULT_GUI = "snapmaker"
+
+
+def paxx_selected_gui(path: str) -> Optional[str]:
+    """`[components] gui` in paxx's extended2.cfg, read as paxx's
+    extended-config.py reads it (configparser, the hook's default when the
+    file or key is absent). None when the file exists but cannot be read or
+    parsed. Duplicate sections and keys are tolerated, the last value winning,
+    which is what the installer's _paxx_selected_gui does too."""
+    if not os.path.exists(path):
+        return PAXX_DEFAULT_GUI
+    cfg = configparser.RawConfigParser(strict=False)
+    try:
+        with open(path, encoding="utf-8") as f:
+            cfg.read_file(f)
+        return cfg.get("components", "gui", fallback=PAXX_DEFAULT_GUI)
+    except (configparser.Error, UnicodeError, OSError):
+        return None
+
+
+def paxx_runs_helixscreen(root: str = "") -> bool:
+    """Whether paxx's firmware runs its own HelixScreen package: its lmd hook
+    and an executable package binary are present and `[components] gui`
+    selects helixscreen, the condition the hook binds the package on. paxx
+    ships the hook whatever gui says, so the hook alone proves nothing. A
+    config that cannot be read counts as selecting the package (fail closed),
+    where the hook itself would bind nothing.
+
+    The installer's guard (scripts/lib/installer/main.sh#_refuse_if_firmware_managed)
+    asks the same question. The app's helix::board::firmware_manages_updates()
+    asks a narrower one, whether the running binary is the package's; the two
+    differ only where our install runs while paxx also binds its package (gui
+    switched to helixscreen afterwards), and there this side reports managed."""
+    base = root or "/"
+    if not os.path.isfile(os.path.join(base, PAXX_LMD_HOOK)):
+        return False
+    if not os.access(os.path.join(base, PAXX_PACKAGE_BIN), os.X_OK):
+        return False
+    gui = paxx_selected_gui(os.path.join(base, PAXX_CONFIG))
+    return gui is None or gui == "helixscreen"
+
+
 def firmware_owner(root: str = "") -> Optional[str]:
     """The firmware that owns the HelixScreen install, or None."""
+    if paxx_runs_helixscreen(root):
+        return "paxx"
     for owner, rel, check in FIRMWARE_MANAGED_MARKERS:
         if check(os.path.join(root or "/", rel)):
             return owner

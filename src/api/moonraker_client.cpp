@@ -19,6 +19,7 @@
 #include "callback_drain.h"
 #include "core/error_reporting.h"
 #include "core/update_queue.h"
+#include "exception_policy.h"
 #include "helix_thread.h"
 #include "helix_version.h"
 #include "host_identity.h"
@@ -29,6 +30,8 @@
 #include "moonraker_auth.h"
 #include "moonraker_auth_http.h"
 #include "moonraker_status_notification.h"
+#include "printer_discovery.h"
+#include "printer_network_state.h"
 #include "printer_state.h"
 #include "system/telemetry_manager.h"
 #include "translation_loader.h"
@@ -108,6 +111,10 @@ MoonrakerClient::MoonrakerClient(EventLoopPtr loop)
     helix::moonraker_auth::install_http_request_hook();
 }
 
+PrinterDiscovery MoonrakerClient::hardware() const {
+    return discovery_.hardware();
+}
+
 void MoonrakerClient::start_health_timer() {
     if (health_timer_id_ != 0) {
         return; // Already running
@@ -126,17 +133,19 @@ void MoonrakerClient::start_health_timer() {
             return;
         }
 
-        on_health_tick();
+        on_health_tick(std::chrono::steady_clock::now());
     });
     spdlog::debug("[Moonraker Client] Health check timer started ({}ms interval)",
                   kHealthCheckIntervalMs);
 }
 
-void MoonrakerClient::on_health_tick() {
+void MoonrakerClient::on_health_tick(std::chrono::steady_clock::time_point now) {
     // Check pending request timeouts
     process_timeouts();
 
     poll_klippy_state();
+
+    discovery_.restart_if_stalled(now, discovery_stall_limit());
 
     // Check for stalled reconnection
     ConnectionState state = connection_state_.load();
@@ -151,15 +160,25 @@ void MoonrakerClient::on_health_tick() {
 }
 
 void MoonrakerClient::stop_health_timer() {
-    if (health_timer_id_ == 0) {
+    const hv::TimerID timer_id = health_timer_id_.exchange(0);
+    if (timer_id == 0) {
         return;
     }
     auto l = loop();
     if (l) {
-        l->killTimer(health_timer_id_);
+        l->killTimer(timer_id);
     }
-    health_timer_id_ = 0;
     spdlog::debug("[Moonraker Client] Health check timer stopped");
+}
+
+void MoonrakerClient::set_watch_only(std::string api_key) {
+    watch_api_key_ = std::move(api_key);
+    watch_only_.store(true, std::memory_order_release);
+}
+
+std::string MoonrakerClient::api_key_for_connect(std::string_view url) const {
+    return watch_only_.load(std::memory_order_acquire) ? watch_api_key_
+                                                       : helix::moonraker_auth::key_for_url(url);
 }
 
 void MoonrakerClient::start_klippy_state_poll() {
@@ -253,9 +272,13 @@ MoonrakerClient::~MoonrakerClient() {
     // Wait for any in-flight callbacks to finish. Callbacks hold a shared lock;
     // acquiring an exclusive lock here blocks until all shared locks are released.
     // Once acquired, no new callback can start (try_to_lock will fail).
+    // The two lines bracket the one wait here with no bound: a log that shows the
+    // first and not the second is a callback that never returned.
+    spdlog::debug("[Moonraker Client] Destroying: waiting for in-flight callbacks");
     {
         std::unique_lock<std::shared_mutex> lk(callback_lifecycle_mutex_);
     } // Release immediately — just needed to wait for in-flight callbacks
+    spdlog::debug("[Moonraker Client] Destroying: callbacks drained");
 
     // Now safe to reset the guard (no callbacks can be mid-execution). This is the
     // only place it is reset, so resetting it here is what signals object destruction
@@ -312,6 +335,9 @@ void MoonrakerClient::set_last_url(const std::string& url) {
 
 void MoonrakerClient::set_connection_state(ConnectionState new_state) {
     ConnectionState old_state = connection_state_.exchange(new_state);
+    if (!watch_only_.load(std::memory_order_acquire)) {
+        helix::telemetry_context::conn_state.publish(static_cast<int>(new_state));
+    }
 
     if (old_state != new_state) {
         const char* state_names[] = {"DISCONNECTED", "CONNECTING", "CONNECTED", "RECONNECTING",
@@ -340,15 +366,8 @@ void MoonrakerClient::set_connection_state(ConnectionState new_state) {
         // Double-check is_destroying_ AFTER releasing lock but BEFORE invoking callback
         // This catches the race where destructor set the flag between our copy and invocation
         if (callback_copy && !is_destroying_.load()) {
-            try {
-                callback_copy(old_state, new_state);
-            } catch (const std::exception& e) {
-                LOG_ERROR_INTERNAL("[Moonraker Client] State change callback threw exception: {}",
-                                   e.what());
-            } catch (...) {
-                LOG_ERROR_INTERNAL(
-                    "[Moonraker Client] State change callback threw unknown exception");
-            }
+            helix::contain_exceptions("[Moonraker Client] State change callback",
+                                      [&] { callback_copy(old_state, new_state); });
         }
     }
 }
@@ -415,8 +434,10 @@ void MoonrakerClient::disconnect() {
 
     // Stop the timer and close. A successful drain means no callback is running at
     // this point; a timed-out drain means one still is, and close() races it.
+    // stop_reconnect false: the setReconnect(nullptr) above is the clear, and this
+    // call has nothing left to do but close the channel, on the loop thread.
     stop_health_timer();
-    close();
+    close(false);
 
     // Clean up any pending requests (invokes error callbacks)
     tracker_.cleanup_all();
@@ -477,10 +498,10 @@ int MoonrakerClient::connect(const char* url, helix::SharedCallback<void()> on_c
     // is not atomic and concurrent callers race on libhv internal state.
     std::lock_guard<std::recursive_mutex> connect_lock(connect_mutex_);
 
-    // Reset WebSocket state from previous connection attempt BEFORE setting new callbacks.
-    // This prevents libhv from rejecting the new open() call if we're already connecting/connected.
-    // Note: close() is safe to call even if already closed (idempotent).
-    close();
+    // The previous session is replaced inside open(), on the loop thread: the dial
+    // it posts closes the current channel first, in queue order behind any dial a
+    // caller already posted. open() refuses a stopped loop or an unresolvable host
+    // before it posts anything; that path still replaces the session, with nothing.
 
     // Apply connection timeout to libhv (must be called before open())
     setConnectTimeout(static_cast<int>(connection_timeout_ms_));
@@ -529,12 +550,24 @@ int MoonrakerClient::connect(const char* url, helix::SharedCallback<void()> on_c
     http_headers headers;
     headers["User-Agent"] = HELIX_USER_AGENT;
     // The upgrade bypasses the request hook, and the previous printer's key must not
-    // survive into a connection to another one.
-    upgrade_request_->headers.erase(helix::moonraker_auth::kApiKeyHeader);
-    if (const std::string key = helix::moonraker_auth::key_for_url(url ? url : ""); !key.empty()) {
+    // survive into a connection to another one. The handshake dumps this request on the
+    // loop thread, so the header is written there too: through open()'s merge when
+    // there is a key, and ahead of open() when there is none. The request is captured,
+    // not this: a client destroyed before the loop runs the erase must not be touched.
+    const std::string key = api_key_for_connect(url ? url : "");
+    if (!key.empty()) {
         headers[helix::moonraker_auth::kApiKeyHeader] = key;
+    } else {
+        const HttpRequestPtr upgrade_request = upgrade_request_;
+        loop()->runInLoop([upgrade_request]() {
+            upgrade_request->headers.erase(helix::moonraker_auth::kApiKeyHeader);
+        });
     }
-    return open(url, headers);
+    const int result = open(url, headers);
+    if (result != 0) {
+        close();
+    }
+    return result;
 }
 
 void MoonrakerClient::apply_reconnect_settings() {
@@ -554,6 +587,13 @@ void MoonrakerClient::set_auto_reconnect(bool enabled) {
     }
 }
 
+void MoonrakerClient::set_connection_callbacks(helix::SharedCallback<void()> on_connected,
+                                               helix::SharedCallback<void()> on_disconnected) {
+    std::lock_guard<std::mutex> lock(reconnect_mutex_);
+    last_on_connected_ = std::move(on_connected);
+    last_on_disconnected_ = std::move(on_disconnected);
+}
+
 void MoonrakerClient::install_ws_callbacks() {
     // Each trampoline captures ONLY [this, dg] — a weak_ptr to destruction_guard_, which
     // is reset only in the destructor. CRITICAL ordering: dg.lock() is checked FIRST,
@@ -569,16 +609,12 @@ void MoonrakerClient::install_ws_callbacks() {
         auto live = dg.lock();
         if (!live)
             return;
-        try {
+        helix::contain_exceptions("[Moonraker Client] onopen trampoline", [&] {
             std::shared_lock<std::shared_mutex> lk(callback_lifecycle_mutex_, std::try_to_lock);
             if (!lk.owns_lock() || is_destroying_.load(std::memory_order_acquire))
                 return;
             on_ws_open();
-        } catch (const std::exception& e) {
-            LOG_ERROR_INTERNAL("[Moonraker Client] onopen trampoline threw: {}", e.what());
-        } catch (...) {
-            LOG_ERROR_INTERNAL("[Moonraker Client] onopen trampoline threw unknown");
-        }
+        });
     };
 
     onmessage = [this, dg = std::weak_ptr<bool>(destruction_guard_)](const std::string& msg) {
@@ -587,16 +623,12 @@ void MoonrakerClient::install_ws_callbacks() {
         auto live = dg.lock();
         if (!live)
             return;
-        try {
+        helix::contain_exceptions("[Moonraker Client] onmessage trampoline", [&] {
             std::shared_lock<std::shared_mutex> lk(callback_lifecycle_mutex_, std::try_to_lock);
             if (!lk.owns_lock() || is_destroying_.load(std::memory_order_acquire))
                 return;
             on_ws_message(msg);
-        } catch (const std::exception& e) {
-            LOG_ERROR_INTERNAL("[Moonraker Client] onmessage trampoline threw: {}", e.what());
-        } catch (...) {
-            LOG_ERROR_INTERNAL("[Moonraker Client] onmessage trampoline threw unknown");
-        }
+        });
     };
 
     onclose = [this, dg = std::weak_ptr<bool>(destruction_guard_)]() {
@@ -606,16 +638,12 @@ void MoonrakerClient::install_ws_callbacks() {
         auto live = dg.lock();
         if (!live)
             return;
-        try {
+        helix::contain_exceptions("[Moonraker Client] onclose trampoline", [&] {
             std::shared_lock<std::shared_mutex> lk(callback_lifecycle_mutex_, std::try_to_lock);
             if (!lk.owns_lock() || is_destroying_.load(std::memory_order_acquire))
                 return;
             on_ws_close();
-        } catch (const std::exception& e) {
-            LOG_ERROR_INTERNAL("[Moonraker Client] onclose trampoline threw: {}", e.what());
-        } catch (...) {
-            LOG_ERROR_INTERNAL("[Moonraker Client] onclose trampoline threw unknown");
-        }
+        });
     };
 }
 
@@ -645,7 +673,9 @@ void MoonrakerClient::on_ws_open() {
     start_health_timer();
 
     // Reset notification flags on successful connection
-    reset_notification_flags();
+    if (!watch_only_.load(std::memory_order_acquire)) {
+        reset_notification_flags();
+    }
     // The initial connection this escalation tracks has been achieved. Only
     // connect() re-arms it (new host, wizard, force_reconnect); libhv's own
     // auto-reconnect never re-enters connect(), so a session that came up and
@@ -713,22 +743,24 @@ void MoonrakerClient::on_ws_message(const std::string& msg) {
             }
             if (j.is_null() || j.is_discarded()) {
                 LOG_ERROR_INTERNAL("[Moonraker Client] JSON parse error: {}", e.what());
-                TelemetryManager::instance().record_error("websocket", "parse_error",
-                                                          fmt::format("JSON parse: {}", e.what()));
+                if (!watch_only_.load(std::memory_order_acquire)) {
+                    TelemetryManager::instance().record_error(
+                        "websocket", "parse_error", fmt::format("JSON parse: {}", e.what()));
+                }
                 return;
             }
             spdlog::trace("[Moonraker Client] Read non-finite numbers in a frame as null");
         }
 
         // Route responses with request IDs through the tracker
-        if (j.contains("id")) {
+        if (helix::json_util::has_member(j, "id")) {
             tracker_.route_response(
                 j, [this](const MoonrakerEvent& evt) { emit_event(evt); },
                 []() { return AbortManager::instance().is_handling_shutdown(); });
         }
 
         // Handle notifications (no request ID)
-        if (j.contains("method")) {
+        if (helix::json_util::has_member(j, "method")) {
             // Validate 'method' field type
             if (!j["method"].is_string()) {
                 LOG_ERROR_INTERNAL("[Moonraker Client] Invalid 'method' type in notification: {}",
@@ -763,12 +795,15 @@ void MoonrakerClient::on_ws_message(const std::string& msg) {
             } // Release lock
 
             // Parse bed mesh updates before invoking user callbacks
-            if (method == "notify_status_update" && j.contains("params") &&
+            if (method == "notify_status_update" && helix::json_util::has_member(j, "params") &&
                 j["params"].is_array() && !j["params"].empty()) {
                 const json& params = j["params"][0];
-                if (params.contains("bed_mesh") && params["bed_mesh"].is_object()) {
-                    parse_bed_mesh(params["bed_mesh"]);
+                if (const json* bed_mesh = helix::json_util::find_object(params, "bed_mesh")) {
+                    parse_bed_mesh(*bed_mesh);
                 }
+                // Before the callbacks deliver the frame: a pending snapshot replay
+                // either strips its fields or is delivered before it.
+                snapshot_freshness_.note_live(params);
             }
 
             // Invoke callbacks outside lock to prevent deadlock
@@ -788,56 +823,59 @@ void MoonrakerClient::on_ws_message(const std::string& msg) {
                 }
             }
 
-            if (const std::optional<KlippyNotification> klippy =
-                    classify_klippy_notification(method, discovery_.is_completed())) {
-                switch (klippy->kind) {
-                case KlippyNotificationKind::Disconnected:
-                    spdlog::warn("[Moonraker Client] Klipper disconnected from Moonraker");
-                    break;
-                case KlippyNotificationKind::Shutdown:
-                    spdlog::warn("[Moonraker Client] Klipper entered shutdown state");
-                    break;
-                case KlippyNotificationKind::Ready:
-                    spdlog::info("[Moonraker Client] Klipper ready");
-                    stop_klippy_state_poll("Klippy ready");
-                    break;
-                }
-
-                get_printer_state().set_klippy_state(klippy->state);
-
-                if (klippy->abandon_requests) {
-                    tracker_.cleanup_all();
-                }
-                if (klippy->kind == KlippyNotificationKind::Disconnected) {
-                    start_klippy_state_poll();
-                }
-
-                emit_event(klippy->event);
-
-                if (klippy->kind == KlippyNotificationKind::Disconnected && on_disconnected) {
-                    try {
-                        on_disconnected();
-                    } catch (const std::exception& e) {
-                        LOG_ERROR_INTERNAL(
-                            "[Moonraker Client] Disconnection callback threw exception: {}",
-                            e.what());
-                    } catch (...) {
-                        LOG_ERROR_INTERNAL("[Moonraker Client] Disconnection callback threw "
-                                           "unknown exception");
-                    }
-                }
-
-                if (klippy->rediscover) {
-                    spdlog::info("[Moonraker Client] Running discovery after {}", method);
-                    invoke_connected_callback(on_connected, method.c_str());
-                }
-            }
+            handle_klippy_notification(method, on_connected, on_disconnected);
         }
     } catch (const std::exception& e) {
         LOG_ERROR_INTERNAL("[Moonraker Client] onmessage callback threw unexpected exception: {}",
                            e.what());
     } catch (...) {
         LOG_ERROR_INTERNAL("[Moonraker Client] onmessage callback threw unknown exception");
+    }
+}
+
+void MoonrakerClient::handle_klippy_notification(
+    const std::string& method, const helix::SharedCallback<void()>& on_connected,
+    const helix::SharedCallback<void()>& on_disconnected) {
+    const std::optional<KlippyNotification> klippy =
+        classify_klippy_notification(method, discovery_.is_completed());
+    if (!klippy) {
+        return;
+    }
+
+    switch (klippy->kind) {
+    case KlippyNotificationKind::Disconnected:
+        spdlog::warn("[Moonraker Client] Klipper disconnected from Moonraker");
+        break;
+    case KlippyNotificationKind::Shutdown:
+        spdlog::warn("[Moonraker Client] Klipper entered shutdown state");
+        break;
+    case KlippyNotificationKind::Ready:
+        spdlog::info("[Moonraker Client] Klipper ready");
+        stop_klippy_state_poll("Klippy ready");
+        break;
+    }
+
+    if (!watch_only_.load(std::memory_order_acquire)) {
+        get_printer_state().set_klippy_state(klippy->state);
+    }
+
+    if (klippy->abandon_requests) {
+        tracker_.cleanup_all();
+    }
+    if (klippy->kind == KlippyNotificationKind::Disconnected &&
+        !watch_only_.load(std::memory_order_acquire)) {
+        start_klippy_state_poll();
+    }
+
+    emit_event(klippy->event);
+
+    if (klippy->kind == KlippyNotificationKind::Disconnected && on_disconnected) {
+        helix::contain_exceptions("[Moonraker Client] Disconnection callback", on_disconnected);
+    }
+
+    if (klippy->rediscover) {
+        spdlog::info("[Moonraker Client] Running discovery after {}", method);
+        invoke_connected_callback(on_connected, method.c_str());
     }
 }
 
@@ -873,14 +911,20 @@ void MoonrakerClient::on_ws_close() {
         // genuinely-current frames look older than the last session's and be
         // rejected for the life of the process. Touches two POD fields under their
         // own lock, no LVGL: safe from this event-loop thread.
-        get_printer_state().network_state().reset_klippy_state_freshness();
+        if (!watch_only_.load(std::memory_order_acquire)) {
+            get_printer_state().network_state().reset_klippy_state_freshness();
+        }
+        // A replay this connection has not run yet is dropped; recording for it
+        // would only cost every later frame until the next subscription.
+        snapshot_freshness_.stop();
+        discovery_.end_pass();
 
         if (was_connected_) {
             spdlog::warn("[Moonraker Client] WebSocket connection closed");
             // A close inside the suppression window is one this app asked for
             // (disconnect(), an expected Klippy restart), not a dropped link, so it
             // is not reported as an error. connection_stability still counts it.
-            if (!suppressed) {
+            if (!suppressed && !watch_only_.load(std::memory_order_acquire)) {
                 TelemetryManager::instance().record_error("websocket", "disconnected",
                                                           "connection closed unexpectedly");
             }
@@ -891,7 +935,8 @@ void MoonrakerClient::on_ws_close() {
 
             if (!suppressed) {
                 // Emit event with rate limiting to prevent spam during reconnect loop
-                if (!g_already_notified_disconnect.load()) {
+                if (!watch_only_.load(std::memory_order_acquire) &&
+                    !g_already_notified_disconnect.load()) {
                     emit_event(moonraker_event::connection_lost_reconnecting());
                     g_already_notified_disconnect.store(true);
                 }
@@ -903,16 +948,8 @@ void MoonrakerClient::on_ws_close() {
 
                 // Invoke user callback with exception safety
                 if (on_disconnected) {
-                    try {
-                        on_disconnected();
-                    } catch (const std::exception& e) {
-                        LOG_ERROR_INTERNAL(
-                            "[Moonraker Client] Disconnection callback threw exception: {}",
-                            e.what());
-                    } catch (...) {
-                        LOG_ERROR_INTERNAL(
-                            "[Moonraker Client] Disconnection callback threw unknown exception");
-                    }
+                    helix::contain_exceptions("[Moonraker Client] Disconnection callback",
+                                              on_disconnected);
                 }
             }
         } else {
@@ -966,9 +1003,12 @@ void MoonrakerClient::on_ws_close() {
                     }
                     endpoint = format_ws_endpoint(endpoint);
 
-                    spdlog::error("[Moonraker Client] Never reached {} after {}ms — giving up on "
-                                  "the initial connection (retries continue)",
-                                  endpoint, elapsed);
+                    // A watched printer being off is normal, not an error of this app.
+                    spdlog::log(watch_only_.load(std::memory_order_acquire) ? spdlog::level::info
+                                                                            : spdlog::level::err,
+                                "[Moonraker Client] Never reached {} after {}ms — giving up on "
+                                "the initial connection (retries continue)",
+                                endpoint, elapsed);
                     set_connection_state(ConnectionState::FAILED);
                     // "Check that the printer is powered on and that this
                     // address is correct" is wrong advice when the address is
@@ -995,15 +1035,8 @@ void MoonrakerClient::on_ws_close() {
             // Callers can use their own state tracking (e.g. connection_testing flag)
             // to distinguish initial connection failures from reconnection scenarios
             if (on_disconnected) {
-                try {
-                    on_disconnected();
-                } catch (const std::exception& e) {
-                    LOG_ERROR_INTERNAL(
-                        "[Moonraker Client] Disconnection callback threw exception: {}", e.what());
-                } catch (...) {
-                    LOG_ERROR_INTERNAL(
-                        "[Moonraker Client] Disconnection callback threw unknown exception");
-                }
+                helix::contain_exceptions("[Moonraker Client] Disconnection callback",
+                                          on_disconnected);
             }
         }
     } catch (const std::exception& e) {
@@ -1083,6 +1116,9 @@ void MoonrakerClient::emit_event(const MoonrakerEvent& evt) {
         } catch (const std::exception& e) {
             spdlog::error("[Moonraker Client] Event handler threw exception: {}", e.what());
         }
+    } else if (watch_only_.load(std::memory_order_acquire)) {
+        // A watched printer's events are the dashboard's to show, through its own state.
+        spdlog::debug("[Moonraker Event] {}: {}", static_cast<int>(evt.type), evt.message);
     } else {
         // No handler registered - just log the event
         if (evt.is_error) {
@@ -1095,21 +1131,35 @@ void MoonrakerClient::emit_event(const MoonrakerEvent& evt) {
 
 void MoonrakerClient::dispatch_status_update(const json& status, bool from_cached_snapshot,
                                              bool whole_objects) {
+    // A live dispatch is one of the writes a pending snapshot replay must not undo.
+    if (!from_cached_snapshot) {
+        snapshot_freshness_.note_live(status);
+    }
+    deliver_status(status, from_cached_snapshot, whole_objects);
+}
+
+void MoonrakerClient::replay_status_snapshot(const json& status, uint64_t generation) {
+    snapshot_freshness_.deliver_replay(generation, status, [this](const json& fresh) {
+        deliver_status(fresh, /*from_cached_snapshot=*/true, /*whole_objects=*/true);
+    });
+}
+
+void MoonrakerClient::deliver_status(const json& status, bool from_cached_snapshot,
+                                     bool whole_objects) {
     // Parse bed mesh data before dispatching (mirrors WebSocket handler behavior)
     // This ensures bed mesh is populated on initial subscription response,
     // not just on subsequent notify_status_update messages
-    if (status.contains("bed_mesh") && status["bed_mesh"].is_object()) {
-        parse_bed_mesh(status["bed_mesh"]);
+    if (const json* bed_mesh = json_util::find_object(status, "bed_mesh")) {
+        parse_bed_mesh(*bed_mesh);
         // NOTE: Do NOT set build_volume from mesh bounds here!
         // Mesh bounds represent the probe area, not bed dimensions.
         // Actual bed dimensions come from stepper config in moonraker_api_motion.cpp.
     }
 
     // Extract kinematics type from toolhead data (for printer detection)
-    if (status.contains("toolhead") && status["toolhead"].is_object()) {
-        const json& toolhead = status["toolhead"];
-        if (toolhead.contains("kinematics") && toolhead["kinematics"].is_string()) {
-            auto kinematics = toolhead["kinematics"].get<std::string>();
+    if (const json* toolhead = json_util::find_object(status, "toolhead")) {
+        if (auto found = json_util::read_field<std::string>(*toolhead, "kinematics")) {
+            auto kinematics = std::move(*found);
             discovery_.modify_hardware(
                 [&](PrinterDiscovery& hw) { hw.set_kinematics(kinematics); });
             spdlog::debug("[Moonraker Client] Kinematics type: {}", kinematics);
@@ -1129,13 +1179,11 @@ void MoonrakerClient::dispatch_status_update(const json& status, bool from_cache
         }
     }
 
-    // Wrap each callback in try/catch — this path delivers the initial subscription
-    // snapshot synchronously on the main thread (Application::on_discovery_complete →
-    // dispatch_status_update). An unhandled exception here unwinds straight through
-    // run_main_loop into main()'s top-level catch, exiting 134 and triggering a crash
-    // loop the watchdog can't break out of (#filament_motion_sensor null fields,
-    // f75b961d8). The onmessage path already wraps each callback (line 533); this
-    // mirrors that contract for the initial-state path.
+    // Each callback is wrapped in try/catch, as on_ws_message wraps the live path's:
+    // replay_status_snapshot delivers the discovery snapshot synchronously on the main
+    // thread, where an unhandled exception unwinds through run_main_loop into main()'s
+    // top-level catch and exits the app, which the watchdog then restarts into the same
+    // crash.
     for (const auto& cb : callbacks_copy) {
         if (!cb)
             continue;
@@ -1144,17 +1192,21 @@ void MoonrakerClient::dispatch_status_update(const json& status, bool from_cache
         } catch (const std::exception& e) {
             LOG_ERROR_INTERNAL(
                 "[Moonraker Client] dispatch_status_update callback threw exception: {}", e.what());
-            TelemetryManager::instance().record_error("websocket", "status_dispatch_exception",
-                                                      e.what());
+            if (!watch_only_.load(std::memory_order_acquire)) {
+                TelemetryManager::instance().record_error("websocket", "status_dispatch_exception",
+                                                          e.what());
+            }
         } catch (...) {
             LOG_ERROR_INTERNAL(
                 "[Moonraker Client] dispatch_status_update callback threw unknown exception");
         }
     }
 
+    on_status_delivered(notification);
+
     spdlog::trace(
         "[Moonraker Client] Dispatched status update to {} callbacks (has print_stats: {})",
-        callbacks_copy.size(), status.contains("print_stats"));
+        callbacks_copy.size(), helix::json_util::has_member(status, "print_stats"));
 }
 
 void MoonrakerClient::register_method_callback(const std::string& method,
@@ -1294,8 +1346,8 @@ void MoonrakerClient::get_gcode_store(
             std::vector<GcodeStoreEntry> entries;
 
             // Parse response: {"result": {"gcode_store": [...]}}
-            if (response.contains("result") && response["result"].contains("gcode_store")) {
-                const auto& store = response["result"]["gcode_store"];
+            if (const json* gcode_store = json_util::find_path(response, "result", "gcode_store")) {
+                const auto& store = *gcode_store;
                 entries.reserve(store.size());
 
                 for (const auto& item : store) {
@@ -1322,17 +1374,14 @@ TemperatureStore MoonrakerClient::parse_temperature_store(const json& result) {
 
     // Each entry is a sensor name → {temperatures:[], targets:[], powers:[]}.
     // Any array may be absent (a temperature_sensor has no targets/powers).
-    for (const auto& [key, series_json_binding] : result.items()) {
-        if (!series_json_binding.is_object()) {
-            continue;
+    json_util::for_each_member(result, [&](const std::string& key, const json& series_json) {
+        if (!series_json.is_object()) {
+            return;
         }
-        // Alias the structured binding to a real local; C++17 forbids capturing
-        // a structured binding directly in a lambda (allowed only from C++20).
-        const json& series_json = series_json_binding;
         TemperatureStoreSeries series;
         auto load_array = [&series_json](const char* field, std::vector<float>& out) {
-            if (series_json.contains(field) && series_json[field].is_array()) {
-                const auto& arr = series_json[field];
+            if (const json* found = json_util::find_array(series_json, field)) {
+                const auto& arr = *found;
                 out.reserve(arr.size());
                 for (const auto& v : arr) {
                     if (v.is_number()) {
@@ -1345,7 +1394,7 @@ TemperatureStore MoonrakerClient::parse_temperature_store(const json& result) {
         load_array("targets", series.targets);
         load_array("powers", series.powers);
         store.emplace(key, std::move(series));
-    }
+    });
 
     return store;
 }
@@ -1359,8 +1408,8 @@ void MoonrakerClient::get_temperature_store(
         "server.temperature_store", params,
         [on_success](const json& response) {
             TemperatureStore store;
-            if (response.contains("result")) {
-                store = parse_temperature_store(response["result"]);
+            if (const json* result = json_util::find_member(response, "result")) {
+                store = parse_temperature_store(*result);
             }
             if (on_success) {
                 on_success(store);
@@ -1372,14 +1421,7 @@ void MoonrakerClient::get_temperature_store(
 void MoonrakerClient::invoke_connected_callback(const helix::SharedCallback<void()>& cb,
                                                 const char* cause) {
     if (cb) {
-        try {
-            cb();
-        } catch (const std::exception& e) {
-            LOG_ERROR_INTERNAL("[Moonraker Client] {} callback threw exception: {}", cause,
-                               e.what());
-        } catch (...) {
-            LOG_ERROR_INTERNAL("[Moonraker Client] {} callback threw unknown exception", cause);
-        }
+        helix::contain_exceptions(fmt::format("[Moonraker Client] {} callback", cause), cb);
     }
 
     // Fan out to any registered observers. Copy under lock to avoid holding the
@@ -1395,15 +1437,8 @@ void MoonrakerClient::invoke_connected_callback(const helix::SharedCallback<void
     for (auto& [name, fn] : observers_copy) {
         if (!fn)
             continue;
-        try {
-            fn();
-        } catch (const std::exception& e) {
-            LOG_ERROR_INTERNAL("[Moonraker Client] {} observer '{}' threw exception: {}", cause,
-                               name, e.what());
-        } catch (...) {
-            LOG_ERROR_INTERNAL("[Moonraker Client] {} observer '{}' threw unknown exception", cause,
-                               name);
-        }
+        helix::contain_exceptions(fmt::format("[Moonraker Client] {} observer '{}'", cause, name),
+                                  fn);
     }
 }
 
@@ -1423,17 +1458,9 @@ void MoonrakerClient::add_connected_observer(const std::string& handler_name,
         // Already-connected handshake: fire on the caller's thread (typically
         // the main/UI thread). Observers that need to touch LVGL should defer
         // via UpdateQueue / AsyncLifetimeGuard::bg_cb themselves.
-        try {
-            immediate_cb();
-        } catch (const std::exception& e) {
-            LOG_ERROR_INTERNAL(
-                "[Moonraker Client] connected observer '{}' immediate-fire threw: {}", handler_name,
-                e.what());
-        } catch (...) {
-            LOG_ERROR_INTERNAL(
-                "[Moonraker Client] connected observer '{}' immediate-fire threw unknown",
-                handler_name);
-        }
+        helix::contain_exceptions(
+            fmt::format("[Moonraker Client] connected observer '{}' immediate-fire", handler_name),
+            immediate_cb);
     }
 }
 

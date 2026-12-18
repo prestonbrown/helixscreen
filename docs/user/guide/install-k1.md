@@ -14,7 +14,7 @@ How to put HelixScreen on the built-in screen of a Creality K1, K1C or K1 Max: g
 
 ## Two Ways to Install
 
-- **The [HelixScreen easy installer](https://helixscreen.org/installer/)**, a desktop app. Today it installs on a K1 that already runs Simple AF or is rooted with Moonraker, and it updates an existing install. The stock-firmware path (it turns on root access and installs Simple AF for you) is coming; until it ships, use the steps on this page. See [With the Easy Installer](#with-the-easy-installer).
+- **The [HelixScreen easy installer](https://helixscreen.org/installer/)**, a desktop app coming with HelixScreen 1.2. It will install on a K1 that already runs Simple AF or is rooted with Moonraker, and update an existing install; the stock-firmware path comes later. Until then, use the steps on this page. See [With the Easy Installer](#with-the-easy-installer).
 - **By hand over SSH**, Steps 1 to 4 below. This works on every K1.
 
 ---
@@ -80,6 +80,8 @@ wget -O - http://dl.helixscreen.org/install.sh | sh
 
 The K1's `wget` can't download over HTTPS, so this address uses plain HTTP. The installer finds the right release on its own.
 
+> **This one-liner trusts your network.** Nothing on the printer can check an installer that arrives over plain HTTP, so anyone able to tamper with the connection could hand the printer a different script. The [easy installer](#with-the-easy-installer) and Option B below fetch the installer over HTTPS on your computer instead; prefer them on a network you don't control. Once HelixScreen is installed, its updates check the release's signature before installing anything, plain HTTP included.
+
 ### Option B: Two-step install (no internet on the printer)
 
 On your computer, open the [latest release page](https://github.com/prestonbrown/helixscreen/releases/latest) and download `helixscreen-k1.zip` and `install.sh` from its Assets. Then copy both to the printer and run the installer:
@@ -103,6 +105,8 @@ The installer warns if Moonraker does not seem to be running. If you see that wa
 ---
 
 ## With the Easy Installer
+
+> **Coming with HelixScreen 1.2:** the easy installer is not released yet. Until it is, install from the command line as this page describes.
 
 The [easy installer](https://helixscreen.org/installer/) recognizes the model by the name the printer reports (`CR-K1`, `K1C` or `CR-K1 Max`) and stops on anything else. It signs in as `root` with the password `creality_2023` (if you changed it, type yours when asked) and picks a path:
 
@@ -129,7 +133,7 @@ HelixScreen starts by itself when the install finishes; a reboot is sometimes ne
 3. **Connection:** HelixScreen connects to the printer's own Moonraker by itself and skips this step. If it can't reach it yet, the step appears: the address `127.0.0.1` and port `7125` are right, so tap **Test Connection**, then continue.
 4. **Printer Identification:** confirm your model (the K1, K1C and K1 Max are all in HelixScreen's printer list). HelixScreen then fills in the heaters, fans and sensors for you and skips those steps.
 5. **Preferences:** a few choices, such as sounds, that you can change later in Settings.
-6. **Help Improve HelixScreen:** choose whether to send anonymous usage statistics. You can change this later in **Settings > System**.
+6. **Updates & Data:** pick an update channel, and choose whether to send anonymous usage statistics with **Share Usage Data**. You can change these later in **Settings > Updates** and **Settings > System**.
 
 Then the Home screen appears. Worth doing first:
 
@@ -153,10 +157,10 @@ Logs, which you need when reporting a problem:
 
 ```bash
 tail -100 /usr/data/helixscreen-state/logs/helix.log   # the app's log
-tail -100 /usr/data/helixscreen/logs/launcher.log      # startup and crash output
+tail -100 /usr/data/helixscreen-state/logs/launcher.log  # startup and crash output
 ```
 
-The app's log is kept outside the HelixScreen folder, so an update does not delete it. The startup log stays inside the HelixScreen folder because the K1's `/var/log` is held in memory and cleared at every restart.
+Both logs are kept outside the HelixScreen folder, so an update does not delete them, and off `/var/log`, which the K1 holds in memory and clears at every restart. Until HelixScreen has created `/usr/data/helixscreen-state`, the startup log is in `/usr/data/.helixscreen/logs/`.
 
 **If SSH stops working after an update.** Every time HelixScreen starts or stops on a K1, it adds a timestamped line to `helixscreen-ssh.log` saying whether the SSH server (`dropbear`) is running and whether anything is listening on port 22. The file is in Moonraker's logs folder, so you can download it from Mainsail or Fluidd without SSH: find it in the `logs` folder of the file browser (the **Machine** page in Mainsail, the **Configure** page in Fluidd). Over SSH it is `/usr/data/printer_data/logs/helixscreen-ssh.log`. On a K1 without that folder it is `/usr/data/helixscreen-state/logs/helixscreen-ssh.log`. The file is trimmed to about 64 KB. Include it when you report the problem, and debug bundles pick it up as well.
 

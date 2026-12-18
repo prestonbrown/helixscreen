@@ -6,9 +6,7 @@
 # assignment through qc_trigger_re.
 # shellcheck disable=SC2034,SC2154
 
-# ====================================================================
 # the source-tree code lints (scripts/code_lint.sh --group src)
-# ====================================================================
 qc_code_lint() {
   local EXIT_CODE=0 out="$QC_TMP/code_lint.out"
   SECTION_START=$(date +%s)
@@ -28,4 +26,4 @@ qc_code_lint() {
   return $EXIT_CODE
 }
 
-QC_TRIGGER_qc_code_lint='\.(cpp|c|cc|h|hpp)$|\.md$|^lib/helix-xml$|^scripts/(code_lint\.sh|check_(getenv_setenv|init_list_ternary)\.py|check_tool_labels\.sh|helix-launcher\.sh|gen-packaging-manifest\.sh|format-xml\.py)$|^scripts/translations/|^translations/|^config/helixscreen\.env$|^assets/|^ui_xml/|^mk/cross\.mk$|^tests/shell/fixtures/[a-z_]+_order\.txt$'
+QC_TRIGGER_qc_code_lint='\.(cpp|c|cc|h|hpp)$|\.md$|^lib/helix-xml$|^scripts/(code_lint\.sh|check_source_rules\.py|source_strip\.py|check_tool_labels\.sh|helix-launcher\.sh|gen-packaging-manifest\.sh|format-xml\.py)$|^scripts/translations/|^translations/|^config/helixscreen\.env$|^assets/|^ui_xml/|^mk/cross\.mk$|^tests/shell/fixtures/[a-z_]+_order\.txt$'

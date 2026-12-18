@@ -2,9 +2,13 @@
 <!-- Copyright (C) 2025-2026 356C LLC -->
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <component>
+  <api>
+    <!-- The instance subject prefix (PanelWidget::instance_subjects()). -->
+    <prop name="inst" type="string" default="job_queue"/>
+  </api>
   <!--
-    Job queue home tile. JobQueueWidget publishes jq_tile_state (JobQueueTileState),
-    jq_tile_action (JobQueueTileAction), jq_tile_rung (SizeRung), the show/list-row
+    Job queue home tile. JobQueueWidget publishes ${inst}_tile_state (JobQueueTileState),
+    ${inst}_tile_action (JobQueueTileAction), ${inst}_tile_rung (SizeRung), the show/list-row
     flags and the texts; everything below binds off them. A tap anywhere that is not the
     start button opens the queue modal.
 
@@ -33,22 +37,22 @@
     <pass_through name="jq_quiet"
                   width="100%" height="content" flex_flow="column" style_flex_main_place="center"
                   style_flex_cross_place="center" style_flex_track_place="center" style_pad_row="#space_xxs">
-      <bind_flag_if cond="jq_tile_state ge 3" flag="hidden"/>
+      <bind_flag_if cond="${inst}_tile_state ge 3" flag="hidden"/>
       <icon name="jq_quiet_icon" src="progress_clock" size="xs" variant="muted" clickable="false" event_bubble="true">
-        <bind_flag_if_eq subject="jq_tile_rung" flag="hidden" ref_value="1"/>
+        <bind_flag_if_eq subject="${inst}_tile_rung" flag="hidden" ref_value="1"/>
       </icon>
       <text_small name="jq_label" text="Job Queue" style_text_color="#text_muted" clickable="false" event_bubble="true">
-        <bind_flag_if_not_eq subject="jq_tile_state" flag="hidden" ref_value="1"/>
+        <bind_flag_if_not_eq subject="${inst}_tile_state" flag="hidden" ref_value="1"/>
       </text_small>
       <text_small name="jq_quiet_text"
-                  width="100%" bind_text="jq_tile_hero" long_mode="wrap" style_text_color="#text_muted"
+                  width="100%" bind_text="${inst}_tile_hero" long_mode="wrap" style_text_color="#text_muted"
                   style_text_align="center" clickable="false" event_bubble="true">
-        <bind_flag_if cond="jq_tile_state eq 1 or jq_tile_rung eq 1" flag="hidden"/>
+        <bind_flag_if cond="${inst}_tile_state eq 1 or ${inst}_tile_rung eq 1" flag="hidden"/>
       </text_small>
       <text_small name="jq_quiet_strip"
-                  width="100%" bind_text="jq_tile_hero" long_mode="dots" style_text_color="#text_muted"
+                  width="100%" bind_text="${inst}_tile_hero" long_mode="dots" style_text_color="#text_muted"
                   style_text_align="center" clickable="false" event_bubble="true">
-        <bind_flag_if cond="jq_tile_state eq 1 or jq_tile_rung ne 1" flag="hidden"/>
+        <bind_flag_if cond="${inst}_tile_state eq 1 or ${inst}_tile_rung ne 1" flag="hidden"/>
       </text_small>
     </pass_through>
 
@@ -56,13 +60,13 @@
     <pass_through name="jq_strip"
                   width="100%" height="content" flex_flow="row" style_flex_main_place="start"
                   style_flex_cross_place="center" style_flex_track_place="center" style_pad_gap="#space_xs">
-      <bind_flag_if cond="jq_tile_rung ne 1 or jq_tile_state lt 3" flag="hidden"/>
+      <bind_flag_if cond="${inst}_tile_rung ne 1 or ${inst}_tile_state lt 3" flag="hidden"/>
       <icon name="jq_strip_icon" src="progress_clock" size="xs" variant="muted" clickable="false" event_bubble="true"/>
-      <text_heading name="jq_count" flex_grow="1" bind_text="jq_tile_count" clickable="false" event_bubble="true"/>
+      <text_heading name="jq_count" flex_grow="1" bind_text="${inst}_tile_count" clickable="false" event_bubble="true"/>
       <ui_button name="jq_action_icon"
                  width="#button_height_sm" height="#button_height_sm" icon="play" style_pad_all="0" moves_machine="true">
         <event_cb trigger="clicked" callback="on_job_queue_tile_action"/>
-        <bind_flag_if_eq subject="jq_tile_action" flag="hidden" ref_value="0"/>
+        <bind_flag_if_eq subject="${inst}_tile_action" flag="hidden" ref_value="0"/>
       </ui_button>
     </pass_through>
 
@@ -70,64 +74,69 @@
     <pass_through name="jq_body"
                   width="100%" height="content" flex_flow="row" style_flex_main_place="start"
                   style_flex_cross_place="center" style_flex_track_place="center" style_pad_gap="#space_xs">
-      <bind_flag_if cond="jq_tile_rung eq 1 or jq_tile_state lt 3" flag="hidden"/>
+      <bind_flag_if cond="${inst}_tile_rung eq 1 or ${inst}_tile_state lt 3" flag="hidden"/>
       <lv_image name="jq_thumb"
                 width="#button_height_sm" height="#button_height_sm" bind_src="job_queue_next_thumbnail"
                 inner_align="contain" clickable="false" event_bubble="true">
-        <bind_flag_if_not_eq subject="jq_tile_show_thumb" flag="hidden" ref_value="1"/>
+        <bind_flag_if_not_eq subject="${inst}_tile_show_thumb" flag="hidden" ref_value="1"/>
       </lv_image>
       <pass_through name="jq_text"
                     height="content" flex_grow="1" flex_flow="column" style_flex_main_place="center"
                     style_flex_cross_place="start" style_pad_row="0">
         <text_heading name="jq_hero"
-                      width="100%" bind_text="jq_tile_hero" long_mode="dots" clickable="false" event_bubble="true">
-          <bind_style_if_eq name="jq_hero_cell" subject="jq_tile_rung" ref_value="3"/>
-          <bind_flag_if cond="jq_tile_rung eq 3 and jq_tile_state ne 4 and jq_tile_state ne 5" flag="hidden"/>
+                      width="100%" bind_text="${inst}_tile_hero" long_mode="dots" clickable="false" event_bubble="true">
+          <bind_style_if_eq name="jq_hero_cell" subject="${inst}_tile_rung" ref_value="3"/>
+          <bind_flag_if cond="${inst}_tile_rung eq 3 and ${inst}_tile_state ne 4 and ${inst}_tile_state ne 5"
+                        flag="hidden"/>
         </text_heading>
         <!-- A Cell's next-job name, already cut to the lines it has room for. -->
         <text_body name="jq_cell_name"
-                   width="100%" bind_text="jq_tile_cell_name" long_mode="wrap" clickable="false" event_bubble="true">
-          <bind_flag_if cond="jq_tile_rung ne 3 or jq_tile_state eq 4 or jq_tile_state eq 5" flag="hidden"/>
+                   width="100%" bind_text="${inst}_tile_cell_name" long_mode="wrap" clickable="false"
+                   event_bubble="true">
+          <bind_flag_if cond="${inst}_tile_rung ne 3 or ${inst}_tile_state eq 4 or ${inst}_tile_state eq 5"
+                        flag="hidden"/>
         </text_body>
         <text_small name="jq_cell_next"
-                    width="100%" bind_text="jq_tile_cell_name" long_mode="wrap" style_text_color="#text_muted"
+                    width="100%" bind_text="${inst}_tile_cell_name" long_mode="wrap" style_text_color="#text_muted"
                     clickable="false" event_bubble="true">
-          <bind_flag_if cond="jq_tile_rung ne 3 or jq_tile_show_detail eq 0" flag="hidden"/>
+          <bind_flag_if cond="${inst}_tile_rung ne 3 or ${inst}_tile_show_detail eq 0" flag="hidden"/>
         </text_small>
         <pass_through name="jq_meta"
                       width="100%" height="content" flex_flow="row" style_flex_cross_place="center"
                       style_pad_column="#space_xs">
-          <bind_flag_if cond="jq_tile_show_more eq 0 and (jq_tile_show_detail eq 0 or jq_tile_rung eq 3)" flag="hidden"/>
+          <bind_flag_if cond="${inst}_tile_show_more eq 0 and (${inst}_tile_show_detail eq 0 or ${inst}_tile_rung eq 3)"
+                        flag="hidden"/>
           <text_small name="jq_detail"
-                      flex_grow="1" bind_text="jq_tile_detail" long_mode="dots" style_text_color="#text_muted"
+                      flex_grow="1" bind_text="${inst}_tile_detail" long_mode="dots" style_text_color="#text_muted"
                       clickable="false" event_bubble="true">
-            <bind_flag_if cond="jq_tile_show_detail eq 0 or jq_tile_rung eq 3" flag="hidden"/>
+            <bind_flag_if cond="${inst}_tile_show_detail eq 0 or ${inst}_tile_rung eq 3" flag="hidden"/>
           </text_small>
           <text_small name="jq_more"
-                      bind_text="jq_tile_more" style_text_color="#text_muted" clickable="false" event_bubble="true">
-            <bind_flag_if_not_eq subject="jq_tile_show_more" flag="hidden" ref_value="1"/>
+                      bind_text="${inst}_tile_more" style_text_color="#text_muted" clickable="false" event_bubble="true">
+            <bind_flag_if_not_eq subject="${inst}_tile_show_more" flag="hidden" ref_value="1"/>
           </text_small>
         </pass_through>
         <text_small name="jq_auto"
                     width="100%" text="Starts automatically" long_mode="wrap" style_text_color="#text_muted"
                     clickable="false" event_bubble="true">
-          <bind_flag_if_not_eq subject="jq_tile_show_auto" flag="hidden" ref_value="1"/>
+          <bind_flag_if_not_eq subject="${inst}_tile_show_auto" flag="hidden" ref_value="1"/>
         </text_small>
       </pass_through>
     </pass_through>
 
     <ui_button name="jq_action"
                width="100%" height="#button_height_sm" style_pad_ver="0" style_pad_hor="#space_xs"
-               style_text_font="#font_body" bind_text="jq_tile_action_text" moves_machine="true">
+               style_text_font="#font_body" bind_text="${inst}_tile_action_text" moves_machine="true">
       <event_cb trigger="clicked" callback="on_job_queue_tile_action"/>
-      <bind_flag_if cond="jq_tile_rung lt 3 or jq_tile_action eq 0" flag="hidden"/>
+      <bind_flag_if cond="${inst}_tile_rung lt 3 or ${inst}_tile_action eq 0" flag="hidden"/>
     </ui_button>
 
     <pass_through name="jq_list" width="100%" height="content" flex_flow="column" style_pad_row="#space_xxs">
-      <bind_flag_if_eq subject="jq_tile_list_rows" flag="hidden" ref_value="0"/>
+      <bind_flag_if_eq subject="${inst}_tile_list_rows" flag="hidden" ref_value="0"/>
       <repeat count="3">
-        <job_queue_row name="jq_after_${i}" hide_delete="true" row_clickable="false" name_subject="jq_tile_after_${i}">
-          <bind_flag_if cond="jq_tile_list_rows le ${i}" flag="hidden"/>
+        <job_queue_row name="jq_after_${i}"
+                       hide_delete="true" row_clickable="false" name_subject="${inst}_tile_after_${i}">
+          <bind_flag_if cond="${inst}_tile_list_rows le ${i}" flag="hidden"/>
         </job_queue_row>
       </repeat>
     </pass_through>

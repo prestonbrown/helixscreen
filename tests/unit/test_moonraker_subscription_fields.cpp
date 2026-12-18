@@ -6,8 +6,8 @@
 //
 // The contract under test: each Klipper object subscription must include
 // every field the corresponding HelixScreen parser reads. A missing field
-// causes a silent regression — the value never updates past whatever the
-// subscription response carried as initial state.
+// leaves the value stuck at whatever the subscription response carried as
+// initial state.
 //
 // Each test names the specific parser file it is mirroring; if you add a new
 // field read in that parser, update both the subscription and this test.
@@ -184,16 +184,21 @@ TEST_CASE("Subscription: heaters narrow to {temperature, target, power}, extrude
         // Duty distinguishes an element working flat out from one ticking over
         // at the same temperature, which is what the power readouts render.
         REQUIRE(has_field(subs, heater, "power"));
-        // An extruder also carries its pressure advance, the readback the PA
-        // tuning screens display, and the nozzle the firmware reports fitted,
-        // which the fit check reads; nothing else is subscribed.
+        // An extruder also carries its pressure advance and the model it runs
+        // under, the readback the PA tuning screens display, and the nozzle the
+        // firmware reports fitted, which the fit check reads; nothing else is
+        // subscribed.
         const bool extruder = std::string(heater).rfind("extruder", 0) == 0;
         if (extruder) {
-            REQUIRE(has_field(subs, heater, "pressure_advance"));
-            REQUIRE(has_field(subs, heater, "nozzle_diameter"));
-            REQUIRE(has_field(subs, heater, "nozzle_volume_type"));
+            for (const char* field :
+                 {"pressure_advance", "pressure_advance_model", "linear_advance",
+                  "nonlinear_offset", "linearization_velocity", "time_offset", "smooth_time",
+                  "nozzle_diameter", "nozzle_volume_type"}) {
+                CAPTURE(field);
+                REQUIRE(has_field(subs, heater, field));
+            }
         }
-        REQUIRE(subs[heater].size() == (extruder ? 6u : 3u));
+        REQUIRE(subs[heater].size() == (extruder ? 12u : 3u));
     }
 }
 
@@ -330,6 +335,7 @@ TEST_CASE("Subscription: AFC objects narrow per type", "[moonraker][subscription
         REQUIRE(has_field(subs, "AFC", "lane_loaded"));
         REQUIRE(has_field(subs, "AFC", "system"));
         REQUIRE(has_field(subs, "AFC", "units"));
+        REQUIRE(has_field(subs, "AFC", "next_lane"));
     }
 
     SECTION("AFC_stepper / AFC_lane: apply_lane_status fields") {
@@ -350,6 +356,7 @@ TEST_CASE("Subscription: AFC objects narrow per type", "[moonraker][subscription
     SECTION("AFC_hub: apply_hub fields") {
         REQUIRE(has_field(subs, "AFC_hub turtle1", "state"));
         REQUIRE(has_field(subs, "AFC_hub turtle1", "afc_bowden_length"));
+        REQUIRE(has_field(subs, "AFC_hub turtle1", "cut"));
     }
 
     SECTION("AFC_buffer: apply_buffer fields") {
@@ -364,6 +371,12 @@ TEST_CASE("Subscription: AFC objects narrow per type", "[moonraker][subscription
         REQUIRE(has_field(subs, "AFC_extruder extruder", "lane_loaded"));
         REQUIRE(has_field(subs, "AFC_extruder extruder", "tool_end_status"));
         REQUIRE(has_field(subs, "AFC_extruder extruder", "tool_start_status"));
+        // The mounted head on a toolchanger (#2191), and its swap state.
+        REQUIRE(has_field(subs, "AFC_extruder extruder", "on_shuttle"));
+        REQUIRE(has_field(subs, "AFC_extruder extruder", "status"));
+        REQUIRE(has_field(subs, "AFC_extruder extruder", "next_pickup"));
+        REQUIRE(has_field(subs, "AFC_extruder extruder", "is_standalone"));
+        REQUIRE(has_field(subs, "AFC_extruder extruder", "extruder_name"));
     }
 
     SECTION("Unit-level (AFC_BoxTurtle): apply_unit_object fields") {
@@ -418,7 +431,13 @@ TEST_CASE("Subscription: AFC field lists are exactly the parsers' inputs",
                                     "lanes",
                                     "hubs",
                                     "extruders",
-                                    "buffers"});
+                                    "buffers",
+                                    "maps",
+                                    "next_lane",
+                                    "multiple_tool_mapping",
+                                    "position_saved",
+                                    "spoolman",
+                                    "version"});
     const json stepper = json::array({"bed_temp",
                                       "buffer_status",
                                       "color",
@@ -432,6 +451,7 @@ TEST_CASE("Subscription: AFC field lists are exactly the parsers' inputs",
                                       "filament_status_led",
                                       "hub",
                                       "initial_weight",
+                                      "lane",
                                       "load",
                                       "loaded_to_hub",
                                       "map",
@@ -454,13 +474,21 @@ TEST_CASE("Subscription: AFC field lists are exactly the parsers' inputs",
     CHECK(subs["AFC"] == state);
     CHECK(subs["AFC_stepper lane1"] == stepper);
     CHECK(subs["AFC_lane lane2"] == stepper);
-    CHECK(subs["AFC_hub turtle1"] == json::array({"state", "afc_bowden_length"}));
+    CHECK(subs["AFC_hub turtle1"] == json::array({"state", "afc_bowden_length", "cut"}));
     CHECK(subs["AFC_buffer buffer1"] ==
           json::array({"state", "distance_to_fault", "error_sensitivity", "fault_detection_enabled",
-                       "lanes"}));
-    CHECK(subs["AFC_extruder extruder"] ==
-          json::array({"lane_loaded", "tool_end_status", "tool_start_status"}));
-    CHECK(subs["AFC_BoxTurtle turtle1"] == json::array({"lanes", "extruders", "hubs", "buffers"}));
+                       "lanes", "active_lane", "fault_timer", "multiplier", "multiplier_high",
+                       "multiplier_low", "rotation_distance", "set_point", "smoothed_fps"}));
+    CHECK(
+        subs["AFC_extruder extruder"] ==
+        json::array({"extruder_name", "is_standalone", "lane_loaded", "next_pickup", "on_shuttle",
+                     "status", "tool_end", "tool_end_status", "tool_start", "tool_start_status"}));
+    // A unit object also carries an ACE's dryer, climate and what it is doing, and a CFS unit's
+    // lane tags.
+    CHECK(subs["AFC_BoxTurtle turtle1"] ==
+          json::array({"lanes", "extruders", "hubs", "buffers", "cfs", "ace_dryer",
+                       "ace_dryer_target", "ace_dryer_remain", "ace_dryer_duration", "ace_temp",
+                       "ace_humidity", "ace_slots", "ace_status", "ace_action"}));
 }
 
 TEST_CASE("Subscription: bed_mesh covers moonraker_advanced_api parser",
@@ -584,7 +612,8 @@ TEST_CASE("Subscription: probe objects narrow to ProbeSensorManager reads",
     SECTION("Cartographer reads its status from the probe object it registers") {
         json subs = build_with({"probe", "cartographer"});
         requires_fields(subs, "probe", {"last_query", "last_z_result", "z_offset", "name"});
-        REQUIRE_FALSE(subs.contains("cartographer"));
+        // Only its touch setup comes from its own object.
+        requires_fields(subs, "cartographer", {"touch"});
     }
 
     SECTION("the [probe] alias is not subscribed beside the specific object") {
@@ -596,7 +625,7 @@ TEST_CASE("Subscription: probe objects narrow to ProbeSensorManager reads",
     SECTION("an eddy object beside a Cartographer is not subscribed") {
         json subs = build_with({"probe", "probe_eddy_current carto", "cartographer"});
         requires_fields(subs, "probe", {"last_query", "last_z_result", "z_offset", "name"});
-        REQUIRE_FALSE(subs.contains("cartographer"));
+        requires_fields(subs, "cartographer", {"touch"});
         REQUIRE_FALSE(subs.contains("probe_eddy_current carto"));
     }
 
@@ -704,7 +733,7 @@ TEST_CASE("Subscription: mmu subscribed only for Happy Hare", "[moonraker][subsc
 // "A new request will override a previous request." A separate
 // printer.objects.subscribe call from PerformanceSource would wipe the entire
 // subscription, severing notify_status_update for heaters / print_stats /
-// fans / AFC. Regression of this guard reintroduces the v0.99.68 outage.
+// fans / AFC. Breaking this guard freezes the core UI.
 TEST_CASE("Subscription: MCU objects narrow to PerformanceSource reads",
           "[moonraker][subscription]") {
     SECTION("none subscribed when no MCU objects discovered") {
@@ -785,6 +814,27 @@ TEST_CASE("Subscription: fault-code firmware subscribes its standing-fault objec
         json subs = fx.build();
 
         REQUIRE_FALSE(subs.contains("exception_manager"));
+    }
+}
+
+TEST_CASE("Subscription: a service-zone guard is subscribed for its print-area limit",
+          "[moonraker][subscription][bounds]") {
+    SECTION("extended_zone_transform discovered -> subscribed") {
+        // Its standard_y_max caps whole-bed motion; axis_maximum alone reads
+        // the widened service-zone envelope after a trip to the brush.
+        DiscoveryFixture fx;
+        fx.add("extended_zone_transform");
+        json subs = fx.build();
+
+        REQUIRE(subs.contains("extended_zone_transform"));
+    }
+
+    SECTION("no guard -> not subscribed") {
+        DiscoveryFixture fx;
+        fx.add("extruder");
+        json subs = fx.build();
+
+        REQUIRE_FALSE(subs.contains("extended_zone_transform"));
     }
 }
 
@@ -1014,5 +1064,26 @@ TEST_CASE("Subscription: layer-pause state macro subscribed only with the macros
         REQUIRE(has_field(subs, "gcode_macro SET_PRINT_STATS_INFO", "pause_next_layer"));
         REQUIRE(has_field(subs, "gcode_macro SET_PRINT_STATS_INFO", "pause_at_layer"));
         REQUIRE(subs["gcode_macro SET_PRINT_STATS_INFO"].size() == 2);
+    }
+}
+
+TEST_CASE("Subscription: a printer with a native standalone dryer subscribes its field list",
+          "[moonraker][subscription][standalone_dryer]") {
+    SECTION("absent without the object") {
+        DiscoveryFixture fx;
+        fx.add("extruder");
+        REQUIRE_FALSE(fx.build().contains("ff_vds"));
+    }
+
+    SECTION("the status fields the registry reads, and none of the per-poll ones") {
+        DiscoveryFixture fx;
+        fx.add("ff_vds");
+        const json subs = fx.build();
+        for (const char* field : {"connected", "error", "bootloader", "comm_fault", "max_temp",
+                                  "max_minutes", "config", "chamber_a", "chamber_b"}) {
+            INFO(field);
+            REQUIRE(has_field(subs, "ff_vds", field));
+        }
+        REQUIRE(subs["ff_vds"].size() == 9);
     }
 }

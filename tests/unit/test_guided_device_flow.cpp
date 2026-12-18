@@ -16,17 +16,21 @@
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/device_action_controls.h"
-#include "../test_helpers/modal_answer.h"
 #include "../test_helpers/print_state_test_drivers.h"
 #include "ams_backend_mock.h"
 #include "ams_cfs_calibration.h"
 #include "ams_device_action_value.h"
 #include "ams_error.h"
 #include "ams_state.h"
+#include "app_globals.h"
+#include "calibration_history_store.h"
 #include "core/static_panel_registry.h"
 #include "core/update_queue.h"
 #include "helix-xml/src/xml/lv_xml_expr.h"
 #include "indx_contract.h"
+#include "moonraker_api.h"
+#include "moonraker_client_mock.h"
+#include "printer_state.h"
 #include "snapmaker_nozzle_offset.h"
 #include "theme_manager.h"
 
@@ -67,11 +71,15 @@ class CountingMock : public AmsBackendMock, public ICfsCalibration {
         return tag == helix::type_tag<ICfsCalibration>() ? static_cast<ICfsCalibration*>(this)
                                                          : AmsBackendMock::capability(tag);
     }
-    AmsError calibrate_cutter(std::function<void(bool, const std::string&)>) override {
+    std::function<void(bool, const std::string&)> cutter_done;
+    std::function<void(bool, const std::string&)> belts_done;
+    AmsError calibrate_cutter(std::function<void(bool, const std::string&)> done) override {
+        cutter_done = std::move(done);
         ++cutter_calibrations;
         return AmsErrorHelper::success();
     }
-    AmsError tension_belts(std::function<void(bool, const std::string&)>) override {
+    AmsError tension_belts(std::function<void(bool, const std::string&)> done) override {
+        belts_done = std::move(done);
         ++belt_tensionings;
         return AmsErrorHelper::success();
     }
@@ -264,6 +272,50 @@ TEST_CASE_METHOD(GuidedFlowFixture, "CFS belt tensioning confirms first and shar
 }
 #endif
 
+#if HELIX_HAS_CFS
+TEST_CASE_METHOD(GuidedFlowFixture,
+                 "a CFS menu calibration that finishes is recorded in the history",
+                 "[ams][guided-flow][k2cal][2262]") {
+    helix::ui::register_cfs_device_flows();
+    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
+    PrinterState state;
+    state.init_subjects(false);
+    MoonrakerAPI api(client, state);
+    // Restores the previous API and history even when a check below throws.
+    struct ApiScope {
+        helix::IMoonrakerAPI* previous = get_moonraker_api();
+        ~ApiScope() {
+            helix::calibration::CalibrationHistory::instance().clear();
+            set_moonraker_api(previous);
+        }
+    } api_scope;
+    set_moonraker_api(&api);
+    auto& history = helix::calibration::CalibrationHistory::instance();
+    history.clear();
+
+    lv_obj_t* belts = open_section_and_find(
+        {button("tension_belts", "cfs_belt_tension"), button("calibrate_cutter", "cfs_cutter")},
+        "tension_belts");
+    click(belts);
+    click(lv_obj_find_by_name(lv_screen_active(), "btn_primary"));
+    REQUIRE(backend->belts_done);
+    // A failed run is not a calibration.
+    backend->belts_done(false, "no response");
+    CHECK(history.entry("belt_tension") == nullptr);
+    backend->belts_done(true, "");
+    REQUIRE(history.entry("belt_tension") != nullptr);
+    CHECK(history.entry("cutter") == nullptr);
+
+    click(lv_obj_find_by_name(get_ams_device_section_detail_overlay().get_root(),
+                              "calibrate_cutter"));
+    click(lv_obj_find_by_name(lv_screen_active(), "btn_primary"));
+    REQUIRE(backend->cutter_done);
+    backend->cutter_done(true, "Found cut position X: 12.5");
+    REQUIRE(history.entry("cutter") != nullptr);
+    CHECK(history.entry("cutter")->summary.find("12.5") != std::string::npos);
+}
+#endif
+
 TEST_CASE_METHOD(GuidedFlowFixture, "a flow's status attach runs once per section build",
                  "[ams][guided-flow]") {
     int attaches = 0;
@@ -316,9 +368,7 @@ TEST_CASE_METHOD(GuidedFlowFixture, "section action buttons take the standard bu
     CHECK(lv_obj_get_height(btn) == theme_manager_get_spacing("button_height"));
 }
 
-// ============================================================================
 // Controls come from the setting_*_row components and carry every field
-// ============================================================================
 
 TEST_CASE_METHOD(GuidedFlowFixture, "a disabled control is locked, and a toggle says why",
                  "[ams][device-section]") {
@@ -486,14 +536,15 @@ TEST_CASE_METHOD(GuidedFlowFixture, "a per-tool action names its tool in the app
                  "[ams][device-section]") {
     DeviceAction unload = DeviceAction::toggle("unload_t1", "Unload at end", "prefs", false);
     unload.tool_index = 1;
-    CHECK(helix::ui::device_action_label(unload) == "Unload at end - Tool 2 (T1)");
+    // The mock speaks Happy Hare, which counts from 0, so "Tool 1" is T1.
+    CHECK(helix::ui::device_action_label(unload) == "Unload at end - Tool 1");
     CHECK(helix::ui::device_action_label(DeviceAction::toggle("x", "Plain", "prefs", false)) ==
           "Plain");
 
     lv_obj_t* root = open_prefs({unload});
     lv_obj_t* row = lv_obj_find_by_name(root, "unload_t1");
     REQUIRE(row != nullptr);
-    CHECK(text_of(row, "label") == "Unload at end - Tool 2 (T1)");
+    CHECK(text_of(row, "label") == "Unload at end - Tool 1");
 }
 
 TEST_CASE_METHOD(GuidedFlowFixture, "an enabled action's row and label read as enabled",
@@ -643,110 +694,6 @@ TEST_CASE_METHOD(GuidedFlowFixture, "a dropdown with no value it lists shows a p
     settle();
     CHECK(lv_dropdown_get_text(d) == nullptr);
     CHECK(last_executed() == "speed");
-}
-
-namespace {
-/// A dropdown showing "0.4 mm" whose "0.2 mm" pick asks first.
-DeviceAction confirmed_dropdown(const char* shown = "0.4 mm") {
-    return DeviceAction::dropdown("nozzle", "Nozzle diameter", "prefs",
-                                  {"0.2 mm", "0.4 mm", "0.6 mm"}, std::string(shown))
-        .with_option_confirm("0.2 mm", "Fine nozzles refuse some filaments.", "Change");
-}
-void pick_option(lv_obj_t* dropdown, uint32_t index) {
-    lv_dropdown_set_selected(dropdown, index);
-    lv_obj_send_event(dropdown, LV_EVENT_VALUE_CHANGED, nullptr);
-}
-} // namespace
-
-TEST_CASE_METHOD(GuidedFlowFixture, "a dropdown option that needs a yes is sent only after one",
-                 "[ams][device-section][nozzle]") {
-    lv_obj_t* root = open_prefs({confirmed_dropdown()});
-    lv_obj_t* d = helix::test::find_device_action_control(root, "nozzle", &lv_dropdown_class);
-    REQUIRE(d != nullptr);
-
-    pick_option(d, 0);
-    settle();
-    CHECK(last_executed().empty());
-    REQUIRE(ModalStack::instance().top_dialog() != nullptr);
-    CHECK(helix::test::top_modal_text().find("Fine nozzles refuse some filaments.") !=
-          std::string::npos);
-
-    helix::test::answer_top_modal("btn_primary");
-    settle();
-    CHECK(last_executed() == "nozzle");
-    CHECK(std::any_cast<std::string>(backend->get_last_executed_action().second) == "0.2 mm");
-    d = helix::test::find_device_action_control(get_ams_device_section_detail_overlay().get_root(),
-                                                "nozzle", &lv_dropdown_class);
-    REQUIRE(d != nullptr);
-    CHECK(lv_dropdown_get_selected(d) == 0);
-}
-
-TEST_CASE_METHOD(GuidedFlowFixture,
-                 "a cancelled or dismissed confirmation sends nothing and the row goes back",
-                 "[ams][device-section][nozzle]") {
-    const bool dismiss = GENERATE(false, true);
-    CAPTURE(dismiss);
-    lv_obj_t* root = open_prefs({confirmed_dropdown()});
-    lv_obj_t* d = helix::test::find_device_action_control(root, "nozzle", &lv_dropdown_class);
-    REQUIRE(d != nullptr);
-
-    pick_option(d, 0);
-    settle();
-    REQUIRE(ModalStack::instance().top_dialog() != nullptr);
-    if (dismiss) {
-        helix::test::dismiss_top_modal();
-    } else {
-        helix::test::answer_top_modal("btn_secondary");
-    }
-    settle();
-    CHECK(last_executed().empty());
-    d = helix::test::find_device_action_control(get_ams_device_section_detail_overlay().get_root(),
-                                                "nozzle", &lv_dropdown_class);
-    REQUIRE(d != nullptr);
-    CHECK(lv_dropdown_get_selected(d) == 1);
-}
-
-TEST_CASE_METHOD(GuidedFlowFixture,
-                 "a confirmed pick for an action disabled meanwhile sends nothing",
-                 "[ams][device-section][nozzle]") {
-    lv_obj_t* root = open_prefs({confirmed_dropdown()});
-    lv_obj_t* d = helix::test::find_device_action_control(root, "nozzle", &lv_dropdown_class);
-    REQUIRE(d != nullptr);
-    pick_option(d, 0);
-    settle();
-    REQUIRE(ModalStack::instance().top_dialog() != nullptr);
-
-    // While the question is up a print starts and the backend disables the row.
-    DeviceAction locked = confirmed_dropdown();
-    locked.enabled = false;
-    locked.disable_reason = "Finish or cancel the print first";
-    backend->set_device_actions({locked});
-    get_ams_device_section_detail_overlay().refresh();
-    settle();
-
-    helix::test::answer_top_modal("btn_primary");
-    settle();
-    CHECK(last_executed().empty());
-}
-
-TEST_CASE_METHOD(GuidedFlowFixture,
-                 "re-picking the value a row shows, or a plain option, asks nothing",
-                 "[ams][device-section][nozzle]") {
-    SECTION("the shown value") {
-        lv_obj_t* root = open_prefs({confirmed_dropdown("0.2 mm")});
-        lv_obj_t* d = helix::test::find_device_action_control(root, "nozzle", &lv_dropdown_class);
-        REQUIRE(d != nullptr);
-        pick_option(d, 0);
-    }
-    SECTION("an option with no question") {
-        lv_obj_t* root = open_prefs({confirmed_dropdown()});
-        lv_obj_t* d = helix::test::find_device_action_control(root, "nozzle", &lv_dropdown_class);
-        REQUIRE(d != nullptr);
-        pick_option(d, 2);
-    }
-    settle();
-    CHECK(ModalStack::instance().top_dialog() == nullptr);
-    CHECK(last_executed() == "nozzle");
 }
 
 TEST_CASE("the built-in registrar registers every vendor's flows", "[ams][guided-flow]") {

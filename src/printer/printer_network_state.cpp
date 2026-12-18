@@ -10,9 +10,11 @@
 #include "printer_network_state.h"
 
 #include "connection_state.h" // For ConnectionState enum
+#include "error_wording.h"
 #include "json_utils.h"
 #include "printer_state.h" // For KlippyState enum
 #include "state/subject_macros.h"
+#include "system/telemetry_manager.h"
 
 #include <spdlog/spdlog.h>
 
@@ -46,32 +48,9 @@ const char* klippy_state_name(KlippyState state) {
     return "error";
 }
 
-bool is_klippy_config_error(std::string_view state_message) {
-    // Klipper's configfile/pins errors, verbatim. Each one names the option,
-    // section, pin or file at fault, so the message itself says where to look.
-    static constexpr std::string_view kConfigErrorPhrases[] = {
-        "in section '", // Option 'x' in section 'y' must .../is not valid ...
-        "is not a valid config section",
-        "Unable to open config file",
-        "Unable to parse option",
-        "Error loading template", // gcode_macro templates are config too
-        "Unknown pin chip name",
-        "used multiple times in config",
-    };
-    for (std::string_view phrase : kConfigErrorPhrases) {
-        if (state_message.find(phrase) != std::string_view::npos) {
-            return true;
-        }
-    }
-    return false;
-}
-
 bool is_klippy_mcu_connect_error(std::string_view state_message) {
-    if (state_message.find("mcu '") == std::string_view::npos) {
-        return false;
-    }
-    return state_message.find("Unable to connect") != std::string_view::npos ||
-           state_message.find("Timeout on connect") != std::string_view::npos;
+    const auto c = error_wording::classify(state_message);
+    return c && c->category == error_wording::Category::McuConnect;
 }
 
 PrinterNetworkState::PrinterNetworkState() {
@@ -227,8 +206,8 @@ bool PrinterNetworkState::apply_webhooks(const nlohmann::json& webhooks, double 
         bool applied_state = false;
         auto message_describes = static_cast<KlippyState>(lv_subject_get_int(&klippy_state_));
 
-        if (webhooks.contains("state") && webhooks["state"].is_string()) {
-            std::string klippy_state_str = webhooks["state"].get<std::string>();
+        if (const auto state = json_util::read_field<std::string>(webhooks, "state")) {
+            const std::string& klippy_state_str = *state;
             if (const std::optional<KlippyState> parsed = parse_klippy_state(klippy_state_str)) {
                 changed = set_klippy_state_internal(*parsed);
                 applied_state = true;
@@ -244,10 +223,9 @@ bool PrinterNetworkState::apply_webhooks(const nlohmann::json& webhooks, double 
             }
         }
 
-        // Capture state_message (error/shutdown reason text)
-        if (webhooks.contains("state_message") && webhooks["state_message"].is_string()) {
-            set_klippy_state_message(webhooks["state_message"].get<std::string>(),
-                                     message_describes);
+        if (const auto state_message =
+                json_util::read_field<std::string>(webhooks, "state_message")) {
+            set_klippy_state_message(*state_message, message_describes);
         }
 
         // Only a frame that actually carried a usable state moves the guard.
@@ -286,6 +264,9 @@ bool PrinterNetworkState::set_klippy_state_internal(KlippyState state) {
     int state_int = static_cast<int>(state);
     const bool first_report = !klippy_state_reported_;
     klippy_state_reported_ = true;
+    // Before the unchanged check: the subject's placeholder is SHUTDOWN, so a first report of
+    // SHUTDOWN is no change but still the first state heard.
+    helix::telemetry_context::klippy_state_int.store(state_int, std::memory_order_relaxed);
     if (lv_subject_get_int(&klippy_state_) == state_int) {
         // The subject's placeholder is SHUTDOWN, so a printer that really is shut
         // down when first heard from sets no new value. Observers that ignore the
@@ -350,6 +331,11 @@ void PrinterNetworkState::update_nav_buttons_enabled() {
         spdlog::debug("[PrinterNetworkState] moonraker_connection_state: {}", moonraker_connected);
         lv_subject_set_int(&moonraker_connection_state_, moonraker_connected);
     }
+}
+
+bool PrinterNetworkState::connection_live() {
+    const auto state = static_cast<ConnectionState>(lv_subject_get_int(&printer_connection_state_));
+    return state != ConnectionState::DISCONNECTED && state != ConnectionState::FAILED;
 }
 
 } // namespace helix

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
-// Bondtech INDX: up to ten passive nozzles parked in a dock, picked up one at a
-// time by a Smart Head that carries the only extruder and the only (induction)
-// heater. A tool changer to the UI: one slot per tool, each with its own
-// filament and spool, a change is a swap.
+// Bondtech INDX: up to 64 passive nozzles (12 shown here) parked in a dock,
+// picked up one at a time by a Smart Head that carries the only extruder and
+// the only (induction) heater. A tool changer to the UI: one slot per tool,
+// each with its own filament and spool, a change is a swap.
 //
 // Built on AmsBackendToolChanger, which already owns the tool slots, the slot
 // store, the optimistic swap dispatch and park. INDX publishes no changer
@@ -12,20 +12,36 @@
 // indx_contract.h, fed to the base as a tool reading.
 
 #include "ams_backend_toolchanger.h"
+#include "ams_edit_follow_up.h"
+#include "ams_nozzle_heat_command.h"
 #include "axis.h"
 #include "indx_contract.h"
 #include "tool_offsets.h"
 
+#include <bitset>
 #include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
 
 namespace helix {
 
-class AmsBackendIndx : public AmsBackendToolChanger {
+class AmsBackendIndx : public AmsBackendToolChanger,
+                       public IEditFollowUp,
+                       public INozzleHeatCommand {
   public:
+    [[nodiscard]] void* capability(helix::TypeTag tag) override {
+        if (tag == helix::type_tag<IEditFollowUp>()) {
+            return static_cast<IEditFollowUp*>(this);
+        }
+        if (tag == helix::type_tag<INozzleHeatCommand>()) {
+            return static_cast<INozzleHeatCommand*>(this);
+        }
+        return AmsBackendToolChanger::capability(tag);
+    }
+
     AmsBackendIndx(IMoonrakerAPI* api, helix::IMoonrakerClient* client);
 
     void set_discovery(const helix::PrinterDiscovery& discovery) override;
@@ -68,15 +84,22 @@ class AmsBackendIndx : public AmsBackendToolChanger {
 
     [[nodiscard]] std::string nozzle_heat_blocked_reason() const override;
 
+    /// INDX's `heat` line (INDX_SET_TEMP), its confirmed one where INDX
+    /// publishes it, for a target above 0 on the Smart Head's extruder, so
+    /// INDX's heat rules apply. nullopt (the heater command) without the screen
+    /// API or the action, for a line that names no {temp}, and for a target
+    /// that rounds to 0, which is never refused.
+    [[nodiscard]] std::optional<std::string> nozzle_target_gcode(const std::string& heater,
+                                                                 double celsius) const override;
+
     /// The macro homes; HelixScreen sends no G28 of its own.
     [[nodiscard]] bool delegates_homing_to_printer() const override {
         return true;
     }
 
     [[nodiscard]] HeadFilamentOps head_filament_ops(int head) const override;
-    [[nodiscard]] bool unload_is_manual() const override {
-        return true;
-    }
+    /// Manual, except where the INDX Suite offers its unload action.
+    [[nodiscard]] bool unload_is_manual() const override;
     /// Every tool in one Load: one LOAD_FILAMENT per tool, in order. Each
     /// leaves its tool mounted and hot, so the last one stays on the head.
     [[nodiscard]] int max_heads_per_filament_op() const override;
@@ -104,11 +127,17 @@ class AmsBackendIndx : public AmsBackendToolChanger {
     /// without a hotend, never when the preset did not change.
     [[nodiscard]] std::optional<EditFollowUp> edit_follow_up(int slot_index, const SlotInfo& before,
                                                              const SlotInfo& after) const override;
+    AmsError run_edit_follow_up(int slot_index, const SlotInfo& before,
+                                const SlotInfo& after) override {
+        return AmsSubscriptionBackend::run_edit_follow_up(slot_index, before, after);
+    }
 
     /// The tool changer's edit, plus the spool link written to the tool's own
     /// `T<n>.spool_id` macro variable where its macro declares one: that
     /// variable is the firmware's link, so a macro or another client that
-    /// changes it wins over the lane record.
+    /// changes it wins over the lane record. On the INDX Suite a new material
+    /// or color is also recorded in INDX with INDX_SET_MATERIAL, which
+    /// `indx_api.tools` states back.
     AmsError apply_user_edit(int slot_index, const SlotInfo& info) override;
 
   protected:
@@ -123,6 +152,10 @@ class AmsBackendIndx : public AmsBackendToolChanger {
     AmsError do_change_tool(int tool_number) override;
     AmsError do_park_active_tool() override;
     AmsError do_load_filament(int slot_index) override;
+    /// INDX_UNLOAD through the Suite's unload action, its confirmed line
+    /// since the user chose Unload; otherwise the base's refusal (taking
+    /// filament out is by hand).
+    AmsError do_unload_filament(int slot_index) override;
     /// Load only: unload is by hand. One ineligible tool refuses the batch.
     AmsError do_filament_batch(const std::vector<int>& slots, bool load) override;
     AmsError do_execute_device_action(const std::string& action_id, const std::any& value) override;
@@ -147,6 +180,19 @@ class AmsBackendIndx : public AmsBackendToolChanger {
     /// can heat without one.
     [[nodiscard]] virtual double nozzle_target_c() const;
 
+    /// The line for @p op from INDX's screen action: nullopt when INDX
+    /// publishes no such action (send the macro command), an empty string
+    /// when its template could not be filled (send nothing). Caller holds mutex_.
+    [[nodiscard]] std::optional<std::string>
+    screen_line_locked(helix::indx::Op op, const helix::indx::ActionParams& params,
+                       bool user_asked) const;
+
+    /// The line `cycle_all`, `calibrate_heater` or `calibrate_fan` sends:
+    /// INDX's line where the Suite has the action (its confirmed one when
+    /// @p user_asked), else the macro command. Empty when INDX's template
+    /// could not be filled. Takes mutex_.
+    [[nodiscard]] std::string flow_gcode(const std::string& action_id, bool user_asked) const;
+
     /// head_filament_ops() with mutex_ held by the caller.
     [[nodiscard]] HeadFilamentOps head_filament_ops_locked(int head) const;
 
@@ -154,11 +200,35 @@ class AmsBackendIndx : public AmsBackendToolChanger {
     /// load and every tool of a batch share. Caller holds mutex_.
     [[nodiscard]] AmsError load_refusal_locked(int slot) const;
 
-    /// Raise the half-seated fault as the backend's ERROR action while
-    /// seat_suspect holds, and withdraw it when it clears, so the error bridge
-    /// presents current_error() and its recovery buttons. True when the action
-    /// changed. Caller holds mutex_.
+    /// Raise the tool fault (a half-seated tool, or one INDX marks for
+    /// attention) as the backend's ERROR action while it holds, and withdraw it
+    /// when it clears, so the error bridge presents current_error() and its
+    /// recovery buttons. True when the action changed. Caller holds mutex_.
     bool apply_seat_fault_locked();
+
+    /// Follow `indx_api.stop` from @p before to state_: a new stop stands as
+    /// the backend's fault until the tool on the head changes, a later pickup
+    /// passes its check, or a print starts or ends. A stop already recorded
+    /// when this connection first reads it stands only while the print is
+    /// paused, and a later frame read while not @p paused retires it.
+    /// Caller holds mutex_.
+    void track_stop_locked(const helix::indx::Reading& before, bool paused);
+
+    /// INDX's record of each tool, with the spool it links, filed as the
+    /// firmware's reading for the lanes in @p tools. Caller holds mutex_.
+    void ingest_tool_records_locked(const std::set<int>& tools);
+
+    /// An INDX_SET_MATERIAL write and the type INDX records from it.
+    struct MaterialWrite {
+        std::string line; ///< empty when the material cannot go on a G-code line
+        std::string type; ///< as INDX states it back
+    };
+
+    /// The INDX_SET_MATERIAL write for an edit from @p before to @p info on
+    /// the Suite: nullopt when none is owed (no screen API or macro, the
+    /// material and color unchanged, or no material). Caller holds mutex_.
+    [[nodiscard]] std::optional<MaterialWrite>
+    set_material_line_locked(int slot_index, const SlotInfo& before, const SlotInfo& info) const;
 
     /// Fold the offsets @p status carries into the held ones; true when one
     /// changed. Caller holds mutex_.
@@ -169,8 +239,10 @@ class AmsBackendIndx : public AmsBackendToolChanger {
 
     helix::indx::Contract contract_;
     helix::indx::Reading state_;
-    /// The change command per tool index, from discovery.
-    std::vector<std::string> change_gcodes_;
+    /// Per tool index, from discovery: whether it has its own `T<n>` macro, which decides its
+    /// change command (indx::change_tool_gcode()).
+    std::bitset<helix::indx::kMaxTools> tool_macros_;
+    bool tool_macros_read_ = false; ///< discovery has run: tool_macros_ holds its answer
     bool macros_set_active_spool_ = false;
     int sized_tool_count_ = -1;
     /// An out-of-range active_tool was logged; reset by an in-range one.
@@ -178,6 +250,11 @@ class AmsBackendIndx : public AmsBackendToolChanger {
 
     /// apply_seat_fault_locked() holds the ERROR action. Under mutex_.
     bool seat_fault_raised_ = false;
+
+    /// The INDX stop that stands as a fault. Under mutex_.
+    std::optional<helix::indx::StopRecord> live_stop_;
+    /// live_stop_ came with this connection's first reading. Under mutex_.
+    bool stop_from_connect_ = false;
 
     /// The printer's measured offsets, read-only. Under mutex_.
     helix::tool_offsets::OffsetReader offset_reader_;

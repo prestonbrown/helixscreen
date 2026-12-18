@@ -6,13 +6,16 @@
 #include "ams_state.h"
 #include "app_constants.h"
 #include "app_globals.h"
+#include "config.h"
 #include "core/error_reporting.h"
 #include "core/text_io.h"
+#include "filament_mapper.h"
 #include "i_moonraker_api.h"
 #include "json_utils.h"
 #include "print_lifecycle_state.h"
 #include "printer_discovery.h"
 #include "printer_hardware.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "spdlog/fmt/fmt.h"
 #include "spdlog/spdlog.h"
@@ -96,6 +99,8 @@ struct ToastSuppressionTerms {
     /// and the manual-pull prompt on this same edge (ui_manual_pull_prompt.cpp) is a
     /// separate, deliberately-armed INFO.
     bool post_unload_removal = false;
+    /// A runout dialog on screen already explains this sensor's removal.
+    bool runout_explained = false;
 };
 
 /// Why this edge gets no toast, or nullptr when nothing suppresses it.
@@ -118,14 +123,21 @@ struct ToastSuppressionTerms {
     if (terms.post_unload_removal) {
         return "removal after a requested unload";
     }
+    if (terms.runout_explained) {
+        return "the runout dialog explains it";
+    }
     return nullptr;
+}
+
+/// Key of the printer whose sensors this manager holds now.
+[[nodiscard]] std::string active_printer_key() {
+    Config* config = Config::get_instance();
+    return config ? config->get_active_printer_id() : std::string();
 }
 
 } // namespace
 
-// ============================================================================
 // Singleton
-// ============================================================================
 
 FilamentSensorManager::Options FilamentSensorManager::make_options() {
     Options o;
@@ -170,9 +182,7 @@ FilamentSensorManager& FilamentSensorManager::instance() {
 FilamentSensorManager::FilamentSensorManager()
     : SensorManager(make_options()), startup_time_(std::chrono::steady_clock::now()) {}
 
-// ============================================================================
 // Discovery and Config
-// ============================================================================
 
 void FilamentSensorManager::on_entries_changed() {
     // A sensor missing from this discovery keeps its reading for a later
@@ -190,6 +200,16 @@ void FilamentSensorManager::on_entries_changed() {
         }
     }
     prune_vanished_locked(lanes_);
+}
+
+void FilamentSensorManager::on_printer_forgotten() {
+    // A reading kept for a later reconnect belongs to the printer left behind;
+    // the next printer may name a sensor the same and must not inherit it.
+    readings_.clear();
+    known_.clear();
+    pending_removal_toast_.clear();
+    observed_runouts_.clear();
+    initial_status_received_ = false;
 }
 
 void FilamentSensorManager::on_discovered(const PrinterDiscovery& /*hw*/) {
@@ -293,14 +313,19 @@ void FilamentSensorManager::set_role(std::string_view klipper_name, uint8_t role
         const auto assigned =
             std::find_if(sensors.begin(), sensors.end(),
                          [&](const SensorEntry& s) { return s.klipper_name == klipper_name; });
-
-        // A role has one holder, except RUNOUT, which has one per lane: assigning it
-        // clears it from any other sensor watching the same lane, and from every
-        // sensor watching none. Heads with a sensor each keep one RUNOUT holder
-        // apiece. The other roles' readers look up a single holder.
-        if (role != FilamentSensorRole::NONE) {
-            const int assigned_lane =
-                assigned != sensors.end() ? lane_index_for_sensor(*assigned) : -1;
+        if (assigned == sensors.end()) {
+            // A missing holder monitors nothing: its pick changes only its own saved
+            // role and takes RUNOUT (or any role) from no live sensor.
+            if (!set_missing_role_locked(klipper_name, role_value)) {
+                return;
+            }
+            assigned_found = true;
+        } else if (role != FilamentSensorRole::NONE) {
+            // A role has one holder, except RUNOUT, which has one per lane: assigning it
+            // clears it from any other sensor watching the same lane, and from every
+            // sensor watching none. Heads with a sensor each keep one RUNOUT holder
+            // apiece. The other roles' readers look up a single holder.
+            const int assigned_lane = lane_index_for_sensor(*assigned);
             for (auto& sensor : sensors) {
                 const int lane = lane_index_for_sensor(sensor);
                 const bool shares_lane = role != FilamentSensorRole::RUNOUT || assigned_lane < 0 ||
@@ -310,12 +335,25 @@ void FilamentSensorManager::set_role(std::string_view klipper_name, uint8_t role
                     spdlog::debug("[FilamentSensorManager] Clearing role {} from {}",
                                   role_to_config_string(role), sensor.display_name);
                     sensor.role = role_id(FilamentSensorRole::NONE);
+                    sensor.role_user_set = true;
                 }
             }
+            // A missing RUNOUT holder goes only when it provably watches the same lane,
+            // or both are laneless; one whose lane cannot be told apart is kept.
+            drop_missing_holders_locked(
+                role_value, klipper_name,
+                [this, role, assigned_lane](const SensorEntry& holder, const std::string& saved) {
+                    if (role != FilamentSensorRole::RUNOUT) {
+                        return true;
+                    }
+                    const int lane = missing_holder_lane(holder, saved);
+                    return lane == assigned_lane;
+                });
         }
 
         if (assigned != sensors.end()) {
             assigned->role = role_value;
+            assigned->role_user_set = true;
             assigned_found = true;
             spdlog::info("[FilamentSensorManager] Set role for {} to {}", assigned->display_name,
                          role_to_config_string(role));
@@ -340,9 +378,7 @@ bool FilamentSensorManager::is_master_enabled() const {
     return master_enabled_;
 }
 
-// ============================================================================
 // Bypass runout arming
-// ============================================================================
 
 int FilamentSensorManager::arm_runout_sensors_for_bypass(IMoonrakerAPI* api) {
     if (!api) {
@@ -467,9 +503,7 @@ void FilamentSensorManager::send_firmware_sensor_enable(IMoonrakerAPI* api,
         0, /*silent=*/true, nullptr, /*caller_surfaces_errors=*/false);
 }
 
-// ============================================================================
 // State Queries
-// ============================================================================
 
 bool FilamentSensorManager::is_filament_detected(FilamentSensorRole role) const {
     std::lock_guard<std::recursive_mutex> lock(mutex());
@@ -546,6 +580,58 @@ bool FilamentSensorManager::has_any_runout() const {
     return false;
 }
 
+std::set<std::string> FilamentSensorManager::empty_runout_sensors_locked() const {
+    std::set<std::string> empty;
+    if (!master_enabled_) {
+        return empty;
+    }
+    for (const auto& sensor : entries_locked()) {
+        if (!monitors_runout(sensor)) {
+            continue;
+        }
+        auto* st = state(sensor.klipper_name);
+        if (st && st->available && !st->filament_detected) {
+            empty.insert(sensor.klipper_name);
+        }
+    }
+    return empty;
+}
+
+bool FilamentSensorManager::runout_sensor_reports_filament() const {
+    std::lock_guard<std::recursive_mutex> lock(mutex());
+    if (!master_enabled_) {
+        return false;
+    }
+    return std::any_of(entries_locked().begin(), entries_locked().end(),
+                       [this](const SensorEntry& sensor) {
+                           if (!monitors_runout(sensor)) {
+                               return false;
+                           }
+                           auto* st = state(sensor.klipper_name);
+                           return st && st->available && st->reported && st->filament_detected;
+                       });
+}
+
+void FilamentSensorManager::acknowledge_idle_runout() {
+    const std::string printer = active_printer_key();
+    std::lock_guard<std::recursive_mutex> lock(mutex());
+    auto empty = empty_runout_sensors_locked();
+    idle_runout_acknowledged_[printer].insert(empty.begin(), empty.end());
+}
+
+bool FilamentSensorManager::idle_runout_acknowledged() const {
+    const std::string printer = active_printer_key();
+    std::lock_guard<std::recursive_mutex> lock(mutex());
+    const auto acked = idle_runout_acknowledged_.find(printer);
+    if (acked == idle_runout_acknowledged_.end()) {
+        return false;
+    }
+    const auto empty = empty_runout_sensors_locked();
+    return !empty.empty() && std::all_of(empty.begin(), empty.end(), [&](const std::string& n) {
+        return acked->second.count(n) > 0;
+    });
+}
+
 bool FilamentSensorManager::has_real_runout() const {
     return real_runout_lane().has_value();
 }
@@ -556,32 +642,14 @@ std::optional<int> FilamentSensorManager::real_runout_lane() const {
     // recursive lock, so taking its lock from inside ours closes an ABBA cycle
     // (TSan: lock-order-inversion). Only the snapshot needs our lock; the runout
     // decision below is pure reads over that snapshot.
-    struct Candidate {
-        std::string sensor_name;
-        FilamentSensorRole role;
-        int lane;
-        bool stood_down;
-    };
-    std::vector<Candidate> candidates;
+    std::vector<RunoutCandidate> candidates;
     {
         std::lock_guard<std::recursive_mutex> lock(mutex());
 
         if (!master_enabled_) {
             return std::nullopt;
         }
-
-        for (const auto& sensor : entries_locked()) {
-            if (!monitors_runout(sensor)) {
-                continue;
-            }
-
-            auto* st = state(sensor.klipper_name);
-            if (!st || !st->available || st->filament_detected) {
-                continue; // sensor present and filament detected -> not a runout
-            }
-            candidates.push_back({sensor.display_name, filament_role(sensor),
-                                  lane_index_for_sensor(sensor), !st->enabled});
-        }
+        candidates = runout_candidates_locked();
     }
 
     AmsBackend* backend = AmsState::instance().get_backend();
@@ -593,6 +661,23 @@ std::optional<int> FilamentSensorManager::real_runout_lane() const {
     // its tools. Matching either index counts as being fed, so a sensor is set
     // aside only when it can be neither.
     const int current_tool = backend ? backend->get_current_tool() : -1;
+    // A load half (a toolchange mid-print, before the filament reaches the head) seats nothing:
+    // the lane being loaded stands for the lane being fed, and its own sensors are not yet
+    // meant to read filament.
+    const int loading =
+        backend && current_slot < 0 ? backend->get_system_info().loading_slot() : -1;
+    const int fed_slot = current_slot >= 0 ? current_slot : loading;
+    // A running or paused job is drawing from the lane being fed, so that
+    // lane's sensor going empty is a runout even once the backend reads the
+    // lane EMPTY: a spool that ran dry leaves nothing in its lane.
+    const auto& print_state = get_printer_state().print_state();
+    const PrintState lifecycle = print_state.get_print_lifecycle();
+    const bool job_running = print_job_running(lifecycle);
+    // The lane the firmware's own pause cause names as run out. That head need
+    // be neither the current one nor still hold filament: the job is waiting on
+    // it, so its empty sensor is the runout whatever the lane reads.
+    const int paused_runout_lane =
+        lifecycle == PrintState::Paused ? print_state.get_pause_runout_lane() : -1;
 
     for (const auto& sensor : candidates) {
         // This sensor reports no filament. Decide whether it is a real runout.
@@ -603,8 +688,25 @@ std::optional<int> FilamentSensorManager::real_runout_lane() const {
         const SlotInfo slot =
             backend && sensor.lane >= 0 ? backend->get_slot_info(sensor.lane) : SlotInfo{};
         const int lane = slot.slot_index >= 0 ? sensor.lane : -1;
+        if (lane >= 0 && lane == paused_runout_lane) {
+            spdlog::debug("[FilamentSensorManager] has_real_runout: TRUE - {} - the pause "
+                          "cause names lane {}",
+                          sensor.sensor_name, lane);
+            return lane;
+        }
+        if (lane >= 0 && lane == loading) {
+            spdlog::debug("[FilamentSensorManager] has_real_runout: ignoring {} - lane {} is "
+                          "being loaded",
+                          sensor.sensor_name, lane);
+            continue;
+        }
         if (lane >= 0) {
-            if (!slot.is_present()) {
+            const bool fed = lane == fed_slot || lane == current_tool;
+            // Only the current slot vouches for an empty lane: a lane that
+            // merely shares the active tool's number may be one the job never
+            // draws from.
+            const bool feeding_the_job = job_running && current_slot >= 0 && lane == current_slot;
+            if (!slot.is_present() && !feeding_the_job) {
                 spdlog::debug("[FilamentSensorManager] has_real_runout: ignoring {} - lane {} "
                               "is empty/never-loaded (not a runout)",
                               sensor.sensor_name, lane);
@@ -615,11 +717,10 @@ std::optional<int> FilamentSensorManager::real_runout_lane() const {
             // is idle, whatever the backend says sits in that lane: a head
             // whose filament waits in its feeder, never loaded to the nozzle,
             // reads empty at its own switch without anything running out.
-            const bool fed = lane == current_slot || lane == current_tool;
-            if (current_slot >= 0 && !fed) {
+            if (fed_slot >= 0 && !fed) {
                 spdlog::debug("[FilamentSensorManager] has_real_runout: ignoring {} - lane {} "
                               "is not the one being fed (slot {}, tool {})",
-                              sensor.sensor_name, lane, current_slot, current_tool);
+                              sensor.sensor_name, lane, fed_slot, current_tool);
                 continue;
             }
 
@@ -658,7 +759,9 @@ std::optional<int> FilamentSensorManager::real_runout_lane() const {
 
 namespace {
 // Resolve the AMS slot a logical tool routes to, honoring an explicit remap and
-// otherwise the backend's own firmware default map.
+// otherwise the backend's own firmware default map. A tool remapped onto the
+// external spool resolves to helix::ui::kExternalSpoolSlot, a negative index the
+// scan below treats as no lane, so no lane's state is read for it.
 //
 // @p routing must be the SAME map PrintSelectDetailView::get_effective_remap()
 // filtered against, or the lanes scanned here are not the lanes routed to: a
@@ -666,7 +769,7 @@ namespace {
 int slot_for_tool(int tool, const std::map<int, int>& remap,
                   const helix::FirmwareRouting& routing) {
     auto it = remap.find(tool);
-    if (it != remap.end() && it->second >= 0) {
+    if (it != remap.end() && helix::slot_names_source(it->second)) {
         return it->second;
     }
     return routing.head(tool);
@@ -910,6 +1013,34 @@ int FilamentSensorManager::motion_signature() const {
     return static_cast<int>(h.value());
 }
 
+std::vector<FilamentSensorManager::RunoutCandidate>
+FilamentSensorManager::runout_candidates_locked() const {
+    std::vector<RunoutCandidate> candidates;
+    for (const auto& sensor : entries_locked()) {
+        if (!monitors_runout(sensor)) {
+            continue;
+        }
+        auto* st = state(sensor.klipper_name);
+        if (!st || !st->available || st->filament_detected) {
+            continue; // sensor present and filament detected -> not a runout
+        }
+        candidates.push_back({sensor.display_name, filament_role(sensor),
+                              lane_index_for_sensor(sensor), !st->enabled});
+    }
+    return candidates;
+}
+
+int FilamentSensorManager::runout_signature() const {
+    Fnv1a h;
+    h.mix(master_enabled_ ? 1u : 0u);
+    for (const auto& c : runout_candidates_locked()) {
+        h.mix(c.sensor_name);
+        h.mix(static_cast<uint32_t>(c.role) | (c.stood_down ? 0x100u : 0u) |
+              (static_cast<uint32_t>(c.lane + 1) << 9));
+    }
+    return static_cast<int>(h.value());
+}
+
 uint32_t FilamentSensorManager::config_signature() const {
     Fnv1a h;
     h.mix(master_enabled_ ? 1u : 0u);
@@ -920,9 +1051,7 @@ uint32_t FilamentSensorManager::config_signature() const {
     return h.value();
 }
 
-// ============================================================================
 // State Updates
-// ============================================================================
 
 void FilamentSensorManager::update_from_status(const json& status) {
     // Suppress toast notifications for initial state at startup
@@ -1000,10 +1129,12 @@ void FilamentSensorManager::update_from_status(const json& status) {
     const auto sensor_announces = [this](const SensorEntry& s) {
         return master_enabled_ && s.enabled && filament_role(s) != FilamentSensorRole::NONE;
     };
+    const std::string printer = active_printer_key();
 
     // Phase 1: Update state under lock, collect notifications
     {
         std::lock_guard<std::recursive_mutex> lock(mutex());
+        auto acked = idle_runout_acknowledged_.find(printer);
 
         // Copy callback for use outside lock
         callback_copy = state_change_callback_;
@@ -1019,11 +1150,12 @@ void FilamentSensorManager::update_from_status(const json& status) {
             std::string key = sensor.klipper_name;
 
             // Moonraker keys status by the full object name
-            if (!status.contains(key)) {
+            const json* sensor_json = json_util::find_member(status, key.c_str());
+            if (!sensor_json) {
                 continue;
             }
 
-            const auto& sensor_data = status[key];
+            const auto& sensor_data = *sensor_json;
             auto& state = readings_[sensor.klipper_name];
             FilamentSensorState old_state = state;
             state.reported = true;
@@ -1034,9 +1166,13 @@ void FilamentSensorManager::update_from_status(const json& status) {
             // (e.g. Snapmaker U1's filament_motion_sensor reports no detection_count).
             // contains() returns true for null values, so we must explicitly skip
             // null before calling .value(), which throws type_error.302 on null.
-            if (auto it = sensor_data.find("filament_detected");
-                it != sensor_data.end() && it->is_boolean()) {
-                state.filament_detected = it->get<bool>();
+            if (const auto detected =
+                    helix::json_util::read_field<bool>(sensor_data, "filament_detected")) {
+                state.filament_detected = *detected;
+                // Filament back on the sensor re-arms the idle dialog for it.
+                if (state.filament_detected && acked != idle_runout_acknowledged_.end()) {
+                    acked->second.erase(sensor.klipper_name);
+                }
             }
 
             // Firmware enabled flag: switch AND motion sensors both report it
@@ -1045,9 +1181,8 @@ void FilamentSensorManager::update_from_status(const json& status) {
             // (arm_runout_sensors_for_bypass) needs the switch-sensor reading
             // to know whether there is anything to arm. Same null-skip rule
             // as filament_detected above.
-            if (auto it = sensor_data.find("enabled");
-                it != sensor_data.end() && it->is_boolean()) {
-                state.enabled = it->get<bool>();
+            if (const auto enabled = helix::json_util::read_field<bool>(sensor_data, "enabled")) {
+                state.enabled = *enabled;
                 // A stand-down/stand-up with filament_detected unchanged is
                 // still a subject-level change: the runout badge mutes or
                 // unmutes with the firmware flag.
@@ -1074,9 +1209,9 @@ void FilamentSensorManager::update_from_status(const json& status) {
 
             // Motion sensors have additional fields
             if (type_of(sensor) == FilamentSensorType::MOTION) {
-                if (auto it = sensor_data.find("detection_count");
-                    it != sensor_data.end() && it->is_number_integer()) {
-                    state.detection_count = it->get<int>();
+                if (const auto count =
+                        helix::json_util::read_integer_field(sensor_data, "detection_count")) {
+                    state.detection_count = *count;
                 }
             }
 
@@ -1130,6 +1265,8 @@ void FilamentSensorManager::update_from_status(const json& status) {
                 terms.runout_surface_owned = runout_surface_owned_during_job;
                 terms.wizard_active = is_wizard_active();
                 terms.post_unload_removal = !state.filament_detected && post_unload_grace;
+                terms.runout_explained =
+                    !state.filament_detected && runout_explained_locked(sensor);
                 const char* const suppressed_by = suppression_reason(terms);
                 const bool announces = sensor_announces(sensor);
                 if (suppressed_by && announces) {
@@ -1206,7 +1343,11 @@ void FilamentSensorManager::update_from_status(const json& status) {
             auto cfg =
                 std::find_if(entries_locked().begin(), entries_locked().end(),
                              [&](const SensorEntry& s) { return s.klipper_name == it->first; });
-            if (state_it && !state_it->enabled) {
+            if (cfg != entries_locked().end() && runout_explained_locked(*cfg)) {
+                spdlog::info("[FilamentSensorManager] RUNOUT CONFIRMED: {} still clear after "
+                             "{}s - the runout dialog explains it, no toast",
+                             cfg->display_name, kRunoutToastDwell.count());
+            } else if (state_it && !state_it->enabled) {
                 // Stood down mid-dwell: the sensor stopped monitoring, so the
                 // removal it was confirming is no longer ours to announce.
                 spdlog::debug("[FilamentSensorManager] Dropping dwell toast for {} - firmware "
@@ -1262,9 +1403,7 @@ void FilamentSensorManager::set_state_change_callback(StateChangeCallback callba
     state_change_callback_ = std::move(callback);
 }
 
-// ============================================================================
 // LVGL Subjects
-// ============================================================================
 
 bool FilamentSensorManager::parse_status(const nlohmann::json& /*status*/) {
     return false;
@@ -1289,6 +1428,7 @@ void FilamentSensorManager::register_subjects(SubjectManager& subjects) {
     UI_MANAGED_SUBJECT_INT(entry_detected_, -1, "filament_entry_detected", subjects);
     UI_MANAGED_SUBJECT_INT(any_runout_, 0, "filament_any_runout", subjects);
     UI_MANAGED_SUBJECT_INT(motion_signature_, 0, "filament_motion_signature", subjects);
+    UI_MANAGED_SUBJECT_INT(runout_signature_, 0, "filament_runout_signature", subjects);
     UI_MANAGED_SUBJECT_INT(master_enabled_subject_, is_master_enabled() ? 1 : 0,
                            "filament_master_enabled", subjects);
     UI_MANAGED_SUBJECT_INT(config_revision_, 0, "filament_sensor_config_revision", subjects);
@@ -1304,6 +1444,7 @@ void FilamentSensorManager::refresh_subjects() {
     int entry = -1;
     int any_runout_value = 0;
     int signature = 0;
+    int runout_sig = 0;
     bool master = true;
     uint32_t config = 0;
     {
@@ -1355,6 +1496,7 @@ void FilamentSensorManager::refresh_subjects() {
                 "[FilamentSensorManager] Suppressing runout modal during startup grace period");
         }
         signature = motion_signature();
+        runout_sig = runout_signature();
         master = master_enabled_;
         config = config_signature();
     }
@@ -1372,6 +1514,7 @@ void FilamentSensorManager::refresh_subjects() {
     lv_subject_set_int(&entry_detected_, entry);
     lv_subject_set_int(&any_runout_, any_runout_value);
     lv_subject_set_int(&motion_signature_, signature);
+    lv_subject_set_int(&runout_signature_, runout_sig);
 
     spdlog::trace("[FilamentSensorManager] Subjects updated: runout={}, toolhead={}, entry={}, "
                   "any_runout={}",
@@ -1406,6 +1549,10 @@ lv_subject_t* FilamentSensorManager::get_motion_signature_subject() {
     return &motion_signature_;
 }
 
+lv_subject_t* FilamentSensorManager::get_runout_signature_subject() {
+    return &runout_signature_;
+}
+
 lv_subject_t* FilamentSensorManager::get_config_revision_subject() {
     return &config_revision_;
 }
@@ -1415,9 +1562,33 @@ bool FilamentSensorManager::is_in_startup_grace_period() const {
     return (now - startup_time_) < app_constants::startup::kSensorStabilizationPeriod;
 }
 
-// ============================================================================
 // Private Helpers
-// ============================================================================
+
+void FilamentSensorManager::set_runout_explained(std::optional<int> lane) {
+    std::lock_guard<std::recursive_mutex> lock(mutex());
+    runout_explained_lane_ = lane;
+}
+
+bool FilamentSensorManager::runout_explained(int lane) const {
+    std::lock_guard<std::recursive_mutex> lock(mutex());
+    return runout_explained_lane_ == lane;
+}
+
+bool FilamentSensorManager::runout_explained_locked(const SensorEntry& sensor) const {
+    return runout_explained_lane_ == lane_index_for_sensor(sensor);
+}
+
+int FilamentSensorManager::missing_holder_lane(const SensorEntry& holder,
+                                               const std::string& saved) const {
+    const nlohmann::json item = nlohmann::json::parse(saved, nullptr, false);
+    if (item.is_object()) {
+        if (const auto lane = item.find("lane");
+            lane != item.end() && lane->is_number_integer() && json_util::as_int(*lane, -1) >= 0) {
+            return json_util::as_int(*lane, -1);
+        }
+    }
+    return lane_index_for_sensor(holder);
+}
 
 int FilamentSensorManager::lane_index_for_sensor(const SensorEntry& sensor) const {
     if (const auto lane = lanes_.find(sensor.klipper_name);

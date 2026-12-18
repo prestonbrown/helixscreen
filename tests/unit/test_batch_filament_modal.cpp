@@ -11,6 +11,7 @@
 
 #include "ui_batch_filament_modal.h"
 
+#include "ams_backend_mock.h"
 #include "lvgl.h"
 
 #include <optional>
@@ -20,6 +21,7 @@
 #include "../catch_amalgamated.hpp"
 
 using helix::ui::BatchFilamentModal;
+using helix::ui::HeadPickRow;
 
 TEST_CASE("BatchFilamentModal selected keys convert to slot indices", "[ams][batch]") {
     SECTION("keys in row order become slots") {
@@ -124,38 +126,56 @@ TEST_CASE("BatchFilamentModal sifts eligible slots and names the first refusal",
     }
 }
 
-TEST_CASE("Head picker row label names the head, its slot and why it is disabled", "[ams][batch]") {
+TEST_CASE("Head picker row label names the head by its badge, its slot and why it is disabled",
+          "[ams][batch]") {
     using helix::SlotInfo;
     using helix::ui::LaneNoun;
+    const helix::AmsBackendMock backend(8);
     BatchFilamentModal::HeadRowText text;
-    text.head_noun = LaneNoun::Tool;
     text.slot_noun = LaneNoun::Slot;
     text.head = 1;
     text.slot = 4;
 
     SECTION("the slot is named only where asked") {
         text.show_slot = true;
-        CHECK(BatchFilamentModal::head_row_label(text) == "Tool 2 \u00b7 Slot 5");
+        CHECK(BatchFilamentModal::head_row_label(backend, text) == "2 \u00b7 Slot 5");
         text.show_slot = false;
-        CHECK(BatchFilamentModal::head_row_label(text) == "Tool 2");
+        CHECK(BatchFilamentModal::head_row_label(backend, text) == "2");
     }
     SECTION("contents follow, as on a lane row") {
         text.info.material = "PLA";
         text.at_toolhead = true;
-        CHECK(BatchFilamentModal::head_row_label(text) ==
-              std::string("Tool 2 (PLA - ") + lv_tr("loaded") + ")");
+        CHECK(BatchFilamentModal::head_row_label(backend, text) ==
+              std::string("2 (PLA - ") + lv_tr("loaded") + ")");
     }
     SECTION("a disabled row says why instead of what it holds") {
         text.info.material = "PLA";
         text.show_slot = true;
         text.reason = "Assign a slot first";
-        CHECK(BatchFilamentModal::head_row_label(text) ==
-              "Tool 2 \u00b7 Slot 5 (Assign a slot first)");
+        CHECK(BatchFilamentModal::head_row_label(backend, text) ==
+              "2 \u00b7 Slot 5 (Assign a slot first)");
     }
     SECTION("a row naming no slot is the head alone") {
         text.slot = -1;
         text.show_slot = true;
         text.present = false;
-        CHECK(BatchFilamentModal::head_row_label(text) == "Tool 2");
+        CHECK(BatchFilamentModal::head_row_label(backend, text) == "2");
     }
+}
+
+TEST_CASE("Head picker: a chosen lane row loads that lane alone", "[ams][batch]") {
+    // Head 0 offers two lanes; head 1 its own source. Keys name rows, so
+    // picking the second lane loads it and not its sibling.
+    std::vector<HeadPickRow> rows(3);
+    rows[0] = {.head = 0, .slot = 3, .enabled = true, .lane_choice = true};
+    rows[1] = {.head = 0, .slot = 4, .enabled = true, .lane_choice = true};
+    rows[2] = {.head = 1, .slot = 6, .enabled = true};
+    const auto chosen = BatchFilamentModal::chosen_rows(rows, {"1", "2"});
+    REQUIRE(chosen.size() == 2);
+    CHECK(chosen[0].slot == 4);
+    CHECK(chosen[1].slot == 6);
+    // Two lanes of one head never both run: the first picked stands.
+    const auto both = BatchFilamentModal::chosen_rows(rows, {"0", "1"});
+    REQUIRE(both.size() == 1);
+    CHECK(both[0].slot == 3);
 }

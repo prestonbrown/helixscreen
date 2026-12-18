@@ -193,6 +193,33 @@ TEST_CASE("plr_profile_json and plr_user_json: the contract's shapes", "[plr][pr
     CHECK(helix::plr_user_json(true) == json{{"enabled", true}});
 }
 
+TEST_CASE("plr_profile_json: a purge, a reason and several macros round-trip whole",
+          "[plr][profile]") {
+    PlrDbBlock db = block(1, false);
+    db.backend = PlrBackendKind::Vendor;
+    db.storage = StorageHint::Nand;
+    db.xy_home_gcode = "G28 X Y";
+    db.z_lift_mm = 2.5f;
+    db.purge_gcode = "PURGE_LINE";
+    db.resume_skip_fraction = 0.25f;
+    db.macro_vars = {{"PRINT_START", {"bed", "chamber"}}, {"M600", {}}};
+    db.reason = "firmware_recovery";
+    CHECK(helix::plr_profile_json(
+              helix::plr_resolve_profile(db, PlrUserOverride{}, kSafeHoming, true)) ==
+          json{{"tier", 1},
+               {"backend", "vendor"},
+               {"storage_hint", "nand"},
+               {"z_holds_unpowered", false},
+               {"xy_home_gcode", "G28 X Y"},
+               {"z_lift_mm", 2.5},
+               {"purge_gcode", "PURGE_LINE"},
+               {"resume_skip_fraction", 0.25},
+               {"macro_vars", {{"PRINT_START", {"bed", "chamber"}}, {"M600", json::array()}}},
+               {"listed", true},
+               {"reason", "firmware_recovery"}});
+    CHECK(helix::plr_user_json(false) == json{{"enabled", false}});
+}
+
 TEST_CASE("Printer database: Qidi Q2 is listed for the plugin's print_state adapter",
           "[plr][profile]") {
     auto q2 = PrinterDetector::get_plr_block("Qidi Q2");
@@ -267,9 +294,9 @@ TEST_CASE("Printer database: designs that cannot resume at tier 1 are listed at 
 TEST_CASE("Printer database: a firmware's own recovery keeps the plugin out", "[plr][profile]") {
     for (const char* name :
          {"Creality K1", "Creality K1C", "Creality K1 Max", "Creality K1 SE", "Creality K2 Plus",
-          "Creality K2 Plus (Jacobean firmware)", "Creality Hi", "Creality Ender-3 V3",
-          "Creality Ender-3 V3 KE", "Snapmaker U1", "Qidi Plus 4", "Qidi Q1 Pro", "Qidi Max 4",
-          "Qidi Plus 5", "Qidi X-Max 3"}) {
+          "Creality K2 Plus (Jacobean firmware)", "Creality K2 Pro (Jacobean firmware)",
+          "Creality Hi", "Creality Ender-3 V3", "Creality Ender-3 V3 KE", "Snapmaker U1",
+          "Qidi Plus 4", "Qidi Q1 Pro", "Qidi Max 4", "Qidi Plus 5", "Qidi X-Max 3"}) {
         CAPTURE(name);
         const auto db = PrinterDetector::get_plr_block(name);
         REQUIRE(db.has_value());

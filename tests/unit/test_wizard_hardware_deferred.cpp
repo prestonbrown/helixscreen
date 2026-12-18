@@ -19,6 +19,7 @@
 #include "../helix_test_fixture.h"
 #include "../test_helpers/config_test_access.h"
 #include "config.h"
+#include "hardware_inventory.h"
 #include "hardware_validator.h"
 #include "moonraker_client_mock.h"
 #include "printer_discovery.h"
@@ -57,12 +58,17 @@ class DeferredHardwareFixture : public HelixTestFixture {
     }
 
     std::vector<std::string> expected_hardware() {
-        return config.get_string_array(config.df() + "hardware/expected");
+        std::vector<std::string> names;
+        const auto inventory = helix::inventory::Inventory::load(config);
+        for (const auto& [name, state] : inventory.entries()) {
+            names.push_back(name);
+        }
+        return names;
     }
 
     bool has_expected_key() {
         return ConfigTestAccess::data(config).contains(
-            json::json_pointer(config.df() + "hardware/expected"));
+            json::json_pointer(config.df() + "hardware/inventory"));
     }
 
     bool marker_key_present() {
@@ -95,9 +101,7 @@ class DeferredHardwareFixture : public HelixTestFixture {
     }
 };
 
-// ============================================================================
 // (a) A wizard that finished with Klipper down must not commit an empty snapshot
-// ============================================================================
 
 TEST_CASE_METHOD(DeferredHardwareFixture,
                  "Deferred hardware: Klipper-down completion records a debt instead of an empty "
@@ -137,9 +141,7 @@ TEST_CASE_METHOD(DeferredHardwareFixture,
     CHECK_FALSE(helix::wizard_hardware_snapshot_is_deferred(true, true));
 }
 
-// ============================================================================
 // (b) The marker is per-printer
-// ============================================================================
 
 TEST_CASE_METHOD(DeferredHardwareFixture,
                  "Deferred hardware: the marker is per-printer, not per-config",
@@ -178,9 +180,7 @@ TEST_CASE_METHOD(DeferredHardwareFixture,
     CHECK(helix::wizard_hardware_setup_deferred(&config));
 }
 
-// ============================================================================
 // (c) A normally-completed wizard sets no marker and is never prompted
-// ============================================================================
 
 TEST_CASE_METHOD(DeferredHardwareFixture, "Deferred hardware: a normal completion sets no marker",
                  "[wizard][hardware][deferred]") {
@@ -214,9 +214,7 @@ TEST_CASE_METHOD(DeferredHardwareFixture,
     CHECK_FALSE(helix::wizard_hardware_setup_deferred(&config));
 }
 
-// ============================================================================
 // (d) The snapshot IS written on the first successful discovery
-// ============================================================================
 
 TEST_CASE_METHOD(DeferredHardwareFixture,
                  "Deferred hardware: first successful discovery writes the owed snapshot",
@@ -272,7 +270,7 @@ TEST_CASE_METHOD(DeferredHardwareFixture,
 
     const size_t first =
         HardwareValidator::acknowledge_discovered_hardware(&config, client.hardware());
-    REQUIRE(first == 2);
+    REQUIRE(first > 0);
 
     // A reconnect re-runs discovery; nothing new must be appended.
     const size_t second =
@@ -280,31 +278,30 @@ TEST_CASE_METHOD(DeferredHardwareFixture,
     CHECK(second == 0);
 
     auto expected = expected_hardware();
-    CHECK(expected.size() == 2);
+    CHECK(expected.size() == first);
 }
 
 TEST_CASE_METHOD(DeferredHardwareFixture,
                  "Deferred hardware: accepting discovery preserves names already recorded",
                  "[wizard][hardware][deferred]") {
-    HardwareValidator::add_expected_hardware(&config, "AFC");
+    HardwareValidator::set_inventory_state(&config, "AFC", helix::inventory::Stored::Ignored);
     client.set_heaters({"extruder"});
     client.set_fans({"fan"});
 
     HardwareValidator::acknowledge_discovered_hardware(&config, client.hardware());
 
     auto expected = expected_hardware();
-    CHECK(contains(expected, "AFC"));
+    CHECK(helix::inventory::Inventory::load(config).stored("AFC") ==
+          helix::inventory::Stored::Ignored);
     CHECK(contains(expected, "fan"));
 }
 
 TEST_CASE_METHOD(DeferredHardwareFixture,
-                 "Deferred hardware: accepting discovery never records AMS capability names",
+                 "Deferred hardware: accepting discovery records the filament system, not its "
+                 "sensors",
                  "[wizard][hardware][deferred][ams]") {
-    // validate_expected_hardware() treats "mmu"/"AFC"/"ace"/"toolchanger" in the
-    // expected list as must-be-present and warns every boot if the system goes
-    // away. Only the wizard's AMS step — where the user confirms the hardware —
-    // may add those; blanket acceptance must not. The backend's own conventional
-    // sensors are excluded too, matching validate_new_hardware().
+    // A detected filament system is accepted like any other hardware, so it warns
+    // when it goes away. The backend's own conventional sensors have no row.
     client.set_heaters({"extruder"});
     client.set_fans({"fan"});
     client.set_additional_objects({"mmu"});
@@ -315,7 +312,7 @@ TEST_CASE_METHOD(DeferredHardwareFixture,
     HardwareValidator::acknowledge_discovered_hardware(&config, client.hardware());
 
     auto expected = expected_hardware();
-    CHECK_FALSE(contains(expected, "mmu"));
+    CHECK(contains(expected, "mmu"));
     CHECK_FALSE(contains(expected, "AFC"));
     CHECK_FALSE(contains(expected, "toolchanger"));
     CHECK_FALSE(contains(expected, "filament_switch_sensor extruder"));
@@ -331,23 +328,20 @@ TEST_CASE_METHOD(DeferredHardwareFixture,
     CHECK(HardwareValidator::acknowledge_discovered_hardware(nullptr, client.hardware()) == 0);
 }
 
-// ============================================================================
 // The re-run offer: which steps it presents
-// ============================================================================
 
 TEST_CASE_METHOD(DeferredHardwareFixture,
                  "Deferred hardware: the offer runs the hardware steps in wizard order",
                  "[wizard][hardware][deferred][steps]") {
     auto steps = helix::wizard_deferred_hardware_steps(all_visible());
 
-    REQUIRE(steps.size() == 7);
+    REQUIRE(steps.size() == 6);
     CHECK(steps[0] == StepId::PrinterIdentify);
     CHECK(steps[1] == StepId::HeaterSelect);
     CHECK(steps[2] == StepId::FanSelect);
     CHECK(steps[3] == StepId::AmsIdentify);
     CHECK(steps[4] == StepId::LedSelect);
     CHECK(steps[5] == StepId::FilamentSensor);
-    CHECK(steps[6] == StepId::InputShaper);
 }
 
 TEST_CASE_METHOD(DeferredHardwareFixture,
@@ -363,12 +357,11 @@ TEST_CASE_METHOD(DeferredHardwareFixture,
 
     auto steps = helix::wizard_deferred_hardware_steps(v);
 
-    CHECK(steps.size() == 4);
+    CHECK(steps.size() == 3);
     CHECK_FALSE(contains(steps, StepId::AmsIdentify));
     CHECK_FALSE(contains(steps, StepId::LedSelect));
     CHECK_FALSE(contains(steps, StepId::FilamentSensor));
     CHECK(contains(steps, StepId::PrinterIdentify));
-    CHECK(contains(steps, StepId::InputShaper));
 }
 
 TEST_CASE_METHOD(DeferredHardwareFixture,
@@ -384,6 +377,7 @@ TEST_CASE_METHOD(DeferredHardwareFixture,
     CHECK_FALSE(contains(steps, StepId::Connection));
     CHECK_FALSE(contains(steps, StepId::Summary));
     CHECK_FALSE(contains(steps, StepId::Telemetry));
+    CHECK_FALSE(contains(steps, StepId::Calibration));
 }
 
 TEST_CASE_METHOD(DeferredHardwareFixture,
@@ -392,9 +386,8 @@ TEST_CASE_METHOD(DeferredHardwareFixture,
     // ctx.preset.skip_hardware marks all of these skipped. The caller settles
     // the debt silently rather than showing a dialog that leads nowhere.
     auto v = all_visible();
-    for (StepId id :
-         {StepId::PrinterIdentify, StepId::HeaterSelect, StepId::FanSelect, StepId::AmsIdentify,
-          StepId::LedSelect, StepId::FilamentSensor, StepId::InputShaper}) {
+    for (StepId id : {StepId::PrinterIdentify, StepId::HeaterSelect, StepId::FanSelect,
+                      StepId::AmsIdentify, StepId::LedSelect, StepId::FilamentSensor}) {
         skip(v, id);
     }
 

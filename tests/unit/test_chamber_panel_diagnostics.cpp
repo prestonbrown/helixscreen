@@ -25,7 +25,9 @@
  */
 
 #include "../test_fixtures.h"
+#include "../test_helpers/sample_checks.h"
 #include "../test_helpers/scoped_geometry.h"
+#include "../test_helpers/xml_stand_in_subject.h"
 #include "app_globals.h"
 #include "chamber_heater_backend.h"
 #include "core/subject.h"
@@ -62,14 +64,18 @@ namespace {
 /// live subject the overlay's bindings observe.
 lv_subject_t* set_xml_int(const char* name, int value) {
     lv_subject_t* subject = lv_xml_get_subject(nullptr, name);
-    REQUIRE(subject != nullptr);
+    if (subject == nullptr) {
+        FAIL("subject not registered: " << name);
+    }
     lv_subject_set_int(subject, value);
     return subject;
 }
 
 lv_subject_t* set_xml_string(const char* name, const char* value) {
     lv_subject_t* subject = lv_xml_get_subject(nullptr, name);
-    REQUIRE(subject != nullptr);
+    if (subject == nullptr) {
+        FAIL("subject not registered: " << name);
+    }
     lv_subject_set_string(subject, value);
     return subject;
 }
@@ -141,7 +147,8 @@ constexpr uint32_t kLabelDotBeginNone = 0xFFFFFFFF;
 /// ellipsis (vendor reasons of unbounded length share a row with the Reset
 /// action), so its subtree is skipped by name. Hidden subtrees are skipped
 /// too: they take no layout, so their widths are stale.
-void check_no_label_truncated(lv_obj_t* root) {
+void check_no_label_truncated_in(lv_obj_t* root, helix::test::SampleChecks& samples,
+                                 std::size_t& expected) {
     for (uint32_t i = 0; i < lv_obj_get_child_count(root); ++i) {
         lv_obj_t* child = lv_obj_get_child(root, i);
         const char* child_name = lv_obj_get_name(child);
@@ -149,22 +156,31 @@ void check_no_label_truncated(lv_obj_t* root) {
             continue;
         if (lv_obj_is_hidden(child))
             continue;
-        check_no_label_truncated(child);
+        check_no_label_truncated_in(child, samples, expected);
         if (lv_obj_check_type(child, &lv_label_class)) {
             const lv_label_long_mode_t mode = lv_label_get_long_mode(child);
             if (mode == LV_LABEL_LONG_MODE_DOTS) {
                 const lv_label_t* label = (const lv_label_t*)child;
-                CAPTURE(child_name);
-                CHECK(label->dot_begin == kLabelDotBeginNone);
+                ++expected;
+                SAMPLE_CHECK(samples, label->dot_begin == kLabelDotBeginNone,
+                             std::string(child_name ? child_name : "(unnamed)"));
             } else if (mode == LV_LABEL_LONG_MODE_CLIP) {
                 const int32_t content_width = lv_obj_get_width(child) -
                                               lv_obj_get_style_pad_left(child, LV_PART_MAIN) -
                                               lv_obj_get_style_pad_right(child, LV_PART_MAIN);
-                CAPTURE(child_name);
-                CHECK(label_text_width(child) <= content_width);
+                ++expected;
+                SAMPLE_CHECK(samples, label_text_width(child) <= content_width,
+                             std::string(child_name ? child_name : "(unnamed)"));
             }
         }
     }
+}
+
+void check_no_label_truncated(lv_obj_t* root) {
+    helix::test::SampleChecks samples;
+    std::size_t expected = 0;
+    check_no_label_truncated_in(root, samples, expected);
+    samples.done(expected);
 }
 
 /// Every visible widget in the card must end inside the card's content area.
@@ -174,15 +190,26 @@ void check_no_label_truncated(lv_obj_t* root) {
 /// truncation check sees because the labels themselves never ellipsize.
 /// Hidden subtrees are skipped: they take no layout, so their coordinates
 /// are stale.
-void check_no_descendant_past_card_content(lv_obj_t* node, int32_t content_right) {
+void check_no_descendant_past_card_content_in(lv_obj_t* node, int32_t content_right,
+                                              helix::test::SampleChecks& samples,
+                                              std::size_t& expected) {
     for (uint32_t i = 0; i < lv_obj_get_child_count(node); ++i) {
         lv_obj_t* child = lv_obj_get_child(node, i);
         if (lv_obj_is_hidden(child))
             continue;
-        check_no_descendant_past_card_content(child, content_right);
-        CAPTURE(lv_obj_get_name(child));
-        CHECK(abs_x2(child) <= content_right);
+        check_no_descendant_past_card_content_in(child, content_right, samples, expected);
+        const char* name = lv_obj_get_name(child);
+        ++expected;
+        SAMPLE_CHECK(samples, abs_x2(child) <= content_right,
+                     std::string(name ? name : "(unnamed)"));
     }
+}
+
+void check_no_descendant_past_card_content(lv_obj_t* node, int32_t content_right) {
+    helix::test::SampleChecks samples;
+    std::size_t expected = 0;
+    check_no_descendant_past_card_content_in(node, content_right, samples, expected);
+    samples.done(expected);
 }
 
 /// Nominal faulted dragonbreath frame (same shape as
@@ -199,23 +226,15 @@ nlohmann::json faulted_dragonbreath_status() {
 
 /// Builds the real temp_graph_overlay.xml with its component dependencies,
 /// in the same shape production's xml_registration.cpp uses. temp_graph_mode
-/// is a TempGraphOverlay-owned subject in production; the fixture registers a
-/// static stand-in (the XML subject registry is process-global and never
-/// forgets an entry, so a fixture member would dangle after this test: same
-/// reasoning as AdvancedPowerGroupFixture's host-power subject).
+/// is a TempGraphOverlay-owned subject in production; the fixture publishes a
+/// stand-in (xml_stand_in_subject.h) when no overlay does.
 class ChamberOverlayFixture : public XMLTestFixture {
   public:
     ChamberOverlayFixture() : XMLTestFixture() {
         // Chamber mode BEFORE build: the chamber strip's hidden bind and the
         // graph column's width bind both observe it, and the orientation
         // branch is structural, evaluated at view creation.
-        mode_subject_ = lv_xml_get_subject(nullptr, "temp_graph_mode");
-        if (!mode_subject_) {
-            static helix::Subject mode_subject;
-            mode_subject.init_int(3); // TempGraphOverlay::Mode::Chamber
-            lv_xml_register_subject(nullptr, "temp_graph_mode", &mode_subject);
-            mode_subject_ = &mode_subject;
-        }
+        mode_subject_ = helix::test::xml_stand_in("temp_graph_mode", 3);
         // A prior test case may have left another mode on the shared static
         // subject: chamber is the default for every section here.
         lv_subject_set_int(mode_subject_, 3);
@@ -224,17 +243,8 @@ class ChamberOverlayFixture : public XMLTestFixture {
         // production; this fixture never runs it, so the card's heater_status
         // bindings need static stand-ins (registered BEFORE the overlay is
         // built, the same stand-in discipline as temp_graph_mode above).
-        if (!lv_xml_get_subject(nullptr, "chamber_status")) {
-            static helix::Subject chamber_status;
-            static char chamber_status_buf[32];
-            chamber_status.init_string(chamber_status_buf, nullptr, sizeof(chamber_status_buf), "");
-            lv_xml_register_subject(nullptr, "chamber_status", &chamber_status);
-        }
-        if (!lv_xml_get_subject(nullptr, "chamber_status_state")) {
-            static helix::Subject chamber_status_state;
-            chamber_status_state.init_int(0);
-            lv_xml_register_subject(nullptr, "chamber_status_state", &chamber_status_state);
-        }
+        helix::test::xml_stand_in("chamber_status", "");
+        helix::test::xml_stand_in("chamber_status_state", 0);
 
         REQUIRE(register_component("components/nozzle_icon"));
         REQUIRE(register_component("components/heater_icon"));
@@ -307,9 +317,7 @@ class ChamberOverlayFixture : public XMLTestFixture {
 
 } // namespace
 
-// ============================================================================
 // Card-path visibility and content (landscape, diagnostics in the card)
-// ============================================================================
 
 TEST_CASE_METHOD(ChamberOverlayFixture,
                  "temp graph overlay chamber card diagnostics visibility and content",
@@ -574,9 +582,7 @@ TEST_CASE_METHOD(ChamberOverlayFixture,
     }
 }
 
-// ============================================================================
 // Micro landscape (480x272): the same card, compacted, still everything
-// ============================================================================
 
 TEST_CASE_METHOD(ChamberOverlayFixture,
                  "micro landscape renders the compact card, nothing under the chart",
@@ -640,9 +646,7 @@ TEST_CASE_METHOD(ChamberOverlayFixture,
     }
 }
 
-// ============================================================================
 // Geometry: the fit contract at each landscape breakpoint
-// ============================================================================
 
 TEST_CASE_METHOD(ChamberOverlayFixture, "chamber card fits the right column at 480x320 faulted",
                  "[chamber][panel][geometry]") {
@@ -779,10 +783,8 @@ TEST_CASE_METHOD(ChamberOverlayFixture,
     CHECK(abs_y2(custom) <= abs_y2(strip));
 }
 
-// ============================================================================
 // Round-4 layout contracts: the header stays inside the card, no label
 // ellipsizes, and the button block holds a fixed height across states
-// ============================================================================
 
 TEST_CASE_METHOD(ChamberOverlayFixture,
                  "chamber card header keeps the status inside the card at the narrow widths",
@@ -915,6 +917,8 @@ TEST_CASE_METHOD(ChamberOverlayFixture,
     // of scrolling.
     const std::pair<int32_t, int32_t> sizes[] = {{480, 272},  {480, 320}, {800, 480},
                                                  {1024, 600}, {272, 480}, {320, 480}};
+    helix::test::SampleChecks samples;
+    std::size_t visited = 0;
     for (const auto& [w, h] : sizes) {
         CAPTURE(w);
         CAPTURE(h);
@@ -940,7 +944,7 @@ TEST_CASE_METHOD(ChamberOverlayFixture,
                     REQUIRE(card != nullptr);
                     const int32_t content_right =
                         abs_x2(card) - lv_obj_get_style_pad_right(card, LV_PART_MAIN);
-                    check_no_descendant_past_card_content(card, content_right);
+                    check_no_descendant_past_card_content_in(card, content_right, samples, visited);
 
                     if (w > h) {
                         // Vertical fit at every landscape size: the column's
@@ -959,6 +963,8 @@ TEST_CASE_METHOD(ChamberOverlayFixture,
             }
         }
     }
+    REQUIRE(visited > 0);
+    samples.done(visited);
 }
 
 TEST_CASE_METHOD(ChamberOverlayFixture,
@@ -1005,11 +1011,10 @@ TEST_CASE_METHOD(ChamberOverlayFixture,
             lv_obj_get_height(lv_obj_find_by_name(overlay_, "chamber_preset_1"))};
     };
 
-    // Healthy baseline: the chamber_preset_h token at tiny (43), above the
-    // generic #button_height (32) these rows would otherwise fall back to.
+    // Healthy baseline: the heater_preset_h token at tiny (48), a touch target.
     const auto healthy = button_heights();
     for (const int32_t height : healthy)
-        CHECK(height == 43);
+        CHECK(height == 48);
 
     // Tallest card content: banner with reason plus every readout row and
     // the External marker.
@@ -1020,24 +1025,28 @@ TEST_CASE_METHOD(ChamberOverlayFixture,
 
     CHECK(faulted == healthy);
 
-    // The taller card fits: the spacer kept at least #space_xs (2 at tiny)
-    // and the column's last child stays inside the strip. The strip is not
-    // scrollable, so an overflowing column never scrolls - it runs past the
-    // edge, and only this comparison sees it.
+    // The taller card fits: at least #space_xs (2 at tiny) between it and the
+    // first preset row, and the column's last child stays inside the strip.
+    // The strip is not scrollable, so an overflowing column never scrolls - it
+    // runs past the edge, and only this comparison sees it.
     lv_obj_t* strip = lv_obj_find_by_name(overlay_, "chamber_control_strip");
     REQUIRE(strip != nullptr);
-    lv_obj_t* spacer = lv_obj_find_by_name(overlay_, "chamber_strip_spacer");
-    REQUIRE(spacer != nullptr);
-    CHECK(lv_obj_get_height(spacer) >= 2);
+    lv_obj_t* card = lv_obj_find_by_name(overlay_, "chamber_display_card");
+    lv_obj_t* first_row = lv_obj_find_by_name(overlay_, "chamber_preset_row_1");
+    REQUIRE(card != nullptr);
+    REQUIRE(first_row != nullptr);
+    lv_area_t card_box{};
+    lv_area_t row_box{};
+    lv_obj_get_coords(card, &card_box);
+    lv_obj_get_coords(first_row, &row_box);
+    CHECK(row_box.y1 - card_box.y2 >= 2);
     lv_obj_t* custom = lv_obj_find_by_name(overlay_, "chamber_btn_custom");
     REQUIRE(custom != nullptr);
     CHECK(abs_y2(custom) <= abs_y2(strip));
 }
 
-// ============================================================================
 // Switch and Reset actions delegate to the globally-registered
 // TemperatureController
-// ============================================================================
 
 TEST_CASE_METHOD(ChamberOverlayFixture, "chamber card controls drive the controller",
                  "[chamber][panel][xml][actions]") {
@@ -1146,14 +1155,10 @@ TEST_CASE_METHOD(ChamberOverlayFixture, "chamber card controls drive the control
         std::shared_ptr<TemperatureController>{});
 }
 
-// ============================================================================
 // Formatter subjects: the parse block writes display-ready strings alongside
 // the raw ints (raw ints render bare; XML has no deci/percent formatter).
-// ============================================================================
 
-// ============================================================================
 // Dryer row (#1299)
-// ============================================================================
 
 TEST_CASE_METHOD(ChamberOverlayFixture, "chamber dryer row follows the cycle",
                  "[chamber][panel][xml][dryer][1299]") {
@@ -1185,12 +1190,12 @@ TEST_CASE_METHOD(ChamberOverlayFixture, "chamber dryer row follows the cycle",
 
     SECTION("a running cycle shows its readout and Stop") {
         set_xml_int("chamber_dryer_active", 1);
-        set_xml_string("chamber_dryer_text", "41/55°C  3:12 left");
+        set_xml_string("chamber_dryer_text", "41/55°C \xC2\xB7 3:12 left");
         helix::ui::UpdateQueue::instance().drain();
         CHECK(hidden(start));
         CHECK_FALSE(hidden(stop));
         CHECK_FALSE(hidden(text));
-        CHECK(std::string(lv_label_get_text(text)) == "41/55°C  3:12 left");
+        CHECK(std::string(lv_label_get_text(text)) == "41/55°C \xC2\xB7 3:12 left");
     }
 
     SECTION("Start is disabled while the machine may not move or the appliance is offline") {
@@ -1219,6 +1224,8 @@ TEST_CASE_METHOD(ChamberOverlayFixture,
                  "[chamber][panel][geometry][dryer][1299]") {
     const std::pair<int32_t, int32_t> sizes[] = {{480, 272},  {480, 320}, {800, 480},
                                                  {1024, 600}, {272, 480}, {320, 480}};
+    helix::test::SampleChecks samples;
+    std::size_t visited = 0;
     for (const auto& [w, h] : sizes) {
         CAPTURE(w);
         CAPTURE(h);
@@ -1235,7 +1242,7 @@ TEST_CASE_METHOD(ChamberOverlayFixture,
                 set_xml_int("chamber_dryer_active", 1);
                 // The widest readout a stock cycle produces: a 12-hour run.
                 set_xml_string("chamber_dryer_text",
-                               (std::string("59/60°C  12:00 ") + lv_tr("left")).c_str());
+                               (std::string("59/60°C \xC2\xB7 12:00 ") + lv_tr("left")).c_str());
                 helix::ui::UpdateQueue::instance().drain();
                 lv_obj_update_layout(overlay_);
 
@@ -1244,7 +1251,7 @@ TEST_CASE_METHOD(ChamberOverlayFixture,
                 REQUIRE(card != nullptr);
                 const int32_t content_right =
                     abs_x2(card) - lv_obj_get_style_pad_right(card, LV_PART_MAIN);
-                check_no_descendant_past_card_content(card, content_right);
+                check_no_descendant_past_card_content_in(card, content_right, samples, visited);
                 check_no_label_truncated(card);
 
                 if (w > h) {
@@ -1258,6 +1265,8 @@ TEST_CASE_METHOD(ChamberOverlayFixture,
             }
         }
     }
+    REQUIRE(visited > 0);
+    samples.done(visited);
 }
 
 TEST_CASE_METHOD(ChamberOverlayFixture, "chamber dryer Stop drives the controller",

@@ -16,16 +16,24 @@
 #include "core/timer_guard.h"
 #include "core/update_queue.h"
 #include "display_wake_request.h"
+#include "error_wording.h"
 #include "fault_modal_registry.h"
+#include "firmware_fault_codes.h"
 #include "gcode_error_router.h"
 #include "helix_psram_attr.h"
 #include "lvgl.h"
 #include "notice.h"
 #include "power_device_state.h"
 #include "print_lifecycle_state.h"
+#include "printer_discovery.h"
+#include "printer_network_state.h"
+#include "printer_print_state.h"
 #include "printer_recovery_service.h"
+#include "printer_state.h"
 
 #include <spdlog/spdlog.h>
+
+#include <algorithm>
 
 using namespace helix;
 
@@ -150,10 +158,15 @@ void EmergencyStopOverlay::init_subjects() {
                               subjects_);
     UI_MANAGED_SUBJECT_INT(recovery_has_code_, 0, "recovery_has_code", subjects_);
 
+    // Fill of the lock screen E-Stop's hold ring (lock_screen.xml)
+    UI_MANAGED_SUBJECT_INT(lock_estop_hold_progress_, 0, "lock_estop_hold_progress", subjects_);
+
     // Register click callbacks for XML event binding
     register_xml_callbacks({
         {"emergency_stop_clicked", emergency_stop_clicked},
-        {"lock_screen_estop_clicked", lock_screen_estop_clicked},
+        {"lock_screen_estop_pressed", lock_screen_estop_pressed},
+        {"lock_screen_estop_pressing", lock_screen_estop_pressing},
+        {"lock_screen_estop_released", lock_screen_estop_released},
         {"estop_dialog_cancel_clicked", estop_dialog_cancel_clicked},
         {"estop_dialog_confirm_clicked", estop_dialog_confirm_clicked},
         {"recovery_restart_klipper_clicked", recovery_restart_klipper_clicked},
@@ -201,6 +214,7 @@ void EmergencyStopOverlay::deinit_subjects() {
     pending_recovery_reason_.store(static_cast<int>(RecoveryReason::NONE),
                                    std::memory_order_relaxed);
     recovery_recheck_retries_ = 0;
+    lock_hold_armed_ = false;
 
     if (!subjects_initialized_) {
         return;
@@ -314,7 +328,11 @@ void EmergencyStopOverlay::create() {
                        klippy_state == KlippyState::ERROR) {
                 // A restart that came back up into a fault is over: the user
                 // needs the recovery dialog and the Firmware Restart it offers.
-                if (self->restart_saw_startup_.load(std::memory_order_relaxed)) {
+                // Klipper reports ERROR only from a failed startup (the way
+                // down is SHUTDOWN or a disconnect), so an ERROR says so even
+                // when the STARTUP before it was never published.
+                if (klippy_state == KlippyState::ERROR ||
+                    self->restart_saw_startup_.load(std::memory_order_relaxed)) {
                     self->end_restart_window();
                 }
                 // Unified recovery path - all suppression checks are in show_recovery_for()
@@ -425,7 +443,8 @@ void EmergencyStopOverlay::update_visibility() {
     // no second spelling to drift.
     const auto lifecycle = printer_state_->print_state().get_print_lifecycle();
 
-    int new_value = job_holds_machine(lifecycle) ? 1 : 0;
+    // A script the app sent holds the machine with no job to report it.
+    int new_value = (job_holds_machine(lifecycle) || machine_busy_count_ > 0) ? 1 : 0;
     int current_value = lv_subject_get_int(&estop_visible_);
 
     if (new_value != current_value) {
@@ -435,16 +454,27 @@ void EmergencyStopOverlay::update_visibility() {
     }
 }
 
+void EmergencyStopOverlay::acquire_machine_busy() {
+    ++machine_busy_count_;
+    update_visibility();
+}
+
+void EmergencyStopOverlay::release_machine_busy() {
+    if (machine_busy_count_ > 0) {
+        --machine_busy_count_;
+    }
+    update_visibility();
+}
+
 void EmergencyStopOverlay::handle_click() {
     spdlog::info("[EmergencyStop] Button clicked");
 
     if (!require_confirmation_) {
         execute_emergency_stop();
     } else if (confirmation_dialog_) {
-        // Its own confirmation is the one modal that leaves the navbar E-Stop
-        // in front of its backdrop (show_confirmation_dialog), so the button
-        // can be pressed again while the dialog is up. Pressing it twice means it.
-        spdlog::info("[EmergencyStop] Second press while confirming - stopping");
+        // The navbar button stays above modal backdrops, so it can be pressed
+        // again while its own confirmation is up: that second press confirms.
+        spdlog::info("[EmergencyStop] Second press while confirming - executing E-Stop");
         confirm_emergency_stop();
     } else {
         show_confirmation_dialog();
@@ -454,6 +484,43 @@ void EmergencyStopOverlay::handle_click() {
 void EmergencyStopOverlay::confirm_emergency_stop() {
     dismiss_confirmation_dialog();
     execute_emergency_stop();
+}
+
+void EmergencyStopOverlay::begin_lock_hold() {
+    lock_hold_armed_ = true;
+    lock_hold_start_tick_ = lv_tick_get();
+    lv_subject_set_int(&lock_estop_hold_progress_, 0);
+}
+
+bool EmergencyStopOverlay::advance_lock_hold() {
+    if (!lock_hold_armed_) {
+        return false;
+    }
+    // The job ended under the finger: the button is hidden and an idle printer
+    // has nothing to stop.
+    if (lv_subject_get_int(&estop_visible_) == 0) {
+        reset_lock_hold();
+        return false;
+    }
+    const uint32_t held = lv_tick_elaps(lock_hold_start_tick_);
+    if (held < kLockEstopHoldMs) {
+        lv_subject_set_int(&lock_estop_hold_progress_,
+                           static_cast<int32_t>(held * 100 / kLockEstopHoldMs));
+        return false;
+    }
+    lock_hold_armed_ = false;
+    lv_subject_set_int(&lock_estop_hold_progress_, 0);
+    spdlog::info("[EmergencyStop] E-Stop held {} ms on the lock screen - stopping", held);
+    execute_emergency_stop();
+    return true;
+}
+
+void EmergencyStopOverlay::reset_lock_hold() {
+    lock_hold_armed_ = false;
+    // The lock screen's delete also lands here, after deinit_subjects() at shutdown.
+    if (subjects_initialized_) {
+        lv_subject_set_int(&lock_estop_hold_progress_, 0);
+    }
 }
 
 void EmergencyStopOverlay::execute_emergency_stop() {
@@ -502,10 +569,9 @@ void EmergencyStopOverlay::show_confirmation_dialog() {
 
     spdlog::debug("[EmergencyStop] Showing confirmation dialog");
 
-    // Create dialog via Modal system (handles backdrop, z-order, animations).
-    // A ComponentModal never reports a backdrop tap or ESC back here, so the
-    // handle clears itself when the dialog is freed; a handle left set would
-    // read as "already visible" and swallow every later press.
+    // confirmation_dialog_ is a WidgetRef: it clears itself when the dialog object is
+    // freed, so a backdrop tap or ESC that closes the modal never leaves a stale
+    // handle that makes every later press read as "already visible".
     confirmation_dialog_ = helix::ui::ComponentModal::show_owned("estop_confirmation_dialog");
 
     if (!confirmation_dialog_) {
@@ -540,8 +606,8 @@ void EmergencyStopOverlay::show_recovery_dialog() {
     spdlog::info("[KlipperRecovery] Creating recovery dialog (reason: {})",
                  recovery_reason_str(recovery_reason_));
 
-    // Use Modal system — backdrop is created programmatically. Cleared when freed,
-    // like confirmation_dialog_, so a manual dismiss never blocks the next one.
+    // A WidgetRef, like the confirmation dialog: dismissing the modal by hand
+    // must not block the next recovery dialog.
     recovery_dialog_ = helix::ui::ComponentModal::show_owned("klipper_recovery_dialog");
     spdlog::debug("[KlipperRecovery] Dialog created, recovery_dialog_={}",
                   static_cast<void*>(recovery_dialog_.get()));
@@ -549,6 +615,10 @@ void EmergencyStopOverlay::show_recovery_dialog() {
     if (!recovery_dialog_) {
         spdlog::error("[KlipperRecovery] Failed to create recovery dialog");
         return;
+    }
+
+    if (recovery_reason_ == RecoveryReason::SHUTDOWN) {
+        Modal::set_alert(recovery_dialog_, helix::alerts::Alert::KlippyShutdown);
     }
 
     // XML <view name="..."> is not applied by lv_xml_create — set explicitly for lookups
@@ -569,13 +639,17 @@ void EmergencyStopOverlay::show_recovery_for(RecoveryReason reason) {
     // deadline is atomic and a suppressed event should cost nothing — an
     // intentional restart bursts these, and queueing each one only to drop it
     // later is waste.
-    if (is_recovery_suppressed()) {
-        spdlog::info("[KlipperRecovery] Suppressing recovery dialog (suppression active)");
+    if (is_expected_restart()) {
+        spdlog::info("[KlipperRecovery] Holding {} until the expected restart ends",
+                     recovery_reason_str(reason));
         // Held back, not dropped. Both producers of this dialog fire once on an
         // edge, so a shutdown that lands inside the window has no second chance
         // to announce itself - without the latch and the re-check below, an
         // intentional-restart window that happens to cover a real, permanent
-        // shutdown removes the dialog for good rather than delaying it.
+        // shutdown removes the dialog for good rather than delaying it. The
+        // user-initiated restart window is one of these windows: a restart into
+        // a persistent fault whose STARTUP Klippy never reported is otherwise
+        // indistinguishable from the stop on its way down.
         pending_recovery_reason_.store(static_cast<int>(reason), std::memory_order_relaxed);
         helix::ui::queue_update("EmergencyStopOverlay::show_recovery_for",
                                 []() { instance().arm_recovery_recheck(); });
@@ -715,19 +789,48 @@ EmergencyStopOverlay::~EmergencyStopOverlay() {
     cancel_recovery_recheck_timer();
 }
 
-void EmergencyStopOverlay::arm_recovery_recheck() {
-    const uint32_t deadline = suppress_recovery_until_.load(std::memory_order_relaxed);
-    if (deadline == 0) {
-        return;
+RecoveryReason EmergencyStopOverlay::reason_for_current_state(RecoveryReason latched) const {
+    // A disconnect is about the link, which klippy_state does not describe.
+    if ((latched != RecoveryReason::SHUTDOWN && latched != RecoveryReason::ERROR) ||
+        !printer_state_ || !printer_state_->network_state().klippy_state_reported()) {
+        return latched;
     }
-    // is_recovery_suppressed() already owns the wraparound-safe "is the deadline
-    // still ahead of us" question, so ask it rather than re-deriving the
-    // comparison here and risking the two disagreeing. When it is still ahead,
-    // lv_tick_elaps(deadline) is (now - deadline) in unsigned arithmetic, so
-    // negating it gives the remaining ms; +1 lands the timer strictly past the
-    // deadline rather than exactly on it. When it is already behind us, re-check
-    // on the next tick.
-    const uint32_t delay = is_recovery_suppressed() ? (0u - lv_tick_elaps(deadline)) + 1 : 1;
+    // A held fault describes Klippy when it was latched; a later edge may be
+    // queued behind this re-check or have been missed, so the state now decides.
+    switch (static_cast<KlippyState>(
+        lv_subject_get_int(printer_state_->network_state().get_klippy_state_subject()))) {
+    case KlippyState::READY:
+        return RecoveryReason::NONE;
+    case KlippyState::SHUTDOWN:
+        return RecoveryReason::SHUTDOWN;
+    case KlippyState::ERROR:
+        return RecoveryReason::ERROR;
+    case KlippyState::STARTUP:
+        return latched;
+    }
+    return latched;
+}
+
+uint32_t EmergencyStopOverlay::expected_restart_remaining_ms() const {
+    // deadline_pending() owns the wraparound-safe "is the deadline still ahead
+    // of us" question. When it is, lv_tick_elaps(deadline) is (now - deadline)
+    // in unsigned arithmetic, so negating it gives the remaining ms.
+    uint32_t remaining = 0;
+    for (const std::atomic<uint32_t>* window : {&suppress_recovery_until_, &restart_expires_at_}) {
+        if (deadline_pending(*window)) {
+            const uint32_t deadline = window->load(std::memory_order_relaxed);
+            remaining = std::max(remaining, 0u - lv_tick_elaps(deadline));
+        }
+    }
+    return remaining;
+}
+
+void EmergencyStopOverlay::arm_recovery_recheck() {
+    // +1 lands the timer strictly past the later deadline rather than exactly on
+    // it; with every window already closed, re-check on the next tick. A restart
+    // window can also close before its deadline (its command failed to send), so
+    // a long wait is looked at again every kRecoveryRecheckRetryMs.
+    const uint32_t delay = std::min(expected_restart_remaining_ms() + 1, kRecoveryRecheckRetryMs);
 
     // A window-driven re-check starts the retry budget over: whatever declined
     // the last one has had a whole suppression window to clear.
@@ -758,22 +861,28 @@ void EmergencyStopOverlay::recovery_recheck_cb(lv_timer_t* /*timer*/) {
     // below can re-arm and overwrite it.
     inst.recovery_recheck_timer_ = nullptr;
 
-    if (inst.is_recovery_suppressed()) {
-        // The window was extended while we waited (a chained config write, say).
-        // Follow it rather than reporting a shutdown the user is still expecting.
+    if (inst.is_expected_restart()) {
+        // A window was extended or opened while we waited (a chained config
+        // write, a restart). Follow it rather than reporting a shutdown the user
+        // is still expecting.
         inst.arm_recovery_recheck();
         return;
     }
 
-    const int pending = inst.pending_recovery_reason_.exchange(
-        static_cast<int>(RecoveryReason::NONE), std::memory_order_relaxed);
+    int pending = inst.pending_recovery_reason_.exchange(static_cast<int>(RecoveryReason::NONE),
+                                                         std::memory_order_relaxed);
     if (pending == static_cast<int>(RecoveryReason::NONE)) {
         // Klipper came back inside the window, or nothing was ever held. The
         // guard against manufacturing a dialog at the end of every restart.
         return;
     }
+    pending = static_cast<int>(inst.reason_for_current_state(static_cast<RecoveryReason>(pending)));
+    if (pending == static_cast<int>(RecoveryReason::NONE)) {
+        spdlog::info("[KlipperRecovery] Klippy is READY; dropping the held recovery reason");
+        return;
+    }
 
-    spdlog::info("[KlipperRecovery] Suppression window expired with {} still pending",
+    spdlog::info("[KlipperRecovery] Expected-restart window ended with {} still pending",
                  recovery_reason_str(static_cast<RecoveryReason>(pending)));
     // Already on the main thread: this is an lv_timer callback.
     if (inst.show_recovery_for_main(static_cast<RecoveryReason>(pending))) {
@@ -827,6 +936,21 @@ void EmergencyStopOverlay::suppress_recovery_dialog(uint32_t duration_ms) {
     spdlog::info("[KlipperRecovery] Suppressing recovery dialog for {}ms", duration_ms);
 }
 
+void EmergencyStopOverlay::extend_recovery_suppression(uint32_t duration_ms) {
+    const uint32_t wanted = lv_tick_get() + duration_ms;
+    uint32_t current = suppress_recovery_until_.load(std::memory_order_relaxed);
+    do {
+        // A pending deadline later than the wanted one is a longer window some
+        // flow already asked for; keep it.
+        const bool pending = current != 0 && lv_tick_elaps(current) > (UINT32_MAX / 2);
+        if (pending && static_cast<int32_t>(current - wanted) > 0) {
+            return;
+        }
+    } while (!suppress_recovery_until_.compare_exchange_weak(current, wanted,
+                                                             std::memory_order_relaxed));
+    spdlog::info("[KlipperRecovery] Suppressing recovery dialog for {}ms", duration_ms);
+}
+
 bool EmergencyStopOverlay::is_recovery_suppressed() const {
     return deadline_pending(suppress_recovery_until_);
 }
@@ -875,6 +999,7 @@ void EmergencyStopOverlay::update_recovery_dialog_content() {
     // Use actual Klipper state_message if available (e.g. "Max force exceeded...")
     std::string message;
     std::string code;
+    FirmwareCodeScheme scheme = FirmwareCodeScheme::Opaque;
     if (printer_state_ && (recovery_reason_ == RecoveryReason::SHUTDOWN ||
                            recovery_reason_ == RecoveryReason::ERROR)) {
         const std::string state_msg = printer_state_->network_state().get_klippy_fault_message();
@@ -885,24 +1010,40 @@ void EmergencyStopOverlay::update_recovery_dialog_content() {
             // in. Reuse the gcode router's decoder rather than showing the user raw
             // JSON: it lifts msg into the text and hands the code back separately for
             // the header slot. Prose and malformed envelopes come back untouched.
-            GcodeErrorRouter::clean_error_text(message, code);
+            GcodeErrorRouter::clean_error_text(message, code, &scheme);
         }
     }
     // Klippy's own reason restates any "Printer Error" alert raised for this
     // fault, and this dialog adds the restart, so it becomes the one dialog for
     // it. Generic text restates nothing, and the alerts stay.
     helix::ui::set_fault_carrier(message.empty() ? nullptr : recovery_dialog_.get());
+    // As the console classifier does: an error-table code is the identity, and
+    // an opaque code's envelope carries prose the table may know.
+    const bool prose = code.empty() || scheme == FirmwareCodeScheme::Opaque;
+    const auto known =
+        message.empty() || !prose
+            ? std::optional<helix::error_wording::Classification>{}
+            : helix::error_wording::classify(message, &printer_state_->get_discovery());
+    const auto worded = known ? helix::error_wording::word(*known) : std::nullopt;
+    // A firmware that shuts down with a structured code in the reason.
+    const auto coded =
+        message.empty() || !code.empty() || worded
+            ? std::nullopt
+            : helix::faultcodes::classify(printer_state_->get_discovery(), "!! " + message);
     if (message.empty()) {
         message = lv_tr(content.message);
-    } else if (is_klippy_config_error(message)) {
-        // Restarting reloads the same broken file, so say what has to change
-        // first. Klipper's text names the option and section; the guidance goes
-        // ahead of it so a long reason cannot push it out of the subject buffer.
-        lv_subject_set_string(&recovery_title_subject_, lv_tr("Klipper Config Error"));
-        message = std::string(lv_tr("Klipper could not load its configuration. Fix the "
-                                    "setting below in the printer's config files, then "
-                                    "restart Klipper.")) +
-                  "\n\n" + message;
+    } else if (coded && !coded->title.empty()) {
+        // Only a code the firmware's table words: an unworded one's detail is
+        // the firmware's own sentence, already in the reason below.
+        lv_subject_set_string(&recovery_title_subject_, coded->title.c_str());
+        message = coded->detail + "\n\n" + message;
+    } else if (worded) {
+        // What went wrong and what to do, above Klipper's own text: a support
+        // thread still needs the firmware's exact words, and a config error's
+        // names the option and section to fix. The guidance goes first so a
+        // long reason cannot push it out of the subject buffer.
+        lv_subject_set_string(&recovery_title_subject_, worded->summary.c_str());
+        message = worded->detail() + "\n\n" + message;
     }
 
     // Update subjects — XML bindings in klipper_recovery_dialog.xml react automatically
@@ -1071,13 +1212,23 @@ void EmergencyStopOverlay::emergency_stop_clicked(lv_event_t* e) {
     EmergencyStopOverlay::instance().handle_click();
 }
 
-void EmergencyStopOverlay::lock_screen_estop_clicked(lv_event_t* e) {
+// The lock screen's E-Stop sits on lv_layer_top, above every modal, so a
+// confirmation dialog would open hidden behind it. Holding the button is the
+// confirmation there.
+void EmergencyStopOverlay::lock_screen_estop_pressed(lv_event_t* e) {
     LV_UNUSED(e);
-    // The lock screen sits on lv_layer_top, above any modal, so a confirmation
-    // dialog would open hidden behind it. The lock guards against casual input,
-    // not an emergency: stop at once.
-    spdlog::info("[EmergencyStop] E-Stop clicked from lock screen - skipping confirmation");
-    EmergencyStopOverlay::instance().execute_emergency_stop();
+    EmergencyStopOverlay::instance().begin_lock_hold();
+}
+
+void EmergencyStopOverlay::lock_screen_estop_pressing(lv_event_t* e) {
+    if (EmergencyStopOverlay::instance().advance_lock_hold()) {
+        helix::ui::end_press(e);
+    }
+}
+
+void EmergencyStopOverlay::lock_screen_estop_released(lv_event_t* e) {
+    LV_UNUSED(e);
+    EmergencyStopOverlay::instance().reset_lock_hold();
 }
 
 void EmergencyStopOverlay::estop_dialog_cancel_clicked(lv_event_t* e) {
@@ -1100,6 +1251,7 @@ void EmergencyStopOverlay::recovery_restart_klipper_clicked(lv_event_t* e) {
     if (instance.refuse_restart_in_flight()) {
         return;
     }
+    Modal::answer_alert(instance.recovery_dialog_, helix::alerts::Outcome::Acted);
     instance.dismiss_recovery_dialog();
     instance.restart_klipper();
 }
@@ -1112,6 +1264,7 @@ void EmergencyStopOverlay::recovery_firmware_restart_clicked(lv_event_t* e) {
     if (instance.refuse_restart_in_flight()) {
         return;
     }
+    Modal::answer_alert(instance.recovery_dialog_, helix::alerts::Outcome::Acted);
     instance.dismiss_recovery_dialog();
     instance.firmware_restart();
 }
@@ -1119,7 +1272,9 @@ void EmergencyStopOverlay::recovery_firmware_restart_clicked(lv_event_t* e) {
 void EmergencyStopOverlay::recovery_dismiss_clicked(lv_event_t* e) {
     LV_UNUSED(e);
     spdlog::debug("[KlipperRecovery] Dismiss clicked");
-    EmergencyStopOverlay::instance().dismiss_recovery_dialog();
+    auto& instance = EmergencyStopOverlay::instance();
+    Modal::answer_alert(instance.recovery_dialog_, helix::alerts::Outcome::Declined);
+    instance.dismiss_recovery_dialog();
 }
 
 // Advanced panel button callbacks
@@ -1182,17 +1337,20 @@ namespace helix {
 namespace ui {
 
 namespace {
-// The literal is the one the PID and input-shaper saves use for this event.
+// A request's text, when it carries one, is the initiating flow's own
+// announcement (KlipperConfigEditor::set_restart_announcement()).
 const UiRequestRegistration s_expect_restart_registration{
     UiRequestKind::ExpectKlippyRestart, [](const UiRequest& request) {
-        begin_expected_klippy_restart("Firmware restarting...", request.api);
+        begin_expected_klippy_restart(request.text.empty() ? std::string("Firmware restarting...")
+                                                           : request.text,
+                                      request.api);
     }};
 } // namespace
 
 void begin_expected_klippy_restart(std::string message, IMoonrakerAPI* api) {
     // The suppression writes are atomic deadline stores, safe right here on
     // any thread; the toast is LVGL-facing so it hops to the main thread.
-    EmergencyStopOverlay::instance().suppress_recovery_dialog(recovery_suppression::LONG);
+    EmergencyStopOverlay::instance().extend_recovery_suppression(recovery_suppression::LONG);
     if (api) {
         api->suppress_disconnect_modal(kExpectedRestartDisconnectModalMs);
     }

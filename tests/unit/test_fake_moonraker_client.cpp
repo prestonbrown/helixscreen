@@ -26,13 +26,13 @@ TEST_CASE("fake client keeps the discovery callbacks it was given", "[fake_clien
     int complete_calls = 0;
     client.set_on_hardware_discovered([&](const helix::PrinterDiscovery&) { ++hw_calls; });
     client.set_on_discovery_complete(
-        [&](const helix::PrinterDiscovery&, const nlohmann::json& status) {
+        [&](const helix::PrinterDiscovery&, const nlohmann::json& status, uint64_t) {
             complete_calls += static_cast<int>(status.size());
         });
 
     helix::PrinterDiscovery hw;
     client.on_hardware_discovered(hw);
-    client.on_discovery_complete(hw, nlohmann::json{{"a", 1}, {"b", 2}});
+    client.on_discovery_complete(hw, nlohmann::json{{"a", 1}, {"b", 2}}, 0);
     CHECK(hw_calls == 1);
     CHECK(complete_calls == 2);
 }

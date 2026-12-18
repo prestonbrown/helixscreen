@@ -25,6 +25,8 @@
 #include "moonraker_error.h"
 #include "print_control_buttons.h"
 #include "print_job_ref.h"
+#include "print_start_phase.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 
 #include <functional>
@@ -115,8 +117,8 @@ struct SentStartFixture : LVGLTestFixture {
     std::unique_ptr<MoonrakerAPIMock> api;
     int cancels = 0;
     bool refuse_unsent = false;
-    std::function<void(const json&)> cancel_ok;
-    std::function<void(const MoonrakerError&)> cancel_err;
+    helix::SharedCallback<void(const json&)> cancel_ok;
+    helix::SharedCallback<void(const MoonrakerError&)> cancel_err;
 };
 
 } // namespace

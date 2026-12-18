@@ -44,6 +44,8 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
 
 namespace helix::three_mf {
@@ -153,7 +155,17 @@ class IJobAPI {
 
     virtual void resume_print(SuccessCallback on_success, ErrorCallback on_error) = 0;
 
-    virtual void cancel_print(SuccessCallback on_success, ErrorCallback on_error) = 0;
+    /// @param timeout_ms How long to wait for the reply; 0 uses the API's default.
+    virtual void cancel_print(SuccessCallback on_success, ErrorCallback on_error,
+                              uint32_t timeout_ms = 0) = 0;
+
+    /// How many cancels cancel_print() has sent since startup. No cancel made
+    /// elsewhere passes here, so two readings tell whether the screen sent one
+    /// in between; the screen's CANCEL_PRINT macro cancels report through
+    /// TelemetryManager::notify_print_cancel_requested() instead. Any thread.
+    [[nodiscard]] virtual uint32_t cancels_sent() const {
+        return 0;
+    }
 };
 
 /**
@@ -284,7 +296,7 @@ class IHistoryAPI {
  */
 class IAdvancedAPI {
   public:
-    // ========== Timeout constants for long-running G-code commands ==========
+    // Timeout constants for long-running G-code commands
     static constexpr uint32_t kCalibrationTimeoutMs =
         300000; // 5 min - BED_MESH_CALIBRATE, SCREWS_TILT_CALCULATE
     /// A printer-shipped calibration sequence does its own heating, homing and
@@ -301,7 +313,8 @@ class IAdvancedAPI {
                 // not silent.
     static constexpr uint32_t kPidTimeoutMs =
         1200000; // 20 min - PID_CALIBRATE (slow-cooling beds, e.g. AD5M Pro, exceed 15 min)
-    static constexpr uint32_t kMpcTimeoutMs = 1200000; // 20 min - MPC_CALIBRATE
+    static constexpr uint32_t kMpcTimeoutMs =
+        3600000; // 60 min - MPC_CALIBRATE (a bed, or a hotend with fan breakpoints, exceeds 20 min)
     static constexpr uint32_t kProbingTimeoutMs =
         180000; // 3 min - PROBE_CALIBRATE, Z_ENDSTOP_CALIBRATE
 
@@ -422,9 +435,13 @@ class IAdvancedAPI {
                                          HeaterControlTypeCallback on_complete,
                                          ErrorCallback on_error) = 0;
 
+    /// @param expected_ms How long the calibration is expected to take; the
+    ///        waits for its result stretch to 1.5 times it when that exceeds
+    ///        kPidTimeoutMs. 0 keeps kPidTimeoutMs.
     virtual void start_pid_calibrate(const std::string& heater, int target_temp,
                                      PIDCalibrateCallback on_complete, ErrorCallback on_error,
-                                     PIDProgressCallback on_progress = nullptr) = 0;
+                                     PIDProgressCallback on_progress = nullptr,
+                                     uint32_t expected_ms = 0) = 0;
 
     virtual void start_mpc_calibrate(const std::string& heater, int target_temp,
                                      int fan_breakpoints, MPCCalibrateCallback on_complete,
@@ -448,6 +465,20 @@ class IAdvancedAPI {
 
     virtual void save_config(SuccessCallback on_success, ErrorCallback on_error) = 0;
 
+    /// SAVE_CONFIG RESTART=0: write printer.cfg without restarting Klipper.
+    /// Only for a firmware that takes the parameter, and only when every
+    /// pending item is already live (helix::save_config::restart_required()).
+    virtual void save_config_without_restart(SuccessCallback on_success,
+                                             ErrorCallback on_error) = 0;
+
+    /// configfile.save_config_pending_items: {section: {option: value}}, with
+    /// null for a section staged for removal; an empty object when nothing is
+    /// pending. A reply without the field gives null, which restart_required()
+    /// reads as "restart".
+    virtual void
+    get_save_config_pending_items(helix::SharedCallback<void(const nlohmann::json&)> on_items,
+                                  ErrorCallback on_error) = 0;
+
     /// @param suppress_auto_toast Maps to helix::rpc_error_policy::CallerIntent::silent
     ///        — opts out of the tracker's generic fallback toast, nothing more.
     virtual void execute_macro(const std::string& name,
@@ -463,11 +494,15 @@ class IAdvancedAPI {
     /// A window adds FREQ_START/FREQ_END (floored/ceiled to whole Hz) and scales
     /// progress against it. Completes on Klipper's "Resonances data written to" line; there is no
     /// overall deadline (the caller owns stall detection and cancels).
-    [[nodiscard]] virtual BeltRunCancel test_belt_resonance(
-        const std::string& axis_param, const std::string& output_name,
-        BeltSweepProgressCallback on_progress, BeltResponseCallback on_complete,
-        ErrorCallback on_error,
-        std::optional<helix::calibration::BeltSweepWindow> window = std::nullopt) = 0;
+    /// `on_script_answered` fires when the printer answers the TEST_RESONANCES request (finished,
+    /// refused, timed out or the connection dropped), even after the returned handle cancelled the
+    /// run: it is how a caller learns the head is no longer sweeping.
+    [[nodiscard]] virtual BeltRunCancel
+    test_belt_resonance(const std::string& axis_param, const std::string& output_name,
+                        BeltSweepProgressCallback on_progress, BeltResponseCallback on_complete,
+                        ErrorCallback on_error,
+                        std::optional<helix::calibration::BeltSweepWindow> window = std::nullopt,
+                        std::function<void()> on_script_answered = nullptr) = 0;
 };
 
 /**
@@ -496,6 +531,41 @@ class IRestAPI {
     virtual void get_server_config(RestCallback on_success, ErrorCallback on_error) = 0;
 };
 
+/// What one IFileRangeReader::read_at() came to.
+enum class RangeReadStatus {
+    Ok,               ///< `got` bytes arrived: all that were asked, or fewer at the end of the file
+    End,              ///< the offset is at or past the end of the file
+    RangeUnsupported, ///< the server answered with the whole file: it cannot seek
+    Failed,           ///< an HTTP error, a malformed or inconsistent answer, or a lost connection
+    Cancelled,        ///< cancel() was called
+};
+
+/**
+ * @brief Reads bytes from anywhere in one file on the printer, over its own connection
+ *
+ * Every read is one or more HTTP byte-range requests, sent from the calling
+ * thread and never through a shared HTTP lane, so a stalled server stalls only
+ * this reader. Reads are serialized; cancel() may come from any thread and
+ * makes the read in flight and every later one return Cancelled.
+ */
+class IFileRangeReader {
+  public:
+    struct Result {
+        RangeReadStatus status = RangeReadStatus::Failed;
+        size_t got = 0;
+    };
+
+    virtual ~IFileRangeReader() = default;
+
+    /// Read @p len bytes at @p offset into @p dst. BLOCKING.
+    virtual Result read_at(uint64_t offset, uint8_t* dst, size_t len) = 0;
+
+    /// The file's size, known once a read has answered; 0 before.
+    [[nodiscard]] virtual uint64_t size() const = 0;
+
+    virtual void cancel() = 0;
+};
+
 /**
  * @brief HTTP File Transfer API operations via Moonraker
  *
@@ -510,6 +580,8 @@ class ITransfersAPI {
     /// Set by the requester when it no longer wants the result: a request still
     /// queued is dropped unsent and reports an error instead.
     using CancelFlag = std::shared_ptr<const std::atomic<bool>>;
+    /// Appended to download_file_to_path()'s destination while the file arrives.
+    static constexpr std::string_view kPartialSuffix = ".part";
 
     virtual ~ITransfersAPI() = default;
 
@@ -547,10 +619,16 @@ class ITransfersAPI {
                                      uint64_t offset, size_t len, StringCallback on_success,
                                      ErrorCallback on_error, CancelFlag cancelled = nullptr) = 0;
 
+    /// Stream a file to @p dest_path. The bytes land in `<dest_path>.part` and
+    /// are renamed to @p dest_path only once all of them have arrived; a
+    /// failure, an error status or a cancel deletes the partial file, so
+    /// @p dest_path is either the whole file or absent. Setting @p cancelled
+    /// stops the transfer at the next chunk and reports an error.
     virtual void download_file_to_path(const std::string& root, const std::string& path,
                                        const std::string& dest_path, StringCallback on_success,
                                        ErrorCallback on_error,
-                                       ProgressCallback on_progress = nullptr) = 0;
+                                       ProgressCallback on_progress = nullptr,
+                                       CancelFlag cancelled = nullptr) = 0;
 
     /// Whether download_file_range() can fetch bytes from inside a file.
     virtual bool supports_range_reads() const {
@@ -566,6 +644,17 @@ class ITransfersAPI {
     /// Whether download_file_tail() can fetch a file's last bytes.
     virtual bool supports_tail_reads() const {
         return true;
+    }
+
+    /// A reader of @p path under @p root by byte ranges, opened without any
+    /// network traffic. Null when this transport cannot read ranges on a
+    /// connection of their own (no HTTP base URL, or an https server and a build
+    /// without TLS).
+    [[nodiscard]] virtual std::unique_ptr<IFileRangeReader>
+    open_range_reader(const std::string& root, const std::string& path) {
+        (void)root;
+        (void)path;
+        return nullptr;
     }
 
     virtual void download_thumbnail(const std::string& thumbnail_path,
@@ -644,6 +733,10 @@ class ISpoolmanAPI {
                                                     SuccessCallback on_success,
                                                     ErrorCallback on_error) = 0;
 
+    /// The ISO 4217 code Spoolman's prices are in; empty when Spoolman has none set.
+    virtual void get_spoolman_currency(std::function<void(const std::string& currency)> on_success,
+                                       ErrorCallback on_error) = 0;
+
     virtual void get_spoolman_vendors(helix::VendorListCallback on_success,
                                       ErrorCallback on_error) = 0;
 
@@ -680,6 +773,28 @@ class ISpoolmanAPI {
     virtual void search_spoolman_external_filaments(const std::string& query, int limit,
                                                     helix::ExternalFilamentListCallback on_success,
                                                     ErrorCallback on_error) = 0;
+
+    /// Spoolman's own version string (GET /v1/info `version`), empty when it
+    /// states none.
+    virtual void get_spoolman_version(std::function<void(const std::string& version)> on_success,
+                                      ErrorCallback on_error) = 0;
+
+    /// The spool the tag with @p uid is linked to (GET /v1/spool?tag=), archived
+    /// spools included when @p allow_archived; nullopt when none is. Spoolman
+    /// 0.27.0 and later only: an older server ignores the filter.
+    virtual void find_spoolman_spool_by_tag(const std::string& uid, bool allow_archived,
+                                            std::function<void(std::optional<int>)> on_success,
+                                            ErrorCallback on_error) = 0;
+
+    /// Link the tag @p uid to @p spool_id (POST /v1/spool/{id}/tag). Spoolman
+    /// refuses a UID another spool holds. 0.27.0 and later only.
+    virtual void link_spoolman_spool_tag(int spool_id, const std::string& uid,
+                                         SuccessCallback on_success, ErrorCallback on_error) = 0;
+
+    /// Unlink the tag @p uid from @p spool_id (DELETE /v1/spool/{id}/tag/{uid}).
+    /// 0.27.0 and later only.
+    virtual void unlink_spoolman_spool_tag(int spool_id, const std::string& uid,
+                                           SuccessCallback on_success, ErrorCallback on_error) = 0;
 };
 
 /**
@@ -705,6 +820,13 @@ class ITimelapseAPI {
 
     virtual void set_timelapse_enabled(bool enabled, SuccessCallback on_success,
                                        ErrorCallback on_error) = 0;
+
+    /// Set only the named settings, in one write: `{"mode", "hyperlapse"}`,
+    /// `{"parkhead", "False"}`. A mode other than "layermacro" or "hyperlapse"
+    /// is refused.
+    virtual void
+    set_timelapse_values(const std::vector<std::pair<std::string, std::string>>& values,
+                         SuccessCallback on_success, ErrorCallback on_error) = 0;
 
     virtual void render_timelapse(SuccessCallback on_success, ErrorCallback on_error) = 0;
 

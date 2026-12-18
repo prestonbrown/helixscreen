@@ -33,6 +33,7 @@
 #include "../test_fixtures.h"
 #include "../test_helpers/controls_panel_test_access.h"
 #include "core/update_queue.h"
+#include "printer_fan_state.h"
 #include "printer_state.h"
 
 #include <string>

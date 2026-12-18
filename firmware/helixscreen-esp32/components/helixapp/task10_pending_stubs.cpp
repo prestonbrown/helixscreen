@@ -124,6 +124,11 @@ void MoonrakerTimelapseAPI::set_timelapse_enabled(bool, SuccessCallback, ErrorCa
     task10_unimplemented("MoonrakerTimelapseAPI::set_timelapse_enabled");
 }
 
+void MoonrakerTimelapseAPI::set_timelapse_values(
+    const std::vector<std::pair<std::string, std::string>>&, SuccessCallback, ErrorCallback) {
+    task10_unimplemented("MoonrakerTimelapseAPI::set_timelapse_values");
+}
+
 void MoonrakerTimelapseAPI::render_timelapse(SuccessCallback, ErrorCallback) {
     task10_unimplemented("MoonrakerTimelapseAPI::render_timelapse");
 }
@@ -172,6 +177,11 @@ MoonrakerSpoolmanAPI::MoonrakerSpoolmanAPI(helix::IMoonrakerClient& client) : cl
 void MoonrakerSpoolmanAPI::get_spoolman_status(std::function<void(bool, int)>, ErrorCallback err,
                                                bool) {
     task10_unimplemented_err("MoonrakerSpoolmanAPI::get_spoolman_status", err);
+}
+
+void MoonrakerSpoolmanAPI::get_spoolman_currency(std::function<void(const std::string&)>,
+                                                 ErrorCallback err) {
+    task10_unimplemented_err("MoonrakerSpoolmanAPI::get_spoolman_currency", err);
 }
 
 void MoonrakerSpoolmanAPI::get_spoolman_spools(helix::SpoolListCallback, ErrorCallback err) {
@@ -256,6 +266,27 @@ void MoonrakerSpoolmanAPI::search_spoolman_external_filaments(const std::string&
                                                               helix::ExternalFilamentListCallback,
                                                               ErrorCallback err) {
     task10_unimplemented_err("MoonrakerSpoolmanAPI::search_spoolman_external_filaments", err);
+}
+
+void MoonrakerSpoolmanAPI::get_spoolman_version(std::function<void(const std::string&)>,
+                                                ErrorCallback err) {
+    task10_unimplemented_err("MoonrakerSpoolmanAPI::get_spoolman_version", err);
+}
+
+void MoonrakerSpoolmanAPI::find_spoolman_spool_by_tag(const std::string&, bool,
+                                                      std::function<void(std::optional<int>)>,
+                                                      ErrorCallback err) {
+    task10_unimplemented_err("MoonrakerSpoolmanAPI::find_spoolman_spool_by_tag", err);
+}
+
+void MoonrakerSpoolmanAPI::link_spoolman_spool_tag(int, const std::string&, SuccessCallback,
+                                                   ErrorCallback err) {
+    task10_unimplemented_err("MoonrakerSpoolmanAPI::link_spoolman_spool_tag", err);
+}
+
+void MoonrakerSpoolmanAPI::unlink_spoolman_spool_tag(int, const std::string&, SuccessCallback,
+                                                     ErrorCallback err) {
+    task10_unimplemented_err("MoonrakerSpoolmanAPI::unlink_spoolman_spool_tag", err);
 }
 
 void MoonrakerSpoolmanAPI::set_spoolman_filament_extra_number(int, const std::string&,

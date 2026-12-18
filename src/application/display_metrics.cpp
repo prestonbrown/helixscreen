@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 
 namespace helix {
 
@@ -64,9 +65,9 @@ struct FontFamily {
 };
 
 constexpr FontFamily kFontFamilies[] = {
-    {"noto_sans_", {8, 10, 11, 12, 14, 16, 18, 20, 24, 26, 28, 32, 40, 48, 64}, 15},
+    {"noto_sans_", {8, 10, 11, 12, 14, 16, 18, 20, 24, 26, 28, 32, 36, 40, 48, 64}, 16},
     {"noto_sans_light_", {10, 11, 12, 14, 16, 18, 20, 26, 32, 40}, 10},
-    {"noto_sans_bold_", {14, 16, 18, 20, 24, 28, 32, 40, 48, 64}, 10},
+    {"noto_sans_bold_", {14, 16, 18, 20, 24, 28, 32, 36, 40, 48, 64}, 11},
     {"source_code_pro_", {8, 10, 12, 14, 16, 18, 20, 24}, 8},
     {"mdi_icons_", {14, 16, 24, 32, 48, 64, 80, 96, 128}, 9},
 };
@@ -75,6 +76,7 @@ constexpr FontFamily kFontFamilies[] = {
 /// or change DPI at runtime (see project notes on fixed-geometry screens).
 double g_active_scale = 1.0;
 double g_auto_scale = 1.0;
+double g_layout_factor = 1.0;
 
 } // namespace
 
@@ -96,7 +98,7 @@ double DisplayMetrics::ui_scale_for_dpi(double dpi) {
     if (!std::isfinite(dpi) || dpi <= kScaleDeadbandDpi) {
         return 1.0;
     }
-    const double scale = 1.0 + (dpi - kScaleDeadbandDpi) * kScaleSlopePerDpi;
+    const double scale = dpi / kScaleDeadbandDpi;
     return std::min(scale, kMaxScale);
 }
 
@@ -179,15 +181,21 @@ ResolvedDpi DisplayMetrics::resolve_dpi(int user_override_dpi,
 ScaleDecision DisplayMetrics::decide_scale(int user_override_dpi,
                                            std::optional<double> platform_native_dpi, int native_w,
                                            int native_h, int logical_w, int logical_h,
-                                           board::Board board, int scale_setting) {
+                                           board::Board board, int scale_setting,
+                                           double layout_factor) {
     std::optional<double> platform_dpi;
     if (platform_native_dpi) {
         platform_dpi = logical_dpi(*platform_native_dpi, native_w, native_h, logical_w, logical_h);
     }
+    const double factor =
+        (std::isfinite(layout_factor) && layout_factor > 1.0) ? layout_factor : 1.0;
     ScaleDecision d{};
     d.resolved = resolve_dpi(user_override_dpi, platform_dpi, board);
-    d.auto_scale = ui_scale_for_dpi(d.resolved.dpi);
-    d.ui_scale = scale_for_setting(scale_setting, d.auto_scale);
+    d.layout_factor = factor;
+    d.auto_scale = d.resolved.source == DpiSource::UserOverride
+                       ? ui_scale_for_dpi(d.resolved.dpi)
+                       : std::min(ui_scale_for_dpi(d.resolved.dpi / factor) * factor, kMaxScale);
+    d.ui_scale = scale_for_setting(scale_setting, d.auto_scale, factor);
     d.lvgl_dpi = static_cast<int32_t>(std::lround(kReferenceDpi * d.ui_scale));
     return d;
 }
@@ -205,24 +213,62 @@ int32_t DisplayMetrics::scaled_px(int32_t authored_px, double scale) {
     return scaled;
 }
 
+int32_t DisplayMetrics::layout_px(int32_t device_px, double scale) {
+    if (!std::isfinite(scale) || scale <= 1.0) {
+        return device_px;
+    }
+    return static_cast<int32_t>(std::lround(device_px / scale));
+}
+
+namespace {
+
+/// A face name split into its family prefix and pixel size.
+struct FaceName {
+    std::string prefix; ///< Including the trailing underscore
+    int size_px;
+};
+
+/// Splits on the LAST underscore so "noto_sans_light_26" keeps its weight: the
+/// prefix is "noto_sans_light_", not "noto_sans_". Nullopt when the name does
+/// not end in "_<digits>".
+std::optional<FaceName> split_face_name(const std::string& font_name) {
+    const auto underscore = font_name.rfind('_');
+    if (underscore == std::string::npos || underscore + 1 >= font_name.size()) {
+        return std::nullopt;
+    }
+    const std::string digits = font_name.substr(underscore + 1);
+    if (digits.find_first_not_of("0123456789") != std::string::npos) {
+        return std::nullopt;
+    }
+    return FaceName{font_name.substr(0, underscore + 1),
+                    text_io::parse_leading<int>(digits).value_or(0)};
+}
+
+} // namespace
+
+bool DisplayMetrics::is_font_face_name(const std::string& value) {
+    const auto face = split_face_name(value);
+    if (!face) {
+        return false;
+    }
+    if (face->prefix == "montserrat_") {
+        return true;
+    }
+    return std::any_of(std::begin(kFontFamilies), std::end(kFontFamilies),
+                       [&](const FontFamily& family) { return face->prefix == family.prefix; });
+}
+
 std::string DisplayMetrics::scaled_font_name(const std::string& font_name, double scale) {
     if (!std::isfinite(scale) || std::fabs(scale - 1.0) < 0.001) {
         return font_name;
     }
 
-    // Split on the LAST underscore so "noto_sans_light_26" keeps its weight:
-    // the prefix is "noto_sans_light_", not "noto_sans_".
-    const auto underscore = font_name.rfind('_');
-    if (underscore == std::string::npos || underscore + 1 >= font_name.size()) {
+    const auto face = split_face_name(font_name);
+    if (!face) {
         return font_name;
     }
-    const std::string prefix = font_name.substr(0, underscore + 1);
-    const std::string digits = font_name.substr(underscore + 1);
-    if (digits.find_first_not_of("0123456789") != std::string::npos) {
-        return font_name;
-    }
-
-    const int authored = text_io::parse_leading<int>(digits).value_or(0);
+    const std::string& prefix = face->prefix;
+    const int authored = face->size_px;
     const auto target = static_cast<double>(authored) * scale;
 
     for (const auto& family : kFontFamilies) {
@@ -230,12 +276,16 @@ std::string DisplayMetrics::scaled_font_name(const std::string& font_name, doubl
             continue;
         }
         // Nearest rung, not the next one down: a scaled 40 wants 63, where 64
-        // is off by 1 and 48 is off by 15.
+        // is off by 1 and 48 is off by 15. Halfway between two rungs, an icon
+        // takes the larger (a 48 at 150% wants 72 and gets 80) and text the
+        // smaller (a 24 wants 36 and gets 32): text a rung too large overflows
+        // boxes that grew by the scale exactly, where an icon only reads larger.
+        const bool ties_up = prefix == "mdi_icons_";
         int best = family.sizes[0];
         double best_delta = std::fabs(static_cast<double>(best) - target);
         for (int i = 1; i < family.count; ++i) {
             const double delta = std::fabs(static_cast<double>(family.sizes[i]) - target);
-            if (delta < best_delta) {
+            if (delta < best_delta || (ties_up && delta == best_delta)) {
                 best = family.sizes[i];
                 best_delta = delta;
             }
@@ -251,13 +301,20 @@ std::string DisplayMetrics::scaled_font_name(const std::string& font_name, doubl
     return font_name;
 }
 
-double DisplayMetrics::scale_for_setting(int user_scale_percent, double auto_scale) {
+double DisplayMetrics::setting_scale(int percent, double layout_factor) {
+    const double factor =
+        (std::isfinite(layout_factor) && layout_factor > 1.0) ? layout_factor : 1.0;
+    return static_cast<double>(percent) / 100.0 * factor;
+}
+
+double DisplayMetrics::scale_for_setting(int user_scale_percent, double auto_scale,
+                                         double layout_factor) {
     const double fallback = (std::isfinite(auto_scale) && auto_scale >= 1.0) ? auto_scale : 1.0;
     if (user_scale_percent < kMinScaleSettingPercent ||
         user_scale_percent > kMaxScaleSettingPercent) {
         return fallback;
     }
-    return static_cast<double>(user_scale_percent) / 100.0;
+    return std::clamp(setting_scale(user_scale_percent, layout_factor), 1.0, kMaxScale);
 }
 
 void DisplayMetrics::set_auto_scale(double scale) {
@@ -266,6 +323,14 @@ void DisplayMetrics::set_auto_scale(double scale) {
 
 double DisplayMetrics::auto_scale() {
     return g_auto_scale;
+}
+
+void DisplayMetrics::set_layout_factor(double factor) {
+    g_layout_factor = (std::isfinite(factor) && factor >= 1.0) ? factor : 1.0;
+}
+
+double DisplayMetrics::layout_factor() {
+    return g_layout_factor;
 }
 
 void DisplayMetrics::set_active_scale(double scale) {

@@ -30,6 +30,7 @@ RED, BLACK = "#b3201c", "#4a4b51"  # the bases and dock are black; grey reads on
 GLASS = "#c9b9b4"
 INTERIOR = "#24100f"
 LED, LED_CORE = "#dff3ec", "#3a4a46"
+SENSOR_HALF = 0.045  # half the width of a lane's entry sensor region on its box's front
 TRAY_PX_PER_UNIT = 46.2 / SPOOL_R
 _REPO = Path(__file__).resolve().parents[3]
 
@@ -42,7 +43,11 @@ def centers(lanes):
     return [PITCH / 2 + i * PITCH for i in range(lanes)]
 
 
-def _arch(z0, steps=24):
+# Fine enough that the shells' highlight moves smoothly over the curve instead of in bands.
+ARCH_STEPS = 72
+
+
+def _arch(z0, steps=ARCH_STEPS):
     """The housing's side outline from the front at height z0, over the top, down the back to z0."""
     pts = [(0.0, z0), (0.0, ARCH_Z)]
     pts += [(ARCH_R - ARCH_R * math.cos(math.pi * i / steps), ARCH_Z + ARCH_R * math.sin(math.pi * i / steps)) for i in range(1, steps)]
@@ -75,7 +80,8 @@ def _box(sc, x0, x1, xc, color, lane, c, cam, detail):
     a, b = x0 + WALL, x1 - WALL
     sc.poly([(a, 0.0, BLACK_TOP), (b, 0.0, BLACK_TOP), (b, D, BLACK_REAR), (a, D, BLACK_REAR)], INTERIOR)
     kit.lid_back(sc, UPPER, a, b, INTERIOR, 1.0, 1.0)
-    _side(sc, a, UPPER, RED, cam)
+    # The inside of the left wall, in the housing's shadow: an empty housing reads as hollow.
+    _side(sc, a, UPPER, kit.scale(RED, 0.45), cam)
     spool.draw_spool(sc, (xc, SPOOL_Y, SPOOL_Z), SPOOL_R, color, c, lane, detail=detail)
     _box_right_side(sc, x1, cam)
     sc.poly(kit.rrect_front(x0, x1, BASE_Z, BLACK_TOP, 0.0, 0.0), kit.shade(cam, BLACK, (0, -1, 0), amb=0.8, dif=0.4, spec=0))
@@ -89,6 +95,10 @@ def _box(sc, x0, x1, xc, color, lane, c, cam, detail):
     sc.poly([(xc + 0.012, -0.005, BLACK_TOP + 0.037), (xc + 0.034, -0.005, BLACK_TOP + 0.012), (xc + 0.012, -0.005, BLACK_TOP - 0.013)], "#0f0f11")
     if detail:
         feeder.disc(sc, xc - 0.004, -0.006, BLACK_TOP + 0.005, 0.005, "#c8c8c8")
+    # The lane's two pre-stepper (entry) sensors sit in its drive unit under the spool, inside the
+    # black base; nothing of them shows outside, so the region is the base's front over them.
+    kit.sensor_region(sc, lane, "prep", [(a, -0.001, z) for a in (xc - SENSOR_HALF, xc + SENSOR_HALF)
+                                         for z in (BASE_Z + 0.02, BLACK_TOP - 0.03)])
 
 
 def draw_art(sc, colors, tier):
@@ -141,7 +151,7 @@ UNIT = UnitDef(
         # The lane's number badge stands where its status light is on the real dock.
         front=[kit.span(0, 0, 0, _WALL, _BLACK, 2), kit.span(0, 0, _WALL - _DOCK_H, _WALL, int(DOCK_COLOR[1:], 16), 2)],
         # Lanes leave each box through its own sensors and meet in a separate printed combiner.
-        lane_join="junction",
+        combiner="external",
         lid_color=_RED,
         # The spool stands a little up in the box, so its base hides the glow under it.
         spool_lift_px=11.0,

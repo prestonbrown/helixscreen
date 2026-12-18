@@ -21,9 +21,7 @@ scripts_dir = Path(__file__).parent.parent.parent / "scripts"
 sys.path.insert(0, str(scripts_dir))
 
 
-# =============================================================================
 # Test Fixtures
-# =============================================================================
 
 @pytest.fixture
 def simple_yaml_en():
@@ -141,9 +139,7 @@ def sample_translations_dict():
     }
 
 
-# =============================================================================
 # Test: YAML Parsing
-# =============================================================================
 
 class TestParseYamlSimpleStrings:
     """Test parsing simple key:value translations from YAML."""
@@ -224,11 +220,8 @@ class TestParseYamlPluralForms:
         assert file_count["many"] == "%d файлов"
         assert file_count["other"] == "%d файлов"
 
-# =============================================================================
 # Test: XML Generation
-# =============================================================================
 # Test: Validation and Warnings
-# =============================================================================
 
 class TestMissingTranslationWarning:
     """Test warning generation for missing translations."""
@@ -325,9 +318,7 @@ class TestAllLanguagesHaveSameKeys:
         assert len(issues) == 0
 
 
-# =============================================================================
 # Test: File Operations
-# =============================================================================
 
 class TestFileOperations:
     """Test file reading and writing operations."""
@@ -361,9 +352,64 @@ class TestFileOperations:
         assert "<translations" in content
 
 
-# =============================================================================
+class TestAtomicWrites:
+    """Generated files are replaced whole: a reader never sees a partial file."""
+
+    @staticmethod
+    def _writers(tmp_path):
+        from generate_translations import write_per_locale_xml, write_xml_file
+
+        tr = {"en": {"Test": "NEW"}}
+        return [
+            (tmp_path / "translations.xml", lambda: write_xml_file(tr, tmp_path / "translations.xml")),
+            (tmp_path / "en.xml", lambda: write_per_locale_xml(tr, tmp_path)),
+        ]
+
+    def test_target_is_whole_old_content_until_the_swap(self, tmp_path, monkeypatch):
+        import os
+
+        for target, write in self._writers(tmp_path):
+            target.write_text("OLD")
+            seen = {}
+            real_replace = os.replace
+
+            def spy(src, dst, seen=seen, target=target):
+                seen["target"] = target.read_text()
+                seen["src_complete"] = "NEW" in open(src, encoding="utf-8").read()
+                real_replace(src, dst)
+
+            monkeypatch.setattr(os, "replace", spy)
+            write()
+            monkeypatch.undo()
+
+            assert seen["target"] == "OLD"
+            assert seen["src_complete"]
+            assert "NEW" in target.read_text()
+
+    def test_failed_swap_keeps_old_file_and_leaves_no_temp(self, tmp_path, monkeypatch):
+        import os
+
+        for target, write in self._writers(tmp_path):
+            target.write_text("OLD")
+
+            def boom(src, dst):
+                raise OSError("swap failed")
+
+            monkeypatch.setattr(os, "replace", boom)
+            with pytest.raises(OSError):
+                write()
+            monkeypatch.undo()
+
+            assert target.read_text() == "OLD"
+            assert {p.name for p in tmp_path.iterdir()} <= {"translations.xml", "en.xml"}
+
+    def test_success_leaves_only_the_output(self, tmp_path):
+        for target, write in self._writers(tmp_path):
+            write()
+        assert sorted(p.name for p in tmp_path.iterdir()) == ["en.xml", "translations.xml"]
+
+
 # Test: Integration / End-to-End
-# =============================================================================
 
 class TestIntegration:
     """Integration tests for the full translation generation pipeline."""
@@ -531,9 +577,46 @@ class TestPluralVariantTags:
         assert any("lots" in e for e in result.errors)
 
 
-# =============================================================================
+    def test_plural_file_forms_join_the_locale_files_other_form(self, tmp_path):
+        from generate_translations import generate_all
+
+        yaml_dir = self._write(tmp_path, """\
+              "%d gadgets": "%d штуковины"
+              "Home": Главная
+        """)
+        (yaml_dir / "plurals").mkdir()
+        (yaml_dir / "plurals" / "ru.yml").write_text(dedent("""\
+            locale: ru
+            translations:
+              "%d gadgets":
+                one: "%d штуковина"
+                many: "%d штуковин"
+        """), encoding="utf-8")
+        xml_dir = tmp_path / "xml"
+        result = generate_all(yaml_dir=yaml_dir, xml_output_dir=xml_dir)
+        assert result.success, result.errors
+        ru = (xml_dir / "ru.xml").read_text(encoding="utf-8")
+        assert '<translation tag="%d gadgets" ru="%d штуковины"/>' in ru
+        assert '<translation tag="%d gadgets_one" ru="%d штуковина"/>' in ru
+        assert '<translation tag="%d gadgets_many" ru="%d штуковин"/>' in ru
+
+    def test_plural_forms_under_a_blank_locale_value_fail(self, tmp_path):
+        from generate_translations import generate_all
+
+        yaml_dir = self._write(tmp_path, """\
+              "%d gadgets": ""
+              "Home": Главная
+        """)
+        (yaml_dir / "plurals").mkdir()
+        (yaml_dir / "plurals" / "ru.yml").write_text(
+            'locale: ru\ntranslations:\n  "%d gadgets":\n    one: "%d штуковина"\n',
+            encoding="utf-8")
+        result = generate_all(yaml_dir=yaml_dir, xml_output_dir=tmp_path / "xml")
+        assert not result.success
+        assert any("'%d gadgets'" in e and "other" in e for e in result.errors)
+
+
 # Per-Locale XML Output (for runtime lazy loading)
-# =============================================================================
 
 
 class TestPerLocaleXmlOutput:
@@ -625,9 +708,7 @@ class TestPerLocaleXmlOutput:
         assert (xml_dir / "de.xml").exists()
 
 
-# =============================================================================
 # Language Whitelist (HELIX_LANG filter)
-# =============================================================================
 
 
 class TestLanguageWhitelist:

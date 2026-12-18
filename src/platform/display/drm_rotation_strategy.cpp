@@ -10,15 +10,12 @@ static constexpr uint64_t kDrmRotQuarterTurns = (1 << 1) | (1 << 3);
 
 DrmRotationStrategy choose_drm_rotation_strategy(uint64_t requested_drm_rot,
                                                  uint64_t supported_mask, bool egl_presentation) {
-    // No rotation needed
     if (requested_drm_rot == kDrmRot0) {
         return DrmRotationStrategy::NONE;
     }
 
-    // The EGL backend presents LVGL's completed display texture with
-    // lv_opengles_render_display(), whose vertex buffer follows the display
-    // rotation. This keeps scanout at the panel's native mode and performs the
-    // quarter turn on the GPU without a CPU transpose or an MDP rotator.
+    // The presentation shader turns the finished texture, so the plane's
+    // capabilities never enter into it.
     if (egl_presentation) {
         return DrmRotationStrategy::GPU;
     }
@@ -31,18 +28,16 @@ DrmRotationStrategy choose_drm_rotation_strategy(uint64_t requested_drm_rot,
         return DrmRotationStrategy::SOFTWARE;
     }
 
-    // Hardware supports the requested angle
     if (supported_mask & requested_drm_rot) {
         return DrmRotationStrategy::HARDWARE;
     }
 
-    // Hardware doesn't support it — fall back to software
     return DrmRotationStrategy::SOFTWARE;
 }
 
 // NAMESPACE_OK: matches choose_drm_rotation_strategy, this file's existing global-scope function
 LvglRotationAction lvgl_rotation_action_for(DrmRotationStrategy strategy) {
-    if (strategy == DrmRotationStrategy::GPU || strategy == DrmRotationStrategy::SOFTWARE) {
+    if (strategy == DrmRotationStrategy::SOFTWARE || strategy == DrmRotationStrategy::GPU) {
         return LvglRotationAction::APPLY_REQUESTED;
     }
     return LvglRotationAction::CLEAR_TO_ZERO;

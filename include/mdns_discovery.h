@@ -15,11 +15,12 @@ namespace helix {
  * @brief Represents a discovered Moonraker printer on the local network
  */
 struct DiscoveredPrinter {
-    std::string name;          ///< Display name (hostname without .local)
-    std::string hostname;      ///< Full hostname (e.g., "voron.local")
+    std::string name;          ///< Display name: the model when advertised, else the short host
+    std::string hostname;      ///< Full hostname (e.g., "voron.local"); empty when unknown
     std::string ip_address;    ///< Resolved IPv4 address
     uint16_t port;             ///< Service port (usually 7125)
     std::string resource_path; ///< TXT "rp": the IPP queue path; empty when not advertised
+    std::string model;         ///< TXT "ty", else TXT "product"; empty when not advertised
 
     /**
      * @brief Equality operator for deduplication
@@ -31,6 +32,19 @@ struct DiscoveredPrinter {
         return ip_address == other.ip_address && port == other.port;
     }
 };
+
+/// @p hostname without a trailing dot or ".local": "voron.local." -> "voron".
+inline std::string short_hostname(std::string hostname) {
+    if (!hostname.empty() && hostname.back() == '.') {
+        hostname.pop_back();
+    }
+    const std::string suffix = ".local";
+    if (hostname.size() > suffix.size() &&
+        hostname.compare(hostname.size() - suffix.size(), suffix.size(), suffix) == 0) {
+        hostname.resize(hostname.size() - suffix.size());
+    }
+    return hostname;
+}
 
 /// Service attributes discovery keeps from a TXT record.
 struct MdnsTxtFields {
@@ -53,8 +67,37 @@ inline void apply_mdns_txt_entry(MdnsTxtFields& fields, const std::string& key,
     }
 }
 
+/// The name a service is listed under: TXT "ty" > TXT "product" > the short hostname.
+inline std::string mdns_display_name(const MdnsTxtFields& txt, const std::string& hostname) {
+    if (!txt.model_name.empty())
+        return txt.model_name;
+    if (!txt.product.empty())
+        return txt.product;
+    return short_hostname(hostname);
+}
+
+/// Whether two discovery results list a different set of printers (by IP and port, in
+/// any order). Each list holds a printer at most once.
+inline bool discovered_printers_differ(const std::vector<DiscoveredPrinter>& a,
+                                       const std::vector<DiscoveredPrinter>& b) {
+    if (a.size() != b.size())
+        return true;
+    for (const auto& printer : a) {
+        bool found = false;
+        for (const auto& other : b) {
+            if (printer == other) {
+                found = true;
+                break;
+            }
+        }
+        if (!found)
+            return true;
+    }
+    return false;
+}
+
 /// The printer a complete service record describes. display_name is chosen by the
-/// caller (TXT "ty" > TXT "product" > hostname).
+/// caller, usually mdns_display_name().
 inline DiscoveredPrinter make_discovered_printer(const std::string& display_name,
                                                  const std::string& hostname,
                                                  const std::string& ip_address, uint16_t port,
@@ -65,6 +108,7 @@ inline DiscoveredPrinter make_discovered_printer(const std::string& display_name
     printer.ip_address = ip_address;
     printer.port = port;
     printer.resource_path = txt.resource_path;
+    printer.model = !txt.model_name.empty() ? txt.model_name : txt.product;
     return printer;
 }
 

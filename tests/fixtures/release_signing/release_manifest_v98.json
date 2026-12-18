@@ -1,0 +1,16 @@
+{
+  "version": "98.0.0",
+  "tag": "v98.0.0",
+  "notes": "Test release",
+  "published_at": "2026-12-01T00:00:00Z",
+  "assets": {
+    "pi": {
+      "url": "https://github.com/prestonbrown/helixscreen/releases/download/v98.0.0/helixscreen-pi.zip",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000002",
+      "size": 1000,
+      "zip_url": "https://github.com/prestonbrown/helixscreen/releases/download/v98.0.0/helixscreen-pi.zip",
+      "zip_sha256": "0000000000000000000000000000000000000000000000000000000000000002",
+      "zip_size": 1000
+    }
+  }
+}

@@ -7,9 +7,9 @@ namespace helix {
 
 // Friend access to PrintStatsWidget's cached tile pointers. The teardown
 // contract is which raw pointers survive which deletion path, and that is only
-// observable on the privates: the widget publishes through static subjects, so
-// nothing in the visible UI state distinguishes a dropped pointer from a
-// dangling one. Read-only.
+// observable on the privates: the widget publishes through subjects, not into
+// the tile tree, so nothing in the visible UI state distinguishes a dropped
+// pointer from a dangling one. Read-only.
 //
 // Defined in ONE place, in namespace helix to match the friend declaration —
 // two translation units defining their own copy would be an ODR violation.

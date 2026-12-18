@@ -3,20 +3,19 @@
 
 #include "ui_panel_notification_history.h"
 
-#include "ui_event_safety.h"
-#include "ui_format_utils.h"
 #include "ui_nav.h"
 #include "ui_notification_manager.h"
 #include "ui_panel_common.h"
-#include "ui_subject_registry.h"
+#include "ui_update_notify_modal.h"
 #include "ui_utils.h"
 
 #include "app_globals.h"
 #include "core/observer_factory.h"
 #include "core/static_panel_registry.h"
+#include "display_format.h"
 #include "lvgl.h"
 #include "printer_state.h"
-#include "system/update_checker.h"
+#include "system/subject_registry.h"
 #include "ui/ui_widget_helpers.h"
 
 #include <spdlog/fmt/fmt.h>
@@ -28,9 +27,7 @@
 
 using namespace helix;
 
-// ============================================================================
 // CONSTRUCTOR
-// ============================================================================
 
 NotificationHistoryPanel::NotificationHistoryPanel(PrinterState& printer_state, IMoonrakerAPI* api,
                                                    NotificationHistory& history)
@@ -42,9 +39,7 @@ NotificationHistoryPanel::~NotificationHistoryPanel() {
     deinit_subjects();
 }
 
-// ============================================================================
 // PANELBASE IMPLEMENTATION
-// ============================================================================
 
 void NotificationHistoryPanel::init_subjects() {
     if (subjects_initialized_) {
@@ -75,7 +70,6 @@ void NotificationHistoryPanel::deinit_subjects() {
 }
 
 void NotificationHistoryPanel::setup(lv_obj_t* panel, lv_obj_t* parent_screen) {
-    // Call base class to store panel_ and parent_screen_
     PanelBase::setup(panel, parent_screen);
 
     if (!panel_) {
@@ -83,17 +77,7 @@ void NotificationHistoryPanel::setup(lv_obj_t* panel, lv_obj_t* parent_screen) {
         return;
     }
 
-    // Use standard overlay panel setup (wires back button automatically)
     ui_overlay_panel_setup_standard(panel_, parent_screen_, "overlay_header", "overlay_content");
-
-    // Wire action button ("Clear All") to clear callback
-    lv_obj_t* action_btn =
-        ui_overlay_panel_wire_action_button(panel_, on_clear_clicked, "overlay_header", this);
-
-    // Hide Clear All button when there are no notifications
-    if (action_btn) {
-        lv_obj_bind_flag_if_eq(action_btn, &has_entries_subject_, LV_OBJ_FLAG_HIDDEN, 0);
-    }
 
     // Refresh the list when a notification arrives while the panel is open.
     // The observer attaches at most once per panel lifetime — setup() runs
@@ -113,15 +97,12 @@ void NotificationHistoryPanel::setup(lv_obj_t* panel, lv_obj_t* parent_screen) {
         }
     }
 
-    // Populate list
     refresh();
 
     spdlog::info("[{}] Setup complete", get_name());
 }
 
-// ============================================================================
 // PUBLIC API
-// ============================================================================
 
 void NotificationHistoryPanel::refresh() {
     if (!panel_) {
@@ -129,7 +110,7 @@ void NotificationHistoryPanel::refresh() {
         return;
     }
 
-    // Get all entries (filter buttons removed from UI for cleaner look)
+    // The panel has no filter buttons, so it lists every entry.
     auto entries = history_.get_all();
 
     // Update has_entries subject - XML bindings handle visibility reactively
@@ -160,19 +141,15 @@ void NotificationHistoryPanel::refresh() {
     }
     lv_subject_set_int(&row_count_subject_, static_cast<int>(n));
 
-    // Mark all as read
     history_.mark_all_read();
 
-    // Update status bar - badge count is 0 and bell goes gray (no unread)
     helix::ui::notification_update_count(0);
     helix::ui::notification_update(NotificationStatus::NONE);
 
     spdlog::debug("[{}] Refreshed: {} entries displayed", get_name(), entries.size());
 }
 
-// ============================================================================
 // PRIVATE HELPERS
-// ============================================================================
 
 int NotificationHistoryPanel::severity_index(ToastSeverity severity) {
     switch (severity) {
@@ -194,12 +171,10 @@ std::string NotificationHistoryPanel::format_timestamp(uint64_t timestamp_ms) {
     // Handle edge case where timestamp is in future (shouldn't happen)
     uint64_t diff_ms = (timestamp_ms > now) ? 0 : (now - timestamp_ms);
 
-    return helix::ui::format_relative_time(diff_ms);
+    return helix::display_format::format_relative_time(diff_ms);
 }
 
-// ============================================================================
 // BUTTON HANDLERS
-// ============================================================================
 
 void NotificationHistoryPanel::handle_history_version_change(int32_t version) {
     if (version == last_applied_history_version_) {
@@ -229,9 +204,7 @@ void NotificationHistoryPanel::handle_clear_clicked() {
     spdlog::info("[{}] History cleared by user", get_name());
 }
 
-// ============================================================================
 // ACTION DISPATCH
-// ============================================================================
 
 void NotificationHistoryPanel::handle_item_clicked(size_t index) {
     if (index < row_actions_.size() && !row_actions_[index].empty()) {
@@ -247,7 +220,7 @@ void NotificationHistoryPanel::dispatch_action(const char* action) {
     if (strcmp(action, "show_update_modal") == 0) {
         // Close notification history overlay first, then show update modal
         helix::nav::go_back();
-        UpdateChecker::instance().show_update_notification();
+        helix::ui::show_update_notification();
     } else if (auto handler = helix::ui::notification_action_handler(action)) {
         helix::nav::go_back();
         handler();
@@ -291,22 +264,7 @@ std::function<void()> notification_action_handler(const std::string& action) {
 
 } // namespace helix::ui
 
-// ============================================================================
-// STATIC TRAMPOLINES
-// ============================================================================
-
-void NotificationHistoryPanel::on_clear_clicked(lv_event_t* e) {
-    LVGL_SAFE_EVENT_CB_BEGIN("[NotificationHistoryPanel] on_clear_clicked");
-    auto* self = static_cast<NotificationHistoryPanel*>(lv_event_get_user_data(e));
-    if (self) {
-        self->handle_clear_clicked();
-    }
-    LVGL_SAFE_EVENT_CB_END();
-}
-
-// ============================================================================
 // GLOBAL INSTANCE (needed by main.cpp)
-// ============================================================================
 
 NotificationHistoryPanel& get_global_notification_history_panel() {
     return helix::lazy_global<NotificationHistoryPanel>("NotificationHistoryPanel",

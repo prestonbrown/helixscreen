@@ -13,6 +13,7 @@
 #include "lvgl_glue.h"
 #include "mbedtls/base64.h"
 #include "miniz.h"
+#include "ota_update_esp.h"
 #include "src/core/lv_global.h"
 #include "touch_input.h"
 
@@ -62,6 +63,9 @@ static void reader_task(void* arg) {
                 break;
             case CONSOLE_CMD_UP:
                 touch_input_inject_up();
+                break;
+            case CONSOLE_CMD_OTA:
+                ota_update_request(cmd.a);
                 break;
             case CONSOLE_CMD_NONE:
                 break;

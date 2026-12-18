@@ -2,13 +2,13 @@
 <!-- Copyright (C) 2025-2026 356C LLC -->
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- Hardware Health Overlay - Shows detailed hardware validation results -->
-<!-- Displays issues grouped by severity: Critical, Warning, Info -->
+<!-- The printer's hardware inventory: critical, not found, new, then everything else -->
 <component>
   <view name="hardware_health_overlay" extends="overlay_panel" title="Hardware Health" bg_color="#screen_bg">
     <!-- Content Area -->
-    <lv_obj name="overlay_content"
-            width="100%" flex_grow="1" style_pad_top="#space_lg" style_pad_bottom="#space_lg" style_pad_left="0"
-            style_pad_right="0" scrollable="true" flex_flow="column" style_pad_gap="#space_md">
+    <overlay_panel-overlay_content style_pad_top="#space_lg"
+                                   style_pad_bottom="#space_lg" style_pad_left="0" style_pad_right="0" scrollable="true"
+                                   flex_flow="column" style_pad_gap="#space_md">
       <!-- ================================================================== -->
       <!-- STATUS CARD - Shows overall health status -->
       <!-- ================================================================== -->
@@ -38,6 +38,13 @@
           <bind_flag_if_not_eq subject="hardware_status_level" flag="hidden" ref_value="2"/>
           <icon name="status_icon_crit" src="alert_octagon" size="md" variant="text"/>
         </lv_obj>
+        <lv_obj name="status_icon_container_info"
+                width="#icon_badge_size" height="#icon_badge_size" style_bg_color="#info" style_bg_opa="255"
+                style_radius="#icon_badge_radius" scrollable="false" style_pad_all="0" flex_flow="column"
+                style_flex_main_place="center" style_flex_cross_place="center" style_flex_track_place="center">
+          <bind_flag_if_not_eq subject="hardware_status_level" flag="hidden" ref_value="3"/>
+          <icon name="status_icon_info" src="info" size="md" variant="text"/>
+        </lv_obj>
         <!-- Status text -->
         <lv_obj height="content" style_pad_all="0" scrollable="false" flex_flow="column" style_pad_gap="#space_xs">
           <text_heading name="status_title" bind_text="hardware_status_title"/>
@@ -57,11 +64,11 @@
         </lv_obj>
       </setting_group>
       <!-- ================================================================== -->
-      <!-- WARNING ISSUES SECTION (orange) - Missing configured hardware -->
+      <!-- NOT FOUND SECTION (orange) - In use or accepted hardware that is gone -->
       <!-- ================================================================== -->
       <setting_group name="warning_section">
         <bind_flag_if_eq subject="hardware_warning_count" flag="hidden" ref_value="0"/>
-        <setting_group_header title="MISSING CONFIGURED" icon="alert" hide_icon="false"/>
+        <setting_group_header title="NOT FOUND" icon="alert" hide_icon="false"/>
         <lv_obj name="warning_issues_list"
                 width="100%" height="content" style_pad_all="0" scrollable="false" flex_flow="column"
                 style_pad_gap="#space_xs">
@@ -73,7 +80,7 @@
       <!-- ================================================================== -->
       <setting_group name="info_section">
         <bind_flag_if_eq subject="hardware_info_count" flag="hidden" ref_value="0"/>
-        <setting_group_header title="NEWLY DISCOVERED" icon="info" hide_icon="false"/>
+        <setting_group_header title="NEW" icon="info" hide_icon="false"/>
         <lv_obj name="info_issues_list"
                 width="100%" height="content" style_pad_all="0" scrollable="false" flex_flow="column"
                 style_pad_gap="#space_xs">
@@ -81,12 +88,11 @@
         </lv_obj>
       </setting_group>
       <!-- ================================================================== -->
-      <!-- SESSION CHANGES SECTION - Hardware changed since last session -->
+      <!-- ALL HARDWARE - every other row, with its state -->
       <!-- ================================================================== -->
-      <setting_group name="session_section">
-        <bind_flag_if_eq subject="hardware_session_count" flag="hidden" ref_value="0"/>
-        <setting_group_header title="CHANGED FROM LAST SESSION" icon="refresh" hide_icon="false"/>
-        <lv_obj name="session_issues_list"
+      <setting_group name="inventory_section">
+        <setting_group_header title="ALL HARDWARE" icon="view_list" hide_icon="false"/>
+        <lv_obj name="inventory_list"
                 width="100%" height="content" style_pad_all="0" scrollable="false" flex_flow="column"
                 style_pad_gap="#space_xs">
           <!-- hardware_issue_row components added dynamically by C++ -->
@@ -102,6 +108,6 @@
         <icon src="info" size="xs" variant="secondary"/>
         <text_small text="Hardware is validated on startup and reconnection"/>
       </lv_obj>
-    </lv_obj>
+    </overlay_panel-overlay_content>
   </view>
 </component>

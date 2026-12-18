@@ -8,19 +8,29 @@
 #include "chamber_heater_backend.h"
 #include "color_utils.h"
 #include "core/gcode_filename.h"
+#include "core/snapmaker_nozzle_firmware.h"
 #include "core/text_io.h"
+#include "core/timer_guard.h"
 #include "core/update_queue.h"
 #include "env_knobs.h"
+#include "featured_tip.h"
 #include "gcode_parser.h"
 #include "hardware_object_table.h"
 #include "helix_thread.h"
 #include "home_layout_share.h"
 #include "input_sensor_types.h"
+#include "json_utils.h"
 #include "macro_param_cache.h"
+#include "mock/moonraker_client_mock_impl.h"
 #include "mock_persona.h"
 #include "mock_planted_gcodes.h"
+#include "moonraker_client_mock_ace.h"
+#include "moonraker_client_mock_afc.h"
+#include "moonraker_client_mock_indx.h"
 #include "moonraker_client_mock_internal.h"
-#include "moonraker_status_notification.h"
+#include "moonraker_client_mock_multiace.h"
+#include "print_cost.h"
+#include "printer_discovery.h"
 #include "printer_state.h"
 #include "runtime_config.h"
 #include "shaper_response.h"
@@ -34,7 +44,6 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include <dirent.h>
 #include <fstream>
 #include <iomanip>
 #include <limits>
@@ -45,6 +54,7 @@
 #include <string_view>
 #include <unistd.h>
 #include <unordered_set>
+#include <utility>
 
 using namespace helix;
 using mock_internal::mock_heater_duty;
@@ -106,7 +116,11 @@ constexpr const char* kM112ShutdownMessage =
 } // namespace
 
 // Delegating constructor - uses default speedup of 1.0
-std::vector<WebcamInfo> MoonrakerClientMock::parse_mock_webcams(const char* spec) {
+helix::PrinterDiscovery MoonrakerClientMock::Impl::hardware() const {
+    return hub_.hardware();
+}
+
+std::vector<WebcamInfo> MoonrakerClientMock::Impl::parse_mock_webcams(const char* spec) {
     std::vector<WebcamInfo> cams;
     if (!spec || !*spec)
         return cams;
@@ -119,11 +133,17 @@ std::vector<WebcamInfo> MoonrakerClientMock::parse_mock_webcams(const char* spec
         if (item.empty())
             continue;
         WebcamInfo cam;
+        // "Name=URL" streams from an absolute MJPEG URL (a local test server).
+        std::string url;
+        if (size_t eq = item.find('='); eq != std::string::npos) {
+            url = item.substr(eq + 1);
+            item = item.substr(0, eq);
+        }
         size_t colon = item.find(':');
         cam.name = item.substr(0, colon);
         cam.service = colon == std::string::npos ? "mjpegstreamer" : item.substr(colon + 1);
         std::string path = index == 0 ? "/webcam/" : "/webcam" + std::to_string(index + 1) + "/";
-        cam.stream_url = path + "?action=stream";
+        cam.stream_url = url.empty() ? path + "?action=stream" : url;
         cam.snapshot_url = path + "?action=snapshot";
         cams.push_back(std::move(cam));
         ++index;
@@ -134,7 +154,18 @@ std::vector<WebcamInfo> MoonrakerClientMock::parse_mock_webcams(const char* spec
 MoonrakerClientMock::MoonrakerClientMock(PrinterType type) : MoonrakerClientMock(type, 1.0) {}
 
 MoonrakerClientMock::MoonrakerClientMock(PrinterType type, double speedup_factor)
-    : printer_type_(type) {
+    : impl_(std::make_unique<Impl>(*this, type)) {
+    impl_->init(type, speedup_factor);
+}
+
+MoonrakerClientMock::Impl::Impl(MoonrakerClientMock& hub, PrinterType type)
+    : hub_(hub), discovery_(hub.discovery_), callbacks_mutex_(hub.callbacks_mutex_),
+      notify_callbacks_(hub.notify_callbacks_), method_callbacks_(hub.method_callbacks_),
+      printer_type_(type), afc_(std::make_unique<AfcRig>(*this)),
+      indx_rig_(std::make_unique<IndxRig>(*this)), multiace_(std::make_unique<MultiAceRig>(*this)),
+      ace_(std::make_unique<AceProUnit>(*this)) {}
+
+void MoonrakerClientMock::Impl::init(PrinterType type, double speedup_factor) {
     if (const char* kin_env = std::getenv("HELIX_MOCK_KINEMATICS"); kin_env && kin_env[0]) {
         kinematics_override_ = kin_env;
     }
@@ -185,6 +216,8 @@ MoonrakerClientMock::MoonrakerClientMock(PrinterType type, double speedup_factor
         const char* top = std::getenv("HELIX_MOCK_ENCLOSURE_TOP");
         purifier_.present = !(top && std::string(top) == "0");
     }
+    init_ff_vds_from_env();
+    init_phase_stepping();
     panda_breath_auto_ = helix::env_flag("HELIX_MOCK_PANDA_BREATH_AUTO");
     if (const char* chamber = std::getenv("HELIX_MOCK_CHAMBER_TARGET"); chamber && *chamber) {
         chamber_target_.store(helix::text_io::parse_leading<int>(chamber).value_or(0));
@@ -192,20 +225,50 @@ MoonrakerClientMock::MoonrakerClientMock(PrinterType type, double speedup_factor
     // Another screen's toolhead offset calibration, already holding the state at connect.
     nozzle_cal_active_ = helix::env_flag("HELIX_MOCK_NOZZLE_CAL_HELD");
 
-    // HELIX_MOCK_HOME_LAYOUT=<json file> pre-seeds the database record the
-    // printer's own screen publishes its home layout to.
-    if (const char* layout_path = std::getenv("HELIX_MOCK_HOME_LAYOUT");
-        layout_path && *layout_path) {
-        std::ifstream layout_file(layout_path);
-        json layout = layout_file.good() ? json::parse(layout_file, nullptr, false) : json();
-        if (layout.is_discarded() || !layout.is_object()) {
-            spdlog::warn("[MoonrakerClientMock] HELIX_MOCK_HOME_LAYOUT '{}' is not a readable "
-                         "JSON object",
-                         layout_path);
+    // HELIX_MOCK_<NAME>=<json file> pre-seeds a database record another program
+    // on the printer host would have written.
+    const auto seed_db_from_env = [this](const char* env, const char* ns, const char* key) {
+        const char* path = std::getenv(env);
+        if (!path || !*path) {
+            return;
+        }
+        std::ifstream file(path);
+        json value = file.good() ? json::parse(file, nullptr, false) : json();
+        if (value.is_discarded() || !value.is_object()) {
+            spdlog::warn("[MoonrakerClientMock] {} '{}' is not a readable JSON object", env, path);
+            return;
+        }
+        mock_db_set(ns, key, value);
+        spdlog::info("[MoonrakerClientMock] Pre-seeded {}/{} from '{}'", ns, key, path);
+    };
+    // The printer's own screen's published home layout.
+    seed_db_from_env("HELIX_MOCK_HOME_LAYOUT", helix::home_layout::kNamespace,
+                     helix::home_layout::kKey);
+    // A chat bot's featured line for the tips widget.
+    seed_db_from_env("HELIX_MOCK_FEATURED_TIP", helix::featured_tip::kNamespace,
+                     helix::featured_tip::kKey);
+    // The calibration history, with a routine's resume point when the record carries one.
+    // The namespace and key mirror calibration_history_store.h's kHistoryDbNamespace
+    // and kHistoryDbKey.
+    seed_db_from_env("HELIX_MOCK_CALIBRATION_HISTORY", "helix-screen", "calibration_history");
+
+    // HELIX_MOCK_PRINT_COST_RECORDS=<json file> pre-seeds shared print cost
+    // records: an object of {"<gcodes-relative file>": <record>}.
+    if (const char* records_path = std::getenv("HELIX_MOCK_PRINT_COST_RECORDS");
+        records_path && *records_path) {
+        std::ifstream records_file(records_path);
+        json records = records_file.good() ? json::parse(records_file, nullptr, false) : json();
+        if (records.is_discarded() || !records.is_object()) {
+            spdlog::warn("[MoonrakerClientMock] HELIX_MOCK_PRINT_COST_RECORDS '{}' is not a "
+                         "readable JSON object",
+                         records_path);
         } else {
-            mock_db_set(helix::home_layout::kNamespace, helix::home_layout::kKey, layout);
-            spdlog::info("[MoonrakerClientMock] Pre-seeded the published home layout from '{}'",
-                         layout_path);
+            for (auto it = records.begin(); it != records.end(); ++it) {
+                mock_db_set(helix::print_cost::kRecordNamespace,
+                            helix::print_cost::record_key(it.key()), it.value());
+            }
+            spdlog::info("[MoonrakerClientMock] Pre-seeded {} print cost record(s) from '{}'",
+                         records.size(), records_path);
         }
     }
 
@@ -232,8 +295,8 @@ MoonrakerClientMock::MoonrakerClientMock(PrinterType type, double speedup_factor
         seed_lane_status_records();
     }
     seed_tool_lane_records();
-    if (is_mock_afc_boxturtle()) {
-        init_afc_boxturtle(get_runtime_config()->mock_ams_gate_count);
+    if (is_mock_afc_rig()) {
+        init_afc_rig(get_runtime_config()->mock_ams_gate_count);
     }
     init_happy_hare(get_runtime_config()->mock_ams_gate_count);
 
@@ -263,6 +326,9 @@ MoonrakerClientMock::MoonrakerClientMock(PrinterType type, double speedup_factor
     }
 
     init_ifs_jacker_from_env();
+    if (is_mock_ace()) {
+        init_ace();
+    }
 
     // OpenAMS reads no identity off its spools: color and material come from the
     // override store, which reads the shared lane_data namespace (laneN keys,
@@ -316,6 +382,28 @@ MoonrakerClientMock::MoonrakerClientMock(PrinterType type, double speedup_factor
                          {"vendor_name", "Polymaker"}});
     }
 
+    // AFC keeps its statistics in the afc_stats namespace: a blade 200 cuts from
+    // its default threshold, and each lane's load count.
+    if (is_mock_afc_rig()) {
+        mock_db_set(
+            "afc_stats", "extruder",
+            json{{"cut", {{"cut_total", 12480}, {"cut_total_since_changed", 9800}}},
+                 {"change_count", {{"total", 1342}, {"tool_load", 1350}, {"tool_unload", 1344}}}});
+        mock_db_set("afc_stats", "error_stats",
+                    json{{"changes_without_error", 211},
+                         {"total_load_errors", 6},
+                         {"total_unload_errors", 2}});
+        mock_db_set("afc_stats", "average_time",
+                    json{{"new_average_calc", 1},
+                         {"tool_load", 1350 * 21.4},
+                         {"tool_unload", 1344 * 12.8},
+                         {"tool_change", 1342 * 48.5}});
+        for (int i = 0; i < 4; ++i) {
+            mock_db_set("afc_stats", "lane" + std::to_string(i + 1),
+                        json{{"load_count", 420 - i * 60}});
+        }
+    }
+
     // Populate hardware immediately (available for wizard without calling discover_printer())
     populate_hardware();
     spdlog::debug(
@@ -335,7 +423,7 @@ MoonrakerClientMock::MoonrakerClientMock(PrinterType type, double speedup_factor
         spdlog::info("[MoonrakerClientMock] Mock Spoolman disabled via HELIX_MOCK_SPOOLMAN=0");
     }
 
-    // HELIX_MOCK_WEBCAMS="Name[:service],Name[:service],..." — the webcam list
+    // HELIX_MOCK_WEBCAMS="Name[:service][=URL],..." — the webcam list
     // discovery publishes, so the camera widget's source picker has something
     // to offer. Unset: one unnamed MJPEG feed, as a printer with a single
     // stock webcam presents. Each entry gets its own /webcamN/ path so a log
@@ -423,9 +511,9 @@ MoonrakerClientMock::MoonrakerClientMock(PrinterType type, double speedup_factor
     if (const char* klippy_error = std::getenv("HELIX_MOCK_KLIPPY_ERROR");
         klippy_error && klippy_error[0]) {
         klippy_state_.store(KlippyState::ERROR);
-        klippy_error_message_ = klippy_error;
+        set_klippy_error_message(klippy_error);
         spdlog::info("[MoonrakerClientMock] HELIX_MOCK_KLIPPY_ERROR — Klippy in error: \"{}\"",
-                     klippy_error_message_);
+                     klippy_error);
     }
 
     // HELIX_MOCK_EXCLUDE_OBJECTS=<n>|1 — publish a synthetic multi-object plate at
@@ -461,21 +549,21 @@ int MoonrakerClientMock::connect_delay_ms() {
     return g_connect_delay_ms.load();
 }
 
-void MoonrakerClientMock::set_simulation_speedup(double factor) {
+void MoonrakerClientMock::Impl::set_simulation_speedup(double factor) {
     double clamped = helix::sim::clamp_speed(factor);
     speedup_factor_.store(clamped);
     spdlog::info("[MoonrakerClientMock] Simulation speedup set to {}x", clamped);
 }
 
-double MoonrakerClientMock::get_simulation_speedup() const {
+double MoonrakerClientMock::Impl::get_simulation_speedup() const {
     return speedup_factor_.load();
 }
 
-helix::sim::SimSpeed MoonrakerClientMock::sim_speed() const {
+helix::sim::SimSpeed MoonrakerClientMock::Impl::sim_speed() const {
     return helix::sim::SimSpeed::of(speedup_factor_.load());
 }
 
-bool MoonrakerClientMock::arm_event_replay(const std::string& json_path) {
+bool MoonrakerClientMock::Impl::arm_event_replay(const std::string& json_path) {
     replay_events_.clear();
     replay_next_ = 0;
 
@@ -500,10 +588,10 @@ bool MoonrakerClientMock::arm_event_replay(const std::string& json_path) {
         }
         // Optional: serve configfile.settings.bed_mesh.probe_count so the
         // collector's denominator query answers like the real printer did.
-        if (script.contains("config_probe_count") && script["config_probe_count"].is_array() &&
-            script["config_probe_count"].size() == 2) {
-            set_config_bed_mesh_probe_count(script["config_probe_count"][0].get<int>(),
-                                            script["config_probe_count"][1].get<int>());
+        if (const json* probe_count = json_util::find_array(script, "config_probe_count");
+            probe_count && probe_count->size() == 2) {
+            set_config_bed_mesh_probe_count((*probe_count)[0].get<int>(),
+                                            (*probe_count)[1].get<int>());
         }
     } catch (const std::exception& e) {
         replay_events_.clear();
@@ -520,7 +608,7 @@ bool MoonrakerClientMock::arm_event_replay(const std::string& json_path) {
     return true;
 }
 
-void MoonrakerClientMock::start_replay_timer() {
+void MoonrakerClientMock::Impl::start_replay_timer() {
     if (replay_events_.empty() || replay_timer_ != nullptr) {
         return;
     }
@@ -532,13 +620,13 @@ void MoonrakerClientMock::start_replay_timer() {
                  get_simulation_speedup());
     replay_timer_ = lv_timer_create(
         [](lv_timer_t* t) {
-            auto* self = static_cast<MoonrakerClientMock*>(lv_timer_get_user_data(t));
+            auto* self = static_cast<Impl*>(lv_timer_get_user_data(t));
             self->pump_replay();
         },
         20, this);
 }
 
-void MoonrakerClientMock::pump_replay() {
+void MoonrakerClientMock::Impl::pump_replay() {
     const auto now = std::chrono::steady_clock::now();
     if (now < replay_start_) {
         return;
@@ -561,7 +649,7 @@ void MoonrakerClientMock::pump_replay() {
     }
 }
 
-void MoonrakerClientMock::fire_replay_event(const ReplayEvent& event) {
+void MoonrakerClientMock::Impl::fire_replay_event(const ReplayEvent& event) {
     if (event.is_gcode) {
         json msg = {{"method", "notify_gcode_response"}, {"params", {event.line}}};
         dispatch_method_callback("notify_gcode_response", msg);
@@ -586,23 +674,23 @@ void MoonrakerClientMock::fire_replay_event(const ReplayEvent& event) {
             mapped = 5;
         }
         print_state_.store(mapped);
-        if (event.payload.contains("filename") && event.payload["filename"].is_string()) {
+        if (auto filename = json_util::read_field<std::string>(event.payload, "filename")) {
             std::lock_guard<std::mutex> lock(print_mutex_);
-            print_filename_ = event.payload["filename"].get<std::string>();
+            print_filename_ = std::move(*filename);
         }
     } else if (event.object == "extruder") {
-        if (event.payload.contains("target") && event.payload["target"].is_number()) {
-            extruder_target_.store(event.payload["target"].get<double>());
+        if (auto target = json_util::read_field<double>(event.payload, "target")) {
+            extruder_target_.store(*target);
         }
-        if (event.payload.contains("temperature") && event.payload["temperature"].is_number()) {
-            extruder_temp_.store(event.payload["temperature"].get<double>());
+        if (auto temperature = json_util::read_field<double>(event.payload, "temperature")) {
+            extruder_temp_.store(*temperature);
         }
     } else if (event.object == "heater_bed") {
-        if (event.payload.contains("target") && event.payload["target"].is_number()) {
-            bed_target_.store(event.payload["target"].get<double>());
+        if (auto target = json_util::read_field<double>(event.payload, "target")) {
+            bed_target_.store(*target);
         }
-        if (event.payload.contains("temperature") && event.payload["temperature"].is_number()) {
-            bed_temp_.store(event.payload["temperature"].get<double>());
+        if (auto temperature = json_util::read_field<double>(event.payload, "temperature")) {
+            bed_temp_.store(*temperature);
         }
     }
 
@@ -610,7 +698,7 @@ void MoonrakerClientMock::fire_replay_event(const ReplayEvent& event) {
     dispatch_status_update(status);
 }
 
-void MoonrakerClientMock::reset_idle_timeout() {
+void MoonrakerClientMock::Impl::reset_idle_timeout() {
     last_activity_time_ = std::chrono::steady_clock::now();
     if (idle_timeout_triggered_.load()) {
         idle_timeout_triggered_.store(false);
@@ -618,7 +706,7 @@ void MoonrakerClientMock::reset_idle_timeout() {
     }
 }
 
-int MoonrakerClientMock::get_current_layer() const {
+int MoonrakerClientMock::Impl::get_current_layer() const {
     std::lock_guard<std::mutex> lock(metadata_mutex_);
     if (print_metadata_.layer_count == 0) {
         return 0;
@@ -626,18 +714,26 @@ int MoonrakerClientMock::get_current_layer() const {
     return static_cast<int>(print_progress_.load() * print_metadata_.layer_count);
 }
 
-int MoonrakerClientMock::get_total_layers() const {
+int MoonrakerClientMock::Impl::get_total_layers() const {
     std::lock_guard<std::mutex> lock(metadata_mutex_);
     return static_cast<int>(print_metadata_.layer_count);
 }
 
-bool MoonrakerClientMock::has_motors_sync() const {
+bool MoonrakerClientMock::Impl::has_motors_sync() const {
     std::lock_guard<std::mutex> discovery_lock(discovery_mutex_);
     const auto objects = discovery_.hardware().printer_objects(); // hardware() is a copy
     return std::find(objects.begin(), objects.end(), "motors_sync") != objects.end();
 }
 
-bool MoonrakerClientMock::has_chamber_sensor() const {
+json MoonrakerClientMock::Impl::awd_stepper_sections() const {
+    if (!awd_steppers_.load()) {
+        return json::object();
+    }
+    const json motor = {{"rotation_distance", 40.0}, {"full_steps_per_rotation", 200}};
+    return {{"stepper_x1", motor}, {"stepper_y1", motor}};
+}
+
+bool MoonrakerClientMock::Impl::has_chamber_sensor() const {
     // The simulation thread calls this every iteration while discover_printer()
     // is still reassigning discovery_.sensors() on the calling thread — the same
     // heap-use-after-free the writers below guard against. Neither caller (here
@@ -652,7 +748,7 @@ bool MoonrakerClientMock::has_chamber_sensor() const {
     return false;
 }
 
-bool MoonrakerClientMock::simulates_chamber_temp() const {
+bool MoonrakerClientMock::Impl::simulates_chamber_temp() const {
     {
         std::lock_guard<std::mutex> discovery_lock(discovery_mutex_);
         for (const auto& s : discovery_.sensors()) {
@@ -664,11 +760,11 @@ bool MoonrakerClientMock::simulates_chamber_temp() const {
     return has_chamber_sensor();
 }
 
-std::string MoonrakerClientMock::chamber_heater_status_key() const {
+std::string MoonrakerClientMock::Impl::chamber_heater_status_key() const {
     return cached_chamber_status_key_;
 }
 
-std::string MoonrakerClientMock::chamber_heater_bare_name() const {
+std::string MoonrakerClientMock::Impl::chamber_heater_bare_name() const {
     const std::string key = chamber_heater_status_key();
     if (key.rfind("heater_generic ", 0) == 0) {
         return key.substr(15);
@@ -679,7 +775,7 @@ std::string MoonrakerClientMock::chamber_heater_bare_name() const {
     return {};
 }
 
-std::string MoonrakerClientMock::chamber_filter_pin_object() const {
+std::string MoonrakerClientMock::Impl::chamber_filter_pin_object() const {
     const auto hw = discovery_.hardware();
     const auto* backend = chamber::backend_by_id(hw.chamber_heater_backend_id());
     if (!backend) {
@@ -696,7 +792,7 @@ std::string MoonrakerClientMock::chamber_filter_pin_object() const {
     return pin;
 }
 
-std::set<std::string> MoonrakerClientMock::get_excluded_objects() const {
+std::set<std::string> MoonrakerClientMock::Impl::get_excluded_objects() const {
     // If shared state is set, use that for consistency with MoonrakerAPIMock
     if (mock_state_) {
         return mock_state_->get_excluded_objects();
@@ -706,7 +802,7 @@ std::set<std::string> MoonrakerClientMock::get_excluded_objects() const {
     return excluded_objects_;
 }
 
-void MoonrakerClientMock::set_mock_state(std::shared_ptr<MockPrinterState> state) {
+void MoonrakerClientMock::Impl::set_mock_state(std::shared_ptr<MockPrinterState> state) {
     mock_state_ = state;
     if (state) {
         spdlog::debug("[MoonrakerClientMock] Shared mock state attached");
@@ -716,6 +812,19 @@ void MoonrakerClientMock::set_mock_state(std::shared_ptr<MockPrinterState> state
 }
 
 MoonrakerClientMock::~MoonrakerClientMock() {
+    impl_->shutdown();
+}
+
+MoonrakerClientMock::Impl::~Impl() {
+    cancel_replay_timer();
+}
+
+void MoonrakerClientMock::Impl::cancel_replay_timer() {
+    helix::ui::lv_timer_cancel_safe(replay_timer_);
+    replay_timer_ = nullptr;
+}
+
+void MoonrakerClientMock::Impl::shutdown() {
     // Signal restart thread to stop and wait for it (under lock to prevent race)
     {
         std::lock_guard<std::mutex> lock(restart_mutex_);
@@ -735,10 +844,7 @@ MoonrakerClientMock::~MoonrakerClientMock() {
     // The payload deleter runs either way when the timer is still armed: the
     // callback that would have freed it will never fire.
     if (lv_is_initialized()) {
-        if (replay_timer_ != nullptr) {
-            lv_timer_delete(replay_timer_);
-            replay_timer_ = nullptr;
-        }
+        cancel_replay_timer();
         for (auto& tracked : calibration_timers_) {
             bool still_alive = false;
             lv_timer_t* t = lv_timer_get_next(nullptr);
@@ -760,8 +866,9 @@ MoonrakerClientMock::~MoonrakerClientMock() {
     calibration_timers_.clear();
 }
 
-int MoonrakerClientMock::connect(const char* url, helix::SharedCallback<void()> on_connected,
-                                 [[maybe_unused]] helix::SharedCallback<void()> on_disconnected) {
+int MoonrakerClientMock::Impl::connect_body(const char* url,
+                                            helix::SharedCallback<void()> on_connected,
+                                            helix::SharedCallback<void()> on_disconnected) {
     spdlog::debug("[MoonrakerClientMock] Simulating connection to: {}", url ? url : "(null)");
 
     // Record the URL exactly as the real connect() does. Without this,
@@ -780,6 +887,15 @@ int MoonrakerClientMock::connect(const char* url, helix::SharedCallback<void()> 
     }
 
     // Check if we should simulate disconnected state for testing
+    if (!get_runtime_config()->mock_moonraker_down().empty()) {
+        // Moonraker is dead: the outage is reported as the real client's 60 s escalation
+        // leaves it, so the outage monitor's prompt shows once it has its verdict.
+        spdlog::warn("[MoonrakerClientMock] HELIX_MOCK_MOONRAKER_DOWN set, Moonraker is not "
+                     "running");
+        set_connection_state(ConnectionState::DISCONNECTED);
+        set_connection_state(ConnectionState::FAILED);
+        return 0;
+    }
     if (get_runtime_config()->simulate_disconnect) {
         spdlog::warn(
             "[MoonrakerClientMock] --disconnected flag set, simulating connection failure");
@@ -820,25 +936,28 @@ int MoonrakerClientMock::connect(const char* url, helix::SharedCallback<void()> 
         start_replay_timer();
     }
 
+    {
+        std::lock_guard<std::mutex> lock(connect_callbacks_mutex_);
+        last_on_connected_ = on_connected;
+        last_on_disconnected_ = on_disconnected;
+    }
+
     // Immediately invoke connection callback
     if (on_connected) {
         spdlog::debug("[MoonrakerClientMock] Simulated connection successful");
         on_connected();
     }
 
-    // Store disconnect callback (never invoked in mock, but stored for consistency)
-    // Note: Not needed for this simple mock implementation
-
     return 0; // Success
 }
 
-std::string MoonrakerClientMock::kinematics() const {
+std::string MoonrakerClientMock::Impl::kinematics() const {
     return kinematics_override_.empty()
                ? std::string(helix::mock::descriptor(printer_type_).kinematics)
                : kinematics_override_;
 }
 
-void MoonrakerClientMock::append_k2_status(json& status) const {
+void MoonrakerClientMock::Impl::append_k2_status(json& status) const {
     // Creality's motor controller and fan tachometer modules, in the fields
     // cfs::parse_motor_control and PrinterFanState read.
     status["motor_control"] = {{"motor_ready", true}};
@@ -851,7 +970,7 @@ void MoonrakerClientMock::append_k2_status(json& status) const {
     }
     status["fan_feedback"] = {{"fan0_speed", 0},
                               {"fan1_speed", 0},
-                              {"fan2_speed", mock_internal::part_fan_status(part)["rpm"]},
+                              {"fan2_speed", mock_internal::tach_fan_status(part)["rpm"]},
                               {"fan3_speed", 0},
                               {"fan4_speed", 0}};
 }
@@ -871,7 +990,7 @@ constexpr std::array<const char*, 17> kZmodValidTypes = {
 
 } // namespace
 
-nlohmann::json MoonrakerClientMock::defect_detection_status() const {
+nlohmann::json MoonrakerClientMock::Impl::defect_detection_status() const {
     if (printer_type_ != PrinterType::SNAPMAKER_U1) {
         return nlohmann::json::object();
     }
@@ -885,7 +1004,7 @@ nlohmann::json MoonrakerClientMock::defect_detection_status() const {
                           {"nozzle", feature(false)}};
 }
 
-json MoonrakerClientMock::zmod_color_status() const {
+json MoonrakerClientMock::Impl::zmod_color_status() const {
     if (is_mock_zmod_ifs()) {
         return ifs_jacker_zmod_color_json();
     }
@@ -911,7 +1030,7 @@ json MoonrakerClientMock::zmod_color_status() const {
                 {"slots", std::move(slots)}};
 }
 
-void MoonrakerClientMock::push_zmod_builtin_afc_objects(json& objects) {
+void MoonrakerClientMock::Impl::push_zmod_builtin_afc_objects(json& objects) {
     // The emulation's own names: one IFS unit, lane N = physical slot N.
     objects.push_back("AFC");
     objects.push_back("AFC_IFS IFS");
@@ -920,7 +1039,7 @@ void MoonrakerClientMock::push_zmod_builtin_afc_objects(json& objects) {
     }
 }
 
-json MoonrakerClientMock::pa_latch_pin_status(const std::string& object) const {
+json MoonrakerClientMock::Impl::pa_latch_pin_status(const std::string& object) const {
     if (printer_type_ != PrinterType::FLASHFORGE_CREATOR5_ZMOD) {
         return json::object();
     }
@@ -933,13 +1052,13 @@ json MoonrakerClientMock::pa_latch_pin_status(const std::string& object) const {
     return json::object();
 }
 
-std::string MoonrakerClientMock::toolhead_extruder() const {
+std::string MoonrakerClientMock::Impl::toolhead_extruder() const {
     const int tool =
         printer_type_ == PrinterType::FLASHFORGE_CREATOR5_ZMOD ? zmod_active_tool_.load() : 0;
     return tool <= 0 ? "extruder" : "extruder" + std::to_string(tool);
 }
 
-void MoonrakerClientMock::set_pa_verdicts(std::vector<int> verdicts) {
+void MoonrakerClientMock::Impl::set_pa_verdicts(std::vector<int> verdicts) {
     std::lock_guard<std::mutex> lock(pa_mutex_);
     pa_verdicts_ = std::move(verdicts);
     pa_verdict_next_ = 0;
@@ -948,7 +1067,8 @@ void MoonrakerClientMock::set_pa_verdicts(std::vector<int> verdicts) {
 // [pa_adjust] (creator5_zmod persona). PA_ACTION is accepted and ignored; the
 // eBoard's verdict comes from the scripted list. Returns nullopt so the line
 // handlers after this one still see the moves and limits in the same script.
-MoonrakerClientMock::GcodeResult MoonrakerClientMock::gcode_pa_adjust(const std::string& script) {
+MoonrakerClientMock::Impl::GcodeResult
+MoonrakerClientMock::Impl::gcode_pa_adjust(const std::string& script) {
     size_t start = 0;
     while (start < script.size()) {
         size_t end = script.find('\n', start);
@@ -1009,7 +1129,8 @@ MoonrakerClientMock::GcodeResult MoonrakerClientMock::gcode_pa_adjust(const std:
 
 // Z-Mod commands (creator5_zmod persona): the zmod_color extra's macros.
 // Matched on the command token exactly, and armed only for this persona.
-MoonrakerClientMock::GcodeResult MoonrakerClientMock::gcode_zmod(const std::string& gcode) {
+MoonrakerClientMock::Impl::GcodeResult
+MoonrakerClientMock::Impl::gcode_zmod(const std::string& gcode) {
     const size_t token_end = gcode.find_first_of(" \t");
     const std::string cmd = gcode.substr(0, token_end);
     auto param = [&gcode](const char* key) -> std::string {
@@ -1094,21 +1215,62 @@ MoonrakerClientMock::GcodeResult MoonrakerClientMock::gcode_zmod(const std::stri
         dispatch_status_update({{"zmod_color", {{"active_tool_id", -1}}}});
         return 0;
     }
+    // T0..T3 each default to 1; a head flagged 0 is left out of the run.
+    auto head_flag = [&param](int head) {
+        const std::string key =
+            "T" + std::to_string(head); // DISPLAY_NUMBERING_OK: gcode parameter name
+        const std::string value = param(key.c_str());
+        return value.empty() ? 1 : helix::text_io::parse_leading<int>(value).value_or(1);
+    };
     if (cmd == "CALIBRATE_EXTRUDERS") {
-        // The real macro only opens this prompt; its OK starts the measurement.
+        // The real macro only opens this prompt; its OK starts the measurement
+        // with the same parameters.
+        const std::string raw = token_end == std::string::npos ? "" : gcode.substr(token_end);
         dispatch_gcode_response("// action:prompt_end");
         dispatch_gcode_response("// action:prompt_begin CALIBRATE EXTRUDERS");
         dispatch_gcode_response("// action:prompt_text Please remove the build plate first!");
-        dispatch_gcode_response("// action:prompt_text T0=1, T1=1, T2=1, T3=1");
-        dispatch_gcode_response("// action:prompt_footer_button OK|_T_CALIBRATE_EXTRUDERS|primary");
+        dispatch_gcode_response(fmt::format("// action:prompt_text T0={}, T1={}, T2={}, T3={}",
+                                            head_flag(0), head_flag(1), head_flag(2),
+                                            head_flag(3)));
+        dispatch_gcode_response("// action:prompt_footer_button OK|_T_CALIBRATE_EXTRUDERS" + raw +
+                                "|primary");
         dispatch_gcode_response("// action:prompt_footer_button Cancel|RESPOND TYPE=command "
                                 "MSG=action:prompt_end|secondary");
         dispatch_gcode_response("// action:prompt_show");
         return 0;
     }
     if (cmd == "_T_CALIBRATE_EXTRUDERS") {
+        // zmod_color.py's narration, all at once: the station, then each head
+        // measured or skipped by its flag, then every head's position as
+        // extruder.json now holds it. The positions are a Creator 5 Pro's.
+        struct Position {
+            double x, y, z;
+        };
+        static constexpr Position kStored[] = {{14.816852, 213.866394, 1.751736},
+                                               {14.890363, 213.422256, 1.594444},
+                                               {14.928038, 213.516876, 1.562153},
+                                               {15.059766, 213.420853, 1.753472}};
         dispatch_gcode_response("// action:prompt_end");
-        dispatch_gcode_response("// Extruder calibration finished");
+        dispatch_gcode_response("// Starting automatic extruder calibration...");
+        dispatch_gcode_response("// [CALIB] TS: ...");
+        dispatch_gcode_response("// [CALIB] TS: X=27.4480 Y=213.5984 Z=-1.5990");
+        for (int head = 0; head < 4; ++head) {
+            if (head_flag(head) == 0) {
+                dispatch_gcode_response(
+                    fmt::format("// [CALIB] T{}: Skipped (parameter T{}=0)", head, head));
+                continue;
+            }
+            const Position& p = kStored[head];
+            dispatch_gcode_response(fmt::format("// [CALIB] T{}: ...", head));
+            dispatch_gcode_response(
+                fmt::format("// [CALIB] T{}: X={:.6f} Y={:.6f} Z={:.6f}", head, p.x, p.y, p.z));
+        }
+        dispatch_gcode_response("// Calibration complete.");
+        for (int head = 0; head < 4; ++head) {
+            const Position& p = kStored[head];
+            dispatch_gcode_response(
+                fmt::format("// T{}: X={:.6f} Y={:.6f} Z={:.6f}", head, p.x, p.y, p.z));
+        }
         return 0;
     }
     if (cmd == "AIR_CIRCULATION_INTERNAL" || cmd == "AIR_CIRCULATION_EXTERNAL" ||
@@ -1166,22 +1328,22 @@ MoonrakerClientMock::GcodeResult MoonrakerClientMock::gcode_zmod(const std::stri
     return std::nullopt;
 }
 
-void MoonrakerClientMock::parse_incoming_bed_mesh(const json& bed_mesh) {
+void MoonrakerClientMock::Impl::parse_incoming_bed_mesh(const json& bed_mesh) {
     // Parse bed mesh JSON from dispatch_status_update into active_bed_mesh_
     // This mirrors the JSON format sent by real Moonraker
 
-    if (bed_mesh.contains("profile_name")) {
-        if (bed_mesh["profile_name"].is_string()) {
-            active_bed_mesh_.name = bed_mesh["profile_name"].get<std::string>();
-        } else if (bed_mesh["profile_name"].is_null()) {
+    if (const json* profile_name = json_util::find_member(bed_mesh, "profile_name")) {
+        if (profile_name->is_string()) {
+            active_bed_mesh_.name = profile_name->get<std::string>();
+        } else if (profile_name->is_null()) {
             active_bed_mesh_.name = "";
         }
     }
 
     // Parse probed_matrix (2D array of Z heights)
-    if (bed_mesh.contains("probed_matrix") && bed_mesh["probed_matrix"].is_array()) {
+    if (const json* probed_matrix = json_util::find_array(bed_mesh, "probed_matrix")) {
         active_bed_mesh_.probed_matrix.clear();
-        const auto& matrix = bed_mesh["probed_matrix"];
+        const auto& matrix = *probed_matrix;
 
         for (const auto& row : matrix) {
             if (!row.is_array()) {
@@ -1208,39 +1370,37 @@ void MoonrakerClientMock::parse_incoming_bed_mesh(const json& bed_mesh) {
     }
 
     // Parse mesh_min (array [x, y])
-    if (bed_mesh.contains("mesh_min") && bed_mesh["mesh_min"].is_array() &&
-        bed_mesh["mesh_min"].size() >= 2) {
-        if (bed_mesh["mesh_min"][0].is_number()) {
-            active_bed_mesh_.mesh_min[0] = bed_mesh["mesh_min"][0].get<float>();
+    if (const json* mesh_min = json_util::find_array(bed_mesh, "mesh_min");
+        mesh_min && mesh_min->size() >= 2) {
+        if ((*mesh_min)[0].is_number()) {
+            active_bed_mesh_.mesh_min[0] = (*mesh_min)[0].get<float>();
         }
-        if (bed_mesh["mesh_min"][1].is_number()) {
-            active_bed_mesh_.mesh_min[1] = bed_mesh["mesh_min"][1].get<float>();
+        if ((*mesh_min)[1].is_number()) {
+            active_bed_mesh_.mesh_min[1] = (*mesh_min)[1].get<float>();
         }
     }
 
     // Parse mesh_max (array [x, y])
-    if (bed_mesh.contains("mesh_max") && bed_mesh["mesh_max"].is_array() &&
-        bed_mesh["mesh_max"].size() >= 2) {
-        if (bed_mesh["mesh_max"][0].is_number()) {
-            active_bed_mesh_.mesh_max[0] = bed_mesh["mesh_max"][0].get<float>();
+    if (const json* mesh_max = json_util::find_array(bed_mesh, "mesh_max");
+        mesh_max && mesh_max->size() >= 2) {
+        if ((*mesh_max)[0].is_number()) {
+            active_bed_mesh_.mesh_max[0] = (*mesh_max)[0].get<float>();
         }
-        if (bed_mesh["mesh_max"][1].is_number()) {
-            active_bed_mesh_.mesh_max[1] = bed_mesh["mesh_max"][1].get<float>();
+        if ((*mesh_max)[1].is_number()) {
+            active_bed_mesh_.mesh_max[1] = (*mesh_max)[1].get<float>();
         }
     }
 
     // Parse algorithm from mesh_params
-    if (bed_mesh.contains("mesh_params") && bed_mesh["mesh_params"].is_object()) {
-        const auto& params = bed_mesh["mesh_params"];
-        if (params.contains("algo") && params["algo"].is_string()) {
-            active_bed_mesh_.algo = params["algo"].get<std::string>();
-        }
+    if (const json* params = json_util::find_object(bed_mesh, "mesh_params")) {
+        active_bed_mesh_.algo =
+            json_util::read_field<std::string>(*params, "algo").value_or(active_bed_mesh_.algo);
     }
 
     // Parse profiles list
-    if (bed_mesh.contains("profiles") && bed_mesh["profiles"].is_object()) {
+    if (const json* profiles = json_util::find_object(bed_mesh, "profiles")) {
         bed_mesh_profiles_.clear();
-        for (const auto& [key, value] : bed_mesh["profiles"].items()) {
+        for (const auto& [key, value] : profiles->items()) {
             bed_mesh_profiles_.push_back(key);
         }
     }
@@ -1249,7 +1409,7 @@ void MoonrakerClientMock::parse_incoming_bed_mesh(const json& bed_mesh) {
                   active_bed_mesh_.name, active_bed_mesh_.x_count, active_bed_mesh_.y_count);
 }
 
-void MoonrakerClientMock::generate_mock_bed_mesh() {
+void MoonrakerClientMock::Impl::generate_mock_bed_mesh() {
     // Helper lambda to generate a mesh with given shape parameters
     const auto bounds = mock_internal::mesh_bounds(printer_type_);
     auto generate_mesh = [bounds](const std::string& name, float amplitude, float x_tilt,
@@ -1303,7 +1463,7 @@ void MoonrakerClientMock::generate_mock_bed_mesh() {
                   stored_bed_mesh_profiles_.size(), active_bed_mesh_.name);
 }
 
-void MoonrakerClientMock::generate_mock_bed_mesh_with_variation() {
+void MoonrakerClientMock::Impl::generate_mock_bed_mesh_with_variation() {
     // Generate a realistic bed mesh with true randomness
     // Simulates re-probing with measurement noise and slight bed changes
 
@@ -1370,7 +1530,7 @@ void MoonrakerClientMock::generate_mock_bed_mesh_with_variation() {
                   dome_amp, x_tilt, y_tilt);
 }
 
-json MoonrakerClientMock::bed_mesh_status() const {
+json MoonrakerClientMock::Impl::bed_mesh_status() const {
     const auto matrix_json = [](const std::vector<std::vector<float>>& matrix) {
         json rows = json::array();
         for (const auto& row : matrix) {
@@ -1404,7 +1564,7 @@ json MoonrakerClientMock::bed_mesh_status() const {
     return status;
 }
 
-void MoonrakerClientMock::calibrate_mock_mesh(const std::string& profile_name) {
+void MoonrakerClientMock::Impl::calibrate_mock_mesh(const std::string& profile_name) {
     // Regenerate mesh with slight random variation
     active_bed_mesh_.name = profile_name;
     generate_mock_bed_mesh_with_variation();
@@ -1420,13 +1580,14 @@ void MoonrakerClientMock::calibrate_mock_mesh(const std::string& profile_name) {
     dispatch_bed_mesh_update();
 }
 
-void MoonrakerClientMock::dispatch_bed_mesh_update() {
+void MoonrakerClientMock::Impl::dispatch_bed_mesh_update() {
     json status = {{"bed_mesh", bed_mesh_status()}};
     dispatch_status_update(status);
 }
 
-void MoonrakerClientMock::disconnect() {
+void MoonrakerClientMock::Impl::disconnect_body() {
     spdlog::info("[MoonrakerClientMock] Simulating disconnection");
+    host_boot_.store(std::chrono::steady_clock::now());
     stop_temperature_simulation(false);
     set_connection_state(ConnectionState::DISCONNECTED);
     sim_link_down_ = true;
@@ -1462,12 +1623,42 @@ RequestId MoonrakerClientMock::send_jsonrpc(const std::string& method, const jso
     return send_jsonrpc(method, params, cb, noop_error_cb);
 }
 
-RequestId
-MoonrakerClientMock::send_jsonrpc(const std::string& method, const json& params,
-                                  helix::SharedCallback<void(const json&)> success_cb,
-                                  helix::SharedCallback<void(const MoonrakerError&)> error_cb,
-                                  uint32_t timeout_ms, bool silent,
-                                  std::optional<rpc_error_policy::CallerIntent> intent) {
+namespace {
+
+/// The intent of the send whose handler runs on this thread. Handlers run inline
+/// inside send_jsonrpc(), on the caller's thread or the restart thread's
+/// rediscovery, so each reads its own send's intent, never another thread's.
+thread_local const helix::rpc_error_policy::CallerIntent* t_dispatch_intent = nullptr;
+
+class DispatchIntentScope {
+  public:
+    explicit DispatchIntentScope(const helix::rpc_error_policy::CallerIntent& intent)
+        : saved_(std::exchange(t_dispatch_intent, &intent)) {}
+    ~DispatchIntentScope() {
+        t_dispatch_intent = saved_;
+    }
+    DispatchIntentScope(const DispatchIntentScope&) = delete;
+    DispatchIntentScope& operator=(const DispatchIntentScope&) = delete;
+
+  private:
+    const helix::rpc_error_policy::CallerIntent* saved_;
+};
+
+} // namespace
+
+helix::rpc_error_policy::CallerIntent MoonrakerClientMock::Impl::current_send_intent() const {
+    if (t_dispatch_intent) {
+        return *t_dispatch_intent;
+    }
+    std::lock_guard<std::mutex> lock(last_send_mutex_);
+    return current_send_intent_;
+}
+
+RequestId MoonrakerClientMock::Impl::send_jsonrpc_body(
+    const std::string& method, const json& params,
+    helix::SharedCallback<void(const json&)> success_cb,
+    helix::SharedCallback<void(const MoonrakerError&)> error_cb, uint32_t timeout_ms, bool silent,
+    std::optional<rpc_error_policy::CallerIntent> intent) {
     spdlog::trace("[MoonrakerClientMock] Mock send_jsonrpc: {} (with success/error callbacks)",
                   method);
 
@@ -1485,17 +1676,21 @@ MoonrakerClientMock::send_jsonrpc(const std::string& method, const json& params,
 
     // Same fallback inference MoonrakerRequestTracker::send() applies, so a
     // handler asking rpc_error_policy::decide() gets the hardware answer.
-    current_send_intent_ =
+    const rpc_error_policy::CallerIntent send_intent =
         intent.value_or(rpc_error_policy::CallerIntent{silent, error_cb != nullptr});
 
     // Capture for test inspection — used by tests verifying that specific callers pass
     // non-default timeout/silent values (e.g. exclude_object which must be silent+long).
-    last_send_method_ = method;
-    last_send_timeout_ms_ = timeout_ms;
-    last_send_silent_ = silent;
-    if (method == "printer.gcode.script" && params.contains("script") &&
-        params["script"].is_string()) {
-        last_send_script_ = params["script"].get<std::string>();
+    {
+        std::lock_guard<std::mutex> lock(last_send_mutex_);
+        current_send_intent_ = send_intent;
+        last_send_method_ = method;
+        last_send_timeout_ms_ = timeout_ms;
+        last_send_silent_ = silent;
+        if (method == "printer.gcode.script") {
+            last_send_script_ =
+                json_util::read_field<std::string>(params, "script").value_or(last_send_script_);
+        }
     }
 
     std::optional<MoonrakerError> injected_error;
@@ -1505,8 +1700,12 @@ MoonrakerClientMock::send_jsonrpc(const std::string& method, const json& params,
         if (auto f = fail_next_.find(method); f != fail_next_.end()) {
             injected_error = std::move(f->second);
             fail_next_.erase(f);
-        } else if (defer_next_.erase(method) > 0) {
-            held_requests_[method] = HeldRequest{params, success_cb, error_cb};
+        } else if (auto d = defer_next_.find(method); d != defer_next_.end()) {
+            if (--d->second == 0) {
+                defer_next_.erase(d);
+            }
+            held_requests_[method].push_back(
+                HeldRequest{send_intent, params, success_cb, error_cb});
             return next_mock_request_id();
         }
     }
@@ -1519,7 +1718,8 @@ MoonrakerClientMock::send_jsonrpc(const std::string& method, const json& params,
 
     auto it = method_handlers_.find(method);
     if (it != method_handlers_.end()) {
-        it->second(this, params, success_cb, error_cb);
+        const DispatchIntentScope scope(send_intent);
+        it->second(&hub_, params, success_cb, error_cb);
         return next_mock_request_id();
     }
 
@@ -1529,50 +1729,59 @@ MoonrakerClientMock::send_jsonrpc(const std::string& method, const json& params,
     return next_mock_request_id();
 }
 
-void MoonrakerClientMock::fail_next(const std::string& method, MoonrakerError err) {
+void MoonrakerClientMock::Impl::fail_next(const std::string& method, MoonrakerError err) {
     std::lock_guard<std::mutex> lock(fault_mutex_);
     err.method = method;
     fail_next_[method] = std::move(err);
 }
 
-void MoonrakerClientMock::defer_next(const std::string& method) {
+void MoonrakerClientMock::Impl::defer_next(const std::string& method) {
     std::lock_guard<std::mutex> lock(fault_mutex_);
-    defer_next_.insert(method);
+    ++defer_next_[method];
 }
 
-void MoonrakerClientMock::fire_deferred(const std::string& method) {
+std::optional<MoonrakerClientMock::Impl::HeldRequest>
+MoonrakerClientMock::Impl::take_held_locked(const std::string& method) {
+    auto h = held_requests_.find(method);
+    if (h == held_requests_.end() || h->second.empty()) {
+        return std::nullopt;
+    }
+    HeldRequest held = std::move(h->second.front());
+    h->second.pop_front();
+    if (h->second.empty()) {
+        held_requests_.erase(h);
+    }
+    return held;
+}
+
+void MoonrakerClientMock::Impl::fire_deferred(const std::string& method) {
     std::optional<HeldRequest> held;
     {
         std::lock_guard<std::mutex> lock(fault_mutex_);
-        if (auto h = held_requests_.find(method); h != held_requests_.end()) {
-            held = std::move(h->second);
-            held_requests_.erase(h);
-        }
+        held = take_held_locked(method);
     }
     if (!held) {
         return;
     }
     if (auto it = method_handlers_.find(method); it != method_handlers_.end()) {
-        it->second(this, held->params, held->success_cb, held->error_cb);
+        const DispatchIntentScope scope(held->intent);
+        it->second(&hub_, held->params, held->success_cb, held->error_cb);
     }
 }
 
-void MoonrakerClientMock::fire_deferred_error(const std::string& method,
-                                              const MoonrakerError& err) {
+void MoonrakerClientMock::Impl::fire_deferred_error(const std::string& method,
+                                                    const MoonrakerError& err) {
     std::optional<HeldRequest> held;
     {
         std::lock_guard<std::mutex> lock(fault_mutex_);
-        if (auto h = held_requests_.find(method); h != held_requests_.end()) {
-            held = std::move(h->second);
-            held_requests_.erase(h);
-        }
+        held = take_held_locked(method);
     }
     if (held && held->error_cb) {
         held->error_cb(err);
     }
 }
 
-int MoonrakerClientMock::call_count(const std::string& method) const {
+int MoonrakerClientMock::Impl::call_count(const std::string& method) const {
     std::lock_guard<std::mutex> lock(fault_mutex_);
     auto it = call_counts_.find(method);
     return it == call_counts_.end() ? 0 : it->second;
@@ -1592,12 +1801,12 @@ int MoonrakerClientMock::call_count(const std::string& method) const {
 //   - server.history.* handlers (list, totals, delete_job)
 //
 
-std::string MoonrakerClientMock::get_last_gcode_error() const {
+std::string MoonrakerClientMock::Impl::get_last_gcode_error() const {
     std::lock_guard<std::mutex> lock(gcode_error_mutex_);
     return last_gcode_error_;
 }
 
-std::string MoonrakerClientMock::get_print_state_string() const {
+std::string MoonrakerClientMock::Impl::get_print_state_string() const {
     switch (print_state_.load()) {
     case 0:
         return "standby";
@@ -1616,11 +1825,9 @@ std::string MoonrakerClientMock::get_print_state_string() const {
     }
 }
 
-// ============================================================================
 // Unified Print Control (internal implementation)
-// ============================================================================
 
-bool MoonrakerClientMock::start_print_internal(const std::string& filename) {
+bool MoonrakerClientMock::Impl::start_print_internal(const std::string& filename) {
     // Build path to test G-code file
     // Handle both bare filenames (e.g., "3DBenchy.gcode") and full paths
     std::string full_path;
@@ -1639,6 +1846,7 @@ bool MoonrakerClientMock::start_print_internal(const std::string& filename) {
 
     // Extract metadata from G-code file
     auto meta = helix::gcode::extract_header_metadata(full_path);
+    load_respond_markers(full_path);
 
     // Populate simulation metadata
     {
@@ -1691,6 +1899,7 @@ bool MoonrakerClientMock::start_print_internal(const std::string& filename) {
             happy_hare_load_tool_now(dominant);
         }
     }
+    happy_hare_begin_print(get_runtime_config()->mock_auto_start_print);
 
     // Set temperature targets for preheat
     double nozzle_target, bed_target;
@@ -1937,10 +2146,12 @@ bool MoonrakerClientMock::start_print_internal(const std::string& filename) {
                   bed_target);
 
     dispatch_print_state_notification("printing");
+    // The start macro applies the material's Z offset (HELIX_MOCK_MATERIAL_ZOFFSET).
+    apply_material_zoffset_at_start(meta.filament_type, filename);
     return true;
 }
 
-bool MoonrakerClientMock::pause_print_internal() {
+bool MoonrakerClientMock::Impl::pause_print_internal() {
     MockPrintPhase current_phase = print_phase_.load();
 
     // Can only pause from PRINTING or PREHEAT
@@ -1962,7 +2173,7 @@ bool MoonrakerClientMock::pause_print_internal() {
     return true;
 }
 
-bool MoonrakerClientMock::resume_print_internal() {
+bool MoonrakerClientMock::Impl::resume_print_internal() {
     if (print_phase_.load() != MockPrintPhase::PAUSED) {
         spdlog::warn("[MoonrakerClientMock] Cannot resume - not currently paused");
         return false;
@@ -1991,7 +2202,7 @@ bool MoonrakerClientMock::resume_print_internal() {
     return true;
 }
 
-bool MoonrakerClientMock::cancel_print_internal() {
+bool MoonrakerClientMock::Impl::cancel_print_internal() {
     MockPrintPhase current_phase = print_phase_.load();
 
     // Can cancel from any non-idle phase
@@ -2010,6 +2221,7 @@ bool MoonrakerClientMock::cancel_print_internal() {
 
     print_phase_.store(MockPrintPhase::CANCELLED);
     print_state_.store(4); // "cancelled" for backward compatibility
+    end_pa_tower();
 
     spdlog::debug("[MoonrakerClientMock] Print cancelled at {:.1f}% progress",
                   print_progress_.load() * 100.0);
@@ -2018,7 +2230,7 @@ bool MoonrakerClientMock::cancel_print_internal() {
     return true;
 }
 
-void MoonrakerClientMock::emergency_stop_internal() {
+void MoonrakerClientMock::Impl::emergency_stop_internal() {
     spdlog::warn("[MoonrakerClientMock] Emergency stop executed!");
 
     // Zero all heater targets
@@ -2041,6 +2253,7 @@ void MoonrakerClientMock::emergency_stop_internal() {
     // Set print state to error (matches real Klipper M112 behavior)
     print_phase_.store(MockPrintPhase::ERROR);
     print_state_.store(5); // error
+    end_pa_tower();
     dispatch_print_state_notification("error");
 
     // Klippy enters SHUTDOWN, reported both ways Moonraker does: a webhooks
@@ -2054,7 +2267,7 @@ void MoonrakerClientMock::emergency_stop_internal() {
     });
 }
 
-bool MoonrakerClientMock::toggle_filament_runout() {
+bool MoonrakerClientMock::Impl::toggle_filament_runout() {
     // Find primary runout sensor from filament_sensors list
     std::string runout_sensor;
     for (const auto& sensor : discovery_.filament_sensors()) {
@@ -2079,6 +2292,18 @@ bool MoonrakerClientMock::toggle_filament_runout() {
 
     spdlog::info("[MoonrakerClientMock] Filament toggle on '{}': {} -> {}", runout_sensor,
                  new_state ? "empty" : "detected", new_state ? "detected" : "empty");
+
+    // On the U1 an empty spool also empties the head's feeder port; the
+    // firmware's Auto-Replenish reads that before it looks for another head.
+    if (is_mock_u1_snapswap()) {
+        int head = 0;
+        {
+            std::lock_guard<std::mutex> lock(u1_snapswap_mutex_);
+            head = u1_active_head_;
+        }
+        u1_filament_detected_[static_cast<size_t>(head)] = new_state;
+        publish_u1_channel_frame(head);
+    }
 
     // Dispatch status update through normal flow
     json status;
@@ -2106,15 +2331,14 @@ bool MoonrakerClientMock::toggle_filament_runout() {
     return true;
 }
 
-// ============================================================================
 // Simulation Helpers
-// ============================================================================
 
-bool MoonrakerClientMock::is_temp_stable(double current, double target, double tolerance) const {
+bool MoonrakerClientMock::Impl::is_temp_stable(double current, double target,
+                                               double tolerance) const {
     return std::abs(current - target) <= tolerance;
 }
 
-void MoonrakerClientMock::advance_print_progress(double dt_simulated) {
+void MoonrakerClientMock::Impl::advance_print_progress(double dt_simulated) {
     double total_time;
     {
         std::lock_guard<std::mutex> lock(metadata_mutex_);
@@ -2130,7 +2354,27 @@ void MoonrakerClientMock::advance_print_progress(double dt_simulated) {
     print_progress_.store(std::min(1.0, current + rate * dt_simulated));
 }
 
-void MoonrakerClientMock::dispatch_print_state_notification(const std::string& state) {
+void MoonrakerClientMock::Impl::step_printing(double dt_simulated) {
+    advance_print_progress(dt_simulated);
+    service_happy_hare_toolchanges();
+    service_pa_tower();
+    service_respond_markers();
+    if (print_progress_.load() >= 1.0) {
+        complete_print_internal();
+    }
+}
+
+void MoonrakerClientMock::Impl::complete_print_internal() {
+    print_phase_.store(MockPrintPhase::COMPLETE);
+    print_state_.store(3); // "complete" for backward compatibility
+    extruder_target_.store(0.0);
+    bed_target_.store(0.0);
+    end_pa_tower();
+    spdlog::info("[MoonrakerClientMock] Print complete!");
+    dispatch_print_state_notification("complete");
+}
+
+void MoonrakerClientMock::Impl::dispatch_print_state_notification(const std::string& state) {
     // Include filename in state notifications so observers can update immediately
     // This is critical for PrintStatusPanel to load the thumbnail when print starts
     std::string filename;
@@ -2145,7 +2389,7 @@ void MoonrakerClientMock::dispatch_print_state_notification(const std::string& s
     dispatch_status_update(notification_status);
 }
 
-void MoonrakerClientMock::dispatch_enhanced_print_status() {
+void MoonrakerClientMock::Impl::dispatch_enhanced_print_status() {
     double progress = print_progress_.load();
     int current_layer = get_current_layer();
     int total_layers;
@@ -2234,18 +2478,16 @@ void MoonrakerClientMock::dispatch_enhanced_print_status() {
     dispatch_status_update(status);
 }
 
-// ============================================================================
 // Temperature Simulation
-// ============================================================================
 
-void MoonrakerClientMock::read_position_snapshot(double& x, double& y, double& z) const {
+void MoonrakerClientMock::Impl::read_position_snapshot(double& x, double& y, double& z) const {
     std::lock_guard<std::mutex> pos_lock(pos_mutex_);
     x = pos_x_.load();
     y = pos_y_.load();
     z = pos_z_.load();
 }
 
-void MoonrakerClientMock::dispatch_initial_state() {
+void MoonrakerClientMock::Impl::dispatch_initial_state() {
     // Build initial state JSON matching real Moonraker subscription response format
     // Uses current simulated values (room temp by default, or preset values if set)
     double ext_temp = extruder_temp_.load();
@@ -2276,14 +2518,20 @@ void MoonrakerClientMock::dispatch_initial_state() {
         }
     }
     // Add output_pin status (uses {value:} format, not color_data)
-    for (const auto& led : discovery_.leds()) {
-        if (led.rfind("output_pin ", 0) == 0) {
-            led_json[led] = {{"value", 0.75}}; // Mock: enclosure at 75% brightness
+    {
+        std::lock_guard<std::mutex> lock(led_mutex_);
+        for (const auto& led : discovery_.leds()) {
+            if (led.rfind("output_pin ", 0) == 0) {
+                const auto it = led_pin_values_.find(led);
+                led_json[led] = {
+                    {"value", it != led_pin_values_.end() ? it->second : kMockLedPinValue}};
+            }
         }
     }
 
     double z_offset = gcode_offset_z_.load();
     KlippyState klippy = klippy_state_.load();
+    const std::string error_message = klippy_error_message();
     std::string klippy_str = "ready";
     switch (klippy) {
     case KlippyState::STARTUP:
@@ -2321,12 +2569,12 @@ void MoonrakerClientMock::dispatch_initial_state() {
           {"speed_factor", speed / 100.0},
           {"extrude_factor", flow / 100.0},
           {"homing_origin", {gcode_offset_x_.load(), gcode_offset_y_.load(), z_offset, 0.0}}}},
-        {"fan", mock_internal::part_fan_status(fan / 255.0)},
+        {"fan", mock_internal::tach_fan_status(fan / 255.0)},
         {"webhooks",
          {{"state", klippy_str},
           {"state_message", klippy == KlippyState::SHUTDOWN ? std::string(kM112ShutdownMessage)
-                            : klippy == KlippyState::ERROR && !klippy_error_message_.empty()
-                                ? klippy_error_message_
+                            : klippy == KlippyState::ERROR && !error_message.empty()
+                                ? error_message
                                 : std::string("Printer is ready")}}},
         {"print_stats", {{"state", print_state_str}, {"filename", filename}}},
         {"virtual_sdcard", {{"progress", progress}}},
@@ -2348,9 +2596,10 @@ void MoonrakerClientMock::dispatch_initial_state() {
         double hotend_fan_speed = (ext_temp > 50.0) ? 1.0 : 0.0;
         for (const auto& fan_name : discovery_.fans()) {
             if (fan_name.rfind("heater_fan ", 0) == 0) {
-                initial_status[fan_name] = {{"speed", hotend_fan_speed}};
+                initial_status[fan_name] = mock_internal::tach_fan_status(hotend_fan_speed);
             }
         }
+        initial_status.merge_patch(toolchanger_fan_status(fan / 255.0));
     }
 
     // Override fan speeds with explicitly-set values from fan_speeds_ map
@@ -2358,7 +2607,7 @@ void MoonrakerClientMock::dispatch_initial_state() {
         std::lock_guard<std::mutex> lock(fan_mutex_);
         for (const auto& [name, spd] : fan_speeds_) {
             if (name == "fan") {
-                initial_status["fan"] = mock_internal::part_fan_status(spd);
+                initial_status["fan"] = mock_internal::tach_fan_status(spd);
             } else {
                 initial_status[name] = {{"speed", spd}};
             }
@@ -2471,15 +2720,17 @@ void MoonrakerClientMock::dispatch_initial_state() {
     // the leveling-skip objects it never asked for are announced with the rest.
     initial_status.update(skip_wrapper_status());
     initial_status.update(layer_pause_status());
+    initial_status.update(led_idle_status());
     if (is_mock_indx()) {
         const nlohmann::json indx = indx_status_json();
         initial_status.update(indx);
-        std::lock_guard<std::mutex> lock(indx_mutex_);
-        indx_published_ = indx;
+        std::lock_guard<std::mutex> lock(indx_rig_->indx_mutex_);
+        indx_rig_->indx_published_ = indx;
     }
 
     if (is_mock_lane_status()) {
         initial_status["lane_status"] = lane_status_json();
+        initial_status[kMockLaneTagsObject] = lane_tags_json();
     }
     merge_mock_ams_hardware_status(initial_status);
 
@@ -2487,6 +2738,7 @@ void MoonrakerClientMock::dispatch_initial_state() {
     // the production backend's first parse sees what a booted rig reports.
     if (is_mock_multiace()) {
         initial_status["ace"] = multiace_status_json();
+        initial_status["print_task_config"] = multiace_print_task_config_json();
         initial_status["filament_feed left"] = u1_feed_side_json(0);
         initial_status["filament_feed right"] = u1_feed_side_json(2);
     }
@@ -2495,7 +2747,7 @@ void MoonrakerClientMock::dispatch_initial_state() {
     dispatch_status_update(initial_status);
 }
 
-TemperatureStore MoonrakerClientMock::build_historical_temperature_store() const {
+TemperatureStore MoonrakerClientMock::Impl::build_historical_temperature_store() const {
     // ~10 minutes of 1 Hz history emitted as Moonraker's flat per-key arrays.
     // Profile: heat-up ramp -> hold at target (PID ripple) -> exponential
     // cooldown. Deterministic (fixed pseudo-random seed) so the curve is stable
@@ -2590,7 +2842,7 @@ TemperatureStore MoonrakerClientMock::build_historical_temperature_store() const
     return store;
 }
 
-void MoonrakerClientMock::dispatch_historical_temperatures() {
+void MoonrakerClientMock::Impl::dispatch_historical_temperatures() {
     // Generate 2-3 minutes of synthetic temperature history
     // At 250ms intervals, that's ~600 data points for 2.5 minutes
     constexpr int kHistoryDurationMs = 150000; // 2.5 minutes of history
@@ -2769,25 +3021,18 @@ void MoonrakerClientMock::dispatch_method_callback(const std::string& method, co
     }
 }
 
-void MoonrakerClientMock::dispatch_status_update(const json& status, bool from_cached_snapshot,
-                                                 bool whole_objects) {
-    MoonrakerClient::dispatch_status_update(status, from_cached_snapshot, whole_objects);
-
-    dispatch_method_callback(
-        "notify_status_update",
-        helix::make_status_notification(status, from_cached_snapshot, whole_objects));
+void MoonrakerClientMock::on_status_delivered(const json& notification) {
+    dispatch_method_callback("notify_status_update", notification);
 }
 
-bool MoonrakerClientMock::led_effect_enabled(const std::string& object_name) const {
+bool MoonrakerClientMock::Impl::led_effect_enabled(const std::string& object_name) const {
     std::lock_guard<std::mutex> lock(led_mutex_);
     return enabled_led_effects_.count(object_name) > 0;
 }
 
-// ============================================================================
 // Fan Control Helper Methods
-// ============================================================================
 
-void MoonrakerClientMock::set_fan_speed_internal(const std::string& fan_name, double speed) {
+void MoonrakerClientMock::Impl::set_fan_speed_internal(const std::string& fan_name, double speed) {
     {
         std::lock_guard<std::mutex> lock(fan_mutex_);
         fan_speeds_[fan_name] = speed;
@@ -2803,7 +3048,7 @@ void MoonrakerClientMock::set_fan_speed_internal(const std::string& fan_name, do
     json fan_status;
     if (fan_name == "fan") {
         // Part cooling fan uses simple format
-        fan_status["fan"] = mock_internal::part_fan_status(speed);
+        fan_status["fan"] = mock_internal::tach_fan_status(speed);
     } else {
         // Generic/heater fans use full name as key
         fan_status[fan_name] = {{"speed", speed}};
@@ -2811,7 +3056,7 @@ void MoonrakerClientMock::set_fan_speed_internal(const std::string& fan_name, do
     dispatch_status_update(fan_status);
 }
 
-std::string MoonrakerClientMock::find_fan_by_suffix(const std::string& suffix) const {
+std::string MoonrakerClientMock::Impl::find_fan_by_suffix(const std::string& suffix) const {
     for (const auto& fan : discovery_.fans()) {
         // Match if fan name ends with the suffix (e.g., "nevermore" matches "fan_generic
         // nevermore")
@@ -2825,11 +3070,9 @@ std::string MoonrakerClientMock::find_fan_by_suffix(const std::string& suffix) c
     return "";
 }
 
-// ============================================================================
 // G-code Offset Helper Methods
-// ============================================================================
 
-void MoonrakerClientMock::dispatch_gcode_move_update() {
+void MoonrakerClientMock::Impl::dispatch_gcode_move_update() {
     double z_offset = gcode_offset_z_.load();
     int speed = speed_factor_.load();
     int flow = flow_factor_.load();
@@ -2845,7 +3088,7 @@ void MoonrakerClientMock::dispatch_gcode_move_update() {
     dispatch_status_update(gcode_move);
 }
 
-std::array<double, 3> MoonrakerClientMock::nozzle_offset(int head) const {
+std::array<double, 3> MoonrakerClientMock::Impl::nozzle_offset(int head) const {
     std::lock_guard<std::mutex> lock(nozzle_cal_mutex_);
     if (head < 0 || head >= static_cast<int>(nozzle_offsets_.size())) {
         return {0.0, 0.0, 0.0};
@@ -2853,80 +3096,80 @@ std::array<double, 3> MoonrakerClientMock::nozzle_offset(int head) const {
     return nozzle_offsets_[static_cast<size_t>(head)];
 }
 
-bool MoonrakerClientMock::nozzle_calibration_active() const {
+MoonrakerClientMock::Impl::FittedNozzle MoonrakerClientMock::Impl::fitted_nozzle(int head) const {
     std::lock_guard<std::mutex> lock(nozzle_cal_mutex_);
-    return nozzle_cal_active_;
-}
-
-std::pair<double, std::string> MoonrakerClientMock::nozzle_properties(int head) const {
-    std::lock_guard<std::mutex> lock(nozzle_cal_mutex_);
-    if (head < 0 || head >= static_cast<int>(nozzle_props_.size())) {
-        return {0.0, {}};
+    if (head < 0 || head >= static_cast<int>(fitted_nozzles_.size())) {
+        return {0.0, ""};
     }
-    return nozzle_props_[static_cast<size_t>(head)];
+    return fitted_nozzles_[static_cast<size_t>(head)];
 }
 
-json MoonrakerClientMock::set_nozzle_properties(const json& params) {
-    // The firmware's own checks, in its order (extruder.py
-    // _handle_control_nozzle_properties): it cannot read a call with no diameter,
-    // it compares each value exactly against its lists, and a diameter is applied
-    // before the flow type is checked, so a bad flow type still leaves a good
-    // diameter set.
-    static constexpr std::array<double, 4> kValidDiameters = {0.2, 0.4, 0.6, 0.8};
-    static constexpr std::array<const char*, 2> kValidTypes = {"standard", "high_flow"};
-    auto refuse = [](std::string message) {
-        return json{{"state", "error"}, {"message", std::move(message)}};
+json MoonrakerClientMock::Impl::set_nozzle_properties(const json& params) {
+    namespace nozzle = helix::snapmaker::nozzle;
+    const auto refuse = [](const std::string& message) {
+        return json{{"state", "error"}, {"message", message}};
     };
-
-    const auto ext = params.find("extruder");
-    if (ext == params.end() || !ext->is_number_integer()) {
+    // The firmware's checks, in its order.
+    const auto head = helix::json_util::read_integer_field(params, "extruder");
+    if (!head) {
         return refuse("extruder must be specified!");
     }
-    if (const auto d = params.find("diameter"); d == params.end() || d->is_null()) {
+    const json* diameter = helix::json_util::find_member(params, "diameter");
+    if (diameter == nullptr || diameter->is_null()) {
         return refuse("float() argument must be a string or a real number, not 'NoneType'");
     }
-    const int head = ext->get<int>();
-    if (head < 0 || head >= static_cast<int>(nozzle_props_.size())) {
+    if (*head < 0 || *head >= static_cast<int>(fitted_nozzles_.size())) {
         return refuse("extruder not found!");
     }
-    const int state = print_state_.load();
-    if (state == 1 || state == 2) { // printing, paused
+    if (const int state = print_state_.load(); state == 1 || state == 2) {
         return refuse("Cannot change nozzle properties during printing!");
     }
 
     json changed = json::object();
-    json reply = {{"state", "success"}};
     {
         std::lock_guard<std::mutex> lock(nozzle_cal_mutex_);
-        auto& nozzle = nozzle_props_[static_cast<size_t>(head)];
-        const auto d = params.find("diameter");
-        const double mm = d->is_number() ? d->get<double>() : -1.0;
-        if (std::find(kValidDiameters.begin(), kValidDiameters.end(), mm) ==
-            kValidDiameters.end()) {
-            return refuse("nozzle_diameter error: " + d->dump());
+        auto& nozzle_now = fitted_nozzles_[static_cast<size_t>(*head)];
+        // The firmware compares exactly, and changes memory before it checks the
+        // flow type, so a good diameter with a bad flow type stays applied.
+        const bool listed =
+            diameter->is_number() && std::find(nozzle::kDiameters.begin(), nozzle::kDiameters.end(),
+                                               diameter->get<double>()) != nozzle::kDiameters.end();
+        if (!listed) {
+            return refuse("nozzle_diameter error: " + diameter->dump());
         }
-        nozzle.first = mm;
-        changed["nozzle_diameter"] = mm;
-        if (const auto t = params.find("volume_type"); t != params.end() && !t->is_null()) {
-            const std::string type = t->is_string() ? t->get<std::string>() : t->dump();
-            if (std::find_if(kValidTypes.begin(), kValidTypes.end(),
-                             [&type](const char* v) { return type == v; }) == kValidTypes.end()) {
-                reply = refuse("nozzle_volume_type error: " + type);
-            } else {
-                nozzle.second = type;
-                changed["nozzle_volume_type"] = type;
-            }
+        nozzle_now.diameter_mm = diameter->get<double>();
+        changed["nozzle_diameter"] = nozzle_now.diameter_mm;
+    }
+    std::string refusal;
+    if (const json* volume_type = helix::json_util::find_member(params, "volume_type");
+        volume_type != nullptr && !volume_type->is_null()) {
+        const bool valid =
+            volume_type->is_string() && (volume_type->get<std::string>() == nozzle::kStandard ||
+                                         volume_type->get<std::string>() == nozzle::kHighFlow);
+        if (valid) {
+            std::lock_guard<std::mutex> lock(nozzle_cal_mutex_);
+            fitted_nozzles_[static_cast<size_t>(*head)].volume_type =
+                volume_type->get<std::string>();
+            changed["nozzle_volume_type"] = volume_type->get<std::string>();
+        } else {
+            refusal =
+                "nozzle_volume_type error: " +
+                (volume_type->is_string() ? volume_type->get<std::string>() : volume_type->dump());
         }
     }
-    if (!changed.empty()) {
-        const std::string object = head == 0 ? "extruder" : "extruder" + std::to_string(head);
-        dispatch_status_update({{object, changed}});
-        spdlog::info("[MoonrakerClientMock] {} nozzle set: {}", object, changed.dump());
-    }
-    return reply;
+
+    const std::string object = *head == 0 ? "extruder" : "extruder" + std::to_string(*head);
+    dispatch_status_update(json{{object, changed}});
+    spdlog::info("[MoonrakerClientMock] {} nozzle set: {}", object, changed.dump());
+    return refusal.empty() ? json{{"state", "success"}} : refuse(refusal);
 }
 
-bool MoonrakerClientMock::simulate_nozzle_offset_calibration(
+bool MoonrakerClientMock::Impl::nozzle_calibration_active() const {
+    std::lock_guard<std::mutex> lock(nozzle_cal_mutex_);
+    return nozzle_cal_active_;
+}
+
+bool MoonrakerClientMock::Impl::simulate_nozzle_offset_calibration(
     const std::string& script, helix::SharedCallback<void(const nlohmann::json&)> success_cb,
     helix::SharedCallback<void(const MoonrakerError&)> error_cb) {
     constexpr const char* kPrefix = "EXTRUDER_OFFSET_ACTION_";
@@ -3009,12 +3252,12 @@ bool MoonrakerClientMock::simulate_nozzle_offset_calibration(
     return true;
 }
 
-bool MoonrakerClientMock::save_config_pending() const {
+bool MoonrakerClientMock::Impl::save_config_pending() const {
     std::lock_guard<std::mutex> lock(pending_config_mutex_);
-    return !pending_config_items_.empty();
+    return !pending_config_items_.empty() || !pending_removed_sections_.empty();
 }
 
-json MoonrakerClientMock::save_config_pending_items() const {
+json MoonrakerClientMock::Impl::save_config_pending_items() const {
     std::lock_guard<std::mutex> lock(pending_config_mutex_);
     json items = json::object();
     for (const auto& [section, options] : pending_config_items_) {
@@ -3024,25 +3267,42 @@ json MoonrakerClientMock::save_config_pending_items() const {
         }
         items[section] = opts;
     }
+    for (const auto& section : pending_removed_sections_) {
+        items[section] = nullptr;
+    }
     return items;
 }
 
-void MoonrakerClientMock::stage_config_change(const std::string& section, const std::string& option,
-                                              const std::string& value) {
+void MoonrakerClientMock::Impl::stage_config_change(const std::string& section,
+                                                    const std::string& option,
+                                                    const std::string& value) {
     {
         std::lock_guard<std::mutex> lock(pending_config_mutex_);
+        pending_removed_sections_.erase(section);
         pending_config_items_[section][option] = value;
     }
     dispatch_configfile_update();
 }
 
-void MoonrakerClientMock::commit_pending_config() {
+void MoonrakerClientMock::Impl::stage_config_removal(const std::string& section) {
+    {
+        std::lock_guard<std::mutex> lock(pending_config_mutex_);
+        pending_config_items_.erase(section);
+        pending_removed_sections_.insert(section);
+    }
+    dispatch_configfile_update();
+}
+
+void MoonrakerClientMock::Impl::commit_pending_config() {
     std::map<std::string, std::map<std::string, std::string>> pending;
+    bool removals = false;
     {
         std::lock_guard<std::mutex> lock(pending_config_mutex_);
         pending.swap(pending_config_items_);
+        removals = !pending_removed_sections_.empty();
+        pending_removed_sections_.clear();
     }
-    if (pending.empty()) {
+    if (pending.empty() && !removals) {
         return;
     }
     for (const auto& [section, options] : pending) {
@@ -3070,18 +3330,16 @@ void MoonrakerClientMock::commit_pending_config() {
     dispatch_configfile_update();
 }
 
-void MoonrakerClientMock::dispatch_configfile_update() {
+void MoonrakerClientMock::Impl::dispatch_configfile_update() {
     json update = {{"configfile",
                     {{"save_config_pending", save_config_pending()},
                      {"save_config_pending_items", save_config_pending_items()}}}};
     dispatch_status_update(update);
 }
 
-// ============================================================================
 // Manual Probe Helper Methods (Z-offset calibration)
-// ============================================================================
 
-void MoonrakerClientMock::dispatch_manual_probe_update() {
+void MoonrakerClientMock::Impl::dispatch_manual_probe_update() {
     bool is_active = manual_probe_active_.load();
     double z_position = manual_probe_z_.load();
 
@@ -3107,11 +3365,9 @@ void MoonrakerClientMock::dispatch_manual_probe_update() {
                   is_active, z_position);
 }
 
-// ============================================================================
 // G-code Response Simulation (for PRINT_START progress tracking)
-// ============================================================================
 
-bool MoonrakerClientMock::simulate_pa_calibration(
+bool MoonrakerClientMock::Impl::simulate_pa_calibration(
     const std::string& script, helix::SharedCallback<void(const nlohmann::json&)> success_cb,
     helix::SharedCallback<void(const MoonrakerError&)> error_cb) {
     // FLOW_CALIBRATE is the U1's flow calibrator; HELIX_PA_CALIBRATE is the
@@ -3186,7 +3442,7 @@ bool MoonrakerClientMock::simulate_pa_calibration(
     return true;
 }
 
-void MoonrakerClientMock::service_pending_pa_lines() {
+void MoonrakerClientMock::Impl::service_pending_pa_lines() {
     std::vector<PendingPaLine> due;
     {
         std::lock_guard<std::mutex> lock(pa_cal_mutex_);
@@ -3221,7 +3477,7 @@ void MoonrakerClientMock::service_pending_pa_lines() {
         }
     }
 }
-void MoonrakerClientMock::dispatch_gcode_response(const std::string& line) {
+void MoonrakerClientMock::Impl::dispatch_gcode_response(const std::string& line) {
     // Build notify_gcode_response message format:
     // {"method": "notify_gcode_response", "params": ["<line>"]}
     json notification = {{"method", "notify_gcode_response"}, {"params", json::array({line})}};
@@ -3411,8 +3667,8 @@ std::string MoonrakerClientMock::shaper_csv_path(char axis_lower) {
     // getpid(), not a random suffix: the path has to be stable for the whole
     // process so a fixture's std::remove() between cases still finds the file
     // its own mock wrote, while staying disjoint from every concurrent shard.
-    return "/tmp/calibration_data_" + std::string(1, axis_lower) + "_mock_" +
-           std::to_string(static_cast<long>(::getpid())) + ".csv";
+    return helix::mock::scratch_dir() + "/calibration_data_" + std::string(1, axis_lower) +
+           "_mock_" + std::to_string(static_cast<long>(::getpid())) + ".csv";
 }
 
 void MoonrakerClientMock::remove_shaper_csvs() {
@@ -3420,7 +3676,7 @@ void MoonrakerClientMock::remove_shaper_csvs() {
     std::remove(shaper_csv_path('y').c_str());
 }
 
-json MoonrakerClientMock::resonance_tester_settings() const {
+json MoonrakerClientMock::Impl::resonance_tester_settings() const {
     json rt = {{"min_freq", resonance_min_freq_},
                {"max_freq", resonance_max_freq_},
                {"accel_per_hz", 75.0},
@@ -3436,22 +3692,23 @@ json MoonrakerClientMock::resonance_tester_settings() const {
     return rt;
 }
 
-float MoonrakerClientMock::belt_peak_hz(char path) const {
+float MoonrakerClientMock::Impl::belt_peak_hz(char path) const {
     return belt_peaks_hz_[(path == 'A' || path == 'a') ? 0 : 1];
 }
 
-void MoonrakerClientMock::set_belt_peaks_hz(float a_hz, float b_hz) {
+void MoonrakerClientMock::Impl::set_belt_peaks_hz(float a_hz, float b_hz) {
     belt_peaks_hz_[0] = a_hz;
     belt_peaks_hz_[1] = b_hz;
 }
 
-void MoonrakerClientMock::set_belt_tune_script(char path_letter, std::vector<float> peaks_hz) {
+void MoonrakerClientMock::Impl::set_belt_tune_script(char path_letter,
+                                                     std::vector<float> peaks_hz) {
     const int idx = (path_letter == 'A' || path_letter == 'a') ? 0 : 1;
     belt_script_[idx] = std::move(peaks_hz);
     belt_script_pos_[idx] = 0;
 }
 
-void MoonrakerClientMock::apply_belt_tune_script(const std::string& spec) {
+void MoonrakerClientMock::Impl::apply_belt_tune_script(const std::string& spec) {
     const auto colon = spec.find(':');
     const char letter =
         colon == 1 ? static_cast<char>(std::toupper(static_cast<unsigned char>(spec[0]))) : '\0';
@@ -3482,29 +3739,44 @@ std::string MoonrakerClientMock::belt_csv_path(const std::string& axis_name,
                                                const std::string& name) {
     // PID-scoped for the same reason as shaper_csv_path(): sharded test
     // processes sharing /tmp must not read or delete each other's fixtures.
-    return "/tmp/resonances_" + axis_name + "_" + name + "_mock_" +
+    return helix::mock::scratch_dir() + "/resonances_" + axis_name + "_" + name + "_mock_" +
            std::to_string(static_cast<long>(::getpid())) + ".csv";
 }
 
+namespace {
+
+/// Every belt CSV path this process' mocks wrote and have not yet removed.
+/// remove_belt_csvs() deletes exactly these: scanning /tmp for them costs a
+/// readdir of every entry there, seconds per call on a host whose /tmp holds
+/// hundreds of thousands of files.
+std::mutex& belt_csvs_mutex() {
+    static std::mutex m;
+    return m;
+}
+std::set<std::string>& belt_csvs_written() {
+    static std::set<std::string> paths;
+    return paths;
+}
+
+void note_belt_csv(const std::string& path) {
+    std::lock_guard<std::mutex> lock(belt_csvs_mutex());
+    belt_csvs_written().insert(path);
+}
+
+} // namespace
+
 void MoonrakerClientMock::remove_belt_csvs() {
-    // The axis/name parts come from the G-code, so match the fixed prefix and
-    // this process' PID suffix rather than enumerating paths.
-    const std::string prefix = "resonances_";
-    const std::string suffix = "_mock_" + std::to_string(static_cast<long>(::getpid())) + ".csv";
-    if (DIR* dir = opendir("/tmp")) {
-        while (struct dirent* entry = readdir(dir)) {
-            const std::string file(entry->d_name);
-            if (file.size() > prefix.size() + suffix.size() &&
-                file.compare(0, prefix.size(), prefix) == 0 &&
-                file.compare(file.size() - suffix.size(), suffix.size(), suffix) == 0) {
-                std::remove(("/tmp/" + file).c_str());
-            }
-        }
-        closedir(dir);
+    std::set<std::string> paths;
+    {
+        std::lock_guard<std::mutex> lock(belt_csvs_mutex());
+        paths.swap(belt_csvs_written());
+    }
+    for (const auto& path : paths) {
+        std::remove(path.c_str());
     }
 }
 
-json MoonrakerClientMock::build_input_shaper_config() const {
+json MoonrakerClientMock::Impl::build_input_shaper_config() const {
     char freq_x[16];
     char freq_y[16];
     snprintf(freq_x, sizeof(freq_x), "%.1f", shaper_freq_x_);
@@ -3516,7 +3788,11 @@ json MoonrakerClientMock::build_input_shaper_config() const {
     };
 }
 
-uint32_t MoonrakerClientMock::sweep_line_interval_ms() const {
+uint32_t MoonrakerClientMock::Impl::scaled_interval_ms(int base_ms) const {
+    return static_cast<uint32_t>(std::max(1, sim_speed().shorten_wait_ms(base_ms)));
+}
+
+uint32_t MoonrakerClientMock::Impl::sweep_line_interval_ms() const {
     if (belt_line_interval_ms_ != 0) {
         return belt_line_interval_ms_;
     }
@@ -3524,19 +3800,21 @@ uint32_t MoonrakerClientMock::sweep_line_interval_ms() const {
                                                  1000.0 / std::max(1.0, resonance_hz_per_sec_)))));
 }
 
-helix::calibration::MockSweepResponse MoonrakerClientMock::active_sweep_response() const {
+helix::calibration::MockSweepResponse MoonrakerClientMock::Impl::active_sweep_response() const {
     std::lock_guard<std::mutex> lock(sweep_response_mutex_);
     return sweep_response_;
 }
 
 std::unique_ptr<helix::calibration::IAccelBatchSource>
-MoonrakerClientMock::make_accel_batch_source(const helix::calibration::SweepPlan& plan) const {
+MoonrakerClientMock::Impl::make_accel_batch_source(
+    const helix::calibration::SweepPlan& plan) const {
     return std::make_unique<helix::calibration::MockAccelBatchSource>(plan, active_sweep_response(),
                                                                       get_simulation_speedup());
 }
 
-void MoonrakerClientMock::play_console_lines(std::vector<std::string> lines, uint32_t interval_ms,
-                                             helix::SharedCallback<void()> on_done) {
+void MoonrakerClientMock::Impl::play_console_lines(std::vector<std::string> lines,
+                                                   uint32_t interval_ms,
+                                                   helix::SharedCallback<void()> on_done) {
     std::vector<helix::SharedCallback<void()>> steps;
     steps.reserve(lines.size());
     for (auto& line : lines) {
@@ -3545,11 +3823,11 @@ void MoonrakerClientMock::play_console_lines(std::vector<std::string> lines, uin
     play_console_steps(std::move(steps), interval_ms, std::move(on_done));
 }
 
-void MoonrakerClientMock::play_console_steps(std::vector<helix::SharedCallback<void()>> steps,
-                                             uint32_t interval_ms,
-                                             helix::SharedCallback<void()> on_done) {
+void MoonrakerClientMock::Impl::play_console_steps(std::vector<helix::SharedCallback<void()>> steps,
+                                                   uint32_t interval_ms,
+                                                   helix::SharedCallback<void()> on_done) {
     struct PlaybackState {
-        MoonrakerClientMock* mock;
+        Impl* mock;
         std::vector<helix::SharedCallback<void()>> steps;
         helix::SharedCallback<void()> on_done;
         size_t index;
@@ -3580,7 +3858,7 @@ void MoonrakerClientMock::play_console_steps(std::vector<helix::SharedCallback<v
     calibration_timers_.push_back({timer, [sim] { delete sim; }});
 }
 
-void MoonrakerClientMock::dispatch_shaper_calibrate_response(char axis) {
+void MoonrakerClientMock::Impl::dispatch_shaper_calibrate_response(char axis) {
     char axis_lower = static_cast<char>(std::tolower(static_cast<unsigned char>(axis)));
 
     // Build the whole console transcript up front, then play it back one line
@@ -3685,11 +3963,12 @@ void MoonrakerClientMock::dispatch_shaper_calibrate_response(char axis) {
                      static_cast<char>(std::toupper(static_cast<unsigned char>(axis_lower))));
     };
     if (sweep_lines.empty()) {
-        play_console_lines(std::move(lines), 100, std::move(finish));
+        play_console_lines(std::move(lines), scaled_interval_ms(100), std::move(finish));
     } else {
         play_console_lines(std::move(sweep_lines), sweep_line_interval_ms(),
                            [this, rest = std::move(lines), finish = std::move(finish)]() mutable {
-                               play_console_lines(std::move(rest), 100, std::move(finish));
+                               play_console_lines(std::move(rest), scaled_interval_ms(100),
+                                                  std::move(finish));
                            });
     }
 
@@ -3698,7 +3977,7 @@ void MoonrakerClientMock::dispatch_shaper_calibrate_response(char axis) {
                  axis, min_freq, max_freq);
 }
 
-void MoonrakerClientMock::dispatch_test_resonances_response(const std::string& gcode) {
+void MoonrakerClientMock::Impl::dispatch_test_resonances_response(const std::string& gcode) {
     // AXIS= names a belt diagonal in Klipper's XY-vector form. Path A is
     // 1,-1 and Path B is 1,1, the Voron motor names Shake&Tune uses.
     // Anything else cannot be swept.
@@ -3809,6 +4088,7 @@ void MoonrakerClientMock::dispatch_test_resonances_response(const std::string& g
          max_freq = resonance_max_freq_, write, mode = belt_failure_] {
             if (!final_line.empty()) {
                 if (write) {
+                    note_belt_csv(csv_path);
                     // HELIX_MOCK_BELT_CSV_A/_B replay a real capture for that
                     // path instead of the synthetic curve.
                     const char* replay = std::getenv(path_letter == 'A' ? "HELIX_MOCK_BELT_CSV_A"
@@ -3838,7 +4118,7 @@ void MoonrakerClientMock::dispatch_test_resonances_response(const std::string& g
                  path_letter, sweep_lo, sweep_hi, name);
 }
 
-void MoonrakerClientMock::dispatch_measure_axes_noise_response() {
+void MoonrakerClientMock::Impl::dispatch_measure_axes_noise_response() {
     if (!accelerometer_available_) {
         // Dispatch error response simulating missing accelerometer
         dispatch_gcode_response(
@@ -3857,7 +4137,7 @@ void MoonrakerClientMock::dispatch_measure_axes_noise_response() {
     spdlog::info("[MoonrakerClientMock] Dispatched MEASURE_AXES_NOISE response");
 }
 
-const char* MoonrakerClientMock::print_start_display_message(uint8_t simulated_phase) {
+const char* MoonrakerClientMock::Impl::print_start_display_message(uint8_t simulated_phase) {
     switch (static_cast<SimulatedPrintStartPhase>(simulated_phase)) {
     case SimulatedPrintStartPhase::PRINT_START_MARKER:
     case SimulatedPrintStartPhase::HOMING:
@@ -3881,7 +4161,7 @@ const char* MoonrakerClientMock::print_start_display_message(uint8_t simulated_p
     return "Heating...";
 }
 
-json MoonrakerClientMock::current_display_message() const {
+json MoonrakerClientMock::Impl::current_display_message() const {
     {
         std::lock_guard<std::mutex> lock(display_message_mutex_);
         if (display_message_set_)
@@ -3896,7 +4176,7 @@ json MoonrakerClientMock::current_display_message() const {
     return nullptr;
 }
 
-void MoonrakerClientMock::advance_print_start_simulation() {
+void MoonrakerClientMock::Impl::advance_print_start_simulation() {
     double ext_temp = extruder_temp_.load();
     double ext_target = extruder_target_.load();
     double bed_temp = bed_temp_.load();
@@ -4002,12 +4282,30 @@ void MoonrakerClientMock::advance_print_start_simulation() {
     // This is handled in the simulation loop when temps are stable
 }
 
-// ============================================================================
 // Restart Simulation Helper Methods
-// ============================================================================
 
-void MoonrakerClientMock::trigger_restart(bool is_firmware) {
+void MoonrakerClientMock::Impl::deliver_klippy_notification(const std::string& method) {
+    // Nothing reaches a client whose link is down.
+    if (sim_link_down_) {
+        return;
+    }
+    helix::SharedCallback<void()> on_connected;
+    helix::SharedCallback<void()> on_disconnected;
+    {
+        std::lock_guard<std::mutex> lock(connect_callbacks_mutex_);
+        on_connected = last_on_connected_;
+        on_disconnected = last_on_disconnected_;
+    }
+    dispatch_method_callback(method, json{{"jsonrpc", "2.0"}, {"method", method}});
+    hub_.handle_klippy_notification(method, on_connected, on_disconnected);
+}
+
+void MoonrakerClientMock::Impl::trigger_restart(bool is_firmware) {
+    // Klippy's process goes away, and Moonraker says so before anything else.
+    deliver_klippy_notification("notify_klippy_disconnected");
     klippy_state_.store(KlippyState::STARTUP);
+    motor_confirm_axes_.clear();
+    apply_written_config();
 
     // Clear any active print state
     if (print_phase_.load() != MockPrintPhase::IDLE) {
@@ -4045,13 +4343,21 @@ void MoonrakerClientMock::trigger_restart(bool is_firmware) {
         tool_offsets_ = tool_offsets_saved_;
     }
 
-    // Dispatch klippy state change notification
-    json status = {{"webhooks",
-                    {{"state", "startup"},
-                     {"state_message", is_firmware ? "Firmware restart in progress"
-                                                   : "Klipper restart in progress"}}}};
-    dispatch_status_update(status);
+    // What the running Klipper staged for SAVE_CONFIG lives only in it: a
+    // restart drops everything no SAVE_CONFIG wrote.
+    bool dropped = false;
+    {
+        std::lock_guard<std::mutex> lock(pending_config_mutex_);
+        dropped = !pending_config_items_.empty() || !pending_removed_sections_.empty();
+        pending_config_items_.clear();
+        pending_removed_sections_.clear();
+    }
+    if (dropped) {
+        dispatch_configfile_update();
+    }
 
+    // No status frame while Klippy is down: its subscription went with it, and the
+    // client hears of it again through notify_klippy_ready or its printer.info poll.
     spdlog::info("[MoonrakerClientMock] {} triggered - klippy_state='startup'",
                  is_firmware ? "FIRMWARE_RESTART" : "RESTART");
 
@@ -4088,15 +4394,25 @@ void MoonrakerClientMock::trigger_restart(bool is_firmware) {
                 return;
             }
 
-            klippy_state_.store(KlippyState::READY);
+            const KlippyState outcome = restart_outcome_.load();
+            klippy_state_.store(outcome);
+            const bool ready = outcome == KlippyState::READY;
+            if (ready) {
+                // Moonraker announces a clean start; the frame stands in for the
+                // webhooks state the rediscovery's subscription reply carries.
+                hub_.dispatch_status_update(json{
+                    {"webhooks", {{"state", "ready"}, {"state_message", "Printer is ready"}}}});
+                deliver_klippy_notification("notify_klippy_ready");
+            } else {
+                // A failed start is never announced: the client's printer.info poll
+                // finds it, queued behind the disconnect's SHUTDOWN. The mock has no
+                // health timer, so it takes that poll step itself, which also ends
+                // the poll.
+                hub_.poll_klippy_state();
+            }
 
-            // Dispatch ready notification
-            json ready_status = {
-                {"webhooks", {{"state", "ready"}, {"state_message", "Printer is ready"}}}};
-            dispatch_status_update(ready_status);
-
-            spdlog::info("[MoonrakerClientMock] {} complete - klippy_state='ready'",
-                         is_firmware ? "FIRMWARE_RESTART" : "RESTART");
+            spdlog::info("[MoonrakerClientMock] {} complete - klippy_state='{}'",
+                         is_firmware ? "FIRMWARE_RESTART" : "RESTART", ready ? "ready" : "error");
 
             restart_pending_.store(false);
         });

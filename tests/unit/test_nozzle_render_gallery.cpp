@@ -117,6 +117,7 @@ BBox compute_bbox(const std::vector<uint8_t>& bgra, int32_t w, int32_t h) {
 
 TEST_CASE_METHOD(XMLTestFixture, "Nozzle render gallery writes BMPs for all renderers",
                  "[render-gallery][.]") {
+    // FIXED_TMP_OK: gallery output for a person to look at; a run by hand, never a sweep
     const std::filesystem::path out_dir = "/tmp/nozzle-gallery";
     std::filesystem::create_directories(out_dir);
 

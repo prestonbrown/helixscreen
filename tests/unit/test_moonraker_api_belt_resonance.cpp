@@ -20,6 +20,7 @@
 #include "../lvgl_test_fixture.h"
 #include "../ui_test_utils.h"
 #include "core/update_queue.h"
+#include "mock/moonraker_client_mock_impl.h"
 
 #include <algorithm>
 #include <atomic>
@@ -47,7 +48,7 @@ class BeltApiFixture : public LVGLTestFixture {
         // execute_gcode() halted gate would otherwise reject every command.
         state_.set_klippy_state_sync(helix::KlippyState::READY);
         api_ = std::make_unique<MoonrakerAPI>(mock_client_, state_);
-        mock_client_.set_belt_line_interval_ms(1);
+        mock_client_.impl().set_belt_line_interval_ms(1);
     }
 
     ~BeltApiFixture() {
@@ -90,7 +91,7 @@ TEST_CASE_METHOD(BeltApiFixture, "test_belt_resonance delivers both curves", "[b
     CHECK(last_percent == 100);
     REQUIRE_FALSE(got.xyz.empty());
     auto peak = calibration::find_peak_frequency(got.xyz, 20.0f, got.xyz.back().first);
-    CHECK(peak.frequency == Catch::Approx(mock_client_.belt_peak_hz('A')).margin(1.0f));
+    CHECK(peak.frequency == Catch::Approx(mock_client_.impl().belt_peak_hz('A')).margin(1.0f));
 
     // The mock writes psd_x = psd_y = 0.45 x psd_xyz, each rounded to %.3e.
     REQUIRE(got.in_plane.size() == got.xyz.size());
@@ -163,7 +164,7 @@ TEST_CASE_METHOD(BeltApiFixture, "a sweep without a window sends today's G-code"
 
 TEST_CASE_METHOD(BeltApiFixture, "windowed progress scales against the window", "[belt][api]") {
     // The printer's range runs to 152 Hz, so 104 Hz reads 50% only against the window.
-    mock_client_.set_resonance_sweep_range(88.0, 152.0, 16.0);
+    mock_client_.impl().set_resonance_sweep_range(88.0, 152.0, 16.0);
     std::vector<std::pair<float, int>> seen;
     std::atomic<bool> done{false};
     auto cancel = api_->advanced().test_belt_resonance(
@@ -190,7 +191,7 @@ TEST_CASE_METHOD(BeltApiFixture, "windowed progress scales against the window", 
 TEST_CASE_METHOD(BeltApiFixture, "progress stays clamped when firmware ignores the window",
                  "[belt][api]") {
     // The mock sweeps 5..135 Hz regardless of the window.
-    mock_client_.set_resonance_sweep_range(5.0, 135.0, 130.0);
+    mock_client_.impl().set_resonance_sweep_range(5.0, 135.0, 130.0);
     std::vector<int> percents;
     std::atomic<bool> done{false};
     auto cancel = api_->advanced().test_belt_resonance(
@@ -206,7 +207,7 @@ TEST_CASE_METHOD(BeltApiFixture, "progress stays clamped when firmware ignores t
 }
 
 TEST_CASE_METHOD(BeltApiFixture, "an error line fails the run", "[belt][api]") {
-    mock_client_.set_belt_failure(BeltMockFailure::ERROR);
+    mock_client_.impl().set_belt_failure(BeltMockFailure::ERROR);
     std::atomic<bool> failed{false};
     auto cancel = api_->advanced().test_belt_resonance(
         "1,-1", "helix_belt_a", nullptr,
@@ -224,7 +225,7 @@ TEST_CASE_METHOD(BeltApiFixture, "a stale file from an earlier run is never read
     const auto stale =
         MoonrakerClientMock::belt_csv_path("axis=1.000,-1.000,0.000", "helix_belt_a");
     { std::ofstream(stale) << "freq,psd_x,psd_y,psd_z,psd_xyz\n50.0,1,1,1,3\n"; }
-    mock_client_.set_belt_failure(BeltMockFailure::ERROR);
+    mock_client_.impl().set_belt_failure(BeltMockFailure::ERROR);
     std::atomic<bool> failed{false};
     auto cancel = api_->advanced().test_belt_resonance(
         "1,-1", "helix_belt_a", nullptr,
@@ -236,7 +237,7 @@ TEST_CASE_METHOD(BeltApiFixture, "a stale file from an earlier run is never read
 
 TEST_CASE_METHOD(BeltApiFixture, "missing and multi-chip files become errors", "[belt][api]") {
     auto expect_error_containing = [&](BeltMockFailure f, const char* needle) {
-        mock_client_.set_belt_failure(f);
+        mock_client_.impl().set_belt_failure(f);
         std::atomic<bool> failed{false};
         auto cancel = api_->advanced().test_belt_resonance(
             "1,-1", "helix_belt_a", nullptr,
@@ -299,7 +300,7 @@ TEST_CASE_METHOD(BeltApiFixture, "cancel holds against a line already being disp
 }
 
 TEST_CASE_METHOD(BeltApiFixture, "progress follows the printer's configured range", "[belt][api]") {
-    mock_client_.set_resonance_sweep_range(10.0, 60.0, 2.0);
+    mock_client_.impl().set_resonance_sweep_range(10.0, 60.0, 2.0);
     std::vector<float> freqs;
     std::atomic<bool> done{false};
     auto cancel = api_->advanced().test_belt_resonance(

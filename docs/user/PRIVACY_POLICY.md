@@ -3,7 +3,7 @@
 # HelixScreen Privacy Policy
 
 **Effective date**: July 2026
-**Last updated**: October 2026
+**Last updated**: December 2026
 
 ---
 
@@ -46,15 +46,30 @@ Recorded once per application launch.
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `schema_version` | integer | Event schema version (currently `2`) |
+| `schema_version` | integer | Event schema version (currently `3`) |
 | `event` | string | Always `"session"` |
 | `device_id` | string | Double-hashed anonymous device identifier (64-char hex) |
 | `timestamp` | string | ISO 8601 UTC timestamp (e.g., `"2026-02-08T14:30:00Z"`) |
+| `app_version` | string | HelixScreen version that sent the event |
+| `app_platform` | string | Hardware platform (e.g., `"pi"`, `"mips"`) |
+| `app_board` | string | Printer board, where HelixScreen can tell (e.g., `"ad5x"`) |
+| `boot_id` | string | Random ID generated at each start and never saved, so reports from one run can be told apart from other runs |
 | `app.version` | string | HelixScreen software version (e.g., `"0.99.111"`) |
 | `app.platform` | string | Hardware platform (e.g., `"rpi4"`, `"rpi5"`, `"x86_64"`) |
 | `app.display` | string | Display resolution (e.g., `"800x480"`) |
 | `app.install_source` | string | Channel that installed HelixScreen, one word from a fixed list (e.g., `"kiauh"`, `"curl"`, `"unknown"`) |
 | `app.host_mod` | string | Firmware mod on the printer, one word from a fixed list (e.g., `"forge_x"`, `"none"`) |
+| `app.gcode_render_mode` | string | G-code preview setting, one word from a fixed list (`"auto"`, `"3d"`, `"2d"`, `"thumbnail"`) |
+| `app.gpu_3d_blocked` | boolean | Whether the 3D preview is turned off after a graphics driver crash |
+| `app.gl_renderer` | string | Graphics renderer name with driver and version detail removed (e.g., `"V3D 4.2"`), once a 3D preview has been shown; HelixScreen stores the last value on the device and sends it again on later launches until a new preview replaces it |
+| `app.gl_software` | boolean | Whether that renderer draws on the CPU rather than a GPU |
+| `app.gl_identity_prior_run` | boolean | `true` when the graphics fields were stored by the previous launch rather than measured in this one |
+| `app.gl_driver` | string | Graphics driver name from the renderer string (e.g., `"Panfrost"`) |
+| `app.gl_version` | string | Graphics API and driver version (e.g., `"OpenGL ES 3.1 Mesa 22.3.6"`) |
+| `app.gpu_denylisted` | boolean | Whether the 3D preview was refused on this GPU, because its driver is known to crash with the draws it would make |
+| `host.board_model` | string | Board model from the device tree, set by the board's maker (e.g., `"Xunlong Orange Pi 4 LTS"`); never a serial number |
+| `host.soc` | string | Chip named by the device tree (e.g., `"rockchip,rk3399"`) |
+| `host.gpu_driver` | string | Kernel driver behind the graphics render device (e.g., `"panfrost"`) |
 
 ### 4.2 Print Outcome Events
 
@@ -62,17 +77,26 @@ Recorded when a print job reaches a terminal state (completion, failure, or canc
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `schema_version` | integer | Event schema version (currently `2`) |
+| `schema_version` | integer | Event schema version (currently `3`) |
 | `event` | string | Always `"print_outcome"` |
 | `device_id` | string | Double-hashed anonymous device identifier |
 | `timestamp` | string | ISO 8601 UTC timestamp |
+| `app_version` | string | HelixScreen version that sent the event |
+| `app_platform` | string | Hardware platform (e.g., `"pi"`, `"mips"`) |
+| `app_board` | string | Printer board, where HelixScreen can tell (e.g., `"ad5x"`) |
+| `boot_id` | string | Random ID generated at each start and never saved, so reports from one run can be told apart from other runs |
 | `outcome` | string | `"success"`, `"failure"`, or `"cancelled"` |
 | `duration_sec` | integer | Print duration in seconds |
 | `phases_completed` | integer | Number of print start phases completed (0-10) |
 | `filament_used_mm` | float | Filament consumed in millimeters |
-| `filament_type` | string | Filament material type (e.g., `"PLA"`, `"PETG"`, `"ABS"`) |
-| `nozzle_temp` | integer | Target nozzle temperature in degrees Celsius |
-| `bed_temp` | integer | Target bed temperature in degrees Celsius |
+| `filament_type` | string | Filament material type (e.g., `"PLA"`, `"PETG"`, `"ABS"`); when the file names none, the loaded material's name from HelixScreen's built-in filament database, never a material type you defined or any text you typed |
+| `nozzle_temp` | integer | Highest nozzle target during the print, in degrees Celsius |
+| `bed_temp` | integer | Highest bed target during the print, in degrees Celsius |
+| `progress_pct` | integer | How far the print got, 0 to 100 |
+| `cancel_origin` | string | For a cancelled print, `"in_app"` or `"external"` |
+| `failure_class` | string | For a failed or cancelled print, one value from a fixed list of reasons (see the [Telemetry documentation](TELEMETRY.md)); Klipper's message text is never sent |
+| `cancelled_first_layer` | boolean | For a cancelled print, whether it stopped on its first layer; left out when the layer is unknown |
+| `days_since_coach`, `days_since_pa_tower`, `days_since_calibration` | integer | Whole days since you last ran the First-Layer Coach, a pressure advance tower or guided calibration, up to 31 (31 also means never) |
 
 ### 4.3 Crash Reports
 
@@ -80,15 +104,27 @@ Written to local storage at crash time using async-signal-safe functions. Picked
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `schema_version` | integer | Event schema version (currently `2`) |
+| `schema_version` | integer | Event schema version (currently `3`) |
 | `event` | string | Always `"crash"` |
 | `device_id` | string | Double-hashed anonymous device identifier |
 | `timestamp` | string | ISO 8601 UTC timestamp |
+| `app_version` | string | HelixScreen version at time of crash |
+| `app_platform` | string | Hardware platform (e.g., `"pi"`, `"mips"`) |
+| `app_board` | string | Printer board, where HelixScreen can tell (e.g., `"ad5x"`) |
+| `boot_id` | string | Random ID generated at each start and never saved, so reports from one run can be told apart from other runs |
 | `signal` | integer | POSIX signal number (e.g., `11` for SIGSEGV) |
 | `signal_name` | string | Signal name (e.g., `"SIGSEGV"`, `"SIGABRT"`, `"SIGBUS"`, `"SIGFPE"`) |
-| `app_version` | string | HelixScreen version at time of crash |
 | `uptime_sec` | integer | Application uptime in seconds at time of crash |
+| `recorded_by` | string | `"watchdog"` when HelixScreen's supervisor recorded the crash because the app could not; absent otherwise |
 | `backtrace` | array of strings | Stack frame addresses in hexadecimal |
+| `fault_addr` | string | The memory address the crash was caused by, in hexadecimal |
+| `fault_code` | integer | The operating system's code for the kind of fault (e.g., `1` for an address with nothing mapped) |
+| `fault_code_name` | string | That code's name (e.g., `"SEGV_MAPERR"`) |
+| `reg_pc`, `reg_sp`, `reg_lr`, `reg_bp` | string | The program counter, stack pointer, return address and frame pointer at the crash, as hexadecimal addresses |
+| `load_base` | string | The address HelixScreen's program was loaded at, so the other addresses can be matched to its code |
+| `crash_frame` | string | The first stack frame inside HelixScreen's program, as a hexadecimal distance from `load_base`: a position in the program file, never a memory address or a path. Empty when no frame is inside the program |
+| `memory_map` | array of strings | The program files mapped into HelixScreen's own process (HelixScreen and the system libraries it uses), with their address ranges. Each path is cut to the file name (e.g., `helix-screen`, `libc.so.6`) before sending, so no folder or account name leaves your device |
+| `extra_registers` | object | The values of the processor registers that hold a function's saved state (for example `x19` to `x28` on 64-bit ARM), as hexadecimal numbers. Registers that pass data between functions are never sent, since at a crash they can hold part of a filename or other text |
 
 ### 4.4 Diagnostic and Usage Events
 
@@ -97,17 +133,19 @@ In addition to the three categories above, HelixScreen records the following dia
 | Event | When recorded | What it contains |
 |-------|---------------|------------------|
 | Update events | When the in-app updater runs | Whether an update attempt succeeded or failed, and version/platform context |
-| Memory snapshots | Hourly and at startup | Resident/virtual memory usage and uptime (for leak detection) |
-| Memory warnings | When memory pressure is detected | The same memory-usage figures at the moment of a warning |
+| Memory snapshots | Hourly and at startup | Resident/virtual memory usage and uptime, plus print, connection, Klipper and display-sleep state as small numbers and how many files and threads the app has open (for leak detection) |
+| Memory warnings | When memory pressure is detected | The same memory-usage figures at the moment of a warning; at the warning and critical levels, the names and memory use of the three largest programs, each a name from a fixed list of known programs and printer services, or "other" for any program not on it (never arguments, paths, or a program's own name when it is not on the list) |
 | Hardware profile | Once per session | Detected printer model, kinematics, MCU, extruder/fan counts, capability flags, and Klipper configuration identifiers (see Section 4.5) |
 | Settings snapshot | Once per session | A subset of your preferences (theme, brightness, locale, animations on/off) |
 | Settings changes | Batched over 30 seconds after a change | The name of a changed setting and its old/new value — enumerated category values only, never free text |
-| Panel usage | Every 4 hours and at close | Time spent on and visit counts for each UI panel (no actions or content) |
-| Performance snapshots | Every 4 hours | Frame-render timing percentiles and dropped-frame counts (no user content) |
-| Feature adoption | 5 minutes after startup | Boolean flags for which built-in features have been used |
+| Panel usage | Every 4 hours and at close | Time spent on each screen, how often each dialog opened, visit counts, how many times each pop-up screen or dialog was closed within 3 seconds of opening, for each warning on a fixed list how often it appeared and whether you acted on it, declined it or dismissed it, for the camera view the camera software type, how often a stream started or failed and its frame rate range (no images, addresses or camera names), the number of taps, taps on buttons that were greyed out at the time (by HelixScreen's internal button name), taps that landed on nothing tappable (with the screen size class, the display scale setting and how far the nearest button was, in four ranges; no touch positions), idle-screen time, and counts of feature use from a fixed list (never file, macro or object names, or anything typed), for each listed feature how many whole days after you started sharing usage data you first used it (sent once), with the detected printer model |
+| Performance snapshots | Every 4 hours | Frame-render timing percentiles and dropped-frame counts, and the graphics renderer name once known (no user content) |
 | Connection stability | Every 4 hours and at close | Connect/disconnect counts and total connected time |
 | Print start context | When a print begins | Print source, whether the file has a thumbnail, a bucketed file-size range, and slicer name — never the filename |
-| Error events | When a non-fatal error occurs (rate-limited) | An error category, code, and the operation being attempted |
+| Filament operations | When a multi-material system finishes a load, unload or tool change; successes and repeated failures are sent as counts | The kind of system, the operation, whether it succeeded, failed or was cancelled, a failure reason from a fixed list, a duration range, whether a print was running and how many such operations the event counts; never lane names, spool details or the system's messages |
+| Setup wizard runs | When the setup wizard finishes, and only if you turned telemetry on | Which setup step you reached, whether setup finished, and how long it took. Recorded on your device during setup and sent only if you turn telemetry on; deleted if you do not |
+| Calibration outcomes | When a step of the guided calibration run ends | Which calibration it was, whether it completed, was stopped or failed, a failure reason from a fixed list and a duration range; never the measured results |
+| Error events | When a non-fatal error occurs (rate-limited) | An error category, code, and the operation being attempted; for a frozen screen, also which screen was open, the graphics renderer name, free memory and HelixScreen's count of memory reads from storage |
 
 ### 4.5 Klipper Configuration Identifiers
 
@@ -174,7 +212,7 @@ Under **GDPR Article 11**, because we cannot identify individual data subjects f
 
 ### 7.1 Local Storage
 
-Before transmission, events are stored in a JSON file (`telemetry_queue.json`) in the HelixScreen configuration directory on the device. This file is protected by the device's filesystem permissions.
+Before transmission, events are stored in a JSON file (`telemetry_queue.json`) in the HelixScreen configuration directory on the device. A second file, `telemetry_usage_history.json`, keeps the dates the usage reports are measured from: the day the device first shared usage data, the day each listed feature was first used, and the last day of each listed calibration run. It holds dates only, never times or content, apart from the setup wizard run in progress: the steps reached and when the run started. That record is kept during setup even with telemetry off, so it can be sent if you turn telemetry on at the end, and is deleted if you do not. Both files are protected by the device's filesystem permissions.
 
 ### 7.2 Transmission
 
@@ -202,6 +240,7 @@ On Android, the system backup service can copy HelixScreen's settings to your ow
 |-----------|-----------------|
 | Raw telemetry events | 365 days from receipt |
 | Aggregated/statistical data | Indefinitely (no individual records) |
+| First-seen register: a further one-way hash of each `device_id` with the first and latest day it reported, used only to count new devices | Until the device has not reported for 365 days |
 | Local queue on device | Until transmitted and acknowledged, or until user clears |
 
 After the retention period, raw events are permanently deleted. Aggregated data (e.g., "60% of users are on Raspberry Pi 4", "average print success rate is 92%") is retained indefinitely as it contains no individual device records.
@@ -216,11 +255,12 @@ You may withdraw consent at any time by navigating to **Settings > System > Shar
 
 - No new events are recorded
 - No queued events are transmitted
+- The usage history file (Section 7.1) is deleted
 - The preference is persisted and survives application restarts
 
 ### 9.2 Right to Erasure of Local Data
 
-You may delete all locally queued telemetry events by navigating to **Settings > System > Share Usage Data > View Telemetry Data** and tapping **Clear All Events**. This permanently removes all pending events from your device.
+You may delete all locally queued telemetry events by navigating to **Settings > System > Share Usage Data > View Telemetry Data** and tapping **Clear All Events**. This permanently removes all pending events and the usage history file from your device.
 
 ### 9.3 Server-Side Data and Article 11
 
@@ -264,8 +304,8 @@ We do not sell, rent, or share raw telemetry data with third parties. Aggregated
 
 HelixScreen is open-source software. The complete telemetry implementation is available for public review:
 
-- **Telemetry manager**: `src/system/telemetry_manager.cpp`
-- **Crash handler**: `src/system/crash_handler.cpp`
+- **Telemetry manager**: `src/diagnostics/telemetry_manager.cpp`
+- **Crash handler**: `src/diagnostics/crash_handler.cpp`
 - **Unit tests**: `tests/unit/test_telemetry_manager.cpp`
 - **User documentation**: `docs/user/TELEMETRY.md`
 

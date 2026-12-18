@@ -16,7 +16,9 @@
 #include "gpu_libs.h"
 #include "helix_display_telemetry.h"
 #include "input_device_scanner.h"
+#include "lvgl/src/indev/lv_indev_private.h"
 #include "refresh_timing_env.h"
+#include "render_scale.h"
 #include "touch_calibration.h"
 #include "touch_calibration_wrapper.h"
 
@@ -50,10 +52,12 @@ set ENABLE_OPENGLES in the build, do not edit LV_USE_OPENGLES in lv_conf.h"
 
 // System includes for device access checks and DRM capability detection
 #include <algorithm>
+#include <chrono>
 #include <cstdlib>
 #include <cstring>
 #include <dirent.h>
 #include <fcntl.h>
+#include <functional>
 #include <linux/fb.h>
 #include <linux/input.h>
 #include <linux/kd.h>
@@ -95,7 +99,6 @@ bool drm_device_supports_display(const std::string& device_path) {
         return false;
     }
 
-    // Check for dumb buffer support
     uint64_t has_dumb = 0;
     if (drmGetCap(fd, DRM_CAP_DUMB_BUFFER, &has_dumb) < 0 || !has_dumb) {
         close(fd);
@@ -270,6 +273,16 @@ DisplayBackendDRM::~DisplayBackendDRM() {
     // whose read callback is the wrapper itself.
     pointer_frames_.restore_all();
     helix::uninstall_calibration_wrapper(pointer_, calibration_context_);
+    if (vt_switch_) {
+        // Lets a switch the kernel is waiting on go ahead, then returns the VT to
+        // VT_AUTO. Touches only the terminal: LVGL may already be past saving.
+        vt_switch_->shutdown(helix::VtTerminal::take_pending().release);
+        // The display outlives this backend until lv_deinit(); its callback must not.
+        if (display_ != nullptr && lv_is_initialized()) {
+            lv_display_remove_event_cb_with_user_data(
+                display_, &DisplayBackendDRM::on_flush_finish_after_vt, this);
+        }
+    }
     restore_console();
 }
 
@@ -284,13 +297,11 @@ bool DisplayBackendDRM::is_available() const {
 
     struct stat st;
 
-    // Check if DRM device exists
     if (stat(drm_device_.c_str(), &st) != 0) {
         spdlog::debug("[DRM Backend] DRM device {} not found", drm_device_);
         return false;
     }
 
-    // Check if we can access it
     if (access(drm_device_.c_str(), R_OK | W_OK) != 0) {
         spdlog::debug(
             "[DRM Backend] DRM device {} not accessible (need R/W permissions, check video group)",
@@ -335,7 +346,6 @@ DetectedResolution DisplayBackendDRM::detect_resolution() const {
                 }
             }
 
-            // Use preferred mode if found, otherwise first mode
             drmModeModeInfo* mode = preferred ? preferred : &connector->modes[0];
             result.width = static_cast<int>(mode->hdisplay);
             result.height = static_cast<int>(mode->vdisplay);
@@ -483,9 +493,9 @@ lv_display_t* DisplayBackendDRM::create_display(int width, int height) {
     // HELIX_EGL_XRGB=0 switches the display to ARGB8888. There the fragment shader multiplies
     // RGB by the alpha byte, so LVGL must maintain it as a real alpha or every pixel it did not
     // make fully opaque loses its colour. Same defect the AD5M hit through its LCD controller
-    // (see DisplayBackendFbdev::init), reached here through a different consumer. An XRGB8888
-    // image or canvas drawn into the ARGB8888 display is copied byte for byte, so its X byte
-    // arrives as alpha too.
+    // (see DisplayBackendFbdev::create_display), reached here through a different consumer. An
+    // XRGB8888 image or canvas drawn into the ARGB8888 display is copied byte for byte, so
+    // its X byte arrives as alpha too.
     if (lv_display_get_color_format(display_) == LV_COLOR_FORMAT_XRGB8888) {
         if (helix::egl_xrgb_from_env()) {
             spdlog::info("[DRM Backend] Color format stays XRGB8888 on the EGL path, X byte "
@@ -547,12 +557,45 @@ lv_display_t* DisplayBackendDRM::create_display(int width, int height) {
         spdlog::info("[DRM Backend] DRM display active (dumb buffers, CPU rendering)");
     }
 
+    // Every VT call names this VT, so a later switch never redirects them.
+    startup_vt_ = helix::foreground_vt();
     suppress_console();
 
     screen_width_ = lv_display_get_horizontal_resolution(display_);
     screen_height_ = lv_display_get_vertical_resolution(display_);
+    apply_render_scale();
+    panel_width_ = lv_display_get_horizontal_resolution(display_);
+    panel_height_ = lv_display_get_vertical_resolution(display_);
 
     return display_;
+}
+
+void DisplayBackendDRM::apply_render_scale() {
+    const float scale = requested_render_scale();
+    if (scale <= 1.0f) {
+        return;
+    }
+#if LV_LINUX_DRM_USE_EGL
+    spdlog::warn("[DRM Backend] Render scale {:.2f} ignored: the EGL path draws at the mode's "
+                 "size",
+                 scale);
+#else
+    const int logical_w = helix_render_logical_size(screen_width_, scale);
+    const int logical_h = helix_render_logical_size(screen_height_, scale);
+    lv_linux_drm_set_render_scale(display_, logical_w, logical_h);
+    const int display_w = lv_display_get_horizontal_resolution(display_);
+    const int display_h = lv_display_get_vertical_resolution(display_);
+    if (display_w == screen_width_ && display_h == screen_height_) {
+        spdlog::warn("[DRM Backend] Render scale {:.2f} refused by the driver (its log says "
+                     "why); drawing at {}x{}",
+                     scale, screen_width_, screen_height_);
+        return;
+    }
+    set_applied_render_scale(scale);
+    spdlog::info("[DRM Backend] Render scale {:.2f}: LVGL draws {}x{}, upscaled to the {}x{} "
+                 "mode on each frame",
+                 scale, display_w, display_h, screen_width_, screen_height_);
+#endif
 }
 
 void DisplayBackendDRM::request_full_upload() {
@@ -565,30 +608,42 @@ void DisplayBackendDRM::request_full_upload() {
 
 lv_indev_t* DisplayBackendDRM::create_input_pointer() {
     open_pointer_devices();
-    return hook_pointer_devices();
+    return hook_pointer_devices(false);
 }
 
 lv_indev_t* DisplayBackendDRM::reopen_input_pointer() {
     if (pointer_ == nullptr) {
-        // The calibration wrapper went with the deleted device.
+        // The calibration wrapper went with the deleted device, and so did its driver read.
         calibration_wrapper_installed_ = false;
+        pointer_read_ = {};
         open_touch_device(true);
         if (pointer_ == nullptr) {
             return nullptr;
         }
         spdlog::info("[DRM Backend] Touch device reopened on {}", pointer_path_);
     }
-    return hook_pointer_devices();
+    return hook_pointer_devices(true);
 }
 
-lv_indev_t* DisplayBackendDRM::hook_pointer_devices() {
+lv_indev_t* DisplayBackendDRM::hook_pointer_devices(bool reopening) {
+    // Before any wrapper goes on, so a drain reads the driver alone.
+    note_driver_read(pointer_read_, pointer_);
+    note_driver_read(mouse_read_, mouse_);
+
     // The calibration wrapper places its affine on a panel-space sample, so it
     // has to sit beneath the pointer frame hook. Device opening installs it for a
     // discovered touch panel; every other path installs it here, a passthrough
-    // until a valid calibration is set.
+    // until a valid calibration is set. A reopened device keeps the calibration
+    // live when the old one dropped.
     if (pointer_ != nullptr && !calibration_wrapper_installed_) {
-        helix::install_calibration_wrapper(pointer_, calibration_context_, calibration_,
-                                           screen_width_, screen_height_);
+        if (reopening) {
+            helix::reinstall_calibration_wrapper(pointer_, calibration_context_, calibration_,
+                                                 panel_width_, panel_height_,
+                                                 applied_render_scale());
+        } else {
+            helix::install_calibration_wrapper(pointer_, calibration_context_, calibration_,
+                                               panel_width_, panel_height_, applied_render_scale());
+        }
         calibration_wrapper_installed_ = true;
     }
 
@@ -633,29 +688,18 @@ bool DisplayBackendDRM::open_touch_device(bool reopening) {
     // A reopen retries every second while the device is away; only its success is news.
     const auto announce = reopening ? spdlog::level::debug : spdlog::level::info;
 
-    std::string device_override;
-
-    // Priority 1: Environment variable override (for debugging/testing)
-    const char* env_device = std::getenv("HELIX_TOUCH_DEVICE");
-    if (env_device && env_device[0] != '\0') {
-        device_override = env_device;
-        spdlog::log(announce, "[DRM Backend] Using touch device from HELIX_TOUCH_DEVICE: {}",
+    // Priority 1 and 2: HELIX_TOUCH_DEVICE (for debugging/testing), then the config file
+    const helix::input::TouchDeviceOverride touch_override = helix::input::touch_device_override();
+    const std::string& device_override = touch_override.path;
+    if (!device_override.empty()) {
+        spdlog::log(announce, "[DRM Backend] Using touch device from {}: {}", touch_override.source,
                     device_override);
-    }
-
-    // Priority 2: Config file override
-    if (device_override.empty()) {
-        helix::Config* cfg = helix::Config::get_instance();
-        device_override = cfg->get<std::string>("/input/touch_device", "");
-        if (!device_override.empty()) {
-            spdlog::log(announce, "[DRM Backend] Using touch device from config: {}",
-                        device_override);
-        }
     }
 
     // While a re-enumerating device is away its node is missing; trying to open
     // it would log a driver error every retry.
-    if (reopening && !device_override.empty() && access(device_override.c_str(), F_OK) != 0) {
+    if (reopening && !device_override.empty() &&
+        !helix::input::find_touch_reopen_path(device_override)) {
         return true;
     }
 
@@ -672,7 +716,7 @@ bool DisplayBackendDRM::open_touch_device(bool reopening) {
         }
 #endif
         // Try evdev as fallback for the specified device
-        pointer_ = lv_evdev_create(LV_INDEV_TYPE_POINTER, device_override.c_str());
+        pointer_ = input_wake_sources_.open_evdev(LV_INDEV_TYPE_POINTER, device_override.c_str());
         if (pointer_ != nullptr) {
             pointer_is_evdev_ = true;
             pointer_path_ = device_override;
@@ -699,14 +743,13 @@ bool DisplayBackendDRM::open_touch_device(bool reopening) {
         touch_path = found;
         if (found) {
             spdlog::info("[DRM Backend] Found touch device: {}", found);
-            pointer_ = lv_evdev_create(LV_INDEV_TYPE_POINTER, found);
+            pointer_ = input_wake_sources_.open_evdev(LV_INDEV_TYPE_POINTER, found);
             if (pointer_ != nullptr) {
                 pointer_is_evdev_ = true;
                 spdlog::info("[DRM Backend] Evdev touch device created on {} (multi-touch enabled)",
                              found);
                 configure_touch_gestures(pointer_);
             } else {
-                // Fall back to libinput if evdev fails
                 pointer_ = lv_libinput_create(LV_INDEV_TYPE_POINTER, found);
                 if (pointer_ != nullptr) {
                     spdlog::info("[DRM Backend] Libinput touch device created on {}", found);
@@ -722,7 +765,7 @@ bool DisplayBackendDRM::open_touch_device(bool reopening) {
             touch_path = scanned_touch->path.c_str();
             spdlog::info("[DRM Backend] Found touch device via evdev scan: {} ({})",
                          scanned_touch->path, scanned_touch->name);
-            pointer_ = lv_evdev_create(LV_INDEV_TYPE_POINTER, touch_path);
+            pointer_ = input_wake_sources_.open_evdev(LV_INDEV_TYPE_POINTER, touch_path);
             if (pointer_ != nullptr) {
                 pointer_is_evdev_ = true;
                 spdlog::info("[DRM Backend] Evdev touch device created on {}", scanned_touch->path);
@@ -731,7 +774,7 @@ bool DisplayBackendDRM::open_touch_device(bool reopening) {
         }
     }
 
-    // --- Touch calibration detection ---
+    // Touch calibration detection
     if (pointer_ && touch_path) {
         pointer_path_ = touch_path;
         // Parse event number from path like "/dev/input/event0"
@@ -753,10 +796,11 @@ bool DisplayBackendDRM::open_touch_device(bool reopening) {
             // Query the touch controller's ABS range and propagate it into LVGL's
             // internal calibration. This runs unconditionally (not gated on
             // needs_calibration_) because MT-only digitizers report zero range for
-            // the legacy ABS_X/ABS_Y axes — LVGL's evdev driver derives its scaling
-            // ONLY from those, so without the MT-fallback range it does passthrough
-            // and raw 0..max coords flow unscaled (touch lands only top-left). The
-            // fbdev backend already does this (#943/#986); the DRM backend did not.
+            // the legacy ABS_X/ABS_Y axes: without a usable range lv_evdev skips
+            // scaling and raw 0..max coords flow unscaled (touch lands only
+            // top-left). lv_evdev runs its own MT fallback on open
+            // (lvgl-evdev-protocol-a.patch); this programs the range explicitly as
+            // well. The fbdev backend applies the same fallback (#943, #986).
             struct input_absinfo abs_x = {}, abs_y = {};
             bool got_range = false;
             // Hoisted so the touch diagnostics below can record whether the
@@ -830,20 +874,17 @@ bool DisplayBackendDRM::open_touch_device(bool reopening) {
                 }
             }
 
-            // #943 diagnostic: our explicit lv_evdev_set_calibration call was
-            // skipped (only the MT-fallback and env-override paths make it),
-            // but the panel is known to mismatch the digitizer. Coordinates
-            // still flow coarse-SCALED, not raw: lv_evdev performs its own
-            // EVIOCGABS query on open (legacy ABS_X/Y first, then MT fallback
-            // — lv_evdev.c), and this warning can only fire when that same
-            // query returned a usable range here. The 0.99.114 wording claimed
-            // "UNSCALED / only top-left registers", which sent diagnosis down
-            // the wrong path: bundle N4ZN3YY2 shows this device booting with
-            // scaling active and captures compressed 0.57/0.49 — the real
-            // hazard is a controller that over-reports its emitted range
-            // (taps compress toward the top-left UNTIL calibrated; the
-            // calibration span-check logs the captured/target ratio). Keep it
-            // loud and grep-able either way.
+            // #943 diagnostic: our explicit lv_evdev_set_calibration call is
+            // skipped here (only the MT-fallback and env-override paths make
+            // it), but the panel is known to mismatch the digitizer.
+            // Coordinates still flow coarse-SCALED, not raw: lv_evdev performs
+            // its own EVIOCGABS query on open (legacy ABS_X/Y first, then MT
+            // fallback, lv_evdev.c), and this warning can only fire when that
+            // same query returned a usable range here. The hazard is a
+            // controller that over-reports its emitted range: taps compress
+            // toward the top-left until calibrated, and the calibration
+            // span-check logs the captured/target ratio. Keep it loud and
+            // grep-able either way.
             bool abs_mismatch =
                 got_range && helix::has_abs_display_mismatch(abs_x.maximum, abs_y.maximum,
                                                              screen_width_, screen_height_);
@@ -874,15 +915,14 @@ bool DisplayBackendDRM::open_touch_device(bool reopening) {
                                               "drm_abs_mismatch_evdev_self_scaling");
             }
 
-            // Touch axis / range overrides via environment (parity with the fbdev
-            // backend, which has had these; the DRM backend did not — #943). These
-            // override the kernel-reported EVIOCGABS range, which some controllers
-            // over-report: the digitizer advertises a wider ABS range than it
-            // actually emits, so the auto-installed coarse scale over-divides and
-            // taps collapse into a fraction of the panel (Qidi Q2 class — the
-            // "captured/target ratio < 1.0" symptom from the span-check log).
-            // Setting the true emitted range here restores 1:1 mapping. To invert
-            // an axis, swap min/max (e.g. MIN_Y=3200 MAX_Y=900).
+            // Touch axis / range overrides via environment, the same as the fbdev
+            // backend (#943). These override the kernel-reported EVIOCGABS range,
+            // which some controllers over-report: the digitizer advertises a wider
+            // ABS range than it actually emits, so the auto-installed coarse scale
+            // over-divides and taps collapse into a fraction of the panel (Qidi Q2
+            // class: the "captured/target ratio < 1.0" symptom from the span-check
+            // log). Setting the true emitted range here restores 1:1 mapping. To
+            // invert an axis, swap min/max (e.g. MIN_Y=3200 MAX_Y=900).
             const char* swap_axes = std::getenv("HELIX_TOUCH_SWAP_AXES");
             if (helix::env_truthy(swap_axes)) {
                 if (pointer_is_evdev_) {
@@ -918,9 +958,9 @@ bool DisplayBackendDRM::open_touch_device(bool reopening) {
 
             // Which ABS range wins, loudest first: an explicit environment
             // override, then the range a three-point calibration solved for, then
-            // whatever the kernel (or the MT fallback above) declared. Only the
-            // last of those existed before #1259/#1276, so a device that has never
-            // been calibrated takes exactly the path it always did.
+            // whatever the kernel (or the MT fallback above) declared. A device that
+            // has never been calibrated has no stored range, so it runs on the
+            // declared one (#1259, #1276).
             const bool env_range_override = env_min_x && env_max_x && env_min_y && env_max_y;
             const bool env_swap_override = swap_axes != nullptr;
             const helix::TouchRangeSettings stored_range =
@@ -958,14 +998,14 @@ bool DisplayBackendDRM::open_touch_device(bool reopening) {
                 spdlog::info("[DRM Backend] Touch range source: kernel/MT-declared ABS range");
             }
 
-            // Load stored calibration.
             calibration_ = helix::load_touch_calibration();
 
-            // Post-#943-fix upgrade: a stored affine on a non-resistive panel whose
-            // ABS range mismatches the display was computed in the wrong (unscaled)
-            // coordinate space — those panels now ride on evdev's linear scaling
-            // above. The v17→v18 migration set recheck_pending; decide here, where
-            // the device's resistive nature and live ABS range are known.
+            // An affine solved while MT-only digitizers got no evdev linear scaling
+            // (#943) lives in unscaled coordinates. On a non-resistive panel whose
+            // ABS range mismatches the display it fights the scaling applied above,
+            // so it is dropped. The v17 to v18 config migration sets recheck_pending
+            // for that; decide it here, where the device's resistive nature and live
+            // ABS range are known.
             helix::Config* cfg = helix::Config::get_instance();
             bool recheck_pending = cfg->get<bool>("/input/calibration/recheck_pending", false);
             bool changed = false;
@@ -994,7 +1034,7 @@ bool DisplayBackendDRM::open_touch_device(bool reopening) {
             // affine calibration". It must NOT be cleared just because a valid
             // calibration is already loaded — needs_touch_calibration() also gates the
             // manual Settings "Touch Calibration" button (visibility + click), so
-            // clearing it left the button dead on any already-calibrated device
+            // clearing it leaves the button dead on any already-calibrated device
             // (prestonbrown/helixscreen#943, prestonbrown/helixscreen#986). The boot
             // wizard does NOT re-fire on calibrated devices because its own gate
             // (WizardTouchCalibrationStep) independently skips when
@@ -1017,8 +1057,19 @@ bool DisplayBackendDRM::open_touch_device(bool reopening) {
                 };
             }
 
-            helix::install_calibration_wrapper(pointer_, calibration_context_, calibration_,
-                                               screen_width_, screen_height_);
+            note_driver_read(pointer_read_, pointer_);
+
+            // A reopened device keeps the calibration live when the old one dropped,
+            // a capture's disabled affine included.
+            if (reopening) {
+                helix::reinstall_calibration_wrapper(pointer_, calibration_context_, calibration_,
+                                                     panel_width_, panel_height_,
+                                                     applied_render_scale());
+            } else {
+                helix::install_calibration_wrapper(pointer_, calibration_context_, calibration_,
+                                                   panel_width_, panel_height_,
+                                                   applied_render_scale());
+            }
             calibration_wrapper_installed_ = true;
 
             // Record the pipeline exactly as programmed above, so a debug bundle
@@ -1107,27 +1158,17 @@ bool DisplayBackendDRM::open_touch_device(bool reopening) {
     }
 #endif
 
+    // No guess at a bare event node: the first one is often a power key or a
+    // GPIO button, and holding it as the pointer hides a touch panel that
+    // enumerates later. DisplayManager waits for the panel instead.
     if (!pointer_) {
-        // Fallback to evdev on common device paths
-        spdlog::warn("[DRM Backend] Libinput auto-detection failed, trying evdev fallback");
-
-        // Try event1 first (common for touchscreens on Pi)
-        const char* fallback_devices[] = {"/dev/input/event1", "/dev/input/event0"};
-        for (const char* dev : fallback_devices) {
-            pointer_ = lv_evdev_create(LV_INDEV_TYPE_POINTER, dev);
-            if (pointer_ != nullptr) {
-                pointer_path_ = dev;
-                spdlog::info("[DRM Backend] Evdev pointer device created on {}", dev);
-                configure_touch_gestures(pointer_);
-                break;
-            }
-        }
+        spdlog::warn("[DRM Backend] No touch device found");
     }
     return false;
 }
 
 void DisplayBackendDRM::open_mouse_device() {
-    // --- Mouse detection (independent of touch) ---
+    // Mouse detection (independent of touch)
     // A USB HID mouse can coexist with the touchscreen as a separate input device.
     std::string mouse_override;
     const char* env_mouse = std::getenv("HELIX_MOUSE_DEVICE");
@@ -1138,7 +1179,7 @@ void DisplayBackendDRM::open_mouse_device() {
     }
 
     if (!mouse_override.empty()) {
-        mouse_ = lv_evdev_create(LV_INDEV_TYPE_POINTER, mouse_override.c_str());
+        mouse_ = input_wake_sources_.open_evdev(LV_INDEV_TYPE_POINTER, mouse_override.c_str());
         if (mouse_) {
             mouse_path_ = mouse_override;
             spdlog::info("[DRM Backend] Mouse created on {} (env override)", mouse_override);
@@ -1154,7 +1195,7 @@ void DisplayBackendDRM::open_mouse_device() {
         // excludes touchscreens (ABS_X+ABS_Y).
         auto mouse_dev = helix::input::find_mouse_device();
         if (mouse_dev) {
-            mouse_ = lv_evdev_create(LV_INDEV_TYPE_POINTER, mouse_dev->path.c_str());
+            mouse_ = input_wake_sources_.open_evdev(LV_INDEV_TYPE_POINTER, mouse_dev->path.c_str());
             if (mouse_) {
                 mouse_path_ = mouse_dev->path;
                 spdlog::info("[DRM Backend] Mouse created on {} via evdev ({})", mouse_dev->path,
@@ -1181,6 +1222,12 @@ void DisplayBackendDRM::open_mouse_device() {
 }
 
 lv_indev_t* DisplayBackendDRM::create_input_keyboard() {
+    keyboard_ = open_keyboard_device();
+    note_driver_read(keyboard_read_, keyboard_);
+    return keyboard_;
+}
+
+lv_indev_t* DisplayBackendDRM::open_keyboard_device() {
     // Priority 1: Environment variable override
     const char* env_device = std::getenv("HELIX_KEYBOARD_DEVICE");
     if (env_device && env_device[0] != '\0') {
@@ -1194,7 +1241,7 @@ lv_indev_t* DisplayBackendDRM::create_input_keyboard() {
         }
 #endif
         // Try evdev fallback
-        keyboard_ = lv_evdev_create(LV_INDEV_TYPE_KEYPAD, env_device);
+        keyboard_ = input_wake_sources_.open_evdev(LV_INDEV_TYPE_KEYPAD, env_device);
         if (keyboard_) {
             spdlog::info("[DRM Backend] Evdev keyboard created on {} (env override)", env_device);
             return keyboard_;
@@ -1206,7 +1253,7 @@ lv_indev_t* DisplayBackendDRM::create_input_keyboard() {
     // corruption bugs in _reset_scanned_devices — see issue #648)
     auto kb_dev = helix::input::find_keyboard_device();
     if (kb_dev) {
-        keyboard_ = lv_evdev_create(LV_INDEV_TYPE_KEYPAD, kb_dev->path.c_str());
+        keyboard_ = input_wake_sources_.open_evdev(LV_INDEV_TYPE_KEYPAD, kb_dev->path.c_str());
         if (keyboard_) {
             spdlog::info("[DRM Backend] Keyboard created on {} via evdev ({})", kb_dev->path,
                          kb_dev->name);
@@ -1246,16 +1293,17 @@ void DisplayBackendDRM::set_display_rotation(lv_display_t* disp, lv_display_rota
         break;
     }
 
-    // Query plane capabilities and choose the cheapest available strategy.
+    // Plane capabilities are queried and the cheapest available strategy chosen.
     // EGL rotates the completed display texture in its OpenGL ES presentation
-    // pass, so it does not need the plane's rotation property.
+    // pass, so it does not need the plane's rotation property (the plane entry
+    // points compile only under the dumb-buffer driver).
+    constexpr bool kEglPresentation = LV_LINUX_DRM_USE_EGL != 0;
 #if LV_LINUX_DRM_USE_EGL
-    uint64_t supported_mask = 0;
+    const uint64_t supported_mask = 0;
 #else
-    uint64_t supported_mask = lv_linux_drm_get_plane_rotation_mask(disp);
+    const uint64_t supported_mask = lv_linux_drm_get_plane_rotation_mask(disp);
 #endif
-    auto strategy =
-        choose_drm_rotation_strategy(drm_rot, supported_mask, LV_LINUX_DRM_USE_EGL != 0);
+    auto strategy = choose_drm_rotation_strategy(drm_rot, supported_mask, kEglPresentation);
 
     if (drm_rotation_needs_full_render(strategy)) {
         lv_display_set_render_mode(disp, LV_DISPLAY_RENDER_MODE_FULL);
@@ -1271,14 +1319,16 @@ void DisplayBackendDRM::set_display_rotation(lv_display_t* disp, lv_display_rota
     }
 
     // Only the plane path leaves a non-zero angle here: on every other path
-    // LVGL carries the rotation and transforms pointer input itself.
+    // (GPU included) LVGL carries the rotation and transforms pointer input itself.
     plane_rotation_degrees_ = 0;
     if (strategy == DrmRotationStrategy::HARDWARE) {
 #if !LV_LINUX_DRM_USE_EGL
         lv_linux_drm_set_rotation(disp, drm_rot);
         plane_rotation_degrees_ = static_cast<int>(rot) * 90;
-        panel_w_ = phys_w;
-        panel_h_ = phys_h;
+        // Touch turns in the panel LVGL lays out on, which a render scale shrinks.
+        const bool scaled = applied_render_scale() > 1.0f;
+        panel_w_ = helix::touch_panel_extent(scaled, panel_width_, phys_w);
+        panel_h_ = helix::touch_panel_extent(scaled, panel_height_, phys_h);
         spdlog::info("[DRM Backend] Plane rotation {}° (LVGL left unrotated, touch follows)",
                      plane_rotation_degrees_);
 #endif
@@ -1322,14 +1372,12 @@ bool DisplayBackendDRM::supports_hardware_rotation(lv_display_rotation_t rot) co
     }
 
 #if LV_LINUX_DRM_USE_EGL
-    // The OpenGL ES presentation pass rotates the completed display texture,
-    // including 90°/270°, without depending on a KMS plane rotation property.
     return choose_drm_rotation_strategy(drm_rot, 0, true) == DrmRotationStrategy::GPU;
 #else
     if (!plane_may_own_rotation() || display_ == nullptr) {
         return false;
     }
-    uint64_t supported_mask =
+    const uint64_t supported_mask =
         lv_linux_drm_get_plane_rotation_mask(const_cast<lv_display_t*>(display_));
     return choose_drm_rotation_strategy(drm_rot, supported_mask) == DrmRotationStrategy::HARDWARE;
 #endif
@@ -1344,7 +1392,6 @@ bool DisplayBackendDRM::clear_framebuffer(uint32_t color) {
         return false;
     }
 
-    // Get variable screen info
     struct fb_var_screeninfo vinfo;
     if (ioctl(fd, FBIOGET_VSCREENINFO, &vinfo) < 0) {
         spdlog::warn("[DRM Backend] Cannot get vscreeninfo from /dev/fb0");
@@ -1352,7 +1399,6 @@ bool DisplayBackendDRM::clear_framebuffer(uint32_t color) {
         return false;
     }
 
-    // Get fixed screen info
     struct fb_fix_screeninfo finfo;
     if (ioctl(fd, FBIOGET_FSCREENINFO, &finfo) < 0) {
         spdlog::warn("[DRM Backend] Cannot get fscreeninfo from /dev/fb0");
@@ -1360,10 +1406,8 @@ bool DisplayBackendDRM::clear_framebuffer(uint32_t color) {
         return false;
     }
 
-    // Calculate framebuffer size
     size_t screensize = finfo.smem_len;
 
-    // Map framebuffer to memory
     void* fbp = mmap(nullptr, screensize, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
     if (fbp == MAP_FAILED) {
         spdlog::warn("[DRM Backend] Cannot mmap /dev/fb0 for clearing");
@@ -1381,13 +1425,15 @@ bool DisplayBackendDRM::clear_framebuffer(uint32_t color) {
     return true;
 }
 
-// ============================================================================
 // Real panel power-off via DRM connector DPMS (#1049)
-// ============================================================================
 
 bool DisplayBackendDRM::set_connector_dpms(bool on) {
     if (!display_) {
         spdlog::debug("[DRM Backend] DPMS: no display");
+        return false;
+    }
+    if (!owns_screen()) {
+        spdlog::debug("[DRM Backend] DPMS: another VT owns the screen");
         return false;
     }
 
@@ -1558,18 +1604,24 @@ void DisplayBackendDRM::suppress_console() {
     //
     // Use O_WRONLY: under systemd with SupplementaryGroups=tty, the tty group
     // only has write permission (crw--w----). O_RDWR fails with EACCES.
-    static const char* tty_paths[] = {"/dev/tty0", "/dev/tty1", "/dev/tty", nullptr};
+    std::vector<std::string> tty_paths;
+    if (startup_vt_ > 0) {
+        tty_paths.push_back(helix::vt_device_path(startup_vt_));
+    }
+    for (const char* fallback : {"/dev/tty0", "/dev/tty1", "/dev/tty"}) {
+        tty_paths.emplace_back(fallback);
+    }
 
-    for (int i = 0; tty_paths[i] != nullptr; ++i) {
-        tty_fd_ = open(tty_paths[i], O_WRONLY | O_CLOEXEC);
+    for (const std::string& path : tty_paths) {
+        tty_fd_ = open(path.c_str(), O_WRONLY | O_CLOEXEC);
         if (tty_fd_ >= 0) {
             if (ioctl(tty_fd_, KDSETMODE, KD_GRAPHICS) == 0) {
                 spdlog::info("[DRM Backend] Console suppressed via KDSETMODE KD_GRAPHICS on {}",
-                             tty_paths[i]);
+                             path);
+                helix::publish_graphics_console_fd(tty_fd_);
                 return;
             }
-            spdlog::debug("[DRM Backend] KDSETMODE failed on {}: {}", tty_paths[i],
-                          strerror(errno));
+            spdlog::debug("[DRM Backend] KDSETMODE failed on {}: {}", path, strerror(errno));
             close(tty_fd_);
             tty_fd_ = -1;
         }
@@ -1580,6 +1632,7 @@ void DisplayBackendDRM::suppress_console() {
 
 void DisplayBackendDRM::restore_console() {
     if (tty_fd_ >= 0) {
+        helix::publish_graphics_console_fd(-1);
         if (ioctl(tty_fd_, KDSETMODE, KD_TEXT) != 0) {
             spdlog::warn("[DRM Backend] KDSETMODE KD_TEXT failed: {}", strerror(errno));
         }
@@ -1598,8 +1651,8 @@ bool DisplayBackendDRM::set_calibration(const helix::TouchCalibration& cal) {
     calibration_ = cal;
     // Update the owned context directly — calibrated_read_cb reads this same
     // member. Never round-trip through lv_indev_get_user_data(pointer_): that
-    // slot can be stale or corrupted (bundle LG9X482B held XML string bytes),
-    // and writing cal through a non-null garbage pointer faults.
+    // slot can be stale or corrupted (it has held XML string bytes), and writing
+    // cal through a non-null garbage pointer faults.
     calibration_context_.calibration = cal;
 
     // Never installs the wrapper: installing it now would put it above the
@@ -1615,7 +1668,7 @@ bool DisplayBackendDRM::set_calibration(const helix::TouchCalibration& cal) {
 void DisplayBackendDRM::disable_affine_calibration() {
     // Operate on the owned member, not lv_indev_get_user_data(pointer_): the
     // indev's user_data can be stale/corrupted and slip past an "if (ctx)" guard
-    // as a non-null garbage pointer, faulting on the write (bundle LG9X482B).
+    // as a non-null garbage pointer, faulting on the write.
     calibration_context_.calibration.valid = false;
     spdlog::debug("[DRM Backend] Affine calibration disabled for recalibration");
 }
@@ -1651,6 +1704,209 @@ void DisplayBackendDRM::clear_calibration() {
     calibration_ = helix::TouchCalibration{};
     calibration_context_.calibration = calibration_;
     spdlog::info("[DRM Backend] Stored calibration cleared — device is uncalibrated");
+}
+
+// VT switching (#955)
+
+namespace helix {
+namespace {
+
+/// VtSwitchOps over the VT terminal and the backend's display half.
+class DrmVtSwitchOps final : public VtSwitchOps {
+  public:
+    struct Display {
+        std::function<void()> suspend;
+        std::function<bool()> drop_master;
+        std::function<bool()> set_master;
+        std::function<void()> resume;
+    };
+
+    DrmVtSwitchOps(VtTerminal& terminal, VtTerminal::WakeFn wake, Display display)
+        : terminal_(terminal), wake_(wake), display_(std::move(display)) {}
+
+    bool enter_process_mode() override {
+        return terminal_.enter_process_mode(wake_);
+    }
+    void restore_auto_mode() override {
+        terminal_.restore_auto_mode();
+    }
+    void allow_release() override {
+        terminal_.allow_release();
+    }
+    void ack_acquire() override {
+        terminal_.ack_acquire();
+    }
+    void suspend_display() override {
+        display_.suspend();
+    }
+    bool drop_master() override {
+        return display_.drop_master();
+    }
+    bool set_master() override {
+        return display_.set_master();
+    }
+    void resume_display() override {
+        display_.resume();
+    }
+
+  private:
+    VtTerminal& terminal_;
+    VtTerminal::WakeFn wake_;
+    Display display_;
+};
+
+} // namespace
+} // namespace helix
+
+namespace {
+
+constexpr int kMaxDrainReads = 512;
+
+bool indev_is_live(const lv_indev_t* indev) {
+    for (lv_indev_t* i = lv_indev_get_next(nullptr); i != nullptr; i = lv_indev_get_next(i)) {
+        if (i == indev) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// Milliseconds since start, with a fraction: a flip wait is often under 1 ms.
+double elapsed_ms(std::chrono::steady_clock::time_point start) {
+    return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start)
+        .count();
+}
+
+} // namespace
+
+void DisplayBackendDRM::enable_vt_switching(void (*wake)() noexcept) {
+    if (vt_switch_ || display_ == nullptr) {
+        return;
+    }
+    auto terminal = std::make_unique<helix::VtTerminal>();
+    if (!terminal->open(startup_vt_)) {
+        return;
+    }
+    vt_terminal_ = std::move(terminal);
+    vt_ops_ = std::make_unique<helix::DrmVtSwitchOps>(
+        *vt_terminal_, wake,
+        helix::DrmVtSwitchOps::Display{
+            [this] { suspend_for_vt_switch(); }, [this] { return drop_drm_master(); },
+            [this] { return set_drm_master(); }, [this] { resume_after_vt_switch(); }});
+    vt_switch_ = std::make_unique<helix::VtSwitchController>(*vt_ops_);
+    vt_switch_->start();
+    lv_display_add_event_cb(display_, &DisplayBackendDRM::on_flush_finish_after_vt,
+                            LV_EVENT_FLUSH_FINISH, this);
+}
+
+void DisplayBackendDRM::on_flush_finish_after_vt(lv_event_t* e) {
+    auto* self = static_cast<DisplayBackendDRM*>(lv_event_get_user_data(e));
+    // The frame's last area is the flush that commits or flips it to the panel.
+    if (!self->vt_first_frame_pending_ || !lv_display_flush_is_last(self->display_)) {
+        return;
+    }
+    self->vt_first_frame_pending_ = false;
+    spdlog::info("[VtSwitch] Acquire: first frame sent to the panel {:.1f} ms after resume",
+                 elapsed_ms(self->vt_resumed_at_));
+}
+
+helix::VtTransition DisplayBackendDRM::service_vt_switch() {
+    if (!vt_switch_) {
+        return helix::VtTransition::None;
+    }
+    const helix::VtTerminal::Pending pending = helix::VtTerminal::take_pending();
+    return vt_switch_->service(pending.release, pending.acquire);
+}
+
+void DisplayBackendDRM::note_driver_read(DriverRead& slot, lv_indev_t* indev) {
+    // A device already noted keeps its first callback: by now a wrapper may sit on top.
+    if (indev == nullptr || slot.indev == indev) {
+        return;
+    }
+    slot.indev = indev;
+    slot.read = lv_indev_get_read_cb(indev);
+}
+
+void DisplayBackendDRM::drain_driver_read(const DriverRead& slot, const lv_indev_t* current) {
+    if (slot.indev == nullptr || slot.read == nullptr || slot.indev != current ||
+        !indev_is_live(slot.indev)) {
+        return;
+    }
+    // evdev empties its fd in one read; libinput hands back one queued event per read.
+    for (int i = 0; i < kMaxDrainReads; ++i) {
+        lv_indev_data_t data{};
+        slot.read(slot.indev, &data);
+        if (!data.continue_reading) {
+            break;
+        }
+    }
+}
+
+void DisplayBackendDRM::suspend_for_vt_switch() {
+    // Draw what is already invalid while master is still ours, then take no more.
+    auto start = std::chrono::steady_clock::now();
+    lv_display_enable_invalidation(display_, false);
+    lv_refr_now(display_);
+    spdlog::info("[VtSwitch] Release: rendering stopped in {:.1f} ms", elapsed_ms(start));
+    start = std::chrono::steady_clock::now();
+    lv_linux_drm_wait_flip(display_);
+    spdlog::info("[VtSwitch] Release: page flip settled in {:.1f} ms", elapsed_ms(start));
+    // Key presses on the console reach these devices too; they must not reach the UI.
+    vt_disabled_indevs_.clear();
+    for (lv_indev_t* i = lv_indev_get_next(nullptr); i != nullptr; i = lv_indev_get_next(i)) {
+        if (lv_indev_get_display(i) == display_ && i->enabled != 0) {
+            lv_indev_reset(i, nullptr);
+            lv_indev_enable(i, false);
+            vt_disabled_indevs_.push_back(i);
+        }
+    }
+}
+
+void DisplayBackendDRM::resume_after_vt_switch() {
+    const auto start = std::chrono::steady_clock::now();
+    vt_resumed_at_ = start;
+    vt_first_frame_pending_ = true;
+    lv_linux_drm_request_modeset(display_);
+    drain_driver_read(pointer_read_, pointer_);
+    drain_driver_read(mouse_read_, mouse_);
+    drain_driver_read(keyboard_read_, keyboard_);
+    for (lv_indev_t* i : vt_disabled_indevs_) {
+        if (indev_is_live(i)) {
+            lv_indev_reset(i, nullptr);
+            lv_indev_enable(i, true);
+        }
+    }
+    vt_disabled_indevs_.clear();
+
+    lv_display_enable_invalidation(display_, true);
+    lv_obj_invalidate(lv_display_get_screen_active(display_));
+    request_full_upload();
+    spdlog::info("[VtSwitch] Acquire: modeset and full redraw requested in {:.1f} ms",
+                 elapsed_ms(start));
+}
+
+bool DisplayBackendDRM::drop_drm_master() {
+    const auto start = std::chrono::steady_clock::now();
+    const int fd = lv_linux_drm_get_fd(display_);
+    if (fd < 0 || drmDropMaster(fd) != 0) {
+        spdlog::warn("[VtSwitch] drmDropMaster failed: {}", strerror(errno));
+        return false;
+    }
+    spdlog::info("[VtSwitch] Release: DRM master dropped in {:.1f} ms", elapsed_ms(start));
+    return true;
+}
+
+bool DisplayBackendDRM::set_drm_master() {
+    const auto start = std::chrono::steady_clock::now();
+    const int fd = lv_linux_drm_get_fd(display_);
+    const bool ok = fd >= 0 && drmSetMaster(fd) == 0;
+    // The controller retries a refused set; each try logs at debug so a retry loop stays quiet.
+    if (ok) {
+        spdlog::info("[VtSwitch] Acquire: DRM master set in {:.1f} ms", elapsed_ms(start));
+    } else {
+        spdlog::debug("[VtSwitch] Acquire: drmSetMaster refused: {}", strerror(errno));
+    }
+    return ok;
 }
 
 #if LV_LINUX_DRM_USE_EGL

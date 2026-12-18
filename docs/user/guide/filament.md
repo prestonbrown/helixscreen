@@ -31,7 +31,7 @@ Manual filament control:
 | **Extrude** | Push filament through the nozzle |
 | **Retract** | Pull filament back |
 
-Pick the **Length** to move first: 5mm, 10mm or 25mm.
+Pick the **Length** to move first: 5mm, 10mm or 25mm. To change a button's length, press and hold it, type a length from 1 to 500 mm and confirm. The button keeps that length for this printer and becomes the chosen one. The circular-arrow key beside the length puts back the button's original length; confirm to keep it. The dropdown at the end of that row sets the speed of Extrude and Retract, from 1 to 50 mm/s. It changes the same setting as **Settings > Printing > Machine Limits > Extrude Speed**, where you can type any whole speed in that range, and the dropdown always shows the speed in use. The speed is remembered for each printer. On the smallest screens the **Length** label is hidden to make room, and the units on the buttons tell the two choices apart.
 
 > **Safety:** Extrusion requires the hotend to be at minimum temperature (usually 180°C for PLA, higher for other materials). If HelixScreen knows what filament is loaded, either from an [external spool](filament.md#external-spool-configuration) or an active AMS slot, it skips the cold-nozzle safety warning and auto-preheats to the correct temperature instead.
 
@@ -47,17 +47,40 @@ If a load, unload or tool change needs the printer homed and it isn't, HelixScre
 
 When the nozzle is too cold to move filament and HelixScreen doesn't know what is loaded, a warning takes the place of the **Operations** heading until the nozzle is hot enough.
 
+### The Filament panel's cards
+
+The Filament panel is laid out in cards, like the Controls panel. In landscape the **Temperature** card, the temperature graph and the **Multi-Filament** card are on the left, and the **Material** and **Operations** cards are on the right. The Temperature card shows the nozzle, bed and chamber rows the Controls panel uses (see [The Temperature Card](temperature.md#the-temperature-card)), with the nozzle row for the tool the panel acts on; tap a row to open the temperature graph on that heater.
+
+In portrait (such as a 320x480 screen) the cards stack in one column, with the readings side by side on one line and the material presets in one row, **Cool Down** in the Material card's header.
+
+![The Filament panel on a 480x800 portrait screen, its cards stacked in one column](../../images/user/filament-portrait.png)
+
+### On an ultrawide screen
+
+On a very wide screen (wider than about 2.5:1, such as 1920x480 or 1920x440), a printer with a multi-material system or several toolheads shows its Filament System panel beside the Filament panel instead of over it:
+
+![The Filament panel on a 1920x440 ultrawide screen, with the Filament System panel beside its cards](../../images/user/filament-ultrawide.png)
+
+1. Tap **Filament** in the navigation bar. The Filament cards fill the left part of the screen, and the Filament System panel, with its slots and filament path, fills the space to their right.
+2. Load, unload or edit a slot on the right while the temperatures and the Operations card stay in view on the left.
+
+The Multi-Filament card has no **Manage** button there, because the panel it opens is already showing. With more than one unit, the right side shows the overview of all your units: tap a unit to see its slots, and tap the back arrow to return to the overview. Opening something over the Filament panel, such as the temperature graph, and coming back keeps the unit you were looking at. Switching to another panel in the navigation bar and coming back starts again at the overview.
+
+A printer with no multi-material system and a single toolhead has nothing to show there, so the Filament cards keep their usual width and the space to the right stays empty.
+
 ### Choosing a tool on a multi-head printer
 
-On a printer with more than one tool (a tool changer, an IDEX or dual-extruder machine, the Snapmaker U1), and on a single-head printer whose filament system (Happy Hare, AFC, OpenAMS, CFS, QIDI Box, AD5X IFS) counts each lane as a tool, the multi-filament card at the bottom left of the Filament panel has a dropdown that chooses which tool the panel acts on. Its caption uses your printer's own word for a tool (**Toolhead** on the Snapmaker U1). The closed dropdown shows just the tool's G-code name, such as **T0**; open it to see the full list. On a single-head printer the list names the lanes (such as **Slot 1 (T0)**) and the card has no **Manage** button: tap the slot bars to open the Filament System panel. Choosing a lane there aims Load and Unload at it, and no tool is picked up.
+On a printer with more than one toolhead (a tool changer, an IDEX or dual-extruder machine, the Snapmaker U1), the **Operations** card chooses which tool the panel acts on. Its top row has one cell per head, each with its filament color along the bottom: the same cells as the Home screen's tool switcher. The highlighted cell is the tool the panel is aimed at, and the Temperature card's nozzle row names it. The cells name each head as the rest of the screen numbers it (**T3**, **Tool 4** or **4**, following **Settings > Appearance > Tool Numbers** and the room the cells have).
 
-Choosing a tool in the dropdown only aims the panel at it. Nothing moves, and the printer does not change tools. The tool is picked up when you use a button that needs it: **Load**, **Unload**, **Extrude**, **Retract** or **Purge** first pick up the selected tool if it is not the mounted one, then carry on. That pick-up follows **Settings > Printing > Confirm tool changes** (on by default, shown only on multi-tool printers): with it on, the printer asks before switching. A paused print always asks, and the switch is refused while printing, while spools lie on the bed, or while the filament system is waiting for you. If the tool does not arrive, the step is dropped and a message says that nothing was sent.
+A single-head printer has no tool choice, even when its filament system (Happy Hare, AFC, OpenAMS, CFS, QIDI Box, AD5X IFS) counts each lane as a tool: lanes feeding one hotend are not separate heads. There the Multi-Filament card has a **Manage** button beside the lane bars; tap either to open the Filament System panel, where you load or unload a particular lane. Load and Unload on the Filament panel act on the lane in the toolhead.
 
-One button beside the dropdown does the tool change by itself. It reads **Pick up** when the selected tool is not the mounted one, and **Park** when it is mounted and your printer can park a tool in its dock. With a single-head printer, or when neither applies, the button is hidden.
+Tapping a head only aims the panel at it. Nothing moves, and the printer does not change tools. The panel shares its aimed tool with the Controls Temperature card and the temperature graph screen, so a pick on any of them shows on all three. The tool is picked up when you use a button that needs it: **Load**, **Unload**, **Extrude**, **Retract** or **Purge** first pick up the aimed tool if it is not the mounted one, then carry on. That pick-up follows **Settings > Printing > Confirm tool changes** (on by default, shown only on multi-tool printers): with it on, the printer asks before switching. A paused print always asks, and the switch is refused while printing, while spools lie on the bed, or while the filament system is waiting for you. If the tool does not arrive, the step is dropped and a message says that nothing was sent.
 
-![The filament spool card with its tool drop-down](../../images/user/filament-tool-select.png)
+One button at the right end of that row does the tool change by itself. It reads **Pick up** when the aimed tool is not the mounted one, and **Park** (with the same icon as Park on the Home screen's tool switcher) when it is mounted and your printer can park a tool in its dock. When neither applies, the button is hidden.
 
-1. The tool drop-down, which aims the panel at a tool and moves nothing.
+![The Filament panel's Operations card](../../images/user/filament-tool-select.png)
+
+1. The row of heads, which aims the panel at a tool and moves nothing.
 
 ### Customizing which macro runs
 
@@ -93,7 +116,7 @@ If your filament system already handles this (AFC does), turn off **Settings > P
 QIDI's own load macro, `M604`, is only the first step of a wizard that QIDI's stock screen walks you through. HelixScreen runs the whole wizard, so a load from the Filament panel finishes on the screen instead of stopping with a hot nozzle and filament that nothing has gripped:
 
 1. Tap **Load**. The printer heats the nozzle and parks over the waste chute.
-2. A **Load Filament** dialog asks you to push the filament into the extruder until it stops. It is gripped as soon as the filament sensor sees it, or tap **Extrude** to feed it yourself.
+2. A **Load Filament** dialog asks you to push the filament into the extruder until it stops. It is gripped as soon as the **Toolhead** sensor sees it (the **Runout** sensor when there is no Toolhead one), or tap **Extrude** to feed it yourself.
 3. Once it has fed, the dialog asks **Is new filament coming out of the nozzle?** Tap **Extrude more** to push more through, or **Done** when the new color runs clean.
 
 However the dialog ends, with **Done** or **Cancel**, HelixScreen cools the nozzle and turns the filament sensor back on, which the stock macro leaves off. An unload with QIDI's `M603` turns the sensor back on afterward too. On firmware older than 01.01.02.x, which has no push-in step, the dialog opens straight on the question.
@@ -112,7 +135,7 @@ With a QIDI Box, box slots load and unload the way the stock screen does them.
 2. What is loaded now.
 3. The action buttons: Load, Unload and the others your system offers (a Happy Hare printer shows Home here).
 
-A printer with a multi-material system (Happy Hare, AFC, OpenAMS, ACE, a tool changer, the Snapmaker U1, the Creality CFS, the AD5X IFS, the QIDI Box) gets a Filament System panel that draws your slots and the filament path. Tap the slot bars on the Filament panel's multi-filament card to open it (**Manage** does the same, on printers where the card has that button; a printer with several tools shows the tool dropdown instead of **Manage**). The panel's header has a gear that opens Multi-Filament System Management. The details live on their own pages:
+A printer with a multi-material system (Happy Hare, AFC, OpenAMS, ACE, a tool changer, the Snapmaker U1, the Creality CFS, the AD5X IFS, the QIDI Box) gets a Filament System panel that draws your slots and the filament path. Tap the slot bars on the Filament panel's Multi-Filament card to open it (the whole row of bars is one tap target, and **Manage** beside it does the same; with several heads it is a smaller button, and in portrait on a printer with several heads, where the bars sit in the Operations header, they end in a chevron instead). The panel's header has a gear that opens Multi-Filament System Management. The details live on their own pages:
 
 | Topic | Page |
 |-------|------|
@@ -191,16 +214,13 @@ See [Filament Drying and Humidity](filament-drying.md).
 
 ---
 
-## Multiple Filament Systems
+## Supported Filament Systems
 
-HelixScreen supports running multiple filament management backends at the same time. For example, a toolchanger printer might use both a Tool Changer backend and Happy Hare for different parts of the filament path.
+HelixScreen shows one filament system per printer. When a printer has more than one kind of hardware, one system covers all of it:
 
-When multiple backends are detected:
-
-- A **backend selector** appears at the top of the AMS panel
-- Tap to switch between systems (e.g. "Happy Hare" vs "Tool Changer")
-- Each backend has its own slots and status display
-- Slot assignments and controls are independent per backend
+- A filament changer (AFC, Happy Hare, ACE and the others below) is the one shown on a printer that also has a tool changer. AFC set up with a tool changer unit drives the heads itself.
+- A Snapmaker U1 with ACE Pro units through multiACE shows the U1 with the ACE units feeding it.
+- A Snapmaker U1 with Happy Hare or AFC shows that system.
 
 **Supported system types:**
 
@@ -208,16 +228,26 @@ When multiple backends are detected:
 |--------|-------------|
 | **CFS** | Creality Filament System (K2 series, plus K1/K1C/K1 Max with the official CFS upgrade) |
 | **Happy Hare** | MMU2, ERCF, 3MS, Tradrack, EMU |
-| **AFC** | Box Turtle, OpenAMS, ViViD |
+| **AFC** | Box Turtle, OpenAMS, ViViD, Elegoo CANVAS (on COSMOS) |
 | **OpenAMS** | klipper_openams without AFC. Needs a klipper_openams version that publishes its UI API; Load and Unload also need the `OPENAMS_LOAD` / `OPENAMS_UNLOAD` macros from its `oams_macros.cfg` |
 | **ACE** | Anycubic ACE Pro (via ValgACE/BunnyACE/DuckACE Klipper drivers) |
 | **Tool Changer** | Toolchanger-based filament routing |
 | **AD5X IFS** | FlashForge Adventurer 5X Intelligent Filament Switching (requires ZMOD firmware v1.7.0 or newer) |
 | **SnapSwap** | Snapmaker U1 4-toolhead changer (parallel, one independent toolhead per slot) |
 
-Each system displays its own logo in the AMS panel header. Happy Hare and AFC show their firmware logos; specific hardware variants (ERCF, Box Turtle, ViViD, the QIDI Box, etc.) show hardware-specific logos when detected.
+### Elegoo CANVAS
 
-With a single backend there is no selector: the panel just shows that system.
+The CANVAS, the four-color unit of the Centauri Carbon 2 Combo (also sold for the Centauri Carbon), works when the printer runs the [OpenCentauri COSMOS](https://docs.opencentauri.cc/klipper-conversion/cosmos/cosmos/) firmware with CANVAS turned on (`elegoo_canvas = True` in COSMOS's settings). COSMOS runs it through AFC, so it appears as an AFC unit named **CANVAS 1** and is drawn as the CANVAS.
+
+- **Four lanes, numbered 1 to 4** as on the unit's front, feeding tools T0 to T3 and meeting at a four-way hub on the toolhead.
+- **Load, unload and eject** work as on other AFC units. COSMOS cuts the filament at the toolhead and can unload with a cold nozzle when the printer is idle.
+- **RFID spool tags:** when you load a lane within two minutes of scanning a spool, COSMOS fills in that lane's material, color, weight and temperature. HelixScreen shows them like any other lane details. COSMOS's own pop-up for a scan also appears on the screen.
+- **No calibration:** the CANVAS has none, so **Run Calibration Wizard** is grayed out. The bowden length setting is grayed out, showing its 8 mm, because the CANVAS hub sits that close to the extruder and the setting starts at 100 mm.
+- **No AFC.cfg settings:** COSMOS keeps AFC's configuration in its read-only firmware files, so the settings HelixScreen edits in `AFC.cfg` (hub cutter, purge, brush) are not shown.
+
+This support is **Preliminary**: it was built from the COSMOS configuration and has not been tested on a real CANVAS. [Tell us](settings/help-about.md) how it works for you.
+
+Each system displays its own logo in the AMS panel header. Happy Hare and AFC show their firmware logos; specific hardware variants (ERCF, Box Turtle, ViViD, the QIDI Box, etc.) show hardware-specific logos when detected.
 
 ---
 
@@ -227,7 +257,8 @@ Spoolman is an optional filament-inventory server. Once it's connected, the AMS 
 
 - Spool name and material type shown per slot
 - Remaining filament weight shown
-- Tap a slot's **Select Spool**, or **Edit Spool** and the Spoolman button in its header, to assign a saved spool. See [Editing Filament Properties](#editing-filament-properties) and the [Slot Context Menu](#slot-context-menu)
+- Tap a slot's **Select Spool**, or **Edit Spool** and **New Spool** at its top, to put a saved spool in the slot. See [Editing Filament Properties](#editing-filament-properties) and the [Slot Context Menu](#slot-context-menu)
+- Add a slot's spool to Spoolman in one tap, and archive a spool that ran out when you clear its slot. See [Filament Tracking & Spoolman](filament-tracking.md#adding-a-slots-spool-to-spoolman)
 
 Connecting a server, the full spool-inventory panel, the new-spool wizard, and how remaining weight is tracked all live on their own page: **[Filament Tracking & Spoolman](filament-tracking.md)**.
 
@@ -239,7 +270,8 @@ Connecting a server, the full spool-inventory panel, the new-spool wizard, and h
 - [Temperature Control](temperature.md): Preheat presets work with spool material info
 - [Bluetooth Setup](bluetooth-setup.md): Required for Bluetooth-connected AMS and label printers
 - [Label Printing](label-printing.md): Print physical spool labels with Spoolman data
-- [Settings: Devices](settings/devices.md): AMS, Spoolman, and filament sensor configuration
+- [Settings: Printing](settings/printing.md): AMS and Spoolman configuration
+- [Settings: Devices](settings/devices.md): filament sensor configuration
 
 ---
 

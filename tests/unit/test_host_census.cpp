@@ -129,6 +129,60 @@ TEST_CASE("collect_host_census reads the distro and leaves failed units unknown 
     CHECK_FALSE(census.failed_units.has_value());
 }
 
+TEST_CASE("collect_host_census carries the buddy and page-type tables", "[bundle][1692][2248]") {
+    FakeRoot box;
+    const std::string buddy = "Node 0, zone   Normal 235778 372375 125423  42473   6299    4818\n";
+
+    // No table to read leaves the field empty, which the bundle turns into no key.
+    auto census = helix::diag::collect_host_census(box.root.string());
+    CHECK(census.buddyinfo.empty());
+    CHECK(census.pagetypeinfo.empty());
+
+    box.write("proc/buddyinfo", buddy);
+    // /proc/pagetypeinfo is root-only in the kernel: a box where the screen
+    // cannot read it has none, and that costs nothing else.
+    census = helix::diag::collect_host_census(box.root.string());
+    CHECK(census.buddyinfo == buddy);
+    CHECK(census.pagetypeinfo.empty());
+
+    const std::string pagetype = "Page block order: 9\nPages per block:  512\n\nNode    0, zone   "
+                                 "Normal, type    Unmovable   5844    139      1   4961\n";
+    box.write("proc/pagetypeinfo", pagetype);
+    census = helix::diag::collect_host_census(box.root.string());
+    CHECK(census.buddyinfo == buddy);
+    CHECK(census.pagetypeinfo == pagetype);
+    CHECK(census.pagetypeinfo_skipped.empty());
+
+    // While a print is active, /proc/pagetypeinfo is skipped so its IRQ-off
+    // free-list walk cannot stall Klipper; /proc/buddyinfo is still read.
+    census = helix::diag::collect_host_census(box.root.string(), /*printing=*/true);
+    CHECK(census.buddyinfo == buddy);
+    CHECK(census.pagetypeinfo.empty());
+    CHECK(census.pagetypeinfo_skipped == helix::diag::kPagetypeinfoSkippedPrinting);
+}
+
+TEST_CASE("read_proc_table cuts a long table on a line end and says so", "[bundle][1692][2248]") {
+    FakeRoot box;
+    // 100 rows of 24 bytes each.
+    std::string table;
+    for (int i = 0; i < 100; ++i)
+        table += "Node 0, zone Normal" + std::to_string(1000 + i) + "\n";
+    REQUIRE(table.size() == 2400);
+    box.write("proc/pagetypeinfo", table);
+    const std::string proc = (box.root / "proc").string();
+
+    // Seven whole rows and 9 bytes of the eighth: the eighth row goes whole.
+    const std::string cut = helix::diag::read_proc_table(proc, "pagetypeinfo", 7 * 24 + 9);
+    CHECK(cut == table.substr(0, 7 * 24) + "[helix] /proc/pagetypeinfo cut at 177 bytes");
+
+    // A table that ends inside its cap is whole, with no note.
+    CHECK(helix::diag::read_proc_table(proc, "pagetypeinfo", table.size()) == table);
+    CHECK(helix::diag::read_proc_table(proc, "pagetypeinfo", table.size() + 1) == table);
+    // One that cannot be read is empty, whatever its cap.
+    CHECK(helix::diag::read_proc_table(proc, "buddyinfo", 4096).empty());
+    CHECK(helix::diag::read_proc_table(proc, "pagetypeinfo", 0).empty());
+}
+
 TEST_CASE("host_runs_systemd needs the running-systemd marker, not just the binary",
           "[bundle][1692][power]") {
     FakeRoot box;
@@ -187,4 +241,58 @@ TEST_CASE("competing_ui_names matches the installer's COMPETING_UIS", "[bundle][
     std::sort(installer.begin(), installer.end());
     std::sort(ours.begin(), ours.end());
     CHECK(ours == installer);
+}
+
+TEST_CASE("collect_host_census reads the allocator's free-memory floor", "[bundle][oom_kill]") {
+    FakeRoot box;
+    CHECK(helix::diag::collect_host_census(box.root.string()).min_free_kbytes == -1);
+    box.write("proc/sys/vm/min_free_kbytes", "3952\n");
+    CHECK(helix::diag::collect_host_census(box.root.string()).min_free_kbytes == 3952);
+    box.write("proc/sys/vm/min_free_kbytes", "lots\n");
+    CHECK(helix::diag::collect_host_census(box.root.string()).min_free_kbytes == -1);
+}
+
+TEST_CASE("collect_host_census names each network interface's driver and USB product",
+          "[bundle][oom_kill]") {
+    FakeRoot box;
+    // sysfs as the kernel lays it out: the class entry links into the device
+    // tree, the device's driver link names the driver, and a USB interface's
+    // parent directory is the USB device with its product string.
+    const fs::path usb_dev = "sys/devices/platform/usb/1-1";
+    box.write(usb_dev / "product", "AX88179 Gigabit Ethernet\n");
+    fs::create_directories(box.root / usb_dev / "1-1:1.0" / "net" / "eth1");
+    fs::create_directories(box.root / "sys/bus/usb/drivers/ax88179_178a");
+    fs::create_symlink("../../../../bus/usb/drivers/ax88179_178a",
+                       box.root / usb_dev / "1-1:1.0" / "driver");
+    const fs::path sdio_dev = "sys/devices/platform/mmc/wlan";
+    fs::create_directories(box.root / sdio_dev / "net" / "wlan0");
+    fs::create_directories(box.root / "sys/bus/sdio/drivers/aic8800");
+    fs::create_symlink("../../../../bus/sdio/drivers/aic8800", box.root / sdio_dev / "driver");
+    fs::create_directories(box.root / "sys/class/net");
+    fs::create_symlink("../../devices/platform/usb/1-1/1-1:1.0/net/eth1",
+                       box.root / "sys/class/net/eth1");
+    fs::create_symlink("../../devices/platform/mmc/wlan/net/wlan0",
+                       box.root / "sys/class/net/wlan0");
+    // The device link the kernel puts in each interface directory.
+    fs::create_symlink("../../../1-1:1.0", box.root / usb_dev / "1-1:1.0/net/eth1/device");
+    fs::create_symlink("../../../wlan", box.root / sdio_dev / "net/wlan0/device");
+    // A virtual interface has no device at all.
+    fs::create_directories(box.root / "sys/devices/virtual/net/tailscale0");
+    fs::create_symlink("../../devices/virtual/net/tailscale0",
+                       box.root / "sys/class/net/tailscale0");
+
+    const auto census = helix::diag::collect_host_census(box.root.string());
+    REQUIRE(census.net_interfaces.size() == 3);
+    const auto& eth = census.net_interfaces[0];
+    CHECK(eth.name == "eth1");
+    CHECK(eth.driver == "ax88179_178a");
+    CHECK(eth.usb_product == "AX88179 Gigabit Ethernet");
+    const auto& ts = census.net_interfaces[1];
+    CHECK(ts.name == "tailscale0");
+    CHECK(ts.driver.empty());
+    CHECK(ts.usb_product.empty());
+    const auto& wlan = census.net_interfaces[2];
+    CHECK(wlan.name == "wlan0");
+    CHECK(wlan.driver == "aic8800");
+    CHECK(wlan.usb_product.empty());
 }

@@ -9,9 +9,12 @@
  */
 
 #include "ui_filament_slot_picker.h"
+#include "ui_swatch.h"
 
 #include "../lvgl_ui_test_fixture.h"
 #include "core/update_queue.h"
+#include "theme_manager.h"
+#include "ui/ams_drawing_utils.h"
 
 #include <optional>
 #include <string>
@@ -93,6 +96,45 @@ TEST_CASE_METHOD(SlotPickerFixture, "The slot picker shows one row per slot", "[
     CHECK(hidden(find("auto_choice")));
     CHECK(hidden(find("extra_choice")));
     CHECK(hidden(find("cancel_choice")));
+}
+
+TEST_CASE_METHOD(SlotPickerFixture,
+                 "An empty slot reads Empty; a ghost shows the spool it remembers, dimmed",
+                 "[slot_picker]") {
+    std::vector<AvailableSlot> s = slots(3);
+    s[1].is_empty = true;
+    s[1].material.clear();
+    s[2].is_empty = true;
+    s[2].ghost = true;
+    s[2].material = "ASA";
+    show(s, {});
+    lv_obj_t* empty = find("filament_picker_row_1");
+    lv_obj_t* ghost = find("filament_picker_row_2");
+    REQUIRE(empty != nullptr);
+    REQUIRE(ghost != nullptr);
+    CHECK(text_of(empty, "slot_material") == "Empty");
+    CHECK(hidden(lv_obj_find_by_name(empty, "swatch")));
+    CHECK_FALSE(hidden(lv_obj_find_by_name(empty, "empty_ring")));
+    CHECK(text_of(ghost, "slot_material") == "ASA");
+    CHECK_FALSE(hidden(lv_obj_find_by_name(ghost, "swatch")));
+    CHECK(hidden(lv_obj_find_by_name(ghost, "empty_ring")));
+    // The ghost dims to the strength the slot view ghosts a spool to; the row itself does not.
+    lv_obj_t* present = find("filament_picker_row_0");
+    CHECK(lv_obj_get_style_opa(lv_obj_find_by_name(ghost, "swatch"), LV_PART_MAIN) ==
+          ams_draw::kGhostOpa);
+    CHECK(lv_obj_get_style_text_opa(lv_obj_find_by_name(ghost, "slot_material"), LV_PART_MAIN) ==
+          ams_draw::kGhostOpa);
+    CHECK(lv_obj_get_style_opa(lv_obj_find_by_name(present, "swatch"), LV_PART_MAIN) ==
+          LV_OPA_COVER);
+    CHECK(lv_obj_get_style_text_opa(lv_obj_find_by_name(present, "slot_material"), LV_PART_MAIN) ==
+          LV_OPA_COVER);
+    CHECK(lv_obj_get_style_opa(ghost, LV_PART_MAIN) == LV_OPA_COVER);
+    CHECK(lv_obj_get_style_opa(empty, LV_PART_MAIN) == LV_OPA_COVER);
+    // An empty bay is a plain unfilled outline, as in the slot view: not a warning.
+    lv_obj_t* ring = lv_obj_find_by_name(empty, "empty_ring");
+    CHECK(lv_obj_get_style_bg_opa(ring, LV_PART_MAIN) == LV_OPA_TRANSP);
+    CHECK_FALSE(lv_color_eq(lv_obj_get_style_border_color(ring, LV_PART_MAIN),
+                            theme_manager_get_color("warning")));
 }
 
 TEST_CASE_METHOD(SlotPickerFixture, "The slot picker lists rows in the order given, with reasons",
@@ -226,4 +268,46 @@ TEST_CASE_METHOD(SlotPickerFixture, "Auto as the current answer is ringed on scr
     CHECK(lv_obj_get_style_bg_opa(auto_row, LV_PART_MAIN) == 40);
     CHECK(lv_obj_get_style_bg_opa(extra, LV_PART_MAIN) == 0);
     CHECK(lv_obj_get_style_bg_opa(find("filament_picker_row_0"), LV_PART_MAIN) == 0);
+}
+
+TEST_CASE_METHOD(SlotPickerFixture, "A translucent slot's row paints its swatch translucent",
+                 "[slot_picker][translucent]") {
+    std::vector<AvailableSlot> s = slots(2);
+    s[0].translucent = true;
+    show(s, {});
+    lv_obj_t* clear = lv_obj_find_by_name(find("filament_picker_row_0"), "color_swatch_disc");
+    lv_obj_t* opaque = lv_obj_find_by_name(find("filament_picker_row_1"), "color_swatch_disc");
+    REQUIRE(clear != nullptr);
+    REQUIRE(opaque != nullptr);
+    CHECK(helix::ui::swatch_paint_translucent(clear));
+    CHECK_FALSE(helix::ui::swatch_paint_translucent(opaque));
+}
+
+TEST_CASE_METHOD(SlotPickerFixture, "The material and reason columns start at one x on every row",
+                 "[slot_picker]") {
+    // Labels, materials and reasons of different widths on each row.
+    std::vector<AvailableSlot> s = slots(3);
+    s[0].material = "PLA";
+    s[1].material = "PETG-CF";
+    s[2].material = "ABS";
+    s[2].unit_display_name = "Turtle 2";
+    FilamentSlotPicker::Options options;
+    options.order = {0, 1, 2};
+    options.reasons = {"color differs, also T1", "", "material differs"};
+    show(s, options);
+    process_lvgl(10);
+
+    const auto x_of = [](int row, const char* name) {
+        lv_obj_t* r = find("filament_picker_row_" + std::to_string(row));
+        REQUIRE(r != nullptr);
+        lv_obj_t* obj = lv_obj_find_by_name(r, name);
+        REQUIRE(obj != nullptr);
+        lv_area_t a;
+        lv_obj_get_coords(obj, &a);
+        return a.x1;
+    };
+    for (int row = 1; row < 3; ++row) {
+        CHECK(x_of(row, "slot_material") == x_of(0, "slot_material"));
+        CHECK(x_of(row, "slot_reason") == x_of(0, "slot_reason"));
+    }
 }

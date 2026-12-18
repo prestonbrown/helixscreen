@@ -23,6 +23,7 @@
  */
 
 #include "../../include/invalid_sample_tracker.h"
+#include "../test_helpers/sample_checks.h"
 
 #include <string>
 #include <vector>
@@ -62,9 +63,7 @@ std::vector<Emission> feed_invalid(InvalidSampleTracker& tracker, const std::str
 
 } // namespace
 
-// ============================================================================
 // The bug itself: volume must not scale with sample count
-// ============================================================================
 
 TEST_CASE("InvalidSampleTracker bounds log volume over a permanent bad run", "[1348][logging]") {
     InvalidSampleTracker tracker;
@@ -121,9 +120,7 @@ TEST_CASE("InvalidSampleTracker keeps the heartbeat under the cap over a long ru
     }
 }
 
-// ============================================================================
 // Diagnostic content: the bounded lines must still say what went wrong
-// ============================================================================
 
 TEST_CASE("InvalidSampleTracker reports the opening transition with the offending value",
           "[1348][logging]") {
@@ -197,9 +194,7 @@ TEST_CASE("InvalidSampleTracker treats a second bad run as a fresh transition", 
     CHECK(again.duration_ms == 0);
 }
 
-// ============================================================================
 // Isolation and edges
-// ============================================================================
 
 TEST_CASE("InvalidSampleTracker tracks each key independently", "[1348][logging]") {
     InvalidSampleTracker tracker;
@@ -228,9 +223,12 @@ TEST_CASE("InvalidSampleTracker tracks each key independently", "[1348][logging]
 TEST_CASE("InvalidSampleTracker stays silent for a key that is never invalid", "[1348][logging]") {
     InvalidSampleTracker tracker;
 
+    helix::test::SampleChecks samples;
     for (int64_t i = 0; i < 1000; ++i) {
-        CHECK_FALSE(tracker.record("extruder", true, kSaneDeci, i * kOneSecondMs).loggable());
+        SAMPLE_CHECK_FALSE(
+            samples, tracker.record("extruder", true, kSaneDeci, i * kOneSecondMs).loggable(), i);
     }
+    samples.done(1000);
     CHECK(tracker.log_events() == 0);
     CHECK_FALSE(tracker.in_run("extruder"));
 }

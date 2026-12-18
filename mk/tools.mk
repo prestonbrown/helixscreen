@@ -4,9 +4,7 @@
 # HelixScreen UI Prototype - Tools Module
 # Standalone diagnostic and utility programs
 
-# ==============================================================================
 # Moonraker Inspector Tool
-# ==============================================================================
 # Standalone diagnostic tool for querying Moonraker printer metadata
 # Usage: moonraker-inspector <ip_address> [port]
 
@@ -22,7 +20,7 @@ CPP_TERMINAL_VERSION_STUB_OBJ := $(OBJ_DIR)/tools/cpp_terminal_version_stub.o
 # The tracker + format_utils have zero app dependencies
 INSPECTOR_DEPS := \
 	$(OBJ_DIR)/api/moonraker_request_tracker.o \
-	$(OBJ_DIR)/format_utils.o \
+	$(OBJ_DIR)/core/format_utils.o \
 	$(INSPECTOR_INTERACTIVE_OBJ) \
 	$(CPP_TERMINAL_VERSION_STUB_OBJ) \
 	$(CPP_TERMINAL_OBJS) \
@@ -41,7 +39,7 @@ endif
 $(MOONRAKER_INSPECTOR): $(LIBHV_LIB) $(INSPECTOR_OBJ) $(INSPECTOR_DEPS)
 	$(Q)mkdir -p $(BIN_DIR)
 	$(ECHO) "$(MAGENTA)$(BOLD)[LD]$(RESET) $@"
-	$(Q)$(CXX) $(CXXFLAGS) $(INSPECTOR_OBJ) $(INSPECTOR_DEPS) -o $@ $(INSPECTOR_LDFLAGS) || { \
+	$(Q)$(call atomic-link,$(CXX) $(CXXFLAGS) $(INSPECTOR_OBJ) $(INSPECTOR_DEPS),$(INSPECTOR_LDFLAGS)) || { \
 		echo "$(RED)$(BOLD)✗ Linking failed!$(RESET)"; \
 		exit 1; \
 	}
@@ -92,9 +90,7 @@ endif
 		exit 1; \
 	}
 
-# ==============================================================================
 # XML Constants Validator Tool
-# ==============================================================================
 # Pre-commit validation tool for checking responsive px and theme color pairs
 # Usage: validate-xml-constants (run from repo root)
 #
@@ -123,6 +119,8 @@ VALIDATE_XML_DEPS := \
 	$(SPDLOG_OBJS) \
 	$(LV_MARKDOWN_OBJS) \
 	$(QUIRC_OBJS) \
+	$(MONOCYPHER_OBJS) \
+	$(VTERM_OBJS) \
 	$(LUA_OBJS) \
 	$(FONT_OBJS)
 
@@ -133,7 +131,7 @@ VALIDATE_XML_LDFLAGS := $(LDFLAGS)
 $(VALIDATE_XML_BIN): $(TARGET) $(VALIDATE_XML_OBJ)
 	$(Q)mkdir -p $(BIN_DIR)
 	$(ECHO) "$(MAGENTA)$(BOLD)[LD]$(RESET) $@"
-	$(Q)$(CXX) $(CXXFLAGS) $(VALIDATE_XML_OBJ) $(VALIDATE_XML_DEPS) -o $@ $(VALIDATE_XML_LDFLAGS) || { \
+	$(Q)$(call atomic-link,$(CXX) $(CXXFLAGS) $(VALIDATE_XML_OBJ) $(VALIDATE_XML_DEPS),$(VALIDATE_XML_LDFLAGS)) || { \
 		echo "$(RED)$(BOLD)✗ Linking failed!$(RESET)"; \
 		exit 1; \
 	}
@@ -159,7 +157,12 @@ endif
 # the app and use `helix-screen ctl <cmd>` / `helix-screen repl` instead.
 tools: moonraker-inspector validate-xml-constants validate-xml-attrs
 
-# Individual tool targets
+# Individual tool targets. Each builds into the object directory outside the
+# Phase 1 re-exec, so it re-execs under the directory's lock (mk/build-lock.mk).
+ifndef _OBJ_LOCKED
+moonraker-inspector validate-xml-constants validate-xml-attrs:
+	@$(call build_lock_exec,$(OBJ_DIR),make $@) $(MAKE) --no-print-directory _OBJ_LOCKED=1 $@
+else
 moonraker-inspector: $(MOONRAKER_INSPECTOR)
 	$(ECHO) "$(CYAN)Usage: $(YELLOW)./$(MOONRAKER_INSPECTOR) <ip_address> [port] [options]$(RESET)"
 	$(ECHO) "$(CYAN)Example: $(YELLOW)./$(MOONRAKER_INSPECTOR) 192.168.1.100 7125 -i$(RESET)"
@@ -168,10 +171,9 @@ moonraker-inspector: $(MOONRAKER_INSPECTOR)
 validate-xml-constants: $(VALIDATE_XML_BIN)
 	$(ECHO) "$(CYAN)Usage: $(YELLOW)./$(VALIDATE_XML_BIN)$(RESET)"
 	$(ECHO) "$(CYAN)Run from repo root to validate ui_xml/ constant sets$(RESET)"
+endif
 
-# ==============================================================================
 # XML Attribute Validator Tool
-# ==============================================================================
 # Pre-commit validation tool for catching unknown attributes in XML files
 # Usage: validate-xml-attributes [options] [files...]
 #
@@ -190,7 +192,7 @@ VALIDATE_ATTRS_LDFLAGS := -lexpat
 $(VALIDATE_ATTRS_BIN): $(VALIDATE_ATTRS_OBJ) $(VALIDATE_ATTRS_LIB_OBJ) $(SPDLOG_OBJS)
 	$(Q)mkdir -p $(BIN_DIR)
 	$(ECHO) "$(MAGENTA)$(BOLD)[LD]$(RESET) $@"
-	$(Q)$(CXX) $(CXXFLAGS) $^ -o $@ $(VALIDATE_ATTRS_LDFLAGS) || { \
+	$(Q)$(call atomic-link,$(CXX) $(CXXFLAGS) $^,$(VALIDATE_ATTRS_LDFLAGS)) || { \
 		echo "$(RED)$(BOLD)✗ Linking failed!$(RESET)"; \
 		exit 1; \
 	}
@@ -217,13 +219,13 @@ $(VALIDATE_ATTRS_LIB_OBJ): $(VALIDATE_ATTRS_LIB_SRC) $(ABI_STAMP)
 # Phony target
 .PHONY: validate-xml-attrs
 
+ifdef _OBJ_LOCKED
 validate-xml-attrs: $(VALIDATE_ATTRS_BIN)
 	$(ECHO) "$(CYAN)Usage: $(YELLOW)./$(VALIDATE_ATTRS_BIN) [--warn-only] [--verbose] [files...]$(RESET)"
 	$(ECHO) "$(CYAN)Run from repo root to validate XML attributes$(RESET)"
+endif
 
-# ==============================================================================
 # helix-xml-linter (Python)
-# ==============================================================================
 # Schema-driven Python linter for ui_xml/. Catches unknown attributes, invalid
 # enum values, bad style props, undefined cross-refs. Pure stdlib — no install.
 #
@@ -274,9 +276,7 @@ check-xml-schema:
 		echo "$(RED)✗ $(XML_LINTER_SCHEMA) is stale: run make regen-xml-schema and commit it$(RESET)"; exit 1; \
 	fi
 
-# ==============================================================================
 # Theme token table (Python)
-# ==============================================================================
 # Build-time snapshot of every <color>/<px>/<string> design token in ui_xml/,
 # mirroring theme_token_scan.cpp's runtime scan (top-level files, sorted,
 # last-wins). Committed artifact consumed by src/generated/theme_token_table.cpp
@@ -297,9 +297,7 @@ regen-tokens:
 check-theme-tokens:
 	$(Q)python3 scripts/gen_theme_tokens.py --check
 
-# ==============================================================================
 # Doc citations: named anchors, line numbers rendered on demand
-# ==============================================================================
 # A committed citation names a place, never a line:
 #
 #   `src/printer/printer_state.cpp#update_from_status`
@@ -310,8 +308,10 @@ check-theme-tokens:
 #
 # Targets:
 #   make docs-pinned       — render docs with real line numbers into build/
-#   make check-doc-anchors — whole-tree report, run by hand; the qc_doc_anchors
-#                            gate checks only the docs a change touches
+#   make check-doc-anchors — whole-tree report, advisory; the qc_doc_anchors gate
+#                            checks the docs a change touches or whose cited
+#                            files it touches, and CI runs the whole tree with
+#                            `doc_anchors.py --check --strict`
 
 .PHONY: docs-pinned check-doc-anchors
 
@@ -323,9 +323,7 @@ docs-pinned:
 check-doc-anchors:
 	$(Q)python3 scripts/doc_anchors.py --check
 
-# ==============================================================================
 # LVGL event-code table for the crash worker (Python)
-# ==============================================================================
 # The worker renders "code=42 (DELETE)" on every auto-filed crash issue, and that
 # label is frequently the whole diagnosis. A hand-typed table drifts whenever LVGL
 # inserts codes mid-enum (9.5 inserted four, which would file a DELETE crash as

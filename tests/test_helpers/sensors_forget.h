@@ -3,6 +3,7 @@
 #pragma once
 
 #include "core/update_queue.h"
+#include "printer_discovery.h"
 #include "temperature_sensor_manager.h"
 
 namespace helix::test {

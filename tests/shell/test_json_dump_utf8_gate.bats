@@ -44,7 +44,7 @@ quiet() {
     [ "$status" -eq 0 ] || fail "expected exit 0 with no findings, got $status"
 }
 
-# ------------------------------------------------ shapes that must be CAUGHT
+# shapes that must be CAUGHT
 
 @test "flags a document written straight to an ofstream" {
     run_gate ofstream '

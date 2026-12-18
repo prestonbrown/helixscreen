@@ -3,8 +3,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include "afc_config_manager.h"
 #include "ams_backend_afc.h"
 
+#include <memory>
 #include <string>
 #include <utility>
 
@@ -50,12 +52,43 @@ class AfcTestAccess {
     template <class B> static auto& lane_sensors(B& b) {
         return b.lane_sensors_;
     }
+    template <class B> static lv_timer_t* prep_staging_timer(B& b) {
+        return b.prep_staging_timer_.get();
+    }
+    template <class B> static constexpr auto prep_staging_window(const B&) {
+        return B::kPrepStagingWindow;
+    }
     template <class B> static auto& hub_names(B& b) {
         return b.hub_names_;
     }
     template <class B> static auto& afc_config(B& b) {
         return b.afc_config_;
     }
+    /// AFC.cfg's form_tip on, whatever else the loaded configs carry.
+    template <class B> static void set_forms_tip(B& b) {
+        auto tip = b.tip_config_.value_or(typename B::TipConfig{});
+        tip.form_tip = true;
+        b.tip_config_ = tip;
+    }
+    template <class B> static void watch_print_lifecycle(B& b) {
+        b.watch_print_lifecycle();
+    }
+    template <class B> static auto& hub_strand_since(B& b) {
+        return b.hub_strand_since_;
+    }
+    template <class B> static void update_tip_method_from_config(B& b) {
+        b.update_tip_method_from_config();
+    }
+    /// AFC.cfg with `cfg` as its text, read the way load_afc_configs() reads it.
+    template <class B> static void load_afc_cfg(B& b, const std::string& cfg) {
+        b.afc_config_ = std::make_unique<AfcConfigManager>(nullptr);
+        b.afc_config_->load_from_string(cfg, "AFC/AFC.cfg");
+        b.update_tip_method_from_config();
+    }
+    /// The [AFC] flags stock AFC.cfg ships with that shape a toolchange's steps: the toolhead
+    /// cutter, the purge, the brush and the kick.
+    static constexpr const char* kStockAfcCfg =
+        "[AFC]\ntool_cut: True\npoop: True\nwipe: True\nkick: True\n";
     template <class B> static auto& afc_version(B& b) {
         return b.afc_version_;
     }
@@ -107,6 +140,16 @@ class AfcTestAccess {
     template <class B> static auto& configfile_answered(B& b) {
         return b.configfile_answered_;
     }
+    /// Fetch AFC.cfg, the macro vars and the unit files from the backend's API.
+    template <class B> static void load_afc_configs(B& b) {
+        b.load_afc_configs();
+    }
+    template <class B> static auto& hub_bowden_lengths(B& b) {
+        return b.hub_bowden_lengths_;
+    }
+    template <class B> static auto& unit_configs(B& b) {
+        return b.unit_configs_;
+    }
     template <class B> static auto& configs_loaded(B& b) {
         return b.configs_loaded_;
     }
@@ -119,11 +162,12 @@ class AfcTestAccess {
     template <class B> static auto& toolhead_lane(B& b) {
         return b.toolhead_lane_;
     }
+    /// The toolhead sensors of a single-extruder machine's one head.
     template <class B> static auto& tool_start_sensor(B& b) {
-        return b.tool_start_sensor_;
+        return b.extruder_sensors_["extruder"].tool_start;
     }
     template <class B> static auto& tool_end_sensor(B& b) {
-        return b.tool_end_sensor_;
+        return b.extruder_sensors_["extruder"].tool_end;
     }
     template <class B> static auto& unit_oams_names(B& b) {
         return b.unit_oams_names_;
@@ -168,9 +212,6 @@ class AfcTestAccess {
     template <class B> static auto& message_drain_deadline(B& b) {
         return b.message_drain_deadline_;
     }
-    template <class B> static auto& macro_vars_config(B& b) {
-        return b.macro_vars_config_;
-    }
     template <class B> static auto& lane_hub_routing(B& b) {
         return b.lane_hub_routing_;
     }
@@ -182,9 +223,6 @@ class AfcTestAccess {
     }
     template <class B> static auto& buffer_names(B& b) {
         return b.buffer_names_;
-    }
-    template <class B> static auto& bowden_length(B& b) {
-        return b.bowden_length_;
     }
     template <class B> static auto& unit_infos(B& b) {
         return b.unit_infos_;

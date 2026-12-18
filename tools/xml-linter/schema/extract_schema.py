@@ -1113,6 +1113,7 @@ CPP_WIDGET_FILES: dict[str, dict[str, Any]] = {
             "icon": {"type": "string"},
             "icon_size": {"type": "enum", "enum": "icon_size"},
             "icon_position": {"type": "enum", "enum": "icon_position"},
+            "icon_fit": {"type": "enum", "enum": "icon_fit"},
             "layout": {"type": "enum", "enum": "button_layout"},
             "bind_text": {"type": "string"},
             "bind_icon": {"type": "string"},
@@ -1199,10 +1200,6 @@ CPP_SIMPLE_WIDGETS: dict[str, dict[str, Any]] = {
     },
     "components/ui_severity_card.cpp": {
         "widgets": ["severity_card"],
-        "inherits": "lv_obj",
-    },
-    "components/ui_status_pill.cpp": {
-        "widgets": ["status_pill"],
         "inherits": "lv_obj",
     },
     "controls/ui_temp_display.cpp": {
@@ -1304,7 +1301,7 @@ def _infer_cpp_attr_type(source: str, attr_name: str) -> dict[str, Any]:
     # Boolean attrs
     bool_attrs = {
         "focusable", "show_clear_button", "multiline", "dither",
-        "show_selection", "show_target", "show_indicators", "wrap",
+        "show_selection", "show_target", "show_indicators", "wrap", "bubble_events",
         "bypass_active", "show_bypass", "hide_target_when_off",
     }
     if attr_name in bool_attrs:
@@ -1463,6 +1460,7 @@ def _add_cpp_enums(schema: dict[str, Any]) -> None:
         ],
         "icon_size": ["xs", "sm", "md", "lg", "xl"],
         "icon_position": ["left", "right", "top", "bottom"],
+        "icon_fit": ["auto", "icon"],
         "button_layout": ["row", "column"],
         "button_label_align": ["start", "center"],
         "spinner_size": ["xs", "sm", "md", "lg"],

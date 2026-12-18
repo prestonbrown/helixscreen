@@ -10,6 +10,7 @@
 // It reports failure as status 0 for the caller to assert on: tests also call it from
 // client threads, where a Catch2 macro races the main thread's assertion state.
 
+#include <algorithm>
 #include <arpa/inet.h>
 #include <cctype>
 #include <cstdlib>
@@ -42,8 +43,14 @@ inline std::string raw_http_lower(std::string s) {
 inline RawHttpReply raw_http(int port, const std::string& method, const std::string& path,
                              const std::vector<std::pair<std::string, std::string>>& headers = {},
                              const std::string& body = "") {
-    std::string req =
-        method + " " + path + " HTTP/1.0\r\nHost: 127.0.0.1:" + std::to_string(port) + "\r\n";
+    // A Host among @p headers replaces the loopback one, as a rebound name would.
+    const bool own_host = std::any_of(headers.begin(), headers.end(), [](const auto& h) {
+        return raw_http_lower(h.first) == "host";
+    });
+    std::string req = method + " " + path + " HTTP/1.0\r\n";
+    if (!own_host) {
+        req += "Host: 127.0.0.1:" + std::to_string(port) + "\r\n";
+    }
     for (const auto& [name, value] : headers) {
         req += name + ": " + value + "\r\n";
     }
@@ -82,6 +89,32 @@ inline RawHttpReply raw_http(int port, const std::string& method, const std::str
     reply.headers = raw_http_lower(raw.substr(0, split));
     reply.body = raw.substr(split + 4);
     return reply;
+}
+
+/// The body of a chunked HTTP response; @p ok false when a chunk is cut short or the
+/// terminating chunk is missing.
+inline std::string raw_http_dechunk(const std::string& body, bool& ok) {
+    std::string out;
+    size_t pos = 0;
+    ok = false;
+    while (pos < body.size()) {
+        const size_t eol = body.find("\r\n", pos);
+        if (eol == std::string::npos) {
+            return out;
+        }
+        const size_t len = std::strtoul(body.substr(pos, eol - pos).c_str(), nullptr, 16);
+        pos = eol + 2;
+        if (len == 0) {
+            ok = true;
+            return out;
+        }
+        if (pos + len + 2 > body.size()) {
+            return out;
+        }
+        out.append(body, pos, len);
+        pos += len + 2;
+    }
+    return out;
 }
 
 } // namespace helix::test

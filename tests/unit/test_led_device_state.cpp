@@ -9,6 +9,7 @@
 #include "moonraker_client_mock.h"
 #include "printer_discovery.h"
 #include "printer_state.h"
+#include "test_helpers/mock_client_subclass.h"
 
 #include <set>
 
@@ -31,8 +32,8 @@ LedStripInfo strip(const std::string& id, LedBackendType b, bool color = true, b
 }
 
 /// Records the object names of every printer.objects.query it is sent.
-struct QueryRecordingClient : public MoonrakerClientMock {
-    using MoonrakerClientMock::MoonrakerClientMock;
+struct QueryRecordingClient : public helix::testing::MockClientSubclass {
+    using MockClientSubclass::MockClientSubclass;
     using MoonrakerClientMock::send_jsonrpc;
 
     std::vector<std::set<std::string>> queries;
@@ -51,7 +52,8 @@ struct QueryRecordingClient : public MoonrakerClientMock {
 };
 
 struct DeviceStateFixture : public LVGLTestFixture {
-    QueryRecordingClient client{MoonrakerClientMock::PrinterType::VORON_24};
+    helix::testing::ShutdownFirst<QueryRecordingClient> client{
+        MoonrakerClientMock::PrinterType::VORON_24};
     PrinterState state;
     std::unique_ptr<MoonrakerAPIMock> api;
 

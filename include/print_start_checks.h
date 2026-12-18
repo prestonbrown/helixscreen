@@ -16,6 +16,8 @@
 #include "fit_check.h"
 #include "moonraker_types.h"
 #include "motor_ripple_types.h"
+#include "state/timelapse_frame_calls.h"
+#include "system/alert_outcomes.h"
 
 #include <cstdint>
 #include <map>
@@ -53,6 +55,29 @@ namespace helix {
  */
 [[nodiscard]] size_t print_lane_requirement(const std::set<int>& tools_used,
                                             size_t filament_color_count);
+
+/**
+ * @brief The pre-print remap for a print that runs from the engaged external spool.
+ *
+ * With the external spool engaged, a print that needs one lane takes its
+ * filament from that spool: the mapping card hides and the pre-print gates
+ * judge that spool (print_lane_requirement()). A firmware that otherwise loads
+ * tool n from lane n has to be told so in its map. Only a known single tool
+ * is put there: a map naming a tool the file does not use is refused.
+ *
+ * @param tools_used           Tools the file uses; empty = not known.
+ * @param bypass_active        The routing backend's own AmsBackend::is_bypass_active(): the
+ *                             map goes to that backend, so another backend's bypass says
+ *                             nothing about it.
+ * @param map_reaches_external IPrintRouting::print_map_reaches_external_spool().
+ * @param remap                The remap the start would send otherwise.
+ * @return @p remap with the file's one tool on helix::ui::kExternalSpoolSlot
+ *         when all three hold, else @p remap unchanged.
+ */
+[[nodiscard]] std::map<int, int> external_spool_print_remap(const std::set<int>& tools_used,
+                                                            bool bypass_active,
+                                                            bool map_reaches_external,
+                                                            std::map<int, int> remap);
 
 /// Severity for a gate dialog. Maps 1:1 onto ModalSeverity in the controller
 /// (kept separate so this header stays LVGL-free).
@@ -94,7 +119,7 @@ inline constexpr size_t kPrinterStopScanBytes = 200 * 1024;
 /// Everything a gate may read. Gathered fresh by the controller per pipeline
 /// (re-)entry; gates never fetch singleton state themselves.
 struct PrintStartContext {
-    // ---- file (from PrintSelectDetailView or FileStartFacts; valid only when has_file_facts) ----
+    // file (from PrintSelectDetailView or FileStartFacts; valid only when has_file_facts)
     bool has_file_facts = false;
     std::optional<FileMetadata> metadata;
     std::vector<ToolMapping> mappings;
@@ -103,6 +128,9 @@ struct PrintStartContext {
     std::vector<std::string> filament_materials;
     std::set<int> tools_used;
     std::map<int, int> effective_remap;
+    /// The palette's index is the G-code tool number, so the mappings name
+    /// the file's tools (print_start::palette_numbers_tools()).
+    bool palette_numbers_tools = true;
 
     /// Per-tool grams from the G-code footer, slot-aligned with tool index.
     /// Empty when the slicer emitted no per-tool line - which must read as
@@ -118,7 +146,7 @@ struct PrintStartContext {
     FitFile fit_file;
     std::optional<FitMachine> fit_machine;
 
-    // ---- environment (from AmsState / FilamentSensorManager) ----
+    // environment (from AmsState / FilamentSensorManager)
     bool ams_available = false;           ///< AmsState::is_available()
     bool ams_manages_filament = false;    ///< any backend presents a filament system
     bool has_active_backend = false;      ///< AmsState::get_backend() != nullptr
@@ -127,6 +155,18 @@ struct PrintStartContext {
     /// The firmware picks each tool's lane at print time
     /// (AmsState::collect_firmware_routing().chosen_at_print).
     bool lanes_picked_at_print = false;
+    /// The backend's lanes each answer to one tool number
+    /// (AmsBackend::lane_answers_to_one_tool()).
+    bool lane_answers_to_one_tool = false;
+    /// The backend's tool -> lane table as it stands, before this print's
+    /// remap (AmsBackend::get_tool_mapping()).
+    std::vector<int> routed_tool_lanes;
+    /// The pending restore record's tool -> lane map, empty when none
+    /// (AmsState::pending_tool_map_restore()); print_start_lane_sent() reads it.
+    std::vector<int> pending_tool_lanes;
+    /// This start writes the mapping rows into the backend's table
+    /// (apply_filament_remaps()). A reprint does not.
+    bool start_sends_tool_table = true;
     /// Per-backend answer to toolhead_filament_unaccounted(), indexed like
     /// AmsState backends. nullopt = backend cannot determine.
     std::vector<std::optional<bool>> toolhead_unaccounted;
@@ -144,18 +184,39 @@ struct PrintStartContext {
     /// separate nozzles rather than taking turns in one.
     bool multiple_toolheads = false;
 
-    // ---- non-AMS aggregate runout fallback ----
+    // non-AMS aggregate runout fallback
     bool runout_enabled = false;
     bool runout_available = false;
     bool runout_detected = false;
 
-    // ---- enclosure doors (InputSensorManager) ----
+    // enclosure doors (InputSensorManager)
     bool door_check_enabled = false;     ///< the user's door check, default on with a Door input
     std::vector<std::string> open_doors; ///< names of Door inputs reading open
-    // ---- motor ripple sweep (RippleResultCache, the file's footer) ----
+    // motor ripple sweep (RippleResultCache, the file's footer)
     /// The last sweep's bands of speed to avoid, every motor; empty without one.
     std::vector<calibration::ripple::RippleBand> ripple_bands;
     std::optional<float> outer_wall_speed_mm_s; ///< from the footer; unset when unknown
+    // timelapse (pre-print option, moonraker-timelapse mode, the file scan)
+    /// The plugin records this print: its pre-print option is on.
+    bool timelapse_on = false;
+    /// The plugin's mode is Layer ("layermacro"), which takes frames only when
+    /// the file calls for them.
+    bool timelapse_layer_mode = false;
+    /// What the file scan found about frame calls.
+    timelapse::FrameCalls timelapse_frames = timelapse::FrameCalls::Unknown;
+};
+
+/// A way around a gate's warning other than starting as is or not starting.
+/// The controller carries it out, then starts.
+enum class GateChoice {
+    TimelapseHyperlapse, ///< Record this print in Hyperlapse, parking off; the user's settings come
+                         ///< back at its end
+    TimelapseOff, ///< Record no timelapse of this print; the enabled flag comes back at its end
+};
+
+struct GateAlternative {
+    std::string label; // already-lv_tr'd by the gate
+    GateChoice choice;
 };
 
 struct CheckResult {
@@ -165,6 +226,10 @@ struct CheckResult {
     std::string body;          // already-lv_tr'd by the gate
     std::string proceed_label; // "Start Anyway" / "Start Print"; empty for Block
     GateSeverity severity = GateSeverity::Warning;
+    /// Further answers a Warn offers beside proceed_label and Cancel.
+    std::vector<GateAlternative> alternatives;
+    /// Set when the dialog is a system alert from the fixed list.
+    std::optional<helix::alerts::Alert> alert;
 };
 
 struct PrintStartGate {
@@ -177,6 +242,12 @@ struct PrintStartGate {
 /// check and read the verdict.
 [[nodiscard]] CheckResult gate_printer_stopping_command(const PrintStartContext& ctx);
 
+/// A warning when timelapse records this print in Layer mode and the file
+/// calls no frame-taking command: the video would be nearly empty. Offers
+/// Hyperlapse for this print and Timelapse off beside starting anyway. Pass
+/// whenever the scan could not tell.
+[[nodiscard]] CheckResult gate_timelapse_frames(const PrintStartContext& ctx);
+
 /// A warning when the file's outer wall speed falls in a band of speed the
 /// printer's last motor ripple sweep found shaky. Never blocks: the slicer can
 /// still slow walls for flow or layer time.
@@ -186,6 +257,10 @@ struct PrintStartGate {
 /// blocking finding (out of bounds, over a heater limit, a missing tool), a
 /// warning with Start Anyway for a nozzle or model mismatch alone.
 [[nodiscard]] CheckResult gate_fit_check(const PrintStartContext& ctx);
+
+/// A hard stop when two of the file's tools would print from one lane on a
+/// backend whose lanes each answer to one tool number. Pass otherwise.
+[[nodiscard]] CheckResult gate_shared_lane_remap(const PrintStartContext& ctx);
 
 /// The dialog for a door or cover that reads open while the door check is on
 /// and the print has a material that needs a warm enclosure: a warning with
@@ -211,7 +286,21 @@ struct MaterialMismatchDetail {
     int loaded_bed_temp = 0;
 };
 
-// ---- pure rules (each is the testable half of one gate) ----
+// pure rules (each is the testable half of one gate)
+
+/// Two of the file's tools that would print from one lane: each tool's lane is
+/// the one its mapping row sends (print_start_lane_sent()), or the lane the
+/// backend routes it to now.
+struct SharedLane {
+    int lane = -1;
+    int first_tool = -1;
+    int second_tool = -1;
+};
+
+/// The first SharedLane, on a backend whose lanes each answer to one tool
+/// number and a start that writes its table; nullopt otherwise, or when every
+/// used tool has a lane of its own.
+std::optional<SharedLane> shared_lane_in(const PrintStartContext& ctx);
 
 /// Tools with no matching AMS slot. Single-color prints need no mapping;
 /// bypass feeds without passing any slot (guaranteed noise); no mappings means
@@ -231,13 +320,11 @@ struct LaneWeightShortfall {
     float needed_g = 0.0f;
     float remaining_g = 0.0f;
 
-    /// The lane's display identity, copied from the AvailableSlot this
-    /// shortfall was measured against so the gate dialog does not re-resolve
+    /// The source's name, FilamentMapper::slot_name() of the AvailableSlot this
+    /// shortfall was measured against, so the gate dialog does not re-resolve
     /// (and, on a multi-unit backend, re-derive the wrong number from
     /// mapped_slot) what insufficient_lane_weights_in() already found.
-    helix::ui::LaneNoun noun = helix::ui::LaneNoun::Slot;
-    std::string unit_display_name;
-    int local_slot_index = -1;
+    std::string lane_name;
 };
 
 /**

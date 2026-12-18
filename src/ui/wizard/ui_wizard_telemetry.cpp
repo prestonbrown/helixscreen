@@ -2,35 +2,29 @@
 
 #include "ui_wizard_telemetry.h"
 
-#include "ui_event_safety.h"
-#include "ui_modal.h"
-#include "ui_subject_registry.h"
-#include "ui_telemetry_info_modal.h"
-#include "ui_toast_manager.h"
+#include "ui_settings_system.h"
+#include "ui_settings_updates.h"
 #include "ui_wizard.h"
 
 #include "core/static_panel_registry.h"
 #include "lvgl/lvgl.h"
+#include "system/subject_registry.h"
+#include "system/update_checker.h"
 #include "system_settings_manager.h"
 
 #include <spdlog/spdlog.h>
 
 #include <cstring>
-#include <memory>
 
 using namespace helix;
 
-// ============================================================================
 // Global Instance
-// ============================================================================
 
 WizardTelemetryStep* get_wizard_telemetry_step() {
     return &helix::lazy_global<WizardTelemetryStep>("WizardTelemetryStep");
 }
 
-// ============================================================================
 // Subject Initialization
-// ============================================================================
 
 void WizardTelemetryStep::init_subjects() {
     spdlog::debug("[{}] Initializing subjects", get_name());
@@ -69,25 +63,21 @@ void WizardTelemetryStep::init_info_text_subject() {
         "printers crash most, which features nobody uses, and where to spend our "
         "limited time. **You can view the exact data in Settings > System > View "
         "Telemetry Data anytime.**";
-    UI_SUBJECT_INIT_AND_REGISTER_STRING(telemetry_info_text_, telemetry_info_text_buffer_,
-                                        telemetry_info_md, "telemetry_info_text");
+    UI_MANAGED_SUBJECT_STRING(telemetry_info_text_, telemetry_info_text_buffer_, telemetry_info_md,
+                              "telemetry_info_text", subjects_);
 }
 
-// ============================================================================
 // Callback Registration
-// ============================================================================
 
 void WizardTelemetryStep::register_callbacks() {
     spdlog::debug("[{}] Registering callbacks", get_name());
-    lv_xml_register_event_cb(nullptr, "on_wizard_telemetry_changed",
-                             WizardTelemetryStep::on_wizard_telemetry_changed);
-    lv_xml_register_event_cb(nullptr, "on_wizard_telemetry_info",
-                             WizardTelemetryStep::on_wizard_telemetry_info);
+    // The rows reuse Settings > Updates' and Settings > System's callbacks, registered
+    // there only when those overlays first open.
+    helix::settings::get_updates_settings_overlay().register_callbacks();
+    helix::settings::get_system_settings_overlay().register_callbacks();
 }
 
-// ============================================================================
 // Screen Creation
-// ============================================================================
 
 lv_obj_t* WizardTelemetryStep::create(lv_obj_t* parent) {
     spdlog::debug("[{}] Creating telemetry screen", get_name());
@@ -106,50 +96,23 @@ lv_obj_t* WizardTelemetryStep::create(lv_obj_t* parent) {
         spdlog::error("[{}] Failed to create screen from XML", get_name());
         return nullptr;
     }
+    helix::settings::UpdatesSettingsOverlay::sync_update_channel_rows(
+        root_, static_cast<int>(UpdateChecker::instance().get_channel()));
 
     spdlog::debug("[{}] Screen created successfully", get_name());
     return root_;
 }
 
-// ============================================================================
 // Cleanup
-// ============================================================================
 
 void WizardTelemetryStep::cleanup() {
     spdlog::debug("[{}] Cleaning up resources", get_name());
     root_ = nullptr;
 }
 
-// ============================================================================
 // Skip Logic
-// ============================================================================
 
 bool WizardTelemetryStep::should_skip() const {
     // Skip logic handled by the wizard orchestrator, not the step itself
     return false;
-}
-
-// ============================================================================
-// Static Callbacks
-// ============================================================================
-
-void WizardTelemetryStep::on_wizard_telemetry_changed(lv_event_t* e) {
-    LVGL_SAFE_EVENT_CB_BEGIN("[WizardTelemetry] on_wizard_telemetry_changed");
-    auto* toggle = static_cast<lv_obj_t*>(lv_event_get_current_target(e));
-    bool enabled = lv_obj_has_state(toggle, LV_STATE_CHECKED);
-    spdlog::info("[WizardTelemetry] Telemetry toggled: {}", enabled ? "ON" : "OFF");
-    SystemSettingsManager::instance().set_telemetry_enabled(enabled);
-    if (enabled) {
-        ToastManager::instance().show(
-            ToastSeverity::SUCCESS,
-            lv_tr("Thanks! Anonymous usage data helps improve HelixScreen."), 4000);
-    }
-    LVGL_SAFE_EVENT_CB_END();
-}
-
-void WizardTelemetryStep::on_wizard_telemetry_info(lv_event_t* /*e*/) {
-    LVGL_SAFE_EVENT_CB_BEGIN("[WizardTelemetry] on_wizard_telemetry_info");
-    spdlog::debug("[WizardTelemetry] Showing telemetry info modal");
-    Modal::show_owned(std::make_unique<TelemetryInfoModal>(), lv_screen_active());
-    LVGL_SAFE_EVENT_CB_END();
 }

@@ -151,8 +151,10 @@ constexpr size_t kWholeFileCapBytes = 64 * 1024;
 // ============================================================================
 
 MoonrakerFileTransferAPI::MoonrakerFileTransferAPI(helix::IMoonrakerClient& client,
-                                                   const std::string& http_base_url)
-    : client_(client), http_base_url_(http_base_url) {}
+                                                   const std::string& http_base_url,
+                                                   int download_idle_timeout_ms)
+    : client_(client), http_base_url_(http_base_url),
+      download_idle_timeout_ms_(download_idle_timeout_ms) {}
 
 MoonrakerFileTransferAPI::~MoonrakerFileTransferAPI() = default;
 
@@ -306,9 +308,16 @@ bool MoonrakerFileTransferAPI::supports_range_reads() const {
     return true;
 }
 
+std::unique_ptr<helix::IFileRangeReader>
+MoonrakerFileTransferAPI::open_range_reader(const std::string& /*root*/,
+                                            const std::string& /*path*/) {
+    return nullptr;
+}
+
 void MoonrakerFileTransferAPI::download_file_to_path(const std::string&, const std::string&,
                                                      const std::string&, StringCallback,
-                                                     ErrorCallback on_error, ProgressCallback) {
+                                                     ErrorCallback on_error, ProgressCallback,
+                                                     CancelFlag) {
     esp_rest_unimplemented_err("MoonrakerFileTransferAPI::download_file_to_path", on_error);
 }
 

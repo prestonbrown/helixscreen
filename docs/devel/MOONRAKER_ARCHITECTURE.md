@@ -153,7 +153,7 @@ helix::http::HttpExecutor::fast().submit([url, on_success, on_error]() {
 });
 ```
 
-The submitted lambda runs on a worker thread - callbacks invoked from it are on a background thread and must use `ui_queue_update()` or `tok.defer()` to touch UI. 
+The submitted lambda runs on a worker thread - callbacks invoked from it are on a background thread and must use `helix::ui::queue_update()` or `tok.defer()` to touch UI. 
 
 **Lifecycle:** `HttpExecutor::start_all()` is called just before `init_moonraker()` in `Application::run()`. `HttpExecutor::stop_all()` is called in `Application::shutdown()` after `PrinterSession::teardown_printer_scope()`, so no submitter outlives the workers. A soft restart (printer switch) destroys and recreates `MoonrakerManager` but leaves the executors running.
 
@@ -223,6 +223,21 @@ struct MoonrakerEvent {
 | A modal already open | `ErrorToast` | Bundle 865DXBQ7: pushed at stack depth 2 over the WiFi password keyboard, password retyped from scratch. Degrade, never drop - the user is doing something else and still needs to know. |
 | Otherwise | `ConnectionFailedModal` | The connection-failed prompt. **Reconnect is the primary action** - a dropped Moonraker is usually transient, so retrying is the first button. "Change Address" is secondary and only offered when the configured host is remote: when the printer is known to run HelixScreen itself (`is_moonraker_on_same_host`), the address is not the fault and the prompt is a plain Reconnect alert, since "Change Address" there walks the user into editing a correct `127.0.0.1` while the real problem is a Moonraker service that did not start (`src/ui/printers/ui_change_host_modal.cpp`). |
 
+**The prompt knows when Moonraker itself is down.** An outage alone cannot say why it lasts, but when Moonraker runs on this host the host can: `MoonrakerDownMonitor` (`src/application/moonraker_down_monitor.cpp`, stepped from `MoonrakerManager::process_timeouts()`) waits until the connection has been down 30 s, then every 5 s gathers evidence off the UI thread (`helix::diag::moonraker_liveness_evidence()`: Moonraker server processes, any listener on its port, `/proc/uptime`, the client's `ConnectFailureKind`) and classifies it (`helix::moonraker_liveness::classify()`, a pure function):
+
+| Evidence | Verdict |
+|---|---|
+| Remote host, connect refused | `NotRunningRemote`: the host is up and nothing listens on the port |
+| A restart this app asked for under 120 s ago (`note_restart_requested()`: `server.restart`, the plugin installer, the prompt's own button) | `Restarting` |
+| Host uptime under 180 s | `Starting` (a K2 cold boot brings Moonraker up 70 to 120 s in) |
+| Something listens on the port | `Unknown` (Moonraker bound to the LAN address only, or hung) |
+| A Moonraker process alive | `Starting` |
+| No Moonraker process (or no `/proc` and a refusal) | `NotRunning` |
+
+A verdict changes only once three probes in a row agree, so a crash-looping Moonraker (its stock unit's `Restart=always`, `RestartSec=10`: a process, then none) neither opens nor closes the prompt. The verdict is in place at 40 s, before the client's 60 s escalation, so its prompt already reads it (`helix::ui::connection_failed_prompt()`): a local `NotRunning` becomes "Moonraker Isn't Running" with **Restart Moonraker**, or with Reconnect alone where the platform has no known way; a remote refusal gets the same title with Change Address and no restart. A verdict that turns `NotRunning` after the escalation (Moonraker died during boot grace, or is still dead after a restart) makes the monitor show the prompt itself, unless the user closed it during this outage (`moonraker_liveness::note_prompt_closed()`, cleared on reconnect). When the app last saw a print running, the prompt adds that it keeps running: Klipper prints from its own virtual SD card, so Moonraker's absence does not stop it. The prompt handle is tracked, so a changed verdict replaces it and a restored connection closes it.
+
+**Restart Moonraker** runs `<install>/bin/helix-moonraker-service.sh restart` on `HttpExecutor::slow()` (`helix::moonraker_service`, `src/printer/moonraker_service.cpp`), with nothing from the user in its arguments. Which service manager runs Moonraker is the platform hook's knowledge: `platform_moonraker_init_script` in `assets/config/platform/hooks-<key>.sh` prints a fixed init script (U1 `S61moonraker`, K1 `S56moonraker_service`, K2 stock and CC1 `/etc/init.d/moonraker`); without one, a systemd host restarts `moonraker.service` through `systemctl`, allowed for the HelixScreen user by the rule `config/ensure-polkit-rule.sh` installs (restart of that one unit, nothing else; polkit 0.106+). Only the unit `moonraker.service` is known, so a multi-instance host (KIAUH's `moonraker-1.service`) gets no button. The script's `check` verb decides whether the button shows, and a way this user cannot use counts as none: an init script needs root (PAXX runs the U1's HelixScreen as `gui`), and `systemctl` needs root, that rule naming this user, or polkit's yes to `manage-units` over every unit (Moonraker's own rule for its user), asked through `pkcheck` without `--detail`: polkit 0.113 and later refuse details from a caller that is not root or the action's owner ("Only trusted callers ... can use CheckAuthorization() and pass details"), so the narrow question cannot be asked from the service user. A restart is recorded with `note_restart_requested()` only once the script reports it accepted, so a failed one leaves the prompt and its button available. `sudo` is never tried: the systemd unit runs with `NoNewPrivileges`. AD5M and AD5X firmwares have no known way, so they never get the button. `HELIX_MOCK_MOONRAKER_DOWN` drives the whole path under `--test` without running anything (`docs/devel/MOCK_ENVIRONMENT_VARIABLES.md`).
+
 Recovery events (`KLIPPY_DISCONNECTED`, `KLIPPY_SHUTDOWN`) return before all of this and are suppressible by nothing - a shut-down Klippy needs its dialog whatever is on screen. `KLIPPY_READY` routes to `Ignore` unconditionally: klippy becoming ready is an internal lifecycle event, not a notification; the user-facing completion signal is the `klippy_state` READY observer (the "Printer ready" toast that dismisses the emergency-stop recovery dialog), not this event.
 
 **Moonraker announces a Klippy that started, never one that failed to.** `notify_klippy_ready`
@@ -236,10 +251,20 @@ two minutes pass (`include/moonraker_client.h#KlippyStatePoll`). `startup` and M
 recovery dialog like any other state change, and an answer from before the socket last closed is
 dropped by the Klippy epoch.
 
+**A discovery pass ends in a result or is started again.** Every step of a pass sends the next
+request or ends the pass (subscribed, deferred by the Klippy gate, failed, socket closed), and the
+pass records which request it is waiting on. A pass that has waited on one request past the request
+timeout plus two health ticks lost a reply or a step that never continued, and without its subscribe
+the screen shows nothing live, so the health tick logs the request it waited on and starts the pass
+again with its own callbacks (`src/api/moonraker_discovery_sequence.cpp#restart_if_stalled`,
+prestonbrown/helixscreen#2273). Each restart doubles the wait before the next, and a pass still
+stuck after three fails as `DISCOVERY_FAILED`; a pass started from outside (connect,
+`notify_klippy_*`, the wizard) begins the count again.
+
 `PrinterRecoveryService` (`include/printer_recovery_service.h`) uses the same
 `printer.info` answer to verify a restart instead of trusting that Moonraker accepted it:
 `firmware_restart`, then a poll for `ready`, escalating once to the platform's
-`<install_dir>/bin/helix-recover.sh` (written by `scripts/lib/installer/recovery.sh`) on an `error` or no `ready`, then one more poll after the script. The class
+`<install_dir>/bin/helix-recover.sh` (written from `assets/config/platform/klipper-recovery.sh` by the installer, and again by `config/restore-user-config.sh` after a Moonraker web update) on an `error` or no `ready`, then one more poll after the script. The class
 comment has the whole chain; its bounds are `RecoveryTiming` (one 120 s deadline from `recover()`,
 the script killed at 90 s), and `AbortManager`'s restart backstop is held above that worst case by
 a `static_assert` in `src/abort/abort_manager.cpp`. One chain runs at a time, and a chain whose
@@ -412,9 +437,9 @@ tool T1: active, mounted, detect_state, ...
 
 `ToolState::update_from_status()` parses these keys and bumps the `tools_version` subject on changes.
 
-### Multi-Backend AMS
+### AMS Backends
 
-Each AMS backend manages its own Moonraker subscriptions independently. When `AmsState::init_backends_from_hardware()` creates multiple backends, each backend registers its own WebSocket subscriptions for its object types (e.g., `mmu` for Happy Hare, `AFC` for AFC, `tool T*` for tool changers). Backend state changes are synced to per-backend slot subjects via `AmsState::sync_backend()`.
+Each AMS backend manages its own Moonraker subscriptions. `AmsState::init_backend_from_hardware()` creates the printer's one filament backend (FILAMENT_MANAGEMENT.md § "One Filament System per Printer"), which registers WebSocket subscriptions for its object types (e.g., `mmu` for Happy Hare, `AFC` for AFC, `tool T*` for tool changers). Backend state changes are synced to the per-slot subjects via `AmsState::sync_from_backend()`.
 
 **Full docs:** [TOOL_ABSTRACTION.md](TOOL_ABSTRACTION.md), [MULTI_EXTRUDER_TEMPERATURE.md](MULTI_EXTRUDER_TEMPERATURE.md), [FILAMENT_MANAGEMENT.md](FILAMENT_MANAGEMENT.md)
 

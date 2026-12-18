@@ -38,6 +38,7 @@
 #include "../../include/printer_state.h"
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/printer_state_test_access.h"
+#include "printer_print_state.h"
 
 #include "../catch_amalgamated.hpp"
 
@@ -68,9 +69,7 @@ class GcodeCaptureClient : public helix::MoonrakerClient {
 
 } // namespace
 
-// ============================================================================
 // Site 1: moonraker_client.cpp — MoonrakerClient::gcode_script()
-// ============================================================================
 
 TEST_CASE("MoonrakerClient::gcode_script sends the command byte-for-byte",
           "[moonraker][gcode_verbatim][gate]") {
@@ -115,9 +114,7 @@ TEST_CASE("MoonrakerClient::gcode_script appends no trailing comment character",
     CHECK(client.last_script.size() == std::string("G28").size());
 }
 
-// ============================================================================
 // Sites 2 & 3: MoonrakerAPI::execute_gcode() and the motion API
-// ============================================================================
 
 namespace {
 
@@ -140,7 +137,7 @@ class ExecuteGcodeFixture : public LVGLTestFixture {
     /// string, before the mock splits a multi-line script for its own per-line
     /// simulation (that split is a mock artifact; gcode_script_history() would
     /// show the pieces, not what HelixScreen actually transmitted).
-    const std::string& last_sent() const {
+    std::string last_sent() const {
         return mock_client.last_send_script();
     }
 
@@ -198,9 +195,7 @@ TEST_CASE_METHOD(ExecuteGcodeFixture, "motion API sends a jog move verbatim",
     CHECK(sent.back() != ' ');
 }
 
-// ============================================================================
 // The named regression: Elegoo CC1 / COSMOS 26.07.0 homing_override rawparams
-// ============================================================================
 
 TEST_CASE_METHOD(ExecuteGcodeFixture,
                  "CC1/COSMOS homing_override: bare G28 carries no rawparams payload",

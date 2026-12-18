@@ -2,26 +2,35 @@
 
 #include "print_start_inputs.h"
 
-#include "ui_filament_mapping_card.h"
-
 #include "ams_state.h"
+#include "app_constants.h"
 #include "app_globals.h"
 #include "core/gcode_filename.h"
 #include "core/http_executor.h"
 #include "filament_chip_model.h"
+#include "filament_mapping_plan.h"
 #include "file_analysis.h"
 #include "gcode_parser.h"
-#include "gcode_preview_fetcher.h"
+#include "gcode_preview_cache.h"
 #include "i_moonraker_api.h"
 #include "json_utils.h"
 #include "klipper_extruder_naming.h"
 #include "motor_ripple_store.h"
+#include "nozzle_size.h"
 #include "printer_detector.h"
+#include "printer_discovery.h"
+#include "printer_plugin_status_state.h"
+#include "printer_profile_state.h"
 #include "printer_state.h"
+#include "printer_temperature_state.h"
+#include "tool_state.h"
 #include "tools_used_cache.h"
 
+#include <spdlog/fmt/fmt.h>
 #include <spdlog/spdlog.h>
 
+#include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <memory>
 #include <string_view>
@@ -91,13 +100,13 @@ namespace {
 
 /// What the file view's mapping card holds for @p facts when the user has not
 /// edited it.
-ui::FilamentMappingCard::Mapping card_mapping_for(const FileStartFacts& facts) {
-    return ui::FilamentMappingCard::compute_mapping(facts.palette.colors, facts.palette.materials,
+helix::filament_mapping::Mapping card_mapping_for(const FileStartFacts& facts) {
+    return helix::filament_mapping::compute_mapping(facts.palette.colors, facts.palette.materials,
                                                     facts.tools_used);
 }
 
 std::vector<GcodeToolInfo> used_tool_info_for(const FileStartFacts& facts) {
-    return ui::FilamentMappingCard::build_used_tool_info(facts.palette.colors,
+    return helix::filament_mapping::build_used_tool_info(facts.palette.colors,
                                                          facts.palette.materials, facts.tools_used);
 }
 
@@ -128,11 +137,14 @@ void fill_file_context(PrintStartContext& ctx, const FileStartFacts& facts) {
     ctx.available_slots = std::move(card.slots);
     ctx.filament_materials = facts.palette.materials;
     ctx.tools_used = file_tools_used(facts);
+    // These facts take their palette from the printer's metadata.
+    ctx.palette_numbers_tools = print_start::palette_numbers_tools(facts.filename, false);
     ctx.tool_grams = facts.tool_grams;
     ctx.outer_wall_speed_mm_s = facts.outer_wall_speed_mm_s;
     ctx.ripple_bands = calibration::ripple::RippleResultCache::instance().bands();
     ctx.fit_file = fit_file_from_sources(facts.fit_record, nullptr, facts.metadata, std::nullopt,
-                                         ctx.tools_used);
+                                         ctx.tools_used, facts.tools_sent);
+    ctx.fit_file.sent_unreadable = gcode::is_3mf(facts.filename);
 }
 
 namespace {
@@ -152,27 +164,48 @@ std::string known_printer_model(const std::string& name) {
     return {};
 }
 
-/// What each extruder reports about its nozzle, by extruder number.
-std::vector<FitLiveNozzle> live_nozzles(const PrinterTemperatureState& temperatures) {
-    std::vector<FitLiveNozzle> live;
-    for (const auto& [name, info] : temperatures.extruders()) {
-        const std::optional<int> n = tool_number_for_extruder(name);
-        if (!n) {
-            continue;
+/// What each extruder reports about its fitted nozzle, indexed by extruder
+/// number, with each head's flow type by the one live-over-stored rule so a
+/// printer that reports none still has the type the user gave its head.
+std::vector<FitLiveNozzle> live_nozzles(const nozzle_size::PrinterInputs& inputs) {
+    const size_t heads = nozzle_size::nozzle_capability(inputs).heads.size();
+    std::vector<FitLiveNozzle> live(std::max(heads, inputs.live_diameters.size()));
+    for (size_t i = 0; i < live.size(); ++i) {
+        if (i < inputs.live_diameters.size()) {
+            live[i].diameter = inputs.live_diameters[i];
         }
-        if (live.size() <= static_cast<size_t>(*n)) {
-            live.resize(static_cast<size_t>(*n) + 1);
-        }
-        FitLiveNozzle& nozzle = live[static_cast<size_t>(*n)];
-        if (info.nozzle_diameter > 0.0) {
-            nozzle.diameter = info.nozzle_diameter;
-        }
-        nozzle.volume_type = info.nozzle_volume_type;
+        live[i].volume_type = nozzle_size::head_volume_type(inputs, static_cast<int>(i));
     }
     return live;
 }
 
+/// Logs, once per change, that a reported nozzle replaced the config's.
+void log_live_nozzle_change(const FitMachine& config, const FitMachine& live) {
+    static std::string last;
+    std::string now;
+    for (size_t i = 0; i < live.nozzle_diameters.size(); ++i) {
+        if (std::fabs(live.nozzle_diameters[i] - config.nozzle_diameters[i]) > 1e-9) {
+            now += fmt::format("extruder {}: {:g} mm (config {:g} mm); ", i,
+                               live.nozzle_diameters[i], config.nozzle_diameters[i]);
+        }
+    }
+    if (now != last) {
+        last = now;
+        if (!now.empty()) {
+            spdlog::debug("[PrintStart] fit check uses the nozzles the printer reports: {}", now);
+        }
+    }
+}
+
 } // namespace
+
+bool file_wants_tools_sent(const FileStartFacts& facts) {
+    const auto machine = current_fit_machine();
+    return machine && fit_wants_tools_sent(
+                          *machine, fit_file_from_sources(facts.fit_record, nullptr, facts.metadata,
+                                                          std::nullopt, file_tools_used(facts),
+                                                          facts.tools_sent));
+}
 
 std::optional<FitMachine> current_fit_machine() {
     PrinterState& state = get_printer_state();
@@ -181,10 +214,27 @@ std::optional<FitMachine> current_fit_machine() {
         return std::nullopt;
     }
     AmsState& ams = AmsState::instance();
-    return fit_machine_with_live_nozzles(
+    const FitMachine config_machine =
         fit_machine_for_screen(*base, known_printer_model(state.profile_state().printer_type()),
-                               ams.is_available(), ams.printable_y_shrink_mm()),
-        live_nozzles(state.temperature_state()));
+                               ams.is_available(), ams.printable_y_shrink_mm());
+    FitMachine machine = fit_machine_with_live_nozzles(
+        config_machine, live_nozzles(nozzle_size::inputs_from_state(state)));
+    log_live_nozzle_change(config_machine, machine);
+    // Where tool numbers name lanes, a file's T<n> prints on the head its lane feeds.
+    const ToolState& tools = ToolState::instance();
+    if (tools.tools_are_lanes()) {
+        for (int i = 0; i < tools.tool_count(); ++i) {
+            machine.tool_extruder.push_back(
+                tool_number_for_extruder(tools.extruder_name_for_tool(i)).value_or(-1));
+        }
+    }
+    return machine;
+}
+
+uint32_t file_facts_stall_ms(const FileMetadata& metadata) {
+    constexpr uint64_t kSlowestReadBytesPerMs = 100; // 100 kB/s
+    return app_constants::transfer::STALL_MS +
+           static_cast<uint32_t>(metadata.size / kSlowestReadBytesPerMs);
 }
 
 PreflightResult preflight_for(const FileStartFacts& facts, bool material_needed) {
@@ -193,9 +243,7 @@ PreflightResult preflight_for(const FileStartFacts& facts, bool material_needed)
                           material_needed);
 }
 
-// ============================================================================
 // FileStartFactsLoader
-// ============================================================================
 
 FileStartFactsLoader::FileStartFactsLoader(IMoonrakerAPI* api) : api_(api) {}
 
@@ -244,6 +292,7 @@ void FileStartFactsLoader::load(const std::string& filename, ReadyFn on_ready, D
         auto cached = tools_used_cache().lookup(filename, version);
         if (cached) {
             facts->tools_used = *cached;
+            facts->tools_sent = tools_used_cache().lookup_sent(filename, version);
         }
         if (read == FileRead::MetadataOnly) {
             on_ready(std::move(*facts));
@@ -264,7 +313,24 @@ void FileStartFactsLoader::load(const std::string& filename, ReadyFn on_ready, D
             req.download = download;
             req.allow_full_scan = read == FileRead::Whole;
 
-            auto answer = [facts, on_ready]() { on_ready(std::move(*facts)); };
+            // Last, what the file sends, when the fit verdict waits on it: the
+            // footer and the record name only the filaments used.
+            auto answer = [this, facts, on_ready, req, read]() {
+                if (read != FileRead::Whole || !file_wants_tools_sent(*facts)) {
+                    on_ready(std::move(*facts));
+                    return;
+                }
+                ScanRequest sent_req = req;
+                sent_req.tools_sent_only = true;
+                ScanHooks hooks;
+                hooks.on_tools_sent = [facts, on_ready](std::optional<gcode::ToolsSent> sent) {
+                    facts->tools_sent = std::move(sent);
+                    on_ready(std::move(*facts));
+                };
+                // Runs from the hook of the read scan() started, which is
+                // current, or answers nothing.
+                start_full_scan(generation_, std::move(sent_req), std::move(hooks));
+            };
 
             ScanHooks hooks;
             hooks.on_footer = [facts, answer](const gcode::GcodeFooterSummary& s,
@@ -369,6 +435,17 @@ FileStartFactsLoader::ScanStart FileStartFactsLoader::scan(ScanRequest req, Scan
     return ScanStart::Started;
 }
 
+FileStartFactsLoader::ScanStart FileStartFactsLoader::scan_tools_sent(ScanRequest req,
+                                                                      ScanHooks hooks) {
+    const uint32_t generation = ++generation_;
+    if (!api_ || req.file_key.empty() || gcode::is_3mf(req.file_key)) {
+        return ScanStart::Unreadable;
+    }
+    req.tools_sent_only = true;
+    start_full_scan(generation, std::move(req), std::move(hooks));
+    return ScanStart::Started;
+}
+
 void FileStartFactsLoader::start_tail_read(uint32_t generation, ScanRequest req, ScanHooks hooks) {
     // Sized from Moonraker's gcode_end_byte when it reported one (the footer
     // starts exactly there), otherwise a fixed window. Everything after that
@@ -415,7 +492,7 @@ void FileStartFactsLoader::start_tail_read(uint32_t generation, ScanRequest req,
                   });
     };
 
-    // === Runs on a background thread: pure parse over a local ===
+    // Runs on a background thread: pure parse over a local
     auto on_tail = [this, tok, generation, shared_req, shared_hooks, fall_back,
                     need](const std::string& tail) mutable {
         const gcode::GcodeFooterSummary summary = gcode::parse_gcode_footer_summary(tail);
@@ -423,10 +500,12 @@ void FileStartFactsLoader::start_tail_read(uint32_t generation, ScanRequest req,
         // usable() gates the TOOLS answer specifically (a usage line naming at
         // least one nonzero tool). A read issued only for the palette must not
         // be judged by it: a footer with a colour line and no usage line
-        // answers this read completely.
-        const bool answered = need.tools
-                                  ? summary.usable()
-                                  : (!summary.colours.empty() || !summary.grams_per_tool.empty());
+        // answers this read completely, and one issued for the wall speed is
+        // answered by that line alone.
+        const bool answered =
+            need.tools ? summary.usable()
+                       : (!summary.colours.empty() || !summary.grams_per_tool.empty() ||
+                          (need.wall_speed && summary.outer_wall_speed_mm_s.has_value()));
         if (!answered) {
             fall_back(summary.has_usage_line ? "usage vector is all zero"
                                              : "no per-tool usage line");
@@ -476,7 +555,7 @@ void FileStartFactsLoader::start_tail_read(uint32_t generation, ScanRequest req,
     api_->transfers().download_file_tail(
         "gcodes", file_path, window, [on_tail](const std::string& tail) mutable { on_tail(tail); },
         [fall_back](const MoonrakerError& error) mutable {
-            // === BG THREAD: fall_back marshals before touching `this` ===
+            // BG THREAD: fall_back marshals before touching `this`
             spdlog::debug("[FileStartFacts] Footer read failed: {}", error.message);
             fall_back("transport error");
         });
@@ -485,7 +564,8 @@ void FileStartFactsLoader::start_tail_read(uint32_t generation, ScanRequest req,
 void FileStartFactsLoader::start_full_scan(uint32_t generation, ScanRequest req, ScanHooks hooks) {
     // Early-exit stop set (full slicer palette): once every palette tool has
     // been seen the result can't grow — stop reading. Tools beyond the
-    // palette are dropped by every downstream consumer anyway.
+    // palette are dropped by every downstream consumer anyway. A tools-sent
+    // read counts swaps and macros too, so it reads to the end.
     std::set<int> stop_set;
     for (size_t i = 0; i < req.palette_size; ++i) {
         stop_set.insert(static_cast<int>(i));
@@ -493,11 +573,9 @@ void FileStartFactsLoader::start_full_scan(uint32_t generation, ScanRequest req,
 
     auto tok = lifetime_.token();
     auto shared_hooks = std::make_shared<const ScanHooks>(std::move(hooks));
-    // Our own temp copy goes once the scan has read it; a caller's download is
-    // the caller's to keep (the file view's preview reads the same copy).
-    const bool own_copy = !req.download;
     const std::string file_key = req.file_key;
     const FileVersion version = req.version;
+    const bool sent_only = req.tools_sent_only;
 
     // Callable from any thread: `this` is only dereferenced inside the defer.
     auto finish = [this, tok, generation, shared_hooks, file_key, version](std::set<int> tools,
@@ -519,40 +597,79 @@ void FileStartFactsLoader::start_full_scan(uint32_t generation, ScanRequest req,
                       }
                   });
     };
+    auto finish_sent = [this, tok, generation, shared_hooks, file_key,
+                        version](std::optional<gcode::ToolsSent> sent) {
+        tok.defer("FileStartFacts::tools_sent", [this, generation, shared_hooks, file_key, version,
+                                                 sent = std::move(sent)]() mutable {
+            if (generation != generation_) {
+                return;
+            }
+            if (sent) {
+                tools_used_cache().store_sent(file_key, version, *sent);
+            }
+            if (shared_hooks->on_tools_sent) {
+                shared_hooks->on_tools_sent(std::move(sent));
+            }
+        });
+    };
 
-    auto on_downloaded = [finish, stop_set, own_copy](bool ok, const std::string& path) {
+    // own_copy: this read's temp copy, deleted once read; a caller's download
+    // or a local file is not ours to delete.
+    auto on_file = [finish, finish_sent, stop_set, sent_only](bool ok, const std::string& path,
+                                                              bool own_copy) {
         if (!ok) {
             // No file to read: an empty set that says nothing about the file,
             // so it must never be cached as its answer.
             spdlog::debug("[FileStartFacts] Tools scan: no G-code file - degrading");
-            finish({}, false);
+            if (sent_only) {
+                finish_sent(std::nullopt);
+            } else {
+                finish({}, false);
+            }
             return;
         }
         // Line by line on the slow HTTP lane: off the main thread, and the
         // scanner never holds the whole file.
-        helix::http::HttpExecutor::slow().submit([finish, stop_set, own_copy, path]() {
-            bool opened = false;
-            std::set<int> tools = gcode::scan_tools_used_from_file(path, stop_set, &opened);
-            if (!opened) {
-                // A copy gone before the scan read it is no file at all, not
-                // an empty one.
-                spdlog::debug("[FileStartFacts] Tools scan: {} is gone - degrading", path);
-                finish({}, false);
-                return;
-            }
-            if (own_copy) {
-                std::remove(path.c_str());
-            }
-            // The scan read the real file, so even an empty set is an answer:
-            // a single-extruder file.
-            finish(std::move(tools), true);
-        });
+        helix::http::HttpExecutor::slow().submit(
+            [finish, finish_sent, stop_set, sent_only, own_copy, path]() {
+                bool opened = false;
+                std::set<int> tools;
+                std::optional<gcode::ToolsSent> sent;
+                if (sent_only) {
+                    sent = gcode::scan_tools_sent_from_file(path, &opened);
+                } else {
+                    tools = gcode::scan_tools_used_from_file(path, stop_set, &opened);
+                }
+                if (own_copy) {
+                    std::remove(path.c_str());
+                }
+                if (!opened) {
+                    // A copy gone before the scan read it is no file at all, not
+                    // an empty one.
+                    spdlog::debug("[FileStartFacts] Tools scan: {} is gone - degrading", path);
+                    sent.reset();
+                }
+                if (sent_only) {
+                    finish_sent(std::move(sent));
+                } else {
+                    // The scan read the real file, so even an empty set is an
+                    // answer: a single-extruder file.
+                    finish(std::move(tools), opened);
+                }
+            });
     };
 
+    if (sent_only && req.local_source) {
+        if (const std::string local = req.local_source(); !local.empty()) {
+            on_file(true, local, false);
+            return;
+        }
+    }
     if (req.download) {
-        req.download(on_downloaded);
+        req.download([on_file](bool ok, const std::string& path) { on_file(ok, path, false); });
     } else {
-        download_to_temp(req.file_key, generation, on_downloaded);
+        download_to_temp(req.file_key, generation,
+                         [on_file](bool ok, const std::string& path) { on_file(ok, path, true); });
     }
 }
 
@@ -565,7 +682,7 @@ void FileStartFactsLoader::download_to_temp(
         return;
     }
     const std::string path = dir + "/" +
-                             ui::GcodePreviewFetcher::cache_file_name(
+                             helix::gcode::preview_cache_file_name(
                                  "start_", file_key + "#" + std::to_string(generation));
     api_->transfers().download_file_to_path(
         "gcodes", file_key, path, [done, path](const std::string&) { done(true, path); },

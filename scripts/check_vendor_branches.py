@@ -63,7 +63,6 @@ BOARD_PROBE = re.compile(
     r"|(?:->|\.)\s*name\s*\(\s*\)\s*\)?\s*(?:==|!=)"
     r"|(?:==|!=)\s*\(?\s*[A-Za-z_][\w:]*(?:\s*(?:->|\.)\s*\w+)*\s*(?:->|\.)\s*name\s*\(\s*\)"
 )
-LINE_COMMENT = re.compile(r"//.*$")
 
 _VENDOR_WORDS = (
     r"zmod|forge_?x|creality|flashforge|snapmaker|qidi|bambu|elegoo|anycubic|sovol|voron|prusa"
@@ -93,27 +92,36 @@ VENDOR_OWNERS = (
     r"^src/rendering/toolhead_art_gen\.cpp$",
     r"^(?:src/printer|include)/ams_backend",
     r"^include/ams_types?\.h$",
-    r"^(?:src/system|include)/board_identity\.(?:cpp|h)$",
-    r"^(?:src/system|include)/platform_(?:info|table)\.(?:cpp|h)$",
+    r"^(?:src/platform|include)/board_identity\.(?:cpp|h)$",
+    r"^(?:src/platform|include)/platform_(?:info|table)\.(?:cpp|h)$",
     r"^include/helix_features\.h$",
     r"^(?:src/printer|include)/z_offset_persistence\.(?:cpp|h)$",
+    r"^(?:src/printer|include)/nozzle_size\.(?:cpp|h)$",
+    r"^(?:src/update|include)/firmware_update(?:_check)?\.(?:cpp|h)$",
+    r"^(?:src/printer|include)/calibration_routines\.(?:cpp|h)$",
+    r"^(?:src/printer|include)/stepper_resonance_calibration\.(?:cpp|h)$",
+    r"^(?:src/printer|include)/toolchanger_addon\.(?:cpp|h)$",
+    r"^(?:src/led|include)/light_hold\.(?:cpp|h)$",
+    r"^(?:src/update|include)/install_provenance\.(?:cpp|h)$",
     r"^(?:src/printer|include)/filament_macro_profiles\.(?:cpp|h)$",
     r"^(?:src/printer|include)/plr_(?:backend|profile)\.(?:cpp|h)$",
     r"^(?:src/printer|include)/pause_descriptor\.(?:cpp|h)$",
     r"^(?:src/\w+|include)/fault_path_position\.(?:cpp|h)$",
     r"^(?:src/printer|include)/detection_source_table\.(?:cpp|h)$",
     r"^(?:src/\w+|include)/klipper_error_table\.(?:cpp|h)$",
+    r"^(?:src/printer|include)/firmware_fault_codes\.(?:cpp|h)$",
+    r"^(?:src/printer|include)/error_wording(?:_rows)?\.(?:cpp|h)$",
     r"^(?:src/printer|include)/printer_detector\.(?:cpp|h)$",
     r"helix_cache_dir(?:_internal)?\.(?:cpp|h)$",
-    r"^src/system/(?:log_collector|diagnostics)\.cpp$",
+    r"^src/diagnostics/(?:log_collector|diagnostics)\.cpp$",
 )
 
 # Owners per shape: the module whose job is the vendor question.
 EXEMPT = {
     "platform-macro": (
-        r"src/system/platform_table\.cpp$",
-        r"src/system/platform_info\.cpp$",
-        r"src/system/board_identity\.cpp$",
+        r"src/platform/platform_table\.cpp$",
+        r"src/platform/platform_info\.cpp$",
+        r"src/platform/board_identity\.cpp$",
     ),
     "amstype-branch": (
         r"^src/printer/ams_",
@@ -121,11 +129,11 @@ EXEMPT = {
         r"_mock",
     ),
     "board-probe": (
-        r"^(?:src|include)/(?:system/)?platform_info\.(?:cpp|h)$",
-        r"^(?:src/system|include)/board_identity\.(?:cpp|h)$",
-        r"src/system/log_collector\.cpp$",
-        r"src/system/diagnostics\.cpp$",
-        r"src/system/helix_cache_dir\.cpp$",
+        r"^(?:src|include)/(?:platform/)?platform_info\.(?:cpp|h)$",
+        r"^(?:src/platform|include)/board_identity\.(?:cpp|h)$",
+        r"src/diagnostics/log_collector\.cpp$",
+        r"src/diagnostics/diagnostics\.cpp$",
+        r"src/settings/helix_cache_dir\.cpp$",
     ),
     "vendor-name": VENDOR_OWNERS,
     "vendor-string": VENDOR_OWNERS,
@@ -163,6 +171,7 @@ def count_text(rel: str, text: str) -> tuple[dict[str, int], list[str]]:
     pp_start = 0
     pp_opt = False
     vendor = vendor_hits(rel, text)
+    code_lines = None  # comments blanked, built on the first line that needs it
     for lineno, raw in enumerate(text.split("\n"), start=1):
         opt_out = "VENDOR_OK:" in raw or prev_ok
         stripped = raw.strip()
@@ -195,7 +204,9 @@ def count_text(rel: str, text: str) -> tuple[dict[str, int], list[str]]:
             hits.append("platform-macro")
         # Substring guards: these patterns run over every line of the tree at commit time.
         if "AmsType::" in raw or "name" in raw or "flashforge_" in raw or "ad5x_mod" in raw:
-            code = LINE_COMMENT.sub("", raw)
+            if code_lines is None:
+                code_lines = blank_cxx(text, strings="keep").split("\n")
+            code = code_lines[lineno - 1]
             if AMSTYPE_BRANCH.search(code):
                 hits.append("amstype-branch")
             if BOARD_PROBE.search(code):

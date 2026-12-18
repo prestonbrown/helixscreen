@@ -17,9 +17,7 @@
 
 set -e
 
-# =============================================================================
 # Colors and Formatting
-# =============================================================================
 
 RED='\033[0;31m'
 GREEN='\033[0;32m'
@@ -28,17 +26,13 @@ CYAN='\033[0;36m'
 RESET='\033[0m'
 BOLD='\033[1m'
 
-# =============================================================================
 # State Tracking
-# =============================================================================
 
 ERRORS=0
 WARNINGS=0
 MISSING=""
 
-# =============================================================================
 # Paths (can be overridden via environment)
-# =============================================================================
 
 LVGL_DIR="${LVGL_DIR:-lib/lvgl}"
 SPDLOG_DIR="${SPDLOG_DIR:-lib/spdlog}"
@@ -46,9 +40,7 @@ LIBHV_DIR="${LIBHV_DIR:-lib/libhv}"
 WPA_DIR="${WPA_DIR:-lib/wpa_supplicant}"
 VENV="${VENV:-.venv}"
 
-# =============================================================================
 # Utility Functions
-# =============================================================================
 
 ok() {
     echo -e "${GREEN}✓${RESET} $1"
@@ -105,6 +97,30 @@ check_command() {
     fi
 }
 
+# Print where a cross compiler's OpenSSL headers live (a short description for the
+# report) and return 0, or return 1 when none are found.
+# Standalone ARM toolchains report a sysroot of <prefix>/<triple>/libc but install
+# OpenSSL one level up, in <prefix>/<triple>/include. The compiler argument may carry
+# a ccache prefix ("ccache arm-linux-gnueabihf-gcc"), so only its last word is the
+# compiler.
+find_cross_openssl() {
+    local cc_bin="${1##* }" sysroot toolchain_prefix candidate
+    sysroot=$("$cc_bin" -print-sysroot 2>/dev/null || true)
+    [ -n "$sysroot" ] || return 1
+    toolchain_prefix=$(dirname "$sysroot")
+    for candidate in \
+        "$sysroot/usr|cross-compiler sysroot/usr" \
+        "$sysroot|cross-compiler sysroot" \
+        "$toolchain_prefix|toolchain: $toolchain_prefix" \
+        "$toolchain_prefix/sysroot/usr|toolchain sysroot/usr: $toolchain_prefix"; do
+        if [ -f "${candidate%%|*}/include/openssl/ssl.h" ]; then
+            echo "${candidate#*|}"
+            return 0
+        fi
+    done
+    return 1
+}
+
 # Check if a pkg-config package exists
 check_pkg() {
     local pkg="$1"
@@ -140,9 +156,7 @@ check_dir() {
     fi
 }
 
-# =============================================================================
 # Dependency Category Checks
-# =============================================================================
 
 check_essential() {
     echo ""
@@ -212,30 +226,10 @@ check_libraries() {
         elif [ -f "/usr/include/openssl/ssl.h" ] || [ -f "/usr/local/include/openssl/ssl.h" ]; then
             ok "OpenSSL found (system headers)"
         elif [ -n "$CC" ] && command -v "${CC##* }" >/dev/null 2>&1; then
-            # Cross-compilation: check the compiler's sysroot for OpenSSL headers
-            # ARM standalone toolchains: gcc -print-sysroot returns <prefix>/<triple>/libc
-            # but OpenSSL installs to <prefix>/<triple>/include (one level up from libc)
-            # CC may have a ccache prefix ("ccache arm-linux-gnueabihf-gcc"); strip it.
-            CC_BIN="${CC##* }"
-            SSL_FOUND=0
-            SYSROOT=$("$CC_BIN" -print-sysroot 2>/dev/null || true)
-            if [ -n "$SYSROOT" ] && [ -f "$SYSROOT/usr/include/openssl/ssl.h" ]; then
-                ok "OpenSSL found (cross-compiler sysroot/usr)"
-                SSL_FOUND=1
-            elif [ -n "$SYSROOT" ] && [ -f "$SYSROOT/include/openssl/ssl.h" ]; then
-                ok "OpenSSL found (cross-compiler sysroot)"
-                SSL_FOUND=1
-            elif [ -n "$SYSROOT" ]; then
-                TOOLCHAIN_PREFIX=$(dirname "$SYSROOT")
-                if [ -f "$TOOLCHAIN_PREFIX/include/openssl/ssl.h" ]; then
-                    ok "OpenSSL found (toolchain: $TOOLCHAIN_PREFIX)"
-                    SSL_FOUND=1
-                elif [ -f "$TOOLCHAIN_PREFIX/sysroot/usr/include/openssl/ssl.h" ]; then
-                    ok "OpenSSL found (toolchain sysroot/usr: $TOOLCHAIN_PREFIX)"
-                    SSL_FOUND=1
-                fi
-            fi
-            if [ $SSL_FOUND -eq 0 ]; then
+            SSL_WHERE=$(find_cross_openssl "$CC" || true)
+            if [ -n "$SSL_WHERE" ]; then
+                ok "OpenSSL found ($SSL_WHERE)"
+            else
                 fail "OpenSSL development libraries not found" "openssl"
                 hint "openssl" "openssl" "libssl-dev" "openssl-devel"
             fi
@@ -551,9 +545,7 @@ print_summary() {
     fi
 }
 
-# =============================================================================
 # Main
-# =============================================================================
 
 MINIMAL=0
 for arg in "$@"; do

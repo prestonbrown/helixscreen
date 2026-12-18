@@ -117,11 +117,92 @@ TEST_CASE("resolver: tier fallback chains", "[default_layout_resolver]") {
             "large": {"col": 4, "row": 0, "colspan": 4, "rowspan": 2}}}]})json");
         require_cell(resolve(t2, "xxlarge", {}), "clock", 4, 0, 4, 2);
     }
-    SECTION("medium has no fallback") {
+    SECTION("medium has no chain, so the table falls to its nearest authored tier") {
         const json t = parse(R"json({"anchors": [{"id": "clock", "placements": {
             "small": {"col": 0, "row": 0, "colspan": 4, "rowspan": 2}}}]})json");
-        CHECK_FALSE(resolve(t, "medium", {}).ok);
+        require_cell(resolve(t, "medium", {}), "clock", 0, 0, 4, 2);
     }
+}
+
+TEST_CASE("resolver: a table without the tier takes its nearest authored tier that fits",
+          "[default_layout_resolver]") {
+    // small and large are both one step from medium.
+    const json t = parse(R"json({"anchors": [
+      {"id": "clock", "placements": {
+        "small": {"col": 0, "row": 0, "colspan": 2, "rowspan": 2},
+        "large": {"col": 10, "row": 0, "colspan": 4, "rowspan": 2}}},
+      {"id": "printer_image", "placements": {
+        "large": {"col": 0, "row": 0, "colspan": 4, "rowspan": 4}}}],
+      "disabled": {"small": ["tips"]}})json");
+
+    SECTION("a tie goes to the smaller tier, the whole tier together") {
+        const auto r = resolve(t, "medium", {}, 16, 8);
+        REQUIRE(r.ok);
+        require_cell(r, "clock", 0, 0, 2, 2);
+        CHECK(placed_entry(r, "printer_image") == nullptr);
+        CHECK(is_disabled(r, "tips"));
+    }
+    SECTION("a tier off the grid gives way to a farther one on it") {
+        const json off = parse(R"json({"anchors": [{"id": "clock", "placements": {
+            "large": {"col": 20, "row": 0, "colspan": 4, "rowspan": 2},
+            "micro": {"col": 1, "row": 0, "colspan": 2, "rowspan": 2}}}]})json");
+        require_cell(resolve(off, "medium", {}, 16, 8), "clock", 1, 0, 2, 2);
+    }
+    SECTION("no authored tier fits the grid: not ok") {
+        CHECK_FALSE(resolve(t, "medium", {}, 1, 1).ok);
+    }
+}
+
+TEST_CASE("resolver: an authored tier that runs off the grid takes the nearest tier that fits",
+          "[default_layout_resolver]") {
+    // xlarge is written for 16 columns; an iPad's 14x12 grid cannot hold it.
+    const json t = parse(R"json({"anchors": [
+      {"id": "clock", "placements": {
+        "xlarge": {"col": 12, "row": 0, "colspan": 4, "rowspan": 2},
+        "medium": {"col": 8, "row": 0, "colspan": 4, "rowspan": 2}}},
+      {"id": "printer_image", "placements": {
+        "xlarge": {"col": 0, "row": 0, "colspan": 4, "rowspan": 4}}}]})json");
+
+    SECTION("off the grid: the whole table resolves at the tier that fits") {
+        const auto r = resolve(t, "xlarge", {}, 14, 12);
+        REQUIRE(r.ok);
+        require_cell(r, "clock", 8, 0, 4, 2);
+        CHECK(placed_entry(r, "printer_image") == nullptr);
+    }
+    SECTION("on the grid: the tier keeps its own placements") {
+        const auto r = resolve(t, "xlarge", {}, 16, 10);
+        require_cell(r, "clock", 12, 0, 4, 2);
+        require_cell(r, "printer_image", 0, 0, 4, 4);
+    }
+    SECTION("a capability key is judged as the resolver will read it") {
+        const json c = parse(R"json({"anchors": [
+          {"id": "clock", "placements": {
+            "xlarge": {"col": 8, "row": 0, "colspan": 4, "rowspan": 2},
+            "xlarge+ams_is_tool_changer": {"col": 12, "row": 0, "colspan": 4, "rowspan": 2},
+            "medium": {"col": 6, "row": 0, "colspan": 4, "rowspan": 2}}}]})json");
+        const auto changer = resolve(c, "xlarge", {{{"ams_is_tool_changer", 1}}}, 14, 12);
+        require_cell(changer, "clock", 6, 0, 4, 2);
+        CHECK(changer.signature.find("ams_is_tool_changer=1") != std::string::npos);
+        require_cell(resolve(c, "xlarge", {{{"ams_is_tool_changer", 0}}}, 14, 12), "clock", 8, 0, 4,
+                     2);
+    }
+}
+
+TEST_CASE("resolver: a null grid placement leaves a slot off that grid",
+          "[default_layout_resolver]") {
+    const json t = parse(R"json({"anchors": [
+      {"id": "printer_image", "placements": {
+        "xlarge": {"col": 0, "row": 0, "colspan": 4, "rowspan": 4}}},
+      {"slot": "s", "placements": {
+        "xlarge": {"col": 8, "row": 0, "colspan": 4, "rowspan": 2},
+        "xlarge@14x10": null},
+       "alternatives": [{"cells": [{"candidates": ["clock"], "at": [0, 0, 4, 2]}]}]}]})json");
+
+    const auto off = resolve(t, "xlarge", {}, 14, 10);
+    REQUIRE(off.ok);
+    require_cell(off, "printer_image", 0, 0, 4, 4);
+    CHECK(placed_entry(off, "clock") == nullptr);
+    require_cell(resolve(t, "xlarge", {}, 16, 10), "clock", 8, 0, 4, 2);
 }
 
 TEST_CASE("resolver: SPOOL_ENV slot picks by capability", "[default_layout_resolver]") {
@@ -279,6 +360,20 @@ TEST_CASE("resolver: a capability-qualified key replaces its key while the subje
     require_cell(plain, "temperature", 4, 0, 2, 2);
     CHECK(placed_entry(plain, "tool_switcher") == nullptr);
     CHECK(tc.signature != plain.signature);
+}
+
+TEST_CASE("choose_placement_key takes the first capability key whose subject is on",
+          "[default_layout_resolver]") {
+    const json by_bp = parse(R"json({"medium": {}, "medium+a_on": {}, "medium+b_on": {}})json");
+    std::vector<std::string> read;
+    const auto key = helix::layout::choose_placement_key(by_bp, helix::UiBreakpoint::Medium, 0, 0,
+                                                         [&read](const std::string& name) {
+                                                             read.push_back(name);
+                                                             return 1;
+                                                         });
+    CHECK(key == "medium+a_on");
+    // A subject past the match is never read, so it never enters the signature.
+    CHECK(read == std::vector<std::string>{"a_on"});
 }
 
 TEST_CASE("resolver: an alternative that does not fit its region is skipped",
@@ -572,8 +667,8 @@ TEST_CASE("resolver: unknown ids are ignored and malformed tables are not ok",
     SECTION("unknown tier") {
         CHECK_FALSE(resolve(parse(kSlotTable), "gigantic", {}).ok);
     }
-    SECTION("no anchors for this tier") {
-        CHECK_FALSE(resolve(parse(kSlotTable), "large", {}).ok);
+    SECTION("no authored tier fits the grid") {
+        CHECK_FALSE(resolve(parse(kSlotTable), "large", {}, 6, 4).ok);
     }
 }
 

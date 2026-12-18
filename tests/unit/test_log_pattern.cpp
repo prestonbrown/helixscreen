@@ -19,9 +19,12 @@
 #include <spdlog/details/log_msg.h>
 #include <spdlog/pattern_formatter.h>
 
+#include <atomic>
 #include <chrono>
+#include <cstdlib>
 #include <memory>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
@@ -81,9 +84,7 @@ TEST_CASE("System sinks keep level text for grep-ability", "[logging][pattern]")
     REQUIRE(contains(pattern_for_sink(SinkKind::Journald), "%l"));
 }
 
-// ---------------------------------------------------------------------------
 // #1218 — monotonic column, date field, and clock-step annotation
-// ---------------------------------------------------------------------------
 
 using helix::logging::format_monotonic;
 using helix::logging::is_clock_step;
@@ -229,9 +230,7 @@ TEST_CASE("Each sink formatter tracks its own clock-step state", "[logging][patt
     REQUIRE(std::string(buf.data(), buf.size()).find("CLOCK_STEP") != std::string::npos);
 }
 
-// ============================================================================
 // MonotonicRingSink — the bundle's log_tail source
-// ============================================================================
 //
 // spdlog's stock ringbuffer_sink stores raw messages and formats them in
 // last_formatted(), so `%*` read the DUMP instant and every line in a 2000-line
@@ -306,6 +305,83 @@ TEST_CASE("Ring dump still reports a genuine clock step", "[logging][pattern][12
     REQUIRE(join(sink->last_formatted()).find("CLOCK_STEP") != std::string::npos);
 }
 
+TEST_CASE("Ring holds a run of identical lines in one entry", "[logging][pattern][ring]") {
+    // A run costs one entry, so a poller cannot push the rest of the session
+    // out: a 16-entry ring keeps "before" through 100 repeats, and the dump
+    // still says how many there were and when the last one came.
+    std::vector<double> stamps{50.0};
+    for (int i = 0; i < 100; ++i)
+        stamps.push_back(100.0 + 10.0 * i);
+    stamps.push_back(1200.0);
+    auto sink = make_ring(stamps);
+    push(sink, 950.0, "before");
+    for (int i = 0; i < 100; ++i)
+        push(sink, 1000.0 + 10.0 * i, "Mount change detected");
+    push(sink, 2100.0, "after");
+
+    REQUIRE(sink->size() == 3);
+    auto lines = sink->last_formatted();
+    REQUIRE(lines.size() == 4);
+    REQUIRE(lines[0].find("before") != std::string::npos);
+    REQUIRE(lines[1].find("Mount change detected") != std::string::npos);
+    REQUIRE(lines[1].find("+00100.000") != std::string::npos);
+    // The summary line carries the LAST repeat's stamp and the count.
+    REQUIRE(lines[2].find("+01090.000") != std::string::npos);
+    REQUIRE(lines[2].find("repeated 99 more times") != std::string::npos);
+    REQUIRE(lines[2].find("Mount change detected") != std::string::npos);
+    REQUIRE(lines[3].find("after") != std::string::npos);
+    REQUIRE(join(lines).find("CLOCK_STEP") == std::string::npos);
+}
+
+TEST_CASE("Ring keeps lines that differ only in level as separate entries",
+          "[logging][pattern][ring]") {
+    auto sink = make_ring({1.0, 2.0});
+    push(sink, 1000.0, "same text");
+    spdlog::details::log_msg warn{epoch_plus(1001.0), spdlog::source_loc{}, "helix",
+                                  spdlog::level::warn, "same text"};
+    sink->log(warn);
+    REQUIRE(sink->size() == 2);
+}
+
+TEST_CASE("Ring tail limit counts entries, a run's summary riding with its entry",
+          "[logging][pattern][ring]") {
+    // The bundle dumps at ring capacity, so counting lines would drop the
+    // oldest entries of a ring holding runs.
+    auto sink = make_ring({1.0, 2.0, 3.0, 4.0});
+    push(sink, 1000.0, "line-one");
+    push(sink, 1001.0, "line-two");
+    push(sink, 1002.0, "line-two");
+    push(sink, 1003.0, "line-three");
+
+    auto lines = sink->last_formatted(2);
+    REQUIRE(lines.size() == 3);
+    REQUIRE(lines[0].find("line-two") != std::string::npos);
+    REQUIRE(lines[1].find("repeated 1 more time") != std::string::npos);
+    REQUIRE(lines[2].find("line-three") != std::string::npos);
+}
+
+TEST_CASE("Ring line tail never exceeds the requested line count", "[logging][pattern][ring]") {
+    auto sink = make_ring({1.0, 2.0, 3.0, 4.0});
+    push(sink, 1000.0, "line-one");
+    push(sink, 1001.0, "line-two");
+    push(sink, 1002.0, "line-two");
+    push(sink, 1003.0, "line-three");
+
+    // line-two prints two lines, so 3 lines is its summary plus line-three.
+    auto lines = sink->last_formatted_lines(3);
+    REQUIRE(lines.size() == 3);
+    REQUIRE(lines[0].find("line-two") != std::string::npos);
+    REQUIRE(lines[1].find("repeated 1 more time") != std::string::npos);
+
+    lines = sink->last_formatted_lines(2);
+    REQUIRE(lines.size() == 2);
+    REQUIRE(lines[0].find("repeated 1 more time") != std::string::npos);
+    REQUIRE(lines[1].find("line-three") != std::string::npos);
+
+    REQUIRE(sink->last_formatted_lines(1).size() == 1);
+    REQUIRE(sink->last_formatted_lines(0).size() == 4);
+}
+
 TEST_CASE("Ring dump is idempotent", "[logging][pattern][1218][ring]") {
     // debug_bundle_collector probes the ring with a 1-line tail before
     // log_collector takes the real dump. Carrying step state across dumps made
@@ -323,4 +399,82 @@ TEST_CASE("Ring dump is idempotent", "[logging][pattern][1218][ring]") {
     auto second = sink->last_formatted();
     REQUIRE(first == second);
     REQUIRE(join(first).find("CLOCK_STEP") == std::string::npos);
+}
+
+TEST_CASE("Ring keeps the head of an oversized line and collapses its repeats",
+          "[logging][pattern][ring]") {
+    // One dump of a large object must not flush the ring it lands in.
+    auto sink = std::make_shared<helix::logging::MonotonicRingSink>(128, [] { return 1.0; });
+    sink->set_formatter(helix::logging::make_formatter(helix::logging::SinkKind::File));
+    push(sink, 1000.0, "before");
+    const std::string big = "HEAD" + std::string(10000, 'x') + "TAIL";
+    push(sink, 1001.0, big.c_str());
+    push(sink, 1002.0, big.c_str());
+    // Same size, same head, different tail: still the kept text, so it repeats.
+    const std::string big_other_tail = "HEAD" + std::string(10000, 'x') + "LIAT";
+    push(sink, 1003.0, big_other_tail.c_str());
+
+    REQUIRE(sink->size() == 2);
+    auto lines = sink->last_formatted();
+    REQUIRE(lines.size() == 3);
+    REQUIRE(lines[0].find("before") != std::string::npos);
+    REQUIRE(lines[1].find("HEADxxx") != std::string::npos);
+    REQUIRE(lines[1].find("TAIL") == std::string::npos);
+    REQUIRE(lines[1].find("x [truncated]") != std::string::npos);
+    REQUIRE(lines[1].size() < 4096 + 200);
+    REQUIRE(lines[2].find("repeated 2 more times") != std::string::npos);
+
+    // A shorter line with the same head is a different line.
+    push(sink, 1004.0, (big.substr(0, 5000)).c_str());
+    REQUIRE(sink->size() == 3);
+}
+
+TEST_CASE("A ring of a few lines still marks a truncated line", "[logging][pattern][ring]") {
+    auto sink = std::make_shared<helix::logging::MonotonicRingSink>(4, [] { return 1.0; });
+    sink->set_formatter(helix::logging::make_formatter(helix::logging::SinkKind::File));
+    const std::string big(5000, 'x');
+    push(sink, 1000.0, big.c_str());
+    push(sink, 1001.0, big.c_str());
+
+    REQUIRE(sink->size() == 1);
+    auto lines = sink->last_formatted();
+    REQUIRE(lines.size() == 2);
+    REQUIRE(lines[0].find("x [truncated]") != std::string::npos);
+    REQUIRE(lines[1].find("repeated 1 more time") != std::string::npos);
+}
+
+TEST_CASE("Ring dumps stay whole while another thread logs and seals chunks",
+          "[logging][pattern][ring]") {
+    // Small enough that the writer seals and evicts chunks throughout.
+    auto sink = std::make_shared<helix::logging::MonotonicRingSink>(300, [] { return 1.0; });
+    sink->set_formatter(helix::logging::make_formatter(helix::logging::SinkKind::File));
+    constexpr int kLines = 20000;
+    std::atomic<bool> done{false};
+    std::thread writer([&] {
+        for (int i = 0; i < kLines; ++i) {
+            const std::string text = fmt::format("seq={} [Moonraker] status update", i);
+            push(sink, 1000.0 + i, text.c_str());
+        }
+        done = true;
+    });
+
+    int dumps = 0;
+    bool whole = true;
+    while (!done || dumps == 0) {
+        const auto lines = sink->last_formatted();
+        int prev = -1;
+        for (const auto& line : lines) {
+            const auto at = line.find("seq=");
+            const int seq = at == std::string::npos ? -2 : std::atoi(line.c_str() + at + 4);
+            whole = whole && (prev < 0 || seq == prev + 1);
+            prev = seq;
+        }
+        ++dumps;
+    }
+    writer.join();
+    CHECK(whole);
+
+    const auto lines = sink->last_formatted();
+    REQUIRE(lines.size() >= 300);
+    REQUIRE(lines.back().find("seq=19999 ") != std::string::npos);
 }

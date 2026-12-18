@@ -48,6 +48,9 @@ struct WidgetDecl {
     int max_colspan = 0; ///< 0: not resizable on this axis
     int max_rowspan = 0;
     bool half_cells = false; ///< resizes and may be authored in half cells
+    /// A Klipper object the app reads natively (e.g. "ff_vds"). While it does, the widget is
+    /// out of the catalog and is not drawn; empty when absent.
+    std::string hidden_when_native;
 };
 
 constexpr size_t kMaxIconsPerPlugin = 16;
@@ -60,8 +63,15 @@ struct IconDecl {
     std::string fallback; ///< app icon name drawn when the image is unavailable
 };
 
-constexpr int kMaxMenuItemsPerMenu = 4; ///< per plugin, per menu
-constexpr int kMaxMenuItems = 16;       ///< per manifest
+constexpr int kMaxMenuItemsPerMenu = 4;        ///< per plugin, per menu
+constexpr int kMaxSlotMenuItemsPerPlugin = 12; ///< per plugin in the filament slot menu
+constexpr int kMaxMenuItems = 16;              ///< per manifest
+
+/// The most items one plugin may declare for `kind`. The slot menu's plugin column
+/// scrolls inside the card, so it takes more than the menus that never scroll.
+[[nodiscard]] constexpr int max_menu_items_per_plugin(MenuKind kind) {
+    return kind == MenuKind::FilamentSlot ? kMaxSlotMenuItemsPerPlugin : kMaxMenuItemsPerMenu;
+}
 constexpr size_t kMaxMenuLabelBytes = 48;
 
 /// One entry of the manifest's `menu_items` array. `handler` and `check` are local

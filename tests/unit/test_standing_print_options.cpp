@@ -166,15 +166,14 @@ TEST_CASE("the stored opt-in follows the plugin's rule", "[plugin_print_hooks]")
     CHECK(plugin_feature_opted_in(json::object(), "journal", false));
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "the record joins every backend's standing gcode",
+TEST_CASE_METHOD(LVGLTestFixture, "the record carries the backend's standing gcode",
                  "[plugin_print_hooks]") {
     const FixedStandingBackend first{"M117 one"};
     const FixedStandingBackend silent{""};
-    const FixedStandingBackend second{"M117 two"};
 
-    CHECK(render_standing_gcode({&first, nullptr, &silent, &second}) == "M117 one\nM117 two");
-    CHECK(render_standing_gcode({&silent}).empty());
-    CHECK(render_standing_gcode({}).empty());
+    CHECK(render_standing_gcode(&first) == "M117 one");
+    CHECK(render_standing_gcode(&silent).empty());
+    CHECK(render_standing_gcode(nullptr).empty());
     CHECK(standing_options_record("M117 one") == json{{"version", 1}, {"gcode", "M117 one"}});
 }
 
@@ -557,7 +556,7 @@ TEST_CASE_METHOD(StandingU1Fx, "the record carries the unload list the screen's 
 
     SECTION("nothing before the firmware reports its heads") {
         CHECK(backend.standing_print_gcode().empty());
-        CHECK(render_standing_gcode({&backend}).empty());
+        CHECK(render_standing_gcode(&backend).empty());
     }
 
     SECTION("the same list, forced for a print already running") {
@@ -566,7 +565,7 @@ TEST_CASE_METHOD(StandingU1Fx, "the record carries the unload list the screen's 
         const std::string own_start = backend.build_preprint_gcode({}, {});
         REQUIRE(own_start == "SET_PRINT_PREFERENCES END_UNLOAD_FILAMENT=[1,0,1,0]");
         CHECK(backend.standing_print_gcode() == own_start + " FORCE=1");
-        CHECK(render_standing_gcode({&backend}) == own_start + " FORCE=1");
+        CHECK(render_standing_gcode(&backend) == own_start + " FORCE=1");
 
         INFO("a later setting edit changes both alike");
         SettingsManager::instance().set_end_of_print_unload_tools(0b0010);

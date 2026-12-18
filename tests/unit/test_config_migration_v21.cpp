@@ -68,9 +68,7 @@ json v20_two_printers() {
 
 } // namespace
 
-// ============================================================================
 // Positive — all four blocks, one v20 config
-// ============================================================================
 
 TEST_CASE_METHOD(MigrationV21Fixture,
                  "Config migration v21: re-scopes all four settings from a v20 config",
@@ -112,9 +110,7 @@ TEST_CASE_METHOD(MigrationV21Fixture,
     CHECK(config.get<std::string>(p("prusamk4", "moonraker_host"), "") == "192.168.1.113");
 }
 
-// ============================================================================
 // The lossy half — which printer's scanner survives
-// ============================================================================
 
 TEST_CASE_METHOD(MigrationV21Fixture,
                  "Config migration v21: only the active printer's scanner values are taken",
@@ -154,9 +150,7 @@ TEST_CASE_METHOD(MigrationV21Fixture,
     CHECK(config.get<bool>("/printers/show_printer_switcher", false) == true);
 }
 
-// ============================================================================
 // The mixed printers map
-// ============================================================================
 
 TEST_CASE_METHOD(MigrationV21Fixture,
                  "Config migration v21: non-printer siblings in the printers map are not touched",
@@ -195,9 +189,7 @@ TEST_CASE_METHOD(MigrationV21Fixture,
     CHECK_FALSE(config.exists("/scanner/keymap"));
 }
 
-// ============================================================================
 // Idempotence and the already-migrated skip
-// ============================================================================
 
 TEST_CASE_METHOD(MigrationV21Fixture,
                  "Config migration v21: is idempotent — re-initing a migrated config changes "
@@ -267,9 +259,7 @@ TEST_CASE_METHOD(MigrationV21Fixture,
     CHECK_FALSE(config.exists("/appearance/toolhead_style"));
 }
 
-// ============================================================================
 // Totality — a broken config must still migrate and stamp
-// ============================================================================
 
 TEST_CASE_METHOD(MigrationV21Fixture,
                  "Config migration v21: survives missing keys, null leaves and wrong types",

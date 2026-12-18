@@ -28,7 +28,7 @@
 
 namespace helix {
 
-namespace config_detail {
+namespace config::detail {
 
 /// JSON type that Config::get<T>(ptr, default) needs the stored value to hold.
 /// Used only to name the expectation in the warning logged when a persisted
@@ -76,12 +76,12 @@ template <typename T> bool converts_to(const nlohmann::json& node) {
         }
         return true;
     } else {
-        static_assert(always_false_v<T>, "Config::get<T>: add T to config_detail::converts_to");
+        static_assert(always_false_v<T>, "Config::get<T>: add T to config::detail::converts_to");
         return false;
     }
 }
 
-} // namespace config_detail
+} // namespace config::detail
 
 /**
  * @brief Configuration for a user-customizable macro button
@@ -140,7 +140,7 @@ bool is_default_cooldown_gcode(const std::string& gcode);
  * ```
  */
 /// Current config schema version — bump when adding new migrations
-static constexpr int kCurrentConfigVersion = 34;
+static constexpr int kCurrentConfigVersion = 37;
 /// Oldest config_version still migrated. Config::init() sets a document stamped
 /// 1 .. kMinMigratableConfigVersion-1 aside and starts from defaults; version 0
 /// is a shipped preset and is still migrated.
@@ -150,8 +150,16 @@ class Config {
   private:
     static Config* instance;
     std::string path;
-    std::string active_printer_id_;          ///< Currently active printer slug ID
-    bool read_only_mode_ = false;            ///< Config directory is on a read-only filesystem
+    std::string active_printer_id_;     ///< Currently active printer slug ID
+    bool read_only_mode_ = false;       ///< Config directory is on a read-only filesystem
+    bool writes_shared_backups_ = true; ///< See set_writes_shared_backups()
+    /// Whether this run writes or removes the rolling backups: never in test mode,
+    /// nor in a copy that is not the printer's install.
+    bool writes_backups() const;
+    /// Set by a kReadOnly load: save() then writes only a document that was
+    /// already at kCurrentConfigVersion when init() loaded it.
+    bool reader_load_ = false;
+    bool loaded_document_is_current_ = false;
     std::unique_ptr<ConfigStorage> storage_; ///< Document-level persistence backend
     /// True when storage_ was auto-created from `path` rather than injected by
     /// set_storage(). Only an auto-created backend may be rebuilt when `path`
@@ -217,15 +225,28 @@ class Config {
     Config(Config& o) = delete;
     void operator=(const Config&) = delete;
 
+    /// How init() treats the document it loads. kMigrate runs the versioned
+    /// migrations and saves the result. kReadOnly runs no versioned migration
+    /// and saves nothing: the watchdog's crash dialog only reads the config, so
+    /// a migration step compiled out of the watchdog is never stamped as done.
+    /// The backup restores and the directory creation at the start of init()
+    /// still run. After a kReadOnly load, save() writes only a document that
+    /// was already at kCurrentConfigVersion.
+    enum class LoadPolicy { kMigrate, kReadOnly };
+
     /**
      * @brief Initialize configuration from file
      *
      * Loads JSON configuration file and sets up default printer path.
-     * Creates config file with defaults if it doesn't exist.
+     * Creates config file with defaults if it doesn't exist (a kReadOnly load
+     * does not).
      *
-     * @param config_path Absolute path to JSON configuration file
+     * @param config_path Path to the JSON configuration file (the shipped
+     *                    callers pass the relative "config/settings.json")
+     * @param policy      What to do with an outdated document: the app and the
+     *                    firmware migrate; the watchdog passes kReadOnly
      */
-    void init(const std::string& config_path);
+    void init(const std::string& config_path, LoadPolicy policy = LoadPolicy::kMigrate);
 
     /**
      * @brief The settings path init() will actually use for @p config_path
@@ -317,8 +338,8 @@ class Config {
         if (node == nullptr || node->is_null()) {
             return default_value;
         }
-        if (!config_detail::converts_to<T>(*node)) {
-            log_type_mismatch(json_ptr, node->type_name(), config_detail::expected_json_type<T>());
+        if (!config::detail::converts_to<T>(*node)) {
+            log_type_mismatch(json_ptr, node->type_name(), config::detail::expected_json_type<T>());
             return default_value;
         }
         return node->template get<T>();
@@ -396,8 +417,6 @@ class Config {
      *
      * Non-vivifying. Returns an empty vector when the path is absent, is not
      * an array, or holds no string elements; non-string elements are skipped.
-     * Collapses the "probe-then-iterate string array" block that was
-     * hand-rolled at ~10 call sites.
      *
      * @param json_path JSON pointer path
      * @return String elements of the array at path (empty if absent/not an array)
@@ -421,8 +440,8 @@ class Config {
     /**
      * @brief Save current configuration to file
      *
-     * Writes in-memory config to disk with pretty formatting.
-     * Includes error handling and validation.
+     * Writes the in-memory config through the storage backend and refreshes
+     * the rolling backup. Nothing is validated here.
      *
      * @return true if save succeeded, false on error
      */
@@ -434,7 +453,8 @@ class Config {
      * Returns JSON pointer prefix for the printer configuration.
      * Useful for constructing full paths to printer settings.
      *
-     * @return JSON pointer prefix ("/printer/")
+     * @return JSON pointer prefix ("/printers/<id>/", or "/printers/default/"
+     *         with no active printer)
      */
     std::string df() const;
 
@@ -455,6 +475,17 @@ class Config {
      * @return true if filesystem is read-only
      */
     bool is_read_only() const;
+
+    /**
+     * @brief Whether init(), save() and a factory reset write the rolling backups
+     *
+     * The backups in the state dir and $HOME/.helixscreen belong to the printer's
+     * installed HelixScreen. Application turns writing them off for any other copy
+     * (helix::install_provenance::is_printers_install), so a copy run beside the
+     * install never replaces or removes them. init() still restores a missing
+     * config from them either way. On until this is called.
+     */
+    void set_writes_shared_backups(bool writes);
 
     /// Check if the ACTIVE PRINTER was configured from a platform preset
     bool has_preset() const;
@@ -479,21 +510,27 @@ class Config {
     /**
      * @brief Load a preset file and merge hardware config into active printer
      *
-     * Loads assets/config/presets/{preset_name}.json relative to the data root.
-     * Merges the preset's "printer" section (fans, heaters, temp_sensors, leds,
-     * hardware, filament_sensors, default_macros) into the active printer config.
-     * Only applies when wizard_completed is false for the active printer.
+     * Loads presets/<preset_name>.json, from the writable directory or the
+     * shipped seed bundle. Merges the preset's "printer" section (fans, heaters,
+     * temp_sensors, leds, hardware, filament_sensors, default_macros) into the
+     * active printer config. The full merge runs only for a printer that is not
+     * provisioned (its wizard has not completed and this preset was never merged
+     * into it); a provisioned printer still gets the filament_sensors,
+     * default_macros and role entries it lacks.
      *
      * @param preset_name Name of the preset (without .json extension)
      * @return true if preset was loaded and merged, false if skipped or error
      */
     bool apply_preset_file(const std::string& preset_name);
 
+    /// True when @p preset_name is the preset recorded as merged into the active printer.
+    bool preset_already_applied(const std::string& preset_name) const;
+
     /**
      * @brief Check if first-run wizard is required
      *
-     * Wizard is required if printer configuration is incomplete
-     * (missing IP, port, or API key).
+     * True while wizard_completed is false or absent: the active printer's
+     * own flag first, then the root-level one.
      *
      * @return true if wizard should run, false otherwise
      */
@@ -538,9 +575,9 @@ class Config {
      * @brief Check if beta features are enabled
      *
      * Beta features are gated behind this flag to allow testing
-     * before public release. Returns true if:
-     * - "beta_features" config key is true, OR
-     * - Running in --test mode (RuntimeConfig)
+     * before public release. Reads the "beta_features" config key: true when it
+     * is true, false when it is false, and when it is absent true in --test mode
+     * (RuntimeConfig) and false otherwise.
      *
      * @return true if beta features should be available
      */
@@ -555,9 +592,7 @@ class Config {
      */
     void reset_to_defaults();
 
-    // ========================================================================
     // Multi-printer support
-    // ========================================================================
 
     /**
      * @brief Get the active printer's slug ID
@@ -615,7 +650,8 @@ class Config {
     /**
      * @brief Remove a printer configuration
      *
-     * If the removed printer is the active one, active_printer_id is cleared.
+     * The last printer cannot be removed. When the removed printer is the active
+     * one, the first printer object left becomes active.
      *
      * @param printer_id Slug ID of the printer to remove
      */

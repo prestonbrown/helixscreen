@@ -9,7 +9,6 @@
 #include "ui_modal.h"
 #include "ui_overlay_console_settings.h"
 #include "ui_panel_common.h"
-#include "ui_subject_registry.h"
 #include "ui_utils.h"
 
 #include "app_globals.h"
@@ -17,12 +16,17 @@
 #include "console_line.h"
 #include "core/static_panel_registry.h"
 #include "core/update_queue.h"
+#include "gcode_response_lines.h"
 #include "i_moonraker_api.h"
+#include "json_utils.h"
 #include "lvgl.h"
 #include "printer_detector.h"
+#include "printer_profile_state.h"
 #include "printer_state.h"
 #include "settings_manager.h"
 #include "signal_macro_names.h"
+#include "system/subject_registry.h"
+#include "system/usage_actions.h"
 #include "theme_manager.h"
 #include "ui/ui_widget_helpers.h"
 
@@ -64,20 +68,15 @@ std::string format_timestamp(double timestamp) {
 
 } // namespace
 
-// ============================================================================
 // Constructor
-// ============================================================================
 
 ConsolePanel::~ConsolePanel() {
     deinit_subjects();
 }
 
-// ============================================================================
 // Subject Initialization
-// ============================================================================
 
 void ConsolePanel::init_subjects() {
-    // Initialize status subject for reactive binding
     UI_MANAGED_SUBJECT_STRING(status_subject_, status_buf_, lv_tr("Loading history..."),
                               "console_status", subjects_);
     // Status label visibility (1 = visible, 0 = hidden)
@@ -132,15 +131,11 @@ ConsolePanel::GcodeEntry ConsolePanel::entry_from_store(const GcodeStoreEntry& s
 std::optional<ConsolePanel::GcodeEntry>
 ConsolePanel::entry_from_gcode_response(const nlohmann::json& msg) {
     // Parse notify_gcode_response format: {"method": "...", "params": ["line"]}
-    if (!msg.contains("params") || !msg["params"].is_array() || msg["params"].empty()) {
+    const std::string* line_param = helix::first_gcode_response_param(msg);
+    if (!line_param) {
         return std::nullopt;
     }
-
-    // I4: Type-check params[0] before extracting string reference
-    if (!msg["params"][0].is_string()) {
-        return std::nullopt;
-    }
-    const std::string& line = msg["params"][0].get_ref<const std::string&>();
+    const std::string& line = *line_param;
 
     // Skip empty lines and common noise
     if (line.empty() || line == "ok") {
@@ -155,9 +150,7 @@ ConsolePanel::entry_from_gcode_response(const nlohmann::json& msg) {
     return entry;
 }
 
-// ============================================================================
 // Callback Registration
-// ============================================================================
 
 void ConsolePanel::register_callbacks() {
     register_xml_callbacks({
@@ -187,9 +180,7 @@ void ConsolePanel::register_callbacks() {
     });
 }
 
-// ============================================================================
 // Create
-// ============================================================================
 
 lv_obj_t* ConsolePanel::create(lv_obj_t* parent) {
     if (!OverlayBase::create(parent)) {
@@ -230,25 +221,20 @@ lv_obj_t* ConsolePanel::create(lv_obj_t* parent) {
     return overlay_root_;
 }
 
-// ============================================================================
 // Lifecycle Hooks
-// ============================================================================
 
 void ConsolePanel::on_activate() {
-    // Call base class first
     OverlayBase::on_activate();
 
     spdlog::debug("[{}] on_activate()", get_name());
 
-    // Reset state for fresh activation
     user_scrolled_up_ = false;
     history_index_ = -1;
     saved_input_.clear();
 
-    // Refresh the firmware-noise filter for the active printer (cheap if unchanged).
+    // Refresh the firmware-noise filter for the active printer.
     rebuild_firmware_filter();
 
-    // Refresh history when panel becomes visible
     fetch_history();
     subscribe_to_gcode_responses();
 }
@@ -266,12 +252,10 @@ void ConsolePanel::on_ui_destroyed() {
     gcode_input_ = nullptr;
 }
 
-// ============================================================================
 // Data Loading
-// ============================================================================
 
 void ConsolePanel::fetch_history() {
-    // I5: Prevent concurrent fetches (rapid activate/deactivate cycles). A
+    // Prevent concurrent fetches (rapid activate/deactivate cycles). A
     // healthy in-flight fetch short-circuits here; a stuck one (response lost
     // >30s ago) falls through and is recovered by try_acquire() below.
     if (fetch_guard_.active() && !fetch_guard_.is_stuck()) {
@@ -294,7 +278,6 @@ void ConsolePanel::fetch_history() {
                      get_name(), fetch_guard_.stuck_threshold().count());
     }
 
-    // Update status while loading
     std::snprintf(status_buf_, sizeof(status_buf_), "%s", lv_tr("Loading..."));
     lv_subject_set_string(&status_subject_, status_buf_);
 
@@ -590,9 +573,7 @@ void ConsolePanel::update_visibility() {
     lv_subject_set_int(&status_visible_subject_, status_buf_[0] != '\0' ? 1 : 0);
 }
 
-// ============================================================================
 // Real-time G-code Response Streaming
-// ============================================================================
 
 void ConsolePanel::subscribe_to_gcode_responses() {
     if (is_subscribed_) {
@@ -605,7 +586,6 @@ void ConsolePanel::subscribe_to_gcode_responses() {
         return;
     }
 
-    // Generate unique handler name
     static std::atomic<uint64_t> s_handler_id{0};
     gcode_handler_name_ = "console_panel_" + std::to_string(++s_handler_id);
 
@@ -652,10 +632,8 @@ void ConsolePanel::add_entry(const GcodeEntry& entry) {
     entries_.push_back(entry);
     entries_.back().id = next_entry_id_++;
 
-    // Enforce max size (remove oldest)
     while (entries_.size() > MAX_ENTRIES && console_container_) {
         entries_.pop_front();
-        // Remove oldest entry widget (first child that isn't empty_state_)
         lv_obj_t* first_child = lv_obj_get_child(console_container_, 0);
         if (first_child == empty_state_) {
             first_child = lv_obj_get_child(console_container_, 1);
@@ -670,10 +648,16 @@ void ConsolePanel::add_entry(const GcodeEntry& entry) {
 
     update_visibility();
 
-    // Smart auto-scroll: only scroll if user hasn't scrolled up manually
     if (!user_scrolled_up_) {
         scroll_to_bottom();
     }
+}
+
+void ConsolePanel::add_status_line(const std::string& text) {
+    GcodeEntry entry;
+    entry.message = text;
+    entry.type = GcodeEntry::Type::RESPONSE;
+    add_entry(entry);
 }
 
 void ConsolePanel::send_gcode_command() {
@@ -690,8 +674,8 @@ void ConsolePanel::send_gcode_command() {
 
     std::string command(text);
     spdlog::info("[{}] Sending G-code: {}", get_name(), command);
+    helix::usage::count(helix::usage::Action::ConsoleCommandSent);
 
-    // Add to command history (newest first) and reset browsing state
     command_history_.push_front(command);
     if (command_history_.size() > kMaxHistory) {
         command_history_.pop_back();
@@ -699,10 +683,8 @@ void ConsolePanel::send_gcode_command() {
     history_index_ = -1;
     saved_input_.clear();
 
-    // Clear the input field immediately
     lv_textarea_set_text(gcode_input_, "");
 
-    // Add command to console display
     GcodeEntry cmd_entry;
     cmd_entry.message = command;
     cmd_entry.timestamp = 0.0;
@@ -710,15 +692,28 @@ void ConsolePanel::send_gcode_command() {
     cmd_entry.is_error = false;
     add_entry(cmd_entry);
 
-    // Send via IMoonrakerAPI with error feedback
+    // A typed command can be anything a macro can, so it gets the macro timeout.
+    // Its output streams in over the WebSocket subscription; the reply itself
+    // carries nothing to show.
     helix::IMoonrakerAPI* api = get_moonraker_api();
     if (api) {
-        api->execute_gcode(command, nullptr, // success: no-op, response comes via WS subscription
-                           [token = lifetime_.token()](const MoonrakerError& err) {
-                               token.defer("ConsolePanel::send_error", [msg = err.message]() {
-                                   NOTIFY_ERROR(lv_tr("Failed to send command: {}"), msg);
-                               });
-                           });
+        api->execute_gcode(
+            command, nullptr,
+            [this, token = lifetime_.token()](const MoonrakerError& err) {
+                // A timeout means the command was sent and Klipper has not
+                // finished it; calibrations run longer than any ceiling we pick.
+                // That is a status line, not a failure.
+                token.defer("ConsolePanel::send_error", [this, err]() {
+                    if (err.type == MoonrakerErrorType::TIMEOUT) {
+                        add_status_line(
+                            fmt::format(fmt::runtime(lv_tr("Still running; no reply after {} min")),
+                                        helix::IMoonrakerAPI::kMacroTimeoutMs / 60000));
+                    } else {
+                        NOTIFY_ERROR(lv_tr("Failed to send command: {}"), err.localized_message());
+                    }
+                });
+            },
+            helix::IMoonrakerAPI::kMacroTimeoutMs);
     } else {
         spdlog::warn("[{}] No IMoonrakerAPI available", get_name());
     }

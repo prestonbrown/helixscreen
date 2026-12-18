@@ -16,8 +16,11 @@
 #include "core/timer_guard.h" // lv_timer_cancel_safe
 #include "core/update_queue.h"
 #include "format_utils.h"
+#include "json_utils.h"
 #include "moonraker_error.h"
+#include "plr_backend.h"
 #include "print_lifecycle_state.h"
+#include "print_start_phase.h"
 #include "printer_state.h" // For enum definitions
 #include "state/subject_macros.h"
 
@@ -103,6 +106,8 @@ void PrinterPrintState::init_subjects(bool register_xml) {
     INIT_SUBJECT_INT(machine_motion_blocked, spool_latch_active_.load() ? 1 : 0, subjects_,
                      register_xml);
     INIT_SUBJECT_INT(spool_latch, spool_latch_active_.load() ? 1 : 0, subjects_, register_xml);
+    INIT_SUBJECT_INT(firmware_activity_shown, 0, subjects_, register_xml);
+    INIT_SUBJECT_STRING(firmware_activity_text, "", subjects_, register_xml);
     INIT_SUBJECT_INT(preparing_epoch, 0, subjects_, false);
     INIT_SUBJECT_INT(preparing_start, static_cast<int>(PreparingStart::None), subjects_, false);
     INIT_SUBJECT_INT(print_identity_epoch, 0, subjects_, false);
@@ -142,6 +147,7 @@ void PrinterPrintState::init_subjects(bool register_xml) {
     // plr_backend). plr_backend owns which firmware carries them. Default 0.
     INIT_SUBJECT_INT(plr_resume_macro, 0, subjects_, register_xml);
     INIT_SUBJECT_INT(plr_interrupted_flag, 0, subjects_, register_xml);
+    INIT_SUBJECT_INT(plr_firmware_restore_saving, 1, subjects_, register_xml);
 
     // Pre-populate per-extruder filament_used map. Freezing the map structure
     // here eliminates the BG-thread emplace vs UI-thread read rehash race
@@ -407,6 +413,7 @@ void PrinterPrintState::reset_for_new_print() {
     layer_z_derived_ = false;
     slicer_progress_ = 0.0;
     slicer_progress_active_ = false;
+    file_progress_fraction_ = -1.0;
     lv_subject_set_string(&print_message_, "");
     set_print_stop_reason("");
     lv_subject_set_int(&print_duration_, 0);
@@ -420,6 +427,7 @@ void PrinterPrintState::reset_for_new_print() {
     // DON'T clear estimated_print_time_ - it belongs to the file, not the session
     // Reset the estimator so it seeds from the first real measurement
     eta_estimator_.reset();
+    eta_prep_end_ = {};
     refresh_layer_pause();
     spdlog::trace("[PrinterPrintState] Reset print progress for new print (slicer_est={}s)",
                   estimated_print_time_);
@@ -449,17 +457,18 @@ void PrinterPrintState::apply_layer_current(int layer, LayerSource kind, const c
 }
 
 bool PrinterPrintState::status_indicates_active_print(const nlohmann::json& status) {
-    if (!status.contains("print_stats")) {
+    const auto* ps = json_util::find_member(status, "print_stats");
+    if (!ps) {
         return false;
     }
-    const auto& ps = status["print_stats"];
-    if (!ps.contains("state") || !ps["state"].is_string()) {
+    const auto state = json_util::read_field<std::string>(*ps, "state");
+    if (!state) {
         return false;
     }
     // Defined in terms of the enum predicate so the subject's notion of "active"
     // and every enum-side caller can never drift apart. parse_print_job_state()
     // maps an unknown string to STANDBY, which lands on false as before.
-    const std::string st = ps["state"].get<std::string>();
+    const std::string& st = *state;
     return printer_has_job(parse_print_job_state(st.c_str()));
 }
 
@@ -467,6 +476,9 @@ void PrinterPrintState::clear_print_exception() {
     print_exception_id_ = -1;
     print_exception_code_ = -1;
     print_exception_message_.clear();
+    print_exception_reason_.clear();
+    print_exception_json_.clear();
+    print_exception_runout_lane_ = -1;
     if (lv_subject_get_int(&print_exception_) != -1) {
         lv_subject_set_int(&print_exception_, -1);
     }
@@ -519,9 +531,7 @@ void PrinterPrintState::update_display_message_visible() {
     }
 }
 
-// ============================================================================
 // Setters
-// ============================================================================
 
 void PrinterPrintState::set_print_outcome(PrintOutcome outcome) {
     int val = static_cast<int>(outcome);
@@ -557,8 +567,11 @@ void PrinterPrintState::recompute_effective_print_filename(const std::string& ra
     } else {
         // No override: a rewritten path still has to resolve, because a print we
         // prepared can be reported by a process that never committed it - a
-        // restart or reconnect mid-print, where nothing installed one at all.
-        effective_print_filename_ = gcode::resolve_gcode_filename(raw);
+        // restart or reconnect mid-print, where nothing installed one at all. A
+        // firmware's power-loss resume can name the job by a path outside the
+        // gcodes root, which is mapped back first.
+        effective_print_filename_ =
+            gcode::resolve_gcode_filename(plr_resumed_job_name(raw, plr_job_copy_dir_));
     }
 
     publish_identity_if_changed(before);
@@ -607,7 +620,7 @@ void PrinterPrintState::clear_print_identity_override() {
 }
 
 void PrinterPrintState::set_print_thumbnail(const std::string& for_file, const std::string& path) {
-    // Callers marshal to the main thread (ui_queue_update / token.defer) before
+    // Callers marshal to the main thread (queue_update / token.defer) before
     // reaching here, so the subject can be updated directly.
     if (path.empty()) {
         spdlog::debug("[PrinterPrintState] Clearing print thumbnail path for '{}'", for_file);
@@ -701,7 +714,7 @@ void PrinterPrintState::set_print_start_state(PrintStartPhase phase, const char*
     spdlog::trace("[PrinterPrintState] Print start: phase={}, message='{}', progress={}%",
                   static_cast<int>(phase), message ? message : "", progress);
 
-    // CRITICAL: Defer to main thread via ui_queue_update to avoid LVGL assertion
+    // CRITICAL: Defer to main thread via queue_update to avoid LVGL assertion
     // when subject updates trigger lv_obj_invalidate() during rendering.
     // This is called from WebSocket callbacks (background thread).
     std::string msg = message ? message : "";
@@ -759,7 +772,7 @@ void PrinterPrintState::set_print_start_state(PrintStartPhase phase, const char*
 }
 
 void PrinterPrintState::reset_print_start_state() {
-    // CRITICAL: Defer to main thread via ui_queue_update
+    // CRITICAL: Defer to main thread via queue_update
     async_lifetime_.defer("PrinterPrintState::reset_print_start_state", [this]() {
         int phase = lv_subject_get_int(&print_start_phase_);
         if (phase != static_cast<int>(PrintStartPhase::IDLE)) {
@@ -842,9 +855,7 @@ void PrinterPrintState::set_print_in_progress_internal(bool in_progress) {
     }
 }
 
-// ============================================================================
 // State queries
-// ============================================================================
 
 // RAW_PRINT_STATE_OK: the wire accessor itself. get_print_lifecycle() below is
 // the derived one, and each is paired with its own subject on purpose.
@@ -857,6 +868,11 @@ PrintJobState PrinterPrintState::get_print_job_state() const {
 PrintState PrinterPrintState::get_print_lifecycle() const {
     return static_cast<PrintState>(
         lv_subject_get_int(const_cast<lv_subject_t*>(&print_lifecycle_)));
+}
+
+PrintState PrinterPrintState::get_print_lifecycle_prev() const {
+    return static_cast<PrintState>(
+        lv_subject_get_int(const_cast<lv_subject_t*>(&print_lifecycle_prev_)));
 }
 
 bool PrinterPrintState::can_start_new_print() const {
@@ -1153,6 +1169,17 @@ void PrinterPrintState::publish_lifecycle_state() {
     lv_subject_set_int(&job_holds_machine_, holds);
     publish_machine_motion_blocked();
 
+    // print_duration starts at the first extrusion, so a PRINT_START that
+    // extrudes and then keeps preparing has put time on it that the rate must
+    // leave out.
+    if (current == static_cast<int>(PrintState::Preparing) &&
+        derived == static_cast<int>(PrintState::Printing)) {
+        eta_prep_end_.clock_s = lv_subject_get_int(&print_duration_);
+        eta_prep_end_.file_fraction = file_progress_fraction_;
+        spdlog::debug("[PrinterPrintState] Preparation ended at print_duration={}s, file {:.4f}",
+                      eta_prep_end_.clock_s, eta_prep_end_.file_fraction);
+    }
+
     if (current != derived) {
         // Previous first, so an observer of the current value already sees a
         // consistent pair when it fires.
@@ -1162,9 +1189,33 @@ void PrinterPrintState::publish_lifecycle_state() {
 }
 
 void PrinterPrintState::publish_machine_motion_blocked() {
-    const int blocked =
-        (lv_subject_get_int(&job_holds_machine_) != 0 || spool_latch_active_.load()) ? 1 : 0;
+    const bool job = lv_subject_get_int(&job_holds_machine_) != 0;
+    const int blocked = (job || spool_latch_active_.load() || firmware_activity_holds_) ? 1 : 0;
     lv_subject_set_int(&machine_motion_blocked_, blocked);
+    const int shown = firmware_activity_label_ != nullptr && !job ? 1 : 0;
+    if (lv_subject_get_int(&firmware_activity_shown_) != shown) {
+        lv_subject_set_int(&firmware_activity_shown_, shown);
+    }
+}
+
+void PrinterPrintState::set_firmware_activity(const char* label, bool holds_motion) {
+    if (label == firmware_activity_label_ && holds_motion == firmware_activity_holds_) {
+        return;
+    }
+    spdlog::info("[PrinterPrintState] Firmware activity: {} (holds motion: {})",
+                 label ? label : "idle", holds_motion);
+    firmware_activity_label_ = label;
+    firmware_activity_holds_ = label != nullptr && holds_motion;
+    lv_subject_set_string(&firmware_activity_text_, label ? lv_tr(label) : "");
+    publish_machine_motion_blocked();
+}
+
+void PrinterPrintState::on_language_changed() {
+    if (!subjects_initialized_) {
+        return;
+    }
+    lv_subject_set_string(&firmware_activity_text_,
+                          firmware_activity_label_ ? lv_tr(firmware_activity_label_) : "");
 }
 
 void PrinterPrintState::set_spool_latch(bool on, std::vector<std::string> extra_tokens) {

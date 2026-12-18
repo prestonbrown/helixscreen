@@ -22,7 +22,7 @@ void open_filament_controls();
 /// can both exist; the compact one jumps there.
 class FilamentOpsWidget : public TiledPanelWidget {
   public:
-    explicit FilamentOpsWidget(const std::string& instance_id = "filament_ops");
+    explicit FilamentOpsWidget(const std::string& instance_id);
     ~FilamentOpsWidget() override;
 
     void attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) override;
@@ -35,13 +35,6 @@ class FilamentOpsWidget : public TiledPanelWidget {
     void on_hooked_root_deleted() override;
 
   public:
-    std::string get_component_name() const override {
-        return "panel_widget_filament_ops";
-    }
-    const char* id() const override {
-        return instance_id_.c_str();
-    }
-
     const FullPageHost& full_page() const {
         return full_page_;
     }
@@ -49,7 +42,6 @@ class FilamentOpsWidget : public TiledPanelWidget {
     static void clicked_cb(lv_event_t* e);
 
   private:
-    std::string instance_id_;
     FullPageHost full_page_;
 
     void handle_click();

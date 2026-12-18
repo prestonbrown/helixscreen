@@ -135,7 +135,6 @@ TEST_CASE_METHOD(SnapshotFixture, "AMS system_info: one reading until the backen
 
     SECTION("readers share the reading") {
         CHECK(ams.system_info() == first);
-        CHECK(ams.system_info(0) == first);
         CHECK(mock->reads == reads);
     }
 
@@ -168,11 +167,6 @@ TEST_CASE_METHOD(SnapshotFixture, "AMS system_info: one reading until the backen
         CHECK(next->get_slot_global(0)->color_rgb == held_color + 1);
         CHECK(first->get_slot_global(0)->color_rgb == held_color);
         CHECK(mock->reads == reads + 1);
-    }
-
-    SECTION("no backend at the index reads as null") {
-        CHECK(ams.system_info(1) == nullptr);
-        CHECK(ams.system_info(-1) == nullptr);
     }
 
     SECTION("clearing the backends drops it") {

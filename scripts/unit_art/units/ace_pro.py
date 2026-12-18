@@ -5,7 +5,8 @@ from pathlib import Path
 from .. import kit, spool
 from ..kit import TrayShellDef, UnitDef
 
-W, D, H = 1.0, 0.72, 0.707
+# The lid clears the 0.586-high spool tops by 0.034, as close as the real cover sits.
+W, D, H = 1.0, 0.72, 0.62
 RAIL0, ZR = 0.293, 0.357
 BODY, PANEL, RAIL = "#3a3b3f", "#47494e", "#a9acb1"
 SMOKE = "#565d68"
@@ -43,6 +44,8 @@ def draw_art(sc, colors, tier):
 
     for lane, (xc, col) in enumerate(zip(CENTERS, colors)):
         spool.draw_spool(sc, (xc, 0.40, 0.336), 0.25, col, c, lane, detail=detail)
+        # Each lane's filament leaves through its port in the front rail.
+        kit.outlet(sc, lane, (xc, -0.002, 0.33))
 
     sc.layer = "front"
     sc.prism(foot, 0.0, 0.016, "#141518")
@@ -55,10 +58,12 @@ def draw_art(sc, colors, tier):
     sc.poly([(0.04, y, RAIL0), (0.96, y, RAIL0), (0.96, y, ZR), (0.04, y, ZR)], kit.shade(cam, RAIL, (0, -1, 0), amb=0.72, dif=0.42, spec=0))
     sc.line([(0.04, y, ZR), (0.96, y, ZR)], "#e7e9ec", 0.003 * thick)
     if detail:
-        for xc in CENTERS:
+        for lane, xc in enumerate(CENTERS):
             sc.poly([(xc - 0.004, y, 0.318), (xc + 0.004, y, 0.318), (xc + 0.004, y, 0.342), (xc - 0.004, y, 0.342)], "#f5f5f0")
             tab = [(xc - 0.02, 0.012), (xc - 0.02, 0.05), (xc + 0.02, 0.05), (xc + 0.02, 0.012)]
             sc.prism(tab[::-1], ZR, ZR + 0.022, ORANGE, amb=0.75, dif=0.5, spec=0)
+            # The orange sensor block over the lane's port: its number stands beside it.
+            kit.lane_mark(sc, lane, [(a, b, z) for a, b in tab for z in (ZR, ZR + 0.022)])
             sc.poly([(a, b, ZR + 0.022) for a, b in tab], "#ff8a44")
         for i in range(5):
             x = 0.03 + i * 0.235
@@ -86,4 +91,4 @@ def _tray_shell():
 
 UNIT = UnitDef("ace_pro", 4, draw_art, _tray_shell())
 
-UNIT.tray.lane_join = "junction"
+UNIT.tray.combiner = "external"

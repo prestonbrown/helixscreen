@@ -164,10 +164,12 @@ there is no separate "is CI red" check here and no reason to look at the branch 
 ### The landing gate
 
 ```bash
-make land-gate
+HELIX_GATE_FULL=1 make land-gate
 ```
 
-Run it in the release worktree. It is the local mirror of CI: the unit sweep, the sweep
+Run it in the release worktree. `HELIX_GATE_FULL=1` turns off the gate's test selection
+(a landing runs only what its change can reach), so a release gate runs every step and
+every test, as it does on a `release/*` or `release-prep/*` branch without it. It is the local mirror of CI: the unit sweep, the sweep
 again in CI's 8-shard layout, the bats suite, CI's `tests/ui` pytest slice (headless) and
 the moonraker plugin tests, and the generated-artefact checks: the theme token table
 (`check-theme-tokens`), the XML linter schema against a regeneration (`check-xml-schema`),
@@ -284,6 +286,13 @@ Write `NEW_VERSION` (just the version string, with trailing newline) to `VERSION
   ```
 - Update the previous version's link if needed (the `[PREVIOUS]` entry should compare against its predecessor, not HEAD)
 
+### Set RELEASE_CHANNEL (stable versions only)
+A version with no `-` suffix publishes to `stable` only if `RELEASE_CHANNEL` says `stable`.
+When graduating a beta line (`1.1.0-rc.N` to `1.1.0`, or any plain `X.Y.Z`), set the file
+to `stable` in this same release commit (`docs/devel/RELEASE_PROCESS.md` "Graduating the
+beta line"). A suffixed version keeps `beta` or `dev`. `make release-gate` and the
+Release workflow both refuse a mismatch. Never do this on the trunk: main never tags a plain `X.Y.Z`.
+
 ### Write the Play Store "What's new" (stable releases only)
 For a version with no `-` suffix, write `android/whatsnew/{NEW_VERSION}.txt`: plain text,
 at most 500 characters, what changed for a Play Store user, distilled from the entry
@@ -302,7 +311,8 @@ Run `git diff` and show a brief summary of what changed.
 make release-gate TIERS=fast
 ```
 
-Checks that `VERSION.txt` has a `## [X.Y.Z] - date` heading and a `[X.Y.Z]:` compare
+Checks that `RELEASE_CHANNEL` agrees with the version (plain `X.Y.Z` needs `stable`, a
+suffixed version must not have it), that `VERSION.txt` has a `## [X.Y.Z] - date` heading and a `[X.Y.Z]:` compare
 link in `CHANGELOG.md`, that the tag does not exist yet, that the Play Store text
 generates (a stable version needs `android/whatsnew/{NEW_VERSION}.txt`), and that the
 installer bundles build. Any FAIL row → STOP and fix it before committing.
@@ -315,8 +325,9 @@ installer bundles build. Any FAIL row → STOP and fix it before committing.
 In the release worktree, on `release-prep/v{NEW_VERSION}` (its parent is `RELEASE_SHA`):
 
 ```bash
-git commit -m "chore(release): v{NEW_VERSION}" -- VERSION.txt CHANGELOG.md
-# A stable release also commits android/whatsnew/{NEW_VERSION}.txt (new file:
+git commit -m "chore(release): v{NEW_VERSION}" -- VERSION.txt CHANGELOG.md RELEASE_CHANNEL
+# RELEASE_CHANNEL is listed even when unchanged; a stable version must have set it
+# to `stable` in Step 5. A stable release also commits android/whatsnew/{NEW_VERSION}.txt (new file:
 # `git add -N` it first). Append tools/xml-linter/schema/schema.json if Step 2's
 # regeneration changed it, and any other file modified in Step 5.
 git rev-parse HEAD^    # must print RELEASE_SHA: the release is exactly what CI proved, plus this commit
@@ -449,7 +460,7 @@ if [ "$(git -C "$MAIN_TREE" rev-parse --abbrev-ref HEAD)" = "$BRANCH" ]; then
 fi
 ```
 
-If the merge in step 3 brought in commits whose CI is not yet green, run `make land-gate`
+If the merge in step 3 brought in commits whose CI is not yet green, run `HELIX_GATE_FULL=1 make land-gate`
 in the release worktree before pushing (step 3 then becomes merge, gate, push); skip it
 when every one of them already passed CI on `$BRANCH`. After the script succeeds:
 `scripts/teardown-worktree.sh "v{NEW_VERSION}"`.
@@ -463,18 +474,13 @@ For stable releases (tag without `-`), the `notify-website` job will fire a
 auto-rebuilding helixscreen.org from the new tag's `docs/user/`. No manual
 website deploy needed. Prereleases skip this.
 
-**Stable releases need a manual Google Play upload. Prompt Preston for it, every time.**
-`PLAY_SERVICE_ACCOUNT_JSON` is unset, so `publish-android` uploads nothing and the
-closed-testing track keeps serving the previous version until someone uploads this one.
-When the Release run is green, as its own message (never folded into the push summary):
-1. `gh release download v{NEW_VERSION} -p 'helixscreen-android-v{NEW_VERSION}.aab' -D ~/Downloads`
-2. The release notes text is `android/whatsnew/{NEW_VERSION}.txt` from the release commit.
-3. Tell Preston v{NEW_VERSION} is not on Play yet and walk him through
-   `docs/devel/ANDROID_PLAY_STORE.md` "Uploading a stable release by hand", with the AAB
-   path and the `<en-US>` release notes ready to paste. Browser automation cannot do the
-   upload (the AAB is far over its upload limit).
-Prereleases skip this: betas never go to Play. Delete this block once the service account
-exists and the workflow uploads on its own.
+**Stable releases upload to Google Play on their own.** `publish-android` sends the AAB to
+the production track as a full rollout, pending Google's review. When the Release run is
+green, check that job's log says `Finished uploading to the Play Store` and tell Preston it
+is in review. Only if that job failed: rerun it (`gh run rerun <run> --job <job>`; the AAB
+artifact is kept), and fall back to `docs/devel/ANDROID_PLAY_STORE.md` "Uploading a stable
+release by hand" only when the rerun cannot succeed. Prereleases skip Play: betas never go
+there.
 
 ### If "Keep local":
 Show: "Release commit and tag created locally on release-prep/v{NEW_VERSION}. When ready,

@@ -81,21 +81,39 @@ CalloutLayout CalloutPresenter::apply(const Parts& parts, const ImageRegions* re
     if (!parts.area || !probe_part)
         return out;
 
+    const bool has_row = parts.row && parts.layer && lv_obj_get_parent(parts.row);
+    if (has_row) {
+        // The row's visibility follows the mode subject at once, the area's
+        // size only at the next layout: settle it before reading either.
+        lv_obj_update_layout(parts.area);
+    }
     CalloutLayoutInput in;
+    if (has_row && config.offer_row) {
+        in.row.w = lv_obj_get_content_width(lv_obj_get_parent(parts.row));
+        in.row.gap = config.row_gap;
+        in.row.taken =
+            lv_obj_is_hidden(parts.row) ? 0 : lv_obj_get_height(parts.row) + config.row_gap;
+    }
     in.area_w = lv_obj_get_content_width(parts.area);
     in.area_h = lv_obj_get_content_height(parts.area);
     in.single_cell = config.single_cell;
     if (in.area_w <= 0 || in.area_h <= 0) {
         image_changed_ = place_image(parts.image, nullptr);
+        if (has_row)
+            home_chips(parts, out.mode);
         return out;
     }
     in.tagged = regions != nullptr;
     in.image_w = regions ? regions->src_w : natural_w;
     in.image_h = regions ? regions->src_h : natural_h;
     in.chip_h = config.chip_h;
+    in.compact_chip_h = config.compact_chip_h;
     in.gap = config.gap;
     in.min_line = config.min_line;
     in.leader_min_distance = config.leader_min_distance;
+    if (config.chips_in_padding)
+        in.edge_pad = std::min(lv_obj_get_style_pad_left(parts.area, LV_PART_MAIN),
+                               lv_obj_get_style_pad_right(parts.area, LV_PART_MAIN));
 
     const auto anchor = [&](CalloutKind k) -> std::optional<NormPoint> {
         return regions ? region_anchor(*regions, k) : std::nullopt;
@@ -106,10 +124,12 @@ CalloutLayout CalloutPresenter::apply(const Parts& parts, const ImageRegions* re
     for (const Chip& c : parts.chips) {
         if (c.in_budget)
             in.budget.push_back({c.kind, c.w_budget, anchor(c.kind), c.budget_expendable,
-                                 c.w_budget_unlabeled, c.h});
+                                 c.w_budget_unlabeled, c.h, c.w_compact_budget, c.h_compact,
+                                 c.w_row_budget, c.w_row_plain_budget});
         if (c.active)
-            in.active.push_back(
-                {c.kind, c.w_full, anchor(c.kind), c.budget_expendable, c.w_full_unlabeled, c.h});
+            in.active.push_back({c.kind, c.w_full, anchor(c.kind), c.budget_expendable,
+                                 c.w_full_unlabeled, c.h, c.w_compact, c.h_compact, c.w_row,
+                                 c.w_row_plain});
     }
     out = compute_callout_layout(in);
     if (spdlog::should_log(spdlog::level::trace)) {
@@ -117,12 +137,16 @@ CalloutLayout CalloutPresenter::apply(const Parts& parts, const ImageRegions* re
         std::string widths;
         for (const auto& c : in.budget) {
             widest = std::max(widest, c.w);
-            widths += fmt::format(" {}:{}/{}", static_cast<int>(c.kind), c.w, c.w_unlabeled);
+            widths += fmt::format(" {}:{}/{}/{}/{}", static_cast<int>(c.kind), c.w, c.w_unlabeled,
+                                  c.w_row, c.w_compact);
         }
-        spdlog::trace("[CalloutPresenter] area {}x{}, image {}x{} at {},{}, widest budget chip {}, "
-                      "mode {}, budget kind:w/unlabeled{}",
-                      in.area_w, in.area_h, out.image.w, out.image.h, out.image.x, out.image.y,
-                      widest, static_cast<int>(out.mode), widths);
+        spdlog::trace(
+            "[CalloutPresenter] area {}x{}, row {} gap {} taken {}, chip gap {} line {} h {}/{}, "
+            "image {}x{} at {},{}, "
+            "widest budget chip {}, mode {}, budget kind:w/unlabeled/row/compact{}",
+            in.area_w, in.area_h, in.row.w, in.row.gap, in.row.taken, in.gap, in.min_line,
+            in.chip_h, in.compact_chip_h, out.image.w, out.image.h, out.image.x, out.image.y,
+            widest, static_cast<int>(out.mode), widths);
     }
     if (out.mode == CalloutMode::Pinned) {
         // The budget decided the mode; the chips placed on the picture are
@@ -140,7 +164,7 @@ CalloutLayout CalloutPresenter::apply(const Parts& parts, const ImageRegions* re
         const bool unlabeled = out.unlabeled;
         out = compute_callout_layout(in);
         out.unlabeled = unlabeled;
-    } else {
+    } else if (!callout_mode_is_compact(out.mode)) {
         // The mode stays fixed for the phase: a shed chip whose reading turns
         // unusual docks into the room the line mode left free instead of
         // relayouting the picture. With no free room it stays off: dock_free's
@@ -149,10 +173,10 @@ CalloutLayout CalloutPresenter::apply(const Parts& parts, const ImageRegions* re
             const Chip* part = part_for(parts, *it);
             std::vector<CalloutChipOut> placed = out.chips;
             if (!part || !part->active || part->expendable ||
-                !callout_detail::dock_free(in, out.image,
-                                           {{part->kind, part->w_full, std::nullopt, false,
-                                             part->w_full_unlabeled, part->h}},
-                                           placed)) {
+                !callout::detail::dock_free(in, out.image,
+                                            {{part->kind, part->w_full, std::nullopt, false,
+                                              part->w_full_unlabeled, part->h}},
+                                            placed)) {
                 ++it;
                 continue;
             }
@@ -162,20 +186,31 @@ CalloutLayout CalloutPresenter::apply(const Parts& parts, const ImageRegions* re
     }
     spdlog::trace("[CalloutPresenter] placed {} chips, chip_h {}", out.chips.size(), in.chip_h);
 
-    // A one-side or shrunk image leaves the container's contain-fit rect.
-    const bool fitted = out.image.w == fit_image(in.area_w, in.area_h, in.image_w, in.image_h).w;
-    image_changed_ = place_image(
-        parts.image, out.mode == CalloutMode::OneSide || !fitted ? &out.image : nullptr);
+    // A moved or shrunk image leaves the container's contain-fit rect.
+    const CalloutRect fit = fit_image(in.area_w, in.area_h, in.image_w, in.image_h);
+    const bool fitted = out.image.x == fit.x && out.image.y == fit.y && out.image.w == fit.w &&
+                        out.image.h == fit.h;
+    image_changed_ = place_image(parts.image, fitted ? nullptr : &out.image);
 
     if (regions) {
         for (const Chip& c : parts.chips)
             place_glow(c, *regions, out.image);
     }
-    const bool compact = out.mode == CalloutMode::Pinned;
+    if (has_row) {
+        home_chips(parts, out.mode);
+        // The strip stands at its tallest budget chip, whichever chips show, so
+        // the area under the picture keeps one height.
+        if (out.mode == CalloutMode::RowBelow &&
+            lv_obj_get_style_height(parts.row, LV_PART_MAIN) != out.row_h) {
+            // DECLARATIVE_OK: measured callout layout
+            lv_obj_set_height(parts.row, out.row_h);
+        }
+    }
+    const bool compact = callout_mode_is_compact(out.mode);
     for (const CalloutChipOut& c : out.chips) {
         if (const Chip* part = part_for(parts, c.kind)) {
             place_line(c, *part);
-            place_chip(c, *part, compact);
+            place_chip(c, *part, compact, out.mode == CalloutMode::RowBelow && out.row_plain);
         }
     }
     return out;
@@ -188,7 +223,7 @@ void CalloutPresenter::place_glow(const Chip& part, const ImageRegions& r,
     const auto k = static_cast<size_t>(part.kind);
     if (k >= glow_key_.size())
         return;
-    using callout_detail::px;
+    using callout::detail::px;
     const auto to_px = [&](NormPoint p) {
         return CalloutPoint{px(p.x, image.x, image.w), px(p.y, image.y, image.h)};
     };
@@ -265,14 +300,24 @@ void CalloutPresenter::place_glow(const Chip& part, const ImageRegions& r,
 
 void CalloutPresenter::place_line(const CalloutChipOut& c, const Chip& part) {
     const auto k = static_cast<size_t>(c.kind);
-    if (!c.has_line || !part.line || k >= line_pts_.size())
+    if (!part.line || k >= line_pts_.size())
         return;
+    // A chip over its own point draws no leader; the home layer shows every
+    // line in a line mode, so an empty one is how it draws nothing.
+    if (!c.has_line) {
+        if (lv_line_get_point_count(part.line) != 0) {
+            // DECLARATIVE_OK: measured callout layout
+            lv_line_set_points(part.line, line_pts_[k].data(), 0);
+        }
+        return;
+    }
     auto& pts = line_pts_[k];
     const auto v = [](int n) { return static_cast<lv_value_precise_t>(n); };
     const std::array<lv_point_precise_t, 3> want = {
         {{v(c.line_x0), v(c.line_y0)}, {v(c.line_xm), v(c.line_ym)}, {v(c.line_x1), v(c.line_y1)}}};
     const bool same =
         lv_line_get_points(part.line) == pts.data() &&
+        lv_line_get_point_count(part.line) == pts.size() &&
         std::equal(pts.begin(), pts.end(), want.begin(),
                    [](const auto& p, const auto& q) { return p.x == q.x && p.y == q.y; });
     if (!same) {
@@ -282,7 +327,22 @@ void CalloutPresenter::place_line(const CalloutChipOut& c, const Chip& part) {
     }
 }
 
-void CalloutPresenter::place_chip(const CalloutChipOut& c, const Chip& part, bool compact) {
+void CalloutPresenter::home_chips(const Parts& parts, CalloutMode mode) {
+    lv_obj_t* home = mode == CalloutMode::RowBelow ? parts.row : parts.layer;
+    const auto move = [home](lv_obj_t* chip) {
+        if (chip && lv_obj_get_parent(chip) != home) {
+            // DECLARATIVE_OK: the row-below mode carries the chips out of the picture's card
+            lv_obj_set_parent(chip, home);
+        }
+    };
+    for (const Chip& c : parts.chips)
+        move(c.chip);
+    if (parts.toolhead)
+        move(parts.toolhead->chip);
+}
+
+void CalloutPresenter::place_chip(const CalloutChipOut& c, const Chip& part, bool compact,
+                                  bool plain) {
     lv_obj_t* obj = part.chip;
     if (!obj)
         return;
@@ -303,8 +363,12 @@ void CalloutPresenter::place_chip(const CalloutChipOut& c, const Chip& part, boo
     const int chrome_w = lv_obj_get_style_pad_left(obj, LV_PART_MAIN) +
                          lv_obj_get_style_pad_right(obj, LV_PART_MAIN) +
                          2 * lv_obj_get_style_border_width(obj, LV_PART_MAIN);
-    const int around_text = chrome_w + part.icons + lv_obj_get_style_pad_column(obj, LV_PART_MAIN);
-    const int label_max = std::max(0, c.rect.w - (compact ? chrome_w : around_text));
+    // A plain row's heater measured its width without the status glyph.
+    const int glyph = plain ? std::max(0, part.w_row - part.w_row_plain) : 0;
+    const int around_text =
+        chrome_w + part.icons - glyph + lv_obj_get_style_pad_column(obj, LV_PART_MAIN);
+    const int label_max =
+        std::max(0, c.rect.w - (compact ? chrome_w + part.icons_compact : around_text));
     if (label && lv_obj_get_style_max_width(label, LV_PART_MAIN) != label_max) {
         // DECLARATIVE_OK: measured callout layout
         lv_obj_set_style_max_width(label, label_max, 0);

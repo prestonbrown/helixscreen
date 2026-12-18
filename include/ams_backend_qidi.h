@@ -76,7 +76,7 @@ class AmsBackendQidi : public AmsSubscriptionBackend, public helix::IDryer {
     /// supported hardware, but the stub only advertises a single box.
     static constexpr int kNumSlots = 4;
 
-    // --- AmsBackend interface ---
+    // AmsBackend interface
     [[nodiscard]] AmsType get_type() const override {
         return AmsType::QIDI_BOX;
     }
@@ -105,6 +105,8 @@ class AmsBackendQidi : public AmsSubscriptionBackend, public helix::IDryer {
         // EXTRUDER_UNLOAD fallback heats to the slot's temperature first
         // (do_unload_filament()).
         t.supports_auto_heat_on_unload = true;
+        // reset() has no command to send on a QIDI Box.
+        t.supports_reset = false;
         return t;
     }();
     [[nodiscard]] BackendTraits traits() const override {
@@ -164,9 +166,8 @@ class AmsBackendQidi : public AmsSubscriptionBackend, public helix::IDryer {
     AmsError do_select_slot(int slot_index) override;
     AmsError do_change_tool(int tool_number) override;
 
-    /// QIDI's filament ops have never consulted running_ or
-    /// system_info_.action — they were ungated entirely until 329e731e9 added
-    /// the print-active check, which chose the narrower gate to preserve that.
+    /// QIDI's filament ops do not consult running_ or system_info_.action; only
+    /// the print-active check applies, which is the narrower gate.
     /// The box DOES report AmsAction::LOADING (parse_variables sets it from
     /// `is_tool_change`), so this is not a no-op: widening it to Standard would
     /// newly refuse a load while the box calls itself busy. That is a behaviour
@@ -179,13 +180,32 @@ class AmsBackendQidi : public AmsSubscriptionBackend, public helix::IDryer {
   public:
     AmsError recover() override;
     AmsError reset() override;
-    AmsError cancel() override;
+    /// reset() and recover() always refuse on a QIDI Box.
+    [[nodiscard]] bool reset_available() const override {
+        return false;
+    }
+    [[nodiscard]] bool recover_available() const override {
+        return false;
+    }
+
+  protected:
+    AmsError do_cancel() override;
+
+  public:
     /// cancel() has nothing to send on a QIDI Box, so no Abort is offered.
     [[nodiscard]] bool can_cancel_operation() const override {
         return false;
     }
 
     [[nodiscard]] std::optional<helix::ErrorEvent> current_error() const override;
+
+    /// QIDI's slot label (`2C`) in a fault message.
+    [[nodiscard]] int lane_named_in(const std::string& text) const override;
+
+    /// A Box fault QIDI's TRY_MOVE_AGAIN can retry, while save_variables
+    /// retry_step still names it: worded by its code, with Retry offered.
+    [[nodiscard]] std::optional<helix::ErrorEvent>
+    classify_error(const std::string& raw_line, const helix::ClassifyContext& ctx) const override;
 
     // Per-lane eject for non-loaded lanes. Q2/Plus 4: FORCE_MOVE on the box_stepper
     // (#1041), gated on [force_move] enable_force_move. Max 4: MULTI_COLOR_BOX_UNLOAD
@@ -212,7 +232,7 @@ class AmsBackendQidi : public AmsSubscriptionBackend, public helix::IDryer {
     AmsError enable_bypass() override;
     AmsError disable_bypass() override;
 
-    // --- Dryer / box-heater control (issue #1019) ---
+    // Dryer / box-heater control (issue #1019)
     [[nodiscard]] DryerInfo get_dryer_info(int unit = 0) const override;
     AmsError start_drying(float temp_c, int duration_min, int fan_pct = -1, int unit = 0) override;
     AmsError stop_drying(int unit = 0) override;
@@ -352,6 +372,11 @@ class AmsBackendQidi : public AmsSubscriptionBackend, public helix::IDryer {
     /// on its own, so a string id resolves without waiting for the next save.
     nlohmann::json identity_vars_ = nlohmann::json::object();
 
+    /// save_variables retry_step: the step QIDI's TRY_MOVE_AGAIN re-runs
+    /// (`QDE_004_006_3`), "" when none. Persisted by the firmware and cleared
+    /// only by TRY_MOVE_AGAIN, so it can stand stale across restarts.
+    std::string retry_step_;
+
     /// Fold a multi_color_controller status (deltas included) into
     /// controller_slots_. True when a slot's info changed. Caller holds mutex_.
     bool apply_controller_status_locked(const nlohmann::json& controller);
@@ -381,7 +406,7 @@ class AmsBackendQidi : public AmsSubscriptionBackend, public helix::IDryer {
     /// vendor_list id → vendor name, populated by apply_filas_list().
     std::map<int, std::string> vendor_names_;
 
-    // --- Reverse lookups for apply_user_edit() (pure, no member access) ---
+    // Reverse lookups for apply_user_edit() (pure, no member access)
     //
     // Map a SlotInfo back onto the three stock RFID indices written to
     // save_variables. Static + parameterised by the parsed maps so they

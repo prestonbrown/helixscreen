@@ -185,9 +185,43 @@
 # kill whichever test made it, and a mutant green there faces the whole suite
 # before it reads SURVIVED.
 #
+# Every filter leaves [slow] cases out, for the same reason it is cut into
+# shards: a mutant costs what its slowest case costs. So a line only a [slow]
+# case reaches would read SURVIVED with the test that pins it one flag away. A
+# mutant green under its filter is therefore asked once more of the [slow] cases
+# that filter leaves out (slow_companion); only a survivor pays for them, once
+# per filter for the baseline and once per mutant for the run. A companion that
+# selects no case (the filter's files hold no [slow] case) asks nothing, quietly.
+#
 # BOUNDS
 #
-# --max-minutes (default 45, 0 for none) caps the whole run, baseline included.
+# A run is sized to its change and its measured build, under a hard ceiling of
+# MERGE_MAX_MINUTES (2 hours). Each run keeps, in build/mutate-run-cost.json, its
+# setup (run start to the first mutant starting; time at the --max-hunks prompt is
+# not setup) and, per kind of hunk (catch2-filtered, catch2-whole, bats, pytest, or
+# a mix), the median wall seconds one worker spent on a judged hunk, each with when
+# it was measured and how many workers ran. A kind is kept once two of its hunks
+# were judged. A hunk that never ran its suites (its baseline was refused) is not a
+# sample, and a hunk is timed from the moment its baseline is in hand; a [slow]
+# companion baseline is taken inside the first hunk that needs it, so it stays in
+# that hunk's time. A run cut off before its first mutant keeps its setup as a
+# lower bound, never below what was kept.
+#
+# Before it builds, a run prints `projection: ~Xm (setup + baselines + each kind's
+# hunks x seconds, over W workers; measured <age> ago)`: the kept setup, the kept
+# seconds of the per-filter baselines a pooled run still has to establish, and each
+# kind's hunks shared among the workers. A kind with no recorded cost adds nothing
+# and is named. A merge-path run whose projection exceeds the ceiling is refused
+# (exit 2) only when every kind in it has a recorded cost: narrow it (--only,
+# --tests-for), run it anyway under the cap with --ignore-projection, or lift the
+# ceiling with --release. A projection past the --max-minutes actually passed prints
+# one warning line. During the run, once max(4, 2 per worker) hunks are judged, one
+# line says when the measured pace passes the cap and about how many hunks will be
+# left. A run split into serial groups projects and records nothing; each group
+# child is capped by what is left.
+#
+# --max-minutes (default 120, the most the merge path accepts; 0 for none, with
+# --release) caps the whole run, baseline included.
 # At the cap the in-flight hunk's processes are stopped, its file is restored,
 # and that hunk and every one after it are reported UNEXAMINED: the run is
 # INCOMPLETE, never CLEAN, and the list says exactly what is left for a rerun
@@ -232,12 +266,14 @@ import contextlib
 import copy
 import io
 import json
+import math
 import os
 import re
 import select
 import shutil
 import signal
 import stat
+import statistics
 import subprocess
 import sys
 import tempfile
@@ -303,7 +339,6 @@ def patch_side(line):
 # than each reporting it as a different kind of debt.
 UNTESTABLE_LIST = 'scripts/untestable_paths.txt'
 
-# ---------------------------------------------------------------------------
 # STRATEGIES
 #
 # `build` is whether the mutant needs `make test-build` before a suite can see
@@ -316,7 +351,6 @@ UNTESTABLE_LIST = 'scripts/untestable_paths.txt'
 # `suites` names which suites can see this kind of file. A hunk pays only for
 # the suites its own strategy lists, and the baseline is established only for
 # the suites some hunk will actually use.
-# ---------------------------------------------------------------------------
 STRATEGIES = {
     'cxx':     {'build': True,  'suites': ('catch2',)},
     'data':    {'build': False, 'suites': ('catch2',)},
@@ -393,7 +427,10 @@ def is_shell_script(path, root):
     return SHELL_SHEBANG.match(first) is not None
 DEFAULT_REASON = 'no mutation strategy covers this path'
 # A run on the merge path. A longer run is a release check (--release).
-MERGE_MAX_MINUTES = 45
+# The most a merge-path run may take: --max-minutes defaults to it and may not
+# exceed it. A run is sized to its change and measured build (projection_secs), and
+# one that would not fit under this is refused before it builds.
+MERGE_MAX_MINUTES = 120
 GITLINK_REASON = 'a submodule pointer; run the gate inside the submodule'
 
 
@@ -554,7 +591,6 @@ def filter_scope(key, default_key, is_compiled):
     return SCOPE_WHOLE_CATCH2 if filt == default_filter else SCOPE_NARROW
 
 
-# ---------------------------------------------------------------------------
 # PER-FILE TEST FILTERS
 #
 # One filter for the whole run makes every hunk pay for the union of every
@@ -566,7 +602,6 @@ def filter_scope(key, default_key, is_compiled):
 # carrying a tag those files own (owned_tags). Else --tests. Hunks sharing a
 # filter run together, as one child run each, so each filter gets the baseline
 # its shard timings are measured from.
-# ---------------------------------------------------------------------------
 # A stem more test files name than this is a common word, not a file's own tests.
 AUTO_TESTS_MAX_FILES = 12
 # The tests reaching a class through its header or name: a class's own state
@@ -721,6 +756,41 @@ def auto_tests_filter(path, test_sources, max_files=AUTO_TESTS_MAX_FILES, source
     # the exclusions --tests' default has: [.] and [slow] stay out.
     return ','.join([f'[#{name}]~[.]~[slow]' for name in sorted(hits)]
                     + [f'[{tag}]~[.]~[slow]' for tag in owned_tags(hits, test_sources)])
+
+
+def slow_companion(filt):
+    """The [slow] cases a Catch2 filter leaves out, as a filter of their own.
+
+    Every spec of `filt` that excludes [slow] comes back requiring it, so the
+    companion selects exactly the cases the filter dropped and nothing it ran. A
+    spec that does not exclude [slow] is left out of the companion, whether it
+    requires [slow] or never names it: its slow cases already judged the
+    mutant. '' when no spec excludes [slow].
+    """
+    return ','.join(spec.strip().replace('~[slow]', '[slow]')
+                   for spec in re.split(r'(?<!\\),', filt) if '~[slow]' in spec)
+
+
+def establish_slow_companion(root, args, needed, log):
+    """() -> the Suites of the [slow] cases `args.tests` leaves out, in whatever
+    tree asks; None when the run has no C++ suite, when the filter leaves none
+    out, or when their baseline cannot judge (named on stdout, since a survivor
+    then reads as it did before).
+    """
+    filt = slow_companion(args.tests)
+    if not filt or 'catch2' not in needed:
+        return None
+    slow_args = copy.copy(args)
+    slow_args.tests = filt
+    slow = Suites(root, slow_args, log)
+    try:
+        establish_baseline(slow, {'catch2'})
+    except NoCasesMatch:
+        return None              # the filter's files hold no [slow] case: nothing to ask
+    except BaselineRefused as e:
+        print(f'  [slow] cases not judged: {e}', flush=True)
+        return None
+    return lambda tree_root, log: slow.for_tree(tree_root, log)
 
 
 # TEST_CASE("name", "[tags]") and TEST_CASE_METHOD(Fixture, "name", "[tags]"): the
@@ -1026,13 +1096,11 @@ def in_place_header(hdr_lines):
             else ln for ln in out]
 
 
-# ---------------------------------------------------------------------------
 # Comment classification
 #
 # Every dialect resolves ambiguity toward CODE. Being wrong that way costs one
 # wasted mutant; being wrong the other way silently drops a behavioural change,
 # which is the whole failure this gate exists to prevent.
-# ---------------------------------------------------------------------------
 COMMENT_SYNTAX = {
     'c':    {'line': ('//',), 'block': ('/*', '*/'),    'raw': True,  'quotes': '"\''},
     'hash': {'line': ('#',),  'block': None,            'raw': False, 'quotes': '"\''},
@@ -1250,7 +1318,6 @@ def hunk_is_comment_only(root, base, h, cache):
     return [pre[i].strip() for i in removed] == [post[i].strip() for i in added]
 
 
-# ---------------------------------------------------------------------------
 # DECLARATION-ONLY
 #
 # A hunk qualifies when every changed code line, on both sides, belongs only to
@@ -1289,7 +1356,6 @@ def hunk_is_comment_only(root, base, h, cache):
 # functions and operators (found by ADL), explicit specialisations and
 # instantiations, initialisers, default arguments, `= default`, inline bodies,
 # enumerators and every other preprocessor line.
-# ---------------------------------------------------------------------------
 _PP_DECL = re.compile(r'^#\s*pragma\s+once\s*$')
 _ACCESS = ('public', 'private', 'protected')
 _FUNC_SPECS = frozenset(('virtual', 'explicit', 'static', 'constexpr', 'consteval', 'inline'))
@@ -1636,7 +1702,6 @@ def apply_reverse(root, patch_text):
     return rc == 0, out
 
 
-# ---------------------------------------------------------------------------
 # WHAT A SUITE RUN ESTABLISHES
 #
 # A process exit code cannot say whether a test failed. A shard whose filter
@@ -1650,7 +1715,8 @@ def apply_reverse(root, patch_text):
 #   DETECTED      the suite named a failing test in its output
 #   GREEN         the suite ran to completion and named none
 #   INCONCLUSIVE  the suite exited non-zero and named none; it judged nothing
-# ---------------------------------------------------------------------------
+#                 (not a Catch2 shard whose every case was skipped: Catch2
+#                 reports that and exits 4, and it is green)
 DETECTED, GREEN, INCONCLUSIVE = 'detected', 'green', 'inconclusive'
 
 # The reason that marks a detection-by-hang: the suite was killed at its
@@ -1675,6 +1741,13 @@ SUITE_FAILURE_EVIDENCE = {
 # The failing cases a script suite names, so a case red at baseline can be told
 # from one a mutant turned red. A bats line is `not ok N <name>[ # directive]`;
 # pytest summarises each failure as `FAILED <node id>[ - reason]`.
+# Catch2's exit code when it ran cases and every one of them was skipped. The
+# summary line is its own report of that, and what tells it from a process
+# that happened to die with the same status.
+CATCH2_ALL_SKIPPED = 4
+_CATCH2_ALL_SKIPPED = re.compile(r'^test cases:\s*\d+\s*\|\s*0 passed\s*\|\s*\d+ skipped\s*$',
+                                 re.M)
+
 _BATS_NOT_OK = re.compile(r'^not ok \d+ (.*?)(?:[ \t]+#[ \t].*)?$', re.M)
 _PYTEST_FAILED = re.compile(r'^FAILED (\S+)', re.M)
 _BATS_FILE_HOOK_ORIGIN = re.compile(r"# \(from function `\w+' in test file (.+?), line \d+\)")
@@ -1711,11 +1784,19 @@ def suite_detected(name, output):
     return False
 
 
+def catch2_all_skipped(returncode, output):
+    """Catch2's own report that it ran cases and skipped every one: a case
+    generated over data it cannot judge says so and skips. A shard cut so
+    narrowly that it holds only such cases reports that and exits 4, and it
+    names no failure, as the same cases do inside a run that passes."""
+    return returncode == CATCH2_ALL_SKIPPED and _CATCH2_ALL_SKIPPED.search(output) is not None
+
+
 def suite_outcome(name, returncode, output, who=''):
     """(state, reason) for one runner process, read from what it printed."""
     if suite_detected(name, output):
         return DETECTED, ''
-    if returncode != 0:
+    if returncode != 0 and not catch2_all_skipped(returncode, output):
         return INCONCLUSIVE, (f'{who or name} exited {returncode} without '
                               f'naming a failing test')
     return GREEN, ''
@@ -1727,6 +1808,11 @@ class BaselineRefused(RuntimeError):
 
 class BaselineUnaffordable(BaselineRefused):
     """A baseline took longer on an earlier run here than this run has left."""
+
+
+class NoCasesMatch(BaselineRefused):
+    """The filter selects no case. A typo in a filter someone asked for; for a
+    [slow] companion, only that the filter's files hold no [slow] case."""
 
 
 BASELINE_RECORD = 'build/mutate-baseline-secs.json'
@@ -1758,14 +1844,18 @@ def read_baseline_record(root):
     return out
 
 
-def _store_baseline_record(root, data):
-    path = root / BASELINE_RECORD
+def _write_json_atomic(path, data):
+    """Replace `path` with `data` as JSON in one rename; a missing build/ is no error."""
     try:
         tmp = path.with_name(path.name + '.tmp')
         tmp.write_text(json.dumps(data, indent=1, sort_keys=True) + '\n')
         tmp.replace(path)
     except OSError:
         pass                       # no build/ here: the next run just measures again
+
+
+def _store_baseline_record(root, data):
+    _write_json_atomic(root / BASELINE_RECORD, data)
 
 
 def write_baseline_record(root, key, secs, at_least=False):
@@ -1778,6 +1868,192 @@ def write_baseline_record(root, key, secs, at_least=False):
         data[key] = {'secs': round(max(kept, secs) if at_least else secs, 1),
                      'refused': False}
         _store_baseline_record(root, data)
+
+
+RUN_COST_RECORD = 'build/mutate-run-cost.json'
+# Judged hunks of one kind a run needs before it keeps that kind's cost.
+KIND_MIN_SAMPLES = 2
+# Judged hunks needed before a run projects its own finish from them: at least
+# this many, and at least TRUST_PER_WORKER for each worker.
+TRUST_MIN_HUNKS = 4
+TRUST_PER_WORKER = 2
+
+
+def hunk_kind(suites, key, default_key):
+    """What a hunk costs like: the suites that judge it, and for Catch2 whether its
+    filter is the whole suite. `key` is its (Catch2 filter, bats, pytest) key."""
+    parts = []
+    if 'catch2' in suites:
+        parts.append('catch2-whole' if key[0] == default_key[0] else 'catch2-filtered')
+    if 'bats' in suites and (key[1] or not key[2]):
+        parts.append('bats')
+    if 'pytest' in suites and (key[2] or not key[1]):
+        parts.append('pytest')
+    return '+'.join(parts)
+
+
+def _cost_entry(v):
+    if (isinstance(v, dict) and isinstance(v.get('secs'), (int, float)) and v['secs'] >= 0
+            and isinstance(v.get('at'), (int, float))):
+        return {'secs': float(v['secs']), 'at': float(v['at']),
+                'workers': int(v['workers']) if isinstance(v.get('workers'), int) else 1}
+    return None
+
+
+def read_run_cost(root):
+    """{'setup': entry or None, 'kinds': {kind: entry}} kept by earlier runs in this
+    checkout; an entry is {'secs', 'at' (epoch), 'workers'}: what was measured, when,
+    and with how many workers at once."""
+    out = {'setup': None, 'kinds': {}}
+    try:
+        data = json.loads((root / RUN_COST_RECORD).read_text())
+    except (OSError, ValueError):
+        return out
+    if not isinstance(data, dict):
+        return out
+    out['setup'] = _cost_entry(data.get('setup'))
+    kinds = data.get('kinds')
+    for k, v in (kinds.items() if isinstance(kinds, dict) else ()):
+        if _cost_entry(v):
+            out['kinds'][k] = _cost_entry(v)
+    return out
+
+
+def write_run_cost(root, workers, setup_secs=None, kind_secs=None, at_least=False, now=None):
+    """Keep what a run measured: its setup (run start to the first mutant starting)
+    and each kind's per-hunk cost (the median wall seconds one worker spent on a
+    judged hunk). What the run did not measure keeps its earlier entry. `at_least`:
+    `setup_secs` is a lower bound, which never lowers the kept time."""
+    now = time.time() if now is None else now
+    with _RUN_COST_LOCK:
+        data = read_run_cost(root)
+        if setup_secs is not None:
+            kept = data['setup']['secs'] if data['setup'] else 0
+            secs = max(kept, setup_secs) if at_least else setup_secs
+            data['setup'] = {'secs': round(secs, 1), 'at': now, 'workers': workers}
+        for kind, secs in (kind_secs or {}).items():
+            data['kinds'][kind] = {'secs': round(secs, 1), 'at': now, 'workers': workers}
+        _write_json_atomic(root / RUN_COST_RECORD, data)
+
+
+def trusted_hunk_count(workers):
+    """How many judged hunks make a run's own pace worth projecting from."""
+    return max(TRUST_MIN_HUNKS, TRUST_PER_WORKER * workers)
+
+
+def format_age(secs):
+    """'5m', '3h' or '2d': how long ago a cost was measured."""
+    secs = max(secs, 0)
+    if secs < 3600:
+        return f'{secs / 60:.0f}m'
+    if secs < 86400:
+        return f'{secs / 3600:.0f}h'
+    return f'{secs / 86400:.0f}d'
+
+
+def project_run(record, counts, workers, baseline_secs=0.0):
+    """The projection of a run with `counts` hunks of each kind, `workers` at once:
+    {'total' (wall seconds), 'setup', 'baselines', 'parts': [(kind, n, secs)],
+    'unmeasured': {kind: n}, 'oldest' (epoch of the oldest cost used, or None)}.
+    Kinds with no recorded cost add nothing and are named in 'unmeasured'."""
+    setup = record['setup']['secs'] if record['setup'] else 0.0
+    parts, unmeasured, stamps = [], {}, [record['setup']['at']] if record['setup'] else []
+    hunk_total = 0.0
+    for kind in sorted(counts):
+        entry = record['kinds'].get(kind)
+        if entry is None:
+            unmeasured[kind] = counts[kind]
+            continue
+        parts.append((kind, counts[kind], entry['secs']))
+        stamps.append(entry['at'])
+        hunk_total += counts[kind] * entry['secs'] / max(workers, 1)
+    return {'total': setup + baseline_secs + hunk_total, 'setup': setup,
+            'baselines': baseline_secs, 'parts': parts, 'unmeasured': unmeasured,
+            'oldest': min(stamps) if stamps else None}
+
+
+def projection_minutes(projection):
+    """Whole minutes, rounded up, so a run over the ceiling never reads as at it."""
+    return math.ceil(projection['total'] / 60 - 1e-9)
+
+
+def format_projection(projection, workers, now=None):
+    """The line printed before a run builds anything."""
+    now = time.time() if now is None else now
+    pieces = [f'setup ~{projection["setup"] / 60:.0f}m']
+    if projection['baselines'] >= 30:
+        pieces.append(f'baselines ~{projection["baselines"] / 60:.0f}m')
+    pieces += [f'{n} {kind} x {secs:.0f}s' for kind, n, secs in projection['parts']]
+    tail = f' over {workers} workers'
+    if projection['oldest'] is not None:
+        tail += f'; measured {format_age(now - projection["oldest"])} ago'
+    partial = projection['unmeasured']
+    text = (f'projection: ~{projection_minutes(projection)}m'
+            f'{" at least" if partial else ""} ({" + ".join(pieces)},{tail})')
+    if partial:
+        text += ('; no cost recorded yet for ' +
+                 ', '.join(f'{kind} ({n} hunk(s))' for kind, n in sorted(partial.items())))
+    return text
+
+
+def start_refusal(projection, workers, ceiling_minutes, now=None):
+    """The text refusing a run whose projection exceeds the ceiling, or '' when it
+    fits or the record does not cover every kind of hunk in the run."""
+    if projection['unmeasured'] or projection['total'] <= ceiling_minutes * 60:
+        return ''
+    return (f'{format_projection(projection, workers, now)} is over the '
+            f'{ceiling_minutes:g}-minute ceiling of a merge-path run. Narrow it (--only, '
+            f'--tests-for), pass --ignore-projection to run it anyway under the cap, or '
+            f'--release for a release check.')
+
+
+def hunks_left_at_cap(elapsed_secs, remaining, hunk_secs, workers, cap_secs):
+    """How many of `remaining` hunks a run `elapsed_secs` in cannot reach before
+    `cap_secs`, at `hunk_secs` per hunk per worker; 0 when they all fit."""
+    room = max(cap_secs - elapsed_secs, 0)
+    reachable = int(room * max(workers, 1) // hunk_secs) if hunk_secs > 0 else remaining
+    return max(remaining - reachable, 0)
+
+
+def pace_cost(kind, samples, kept, overall):
+    """Per-hunk seconds to project a kind of hunk by mid-run: this run's median for
+    it, else the kept cost, else the median of everything judged so far."""
+    own = samples.get(kind, ())
+    if len(own) >= KIND_MIN_SAMPLES:
+        return statistics.median(own)
+    if kind in kept['kinds']:
+        return kept['kinds'][kind]['secs']
+    return overall
+
+
+def baseline_secs_to_establish(root, args, needed):
+    """Seconds an earlier run here kept for each baseline in `needed`, {(Catch2
+    filter, bats, pytest): suites}, that this run still has to establish."""
+    kept = read_baseline_record(root)
+    total = 0.0
+    for (filt, shell, python), suites in needed.items():
+        probe = copy.copy(args)
+        probe.tests, probe.shell_tests, probe.python_tests = filt, shell, python
+        total += sum(kept.get(baseline_record_key(suite, probe), {}).get('secs', 0.0)
+                     for suite in suites)
+    return total
+
+
+def record_run_cost(root, started, workers):
+    """Keep this run's setup and, for each kind with enough judged hunks, its median."""
+    with _RUN_COST_LOCK:
+        began = RUN_STATE.first_mutant_at
+        samples = {k: list(v) for k, v in RUN_STATE.hunk_secs.items()}
+    if began is None:
+        return
+    write_run_cost(root, workers, setup_secs=began - started,
+                   kind_secs={k: statistics.median(v) for k, v in samples.items()
+                              if len(v) >= KIND_MIN_SAMPLES})
+
+
+def record_setup_floor(root, started, workers):
+    """A run cut off before its first mutant: what it spent is a lower bound on setup."""
+    write_run_cost(root, workers, setup_secs=time.monotonic() - started, at_least=True)
 
 
 def check_baseline_affordable(root, suite, args):
@@ -1858,7 +2134,6 @@ def build(root, jobs, log, make=None, mutant=False):
     return rc == 0, time.time() - t
 
 
-# ---------------------------------------------------------------------------
 # THE JOB BUDGET
 #
 # A run is one consumer of the machine's job budget however many hunks it has
@@ -1876,7 +2151,6 @@ def build(root, jobs, log, make=None, mutant=False):
 # With no jobserver, a serial run sizes itself as it always has (--jobs for the
 # build, --shards for the suite). A parallel run makes its own jobserver of
 # --jobs slots, so its workers share that budget instead of each taking it.
-# ---------------------------------------------------------------------------
 JOBSERVER_AUTH = re.compile(r'\s*--jobserver-(?:auth|fds)=(?:(\d+),(\d+)|fifo:(\S+))')
 
 OWN_SLOT = object()        # the run's implicit slot, not a token
@@ -2081,12 +2355,32 @@ class _RunState:
     deadline_at = None
     # A stop signal is being handled: nothing new may start.
     stopping = False
+    # time.monotonic() when the first mutant began, and each judged hunk's wall seconds.
+    first_mutant_at = None
+    projection_warned = False
+
+    def __init__(self):
+        # Per kind of hunk: each judged hunk's wall seconds.
+        self.hunk_secs = {}
     # Assertions this run stopped trusting; a group child leaves them in a file too.
     flaky_sites = set()
     flaky_file = None
 
 
 RUN_STATE = _RunState()
+_RUN_COST_LOCK = threading.Lock()
+
+
+def note_mutant_started():
+    """The first call marks where the run's setup ends."""
+    with _RUN_COST_LOCK:
+        if RUN_STATE.first_mutant_at is None:
+            RUN_STATE.first_mutant_at = time.monotonic()
+
+
+def note_hunk_judged(kind, secs):
+    with _RUN_COST_LOCK:
+        RUN_STATE.hunk_secs.setdefault(kind, []).append(secs)
 
 
 def set_flaky_aside(plan, sites):
@@ -2541,8 +2835,11 @@ class Suites:
         # build before it: what adopt_baseline() measures.
         self.last_secs = None
         self.last_output = ''             # what the last bats/pytest run printed
-        # () -> Suites for the whole of --tests, in this tree; or None.
+        # (tree_root, log) -> Suites for the whole of --tests, in that tree; or None.
         self.wider = None
+        # (tree_root, log) -> Suites for the [slow] cases this filter leaves
+        # out, in that tree; or None when it leaves none out.
+        self.slow = None
 
     def _set_root(self, root):
         self.root = root
@@ -2614,11 +2911,11 @@ class Suites:
         reasons this run did not cause, at any point in a run that lasts hours,
         so the question is asked before every Catch2 run rather than once.
 
-        Rebuilding is the recovery, not just a check. `make test-build` drops the
-        binary in prune-orphan-test-objs, a sibling prerequisite of the link
-        rather than a step before it, so a concurrent make can remove what this
-        one linked and still exit 0; the orphan is gone by then, and the next
-        build links and keeps it.
+        Rebuilding is the recovery, not just a check. The link never leaves the
+        binary missing (it renames a complete one into place), but a peer make
+        in this tree can remove it after this one linked: prune-orphan-test-objs
+        deletes it whenever a test source is gone, and clean-tests deletes it
+        outright. The next build links it again and keeps it.
         """
         if self.catch2_bin.is_file():
             return None
@@ -2632,9 +2929,9 @@ class Suites:
                 f'  In {self.args.log}, "[LD] helix-tests" then "Unit test binary '
                 f'ready" with no\n'
                 f'  "Test linking failed!" means the link succeeded and something '
-                f'else took the\n'
-                f'  output: prune-orphan-test-objs (mk/tests.mk) in a peer make '
-                f'against this tree.\n'
+                f'removed the\n'
+                f'  output since: prune-orphan-test-objs or clean-tests '
+                f'(mk/tests.mk) in a peer make against this tree.\n'
                 f'  Rerun with no other make running here.\n'
                 f'  Anything else in that log means the build itself failed, and '
                 f'it says how.')
@@ -2808,7 +3105,7 @@ def establish_baseline(suites, needed):
                 suites.catch2 = Catch2Plan(
                     fit_shards(args.shards * SHARDS_PER_SLOT, matched), args.shards)
             except ValueError as e:
-                raise BaselineRefused(
+                raise NoCasesMatch(
                     f'--tests {args.tests!r} {e}. Check the tag spelling '
                     f'with: build/bin/helix-tests {args.tests!r} --list-tests') from e
             print(f'  catch2: {matched} case(s) match {args.tests!r}, '
@@ -2872,6 +3169,12 @@ class FilterBaselines:
         self.key_of, self.needed_of = key_of, needed_of
         self.whole_key = (args.tests, '', '')
         needed_of.setdefault(self.whole_key, {'catch2'})
+        self.slow_key_of = {}
+        for key in list(needed_of):
+            companion = slow_companion(key[0])
+            if companion:
+                self.slow_key_of[key] = (companion, '', '')
+                needed_of.setdefault(self.slow_key_of[key], {'catch2'})
         self.locks = {key: threading.Lock() for key in needed_of}
         self.results = {}
         self._log_lock = threading.Lock()
@@ -2885,6 +3188,12 @@ class FilterBaselines:
             establish_baseline(suites, self.needed_of[key])
         except BaselineUnaffordable as e:
             print(f'  not started for {describe_key(key)}: {e}', flush=True)
+            return e
+        except NoCasesMatch as e:
+            # A [slow] companion selecting nothing means the files hold no [slow]
+            # case, which is no failure; a filter someone asked for is a typo.
+            if key not in self.slow_key_of.values():
+                print(f'  FAIL for {describe_key(key)}: {e}', flush=True)
             return e
         except BaselineRefused as e:
             print(f'  FAIL for {describe_key(key)}: {e}', flush=True)
@@ -2927,8 +3236,26 @@ class FilterBaselines:
             return None
         return lambda: self._established(self.whole_key).for_tree(tree_root, log)
 
+    def slow_for(self, h, plan):
+        """(tree_root, log) -> the Suites of the [slow] cases this hunk's filter
+        leaves out, in that tree; None when it leaves none out, or when no C++
+        suite judges the hunk at all.
 
-# ---------------------------------------------------------------------------
+        A callable for the same reason as wider_for(): a filter's companion
+        baseline is taken the first time one of its mutants is green.
+        """
+        slow_key = self.slow_key_of.get(self.key_of[h['file']])
+        if 'catch2' not in plan['suites'] or slow_key is None:
+            return None
+
+        def slow(tree_root, log):
+            try:
+                return self._established(slow_key).for_tree(tree_root, log)
+            except BaselineRefused:
+                return None              # named by _establish
+        return slow
+
+
 # THE TREE AND THE BINARY A VERDICT IS ABOUT
 #
 # A mutant's verdict is only about that mutant if the suite ran against a tree
@@ -2937,7 +3264,6 @@ class FilterBaselines:
 # that does not land leaves the previous reversion in a source file, and a build
 # that reports success without relinking leaves the previous mutant's binary in
 # place. Neither is visible in the verdict, so each is checked directly.
-# ---------------------------------------------------------------------------
 UNBUILT_MUTANT = ('the build reported success and left the test binary '
                   'untouched, so the suite ran a binary this mutant is not in')
 # A source file gone from the tree does not make the binary out of date, so make
@@ -3060,9 +3386,7 @@ class TreeGuard:
         return written
 
 
-# ---------------------------------------------------------------------------
 # THE PROVEN-COMMIT RECORD (see "THE DELTA SINCE A PROVEN COMMIT")
-# ---------------------------------------------------------------------------
 PROOF_REF = 'refs/notes/mutate-proven'
 
 
@@ -3139,7 +3463,6 @@ def record_proof(root, message, head):
     return True, ''
 
 
-# ---------------------------------------------------------------------------
 # EXTRACTIONS
 #
 # A refactor that moves code into a new file reverts badly. Each hunk that swaps
@@ -3150,7 +3473,6 @@ def record_proof(root, message, head):
 # introduces a name an added file declares (one the file's pre-image does not
 # have), grouped by the added file, with that file's hunks no revert could judge
 # and the --inside run that mutates its added lines instead.
-# ---------------------------------------------------------------------------
 _IDENT = re.compile(r'[A-Za-z_]\w*')
 _DECLARED_FUNC = re.compile(
     r'^\s*(?!(?:return|else|new|delete|throw|co_return|case|goto)\b)[\w:<>,]+'
@@ -3395,7 +3717,6 @@ def resolve_run_base(root, args):
                    True, carried=proof_uncovered(root, proven))
 
 
-# ---------------------------------------------------------------------------
 # INSIDE MUTANTS
 #
 # Over a long range most hunks of a busy file cannot be reverted alone: one adds
@@ -3411,7 +3732,6 @@ def resolve_run_base(root, args):
 # to one line is not the question a revert asks. Each mutant is reported on its
 # own line, and a survivor fails the run like any other survivor. Headers are
 # left out, since a mutant there costs every includer's rebuild.
-# ---------------------------------------------------------------------------
 INSIDE_MAX_TRIES = 6
 # Nothing a test should pin (logging) or nothing a token edit can compile into a
 # different program (compile-time code, declarations of operators).
@@ -3619,14 +3939,14 @@ def inside_report(hunks):
     return lines, survived
 
 
-# ---------------------------------------------------------------------------
 # ONE HUNK
-# ---------------------------------------------------------------------------
 def build_and_judge(root, suites, rel, plan, args, log):
     """(verdict, note, built) for the mutant now in `root`.
 
-    `verdict` is '' when the deadline cut it off. A mutant green under a narrow
-    filter is asked of `suites.wider`, when set, before it reads as a survivor.
+    `verdict` is '' when the deadline cut it off. A mutant green under its
+    filter is asked of the [slow] cases that filter leaves out (`suites.slow`),
+    then of the whole suite (`suites.wider`), each when set, before it reads as
+    a survivor.
     """
     verdict, note_, built_any = '', '', False
     # Only a mutant whose strategy builds, judged by the suite that
@@ -3645,6 +3965,12 @@ def build_and_judge(root, suites, rel, plan, args, log):
             rebuilt = binary_fingerprint(suites.catch2_bin) != was
     if not verdict and not RUN_STATE.out_of_time:
         state, unexplained = judge(suites, plan['suites'])
+        if state == GREEN and suites.slow and not RUN_STATE.out_of_time:
+            slow = suites.slow(suites.root, log)
+            if slow is not None:
+                state, unexplained = judge(slow, ('catch2',))
+                if state == DETECTED:
+                    note('[only [slow] cases detected it] ')
         if state == GREEN and suites.wider and not RUN_STATE.out_of_time:
             state, unexplained = judge(suites.wider(), ('catch2',))
             if state == DETECTED:
@@ -3712,7 +4038,6 @@ def mutate_hunk(root, guard, suites, h, plan, args, log):
     return verdict, note_, built_any
 
 
-# ---------------------------------------------------------------------------
 # PARALLEL WORKERS
 #
 # --workers N mutates N hunks at once, each worker in its own copy of the tree:
@@ -3734,7 +4059,6 @@ def mutate_hunk(root, guard, suites, h, plan, args, log):
 # same suites judge each mutant, and the deadline, a stop signal or the
 # parent exiting reach every worker. Only the order in which verdicts arrive
 # changes; the report lists them in hunk order.
-# ---------------------------------------------------------------------------
 WORKER_MARK = '.mutate-diff-worker'
 # Left out of a copy: other worktrees, and object trees test-build never reads.
 WORKER_SKIP_TOP = ('.worktrees', 'build')
@@ -3880,10 +4204,13 @@ def remove_worker_trees(trees):
 
 
 def run_parallel(trees, mutable, verdict_of, args, log, pristine, stop_why, progress,
-                 baselines=None):
+                 baselines=None, kind_of=None):
     """(results, unexamined, stop_reason, judged_by), one worker per tree.
 
     `baselines` (FilterBaselines) gives each hunk the suites of its own filter.
+    `kind_of(hunk)` names what a hunk costs like; only a hunk that ran its suites
+    has its wall time kept, counted from the moment its baseline is in hand (a
+    [slow] companion baseline, taken inside the hunk, is part of it).
     """
     lock = threading.Lock()
     queue = list(enumerate(mutable))
@@ -3909,6 +4236,8 @@ def run_parallel(trees, mutable, verdict_of, args, log, pristine, stop_why, prog
                 label = f'{h["file"]}:{h["line"]}'
                 tok = None
                 buf = io.StringIO()
+                note_mutant_started()
+                hunk_began, ran = None, False
                 _thread_state.notes = []
                 try:
                     tok = JOBS.take_base(halted)
@@ -3916,9 +4245,12 @@ def run_parallel(trees, mutable, verdict_of, args, log, pristine, stop_why, prog
                         if baselines:
                             tree.suites = baselines.suites_for(h).for_tree(tree.root, buf)
                             tree.suites.wider = baselines.wider_for(h, plan, tree.root, buf)
+                            tree.suites.slow = baselines.slow_for(h, plan)
                         tree.suites.log = buf
+                        hunk_began = time.monotonic()
                         verdict, note_, _built = mutate_hunk(
                             tree.root, tree.guard, tree.suites, h, plan, args, buf)
+                        ran = True
                     except BaselineRefused as e:
                         verdict, note_ = 'inconclusive', f'no baseline to judge it by: {e}'
                     if RUN_STATE.out_of_time or not verdict:
@@ -3933,6 +4265,8 @@ def run_parallel(trees, mutable, verdict_of, args, log, pristine, stop_why, prog
                     return
                 finally:
                     JOBS.give(tok)
+                if ran:
+                    note_hunk_judged(kind_of(h) if kind_of else '', time.monotonic() - hunk_began)
                 with lock:
                     del in_flight[idx]
                     done[idx] = (label, verdict, note_, plan['suites'])
@@ -3990,9 +4324,13 @@ def main():
     ap.add_argument('--max-minutes', type=float, default=MERGE_MAX_MINUTES,
                     help='stop after this many minutes, baseline included, and report the '
                          f'hunks not reached as UNEXAMINED. Above {MERGE_MAX_MINUTES:g} (or 0: '
-                         'no cap) needs --release')
+                         'no cap) needs --release. A run whose projection from the last '
+                         'run here exceeds that is refused before it builds')
     ap.add_argument('--release', action='store_true',
-                    help=f'a release check: lifts the {MERGE_MAX_MINUTES:g}-minute cap')
+                    help=f'a release check: lifts the {MERGE_MAX_MINUTES:g}-minute ceiling')
+    ap.add_argument('--ignore-projection', action='store_true',
+                    help='run although the projection from the last runs here exceeds the '
+                         f'{MERGE_MAX_MINUTES:g}-minute ceiling; --max-minutes still caps it')
     ap.add_argument('--allow-orphan', action='store_true',
                     help='keep going when the parent process exits (default: stop before '
                          'the next hunk)')
@@ -4061,7 +4399,7 @@ def main():
     args = ap.parse_args()
     if not args.release and (args.max_minutes <= 0 or args.max_minutes > MERGE_MAX_MINUTES):
         print(f'FAIL: --max-minutes {args.max_minutes:g}: a run on the merge path is capped at '
-              f'{MERGE_MAX_MINUTES:g} minutes. Narrow it (--tests-for, --only), or pass '
+              f'{MERGE_MAX_MINUTES:g} minutes (its ceiling). Narrow it (--tests-for, --only), or pass '
               f'--release for a release check.', file=sys.stderr)
         return 2
     try:
@@ -4073,6 +4411,7 @@ def main():
     if args.group_child:
         RUN_STATE.flaky_file = f'{args.log}.flaky'
         Path(RUN_STATE.flaky_file).unlink(missing_ok=True)
+        Path(f'{args.log}.survived').unlink(missing_ok=True)
     root = repo_root()
     if args.probe_workers:
         args.workers = 'auto'
@@ -4109,7 +4448,7 @@ def main():
     print(base_line(root, base, base_why), flush=True)
     print(f'diff {len(hunks)} hunk(s) across {len(files)} file(s)')
 
-    # ---- classify the whole change -------------------------------------
+    # classify the whole change
     verdict_of = {}       # path -> ('mutate', strategy) | ('inert'|'uncovered', reason)
     for path, is_gitlink in files:
         verdict_of[path] = classify(path, is_gitlink, root)
@@ -4300,7 +4639,7 @@ def main():
         for h in mutable:
             print(f'  {h["file"]}:{h["line"]}  [{verdict_of[h["file"]][1]}]')
 
-    # ---- per-file filters: one child run per filter, or one pool --------
+    # per-file filters: one child run per filter, or one pool
     pool = False
     if not args.group_child:
         groups = group_by_filter([h['file'] for h in mutable], key_of)
@@ -4378,7 +4717,10 @@ def main():
             print('FAIL: refusing to spend a build per hunk on an unconfirmed base.',
                   file=sys.stderr)
             return 4
-        if input('  Continue anyway? [y/N] ').strip().lower() not in ('y', 'yes'):
+        asked = time.monotonic()
+        answer = input('  Continue anyway? [y/N] ').strip().lower()
+        started += time.monotonic() - asked      # a person's wait is not setup
+        if answer not in ('y', 'yes'):
             return 4
 
     needs_build = any(STRATEGIES[verdict_of[h['file']][1]]['build'] for h in mutable)
@@ -4395,6 +4737,50 @@ def main():
         if pool:
             return run_groups(root, guard, args, base, groups, started, incomplete,
                               uncovered, deferred)
+
+    run_workers = max(min(workers, len(mutable)), 1)
+
+    def kind_of(h):
+        path = h['file']
+        return hunk_kind(STRATEGIES[verdict_of[path][1]]['suites'], key_of[path], default_key)
+
+    kind_by_label = {f'{h["file"]}:{h["line"]}': kind_of(h) for h in mutable}
+    kind_counts = {}
+    for kind in kind_by_label.values():
+        kind_counts[kind] = kind_counts.get(kind, 0) + 1
+    kept_costs = read_run_cost(root)
+    if not args.group_child:
+        to_establish = {}
+        if pool:
+            # Per-filter baselines are taken inside the run, after the first mutant
+            # starts, so setup does not hold them; the whole suite's is taken first.
+            upfront = (args.tests, '', '')
+            for h in mutable:
+                key = key_of[h['file']]
+                if key != upfront:
+                    to_establish.setdefault(key, set()).update(
+                        STRATEGIES[verdict_of[h['file']][1]]['suites'])
+        projection = project_run(kept_costs, kind_counts, run_workers,
+                                 baseline_secs_to_establish(root, args, to_establish))
+        if kept_costs['setup'] or kept_costs['kinds']:
+            print(format_projection(projection, run_workers), flush=True)
+        else:
+            print('projection: none yet (no earlier run in this checkout measured its '
+                  'setup and per-hunk costs)', flush=True)
+        refusal = '' if args.release or args.ignore_projection else \
+            start_refusal(projection, run_workers, MERGE_MAX_MINUTES)
+        if refusal:
+            print(f'FAIL: {refusal}', file=sys.stderr)
+            return 2
+        cap_secs = args.max_minutes * 60
+        if cap_secs > 0 and projection['total'] > cap_secs:
+            short = hunks_left_at_cap(
+                projection['setup'] + projection['baselines'], len(mutable),
+                sum(n * c for _, n, c in projection['parts']) / max(
+                    sum(n for _, n, _ in projection['parts']), 1), run_workers, cap_secs)
+            print(f'warning: the projection (~{projection_minutes(projection)}m) is past '
+                  f'--max-minutes {args.max_minutes:g}; about {short} of {len(mutable)} '
+                  f'hunk(s) will likely be left UNEXAMINED', flush=True)
 
     if args.max_minutes > 0:
         arm_deadline(args.max_minutes * 60 - (time.monotonic() - started))
@@ -4437,6 +4823,8 @@ def main():
             baselines.take_whole_suite_first(mutable)
         else:
             establish_baseline(suites, needed)
+            if 'catch2' in needed:
+                suites.slow = establish_slow_companion(root, args, needed, log)
 
         # Read once, before the first mutation: see SAFETY.
         for h in mutable:
@@ -4452,6 +4840,7 @@ def main():
                   f'({trees[0].root.parent}, {time.monotonic() - t0:.0f}s)')
     except BaselineUnaffordable as e:
         disarm_deadline()
+        record_setup_floor(root, started, run_workers)
         print(f'\nbaseline not started: {e}')
         for h in mutable:
             print(f'  UNEXAMINED    {h["file"]}:{h["line"]}')
@@ -4463,6 +4852,7 @@ def main():
         print(f'FAIL: {e}', file=sys.stderr)
         return 2
     except OutOfTime:
+        record_setup_floor(root, started, run_workers)
         out_of_time_report(mutable)
         print(report_incomplete(uncovered, deferred, unexamined=len(mutable),
                                 stop_reason=f'--max-minutes {args.max_minutes:g} reached '
@@ -4487,8 +4877,38 @@ def main():
         spent = time.monotonic() - started
         left = (spent / done) * (len(mutable) - done)
         eta = f', ~{left / 60:.0f}m left' if done < len(mutable) and left >= 60 else ''
-        return (f'{notes}{verdict_line(verdict, note_)}{where}  '
+        line = (f'{notes}{verdict_line(verdict, note_)}{where}  '
                 f'[{spent / 60:.0f}m elapsed{eta}{cap_note}]')
+        warning = cap_warning(spent, label, run_workers, args.max_minutes * 60)
+        return f'{line}\n{warning}' if warning else line
+
+    finished = {}                  # kind -> hunks done; progress() calls arrive one at a time
+
+    def cap_warning(spent, label, workers_, cap_secs):
+        """The one line saying the measured pace will not finish under the cap, or ''."""
+        kind = kind_by_label.get(label, '')
+        finished[kind] = finished.get(kind, 0) + 1
+        if cap_secs <= 0 or RUN_STATE.projection_warned:
+            return ''
+        with _RUN_COST_LOCK:
+            samples = {k: list(v) for k, v in RUN_STATE.hunk_secs.items()}
+        judged = [x for v in samples.values() for x in v]
+        if len(judged) < trusted_hunk_count(workers_):
+            return ''
+        overall = statistics.median(judged)
+        left = {k: n - finished.get(k, 0) for k, n in kind_counts.items()
+                if n - finished.get(k, 0) > 0}
+        remaining = sum(left.values())
+        pace = {k: pace_cost(k, samples, kept_costs, overall) for k in left}
+        finish = spent + sum(n * pace[k] for k, n in left.items()) / workers_
+        if remaining == 0 or finish <= cap_secs:
+            return ''
+        RUN_STATE.projection_warned = True
+        mean = sum(n * pace[k] for k, n in left.items()) / remaining
+        short = hunks_left_at_cap(spent, remaining, mean, workers_, cap_secs)
+        return (f'  warning: at the measured pace this run finishes at '
+                f'~{math.ceil(finish / 60)}m, past the {cap_secs / 60:g}m cap; about {short} of '
+                f'the {remaining} remaining hunk(s) will likely be left UNEXAMINED')
 
     results, judged_by = [], set()
     unexamined, stop_reason, mutated_build = [], '', False
@@ -4496,7 +4916,7 @@ def main():
         if workers > 1:
             results, unexamined, stop_reason, judged_by = run_parallel(
                 trees, mutable, verdict_of, args, log, pristine, stop_why, progress,
-                baselines=baselines)
+                baselines=baselines, kind_of=kind_of)
         else:
             for n, h in enumerate(mutable, 1):
                 stop_reason = stop_why()
@@ -4506,6 +4926,8 @@ def main():
                 plan = STRATEGIES[verdict_of[h['file']][1]]
                 label = f'{h["file"]}:{h["line"]}'
                 print(f'[{n}/{len(mutable)}] reverting {label} ... ', end='', flush=True)
+                note_mutant_started()
+                hunk_began = time.monotonic()
                 verdict, note_, built = mutate_hunk(root, guard, suites, h, plan, args, log)
                 mutated_build = mutated_build or built
                 if RUN_STATE.out_of_time:
@@ -4514,6 +4936,7 @@ def main():
                     print('stopped (--max-minutes)')
                     unexamined, stop_reason = mutable[n - 1:], stop_why()
                     break
+                note_hunk_judged(kind_of(h), time.monotonic() - hunk_began)
                 judged_by.update(plan['suites'])
                 verify_pristine(root, pristine, f'after restoring {label}')
                 print(progress(n, label, verdict, note_))
@@ -4528,6 +4951,9 @@ def main():
                 print(f'  UNEXAMINED    {h["file"]}:{h["line"]}')
     finally:
         remove_worker_trees(trees)
+
+    if not args.group_child:
+        record_run_cost(root, started, run_workers)
 
     # Leave the tree as found, with a rebuilt baseline binary so the next
     # `make full-test-run` is not testing the last mutant. An orphaned run has
@@ -4564,6 +4990,11 @@ def main():
     print(f'log: {args.log}')
 
     survived = [r for r in results if r[1] == 'survived']
+    if args.group_child and (survived or inside_survived):
+        # The parent counts every group's survivors from these files, so its verdict
+        # does not rest on how each child exited.
+        Path(f'{args.log}.survived').write_text(''.join(
+            f'{label}\n' for label in [r[0] for r in survived] + inside_survived))
     unproven = [r for r in results if r[1] in ('uncompilable', 'unreversible')]
     unjudged = [r for r in results if r[1] == 'inconclusive']
     if unproven or unjudged or uncovered or deferred or unexamined:
@@ -4574,7 +5005,7 @@ def main():
         # the change this run never judged.
         print(report_incomplete(uncovered, deferred, unproven, unjudged,
                                 unexamined=len(unexamined), stop_reason=stop_reason,
-                                survived=True))
+                                survived=len(survived) + len(inside_survived)))
     if inside_survived and not survived:
         sys.stdout.flush()
         print(f'\nFAIL: {len(inside_survived)} inside mutant(s) survived, and no test detects them:',
@@ -4656,7 +5087,7 @@ def run_groups(root, guard, args, base, groups, started, incomplete, uncovered, 
         passthrough += ['--worker-dir', args.worker_dir]
     for pattern in args.first or ():
         passthrough += ['--first', pattern]
-    codes, not_started = [], 0
+    codes, not_started, survivors = [], 0, []
     for i, ((filt, shell, python), paths) in enumerate(groups, 1):
         left = args.max_minutes - (time.monotonic() - started) / 60
         if args.max_minutes > 0 and left < 1:
@@ -4677,6 +5108,9 @@ def run_groups(root, guard, args, base, groups, started, incomplete, uncovered, 
         for path in paths:
             guard.capture(path)
             guard.mark(path)
+        # A child that stops before clearing its own file would leave an earlier
+        # run's survivors to be counted as this run's.
+        Path(f'{args.log}.g{i}.survived').unlink(missing_ok=True)
         sys.stdout.flush()
         p = tracked_proc(cmd, root, stdout=sys.stdout)
         try:
@@ -4688,6 +5122,10 @@ def run_groups(root, guard, args, base, groups, started, incomplete, uncovered, 
                 print(f'  RESTORED      {path}: the group left it changed', flush=True)
             guard.dirty.discard(path)
         codes.append(p.returncode if p.returncode >= 0 else 128 - p.returncode)
+        child_survived = Path(f'{args.log}.g{i}.survived')
+        if child_survived.is_file():
+            survivors += [s for s in child_survived.read_text().split('\n') if s]
+            child_survived.unlink()
         child_flaky = Path(f'{args.log}.g{i}.flaky')
         if child_flaky.is_file():
             RUN_STATE.flaky_sites |= set(child_flaky.read_text().split('\n')) - {''}
@@ -4699,15 +5137,23 @@ def run_groups(root, guard, args, base, groups, started, incomplete, uncovered, 
         print(f'  exit {3 if code is None else code}  {describe_key(key)}  '
               f'({len(paths)} file(s))')
     short_groups = codes.count(3)
+    # A group that named survivors fails the run however it exited; one that exited 1
+    # without naming them still has survivors, of a count only its own output shows.
+    n_survived = len(survivors) or (1 in codes and 'Some')
     if incomplete or not_started or short_groups:
         print(report_incomplete(
-            uncovered, deferred, survived=1 in codes, short_groups=short_groups,
+            uncovered, deferred, survived=n_survived, short_groups=short_groups,
             not_started=not_started,
             stop_reason=f'--max-minutes {args.max_minutes:g} reached before their group started'))
     codes = [3 if code is None else code for code in codes]
-    worst = combine_exits(codes + ([3] if incomplete else []))
+    worst = combine_exits(codes + ([3] if incomplete else []) + ([1] if survivors else []))
     if worst == 3 and args.allow_incomplete:
         return 0
+    if worst == 1 and not (incomplete or not_started or short_groups):
+        print(f'\nVERDICT: SURVIVED - {n_survived} hunk(s) across the groups above, '
+              'each needs a test that pins it:')
+        for label in survivors:
+            print(f'  {label}')
     if worst == 0:
         print(f'\nVERDICT: CLEAN{flaky_clause()} - every group mutated every hunk and killed '
               'every mutant (not recorded as proven: each group saw only its own files)')
@@ -4715,10 +5161,11 @@ def run_groups(root, guard, args, base, groups, started, incomplete, uncovered, 
 
 
 def report_incomplete(uncovered, deferred, unproven=(), unjudged=(), unexamined=0,
-                      stop_reason='', survived=False, short_groups=0, not_started=0):
+                      stop_reason='', survived=0, short_groups=0, not_started=0):
     """The line that stops a partial run from reading like a whole one.
 
-    `survived`: the run has survivors, listed above. `short_groups`: groups that
+    `survived`: how many survivors the run has, listed above ('Some' when
+    a group exited 1 without naming them). `short_groups`: groups that
     ran but did not examine all of their own files. `not_started`: files whose
     group never started, for `stop_reason`.
     """
@@ -4739,7 +5186,7 @@ def report_incomplete(uncovered, deferred, unproven=(), unjudged=(), unexamined=
         parts.append(f'{not_started} file(s) UNEXAMINED: {stop_reason}')
     return ('\nVERDICT: INCOMPLETE - this run did not examine the whole change: '
             + '; '.join(parts) + '.\n'
-            + ('Hunks SURVIVED above: each needs a test that pins it. '
+            + (f'{survived} hunk(s) SURVIVED above: each needs a test that pins it. '
                if survived else
                'Nothing survived, but that is not evidence for the part above. ')
             + 'Mutate it by hand and say so in the commit body, or accept it with '

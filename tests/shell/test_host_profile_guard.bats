@@ -40,6 +40,11 @@ setup() {
     . "$WORKTREE_ROOT/scripts/lib/installer/platform.sh"
     # shellcheck disable=SC1090
     . "$WORKTREE_ROOT/scripts/lib/installer/release.sh"
+    # helix_print_conf.sh before moonraker.sh, as bundled: the [include] parse
+    # and running_moonraker_root that mod_user_moonraker_conf calls.
+    unset _HELIX_PRINT_CONF_SOURCED
+    # shellcheck disable=SC1090
+    . "$WORKTREE_ROOT/scripts/lib/installer/helix_print_conf.sh"
     # shellcheck disable=SC1090
     . "$WORKTREE_ROOT/scripts/lib/installer/moonraker.sh"
 
@@ -58,9 +63,7 @@ sandbox_candidates() {
     export HELIX_MOD_CHROOT_CANDIDATES="$SANDBOX/usr/data/.mod/.forge-x"
 }
 
-# ===========================================================================
 # host_profile_probe
-# ===========================================================================
 
 @test "host_profile_probe: finds the mod tree and answers outside the chroot" {
     sandbox_candidates
@@ -229,9 +232,7 @@ ad5m_sandbox() {
         || fail "HOST_LEGACY_INSTALL_ROOT='$HOST_LEGACY_INSTALL_ROOT' on an AD5X rig"
 }
 
-# ===========================================================================
 # host_path_is_mod_owned
-# ===========================================================================
 
 @test "host_path_is_mod_owned: true under the mod tree and the .mod chroot, false elsewhere" {
     HOST_MOD_ROOT="$SANDBOX/usr/data/config/mod"
@@ -366,9 +367,7 @@ RESOLVER
     [ "$status" -eq 0 ] || fail "a path under /data/.mod is not owned: $output"
 }
 
-# ===========================================================================
 # The install-dir gate - set_install_paths' final validate (platform.sh)
-# ===========================================================================
 #
 # The mod-owned refusal lives at set_install_paths' final gate, one layer
 # above common.sh's name validator: common.sh is the bundle's first module
@@ -445,9 +444,7 @@ RESOLVER
         || fail "refused a --mod-payload scratch dir (TMP_DIR='$TMP_DIR')"
 }
 
-# ===========================================================================
 # Module separation - common.sh stays free of later-module calls (S2)
-# ===========================================================================
 
 @test "common.sh never reaches into host_profile.sh (bundle position 1 stays host-free)" {
     # Structural pin (the arch review's S2, resolved by the guard hoist):
@@ -480,9 +477,7 @@ RESOLVER
     done < <(sed -n 's/^\([a-z_][a-z0-9_]*\)().*/\1/p' "$profile")
 }
 
-# ===========================================================================
 # release.sh — the update-path destructive sites
-# ===========================================================================
 
 @test "release.sh update backup refuses to mv a mod-owned root" {
     HOST_MOD_ROOT="$SANDBOX/usr/data/config/mod"
@@ -513,9 +508,7 @@ RESOLVER
     [ ! -f "${INSTALL_DIR}.old/stale-marker" ]   # stale .old was cleared
 }
 
-# ===========================================================================
 # moonraker.sh — the NetDeploy-arming stanza write
-# ===========================================================================
 
 @test "add_update_manager_section refuses to arm NetDeploy at a mod-owned install" {
     # [update_manager helixscreen] type: web makes Moonraker's NetDeploy own
@@ -545,9 +538,7 @@ RESOLVER
     grep -q "^path: $INSTALL_DIR\$" "$conf"
 }
 
-# ===========================================================================
 # uninstall.sh sweeps — mod-owned entries are skipped, not rm -rf'd
-# ===========================================================================
 
 @test "every HELIX_INSTALL_DIRS sweep skips mod-owned paths" {
     # The sweeps live inline inside uninstall() / clean_old_installation() and
@@ -593,4 +584,91 @@ RESOLVER
     [ "$HOST_SERVICE_MECHANISM" = "mod-managed" ]
     run host_path_is_mod_owned "$sandbox/opt/config/mod/.bin/helixscreen"
     [ "$status" -eq 0 ]
+}
+
+# Z-Mod's AD5X layout: the git tree at /usr/data/zmod/zmod
+#
+# Z-Mod moved its tree out of /usr/data/config/mod (its own fix_config.sh
+# migrates old installs) to /usr/data/zmod/zmod, the path of Moonraker's
+# [update_manager Z-Mod], and links its moonraker.conf into the config dir
+# from there. That tree carries .shell/zmod.sh and neither Forge-X descriptor.
+
+zmod_sandbox() {
+    mkdir -p "$SANDBOX/usr/data/zmod/zmod/.shell"
+    touch "$SANDBOX/usr/data/zmod/zmod/.shell/zmod.sh"
+    export HELIX_ZMOD_TREE_CANDIDATES="$SANDBOX/usr/data/zmod/zmod"
+    export HELIX_MOD_TREE_CANDIDATES="$SANDBOX/no/forge-x/tree"
+    export HELIX_MOD_CHROOT_CANDIDATES="$SANDBOX/no/chroot/here"
+}
+
+@test "host_profile_probe: finds Z-Mod's AD5X tree by its zmod.sh, apart from the Forge-X answers" {
+    zmod_sandbox
+    host_profile_probe
+
+    [ "$HOST_ZMOD_ROOT" = "$SANDBOX/usr/data/zmod/zmod" ] \
+        || fail "HOST_ZMOD_ROOT='$HOST_ZMOD_ROOT'"
+    # HOST_MOD_ROOT is the Forge-X tree: detect_mod_flavor answers forge_x for
+    # it and the payload contract keys on it, so Z-Mod must never set it.
+    [ -z "$HOST_MOD_ROOT" ] || fail "HOST_MOD_ROOT='$HOST_MOD_ROOT' on a Z-Mod tree"
+    [ "$HOST_SERVICE_MECHANISM" = "systemd" ] \
+        || fail "HOST_SERVICE_MECHANISM='$HOST_SERVICE_MECHANISM'"
+    [ -z "$HOST_MOONRAKER_USER_CONF" ] \
+        || fail "HOST_MOONRAKER_USER_CONF='$HOST_MOONRAKER_USER_CONF'"
+    run detect_mod_flavor
+    [ "$output" != "forge_x" ] || fail "a Z-Mod tree read as Forge-X"
+}
+
+@test "host_profile_probe: a Forge-X .shell is not read as Z-Mod's tree" {
+    export HELIX_ZMOD_TREE_CANDIDATES="$SANDBOX/usr/data/config/mod"
+    export HELIX_MOD_CHROOT_CANDIDATES="$SANDBOX/no/chroot/here"
+    host_profile_probe
+
+    [ -z "$HOST_ZMOD_ROOT" ] || fail "HOST_ZMOD_ROOT='$HOST_ZMOD_ROOT' for a platform.sh tree"
+}
+
+@test "host_path_is_mod_owned: the probed Z-Mod tree is owned, through a symlink too" {
+    zmod_sandbox
+    host_profile_probe
+    : > "$SANDBOX/usr/data/zmod/zmod/moonraker.conf"
+    mkdir -p "$SANDBOX/usr/data/config"
+    ln -s "$SANDBOX/usr/data/zmod/zmod/moonraker.conf" "$SANDBOX/usr/data/config/moonraker.conf"
+
+    run host_path_is_mod_owned "$SANDBOX/usr/data/zmod/zmod/moonraker.conf"
+    [ "$status" -eq 0 ] || fail "the Z-Mod tree's own conf is not owned"
+    run host_path_is_mod_owned "$SANDBOX/usr/data/config/moonraker.conf"
+    [ "$status" -eq 0 ] || fail "a conf linked into the Z-Mod tree is not owned"
+    run host_path_is_mod_owned "$SANDBOX/usr/data/config/mod_data/user.moonraker.conf"
+    [ "$status" -ne 0 ] || fail "the user conf beside the link reported owned"
+}
+
+@test "canonical /usr/data/zmod is owned with no probe, and refused as an install root" {
+    HOST_MOD_ROOT=""
+    HOST_ZMOD_ROOT=""
+    HOST_MOD_CHROOT=""
+    case " $HOST_CANONICAL_MOD_ROOTS " in
+        *" /usr/data/zmod "*) ;;
+        *) fail "HOST_CANONICAL_MOD_ROOTS lost its /usr/data/zmod entry: $HOST_CANONICAL_MOD_ROOTS" ;;
+    esac
+
+    run host_path_is_mod_owned "/usr/data/zmod/zmod/moonraker.conf"
+    [ "$status" -eq 0 ] || fail "/usr/data/zmod/zmod not owned without a probe: $output"
+    run host_path_is_mod_owned "/usr/data/zmod/moonraker"
+    [ "$status" -eq 0 ] || fail "Z-Mod's Moonraker checkout not owned: $output"
+    run host_path_is_mod_owned "/usr/data/zmodx/helixscreen"
+    [ "$status" -ne 0 ] || fail "a sibling that only shares the prefix reported owned"
+
+    run host_refuse_mod_owned "install into" "/usr/data/zmod/helixscreen"
+    [ "$status" -eq 1 ] || fail "install into /usr/data/zmod was not refused"
+    [[ "$output" == *"refusing install into on mod-owned path: /usr/data/zmod/helixscreen"* ]] \
+        || fail "refusal message missing: $output"
+}
+
+@test "Z-Mod's tree location is in BOTH lists: probe default and canonical root" {
+    local profile="$WORKTREE_ROOT/scripts/lib/installer/host_profile.sh"
+    grep -q 'HELIX_ZMOD_TREE_CANDIDATES:-/usr/data/zmod/zmod}' "$profile" \
+        || fail "Z-Mod's tree is missing from the probe's default candidate list"
+    case " $HOST_CANONICAL_MOD_ROOTS " in
+        *" /usr/data/zmod "*) ;;
+        *) fail "HOST_CANONICAL_MOD_ROOTS lost its /usr/data/zmod entry" ;;
+    esac
 }

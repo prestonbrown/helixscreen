@@ -29,12 +29,16 @@ DASHBOARD_URL = "https://helixscreen-analytics.pages.dev"
 pattern = "telemetry.helixscreen.org/*"
 zone_name = "helixscreen.org"
 
-# Daily CDN fleet snapshot. Zone analytics roll off after ~8 days, so this must
-# run often enough to capture each day before it expires. 02:10 UTC snapshots
-# the UTC day that just closed. 13:00 UTC runs the feedback loop (the daily alert
-# check, plus the weekly report on Mondays).
+# Five crons, every slot the Workers Free plan allows. 02:10 UTC snapshots the
+# UTC day that just closed (zone analytics roll off after ~8 days, so each day must
+# be captured before it expires) and refreshes the release index. 13:00 UTC runs
+# the daily alert check, 14:00 UTC the release snapshots and emails, and on Mondays
+# 14:00 UTC the weekly report and 14:30 UTC its issue sync. Each cron is its own
+# invocation with its own 50-subrequest and 10 ms CPU allowance, which one
+# invocation running two of these would exceed. Workers cron numbers weekdays
+# from 1 = Sunday, so the weekday is written by name.
 [triggers]
-crons = ["10 2 * * *", "0 13 * * *"]
+crons = ["10 2 * * *", "0 13 * * *", "0 14 * * MON", "0 14 * * *", "30 14 * * MON"]
 
 # Rate limiting: 10 ingest requests per IP per 60 seconds
 # Each request batches up to 20 events, so 200 events/min per IP is plenty

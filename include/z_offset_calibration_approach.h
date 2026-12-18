@@ -22,18 +22,16 @@
 #include <string>
 #include <string_view>
 
+namespace helix {
+class ToolState;
+}
+
 namespace helix::zoffset_cal {
 
 /// Which part of the head the calibration reads at the starting XY.
 enum class ReadingPoint {
     Nozzle, ///< Paper test at the nozzle (endstop, scan probes, manual gcode offset)
     Probe,  ///< Automatic probe at the probe's XY, then the nozzle moves over it
-};
-
-/// The command a strategy and probe run, and where it reads.
-struct CalibrationCommand {
-    std::string gcode; ///< Empty for FIRMWARE_MANAGED, which runs no calibrate command
-    ReadingPoint point;
 };
 
 /// Whether @p probe_type is a scanning probe whose calibrate command builds its
@@ -53,8 +51,20 @@ bool is_scanning_probe(sensors::ProbeSensorType probe_type);
 ZOffsetCalibrationStrategy run_strategy(ZOffsetCalibrationStrategy strategy,
                                         sensors::ProbeSensorType probe_type);
 
-/// @param chip the probe's sensor name (ProbeSensorConfig::sensor_name), which
-///             names the chip for a probe whose calibrate command takes one
+/// The gcode that opens a calibration's manual probe session, and where it reads.
+struct CalibrationCommand {
+    std::string gcode; ///< Empty when the run sends no calibrate command
+    ReadingPoint point = ReadingPoint::Nozzle;
+};
+
+/**
+ * @brief The calibrate command for @p strategy with the active probe
+ *
+ * Scanning probes and endstops start with a paper test at the nozzle
+ * (ReadingPoint::Nozzle); a contact probe probes at its own XY first. FIRMWARE_MANAGED
+ * sends nothing. @p chip is the probe_eddy_current section suffix, used only for
+ * an Eddy probe.
+ */
 CalibrationCommand calibration_command(ZOffsetCalibrationStrategy strategy,
                                        sensors::ProbeSensorType probe_type,
                                        std::string_view chip = {});
@@ -63,6 +73,7 @@ CalibrationCommand calibration_command(ZOffsetCalibrationStrategy strategy,
 enum class ToolGate {
     Proceed,
     ConfirmFirst, ///< The reference tool is not known to be mounted: ask before starting
+    Refuse,       ///< The probe reads only with the reference tool, and it is not mounted
 };
 
 /**
@@ -72,15 +83,24 @@ enum class ToolGate {
  * probe_reference_tool()), a calibrate command run with another tool mounted
  * measures the wrong nozzle on a rig with one shared probe. A rig with a probe
  * per tool, or a tool number remapped by ASSIGN_TOOL, calibrates correctly with
- * any tool, so the answer is a question for the user, never a refusal. An
- * unknown mounted tool (-1) asks too. FIRMWARE_MANAGED runs no calibrate command
- * of ours and always proceeds.
+ * any tool, so the answer is a question for the user. An unknown mounted tool
+ * (-1) asks too. Only where the probe sits on the reference tool's own head is
+ * it a refusal. FIRMWARE_MANAGED runs no calibrate command of ours and always
+ * proceeds.
  *
- * @param reference_tool the tool number the probe offset belongs to, or nullopt
- * @param active_tool    the mounted tool number, -1 when none or unknown
+ * @param reference_tool    the tool number the probe offset belongs to, or nullopt
+ * @param active_tool       the mounted tool number, -1 when none or unknown
+ * @param reference_required tool_offsets::probe_needs_reference_mounted()
  */
 ToolGate reference_tool_gate(ZOffsetCalibrationStrategy strategy, std::optional<int> reference_tool,
-                             int active_tool);
+                             int active_tool, bool reference_required = false);
+
+/// reference_tool_gate() for the tool mounted in @p tools, compared as heads:
+/// the reference is a printer tool, and where tools are lanes the mounted lane
+/// stands for its head's printer tool (ToolState::offset_tool_for()).
+ToolGate mounted_reference_gate(ZOffsetCalibrationStrategy strategy,
+                                std::optional<int> reference_tool, const ToolState& tools,
+                                bool reference_required = false);
 
 /// Approach height: Klipper's minimum clearance for starting a calibration.
 inline constexpr double kApproachZMm = 5.0;

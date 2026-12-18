@@ -5,7 +5,7 @@
 
 #include "app_globals.h"
 #include "config.h"
-#include "core/text_io.h"
+#include "core/file_io.h"
 #include "core/update_queue.h"
 #include "gcode_parser.h"
 #include "helix_fs.h"
@@ -630,9 +630,7 @@ void ThumbnailCache::evict_locked() {
     }
 }
 
-// ============================================================================
 // Main-thread callback marshalling
-// ============================================================================
 
 ThumbnailCache::SuccessCallback ThumbnailCache::on_main(SuccessCallback cb) {
     if (!cb) {
@@ -1024,9 +1022,7 @@ size_t ThumbnailCache::get_cache_size() const {
     return index_total_;
 }
 
-// ============================================================================
 // Optimized Thumbnail Fetching (Pre-scaling)
-// ============================================================================
 
 std::string ThumbnailCache::get_if_optimized(const std::string& relative_path,
                                              const helix::ThumbnailTarget& target,
@@ -1206,9 +1202,7 @@ void ThumbnailCache::process_and_callback(const std::string& png_lvgl_path,
         });
 }
 
-// ============================================================================
 // High-Level Semantic Methods
-// ============================================================================
 
 void ThumbnailCache::fetch(const ThumbnailRequest& req, ThumbnailLoadContext ctx,
                            SuccessCallback on_success, ErrorCallback on_error) {

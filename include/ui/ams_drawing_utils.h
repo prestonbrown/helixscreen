@@ -2,6 +2,7 @@
 
 #pragma once
 
+#include "ams_tray_projection.h"
 #include "ams_types.h"
 #include "lvgl/lvgl.h"
 
@@ -32,25 +33,11 @@ struct HubGroup {
     std::string hub_id;     ///< Empty for a unit that is its own hub
     std::vector<int> units; ///< Member unit indices, in backend order
 };
-/**
- * @brief Caption naming the lane whose spool feeds @p slot: the upstream
- *        lane's unit and position, "ACE 2 · 3"
- *
- * Built from the backend's upstream_slot(): empty when the lane's spool is its
- * own, when it has no backend answer, or when the upstream lane is not one
- * this system shows. The position is 1-based inside its unit, spelled with the
- * shared unit separator.
- */
-[[nodiscard]] std::string upstream_lane_caption(const helix::AmsSystemInfo& info,
-                                                const helix::AmsBackend& backend, int slot);
-
 } // namespace helix::ui
 
 namespace ams_draw {
 
-// ============================================================================
 // Color Utilities
-// ============================================================================
 
 /** Lighten a color by adding amount to each channel (clamped to 255) */
 lv_color_t lighten_color(lv_color_t c, uint8_t amount);
@@ -61,9 +48,7 @@ lv_color_t darken_color(lv_color_t c, uint8_t amount);
 /** Blend two colors: factor=0 -> c1, factor=1 -> c2 (clamped to [0,1]) */
 lv_color_t blend_color(lv_color_t c1, lv_color_t c2, float factor);
 
-// ============================================================================
 // Severity & Error Helpers
-// ============================================================================
 
 /** Map error severity to theme color (danger/warning/text_muted) */
 lv_color_t severity_color(helix::SlotError::Severity severity);
@@ -71,9 +56,7 @@ lv_color_t severity_color(helix::SlotError::Severity severity);
 /** Get worst error severity across all slots in a unit */
 helix::SlotError::Severity worst_unit_severity(const helix::AmsUnit& unit);
 
-// ============================================================================
 // Data Helpers
-// ============================================================================
 
 /**
  * Floor a display_fill_pct-encoded value for BAR rendering: -1 propagates
@@ -94,54 +77,42 @@ int fill_percent_from_slot(const helix::SlotInfo& slot, int min_pct = 5);
 int32_t calc_bar_width(int32_t container_width, int slot_count, int32_t gap, int32_t min_width,
                        int32_t max_width, int container_pct = 100);
 
-// ============================================================================
 // Presentation Helpers
-// ============================================================================
 
-/** Get display name for a unit (uses unit.name, falls back to "Unit N") */
-std::string get_unit_display_name(const helix::AmsUnit& unit, int unit_index);
-
-// ============================================================================
 // LVGL Widget Factories
-// ============================================================================
 
 /** Create a transparent container (no bg, no border, no padding, no scroll, event bubble) */
 lv_obj_t* create_transparent_container(lv_obj_t* parent);
 
-// ============================================================================
 // Spool-Family Presentation
-// ============================================================================
 
 /// Opacity of a spool visual and its labels on a lane that is assigned but not
 /// physically present. Shared by the AMS slot widget and the mini status strip
-/// so two views of the same lane cannot ghost to different strengths.
+/// so two views of the same lane cannot ghost to different strengths; the strip's
+/// labels ghost through the "ghosted" style in ams_mini_spool_cell.xml, which holds
+/// the same value (pinned by the mini strip's assigned-but-ejected ghost test).
 inline constexpr lv_opa_t kGhostOpa = LV_OPA_30;
 /// An empty lane's bare reel: fainter than a ghosted spool, so "nothing here" reads apart
 /// from "assigned, not loaded".
 inline constexpr lv_opa_t kEmptyReelOpa = LV_OPA_20;
 
 /// A lane badge's text; empty for a negative number, the "no number" value.
-std::string lane_badge_text(int number); // NAMESPACE_OK: sits with create_lane_badge in ams_draw
+std::string
+lane_badge_text(int number); // NAMESPACE_OK: sits with the lane badge helpers in ams_draw
 
-/** Create a circular lane-number badge (1-based) using AMS badge tokens.
- *  @param parent typically the spool container; caller may re-align.
- *  @param active when true, uses the "success" accent color for the active (loaded) lane. */
-lv_obj_t* create_lane_badge(lv_obj_t* parent, int lane_number, int32_t size, bool active = false);
-
-/** Recolor an existing lane badge for its lane's loaded state (see
- *  create_lane_badge): "success" while actively loaded, the neutral
- *  ams_badge_bg token otherwise, with the label's contrast text following. */
+/** Show an ams_lane_badge (ui_xml/components/ams_lane_badge.xml) as its lane's
+ *  loaded state: checked, the "success" fill, while actively loaded, the
+ *  neutral ams_badge_bg fill otherwise, with the number's text color following
+ *  for contrast. */
 void set_lane_badge_active(lv_obj_t* badge, bool active);
 
-/** Rewrite the number a create_lane_badge() badge shows. */
+/** Rewrite the number an ams_lane_badge shows. */
 void set_lane_badge_number(lv_obj_t* badge, int lane_number); // NAMESPACE_OK: in ams_draw
 
 // Shared dashed-circle draw callback for the empty-slot placeholder (moved here from
 // ui_ams_slot.cpp so both the overlay and the home widget share it).
 
-// ============================================================================
 // Pulse Animation
-// ============================================================================
 
 /// Pulse animation constants (shared by error badges and error dots)
 constexpr int32_t kPulseScaleMin = 180; ///< ~70% scale
@@ -178,9 +149,7 @@ void stop_pulse(lv_obj_t* dot);
  */
 void set_active_ring(lv_obj_t* target, bool active);
 
-// ============================================================================
 // Error Badge
-// ============================================================================
 
 /** Create a circular error badge (hidden by default, caller positions it) */
 lv_obj_t* create_error_badge(lv_obj_t* parent, int32_t size);
@@ -189,9 +158,7 @@ lv_obj_t* create_error_badge(lv_obj_t* parent, int32_t size);
 void update_error_badge(lv_obj_t* badge, bool has_error, helix::SlotError::Severity severity,
                         bool animate);
 
-// ============================================================================
 // Slot Bar Column (mini bar with fill + status line)
-// ============================================================================
 
 /** Return type for create_slot_column */
 struct SlotColumn {
@@ -209,9 +176,7 @@ constexpr int32_t kStatusLineGapPx = 2;
 SlotColumn create_slot_column(lv_obj_t* parent, int32_t bar_width, int32_t bar_height,
                               int32_t bar_radius);
 
-// ============================================================================
 // Logo Helpers
-// ============================================================================
 
 /** Apply logo to image widget: try unit name -> type name -> hide */
 void apply_logo(lv_obj_t* image, const helix::AmsUnit& unit, const helix::AmsSystemInfo& info);
@@ -219,9 +184,7 @@ void apply_logo(lv_obj_t* image, const helix::AmsUnit& unit, const helix::AmsSys
 /** Apply logo to image widget: try type name -> hide */
 void apply_logo(lv_obj_t* image, const std::string& type_name);
 
-// ============================================================================
 // System Tool Layout (physical nozzle mapping for mixed topologies)
-// ============================================================================
 
 /**
  * @brief Per-unit tool layout result
@@ -295,24 +258,19 @@ struct SystemToolLayout {
  */
 [[nodiscard]] bool layout_has_extruder_identity(const SystemToolLayout& layout);
 
-/// Badge text for the overview's toolhead nodes: one number per physical nozzle
-/// plus the letter that says which numbering system those numbers belong to.
+/// Badge text for the overview's toolhead nodes, one per physical nozzle.
 struct ToolBadgeLabels {
-    std::vector<int> numbers; ///< Indexed by physical nozzle; empty = no badges
-    char prefix = 'T';        ///< 'T' = AFC lane alias, 'E' = Klipper extruder
+    std::vector<std::string> labels; ///< Indexed by physical nozzle; empty = no badges
 };
 
 /**
- * @brief Decide the toolhead badge numbers + prefix for a system layout
+ * @brief The toolhead badges for a system layout, one per physical nozzle
  *
- * With full extruder identity every toolhead is badged `E<n>` straight from its
- * extruder name. Otherwise the legacy `T<n>` lane-alias labels are used, with
- * the active slot's own alias substituted onto the active nozzle.
- *
- * That substitution is deliberately confined to the legacy path (#1229): a lane
- * alias written onto a toolhead is exactly the collision this exists to end, and
- * it stays only because removing it would change long-standing behaviour on the
- * backends that have no extruder names to offer.
+ * Every badge is the head-label family's: a nozzle with an extruder name is
+ * badged as that head (active_extruder_head_badge_label()); without the names,
+ * as the head its tool prints through (active_head_label_for_tool(), Short).
+ * A lone toolhead fed through a hub is badged with the loaded lane's G-code
+ * tool, the only number that tells anything there.
  *
  * @param layout               Layout from compute_system_tool_layout()
  * @param info                 System info, for the active slot's mapped_tool
@@ -322,6 +280,15 @@ struct ToolBadgeLabels {
 [[nodiscard]] ToolBadgeLabels compute_tool_badge_labels(const SystemToolLayout& layout,
                                                         const helix::AmsSystemInfo& info,
                                                         int current_slot, int active_physical_tool);
+
+/**
+ * @brief Each physical nozzle's Klipper extruder, for the colors its head is drawn in
+ *
+ * The layout's own name where it knows one; else the extruder of the tool the nozzle is
+ * labeled as (physical_to_virtual_label, or the nozzle's index), as ToolState maps it.
+ * Empty only where neither names one.
+ */
+[[nodiscard]] std::vector<std::string> compute_tool_extruders(const SystemToolLayout& layout);
 
 /**
  * @brief Compute physical tool layout from AMS system info
@@ -343,6 +310,14 @@ SystemToolLayout compute_system_tool_layout(const helix::AmsSystemInfo& info,
 } // namespace ams_draw
 
 namespace helix::ui {
+
+/**
+ * @brief Draw a label's dotted leader along the polyline @p pts (@p n points, px from
+ *        @p origin): muted dots a pixel square beside a small spool, two beside one
+ *        @p spool_size of 80 px or more, a dot and a half apart.
+ */
+void draw_leader(lv_layer_t* layer, lv_point_t origin, const tray::PointF* pts, int n,
+                 int32_t spool_size);
 
 /// The number the overview canvas tags @p unit's hub with: 0 for a unit on a hub
 /// of its own (or none), else 1 + its index in SystemToolLayout::hub_groups for a

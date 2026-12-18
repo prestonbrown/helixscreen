@@ -7,6 +7,7 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <vector>
 
 /**
  * @file filament_variants.h
@@ -100,6 +101,18 @@ bool grades_match(std::string_view a, std::string_view b);
 bool is_filled_grade(std::string_view name);
 
 /**
+ * @brief The material a recycled grade's spelling names, as the material
+ *        database spells it, or empty.
+ *
+ * "rPLA", "RePETG", "Re-PETG" and "Recycled PETG" are recycled PLA and PETG.
+ * The remainder must be a material the database knows exactly, so a name that
+ * merely starts like a marker ("Resin") is no recycled grade, and a name with
+ * a finish or filler it does not know ("Re-PETG Carbon") is none either.
+ */
+// NAMESPACE_OK: module convention - extract_base_material lives in namespace filament
+std::string recycled_polymer(std::string_view name);
+
+/**
  * @brief Display family heading for a catalog type string.
  *
  * Thin wrapper over extract_base_material() that guarantees a non-empty result:
@@ -109,6 +122,33 @@ bool is_filled_grade(std::string_view name);
  * although extract_base_material() keeps it a material of its own.
  */
 std::string display_family(std::string_view type);
+
+/**
+ * @brief @p type's family with the fillers it carries and nothing else: what a label too
+ * crowded for the whole name reads.
+ *
+ * The fillers are the variant affixes the table marks filled, the ones that change how the
+ * filament prints (is_filled_grade()): "PLA-CF" stays "PLA-CF" and "Silk PLA-CF" reads
+ * "PLA-CF", while finishes and ratings drop ("Silk PLA" reads "PLA", "PLA-HS" reads "PLA").
+ * Spelled as compose_family_type() spells a family and a variant, the family as the material
+ * database names it ("pla-cf" reads "PLA-CF"). A filled name whose family the database does
+ * not know ("Wood-CF", "Foo-CF") stands as typed. Empty for an empty @p type.
+ */
+// NAMESPACE_OK: module convention - extract_base_material lives in namespace filament
+std::string display_grade(std::string_view type);
+
+/**
+ * @brief What each of one unit's lane labels reads when too crowded for whole names, every
+ * label still telling its lane from the others.
+ *
+ * Each reads its display_grade(). Where lanes whose names differ would read alike, each of
+ * them reads what sets it apart instead: its own grade where that is its whole name, its whole
+ * name where that is one word ("PLA+"), else the variant it adds (variant_label(): "Silk" for
+ * "Silk PLA"). Lanes still alike after that read their whole names. Names compare trimmed and
+ * ignoring case; an empty name reads empty.
+ */
+// NAMESPACE_OK: module convention - extract_base_material lives in namespace filament
+std::vector<std::string> short_labels(const std::vector<std::string>& types);
 
 /**
  * @brief The variant a @p type adds over its @p family, as a chip label.

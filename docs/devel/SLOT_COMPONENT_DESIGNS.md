@@ -15,35 +15,16 @@ nobody re-proposes moving string formatting into XML.
 `lib/helix-xml/` is our MIT fork of the XML engine LVGL removed in 9.5. See
 `HELIX_XML_FORK.md` for the fork's origin and licensing position.
 
-### There is no slot system
+### Slots
 
-The engine has the `<component-slotname>` **usage** syntax and nothing behind it, inherited from
-upstream LVGL (lvgl/lvgl#9193). The implementation is `lib/helix-xml/src/xml/lv_xml.c`, in the
-"If not a component either, check if it is a slot" branch of the view element handler.
-
-What it does: split the tag on `-`, look up the component scope, then
-`lv_obj_find_by_name(state->parent, slot_name)`. That is the whole mechanism.
-
-What is missing:
-
-- No `<slot>` declaration. A component cannot say which slots it offers.
-- No `<api>` validation. Filling a slot that does not exist is not an error at parse time.
-- No default content.
-- No multi-slot dispatch beyond "find a descendant with this name".
-- The fallback exists only on the parse path. `lv_xml_create()` tries the widget processor,
-  then the component scope, and returns NULL without ever splitting the name, so the two entry
-  points into the engine disagree about whether a slot tag means anything.
-- A NULL result falls through to the unknown-tag path, which logs the misleading
-  "not a known widget/element/component/slot - likely an unregistered widget in a STALE
-  BINARY" error. The failure mode for a typo'd slot name is a message about rebuilding.
-
-Real slot declarations are tracked as
-[helix-xml#1](https://github.com/prestonbrown/helix-xml/issues/1). Every design below needs
-that first.
+Components declare slots in `<api>` (`<slot name="body" default="true"/>`): an instance's
+widget children land in the default slot, `<component-slot>` fills a named one, and C++
+reaches a host with `lv_xml_component_get_slot()`. Semantics:
+`lib/helix-xml/docs/BINDINGS.md` § "Slots".
 
 ### What the engine does have
 
-These cover most of what slots were wanted for:
+Alongside slots:
 
 - `<repeat count="4">` / `<repeat count="a_subject">` for repeated fragments, with `$i` /
   `${i}` substitution. Reactive form rebuilds on subject change.
@@ -117,17 +98,18 @@ after discovery lands. `bind_flag_if_eq` is the correct primitive for this case 
 
 ## 3. Bound icon subject (the pattern that needs no slot)
 
-The tune overlay's two Z-offset direction buttons take their icon from a subject:
+The motion panel's Z jog keys take their icon from a subject:
 
 ```xml
-<ui_button name="btn_z_farther" width="100%" icon="arrow_up" bind_icon="tune_z_farther_icon">
-<ui_button name="btn_z_closer" width="100%" icon="arrow_down" bind_icon="tune_z_closer_icon">
+<motion_jog_button name="z_up_large" jog="z_up_large" icon="arrow_up" bind_icon="motion_z_up_icon" .../>
 ```
 
-`tune_z_closer_icon` and `tune_z_farther_icon` are registered in
-`src/ui/print/ui_print_tune_overlay.cpp`. C++ decides the kinematics once and writes the icon name;
-the XML binds it. **A bound icon subject beats a pair of mutually-hidden icons** wherever the
-choice is computed rather than per-instance.
+`motion_z_up_icon` is registered in `src/ui/controls/ui_panel_motion.cpp`. C++ decides the
+kinematics once and writes the icon name; the XML binds it. **A bound icon subject beats a pair
+of mutually-hidden icons** wherever only the icon changes and the choice is computed rather than
+per-instance. Where the label and the direction change with it, as in the Z adjuster's Raise
+nozzle / Raise bed pair (`ui_xml/components/z_adjust_buttons.xml`), the pair is two buttons
+hidden on `printer_bed_moves`, each with its own text and user_data.
 
 Sliders still repeat in `ui_xml/retraction_settings_overlay.xml` and
 `ui_xml/machine_limits_overlay.xml`. Whether those are similar enough to share a component is
@@ -176,7 +158,7 @@ and in exactly one function, `format_temperature_pair()` in
 heater that is off (target 0 or below) with a dash in place of the target.
 
 `PrinterState` stores temperatures as **decidegrees** (degrees x10), so display divides by
-**10**, via `helix::ui::temperature::deci_to_degrees()` (`include/ui_temperature_utils.h`).
+**10**, via `helix::temperature_rules::deci_to_degrees()` (`include/temperature_rules.h`).
 
 A shared widget beats a formula on every axis that matters here: it needs no conditional
 operator, keeps one implementation of the heater-off case, and translates.

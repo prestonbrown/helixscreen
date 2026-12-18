@@ -5,10 +5,9 @@
  * @file test_ams_toolchanger_dispatch_ack.cpp
  * @brief klipper-toolchanger optimistic dispatch + macro-ack resolution (#1183).
  *
- * The AFC half of #1183 was fixed by resolving the operation on the macro's
- * gcode ack instead of waiting for a status transition that a no-op never
- * produces. klipper-toolchanger was never given the same treatment, and it has
- * the same hole for the same reason.
+ * AFC resolves the operation on the macro's gcode ack instead of waiting for a
+ * status transition that a no-op never produces (#1183). klipper-toolchanger
+ * needs the same, for the same reason.
  *
  * change_tool() stamps AmsAction::SELECTING optimistically and sends
  * `SELECT_TOOL TOOL="tool T<n>"` through the ack-discarding 1-arg execute_gcode(). The
@@ -34,9 +33,13 @@
  * exactly what AmsBackendAfc::finalize_dispatch_after_macro() concluded.
  */
 
+#include "../lvgl_test_fixture.h"
 #include "ams_backend_toolchanger.h"
 #include "ams_types.h"
 #include "core/update_queue.h"
+#include "printer_discovery.h"
+#include "test_helpers/scoped_language.h"
+#include "toolchanger_addon.h"
 
 #include <algorithm>
 #include <functional>
@@ -150,9 +153,7 @@ bool trace_contains(const std::vector<helix::AmsAction>& trace, helix::AmsAction
 
 } // namespace
 
-// =============================================================================
 // The reported defect: a no-op SELECT_TOOL must still end the operation
-// =============================================================================
 
 TEST_CASE("Toolchanger mount of the already-mounted tool resolves on the macro ack",
           "[ams][toolchanger][dispatch][1183]") {
@@ -173,7 +174,7 @@ TEST_CASE("Toolchanger mount of the already-mounted tool resolves on the macro a
 
     h.ack(0);
 
-    // Asserting the end value alone would pass without the fix — IDLE is where
+    // Asserting the end value alone would pass vacuously — IDLE is where
     // this started. The busy leg above is the load-bearing half of the pair.
     CHECK(h.trace().back() == helix::AmsAction::IDLE);
     CHECK(h.action() == helix::AmsAction::IDLE);
@@ -199,9 +200,7 @@ TEST_CASE("Toolchanger no-op mount does not lock out the next operation",
     CHECK(h.sent().size() == 2);
 }
 
-// =============================================================================
-// Guard rails on the fix itself
-// =============================================================================
+// Guard rails on the ack resolution
 
 TEST_CASE("Toolchanger macro ack does not truncate a real tool change",
           "[ams][toolchanger][dispatch][1183]") {
@@ -263,4 +262,77 @@ TEST_CASE("Toolchanger dispatch failure reverts the optimistic action",
     CHECK(h.sent().empty());
     CHECK(h.action() == helix::AmsAction::IDLE);
     CHECK_FALSE(h.get_system_info().is_busy());
+}
+
+// Which argument form SELECT_TOOL takes
+
+TEST_CASE("A changer whose SELECT_TOOL takes only tool numbers mounts with T=",
+          "[ams][toolchanger][dispatch][commands]") {
+    // [ff_toolchange] publishes klipper-toolchanger's status objects but its
+    // SELECT_TOOL/UNSELECT_TOOL parse only T=<n> or TOOL=T<n>: a quoted
+    // TOOL="tool T0" is rejected before anything moves.
+    helix::PrinterDiscovery hw;
+    hw.parse_objects(json::array({"toolchanger", "tool T0", "tool T1", "tool T2", "tool T3",
+                                  "ff_tool 0", "ff_toolchange", "ff_tool_offset", "extruder"}));
+    ToolChangerDispatchHelper h(4);
+    h.set_tool_commands(helix::toolchanger_addon::resolve_tool_commands(hw));
+    h.seat_tool(-1);
+
+    REQUIRE(h.change_tool(0).success());
+    REQUIRE(h.sent().size() == 1);
+    CHECK(h.sent()[0] == "SELECT_TOOL T=0");
+    h.ack(0);
+
+    h.seat_tool(0);
+    REQUIRE(h.park_active_tool().success());
+    REQUIRE(h.sent().size() == 2);
+    CHECK(h.sent()[1] == "UNSELECT_TOOL");
+
+    // No ASSIGN_TOOL and no INITIALIZE_TOOLCHANGER behind that toolchanger object.
+    CHECK_FALSE(h.reset_available());
+}
+
+TEST_CASE("Plain klipper-toolchanger mounts by tool object name",
+          "[ams][toolchanger][dispatch][commands]") {
+    helix::PrinterDiscovery hw;
+    hw.parse_objects(json::array({"toolchanger", "tool T0", "tool T1", "tool T2", "extruder"}));
+    ToolChangerDispatchHelper h(3);
+    h.set_tool_commands(helix::toolchanger_addon::resolve_tool_commands(hw));
+    h.seat_tool(-1);
+
+    REQUIRE(h.change_tool(2).success());
+    REQUIRE(h.sent().size() == 1);
+    CHECK(h.sent()[0] == "SELECT_TOOL TOOL=\"tool T2\"");
+    h.ack(0);
+
+    h.seat_tool(2);
+    REQUIRE(h.park_active_tool().success());
+    CHECK(h.sent().back() == "UNSELECT_TOOL");
+    CHECK(h.reset_available());
+}
+
+// The detail a dispatch sets is what the status line shows until the next
+// frame, which for a no-op swap never comes.
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "Toolchanger: a dispatched operation's detail is worded in the language showing",
+                 "[ams][toolchanger][dispatch][language]") {
+    // The catalog carries both words, so a translation made at dispatch is
+    // told apart from the catalog key.
+    helix::ScopedLanguage fr("fr");
+    REQUIRE(std::string(lv_tr("Tool swap")) != "Tool swap");
+    REQUIRE(std::string(lv_tr("Unloading")) != "Unloading");
+
+    SECTION("a swap") {
+        ToolChangerDispatchHelper h(4);
+        h.seat_tool(-1);
+        REQUIRE(h.change_tool(2).success());
+        CHECK(h.get_system_info().operation_detail == "Tool swap");
+    }
+    SECTION("an unmount") {
+        ToolChangerDispatchHelper h(4);
+        h.seat_tool(2);
+        REQUIRE(h.park_active_tool().success());
+        CHECK(h.get_system_info().operation_detail == "Unloading");
+    }
 }

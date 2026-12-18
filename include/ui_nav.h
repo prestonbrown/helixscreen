@@ -4,9 +4,13 @@
 #pragma once
 
 #include <functional>
+#include <memory>
+#include <string>
 
 struct _lv_obj_t;
 typedef struct _lv_obj_t lv_obj_t;
+struct _lv_subject_t;
+typedef struct _lv_subject_t lv_subject_t;
 
 class IPanelLifecycle;
 
@@ -61,6 +65,17 @@ void push_overlay(lv_obj_t* overlay, bool hide_previous = true);
 /// Pop the top overlay. Queued; see NavigationManager::go_back().
 bool go_back();
 
+/// Switch the app to @p printer_id; see NavigationManager::trigger_printer_switch().
+void trigger_printer_switch(const std::string& printer_id);
+
+/// Registers the XML callback a back control fires before its own, so the pop
+/// it causes counts as the user's (NavigationManager::mark_user_back()).
+void register_user_back_callback();
+
+/// Registers on_nav_clicked, the navbar buttons' XML callback: each button's
+/// user_data is its PanelId, and the switch is queued like any panel request.
+void register_navbar_callback();
+
 /// Pop a specific overlay, decided in queue order. See NavigationManager::close_overlay().
 void close_overlay(lv_obj_t* overlay);
 
@@ -95,6 +110,10 @@ void shutdown();
 /// True when @p panel is the topmost stack entry, so go_back() would pop it.
 bool is_on_top(lv_obj_t* panel);
 
+/// A screen freed a large working set without closing: release freed heap as closes do
+/// (NavigationManager::request_heap_trim()).
+void request_heap_trim();
+
 /// True when @p panel is anywhere in the overlay stack.
 bool is_in_stack(lv_obj_t* panel);
 
@@ -105,12 +124,39 @@ void build_under_loading_pill(const std::function<void()>& build);
 /// True from push_overlay(@p panel) until its queued push runs.
 bool is_push_pending(lv_obj_t* panel);
 
+/// True while @p panel is open as an overlay: in the stack or queued for a push.
+bool is_open(lv_obj_t* panel);
+
 /// True while @p panel is on screen or about to be: queued for a push, in the
 /// stack, or off the stack but still drawn as it slides out. A guard against
 /// opening a panel twice asks this.
 bool is_showing(lv_obj_t* panel);
 
+/// The active main panel, a PanelId int, as NavigationManager publishes it.
+lv_subject_t* active_panel_subject();
+
+/// The lifetime to observe active_panel_subject() with.
+std::shared_ptr<bool> subjects_lifetime();
+
+/// True while an overlay covers the main panel: the push deactivated it.
+bool main_panel_covered();
+
 /// Open or close the printer switch menu under the navbar's printer badge.
 void toggle_printer_menu();
+
+/// The overlay on top of the nav stack; nullptr while a main panel is on top or after
+/// navigation shut down.
+lv_obj_t* top_overlay();
+
+/// The app layout (navbar and panel slots); nullptr before it is set or after shutdown.
+lv_obj_t* app_layout();
+
+/// True when @p obj is an overlay's or a modal's backdrop, including one still fading out
+/// with its modal: a dim layer with no controls of its own.
+bool is_backdrop(lv_obj_t* obj);
+
+/// Width in pixels of the navbar when it is a visible column beside the panels; 0
+/// when it is hidden, along the bottom (portrait), or not built yet.
+int side_navbar_width();
 
 } // namespace helix::nav

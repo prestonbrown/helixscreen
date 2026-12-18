@@ -23,6 +23,7 @@
 
 #include "../test_fixtures.h"
 #include "ams_backend_mock.h"
+#include "test_helpers/afc_wire.h"
 
 #include <string>
 
@@ -30,11 +31,10 @@
 
 namespace {
 
-// Every context menu component, including the five with no reachable mock state.
+// Every context menu component, including those with no reachable mock state.
 constexpr const char* kMenus[] = {
-    "print_status_configure_picker",
-    "print_status_nozzle_tool_picker",
     "thermistor_configure_picker",
+    "unit_tile_configure_card",
     "thermistor_sensor_picker",
     "fan_picker",
     "led_picker",
@@ -47,6 +47,7 @@ constexpr const char* kMenus[] = {
     "belt_retest_menu",
     "ams_context_menu",
     "text_edit_menu",
+    "clock_face_picker",
 };
 
 } // namespace
@@ -121,8 +122,7 @@ TEST_CASE_METHOD(XMLTestFixture, "selector menu: the servo row shows only on a l
                  "[xml][context-menu][ams]") {
     REQUIRE(register_component("ams_selector_menu"));
     AmsBackendMock linear(4); // a Happy Hare style selector
-    AmsBackendMock hub(4);
-    hub.set_afc_mode(true);
+    helix::test::StartedAfc<> hub;
     REQUIRE(linear.get_topology() == PathTopology::LINEAR);
     REQUIRE(hub.get_topology() == PathTopology::HUB);
     // The row's subject outlives each show, so each menu must set its own.

@@ -15,6 +15,11 @@ GNU General Public License for more details.
 You should have received a copy of the GNU General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
+As an additional permission under section 7 of the GNU General Public License,
+version 3, 356C LLC permits conveying this program through third-party app
+stores such as Apple's App Store and TestFlight. See LICENSE-EXCEPTIONS.md for
+the exact terms.
+
 ================================================================================
 
 For the complete license text, see the LICENSE file in the repository root.
@@ -46,6 +51,7 @@ This project includes third-party components with their own licenses:
 - quirc (lib/quirc) - ISC License
 - lv_i18n (lib/lv_i18n) - MIT License
 - lv_markdown (lib/lv_markdown) - MIT License
+- libyuv (lib/libyuv) - BSD 3-Clause License
 - linenoise (lib/linenoise) - BSD 2-Clause License
 - cpp-terminal (lib/cpp-terminal) - MIT License
 - mdns (lib/mdns) - Public Domain

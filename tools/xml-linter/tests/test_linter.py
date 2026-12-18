@@ -37,6 +37,14 @@ class TestLinterCleanFiles:
         assert len(errors) == 0, f"Unexpected errors: {[d.message for d in errors]}"
 
 
+    def test_slot_declarations_in_api_are_not_widgets(self, schema: Schema, fixtures_dir: Path) -> None:
+        """A component's <slot> declarations lint clean."""
+        linter = Linter(schema, LinterConfig(enable_xref=False))
+        result = linter.lint_file(fixtures_dir / "slot_declaration.xml")
+        errors = [d for d in result.diagnostics if d.severity == Severity.ERROR]
+        assert len(errors) == 0, f"Unexpected errors: {[d.message for d in errors]}"
+
+
 class TestLinterUnknownWidget:
     """Tests for unknown-widget detection."""
 
@@ -607,3 +615,96 @@ class TestLinterNewSyntax:
         attr_errors = [d for d in result.diagnostics if d.check == CheckType.UNKNOWN_ATTRIBUTE]
         assert len(attr_errors) >= 1
         assert "bogus_attr" in {d.attribute for d in attr_errors}
+
+
+class TestLinterTextAfterBindText:
+    """A label applies its attributes in written order: text= or translation_tag=
+    after bind_text= overwrites the bound value when the label is built."""
+
+    @staticmethod
+    def _late(schema: Schema, tmp_path: Path, attrs: str) -> list[str]:
+        xml = tmp_path / "late_text.xml"
+        xml.write_text(f'<component><view extends="lv_obj"><lv_label {attrs}/></view></component>')
+        result = Linter(schema, LinterConfig(enable_xref=False)).lint_file(xml)
+        return [d.attribute for d in result.diagnostics if d.check == CheckType.TEXT_AFTER_BIND_TEXT]
+
+    def test_text_after_bind_text_is_refused(self, schema: Schema, tmp_path: Path) -> None:
+        assert self._late(schema, tmp_path, 'bind_text="s" text="0.000"') == ["text"]
+
+    def test_translation_tag_with_bind_text_is_refused_in_any_order(
+        self, schema: Schema, tmp_path: Path
+    ) -> None:
+        assert self._late(schema, tmp_path, 'bind_text="s" translation_tag="Off"') == ["translation_tag"]
+        assert self._late(schema, tmp_path, 'translation_tag="Off" bind_text="s"') == ["translation_tag"]
+
+    def test_text_before_bind_text_is_clean(self, schema: Schema, tmp_path: Path) -> None:
+        assert self._late(schema, tmp_path, 'text="0.000" bind_text="s"') == []
+
+    def test_a_component_child_taking_both_as_props_is_clean(
+        self, schema: Schema, tmp_path: Path
+    ) -> None:
+        assert self._late(schema, tmp_path, 'text="$t" translation_tag="$t_tag" bind_text="$t_subject"') == []
+
+    def test_a_caller_giving_a_literal_and_a_subject_must_clear_the_tag(
+        self, schema: Schema, tmp_path: Path
+    ) -> None:
+        from helix_xml_linter.crossref import ProjectRegistry
+
+        comp = tmp_path / "titled.xml"
+        comp.write_text(
+            '<component><api><prop name="title" type="string" default=""/>'
+            '<prop name="title_tag" type="string" default=""/>'
+            '<prop name="title_subject" type="string" default=""/></api>'
+            '<view extends="lv_obj"><lv_label text="$title" translation_tag="$title_tag" '
+            'bind_text="$title_subject"/></view></component>'
+        )
+
+        def refused(attrs: str) -> list[str]:
+            caller = tmp_path / "caller.xml"
+            caller.write_text(f'<component><view extends="lv_obj"><titled {attrs}/></view></component>')
+            registry = ProjectRegistry.from_files([comp, caller])
+            result = Linter(schema, LinterConfig(enable_xref=False), project_registry=registry).lint_file(caller)
+            return [d.attribute for d in result.diagnostics if d.check == CheckType.TEXT_AFTER_BIND_TEXT]
+
+        assert refused('title="Timelapse" title_subject="s"') == ["title_tag"]
+        assert refused('title="Timelapse" title_tag="Timelapse" title_subject="s"') == ["title_tag"]
+        assert refused('title="Timelapse" title_tag="" title_subject="s"') == []
+        assert refused('title="Timelapse"') == []
+        assert refused('title_subject="s"') == []
+        # A tag written out with a subject overwrites it just the same.
+        assert refused('title_tag="Timelapse" title_subject="s"') == ["title_tag"]
+
+    def test_a_forwarder_of_a_bound_component_is_checked_at_its_callers(
+        self, schema: Schema, tmp_path: Path
+    ) -> None:
+        from helix_xml_linter.crossref import ProjectRegistry
+
+        bound = tmp_path / "titled.xml"
+        bound.write_text(
+            '<component><api><prop name="title" type="string" default=""/>'
+            '<prop name="title_tag" type="string" default=""/>'
+            '<prop name="title_subject" type="string" default=""/></api>'
+            '<view extends="lv_obj"><lv_label text="$title" translation_tag="$title_tag" '
+            'bind_text="$title_subject"/></view></component>'
+        )
+        forwarder = tmp_path / "panel.xml"
+        forwarder.write_text(
+            '<component><api><prop name="heading" type="string" default=""/>'
+            '<prop name="heading_tag" type="string" default=""/>'
+            '<prop name="heading_subject" type="string" default=""/></api>'
+            '<view extends="lv_obj"><titled title="$heading" title_tag="$heading_tag" '
+            'title_subject="$heading_subject"/></view></component>'
+        )
+        caller = tmp_path / "screen.xml"
+        caller.write_text(
+            '<component><view extends="lv_obj"><panel heading="Timelapse" heading_subject="s"/>'
+            "</view></component>"
+        )
+        registry = ProjectRegistry.from_files([bound, forwarder, caller])
+        result = Linter(schema, LinterConfig(enable_xref=False), project_registry=registry).lint_file(caller)
+        assert [d.attribute for d in result.diagnostics if d.check == CheckType.TEXT_AFTER_BIND_TEXT] == [
+            "heading_tag"
+        ]
+
+    def test_text_without_bind_text_is_clean(self, schema: Schema, tmp_path: Path) -> None:
+        assert self._late(schema, tmp_path, 'text="0.000" long_mode="dots"') == []

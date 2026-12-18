@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "../test_helpers/sample_checks.h"
 #include "jz_pwm_sound_backend.h"
 #include "note_event.h"
+#include "test_helpers/sample_checks.h"
 #include "test_helpers/scoped_board.h"
 
 #include <cmath>
@@ -22,9 +24,7 @@ using helix::JzPwmRenderParams;
 using helix::JzPwmSoundBackend;
 using helix::JzPwmVoiceKnobs;
 
-// ============================================================================
 // jz_pwm_render_step - the pure duty-encoding renderer
-// ============================================================================
 
 static NoteEvent plain_note(float freq, float ms, float velocity = 0.8f) {
     NoteEvent e;
@@ -111,12 +111,16 @@ TEST_CASE("render: every word is a whole period with in-range halves", "[sound][
     auto words = jz_pwm_render_step(&e, 1, p);
     REQUIRE_FALSE(words.empty());
     const long period = (long)(p.clock_hz / p.carrier_hz);
+    helix::test::SampleChecks samples;
+    size_t index = 0;
     for (uint32_t w : words) {
-        REQUIRE(active_of(w) >= 1);
-        REQUIRE(active_of(w) <= period - 1);
+        SAMPLE_REQUIRE(samples, active_of(w) >= 1, index);
+        SAMPLE_REQUIRE(samples, active_of(w) <= period - 1, index);
         // halves always sum to exactly one period word
-        REQUIRE(active_of(w) + inactive_of(w) == period);
+        SAMPLE_REQUIRE(samples, active_of(w) + inactive_of(w) == period, index);
+        index++;
     }
+    samples.done(3 * words.size());
 }
 
 TEST_CASE("render: envelope starts at center duty and deviates later", "[sound][jz]") {
@@ -165,8 +169,10 @@ TEST_CASE("render: opposite-phase voices cancel to center duty", "[sound][jz]") 
     // both voices swing fully in phase at the beat peak). The real check
     // is the halves contract held under mixing.
     REQUIRE(peak(beaten) <= peak(solo));
-    for (uint32_t w : beaten)
-        REQUIRE(active_of(w) + inactive_of(w) == period);
+    helix::test::SampleChecks samples;
+    for (size_t i = 0; i < beaten.size(); ++i)
+        SAMPLE_REQUIRE(samples, active_of(beaten[i]) + inactive_of(beaten[i]) == period, i);
+    samples.done(beaten.size());
 }
 
 TEST_CASE("voices_to_events: snapshot becomes sustained chord events", "[sound][jz]") {
@@ -206,9 +212,7 @@ TEST_CASE("voices_to_events: octave shift moves register, ceiling holds", "[soun
     REQUIRE(down[0].freq_hz == Catch::Approx(55.0f));
 }
 
-// ============================================================================
 // jz_pwm_render_phrase - multi-row phrase buffer
-// ============================================================================
 
 static JzPhraseRow row(float f0, float f1, float f2, float f3, float ms) {
     JzPhraseRow r;
@@ -301,9 +305,7 @@ TEST_CASE("phrase_clip: truncates to budget on a row boundary", "[sound][jz]") {
     REQUIRE(rows[1].ms == 200.0f);
 }
 
-// ============================================================================
 // jz_voice_should_flush - the burst-start gate
-// ============================================================================
 
 TEST_CASE("should_flush: never mid-burst, never early, never when clean", "[sound][jz]") {
     // mid-burst: last call microseconds ago, slots hold a half-updated mix
@@ -342,9 +344,7 @@ TEST_CASE("render: swing_scale scales the normalization target", "[sound][jz]") 
     REQUIRE(std::abs(half_peak - full_peak / 2) <= 2);
 }
 
-// ============================================================================
 // JzPwmSoundBackend - behavior without hardware
-// ============================================================================
 
 TEST_CASE("backend: unavailable host reports unavailable", "[sound][jz]") {
     // The dev host has no /dev/jz_pwm; the rig does. This test asserts
@@ -405,6 +405,7 @@ TEST_CASE("backend: uninitialized backend drops steps without spawning", "[sound
     }
     // No fx-pwm resolved: publishing a full 4-voice step must not crash
     // and must not write the words file.
+    // FIXED_TMP_OK: production's own path: the backend must not write it without fx-pwm
     unlink("/tmp/helixscreen-jz-pwm.words");
     NoteEvent e = plain_note(440, 100);
     backend.publish_note(0, e);

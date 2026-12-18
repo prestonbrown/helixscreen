@@ -219,7 +219,7 @@ void* hil_thread_main(void*) {
                      static_cast<unsigned>(hw.filament_sensor_names().size()));
         });
         s_client->set_on_discovery_complete([](const helix::PrinterDiscovery& hw,
-                                               const json& initial_status) {
+                                               const json& initial_status, uint64_t) {
             ESP_LOGI(TAG, "discovery complete: %u objects in initial status, mmu=%d toolchanger=%d",
                      static_cast<unsigned>(initial_status.is_object() ? initial_status.size() : 0),
                      static_cast<int>(hw.has_mmu()), static_cast<int>(hw.has_tool_changer()));

@@ -11,6 +11,7 @@
 #include "i_moonraker_api.h"
 #include "i_moonraker_client.h"
 #include "job_queue_start.h"
+#include "json_utils.h"
 #include "moonraker_types.h"
 #include "printer_print_state.h"
 #include "queued_job_options.h"
@@ -179,10 +180,10 @@ void JobQueueState::fetch() {
         },
         [this, token](const MoonrakerError& err) {
             is_fetching_.store(false);
-            // spdlog is thread-safe; expired() guard would have suppressed the
-            // log on a destroyed manager but the log is informational and
-            // harmless either way. Dropping the bare expired() check silences
-            // the bg_tok_expired_check detector for this site (3XNZQB2R audit).
+            // No expired() guard here: spdlog is thread-safe and this log is
+            // informational, harmless whether or not the manager still lives.
+            // A bare expired() check on a background thread is what the
+            // bg_tok_expired_check detector fires on (3XNZQB2R).
             spdlog::warn("[JobQueueState] Fetch failed: {}", err.message);
         });
 }
@@ -354,7 +355,7 @@ void JobQueueState::update_subjects() {
     // composed strings. They settle before the count: count observers re-read them.
     const std::string next_display =
         cached_jobs_.empty() ? std::string{}
-                             : helix::gcode::get_display_filename(cached_jobs_.front().filename);
+                             : helix::gcode::get_job_display_name(cached_jobs_.front().filename);
 
     // Both surfaces bind their visibility to the count published last.
     std::snprintf(up_next_text_buffer_, sizeof(up_next_text_buffer_), "%s",
@@ -463,23 +464,9 @@ JobQueueTileText compose_job_queue_tile_text(JobQueueTileState state,
 bool parse_automatic_transition(const json& rpc_response) {
     // Defensive walk, no throwing value() lookups: server.config is foreign
     // input and a malformed answer reads as Moonraker's own default (false).
-    if (!rpc_response.is_object() || !rpc_response.contains("result")) {
-        return false;
-    }
-    const json& result = rpc_response["result"];
-    if (!result.is_object() || !result.contains("config")) {
-        return false;
-    }
-    const json& config = result["config"];
-    if (!config.is_object() || !config.contains("job_queue")) {
-        return false;
-    }
-    const json& job_queue = config["job_queue"];
-    if (!job_queue.is_object() || !job_queue.contains("automatic_transition")) {
-        return false;
-    }
-    const json& value = job_queue["automatic_transition"];
-    return value.is_boolean() ? value.get<bool>() : false;
+    const json* job_queue = json_util::find_path(rpc_response, "result", "config", "job_queue");
+    return job_queue &&
+           json_util::read_field<bool>(*job_queue, "automatic_transition").value_or(false);
 }
 
 } // namespace helix

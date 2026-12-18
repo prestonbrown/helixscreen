@@ -1,0 +1,14 @@
+# Names `make update-contributors` leaves out of CONTRIBUTORS.txt, one per line,
+# exactly as git prints them with .mailmap applied (%aN or a Co-authored-by name).
+# These authors' commits stay in history, but none of their code ships any more:
+# it was rewritten. A name comes off this list if its author's code returns.
+Alperen Adalar
+Borillion
+bluekiller
+firestorm986
+Grognatou
+Justin Hayes
+Kobra-S1
+LIsennn
+Roman Lisunov
+Timo V

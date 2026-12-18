@@ -23,7 +23,6 @@ namespace helix {
 const HeaterTempWidget::Config& nozzle_temp_config() {
     static const HeaterTempWidget::Config cfg{
         "temperature",
-        "nozzle_icon_glyph",
         "[NozzleTempWidget]",
         TempGraphOverlay::Mode::Nozzle,
         [](PrinterState& p) { return p.temperature_state().get_active_extruder_temp_subject(); },
@@ -35,7 +34,6 @@ const HeaterTempWidget::Config& nozzle_temp_config() {
 const HeaterTempWidget::Config& bed_temp_config() {
     static const HeaterTempWidget::Config cfg{
         "bed_temperature",
-        "bed_icon_glyph",
         "[BedTempWidget]",
         TempGraphOverlay::Mode::Bed,
         [](PrinterState& p) { return p.temperature_state().get_bed_temp_subject(); },
@@ -47,7 +45,6 @@ const HeaterTempWidget::Config& bed_temp_config() {
 const HeaterTempWidget::Config& chamber_temp_config() {
     static const HeaterTempWidget::Config cfg{
         "chamber_temperature",
-        "chamber_icon_glyph",
         "[ChamberTempWidget]",
         TempGraphOverlay::Mode::Chamber,
         [](PrinterState& p) { return p.temperature_state().get_chamber_temp_subject(); },
@@ -103,7 +100,6 @@ HeaterTempWidget::HeaterTempWidget(PrinterState& printer_state, TemperatureServi
                                            /*label_always_drawn=*/false, TileSizing::IconBox::Glyph,
                                            /*icon_animates=*/true}),
       printer_state_(printer_state), temp_control_panel_(temp_panel), cfg_(config),
-      instance_id_(instance_id.empty() ? std::string(config.widget_id) : instance_id),
       full_page_(
           sizing_, heater_full_page_function(config),
           []() -> OverlayBase& { return get_global_temp_graph_overlay(); },

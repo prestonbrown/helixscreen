@@ -177,7 +177,7 @@ TEST_CASE_METHOD(NavPanelWidgetUafFixture,
     lv_obj_delete(app_layout);
 
     // Stale, this pointer misidentifies whichever screen child LVGL later parks
-    // at the same address as the app layout, in refresh_overlay_backdrop()'s and
-    // go_back()'s screen sweeps.
+    // at the same address as the app layout, in the panel-switch and go_back()
+    // screen sweeps.
     CHECK(NavigationManagerTestAccess::app_layout_widget(NavigationManager::instance()) == nullptr);
 }

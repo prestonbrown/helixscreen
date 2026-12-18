@@ -8,6 +8,7 @@
 #include "ui_toast_manager.h"
 
 #include "ams_backend.h"
+#include "ams_lane_nouns.h"
 #include "ams_remap.h"
 #include "ams_state.h"
 #include "filament_database.h"
@@ -85,10 +86,18 @@ BackupEligibleFn eligibility_of(const AmsBackend* backend) {
     };
 }
 
-std::string tool_options(int tool_count) {
-    std::string options = lv_tr("None");
+std::string tool_row_refusal(const AmsBackend& backend, int slot, int assigned) {
+    const AmsError err = backend.can_set_tool_mapping(assigned >= 0 ? assigned : 0, slot);
+    if (err.success() || err.result == AmsResult::INVALID_TOOL) {
+        return {};
+    }
+    return err.user_msg;
+}
+
+std::string tool_options(int tool_count, bool offer_none) {
+    std::string options = offer_none ? std::string(lv_tr("None")) : std::string();
     for (int i = 0; i < tool_count; ++i) {
-        options += "\n" + helix::ui::tool_label(i);
+        options += (options.empty() ? "" : "\n") + helix::ui::tool_label(i);
     }
     return options;
 }
@@ -131,7 +140,8 @@ bool commit_assigned_tool(AmsBackend& backend, int slot, int tool) {
             // locale that inflects would otherwise have the verb or a
             // preposition agree with a noun that changes per backend.
             std::string msg =
-                helix::ui::active_tool_lane_label(backend.lane_noun(), slot) + ": " +
+                helix::ui::active_tool_lane_label(helix::lane_noun_for(backend, slot), slot) +
+                ": " +
                 fmt::format(lv_tr("{} and {} are both mapped here"), helix::ui::tool_label(tool),
                             helix::ui::tool_label(static_cast<int>(i)));
             ToastManager::instance().show(ToastSeverity::WARNING, msg.c_str());
@@ -145,7 +155,10 @@ bool commit_assigned_tool(AmsBackend& backend, int slot, int tool) {
         helix::ui::notify_ams_error(result, lv_tr("Couldn't assign the tool"));
         return false;
     }
-    helix::ui::adopt_hand_tool_mapping(backend.backend_index(), tool, slot);
+    // Only the registered backend's map can be the pending restore's.
+    if (&backend == helix::AmsState::instance().get_backend()) {
+        helix::ui::adopt_hand_tool_mapping(tool, slot);
+    }
     return true;
 }
 

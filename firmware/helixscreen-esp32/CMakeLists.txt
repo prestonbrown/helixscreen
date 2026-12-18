@@ -31,6 +31,12 @@ idf_build_set_property(COMPILE_OPTIONS "-fmacro-prefix-map=${HELIX_REPO_ROOT}/="
 set(HELIX_VERSION_FILE "${CMAKE_CURRENT_LIST_DIR}/../../VERSION.txt")
 file(STRINGS "${HELIX_VERSION_FILE}" HELIX_VERSION LIMIT_COUNT 1)
 string(STRIP "${HELIX_VERSION}" HELIX_VERSION)
+# A bench build stands in for a release: it reports the version the bench mirror serves its image
+# as, in both places a release's bytes carry their tag (bench_guard.cmake refuses it on a release).
+if(NOT "$ENV{HELIX_BENCH_VERSION}" STREQUAL "")
+    set(HELIX_VERSION "$ENV{HELIX_BENCH_VERSION}")
+    set(PROJECT_VER "$ENV{HELIX_BENCH_VERSION}")
+endif()
 if(NOT HELIX_VERSION MATCHES "^([0-9]+)\\.([0-9]+)\\.([0-9]+)")
     message(FATAL_ERROR "VERSION.txt does not start with MAJOR.MINOR.PATCH: '${HELIX_VERSION}'")
 endif()
@@ -39,7 +45,38 @@ idf_build_set_property(HELIX_VERSION_MAJOR "${CMAKE_MATCH_1}")
 idf_build_set_property(HELIX_VERSION_MINOR "${CMAKE_MATCH_2}")
 idf_build_set_property(HELIX_VERSION_PATCH "${CMAKE_MATCH_3}")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${HELIX_VERSION_FILE}")
+
+# A release build: the release workflow names the tag it packages in HELIX_RELEASE_TAG, the tag
+# is VERSION.txt's, and no tracked file is modified (submodule patches aside). A release build
+# fetches its asset image from the mirror (components/helixapp/asset_recovery_esp.h), as does a
+# bench build that trusts a test key; any other dev build's assets are published nowhere. esp32_package_release.sh refuses to package a
+# release whose build did not come out as one.
+set(HELIX_IS_RELEASE_BUILD 0)
+execute_process(
+    COMMAND git -c safe.directory=* status --porcelain --untracked-files=no --ignore-submodules=dirty
+    WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR}/../..
+    OUTPUT_VARIABLE HELIX_TREE_CHANGES
+    RESULT_VARIABLE HELIX_GIT_STATUS_RC
+    OUTPUT_STRIP_TRAILING_WHITESPACE)
+if(NOT HELIX_GIT_STATUS_RC EQUAL 0)
+    set(HELIX_TREE_CHANGES "git status failed (${HELIX_GIT_STATUS_RC})")
+endif()
+if("$ENV{HELIX_RELEASE_TAG}" STREQUAL "v${HELIX_VERSION}" AND HELIX_TREE_CHANGES STREQUAL "")
+    set(HELIX_IS_RELEASE_BUILD 1)
+endif()
+message(STATUS "HelixScreen release build: ${HELIX_IS_RELEASE_BUILD} (tag '$ENV{HELIX_RELEASE_TAG}', "
+               "version ${HELIX_VERSION}, tree changes: '${HELIX_TREE_CHANGES}')")
+idf_build_set_property(HELIX_IS_RELEASE_BUILD ${HELIX_IS_RELEASE_BUILD})
 project(helixscreen_esp32)
+include(${CMAKE_CURRENT_LIST_DIR}/flash_images.cmake)
+# What the packaging step checks: 1 for a release build, 0 otherwise.
+file(WRITE ${CMAKE_BINARY_DIR}/helix_release_build "${HELIX_IS_RELEASE_BUILD}\n")
+# A build the release workflow packages carries none of the bench switches, whether or not its tag
+# matches VERSION.txt.
+include(${CMAKE_CURRENT_LIST_DIR}/bench_guard.cmake)
+if(HELIX_IS_RELEASE_BUILD OR NOT "$ENV{HELIX_RELEASE_TAG}" STREQUAL "")
+    helix_refuse_bench_settings("the app")
+endif()
 
 # The ELF's SHA256 beside the image. A crash prints the first nine hex digits of the
 # flashed ELF's hash ("ELF file SHA256:"), and symbolizing is only exact against that
@@ -66,7 +103,12 @@ add_custom_command(TARGET ${CMAKE_PROJECT_NAME}.elf POST_BUILD
 # stay out because their linker fragments place code by object name.
 idf_component_get_property(helix_app_lib helixapp COMPONENT_LIB)
 target_compile_options(${helix_app_lib} PRIVATE -flto)
-target_link_options(${CMAKE_PROJECT_NAME}.elf PRIVATE -flto -Os)
+# The assembler (on the LTO output) and the linker skip the optional padding that
+# aligns branch targets to fetch boundaries: 110 KB of image (#1921). LOOP
+# instructions keep their required alignment either way. ESP-IDF and LVGL code
+# assembles before this link and keeps its padding.
+target_link_options(${CMAKE_PROJECT_NAME}.elf PRIVATE -flto -Os
+    -Wa,--no-target-align -Wl,--size-opt)
 add_custom_command(TARGET ${CMAKE_PROJECT_NAME}.elf PRE_LINK
     COMMAND python3 ${CMAKE_CURRENT_LIST_DIR}/tools/lto_bss_to_psram.py
             ${CMAKE_BINARY_DIR}/esp-idf/esp_system/ld/sections.ld

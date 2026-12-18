@@ -8,7 +8,13 @@
  * Run with: ./build/bin/helix-tests "[filament_chip]"
  */
 
+#include "../lvgl_test_fixture.h"
+#include "../test_helpers/toolchanger_test_access.h"
+#include "ams_backend_toolchanger.h"
+#include "ams_state.h"
+#include "core/update_queue.h"
 #include "filament_chip_model.h"
+#include "settings_manager.h"
 #include "test_helpers/zero_lane_numbering.h"
 
 #include <optional>
@@ -45,9 +51,7 @@ ToolMapping mapped(int tool, int slot, int backend = 0) {
 
 } // namespace
 
-// =============================================================================
 // chip_severity
-// =============================================================================
 
 TEST_CASE("chip_severity: no lane, an empty lane and a different material block",
           "[filament_chip]") {
@@ -109,9 +113,7 @@ TEST_CASE("Auto prints from the lane the routing sends the tool to",
     CHECK(FilamentMapper::resolve_printing_slot(mapped(1, 0), slots, to_head_0) == &slots[0]);
 }
 
-// =============================================================================
 // chip_slot_label
-// =============================================================================
 
 TEST_CASE("chip_slot_label: one unit prints the bare 1-based number", "[filament_chip]") {
     std::vector<AvailableSlot> slots = {make_slot(0, 0, "PLA"), make_slot(1, 0, "PLA"),
@@ -173,9 +175,74 @@ TEST_CASE("slot_row_label: the dropdown names the unit the chip numbers", "[fila
     CHECK(slot_row_label(two[0], two) != slot_row_label(two[1], two));
 }
 
-// =============================================================================
+TEST_CASE_METHOD(LVGLTestFixture, "a tool changer's tools are picked by the name on the tool",
+                 "[filament_chip][2297]") {
+    // [tool T0] [tool T1] [tool T2]: the picker beside the file's "T2" must not
+    // offer the tool named T0 as "1".
+    std::vector<AvailableSlot> tools = {make_slot(0, 0, "PLA"), make_slot(1, 0, "PLA"),
+                                        make_slot(2, 0, "PLA")};
+    for (auto& t : tools) {
+        t.noun = helix::ui::LaneNoun::Tool;
+    }
+    auto& settings = SettingsManager::instance();
+    settings.init_subjects();
+    settings.set_tool_number_style_setting(helix::ui::ToolNumberStyleSetting::Gcode);
+    struct StyleReset {
+        ~StyleReset() {
+            SettingsManager::instance().set_tool_number_style_setting(
+                helix::ui::ToolNumberStyleSetting::Auto);
+        }
+    } reset;
+
+    CHECK(chip_slot_label(tools[0], tools) == "T0");
+    CHECK(slot_row_label(tools[0], tools) == "T0");
+    CHECK(FilamentMapper::slot_name(tools[0]) == "T0");
+
+    // A lane of a filament system keeps its own numbering in either style.
+    const auto lane = make_slot(0, 0, "PLA");
+    CHECK(chip_slot_label(lane, {lane}) == "1");
+    CHECK(slot_row_label(lane, {lane}) == "Slot 1");
+
+    settings.set_tool_number_style_setting(helix::ui::ToolNumberStyleSetting::Physical);
+    CHECK(chip_slot_label(tools[0], tools) == "1");
+    CHECK(slot_row_label(tools[0], tools) == "Tool 1");
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "a tool changer numbered with gaps names each tool by its number",
+                 "[filament_chip][2297]") {
+    // [tool T0] [tool T2] [tool T3]: the second tool is T2, never "T1".
+    AmsState::instance().init_subjects(true);
+    auto backend = std::make_unique<AmsBackendToolChanger>(nullptr, nullptr);
+    backend->set_discovered_tools({"T0", "T2", "T3"});
+    backend->set_configured_tool_numbers({{"t0", 0}, {"t2", 2}, {"t3", 3}});
+    const AmsBackendToolChanger& changer = *backend;
+    AmsState::instance().set_backend(std::move(backend));
+    struct BackendReset {
+        ~BackendReset() {
+            AmsState::instance().set_backend(nullptr);
+            helix::ui::UpdateQueue::instance().drain();
+            SettingsManager::instance().set_tool_number_style_setting(
+                helix::ui::ToolNumberStyleSetting::Auto);
+        }
+    } reset;
+    auto& settings = SettingsManager::instance();
+    settings.init_subjects();
+    settings.set_tool_number_style_setting(helix::ui::ToolNumberStyleSetting::Gcode);
+
+    std::vector<AvailableSlot> tools = {make_slot(0, 0, "PLA"), make_slot(1, 0, "PLA"),
+                                        make_slot(2, 0, "PLA")};
+    for (auto& t : tools) {
+        t.noun = helix::ui::LaneNoun::Tool;
+    }
+    CHECK(chip_slot_label(tools[1], tools) == "T2");
+    CHECK(slot_row_label(tools[1], tools) == "T2");
+    CHECK(FilamentMapper::slot_name(tools[2]) == "T3");
+    CHECK(helix::ui::active_tool_lane_label(helix::ui::LaneNoun::Tool, 1) == "T2");
+    // The backend's own load/unload toasts and step rows name it the same way.
+    CHECK(ToolChangerTestAccess::head_label(changer, 1) == "T2");
+}
+
 // rank_slots_for_tool / slot_fit_text
-// =============================================================================
 
 TEST_CASE("rank_slots_for_tool: tiers come in order and keep the input order inside one",
           "[filament_chip]") {
@@ -247,9 +314,7 @@ TEST_CASE("slot_fit_text: the reason, then the other tools sharing the slot", "[
     CHECK(slot_fit_text(r) == "empty, also T1, T3");
 }
 
-// =============================================================================
 // used_materials_text
-// =============================================================================
 
 TEST_CASE("used_materials_text: the used tools' materials, deduplicated in tool order",
           "[filament_chip]") {
@@ -261,9 +326,7 @@ TEST_CASE("used_materials_text: the used tools' materials, deduplicated in tool 
     CHECK(used_materials_text({}, std::set<int>{0}).empty());
 }
 
-// =============================================================================
 // split_filament_types / filament_type_text
-// =============================================================================
 
 TEST_CASE("split_filament_types: one trimmed entry per tool, empties kept in place",
           "[filament_chip]") {
@@ -284,9 +347,7 @@ TEST_CASE("filament_type_text: each material once, in tool order", "[filament_ch
     CHECK(filament_type_text(";;").empty());
 }
 
-// =============================================================================
 // loaded_severity
-// =============================================================================
 
 TEST_CASE("loaded_severity: unknown and Swap are Ok; a Loaded material that differs blocks",
           "[filament_chip]") {
@@ -309,4 +370,16 @@ TEST_CASE("loaded_severity: unknown and Swap are Ok; a Loaded material that diff
     CHECK(loaded_severity(tool, petg_blue, LoadedRole::Loaded) == ChipSeverity::Warn);
     petg_blue.color_known = false;
     CHECK(loaded_severity(tool, petg_blue, LoadedRole::Loaded) == ChipSeverity::Ok);
+}
+
+TEST_CASE("the external spool chip and row name it, not a lane", "[filament_chip][2295]") {
+    AvailableSlot ext{helix::ui::kExternalSpoolSlot, 0, 0x0000FF, "PLA", false, -1};
+    ext.unit_index = -1;
+    const std::vector<AvailableSlot> slots = {make_slot(0, 0xFF0000, "PLA"),
+                                              make_slot(1, 0x00FF00, "PLA"), ext};
+    CHECK(chip_slot_label(ext, slots).empty());
+    CHECK(slot_row_label(ext, slots) == "External Spool");
+    // It is no unit: the lanes of the one box keep their bare numbers.
+    CHECK(chip_unit_number(slots[0], slots) == 0);
+    CHECK(chip_slot_label(slots[1], slots) == helix::ui::lane_number_text(1));
 }

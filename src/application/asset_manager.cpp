@@ -6,6 +6,7 @@
 #include "ui_fonts.h"
 
 #include "core/data_root_resolver.h"
+#include "display_metrics.h"
 #include "theme_manager.h"
 
 #include <spdlog/spdlog.h>
@@ -109,8 +110,10 @@ const TextFontRow kTextFonts[] = {
     // lv_xml_get_font_silent() finds it, so registering them is what makes the
     // scaled selection possible. A platform that does not link them declares
     // HELIX_HAS_HIDPI_FONTS=0; its panels have no scale above 1.0 to reach them.
+    {"noto_sans_36", &noto_sans_36, 6},
     {"noto_sans_48", &noto_sans_48, 6},
     {"noto_sans_64", &noto_sans_64, 6},
+    {"noto_sans_bold_36", &noto_sans_bold_36, 6},
     {"noto_sans_bold_48", &noto_sans_bold_48, 6},
     {"noto_sans_bold_64", &noto_sans_bold_64, 6},
     {"noto_sans_light_32", &noto_sans_light_32, 6},
@@ -167,6 +170,10 @@ int AssetManager::register_fonts_for_tier(int tier) {
     if (tier < to_int(UiBreakpoint::Micro))
         tier = to_int(UiBreakpoint::Micro);
     if (tier > to_int(UiBreakpoint::XXLarge))
+        tier = to_int(UiBreakpoint::XXLarge);
+    // A scaled UI steps each tier's face up to a larger one
+    // (DisplayMetrics::scaled_font_name), which can sit in any tier above it.
+    if (helix::DisplayMetrics::active_scale() > 1.0)
         tier = to_int(UiBreakpoint::XXLarge);
 
     const int prev = s_registered_font_tier;
@@ -271,14 +278,19 @@ void AssetManager::register_images() {
 
     // Flag icons (language chooser wizard) - pre-rendered ARGB8888 32x24
     reg_img("flag_en", "assets/images/flags/flag_en.bin");
+    reg_img("flag_en-GB", "assets/images/flags/flag_en-GB.bin");
     reg_img("flag_de", "assets/images/flags/flag_de.bin");
     reg_img("flag_fr", "assets/images/flags/flag_fr.bin");
     reg_img("flag_es", "assets/images/flags/flag_es.bin");
     reg_img("flag_ru", "assets/images/flags/flag_ru.bin");
     reg_img("flag_pt", "assets/images/flags/flag_pt.bin");
     reg_img("flag_it", "assets/images/flags/flag_it.bin");
+    reg_img("flag_pl", "assets/images/flags/flag_pl.bin");
+    reg_img("flag_tr", "assets/images/flags/flag_tr.bin");
+    reg_img("flag_nl", "assets/images/flags/flag_nl.bin");
     reg_img("flag_zh", "assets/images/flags/flag_zh.bin");
     reg_img("flag_ja", "assets/images/flags/flag_ja.bin");
+    reg_img("flag_ko", "assets/images/flags/flag_ko.bin");
 
     s_images_registered = true;
     spdlog::trace("[AssetManager] Images registered successfully");

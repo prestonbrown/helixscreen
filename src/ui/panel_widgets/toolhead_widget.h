@@ -2,11 +2,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
-#include "ui_coalesced_timer.h"
-
 #include "async_lifetime_guard.h"
 #include "axis_move.h"
 #include "bed_plate_gesture.h"
+#include "core/coalesced_timer.h"
 #include "core/observer_guard.h"
 #include "panel_widget.h"
 #include "src/ui/panel_widgets/toolhead_layout.h"
@@ -26,9 +25,10 @@ class ToolheadPresetConfigModal;
 
 /// Home widget for the toolhead's position and homing. Measures what each rung would
 /// draw, decides the rung with decide_toolhead_layout(), and publishes the verdict and
-/// the readings as subjects that panel_widget_toolhead.xml binds. Wide and up draw a
-/// top-down plate with the crosshair and a Z bar on a plain object of that component.
-/// A tap opens the Motion panel; the Full rung adds Home All while an axis is unhomed.
+/// the readings as this copy's subjects, which panel_widget_toolhead.xml binds as
+/// `${inst}_<name>`. Each copy has its own plate, gesture, target and preset slots. Wide and up
+/// draw a top-down plate with the crosshair and a Z bar on a plain object of that component. A tap
+/// opens the Motion panel; the Full rung adds Home All while an axis is unhomed.
 ///
 /// While homed and idle the plate is interactive: a tap drops a target that Move here
 /// sends, and a drag moves the head live, both through the BedPlateGesture and the lift
@@ -40,16 +40,13 @@ class ToolheadPresetConfigModal;
 /// configures the slots.
 class ToolheadWidget : public PanelWidget {
   public:
-    explicit ToolheadWidget(PrinterState& printer_state);
+    ToolheadWidget(const std::string& instance_id, PrinterState& printer_state);
     ~ToolheadWidget() override;
 
     void attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) override;
     void detach() override;
     void on_size_changed(int colspan, int rowspan, int width_px, int height_px) override;
     bool fits_at(int width_px, int height_px) const override;
-    const char* id() const override {
-        return "toolhead";
-    }
 
     static void clicked_cb(lv_event_t* e);
 
@@ -59,9 +56,10 @@ class ToolheadWidget : public PanelWidget {
     }
     bool on_edit_configure() override;
 
-    /// Run preset slot @p index: a position or Park through the plate's lift rule, a Z
-    /// step, or a macro. Does nothing unless the row is on screen, and a slot that moves
-    /// the toolhead does nothing while the plate is inert.
+    /// Run preset slot @p index: a macro; DockTool, which carries its own refusals
+    /// (a print under way, spools on the bed, nothing mounted); or, only while the
+    /// plate is interactive, a position through the plate's lift rule, Park through
+    /// its own, or a Z step. Does nothing unless the row is on screen.
     void run_preset(std::size_t index);
     [[nodiscard]] const ToolheadPresetSlots& preset_slots() const {
         return slots_;
@@ -141,6 +139,34 @@ class ToolheadWidget : public PanelWidget {
     lv_obj_t* parent_screen_ = nullptr;
     lv_obj_t* plate_ = nullptr;
 
+    /// This copy's subjects, owned by instance_subjects().
+    struct Subjects {
+        lv_subject_t* rung;
+        lv_subject_t* show_letters;
+        lv_subject_t* z_only;
+        lv_subject_t* show_rows;
+        lv_subject_t* show_plate;
+        lv_subject_t* show_home;
+        lv_subject_t* show_status;
+        lv_subject_t* homed[3];
+        lv_subject_t* x_text;
+        lv_subject_t* y_text;
+        lv_subject_t* z_text;
+        lv_subject_t* tool_text;
+        lv_subject_t* speed_text;
+        lv_subject_t* plate_interactive;
+        lv_subject_t* ghost_active;
+        lv_subject_t* target_shown;
+        lv_subject_t* ghost_text;
+        lv_subject_t* show_presets;
+        lv_subject_t* chip_icon_only;
+        lv_subject_t* lift_text;
+        lv_subject_t* preset_icon[kToolheadPresetSlotCount];
+        lv_subject_t* preset_label[kToolheadPresetSlotCount];
+        lv_subject_t* preset_state[kToolheadPresetSlotCount];
+    };
+    Subjects subj_;
+
     ToolheadVerdict verdict_;
     /// The state the verdict was decided for; a change re-decides, because the
     /// content being measured changed.
@@ -164,11 +190,15 @@ class ToolheadWidget : public PanelWidget {
     ObserverGuard homed_observer_;
     ObserverGuard print_active_observer_;
     ObserverGuard position_observers_[6];
+    ObserverGuard gcode_z_observer_;
+    ObserverGuard gcode_z_offset_observer_;
     ObserverGuard velocity_observer_;
     ObserverGuard bed_moves_observer_;
     ObserverGuard build_volume_observer_;
     ObserverGuard tools_version_observer_;
     ObserverGuard active_tool_observer_;
+    ObserverGuard backend_count_observer_;
+    ObserverGuard ams_data_observer_;
     ObserverGuard nav_enabled_observer_;
     ObserverGuard motion_blocked_observer_;
     ObserverGuard occupancy_observer_;

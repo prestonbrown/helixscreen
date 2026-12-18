@@ -3,6 +3,7 @@
 
 #include "ui_clog_bar.h"
 
+#include "ui_clog_meter.h"
 #include "ui_utils.h"
 
 #include "clog_meter_geometry.h"
@@ -12,7 +13,7 @@
 
 namespace helix::ui {
 
-UiClogBar::UiClogBar(lv_obj_t* parent) {
+UiClogBar::UiClogBar(lv_obj_t* parent, ClogMeterFeed feed) {
     if (!parent) {
         spdlog::error("[ClogBar] NULL parent");
         return;
@@ -29,6 +30,7 @@ UiClogBar::UiClogBar(lv_obj_t* parent) {
     fill_ = lv_obj_find_by_name(track_, "clog_bar_fill");
     marker_ = lv_obj_find_by_name(track_, "clog_bar_marker");
     peak_ = lv_obj_find_by_name(track_, "clog_bar_peak");
+    peak_lo_ = lv_obj_find_by_name(track_, "clog_bar_peak_lo");
     danger_lo_ = lv_obj_find_by_name(track_, "clog_bar_danger_lo");
     danger_hi_ = lv_obj_find_by_name(track_, "clog_bar_danger_hi");
     threshold_lo_ = lv_obj_find_by_name(track_, "clog_bar_threshold_lo");
@@ -40,7 +42,7 @@ UiClogBar::UiClogBar(lv_obj_t* parent) {
     // track's realised pixel width.
     lv_obj_add_event_cb(track_, on_track_size_changed, LV_EVENT_SIZE_CHANGED, this);
 
-    model_.emplace([this](const ClogMeterSample&) { relayout(); });
+    model_.emplace([this](const ClogMeterSample&) { relayout(); }, std::move(feed));
     relayout();
     spdlog::debug("[ClogBar] Initialized");
 }
@@ -57,6 +59,7 @@ UiClogBar::~UiClogBar() {
     fill_ = nullptr;
     marker_ = nullptr;
     peak_ = nullptr;
+    peak_lo_ = nullptr;
     danger_lo_ = nullptr;
     danger_hi_ = nullptr;
     threshold_lo_ = nullptr;
@@ -82,7 +85,8 @@ void UiClogBar::relayout() {
     const ClogMeterSample s = model_ ? model_->sample() : ClogMeterSample{};
 
     const int track_w = lv_obj_get_content_width(track_);
-    const ClogBarGeometry g = clog_bar_geometry(s.mode, s.value, s.danger_pct, s.peak_pct, track_w);
+    const ClogBarGeometry g =
+        clog_bar_geometry(s.mode, s.value, s.danger_pct, s.peak_pct, track_w, s.peak_lo_pct);
 
     // A zero-width piece is hidden rather than drawn: LVGL still paints a
     // rounded 0px-wide object as a sliver of its radius.
@@ -111,13 +115,15 @@ void UiClogBar::relayout() {
     place(threshold_hi_, g.danger_hi_x, g.danger_hi_w > 0 ? kClogBarTickW : 0);
 
     // The marker only means something once there is a fill to lead, and the
-    // peak tick only once a worst-case has actually been recorded.
+    // peak tick only once a worst-case has actually been recorded. A
+    // symmetrical mode keeps one worst-case per end.
     place(marker_, g.marker_x, g.fill_w > 0 ? kClogBarTickW : 0);
     place(peak_, g.peak_x, s.peak_pct > 0 ? kClogBarTickW : 0);
+    place(peak_lo_, g.peak_lo_x, s.is_symmetrical() && s.peak_lo_pct > 0 ? kClogBarTickW : 0);
 
     if (fill_) {
-        // DECLARATIVE_OK: the indicator colour is a function of the live
-        // reading; resolve_clog_tint() is the same rule the arc paints with.
+        // The indicator color follows the live reading through resolve_clog_tint(), the rule the
+        // arc paints with. DECLARATIVE_OK: a computed color has no subject to bind
         lv_obj_set_style_bg_color(fill_, resolve_clog_tint(s.mode, s.value, s.warning), 0);
     }
 }

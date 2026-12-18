@@ -26,9 +26,7 @@ const char* StandardMacroInfo::translated_name() const {
     return lv_tr(display_name.c_str());
 }
 
-// ============================================================================
 // Slot Definition Data
-// ============================================================================
 
 namespace {
 
@@ -62,7 +60,9 @@ const std::vector<SlotPatterns> kDetectionPatterns = {
     // M603 configures a filament change rather than running one, so the tail
     // position also keeps that reading from ever winning a slot.
     {StandardMacroSlot::UnloadFilament, {"UNLOAD_FILAMENT", "UNLOAD_MATERIAL", "M702", "HELIX_UNLOAD_FILAMENT", "QUIT_MATERIAL", "M603"}},
-    {StandardMacroSlot::Purge,          {"PURGE", "PURGE_LINE", "PRIME_LINE", "PURGE_FILAMENT", "LINE_PURGE"}},
+    // Purge, HeatSoak, CleanNozzle and ParkToolhead share their names with
+    // PrinterDiscovery's capability scan; see include/macro_patterns.h.
+    {StandardMacroSlot::Purge,          helix::macro_patterns::purge()},
     {StandardMacroSlot::Pause,          {"PAUSE", "M601"}},
     {StandardMacroSlot::Resume,         {"RESUME", "M602"}},
     {StandardMacroSlot::Cancel,         {"CANCEL_PRINT"}},
@@ -75,9 +75,8 @@ const std::vector<SlotPatterns> kDetectionPatterns = {
     // supplies the tare already (see include/probe_preparation.h), so the wrapper
     // is an opt-in the user picks in Settings rather than a detection default.
     {StandardMacroSlot::ScrewsTilt,     {"SCREWS_TILT_CALCULATE", "BED_LEVEL_SCREWS_TUNE"}},
-    // Shared with PrinterDiscovery's nozzle_clean_macro_ scan — see include/macro_patterns.h.
     {StandardMacroSlot::CleanNozzle,    helix::macro_patterns::clean_nozzle()},
-    {StandardMacroSlot::HeatSoak,       {"HEAT_SOAK", "CHAMBER_SOAK", "SOAK"}},
+    {StandardMacroSlot::HeatSoak,       helix::macro_patterns::heat_soak()},
     {StandardMacroSlot::ParkToolhead,   helix::macro_patterns::park_toolhead()},
 };
 // clang-format on
@@ -102,6 +101,7 @@ const std::map<StandardMacroSlot, std::string> kFallbackMacros = {
     {StandardMacroSlot::CleanNozzle,    "HELIX_CLEAN_NOZZLE"},
     {StandardMacroSlot::HeatSoak,       ""},
     {StandardMacroSlot::ParkToolhead,   "HELIX_PARK_TOOLHEAD"},
+    {StandardMacroSlot::NozzleOffsetCal, ""},
 };
 // clang-format on
 
@@ -124,14 +124,13 @@ const std::map<StandardMacroSlot, SlotMeta> kSlotMetadata = {
     {StandardMacroSlot::CleanNozzle,    {"clean_nozzle",    "Clean Nozzle"}},
     {StandardMacroSlot::HeatSoak,       {"heat_soak",       "Heat Soak"}},
     {StandardMacroSlot::ParkToolhead,   {"park_toolhead",   "Park Toolhead"}},
+    {StandardMacroSlot::NozzleOffsetCal, {"nozzle_offset_cal", "Nozzle Offset Calibration"}},
 };
 // clang-format on
 
 } // namespace
 
-// ============================================================================
 // StandardMacros Implementation
-// ============================================================================
 
 StandardMacros& StandardMacros::instance() {
     static StandardMacros instance;
@@ -305,6 +304,23 @@ bool StandardMacros::has_configured_macro(StandardMacroSlot slot,
                                           const helix::PrinterDiscovery& hardware) const {
     const auto& info = get(slot);
     return !info.configured_macro.empty() && hardware.has_macro(info.configured_macro);
+}
+
+bool StandardMacros::is_print_control_macro(const std::string& macro_name) const {
+    const std::string name = helix::text_io::to_upper(macro_name);
+    if (name.empty()) {
+        return false;
+    }
+    if (name == "CANCEL_PRINT" || name == "PAUSE" || name == "RESUME") {
+        return true;
+    }
+    for (const StandardMacroSlot slot :
+         {StandardMacroSlot::Cancel, StandardMacroSlot::Pause, StandardMacroSlot::Resume}) {
+        if (helix::text_io::to_upper(get(slot).get_macro()) == name) {
+            return true;
+        }
+    }
+    return false;
 }
 
 std::optional<StandardMacroSlot> StandardMacros::slot_from_name(const std::string& name) {

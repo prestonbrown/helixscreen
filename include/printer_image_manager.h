@@ -43,7 +43,7 @@ class PrinterImageManager {
     /// Panels observe the subject from their constructors, so it must exist before them.
     void init_subjects();
 
-    // --- Active image resolution ---
+    // Active image resolution
 
     /// Get the active image ID from config ("shipped:name", "custom:name", or "" for auto)
     std::string get_active_image_id() const;
@@ -52,6 +52,12 @@ class PrinterImageManager {
     /// Returns "" if auto-detect (caller uses existing printer_type logic).
     /// screen_width determines 300px vs 150px variant.
     std::string get_active_image_path(int screen_width);
+
+    /// The image a configured printer shows when it is not the active one (the
+    /// multi-printer dashboard): its chosen image, else its printer type's
+    /// database image, else the generic one. Hardware-matched variants need the
+    /// printer connected, so they are not considered.
+    std::string get_image_path_for_printer(const std::string& printer_id, int screen_width);
 
     /// The auto-detected image: the configured printer type's database image,
     /// or the first of its `image_variants` the detected hardware matches.
@@ -71,7 +77,7 @@ class PrinterImageManager {
      *  two digits become dots (e.g., "voron-0-2" → "voron 0.2"). */
     static std::string format_display_name(const std::string& stem);
 
-    // --- Browsing ---
+    // Browsing
 
     struct ImageInfo {
         std::string id;           // "shipped:voron-v2" or "custom:my-printer"
@@ -93,7 +99,7 @@ class PrinterImageManager {
     /// Scan directory for importable PNG/JPEG files
     std::vector<std::string> scan_for_images(const std::string& dir) const;
 
-    // --- Import + conversion ---
+    // Import + conversion
 
     struct ImportResult {
         bool success = false;
@@ -109,7 +115,7 @@ class PrinterImageManager {
     void import_image_async(const std::string& source_path,
                             std::function<void(ImportResult)> callback);
 
-    // --- Cleanup ---
+    // Cleanup
 
     /// Removes both tiers and the image's user tags. Main thread only.
     bool delete_custom_image(const std::string& name);
@@ -127,6 +133,25 @@ class PrinterImageManager {
     /// chamber heater assigned by hand. Anything showing the displayed image
     /// re-resolves it when one changes.
     static std::vector<DetectionInput> detection_inputs();
+
+    /// Advances only when the hardware facts auto-detection chooses by change.
+    /// The inputs fire far more often than that (the filament-system data
+    /// revision moves on every unit status update), and each re-resolve logs and
+    /// probes the asset tree. Main thread only.
+    int detected_facts_revision();
+
+    /// A detection-input observer's memory of the facts it last acted on.
+    struct DetectionWatch {
+        int seen = -1;
+        /// True once per change of the detected facts, and on first use.
+        bool changed() {
+            const int rev = instance().detected_facts_revision();
+            if (rev == seen)
+                return false;
+            seen = rev;
+            return true;
+        }
+    };
 
     /// Bump the image-changed subject, so the home widget redraws the image and
     /// its callouts. set_active_image() calls it; so does anything that changes
@@ -154,6 +179,9 @@ class PrinterImageManager {
 
     PrinterImageManager() = default;
     ~PrinterImageManager() = default;
+
+    /// The LVGL path for an image id ("shipped:..." or "custom:..."); "" for "".
+    std::string image_path_for_id(const std::string& id, int screen_width);
 
     std::string custom_dir_;                 // e.g., "config/custom_images/"
     helix::Subject image_changed_subject_{}; // Version counter bumped on set_active_image()

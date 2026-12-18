@@ -3,7 +3,9 @@
 #include "tool_offsets.h"
 
 #include "indx_contract.h"
+#include "json_utils.h"
 #include "printer_discovery.h"
+#include "toolchanger_addon.h"
 
 #include <algorithm>
 #include <cmath>
@@ -52,6 +54,9 @@ struct Provider {
     /// on this axis for SAVE_CONFIG, or empty when nothing can move the axis
     /// without staging it. nullptr on every model that needs none.
     std::string (*stage_gcode)(Axis axis, int tool_index) = nullptr;
+    /// The probe reads only with probe_reference_tool mounted, so a calibration
+    /// with any other tool, or none, is refused rather than asked about.
+    bool probe_needs_reference_mounted = false;
 };
 
 namespace {
@@ -79,14 +84,14 @@ const nlohmann::json* status_object(const nlohmann::json& status, const std::str
     if (!status.is_object()) {
         return nullptr;
     }
-    auto it = status.find(object);
-    if (it == status.end() || !it->is_object()) {
+    auto* it = helix::json_util::find_object(status, object);
+    if (it == nullptr) {
         return nullptr;
     }
     return &(*it);
 }
 
-// --- MedusaHC-style: a TOOL_OFFSET macro holding every tool's offset ---------
+// MedusaHC-style: a TOOL_OFFSET macro holding every tool's offset
 //
 // Irbis3D/MedusaHC keeps the runtime offsets as variables on one macro,
 // `[gcode_macro _TOOL_OFFSET]` with `variable_t<N>_off_{x,y,z}`, and the
@@ -206,12 +211,14 @@ std::string activate_tool_offset_macro(const PrinterDiscovery& hw, int tool_inde
     return "MHC_TOOL_OFFSET T=" + std::to_string(tool_index) + " MOVE=0";
 }
 
-// --- Bondtech INDX: save_variables, written by its own calibration ---------
+// Bondtech INDX: save_variables, written by its own calibration
 //
 // INDX's calibration macros measure each tool against tool 0 and keep the
 // result in save_variables as t<n>_offset_x|y|z, plus a global_z_offset added
 // to every tool. Its tool-change macros apply them; nothing else writes them,
-// so the row is read-only.
+// so the row is read-only. The INDX Suite also publishes them in
+// indx_api.screen (offsets, global_z_offset), read first: null there means
+// never saved.
 bool supports_axis_all(Axis /*axis*/) {
     return true;
 }
@@ -222,12 +229,34 @@ const nlohmann::json* save_variables(const nlohmann::json& status) {
     if (!sv) {
         return nullptr;
     }
-    auto it = sv->find("variables");
-    return it != sv->end() && it->is_object() ? &(*it) : nullptr;
+    return helix::json_util::find_object(*sv, "variables");
+}
+
+/// WonderMaker ZR: save_variables `t<n>_offset` = [x, y, z] in mm, measured
+/// against T0 (whose entry is 0, 0, 0) by the printer's own calibration
+/// (CALIBRATE_OFFSET_ALL_*, CALIBRATE_TOOL_Z_OFFSET on its load-cell post).
+/// Its tool change applies them with SET_GCODE_OFFSET.
+std::optional<int> read_wondermaker_zr(const nlohmann::json& status,
+                                       const std::string& /*store_object*/, Axis axis,
+                                       int tool_index, const std::string& /*tool_name*/) {
+    const nlohmann::json* vars = save_variables(status);
+    if (!vars || tool_index < 0) {
+        return std::nullopt;
+    }
+    auto it = vars->find("t" + std::to_string(tool_index) + "_offset");
+    if (it == vars->end() || !it->is_array() || it->size() != 3) {
+        return std::nullopt;
+    }
+    return to_microns((*it)[static_cast<size_t>(axis_index(axis))]);
 }
 
 std::optional<int> read_indx(const nlohmann::json& status, const std::string& /*store_object*/,
                              Axis axis, int tool_index, const std::string& /*tool_name*/) {
+    // The INDX Suite's screen copy first; null there (never saved) is no reading.
+    if (const auto* screen =
+            helix::indx::screen_tool_offset(status, tool_index, axis_letter(axis))) {
+        return to_microns(*screen);
+    }
     const nlohmann::json* vars = save_variables(status);
     if (!vars || tool_index < 0) {
         return std::nullopt;
@@ -241,6 +270,9 @@ std::optional<int> read_indx(const nlohmann::json& status, const std::string& /*
 }
 
 std::optional<int> read_global_z_indx(const nlohmann::json& status) {
+    if (const auto* screen = helix::indx::screen_global_z_offset(status)) {
+        return to_microns(*screen);
+    }
     const nlohmann::json* vars = save_variables(status);
     if (!vars) {
         return std::nullopt;
@@ -254,7 +286,7 @@ std::optional<int> read_global_z_indx(const nlohmann::json& status) {
 
 std::vector<std::string> status_objects_none(const PrinterDiscovery& /*hw*/);
 
-// --- viesturz/klipper-toolchanger -------------------------------------------
+// viesturz/klipper-toolchanger
 //
 // Each `tool T<n>` object publishes gcode_x/y/z_offset, and ToolGcodeTransform
 // adds all three to every move:
@@ -325,7 +357,7 @@ std::string save_toolchanger(const PrinterDiscovery& hw, Axis axis, int tool_ind
            " PARAMETER=" + toolchanger_param(axis);
 }
 
-// --- Reforge (Klipper4FlashForge/firmware) on the Creator 5 ------------------
+// Reforge (Klipper4FlashForge/firmware) on the Creator 5
 //
 // ff_toolchange publishes klipper-toolchanger's `toolchanger` and `tool T<n>`
 // objects, gcode_x/y/z_offset included, so it reads exactly like the row
@@ -375,6 +407,13 @@ const std::vector<Provider>& providers() {
     static const std::vector<Provider> table = {
         {"INDX save_variables", &helix::indx::present, &supports_axis_all, &status_objects_none,
          &read_indx, &read_global_z_indx, nullptr, nullptr, false, nullptr, -1},
+        // Read-only: the printer measures and writes these itself. Its
+        // tool-changer subscription already carries save_variables. The bed
+        // probe belongs to T0: Z homing and probing always mount T0, and the
+        // other heads' offsets are measured against it.
+        {"WonderMaker ZR save_variables", &helix::toolchanger_addon::wondermaker_zr_present,
+         &supports_axis_all, &status_objects_none, &read_wondermaker_zr, nullptr, nullptr, nullptr,
+         false, nullptr, 0, /*stage_gcode=*/nullptr, /*probe_needs_reference_mounted=*/true},
         {"TOOL_OFFSET macro", &detect_tool_offset_macro, &supports_axis_all,
          &status_objects_tool_offset_macro, &read_tool_offset_macro, nullptr,
          &set_tool_offset_macro, &save_tool_offset_macro, false, &activate_tool_offset_macro, -1},
@@ -523,6 +562,11 @@ std::optional<int> probe_reference_tool(const PrinterDiscovery& hw) {
         return std::nullopt;
     }
     return p->probe_reference_tool;
+}
+
+bool probe_needs_reference_mounted(const PrinterDiscovery& hw) {
+    const Provider* p = match(hw);
+    return p && p->probe_reference_tool >= 0 && p->probe_needs_reference_mounted;
 }
 
 std::string provider_name(const PrinterDiscovery& hw) {

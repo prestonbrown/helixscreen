@@ -1,10 +1,9 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "ui_coalesced_timer.h"
-
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/armed_timers.h"
+#include "core/coalesced_timer.h"
 
 #include <memory>
 
@@ -160,13 +159,11 @@ TEST_CASE_METHOD(LVGLTestFixture, "CoalescedTimer: default period is 1ms", "[coa
     REQUIRE(call_count == 1);
 }
 
-// ============================================================================
 // schedule_once() — leading-edge coalescing
 //
-// The premise case comes first: lv_async_call() is what the render-path callers
-// used to reach for, on the belief that it collapses repeat (cb, user_data)
-// pairs. It does not, and that is why schedule_once() exists.
-// ============================================================================
+// The premise case comes first: lv_async_call() does not collapse repeat
+// (cb, user_data) pairs, which a render-path caller might assume; that is why
+// schedule_once() exists.
 
 TEST_CASE_METHOD(LVGLTestFixture, "lv_async_call does not coalesce repeat (cb, user_data)",
                  "[coalesced_timer]") {

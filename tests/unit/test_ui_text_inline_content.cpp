@@ -4,13 +4,13 @@
 //
 // Inline element text through a HelixScreen SEMANTIC TYPOGRAPHY widget.
 //
-// The engine-level inline-text behaviour -- PCDATA accumulation, HTML-style
+// The engine-level inline-text behavior -- PCDATA accumulation, HTML-style
 // whitespace collapse, entity decoding, $prop/#const substitution, attribute
-// precedence, mixed content, the root-<view> drop -- now lives in the standalone
+// precedence, mixed content, the root-<view> drop -- lives in the standalone
 // helix-xml suite, in lib/helix-xml/tests/cases/test_inline_text.c. It drives
 // lv_label there, because helix-xml has no idea `text_muted` exists.
 //
-// What CANNOT move is the half that is HelixScreen's own contract: `text_muted`
+// The half that is HelixScreen's own contract stays here: `text_muted`
 // (and its siblings text_heading / text_body / text_small / text_xs) is a widget
 // registered by src/ui/components/ui_text.cpp with its own apply callback, ui_text_apply().
 // The engine synthesizes {text, translation_tag} from the inline content and
@@ -134,6 +134,7 @@ TEST_CASE_METHOD(XMLTestFixture, "a literal text attribute with no tag is transl
   <view extends="lv_obj" width="300" height="300">
     <text_muted name="msg" text="Zz implied i18n probe zZ"/>
     <ui_button name="btn" text="Zz implied i18n probe zZ"/>
+    <button_group_item name="item" text="Zz implied i18n probe zZ"/>
   </view>
 </component>)";
     REQUIRE(lv_xml_register_component_from_data("it_implied_tag", xml) == LV_RESULT_OK);
@@ -145,11 +146,17 @@ TEST_CASE_METHOD(XMLTestFixture, "a literal text attribute with no tag is transl
     REQUIRE(btn != nullptr);
     lv_obj_t* btn_label = lv_obj_get_child_by_type(btn, 0, &lv_label_class);
     REQUIRE(btn_label != nullptr);
+    // A component that hands its text to a button passes the implied tag along.
+    lv_obj_t* item = lv_obj_find_by_name(root, "item");
+    REQUIRE(item != nullptr);
+    lv_obj_t* item_label = lv_obj_get_child_by_type(item, 0, &lv_label_class);
+    REQUIRE(item_label != nullptr);
 
     lv_translation_set_language("de");
     process_lvgl(50);
     CHECK(lv_streq(lv_label_get_text(msg), "Zz implied Deutsch zZ"));
     CHECK(lv_streq(lv_label_get_text(btn_label), "Zz implied Deutsch zZ"));
+    CHECK(lv_streq(lv_label_get_text(item_label), "Zz implied Deutsch zZ"));
 
     lv_translation_set_language("en");
 }

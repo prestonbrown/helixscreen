@@ -7,10 +7,12 @@
 #include "async_lifetime_guard.h"
 #include "core/observer_guard.h"
 #include "display_numbering.h"
+#include "helix/xml/indexed_subject_pool.h"
 #include "panel_widget.h"
 #include "src/ui/panel_widgets/tool_switcher_layout.h"
 #include "subject_managed_panel.h"
 
+#include <array>
 #include <memory>
 #include <string>
 #include <utility>
@@ -20,7 +22,7 @@ namespace helix {
 
 class PrinterState;
 class ToolSwitcherTestAccess;
-struct ToolInfo;
+struct HeadIdentity;
 
 /// Draws its own measured layout (decide_tool_switcher_layout()), so it takes no
 /// part in the TileSizing ladder.
@@ -31,65 +33,32 @@ class ToolSwitcherWidget : public PanelWidget {
     /// size and grow to the head count before any cell binds them.
     static constexpr int kMaxRailHeads = 16;
 
-    explicit ToolSwitcherWidget(PrinterState& printer_state);
+    ToolSwitcherWidget(const std::string& instance_id, PrinterState& printer_state);
     ~ToolSwitcherWidget() override;
 
     void attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) override;
     void detach() override;
-    const char* id() const override {
-        return "tool_switcher";
-    }
     void on_size_changed(int colspan, int rowspan, int width_px, int height_px) override;
     /// Whether the content box (the tile less space_md each side) holds one
     /// touch target on both axes: the face every smaller box would fall to.
     bool fits_at(int width_px, int height_px) const override;
-    bool has_overlay_open() const override {
-        return picker_.is_visible();
+    /// Whether the picker this tile raised is open.
+    bool has_overlay_open() const override;
+    /// The keys this copy's segment label and second-line subjects end in,
+    /// handed to panel_widget_tool_switcher.xml as seg_label_key/seg_sub_key.
+    const char** xml_attrs() const override {
+        return const_cast<const char**>(xml_attrs_.data());
     }
 
   private:
     friend class ToolSwitcherTestAccess;
 
-    /// Every head as a grid of the rail's own cells (fit_tool_picker_grid()),
-    /// with Park and the feeder under it, raised by a tap on the face or the
-    /// mounted segment. Picking a head issues the change; a tap outside it
-    /// chooses nothing.
-    class ToolPicker : public helix::ui::ContextMenu {
-        HELIX_CONTEXT_MENU_KIND(ToolPicker)
-
-      public:
-        explicit ToolPicker(ToolSwitcherWidget& owner) : owner_(owner) {}
-        ToolSwitcherWidget& owner() {
-            return owner_;
-        }
-
-      protected:
-        const char* xml_component_name() const override {
-            return "tool_switcher_picker";
-        }
-        void on_created(lv_obj_t* backdrop) override;
-
-      private:
-        ToolSwitcherWidget& owner_;
-    };
-
-    /// One head's extruder temperature, observed for the segment and detail text.
-    struct HeadTemp {
-        // The lifetime is declared before the observer so the observer is
-        // destroyed first, while the subject it removes itself from still lives.
-        SubjectLifetime lifetime;
-        ObserverGuard observer;
-        int deci = 0;
-        bool known = false;
-    };
-
     PrinterState& printer_state_;
     lv_obj_t* widget_obj_ = nullptr;
     lv_obj_t* parent_screen_ = nullptr;
-    ToolPicker picker_{*this};
 
     // Physical size the widget was last granted, cached for observer paths
-    // (tools_observer_, on_active_tool_changed()) that fire later and
+    // (the heads listener, on_active_tool_changed()) that fire later and
     // need to re-decide without a size to read.
     int current_width_px_ = 0;
     int current_height_px_ = 0;
@@ -97,37 +66,71 @@ class ToolSwitcherWidget : public PanelWidget {
     /// The verdict last published, and the label form the segments read in.
     ToolSwitcherLayout layout_{};
     ui::ToolLabelForm label_form_ = ui::ToolLabelForm::Full;
-    /// The form the open picker's cells read in.
-    ui::ToolLabelForm picker_form_ = ui::ToolLabelForm::Full;
+    /// This copy's subjects, owned by instance_subjects() and bound in XML as
+    /// `${inst}_<name>`.
+    struct Subjects {
+        lv_subject_t* mode;
+        lv_subject_t* cols;
+        lv_subject_t* rows;
+        lv_subject_t* cell_w;
+        lv_subject_t* cell_h;
+        lv_subject_t* rail_h;
+        lv_subject_t* rail_w;
+        lv_subject_t* detail;
+        lv_subject_t* detail_rows;
+        lv_subject_t* label_form;
+        lv_subject_t* feeder_label;
+        lv_subject_t* face_label;
+        lv_subject_t* face_sub;
+        lv_subject_t* face_color;
+        lv_subject_t* face_has_color;
+        lv_subject_t* face_colors;
+        lv_subject_t* face_finish;
+        lv_subject_t* face_material;
+        lv_subject_t* face_band_text;
+        lv_subject_t* face_w;
+        lv_subject_t* face_h;
+        lv_subject_t* band_h;
+        lv_subject_t* band_labelled;
+        lv_subject_t* two_line;
+    };
+    Subjects subj_{};
+    /// The names the pools below compose theirs from; they must outlive the pools.
+    std::string detail_stem_;
+    std::string seg_label_key_;
+    std::string seg_sub_key_;
+    std::array<const char*, 5> xml_attrs_{};
+    /// This copy's detail rows and segment texts, grown to the head count.
+    std::unique_ptr<xml::IndexedSubjectPool> detail_text_;
+    std::unique_ptr<xml::IndexedSubjectPool> detail_color_;
+    std::unique_ptr<xml::IndexedSubjectPool> detail_has_color_;
+    std::unique_ptr<xml::IndexedSubjectPool> detail_colors_;
+    std::unique_ptr<xml::IndexedSubjectPool> detail_main_;
+    std::unique_ptr<xml::IndexedSubjectPool> seg_label_;
+    std::unique_ptr<xml::IndexedSubjectPool> seg_sub_;
+    [[nodiscard]] std::array<xml::IndexedSubjectPool*, 5> detail_pools() const;
 
-    /// Indexed by head (ToolState::physical_heads()), sized to the head
-    /// count; rebuilt when the tool list changes.
-    std::vector<HeadTemp> head_temps_;
-    /// Each head's material as publish_heads() last read it from its slot, so
-    /// a temperature change rewrites a detail line without reading the slots.
-    std::vector<std::string> head_materials_;
-
-    ObserverGuard active_tool_observer_;
-    ObserverGuard tools_observer_;
+    /// This tile's listener on ui::ToolHeadsModel, 0 while detached.
+    int heads_listener_ = 0;
+    /// Re-publishes the head readings on a °C/°F switch.
     ObserverGuard temp_unit_observer_;
     ObserverGuard print_state_observer_;
     ObserverGuard spool_latch_observer_;
-    ObserverGuard slots_observer_;
-    ObserverGuard extruders_observer_;
-    ObserverGuard ams_action_observer_;
 
     // MUST stay declared LAST: reverse-declaration destruction makes this the
     // first member torn down, invalidating every captured token before any
     // observer destructs. Without this, queued observer callbacks captured
     // via tok.defer() see token.expired() == false after the observers are
-    // already gone and dereference a half-destroyed widget. See temp_stack_widget.h
-    // (commit 45abc8c2a, bundle AX3CKAKB).
+    // already gone and dereference a half-destroyed widget. See temp_stack_widget.h.
     helix::AsyncLifetimeGuard lifetime_;
 
     /// The widget a segment belongs to: a rail cell's tile, or the open picker's owner.
     static ToolSwitcherWidget* from_event(lv_event_t* e);
 
     void show_tool_picker();
+    /// Close the picker when this tile raised it.
+    void hide_mount_picker();
+    void forget_heads_listener();
     /// Mount head @p head_index (an index into ToolState::physical_heads())
     /// by its own tool. Every segment and picker index is a head index: the
     /// switcher draws physical heads, and the filament panel chooses lanes.
@@ -156,31 +159,29 @@ class ToolSwitcherWidget : public PanelWidget {
     /// it is mounted, and whether the second lines still fit. Labels, colours
     /// and materials keep what publish_heads() last published.
     void publish_head_temp(int i);
-    /// Head @p i's two lines in a picker cell: in the Full form its name over
-    /// its G-code name and temperature, in the Code form its G-code name over
-    /// its temperature.
-    std::pair<std::string, std::string> picker_lines(int i, ui::ToolLabelForm form) const;
     /// Whether every cell shown holds its second line.
     void publish_two_line();
-    /// Observe each head's extruder temperature; the set follows the tools.
-    void rebuild_head_temps();
     /// Head @p i's temperature, empty while unknown.
     std::string head_temp_text(int i) const;
-    /// Whether head @p i reads hot.
-    bool head_hot(int i) const;
-    /// Head @p i's detail line, named for @p tool: its name, material and
-    /// temperature, in the full form for the @p main line where the content
-    /// box has room for it.
-    std::string detail_head_text(int i, const ToolInfo& tool, bool main) const;
+    /// The detail line for head @p i (or kToolSwitcherEmptyCarriageRow): its
+    /// name, the lane it holds where it has several, material and temperature,
+    /// in the fullest form the row's width holds, the full name only on the
+    /// @p main line. Empty where no form fits.
+    std::string detail_row_text(int i, bool main) const;
 
-    /// @p tool's label in @p form, in the connected printer's tool noun.
-    static std::string tool_text(const ToolInfo& tool, ui::ToolLabelForm form);
-    /// What a wide segment calls @p tool: its configured name, else "Tool 1".
-    static std::string name_text(const ToolInfo& tool);
-    /// What a narrow segment calls @p tool: the name it answers to in G-code
-    /// and in the slicer, configured name or not. The sheet's G-code form, so
-    /// the rail and the sheet never name one head two ways.
-    static std::string short_text(const ToolInfo& tool);
+    /// @p head's label in @p form, in the connected printer's tool noun.
+    static std::string tool_text(const HeadIdentity& head, ui::ToolLabelForm form);
+    /// What a wide segment calls @p head: its configured name, else "Tool 1".
+    static std::string name_text(const HeadIdentity& head);
+    /// What a narrow segment calls @p head: its number in the printer's own
+    /// numbering ("1", or "T0" where the machine is labeled by G-code name).
+    /// The sheet's Short form, so the rail and the sheet never name one head two ways.
+    static std::string short_text(const HeadIdentity& head);
+    /// The G-code name @p head answers to ("T0"): a wide segment's second line.
+    static std::string code_text(const HeadIdentity& head);
+    /// A segment's second line under @p head's own: in Full the lane it holds
+    /// or the G-code name, in Short the lane and @p temp.
+    std::string segment_sub_text(const HeadIdentity& head, const std::string& temp) const;
     void on_active_tool_changed(int tool_index);
 
     /**
@@ -198,7 +199,7 @@ class ToolSwitcherWidget : public PanelWidget {
      */
     [[nodiscard]] AmsError tool_change_refusal() const;
 
-    /// Publish tool_switcher_change_blocked: tool_change_refusal(), or spools
+    /// Publish tool_switcher_change_blocked (tool_switcher_model): tool_change_refusal(), or spools
     /// on the bed. Called from publish() and the print-state and latch
     /// observers, so a recycled instance re-applies it on attach as well as on
     /// state change.
@@ -215,9 +216,6 @@ class ToolSwitcherWidget : public PanelWidget {
     /// Publish actions_offered() for the rail's action cells and the picker's
     /// footer.
     void refresh_action_support();
-    /// Whether a changer whose heads dock reports a fault, which marks every
-    /// head but the mounted one.
-    static bool changer_fault();
     /// Whether a job holding the machine or spools on the bed refuse an action
     /// that moves it, telling the user so when they do. @p technical is the
     /// log text, @p while_printing the user's copy for the print case.

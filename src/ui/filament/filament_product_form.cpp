@@ -3,6 +3,8 @@
 
 #include "filament_product_form.h"
 
+#include "ui_settings_material_temps.h"
+
 #include "core/text_io.h"
 
 #include <cctype>
@@ -71,6 +73,14 @@ bool validate_product_form(const FilamentFormValues& v, std::string& error_out) 
             return false;
         }
     }
+    if (has_value(v.chamber)) {
+        const int chamber = std::atoi(std::string(helix::text_io::trim(v.chamber)).c_str());
+        if (!helix::settings::chamber_temp_in_range(chamber)) {
+            error_out = helix::settings::material_edit_refusal(
+                helix::settings::MaterialEditCheck::ChamberRange);
+            return false;
+        }
+    }
     return true;
 }
 
@@ -100,6 +110,8 @@ nlohmann::json build_product_json(const FilamentFormValues& v) {
             std::atoi(std::string(helix::text_io::trim(v.nozzle)).c_str()); // recommended nozzle
     if (has_value(v.bed))
         j["bed"] = std::atoi(std::string(helix::text_io::trim(v.bed)).c_str()); // bed_temp
+    if (has_value(v.chamber))
+        j["chamber"] = std::atoi(std::string(helix::text_io::trim(v.chamber)).c_str());
     if (has_value(v.density))
         j["density"] = static_cast<float>(
             std::atof(std::string(helix::text_io::trim(v.density)).c_str())); // density_g_cm3

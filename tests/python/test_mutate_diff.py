@@ -39,9 +39,7 @@ linux_only = pytest.mark.skipif(sys.platform != "linux",
                                 reason="needs /proc, GNU cp --reflink and Linux reparenting")
 
 
-# ---------------------------------------------------------------------------
 # The classifier, as a pure function of two file versions
-# ---------------------------------------------------------------------------
 HEADER = """#pragma once
 #include <string>
 namespace helix {
@@ -157,9 +155,7 @@ def test_a_declaration_beside_a_body_change_is_mutated():
     assert _reason(pre, post) is None
 
 
-# ---------------------------------------------------------------------------
 # Integration fixture
-# ---------------------------------------------------------------------------
 ORIGINAL = "int f(int n) {\n    return n + 1;\n}\n"
 CHANGED = "int f(int n) {\n    return n + 2;   // NEW_BEHAVIOR\n}\n"
 
@@ -227,12 +223,12 @@ def _fixture(tmp_path, makefile=FAST_MAKEFILE, other=False):
     return work
 
 
-def _mutate(work, *args, timeout=120):
+def _mutate(work, *args, timeout=120, env=ENV):
     return subprocess.run(
         [sys.executable, "scripts/mutate_diff.py", "--shards", "1",
          "--log", str(work / "mutate.log"), *args],
         cwd=work, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-        timeout=timeout, env=ENV)
+        timeout=timeout, env=env)
 
 
 def _wait_for(path: Path, secs=60.0):
@@ -256,9 +252,7 @@ def _alive(pid: int) -> bool:
         return False
 
 
-# ---------------------------------------------------------------------------
 # Stop signals
-# ---------------------------------------------------------------------------
 @pytest.mark.parametrize("sig", [signal.SIGINT, signal.SIGTERM, signal.SIGHUP])
 def test_a_stop_signal_mid_mutant_restores_the_file_byte_for_byte(tmp_path, sig):
     work = _fixture(tmp_path, SLOW_MUTANT_MAKEFILE.replace("{secs}", "60"))
@@ -309,9 +303,7 @@ def test_an_inherited_sighup_ignore_is_kept(tmp_path):
     assert "VERDICT: CLEAN" in out, out
 
 
-# ---------------------------------------------------------------------------
 # The wall-clock cap
-# ---------------------------------------------------------------------------
 def _two_hunk_fixture(tmp_path, makefile):
     """feature.cpp and other.cpp both changed, uncommitted; returns (work, base)."""
     work = _fixture(tmp_path, makefile)
@@ -384,7 +376,7 @@ def test_a_capped_run_ends_on_a_summary_naming_what_it_never_reached(tmp_path, g
     assert "src/feature.cpp:1" in r.stdout[r.stdout.index("FAIL: 1 hunk(s) survived"):]
     tail = r.stdout[r.stdout.rindex("=" * 68):]
     assert "1 hunk(s) UNEXAMINED: --max-minutes 0.1 reached" in tail, r.stdout
-    assert "Hunks SURVIVED above" in tail, r.stdout
+    assert "1 hunk(s) SURVIVED above" in tail, r.stdout
 
 
 # A baseline suite that takes 30s while the change is in place, noting each start.
@@ -396,6 +388,7 @@ exit 1
 """
 BASELINE_RECORD = Path("build/mutate-baseline-secs.json")
 WHOLE_KEY = "catch2 shards=1 ~[.]~[slow]"
+KEPT_SECS = 600   # longer than any --max-minutes these tests give
 
 
 def test_a_baseline_the_cap_cut_off_is_not_started_again_when_it_cannot_fit(tmp_path):
@@ -404,13 +397,15 @@ def test_a_baseline_the_cap_cut_off_is_not_started_again_when_it_cannot_fit(tmp_
     first = _mutate(work, "--base", "main", "--max-minutes", "0.05")
     assert first.returncode == 3, first.stdout
     assert "during the baseline" in first.stdout
-    kept = json.loads((work / BASELINE_RECORD).read_text())[WHOLE_KEY]["secs"]
-    assert kept >= 2, kept
+    record = json.loads((work / BASELINE_RECORD).read_text())
+    assert record[WHOLE_KEY]["secs"] > 0, record
+    # The kept time is however far the cut-off run got, which depends on host load.
+    # Fix it at a time no later cap can contain, so the rest does not.
+    record[WHOLE_KEY]["secs"] = KEPT_SECS
+    (work / BASELINE_RECORD).write_text(json.dumps(record))
     (work / ".mutant-suite-starts").unlink()
-    t0 = time.monotonic()
     again = _mutate(work, "--base", "main", "--max-minutes", "0.04")
     assert again.returncode == 3, again.stdout
-    assert time.monotonic() - t0 < 10, "a baseline known not to fit was started"
     assert not (work / ".mutant-suite-starts").exists(), again.stdout
     assert "baseline not started: the catch2 baseline for '~[.]~[slow]' took" in again.stdout
     assert "UNEXAMINED    src/feature.cpp:1" in again.stdout
@@ -420,7 +415,7 @@ def test_a_baseline_the_cap_cut_off_is_not_started_again_when_it_cannot_fit(tmp_
     roomy = _mutate(work, "--base", "main", "--no-record")
     assert roomy.returncode == 0, roomy.stdout
     entry = json.loads((work / BASELINE_RECORD).read_text())[WHOLE_KEY]
-    assert entry["secs"] < kept and not entry["refused"], entry
+    assert entry["secs"] < KEPT_SECS and not entry["refused"], entry
 
 
 def _seed_baseline(work, key=WHOLE_KEY, secs=99999):
@@ -477,9 +472,7 @@ def test_max_minutes_zero_is_no_cap_for_a_release_run(tmp_path):
     assert "VERDICT: CLEAN" in r.stdout
 
 
-# ---------------------------------------------------------------------------
 # A run whose parent exits
-# ---------------------------------------------------------------------------
 # The first mutant's build ends only once the run's parent is gone, so the parent
 # outlives the run's startup and dies before the first hunk finishes.
 ORPHANED_BUILD_MAKEFILE = """test-build:
@@ -518,9 +511,7 @@ def test_an_orphaned_run_stops_before_its_next_hunk(tmp_path):
     assert "NEW_TOO" in (work / "src" / "other.cpp").read_text()
 
 
-# ---------------------------------------------------------------------------
 # Declaration-only hunks in a real run
-# ---------------------------------------------------------------------------
 def test_declaration_only_hunks_are_reported_and_keep_the_run_clean(tmp_path):
     work = _fixture(tmp_path)
     (work / "include").mkdir()
@@ -552,9 +543,7 @@ def test_no_skip_declarations_mutates_them(tmp_path):
     assert "include/feature.h:" in r.stdout
 
 
-# ---------------------------------------------------------------------------
 # The proven-commit record
-# ---------------------------------------------------------------------------
 def _proven(work):
     r = subprocess.run(["git", "notes", "--ref", md.PROOF_REF, "list"], cwd=work,
                        text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
@@ -749,10 +738,8 @@ def test_a_tracked_child_does_not_start_with_stop_signals_blocked(tmp_path):
         assert not mask & (1 << (sig - 1)), out
 
 
-# ---------------------------------------------------------------------------
 # Shards fit the filter: a shard that matches no case judges nothing, so a
 # narrow --tests must not be split wider than the cases it selects.
-# ---------------------------------------------------------------------------
 @pytest.mark.parametrize('requested, matched, expected', [
     (8, 3, 3),
     (8, 50, 8),
@@ -787,10 +774,8 @@ def test_case_count_is_read_from_the_catch2_listing(tmp_path, footer, expected):
     assert md.count_catch2_cases(tmp_path, exe, '[tag]') == expected
 
 
-# ---------------------------------------------------------------------------
 # The job budget: every make the run starts is handed the jobserver it joined,
 # and a slot beside the run's own is a token taken from it.
-# ---------------------------------------------------------------------------
 @linux_only
 def test_a_child_is_handed_the_jobserver_descriptors(monkeypatch, tmp_path):
     r, w = os.pipe()
@@ -878,10 +863,8 @@ def test_a_waiting_worker_gives_up_when_the_run_stops():
         budget.take_base(lambda: time.monotonic() - t0 > 0.3)
 
 
-# ---------------------------------------------------------------------------
 # The C++ suite: small shards dispatched longest first, stopped at the first
 # detection, each timed against its own baseline.
-# ---------------------------------------------------------------------------
 def _shard_bin(tmp_path, body):
     exe = tmp_path / 'helix-tests'
     exe.write_text('#!/usr/bin/env bash\n'
@@ -1020,9 +1003,7 @@ def test_normal_priority_restores_the_thread_when_the_body_raises(monkeypatch):
     assert sched.state == (os.SCHED_IDLE, 19)
 
 
-# ---------------------------------------------------------------------------
 # A renamed file
-# ---------------------------------------------------------------------------
 # Long enough that the one-line edit keeps git's rename detection above 50%.
 RENAMED_BODY = "".join(f"int pad{i}() {{ return {i}; }}\n" for i in range(12))
 
@@ -1082,9 +1063,7 @@ def test_reverting_a_renamed_file_leaves_no_path_behind(tmp_path, route):
     assert _git(work, "status", "--porcelain", "--untracked-files=all") == status, out
 
 
-# ---------------------------------------------------------------------------
 # A path git quotes
-# ---------------------------------------------------------------------------
 # A space, a non-ASCII letter, a literal ` b/` and a double quote: the quote
 # makes git C-quote the name, and the space makes it end `---`/`+++` with a tab.
 ODD_PATH = 'src/odd b/na\u00efve "q".cpp'
@@ -1134,9 +1113,7 @@ def test_a_quoted_path_is_mutated_at_its_real_name_and_restored(tmp_path, change
     assert _git(work, "status", "--porcelain", "--untracked-files=all") == status, r.stdout
 
 
-# ---------------------------------------------------------------------------
 # Parallel workers
-# ---------------------------------------------------------------------------
 # Hunks f0..f5. The suite detects f0, f2 and f4 and ignores the others, and
 # records, for every run, its own directory and which files it found reverted
 # there: a worker's tree must hold exactly one mutant at a time, and the tree
@@ -1290,7 +1267,7 @@ def test_max_minutes_in_a_parallel_run_names_every_hunk_it_did_not_finish(tmp_pa
     t0 = time.monotonic()
     r = subprocess.run(
         [sys.executable, "scripts/mutate_diff.py", "--base", base, "--shards", "1",
-         "--workers", "2", "--max-minutes", "0.1", "--log", str(work / "mutate.log"),
+         "--workers", "2", "--max-minutes", "0.05", "--log", str(work / "mutate.log"),
          "--only", "src/f"],
         cwd=work, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
         timeout=120, env=PARALLEL_ENV)
@@ -1353,9 +1330,7 @@ def test_a_worker_copy_points_its_build_files_at_itself(tmp_path):
     assert (other / "precious").exists()
 
 
-# ---------------------------------------------------------------------------
 # Per-file filters, the merge-time cap, generated files
-# ---------------------------------------------------------------------------
 def test_tests_for_parses_glob_and_filter():
     assert md.parse_tests_for(["src/ui/*=[ui]", " ui_xml/x.xml = [x],[y] "]) == [
         ("src/ui/*", "[ui]"), ("ui_xml/x.xml", "[x],[y]")]
@@ -1376,7 +1351,7 @@ SOURCES = {
 
 
 def test_auto_filter_is_the_test_files_naming_the_stem_as_a_word():
-    filt = md.auto_tests_filter("src/utils/network_validation.cpp", SOURCES)
+    filt = md.auto_tests_filter("src/core/network_validation.cpp", SOURCES)
     assert filt == ("[#test_moonraker_connect_failure]~[.]~[slow],"
                     "[#test_network_validation]~[.]~[slow]")
 
@@ -1474,17 +1449,17 @@ def test_data_consumers_follow_the_map_globs():
     rows = md.parse_data_consumers(
         "# comment\n\n"
         "assets/config/gizmo_db.json\tsrc/gizmo_loader.cpp\tgizmo_db.json\n"
-        "assets/config/presets/*.json\tsrc/system/config.cpp\tpresets/\n"
+        "assets/config/presets/*.json\tsrc/settings/config.cpp\tpresets/\n"
         "assets/config/gizmo_db.json\tsrc/gizmo_rules.cpp\tgizmo_rules(\n")
     assert md.data_consumers("assets/config/gizmo_db.json", rows) \
         == ["src/gizmo_loader.cpp", "src/gizmo_rules.cpp"]
-    assert md.data_consumers("assets/config/presets/k1.json", rows) == ["src/system/config.cpp"]
+    assert md.data_consumers("assets/config/presets/k1.json", rows) == ["src/settings/config.cpp"]
     assert md.data_consumers("assets/config/other.json", rows) == []
 
 
 def test_a_row_naming_its_reach_replaces_the_sources_own():
     rows = md.parse_data_consumers(
-        "assets/config/presets/*.json\tsrc/system/config.cpp\t\"presets/\"\t"
+        "assets/config/presets/*.json\tsrc/settings/config.cpp\t\"presets/\"\t"
         "apply_preset_file, config/presets\n"
         "assets/config/presets/*.json\tsrc/other.cpp\tpresets\n")
     path = "assets/config/presets/k1.json"
@@ -1546,7 +1521,7 @@ def test_the_printer_database_reaches_the_tests_reading_it_through_code():
     # "config" / "presets") read it without naming the loader.
     ("assets/config/presets/ad5x.json",
      ("test_config_preset", "test_preset_database_links", "test_display_manager",
-      "test_display_metrics", "test_hardware_validator")),
+      "test_display_metrics")),
     ("assets/config/default_layout.json",
      ("test_default_layout", "test_default_layout_resolver", "test_panel_widget_live_default")),
 ])
@@ -1681,8 +1656,8 @@ def test_filter_for_reads_the_split_tu_it_is_given():
 
 
 def test_filter_for_prefers_explicit_then_auto_then_default():
-    tests_for = [("src/utils/*", "[explicit]")]
-    assert md.filter_for("src/utils/network_validation.cpp", tests_for, True, SOURCES,
+    tests_for = [("src/core/*", "[explicit]")]
+    assert md.filter_for("src/core/network_validation.cpp", tests_for, True, SOURCES,
                          "[all]")[0] == "[explicit]"
     assert md.filter_for("src/net/network_validation.cpp", tests_for, True, SOURCES,
                          "[all]")[0].startswith("[#test_")
@@ -1751,12 +1726,18 @@ def test_generated_output_is_not_mutated_as_code():
     assert md.classify("src/ui/ui_panel.cpp", False) == ("mutate", "cxx")
 
 
-@pytest.mark.parametrize("minutes", ["46", "0", "240"])
-def test_a_merge_time_run_over_the_cap_is_refused_without_release(minutes):
+@pytest.mark.parametrize("minutes", ["121", "0", "240"])
+def test_a_merge_time_run_over_the_ceiling_is_refused_without_release(minutes):
     p = subprocess.run([sys.executable, str(SCRIPTS_DIR / "mutate_diff.py"), "--list-only",
                         "--max-minutes", minutes], cwd=REPO_ROOT, capture_output=True, text=True)
     assert p.returncode == 2
     assert "--release" in p.stderr
+
+
+def test_the_merge_path_accepts_exactly_the_ceiling(tmp_path):
+    work, base = _two_hunk_fixture(tmp_path, FAST_MAKEFILE)
+    r = _mutate(work, "--list-only", "--max-minutes", "120", "--base", base)
+    assert r.returncode == 0, r.stdout
 
 
 def test_release_lifts_the_cap(tmp_path):
@@ -2350,10 +2331,41 @@ def test_a_surviving_group_makes_the_whole_run_fail(tmp_path):
     assert r.returncode == 1, r.stdout
     assert "exit 1  [oth]" in r.stdout
     assert "exit 0  [feat]" in r.stdout
+    verdict = r.stdout[r.stdout.rindex("VERDICT:"):]
+    assert verdict.startswith("VERDICT: SURVIVED - 1 hunk(s)"), verdict
+    assert "src/other.cpp:1" in verdict
+
+
+def test_survivors_in_two_groups_are_counted_together(tmp_path):
+    work, base = _two_hunk_fixture(tmp_path, FAST_MAKEFILE)
+    (work / "build" / "bin" / "helix-tests").write_text("#!/usr/bin/env bash\nexit 0\n")
+    r = _mutate(work, "--base", base, "--tests-for", "src/feature.cpp=[feat]",
+                "--tests-for", "src/other.cpp=[oth]")
+    assert r.returncode == 1, r.stdout
+    verdict = r.stdout[r.stdout.rindex("VERDICT:"):]
+    assert verdict.startswith("VERDICT: SURVIVED - 2 hunk(s)"), verdict
+
+
+def test_a_stale_survivor_file_is_not_counted_for_a_child_that_stops_early(tmp_path):
+    work, base = _two_hunk_fixture(tmp_path, FAST_MAKEFILE)
+    # Left by an earlier run killed before its parent read them.
+    for i in (1, 2):
+        (work / f"mutate.log.g{i}.survived").write_text("src/stale.cpp:1\n")
+    # Every group child exits 2 at startup, before it could clear its own file.
+    hook = tmp_path / "hook"
+    hook.mkdir()
+    (hook / "sitecustomize.py").write_text(
+        "import os, sys\nif '--group-child' in sys.argv:\n    os._exit(2)\n")
+    env = {**ENV, "PYTHONPATH": str(hook)}
+    r = _mutate(work, "--base", base, "--tests-for", "src/feature.cpp=[feat]",
+                "--tests-for", "src/other.cpp=[oth]", env=env)
+    assert r.returncode == 2, r.stdout
+    assert "exit 2  [feat]" in r.stdout and "exit 2  [oth]" in r.stdout, r.stdout
+    assert "SURVIVED" not in r.stdout, r.stdout
 
 
 @pytest.mark.parametrize("other_detected, code, says", [
-    (False, 1, "Hunks SURVIVED above"),
+    (False, 1, "1 hunk(s) SURVIVED above"),
     (True, 3, "Nothing survived"),
 ])
 def test_an_incomplete_group_run_tells_the_truth_about_survivors(
@@ -2391,9 +2403,7 @@ def test_a_group_child_killed_mid_mutant_has_its_file_put_back(tmp_path):
     assert r.returncode == 137, r.stdout
 
 
-# ---------------------------------------------------------------------------
 # Scripts run against the bats and pytest files that name them
-# ---------------------------------------------------------------------------
 def test_suite_paths_splits_a_comma_list_and_drops_blanks():
     assert md.suite_paths("tests/shell/a.bats, tests/shell/b.bats,") == [
         "tests/shell/a.bats", "tests/shell/b.bats"]
@@ -2504,9 +2514,7 @@ def test_each_script_runs_only_the_bats_file_that_names_it(tmp_path):
     assert ran.count("test_alpha") == 2 and ran.count("test_beta") == 2, ran
 
 
-# ---------------------------------------------------------------------------
 # Script cases red at baseline are set aside, not a reason to refuse
-# ---------------------------------------------------------------------------
 def test_failing_tests_names_bats_and_pytest_failures():
     bats = "ok 1 fine\nnot ok 2 needs a jobpool\nnot ok 3 skipped thing # TODO later\nok 4 x\n"
     assert md.failing_tests("bats", bats) == {"needs a jobpool", "skipped thing"}
@@ -2566,6 +2574,46 @@ def test_the_catch2_runner_turns_on_file_tags_for_a_file_tag_filter(tmp_path):
     assert "-#" in seen.read_text().split()
 
 
+ALL_SKIPPED = ("a case that skips on its data\n"
+               "tests/unit/test_a.cpp:9: SKIPPED:\nexplicitly with messages:\n  no art for this size\n"
+               "=" * 79 + "\n"
+               "test cases:  1 |  0 passed | 1 skipped\n"
+               "assertions:   0 |   0 passed\n")
+
+
+def test_a_catch2_run_whose_every_case_skipped_is_green():
+    # Catch2 exits 4 when every case a shard ran was skipped: it finished and
+    # reported, named no failure, and says what the same case says inside an
+    # unsharded run that passed.
+    assert md.suite_outcome('catch2', 4, ALL_SKIPPED, 'catch2 shard 29') == (md.GREEN, '')
+
+
+def test_exit_4_without_catch2s_summary_judged_nothing():
+    state, why = md.suite_outcome('catch2', 4, 'Killed\n', 'catch2 shard 29')
+    assert state == md.INCONCLUSIVE
+    assert 'exited 4' in why
+
+
+def test_a_catch2_run_that_ran_no_case_judged_nothing():
+    output = "No test cases matched '[#test_x]~[.]~[slow]'\n"
+    assert md.suite_outcome('catch2', 2, output, 'catch2 shard 3')[0] == md.INCONCLUSIVE
+
+
+def test_the_catch2_runner_reads_a_shard_of_skipped_cases_as_green(tmp_path):
+    exe = tmp_path / "helix-tests"
+    exe.write_text('#!/usr/bin/env bash\n'
+                   'case "$*" in\n'
+                   '  *"--shard-index 1")\n'
+                   '    echo "tests/unit/test_a.cpp:9: SKIPPED:"; echo "no art for this size"\n'
+                   '    echo "test cases:  1 |  0 passed | 1 skipped"; exit 4 ;;\n'
+                   'esac\n'
+                   'echo "All tests passed (3 assertions in 1 test case)"\n')
+    exe.chmod(0o755)
+    state, why, _ = md.run_catch2(tmp_path, exe, "[tag]", md.Catch2Plan(2, 1),
+                                  open(os.devnull, "w"))
+    assert state == md.GREEN, why
+
+
 @needs_bats
 def test_a_script_named_by_two_bats_files_runs_both(tmp_path):
     work = _fixture(tmp_path)
@@ -2617,9 +2665,7 @@ def test_a_pytest_case_red_at_baseline_is_deselected_and_the_rest_judge(tmp_path
     assert "VERDICT: CLEAN" in r.stdout
 
 
-# ---------------------------------------------------------------------------
 # A group child reports only its own files
-# ---------------------------------------------------------------------------
 def _group_fixture(tmp_path):
     work = _fixture(tmp_path)
     (work / "include").mkdir()
@@ -2733,9 +2779,342 @@ def test_auto_filter_adds_the_cases_elsewhere_of_a_tag_its_files_own():
 
 
 def test_printer_print_state_reaches_every_remap_restart_case():
-    # The session-wiring and retarget cases reach printer_print_state.cpp only
-    # through the PrinterState facade every test includes.
+    # The session-wiring case reaches printer_print_state.cpp only through the
+    # PrinterState facade. Whatever filter judges the file's mutants runs it:
+    # the whole --tests when too many test files name the file for a filter of
+    # its own, else a filter carrying its [remap-restart] tag.
     path = "src/printer/printer_print_state.cpp"
-    filt = md.auto_tests_filter(path, md._test_sources(REPO_ROOT),
-                                source_text=(REPO_ROOT / path).read_text())
-    assert "[remap-restart]~[.]~[slow]" in filt, filt
+    whole = "~[.]~[slow]"
+    filt, why = md.filter_for(path, [], True, md._test_sources(REPO_ROOT), whole,
+                              source_text=(REPO_ROOT / path).read_text())
+    assert (filt, why) == (whole, "--tests") or "[remap-restart]~[.]~[slow]" in filt, filt
+
+
+# The [slow] cases a filter leaves out
+@pytest.mark.parametrize("filt, companion", [
+    ("~[.]~[slow]", "~[.][slow]"),
+    ("[#test_a]~[.]~[slow],[tag]~[.]~[slow]", "[#test_a]~[.][slow],[tag]~[.][slow]"),
+    ("[#test_a]~[.]~[slow],[#test_b]", "[#test_a]~[.][slow]"),
+    ("[slow][tag]~[.]", ""),
+    ("[a]~[.]~[slow],[slow][tag]", "[a]~[.][slow]"),
+    ("[ams]", ""),
+    ("", ""),
+    (r"a name with 1-4\, or more~[.]~[slow],[#test_b]~[.]~[slow]",
+     r"a name with 1-4\, or more~[.][slow],[#test_b]~[.][slow]"),
+])
+def test_slow_companion_is_what_the_filter_left_out(filt, companion):
+    assert md.slow_companion(filt) == companion
+
+
+def test_every_filter_the_tool_builds_leaves_slow_cases_to_a_companion():
+    for filt in (md.auto_tests_filter("src/core/network_validation.cpp", SOURCES),
+                 md.auto_tests_filter("src/gizmo_bar.cpp", SPLIT_SOURCES,
+                                      source_text=SPLIT_TU)):
+        assert filt, "the fixture no longer reaches a filter"
+        assert "~[slow]" in filt and md.slow_companion(filt), filt
+
+
+# Green under any filter that leaves [slow] out, so the mutant reads as a
+# survivor there; under a filter that requires [slow] it fails without the
+# marker, in either file. Its listing answers {listing} cases for the slow
+# filter, 2 otherwise.
+SLOW_BLIND_SUITE = """#!/usr/bin/env bash
+is_slow=0
+case "$1" in *"[slow]"*) is_slow=1 ;; esac
+case "$1" in *"~[slow]"*) is_slow=0 ;; esac
+case " $* " in
+    *" --list-tests "*)
+        n=2
+        [ "$is_slow" = 1 ] && n={listing}
+        echo "$n matching test cases"
+        exit 0 ;;
+esac
+[ "$is_slow" = 1 ] || exit 0
+fail() {
+    echo "tests/unit/test_feature.cpp:40: FAILED:"
+    echo "assertions: 1 | 1 failed"
+    exit 1
+}
+grep -q NEW_BEHAVIOR src/feature.cpp || fail
+[ ! -e src/other.cpp ] || grep -q NEW_TOO src/other.cpp || fail
+exit 0
+"""
+
+
+def _slow_blind_fixture(tmp_path, listing="2"):
+    work = _fixture(tmp_path)
+    suite = work / "build" / "bin" / "helix-tests"
+    suite.write_text(SLOW_BLIND_SUITE.replace("{listing}", listing))
+    return work
+
+
+def test_a_mutant_only_slow_cases_detect_reads_killed(tmp_path):
+    work = _slow_blind_fixture(tmp_path)
+    r = _mutate(work, "--no-record")
+    assert r.returncode == 0, r.stdout
+    assert re.search(r"killed\s+src/feature\.cpp:1", r.stdout), r.stdout
+    assert "[only [slow] cases detected it]" in r.stdout
+    assert "SURVIVED" not in r.stdout
+
+
+@linux_only
+def test_a_pool_mutant_only_slow_cases_detect_reads_killed(tmp_path):
+    work, base = _two_hunk_fixture(tmp_path, FAST_MAKEFILE)
+    suite = work / "build" / "bin" / "helix-tests"
+    suite.write_text(SLOW_BLIND_SUITE.replace("{listing}", "2"))
+    r = _pool(work, "--base", base, "--no-record")
+    assert r.returncode == 0, r.stdout
+    assert len(re.findall(r"killed\s+src/\w+\.cpp:1", r.stdout)) == 2, r.stdout
+    assert r.stdout.count("[only [slow] cases detected it]") == 2, r.stdout
+    assert "SURVIVED" not in r.stdout
+
+
+def test_a_filter_that_keeps_slow_cases_asks_nothing_more(tmp_path):
+    work = _slow_blind_fixture(tmp_path)
+    r = _mutate(work, "--no-record", "--tests", "[feat]")
+    assert r.returncode == 1, r.stdout
+    assert "SURVIVED" in r.stdout
+    assert "[slow]" not in r.stdout
+
+
+def test_a_slow_companion_matching_no_case_asks_nothing_and_changes_no_verdict(tmp_path):
+    # The filter's files hold no [slow] case: no failure to report.
+    work = _slow_blind_fixture(tmp_path, listing="0")
+    r = _mutate(work, "--no-record")
+    assert r.returncode == 1, r.stdout
+    assert "[slow] cases not judged" not in r.stdout, r.stdout
+    assert "matches no test case" not in r.stdout, r.stdout
+    assert re.search(r"SURVIVED\s+src/feature\.cpp:1", r.stdout), r.stdout
+
+
+@linux_only
+def test_a_pool_slow_companion_matching_no_case_is_no_failure(tmp_path):
+    work, base = _two_hunk_fixture(tmp_path, FAST_MAKEFILE)
+    suite = work / "build" / "bin" / "helix-tests"
+    suite.write_text(SLOW_BLIND_SUITE.replace("{listing}", "0"))
+    r = _pool(work, "--base", base, "--no-record")
+    assert "FAIL for" not in r.stdout, r.stdout
+    assert "matches no test case" not in r.stdout, r.stdout
+    assert len(re.findall(r"SURVIVED\s+src/\w+\.cpp:1", r.stdout)) == 2, r.stdout
+
+
+def test_a_filter_asked_for_that_matches_no_case_is_still_refused(tmp_path):
+    work = _slow_blind_fixture(tmp_path, listing="0")
+    r = _mutate(work, "--no-record", "--tests", "[slow]")
+    assert r.returncode != 0, r.stdout
+    assert "matches no test case" in r.stdout, r.stdout
+
+
+# A run is sized to its change and its measured build
+
+RUN_COST_RECORD = Path("build/mutate-run-cost.json")
+DEFAULT_KEY = ("~[.]~[slow]", "", "")
+
+
+def _entry(secs, at=1000.0, workers=2):
+    return {"secs": secs, "at": at, "workers": workers}
+
+
+def _record(setup=None, kinds=None):
+    return {"setup": setup, "kinds": kinds or {}}
+
+
+def test_a_hunk_costs_like_the_suites_and_filter_that_judge_it():
+    kind = lambda suites, key: md.hunk_kind(suites, key, DEFAULT_KEY)  # noqa: E731
+    assert kind(("catch2",), ("[feat]", "", "")) == "catch2-filtered"
+    assert kind(("catch2",), DEFAULT_KEY) == "catch2-whole"
+    assert kind(("bats", "pytest"), (DEFAULT_KEY[0], "tests/shell/a.bats", "")) == "bats"
+    assert kind(("bats", "pytest"), (DEFAULT_KEY[0], "", "tests/python/test_a.py")) == "pytest"
+    assert kind(("bats", "pytest"), (DEFAULT_KEY[0], "", "")) == "bats+pytest"
+    assert kind(("bats", "pytest"), (DEFAULT_KEY[0], "a.bats", "test_a.py")) == "bats+pytest"
+
+
+def test_a_projection_is_setup_baselines_and_each_kind_shared_among_the_workers():
+    record = _record(_entry(600, at=5000), {"catch2-filtered": _entry(120, at=2000),
+                                            "bats": _entry(30, at=4000)})
+    counts = {"catch2-filtered": 6, "bats": 4}
+    # 600 setup + 6 x 120 / 2 + 4 x 30 / 2 = 1020s
+    assert md.project_run(record, counts, 2)["total"] == 1020
+    p = md.project_run(record, counts, 2, baseline_secs=120)
+    assert p["total"] == 1140 and p["oldest"] == 2000
+    assert md.format_projection(p, 2, now=2000 + 3 * 3600) == (
+        "projection: ~19m (setup ~10m + baselines ~2m + 4 bats x 30s + "
+        "6 catch2-filtered x 120s, over 2 workers; measured 3h ago)")
+
+
+def test_a_kind_with_no_recorded_cost_is_named_and_adds_nothing():
+    record = _record(_entry(600), {"bats": _entry(30)})
+    p = md.project_run(record, {"bats": 4, "pytest": 2}, 2)
+    assert p["total"] == 660 and p["unmeasured"] == {"pytest": 2}
+    text = md.format_projection(p, 2, now=1000.0)
+    assert text.startswith("projection: ~11m at least (")
+    assert text.endswith("; no cost recorded yet for pytest (2 hunk(s))")
+
+
+def test_a_run_is_refused_only_when_every_kind_in_it_has_a_cost_and_the_total_is_over():
+    covered = _record(_entry(600), {"catch2-whole": _entry(7200)})
+    over = md.project_run(covered, {"catch2-whole": 1}, 1)            # 7800s
+    assert "over the 120-minute ceiling" in md.start_refusal(over, 1, 120)
+    for flag in ("--only", "--tests-for", "--ignore-projection", "--release"):
+        assert flag in md.start_refusal(over, 1, 120)
+    assert md.start_refusal(md.project_run(covered, {"catch2-whole": 1, "bats": 3}, 1), 1, 120) == ""
+    assert md.start_refusal(md.project_run(covered, {"catch2-whole": 1}, 4), 4, 240) == ""
+    assert md.start_refusal(md.project_run(_record(_entry(7200)), {}, 1), 1, 120) == ""
+
+
+def test_a_projection_just_over_the_ceiling_never_reads_as_the_ceiling():
+    p = md.project_run(_record(_entry(7200.6)), {}, 1)
+    assert md.projection_minutes(p) == 121
+    assert "~121m" in md.start_refusal(p, 1, 120)
+    assert md.projection_minutes(md.project_run(_record(_entry(7200)), {}, 1)) == 120
+
+
+def test_the_run_cost_record_keeps_each_entry_with_when_and_how_many_workers(tmp_path):
+    (tmp_path / "build").mkdir()
+    assert md.read_run_cost(tmp_path) == {"setup": None, "kinds": {}}
+    md.write_run_cost(tmp_path, 3, setup_secs=120.04, kind_secs={"bats": 30.0}, now=500.0)
+    assert md.read_run_cost(tmp_path) == {
+        "setup": _entry(120.0, 500.0, 3), "kinds": {"bats": _entry(30.0, 500.0, 3)}}
+    md.write_run_cost(tmp_path, 1, kind_secs={"pytest": 9.0}, now=900.0)
+    kept = md.read_run_cost(tmp_path)
+    assert kept["setup"] == _entry(120.0, 500.0, 3)
+    assert kept["kinds"] == {"bats": _entry(30.0, 500.0, 3), "pytest": _entry(9.0, 900.0, 1)}
+    assert not (tmp_path / "build" / "mutate-run-cost.json.tmp").exists()
+
+
+def test_a_setup_measured_as_a_lower_bound_never_lowers_the_kept_one(tmp_path):
+    (tmp_path / "build").mkdir()
+    md.write_run_cost(tmp_path, 1, setup_secs=900.0, now=1.0)
+    md.write_run_cost(tmp_path, 1, setup_secs=40.0, at_least=True, now=2.0)
+    assert md.read_run_cost(tmp_path)["setup"]["secs"] == 900.0
+    md.write_run_cost(tmp_path, 1, setup_secs=2000.0, at_least=True, now=3.0)
+    assert md.read_run_cost(tmp_path)["setup"] == _entry(2000.0, 3.0, 1)
+    md.write_run_cost(tmp_path, 1, setup_secs=40.0, now=4.0)      # a finished run replaces it
+    assert md.read_run_cost(tmp_path)["setup"]["secs"] == 40.0
+
+
+def test_a_kinds_pace_is_its_own_median_then_the_kept_cost_then_the_overall_median():
+    kept = _record(None, {"bats": _entry(33.0)})
+    samples = {"catch2-whole": [10.0, 30.0, 20.0], "pytest": [99.0]}
+    assert md.pace_cost("catch2-whole", samples, kept, 5.0) == 20.0
+    assert md.pace_cost("bats", samples, kept, 5.0) == 33.0
+    assert md.pace_cost("pytest", samples, kept, 5.0) == 5.0
+    assert md.pace_cost("other", samples, kept, 5.0) == 5.0
+
+
+def test_the_hunks_a_cap_leaves_out_follow_the_measured_pace():
+    # 600s of room at 120s a hunk per worker, 2 workers: 10 of the 20 fit
+    assert md.hunks_left_at_cap(3000, 20, 120, 2, 3600) == 10
+    assert md.hunks_left_at_cap(0, 20, 120, 2, 3600) == 0
+    assert md.hunks_left_at_cap(4000, 5, 120, 2, 3600) == 5
+
+
+def test_a_median_is_trusted_after_two_hunks_a_worker_and_never_under_four():
+    assert [md.trusted_hunk_count(w) for w in (1, 2, 3, 6)] == [4, 4, 6, 12]
+
+
+def test_an_age_reads_in_the_largest_whole_unit():
+    assert [md.format_age(s) for s in (90, 7200, 3 * 86400)] == ["2m", "2h", "3d"]
+
+
+def _seed_run_cost(work, setup=None, kinds=None):
+    (work / RUN_COST_RECORD).write_text(json.dumps({
+        "setup": setup, "kinds": kinds or {}}))
+
+
+def _kept(work):
+    return json.loads((work / RUN_COST_RECORD).read_text())
+
+
+def test_a_run_whose_projection_passes_the_ceiling_is_refused_before_it_builds(tmp_path):
+    work = _fixture(tmp_path)
+    _seed_run_cost(work, _entry(600), {"catch2-whole": _entry(7200)})   # 130m
+    r = _mutate(work, "--base", "main", "--no-record")
+    assert r.returncode == 2, r.stdout
+    assert "projection: ~130m (setup ~10m + 1 catch2-whole x 7200s, over 1 workers; measured" in r.stdout
+    assert "--ignore-projection" in r.stdout and "--only" in r.stdout
+    assert "baseline: build" not in r.stdout
+
+
+def test_ignoring_the_projection_runs_it_under_the_cap(tmp_path):
+    work = _fixture(tmp_path)
+    _seed_run_cost(work, _entry(600), {"catch2-whole": _entry(7200)})
+    r = _mutate(work, "--base", "main", "--no-record", "--ignore-projection")
+    assert r.returncode == 0, r.stdout
+    assert "projection: ~130m" in r.stdout
+    assert "past --max-minutes 120" in r.stdout
+
+
+def test_a_release_run_is_not_refused_for_its_projection(tmp_path):
+    work = _fixture(tmp_path)
+    _seed_run_cost(work, _entry(600), {"catch2-whole": _entry(7200)})
+    r = _mutate(work, "--base", "main", "--no-record", "--release", "--max-minutes", "0")
+    assert r.returncode == 0, r.stdout
+    assert "projection: ~130m" in r.stdout
+
+
+def test_a_record_that_misses_a_kind_in_the_run_projects_in_part_and_runs(tmp_path):
+    work = _fixture(tmp_path)
+    _seed_run_cost(work, _entry(600), {"bats": _entry(99999)})
+    r = _mutate(work, "--base", "main", "--no-record")
+    assert r.returncode == 0, r.stdout
+    assert "projection: ~10m at least" in r.stdout
+    assert "no cost recorded yet for catch2-whole (1 hunk(s))" in r.stdout
+
+
+def test_a_run_with_no_record_says_so_and_runs(tmp_path):
+    work = _fixture(tmp_path)
+    r = _mutate(work, "--base", "main", "--no-record")
+    assert r.returncode == 0, r.stdout
+    assert "projection: none yet" in r.stdout
+
+
+def test_a_projection_past_the_runs_own_cap_but_under_the_ceiling_warns_once(tmp_path):
+    work = _fixture(tmp_path)
+    _seed_run_cost(work, _entry(0), {"catch2-whole": _entry(3000)})     # 50m
+    r = _mutate(work, "--base", "main", "--no-record", "--max-minutes", "30")
+    assert r.returncode == 0, r.stdout
+    assert r.stdout.count("warning: the projection (~50m) is past --max-minutes 30") == 1
+    quiet = _mutate(work, "--base", "main", "--no-record", "--max-minutes", "60")
+    assert "warning: the projection" not in quiet.stdout
+
+
+def test_a_run_keeps_its_setup_and_a_kind_only_once_two_hunks_of_it_were_judged(tmp_path):
+    work = _fixture(tmp_path)
+    r = _mutate(work, "--base", "main", "--no-record")
+    assert r.returncode == 0, r.stdout
+    kept = _kept(work)
+    assert 0 <= kept["setup"]["secs"] < 60 and kept["setup"]["workers"] == 1, kept
+    assert kept["kinds"] == {}, kept         # one judged hunk is under the two needed
+
+
+@linux_only
+def test_two_judged_hunks_of_a_kind_are_kept_as_that_kinds_cost(tmp_path):
+    work, base = _two_hunk_fixture(tmp_path, FAST_MAKEFILE)
+    r = _pool(work, "--base", base, "--tests-for", "src/*=[feat]", "--no-record")
+    assert "2 hunk(s) mutated" in r.stdout, r.stdout     # one is killed, one survives: both judged
+    kept = _kept(work)
+    assert list(kept["kinds"]) == ["catch2-filtered"], kept
+    assert 0 < kept["kinds"]["catch2-filtered"]["secs"] < 60 and kept["kinds"]["catch2-filtered"]["workers"] == 2
+
+
+@linux_only
+def test_hunks_whose_baseline_was_refused_never_enter_the_kept_cost(tmp_path):
+    work, base = _two_hunk_fixture(tmp_path, FAST_MAKEFILE)
+    _seed_baseline(work, key="catch2 shards=1 [feat]")
+    r = _pool(work, "--base", base, "--tests-for", "src/*=[feat]", "--no-record")
+    assert r.returncode == 3, r.stdout
+    assert len(re.findall("INCONCLUSIVE  <--", r.stdout)) == 2, r.stdout
+    assert _kept(work)["kinds"] == {}
+
+
+def test_a_run_cut_off_in_its_baseline_keeps_its_setup_as_a_lower_bound(tmp_path):
+    work = _fixture(tmp_path)
+    (work / "build" / "bin" / "helix-tests").write_text(SLOW_BASELINE_SUITE)
+    first = _mutate(work, "--base", "main", "--max-minutes", "0.05")
+    assert first.returncode == 3 and "during the baseline" in first.stdout, first.stdout
+    assert _kept(work)["setup"]["secs"] > 0
+    _seed_run_cost(work, _entry(9999.0))
+    again = _mutate(work, "--base", "main", "--max-minutes", "0.05")
+    assert again.returncode == 3, again.stdout
+    assert _kept(work)["setup"]["secs"] == 9999.0

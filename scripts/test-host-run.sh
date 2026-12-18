@@ -13,6 +13,7 @@
 #   scripts/test-host-run.sh exec -- bash ./x.sh          # any command in the synced mirror
 #   scripts/test-host-run.sh exec --build -- ./build/bin/helix-tests --list-tags  # after make test
 #   scripts/test-host-run.sh sweep                       # make unit-sweep, sharded
+#   scripts/test-host-run.sh gate-unit GATE_CI_NPROCS=8   # land-gate's C++ lane: make gate-unit
 #   scripts/test-host-run.sh asan-app help-qr --repeat 50  # the APP under ASAN
 #   scripts/test-host-run.sh tsan-app help-qr --repeat 50  # the APP under TSan
 #   scripts/test-host-run.sh plugin-host --layouts plain   # HelixPrint plugin matrix
@@ -30,12 +31,14 @@
 # script exits only once nothing of the job is left running in the container:
 # every process of a job carries HELIX_TEST_JOB=<its id> in its environment,
 # and the stop sends each one TERM, then KILL after HELIX_TEST_KILL_GRACE_SECS
-# (15). docker exec never stops what it started when its own client dies, so
-# killing the ssh, the docker client or the host-side wrapper alone leaves the
-# build running in the container. A pooled build that outlives its wrapper is
-# also invisible to jobpool, whose leak repair then refills the pool every few
-# seconds while the orphan keeps taking tokens, so it runs many times the
-# pool's size at once.
+# (15). A make gets its TERM only once nothing of the job is its child any
+# more: a second TERM kills make before it returns its pool tokens
+# (job_kill_snippet). docker exec never stops what it started when its own
+# client dies, so killing the ssh, the docker client or the host-side wrapper
+# alone leaves the build running in the container. A pooled build that
+# outlives its wrapper is also invisible to jobpool, whose leak repair then
+# refills the pool every few seconds while the orphan keeps taking tokens, so
+# it runs many times the pool's size at once.
 #
 # A run killed outright (SIGKILL) cannot stop its job, so a watchdog on the test
 # host does: the run pings its job's log follow every few seconds, and when the
@@ -58,8 +61,11 @@
 # A whole-suite C++ verdict comes from sweep, which shards the way CI and the
 # local gate do. test with no tag runs the suite in one process, where
 # cross-test contamination fails cases no branch touched, so it is not a gate.
-# bats is not run here: the container is root with no shellcheck, so the shell
-# suite fails on its environment; run `make test-shell` locally instead.
+# bats is not run here, and exec refuses it: the container is root (a
+# read-only directory is writable), its mirror has no .git, and it has no GNU
+# parallel or shellcheck, so the shell suite fails on its environment. Run
+# `make test-shell` locally, or on helix-dev (docker/Dockerfile.dev), which is
+# built for it.
 #
 # Why these two in particular:
 #
@@ -111,8 +117,12 @@
 # before it starts, and refuses after an hour over it. The ceiling is four
 # fifths of the host's logical CPUs (57 on a 72-thread host), which leaves the
 # rest for whoever else uses it; at the full count a run starts on a host that
-# is already saturated. HELIX_TEST_MAX_LOAD names another ceiling, or 0 for no
-# wait. A host whose load cannot be read does not hold a run back.
+# is already saturated. A host whose jobpool daemon is running shares its CPUs
+# among the builds itself, so there a full pool reads as a high load, and the
+# default ceiling would hold back whichever run arrived last until the others
+# had drained it: with no ceiling named, such a run does not wait.
+# HELIX_TEST_MAX_LOAD names another ceiling, which holds beside a pool too, or
+# 0 for no wait. A host whose load cannot be read does not hold a run back.
 #
 # The patched submodules are mirrored as they are on disk, patches applied,
 # not pristine: `make reapply-patches` resets them with git, which a mirror
@@ -133,6 +143,8 @@ fi
 
 # shellcheck source-path=SCRIPTDIR source=lib/build_hosts.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib/build_hosts.sh"
+# The stopping rule job_kill_snippet ships into the container.
+STOP_PROCS_LIB="$(dirname "${BASH_SOURCE[0]}")/lib/stop_procs.sh"
 # shellcheck source-path=SCRIPTDIR source=lib/ccache_shared.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib/ccache_shared.sh"
 
@@ -239,6 +251,18 @@ JOBPOOL_BIN="${HELIX_TEST_JOBPOOL:-\$HOME/.local/bin/jobpool}"   # the host's $H
 # force. No single quote: it is spliced into a single-quoted remote command.
 YIELD_PRIORITY='_unlowered=""; chrt -i -p 0 $$ >/dev/null 2>&1 || _unlowered="$_unlowered chrt"; renice -n 19 -p $$ >/dev/null 2>&1 || _unlowered="$_unlowered renice"; ionice -c 3 -p $$ >/dev/null 2>&1 || _unlowered="$_unlowered ionice"; [ -z "$_unlowered" ] || echo "→ could not lower this background job with:$_unlowered; it competes with gates more than it should"; '
 YIELD=0
+
+# Gates outrank every other run on the test host. A run that is not part of a
+# gate (a tag run, an exec, a sweep or sanitizer run by hand) lowers its
+# container shell to nice 19 before its command starts, and its compilers and
+# tests inherit that, so a gate's build and shards get the CPU when both want
+# it. land-gate.sh marks its own runs with HELIX_TEST_GATE=1. This is the one
+# switch: HELIX_TEST_GATE_PRIORITY=0 leaves every run at the container's own
+# priority. Raising a priority needs CAP_SYS_NICE, which the container lacks,
+# so the others step down rather than the gate stepping up. No single quote:
+# it is spliced into a single-quoted remote command.
+GATE_PRIORITY="${HELIX_TEST_GATE_PRIORITY:-1}"
+DEFER_TO_GATES='renice -n 19 -p $$ >/dev/null 2>&1 || echo "[$(date +%H:%M:%S)] test-host: renice refused, so this run competes with gates at its own priority"; '
 
 usage() { awk 'NR > 1 && /^set -euo/ { exit } NR > 1' "$0" | sed 's/^# \?//'; exit 2; }
 
@@ -363,7 +387,8 @@ SNIPPET
 
 # Everything that changes the mirror before the sync, under the tree lock: the
 # orphan wait, then the delete of what the last sync sent and this one will not,
-# then the new list replaces the old. Stale paths go before rsync runs so a path
+# and of any directory that leaves empty, then the new list replaces the old.
+# Stale paths go before rsync runs so a path
 # that changed kind (file to directory) is free for it. One that is already a
 # directory (a sync interrupted mid-way) fails its rm and is left for rsync's
 # --force. Interrupted anywhere, the list on the test host still names every file a sync
@@ -386,7 +411,22 @@ if [ -d build ] && [ ! -e $HEAD_FILE ] && [ -f $MANIFEST ]; then
     sudo -n xargs -0 -r touch -c -h -- < $MANIFEST || true
 fi
 if [ -f $MANIFEST ]; then
-    comm -z -23 <(sort -z $MANIFEST) <(sort -z $MANIFEST.new) | sudo -n xargs -0 -r rm -f -- || true
+    # What the last sync sent and this one will not goes. So does a directory
+    # that held nothing else, and the one above it, up to the first that still
+    # holds something: no sync brings an empty directory back. The list sits
+    # outside the mirror: the container owns that, and this shell is the
+    # ssh user's, which writes there through sudo or not at all.
+    stale=\$(mktemp "${TMPDIR:-/tmp}/helix-mirror-stale.XXXXXX")
+    trap 'rm -f "\$stale"' EXIT
+    comm -z -23 <(sort -z $MANIFEST) <(sort -z $MANIFEST.new) > "\$stale"
+    sudo -n xargs -0 -r rm -f -- < "\$stale" || true
+    while IFS= read -r -d '' p; do
+        case \$p in */*) ;; *) continue ;; esac
+        d=\${p%/*}
+        while [ "\$d" != . ] && sudo -n rmdir -- "\$d" 2>/dev/null; do d=\${d%/*}; done
+    done < "\$stale"
+    rm -f "\$stale"
+    trap - EXIT
 fi
 sudo -n mv $MANIFEST.new $MANIFEST
 REMOTE
@@ -470,15 +510,29 @@ seed_copy() { # <src> <dst> <src in the container> <dst in the container>
     # The copy's age is now, not the source's last run, for a prune that
     # meets it mid-copy or once it is in place.
     touch -c -- "$tmp/.helix-mirror-files" "$tmp/.git/index"
-    re=$(printf '%s' "$3" | sed 's/[][\.*^$#]/\\&/g')
+    # One python3 process rewrites every file that names the source's path
+    # (a mirror has about 10,000), so the cost is reading them, not starting
+    # a process per file. Each keeps its modification time to the nanosecond.
     {
         [ ! -d "$tmp/build" ] || grep -rIlZF -- "$3" "$tmp/build" || true
         [ ! -f "$tmp/compile_commands.json" ] || printf '%s\0' "$tmp/compile_commands.json"
-    } | while IFS= read -r -d '' f; do
-        t=$(stat -c %y -- "$f")
-        sed -i "s#$re\([^A-Za-z0-9._+-]\|\$\)#$4\1#g" -- "$f"
-        touch -d "$t" -- "$f"
-    done
+    } | python3 -c '
+import os, re, sys
+src, dst = (os.fsencode(a) for a in sys.argv[1:3])
+path_end = re.compile(re.escape(src) + rb"(?=[^A-Za-z0-9._+-]|$)", re.M)
+for p in sys.stdin.buffer.read().split(b"\0"):
+    if not p:
+        continue
+    st = os.stat(p)
+    with open(p, "rb") as f:
+        old = f.read()
+    new = path_end.sub(lambda m: dst, old)
+    if new != old:
+        with open(p, "r+b") as f:
+            f.write(new)
+            f.truncate()
+    os.utime(p, ns=(st.st_atime_ns, st.st_mtime_ns))
+' "$3" "$4"
     mv -T -- "$tmp" "$2"
 }
 SNIPPET
@@ -642,6 +696,9 @@ clone_mutate_checkout() {
 # fails after <grace> + 10 seconds naming the survivors. A zombie has no
 # environment and no cwd, so it never counts. No single quote: the container
 # half is itself single-quoted.
+#
+# The stopping rule, a make TERM'd only once it has no child left, is
+# scripts/lib/stop_procs.sh, which land-gate.sh's stop_lanes shares.
 job_kill_snippet() {
     cat <<'SNIPPET'
 # An empty <dir> matches by tag alone.
@@ -653,17 +710,11 @@ pids() {
       [ -z "$dir" ] || find /proc/[0-9]*/cwd -maxdepth 0 \( -lname "$dir" -o -lname "$dir/*" -o -lname "$w*" \) 2>/dev/null | cut -d/ -f3
     } | sort -un
 }
-sent=" " t=0 n=0
-while p=$(pids) && [ -n "$p" ]; do
-    for i in $p; do
-        if [ "$t" -ge "$grace" ]; then kill -KILL "$i" 2>/dev/null
-        else case "$sent" in *" $i "*) ;; *) kill -TERM "$i" 2>/dev/null; sent="$sent$i "; n=$((n + 1)) ;; esac
-        fi
-    done
-    if [ "$t" -ge $((grace + 10)) ]; then echo "✗ still running in the container after ${t}s:" $p >&2; exit 1; fi
-    sleep 1; t=$((t + 1))
-done
-[ "$n" -eq 0 ] || echo "→ stopped $n process(es) of $tag in the container"
+SNIPPET
+    cat "$STOP_PROCS_LIB"
+    cat <<'SNIPPET'
+stop_procs "$grace" || exit 1
+[ "$stop_procs_stopped" -eq 0 ] || echo "→ stopped $stop_procs_stopped process(es) of $tag in the container"
 ' helix-job-kill "$2" "$3" "$4"
 }
 SNIPPET
@@ -738,6 +789,9 @@ SNIPPET
 # the holder is a remote shell that waits for its stdin to close, which happens
 # when this process ends, however it ends. The lock has to cover the sync and
 # the job both, and they are two connections, so neither can hold it alone.
+# The holder's connection stays bash's own coproc: its pipes are not handed to
+# any command this script starts, so the holder sees this script's end and
+# nothing that outlives it.
 # The holder is also what starts the job (run_detached), and the job inherits
 # its lock descriptor: a link that drops kills the holder, but the tree stays
 # locked until the job itself has finished.
@@ -750,15 +804,21 @@ SNIPPET
 # link for hours, and the old attempt must not keep this run's tree locked
 # from the new one, nor take it a second time.
 # A host that never answered at all is not retried.
+# lock_in and lock_out are the holder connection's descriptors in this shell, from
+# the lock being taken to the script's end: run_detached's job line and the read
+# of its STARTED go through them.
+lock_in=""
+lock_out=""
+
 take_lock() { # <lock file name> <what it guards> <holder note>
-    local attempt=0 connected=0 down_since="" line rc pid
+    local attempt=0 connected=0 down_since="" line rc pid lock_script
     while :; do
         attempt=$((attempt + 1))
-        coproc LOCKER { ssh "${SSH_OPTS[@]}" "$HOST" bash -s 2>&1; }
-        pid=$LOCKER_PID
+        # Built before the connection exists: its snippets run commands, and bash
+        # reaps a coproc only while waiting for a command.
         # hold is defined before it is called on the script's last line, so bash
         # has read the whole script by then and its read gets the JOB line.
-        cat >&"${LOCKER[1]}" <<LOCK
+        lock_script=$(cat <<LOCK
 set -eu
 mkdir -p "$JOB_DIR"
 ATTEMPT="$JOB_DIR/attempt"
@@ -814,7 +874,26 @@ hold() {
 }
 hold
 LOCK
-        while IFS= read -r line <&"${LOCKER[0]}"; do
+        )
+        coproc LOCKER { ssh "${SSH_OPTS[@]}" "$HOST" bash -s 2>&1; }
+        pid=${LOCKER_PID-}
+        lock_in=${LOCKER[0]:-} lock_out=${LOCKER[1]:-}
+        if [ -z "$pid" ] || [ -z "$lock_in" ] || [ -z "$lock_out" ]; then
+            echo "✗ could not take the $2 lock on $HOST: the connection was lost as it opened" >&2
+            return 1
+        fi
+        # Bash reaps a coproc, closing its pipes and dropping its array, while a
+        # command makes it wait. One that dies as soon as it locks must still be
+        # unreaped when its LOCKED is read, so from here to that read nothing but
+        # builtins run. A builtin that blocks comes back with it reaped, so the
+        # read goes through the numbers taken now: closed, they end the loop like
+        # EOF, and nothing reads the array again.
+        # SIGPIPE is held off for the write: a connection already gone must not
+        # end the runner, and the read reports the lock that could not be taken.
+        trap '' PIPE
+        printf '%s\n' "$lock_script" >&"$lock_out" || true
+        trap - PIPE
+        while IFS= read -r line 2>/dev/null <&"$lock_in"; do
             [ "$line" = LOCKED ] && return 0
             printf '%s\n' "$line"
             connected=1
@@ -858,17 +937,18 @@ client_pings() {
 }
 
 run_detached() {
-    local copy="${TMPDIR:-/tmp}/test-host-follow.$$" got rc status down_since="" phase=follow line
-    # bash unsets a coproc's array once it exits, and the connection holding the
-    # lock can drop at any moment after LOCKED.
-    if [ -z "${LOCKER[1]-}" ]; then
-        echo "✗ could not start the job on $HOST: the connection holding the lock is gone" >&2
-        return 255
-    fi
-    local lock_in=${LOCKER[0]} lock_out=${LOCKER[1]}
-    printf 'JOB %s\n' "$(base64 | tr -d '\n')" >&"$lock_out"
+    local copy="${TMPDIR:-/tmp}/test-host-follow.$$" got rc status down_since="" phase=follow line job
+    # Built before the connection is written to: it runs commands.
+    job=$(base64 | tr -d '\n')
+    # The connection can drop at any moment after LOCKED. Unreaped, a write into
+    # its pipe would end this script by SIGPIPE; reaped, its descriptors are
+    # closed. SIGPIPE is held off and the write's error left unsaid: the read
+    # below says whether the job started.
+    trap '' PIPE
+    { printf 'JOB %s\n' "$job" >&"$lock_out"; } 2>/dev/null || true
+    trap - PIPE
     while :; do
-        if ! IFS= read -r line <&"$lock_in"; then
+        if ! IFS= read -r line 2>/dev/null <&"$lock_in"; then
             echo "✗ could not start the job on $HOST" >&2
             return 255
         fi
@@ -997,6 +1077,19 @@ default_load_ceiling() { # <cpus>
     echo $(( c > 0 ? c : 1 ))
 }
 
+# Prints the target of the host's jobpool when its daemon is running, nothing
+# when there is none to join. The heredoc runs on the host, so JOBPOOL_BIN
+# expands there.
+host_pool_target() {
+    local out
+    # shellcheck disable=SC2087 # JOBPOOL_BIN is a local setting, expanded on the host.
+    out=$(ssh "${SSH_OPTS[@]}" "$HOST" bash -se 2>/dev/null <<REMOTE
+[ -x "$JOBPOOL_BIN" ] && "$JOBPOOL_BIN" status --json 2>/dev/null | sed -n 's/.*"running":true.*"target":\([0-9]*\).*/\1/p'
+REMOTE
+    ) || return 0
+    if [ -n "$out" ]; then echo "$out"; fi
+}
+
 # Prints "<one-minute load, whole part> <ceiling>" for the test host, or nothing
 # when either cannot be read.
 host_load() {
@@ -1023,7 +1116,14 @@ REMOTE
 # the start and every ten polls so a long wait still shows in the log.
 wait_for_load() {
     [ "$MAX_LOAD" = 0 ] && return 0
-    local reading load ceiling waited=0 polls=0
+    local reading load ceiling waited=0 polls=0 pool_target
+    if [ -z "$MAX_LOAD" ]; then
+        pool_target=$(host_pool_target)
+        if [ -n "$pool_target" ]; then
+            echo "→ jobpool running on $HOST (target $pool_target): it shares the CPUs among the builds, so this run does not wait for the load"
+            return 0
+        fi
+    fi
     while :; do
         reading=$(host_load)
         [ -n "$reading" ] || return 0
@@ -1165,6 +1265,12 @@ refuse_file_tag() {
 # $HELIX_J is resolved on the test host from the memory that is free when the job starts.
 # $HELIX_JFLAG is -j$HELIX_J, or empty when the container joins the host's jobpool:
 # make leaves an inherited jobserver when its command line has any -j.
+# The job's name on the test host: the directory holding its script, log and
+# status, and the HELIX_TEST_JOB every process of the job carries. It is known
+# before the command is built, because a sanitizer job's report file is named
+# after it.
+JOB_TAG="$LOCK_PREFIX.job-$LABEL.$$"
+
 # shellcheck disable=SC2016  # $HELIX_J must reach the host unexpanded
 case "$WHAT" in
     # The mutate checkout is a standalone clone on a reflink filesystem, which
@@ -1182,20 +1288,25 @@ case "$WHAT" in
             # tuned per run (quarantine_size_mb keeps freed blocks poisoned, which
             # turns a recycled-memory SEGV into a heap-use-after-free report).
             # No tag is the nightly's own sharded run, leak ratchet included.
+            # The job writes its report to a file of its own: two sanitizer jobs
+            # at once in the container, one per tree, would read each other's
+            # verdict from one shared file.
+            SANITIZER_REPORT_FILE="/tmp/asan_output-$JOB_TAG.txt"
             if [ -z "$_tag" ]; then
-                CMD='make test-asan $HELIX_JFLAG '"$*"
+                CMD='make test-asan $HELIX_JFLAG ASAN_REPORT_FILE='"$SANITIZER_REPORT_FILE"' '"$*"
             else
-                CMD='make test-asan-one TEST="'"$_tag"'" $HELIX_JFLAG '"$*"
+                CMD='make test-asan-one TEST="'"$_tag"'" $HELIX_JFLAG ASAN_REPORT_FILE='"$SANITIZER_REPORT_FILE"' '"$*"
             fi
             GB_PER_JOB=1.5 ;;
     tsan)   _tag="${1:-}"; [ $# -gt 0 ] && shift
             refuse_file_tag tsan "$_tag"
-            # Same shape as asan: trailing args become make overrides, and no
-            # tag is the sharded full-suite run.
+            # Same shape as asan: trailing args become make overrides, no tag is
+            # the sharded full-suite run, and the report file is the job's own.
+            SANITIZER_REPORT_FILE="/tmp/tsan_output-$JOB_TAG.txt"
             if [ -z "$_tag" ]; then
-                CMD='make test-tsan $HELIX_JFLAG '"$*"
+                CMD='make test-tsan $HELIX_JFLAG TSAN_REPORT_FILE='"$SANITIZER_REPORT_FILE"' '"$*"
             else
-                CMD='make test-tsan-one TEST="'"$_tag"'" $HELIX_JFLAG '"$*"
+                CMD='make test-tsan-one TEST="'"$_tag"'" $HELIX_JFLAG TSAN_REPORT_FILE='"$SANITIZER_REPORT_FILE"' '"$*"
             fi
             TSAN_TAG="$_tag"
             GB_PER_JOB=1.5 ;;
@@ -1210,6 +1321,13 @@ case "$WHAT" in
                 esac
             done
             [ $# -gt 0 ] || { echo "✗ exec needs a command after --" >&2; exit 2; }
+            case "${1##*/}" in
+                bats)
+                    echo "✗ bats does not run in the test container: it runs as root, its mirror has no .git," >&2
+                    echo "  and it has neither GNU parallel nor shellcheck, so the shell suite fails there on" >&2
+                    echo "  its environment. Run make test-shell locally, or on helix-dev (docker/Dockerfile.dev)." >&2
+                    exit 2 ;;
+            esac
             CMD=$(printf '%q ' "$@")
             [ "$_build" = 0 ] || CMD='make test $HELIX_JFLAG && '"$CMD" ;;
     # Trailing args become make overrides, e.g. SHARD_CONCURRENCY=24.
@@ -1217,6 +1335,11 @@ case "$WHAT" in
     # Failing shards' logs land in the mirror's build/, which outlives the
     # container's /tmp, so fetch_shard_artifacts can bring them back.
     sweep)  CMD="rm -rf $SHARD_ARTIFACTS && SHARD_ARTIFACT_ROOT=$SHARD_ARTIFACTS make unit-sweep NPROCS=$SWEEP_NPROCS"' $HELIX_JFLAG '"$*" ;;
+    # land-gate's C++ lane: the CI-layout sweep and the [slow] tier side by side
+    # over one build (mk/tests.mk gate-unit). Trailing args are make overrides,
+    # each one argument however many spaces it holds.
+    gate-unit)
+            CMD="rm -rf $SHARD_ARTIFACTS && SHARD_ARTIFACT_ROOT=$SHARD_ARTIFACTS make --no-print-directory gate-unit"' $HELIX_JFLAG '"$(printf '%q ' "$@")" ;;
     asan-app|tsan-app)
         # RECIPE is the positional argument; --repeat N (default 25 in the
         # make target) widens the drive. Both map onto the make target's
@@ -1248,12 +1371,17 @@ case "$WHAT" in
         [ "$MODE" = mirror ] || { echo "✗ plugin-host runs the working tree; it takes no --commit" >&2; exit 2; }
         CMD="bash scripts/plugin-host-matrix.sh"
         [ $# -eq 0 ] || CMD="$CMD $(printf '%q ' "$@")" ;;
-    *)      echo "✗ unknown job '$WHAT' (mutate | asan | tsan | test | exec | sweep | asan-app | tsan-app | plugin-host)" >&2; exit 2 ;;
+    *)      echo "✗ unknown job '$WHAT' (mutate | asan | tsan | test | exec | sweep | gate-unit | asan-app | tsan-app | plugin-host)" >&2; exit 2 ;;
 esac
 
+# plugin-host runs on the host itself, and a yielding job is lowered further.
+if [ "$GATE_PRIORITY" = 1 ] && [ "${HELIX_TEST_GATE:-0}" != 1 ] && [ "$YIELD" = 0 ] && [ "$WHAT" != plugin-host ]; then
+    CMD="$DEFER_TO_GATES$CMD"
+    echo "[$(date +%H:%M:%S)] test-host: running at nice 19 (non-gate run, so gates go first; HELIX_TEST_GATE_PRIORITY=0 to disable)"
+fi
+
 LOG="${TMPDIR:-/tmp}/test-host-$WHAT-$LABEL.log"
-JOB_DIR="$LOCK_DIR/$LOCK_PREFIX.job-$LABEL.$$"           # on the test host: the detached job's script, log and status
-JOB_TAG=${JOB_DIR##*/}                                   # HELIX_TEST_JOB in every process of the job
+JOB_DIR="$LOCK_DIR/$JOB_TAG"                             # on the test host: the detached job's script, log and status
 
 # The remote shell reads CMD inside single quotes; each ' in it (from a %q-quoted
 # argument) closes and reopens them around an escaped quote.
@@ -1263,7 +1391,8 @@ CMD_SQ=${CMD//\'/\'\\\'\'}
 # its timeout output) on the test host; copy them here, where whoever reads
 # the failure is. A hung shard otherwise names no test.
 fetch_shard_artifacts() {
-    [ "$WHAT" = sweep ] && [ "$MODE" = mirror ] || return 0
+    case "$WHAT" in sweep | gate-unit) ;; *) return 0 ;; esac
+    [ "$MODE" = mirror ] || return 0
     mkdir -p "$SHARD_ARTIFACTS" || return 0
     rsync -a -e "ssh ${SSH_OPTS[*]}" --rsync-path="$RSYNC_PATH" \
         "$HOST:$TREES_HOST/$TREE/$SHARD_ARTIFACTS/" "$SHARD_ARTIFACTS/" 2>/dev/null || return 0
@@ -1476,6 +1605,25 @@ else
     D '$CMD_SQ 2>&1'
 fi
 REMOTE
+
+# A sanitizer job writes its report to a file of its own in the container, the
+# one its make command names: with one file for every job, two jobs at once
+# there read each other's verdict. Bring the report beside the job's log, and
+# drop the container's copy so reports do not pile up in its /tmp. A job that
+# never reached its run leaves none, and that is left to the checks below.
+if [ -n "${SANITIZER_REPORT_FILE:-}" ]; then
+    REPORT_LOCAL="${LOG%.log}.reports.txt"
+    # shellcheck disable=SC2087  # the container and the report path resolve here
+    ssh "${SSH_OPTS[@]}" "$HOST" bash -s > "$REPORT_LOCAL" 2>/dev/null <<REMOTE || true
+sudo -n docker exec $CONTAINER cat $SANITIZER_REPORT_FILE 2>/dev/null
+sudo -n docker exec $CONTAINER rm -f $SANITIZER_REPORT_FILE
+REMOTE
+    if [ -s "$REPORT_LOCAL" ]; then
+        echo "→ sanitizer report: $REPORT_LOCAL"
+    else
+        rm -f "$REPORT_LOCAL"
+    fi
+fi
 
 # A sanitizer run that produced no Catch2 summary ran nothing, whatever its exit
 # code said. Refusing to call that a pass is the whole point of checking.

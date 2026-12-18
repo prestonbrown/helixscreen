@@ -62,18 +62,27 @@ namespace helix::ui {
 /// cell around the widget subtracts this to know what is left beside it.
 inline constexpr int32_t kAmsLaneSpoolBadgeMarginPx = 8;
 
+/**
+ * @brief Edge of a lane's spool graphic in px at the current breakpoint
+ *
+ * The ams_slot_spool_size token, or four space_lg when a theme leaves it out.
+ * Every spool drawn on a filament path asks this, so the bypass spool and the
+ * lanes beside it stay one size.
+ */
+[[nodiscard]] int32_t ams_slot_spool_size();
+
 /// True when /ams/spool_style asks for the pseudo-3D spools (the default),
 /// false for flat concentric rings. Every AMS surface that draws differently
 /// per style asks this, so the setting is read in one place.
 bool ams_spool_style_3d();
 
 /**
- * @brief Point an ams_lane_spool widget at a slot of a backend
+ * @brief Point an ams_lane_spool widget at a slot
  *
- * Rebinds all per-slot observers when either index changes. No-op on a
- * non-ams_lane_spool object. A widget created from XML binds backend 0.
+ * Rebinds all per-slot observers when the index changes. No-op on a
+ * non-ams_lane_spool object.
  */
-void ams_lane_spool_set_index(lv_obj_t* spool, int slot_index, int backend_index);
+void ams_lane_spool_set_index(lv_obj_t* spool, int slot_index);
 
 /**
  * @brief Last fill level the widget applied (0.0-1.0), 1.0 when unbound
@@ -106,6 +115,12 @@ void ams_lane_spool_set_highlight(lv_obj_t* spool, SpoolHighlight highlight);
 /// Turn the lane's spool as @p spin says. Survives a size or style rebuild.
 void ams_lane_spool_set_spin(lv_obj_t* spool, const SpoolSpin& spin);
 
+/// Hand the lane's spin to @p sink, with @p user, instead of turning its own spool: for a view
+/// that draws the lane itself. The sink hears the current spin at once and every one after;
+/// nullptr turns the lane's own spool again.
+void ams_lane_spool_set_spin_sink(lv_obj_t* spool, void (*sink)(void*, const SpoolSpin&),
+                                  void* user);
+
 /**
  * @brief Resize the spool graphic (px; <= 0 is refused)
  *
@@ -115,6 +130,24 @@ void ams_lane_spool_set_spin(lv_obj_t* spool, const SpoolSpin& spin);
  * size and style already match.
  */
 void ams_lane_spool_set_size(lv_obj_t* spool, int32_t spool_size);
+
+/// Whether the lane's spool glows (current lane or error), and in what color.
+bool ams_lane_spool_glow(lv_obj_t* spool, lv_color_t& color);
+
+/// Whether the lane shows as empty.
+bool ams_lane_spool_empty(lv_obj_t* spool);
+
+/// Whether the lane shows a ghost: no filament confirmed, but an identity or weight kept.
+bool ams_lane_spool_ghosted(lv_obj_t* spool);
+
+/// Whether the lane shows its error as a dot (an empty lane in error), and how severe.
+bool ams_lane_spool_error_dot(lv_obj_t* spool, helix::SlotError::Severity& severity);
+
+/// Call @p listener with @p user whenever what the lane shows changes; nullptr stops it.
+void ams_lane_spool_set_listener(lv_obj_t* spool, void (*listener)(void*), void* user);
+
+/// Calls @p spool's listener for a change the lane shows outside the spool: its label's text.
+void ams_lane_spool_notify(lv_obj_t* spool);
 
 /**
  * @brief The spool family's material-label rule
@@ -127,9 +160,16 @@ void ams_lane_spool_set_size(lv_obj_t* spool, int32_t spool_size);
  *   Ghosted / Present with no material -> "--"
  *   otherwise -> the material name (not translated)
  *
- * Callers own their own truncation, ellipsizing and ghost opacity.
+ * Callers own their own truncation, ellipsizing and ghost opacity; a caller with
+ * room for it says "Set material" for the unset case (lane_material_kind()), or "?"
+ * where that text does not fit the label's width.
  */
 const char* lane_material_text(helix::ui::LaneState state, const char* material);
+
+/// What a lane's material label stands for: an empty bay, a spool with no material set, or a
+/// named material. lane_material_text() maps it to the short form.
+enum class LaneMaterialKind : uint8_t { Empty, Unset, Named };
+LaneMaterialKind lane_material_kind(helix::ui::LaneState state, const char* material);
 
 } // namespace helix::ui
 

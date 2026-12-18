@@ -4,8 +4,10 @@
 #include "action_prompt_modal.h"
 
 #include "ui_breakpoint.h"
+#include "ui_callback_helpers.h"
 #include "ui_error_reporting.h"
 #include "ui_fault_path.h"
+#include "ui_row_text.h"
 #include "ui_swatch.h"
 
 #include "color_utils.h"
@@ -34,7 +36,6 @@ namespace {
 struct PromptSubjects {
     helix::Subject title{};
     char title_buf[512] = {};
-    helix::Subject error{};       ///< 1 for severity "error": shows the red icon
     helix::Subject has_text{};    ///< 0 hides the text area
     helix::Subject has_buttons{}; ///< 0 hides the regular button area
     helix::Subject has_footer{};  ///< 0 hides the footer and its divider
@@ -53,16 +54,26 @@ void init_prompt_subjects() {
         return;
     }
     UI_MANAGED_SUBJECT_STRING(s.title, s.title_buf, "", "action_prompt_title", s.manager);
-    UI_MANAGED_SUBJECT_INT(s.error, 0, "action_prompt_error", s.manager);
     UI_MANAGED_SUBJECT_INT(s.has_text, 0, "action_prompt_has_text", s.manager);
     UI_MANAGED_SUBJECT_INT(s.has_buttons, 0, "action_prompt_has_buttons", s.manager);
     UI_MANAGED_SUBJECT_INT(s.has_footer, 0, "action_prompt_has_footer", s.manager);
     s.initialized = true;
+    lv_xml_register_event_cb(nullptr, "action_prompt_button_cb", ActionPromptModal::on_button_cb);
     StaticSubjectRegistry::instance().register_deinit("ActionPromptModal", []() {
         auto& subjects = prompt_subjects();
         subjects.manager.deinit_all();
         subjects.initialized = false;
     });
+}
+
+/**
+ * @brief The dialog's icon props for a prompt severity: an error prompt shows the
+ *        danger octagon, any other the info glyph, as ModalDialogAttrs maps them.
+ */
+const char** severity_attrs(const std::string& severity) {
+    static const char* error_attrs[] = {"icon", "alert_octagon", "icon_variant", "danger", nullptr};
+    static const char* info_attrs[] = {"icon", "info", "icon_variant", "primary", nullptr};
+    return severity == "error" ? error_attrs : info_attrs;
 }
 
 /**
@@ -119,7 +130,7 @@ struct SwatchGridGeometry {
     int32_t rows = 0;      ///< swatch rows
     int32_t free_h = 0;    ///< card height cap minus everything but the swatch rows
     int32_t touch_min = 0; ///< touch_target_min
-    int32_t button_h = 0;  ///< button_height: the tile height when nothing constrains it
+    int32_t button_h = 0;  ///< swatch_floor_height(): the tile height when nothing constrains it
 };
 
 struct SwatchGridFit {
@@ -128,25 +139,36 @@ struct SwatchGridFit {
     bool scroll = false; ///< the rows need more height than the card has left
 };
 
-/// A prompt's button height. A 480x320 screen takes the compact one, so a color
-/// prompt shows its whole swatch grid beside its text buttons and footer.
+bool tiny_screen() {
+    return widget_size::current_breakpoint() == UiBreakpoint::Tiny;
+}
+
+/// A prompt's button height: a dialog's, so a 480x272 screen keeps its buttons
+/// easy to press. A 480x320 screen takes the compact one, so a color prompt
+/// shows its whole swatch grid beside its text buttons and footer.
 int32_t prompt_button_height() {
-    const bool tiny = widget_size::current_breakpoint() == UiBreakpoint::Tiny;
-    return theme_manager_get_spacing(tiny ? "button_height_sm" : "button_height");
+    return theme_manager_get_spacing(tiny_screen() ? "button_height_sm" : "modal_button_height");
+}
+
+/// The least height a swatch tile shrinks to before the grid scrolls. It sits
+/// below the button height on a 480x272 screen, where three rows of swatches
+/// and a footer share the card.
+int32_t swatch_floor_height() {
+    return theme_manager_get_spacing(tiny_screen() ? "button_height_sm" : "button_height");
 }
 
 /**
  * @brief Size the card and the swatch tiles to the room the screen has.
  *
  * The card widens only as far as it takes for every tile to be a full touch
- * target across, never past card_w_max. Tiles keep button_height, raised to
- * the touch target, while the free height holds that; otherwise they take
- * the largest height that fits. Below button_height they stop shrinking and
+ * target across, never past card_w_max. Tiles keep the swatch floor height,
+ * raised to the touch target, while the free height holds that; otherwise they
+ * take the largest height that fits. Below the floor they stop shrinking and
  * the grid scrolls instead.
  *
  * This is the one place touch_target_min yields on height: a color picker
  * that shows every color at once beats one that scrolls to reach 48px tiles,
- * so height drops toward button_height first while width still holds the
+ * so height drops toward the floor first while width still holds the
  * touch target (prestonbrown/helixscreen#1806).
  */
 SwatchGridFit fit_swatch_grid(const SwatchGridGeometry& g) {
@@ -191,16 +213,17 @@ std::optional<PromptCloseKind> close_kind(ModalCloseReason reason, bool button_s
  * Each prompt_button_group gets a row of its own, and a run of ungrouped
  * buttons between groups shares one row, which is how Mainsail lays them out.
  */
-std::vector<std::vector<PromptButton>> split_button_rows(const std::vector<PromptButton>& buttons) {
-    std::vector<std::vector<PromptButton>> rows;
-    for (const auto& btn : buttons) {
+std::vector<std::vector<size_t>> split_button_rows(const std::vector<PromptButton>& buttons) {
+    std::vector<std::vector<size_t>> rows;
+    for (size_t i = 0; i < buttons.size(); ++i) {
+        const auto& btn = buttons[i];
         if (btn.is_footer) {
             continue;
         }
-        if (rows.empty() || rows.back().front().group_id != btn.group_id) {
+        if (rows.empty() || buttons[rows.back().front()].group_id != btn.group_id) {
             rows.emplace_back();
         }
-        rows.back().push_back(btn);
+        rows.back().push_back(i);
     }
     return rows;
 }
@@ -224,9 +247,7 @@ ButtonRowLayout choose_button_row_layout(const ButtonRowMeasure& m) {
     return {};
 }
 
-// ============================================================================
 // Construction / Destruction
-// ============================================================================
 
 ActionPromptModal::ActionPromptModal() {
     init_prompt_subjects();
@@ -238,9 +259,7 @@ ActionPromptModal::~ActionPromptModal() {
     // Note: No spdlog here - logger may be destroyed before us during shutdown [L010]
 }
 
-// ============================================================================
 // Public API
-// ============================================================================
 
 void ActionPromptModal::set_gcode_callback(GcodeCallback callback) {
     gcode_callback_ = std::move(callback);
@@ -255,7 +274,7 @@ bool ActionPromptModal::show_prompt(lv_obj_t* parent, const PromptData& data) {
     // Before Modal::show(): the diagram binds its subject when the XML is built.
     publish_fault_path();
 
-    if (!Modal::show(parent)) {
+    if (!Modal::show(parent, severity_attrs(prompt_data_.severity))) {
         fault_path_.release();
         return false;
     }
@@ -269,7 +288,8 @@ bool ActionPromptModal::show_owned_prompt(lv_obj_t* parent, const PromptData& da
     modal->prompt_data_ = data;
     modal->publish_fault_path();
     // A failed show frees the modal, whose hold hands the diagram back.
-    return Modal::show_owned(std::move(modal), parent);
+    const char** attrs = severity_attrs(data.severity);
+    return Modal::show_owned(std::move(modal), parent, attrs);
 }
 
 void ActionPromptModal::publish_fault_path() {
@@ -281,9 +301,7 @@ void ActionPromptModal::publish_fault_path() {
     fault_path_.publish(text);
 }
 
-// ============================================================================
 // Modal Hooks
-// ============================================================================
 
 void ActionPromptModal::on_show() {
     button_sent_gcode_ = false;
@@ -302,9 +320,7 @@ void ActionPromptModal::on_hide() {
     }
 }
 
-// ============================================================================
 // Content Population
-// ============================================================================
 
 void ActionPromptModal::populate_content() {
     if (!dialog_) {
@@ -312,14 +328,13 @@ void ActionPromptModal::populate_content() {
     }
 
     // The title binds to kModalTitleWidgetName, the canonical name ui_notification.cpp's
-    // duplicate-title suppression looks up (#1389). The red error icon shows only for
-    // severity "error"; both are set on every show, since the subjects outlive one.
+    // duplicate-title suppression looks up (#1389). It is set on every show, since the
+    // subject outlives one.
     auto& subjects = prompt_subjects();
     // A title longer than the buffer is cut whole characters short, never mid-character.
     const std::string title(
         text_io::utf8_prefix(prompt_data_.title, sizeof(subjects.title_buf) - 1));
     lv_subject_set_string(&subjects.title, title.c_str());
-    lv_subject_set_int(&subjects.error, prompt_data_.severity == "error" ? 1 : 0);
     lv_subject_set_int(&subjects.has_text, prompt_data_.text_lines.empty() ? 0 : 1);
 
     create_text_lines();
@@ -334,18 +349,13 @@ void ActionPromptModal::create_text_lines() {
         return;
     }
 
-    // Create a label for each text line
     for (const auto& line : prompt_data_.text_lines) {
-        lv_obj_t* label = lv_label_create(content_container);
-        lv_label_set_text(label, line.c_str());
-        lv_obj_set_width(label, lv_pct(100));
-        lv_label_set_long_mode(label, LV_LABEL_LONG_MODE_WRAP);
-
-        // Apply body text styling
-        lv_obj_set_style_text_font(label, theme_manager_get_font("font_body"), LV_PART_MAIN);
-        lv_obj_set_style_text_color(label, theme_manager_get_color("text"), LV_PART_MAIN);
-
-        created_text_labels_.push_back(label);
+        auto* label = static_cast<lv_obj_t*>(
+            lv_xml_create(content_container, "action_prompt_text_line", nullptr));
+        if (label) {
+            // DECLARATIVE_OK: printer text; as a prop a leading '#' reads as a const
+            lv_label_set_text(label, line.c_str());
+        }
     }
 }
 
@@ -366,7 +376,12 @@ void ActionPromptModal::create_buttons() {
     // once the card width is final.
     bool has_regular_buttons = false;
     RowFit rows;
-    for (const auto& row_buttons : split_button_rows(prompt_data_.buttons)) {
+    for (const auto& row_indices : split_button_rows(prompt_data_.buttons)) {
+        std::vector<PromptButton> row_buttons;
+        row_buttons.reserve(row_indices.size());
+        for (size_t i : row_indices) {
+            row_buttons.push_back(prompt_data_.buttons[i]);
+        }
         auto* row = static_cast<lv_obj_t*>(
             lv_xml_create(button_container, "action_prompt_button_row", nullptr));
         if (!row) {
@@ -380,8 +395,8 @@ void ActionPromptModal::create_buttons() {
         if (layout.kind == ButtonRowKind::EqualRow) {
             lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
         }
-        for (const auto& btn : row_buttons) {
-            create_button(btn, row, layout.kind);
+        for (size_t i : row_indices) {
+            create_button(i, row, layout.kind);
         }
         if (layout.kind == ButtonRowKind::Grid) {
             rows.grid_rows.push_back({row, layout.cols});
@@ -393,18 +408,12 @@ void ActionPromptModal::create_buttons() {
         }
     }
 
-    for (const auto& btn : prompt_data_.buttons) {
-        if (btn.is_footer && footer_container) {
-            // Add vertical divider between footer buttons
+    for (size_t i = 0; i < prompt_data_.buttons.size(); ++i) {
+        if (prompt_data_.buttons[i].is_footer && footer_container) {
             if (footer_button_count > 0) {
-                lv_obj_t* divider = lv_obj_create(footer_container);
-                lv_obj_set_size(divider, 1, lv_pct(100));
-                lv_obj_set_style_bg_color(divider, theme_manager_get_color("border"), LV_PART_MAIN);
-                lv_obj_set_style_bg_opa(divider, LV_OPA_COVER, LV_PART_MAIN);
-                lv_obj_set_style_pad_all(divider, 0, LV_PART_MAIN);
-                lv_obj_set_scrollable(divider, false);
+                lv_xml_create(footer_container, "divider_vertical", nullptr);
             }
-            create_button(btn, footer_container);
+            create_button(i, footer_container);
             has_footer_buttons = true;
             footer_button_count++;
         }
@@ -450,10 +459,13 @@ void ActionPromptModal::size_swatch_discs() {
 // leaves, which only a layout pass knows.
 void ActionPromptModal::fit_rows(const RowFit& rows) {
     lv_obj_t* screen = dialog_ ? lv_obj_get_parent(dialog_) : nullptr;
-    lv_obj_t* scroll = find_widget("prompt_scroll");
+    lv_obj_t* scroll = find_widget("dialog_body");
     if (screen == nullptr || scroll == nullptr) {
         return;
     }
+    // The body's own cap is a token sized for a plain dialog; this card measures its
+    // room instead, so the body is measured at its full height.
+    lv_obj_set_style_max_height(scroll, LV_COORD_MAX, LV_PART_MAIN);
     lv_obj_update_layout(screen);
 
     SwatchGridGeometry g;
@@ -466,7 +478,7 @@ void ActionPromptModal::fit_rows(const RowFit& rows) {
         g.col_gap = lv_obj_get_style_pad_column(rows.swatch_rows.front(), LV_PART_MAIN);
         g.rows = static_cast<int32_t>(rows.swatch_rows.size());
         g.touch_min = theme_manager_get_spacing("touch_target_min");
-        g.button_h = prompt_button_height();
+        g.button_h = swatch_floor_height();
 
         const SwatchGridFit fit = fit_swatch_grid(g);
         if (fit.card_w != g.card_w) {
@@ -548,92 +560,64 @@ void ActionPromptModal::fit_rows(const RowFit& rows) {
     }
 }
 
-void ActionPromptModal::create_button(const PromptButton& btn, lv_obj_t* container,
-                                      ButtonRowKind kind) {
-    lv_obj_t* button = lv_button_create(container);
+void ActionPromptModal::create_button(size_t index, lv_obj_t* container, ButtonRowKind kind) {
+    const PromptButton& btn = prompt_data_.buttons[index];
+    const std::string idx = std::to_string(index);
+    const std::string side = std::to_string(prompt_button_height());
 
+    // The cell geometry the row's layout chose. A footer button fills the
+    // footer's height and shares its width; an EqualRow or Grid cell starts at
+    // width 0 (grow=1 shares an EqualRow's line, #1043; fit_rows() gives a Grid
+    // cell its width); a Wrap button is content-sized and row_wrap spreads the
+    // row over as many lines as the labels need.
+    const char* width = "content";
+    const char* height = side.c_str();
+    const char* grow = "0";
+    const char* pad_hor = "#space_lg";
+    const char* radius = "8";
     if (btn.is_footer) {
-        // Footer buttons: full-width modal style with dividers
-        lv_obj_set_height(button, lv_pct(100));
-        lv_obj_set_flex_grow(button, 1);
-        lv_obj_set_style_radius(button, 0, LV_PART_MAIN);
+        height = "100%";
+        grow = "1";
+        radius = "0";
     } else if (kind != ButtonRowKind::Wrap) {
-        // Equal-width cells with compact space_sm padding. On an EqualRow,
-        // grow=1 with width 0 shares the non-wrapping line (#1043); a Grid cell
-        // gets its fixed width from fit_rows() and row_wrap lines them up.
-        lv_obj_set_width(button, 0);
-        lv_obj_set_height(button, prompt_button_height());
-        if (kind == ButtonRowKind::EqualRow) {
-            lv_obj_set_flex_grow(button, 1);
-        }
-        lv_obj_set_style_pad_left(button, theme_manager_get_spacing("space_sm"), LV_PART_MAIN);
-        lv_obj_set_style_pad_right(button, theme_manager_get_spacing("space_sm"), LV_PART_MAIN);
-        lv_obj_set_style_radius(button, 8, LV_PART_MAIN);
-    } else {
-        // Content-sized with padding, which row_wrap spreads over as many
-        // lines as the labels need.
-        lv_obj_set_size(button, LV_SIZE_CONTENT, prompt_button_height());
-        lv_obj_set_style_pad_left(button, theme_manager_get_spacing("space_lg"), LV_PART_MAIN);
-        lv_obj_set_style_pad_right(button, theme_manager_get_spacing("space_lg"), LV_PART_MAIN);
-        lv_obj_set_style_radius(button, 8, LV_PART_MAIN);
+        width = "0";
+        grow = kind == ButtonRowKind::EqualRow ? "1" : "0";
+        pad_hor = "#space_sm";
     }
-    lv_obj_set_style_border_width(button, 0, LV_PART_MAIN);
-    lv_obj_set_style_shadow_width(button, 0, LV_PART_MAIN);
 
     // A hex fill takes priority over the named style.
     const std::optional<uint32_t> fill_rgb = helix::parse_hex_color(btn.hex_color);
-    const lv_color_t bg_color = fill_rgb ? lv_color_hex(*fill_rgb) : get_button_color(btn.color);
+    lv_obj_t* button = nullptr;
     if (is_swatch(btn)) {
-        // A color tile with no text is a swatch: the tile stays the touch
-        // target and shows a circle of its color, which the swatch painter
-        // edges when it blends into the card. size_swatch_discs() fits the
-        // circle to the tile once the grid is laid out.
-        lv_obj_set_style_bg_opa(button, LV_OPA_TRANSP, LV_PART_MAIN);
-        lv_obj_set_style_pad_all(button, 0, LV_PART_MAIN);
-        // A button's height until size_swatch_discs() measures the tile.
-        const std::string side = std::to_string(prompt_button_height());
-        const char* disc_attrs[] = {"name",  "color_swatch_disc", "align",  "center",
-                                    "width", side.c_str(),        "height", side.c_str(),
-                                    nullptr};
-        auto* disc = static_cast<lv_obj_t*>(lv_xml_create(button, "swatch_paint", disc_attrs));
-        helix::ui::apply_swatch_color(disc, *fill_rgb, "");
+        const char* attrs[] = {"index",     idx.c_str(),  "width", width,    "height",
+                               height,      "flex_grow",  grow,    "radius", radius,
+                               "disc_side", side.c_str(), nullptr};
+        button = static_cast<lv_obj_t*>(lv_xml_create(container, "action_prompt_swatch", attrs));
+        if (button) {
+            helix::ui::apply_swatch_color(lv_obj_find_by_name(button, "color_swatch_disc"),
+                                          *fill_rgb, "");
+        }
     } else {
-        lv_obj_set_style_bg_color(button, bg_color, LV_PART_MAIN);
-        lv_obj_set_style_bg_opa(button, LV_OPA_COVER, LV_PART_MAIN);
+        const lv_color_t bg = fill_rgb ? lv_color_hex(*fill_rgb) : get_button_color(btn.color);
+        const lv_color_t text =
+            theme_manager_get_contrast_adjusted_text(theme_manager_get_color("text"), bg);
+        const std::string bg_hex = fmt::format("0x{:06x}", lv_color_to_u32(bg) & 0xFFFFFF);
+        const std::string text_hex = fmt::format("0x{:06x}", lv_color_to_u32(text) & 0xFFFFFF);
+        const bool grid = kind == ButtonRowKind::Grid;
+        const char* attrs[] = {
+            "index", idx.c_str(), "width", width, "height", height, "flex_grow", grow, "pad_hor",
+            pad_hor, "radius", radius, "bg_color", bg_hex.c_str(), "text_color", text_hex.c_str(),
+            // A label wider than its grid cell ends in an ellipsis.
+            "label_width", grid ? "100%" : "content", "long_mode", grid ? "dots" : "wrap",
+            "text_align", grid ? "center" : "auto", nullptr};
+        button = static_cast<lv_obj_t*>(lv_xml_create(container, "action_prompt_button", attrs));
+        // The label is the printer's text: as a prop a leading '#' reads as a const.
+        helix::ui::set_row_label_text(button, "prompt_button_label", btn.label.c_str());
     }
-
-    // Create label inside button with contrast-aware text color
-    lv_obj_t* label = lv_label_create(button);
-    lv_label_set_text(label, btn.label.c_str());
-    if (kind == ButtonRowKind::Grid) {
-        // A label wider than its cell ends in an ellipsis rather than spilling.
-        lv_obj_set_width(label, lv_pct(100));
-        lv_label_set_long_mode(label, LV_LABEL_LONG_MODE_DOTS);
-        lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
+    if (!button) {
+        spdlog::warn("[ActionPromptModal] Failed to build button '{}' from XML", btn.label);
+        return;
     }
-    lv_obj_center(label);
-    lv_obj_set_style_text_font(label, theme_manager_get_font("font_body"), LV_PART_MAIN);
-    lv_obj_set_style_text_color(
-        label, theme_manager_get_contrast_adjusted_text(theme_manager_get_color("text"), bg_color),
-        LV_PART_MAIN);
-
-    // Create callback data with owned copy of gcode string and lifetime token.
-    //
-    // An empty gcode means DO NOTHING: the button closes the modal and sends no
-    // command (#1172). Klipper's label-as-gcode convention is applied in
-    // ActionPromptManager::parse_button_spec(), so a wire prompt never reaches
-    // here with a blank gcode; only PromptData built in C++ does.
-    auto cbd = std::make_unique<ButtonCallbackData>();
-    cbd->modal = this;
-    cbd->token = lifetime_.token();
-    cbd->gcode = btn.gcode;
-
-    // Add click callback with ButtonCallbackData as user_data
-    lv_obj_add_event_cb(button, on_button_cb, LV_EVENT_CLICKED, cbd.get());
-
-    // Transfer ownership to the vector (pointer remains stable)
-    button_callback_data_.push_back(std::move(cbd));
-
     created_buttons_.emplace_back(button);
 
     spdlog::debug("[ActionPromptModal] Created button: {} (gcode: {}, color: {})", btn.label,
@@ -657,30 +641,15 @@ lv_color_t ActionPromptModal::get_button_color(const std::string& color_name) {
         return theme_manager_get_color("danger");
     }
 
-    // Unknown color - default to primary
     spdlog::debug("[ActionPromptModal] Unknown color '{}', using primary", color_name);
     return theme_manager_get_color("primary");
 }
 
 void ActionPromptModal::clear_dynamic_content() {
-    // Remove click callbacks from each button before freeing their user_data.
-    // Without this, LVGL's async teardown can still hold references to the
-    // ButtonCallbackData pointers that button_callback_data_.clear() frees,
-    // risking use-after-free if any queued event dispatches against a button
-    // after on_hide() returns.
-    for (lv_obj_t* button : created_buttons_) {
-        if (button) {
-            lv_obj_remove_event_cb(button, on_button_cb);
-        }
-    }
     created_buttons_.clear();
-    created_text_labels_.clear();
-    button_callback_data_.clear();
 }
 
-// ============================================================================
 // Event Handler
-// ============================================================================
 
 void ActionPromptModal::handle_button_click(const std::string& gcode) {
     // An empty gcode is a dismiss affordance: close, send nothing (#1172).
@@ -700,31 +669,38 @@ void ActionPromptModal::handle_button_click(const std::string& gcode) {
     hide(ModalCloseReason::ButtonPress);
 }
 
-// ============================================================================
 // Static Callbacks
-// ============================================================================
 
 void ActionPromptModal::on_button_cb(lv_event_t* e) {
-    auto* cbd = static_cast<ButtonCallbackData*>(lv_event_get_user_data(e));
-    if (!cbd) {
-        spdlog::warn("[ActionPromptModal] Button callback data is null");
-        return;
+    // The modal whose dialog holds the button; nullptr once it is closing, so a
+    // click queued behind the close does nothing.
+    auto* modal = Modal::from_event<ActionPromptModal>(e);
+    const auto index = helix::ui::event_user_int(e);
+    // from_event() falls back to the top modal for a widget in no open modal,
+    // which a closed prompt's buttons are until their deferred delete runs; an
+    // index read against the next prompt would send that prompt's command.
+    lv_obj_t* button = lv_event_get_current_target_obj(e);
+    lv_obj_t* dialog = modal ? modal->dialog() : nullptr;
+    bool in_dialog = false;
+    for (lv_obj_t* o = button; o && dialog; o = lv_obj_get_parent(o)) {
+        if (o == dialog) {
+            in_dialog = true;
+            break;
+        }
     }
-
-    // Check if the modal is still alive (guards against use-after-free).
-    // LifetimeToken is safe to query even after the guard is destroyed (#437).
-    if (!cbd->token || cbd->token->expired()) {
-        spdlog::debug("[ActionPromptModal] Modal destroyed before button callback fired");
+    if (!modal || !in_dialog || !index || *index < 0 ||
+        static_cast<size_t>(*index) >= modal->prompt_data_.buttons.size()) {
+        spdlog::debug("[ActionPromptModal] Button click with no live prompt behind it");
         return;
     }
 
     SoundManager::instance().play("button_tap");
-    cbd->modal->handle_button_click(cbd->gcode);
+    // A copy: handle_button_click() hides the modal, which may free the prompt.
+    const std::string gcode = modal->prompt_data_.buttons[*index].gcode;
+    modal->handle_button_click(gcode);
 }
 
-// ============================================================================
 // Failure reporting
-// ============================================================================
 
 void report_action_prompt_gcode_failure(const std::string& error_message) {
     // Same presentation as every other failed macro in the UI (ui_panel_controls,

@@ -122,6 +122,7 @@ resolves to.
 | `mcu_match` | Match MCU chip type |
 | `build_volume_range` | Match the X/Y stepper travel from the configfile (`position_max` minus `position_min`), which exceeds the advertised print area; author `min_x`/`max_x`/`min_y`/`max_y` from a real config |
 | `macro_match` | Match G-code macro names |
+| `os_codename_exclude` | Exclude this printer when machine.system_info's distribution codename matches (field `os_codename`; `^`/`$` anchor as for objects). Z-Mod writes the stock firmware's model there, e.g. `Creator5Pro 2.0.0` |
 
 ## Disabling a Bundled Printer
 

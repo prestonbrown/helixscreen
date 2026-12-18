@@ -4,12 +4,15 @@
 #pragma once
 
 #include "belt_tension_types.h"
+#include "build_volume.h"
 #include "maintenance_meters.h"
 #include "plr_profile.h"
 #include "pre_print_option.h"
 
 #include <map>
+#include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 // Forward declarations for auto_detect_and_save()
@@ -93,48 +96,6 @@ struct PrinterDetectionResult {
 };
 
 /**
- * @brief Build volume dimensions from the configfile
- *
- * The extents are [stepper_*] travel, which covers the bed plus any overtravel
- * to a purge or nozzle-clean position. The declared bed is the size a
- * firmware's own config states for its bed, where it states one.
- */
-struct BuildVolume {
-    float x_min = 0.0f;
-    float x_max = 0.0f;
-    float y_min = 0.0f;
-    float y_max = 0.0f;
-    float z_max = 0.0f;          ///< Maximum Z height (if available)
-    float declared_bed_x = 0.0f; ///< Bed X the firmware config declares (0 if none)
-    float declared_bed_y = 0.0f; ///< Bed Y the firmware config declares (0 if none)
-    /// Rectangular plate from [bed_mesh] mesh_min/mesh_max, machine space.
-    /// All zero when the config declares none (no bed_mesh, or a round bed).
-    float plate_x_min = 0.0f;
-    float plate_x_max = 0.0f;
-    float plate_y_min = 0.0f;
-    float plate_y_max = 0.0f;
-
-    /// Printable size along X and Y, for display and reporting: the declared bed
-    /// where the firmware states one, else printable_axis_span() of the travel.
-    float printable_x() const;
-    float printable_y() const;
-};
-
-namespace helix {
-/// Printable span of one travel range. A negative minimum that is small next to
-/// the maximum is endstop overtravel (a Y endstop 14mm behind the bed homes to -14),
-/// not room to print in, so the span starts at 0. A centre-origin range (a delta's
-/// -100..100) keeps its full extent.
-float printable_axis_span(float min, float max);
-
-/// Klipper's probe x_offset/y_offset: the probe's position relative to the nozzle.
-struct ProbeXYOffset {
-    double x = 0.0;
-    double y = 0.0;
-};
-} // namespace helix
-
-/**
  * @brief Printer hardware discovery data
  *
  * Aggregates hardware information from Moonraker for detection analysis.
@@ -152,6 +113,10 @@ struct PrinterHardwareData {
     std::vector<std::string> mcu_list{}; ///< All MCU chips (primary + secondary, CAN toolheads)
     BuildVolume build_volume{};          ///< Build volume dimensions from bed_mesh
     std::string cpu_arch{};              ///< Host CPU architecture (e.g., "ARMv7", "MIPS")
+    /// machine.system_info distribution codename. Z-Mod writes the stock
+    /// firmware's model and version there ("Creator5Pro 2.0.0"); most hosts
+    /// report a distro release name or nothing.
+    std::string os_codename{};
     /// True once an objects list was parsed, so heaters/sensors/fans/leds/
     /// printer_objects are complete and an empty list means "none", not
     /// "not reported yet". Absence-scoring heuristics (led_required) only
@@ -276,6 +241,10 @@ class PrinterDetector {
      */
     static std::string get_preset_for_name(const std::string& printer_name);
 
+    /// True when @p candidate is @p base or a firmware variant of it that
+    /// apply_preset_with_variants() can pick (`<base>_zmod`, `<base>_opencreator`).
+    static bool is_preset_or_variant(const std::string& candidate, const std::string& base);
+
     /**
      * @brief Apply a preset to the active printer with firmware-variant detection
      *
@@ -344,9 +313,7 @@ class PrinterDetector {
      */
     static int get_unknown_list_index();
 
-    // =========================================================================
     // Kinematics-Filtered List API
-    // =========================================================================
 
     /**
      * @brief Get list options filtered by kinematics type
@@ -452,6 +419,11 @@ class PrinterDetector {
     /// replacing any adjustment. False when absent or unknown.
     static bool tool_change_resets_z_offset(const std::string& printer_name);
 
+    /// The database's `z_offset_save` field for @p printer_name: where a Save writes
+    /// the machine-wide offset on a firmware_managed printer whose firmware keeps
+    /// none ("probe" or "endstop"). Empty when absent or unknown.
+    static std::string z_offset_save(const std::string& printer_name);
+
     /// Look up probe type override from the printer database.
     /// @return Probe type string (e.g., "prtouch_v2"), or empty if not specified
     static std::string get_probe_type(const std::string& printer_name);
@@ -500,6 +472,13 @@ class PrinterDetector {
     /// `calibration.screws_tilt_self_prepares`: the shipped screws-tilt sequence
     /// does its own probe preparation. See get_bed_mesh_self_prepares().
     static bool get_screws_tilt_self_prepares(const std::string& printer_name);
+
+    /// `calibration.steps`: the printer's tier per calibration step id, as written
+    /// (`{"cutter": "required"}`). Empty when the entry or the object is absent;
+    /// a non-string value is skipped. helix::calibration::tier_overrides_from()
+    /// reads the tiers.
+    static std::vector<std::pair<std::string, std::string>>
+    get_calibration_step_tiers(const std::string& printer_name);
 
     /**
      * @brief Get print start profile name for a printer
@@ -550,9 +529,7 @@ class PrinterDetector {
      */
     static std::map<std::string, float> get_thermal_rates(const std::string& printer_name);
 
-    // =========================================================================
     // User Extensions API
-    // =========================================================================
 
     /**
      * @brief Load status for debugging and settings UI
@@ -583,6 +560,14 @@ class PrinterDetector {
      * @return LoadStatus with details about loaded files and errors
      */
     static LoadStatus get_load_status();
+
+    /**
+     * @brief Whether the resident database carries detection heuristics
+     *
+     * Diagnostic: it drops them on load, and detect() parses its own copy.
+     * Decodes every entry, so it is for checks, not for a frame loop.
+     */
+    static bool resident_holds_heuristics();
 
     /**
      * @brief Auto-detect printer type from discovery data
@@ -631,15 +616,6 @@ class PrinterDetector {
                                          const helix::PrinterDiscovery& discovery);
 
     /**
-     * @brief Strip heuristics data from the database to reclaim memory
-     *
-     * Call after detection is complete. Removes heuristic arrays from all printer
-     * entries while preserving kinematics info needed for filtered list building.
-     * Safe to call multiple times (no-op after first). Use reload() to restore.
-     */
-    static void compact_database();
-
-    /**
      * @brief Get the native toolhead style for a printer from the database
      * @param printer_name Printer name (case-insensitive match)
      * @return Toolhead style string (e.g., "creality_k1") or empty if none
@@ -665,6 +641,17 @@ class PrinterDetector {
     /// its Klipper skips dot-directories when it resolves a file to print, so a
     /// copy staged under one fails to open. False when absent or unknown.
     static bool klipper_hides_dot_dirs(const std::string& printer_name);
+
+    /// Fills @p volume's nominal size from @p printer_name's `"build_volume": {"x", "y",
+    /// "z"}` database block, for firmware that declares no bed so that stepper travel
+    /// (bed plus overtravel) is all the app can measure. Leaves it untouched when the
+    /// printer has no block or it holds a non-positive size.
+    static void apply_nominal_build_volume(const std::string& printer_name, BuildVolume& volume);
+
+    /// The database's `"firmware_owns_error_heaters": true` flag for @p printer_name:
+    /// its firmware turns the heaters off itself when a print errors, so the app
+    /// sends no heater command of its own for an error. False when absent or unknown.
+    static bool firmware_owns_error_heaters(const std::string& printer_name);
 
     /// The database's power-loss recovery `plr` block for @p printer_name;
     /// nullopt when the printer is unknown or unlisted for it (tier 0).

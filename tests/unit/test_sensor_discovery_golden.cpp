@@ -11,6 +11,7 @@
 #include "../test_helpers/filament_sensor_manager_test_access.h"
 #include "../test_helpers/golden_json.h"
 #include "../test_helpers/mock_personas.h"
+#include "../test_helpers/sample_checks.h"
 #include "accel_sensor_manager.h"
 #include "filament_sensor_manager.h"
 #include "humidity_sensor_manager.h"
@@ -24,6 +25,7 @@
 #include "width_sensor_manager.h"
 
 #include <fstream>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -261,6 +263,33 @@ TEST_CASE_METHOD(LVGLTestFixture, "sensor discovery golden: every mock persona",
 
             check_against_golden(kGoldenDir, std::string(persona.id),
                                  snapshot(client.hardware(), &configfile));
+        }
+    }
+}
+
+// Klipper lists each object once, so every list discovery derives from it holds
+// each name once too. A persona that repeats an inherited default (a chamber
+// sensor, a chamber fan, a macro) must not show it twice anywhere.
+TEST_CASE_METHOD(LVGLTestFixture, "every mock persona lists each object once",
+                 "[sensor_golden][mock][persona]") {
+    for (const auto& persona : helix::mock::kPersonas) {
+        DYNAMIC_SECTION(persona.id) {
+            helix::test::PersonaEnv env(persona.id);
+            MoonrakerClientMock client(persona.type);
+            const json buckets = buckets_of(client.hardware());
+            for (const auto& [bucket, names] : buckets.items()) {
+                if (!names.is_array()) {
+                    continue;
+                }
+                std::set<std::string> seen;
+                helix::test::SampleChecks samples;
+                for (const auto& name : names) {
+                    INFO(bucket << " lists " << name.get<std::string>() << " twice");
+                    SAMPLE_CHECK(samples, seen.insert(name.get<std::string>()).second,
+                                 name.get<std::string>());
+                }
+                samples.done(names.size());
+            }
         }
     }
 }

@@ -316,9 +316,7 @@ TEST_CASE("AmsBackendMock realistic mode can be cancelled",
     backend.stop();
 }
 
-// ============================================================================
-// Phase 5: Mock Loading State Machine - SELECTING, PAUSED, Recovery
-// ============================================================================
+// Mock Loading State Machine - SELECTING, PAUSED, Recovery
 
 TEST_CASE("AmsBackendMock tool change shows SELECTING phase", "[ams][mock][realistic][selecting]") {
     FastTimingScope timing_guard; // RAII: 1000x speedup, auto-restored
@@ -484,9 +482,7 @@ TEST_CASE("AmsBackendMock error recovery sequence", "[ams][mock][realistic][reco
     backend.stop();
 }
 
-// ============================================================================
 // Mock data consistency tests
-// ============================================================================
 
 TEST_CASE("Mock backend: slots have valid Spoolman IDs and filament data",
           "[ams][mock][slot-data]") {
@@ -544,27 +540,14 @@ TEST_CASE("Mock backend: slot data matches first N Spoolman mock spools",
     backend->stop();
 }
 
-// ============================================================================
 // manages_active_spool() — Mock never manages active spool (no real firmware)
-// ============================================================================
 
 TEST_CASE("Mock backend reports manages_active_spool=false", "[ams][mock][spoolman]") {
     auto backend = std::make_unique<AmsBackendMock>(4);
     REQUIRE(backend->manages_active_spool() == false);
 }
 
-TEST_CASE("Mock backend in AFC mode still reports manages_active_spool=false",
-          "[ams][mock][spoolman]") {
-    // Mock pretends to be AFC for UI testing but doesn't have real firmware
-    // managing Spoolman, so HelixScreen should still call set_active_spool
-    auto backend = std::make_unique<AmsBackendMock>(4);
-    backend->set_afc_mode(true);
-    REQUIRE(backend->manages_active_spool() == false);
-}
-
-// ============================================================================
 // Simulated-Time Scaling
-// ============================================================================
 //
 // The mock applies --sim-speed in opposite directions: a load-phase delay is a
 // wait to be shortened, while the dryer is progress to be accelerated. The
@@ -639,4 +622,18 @@ TEST_CASE("AmsBackendMock: the dryer's own multiplier composes over the flag",
         REQUIRE(AmsBackendMockTimingTestAccess::dryer_speed_x(backend) ==
                 static_cast<int>(helix::sim::kMaxComposedSpeed));
     }
+}
+
+TEST_CASE("AmsBackendMock clearing the loaded lane to a bare bay unloads it", "[ams][mock]") {
+    AmsBackendMock backend(4);
+    REQUIRE(backend.get_system_info().current_slot == 0);
+
+    backend.force_slot_cleared(1);
+    CHECK(backend.get_system_info().current_slot == 0);
+
+    backend.force_slot_cleared(0);
+    const AmsSystemInfo info = backend.get_system_info();
+    CHECK(info.current_slot == -1);
+    CHECK(info.current_tool == -1);
+    CHECK_FALSE(info.filament_loaded);
 }

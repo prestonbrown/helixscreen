@@ -1,0 +1,12 @@
+<?xml version="1.0"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- A list of spools to pick from: a dryer zone's places, or the lanes a place can
+     follow. DryerSpoolMenu titles it and fills the list with dryer_spool_row rows. -->
+<component>
+  <view name="dryer_spool_list_menu" extends="context_menu_backdrop">
+    <context_menu_card title_subject="dryer_spool_menu_title" title_grow="1" title_long_mode="dots">
+      <lv_obj name="dryer_spool_rows"
+              width="100%" height="content" flex_flow="column" style_pad_all="0" style_pad_gap="0" scrollable="true"/>
+    </context_menu_card>
+  </view>
+</component>

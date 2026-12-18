@@ -58,6 +58,15 @@
             <bind_state_if_eq subject="ams_slot_is_loaded" state="disabled" ref_value="0"/>
             <event_cb trigger="clicked" callback="ams_context_unload_cb"/>
           </ui_button>
+          <!-- Eject beside Unload on the loaded lane, where the backend's eject
+               unloads first (Happy Hare's MMU_EJECT). -->
+          <ui_button name="btn_eject_loaded"
+                     height="#button_height_sm" icon="eject" text="Eject" variant="ghost" clickable="true"
+                     style_flex_main_place="start">
+            <bind_flag_if_eq subject="ams_slot_eject_shown" flag="hidden" ref_value="0"/>
+            <bind_state_if_eq subject="ams_slot_eject_shown" state="disabled" ref_value="1"/>
+            <event_cb trigger="clicked" callback="ams_context_eject_cb"/>
+          </ui_button>
           <!-- Why this head's Load (and Unload, when the reason is the same) is
                unavailable. Text and visibility come from decide_slot_actions(). -->
           <text_small name="load_blocked_hint"
@@ -117,6 +126,14 @@
             <bind_state_if_eq subject="ams_slot_clear_error" state="disabled" ref_value="1"/>
             <event_cb trigger="clicked" callback="ams_context_clear_fault_cb"/>
           </ui_button>
+          <!-- Mark Available (hidden unless the firmware has this gate marked empty) -->
+          <ui_button name="btn_mark_available"
+                     height="#button_height_sm" icon="check_circle" text="Mark Available" variant="ghost"
+                     clickable="true" style_flex_main_place="start">
+            <bind_flag_if_eq subject="ams_slot_mark_available" flag="hidden" ref_value="0"/>
+            <bind_state_if_eq subject="ams_slot_mark_available" state="disabled" ref_value="1"/>
+            <event_cb trigger="clicked" callback="ams_context_mark_available_cb"/>
+          </ui_button>
           <!-- Mount the tool this slot feeds, and Park the mounted one: a tool
                action set apart under its own rule, offered where the head's
                filament is all by hand (decide_slot_actions()). -->
@@ -126,14 +143,14 @@
             <bind_flag_if cond="ams_slot_mount eq 0 and ams_slot_park eq 0" flag="hidden"/>
           </lv_obj>
           <ui_button name="btn_mount"
-                     height="#button_height_sm" icon="swap_horizontal" text="Mount" variant="ghost" clickable="true"
+                     height="#button_height_sm" icon="swap_horizontal" text="Pick up" variant="ghost" clickable="true"
                      style_flex_main_place="start">
             <bind_flag_if_eq subject="ams_slot_mount" flag="hidden" ref_value="0"/>
             <bind_state_if_eq subject="ams_slot_mount" state="disabled" ref_value="1"/>
             <event_cb trigger="clicked" callback="ams_context_mount_cb"/>
           </ui_button>
           <ui_button name="btn_park"
-                     height="#button_height_sm" icon="eject" text="Park" variant="ghost" clickable="true"
+                     height="#button_height_sm" icon="garage_variant" text="Park" variant="ghost" clickable="true"
                      style_flex_main_place="start">
             <bind_flag_if_eq subject="ams_slot_park" flag="hidden" ref_value="0"/>
             <bind_state_if_eq subject="ams_slot_park" state="disabled" ref_value="1"/>

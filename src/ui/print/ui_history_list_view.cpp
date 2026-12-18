@@ -3,10 +3,10 @@
 
 #include "ui_history_list_view.h"
 
-#include "ui_format_utils.h"
 #include "ui_virtual_list.h"
 
 #include "core/gcode_filename.h"
+#include "display_format.h"
 #include "filament_chip_model.h"
 #include "format_utils.h"
 #include "theme_manager.h"
@@ -18,17 +18,13 @@
 
 namespace helix::ui {
 
-// ============================================================================
 // Destruction
-// ============================================================================
 
 HistoryListView::~HistoryListView() {
     cleanup();
 }
 
-// ============================================================================
 // Setup / Cleanup
-// ============================================================================
 
 bool HistoryListView::setup(lv_obj_t* container, lv_obj_t* scroll_parent,
                             RowClickCallback on_click) {
@@ -101,9 +97,7 @@ void HistoryListView::reset() {
     spdlog::debug("[HistoryListView] reset()");
 }
 
-// ============================================================================
 // Pool Initialization
-// ============================================================================
 
 bool HistoryListView::add_pool_row() {
     if (!container_) {
@@ -120,9 +114,7 @@ bool HistoryListView::add_pool_row() {
     return true;
 }
 
-// ============================================================================
 // Static Callbacks
-// ============================================================================
 
 void HistoryListView::on_row_click_static(lv_event_t* e) {
     auto* view = static_cast<HistoryListView*>(lv_event_get_user_data(e));
@@ -132,7 +124,6 @@ void HistoryListView::on_row_click_static(lv_event_t* e) {
         return;
     }
 
-    // Find which pool slot was clicked
     for (size_t i = 0; i < view->pool_.size(); i++) {
         if (view->pool_[i] == target) {
             ssize_t data_idx = view->pool_indices_[i];
@@ -144,11 +135,9 @@ void HistoryListView::on_row_click_static(lv_event_t* e) {
     }
 }
 
-// ============================================================================
 // Row Configuration
-// ============================================================================
 
-// Status color/text helpers (duplicated from HistoryListPanel to keep view self-contained)
+// Status color helper (duplicated from HistoryListPanel to keep view self-contained)
 static const char* get_status_color(PrintJobStatus status) {
     switch (status) {
     case PrintJobStatus::COMPLETED:
@@ -171,17 +160,18 @@ void HistoryListView::configure_row(lv_obj_t* row, size_t data_index, const Prin
 
     lv_obj_t* filename_label = helix::ui::find_required(row, "row_filename", "HistoryListView");
     if (filename_label) {
-        helix::gcode::note_displayed_filename(job.filename);
+        const std::string shown = helix::gcode::strip_slicer_suffix(job.filename);
+        helix::gcode::note_displayed_filename(shown);
         // DECLARATIVE_OK: a recycled pool row rebound to the job it now shows
-        lv_label_set_text(filename_label, job.filename.c_str());
+        lv_label_set_text(filename_label, shown.c_str());
     }
 
     lv_obj_t* date_label = helix::ui::find_required(row, "row_date", "HistoryListView");
     if (date_label) {
         // DECLARATIVE_OK: a recycled pool row rebound to the job it now shows
-        lv_label_set_text(
-            date_label,
-            helix::ui::format_modified_date(static_cast<time_t>(job.start_time)).c_str());
+        lv_label_set_text(date_label, helix::display_format::format_modified_date(
+                                          static_cast<time_t>(job.start_time))
+                                          .c_str());
     }
 
     lv_obj_t* duration_label = helix::ui::find_required(row, "row_duration", "HistoryListView");
@@ -198,7 +188,6 @@ void HistoryListView::configure_row(lv_obj_t* row, size_t data_index, const Prin
         lv_label_set_text(filament_label, materials.empty() ? lv_tr("Unknown") : materials.c_str());
     }
 
-    // Status text
     const char* status_text = lv_tr(status_to_label(job.status));
     const char* status_color = get_status_color(job.status);
 
@@ -224,9 +213,7 @@ void HistoryListView::configure_row(lv_obj_t* row, size_t data_index, const Prin
     (void)data_index; // Used by on_row_click_static via pool_indices_
 }
 
-// ============================================================================
 // Population / Visibility
-// ============================================================================
 
 void HistoryListView::populate(const std::vector<PrintHistoryJob>& jobs, bool preserve_scroll) {
     if (!container_) {
@@ -243,7 +230,6 @@ void HistoryListView::populate(const std::vector<PrintHistoryJob>& jobs, bool pr
 
     create_spacers(container_, leading_spacer_, trailing_spacer_);
 
-    // Cache row dimensions on first populate
     if (cached_row_height_ == 0 && !pool_.empty() && !jobs.empty()) {
         lv_obj_t* row = pool_[0];
         configure_row(row, 0, jobs[0]);
@@ -256,7 +242,6 @@ void HistoryListView::populate(const std::vector<PrintHistoryJob>& jobs, bool pr
                       cached_row_height_, cached_row_gap_);
     }
 
-    // Reset visible range, spacer caches
     visible_start_ = -1;
     visible_end_ = -1;
     last_leading_height_ = -1;
@@ -307,10 +292,8 @@ void HistoryListView::update_visible(const std::vector<PrintHistoryJob>& jobs) {
     const int first_visible = win.first;
     const int last_visible = win.last;
 
-    // Force re-render if total item count changed (e.g. filter applied)
     bool data_changed = (total_rows != total_items_);
 
-    // Skip if unchanged (unless data set size changed)
     if (!data_changed && first_visible == visible_start_ && last_visible == visible_end_) {
         return;
     }

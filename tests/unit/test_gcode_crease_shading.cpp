@@ -460,9 +460,7 @@ TEST_CASE("crease: separate walls are not merged across a gap", "[gcode][crease]
     REQUIRE_FALSE(grid.nearest({2.5f, 0.0f}, hit));
 }
 
-// ---------------------------------------------------------------------------
 // Wiring: the solid cache build applies the crease to wall colours.
-// ---------------------------------------------------------------------------
 
 namespace {
 

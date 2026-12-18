@@ -4,7 +4,8 @@
 #pragma once
 
 #include "helix_regex.h"
-#include "printer_state.h"
+#include "json_fwd.h"
+#include "print_start_phase.h"
 
 #include <memory>
 #include <string>
@@ -156,9 +157,7 @@ class PrintStartProfile {
         SEQUENTIAL ///< Each signal maps to specific progress % (for known firmware)
     };
 
-    // =========================================================================
     // Factory Methods
-    // =========================================================================
 
     /**
      * @brief Load a named profile from config/print_start_profiles/{name}.json
@@ -181,9 +180,7 @@ class PrintStartProfile {
      */
     static std::shared_ptr<PrintStartProfile> load_default();
 
-    // =========================================================================
     // Matching Methods (called by PrintStartCollector)
-    // =========================================================================
 
     /**
      * @brief Try to match a line against signal format mappings
@@ -269,9 +266,7 @@ class PrintStartProfile {
     /// -1 for a negative or non-finite value.
     static int percent_from_report(double value);
 
-    // =========================================================================
     // Progress Calculation
-    // =========================================================================
 
     /**
      * @brief Get the progress mode for this profile
@@ -280,9 +275,7 @@ class PrintStartProfile {
         return progress_mode_;
     }
 
-    // =========================================================================
     // Accessors
-    // =========================================================================
 
     const std::string& name() const {
         return name_;
@@ -334,9 +327,7 @@ class PrintStartProfile {
         return position_signals_;
     }
 
-    // =========================================================================
     // Phase-Object Status Source
-    // =========================================================================
 
     /// True when this profile declares a status object carrying structured
     /// phase state. When set, the collector reads the declared field out of
@@ -384,9 +375,7 @@ class PrintStartProfile {
     /// subscribes whatever this returns.
     std::vector<std::string> required_status_objects() const;
 
-    // =========================================================================
     // Status-Signal Rules (physical phase inference)
-    // =========================================================================
 
     /// Rules declared under "status_signals", in file order. Empty for
     /// profiles that declare none.

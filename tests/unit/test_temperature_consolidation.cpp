@@ -12,9 +12,7 @@
 
 using namespace helix::ui::temperature;
 
-// ============================================================================
 // heater_display() - Off state
-// ============================================================================
 
 TEST_CASE("heater_display: off state when target is 0", "[temperature][heater_display]") {
     auto result = heater_display(250, 0); // 25°C, off
@@ -29,9 +27,7 @@ TEST_CASE("heater_display: off state when target is negative", "[temperature][he
     REQUIRE(result.pct == 0);
 }
 
-// ============================================================================
 // heater_display() - Heating state
-// ============================================================================
 
 TEST_CASE("heater_display: heating state", "[temperature][heater_display]") {
     // 150°C current, 200°C target -> 75%
@@ -48,9 +44,7 @@ TEST_CASE("heater_display: heating from zero", "[temperature][heater_display]") 
     REQUIRE(result.state == HeatState::Heating);
 }
 
-// ============================================================================
 // heater_display() - Ready state (within tolerance)
-// ============================================================================
 
 TEST_CASE("heater_display: ready state within tolerance", "[temperature][heater_display]") {
     // 198°C with 200°C target -> within +/-2 -> Ready
@@ -66,9 +60,7 @@ TEST_CASE("heater_display: ready state at exact target", "[temperature][heater_d
     REQUIRE(result.pct == 100);
 }
 
-// ============================================================================
 // heater_display() - Cooling state
-// ============================================================================
 
 TEST_CASE("heater_display: cooling state above tolerance", "[temperature][heater_display]") {
     // 210°C with 200°C target -> 210 > 202 -> Cooling
@@ -77,9 +69,7 @@ TEST_CASE("heater_display: cooling state above tolerance", "[temperature][heater
     REQUIRE(result.pct == 100);
 }
 
-// ============================================================================
 // heater_display() - Tolerance boundaries
-// ============================================================================
 
 TEST_CASE("heater_display: exactly at lower tolerance boundary is Ready",
           "[temperature][heater_display]") {
@@ -109,11 +99,9 @@ TEST_CASE("heater_display: just above upper tolerance boundary is Cooling",
     REQUIRE(result.state == HeatState::Cooling);
 }
 
-// ============================================================================
 // classify_heater_status() - the status-area classification every surface
 // renders as glyph + duty. The state picks the glyph (none/flame/check/
 // snowflake); the duty string is the only text.
-// ============================================================================
 
 TEST_CASE("classify_heater_status: state holds across duty 0/partial/100",
           "[temperature][heater_status]") {
@@ -195,9 +183,7 @@ TEST_CASE("classify_heater_status: chamber Resting renders Auto below the ceilin
             HeaterStatusState::Cooling);
 }
 
-// ============================================================================
 // heater_display() - Percentage clamping
-// ============================================================================
 
 TEST_CASE("heater_display: percentage clamps to 100 when over target",
           "[temperature][heater_display]") {
@@ -211,7 +197,6 @@ TEST_CASE("heater_display: percentage clamps to 0 for negative temps",
     REQUIRE(result.pct == 0);
 }
 
-// ============================================================================
 // heater_display() - Color field matches get_heating_state_color()
 //
 // These need XMLTestFixture. theme_manager_get_color() resolves tokens through
@@ -220,7 +205,6 @@ TEST_CASE("heater_display: percentage clamps to 0 for negative temps",
 // no matter what either side returns. Each case therefore pins the state's own
 // theme token too, and the distinctness case below fails loudly if the fixture
 // ever stops supplying a real palette.
-// ============================================================================
 
 namespace {
 bool same_color(lv_color_t a, lv_color_t b) {
@@ -278,11 +262,9 @@ TEST_CASE_METHOD(XMLTestFixture, "heater_display: the four thermal states are vi
     REQUIRE_FALSE(same_color(at_temp, cooling));
 }
 
-// ============================================================================
 // get_heating_state_variant() - icon variant matches the 4-state color logic
 // (drives the bed-icon tint in the nozzle-temps widget; must agree with the
 // temp-label color so icon and label never contradict each other)
-// ============================================================================
 
 TEST_CASE("get_heating_state_variant: off when target is zero", "[temperature][heater_variant]") {
     REQUIRE(std::string(get_heating_state_variant(25, 0)) == "muted");
@@ -338,9 +320,7 @@ TEST_CASE("get_heating_state_variant: agrees with get_heating_state_color across
     REQUIRE(same(210, 200, "info"));
 }
 
-// ============================================================================
 // classify_heat_state() - the single source of truth all three consumers share
-// ============================================================================
 
 TEST_CASE("classify_heat_state: off when target is zero", "[temperature][heat_state]") {
     REQUIRE(classify_heat_state(25, 0) == HeatState::Off);
@@ -412,7 +392,6 @@ TEST_CASE("classify_heat_state: color and variant both agree with it",
     }
 }
 
-// ============================================================================
 // classify_heat_state_with_mode() — chamber-only mode-aware classifier.
 //
 // Off/Heating must be an exact passthrough to classify_heat_state() (target is
@@ -420,7 +399,6 @@ TEST_CASE("classify_heat_state: color and variant both agree with it",
 // target is a cooling CEILING, so Heating must never come out of it — only
 // Cooling (above ceiling) or Neutral (at/below ceiling, including "current is
 // nowhere near the ceiling", which the old bug rendered as heating-red).
-// ============================================================================
 
 TEST_CASE("classify_heat_state_with_mode: Off/Heating are an exact passthrough",
           "[temperature][heat_state][chamber_mode]") {

@@ -129,9 +129,7 @@ TEST_CASE("A zero gate count yields no zones", "[ams][dryer][zones][bounds]") {
     CHECK(derive_environment_zones({"h"}, {"s"}, 0).empty());
 }
 
-// ============================================================================
 // Zone drying state
-// ============================================================================
 
 TEST_CASE("A zone with no gates in the cycle is idle", "[ams][dryer][zones][state]") {
     CHECK(fold_zone_drying_state({0, 1}, {"", "", "", ""}) == ZoneDryingState::Idle);
@@ -198,9 +196,7 @@ TEST_CASE("Nothing is queued behind a cycle that is not running", "[ams][dryer][
     CHECK(zones[1].state == ZoneDryingState::Idle);
 }
 
-// ============================================================================
 // Zone selector strategy
-// ============================================================================
 
 namespace {
 
@@ -310,6 +306,12 @@ TEST_CASE("DryerInfo clamps a request to what the dryer accepts", "[ams][dryer][
     CHECK(dryer.clamp_duration(10) == 60);
     CHECK(dryer.clamp_duration(0) == 60);
     CHECK(dryer.clamp_duration(900) == 720);
+
+    // A dryer with a shortest cycle raises a shorter request to it, in whole steps.
+    dryer.duration_step_min = 30;
+    dryer.min_duration_min = 90;
+    CHECK(dryer.clamp_duration(30) == 90);
+    CHECK(dryer.clamp_duration(150) == 150);
 
     // An unset range clamps nothing.
     helix::DryerInfo open;

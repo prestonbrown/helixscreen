@@ -10,13 +10,11 @@ HelixScreen supports the entire QIDI 3-series and 4-series in two distinct modes
 
 If your QIDI is running Klipper + Moonraker -- whether that's stock firmware, [FreeDi](https://github.com/Phil1988/FreeDi), [FreeQIDI](https://github.com/Phil1988/FreeQIDI), or another community stack -- HelixScreen can control it remotely from a separate touchscreen device. The printer's local display (TJC HMI or otherwise) is irrelevant in this mode; HelixScreen talks to Moonraker over WebSocket on port 7125 the same way Mainsail or Fluidd does.
 
-All eight QIDI models in the printer database (X-Smart 3, X-Plus 3, X-Max 3, Q1 Pro, Plus 4, Q2, Max 4, Plus 5) are auto-detected as remote targets. Just point HelixScreen at the printer's hostname or IP and the correct profile loads automatically.
 
 **On-device install (replace the built-in UI)**
 
-This mode requires a Linux framebuffer display. Most older QIDI models use TJC HMI displays (the Chinese Nextion OEM) connected over serial UART -- standalone MCU-driven screens that HelixScreen cannot drive without a physical screen swap. FreeDi targets that serial display from the mainboard side with its own firmware; HelixScreen can't.
+This mode requires a Linux framebuffer display. The Q2, Max 4 and Plus 5 ship one, so HelixScreen can replace the stock UI on the printer itself. Most older QIDI models use TJC HMI displays (the Chinese Nextion OEM) connected over serial UART -- standalone MCU-driven screens that HelixScreen cannot drive without a physical screen swap. FreeDi targets that serial display from the mainboard side with its own firmware; HelixScreen can't.
 
-Of the newer models, **Q2**, **Max 4** and **Plus 5** ship with Linux framebuffer displays and can run HelixScreen directly on the printer.
 
 ## Display Compatibility
 
@@ -40,15 +38,14 @@ The only way to run HelixScreen on-device on a Plus 4 or 3-series printer is to 
 QIDI uses two generations of mainboard:
 
 - **Older models (X-Smart 3, X-Plus 3, X-Max 3, Q1 Pro, Plus 4):** MKSPI boards with Rockchip RK3328, ARM Cortex-A53 (aarch64), 1 GB RAM. These all use TJC HMI serial displays.
-- **Newer models (Q2, Max 4, Plus 5):** New-generation boards with a quad-core ARM Cortex-A35 (aarch64, Rockchip RK3308 on the Plus 5), ~498 MB RAM. All drive Linux framebuffer displays from the SoC.
+- **Newer models (Q2, Max 4, Plus 5):** quad-core Cortex-A35 (aarch64) boards with about 498 MB of RAM (the Plus 5 uses a Rockchip RK3308) that drive the display straight from the SoC as a Linux framebuffer.
 
-"On-device" below means whether HelixScreen can replace the printer's built-in display. **All eight models work as remote targets regardless of this column.**
 
 | Model | Display Type | Resolution | On-Device Install? | Notes |
 |-------|-------------|------------|--------------------|-------|
 | Max 4 | Linux framebuffer (5" capacitive) | 800x480 | **Yes** (community-tested) | Same new-gen mainboard as Q2, with a larger framebuffer display. QIDI Box eject is unverified on hardware ([#1067](https://github.com/prestonbrown/helixscreen/issues/1067)). |
 | Q2 | Linux framebuffer (4.3" IPS capacitive) | 480x272 | **Yes** (confirmed) | Goodix touch controller. User-confirmed working install. WiFi requires wpa_supplicant backend (see below). |
-| Plus 5 | Linux framebuffer (sideways 480x800 portrait panel) | 480x800 | **Yes** (community-tested) | Same new-gen board as the Q2/Max 4 (STM32F407 main MCU). The panel is a portrait 480x800 mounted sideways; HelixScreen rotates it to landscape (set by the preset). RK3308 host with no virtual terminals, so the stock QIDI LVGL app (`qidi-client`) is the on-device UI replaced here. Compatible with the QIDI Box. |
+| Plus 5 | Linux framebuffer (portrait 480x800 panel mounted sideways) | 480x800 | **Yes** (community-tested) | Same board as the Q2 and Max 4 (STM32F407 main MCU). The preset rotates the panel to landscape. The RK3308 host has no virtual terminals, so the stock LVGL app `qidi-client` is what HelixScreen replaces. Compatible with the QIDI Box. |
 | Plus 4 | TJC HMI (serial) | 800x480 | **No** | Panel identified: `TJC8048X250_011C_I_Z03`, firmware V1.65, CST3240 touch, driven by `xindi` daemon over `/dev/ttyS1 @ 115200`. Requires screen replacement. Auto-detected as remote target. |
 | Q1 Pro | TJC HMI (serial) | 480x272 | **No** | Requires screen replacement. TJC model TJC4827X243_011. Auto-detected as remote target. |
 | X-Max 3 | TJC HMI (serial) | 800x480 | **No** | Requires screen replacement (HDMI/DSI touchscreen). Auto-detected as remote target. |
@@ -56,6 +53,8 @@ QIDI uses two generations of mainboard:
 | X-Smart 3 | TJC HMI (serial) | 480x272 | **No** | Requires screen replacement. Smallest of the 3-series (175x180x170, passive enclosure, no active chamber heater). Auto-detected as remote target. |
 
 ## Remote Control (Network Client)
+
+All eight models (X-Smart 3, X-Plus 3, X-Max 3, Q1 Pro, Plus 4, Q2, Max 4, Plus 5) are auto-detected as remote targets: point HelixScreen at the printer's hostname or IP and the matching profile loads. They work as remote targets whichever display column value they have above.
 
 No QIDI-side install is needed. Run HelixScreen on a Raspberry Pi, repurposed Android tablet, or any other supported device, and add the QIDI printer by hostname or IP. Auto-detection identifies the model from Klipper objects, macros, hostname, and build volume. The right print start profile and capabilities load automatically.
 
@@ -243,7 +242,39 @@ Full context and references to the `qidi-community/Plus4-Wiki` open-source reimp
 
 **Alternative path: [Bunny Box](https://github.com/Wazzup77/Bunny-Box)** — a community open-source replacement that reimplements the QIDI Box as a [Happy Hare](https://github.com/moggieuk/Happy-Hare) MMU. HelixScreen already has Happy Hare support, so a printer flashed with Bunny Box is controllable through HelixScreen via its existing Happy Hare integration. Plus 4 is the most mature target (tested on stock QIDI 1.7.3, FreeDi, and Kalico); Q2 is in active testing; Max 4 is not yet supported. Bunny Box currently depends on the maintainer's [Happy Hare fork](https://github.com/Wazzup77/Happy-Hare) for QIDI-specific hall-sensor and cutter handling, pending upstream merge.
 
+Bunny Box sets `mmu_vendor: Other`, so Happy Hare reports nothing that names the hardware. HelixScreen recognizes it by the `[led qidi_slot_<n>]` sections Bunny Box's config defines and draws the unit as a QIDI Box (`src/printer/happy_hare_status_parse.cpp#other_unit_family`); Happy Hare still runs it as "Other". An install without those sections gets the same drawing when the unit's Happy Hare display name contains "QIDI".
+
 HelixScreen ships a **Q2 Happy Hare preset** (`assets/config/presets/qidi_q2.json`) for exactly this path: a Q2 running Happy Hare (e.g. Bunny Box) auto-detects and loads with the Happy Hare MMU pre-gate sensors and heaters wired up. The Q2 install and WiFi were confirmed working by a community user; HelixScreen owns no QIDI hardware, so the Q2 path is community-validated rather than team-tested (prestonbrown/helixscreen#997).
+
+## Z Offset
+
+Stock QIDI firmware keeps the Z offset as `z_offset` in `save_variables`: PRINT_START applies it with an absolute `SET_GCODE_OFFSET Z=`, PRINT_END and CANCEL_PRINT store the live offset back. HelixScreen treats it as firmware-managed (the QIDI row in `src/printer/z_offset_persistence.cpp#providers`), so Save Z Offset never folds it into the probe, and idle adjustments end with QIDI's own `SAVE_ZOFFSET`. Details: [`Z_OFFSET_PERSISTENCE.md`](../Z_OFFSET_PERSISTENCE.md) § "QIDI specifics".
+
+## Fault codes
+
+QIDI's Klipper extras raise faults as `QD<k>_<module>_<index>` codes (`QDE_004_006`): module 002 is
+fans, 004 the QIDI Box and its filament path, 005 heater checks. The code is the identity; the English
+message beside it is QIDI's to change (`!!Code:` vs `!Code:`, `;Message:` with and without a space,
+one bare `!! QDE_004_010 ...` form). `src/printer/qidi_fault_codes.cpp` words each code with a
+summary, a cause and a fix, filling in the slot label (`1A`..`4D`) or fan the message names, and
+`helix::faultcodes` (`src/printer/firmware_fault_codes.cpp`) is the provider the console router asks.
+
+| Channel | Codes | Notes |
+|---|---|---|
+| `!!Code:...` | 004_001-004, 010, 019-021 | An ordinary console error |
+| `// Code:...` (respond_info) | 004_005-007, 009, 011, 013, 015-018, 022, 023, 002_001, 005_001 | Every Box code that pauses a print arrives here. A `//` line classifies only when it carries a QD code |
+| `Code:...` with no prefix | 002_002 (chamber fan) | Same rule as `//` |
+| Klipper shutdown | 002_002 (hotend fan) | The coded text is `state_message`; the recovery dialog words it |
+| `save_variables.retry_step` | `QDE_004_<idx>_<slot>` | Set beside most Box raises, persisted, cleared only by `TRY_MOVE_AGAIN`. `AmsBackendQidi` words its blocked-slot fault from it while the slot it names (1-based; `_00` is none) reads blocked, and offers `TRY_MOVE_AGAIN` as Retry only while the print is paused and the dialog's text names the step's slot (so 004_006/007/009, whose lines name none, get none); the tap is refused once the print is no longer paused. The action carries that slot, so a fault cause about another slot drops it. Both values persist, so at boot or idle the fault shows with OK only |
+
+Pause codes (004_005, 006, 007, 009, 017) block while a print runs or is paused. 004_016 (slot ran
+out) is a toast naming the slot as the runout's lane: the Box raises no runout fault of its own, so
+the stock runout guidance owns the paused print, and the toast stands down where that dialog
+explains the slot. 002_001, 005_001,
+004_011, 014, 019 and 020 are warnings. 004_008 and 004_025 come from compiled code whose context is
+unknown and keep QIDI's message; 004_012 and 004_024 are not raised anywhere. Detection is the Box
+(`box_stepper slot<N>` or `box_extras`), so QDE_002/005 on a printer without a Box are not yet read.
+QDC_ codes (closed components) have not been seen reaching a Moonraker client.
 
 ## Known Limitations
 

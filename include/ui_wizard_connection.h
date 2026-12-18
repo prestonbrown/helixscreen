@@ -9,6 +9,8 @@
 #include "lan_sweep.h"
 #include "lvgl/lvgl.h"
 #include "mdns_discovery.h"
+#include "printer_discovery_list.h"
+#include "subject_managed_panel.h"
 #include "utils/network_validation.h"
 #include "wizard_step.h"
 
@@ -172,6 +174,9 @@ class WizardConnectionStep : public helix::wizard::Step {
     lv_obj_t* screen_root_ = nullptr;
 
     // Subjects
+    /// Owns the names the subjects below are published under, and withdraws them when
+    /// this step is destroyed.
+    SubjectManager subjects_;
     helix::Subject connection_ip_{};
     helix::Subject connection_port_{};
     /// StatusKind: which icon the status line shows (wizard_connection.xml)
@@ -365,7 +370,7 @@ class WizardConnectionStep : public helix::wizard::Step {
 
     // mDNS discovery (injectable for testing)
     std::unique_ptr<helix::IMdnsDiscovery> mdns_discovery_;
-    std::vector<helix::DiscoveredPrinter> discovered_printers_;
+    helix::DiscoveredPrinterDropdown discovered_printers_;
 
     // Subjects for mDNS UI
     helix::Subject mdns_status_{};      ///< "Scanning..." / "Found N printer(s)"
@@ -375,11 +380,12 @@ class WizardConnectionStep : public helix::wizard::Step {
     // mDNS callbacks
     void on_printers_discovered(const std::vector<helix::DiscoveredPrinter>& printers);
     static void on_printer_selected_cb(lv_event_t* e);
+    static void on_printer_dropdown_closed_cb(lv_event_t* e);
+    /// The discovered-printers dropdown, or nullptr when the step is not on screen.
+    lv_obj_t* printer_dropdown() const;
 };
 
-// ============================================================================
 // Global Instance Access
-// ============================================================================
 
 /**
  * @brief Get the global WizardConnectionStep instance

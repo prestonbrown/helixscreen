@@ -9,6 +9,23 @@ YELLOW='\033[1;33m'
 RED='\033[0;31m'
 NC='\033[0m' # No Color
 
+# Platforms --platform accepts besides "all". Usage, validation and the error
+# message all read this one list.
+VALID_PLATFORMS=(pi pi32 ad5m cc1 k1)
+
+# Join the arguments after the separator: join_by ", " a b c -> "a, b, c".
+join_by() {
+    local sep="$1"
+    shift
+    local out="${1:-}"
+    shift || true
+    local item
+    for item in "$@"; do
+        out+="${sep}${item}"
+    done
+    printf '%s' "$out"
+}
+
 # Default values
 VERSION=""
 PLATFORM="all"
@@ -23,7 +40,7 @@ Usage: dev-release.sh [--version VERSION] [--platform PLATFORM] [--channel CHANN
 
 Options:
   --version VERSION   Version string (default: VERSION.txt + -dev.TIMESTAMP)
-  --platform PLATFORM Platform to upload (pi, ad5m, cc1, k1, or "all") (default: all available)
+  --platform PLATFORM $(join_by ", " "${VALID_PLATFORMS[@]}"), or "all" (default: all)
   --channel CHANNEL   Channel prefix in bucket (default: dev)
   --dry-run           Show what would be uploaded without actually uploading
   --help              Show this help message
@@ -66,6 +83,17 @@ while [[ $# -gt 0 ]]; do
             ;;
     esac
 done
+
+if [[ "$PLATFORM" != "all" ]]; then
+    platform_ok=false
+    for candidate in "${VALID_PLATFORMS[@]}"; do
+        [[ "$PLATFORM" == "$candidate" ]] && platform_ok=true
+    done
+    if [[ "$platform_ok" != true ]]; then
+        echo -e "${RED}Error: Invalid platform '${PLATFORM}'. Must be $(join_by ", " "${VALID_PLATFORMS[@]}"), or all${NC}" >&2
+        exit 1
+    fi
+fi
 
 # A local dev build must never overwrite a user-facing channel manifest. Both
 # stable and beta are served to real fleets, and the in-app updater only ever
@@ -151,52 +179,33 @@ make -C "$REPO_ROOT" --no-print-directory installer
 # Determine which platforms to process
 declare -a PLATFORMS=()
 if [[ "$PLATFORM" == "all" ]]; then
-    for tarball in "$BUILD_DIR"/helixscreen-*-*.tar.gz; do
-        if [[ -f "$tarball" ]]; then
-            filename=$(basename "$tarball")
-            # Recover the platform key. Platform names and versions both carry
-            # hyphens (android-arm64, v1.1.0-beta.1), so the split anchors on
-            # the '-v<digit>' that opens the version. A name carrying no
-            # version names no platform, and is skipped rather than becoming
-            # one: the rename below globs on the key it returns, so a
-            # truncated key matches a sibling platform's tarball and renames
-            # it out from under that platform.
-            plat=$(echo "$filename" | sed -n -E 's/^helixscreen-(.+)-v[0-9][0-9A-Za-z.+-]*\.tar\.gz$/\1/p')
-            if [[ -z "$plat" ]]; then
-                echo -e "${YELLOW}Skipping unrecognised artifact: ${filename}${NC}" >&2
-                continue
-            fi
+    for zip in "$BUILD_DIR"/helixscreen-*.zip; do
+        if [[ -f "$zip" ]]; then
+            filename=$(basename "$zip")
+            # The zip carries no version, so everything between the prefix and
+            # .zip is the platform key, hyphens included. ESP32 firmware zips
+            # are flashed, not installed, and name no platform.
+            [[ "$filename" == helixscreen-esp32-* ]] && continue
+            plat=$(echo "$filename" | sed -n -E 's/^helixscreen-(.+)\.zip$/\1/p')
             PLATFORMS+=("$plat")
         fi
     done
 
     if [[ ${#PLATFORMS[@]} -eq 0 ]]; then
-        echo -e "${RED}Error: No tarballs found in $BUILD_DIR${NC}" >&2
+        echo -e "${RED}Error: No release zips found in $BUILD_DIR${NC}" >&2
         exit 1
     fi
 
     echo -e "${GREEN}Found platforms: ${PLATFORMS[*]}${NC}"
 else
-    # Validate platform
-    if [[ ! "$PLATFORM" =~ ^(pi|pi32|ad5m|cc1|k1)$ ]]; then
-        echo -e "${RED}Error: Invalid platform '$PLATFORM'. Must be pi, pi32, ad5m, cc1, k1, or all${NC}" >&2
-        exit 1
-    fi
     PLATFORMS=("$PLATFORM")
 fi
 
-# Rename tarballs with version
 for plat in "${PLATFORMS[@]}"; do
-    for tarball in "$BUILD_DIR"/helixscreen-"${plat}"-*.tar.gz; do
-        if [[ -f "$tarball" ]]; then
-            new_name="$BUILD_DIR/helixscreen-${plat}-v${VERSION}.tar.gz"
-            if [[ "$tarball" != "$new_name" ]]; then
-                mv "$tarball" "$new_name"
-                echo -e "${YELLOW}Renamed $(basename "$tarball") -> $(basename "$new_name")${NC}"
-            fi
-            break
-        fi
-    done
+    if [[ ! -f "$BUILD_DIR/helixscreen-${plat}.zip" ]]; then
+        echo -e "${RED}Error: $BUILD_DIR/helixscreen-${plat}.zip not found${NC}" >&2
+        exit 1
+    fi
 done
 
 # Generate manifest using shared script
@@ -228,10 +237,10 @@ if [[ "$DRY_RUN" == "true" ]]; then
     echo -e "${YELLOW}DRY RUN - Would execute the following commands:${NC}"
     echo ""
 
-    for tarball in "$BUILD_DIR"/helixscreen-*-*.tar.gz; do
-        if [[ -f "$tarball" ]]; then
-            filename=$(basename "$tarball")
-            echo "aws s3 cp \"$tarball\" \"s3://${R2_BUCKET_NAME}/releases/v${VERSION}/${filename}\" --endpoint-url \"$R2_ENDPOINT\""
+    for zip in "$BUILD_DIR"/helixscreen-*.zip; do
+        if [[ -f "$zip" ]]; then
+            filename=$(basename "$zip")
+            echo "aws s3 cp \"$zip\" \"s3://${R2_BUCKET_NAME}/releases/v${VERSION}/${filename}\" --endpoint-url \"$R2_ENDPOINT\""
         fi
     done
 
@@ -239,21 +248,23 @@ if [[ "$DRY_RUN" == "true" ]]; then
     echo "# Upload manifest.json"
     echo "echo '<manifest>' | aws s3 cp - \"s3://${R2_BUCKET_NAME}/${CHANNEL}/manifest.json\" --endpoint-url \"$R2_ENDPOINT\" --content-type \"application/json\""
 
-    echo ""
-    echo "# Upload install.sh to bucket root"
-    echo "aws s3 cp \"$REPO_ROOT/build/installer/install.sh\" \"s3://${R2_BUCKET_NAME}/install.sh\" --endpoint-url \"$R2_ENDPOINT\" --content-type \"text/x-shellscript\""
+    if [[ "$CHANNEL" == "stable" ]]; then
+        echo ""
+        echo "# Upload install.sh to bucket root"
+        echo "aws s3 cp \"$REPO_ROOT/build/installer/install.sh\" \"s3://${R2_BUCKET_NAME}/install.sh\" --endpoint-url \"$R2_ENDPOINT\" --content-type \"text/x-shellscript\""
+    fi
 
     echo ""
     echo -e "${GREEN}Manifest would be available at: ${R2_PUBLIC_URL}/${CHANNEL}/manifest.json${NC}"
 else
     echo ""
-    echo -e "${GREEN}Uploading tarballs to releases/v${VERSION}/...${NC}"
+    echo -e "${GREEN}Uploading zips to releases/v${VERSION}/...${NC}"
 
-    for tarball in "$BUILD_DIR"/helixscreen-*-*.tar.gz; do
-        if [[ -f "$tarball" ]]; then
-            filename=$(basename "$tarball")
+    for zip in "$BUILD_DIR"/helixscreen-*.zip; do
+        if [[ -f "$zip" ]]; then
+            filename=$(basename "$zip")
             echo -e "${YELLOW}Uploading releases/v${VERSION}/${filename}...${NC}"
-            aws s3 cp "$tarball" "s3://${R2_BUCKET_NAME}/releases/v${VERSION}/${filename}" \
+            aws s3 cp "$zip" "s3://${R2_BUCKET_NAME}/releases/v${VERSION}/${filename}" \
                 --endpoint-url "$R2_ENDPOINT"
             echo -e "${GREEN}  Uploaded successfully${NC}"
         fi
@@ -265,11 +276,15 @@ else
         --endpoint-url "$R2_ENDPOINT" \
         --content-type "application/json"
 
-    echo ""
-    echo -e "${GREEN}Uploading install.sh to bucket root...${NC}"
-    aws s3 cp "$REPO_ROOT/build/installer/install.sh" "s3://${R2_BUCKET_NAME}/install.sh" \
-        --endpoint-url "$R2_ENDPOINT" \
-        --content-type "text/x-shellscript"
+    # The bucket-root install.sh is what the one-line install fetches on every channel,
+    # so only a stable upload replaces it (#2312).
+    if [[ "$CHANNEL" == "stable" ]]; then
+        echo ""
+        echo -e "${GREEN}Uploading install.sh to bucket root...${NC}"
+        aws s3 cp "$REPO_ROOT/build/installer/install.sh" "s3://${R2_BUCKET_NAME}/install.sh" \
+            --endpoint-url "$R2_ENDPOINT" \
+            --content-type "text/x-shellscript"
+    fi
 
     echo ""
     echo -e "${GREEN}✓ Upload complete!${NC}"

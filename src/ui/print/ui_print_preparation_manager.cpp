@@ -11,6 +11,7 @@
 
 #include "active_print_media_manager.h"
 #include "app_globals.h"
+#include "core/file_io.h"
 #include "core/gcode_filename.h"
 #include "core/http_executor.h"
 #include "core/observer_factory.h"
@@ -31,10 +32,17 @@
 #include "print_start_collector.h"
 #include "print_start_params.h"
 #include "print_start_phase_label.h"
+#include "printer_calibration_state.h"
+#include "printer_discovery.h"
+#include "printer_network_state.h"
+#include "printer_plugin_status_state.h"
+#include "printer_print_state.h"
+#include "printer_profile_state.h"
 #include "scope_exit.h"
 #include "storage_report_service.h"
 #include "system/telemetry_manager.h"
 #include "three_mf_reader.h"
+#include "timelapse_frame_check.h"
 
 #include <spdlog/fmt/fmt.h>
 #include <spdlog/spdlog.h>
@@ -51,14 +59,12 @@
 #include <unistd.h>
 #include <utility>
 
-// Forward declaration for global print status panel (declared in ui_panel_print_status.h)
 PrintStatusPanel& get_global_print_status_panel();
 
 namespace helix::ui {
 
 namespace hfs = helix::fs;
 
-// Bring helix:: types into scope for cleaner code
 using helix::CapabilityOrigin;
 using helix::OperationCategory;
 
@@ -114,9 +120,7 @@ macro_option_for(const std::optional<helix::PrintStartAnalysis>& analysis,
 
 } // namespace
 
-// ============================================================================
 // Construction / Destruction
-// ============================================================================
 
 PrintPreparationManager::~PrintPreparationManager() {
     if (printer_state_) {
@@ -125,24 +129,18 @@ PrintPreparationManager::~PrintPreparationManager() {
     // lifetime_ destructor calls invalidate() automatically
 }
 
-// ============================================================================
 // Pre-Print Option Set Cache Helper
-// ============================================================================
 
 const PrePrintOptionSet& PrintPreparationManager::get_cached_options() const {
-    // Delegate to PrinterState which owns the cache
     if (printer_state_) {
         return printer_state_->profile_state().pre_print_option_set();
     }
 
-    // Return empty set if PrinterState not set
     static const PrePrintOptionSet empty_set;
     return empty_set;
 }
 
-// ============================================================================
-// Option State Resolution (LT3)
-// ============================================================================
+// Option State Resolution
 
 bool PrintPreparationManager::enabled_options_need_material(
     const OptionStateProvider& saved) const {
@@ -174,6 +172,10 @@ PrePrintOptionState PrintPreparationManager::get_option_state(const std::string&
         return PrePrintOptionState::NOT_APPLICABLE;
     }
 
+    if (!forced_off_option_.empty() && id == forced_off_option_) {
+        return PrePrintOptionState::DISABLED;
+    }
+
     // 1. Providers take priority: a start's override, then the attached one.
     //    The detail panel registers a provider that reads from per-option
     //    dynamic subjects. A provider returns 0/1 when bound; any other value
@@ -202,9 +204,7 @@ PrePrintOptionState PrintPreparationManager::get_option_state(const std::string&
     return PrePrintOptionState::NOT_APPLICABLE;
 }
 
-// ============================================================================
 // Setup
-// ============================================================================
 
 void PrintPreparationManager::set_dependencies(IMoonrakerAPI* api, PrinterState* printer_state) {
     api_ = api;
@@ -318,9 +318,7 @@ void PrintPreparationManager::ensure_estimate_subject_initialized() {
     }
 }
 
-// ============================================================================
 // Pre-print Estimate
-// ============================================================================
 
 lv_subject_t* PrintPreparationManager::get_preprint_estimate_subject() {
     ensure_estimate_subject_initialized();
@@ -340,10 +338,10 @@ void PrintPreparationManager::recalculate_estimate(const FileMetadata* file_meta
     }
 
     auto& temps = printer_state_->temperature_state();
-    const float ext_temp = helix::ui::temperature::deci_to_degrees_f(
+    const float ext_temp = helix::temperature_rules::deci_to_degrees_f(
         lv_subject_get_int(temps.get_active_extruder_temp_subject()));
-    const float bed_temp =
-        helix::ui::temperature::deci_to_degrees_f(lv_subject_get_int(temps.get_bed_temp_subject()));
+    const float bed_temp = helix::temperature_rules::deci_to_degrees_f(
+        lv_subject_get_int(temps.get_bed_temp_subject()));
     const auto nozzle_target = static_cast<float>(file_metadata->first_layer_extr_temp);
     const auto bed_target = static_cast<float>(file_metadata->first_layer_bed_temp);
 
@@ -399,18 +397,14 @@ void PrintPreparationManager::invalidate_predictor_cache() {
     predictor_cached_ = false;
 }
 
-// ============================================================================
 // PRINT_START Macro Analysis
-// ============================================================================
 
 void PrintPreparationManager::analyze_print_start_macro() {
-    // Skip if analysis already in progress
     if (macro_analysis_in_progress_) {
         spdlog::debug("[PrintPreparationManager] PRINT_START analysis already in progress");
         return;
     }
 
-    // Skip if we already have a cached result
     if (macro_analysis_.has_value()) {
         spdlog::debug("[PrintPreparationManager] Using cached PRINT_START analysis");
         // A collector rebuilt since the analysis ran has not seen it yet.
@@ -421,10 +415,8 @@ void PrintPreparationManager::analyze_print_start_macro() {
         return;
     }
 
-    // Reset retry counter when starting fresh
     macro_analysis_retry_count_ = 0;
 
-    // Delegate to internal implementation
     analyze_print_start_macro_internal();
 }
 
@@ -434,7 +426,6 @@ void PrintPreparationManager::analyze_print_start_macro_internal() {
         return;
     }
 
-    // Check if WebSocket connection is actually established
     if (api_->get_connection_state() != ConnectionState::CONNECTED) {
         spdlog::debug("[PrintPreparationManager] Deferring PRINT_START analysis - not connected");
         // A retry can land here mid-analysis; the next connect starts over.
@@ -492,7 +483,6 @@ void PrintPreparationManager::analyze_print_start_macro_internal() {
                                  delay_ms, macro_analysis_retry_count_ + 1,
                                  kMaxMacroAnalysisRetries + 1);
 
-                    // Schedule retry via LVGL timer
                     struct RetryTimerData {
                         PrintPreparationManager* mgr;
                         helix::LifetimeToken token;
@@ -524,7 +514,6 @@ void PrintPreparationManager::analyze_print_start_macro_internal() {
                                        "may be unavailable."));
                 }
 
-                // Set empty result
                 macro_analysis_in_progress_ = false;
                 helix::PrintStartAnalysis not_found;
                 not_found.found = false;
@@ -572,9 +561,7 @@ PrePrintOptionSet PrintPreparationManager::displayed_options() const {
     return displayed;
 }
 
-// ============================================================================
 // CapabilityMatrix Integration
-// ============================================================================
 
 CapabilityMatrix PrintPreparationManager::build_capability_matrix() const {
     CapabilityMatrix matrix;
@@ -650,9 +637,7 @@ void PrintPreparationManager::set_cached_scan_result(const gcode::ScanResult& sc
                     KeptScan{filename, scan, std::nullopt});
 }
 
-// ============================================================================
 // G-code Scanning
-// ============================================================================
 
 std::string PrintPreparationManager::scan_key(const std::string& filename,
                                               const std::string& current_path,
@@ -755,6 +740,9 @@ void PrintPreparationManager::request_scan(const std::string& filename,
         // a large thumbnail block can push the definitions past that.
         scan_result.objects = gcode::collect_exclude_object_defines(content);
         scan_result.fit_head = helix::fit_head_facts(content);
+        scan_result.timelapse_frames = helix::timelapse::frame_calls_in(
+            content, content.size() >= helix::kPrinterStopScanBytes,
+            helix::timelapse::frame_taking_commands());
 
         if (scan_result.operations.empty()) {
             spdlog::debug("[PrintPreparationManager] No embedded operations found in {}", filename);
@@ -914,6 +902,17 @@ PrintPreparationManager::printer_stop_check_for(const std::string& key) const {
         "the file scan has not answered for the printer's current macros");
 }
 
+helix::timelapse::FrameCalls
+PrintPreparationManager::timelapse_frames_for(const std::string& key) const {
+    // The stop check and the frame check read one macro set, so a current stop
+    // answer vouches for the frame answer beside it.
+    if (!has_printer_stop_answer_for(key)) {
+        return helix::timelapse::FrameCalls::Unknown;
+    }
+    const KeptScan* kept = kept_scan(key);
+    return kept->result ? kept->result->timelapse_frames : helix::timelapse::FrameCalls::Unknown;
+}
+
 void PrintPreparationManager::set_on_scan_answered(helix::Callback<void()> cb) {
     on_scan_answered_ = std::move(cb);
 }
@@ -1013,7 +1012,6 @@ void PrintPreparationManager::set_cached_file_size(size_t size) {
 }
 
 std::string PrintPreparationManager::get_temp_directory() const {
-    // Delegate to global helper for consistent cache directory selection
     return get_helix_cache_dir("gcode_temp");
 }
 
@@ -1051,9 +1049,7 @@ bool PrintPreparationManager::transport_keeps_local_copies() const {
     return keeps_local_copies_;
 }
 
-// ============================================================================
 // Print Execution
-// ============================================================================
 
 PrePrintOptions PrintPreparationManager::read_options_from_subjects() const {
     PrePrintOptions options;
@@ -1081,7 +1077,10 @@ void PrintPreparationManager::start_print(const std::string& filename,
     start_params_ = start_params;
     // A start's override answers this one start: every option read happens
     // before this returns, and a later Print tap must read its own rows.
-    const helix::ScopeExit drop_start_override([this]() { start_option_override_ = nullptr; });
+    const helix::ScopeExit drop_start_override([this]() {
+        start_option_override_ = nullptr;
+        forced_off_option_.clear();
+    });
 
     // Snapshot whether this start is under a preparing job. Only then does the
     // job disappearing later mean the user cancelled; a caller that never armed
@@ -1109,21 +1108,20 @@ void PrintPreparationManager::start_print(const std::string& filename,
         start_pin_key_.clear();
     }
 
-    // No double-tap guard here any more. The flag it used to read is now
-    // published by PrinterPrintState from the preparing job, and the caller arms
-    // that job immediately before calling us - so this check would only ever see
-    // the job it was just handed and would reject every print. The guard belongs
-    // at the arming site, and PrintStartController::start_now() already runs it
-    // (can_start_new_print(), before begin_preparing()).
+    // No double-tap guard here: the flag is published by PrinterPrintState from
+    // the preparing job, and the caller arms that job immediately before calling
+    // us, so a check here would only see the job it was just handed and reject
+    // every print. The guard belongs at the arming site. Each of
+    // PrintStartController's two entry paths runs can_start_new_print()
+    // (refuse_while_printer_busy()) ahead of begin_preparing(): initiate() for a
+    // normal start, and the file-facts callback of a reprint.
 
     // The in-progress flag is published by PrinterPrintState from the preparing
-    // job itself, so there is no longer a wrapper clearing it on every exit.
+    // job itself, so no wrapper clears it on exit.
     PrintCompletionCallback wrapped_completion = on_completion;
 
-    // Build full path for print
     std::string filename_to_print = gcode::join_gcode_path(current_path, filename);
 
-    // Read checkbox states for logging and timelapse
     PrePrintOptions options = read_options_from_subjects();
 
     spdlog::debug(
@@ -1132,12 +1130,9 @@ void PrintPreparationManager::start_print(const std::string& filename,
         filename_to_print, options.bed_mesh, options.qgl, options.z_tilt, options.nozzle_clean,
         options.timelapse);
 
-    // Check if user disabled operations that are embedded in the G-code file
     std::vector<gcode::OperationType> ops_to_disable =
         collect_ops_to_disable(start_scan_ ? &*start_scan_ : nullptr);
 
-    // Check if user disabled operations that are in the PRINT_START macro
-    // These need skip params appended to the PRINT_START call
     std::vector<std::pair<std::string, std::string>> macro_skip_params =
         collect_macro_skip_params();
 
@@ -1191,7 +1186,6 @@ void PrintPreparationManager::start_print(const std::string& filename,
         return;
     }
 
-    // Mark this as an in-app print for telemetry source tracking
     TelemetryManager::instance().notify_print_started_in_app();
 
     // Dispatch RuntimeCommand-strategy options. Currently used for the
@@ -1303,7 +1297,6 @@ void PrintPreparationManager::start_print(const std::string& filename,
         return;
     }
 
-    // Determine if we need to modify the G-code file
     bool needs_file_modification = !ops_to_disable.empty();
     bool needs_macro_params = !macro_skip_params.empty();
 
@@ -1334,9 +1327,7 @@ bool PrintPreparationManager::is_print_in_progress() const {
     return printer_state_ && printer_state_->print_state().is_print_in_progress();
 }
 
-// ============================================================================
 // Internal Methods
-// ============================================================================
 
 namespace {
 
@@ -1418,7 +1409,7 @@ std::vector<gcode::OperationType> PrintPreparationManager::ops_user_disabled() c
 
     // Each file-embeddable op the user explicitly disabled, whatever the file holds.
     // Note: hidden (NOT_APPLICABLE) options are NOT candidates for disabling.
-    // State resolution flows through the new framework via get_option_state(id).
+    // State resolution flows through get_option_state(id).
     for (const char* id : {"bed_mesh", "qgl", "z_tilt", "nozzle_clean"}) {
         const std::optional<gcode::OperationType> op = file_embeddable_op_for_id(id);
         if (get_option_state(id) != PrePrintOptionState::DISABLED) {
@@ -1559,10 +1550,11 @@ std::string PrintPreparationManager::describe_dropped_modifications(
 // Every other emitter fires on DISABLED, and those options are hidden up front
 // when the plugin is missing (disabling_option_requires_plugin() ->
 // PrintSelectDetailView's visibility_lookup). The adaptive pair has no such
-// gate: bed_mesh ENABLED is the default, so on a plugin-less printer with no
-// pre-start mechanism start_print() collected the params, found it could not
-// rewrite the file, dropped them, and warned - on every print, for a state the
-// user never chose and no visible toggle could change (#1269).
+// gate: bed_mesh ENABLED is the default, so without this check, on a
+// plugin-less printer with no pre-start mechanism start_print() collects the
+// params, finds it cannot rewrite the file, drops them, and warns - on every
+// print, for a state the user never chose and no visible toggle could change
+// (#1269).
 //
 // So emit only when the params can actually be delivered. The three arms mirror
 // disabling_option_requires_plugin() exactly:
@@ -1574,8 +1566,8 @@ std::string PrintPreparationManager::describe_dropped_modifications(
 //   - pre-start lines   -> the same pre-start path fires for per-option
 //                          PreStartGcode strategies.
 // Otherwise the emit is pure noise: the unmodified file still prints and the
-// macro runs its own default mesh, which is exactly what happens today after
-// the drop - minus the warning.
+// macro runs its own default mesh, which is what happens after start_print()
+// drops the params, minus the warning.
 bool PrintPreparationManager::adaptive_emit_is_deliverable() const {
     if (can_modify_gcode()) {
         return true;
@@ -1590,7 +1582,7 @@ std::vector<std::pair<std::string, std::string>>
 PrintPreparationManager::collect_macro_skip_params() const {
     // THREADING: This method reads macro_analysis_ and checkbox states.
     // Must be called from the main LVGL thread (same thread that updates these via
-    // ui_queue_update() callbacks). LVGL's single-threaded model ensures no races.
+    // queue_update() callbacks). LVGL's single-threaded model ensures no races.
 
     std::vector<std::pair<std::string, std::string>> skip_params;
     std::set<std::string> handled_ids; // option ids already covered by DB
@@ -1846,8 +1838,8 @@ void PrintPreparationManager::continue_print_start(
     // begin_preparing and zeroes it on retire_preparing, so cancel, failure and
     // supersede all land here.
     //
-    // This is what the old 3-minute staleness bound was really reaching for.
-    // The bug it was written against (K1C 2026-08-20: klippy flushed a 370s
+    // The 3-minute time backstop below reaches for this with elapsed time. The
+    // bug it was written against (K1C 2026-08-20: klippy flushed a 370s
     // backed-up ack at cancel time and relaunched the cancelled print) is a
     // question about INTENT, and elapsed time is a poor proxy for it — as a K2
     // Plus proved on 2026-08-25, where a pre-start block containing a bed mesh
@@ -2116,9 +2108,7 @@ void PrintPreparationManager::modify_and_print(
     gcode::EditList edits;
     {
         gcode::GCodeFileModifier modifier;
-        // Disable file-embedded operations (comment them out)
         modifier.disable_operations(*start_scan_, ops_to_disable);
-        // Add skip parameters to PRINT_START call (if any)
         if (!macro_skip_params.empty()) {
             if (modifier.add_print_start_skip_params(*start_scan_, macro_skip_params)) {
                 spdlog::info("[PrintPreparationManager] Added {} skip params to PRINT_START",
@@ -2145,8 +2135,7 @@ void PrintPreparationManager::modify_and_print(
                          std::strerror(errno));
         }
         if (!result.success) {
-            helix::ui::notify_error_tr(TR_NOOP("Failed to modify G-code: {}"),
-                                       result.error_message);
+            helix::notify_error_tr(TR_NOOP("Failed to modify G-code: {}"), result.error_message);
             return RewriteResult{RewriteResult::Kind::Failed, {}};
         }
         spdlog::info("[PrintPreparationManager] Modification complete ({} lines modified)",
@@ -2216,7 +2205,7 @@ void PrintPreparationManager::modify_and_print_with_remap(
         // take the same exit.
         if (helix::text_io::file_size(download_path).value_or(0) == 0) {
             hfs::remove(download_path);
-            helix::ui::notify_error_tr(TR_NOOP("Failed to read G-code for Filament Mapping"));
+            helix::notify_error_tr(TR_NOOP("Failed to read G-code for Filament Mapping"));
             return RewriteResult{RewriteResult::Kind::Failed, {}};
         }
 
@@ -2235,8 +2224,8 @@ void PrintPreparationManager::modify_and_print_with_remap(
 
         if (!rewrite) {
             hfs::remove(modified_path);
-            helix::ui::notify_error_tr(TR_NOOP("Failed to rewrite G-code for Filament Mapping: {}"),
-                                       std::string("could not write ") + modified_path);
+            helix::notify_error_tr(TR_NOOP("Failed to rewrite G-code for Filament Mapping: {}"),
+                                   std::string("could not write ") + modified_path);
             return RewriteResult{RewriteResult::Kind::Failed, {}};
         }
         // Identity remap (nothing changes): print the original directly,
@@ -2374,7 +2363,7 @@ void PrintPreparationManager::rewrite_and_print(RewriteRoute route,
                         if (space == storage::UploadSpace::TooFull) {
                             BusyOverlay::hide();
                             hfs::remove(modified_path);
-                            helix::ui::notify_error_tr(storage::kNoUploadSpaceMessage);
+                            helix::notify_error_tr(storage::kNoUploadSpaceMessage);
                             abandon_start("no_upload_space", on_completion);
                             return;
                         }
@@ -2409,7 +2398,7 @@ void PrintPreparationManager::rewrite_and_print(RewriteRoute route,
                              on_completion](const MoonrakerError& error) {
                                 queue_busy_hide();
                                 hfs::remove(modified_path);
-                                helix::ui::notify_error_tr(job->upload_error, error);
+                                helix::notify_error_tr(job->upload_error, error);
                                 LOG_ERROR_INTERNAL("[PrintPreparationManager] Upload failed: {}",
                                                    error.message);
                                 token.defer("PrintPreparationManager::upload_fail_clear_progress",
@@ -2417,7 +2406,6 @@ void PrintPreparationManager::rewrite_and_print(RewriteRoute route,
                                                 abandon_start("upload_failed", on_completion);
                                             });
                             },
-                            // Upload progress callback
                             [](size_t sent, size_t total) {
                                 BusyOverlay::queue_progress("Uploading", sent, total);
                             });
@@ -2428,7 +2416,7 @@ void PrintPreparationManager::rewrite_and_print(RewriteRoute route,
         [this, token, job, on_completion](const MoonrakerError& error) {
             queue_busy_hide();
             hfs::remove(job->local_download_path);
-            helix::ui::notify_error_tr(job->download_error, error);
+            helix::notify_error_tr(job->download_error, error);
             LOG_ERROR_INTERNAL("[PrintPreparationManager] Download failed for {}: {}",
                                job->file_path, error.message);
             token.defer(
@@ -2506,8 +2494,7 @@ void PrintPreparationManager::start_staged_print(std::shared_ptr<const RewriteRo
                             return;
                         }
                         queue_busy_hide();
-                        helix::ui::notify_error_tr(storage::print_start_failure_tag(error.code),
-                                                   error);
+                        helix::notify_error_tr(storage::print_start_failure_tag(error.code), error);
                         LOG_ERROR_INTERNAL("[PrintPreparationManager] Print start failed for "
                                            "{}: {}",
                                            remote_temp_path, error.message);
@@ -2584,7 +2571,7 @@ void PrintPreparationManager::start_staged_print(std::shared_ptr<const RewriteRo
                                     return;
                                 }
                                 queue_busy_hide();
-                                helix::ui::notify_error_tr(
+                                helix::notify_error_tr(
                                     TR_NOOP("The printer did not confirm the print started ({}). "
                                             "It may still start: check the printer before "
                                             "starting it again."),
@@ -2597,7 +2584,7 @@ void PrintPreparationManager::start_staged_print(std::shared_ptr<const RewriteRo
                 return;
             case gcode::EditedPrintFailure::Refused:
                 queue_busy_hide();
-                helix::ui::notify_error_tr(storage::print_start_failure_tag(error.code), error);
+                helix::notify_error_tr(storage::print_start_failure_tag(error.code), error);
                 LOG_ERROR_INTERNAL("[PrintPreparationManager] print_edited refused for {}: {}",
                                    job->file_path, error.message);
                 break;
@@ -2698,17 +2685,17 @@ PrintPreparationManager::rewrite_archive_plate(const RewriteRoute& job) {
             gcode::GCodeFileModifier::generate_temp_path(gcode::get_filename_basename(
                 three_mf::extracted_gcode_name(job.file_path, job.archive_plate, true)));
         if (out.empty()) {
-            helix::ui::notify_error_tr(TR_NOOP("Could not extract plate {} of {}: {}"),
-                                       job.archive_plate, job.file_path,
-                                       std::string("no temp directory"));
+            helix::notify_error_tr(TR_NOOP("Could not extract plate {} of {}: {}"),
+                                   job.archive_plate, job.file_path,
+                                   std::string("no temp directory"));
             return {};
         }
         const zip::ZipError err =
             three_mf::ThreeMfReader::extract_plate(job.local_download_path, job.archive_plate, out);
         if (err != zip::ZipError::None) {
-            helix::ui::notify_error_tr(TR_NOOP("Could not extract plate {} of {}: {}"),
-                                       job.archive_plate, job.file_path,
-                                       std::string(zip::zip_error_name(err)));
+            helix::notify_error_tr(TR_NOOP("Could not extract plate {} of {}: {}"),
+                                   job.archive_plate, job.file_path,
+                                   std::string(zip::zip_error_name(err)));
             return {};
         }
         return out;
@@ -2842,7 +2829,7 @@ void PrintPreparationManager::start_print_directly(const std::string& filename,
                     if (held_unanswered(ps, epoch, error)) {
                         return;
                     }
-                    helix::ui::notify_error_tr(TR_NOOP("Failed to start print: {}"), error);
+                    helix::notify_error_tr(TR_NOOP("Failed to start print: {}"), error);
                     LOG_ERROR_INTERNAL("[PrintPreparationManager] Print start failed for {}: {} "
                                        "({})",
                                        filename, error.message, error.get_type_string());

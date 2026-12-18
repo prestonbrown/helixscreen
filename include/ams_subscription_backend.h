@@ -9,6 +9,7 @@
 #include "filament_slot_override_store.h"
 #include "i_moonraker_api.h"
 #include "i_moonraker_client.h"
+#include "reactor_clock.h"
 #include "subscription_guard.h"
 
 #include <spdlog/spdlog.h>
@@ -16,6 +17,7 @@
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -41,10 +43,16 @@ namespace helix {
 ///   - slot_index_bound_locked() - if the valid index range is not total_slots
 class AmsSubscriptionBackend : public AmsBackend {
   public:
+    /// HelixScreen's full lane record holds the colors; the narrowed record
+    /// beside AFC's or Happy Hare's own (holds_extras_only) does not.
+    [[nodiscard]] bool stores_multi_color() const override;
+    /// The narrowed record holds no colors, and no translucency unless the
+    /// firmware states it, so an edit of them has no echo to wait for.
+    void narrow_edit_to_echoes(helix::ams::Observation& edit) const override;
     AmsSubscriptionBackend(IMoonrakerAPI* api, helix::IMoonrakerClient* client);
     ~AmsSubscriptionBackend() override;
 
-    // --- Lifecycle (final -- derived classes use hooks instead) ---
+    // Lifecycle (final -- derived classes use hooks instead)
     AmsError start() final;
     void stop() final;
     void release_subscriptions() final;
@@ -78,16 +86,21 @@ class AmsSubscriptionBackend : public AmsBackend {
     [[nodiscard]] bool holds_bypass_record() const override {
         return true;
     }
+    [[nodiscard]] bool lane_records_private() const override;
+    [[nodiscard]] uint64_t lane_record_reads() const override {
+        std::lock_guard<std::mutex> lock(mutex_);
+        return lane_record_reads_;
+    }
     [[nodiscard]] std::optional<helix::ams::FilamentSlotOverride> bypass_record() const override;
     /// Written at bypass_lane_index_locked(). A record of ours left at an
     /// earlier index is deleted; a slot's record at the index is never
     /// overwritten.
     void publish_external_spool_lane(const helix::ams::FilamentSlotOverride* record) override;
 
-    // --- Event system (final) ---
+    // Event system (final)
     void set_event_callback(EventCallback callback) final;
 
-    // --- State queries (final) ---
+    // State queries (final)
     [[nodiscard]] AmsAction get_current_action() const final;
     void on_klipper_restarted() override;
     [[nodiscard]] int get_current_tool() const final;
@@ -95,7 +108,7 @@ class AmsSubscriptionBackend : public AmsBackend {
     [[nodiscard]] bool is_filament_loaded() const final;
     [[nodiscard]] SlotInfo get_slot_info(int slot_index) const override;
 
-    // --- Filament operations (final -- derived backends implement do_*) ---
+    // Filament operations (final -- derived backends implement do_*)
     //
     // Non-virtual interface. The public entry point runs the print-active gate,
     // then dispatches to the backend's do_* hook. A backend cannot forget the
@@ -108,12 +121,13 @@ class AmsSubscriptionBackend : public AmsBackend {
     // See filament_op_in_flight_ for why holding mutex_ across the busy check —
     // which is what the pre-NVI backends did — never achieved that.
     AmsError load_filament(int slot_index) final;
+    /// Refuses, sending nothing, a @p slot_index that is neither a slot
+    /// validate_slot_index() accepts nor one of the unload sentinels
+    /// (kActiveHeadSlot, kExternalSpoolSlot, kClearToolheadSlot), which reach
+    /// do_unload_filament() unchanged.
     AmsError unload_filament(int slot_index) final;
     AmsError select_slot(int slot_index) final;
     AmsError change_tool(int tool_number) final;
-    /// Through the same gate and claim as the four above: parking moves the
-    /// toolhead. Backends implement do_park_active_tool().
-    AmsError park_active_tool() final;
 
     /// Batch load/unload, through the SAME gate and claim as the per-slot ops
     /// above: one claim covers the whole batch, so a batch cannot start while
@@ -140,11 +154,20 @@ class AmsSubscriptionBackend : public AmsBackend {
     /// frames fill the forward map needs no override.
     [[nodiscard]] std::vector<int> get_tool_mapping() const override;
 
-    /// Refuses while a print holds the printer, paused included, then
-    /// do_run_edit_follow_up().
-    AmsError run_edit_follow_up(int slot_index, const SlotInfo& before,
-                                const SlotInfo& after) final;
+    /// What the Lane Status Surface tag readers report for the lane
+    /// tag_lane_name() names, read under mutex_.
+    [[nodiscard]] std::optional<helix::lane_tags::LaneTag> lane_tag(int slot_index) const override;
+
+    /// The IEditFollowUp run for a backend that implements it: refuses while a
+    /// print holds the printer, paused included, then do_run_edit_follow_up().
+    AmsError run_edit_follow_up(int slot_index, const SlotInfo& before, const SlotInfo& after);
     AmsError unload_filament_batch(const std::vector<int>& slots) final;
+
+    /// With no operation in flight (operation_in_flight()) this sends nothing
+    /// and succeeds, on every backend: each backend's cancel command is a
+    /// machine command (CANCEL_PRINT, an unload, a driver unlock) that is only
+    /// right while something is running. Otherwise do_cancel().
+    AmsError cancel() final;
 
     /// Retires an ERROR this backend raised itself (fault_is_own_locked()) and
     /// sends nothing. An ERROR that mirrors a fault the firmware still reports
@@ -152,7 +175,7 @@ class AmsSubscriptionBackend : public AmsBackend {
     /// only hide it until the next status frame raised it again.
     AmsError clear_fault(int slot_index) override;
 
-    // --- Shared utilities (public for AmsState and tests) ---
+    // Shared utilities (public for AmsState and tests)
     void emit_event(const std::string& event, const std::string& data = "");
     /// Common gating before an AMS action runs.
     /// @param requires_toolhead_motion When true, additionally run
@@ -253,7 +276,7 @@ class AmsSubscriptionBackend : public AmsBackend {
     void clear_slot_override(int slot_index) override;
 
   protected:
-    // --- Hooks for derived classes ---
+    // Hooks for derived classes
 
     /// What the current operation step projects to, for a backend whose action
     /// follows its step model; nullopt for one that assigns its action. Both
@@ -351,9 +374,9 @@ class AmsSubscriptionBackend : public AmsBackend {
     /// the lane and announces the slot when identity_slot_locked() finds no
     /// SlotInfo for the index: a slot not cached yet, before the first frame or
     /// after a topology change. Default false: the clear is logged and nothing
-    /// moves.
-    [[nodiscard]] virtual bool clears_override_without_slot() const {
-        return false;
+    /// moves. A BackendTraits field.
+    [[nodiscard]] bool clears_override_without_slot() const {
+        return traits().clears_override_without_slot;
     }
 
     /// Extra checks before subscribing (e.g., ToolChanger requires tools discovered).
@@ -362,9 +385,42 @@ class AmsSubscriptionBackend : public AmsBackend {
         return AmsErrorHelper::success();
     }
 
-    /// Unwrap a notify_status_update frame (`{"params": [{status}, eventtime]}`)
-    /// and hand its status object to handle_status(). Any other shape is ignored.
+    /// Unwrap a notify_status_update frame (`{"params": [{status}, eventtime]}`),
+    /// fold its tag reader objects into lane_tag(), and hand its status object to
+    /// handle_status(). Any other shape is ignored.
     void handle_status_update(const nlohmann::json& notification);
+    /// Same, for a frame that came in at @p arrived on the local monotonic clock.
+    void handle_status_update(const nlohmann::json& notification,
+                              helix::ReactorClock::LocalClock::time_point arrived);
+
+    /// The name a tag reader reports @p slot_index's lane by (SPEC.md §2.4:
+    /// lanes named as the producer names them); empty when the lane has none.
+    /// Called without mutex_. Defaults to lane_name().
+    [[nodiscard]] virtual std::string tag_lane_name(int slot_index) const {
+        return lane_name(slot_index);
+    }
+
+    /// Klipper's eventtime (reactor clock, seconds) of the frame handle_status()
+    /// is reading; 0 for a frame that carries none, such as the subscription's
+    /// first snapshot.
+    double status_eventtime_ = 0.0;
+
+    /// Klipper's reactor clock read locally, measured from every frame's eventtime as
+    /// it arrives, so a deadline Klipper publishes (a dryer's end, a pause's heater
+    /// off) counts down between frames. Guarded by mutex_.
+    helix::ReactorClock reactor_clock_;
+    /// The local monotonic clock reactor_clock_ reads. start() hands a copy to the
+    /// WebSocket callback, which stamps each frame's arrival with it, so a test
+    /// replaces it before start().
+    std::function<helix::ReactorClock::LocalClock::time_point()> local_clock_ = [] {
+        return helix::ReactorClock::LocalClock::now();
+    };
+    /// Seconds from now until reactor time @p deadline (negative once passed); caller
+    /// holds mutex_.
+    [[nodiscard]] std::optional<double>
+    reactor_seconds_until_locked(std::optional<double> deadline) const {
+        return reactor_clock_.seconds_until(deadline, local_clock_());
+    }
 
     /// Parse one status object, `{<object_name>: <fields>, ...}`, as a notify
     /// frame or a printer.objects.query result carries it. Runs on the main
@@ -374,7 +430,7 @@ class AmsSubscriptionBackend : public AmsBackend {
     /// Return log tag like "[AMS AFC]" for log messages.
     virtual const char* backend_log_tag() const = 0;
 
-    // --- Filament operation hooks ---
+    // Filament operation hooks
 
     /// Backend implementation of the matching public operation. Reached only
     /// after the gate has passed, so these must NOT call check_preconditions()
@@ -393,8 +449,13 @@ class AmsSubscriptionBackend : public AmsBackend {
     virtual AmsError do_unload_filament(int slot_index) = 0;
     virtual AmsError do_select_slot(int slot_index) = 0;
     virtual AmsError do_change_tool(int tool_number) = 0;
-    /// Backend implementation of park_active_tool(), same contract as the hooks
-    /// above. Default refuses, matching AmsBackend::supports_tool_park().
+    /// The IToolPark run for a backend that implements it: not_supported()
+    /// unless @p supported, then through the same gate and claim as the per-slot
+    /// ops, since parking moves the toolhead, to do_park_active_tool().
+    AmsError run_park_active_tool(bool supported);
+
+    /// Backend implementation of run_park_active_tool(), same contract as the
+    /// hooks above. Default refuses.
     virtual AmsError do_park_active_tool() {
         return AmsErrorHelper::not_supported("Tool park");
     }
@@ -409,6 +470,11 @@ class AmsSubscriptionBackend : public AmsBackend {
         return AmsErrorHelper::not_supported("Batch filament ops");
     }
 
+    /// Backend implementation of cancel(), reached only while
+    /// operation_in_flight() holds. Called WITHOUT mutex_ held, on the main
+    /// thread; take mutex_ for the state you need and not across the send.
+    virtual AmsError do_cancel() = 0;
+
     /// Does a slot SELECT move the toolhead on this backend?
     ///
     /// Load, unload and tool change are toolhead motion on every backend and are
@@ -417,12 +483,12 @@ class AmsSubscriptionBackend : public AmsBackend {
     /// it gets got wrong: Happy Hare's MMU_SELECT drives the gate selector and
     /// never touches the carriage, while on a Snapmaker U1 a slot select IS a
     /// physical tool change (do_select_slot forwards to do_change_tool, which
-    /// emits `T{n}`). Override to true when yours moves the toolhead.
+    /// emits `T{n}`). Set the BackendTraits field when yours moves the toolhead.
     ///
     /// This can only ADD motion, never remove it. There is deliberately no hook
     /// for declaring an operation gate-free.
-    [[nodiscard]] virtual bool select_slot_moves_toolhead() const {
-        return false;
+    [[nodiscard]] bool select_slot_moves_toolhead() const {
+        return traits().select_slot_moves_toolhead;
     }
 
     /// Which gate the public filament operations run. Neither value means
@@ -578,6 +644,17 @@ class AmsSubscriptionBackend : public AmsBackend {
         (void)record;
     }
 
+    /// Reconcile a lane's Firmware observation against a newly loaded @p record
+    /// before @p record is ingested (not holding mutex_). Backends whose
+    /// Firmware observation yields specific fields once a record states them
+    /// retract those fields here so the record takes effect immediately instead
+    /// of waiting for the next firmware status frame.
+    virtual void reconcile_firmware_for_record(int slot_index,
+                                               const helix::ams::Observation& record) {
+        (void)slot_index;
+        (void)record;
+    }
+
     /// Stage @p info as @p slot_index's record (stage_user_override(), with
     /// @p material in place of info.material) and save it. Caller holds mutex_.
     void persist_user_record_locked(int slot_index, const SlotInfo& info);
@@ -588,28 +665,47 @@ class AmsSubscriptionBackend : public AmsBackend {
     /// lane's colour and material. Those two reach the firmware through the
     /// edit's own command, so the record keeps the ones it already carries
     /// (what mirror_firmware_identity_locked() last copied from the firmware)
-    /// and never states a value the firmware has not taken. Caller holds mutex_.
+    /// and never states a value the firmware has not taken. Translucency is
+    /// kept the same way only where firmware_states_translucency(); elsewhere
+    /// the firmware never echoes it, so the record takes the edit's, and an
+    /// edit that also moves the colour keeps it through that colour's echo.
+    /// Caller holds mutex_.
     void persist_record_beside_firmware_locked(int slot_index, const SlotInfo& info);
+
+    /// Whether this backend's firmware keeps a filament's alpha beside its
+    /// colour and states it back (passing it to mirror_firmware_identity_locked()).
+    [[nodiscard]] virtual bool firmware_states_translucency() const {
+        return false;
+    }
 
     /// loaded = false on @p slot_index's record, its identity cleared unless
     /// @p keep_identity, saved. Nothing without a record. Takes mutex_.
     void lane_emptied(int slot_index, bool keep_identity) override;
+    /// Forget an edit on @p slot_index still waiting for its echo: its spool
+    /// left. Takes mutex_.
+    void forget_edit_awaiting_echo(int slot_index);
 
     /// Copy the firmware's colour and material for @p slot_index into its
     /// record and save it, for the lane_data readers (OrcaSlicer, another
     /// HelixScreen) on a backend where HelixScreen writes lane_data. Nothing
     /// is copied before the first record read lands (a save then would replace
     /// the stored record with a bare one), nor into a record another writer
-    /// owns. True when the record changed. Caller holds mutex_.
+    /// owns, nor into a private store. @p translucent is the firmware's alpha,
+    /// for a firmware that states one beside the color. True when the record
+    /// changed. Caller holds mutex_.
     bool mirror_firmware_identity_locked(int slot_index, uint32_t color,
-                                         const std::string& material);
+                                         const std::string& material,
+                                         std::optional<bool> translucent = std::nullopt);
 
-    /// An edit's pending colour and material, restated as the firmware will
-    /// store them (@p material normalized, @p color snapped), so the edit
-    /// stands until those echo rather than for the whole pending timeout. Only
-    /// a field the pending edit holds, and holds differently, is restated.
+    /// An edit's pending colour, material and weights, restated as the
+    /// firmware will store them (@p material normalized, @p color snapped, the
+    /// weights rounded), so the edit stands until those echo rather than for
+    /// the whole pending timeout. Only a field the pending edit holds, and
+    /// holds differently, is restated.
     void restate_pending_as_stored(int slot_index, std::optional<uint32_t> color,
-                                   const std::string& material);
+                                   const std::string& material,
+                                   std::optional<float> remaining_weight_g = std::nullopt,
+                                   std::optional<float> total_weight_g = std::nullopt);
     /// The two answers to a firmware write of a person's edit, for
     /// execute_gcode(): once Klipper has run it, @p recorded is saved as
     /// @p slot_index's lane record; if Klipper rejects it, nothing is saved,
@@ -665,11 +761,13 @@ class AmsSubscriptionBackend : public AmsBackend {
     /// firmware carries a branded product id.
     virtual void clear_override_fields(SlotInfo& slot) const;
 
-    // --- Protected state for derived classes ---
+    // Protected state for derived classes
     IMoonrakerAPI* api_;
     helix::IMoonrakerClient* client_;
     mutable std::mutex mutex_;
     AmsSystemInfo system_info_;
+    /// Every tag reader's live state, by source. Guarded by mutex_.
+    helix::lane_tags::Board lane_tags_;
     std::atomic<bool> running_{false};
 
     /// Lifetime guard for async callback safety. Tokens captured in the
@@ -702,6 +800,13 @@ class AmsSubscriptionBackend : public AmsBackend {
     /// The poll: withdraw expired pending edits, then refresh. Main thread.
     void poll_lane_records();
 
+    /// @p slot_index's record as last read, before the extras narrowing, or
+    /// nullptr when no read held one. Main thread.
+    [[nodiscard]] const nlohmann::json* lane_record_wire(int slot_index) const {
+        const auto it = lane_wire_seen_.find(slot_index);
+        return it == lane_wire_seen_.end() ? nullptr : &it->second;
+    }
+
   private:
     /// How often the lane records are read while the backend runs.
     static constexpr std::chrono::seconds kLaneRecordPollPeriod{10};
@@ -720,6 +825,13 @@ class AmsSubscriptionBackend : public AmsBackend {
     /// since sources filed before it (a Spoolman fetch) were never painted.
     /// Main thread.
     bool lane_records_unread_ = false;
+    /// Reads filed since the store opened (lane_record_reads()).
+    uint64_t lane_record_reads_ = 0;
+    /// Per slot, the translucency of an edit that moved the colour, on a
+    /// backend whose firmware states no alpha: the next colour the firmware
+    /// reports is that edit's echo, which keeps it rather than clearing it as
+    /// another filament's. Guarded by mutex_.
+    std::unordered_map<int, bool> translucency_awaiting_echo_;
     /// One firmware write from record_once_written(): whether a Clear waits on it.
     struct FirmwareEditFate {
         bool clear_after = false;
@@ -748,6 +860,11 @@ class AmsSubscriptionBackend : public AmsBackend {
     /// this WITH mutex_ held, which is what makes the gate's read of
     /// system_info_.action race-free on the filament-op path.
     [[nodiscard]] AmsError state_preconditions_unlocked() const;
+
+    /// cancel()'s question: an action other than IDLE (ERROR and PAUSED
+    /// included: each is an operation left standing), system_info_.hidden_operation,
+    /// a tracked device action, or a filament op holding its claim.
+    [[nodiscard]] bool operation_in_flight() const;
 
     /// Test-and-set the in-flight claim, in the SAME critical section as the
     /// started/busy read it has to be atomic with. Returns the refusal when the

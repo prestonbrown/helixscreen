@@ -79,10 +79,8 @@ TEST_CASE("a widget that accepts everything never grows", "[span_fit][1559]") {
     }
 }
 
-// ---------------------------------------------------------------------------
 // seat_grown_span: where a grown widget may sit without taking a neighbour's
 // tracks. Run with: ./build/bin/helix-tests "[seat_grown]"
-// ---------------------------------------------------------------------------
 
 namespace {
 

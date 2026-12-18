@@ -3,9 +3,8 @@
 
 #include "temp_graph_tooltip.h"
 
-#include "ui_format_utils.h"
-
 #include "core/temperature_units.h"
+#include "display_format.h"
 #include "temp_graph_internal.h"
 #include "theme_manager.h"
 
@@ -22,10 +21,10 @@
 // State definition. Kept out of ui_temp_graph.h on purpose.
 struct temp_graph_tooltip_t {
     bool has_pin = false;
-    helix::temp_graph_internal::TempGraphHit pin{};
+    helix::temp_graph::detail::TempGraphHit pin{};
 };
 
-namespace helix::temp_graph_internal {
+namespace helix::temp_graph::detail {
 
 namespace {
 // Graph is ui_temp_graph_t or const ui_temp_graph_t; the meta pointer keeps its constness.
@@ -266,7 +265,7 @@ void temp_graph_tooltip_draw_cb(lv_event_t* e) {
     time_t sec = static_cast<time_t>(pin->timestamp_ms / 1000);
     struct tm tm_buf {};
     localtime_r(&sec, &tm_buf);
-    std::string t = helix::ui::format_time_with_seconds(&tm_buf);
+    std::string t = helix::display_format::format_time_with_seconds(&tm_buf);
     strncpy(l2_time, t.c_str(), sizeof(l2_time) - 1);
     l2_time[sizeof(l2_time) - 1] = '\0';
 
@@ -276,7 +275,7 @@ void temp_graph_tooltip_draw_cb(lv_event_t* e) {
                  helix::units::to_display_temp(pin->deci_target / 10.0));
     }
 
-    // ---- measure ----
+    // measure
     const lv_font_t* font = theme_manager_get_font("font_xs");
     const int32_t font_h = theme_manager_get_font_height(font);
     const int32_t pad = theme_manager_get_spacing("space_xs");
@@ -294,7 +293,7 @@ void temp_graph_tooltip_draw_cb(lv_event_t* e) {
 
     const lv_area_t box = temp_graph_tooltip_box_area(geo, px, py, box_w, box_h);
 
-    // ---- marker dot on the sampled point ----
+    // marker dot on the sampled point
     lv_draw_rect_dsc_t dot;
     lv_draw_rect_dsc_init(&dot);
     dot.bg_color = meta->color;
@@ -307,7 +306,7 @@ void temp_graph_tooltip_draw_cb(lv_event_t* e) {
     lv_area_t dot_area = {px - kDotR, py - kDotR, px + kDotR, py + kDotR};
     lv_draw_rect(layer, &dot, &dot_area);
 
-    // ---- tail, only when the clamped box still spans the point ----
+    // tail, only when the clamped box still spans the point
     const lv_color_t box_bg = theme_manager_get_color("card_bg");
     constexpr int32_t kTailW = 6;
     const bool box_above = box.y2 <= py;
@@ -327,7 +326,7 @@ void temp_graph_tooltip_draw_cb(lv_event_t* e) {
         lv_draw_triangle(layer, &tail);
     }
 
-    // ---- box ----
+    // box
     lv_draw_rect_dsc_t r;
     lv_draw_rect_dsc_init(&r);
     r.bg_color = box_bg;
@@ -338,7 +337,7 @@ void temp_graph_tooltip_draw_cb(lv_event_t* e) {
     r.border_opa = LV_OPA_COVER;
     lv_draw_rect(layer, &r, &box);
 
-    // ---- text ----
+    // text
     lv_draw_label_dsc_t ld;
     lv_draw_label_dsc_init(&ld);
     ld.font = font;
@@ -469,7 +468,7 @@ void temp_graph_tooltip_free_state(ui_temp_graph_t* graph) {
     graph->tooltip = nullptr;
 }
 
-} // namespace helix::temp_graph_internal
+} // namespace helix::temp_graph::detail
 
 void ui_temp_graph_set_tooltip_enabled(ui_temp_graph_t* graph, bool enabled) {
     if (!ui_temp_graph_is_valid(graph)) {
@@ -489,7 +488,7 @@ void ui_temp_graph_set_tooltip_enabled(ui_temp_graph_t* graph, bool enabled) {
         // happens to begin over the chart does not raise a caption.
         // DECLARATIVE_OK: the chart is a C++-created widget with no XML layer,
         // and the handler needs the raw indev coordinates.
-        lv_obj_add_event_cb(graph->chart, helix::temp_graph_internal::tooltip_press_cb,
+        lv_obj_add_event_cb(graph->chart, helix::temp_graph::detail::tooltip_press_cb,
                             LV_EVENT_CLICKED, graph);
     } else {
         // temp_graph_tooltip_destroy is NOT used here: it also severs
@@ -498,11 +497,11 @@ void ui_temp_graph_set_tooltip_enabled(ui_temp_graph_t* graph, bool enabled) {
         // disable would leave a later re-enable pinning state on tap but
         // drawing nothing. Sever press_cb (below) and free the pin state
         // only; draw_cb stays registered and simply no-ops with no pin.
-        helix::temp_graph_internal::temp_graph_tooltip_clear(graph);
+        helix::temp_graph::detail::temp_graph_tooltip_clear(graph);
         lv_obj_remove_event_cb_with_user_data(graph->chart,
-                                              helix::temp_graph_internal::tooltip_press_cb, graph);
+                                              helix::temp_graph::detail::tooltip_press_cb, graph);
         lv_obj_set_clickable(graph->chart, false);
-        helix::temp_graph_internal::temp_graph_tooltip_free_state(graph);
+        helix::temp_graph::detail::temp_graph_tooltip_free_state(graph);
     }
 }
 

@@ -73,7 +73,33 @@ def collect(files=None) -> dict:
     return tokens
 
 
+# TokenEntry's field widths (include/theme_token_table.h).
+NAME_OFFSET_LIMIT = 1 << 16
+VALUE_OFFSET_LIMIT = 1 << 14
+
+
 def render(tokens: dict) -> str:
+    """The table as packed offsets into two NUL-separated string blobs.
+
+    Every name is unique, so names are laid out in table order. Values repeat
+    (a few hundred distinct across ~1,800 tokens) and are stored once each.
+    """
+    names, values = [], {}
+    name_size = 0
+    entries = []
+    for (t, name), value in tokens.items():
+        if value not in values:
+            values[value] = sum(len(v.encode()) + 1 for v in values)
+        entries.append((name_size, values[value], TYPES.index(t), t, name, value))
+        names.append(name)
+        name_size += len(name.encode()) + 1
+    value_size = sum(len(v.encode()) + 1 for v in values)
+    if name_size > NAME_OFFSET_LIMIT or value_size > VALUE_OFFSET_LIMIT:
+        print(f"error: token names {name_size} B (limit {NAME_OFFSET_LIMIT}) or values "
+              f"{value_size} B (limit {VALUE_OFFSET_LIMIT}) outgrow TokenEntry's offsets; "
+              "widen them in include/theme_token_table.h", file=sys.stderr)
+        sys.exit(1)
+
     lines = [
         "// SPDX-License-Identifier: GPL-3.0-or-later",
         "// GENERATED FILE — DO NOT EDIT. Regenerate with: make regen-tokens",
@@ -83,10 +109,16 @@ def render(tokens: dict) -> str:
         "",
         "namespace helix::theme_tokens {",
         "",
-        "const TokenEntry k_token_table[] = {",
+        "const char k_token_names[] =",
     ]
-    for (t, name), value in tokens.items():
-        lines.append(f"    {{{cstr(t)}, {cstr(name)}, {cstr(value)}}},")
+    lines += [f'    {cstr(n)[:-1]}\\0"' for n in names]
+    lines[-1] += ";"
+    lines += ["", "const char k_token_values[] ="]
+    lines += [f'    {cstr(v)[:-1]}\\0"' for v in values]
+    lines[-1] += ";"
+    lines += ["", "const TokenEntry k_token_table[] = {"]
+    for name_off, value_off, type_idx, t, name, value in entries:
+        lines.append(f"    {{{name_off}, {value_off}, {type_idx}}}, // {t} {name}")
     lines += [
         "};",
         "",

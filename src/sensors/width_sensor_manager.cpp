@@ -3,6 +3,7 @@
 
 #include "width_sensor_manager.h"
 
+#include "json_utils.h"
 #include "spdlog/fmt/fmt.h"
 #include "spdlog/spdlog.h"
 
@@ -67,8 +68,6 @@ WidthSensorManager::WidthSensorManager() : SensorManager(make_options()) {}
 void WidthSensorManager::register_subjects(SubjectManager& subjects) {
     // -1 = no sensor assigned, 0+ = diameter in mm * 1000
     UI_MANAGED_SUBJECT_INT(diameter_, -1, "filament_width_diameter", subjects);
-    UI_MANAGED_SUBJECT_STRING(diameter_text_, diameter_text_buf_, "--", "filament_diameter_text",
-                              subjects);
 }
 
 int WidthSensorManager::flow_diameter_micrometers_locked() const {
@@ -103,11 +102,11 @@ bool WidthSensorManager::parse_status(const nlohmann::json& status) {
         WidthSensorState& state = readings_[entry.klipper_name];
         const WidthSensorState before = state;
         // Field-restricted subscriptions send null for absent fields.
-        if (const auto it = sensor->find("Diameter"); it != sensor->end() && it->is_number()) {
-            state.diameter = it->get<float>();
+        if (const auto it = helix::json_util::read_field<float>(*sensor, "Diameter")) {
+            state.diameter = *it;
         }
-        if (const auto it = sensor->find("Raw"); it != sensor->end() && it->is_number()) {
-            state.raw_value = it->get<float>();
+        if (const auto it = helix::json_util::read_field<float>(*sensor, "Raw")) {
+            state.raw_value = *it;
         }
         if (state.diameter != before.diameter || state.raw_value != before.raw_value) {
             changed = true;
@@ -140,10 +139,6 @@ void WidthSensorManager::on_discovered(const PrinterDiscovery& /*hw*/) {
 
 lv_subject_t* WidthSensorManager::get_diameter_subject() {
     return &diameter_;
-}
-
-lv_subject_t* WidthSensorManager::get_diameter_text_subject() {
-    return &diameter_text_;
 }
 
 } // namespace helix::sensors

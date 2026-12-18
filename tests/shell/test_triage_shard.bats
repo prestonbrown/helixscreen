@@ -51,7 +51,7 @@ XML
     exit 0
 fi
 if [ -n "$input" ]; then
-    selected=$(sed -e 's/\\\(.\)/\1/g' "$input")
+    selected=$(sed -e 's/^"\(.*\)"$/\1/' -e 's/\\\(.\)/\1/g' "$input")
     if ! printf '%s\n' "$selected" | grep -qx victim; then
         echo "No test cases matched '$(head -1 "$input")'"
         exit 2
@@ -148,7 +148,7 @@ triage() {
     contains "verdict: fails alone" "$output"
     contains "alone: failed 3/3" "$output"
     lacks "composition:" "$output"
-    [ "$(cat "$DIR/5.failed")" = victim ]
+    [ "$(cat "$DIR/5.failed")" = '"victim"' ]
     contains "repro: $FAKE --input-file $DIR/5.failed" "$output"
     [ ! -e "$PINS" ]
 }
@@ -196,6 +196,16 @@ triage() {
     contains "repro: $FAKE '~[.] ~[slow]' --order rand --rng-seed 29499066 --shard-count 12 --shard-index 5" "$output"
     # The whole-shard re-runs carry the sweep's own order flags.
     grep -q -- "--order rand --rng-seed 29499066 --shard-count 12 --shard-index 5 pinned=0" "$CALLS"
+}
+
+@test "a shard split by measured time is re-run from its own plan file" {
+    plan="$BATS_TEST_TMPDIR/plan"
+    mkdir -p "$plan"
+    printf '"polluter"\n"victim"\n' > "$plan/5.txt"
+    FAKE_MODE=composition run bash "$SCRIPT" "$FAKE" "$DIR" 5 "plan:$plan" "~[.] ~[slow]"
+    contains "verdict: fails only in shard composition" "$output"
+    contains "repro: $FAKE '-#' --input-file $plan/5.txt" "$output"
+    grep -q -- "^-# --input-file $plan/5.txt pinned=0" "$CALLS"
 }
 
 @test "a shard that needs both its composition and one core is reported as timing" {
@@ -258,6 +268,58 @@ triage() {
     FAKE_MODE=never triage
     contains "no progress record" "$output"
     lacks "teardown" "$output"
+}
+
+# The sweep writes the shard's exit status beside its log. Over 128 is the
+# signal that ended the process; an abort from the allocator or a segfault
+# outside a case body leaves no FAILED marker in the log, so the status is the
+# only thing that says the shard crashed.
+@test "a shard that aborted is a crash by its exit status, whether or not a re-run repeats it" {
+    printf '=== shard 5/12\nfree(): invalid pointer\n' > "$DIR/5.log"
+    echo 134 > "$DIR/5.exit"
+    printf 'running victim\n' > "$DIR/5.progress"
+    FAKE_MODE=never triage
+    contains "the shard crashed: exit 134 (signal 6, SIGABRT)" "$output"
+    contains "died inside: victim" "$output"
+    contains "verdict: crashed" "$output"
+    contains "no re-run reproduced it" "$output"
+    lacks "verdict: did not reproduce" "$output"
+
+    FAKE_MODE=composition triage
+    contains "the shard crashed: exit 134 (signal 6, SIGABRT)" "$output"
+    contains "verdict: fails only in shard composition" "$output"
+}
+
+@test "a shard segfaulted after its last case is a crash in exit-time teardown" {
+    printf '=== shard 5/12\n' > "$DIR/5.log"
+    echo 139 > "$DIR/5.exit"
+    printf 'run-ended\n' > "$DIR/5.progress"
+    FAKE_MODE=never triage
+    contains "the shard crashed: exit 139 (signal 11, SIGSEGV)" "$output"
+    contains "every case had finished: died in exit-time teardown" "$output"
+    contains "verdict: crashed" "$output"
+}
+
+@test "a non-zero exit with no failure reported is a crash; a test failure or the time limit is not" {
+    printf '=== shard 5/12\n' > "$DIR/5.log"
+    echo 3 > "$DIR/5.exit"
+    FAKE_MODE=never triage
+    contains "the shard crashed: exit 3 with no test failure reported" "$output"
+    contains "verdict: crashed" "$output"
+
+    # Assertion failures in the log explain the status on their own.
+    write_failing_log
+    echo 1 > "$DIR/5.exit"
+    FAKE_MODE=never triage
+    lacks "the shard crashed" "$output"
+    contains "verdict: did not reproduce" "$output"
+
+    printf '=== shard 5/12\n' > "$DIR/5.log"
+    echo 124 > "$DIR/5.exit"
+    FAKE_MODE=never triage
+    contains "the shard ran past its time limit (exit 124)" "$output"
+    lacks "the shard crashed" "$output"
+    contains "verdict: did not reproduce" "$output"
 }
 
 @test "a SIGTERM at a case's line is the shard timeout, not a failing assertion" {

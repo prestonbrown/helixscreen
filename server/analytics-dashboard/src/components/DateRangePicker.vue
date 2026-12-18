@@ -13,19 +13,24 @@
 </template>
 
 <script setup lang="ts">
-defineProps<{
-  modelValue: string
-}>()
+// One segmented choice; the dashboard's date ranges unless `options` names others.
+withDefaults(
+  defineProps<{
+    modelValue: string
+    options?: { label: string; value: string }[]
+  }>(),
+  {
+    options: () => [
+      { label: '7d', value: '7d' },
+      { label: '30d', value: '30d' },
+      { label: '90d', value: '90d' }
+    ]
+  }
+)
 
 defineEmits<{
   'update:modelValue': [value: string]
 }>()
-
-const options = [
-  { label: '7d', value: '7d' },
-  { label: '30d', value: '30d' },
-  { label: '90d', value: '90d' }
-]
 </script>
 
 <style scoped>

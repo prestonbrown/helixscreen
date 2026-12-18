@@ -15,9 +15,10 @@
 namespace helix {
 
 void register_led_controls_widget() {
-    register_widget_factory("led_controls", [](const std::string&) -> std::unique_ptr<PanelWidget> {
-        return std::make_unique<LedControlsWidget>();
-    });
+    register_widget_factory("led_controls",
+                            [](const std::string& instance_id) -> std::unique_ptr<PanelWidget> {
+                                return std::make_unique<LedControlsWidget>(instance_id);
+                            });
     lv_xml_register_event_cb(nullptr, "on_led_controls_clicked",
                              LedControlsWidget::on_led_controls_clicked);
 }

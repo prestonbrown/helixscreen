@@ -36,16 +36,16 @@ struct RegistryUnit {
 /// No LVGL or Moonraker dependencies.
 class SlotRegistry {
   public:
-    // === Initialization ===
+    // Initialization
     void initialize(const std::string& unit_name, const std::vector<std::string>& slot_names);
     void
     initialize_units(const std::vector<std::pair<std::string, std::vector<std::string>>>& units);
 
-    // === Reorganization (atomic) ===
+    // Reorganization (atomic)
     void
     reorganize(const std::vector<std::pair<std::string, std::vector<std::string>>>& unit_slot_map);
 
-    // === Slot access ===
+    // Slot access
     int slot_count() const;
     bool is_valid_index(int global_index) const;
     const SlotEntry* get(int global_index) const;
@@ -55,13 +55,13 @@ class SlotRegistry {
     int index_of(const std::string& backend_name) const;
     std::string name_of(int global_index) const;
 
-    // === Unit access ===
+    // Unit access
     int unit_count() const;
     const RegistryUnit& unit(int unit_index) const;
     std::pair<int, int> unit_slot_range(int unit_index) const;
     int unit_for_slot(int global_index) const;
 
-    // === Tool mapping ===
+    // Tool mapping
 
     /**
      * @brief Who wrote a tool mapping — us, or the printer.
@@ -117,7 +117,7 @@ class SlotRegistry {
     /// needs the mapping doesn't have to build (and copy) a whole snapshot.
     const std::vector<int>& tool_map() const;
 
-    // === Endless spool ===
+    // Endless spool
     int backup_for_slot(int global_index) const;
     void set_backup(int global_index, int backup_slot);
     /// Every slot's backup edge in one vector: `backup_edges()[slot]` is that
@@ -126,7 +126,7 @@ class SlotRegistry {
     /// replaced the identical build-a-config loop AFC and the mock each carried.
     std::vector<int> backup_edges() const;
 
-    // === Snapshot ===
+    // Snapshot
     /// @p base with the slot-owned fields replaced: total_slots,
     /// tool_to_slot_map, and each unit's index, slot range and slots. Everything
     /// else in @p base, unit metadata included, passes through untouched, so a
@@ -135,7 +135,7 @@ class SlotRegistry {
     /// dropped, and a registry unit the base lacks takes the registry's name.
     AmsSystemInfo build_system_info(AmsSystemInfo base = {}) const;
 
-    // === Lifecycle ===
+    // Lifecycle
     bool is_initialized() const;
     void clear();
 

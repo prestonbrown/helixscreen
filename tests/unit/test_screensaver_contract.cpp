@@ -8,15 +8,18 @@
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/screensaver_sim_kit.h"
 #include "../test_helpers/screensaver_test_access.h"
+#include "screensaver_analog_clock.h"
 #include "screensaver_aqua.h"
 #include "screensaver_bounce.h"
 #include "screensaver_canvas.h"
+#include "screensaver_eyes.h"
 #include "screensaver_fireflies.h"
 #include "screensaver_fireworks.h"
 #include "screensaver_flip_clock.h"
 #include "screensaver_highfly.h"
 #include "screensaver_hyperspace.h"
 #include "screensaver_maze.h"
+#include "screensaver_nixie_clock.h"
 #include "screensaver_pipes.h"
 #include "screensaver_registry.h"
 #include "screensaver_starfield.h"
@@ -30,7 +33,9 @@
 // What every saver promises the manager and the gate, checked once over every saver type.
 // A saver's own tests cover what is particular to it.
 
+using helix::ui::AnalogClockScreensaver;
 using helix::ui::AquaScreensaver;
+using helix::ui::EyesScreensaver;
 using helix::ui::FirefliesScreensaver;
 using helix::ui::FireworksScreensaver;
 using helix::ui::FlipClockScreensaver;
@@ -39,6 +44,7 @@ using helix::ui::HyperspaceScreensaver;
 using helix::ui::kLvDrawCanvasFormat;
 using helix::ui::kSaverBuildCanvasFormat;
 using helix::ui::MazeScreensaver;
+using helix::ui::NixieClockScreensaver;
 
 namespace {
 
@@ -69,16 +75,32 @@ template <> struct CanvasSaverTraits<FirefliesScreensaver> {
     static constexpr lv_color_format_t kFormat = kSaverBuildCanvasFormat;
     static constexpr bool kDefersLevel = false;
 };
+template <> struct CanvasSaverTraits<EyesScreensaver> {
+    static constexpr lv_color_format_t kFormat = kSaverBuildCanvasFormat;
+    static constexpr bool kDefersLevel = false;
+};
 // The clock savers draw text with lv_draw_label, which needs an alpha channel.
 template <> struct CanvasSaverTraits<FlipClockScreensaver> {
     static constexpr lv_color_format_t kFormat = kLvDrawCanvasFormat;
     static constexpr bool kDefersLevel = false;
 };
 template <> struct CanvasSaverTraits<AquaScreensaver> {
-    static constexpr lv_color_format_t kFormat = kLvDrawCanvasFormat;
+    // The test display takes LVGL's default format, which ignores the fourth byte.
+    static constexpr lv_color_format_t kFormat =
+        helix::ui::lv_draw_canvas_format_for(LV_COLOR_FORMAT_DEFAULT);
     static constexpr bool kDefersLevel = false;
 };
 template <> struct CanvasSaverTraits<HighFlyScreensaver> {
+    // The test display takes LVGL's default format, which ignores the fourth byte.
+    static constexpr lv_color_format_t kFormat =
+        helix::ui::lv_draw_canvas_format_for(LV_COLOR_FORMAT_DEFAULT);
+    static constexpr bool kDefersLevel = false;
+};
+template <> struct CanvasSaverTraits<NixieClockScreensaver> {
+    static constexpr lv_color_format_t kFormat = kLvDrawCanvasFormat;
+    static constexpr bool kDefersLevel = false;
+};
+template <> struct CanvasSaverTraits<AnalogClockScreensaver> {
     static constexpr lv_color_format_t kFormat = kLvDrawCanvasFormat;
     static constexpr bool kDefersLevel = false;
 };
@@ -100,16 +122,15 @@ template <typename Saver> struct SaverFixture : LVGLTestFixture {};
     FlyingToasterScreensaver, StarfieldScreensaver, PipesScreensaver,                              \
         helix::BouncingPrinterScreensaver, helix::BouncingLogoScreensaver, FireworksScreensaver,   \
         MazeScreensaver, HyperspaceScreensaver, FlipClockScreensaver, FirefliesScreensaver,        \
-        AquaScreensaver, HighFlyScreensaver
+        AquaScreensaver, HighFlyScreensaver, NixieClockScreensaver, AnalogClockScreensaver,        \
+        EyesScreensaver
 
 #define HELIX_CANVAS_SAVERS                                                                        \
     StarfieldScreensaver, PipesScreensaver, FireworksScreensaver, MazeScreensaver,                 \
         HyperspaceScreensaver, FlipClockScreensaver, FirefliesScreensaver, AquaScreensaver,        \
-        HighFlyScreensaver
+        HighFlyScreensaver, NixieClockScreensaver, AnalogClockScreensaver, EyesScreensaver
 
-// ============================================================================
 // Every saver
-// ============================================================================
 
 TEMPLATE_TEST_CASE_METHOD(SaverFixture,
                           "a saver's level 0 runs at the configured period, else 16 ms, with the "
@@ -135,9 +156,7 @@ TEMPLATE_TEST_CASE_METHOD(SaverFixture,
     CHECK((info->depths & helix::ui::SAVER_DEPTH_32) != 0);
 }
 
-// ============================================================================
 // Every canvas saver
-// ============================================================================
 
 TEMPLATE_TEST_CASE_METHOD(SaverFixture,
                           "a canvas saver draws in its canvas format with its sim's ladder",
@@ -243,6 +262,17 @@ TEMPLATE_TEST_CASE_METHOD(SaverFixture, "every X byte of an XRGB8888 saver canva
     }
     REQUIRE(helix::test::lit_pixels(frame) > 0);
     CHECK(helix::test::non_opaque_pixels(frame) == 0);
+}
+
+TEST_CASE("an lv_draw saver canvas drops alpha only where the display ignores the fourth byte",
+          "[screensaver][screensaver_canvas]") {
+    using helix::ui::lv_draw_canvas_format_for;
+    if (kLvDrawCanvasFormat != LV_COLOR_FORMAT_ARGB8888) {
+        SKIP("a 16 bpp build has no fourth byte");
+    }
+    CHECK(lv_draw_canvas_format_for(LV_COLOR_FORMAT_XRGB8888) == LV_COLOR_FORMAT_XRGB8888);
+    CHECK(lv_draw_canvas_format_for(LV_COLOR_FORMAT_ARGB8888) == LV_COLOR_FORMAT_ARGB8888);
+    CHECK(lv_draw_canvas_format_for(LV_COLOR_FORMAT_RGB565) == LV_COLOR_FORMAT_ARGB8888);
 }
 
 #endif // HELIX_ENABLE_SCREENSAVER

@@ -4,7 +4,7 @@
 #include "led/ui_led_control_overlay.h"
 
 #include "ui_callback_helpers.h"
-#include "ui_color_picker.h"
+#include "ui_color_picker_modal.h"
 #include "ui_event_safety.h"
 #include "ui_swatch.h"
 
@@ -46,9 +46,7 @@ lv_color_t light_color() {
 
 } // namespace
 
-// ============================================================================
 // OVERLAYBASE IMPLEMENTATION
-// ============================================================================
 
 void LedControlOverlay::init_subjects() {
     {
@@ -175,6 +173,9 @@ void LedControlOverlay::on_activate() {
 }
 
 void LedControlOverlay::on_deactivating(DeactivateReason) {
+    // A close deactivates the overlay before anything destroys it, and what
+    // follows saves the look it shows: an open preview ends first.
+    before_disconnect();
     state_observer_.reset();
 
     auto& ctrl = LedController::instance();
@@ -189,8 +190,20 @@ void LedControlOverlay::on_deactivating(DeactivateReason) {
     spdlog::debug("[{}] Deactivated", get_name());
 }
 
+void LedControlOverlay::before_disconnect() {
+    // The picker undoes a preview on Cancel, a backdrop tap and ESC. No other
+    // way out asks it, so the overlay ends an open preview itself: on every
+    // close, before it saves the look it shows, and on a session's last word
+    // while the light can still be told.
+    if (color_picker_ && color_picker_->is_visible()) {
+        color_picker_->hide();
+    }
+}
+
 void LedControlOverlay::cleanup() {
     spdlog::debug("[{}] Cleanup", get_name());
+    // A close can release the tree and keep the overlay object.
+    before_disconnect();
     state_observer_.reset();
     deinit_subjects_base(subjects_);
     on_ui_destroyed();
@@ -218,9 +231,7 @@ void LedControlOverlay::on_root_deleted(lv_event_t* e) {
     overlay->overlay_root_ = nullptr;
 }
 
-// ============================================================================
 // TABS AND FOCUS
-// ============================================================================
 
 void LedControlOverlay::rebuild_tabs() {
     auto& ctrl = LedController::instance();
@@ -328,9 +339,7 @@ void LedControlOverlay::load_page_state() {
     current_white_ = look.w;
 }
 
-// ============================================================================
 // PAGE SUBJECTS
-// ============================================================================
 
 void LedControlOverlay::publish_page() {
     const auto* info = focused_info();
@@ -523,9 +532,7 @@ void LedControlOverlay::on_led_state_changed() {
     }
 }
 
-// ============================================================================
 // ACTION HANDLERS
-// ============================================================================
 
 void LedControlOverlay::handle_tab_clicked(int index) {
     if (index < 0 || static_cast<size_t>(index) >= devices_.size()) {
@@ -630,13 +637,50 @@ void LedControlOverlay::apply_look(uint32_t rgb, double w) {
     publish_color_state();
 }
 
+// Out of line: ColorPickerModal is incomplete in the header.
+LedControlOverlay::LedControlOverlay() = default;
+LedControlOverlay::~LedControlOverlay() {
+    // The session frees its overlays through destroy_all(), which destroys them
+    // without a cleanup(): the destructor is where a teardown finds an overlay,
+    // so an open preview ends here.
+    before_disconnect();
+}
+
 void LedControlOverlay::handle_custom_color() {
     if (focused_info() == nullptr || !overlay_root_) {
         return;
     }
-    static helix::ui::ColorPicker color_picker;
-    color_picker.set_color_callback([this](uint32_t rgb, const std::string& name) {
-        spdlog::info("[{}] Custom color selected: 0x{:06X} ({})", get_name(), rgb, name);
+    // The light previews every pick while the picker is open, which stops a
+    // running led_effect; Cancel puts the color and brightness back, then
+    // starts those effects again.
+    if (!color_picker_) {
+        color_picker_ = std::make_unique<helix::ui::ColorPickerModal>();
+    }
+    helix::ui::ColorPickerModal& color_picker = *color_picker_;
+    std::vector<std::string> running_effects;
+    for (const auto& eff : LedController::instance().effects().effects_for_strip(focused_strip_)) {
+        if (eff.enabled) {
+            running_effects.push_back(eff.name);
+        }
+    }
+    const uint32_t original_base = current_color_;
+    const int original_brightness = current_brightness_;
+    const double original_white = current_white_;
+    const double bf = static_cast<double>(original_brightness) / 100.0;
+    double r = 0.0, g = 0.0, b = 0.0;
+    unpack_rgb(original_base, r, g, b);
+    const uint32_t original_rgb = pack_rgb(r * bf, g * bf, b * bf);
+    auto preview = [this, original_rgb, original_base, original_brightness,
+                    original_white](uint32_t rgb) {
+        const auto* info = focused_info();
+        if (info == nullptr || info->backend != LedBackendType::NATIVE) {
+            return;
+        }
+        if (rgb == original_rgb) {
+            current_brightness_ = original_brightness;
+            apply_look(original_base, original_white);
+            return;
+        }
         // The picked color splits into a full-brightness base and a brightness,
         // the same decomposition the strip cache goes through.
         NativeBackend::StripColor picked;
@@ -645,14 +689,22 @@ void LedControlOverlay::handle_custom_color() {
         int brightness = 0;
         double white = 0.0;
         picked.decompose(base, brightness, white);
-        const auto* info = focused_info();
-        if (info == nullptr || info->backend != LedBackendType::NATIVE) {
-            return;
-        }
         current_brightness_ = std::max(brightness, 1);
         apply_look(base, 0.0);
+    };
+    helix::ui::ColorPickerConfig cfg;
+    cfg.palette = helix::ColorPalette::Led;
+    cfg.strip = helix::ui::ColorStrip::LedRecents;
+    color_picker.set_config(cfg);
+    color_picker.set_remember_on_done(true);
+    color_picker.set_preview_callback(preview);
+    color_picker.set_restore_callback(
+        [this, running_effects] { restart_effects(running_effects); });
+    color_picker.set_color_callback([this, preview](uint32_t rgb, const std::string& name) {
+        spdlog::info("[{}] Custom color selected: 0x{:06X} ({})", get_name(), rgb, name);
+        preview(rgb);
     });
-    color_picker.show_with_color(lv_obj_get_parent(overlay_root_), current_color_);
+    color_picker.show_with_color(lv_obj_get_parent(overlay_root_), original_rgb);
 }
 
 void LedControlOverlay::handle_list_chip(int index) {
@@ -691,6 +743,20 @@ void LedControlOverlay::stop_focused_effects() {
         if (eff.enabled) {
             effects.stop_effect(eff.name);
         }
+    }
+}
+
+void LedControlOverlay::restart_effects(const std::vector<std::string>& names) {
+    auto& effects = LedController::instance().effects();
+    for (const auto& name : names) {
+        effects.activate_effect(
+            name, nullptr,
+            // Log-only handler, as for an effect chip: GcodeErrorRouter's `!!`
+            // broadcast is the user's report (include/rpc_error_policy.h).
+            [](const std::string& err) {
+                spdlog::error("[LedControlOverlay] Effect restart failed: {}", err);
+            },
+            /*on_queued=*/nullptr, /*caller_surfaces_errors=*/false);
     }
 }
 

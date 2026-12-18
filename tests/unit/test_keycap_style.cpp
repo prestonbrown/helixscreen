@@ -33,9 +33,7 @@ constexpr lv_color_t kDarkKey = {0x44, 0x32, 0x31};
 
 } // namespace
 
-// ============================================================================
 // Hardware gate: decide_keycap_depth()
-// ============================================================================
 
 TEST_CASE("Keycap depth: constrained hardware gets the borderless emboss", "[keycap][depth]") {
     // EMBEDDED is < 512MB RAM or single core (AD5M, CC1). 30+ software-rendered
@@ -56,9 +54,7 @@ TEST_CASE("Keycap depth: builds without shadow rendering stay flat", "[keycap][d
     REQUIRE(decide_keycap_depth(PlatformTier::EMBEDDED, false) == KeycapDepth::FLAT);
 }
 
-// ============================================================================
 // Theme depth: keycap_skirt_offset_px()
-// ============================================================================
 
 TEST_CASE("Skirt depth: shadow_intensity 0 means default, not off", "[keycap][depth]") {
     // 16 of the 18 shipped themes leave shadow_intensity at 0. Reading that as
@@ -90,9 +86,7 @@ TEST_CASE("Skirt depth: an enabled skirt is never invisible", "[keycap][depth]")
     REQUIRE(keycap_skirt_offset_px(-5) == kKeycapDefaultSkirtPx);
 }
 
-// ============================================================================
 // Colour derivation: make_keycap_style()
-// ============================================================================
 
 TEST_CASE("Keycap style: the skirt is a darker edge of the key itself", "[keycap][style]") {
     // Derived from the key background, not the theme's black cast shadow — a
@@ -186,9 +180,7 @@ TEST_CASE("Keycap style: every depth still gets a press cue", "[keycap][style]")
     }
 }
 
-// ============================================================================
 // Override: parse_keycap_depth_override()
-// ============================================================================
 
 TEST_CASE("Keycap override: names every treatment", "[keycap][override]") {
     REQUIRE(parse_keycap_depth_override("skirt") == KeycapDepth::SKIRT);

@@ -4,10 +4,10 @@
 #pragma once
 
 #include "input_device_scanner.h"
+#include "test_helpers/unique_temp_dir.h"
 
 #include <algorithm>
 #include <cstdio>
-#include <ctime>
 #include <filesystem>
 #include <fstream>
 #include <initializer_list>
@@ -57,8 +57,7 @@ struct MockInputTree {
     std::string sysfs_dir;
 
     explicit MockInputTree(const std::string& label) {
-        base = "/tmp/helix_test_input_" + label + "_" +
-               std::to_string(static_cast<unsigned long>(time(nullptr)));
+        base = helix::test::unique_temp_dir("helix_test_input_" + label);
         dev_dir = base + "/dev/input";
         sysfs_dir = base + "/sys/class/input";
         std::filesystem::create_directories(dev_dir);

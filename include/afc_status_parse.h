@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include "ams_tag_reading.h"
 #include "ams_types.h"
 #include "json_fwd.h"
 #include "lane_translation.h"
@@ -10,6 +11,7 @@
 #include <map>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <vector>
 
@@ -65,7 +67,7 @@ enum class LaneSurface {
 struct LaneIdentity {
     /// `color`, when it is a string: a colour, a clear ('' or '#'), or junk.
     std::optional<ams::ColorReading> color;
-    std::optional<std::string> material;   ///< Empty is a deliberate clear
+    std::optional<std::string> material;   ///< Empty is a deliberate clear (or a status null)
     std::optional<std::string> spool_name; ///< Empty is a deliberate clear
     /// `spool_id`: an integer link, or null (AFC unlinks on eject).
     Clearable<int> spool_id;
@@ -114,6 +116,9 @@ struct LaneStatusDelta {
     std::optional<std::vector<int>> map;
     /// `current_map`, when present: zero or one tool.
     std::optional<std::vector<int>> current_map;
+    /// `lane`: the lane's 1-based position in its unit (`unit: <name>:<n>`),
+    /// which is the ACE slot an ACE lane draws from.
+    std::optional<int> unit_position;
     std::optional<std::string> hub;      ///< "direct", "direct_load" or a hub name
     std::optional<std::string> extruder; ///< AFC_extruder SECTION name
     Clearable<std::string> runout_lane;
@@ -143,7 +148,7 @@ struct LaneDataRecord {
     std::optional<SlotStatus> status;
 };
 
-/// Every object-valued record, in the payload's key order.
+/// Every object-valued record but the bypass spool's, in the payload's key order.
 [[nodiscard]] std::vector<LaneDataRecord> parse_lane_data(const nlohmann::json& lane_data);
 
 /// The payload of a server.database.get_item JSON-RPC reply, at result.value;
@@ -180,6 +185,22 @@ struct UnitsDelta {
 /// The Klipper status key AFC publishes a unit type's object under.
 [[nodiscard]] std::string unit_klipper_key(const std::string& type, const std::string& name);
 
+/**
+ * Whether @p object_name is a lane published under its unit type's own lane class,
+ * `AFC_<type>_lane <name>` (`AFC_canvas_lane CANVAS_1`). Such a lane also registers
+ * itself as `AFC_lane <name>` and `AFC_stepper <name>` for frontends, so the alias
+ * objects carry its status and this name is neither a unit nor a second lane.
+ */
+[[nodiscard]] bool is_unit_lane_class_object(std::string_view object_name);
+
+/**
+ * The AFC objects worth subscribing to, from @p afc_objects: each lane once. A unit
+ * type's own lane class is dropped, and `AFC_stepper <name>` where `AFC_lane <name>`
+ * names the same lane object.
+ */
+[[nodiscard]] std::vector<std::string>
+distinct_status_objects(const std::vector<std::string>& afc_objects);
+
 /// The `AFC` object.
 struct StateDelta {
     std::optional<std::string> version; ///< Non-empty
@@ -188,8 +209,6 @@ struct StateDelta {
     bool mentions_lane = false; ///< current_lane present, any type
     bool mentions_load = false; ///< current_load present, any type
     std::optional<std::string> current_load;
-    /// current_load or current_lane is null: AFC states nothing is loaded.
-    bool lane_stated_null = false;
     std::optional<std::string> current_state;
     /// 0-based index of the change in progress, -1 before the first.
     std::optional<int> toolchange_index;
@@ -207,6 +226,8 @@ struct StateDelta {
     std::optional<bool> spoolman_configured;
     std::optional<std::vector<std::string>> maps;
     bool multiple_tool_mapping = false; ///< Present, whatever its value
+    /// multiple_tool_mapping's value: AFC's enable_multiple_mapping opt-in.
+    std::optional<bool> multiple_tool_mapping_on;
     std::optional<bool> quiet_mode;
     std::optional<bool> led_state;
     std::optional<int> num_extruders;
@@ -222,6 +243,7 @@ struct StateDelta {
 struct HubDelta {
     std::optional<bool> state;
     std::optional<float> bowden_length;
+    std::optional<bool> cut; ///< the hub's cutter is enabled
 };
 
 [[nodiscard]] HubDelta parse_hub(const nlohmann::json& data);
@@ -246,7 +268,9 @@ struct BufferDelta {
 
 [[nodiscard]] BufferDelta parse_buffer(const nlohmann::json& data);
 
-/// AFC_buffer's `state` word as a direction.
+/// AFC_buffer's `state` word as the buffer's shape. AFC names what its motor does
+/// about the shape: "Trailing" slows the feed of a compressed buffer, "Advancing"
+/// speeds the feed of an expanded one.
 [[nodiscard]] BufferMotion buffer_motion(const std::string& state);
 
 /// Overlays the fields @p delta carries onto @p health; an omitted field keeps
@@ -256,6 +280,9 @@ void apply_buffer_delta(BufferHealth& health, const BufferDelta& delta);
 /// One AFC_extruder object.
 struct ExtruderObjectDelta {
     std::optional<bool> tool_start;
+    /// AFC_extruder.tool_start / tool_end: the sensors' pin options, null where unset.
+    Clearable<std::string> tool_start_pin;
+    Clearable<std::string> tool_end_pin;
     std::optional<bool> tool_end;
     std::optional<bool> on_shuttle;
     Clearable<std::string> lane_loaded;
@@ -266,25 +293,96 @@ struct ExtruderObjectDelta {
 
 [[nodiscard]] ExtruderObjectDelta parse_extruder_object(const nlohmann::json& data);
 
-/// One unit-level object (AFC_BoxTurtle, AFC_OpenAMS, AFC_vivid).
+/// Whether an AFC_extruder pin option names a sensor at the toolhead, as the
+/// configfile's pin_tool_start / pin_tool_end and the status's tool_start /
+/// tool_end both spell it. "buffer" borrows the buffer's switch and registers
+/// none; empty, "none" and "unknown" name none.
+[[nodiscard]] bool toolhead_sensor_pin_fitted(std::string_view pin);
+
+/// The live hardware state an ACE Pro unit run through AFC publishes on its
+/// `AFC_ACE <name>` / `AFC_ACE2 <name>` object (AFC DEV, AFC_ACE.py get_status).
+/// A null value states nothing, the same as an absent key.
+struct AceUnitDelta {
+    /// `ace_dryer`: the dryer's status word ("drying", "heater_err", or one of
+    /// AFC's idle words such as "stop"). Its key is what says the unit has a
+    /// dryer AFC drives.
+    std::optional<std::string> dryer_status;
+    std::optional<float> dryer_target_c;    ///< `ace_dryer_target`
+    std::optional<int> dryer_remaining_min; ///< `ace_dryer_remain`
+    std::optional<int> dryer_duration_min;  ///< `ace_dryer_duration`
+    std::optional<float> temperature_c;     ///< `ace_temp`, the box's ambient reading
+    std::optional<float> humidity_pct;      ///< `ace_humidity` (ACE 2 only)
+    /// `ace_slots`, by ACE slot (0-based): each slot's tag, nullopt where the
+    /// ACE has no tag read for it (no tag, a read in progress, no spool).
+    std::optional<std::vector<std::optional<ams::TagReading>>> slot_tags;
+    /// `ace_status`: "busy" while the ACE moves filament, "ready" at rest.
+    std::optional<std::string> status;
+    /// `ace_action`: what the ACE is doing, "feeding(slot 0)" or "" at rest.
+    std::optional<std::string> action;
+};
+
+/// What an ACE's `ace_action` says it is doing: a verb ("feeding", "rollback",
+/// "preloading", "unwinding") and the ACE slot it works, -1 where it names none.
+struct AceAction {
+    std::string verb;
+    int slot = -1;
+};
+
+/// Read an `ace_action` value (AFC_ACE.py `_derive_action`: "verb(slot N)", a bare verb, or ""
+/// at rest). Empty for "" and for a value with no verb.
+[[nodiscard]] std::optional<AceAction> parse_ace_action(std::string_view action);
+
+/// What an AFC lane's own drive is doing (helix::lane_motion_for() turns it into motion): its
+/// @p lane_status `Ejecting` retracts and `HUB Loading` feeds; a busy ACE working the lane's ACE
+/// slot @p ace_slot feeds (feeding, preloading) or retracts (rollback, unwinding); and a lane
+/// motor @p prep_staging a spool just inserted (its prep sensor up, its load sensor not yet) feeds.
+[[nodiscard]] LaneDrive lane_drive(std::string_view lane_status, bool prep_staging,
+                                   const std::optional<AceAction>& ace_action, int ace_slot);
+
+/// Whether an action prompt titled @p title is one AFC raised.
+///
+/// AFC's prompts are plain `// action:prompt_begin <title>` lines (AFC_respond.py),
+/// with nothing marking where they came from, so the title is the only signal.
+/// Matches every title AFC v1.2.0 and DEV build: the ones naming AFC, the
+/// calibration and TD-1 flows (their titles name the unit, a lane or a
+/// `tool_stn` step), and the fixed toolhead-load titles.
+[[nodiscard]] bool is_afc_prompt_title(const std::string& title);
+
+/// Whether an ACE dryer status word means a cycle is running. The idle words
+/// are AFC_ACE.py's `_DRYER_IDLE`.
+[[nodiscard]] bool ace_dryer_running(const std::string& status);
+
+/// One unit-level object (AFC_BoxTurtle, AFC_OpenAMS, AFC_vivid, AFC_ACE, ...).
 struct UnitObjectDelta {
     std::optional<std::vector<std::string>> lanes;
     std::optional<std::vector<std::string>> extruders;
     std::optional<std::vector<std::string>> hubs;
     std::optional<std::vector<std::string>> buffers;
+    /// Set when the object carries any `ace_` hardware field.
+    std::optional<AceUnitDelta> ace;
+    /// A CFS unit's `cfs.lanes.<lane>.tag`, by lane name: the decoded tag, or
+    /// nullopt for a lane whose last read found none (AFC_CFS.py, AFC DEV).
+    std::optional<std::map<std::string, std::optional<ams::TagReading>>> cfs_lane_tags;
 };
 
 [[nodiscard]] UnitObjectDelta parse_unit_object(const nlohmann::json& data);
+
+/// Every field parse_unit_object() reads: the subscription for a unit object.
+/// Moonraker delivers only subscribed fields after the first snapshot.
+[[nodiscard]] std::vector<std::string> unit_object_fields();
 
 struct UnitTopology {
     PathTopology topology = PathTopology::HUB;
     std::vector<bool> lane_is_hub_routed; ///< Parallel to the unit's lanes
 };
 
-/// A unit's topology from its lanes' hub routing; a lane with no routing yet
-/// counts as neither direct nor hub-routed.
+/// A unit's topology from its lanes' hub routing, decided by
+/// helix::printer::afc_unit_topology(); a lane with no routing yet counts as
+/// neither direct nor hub-routed. `printer_extruder_count` is AFC's
+/// `system.num_extruders`, 0 while unknown.
 [[nodiscard]] UnitTopology
-derive_unit_topology(const std::vector<std::string>& lanes, size_t extruder_count, bool has_hubs,
+derive_unit_topology(const std::vector<std::string>& lanes, size_t extruder_count, size_t hub_count,
+                     size_t printer_extruder_count,
                      const std::unordered_map<std::string, std::string>& lane_hub_routing);
 
 /// One OpenAMS humidity chip reading.

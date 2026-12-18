@@ -23,14 +23,12 @@
 #include "../test_helpers/log_capture.h"
 #include "../test_helpers/scoped_board.h"
 #include "../test_helpers/scoped_env.h"
-#include "core/text_io.h"
+#include "core/file_io.h"
 #include "display_backend.h"
 
 #include "../catch_amalgamated.hpp"
 
-// ============================================================================
 // Mock Backends for Testing Fallback Logic
-// ============================================================================
 
 /**
  * Mock backend that reports available but fails to create a display.
@@ -108,9 +106,7 @@ class MockSuccessBackend : public DisplayBackend {
     const char* name_;
 };
 
-// ============================================================================
 // Fallback Logic Unit Tests
-// ============================================================================
 
 // These tests verify the decision logic extracted from DisplayManager::init().
 // We can't call init() directly (it initializes LVGL), so we test the
@@ -257,9 +253,7 @@ TEST_CASE("Backend fallback: simulate full DRM->fbdev fallback sequence",
     REQUIRE_FALSE(DisplayBackend::should_try_fbdev_fallback(fallback.get(), nullptr));
 }
 
-// ============================================================================
 // DRM Auto-Detection Fallback Tests
-// ============================================================================
 // When no suitable DRM device exists, auto_detect_drm_device() returns empty
 // and is_available() rejects it, allowing create_auto() to fall through to fbdev.
 
@@ -294,9 +288,7 @@ TEST_CASE("DRM backend: empty device string prevents create_display attempt",
 
 #endif // HELIX_DISPLAY_DRM
 
-// ============================================================================
 // Virtual Dispatch Tests (#1055)
-// ============================================================================
 // DisplayManager no longer switches on type()==DRM/FBDEV and downcasts to the
 // concrete backend. It calls set_size_was_explicit() and is_gpu_accelerated()
 // polymorphically. These tests verify the base defaults and that an override

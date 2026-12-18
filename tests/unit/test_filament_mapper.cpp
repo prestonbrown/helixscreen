@@ -23,9 +23,7 @@
 
 using namespace helix;
 
-// =============================================================================
 // color_distance / colors_match
-// =============================================================================
 
 TEST_CASE("color_distance weighs channels by luminance", "[filament_mapper][color]") {
     for (const uint32_t c : {0x000000u, 0xFF0000u, 0xABCDEFu}) {
@@ -76,9 +74,7 @@ TEST_CASE("colors_match holds within the tolerance", "[filament_mapper][color]")
     }
 }
 
-// =============================================================================
 // materials_match
-// =============================================================================
 
 TEST_CASE("materials_match compares base materials and their compatibility groups",
           "[filament_mapper][material]") {
@@ -127,9 +123,7 @@ TEST_CASE("materials_match compares base materials and their compatibility group
     }
 }
 
-// =============================================================================
 // find_closest_color_slot
-// =============================================================================
 
 TEST_CASE("find_closest_color_slot takes the closest loaded lane within tolerance",
           "[filament_mapper][slot]") {
@@ -165,9 +159,7 @@ TEST_CASE("find_closest_color_slot takes the closest loaded lane within toleranc
     }
 }
 
-// =============================================================================
 // compute_defaults
-// =============================================================================
 // A tool takes, in order: the lane firmware maps to it, the closest colour
 // within tolerance among lanes of a compatible material, its own positional
 // lane, then any unclaimed lane not known to be incompatible. An empty lane
@@ -347,9 +339,7 @@ TEST_CASE("compute_defaults maps each tool to a lane", "[filament_mapper][comput
     }
 }
 
-// =============================================================================
 // use_current_assignments
-// =============================================================================
 
 TEST_CASE("FilamentMapper use_current_assignments", "[filament_mapper][current_assignments]") {
     SECTION("maps tools to slots positionally") {
@@ -672,9 +662,7 @@ TEST_CASE("compute_defaults handles many tools (12+)", "[filament_mapper][comput
     }
 }
 
-// =============================================================================
 // find_unresolved_tools
-// =============================================================================
 
 TEST_CASE("find_unresolved_tools", "[filament_mapper]") {
     using helix::FilamentMapper;
@@ -734,9 +722,7 @@ TEST_CASE("find_unresolved_tools", "[filament_mapper]") {
     }
 }
 
-// =============================================================================
 // format_slot_label
-// =============================================================================
 
 TEST_CASE("FilamentMapper format_slot_label", "[filament_mapper]") {
     SECTION("single-unit slot with material") {
@@ -818,9 +804,7 @@ TEST_CASE("FilamentMapper format_slot_label", "[filament_mapper]") {
     }
 }
 
-// =============================================================================
 // Colour mismatch — the per-chip surround's claim
-// =============================================================================
 // The stacked chip already SHOWS both colours, so this flag only decides
 // whether the chip is surrounded. Every guard below is a claim we must not make
 // falsely: a surround that fires on prints that are fine trains the user to
@@ -1013,9 +997,7 @@ TEST_CASE("materials_match handles non-AMS external spool comparison",
     }
 }
 
-// =============================================================================
 // Filament database temperature lookups (used by material mismatch warnings)
-// =============================================================================
 
 #include "filament_database.h"
 
@@ -1068,9 +1050,7 @@ TEST_CASE("filament database provides temp ranges for mismatch warnings",
     }
 }
 
-// =============================================================================
 // resolve_display_colors — DISPLAY color resolution (loaded slot vs slicer)
-// =============================================================================
 
 using helix::AvailableSlot;
 using helix::FilamentMapper;
@@ -1136,9 +1116,7 @@ TEST_CASE("resolve_display_colors shows a mapped tool's lane colour, else the sl
     }
 }
 
-// =============================================================================
 // effective_mappings / effective_tool_colors — the shared toggle-aware helpers
-// =============================================================================
 
 TEST_CASE("effective_mappings auto ON ignores firmware mapping and color-matches",
           "[filament_mapper][effective]") {
@@ -1259,9 +1237,7 @@ TEST_CASE("effective_tool_colors lays each tool's colour at its tool number",
     }
 }
 
-// =============================================================================
 // routed_tool_colors — a degenerate routing must not paint over the palette
-// =============================================================================
 
 constexpr auto Unvouched = helix::printer::ToolMappingOrigin::Unvouched;
 constexpr auto Deliberate = helix::printer::ToolMappingOrigin::Deliberate;
@@ -1455,10 +1431,8 @@ TEST_CASE("mapped_lane_display_number names the mapped lane within its unit",
     }
 }
 
-// =============================================================================
 // compute_defaults - the free-lane fallback is a guess, not a colour match
 // (prestonbrown/helixscreen#1862)
-// =============================================================================
 
 namespace {
 // T1 (red) colour-matches lane 0, which is T0's routed lane; T0 states no colour.
@@ -1544,9 +1518,7 @@ TEST_CASE("compute_defaults: a refused guess keeps the tool on its routed lane",
     }
 }
 
-// =============================================================================
 // pick_slot
-// =============================================================================
 
 TEST_CASE("pick_slot: a picked lane is marked user_picked and re-classified",
           "[filament_mapper][pick_slot]") {
@@ -1595,4 +1567,80 @@ TEST_CASE("pick_slot: Auto, or a lane no longer present, leaves no warnings",
     CHECK(gone.mapped_slot == 7);
     CHECK_FALSE(gone.material_mismatch);
     CHECK_FALSE(gone.color_mismatch);
+}
+
+// The external spool as a pick (#2295)
+
+namespace {
+
+AvailableSlot external_spool(uint32_t rgb, const std::string& material, bool empty = false) {
+    AvailableSlot s{helix::ui::kExternalSpoolSlot, 0, rgb, material, empty, -1};
+    s.unit_index = -1;
+    return s;
+}
+
+AvailableSlot lane(int index, uint32_t rgb, const std::string& material) {
+    AvailableSlot s{index, 0, rgb, material, false, -1};
+    s.local_slot_index = index;
+    return s;
+}
+
+ToolMapping picked(int tool, int slot) {
+    ToolMapping m;
+    m.tool_index = tool;
+    m.mapped_slot = slot;
+    m.mapped_backend = 0;
+    m.user_picked = true;
+    return m;
+}
+
+} // namespace
+
+TEST_CASE("the external spool names a source but not a lane", "[filament_mapper][2295]") {
+    CHECK(slot_names_source(0));
+    CHECK(slot_names_source(helix::ui::kExternalSpoolSlot));
+    CHECK_FALSE(slot_names_source(-1));
+    CHECK_FALSE(slot_names_source(-3));
+    const ToolMapping m = picked(0, helix::ui::kExternalSpoolSlot);
+    CHECK(m.names_source());
+    CHECK_FALSE(m.names_lane());
+}
+
+TEST_CASE("a pick of the external spool resolves, shows and is sent", "[filament_mapper][2295]") {
+    const std::vector<AvailableSlot> slots = {lane(0, 0xFF0000, "PLA"), lane(1, 0x00FF00, "PLA"),
+                                              external_spool(0x0000FF, "PETG")};
+    const std::vector<ToolMapping> mappings = {picked(0, 0),
+                                               picked(1, helix::ui::kExternalSpoolSlot)};
+
+    const AvailableSlot* resolved = FilamentMapper::resolve_mapped_slot(mappings[1], slots);
+    REQUIRE(resolved != nullptr);
+    CHECK(resolved->is_external_spool());
+    // The chip prints no lane number for it.
+    CHECK(FilamentMapper::mapped_lane_display_number(mappings[1], slots) == -1);
+    CHECK(FilamentMapper::slot_name(*resolved) == "External Spool");
+
+    // The file asks for another blue: the colour shown is the spool's.
+    const std::vector<GcodeToolInfo> tools = {{0, 0xFF0000, "PLA"}, {1, 0x123456, "PETG"}};
+    const auto colors = FilamentMapper::resolve_display_colors(tools, mappings, slots);
+    REQUIRE(colors.size() == 2);
+    CHECK(colors[1] == 0x0000FF);
+
+    const auto remap =
+        FilamentMapper::identity_filtered_remap(mappings, FirmwareRouting::identity());
+    CHECK(remap == std::map<int, int>{{1, helix::ui::kExternalSpoolSlot}});
+}
+
+TEST_CASE("a seed never puts a tool on the external spool", "[filament_mapper][2295]") {
+    // The external spool is the only exact colour, and the only free filament.
+    const std::vector<AvailableSlot> slots = {lane(0, 0xFF0000, "PLA"),
+                                              external_spool(0x0000FF, "PLA")};
+    const std::vector<GcodeToolInfo> tools = {{0, 0xFF0000, "PLA"}, {1, 0x0000FF, "PLA"}};
+    const auto mappings = FilamentMapper::compute_defaults(
+        tools, slots, FirmwareRouting::identity(), FreeLaneGuess::Allowed);
+    REQUIRE(mappings.size() == 2);
+    for (const auto& m : mappings) {
+        CHECK(m.mapped_slot != helix::ui::kExternalSpoolSlot);
+    }
+    CHECK(FilamentMapper::find_closest_color_slot(0x0000FF, "PLA", slots).first !=
+          helix::ui::kExternalSpoolSlot);
 }

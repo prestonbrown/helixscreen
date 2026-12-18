@@ -3,10 +3,7 @@
 
 /**
  * @file test_ui_ams_slot.cpp
- * @brief TDD tests for ams_slot XML widget conversion
- *
- * These tests are written BEFORE the XML conversion is complete.
- * They should FAIL initially - that's the point of TDD.
+ * @brief Tests for the ams_slot XML widget
  *
  * Tests cover:
  * - Widget structure (children, named parts)
@@ -16,6 +13,7 @@
  * - Cleanup and lifecycle (observer cleanup on delete)
  */
 
+#include "ui_ams_lane_spool.h"
 #include "ui_ams_slot.h"
 #include "ui_spool_canvas.h"
 
@@ -27,6 +25,7 @@
 #include "ams_state.h"
 #include "config.h"
 #include "core/static_subject_registry.h"
+#include "core/update_queue.h"
 #include "display_settings_manager.h"
 #include "lvgl/src/core/lv_obj_draw_private.h"
 #include "printer_state.h"
@@ -43,10 +42,6 @@ using helix::AmsState;
 using helix::SlotInfo;
 using helix::SlotStatus;
 
-// ============================================================================
-// Helper: Create an ams_slot widget with specified slot index
-// ============================================================================
-
 /**
  * @brief Create an ams_slot widget via XML
  * @param parent Parent object (typically test_screen())
@@ -60,16 +55,12 @@ static lv_obj_t* create_ams_slot(lv_obj_t* parent, int slot_index) {
     return static_cast<lv_obj_t*>(lv_xml_create(parent, "ams_slot", attrs));
 }
 
-// ============================================================================
-// Structure Tests - Verify widget creates expected child hierarchy
-// ============================================================================
+// Structure
 
 TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: creates with valid structure",
                  "[ui][ams_slot][structure]") {
-    // Register the ams_slot widget
     ui_ams_slot_register();
 
-    // Create slot via XML
     lv_obj_t* slot = create_ams_slot(test_screen(), 0);
     REQUIRE(slot != nullptr);
 
@@ -91,7 +82,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: flat style builds spool rings",
     REQUIRE(lv_obj_get_child_count(lane_spool) >=
             4); // outer/filament/hub + placeholder + error dot
     lv_obj_delete(slot);
-    // Restore default so sibling tests (which assume 3D) are not affected.
+    // Sibling tests assume the 3D style.
     helix::Config::get_instance()->set<std::string>("/ams/spool_style", "3d");
 }
 
@@ -111,19 +102,15 @@ TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: has material label", "[ui][ams_sl
     lv_obj_delete(slot);
 }
 
-// ============================================================================
-// API Tests - Verify public API functions work correctly
-// ============================================================================
+// API
 
 TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: get_index returns slot index",
                  "[ui][ams_slot][api]") {
     ui_ams_slot_register();
 
-    // Create slot with index 5
     lv_obj_t* slot = create_ams_slot(test_screen(), 5);
     REQUIRE(slot != nullptr);
 
-    // get_index should return the same index
     int index = ui_ams_slot_get_index(slot);
     REQUIRE(index == 5);
 
@@ -134,12 +121,10 @@ TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: set_index changes slot index",
                  "[ui][ams_slot][api]") {
     ui_ams_slot_register();
 
-    // Create slot with initial index 0
     lv_obj_t* slot = create_ams_slot(test_screen(), 0);
     REQUIRE(slot != nullptr);
     REQUIRE(ui_ams_slot_get_index(slot) == 0);
 
-    // Change to index 7
     ui_ams_slot_set_index(slot, 7);
     REQUIRE(ui_ams_slot_get_index(slot) == 7);
 
@@ -150,7 +135,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: get_index returns -1 for non-ams_
                  "[ui][ams_slot][api]") {
     ui_ams_slot_register();
 
-    // Create a regular button (not an ams_slot)
     lv_obj_t* btn = lv_button_create(test_screen());
     REQUIRE(btn != nullptr);
 
@@ -163,13 +147,11 @@ TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: get_index returns -1 for non-ams_
 
 TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: out-of-range fill subject value clamps to full",
                  "[ui][ams_slot][fill]") {
-    // The public float set_fill_level() API was removed (dead — the widget
-    // renders fill only from its per-slot subject). The clamp it used to test
-    // now lives on the subject apply path (apply_slot_fill_pct clamps to 0-100),
-    // so exercise it through the subject: a percent above 100 (e.g. a bad
-    // remaining>total ratio) renders full, not overfilled. The empty end and the
-    // -1 "no data" skip are covered by "fill renders from subject without panel
-    // push".
+    // The widget renders fill only from its per-slot subject, and the clamp to
+    // 0-100 lives on that apply path (apply_slot_fill_pct). A percent above 100
+    // (e.g. a bad remaining>total ratio) renders full, not overfilled. The empty
+    // end and the -1 "no data" skip are covered by "fill renders from subject
+    // without panel push".
     ui_ams_slot_register();
     AmsState::instance().init_subjects(true);
 
@@ -186,10 +168,9 @@ TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: out-of-range fill subject value c
     lv_subject_set_int(fill, -1); // leave neutral for other tests
 }
 
-// Structural regression guard for the "spool always 100% full" bug: the widget
-// must render fill from its per-slot subject WITHOUT any panel pushing fill
-// imperatively. This is what makes AmsOverviewPanel's unit-detail spools
-// correct — they never pushed fill imperatively.
+// The widget must render fill from its per-slot subject WITHOUT any panel
+// pushing fill imperatively. This is what keeps AmsOverviewPanel's unit-detail
+// spools correct: they never push fill themselves.
 TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: fill renders from subject without panel push",
                  "[ui][ams_slot][fill]") {
     ui_ams_slot_register();
@@ -205,7 +186,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: fill renders from subject without
     lv_subject_set_int(fill, 50);
 
     // Creating the widget runs setup_slot_observers, which applies the CURRENT
-    // subject value synchronously — no panel touches the fill level.
+    // subject value synchronously; no panel touches the fill level.
     lv_obj_t* slot = create_ams_slot(test_screen(), 0);
     REQUIRE(slot != nullptr);
     CHECK(ui_ams_slot_get_fill_level(slot) == Catch::Approx(0.50f));
@@ -223,15 +204,13 @@ TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: fill renders from subject without
     lv_obj_delete(slot);
 }
 
-// Structural regression guard for #1065 (native ZMOD AD5X: "material type
-// stuck, color updates"). The widget must render MATERIAL from its per-slot
-// subject WITHOUT any panel re-reading it imperatively — the same structural
-// fix fill got. This is what makes every ams_slot consumer (AmsPanel,
-// AmsOverviewPanel, AmsDetail) reactive on a material-only change; before it,
-// material only repainted as a side effect of a color change or a container
-// that happened to rebuild on slots_version, so surfaces without that path
-// (AmsDetail) — and any lane whose type changed with its color unchanged —
-// kept showing the stale material.
+// #1065: the widget must render MATERIAL from its per-slot subject WITHOUT any
+// panel re-reading it imperatively, as it does for fill. This makes every
+// ams_slot consumer (AmsPanel, AmsOverviewPanel, AmsDetail) reactive on a
+// material-only change. Without it, material repaints only as a side effect of
+// a color change or a container rebuild on slots_version, so a surface without
+// that path (AmsDetail), or a lane whose type changed with its color unchanged,
+// keeps showing the stale material.
 TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: material renders from subject without panel push",
                  "[ui][ams_slot][material][1065]") {
     ui_ams_slot_register();
@@ -248,7 +227,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: material renders from subject wit
     lv_subject_set_int(lane_state, static_cast<int>(helix::ui::LaneState::Present));
 
     // Creating the widget runs setup_slot_observers, which applies the CURRENT
-    // subject value synchronously — no panel pushes material.
+    // subject value synchronously; no panel pushes material.
     lv_obj_t* slot = create_ams_slot(test_screen(), 0);
     REQUIRE(slot != nullptr);
     lv_obj_t* material_label = UITest::find_by_name(slot, "material_label");
@@ -261,17 +240,19 @@ TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: material renders from subject wit
     process_lvgl(50);
     CHECK(std::string(UITest::get_text(material_label)) == "PETG");
 
-    // Empty material falls back to the "--" placeholder.
+    // An empty material shows the placeholder: the label asks for a material, dimmed, and
+    // reads neither the old material nor nothing.
     lv_subject_set_string(mat, "");
     process_lvgl(50);
-    CHECK(std::string(UITest::get_text(material_label)) == "--");
+    const std::string placeholder = UITest::get_text(material_label);
+    CHECK_FALSE(placeholder.empty());
+    CHECK(placeholder != "PETG");
+    CHECK(lv_obj_has_state(material_label, LV_STATE_USER_2));
 
     lv_obj_delete(slot);
 }
 
-// ============================================================================
-// Subject Binding Tests - Verify reactive updates from AmsState
-// ============================================================================
+// Subject binding
 
 // Covers the BACKEND -> subject leg of the material chain, which the widget-level
 // "[1065]" test above does not: sync_from_backend() must copy SlotInfo::material
@@ -282,7 +263,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: material label binds to subject",
     ui_ams_slot_register();
     // LVGLUITestFixture does not init AmsState subjects. Without this the
     // per-slot material subject is raw memory, sync_from_backend()'s
-    // lv_subject_set_string lands nowhere, and the label stays at "--".
+    // lv_subject_set_string lands nowhere, and the label stays at its placeholder.
     AmsState::instance().init_subjects(true);
 
     // Set up mock backend with known data
@@ -301,7 +282,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: material label binds to subject",
     AmsState::instance().set_backend(std::move(mock));
     AmsState::instance().sync_from_backend();
 
-    // Process LVGL events
     process_lvgl(50);
 
     // Create slot widget - should pick up "PLA" from subject
@@ -311,7 +291,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: material label binds to subject",
     // Give time for subject binding to update
     process_lvgl(50);
 
-    // Find and check material label
     lv_obj_t* material_label = UITest::find_by_name(slot, "material_label");
     REQUIRE(material_label != nullptr);
 
@@ -345,7 +324,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: color subject updates spool",
     // operates on an uninitialized subject and the observer never fires).
     AmsState::instance().init_subjects(true);
 
-    // Set up mock backend
     auto mock = AmsBackend::create_mock(4);
     auto* mock_ptr = static_cast<AmsBackendMock*>(mock.get());
 
@@ -361,7 +339,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: color subject updates spool",
     AmsState::instance().sync_from_backend();
     process_lvgl(50);
 
-    // Create slot widget
     lv_obj_t* slot = create_ams_slot(test_screen(), 0);
     REQUIRE(slot != nullptr);
     process_lvgl(50);
@@ -395,16 +372,13 @@ TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: color subject updates spool",
     lv_obj_delete(slot);
 }
 
-// ============================================================================
-// Status Tests - Verify badge visibility based on slot status
-// ============================================================================
+// Status
 
 TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: status badge visible when not empty",
                  "[ui][ams_slot][status]") {
     ui_ams_slot_register();
     AmsState::instance().init_subjects(true);
 
-    // Set up mock with AVAILABLE status
     auto mock = AmsBackend::create_mock(4);
     auto* mock_ptr = static_cast<AmsBackendMock*>(mock.get());
     mock_ptr->force_slot_status(0, SlotStatus::AVAILABLE);
@@ -417,7 +391,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: status badge visible when not emp
     REQUIRE(slot != nullptr);
     process_lvgl(50);
 
-    // Find status badge
     lv_obj_t* status_badge = UITest::find_by_name(slot, "status_badge");
     REQUIRE(status_badge != nullptr);
 
@@ -427,12 +400,45 @@ TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: status badge visible when not emp
     lv_obj_delete(slot);
 }
 
+TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: a hollow badge takes its status colors back",
+                 "[ui][ams_slot][status]") {
+    ui_ams_slot_register();
+    AmsState::instance().init_subjects(true);
+    auto mock = AmsBackend::create_mock(4);
+    static_cast<AmsBackendMock*>(mock.get())->force_slot_status(0, SlotStatus::AVAILABLE);
+    AmsState::instance().set_backend(std::move(mock));
+    AmsState::instance().sync_from_backend();
+    process_lvgl(50);
+
+    lv_obj_t* slot = create_ams_slot(test_screen(), 0);
+    REQUIRE(slot != nullptr);
+    process_lvgl(50);
+    lv_obj_t* badge = ui_ams_slot_get_status_badge(slot);
+    lv_obj_t* number = lv_obj_find_by_name(slot, "slot_badge_label");
+    REQUIRE(badge != nullptr);
+    REQUIRE(number != nullptr);
+    const auto fill = [&] {
+        return lv_color_to_u32(lv_obj_get_style_bg_color(badge, LV_PART_MAIN));
+    };
+    const auto ink = [&] {
+        return lv_color_to_u32(lv_obj_get_style_text_color(number, LV_PART_MAIN));
+    };
+    const uint32_t status_fill = fill(), status_ink = ink();
+
+    ui_ams_slot_set_badge_marks(slot, true, false, helix::SlotError::Severity::INFO, true);
+    REQUIRE(fill() != status_fill); // an available lane's fill is not the hollow one
+
+    ui_ams_slot_set_badge_marks(slot, false, false, helix::SlotError::Severity::INFO, false);
+    CHECK(fill() == status_fill);
+    CHECK(ink() == status_ink);
+    lv_obj_delete(slot);
+}
+
 TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: status badge visible when empty",
                  "[ui][ams_slot][status]") {
     ui_ams_slot_register();
     AmsState::instance().init_subjects(true);
 
-    // Set up mock with EMPTY status
     auto mock = AmsBackend::create_mock(4);
     auto* mock_ptr = static_cast<AmsBackendMock*>(mock.get());
     mock_ptr->force_slot_status(0, SlotStatus::EMPTY);
@@ -445,39 +451,32 @@ TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: status badge visible when empty",
     REQUIRE(slot != nullptr);
     process_lvgl(50);
 
-    // Find status badge
     lv_obj_t* status_badge = UITest::find_by_name(slot, "status_badge");
     REQUIRE(status_badge != nullptr);
 
     // Badge stays visible (gray) even for EMPTY status so that every physical
-    // gate remains numbered/visible — deliberate behavior since
-    // 260552adc "fix(ams-slot): show tool badge on empty unassigned gates"
-    // (apply_slot_status: SlotStatus::EMPTY keeps show_badge = true).
+    // gate remains numbered/visible (apply_slot_status: SlotStatus::EMPTY keeps
+    // show_badge = true).
     REQUIRE(UITest::is_visible(status_badge));
 
     lv_obj_delete(slot);
 }
 
-// ============================================================================
-// Cleanup Tests - Verify proper observer cleanup on widget deletion
-// ============================================================================
+// Cleanup
 
 TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: deletion cleans up observers",
                  "[ui][ams_slot][cleanup]") {
     ui_ams_slot_register();
 
-    // Set up mock backend
     auto mock = AmsBackend::create_mock(4);
     AmsState::instance().set_backend(std::move(mock));
     AmsState::instance().sync_from_backend();
     process_lvgl(50);
 
-    // Create slot
     lv_obj_t* slot = create_ams_slot(test_screen(), 0);
     REQUIRE(slot != nullptr);
     process_lvgl(50);
 
-    // Delete the slot
     lv_obj_delete(slot);
     slot = nullptr;
 
@@ -490,7 +489,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: deletion cleans up observers",
         lv_subject_set_int(color_subj, 0x00FF00);
     }
 
-    // Process LVGL - should not crash
     process_lvgl(50);
 
     // If we get here, cleanup was successful
@@ -532,20 +530,17 @@ TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: multiple slots cleanup independen
                  "[ui][ams_slot][cleanup]") {
     ui_ams_slot_register();
 
-    // Set up mock backend with enough slots
     auto mock = AmsBackend::create_mock(8);
     AmsState::instance().set_backend(std::move(mock));
     AmsState::instance().sync_from_backend();
     process_lvgl(50);
 
-    // Create two slots
     lv_obj_t* slot0 = create_ams_slot(test_screen(), 0);
     lv_obj_t* slot1 = create_ams_slot(test_screen(), 1);
     REQUIRE(slot0 != nullptr);
     REQUIRE(slot1 != nullptr);
     process_lvgl(50);
 
-    // Delete only slot 0
     lv_obj_delete(slot0);
     slot0 = nullptr;
     process_lvgl(50);
@@ -568,19 +563,15 @@ TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: multiple slots cleanup independen
     }
     process_lvgl(50);
 
-    // Clean up
     lv_obj_delete(slot1);
 }
 
-// ============================================================================
-// Refresh Tests - Verify manual refresh from AmsState
-// ============================================================================
+// Refresh
 
 TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: refresh updates from AmsState",
                  "[ui][ams_slot][refresh]") {
     ui_ams_slot_register();
 
-    // Set up mock backend
     auto mock = AmsBackend::create_mock(4);
     auto* mock_ptr = static_cast<AmsBackendMock*>(mock.get());
 
@@ -598,22 +589,14 @@ TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: refresh updates from AmsState",
     AmsState::instance().sync_from_backend();
     process_lvgl(50);
 
-    // Create slot
     lv_obj_t* slot = create_ams_slot(test_screen(), 0);
     REQUIRE(slot != nullptr);
     process_lvgl(50);
 
-    // Verify initial state
     lv_obj_t* material_label = UITest::find_by_name(slot, "material_label");
     REQUIRE(material_label != nullptr);
     REQUIRE(UITest::get_text(material_label) == "PLA");
 
-    // Update backend data (simulating backend update)
-    // Note: In real usage, this would come from Moonraker
-    // Here we directly update the subject for testing
-    // In actual implementation, sync_from_backend would be called
-
-    // Force a refresh
     ui_ams_slot_refresh(slot);
     process_lvgl(50);
 
@@ -624,15 +607,56 @@ TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: refresh updates from AmsState",
     lv_obj_delete(slot);
 }
 
-// ============================================================================
-// Edge Cases - Verify handling of boundary conditions
-// ============================================================================
+namespace {
+helix::ui::SpoolSpin g_lane3_spin{};
+void record_lane3_spin(void* /*user*/, const helix::ui::SpoolSpin& spin) {
+    g_lane3_spin = spin;
+}
+} // namespace
+
+// The spool of the lane the unit moves on its own turns with the chevrons, whatever AFC's
+// action says: staging while idle pays out, an eject winds back, and only that lane turns.
+TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: the lane the unit moves spins, idle or not",
+                 "[ui][ams_slot][ace_motion]") {
+    ui_ams_slot_register();
+    auto& settings = DisplaySettingsManager::instance();
+    const bool restore = settings.get_animations_enabled();
+    settings.set_animations_enabled(true);
+    AmsState& ams = AmsState::instance();
+    ams.init_subjects(true);
+    lv_obj_t* slot = create_ams_slot(test_screen(), 3);
+    REQUIRE(slot != nullptr);
+    lv_obj_t* spool = UITest::find_by_name(slot, "lane_spool");
+    REQUIRE(spool != nullptr);
+    g_lane3_spin = {};
+    helix::ui::ams_lane_spool_set_spin_sink(spool, record_lane3_spin, nullptr);
+    REQUIRE(g_lane3_spin.direction == 0);
+    // The slot's observers run through the update queue.
+    const auto set_motion = [&](int value) {
+        lv_subject_set_int(ams.get_path_lane_motion_subject(), value);
+        helix::ui::UpdateQueue::instance().drain();
+    };
+
+    set_motion(3 * 3 + static_cast<int>(helix::LaneMotion::TowardHub));
+    CHECK(g_lane3_spin.direction == 1);
+    set_motion(3 * 3 + static_cast<int>(helix::LaneMotion::TowardUnit));
+    CHECK(g_lane3_spin.direction == -1);
+    set_motion(1 * 3 + static_cast<int>(helix::LaneMotion::TowardHub));
+    CHECK(g_lane3_spin.direction == 0);
+    set_motion(-1);
+    CHECK(g_lane3_spin.direction == 0);
+
+    helix::ui::ams_lane_spool_set_spin_sink(spool, nullptr, nullptr);
+    lv_obj_delete(slot);
+    settings.set_animations_enabled(restore);
+}
+
+// Edge cases
 
 TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: handles maximum slot index",
                  "[ui][ams_slot][edge]") {
     ui_ams_slot_register();
 
-    // Create slot with max index (15)
     lv_obj_t* slot = create_ams_slot(test_screen(), 15);
     REQUIRE(slot != nullptr);
 
@@ -645,15 +669,12 @@ TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: handles invalid slot index gracef
                  "[ui][ams_slot][edge]") {
     ui_ams_slot_register();
 
-    // Try to create with invalid index (out of range)
-    // Current implementation stores the index as-is without clamping
-    // This is acceptable - callers should use valid indices
+    // An out-of-range index is stored as-is without clamping; callers are
+    // expected to pass valid indices.
     lv_obj_t* slot = create_ams_slot(test_screen(), 99);
 
-    // Widget should still be created
     REQUIRE(slot != nullptr);
 
-    // Index is stored as-is (no clamping currently implemented)
     int index = ui_ams_slot_get_index(slot);
     REQUIRE(index == 99);
 
@@ -664,11 +685,9 @@ TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: handles negative slot index grace
                  "[ui][ams_slot][edge]") {
     ui_ams_slot_register();
 
-    // Try to create with negative index
     const char* attrs[] = {"slot_index", "-1", nullptr};
     lv_obj_t* slot = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "ams_slot", attrs));
 
-    // Should handle gracefully
     if (slot != nullptr) {
         int index = ui_ams_slot_get_index(slot);
         // Should be normalized to valid range or -1 for "unset"
@@ -682,20 +701,16 @@ TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: get_fill_level returns 1.0 for no
                  "[ui][ams_slot][edge]") {
     ui_ams_slot_register();
 
-    // Create a regular object
     lv_obj_t* obj = lv_obj_create(test_screen());
     REQUIRE(obj != nullptr);
 
-    // get_fill_level on non-ams_slot should return default (1.0)
     float level = ui_ams_slot_get_fill_level(obj);
     REQUIRE(level == Catch::Approx(1.0f));
 
     lv_obj_delete(obj);
 }
 
-// ============================================================================
-// Filament Slot Override — Ghost render for empty slots with override metadata
-// ============================================================================
+// Filament slot override: ghost render for empty slots with override metadata
 //
 // When a slot is physically empty but the user has configured a filament
 // override (brand, spool_name, material, or linked Spoolman spool), the slot
@@ -840,7 +855,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "AMS slot hides empty slot with no metadata 
     auto mock = AmsBackend::create_mock(4);
     auto* mock_ptr = static_cast<AmsBackendMock*>(mock.get());
 
-    // Truly empty — no brand, spool_name, material, or spoolman_id.
+    // Truly empty: no brand, spool_name, material, or spoolman_id.
     SlotInfo info;
     info.slot_index = 0;
     helix::test::apply_edit(*mock_ptr, 0, info);
@@ -863,8 +878,8 @@ TEST_CASE("SlotInfo::display_fill_level: a real weight wins, an unweighed ghost 
           "[ams][slot][1071][1367]") {
     // Ghost lane: EMPTY status, but a Spoolman link + material were RETAINED
     // across an eject (#1071), so has_filament_info() is true. The fill bar must
-    // read empty (0), NOT the metadata fallback — otherwise an ejected lane
-    // renders as a full spool (#1071 BUG-1).
+    // read empty (0), NOT the metadata fallback, or an ejected lane renders as
+    // a full spool.
     SlotInfo ghost;
     ghost.status = SlotStatus::EMPTY;
     ghost.material = "PLA";
@@ -936,7 +951,7 @@ TEST_CASE("SlotInfo::display_fill_level: a real weight wins, an unweighed ghost 
     unknown_bare.status = SlotStatus::UNKNOWN;
     CHECK_FALSE(unknown_bare.display_fill_level().has_value());
 
-    // UNKNOWN lane, colour only: has_filament_info() counts a non-default
+    // UNKNOWN lane, color only: has_filament_info() counts a non-default
     // color_rgb, so the metadata fallback applies here too.
     SlotInfo unknown_color;
     unknown_color.status = SlotStatus::UNKNOWN;
@@ -944,132 +959,6 @@ TEST_CASE("SlotInfo::display_fill_level: a real weight wins, an unweighed ghost 
     auto ucfill = unknown_color.display_fill_level();
     REQUIRE(ucfill.has_value());
     CHECK(*ucfill == Catch::Approx(1.0f));
-}
-
-// An ams_slot showing a secondary backend paints that backend's lane, not the
-// primary's lane with the same index.
-TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: a secondary backend's slot paints its own lane",
-                 "[ui][ams_slot][multi_backend]") {
-    ui_ams_slot_register();
-    auto& ams = AmsState::instance();
-    ams.init_subjects(true);
-    ams.set_backend(std::make_unique<AmsBackendMock>(4));
-    const int second = ams.add_backend(std::make_unique<AmsBackendMock>(4));
-    REQUIRE(second == 1);
-
-    // Primary lane 0: present and 80% full. Secondary lane 0: empty, 30%.
-    lv_subject_set_int(ams.get_slot_lane_state_subject(0),
-                       static_cast<int>(helix::ui::LaneState::Present));
-    lv_subject_set_int(ams.get_slot_fill_subject(0), 80);
-    SubjectLifetime lt;
-    lv_subject_t* sec_state = ams.get_slot_lane_state_subject(second, 0, lt);
-    lv_subject_t* sec_fill = ams.get_slot_fill_subject(second, 0, lt);
-    REQUIRE(sec_state != nullptr);
-    REQUIRE(sec_fill != nullptr);
-    lv_subject_set_int(sec_state, static_cast<int>(helix::ui::LaneState::Empty));
-    lv_subject_set_int(sec_fill, 30);
-
-    ams.set_active_backend(second);
-    lv_obj_t* slot = create_ams_slot(test_screen(), 0);
-    REQUIRE(slot != nullptr);
-
-    CHECK(ui_ams_slot_get_fill_level(slot) == Catch::Approx(0.30f));
-    lv_obj_t* graphic = lv_obj_find_by_name(slot, "spool_graphic");
-    REQUIRE(graphic != nullptr);
-    CHECK(lv_obj_get_style_opa(graphic, LV_PART_MAIN) == ams_draw::kEmptyReelOpa); // Empty
-
-    // A later change on the secondary lane flows through.
-    lv_subject_set_int(sec_state, static_cast<int>(helix::ui::LaneState::Present));
-    process_lvgl(50);
-    CHECK(lv_obj_get_style_opa(graphic, LV_PART_MAIN) == LV_OPA_COVER);
-
-    lv_obj_delete(slot);
-    ams.set_active_backend(0);
-    ams.clear_backends();
-}
-
-// An ams_slot showing a secondary backend shows that backend's material, not
-// the primary's material for the same slot index.
-TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: a secondary backend's slot shows its own material",
-                 "[ui][ams_slot][multi_backend]") {
-    ui_ams_slot_register();
-    auto& ams = AmsState::instance();
-    ams.init_subjects(true);
-    ams.set_backend(std::make_unique<AmsBackendMock>(4));
-    const int second = ams.add_backend(std::make_unique<AmsBackendMock>(4));
-    REQUIRE(second == 1);
-
-    // Primary slot 0 is PETG; secondary slot 0 is PLA. Both lanes Present so
-    // the label reads the material rather than "Empty".
-    lv_subject_set_string(ams.get_slot_material_subject(0), "PETG");
-    lv_subject_set_int(ams.get_slot_lane_state_subject(0),
-                       static_cast<int>(helix::ui::LaneState::Present));
-    SubjectLifetime lt;
-    lv_subject_t* sec_mat = ams.get_slot_material_subject(second, 0, lt);
-    lv_subject_t* sec_state = ams.get_slot_lane_state_subject(second, 0, lt);
-    REQUIRE(sec_mat != nullptr);
-    REQUIRE(sec_state != nullptr);
-    lv_subject_set_string(sec_mat, "PLA");
-    lv_subject_set_int(sec_state, static_cast<int>(helix::ui::LaneState::Present));
-
-    ams.set_active_backend(second);
-    lv_obj_t* slot = create_ams_slot(test_screen(), 0);
-    REQUIRE(slot != nullptr);
-    lv_obj_t* material_label = UITest::find_by_name(slot, "material_label");
-    REQUIRE(material_label != nullptr);
-    CHECK(std::string(UITest::get_text(material_label)) == "PLA");
-
-    // A material change on the secondary lane repaints through the observer.
-    lv_subject_set_string(sec_mat, "TPU");
-    process_lvgl(50);
-    CHECK(std::string(UITest::get_text(material_label)) == "TPU");
-
-    lv_obj_delete(slot);
-    ams.set_active_backend(0);
-    ams.clear_backends();
-}
-
-// An ams_slot showing a secondary backend shows that backend's tool mapping in
-// its badge, not backend 0's mapping for the same lane index.
-TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: a secondary backend's slot shows its own tool badge",
-                 "[ui][ams_slot][multi_backend]") {
-    ui_ams_slot_register();
-    auto& ams = AmsState::instance();
-    ams.init_subjects(true);
-
-    auto primary = AmsBackend::create_mock(4);
-    auto secondary = AmsBackend::create_mock(4);
-    auto* secondary_ptr = static_cast<AmsBackendMock*>(secondary.get());
-    SlotInfo sec = secondary_ptr->get_slot_info(0);
-    sec.mapped_tool = 3;
-    helix::test::apply_edit(*secondary_ptr, 0, sec);
-
-    ams.set_backend(std::move(primary));
-    const int second = ams.add_backend(std::move(secondary));
-    REQUIRE(second == 1);
-    ams.sync_from_backend();
-    ams.sync_backend(second);
-
-    ams.set_active_backend(second);
-    process_lvgl(50);
-    lv_obj_t* slot = create_ams_slot(test_screen(), 0);
-    REQUIRE(slot != nullptr);
-    process_lvgl(50);
-
-    // The two backends really disagree on lane 0's tool.
-    REQUIRE(ams.get_backend(0)->get_slot_info(0).mapped_tool == 0);
-    REQUIRE(ams.get_backend(second)->get_slot_info(0).mapped_tool == 3);
-
-    lv_obj_t* badge_bg = UITest::find_by_name(slot, "tool_badge");
-    REQUIRE(badge_bg != nullptr);
-    CHECK_FALSE(lv_obj_is_hidden(badge_bg));
-    lv_obj_t* badge_label = UITest::find_by_name(slot, "tool_badge_label");
-    REQUIRE(badge_label != nullptr);
-    CHECK(std::string(UITest::get_text(badge_label)) == "T3");
-
-    lv_obj_delete(slot);
-    ams.set_active_backend(0);
-    ams.clear_backends();
 }
 
 // The tool badge repeats the lane number while every tool feeds its own lane,
@@ -1093,11 +982,11 @@ TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: tool badges show only for a remap
     process_lvgl(50);
     lv_obj_t* badge_bg = UITest::find_by_name(slot, "tool_badge");
     REQUIRE(badge_bg != nullptr);
-    // Identity is decided on indices: T0 feeds slot 0 even though the lane
-    // badge beside it reads "1".
+    // Identity is decided on indices: T0 feeds slot 0, whatever number the
+    // lane badge beside it reads.
     lv_obj_t* lane_badge = UITest::find_by_name(slot, "slot_badge_label");
     REQUIRE(lane_badge != nullptr);
-    REQUIRE(std::string(UITest::get_text(lane_badge)) == "1");
+    REQUIRE(std::string(UITest::get_text(lane_badge)) == helix::ui::lane_number_text(0));
     CHECK(lv_obj_is_hidden(badge_bg));
 
     SlotInfo remapped = mock->get_slot_info(0);
@@ -1117,9 +1006,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: tool badges show only for a remap
     ams.clear_backends();
 }
 
-// ============================================================================
-// Current-slot highlight - the spool glows; the slot draws no box
-// ============================================================================
+// Current-slot highlight: the spool glows; the slot draws no box
 
 namespace {
 

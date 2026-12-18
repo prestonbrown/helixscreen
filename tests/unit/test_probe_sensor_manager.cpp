@@ -16,6 +16,7 @@
 #include "hardware_object_table.h"
 #include "printer_detector.h"
 #include "printer_discovery.h"
+#include "printer_state.h"
 #include "probe_sensor_manager.h"
 #include "probe_sensor_types.h"
 
@@ -38,6 +39,7 @@ class ProbeSensorManagerTestAccess {
         std::lock_guard<std::recursive_mutex> lock(obj.mutex());
         obj.readings_.clear();
         obj.folded_probe_.clear();
+        obj.probe_object_owner_.clear();
         obj.folded_z_offsets_.clear();
         obj.type_override_ = ProbeSensorType::STANDARD;
         obj.set_sync_mode(true);
@@ -132,9 +134,7 @@ class ProbeSensorTestFixture : public LVGLTestFixture {
 
 } // namespace
 
-// ============================================================================
 // Type Helper Tests (probe_sensor_types.h)
-// ============================================================================
 
 TEST_CASE("ProbeSensorTypes - role string conversion", "[probe][types]") {
     SECTION("probe_role_to_string") {
@@ -209,9 +209,7 @@ TEST_CASE("Probe type string conversions - new types", "[probe][types]") {
     }
 }
 
-// ============================================================================
 // Sensor Discovery Tests
-// ============================================================================
 
 TEST_CASE_METHOD(ProbeSensorTestFixture, "ProbeSensorManager - discovery", "[probe][discovery]") {
     SECTION("Discovers standard probe and makes it the Z probe") {
@@ -321,9 +319,7 @@ TEST_CASE_METHOD(ProbeSensorTestFixture, "ProbeSensorManager - discovery", "[pro
     }
 }
 
-// ============================================================================
 // Role Assignment Tests
-// ============================================================================
 
 TEST_CASE_METHOD(ProbeSensorTestFixture, "ProbeSensorManager - role assignment", "[probe][roles]") {
     discover_test_sensors();
@@ -358,9 +354,7 @@ TEST_CASE_METHOD(ProbeSensorTestFixture, "ProbeSensorManager - role assignment",
     }
 }
 
-// ============================================================================
 // State Update Tests
-// ============================================================================
 
 TEST_CASE_METHOD(ProbeSensorTestFixture, "ProbeSensorManager - state updates", "[probe][state]") {
     discover_test_sensors();
@@ -443,9 +437,7 @@ TEST_CASE_METHOD(ProbeSensorTestFixture, "ProbeSensorManager - state updates", "
     }
 }
 
-// ============================================================================
 // Subject Value Tests
-// ============================================================================
 
 TEST_CASE_METHOD(ProbeSensorTestFixture, "ProbeSensorManager - z_offset subject",
                  "[probe][subjects]") {
@@ -465,6 +457,17 @@ TEST_CASE_METHOD(ProbeSensorTestFixture, "ProbeSensorManager - z_offset subject"
         status["bltouch"]["z_offset"] = -0.125f;
         mgr().update_from_status(status);
         REQUIRE(z_offset_subject() == -125);
+    }
+
+    SECTION("A first reported offset of zero is news: it makes the offset known") {
+        set_role("bltouch", ProbeSensorRole::Z_PROBE);
+        REQUIRE_FALSE(mgr().has_z_offset());
+        const int revision = lv_subject_get_int(mgr().revision_subject());
+        json status;
+        status["bltouch"]["z_offset"] = 0.0f;
+        mgr().update_from_status(status);
+        CHECK(mgr().has_z_offset());
+        CHECK(lv_subject_get_int(mgr().revision_subject()) != revision);
     }
 
     SECTION("Rounds to the micron rather than truncating") {
@@ -488,9 +491,7 @@ TEST_CASE_METHOD(ProbeSensorTestFixture, "ProbeSensorManager - z_offset subject"
     }
 }
 
-// ============================================================================
 // Config Persistence Tests
-// ============================================================================
 
 namespace {
 json load_probe_fixture() {
@@ -533,9 +534,7 @@ TEST_CASE_METHOD(ProbeSensorTestFixture, "ProbeSensorManager - unknown saved sen
     }
 }
 
-// ============================================================================
 // Edge Cases
-// ============================================================================
 
 TEST_CASE_METHOD(ProbeSensorTestFixture, "ProbeSensorManager - edge cases", "[probe][edge]") {
     SECTION("No state for an unassigned role") {
@@ -558,9 +557,7 @@ TEST_CASE_METHOD(ProbeSensorTestFixture, "ProbeSensorManager - edge cases", "[pr
     }
 }
 
-// ============================================================================
 // New Probe Type Discovery Tests
-// ============================================================================
 
 TEST_CASE_METHOD(ProbeSensorTestFixture, "ProbeSensorManager - discovery of new probe types",
                  "[probe][discovery]") {
@@ -612,9 +609,7 @@ TEST_CASE_METHOD(ProbeSensorTestFixture, "ProbeSensorManager - discovery of new 
     }
 }
 
-// ============================================================================
 // Config-only probe sections
-// ============================================================================
 
 TEST_CASE_METHOD(ProbeSensorTestFixture, "ProbeSensorManager - config-only probe sections",
                  "[probe][discovery][config]") {
@@ -665,6 +660,20 @@ TEST_CASE_METHOD(ProbeSensorTestFixture, "ProbeSensorManager - config-only probe
         mgr().update_from_status(status);
         REQUIRE(mgr().get_z_offset() == Catch::Approx(-0.05f));
         REQUIRE(z_offset_subject() == -50);
+    }
+
+    // Jacobean's K2 keeps its strain-gauge probe's config in [prtouch], and keeps
+    // that section beside a Cartographer, which is then the probe.
+    SECTION("a prtouch section supplies the probe's z_offset unless another probe is fitted") {
+        const json config = {{"prtouch", {{"z_offset", "-0.125"}}}};
+        discover({"probe", "prtouch"}, config);
+        REQUIRE(mgr().sensor_count() == 1);
+        REQUIRE(mgr().get_z_offset() == Catch::Approx(-0.125f));
+        CHECK(mgr().get_sensors()[0].type == ProbeSensorType::PRTOUCH_V3);
+
+        discover({"probe", "cartographer", "prtouch"}, config);
+        CHECK_FALSE(mgr().get_z_offset() == Catch::Approx(-0.125f));
+        CHECK(mgr().get_sensors()[0].type == ProbeSensorType::CARTOGRAPHER);
     }
 
     // Each U1 head has its own coil and offset; the probe status names the active one.
@@ -718,9 +727,110 @@ TEST_CASE_METHOD(ProbeSensorTestFixture, "ProbeSensorManager - config-only probe
     }
 }
 
-// ============================================================================
+// A K2 Plus on Jacobean firmware with a Cartographer added: the Cartographer
+// registers Klipper's probe object, and the nozzle load cell stays a probe of
+// its own (#2263).
+TEST_CASE_METHOD(ProbeSensorTestFixture, "ProbeSensorManager - active probe", "[probe][active]") {
+    const json k2_plus = {{"cartographer", {{"register_as_probe", "True"}}},
+                          {"load_cell_probe", {{"register_as_probe", "False"}}},
+                          {"prtouch", {{"z_offset", "-0.125"}}}};
+
+    SECTION("the probe behind Klipper's probe object is active, and holds Z_PROBE") {
+        discover({"probe", "cartographer"}, k2_plus);
+        REQUIRE(mgr().sensor_count() == 2);
+        const auto active = mgr().active_probe();
+        REQUIRE(active.has_value());
+        CHECK(active->klipper_name == "cartographer");
+        CHECK(active->type == ProbeSensorType::CARTOGRAPHER);
+        CHECK(role_of("cartographer") == kZProbe);
+        CHECK(role_of("load_cell_probe") == kNone);
+    }
+
+    SECTION("a load cell that does not register as the probe stays a sensor of its own") {
+        discover({"probe", "cartographer"}, k2_plus);
+        SensorEntry load_cell;
+        REQUIRE(mgr().find("load_cell_probe", load_cell));
+        CHECK(static_cast<ProbeSensorType>(load_cell.type) == ProbeSensorType::LOADCELL);
+        SensorEntry probe;
+        CHECK_FALSE(mgr().find("probe", probe));
+    }
+
+    SECTION("a load cell that registers as the probe is the probe") {
+        discover({"probe", "cartographer"},
+                 json{{"cartographer", {{"register_as_probe", "False"}}},
+                      {"load_cell_probe", {{"register_as_probe", "True"}}}});
+        const auto active = mgr().active_probe();
+        REQUIRE(active.has_value());
+        CHECK(active->klipper_name == "probe");
+        CHECK(active->type == ProbeSensorType::LOADCELL);
+        CHECK(role_of("probe") == kZProbe);
+    }
+
+    SECTION("an assigned role wins") {
+        discover({"probe", "cartographer"}, k2_plus);
+        set_role("load_cell_probe", ProbeSensorRole::Z_PROBE);
+        const auto active = mgr().active_probe();
+        REQUIRE(active.has_value());
+        CHECK(active->klipper_name == "load_cell_probe");
+    }
+
+    SECTION("a none the user chose on the probe behind Klipper's probe object leaves none") {
+        discover({"probe", "cartographer"}, k2_plus);
+        mgr().update_from_status(json{{"probe", {{"z_offset", -0.25}}}});
+        set_role("cartographer", ProbeSensorRole::NONE);
+        CHECK_FALSE(mgr().active_probe().has_value());
+        CHECK(z_offset_subject() == -1);
+    }
+
+    SECTION("saved roles of none leave the z_offset on the probe behind Klipper's probe object") {
+        discover({"probe", "cartographer"}, k2_plus);
+        probe_slot() =
+            json{{"sensors",
+                  json::array({json{{"klipper_name", "cartographer"}, {"role", "none"}},
+                               json{{"klipper_name", "load_cell_probe"}, {"role", "none"}}})}};
+        mgr().load_settings();
+        REQUIRE(role_of("cartographer") == kNone);
+        mgr().update_from_status(json{{"probe", {{"z_offset", -0.25}}}});
+        const auto active = mgr().active_probe();
+        REQUIRE(active.has_value());
+        CHECK(active->klipper_name == "cartographer");
+        CHECK(mgr().has_z_offset());
+        CHECK(mgr().get_z_offset() == Catch::Approx(-0.25f));
+        CHECK(z_offset_subject() == -250);
+    }
+
+    SECTION("the load cell's Settings row is a plain row") {
+        discover({"probe", "cartographer"}, k2_plus);
+        const auto entries = mgr().entries();
+        REQUIRE(entries.size() == 2);
+        REQUIRE(entries[1].klipper_name == "load_cell_probe");
+        CHECK(entries[1].available);
+        const auto view = mgr().row(1);
+        CHECK(view.name == "Load Cell");
+        CHECK(view.detail == "load_cell_probe");
+        CHECK(view.held_role_label.empty());
+    }
+
+    SECTION("a single sensor with a stored none is active") {
+        discover({"bltouch"});
+        probe_slot() =
+            json{{"sensors", json::array({json{{"klipper_name", "bltouch"}, {"role", "none"}}})}};
+        mgr().load_settings();
+        REQUIRE(role_of("bltouch") == kNone);
+        const auto active = mgr().active_probe();
+        REQUIRE(active.has_value());
+        CHECK(active->klipper_name == "bltouch");
+    }
+
+    SECTION("no sensor, or several with no probe object and no role, is none") {
+        discover({});
+        CHECK_FALSE(mgr().active_probe().has_value());
+        discover_test_sensors();
+        CHECK_FALSE(mgr().active_probe().has_value());
+    }
+}
+
 // Macro-based Probe Detection Tests
-// ============================================================================
 
 TEST_CASE_METHOD(ProbeSensorTestFixture, "ProbeSensorManager - macro-based probe detection",
                  "[probe][discovery][macros]") {
@@ -776,6 +886,23 @@ TEST_CASE_METHOD(ProbeSensorTestFixture,
     CHECK(mgr().get_sensors()[0].type == ProbeSensorType::STANDARD);
 }
 
+// The override is the printer's, read from its database entry: forgetting the
+// printer (deinit_subjects(), on a switch) forgets it, so a next printer whose
+// type is never set starts from STANDARD.
+TEST_CASE_METHOD(ProbeSensorTestFixture,
+                 "ProbeSensorManager - forgetting the printer forgets the probe type override",
+                 "[probe][discovery]") {
+    PrinterState state;
+    state.init_subjects(false);
+    state.set_printer_type_sync("Creality K2 Plus");
+    discover({"probe"});
+    REQUIRE(mgr().get_sensors()[0].type == ProbeSensorType::PRTOUCH_V3);
+
+    state.deinit_subjects();
+    discover({"probe"});
+    CHECK(mgr().get_sensors()[0].type == ProbeSensorType::STANDARD);
+}
+
 // PrinterState::set_printer_type_internal's override, from a database entry.
 TEST_CASE_METHOD(ProbeSensorTestFixture,
                  "ProbeSensorManager - a k2-improvements K2 keeps the probe it reports",
@@ -794,7 +921,7 @@ TEST_CASE_METHOD(ProbeSensorTestFixture,
         discover({"probe", "prtouch_v3"});
         apply_database_override();
         REQUIRE(mgr().get_sensors().size() == 1);
-        CHECK(mgr().get_sensors()[0].type == ProbeSensorType::STANDARD);
+        CHECK(mgr().get_sensors()[0].type == ProbeSensorType::PRTOUCH_V3);
 
         ProbeSensorManagerTestAccess::reset(mgr());
         discover({"cartographer"});
@@ -805,9 +932,7 @@ TEST_CASE_METHOD(ProbeSensorTestFixture,
     }
 }
 
-// ============================================================================
 // Probe Type Display String Tests
-// ============================================================================
 
 TEST_CASE("Probe type display strings", "[probe][types]") {
     REQUIRE(probe_type_to_display_string(ProbeSensorType::STANDARD) == "Probe");
@@ -821,9 +946,7 @@ TEST_CASE("Probe type display strings", "[probe][types]") {
     REQUIRE(probe_type_to_display_string(ProbeSensorType::LOADCELL) == "Load Cell");
 }
 
-// ============================================================================
 // Null Field Handling Tests
-// ============================================================================
 
 TEST_CASE_METHOD(ProbeSensorTestFixture, "ProbeSensorManager - null fields in status",
                  "[probe][state][loadcell]") {
@@ -854,9 +977,7 @@ TEST_CASE_METHOD(ProbeSensorTestFixture, "ProbeSensorManager - null fields in st
     }
 }
 
-// ============================================================================
 // Cartographer Status Source Tests
-// ============================================================================
 
 TEST_CASE_METHOD(ProbeSensorTestFixture,
                  "ProbeSensorManager - Cartographer reads the probe object it registers",
@@ -877,9 +998,7 @@ TEST_CASE_METHOD(ProbeSensorTestFixture,
     REQUIRE(state->triggered);
 }
 
-// ============================================================================
 // Subscriptions
-// ============================================================================
 
 TEST_CASE_METHOD(ProbeSensorTestFixture, "ProbeSensorManager - extra_subscriptions per type",
                  "[probe][subscription]") {
@@ -892,9 +1011,12 @@ TEST_CASE_METHOD(ProbeSensorTestFixture, "ProbeSensorManager - extra_subscriptio
     CHECK(subs_of({"bltouch"}) == json{{"bltouch", full}});
     CHECK(subs_of({"beacon"}) == json{{"beacon", no_query}});
     CHECK(subs_of({"probe_eddy_current btt"}) == json{{"probe_eddy_current btt", no_query}});
-    CHECK(subs_of({"probe", "cartographer"}) == json{{"probe", full}});
+    // Cartographer's touch setup is on its own object.
+    const json touch = json::array({"touch"});
+    CHECK(subs_of({"probe", "cartographer"}) == json{{"probe", full}, {"cartographer", touch}});
     CHECK(subs_of({"bltouch", "probe"}) == json{{"bltouch", full}});
-    CHECK(subs_of({"probe_eddy_current carto", "probe", "cartographer"}) == json{{"probe", full}});
+    CHECK(subs_of({"probe_eddy_current carto", "probe", "cartographer"}) ==
+          json{{"probe", full}, {"cartographer", touch}});
     CHECK(subs_of({"extruder", "gcode_macro X"}) == json::object());
 
     // Config-only sections are not Klipper objects: nothing to subscribe.
@@ -902,9 +1024,37 @@ TEST_CASE_METHOD(ProbeSensorTestFixture, "ProbeSensorManager - extra_subscriptio
           json::object());
 }
 
-// ============================================================================
+TEST_CASE_METHOD(ProbeSensorTestFixture,
+                 "ProbeSensorManager - a probe set up to touch the bed sets Z itself",
+                 "[probe][touch]") {
+    SECTION("Beacon homing by contact, from its config") {
+        discover({"beacon"}, json{{"beacon", {{"home_method", "contact"}}}});
+        CHECK(mgr().z_probe_sets_z_by_touch());
+        discover({"beacon"}, json{{"beacon", {{"home_method", "proximity"}}}});
+        CHECK_FALSE(mgr().z_probe_sets_z_by_touch());
+    }
+
+    SECTION("Cartographer with a touch model, from its status") {
+        discover({"probe", "cartographer"});
+        CHECK_FALSE(mgr().z_probe_sets_z_by_touch());
+        mgr().update_from_status(
+            json{{"cartographer", {{"touch", {{"current_model", "default"}}}}}});
+        CHECK(mgr().z_probe_sets_z_by_touch());
+        // An update without the touch field changes nothing.
+        mgr().update_from_status(json{{"probe", {{"last_z_result", 0.1}}}});
+        CHECK(mgr().z_probe_sets_z_by_touch());
+        mgr().update_from_status(json{{"cartographer", {{"touch", {{"current_model", "none"}}}}}});
+        CHECK_FALSE(mgr().z_probe_sets_z_by_touch());
+    }
+
+    SECTION("a probe with no touch mode never does") {
+        discover({"bltouch"}, json{{"bltouch", {{"home_method", "contact"}}}});
+        mgr().update_from_status(json{{"bltouch", {{"touch", {{"current_model", "default"}}}}}});
+        CHECK_FALSE(mgr().z_probe_sets_z_by_touch());
+    }
+}
+
 // z_offset seeding from the configfile
-// ============================================================================
 
 TEST_CASE_METHOD(ProbeSensorTestFixture, "ProbeSensorManager - discovery seeds z_offset",
                  "[probe][discovery][config]") {
@@ -993,9 +1143,7 @@ TEST_CASE_METHOD(ProbeSensorTestFixture, "ProbeSensorManager - status refresh is
     REQUIRE(z_offset_subject() == -1);
 }
 
-// ============================================================================
 // Single probe is the Z probe
-// ============================================================================
 
 // Klipper's bltouch/smart_effector/probe_eddy_current, Beacon and Cartographer all
 // register the generic probe object beside their own. The pair is one probe, so a fresh
@@ -1038,9 +1186,10 @@ TEST_CASE_METHOD(ProbeSensorTestFixture,
         }
     }
 
-    SECTION("a saved role of none on a single probe stays none") {
+    SECTION("a user-chosen none on a single probe stays none") {
         probe_slot() = json{{"sensors", json::array({{{"klipper_name", "probe"},
                                                       {"role", "none"},
+                                                      {"role_user_set", true},
                                                       {"enabled", true},
                                                       {"type", "standard"}}})}};
         discover({"probe"});
@@ -1048,12 +1197,44 @@ TEST_CASE_METHOD(ProbeSensorTestFixture,
         mgr().load_settings();
         REQUIRE(role_of("probe") == kNone);
         REQUIRE_FALSE(z_state().has_value());
+        REQUIRE_FALSE(mgr().active_probe().has_value());
     }
 
-    SECTION("a saved role of none survives the configfile pass and the next save") {
+    // A none stored without role_user_set was saved, not chosen.
+    SECTION("a stored none on a single probe still reads that probe") {
+        probe_slot() = json{{"sensors", json::array({{{"klipper_name", "probe"},
+                                                      {"role", "none"},
+                                                      {"enabled", true},
+                                                      {"type", "standard"}}})}};
+        discover({"probe"});
+        mgr().load_settings();
+        REQUIRE(role_of("probe") == kNone);
+        update_sensor_state("probe", 0.25f);
+        REQUIRE(z_state().has_value());
+        CHECK(z_state()->last_z_result == Catch::Approx(0.25f));
+        REQUIRE(mgr().active_probe().has_value());
+    }
+
+    SECTION("a stored none survives the configfile pass and the reading follows the probe") {
         probe_slot() = json{{"sensors", json::array({{{"enabled", true},
                                                       {"klipper_name", "probe"},
                                                       {"role", "none"},
+                                                      {"type", "standard"}}})}};
+        const std::string saved = probe_slot().dump();
+        discover({"probe"});
+        mgr().load_settings();
+        rediscover_from_config(discovery_of({"probe"}, json{{"probe", {{"z_offset", "-0.250"}}}}));
+        CHECK(role_of("probe") == kNone);
+        CHECK(z_offset_subject() == -250);
+        mgr().save_settings();
+        CHECK(probe_slot().dump() == saved);
+    }
+
+    SECTION("a user-chosen none survives the configfile pass and the next save") {
+        probe_slot() = json{{"sensors", json::array({{{"enabled", true},
+                                                      {"klipper_name", "probe"},
+                                                      {"role", "none"},
+                                                      {"role_user_set", true},
                                                       {"type", "standard"}}})}};
         const std::string saved = probe_slot().dump();
         // Connect: discover, then saved settings.

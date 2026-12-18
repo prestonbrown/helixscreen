@@ -4,22 +4,15 @@
 #include "ams_backend_mock.h"
 
 #include "afc_defaults.h"
-#include "helix_thread.h"
-#if HELIX_HAS_SNAPMAKER
-#include "ams_backend_snapmaker.h"
-#endif
-#if HELIX_HAS_IFS
-#include "ams_backend_ad5x_ifs.h"
-#endif
-#include "ams_backend_afc.h"
 #include "ams_backend_happy_hare.h"
-#include "ams_backend_toolchanger.h"
 #include "ams_bypass_policy.h"
 #include "display_numbering.h"
 #include "filament_database.h"
+#include "helix_thread.h"
 #include "hh_defaults.h"
 #include "lane_source_store.h"
 #include "lane_translation.h"
+#include "mock_persona.h"
 #include "runtime_config.h"
 #include "simulated_clock.h"
 #include "translation_loader.h"
@@ -81,7 +74,7 @@ AmsBackendMock::AmsBackendMock(int slot_count) {
     // Up to one backend's block of lane ids, so a mock can exceed kAmsMaxSlots.
     slot_count = std::clamp(slot_count, 1, helix::ams::kLanesPerBackend);
 
-    system_info_.type = AmsType::HAPPY_HARE; // Mock as Happy Hare
+    system_info_.type = AmsType::HAPPY_HARE;
     system_info_.type_name = "Happy Hare (Mock)";
     system_info_.version = "2.7.0-mock";
     system_info_.current_tool = -1;
@@ -111,7 +104,7 @@ AmsBackendMock::AmsBackendMock(int slot_count) {
         entry->info.slot_index = i;
         entry->info.global_index = i;
         entry->info.status = SlotStatus::AVAILABLE;
-        entry->info.mapped_tool = i; // Direct 1:1 mapping
+        entry->info.mapped_tool = i;
 
         // Assign sample filament data (cycle through samples)
         const auto& sample = kSampleFilaments[i % kNumSampleFilaments];
@@ -127,17 +120,16 @@ AmsBackendMock::AmsBackendMock(int slot_count) {
         // init_mock_spools().
 
         // Mock Spoolman link — weights mirror init_mock_spools() so the slot
-        // editor and Spoolman views agree (spec §9 drift fix).
+        // editor and Spoolman views agree (spec §9).
         entry->info.spoolman_id = i + 1;
         // Shaped like the real thing: apply_spool_to_slot() puts the Spoolman
         // filament name in spool_name, with the vendor and material in their
-        // own fields. Seeding "Polymaker PLA" here made mock mode render a
+        // own fields. Seeding "Polymaker PLA" here makes mock mode render a
         // label real hardware never produces.
         entry->info.spool_name = sample.color_name;
         entry->info.total_weight_g = sample.total_g;
         entry->info.remaining_weight_g = sample.remaining_g;
 
-        // Temperature recommendations from filament database
         auto mat_info = filament::find_material(sample.material);
         if (mat_info) {
             entry->info.nozzle_temp_min = mat_info->nozzle_min;
@@ -178,7 +170,7 @@ AmsBackendMock::AmsBackendMock(int slot_count) {
 
     // Mock sync feedback (proportional sensor, slight compression)
     system_info_.sync_feedback_state = "compressed";
-    system_info_.system_buffer_motion = BufferMotion::Advancing;
+    system_info_.system_buffer_motion = BufferMotion::Compressed;
     system_info_.sync_feedback_bias = 0.15f;
     system_info_.sync_feedback_bias_raw = 0.18f;
     system_info_.sync_feedback_flow_rate = 98.5f;
@@ -227,7 +219,6 @@ AmsBackendMock::AmsBackendMock(int slot_count) {
 }
 
 AmsBackendMock::~AmsBackendMock() {
-    // Signal shutdown and wait for all threads to finish
     shutdown_requested_ = true;
     dryer_stop_requested_ = true;
     shutdown_cv_.notify_all();
@@ -415,6 +406,37 @@ AmsError AmsBackendMock::start() {
             }
             emit_event(kEventSlotChanged);
             spdlog::info("[AMS Mock] Applied initial state scenario: finishes");
+        } else if (scenario == "translucent") {
+            // The loaded lane holds a translucent red and the next a clear
+            // filament, so every surface that paints a spool shows the
+            // checkerboard beside opaque lanes. Unlinked, so no Spoolman record
+            // repaints them.
+            {
+                std::lock_guard<std::mutex> lock(mutex_);
+                const struct {
+                    int slot;
+                    const char* product;
+                    const char* color_name;
+                    uint32_t rgb;
+                } kLanes[] = {{0, "PETG Translucent", "Red", 0xD32F2F},
+                              {1, "PETG Clear", "Clear", 0xE8E8FF}};
+                for (const auto& lane : kLanes) {
+                    auto* entry = slots_.get_mut(lane.slot);
+                    if (!entry) {
+                        continue;
+                    }
+                    entry->info.material = "PETG";
+                    entry->info.product_name = lane.product;
+                    entry->info.color_name = lane.color_name;
+                    entry->info.color_rgb = lane.rgb;
+                    entry->info.multi_color_hexes.clear();
+                    entry->info.translucent = true;
+                    entry->info.spoolman_id = 0;
+                    entry->info.spool_name.clear();
+                }
+            }
+            emit_event(kEventSlotChanged);
+            spdlog::info("[AMS Mock] Applied initial state scenario: translucent (slots 0, 1)");
         } else if (scenario == "feeder") {
             // Lane 3's filament waits at its feeder, short of its toolhead.
             set_slot_at_feeder(2);
@@ -435,6 +457,16 @@ AmsError AmsBackendMock::start() {
             }
             emit_event(EVENT_STATE_CHANGED);
             spdlog::info("[AMS Mock] Applied initial state scenario: disconnected (last unit)");
+        } else if (scenario == "absent") {
+            // The last unit's bays are reserved but its box is not on the bus.
+            {
+                std::lock_guard<std::mutex> lock(mutex_);
+                if (!system_info_.units.empty()) {
+                    system_info_.units.back().absent = true;
+                }
+            }
+            emit_event(EVENT_STATE_CHANGED);
+            spdlog::info("[AMS Mock] Applied initial state scenario: absent (last unit)");
         } else if (scenario == "unaccounted") {
             // Filament at the toolhead with no lane accounting for it — drives
             // the unaccounted_toolhead_filament print-start gate (hand-fed /
@@ -552,7 +584,6 @@ AmsSystemInfo AmsBackendMock::get_system_info() const {
         info.system_buffer_motion.reset();
     }
 
-    // Populate environment sensor data based on configured mode
     populate_environment_data(info);
 
     return info;
@@ -560,7 +591,7 @@ AmsSystemInfo AmsBackendMock::get_system_info() const {
 
 AmsType AmsBackendMock::get_type() const {
     std::lock_guard<std::mutex> lock(mutex_);
-    return system_info_.type; // Returns TOOL_CHANGER or HAPPY_HARE based on mode
+    return system_info_.type;
 }
 
 SlotInfo AmsBackendMock::get_slot_info(int slot_index) const {
@@ -571,7 +602,6 @@ SlotInfo AmsBackendMock::get_slot_info(int slot_index) const {
         return entry->info;
     }
 
-    // Return empty slot info for invalid index
     SlotInfo empty;
     empty.slot_index = -1;
     empty.global_index = -1;
@@ -622,8 +652,8 @@ void AmsBackendMock::on_simulated_gcode_tool_changed(int tool_index, uint32_t sl
                 // temporarily overriding current_slot's color. Without this,
                 // the swatch falls back to whatever current_slot was last
                 // (often slot 0 = PLA) and looks wrong (the "midnight blue"
-                // bug). Real fix is #959 — for now we patch the current slot's
-                // color and let AmsState pick it up.
+                // bug). #959 tracks the real fix; this patches the current
+                // slot's color meanwhile, and AmsState picks it up.
                 int cs = system_info_.current_slot;
                 if (cs >= 0 && slots_.is_valid_index(cs)) {
                     auto* entry = slots_.get_mut(cs);
@@ -657,28 +687,6 @@ bool AmsBackendMock::is_filament_loaded() const {
     return system_info_.filament_loaded;
 }
 
-bool AmsBackendMock::can_unload_from_toolhead(int slot_index) const {
-    bool tool_changer = false;
-    int carriage = -1;
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        tool_changer = tool_changer_mode_;
-        carriage = system_info_.current_slot;
-        if (tool_changer && (slot_index < 0 || slot_index >= system_info_.total_slots)) {
-            return false;
-        }
-    }
-
-    // Lane-based modes keep the inherited status rule; only a changer narrows to
-    // the carriage. Called outside the lock because the base walks get_slot_info()
-    // and get_topology(), both of which take it.
-    if (!tool_changer) {
-        return AmsBackend::can_unload_from_toolhead(slot_index);
-    }
-
-    return carriage >= 0 && slot_index == carriage;
-}
-
 std::optional<bool> AmsBackendMock::toolhead_filament_unaccounted() const {
     std::lock_guard<std::mutex> lock(mutex_);
     if (!mock_toolhead_unaccounted_) {
@@ -700,12 +708,10 @@ PathSegment AmsBackendMock::get_filament_segment() const {
 PathSegment AmsBackendMock::get_slot_filament_segment(int slot_index) const {
     std::lock_guard<std::mutex> lock(mutex_);
 
-    // Check if this is the active slot - return the current filament segment
     if (slot_index == system_info_.current_slot && system_info_.filament_loaded) {
         return filament_segment_;
     }
 
-    // For non-active slots, check if filament is installed at the slot
     const auto* entry = slots_.get(slot_index);
     if (!entry) {
         return PathSegment::NONE;
@@ -724,16 +730,10 @@ PathSegment AmsBackendMock::get_slot_filament_segment(int slot_index) const {
     }
 
     // Determine filament position based on the slot's unit topology.
-    // PARALLEL (tool changer): each lane has its own toolhead, filament loaded to nozzle.
+    // PARALLEL: each lane has its own toolhead, filament loaded to nozzle.
     // HUB/LINEAR: non-active slots have filament sitting at prep sensor.
-    bool is_parallel = tool_changer_mode_;
-    if (!is_parallel) {
-        const auto* unit = system_info_.get_unit_for_slot(slot_index);
-        if (unit && unit->topology == PathTopology::PARALLEL) {
-            is_parallel = true;
-        }
-    }
-
+    const auto* unit = system_info_.get_unit_for_slot(slot_index);
+    const bool is_parallel = unit && unit->topology == PathTopology::PARALLEL;
     return is_parallel ? PathSegment::NOZZLE : PathSegment::PREP;
 }
 
@@ -745,8 +745,7 @@ PathSegment AmsBackendMock::infer_error_segment() const {
 AmsError AmsBackendMock::load_filament(int slot_index) {
     if (const HeadFilamentOps ops = head_filament_ops(std::max(slot_index, 0));
         ops.load != FilamentOpSupport::Automatic) {
-        // The backend this persona stands in for refuses the same way.
-        return AmsError(AmsResult::NOT_SUPPORTED, "No filament feed for this tool", ops.load_reason,
+        return AmsError(AmsResult::NOT_SUPPORTED, "No automatic filament load", ops.load_reason,
                         "");
     }
     {
@@ -785,7 +784,7 @@ AmsError AmsBackendMock::load_filament(int slot_index) {
         system_info_.action = AmsAction::LOADING;
         system_info_.operation_detail =
             "Loading from slot " + std::to_string(helix::ui::lane_number(slot_index));
-        filament_segment_ = PathSegment::SPOOL; // Start at spool
+        filament_segment_ = PathSegment::SPOOL;
         spdlog::info("[AmsBackendMock] Loading from slot {}", slot_index);
     }
 
@@ -798,8 +797,8 @@ AmsError AmsBackendMock::load_filament(int slot_index) {
 AmsError AmsBackendMock::unload_filament(int slot_index) {
     if (const HeadFilamentOps ops = head_filament_ops(std::max(slot_index, 0));
         ops.unload != FilamentOpSupport::Automatic) {
-        return AmsError(AmsResult::NOT_SUPPORTED, "No filament unload on this tool changer",
-                        ops.unload_reason, "");
+        return AmsError(AmsResult::NOT_SUPPORTED, "No automatic filament unload", ops.unload_reason,
+                        "");
     }
     {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -817,7 +816,6 @@ AmsError AmsBackendMock::unload_filament(int slot_index) {
         }
 
         last_unload_slot_ = slot_index;
-        park_pending_ = false;
         system_info_.action = AmsAction::UNLOADING;
         system_info_.operation_detail = TR_NOOP("Unloading filament");
         filament_segment_ = PathSegment::NOZZLE; // Start at nozzle (working backwards)
@@ -827,40 +825,6 @@ AmsError AmsBackendMock::unload_filament(int slot_index) {
     emit_event(EVENT_STATE_CHANGED);
     schedule_completion(AmsAction::UNLOADING, kEventUnloadComplete);
 
-    return AmsErrorHelper::success();
-}
-
-bool AmsBackendMock::supports_tool_park() const {
-    std::lock_guard<std::mutex> lock(mutex_);
-    return system_info_.type == AmsType::TOOL_CHANGER || system_info_.type == AmsType::SNAPMAKER;
-}
-
-AmsError AmsBackendMock::park_active_tool() {
-    if (!supports_tool_park()) {
-        return AmsBackend::park_active_tool();
-    }
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-
-        if (!running_) {
-            return AmsErrorHelper::not_connected("Mock backend not started");
-        }
-        if (system_info_.action != AmsAction::IDLE) {
-            return AmsErrorHelper::busy(ams_action_to_string(system_info_.action));
-        }
-        if (system_info_.current_tool < 0) {
-            return AmsErrorHelper::not_loaded();
-        }
-
-        park_pending_ = true;
-        system_info_.action = AmsAction::UNLOADING;
-        system_info_.operation_detail = TR_NOOP("Parking toolhead");
-        filament_segment_ = PathSegment::NOZZLE;
-        spdlog::info("[AmsBackendMock] Parking T{}", system_info_.current_tool);
-    }
-
-    emit_event(EVENT_STATE_CHANGED);
-    schedule_completion(AmsAction::UNLOADING, kEventUnloadComplete);
     return AmsErrorHelper::success();
 }
 
@@ -875,22 +839,6 @@ BackendTraits AmsBackendMock::traits_locked() const {
     case AmsType::HAPPY_HARE:
         t = AmsBackendHappyHare::kTraits;
         break;
-    case AmsType::AFC:
-        t = AmsBackendAfc::kTraits;
-        break;
-    case AmsType::TOOL_CHANGER:
-        t = AmsBackendToolChanger::kTraits;
-        break;
-#if HELIX_HAS_IFS
-    case AmsType::AD5X_IFS:
-        t = AmsBackendAd5xIfs::kTraits;
-        break;
-#endif
-#if HELIX_HAS_SNAPMAKER
-    case AmsType::SNAPMAKER:
-        t = AmsBackendSnapmaker::kTraits;
-        break;
-#endif
     default:
         break;
     }
@@ -898,76 +846,16 @@ BackendTraits AmsBackendMock::traits_locked() const {
     // that do need a backend that says so.
     t.tracks_consumption_natively = tracks_consumption_natively_;
     t.firmware_owns_lane_identity = firmware_owns_lane_identity_;
+    t.bypass_is_virtual = t.bypass_is_virtual || bypass_is_virtual_;
     // No firmware stands behind the mock's slot table, so nothing it is told
     // survives a restart: ToolState has to save the assignments itself.
     // Environment data is faked for every persona (HELIX_MOCK_AMS_ENV) so the
     // environment UI is drivable in --test whatever the emulated firmware has.
     // An empty mode resolves to "dryer" or "passive", both of which have sensors.
     const std::string& mode = environment_mode_;
-    t.has_environment_sensors = mode.empty() || mode == "passive" || mode == "dryer" ||
-                                mode == "slot" || mode == "emu_dryer";
+    t.has_environment_sensors =
+        mode.empty() || mode == "passive" || mode == "dryer" || mode == "emu_dryer";
     return t;
-}
-
-AmsError AmsBackendMock::load_filament_batch(const std::vector<int>& slots) {
-    return run_filament_batch(slots, /*load=*/true);
-}
-
-AmsError AmsBackendMock::unload_filament_batch(const std::vector<int>& slots) {
-    return run_filament_batch(slots, /*load=*/false);
-}
-
-AmsError AmsBackendMock::run_filament_batch(const std::vector<int>& slots, bool load) {
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-
-        if (!running_) {
-            return AmsErrorHelper::not_connected("Mock backend not started");
-        }
-
-        if (system_info_.action != AmsAction::IDLE) {
-            return AmsErrorHelper::busy(ams_action_to_string(system_info_.action));
-        }
-
-        if (slots.empty()) {
-            return AmsErrorHelper::invalid_parameter("batch filament op with no slots");
-        }
-
-        for (int slot : slots) {
-            if (!slots_.is_valid_index(slot)) {
-                return AmsErrorHelper::invalid_slot(lane_noun_locked(), slot,
-                                                    slots_.slot_count() - 1);
-            }
-            if (load) {
-                const auto* entry = slots_.get(slot);
-                if (!entry || entry->info.status == SlotStatus::EMPTY) {
-                    return AmsErrorHelper::slot_not_available(lane_noun_locked(), slot);
-                }
-            }
-        }
-
-#if HELIX_HAS_SNAPMAKER
-        // The real script, not a re-implementation: the mock rehearses what the
-        // printer would be sent (same reasoning as build_preprint_gcode).
-        spdlog::info("[AmsBackendMock] Batch {} G-code: {}", load ? "load" : "unload",
-                     AmsBackendSnapmaker::batch_feed_gcode(slots, load));
-#endif
-
-        system_info_.action = load ? AmsAction::LOADING : AmsAction::UNLOADING;
-        system_info_.operation_detail = std::string(load ? "Batch load: " : "Batch unload: ") +
-                                        std::to_string(slots.size()) +
-                                        (slots.size() == 1 ? " slot" : " slots");
-        filament_segment_ = load ? PathSegment::SPOOL : PathSegment::NOZZLE;
-    }
-
-    emit_event(EVENT_STATE_CHANGED);
-    if (load) {
-        schedule_completion(AmsAction::LOADING, kEventLoadComplete, slots.front());
-    } else {
-        schedule_completion(AmsAction::UNLOADING, kEventUnloadComplete);
-    }
-
-    return AmsErrorHelper::success();
 }
 
 AmsError AmsBackendMock::select_slot(int slot_index) {
@@ -1015,11 +903,10 @@ AmsError AmsBackendMock::change_tool(int tool_number) {
         }
 
         // Start tool change (unload + load sequence)
-        system_info_.action = AmsAction::UNLOADING; // Start with unload
+        system_info_.action = AmsAction::UNLOADING;
         system_info_.operation_detail = fmt::format(lv_tr("Tool change to T{}"), tool_number);
         target_slot = mapped_slot; // Capture while locked
         system_info_.pending_target_slot = target_slot;
-        park_pending_ = false;
         spdlog::info("[AmsBackendMock] Tool change to T{}", tool_number);
     }
 
@@ -1066,7 +953,6 @@ AmsError AmsBackendMock::recover() {
         return AmsErrorHelper::success();
     }
 
-    // Realistic mode: run recovery sequence in background
     emit_event(EVENT_STATE_CHANGED);
     schedule_recovery_sequence();
 
@@ -1171,7 +1057,6 @@ AmsError AmsBackendMock::clear_fault(int slot_index) {
                                                 slots_.slot_count() - 1);
         }
 
-        // Clear error state and return slot to normal
         entry->info.error = std::nullopt;
         if (entry->info.status == SlotStatus::BLOCKED) {
             entry->info.status = SlotStatus::AVAILABLE;
@@ -1249,6 +1134,29 @@ AmsError AmsBackendMock::preload_lane(int slot_index) {
 
         spdlog::info("[AMS Mock] Executing G-code: MMU_PRELOAD GATE={}", slot_index);
     }
+    return AmsErrorHelper::success();
+}
+
+bool AmsBackendMock::gate_marked_empty(int slot_index) const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    const auto* entry = slots_.get(slot_index);
+    return entry && entry->info.status == SlotStatus::EMPTY;
+}
+
+AmsError AmsBackendMock::mark_gate_available(int slot_index) {
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+
+        auto* entry = slots_.get_mut(slot_index);
+        if (!entry) {
+            return AmsErrorHelper::invalid_slot(lane_noun_locked(), slot_index,
+                                                slots_.slot_count() - 1);
+        }
+        spdlog::info("[AMS Mock] Executing G-code: {}",
+                     AmsBackendHappyHare::mark_available_command(slot_index));
+        entry->info.status = SlotStatus::AVAILABLE;
+    }
+    emit_event(kEventSlotChanged, std::to_string(slot_index));
     return AmsErrorHelper::success();
 }
 
@@ -1349,9 +1257,9 @@ AmsError AmsBackendMock::write_slot(int slot_index, const SlotInfo& info) {
         // mock accept a write no real backend accepts, and a test built on that
         // would pass against behaviour that cannot ship.
         //
-        // But dropping it silently cost a full debugging cycle: a test helper
-        // set status through here, nothing happened, and three failures read as
-        // implementation bugs. So say so, loudly, and name the path that works.
+        // A status write dropped silently reads as an implementation bug: a
+        // test helper that sets status through here sees nothing happen. So the
+        // drop is logged loudly, naming the path that works.
         // UNKNOWN is the default-constructed value, i.e. "caller expressed no
         // opinion" — not a request.
         if (info.status != SlotStatus::UNKNOWN && info.status != entry->info.status) {
@@ -1406,14 +1314,11 @@ AmsError AmsBackendMock::set_tool_mapping_impl(int tool_number, int slot_index) 
         return err;
     }
 
-    // Get current tool map and grow it if needed so the new tool index fits.
     auto current_info = slots_.build_system_info();
     if (tool_number >= static_cast<int>(current_info.tool_to_slot_map.size())) {
         current_info.tool_to_slot_map.resize(tool_number + 1, -1);
     }
 
-    // Update the tool map entry and re-apply.
-    //
     // Mock allows multiple tools to map to the same slot (lenient behavior) —
     // pinned by test_ams_tool_mapping.cpp, and the one place this backend does
     // NOT go through slots_.set_tool_mapping(), which enforces one tool per lane
@@ -1444,7 +1349,7 @@ AmsError AmsBackendMock::enable_bypass() {
             return AmsErrorHelper::not_connected("Mock backend not started");
         }
 
-        if (!helix::bypass_available_for(system_info_.supports_bypass)) {
+        if (!helix::bypass_available_for(system_info_)) {
             return AmsError(AmsResult::WRONG_STATE, "Bypass not supported",
                             lv_tr("This system does not support bypass mode"), "");
         }
@@ -1507,7 +1412,6 @@ void AmsBackendMock::simulate_error(AmsResult error) {
         system_info_.action = AmsAction::ERROR;
         system_info_.operation_detail = ams_result_to_string(error);
 
-        // Infer error segment based on error type
         if (error == AmsResult::FILAMENT_JAM || error == AmsResult::ENCODER_ERROR) {
             error_segment_ = PathSegment::HUB; // Jam typically in selector/hub
         } else if (error == AmsResult::SENSOR_ERROR || error == AmsResult::LOAD_FAILED) {
@@ -1582,6 +1486,36 @@ void AmsBackendMock::force_slot_status(int slot_index, SlotStatus status) {
     }
 }
 
+void AmsBackendMock::force_slot_cleared(int slot_index) {
+    bool unloaded = false;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        auto* entry = slots_.get_mut(slot_index);
+        if (!entry)
+            return;
+        // A bare bay holds no filament, so it cannot be the lane in the toolhead.
+        if (system_info_.current_slot == slot_index) {
+            system_info_.current_slot = -1;
+            system_info_.current_tool = -1;
+            system_info_.filament_loaded = false;
+            filament_segment_ = PathSegment::NONE;
+            unloaded = true;
+        }
+        entry->info.status = SlotStatus::EMPTY;
+        entry->info.material.clear();
+        entry->info.brand.clear();
+        entry->info.spool_name.clear();
+        entry->info.color_name.clear();
+        entry->info.color_rgb = 0;
+        entry->info.spoolman_id = 0;
+        entry->info.total_weight_g = 0.0f;
+        entry->info.remaining_weight_g = -1.0f;
+    }
+    emit_event(kEventSlotChanged, std::to_string(slot_index));
+    if (unloaded)
+        emit_event(EVENT_STATE_CHANGED);
+}
+
 void AmsBackendMock::force_slot_remaining(int slot_index, float remaining_m) {
     std::lock_guard<std::mutex> lock(mutex_);
 
@@ -1590,6 +1524,15 @@ void AmsBackendMock::force_slot_remaining(int slot_index, float remaining_m) {
         entry->info.remaining_length_m = remaining_m;
         spdlog::debug("[AmsBackendMock] Forced slot {} remaining length to {}", slot_index,
                       remaining_m);
+    }
+}
+
+void AmsBackendMock::force_slot_scan(int slot_index, uint32_t rgb, float td) {
+    std::lock_guard<std::mutex> lock(mutex_);
+
+    if (auto* entry = slots_.get_mut(slot_index)) {
+        entry->info.scanned_color_rgb = rgb;
+        entry->info.scanned_td = td;
     }
 }
 
@@ -1655,7 +1598,6 @@ void AmsBackendMock::inject_mock_errors() {
         auto [first, end] = slots_.unit_slot_range(u);
         int last_slot = end - 1;
 
-        // Add a lane ERROR on the last slot of each unit
         if (first < end) {
             auto* entry = slots_.get_mut(last_slot);
             if (entry) {
@@ -1665,17 +1607,6 @@ void AmsBackendMock::inject_mock_errors() {
                 err.severity = SlotError::ERROR;
                 entry->info.error = err;
             }
-        }
-
-        // Add buffer health approaching fault on unit 0 (AFC only — TurtleNeck buffer)
-        if (afc_mode_ && u == 0 && u < static_cast<int>(system_info_.units.size())) {
-            BufferHealth health;
-            health.fault_detection_enabled = true;
-            health.error_sensitivity = 7.0f;
-            health.state = "Trailing";
-            health.motion = BufferMotion::Trailing;
-            health.distance_to_fault = 12.5f;
-            system_info_.units[u].buffer_health = health;
         }
     }
 
@@ -1695,9 +1626,7 @@ void AmsBackendMock::set_toolchange_progress(int current, int total) {
     spdlog::debug("[AmsBackendMock] Toolchange progress set to {}/{}", current, total);
 }
 
-// ============================================================================
 // Environment sensor simulation
-// ============================================================================
 
 void AmsBackendMock::set_environment_mode(const std::string& mode) {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -1721,9 +1650,7 @@ void AmsBackendMock::set_environment_mode(const std::string& mode) {
         return d;
     };
 
-    if (mode == "emu") {
-        unit_dryers_.assign(unit_count, DryerInfo{}); // nothing to drive, only to watch
-    } else if (mode == "emu_dryer") {
+    if (mode == "emu_dryer") {
         // A heater per lane, an eSpooler per spool, and a cycle part-way through on the
         // first unit: lane 1 heating, lane 2 waiting its turn, lane 3 finished.
         DryerInfo d = heated();
@@ -1792,8 +1719,14 @@ void AmsBackendMock::populate_environment_data(AmsSystemInfo& info) const {
     // to exercise the temp-only overlay layout. See HELIX_MOCK_NO_HUMIDITY.
     const bool no_humidity = std::getenv("HELIX_MOCK_NO_HUMIDITY") != nullptr;
     auto mode = resolve_environment_mode();
-    if (mode != "passive" && mode != "dryer" && mode != "slot" && mode != "emu" &&
-        mode != "emu_dryer" && mode != "mixed" && mode != "capped") {
+    // A unit configured with a sensor whose first reading has not come yet.
+    if (mode == "configured") {
+        for (auto& unit : info.units)
+            unit.reports_climate = true;
+        return;
+    }
+    if (mode != "passive" && mode != "dryer" && mode != "emu_dryer" && mode != "mixed" &&
+        mode != "capped") {
         return;
     }
 
@@ -1818,92 +1751,23 @@ void AmsBackendMock::populate_environment_data(AmsSystemInfo& info) const {
         }
     }
 
-    // EMU: a sealed box per lane, so every slot carries its own reading.
-    if (mode == "emu" || mode == "emu_dryer") {
-        constexpr float lane_humidity[] = {31.0f, 38.0f, 45.0f, 52.0f, 58.0f, 63.0f};
-        int lane = 0;
-        for (auto& unit : info.units) {
-            for (auto& slot : unit.slots) {
-                slot.environment = EnvironmentData{
-                    .temperature_c = 23.0f + static_cast<float>(lane % 3),
-                    .humidity_pct = lane_humidity[lane % 6],
-                    .has_humidity = !no_humidity,
-                };
-                ++lane;
-            }
-        }
-        return;
-    }
-
-    // Mixed rig: a heated enclosure on unit 0 beside per-lane passive boxes.
-    if (mode == "mixed") {
-        for (size_t u = 0; u < info.units.size(); ++u) {
-            if (u == 0) {
-                info.units[u].environment = EnvironmentData{
-                    .temperature_c = 55.0f,
-                    .humidity_pct = 22.0f,
-                    .has_humidity = !no_humidity,
-                };
-            } else {
-                constexpr float lane_humidity[] = {31.0f, 58.0f};
-                int lane = 0;
-                for (auto& slot : info.units[u].slots) {
-                    slot.environment = EnvironmentData{
-                        .temperature_c = 23.0f,
-                        .humidity_pct = lane_humidity[lane % 2],
-                        .has_humidity = !no_humidity,
-                    };
-                    ++lane;
-                }
-            }
-        }
-        return;
-    }
-
-    // Capped rig: two heated boxes, one heater's worth of power between them.
-    if (mode == "capped") {
-        for (size_t u = 0; u < info.units.size(); ++u) {
+    // One reading per unit, as every real backend reports it. The heated unit of the
+    // "mixed", "capped" and "emu_dryer" rigs reads warm and dry.
+    const bool first_unit_heated = mode == "mixed" || mode == "capped" || mode == "emu_dryer";
+    for (size_t u = 0; u < info.units.size(); ++u) {
+        if (u == 0) {
             info.units[u].environment = EnvironmentData{
-                .temperature_c = u == 0 ? 55.0f : 24.0f,
-                .humidity_pct = u == 0 ? 22.0f : 48.0f,
+                .temperature_c = first_unit_heated ? 55.0f : 24.5f,
+                .humidity_pct = first_unit_heated ? 22.0f : 42.0f,
                 .has_humidity = !no_humidity,
             };
-        }
-        return;
-    }
-
-    if (mode == "slot") {
-        // Per-slot environment data with varying values
-        constexpr float slot_temps[] = {23.0f, 24.0f, 25.0f, 26.0f};
-        constexpr float slot_humidity[] = {38.0f, 45.0f, 52.0f, 61.0f};
-
-        for (auto& unit : info.units) {
-            for (auto& slot : unit.slots) {
-                int idx = slot.slot_index % 4;
-                slot.environment = EnvironmentData{
-                    .temperature_c = slot_temps[idx],
-                    .humidity_pct = slot_humidity[idx],
-                    .has_humidity = !no_humidity,
-                };
-            }
-        }
-    } else {
-        // Per-unit environment data ("passive" or "dryer")
-        for (size_t u = 0; u < info.units.size(); ++u) {
-            if (u == 0) {
-                info.units[u].environment = EnvironmentData{
-                    .temperature_c = 24.5f,
-                    .humidity_pct = 42.0f,
-                    .has_humidity = !no_humidity,
-                };
-            } else {
-                // Higher humidity on subsequent units to test yellow/red thresholds
-                info.units[u].environment = EnvironmentData{
-                    .temperature_c = 26.1f,
-                    .humidity_pct = 58.0f,
-                    .has_humidity = !no_humidity,
-                };
-            }
+        } else {
+            // Higher humidity on subsequent units to test yellow/red thresholds
+            info.units[u].environment = EnvironmentData{
+                .temperature_c = mode == "capped" ? 24.0f : 26.1f,
+                .humidity_pct = mode == "capped" ? 48.0f : 58.0f,
+                .has_humidity = !no_humidity,
+            };
         }
     }
 }
@@ -1925,7 +1789,6 @@ void AmsBackendMock::set_dryer_enabled(bool enabled) {
     dryer_state_.max_duration_min = 720;
     dryer_state_.supports_fan_control = true;
 
-    // Check for environment variable override of speed
     const char* speed_env = std::getenv("HELIX_MOCK_DRYER_SPEED");
     if (speed_env) {
         dryer_speed_x_ = std::max(1, std::atoi(speed_env));
@@ -2010,7 +1873,6 @@ AmsError AmsBackendMock::start_drying(float temp_c, int duration_min, int fan_pc
         speed_x = effective_dryer_speed_x();
     }
 
-    // Wait for previous thread to finish using atomic exchange
     if (dryer_thread_running_.exchange(false)) {
         if (dryer_thread_.joinable()) {
             dryer_thread_.join();
@@ -2107,7 +1969,6 @@ AmsError AmsBackendMock::start_drying(float temp_c, int duration_min, int fan_pc
             }
             emit_event(EVENT_STATE_CHANGED);
 
-            // Quick cool-down simulation (10 ticks)
             for (int i = 0; i < 10 && !dryer_stop_requested_; ++i) {
                 std::this_thread::sleep_for(std::chrono::milliseconds(tick_ms));
                 float room_temp = 25.0f;
@@ -2238,7 +2099,6 @@ AmsError AmsBackendMock::stop_drying(int unit) {
         dryer_stop_requested_ = true;
     }
 
-    // Wait for thread to finish using atomic exchange
     if (dryer_thread_running_.exchange(false)) {
         if (dryer_thread_.joinable()) {
             dryer_thread_.join();
@@ -2248,9 +2108,7 @@ AmsError AmsBackendMock::stop_drying(int unit) {
     return AmsError{AmsResult::SUCCESS};
 }
 
-// ============================================================================
 // Realistic mode implementation
-// ============================================================================
 
 void AmsBackendMock::set_realistic_mode(bool enabled) {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -2261,973 +2119,6 @@ void AmsBackendMock::set_realistic_mode(bool enabled) {
 bool AmsBackendMock::is_realistic_mode() const {
     std::lock_guard<std::mutex> lock(mutex_);
     return realistic_mode_;
-}
-
-void AmsBackendMock::set_tool_changer_mode(bool enabled) {
-    std::lock_guard<std::mutex> lock(mutex_);
-    tool_changer_mode_ = enabled;
-
-    if (enabled) {
-        system_info_.type = AmsType::TOOL_CHANGER;
-        system_info_.type_name = "Tool Changer (Mock)";
-        system_info_.supports_bypass = false; // Not applicable for tool changers
-
-        // Use parallel topology (each slot → own toolhead)
-        topology_ = PathTopology::PARALLEL;
-
-        // Rename unit to reflect tool changer nature
-        if (!system_info_.units.empty()) {
-            // klipper-toolchanger publishes no per-tool filament sensor.
-            system_info_.units[0].has_toolhead_sensor = false;
-            system_info_.units[0].name = "Mock Tool Changer";
-        }
-
-        // Tool changers have no AMS-style device settings
-        mock_device_sections_.clear();
-        mock_device_actions_.clear();
-
-        spdlog::info("[AmsBackendMock] Tool changer mode enabled ({} tools)", slots_.slot_count());
-    } else {
-        system_info_.type = AmsType::HAPPY_HARE;
-        system_info_.type_name = "Happy Hare (Mock)";
-        system_info_.supports_bypass = true;
-        topology_ = PathTopology::LINEAR;
-
-        if (!system_info_.units.empty()) {
-            system_info_.units[0].name = "Mock MMU";
-        }
-
-        // Restore Happy Hare device sections and actions
-        mock_device_sections_ = helix::printer::hh_default_sections();
-        mock_device_actions_ = helix::printer::hh_default_actions();
-
-        spdlog::info("[AmsBackendMock] Tool changer mode disabled, reverting to filament system");
-    }
-}
-
-bool AmsBackendMock::is_tool_changer_mode() const {
-    std::lock_guard<std::mutex> lock(mutex_);
-    return tool_changer_mode_;
-}
-
-void AmsBackendMock::set_afc_mode(bool enabled) {
-    std::lock_guard<std::mutex> lock(mutex_);
-    afc_mode_ = enabled;
-
-    if (enabled) {
-        tool_changer_mode_ = false;
-
-        // Respect gate count from constructor (via HELIX_AMS_GATES)
-        int lane_count = system_info_.total_slots;
-        if (lane_count <= 0)
-            lane_count = 4;
-
-        // Configure system info for AFC Box Turtle
-        system_info_.type = AmsType::AFC;
-        system_info_.type_name = "AFC (Mock)";
-        system_info_.version = "1.0.32-mock";
-        system_info_.total_slots = lane_count;
-
-        auto afc_caps = helix::printer::afc_default_capabilities();
-        system_info_.endless_spool_enabled = afc_caps.supports_endless_spool;
-        // Restore the capability flags: an earlier IFS/Snapmaker scenario on the
-        // same instance clears them, and an AFC scenario has AFC's per-slot edits.
-        endless_spool_supported_ = afc_caps.supports_endless_spool;
-        endless_spool_editable_ = afc_caps.supports_endless_spool;
-        system_info_.supports_bypass = afc_caps.supports_bypass;
-        system_info_.supports_purge = afc_caps.supports_purge;
-        system_info_.tip_method = afc_caps.tip_method;
-        system_info_.has_hardware_bypass_sensor = false;
-
-        // AFC doesn't have encoder-based clog detection — use buffer fault detection instead
-        system_info_.encoder_info = {};
-        system_info_.clog_detection = 0;
-        system_info_.encoder_flow_rate = -1;
-
-        // HUB topology, single unit
-        topology_ = PathTopology::HUB;
-
-        slots_.clear();
-        std::vector<std::string> slot_names;
-        slot_names.reserve(lane_count);
-        for (int i = 0; i < lane_count; ++i) {
-            slot_names.push_back(std::to_string(i));
-        }
-        slots_.initialize("Box Turtle (Mock)", slot_names);
-
-        // Populate slot data (cycles through sample data for any lane count)
-        struct SlotData {
-            const char* material;
-            const char* brand;
-            uint32_t color;
-            const char* color_name;
-            SlotStatus status;
-            int spoolman_id;
-            float remaining;
-        };
-        // Mirrors MockSpoolmanServer::init_mock_spools() spools 1-7 so a
-        // lane's spoolman_id cross-references consistently (spec §9 drift fix).
-        // Lane index 3 is deliberately UNLINKED (spoolman_id=0, Generic PETG)
-        // to exercise the untracked-filament path in mock mode. It also carries
-        // no known weight (remaining=-1 sentinel below), so it's the one mock
-        // lane that exercises the weightless "—"/no-bar display path.
-        const SlotData sample_data[] = {
-            {"PLA", "Polymaker", 0x1A1A2E, "Jet Black", SlotStatus::LOADED, 1, 850.0f},
-            {"Silk PLA", "eSUN", 0x26DCD9, "Silk Blue", SlotStatus::AVAILABLE, 2, 750.0f},
-            {"ASA", "Elegoo", 0x00AEFF, "Pop Blue", SlotStatus::AVAILABLE, 3, 500.0f},
-            {"PETG", "Generic", 0xFF6600, "Orange", SlotStatus::AVAILABLE, 0, -1.0f},
-            {"ABS", "Flashforge", 0xD20000, "Fire Engine Red", SlotStatus::AVAILABLE, 4, 100.0f},
-            {"PETG", "Kingroon", 0xF4E111, "Signal Yellow", SlotStatus::AVAILABLE, 5, 1000.0f},
-            {"TPU", "Overture", 0xE8E8E8, "Clear", SlotStatus::AVAILABLE, 6, 600.0f},
-            {"ASA", "Bambu Lab", 0x8A949E, "Gray ASA", SlotStatus::AVAILABLE, 7, 1000.0f},
-        };
-        constexpr int sample_count = sizeof(sample_data) / sizeof(sample_data[0]);
-
-        for (int i = 0; i < lane_count; ++i) {
-            auto* entry = slots_.get_mut(i);
-            if (!entry)
-                continue;
-            const auto& d = sample_data[i % sample_count];
-            entry->info.slot_index = i;
-            entry->info.global_index = i;
-            entry->info.material = d.material;
-            // No brand: the simulated AFC reports no spool_vendor. The vendor in
-            // sample_data is what Spoolman supplies for the linked lanes, not
-            // what firmware reports (#1264).
-            entry->info.color_rgb = d.color;
-            entry->info.color_name = d.color_name;
-            entry->info.status = (i == 0) ? SlotStatus::LOADED : d.status;
-            entry->info.spoolman_id = d.spoolman_id;
-            // Only a Spoolman-linked lane carries a spool name, and it is the
-            // filament name apply_spool_to_slot() would have written — never a
-            // synthesized "vendor material". Lane 3 stays unlinked and unnamed.
-            entry->info.spool_name = (d.spoolman_id > 0) ? d.color_name : "";
-            // Sample data's -1 sentinel (lane 3) means "no known weight" — keep
-            // total unknown too rather than fabricating a 1000g spool (matches
-            // the "unknown weight data renders '—'" contract in AmsEditOverlay).
-            entry->info.total_weight_g = (d.remaining >= 0.0f) ? 1000.0f : -1.0f;
-            entry->info.remaining_weight_g = d.remaining;
-            auto mat_info = filament::find_material(d.material);
-            if (mat_info) {
-                entry->info.nozzle_temp_min = mat_info->nozzle_min;
-                entry->info.nozzle_temp_max = mat_info->nozzle_max;
-                entry->info.bed_temp = mat_info->bed_temp;
-            }
-        }
-
-        // Lane 1 carries a TD-1 scan whose colour differs from the lane's own, so the
-        // slot editor's scan row shows under --test.
-        if (auto* scanned = slots_.get_mut(1)) {
-            scanned->info.scanned_color_rgb = 0xE0301E;
-            scanned->info.scanned_td = 1.4f;
-            scanned->info.scanned_time = "2026-10-08T09:30:00";
-        }
-
-        // Tool-to-slot mapping: 1:1
-        std::vector<int> tool_map(lane_count);
-        for (int i = 0; i < lane_count; ++i) {
-            tool_map[i] = i;
-        }
-        slots_.set_tool_map(tool_map);
-
-        system_info_.units.clear();
-        AmsUnit unit_meta;
-        unit_meta.unit_index = 0;
-        unit_meta.name = "Box Turtle (Mock)";
-        unit_meta.slot_count = lane_count;
-        unit_meta.first_slot_global_index = 0;
-        unit_meta.connected = true;
-        unit_meta.firmware_version = "1.0.32-mock";
-        unit_meta.has_encoder = false;
-        unit_meta.has_toolhead_sensor = true;
-        unit_meta.has_slot_sensors = true;
-
-        // TurtleNeck buffer — cycle state via HELIX_MOCK_BUFFER_STATE env var
-        // Values: "neutral" (default), "advancing", "trailing", "fault"
-        BufferHealth buf_health;
-        buf_health.fault_detection_enabled = true;
-        buf_health.error_sensitivity = 7.0f; // threshold = (11-7)*10 = 40mm
-        std::string buf_env;
-        if (const char* env = std::getenv("HELIX_MOCK_BUFFER_STATE")) {
-            buf_env = env;
-        }
-        if (buf_env == "advancing") {
-            buf_health.state = "Advancing";
-            buf_health.motion = BufferMotion::Advancing;
-            buf_health.distance_to_fault = -100.0f; // fault timer stopped, stale — safe
-        } else if (buf_env == "trailing") {
-            buf_health.state = "Trailing";
-            buf_health.motion = BufferMotion::Trailing;
-            buf_health.distance_to_fault = 25.0f; // within 40mm threshold — 37.5% danger
-        } else if (buf_env == "fault") {
-            buf_health.state = "Trailing";
-            buf_health.motion = BufferMotion::Trailing;
-            buf_health.distance_to_fault = 5.0f; // within 40mm threshold — 87.5% danger
-        } else {
-            buf_health.state = "Neutral";
-            buf_health.distance_to_fault = 40.0f; // at threshold — 0% danger
-        }
-        unit_meta.buffer_health = buf_health;
-
-        system_info_.units.push_back(unit_meta);
-
-        system_info_.current_slot = 0;
-        system_info_.current_tool = 0;
-        system_info_.filament_loaded = true;
-        filament_segment_ = PathSegment::NOZZLE;
-
-        // Simulate mid-print tool change progress
-        system_info_.current_toolchange = 2;
-        system_info_.number_of_toolchanges = lane_count + 1;
-
-        // AFC device sections and actions — use all defaults
-        mock_device_sections_ = helix::printer::afc_default_sections();
-        mock_device_actions_ = helix::printer::afc_default_actions();
-        helix::printer::afc_add_toolhead_calibration_action(mock_device_actions_);
-
-        // Disable save_restart in mock mode (no real Klipper to restart)
-        for (auto& action : mock_device_actions_) {
-            if (action.id == "save_restart") {
-                action.enabled = false;
-                action.disable_reason = "Not available in mock mode";
-            }
-        }
-
-        spdlog::info("[AmsBackendMock] AFC mode enabled ({}-lane Box Turtle)", lane_count);
-    } else {
-        afc_mode_ = false;
-        system_info_.type = AmsType::HAPPY_HARE;
-        system_info_.type_name = "Happy Hare (Mock)";
-        system_info_.version = "2.7.0-mock";
-        system_info_.supports_bypass = true;
-        topology_ = PathTopology::LINEAR;
-
-        if (!system_info_.units.empty()) {
-            system_info_.units[0].name = "Mock MMU";
-        }
-
-        // Restore Happy Hare device sections and actions
-        mock_device_sections_ = helix::printer::hh_default_sections();
-        mock_device_actions_ = helix::printer::hh_default_actions();
-
-        spdlog::info("[AmsBackendMock] AFC mode disabled, reverting to Happy Hare");
-    }
-}
-
-bool AmsBackendMock::is_afc_mode() const {
-    std::lock_guard<std::mutex> lock(mutex_);
-    return afc_mode_;
-}
-
-void AmsBackendMock::set_multi_unit_mode(bool enabled) {
-    std::lock_guard<std::mutex> lock(mutex_);
-    multi_unit_mode_ = enabled;
-
-    if (enabled) {
-        tool_changer_mode_ = false;
-        torture_mode_ = false;
-
-        system_info_.type = AmsType::AFC;
-        system_info_.type_name = "AFC (Mock Multi-Unit)";
-        system_info_.version = "1.0.32-mock";
-        system_info_.supports_bypass = true;
-        system_info_.endless_spool_enabled = true;
-        endless_spool_supported_ = true;
-        endless_spool_editable_ = true;
-        system_info_.has_hardware_bypass_sensor = false;
-        system_info_.tip_method = TipMethod::CUT;
-        system_info_.supports_purge = true;
-        system_info_.total_slots = 6;
-        topology_ = PathTopology::HUB;
-
-        slots_.clear();
-        slots_.initialize_units({
-            {"Box_Turtle Turtle_1", {"0", "1", "2", "3"}},
-            {"Night_Owl Night_Owl_1", {"0", "1"}},
-        });
-
-        // Unit 0 is a heated enclosure, unit 1 a passive box: the shape that puts
-        // drying controls and storage advice on screen at the same time.
-        DryerInfo heated;
-        heated.supported = true;
-        heated.min_temp_c = 35.0f;
-        heated.max_temp_c = 65.0f;
-        heated.max_duration_min = 720;
-        heated.supports_live_temp = true;
-        DryerInfo passive; // supported stays false
-        unit_dryers_ = {heated, passive};
-
-        struct SlotData {
-            const char* material;
-            const char* brand;
-            uint32_t color;
-            const char* color_name;
-            SlotStatus status;
-            int spoolman_id;
-            float remaining;
-        };
-        const SlotData bt_slots[] = {
-            {"ASA", "Bambu Lab", 0x000000, "Black", SlotStatus::LOADED, 7, 1000.0f},
-            {"PLA", "Polymaker", 0xFF0000, "Red", SlotStatus::AVAILABLE, 1, 750.0f},
-            {"PLA", "eSUN", 0x00FF00, "Green", SlotStatus::AVAILABLE, 2, 500.0f},
-            {"PLA", "Overture", 0xFFFFFF, "White", SlotStatus::EMPTY, -1, 0.0f},
-        };
-        for (int i = 0; i < 4; ++i) {
-            auto* entry = slots_.get_mut(i);
-            if (!entry)
-                continue;
-            const auto& d = bt_slots[i];
-            entry->info.slot_index = i;
-            entry->info.global_index = i;
-            entry->info.material = d.material;
-            // No brand -- these are AFC units too. See set_afc_mode().
-            entry->info.color_rgb = d.color;
-            entry->info.color_name = d.color_name;
-            entry->info.status = d.status;
-            entry->info.spoolman_id = d.spoolman_id;
-            entry->info.total_weight_g = 1000.0f;
-            entry->info.remaining_weight_g = d.remaining;
-            auto mat_info = filament::find_material(d.material);
-            if (mat_info) {
-                entry->info.nozzle_temp_min = mat_info->nozzle_min;
-                entry->info.nozzle_temp_max = mat_info->nozzle_max;
-                entry->info.bed_temp = mat_info->bed_temp;
-            }
-        }
-
-        // Unit 1 slot data (Night Owl, 2 lanes)
-        const SlotData no_slots[] = {
-            {"PETG", "Prusa", 0x1E88E5, "Blue", SlotStatus::AVAILABLE, 5, 1000.0f},
-            {"PLA", "Bambu Lab", 0xFDD835, "Yellow", SlotStatus::AVAILABLE, 3, 800.0f},
-        };
-        for (int i = 0; i < 2; ++i) {
-            auto* entry = slots_.get_mut(4 + i);
-            if (!entry)
-                continue;
-            const auto& d = no_slots[i];
-            entry->info.slot_index = i;
-            entry->info.global_index = 4 + i;
-            entry->info.material = d.material;
-            // No brand -- these are AFC units too. See set_afc_mode().
-            entry->info.color_rgb = d.color;
-            entry->info.color_name = d.color_name;
-            entry->info.status = d.status;
-            entry->info.spoolman_id = d.spoolman_id;
-            entry->info.total_weight_g = 1000.0f;
-            entry->info.remaining_weight_g = d.remaining;
-            auto mat_info = filament::find_material(d.material);
-            if (mat_info) {
-                entry->info.nozzle_temp_min = mat_info->nozzle_min;
-                entry->info.nozzle_temp_max = mat_info->nozzle_max;
-                entry->info.bed_temp = mat_info->bed_temp;
-            }
-        }
-
-        // Single toolhead — T0 maps to currently loaded slot
-        slots_.set_tool_map({0});
-
-        system_info_.units.clear();
-        {
-            AmsUnit u;
-            u.unit_index = 0;
-            u.name = "Box_Turtle Turtle_1";
-            u.display_name = "Turtle_1";
-            u.slot_count = 4;
-            u.first_slot_global_index = 0;
-            u.connected = true;
-            u.firmware_version = "1.0.32-mock";
-            u.has_encoder = false;
-            u.has_toolhead_sensor = true;
-            u.has_slot_sensors = true;
-            u.has_hub_sensor = true;
-            u.hub_sensor_triggered = true;
-            u.hub_tool_label = 0; // Single toolhead — both units feed T0
-            system_info_.units.push_back(u);
-        }
-        {
-            AmsUnit u;
-            u.unit_index = 1;
-            u.name = "Night_Owl Night_Owl_1";
-            u.display_name = "Night_Owl_1";
-            u.slot_count = 2;
-            u.first_slot_global_index = 4;
-            u.connected = true;
-            u.firmware_version = "2.1.0-mock";
-            u.has_encoder = true;
-            u.has_toolhead_sensor = true;
-            u.has_slot_sensors = true;
-            u.has_hub_sensor = true;
-            u.hub_sensor_triggered = false;
-            u.hub_tool_label = 0; // Single toolhead — both units feed T0
-            system_info_.units.push_back(u);
-        }
-
-        system_info_.current_slot = 0;
-        system_info_.current_tool = 0;
-        system_info_.filament_loaded = true;
-        filament_segment_ = PathSegment::NOZZLE;
-
-        spdlog::info("[AmsBackendMock] Multi-unit mode: Box Turtle (4) + Night Owl (2) = 6 slots");
-    } else {
-        multi_unit_mode_ = false;
-        system_info_.type = AmsType::HAPPY_HARE;
-        system_info_.type_name = "Happy Hare (Mock)";
-        system_info_.version = "2.7.0-mock";
-        system_info_.supports_bypass = true;
-        topology_ = PathTopology::LINEAR;
-
-        if (!system_info_.units.empty()) {
-            system_info_.units[0].name = "Mock MMU";
-        }
-
-        spdlog::info("[AmsBackendMock] Multi-unit mode disabled");
-    }
-}
-
-bool AmsBackendMock::is_multi_unit_mode() const {
-    std::lock_guard<std::mutex> lock(mutex_);
-    return multi_unit_mode_;
-}
-
-void AmsBackendMock::set_mixed_topology_mode(bool enabled) {
-    std::lock_guard<std::mutex> lock(mutex_);
-    mixed_topology_mode_ = enabled;
-
-    if (enabled) {
-        tool_changer_mode_ = false;
-        multi_unit_mode_ = false;
-        torture_mode_ = false;
-
-        system_info_.type = AmsType::AFC;
-        system_info_.type_name = "AFC (Mock Mixed)";
-        system_info_.version = "1.0.32-mock";
-        system_info_.total_slots = 12;
-
-        auto afc_caps = helix::printer::afc_default_capabilities();
-        system_info_.endless_spool_enabled = afc_caps.supports_endless_spool;
-        // Restore the capability flags: an earlier IFS/Snapmaker scenario on the
-        // same instance clears them, and an AFC scenario has AFC's per-slot edits.
-        endless_spool_supported_ = afc_caps.supports_endless_spool;
-        endless_spool_editable_ = afc_caps.supports_endless_spool;
-        system_info_.supports_bypass = afc_caps.supports_bypass;
-        system_info_.supports_purge = afc_caps.supports_purge;
-        system_info_.tip_method = afc_caps.tip_method;
-        system_info_.has_hardware_bypass_sensor = false;
-
-        topology_ = PathTopology::HUB;
-
-        unit_topologies_.clear();
-        unit_topologies_.push_back(PathTopology::PARALLEL);
-        unit_topologies_.push_back(PathTopology::HUB);
-        unit_topologies_.push_back(PathTopology::HUB);
-
-        slots_.clear();
-        slots_.initialize_units({
-            {"Box_Turtle Turtle_1", {"0", "1", "2", "3"}},
-            {"OpenAMS AMS_1", {"0", "1", "2", "3"}},
-            {"OpenAMS AMS_2", {"0", "1", "2", "3"}},
-        });
-
-        auto populate_slot = [this](int gi, int si, const char* material, uint32_t color,
-                                    const char* color_name, SlotStatus status, int /*tool*/,
-                                    int spoolman_id, float remaining) {
-            auto* entry = slots_.get_mut(gi);
-            if (!entry)
-                return;
-            entry->info.slot_index = si;
-            entry->info.global_index = gi;
-            entry->info.material = material;
-            entry->info.color_rgb = color;
-            entry->info.color_name = color_name;
-            entry->info.status = status;
-            entry->info.spoolman_id = spoolman_id;
-            entry->info.total_weight_g = 1000.0f;
-            entry->info.remaining_weight_g = remaining;
-            auto mat_info = filament::find_material(material);
-            if (mat_info) {
-                entry->info.nozzle_temp_min = mat_info->nozzle_min;
-                entry->info.nozzle_temp_max = mat_info->nozzle_max;
-                entry->info.bed_temp = mat_info->bed_temp;
-            }
-        };
-
-        // Unit 0: Turtle_1 (Box Turtle) — 4 lanes, PARALLEL, 1:1 tool mapping
-        populate_slot(0, 0, "ASA", 0x000000, "Black", SlotStatus::LOADED, 0, 300, 1000.0f);
-        populate_slot(1, 1, "PLA", 0xFF0000, "Red", SlotStatus::AVAILABLE, 1, 301, 800.0f);
-        populate_slot(2, 2, "PETG", 0x00FF00, "Green", SlotStatus::AVAILABLE, 2, 302, 600.0f);
-        populate_slot(3, 3, "PLA", 0xFFFFFF, "White", SlotStatus::AVAILABLE, 3, 303, 400.0f);
-
-        // Unit 1: AMS_1 (OpenAMS) — 4 lanes, HUB, T4-T7
-        populate_slot(4, 0, "PETG", 0x1E88E5, "Blue", SlotStatus::AVAILABLE, 4, 310, 1000.0f);
-        populate_slot(5, 1, "PLA", 0xFDD835, "Yellow", SlotStatus::AVAILABLE, 5, 311, 850.0f);
-        populate_slot(6, 2, "ABS", 0x8E24AA, "Purple", SlotStatus::AVAILABLE, 6, 312, 700.0f);
-        populate_slot(7, 3, "TPU", 0xFF6F00, "Orange", SlotStatus::AVAILABLE, 7, 313, 550.0f);
-
-        // Unit 2: AMS_2 (OpenAMS) — 4 lanes, HUB, T8-T11
-        populate_slot(8, 0, "PLA", 0xE53935, "Red", SlotStatus::AVAILABLE, 8, 320, 1000.0f);
-        populate_slot(9, 1, "ASA", 0x43A047, "Green", SlotStatus::AVAILABLE, 9, 321, 900.0f);
-        populate_slot(10, 2, "PETG", 0x90CAF9, "Sky Blue", SlotStatus::AVAILABLE, 10, 322, 800.0f);
-        populate_slot(11, 3, "PLA-CF", 0x424242, "Carbon", SlotStatus::AVAILABLE, 11, 323, 700.0f);
-
-        // Tool mapping: 12 virtual tools, 1:1 with slots
-        slots_.set_tool_map({0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11});
-
-        system_info_.units.clear();
-        {
-            AmsUnit u;
-            u.unit_index = 0;
-            u.name = "Box_Turtle Turtle_1";
-            u.display_name = "Turtle_1";
-            u.slot_count = 4;
-            u.first_slot_global_index = 0;
-            u.connected = true;
-            u.firmware_version = "1.0.32-mock";
-            u.has_encoder = false;
-            u.has_toolhead_sensor = true;
-            u.has_slot_sensors = true;
-            u.has_hub_sensor = false; // PARALLEL: no shared hub
-            u.topology = PathTopology::PARALLEL;
-            BufferHealth health;
-            health.fault_detection_enabled = true;
-            health.error_sensitivity = 7.0f;
-            health.state = "Trailing";
-            health.motion = BufferMotion::Trailing;
-            health.distance_to_fault = 25.0f;
-            u.buffer_health = health;
-            system_info_.units.push_back(u);
-        }
-        {
-            AmsUnit u;
-            u.unit_index = 1;
-            u.name = "OpenAMS AMS_1";
-            u.display_name = "AMS_1";
-            u.slot_count = 4;
-            u.first_slot_global_index = 4;
-            u.connected = true;
-            u.firmware_version = "1.0.0-mock";
-            u.has_encoder = false;
-            u.has_toolhead_sensor = true;
-            u.has_slot_sensors = true;
-            u.has_hub_sensor = true;
-            u.hub_sensor_triggered = false;
-            u.topology = PathTopology::HUB;
-            u.hub_tool_label = 4;
-            system_info_.units.push_back(u);
-        }
-        {
-            AmsUnit u;
-            u.unit_index = 2;
-            u.name = "OpenAMS AMS_2";
-            u.display_name = "AMS_2";
-            u.slot_count = 4;
-            u.first_slot_global_index = 8;
-            u.connected = true;
-            u.firmware_version = "1.0.0-mock";
-            u.has_encoder = false;
-            u.has_toolhead_sensor = true;
-            u.has_slot_sensors = true;
-            u.has_hub_sensor = true;
-            u.hub_sensor_triggered = false;
-            u.topology = PathTopology::HUB;
-            u.hub_tool_label = 5;
-            system_info_.units.push_back(u);
-        }
-
-        system_info_.current_slot = 0;
-        system_info_.current_tool = 0;
-        system_info_.filament_loaded = true;
-        filament_segment_ = PathSegment::NOZZLE;
-
-        // AFC device sections and actions
-        mock_device_sections_ = helix::printer::afc_default_sections();
-        mock_device_actions_ = helix::printer::afc_default_actions();
-        helix::printer::afc_add_toolhead_calibration_action(mock_device_actions_);
-        for (auto& action : mock_device_actions_) {
-            if (action.id == "save_restart") {
-                action.enabled = false;
-                action.disable_reason = "Not available in mock mode";
-            }
-        }
-
-        spdlog::info("[AmsBackendMock] Mixed topology mode: Turtle_1 (4) + AMS_1 (4) + AMS_2 (4) = "
-                     "12 slots, 6 tools");
-    } else {
-        mixed_topology_mode_ = false;
-        unit_topologies_.clear();
-
-        system_info_.type = AmsType::HAPPY_HARE;
-        system_info_.type_name = "Happy Hare (Mock)";
-        system_info_.version = "2.7.0-mock";
-        system_info_.supports_bypass = true;
-        topology_ = PathTopology::LINEAR;
-
-        if (!system_info_.units.empty()) {
-            system_info_.units[0].name = "Mock MMU";
-        }
-
-        mock_device_sections_ = helix::printer::hh_default_sections();
-        mock_device_actions_ = helix::printer::hh_default_actions();
-
-        spdlog::info("[AmsBackendMock] Mixed topology mode disabled");
-    }
-}
-
-bool AmsBackendMock::is_mixed_topology_mode() const {
-    std::lock_guard<std::mutex> lock(mutex_);
-    return mixed_topology_mode_;
-}
-
-void AmsBackendMock::set_vivid_mixed_mode(bool enabled) {
-    std::lock_guard<std::mutex> lock(mutex_);
-    vivid_mixed_mode_ = enabled;
-
-    if (enabled) {
-        tool_changer_mode_ = false;
-        multi_unit_mode_ = false;
-        mixed_topology_mode_ = false;
-        torture_mode_ = false;
-
-        system_info_.type = AmsType::AFC;
-        system_info_.type_name = "AFC (Mock ViViD Mixed)";
-        system_info_.version = "1.0.32-mock";
-        system_info_.total_slots = 12;
-
-        auto afc_caps = helix::printer::afc_default_capabilities();
-        system_info_.endless_spool_enabled = afc_caps.supports_endless_spool;
-        // Restore the capability flags: an earlier IFS/Snapmaker scenario on the
-        // same instance clears them, and an AFC scenario has AFC's per-slot edits.
-        endless_spool_supported_ = afc_caps.supports_endless_spool;
-        endless_spool_editable_ = afc_caps.supports_endless_spool;
-        system_info_.supports_bypass = afc_caps.supports_bypass;
-        system_info_.supports_purge = afc_caps.supports_purge;
-        system_info_.tip_method = afc_caps.tip_method;
-        system_info_.has_hardware_bypass_sensor = false;
-
-        topology_ = PathTopology::HUB;
-
-        // Per-unit topologies: all HUB (BoxTurtles share hub, ViViD has its own hub)
-        unit_topologies_.clear();
-        unit_topologies_.push_back(PathTopology::HUB);
-        unit_topologies_.push_back(PathTopology::HUB);
-        unit_topologies_.push_back(PathTopology::HUB);
-
-        // Reinitialize registry with 3 units (4+4+4=12 slots)
-        // Turtle_1 lanes 1-4, Turtle_2 lanes 5-8, Vivid_1 lanes 13-16
-        slots_.clear();
-        slots_.initialize_units({
-            {"Box_Turtle Turtle_1", {"lane1", "lane2", "lane3", "lane4"}},
-            {"Box_Turtle Turtle_2", {"lane5", "lane6", "lane7", "lane8"}},
-            {"ViViD Vivid_1", {"lane13", "lane14", "lane15", "lane16"}},
-        });
-
-        auto populate_slot = [this](int gi, int si, const char* material, uint32_t color,
-                                    const char* color_name, SlotStatus status, int spoolman_id,
-                                    float remaining) {
-            auto* entry = slots_.get_mut(gi);
-            if (!entry)
-                return;
-            entry->info.slot_index = si;
-            entry->info.global_index = gi;
-            entry->info.material = material;
-            // No brand -- ViViD is mocked as AFC. See set_afc_mode().
-            entry->info.color_rgb = color;
-            entry->info.color_name = color_name;
-            entry->info.status = status;
-            entry->info.spoolman_id = spoolman_id;
-            entry->info.total_weight_g = 1000.0f;
-            entry->info.remaining_weight_g = remaining;
-            auto mat_info = filament::find_material(material);
-            if (mat_info) {
-                entry->info.nozzle_temp_min = mat_info->nozzle_min;
-                entry->info.nozzle_temp_max = mat_info->nozzle_max;
-                entry->info.bed_temp = mat_info->bed_temp;
-            }
-        };
-
-        // Unit 0: Turtle_1 (Box Turtle) — lanes 1-4, HUB
-        populate_slot(0, 0, "ASA", 0x000000, "Black", SlotStatus::LOADED, 400, 1000.0f);
-        populate_slot(1, 1, "PLA", 0xFF0000, "Red", SlotStatus::AVAILABLE, 401, 800.0f);
-        populate_slot(2, 2, "PETG", 0x00FF00, "Green", SlotStatus::AVAILABLE, 402, 600.0f);
-        populate_slot(3, 3, "PLA", 0xFFFFFF, "White", SlotStatus::AVAILABLE, 403, 400.0f);
-
-        // Unit 1: Turtle_2 (Box Turtle) — lanes 5-8, HUB (shared hub with Turtle_1)
-        populate_slot(4, 0, "ABS", 0x0000FF, "Blue", SlotStatus::AVAILABLE, 410, 900.0f);
-        populate_slot(5, 1, "PLA", 0xFDD835, "Yellow", SlotStatus::AVAILABLE, 411, 750.0f);
-        populate_slot(6, 2, "PETG", 0x8E24AA, "Purple", SlotStatus::AVAILABLE, 412, 500.0f);
-        populate_slot(7, 3, "ASA", 0xFF6F00, "Orange", SlotStatus::AVAILABLE, 413, 650.0f);
-
-        // Unit 2: Vivid_1 (ViViD) — lanes 13-16, HUB (own hub)
-        populate_slot(8, 0, "PLA", 0xE53935, "Red", SlotStatus::AVAILABLE, 420, 1000.0f);
-        populate_slot(9, 1, "PLA-CF", 0x424242, "Carbon", SlotStatus::AVAILABLE, 421, 900.0f);
-        populate_slot(10, 2, "PETG", 0x90CAF9, "Sky Blue", SlotStatus::AVAILABLE, 422, 800.0f);
-        populate_slot(11, 3, "TPU", 0x00E676, "Neon Green", SlotStatus::AVAILABLE, 423, 700.0f);
-
-        // Tool mapping: single toolhead, T0 maps to currently loaded slot
-        slots_.set_tool_map({0});
-
-        // Unit-level metadata — single toolhead (T0), all units share one extruder
-        system_info_.units.clear();
-        {
-            AmsUnit u;
-            u.unit_index = 0;
-            u.name = "Box_Turtle Turtle_1";
-            u.display_name = "Turtle_1";
-            u.slot_count = 4;
-            u.first_slot_global_index = 0;
-            u.connected = true;
-            u.firmware_version = "1.0.32-mock";
-            u.has_encoder = false;
-            u.has_toolhead_sensor = true;
-            u.has_slot_sensors = true;
-            u.has_hub_sensor = true;
-            u.hub_sensor_triggered = true;
-            u.topology = PathTopology::HUB;
-            u.hub_tool_label = 0; // All units feed into T0
-            system_info_.units.push_back(u);
-        }
-        {
-            AmsUnit u;
-            u.unit_index = 1;
-            u.name = "Box_Turtle Turtle_2";
-            u.display_name = "Turtle_2";
-            u.slot_count = 4;
-            u.first_slot_global_index = 4;
-            u.connected = true;
-            u.firmware_version = "1.0.32-mock";
-            u.has_encoder = false;
-            u.has_toolhead_sensor = true;
-            u.has_slot_sensors = true;
-            u.has_hub_sensor = true;
-            u.hub_sensor_triggered = false;
-            u.topology = PathTopology::HUB;
-            u.hub_tool_label = 0; // All units feed into T0
-            system_info_.units.push_back(u);
-        }
-        {
-            AmsUnit u;
-            u.unit_index = 2;
-            u.name = "ViViD Vivid_1";
-            u.display_name = "Vivid_1";
-            u.slot_count = 4;
-            u.first_slot_global_index = 8;
-            u.connected = true;
-            u.firmware_version = "1.0.0-mock";
-            u.has_encoder = false;
-            u.has_toolhead_sensor = true;
-            u.has_slot_sensors = true;
-            u.has_hub_sensor = true;
-            u.hub_sensor_triggered = false;
-            u.topology = PathTopology::HUB;
-            u.hub_tool_label = 0; // All units feed into T0
-            system_info_.units.push_back(u);
-        }
-
-        system_info_.current_slot = 0;
-        system_info_.current_tool = 0;
-        system_info_.filament_loaded = true;
-        filament_segment_ = PathSegment::NOZZLE;
-
-        // AFC device sections and actions
-        mock_device_sections_ = helix::printer::afc_default_sections();
-        mock_device_actions_ = helix::printer::afc_default_actions();
-        helix::printer::afc_add_toolhead_calibration_action(mock_device_actions_);
-        for (auto& action : mock_device_actions_) {
-            if (action.id == "save_restart") {
-                action.enabled = false;
-                action.disable_reason = "Not available in mock mode";
-            }
-        }
-
-        spdlog::info("[AmsBackendMock] ViViD mixed mode: Turtle_1 (4) + Turtle_2 (4) + Vivid_1 "
-                     "(4) = 12 slots");
-    } else {
-        vivid_mixed_mode_ = false;
-        unit_topologies_.clear();
-
-        system_info_.type = AmsType::HAPPY_HARE;
-        system_info_.type_name = "Happy Hare (Mock)";
-        system_info_.version = "2.7.0-mock";
-        system_info_.supports_bypass = true;
-        topology_ = PathTopology::LINEAR;
-
-        if (!system_info_.units.empty()) {
-            system_info_.units[0].name = "Mock MMU";
-        }
-
-        mock_device_sections_ = helix::printer::hh_default_sections();
-        mock_device_actions_ = helix::printer::hh_default_actions();
-
-        spdlog::info("[AmsBackendMock] ViViD mixed mode disabled");
-    }
-}
-
-bool AmsBackendMock::is_vivid_mixed_mode() const {
-    std::lock_guard<std::mutex> lock(mutex_);
-    return vivid_mixed_mode_;
-}
-
-void AmsBackendMock::set_ifs_mode(bool enabled) {
-    std::lock_guard<std::mutex> lock(mutex_);
-    ifs_mode_ = enabled;
-    if (enabled) {
-        // IFS: 4 slots, LINEAR topology, AD5X_IFS type
-        topology_ = PathTopology::LINEAR;
-        system_info_.type = AmsType::AD5X_IFS;
-        system_info_.type_name = "AD5X IFS";
-        system_info_.total_slots = 4;
-        system_info_.supports_bypass = true;
-        system_info_.endless_spool_enabled = false;
-        // Must clear the CAPABILITY flag too, not just this bit: the flag is what
-        // get_endless_spool_capabilities() reads, and leaving it at its default
-        // true gave the mock AD5X an editable backup dropdown and endless-spool
-        // arrows that the real AD5X IFS backend does not have.
-        endless_spool_supported_ = false;
-        endless_spool_editable_ = false;
-        system_info_.supports_purge = false;
-
-        // Reinitialize registry as single IFS unit with 4 ports
-        slots_.clear();
-        slots_.initialize("IFS", {"1", "2", "3", "4"});
-
-        // Populate 4 slots with typical IFS filament data
-        auto populate_slot = [this](int gi, const char* material, uint32_t color,
-                                    const char* color_name, SlotStatus status) {
-            auto* entry = slots_.get_mut(gi);
-            if (!entry)
-                return;
-            entry->info.slot_index = gi;
-            entry->info.global_index = gi;
-            entry->info.material = material;
-            entry->info.color_rgb = color;
-            entry->info.color_name = color_name;
-            entry->info.status = status;
-            auto mat_info = filament::find_material(material);
-            if (mat_info) {
-                entry->info.nozzle_temp_min = mat_info->nozzle_min;
-                entry->info.nozzle_temp_max = mat_info->nozzle_max;
-                entry->info.bed_temp = mat_info->bed_temp;
-            }
-        };
-        populate_slot(0, "PLA", 0x000000, "Black", SlotStatus::LOADED);
-        populate_slot(1, "PETG", 0xFFFFFF, "White", SlotStatus::AVAILABLE);
-        populate_slot(2, "PLA", 0x8000FF, "Purple", SlotStatus::AVAILABLE);
-        populate_slot(3, "ABS", 0x804000, "Brown", SlotStatus::AVAILABLE);
-
-        // IFS tool mapping: T0→port1, T1→port2, T2→port3, T3→port4, T4..T15
-        // unmapped — the 16-wide shape the real AmsBackendAd5xIfs publishes.
-        //
-        // set_tool_map() writes BOTH directions from this one vector. Stamping
-        // mapped_tool inside populate_slot() (and the forward map onto
-        // system_info_, which get_system_info() does not read) left the mock
-        // shipping a reverse map with no forward map at all — the exact
-        // asymmetry a test using this mode exists to catch.
-        std::vector<int> ifs_tool_map(16, -1);
-        for (int i = 0; i < 4; ++i) {
-            ifs_tool_map[static_cast<size_t>(i)] = i;
-        }
-        slots_.set_tool_map(ifs_tool_map);
-
-        system_info_.current_tool = 0;
-        system_info_.current_slot = 0;
-        system_info_.filament_loaded = true;
-    }
-}
-
-void AmsBackendMock::set_snapmaker_mode(bool enabled) {
-    std::lock_guard<std::mutex> lock(mutex_);
-#if !HELIX_HAS_SNAPMAKER
-    // Backend compiled out (device targets set HELIX_HAS_SNAPMAKER=0): snapmaker
-    // emulation delegates to the real backend's statics for command fidelity,
-    // so it cannot run here. Refuse the mode rather than emulate a shape the
-    // real firmware would not produce.
-    if (enabled) {
-        spdlog::warn(
-            "[AMS Mock] Snapmaker mode refused: backend not compiled in (HELIX_HAS_SNAPMAKER=0)");
-    }
-    snapmaker_mode_ = false;
-    return;
-#endif
-    snapmaker_mode_ = enabled;
-    if (!enabled) {
-        return;
-    }
-
-    // Disable conflicting modes — mirror the real AmsBackendSnapmaker shape.
-    tool_changer_mode_ = false;
-    afc_mode_ = false;
-    multi_unit_mode_ = false;
-    mixed_topology_mode_ = false;
-    vivid_mixed_mode_ = false;
-    ifs_mode_ = false;
-    htlf_toolchanger_mode_ = false;
-    torture_mode_ = false;
-
-    // 4 slots, PARALLEL topology (each lane is its own toolhead), no tool
-    // mapping editing, no endless spool, no bypass — see AmsBackendSnapmaker.
-    topology_ = PathTopology::PARALLEL;
-    system_info_.type = AmsType::SNAPMAKER;
-    system_info_.type_name = "Snapmaker SnapSwap (Mock)";
-    system_info_.total_slots = 4;
-    system_info_.endless_spool_enabled = false;
-    endless_spool_supported_ = false;
-    endless_spool_editable_ = false;
-    system_info_.supports_bypass = false;
-    system_info_.has_hardware_bypass_sensor = false;
-    system_info_.tip_method = TipMethod::NONE;
-
-    // Reinitialize registry as a single SnapSwap unit with 4 lanes.
-    slots_.clear();
-    slots_.initialize("SnapSwap", {"1", "2", "3", "4"});
-
-    // Slot colors are deliberately DIFFERENT from u1_4color_ring.gcode's header
-    // tool colors (#E2DEDB, #080A0D, #F4C032, #E72F1D) so the two-tone swatch
-    // visibly shows intended(top) vs actual(bottom) mismatch.
-    auto populate_slot = [this](int gi, const char* material, uint32_t color,
-                                const char* color_name, SlotStatus status) {
-        auto* entry = slots_.get_mut(gi);
-        if (!entry) {
-            return;
-        }
-        entry->info.slot_index = gi;
-        entry->info.global_index = gi;
-        entry->info.material = material;
-        entry->info.color_rgb = color;
-        entry->info.color_name = color_name;
-        entry->info.status = status;
-        auto mat_info = filament::find_material(material);
-        if (mat_info) {
-            entry->info.nozzle_temp_min = mat_info->nozzle_min;
-            entry->info.nozzle_temp_max = mat_info->nozzle_max;
-            entry->info.bed_temp = mat_info->bed_temp;
-        }
-    };
-    populate_slot(0, "PLA", 0x1E9E4A, "Green", SlotStatus::AVAILABLE);
-    populate_slot(1, "PLA", 0xC71585, "Magenta", SlotStatus::AVAILABLE);
-    populate_slot(2, "PLA", 0x19C3D6, "Cyan", SlotStatus::AVAILABLE);
-    populate_slot(3, "PLA", 0xF08000, "Orange", SlotStatus::AVAILABLE);
-
-    // Fixed 1:1 tool<->slot identity, like the real U1 (overridable via
-    // HELIX_MOCK_REMAP / apply_remap_overrides()). set_tool_map() writes both
-    // directions, so a published mapped_tool always has its forward map
-    // beside it.
-    slots_.set_tool_map({0, 1, 2, 3});
-
-    // Set PARALLEL topology on the registry-built unit metadata so
-    // get_system_info() reports it (registry units default to LINEAR).
-    if (!system_info_.units.empty()) {
-        system_info_.units[0].topology = PathTopology::PARALLEL;
-        system_info_.units[0].name = "SnapSwap";
-        system_info_.units[0].display_name = "SnapSwap";
-    }
-
-    // An idle U1 has no task, so it publishes no routing at all — only the
-    // firmware's default table, which says nothing about any particular file.
-    // set_snapmaker_print_task() (or HELIX_MOCK_REMAP below) stages one.
-    set_snapmaker_task_locked({});
-
-    system_info_.current_tool = 0;
-    system_info_.current_slot = 0;
-    system_info_.filament_loaded = true;
 }
 
 void AmsBackendMock::apply_remap_overrides(const std::string& csv) {
@@ -3243,11 +2134,10 @@ void AmsBackendMock::apply_remap_overrides(const std::string& csv) {
     // Collected first and applied in one slots_.set_tool_map() call at the end,
     // for two reasons. It clears every prior mapping as a side effect, so a
     // partial CSV still lands deterministically (unlisted tools fall back to
-    // color/positional) — what the old per-slot clear loop was for. And it
-    // writes BOTH directions: the old code stamped mapped_tool straight onto
-    // the registry entries and never touched the registry's forward map, so
-    // HELIX_MOCK_REMAP handed the UI two mappings that disagreed, and any test
-    // written against it was testing a state no backend can produce.
+    // color/positional). And it writes BOTH directions: stamping mapped_tool
+    // straight onto the registry entries leaves the registry's forward map
+    // untouched, so the UI is handed two mappings that disagree, and a test
+    // written against that tests a state no backend can produce.
     std::vector<int> forward;
     std::stringstream ss(csv);
     std::string pair;
@@ -3287,440 +2177,17 @@ void AmsBackendMock::apply_remap_overrides(const std::string& csv) {
     }
 
     slots_.set_tool_map(forward);
-
-    // On a U1 a remap does not move the lanes: it becomes the print task's
-    // extruder_map_table, which is what get_tool_mapping() answers from. Staging
-    // it as a task is what keeps this knob's purpose — showing a non-identity
-    // routing in the swatches — working, since the attachment map does not
-    // stand in for the routing. Head N owns lane N there, so the CSV's slot
-    // numbers are already head numbers.
-    if (snapmaker_mode_) {
-        set_snapmaker_task_locked(forward);
-    }
-}
-
-void AmsBackendMock::set_htlf_toolchanger_mode(bool enabled) {
-    std::lock_guard<std::mutex> lock(mutex_);
-    htlf_toolchanger_mode_ = enabled;
-
-    if (enabled) {
-        tool_changer_mode_ = false;
-        multi_unit_mode_ = false;
-        mixed_topology_mode_ = false;
-        vivid_mixed_mode_ = false;
-        torture_mode_ = false;
-
-        system_info_.type = AmsType::AFC;
-        system_info_.type_name = "AFC (Mock HTLF+TC)";
-        system_info_.version = "1.0.32-mock";
-        system_info_.total_slots = 7;
-
-        auto afc_caps = helix::printer::afc_default_capabilities();
-        system_info_.endless_spool_enabled = afc_caps.supports_endless_spool;
-        // Restore the capability flags: an earlier IFS/Snapmaker scenario on the
-        // same instance clears them, and an AFC scenario has AFC's per-slot edits.
-        endless_spool_supported_ = afc_caps.supports_endless_spool;
-        endless_spool_editable_ = afc_caps.supports_endless_spool;
-        system_info_.supports_bypass = afc_caps.supports_bypass;
-        system_info_.supports_purge = afc_caps.supports_purge;
-        system_info_.tip_method = afc_caps.tip_method;
-        system_info_.has_hardware_bypass_sensor = false;
-
-        topology_ = PathTopology::PARALLEL;
-
-        unit_topologies_.clear();
-        unit_topologies_.push_back(PathTopology::MIXED);    // HTLF unit
-        unit_topologies_.push_back(PathTopology::PARALLEL); // Tools unit
-
-        // Initialize registry with 2 units (4+3=7 slots)
-        slots_.clear();
-        slots_.initialize_units({
-            {"HTLF HTLF_1", {"lane1", "lane2", "lane3", "lane4"}},
-            {"Toolchanger Tools", {"extruder3", "extruder4", "extruder5"}},
-        });
-
-        auto populate_slot = [this](int gi, int si, const char* material, uint32_t color,
-                                    const char* color_name, SlotStatus status, int tool,
-                                    int spoolman_id, float remaining) {
-            auto* entry = slots_.get_mut(gi);
-            if (!entry)
-                return;
-            entry->info.slot_index = si;
-            entry->info.global_index = gi;
-            entry->info.material = material;
-            entry->info.color_rgb = color;
-            entry->info.color_name = color_name;
-            entry->info.status = status;
-            entry->info.mapped_tool = tool;
-            entry->info.spoolman_id = spoolman_id;
-            entry->info.total_weight_g = 1000.0f;
-            entry->info.remaining_weight_g = remaining;
-            auto mat_info = filament::find_material(material);
-            if (mat_info) {
-                entry->info.nozzle_temp_min = mat_info->nozzle_min;
-                entry->info.nozzle_temp_max = mat_info->nozzle_max;
-                entry->info.bed_temp = mat_info->bed_temp;
-            }
-        };
-
-        // Unit 0: HTLF_1 — 4 lanes, MIXED topology (alphabetical: HTLF before Toolchanger)
-        // lane1→T0 direct, lane2→T2 direct, lane3→T1 hub, lane4→T3 hub
-        populate_slot(0, 0, "ABS", 0xFCFBFB, "White", SlotStatus::LOADED, 0, 39, 493.0f);
-        populate_slot(1, 1, "ABS", 0x0D2441, "Navy", SlotStatus::LOADED, 2, 4, 430.0f);
-        // Sparkle is a colorant, not a material — it belongs in color_name. No
-        // vendor ships an "ASA Sparkle" grade (the Sparkle lines are PLA), and the
-        // string did not resolve in the material database, so this slot silently
-        // carried a 0 °C bed and no nozzle range via the find_material() lookup below.
-        populate_slot(2, 2, "ASA", 0x0F274E, "Navy Sparkle", SlotStatus::AVAILABLE, 1, 28, 581.0f);
-        populate_slot(3, 3, "", 0x000000, "", SlotStatus::EMPTY, 3, -1, 0.0f);
-
-        // Unit 1: Toolchanger Tools — 3 lanes, PARALLEL
-        // extruder3→T4, extruder4→T5, extruder5→T6
-        populate_slot(4, 0, "PLA", 0xFFFFFF, "White", SlotStatus::LOADED, 4, 11, 30.0f);
-        populate_slot(5, 1, "", 0x000000, "", SlotStatus::EMPTY, 5, -1, 0.0f);
-        populate_slot(6, 2, "", 0x000000, "", SlotStatus::EMPTY, 6, -1, 0.0f);
-
-        // Tool mapping: 7 slots → tools T0-T6 (non-sequential per AFC map)
-        slots_.set_tool_map({0, 2, 1, 3, 4, 5, 6});
-
-        system_info_.units.clear();
-        {
-            AmsUnit u;
-            u.unit_index = 0;
-            u.name = "HTLF HTLF_1";
-            u.display_name = "HTLF_1";
-            u.slot_count = 4;
-            u.first_slot_global_index = 0;
-            u.connected = true;
-            u.has_toolhead_sensor = true;
-            u.has_slot_sensors = true;
-            u.has_hub_sensor = true;
-            u.hub_sensor_triggered = false;
-            u.topology = PathTopology::MIXED;
-            u.lane_is_hub_routed = {false, false, true, true};
-            BufferHealth health;
-            health.state = "Advancing";
-            health.motion = BufferMotion::Advancing;
-            health.fault_detection_enabled = false;
-            u.buffer_health = health;
-            system_info_.units.push_back(u);
-        }
-        {
-            AmsUnit u;
-            u.unit_index = 1;
-            u.name = "Toolchanger Tools";
-            u.display_name = "Tools";
-            u.slot_count = 3;
-            u.first_slot_global_index = 4;
-            u.connected = true;
-            u.has_toolhead_sensor = true;
-            u.has_slot_sensors = true;
-            u.has_hub_sensor = false;
-            u.topology = PathTopology::PARALLEL;
-            system_info_.units.push_back(u);
-        }
-
-        // Start with HTLF lane1 loaded (slot 0, tool T0)
-        system_info_.current_slot = 0;
-        system_info_.current_tool = 0;
-        system_info_.filament_loaded = true;
-        filament_segment_ = PathSegment::NOZZLE;
-
-        // AFC device sections and actions
-        mock_device_sections_ = helix::printer::afc_default_sections();
-        mock_device_actions_ = helix::printer::afc_default_actions();
-        helix::printer::afc_add_toolhead_calibration_action(mock_device_actions_);
-
-        spdlog::info("[AmsBackendMock] HTLF+Toolchanger mode: HTLF_1 (4, MIXED) + Tools (3, "
-                     "PARALLEL) = 7 slots");
-    } else {
-        htlf_toolchanger_mode_ = false;
-        unit_topologies_.clear();
-        system_info_.type = AmsType::HAPPY_HARE;
-        system_info_.type_name = "Happy Hare (Mock)";
-        system_info_.version = "2.7.0-mock";
-        topology_ = PathTopology::LINEAR;
-        spdlog::info("[AmsBackendMock] HTLF+Toolchanger mode disabled");
-    }
-}
-
-bool AmsBackendMock::is_htlf_toolchanger_mode() const {
-    std::lock_guard<std::mutex> lock(mutex_);
-    return htlf_toolchanger_mode_;
-}
-
-/// One lane of a mock AFC rig profile. `tool` is the AFC `map` alias (-1 = the lane
-/// is unmapped, which real rigs do have); `extruder` is the Klipper extruder the
-/// lane physically feeds, and is what collapses two units onto one nozzle.
-struct AfcMockLane {
-    const char* backend_name;
-    const char* material;
-    uint32_t color;
-    const char* color_name;
-    SlotStatus status;
-    int tool;
-    const char* extruder;
-    float remaining_g;
-};
-
-/// One unit of a mock AFC rig profile, over a contiguous run of its lanes.
-struct AfcMockUnit {
-    const char* name;
-    const char* display_name;
-    PathTopology topology;
-    bool has_hub_sensor;
-    bool hub_sensor_triggered;
-    int first_lane;
-    int lane_count;
-};
-
-namespace {
-
-// Lanes in on-screen unit order. Global slot index == index into this array.
-constexpr AfcMockLane kTortureLanes[] = {
-    // Box Turtle Turtle_1 -> e0 (lane2 deliberately unmapped)
-    {"lane1", "PLA", 0xD2C3C3, "Bone", SlotStatus::LOADED, 3, "e0", 612.0f},
-    {"lane2", "PLA", 0x0004FF, "Blue", SlotStatus::AVAILABLE, -1, "e0", 415.0f},
-    {"lane3", "PLA", 0x9000FF, "Violet", SlotStatus::AVAILABLE, 4, "e0", 780.0f},
-    {"lane4", "PLA", 0x0084FF, "Azure", SlotStatus::AVAILABLE, 5, "e0", 233.0f},
-    // Toolchanger Tools -> e1 / e2, direct (no hub)
-    {"e1", "PLA", 0x101010, "Black", SlotStatus::LOADED, 1, "e1", 500.0f},
-    {"e2", "PLA+", 0x2B2B2B, "Graphite", SlotStatus::LOADED, 2, "e2", 640.0f},
-    // ViViD Vivid_1 -> e3 (all empty, as on the captured rig)
-    {"lane5", "", 0x000000, "", SlotStatus::EMPTY, 6, "e3", 0.0f},
-    {"lane6", "", 0x000000, "", SlotStatus::EMPTY, 7, "e3", 0.0f},
-    {"lane7", "", 0x000000, "", SlotStatus::EMPTY, 8, "e3", 0.0f},
-    {"lane8", "", 0x000000, "", SlotStatus::EMPTY, 9, "e3", 0.0f},
-    // EMU EMU_1 -> e3 as well (lane9 unmapped, lane10 is the tooled lane)
-    {"lane9", "", 0x000000, "", SlotStatus::EMPTY, -1, "e3", 0.0f},
-    {"lane10", "PLA", 0xDD00FF, "Magenta", SlotStatus::LOADED, 11, "e3", 388.0f},
-    // Claymore HTLF_claymore_1 -> e0 as well
-    {"lane11", "", 0x000000, "", SlotStatus::EMPTY, 12, "e0", 0.0f},
-    {"lane12", "", 0x000000, "", SlotStatus::EMPTY, 13, "e0", 0.0f},
-    {"lane13", "", 0x000000, "", SlotStatus::EMPTY, 14, "e0", 0.0f},
-    {"lane14", "", 0x000000, "", SlotStatus::EMPTY, 15, "e0", 0.0f},
-};
-
-constexpr AfcMockUnit kTortureUnits[] = {
-    {"Box_Turtle Turtle_1", "Turtle 1", PathTopology::HUB, true, true, 0, 4},
-    {"Toolchanger Tools", "Tools", PathTopology::PARALLEL, false, false, 4, 2},
-    {"ViViD Vivid_1", "Vivid 1", PathTopology::HUB, true, false, 6, 4},
-    {"EMU EMU_1", "EMU 1", PathTopology::HUB, true, true, 10, 2},
-    {"Claymore HTLF_claymore_1", "HTLF Claymore 1", PathTopology::HUB, true, false, 12, 4},
-};
-
-// A StealthChanger-style AFC toolchanger: an ACE unit straight to T0-T3 and
-// four hub units on T4-T6, two of them sharing e6. The toolheads sit close
-// together along the bottom row, so the hub boxes above them compete for width.
-constexpr AfcMockLane kStealthLanes[] = {
-    {"lane1", "PLA", 0xE53935, "Red", SlotStatus::LOADED, 0, "extruder", 700.0f},
-    {"lane2", "PLA", 0x9E9E9E, "Gray", SlotStatus::AVAILABLE, 1, "extruder1", 610.0f},
-    {"lane3", "PETG", 0xF8BBD0, "Pink", SlotStatus::AVAILABLE, 2, "extruder2", 540.0f},
-    {"lane4", "PLA", 0x212121, "Black", SlotStatus::AVAILABLE, 3, "extruder3", 480.0f},
-    {"lane5", "PLA", 0x1E88E5, "Blue", SlotStatus::AVAILABLE, 4, "extruder4", 390.0f},
-    {"lane6", "", 0x000000, "", SlotStatus::EMPTY, 5, "extruder4", 0.0f},
-    {"lane7", "", 0x000000, "", SlotStatus::EMPTY, 6, "extruder4", 0.0f},
-    {"lane8", "", 0x000000, "", SlotStatus::EMPTY, 7, "extruder4", 0.0f},
-    {"lane9", "PLA", 0xF8BBD0, "Pink", SlotStatus::AVAILABLE, 8, "extruder5", 650.0f},
-    {"lane10", "PLA", 0xEF9A9A, "Salmon", SlotStatus::AVAILABLE, 9, "extruder5", 520.0f},
-    {"lane11", "", 0x000000, "", SlotStatus::EMPTY, 10, "extruder5", 0.0f},
-    {"lane12", "", 0x000000, "", SlotStatus::EMPTY, 11, "extruder5", 0.0f},
-    {"lane13", "PLA", 0x43A047, "Green", SlotStatus::AVAILABLE, 12, "extruder6", 300.0f},
-    {"lane14", "", 0x000000, "", SlotStatus::EMPTY, 13, "extruder6", 0.0f},
-    {"lane15", "", 0x000000, "", SlotStatus::EMPTY, 14, "extruder6", 0.0f},
-    {"lane16", "", 0x000000, "", SlotStatus::EMPTY, 15, "extruder6", 0.0f},
-    {"lane17", "PLA", 0xFDD835, "Yellow", SlotStatus::AVAILABLE, 16, "extruder6", 280.0f},
-    {"lane18", "", 0x000000, "", SlotStatus::EMPTY, 17, "extruder6", 0.0f},
-};
-
-constexpr AfcMockUnit kStealthUnits[] = {
-    {"Ace Ace2_1", "Ace2 1", PathTopology::PARALLEL, false, false, 0, 4},
-    {"OpenAMS AMS_1", "AMS 1", PathTopology::HUB, true, false, 4, 4},
-    {"Box_Turtle Turtle_1", "Turtle 1", PathTopology::HUB, true, true, 8, 4},
-    {"Bambu Bambu_1", "Bambu 1", PathTopology::HUB, true, false, 12, 4},
-    {"Bambu Bambu_2", "Bambu 2", PathTopology::HUB, true, false, 16, 2},
-};
-
-} // namespace
-
-void AmsBackendMock::set_torture_mode(bool enabled) {
-    std::lock_guard<std::mutex> lock(mutex_);
-    torture_mode_ = enabled;
-    if (enabled) {
-        // Turtle lane1 is the loaded lane, so the active path runs from the
-        // leftmost unit to a nozzle the rightmost unit also feeds.
-        apply_afc_profile_locked(kTortureLanes, static_cast<int>(std::size(kTortureLanes)),
-                                 kTortureUnits, static_cast<int>(std::size(kTortureUnits)),
-                                 "AFC (Mock Torture)", 3);
-        return;
-    }
-    disable_afc_profile_locked();
-}
-
-void AmsBackendMock::set_stealth_mode(bool enabled) {
-    std::lock_guard<std::mutex> lock(mutex_);
-    torture_mode_ = enabled;
-    if (enabled) {
-        apply_afc_profile_locked(kStealthLanes, static_cast<int>(std::size(kStealthLanes)),
-                                 kStealthUnits, static_cast<int>(std::size(kStealthUnits)),
-                                 "AFC (Mock Stealth)", 0);
-        return;
-    }
-    disable_afc_profile_locked();
-}
-
-void AmsBackendMock::disable_afc_profile_locked() {
-    afc_mode_ = false;
-    unit_topologies_.clear();
-    system_info_.type = AmsType::HAPPY_HARE;
-    system_info_.type_name = "Happy Hare (Mock)";
-    system_info_.version = "2.7.0-mock";
-    topology_ = PathTopology::LINEAR;
-    spdlog::info("[AmsBackendMock] AFC profile disabled");
-}
-
-void AmsBackendMock::apply_afc_profile_locked(const AfcMockLane* lanes, int lane_count,
-                                              const AfcMockUnit* units, int unit_count,
-                                              const char* type_name, int current_tool) {
-    // Disable conflicting modes. afc_mode_ stays ON: this profile IS an AFC rig,
-    // and the AFC capability overrides read that flag (see the header note).
-    afc_mode_ = true;
-    tool_changer_mode_ = false;
-    multi_unit_mode_ = false;
-    mixed_topology_mode_ = false;
-    vivid_mixed_mode_ = false;
-    ifs_mode_ = false;
-    htlf_toolchanger_mode_ = false;
-    snapmaker_mode_ = false;
-
-    system_info_.type = AmsType::AFC;
-    system_info_.type_name = type_name;
-    system_info_.version = "1.2.4-mock";
-    system_info_.total_slots = lane_count;
-
-    auto afc_caps = helix::printer::afc_default_capabilities();
-    system_info_.endless_spool_enabled = afc_caps.supports_endless_spool;
-    endless_spool_supported_ = afc_caps.supports_endless_spool;
-    endless_spool_editable_ = afc_caps.supports_endless_spool;
-    system_info_.supports_bypass = afc_caps.supports_bypass;
-    system_info_.supports_purge = afc_caps.supports_purge;
-    system_info_.tip_method = afc_caps.tip_method;
-    system_info_.has_hardware_bypass_sensor = false;
-    topology_ = PathTopology::HUB;
-
-    unit_topologies_.clear();
-    std::vector<std::pair<std::string, std::vector<std::string>>> registry_units;
-    for (const AfcMockUnit* up = units; up != units + unit_count; ++up) {
-        const AfcMockUnit& u = *up;
-        unit_topologies_.push_back(u.topology);
-        std::vector<std::string> lane_names;
-        for (int i = 0; i < u.lane_count; ++i) {
-            lane_names.emplace_back(lanes[u.first_lane + i].backend_name);
-        }
-        registry_units.emplace_back(u.name, std::move(lane_names));
-    }
-
-    slots_.clear();
-    slots_.initialize_units(registry_units);
-
-    for (const AfcMockUnit* up = units; up != units + unit_count; ++up) {
-        const AfcMockUnit& u = *up;
-        for (int s = 0; s < u.lane_count; ++s) {
-            const int gi = u.first_lane + s;
-            auto* entry = slots_.get_mut(gi);
-            if (!entry)
-                continue;
-            const auto& lane = lanes[gi];
-            entry->info.global_index = gi;
-            entry->info.slot_index = s;
-            entry->info.material = lane.material;
-            entry->info.color_rgb = lane.color;
-            entry->info.color_name = lane.color_name;
-            entry->info.status = lane.status;
-            entry->info.extruder_name = lane.extruder;
-            entry->info.total_weight_g = 1000.0f;
-            entry->info.remaining_weight_g = lane.remaining_g;
-            if (auto mat_info = filament::find_material(lane.material)) {
-                entry->info.nozzle_temp_min = mat_info->nozzle_min;
-                entry->info.nozzle_temp_max = mat_info->nozzle_max;
-                entry->info.bed_temp = mat_info->bed_temp;
-            }
-        }
-    }
-
-    // Forward map: tool number -> global slot. A profile's aliases need not be
-    // dense or unit-ordered; unmapped lanes carry tool -1.
-    int highest_tool = -1;
-    for (const AfcMockLane* lp = lanes; lp != lanes + lane_count; ++lp) {
-        const AfcMockLane& lane = *lp;
-        highest_tool = std::max(highest_tool, lane.tool);
-    }
-    std::vector<int> tool_map(static_cast<size_t>(highest_tool + 1), -1);
-    for (int gi = 0; gi < lane_count; ++gi) {
-        if (lanes[gi].tool >= 0) {
-            tool_map[static_cast<size_t>(lanes[gi].tool)] = gi;
-        }
-    }
-    slots_.set_tool_map(tool_map);
-
-    system_info_.units.clear();
-    for (int ui = 0; ui < unit_count; ++ui) {
-        const AfcMockUnit& t = units[ui];
-        AmsUnit u;
-        u.unit_index = ui;
-        u.name = t.name;
-        u.display_name = t.display_name;
-        u.slot_count = t.lane_count;
-        u.first_slot_global_index = t.first_lane;
-        u.connected = true;
-        u.firmware_version = "1.2.4-mock";
-        u.has_toolhead_sensor = true;
-        u.has_slot_sensors = true;
-        u.has_hub_sensor = t.has_hub_sensor;
-        u.hub_sensor_triggered = t.hub_sensor_triggered;
-        u.topology = t.topology;
-        // hub_tool_label stays -1: the shared-nozzle merge is meant to run off
-        // SlotInfo::extruder_name here, which is the path a real AFC rig takes.
-        system_info_.units.push_back(u);
-    }
-
-    // Slot 0 is the loaded lane.
-    system_info_.current_slot = 0;
-    system_info_.current_tool = current_tool;
-    system_info_.filament_loaded = true;
-    filament_segment_ = PathSegment::NOZZLE;
-
-    mock_device_sections_ = helix::printer::afc_default_sections();
-    mock_device_actions_ = helix::printer::afc_default_actions();
-    helix::printer::afc_add_toolhead_calibration_action(mock_device_actions_);
-
-    spdlog::info("[AmsBackendMock] AFC profile '{}': {} units / {} lanes", type_name, unit_count,
-                 lane_count);
-}
-
-PathTopology AmsBackendMock::get_unit_topology(int unit_index) const {
-    std::lock_guard<std::mutex> lock(mutex_);
-    if (unit_index >= 0 && unit_index < static_cast<int>(unit_topologies_.size())) {
-        return unit_topologies_[unit_index];
-    }
-    return topology_; // Fallback to system-wide topology
 }
 
 bool AmsBackendMock::slot_has_prep_sensor(int slot_index) const {
     std::lock_guard<std::mutex> lock(mutex_);
-    // Every persona's lanes carry an entry sensor except a tool changer's.
-    return system_info_.type != AmsType::TOOL_CHANGER && slots_.is_valid_index(slot_index);
+    // Every persona's lanes carry an entry sensor.
+    return slots_.is_valid_index(slot_index);
 }
 
 void AmsBackendMock::set_slot_at_feeder(int slot_index) {
     std::lock_guard<std::mutex> lock(mutex_);
     slot_at_feeder_ = slot_index;
-}
-
-bool AmsBackendMock::slot_has_load_sensor(int slot_index) const {
-    std::lock_guard<std::mutex> lock(mutex_);
-    // An AFC-mode mock publishes AFC's per-lane load sensors
-    return afc_mode_ && slots_.is_valid_index(slot_index);
 }
 
 int AmsBackendMock::effective_dryer_speed_x() const {
@@ -3840,10 +2307,6 @@ void AmsBackendMock::finalize_unload_state(AmsAction then, const std::string& th
     }
     system_info_.filament_loaded = false;
     system_info_.current_slot = -1;
-    if (park_pending_) {
-        system_info_.current_tool = -1;
-        park_pending_ = false;
-    }
     filament_segment_ = PathSegment::NONE;
     // A cancel that landed mid-unload has already set IDLE; handing over to the
     // next phase would bring the operation back to life.
@@ -3937,7 +2400,6 @@ void AmsBackendMock::execute_tool_change_operation(int target_slot,
         return;
     emit_event(EVENT_STATE_CHANGED);
 
-    // SELECTING only in realistic mode.
     if (realistic_mode_) {
         spdlog::debug("[AmsBackendMock] Tool change phase: SELECTING slot {}", target_slot);
         if (!interruptible_sleep(get_effective_delay_ms(kSelectingBaseMs, kSelectingVariance)))
@@ -3950,7 +2412,6 @@ void AmsBackendMock::execute_tool_change_operation(int target_slot,
 }
 
 void AmsBackendMock::schedule_recovery_sequence() {
-    // Wait for any previous operation to complete first
     wait_for_operation_thread();
 
     shutdown_requested_ = false;
@@ -3979,7 +2440,7 @@ void AmsBackendMock::schedule_recovery_sequence() {
             std::lock_guard<std::mutex> lock(mutex_);
             system_info_.action = AmsAction::IDLE;
             system_info_.operation_detail.clear();
-            error_segment_ = PathSegment::NONE; // Clear error location
+            error_segment_ = PathSegment::NONE;
         }
         emit_event(EVENT_STATE_CHANGED);
         spdlog::info("[AmsBackendMock] Recovery complete (realistic mode)");
@@ -4000,7 +2461,6 @@ void AmsBackendMock::emit_event(const std::string& event, const std::string& dat
 
 void AmsBackendMock::schedule_completion(AmsAction action, const std::string& complete_event,
                                          int slot_index) {
-    // Wait for any previous operation to complete first
     wait_for_operation_thread();
 
     shutdown_requested_ = false;
@@ -4012,7 +2472,6 @@ void AmsBackendMock::schedule_completion(AmsAction action, const std::string& co
     // Check if this is a tool change (complete_event signals intent)
     bool is_tool_change = (complete_event == kEventToolChanged);
 
-    // Simulate operation delay in background thread with path segment progression
     operation_thread_ =
         helix::make_thread([this, action, complete_event, slot_index, is_tool_change]() {
             // Helper lambda for interruptible sleep (returns false if cancelled/shutdown)
@@ -4040,7 +2499,6 @@ void AmsBackendMock::schedule_completion(AmsAction action, const std::string& co
                 // Use phase executor (handles both realistic and simple modes)
                 execute_unload_operation(interruptible_sleep);
             } else {
-                // For other actions, just wait and complete
                 if (!interruptible_sleep(get_effective_delay_ms(operation_delay_ms_)))
                     return;
                 {
@@ -4058,9 +2516,7 @@ void AmsBackendMock::schedule_completion(AmsAction action, const std::string& co
         });
 }
 
-// ============================================================================
 // Endless spool implementation
-// ============================================================================
 
 helix::printer::EndlessSpoolCapabilities AmsBackendMock::get_endless_spool_capabilities() const {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -4095,15 +2551,10 @@ AmsError AmsBackendMock::apply_endless_spool_backup(int slot_index, int backup_s
     return AmsErrorHelper::success();
 }
 
-// ============================================================================
 // Tool mapping implementation
-// ============================================================================
 
 AmsBackendMock::RemapStrategy AmsBackendMock::get_remap_strategy() const {
     std::lock_guard<std::mutex> lock(mutex_);
-    if (snapmaker_mode_) {
-        return RemapStrategy::PrePrintSend;
-    }
     return remap_strategy_;
 }
 
@@ -4113,71 +2564,8 @@ bool AmsBackendMock::remap_ready() const {
 }
 
 bool AmsBackendMock::owns_tool_mapping_table() const {
-    std::lock_guard<std::mutex> lock(mutex_);
-    // The U1 owns none — its extruders are independent. Every other mode stands
-    // in for a backend that does, including the tool changer, whose table is
-    // identity but real and rewritten by ASSIGN_TOOL.
-    return !snapmaker_mode_;
-}
-
-HeadFilamentOps AmsBackendMock::head_filament_ops(int head) const {
-    bool changer = false;
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        changer = system_info_.type == AmsType::TOOL_CHANGER;
-    }
-    // The mock tool changer has no firmware feed, so it answers as
-    // AmsBackendToolChanger does without one.
-    if (changer) {
-        return AmsBackendToolChanger::head_ops_for(/*feeds_head=*/false, /*cut_to_unload=*/false);
-    }
-    return AmsBackend::head_filament_ops(head);
-}
-
-int AmsBackendMock::filament_head_count() const {
-    std::lock_guard<std::mutex> lock(mutex_);
-    return is_tool_changer(system_info_.type) ? system_info_.total_slots : 1;
-}
-
-std::optional<int> AmsBackendMock::head_for_slot(int slot) const {
-    std::lock_guard<std::mutex> lock(mutex_);
-    if (slot < 0 || slot >= system_info_.total_slots) {
-        return std::nullopt;
-    }
-    return is_tool_changer(system_info_.type) ? slot : 0;
-}
-
-std::optional<int> AmsBackendMock::head_source_slot(int head, const AmsSystemInfo& info) const {
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        if (is_tool_changer(system_info_.type)) {
-            if (head < 0 || head >= system_info_.total_slots) {
-                return std::nullopt;
-            }
-            return head;
-        }
-    }
-    return AmsBackend::head_source_slot(head, info);
-}
-
-std::optional<bool> AmsBackendMock::head_has_filament(int head) const {
-    bool per_tool = false;
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        per_tool = is_tool_changer(system_info_.type);
-        if (per_tool && (head < 0 || head >= system_info_.total_slots)) {
-            return std::nullopt;
-        }
-    }
-    if (per_tool) {
-        return can_unload_from_toolhead(head);
-    }
-    return AmsBackend::head_has_filament(head);
-}
-
-int AmsBackendMock::max_heads_per_filament_op() const {
-    std::lock_guard<std::mutex> lock(mutex_);
-    return snapmaker_mode_ ? system_info_.total_slots : 1;
+    // Every mode stands in for a lane-multiplexing backend, which owns one.
+    return true;
 }
 
 void AmsBackendMock::set_remap_strategy(RemapStrategy strategy) {
@@ -4200,94 +2588,14 @@ void AmsBackendMock::set_remap_ready(bool ready) {
     remap_ready_ = ready;
 }
 
-std::string AmsBackendMock::build_preprint_gcode(const std::set<int>& tools_used,
-                                                 const std::map<int, int>& remap) const {
-    bool snapmaker = false;
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        snapmaker = snapmaker_mode_;
-    }
-    if (!snapmaker) {
-        return "";
-    }
-#if HELIX_HAS_SNAPMAKER
-    // The real builder, not a re-implementation of it: the mock exists to
-    // rehearse what the printer will be sent, so a divergence here would be a
-    // test rig teaching the wrong command format.
-    return AmsBackendSnapmaker::preprint_gcode(tools_used, remap);
-#else
-    return ""; // Unreachable: set_snapmaker_mode() refuses the mode when gated out.
-#endif
-}
-
 std::vector<int> AmsBackendMock::get_tool_mapping() const {
     std::lock_guard<std::mutex> lock(mutex_);
-
-    // Tool changers don't support tool mapping (tools ARE slots)
-    if (tool_changer_mode_) {
-        return {};
-    }
-
-    if (snapmaker_mode_) {
-#if HELIX_HAS_SNAPMAKER
-        // The real gate, not a re-implementation of it — same reason
-        // build_preprint_gcode() delegates to the real builder. Without it the
-        // mock published the attachment map as this print's routing, and
-        // FilamentMapper::effective_routing() believes any non-empty answer.
-        return AmsBackendSnapmaker::task_routing(snapmaker_extruders_used_,
-                                                 snapmaker_extruder_map_);
-#else
-        return {}; // Unreachable: set_snapmaker_mode() refuses the mode when gated out.
-#endif
-    }
-
     return slots_.build_system_info().tool_to_slot_map;
 }
 
-helix::FirmwareRouting AmsBackendMock::firmware_default_routing() const {
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        if (snapmaker_mode_) {
-#if HELIX_HAS_SNAPMAKER
-            return AmsBackendSnapmaker::default_routing();
-#endif
-            // Unreachable: set_snapmaker_mode() refuses the mode when the backend
-            // is compiled out, so fall through to the base answer.
-        }
-    }
-    // The base reads get_tool_mapping(), which takes mutex_ itself.
-    return AmsBackend::firmware_default_routing();
-}
-
-void AmsBackendMock::set_snapmaker_print_task(std::vector<int> routing) {
-    std::lock_guard<std::mutex> lock(mutex_);
-    set_snapmaker_task_locked(std::move(routing));
-}
-
-void AmsBackendMock::set_snapmaker_task_locked(std::vector<int> routing) {
-    snapmaker_extruder_map_ = std::move(routing);
-    snapmaker_extruders_used_.assign(
-        static_cast<size_t>(system_info_.total_slots > 0 ? system_info_.total_slots : 0), false);
-    for (int head : snapmaker_extruder_map_) {
-        if (head >= 0 && head < static_cast<int>(snapmaker_extruders_used_.size())) {
-            snapmaker_extruders_used_[static_cast<size_t>(head)] = true;
-        }
-    }
-    if (snapmaker_extruder_map_.empty()) {
-        spdlog::debug("[AmsBackendMock] Snapmaker print task cleared - no routing published");
-    } else {
-        spdlog::info("[AmsBackendMock] Snapmaker print task: {} tool(s) routed",
-                     snapmaker_extruder_map_.size());
-    }
-}
-
-// ============================================================================
 // Factory method implementations (in ams_backend.cpp, but included here for mock)
-// ============================================================================
 
-// ============================================================================
 // Device actions implementation
-// ============================================================================
 
 std::vector<helix::printer::DeviceSection> AmsBackendMock::get_device_sections() const {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -4338,7 +2646,6 @@ AmsError AmsBackendMock::execute_device_action(const std::string& action_id,
         return AmsErrorHelper::success();
     }
 
-    // Find the action to verify it exists
     for (const auto& action : mock_device_actions_) {
         if (action.id == action_id) {
             if (!action.enabled) {
@@ -4425,9 +2732,7 @@ void AmsBackendMock::set_initial_state_scenario(const std::string& scenario) {
     spdlog::debug("[AMS Mock] Initial state scenario set to '{}'", scenario);
 }
 
-// ============================================================================
 // Factory method implementations (in ams_backend.cpp, but included here for mock)
-// ============================================================================
 
 std::unique_ptr<AmsBackend> AmsBackend::create_mock(int slot_count) {
     return std::make_unique<AmsBackendMock>(slot_count);

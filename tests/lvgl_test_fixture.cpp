@@ -5,9 +5,12 @@
 
 #include "ui_test_utils.h"
 
+#include "core/subject.h"
 #include "core/update_queue.h"
+#include "panel_widget_manager.h"
 #include "refresh_period_hold.h"
 #include "screen_hide_hold.h"
+#include "test_helpers/pending_object_deletes.h"
 #include "test_helpers/refresh_period_hold_test_access.h"
 #include "test_helpers/screen_hide_hold_test_access.h"
 #include "theme_manager.h"
@@ -100,11 +103,27 @@ void LVGLTestFixture::reclaim_display() {
     if (lv_display_get_default() != s_display) {
         lv_display_set_default(s_display);
     }
-    // A subject can go stale with the pixels untouched - a scope that
-    // republished from moved geometry and restored only the pixels, or a
-    // direct subject write (tests/test_helpers/scoped_breakpoint.h). One
-    // subject read is cheap; disagreeing with the display-derived tier
-    // means the derived state needs the repaint.
+    // The app publishes the theme's subjects at startup and widgets bind them
+    // unasked, so a case must find them live even when nothing in this process
+    // has run theme_manager_init() yet.
+    if (!helix::subject_is_live(theme_manager_get_breakpoint_subject()) ||
+        !helix::subject_is_live(theme_manager_get_changed_subject())) {
+        helix::theme_manager_init_subjects(s_display);
+        return;
+    }
+    // A scope that resized the display, refreshed the layout and then restored
+    // only the pixels (ScopedResolution under ScopedLayoutClass) leaves the
+    // tokens resolved for its size even when the tier is the same.
+    int32_t resolved_w = 0;
+    int32_t resolved_h = 0;
+    if (theme_manager_layout_resolution(&resolved_w, &resolved_h) &&
+        (resolved_w != kTestDisplayWidth || resolved_h != kTestDisplayHeight)) {
+        geometry_moved = true;
+    }
+    // A subject can go stale with the pixels untouched - a direct subject
+    // write (tests/test_helpers/scoped_breakpoint.h). One subject read is
+    // cheap; disagreeing with the display-derived tier means the derived
+    // state needs the repaint.
     if (!geometry_moved) {
         lv_subject_t* const bp = theme_manager_get_breakpoint_subject();
         if (bp == nullptr || bp->type != LV_SUBJECT_TYPE_INT) {
@@ -124,6 +143,12 @@ LVGLTestFixture::LVGLTestFixture() : m_test_screen(nullptr) {
     // test that wants a different display for its own body scopes that
     // inside the body (ScopedResolution, or its own display).
     reclaim_display();
+    // The idle clock is process-wide virtual time: a case that advanced the
+    // tick would otherwise hand the next one a display idle for seconds, which
+    // the first sleep check takes straight to sleep.
+    if (s_display != nullptr) {
+        lv_display_trigger_activity(s_display);
+    }
 
     // Initialize update queue once (static guard) - CRITICAL for helix::ui::queue_update()
     // Per L053/L054: Tests using UpdateQueue need proper lifecycle
@@ -157,6 +182,12 @@ LVGLTestFixture::~LVGLTestFixture() {
     // deleted_cb, never exec_cb or ready_cb, so it cannot itself touch a dead var.
     lv_anim_delete_all();
 
+    // The theme is process-wide. A case that flipped the mode, replaced the
+    // theme, turned glass on or left a preview showing, and ended before putting
+    // it back, would hand all of that to the next case. Back to the baseline
+    // here, while this case's queue and screen still exist.
+    helix::test::restore_theme();
+
     // The shared screen hold is process-wide. A test that fails between acquire and
     // release would leave it held, so the next test's first acquire would not hide
     // its screen. Reset it while the screen it may have hidden still exists.
@@ -177,6 +208,14 @@ LVGLTestFixture::~LVGLTestFixture() {
         lv_obj_delete(m_test_screen);
         m_test_screen = nullptr;
     }
+
+    // The XML engine parks the branch a rebuilt <if> or <repeat> replaces on the
+    // top layer and frees it on the next LVGL tick, which nothing here runs.
+    // Left alone, every rebuild of every case stays for the rest of the process,
+    // and every later layout, refresh and subject change walks them all. Free
+    // them before the last drain, so whatever their delete handlers queue still
+    // lands.
+    helix::test::run_pending_object_deletes();
 
     // Per L053/L054: Drain pending callbacks before shutdown
     helix::ui::UpdateQueue::instance().drain();
@@ -279,4 +318,8 @@ bool LVGLTestFixture::advance_until(const std::function<bool()>& condition, uint
                  "condition holding",
                  budget_ms);
     return false;
+}
+
+void helix::test::init_panel_widget_subjects() {
+    helix::PanelWidgetManager::instance().init_widget_subjects();
 }

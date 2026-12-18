@@ -82,6 +82,10 @@ class UpdatesSettingsOverlay : public OverlayBase {
     ObserverGuard download_status_observer_;
 };
 
+/// What picking automatic-updates option @p mode on the Updates page does. The
+/// caller bounds it to the row's list (no Install overnight where it is not offered).
+void apply_auto_update_mode(int mode);
+
 inline UpdatesSettingsOverlay& get_updates_settings_overlay() {
     return lazy_global<UpdatesSettingsOverlay>("UpdatesSettingsOverlay");
 }

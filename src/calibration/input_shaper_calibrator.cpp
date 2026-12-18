@@ -23,9 +23,7 @@
 namespace helix {
 namespace calibration {
 
-// ============================================================================
 // Constructors
-// ============================================================================
 
 InputShaperCalibrator::InputShaperCalibrator() : api_(nullptr) {
     spdlog::debug("[InputShaperCalibrator] Created without API (test mode)");
@@ -87,6 +85,7 @@ std::string InputShaperCalibrator::homing_error_message(const MoonrakerError& er
 
 void InputShaperCalibrator::check_accelerometer(AccelCheckCallback on_complete,
                                                 ErrorCallback on_error) {
+    last_error_cause_.clear();
     if (!api_) {
         spdlog::warn("[InputShaperCalibrator] check_accelerometer called without API");
         if (on_error) {
@@ -102,36 +101,43 @@ void InputShaperCalibrator::check_accelerometer(AccelCheckCallback on_complete,
     ensure_homed_then(
         api_, *lifetime_,
         [this, on_complete, on_error]() {
+            // Answered on the WebSocket thread: both outcomes run on the main thread,
+            // and not at all once this calibrator is gone.
             api_->advanced().measure_axes_noise(
-                [this, on_complete](float noise_level) {
-                    results_.noise_level = noise_level;
-                    state_ = State::IDLE;
+                lifetime_->bg_cb("InputShaperCalibrator::noise_done",
+                                 [this, on_complete](float noise_level) {
+                                     results_.noise_level = noise_level;
+                                     state_ = State::IDLE;
 
-                    spdlog::info(
-                        "[InputShaperCalibrator] Accelerometer check complete, noise={:.4f}",
-                        noise_level);
+                                     spdlog::info("[InputShaperCalibrator] Accelerometer check "
+                                                  "complete, noise={:.4f}",
+                                                  noise_level);
 
-                    if (on_complete) {
-                        on_complete(noise_level);
-                    }
-                },
-                [this, on_error](const MoonrakerError& err) {
-                    state_ = State::IDLE;
+                                     if (on_complete) {
+                                         on_complete(noise_level);
+                                     }
+                                 }),
+                lifetime_->bg_cb(
+                    "InputShaperCalibrator::noise_failed",
+                    [this, on_error](const MoonrakerError& err) {
+                        state_ = State::IDLE;
+                        last_error_cause_ = err.message;
 
-                    spdlog::error("[InputShaperCalibrator] Accelerometer check failed: {}",
-                                  err.message);
+                        spdlog::error("[InputShaperCalibrator] Accelerometer check failed: {}",
+                                      err.message);
 
-                    if (on_error) {
-                        std::string halt = firmware_halt_message(err);
-                        on_error(!halt.empty()
-                                     ? halt
-                                     : MoonrakerError::extract_friendly_message(err.message));
-                    }
-                });
+                        if (on_error) {
+                            std::string halt = firmware_halt_message(err);
+                            on_error(!halt.empty()
+                                         ? halt
+                                         : MoonrakerError::extract_friendly_message(err.message));
+                        }
+                    }));
         },
         [this, on_error](const MoonrakerError& err) {
             std::string msg = homing_error_message(err);
             state_ = State::IDLE;
+            last_error_cause_ = err.message;
             if (on_error) {
                 on_error(msg);
             }
@@ -140,6 +146,7 @@ void InputShaperCalibrator::check_accelerometer(AccelCheckCallback on_complete,
 
 void InputShaperCalibrator::run_calibration(char axis, ProgressCallback on_progress,
                                             ResultCallback on_complete, ErrorCallback on_error) {
+    last_error_cause_.clear();
     char normalized_axis = static_cast<char>(std::toupper(static_cast<unsigned char>(axis)));
 
     if (normalized_axis != 'X' && normalized_axis != 'Y') {
@@ -183,47 +190,90 @@ void InputShaperCalibrator::run_calibration(char axis, ProgressCallback on_progr
                 }
             };
 
+            // The collector answers on the WebSocket thread, and the owner can rebuild
+            // this calibrator while the printer is still sweeping: both outcomes run on
+            // the main thread, and not at all once this calibrator is gone.
             api_->advanced().start_resonance_test(
                 normalized_axis, api_progress,
-                [this, normalized_axis, on_complete](const InputShaperResult& result) {
-                    if (normalized_axis == 'X') {
-                        results_.x_result = result;
-                    } else {
-                        results_.y_result = result;
-                    }
+                lifetime_->bg_cb(
+                    "InputShaperCalibrator::resonance_done",
+                    [this, normalized_axis, on_complete](const InputShaperResult& result) {
+                        if (normalized_axis == 'X') {
+                            results_.x_result = result;
+                        } else {
+                            results_.y_result = result;
+                        }
 
-                    if (results_.is_complete()) {
-                        state_ = State::READY;
-                        spdlog::info("[InputShaperCalibrator] Both axes calibrated, state=READY");
-                    } else {
-                        state_ = State::IDLE;
-                        spdlog::info(
-                            "[InputShaperCalibrator] Axis {} complete, awaiting other axis",
-                            normalized_axis);
-                    }
+                        if (results_.is_complete()) {
+                            state_ = State::READY;
+                            spdlog::info(
+                                "[InputShaperCalibrator] Both axes calibrated, state=READY");
+                        } else {
+                            state_ = State::IDLE;
+                            spdlog::info(
+                                "[InputShaperCalibrator] Axis {} complete, awaiting other axis",
+                                normalized_axis);
+                        }
 
-                    if (on_complete) {
-                        on_complete(result);
-                    }
-                },
-                [this, on_error](const MoonrakerError& err) {
-                    state_ = State::IDLE;
-                    spdlog::error("[InputShaperCalibrator] Calibration failed: {}", err.message);
-                    if (on_error) {
-                        std::string halt = firmware_halt_message(err);
-                        on_error(!halt.empty()
-                                     ? halt
-                                     : MoonrakerError::extract_friendly_message(err.message));
-                    }
-                });
+                        if (on_complete) {
+                            on_complete(result);
+                        }
+                    }),
+                lifetime_->bg_cb("InputShaperCalibrator::resonance_failed",
+                                 [this, on_error](const MoonrakerError& err) {
+                                     state_ = State::IDLE;
+                                     last_error_cause_ = err.message;
+                                     spdlog::error("[InputShaperCalibrator] Calibration failed: {}",
+                                                   err.message);
+                                     if (on_error) {
+                                         std::string halt = firmware_halt_message(err);
+                                         on_error(!halt.empty()
+                                                      ? halt
+                                                      : MoonrakerError::extract_friendly_message(
+                                                            err.message));
+                                     }
+                                 }));
         },
         [this, on_error](const MoonrakerError& err) {
             std::string msg = homing_error_message(err);
             state_ = State::IDLE;
+            last_error_cause_ = err.message;
             if (on_error) {
                 on_error(msg);
             }
         });
+}
+
+void InputShaperCalibrator::run_both_axes(AxisProgressCallback on_progress,
+                                          BothAxesCallback on_complete, ErrorCallback on_error) {
+    results_ = {};
+    auto progress_for = [on_progress](char axis) {
+        return [on_progress, axis](int percent, ShaperCalibrationPhase phase, float freq_hz) {
+            if (on_progress) {
+                on_progress(axis, percent, phase, freq_hz);
+            }
+        };
+    };
+    // Each next axis starts on the main thread, and not at all once this
+    // calibrator is gone.
+    auto run_y = lifetime_->bg_cb("InputShaperCalibrator::run_y",
+                                  [this, progress_for, on_complete, on_error]() {
+                                      run_calibration(
+                                          'Y', progress_for('Y'),
+                                          [this, on_complete](const InputShaperResult&) {
+                                              if (on_complete) {
+                                                  on_complete(results_);
+                                              }
+                                          },
+                                          on_error);
+                                  });
+    auto run_x = lifetime_->bg_cb(
+        "InputShaperCalibrator::run_x", [this, progress_for, run_y, on_error]() mutable {
+            run_calibration(
+                'X', progress_for('X'), [run_y](const InputShaperResult&) mutable { run_y(); },
+                on_error);
+        });
+    check_accelerometer([run_x](float) mutable { run_x(); }, on_error);
 }
 
 void InputShaperCalibrator::emergency_abort() {

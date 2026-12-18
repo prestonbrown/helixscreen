@@ -25,9 +25,7 @@ using helix::OverlayClass;
 using helix::PanelId;
 using helix::resolve_overlay_is_destination;
 
-// ============================================================================
 // Explicit promotion
-// ============================================================================
 
 TEST_CASE("Explicit destination wins over any parent", "[overlay][width][1178]") {
     // AMS and Print Status are promoted at their push sites: they are places
@@ -44,9 +42,7 @@ TEST_CASE("Explicit destination wins over any parent", "[overlay][width][1178]")
     }
 }
 
-// ============================================================================
 // Inheritance from the overlay beneath
-// ============================================================================
 
 TEST_CASE("Inherit takes the class of the overlay beneath it", "[overlay][width][1178]") {
     SECTION("parent is a destination — Settings > Appearance > Theme Editor") {
@@ -72,9 +68,7 @@ TEST_CASE("Inherit takes the class of the overlay beneath it", "[overlay][width]
     }
 }
 
-// ============================================================================
 // Inheritance from the nav root (first overlay on the stack)
-// ============================================================================
 
 TEST_CASE("First overlay inherits from the nav root", "[overlay][width][1178]") {
     SECTION("Settings root — Settings > Network") {
@@ -94,9 +88,7 @@ TEST_CASE("First overlay inherits from the nav root", "[overlay][width][1178]") 
     }
 }
 
-// ============================================================================
 // Which nav roots are destinations
-// ============================================================================
 
 TEST_CASE("Settings is the only destination nav root", "[overlay][width][1178]") {
     CHECK(helix::nav_root_is_destination(PanelId::Settings));
@@ -108,9 +100,7 @@ TEST_CASE("Settings is the only destination nav root", "[overlay][width][1178]")
     CHECK_FALSE(helix::nav_root_is_destination(PanelId::Advanced));
 }
 
-// ============================================================================
 // The multi-entry case — the reason resolution happens at push time
-// ============================================================================
 
 TEST_CASE("The same overlay resolves differently per entry point", "[overlay][width][1178]") {
     // fan_control_overlay is reachable from Controls (transient) and from

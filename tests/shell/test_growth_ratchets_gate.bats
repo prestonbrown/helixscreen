@@ -2,10 +2,11 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 # Meta-tests for scripts/check_growth_ratchets.py (prestonbrown/helixscreen#1945):
-# from its fork point a branch may not grow a C++ file past the size cap, add a
-# global accessor call inside a class that already receives that dependency, or
-# add a static active-instance pointer. Each ratchet is proven to fail on the
-# shape it guards and to stay quiet on the idioms beside it.
+# from its fork point a branch may not add a global accessor call inside a class
+# that already receives that dependency, or add a static active-instance pointer,
+# and a branch that grows a C++ file past the size cap is warned (exit 3,
+# ratchet.WARN_EXIT). Each ratchet is proven to report the shape it guards and to
+# stay quiet on the idioms beside it.
 
 load helpers
 
@@ -69,9 +70,10 @@ ratchets() {
     run python3 "$GATE" --root "$REPO" --base "$BASE"
 }
 
-# Inserts $2 as the first line of the body of the function whose header starts with $1.
-inject() {
-    python3 - "$REPO/src/ui/panel.cpp" "$1" "$2" <<'EOF'
+# inject_in <file> <header> <line>: $3 as the first line of the body of the
+# function in <file> whose header starts with $2.
+inject_in() {
+    python3 - "$1" "$2" "$3" <<'EOF'
 import sys
 path, head, line = sys.argv[1:]
 s = open(path).read()
@@ -80,96 +82,15 @@ open(path, "w").write(s[:i + 1] + "\n    " + line + s[i + 1:])
 EOF
 }
 
-# --- file size --------------------------------------------------------------
-
-@test "a new file over the cap fails, one at the cap passes" {
-    lines $((CAP + 1)) > "$REPO/src/new_big.cpp"
-    lines $CAP > "$REPO/src/new_ok.cpp"
-    commit_all "two new files"
-    ratchets
-    [ "$status" -eq 1 ]
-    contains "src/new_big.cpp is over the $CAP-line cap and grew (new file, $((CAP + 1)) lines)" "$output"
-    lacks "new_ok.cpp" "$output"
+# Inserts $2 as the first line of the body of the function whose header starts with $1.
+inject() {
+    inject_in "$REPO/src/ui/panel.cpp" "$1" "$2"
 }
 
-@test "an existing file over the cap may shrink but not grow" {
-    echo "int more;" >> "$REPO/src/big.cpp"
-    commit_all "grow"
-    ratchets
-    [ "$status" -eq 1 ]
-    contains "src/big.cpp is over the $CAP-line cap and grew ($((CAP + 10)) -> $((CAP + 11)) lines)" "$output"
-    lines $((CAP + 5)) > "$REPO/src/big.cpp"
-    commit_all "shrink"
-    ratchets
-    [ "$status" -eq 0 ]
-}
-
-@test "a file under the cap may not cross it, and a test file counts too" {
-    lines $((CAP + 1)) > "$REPO/src/small.cpp"
-    lines $((CAP + 1)) > "$REPO/tests/unit/test_big.cpp"
-    commit_all "cross"
-    ratchets
-    [ "$status" -eq 1 ]
-    contains "src/small.cpp is over the $CAP-line cap and grew (100 -> $((CAP + 1)) lines)" "$output"
-    contains "tests/unit/test_big.cpp" "$output"
-}
-
-@test "a renamed oversized file is compared against its old path" {
-    git -C "$REPO" mv src/big.cpp src/moved.cpp
-    commit_all "rename"
-    ratchets
-    [ "$status" -eq 0 ]
-    echo "int more;" >> "$REPO/src/moved.cpp"
-    commit_all "grow it"
-    ratchets
-    [ "$status" -eq 1 ]
-    contains "renamed from src/big.cpp" "$output"
-}
-
-@test "a File-size line exempts only the file it names, and needs a reason" {
-    echo "int more;" >> "$REPO/src/big.cpp"
-    lines $((CAP + 1)) > "$REPO/src/other.cpp"
-    commit_all "grow" "File-size: src/big.cpp the fix cannot wait for the split"
-    ratchets
-    [ "$status" -eq 1 ]
-    lacks "src/big.cpp is over" "$output"
-    contains "src/other.cpp is over" "$output"
-    git -C "$REPO" commit -q --amend -m "grow" -m "File-size: src/big.cpp"
-    rm "$REPO/src/other.cpp"
-    git -C "$REPO" add -A
-    git -C "$REPO" commit -qm "drop other"
-    ratchets
-    [ "$status" -eq 1 ]
-    contains "src/big.cpp is over" "$output"
-}
-
-@test "splitting an over-cap file into two over-cap halves passes; a split that also grows fails" {
-    lines $((2 * CAP + 200)) > "$REPO/src/huge.cpp"
-    rebase_here "huge file"
-    lines $((CAP + 100)) > "$REPO/src/huge.cpp"
-    lines $((CAP + 100)) > "$REPO/src/huge_b.cpp"
-    commit_all "split"
-    ratchets
-    [ "$status" -eq 0 ]
-    echo "int more;" >> "$REPO/src/huge_b.cpp"
-    commit_all "and grow"
-    ratchets
-    [ "$status" -eq 1 ]
-    contains "src/huge_b.cpp is over the $CAP-line cap and grew (new file, $((CAP + 101)) lines; $((CAP + 100)) lines left over-cap files on this branch)" "$output"
-}
-
-@test "a reason-less File-size line does not borrow the next commit's subject as its reason" {
-    echo "int x;" >> "$REPO/src/small.cpp"
-    commit_all "an earlier commit on the branch"
-    echo "int more;" >> "$REPO/src/big.cpp"
-    commit_all "grow" "File-size: src/big.cpp"
-    ratchets
-    [ "$status" -eq 1 ]
-    contains "src/big.cpp is over" "$output"
-}
+# --- the fork point ---------------------------------------------------------
 
 @test "with no upstream to fork from, the auto base refuses instead of passing" {
-    echo "int more;" >> "$REPO/src/big.cpp"
+    inject "void Panel::refresh()" "get_printer_state().touch();"
     commit_all "grow"
     git -C "$REPO" branch -qD main
     run python3 "$GATE" --root "$REPO" --base auto
@@ -190,7 +111,7 @@ pr_checkout() { # <dir>
 }
 
 @test "a shallow pull-request checkout refuses until its base is named, then measures the PR" {
-    echo "int more;" >> "$REPO/src/big.cpp"
+    inject "void Panel::refresh()" "get_printer_state().touch();"
     commit_all "grow"
     pr_checkout "$BATS_TEST_TMPDIR/pr"
     run python3 "$GATE" --root "$BATS_TEST_TMPDIR/pr" --base auto
@@ -199,7 +120,7 @@ pr_checkout() { # <dir>
     git -C "$BATS_TEST_TMPDIR/pr" update-ref refs/remotes/origin/main HEAD^1
     run python3 "$GATE" --root "$BATS_TEST_TMPDIR/pr" --base auto
     [ "$status" -eq 1 ]
-    contains "src/big.cpp is over the $CAP-line cap and grew" "$output"
+    contains "❌ src/ui/panel.cpp: get_printer_state()" "$output"
 }
 
 @test "Code Quality gives every event a fork point: depth 2 plus the PR's base, full history for claude/**" {
@@ -214,14 +135,6 @@ names = [s.get('run', '') for s in steps if s.get('if') == \"github.event_name =
 assert any('refs/remotes/origin/\${{ github.base_ref }}\" HEAD^1' in r for r in names), names
 "
     [ "$status" -eq 0 ] || fail "$output"
-}
-
-@test "non-C++ files are not measured" {
-    lines $((CAP + 1)) > "$REPO/src/table.txt"
-    lines $((CAP + 1)) > "$REPO/include/generated.inc"
-    commit_all "data"
-    ratchets
-    [ "$status" -eq 0 ]
 }
 
 # --- global access beside an injected dependency ------------------------------
@@ -299,6 +212,139 @@ EOF
     ratchets
     [ "$status" -eq 1 ]
     contains "src/ui/panel.cpp: get_printer_state() inside a class that receives PrinterState grew 0 -> 1" "$output"
+}
+
+# --- one bare name, two classes -------------------------------------------------
+
+# A second class named Panel, in namespace other and in its own files. It does
+# not receive the dependency. `qualified` defines its method with the full
+# name at global scope instead of inside a namespace block.
+namesake() {
+    cat > "$REPO/include/other_panel.h" <<'EOF'
+namespace other {
+class Panel {
+  public:
+    void refresh();
+};
+}  // namespace other
+EOF
+    if [ "${1:-}" = qualified ]; then
+        cat > "$REPO/src/ui/other_panel.cpp" <<'EOF'
+void other::Panel::refresh() {
+}
+EOF
+    else
+        cat > "$REPO/src/ui/other_panel.cpp" <<'EOF'
+namespace other {
+void Panel::refresh() {
+}
+}  // namespace other
+EOF
+    fi
+    rebase_here "a namesake"
+}
+
+@test "a class that shares its name with a receiver in another namespace is not judged by it" {
+    namesake
+    inject_in "$REPO/src/ui/other_panel.cpp" "void Panel::refresh()" "get_printer_state().touch();"
+    commit_all "the namesake reaches for the global"
+    ratchets
+    [ "$status" -eq 0 ]
+}
+
+@test "the receiver among two classes with one name is still judged" {
+    namesake
+    inject "void Panel::refresh()" "get_printer_state().touch();"
+    commit_all "the receiver reaches for the global"
+    ratchets
+    [ "$status" -eq 1 ]
+    contains "src/ui/panel.cpp: get_printer_state() inside a class that receives PrinterState grew 0 -> 1" "$output"
+}
+
+@test "an out-of-line definition qualified with its namespace is told from its namesake" {
+    namesake qualified
+    inject_in "$REPO/src/ui/other_panel.cpp" "void other::Panel::refresh()" "get_printer_state().touch();"
+    commit_all "the namesake reaches for the global"
+    ratchets
+    [ "$status" -eq 0 ]
+}
+
+@test "a class whose name is its own is judged in whatever namespace it sits in" {
+    cat > "$REPO/include/lone.h" <<'EOF'
+namespace deep {
+class Lone {
+  public:
+    void refresh();
+    void bind(const PrinterState& ps);
+};
+}  // namespace deep
+EOF
+    cat > "$REPO/src/ui/lone.cpp" <<'EOF'
+namespace deep {
+void Lone::refresh() {
+}
+void Lone::bind(const PrinterState& ps) {
+}
+}  // namespace deep
+EOF
+    rebase_here "a class of one name takes it"
+    inject_in "$REPO/src/ui/lone.cpp" "void Lone::refresh()" "get_printer_state().touch();"
+    commit_all "it reaches for the global"
+    ratchets
+    [ "$status" -eq 1 ]
+    contains "src/ui/lone.cpp: get_printer_state() inside a class that receives PrinterState grew 0 -> 1" "$output"
+}
+
+@test "among classes with one name, a class is judged by the one it derives from" {
+    namesake
+    cat > "$REPO/include/kin.h" <<'EOF'
+namespace kin {
+class Heir : public ::Panel {
+  public:
+    void refresh();
+};
+class Stranger : public other::Panel {
+  public:
+    void refresh();
+};
+}  // namespace kin
+EOF
+    cat > "$REPO/src/ui/kin.cpp" <<'EOF'
+namespace kin {
+void Heir::refresh() {
+}
+void Stranger::refresh() {
+}
+}  // namespace kin
+EOF
+    rebase_here "two derivatives"
+    inject_in "$REPO/src/ui/kin.cpp" "void Stranger::refresh()" "get_printer_state().touch();"
+    commit_all "the stranger reaches for the global"
+    ratchets
+    [ "$status" -eq 0 ]
+
+    inject_in "$REPO/src/ui/kin.cpp" "void Heir::refresh()" "get_printer_state().touch();"
+    commit_all "the heir reaches for the global"
+    ratchets
+    [ "$status" -eq 1 ]
+    contains "src/ui/kin.cpp: get_printer_state() inside a class that receives PrinterState grew 0 -> 1" "$output"
+}
+
+@test "--report counts a call in the receiver and not in its namesake" {
+    namesake
+    inject_in "$REPO/src/ui/other_panel.cpp" "void Panel::refresh()" "get_printer_state().touch();"
+    rebase_here "the namesake reaches for the global"
+    run python3 "$GATE" --root "$REPO" --report
+    [ "$status" -eq 0 ]
+    contains "PrinterState: 0 get_printer_state() calls in 0 files inside classes that receive it" "$output"
+
+    inject "void Panel::refresh()" "get_printer_state().touch();"
+    commit_all "the receiver reaches for the global"
+    run python3 "$GATE" --root "$REPO" --report
+    [ "$status" -eq 0 ]
+    contains "PrinterState: 1 get_printer_state() calls in 1 files inside classes that receive it" "$output"
+    contains "src/ui/panel.cpp" "$output"
+    lacks "src/ui/other_panel.cpp" "$output"
 }
 
 @test "global access in a static member (inline or out-of-line), a free function, a lambda outside the class, a class without the parameter, or a comment is not counted" {
@@ -591,12 +637,28 @@ qc_ratchets() {
         qc_growth_ratchets' _ "$BATS_TEST_DIRNAME/../.." "$REPO"
 }
 
-@test "the qc wrapper measures the branch from its fork point and fails on growth" {
+@test "a blocking ratchet fails in the checker and the wrapper, and file size says nothing" {
     echo "int more;" >> "$REPO/src/big.cpp"
-    commit_all "grow"
+    inject "void Panel::refresh()" "get_printer_state().touch();"
+    commit_all "grow and reach for the global"
+    ratchets
+    [ "$status" -eq 1 ]
+    contains "❌ src/ui/panel.cpp: get_printer_state()" "$output"
+    lacks "src/big.cpp" "$output"
     qc_ratchets
     [ "$status" -eq 1 ]
-    contains "src/big.cpp is over the $CAP-line cap" "$output"
+}
+
+@test "a file grown past the line cap passes the gate silently: file size is the weekly report's" {
+    echo "int more;" >> "$REPO/src/big.cpp"
+    lines $((CAP + 1)) > "$REPO/src/new_big.cpp"
+    commit_all "grow"
+    ratchets
+    [ "$status" -eq 0 ] || fail "$output"
+    lacks "cap" "$output"
+    qc_ratchets
+    [ "$status" -eq 0 ]
+    lacks "big.cpp" "$output"
 }
 
 @test "the qc wrapper passes a branch that adds none of the shapes" {

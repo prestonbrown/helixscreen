@@ -4,7 +4,10 @@
       "heater_fan heat_fan",
       "fan_generic fanM106",
       "fan_generic chamber_fan",
-      "fan_generic chamber_loop_fan"
+      "fan_generic chamber_loop_fan",
+      "heater_fan heat_fan1",
+      "heater_fan heat_fan2",
+      "heater_fan heat_fan3"
     ],
     "filament_sensor_names": [
       "filament_motion_sensor fm_ex0",
@@ -26,7 +29,6 @@
       "extruder1",
       "extruder2",
       "extruder3",
-      "heater_generic chamber_heater",
       "heater_generic chamber_heater"
     ],
     "leds": [
@@ -48,6 +50,9 @@
       "fan_generic fanM106",
       "fan_generic chamber_fan",
       "fan_generic chamber_loop_fan",
+      "heater_fan heat_fan1",
+      "heater_fan heat_fan2",
+      "heater_fan heat_fan3",
       "temperature_sensor mcu_temp",
       "led chamber_led",
       "ff_toolchange",
@@ -365,32 +370,76 @@
       "lanes",
       "hubs",
       "extruders",
-      "buffers"
+      "buffers",
+      "maps",
+      "next_lane",
+      "multiple_tool_mapping",
+      "position_saved",
+      "spoolman",
+      "version"
     ],
     "AFC_Toolchanger Tools": [
       "lanes",
       "extruders",
       "hubs",
-      "buffers"
+      "buffers",
+      "cfs",
+      "ace_dryer",
+      "ace_dryer_target",
+      "ace_dryer_remain",
+      "ace_dryer_duration",
+      "ace_temp",
+      "ace_humidity",
+      "ace_slots",
+      "ace_status",
+      "ace_action"
     ],
     "AFC_extruder e0": [
+      "extruder_name",
+      "is_standalone",
       "lane_loaded",
+      "next_pickup",
+      "on_shuttle",
+      "status",
+      "tool_end",
       "tool_end_status",
+      "tool_start",
       "tool_start_status"
     ],
     "AFC_extruder e1": [
+      "extruder_name",
+      "is_standalone",
       "lane_loaded",
+      "next_pickup",
+      "on_shuttle",
+      "status",
+      "tool_end",
       "tool_end_status",
+      "tool_start",
       "tool_start_status"
     ],
     "AFC_extruder e2": [
+      "extruder_name",
+      "is_standalone",
       "lane_loaded",
+      "next_pickup",
+      "on_shuttle",
+      "status",
+      "tool_end",
       "tool_end_status",
+      "tool_start",
       "tool_start_status"
     ],
     "AFC_extruder e3": [
+      "extruder_name",
+      "is_standalone",
       "lane_loaded",
+      "next_pickup",
+      "on_shuttle",
+      "status",
+      "tool_end",
       "tool_end_status",
+      "tool_start",
       "tool_start_status"
     ],
     "AFC_lane e0": [
@@ -407,6 +456,7 @@
       "filament_status_led",
       "hub",
       "initial_weight",
+      "lane",
       "load",
       "loaded_to_hub",
       "map",
@@ -440,6 +490,7 @@
       "filament_status_led",
       "hub",
       "initial_weight",
+      "lane",
       "load",
       "loaded_to_hub",
       "map",
@@ -473,6 +524,7 @@
       "filament_status_led",
       "hub",
       "initial_weight",
+      "lane",
       "load",
       "loaded_to_hub",
       "map",
@@ -506,6 +558,7 @@
       "filament_status_led",
       "hub",
       "initial_weight",
+      "lane",
       "load",
       "loaded_to_hub",
       "map",
@@ -537,6 +590,9 @@
       "temperature",
       "humidity"
     ],
+    "cartographer": [
+      "touch"
+    ],
     "display_status": [
       "message",
       "progress"
@@ -550,33 +606,57 @@
       "temperature",
       "target",
       "power",
-      "pressure_advance",
       "nozzle_diameter",
-      "nozzle_volume_type"
+      "nozzle_volume_type",
+      "pressure_advance",
+      "pressure_advance_model",
+      "linear_advance",
+      "nonlinear_offset",
+      "linearization_velocity",
+      "time_offset",
+      "smooth_time"
     ],
     "extruder1": [
       "temperature",
       "target",
       "power",
-      "pressure_advance",
       "nozzle_diameter",
-      "nozzle_volume_type"
+      "nozzle_volume_type",
+      "pressure_advance",
+      "pressure_advance_model",
+      "linear_advance",
+      "nonlinear_offset",
+      "linearization_velocity",
+      "time_offset",
+      "smooth_time"
     ],
     "extruder2": [
       "temperature",
       "target",
       "power",
-      "pressure_advance",
       "nozzle_diameter",
-      "nozzle_volume_type"
+      "nozzle_volume_type",
+      "pressure_advance",
+      "pressure_advance_model",
+      "linear_advance",
+      "nonlinear_offset",
+      "linearization_velocity",
+      "time_offset",
+      "smooth_time"
     ],
     "extruder3": [
       "temperature",
       "target",
       "power",
-      "pressure_advance",
       "nozzle_diameter",
-      "nozzle_volume_type"
+      "nozzle_volume_type",
+      "pressure_advance",
+      "pressure_advance_model",
+      "linear_advance",
+      "nonlinear_offset",
+      "linearization_velocity",
+      "time_offset",
+      "smooth_time"
     ],
     "fan_generic chamber_fan": [
       "speed",
@@ -676,6 +756,18 @@
       "power"
     ],
     "heater_fan heat_fan": [
+      "speed",
+      "rpm"
+    ],
+    "heater_fan heat_fan1": [
+      "speed",
+      "rpm"
+    ],
+    "heater_fan heat_fan2": [
+      "speed",
+      "rpm"
+    ],
+    "heater_fan heat_fan3": [
       "speed",
       "rpm"
     ],

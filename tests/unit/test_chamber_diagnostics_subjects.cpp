@@ -12,6 +12,8 @@
 #include "app_globals.h"
 #include "chamber_heater_assignment.h"
 #include "chamber_heater_backend.h"
+#include "core/temp_unit_subject.h"
+#include "core/update_queue.h"
 #include "printer_capabilities_state.h"
 #include "printer_discovery.h"
 #include "printer_state.h"
@@ -74,6 +76,24 @@ TEST_CASE_METHOD(ChamberTemps, "dragonbreath status drives diagnostics subjects"
     CHECK(lv_subject_get_int(ts.get_chamber_filter_fan_on_subject()) == 1);
     // Capabilities are set by PrinterState::set_hardware in production; unit-level here:
     CHECK(ts.chamber_diagnostics_object() == "dragonbreath");
+
+    // A °C/°F switch reformats the element reading; a re-initialised state has none to show.
+    auto element = [this] {
+        return std::string(
+            lv_subject_get_string(ts.get_chamber_heater_element_temp_text_subject()));
+    };
+    auto show = [](helix::units::TempUnit unit) {
+        helix::units::set_display_temp_unit(unit);
+        helix::units::publish_temp_unit();
+        helix::ui::UpdateQueue::instance().drain();
+    };
+    show(helix::units::TempUnit::Fahrenheit);
+    CHECK(element() == "223°F");
+    ts.deinit_subjects();
+    ts.init_subjects(false);
+    const std::string fresh = element();
+    show(helix::units::TempUnit::Celsius);
+    CHECK(element() == fresh);
 }
 
 TEST_CASE_METHOD(ChamberTemps, "fault reason kinds map to translated phrases at the subject border",
@@ -654,9 +674,7 @@ TEST_CASE_METHOD(ChamberTemps, "a one-poll link flap never reaches the banner",
           "30.4°C");
 }
 
-// ============================================================================
 // Dryer (#1299)
-// ============================================================================
 
 // The drying cycle reaches two subjects: whether it runs, and the readout the
 // card shows. The readout pairs the live chamber temperature with the cycle's
@@ -681,22 +699,29 @@ TEST_CASE_METHOD(ChamberTemps, "stock drying status drives the dryer subjects",
                          "filament_temp": 55, "filament_timer": 4, "remaining_seconds": 0}})"));
     CHECK(lv_subject_get_int(ts.get_chamber_dryer_active_subject()) == 1);
     CHECK(text() == "24/55°C");
+    // The heater target stays 0; the chamber's setpoint is the cycle's.
+    CHECK(lv_subject_get_int(ts.get_chamber_effective_target_subject()) == 550);
 
     // 3h 12m left, rounded up to the minute the way the countdown reads.
     ts.update_from_status(nlohmann::json{{"panda_breath", {{"remaining_seconds", 11481}}}});
     CHECK(lv_subject_get_int(ts.get_chamber_dryer_active_subject()) == 1);
-    CHECK(text() == "24/55°C  3:12 " + left);
+    CHECK(text() == "24/55°C \xC2\xB7 3:12 " + left);
 
     // A plateau below target is just a number: the chamber moving updates the
     // readout and nothing else changes.
     ts.update_from_status(nlohmann::json{{"heater_generic panda_breath", {{"temperature", 41.4}}}});
     CHECK(lv_subject_get_int(ts.get_chamber_dryer_active_subject()) == 1);
-    CHECK(text() == "41/55°C  3:12 " + left);
+    CHECK(text() == "41/55°C \xC2\xB7 3:12 " + left);
+    helix::units::set_display_temp_unit(helix::units::TempUnit::Fahrenheit);
+    helix::units::publish_temp_unit();
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(text() == "106/131°F \xC2\xB7 3:12 " + left);
 
     ts.update_from_status(nlohmann::json::parse(R"({"panda_breath": {
         "work_on": false, "filament_drying_active": false, "remaining_seconds": 0}})"));
     CHECK(lv_subject_get_int(ts.get_chamber_dryer_active_subject()) == 0);
     CHECK(text().empty());
+    CHECK(lv_subject_get_int(ts.get_chamber_effective_target_subject()) == 0);
 }
 
 // The dryer capability follows the backend the resolved heater matched, like

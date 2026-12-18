@@ -3,8 +3,12 @@
 #if HELIX_ENABLE_SCREENSAVER
 
 #include "../lvgl_test_fixture.h"
+#include "../test_helpers/aqua_sim_test_access.h"
+#include "../test_helpers/sample_checks.h"
+#include "../test_helpers/saver_workers_test_access.h"
 #include "../test_helpers/screensaver_sim_kit.h"
 #include "../test_helpers/screensaver_test_access.h"
+#include "../test_helpers/thread_probes.h"
 #include "screensaver_aqua.h"
 #include "screensaver_aqua_sim.h"
 #include "screensaver_fast_math.h"
@@ -15,6 +19,7 @@
 #include <cmath>
 #include <cstring>
 #include <random>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -22,22 +27,14 @@
 
 namespace helix::ui {
 
-/// Moves an AquaSim's clocks, for runs far longer than a test can step through.
-class AquaSimTestAccess {
-  public:
-    static void skip_to(AquaSim& sim, double t_sim) {
-        sim.t_sim_ = t_sim;
-        sim.water_.t_ = t_sim;
-        sim.water_.next_impulse_ = t_sim + 0.6;
-        sim.water_.impulses_.clear();
-    }
-};
-
 /// Reads the text line an AquaScreensaver owns.
 class AquaScreensaverTestAccess {
   public:
     static const SaverLabel& line(const AquaScreensaver& saver) {
         return saver.line_;
+    }
+    static const SaverLabel& meridiem(const AquaScreensaver& saver) {
+        return saver.meridiem_;
     }
 };
 
@@ -94,9 +91,7 @@ AquaWater calm_water() {
 
 } // namespace
 
-// ============================================================================
 // AquaWater
-// ============================================================================
 
 TEST_CASE("the tank modes keep the dispersion relation", "[screensaver][aqua]") {
     AquaWater water;
@@ -140,13 +135,16 @@ TEST_CASE("the grid samples the analytic surface", "[screensaver][aqua]") {
     const float t = 7.3f;
     water.evaluate(t, rng);
     std::minstd_rand pick(9);
+    helix::test::SampleChecks samples;
     for (int i = 0; i < 50; i++) {
         const float z =
             kAquaZNear + 0.05f + (kAquaDepth - 0.1f) * helix::ui::screensaver::unit_random(pick);
         const float u = (helix::ui::screensaver::unit_random(pick) * 2.0f - 1.0f) * u_max * 0.95f;
         const float x = u * z;
         CAPTURE(x, z);
-        CHECK(water.height_at(x, z) == Catch::Approx(water.exact_height(x, z, t)).margin(0.01));
+        SAMPLE_CHECK(
+            samples,
+            water.height_at(x, z) == Catch::Approx(water.exact_height(x, z, t)).margin(0.01), i);
     }
 
     // Before the first impulse only the modes and waves stand, and amplitude 0 flattens both.
@@ -155,9 +153,10 @@ TEST_CASE("the grid samples the analytic surface", "[screensaver][aqua]") {
     flat.init(rng, 160, 64, u_max);
     flat.set_amplitude(0.0f);
     flat.evaluate(before_impulse, rng);
-    for (const float h : flat.heights()) {
-        REQUIRE(h == Catch::Approx(0.0f).margin(1e-5));
+    for (size_t i = 0; i < flat.heights().size(); ++i) {
+        SAMPLE_REQUIRE(samples, flat.heights()[i] == Catch::Approx(0.0f).margin(1e-5), i);
     }
+    samples.done(50 + flat.heights().size());
     CHECK(flat.exact_height(1.0f, 5.0f, before_impulse) == Catch::Approx(0.0f).margin(1e-5));
     CHECK(flat.exact_height(-2.0f, 6.5f, before_impulse) == Catch::Approx(0.0f).margin(1e-5));
 }
@@ -168,12 +167,15 @@ TEST_CASE("impulses start behind the near edge and expire after 12 sim seconds",
     std::minstd_rand rng(5);
     water.init(rng, 20, 8, 0.4f);
     std::vector<double> starts;
+    helix::test::SampleChecks samples;
+    size_t impulse_samples = 0;
     for (float t = 0.0f; t < 120.0f; t += 0.05f) {
         water.evaluate(t, rng);
         for (const auto& e : water.impulses()) {
-            CHECK(e.z >= 4.7f - 1e-4f);
-            CHECK(e.z <= 5.9f + 1e-4f);
-            CHECK(t - e.t0 < 12.0f);
+            impulse_samples++;
+            SAMPLE_CHECK(samples, e.z >= 4.7f - 1e-4f, t);
+            SAMPLE_CHECK(samples, e.z <= 5.9f + 1e-4f, t);
+            SAMPLE_CHECK(samples, t - e.t0 < 12.0f, t);
             if (std::find(starts.begin(), starts.end(), e.t0) == starts.end()) {
                 starts.push_back(e.t0);
             }
@@ -184,9 +186,10 @@ TEST_CASE("impulses start behind the near edge and expire after 12 sim seconds",
     CHECK(starts.front() == Catch::Approx(0.6f));
     for (size_t i = 1; i < starts.size(); i++) {
         const auto gap = static_cast<float>(starts[i] - starts[i - 1]);
-        CHECK(gap >= 2.0f - 1e-4f);
-        CHECK(gap <= 4.0f + 1e-4f);
+        SAMPLE_CHECK(samples, gap >= 2.0f - 1e-4f, i);
+        SAMPLE_CHECK(samples, gap <= 4.0f + 1e-4f, i);
     }
+    samples.done(3 * impulse_samples + 2 * (starts.size() - 1));
 }
 
 TEST_CASE("evaluate allocates nothing", "[screensaver][aqua]") {
@@ -203,9 +206,7 @@ TEST_CASE("evaluate allocates nothing", "[screensaver][aqua]") {
     CHECK(water.heap_bytes() == 0);
 }
 
-// ============================================================================
 // AquaSplashes: Preston's droplet rule
-// ============================================================================
 
 TEST_CASE("a droplet is removed only once it is below the surface at its own position",
           "[screensaver][aqua][droplets]") {
@@ -217,13 +218,16 @@ TEST_CASE("a droplet is removed only once it is below the surface at its own pos
     std::vector<AquaLanding> landed;
     landed.reserve(kAquaMaxDroplets);
     size_t landings = 0;
+    helix::test::SampleChecks samples;
+    size_t landing_samples = 0;
     for (int i = 0; i < 24000; i++) {
         const float t = static_cast<float>(i) * 0.0125f;
         water.evaluate(t, rng);
         landed.clear();
         splashes.step(0.0125f, water, rng, &landed);
         for (const AquaLanding& l : landed) {
-            CHECK(l.y < l.surface);
+            landing_samples++;
+            SAMPLE_CHECK(samples, l.y < l.surface, i);
         }
         landings += landed.size();
         for (const AquaDroplet& d : splashes.droplets()) {
@@ -232,6 +236,7 @@ TEST_CASE("a droplet is removed only once it is below the surface at its own pos
             }
         }
     }
+    samples.done(landing_samples);
     CHECK(splashes.emitted() > 10);
     CHECK(landings > 0);
 }
@@ -295,14 +300,16 @@ TEST_CASE("the cap limits emission and never culls", "[screensaver][aqua][drople
     std::vector<AquaLanding> landed;
     landed.reserve(kAquaMaxDroplets);
     size_t total_landed = 0;
+    helix::test::SampleChecks samples;
     for (int i = 0; i < 16000; i++) {
         real.evaluate(static_cast<float>(i) * 0.0125f, wave_rng);
         landed.clear();
         live.step(0.0125f, real, wave_rng, &landed);
         total_landed += landed.size();
-        REQUIRE(live.droplets().size() <= kAquaMaxDroplets);
-        REQUIRE(live.emitted() == live.droplets().size() + total_landed);
+        SAMPLE_REQUIRE(samples, live.droplets().size() <= kAquaMaxDroplets, i);
+        SAMPLE_REQUIRE(samples, live.emitted() == live.droplets().size() + total_landed, i);
     }
+    samples.done(2 * 16000);
 }
 
 TEST_CASE("droplets stay inside the tank depth", "[screensaver][aqua][droplets]") {
@@ -317,18 +324,20 @@ TEST_CASE("droplets stay inside the tank depth", "[screensaver][aqua][droplets]"
         d.vz = (i % 2 == 0 ? 1.0f : -1.0f) * 3.0f;
         REQUIRE(splashes.emit(d));
     }
+    helix::test::SampleChecks samples;
+    size_t flying = 0;
     for (int i = 0; i < 600; i++) {
         splashes.move(0.01f, water, nullptr);
         for (const AquaDroplet& d : splashes.droplets()) {
-            CHECK(d.z >= kAquaZNear);
-            CHECK(d.z <= kAquaZNear + kAquaDepth);
+            flying++;
+            SAMPLE_CHECK(samples, d.z >= kAquaZNear, i);
+            SAMPLE_CHECK(samples, d.z <= kAquaZNear + kAquaDepth, i);
         }
     }
+    samples.done(2 * flying);
 }
 
-// ============================================================================
 // Rings and layout
-// ============================================================================
 
 TEST_CASE("the rings fill through the day, the hour and the minute", "[screensaver][aqua][clock]") {
     const int32_t t1 = 10 * 3600 + 30 * 60 + 15;
@@ -590,6 +599,18 @@ TEST_CASE("the clock fits in the water at every drift and screen size",
                 CHECK(l.bounds.y2 < s.h);
                 CHECK(l.text.y1 > l.hour_cy + l.ring_r);
                 CHECK(l.top_cy + l.top_r < l.hour_cy - l.ring_r);
+                // AM/PM sits inside the top ring: no corner pixel of its box reaches the
+                // ring's antialiased inner edge, and the box holds a legible line.
+                const float edge =
+                    static_cast<float>(l.top_r) - static_cast<float>(l.ring_width) / 2.0f - 0.5f;
+                for (const int32_t x : {l.meridiem.x1, l.meridiem.x2}) {
+                    for (const int32_t y : {l.meridiem.y1, l.meridiem.y2}) {
+                        CHECK(std::hypot(static_cast<float>(x - l.top_cx) + 0.5f,
+                                         static_cast<float>(y - l.top_cy) + 0.5f) < edge);
+                    }
+                }
+                CHECK(l.meridiem.y2 - l.meridiem.y1 + 1 >= 7);
+                CHECK(l.meridiem.x2 - l.meridiem.x1 > l.meridiem.y2 - l.meridiem.y1);
                 CHECK(l.hour_cx + l.ring_r < l.minute_cx - l.ring_r);
                 // Two digits side by side fit inside a ring.
                 const int32_t digits_w =
@@ -600,9 +621,79 @@ TEST_CASE("the clock fits in the water at every drift and screen size",
     }
 }
 
-// ============================================================================
 // AquaSim
-// ============================================================================
+
+TEST_CASE("aqua draws the same frames on several lanes as on one", "[screensaver][aqua]") {
+    const size_t lanes = GENERATE(size_t{2}, size_t{3});
+    const bool every_column = GENERATE(true, false);
+    CAPTURE(lanes, every_column);
+    const ClockReading r = reading_at(9 * 3600);
+    // 333 internal columns at scale 2: lanes of unequal width.
+    TestFrame one_frame(666, 300, PixelFormat::XRGB8888);
+    TestFrame many_frame(666, 300, PixelFormat::XRGB8888);
+    std::minstd_rand one_rng(5);
+    std::minstd_rand many_rng(5);
+    AquaSim one;
+    AquaSim many;
+    AquaSimTestAccess::set_shade_every_column(one, every_column);
+    AquaSimTestAccess::set_shade_every_column(many, every_column);
+    one.init(one_frame.target, one_rng, 0, r);
+    many.set_lanes(lanes);
+    many.init(many_frame.target, many_rng, 0, r);
+    std::vector<DirtyRect> one_dirty;
+    std::vector<DirtyRect> many_dirty;
+    size_t differing_frames = 0;
+    for (int i = 0; i < 8; i++) {
+        one.step(33, one_frame.target, one_rng, r, one_dirty);
+        many.step(33, many_frame.target, many_rng, r, many_dirty);
+        differing_frames += one_frame.bytes == many_frame.bytes ? 0 : 1;
+    }
+    CHECK(differing_frames == 0);
+    CHECK(many.renderer().shaded() == one.renderer().shaded());
+}
+
+#if defined(__linux__)
+TEST_CASE("aqua's lanes keep to the given cores, the caller keeps its own, and one lane ends "
+          "the lane threads",
+          "[screensaver][aqua][saver_workers]") {
+    const std::set<int> before = helix::test::calling_thread_cpus();
+    REQUIRE_FALSE(before.empty());
+    const int fast = *before.rbegin();
+    const int threads_before = helix::test::threads_named("helix-saver-");
+    const ClockReading r = reading_at(9 * 3600);
+    TestFrame frame(320, 192, PixelFormat::XRGB8888);
+    std::minstd_rand rng(5);
+    AquaSim sim;
+    sim.set_lanes(2, {fast});
+    sim.init(frame.target, rng, 0, r);
+    std::vector<DirtyRect> dirty;
+    sim.step(33, frame.target, rng, r, dirty);
+    CHECK(helix::test::calling_thread_cpus() == before);
+    CHECK(helix::test::threads_named("helix-saver-") == threads_before + 1);
+    sim.set_lanes(1);
+    CHECK(helix::test::threads_named_settled("helix-saver-", threads_before) == threads_before);
+    sim.step(33, frame.target, rng, r, dirty);
+    CHECK(helix::test::threads_named("helix-saver-") == threads_before);
+    CHECK(helix::test::calling_thread_cpus() == before);
+}
+#endif
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "an aqua saver refused a lane thread draws on one and reports one thread",
+                 "[screensaver][aqua][saver_workers]") {
+    helix::test::SaverWorkersFailingThreads failing(1);
+    AquaScreensaver ss;
+    ScreensaverStopOnExit<AquaScreensaver> stop_on_exit{ss};
+    ss.set_threads(2);
+    REQUIRE(ss.threads() == 2);
+    ss.start();
+    REQUIRE(ss.is_active());
+    advance_saver(ss, 33);
+    CHECK(static_cast<const helix::ui::SaverBase&>(ss).max_threads() == 1);
+    CHECK(ss.threads() == 1);
+    advance_saver(ss, 33);
+    CHECK(ss.is_active());
+}
 
 TEST_CASE("an aqua run replays exactly from a seed, and another seed differs",
           "[screensaver][aqua]") {
@@ -663,20 +754,22 @@ TEST_CASE("the near-edge rim is always lit", "[screensaver][aqua]") {
     const int floor_red =
         static_cast<int>(std::pow(0.7f * kAquaRimFloor, 1.05f) * 0.94f * 255.0f) - 2;
     size_t lit_checked = 0;
+    helix::test::SampleChecks samples;
     for (int i = 0; i < 400; i++) {
         sim.step(50, frame.target, rng, r, dirty);
         for (int32_t x = 0; x < 400; x += 7) {
-            CHECK(sim.rim_brightness(x) >= kAquaRimFloor);
+            SAMPLE_CHECK(samples, sim.rim_brightness(x) >= kAquaRimFloor, i * 400 + x);
             const float e = sim.rim_row(x);
             const auto y = static_cast<int32_t>(std::floor(e));
             if (y < 0 || y >= 240 ||
                 (x >= clock.x1 && x <= clock.x2 && y >= clock.y1 && y <= clock.y2)) {
                 continue;
             }
-            CHECK(writer.get(x, y).r >= floor_red);
+            SAMPLE_CHECK(samples, writer.get(x, y).r >= floor_red, i * 400 + x);
             lit_checked++;
         }
     }
+    samples.done(58 * 400 + lit_checked);
     CHECK(lit_checked > 1000);
 }
 
@@ -940,9 +1033,7 @@ TEST_CASE("aqua frames and step-downs never grow the heap, and the still rung ke
     CHECK(sim.heap_bytes() == 0);
 }
 
-// ============================================================================
 // AquaScreensaver
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "the aqua saver shows the print its source reports",
                  "[screensaver][aqua]") {
@@ -958,6 +1049,11 @@ TEST_CASE_METHOD(LVGLTestFixture, "the aqua saver shows the print its source rep
     REQUIRE(ss.is_active());
     CHECK(ss.clock().mode() == ClockMode::COUNTDOWN);
     CHECK(AquaScreensaverTestAccess::line(ss).text().rfind("ETA ", 0) == 0);
+    // The rings read 02:00 in the afternoon.
+    CHECK(AquaScreensaverTestAccess::meridiem(ss).text() == "PM");
+    reported.use_24h = true;
+    advance_saver(ss, 1100);
+    CHECK(AquaScreensaverTestAccess::meridiem(ss).text().empty());
 
     // The water and the running line are cool; only the paused amber is far redder than blue.
     const auto amber_pixels = [&ss] {

@@ -1,0 +1,45 @@
+<?xml version="1.0"?>
+<!-- Copyright (C) 2026 356C LLC -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- The hand step after an unload on a unit whose feeder keeps the strand: press
+     the lane's lever and pull the filament out. AmsLanePullOutModal keeps the
+     subjects live; ams_pull_out_state is 0 while the strand waits to be pulled
+     and 1 once the lane reads empty, which enables Done and withdraws Load It Back. -->
+<component>
+  <styles>
+    <style name="plain_row" width="100%" height="content" pad_all="0" bg_opa="0" border_width="0"/>
+  </styles>
+  <view name="ams_lane_pull_out_modal" extends="dialog_frame" title="Remove Filament" icon="eject">
+    <text_body width="100%" long_mode="wrap" bind_text="ams_pull_out_prompt">
+      <bind_flag_if_not_eq subject="ams_pull_out_state" flag="hidden" ref_value="0"/>
+    </text_body>
+    <text_small width="100%"
+                long_mode="wrap" style_text_color="#text_muted"
+                text="The lever releases the feeder's grip on the strand.">
+      <bind_flag_if_not_eq subject="ams_pull_out_state" flag="hidden" ref_value="0"/>
+    </text_small>
+    <text_body width="100%" long_mode="wrap" bind_text="ams_pull_out_done">
+      <bind_flag_if_not_eq subject="ams_pull_out_state" flag="hidden" ref_value="1"/>
+    </text_body>
+    <text_small width="100%"
+                long_mode="wrap" style_text_color="#text_muted" text="The lane is empty and ready for a new spool.">
+      <bind_flag_if_not_eq subject="ams_pull_out_state" flag="hidden" ref_value="1"/>
+    </text_small>
+    <lv_obj flex_flow="row" style_flex_cross_place="center" style_pad_gap="#space_sm" scrollable="false">
+      <style name="plain_row"/>
+      <color_swatch color_subject="ams_pull_out_color" clickable="false" size="#space_xl" hit="0" reach="0"/>
+      <text_body width="0" flex_grow="1" bind_text="ams_pull_out_lane" long_mode="dots"/>
+      <status_pill name="pill_filament" text="Lane: filament" variant="warning">
+        <bind_flag_if_not_eq subject="ams_pull_out_state" flag="hidden" ref_value="0"/>
+      </status_pill>
+      <status_pill name="pill_empty" text="Lane: empty" variant="success">
+        <bind_flag_if_not_eq subject="ams_pull_out_state" flag="hidden" ref_value="1"/>
+      </status_pill>
+    </lv_obj>
+    <dialog_frame-footer>
+      <modal_button_row primary_text="Done"
+                        primary_enable_subject="ams_pull_out_empty" secondary_text="Load It Back"
+                        secondary_disable_subject="ams_pull_out_load_blocked" secondary_moves_machine="true"/>
+    </dialog_frame-footer>
+  </view>
+</component>

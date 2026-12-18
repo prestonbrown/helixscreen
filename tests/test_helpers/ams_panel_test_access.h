@@ -10,6 +10,12 @@ namespace helix {
 /// What a closed AMS panel keeps running, for the keep-alive tests.
 class AmsPanelTestAccess {
   public:
+    /// Stand in the memory reading a close samples. Pass
+    /// helix::get_system_memory_info to put the real one back.
+    static void set_memory_info_source(helix::MemoryInfo (*source)()) {
+        AmsPanel::memory_info_source_ = source;
+    }
+
     static bool is_open(const AmsPanel& p) {
         return p.open_;
     }
@@ -21,6 +27,21 @@ class AmsPanelTestAccess {
     }
     static lv_obj_t* path_canvas(const AmsPanel& p) {
         return p.path_canvas_;
+    }
+    static helix::ui::BypassSpoolWidgets& bypass(AmsPanel& p) {
+        return p.bypass_widgets_;
+    }
+    /// Place the bypass spool on the path again, as a refresh does.
+    static void place_bypass(AmsPanel& p) {
+        p.update_bypass_spool_position();
+    }
+    /// The bypass node's state pushed to its widgets, as a backend change does.
+    static void sync_bypass(AmsPanel& p) {
+        p.update_bypass_spool_from_state();
+    }
+    /// What the panel runs when bypass support, its state or its always-show setting changes.
+    static void bypass_changed(AmsPanel& p) {
+        p.sync_bypass_path();
     }
     /// Re-read the endless-spool relation from the backend into the arrows widget.
     static void update_endless_arrows(AmsPanel& p) {
@@ -85,11 +106,26 @@ class AmsPanelTestAccess {
     static lv_obj_t* page_dots(const AmsOverviewPanel& p) {
         return p.page_dots_;
     }
+    /// The unit page's spool widget at @p i, nullptr when it has none.
+    static lv_obj_t* detail_slot(const AmsOverviewPanel& p, int i) {
+        return p.detail_slot_widgets_[i].get();
+    }
     static void resync(AmsOverviewPanel& p) {
         p.sync_pages(/*reopen=*/false);
     }
     static bool in_unit_view(const AmsOverviewPanel& p) {
         return p.unit_view_active_;
+    }
+    /// The height fit_path_room() took from the tiles, and the shortfall it settled on.
+    static int32_t path_extra(const AmsOverviewPanel& p) {
+        return p.path_extra_;
+    }
+    static int32_t settled_need(const AmsOverviewPanel& p) {
+        return p.settled_need_;
+    }
+    static void set_path_room(AmsOverviewPanel& p, int32_t extra, int32_t settled) {
+        p.path_extra_ = extra;
+        p.settled_need_ = settled;
     }
 };
 

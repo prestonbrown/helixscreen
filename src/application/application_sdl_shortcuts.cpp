@@ -6,9 +6,11 @@
  *        mode, mock-printer toggles. A no-op on builds without the SDL display.
  */
 
+#include "ui_key_nav.h"
 #include "ui_nav.h"
 #include "ui_panel_memory_stats.h"
 #include "ui_toast_manager.h"
+#include "ui_volume_hud.h"
 
 #include "action_prompt_manager.h"
 #include "app_globals.h"
@@ -34,6 +36,7 @@
 #endif
 
 #include <algorithm>
+#include <utility>
 
 using namespace helix;
 
@@ -130,15 +133,37 @@ void Application::handle_keyboard_shortcuts() {
                        m_session.routing().action_prompt_manager();
             });
 
-        // Android back button — pop navigation stack (overlay/modal/panel)
-        // At root panel, do nothing (Android convention: don't exit on back)
-        shortcuts.register_key(SDL_SCANCODE_AC_BACK, []() {
-            if (helix::nav::go_back()) {
-                spdlog::debug("[Application] Android back button - popped navigation");
-            } else {
-                spdlog::trace("[Application] Android back button - at root, ignoring");
-            }
-        });
+#ifndef __ANDROID__
+        // Volume keys, and +/- for keyboards without them: the same step the
+        // evdev reader takes on a framebuffer build. Android keeps its volume
+        // keys for the system mixer.
+        // A shortcut fires once per press, so a held key steps once here.
+        for (auto [scancode, direction] :
+             {std::pair{SDL_SCANCODE_VOLUMEUP, 1}, std::pair{SDL_SCANCODE_EQUALS, 1},
+              std::pair{SDL_SCANCODE_KP_PLUS, 1}, std::pair{SDL_SCANCODE_VOLUMEDOWN, -1},
+              std::pair{SDL_SCANCODE_MINUS, -1}, std::pair{SDL_SCANCODE_KP_MINUS, -1}}) {
+            shortcuts.register_key(scancode, [dir = direction]() {
+                auto& hud = helix::ui::VolumeHud::instance();
+                hud.key_event(dir, 1);
+                hud.key_event(dir, 0);
+            });
+        }
+#endif
+
+        // Android Back arrives as Escape from the SDL keyboard, an event rather than a
+        // polled key state, so a quick tap is never lost between frames. It takes the
+        // key navigator's route: edit mode, an open dropdown, the keyboard, a modal, an
+        // overlay, then the home panel. At home on Android TV it hands Back to Android,
+        // where HelixActivity sends the app to the background for the launcher; a phone or
+        // tablet stays put.
+#ifdef __ANDROID__
+        if (SDL_IsAndroidTV()) {
+            helix::ui::KeyNavigator::instance().set_root_back_handler([]() {
+                spdlog::info("[Application] Back at home on Android TV - moving to the background");
+                SDL_AndroidBackButton();
+            });
+        }
+#endif
 
 #if HELIX_ENABLE_SCREENSAVER
         // Z key - cycle through screensavers (Off → Toasters → Starfield → Pipes → Off)

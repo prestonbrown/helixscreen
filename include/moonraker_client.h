@@ -37,6 +37,7 @@
 
 #pragma once
 
+#include "build_volume.h"
 #include "connection_state.h"
 #include "helix_shared_callback.h"
 #include "hv/Event.h" // TimerID
@@ -49,9 +50,8 @@
 #include "moonraker_request.h"
 #include "moonraker_request_tracker.h"
 #include "moonraker_types.h"
-#include "printer_detector.h" // For BuildVolume struct
-#include "printer_discovery.h"
 #include "spdlog/spdlog.h"
+#include "status_snapshot_freshness.h"
 
 #include <atomic>
 #include <chrono>
@@ -88,11 +88,30 @@ class MoonrakerClient : public hv::WebSocketClient, public IMoonrakerClient {
     MoonrakerClient(const MoonrakerClient&) = delete;
     MoonrakerClient& operator=(const MoonrakerClient&) = delete;
 
+    /**
+     * @brief Make this a watch-only client: one that follows a printer other than the
+     *        active one, for the multi-printer dashboard.
+     *
+     * The app's client is the active printer's: Klippy notifications and socket
+     * closes write into PrinterState, and transport errors count in telemetry. A
+     * watch-only client does none of that; its owner reads the printer through its own
+     * subscription. Set once, before the first connect().
+     *
+     * @param api_key The watched printer's Moonraker API key, empty for none. The
+     *        recorded credential belongs to the active printer, so a watch-only
+     *        client carries its own.
+     */
+    void set_watch_only(std::string api_key);
+
+    /// The `X-Api-Key` a connection to @p url sends: a watch-only client's own key, else
+    /// the recorded credential when @p url is the printer it belongs to. Empty for none.
+    [[nodiscard]] std::string api_key_for_connect(std::string_view url) const;
+
     // GcodeStoreEntry is defined in moonraker_types.h; the alias lets callers
     // name it as MoonrakerClient::GcodeStoreEntry
     using GcodeStoreEntry = ::GcodeStoreEntry;
 
-    // ========== Connection Lifecycle ==========
+    // Connection Lifecycle
 
     /**
      * @brief Connect to Moonraker WebSocket server
@@ -128,6 +147,10 @@ class MoonrakerClient : public hv::WebSocketClient, public IMoonrakerClient {
      */
     void clear_discovery_cache() override {
         discovery_.clear_cache();
+    }
+
+    void set_non_tool_extruders(std::vector<std::string> names) override {
+        discovery_.set_non_tool_extruders(std::move(names));
     }
 
     /**
@@ -166,11 +189,14 @@ class MoonrakerClient : public hv::WebSocketClient, public IMoonrakerClient {
      */
     void set_auto_reconnect(bool enabled) override;
 
+    void set_connection_callbacks(helix::SharedCallback<void()> on_connected,
+                                  helix::SharedCallback<void()> on_disconnected) override;
+
     ConnectFailureKind last_connect_failure() const override {
         return last_connect_failure_.load(std::memory_order_relaxed);
     }
 
-    // ========== Subscription Management ==========
+    // Subscription Management
 
     /**
      * @brief Register callback for status update notifications
@@ -220,7 +246,7 @@ class MoonrakerClient : public hv::WebSocketClient, public IMoonrakerClient {
     bool unregister_method_callback(const std::string& method,
                                     const std::string& handler_name) override;
 
-    // ========== JSON-RPC Protocol ==========
+    // JSON-RPC Protocol
 
     /**
      * @brief Send JSON-RPC request without parameters
@@ -348,7 +374,7 @@ class MoonrakerClient : public hv::WebSocketClient, public IMoonrakerClient {
      */
     static TemperatureStore parse_temperature_store(const nlohmann::json& result);
 
-    // ========== Discovery (delegates to MoonrakerDiscoverySequence) ==========
+    // Discovery (delegates to MoonrakerDiscoverySequence)
 
     /**
      * @brief Perform printer auto-discovery sequence
@@ -392,9 +418,7 @@ class MoonrakerClient : public hv::WebSocketClient, public IMoonrakerClient {
      * @brief Get discovered hardware data
      * @return A snapshot of the discovered hardware, copied under the discovery lock
      */
-    [[nodiscard]] helix::PrinterDiscovery hardware() const override {
-        return discovery_.hardware();
-    }
+    [[nodiscard]] helix::PrinterDiscovery hardware() const override;
 
     /**
      * @brief Check if client has been identified to Moonraker
@@ -479,9 +503,7 @@ class MoonrakerClient : public hv::WebSocketClient, public IMoonrakerClient {
      *
      * @param cb Callback invoked with discovered hardware
      */
-    void set_on_discovery_complete(
-        std::function<void(const helix::PrinterDiscovery&, const nlohmann::json& initial_status)>
-            cb) override {
+    void set_on_discovery_complete(helix::DiscoveryCompleteCallback cb) override {
         discovery_.set_on_discovery_complete(std::move(cb));
     }
 
@@ -524,7 +546,7 @@ class MoonrakerClient : public hv::WebSocketClient, public IMoonrakerClient {
      */
     bool remove_connected_observer(const std::string& handler_name) override;
 
-    // ========== Events ==========
+    // Events
 
     /**
      * @brief Register callback for transport events
@@ -554,15 +576,17 @@ class MoonrakerClient : public hv::WebSocketClient, public IMoonrakerClient {
      */
     [[nodiscard]] bool is_disconnect_modal_suppressed() const override;
 
-    // ========== Configuration ==========
+    // Configuration
 
     /**
      * @brief Set connection timeout in milliseconds
      *
      * @param timeout_ms Connection timeout (default 10000ms)
      */
+    /// Also the dial timeout of every later reconnect, not only of the next connect().
     void set_connection_timeout(uint32_t timeout_ms) override {
         connection_timeout_ms_ = timeout_ms;
+        setConnectTimeout(static_cast<int>(timeout_ms));
     }
 
     /**
@@ -618,7 +642,7 @@ class MoonrakerClient : public hv::WebSocketClient, public IMoonrakerClient {
         tracker_.check_timeouts([this](const MoonrakerEvent& evt) { emit_event(evt); });
     }
 
-    // ========== Simulation Methods (for testing) ==========
+    // Simulation Methods (for testing)
 
     /**
      * @brief Toggle filament runout simulation (for testing)
@@ -649,7 +673,7 @@ class MoonrakerClient : public hv::WebSocketClient, public IMoonrakerClient {
         return destruction_guard_;
     }
 
-    // ========== Methods used by composed classes ==========
+    // Methods used by composed classes
 
     /**
      * @brief Emit event to registered handler
@@ -692,6 +716,21 @@ class MoonrakerClient : public hv::WebSocketClient, public IMoonrakerClient {
     void dispatch_status_update(const json& status, bool from_cached_snapshot = false,
                                 bool whole_objects = false) override;
 
+    void replay_status_snapshot(const json& status, uint64_t generation) override;
+
+    /**
+     * @brief The subscription snapshot the discovery sequence carries was captured now
+     *
+     * Called on the WebSocket thread as the subscribe response lands. Fields live
+     * frames write from here on are stripped from the snapshot's replay
+     * (replay_status_snapshot), so the replay cannot walk them back.
+     *
+     * @return The generation the replay must present.
+     */
+    uint64_t note_status_snapshot_taken() {
+        return snapshot_freshness_.start();
+    }
+
     void set_subscription_extras_provider(std::function<json()> provider) override {
         discovery_.set_extras_provider(std::move(provider));
     }
@@ -712,7 +751,7 @@ class MoonrakerClient : public hv::WebSocketClient, public IMoonrakerClient {
      */
     void invoke_connected_callback(const helix::SharedCallback<void()>& cb, const char* cause);
 
-    // ========== WebSocket callback trampolines (install-once) ==========
+    // WebSocket callback trampolines (install-once)
     // The inherited libhv std::function callbacks (onopen/onmessage/onclose) are
     // installed exactly ONCE via install_ws_callbacks() and never reassigned per
     // connect(). Reassigning them while the libhv event-loop thread is mid-invoke
@@ -725,6 +764,21 @@ class MoonrakerClient : public hv::WebSocketClient, public IMoonrakerClient {
     void install_ws_callbacks(); // set onopen/onmessage/onclose ONCE
 
   protected:
+    /**
+     * @brief Act on a notify_klippy_* notification once its method callbacks have run
+     *
+     * Sets Klippy's state, abandons pending requests and starts the printer.info poll
+     * when Klippy goes away, emits the event, and reruns @p on_connected (discovery)
+     * where the notification asks for it. Any other method is ignored.
+     */
+    void handle_klippy_notification(const std::string& method,
+                                    const helix::SharedCallback<void()>& on_connected,
+                                    const helix::SharedCallback<void()>& on_disconnected);
+
+    /// One poll step: sends printer.info when a poll is active and none is in flight.
+    /// The health timer drives it; a transport without one calls it itself.
+    void poll_klippy_state();
+
     /**
      * @brief Transition to new connection state
      *
@@ -758,6 +812,19 @@ class MoonrakerClient : public hv::WebSocketClient, public IMoonrakerClient {
     // Discovery sequence (protected to allow mock access to hardware vectors)
     MoonrakerDiscoverySequence discovery_;
 
+    // Fields live frames wrote since the discovery snapshot was captured.
+    helix::StatusSnapshotFreshness snapshot_freshness_;
+
+    /// Hands @p status, already ordered against the snapshot replay, to every notify
+    /// callback, then to on_status_delivered().
+    void deliver_status(const json& status, bool from_cached_snapshot, bool whole_objects);
+
+    /// Runs after the notify callbacks for each status dispatch_status_update() or
+    /// replay_status_snapshot() delivers, with the notification they received.
+    virtual void on_status_delivered(const json& notification) {
+        (void)notification;
+    }
+
     /**
      * @brief Gate for outbound sends — true only when connection_state_ ==
      *        CONNECTED.
@@ -779,6 +846,11 @@ class MoonrakerClient : public hv::WebSocketClient, public IMoonrakerClient {
   private:
     // Request tracker (pending requests, timeouts, response routing)
     MoonrakerRequestTracker tracker_;
+
+    /// set_watch_only(): this client writes nothing to the active printer's state.
+    std::atomic_bool watch_only_{false};
+    /// The watched printer's API key; read only when watch_only_ is set.
+    std::string watch_api_key_;
 
     // Connection state tracking
     std::atomic_bool was_connected_;
@@ -836,15 +908,26 @@ class MoonrakerClient : public hv::WebSocketClient, public IMoonrakerClient {
                // reassignment — prevents UAF on the libhv thread)
 
     // Periodic health-check timer (runs on libhv event loop thread)
-    // Checks request timeouts and reconnection staleness independently of message flow
-    hv::TimerID health_timer_id_{0};
+    // Checks request timeouts and reconnection staleness independently of message flow.
+    // Written on the loop thread (on_ws_open starts it) and read and written on the
+    // caller's thread (disconnect() stops it, force_reconnect() from the main thread),
+    // hence atomic.
+    std::atomic<hv::TimerID> health_timer_id_{0};
     static constexpr int kHealthCheckIntervalMs = 5000;
 
     void start_health_timer();
     void stop_health_timer();
-    /// One health-timer tick: request timeouts, the Klippy state poll, reconnect
-    /// staleness. The timer calls it under callback_lifecycle_mutex_.
-    void on_health_tick();
+    /// One health-timer tick at @p now: request timeouts, the Klippy state poll, a
+    /// stalled discovery pass, reconnect staleness. The timer calls it under
+    /// callback_lifecycle_mutex_.
+    void on_health_tick(std::chrono::steady_clock::time_point now);
+
+    /// How long a discovery pass may wait on one request before it is started again:
+    /// the request timeout, after which every request has an answer, and two ticks.
+    [[nodiscard]] std::chrono::milliseconds discovery_stall_limit() const {
+        return std::chrono::milliseconds(tracker_.get_default_timeout() +
+                                         2 * kHealthCheckIntervalMs);
+    }
 
     // Builds the reconn_setting_t from reconnect_min_delay_ms_/reconnect_max_delay_ms_
     // and installs it via setReconnect(). Shared by connect() and
@@ -908,8 +991,6 @@ class MoonrakerClient : public hv::WebSocketClient, public IMoonrakerClient {
 
     void start_klippy_state_poll();
     void stop_klippy_state_poll(const char* why);
-    /// One poll step: sends printer.info when a poll is active and none is in flight.
-    void poll_klippy_state();
 
     // Object-destruction guard, and the only liveness guard this client has. Reset
     // ONLY in the destructor. The install-once WS trampolines capture a weak_ptr to

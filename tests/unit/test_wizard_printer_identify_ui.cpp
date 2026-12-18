@@ -13,6 +13,7 @@
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/one_line_label.h"
 #include "../test_helpers/printer_capture.h"
+#include "../test_helpers/printer_state_test_access.h"
 #include "../test_helpers/wizard_printer_identify_test_access.h"
 #include "app_globals.h"
 #include "config.h"
@@ -20,6 +21,7 @@
 #include "moonraker_api.h"
 #include "printer_detector.h"
 #include "printer_discovery.h"
+#include "theme_manager.h"
 #include "wizard_config_paths.h"
 
 #include <spdlog/spdlog.h>
@@ -165,9 +167,7 @@ class WizardPrinterIdentifyUIFixture : public LVGLUITestFixture {
 
 } // namespace
 
-// ============================================================================
 // Search
-// ============================================================================
 
 TEST_CASE_METHOD(WizardPrinterIdentifyUIFixture, "Wizard printer search filters visible rows",
                  "[wizard][selector]") {
@@ -279,9 +279,7 @@ TEST_CASE_METHOD(WizardPrinterIdentifyUIFixture, "Wizard printer name gates Next
     CHECK_FALSE(get_wizard_printer_identify_step()->is_validated());
 }
 
-// ============================================================================
 // Vendor drill-in
-// ============================================================================
 
 TEST_CASE_METHOD(WizardPrinterIdentifyUIFixture,
                  "Wizard vendor tiles hold the vendor name to one line",
@@ -340,9 +338,7 @@ TEST_CASE_METHOD(WizardPrinterIdentifyUIFixture, "Wizard vendor tile drills into
     CHECK(view() == kViewTiles);
 }
 
-// ============================================================================
 // Prior selection: auto-drill through the revisit (cached) path
-// ============================================================================
 
 TEST_CASE_METHOD(WizardPrinterIdentifyUIFixture,
                  "Wizard re-entry opens the selected machine's vendor at the machine",
@@ -407,9 +403,7 @@ TEST_CASE_METHOD(WizardPrinterIdentifyUIFixture,
     step->cleanup();
 }
 
-// ============================================================================
 // Singleton buckets: pseudo-machines must stay reachable and selectable
-// ============================================================================
 
 TEST_CASE_METHOD(WizardPrinterIdentifyUIFixture, "Wizard singleton tiles drill into their own row",
                  "[wizard][selector]") {
@@ -446,9 +440,7 @@ TEST_CASE_METHOD(WizardPrinterIdentifyUIFixture, "Wizard singleton tiles drill i
     }
 }
 
-// ============================================================================
 // Real-database grouping completeness
-// ============================================================================
 
 TEST_CASE("Wizard selector groups every visible machine exactly once", "[selector][wizard]") {
     const auto entries = detector_entries();
@@ -486,9 +478,7 @@ TEST_CASE("Wizard selector groups every visible machine exactly once", "[selecto
     CHECK(bucket_of("Unknown") == "Unknown");
 }
 
-// ============================================================================
 // Ambiguous detection hands the choice to the user (#1606, #1607)
-// ============================================================================
 
 namespace {
 
@@ -505,7 +495,7 @@ class WizardPrinterIdentifyDetectFixture : public WizardPrinterIdentifyUIFixture
         saved_name_ = config->get<std::string>(config->df() + helix::wizard::PRINTER_NAME, "");
         config->set<std::string>(config->df() + helix::wizard::PRINTER_TYPE, saved_type);
 
-        helix::PrinterDiscovery& hardware = api()->hardware();
+        helix::PrinterDiscovery& hardware = helix::writable_hardware(*api());
         hardware.parse_objects(nlohmann::json(objects));
         hardware.set_printer_objects(objects);
         hardware.set_hostname(hostname);
@@ -705,4 +695,28 @@ TEST_CASE_METHOD(WizardPrinterIdentifyKobraXFixture,
     close_step();
     Config* config = Config::get_instance();
     CHECK(config->get<std::string>(config->df() + helix::wizard::PRINTER_TYPE, "") == kobra_x);
+}
+
+TEST_CASE_METHOD(WizardPrinterIdentifyUIFixture,
+                 "Wizard printer row fills while it is the chosen one", "[wizard][selector]") {
+    require_ready();
+    lv_textarea_set_text(search_input(), "");
+    lv_obj_t* tile = tile_for("Anycubic");
+    REQUIRE(tile != nullptr);
+    lv_obj_send_event(tile, LV_EVENT_CLICKED, nullptr);
+    const auto shown = visible_rows();
+    REQUIRE(shown.size() > 1);
+
+    auto filled = [](lv_obj_t* row) {
+        return lv_obj_get_style_bg_opa(row, LV_PART_MAIN) == LV_OPA_COVER &&
+               lv_color_eq(lv_obj_get_style_bg_color(row, LV_PART_MAIN),
+                           theme_manager_get_color("primary"));
+    };
+    lv_obj_send_event(shown[0], LV_EVENT_CLICKED, nullptr);
+    CHECK(filled(shown[0]));
+    CHECK_FALSE(filled(shown[1]));
+    lv_obj_send_event(shown[1], LV_EVENT_CLICKED, nullptr);
+    CHECK(filled(shown[1]));
+    CHECK_FALSE(filled(shown[0]));
+    set_moonraker_api(nullptr);
 }

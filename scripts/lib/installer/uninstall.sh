@@ -15,7 +15,8 @@ HELIX_POLKIT_RULE_FILES="/etc/polkit-1/localauthority/50-local.d/helixscreen-net
 /etc/polkit-1/localauthority/50-local.d/helixscreen-power.pkla
 /etc/polkit-1/rules.d/49-helixscreen-network.rules
 /etc/polkit-1/rules.d/50-helixscreen-network.rules
-/etc/polkit-1/rules.d/49-helixscreen-power.rules"
+/etc/polkit-1/rules.d/49-helixscreen-power.rules
+/etc/polkit-1/rules.d/49-helixscreen-moonraker.rules"
 
 # Remove the udev and polkit rules that permissions.sh and
 # config/ensure-polkit-rule.sh install.
@@ -75,20 +76,6 @@ _sweep_uninstalling_sentinel() {
     done
 }
 
-# The newest ${INSTALL_DIR}.old.<timestamp> directory, or nothing if none
-# exist. backup_install_dir_for_update() falls back to this name (over the
-# plain ${INSTALL_DIR}.old) only when a stale .old is root-owned and cannot
-# be removed under NoNewPrivileges; the timestamp itself is not recorded
-# anywhere else, so the newest one is the best guess. date +%s produces a
-# fixed-width decimal count for as long as this code will run, so sorting the
-# names lexicographically sorts them chronologically too.
-_newest_timestamped_install_backup() {
-    local _cand
-    for _cand in "${INSTALL_DIR}".old.*; do
-        [ -d "$_cand" ] && printf '%s\n' "$_cand"
-    done | sort | tail -1
-}
-
 # Every place a copy of the disabled-services ledger can end up, in the order
 # they are trusted. An interrupted install or --clean can strand the only
 # copy outside ${INSTALL_DIR}/config (prestonbrown/helixscreen#1618):
@@ -102,20 +89,21 @@ _newest_timestamped_install_backup() {
 #   3. $(klipper_config_dir)/.disabled_services.clean-keep   the carry
 #      clean_old_installation stages before wiping printer_data/config/helixscreen;
 #      an interruption between that move and the move back strands it here.
-#   4. Every shape release.sh's extract_release can leave $INSTALL_BACKUP
-#      pointing at, checked in the same order that code tries them:
-#      ${INSTALL_DIR}.old (the plain roomy-partition case), the newest
-#      ${INSTALL_DIR}.old.<timestamp> (the NoNewPrivileges fallback used when
-#      a stale .old is root-owned), and, under every mount in
+#   4. $INSTALL_BACKUP/config/.disabled_services, when release.sh set
+#      INSTALL_BACKUP: this run's own backup, the newest of the forms below.
+#   5. Every shape release.sh's extract_release can leave $INSTALL_BACKUP
+#      pointing at, derived from their fixed naming, since a run that is not
+#      an install (or died before the swap) has no INSTALL_BACKUP:
+#      ${INSTALL_DIR}.old (the plain roomy-partition case), every
+#      ${INSTALL_DIR}.old.<seconds>, newest first (the name a backup takes
+#      when .old is taken), and, under every mount in
 #      HELIX_ROLLBACK_CANDIDATES, its helixscreen-rollback/helixscreen
 #      subtree (the off-partition case used when the install filesystem is
-#      too tight to hold the old and new tree at once). This module has no
-#      access to release.sh's $INSTALL_BACKUP itself - it is local to that
-#      file, and this run may not even be an install - so these are the same
-#      three shapes derived from their fixed naming, not a read of that
-#      variable. A run where HELIX_ROLLBACK_CANDIDATES was overridden at
-#      install time to a mount outside this default list is the one form
-#      this cannot find.
+#      too tight to hold the old and new tree at once), followed by that
+#      mount's helixscreen-rollback.kept.<n> trees, newest first (trees
+#      cleanup_old_install moved aside because they held their own settings).
+#      A run where HELIX_ROLLBACK_CANDIDATES was overridden at install time
+#      to a mount outside this default list is the one form this cannot find.
 #
 # A location this run cannot resolve (no Klipper config dir known) is omitted
 # rather than probed with an empty prefix.
@@ -193,6 +181,13 @@ reenable_disabled_services() {
                 log_info "Re-enabling systemd service: $target"
                 enable_unit_or_warn "$target"
                 HELIX_REENABLED_UNITS="${HELIX_REENABLED_UNITS} ${target}"
+                ;;
+            systemd-enabled)
+                # A unit the install enabled because the displaced UI used to
+                # start it. Only the boot link goes: a running Klipper stays up.
+                log_info "Disabling $target again (the restored screen UI starts it)"
+                $SUDO systemctl disable "$target" 2>/dev/null \
+                    || log_warn "Could not disable $target. Run: sudo systemctl disable $target"
                 ;;
             sysv-chmod)
                 if [ -f "$target" ]; then
@@ -306,6 +301,133 @@ undo_seeded_settings() {
     remove_state_file "$state_file"
 }
 
+# COSMOS (Centauri Carbon) keeps /etc as an overlay: the image's read-only
+# squashfs /etc is the lower layer and /data/overlay-etc/upper the writable one.
+# The installer swaps each gui-switcher sibling init script for a wrapper and
+# keeps the original once as <name>.helix-bak. A COSMOS update that ships a newer
+# script changes only the lower layer, so the backup can be older than the
+# image's script, and putting it back into the upper layer hides the newer one
+# (an old grumpyscreen script starts the new binary without the CONFIG_FILE it
+# needs). These helpers remove the wrapper from the upper layer instead, so the
+# image's own script shows through.
+
+# Echo a read-only view of the /etc overlay's lower layer, or nothing when the
+# layout is not the COSMOS one (an overlay on /etc whose lowerdir is the root
+# filesystem's /etc). Uses the exposed lower bind when the image mounts one,
+# otherwise binds the root filesystem, read-only, onto a fresh /tmp directory:
+# a non-recursive bind of / shows the /etc the overlay covers.
+# Args: $1 = the overlay's upperdir, $2 = mounts file (default /proc/mounts)
+_cc1_etc_lower_open() {
+    local upper="$1" lowerdir base view
+    lowerdir=$(_overlay_mount_option lowerdir "${2:-/proc/mounts}" /etc)
+    [ "$lowerdir" = "/etc" ] || return 1
+    base="${upper%/upper}"
+    if [ "$base" != "$upper" ] && [ -d "$base/lower/init.d" ] \
+        && awk -v mp="$base/lower" '$2 == mp { found = 1 } END { exit !found }' \
+            "${2:-/proc/mounts}" 2>/dev/null; then
+        echo "$base/lower"
+        return 0
+    fi
+    view=$(mktemp -d /tmp/helix-cosmos-root.XXXXXX 2>/dev/null) || return 1
+    if $SUDO mount -o bind,ro / "$view" 2>/dev/null; then
+        $SUDO mount -o remount,bind,ro "$view" 2>/dev/null || true
+        if [ -d "$view/etc/init.d" ]; then
+            echo "$view/etc"
+            return 0
+        fi
+        $SUDO umount "$view" 2>/dev/null || true
+    fi
+    rmdir "$view" 2>/dev/null || true
+    return 1
+}
+
+# Undo _cc1_etc_lower_open. Only ever unmounts and rmdirs a view it made: the
+# view is a bind of /, so nothing here may recurse into it.
+_cc1_etc_lower_close() {
+    local view
+    case "$1" in
+        /tmp/helix-cosmos-root.*/etc)
+            view="${1%/etc}"
+            if $SUDO umount "$view" 2>/dev/null; then
+                rmdir "$view" 2>/dev/null || true
+            else
+                log_warn "Could not unmount $view (a read-only view of /); a reboot clears it"
+            fi
+            ;;
+    esac
+}
+
+# Retire a sibling's .helix-bak once the image's own script shows through.
+# A backup identical to the image's script is redundant and goes. Any other
+# backup may hold the user's own edit (it was copied from the upper layer at
+# install), so it is kept as <name>.helix-orig, or .helix-orig.N when that name
+# already holds an earlier one, not executable, so no rc glob runs it.
+# Args: $1 = sibling name, $2 = backup path, $3 = the image's script
+_cc1_retire_backup() {
+    local name="$1" backup="$2" image="$3" kept n
+    [ -f "$backup" ] || return 0
+    if cmp -s "$backup" "$image" 2>/dev/null; then
+        $SUDO rm -f "$backup" 2>/dev/null || true
+        return 0
+    fi
+    kept="${backup%.helix-bak}.helix-orig"
+    n=0
+    while [ -e "$kept" ]; do
+        n=$((n + 1))
+        kept="${backup%.helix-bak}.helix-orig.$n"
+    done
+    if $SUDO mv "$backup" "$kept" 2>/dev/null; then
+        $SUDO chmod -x "$kept" 2>/dev/null || true
+        log_info "Your previous /etc/init.d/${name} is kept at ${kept} (the image ships its own)"
+    else
+        log_warn "Could not move ${backup} aside; it is left in place"
+    fi
+}
+
+# Take one sibling init script back from our wrapper.
+#   - The image ships the script: delete the wrapper from the upper layer so
+#     the image's current script shows through, and retire the backup.
+#   - The image has no such script: the backup is the only original, so put it
+#     back; with no backup, delete the wrapper (no lower file, so no whiteout).
+#   - Layout unknown (either layer dir empty): put the backup back, as before.
+# A live file that is not our wrapper only loses a now-redundant backup.
+# Sets CC1_ETC_UPPER_CHANGED=1 after writing to the upper layer directly, and
+# adds the name to CC1_ETC_UNWRAPPED.
+# Args: $1 = sibling name, $2 = init.d dir as the system sees it,
+#       $3 = upper layer's init.d dir, $4 = lower layer's init.d dir
+_cc1_unwrap_sibling() {
+    local name="$1" initd="$2" upper="$3" lower="$4"
+    local target="$initd/$name"
+    local backup="$target.helix-bak"
+
+    if ! grep -q "HELIXSCREEN_WRAPPER" "$target" 2>/dev/null; then
+        if [ -f "$backup" ]; then $SUDO rm -f "$backup" 2>/dev/null || true; fi
+        return 0
+    fi
+
+    if [ -n "$upper" ] && [ -n "$lower" ] && [ -e "$lower/$name" ]; then
+        if grep -q "HELIXSCREEN_WRAPPER" "$upper/$name" 2>/dev/null \
+            && $SUDO rm -f "$upper/$name"; then
+            log_info "Removed the /etc/init.d/${name} wrapper; the image's own script is back"
+            CC1_ETC_UPPER_CHANGED=1
+            CC1_ETC_UNWRAPPED="${CC1_ETC_UNWRAPPED:+$CC1_ETC_UNWRAPPED }$name"
+            _cc1_retire_backup "$name" "$backup" "$lower/$name"
+            return 0
+        fi
+        log_warn "Could not remove the /etc/init.d/${name} wrapper from ${upper}; restoring the backup instead"
+    fi
+
+    if [ -f "$backup" ]; then
+        log_info "Restoring original /etc/init.d/${name}"
+        $SUDO mv "$backup" "$target" \
+            || log_warn "Could not restore /etc/init.d/${name} — gui-switcher may not launch a UI on next boot"
+    elif [ -n "$upper" ] && [ -n "$lower" ] && [ ! -e "$lower/$name" ]; then
+        log_info "Removing the /etc/init.d/${name} wrapper (the image has no ${name})"
+        $SUDO rm -f "$target" \
+            || log_warn "Could not remove the /etc/init.d/${name} wrapper"
+    fi
+}
+
 # Restore whatever screen UI HelixScreen displaced at install time, for the
 # platform passed in $1. Split out of uninstall() so BOTH removal doors reach
 # it: `install.sh --uninstall` calls uninstall(), while bundle-uninstaller.sh
@@ -316,7 +438,9 @@ undo_seeded_settings() {
 # non-executable /usr/bin/gui and /oem/.debug still set).
 #
 # Communicates results through HELIX_RESTORED_UI / HELIX_RESTORED_XORG rather
-# than a return value, because callers need both. HELIX_RESTORE_WARNED is
+# than a return value, because callers need both. HELIX_RESTORED_UI_STARTED is
+# 1 when the restore also started that UI, so no reboot is needed for it.
+# HELIX_RESTORE_WARNED is
 # non-empty when a restore this function attempted is incomplete, and holds
 # what the user has to do about it: a caller's closing summary prints it in
 # place of "no previous UI found", which would contradict the warning.
@@ -325,6 +449,7 @@ restore_previous_ui_platform() {
     local restored_ui=""
     local restored_xorg=""
     local restore_warned=""
+    local restored_ui_started=""
 
     if [ "$AD5M_FIRMWARE" = "klipper_mod" ] || [ -f "/etc/init.d/S80klipperscreen" ]; then
         # Klipper Mod - restore Xorg and KlipperScreen
@@ -374,7 +499,9 @@ restore_previous_ui_platform() {
         # carve-out's web-server down, so a missing boot symlink must leave
         # the session's UI restored, not just warned about. A failed start
         # leaves nothing serving port 80 until app next starts.
-        if ! $SUDO /etc/init.d/app start 2>/dev/null; then
+        if $SUDO /etc/init.d/app start 2>/dev/null; then
+            restored_ui_started=1
+        else
             # A reboot starts the stock UI only through a verified S link.
             start_fix="run: /etc/init.d/app start"
             if [ -n "$app_target" ]; then
@@ -396,36 +523,55 @@ restore_previous_ui_platform() {
         uninstall_forgex
     fi
 
-    # COSMOS (Centauri Carbon): restore the sibling gui-switcher UIs from the
-    # backups the installer made when it substituted in helixscreen-wrapper init
-    # scripts (see competing_uis.sh stop_cc1_competing_uis). We wrap ALL THREE
-    # siblings (grumpyscreen/guppyscreen/atomscreen), so restore each one — but
-    # ONLY when the live file is actually our wrapper (carries the
-    # HELIXSCREEN_WRAPPER marker) AND a .helix-bak backup exists. This guards
-    # against clobbering a stock file that was restored by a COSMOS upgrade, and
-    # against restoring a wrapper-over-wrapper. Also revert cosmos.conf in case
-    # the upstream config-manager allowlist fix lands — we want to be a clean
-    # citizen on uninstall regardless.
+    # COSMOS (Centauri Carbon): take back each sibling gui-switcher init script
+    # (grumpyscreen/guppyscreen/atomscreen) the installer swapped for a wrapper
+    # (competing_uis.sh stop_cc1_competing_uis); _cc1_unwrap_sibling decides
+    # between the image's own script and the .helix-bak. Also revert cosmos.conf
+    # in case the upstream config-manager allowlist fix lands — we want to be a
+    # clean citizen on uninstall regardless.
     if [ -z "$restored_ui" ] && [ -x "/usr/bin/update-cosmos" ]; then
+        # Both removal doors run this under errexit: every failure here must
+        # end in the fallback below, never in an abort.
+        _cc1_upper=$(_overlay_upperdir /proc/mounts /etc) || _cc1_upper=""
+        _cc1_lower=""
+        if [ -n "$_cc1_upper" ]; then
+            _cc1_lower=$(_cc1_etc_lower_open "$_cc1_upper" /proc/mounts) || _cc1_lower=""
+        fi
+        # Where /etc is no overlay, the backups are the originals.
+        if [ -n "$_cc1_upper" ] && [ -z "$_cc1_lower" ]; then
+            log_warn "Cannot read the /etc overlay layers; restoring the sibling UI init scripts from their backups"
+        fi
+        [ -n "$_cc1_lower" ] || _cc1_upper=""
+        CC1_ETC_UPPER_CHANGED=0
+        CC1_ETC_UNWRAPPED=""
         for _sib in grumpyscreen guppyscreen atomscreen; do
-            _target="/etc/init.d/${_sib}"
-            _backup="/etc/init.d/${_sib}.helix-bak"
-            if [ -f "$_backup" ] && \
-               grep -q "HELIXSCREEN_WRAPPER" "$_target" 2>/dev/null; then
-                log_info "Restoring original /etc/init.d/${_sib}"
-                $SUDO mv "$_backup" "$_target" \
-                    || log_warn "Could not restore /etc/init.d/${_sib} — gui-switcher may not launch a UI on next boot"
-            elif [ -f "$_backup" ]; then
-                # Backup exists but the live file is no longer our wrapper (e.g. a
-                # COSMOS upgrade already restored the stock file). Drop the now-
-                # redundant backup so it doesn't masquerade as a future original.
-                $SUDO rm -f "$_backup" 2>/dev/null || true
+            _cc1_unwrap_sibling "$_sib" /etc/init.d \
+                "${_cc1_upper:+$_cc1_upper/init.d}" "${_cc1_lower:+$_cc1_lower/init.d}"
+        done
+        _cc1_etc_lower_close "$_cc1_lower"
+        # The overlay caches the deleted upper files until its dentries go;
+        # drop them so the start below runs the image's script, not the wrapper.
+        if [ "$CC1_ETC_UPPER_CHANGED" = 1 ]; then
+            sync || true
+            $SUDO sh -c 'echo 2 > /proc/sys/vm/drop_caches' 2>/dev/null \
+                || true
+        fi
+        # A dentry still in use survives the drop, and /etc keeps showing the
+        # wrapper until a reboot.
+        _cc1_stale=""
+        for _sib in $CC1_ETC_UNWRAPPED; do
+            if grep -q "HELIXSCREEN_WRAPPER" "/etc/init.d/${_sib}" 2>/dev/null; then
+                _cc1_stale="${_cc1_stale:+$_cc1_stale }${_sib}"
             fi
         done
-        unset _sib _target _backup
+        if [ -n "$_cc1_stale" ]; then
+            log_warn "/etc/init.d still shows the HelixScreen wrapper for: ${_cc1_stale}; reboot to bring back the image's scripts"
+            restore_warned="${restore_warned:+$restore_warned; }reboot to start the COSMOS stock screen (/etc/init.d still shows the HelixScreen wrapper for: ${_cc1_stale})"
+        fi
+        unset _sib _cc1_upper _cc1_lower _cc1_stale
         # Revert screen_ui ONLY if it holds the legacy invalid 'helixscreen'
-        # value (written by pre-3-sibling installs). We no longer write that —
-        # we point screen_ui at a real sibling — and after this uninstall all
+        # value (written by installs that predate the sibling split). Installs now
+        # point screen_ui at a real sibling, and after this uninstall all
         # three siblings are restored to stock, so any sibling value is valid
         # and we must respect the operator's choice rather than clobber it.
         if [ -f /etc/klipper/config/cosmos.conf ] && \
@@ -435,71 +581,147 @@ restore_previous_ui_platform() {
             $SUDO sed -i "s|^screen_ui[[:space:]]*=.*|screen_ui = grumpyscreen|" \
                 /etc/klipper/config/cosmos.conf 2>/dev/null || true
         fi
+        # The wrapper would exec the helixscreen init script, which is gone.
         if [ -x /etc/init.d/grumpyscreen ]; then
-            log_info "Starting grumpyscreen"
-            $SUDO /etc/init.d/grumpyscreen start 2>/dev/null || true
+            if ! grep -q "HELIXSCREEN_WRAPPER" /etc/init.d/grumpyscreen 2>/dev/null; then
+                log_info "Starting grumpyscreen"
+                if $SUDO /etc/init.d/grumpyscreen start 2>/dev/null; then
+                    restored_ui_started=1
+                fi
+            fi
             restored_ui="grumpyscreen (COSMOS stock UI)"
         fi
     fi
 
-    # Snapmaker U1: re-enable the stock UI we neutralized at install time.
-    # snapmaker-u1-setup-autostart.sh disables the stock UI binary
-    # (chmod a-x /usr/bin/gui) so no launcher (PAXX's S99screen / 1.4's relocated
-    # launcher, or stock's supervisor) can start it; it also patches the boot
-    # launchers to start HelixScreen. Reverse all of it:
-    #   1. Re-enable /usr/bin/gui (chmod +x) so a stock launcher can exec it.
-    #   2. Restore the launcher(s) — from S99screen.stock on PAXX 1.3, by
-    #      removing our HelixScreen-marked S99screen on PAXX 1.4, from
-    #      S99fb-http.stock on PAXX 1.4, and from S99input-event-daemon.stock on
-    #      stock firmware (the stock-safe boot hook).
+    # Snapmaker U1: re-enable the stock UI we neutralized at install time
+    # (u1_stock_ui.sh, shared with the platform hook's restore trigger).
     if [ -z "$restored_ui" ] && [ "$platform" = "snapmaker-u1" ]; then
-        if [ -f /usr/bin/gui ] && [ ! -x /usr/bin/gui ]; then
-            log_info "Re-enabling stock UI binary (/usr/bin/gui)"
-            $SUDO chmod +x /usr/bin/gui 2>/dev/null \
-                || log_warn "Could not re-enable /usr/bin/gui — stock UI may not start on next boot"
-        fi
-        if [ -f /etc/init.d/S99screen.stock ]; then
-            log_info "Restoring stock /etc/init.d/S99screen (firmware 1.3)"
-            $SUDO mv /etc/init.d/S99screen.stock /etc/init.d/S99screen \
-                || log_warn "Could not restore /etc/init.d/S99screen — stock UI launcher may be missing"
-        elif [ -f /etc/init.d/S99screen ] && \
-             grep -q HelixScreen /etc/init.d/S99screen 2>/dev/null; then
-            log_info "Removing HelixScreen-created /etc/init.d/S99screen (firmware 1.4)"
-            $SUDO rm -f /etc/init.d/S99screen 2>/dev/null || true
-        fi
-        # Firmware 1.4: restore the stock framebuffer-HTTP screen launcher we
-        # took over for boot-time autostart (1.2/1.3 have no .stock — no-op).
-        if [ -f /etc/init.d/S99fb-http.stock ]; then
-            log_info "Restoring stock /etc/init.d/S99fb-http (firmware 1.4)"
-            $SUDO mv /etc/init.d/S99fb-http.stock /etc/init.d/S99fb-http \
-                || log_warn "Could not restore /etc/init.d/S99fb-http — stock screen launcher may be missing"
-        fi
-        # Stock firmware: restore the input-event-daemon launcher we took over for
-        # boot-time autostart. .stock is present only if we patched it, so this is
-        # a no-op where it was never hooked.
-        if [ -f /etc/init.d/S99input-event-daemon.stock ]; then
-            log_info "Restoring stock /etc/init.d/S99input-event-daemon"
-            $SUDO mv /etc/init.d/S99input-event-daemon.stock /etc/init.d/S99input-event-daemon \
-                || log_warn "Could not restore /etc/init.d/S99input-event-daemon"
-        fi
+        u1_restore_stock_ui
         restored_ui="Snapmaker stock UI (/usr/bin/gui re-enabled)"
-        # Final step: drop the /oem/.debug firmware debug-mode flag the installer
-        # created (snapmaker-u1-setup-autostart.sh step 1) to stop
-        # /etc/init.d/S01aoverlayfs from wiping /oem/overlay/* on boot. Removing it
-        # restores stock overlay-wipe-on-boot behavior: on the next boot the
-        # overlay-upper (our patched init scripts) is discarded and the pristine
-        # squashfs-lower stock rootfs is what runs — the cleanest possible
-        # uninstall, leaving no HelixScreen state change behind. No-op if the flag
-        # was never created (guarded by -f).
-        if [ -f /oem/.debug ]; then
-            log_info "Removing /oem/.debug (restores stock overlay-wipe-on-boot)"
-            $SUDO rm -f /oem/.debug 2>/dev/null || true
-        fi
     fi
 
     HELIX_RESTORED_UI="$restored_ui"
+    HELIX_RESTORED_UI_STARTED="$restored_ui_started"
     HELIX_RESTORED_XORG="$restored_xorg"
     HELIX_RESTORE_WARNED="$restore_warned"
+}
+
+# Screen UIs a restore may start, or find by scanning the host. qidi-client and
+# makerbase-client are the QIDI stock screen units. The Sovol mksclient is left
+# out: it is a bare binary, and a restored UI gets run with `start`.
+PREVIOUS_UIS="guppyscreen GuppyScreen featherscreen FeatherScreen klipperscreen KlipperScreen qidi-client makerbase-client"
+
+# True when a recorded disable target names one of the screen UIs in
+# PREVIOUS_UIS. The .disabled_services record also carries Wayland compositors,
+# stock vendor daemons and bare client binaries; those come back enabled, but
+# none of them is a screen to start on the way out.
+# Args: $1 = recorded target (systemd unit name or path)
+_is_previous_ui_target() {
+    local ui
+    for ui in $PREVIOUS_UIS; do
+        case "$1" in *"$ui"*) return 0 ;; esac
+    done
+    return 1
+}
+
+# Start one restored UI, or leave it for the next boot once another UI has been
+# restored: started earlier in this run, or re-enabled for the next boot by
+# restore_previous_ui_platform. reenable_disabled_services() has already
+# re-enabled it; starting it is what saves the user a reboot. Reads and sets
+# found_ui in the caller's scope.
+# Args: $1 = label, $2.. = the command that starts it
+_start_restored_ui() {
+    local label="$1"
+    shift
+    if [ "$found_ui" = true ]; then
+        log_note "Re-enabled: $label (not started, another UI is already restored)"
+        return 0
+    fi
+    if "$@" 2>/dev/null; then
+        log_note "Re-enabled and started: $label"
+    else
+        log_warn "Re-enabled but failed to start: $label"
+        log_warn "You may need to reboot"
+    fi
+    found_ui=true
+}
+
+# Restore exactly the screen UIs this install recorded disabling.
+_restore_recorded_previous_uis() {
+    local target
+
+    for target in ${HELIX_REENABLED_SCRIPTS:-}; do
+        [ "$target" = "$PREVIOUS_UI_SCRIPT" ] && continue
+        _is_previous_ui_target "$target" || continue
+        [ -f "$target" ] || continue
+        log_info "Found previous UI: $target"
+        _start_restored_ui "$target" "$target" start
+    done
+
+    if [ "$INIT_SYSTEM" = "systemd" ]; then
+        for target in ${HELIX_REENABLED_UNITS:-}; do
+            _is_previous_ui_target "$target" || continue
+            log_info "Found previous UI (systemd): $target"
+            _start_restored_ui "$target" $SUDO systemctl start "$target"
+        done
+    fi
+}
+
+# Fallback for an install with no .disabled_services record: find a screen UI
+# on the host and put it back. Cannot tell a UI we disabled from one the user
+# had already switched off, so it only runs when there is no record to consult,
+# and puts back one UI at most: every further one it found stays off, or the
+# next boot brings up two screens fighting over the display.
+_scan_for_previous_uis() {
+    local ui initscript
+
+    for ui in $PREVIOUS_UIS; do
+        for initscript in /etc/init.d/S*${ui}* /opt/config/mod/.root/S*${ui}*; do
+            [ "$initscript" = "$PREVIOUS_UI_SCRIPT" ] && continue
+            if [ -f "$initscript" ] 2>/dev/null; then
+                log_info "Found previous UI: $initscript"
+                if [ "$found_ui" = true ]; then
+                    log_info "Leaving $initscript off: another UI is already restored"
+                    continue
+                fi
+                $SUDO chmod +x "$initscript" 2>/dev/null || true
+                _start_restored_ui "$initscript" "$initscript" start
+            fi
+        done
+
+        if [ "$INIT_SYSTEM" = "systemd" ]; then
+            if systemctl list-unit-files "${ui}.service" >/dev/null 2>&1; then
+                log_info "Found previous UI (systemd): $ui"
+                if [ "$found_ui" = true ]; then
+                    log_info "Leaving $ui off: another UI is already restored"
+                    continue
+                fi
+                enable_unit_or_warn "$ui"
+                _start_restored_ui "$ui" $SUDO systemctl start "$ui"
+            fi
+        fi
+    done
+}
+
+# Put back and start the screen UIs this install displaced, once
+# reenable_disabled_services() has replayed the record. Both removal doors call
+# it: install.sh --uninstall's uninstall() and the standalone uninstaller's
+# reenable_previous_ui().
+#
+# What this install displaced is the recorded set, so that is what comes back.
+# Scanning the host instead switches a screen UI the user had already turned
+# off before installing back ON - the record is the only thing that tells the
+# two cases apart. The scan is the fallback for an install that recorded
+# nothing: one predating the state file, or one whose directory was removed by
+# hand. A host whose mod owns its screen UIs (ZMOD, a probed mod host) had none
+# taken down, so a UI found there is the mod's and is left alone.
+# Reads and sets found_ui in the caller's scope.
+restore_displaced_uis() {
+    if [ "${HELIX_DISABLED_RECORD_FOUND:-0}" = "1" ]; then
+        _restore_recorded_previous_uis
+    elif [ "${HOST_OWNS_COMPETING_UIS:-0}" != "1" ] && [ "${AD5M_FIRMWARE:-}" != "zmod" ]; then
+        _scan_for_previous_uis
+    fi
 }
 
 # Whether $1, the run's own install root, may join the uninstall sweep, which
@@ -629,7 +851,7 @@ uninstall_mod_payload() {
         uninstall_forgex || true
     fi
 
-    # Drop the --auto-update stanza if this install wrote one. find_moonraker_conf
+    # Drop the update_manager stanza if this install wrote one. find_moonraker_conf
     # answers the mod's user.moonraker.conf on mod hosts
     # (HOST_MOONRAKER_USER_CONF), so this touches nothing of the mod's own.
     if type remove_update_manager_section >/dev/null 2>&1; then
@@ -705,10 +927,16 @@ uninstall() {
     # stop_service and rm -rf.  Swept at the end by clean_helix_state_dirs;
     # the trap covers the abort case so a stuck sentinel can't silently block
     # future update.service firings.
-    # Chained with the scratch-dir cleanup main.sh arms: a trap REPLACES the
-    # previous handler for a signal, and install.sh bundles both modules, so
-    # setting only the sweep here would disarm cleanup on the --uninstall path.
-    trap '_sweep_uninstalling_sentinel; type cleanup_on_success >/dev/null 2>&1 && cleanup_on_success' EXIT INT TERM
+    # Chained with the exit report and scratch-dir cleanup main.sh arms: a trap
+    # REPLACES the previous handler for a signal, and install.sh bundles both
+    # modules, so setting only the sweep here would disarm both on the
+    # --uninstall path. The status is read first because the sweep overwrites
+    # $?. INT/TERM exit with the shell's 128+N status so the EXIT trap runs
+    # and the script does not carry on after the signal.
+    # shellcheck disable=SC2154  # _uninstall_rc is assigned inside the trap string
+    trap '_uninstall_rc=$?; _sweep_uninstalling_sentinel; type installer_exit_report >/dev/null 2>&1 && installer_exit_report "$_uninstall_rc"; type cleanup_on_success >/dev/null 2>&1 && cleanup_on_success' EXIT
+    trap 'STEP_FAIL_REASON=interrupted; exit 130' INT
+    trap 'STEP_FAIL_REASON=interrupted; exit 143' TERM
     _drop_uninstalling_sentinel
 
     # Remove the [update_manager helixscreen] section FIRST, before any files
@@ -882,6 +1110,9 @@ uninstall() {
     local restored_ui="$HELIX_RESTORED_UI"
     local restored_xorg="$HELIX_RESTORED_XORG"
     local restore_warned="$HELIX_RESTORE_WARNED"
+    local found_ui=false
+    [ -n "$restored_ui" ] && found_ui=true
+    restore_displaced_uis
 
     # Clean up helixscreen cache directories
     for cache_dir in $(helix_state_sweep_paths); do
@@ -933,8 +1164,12 @@ uninstall() {
         log_note "Re-enabled $restored_xorg"
     fi
     if [ -n "$restored_ui" ]; then
-        log_note "Re-enabled $restored_ui; reboot to start it"
-    elif [ -z "$restore_warned" ]; then
+        if [ "${HELIX_RESTORED_UI_STARTED:-}" = 1 ]; then
+            log_note "Re-enabled and started $restored_ui"
+        else
+            log_note "Re-enabled $restored_ui; reboot to start it"
+        fi
+    elif [ "$found_ui" = false ] && [ -z "$restore_warned" ]; then
         log_info "Note: No previous UI found to restore"
     fi
     _log_write "OK HelixScreen uninstalled"
@@ -1095,7 +1330,7 @@ clean_old_installation() {
     # A --clean must also remove the root the PREVIOUS install recorded:
     # mod_payload_mode_block re-records THIS run's root before this sweep
     # runs, so without this the old custom payload root - and any
-    # --auto-update stanza still pointing at it - survives a mode whose
+    # update_manager stanza still pointing at it - survives a mode whose
     # contract is "remove old installation completely". Name-gated like every
     # other root the uninstall side acts on.
     if [ -n "${HELIX_PRIOR_PAYLOAD_ROOT:-}" ] \

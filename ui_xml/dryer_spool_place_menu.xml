@@ -1,0 +1,33 @@
+<?xml version="1.0"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- What one dryer place holds: pick a spool for it, edit its own spool, follow a
+     filament-system lane, or clear it. DryerSpoolMenu titles it with the place. -->
+<component>
+  <view name="dryer_spool_place_menu" extends="context_menu_backdrop">
+    <context_menu_card title_subject="dryer_spool_menu_title" title_grow="1" title_long_mode="dots">
+      <ui_button name="btn_dryer_spool_choose"
+                 width="100%" height="#button_height_sm" icon="spoolman" text="Assign Spool" variant="ghost"
+                 style_flex_main_place="start">
+        <event_cb trigger="clicked" callback="dryer_spool_choose_cb"/>
+      </ui_button>
+      <ui_button name="btn_dryer_spool_edit"
+                 width="100%" height="#button_height_sm" icon="pencil" text="Edit Spool" variant="ghost"
+                 style_flex_main_place="start">
+        <bind_flag_if_eq subject="dryer_spool_place_own" flag="hidden" ref_value="0"/>
+        <event_cb trigger="clicked" callback="dryer_spool_edit_cb"/>
+      </ui_button>
+      <ui_button name="btn_dryer_spool_link"
+                 width="100%" height="#button_height_sm" icon="link" bind_text="dryer_spool_link_text" variant="ghost"
+                 style_flex_main_place="start">
+        <bind_flag_if_eq subject="dryer_spool_can_link" flag="hidden" ref_value="0"/>
+        <event_cb trigger="clicked" callback="dryer_spool_link_cb"/>
+      </ui_button>
+      <ui_button name="btn_dryer_spool_clear"
+                 width="100%" height="#button_height_sm" icon="delete" text="Clear" variant="ghost"
+                 style_flex_main_place="start">
+        <bind_flag_if_eq subject="dryer_spool_place_assigned" flag="hidden" ref_value="0"/>
+        <event_cb trigger="clicked" callback="dryer_spool_clear_cb"/>
+      </ui_button>
+    </context_menu_card>
+  </view>
+</component>

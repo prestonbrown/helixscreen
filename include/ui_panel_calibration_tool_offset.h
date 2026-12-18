@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include "ui_calibration_holds.h"
+
 #include "async_lifetime_guard.h"
 #include "core/observer_guard.h"
+#include "core/operation_timeout_guard.h"
 #include "core/static_panel_registry.h"
 #include "core/subject.h"
 #include "helix/xml/indexed_subject_pool.h"
 #include "moonraker_error.h"
-#include "operation_timeout_guard.h"
 #include "overlay_base.h"
 #include "save_config_restart.h"
 #include "subject_managed_panel.h"
@@ -49,8 +51,9 @@
  * - tool_cal_status (string) - one-line status
  * - tool_cal_hint (string) - the macro's `description:`, or a built-in note
  * - tool_cal_active (int) - a run is in flight
- * - tool_cal_tool_count (int) - rows the <repeat> builds, one per tool
- * - tool_cal_x_N / _y_N / _z_N (string) - the tool's offsets, mm
+ * - tool_cal_tool_count (int) - rows the <repeat> builds, one per head
+ * - tool_cal_x_N / _y_N / _z_N (string) - the head's offsets, mm
+ * - tool_cal_label_N (string) - the head's name; tool_cal_mounted_N (int) its mount
  *
  * Save binds ToolState's own any_tool_offset_dirty: an offset the macro wrote
  * (or anything else changed at runtime) that printer.cfg does not yet hold.
@@ -77,7 +80,7 @@ class ToolOffsetCalibrationPanel : public OverlayBase {
 
     ~ToolOffsetCalibrationPanel() override;
 
-    // === OverlayBase Interface ===
+    // OverlayBase Interface
     void init_subjects() override;
     lv_obj_t* create(lv_obj_t* parent) override;
     void register_callbacks() override;
@@ -101,7 +104,7 @@ class ToolOffsetCalibrationPanel : public OverlayBase {
 
     /// Confirm, then run CALIBRATE_TOOL_OFFSETS (no-op while a run is in flight)
     void start_calibration();
-    /// start_calibration() once the bed is known clear: the run confirmation.
+    /// The run confirmation, which also stands for "the bed is clear".
     void confirm_calibration();
     /// The run itself, once the user has confirmed
     void begin_run();
@@ -134,11 +137,22 @@ class ToolOffsetCalibrationPanel : public OverlayBase {
         return &hint_;
     }
 
+    /// The macro printed its own refusal during the run ("Nothing was done"): the rpc will
+    /// still answer as a success, so the run fails with @p text instead. No-op without a run.
+    void on_run_refused(const std::string& text);
+
   private:
     void on_run_finished(bool ok, const std::string& error);
+
+    /// Settle a run that did not succeed: the status line and a dismissible alert.
+    void on_run_failed(const std::string& error);
+    /// The run flag, its subject and the E-stop hold, together.
+    void set_run_active(bool active);
     /// Repaint every row from ToolState
     void refresh_rows();
-    void refresh_row_values(int tool);
+    void refresh_row_values(int head_index);
+    /// Light the row of the head the mounted tool prints through.
+    void refresh_mounted();
     /// ToolState's tools changed: the rows follow its offsets
     void on_tools_changed();
     /// The rpc timed out under a still-busy printer: finish on the idle edge,
@@ -151,10 +165,13 @@ class ToolOffsetCalibrationPanel : public OverlayBase {
     /// A calibration rpc is in flight (or being waited out, see
     /// begin_idle_wait). Cleared by its completion, a failure, or Stop.
     bool run_active_ = false;
+    helix::calibration::StageHolds holds_;
     /// Text of the failure that ended the last run or save; empty when it
     /// succeeded. on_activate() shows it, so a failure survives leaving the
     /// panel and coming back.
     std::string last_error_;
+    /// A refusal the macro printed during the current run, empty when none.
+    std::string run_refusal_;
     /// True between create() and on_ui_destroyed(): the row pools back a
     /// <repeat> that exists only while the widgets do.
     bool ui_alive_ = false;
@@ -170,17 +187,24 @@ class ToolOffsetCalibrationPanel : public OverlayBase {
     /// panel's rule for its own list).
     helix::Subject tool_count_{};
 
-    // === Per-row subject pools (grow-only; reclaimed when the UI goes) ===
+    // Per-row subject pools (grow-only; reclaimed when the UI goes)
     helix::xml::IndexedSubjectPool row_x_{"tool_cal_x",
                                           helix::xml::IndexedSubjectPool::Type::String, 16};
     helix::xml::IndexedSubjectPool row_y_{"tool_cal_y",
                                           helix::xml::IndexedSubjectPool::Type::String, 16};
     helix::xml::IndexedSubjectPool row_z_{"tool_cal_z",
                                           helix::xml::IndexedSubjectPool::Type::String, 16};
+    /// Each row's head as the screen names it (head_label_in_form(), Code).
+    helix::xml::IndexedSubjectPool row_label_{"tool_cal_label",
+                                              helix::xml::IndexedSubjectPool::Type::String, 32};
+    /// 1 on the row whose head is mounted, the one a run is measuring.
+    helix::xml::IndexedSubjectPool row_mounted_{"tool_cal_mounted",
+                                                helix::xml::IndexedSubjectPool::Type::Int, 0};
 
     SubjectManager subjects_;
     /// Follows ToolState's tools_version so the values track the printer.
     ObserverGuard tools_observer_;
+    ObserverGuard active_tool_observer_;
     helix::ui::SaveConfigWatch save_watch_;
     /// The wait for the busy->idle edge after the rpc ceiling expired under a
     /// macro that was still running (see on_run_rpc_error).
@@ -198,5 +222,10 @@ ToolOffsetCalibrationPanel& get_global_tool_offset_cal_panel();
 
 /// Open the tool offset calibration panel over @p parent_screen.
 void open_tool_offset_cal_panel(lv_obj_t* parent_screen);
+
+/// The silence backstop of the printer-prompt run the screen is following, or
+/// nullptr when it follows none. Test observability only: a test fires it with
+/// lv_timer_ready() instead of waiting out kRunSilenceLimit. Main thread only.
+lv_timer_t* prompt_run_backstop_for_test();
 
 } // namespace helix::ui

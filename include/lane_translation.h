@@ -85,6 +85,9 @@ enum class ColorReadingKind {
 struct ColorReading {
     ColorReadingKind kind;
     uint32_t rgb{0}; ///< Meaningful only when kind is Observed.
+    /// The color states an alpha below FF (`#RRGGBBAA`): a translucent
+    /// filament. Meaningful only when kind is Observed.
+    bool translucent{false};
 };
 
 /// The colour @p raw states, for a caller that has already pulled the string
@@ -124,5 +127,9 @@ struct ColorReading {
 /// "no colour" marker becomes the visually identical 0x7F7F7F instead of being
 /// read back as no colour. Every colour picker routes its result through this.
 [[nodiscard]] uint32_t picked_color(uint32_t rgb);
+
+/// The color name a label shows for a slot's color: empty when the slot has
+/// none (is_declarable_color), so a colorless lane is never called "Medium Gray".
+[[nodiscard]] std::string slot_color_name(uint32_t rgb);
 
 } // namespace helix::ams

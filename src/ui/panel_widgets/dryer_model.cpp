@@ -11,8 +11,13 @@
 #include "core/subject.h"
 #include "core/update_queue.h"
 #include "helix_psram_attr.h"
+#include "printer_capabilities_state.h"
 #include "printer_state.h"
+#include "printer_temperature_state.h"
+#include "standalone_dryer.h"
+#include "system/subject_registry.h"
 #include "widget_subjects.h"
+#include "zone_host.h"
 
 #include <spdlog/spdlog.h>
 
@@ -25,6 +30,7 @@ namespace {
 
 HELIX_PSRAM_BSS helix::Subject s_available_subject{};
 HELIX_PSRAM_BSS helix::Subject s_version_subject{};
+HELIX_PSRAM_BSS helix::Subject s_rh_x10_subject{};
 helix::WidgetSubjects s_subjects{"DryerModelSubjects"};
 
 DryerSummary s_summary;
@@ -139,6 +145,10 @@ void attach_sources() {
         }
     }
 
+    // Standalone dryers report through the registry, which bumps one coalesced version.
+    auto& registry = standalone_dryer::StandaloneDryerRegistry::instance();
+    watch(registry.version_subject(), registry.subjects_lifetime());
+
     s_bed_watched = false;
     if (auto* bed = get_bed_drying_controller()) {
         s_bed_watched = true;
@@ -169,8 +179,8 @@ DryerSummaryInput read_sources() {
     DryerSummaryInput in;
     auto& ps = get_printer_state();
 
-    if (AmsBackend* backend = AmsState::instance().get_backend())
-        in.zones = backend->get_environment_zones(-1);
+    // Every host's zones: the filament system's boxes, then the standalone dryers.
+    in.zones = all_environment_zones();
 
     auto& temps = ps.temperature_state();
     in.chamber.available =
@@ -205,6 +215,7 @@ void init_subjects() {
         [] {
             UI_MANAGED_SUBJECT_INT(s_available_subject, 0, "home_dryer_available", s_subjects);
             UI_MANAGED_SUBJECT_INT(s_version_subject, 0, "home_dryer_version", s_subjects);
+            UI_MANAGED_SUBJECT_INT(s_rh_x10_subject, -1, "home_dryer_rh_x10", s_subjects);
         },
         [] {
             s_observers.clear();
@@ -226,6 +237,8 @@ void publish(DryerSummary fresh) {
     const bool changed = !(fresh == s_summary);
     s_summary = std::move(fresh);
     lv_subject_set_int(&s_available_subject, s_summary.available ? 1 : 0);
+    ui::set_int_if_changed(&s_rh_x10_subject,
+                           s_summary.highest_rh_pct >= 0 ? s_summary.highest_rh_pct * 10 : -1);
     if (changed) {
         lv_subject_set_int(&s_version_subject, lv_subject_get_int(&s_version_subject) + 1);
         spdlog::debug("[DryerModel] {} source(s), {} drying, highest RH {}",

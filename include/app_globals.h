@@ -216,6 +216,16 @@ helix::Subject& get_wizard_active_subject();
 void app_globals_init_subjects();
 
 /**
+ * @brief Return the mutable global subjects to their startup values
+ *
+ * Initializes them first when they are down. Unlike a deinit/init cycle it keeps
+ * every bound observer, so a binding made while the subjects were up stays valid.
+ */
+namespace helix {
+void reset_app_globals_subject_values_for_test();
+} // namespace helix
+
+/**
  * @brief Deinitialize global subjects
  *
  * Disconnects observers before shutdown. Called by StaticPanelRegistry.
@@ -326,6 +336,17 @@ char** app_get_stored_argv();
  */
 const char* app_get_executable_path();
 
+namespace helix {
+/**
+ * @brief Absolute path the binary was invoked by, captured by app_store_argv()
+ *
+ * Unlike app_get_executable_path(), symlinks stay unresolved, so it still names
+ * a dev tree whose build/ is a symlink. Empty when argv[0] was a bare name
+ * found through PATH. See helix::invoked_exe_path().
+ */
+const std::string& app_invoked_path();
+} // namespace helix
+
 /**
  * @brief Check whether app_request_restart() was called
  *
@@ -384,11 +405,17 @@ std::function<void()> get_wizard_cancel_callback();
  * Determines best location for cache/temp files with priority:
  * 1. HELIX_CACHE_DIR env var + /<subdir>
  * 2. Config /cache/base_directory + /<subdir>
- * 3. Platform-specific (compile-time):
- *    - AD5M:  /data/.helixscreen/cache/<subdir>
- *    - K1:    /usr/data/helixscreen-state/cache/<subdir>
- *    - K2:    /mnt/UDISK/helixscreen-state/cache/<subdir>, then /usr/data
+ * 3. Platform-specific (compile-time): the board's state roots, each with
+ *    /cache/<subdir> appended (board_state_roots(),
+ *    `src/settings/helix_cache_dir.cpp#board_state_roots`):
+ *    - AD5M:  /data/.helixscreen
+ *    - CC1:   /user-resource/helixscreen-state
+ *    - K1:    /usr/data/helixscreen-state
+ *    - K2:    /mnt/UDISK/helixscreen-state, then /usr/data/helixscreen-state
  *             (/usr/data is the small root overlay on the K2, not user storage)
+ *    - AD5X, Creator 5, Creator 5 Pro: /srv/helixscreen-state, or
+ *             /opt/config/mod_data/helixscreen-state under Forge-X
+ *    - Snapmaker U1: /userdata/helixscreen-state
  * 4. XDG_CACHE_HOME/helix/<subdir>
  * 5. $HOME/.cache/helix/<subdir>
  * 6. /var/tmp/helix_<subdir>
@@ -474,12 +501,28 @@ void migrate_legacy_state_roots();
 /**
  * @brief Returns the installation root directory (containing bin/, ui_xml/, assets/).
  *
- * Derived from the cached executable path populated by app_store_argv().
- * Returns empty string if the path cannot be resolved (e.g., executable is
- * not under a recognized /bin or /build/bin directory).
- * Result is cached after first call.
+ * Derived from the cached executable path populated by app_store_argv(), then
+ * from helix::app_invoked_path() when that finds nothing. Returns empty string if the path cannot
+ * be resolved (e.g., executable is not under a recognized /bin or /build/bin directory). Result is
+ * cached after first call.
  */
 std::string app_get_install_root();
+
+/**
+ * @brief app_get_install_root() for a caller that writes into it
+ *
+ * Empty when the firmware owns the running install
+ * (helix::platform_defaults_to_external_updates()): the app never writes into a
+ * firmware's package directory, whose next package update replaces it anyway.
+ */
+// NAMESPACE_OK: app_get_* path accessor, alongside its siblings
+std::string app_get_writable_install_root();
+
+namespace helix {
+/// The rule behind app_get_writable_install_root(), for any @p install_root: it, or
+/// empty when the firmware owns the running install.
+std::string writable_install_root(const std::string& install_root);
+} // namespace helix
 
 // Returns the cache directory (thumbnails, update tarballs, transient
 // assets). Resolved via the same platform-specific hierarchy as
@@ -560,7 +603,7 @@ bool root_escalation_available();
 void set_root_escalation_probe(bool (*probe)());
 
 // Pure predicate: can an in-app self-update PHYSICALLY be applied to this install
-// tree? It must recognise BOTH of the routes install.sh implements, since hiding
+// tree? It must recognize BOTH of the routes install.sh implements, since hiding
 // the updater is permanent — the fix for a false negative can only ship inside an
 // update the user is being prevented from installing:
 //
@@ -573,11 +616,11 @@ void set_root_escalation_probe(bool (*probe)());
 //                      parent is not writable.
 //   can_escalate     → neither is open, but the steps can run as root anyway.
 //
-// The root-writable term is what covers the standalone-display Pi: no local
-// Klipper, so the installer falls through to /opt/helixscreen, whose parent is
-// root-owned while the root itself is chowned to the service user. Escalation is
-// NOT a substitute there — the shipped unit sets NoNewPrivileges=true, so sudo
-// cannot succeed from the app or from the install.sh it forks.
+// The root-writable term is what covers an unprivileged install at
+// /opt/helixscreen, one that is already on disk: its parent is root-owned while
+// the root itself is chowned to the service user. Escalation is NOT a substitute
+// there: the shipped unit sets NoNewPrivileges=true, so sudo cannot succeed from
+// the app or from the install.sh it forks.
 //
 // An empty install_root (unresolvable/bind-mounted layout) or an empty parent
 // returns TRUE conservatively, deferring to the installer fallbacks and the

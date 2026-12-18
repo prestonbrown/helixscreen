@@ -10,6 +10,7 @@
 #include <lvgl.h>
 #include <map>
 #include <string>
+#include <string_view>
 #include <utility>
 
 namespace helix {
@@ -44,11 +45,14 @@ enum class ZOffsetTuneHint {
                                ///< stored offset over it
     AUTO_SAVED_PER_HEAD = 4,   ///< The firmware saves it for the mounted head; the other heads
                                ///< keep their own
+    SAVE_ALL_HEADS = 5,        ///< Applies to the mounted head until a tool change; a Save after
+                               ///< the print folds it into the offset every head shares
 };
 
 /**
  * @brief Pick the tune hint from what is known about persistence
  *
+ * @param strategy the save strategy (resolve_z_offset_save_strategy())
  * @param external_persistence an installed z-offset persistence provider is latched
  * @param db_persists the printer database does not say the firmware drops the offset
  *        (`z_offset_persists`, default true)
@@ -62,6 +66,45 @@ ZOffsetTuneHint resolve_z_offset_tune_hint(ZOffsetCalibrationStrategy strategy,
                                            bool external_persistence, bool db_persists,
                                            bool tool_change_resets, bool save_enabled,
                                            bool per_head = false);
+
+/**
+ * @brief Pick the Z-offset calibration strategy for a printer
+ *
+ * A strategy the printer database names wins. Otherwise Z0 decides: a numeric
+ * stepper_z position_endstop means Z homes on a switch, so the endstop holds Z0
+ * and only Z_ENDSTOP_CALIBRATE / Z_OFFSET_APPLY_ENDSTOP move it, probe or not.
+ * Without one, a probe is the Z endstop (PROBE_CALIBRATE). Klipper registers the
+ * endstop commands only when that option is set (klippy/extras/manual_probe.py);
+ * a delta has no [stepper_z] and registers only its own Z_OFFSET_APPLY_ENDSTOP,
+ * so a delta without a probe gets FIRMWARE_MANAGED, whose commands every
+ * kinematics has. No probe and no endstop reading on any other kinematics stays
+ * ENDSTOP: Klipper requires position_endstop there, so the reading is late.
+ *
+ * @param db_strategy the database's `z_offset_calibration_strategy`, "" for none
+ * @param z_position_endstop_numeric stepper_z position_endstop is a number
+ * @param kinematics `[printer] kinematics`, "" while unknown
+ */
+ZOffsetCalibrationStrategy resolve_z_offset_calibration_strategy(std::string_view db_strategy,
+                                                                 bool has_probe,
+                                                                 bool z_position_endstop_numeric,
+                                                                 std::string_view kinematics);
+
+/**
+ * @brief Pick where a Save writes the machine-wide Z offset
+ *
+ * The calibration strategy, except where the printer database names a save
+ * target of its own (`z_offset_save`): a firmware that manages calibration
+ * itself and yet keeps no adjustment ("probe" saves to the probe's z_offset,
+ * "endstop" to stepper_z's position_endstop). An installed persistence provider
+ * keeps FIRMWARE_MANAGED: it already saves the offset.
+ *
+ * @param calibration the resolved calibration strategy
+ * @param db_save the database's `z_offset_save`, "" for none
+ * @param external_persistence an installed z-offset persistence provider is latched
+ */
+ZOffsetCalibrationStrategy resolve_z_offset_save_strategy(ZOffsetCalibrationStrategy calibration,
+                                                          std::string_view db_save,
+                                                          bool external_persistence);
 
 /**
  * @brief The printer type and what it decides: the pre-print option set and the
@@ -80,6 +123,28 @@ class PrinterProfileState {
 
     void init_subjects(bool register_xml = true);
     void deinit_subjects();
+
+    /// Forget the printer this state described: the plain members that
+    /// deinit_subjects() leaves alone. PrinterState::clear_printer_data() runs it.
+    void clear_data() {
+        printer_type_.clear();
+        pre_print_option_set_ = PrePrintOptionSet();
+        z_offset_calibration_strategy_ = ZOffsetCalibrationStrategy::PROBE_CALIBRATE;
+        z_offset_save_strategy_ = ZOffsetCalibrationStrategy::PROBE_CALIBRATE;
+        external_persistence_ = false;
+        // The tune hint subject is seeded from this cached value on re-init.
+        z_offset_tune_hint_value_ = ZOffsetTuneHint::SAVE_ON_CONTROLS;
+        z_offset_save_enabled_ = true;
+        db_z_offset_persists_ = true;
+        db_tool_change_resets_z_offset_ = false;
+        z_position_endstop_numeric_ = false;
+        kinematics_.clear();
+        db_enclosed_ = false;
+        db_hides_dot_dirs_ = false;
+        timelapse_default_enabled_ = false;
+        heat_soak_macro_.clear();
+        firmware_option_defaults_.clear();
+    }
 
     /**
      * @brief Resolve @p type against the printer database
@@ -115,6 +180,16 @@ class PrinterProfileState {
      * @return true when the flag changed
      */
     bool set_external_persistence(bool persisted);
+
+    /**
+     * @brief Record how Z finds Z0, for the strategy when the database names none
+     *
+     * @param z_position_endstop_numeric stepper_z position_endstop is a number
+     * @param kinematics `[printer] kinematics`
+     * The caller re-resolves the type.
+     * @return true when either input changed
+     */
+    bool set_z_homing(bool z_position_endstop_numeric, const std::string& kinematics);
     bool external_persistence() const {
         return external_persistence_;
     }
@@ -134,12 +209,30 @@ class PrinterProfileState {
      * True where discovery found per-head storage (set_z_offset_per_head()) or the
      * database says a tool change re-applies the head's stored offset
      * (`tool_change_resets_z_offset`). An absolute SET_GCODE_OFFSET Z= there lands
-     * on the mounted head's offset, so adjustments go relative and the manual
-     * Z-offset calibration, which ends in one, is not offered. Published as
+     * on the mounted head's offset, so adjustments go relative, and the manual
+     * Z-offset calibration is not offered where it ends in one
+     * (z_offset_cal_refused()). Published as
      * `z_offset_reapplied_per_head`.
      */
     bool z_offset_reapplied_per_head() const {
         return z_offset_per_head_ || db_tool_change_resets_z_offset_;
+    }
+
+    /**
+     * @brief Whether the manual Z-offset calibration is refused
+     *
+     * Only the firmware_managed strategy ends in an absolute SET_GCODE_OFFSET,
+     * which would land on the mounted head where each pickup re-applies the
+     * head's own offset. probe_calibrate and endstop store their result in the
+     * probe's z_offset or the endstop position, which a pickup leaves alone (a
+     * WonderMaker ZR, whose per-tool offsets are measured against T0's probe;
+     * the panel's mounted-tool question covers which head the probe belongs to,
+     * tool_offsets::probe_reference_tool()).
+     * Published as `z_offset_cal_refused`.
+     */
+    bool z_offset_cal_refused() const {
+        return z_offset_reapplied_per_head() &&
+               z_offset_calibration_strategy_ == ZOffsetCalibrationStrategy::FIRMWARE_MANAGED;
     }
 
     /// Default for the synthesized timelapse option: the global
@@ -179,6 +272,11 @@ class PrinterProfileState {
     ZOffsetCalibrationStrategy z_offset_calibration_strategy() const {
         return z_offset_calibration_strategy_;
     }
+    /// Where a Save writes the machine-wide offset (resolve_z_offset_save_strategy()).
+    /// FIRMWARE_MANAGED means the firmware persists it and there is nothing to save.
+    ZOffsetCalibrationStrategy z_offset_save_strategy() const {
+        return z_offset_save_strategy_;
+    }
     /// The printer database says this printer type is enclosed.
     bool db_enclosed() const {
         return db_enclosed_;
@@ -189,6 +287,13 @@ class PrinterProfileState {
     /// stages for printing must sit in a visible directory.
     bool klipper_hides_dot_dirs() const {
         return db_hides_dot_dirs_;
+    }
+
+    /// Whether this printer's firmware turns the heaters off itself when a
+    /// print errors (the printer database's `firmware_owns_error_heaters`):
+    /// the app sends no heater command of its own.
+    bool firmware_owns_error_heaters() const {
+        return db_firmware_owns_error_heaters_;
     }
 
     /**
@@ -218,6 +323,10 @@ class PrinterProfileState {
     lv_subject_t* get_z_offset_reapplied_per_head_subject() {
         return &z_offset_reapplied_per_head_;
     }
+    /// 1 when z_offset_cal_refused(), as an int for XML.
+    lv_subject_t* get_z_offset_cal_refused_subject() {
+        return &z_offset_cal_refused_;
+    }
 
   private:
     friend class PrinterProfileStateTestAccess;
@@ -229,7 +338,11 @@ class PrinterProfileState {
     PrePrintOptionSet pre_print_option_set_;
     ZOffsetCalibrationStrategy z_offset_calibration_strategy_ =
         ZOffsetCalibrationStrategy::PROBE_CALIBRATE;
+    ZOffsetCalibrationStrategy z_offset_save_strategy_ =
+        ZOffsetCalibrationStrategy::PROBE_CALIBRATE;
     bool external_persistence_ = false;
+    bool z_position_endstop_numeric_ = false;
+    std::string kinematics_;
     bool z_offset_per_head_ = false;
 
     void publish_z_offset_reapplied_per_head();
@@ -239,6 +352,7 @@ class PrinterProfileState {
     bool db_tool_change_resets_z_offset_ = false;
     bool db_enclosed_ = false;
     bool db_hides_dot_dirs_ = false;
+    bool db_firmware_owns_error_heaters_ = false;
     bool timelapse_default_enabled_ = false;
     bool firmware_owns_timelapse_ = false;
     std::string heat_soak_macro_;
@@ -251,6 +365,7 @@ class PrinterProfileState {
     helix::Subject z_offset_can_save_{};
     helix::Subject z_offset_tune_hint_{};
     helix::Subject z_offset_reapplied_per_head_{};
+    helix::Subject z_offset_cal_refused_{};
 };
 
 } // namespace helix

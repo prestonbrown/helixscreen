@@ -12,6 +12,7 @@
  * Run with: ./build/bin/helix-tests "[dryer][layout]"
  */
 
+#include "../test_helpers/sample_checks.h"
 #include "src/ui/panel_widgets/dryer_layout.h"
 
 #include "../catch_amalgamated.hpp"
@@ -105,17 +106,22 @@ TEST_CASE("dryer layout: Full lists as many sources as fit, never more than exis
 }
 
 TEST_CASE("dryer layout: fits_at is monotonic in both axes", "[dryer][layout]") {
+    helix::test::SampleChecks samples;
+    std::size_t fitting = 0;
     for (bool drying : {false, true}) {
         for (int w = 20; w < 260; w += 5) {
             for (int h = 10; h < 240; h += 5) {
                 if (!verdict_for(w, h, drying).fits)
                     continue;
-                INFO(w << "x" << h << " drying=" << drying);
-                CHECK(verdict_for(w + 5, h, drying).fits);
-                CHECK(verdict_for(w, h + 5, drying).fits);
+                ++fitting;
+                const std::string label = std::to_string(w) + "x" + std::to_string(h) +
+                                          " drying=" + std::to_string(drying);
+                SAMPLE_CHECK(samples, verdict_for(w + 5, h, drying).fits, label);
+                SAMPLE_CHECK(samples, verdict_for(w, h + 5, drying).fits, label);
             }
         }
     }
+    samples.done(fitting * 2);
 }
 
 TEST_CASE("dryer layout: the drop takes the largest rung the text leaves room for",

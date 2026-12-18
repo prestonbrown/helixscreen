@@ -3,10 +3,12 @@
 
 #pragma once
 
-#include "printer_discovery.h"
-
 #include <map>
 #include <string>
+
+namespace helix {
+class PrinterDiscovery;
+}
 
 /**
  * @brief Override state for a printer capability
@@ -48,15 +50,22 @@ constexpr const char* LED = "led"; // NAMESPACE_OK: joins the capability:: name 
  *
  * ## Config Format (settings.json)
  *
+ * Under the active printer, `/printers/<id>/capability_overrides/<name>`, one
+ * entry per capability name:
+ *
  * ```json
  * {
- *   "capability_overrides": {
- *     "bed_leveling": "auto",
- *     "qgl": "auto",
- *     "z_tilt": "auto",
- *     "nozzle_clean": "enable",
- *     "heat_soak": "enable",
- *     "chamber": "disable"
+ *   "printers": {
+ *     "<id>": {
+ *       "capability_overrides": {
+ *         "bed_mesh": "auto",
+ *         "qgl": "auto",
+ *         "z_tilt": "auto",
+ *         "nozzle_clean": "enable",
+ *         "heat_soak": "enable",
+ *         "chamber": "disable"
+ *       }
+ *     }
  *   }
  * }
  * ```
@@ -66,7 +75,7 @@ constexpr const char* LED = "led"; // NAMESPACE_OK: joins the capability:: name 
  * ```cpp
  * CapabilityOverrides overrides;
  * overrides.load_from_config();
- * overrides.set_hardware(hardware);
+ * overrides.bind_hardware(hardware);
  *
  * // Check effective capability (with overrides applied)
  * if (overrides.is_available(capability::BED_MESH)) {
@@ -96,11 +105,16 @@ class CapabilityOverrides {
     void load_from_config();
 
     /**
-     * @brief Set the underlying hardware discovery for AUTO lookups
+     * @brief Read AUTO values from @p hardware from now on
+     *
+     * Held by reference, not copied: @p hardware must outlive this object. PrinterState
+     * binds its own discovery once, so every pass and every teardown is seen here with no
+     * copy to keep in step. Unbound, every AUTO value is false.
      *
      * @param hardware Discovered printer hardware
      */
-    void set_hardware(const helix::PrinterDiscovery& hardware);
+    void bind_hardware(const helix::PrinterDiscovery& hardware);
+    void bind_hardware(helix::PrinterDiscovery&&) = delete;
 
     /**
      * @brief Get override state for a capability
@@ -117,6 +131,12 @@ class CapabilityOverrides {
      * @param state Override state to set
      */
     void set_override(const std::string& name, OverrideState state);
+
+    /// Forget every in-memory override, so each capability reads AUTO; the bound
+    /// hardware stays bound.
+    void clear_overrides() {
+        overrides_.clear();
+    }
 
     /**
      * @brief Check if capability is effectively available
@@ -207,33 +227,18 @@ class CapabilityOverrides {
     }
 
     /**
-     * @brief Check if the printer is running Kalico firmware
-     *
-     * Delegates to the stored PrinterDiscovery's is_kalico() flag,
-     * which is set during the discovery sequence when Kalico-specific
-     * objects are detected.
-     */
-    [[nodiscard]] bool is_kalico() const {
-        return hardware_set_ && hardware_.is_kalico();
-    }
-
-    /**
      * @brief Whether the firmware accepts the HEATER_INTERRUPT gcode command
      *
-     * Today only Kalico registers it; this is the one place that mapping lives.
+     * The .cpp maps the firmware to it; this is the one place that mapping lives.
      */
-    [[nodiscard]] bool supports_heater_interrupt() const {
-        return is_kalico();
-    }
+    [[nodiscard]] bool supports_heater_interrupt() const;
 
     /**
      * @brief Whether the firmware offers MPC heater control and the control-type query
      *
-     * Today only Kalico does; this is the one place that mapping lives.
+     * The .cpp maps the firmware to it; this is the one place that mapping lives.
      */
-    [[nodiscard]] bool supports_mpc_calibration() const {
-        return is_kalico();
-    }
+    [[nodiscard]] bool supports_mpc_calibration() const;
 
     /**
      * @brief Save current overrides to settings.json
@@ -279,6 +284,5 @@ class CapabilityOverrides {
     [[nodiscard]] bool get_auto_value(const std::string& name) const;
 
     std::map<std::string, OverrideState> overrides_;
-    helix::PrinterDiscovery hardware_;
-    bool hardware_set_ = false;
+    const helix::PrinterDiscovery* hardware_ = nullptr;
 };

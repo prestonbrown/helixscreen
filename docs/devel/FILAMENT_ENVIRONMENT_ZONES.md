@@ -12,8 +12,8 @@ and "zone" in code, comments, tests and this doc. There is no "zone" spelling in
 fall back on.
 
 **Two other things in this tree are called "humidity" and neither is this.** The home-screen
-humidity widget (`src/ui/panel_widgets/humidity_widget.cpp`) reports the printer **chamber**
-through `HumiditySensorManager` and binds `chamber_humidity_text`; it has no connection to the
+humidity widget (`src/ui/panel_widgets/unit_tile_widget.cpp`) reports the printer **chamber**
+through `HumiditySensorManager` and binds `chamber_humidity` through its own tile subject; it has no connection to the
 filament system. `helix::config::EnvironmentConfig` (`include/environment_config.h`) is a generic
 environment-**variable** parser and shares nothing but the word. Neither belongs in a search for
 zone code.
@@ -66,7 +66,7 @@ heater is shared or per-lane.
 | `include/ams_backend.h`, `include/ams_dryer.h` | `get_environment_zones()` on the backend; the `IDryer` capability and `dryer_info()` beside it |
 | `src/printer/ams_backend.cpp` | `AmsBackend::get_environment_zones` - the default walk every backend gets for free |
 | `src/printer/ams_backend_happy_hare.cpp` | The one hardware override, plus `heater_suffix_locked()` and the `MMU_HEATER` command shapes |
-| `src/printer/ams_backend_mock.cpp` | Zone-shape rigs for the six `HELIX_MOCK_AMS_ENV` modes; the only caller of `queue_zones_waiting_for_the_cap()` |
+| `src/printer/ams_backend_mock.cpp` | Zone-shape rigs for the `HELIX_MOCK_AMS_ENV` modes; the only caller of `queue_zones_waiting_for_the_cap()` |
 | `include/ui_ams_environment_overlay.h`, `src/ui/filament/ui_ams_environment_overlay.cpp` | Detail overlay + tab selector, `open_environment_for_unit()`, the dryer control call sites |
 | `include/ui_ams_zone_overview_overlay.h`, `src/ui/filament/ui_ams_zone_overview_overlay.cpp` | The zone list, its status text and unit grouping |
 | `ui_xml/ams_environment_overlay.xml`, `ui_xml/components/zone_tab.xml` | Detail layout and the segmented selector |
@@ -173,7 +173,9 @@ line. It walks `get_system_info().units`, and for each unit (or only the request
 
 - **Per-slot sensors win.** If any slot in the unit carries `SlotInfo::environment`, each such
   slot becomes its own zone, `gates = { first_slot_global_index + slot_index }`, `id` of the form
-  `<unit name>#<global gate>`. Slots with no sensor of their own are skipped.
+  `<unit name>#<global gate>`. Slots with no sensor of their own are skipped. No backend fills
+  `SlotInfo::environment` today: Happy Hare's per-lane sensors reach the zones through its own
+  override below, and the mock reports climate per unit only.
 - **Otherwise the unit is one zone**, if it has `AmsUnit::environment` or a supported dryer.
   Its gates are the unit's whole slot range.
 - **A unit with neither a sensor nor a dryer contributes nothing.**
@@ -439,7 +441,7 @@ the widget subjects, so the next refresh that finds it attaches its observers.
 | Backend | `get_environment_zones()` | Zones produced |
 |---------|---------------------------|----------------|
 | Happy Hare | **Override** | Heated per-gate zones from `filament_heaters` / `environment_sensors`; passive zones for gates with a sensor and no heater; falls back to the default walk on the scalar form |
-| Mock | **Override** (default walk, plus a simulated cap in `"capped"` mode) | Whatever `HELIX_MOCK_AMS_ENV` rigs: passive, per-slot, EMU, mixed or capped |
+| Mock | **Override** (default walk, plus a simulated cap in `"capped"` mode) | Whatever `HELIX_MOCK_AMS_ENV` rigs, one reading per unit: passive, dryer, mixed, capped or a heater per lane |
 | QIDI Box | Default walk | One heated zone per box - per-unit `environment` plus per-unit `DryerInfo` |
 | ACE | Default walk | One heated zone. Temperature always; humidity only on firmware variants that publish a top-level `humidity` |
 | MultiACE | Default walk | One heated zone per ACE unit, with humidity where the unit reports it |
@@ -526,8 +528,8 @@ site, so these are the contract for whoever wires the first one.
 
 | Backend | Behavior |
 |---------|-----------|
-| Happy Hare | Temperature alone re-sends the setpoint and leaves the cycle and its timer alone. Any duration change is a stop then a start, carrying the running target when only the duration moved |
-| ACE, MultiACE | Always a stop then a start (`helix::ace::restart_request()`). When the duration was not specified it restarts on `remaining_min` rather than `duration_min`, so a temperature change does not silently hand back time already served |
+| Happy Hare | Temperature alone re-sends the setpoint and leaves the cycle and its timer alone. Any duration change is a stop then a start, carrying the running target (the published one, else the unit's own cycle while it is still running) when only the duration moved. A retarget or retime outside the heater's range is refused before anything is sent, and a retime with no known target is refused as not running |
+| ACE, MultiACE, AFC | Always a stop then a start (`helix::restart_drying()`). When the duration was not specified it restarts on `remaining_min` rather than `duration_min`, so a temperature change does not silently hand back time already served |
 | Every other backend | The `IDryer` default: `NOT_SUPPORTED` |
 
 QIDI overrides `get_dryer_info`, `start_drying` and `stop_drying` but **not** `update_drying`, so
@@ -572,6 +574,33 @@ via `AmsState::set_dryer_mirror_unit()`. A zone that spans units leaves the mirr
 target rather than following a bad guess. No other `AmsState` wiring is needed.
 
 ---
+
+## Zone hosts and standalone dryers
+
+A zone has a host: whoever reports it and takes its dryer commands (`include/zone_host.h`).
+The filament system is one host, a stateless adapter over `AmsState::get_backend()` that holds
+no pointer. The other is the standalone-dryer registry
+(`include/standalone_dryer.h`, `src/printer/standalone_dryer_registry.cpp`), for dryers that
+stand beside the printer instead of inside its filament system. `EnvironmentZone::host` says
+which, and a surface asks `zone_host_of(zone)` instead of the backend.
+
+- `all_environment_zones()` lists the filament system's zones first, then native standalone
+  dryers, then plugin dryers in registration order. `same_device()` keys on `device_id` for a
+  standalone zone and on `unit_index` for a filament-system one.
+- A standalone zone's `unit_index` is a **handle**: assigned once per registered zone and never
+  reused in the process. A surface holding the handle of a zone that has gone gets an error,
+  never a different dryer. Surfaces re-match by `EnvironmentZone::id`
+  (`sd/<owner>/<dryer id>/<zone id>`), which is stable across a plugin reload.
+- Owners register through `IStandaloneDryerSink`: native provider rows
+  (`include/standalone_dryer_providers.h`, the only file that names a dryer's Klipper object or
+  commands) and the `helix.dryer` plugin API. Everything above the registry is vendor-blind.
+- The registry validates every spec and reading before storing it, refuses (never clamps) a
+  start outside the zone's limits or while `DryerInfo::start_blocked()`, and bumps one coalesced
+  version subject, one bump per update-queue drain, that surfaces observe.
+- A dryer that reports only time left gets a progress ring only for a cycle the registry saw
+  begin (`next_chamber_cycle()`), or from the duration a start sent through it recorded.
+- Native dryers' commands are allowed through the spool latch's G-code allowlist
+  (`StandaloneDryerRegistry::native_command_tokens()`, pushed to the print state whenever the native dryers change, so it holds across a restart with the latch already set), since a dryer beside the printer is not on the bed.
 
 ## Boundaries
 

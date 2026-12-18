@@ -9,9 +9,7 @@
 
 #include "../catch_amalgamated.hpp"
 
-// ============================================================================
 // Test Wrapper — accesses private members via friend declaration
-// ============================================================================
 
 class TestableBufferStatusModal : public BufferStatusModal {
   public:
@@ -64,11 +62,18 @@ class TestableBufferStatusModal : public BufferStatusModal {
     const char* fault_distance_value() {
         return lv_subject_get_string(&fault_distance_subject_);
     }
+    int show_feedback_value() {
+        return lv_subject_get_int(&show_feedback_subject_);
+    }
+    const char* feedback_value() {
+        return lv_subject_get_string(&feedback_value_subject_);
+    }
+    int flow_help_available_value() {
+        return lv_subject_get_int(&flow_help_available_subject_);
+    }
 };
 
-// ============================================================================
 // Helpers
-// ============================================================================
 
 static helix::AmsSystemInfo make_hh_info() {
     helix::AmsSystemInfo info;
@@ -83,6 +88,10 @@ static helix::AmsSystemInfo make_hh_info() {
     return info;
 }
 
+constexpr const char* kExpandedText =
+    "Expanded: the toolhead pulls filament faster than it arrives";
+constexpr const char* kCompressedText = "Compressed: filament arrives faster than it is used";
+
 static helix::AmsSystemInfo make_afc_info(int unit_count = 1) {
     helix::AmsSystemInfo info;
     info.type = helix::AmsType::AFC;
@@ -93,16 +102,14 @@ static helix::AmsSystemInfo make_afc_info(int unit_count = 1) {
         bh.fault_detection_enabled = true;
         bh.distance_to_fault = 12.5f;
         bh.state = "Advancing";
-        bh.motion = helix::BufferMotion::Advancing;
+        bh.motion = helix::BufferMotion::Expanded;
         unit.buffer_health = bh;
         info.units.push_back(unit);
     }
     return info;
 }
 
-// ============================================================================
 // Happy Hare populate
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "BufferStatusModal populate HH with bias",
                  "[modals][buffer_status]") {
@@ -254,9 +261,48 @@ TEST_CASE_METHOD(LVGLTestFixture, "BufferStatusModal populate HH flow rate",
     }
 }
 
-// ============================================================================
+TEST_CASE_METHOD(LVGLTestFixture, "BufferStatusModal names the feedback buffer's state",
+                 "[modals][buffer_status]") {
+    TestableBufferStatusModal modal;
+    auto info = make_hh_info();
+
+    SECTION("steering: the buffer's own words") {
+        info.buffer_feedback = helix::BufferFeedback::Expanded;
+        modal.populate(info, 0);
+        CHECK(modal.show_feedback_value() == 1);
+        CHECK(std::string(modal.feedback_value()) == "Expanded");
+    }
+
+    SECTION("enabled but not steering") {
+        info.buffer_feedback = helix::BufferFeedback::Inactive;
+        modal.populate(info, 0);
+        CHECK(std::string(modal.feedback_value()) == "Inactive");
+    }
+
+    SECTION("no feedback buffer hides the row") {
+        info.buffer_feedback = helix::BufferFeedback::None;
+        modal.populate(info, 0);
+        CHECK(modal.show_feedback_value() == 0);
+    }
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "BufferStatusModal explains only the sync-feedback flow figure",
+                 "[modals][buffer_status]") {
+    TestableBufferStatusModal modal;
+    auto info = make_hh_info();
+
+    info.sync_feedback_flow_rate = 95.0f;
+    modal.populate(info, 0);
+    CHECK(modal.flow_help_available_value() == 1);
+
+    // An encoder's flow figure is a different measurement.
+    info.sync_feedback_flow_rate = -1;
+    info.encoder_flow_rate = 80;
+    modal.populate(info, 0);
+    CHECK(modal.flow_help_available_value() == 0);
+}
+
 // AFC populate
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "BufferStatusModal populate AFC with buffer health",
                  "[modals][buffer_status]") {
@@ -266,8 +312,8 @@ TEST_CASE_METHOD(LVGLTestFixture, "BufferStatusModal populate AFC with buffer he
     modal.populate(info, 0);
 
     REQUIRE(modal.type_value() == 2);
-    REQUIRE(modal.show_meter_value() == 0);
-    REQUIRE(std::string(modal.buffer_state_value()) == "Feeding filament forward");
+    REQUIRE(modal.show_meter_value() == 1); // a switched buffer's three places
+    REQUIRE(std::string(modal.buffer_state_value()) == kExpandedText);
     REQUIRE(modal.show_distance_value() == 1);
 }
 
@@ -278,16 +324,16 @@ TEST_CASE_METHOD(LVGLTestFixture, "BufferStatusModal populate AFC state translat
 
     SECTION("Advancing") {
         info.units[0].buffer_health->state = "Advancing";
-        info.units[0].buffer_health->motion = helix::BufferMotion::Advancing;
+        info.units[0].buffer_health->motion = helix::BufferMotion::Expanded;
         modal.populate(info, 0);
-        REQUIRE(std::string(modal.buffer_state_value()) == "Feeding filament forward");
+        REQUIRE(std::string(modal.buffer_state_value()) == kExpandedText);
     }
 
     SECTION("Trailing") {
         info.units[0].buffer_health->state = "Trailing";
-        info.units[0].buffer_health->motion = helix::BufferMotion::Trailing;
+        info.units[0].buffer_health->motion = helix::BufferMotion::Compressed;
         modal.populate(info, 0);
-        REQUIRE(std::string(modal.buffer_state_value()) == "Pulling filament back");
+        REQUIRE(std::string(modal.buffer_state_value()) == kCompressedText);
     }
 
     SECTION("unknown state shows raw with prefix") {
@@ -340,13 +386,11 @@ TEST_CASE_METHOD(LVGLTestFixture, "BufferStatusModal populate AFC out-of-range u
 
     SECTION("no unit reads the first unit's rows") {
         modal.populate(info, -1);
-        REQUIRE(std::string(modal.buffer_state_value()) == "Feeding filament forward");
+        REQUIRE(std::string(modal.buffer_state_value()) == kExpandedText);
     }
 }
 
-// ============================================================================
 // Unknown AMS type
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "BufferStatusModal populate unknown type",
                  "[modals][buffer_status]") {
@@ -360,9 +404,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "BufferStatusModal populate unknown type",
     REQUIRE(modal.show_meter_value() == 0);
 }
 
-// ============================================================================
 // Systems with no buffer hardware at all
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "BufferStatusModal explains itself on a system with no buffer",
                  "[modals][buffer_status]") {
@@ -457,10 +499,10 @@ TEST_CASE_METHOD(LVGLTestFixture, "BufferStatusModal draws the meter for an AFC 
     auto info = make_afc_info();
     auto& bh = *info.units[0].buffer_health;
 
-    SECTION("switched TurtleNeck: state rows only") {
+    SECTION("switched TurtleNeck: the meter snapped to its place, its state in the rows") {
         modal.populate(info, 0);
         CHECK(modal.type_value() == 2);
-        CHECK(modal.show_meter_value() == 0);
+        CHECK(modal.show_meter_value() == 1);
         CHECK(std::string(modal.description_value()).empty());
     }
 
@@ -473,7 +515,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "BufferStatusModal draws the meter for an AFC 
         CHECK(modal.show_meter_value() == 1);
         CHECK(std::string(modal.description_value()) == "Balanced");
         // AFC's own rows stay.
-        CHECK(std::string(modal.buffer_state_value()) == "Feeding filament forward");
+        CHECK(std::string(modal.buffer_state_value()) == kExpandedText);
         CHECK(modal.show_distance_value() == 1);
     }
 }
@@ -492,12 +534,12 @@ TEST_CASE_METHOD(LVGLTestFixture,
         CHECK(std::string(modal.description_value()) == "Running tight");
     }
 
-    SECTION("AFC switched buffer: its rows still read") {
+    SECTION("AFC switched buffer: its rows still read, beside its reading") {
         auto info = make_afc_info();
         modal.populate(info, -1);
         CHECK(modal.type_value() == 2);
-        CHECK(std::string(modal.buffer_state_value()) == "Feeding filament forward");
-        CHECK(modal.show_reading_value() == 0);
+        CHECK(std::string(modal.buffer_state_value()) == kExpandedText);
+        CHECK(modal.show_reading_value() == 1);
     }
 }
 
@@ -508,9 +550,9 @@ TEST_CASE_METHOD(LVGLTestFixture, "BufferStatusModal all-units view describes th
     info.type = helix::AmsType::AFC;
     info.units[0].buffer_health.reset();
     info.units[1].buffer_health->state = "Trailing";
-    info.units[1].buffer_health->motion = helix::BufferMotion::Trailing;
+    info.units[1].buffer_health->motion = helix::BufferMotion::Compressed;
 
     modal.populate(info, -1);
 
-    REQUIRE(std::string(modal.buffer_state_value()) == "Pulling filament back");
+    REQUIRE(std::string(modal.buffer_state_value()) == kCompressedText);
 }

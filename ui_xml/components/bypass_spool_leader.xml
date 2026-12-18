@@ -1,0 +1,13 @@
+<?xml version="1.0"?>
+<!-- Copyright (C) 2026 356C LLC -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<component>
+  <!-- The dotted leader from the bypass spool's material name down to the spool, as a lane's
+       label has. A sibling of the card, floating on the path container; bypass_spool_create()
+       draws its dots and places it between the two. It ghosts with the card (LV_STATE_USER_1). -->
+  <view extends="lv_obj"
+        floating="true" clickable="false" scrollable="false" hidden="true" style_bg_opa="0" style_border_width="0"
+        style_pad_all="0" style_radius="0">
+    <style name="styles.ghosted_graphic" selector="user_1"/>
+  </view>
+</component>

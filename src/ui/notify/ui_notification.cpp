@@ -7,8 +7,6 @@
  *
  * @pattern Auto-detects background thread context; marshals to main thread
  * @threading Safe from any thread - automatically defers via helix::ui::queue_update() when needed
- *
- * @see "Thread-safe:" comment in show() implementation
  */
 
 #include "ui_notification.h"
@@ -44,6 +42,36 @@ static bool should_show_toast(ToastSeverity sev) {
     return helix::ui::notifications::severity_meets_threshold(
         static_cast<int>(sev), helix::ui::notifications::get_min_toast_severity_cache());
 }
+
+namespace {
+
+ToastSeverity notice_toast_severity(helix::NoticeSeverity severity) {
+    switch (severity) {
+    case helix::NoticeSeverity::SUCCESS:
+        return ToastSeverity::SUCCESS;
+    case helix::NoticeSeverity::WARNING:
+        return ToastSeverity::WARNING;
+    case helix::NoticeSeverity::ERROR:
+        return ToastSeverity::ERROR;
+    case helix::NoticeSeverity::INFO:
+        break;
+    }
+    return ToastSeverity::INFO;
+}
+
+// Empty means absent: the paths below tell an untitled call by a null title.
+const char* or_null(const std::string& s) {
+    return s.empty() ? nullptr : s.c_str();
+}
+
+// Standard toast length per severity for a one-line notification.
+uint32_t notification_duration_ms(ToastSeverity severity) {
+    return severity == ToastSeverity::WARNING ? 5000 : 4000;
+}
+
+constexpr uint32_t kDetailToastMs = 8000;
+
+} // namespace
 
 // RAII observer guard for automatic cleanup
 static ObserverGuard s_notification_observer;
@@ -92,9 +120,7 @@ static bool try_defer_to_startup_queue(ToastSeverity severity, const char* displ
     return ToastManager::instance().defer_until_initialized(severity, display_msg, duration_ms);
 }
 
-// ============================================================================
 // Helper structures and callbacks for background thread marshaling
-// ============================================================================
 
 // Fixed-size async data structs - eliminates malloc+strdup overhead
 // Sizes match NotificationHistoryEntry for consistency
@@ -165,7 +191,6 @@ static void async_message_callback(void* user_data) {
             ToastManager::instance().show(data->severity, display_buf, data->duration_ms);
         }
 
-        // Add to history
         NotificationHistoryEntry entry = {};
         entry.timestamp_ms = lv_tick_get();
         entry.severity = data->severity;
@@ -205,18 +230,20 @@ static void async_error_callback(void* user_data) {
         data->modal = helix::ui::fault_alert_gets_modal(data->modal, data->fault);
 
         if (data->modal && data->has_title) {
-            // Check if a modal with the same title is already showing
-            if (top_modal_shows_title(data->title)) {
+            const std::string fault_key =
+                data->fault ? helix::ui::fault_dedup_key(data->title, data->message)
+                            : std::string();
+            if (data->fault ? helix::ui::fault_modal_showing(fault_key)
+                            : top_modal_shows_title(data->title)) {
                 spdlog::debug("[Notification] Skipping duplicate modal (async): '{}'", data->title);
                 delete data;
                 return;
             }
 
-            // Show modal dialog for critical errors
             lv_obj_t* dialog =
                 helix::ui::modal_alert(data->title, data->message, ModalSeverity::Error, "OK");
             if (data->fault) {
-                helix::ui::track_fault_modal(dialog);
+                helix::ui::track_fault_modal(dialog, fault_key);
             }
 
             helix::ui::notification_update(NotificationStatus::ERROR);
@@ -228,7 +255,6 @@ static void async_error_callback(void* user_data) {
             }
         }
 
-        // Add to history
         NotificationHistoryEntry entry = {};
         entry.timestamp_ms = lv_tick_get();
         entry.severity = ToastSeverity::ERROR;
@@ -251,12 +277,9 @@ static void async_error_callback(void* user_data) {
     delete data;
 }
 
-// ============================================================================
 // Public API functions (thread-safe with auto-detection)
-// ============================================================================
 
 void ui_notification_init() {
-    // Capture main thread ID for thread-safety detection
     g_main_thread_id = std::this_thread::get_id();
     g_main_thread_id_initialized.store(true);
 
@@ -273,21 +296,22 @@ void ui_notification_deinit() {
     spdlog::debug("[Notification] Notification observer released");
 }
 
-// ============================================================================
 // Titled / untitled variants (display "Title: message" in toast when titled,
 // store title in history)
-// ============================================================================
 
 void ui_notification_info(const char* message) {
-    show_notification(nullptr, message, ToastSeverity::INFO, 4000);
+    show_notification(nullptr, message, ToastSeverity::INFO,
+                      notification_duration_ms(ToastSeverity::INFO));
 }
 
 void ui_notification_success(const char* message) {
-    show_notification(nullptr, message, ToastSeverity::SUCCESS, 4000);
+    show_notification(nullptr, message, ToastSeverity::SUCCESS,
+                      notification_duration_ms(ToastSeverity::SUCCESS));
 }
 
 void ui_notification_warning(const char* message) {
-    show_notification(nullptr, message, ToastSeverity::WARNING, 5000);
+    show_notification(nullptr, message, ToastSeverity::WARNING,
+                      notification_duration_ms(ToastSeverity::WARNING));
 }
 
 // Helper to show notification with optional title. When title is null/empty the
@@ -308,7 +332,6 @@ static void show_notification(const char* title, const char* message, ToastSever
         return;
 
     if (is_main_thread()) {
-        // Main thread: call LVGL directly
         if (should_show_toast(severity)) {
             ToastManager::instance().show(severity, display_msg.c_str(), duration_ms);
         }
@@ -330,7 +353,6 @@ static void show_notification(const char* title, const char* message, ToastSever
         NotificationHistory::instance().add(entry);
         helix::ui::notification_refresh_from_history();
     } else {
-        // Background thread: marshal to main thread
         auto* data = new (std::nothrow) AsyncMessageData{};
         if (!data) {
             spdlog::error("[Notification] Failed to allocate memory for async notification");
@@ -354,18 +376,19 @@ static void show_notification(const char* title, const char* message, ToastSever
 }
 
 void ui_notification_info(const char* title, const char* message) {
-    show_notification(title, message, ToastSeverity::INFO, 4000);
+    show_notification(title, message, ToastSeverity::INFO,
+                      notification_duration_ms(ToastSeverity::INFO));
 }
 
-static void add_history_action_entry(ToastSeverity severity, const char* title, const char* message,
-                                     const char* action) {
-    if (!message || !action) {
-        spdlog::warn("[Notification] with_action called with null message or action");
+// A history row with no toast. @p action may be null.
+static void add_history_only_entry(ToastSeverity severity, const char* title, const char* message,
+                                   const char* action) {
+    if (!message) {
+        spdlog::warn("[Notification] History-only notification called with null message");
         return;
     }
     report_event(severity, title, message, action);
 
-    // Build entry directly — no toast, history only
     NotificationHistoryEntry entry = {};
     entry.timestamp_ms = lv_tick_get();
     entry.severity = severity;
@@ -378,8 +401,10 @@ static void add_history_action_entry(ToastSeverity severity, const char* title, 
     }
     strncpy(entry.message, message, sizeof(entry.message) - 1);
     entry.message[sizeof(entry.message) - 1] = '\0';
-    strncpy(entry.action, action, sizeof(entry.action) - 1);
-    entry.action[sizeof(entry.action) - 1] = '\0';
+    if (action) {
+        strncpy(entry.action, action, sizeof(entry.action) - 1);
+        entry.action[sizeof(entry.action) - 1] = '\0';
+    }
 
     if (is_main_thread()) {
         NotificationHistory::instance().add(entry);
@@ -397,25 +422,32 @@ static void add_history_action_entry(ToastSeverity severity, const char* title, 
         });
     }
 
-    spdlog::info("[Notification] History-only notification: '{}' action='{}'", message, action);
+    spdlog::info("[Notification] History-only notification: '{}' action='{}'", message,
+                 action ? action : "");
+}
+
+void helix::ui::notification_history_only(ToastSeverity severity, const char* message) {
+    add_history_only_entry(severity, nullptr, message, nullptr);
 }
 
 void ui_notification_info_with_action(const char* title, const char* message, const char* action) {
-    add_history_action_entry(ToastSeverity::INFO, title, message, action);
+    add_history_only_entry(ToastSeverity::INFO, title, message, action);
 }
 
 // NAMESPACE_OK: matches ui_notification_info_with_action, this file's existing global-scope API
 void ui_notification_warning_with_action(const char* title, const char* message,
                                          const char* action) {
-    add_history_action_entry(ToastSeverity::WARNING, title, message, action);
+    add_history_only_entry(ToastSeverity::WARNING, title, message, action);
 }
 
 void ui_notification_success(const char* title, const char* message) {
-    show_notification(title, message, ToastSeverity::SUCCESS, 4000);
+    show_notification(title, message, ToastSeverity::SUCCESS,
+                      notification_duration_ms(ToastSeverity::SUCCESS));
 }
 
 void ui_notification_warning(const char* title, const char* message) {
-    show_notification(title, message, ToastSeverity::WARNING, 5000);
+    show_notification(title, message, ToastSeverity::WARNING,
+                      notification_duration_ms(ToastSeverity::WARNING));
 }
 
 namespace {
@@ -426,6 +458,7 @@ struct DetailNotification {
     std::string detail;
     uint32_t duration_ms;
     std::string joined; ///< The history row: both halves on one line
+    std::string title;  ///< The history row's title; empty when untitled
 };
 
 /// Two-line toast + a joined history row.
@@ -437,7 +470,7 @@ struct DetailNotification {
 /// on the main thread unconditionally, which is what NotificationHistory and
 /// lv_tick_get() need.
 void show_detail_notification(ToastSeverity severity, const char* message, const char* detail,
-                              uint32_t duration_ms) {
+                              uint32_t duration_ms, const char* title = nullptr) {
     if (!message || !*message) {
         spdlog::warn("[Notification] Attempted to show detail notification with empty message");
         return;
@@ -455,9 +488,10 @@ void show_detail_notification(ToastSeverity severity, const char* message, const
 
     // A history row is one line, and the pre-init startup queue only carries
     // one string, so both get the halves joined.
-    auto params = std::make_unique<DetailNotification>(DetailNotification{
-        severity, message, detail, duration_ms, std::string(message) + " - " + detail});
-    report_event(severity, nullptr, params->joined.c_str(), nullptr, duration_ms == 0);
+    auto params = std::make_unique<DetailNotification>(
+        DetailNotification{severity, message, detail, duration_ms,
+                           std::string(message) + " - " + detail, title ? title : ""});
+    report_event(severity, title, params->joined.c_str(), nullptr, duration_ms == 0);
 
     helix::ui::queue_update<DetailNotification>(std::move(params), [](DetailNotification* p) {
         const std::string& joined = p->joined;
@@ -475,7 +509,8 @@ void show_detail_notification(ToastSeverity severity, const char* message, const
         entry.severity = p->severity;
         entry.was_modal = false;
         entry.was_read = false;
-        entry.title[0] = '\0';
+        strncpy(entry.title, p->title.c_str(), sizeof(entry.title) - 1);
+        entry.title[sizeof(entry.title) - 1] = '\0';
         strncpy(entry.message, joined.c_str(), sizeof(entry.message) - 1);
         entry.message[sizeof(entry.message) - 1] = '\0';
 
@@ -491,11 +526,11 @@ void show_detail_notification(ToastSeverity severity, const char* message, const
 } // namespace
 
 void ui_notification_error_with_detail(const char* message, const char* detail) {
-    show_detail_notification(ToastSeverity::ERROR, message, detail, 8000);
+    show_detail_notification(ToastSeverity::ERROR, message, detail, kDetailToastMs);
 }
 
 void ui_notification_warning_with_detail(const char* message, const char* detail) {
-    show_detail_notification(ToastSeverity::WARNING, message, detail, 8000);
+    show_detail_notification(ToastSeverity::WARNING, message, detail, kDetailToastMs);
 }
 
 // NAMESPACE_OK: joins this header's global ui_notification_* free-function API
@@ -531,19 +566,19 @@ static void show_error_notification(const char* title, const char* message, bool
         // than a second modal stacked on it.
         modal = helix::ui::fault_alert_gets_modal(modal, fault);
 
-        // Main thread: call LVGL directly
         if (modal && title) {
             // Check if a modal with the same title is already showing
             // This prevents duplicate modals when multiple components report the same error
-            if (top_modal_shows_title(title)) {
+            const std::string fault_key =
+                fault ? helix::ui::fault_dedup_key(title, message) : std::string();
+            if (fault ? helix::ui::fault_modal_showing(fault_key) : top_modal_shows_title(title)) {
                 spdlog::debug("[Notification] Skipping duplicate modal: '{}'", title);
                 return;
             }
 
-            // Show modal dialog for critical errors
             lv_obj_t* dialog = helix::ui::modal_alert(title, message, ModalSeverity::Error, "OK");
             if (fault) {
-                helix::ui::track_fault_modal(dialog);
+                helix::ui::track_fault_modal(dialog, fault_key);
             }
 
             helix::ui::notification_update(NotificationStatus::ERROR);
@@ -555,7 +590,6 @@ static void show_error_notification(const char* title, const char* message, bool
             }
         }
 
-        // Add to history
         NotificationHistoryEntry entry = {};
         entry.timestamp_ms = lv_tick_get();
         entry.severity = ToastSeverity::ERROR;
@@ -575,14 +609,12 @@ static void show_error_notification(const char* title, const char* message, bool
         NotificationHistory::instance().add(entry);
         helix::ui::notification_refresh_from_history();
     } else {
-        // Background thread: marshal to main thread
         auto* data = new (std::nothrow) AsyncErrorData{};
         if (!data) {
             spdlog::error("[Notification] Failed to allocate memory for async error notification");
             return;
         }
 
-        // Copy title (can be nullptr)
         if (title) {
             strncpy(data->title, title, sizeof(data->title) - 1);
             data->title[sizeof(data->title) - 1] = '\0';
@@ -592,7 +624,6 @@ static void show_error_notification(const char* title, const char* message, bool
             data->has_title = false;
         }
 
-        // Copy message
         strncpy(data->message, message, sizeof(data->message) - 1);
         data->message[sizeof(data->message) - 1] = '\0';
 
@@ -611,15 +642,38 @@ void ui_notification_printer_fault(const char* title, const char* message) {
     show_error_notification(title, message, /*modal=*/true, /*fault=*/true);
 }
 
-// ============================================================================
+void helix::ui::present_notification_notice(const Notice& notice) {
+    const ToastSeverity severity = notice_toast_severity(notice.severity);
+    const char* title = or_null(notice.title);
+    const char* message = notice.message.c_str();
+    switch (notice.delivery) {
+    case NoticeDelivery::HistoryOnly:
+        add_history_only_entry(severity, title, message, or_null(notice.history_action));
+        return;
+    case NoticeDelivery::Alert:
+        // Non-null even when empty: an alert is a dialog whatever its title.
+        show_error_notification(notice.title.c_str(), message, /*modal=*/true, /*fault=*/false);
+        return;
+    case NoticeDelivery::Notification:
+    case NoticeDelivery::Toast:
+        break;
+    }
+    if (!notice.detail.empty()) {
+        show_detail_notification(severity, message, notice.detail.c_str(),
+                                 notice.sticky ? 0 : kDetailToastMs, title);
+    } else if (severity == ToastSeverity::ERROR) {
+        show_error_notification(title, message, /*modal=*/false, /*fault=*/false);
+    } else {
+        show_notification(title, message, severity, notification_duration_ms(severity));
+    }
+}
+
 // Subject observer and modal callbacks
-// ============================================================================
 
 // Subject observer callback - routes notifications to appropriate display
 static void notification_observer_cb(lv_observer_t* observer, lv_subject_t* subject) {
     (void)observer;
 
-    // Get notification data from subject
     NotificationData* data = (NotificationData*)lv_subject_get_pointer(subject);
     if (!data) {
         // Silently ignore - this happens during initialization when subject is nullptr
@@ -630,11 +684,9 @@ static void notification_observer_cb(lv_observer_t* observer, lv_subject_t* subj
         return;
     }
 
-    // Route to modal or toast based on show_modal flag
     if (data->show_modal) {
         ui_notification_error(data->title, data->message, true);
     } else {
-        // Route to toast based on severity
         switch (data->severity) {
         case ToastSeverity::INFO:
             ui_notification_info(data->message);

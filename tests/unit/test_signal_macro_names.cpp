@@ -6,16 +6,23 @@
  */
 
 #include "../lvgl_test_fixture.h"
+#include "../test_helpers/moonraker_client_mock_test_access.h"
 #include "../test_helpers/scoped_env.h"
+#include "app_globals.h"
 #include "config.h"
 #include "core/update_queue.h"
 #include "helix_plugin_features.h"
+#include "i_moonraker_api.h"
 #include "macro_manager.h"
+#include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
+#include "plugin_status_refresh.h"
 #include "printer_discovery.h"
 #include "printer_plugin_status_state.h"
+#include "printer_state.h"
 #include "signal_macro_names.h"
 #include "sliced_signal_names.h"
+#include "test_helpers/mock_client_subclass.h"
 
 #include <algorithm>
 #include <memory>
@@ -142,8 +149,10 @@ TEST_CASE("kVisibleNames lists every signal macro the bundled pack defines", "[s
 
     std::vector<std::string> pack_signals;
     for (const auto& name : hidden_sections(pack)) {
-        // State, the plan and the two signals that were never spelled visibly have no forwarder.
-        if (name != "_HELIX_STATE" && name != "_HELIX_PLAN" && name != "_HELIX_PHASE_SOAKING" &&
+        // State, the plan, the material macros' internals and the two signals that were never
+        // spelled visibly have no forwarder.
+        if (name != "_HELIX_STATE" && name != "_HELIX_MATERIAL" && name != "_HELIX_MATERIAL_PA" &&
+            name != "_HELIX_PLAN" && name != "_HELIX_PHASE_SOAKING" &&
             name != "_HELIX_PHASE_HEATING_CHAMBER") {
             pack_signals.push_back(name);
         }
@@ -188,9 +197,7 @@ TEST_CASE("alias_block of no names is empty", "[signal_macros]") {
     CHECK(sm::alias_block({"HELIX_START_PRINT"}).empty());
 }
 
-// ============================================================================
 // scan(): which visible names the printer's own config calls
-// ============================================================================
 
 TEST_CASE("scan finds a PRINT_START that calls a visible name", "[signal_macros]") {
     json s = hidden_pack();
@@ -319,9 +326,7 @@ TEST_CASE("scan of malformed settings is empty", "[signal_macros]") {
     CHECK(scan_of(s).callers.empty());
 }
 
-// ============================================================================
 // drift(): what is loaded against what an update would stage
-// ============================================================================
 
 TEST_CASE("drift reads each loaded state", "[signal_macros]") {
     SECTION("the old visible pack") {
@@ -371,9 +376,7 @@ TEST_CASE("names_to_alias forwards all eleven once any visible name is in play",
     }
 }
 
-// ============================================================================
 // What MacroManager stages and reports from the scan
-// ============================================================================
 
 namespace {
 
@@ -390,7 +393,8 @@ const json kOldPackObjects =
 
 const json kCurrentPackObjects =
     json::array({"gcode_macro _HELIX_READY", "gcode_macro _HELIX_STATE", "gcode_macro _HELIX_PLAN",
-                 "gcode_macro HELIX_START_PRINT", "gcode_macro HELIX_UNLOAD_FILAMENT"});
+                 "gcode_macro HELIX_START_PRINT", "gcode_macro HELIX_UNLOAD_FILAMENT",
+                 "gcode_macro HELIX_MATERIAL_OFFSET", "gcode_macro _HELIX_MATERIAL_PA"});
 
 } // namespace
 
@@ -443,9 +447,9 @@ TEST_CASE("evaluate_status offers an update when a called name has no definition
 namespace {
 
 /// Runs the real discovery sequence over the mock's handlers.
-class ScanDiscoveryClient : public MoonrakerClientMock {
+class ScanDiscoveryClient : public helix::testing::MockClientSubclass {
   public:
-    using MoonrakerClientMock::MoonrakerClientMock;
+    using MockClientSubclass::MockClientSubclass;
 
     void discover_printer_real() {
         MoonrakerClient::discover_printer([]() {}, [](const std::string&) {});
@@ -456,7 +460,7 @@ class ScanDiscoveryClient : public MoonrakerClientMock {
 
 TEST_CASE("discovery records which signal names the config calls", "[signal_macros][discovery]") {
     LVGLTestFixture fixture;
-    ScanDiscoveryClient client;
+    helix::testing::ShutdownFirst<ScanDiscoveryClient> client;
     client.set_klippy_state(MoonrakerClientMock::KlippyState::READY);
     client.set_config_settings_section("gcode_macro my_start", macro("G28\nHELIX_READY"));
 
@@ -496,9 +500,7 @@ TEST_CASE("the mock plugin reports the signal macro migration and its report", "
     CHECK(lines[0].label != lines[0].name);
 }
 
-// ============================================================================
 // Names a sliced file calls
-// ============================================================================
 
 TEST_CASE("unknown_signal_command reads the signal name Klipper did not know", "[signal_macros]") {
     CHECK(sm::unknown_signal_command("// Unknown command:\"HELIX_READY\"") == "HELIX_READY");
@@ -621,9 +623,7 @@ TEST_CASE("the sliced-file notice points at the update only when it is offered",
     CHECK(plain.find("Update Helper Macros") == std::string::npos);
 }
 
-// ============================================================================
 // What the helper-macros row says about the names
-// ============================================================================
 
 namespace {
 
@@ -718,12 +718,21 @@ TEST_CASE("the macros row's signal line follows the scan and the plugin", "[sign
 
     status.set_signal_macro_scan(std::nullopt);
     CHECK(line() == sm::SignalNamesLine::None);
+
+    // A fresh session reads neither the last scan nor the last report.
+    status.set_signal_macro_scan(scan_of(instrumented_print_start()));
+    status.set_signal_migration_report(sm::SignalMigrationReport::WillRename);
+    status.deinit_subjects();
+    status.init_subjects(false);
+    status.set_installed(true);
+    CHECK(line() == sm::SignalNamesLine::None);
+    status.set_signal_macro_scan(scan_of(instrumented_print_start()));
+    status.set_features({{"signal_macro_migration", ready}});
+    CHECK(line() == sm::SignalNamesLine::AliasesKept);
     status.deinit_subjects();
 }
 
-// ============================================================================
 // Narrowing the forwarders to the names something calls (#2006)
-// ============================================================================
 
 TEST_CASE("announced_alias reads a forwarder line and nothing else", "[signal_macros]") {
     CHECK(sm::announced_alias("// HELIX:ALIAS:HELIX_READY") == "HELIX_READY");
@@ -915,4 +924,107 @@ TEST_CASE("the macro status sees a retired name through the settings", "[signal_
     CHECK(helix::MacroManager::evaluate_status(hw) == helix::MacroInstallStatus::OUTDATED);
     CHECK(helix::MacroManager::macro_content_for(hw).find("[gcode_macro HELIX_ENDED]") ==
           std::string::npos);
+}
+
+// PluginStatusRefresh: the plugin's signal migration report reaching the row
+
+namespace {
+
+void drain_all() {
+    for (int i = 0; i < 8; ++i) {
+        helix::ui::UpdateQueue::instance().drain();
+    }
+}
+
+/// The mock Moonraker with the HelixPrint plugin answering, published as the
+/// app's, on a printer whose PRINT_START still carries the visible calls. The
+/// plugin's report says it renamed those calls.
+struct MigrationReportFx : LVGLTestFixture {
+    helix::ScopedEnv plugin{"HELIX_MOCK_HELIX_PLUGIN", "1"};
+    MoonrakerClientMock client{MoonrakerClientMock::PrinterType::VORON_24};
+    std::unique_ptr<MoonrakerAPIMock> api;
+    helix::IMoonrakerAPI* previous_api = nullptr;
+    std::unique_ptr<helix::PluginStatusRefresh> refresh;
+
+    MigrationReportFx() {
+        client.connect("ws://mock/websocket", []() {}, []() {});
+        api = std::make_unique<MoonrakerAPIMock>(client, get_printer_state());
+        previous_api = get_moonraker_api();
+        set_moonraker_api(api.get());
+        get_printer_state().plugin_status_state().set_signal_macro_scan(
+            scan_of(instrumented_print_start()));
+        helix::MoonrakerClientMockTestAccess::set_method_handler(
+            client, "server.helix.signal_migration",
+            [](MoonrakerClientMock*, const json&, helix::SharedCallback<void(const json&)> success,
+               helix::SharedCallback<void(const MoonrakerError&)>) -> bool {
+                success(json{{"result", {{"state", "done"}}}});
+                return true;
+            });
+        drain_all();
+    }
+    ~MigrationReportFx() override {
+        refresh.reset();
+        drain_all();
+        set_moonraker_api(previous_api);
+        auto& ps = get_printer_state();
+        ps.plugin_status_state().set_signal_macro_scan(std::nullopt);
+        ps.set_helix_plugin_features({});
+        ps.set_helix_plugin_installed(false);
+        ps.set_signal_migration_report(sm::SignalMigrationReport::Unknown);
+        drain_all();
+        client.stop_temperature_simulation();
+        client.disconnect();
+    }
+
+    static sm::SignalNamesLine line() {
+        return static_cast<sm::SignalNamesLine>(lv_subject_get_int(
+            get_printer_state().plugin_status_state().get_helix_macros_signal_names_subject()));
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(
+    MigrationReportFx,
+    "the plugin's signal migration report reaches the macros row on a probe and on a refresh",
+    "[signal_macros][plugin_status][2044]") {
+    auto& ps = get_printer_state();
+    auto& status = ps.plugin_status_state();
+    ps.set_helix_plugin_installed(true);
+    drain_all();
+    refresh = std::make_unique<helix::PluginStatusRefresh>();
+    refresh->refresh();
+    drain_all();
+
+    // The plugin's status arrived with the feature its report is served under.
+    REQUIRE(status.plugin_feature_reported("signal_macro_migration", 1));
+    // A report read earlier has gone stale since.
+    ps.set_signal_migration_report(sm::SignalMigrationReport::NothingFound);
+    drain_all();
+    REQUIRE(line() == sm::SignalNamesLine::AliasesKept);
+
+    SECTION("a probe") {
+        // Discovery hands over the plugin's status, and the refresh follows.
+        ps.set_helix_plugin_features(status.features());
+        drain_all();
+        CHECK(line() == sm::SignalNamesLine::PluginWillRename);
+    }
+    SECTION("a refresh") {
+        refresh->refresh();
+        drain_all();
+        CHECK(line() == sm::SignalNamesLine::PluginWillRename);
+    }
+    SECTION("a probe of a plugin without the feature asks it for no report") {
+        // The installed plugin predates the feature, so it serves no report.
+        helix::PluginFeatureMap older = status.features();
+        older.erase("signal_macro_migration");
+        ps.set_helix_plugin_features(older);
+        drain_all();
+        const int asked = client.call_count("server.helix.signal_migration");
+
+        ps.set_helix_plugin_features(status.features());
+        drain_all();
+
+        CHECK(client.call_count("server.helix.signal_migration") == asked);
+    }
 }

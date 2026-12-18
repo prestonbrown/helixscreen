@@ -37,7 +37,8 @@ struct MergeCounts {
 ///  - an entry under one of a bundled entry's id_aliases is skipped, so the
 ///    bundled entry is the only one of its name;
 ///  - any other enabled entry with a name is added.
-/// Entries with no id, or additions with no name, are refused into @p errors.
+/// Entries with no id, or additions with no name, are refused into @p errors,
+/// which the caller reports.
 void merge_extension_printers(nlohmann::json& printers, const nlohmann::json& extension_printers,
                               BundledIds& ids, const std::string& file_path, MergeCounts& counts,
                               std::vector<std::string>& errors);

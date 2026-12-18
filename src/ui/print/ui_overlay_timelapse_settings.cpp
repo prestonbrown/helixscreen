@@ -4,11 +4,14 @@
 #include "ui_overlay_timelapse_settings.h"
 
 #include "ui_callback_helpers.h"
+#include "ui_modal.h"
 #include "ui_timelapse_macro_card.h"
 
 #include "app_globals.h"
 #include "core/static_panel_registry.h"
 #include "lvgl.h"
+#include "printer_discovery.h"
+#include "printer_network_state.h"
 #include "printer_state.h"
 #include "runtime_config.h"
 #include "theme_manager.h"
@@ -70,7 +73,7 @@ lv_obj_t* TimelapseSettingsOverlay::create(lv_obj_t* parent) {
     mode_dropdown_ = helix::ui::find_required(mode_row, "dropdown", get_name());
     framerate_dropdown_ = helix::ui::find_required(framerate_row, "dropdown", get_name());
     autorender_switch_ = helix::ui::find_required(autorender_row, "toggle", get_name());
-    mode_info_text_ = helix::ui::find_required(overlay_root_, "mode_info_text", get_name());
+    update_mode_info(0);
 
     return overlay_root_;
 }
@@ -78,6 +81,8 @@ lv_obj_t* TimelapseSettingsOverlay::create(lv_obj_t* parent) {
 void TimelapseSettingsOverlay::init_subjects() {
     // The macro card's subjects exist before create() binds the component to them.
     helix::ui::timelapse_macro_card().init_subjects();
+    init_subjects_guarded(
+        [this]() { UI_MANAGED_SUBJECT_INT(mode_index_, 0, "timelapse_settings_mode", subjects_); });
 }
 
 void TimelapseSettingsOverlay::register_callbacks() {
@@ -98,8 +103,23 @@ void TimelapseSettingsOverlay::register_callbacks() {
              const char* mode = (index == 1) ? "hyperlapse" : "layermacro";
              spdlog::debug("[{}] Mode changed: {} (index {})", self.get_name(), mode, index);
              self.current_settings_.mode = mode;
+             // The user's pick wins over a Hyperlapse-for-this-print switch-back.
+             helix::TimelapseState::instance().forget_mode_restore();
              self.update_mode_info(index);
              self.save_settings();
+         }},
+        {"on_timelapse_mode_info",
+         [](lv_event_t*) {
+             helix::ui::modal_alert(
+                 lv_tr("Recording Mode"),
+                 // The macro name and the G-code line each get a line of their own so
+                 // wrapping never splits them.
+                 lv_tr("Layer takes one frame at each layer change, but only when the print "
+                       "runs the macro below; without it the video stays nearly empty.\nAdd "
+                       "it to your slicer's layer change G-code:\nTIMELAPSE_TAKE_FRAME\n\n"
+                       "Hyperlapse takes a frame on a timer and needs no slicer setup, but each "
+                       "frame catches the head wherever it is."),
+                 ModalSeverity::Info);
          }},
         {"on_timelapse_framerate_changed",
          [](lv_event_t* e) {
@@ -139,10 +159,8 @@ void TimelapseSettingsOverlay::refresh_macro_card() {
 void TimelapseSettingsOverlay::fetch_settings() {
     if (!api_) {
         spdlog::debug("[{}] No API available, using defaults", get_name());
-        // Use defaults for test mode
         current_settings_ = TimelapseSettings{};
         settings_loaded_ = true;
-        // Update UI with defaults
         if (enable_switch_) {
             lv_obj_remove_state(enable_switch_, LV_STATE_CHECKED);
         }
@@ -171,6 +189,7 @@ void TimelapseSettingsOverlay::fetch_settings() {
 
                 current_settings_ = settings;
                 settings_loaded_ = true;
+                helix::TimelapseState::instance().set_mode(settings.mode);
 
                 if (enable_switch_) {
                     if (settings.enabled) {
@@ -221,12 +240,14 @@ void TimelapseSettingsOverlay::save_settings() {
 
     api_->timelapse().set_timelapse_settings(
         current_settings_,
-        lifetime_.bg_cb("TimelapseSettingsOverlay::save_settings",
-                        [this, enabled = current_settings_.enabled]() {
-                            spdlog::info("[{}] Timelapse settings saved successfully", get_name());
-                            // The pre-print toggle writes this setting back at print start.
-                            get_printer_state().set_timelapse_default_enabled(enabled);
-                        }),
+        lifetime_.bg_cb(
+            "TimelapseSettingsOverlay::save_settings",
+            [this, enabled = current_settings_.enabled, mode = current_settings_.mode]() {
+                spdlog::info("[{}] Timelapse settings saved successfully", get_name());
+                helix::TimelapseState::instance().set_mode(mode);
+                // The pre-print toggle writes this setting back at print start.
+                get_printer_state().set_timelapse_default_enabled(enabled);
+            }),
         lifetime_.bg_cb("TimelapseSettingsOverlay::save_settings_error",
                         [this](const MoonrakerError& error) {
                             spdlog::error("[{}] Failed to save timelapse settings: {}", get_name(),
@@ -235,17 +256,7 @@ void TimelapseSettingsOverlay::save_settings() {
 }
 
 void TimelapseSettingsOverlay::update_mode_info(int mode_index) {
-    if (!mode_info_text_) {
-        return;
-    }
-
-    const char* info_text = (mode_index == 1)
-                                ? lv_tr("Hyperlapse captures frames at fixed time intervals. "
-                                        "Good for very long prints.")
-                                : lv_tr("Layer Macro captures one frame per layer change. "
-                                        "Best for most prints.");
-
-    lv_label_set_text(mode_info_text_, info_text);
+    lv_subject_set_int(&mode_index_, mode_index == 1 ? 1 : 0);
 }
 
 void open_timelapse_settings() {

@@ -8,6 +8,7 @@
 #include "firmware_error_envelope.h"
 #include "format_utils.h"
 #include "json_fwd.h"
+#include "moonraker_events.h"
 #include "translation_loader.h"
 
 #include <optional>
@@ -41,6 +42,8 @@ struct MoonrakerError {
     std::string method;                                 ///< Method that caused the error
     /// Untranslated key `message` was set from; nullptr when `message` is not ours to translate
     const char* message_tag = nullptr;
+    /// Values for the `{}` placeholders in message_tag, filled after translation.
+    std::vector<std::string> message_args;
 
     /**
      * @brief Check if there's an error
@@ -136,6 +139,15 @@ struct MoonrakerError {
     }
 
     /**
+     * @brief Did Moonraker answer that the method itself is not registered?
+     *
+     * A plugin's method is missing when the plugin is not installed.
+     */
+    bool is_method_not_found() const {
+        return code == -32601 && message.rfind("Method not found", 0) == 0;
+    }
+
+    /**
      * @brief Get string representation of error type
      * @return Error type as string (e.g., "TIMEOUT", "CONNECTION_LOST")
      */
@@ -213,7 +225,7 @@ struct MoonrakerError {
      */
     std::string user_message() const {
         const char* tag = display_tag();
-        return tag ? std::string(tag) : message;
+        return tag ? helix::fill_placeholders(tag, message_args) : message;
     }
 
     /**

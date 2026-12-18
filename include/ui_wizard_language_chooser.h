@@ -101,9 +101,7 @@ class WizardLanguageChooserStep : public helix::wizard::Step {
         return "Wizard Language Chooser";
     }
 
-    // ========================================================================
     // State accessors for testing and wizard flow
-    // ========================================================================
 
     /**
      * @brief Get the screen root object
@@ -119,6 +117,11 @@ class WizardLanguageChooserStep : public helix::wizard::Step {
      */
     lv_subject_t* get_welcome_text_subject() {
         return &welcome_text_;
+    }
+
+    /// The chosen row's language index, -1 before a choice; lights that row.
+    lv_subject_t* get_language_choice_subject() {
+        return &language_choice_;
     }
 
     /**
@@ -150,6 +153,7 @@ class WizardLanguageChooserStep : public helix::wizard::Step {
     SubjectManager subjects_;
 
     helix::Subject welcome_text_{};
+    helix::Subject language_choice_{};
 
     // String buffer for welcome text subject
     char welcome_buffer_[64] = "Welcome!";

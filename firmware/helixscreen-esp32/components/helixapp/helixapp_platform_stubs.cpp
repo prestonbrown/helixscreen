@@ -7,9 +7,11 @@
 
 #include "helix_psram_attr.h"
 #include "panel_widget_manager.h"
+#include "platform_info.h"
 #include "printer_state.h"
 #include "system/crash_handler.h"
 #include "system/telemetry_manager.h"
+#include "system/usage_history.h"
 #include "temperature_controller.h"
 #include "usb_manager.h"
 
@@ -17,7 +19,9 @@
 // The real src/app_globals.cpp is the Linux app-lifecycle hub (includes
 // <SDL.h>, MoonrakerAPI wiring, signal handling). The slice needs only the
 // PrinterState singleton accessor; definition copied from its pattern.
-// ~13KB: PSRAM keeps it out of internal DRAM. App state, constructed on first
+// PSRAM keeps it out of internal DRAM; the domain components it owns are
+// heap-allocated, and malloc places them in PSRAM too
+// (CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=0). App state, constructed on first
 // call, never touched by DMA or an ISR.
 helix::PrinterState& get_printer_state() {
     static HELIX_PSRAM_BSS helix::PrinterState instance;
@@ -42,6 +46,24 @@ bool update_checks_suppressed() {
     return true;
 }
 
+// Firmware supervision (platform_info.cpp on Linux) reads HELIX_FIRMWARE_MANAGED from a
+// launch hook's environment. ESP32 firmware has no such hook and no Moonraker config root
+// of its own to protect, so supervision is always off here.
+namespace helix {
+bool firmware_supervised() {
+    return false;
+}
+
+// Board resolution (board_identity.cpp) asks platform_info.cpp whether this host is a
+// Centauri Carbon 1. An ESP32 panel never is.
+bool elegoo_cosmos_host(const std::string&) {
+    return false;
+}
+bool centauri_carbon_partition_present(const std::string&) {
+    return false;
+}
+} // namespace helix
+
 // --- crash_handler seam (Task 2 bucket D: ucontext.h) ----------------------
 // Signal-context register dumps are the Linux crash pipeline; ESP32 gets
 // esp coredump instead. UpdateQueue/observer code registers diagnostic tag
@@ -55,7 +77,7 @@ void register_previous_tag_ring(volatile const char* const*, volatile const uint
 // --- telemetry seam (Task 2 bucket D: hv/requests.h) -----------------------
 // Telemetry posts over libhv HTTP; a port would use esp_http_client. The
 // subject pipeline calls notify_* hooks unconditionally — no-op them.
-// ~8.6KB of members this seam never uses: PSRAM, not internal DRAM.
+// The members this seam never uses sit in PSRAM, not internal DRAM.
 TelemetryManager& TelemetryManager::instance() {
     static HELIX_PSRAM_BSS TelemetryManager t;
     return t;
@@ -63,7 +85,10 @@ TelemetryManager& TelemetryManager::instance() {
 TelemetryManager::~TelemetryManager() = default;
 void TelemetryManager::notify_panel_changed(const std::string&) {}
 void TelemetryManager::notify_klippy_state_changed(int) {}
-ObserverGuard TelemetryManager::init_print_outcome_observer() {
+std::vector<ObserverGuard> TelemetryManager::init_print_outcome_observer() {
+    return {};
+}
+std::vector<ObserverGuard> TelemetryManager::init_filament_op_observer() {
     return {};
 }
 
@@ -97,10 +122,14 @@ static helix::Subject g_notification_subject;
 static helix::Subject g_show_beta_features_subject;
 static helix::Subject g_home_edit_mode_subject;
 static helix::Subject g_home_edit_page_deletable_subject;
-static helix::Subject g_host_power_supported_subject;
+static helix::Subject g_screen_power_supported_subject;
 static helix::Subject g_platform_extras_subject;
 static helix::Subject g_camera_supported_subject;
 static helix::Subject g_console_supported_subject;
+static helix::Subject g_host_terminal_supported_subject;
+static helix::Subject g_timelapse_viewer_supported_subject;
+static helix::Subject g_update_channels_supported_subject;
+static helix::Subject g_u1_restore_stock_offered_subject;
 static bool g_subjects_initialized = false;
 
 // Namespace-scope Subjects get their node at app_globals_init_subjects(), which app_boot_ui()
@@ -126,8 +155,10 @@ static helix::Subject g_wizard_active_subject;
 // has no detection (detection_manager.cpp is excluded), so every gate reads 0 and the
 // detection and bed-check rows stay hidden; the toggle's callback is inert.
 static helix::Subject g_detection_subjects[5];
-static void detection_bed_check_noop_cb(lv_event_t* /*e*/) {}
 static helix::Subject g_platform_tier_subject;
+// The navbar's update dot binds upgrade_settings_badge (UpgradeBanner on Linux). The firmware
+// updates over its own OTA path and has no UpgradeNudge, so the dot stays hidden.
+static helix::Subject g_upgrade_settings_badge_subject;
 helix::Subject& get_wizard_active_subject() {
     return g_wizard_active_subject;
 }
@@ -158,13 +189,32 @@ void app_globals_init_subjects() {
     // The K-Touch feature profile leaves the G-code console out (HELIX_HAS_CONSOLE=0).
     g_console_supported_subject.init_int(0);
     lv_xml_register_subject(nullptr, "platform_console_supported", &g_console_supported_subject);
-    // The shutdown home widget's hardware gate reads it by name.
-    g_host_power_supported_subject.init_int(helix::platform_host_power_supported() ? 1 : 0);
-    lv_xml_register_subject(nullptr, "platform_host_power_supported",
-                            &g_host_power_supported_subject);
+    // The firmware cut has no timelapse viewer (HELIX_HAS_TIMELAPSE_VIEWER=0): the Timelapse
+    // Videos row binds hidden.
+    g_timelapse_viewer_supported_subject.init_int(0);
+    lv_xml_register_subject(nullptr, "platform_timelapse_viewer_supported",
+                            &g_timelapse_viewer_supported_subject);
+    // The firmware follows every channel the picker offers.
+    g_update_channels_supported_subject.init_int(1);
+    lv_xml_register_subject(nullptr, "platform_update_channels_supported",
+                            &g_update_channels_supported_subject);
+    // No pty on the firmware (HELIX_HAS_HOST_TERMINAL=0): the Host Terminal rows bind hidden.
+    g_host_terminal_supported_subject.init_int(0);
+    lv_xml_register_subject(nullptr, "platform_host_terminal_supported",
+                            &g_host_terminal_supported_subject);
+    // Restore Stock Screen is a Snapmaker U1 row: the firmware hides it.
+    g_u1_restore_stock_offered_subject.init_int(0);
+    lv_xml_register_subject(nullptr, "u1_restore_stock_offered",
+                            &g_u1_restore_stock_offered_subject);
+    // The Safety overlay hides its shutdown/reboot target row on 0.
+    g_screen_power_supported_subject.init_int(helix::platform_screen_power_supported() ? 1 : 0);
+    lv_xml_register_subject(nullptr, "platform_screen_power_supported",
+                            &g_screen_power_supported_subject);
     // overlay_panel.xml binds square corners below STANDARD.
     g_platform_tier_subject.init_int(static_cast<int>(helix::PlatformCapabilities::detect().tier));
     lv_xml_register_subject(nullptr, "platform_tier", &g_platform_tier_subject);
+    g_upgrade_settings_badge_subject.init_int(0);
+    lv_xml_register_subject(nullptr, "upgrade_settings_badge", &g_upgrade_settings_badge_subject);
     for (helix::Subject& subject : g_detection_subjects) {
         subject.init_int(0);
     }
@@ -173,7 +223,6 @@ void app_globals_init_subjects() {
     lv_xml_register_subject(nullptr, "detection_bed_check_available", &g_detection_subjects[2]);
     lv_xml_register_subject(nullptr, "detection_bed_check_enabled", &g_detection_subjects[3]);
     lv_xml_register_subject(nullptr, "detection_bed_check_switchable", &g_detection_subjects[4]);
-    lv_xml_register_event_cb(nullptr, "on_bed_check_changed", detection_bed_check_noop_cb);
     helix::ui::modal_init_subjects();
     g_subjects_initialized = true;
     StaticSubjectRegistry::instance().register_deinit("AppGlobals", app_globals_deinit_subjects);
@@ -230,4 +279,7 @@ namespace helix::detection {
 void apply_detection_switch(bool enabled) {
     SettingsManager::instance().set_detection_enabled(enabled);
 }
+// No detector reports a bed check here, so the row stays hidden and its switch
+// has nothing to drive.
+void apply_bed_check_switch(bool) {}
 } // namespace helix::detection

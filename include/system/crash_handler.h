@@ -27,13 +27,14 @@
  * @endcode
  */
 
+#include "core/crash_handler_hooks.h"
 #include "json_fwd.h"
 
+#include <cstddef>
 #include <cstdint>
-#include <cstdlib>
-#include <cxxabi.h>
 #include <string>
-#include <typeinfo>
+#include <utility>
+#include <vector>
 
 namespace crash_handler {
 
@@ -80,6 +81,35 @@ bool has_crash_file(const std::string& crash_file_path);
 nlohmann::json read_crash_file(const std::string& crash_file_path);
 
 /**
+ * @brief Which of a crash file's extra registers to return
+ */
+enum class RegisterSet {
+    /// Every one: the local crash report and the debug bundle
+    All,
+    /// Only those that keep a caller's value across a call (aarch64 x19-x28,
+    /// x86_64 rbx and r12-r15, MIPS s0-s7 and gp, and fp). Argument and
+    /// scratch registers can hold a piece of user data at the crash, such as
+    /// part of a filename, so telemetry sends only this set.
+    CalleeSaved,
+};
+
+/**
+ * @brief The registers a crash file records beyond pc, sp, lr and bp
+ *
+ * Reads the `reg_*` keys of a read_crash_file() result: x0-x28, fp and pstate
+ * on aarch64, r0-r10, fp, ip and cpsr on ARM32, the general registers on
+ * x86_64 and MIPS. MIPS `ra` is left out, since it is the link register.
+ * Names come back without the `reg_` prefix, ordered by letters then number
+ * (x2 before x10). A file with none yields an empty list.
+ *
+ * @param crash_data A read_crash_file() result
+ * @param set        All of them, or only the callee-saved ones
+ * @return (name, hex value) pairs
+ */
+std::vector<std::pair<std::string, std::string>>
+extra_registers(const nlohmann::json& crash_data, RegisterSet set = RegisterSet::All);
+
+/**
  * @brief Delete the crash file after it has been processed
  * @param crash_file_path Path to the crash file to remove
  */
@@ -103,8 +133,8 @@ void write_mock_crash_file(const std::string& crash_file_path);
  * dprintf, no backtrace, no dl_iterate_phdr). Intended to be called from
  * `std::terminate` handlers and top-level catch blocks where the program
  * is already in an unrecoverable state and any heap touch could re-crash
- * (this was observed on AD5M v0.99.38-0.99.41 — the prior heap-using
- * implementation in main.cpp showed up in its own crash backtrace).
+ * (on AD5M v0.99.38-0.99.41 a handler that touched the heap appeared in its
+ * own crash backtrace).
  *
  * Requires `crash_handler::install()` to have been called previously so the
  * destination path is known. If not installed, the call is a no-op.
@@ -146,47 +176,6 @@ void set_terminate_context(const char* what) noexcept;
 [[noreturn]] void trigger_test_crash();
 
 /**
- * @brief Register a pointer to the current callback tag
- *
- * The UpdateQueue stores the tag of the currently executing callback in a
- * volatile pointer. Registering it here lets the crash signal handler read
- * and write it to crash.txt without depending on core/update_queue.h.
- *
- * @param tag_ptr Pointer to the volatile const char* that holds the current tag
- */
-void register_callback_tag_ptr(volatile const char* const* tag_ptr);
-
-/**
- * @brief Register a ring of recently-completed callback tags
- *
- * Lets the signal handler emit `queue_prev:` / `queue_prev2:` / ... lines
- * naming the most recently completed callbacks when the crash happens
- * AFTER a queued callback finished. Useful for pinning heap corruption
- * that detonates on the next main-thread malloc, or cascades a few
- * callbacks later.
- *
- * The ring is walked newest→oldest starting at `(*next - 1) % capacity`.
- * Producer writes slot `*next % capacity`, then stores `*next + 1` back.
- * All four parameters are read by the signal handler, so their storage
- * must outlive any possible crash (typically static).
- *
- * `count_ring[i]` records how many consecutive identical-tag callbacks
- * share slot `i`. The producer coalesces repeats by bumping the count
- * instead of advancing — high-frequency callbacks (per-WebSocket-tick
- * temperature updates, etc.) collapse into a single slot tagged
- * `tag (xN)`, preserving runway for distinct prior callbacks. Pass
- * `nullptr` for `count_ring` to disable counts (legacy behavior).
- *
- * @param ring       Pointer to the tag-pointer array (string literals)
- * @param count_ring Parallel array of repeat counts (or nullptr to disable)
- * @param capacity   Number of slots in the ring (power-of-two recommended)
- * @param next       Pointer to the write-index counter (monotonically increasing)
- */
-void register_previous_tag_ring(volatile const char* const* ring,
-                                volatile const uint32_t* count_ring, unsigned int capacity,
-                                volatile const unsigned int* next);
-
-/**
  * @brief Register a ring of the most recent ERROR-level log messages
  *
  * The signal handler emits these as `recent_error:` / `recent_error2:` / ...
@@ -205,35 +194,6 @@ void register_previous_tag_ring(volatile const char* const* ring,
  */
 void register_error_log_ring(const char* ring, unsigned int capacity,
                              volatile const unsigned int* next) noexcept;
-
-/**
- * @brief Demangled type name of the exception currently being handled
- *
- * Reports the type that was THROWN, not the static type of the catch
- * parameter, via the Itanium ABI's __cxa_current_exception_type() — which
- * works under -fno-rtti, so firmware builds can name an exception without
- * typeid. Allocates through __cxa_demangle: call from catch blocks on
- * normal threads, never from a signal handler.
- *
- * @return Human-readable type name (e.g. "std::system_error"); the mangled
- *         name when demangling fails; "<unknown>" when no exception is in
- *         flight.
- */
-// NAMESPACE_OK: crash_handler is a global namespace by design; helper belongs with its siblings.
-inline std::string current_exception_type_name() {
-    const std::type_info* ti = abi::__cxa_current_exception_type();
-    if (ti == nullptr) {
-        return "<unknown>";
-    }
-    int status = 0;
-    char* demangled = abi::__cxa_demangle(ti->name(), nullptr, nullptr, &status);
-    if (demangled == nullptr) {
-        return ti->name();
-    }
-    std::string out(demangled);
-    std::free(demangled);
-    return out;
-}
 
 /**
  * @brief Record the LVGL event currently being dispatched
@@ -267,6 +227,52 @@ void refresh_heap_snapshot() noexcept;
 namespace detail {
 
 /**
+ * @brief One heap snapshot, as the crash record reads it
+ *
+ * `ts_ms` is the low 32 bits of CLOCK_MONOTONIC at the refresh. It is 0 in
+ * storage that no refresh has published.
+ */
+struct HeapSnapshot {
+    uint32_t ts_ms = 0;            // monotonic ms when captured
+    size_t rss_kb = 0;             // /proc/self/statm resident pages * pagesize
+    size_t vsz_kb = 0;             // virtual size
+    size_t arena_kb = 0;           // glibc: total heap arena
+    size_t uordblks_kb = 0;        // glibc: in-use bytes
+    size_t fordblks_kb = 0;        // glibc: free bytes in arena
+    size_t hblkhd_kb = 0;          // glibc: mmap'd bytes
+    uint8_t lv_used_pct = 0;       // LVGL: internal heap usage %
+    uint8_t lv_frag_pct = 0;       // LVGL: internal heap fragmentation %
+    size_t lv_total_kb = 0;        // LVGL: total heap size
+    size_t lv_free_biggest_kb = 0; // LVGL: largest free block
+};
+
+/**
+ * @brief Start the next refresh of the cached heap snapshot
+ *
+ * Returns the storage to fill. The crash record keeps reading the previous
+ * snapshot until publish_heap_snapshot() is called on it. No allocation.
+ *
+ * @return Empty storage: every field 0
+ */
+HeapSnapshot& open_heap_snapshot_update() noexcept;
+
+/**
+ * @brief Make a filled snapshot the one the crash record reads
+ *
+ * @param slot What open_heap_snapshot_update() returned
+ */
+void publish_heap_snapshot(const HeapSnapshot& slot) noexcept;
+
+/**
+ * @brief Keep the published snapshot as it is for the rest of the process
+ *
+ * The crash record calls this before it reads the snapshot. From then on
+ * refresh_heap_snapshot() returns at once, so the slot that is published when
+ * the record reads it is not written again, on any thread.
+ */
+void hold_heap_snapshot() noexcept;
+
+/**
  * @brief Wrap-safe elapsed milliseconds between two 32-bit monotonic samples.
  *
  * All crash-record durations (process uptime, heap-snapshot age) are derived
@@ -282,18 +288,45 @@ namespace detail {
  */
 uint32_t elapsed_ms(uint32_t start_ms, uint32_t now_ms) noexcept;
 
+/**
+ * @brief Format one crash-file register line, `reg_<name>:0x<hex>\n`
+ *
+ * Async-signal-safe: no allocation, writes only into @p out. The hex has no
+ * leading zeros, as every other crash-file address does.
+ *
+ * @param out      Destination, NUL-terminated on success
+ * @param out_size Size of @p out in bytes
+ * @param name     Register name without the `reg_` prefix
+ * @param value    Register value
+ * @return Bytes written before the NUL, or 0 (with @p out left empty when it
+ *         has room for the NUL) when the line does not fit
+ */
+size_t format_register_line(char* out, size_t out_size, const char* name, uintptr_t value) noexcept;
+
+/**
+ * @brief Write a `/proc/<pid>/maps` file into a crash record as `map:` lines
+ *
+ * One `map:` line per input line. A line that straddles the end of a read is
+ * still written once, whole. Async-signal-safe: read() and write() into static
+ * buffers, nothing else.
+ *
+ * @param maps_fd The maps file, open for reading
+ * @param out_fd  The crash record's descriptor
+ */
+void copy_map_lines(int maps_fd, int out_fd) noexcept;
+
 } // namespace detail
 
 /**
  * @brief Breadcrumb ring buffer for crash-time activity context
  *
- * Records short, structured events into a fixed-size ring. On crash, the last
- * ~64 entries are dumped to crash.txt as `crumb:<ms> <category> <subject>`
- * lines. Producers can be called from any thread and from signal handlers
- * (though not intended to be the latter).
+ * Records short, structured events into a fixed-size ring. On crash, up to
+ * the last 256 entries are dumped to crash.txt as
+ * `crumb:<ms> <category> <subject>` lines.
  *
- * Storage is entirely static (no heap). Writers are lock-free; readers
- * tolerate torn writes by requiring a complete timestamp.
+ * Storage is entirely static (no heap). note() may be called from any thread
+ * and is lock-free; the reader, the crash handler, is given only whole crumbs
+ * (src/diagnostics/breadcrumb_slot.h). Do not note from a signal handler.
  *
  * Use for high-signal transitions: panel navigation, modal show/hide, XML
  * component instantiation, style add/remove. Avoid for hot-path events.
@@ -310,20 +343,20 @@ namespace breadcrumb {
  * Both pointers may be nullptr (treated as empty). Lock-free, no heap, no
  * syscalls.
  *
- * THREADING CONTRACT: single-producer (LVGL/UI thread only). Do NOT call
- * from signal handlers or from background threads. Two concurrent producers
- * that hash to the same slot (possible on ring wrap) would interleave
- * byte-level writes into `category`/`subject`; readers would see a
- * consistent `ts_ms` but garbled text. All real producers today run on
- * the LVGL thread (navigation, modals, frame tick, boot).
+ * THREADING: any thread. The LVGL thread, the main-loop hang monitor and the
+ * WebSocket thread note at the same time. A writer takes its slot before
+ * writing it and a reader takes a slot only when its crumb is whole, so
+ * writers never share a slot and the crash dump never shows a crumb half
+ * written. Not from a signal handler: it may interrupt a thread inside
+ * note() and find the ring mid-write.
  */
 void note(const char* category, const char* subject) noexcept;
 
 /**
  * @brief Record an activity breadcrumb with a numeric detail
  *
- * Appends " <detail>" to the subject. Same single-producer / LVGL-thread
- * contract as the two-arg overload.
+ * Appends " <detail>" to the subject. Same threading contract as the
+ * two-arg overload.
  */
 void note(const char* category, const char* subject, long detail) noexcept;
 
@@ -331,7 +364,8 @@ void note(const char* category, const char* subject, long detail) noexcept;
  * @brief Dump the ring buffer to a file descriptor as crumb: lines
  *
  * Writes the oldest-to-newest breadcrumbs as `crumb:<ms> <cat> <subj>\n`
- * lines using only async-signal-safe primitives. Used by the crash signal
+ * lines using only async-signal-safe primitives. A crumb still being written
+ * when the dump runs is left out. Used by the crash signal
  * handler; exposed here so tests can verify ring state by dumping to a
  * pipe and parsing the output.
  */
@@ -350,8 +384,8 @@ extern "C" void helix_crash_note_event(const void* target, const void* original_
 // name). Patched LVGL event_send_core extracts these from e->current_target
 // and hands them to us; we save copies (signal-safe, fixed buffers) so the
 // crash handler can dump them as event_target_class / event_target_name.
-// Bundle 3XNZQB2R: bare event_target=0x23042e0 wasn't enough to ID the click;
-// next bundle in this signature should name the widget. Both args may be NULL.
+// Bundle 3XNZQB2R: a bare event_target=0x23042e0 was not enough to identify
+// the click, so the class name is recorded as well. Both args may be NULL.
 extern "C" void helix_crash_note_event_target_id(const char* class_name, const char* obj_name);
 
 // C-ABI bridge: text segment bounds for the patched LVGL cb-bounds gate.

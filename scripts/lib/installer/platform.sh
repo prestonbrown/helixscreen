@@ -69,9 +69,10 @@ describe_hardware() {
     # Hostname + user-dir heuristics for boards without a useful DT model.
     # `linaro-alip` is the Linaro Debian reference rootfs hostname; QIDI ships it
     # on the Q2 (and likely Plus 4) running Klipper as `mks` on firmware 1.1.x.
+    # The Plus 5 names its host `qidi-plus5`.
     # The June-2026 01.01.02 refactor renamed that user to `qidi` (#1047), so
     # accept either home dir.
-    if [ "$_hostname" = "linaro-alip" ] && { [ -d "/home/mks" ] || [ -d "/home/qidi" ]; }; then
+    if _is_qidi_hostname "$_hostname" && { [ -d "/home/mks" ] || [ -d "/home/qidi" ]; }; then
         echo "QIDI-class SBC (likely Q2/Plus, hostname: $_hostname, user: mks/qidi)"
         return
     fi
@@ -183,21 +184,31 @@ _file_owner_name() {
     echo "$_o"
 }
 
-# QIDI-class SBC fingerprint (Q2, and likely Plus 4): the Linaro Debian
-# reference rootfs hostname `linaro-alip` plus the Klipper user home. This is the
-# same signal get_hardware_label() uses to print "QIDI-class SBC". The user is
-# `mks` on firmware 1.1.x and `qidi` on the 01.01.02 refactor (#1047), so accept
-# either home dir.
+# QIDI-class SBC fingerprint (Q2, Max 4, Plus 5, and likely Plus 4): a QIDI
+# board hostname plus the Klipper user home. The Linaro Debian reference rootfs
+# hostname `linaro-alip` is what the Q2 and Max 4 ship; the Plus 5 ships its
+# own `qidi-plus5`. This is the same signal get_hardware_label() uses to print
+# "QIDI-class SBC". The user is `mks` on firmware 1.1.x and `qidi` on the
+# 01.01.02 refactor (#1047), so accept either home dir.
 #
 # It exists to VETO Artillery M1 detection: the Q2 ships the stock Artillery
 # `algo_app.service`, so algo_app alone cannot tell a Q2 apart from a real M1
 # (field-confirmed on a Q2 in prestonbrown/helixscreen#1027 — algo_app.service
 # present, makerbase-client.services absent). The hostname+user pair is the
-# only reliable QIDI marker we have, and the M1 is not a linaro-alip host.
+# only reliable QIDI marker we have, and the M1 is not a QIDI-hostname host.
+# It also selects the qidi platform hook, so a board missing from this list
+# keeps its stock screen coming back at every boot.
+_is_qidi_hostname() {
+    case "$1" in
+        linaro-alip|qidi-plus5) return 0 ;;
+    esac
+    return 1
+}
+
 _is_qidi_class_sbc() {
     local _h=""
     [ -r /etc/hostname ] && _h=$(cat /etc/hostname 2>/dev/null | tr -d '[:space:]')
-    [ "$_h" = "linaro-alip" ] && { [ -d /home/mks ] || [ -d /home/qidi ]; }
+    _is_qidi_hostname "$_h" && { [ -d /home/mks ] || [ -d /home/qidi ]; }
 }
 
 # Detect platform
@@ -404,6 +415,44 @@ detect_platform() {
     echo "unsupported"
 }
 
+# The platform an in-app update names for a host detection calls unsupported.
+# A host the running build already runs on is one that build installs on, even
+# with none of the markers detect_platform looks for (an Arch Linux ARM tablet
+# has no Debian os-release line, no dpkg and no SBC home). The running app
+# hands its build key in HELIX_APP_PLATFORM; an app too old to do that still
+# says HELIX_SELF_UPDATE=1, and then the --local package names its own build
+# (package_build_platform: its release_info.json, checked against its binary).
+# main() asks only after detection found nothing: an Artillery M1 runs the pi
+# build but needs the m1 hooks. Only the generic-host builds are taken, and
+# only on a CPU that runs them; a device platform (ad5m, k1, cc1, ...) needs
+# its firmware's paths, which only detection can find.
+#
+# Args: arch
+# Echoes "<platform> <where it came from>" for a hint this installer takes,
+# "- <why>" for one it refuses, and nothing when there is no hint. Logs
+# nothing: it runs in a subshell, whose log lines would be lost.
+platform_hint() {
+    local arch=$1 hint source
+    if [ -n "${HELIX_APP_PLATFORM:-}" ]; then
+        hint=$HELIX_APP_PLATFORM
+        source="the running HelixScreen"
+    elif _is_self_update && [ -n "${local_tarball:-}" ]; then
+        hint=$(package_build_platform "$local_tarball") || hint=""
+        source="the update package"
+        [ -n "$hint" ] || return 0
+    else
+        return 0
+    fi
+    case "$hint:$arch" in
+        pi:aarch64 | pi32:aarch64 | pi32:armv7l | x86:x86_64 | x86-desktop:x86_64)
+            echo "$hint $source"
+            ;;
+        *)
+            echo "- $source names $hint, which this installer does not install on $arch"
+            ;;
+    esac
+}
+
 # Map a detected platform to the platform key used for release downloads.
 #
 # Most platforms are 1:1 (pi → pi, ad5m → ad5m, …). The exception is platforms
@@ -449,16 +498,15 @@ get_download_platform() {
 # no asset matches it falls back to the alphabetically-first release asset — a
 # .sym debug file — then dies with "File is not a zip file"
 # (prestonbrown/helixscreen#993). This must also agree with
-# helix::platform::current_key() (src/system/platform_table.cpp);
+# helix::platform::current_key() (src/platform/platform_table.cpp);
 # tests/shell/test_update_platform_coverage.bats enforces the agreement.
 #
 # Convention: a platform's asset is helixscreen-<platform>.zip. The borrows:
 # m1 -> pi/pi32 by userspace bitness (get_download_platform), and the MIPS board
 # spellings -> the unified mips asset, mapped right here because
 # get_download_platform names fresh-install downloads by board. ONE static
-# binary serves the Creality K1 series and the FlashForge AD5X; k1, ad5x and
-# the k1-dynamic dev/debug variant (not built by the release matrix) all ride
-# helixscreen-mips.zip. release-mips also publishes identical-content
+# binary serves the Creality K1 series and the FlashForge AD5X; k1 and ad5x
+# both ride helixscreen-mips.zip. release-mips also publishes identical-content
 # helixscreen-k1.zip / -ad5x.zip aliases so already-deployed binaries that
 # compute those names still find an update.
 #
@@ -466,9 +514,19 @@ get_download_platform() {
 # Echoes: release asset filename, e.g. helixscreen-pi.zip
 helix_self_update_asset() {
     case "$1" in
-        k1|ad5x|k1-dynamic) echo "helixscreen-mips.zip" ;;
-        *)          echo "helixscreen-$(get_download_platform "$1").zip" ;;
+        k1|ad5x) echo "helixscreen-mips.zip" ;;
+        *)       echo "helixscreen-$(get_download_platform "$1").zip" ;;
     esac
+}
+
+# True when platform @1's zip is the first asset of every release, so a
+# Moonraker without asset_name support (zip_deploy.py, before v0.10.0), which
+# downloads assets[0] whatever release_info.json names, still gets the right
+# archive (#993, #2147). GitHub lists assets sorted by name, and releases carry
+# no .tar.gz assets, so helixscreen-ad5m.zip sorts first; the release workflow
+# fails a release where it does not.
+helix_zip_is_first_release_asset() {
+    [ "${1:-}" = "ad5m" ]
 }
 
 # Mod-host (FlashForge AD5X) preflight: refuse to run outside the ZMOD chroot.
@@ -657,13 +715,20 @@ detect_ad5m_firmware() {
 # Only called when platform is "k1"
 # Returns: "simple_af", "guilouz", or "stock_klipper"
 #
-# simple_af means the stock Creality stack is already gone, so the installer
-# neither stops S99start_app nor installs S99creality-backend. GuppyScreen is
-# no evidence of it: the Helper Script installs the same /usr/data/guppyscreen
-# and S99guppyscreen while leaving the stock stack in place. Only the Simple
-# AF tree proves Simple AF, and it outranks a helper-script tree on the same
-# box: Simple AF is a full replacement, so a leftover Helper Script directory
-# cannot bring the stock stack back.
+#   simple_af      /usr/data/pellcorp exists. Simple AF replaces the stock
+#                  Creality stack outright, so it outranks every other marker: a
+#                  Helper Script directory left behind cannot bring the stock
+#                  stack back.
+#   guilouz        /usr/data/helper-script exists. The Helper Script adds to the
+#                  stock stack and leaves it running.
+#   stock_klipper  neither: a generic K1.
+#
+# GuppyScreen (/usr/data/guppyscreen and /etc/init.d/S99guppyscreen) is evidence
+# of none of them: Simple AF and the Helper Script install the same paths. Only
+# simple_af means the stock stack is already gone, so only it may skip stopping
+# S99start_app and installing S99creality-backend; reading GuppyScreen as Simple
+# AF would leave master-server, app-server and web-server down after a reboot on
+# a Helper Script printer.
 detect_k1_firmware() {
     if [ -d "/usr/data/pellcorp" ]; then
         echo "simple_af"
@@ -901,6 +966,8 @@ detect_tmp_dir() {
         # a user-set TMP_DIR keeps its explicit --mod-payload exemption in the
         # ownership guard on this function's override branch instead.
         host_path_is_mod_owned "$candidate" && continue
+        # A scratch dir someone else made first is never staged into.
+        tmp_dir_is_ours "$candidate" || continue
 
         local check_dir
         check_dir=$(dirname "$candidate")
@@ -919,6 +986,13 @@ detect_tmp_dir() {
             continue
         fi
 
+        # In a directory every user can write (/tmp, /var/tmp) the fixed name could be taken
+        # between this check and its use, so take a fresh private one instead.
+        case "$check_dir" in
+            /tmp | /var/tmp)
+                candidate=$(mktemp -d "$candidate.XXXXXX" 2>/dev/null) || continue
+                ;;
+        esac
         TMP_DIR="$candidate"
         if [ "$check_dir" != "/tmp" ]; then
             log_info "Temp directory: $TMP_DIR (${available_mb}MB free)"
@@ -926,9 +1000,18 @@ detect_tmp_dir() {
         return 0
     done
 
-    # Last resort — /tmp even if small (will fail later at extraction with a clear error)
-    TMP_DIR="/tmp/helixscreen-install"
-    log_warn "No temp directory with ${required_mb}MB+ free found, using /tmp"
+    # Last resort — /tmp even if small (will fail later at extraction with a clear error).
+    # A fresh mktemp name when someone else already holds the fixed one.
+    # A fresh private name; when none can be made (a read-only or full /tmp) the fixed one,
+    # if nobody else holds it, so the failure surfaces later with its own clear error.
+    if ! TMP_DIR=$(mktemp -d "${TMPDIR:-/tmp}/helixscreen-install.XXXXXX" 2>/dev/null); then
+        TMP_DIR="${TMPDIR:-/tmp}/helixscreen-install"
+        if ! tmp_dir_is_ours "$TMP_DIR"; then
+            log_error "Refusing to use $TMP_DIR: another user owns it or can write to it."
+            exit 1
+        fi
+    fi
+    log_warn "No temp directory with ${required_mb}MB+ free found, using ${TMPDIR:-/tmp}"
 }
 
 # Set installation paths based on platform and firmware
@@ -1366,7 +1449,7 @@ resolve_platform_hook_key() {
     case "$platform" in
         pi|pi32)       platform_hook="pi" ;;
         k1)            platform_hook="k1" ;;
-        k2)            platform_hook="k2" ;;
+        k2)            image_ships_helixscreen_units k2 || platform_hook="k2" ;;
         cc1)           platform_hook="cc1" ;;
         m1)            platform_hook="m1" ;;
         ad5x)          platform_hook="ad5x" ;;
@@ -1417,7 +1500,20 @@ HELIX_USER_CONFIG_FILES="settings.json helixscreen.env .disabled_services tool_s
 #   themes            writable_path("themes")      (user themes; defaults ship
 #                                                   separately in assets/config/themes/defaults)
 #   printer_database.d  writable_path("printer_database.d")  (user DB extensions)
-HELIX_USER_CONFIG_DIRS="custom_images themes printer_database.d"
+#   sounds            writable_path("sounds")      (user sound themes; shipped ones
+#                                                   live in assets/config/sounds)
+#   icons             writable_path("icons")       (user icons: PNG, JPG, BMP)
+HELIX_USER_CONFIG_DIRS="custom_images themes printer_database.d sounds icons"
+
+# Whether a name under config/ is the user's (HELIX_USER_CONFIG_FILES or
+# HELIX_USER_CONFIG_DIRS) rather than a file the release ships and owns.
+helix_is_user_config_name() { # name
+    local _n
+    for _n in $HELIX_USER_CONFIG_FILES $HELIX_USER_CONFIG_DIRS; do
+        [ "$_n" = "$1" ] && return 0
+    done
+    return 1
+}
 
 # Default content for runtime-created state files that have no packaged default.
 #
@@ -1702,7 +1798,7 @@ setup_config_symlink() {
     #
     # Migration order matters: copy first, verify, only then delete. Every exit
     # before the delete leaves the user's real directory untouched in the install
-    # dir, which is the pre-fix status quo — worse than protected, never lost.
+    # dir: no better protected than before, but never lost.
     local dir
     for dir in $HELIX_USER_CONFIG_DIRS; do
         local pd_dir="${pd_helix}/${dir}"
@@ -1807,6 +1903,51 @@ remove_config_symlink() {
     return 0
 }
 
+# Delete the copies of printer files the install took while editing them:
+# this run's (INSTALL_COPIES) and those an earlier run left in the same
+# places. Only the names the installer gives them are deleted:
+#   <conf>.bak.helixscreen   moonraker.sh, before each moonraker.conf edit
+#   <cfg>.pre-helix          fix_ad5m_klipper_config, before the screw_thread fix
+# The copies uninstall restores from have other names and stay (init-script
+# .helix-bak, U1 .stock launchers, Forge-X logged-real, the webcam ledger).
+# A moonraker.conf copy goes only when this run restarted Moonraker after its
+# last edit and the restart came back done (MOONRAKER_RESTART_RC is 0;
+# copy_conf_before_edit clears it, restart_moonraker sets it). A run with no
+# restart keeps every copy, an earlier run's included: until Moonraker has
+# loaded the edit, the copy is what the user restores from if it rejects it.
+# Call once the install is verified (INSTALL_COMPLETE).
+cleanup_install_copies() {
+    local _cic_cfg="" _cic_copy
+    _cic_cfg="$(klipper_config_dir)"
+    {
+        printf '%s' "$INSTALL_COPIES"
+        if [ -n "$_cic_cfg" ]; then
+            echo "${_cic_cfg}/moonraker.conf.bak.helixscreen"
+        fi
+        if [ -n "${KLIPPER_HOME:-}" ]; then
+            echo "${KLIPPER_HOME}/printer_data/config/printer.cfg.pre-helix"
+            echo "${KLIPPER_HOME}/printer_data/config/printer.base.cfg.pre-helix"
+        fi
+        if [ -n "${HOST_MOONRAKER_USER_CONF:-}" ]; then
+            echo "${HOST_MOONRAKER_USER_CONF}.bak.helixscreen"
+        fi
+    } | awk '!seen[$0]++' | while IFS= read -r _cic_copy; do
+        [ -f "$_cic_copy" ] || continue
+        case "$_cic_copy" in
+            *.bak.helixscreen)
+                if [ "${MOONRAKER_RESTART_RC:-}" != 0 ]; then
+                    log_info "Moonraker has not restarted on the edited config; keeping its copy: $_cic_copy"
+                    continue
+                fi
+                ;;
+        esac
+        if rm -f "$_cic_copy" 2>/dev/null || $SUDO rm -f "$_cic_copy" 2>/dev/null; then
+            log_info "Removed the install's copy: $_cic_copy"
+        fi
+    done
+    return 0
+}
+
 # Fix known Klipper config issues on AD5M KlipperMod printers.
 # The AD5M ships with screw_thread: CW-M4 but the correct value is CCW-M4.
 # This causes SCREWS_TILT_CALCULATE to output inverted CW/CCW directions,
@@ -1847,12 +1988,14 @@ fix_ad5m_klipper_config() {
     log_info "Found incorrect screw_thread in: $target_file"
     log_info "  CW-M4 → CCW-M4 (AD5M bed screws need reverse direction)"
 
-    # Backup before modifying
+    # Backup before modifying; deleted once the install is verified
+    # (cleanup_install_copies).
     local backup_file="${target_file}.pre-helix"
     if [ ! -f "$backup_file" ]; then
         $SUDO cp "$target_file" "$backup_file"
         log_info "  Backup: $backup_file"
     fi
+    note_install_copy "$backup_file"
 
     # Fix: replace exactly "CW-M4" with "CCW-M4" on screw_thread lines only.
     # Anchored on line start (^) and end ($) to prevent matching CCW-M4.

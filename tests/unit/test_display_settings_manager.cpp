@@ -6,11 +6,14 @@
 #include "display_settings_manager.h"
 #include "gcode_preview_setup.h"
 #include "gcode_render_mode_policy.h"
+#include "helix-xml/src/xml/lv_xml.h"
 #include "runtime_config.h"
 #include "screensaver_registry.h"
 #include "settings_manager.h"
 #include "timezone_env.h"
+#include "translation_loader.h"
 
+#include <algorithm>
 #include <cstdlib>
 #include <optional>
 #include <string>
@@ -19,9 +22,7 @@
 
 using namespace helix;
 
-// ============================================================================
 // DisplaySettingsManager Tests
-// ============================================================================
 
 // Pure policy: software-rotated displays (fbdev + rotation) repaint through a
 // per-frame CPU rotate that makes transition animations jerky, so the DEFAULT
@@ -37,11 +38,11 @@ TEST_CASE("DisplaySettingsManager::animations_default policy", "[display_setting
     REQUIRE(DisplaySettingsManager::animations_default(false, false) == false);
 }
 
-// Without a dimmable backlight the dim timeout is what starts the screensaver, so
-// the row stays reachable under that name; with neither, it would set nothing.
+// With a saver selected the dim timeout is what starts it, dimmable backlight or not, so
+// the row carries that name; with neither a saver nor dimming, it would set nothing.
 TEST_CASE("DisplaySettingsManager::dim_row_kind policy", "[display_settings]") {
     using Kind = DisplaySettingsManager::DimRowKind;
-    CHECK(DisplaySettingsManager::dim_row_kind(true, true) == Kind::ScreenDim);
+    CHECK(DisplaySettingsManager::dim_row_kind(true, true) == Kind::ScreensaverAfter);
     CHECK(DisplaySettingsManager::dim_row_kind(true, false) == Kind::ScreenDim);
     CHECK(DisplaySettingsManager::dim_row_kind(false, true) == Kind::ScreensaverAfter);
     CHECK(DisplaySettingsManager::dim_row_kind(false, false) == Kind::Hidden);
@@ -54,7 +55,7 @@ TEST_CASE("DisplaySettingsManager::dim_row_kind policy", "[display_settings]") {
 TEST_CASE_METHOD(LVGLTestFixture, "DisplaySettingsManager default values after init",
                  "[display_settings]") {
     // Reset config to defaults so prior tests' set_*() calls don't pollute
-    Config::get_instance()->set<int>("/display/sleep_sec", 1200);
+    Config::get_instance()->set<int>("/display/sleep_sec", 3600);
     Config::get_instance()->set<int>("/display/dim_sec", 600);
     Config::get_instance()->set<int>("/display/brightness", 80);
     Config::get_instance()->set<bool>("/display/animations_enabled", true);
@@ -73,8 +74,8 @@ TEST_CASE_METHOD(LVGLTestFixture, "DisplaySettingsManager default values after i
         REQUIRE(DisplaySettingsManager::instance().get_display_dim_sec() == 600);
     }
 
-    SECTION("display_sleep defaults to 1200 seconds") {
-        REQUIRE(DisplaySettingsManager::instance().get_display_sleep_sec() == 1200);
+    SECTION("display_sleep defaults to an hour") {
+        REQUIRE(DisplaySettingsManager::instance().get_display_sleep_sec() == 3600);
     }
 
     SECTION("brightness defaults to 80") {
@@ -120,6 +121,17 @@ TEST_CASE_METHOD(LVGLTestFixture, "DisplaySettingsManager default values after i
     }
 
     DisplaySettingsManager::instance().deinit_subjects();
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "DisplaySettingsManager keeps a stored one-hour dim",
+                 "[display_settings]") {
+    Config::get_instance()->set<int>("/display/dim_sec", 3600);
+    Config::get_instance()->set<int>("/display/sleep_sec", 3600);
+    DisplaySettingsManager::instance().deinit_subjects();
+    DisplaySettingsManager::instance().init_subjects();
+    CHECK(DisplaySettingsManager::instance().get_display_dim_sec() == 3600);
+    DisplaySettingsManager::instance().deinit_subjects();
+    Config::get_instance()->set<int>("/display/dim_sec", 600);
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "DisplaySettingsManager set/get round trips",
@@ -257,14 +269,21 @@ TEST_CASE_METHOD(LVGLTestFixture, "preview_viewer_enabled follows the persisted 
 // An explicit render-mode pick is a clear "retry GPU features" signal, so it must
 // clear BOTH persistent crash-loop blocks (3D GLES viewer + 2D backdrop blur) so
 // a user isn't stuck on the CPU paths forever after one prior driver crash.
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "DisplaySettingsManager set_gcode_render_mode clears GPU crash-loop blocks",
-                 "[display_settings]") {
+TEST_CASE_METHOD(
+    LVGLTestFixture,
+    "DisplaySettingsManager set_gcode_render_mode clears GPU crash-loop blocks on a new mode",
+    "[display_settings]") {
     DisplaySettingsManager::instance().init_subjects();
+    DisplaySettingsManager::instance().set_gcode_render_mode(0);
 
     Config* config = Config::get_instance();
     config->set<bool>("/display/gpu_3d_blocked", true);
     config->set<bool>("/display/gpu_blur_blocked", true);
+
+    // The mode in use set again is no pick: the blocks stay.
+    DisplaySettingsManager::instance().set_gcode_render_mode(0);
+    CHECK(config->get<bool>("/display/gpu_3d_blocked", false) == true);
+    CHECK(config->get<bool>("/display/gpu_blur_blocked", false) == true);
 
     DisplaySettingsManager::instance().set_gcode_render_mode(1);
 
@@ -276,13 +295,17 @@ TEST_CASE_METHOD(LVGLTestFixture,
 
 TEST_CASE_METHOD(LVGLTestFixture, "DisplaySettingsManager dim seconds to index conversion",
                  "[display_settings]") {
-    // dim_seconds_to_index: 0=Never, 30=30sec, 60=1min, 120=2min, 300=5min, 600=10min
+    // dim_seconds_to_index: 0=Never, 30=30sec, 60=1min, 120=2min, 300=5min, 600=10min,
+    // 1200=20min, 1800=30min, 3600=1h
     REQUIRE(DisplaySettingsManager::dim_seconds_to_index(0) == 0);
     REQUIRE(DisplaySettingsManager::dim_seconds_to_index(30) == 1);
     REQUIRE(DisplaySettingsManager::dim_seconds_to_index(60) == 2);
     REQUIRE(DisplaySettingsManager::dim_seconds_to_index(120) == 3);
     REQUIRE(DisplaySettingsManager::dim_seconds_to_index(300) == 4);
     REQUIRE(DisplaySettingsManager::dim_seconds_to_index(600) == 5);
+    REQUIRE(DisplaySettingsManager::dim_seconds_to_index(1200) == 6);
+    REQUIRE(DisplaySettingsManager::dim_seconds_to_index(1800) == 7);
+    REQUIRE(DisplaySettingsManager::dim_seconds_to_index(3600) == 8);
 
     // Unknown value defaults to index 5 (10 minutes)
     REQUIRE(DisplaySettingsManager::dim_seconds_to_index(999) == 5);
@@ -294,6 +317,9 @@ TEST_CASE_METHOD(LVGLTestFixture, "DisplaySettingsManager dim seconds to index c
     REQUIRE(DisplaySettingsManager::index_to_dim_seconds(3) == 120);
     REQUIRE(DisplaySettingsManager::index_to_dim_seconds(4) == 300);
     REQUIRE(DisplaySettingsManager::index_to_dim_seconds(5) == 600);
+    REQUIRE(DisplaySettingsManager::index_to_dim_seconds(6) == 1200);
+    REQUIRE(DisplaySettingsManager::index_to_dim_seconds(7) == 1800);
+    REQUIRE(DisplaySettingsManager::index_to_dim_seconds(8) == 3600);
 
     // Out of range defaults to 600 (10 minutes)
     REQUIRE(DisplaySettingsManager::index_to_dim_seconds(-1) == 600);
@@ -312,8 +338,12 @@ TEST_CASE_METHOD(LVGLTestFixture, "DisplaySettingsManager sleep seconds to index
     REQUIRE(DisplaySettingsManager::sleep_seconds_to_index(1800) == 5);
     REQUIRE(DisplaySettingsManager::sleep_seconds_to_index(3600) == 6);
 
-    // Unknown value defaults to index 4 (20 minutes)
-    REQUIRE(DisplaySettingsManager::sleep_seconds_to_index(999) == 4);
+    // An unknown value and an out-of-range index land on the same option, the
+    // default an hour.
+    REQUIRE(DisplaySettingsManager::sleep_seconds_to_index(999) == 6);
+    REQUIRE(DisplaySettingsManager::index_to_sleep_seconds(
+                DisplaySettingsManager::sleep_seconds_to_index(999)) ==
+            DisplaySettingsManager::index_to_sleep_seconds(99));
 
     // index_to_sleep_seconds round-trip
     REQUIRE(DisplaySettingsManager::index_to_sleep_seconds(0) == 0);
@@ -324,9 +354,9 @@ TEST_CASE_METHOD(LVGLTestFixture, "DisplaySettingsManager sleep seconds to index
     REQUIRE(DisplaySettingsManager::index_to_sleep_seconds(5) == 1800);
     REQUIRE(DisplaySettingsManager::index_to_sleep_seconds(6) == 3600);
 
-    // Out of range defaults to 1200 (20 minutes)
-    REQUIRE(DisplaySettingsManager::index_to_sleep_seconds(-1) == 1200);
-    REQUIRE(DisplaySettingsManager::index_to_sleep_seconds(99) == 1200);
+    // Out of range falls back to the default, an hour
+    REQUIRE(DisplaySettingsManager::index_to_sleep_seconds(-1) == 3600);
+    REQUIRE(DisplaySettingsManager::index_to_sleep_seconds(99) == 3600);
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "DisplaySettingsManager subject values match getters",
@@ -394,7 +424,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "DisplaySettingsManager subject values match g
     DisplaySettingsManager::instance().deinit_subjects();
 }
 
-// ============================================================================
 // Slider preview vs commit (drag-tick persistence)
 //
 // set_brightness() writes settings.json — serialize, fsync the file, fsync the
@@ -403,7 +432,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "DisplaySettingsManager subject values match g
 // the brightness slider stutter on flash-backed hardware. preview_brightness()
 // is the per-tick half: it must apply everything the user can SEE and persist
 // nothing. The slider's `released` handler calls set_brightness() once.
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture, "DisplaySettingsManager preview_brightness does not persist",
                  "[display_settings]") {
@@ -440,9 +468,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "DisplaySettingsManager preview_brightness doe
     }
 }
 
-// ============================================================================
 // Timezone
-// ============================================================================
 
 TEST_CASE("DisplaySettingsManager::match_timezone resolves a browser zone to an offered one",
           "[display_settings][timezone]") {
@@ -706,6 +732,32 @@ TEST_CASE_METHOD(LVGLTestFixture, "dim row and sleep coupling follow the screens
         CHECK_FALSE(mgr.should_couple_sleep_to_dim());
     }
 
+    SECTION("turning a saver on while the timeout is Never seeds the default timeout") {
+        const int stored_dim = mgr.get_display_dim_sec();
+        mgr.set_display_dim_sec(0);
+        mgr.set_screensaver_type(static_cast<int>(ScreensaverType::FIREWORKS));
+        CHECK(mgr.get_display_dim_sec() == DisplaySettingsManager::kDefaultDimSec);
+        CHECK(config->get<int>("/display/dim_sec", -1) == DisplaySettingsManager::kDefaultDimSec);
+        mgr.set_display_dim_sec(stored_dim);
+    }
+
+    SECTION("switching between savers keeps a timeout of Never") {
+        const int stored_dim = mgr.get_display_dim_sec();
+        mgr.set_screensaver_type(static_cast<int>(ScreensaverType::FIREWORKS));
+        mgr.set_display_dim_sec(0);
+        mgr.set_screensaver_type(static_cast<int>(ScreensaverType::HYPERSPACE));
+        CHECK(mgr.get_display_dim_sec() == 0);
+        mgr.set_display_dim_sec(stored_dim);
+    }
+
+    SECTION("turning a saver on keeps a timeout already set") {
+        const int stored_dim = mgr.get_display_dim_sec();
+        mgr.set_display_dim_sec(60);
+        mgr.set_screensaver_type(static_cast<int>(ScreensaverType::FIREWORKS));
+        CHECK(mgr.get_display_dim_sec() == 60);
+        mgr.set_display_dim_sec(stored_dim);
+    }
+
     if (stored_type) {
         config->set<nlohmann::json>("/display/screensaver_type", *stored_type);
     } else {
@@ -716,3 +768,73 @@ TEST_CASE_METHOD(LVGLTestFixture, "dim row and sleep coupling follow the screens
 }
 
 #endif // HELIX_ENABLE_SCREENSAVER
+
+TEST_CASE("DisplaySettingsManager: every G-code preview option maps to its mode and back",
+          "[settings][web_setup]") {
+    const std::string options = DisplaySettingsManager::gcode_mode_options();
+    const int count = static_cast<int>(std::count(options.begin(), options.end(), '\n')) + 1;
+    REQUIRE(count >= 3);
+    CHECK(DisplaySettingsManager::gcode_mode_for_index(0) == 0); // Auto
+    for (int i = 0; i < count; ++i) {
+        INFO(i);
+        CHECK(DisplaySettingsManager::gcode_index_for_mode(
+                  DisplaySettingsManager::gcode_mode_for_index(i)) == i);
+    }
+    // Thumbnail Only is the last option in every build.
+    CHECK(DisplaySettingsManager::gcode_mode_for_index(count - 1) == 3);
+}
+
+// The G-code Preview row binds these two subjects by name: the list is the modes this
+// build renders, and the selection follows the saved mode.
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "DisplaySettingsManager publishes the G-code Preview list and pick",
+                 "[display_settings]") {
+    auto& dsm = DisplaySettingsManager::instance();
+    dsm.init_subjects();
+    lv_subject_t* options = lv_xml_get_subject(nullptr, "settings_gcode_mode_options");
+    lv_subject_t* index = lv_xml_get_subject(nullptr, "settings_gcode_mode_index");
+    REQUIRE(options != nullptr);
+    REQUIRE(index != nullptr);
+    const int saved_mode = dsm.get_gcode_render_mode();
+
+    CHECK(std::string(lv_subject_get_string(options)) ==
+          DisplaySettingsManager::gcode_mode_options());
+    dsm.set_gcode_render_mode(3); // Thumbnail Only: offered in every build, never first
+    const int picked = lv_subject_get_int(index);
+
+    dsm.set_gcode_render_mode(saved_mode);
+    dsm.deinit_subjects();
+    CHECK(picked == DisplaySettingsManager::gcode_index_for_mode(3));
+    CHECK(picked > 0);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "a language change republishes the timezone and G-code Preview lists",
+                 "[display_settings][i18n]") {
+    auto& dsm = DisplaySettingsManager::instance();
+    dsm.init_subjects();
+    const std::string english_gcode = DisplaySettingsManager::gcode_mode_options();
+    const std::string english_zones = DisplaySettingsManager::get_timezone_options();
+    helix::ui::ensure_translation_loaded("fr");
+    lv_translation_set_language("fr");
+    dsm.on_language_changed();
+    const std::string french_gcode = DisplaySettingsManager::gcode_mode_options();
+    const std::string french_zones = DisplaySettingsManager::get_timezone_options();
+
+    lv_subject_t* gcode = lv_xml_get_subject(nullptr, "settings_gcode_mode_options");
+    lv_subject_t* zones = lv_xml_get_subject(nullptr, "settings_timezone_options");
+    REQUIRE(gcode != nullptr);
+    REQUIRE(zones != nullptr);
+    const std::string gcode_list = lv_subject_get_string(gcode);
+    const std::string zone_list = lv_subject_get_string(zones);
+
+    lv_translation_set_language(helix::ui::kIdentityLocale);
+    dsm.on_language_changed();
+    dsm.deinit_subjects();
+
+    // The lists really differ between the two languages, so following one is visible.
+    REQUIRE(french_gcode != english_gcode);
+    REQUIRE(french_zones != english_zones);
+    CHECK(gcode_list == french_gcode);
+    CHECK(zone_list == french_zones);
+}

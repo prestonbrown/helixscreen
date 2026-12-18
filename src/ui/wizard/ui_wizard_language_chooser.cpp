@@ -28,9 +28,7 @@ using namespace helix;
 // External subject for enabling/disabling Next button
 extern helix::Subject connection_test_passed;
 
-// ============================================================================
 // Welcome Translations
-// ============================================================================
 
 // Welcome text in each supported language (cycles during animation)
 static const char* kWelcomeTranslations[] = {
@@ -41,13 +39,14 @@ static const char* kWelcomeTranslations[] = {
     "Добро пожаловать!", // ru
     "Bem-vindo!",        // pt
     "Benvenuto!",        // it
+    "Witamy!",           // pl
+    "Hoş geldiniz!",     // tr
+    "Welkom!",           // nl
     "欢迎！",            // zh
     "ようこそ！",        // ja
+    "환영합니다!",       // ko
 };
-static constexpr int kWelcomeCount = 9;
-
-// Language codes for saving to config (matches button order in XML)
-static const char* kLanguageCodes[] = {"en", "de", "fr", "es", "ru", "pt", "it", "zh", "ja"};
+static constexpr int kWelcomeCount = 13;
 
 // Timer period for cycling welcome text
 static constexpr uint32_t kWelcomeCycleMs = 2500;
@@ -100,9 +99,7 @@ static void welcome_header_font_observer_cb(lv_observer_t* observer, lv_subject_
         LV_PART_MAIN);
 }
 
-// ============================================================================
 // Global Instance
-// ============================================================================
 
 // Flag to force language step to show (for visual testing)
 static bool g_force_language_step = false;
@@ -118,9 +115,7 @@ WizardLanguageChooserStep* get_wizard_language_chooser_step() {
     return &helix::lazy_global<WizardLanguageChooserStep>("WizardLanguageChooserStep");
 }
 
-// ============================================================================
 // Constructor / Destructor
-// ============================================================================
 
 WizardLanguageChooserStep::WizardLanguageChooserStep() {
     spdlog::debug("[{}] Instance created", get_name());
@@ -132,10 +127,7 @@ WizardLanguageChooserStep::~WizardLanguageChooserStep() {
     screen_root_ = nullptr;
 }
 
-// ============================================================================
-// ============================================================================
 // Subject Initialization
-// ============================================================================
 
 void WizardLanguageChooserStep::init_subjects() {
     if (subjects_initialized_) {
@@ -145,59 +137,18 @@ void WizardLanguageChooserStep::init_subjects() {
 
     spdlog::debug("[{}] Initializing subjects", get_name());
 
-    // Initialize welcome text subject with string buffer
     strncpy(welcome_buffer_, kWelcomeTranslations[0], sizeof(welcome_buffer_) - 1);
     welcome_buffer_[sizeof(welcome_buffer_) - 1] = '\0';
     UI_MANAGED_SUBJECT_STRING(welcome_text_, welcome_buffer_, welcome_buffer_,
                               "wizard_welcome_text", subjects_);
+    // No row is lit until the user picks one.
+    UI_MANAGED_SUBJECT_INT(language_choice_, -1, "wizard_language_choice", subjects_);
 
     subjects_initialized_ = true;
     spdlog::debug("[{}] Subjects initialized", get_name());
 }
 
-// ============================================================================
 // Callback Registration
-// ============================================================================
-
-// Helper to update visual selection state of language list items
-static void update_language_list_selection(lv_obj_t* selected_btn) {
-    if (!selected_btn)
-        return;
-
-    // Get the parent list container
-    lv_obj_t* list = lv_obj_get_parent(selected_btn);
-    if (!list)
-        return;
-
-    // Iterate through all children and update their visual state
-    uint32_t child_count = lv_obj_get_child_count(list);
-    for (uint32_t i = 0; i < child_count; ++i) {
-        lv_obj_t* btn = lv_obj_get_child(list, static_cast<int32_t>(i));
-        if (!btn)
-            continue;
-
-        // Each row is a flag image followed by its label.
-        lv_obj_t* label = lv_obj_get_child(btn, 1);
-        bool is_selected = (btn == selected_btn);
-
-        if (is_selected) {
-            // Selected: primary color background
-            lv_obj_set_style_bg_color(btn, theme_manager_get_color("primary"), LV_PART_MAIN);
-            lv_obj_set_style_bg_opa(btn, LV_OPA_COVER, LV_PART_MAIN);
-            if (label) {
-                lv_obj_set_style_text_color(
-                    label, theme_manager_get_readable_on(theme_manager_get_color("primary")),
-                    LV_PART_MAIN);
-            }
-        } else {
-            // Unselected: transparent background
-            lv_obj_set_style_bg_opa(btn, LV_OPA_TRANSP, LV_PART_MAIN);
-            if (label) {
-                lv_obj_set_style_text_color(label, theme_manager_get_color("text"), LV_PART_MAIN);
-            }
-        }
-    }
-}
 
 static void on_language_selected(lv_event_t* e) {
     // Get the language index from user_data (set in XML via event_cb user_data attribute)
@@ -208,31 +159,29 @@ static void on_language_selected(lv_event_t* e) {
         return;
     }
 
+    // The buttons' user_data is the Settings dropdown index, so both pickers share
+    // SystemSettingsManager's one code list.
     int index = std::atoi(user_data_str);
-    if (index < 0 || index >= 9) { // 9 languages total
+    const std::string code = SystemSettingsManager::language_index_to_code(index);
+    if (SystemSettingsManager::language_code_to_index(code) != index) {
         spdlog::warn("[Wizard Language Chooser] Invalid language index: {}", index);
         return;
     }
 
-    spdlog::info("[Wizard Language Chooser] Language selected: {} ({})", kLanguageCodes[index],
-                 kWelcomeTranslations[index % kWelcomeCount]);
-
-    // Update visual selection
-    lv_obj_t* clicked_btn = static_cast<lv_obj_t*>(lv_event_get_target(e));
-    update_language_list_selection(clicked_btn);
+    spdlog::info("[Wizard Language Chooser] Language selected: {}", code);
 
     // Apply language immediately via SystemSettingsManager (hot-reload)
     // This updates the subject, calls lv_translation_set_language(), and persists to config
-    SystemSettingsManager::instance().set_language(kLanguageCodes[index]);
+    SystemSettingsManager::instance().set_language(code);
 
-    // Refresh the wizard header with new translations
     ui_wizard_refresh_header_translations();
 
-    // Update step state
+    // Update step state; the choice lights its row.
     WizardLanguageChooserStep* step = get_wizard_language_chooser_step();
     if (step) {
         step->stop_cycle_timer();
         step->set_language_selected(true);
+        lv_subject_set_int(step->get_language_choice_subject(), index);
     }
 
     // Enable Next button
@@ -245,9 +194,7 @@ void WizardLanguageChooserStep::register_callbacks() {
     lv_xml_register_event_cb(nullptr, "on_language_selected", on_language_selected);
 }
 
-// ============================================================================
 // Welcome Text Cycling
-// ============================================================================
 
 void WizardLanguageChooserStep::cycle_timer_cb(lv_timer_t* timer) {
     WizardLanguageChooserStep* step =
@@ -258,13 +205,11 @@ void WizardLanguageChooserStep::cycle_timer_cb(lv_timer_t* timer) {
 }
 
 void WizardLanguageChooserStep::cycle_welcome_text() {
-    // Advance to next language
     current_welcome_index_ = (current_welcome_index_ + 1) % kWelcomeCount;
     const char* new_text = kWelcomeTranslations[current_welcome_index_];
 
     spdlog::trace("[{}] Cycling to welcome text: {}", get_name(), new_text);
 
-    // Animate the crossfade
     animate_crossfade(new_text);
 }
 
@@ -275,14 +220,11 @@ void WizardLanguageChooserStep::animate_crossfade(const char* new_text) {
 
     lv_obj_t* welcome_header = helix::ui::find_required(screen_root_, "welcome_header", get_name());
     if (!welcome_header) {
-        // Fallback: just update the subject directly
         lv_subject_set_string(&welcome_text_, new_text);
         return;
     }
 
-    // Check if animations are enabled
     if (!DisplaySettingsManager::instance().get_animations_enabled()) {
-        // No animation: just update the text immediately
         lv_subject_set_string(&welcome_text_, new_text);
         return;
     }
@@ -331,15 +273,12 @@ void WizardLanguageChooserStep::animate_crossfade(const char* new_text) {
             lv_anim_start(&fade_in);
         }
 
-        // Clean up context
         delete ctx;
     });
     lv_anim_start(&fade_out);
 }
 
-// ============================================================================
 // Screen Creation
-// ============================================================================
 
 lv_obj_t* WizardLanguageChooserStep::create(lv_obj_t* parent) {
     spdlog::debug("[{}] Creating language chooser screen", get_name());
@@ -351,7 +290,6 @@ lv_obj_t* WizardLanguageChooserStep::create(lv_obj_t* parent) {
         screen_root_ = nullptr; // Reset pointer, wizard framework handles deletion
     }
 
-    // Create screen from XML
     screen_root_ =
         static_cast<lv_obj_t*>(lv_xml_create(parent, "wizard_language_chooser", nullptr));
     if (!screen_root_) {
@@ -377,7 +315,6 @@ lv_obj_t* WizardLanguageChooserStep::create(lv_obj_t* parent) {
         }
     }
 
-    // Start the welcome text cycling timer
     lv_timer_t* timer = lv_timer_create(cycle_timer_cb, kWelcomeCycleMs, this);
     cycle_timer_.reset(timer);
     spdlog::debug("[{}] Started welcome text cycle timer ({}ms)", get_name(), kWelcomeCycleMs);
@@ -386,9 +323,7 @@ lv_obj_t* WizardLanguageChooserStep::create(lv_obj_t* parent) {
     return screen_root_;
 }
 
-// ============================================================================
 // Cleanup
-// ============================================================================
 
 void WizardLanguageChooserStep::cleanup() {
     spdlog::debug("[{}] Cleaning up resources", get_name());
@@ -408,7 +343,6 @@ void WizardLanguageChooserStep::cleanup() {
         }
     }
 
-    // Reset UI references
     // Note: Do NOT call lv_obj_delete() here - the wizard framework handles
     // object deletion when clearing wizard_content container
     screen_root_ = nullptr;
@@ -416,17 +350,13 @@ void WizardLanguageChooserStep::cleanup() {
     spdlog::debug("[{}] Cleanup complete", get_name());
 }
 
-// ============================================================================
 // Validation
-// ============================================================================
 
 bool WizardLanguageChooserStep::is_validated() const {
     return language_selected_;
 }
 
-// ============================================================================
 // Skip Logic
-// ============================================================================
 
 bool WizardLanguageChooserStep::should_skip() const {
     // Force show if explicitly requested (for visual testing with --wizard-step 1)
@@ -437,7 +367,6 @@ bool WizardLanguageChooserStep::should_skip() const {
 
     Config* cfg = Config::get_instance();
 
-    // Check if language has already been set in config
     std::string saved_language = cfg->get<std::string>("/language", "");
 
     // Skip if a language has been explicitly set (not empty and not just default "en")

@@ -59,6 +59,7 @@ constexpr Expectation kExpected[] = {
     {"delta",              "",                          "",             false},
     {"snapmaker_u1",       "Snapmaker U1",              "snapmaker_u1", true},
     {"cc1",                "Elegoo Centauri Carbon",    "cc1",          true},
+    {"cc2",                "Elegoo Centauri Carbon 2",  "",             true},
     {"ad5x",               "FlashForge Adventurer 5X",  "ad5x",         true},
     {"k2",                 "Creality K2 Plus",          "k2",           true},
 };
@@ -188,19 +189,26 @@ TEST_CASE_METHOD(HelixTestFixture, "An env override restores an omitted default"
     }
 }
 
-TEST_CASE_METHOD(HelixTestFixture, "The ad5x persona carries the AD5X preset's expected hardware",
+TEST_CASE_METHOD(HelixTestFixture, "The ad5x persona carries the hardware the AD5X preset maps",
                  "[mock][persona][ad5x]") {
     PersonaEnv env("ad5x");
     const auto hw = discover(*helix::mock::find_persona("ad5x"));
     std::ifstream f("assets/config/presets/ad5x.json");
     REQUIRE(f.good());
     const auto preset = nlohmann::json::parse(f);
-    const auto& expected = preset["printer"]["hardware"]["expected"];
-    REQUIRE_FALSE(expected.empty());
+    std::vector<std::string> mapped;
+    for (const char* group : {"fans", "heaters"}) {
+        for (const auto& [role, name] : preset["printer"][group].items()) {
+            if (name.is_string() && !name.get<std::string>().empty()) {
+                mapped.push_back(name.get<std::string>());
+            }
+        }
+    }
+    REQUIRE_FALSE(mapped.empty());
     const auto& objs = hw.printer_objects();
-    for (const auto& name : expected) {
+    for (const auto& name : mapped) {
         INFO(name);
-        CHECK(std::find(objs.begin(), objs.end(), name.get<std::string>()) != objs.end());
+        CHECK(std::find(objs.begin(), objs.end(), name) != objs.end());
     }
     CHECK(std::find(objs.begin(), objs.end(), "gcode_macro SET_EXTRUDER_SLOT") != objs.end());
 }

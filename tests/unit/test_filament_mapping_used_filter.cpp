@@ -3,7 +3,7 @@
 
 /**
  * @file test_filament_mapping_used_filter.cpp
- * @brief Unit tests for FilamentMappingCard::apply_used_tools_filter (the pure
+ * @brief Unit tests for helix::filament_mapping::apply_used_tools_filter (the pure
  *        used-tools compaction helper) and the card's idempotent rebuild.
  *
  * The mapping card renders one chip (and one modal row) per slicer palette
@@ -35,7 +35,9 @@
 #include "ams_remap.h"
 #include "ams_state.h"
 #include "core/update_queue.h"
+#include "display_numbering.h"
 #include "filament_chip_model.h"
+#include "filament_mapping_plan.h"
 #include "lvgl.h"
 #include "print_start_checks.h"
 #include "print_start_inputs.h"
@@ -88,7 +90,7 @@ TEST_CASE("apply_used_tools_filter: keeps only used tools in lockstep",
     auto ti = make_tool_info();
     auto m = make_mappings();
 
-    FilamentMappingCard::apply_used_tools_filter(ti, m, std::set<int>{2, 3});
+    helix::filament_mapping::apply_used_tools_filter(ti, m, std::set<int>{2, 3});
 
     REQUIRE(ti.size() == 2);
     REQUIRE(m.size() == 2);
@@ -107,7 +109,7 @@ TEST_CASE("apply_used_tools_filter: nullopt leaves both vectors untouched (show 
     auto ti = make_tool_info();
     auto m = make_mappings();
 
-    FilamentMappingCard::apply_used_tools_filter(ti, m, std::nullopt);
+    helix::filament_mapping::apply_used_tools_filter(ti, m, std::nullopt);
 
     REQUIRE(ti.size() == 4);
     REQUIRE(m.size() == 4);
@@ -122,7 +124,7 @@ TEST_CASE("apply_used_tools_filter: empty set leaves both vectors untouched (sho
     auto ti = make_tool_info();
     auto m = make_mappings();
 
-    FilamentMappingCard::apply_used_tools_filter(ti, m, std::set<int>{});
+    helix::filament_mapping::apply_used_tools_filter(ti, m, std::set<int>{});
 
     // Empty => show all. Must NOT compact to zero.
     REQUIRE(ti.size() == 4);
@@ -136,7 +138,7 @@ TEST_CASE("apply_used_tools_filter: single used tool preserves its real tool_ind
 
     // Only T2 used — a genuinely single-tool file must keep the real index (2),
     // not collapse to a palette ordinal of 0.
-    FilamentMappingCard::apply_used_tools_filter(ti, m, std::set<int>{2});
+    helix::filament_mapping::apply_used_tools_filter(ti, m, std::set<int>{2});
 
     REQUIRE(ti.size() == 1);
     REQUIRE(m.size() == 1);
@@ -152,7 +154,7 @@ TEST_CASE("apply_used_tools_filter: used tools not present in the palette are ig
 
     // used contains a stray index (9) that has no palette entry — the filter
     // keeps the intersection (just T1) and never fabricates an entry.
-    FilamentMappingCard::apply_used_tools_filter(ti, m, std::set<int>{1, 9});
+    helix::filament_mapping::apply_used_tools_filter(ti, m, std::set<int>{1, 9});
 
     REQUIRE(ti.size() == 1);
     REQUIRE(m.size() == 1);
@@ -168,10 +170,11 @@ TEST_CASE("find_by_tool_index: resolves by real tool_index on a compacted vector
     // lookup that replaced it.
     auto ti = make_tool_info();
     auto m = make_mappings();
-    FilamentMappingCard::apply_used_tools_filter(ti, m, std::set<int>{2, 3}); // -> positions 0,1
+    helix::filament_mapping::apply_used_tools_filter(ti, m,
+                                                     std::set<int>{2, 3}); // -> positions 0,1
 
-    const auto* t2 = FilamentMappingCard::find_by_tool_index(ti, 2);
-    const auto* t3 = FilamentMappingCard::find_by_tool_index(ti, 3);
+    const auto* t2 = helix::filament_mapping::find_by_tool_index(ti, 2);
+    const auto* t3 = helix::filament_mapping::find_by_tool_index(ti, 3);
     REQUIRE(t2 != nullptr);
     REQUIRE(t3 != nullptr);
     // Correct entries by identity (color set to 0x100000*(i+1) in make_tool_info).
@@ -182,9 +185,9 @@ TEST_CASE("find_by_tool_index: resolves by real tool_index on a compacted vector
 
     // Tools filtered out (0, 1) are no longer found — the dialogs iterate only
     // the used/unresolved tools, so a nullptr here means "not used", not "wrong".
-    CHECK(FilamentMappingCard::find_by_tool_index(ti, 0) == nullptr);
-    CHECK(FilamentMappingCard::find_by_tool_index(ti, 1) == nullptr);
-    CHECK(FilamentMappingCard::find_by_tool_index(ti, 99) == nullptr);
+    CHECK(helix::filament_mapping::find_by_tool_index(ti, 0) == nullptr);
+    CHECK(helix::filament_mapping::find_by_tool_index(ti, 1) == nullptr);
+    CHECK(helix::filament_mapping::find_by_tool_index(ti, 99) == nullptr);
 }
 
 TEST_CASE("find_by_tool_index: full palette resolves each tool to its own entry",
@@ -193,16 +196,14 @@ TEST_CASE("find_by_tool_index: full palette resolves each tool to its own entry"
     // so the lookup matches what the old positional access returned.
     auto ti = make_tool_info();
     for (int i = 0; i < 4; ++i) {
-        const auto* t = FilamentMappingCard::find_by_tool_index(ti, i);
+        const auto* t = helix::filament_mapping::find_by_tool_index(ti, i);
         REQUIRE(t != nullptr);
         CHECK(t->tool_index == i);
         CHECK(t->color_rgb == 0x100000u * static_cast<uint32_t>(i + 1));
     }
 }
 
-// ============================================================================
 // The card holds what compute_mapping answers
-// ============================================================================
 
 TEST_CASE_METHOD(MappingCardRenderFixture,
                  "FilamentMappingCard holds what compute_mapping answers for the file",
@@ -211,7 +212,7 @@ TEST_CASE_METHOD(MappingCardRenderFixture,
     const std::vector<std::string> materials = {"PLA", "PETG", "PLA"};
     const std::optional<std::set<int>> used = std::set<int>{0, 2};
 
-    const auto m = FilamentMappingCard::compute_mapping(colors, materials, used);
+    const auto m = helix::filament_mapping::compute_mapping(colors, materials, used);
     REQUIRE(m.shows);
     CHECK(m.palette_colour_count == 3);
     CHECK(m.palette_tool_count == 3);
@@ -245,9 +246,7 @@ TEST_CASE_METHOD(MappingCardRenderFixture,
     process_lvgl(100);
 }
 
-// ============================================================================
 // Chip subjects (full render path)
-// ============================================================================
 
 namespace {
 
@@ -312,14 +311,14 @@ TEST_CASE_METHOD(MappingCardRenderFixture, "The chip subjects for a three-tool f
     CHECK(chip_int(0, "_file_color_known") == 1);
     CHECK((lv_color_to_u32(lv_subject_get_color(chip_subject(0, "_file_color"))) & 0xFFFFFF) ==
           0xFF0000u);
-    CHECK(chip_string(0, "_slot") == "1");
+    CHECK(chip_string(0, "_slot") == helix::ui::lane_number_text(0));
     CHECK(chip_int(0, "_slot_state") == 1);
     CHECK((lv_color_to_u32(lv_subject_get_color(chip_subject(0, "_slot_color"))) & 0xFFFFFF) ==
           0xFF0000u);
     CHECK(chip_int(0, "_severity") == 0);
 
     // T1: right material, wrong colour.
-    CHECK(chip_string(1, "_slot") == "2");
+    CHECK(chip_string(1, "_slot") == helix::ui::lane_number_text(1));
     CHECK(chip_int(1, "_severity") == 1);
 
     // T2: no material in the file, so the header names the tool; no lane.
@@ -345,7 +344,7 @@ TEST_CASE_METHOD(MappingCardRenderFixture, "The chip subjects for a three-tool f
     lv_obj_t* const warn_slot = lv_obj_find_by_name(warn, "chip_slot");
     REQUIRE(warn_slot != nullptr);
     CHECK_FALSE(lv_obj_is_hidden(warn_slot));
-    CHECK(std::string(lv_label_get_text(warn_slot)) == "2");
+    CHECK(std::string(lv_label_get_text(warn_slot)) == helix::ui::lane_number_text(1));
     CHECK(lv_obj_is_hidden(lv_obj_find_by_name(block, "chip_spool")));
     CHECK_FALSE(lv_obj_is_hidden(lv_obj_find_by_name(ok, "chip_spool")));
 
@@ -363,7 +362,7 @@ TEST_CASE_METHOD(MappingCardRenderFixture, "An empty slot outlines its chip red"
     CHECK(chip_int(0, "_severity") == 0);
     CHECK(chip_int(1, "_severity") == 2);
     CHECK(chip_int(1, "_slot_state") == 2);
-    CHECK(chip_string(1, "_slot") == "2");
+    CHECK(chip_string(1, "_slot") == helix::ui::lane_number_text(1));
     lv_obj_t* const empty = chip(1);
     REQUIRE(empty != nullptr);
     CHECK(lv_obj_is_hidden(lv_obj_find_by_name(empty, "chip_spool")));
@@ -411,13 +410,13 @@ TEST_CASE_METHOD(MappingCardRenderFixture, "set_mappings republishes the slot la
     REQUIRE(chip_count() == 2);
 
     card.set_mappings(mappings_to_slots({3, 1}));
-    CHECK(chip_string(0, "_slot") == "4");
+    CHECK(chip_string(0, "_slot") == helix::ui::lane_number_text(3));
     card.set_mappings(mappings_to_slots({2, 1}));
-    CHECK(chip_string(0, "_slot") == "3");
-    CHECK(chip_string(1, "_slot") == "2");
+    CHECK(chip_string(0, "_slot") == helix::ui::lane_number_text(2));
+    CHECK(chip_string(1, "_slot") == helix::ui::lane_number_text(1));
     lv_obj_t* const label = lv_obj_find_by_name(chip(0), "chip_slot");
     REQUIRE(label != nullptr);
-    CHECK(std::string(lv_label_get_text(label)) == "3");
+    CHECK(std::string(lv_label_get_text(label)) == helix::ui::lane_number_text(2));
 
     process_lvgl(100);
 }
@@ -458,6 +457,28 @@ TEST_CASE_METHOD(MappingCardRenderFixture, "The chip's spool paints the slot's s
     process_lvgl(100);
 }
 
+TEST_CASE_METHOD(MappingCardRenderFixture, "The chip's spool paints a translucent slot translucent",
+                 "[filament_mapping][chip][translucent]") {
+    auto slot = mock->get_slot_info(0);
+    slot.color_rgb = 0xE8E8FF;
+    slot.multi_color_hexes.clear();
+    slot.material = "PLA";
+    slot.translucent = true;
+    helix::test::apply_edit(*mock, 0, slot);
+    card.update({"#E8E8FF", "#00FF00"}, {"PLA", "PLA"});
+    card.set_mappings(mappings_to_slots({0, 1}));
+    REQUIRE(chip_count() == 2);
+
+    lv_obj_t* const clear = lv_obj_find_by_name(chip(0), "chip_spool");
+    lv_obj_t* const opaque = lv_obj_find_by_name(chip(1), "chip_spool");
+    REQUIRE(clear != nullptr);
+    REQUIRE(opaque != nullptr);
+    CHECK(helix::ui::swatch_paint_translucent(clear));
+    CHECK_FALSE(helix::ui::swatch_paint_translucent(opaque));
+
+    process_lvgl(100);
+}
+
 TEST_CASE_METHOD(MappingCardRenderFixture, "Republishing the same file keeps the chips",
                  "[filament_mapping][idempotent]") {
     // The late AMS resync after the panel opens republishes identical data; the
@@ -493,9 +514,7 @@ TEST_CASE_METHOD(MappingCardRenderFixture, "An unmapped chip carries no word in 
     process_lvgl(100);
 }
 
-// ============================================================================
 // Single-row truncation + "+N" overflow pill
-// ============================================================================
 
 TEST_CASE("chips_that_fit: capacity is what the row can actually hold",
           "[filament][filament_mapping][mapping][overflow]") {
@@ -765,9 +784,7 @@ TEST_CASE("resolve_mapped_slot: a mapping that outlived its lane resolves to not
     CHECK(helix::FilamentMapper::mapped_lane_display_number(ok, slots) == 1);
 }
 
-// ============================================================================
 // A chip tap opens the slot dropdown
-// ============================================================================
 
 namespace {
 
@@ -860,7 +877,7 @@ TEST_CASE_METHOD(MappingCardRenderFixture, "Picking a row records it once, the w
     CHECK(mappings[1].user_picked);
     CHECK_FALSE(mappings[1].is_auto);
     CHECK(mappings[0].mapped_slot == 0); // the other tool is untouched
-    CHECK(chip_string(1, "_slot") == "2");
+    CHECK(chip_string(1, "_slot") == helix::ui::lane_number_text(1));
     CHECK(chip_int(1, "_severity") == 0);
     process_lvgl(100);
 }
@@ -944,7 +961,7 @@ TEST_CASE_METHOD(MappingCardRenderFixture, "Picking Auto shows the lane the tool
     // The mock routes lane-per-tool: T1 prints from lane 2, its own PETG.
     CHECK(chip_int(1, "_severity") != 2);
     CHECK(chip_int(1, "_severity") == 0);
-    CHECK(chip_string(1, "_slot") == "2");
+    CHECK(chip_string(1, "_slot") == helix::ui::lane_number_text(1));
     CHECK(chip_int(1, "_slot_state") == 1);
     // The print-start gate judges the same lane and lets it print.
     CHECK_FALSE(

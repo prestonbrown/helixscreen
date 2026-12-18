@@ -9,6 +9,7 @@
 #include "ui_toast_manager.h"
 #include "ui_utils.h"
 
+#include "active_theme.h"
 #include "ams_state.h"
 #include "app_globals.h"
 #include "config.h"
@@ -28,8 +29,10 @@
 #include "printer_cache_registry.h"
 #include "printer_state.h"
 #include "runtime_config.h"
+#include "scope_exit.h"
 #include "src/ui/panel_widgets/dryer_model.h"
 #include "src/ui/panel_widgets/tile_sizing.h"
+#include "standalone_dryer.h"
 #include "system/crash_handler.h"
 #include "system/telemetry_manager.h"
 #include "temperature_sensor_manager.h"
@@ -42,6 +45,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cstring>
+#include <numeric>
 #include <optional>
 #include <queue>
 #include <string_view>
@@ -69,7 +73,7 @@ struct ClampedCell {
 /// `col_step` / `row_step` are the track boundaries the widget may occupy. A
 /// saved layout can carry an origin or span off those boundaries — written by a
 /// build where the widget still declared half-cell support, or edited by hand —
-/// and the load path used to honour it verbatim, so the straddle survived every
+/// and honouring it verbatim would keep the straddle across every
 /// restart (#1126). Snapping DOWN keeps the widget's top-left where the user put
 /// it to within half a cell; if the snapped position now collides, the caller's
 /// existing fallback re-seats it through auto-placement.
@@ -128,7 +132,7 @@ void port_legacy_page_layouts(PanelWidgetConfig& widget_config, const std::strin
         std::vector<LegacyPlacement> saved;
         saved.reserve(entries.size());
         for (const auto& e : entries) {
-            saved.push_back({e.id, e.col, e.row, e.colspan, e.rowspan});
+            saved.push_back({e.id, e.col, e.row, e.colspan, e.rowspan, e.enabled});
             if (e.has_grid_position()) {
                 ++positioned;
             }
@@ -166,7 +170,18 @@ void port_legacy_page_layouts(PanelWidgetConfig& widget_config, const std::strin
 
 } // namespace
 
-std::vector<CardRect> card_background_rects(const std::vector<CardFootprint>& footprints) {
+std::vector<CardRect> card_background_rects(const std::vector<CardFootprint>& footprints,
+                                            CardStyle style) {
+    if (style == CardStyle::Separate) {
+        std::vector<CardRect> cards;
+        for (const auto& f : footprints) {
+            // The fused pass's own rule: a one-track row reads as a status strip.
+            if (f.merges && f.rowspan > 1) {
+                cards.push_back({f.col, f.row, f.colspan, f.rowspan});
+            }
+        }
+        return cards;
+    }
     // Tracks covered by widgets that share the fused card, and tracks blocked
     // by widgets that bring a background of their own.
     struct TrackHash {
@@ -179,8 +194,11 @@ std::vector<CardRect> card_background_rects(const std::vector<CardFootprint>& fo
     // Footprints of the merging widgets, so no card piece ends inside one.
     std::vector<const CardFootprint*> merged_footprints;
     for (const auto& f : footprints) {
-        auto& covered = f.merges ? merged_tracks : occupied_by_own_card;
-        if (f.merges) {
+        // A row one track tall reads as a status strip: its widgets sit on the
+        // screen background, and a card beside it stops at its edge.
+        const bool merges = f.merges && f.rowspan > 1;
+        auto& covered = merges ? merged_tracks : occupied_by_own_card;
+        if (merges) {
             merged_footprints.push_back(&f);
         }
         for (int r = f.row; r < f.row + f.rowspan; r++) {
@@ -362,7 +380,7 @@ void PanelWidgetManager::init_widget_subjects() {
     }
     widget_subjects_initialized_ = true;
 
-    // Self-register per-printer cache invalidation. panel_configs_ / active_configs_
+    // Self-register per-printer cache invalidation. The panel configs / active_configs_
     // both derive from /printers/<active>/panel_widgets/<panel>, so an
     // active-printer change must drop them (#804). This manager is a process-lifetime
     // singleton, so there is no matching unregister().
@@ -393,6 +411,28 @@ bool PanelWidgetManager::refuse_layout_edit() {
                                   lv_tr("Layout changes are off in safe mode. Restart to edit."));
     return true;
 }
+
+bool widget_hardware_gated(const PanelWidgetDef& def) {
+    if (!def.hardware_gate_subject) {
+        return false;
+    }
+    lv_subject_t* gate = lv_xml_get_subject(nullptr, def.hardware_gate_subject);
+    return gate && lv_subject_get_int(gate) == 0;
+}
+
+bool widget_hidden_when_native(const PanelWidgetDef& def) {
+    return def.hidden_when_native &&
+           standalone_dryer::StandaloneDryerRegistry::instance().handled_natively(
+               def.hidden_when_native);
+}
+
+namespace {
+/// A saved entry whose widget the app now provides natively: kept in the layout, not drawn.
+bool entry_hidden_when_native(const PanelWidgetEntry& entry) {
+    const auto* def = find_widget_def(entry.id);
+    return def && widget_hidden_when_native(*def);
+}
+} // namespace
 
 void PanelWidgetManager::notify_config_changed(const std::string& panel_id) {
     // Invalidate the cached PanelWidgetConfig so the next access reloads from disk.
@@ -440,15 +480,8 @@ struct WidgetSlot {
 // badged, with no PanelWidget attached. Gates are checked here instead of via
 // XML bind_flag_if_eq to avoid orphaned dividers.
 const char* gate_hint_if_gated(const PanelWidgetDef* def, bool& gated) {
-    gated = false;
-    if (def && def->hardware_gate_subject) {
-        lv_subject_t* gate = lv_xml_get_subject(nullptr, def->hardware_gate_subject);
-        if (gate && lv_subject_get_int(gate) == 0) {
-            gated = true;
-            return def->hardware_gate_hint;
-        }
-    }
-    return nullptr;
+    gated = def && widget_hardware_gated(*def);
+    return gated ? def->hardware_gate_hint : nullptr;
 }
 
 std::string visible_id(const std::string& widget_id, bool gated) {
@@ -484,7 +517,7 @@ std::optional<WidgetSlot> resolve_slot(const std::string& panel_id, const PanelW
             slot.instance->set_config(entry.config);
             slot.component_name = slot.instance->get_component_name();
         } else {
-            slot.component_name = "panel_widget_" + entry.id;
+            slot.component_name = widget_component_name(entry.id);
         }
 #if defined(__cpp_exceptions)
     } catch (const std::exception& e) {
@@ -554,7 +587,7 @@ void announce_tile_size(lv_obj_t* tile, const std::string& widget_id, PanelWidge
             cell.colspan, cell.rowspan, width,
             static_cast<int>(grid_track_extent(metrics.cell_h, metrics.gutter, cell.rowspan)));
     }
-    if (widget_id == "ams") {
+    if (widget_type_id(widget_id) == "ams") {
         lv_obj_t* ams_child = lv_obj_get_child(tile, 0);
         if (ams_child && ui_ams_mini_status_is_valid(ams_child)) {
             ui_ams_mini_status_set_width(ams_child, width);
@@ -571,9 +604,11 @@ lv_obj_t* create_tile(lv_obj_t* container, WidgetSlot& slot, const TileCell& cel
     const auto t_create = std::chrono::steady_clock::now();
 
     // Create XML component
-    auto* widget =
-        static_cast<lv_obj_t*>(lv_xml_create(container, slot.component_name.c_str(),
-                                             slot.instance ? slot.instance->xml_attrs() : nullptr));
+    std::vector<const char*> attrs;
+    if (slot.instance)
+        attrs = slot.instance->component_attrs();
+    auto* widget = static_cast<lv_obj_t*>(lv_xml_create(container, slot.component_name.c_str(),
+                                                        attrs.empty() ? nullptr : attrs.data()));
     if (!widget) {
         spdlog::warn("[PanelWidgetManager] Failed to create widget: {} (component: {})",
                      slot.widget_id, slot.component_name);
@@ -582,7 +617,6 @@ lv_obj_t* create_tile(lv_obj_t* container, WidgetSlot& slot, const TileCell& cel
 
     const auto t_attach = std::chrono::steady_clock::now();
 
-    // Place in grid cell
     lv_obj_set_grid_cell(widget, LV_GRID_ALIGN_STRETCH, cell.col, cell.colspan,
                          LV_GRID_ALIGN_STRETCH, cell.row, cell.rowspan);
 
@@ -676,6 +710,14 @@ LayoutReadiness layout_readiness() {
                ? LayoutReadiness::Ready
                : LayoutReadiness::Starting;
 }
+
+/// The parsed default table is ~3x its file and is wanted again only when a
+/// capability, the grid or the printer changes; once a READY layout has
+/// resolved, it is read back from the file on the next of those.
+void release_tables_if_settled(const PanelWidgetConfig& widget_config) {
+    if (layout_readiness() == LayoutReadiness::Ready && !widget_config.has_pending_anchors())
+        PanelWidgetConfig::release_cached_tables();
+}
 } // namespace
 
 bool PanelWidgetManager::refresh_live_default(const std::string& panel_id) {
@@ -684,6 +726,7 @@ bool PanelWidgetManager::refresh_live_default(const std::string& panel_id) {
         return false;
     }
     auto& widget_config = get_widget_config(panel_id);
+    const ScopeExit release_tables([&widget_config] { release_tables_if_settled(widget_config); });
     const auto [cols, rows] = widget_config.stamped_grid();
     const bool ready = readiness == LayoutReadiness::Ready;
     // A pending default shown on a stamped grid resolves for good here, at the
@@ -713,6 +756,7 @@ PanelWidgetManager::populate_widgets(const std::string& panel_id, lv_obj_t* cont
     populating_ = true;
 
     auto& widget_config = get_widget_config(panel_id);
+    const ScopeExit release_tables([&widget_config] { release_tables_if_settled(widget_config); });
 
     // Before anything reads the entries: a live default whose capabilities
     // moved is rearranged here, and a rearrangement can keep the same widget
@@ -731,7 +775,7 @@ PanelWidgetManager::populate_widgets(const std::string& panel_id, lv_obj_t* cont
         }
         enabled_widgets.clear();
         for (const auto& entry : widget_config.page_entries(page_index)) {
-            if (!entry.enabled) {
+            if (!entry.enabled || entry_hidden_when_native(entry)) {
                 continue;
             }
             if (auto slot = resolve_slot(panel_id, entry, reuse)) {
@@ -796,7 +840,7 @@ PanelWidgetManager::populate_widgets(const std::string& panel_id, lv_obj_t* cont
         return {};
     }
 
-    // --- Grid layout: compute placements first, then build minimal grid ---
+    // Grid layout: compute placements first, then build minimal grid
 
     // Get current breakpoint for column count
     lv_subject_t* bp_subj = theme_manager_get_breakpoint_subject();
@@ -941,9 +985,10 @@ PanelWidgetManager::populate_widgets(const std::string& panel_id, lv_obj_t* cont
     }
 
     // Placement below may seat what the table left unseated, or drop what the
-    // grid cannot hold. Neither is the user's edit, so a default that is live
-    // here stays live.
-    const bool default_live = widget_config.is_unedited_default();
+    // grid cannot hold. Neither is the user's edit, so a page that is the
+    // builder's here stays the builder's.
+    const auto record_page = static_cast<size_t>(page_index);
+    const bool default_live = widget_config.page_is_unedited(record_page);
 
     // Build grid placement tracker to compute positions
     GridLayout grid(breakpoint, grid_dims);
@@ -1021,7 +1066,16 @@ PanelWidgetManager::populate_widgets(const std::string& panel_id, lv_obj_t* cont
         return true;
     };
 
-    for (size_t i = 0; i < enabled_widgets.size(); ++i) {
+    // A widget that native support can retire is seated after the rest: its saved cells may
+    // have been given to another widget while it was hidden, and that placement is the newer.
+    std::vector<size_t> seat_order(enabled_widgets.size());
+    std::iota(seat_order.begin(), seat_order.end(), size_t{0});
+    std::stable_partition(seat_order.begin(), seat_order.end(), [&](size_t i) {
+        const auto* d = find_widget_def(enabled_widgets[i].widget_id);
+        return !(d && d->hidden_when_native);
+    });
+
+    for (const size_t i : seat_order) {
         auto& slot = enabled_widgets[i];
 
         auto entry_it = find_entry(slot.widget_id);
@@ -1180,7 +1234,7 @@ PanelWidgetManager::populate_widgets(const std::string& panel_id, lv_obj_t* cont
         ui_notification_warning(fmt::format("'{}' removed — {}", name, why).c_str());
     };
 
-    // ---- Auto-placement -----------------------------------------------------
+    // Auto-placement
     //
     // Two span policies, tried in order.
     //
@@ -1341,6 +1395,71 @@ PanelWidgetManager::populate_widgets(const std::string& panel_id, lv_obj_t* cont
         }
     }
 
+    // A half-cell widget auto-placed in a run one track wider than it leaves that
+    // track empty beside it: a strip narrower than a cell, which no widget can
+    // take and which reads as a hole (a picture three tracks wide beside a
+    // two-track tile). It grows into the strip, as far as its maximum allows, and
+    // the grown span is the one persisted, so the layout keeps it, unless the
+    // widget was seated below its authored span for this grid. Saved positions
+    // are never touched.
+    for (size_t i = anchored_slots; i < placed.size(); ++i) {
+        auto& p = placed[i];
+        const std::string& id = enabled_widgets[p.slot_index].widget_id;
+        const auto* def = find_widget_def(id);
+        if (!def) {
+            continue;
+        }
+        const auto [col_step, row_step] = GridEditMode::snap_step_for(id);
+        for (bool column_axis : {true, false}) {
+            if ((column_axis ? col_step : row_step) != 1) {
+                continue;
+            }
+            int& origin = column_axis ? p.col : p.row;
+            int& span = column_axis ? p.colspan : p.rowspan;
+            const int max_span =
+                column_axis ? def->effective_max_colspan() : def->effective_max_rowspan();
+            const int axis_n = column_axis ? grid.cols() : grid.rows();
+            // The free run beside one side, across every track the widget spans.
+            auto run = [&](bool far_side) {
+                int n = 0;
+                for (;;) {
+                    const int a = far_side ? origin + span + n : origin - 1 - n;
+                    if (a < 0 || a >= axis_n) {
+                        return n;
+                    }
+                    const bool free = column_axis ? grid.can_place(a, p.row, 1, p.rowspan)
+                                                  : grid.can_place(p.col, a, p.colspan, 1);
+                    if (!free) {
+                        return n;
+                    }
+                    ++n;
+                }
+            };
+            for (bool far_side : {false, true}) {
+                const int gap = run(far_side);
+                if (gap <= 0 || gap >= GridLayout::TRACKS_PER_CELL || span + gap > max_span) {
+                    continue;
+                }
+                // A span cut for this grid is drawn grown but never persisted (#1216).
+                int& want_span = column_axis ? p.want_colspan : p.want_rowspan;
+                int& want_origin = column_axis ? p.want_col : p.want_row;
+                const bool unreduced = span == want_span;
+                if (!unreduced && want_origin < 0) {
+                    want_origin = origin;
+                }
+                grid.remove(id);
+                if (!far_side) {
+                    origin -= gap;
+                }
+                span += gap;
+                grid.place({id, p.col, p.row, p.colspan, p.rowspan});
+                if (unreduced) {
+                    want_span = span;
+                }
+            }
+        }
+    }
+
     for (const auto& p : placed) {
         if (p.colspan != p.want_colspan || p.rowspan != p.want_rowspan) {
             spdlog::debug("[PanelWidgetManager] Widget '{}' placed at span {}x{} "
@@ -1397,7 +1516,7 @@ PanelWidgetManager::populate_widgets(const std::string& panel_id, lv_obj_t* cont
             }
         }
         if (default_live) {
-            widget_config.restamp_default_hash();
+            widget_config.restamp_default_hash(record_page);
         }
         // `evicted_position` is the other reason to save: a widget that lost its
         // cell this pass changed nothing about the widgets that WERE placed, so
@@ -1407,7 +1526,7 @@ PanelWidgetManager::populate_widgets(const std::string& panel_id, lv_obj_t* cont
             widget_config.save();
         }
     } else if (default_live) {
-        widget_config.restamp_default_hash();
+        widget_config.restamp_default_hash(record_page);
     }
 
     // Row track count comes from the grid, exactly like the column count. The
@@ -1473,7 +1592,7 @@ PanelWidgetManager::populate_widgets(const std::string& panel_id, lv_obj_t* cont
 
         std::vector<CardFootprint> footprints;
         for (const auto& entry : widget_config.page_entries(page_index)) {
-            if (!entry.is_placed()) {
+            if (!entry.is_placed() || entry_hidden_when_native(entry)) {
                 continue;
             }
             // Prefer where the widget actually landed; fall back to the authored
@@ -1507,13 +1626,11 @@ PanelWidgetManager::populate_widgets(const std::string& panel_id, lv_obj_t* cont
                                             grid.cols(), grid.rows(), card_col_step, card_row_step);
 
             // Whether a widget wants the shared card is a property of the
-            // widget, not of its size — `merges_into_card` in the registry. It
-            // used to be inferred from "is this exactly one cell", which
-            // conflated wanting a card with being small and was wrong both
-            // ways: a 2x1 fan_stack paints nothing of its own and got no
-            // background, while a one-cell ams brings its own and got two.
+            // widget, not of its size — `merges_into_card` in the registry. Size
+            // does not decide it: a 2x1 fan_stack paints nothing of its own and
+            // needs the background, while a one-cell ams brings its own.
             //
-            // Geometry no longer has a say. In tracks a widget's footprint is
+            // Geometry has no say. In tracks a widget's footprint is
             // exact whatever its size or alignment, so the flag alone decides:
             // a widget that opts out blocks merges through the tracks it
             // touches and is on its own for a background.
@@ -1522,7 +1639,8 @@ PanelWidgetManager::populate_widgets(const std::string& panel_id, lv_obj_t* cont
                                   def && def->merges_into_card});
         }
 
-        for (const CardRect& card : card_background_rects(footprints)) {
+        for (const CardRect& card :
+             card_background_rects(footprints, active_theme().properties.card_style)) {
             create_card_background(container, card, metrics);
         }
     }
@@ -1907,7 +2025,8 @@ bool PanelWidgetManager::relayout_tiles_impl(const std::string& panel_id, lv_obj
                 {c.col, c.row, c.colspan, c.rowspan, def && def->merges_into_card});
         }
     }
-    std::vector<CardRect> wanted = card_background_rects(footprints);
+    std::vector<CardRect> wanted =
+        card_background_rects(footprints, active_theme().properties.card_style);
     for (lv_obj_t* card : cards) {
         const CardRect have{lv_obj_get_style_grid_cell_column_pos(card, LV_PART_MAIN),
                             lv_obj_get_style_grid_cell_row_pos(card, LV_PART_MAIN),
@@ -1938,7 +2057,7 @@ std::vector<std::string> PanelWidgetManager::compute_visible_widget_ids(const st
     std::vector<std::string> ids;
 
     for (const auto& entry : widget_config.page_entries(page_index)) {
-        if (!entry.enabled) {
+        if (!entry.enabled || entry_hidden_when_native(entry)) {
             continue;
         }
         // Include gate status in the ID so rebuild detects gated→ungated transitions
@@ -1975,9 +2094,6 @@ SubjectLifetime gate_subject_lifetime(const char* name) {
     }
     if (std::strcmp(name, "led_controllable") == 0 || std::strcmp(name, "led_has_devices") == 0) {
         return led::LedController::instance().get_subjects_lifetime();
-    }
-    if (std::strcmp(name, "platform_host_power_supported") == 0) {
-        return get_app_globals_subjects_lifetime();
     }
     if (std::strcmp(name, "power_device_count") == 0 ||
         std::strcmp(name, "printer_has_chamber") == 0 ||
@@ -2073,6 +2189,8 @@ void PanelWidgetManager::setup_gate_observers(const std::string& panel_id,
     const Config* cfg = Config::get_instance();
     const std::vector<std::string> gate_names = gate_subject_names(
         *PanelWidgetConfig::load_preset_overlay(cfg ? cfg->get_preset() : std::string{}));
+    if (layout_readiness() == LayoutReadiness::Ready)
+        PanelWidgetConfig::release_cached_tables();
 
     for (const std::string& name_str : gate_names) {
         const char* name = name_str.c_str();
@@ -2219,10 +2337,7 @@ void PanelWidgetManager::clear_all_panel_configs() {
     // PREVIOUS printer's /printers/<id>/panel_widgets/<panel> path. Mark each
     // dirty so the next load() re-reads from the now-current Config::df() path
     // (the #804 load() guard otherwise serves the stale layout indefinitely).
-    for (auto& [panel_id, config] : panel_configs_) {
-        (void)panel_id;
-        config.mark_printer_changed();
-    }
+    mark_cached_panel_widget_configs_printer_changed();
     // Drop the per-page widget-list cache wholesale — it keys on "panel:page" and
     // describes the old printer's resolved widget list. Grid descriptors stay
     // put: they are keyed by container, so grids laid out for the previous
@@ -2259,135 +2374,7 @@ void PanelWidgetManager::on_container_delete(lv_event_t* e) {
 }
 
 PanelWidgetConfig& PanelWidgetManager::get_widget_config(const std::string& panel_id) {
-    // Per-panel config instances cached by panel ID in panel_configs_.
-    // Main-thread only — no synchronization on the map.
-    auto it = panel_configs_.find(panel_id);
-    if (it == panel_configs_.end()) {
-        it = panel_configs_.emplace(panel_id, PanelWidgetConfig(panel_id, *Config::get_instance()))
-                 .first;
-    }
-    // load() is a no-op if already loaded. Callers that bypass the setters must
-    // call notify_config_changed() → mark_dirty() (or clear_all_panel_configs()
-    // on a printer switch) to trigger a reload. Previously this unconditionally
-    // reloaded on every access, churning pages_ many times per panel populate
-    // and leaving outer frames exposed to invalidated references (#804).
-    it->second.load();
-    return it->second;
-}
-
-// -- PanelWidget base class --
-
-PanelWidget::~PanelWidget() {
-    unbind_root();
-    // The tile tree can outlive this widget: the manager drops non-reused
-    // instances after a rebuild, and app shutdown destroys panels before
-    // lv_deinit(). Uninstall the delete hook while the object is still valid,
-    // or the tree's eventual teardown would call on_root_deleted_event() on
-    // freed memory. A null delete_hook_root_ means the tree already died (the
-    // hook fired) or detach() removed it — nothing left to uninstall.
-    uninstall_delete_hook();
-}
-
-void PanelWidget::attach_tile(lv_obj_t* root, lv_obj_t* parent_screen) {
-    bind_root(root);
-    attach(root, parent_screen);
-}
-
-void PanelWidget::detach_tile() {
-    detach();
-    unbind_root();
-}
-
-void PanelWidget::bind_root(lv_obj_t* obj) {
-    unbind_root();
-    if (!obj) {
-        return;
-    }
-    root_ = obj;
-    lv_obj_set_user_data(obj, this);
-    // DECLARATIVE_OK: LV_EVENT_DELETE cleanup has no declarative equivalent.
-    lv_obj_add_event_cb(obj, on_bound_root_deleted, LV_EVENT_DELETE, this);
-}
-
-void PanelWidget::unbind_root() {
-    if (!root_ || !lv_is_initialized()) {
-        root_ = nullptr;
-        return;
-    }
-    lv_obj_remove_event_cb_with_user_data(root_, on_bound_root_deleted, this);
-    if (lv_obj_get_user_data(root_) == this) {
-        lv_obj_set_user_data(root_, nullptr);
-    }
-    root_ = nullptr;
-}
-
-// A raw lv_obj_delete() of the tree gives the widget no detach(); the root
-// pointer must not outlive it.
-void PanelWidget::on_bound_root_deleted(lv_event_t* e) {
-    auto* self = static_cast<PanelWidget*>(lv_event_get_user_data(e));
-    if (self && lv_event_get_current_target(e) == self->root_) {
-        self->root_ = nullptr;
-    }
-}
-
-void PanelWidget::record_interaction() {
-    TelemetryManager::instance().notify_widget_interaction(id());
-}
-
-void PanelWidget::install_delete_hook(lv_obj_t* root) {
-    if (!root || delete_hook_root_ == root) {
-        return;
-    }
-    // A recycled instance may still hold the hook on the tree it was detached
-    // (or re-attached away) from. Take it off there before hooking the new
-    // root, or that tree's late deletion would fire into this widget while its
-    // pointers name the successor.
-    uninstall_delete_hook();
-
-    // The home panel owns this tree; a raw lv_obj_delete() gives the widget no
-    // other notice, and the queued observer handlers would run against the
-    // freed child pointers on the next drain.
-    // DECLARATIVE_OK: LV_EVENT_DELETE cleanup has no declarative equivalent.
-    lv_obj_add_event_cb(root, on_root_deleted_event, LV_EVENT_DELETE, this);
-    delete_hook_root_ = root;
-}
-
-void PanelWidget::uninstall_delete_hook() {
-    if (delete_hook_root_ && lv_is_initialized()) {
-        lv_obj_remove_event_cb_with_user_data(delete_hook_root_, on_root_deleted_event, this);
-    }
-    delete_hook_root_ = nullptr;
-}
-
-void PanelWidget::on_root_deleted_event(lv_event_t* e) {
-    auto* self = static_cast<PanelWidget*>(lv_event_get_user_data(e));
-    if (!self) {
-        return;
-    }
-    auto* dying = static_cast<lv_obj_t*>(lv_event_get_current_target(e));
-
-    // Only the tree the hook was installed for matters. install_delete_hook()
-    // moves the hook at attach() time, but a tree condemned without a detach
-    // (or any future path that swaps roots without going through attach) can
-    // still land its late delete event here while the successor's pointers are
-    // live — clearing those would blank a live tree. Same staleness skip as
-    // PowerPanel's and PrintStatusPanel's hooks.
-    if (dying != self->delete_hook_root_) {
-        return;
-    }
-
-    self->delete_hook_root_ = nullptr;
-    self->on_hooked_root_deleted();
-}
-
-void PanelWidget::save_widget_config(const nlohmann::json& config) {
-    if (panel_id_.empty()) {
-        spdlog::warn("[PanelWidget] save_widget_config called with no panel_id set for '{}'", id());
-        return;
-    }
-    auto& mgr = PanelWidgetManager::instance();
-    mgr.get_widget_config(panel_id_).set_widget_config(id(), config);
-    mgr.note_widget_config_saved();
+    return cached_panel_widget_config(panel_id);
 }
 
 } // namespace helix

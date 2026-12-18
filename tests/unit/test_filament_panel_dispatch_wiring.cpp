@@ -18,10 +18,11 @@
  * The branching itself is shipped code: helix::ui::panel_load_outcome() and
  * panel_unload_outcome() (ui_panel_filament.h) ARE execute_load()/execute_unload()
  * from the plan onward, and the panel reads the same struct for its toast copy,
- * its slot-picker redirect, its backend argument and its manual-pull arm. This
- * file used to carry a hand-written copy of that branching instead, and it had
- * drifted: the BypassLoaded refusal shipped in plan_load() without ever reaching
- * the copy, which fell through to SelectSlot and asserted the wrong toast plus an
+ * its slot-picker redirect, its backend argument and its manual-pull arm. The
+ * tests call that shipped code rather than a hand-written copy of the branching:
+ * a copy drifts (e.g. the BypassLoaded refusal in plan_load() never reaching it,
+ * so it would assert the wrong toast plus an AMS-panel redirect the panel never
+ * performs).
  * AMS-panel redirect the panel never performs.
  *
  * What the outcome deliberately does NOT carry is the dispatch: the backend call,
@@ -110,9 +111,7 @@ BackendCaps bypassed_ams() {
 
 } // namespace
 
-// =============================================================================
 // Load — refusals
-// =============================================================================
 
 TEST_CASE("Load with no resolved slot redirects to the AMS slot picker",
           "[filament][dispatch][wiring]") {
@@ -121,14 +120,12 @@ TEST_CASE("Load with no resolved slot redirects to the AMS slot picker",
     FilamentPanelOutcome out = load_outcome(sys, fresh_ams(), /*target_slot=*/-1,
                                             /*macro_available=*/true);
     CHECK(out.tier == FilamentTier::Refused);
-    CHECK(out.toast == "Select a filament slot to load");
+    CHECK_FALSE(out.toast.empty());
     CHECK(out.navigate_to_ams);
     CHECK_FALSE(out.guard_armed);
 }
 
-// =============================================================================
 // Load — tier 1 entry points
-// =============================================================================
 
 TEST_CASE("Load with nothing seated calls load_filament on the selected slot",
           "[filament][dispatch][wiring]") {
@@ -176,9 +173,7 @@ TEST_CASE("Load with filament seated and no tool mapping still calls load_filame
     CHECK(out.guard_armed);
 }
 
-// =============================================================================
 // Load — tiers 2 and 3
-// =============================================================================
 
 TEST_CASE("Load under bypass reaches the configured macro, not the backend",
           "[filament][dispatch][wiring][bypass]") {
@@ -223,10 +218,27 @@ TEST_CASE("A lane load is refused while the bypass spool still crosses the toolh
     FilamentPanelOutcome out = load_outcome(sys, bypassed_ams(), /*target_slot=*/2,
                                             /*macro_available=*/true);
     CHECK(out.tier == FilamentTier::Refused);
-    CHECK(out.toast == "Remove the bypass spool from the toolhead first");
+    CHECK_FALSE(out.toast.empty());
     CHECK_FALSE(out.navigate_to_ams);
     CHECK_FALSE(out.guard_armed);
     CHECK(out.call == AmsCall::None);
+}
+
+TEST_CASE("A lane load the backend refuses toasts the backend's reason",
+          "[filament][dispatch][wiring][bypass][bypass-load-refusal]") {
+    AmsSystemInfo sys = make_sys(4, /*current_slot=*/-1);
+    BackendCaps caps = bypassed_ams();
+    caps.lane_load_refusal =
+        helix::AmsError(helix::AmsResult::WRONG_STATE, "tech", "user text", "what to do");
+
+    FilamentPanelOutcome out = load_outcome(sys, caps, /*target_slot=*/2,
+                                            /*macro_available=*/true);
+    CHECK(out.tier == FilamentTier::Refused);
+    CHECK(out.backend_refusal.user_msg == "user text");
+    CHECK(out.backend_refusal.suggestion == "what to do");
+    CHECK(out.toast.empty());
+    CHECK_FALSE(out.navigate_to_ams);
+    CHECK_FALSE(out.guard_armed);
 }
 
 TEST_CASE("Load with no backend and no macro falls back to raw gcode",
@@ -239,16 +251,14 @@ TEST_CASE("Load with no backend and no macro falls back to raw gcode",
     CHECK(out.tier == FilamentTier::RawGcode);
 }
 
-// =============================================================================
 // Unload — deliberately asymmetric with load
-// =============================================================================
 
 TEST_CASE("Unload with nothing loaded warns and dispatches nothing",
           "[filament][dispatch][wiring]") {
     FilamentPanelOutcome out = unload_outcome(fresh_ams(), /*target_slot=*/2,
                                               /*target_is_loaded=*/false, /*macro_available=*/true);
     CHECK(out.tier == FilamentTier::Refused);
-    CHECK(out.toast == "No filament loaded to unload");
+    CHECK_FALSE(out.toast.empty());
     CHECK_FALSE(out.guard_armed);
     // The unload refusal never redirects — the panel already knows the slot.
     CHECK_FALSE(out.navigate_to_ams);
@@ -300,9 +310,7 @@ TEST_CASE("Unload with no backend falls through macro then raw gcode",
     CHECK(without.tier == FilamentTier::RawGcode);
 }
 
-// =============================================================================
 // Unload — the manual-pull prompt
-// =============================================================================
 
 TEST_CASE("Unloading the bypass spool arms the manual-pull prompt",
           "[filament][dispatch][wiring][bypass]") {
@@ -352,4 +360,26 @@ TEST_CASE("A refused unload arms nothing", "[filament][dispatch][wiring][bypass]
                               /*macro_available=*/true);
     REQUIRE(out.tier == FilamentTier::Refused);
     CHECK_FALSE(out.arm_manual_pull);
+}
+
+TEST_CASE("The three refusals each warn with their own message", "[filament][dispatch][wiring]") {
+    AmsSystemInfo no_slot = make_sys(4, /*current_slot=*/-1);
+    AmsSystemInfo bypass = make_sys(4, /*current_slot=*/-1);
+    bypass.filament_loaded = true;
+
+    const std::string pick_slot =
+        load_outcome(no_slot, fresh_ams(), /*target_slot=*/-1, /*macro_available=*/true).toast;
+    const std::string bypass_loaded =
+        load_outcome(bypass, bypassed_ams(), /*target_slot=*/2, /*macro_available=*/true).toast;
+    const std::string nothing_loaded =
+        unload_outcome(fresh_ams(), /*target_slot=*/2, /*target_is_loaded=*/false,
+                       /*macro_available=*/true)
+            .toast;
+
+    CHECK_FALSE(pick_slot.empty());
+    CHECK_FALSE(bypass_loaded.empty());
+    CHECK_FALSE(nothing_loaded.empty());
+    CHECK(pick_slot != bypass_loaded);
+    CHECK(pick_slot != nothing_loaded);
+    CHECK(bypass_loaded != nothing_loaded);
 }

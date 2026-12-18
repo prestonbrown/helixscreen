@@ -53,10 +53,173 @@ export interface PointKind {
 
 export const MAX_SLOT = 20;
 
-// Mirrors src/system/install_provenance.cpp; "unknown" is what the client sends
+// Mirrors src/update/install_provenance.cpp; "unknown" is what the client sends
 // for a missing marker.
 const INSTALL_SOURCES = ["helix-installer", "kiauh", "helper-script", "curl", "other", "unknown"];
 const HOST_MODS = ["forge_x", "zmod", "klipper_mod", "cosmos", "paxx", "simple_af", "rinkhals", "none"];
+// Mirrors src/diagnostics/telemetry_manager.cpp#gcode_render_mode_name.
+const GCODE_RENDER_MODES = ["auto", "3d", "2d", "thumbnail"];
+// Mirrors src/diagnostics/telemetry_outcomes.cpp#failure_class_name.
+const FAILURE_CLASSES = [
+  "none",
+  "thermal_runaway",
+  "heater",
+  "mcu_shutdown",
+  "emergency_stop",
+  "driver",
+  "homing_probe",
+  "move",
+  "accelerometer",
+  "config",
+  "gcode_error",
+  "runout",
+  "filament_system",
+  "timeout",
+  "klippy_shutdown",
+  "other",
+  "unknown",
+];
+const CANCEL_ORIGINS = ["in_app", "external"];
+
+/** helix::alerts::Alert keys in order (HELIX_ALERT_IDS, include/system/alert_outcomes.h). */
+export const ALERT_IDS = [
+  "door_open_before_print",
+  "no_timelapse_frames",
+  "file_does_not_fit",
+  "color_mismatch",
+  "empty_slot_block",
+  "filament_runout",
+  "spaghetti_detected",
+  "print_complete",
+  "update_available",
+  "klippy_shutdown",
+  "chamber_stall",
+];
+
+/** Webcam services the client names (kServiceUnits, src/api/webcam_service_health.cpp), plus "other". */
+export const CAMERA_SERVICES = [
+  "mjpegstreamer",
+  "mjpegstreameradaptive",
+  "ustreamer",
+  "camerastreamer",
+  "uv4lmjpeg",
+  "webrtccamerastreamer",
+  "webrtcgo2rtc",
+  "webrtcmediamtx",
+  "hlsstream",
+  "other",
+];
+
+/** helix::UiBreakpoint names in order (kBreakpointNames, include/core/breakpoint.h). */
+export const UI_BREAKPOINTS = ["micro", "tiny", "small", "medium", "large", "xlarge", "xxlarge"];
+/** Distance ranges a touch miss is reported under (kMissBuckets, include/system/tap_telemetry_keys.h). */
+export const MISS_BUCKETS = ["0-8", "8-24", "24-48", "48+", "none"];
+
+/** helix::wizard::StepId in order, as telemetry_key() names them (include/wizard_step.h). */
+export const WIZARD_STEPS = [
+  "touch_calibration",
+  "language",
+  "appearance",
+  "screen_power",
+  "wifi",
+  "connection",
+  "printer_identify",
+  "heater_select",
+  "fan_select",
+  "ams_identify",
+  "led_select",
+  "filament_sensor",
+  "preferences",
+  "summary",
+  "telemetry",
+  "calibration",
+];
+// Mirrors the telemetry_slug column of kAmsTypeTraits (include/ams_types.h).
+const AMS_TYPE_SLUGS = [
+  "unknown",
+  "happy_hare",
+  "afc",
+  "ace",
+  "tool_changer",
+  "ifs",
+  "cfs",
+  "snapmaker",
+  "qidi_box",
+  "openams",
+  "indx",
+  "lane_status",
+];
+// Mirror src/diagnostics/telemetry_outcomes.cpp: filament_op_name, filament_op_outcome_name,
+// filament_op_error_name; the buckets mirror TelemetryManager::bucket_short_duration.
+const FILAMENT_OPS = ["load", "unload", "tool_change"];
+const FILAMENT_OP_OUTCOMES = ["success", "failed", "aborted"];
+const FILAMENT_OP_ERRORS = ["none", "sensor_timeout", "jam", "hub", "toolhead_sensor", "backend_error", "other"];
+// Mirrors the step ids of src/printer/calibration_catalog.cpp.
+const CALIBRATION_TYPES = [
+  "belt_tension",
+  "cutter",
+  "z_offset",
+  "heaters",
+  "bed_mesh",
+  "input_shaper",
+  "pressure_advance",
+  "belt_compare",
+  "bed_screws",
+  "tool_offsets",
+  "vertical_artifact",
+  "pa_tuning",
+  "vibration_check",
+];
+const CALIBRATION_OUTCOMES = ["completed", "aborted", "failed"];
+// Mirrors HELIX_USAGE_ACTIONS in include/system/usage_actions.h (contract test).
+export const USAGE_ACTIONS = [
+  "coach_run_started",
+  "coach_result_shown",
+  "coach_result_saved",
+  "pa_tower_started",
+  "belt_tension_compared",
+  "calibration_run_started",
+  "dryer_started_ams",
+  "dryer_started_chamber",
+  "dryer_started_bed",
+  "spool_tag_paired",
+  "spool_label_printed",
+  "spool_label_failed",
+  "filament_mapping_confirmed",
+  "filament_purge",
+  "filament_load_ui",
+  "filament_unload_ui",
+  "slot_edit_saved",
+  "home_layout_edited",
+  "plr_recovery_offered",
+  "plr_recovery_resumed",
+  "plr_recovery_guided_started",
+  "plr_recovery_guided_resumed",
+  "plr_recovery_discarded",
+  "printer_switched",
+  "reprint_from_status",
+  "reprint_from_history",
+  "job_queue_added",
+  "job_queue_started",
+  "exclude_object_during_print",
+  "exclude_object_before_start",
+  "timelapse_played",
+  "macro_run_panel",
+  "macro_run_home",
+  "console_command_sent",
+  "host_terminal_session",
+  "theme_saved",
+  "helix_plugin_installed",
+  "web_setup_layout_applied",
+  "web_setup_settings_applied",
+  "web_setup_materials_applied",
+  "web_setup_theme_saved",
+  "web_setup_zoffset_applied",
+  "web_setup_devices_applied",
+  "web_setup_leds_applied",
+  "web_setup_labels_applied",
+];
+const SHORT_DURATION_BUCKETS = ["<10s", "10-30s", "30-60s", "1-2min", "2-5min", "5-15min", "15-60min", "1hr+"];
 
 // ---------- Readers ----------
 
@@ -92,6 +255,23 @@ const allowlisted = (read: Reader, allowed: readonly string[]): Reader =>
     read.fallback,
   );
 
+/** @p read when its value matches @p shape, else "other". */
+const shaped = (read: Reader, shape: RegExp): Reader =>
+  reads(
+    read.paths,
+    (e, item) => {
+      const v = read(e, item);
+      if (v === undefined || v === null || v === "") return undefined;
+      return shape.test(String(v)) ? v : "other";
+    },
+    read.fallback,
+  );
+
+/** A screen, dialog or control id from the client's ui_xml names. */
+const ID_SHAPE = /^[a-z0-9_]{1,48}$/;
+/** A crash frame: a hex offset from the binary's load base. */
+const CRASH_FRAME_SHAPE = /^0x[0-9a-f]{1,16}$/;
+
 const firstOf = (...readers: Reader[]): Reader =>
   reads(
     readers.flatMap((r) => r.paths),
@@ -107,11 +287,38 @@ const firstOf = (...readers: Reader[]): Reader =>
 
 const flat = (key: string): Reader => reads([key], (e) => e[key], true);
 
+/**
+ * A count or id where 0 is a real value, stored as value + 1 so that 0 means
+ * absent: the writer stores a missing double as 0. A negative value (the
+ * client's "none yet") is stored as absent too.
+ */
+const plusOne = (key: string): Reader =>
+  reads([key], (e) => {
+    const v = e[key];
+    return typeof v === "number" && v >= 0 ? v + 1 : undefined;
+  });
+
+/** A yes/no field stored as 2 for yes and 1 for no, so that 0 means absent. */
+const yesNoPlusOne = (key: string): Reader =>
+  reads([key], (e) => {
+    const v = e[key];
+    return typeof v === "boolean" ? (v ? 2 : 1) : undefined;
+  });
+
 /** `item[key]`, where the fan-out built the item from the client fields `paths`. */
 const fromItem = (key: string, ...paths: string[]): Reader =>
   reads(paths, (_e, item) => item?.[key]);
 
+/** fromItem stored as value + 1, as plusOne stores an event field. */
+const itemPlusOne = (key: string, ...paths: string[]): Reader =>
+  reads(paths, (_e, item) => {
+    const v = item?.[key];
+    return typeof v === "number" && v >= 0 ? v + 1 : undefined;
+  });
+
 const appVersion = nested("app", "version", "app_version", "version");
+// The hardware profile's detected model, which panel_usage carries for every usage kind.
+const usagePrinterModel = nested("printer", "detected_model", "printer_model");
 const appPlatform = nested("app", "platform", "app_platform", "platform");
 const appBoard = nested("app", "board", "app_board", "board");
 
@@ -255,6 +462,20 @@ const crashBacktraceDepth: Reader = reads(
   true,
 );
 
+type ProcessRow = { name?: unknown; rss_mb?: unknown };
+const processRows = (e: EventRecord): ProcessRow[] =>
+  Array.isArray(e.top_processes) ? (e.top_processes as ProcessRow[]) : [];
+
+const topProcesses: Reader = reads(["top_processes[].name", "top_processes[].rss_mb"], (e) => {
+  const rows = processRows(e);
+  return rows.length ? rows.map((p) => `${String(p.name ?? "")}:${Number(p.rss_mb ?? 0)}`).join(",") : undefined;
+});
+
+const topProcessRss: Reader = reads(["top_processes[].rss_mb"], (e) => {
+  const rows = processRows(e);
+  return rows.length ? Number(rows[0].rss_mb ?? 0) : undefined;
+});
+
 // ---------- Column constructors ----------
 
 const column = (type: FieldType, slot: number, field: string, read?: Reader): ColumnDef =>
@@ -265,6 +486,59 @@ const column = (type: FieldType, slot: number, field: string, read?: Reader): Co
 const blob = (slot: number, field: string, read?: Reader): ColumnDef => column("blob", slot, field, read);
 
 const dbl = (slot: number, field: string, read?: Reader): ColumnDef => column("double", slot, field, read);
+
+/**
+ * Ordered so the more specific wording wins ("held below warning threshold"
+ * before "below warning threshold"). The ids match the codes the client sends
+ * (src/diagnostics/memory_monitor.cpp#memory_pressure_cause_code), so a client that
+ * predates `reason_code` groups with one that sends it.
+ */
+const MEMORY_REASON_PATTERNS: readonly [RegExp, string][] = [
+  [/exceeds critical threshold/i, "rss_critical"],
+  [/exceeds warning threshold/i, "rss_warning"],
+  [/held below warning threshold/i, "sustained_low_available"],
+  [/below critical threshold/i, "available_critical"],
+  [/below warning threshold/i, "available_warning"],
+  [/growth .* exceeds threshold/i, "growth"],
+  [/held by hysteresis/i, "hysteresis"],
+  [/^no memory pressure/i, "none"],
+];
+
+/** The codes a client may send; anything else is derived from its text. */
+const MEMORY_REASON_CODES: ReadonlySet<string> = new Set([
+  ...MEMORY_REASON_PATTERNS.map(([, code]) => code),
+]);
+
+/**
+ * A memory_warning reason as a code with no measurements in it. The client's
+ * `reason_code` wins; otherwise a known wording maps to its code, and any
+ * other text becomes a snake_case slug of its words with the numbers dropped.
+ */
+export function memoryReasonCode(reasonCode: unknown, reason: unknown): string {
+  if (typeof reasonCode === "string" && MEMORY_REASON_CODES.has(reasonCode)) return reasonCode;
+  const text = typeof reason === "string" ? reason : "";
+  for (const [pattern, code] of MEMORY_REASON_PATTERNS) {
+    if (pattern.test(text)) return code;
+  }
+  return text
+    .replace(/[+-]?\d+(\.\d+)?/g, " ")
+    .toLowerCase()
+    .replace(/[^a-z]+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .slice(0, 64);
+}
+
+/**
+ * The reason code of a memory_warning row as Analytics Engine stored it. A row written before
+ * the codes were stored holds the client's text, which the same derivation reads; a stored
+ * code passes through.
+ */
+export function storedMemoryReason(stored: unknown): string {
+  const value = typeof stored === "string" ? stored : "";
+  return memoryReasonCode(value, value);
+}
+
+const memoryReason: Reader = reads(["reason_code", "reason"], (e) => memoryReasonCode(e.reason_code, e.reason));
 
 const device = blob(1, "device_id");
 const versionPlatform = [
@@ -309,6 +583,13 @@ const KINDS: PointKind[] = [
     blob(11, "app_board", appBoard),
     blob(13, "install_source", allowlisted(nested("app", "install_source"), INSTALL_SOURCES)),
     blob(14, "host_mod", allowlisted(nested("app", "host_mod"), HOST_MODS)),
+    // The 3D G-code preview's inputs, so a software-GL draw stall can be told
+    // from other hangs. gl_renderer is this launch's (absent until a GL context has existed), or
+    // the previous launch's when app.gl_identity_prior_run is set.
+    blob(15, "gl_renderer", nested("app", "gl_renderer")),
+    blob(16, "gl_software", triState(nested("app", "gl_software"))),
+    blob(17, "gcode_render_mode", allowlisted(nested("app", "gcode_render_mode"), GCODE_RENDER_MODES)),
+    blob(18, "gpu_3d_blocked", triState(nested("app", "gpu_3d_blocked"))),
     dbl(1, "ram_total_mb", nested("host", "ram_total_mb", "ram_total_mb")),
     dbl(2, "cpu_cores", nested("host", "cpu_cores", "cpu_cores")),
     dbl(3, "extruder_count", nested("printer", "extruder_count", "extruder_count")),
@@ -326,6 +607,64 @@ const KINDS: PointKind[] = [
     dbl(3, "bed_temp"),
     dbl(4, "filament_used_mm"),
     dbl(5, "phases_completed"),
+    // Why and where it ended (#2166); empty on clients too old to say.
+    blob(15, "cancel_origin", allowlisted(flat("cancel_origin"), CANCEL_ORIGINS)),
+    blob(16, "failure_class", allowlisted(flat("failure_class"), FAILURE_CLASSES)),
+    // 0 percent is a real reading, so stored + 1 (0 = absent).
+    dbl(9, "progress_pct", plusOne("progress_pct")),
+    // A cancel on the first layer: 2 yes, 1 no, 0 not a cancel or no layer info.
+    dbl(10, "cancelled_first_layer", yesNoPlusOne("cancelled_first_layer")),
+    // Days since the last run, capped at 31 (31 also means never); stored + 1.
+    dbl(11, "days_since_coach", plusOne("days_since_coach")),
+    dbl(12, "days_since_pa_tower", plusOne("days_since_pa_tower")),
+    dbl(13, "days_since_calibration", plusOne("days_since_calibration")),
+  ]),
+
+  // One point per load, unload or tool change (#2167).
+  kind("filament_op", [
+    device,
+    ...versionPlatform,
+    blob(4, "backend", allowlisted(flat("backend"), AMS_TYPE_SLUGS)),
+    blob(5, "op", allowlisted(flat("op"), FILAMENT_OPS)),
+    blob(6, "outcome", allowlisted(flat("outcome"), FILAMENT_OP_OUTCOMES)),
+    blob(7, "error_class", allowlisted(flat("error_class"), FILAMENT_OP_ERRORS)),
+    blob(8, "duration_bucket", allowlisted(flat("duration_bucket"), SHORT_DURATION_BUCKETS)),
+    blob(13, "app_board", appBoard),
+    dbl(1, "during_print"),
+    // Operations this row counts: pooled successes and repeated failures arrive as one row.
+    dbl(2, "count"),
+  ]),
+
+  // One point per guided calibration step that ran (#2168).
+  kind("calibration_outcome", [
+    device,
+    ...versionPlatform,
+    blob(4, "type", allowlisted(flat("type"), CALIBRATION_TYPES)),
+    blob(5, "outcome", allowlisted(flat("outcome"), CALIBRATION_OUTCOMES)),
+    blob(6, "failure_class", allowlisted(flat("failure_class"), FAILURE_CLASSES)),
+    blob(7, "duration_bucket", allowlisted(flat("duration_bucket"), SHORT_DURATION_BUCKETS)),
+    blob(13, "app_board", appBoard),
+  ]),
+
+  // One point per full setup wizard run, sent once the user has opted in.
+  kind("wizard_run", [
+    device,
+    ...versionPlatform,
+    blob(4, "furthest_step", allowlisted(flat("furthest_step"), WIZARD_STEPS)),
+    // Empty for a finished run.
+    blob(5, "abandoned_step", allowlisted(flat("abandoned_step"), WIZARD_STEPS)),
+    blob(13, "app_board", appBoard),
+    dbl(1, "duration_sec"),
+    dbl(2, "completed"),
+    dbl(3, "attempt"),
+  ]),
+
+  // Written by the worker itself (src/flood_cap.ts), never by a client event: one device's
+  // error events dropped over the daily cap, as the day's tally is purged.
+  kind("error_flood", [
+    device,
+    blob(2, "day"),
+    dbl(1, "dropped"),
   ]),
 
   kind("crash", [
@@ -337,6 +676,8 @@ const KINDS: PointKind[] = [
     blob(6, "fault_code_name"),
     blob(7, "fault_addr"),
     blob(8, "app_board", appBoard),
+    // The first in-binary backtrace frame's offset from load_base; "" when none.
+    blob(9, "crash_frame", shaped(flat("crash_frame"), CRASH_FRAME_SHAPE)),
     dbl(1, "uptime_sec"),
     dbl(2, "signal", firstOf(flat("signal"), flat("signal_number"))),
     dbl(3, "backtrace_depth", crashBacktraceDepth),
@@ -378,13 +719,21 @@ const KINDS: PointKind[] = [
     dbl(3, "vm_size_kb"),
     dbl(4, "vm_peak_kb"),
     dbl(5, "vm_hwm_kb"),
+    // Host memory the whole system had free; stored + 1 (0 = absent) because 0 MB is a real reading.
+    // Older hang events carry no memory of their own, so the loop reads this series to tell
+    // a host out of memory from an app that blocked.
+    dbl(6, "system_available_mb", plusOne("system_available_mb")),
+    // What the printer was doing: the client's PrintJobState int (0 standby .. 5 error), stored + 1
+    // (0 = absent: a client too old to send it, or -1 unset) so a query keeps 0 as a real state.
+    dbl(7, "print_state", plusOne("print_state")),
   ]),
 
   kind("memory_warning", [
     device,
     ...versionPlatform,
     blob(4, "level"),
-    blob(5, "reason"),
+    // A code, not the client's text: the text carries the measurements, which have their own columns.
+    blob(5, "reason", memoryReason),
     dbl(1, "uptime_sec"),
     dbl(2, "rss_kb"),
     dbl(3, "vm_size_kb"),
@@ -393,6 +742,9 @@ const KINDS: PointKind[] = [
     dbl(6, "private_dirty_kb"),
     dbl(7, "pss_kb"),
     dbl(8, "system_total_mb"),
+    // Who holds the memory, at warning and critical: "name:MB" joined by commas, largest first.
+    blob(13, "top_processes", topProcesses),
+    dbl(9, "top_process_rss_mb", topProcessRss),
   ]),
 
   kind("hardware_profile", [
@@ -450,7 +802,7 @@ const KINDS: PointKind[] = [
   kind("widget_placement", [
     device,
     ...versionPlatform,
-    blob(4, "widget_id", fromItem("widget_id", "home_widgets[]")),
+    blob(4, "widget_id", shaped(fromItem("widget_id", "home_widgets[]"), ID_SHAPE)),
     dbl(1, "count", fromItem("count", "home_widgets[]")),
   ]),
 
@@ -458,19 +810,31 @@ const KINDS: PointKind[] = [
   kind("panel_usage", [
     device,
     ...versionPlatform,
-    blob(4, "panel_name", fromItem("panel_name", "panel_time_sec.*", "panel_visits.*", "panel_name")),
+    blob(
+      4,
+      "panel_name",
+      shaped(fromItem("panel_name", "panel_time_sec.*", "panel_visits.*", "panel_active_sec.*", "panel_name"), ID_SHAPE),
+    ),
     ...deltaColumns,
+    blob(15, "printer_model", usagePrinterModel),
     dbl(1, "session_duration_sec"),
     dbl(2, "time_sec", fromItem("time_sec", "panel_time_sec.*", "time_sec")),
     dbl(3, "visits", fromItem("visits", "panel_visits.*", "visits")),
     dbl(4, "overlay_open_count"),
+    // Seconds the panel showed with nothing on top and the display awake.
+    dbl(11, "active_sec", fromItem("active_sec", "panel_active_sec.*")),
+    // The window's idle seconds (dimmed, asleep, screensaver): one value per event, on every row.
+    dbl(12, "screen_idle_sec"),
+    // The window's short taps on the screen, for a touch-miss rate: one value per event, on every row.
+    dbl(13, "tap_count"),
   ]),
 
   kind("widget_interaction", [
     device,
     ...versionPlatform,
-    blob(4, "widget_id", fromItem("widget_id", "widget_interactions.*")),
+    blob(4, "widget_id", shaped(fromItem("widget_id", "widget_interactions.*"), ID_SHAPE)),
     ...deltaColumns,
+    blob(15, "printer_model", usagePrinterModel),
     dbl(1, "session_duration_sec"),
     dbl(2, "count", fromItem("count", "widget_interactions.*")),
   ]),
@@ -478,10 +842,104 @@ const KINDS: PointKind[] = [
   kind("overlay_visit", [
     device,
     ...versionPlatform,
-    blob(4, "overlay_name", fromItem("overlay_name", "overlay_visits.*")),
+    blob(4, "overlay_name", shaped(fromItem("overlay_name", "overlay_visits.*", "overlay_time_sec.*", "overlay_bounces.*"), ID_SHAPE)),
     ...deltaColumns,
+    blob(15, "printer_model", usagePrinterModel),
     dbl(1, "session_duration_sec"),
     dbl(2, "count", fromItem("count", "overlay_visits.*")),
+    // Seconds the overlay was on top with the display awake.
+    dbl(11, "time_sec", fromItem("time_sec", "overlay_time_sec.*")),
+    // Closes the user made (back button or backdrop) within 3 s of the open.
+    dbl(12, "bounces", fromItem("bounces", "overlay_bounces.*")),
+  ]),
+
+  // One point per modal dialog opened in the window.
+  kind("modal_open", [
+    device,
+    ...versionPlatform,
+    blob(4, "modal_name", shaped(fromItem("modal_name", "modal_opens.*", "modal_bounces.*"), ID_SHAPE)),
+    ...deltaColumns,
+    blob(15, "printer_model", usagePrinterModel),
+    dbl(1, "session_duration_sec"),
+    dbl(2, "count", fromItem("count", "modal_opens.*")),
+    // Backdrop taps or ESC within 3 s of the open.
+    dbl(11, "bounces", fromItem("bounces", "modal_bounces.*")),
+  ]),
+
+  // One point per greyed-out control tapped in the window, keyed "<screen>:<control>".
+  kind("disabled_tap", [
+    device,
+    ...versionPlatform,
+    blob(4, "screen", shaped(fromItem("screen", "disabled_taps.*"), ID_SHAPE)),
+    blob(5, "control", shaped(fromItem("control", "disabled_taps.*"), ID_SHAPE)),
+    ...deltaColumns,
+    blob(15, "printer_model", usagePrinterModel),
+    dbl(1, "session_duration_sec"),
+    dbl(2, "count", fromItem("count", "disabled_taps.*")),
+  ]),
+
+  // One point per screen size, scale and miss distance with taps on nothing tappable.
+  kind("touch_miss", [
+    device,
+    ...versionPlatform,
+    blob(4, "breakpoint", allowlisted(fromItem("breakpoint", "touch_misses.*"), UI_BREAKPOINTS)),
+    blob(5, "ui_scale", shaped(fromItem("ui_scale", "touch_misses.*"), /^(auto|[0-9]{1,3})$/)),
+    blob(6, "distance_bucket", allowlisted(fromItem("distance_bucket", "touch_misses.*"), MISS_BUCKETS)),
+    ...deltaColumns,
+    blob(15, "printer_model", usagePrinterModel),
+    dbl(1, "session_duration_sec"),
+    dbl(2, "count", fromItem("count", "touch_misses.*")),
+  ]),
+
+  // One point per alert from the fixed list seen in the window, with what closed it.
+  kind("alert_outcome", [
+    device,
+    ...versionPlatform,
+    blob(4, "alert_id", allowlisted(fromItem("alert_id", "alert_outcomes.*"), ALERT_IDS)),
+    ...deltaColumns,
+    blob(15, "printer_model", usagePrinterModel),
+    dbl(1, "session_duration_sec"),
+    dbl(2, "shown", fromItem("shown", "alert_outcomes.*")),
+    // The primary or action button: went ahead with what the alert offered.
+    dbl(3, "acted", fromItem("acted", "alert_outcomes.*")),
+    // The cancel button.
+    dbl(4, "declined", fromItem("declined", "alert_outcomes.*")),
+    // Backdrop tap or ESC.
+    dbl(5, "dismissed", fromItem("dismissed", "alert_outcomes.*")),
+  ]),
+
+  // One point per webcam service a camera view streamed from in the window.
+  kind("camera_stream", [
+    device,
+    ...versionPlatform,
+    blob(4, "service", allowlisted(fromItem("service", "camera_streams.*"), CAMERA_SERVICES)),
+    ...deltaColumns,
+    blob(15, "printer_model", usagePrinterModel),
+    dbl(1, "session_duration_sec"),
+    dbl(2, "starts", fromItem("starts", "camera_streams.*")),
+    // No first frame within 10 s, or an error before one.
+    dbl(3, "start_failures", fromItem("start_failures", "camera_streams.*")),
+    // Sessions by frame rate reached; a session under 2 s past its first frame has none.
+    dbl(4, "fps_lt1", fromItem("fps_lt1", "camera_streams.*")),
+    dbl(5, "fps_1_5", fromItem("fps_1_5", "camera_streams.*")),
+    dbl(6, "fps_5_10", fromItem("fps_5_10", "camera_streams.*")),
+    dbl(7, "fps_10_20", fromItem("fps_10_20", "camera_streams.*")),
+    dbl(8, "fps_20_plus", fromItem("fps_20_plus", "camera_streams.*")),
+    dbl(11, "fallback_sec", fromItem("fallback_sec", "camera_streams.*")),
+  ]),
+
+  // One point per feature action used in the window; the key comes from a fixed list.
+  kind("feature_action", [
+    device,
+    ...versionPlatform,
+    blob(4, "action", allowlisted(fromItem("action", "feature_actions.*"), USAGE_ACTIONS)),
+    ...deltaColumns,
+    blob(15, "printer_model", usagePrinterModel),
+    dbl(1, "session_duration_sec"),
+    dbl(2, "count", fromItem("count", "feature_actions.*")),
+    // Whole days from the device's first telemetry day to this key's first use,
+    // sent once per device; 0 when this window holds no first use.
+    dbl(11, "first_use_days", itemPlusOne("first_use_days", "feature_first_use_days.*")),
   ]),
 
   // One point per saver in the event's saver maps.
@@ -544,7 +1002,21 @@ const KINDS: PointKind[] = [
     blob(5, "code"),
     blob(6, "context"),
     blob(13, "app_board", appBoard),
+    // A main_loop_hang names the screen and the GL renderer; other errors leave these empty.
+    blob(14, "gl_renderer"),
+    blob(15, "gl_software", triState(flat("gl_software"))),
+    blob(16, "active_overlay"),
+    blob(17, "pressure_level"),
+    // A main_loop_hang names the main thread's scheduler state (one letter) and wait channel;
+    // other errors, and builds that send neither, leave these empty.
+    blob(18, "main_state"),
+    blob(19, "main_wchan"),
     dbl(1, "uptime_sec"),
+    // A main_loop_hang's doubles, each stored + 1 (0 = absent): panel 0 is
+    // Home, and 0 MB available or 0 major faults are real readings.
+    dbl(9, "active_panel", plusOne("active_panel")),
+    dbl(10, "mem_available_mb", plusOne("mem_available_mb")),
+    dbl(11, "major_faults", plusOne("major_faults")),
   ]),
 
   kind("performance_snapshot", [
@@ -560,6 +1032,9 @@ const KINDS: PointKind[] = [
     dbl(7, "worst_panel_p95_ms"),
     // No current client sends it; kept so stored rows stay readable.
     dbl(8, "task_handler_max_ms"),
+    // The renderer the session event usually misses: it is learned at the first 3D preview.
+    blob(13, "gl_renderer"),
+    blob(14, "gl_software", triState(flat("gl_software"))),
   ]),
 
   kind("feature_adoption", [
@@ -623,7 +1098,17 @@ export const EVENT_FANOUT: Record<string, string[]> = {
   memory_warning: ["memory_warning"],
   hardware_profile: ["hardware_profile"],
   settings_snapshot: ["settings_snapshot", "widget_placement"],
-  panel_usage: ["panel_usage", "widget_interaction", "overlay_visit"],
+  panel_usage: [
+    "panel_usage",
+    "widget_interaction",
+    "overlay_visit",
+    "modal_open",
+    "feature_action",
+    "disabled_tap",
+    "touch_miss",
+    "alert_outcome",
+    "camera_stream",
+  ],
   connection_stability: ["connection_stability"],
   screensaver_usage: ["screensaver_usage", "screensaver_level"],
   print_start_context: ["print_start_context"],
@@ -632,6 +1117,9 @@ export const EVENT_FANOUT: Record<string, string[]> = {
   feature_adoption: ["feature_adoption"],
   settings_changes: ["settings_change"],
   async_lifetime_skips: ["async_lifetime_skips"],
+  filament_op: ["filament_op"],
+  calibration_outcome: ["calibration_outcome"],
+  wizard_run: ["wizard_run"],
 };
 
 function mergeLists(...groups: Array<Record<string, string[]>>): Record<string, string[]> {
@@ -668,6 +1156,9 @@ export const R2_ONLY: Record<string, string[]> = mergeLists(
     performance_snapshot: ["boot_id", "schema_version", "app_board"],
     settings_changes: ["boot_id", "schema_version", "app_board"],
     async_lifetime_skips: ["boot_id", "schema_version", "app_board"],
+    filament_op: ["boot_id", "schema_version"],
+    calibration_outcome: ["boot_id", "schema_version"],
+    wizard_run: ["boot_id", "schema_version"],
   },
   // Update events store the two versions they move between, and app_platform;
   // app_version repeats one version and `platform` names the release's target.
@@ -743,6 +1234,21 @@ export const R2_ONLY: Record<string, string[]> = mergeLists(
       "plugins.helix_plugin_installed",
     ],
   },
+  // Hardware identity for GPU and board cohorts, queried from R2: the board and SoC from the
+  // device tree, the GPU kernel driver, and the GL driver tag, version and denylist verdict.
+  {
+    session: [
+      "host.board_model",
+      "host.soc",
+      "host.gpu_driver",
+      "app.gl_driver",
+      "app.gl_version",
+      "app.gpu_denylisted",
+      "app.gl_identity_prior_run",
+    ],
+    error_encountered: ["gl_driver", "gl_version", "gpu_denylisted"],
+    performance_snapshot: ["gl_driver", "gl_version", "gpu_denylisted"],
+  },
   // Process memory breakdown for one-off investigations; the kinds store the RSS and VM series.
   {
     memory_snapshot: [
@@ -753,12 +1259,32 @@ export const R2_ONLY: Record<string, string[]> = mergeLists(
       "shared_clean_kb",
       "pss_kb",
       "system_total_mb",
-      "system_available_mb",
       "malloc_arena_kb",
       "malloc_uordblks_kb",
       "malloc_fordblks_kb",
       "malloc_hblks",
       "malloc_hblkhd_kb",
+      // Candidate leak causes for #2215: link, Klipper and display state, fds, threads.
+      "conn_state",
+      "conn_state_sec",
+      "klippy_state",
+      "display_sleep",
+      "display_sleep_sec",
+      "fd_count",
+      "thread_count",
+      // What held the screen up and what the UI was running, for #2215.
+      "top_overlay",
+      "top_modal",
+      "lv_timer_count",
+      "lv_anim_count",
+      "frames_rendered",
+      "screensaver_active",
+      "awake_hold",
+      "job_holds_machine",
+      "awake_holds_lapsed",
+      "gcode_renderer_loaded",
+      "gcode_viewer_render_mode",
+      "gcode_watchdog_kicks",
     ],
     memory_warning: [
       "vm_hwm_kb",
@@ -773,7 +1299,18 @@ export const R2_ONLY: Record<string, string[]> = mergeLists(
     ],
   },
   // Crash forensics for symbolizing one crash; AE keeps the fields crashes are grouped and counted by.
-  { crash: ["backtrace", "memory_map", "fault_code", "reg_pc", "reg_sp", "reg_lr", "reg_bp"] },
+  {
+    crash: [
+      "backtrace",
+      "memory_map",
+      "fault_code",
+      "reg_pc",
+      "reg_sp",
+      "reg_lr",
+      "reg_bp",
+      "extra_registers",
+    ],
+  },
   // Per-panel frame breakdown; the kind stores the worst panel and its p95.
   { performance_snapshot: ["panels"] },
   // Per-tag skip counts; the kind stores the window totals.

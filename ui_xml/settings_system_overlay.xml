@@ -2,13 +2,13 @@
 <!-- Copyright (C) 2025-2026 356C LLC -->
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- System Settings Overlay -->
-<!-- Security, performance, telemetry, log level, restart, factory reset -->
+<!-- Security, performance, telemetry, log level, restart, factory reset, restore stock screen -->
 <component>
   <view name="settings_system_overlay" extends="overlay_panel" title="System" bg_color="#screen_bg">
     <!-- Content Area - no padding, rows handle their own -->
-    <lv_obj name="overlay_content"
-            width="100%" flex_grow="1" style_pad_top="0" style_pad_left="0" style_pad_right="0"
-            style_pad_bottom="#space_lg" scrollable="true" flex_flow="column">
+    <overlay_panel-overlay_content style_pad_top="0"
+                                   style_pad_left="0" style_pad_right="0" style_pad_bottom="#space_lg" scrollable="true"
+                                   flex_flow="column">
       <!-- All system settings live in a single grouped-list card (no section
            headers in this overlay); the card owns the horizontal inset. -->
       <setting_group name="group_system">
@@ -34,12 +34,24 @@
                             label="Storage" icon="sd" description="What fills the printer's disk, and cleanup"
                             callback="on_storage_clicked"/>
         <!-- ================================================================== -->
+        <!-- FIRMWARE UPDATE: Moonraker update_manager, and this printer's own
+             firmware where its row may apply. settings_firmware_update is 0 on
+             the ESP32 build, 1 for update_manager only, 2 with the firmware. -->
+        <!-- ================================================================== -->
+        <setting_action_row name="row_firmware_update"
+                            label="Firmware Update" icon="update" callback="on_firmware_update_clicked"
+                            bind_description="settings_status_firmware_update" description_min_bp="0">
+          <bind_flag_if cond="settings_firmware_update eq 0 or (settings_firmware_update eq 1 and printer_has_update_manager eq 0)"
+                        flag="hidden"/>
+        </setting_action_row>
+        <!-- ================================================================== -->
         <!-- TELEMETRY -->
         <!-- ================================================================== -->
-        <setting_toggle_row name="row_telemetry"
-                            label="Share Usage Data" icon="chart_line"
-                            description="Anonymous data to help improve HelixScreen"
-                            subject="settings_telemetry_enabled" callback="on_telemetry_changed"/>
+        <!-- The firmware sends no telemetry: platform_extras_available is 0 there -->
+        <lv_obj name="container_telemetry" width="100%" style_pad_all="0" scrollable="false">
+          <bind_flag_if_eq subject="platform_extras_available" flag="hidden" ref_value="0"/>
+          <telemetry_opt_in_row/>
+        </lv_obj>
         <setting_action_row name="row_telemetry_view_data"
                             label="View Telemetry Data" icon="list" description="See exactly what data will be sent"
                             callback="on_telemetry_view_data">
@@ -65,7 +77,15 @@
         <setting_action_row name="row_factory_reset"
                             label="Factory Reset" icon="refresh" description="Reset all settings and restart wizard"
                             callback="on_factory_reset_clicked"/>
+        <!-- ================================================================== -->
+        <!-- RESTORE STOCK SCREEN (stock-firmware Snapmaker U1 only) -->
+        <!-- ================================================================== -->
+        <setting_action_row name="row_restore_stock_screen"
+                            label="Restore Stock Screen" icon="undo" description="Switch back to the Snapmaker screen"
+                            callback="on_restore_stock_screen_clicked">
+          <bind_flag_if_eq subject="u1_restore_stock_offered" flag="hidden" ref_value="0"/>
+        </setting_action_row>
       </setting_group>
-    </lv_obj>
+    </overlay_panel-overlay_content>
   </view>
 </component>

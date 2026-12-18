@@ -40,9 +40,10 @@ plan_missing_libs() {
     echo ${MISSING_UNZIP_PKG:-} ${MISSING_RUNTIME_DEPS:-}
 }
 
-# False on a payload install, whose UI the mod starts at the next boot.
+# False on a payload install whose UI the mod starts at the next boot, true
+# on one that restarts the UI it replaced (mod_payload_restarts_ui).
 plan_starts_ui() {
-    [ "${HOST_SERVICE_MECHANISM:-}" != "mod-managed" ]
+    [ "${HOST_SERVICE_MECHANISM:-}" != "mod-managed" ] || mod_payload_restarts_ui
 }
 
 _plan_sep() { if [ "$UI_UTF8" = 1 ]; then printf ' · '; else printf ', '; fi; }
@@ -63,6 +64,7 @@ plan_adds_line() {
     for _pa in ${MOONRAKER_ADDS:-}; do
         case "$_pa" in
             update-manager) _pa_text="Moonraker update manager" ;;
+            update-manager-off) _pa_text="Moonraker update manager (off while on beta or dev)" ;;
             allowlist) _pa_text="service allowlist" ;;
             *) continue ;;
         esac
@@ -104,6 +106,8 @@ confirm_point() { # platform version
         "$(display_path "${INSTALL_DIR:-}"), its settings and config backups, thumbnail caches (--clean)"
     [ -n "$_cp_libs" ] && plan_set Libraries "$_cp_libs (apt)"
     [ -n "${COMPETING_UIS_FOUND:-}" ] && plan_set Disable "$COMPETING_UIS_FOUND"
+    klipper_boot_enable_planned && plan_set Enable \
+        "klipper.service (runs now but not at boot; the stock screen UI started it; --uninstall disables it again)"
     [ -n "$_cp_add" ] && plan_set Add "$_cp_add"
     [ -n "${KIAUH_WRITE_SKIPPED:-}" ] && plan_set KIAUH \
         "found at $(display_path "$KIAUH_WRITE_SKIPPED"), not writable without sudo: extension skipped"
@@ -153,6 +157,7 @@ moonraker_step_detail() {
     for _ma in ${MOONRAKER_ADDS:-}; do
         case "$_ma" in
             update-manager) _ma_text="update manager" ;;
+            update-manager-off) _ma_text="update manager (off while on beta or dev)" ;;
             allowlist) _ma_text="service allowlist" ;;
             *) continue ;;
         esac
@@ -184,7 +189,9 @@ print_summary() { # version
     else
         printf '%b\n\n' "${BOLD}HelixScreen $1 is installed ($_ps_channel channel). Reboot to start it.${NC}" >&2
         _summary_row Service "${INIT_SCRIPT_DEST:-}"
-        _summary_row "App log" "$(display_path "$INSTALL_DIR/logs/launcher.log")"
+        # The init script picks the launcher log's folder when it starts, so
+        # name the file and the tool that finds it rather than one guessed path.
+        _summary_row "App log" "launcher.log (Settings > Help & About > Upload Debug Bundle collects it)"
     fi
     if [ -n "${HELIX_CONFIG_EDITABLE:-}" ]; then
         _summary_row Config "$(display_path "$HELIX_CONFIG_EDITABLE")  (editable in Mainsail/Fluidd)"
@@ -200,4 +207,16 @@ print_summary() { # version
     [ -n "${COMPETING_UIS_FOUND:-}" ] && _summary_row Disabled "$COMPETING_UIS_FOUND  (re-enabled by --uninstall)"
     [ -n "${KIAUH_EXT_ADDED:-}" ] && _summary_row KIAUH "restart KIAUH to see the HelixScreen extension"
     [ -z "${INSTALL_LOG_KEPT:-}" ] || _summary_row Log "$(display_path "$INSTALL_LOG_KEPT")"
+}
+
+# The closing hedge on the boards whose display has needed a reboot to show a
+# new install. Printed only when this run did not see the UI come up, so it
+# never follows a summary that says the UI is running.
+print_reboot_note() { # platform
+    case "$1" in
+        ad5m|k1|k2) ;;
+        *) return 0 ;;
+    esac
+    [ "${HELIX_UI_CONFIRMED:-}" = "1" ] && return 0
+    log_note "You may need to reboot for the display to update."
 }

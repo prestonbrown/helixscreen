@@ -4,28 +4,61 @@
 <!-- Offline branded-filament picker: Vendor -> Type -> product list -->
 <!-- NOTE: Backdrop created programmatically by Modal system -->
 <component>
+  <!-- 400 wide at least: the selector's Vendor and Type groups (180 each)
+       share one row inside the body's side padding on a 480-wide panel. -->
   <view name="filament_catalog_picker"
-        extends="ui_dialog" width="70%" height="85%" style_min_width="380" align="center" flex_flow="column"
-        style_flex_main_place="start" style_pad_gap="0">
-    <modal_header title="Choose Filament" hide_icon="true" hide_close="false" close_callback="catalog_picker_close_cb"/>
-    <divider_horizontal/>
-    <!-- Content region hosting the shared selector fragment. flex_grow fills the
-         space between the fixed header and button row; the fragment's own
-         product_list is the sole scroll region (dropdowns stay put). -->
-    <lv_obj width="100%"
-            height="content" flex_grow="1" style_pad_all="#space_md" flex_flow="column" style_pad_gap="#space_md"
-            scrollable="false">
-      <filament_catalog_selector name="catalog_selector"/>
-    </lv_obj>
+        extends="dialog_frame" height="85%" style_min_width="400" title="Choose Filament" icon="filament"
+        hide_close="false" close_callback="catalog_picker_close_cb">
+    <!-- The body fills the card between the header and the button row; the
+         fragment's own product_list is the sole scroll region (dropdowns stay
+         put). -->
+    <dialog_frame-body flex_grow="1" style_max_height="100%" scrollable="false">
+      <!-- Preset-editing only: the preset material's macro and the way to its
+           setting. The product list gives the row its height, so the list
+           still ends above the buttons. -->
+      <lv_obj name="preheat_macro_row"
+              width="100%" height="content" flex_flow="row" style_pad_left="0" style_pad_right="0" style_pad_top="0"
+              style_pad_bottom="#space_md" style_pad_gap="#space_sm" style_flex_cross_place="center" scrollable="false"
+              clickable="true" hidden="true">
+        <bind_flag_if_eq subject="catalog_picker_macro_shown" flag="hidden" ref_value="0"/>
+        <icon src="script_text" size="sm" clickable="false"/>
+        <!-- The row's label is the macro field's: "Macro" while the macro handles
+             the heating, "Preheat Macro" while it adds to it. -->
+        <text_body name="preheat_macro_label" text="Preheat Macro" flex_grow="1" clickable="false">
+          <bind_flag_if_eq subject="catalog_picker_macro_heats" flag="hidden" ref_value="1"/>
+        </text_body>
+        <text_body name="preheat_macro_label_heats" text="Macro" flex_grow="1" clickable="false" hidden="true">
+          <bind_flag_if_eq subject="catalog_picker_macro_heats" flag="hidden" ref_value="0"/>
+        </text_body>
+        <text_small name="preheat_macro_value"
+                    bind_text="catalog_picker_macro_name" style_text_color="#text_muted" clickable="false">
+          <bind_flag_if_eq subject="catalog_picker_macro_set" flag="hidden" ref_value="0"/>
+        </text_small>
+        <text_small name="preheat_macro_none" text="None" style_text_color="#text_muted" clickable="false" hidden="true">
+          <bind_flag_if_eq subject="catalog_picker_macro_set" flag="hidden" ref_value="1"/>
+        </text_small>
+        <icon src="chevron_right" size="sm" variant="secondary" clickable="false"/>
+        <event_cb trigger="clicked" callback="catalog_picker_macro_cb"/>
+      </lv_obj>
+      <!-- The selector fills what the body has left beside the row. -->
+      <lv_obj name="catalog_selector_host"
+              width="100%" height="0" flex_grow="1" style_pad_all="0" scrollable="false" style_bg_opa="0"
+              style_border_width="0">
+        <filament_catalog_selector name="catalog_selector"/>
+      </lv_obj>
+    </dialog_frame-body>
     <!-- Reset-to-defaults is the leading (tertiary) action in the button row. It is only
          meaningful in the preset-editing context (a reset callback set before show()), so
          on_show() hides btn_tertiary/div_tertiary for other pickers (e.g. AMS slot
          assignment). hide_tertiary="false" reveals it here by default; the C++ gate narrows
          it to the preset case. -->
-    <modal_button_row primary_text="Select"
-                      primary_callback="catalog_picker_select_cb" secondary_text="Cancel"
-                      secondary_callback="catalog_picker_close_cb" tertiary_text="Reset to defaults"
-                      tertiary_callback="catalog_picker_reset_cb" tertiary_variant="secondary" hide_tertiary="false"
-                      tertiary_show_subject="catalog_picker_reset_shown"/>
+    <dialog_frame-footer>
+      <!-- A product row tap is the pick, so the only button is Cancel. -->
+      <modal_button_row primary_text="Cancel"
+                        primary_variant="secondary" primary_callback="catalog_picker_close_cb" hide_secondary="true"
+                        tertiary_text="Reset to defaults" tertiary_callback="catalog_picker_reset_cb"
+                        tertiary_variant="secondary" hide_tertiary="false"
+                        tertiary_show_subject="catalog_picker_reset_shown"/>
+    </dialog_frame-footer>
   </view>
 </component>

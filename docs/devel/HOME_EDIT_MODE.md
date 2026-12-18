@@ -54,7 +54,7 @@ Rules that hold throughout:
 | `include/grid_edit_page_set.h`, `src/ui/home/grid_edit_page_set.cpp` | `page_set_landing()` and `page_set_focus()`: where a page-set rebuild comes up, and the page it and the session end on |
 | `include/ui_panel_home.h`, `src/ui/home/ui_panel_home.cpp` | `HomePanel`: carousel build, grid event handlers, `show_edit_page()`, swipe policy, page subjects, adding and deleting pages |
 | `include/ui_carousel.h`, `src/ui/components/ui_carousel.cpp` | `helix::ui::carousel_set_swipe`, `carousel_set_bubble_events`, `carousel_goto_tile`, `carousel_set_trailing_tiles_reachable` |
-| `include/panel_widget_config.h`, `src/system/panel_widget_config.cpp` | Page operations: `page_entries`, `place_entry`, `page_is_populated`, `can_add_page`, `add_page`, `remove_page` |
+| `include/panel_widget_config.h`, `src/layout/panel_widget_config.cpp` | Page operations: `page_entries`, `place_entry`, `page_is_populated`, `can_add_page`, `add_page`, `remove_page` |
 | `ui_xml/home_panel.xml` | `carousel_host` with the grid event callbacks, and the page badge |
 | `ui_xml/components/home_page_container.xml` | A page's grid container |
 | `ui_xml/components/home_next_page_slot.xml` | The next-page slot past the last page: the drag's drop target and the + button that adds a page |
@@ -149,24 +149,52 @@ a hot reload with the catalog open closes it.
 A press in a session becomes a selection, a grab or a swipe. The rules keep a packed grid
 swipeable: a swipe that starts on a widget must still flip the page.
 
-- **Press-and-move grabs only a widget selected before the press.** The gesture's first PRESSING
-  cycle, which LVGL dispatches in the same read as the PRESSED, decides the grab latch from the
-  selection standing at the press. A press on the selected widget, or inside its edge grab band,
-  arms (`press_armed_`), and travel past `kDragThresholdPx` starts a drag, or a resize when the
-  press landed on a resizable widget's edge. Any other press selects the widget under the finger
-  on that first cycle, and no later cycle of the gesture selects again: a finger moving on is a
-  swipe, never a new selection.
+- **A press on a widget arms; its lift decides swipe or grab.** The gesture's first PRESSING
+  cycle, which LVGL dispatches in the same read as the PRESSED, picks the press's target
+  (`press_target_at`): the selected widget when the press is inside it or its edge grab band,
+  else the widget under the finger. A press on a target arms (`press_armed_`, `press_target_`),
+  which holds the page swipe off (see below). A press on empty grid deselects on that cycle and
+  never arms. A flick and a drag both rest on the tile and then cross `kDragThresholdPx` in a
+  single touch read, so the crossing decides nothing: past it the press stays armed and pending
+  (`press_pending_`), and `decide_press_motion()` (`include/grid_edit_press_motion.h`) answers on
+  every read, at the release, and from a one-shot timer for a finger that rests and sends no
+  read. The window opens at the resting point: the latest sample within `kPressStillRadiusMm` of
+  the one before it, so the point slides with a rolling finger and a lone jitter sample past the
+  radius starts nothing once the finger is back. A **swipe** is a lift within
+  `kFlickLiftWindowMs` (150 ms) of it whose motion ran at least `kFlickMinSpeedMmPerS` (30 mm/s).
+  The millimeters are reference millimeters, 160 pointer px per inch whatever the UI scale, since
+  the scale enlarges widgets and not the finger's travel. A finger still down when the window
+  closes, from the resting point or from the threshold crossing, a hold while it is open, or a
+  lift that crept is a **grab**. A lift that is the press's only read past the threshold, as some
+  drivers report the last move, is decided on the spot. A grab selects the target if it was not selected and starts a drag under
+  the finger (the drag keeps the press point under it, so the travel before the grab is caught
+  up), or a resize when the press landed in a resizable widget's edge band
+  (`press_starts_resize`); a fixed-size widget drags from its edge. The rule is the same for a
+  selected and an unselected target. A press that lifts before the threshold is a tap: its
+  CLICKED selects the widget under it. Each decision logs one DEBUG line (`-vv`), `Press motion
+  SWIPE|GRAB`, with the rule's inputs and the press's samples: the evidence the constants are
+  tuned from.
+- **A swipe turns the page at the lift.** The armed press keeps `owns_gesture()` true, so
+  `HomePanel::apply_edit_swipe_policy()` clears the carousel's SCROLLABLE flag from the first
+  PRESSING to the lift, and the page does not follow the finger. LVGL throws only a scroll it
+  adopted while the finger was down (`indev_proc_release()` in `lib/lvgl/src/indev/lv_indev.c`),
+  so the swipe turns the page itself: one tile along from the one on screen against a mostly
+  sideways flick (`src/ui/home/ui_panel_home.cpp#turn_edit_page`), reaching what a swipe reaches,
+  the next-page slot included. The session follows the config page the carousel settles on
+  (`src/ui/home/ui_panel_home.cpp#on_page_changed`) and keeps its page while the slot is shown,
+  so the session page and the page on screen never part. A mostly vertical flick turns nothing. The swiped gesture is inert until its release clears it.
 - **A hold raises the tile callout and arms a grab.** LONG_PRESSED in a session
-  (`src/ui/home/grid_edit_mode.cpp#handle_long_press`) acts on the selected widget, or selects the
-  widget under the finger. Inside the tile it arms the grab and opens the callout at that moment,
-  with the finger down (`hold_raises_callout`). Travel past `kDragThresholdPx` closes the callout
-  and starts the drag; lifting without that travel leaves the callout open. On a resizable tile's
+  (`src/ui/home/grid_edit_mode.cpp#handle_long_press`) selects the armed press's target, or with
+  none armed, the widget under the finger. Inside the tile it arms the grab and opens the callout
+  at that moment, with the finger down (`hold_raises_callout`, `press_held_`). Travel past
+  `kDragThresholdPx` closes the callout and starts the drag at any speed, since the hold has
+  chosen the tile; lifting without that travel leaves the callout open. On a resizable tile's
   edge band the hold starts the resize at once and raises no callout. A hold on empty grid with
   nothing selected opens the widget catalog at that cell. A swipe never gets here: once
   a scroll owns the gesture, LVGL sends no LONG_PRESSED.
 - **An inert gesture takes no further grid action** (`gesture_inert_`): its pressing cycles
-  neither arm nor select, and its holds neither grab nor open the catalog. Two gestures are
-  inert. The hold that enters edit mode has made its one selection, and stays inert however long
+  neither arm nor select, and its holds neither grab nor open the catalog. Three gestures are
+  inert. A press on a widget that classified as a swipe belongs to the page scroller. The hold that enters edit mode selects nothing, and stays inert however long
   it lasts: the entry's `lv_indev_reset()` lets LVGL send LONG_PRESSED a second time, and that
   hold must not grab. A press that lands while a resize snap animation runs finishes the snap
   (`finish_resize_snap()`), whose rebuild replaces the objects under it on the next tick.
@@ -180,10 +208,9 @@ swipeable: a swipe that starts on a widget must still flip the page.
   unselected tile only selects it, and a drag or a resize never opens the callout.
 - **The finger that raised the callout is not a press on it.** The shield keeps the press lock
   under the backdrop, so a hold's RELEASED reaches the grid and leaves the callout open. The hold
-  that enters edit mode raises it on the next tick (`open_tile_callout_next_tick`). That hold ended
-  its press, so its release arrives as PRESS_LOST
-  (`src/ui/home/grid_edit_mode.cpp#handle_press_cancelled`), and lifting past `kDragThresholdPx`
-  closes the callout there.
+  that enters edit mode raises no callout: it ended its press, so its release arrives as
+  PRESS_LOST (`src/ui/home/grid_edit_mode.cpp#handle_press_cancelled`) and only clears the
+  gesture.
 - **The tile callout** (`include/ui_tile_edit_callout.h`, `ui_xml/tile_edit_callout.xml`) is a
   `ContextMenu` placed with `AnchorMode::AroundAnchor`: below the tile, else above, else right,
   else left, else over it, clamped to the screen. A ring on its backdrop outlines the tile. Its
@@ -380,11 +407,25 @@ void HomePanel::on_home_grid_press_cancelled(lv_event_t* e) {
 ```
 
 **The shield** is a full-grid, clickable, bubbling child of the scoped container, created by
-`GridEditMode::ensure_shield()`. As the topmost full-grid child it is the press target of every
+`GridEditMode::ensure_shield()` from the `grid_edit_shield` component
+(`ui_xml/components/grid_edit_shield.xml`: transparent, floating, `clickable` and
+`event_bubble` set in its markup). As the topmost full-grid child it is the press target of every
 edit gesture, so no widget underneath is ever pressed. It draws the lattice dots and has no
 children. The shield carries no callback: a shield that outlives the session,
 because the rebuild that would delete it never runs once the session's lifetime token expired,
 holds nothing that calls into the session.
+
+**The selection chrome** is the `grid_edit_selection` component
+(`ui_xml/components/grid_edit_selection.xml`): an L-bracket at each corner of the selected tile
+and, on a resizable tile, a faint bar along each edge between the brackets. Every part lets
+touches through to the shield's handlers. `GridEditMode::create_selection_chrome()` creates it
+once per selection and passes the theme's accent color (`accent`, as `0xRRGGBB`) and which edge
+bars to hide (`hide_left_right`, `hide_top_bottom`): a tile too short or too narrow for a bar
+past the brackets gets none, measured against the component's own `edge_inset` const, which C++
+reads from the component's scope rather than restating it. C++ places and sizes the chrome over
+the tile, moves it with a drag, and pulses the corner brackets' opacity when animations are on;
+the markup, sizes and colors are the component's. The sizes are fixed pixels on every screen, as
+the drag outline's are.
 
 **The shield persists for the session.** LVGL glues a press to its target, and deleting that
 target resets the pointer: `obj_delete_core` removes the object's callbacks, then sends it
@@ -464,7 +505,7 @@ the shield could commit on follows a reset.
 
 **So input is reset only when the press itself should end.** Navigation, a modal closing and the
 display waking from sleep, dim or a screensaver interrupt a drag for real, and cancel it (the
-wake through `src/application/display_manager.cpp#cancel_pointer_presses`); nothing resets input as the
+wake through `src/application/display_manager_sleep.cpp#cancel_pointer_presses`); nothing resets input as the
 display goes to sleep. The rule for new code that retires
 objects while a press may be in flight on them: reset input through
 `helix::ui::reset_input_within(subtree)` (`src/ui/ui_utils.cpp#reset_input_within`), which resets
@@ -906,8 +947,11 @@ built around:
 - A read advances no time, and nothing reads on its own: `lv_timer_handler_safe()` fires one-shot
   timers only, never the indev's periodic read timer. `hold(ms)` reads every `kReadPeriodMs` and
   advances the tick and the one-shot timers between reads, the device's cadence.
-- `grab(x, y)` is the two-step grab. `long_press_hold_ms()` ends a hold on the read that dispatches
-  LONG_PRESSED.
+- `grab(x, y)` selects the widget with a tap, presses it again and rests `kGrabSettleReads` reads
+  (`settle_press()`), as a finger does. A `move()` past the threshold leaves the press pending: a
+  `release()` within `kFlickLiftWindowMs` is a flick, and the page-swipe fixture's `pick_up()`
+  (the move, then a `hold()` past the window) is a grab. `long_press_hold_ms()` ends a hold on
+  the read that dispatches LONG_PRESSED.
 
 The test binary links a stub `ToastManager`, so toast teardown is exercised through
 `reset_input_within()` on a toast's shape (`tests/unit/test_reset_input_within.cpp`), not through
@@ -925,7 +969,7 @@ make test
 ```
 
 **Live.** `helix-screen ctl` drives the real input pipeline on a mock instance; the Edit Mode
-recipes (entering, swiping, the two-step grab, dragging onto the next-page slot) are in
+recipes (entering, swiping, grabbing, dragging onto the next-page slot) are in
 [HELIXCTL.md](HELIXCTL.md). `ctl get home_edit_mode` and `home_populated_pages` read the
 session's state. The log lines worth watching at `-vv`:
 

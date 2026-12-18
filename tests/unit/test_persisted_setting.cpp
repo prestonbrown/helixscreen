@@ -10,6 +10,7 @@
 #include "../../include/settings_manager.h"
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/config_test_access.h"
+#include "../test_helpers/sample_checks.h"
 #include "../test_helpers/telemetry_manager_test_access.h"
 #include "audio_settings_manager.h"
 #include "bed_drying.h"
@@ -105,6 +106,19 @@ const std::vector<Row>& rows() {
          SETB(safety().set_tool_change_require_confirmation),
          GET(safety().get_tool_change_require_confirmation),
          SUBJ(safety().subject_tool_change_require_confirmation)},
+        {"settings_motors_off_confirm", Mgr::Safety, false,
+         "/safety/motors_off_require_confirmation", true, 1, 0, 1, "motors_off_confirm", true,
+         SETB(safety().set_motors_off_require_confirmation),
+         GET(safety().get_motors_off_require_confirmation),
+         SUBJ(safety().subject_motors_off_require_confirmation)},
+        {"settings_power_confirm", Mgr::Safety, false, "/safety/power_require_confirmation", true,
+         1, 0, 1, "power_confirm", true, SETB(safety().set_power_require_confirmation),
+         GET(safety().get_power_require_confirmation),
+         SUBJ(safety().subject_power_require_confirmation)},
+        {"settings_power_target", Mgr::Safety, false, "/safety/power_target", false, 0, 0, 2,
+         "power_target", true,
+         [](int v) { safety().set_power_target(static_cast<PowerTarget>(v)); },
+         GET(safety().get_power_target), SUBJ(safety().subject_power_target)},
 
         // RemoteScreenSettingsManager
         {"settings_remote_screen_enabled", Mgr::RemoteScreen, true, "remote_screen/enabled", true,
@@ -123,6 +137,10 @@ const std::vector<Row>& rows() {
         {"settings_remote_screen_webcam", Mgr::RemoteScreen, true, "remote_screen/webcam", true, 1,
          0, 1, "remote_screen_webcam", true, SETB(rs().set_webcam), GET(rs().get_webcam),
          SUBJ(rs().subject_webcam)},
+        {"settings_remote_screen_pairing_required", Mgr::RemoteScreen, true,
+         "remote_screen/pairing_required", true, 0, 0, 1, "remote_screen_pairing_required", true,
+         SETB(rs().set_pairing_required), GET(rs().get_pairing_required),
+         SUBJ(rs().subject_pairing_required)},
 
         // InputSettingsManager
         {"settings_scroll_throw", Mgr::Input, false, "/input/scroll_throw", false, 25, 5, 50,
@@ -212,6 +230,19 @@ const std::vector<Row>& rows() {
          "date_format", false,
          [](int v) { dm().set_date_format(static_cast<helix::DateFormat>(v)); },
          GET(dm().get_date_format), SUBJ(dm().subject_date_format)},
+        {"settings_screensaver_clock_face", Mgr::Display, false, "/display/screensaver_clock_face",
+         false, 0, 0, 5, "screensaver_clock_face", true, SETI(dm().set_screensaver_clock_face),
+         GET(dm().get_screensaver_clock_face), {}},
+        {"settings_chamber_light_sleep", Mgr::Display, false, "/display/chamber_light_sleep", true,
+         0, 0, 1, "chamber_light_sleep", true, SETB(dm().set_chamber_light_sleep),
+         GET(dm().get_chamber_light_sleep), SUBJ(dm().subject_chamber_light_sleep)},
+        {"settings_chamber_light_sleep_delay", Mgr::Display, false,
+         "/display/chamber_light_sleep_delay", false, 1, 0, 4, "chamber_light_sleep_delay", true,
+         SETI(dm().set_chamber_light_sleep_delay_index), GET(dm().get_chamber_light_sleep_delay_index),
+         SUBJ(dm().subject_chamber_light_sleep_delay)},
+        {"settings_screen_orientation", Mgr::Display, false, "/display/screen_orientation", false,
+         0, 0, 2, "screen_orientation", true, SETI(dm().set_screen_orientation),
+         GET(dm().get_screen_orientation), SUBJ(dm().subject_screen_orientation)},
 
         // SystemSettingsManager
         {"update_channel", Mgr::System, false, "/update/channel", false, 0, 0, 2, "update_channel",
@@ -223,6 +254,9 @@ const std::vector<Row>& rows() {
         {"settings_wifi_enabled", Mgr::System, false, "/wifi_enabled", true, 1, 0, 1,
          "wifi_enabled", true, SETB(sys().set_wifi_enabled), GET(sys().get_wifi_enabled),
          SUBJ(sys().subject_wifi_enabled)},
+        {"settings_auto_update_mode", Mgr::System, false, "/update/auto_mode", false, 1, 0, 2,
+         "auto_update_mode", true, SETI(sys().set_auto_update_mode),
+         GET(sys().get_auto_update_mode), SUBJ(sys().subject_auto_update_mode)},
 
         // SettingsManager
         {"settings_z_movement_style", Mgr::Settings, true, "z_movement_style", false, 0, 0, 2,
@@ -236,6 +270,15 @@ const std::vector<Row>& rows() {
         {"settings_extrude_speed", Mgr::Settings, true, "filament/extrude_speed", false, 5, 1, 50,
          "extrude_speed", true, SETI(sm().set_extrude_speed), GET(sm().get_extrude_speed),
          SUBJ(sm().subject_extrude_speed)},
+        {"settings_extrude_length_0", Mgr::Settings, true, "filament/extrude_length_0", false,
+         5, 1, 500, "extrude_length_0", true, [](int v) { sm().set_extrude_length_preset(0, v); },
+         []() { return sm().get_extrude_length_preset(0); }, NOSUBJ},
+        {"settings_extrude_length_1", Mgr::Settings, true, "filament/extrude_length_1", false,
+         10, 1, 500, "extrude_length_1", true, [](int v) { sm().set_extrude_length_preset(1, v); },
+         []() { return sm().get_extrude_length_preset(1); }, NOSUBJ},
+        {"settings_extrude_length_2", Mgr::Settings, true, "filament/extrude_length_2", false,
+         25, 1, 500, "extrude_length_2", true, [](int v) { sm().set_extrude_length_preset(2, v); },
+         []() { return sm().get_extrude_length_preset(2); }, NOSUBJ},
         {"settings_jog_speed_xy", Mgr::Settings, true, "motion/jog_speed_xy", false, 6000, 60,
          60000, "jog_speed_xy", true, SETI(sm().set_jog_speed_xy), GET(sm().get_jog_speed_xy),
          NOSUBJ},
@@ -270,7 +313,10 @@ const std::vector<Row>& rows() {
         {"show_printer_switcher", Mgr::Settings, false, "/printers/show_printer_switcher", true, 0,
          0, 1, "show_printer_switcher", true, SETB(sm().set_show_printer_switcher),
          GET(sm().get_show_printer_switcher), SUBJ(sm().subject_show_printer_switcher)},
-        {"show_widget_labels", Mgr::Settings, false, "/appearance/show_widget_labels", true, 0, 0,
+        {"start_on_dashboard", Mgr::Settings, false, "/appearance/start_on_dashboard", true, 0, 0,
+         1, "start_on_dashboard", true, SETB(sm().set_start_on_dashboard),
+         GET(sm().get_start_on_dashboard), SUBJ(sm().subject_start_on_dashboard)},
+        {"show_widget_labels", Mgr::Settings, false, "/appearance/show_widget_labels", true, 1, 0,
          1, "show_widget_labels", true, SETB(sm().set_show_widget_labels),
          GET(sm().get_show_widget_labels), SUBJ(sm().subject_show_widget_labels)},
         {"auto_color_map", Mgr::Settings, true, "filament/auto_color_map", true, 0, 0, 1,
@@ -282,6 +328,12 @@ const std::vector<Row>& rows() {
         {"end_of_print_unload_tools", Mgr::Settings, true, "ams/end_of_print_unload_tools", false,
          0, 0, 255, "end_of_print_unload_tools", true, SETI(sm().set_end_of_print_unload_tools),
          GET(sm().get_end_of_print_unload_tools), SUBJ(sm().subject_end_of_print_unload_tools)},
+        {"nozzle_high_flow_heads", Mgr::Settings, true, "nozzle/high_flow_heads", false, 0, 0, 255,
+         "nozzle_high_flow_heads", true, SETI(sm().set_nozzle_high_flow_heads),
+         GET(sm().get_nozzle_high_flow_heads), SUBJ(sm().subject_nozzle_high_flow_heads)},
+        {"nozzle_flow_set_heads", Mgr::Settings, true, "nozzle/flow_set_heads", false, 0, 0, 255,
+         "nozzle_flow_set_heads", true, SETI(sm().set_nozzle_flow_set_heads),
+         GET(sm().get_nozzle_flow_set_heads), SUBJ(sm().subject_nozzle_flow_set_heads)},
         {"ams_always_show_bypass_spool", Mgr::Settings, true, "ams/always_show_bypass_spool", true,
          0, 0, 1, "ams_always_show_bypass_spool", true, SETB(sm().set_ams_always_show_bypass_spool),
          GET(sm().get_ams_always_show_bypass_spool),
@@ -302,6 +354,12 @@ const std::vector<Row>& rows() {
         {"filament_auto_open_editor", Mgr::Settings, true, "filament/auto_open_editor", true, 0, 0,
          1, "filament_auto_open_editor", true, SETB(sm().set_filament_auto_open_editor),
          GET(sm().get_filament_auto_open_editor), SUBJ(sm().subject_filament_auto_open_editor)},
+        {"material_presets_heat_bed_and_chamber", Mgr::Settings, true,
+         "filament/presets_heat_bed_and_chamber", true, 1, 0, 1,
+         "material_presets_heat_bed_and_chamber", true,
+         SETB(sm().set_material_presets_heat_bed_and_chamber),
+         GET(sm().get_material_presets_heat_bed_and_chamber),
+         SUBJ(sm().subject_material_presets_heat_bed_and_chamber)},
         {"number_lanes_from_zero", Mgr::Settings, true, "ams/number_lanes_from_zero", true, 0, 0, 1,
          "number_lanes_from_zero", true, SETB(sm().set_number_lanes_from_zero),
          GET(sm().get_number_lanes_from_zero), SUBJ(sm().subject_number_lanes_from_zero)},
@@ -327,6 +385,12 @@ const std::vector<Row>& rows() {
         {"settings_belt_layout", Mgr::Settings, true, "belt_tension/layout", false, 0, 0, 4,
          "belt_layout", true, SETI(sm().set_belt_layout), GET(sm().get_belt_layout),
          SUBJ(sm().subject_belt_layout)},
+        {"settings_belt_settle_laps", Mgr::Settings, true, "belt_tension/settle_laps", true, 1, 0, 1,
+         "belt_settle_laps", true, SETB(sm().set_belt_settle_laps),
+         GET(sm().get_belt_settle_laps), SUBJ(sm().subject_belt_settle_laps)},
+        {"settings_belt_front_clearance", Mgr::Settings, true, "belt_tension/front_clearance", false,
+         0, 0, 150, "belt_front_clearance", true, SETI(sm().set_belt_front_clearance),
+         GET(sm().get_belt_front_clearance), SUBJ(sm().subject_belt_front_clearance)},
         {"temp_graph_show_mcu", Mgr::Settings, true, "temp_graph/show_mcu", true, 0, 0, 1,
          "temp_graph_show_mcu", true, SETB(sm().set_temp_graph_show_mcu), GET(sm().get_temp_graph_show_mcu), NOSUBJ},
         {"temp_graph_show_host", Mgr::Settings, true, "temp_graph/show_host", true, 0, 0, 1,
@@ -335,6 +399,12 @@ const std::vector<Row>& rows() {
         {"temp_graph_show_drivers", Mgr::Settings, true, "temp_graph/show_drivers", true, 0, 0, 1,
          "temp_graph_show_drivers", true, SETB(sm().set_temp_graph_show_drivers),
          GET(sm().get_temp_graph_show_drivers), NOSUBJ},
+        {"host_terminal_enabled", Mgr::Settings, false, "/host_terminal/enabled", true, 0, 0, 1,
+         "host_terminal_enabled", true, SETB(sm().set_host_terminal_enabled),
+         GET(sm().get_host_terminal_enabled), SUBJ(sm().subject_host_terminal_enabled)},
+        {"host_terminal_warning_seen", Mgr::Settings, false, "/host_terminal/warning_seen", true, 0,
+         0, 1, "host_terminal_warning_seen", true, SETB(sm().set_host_terminal_warning_seen),
+         GET(sm().get_host_terminal_warning_seen), NOSUBJ},
     };
     return r;
 }
@@ -414,13 +484,24 @@ int subject_value(const Row& row) {
 
 void require_stored(const Row& row, int expected) {
     const json* node = stored(row);
-    REQUIRE(node != nullptr);
+    // Called per row and per value, so a passing check stays out of the report.
+    if (node == nullptr) {
+        FAIL(row.xml << ": nothing stored");
+    }
     if (row.is_bool) {
-        REQUIRE(node->is_boolean());
-        REQUIRE(node->get<bool>() == (expected != 0));
+        if (!node->is_boolean()) {
+            FAIL(row.xml << ": stored value is not a boolean: " << node->dump());
+        }
+        if (node->get<bool>() != (expected != 0)) {
+            FAIL(row.xml << ": stored " << node->dump() << ", expected " << (expected != 0));
+        }
     } else {
-        REQUIRE(node->is_number_integer());
-        REQUIRE(node->get<int>() == expected);
+        if (!node->is_number_integer()) {
+            FAIL(row.xml << ": stored value is not an integer: " << node->dump());
+        }
+        if (node->get<int>() != expected) {
+            FAIL(row.xml << ": stored " << node->dump() << ", expected " << expected);
+        }
     }
 }
 
@@ -465,19 +546,21 @@ TEST_CASE_METHOD(LVGLTestFixture,
                  "Persisted settings: set updates subject and config, reload keeps it",
                  "[persisted_setting]") {
     init_all();
+    helix::test::SampleChecks samples;
     for (const auto& row : rows()) {
-        INFO(row.xml);
         for (int v : {other_value(row), row.def}) {
+            const std::string label = std::string(row.xml) + " = " + std::to_string(v);
             row.set(v);
-            CHECK(row.get() == v);
-            CHECK(subject_value(row) == v);
+            SAMPLE_CHECK(samples, row.get() == v, label);
+            SAMPLE_CHECK(samples, subject_value(row) == v, label);
             require_stored(row, v);
 
             reinit(row.mgr);
-            CHECK(row.get() == v);
-            CHECK(subject_value(row) == v);
+            SAMPLE_CHECK(samples, row.get() == v, label + " after reload");
+            SAMPLE_CHECK(samples, subject_value(row) == v, label + " after reload");
         }
     }
+    samples.done(rows().size() * 2 * 4);
     // Leave telemetry off for whatever runs next in this process.
     sys().set_telemetry_enabled(false);
 }
@@ -625,6 +708,23 @@ TEST_CASE("Persisted settings: the test mirror matches the real tables",
         }
     }
     CHECK(rows().size() == total);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "PersistedSettings: load before init reads the saved value",
+                 "[persisted_setting]") {
+    enum class K : uint8_t { Count, COUNT };
+    static constexpr settings::PersistedSetting table[] = {
+        {"test_ps_load", "/test_ps/load", settings::Scope::Global, false, 42, 0, 100, nullptr},
+    };
+    settings::PersistedSettings<K, static_cast<size_t>(K::COUNT)> ps(table);
+    erase_path("/test_ps/load");
+    CHECK(ps.load(K::Count) == 42);
+    Config::get_instance()->set<int>("/test_ps/load", 7);
+    CHECK(ps.load(K::Count) == 7);
+    CHECK(ps.get(K::Count) == 42);
+    Config::get_instance()->set<int>("/test_ps/load", 500);
+    CHECK(ps.load(K::Count) == 100);
+    erase_path("/test_ps/load");
 }
 
 TEST_CASE("PersistedSettings: get before init returns the row default", "[persisted_setting]") {

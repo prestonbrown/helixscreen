@@ -21,9 +21,7 @@
 
 using namespace helix;
 
-// ============================================================================
 // CliArgs Tests
-// ============================================================================
 
 TEST_CASE("parse_cli_args: --detect-printer with host/port", "[cli_args][detect]") {
     const char* argv[] = {"helix-screen", "--detect-printer", "--host",
@@ -90,9 +88,7 @@ TEST_CASE("CliArgs: default values", "[cli_args]") {
     }
 }
 
-// ============================================================================
 // Screen size parsing
-// ============================================================================
 
 TEST_CASE("parse_screen_size_string: named presets", "[cli_args]") {
     int w = 0, h = 0;
@@ -171,9 +167,7 @@ TEST_CASE("parse_screen_size_string: WxH", "[cli_args]") {
     }
 }
 
-// ============================================================================
 // Remote-control flags
-// ============================================================================
 
 TEST_CASE("parse_cli_args: remote-control flag defaults", "[cli_args][remote]") {
     CliArgs args;
@@ -204,6 +198,7 @@ TEST_CASE("parse_cli_args: --skip-wizard sets the flag", "[cli_args][remote]") {
 
 TEST_CASE("parse_cli_args: --remote-socket overrides path and implies --remote",
           "[cli_args][remote]") {
+    // FIXED_TMP_OK: read-only input: the argument parser only reads the option
     const char* argv[] = {"helix-screen", "--remote-socket", "/tmp/custom.sock"};
     CliArgs args;
     int w = 0, h = 0;
@@ -370,7 +365,7 @@ TEST_CASE("parse_cli_args: HELIX_MOCK_PRINTER=creator5_zmod implies --real-ams u
 
 TEST_CASE("parse_cli_args: an explicit HELIX_MOCK_AMS wins over the persona", "[cli_args][mock]") {
     ScopedRuntimeConfig scoped_config;
-    ScopedEnv ams{"HELIX_MOCK_AMS", "mixed"};
+    ScopedEnv ams{"HELIX_MOCK_AMS", "none"};
     ScopedEnv printer{"HELIX_MOCK_PRINTER", "creator5_zmod"};
     CliArgs args;
     REQUIRE(parse({"helix-screen", "--test"}, args));
@@ -398,9 +393,7 @@ TEST_CASE("parse_cli_args: --real-moonraker implies --real-ams", "[cli_args][moc
     }
 }
 
-// ============================================================================
 // --sim-speed
-// ============================================================================
 
 TEST_CASE("parse_cli_args: --sim-speed", "[cli_args][simclock]") {
     ScopedRuntimeConfig scoped_config;

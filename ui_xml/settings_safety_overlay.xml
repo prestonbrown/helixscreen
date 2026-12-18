@@ -6,9 +6,9 @@
 <component>
   <view name="settings_safety_overlay" extends="overlay_panel" title="Safety &amp; Alerts" bg_color="#screen_bg">
     <!-- Content Area - no padding, rows handle their own -->
-    <lv_obj name="overlay_content"
-            width="100%" flex_grow="1" style_pad_top="0" style_pad_left="0" style_pad_right="0"
-            style_pad_bottom="#space_lg" scrollable="true" flex_flow="column">
+    <overlay_panel-overlay_content style_pad_top="0"
+                                   style_pad_left="0" style_pad_right="0" style_pad_bottom="#space_lg" scrollable="true"
+                                   flex_flow="column">
       <!-- All safety settings live in a single grouped-list card (no section
            headers in this overlay); the card owns the horizontal inset. -->
       <setting_group name="group_safety">
@@ -46,6 +46,36 @@
                             label="Confirm before running macros" icon="script_text"
                             description="Show a confirmation dialog when tapping a macro"
                             subject="settings_macro_confirm" callback="on_macro_confirm_changed"/>
+        <!-- ================================================================== -->
+        <!-- DISABLE MOTORS CONFIRMATION -->
+        <!-- ================================================================== -->
+        <setting_toggle_row name="row_motors_off_confirm"
+                            label="Confirm disabling motors" icon="engine_off"
+                            description="Ask before turning off the stepper motors"
+                            subject="settings_motors_off_confirm" callback="on_motors_off_confirm_changed"/>
+        <!-- ================================================================== -->
+        <!-- SHUTDOWN / REBOOT CONFIRMATION -->
+        <!-- ================================================================== -->
+        <setting_toggle_row name="row_power_confirm"
+                            label="Confirm shutdown and reboot" icon="power"
+                            description="Ask before the Advanced panel shuts down or reboots"
+                            subject="settings_power_confirm" callback="on_power_confirm_changed"/>
+        <!-- ================================================================== -->
+        <!-- SHUTDOWN / REBOOT TARGET (only when the printer is another computer
+             and this screen can power itself) -->
+        <!-- ================================================================== -->
+        <lv_obj name="container_power_target" width="100%" style_pad_all="0" scrollable="false">
+          <bind_flag_if_eq subject="moonraker_is_remote" flag="hidden" ref_value="0"/>
+          <lv_obj name="container_power_target_screen" width="100%" style_pad_all="0" scrollable="false">
+            <bind_flag_if_eq subject="platform_screen_power_supported" flag="hidden" ref_value="0"/>
+            <setting_dropdown_row name="row_power_target"
+                                  label="Shutdown/reboot target" icon="power"
+                                  description="Which computer the Advanced power rows act on"
+                                  options="Ask every time&#10;Printer&#10;This screen"
+                                  options_tag="Ask every time&#10;Printer&#10;This screen"
+                                  bind_selected="settings_power_target" callback="on_power_target_changed"/>
+          </lv_obj>
+        </lv_obj>
         <!-- ================================================================== -->
         <!-- SPAGHETTI DETECTION (only when a detection source is capable) -->
         <!-- ================================================================== -->
@@ -104,6 +134,6 @@
                               options_tag="All&#10;Warnings &amp; errors&#10;Errors only"
                               bind_selected="settings_min_toast_severity" callback="on_min_toast_severity_changed"/>
       </setting_group>
-    </lv_obj>
+    </overlay_panel-overlay_content>
   </view>
 </component>

@@ -15,15 +15,34 @@
 # under test is the lock protocol itself. HELIX_TEST_LOCK_DIR points the lock at
 # the per-test sandbox, the same way HELIX_TEST_WORKDIR and TMPDIR do.
 #
-# The tsan cases at the end pin that job's make target and its refusal to
-# call a run with no test output clean.
+# The tsan cases pin that job's make target and its refusal to call a run with
+# no test output clean; the last case pins that a stop returns every pool token
+# the job's make holds, which needs GNU make 4.2 or later.
 
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 SCRIPT="$WORKTREE_ROOT/scripts/test-host-run.sh"
 
+# snippets <function>...: what those snippet functions of test-host-run.sh
+# print, the shell the test host is sent, run from the script's own text.
+snippets() {
+    (
+        STOP_PROCS_LIB="$WORKTREE_ROOT/scripts/lib/stop_procs.sh"
+        eval "$(awk -v want=" $* " '
+            match($0, /^[a-z_]+_snippet\(\) \{$/) { n = substr($0, 1, index($0, "(") - 1); f = index(want, " " n " ") > 0 }
+            f { print }
+            f && /<<.SNIPPET.$/ { h = 1; next }
+            h && /^SNIPPET$/ { h = 0; next }
+            f && !h && /^}$/ { f = 0 }' "$SCRIPT")"
+        for fn in "$@"; do "$fn"; done
+    )
+}
+
 setup() {
     load helpers
     load test_host_run_drop
+    # A land-gate running this file marks its own test-host runs as a gate's;
+    # each case here decides that for itself.
+    unset HELIX_TEST_GATE HELIX_TEST_GATE_PRIORITY
     export HELIX_TEST_HOST=testhost.invalid
     export HELIX_TEST_LOCK_DIR="$BATS_TEST_TMPDIR"
     export TMPDIR="$BATS_TEST_TMPDIR"
@@ -172,7 +191,68 @@ wait_for_line() { # <substring> <file>
     contains "awake: -is $SCRIPT --help" "$output"
 }
 
+# The lock connection, ssh [-o opt]... <host> bash -s. It reads the lock script
+# through hold and answers LOCKED, unless what it is given first has it leave.
+lock_connection() { # <shell run before the script is read> <shell run after LOCKED>
+    mock_command_script ssh "
+while [ \$# -gt 0 ]; do
+    case \"\$1\" in -o) shift 2 ;; -*) shift ;; *) break ;; esac
+done
+shift
+if [ \"\$*\" = 'bash -s' ]; then
+    $1
+    while IFS= read -r line; do [ \"\$line\" = hold ] && break; done
+    echo LOCKED
+    $2
+fi
+exec \"\$@\""
+}
+
+# The connection here dies the moment it locks, and whether bash reaps it before
+# or after the lock script's write returns is a race the runner wins on a quiet
+# machine. A stand-in for that write which lingers after it has the runner still
+# waiting on the write with the connection reaped, on every run. The real cat by
+# its path: a stand-in calling `cat` calls itself.
 @test "a lock connection lost right after locking reports the failed start" {
+    mock_command_script cat '/bin/cat "$@"; exec sleep "${MOCK_CAT_HOLD:-0}"'
+    lock_connection '' 'exit 0'
+    run env MOCK_CAT_HOLD=0.1 "$SCRIPT" --commit test "[tag]"
+    [ "$status" -eq 255 ]
+    contains "could not start the job" "$output"
+    ! contains "unbound variable" "$output"
+}
+
+# The connection can also die with the job line on its way. A line longer than the
+# pipe, as a long command to exec makes, blocks its writer until the reader is gone,
+# and the byte written next then meets a closed pipe, which ends a writer by SIGPIPE
+# without a word. This connection leaves as the line's first byte lands.
+@test "a lock connection that dies as the job line is written reports the failed start" {
+    lock_connection '' 'dd bs=1 count=1 2>/dev/null; exit 0'
+    # Three hundred arguments of a thousand characters: one long one is too long for exec.
+    run "$SCRIPT" --commit test $(head -c 300000 /dev/zero | tr '\0' x | fold -w 1000)
+    [ "$status" -eq 255 ]
+    contains "could not start the job" "$output"
+}
+
+# The connection can be gone before the lock script is written, as one to a host
+# that refuses it can be: nothing reads the script then, and its write ended the
+# runner by SIGPIPE, without a word.
+@test "a lock connection gone before the lock script is written reports the failed lock" {
+    lock_connection 'exit 255' ''
+    run "$SCRIPT" --commit test "[tag]"
+    [ "$status" -eq 1 ]
+    contains "could not take the" "$output"
+}
+
+# The connection can go at any moment after the lock is taken, with a sync or
+# more still to run before the job is asked for. This one lives until the sync's
+# first remote script runs, which is after the lock and before the job.
+@test "a lock connection that dies between the lock and the job reports the failed start" {
+    export MOCK_DIE_AT="$BATS_TEST_TMPDIR/sync-begun"
+    # A tree to sync with nothing in it: this file's git stand-in lists no files.
+    mkdir -p "$BATS_TEST_TMPDIR/tree-x"
+    cp "$BATS_TEST_TMPDIR/bin/git" "$BATS_TEST_TMPDIR/git-of-setup"
+    mock_command_script git 'case "$*" in ls-files*) exit 0 ;; esac; exec "$BATS_TEST_TMPDIR/git-of-setup" "$@"'
     mock_command_script ssh '
 while [ $# -gt 0 ]; do
     case "$1" in -o) shift 2 ;; -*) shift ;; *) break ;; esac
@@ -181,13 +261,17 @@ shift
 if [ "$*" = "bash -s" ]; then
     while IFS= read -r line; do [ "$line" = hold ] && break; done
     echo LOCKED
+    while [ ! -e "$MOCK_DIE_AT" ]; do sleep 0.01; done
     exit 0
 fi
-exec "$@"'
-    run "$SCRIPT" --commit test "[tag]"
+[ "$1 $2" = "bash -se" ] && : > "$MOCK_DIE_AT"
+# The sync reaches rsync as one command line for a shell, as under sshd.
+exec bash -c "$*"'
+    run "$SCRIPT" test "[tag]"
     [ "$status" -eq 255 ]
-    contains "could not start the job" "$output"
+    contains "could not start the job on testhost.invalid" "$output"
     ! contains "unbound variable" "$output"
+    [ -e "$MOCK_DIE_AT" ]
 }
 
 @test "a run over the load ceiling waits, then starts when the load falls" {
@@ -258,6 +342,47 @@ exec "$@"'
     export HELIX_TEST_MAX_LOAD=72 HELIX_TEST_LOADAVG_FILE="$BATS_TEST_TMPDIR/absent"
     run "$SCRIPT" --commit test "[tag]"
     [ "$status" -eq 0 ]
+}
+
+@test "beside a running jobpool a run with no ceiling named does not wait for the load" {
+    fake_jobpool
+    unset HELIX_TEST_MAX_LOAD
+    export HELIX_TEST_LOAD_WAIT_SECS=0
+    export HELIX_TEST_LOADAVG_FILE="$BATS_TEST_TMPDIR/loadavg"
+    mock_command_script nproc 'echo 72'
+    echo "999.00 90.00 80.00 3/900 1234" > "$HELIX_TEST_LOADAVG_FILE"
+    run "$SCRIPT" --commit test "[tag]"
+    [ "$status" -eq 0 ]
+    contains "jobpool running on testhost.invalid (target 30)" "$output"
+    lacks "waiting" "$output"
+    [ -s "$MOCK_DOCKER_LOG" ]
+}
+
+@test "a ceiling named by hand holds beside a running jobpool" {
+    fake_jobpool
+    export HELIX_TEST_MAX_LOAD=72 HELIX_TEST_LOAD_POLL_SECS=1
+    export HELIX_TEST_LOADAVG_FILE="$BATS_TEST_TMPDIR/loadavg"
+    echo "103.20 90.00 80.00 3/900 1234" > "$HELIX_TEST_LOADAVG_FILE"
+    mock_command_script sleep "echo \"12.00 90.00 80.00 3/900 1234\" > \"$HELIX_TEST_LOADAVG_FILE\""
+    run "$SCRIPT" --commit test "[tag]"
+    [ "$status" -eq 0 ]
+    contains "load 103, ceiling 72; waiting" "$output"
+    lacks "does not wait for the load" "$output"
+}
+
+@test "a jobpool whose daemon is not running leaves the load gate in place" {
+    fake_jobpool
+    # With no daemon, status prints nothing and exits 1.
+    sed -i 's/^    status) .*/    status) exit 1 ;;/' "$HELIX_TEST_JOBPOOL"
+    unset HELIX_TEST_MAX_LOAD
+    export HELIX_TEST_LOAD_WAIT_SECS=0
+    export HELIX_TEST_LOADAVG_FILE="$BATS_TEST_TMPDIR/loadavg"
+    mock_command_script nproc 'echo 72'
+    echo "57.10 50.00 40.00 3/900 1234" > "$HELIX_TEST_LOADAVG_FILE"
+    run "$SCRIPT" --commit test "[tag]"
+    [ "$status" -ne 0 ]
+    contains "still over its ceiling of 57" "$output"
+    [ ! -s "$MOCK_DOCKER_LOG" ]
 }
 
 @test "a second run waits for the workdir lock and names the holder" {
@@ -512,6 +637,89 @@ exit 0'
     contains "not a clean TSAN result" "$output"
 }
 
+# A docker stub for the sanitizer cases: the job's make prints a Catch2 summary,
+# and reading the job's report back (cat) answers with the report's own text.
+fake_sanitizer_host() {
+    mock_command_script docker '
+case "$1" in
+    ps) echo helix-test ;;
+    exec)
+        case "$*" in
+            *pgrep*) exit 1 ;;
+            *" cat /tmp/"*) echo "WARNING: ThreadSanitizer: data race (pid=1)" ;;
+            *test-tsan-one*) echo "[docker-exec] $*" >> "$MOCK_DOCKER_LOG"; echo "All tests passed (1 assertion in 1 test case)" ;;
+            *) echo "[docker-exec] $*" >> "$MOCK_DOCKER_LOG" ;;
+        esac ;;
+esac
+exit 0'
+}
+
+@test "a sanitizer job writes its report to a file named for the job, and the run brings it home" {
+    fake_sanitizer_host
+    run "$SCRIPT" --commit tsan '[ams]'
+    [ "$status" -eq 0 ]
+    # make is told where to write: a file carrying this job's tag, never one
+    # file shared by every job.
+    grep -qE 'TSAN_REPORT_FILE=/tmp/tsan_output-helix-test-host-run\.job-[0-9A-Za-z.-]+\.[0-9]+\.txt' "$MOCK_DOCKER_LOG"
+    refute_grep 'TSAN_REPORT_FILE=/tmp/tsan_output\.txt' "$MOCK_DOCKER_LOG"
+    # The report sits beside the job's log and the run names it ...
+    report=$(ls "$TMPDIR"/test-host-tsan-*.reports.txt)
+    [ "$(cat "$report")" = "WARNING: ThreadSanitizer: data race (pid=1)" ]
+    contains "→ sanitizer report: $report" "$output"
+    # ... and the container's copy is dropped once it is read.
+    grep -qE 'rm -f /tmp/tsan_output-helix-test-host-run\.job-[0-9A-Za-z.-]+\.[0-9]+\.txt' "$MOCK_DOCKER_LOG"
+}
+
+@test "two sanitizer runs name two report files, so neither reads the other's verdict" {
+    run "$SCRIPT" --commit tsan '[ams]'
+    first=$(grep -oE 'TSAN_REPORT_FILE=[^ ]+' "$MOCK_DOCKER_LOG" | head -1)
+    : > "$MOCK_DOCKER_LOG"
+    run "$SCRIPT" --commit tsan '[ams]'
+    second=$(grep -oE 'TSAN_REPORT_FILE=[^ ]+' "$MOCK_DOCKER_LOG" | head -1)
+    [ -n "$first" ]
+    [ -n "$second" ]
+    [ "$first" != "$second" ]
+}
+
+@test "an asan job names its report file for the job as the tsan job does" {
+    run "$SCRIPT" --commit asan '[ams]'
+    grep -qE 'ASAN_REPORT_FILE=/tmp/asan_output-helix-test-host-run\.job-[0-9A-Za-z.-]+\.[0-9]+\.txt' "$MOCK_DOCKER_LOG"
+    refute_grep 'ASAN_REPORT_FILE=/tmp/asan_output\.txt' "$MOCK_DOCKER_LOG"
+}
+
+@test "test-tsan-one writes the report file it is given and reads its verdict from it" {
+    # The real recipe and the real verdict macro, run on a stand-in binary.
+    local mk="$WORKTREE_ROOT/mk/tests.mk" dir="$BATS_TEST_TMPDIR/recipe"
+    local fake="$BATS_TEST_TMPDIR/fake-tsan" report="$BATS_TEST_TMPDIR/report.txt"
+    mkdir -p "$dir"
+    { printf 'SHELL := /bin/bash\nECHO := @echo\nQ := @\ntest-tsan-build: ;\n'
+      sed -n '/^define report_sanitizer_result/,/^endef/p' "$mk"
+      mk_fragment "$mk" '^# Run specific test with TSAN' test-tsan-one; } > "$dir/Makefile"
+    grep -q '^test-tsan-one:' "$dir/Makefile" || fail "no test-tsan-one recipe in the fragment"
+    cat > "$fake" <<'FAKE'
+#!/bin/sh
+echo "All tests passed (1 assertion in 1 test case)"
+printf '%s\n' "$FAKE_REPORT_LINE"
+FAKE
+    chmod +x "$fake"
+
+    # A clean binary: the run is its output in the file it was given.
+    run make -C "$dir" --no-print-directory test-tsan-one TEST=x \
+        TSAN_REPORT_FILE="$report" TEST_TSAN_BIN="$fake" TSAN_RUN_OPTIONS= SEED= \
+        TSAN_REPORT_RE='WARNING: ThreadSanitizer' RED= BOLD= GREEN= RESET=
+    [ "$status" -eq 0 ]
+    contains "✓ TSAN clean — no sanitizer reports" "$output"
+    [ "$(cat "$report")" = "All tests passed (1 assertion in 1 test case)" ]
+
+    # A reporting binary: the verdict comes from that file.
+    FAKE_REPORT_LINE="WARNING: ThreadSanitizer: data race" \
+    run make -C "$dir" --no-print-directory test-tsan-one TEST=x \
+        TSAN_REPORT_FILE="$report" TEST_TSAN_BIN="$fake" TSAN_RUN_OPTIONS= SEED= \
+        TSAN_REPORT_RE='WARNING: ThreadSanitizer' RED= BOLD= GREEN= RESET=
+    [ "$status" -ne 0 ]
+    contains "✗ TSAN FAILED — 1 sanitizer report(s) in $report" "$output"
+}
+
 # The jobpool execs the job made, without the watchdog's consumer (sh).
 job_pool_execs() {
     grep -vx "jobpool exec sh" "$MOCK_JOBPOOL_LOG"
@@ -540,7 +748,7 @@ FAKE
     run "$SCRIPT" --commit test
     [ "$status" -eq 0 ]
     contains "using -j" "$output"
-    grep -qE 'HELIX_JFLAG=-j[0-9]+ helix-test bash -lc make test \$HELIX_JFLAG' "$MOCK_DOCKER_LOG"
+    grep -qE 'HELIX_JFLAG=-j[0-9]+ helix-test bash -lc (renice [^;]*; )?make test \$HELIX_JFLAG' "$MOCK_DOCKER_LOG"
 }
 
 @test "test hands its arguments to helix-tests, in a run with no mirror" {
@@ -658,7 +866,11 @@ exit 0'
 # python3 that prints the scheduling it inherited and the jobserver it was handed.
 run_mutate_for_real() {
     mock_command_script make 'echo "MAKE: $*" >> "$BATS_TEST_TMPDIR/make.log"'
-    mock_command_script python3 'echo "POLICY: $(chrt -p $$)"; echo "NICE: $(nice)"; echo "MAKEFLAGS=${MAKEFLAGS:-}"; echo "VERDICT: CLEAN"'
+    # The host's scheduler daemon (system76-scheduler on Pop!_OS) can move a
+    # shell back to SCHED_OTHER within seconds, so the tests read the chrt call
+    # the job made rather than the policy the kernel holds afterwards.
+    mock_command_script chrt 'echo "$*" >> "$BATS_TEST_TMPDIR/chrt.log"'
+    mock_command_script python3 'echo "NICE: $(nice)"; echo "MAKEFLAGS=${MAKEFLAGS:-}"; echo "VERDICT: CLEAN"'
     mock_command_script docker '
 case "$1" in
     ps) echo helix-test ;;
@@ -741,7 +953,7 @@ exit 0'
     run "$SCRIPT" mutate --tests '[x]'
     [ "$status" -eq 0 ]
     contains "background job: SCHED_IDLE, outside the jobpool" "$output"
-    contains "SCHED_IDLE" "$output"
+    grep -qx -- "-i -p 0 [0-9]*" "$BATS_TEST_TMPDIR/chrt.log"
     contains "NICE: 19" "$output"
     printf '%s\n' "$output" | grep -qx 'MAKEFLAGS='
     lacks "could not lower" "$output"
@@ -788,18 +1000,55 @@ exit 0'
     run "$SCRIPT" mutate --tests '[x]'
     [ "$status" -eq 0 ]
     contains "using -j" "$output"
-    contains "SCHED_IDLE" "$output"
+    grep -qx -- "-i -p 0 [0-9]*" "$BATS_TEST_TMPDIR/chrt.log"
     contains "NICE: 19" "$output"
 }
 
-@test "only mutate yields: a sweep beside the same pool joins it at its own priority" {
+@test "only mutate yields: a gate's sweep beside the same pool joins it at its own priority" {
     fake_jobpool
     export MOCK_MOUNTS="$BATS_TEST_TMPDIR/mnt /work"
-    run "$SCRIPT" --commit sweep
+    HELIX_TEST_GATE=1 run "$SCRIPT" --commit sweep
     [ "$status" -eq 0 ]
     lacks "background job" "$output"
     [ "$(job_pool_execs)" = "jobpool exec sudo" ]
     refute_grep "chrt" "$MOCK_DOCKER_LOG"
+}
+
+# --- gates outrank every other run ------------------------------------------
+
+@test "a run outside a gate steps down to nice 19 before its command starts" {
+    fake_jobpool
+    run_container_job
+    mock_command_script make 'echo "MAKE: $* NICE: $(nice)"'
+    run "$SCRIPT" --commit sweep
+    [ "$status" -eq 0 ]
+    printf '%s\n' "$output" | grep -qE '^\[[0-9]{2}:[0-9]{2}:[0-9]{2}\] test-host: running at nice 19 \(non-gate run'
+    printf '%s\n' "$output" | grep -qE '^MAKE: unit-sweep .* NICE: 19$'
+}
+
+@test "the step-down cases hold when the gate that runs this file exports its own mark" {
+    [ -z "${HELIX_STEP_DOWN_NESTED:-}" ] || skip "the nested run itself"
+    HELIX_STEP_DOWN_NESTED=1 HELIX_TEST_GATE=1 HELIX_TEST_GATE_PRIORITY=0 \
+        run bats -f 'steps down to nice 19|keeps its priority' "$BATS_TEST_FILENAME"
+    [ "$status" -eq 0 ] || { printf '%s\n' "$output"; return 1; }
+    [ "$(printf '%s\n' "$output" | grep -c '^ok ')" -eq 2 ]
+}
+
+@test "a gate's run keeps its priority, and HELIX_TEST_GATE_PRIORITY=0 leaves every run at its own" {
+    local own
+    own=$(nice)
+    [ "$own" -lt 19 ] || skip "this shell already runs at nice 19"
+    fake_jobpool
+    run_container_job
+    mock_command_script make 'echo "MAKE: $* NICE: $(nice)"'
+    HELIX_TEST_GATE=1 run "$SCRIPT" --commit sweep
+    [ "$status" -eq 0 ]
+    lacks "running at nice 19" "$output"
+    printf '%s\n' "$output" | grep -qE "^MAKE: unit-sweep .* NICE: $own\$"
+    HELIX_TEST_GATE_PRIORITY=0 run "$SCRIPT" --commit sweep
+    [ "$status" -eq 0 ]
+    lacks "running at nice 19" "$output"
+    printf '%s\n' "$output" | grep -qE "^MAKE: unit-sweep .* NICE: $own\$"
 }
 
 # --- ZFS: leftover cap marker, zfs_arc_sys_free check ----------------------
@@ -898,9 +1147,7 @@ watchdog_fixture() { # <heartbeat age in seconds>
     echo "$WRAPPER" > "$JOB/pid"
     touch -d "-$1 seconds" "$JOB/heartbeat"
     FUNCS="$BATS_TEST_TMPDIR/watchdog.sh"
-    awk '/^(job_kill|watchdog)_snippet\(\) \{$/ { f = 1; next }
-         f && /^SNIPPET$/ { f = 0 }
-         f && !/^    cat <<.SNIPPET.$/' "$SCRIPT" > "$FUNCS"
+    snippets job_kill_snippet watchdog_snippet > "$FUNCS"
     bash -n "$FUNCS"
     grep -q "^helix_job_watchdog()" "$FUNCS"
 }
@@ -976,4 +1223,74 @@ watchdog_fixture() { # <heartbeat age in seconds>
     kill "$left" "$copy" "$WRAPPER" "$hold" 2>/dev/null || true
     [ "$status" -eq 0 ]
     [ "$stopped" = 1 ]
+}
+
+# --- stopping a job keeps the pool's tokens ---------------------------------
+
+# Tokens waiting in a FIFO, by FIONREAD, without taking any: how jobpool's
+# status counts them.
+fifo_tokens() { # <fifo>
+    local req=0x541B
+    [ "$(uname -s)" != Darwin ] || req=0x4004667f
+    perl -MFcntl -e 'sysopen(my $f, $ARGV[0], O_RDWR|O_NONBLOCK) or exit 1; my $n = pack("i", 0); ioctl($f, hex($ARGV[1]), $n) or exit 1; print unpack("i", $n)' "$1" "$req"
+}
+
+# A job as the container runs it, joined to a pool of its own: bash opens the
+# FIFO on 3 and 4 and exports MAKEFLAGS, make recurses once through $(MAKE),
+# and the sub-make takes every token for its six jobs. Its children take two
+# seconds to die on TERM, as a compiler under load does, so a second TERM
+# reaching the sub-make while it waits for them finds it waiting.
+pooled_job_fixture() { # <tokens>
+    POOL="$BATS_TEST_TMPDIR/pool"
+    mkdir -p "$POOL"
+    mkfifo "$POOL/fifo"
+    exec 9<>"$POOL/fifo"
+    TOKENS=$1
+    printf '%*s' "$TOKENS" '' | tr ' ' '+' >&9
+    printf 'all:\n\t@$(MAKE) --no-print-directory -f sub.mk all\n' > "$POOL/top.mk"
+    { echo 'JOBS := j1 j2 j3 j4 j5 j6'
+      echo 'all: $(JOBS)'
+      echo '$(JOBS):'
+      echo "	@sh -c 'trap \"sleep 2; exit 143\" TERM; sleep 600 & wait'"; } > "$POOL/sub.mk"
+    TAG="kill-pool-$$"
+    FUNCS="$BATS_TEST_TMPDIR/kill.sh"
+    snippets job_kill_snippet > "$FUNCS"
+    bash -n "$FUNCS"
+    grep -q "^helix_job_kill()" "$FUNCS"
+    HELIX_TEST_JOB=$TAG bash -c 'if { exec 3<>"'"$POOL"'/fifo" 4<>"'"$POOL"'/fifo" && export MAKEFLAGS="-j --jobserver-auth=3,4" CARGO_MAKEFLAGS="-j --jobserver-auth=3,4"; } 2>/dev/null; then :; else exit 9; fi; cd "'"$POOL"'" && make -f top.mk all' > "$POOL/out.log" 2>&1 &
+    WRAPPER=$!
+    local _
+    for _ in $(seq 1 200); do [ "$(fifo_tokens "$POOL/fifo")" = 0 ] && break; sleep 0.05; done
+}
+
+# A stop that failed leaves its tree sleeping: end it, by the pids its tag names.
+teardown() {
+    [ -n "${TAG:-}" ] || return 0
+    local p
+    for p in $(grep -lz "HELIX_TEST_JOB=$TAG" /proc/[0-9]*/environ 2>/dev/null | cut -d/ -f3); do kill -KILL "$p" 2>/dev/null; done
+}
+
+@test "a stop returns every pool token the job's make holds" {
+    command -v perl >/dev/null 2>&1 || skip "counting a FIFO needs perl"
+    make --version 2>/dev/null | head -n 1 | grep -Eq '^GNU Make (4\.[2-9]|[5-9])' || skip "joining a pool needs GNU make 4.2 or later"
+    pooled_job_fixture 4
+    [ "$(fifo_tokens "$POOL/fifo")" = 0 ] || { cat "$POOL/out.log"; fail "the make took no pool token"; }
+    # Two stops overlapping, the second 0.3s in: the second TERM that reaches
+    # the sub-make while it waits for its children. In the container the
+    # parent make's own forward supplies that TERM microseconds after the
+    # loop's, close enough to coalesce about half the time, so a lone stop is
+    # a coin flip; a second instance is the same TERM, on demand.
+    timeout 40 bash -c '. "$1"; helix_job_kill helix-test "$2" "" 3' _ "$FUNCS" "$TAG" & local first=$!
+    sleep 0.3
+    timeout 40 bash -c '. "$1"; helix_job_kill helix-test "$2" "" 3' _ "$FUNCS" "$TAG" & local second=$!
+    wait "$first"; local rc1=$?
+    wait "$second"; local rc2=$?
+    wait "$WRAPPER" 2>/dev/null || true
+    # Counted before 9 closes: the last descriptor on a FIFO takes what it holds with it.
+    local got
+    got=$(fifo_tokens "$POOL/fifo")
+    exec 9>&-
+    [ "$rc1$rc2" = 00 ]
+    echo "tokens back after the stop: $got of $TOKENS"
+    [ "$got" = "$TOKENS" ]
 }

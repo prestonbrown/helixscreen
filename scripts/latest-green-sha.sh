@@ -14,6 +14,11 @@
 #   - every workflow named in --require ran and concluded success (default
 #     "Build,Code Quality", the two that run on every push); path-filtered
 #     workflows such as XML Lint count when they ran and are not required.
+# A push that changes only documentation (scripts/gate_select.py docs-only: the
+# same rule build.yml skips its compile jobs by) is passed over, because its
+# Build run never compiled anything. The tree it leaves has the code of the
+# next older push, so that push's verdict is the answer for both.
+#
 # A commit that fails a rule is named on stderr with the reason, so the caller
 # sees what was passed over. Exit 1 when no commit in the window qualifies.
 #
@@ -57,6 +62,26 @@ shas=$("$GH" run list --branch "$BRANCH" --event push --limit "$DEPTH" \
     exit 2
 }
 
+HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+
+# docs_only_over <sha> <older...>: succeeds when <sha> changes only documentation
+# relative to the nearest of the older pushes that is its ancestor. Prints that
+# push. Fails (so the commit is judged on its own runs) when none is, or when the
+# classifier cannot run.
+docs_only_over() {
+    local sha=$1 prev changed
+    shift
+    for prev in "$@"; do
+        [ "$prev" = "$sha" ] && continue
+        git merge-base --is-ancestor "$prev" "$sha" 2>/dev/null || continue
+        changed=$(git diff --name-only --no-renames "$prev" "$sha") || return 1
+        [ "$(printf '%s' "$changed" | python3 "$HERE/gate_select.py" docs-only --changed-from /dev/stdin 2>/dev/null)" = true ] || return 1
+        printf '%s' "$prev"
+        return 0
+    done
+    return 1
+}
+
 # verdict <sha>: empty when green, else the reason it is not. Sets CANCELLED to
 # the ids of cancelled runs and OTHER_BAD=1 when anything else disqualifies it.
 verdict() {
@@ -95,7 +120,9 @@ verdict() {
 }
 
 tried=" "
-for sha in $shas; do
+read -ra pushes <<<"$(printf '%s ' $shas)"
+for i in "${!pushes[@]}"; do
+    sha=${pushes[$i]}
     case "$tried" in *" $sha "*) continue ;; esac
     tried+="$sha "
     # A push later force-pushed away is not on B any more.
@@ -103,6 +130,10 @@ for sha in $shas; do
         echo "  skip ${sha:0:9}: not on origin/$BRANCH" >&2
         continue
     }
+    if over=$(docs_only_over "$sha" "${pushes[@]:$((i + 1))}"); then
+        echo "  skip ${sha:0:9} $(git log -1 --format=%s "$sha" | cut -c1-60): docs-only over ${over:0:9}, judged by that push" >&2
+        continue
+    fi
     why=$(verdict "$sha"; printf '\037%s\037%s' "$CANCELLED" "$OTHER_BAD")
     IFS=$'\037' read -r why cancelled other_bad <<<"$why"
     if [ -z "$why" ]; then

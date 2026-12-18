@@ -53,6 +53,9 @@ void UpgradeBanner::init() {
     if (!message_subject_initialized_) {
         message_subject_.init_string(g_message_buf, nullptr, kMessageBufSize, "");
         subjects_.publish("upgrade_banner_text", &message_subject_);
+        // The navbar's Settings dot binds this; init() runs before the navbar XML is created.
+        badge_subject_.init_int(0);
+        subjects_.publish("upgrade_settings_badge", &badge_subject_);
         message_subject_initialized_ = true;
     }
 
@@ -152,6 +155,9 @@ void UpgradeBanner::evaluate_visibility() {
     if (!banner_) {
         return;
     }
+
+    lv_subject_set_int(badge_subject_.get(),
+                       UpgradeNudge::instance().should_show_settings_badge() ? 1 : 0);
 
     bool should_show = UpgradeNudge::instance().should_show_banner();
     if (should_show) {

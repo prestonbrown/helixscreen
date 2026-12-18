@@ -24,6 +24,9 @@
 #include "i_moonraker_api.h"
 #include "lvgl.h"
 #include "macro_executor.h"
+#include "printer_discovery.h"
+#include "printer_fan_state.h"
+#include "printer_state.h"
 #include "ui/fan_spin_animation.h"
 #include "ui/ui_widget_helpers.h"
 
@@ -34,18 +37,16 @@
 
 using namespace helix;
 
-// ============================================================================
 // LONG-PRESS RENAME HELPERS
-// ============================================================================
 
 namespace {
 
-struct FanRenameData {
-    std::string object_name;
-    std::string display_name;
-    lv_point_t press_start_point{};
-    bool press_point_valid = false;
+/// Where the press on a fan card began. One finger drives one press at a time.
+struct RenamePress {
+    lv_point_t start{};
+    bool valid = false;
 };
+RenamePress s_rename_press;
 
 /// True when the active press landed on (or bubbled up from) a drag surface
 /// (is_drag_surface_hit()): the fan speed dial. Its events bubble to the card
@@ -64,63 +65,18 @@ bool press_consumed_by_value_widget(lv_event_t* e) {
 /// press began. LVGL fires LONG_PRESSED on hold duration alone, so a press that
 /// slid across the card is a drag, not a rename gesture. Mirrors
 /// HomePanel::finger_drifted_since_press.
-bool finger_drifted_since_press(const FanRenameData* data) {
-    if (!data->press_point_valid)
+bool finger_drifted_since_press() {
+    if (!s_rename_press.valid)
         return false;
     lv_indev_t* indev = lv_indev_active();
     if (!indev)
         return false;
     lv_point_t now;
     lv_indev_get_point(indev, &now);
-    const int dx = now.x - data->press_start_point.x;
-    const int dy = now.y - data->press_start_point.y;
+    const int dx = now.x - s_rename_press.start.x;
+    const int dy = now.y - s_rename_press.start.y;
     const int limit = lv_dpx(app_constants::input::kEditModeMoveCancelDpx);
     return (dx * dx + dy * dy) > (limit * limit);
-}
-
-void on_fan_pressed(lv_event_t* e) {
-    auto* data = static_cast<FanRenameData*>(lv_event_get_user_data(e));
-    if (!data)
-        return;
-    lv_indev_t* indev = lv_indev_active();
-    if (indev) {
-        lv_indev_get_point(indev, &data->press_start_point);
-        data->press_point_valid = true;
-    } else {
-        data->press_point_valid = false;
-    }
-}
-
-void on_fan_long_pressed(lv_event_t* e) {
-    auto* data = static_cast<FanRenameData*>(lv_event_get_user_data(e));
-    if (!data)
-        return;
-    // Renaming requires a deliberate, stationary hold. A hold that landed on the
-    // speed dial, or one that drifted from its press point, is the user adjusting
-    // fan speed — surfacing the rename modal there is the accidental trigger we
-    // are guarding against.
-    if (press_consumed_by_value_widget(e) || finger_drifted_since_press(data)) {
-        spdlog::trace("[FanControlOverlay] long-press on '{}' ignored (dial drag / drift)",
-                      data->object_name);
-        return;
-    }
-    spdlog::debug("[FanControlOverlay] Long press on '{}'", data->object_name);
-    helix::ui::end_press(e);
-    helix::settings::get_fan_settings_overlay().handle_fan_rename(data->object_name,
-                                                                  data->display_name);
-}
-
-void on_fan_rename_data_delete(lv_event_t* e) {
-    delete static_cast<FanRenameData*>(lv_event_get_user_data(e));
-}
-
-void attach_long_press_rename(lv_obj_t* widget, const std::string& object_name,
-                              const std::string& display_name) {
-    auto* data = new FanRenameData{object_name, display_name};
-    lv_obj_set_clickable(widget, true);
-    lv_obj_add_event_cb(widget, on_fan_pressed, LV_EVENT_PRESSED, data);
-    lv_obj_add_event_cb(widget, on_fan_long_pressed, LV_EVENT_LONG_PRESSED, data);
-    lv_obj_add_event_cb(widget, on_fan_rename_data_delete, LV_EVENT_DELETE, data);
 }
 
 /// A chamber air mode button: user_data names the mode (chamber_air::mode_id).
@@ -154,9 +110,7 @@ lv_obj_t* open_fan_control_overlay(lv_obj_t* parent_screen) {
 }
 } // namespace helix
 
-// ============================================================================
 // CONSTRUCTOR / DESTRUCTOR
-// ============================================================================
 
 FanControlOverlay::FanControlOverlay(PrinterState& printer_state) : printer_state_(printer_state) {}
 
@@ -174,9 +128,43 @@ FanControlOverlay::~FanControlOverlay() {
     spdlog::trace("[FanControlOverlay] Destroyed");
 }
 
-// ============================================================================
 // OVERLAYBASE IMPLEMENTATION
-// ============================================================================
+
+void FanControlOverlay::on_fan_rename_hold(lv_event_t* e) {
+    if (lv_event_get_code(e) == LV_EVENT_PRESSED) {
+        lv_indev_t* indev = lv_indev_active();
+        s_rename_press.valid = indev != nullptr;
+        if (indev)
+            lv_indev_get_point(indev, &s_rename_press.start);
+        return;
+    }
+    auto* self = helix::lazy_global_if_exists<FanControlOverlay>();
+    const auto index = helix::ui::event_user_int(e);
+    if (!self || !index || *index < 0 ||
+        static_cast<size_t>(*index) >= self->rename_targets_.size())
+        return;
+    // Copied: the rename can rebuild the cards and this list with them.
+    const RenameTarget target = self->rename_targets_[static_cast<size_t>(*index)];
+    // Renaming requires a deliberate, stationary hold. A hold that landed on the
+    // speed dial, or one that drifted from its press point, is the user adjusting
+    // fan speed — surfacing the rename modal there is the accidental trigger we
+    // are guarding against.
+    if (press_consumed_by_value_widget(e) || finger_drifted_since_press()) {
+        spdlog::trace("[FanControlOverlay] long-press on '{}' ignored (dial drag / drift)",
+                      target.object_name);
+        return;
+    }
+    spdlog::debug("[FanControlOverlay] Long press on '{}'", target.object_name);
+    helix::ui::end_press(e);
+    helix::settings::get_fan_settings_overlay().handle_fan_rename(target.object_name,
+                                                                  target.display_name);
+}
+
+std::string FanControlOverlay::add_rename_target(const std::string& object_name,
+                                                 const std::string& display_name) {
+    rename_targets_.push_back({object_name, display_name});
+    return std::to_string(rename_targets_.size() - 1);
+}
 
 lv_obj_t* FanControlOverlay::create(lv_obj_t* parent) {
     register_xml_callbacks({{"on_chamber_air_mode_clicked", on_chamber_air_mode_clicked}});
@@ -188,7 +176,6 @@ lv_obj_t* FanControlOverlay::create(lv_obj_t* parent) {
 
     fans_container_ = helix::ui::find_required(overlay_root_, "fans_container", get_name());
 
-    // Populate fans from current PrinterState
     populate_fans();
 
     return overlay_root_;
@@ -230,22 +217,18 @@ void FanControlOverlay::on_activate() {
         DisplaySettingsManager::instance().subject_animations_enabled(), this,
         [](FanControlOverlay* self, int /* enabled */) {
             if (self->is_visible()) {
-                // Refresh controllable fan dial animations
                 for (auto& afd : self->animated_fan_dials_) {
                     if (afd.dial) {
                         afd.dial->refresh_animation();
                     }
                 }
-                // Refresh auto fan card animations
                 self->refresh_all_auto_fan_animations();
             }
         },
         DisplaySettingsManager::instance().get_subjects_lifetime());
 
-    // Subscribe to per-fan speed subjects for reactive updates
     subscribe_to_fan_speeds();
 
-    // Refresh fan speeds from current state
     update_fan_speeds();
 
     spdlog::trace("[{}] Activated", get_name());
@@ -303,6 +286,7 @@ void FanControlOverlay::release_fan_widgets() {
     }
     animated_fan_dials_.clear();
     auto_fan_cards_.clear();
+    rename_targets_.clear();
 }
 
 void FanControlOverlay::on_ui_destroyed() {
@@ -327,19 +311,14 @@ void FanControlOverlay::on_root_deleted(lv_event_t* e) {
     self.overlay_root_ = nullptr;
 }
 
-// ============================================================================
 // PRIVATE HELPERS
-// ============================================================================
 
 void FanControlOverlay::set_auto_fan_speed_text(AutoFanCard::SpeedText& speed, int speed_pct,
                                                 std::optional<int> rpm) {
     char text[sizeof(speed.buf)];
-    if (rpm.has_value() && *rpm > 0) {
-        std::snprintf(text, sizeof(text), "%d%% \xC2\xB7 %d RPM", speed_pct, *rpm);
-    } else {
-        helix::format::format_percent(speed_pct, text, sizeof(text));
-    }
+    helix::format::format_percent(speed_pct, text, sizeof(text));
     lv_subject_set_string(&speed.subject, text);
+    lv_subject_set_int(&speed.rpm, rpm.value_or(0) > 0 ? *rpm : 0);
 }
 
 void FanControlOverlay::populate_fans() {
@@ -356,6 +335,7 @@ void FanControlOverlay::populate_fans() {
         helix::ui::fan_spin_stop(card.fan_icon);
     }
     auto_fan_cards_.clear();
+    rename_targets_.clear();
 
     // Now safe to destroy the LVGL widget tree. safe_clean_children reparents each
     // child to lv_layer_top() + schedules lv_obj_delete_async — escaping the
@@ -390,11 +370,13 @@ void FanControlOverlay::populate_fans() {
             AnimatedFanDial afd;
             afd.object_name = fan.object_name;
             afd.owned_role = role;
+            // Long-press to rename, on the card root only: a hold on the arc
+            // or its handle controls speed.
+            const std::string rename_index = add_rename_target(fan.object_name, fan.display_name);
             afd.dial = std::make_unique<FanDial>(fans_container_, fan.display_name, fan.object_name,
-                                                 fan.speed_percent);
+                                                 fan.speed_percent, false, rename_index);
             afd.dial->set_rpm(fan.rpm);
 
-            // Set callback for user-initiated speed changes (dial interaction)
             if (role) {
                 afd.dial->set_hold_until_release(true);
                 afd.dial->set_on_speed_changed(
@@ -407,11 +389,6 @@ void FanControlOverlay::populate_fans() {
                         send_fan_speed(fan_id, speed_percent);
                     });
             }
-
-            // Long-press to rename — registered on card root only.
-            // The arc is excluded so long-press on the arc/handle controls speed,
-            // not rename.
-            attach_long_press_rename(afd.dial->get_root(), fan.object_name, fan.display_name);
 
             animated_fan_dials_.push_back(std::move(afd));
 
@@ -461,11 +438,14 @@ void FanControlOverlay::populate_fans() {
             speed->name = "fan_status_card_" + std::to_string(next_card_id++) + "_speed";
             speed->subject.init_string(speed->buf, nullptr, sizeof(speed->buf), "");
             speed->manager.publish(speed->name.c_str(), &speed->subject);
+            speed->rpm.init_int(0);
+            speed->manager.register_subject(&speed->rpm);
             set_auto_fan_speed_text(*speed, fan.speed_percent, fan.rpm);
 
+            const std::string rename_index = add_rename_target(fan.object_name, fan.display_name);
             const char* attrs[] = {"fan_name",    fan.display_name.c_str(), "speed_percent",
                                    speed_num_str, "speed_subject",          speed->name.c_str(),
-                                   nullptr};
+                                   "hold_index",  rename_index.c_str(),     nullptr};
 
             lv_obj_t* card =
                 static_cast<lv_obj_t*>(lv_xml_create(fans_container_, "fan_status_card", attrs));
@@ -477,18 +457,18 @@ void FanControlOverlay::populate_fans() {
                     lv_obj_set_event_bubble(arc, true);
                 }
 
-                // Find fan icon for spin animation
+                if (lv_obj_t* rpm_label = helix::ui::find_required(card, "rpm_label", get_name())) {
+                    lv_label_bind_text(rpm_label, &speed->rpm, "%d RPM");
+                    lv_obj_bind_flag_if_eq(rpm_label, &speed->rpm, LV_OBJ_FLAG_HIDDEN, 0);
+                }
+
                 lv_obj_t* fan_icon = helix::ui::find_required(card, "fan_icon", get_name());
                 if (fan_icon) {
                     lv_obj_set_style_transform_pivot_x(fan_icon, LV_PCT(50), 0);
                     lv_obj_set_style_transform_pivot_y(fan_icon, LV_PCT(50), 0);
                 }
 
-                // Attach auto-resize for dynamic arc scaling
                 helix::ui::fan_arc_attach_auto_resize(card);
-
-                // Long-press to rename
-                attach_long_press_rename(card, fan.object_name, fan.display_name);
 
                 AutoFanCard afc;
                 afc.object_name = fan.object_name;
@@ -499,7 +479,6 @@ void FanControlOverlay::populate_fans() {
                 afc.last_speed_pct = fan.speed_percent;
                 auto_fan_cards_.push_back(std::move(afc));
 
-                // Start spin animation if fan is running
                 update_auto_fan_animation(auto_fan_cards_.back(), fan.speed_percent);
 
                 spdlog::trace("[{}] Created fan_status_card for '{}' ({}%)", get_name(),
@@ -578,7 +557,7 @@ void FanControlOverlay::send_fan_speed(const std::string& object_name, int speed
             // Silent success
         },
         [object_name](const MoonrakerError& err) {
-            helix::ui::notify_error_tr(TR_NOOP("Fan control failed: {}"), err);
+            helix::notify_error_tr(TR_NOOP("Fan control failed: {}"), err);
         });
 }
 
@@ -740,21 +719,17 @@ void FanControlOverlay::subscribe_to_fan_speeds() {
 }
 
 void FanControlOverlay::unsubscribe_from_fan_speeds() {
-    // Unbind AnimatedValue instances
     for (auto& afd : animated_fan_dials_) {
         afd.animation.unbind();
     }
 
-    // Clear auto fan observers
     fan_speed_observers_.clear();
     fan_rpm_observer_.reset();
 
     spdlog::trace("[{}] Unsubscribed from fan speed subjects", get_name());
 }
 
-// ============================================================================
 // FAN ICON SPIN ANIMATION
-// ============================================================================
 
 void FanControlOverlay::update_auto_fan_animation(AutoFanCard& card, int speed_pct) {
     card.last_speed_pct = speed_pct;

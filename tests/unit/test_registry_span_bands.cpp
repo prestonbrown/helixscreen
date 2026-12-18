@@ -23,6 +23,7 @@
 
 #include "ui_breakpoint.h"
 
+#include "../test_helpers/sample_checks.h"
 #include "grid_layout.h"
 #include "panel_widget_registry.h"
 #include "panel_widget_size.h"
@@ -172,6 +173,7 @@ TEST_CASE("registry spans: authored spans land in the intended pixel band",
         {"print_status", {1, 1}},
         {"shutdown", {0, 0}},
         {"lock", {0, 0}},
+        {"files", {0, 0}},
         {"power_device", {0, 0}},
         {"network", {0, 0}},
         {"firmware_restart", {0, 0}},
@@ -216,12 +218,15 @@ TEST_CASE("registry spans: authored spans land in the intended pixel band",
         {"filament_buffer", {0, 0}},
         {"print_stats", {1, 1}},
         {"display_message", {1, 0}},
+        {"printer_state", {1, 0}},
         {"maintenance", {0, 0}},
         {"gcode_console", {1, 1}},
         {"camera", {1, 1}},
         {"notifications", {0, 0}},
     };
 
+    helix::test::SampleChecks samples;
+    std::size_t probed = 0;
     for (const auto& g : kGeometries) {
         const CellMetrics m = metrics_for(g);
 
@@ -233,12 +238,15 @@ TEST_CASE("registry spans: authored spans land in the intended pixel band",
             // row here and fails, which is the prompt to decide what band its
             // span should land in rather than discovering it on a device.
             auto it = expected.find(def.id);
-            INFO("widget " << def.id << " has no pinned bands");
-            REQUIRE(it != expected.end());
-            INFO(g.name << " " << def.id << " span " << def.colspan << "x" << def.rowspan << " -> "
-                        << w << "x" << h << "px");
-            CHECK(width_band(w, tier_of(g)) == it->second.first);
-            CHECK(height_band(h, tier_of(g)) == it->second.second);
+            const std::string label = std::string(g.name) + " " + def.id + " span " +
+                                      std::to_string(def.colspan) + "x" +
+                                      std::to_string(def.rowspan) + " -> " + std::to_string(w) +
+                                      "x" + std::to_string(h) + "px";
+            probed += 3;
+            SAMPLE_REQUIRE(samples, it != expected.end(), label + ": widget has no pinned bands");
+            SAMPLE_CHECK(samples, width_band(w, tier_of(g)) == it->second.first, label);
+            SAMPLE_CHECK(samples, height_band(h, tier_of(g)) == it->second.second, label);
         }
     }
+    samples.done(probed);
 }

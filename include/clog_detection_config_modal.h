@@ -8,6 +8,7 @@
 #include "core/subject.h"
 #include "lvgl/lvgl.h"
 
+#include <functional>
 #include <optional>
 #include <string>
 
@@ -32,7 +33,7 @@ class AmsBackend;
  *   detection-mode gcode, 0 otherwise — drives hidden on the mode/length controls
  *
  * Detection mode and detection length are written with whatever command the
- * active backend names (AmsBackend::clog_detection_mode_gcode). The widget
+ * active backend names (IClogDetectionConfig::clog_detection_mode_gcode). The widget
  * itself is offered whenever clog_meter_mode > 0, which includes AFC buffer
  * fault detection (mode 3), so the modal is reachable on backends with no such
  * setting; they name none and the controls hide.
@@ -41,14 +42,19 @@ class AmsBackend;
  */
 class ClogDetectionConfigModal : public Modal {
   public:
-    ClogDetectionConfigModal(const std::string& widget_id, const std::string& panel_id);
+    /// Told the saved source and danger threshold, so the widget that opened
+    /// the modal redraws under them.
+    using SavedCallback = std::function<void(int source, int danger_threshold)>;
+
+    ClogDetectionConfigModal(const std::string& widget_id, const std::string& panel_id,
+                             SavedCallback on_saved = {});
     ~ClogDetectionConfigModal() override;
 
     /**
      * @brief Build the detection-mode gcode for a backend, if it has one.
      *
-     * The backend answers (AmsBackend::clog_detection_mode_gcode); one with no
-     * detection-mode setting returns nullopt so the caller sends nothing.
+     * The backend answers (IClogDetectionConfig::clog_detection_mode_gcode); one
+     * without that capability gets nullopt so the caller sends nothing.
      *
      * @param backend    Active AMS backend, or nullptr
      * @param mode       0=off, 1=manual, 2=auto
@@ -96,6 +102,7 @@ class ClogDetectionConfigModal : public Modal {
     static void on_det_length_changed(lv_event_t* e);
 
     std::string widget_id_;
+    SavedCallback on_saved_;
     std::string panel_id_;
     int source_ = 0;             // 0=auto, 1=encoder, 2=flowguard, 3=afc
     int detection_mode_ = 2;     // 0=off, 1=manual, 2=auto

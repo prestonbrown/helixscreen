@@ -4,6 +4,7 @@
 #if HELIX_ENABLE_SCREENSAVER
 
 #include "../lvgl_test_fixture.h"
+#include "../test_helpers/sample_checks.h"
 #include "../test_helpers/screensaver_cost_model.h"
 #include "../test_helpers/screensaver_sim_kit.h"
 #include "../test_helpers/screensaver_test_access.h"
@@ -109,37 +110,36 @@ bool same_positions(const FirefliesSim& a, const FirefliesSim& b) {
 
 } // namespace
 
-// ============================================================================
 // FirefliesSim
-// ============================================================================
 
 TEST_CASE("a fireflies population has 2 to 5 baits and 100 to 175 flies, each chasing a live bait",
           "[screensaver][fireflies_sim]") {
+    helix::test::SampleChecks samples;
     std::set<size_t> bait_counts;
     std::set<size_t> fly_counts;
     const float half_w = 40.0f * static_cast<float>(W) / static_cast<float>(H);
     for (uint32_t seed = 1; seed <= 200; seed++) {
         Swarm s(seed);
         const FirefliesSim& sim = s.sim;
-        REQUIRE(sim.baits_alive() >= 2);
-        REQUIRE(sim.baits_alive() <= 5);
-        REQUIRE(sim.flies().size() >= 100);
-        REQUIRE(sim.flies().size() <= 175);
+        SAMPLE_REQUIRE(samples, sim.baits_alive() >= 2, seed);
+        SAMPLE_REQUIRE(samples, sim.baits_alive() <= 5, seed);
+        SAMPLE_REQUIRE(samples, sim.flies().size() >= 100, seed);
+        SAMPLE_REQUIRE(samples, sim.flies().size() <= 175, seed);
         bait_counts.insert(sim.baits_alive());
         fly_counts.insert(sim.flies().size());
         for (const FirefliesSim::Fly& f : sim.flies()) {
-            REQUIRE(f.bait < sim.baits().size());
-            REQUIRE(sim.baits()[f.bait].alive);
-            REQUIRE(f.pace >= 0.75f);
-            REQUIRE(f.pace <= 1.0f);
+            SAMPLE_REQUIRE(samples, f.bait < sim.baits().size(), seed);
+            SAMPLE_REQUIRE(samples, sim.baits()[f.bait].alive, seed);
+            SAMPLE_REQUIRE(samples, f.pace >= 0.75f, seed);
+            SAMPLE_REQUIRE(samples, f.pace <= 1.0f, seed);
         }
         for (const FirefliesSim::Bait& b : sim.baits()) {
             if (!b.alive) {
                 continue;
             }
-            REQUIRE(std::fabs(b.pos.x) <= half_w);
-            REQUIRE(std::fabs(b.pos.y) <= 40.0f);
-            REQUIRE(std::fabs(b.pos.z) <= 25.0f);
+            SAMPLE_REQUIRE(samples, std::fabs(b.pos.x) <= half_w, seed);
+            SAMPLE_REQUIRE(samples, std::fabs(b.pos.y) <= 40.0f, seed);
+            SAMPLE_REQUIRE(samples, std::fabs(b.pos.z) <= 25.0f, seed);
         }
     }
     CHECK(bait_counts.count(2) == 1);
@@ -442,12 +442,14 @@ bool every_fly_chases_a_live_bait(const FirefliesSim& sim) {
 TEST_CASE("ten minutes of fireflies runs every mode and never orphans a fly",
           "[screensaver][fireflies_sim]") {
     Swarm s(31, kMotionLevel, PixelFormat::XRGB8888, 20, 12);
+    helix::test::SampleChecks samples;
     for (uint32_t t = 0; t < 600000; t += 100) {
         s.step(100);
-        REQUIRE(s.sim.baits_alive() >= 2);
-        REQUIRE(s.sim.baits_alive() <= 5);
-        REQUIRE(every_fly_chases_a_live_bait(s.sim));
+        SAMPLE_REQUIRE(samples, s.sim.baits_alive() >= 2, t);
+        SAMPLE_REQUIRE(samples, s.sim.baits_alive() <= 5, t);
+        SAMPLE_REQUIRE(samples, every_fly_chases_a_live_bait(s.sim), t);
     }
+    samples.done(3 * (600000 / 100));
     for (const FirefliesMode m :
          {FirefliesMode::STOP, FirefliesMode::LOOP, FirefliesMode::GLOW, FirefliesMode::HYPERSPEED,
           FirefliesMode::SPLIT, FirefliesMode::MERGE, FirefliesMode::WIND_GUST}) {
@@ -598,19 +600,22 @@ TEST_CASE("stop halts the baits, loop circles them, hyperspeed triples them, a g
         s.run_for(1000, 10);
         const std::vector<size_t> baits = alive_baits(s.sim);
         std::vector<float> travelled(kFirefliesMaxBaits, 0.0f);
-        for (int i = 0; i < 300; i++) {
+        helix::test::SampleChecks samples;
+        constexpr int kLoopFrames = 300;
+        for (int i = 0; i < kLoopFrames; i++) {
             std::vector<SaverVec3> was;
             for (const FirefliesSim::Bait& b : s.sim.baits()) {
                 was.push_back(b.pos);
             }
             s.step(10);
-            REQUIRE(s.sim.mode() == FirefliesMode::LOOP);
+            SAMPLE_REQUIRE(samples, s.sim.mode() == FirefliesMode::LOOP, i);
             for (const size_t b : baits) {
                 const FirefliesSim::Bait& bait = s.sim.baits()[b];
-                REQUIRE(length(bait.pos - bait.loop_centre) <= 20.0f);
+                SAMPLE_REQUIRE(samples, length(bait.pos - bait.loop_centre) <= 20.0f, i);
                 travelled[b] += length(bait.pos - was[b]);
             }
         }
+        samples.done(static_cast<size_t>(kLoopFrames) * (1 + baits.size()));
         for (const size_t b : baits) {
             CHECK(travelled[b] >= 60.0f);
         }
@@ -631,9 +636,11 @@ TEST_CASE("stop halts the baits, loop circles them, hyperspeed triples them, a g
         s.run_for(2000, 10);
         REQUIRE(s.sim.mode() == FirefliesMode::NORMAL);
         s.run_for(2000, 10);
+        size_t too_fast = 0;
         for (const FirefliesSim::Fly& f : s.sim.flies()) {
-            CHECK(length(f.vel) <= kFirefliesFlySpeed + 1e-3f);
+            too_fast += length(f.vel) <= kFirefliesFlySpeed + 1e-3f ? 0 : 1;
         }
+        CHECK(too_fast == 0);
     }
 
     SECTION("wind gust") {
@@ -677,6 +684,10 @@ TEST_CASE("every changed fireflies pixel lies in a dirty box", "[screensaver][fi
             const bool split_first = s.sim.baits_alive() < kFirefliesMaxBaits;
             bool split = false;
             bool merged = false;
+            size_t over_areas = 0;
+            size_t uncovered = 0;
+            int first_over = -1;
+            int first_uncovered = -1;
             for (int frame = 0; frame < 300; frame++) {
                 if (frame == (split_first ? 100 : 200)) {
                     split = s.sim.begin_mode(FirefliesMode::SPLIT, 0, s.rng);
@@ -693,12 +704,23 @@ TEST_CASE("every changed fireflies pixel lies in a dirty box", "[screensaver][fi
                 }
                 const std::vector<uint8_t> before = s.frame.snapshot();
                 s.step();
-                REQUIRE(s.dirty.size() <= helix::ui::kFirefliesMaxDirtyAreas);
                 const FrameDiff diff = diff_against(before, s.frame, s.dirty);
                 changed_any = changed_any || diff.changed > 0;
-                CAPTURE(frame);
-                REQUIRE(diff.uncovered == 0);
+                if (s.dirty.size() > helix::ui::kFirefliesMaxDirtyAreas) {
+                    over_areas++;
+                    first_over = first_over < 0 ? frame : first_over;
+                }
+                if (diff.uncovered > 0) {
+                    uncovered += diff.uncovered;
+                    first_uncovered = first_uncovered < 0 ? frame : first_uncovered;
+                }
             }
+            INFO("first frame over the dirty area cap " << first_over
+                                                        << ", first frame with an "
+                                                           "uncovered pixel "
+                                                        << first_uncovered);
+            REQUIRE(over_areas == 0);
+            REQUIRE(uncovered == 0);
             CHECK(split);
             CHECK(merged);
             CHECK(changed_any);
@@ -879,9 +901,7 @@ TEST_CASE("a new wind heading during a gust never compounds the gust",
     }
 }
 
-// ============================================================================
 // FirefliesSim: the print
-// ============================================================================
 
 namespace {
 
@@ -1102,9 +1122,7 @@ TEST_CASE("no gather happens without a print", "[screensaver][fireflies_sim]") {
     }
 }
 
-// ============================================================================
 // FirefliesScreensaver
-// ============================================================================
 
 TEST_CASE_METHOD(LVGLTestFixture,
                  "a fireflies level request applies at once, frame period included",

@@ -7,12 +7,14 @@
         extends="lv_obj" width="#overlay_width_transient" height="100%" align="right_mid" style_border_width="0"
         style_pad_all="0" style_bg_opa="255" style_bg_color="#card_bg" scrollable="false" flex_flow="column">
     <!-- Header Bar with back button -->
-    <header_bar name="overlay_header"
-                title="Spoolman" hide_action_button="false" action_button_icon="refresh" hide_action_button_text="true"
-                action_button_callback="on_spoolman_refresh_clicked" action_button_bg_color="#elevated_bg"
-                action_button_width="40" action_button_height="40" action_button_radius="9999"
-                hide_action_button_2="false" action_button_2_text="+ Add"
-                action_button_2_callback="on_spoolman_add_spool_clicked" action_button_2_bg_color="#primary"/>
+    <header_bar name="overlay_header" z_offset_save_subject="" title="Spoolman">
+      <header_bar-actions>
+        <header_action name="btn_add_spool"
+                       icon="plus" text="Add" role="primary" callback="on_spoolman_add_spool_clicked"/>
+        <header_action name="btn_refresh" icon="refresh" callback="on_spoolman_refresh_clicked"/>
+        <header_action name="btn_spoolman_settings" icon="cog" callback="on_spoolman_settings_header_clicked"/>
+      </header_bar-actions>
+    </header_bar>
     <!-- Search Row -->
     <lv_obj name="search_row"
             width="100%" height="content" flex_flow="row" style_flex_main_place="start" style_flex_cross_place="center"
@@ -43,14 +45,9 @@
         <bind_flag_if_not_eq subject="spoolman_panel_state" flag="hidden" ref_value="2"/>
       </lv_obj>
       <!-- Empty State - visible when state = EMPTY (1) -->
-      <centered_column name="empty_state" flex_grow="1" hidden="true">
-        <bind_flag_if_not_eq subject="spoolman_panel_state" flag="hidden" ref_value="1"/>
-        <!-- Empty inbox icon -->
-        <icon name="empty_icon" src="inbox_outline" size="xl" variant="secondary"/>
-        <!-- Empty message -->
-        <text_heading name="empty_title" text="No Spools" style_text_align="center"/>
-        <text_small name="empty_subtitle" text="Spoolman has no spools configured" style_text_align="center"/>
-      </centered_column>
+      <empty_state name="empty_state"
+                   flex_grow="1" icon_size="xl" title="No Spools" text="" hint="Spoolman has no spools configured"
+                   shown_subject="spoolman_panel_state" shown_value="1"/>
       <!-- Loading indicator - visible when state = LOADING (0) -->
       <centered_column name="loading_state" flex_grow="1" hidden="true">
         <bind_flag_if_not_eq subject="spoolman_panel_state" flag="hidden" ref_value="0"/>

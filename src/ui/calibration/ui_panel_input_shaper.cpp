@@ -3,6 +3,7 @@
 
 #include "ui_panel_input_shaper.h"
 
+#include "ui_calibration_time.h"
 #include "ui_callback_helpers.h"
 #include "ui_emergency_stop.h"
 #include "ui_event_safety.h"
@@ -12,8 +13,11 @@
 #include "ui_shaper_sweep_chart.h"
 #include "ui_toast_manager.h"
 
+#include "accel_sensor_manager.h"
 #include "app_globals.h"
 #include "bed_plate_context.h"
+#include "calibration_catalog.h"
+#include "calibration_intro_text.h"
 #include "core/static_panel_registry.h"
 #include "core/static_subject_registry.h"
 #include "core/subject.h"
@@ -27,10 +31,12 @@
 #include "lvgl.h"
 #include "memory_utils.h"
 #include "platform_capabilities.h"
+#include "platform_info.h"
 #include "printer_state.h"
 #include "shaper_response.h"
 #include "shaper_selection.h"
 #include "theme_manager.h"
+#include "translation_loader.h"
 #include "ui/ui_widget_helpers.h"
 
 #include <spdlog/fmt/fmt.h>
@@ -61,9 +67,7 @@ static constexpr uint32_t kShaperOverlayColors[] = {
 static constexpr size_t kNumShaperColors =
     sizeof(kShaperOverlayColors) / sizeof(kShaperOverlayColors[0]);
 
-// ============================================================================
 // GLOBAL INSTANCE AND ROW CLICK HANDLER
-// ============================================================================
 
 // State subject (0=IDLE, 1=MEASURING, 2=RESULTS, 3=ERROR)
 static helix::Subject s_input_shaper_state;
@@ -107,19 +111,17 @@ static void on_input_shaper_row_clicked(lv_event_t* e) {
     panel.show(lv_screen_active());
 }
 
-// ============================================================================
 // XML EVENT CALLBACK REGISTRATION
-// ============================================================================
 
 void ui_panel_input_shaper_register_callbacks() {
-    // Register event callbacks for XML
     register_xml_callbacks({
-        {"input_shaper_calibrate_all_cb",
-         [](lv_event_t* /*e*/) { get_global_input_shaper_panel().handle_calibrate_all_clicked(); }},
-        {"input_shaper_calibrate_x_cb",
-         [](lv_event_t* /*e*/) { get_global_input_shaper_panel().handle_calibrate_x_clicked(); }},
-        {"input_shaper_calibrate_y_cb",
-         [](lv_event_t* /*e*/) { get_global_input_shaper_panel().handle_calibrate_y_clicked(); }},
+        {"input_shaper_axis_cb",
+         [](lv_event_t* e) {
+             get_global_input_shaper_panel().handle_axis_choice(
+                 helix::calibration::intro_chip_index(e));
+         }},
+        {"input_shaper_measure_cb",
+         [](lv_event_t* /*e*/) { get_global_input_shaper_panel().handle_measure_clicked(); }},
         {"input_shaper_cancel_cb",
          [](lv_event_t* /*e*/) { get_global_input_shaper_panel().handle_cancel_clicked(); }},
         {"input_shaper_close_cb",
@@ -184,9 +186,7 @@ void ui_panel_input_shaper_register_callbacks() {
     spdlog::debug("[InputShaper] Registered XML event callbacks");
 }
 
-// ============================================================================
 // SUBJECT INITIALIZATION
-// ============================================================================
 
 void InputShaperPanel::init_subjects() {
     if (subjects_initialized_) {
@@ -248,8 +248,17 @@ void InputShaperPanel::init_subjects() {
     UI_MANAGED_SUBJECT_INT(is_results_has_x_, 0, "is_results_has_x", subjects_);
     UI_MANAGED_SUBJECT_INT(is_results_has_y_, 0, "is_results_has_y", subjects_);
 
-    // Header button disabled state
-    UI_MANAGED_SUBJECT_INT(is_calibrate_all_disabled_, 0, "is_calibrate_all_disabled", subjects_);
+    // Intro
+    UI_MANAGED_SUBJECT_INT(is_axis_choice_, 0, "is_axis_choice", subjects_);
+    const std::string both_axes_time = helix::calibration::time_away_line(
+        helix::calibration::AwayKind::Runs,
+        helix::calibration::step_default_minutes(helix::calibration::StepKind::InputShaper));
+    UI_MANAGED_SUBJECT_STRING(is_intro_duration_, is_intro_duration_buf_, both_axes_time.c_str(),
+                              "is_intro_duration", subjects_);
+    UI_MANAGED_SUBJECT_STRING(is_intro_caption_, is_intro_caption_buf_, "", "is_intro_caption",
+                              subjects_);
+    UI_MANAGED_SUBJECT_STRING(is_accel_detail_, is_accel_detail_buf_, "", "is_accel_detail",
+                              subjects_);
 
     // Recommended row index per axis (-1 = none highlighted)
     UI_MANAGED_SUBJECT_INT(is_x_recommended_row_, -1, "is_x_recommended_row", subjects_);
@@ -350,9 +359,7 @@ void InputShaperPanel::deinit_subjects() {
     deinit_subjects_base(subjects_);
 }
 
-// ============================================================================
 // CREATE
-// ============================================================================
 
 lv_obj_t* InputShaperPanel::create(lv_obj_t* parent) {
     if (!OverlayBase::create(parent)) {
@@ -362,9 +369,7 @@ lv_obj_t* InputShaperPanel::create(lv_obj_t* parent) {
     return overlay_root_;
 }
 
-// ============================================================================
 // SETUP WIDGETS (private helper)
-// ============================================================================
 
 void InputShaperPanel::setup_widgets() {
     if (!overlay_root_) {
@@ -375,7 +380,6 @@ void InputShaperPanel::setup_widgets() {
     // State visibility is handled via XML subject bindings
     // All display elements are now subject-bound in XML
 
-    // Set initial state
     set_state(State::IDLE);
 
     // Create frequency response chart widgets inside containers
@@ -390,9 +394,7 @@ void InputShaperPanel::setup_widgets() {
     spdlog::debug("[InputShaper] Widget setup complete");
 }
 
-// ============================================================================
 // SHOW
-// ============================================================================
 
 void InputShaperPanel::set_api(IMoonrakerClient* client, IMoonrakerAPI* api) {
     client_ = client;
@@ -403,9 +405,7 @@ void InputShaperPanel::set_api(IMoonrakerClient* client, IMoonrakerAPI* api) {
     spdlog::debug("[InputShaper] Calibrator created");
 }
 
-// ============================================================================
 // LIFECYCLE HOOKS
-// ============================================================================
 
 void InputShaperPanel::on_activate() {
     // Call base class first
@@ -424,7 +424,6 @@ void InputShaperPanel::on_activate() {
         return;
     }
 
-    // Reset to idle state
     set_state(State::IDLE);
     clear_results();
     calibrate_all_mode_ = false;
@@ -446,6 +445,7 @@ void InputShaperPanel::on_activate() {
     }
 
     query_preview_facts();
+    refresh_intro_facts();
 
     // Auto-start calibration for testing (env var)
     if (std::getenv("INPUT_SHAPER_AUTO_START")) {
@@ -505,6 +505,7 @@ void InputShaperPanel::on_deactivating(DeactivateReason reason) {
 
 void InputShaperPanel::cleanup() {
     spdlog::debug("[InputShaper] Cleaning up");
+    holds_.release();
 
     // Expire all outstanding async tokens
     lifetime_.invalidate();
@@ -534,7 +535,6 @@ void InputShaperPanel::cleanup() {
         helix::nav::unregister_overlay(overlay_root_);
     }
 
-    // Call base class to set cleanup_called_ flag
     OverlayBase::cleanup();
 }
 
@@ -556,11 +556,14 @@ void InputShaperPanel::on_ui_destroyed() {
     legend_y_shaper_dot_ = nullptr;
 }
 
-// ============================================================================
 // STATE MANAGEMENT
-// ============================================================================
+
+helix::calibration::StageNeeds InputShaperPanel::stage_needs(State state) {
+    return {/*machine_busy=*/state == State::MEASURING, /*hands_on=*/false};
+}
 
 void InputShaperPanel::set_state(State new_state) {
+    holds_.apply(stage_needs(new_state));
     spdlog::debug("[InputShaper] State change: {} -> {}", static_cast<int>(state_),
                   static_cast<int>(new_state));
     if (new_state != State::MEASURING) {
@@ -574,14 +577,9 @@ void InputShaperPanel::set_state(State new_state) {
     // Update subject - XML bindings handle visibility automatically
     // State mapping: 0=IDLE, 1=MEASURING, 2=RESULTS, 3=ERROR
     lv_subject_set_int(&s_input_shaper_state, static_cast<int>(new_state));
-
-    // Disable Calibrate All button when not idle
-    lv_subject_set_int(&is_calibrate_all_disabled_, new_state != State::IDLE ? 1 : 0);
 }
 
-// ============================================================================
 // CALIBRATION COMMANDS (using IMoonrakerAPI)
-// ============================================================================
 
 void InputShaperPanel::start_with_preflight(char axis) {
     // Cancelled before anything moved: no Y sweep may chain after a later single-axis run.
@@ -698,9 +696,7 @@ void InputShaperPanel::calibrate_all() {
     start_with_preflight('X');
 }
 
-// ============================================================================
 // LIVE-BEFORE CONFIG SNAPSHOT
-// ============================================================================
 
 void InputShaperPanel::snapshot_config_before() {
     has_config_before_ = false;
@@ -866,9 +862,7 @@ void InputShaperPanel::start_calibration(char axis) {
                         }));
 }
 
-// ============================================================================
 // ANALYSIS-PHASE DISPLAY (spinner + elapsed-seconds label)
-// ============================================================================
 
 void InputShaperPanel::query_preview_facts() {
     if (!api_) {
@@ -878,6 +872,7 @@ void InputShaperPanel::query_preview_facts() {
         *api_, lifetime_.bg_cb("InputShaperPanel::preview_facts",
                                [this](helix::calibration::LiveSweepFacts facts) {
                                    preview_facts_ = std::move(facts);
+                                   refresh_accel_detail();
                                }));
 }
 
@@ -1098,9 +1093,14 @@ void InputShaperPanel::save_configuration() {
         spdlog::debug("[InputShaper]   {} = {}", e.key, e.value);
     }
 
-    // safe_multi_edit() ends in FIRMWARE_RESTART, so the restart that follows is
-    // expected rather than an emergency.
-    helix::ui::begin_expected_klippy_restart("Saving config... Klipper will restart.", api_);
+    // Firmware that supervises HelixScreen owns printer.cfg (#2154): refused before
+    // anything announces a restart that will not come.
+    if (helix::firmware_supervised()) {
+        spdlog::warn("[InputShaper] Not saving: {}", helix::kFirmwareSupervisedConfigRefusal);
+        ToastManager::instance().show(ToastSeverity::ERROR, lv_tr("Failed to save configuration"),
+                                      3000);
+        return;
+    }
 
     auto token = lifetime_.token();
 
@@ -1117,6 +1117,9 @@ void InputShaperPanel::save_configuration() {
     //
     // Only the config-card refresh belongs to the panel, so only that half is
     // guarded by the panel's token.
+    // safe_multi_edit() ends in FIRMWARE_RESTART and announces it; this is
+    // the announcement's text.
+    config_editor_.set_restart_announcement(TR_NOOP("Saving config... Klipper will restart."));
     config_editor_.safe_multi_edit(
         *api_, "input_shaper", edits,
         [this, token]() {
@@ -1150,9 +1153,7 @@ void InputShaperPanel::save_configuration() {
         static_cast<int>(save_restart_timeout_ms_));
 }
 
-// ============================================================================
 // RESULT CALLBACKS (from API)
-// ============================================================================
 
 void InputShaperPanel::on_calibration_result(const InputShaperResult& result) {
     spdlog::debug(
@@ -1264,9 +1265,38 @@ void InputShaperPanel::on_calibration_error(const std::string& message) {
     set_state(State::ERROR);
 }
 
-// ============================================================================
 // UI UPDATE HELPERS
-// ============================================================================
+
+void InputShaperPanel::refresh_intro_facts() {
+    // Text set from C++ follows the language each time the intro opens.
+    handle_axis_choice(lv_subject_get_int(&is_axis_choice_));
+    const auto when = helix::calibration::last_run_month_day("input_shaper");
+    const std::string caption =
+        when ? fmt::format(lv_tr("Measured {} · reduces ringing and ghosting"), *when)
+             : std::string(lv_tr("Reduces ringing and ghosting"));
+    snprintf(is_intro_caption_buf_, sizeof(is_intro_caption_buf_), "%s", caption.c_str());
+    lv_subject_set_string(&is_intro_caption_, is_intro_caption_buf_);
+
+    refresh_accel_detail();
+}
+
+void InputShaperPanel::refresh_accel_detail() {
+    // The chip(s) Klipper's SHAPER_CALIBRATE records with are the ones named in
+    // [resonance_tester]; any other accelerometer on the printer sits idle.
+    std::string detail = helix::calibration::accel_chips_label(preview_facts_.cfg);
+    if (detail.empty()) {
+        auto& accels = helix::sensors::AccelSensorManager::instance();
+        const size_t count = accels.sensor_count();
+        if (count > 1) {
+            detail = fmt::format(lv_tr("{} accelerometers"), count);
+        } else if (count == 1) {
+            const auto row = accels.row(0);
+            detail = row.detail.empty() ? row.name : row.detail;
+        }
+    }
+    snprintf(is_accel_detail_buf_, sizeof(is_accel_detail_buf_), "%s", detail.c_str());
+    lv_subject_set_string(&is_accel_detail_, is_accel_detail_buf_);
+}
 
 void InputShaperPanel::populate_current_config(const InputShaperConfig& config) {
     lv_subject_set_int(&is_shaper_configured_, config.is_configured ? 1 : 0);
@@ -1308,7 +1338,6 @@ void InputShaperPanel::populate_current_config(const InputShaperConfig& config) 
 }
 
 void InputShaperPanel::clear_results() {
-    // Clear frequency response charts
     clear_chart('X');
     clear_chart('Y');
 
@@ -1354,9 +1383,7 @@ void InputShaperPanel::clear_results() {
     }
 }
 
-// ============================================================================
 // PER-AXIS RESULT HELPERS
-// ============================================================================
 
 const char* InputShaperPanel::get_shaper_explanation(const std::string& type) {
     // Kalico smooth shapers
@@ -1576,9 +1603,7 @@ void InputShaperPanel::populate_axis_result(char axis, const InputShaperResult& 
     populate_chart(axis, result);
 }
 
-// ============================================================================
 // LIVE-BEFORE DELTA ROWS
-// ============================================================================
 
 void InputShaperPanel::populate_axis_delta(char axis, const InputShaperResult& result) {
     auto& delta_subject = (axis == 'X') ? is_x_delta_text_ : is_y_delta_text_;
@@ -1672,9 +1697,7 @@ void InputShaperPanel::populate_axis_delta(char axis, const InputShaperResult& r
                   new_buf, old_pct, new_pct);
 }
 
-// ============================================================================
 // FREQUENCY RESPONSE CHART
-// ============================================================================
 
 void InputShaperPanel::create_chart_widgets() {
     auto tier = helix::PlatformCapabilities::detect().tier;
@@ -1722,7 +1745,6 @@ void InputShaperPanel::populate_chart(char axis, const InputShaperResult& result
 
     lv_subject_set_int(&has_freq_data, 1);
 
-    // Store the data
     chart_data.freq_response = result.freq_response;
     chart_data.shaper_curves = result.shaper_curves;
     chart_data.selected_shaper = -1;
@@ -1767,7 +1789,6 @@ void InputShaperPanel::populate_chart(char axis, const InputShaperResult& result
                                               freqs[peak_idx], *peak_it);
     }
 
-    // Add shaper overlay series
     for (size_t i = 0; i < chart_data.shaper_curves.size() && i < kMaxShapers; i++) {
         const auto& curve = chart_data.shaper_curves[i];
 
@@ -1875,7 +1896,6 @@ void InputShaperPanel::clear_chart(char axis) {
 
     if (chart_data.chart) {
         ui_frequency_response_chart_clear(chart_data.chart);
-        // Remove all series
         if (chart_data.raw_series_id >= 0) {
             ui_frequency_response_chart_remove_series(chart_data.chart, chart_data.raw_series_id);
             chart_data.raw_series_id = -1;
@@ -1978,9 +1998,7 @@ void InputShaperPanel::handle_chip_y_clicked(int index) {
     select_shaper_overlay('Y', index);
 }
 
-// ============================================================================
 // DEMO INJECTION
-// ============================================================================
 
 void InputShaperPanel::inject_demo_results() {
     spdlog::info("[InputShaper] Injecting demo results for screenshot mode");
@@ -2128,9 +2146,7 @@ void InputShaperPanel::inject_demo_results() {
     set_state(State::RESULTS);
 }
 
-// ============================================================================
 // EVENT HANDLERS
-// ============================================================================
 
 void InputShaperPanel::handle_calibrate_all_clicked() {
     if (state_ != State::IDLE)
@@ -2153,6 +2169,35 @@ void InputShaperPanel::handle_calibrate_y_clicked() {
     spdlog::debug("[InputShaper] Calibrate Y clicked");
     calibrate_all_mode_ = false;
     start_with_preflight('Y');
+}
+
+void InputShaperPanel::handle_axis_choice(int choice) {
+    if (choice < 0 || choice > 2) {
+        return;
+    }
+    lv_subject_set_int(&is_axis_choice_, choice);
+    // The catalog prices both axes; one axis is half of it.
+    const int both =
+        helix::calibration::step_default_minutes(helix::calibration::StepKind::InputShaper);
+    snprintf(is_intro_duration_buf_, sizeof(is_intro_duration_buf_), "%s",
+             helix::calibration::time_away_line(helix::calibration::AwayKind::Runs,
+                                                choice == 0 ? both : std::max(1, both / 2))
+                 .c_str());
+    lv_subject_set_string(&is_intro_duration_, is_intro_duration_buf_);
+}
+
+void InputShaperPanel::handle_measure_clicked() {
+    switch (lv_subject_get_int(&is_axis_choice_)) {
+    case 1:
+        handle_calibrate_x_clicked();
+        break;
+    case 2:
+        handle_calibrate_y_clicked();
+        break;
+    default:
+        handle_calibrate_all_clicked();
+        break;
+    }
 }
 
 void InputShaperPanel::handle_cancel_clicked() {

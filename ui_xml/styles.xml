@@ -22,6 +22,13 @@
     <!-- Pressed feedback for a tappable area that keeps its own background,
          such as a picture or a home tile's row: the whole area dims. -->
     <style name="press_dim" opa="70%"/>
+    <!-- A spool that is assigned but not in use: its caption and its graphic
+         dim to ams_draw::kGhostOpa (76), the strength a lane's spool ghosts to. -->
+    <style name="ghosted" text_opa="76"/>
+    <style name="ghosted_graphic" opa="76"/>
+    <!-- A filament swatch for a bay with no spool and nothing remembered: no fill,
+         only a faint outline, so "nothing here" reads apart from a ghosted spool. -->
+    <style name="swatch_empty" bg_opa="0" border_width="2" border_color="#text_muted" border_opa="60"/>
     <!-- A filament unit that is offline or absent. -->
     <style name="unit_offline" opa="128"/>
     <!-- A filament slot picker row, at rest and as the current answer. The
@@ -29,7 +36,8 @@
          Cancel) share them. Inline style attributes outrank bound styles, so
          the properties the selection and press styles change start here. -->
     <style name="picker_row_base" bg_opa="0" border_width="0"/>
-    <style name="picker_row_selected" bg_color="#primary" bg_opa="40" border_width="1" border_color="#primary"/>
+    <style name="picker_row_selected"
+           bg_color="#primary" bg_opa="40" outline_width="1" outline_color="#primary" outline_pad="-1"/>
     <!-- Callout leader lines are dotted on every screen that draws them. -->
     <style name="leader_dotted" line_dash_width="#space_xxs" line_dash_gap="#space_xs"/>
     <!-- The translucent metadata strip that rides at the bottom of a g-code
@@ -54,6 +62,10 @@
          the head). Dimmed, not disabled: the tap still reaches the handler,
          which says why. -->
     <style name="heat_blocked" opa="45%"/>
+    <!-- A control that turns heaters off (the Filament panel's Cool Down, a
+         heater page's Off): the cold end of the temperature gradient, with
+         the cooldown icon on the button. -->
+    <style name="heater_off" bg_color="#temp_gradient_cold" bg_opa="255"/>
     <!-- Widget catalog on a portrait screen, over its inline 70% width: a narrow
          panel takes the whole screen, a wider one keeps at least the
          #catalog_min_width an 800x480 landscape panel gets. -->
@@ -80,7 +92,7 @@
     <style name="text_tone_warning" text_color="#warning"/>
     <style name="text_tone_info" text_color="#info"/>
 
-    <!-- A printer connection dot: connected, connecting or reconnecting, down. -->
+    <!-- A printer status dot: connected or working, connecting or held up, down or failed. -->
     <style name="connection_dot_up" bg_color="#success"/>
     <style name="connection_dot_trying" bg_color="#warning"/>
     <style name="connection_dot_down" bg_color="#danger"/>
@@ -128,7 +140,7 @@
          transparent, so the picture under a chip still reads. -->
     <!-- An activity chip's text when its tone is Warn, and in a compact (pinned) chip. -->
     <style name="chip_text_warning" text_color="#warning"/>
-    <style name="chip_text_compact" text_font="#font_xs"/>
+    <style name="chip_text_compact" text_font="#font_callout_compact"/>
     <style name="activity_chip"
            layout="flex" flex_flow="row_reverse" flex_main_place="center" flex_cross_place="center" pad_hor="#space_sm"
            pad_ver="#space_xxs" pad_column="#space_xxs" radius="#space_md" bg_color="#card_bg" bg_opa="65%"
@@ -158,32 +170,55 @@
          it, so an "on" chip reads the same everywhere. -->
     <style name="chip_idle" bg_color="#card_bg" bg_opa="255" border_width="#border_width" border_color="#border"/>
     <style name="chip_active" bg_color="#primary" bg_opa="28%" border_color="#primary"/>
-    <!-- An icon-only action in a screen's header: an elevated circle, the
-         glyph centred with no padding. The size stays on the ui_button
-         (width = height = #button_height_sm), which sets its own height. -->
-    <style name="header_icon_button" radius="9999" bg_color="#elevated_bg" pad_hor="0" pad_ver="0"/>
     <!-- A swatch is its whole touch target: a transparent circle whose padding
          is the ring's reach, holding the colored disc. The selection ring is its
          border, so it draws inside the swatch and no container can clip it. -->
     <style name="led_ring_holder" radius="9999" bg_opa="0" border_width="0" pad_all="#led_ring_reach"/>
     <style name="led_swatch_ring" border_width="#led_ring_width" border_color="#text" border_opa="255"/>
-    <!-- Motion jog layouts: a key block that runs across in landscape and
-         down in portrait (or the reverse), its keys centred, and the weight a
-         run of several keys takes beside single ones (bind one per
-         orientation: an inline flex_grow would outrank the bound style). -->
-    <style name="jog_flow_row"
+    <!-- Centered flex flows that run across or down, and the weight a flex child
+         takes beside its siblings: motion jog key blocks (across in landscape,
+         down in portrait) and the stacked home widgets. Bind one per state: an
+         inline flex_flow or flex_grow would outrank the bound style. -->
+    <style name="flow_row"
            layout="flex" flex_flow="row" flex_main_place="center" flex_cross_place="center" flex_track_place="center"/>
-    <style name="jog_flow_column"
+    <style name="flow_column"
            layout="flex" flex_flow="column" flex_main_place="center" flex_cross_place="center" flex_track_place="center"/>
-    <style name="jog_grow_1" flex_grow="1"/>
-    <style name="jog_grow_2" flex_grow="2"/>
-    <style name="jog_grow_3" flex_grow="3"/>
-    <!-- A button in a row of mutually exclusive choices (jog modes, jog
-         steps): the chosen one solid, the rest a muted wash of the same
-         colour. Bind exactly one per state. Home buttons use the solid one
-         for an axis that still needs homing. -->
-    <style name="choice_selected" bg_color="#primary" bg_opa="255"/>
-    <style name="choice_idle" bg_color="#primary" bg_opa="40"/>
+    <!-- Stacked home widgets (temp_stack, fan_stack): the gap inside a row, bound
+         to whether the row runs across (beside) or down (stacked). -->
+    <style name="stack_gap_beside" pad_gap="#space_xs"/>
+    <style name="stack_gap_stacked" pad_gap="#space_xxs"/>
+    <style name="flow_row_reverse"
+           layout="flex" flex_flow="row_reverse" flex_main_place="center" flex_cross_place="center"
+           flex_track_place="center"/>
+    <!-- A row that starts at the left edge, so a stack of them lines its first items up. -->
+    <style name="flow_row_start"
+           layout="flex" flex_flow="row" flex_main_place="start" flex_cross_place="center" flex_track_place="center"/>
+    <!-- A column whose items start at its left edge. -->
+    <style name="flow_column_start"
+           layout="flex" flex_flow="column" flex_main_place="center" flex_cross_place="start" flex_track_place="start"/>
+    <style name="grow_1" flex_grow="1"/>
+    <style name="grow_2" flex_grow="2"/>
+    <style name="grow_3" flex_grow="3"/>
+    <!-- The looks of a choice_button, one idle/selected pair per look. The
+         idle style sits on every button of the row and the selected one
+         applies in the checked state, so it outranks the idle style and any
+         default-state style the host adds. Each selected style sets every
+         property its idle one does, so the two never mix.
+         fill: the chosen one solid, the rest a muted wash of the same
+         color. Home buttons use the solid one for an axis that still needs
+         homing, bound in the default state. -->
+    <style name="choice_fill_selected" bg_color="#primary" bg_opa="255"/>
+    <style name="choice_fill_idle" bg_color="#primary" bg_opa="40"/>
+    <!-- raised: the rest sit on the raised surface color. -->
+    <style name="choice_raised_selected" bg_color="#primary" bg_opa="255"/>
+    <style name="choice_raised_idle" bg_color="#elevated_bg" bg_opa="255"/>
+    <!-- outline: for variant="outline"; the rest are framed in the raised
+         surface color, the chosen one solid without a frame. -->
+    <style name="choice_outline_selected" bg_color="#primary" bg_opa="255" border_width="0" border_color="#primary"/>
+    <style name="choice_outline_idle" border_color="#elevated_bg" border_opa="255"/>
+    <!-- tab: for variant="ghost"; the chosen tab takes a primary tint. -->
+    <style name="choice_tab_selected" bg_color="#primary" bg_opa="30" text_color="#primary"/>
+    <style name="choice_tab_idle" bg_opa="0"/>
     <!-- A row of a single-choice picker list, and the chosen one. -->
     <style name="picker_row" bg_opa="0" border_width="0" radius="#border_radius" pad_hor="#space_sm" pad_ver="0"/>
     <style name="selected_row" bg_color="#primary" bg_opa="40"/>
@@ -233,6 +268,14 @@
     <style name="action_cell_stacked" pad_hor="#ams_action_pad_hor"/>
     <!-- Four to a row, for a narrow portrait screen with no height for two rows. -->
     <style name="action_cell_quarter" width="23%"/>
+    <!-- Role marker, no properties: chrome (a header or footer) that spans the
+         whole view while the content between is capped on an ultrawide
+         screen. helix::apply_content_cap() widens the root's direct children
+         that carry it; see docs/devel/LAYOUT_SYSTEM.md, "Content width cap". -->
+    <style name="cap_chrome"/>
+    <!-- An overlay's tree hosted in an ultrawide side band
+         (helix::ui::SideBand) reads as a card beside the host's cards. -->
+    <style name="side_band_guest" radius="#border_radius"/>
   </styles>
   <!-- Registration requires a <view>; nothing ever instantiates this
        component, so an empty lv_obj keeps it harmless. -->

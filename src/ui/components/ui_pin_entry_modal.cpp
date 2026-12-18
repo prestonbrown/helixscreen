@@ -41,11 +41,16 @@ PinEntryModal* PinEntryModal::from_event(lv_event_t* e) {
     return e ? open_pads().owner_of(lv_event_get_current_target_obj(e)) : nullptr;
 }
 
-// ============================================================================
 // Public static API
-// ============================================================================
 
 void PinEntryModal::show_pin_entry(const std::string& heading, PinCallback on_complete) {
+    show_pin_entry(heading, SourcedPinCallback([cb = std::move(on_complete)](const std::string& pin,
+                                                                             helix::PinSource) {
+                       return cb(pin);
+                   }));
+}
+
+void PinEntryModal::show_pin_entry(const std::string& heading, SourcedPinCallback on_complete) {
     spdlog::debug("[PinEntryModal] show_pin_entry: heading='{}'", heading);
 
     // Close any open pad first. Its callback is not called: the pad replacing it
@@ -68,11 +73,9 @@ void PinEntryModal::dismiss() {
     }
 }
 
-// ============================================================================
 // Constructor / Destructor
-// ============================================================================
 
-PinEntryModal::PinEntryModal(const std::string& heading, PinCallback on_complete)
+PinEntryModal::PinEntryModal(const std::string& heading, SourcedPinCallback on_complete)
     : heading_(heading), on_complete_(std::move(on_complete)) {
     spdlog::trace("[PinEntryModal] Created for '{}'", heading_);
 }
@@ -82,9 +85,7 @@ PinEntryModal::~PinEntryModal() {
     spdlog::trace("[PinEntryModal] Destroyed");
 }
 
-// ============================================================================
 // UI Creation / Destruction
-// ============================================================================
 
 bool PinEntryModal::create() {
     lv_obj_t* screen = lv_screen_active();
@@ -106,9 +107,15 @@ bool PinEntryModal::create() {
     cover_chrome();
     helix::ui::bring_to_front(backdrop_);
 
-    // Create the dialog from XML component
-    dialog_ =
-        static_cast<lv_obj_t*>(lv_xml_create(backdrop_, "pin_entry_modal", pin_display_.attrs()));
+    // The pad's subject props, then the heading as a prop the component shows.
+    std::vector<const char*> attrs;
+    for (const char** a = pin_display_.attrs(); *a; ++a) {
+        attrs.push_back(*a);
+    }
+    attrs.push_back("heading");
+    attrs.push_back(heading_.c_str());
+    attrs.push_back(nullptr);
+    dialog_ = static_cast<lv_obj_t*>(lv_xml_create(backdrop_, "pin_entry_modal", attrs.data()));
     if (!dialog_) {
         spdlog::error("[PinEntryModal] Failed to create pin_entry_modal from XML");
         uncover_chrome();
@@ -117,12 +124,6 @@ bool PinEntryModal::create() {
         return false;
     }
 
-    lv_obj_t* heading_lbl = helix::ui::find_required(dialog_, "pin_heading", "PinEntryModal");
-    if (heading_lbl) {
-        lv_label_set_text(heading_lbl, heading_.c_str());
-    }
-
-    // Reset state
     clear_digits();
 
     open_pads().add(this);
@@ -166,11 +167,9 @@ void PinEntryModal::destroy_async() {
     spdlog::debug("[PinEntryModal] Async destruction scheduled");
 }
 
-// ============================================================================
 // Digit input handling
-// ============================================================================
 
-void PinEntryModal::on_digit(int digit) {
+void PinEntryModal::on_digit(int digit, helix::PinSource source) {
     if (!dialog_) {
         return;
     }
@@ -180,6 +179,7 @@ void PinEntryModal::on_digit(int digit) {
     }
 
     digit_buffer_ += static_cast<char>('0' + digit);
+    remote_entry_ = remote_entry_ || source == helix::PinSource::Remote;
     spdlog::debug("[PinEntryModal] Digit entered, buffer length={}", digit_buffer_.size());
     update_dots();
     hide_error();
@@ -187,6 +187,7 @@ void PinEntryModal::on_digit(int digit) {
     // Auto-submit at max digits, deferred so on_digit() returns before on_confirm()
     // can delete this modal. A pad closed in the meantime drops the submit.
     if (static_cast<int>(digit_buffer_.size()) == kMaxDigits) {
+        // on_confirm() reads remote_entry_, so the deferred submit keeps the source.
         lifetime_.defer("PinEntryModal::auto_submit", [this]() { on_confirm(); });
     }
 }
@@ -201,7 +202,7 @@ void PinEntryModal::on_backspace() {
     hide_error();
 }
 
-void PinEntryModal::on_confirm() {
+void PinEntryModal::on_confirm(helix::PinSource source) {
     if (!dialog_) {
         return;
     }
@@ -214,13 +215,16 @@ void PinEntryModal::on_confirm() {
     }
 
     std::string pin = digit_buffer_;
+    const helix::PinSource from = source == helix::PinSource::Remote || remote_entry_
+                                      ? helix::PinSource::Remote
+                                      : helix::PinSource::Local;
     spdlog::debug("[PinEntryModal] Confirm with {} digit PIN", pin.size());
 
     if (on_complete_) {
         // Callback may call show_pin_entry(), which closes this pad and opens a new one.
         auto callback = std::move(on_complete_);
         on_complete_ = nullptr;
-        std::string error = callback(pin);
+        std::string error = callback(pin, from);
         if (!error.empty()) {
             // Callback rejected the PIN — show error and clear for retry.
             // But only if the callback did not replace this pad.
@@ -248,13 +252,11 @@ void PinEntryModal::on_cancel() {
     destroy_async();
 
     if (callback) {
-        callback(""); // Return value ignored on cancel
+        callback("", helix::PinSource::Local); // Return value ignored on cancel
     }
 }
 
-// ============================================================================
 // Dot indicator updates
-// ============================================================================
 
 void PinEntryModal::update_dots() {
     pin_display_.set_digit_count(static_cast<int>(digit_buffer_.size()));
@@ -262,13 +264,12 @@ void PinEntryModal::update_dots() {
 
 void PinEntryModal::clear_digits() {
     digit_buffer_.clear();
+    remote_entry_ = false;
     update_dots();
     hide_error();
 }
 
-// ============================================================================
 // Error label
-// ============================================================================
 
 void PinEntryModal::show_error(const char* text) {
     pin_display_.show_error(text);
@@ -278,9 +279,7 @@ void PinEntryModal::hide_error() {
     pin_display_.hide_error();
 }
 
-// ============================================================================
 // Static XML event callbacks
-// ============================================================================
 
 void PinEntryModal::on_digit_clicked(lv_event_t* e) {
     LVGL_SAFE_EVENT_CB_BEGIN("pin_modal_digit_clicked");
@@ -291,7 +290,7 @@ void PinEntryModal::on_digit_clicked(lv_event_t* e) {
 
     const int digit = key_digit(e);
     if (digit >= 0) {
-        pad->on_digit(digit);
+        pad->on_digit(digit, pin_input_source());
     }
     LVGL_SAFE_EVENT_CB_END();
 }
@@ -307,7 +306,7 @@ void PinEntryModal::on_backspace_clicked(lv_event_t* e) {
 void PinEntryModal::on_confirm_clicked(lv_event_t* e) {
     LVGL_SAFE_EVENT_CB_BEGIN("pin_modal_confirm_clicked");
     if (PinEntryModal* pad = from_event(e)) {
-        pad->on_confirm();
+        pad->on_confirm(pin_input_source());
     }
     LVGL_SAFE_EVENT_CB_END();
 }
@@ -320,9 +319,7 @@ void PinEntryModal::on_cancel_clicked(lv_event_t* e) {
     LVGL_SAFE_EVENT_CB_END();
 }
 
-// ============================================================================
 // Callback registration
-// ============================================================================
 
 void PinEntryModal::register_callbacks() {
     register_xml_callbacks({

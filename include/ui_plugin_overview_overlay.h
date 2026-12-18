@@ -13,6 +13,7 @@
 #include "core/subject.h"
 #include "helix_plugin_features.h"
 #include "overlay_base.h"
+#include "printer_plugin_status_state.h"
 #include "subject_managed_panel.h"
 
 #include <lvgl/lvgl.h>
@@ -87,6 +88,11 @@ struct PluginOverviewRow {
 /// plugin_reason_text(), or a plain fallback when the plugin gave none; a
 /// running or off feature carries no reason.
 PluginOverviewRow plugin_overview_row(const PluginFeatureLine& line);
+
+/// Whether the overview row for @p line opens its setting: the line has a home
+/// page and, for a switch feature, that page shows the feature's row (its
+/// switch mode is not Hidden).
+bool plugin_overview_leads(const PluginFeatureLine& line, PrinterPluginStatusState& status);
 
 inline PluginOverviewOverlay& get_plugin_overview_overlay() {
     return lazy_global<PluginOverviewOverlay>("PluginOverviewOverlay");

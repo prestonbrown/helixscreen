@@ -30,9 +30,7 @@
 namespace helix {
 namespace gcode {
 
-// =============================================================================
 // GCodeDataSource base class
-// =============================================================================
 
 std::optional<std::string> GCodeDataSource::read_line(uint64_t offset, size_t max_length) {
     auto data = read_range(offset, static_cast<uint32_t>(max_length));
@@ -46,7 +44,6 @@ std::optional<std::string> GCodeDataSource::read_line(uint64_t offset, size_t ma
     auto newline_pos = std::find(data.begin(), data.end(), '\n');
     size_t line_len = std::distance(data.begin(), newline_pos);
 
-    // Strip trailing \r if present
     std::string line(data.begin(), data.begin() + line_len);
     if (!line.empty() && line.back() == '\r') {
         line.pop_back();
@@ -68,9 +65,7 @@ std::vector<char> GCodeDataSource::read_all() {
     return result;
 }
 
-// =============================================================================
 // FileDataSource
-// =============================================================================
 
 FileDataSource::FileDataSource(const std::string& filepath) : filepath_(filepath) {
     file_ = std::fopen(filepath.c_str(), "rb");
@@ -119,7 +114,6 @@ std::vector<char> FileDataSource::read_range(uint64_t offset, uint32_t length) {
         return {};
     }
 
-    // Clamp length to available data
     uint32_t available = static_cast<uint32_t>(std::min<uint64_t>(length, size_ - offset));
     if (available == 0) {
         return {};
@@ -163,9 +157,7 @@ std::string FileDataSource::indexable_file_path() const {
     return filepath_;
 }
 
-// =============================================================================
 // MemoryDataSource
-// =============================================================================
 
 MemoryDataSource::MemoryDataSource(std::string content, std::string name)
     : data_(content.begin(), content.end()), name_(std::move(name)) {}

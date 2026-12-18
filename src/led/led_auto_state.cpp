@@ -8,7 +8,10 @@
 #include "json_utils.h"
 #include "led/led_color_utils.h"
 #include "led/led_controller.h"
+#include "printer_network_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
+#include "printer_temperature_state.h"
 
 #include <spdlog/spdlog.h>
 
@@ -255,9 +258,7 @@ void LedAutoState::unsubscribe_observers() {
     spdlog::debug("[LedAutoState] Unsubscribed from printer state observers");
 }
 
-// ============================================================================
 // Config persistence
-// ============================================================================
 
 void LedAutoState::load_config() {
     auto* cfg = Config::get_instance();

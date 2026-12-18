@@ -3,6 +3,7 @@
 #pragma once
 
 #include "async_lifetime_guard.h"
+#include "core/timer_guard.h"
 #include "home_layout_share.h"
 
 #include <cstddef>
@@ -75,8 +76,15 @@ class HomeLayoutSync {
     /// import it while the layout is still an unedited default on a known
     /// grid, then rebuild home and toast. A layout still waiting for its
     /// anchors, or with no grid yet, leaves the seed for seed_pending_default().
-    /// An edited layout, or one under an open edit session, drops it.
+    /// An edited layout, or one under an open edit session, drops it. While a
+    /// modal, context menu or tile overlay is open on home (the rebuild would
+    /// close it) the seed stays held and is retried until home is free.
     void adopt_late_seed(const std::string& printer_id);
+
+    /// Tells whether rebuilding home now would close something the user has
+    /// open. Defaults to the home panel's own answer; an empty function means
+    /// never busy.
+    void set_ui_busy_probe(std::function<bool()> fn);
 
     /// Told on the main thread each time a fetched seed is held for the active
     /// printer, with that printer's id. The listener calls take_seed() to
@@ -108,9 +116,18 @@ class HomeLayoutSync {
     void request(ReplyHandler on_reply, std::function<void()> on_stale);
     void hold(const std::string& printer_id, std::optional<Layout> layout);
 
+    /// Put @p seed back and poll until home is free to rebuild.
+    void defer_seed(const std::string& printer_id, Layout seed);
+    void arm_retry();
+    void retry_deferred_seed();
+
     IMoonrakerAPI* api_ = nullptr;
     std::optional<HeldSeed> held_;
     std::function<void(const std::string&)> seed_listener_;
+    std::function<bool()> ui_busy_;
+    /// Polls (one shot at a time) while a held seed waits for home to be free of open dialogs.
+    ui::LvglTimerGuard retry_timer_;
+    bool seed_deferred_ = false;
     /// Hash of the last payload posted on this connection, saved_at excluded.
     std::optional<std::size_t> last_posted_hash_;
     /// Bumped by on_disconnected(): a reply carrying an older value belongs

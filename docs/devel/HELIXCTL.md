@@ -305,6 +305,23 @@ settings after `rmtree()`. Every value you thought you set is then the backup's.
 `settings.json` and edit it, or read the value back from the log rather than trusting the file
 you wrote.
 
+**A copy deployed beside the printer's install leaves the printer's shared state to that
+install.** A dev build in another directory on the printer (`make deploy-pi
+PI_DEPLOY_DIR=~/helixscreen-dev`, then started by hand, without `--test`) is not the install the
+host's service starts. The service definitions say which one is
+(`helix::install_provenance::is_printers_install`: the systemd unit's `WorkingDirectory=`, an
+init script's `DAEMON_DIR=`), and a copy they do not name, while they name another live install,
+neither runs `config/restore-user-config.sh` at startup (no links from its `config/` into
+`printer_data/config/helixscreen/`, no `.pre-restore` files) nor runs the plugin self-heal (no
+`install.sh --relink`, no Moonraker restart), and it never writes or removes the rolling settings
+backups in the state dir and `$HOME/.helixscreen`, though it still restores a missing config from
+them as described above. `install.sh --relink` itself never re-points a Moonraker plugin link
+that resolves into another live HelixScreen install. The app's self-heal runs `--relink-owner`,
+which takes such a link back (the tree a migration to a new install root left behind), and runs it
+only when no service definition names another install. A copy started this
+way still reads and writes its own `config/`, and it still talks to the real Moonraker, so a
+print command from it is a real one.
+
 `HELIX_CONFIG_DIR` is documented in `ENVIRONMENT_VARIABLES.md`.
 
 ## Commands
@@ -426,6 +443,7 @@ input pipeline**, so gestures behave exactly as they do under a finger.
 | `release [x y]` | Lift it, at x,y if given, otherwise where it currently is |
 | `long_press <x> <y> [hold_ms]` | Press at x,y, hold past the long-press threshold, then release - the whole gesture inside one request |
 | `tap <x> <y>` | Press and release at x,y. `click <x> <y>` is the same command |
+| `key <name>...` | Press and release D-pad keys in order through the key navigator, as a TV remote does: `up`, `down`, `left`, `right`, `ok`, `back`, `backspace`, `tab`, `shift-tab`. Prints the focused widget's path and whether it is in edit mode |
 
 Each command returns only after LVGL has sampled the device twice, so sequences do
 not race the indev timer.
@@ -541,7 +559,7 @@ as a carousel property (`src/ui/components/ui_carousel.cpp#carousel_set_bubble_e
 tile is fine - it is not necessary to hit the gutter between tiles.
 
 **Open the catalog with `click nav_btn_edit_add`, not a second long press.** The long press
-that enters Edit Mode selects the widget under the press and does not start dragging it,
+that enters Edit Mode selects nothing and does not start dragging the widget under it,
 however long it is held: `enter()` marks that hold inert (`src/ui/home/grid_edit_mode.cpp#enter`), and
 an inert hold's long press does nothing. Inside Edit Mode a long press grabs: it picks up the
 selected widget, or the widget under the press once it selects it, and opens the catalog only on
@@ -550,17 +568,17 @@ empty grid with nothing selected (`src/ui/home/grid_edit_mode.cpp#handle_long_pr
 `HomePanel::open_widget_catalog()` (`src/xml_registration.cpp#register_xml_components`) with no
 such condition, so it is the case that always works.
 
-The recipes below enter Edit Mode with `long_press` and pick a widget up with `press`,
-`release`, `press`. A `press`, `sleep`, `release` is a hold like any other: on the grid outside
-Edit Mode it enters Edit Mode and only selects, however long the sleep; inside Edit Mode, on a
+The recipes below enter Edit Mode with `long_press` and pick a widget up with a `press` and
+short `move` steps. A `press`, `sleep`, `release` is a hold like any other: on the grid outside
+Edit Mode it enters Edit Mode and selects nothing, however long the sleep; inside Edit Mode, on a
 widget, it grabs that widget.
 
 **Swiping works in Edit Mode as it does outside it.** While no widget gesture owns the pointer (a
-press armed on the selected widget, a drag or a resize) and the widget catalog is closed, the
-carousel swipes when there is more than one page, and a swipe stops at the last page: the
-next-page slot past it is a drop target, within reach only while a drag is live
-(`src/ui/home/ui_panel_home.cpp#apply_edit_swipe_policy`). A single-page home has nothing to swipe to.
-Swipe on empty grid, or starting on a widget that is not selected:
+press armed on a widget, a drag or a resize) and the widget catalog is closed, the
+carousel swipes, and a swipe, or a flick that starts on a widget, reaches the next-page slot
+past the last page, whose + adds a page and which is a drag's drop target
+(`src/ui/home/ui_panel_home.cpp#apply_edit_swipe_policy`).
+Swipe on empty grid:
 
 ```bash
 helix-screen ctl press 620 160
@@ -569,19 +587,21 @@ helix-screen ctl move 180 160
 helix-screen ctl release 180 160
 ```
 
-**Moving a widget takes a second press.** A press on a widget that is not selected only selects
-it, however the pointer moves afterward. A fresh press on the selected widget arms a grab, and
-moving past the drag threshold starts the drag, or a resize when the press landed in a resizable
-widget's edge band (`src/ui/home/grid_edit_mode.cpp#handle_pressing`). The release commits. A
-release that lands away from its press never changes the selection, so a drop the grid rejects
-leaves the dragged widget selected (`src/ui/home/ui_panel_home.cpp#on_home_grid_clicked`):
+**A press on a widget moves it, unless it flicks.** A press on any widget, selected or not, holds
+the page swipe off until it lifts or grabs. Past the drag threshold, a release within 150 ms of
+the finger starting to move is a flick and turns the page; a pointer still down after that grabs
+(`src/ui/home/grid_edit_mode.cpp#resolve_pending_press`). Each ctl command is a separate process,
+and the gap between a `move` and the next command is often longer than that, so through ctl a
+press on a widget that moves is a drag; swipe from empty grid. A drag selects the widget and
+moves it under the pointer, or resizes it when the press landed in a resizable widget's edge
+band. The release commits. A release that lands away from its
+press never changes the selection, so a drop the grid rejects leaves the dragged widget selected
+(`src/ui/home/ui_panel_home.cpp#on_home_grid_clicked`):
 
 ```bash
 helix-screen ctl geom temp_graph                  # a tile's rect: aim at its centre, CX,CY
-helix-screen ctl press $CX $CY
-helix-screen ctl release $CX $CY                  # selects
-helix-screen ctl press $CX $CY                    # arms the grab
-helix-screen ctl move $((CX - 60)) $CY            # drags
+helix-screen ctl press $CX $CY                    # arms on the tile, selected or not
+for d in 20 40 60; do helix-screen ctl move $((CX - d)) $CY; done   # drags
 helix-screen ctl release $((CX - 60)) $CY         # drops
 ```
 
@@ -593,10 +613,8 @@ Releasing there creates the page, with the widget at the dropped cell; moving ba
 before the release creates nothing. On an 800px-wide window:
 
 ```bash
-helix-screen ctl press $CX $CY
-helix-screen ctl release $CX $CY                  # selects
 helix-screen ctl press $CX $CY                    # arms the grab
-for x in 730 760 785 795; do helix-screen ctl move $x $CY; done
+for x in $((CX + 20)) $((CX + 40)) 730 760 785 795; do helix-screen ctl move $x $CY; done
 sleep 1.5                                         # the push crosses, the page flips
 helix-screen ctl release 795 $CY
 helix-screen ctl get home_populated_pages         # one more than before, see below
@@ -677,6 +695,23 @@ skipped, and among what remains the widget in the frontmost overlay wins
 ones). Overlays stay in the tree when another is pushed on top of them, so
 without this a name present in both would resolve to the one behind — a click
 that reports success and does nothing.
+
+Every command that takes a widget name uses this one lookup (`click`,
+`set_value`, `scroll`, `focus`, `state`, `text`, `geom`, `screenshot --target`,
+and `navigate <widget>`), so two commands given the same name land on the same
+widget. `navigate <widget>` therefore accepts the same glob, `name[n]` and
+resolved-name (`#` auto-indexed) forms as `click`. When a plain name matches
+more than one visible widget, `click` and
+`geom` list every match's path under `name_matches`; the reply's `path` (for
+`geom`, `resolved_path`) is the one acted on.
+
+**A sleeping display hides the whole screen.** While the display is asleep,
+dimmed under a screensaver or blanked, the active screen object itself is
+hidden, so every widget on it has a hidden ancestor. `click`, `set_value`,
+`scroll`, `focus`, `wake` and `navigate <widget>` (not `navigate <panel>`)
+therefore wake the display and wait up to about a second for the active screen to show again before they resolve
+anything. If it stays hidden, `click`'s refusal says the active screen is
+hidden rather than blaming the widget.
 
 Mutating responses echo `path` (the widget actually hit), `handlers` (its
 registered event count, of every kind), and
@@ -801,8 +836,13 @@ helix-screen ctl geom details_view 2      # recurse 2 levels into children
 | `content_w`, `content_h` | Inner area, padding excluded |
 | `req_w`, `req_h` | The size **as authored**: `"content"`, `"50%"`, or a pixel count |
 | `flex_grow` | Flex grow factor |
-| `hidden`, `scrollable` | Flag state |
+| `hidden`, `scrollable` | The entry's own flags. `hidden: false` does not mean visible: see `hidden_by` |
 | `scroll` | `top`/`bottom`/`left`/`right` scrollable extents |
+
+Alongside `widgets`, the reply carries `resolved_path` (the widget measured,
+which `path` in the entries does not give for a name), `hidden_by` (the
+ancestor that hides it, when one does; `s` is the active screen hidden by a
+sleeping display) and, for an ambiguous name, `name_matches`.
 
 `req_*` reports the authored form rather than the raw coord, because LVGL packs
 `LV_SIZE_CONTENT` and percentages into the integer — printed raw they surface as
@@ -813,9 +853,9 @@ content-sized parent, which has no free space to distribute.
 #### `get_const` — what value the renderer actually resolved
 
 ```bash
-helix-screen ctl get_const color_swatch_grid grid_width   # scoped lookup
+helix-screen ctl get_const color_picker_view cpv_track    # scoped lookup
 helix-screen ctl get_const space_md                       # globals
-helix-screen ctl get_const @color_swatch_grid             # dump every const in a scope
+helix-screen ctl get_const @color_picker_view             # dump every const in a scope
 ```
 
 A scoped lookup falls back to `globals` when the name is not in the component's
@@ -834,12 +874,26 @@ reads the resolved value, so it shows which one is really in effect.
 
 `demo` covers screens that only appear on a real printer event or configured
 state, constructed with representative sample data and the real lifecycle:
-`preflight-check`, `preflight-material`, `color-mismatch`, `runout-modal`, `lock-screen`,
-`print-status`, `print-tune`, `ams`, `camera`, `ams-error-toast`,
+`preflight-check`, `preflight-material`, `color-mismatch`, `runout-modal`,
+`runout-switching` (the runout dialog while the printer switches to another toolhead, every
+action disabled; pause the mock print first for the paused button row),
+`runout-other-head` (the chooser for finishing a runout-paused print on another toolhead;
+U1 mock with `HELIX_MOCK_U1_EMPTY_PORTS=0`, so the runout head cannot refeed), `lock-screen`,
+`print-status`, `print-live` (starts the mock's sample print at 10x; `wait_for print_progress N`,
+then `freeze`, holds it at a fixed point for a stable capture; the next `demo` command restores
+the mock's previous speed), `print-tune`, `ams`, `camera`,
+`ams-error-toast`, `volume-up` and `volume-down` (one press of a hardware volume key:
+the volume steps and the volume HUD shows, then fades and saves the level 1.5 s later),
 `type-mismatch-toast`, `type-mismatch-toast-model`, `type-mismatch-review`,
 `action-prompt-worst`, `action-prompt-many`, `action-prompt-hex`, `action-prompt-zmod`,
 `action-prompt-afc-cal`, `recovery-fault-afc`, `recovery-fault-hh` (the filament fault
 dialog, with AFC's position diagram or all four of Happy Hare's recovery buttons),
+`recovery-fault-u1-load` (a U1 head's failed load during a print, worded from its fault code;
+`HELIX_MOCK_PRINTER=snapmaker_u1`),
+`recovery-fault-hh-flowguard` (a FlowGuard clog with its trip reason and Clog Settings;
+`HELIX_MOCK_AMS=hh`),
+`recovery-fault-hub-blocked` (a tool change whose load the hub refuses, with the jog for the lane
+in the hub; `HELIX_MOCK_AMS=afc HELIX_MOCK_AMS_STATE=hubjam`),
 `spaghetti-detection`, `bed-check` (the modal a printer bed check raises when it stops a
 print), `guided-load` and `guided-load-confirm` (the steps a stock load wizard leaves to
 the screen, opened on the hand-push step or on the extrusion question), `manual-load` (the
@@ -1108,6 +1162,52 @@ handler) — is now a thin wrapper over the two.
 | `list_subjects` | List all registered subjects |
 | `wait_for <subject> <value> [--timeout N]` | Block until a subject matches |
 | `scenario <name>` / `list_scenarios` | Apply / list mock scenarios |
+
+## Lab smoke: a read-only walk of a running instance
+
+`scripts/lab-smoke.sh <socket>` walks one running instance and records a verdict per screen,
+for a rig or a lab printer where nobody should be sending commands.
+
+```bash
+scripts/lab-smoke.sh --out /tmp/smoke -- /tmp/helix-mytree.sock   # --bin <helix-screen> overrides the client
+```
+
+It visits `home`, `controls`, `filament`, `settings`, `advanced` and `print-select`, then opens
+the overlays behind the Controls, Advanced and Settings rows (motion, temperatures, bed mesh,
+cooling, calibration, display, appearance, touch input, sound). It first waits, up to `LAB_READY_WAIT` seconds (30), for `status` to read the printer connected and Klipper ready: the app reports Klipper in shutdown until Moonraker's first answer seeds it, which a slow Moonraker gives seconds after the connection is up. Per screen it checks that `current`
+reports the expected panel, that `ls` lists widgets, and that a PNG was written. `summary.tsv` in
+the output directory holds screen, verdict and reason. An overlay whose opener this device hides
+(the Sound row on a printer with no speaker, a probe row with no probe) is SKIP with that reason,
+read back through `state`, because the app gates a row on a capability by hiding it; an opener
+absent from the tree, or a visible one whose click is refused or opens nothing, is FAIL. Exit 0
+means every screen passed or was skipped, 1 a screen
+failed (the first is named on stderr, the walk continues), 2 no ctl server answered or a bad
+argument, 3 a printer that is not idle, 4 a foreign modal, 64 a refused verb.
+
+A dismissed modal can carry a printer-side action, and `reset` dismisses modals, so the walk
+runs only on an idle printer, judged by two sources that must both read `standby`, `complete`,
+`cancelled` or `error`: the app (`get print_state`) and Klipper through Moonraker
+(`print_stats.state`, one curl GET of `/printer/objects/query?print_stats=state`). The app's value
+can be stale, so a disagreement (say the app reads `complete` while Moonraker reads `printing`)
+refuses the walk and names both values. Both are read before the walk, at the start of every step,
+before every click and before every reset; an unreadable value counts as not idle (exit 3).
+
+The Moonraker check is required. The URL comes from `--moonraker http://HOST:7125`, else from the
+`settings.json` in `$HELIX_CONFIG_DIR` (default `~/helixscreen/config`) when it names exactly one
+`moonraker_host`. With neither, the script refuses to run (exit 2). A `--test` mock has no
+Moonraker, so a mock run needs a stub one behind `--moonraker`. Before each reset it also checks
+that the frontmost layer is still the screen the walk put up; a modal it did not open stops the
+walk with exit 4 and is left in place.
+
+It is read-only in code, not by convention: every call goes through `lab_ctl`, which refuses any
+verb outside `LAB_ALLOWED_VERBS` before the client runs, and permits `click` only on the
+overlay-opener names in `LAB_ALLOWED_CLICKS`. `lab-smoke.sh --check-verb <verb> [target]` asks
+the allowlist without an instance. Run it on the machine that owns the socket; the target needs a
+dev-feature build, so the run verifies that build, not the packaged one.
+
+Not yet built (#1910): deploying a build to each lab printer under a `device:<printer>` claim,
+restoring the previous build, RSS comparison against the telemetry `/performance` p95, and a
+policy for which printers may run unattended.
 
 ## Interactive REPL
 

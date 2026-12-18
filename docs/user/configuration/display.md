@@ -15,10 +15,12 @@ Display keys live in the `display` section unless the table says otherwise.
 | `brightness` (top level) | `80` | `10` to `100` | Screen brightness in percent. Set it with the slider at **Settings > Display > Brightness**, which is shown only on screens whose backlight HelixScreen can control. |
 | `dim_sec` | `600` | `0`, `30`, `60`, `120`, `300`, `600` | Seconds of inactivity before the screen dims. `0` never dims. Set it at **Settings > Display > Screen Dim**. A value that is not on this list snaps to the nearest one. |
 | `dim_brightness` | `30` | `1` to `100` | Brightness percentage while dimmed. |
-| `sleep_sec` | `1200` | `0`, `60`, `300`, `600`, `1200`, `1800`, `3600` | Seconds of inactivity before the screen turns off. `0` never sleeps. Set it at **Settings > Display > Display Sleep**. A value that is not on this list snaps to the nearest one. |
-| `sleep_while_printing` | `true` | `true` or `false` | Whether the screen may dim and sleep during a print. Set `false` to keep it lit for the whole print. **Settings > Display > Sleep While Printing**. |
+| `sleep_sec` | `3600` | `0`, `60`, `300`, `600`, `1200`, `1800`, `3600` | Seconds of inactivity before the screen turns off. `0` never sleeps. Set it at **Settings > Display > Display Sleep**. A value that is not on this list snaps to the nearest one. |
+| `sleep_while_printing` | `true` | `true` or `false` | Whether the screen may dim and sleep during a print. Set `false` to keep it lit for the whole print. A print starting wakes the screen either way. **Settings > Display > Sleep While Printing**. |
+| `chamber_light_sleep` | `false` | `true` or `false` | Switch the chamber light off a while after the screen sleeps on an idle printer, and back on when it wakes. Never acts during a print or any other busy printer operation, and only for a light that was on. Wake restores the strip's color and brightness and restarts its LED effects; a WLED, macro or output-pin light comes back through its own on command, with no saved color. Shown only when the printer has a chamber light. **Settings > Display > Light Off With Screen**. |
+| `chamber_light_sleep_delay` | `1` | `0` 1 minute, `1` 5 minutes, `2` 10 minutes, `3` 30 minutes, `4` 1 hour | How long after the screen sleeps the light goes off. **Settings > Display > Light Off Delay**. |
 
-Dimming starts the screensaver at the same moment, so on a screen with no backlight control the screensaver is the only idle sign. On such a screen (an Android phone, for example) the **Screen Dim** row is called **Screensaver after** and appears only while a screensaver is selected.
+Dimming starts the screensaver at the same moment, so while a screensaver is selected the **Screen Dim** row is called **Screensaver after**. On a screen with no backlight control (an Android phone, for example) the screensaver is the only idle sign, and the row appears only while a screensaver is selected.
 
 ### Backlight behaviour on unusual panels
 
@@ -30,6 +32,7 @@ You only need these if your screen misbehaves at sleep or at low brightness. Eac
 | `backlight_enable_ioctl` | `true` | `true` or `false` | Whether HelixScreen also uses the kernel's backlight enable and disable call. A few panels wire this backwards, so the screen is dark when it should be lit. Set `false` so brightness alone controls it. |
 | `backlight_floor_percent` | `0` (`20` on K2 builds with a sysfs backlight) | `0` to `100` | The lowest brightness the panel can still show, as a percentage of its raw range. The brightness slider's minimum lands on the floor. Raise it if your panel goes black before the slider reaches its minimum. `0` turns the floor off. Stock K2 firmware drives its panel differently and takes no default floor. A value you set applies to every kind of backlight. |
 | `panel_power_off` | `-1` | `-1` automatic, `0` never, `1` always | Whether sleep powers the panel down or only turns the backlight off. Automatic powers it down only when the screen has no brightness control. Use `1` if the screen goes black but the backlight stays lit. Use `0` if the screen flashes colours, glows at the edges or fails to wake. See [Troubleshooting](../TROUBLESHOOTING.md#screen-goes-dark-at-sleep-but-the-backlight-stays-on). |
+| `hardware_blank` | absent (automatic) | `0` or `1` | Whether sleep blanks the screen through the display hardware (`1`) or covers it with a black overlay in software (`0`). Absent, HelixScreen uses the hardware only on backlights it knows to be reliable, such as the Allwinner panel on the AD5M. Set `0` if the screen does not wake from sleep, and `1` to force the hardware path. |
 
 ---
 
@@ -37,8 +40,9 @@ You only need these if your screen misbehaves at sleep or at low brightness. Eac
 
 | Key | Default | Values | What it does |
 |-----|---------|--------|--------------|
-| `screensaver_type` | `"flipclock"` | `"off"`, `"toasters"`, `"starfield"`, `"pipes"`, `"bounce"`, `"fireworks"`, `"logo"`, `"maze"`, `"hyperspace"`, `"flipclock"`, `"fireflies"`, `"aqua"`, `"highfly"`, `"random"` | Which screensaver plays while the screen is idle. Set it at **Settings > Display > Screensaver**. |
-| `screensaver_print_progress` | `true` | `true` or `false` | Whether screensavers without a print display of their own (all but the Flip Clock, Aqua Surface and High Fly) show a small progress card during a print. **Settings > Display > Show Print Progress**. A paused or finished print shows the card either way. |
+| `screensaver_type` | `"flipclock"` | `"off"`, `"toasters"`, `"starfield"`, `"pipes"`, `"bounce"`, `"fireworks"`, `"logo"`, `"maze"`, `"hyperspace"`, `"flipclock"`, `"fireflies"`, `"aqua"`, `"highfly"`, `"nixie"`, `"analog"`, `"eyes"`, `"random"` | Which screensaver plays while the screen is idle. Set it at **Settings > Display > Screensaver**. |
+| `screensaver_print_progress` | `true` | `true` or `false` | Whether screensavers without a print display of their own (all but the clocks, Aqua Surface and High Fly) show a small progress card during a print. **Settings > Display > Show Print Progress**. A paused or finished print shows the card either way. |
+| `screensaver_clock_face` | `0` | `0` Chronograph, `1` Station Clock, `2` Neon, `3` Bauhaus, `4` Orrery, `5` Shuffle | Which face the Analog Clock screensaver shows; Shuffle picks a different one each time. **Settings > Display > Clock Face**. |
 | `screensaver_levels` | absent | written by HelixScreen | Do not edit. |
 
 The names correspond to the menu entries Flying Toasters, Starfield, 3D Pipes, Bouncing Printer, Fireworks, Bouncing Logo, 3D Maze, Hyperspace, Flip Clock, Fireflies, Aqua Surface and High Fly. `"random"` plays a different one each time. The names are not case-sensitive. A value that names no screensaver reads as the default, and an old numeric value is still read as the screensaver it stood for and is rewritten as a name on the next update. Not every screensaver is available on every build, and the default is the Flip Clock wherever it is available.
@@ -55,7 +59,9 @@ Each screensaver measures how much processor time it uses on your hardware. If i
 |-----|---------|--------|--------------|
 | `rotate` | `0` | `0`, `90`, `180`, `270` | Rotates the whole display, and touch follows. **Settings > Display > Screen Rotation**, applied after a restart. The row is hidden on the Linux desktop build. |
 | `rotation_probed` | `false` | `true` or `false` | Set to `true` once automatic rotation detection has run. Remove this key and `rotate` to run detection again. |
+| `screen_orientation` | `0` | `0` Auto, `1` Landscape, `2` Portrait | The Android and iOS apps. Auto turns the screen with the device and follows the system rotation lock; Landscape or Portrait keeps it fixed. **Settings > Display > Screen Orientation**, applied at once. |
 | `ui_scale_percent` | `0` (Automatic) | `0`, or `100` to `200` | The size of the whole interface. `0` works the size out from the panel's pixel density, which leaves every supported printer at 100 and only enlarges very sharp screens such as a phone. The menu at **Settings > Display > UI Scale** offers Automatic, 100%, 125%, 150%, 175% and 200%. A value outside the range reads as Automatic. Applies after a restart. |
+| `render_scale` | `0` (Automatic) | `0`, or `100` to `400` | Draws the interface at the screen's resolution divided by this percent and enlarges it to fill the screen, so a sharp high-resolution panel shows the layout of a smaller one. At `150` a 1920x1200 screen lays out like a 1280x800 one. `0` means no enlargement. Works on framebuffer screens (`/dev/fb0`) and DRM screens without GPU drawing; a Raspberry Pi drawing with its GPU ignores it. Touch and a saved touch calibration follow it. Set it in `settings.json`; no menu offers it yet. Applies after a restart. |
 | `layout` | `"auto"` | `auto`, `standard`, `ultrawide`, `portrait`, `micro`, `micro-portrait`, `tiny`, `tiny-portrait` | Overrides the detected screen layout. Leave it at `auto` unless you are testing. |
 
 **Automatic rotation.** On the first start HelixScreen asks the kernel for the panel's orientation (for example `panel_orientation=upside_down`) and, for boards whose mounting is known, uses that. If it finds one it applies and saves the rotation with no prompt. On framebuffer displays that give no hint, such as the AD5M, a tap-to-confirm rotation screen runs instead. Raspberry Pi displays do not run that screen.
@@ -68,12 +74,24 @@ Each screensaver measures how much processor time it uses on your hardware. If i
 
 `drm_device` (default `""`, auto-detect) overrides which display device HelixScreen draws to, for example `/dev/dri/card1`. On a Raspberry Pi 5, `card0` is the 3D chip with no display output, `card1` is the DSI touchscreen and `card2` is HDMI. Auto-detection picks the first device with a connected display. The same override exists as the `HELIX_DRM_DEVICE` variable (see [Environment variables](environment.md)).
 
+### Color correction
+
+For a panel whose colors look wrong. All four keys apply after a restart, have no menu row, and do nothing at their default of no change.
+
+| Key | Default | Values | What it does |
+|-----|---------|--------|--------------|
+| `gamma` | `1.0` | `0.5` to `2.0` | A gamma curve applied to every color. Raise it to darken the midtones. |
+| `warmth` | `0` | `-50` to `50` | Shifts the balance between red and blue. Positive is warmer (more red), negative is cooler (more blue). |
+| `r_gain`, `b_gain` | `1.0` | `0.1` to `1.0` | Dims the red or blue channel of the panel, for a screen that shows a color cast. `1.0` leaves the channel as it is. |
+
 ---
 
 ## Language, clock and time zone
 
 | Key | Default | Values | What it does |
 |-----|---------|--------|--------------|
-| `language` (top level) | `"en"` | `"en"`, `"de"`, `"fr"`, `"es"`, `"ru"`, `"pt"`, `"it"`, `"zh"`, `"ja"` | The language: English, German, French, Spanish, Russian, Portuguese, Italian, Chinese and Japanese. ESP32 screens such as the BTT K-Touch offer the first seven only. **Settings > Language & Time > Language**. |
+| `language` (top level) | `"en"` | `"en"`, `"en-GB"`, `"de"`, `"fr"`, `"es"`, `"ru"`, `"pt"`, `"it"`, `"pl"`, `"tr"`, `"nl"`, `"zh"`, `"ja"`, `"ko"` | The language: English, British English, German, French, Spanish, Russian, Portuguese, Italian, Polish, Turkish, Dutch, Chinese, Japanese and Korean. ESP32 screens such as the BTT K-Touch offer every language except Chinese, Japanese and Korean. **Settings > Language & Time > Language**. |
 | `time_format` | `0` | `0` 12-hour, `1` 24-hour | Whether the time reads "2:30 PM" or "14:30". **Settings > Language & Time > Time Format**. |
+| `date_format` | `1` until you pick one, then the saved choice (the first run follows the language's usual order) | `0` day month year, `1` month day year, `2` year month day | The order of day, month and year wherever HelixScreen shows a date. **Settings > Language & Time > Date Format**. |
+| `temp_unit` | `0` | `0` Celsius, `1` Fahrenheit | Whether temperatures read in degrees Celsius or Fahrenheit. **Settings > Appearance > Temperature Unit**. |
 | `timezone` | absent | an IANA name such as `"America/New_York"` | The time zone for every clock and print-time estimate. When absent, HelixScreen follows the system's time zone (the **System** entry in the list). The BTT K-Touch has no system time zone, so it uses UTC until you pick one; its Wi-Fi setup page offers your phone's. **Settings > Language & Time > Timezone**. |

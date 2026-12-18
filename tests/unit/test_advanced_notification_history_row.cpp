@@ -17,11 +17,14 @@
 #include "config.h"
 #include "core/static_panel_registry.h"
 #include "grid_layout.h"
+#include "helix-xml/src/xml/lv_xml.h"
 #include "panel_widget_config.h"
 #include "panel_widget_manager.h"
 #include "panel_widget_registry.h"
+#include "settings_manager.h"
 
 #include <string>
+#include <utility>
 
 #include "../catch_amalgamated.hpp"
 
@@ -106,6 +109,14 @@ TEST_CASE_METHOD(NotificationRowFixture,
         CHECK(row_hidden_after_activate());
     }
 
+    SECTION("a second bell copy alone hides the row") {
+        nlohmann::json copy = bell(true, 0, 0);
+        copy["id"] = "notifications:2";
+        home.set(home_layout(nlohmann::json::array({bell(false, -1, -1), copy})));
+        REQUIRE_FALSE(bell_placed());
+        CHECK(row_hidden_after_activate());
+    }
+
     SECTION("a removed bell shows the row") {
         home.set(home_layout(nlohmann::json::array({bell(false, 0, 0)})));
         REQUIRE_FALSE(bell_placed());
@@ -123,4 +134,81 @@ TEST_CASE_METHOD(NotificationRowFixture,
         home.set(home_layout(nlohmann::json::array({bell(true, 0, 0)})));
         CHECK(row_hidden_after_activate());
     }
+}
+
+TEST_CASE_METHOD(NotificationRowFixture,
+                 "Host Terminal row shows where it runs once its HOST ACCESS switch is on",
+                 "[advanced][host_terminal]") {
+    auto& settings = SettingsManager::instance();
+    settings.init_subjects();
+    settings.set_host_terminal_enabled(false);
+    lv_subject_t* supported = lv_xml_get_subject(nullptr, "platform_host_terminal_supported");
+    REQUIRE(supported != nullptr);
+    const int supported_before = lv_subject_get_int(supported);
+    lv_subject_set_int(supported, 1);
+    auto* panel =
+        static_cast<lv_obj_t*>(lv_xml_create(lv_screen_active(), "advanced_panel", nullptr));
+    REQUIRE(panel != nullptr);
+    lv_obj_t* row = lv_obj_find_by_name(panel, "row_host_terminal");
+    lv_obj_t* opt_in = lv_obj_find_by_name(panel, "row_host_terminal_enabled");
+    REQUIRE(row != nullptr);
+    REQUIRE(opt_in != nullptr);
+    lv_obj_t* sw = lv_obj_find_by_name(opt_in, "toggle");
+    REQUIRE(sw != nullptr);
+    CHECK(lv_obj_is_hidden(row));
+
+    lv_obj_add_state(sw, LV_STATE_CHECKED);
+    lv_obj_send_event(sw, LV_EVENT_VALUE_CHANGED, nullptr);
+    CHECK(settings.get_host_terminal_enabled());
+    CHECK_FALSE(lv_obj_is_hidden(row));
+
+    lv_subject_set_int(supported, 0);
+    CHECK(lv_obj_is_hidden(row));
+
+    lv_obj_delete(panel);
+    lv_subject_set_int(supported, supported_before);
+    settings.set_host_terminal_enabled(false);
+}
+
+namespace {
+
+/// True when @p obj or a descendant runs @p cb on a click.
+bool clicks_run(lv_obj_t* obj, lv_event_cb_t cb) {
+    for (uint32_t i = 0; i < lv_obj_get_event_count(obj); ++i) {
+        lv_event_dsc_t* dsc = lv_obj_get_event_dsc(obj, i);
+        if (lv_event_dsc_get_cb(dsc) == cb) {
+            return true;
+        }
+    }
+    for (uint32_t i = 0; i < lv_obj_get_child_count(obj); ++i) {
+        if (clicks_run(lv_obj_get_child(obj, static_cast<int32_t>(i)), cb)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+} // namespace
+
+TEST_CASE_METHOD(NotificationRowFixture,
+                 "Advanced Shutdown and Reboot rows each run their own intent",
+                 "[advanced][power]") {
+    for (const auto& [row_name, cb_name] :
+         {std::pair<const char*, const char*>{"row_shutdown", "on_advanced_shutdown_clicked"},
+          {"row_reboot", "on_advanced_reboot_clicked"}}) {
+        CAPTURE(row_name);
+        lv_event_cb_t cb = lv_xml_get_event_cb(nullptr, cb_name);
+        REQUIRE(cb != nullptr);
+        lv_obj_t* row = lv_obj_find_by_name(root, row_name);
+        REQUIRE(row != nullptr);
+        CHECK(clicks_run(row, cb));
+    }
+}
+
+TEST_CASE_METHOD(NotificationRowFixture,
+                 "The calibration screen's First-layer coach tile has its callback registered",
+                 "[advanced][first_layer_coach]") {
+    // The tile lives on the calibration hub, whose XML names this callback;
+    // the Advanced panel registers it.
+    CHECK(lv_xml_get_event_cb(nullptr, "on_first_layer_coach_clicked") != nullptr);
 }

@@ -8,11 +8,9 @@
 
 using helix::gcode::RenderMemoryReport;
 
-// ---------------------------------------------------------------------------
 // This is measurement apparatus, so it gets held to the standard the
 // measurements will be: if the accounting is wrong, every A/B built on it is
 // wrong in the same direction and nothing downstream will notice.
-// ---------------------------------------------------------------------------
 
 TEST_CASE("an empty report totals zero and says so", "[gcode_render_memory]") {
     RenderMemoryReport r;

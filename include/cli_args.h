@@ -29,7 +29,6 @@ struct CliArgs {
     int x_pos = -1;                 // -1 = not set
     int y_pos = -1;                 // -1 = not set
 
-    // Wizard
     bool force_wizard = false;
     int wizard_step = -1;     // -1 = not set
     bool skip_wizard = false; // --skip-wizard: suppress the first-run wizard
@@ -59,9 +58,10 @@ struct CliArgs {
     // Display rotation (passed by watchdog, or CLI override)
     int rotation = 0; // 0, 90, 180, 270 degrees
 
-    // Layout override
-    std::string layout; // --layout: override auto-detected layout ("auto", "standard",
-                        // "ultrawide", "portrait", "micro", "tiny", etc.)
+    /// --layout: a layout name (auto, standard, ultrawide, portrait, micro,
+    /// micro-portrait, tiny, tiny-portrait) overriding screen-size detection.
+    /// Empty when the flag was not given.
+    std::string layout;
 
     // Moonraker override (for testing/development)
     std::string moonraker_url; // --moonraker: override config URL (e.g., ws://192.168.1.100:7125)
@@ -71,7 +71,6 @@ struct CliArgs {
     std::string detect_host = "127.0.0.1";
     int detect_port = helix::kDefaultMoonrakerPort;
 
-    // Remote control server
     bool remote_control = false;                // --remote: enable remote control server
     std::string remote_socket;                  // --remote-socket: override socket path
     std::string remote_transport = "socket";    // --remote-transport: socket|http

@@ -5,6 +5,8 @@
 
 #include "ui_belt_names_modal.h"
 #include "ui_belt_retest_menu.h"
+#include "ui_belt_settle_modal.h"
+#include "ui_calibration_holds.h"
 #include "ui_widget_ref.h"
 
 #include "belt_gating.h"
@@ -13,12 +15,13 @@
 #include "belt_tension_types.h"
 #include "belt_tune_session.h"
 #include "core/observer_guard.h"
+#include "core/operation_timeout_guard.h"
 #include "core/static_panel_registry.h"
 #include "core/subject.h"
 #include "core/timer_guard.h"
+#include "json_fwd.h"
 #include "live_sweep_preview.h"
 #include "memory_utils.h"
-#include "operation_timeout_guard.h"
 #include "overlay_base.h"
 #include "platform_capabilities.h"
 #include "resonance_console.h"
@@ -76,6 +79,13 @@ class BeltPanelFixture;
  * panel.show();
  * ```
  */
+namespace helix::ui {
+class BeltPluckController;
+}
+namespace helix::calibration {
+enum class PluckBelt; // belt_pluck_run.h
+}
+
 class BeltTensionPanel : public OverlayBase {
   public:
     enum class ViewState {
@@ -84,6 +94,7 @@ class BeltTensionPanel : public OverlayBase {
         RESULTS = 2, ///< both paths measured, compared
         ERROR = 3,
         TUNING = 4, ///< guided tuning loop, phased by TunePhase
+        PLUCK = 5,  ///< pluck mode (BeltPluckController, belt_pluck_view.xml)
     };
 
     /// bt_tune_phase: what the TUNING view is waiting on.
@@ -114,11 +125,11 @@ class BeltTensionPanel : public OverlayBase {
     /// How often RESULTS refreshes the notes' ages.
     static constexpr uint32_t kNoteAgeRefreshMs = 30000;
 
-    BeltTensionPanel() = default;
+    BeltTensionPanel();
     ~BeltTensionPanel() override;
 
     //
-    // === OverlayBase Interface ===
+    // OverlayBase Interface
     //
 
     void init_subjects() override;
@@ -129,6 +140,11 @@ class BeltTensionPanel : public OverlayBase {
         return "panel_belt_tension";
     }
     bool destroy_on_close() const override {
+        return true;
+    }
+    /// The calibration screens run for minutes and are drawn full width beside
+    /// the nav bar, with no gap showing the panel beneath. #1178
+    [[nodiscard]] bool is_destination() const override {
         return true;
     }
 
@@ -142,7 +158,7 @@ class BeltTensionPanel : public OverlayBase {
     void on_ui_destroyed() override;
 
     //
-    // === Public API ===
+    // Public API
     //
 
     using OverlayBase::show;
@@ -159,7 +175,7 @@ class BeltTensionPanel : public OverlayBase {
     void set_memory_for_test(const helix::MemoryInfo& mem);
 
     //
-    // === Event Handlers (public for XML callbacks) ===
+    // Event Handlers (public for XML callbacks)
     //
 
     void handle_start_clicked();
@@ -174,6 +190,24 @@ class BeltTensionPanel : public OverlayBase {
     // Which belt is which
     /// Open the "Which belt is which?" dialog.
     void handle_names_clicked();
+    /// Open the settling-laps options (skip them, front clearance).
+    void handle_settle_options_clicked();
+    /// Start: Pluck belts. Opens the pluck mode on the stream the gate checked.
+    void handle_pluck_clicked();
+    /// The pluck mode's Cancel and Done: stop listening, back to START.
+    void handle_pluck_exit();
+    /// Compare's Pluck A / Pluck B: settle the belts after the adjustment, then pluck it again.
+    void handle_pluck_repluck(helix::calibration::PluckBelt belt);
+    /// A belt's Show me: buzz its motor, then start the belt over, so the buzz is never read.
+    void handle_pluck_show_belt();
+    /// bp_too_slow and bp_slow_message from the read time stored for this board.
+    void refresh_pluck_cpu();
+    /// The card's Measure again: forget the stored read time, so the next Pluck belts
+    /// measures this board afresh.
+    void handle_pluck_remeasure();
+    [[nodiscard]] helix::ui::BeltPluckController& pluck() {
+        return *pluck_;
+    }
     /// Buzz @p path's motor (STEPPER_BUZZ), so the user can see which belt it
     /// drives. Allowed exactly when Start is, so never during a sweep or
     /// while another buzz is still running.
@@ -195,7 +229,15 @@ class BeltTensionPanel : public OverlayBase {
     /// ALREADY_MATCHED's secondary action: go on to the calibration turn.
     void handle_tune_calibrate_anyway_clicked();
 
+    /// What a view holds: a sweep shakes the machine; the tuning loop waits on the
+    /// user's hands on a tensioner, so the screen stays awake through it.
+    [[nodiscard]] static helix::calibration::StageNeeds stage_needs(ViewState view, TunePhase phase,
+                                                                    bool moving = false);
+
   private:
+    helix::calibration::StageHolds holds_;
+    /// Applies stage_needs() for the current view and tune phase.
+    void refresh_holds();
     /// One path's measurement history. `previous` holds the curve the
     /// re-test is measuring against, so RESULTS can ghost it.
     struct PathRun {
@@ -212,7 +254,7 @@ class BeltTensionPanel : public OverlayBase {
     void on_error(const std::string& message);
 
     //
-    // === Run orchestration ===
+    // Run orchestration
     //
 
     /// Queue paths for measurement. `clear_previous` drops both paths' ghost
@@ -227,13 +269,28 @@ class BeltTensionPanel : public OverlayBase {
     /// Re-read [resonance_tester] for its probe point, then run the settling
     /// laps; the run's first sweep starts on their ack.
     void start_settle();
+    /// Re-reads [resonance_tester] (the laps run at its probe height), then settles with
+    /// `laps` rectangles; one callback of the three fires, on the LVGL thread.
+    /// `still_wanted` is asked when the query answers; false sends nothing.
+    void settle_after_query(int laps, std::function<bool()> still_wanted,
+                            std::function<void()> on_done,
+                            std::function<void(helix::calibration::BeltSettleRefusal)> on_refused,
+                            std::function<void(const std::string&)> on_error);
+    /// Pluck mode: home if needed, settle the belts and park at the probe point with the
+    /// motors holding, showing bp_preparing, then `then`. Ends in ERROR on a refusal.
+    void pluck_settle_then(std::function<void()> then);
+    /// Stop a pluck settle or buzz in flight: its late answer starts nothing.
+    void cancel_pluck_motion();
     void on_settle_done();
     void on_settle_refused(helix::calibration::BeltSettleRefusal refusal);
     /// The laps' inputs from the printer's limits, homing origin, max velocity
     /// and homed axes, with the probe point from sweep_cfg_.
     [[nodiscard]] helix::calibration::BeltSettleInputs settle_inputs() const;
-    /// Seconds the laps take on this printer; 0 when they cannot be planned.
+    /// Seconds the laps take on this printer; 0 when they cannot be planned
+    /// or the user turned them off.
     [[nodiscard]] float settle_seconds() const;
+    /// Whether the laps run before a sweep or a pluck (the per-printer setting).
+    [[nodiscard]] static bool settle_laps_enabled();
     void on_sweep_progress(int percent, float freq_hz);
     void on_sweep_complete(helix::calibration::BeltPath path,
                            helix::calibration::BeltResponse response);
@@ -251,7 +308,7 @@ class BeltTensionPanel : public OverlayBase {
     [[nodiscard]] bool measuring() const;
 
     //
-    // === Tuning loop ===
+    // Tuning loop
     //
 
     /// Sweep both paths over the session's sweep_window(), twice for a
@@ -288,7 +345,7 @@ class BeltTensionPanel : public OverlayBase {
     [[nodiscard]] int tune_round_pairs() const;
 
     //
-    // === Subject refresh ===
+    // Subject refresh
     //
 
     /// bt_slot_*_note from the runs, in header-slot order: "sweeping" for the running path, "done"
@@ -306,6 +363,9 @@ class BeltTensionPanel : public OverlayBase {
     void refresh_peak_lines(const helix::calibration::BeltComparison& cmp);
     void set_identify_status(int state, const std::string& text);
     void hide_names_dialog();
+    void hide_settle_options();
+    /// bt_settle_auto_note: what Auto clearance means on this printer.
+    void refresh_settle_auto_note();
     /// RESULTS keeps the notes' ages current on this timer.
     void start_note_age_timer();
     /// bt_run_title for the path sweeping now; the laps keep their own.
@@ -314,7 +374,7 @@ class BeltTensionPanel : public OverlayBase {
     void start_elapsed_timer();
 
     //
-    // === Gate ===
+    // Gate
     //
 
     /// The single place the gate is computed. Nothing else may decide whether
@@ -329,6 +389,12 @@ class BeltTensionPanel : public OverlayBase {
     /// Ask the printer its [resonance_tester] range for bt_hw_sweep.
     void query_hw_facts();
     /// bt_hw_sweep from sweep_cfg_ and the laps; nothing until the range is known.
+    /// The intro caption from the calibration history.
+    void refresh_intro_caption();
+    /// Put a finished comparison of the belts into the calibration history as
+    /// belt_compare, so this page's caption and the Calibration screen's tile
+    /// show when the belts were last compared.
+    void record_comparison(const std::string& summary, const nlohmann::json& values);
     void refresh_hw_sweep();
     /// Adopt a [resonance_tester] answer; Tune Belts waits for one the printer
     /// reported (bt_tune_range_known).
@@ -338,7 +404,7 @@ class BeltTensionPanel : public OverlayBase {
     void start_hardware_detection();
 
     //
-    // === Chart ===
+    // Chart
     //
 
     /// Series color for a path: primary for A, warning for B. One helper so a
@@ -400,6 +466,13 @@ class BeltTensionPanel : public OverlayBase {
     char hw_accel_buf_[64] = {};
     helix::Subject hw_sweep_subject_{};
     char hw_sweep_buf_[64] = {};
+    helix::Subject intro_minutes_subject_{};
+    char intro_minutes_buf_[128] = {};
+    /// The intro's caption: when the belts were last compared.
+    helix::Subject intro_caption_subject_{};
+    char intro_caption_buf_[96] = {};
+    helix::Subject settle_auto_note_subject_{};
+    char settle_auto_note_buf_[160] = {};
 
     helix::Subject run_title_subject_{};
     char run_title_buf_[96] = {};
@@ -498,6 +571,9 @@ class BeltTensionPanel : public OverlayBase {
     ObserverGuard theme_observer_;
     ObserverGuard ultrawide_observer_;
     ObserverGuard belt_layout_observer_;
+    /// The estimates count the laps, so both settings refresh them.
+    ObserverGuard settle_laps_observer_;
+    ObserverGuard front_clearance_observer_;
     ObserverGuard language_observer_;
     bool gate_observers_wired_ = false;
 
@@ -505,9 +581,14 @@ class BeltTensionPanel : public OverlayBase {
     // probed once per activation, not per gate refresh: the gate recomputes on
     // every subject change and a connect() syscall each time would be waste.
     std::string klippy_socket_path_;
+    /// Behind a pointer: its header reaches libhv's event loop, which a header the
+    /// ESP32 build parses may not.
+    std::unique_ptr<helix::ui::BeltPluckController> pluck_;
+    helix::Subject pluck_too_slow_subject_{};
+    helix::Subject pluck_slow_message_subject_{};
+    char pluck_slow_message_buf_[192] = {};
     bool klippy_socket_reachable_ = false;
 
-    // Calibrator
     std::unique_ptr<helix::calibration::BeltTensionCalibrator> calibrator_;
     helix::IMoonrakerAPI* api_ = nullptr;
     helix::IMoonrakerClient* client_ = nullptr;
@@ -559,6 +640,7 @@ class BeltTensionPanel : public OverlayBase {
     helix::ui::BeltRetestMenu retest_menu_;
     /// "Which belt is which?", reshown on each open.
     helix::ui::BeltNamesModal names_modal_;
+    helix::ui::BeltSettleModal settle_modal_;
     /// Close the Re-test menu and drop its callback, so nothing it dispatches
     /// later can start a sweep.
     void hide_retest_menu();
@@ -572,12 +654,13 @@ class BeltTensionPanel : public OverlayBase {
     uint32_t run_started_ms_ = 0;
     /// The run is in its settling laps; no sweep has started yet.
     bool settling_ = false;
-    /// The settle is waiting on its [resonance_tester] query, which a
-    /// suspension expires; a wake re-asks it.
-    bool settle_query_pending_ = false;
     /// Bumped by every start_settle() and cancel_run(); a query answer acts
     /// only while it still holds the current value.
     uint32_t settle_generation_ = 0;
+    /// A pluck settle in flight, and which one: a late answer to an older one is dropped.
+    bool pluck_settling_ = false;
+    bool pluck_buzzing_ = false; ///< Show me's buzz in flight; shares the settle's generation
+    uint32_t pluck_settle_generation_ = 0;
     helix::ui::LvglTimerGuard elapsed_timer_;
     helix::ui::LvglTimerGuard note_age_timer_;
     OperationTimeoutGuard stall_guard_;

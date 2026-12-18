@@ -15,6 +15,8 @@
 #include "app_globals.h"
 #include "gcode_response_lines.h"
 #include "moonraker_manager.h"
+#include "print_start_phase.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 
 #include <regex>
@@ -40,9 +42,7 @@ LayerParseResult parse_layer_from_gcode(const std::string& line) {
 
 } // namespace
 
-// ============================================================================
 // Primary path: print_stats.info.current_layer via update_from_status
-// ============================================================================
 
 TEST_CASE("Layer tracking: print_stats.info.current_layer updates subject",
           "[layer_tracking][print_stats]") {
@@ -84,9 +84,7 @@ TEST_CASE("Layer tracking: print_stats.info.current_layer updates subject",
     }
 }
 
-// ============================================================================
 // Gcode response parsing (unit tests for the parsing logic)
-// ============================================================================
 
 TEST_CASE("Layer tracking: gcode response parsing", "[layer_tracking][gcode]") {
     SECTION("SET_PRINT_STATS_INFO CURRENT_LAYER=N parses correctly") {
@@ -135,9 +133,7 @@ TEST_CASE("Layer tracking: gcode response parsing", "[layer_tracking][gcode]") {
     }
 }
 
-// ============================================================================
 // set_print_layer_current setter (thread-safe path)
-// ============================================================================
 
 TEST_CASE("Layer tracking: set_print_layer_current setter", "[layer_tracking][setter]") {
     lv_init_safe();
@@ -175,7 +171,6 @@ TEST_CASE("Layer tracking: set_print_layer_current setter", "[layer_tracking][se
     }
 }
 
-// ============================================================================
 // Monotonic layer within a print: real sources (slicer gcode, print_stats.info,
 // virtual_sdcard.layer) all report the same climbing value, but a status frame
 // generated before the latest gcode response can still carry an older value.
@@ -183,7 +178,6 @@ TEST_CASE("Layer tracking: set_print_layer_current setter", "[layer_tracking][se
 // fallback reports layer 1, then a Moonraker status update with a stale
 // print_stats.info.current_layer=0 drags it back. A regression also restarts
 // the 3D G-code viewer's whole sliced render (gcode_render_schedule decide_job).
-// ============================================================================
 
 TEST_CASE("Layer tracking: layer never bounces back mid-print", "[layer_tracking][bounce]") {
     lv_init_safe();
@@ -281,13 +275,11 @@ TEST_CASE("Layer tracking: layer never bounces back mid-print", "[layer_tracking
     }
 }
 
-// ============================================================================
 // Reprint: reset_for_new_print() is the one legitimate path to a lower layer.
 // Every new-print flow runs it before the new job's first layer data can arrive
 // (begin_preparing synchronously, or the collector's IDLE -> INITIALIZING
 // phase for a print started outside the app), so the monotonic guard never
 // pins a stale high value across prints.
-// ============================================================================
 
 TEST_CASE("Layer tracking: reprint restarts the layer climb from zero",
           "[layer_tracking][reprint]") {
@@ -324,9 +316,7 @@ TEST_CASE("Layer tracking: reprint restarts the layer climb from zero",
     REQUIRE(lv_subject_get_int(state.print_state().get_print_layer_current_subject()) == 1);
 }
 
-// ============================================================================
 // virtual_sdcard.layer path (K1C and newer Klipper)
-// ============================================================================
 
 TEST_CASE("Layer tracking: virtual_sdcard.layer updates subject",
           "[layer_tracking][virtual_sdcard]") {
@@ -392,9 +382,7 @@ TEST_CASE("Layer tracking: virtual_sdcard.layer updates subject",
     }
 }
 
-// ============================================================================
 // Source precedence: print_stats.info > virtual_sdcard
-// ============================================================================
 //
 // When both sources arrive in the same status update, slicer-supplied data
 // (print_stats.info.current_layer / total_layer via SET_PRINT_STATS_INFO)
@@ -448,9 +436,7 @@ TEST_CASE("Layer tracking: print_stats.info wins over virtual_sdcard in same upd
     }
 }
 
-// ============================================================================
 // Progress-based layer estimation fallback
-// ============================================================================
 
 TEST_CASE("Layer tracking: progress-based estimation fallback", "[layer_tracking][estimation]") {
     lv_init_safe();
@@ -561,7 +547,6 @@ TEST_CASE("Layer tracking: progress-based estimation fallback", "[layer_tracking
     }
 }
 
-// ============================================================================
 // Regression: a layer-reporting printer must NEVER fabricate a layer from
 // progress during pre-print.
 //
@@ -582,7 +567,6 @@ TEST_CASE("Layer tracking: progress-based estimation fallback", "[layer_tracking
 // sticky flag latches immediately and the estimate is suppressed for the whole
 // session — current_layer holds the authoritative info value (0 through
 // pre-print) and only a genuine info.current_layer = 1 advances it.
-// ============================================================================
 
 TEST_CASE("Layer tracking: layer-reporting printer never estimates during preprint",
           "[layer_tracking][estimation][snapmaker]") {
@@ -645,9 +629,7 @@ TEST_CASE("Layer tracking: layer-reporting printer never estimates during prepri
     }
 }
 
-// ============================================================================
 // Sticky printer_reports_layers — survives per-print reset (FIX C, L093)
-// ============================================================================
 // Device-grounded regression: on the Snapmaker U1 the printer reports layers
 // (print_stats.info.total_layer is present from print start), but
 // reset_for_new_print() — which runs when a new print transitions IDLE ->
@@ -771,7 +753,6 @@ TEST_CASE("A pre-print step the printer reports holds the first-extrusion fallba
         /*seen_layer_zero=*/true, /*layer_advanced=*/false, /*in_live_preprint_step=*/true));
 }
 
-// ============================================================================
 // Z-height current-layer derivation (issue kostake#4542)
 //
 // For printers whose slicer never reports a layer number (no
@@ -786,7 +767,6 @@ TEST_CASE("A pre-print step the printer reports holds the first-extrusion fallba
 //   round((z - first_layer_height) / layer_height) + 1, clamped [1, total].
 // This matches Mainsail/Fluidd. It remains an ESTIMATE: has_real_layer_data and
 // printer_reports_layers stay false (the UI "~" prefix honestly signals derived).
-// ============================================================================
 
 TEST_CASE("Layer tracking: Z-height derivation for non-reporting slicer",
           "[layer_tracking][zheight]") {
@@ -933,7 +913,6 @@ TEST_CASE("Layer tracking: progress estimate preserved when slice geometry unkno
     REQUIRE_FALSE(state.print_state().layer_is_accurate());
 }
 
-// ============================================================================
 // PRINT_START gate: fallback layer tiers must NOT fabricate a layer before
 // real printing begins (user Discord report).
 //
@@ -946,7 +925,6 @@ TEST_CASE("Layer tracking: progress estimate preserved when slice geometry unkno
 // layer_z_derived_ — presented that garbage as an ACCURATE layer (no "~"),
 // "freaking out" at 10/15 until real printing self-corrected it. The fallback
 // tiers now require print_duration > 0.
-// ============================================================================
 
 TEST_CASE("Layer tracking: fallback tiers do NOT fabricate a layer during PRINT_START",
           "[layer_tracking][zheight][print_start]") {
@@ -1003,7 +981,6 @@ TEST_CASE("Layer tracking: fallback tiers do NOT fabricate a layer during PRINT_
     }
 }
 
-// ============================================================================
 // PRINT_START ETA gate: the remaining-time smoother must not seed from
 // progress-extrapolation while print_duration==0.
 //
@@ -1015,7 +992,6 @@ TEST_CASE("Layer tracking: fallback tiers do NOT fabricate a layer during PRINT_
 // used instead, so the ETA is a sane full-print estimate rather than a latched
 // noise value. This locks that invariant (mutation: dropping print_duration > 0
 // from the extrapolation branch seeds the smoother and this REQUIRE fails).
-// ============================================================================
 
 TEST_CASE("ETA: smoother not seeded from extrapolation while print_duration==0",
           "[layer_tracking][eta][print_start]") {

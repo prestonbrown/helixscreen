@@ -37,6 +37,9 @@ controls           navigate controls
 filament           navigate filament
 settings           navigate settings
 advanced           navigate advanced
+calibration        navigate advanced; click row_calibration
+guided-run         navigate advanced; click row_calibration; click cal_guided_banner
+guided-run-prereqs navigate advanced; click row_calibration; click cal_guided_banner; click btn_cal_run_next
 print-select       navigate print-select
 
 # Printer image callouts (home widget, prestonbrown/helixscreen#1397).
@@ -81,7 +84,7 @@ bed-temp           navigate controls; click btn_bed_temp
 extrusion          navigate filament
 fan                navigate controls; click card_cooling
 bed-mesh           navigate controls; click btn_bed_mesh
-pid                navigate advanced; click row_pid_tuning
+pid                navigate advanced; click row_calibration; click cal_tile_heaters
 
 # Filament / AMS (the filament panel's AMS row no-ops without a configured
 # backend, so the dedicated management panel is reached via demo)
@@ -111,7 +114,7 @@ ams-cycle          reset; demo ams; wait_idle; click s/ams_panel/right_column/am
 settings-printer   navigate settings; scroll group_printer
 settings-helixscreen navigate settings; scroll group_helixscreen
 display            navigate settings; click row_display
-display-2          navigate settings; click row_display; wait_idle; scroll overlay_content 0 -274
+display-2          navigate settings; click row_display; wait_idle; scroll overlay_content 0 -370
 appearance         navigate settings; click row_appearance
 appearance-2       navigate settings; click row_appearance; wait_idle; scroll group_printer_visuals
 theme              navigate settings; click row_appearance; click row_theme_settings
@@ -121,21 +124,33 @@ sound              navigate settings; click row_sound
 sound-2            navigate settings; click row_sound; wait_idle; scroll overlay_content 0 -190
 printing           navigate settings; click row_printing
 printing-2         navigate settings; click row_printing; wait_idle; scroll overlay_content 0 -406
-printing-3         navigate settings; click row_printing; wait_idle; scroll overlay_content 0 -832
+printing-3         navigate settings; click row_printing; wait_idle; scroll overlay_content 0 -1473
 devices            navigate settings; click row_devices
-devices-2          navigate settings; click row_devices; wait_idle; scroll overlay_content 0 -209
+devices-2          navigate settings; click row_devices; wait_idle; scroll overlay_content 0 -316
 sensors            navigate settings; click row_devices; click row_filament_sensors
 hardware-health    navigate settings; click row_devices; click row_hardware_health
 fan-settings       navigate settings; click row_devices; click row_fan_settings
-barcode-scanner    navigate settings; click row_devices; click row_spoolman_settings; click row_barcode_scanner
-label-printer      navigate settings; click row_devices; click row_spoolman_settings; click row_label_printer
+barcode-scanner    navigate settings; click row_printing; click row_spoolman_settings; click row_barcode_scanner
+label-printer      navigate settings; click row_printing; click row_spoolman_settings; click row_label_printer
 safety             navigate settings; click row_safety
 connection         navigate settings; click row_connection
 network            navigate settings; click row_connection; click row_network
 printers           navigate settings; click row_connection; click row_printers
+toolhead           navigate settings; click row_printing; click row_toolhead
+print-cost         navigate settings; click row_printing; click row_print_cost
+firmware-update    navigate settings; click row_system; click row_firmware_update
+# Switches to a second printer and back, ending idle on Home: a switch tears down
+# and rebuilds every per-printer subject and panel, so this is the sanitizer
+# drive for that path (scripts/test-host-run.sh asan-app printer-switch). The
+# second printer comes from screenshot_recipe_seed below, and the list rows are
+# named by printer id. The switch freezes and then discards the UpdateQueue, so
+# a ctl request sent during it goes unanswered: the drive sleeps past it before
+# wait_idle. It never uses wait_for, whose observer sits on a subject the switch
+# deinits.
+printer-switch     navigate settings; click row_connection; click row_printers; click second; sleep 5; wait_idle; navigate settings; click row_connection; click row_printers; click default; sleep 5; wait_idle
 language-time      navigate settings; click row_language_time
 system             navigate settings; click row_system
-system-2           navigate settings; click row_system; wait_idle; scroll overlay_content 0 -124
+system-2           navigate settings; click row_system; wait_idle; scroll overlay_content 0 -294
 security           navigate settings; click row_system; click row_security
 updates            navigate settings; click row_updates
 help-about         navigate settings; click row_help
@@ -143,13 +158,15 @@ about              navigate settings; click row_help; click row_about
 help-qr            navigate settings; click row_help; click row_discord; click btn_ok
 
 # Advanced overlays
-input-shaper       navigate advanced; click row_input_shaping
-screws             navigate advanced; click row_bed_mesh
-zoffset            navigate advanced; click row_z_offset
+input-shaper       navigate advanced; click row_calibration; click cal_tile_input_shaper
+screws             navigate advanced; click row_calibration; click cal_tile_bed_screws
+zoffset            navigate advanced; click row_calibration; click cal_tile_z_offset
 spoolman           navigate advanced; click row_spoolman
 history-dashboard  navigate advanced; click row_print_history
 macros             navigate advanced; click row_macros
 console            navigate advanced; click row_console
+host-access        navigate advanced; click row_host_terminal_enabled; wait_idle; scroll group_host_access
+host-terminal      navigate advanced; click row_host_terminal_enabled; wait_idle; click row_host_terminal; wait_idle; click btn_primary; wait_idle; click terminal_view; wait_idle
 
 # Sample-data / event-only screens (need programmatic setup — see demo command)
 lock-screen        demo lock-screen
@@ -178,6 +195,23 @@ screenshot_recipe_for() {
     else
         printf 'navigate %s' "$token"
     fi
+}
+
+# Adjust the seeded mock settings file ($2) for a token ($1) that needs more
+# than the shipped template, before the app boots. Tokens with no entry leave
+# the file untouched.
+screenshot_recipe_seed() {
+    local token="$1" settings="$2"
+    case "$token" in
+        printer-switch)
+            # The template's one printer becomes Printer-A, and a second mock
+            # printer, id "second", is added ahead of it.
+            sed -i \
+                -e 's/"name": "Unnamed Printer"/"name": "Printer-A"/' \
+                -e 's/^  "printers": {$/  "printers": {\n    "second": {"name": "Printer-B", "type": "Unknown", "moonraker_host": "127.0.0.1", "moonraker_port": 7125},/' \
+                "$settings"
+            ;;
+    esac
 }
 
 # Every token in the table, one per line, in file order.

@@ -4,6 +4,7 @@
 #ifdef HELIX_HAS_ALSA
 
 #include "note_event.h"
+#include "render_source_slot.h"
 #include "sound_backend.h"
 #include "sound_synthesis.h"
 
@@ -157,10 +158,12 @@ class ALSASoundBackend : public SoundBackend {
     std::vector<float> mix_buf_;
 
     // External render source (tracker PCM playback)
-    std::function<void(float*, size_t, int)> render_source_;
-    std::mutex render_source_mutex_;
+    helix::audio::RenderSourceSlot render_source_;
 
-    // Filter for external render source (tracker) — shared, not per-voice
+    // Filter for external render source (tracker), shared, not per-voice.
+    // filter_mutex_ orders set_filter()'s writes against the apply on the
+    // render thread, and is never held across a render source call.
+    std::mutex filter_mutex_;
     std::atomic<helix::audio::FilterType> filter_type_{helix::audio::FilterType::NONE};
     std::atomic<float> filter_cutoff_{20000.0f};
     helix::audio::BiquadFilter filter_;

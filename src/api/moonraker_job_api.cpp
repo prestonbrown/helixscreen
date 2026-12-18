@@ -17,9 +17,7 @@ using namespace moonraker_internal;
 static_assert(helix::gcode::kPrintEditedStartMarginMs >= MoonrakerJobAPI::kPrintStartTimeoutMs,
               "print_edited must wait for the start as long as a direct start does");
 
-// ============================================================================
 // MoonrakerJobAPI Implementation
-// ============================================================================
 
 MoonrakerJobAPI::MoonrakerJobAPI(helix::IMoonrakerClient& client, const helix::PrinterState* state)
     : client_(client), state_(state) {}
@@ -29,9 +27,7 @@ bool MoonrakerJobAPI::refused_by_spool_latch(const char* method,
     return helix::api::reject_job_while_spools_on_bed(state_, method, on_error);
 }
 
-// ============================================================================
 // Job Control Operations
-// ============================================================================
 
 void MoonrakerJobAPI::start_print(const std::string& filename, SuccessCallback on_success,
                                   ErrorCallback on_error,
@@ -42,10 +38,12 @@ void MoonrakerJobAPI::start_print(const std::string& filename, SuccessCallback o
     if (refused_by_spool_latch("printer.print.start", on_error))
         return;
 
-    json params = {{"filename", filename}};
+    helix::json_util::ObjectBuilder params_builder;
+    params_builder.add("filename", filename);
     for (const auto& [name, value] : extra_params) {
-        params[name] = value;
+        params_builder.add(name.c_str(), value);
     }
+    const json params = params_builder.build();
 
     spdlog::debug("[Moonraker API] Starting print: {}", params.dump());
 
@@ -81,10 +79,12 @@ void MoonrakerJobAPI::start_print(const std::string& filename, SuccessCallback o
 }
 
 void MoonrakerJobAPI::send_screen_start(const std::string& filename, bool withdraw) {
-    json params = {{"filename", filename}};
+    helix::json_util::ObjectBuilder params_builder;
+    params_builder.add("filename", filename);
     if (withdraw) {
-        params["withdraw"] = true;
+        params_builder.add("withdraw", true);
     }
+    const json params = params_builder.build();
     client_.send_jsonrpc(
         helix::kScreenStartRpc, params, [](json) {},
         [withdraw](const MoonrakerError& err) {
@@ -98,7 +98,7 @@ void MoonrakerJobAPI::pause_print(SuccessCallback on_success, ErrorCallback on_e
     spdlog::info("[Moonraker API] Pausing print");
 
     client_.send_jsonrpc(
-        "printer.print.pause", json::object(),
+        "printer.print.pause", helix::json_util::ObjectBuilder().build(),
         [on_success](json) {
             spdlog::info("[Moonraker API] Print paused successfully");
             on_success();
@@ -112,7 +112,7 @@ void MoonrakerJobAPI::resume_print(SuccessCallback on_success, ErrorCallback on_
     spdlog::info("[Moonraker API] Resuming print");
 
     client_.send_jsonrpc(
-        "printer.print.resume", json::object(),
+        "printer.print.resume", helix::json_util::ObjectBuilder().build(),
         [on_success](json) {
             spdlog::info("[Moonraker API] Print resumed successfully");
             on_success();
@@ -120,34 +120,34 @@ void MoonrakerJobAPI::resume_print(SuccessCallback on_success, ErrorCallback on_
         on_error);
 }
 
-void MoonrakerJobAPI::cancel_print(SuccessCallback on_success, ErrorCallback on_error) {
+void MoonrakerJobAPI::cancel_print(SuccessCallback on_success, ErrorCallback on_error,
+                                   uint32_t timeout_ms) {
     spdlog::info("[Moonraker API] Canceling print");
+    cancels_sent_.fetch_add(1, std::memory_order_relaxed);
 
     client_.send_jsonrpc(
-        "printer.print.cancel", json::object(),
+        "printer.print.cancel", helix::json_util::ObjectBuilder().build(),
         [on_success](json) {
             spdlog::info("[Moonraker API] Print canceled successfully");
             on_success();
         },
-        on_error, kCancelTimeoutMs);
+        on_error, timeout_ms > 0 ? timeout_ms : kCancelTimeoutMs);
 }
 
-// ============================================================================
 // HelixPrint Plugin Operations
-// ============================================================================
 
 void MoonrakerJobAPI::check_helix_plugin(PluginInfoCallback on_result, ErrorCallback on_error) {
     spdlog::debug("[Moonraker API] Checking for helix_print plugin");
 
     client_.send_jsonrpc(
-        "server.helix.status", json::object(),
+        "server.helix.status", helix::json_util::ObjectBuilder().build(),
         [on_result](const json& response) {
             // Plugin is available
             helix::HelixPluginInfo info;
             info.present = true;
             info.available = true;
-            if (response.contains("result")) {
-                const auto& r = response["result"];
+            if (const json* result = helix::json_util::find_member(response, "result")) {
+                const json& r = *result;
                 info.available = helix::json_util::safe_bool(r, "enabled", true);
                 // Empty when the plugin does not say: an unknown version is no
                 // mismatch to restart Moonraker for.
@@ -176,8 +176,8 @@ namespace {
 ModifiedPrintResult linked_print_result(const json& response,
                                         const std::string& original_filename) {
     ModifiedPrintResult result;
-    if (response.contains("result")) {
-        const auto& r = response["result"];
+    if (const json* reply = helix::json_util::find_member(response, "result")) {
+        const json& r = *reply;
         result.original_filename =
             helix::json_util::safe_string(r, "original_filename", original_filename);
         result.print_filename = helix::json_util::safe_string(r, "print_filename", "");
@@ -206,19 +206,16 @@ void MoonrakerJobAPI::start_modified_print(const std::string& original_filename,
         return;
 
     // Build modifications array
-    json mods_array = json::array();
-    for (const auto& mod : modifications) {
-        mods_array.push_back(mod);
-    }
-
     // v2.0 API: Send path to already-uploaded file, not content
-    json params = {{"original_filename", original_filename},
-                   {"temp_file_path", temp_file_path},
-                   {"modifications", mods_array},
-                   {"copy_metadata", true}};
+    helix::json_util::ObjectBuilder params_builder;
+    params_builder.add("original_filename", original_filename)
+        .add("temp_file_path", temp_file_path)
+        .add_strings("modifications", modifications)
+        .add("copy_metadata", true);
     for (const auto& [name, value] : extra_params) {
-        params[name] = value;
+        params_builder.add(name.c_str(), value);
     }
+    const json params = params_builder.build();
 
     spdlog::info("[Moonraker API] Starting modified print via helix_print plugin: {} (temp: {})",
                  original_filename, temp_file_path);
@@ -322,13 +319,15 @@ void MoonrakerJobAPI::start_edited_print(const std::string& original_filename,
     if (refused_by_spool_latch("server.helix.print_edited", on_error))
         return;
 
-    json params = {{"original_filename", original_filename},
-                   {"temp_file_path", temp_file_path},
-                   {"edits", edits},
-                   {"modifications", modifications}};
+    helix::json_util::ObjectBuilder params_builder;
+    params_builder.add("original_filename", original_filename)
+        .add("temp_file_path", temp_file_path)
+        .add("edits", edits)
+        .add_strings("modifications", modifications);
     for (const auto& [name, value] : extra_params) {
-        params[name] = value;
+        params_builder.add(name.c_str(), value);
     }
+    const json params = params_builder.build();
 
     spdlog::info("[Moonraker API] Starting edited print via helix_print plugin: {} ({} edits, "
                  "copy: {})",

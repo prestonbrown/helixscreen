@@ -293,7 +293,7 @@ TEST_CASE("check_spoolman_pattern: empty input returns -1", "[usb_scanner]") {
 }
 
 TEST_CASE("UsbScannerMonitor: construct and destroy without starting", "[usb_scanner]") {
-    // Should not crash
+    // Destroying a monitor that never started must not wait on a thread it never launched.
     UsbScannerMonitor monitor;
     CHECK_FALSE(monitor.is_running());
 }

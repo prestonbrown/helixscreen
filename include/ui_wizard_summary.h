@@ -5,6 +5,7 @@
 
 #include "core/subject.h"
 #include "lvgl/lvgl.h"
+#include "subject_managed_panel.h"
 #include "wizard_step.h"
 
 #include <memory>
@@ -117,17 +118,14 @@ class WizardSummaryStep : public helix::wizard::Step {
         return "Wizard Summary";
     }
 
-    /** @brief Telemetry toggle callback (wired from XML) */
-    static void on_wizard_telemetry_changed(lv_event_t* e);
-
-    /** @brief "Learn more" link callback — shows telemetry info modal */
-    static void on_wizard_telemetry_info(lv_event_t* e);
-
   private:
     // Screen instance
     lv_obj_t* screen_root_ = nullptr;
 
     // Subjects (14 total)
+    /// Owns the names the subjects below are published under, and withdraws them when
+    /// this step is destroyed.
+    SubjectManager subjects_;
     helix::Subject printer_name_{};
     helix::Subject printer_type_{};
     helix::Subject wifi_ssid_{};
@@ -171,9 +169,7 @@ class WizardSummaryStep : public helix::wizard::Step {
     std::string format_hotend_summary();
 };
 
-// ============================================================================
 // Global Instance Access
-// ============================================================================
 
 /**
  * @brief Get the global WizardSummaryStep instance

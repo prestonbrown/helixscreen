@@ -6,6 +6,12 @@
 #include "printer_discovery.h"
 #include "snapmaker_screws_tilt.h"
 
+#include <cctype>
+#include <string>
+#include <string_view>
+
+#include "hv/json.hpp"
+
 namespace helix::screws_tilt {
 
 void reconcile_on_connect(IMoonrakerClient& client, const PrinterDiscovery& hw,
@@ -36,6 +42,26 @@ const std::vector<const char*>& config_section_names() {
     static const std::vector<const char*> names{"screws_tilt_adjust",
                                                 snapmaker::screws_tilt::kModuleName};
     return names;
+}
+
+int config_screw_count(const nlohmann::json& section) {
+    if (!section.is_object()) {
+        return 0;
+    }
+    constexpr std::string_view kPrefix = "screw";
+    int count = 0;
+    for (const auto& item : section.items()) {
+        const std::string& key = item.key();
+        if (key.size() <= kPrefix.size() || key.compare(0, kPrefix.size(), kPrefix) != 0) {
+            continue;
+        }
+        bool digits = true;
+        for (size_t i = kPrefix.size(); i < key.size(); ++i) {
+            digits = digits && std::isdigit(static_cast<unsigned char>(key[i])) != 0;
+        }
+        count += digits ? 1 : 0;
+    }
+    return count;
 }
 
 } // namespace helix::screws_tilt

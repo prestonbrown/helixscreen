@@ -1,6 +1,6 @@
 {
-  "_comment": "Default home layouts, in half-cell tracks (TRACKS_PER_CELL = 2), authored per tier against the square-cell track counts. Placement keys are a tier (micro, tiny, small, medium, large, xlarge, xxlarge; include/ui_breakpoint.h) or a tier on one measured grid ('<tier>@<cols>x<rows>'), which wins over the bare tier on that grid. 'anchors' is the landscape table; 'variants' holds per-layout tables keyed by LayoutManager::variant_chain(). Any key may also name a capability subject ('<tier>+<subject>', '<tier>@<cols>x<rows>+<subject>'): while that subject is non-zero it wins over the same key without it, in placements, slot regions, 'disabled' and 'gaps' alike. A tool changer ('+ams_is_tool_changer') places no temperature tiles, since the tool switcher shows each tool's temperature and the printer image's chips show the bed; the space they leave is a declared gap, beside the printer image wherever the tier's arrangement allows. A fixed anchor sits where its key says. A 'slot' fills its region with the first alternative that fits and whose lead cell has a qualifying candidate (gate open, every 'requires' subject non-zero, not already placed); the last alternative is taken whenever it fits. Each cell takes the first qualifying candidate of its list, so cells sharing a list fill in the order they are written and any cell left over stays empty; slots resolve in table order. 'at' is [col, row, colspan, rowspan] relative to the region. Candidate lists hold only hardware- or capability-gated widgets, so a printer without the hardware gets an empty cell, never a stand-in. Widgets not placed are auto-placed at their registry default_enabled, so 'disabled' switches a default-enabled widget off where a tier has no room for it. 'gaps' lists, per placement key, the [col, row, colspan, rowspan] blocks left empty on purpose: every track is a tile, a declared gap, or a slot cell with no qualifying candidate (tests/unit/test_default_layout.cpp coverage case). The resolver does not read 'gaps'. 'version' goes into the resolver signature: raise it whenever a change to this file should reach layouts that are still an unedited default, since only a changed signature re-resolves one.",
-  "version": 1,
+  "_comment": "Default home layouts, in half-cell tracks (TRACKS_PER_CELL = 2), authored per tier against the square-cell track counts. Placement keys are a tier (micro, tiny, small, medium, large, xlarge, xxlarge; include/ui_breakpoint.h) or a tier on one measured grid ('<tier>@<cols>x<rows>'), which wins over the bare tier on that grid. 'anchors' is the landscape table; 'variants' holds per-layout tables keyed by LayoutManager::variant_chain(). Any key may also name a capability subject ('<tier>+<subject>', '<tier>@<cols>x<rows>+<subject>'): while that subject is non-zero it wins over the same key without it, in placements, slot regions, 'disabled' and 'gaps' alike. A tool changer ('+ams_is_tool_changer') places no temperature tiles, since the tool switcher shows each tool's temperature and the printer image's chips show the bed; the space they leave is a declared gap, beside the printer image wherever the tier's arrangement allows. A fixed anchor sits where its key says. A null placement leaves the entry off that key's grid, which is how a grid with no room for a slot drops it. A 'slot' fills its region with the first alternative that fits and whose lead cell has a qualifying candidate (gate open, every 'requires' subject non-zero, not already placed); the last alternative is taken whenever it fits. Each cell takes the first qualifying candidate of its list, so cells sharing a list fill in the order they are written and any cell left over stays empty; slots resolve in table order. 'at' is [col, row, colspan, rowspan] relative to the region. Candidate lists hold only hardware- or capability-gated widgets, so a printer without the hardware gets an empty cell, never a stand-in. Widgets not placed are auto-placed at their registry default_enabled, so 'disabled' switches a default-enabled widget off where a tier has no room for it. 'gaps' lists, per placement key, the [col, row, colspan, rowspan] blocks left empty on purpose: every track is a tile, a declared gap, or a slot cell with no qualifying candidate (tests/unit/test_default_layout.cpp coverage case). The resolver does not read 'gaps'. 'version' goes into the resolver signature: raise it whenever a change to this file should reach layouts that are still an unedited default, since only a changed signature re-resolves one.",
+  "version": 4,
   "candidate_lists": {
     "ENV_FIL": [
       "filament",
@@ -83,6 +83,60 @@
           "row": 0,
           "colspan": 6,
           "rowspan": 4
+        },
+        "medium@14x8": {
+          "col": 0,
+          "row": 0,
+          "colspan": 6,
+          "rowspan": 4
+        },
+        "tiny@14x10": {
+          "col": 0,
+          "row": 0,
+          "colspan": 6,
+          "rowspan": 4
+        },
+        "xlarge@14x10": {
+          "col": 0,
+          "row": 0,
+          "colspan": 6,
+          "rowspan": 4
+        },
+        "xlarge@14x12": {
+          "col": 0,
+          "row": 0,
+          "colspan": 6,
+          "rowspan": 4
+        },
+        "xxlarge@16x14": {
+          "col": 0,
+          "row": 0,
+          "colspan": 8,
+          "rowspan": 6
+        },
+        "large@16x10": {
+          "col": 0,
+          "row": 0,
+          "colspan": 6,
+          "rowspan": 6
+        },
+        "large@16x10+ams_is_tool_changer": {
+          "col": 0,
+          "row": 0,
+          "colspan": 6,
+          "rowspan": 6
+        },
+        "xlarge@16x10": {
+          "col": 0,
+          "row": 0,
+          "colspan": 6,
+          "rowspan": 6
+        },
+        "xlarge@16x10+ams_is_tool_changer": {
+          "col": 0,
+          "row": 0,
+          "colspan": 6,
+          "rowspan": 6
         }
       }
     },
@@ -136,7 +190,51 @@
           "row": 0,
           "colspan": 2,
           "rowspan": 2
-        }
+        },
+        "medium@14x8": {
+          "col": 6,
+          "row": 0,
+          "colspan": 2,
+          "rowspan": 2
+        },
+        "tiny@14x10": {
+          "col": 6,
+          "row": 0,
+          "colspan": 2,
+          "rowspan": 2
+        },
+        "xlarge@14x10": {
+          "col": 6,
+          "row": 0,
+          "colspan": 2,
+          "rowspan": 2
+        },
+        "xlarge@14x12": {
+          "col": 6,
+          "row": 0,
+          "colspan": 2,
+          "rowspan": 2
+        },
+        "xxlarge@16x14": {
+          "col": 8,
+          "row": 0,
+          "colspan": 2,
+          "rowspan": 2
+        },
+        "large@16x10": {
+          "col": 6,
+          "row": 0,
+          "colspan": 2,
+          "rowspan": 2
+        },
+        "large@16x10+ams_is_tool_changer": null,
+        "xlarge@16x10": {
+          "col": 6,
+          "row": 0,
+          "colspan": 2,
+          "rowspan": 2
+        },
+        "xlarge@16x10+ams_is_tool_changer": null
       }
     },
     {
@@ -189,7 +287,51 @@
           "row": 0,
           "colspan": 2,
           "rowspan": 2
-        }
+        },
+        "medium@14x8": {
+          "col": 8,
+          "row": 0,
+          "colspan": 2,
+          "rowspan": 2
+        },
+        "tiny@14x10": {
+          "col": 8,
+          "row": 0,
+          "colspan": 2,
+          "rowspan": 2
+        },
+        "xlarge@14x10": {
+          "col": 8,
+          "row": 0,
+          "colspan": 2,
+          "rowspan": 2
+        },
+        "xlarge@14x12": {
+          "col": 8,
+          "row": 0,
+          "colspan": 2,
+          "rowspan": 2
+        },
+        "xxlarge@16x14": {
+          "col": 10,
+          "row": 0,
+          "colspan": 2,
+          "rowspan": 2
+        },
+        "large@16x10": {
+          "col": 8,
+          "row": 0,
+          "colspan": 2,
+          "rowspan": 2
+        },
+        "large@16x10+ams_is_tool_changer": null,
+        "xlarge@16x10": {
+          "col": 8,
+          "row": 0,
+          "colspan": 2,
+          "rowspan": 2
+        },
+        "xlarge@16x10+ams_is_tool_changer": null
       }
     },
     {
@@ -254,6 +396,90 @@
           "row": 0,
           "colspan": 2,
           "rowspan": 2
+        },
+        "medium@14x8": {
+          "col": 10,
+          "row": 0,
+          "colspan": 2,
+          "rowspan": 2
+        },
+        "medium@14x8+ams_is_tool_changer": {
+          "col": 10,
+          "row": 0,
+          "colspan": 2,
+          "rowspan": 2
+        },
+        "tiny@14x10": {
+          "col": 10,
+          "row": 0,
+          "colspan": 2,
+          "rowspan": 2
+        },
+        "tiny@14x10+ams_is_tool_changer": {
+          "col": 10,
+          "row": 0,
+          "colspan": 2,
+          "rowspan": 2
+        },
+        "xlarge@14x10": {
+          "col": 10,
+          "row": 0,
+          "colspan": 2,
+          "rowspan": 2
+        },
+        "xlarge@14x10+ams_is_tool_changer": {
+          "col": 10,
+          "row": 0,
+          "colspan": 2,
+          "rowspan": 2
+        },
+        "xlarge@14x12": {
+          "col": 10,
+          "row": 0,
+          "colspan": 2,
+          "rowspan": 2
+        },
+        "xlarge@14x12+ams_is_tool_changer": {
+          "col": 10,
+          "row": 0,
+          "colspan": 2,
+          "rowspan": 2
+        },
+        "xxlarge@16x14": {
+          "col": 12,
+          "row": 0,
+          "colspan": 2,
+          "rowspan": 2
+        },
+        "xxlarge@16x14+ams_is_tool_changer": {
+          "col": 12,
+          "row": 0,
+          "colspan": 2,
+          "rowspan": 2
+        },
+        "large@16x10": {
+          "col": 4,
+          "row": 6,
+          "colspan": 2,
+          "rowspan": 4
+        },
+        "large@16x10+ams_is_tool_changer": {
+          "col": 4,
+          "row": 6,
+          "colspan": 2,
+          "rowspan": 4
+        },
+        "xlarge@16x10": {
+          "col": 4,
+          "row": 6,
+          "colspan": 2,
+          "rowspan": 4
+        },
+        "xlarge@16x10+ams_is_tool_changer": {
+          "col": 4,
+          "row": 6,
+          "colspan": 2,
+          "rowspan": 4
         }
       }
     },
@@ -307,14 +533,95 @@
           "row": 0,
           "colspan": 2,
           "rowspan": 2
+        },
+        "medium@14x8": {
+          "col": 12,
+          "row": 0,
+          "colspan": 2,
+          "rowspan": 2
+        },
+        "medium@14x8+ams_is_tool_changer": {
+          "col": 12,
+          "row": 0,
+          "colspan": 2,
+          "rowspan": 2
+        },
+        "tiny@14x10": {
+          "col": 12,
+          "row": 0,
+          "colspan": 2,
+          "rowspan": 2
+        },
+        "tiny@14x10+ams_is_tool_changer": {
+          "col": 12,
+          "row": 0,
+          "colspan": 2,
+          "rowspan": 2
+        },
+        "xlarge@14x10": {
+          "col": 12,
+          "row": 0,
+          "colspan": 2,
+          "rowspan": 2
+        },
+        "xlarge@14x10+ams_is_tool_changer": {
+          "col": 12,
+          "row": 0,
+          "colspan": 2,
+          "rowspan": 2
+        },
+        "xlarge@14x12": {
+          "col": 12,
+          "row": 0,
+          "colspan": 2,
+          "rowspan": 2
+        },
+        "xlarge@14x12+ams_is_tool_changer": {
+          "col": 12,
+          "row": 0,
+          "colspan": 2,
+          "rowspan": 2
+        },
+        "xxlarge@16x14": {
+          "col": 14,
+          "row": 0,
+          "colspan": 2,
+          "rowspan": 2
+        },
+        "xxlarge@16x14+ams_is_tool_changer": {
+          "col": 14,
+          "row": 0,
+          "colspan": 2,
+          "rowspan": 2
+        },
+        "large@16x10": {
+          "col": 14,
+          "row": 0,
+          "colspan": 2,
+          "rowspan": 2
+        },
+        "large@16x10+ams_is_tool_changer": {
+          "col": 14,
+          "row": 0,
+          "colspan": 2,
+          "rowspan": 2
+        },
+        "xlarge@16x10": {
+          "col": 14,
+          "row": 0,
+          "colspan": 2,
+          "rowspan": 2
+        },
+        "xlarge@16x10+ams_is_tool_changer": {
+          "col": 14,
+          "row": 0,
+          "colspan": 2,
+          "rowspan": 2
         }
       }
     },
     {
       "id": "print_status",
-      "config": {
-        "layout_style": "detailed"
-      },
       "placements": {
         "micro": {
           "col": 0,
@@ -338,7 +645,7 @@
           "col": 0,
           "row": 4,
           "colspan": 10,
-          "rowspan": 4
+          "rowspan": 6
         },
         "medium": {
           "col": 0,
@@ -350,19 +657,73 @@
           "col": 0,
           "row": 4,
           "colspan": 8,
-          "rowspan": 4
+          "rowspan": 6
         },
         "xlarge": {
           "col": 0,
           "row": 4,
           "colspan": 8,
-          "rowspan": 4
+          "rowspan": 6
         },
         "xxlarge": {
           "col": 6,
           "row": 0,
           "colspan": 10,
           "rowspan": 6
+        },
+        "medium@14x8": {
+          "col": 0,
+          "row": 4,
+          "colspan": 10,
+          "rowspan": 4
+        },
+        "tiny@14x10": {
+          "col": 0,
+          "row": 4,
+          "colspan": 10,
+          "rowspan": 6
+        },
+        "xlarge@14x10": {
+          "col": 0,
+          "row": 4,
+          "colspan": 10,
+          "rowspan": 6
+        },
+        "xlarge@14x12": {
+          "col": 0,
+          "row": 4,
+          "colspan": 10,
+          "rowspan": 8
+        },
+        "xxlarge@16x14": {
+          "col": 8,
+          "row": 4,
+          "colspan": 8,
+          "rowspan": 10
+        },
+        "large@16x10": {
+          "col": 6,
+          "row": 2,
+          "colspan": 10,
+          "rowspan": 4
+        },
+        "large@16x10+ams_is_tool_changer": {
+          "col": 6,
+          "row": 2,
+          "colspan": 10,
+          "rowspan": 4
+        },
+        "xlarge@16x10": {
+          "col": 6,
+          "row": 2,
+          "colspan": 10,
+          "rowspan": 4
+        },
+        "xlarge@16x10+ams_is_tool_changer": {
+          "col": 6,
+          "row": 2,
+          "colspan": 10,
+          "rowspan": 4
         }
       }
     },
@@ -397,42 +758,67 @@
           "col": 0,
           "row": 6,
           "colspan": 16,
-          "rowspan": 6
+          "rowspan": 8
         },
         "medium+ams_is_tool_changer": {
           "col": 8,
           "row": 4,
           "colspan": 4,
           "rowspan": 4
-        }
-      }
-    },
-    {
-      "id": "tips",
-      "placements": {
-        "small": {
+        },
+        "medium@14x8": {
+          "col": 10,
+          "row": 2,
+          "colspan": 4,
+          "rowspan": 6
+        },
+        "tiny@14x10": {
+          "col": 10,
+          "row": 2,
+          "colspan": 4,
+          "rowspan": 8
+        },
+        "xlarge@14x10": {
+          "col": 10,
+          "row": 2,
+          "colspan": 4,
+          "rowspan": 8
+        },
+        "xlarge@14x12": {
+          "col": 10,
+          "row": 2,
+          "colspan": 4,
+          "rowspan": 6
+        },
+        "xxlarge@16x14": {
           "col": 0,
-          "row": 8,
+          "row": 6,
+          "colspan": 8,
+          "rowspan": 8
+        },
+        "large@16x10": {
+          "col": 6,
+          "row": 6,
           "colspan": 10,
-          "rowspan": 2
+          "rowspan": 4
         },
-        "large": {
-          "col": 0,
-          "row": 8,
-          "colspan": 8,
-          "rowspan": 2
+        "large@16x10+ams_is_tool_changer": {
+          "col": 6,
+          "row": 6,
+          "colspan": 10,
+          "rowspan": 4
         },
-        "xlarge": {
-          "col": 0,
-          "row": 8,
-          "colspan": 8,
-          "rowspan": 2
+        "xlarge@16x10": {
+          "col": 6,
+          "row": 6,
+          "colspan": 10,
+          "rowspan": 4
         },
-        "xxlarge": {
-          "col": 0,
-          "row": 12,
-          "colspan": 16,
-          "rowspan": 2
+        "xlarge@16x10+ams_is_tool_changer": {
+          "col": 6,
+          "row": 6,
+          "colspan": 10,
+          "rowspan": 4
         }
       }
     },
@@ -454,6 +840,23 @@
         "xxlarge": {
           "col": 16,
           "row": 8,
+          "colspan": 8,
+          "rowspan": 2
+        },
+        "xlarge@14x10": null,
+        "xlarge@14x12": null,
+        "xxlarge@16x14": null,
+        "large@16x10": null,
+        "large@16x10+ams_is_tool_changer": {
+          "col": 6,
+          "row": 0,
+          "colspan": 8,
+          "rowspan": 2
+        },
+        "xlarge@16x10": null,
+        "xlarge@16x10+ams_is_tool_changer": {
+          "col": 6,
+          "row": 0,
           "colspan": 8,
           "rowspan": 2
         }
@@ -525,7 +928,45 @@
           "row": 2,
           "colspan": 4,
           "rowspan": 2
-        }
+        },
+        "tiny@14x10": {
+          "col": 6,
+          "row": 2,
+          "colspan": 4,
+          "rowspan": 2
+        },
+        "xlarge@14x10": {
+          "col": 6,
+          "row": 2,
+          "colspan": 4,
+          "rowspan": 2
+        },
+        "xlarge@14x12": {
+          "col": 6,
+          "row": 2,
+          "colspan": 4,
+          "rowspan": 2
+        },
+        "xxlarge@16x14": {
+          "col": 8,
+          "row": 2,
+          "colspan": 4,
+          "rowspan": 2
+        },
+        "large@16x10": {
+          "col": 10,
+          "row": 0,
+          "colspan": 4,
+          "rowspan": 2
+        },
+        "large@16x10+ams_is_tool_changer": null,
+        "xlarge@16x10": {
+          "col": 10,
+          "row": 0,
+          "colspan": 4,
+          "rowspan": 2
+        },
+        "xlarge@16x10+ams_is_tool_changer": null
       },
       "alternatives": [
         {
@@ -631,6 +1072,12 @@
           "row": 2,
           "colspan": 4,
           "rowspan": 2
+        },
+        "medium@14x8": {
+          "col": 6,
+          "row": 2,
+          "colspan": 4,
+          "rowspan": 2
         }
       },
       "alternatives": [
@@ -701,6 +1148,12 @@
           "row": 2,
           "colspan": 2,
           "rowspan": 2
+        },
+        "xxlarge@16x14": {
+          "col": 12,
+          "row": 2,
+          "colspan": 2,
+          "rowspan": 2
         }
       },
       "alternatives": [
@@ -724,6 +1177,12 @@
       "placements": {
         "xxlarge": {
           "col": 22,
+          "row": 2,
+          "colspan": 2,
+          "rowspan": 2
+        },
+        "xxlarge@16x14": {
+          "col": 14,
           "row": 2,
           "colspan": 2,
           "rowspan": 2
@@ -764,6 +1223,38 @@
           "col": 16,
           "row": 4,
           "colspan": 8,
+          "rowspan": 4
+        },
+        "xlarge@14x10": null,
+        "xlarge@14x12": {
+          "col": 10,
+          "row": 8,
+          "colspan": 4,
+          "rowspan": 4
+        },
+        "xxlarge@16x14": null,
+        "large@16x10": {
+          "col": 0,
+          "row": 6,
+          "colspan": 4,
+          "rowspan": 4
+        },
+        "large@16x10+ams_is_tool_changer": {
+          "col": 0,
+          "row": 6,
+          "colspan": 4,
+          "rowspan": 4
+        },
+        "xlarge@16x10": {
+          "col": 0,
+          "row": 6,
+          "colspan": 4,
+          "rowspan": 4
+        },
+        "xlarge@16x10+ams_is_tool_changer": {
+          "col": 0,
+          "row": 6,
+          "colspan": 4,
           "rowspan": 4
         }
       },
@@ -817,32 +1308,24 @@
     }
   ],
   "disabled": {
-    "micro": [
-      "tips"
-    ],
+    "micro": [],
     "micro@8x6": [
-      "tips",
       "temp_graph",
       "printer_image",
       "fan_stack"
     ],
     "tiny": [
-      "tips",
       "temp_graph"
     ],
     "small": [
       "temp_graph"
     ],
-    "medium": [
-      "tips"
-    ],
+    "medium": [],
     "micro+ams_is_tool_changer": [
-      "tips",
       "temperature",
       "bed_temperature"
     ],
     "tiny+ams_is_tool_changer": [
-      "tips",
       "temp_graph",
       "temperature",
       "bed_temperature"
@@ -853,7 +1336,6 @@
       "bed_temperature"
     ],
     "medium+ams_is_tool_changer": [
-      "tips",
       "temperature",
       "bed_temperature"
     ],
@@ -866,6 +1348,41 @@
       "bed_temperature"
     ],
     "xxlarge+ams_is_tool_changer": [
+      "temperature",
+      "bed_temperature"
+    ],
+    "medium@14x8": [],
+    "medium@14x8+ams_is_tool_changer": [
+      "temperature",
+      "bed_temperature"
+    ],
+    "tiny@14x10": [],
+    "tiny@14x10+ams_is_tool_changer": [
+      "temperature",
+      "bed_temperature"
+    ],
+    "xlarge@14x10": [],
+    "xlarge@14x10+ams_is_tool_changer": [
+      "temperature",
+      "bed_temperature"
+    ],
+    "xlarge@14x12": [],
+    "xlarge@14x12+ams_is_tool_changer": [
+      "temperature",
+      "bed_temperature"
+    ],
+    "xxlarge@16x14": [],
+    "xxlarge@16x14+ams_is_tool_changer": [
+      "temperature",
+      "bed_temperature"
+    ],
+    "large@16x10": [],
+    "large@16x10+ams_is_tool_changer": [
+      "temperature",
+      "bed_temperature"
+    ],
+    "xlarge@16x10": [],
+    "xlarge@16x10+ams_is_tool_changer": [
       "temperature",
       "bed_temperature"
     ]
@@ -981,12 +1498,61 @@
         8,
         4
       ]
-    ]
+    ],
+    "medium@14x8": [],
+    "medium@14x8+ams_is_tool_changer": [
+      [
+        6,
+        0,
+        4,
+        2
+      ]
+    ],
+    "tiny@14x10": [],
+    "tiny@14x10+ams_is_tool_changer": [
+      [
+        6,
+        0,
+        4,
+        2
+      ]
+    ],
+    "xlarge@14x10": [],
+    "xlarge@14x10+ams_is_tool_changer": [
+      [
+        6,
+        0,
+        4,
+        2
+      ]
+    ],
+    "xlarge@14x12": [],
+    "xlarge@14x12+ams_is_tool_changer": [
+      [
+        6,
+        0,
+        4,
+        2
+      ]
+    ],
+    "xxlarge@16x14": [],
+    "xxlarge@16x14+ams_is_tool_changer": [
+      [
+        8,
+        0,
+        4,
+        2
+      ]
+    ],
+    "large@16x10": [],
+    "large@16x10+ams_is_tool_changer": [],
+    "xlarge@16x10": [],
+    "xlarge@16x10+ams_is_tool_changer": []
   },
   "variants": {
     "_comment": "Per-layout tables. Notifications sit in the top-right corner of every one. Slots whose cells may come up empty sit beside a declared gap or at an edge, so a printer with less hardware shows one calm empty block rather than a hole between two tiles.",
     "ultrawide": {
-      "_comment": "ULTRAWIDE (1480x320 -> 36x8 tracks, 1920x440 -> 46x10). Two bands. Top: the printer image at the left, a deliberate empty span, then the readout cluster at the right edge with notifications in the corner; its slot cells fill from the right so any left unfilled join the empty span. Bottom: print status on the left half, the temperature graph on the right half. Only tiny and small are authored: micro falls back to tiny, and every shipping ultrawide panel has a narrow axis of 320 or 440.",
+      "_comment": "ULTRAWIDE (1480x320 -> 36x8 tracks, 1920x440 -> 46x10, 1920x480 -> 30x8, 2560x720 -> 34x10). Two bands. Top: the printer image at the left, a deliberate empty span, then the readout cluster at the right edge with notifications in the corner; its slot cells fill from the right so any left unfilled join the empty span. Bottom: print status on the left half, the temperature graph on the right half. Tiny, small, medium and xlarge are authored: micro falls back to tiny; medium (1920x480) and xlarge (2560x720) get their own placements because their 60px and 72px track edges make coarser grids than small's.",
       "anchors": [
         {
           "id": "printer_image",
@@ -998,6 +1564,18 @@
               "rowspan": 4
             },
             "small": {
+              "col": 0,
+              "row": 0,
+              "colspan": 8,
+              "rowspan": 4
+            },
+            "medium": {
+              "col": 0,
+              "row": 0,
+              "colspan": 6,
+              "rowspan": 4
+            },
+            "xlarge": {
               "col": 0,
               "row": 0,
               "colspan": 8,
@@ -1019,6 +1597,18 @@
               "row": 0,
               "colspan": 2,
               "rowspan": 2
+            },
+            "medium": {
+              "col": 22,
+              "row": 0,
+              "colspan": 2,
+              "rowspan": 2
+            },
+            "xlarge": {
+              "col": 26,
+              "row": 0,
+              "colspan": 2,
+              "rowspan": 2
             }
           }
         },
@@ -1033,6 +1623,18 @@
             },
             "small": {
               "col": 40,
+              "row": 0,
+              "colspan": 2,
+              "rowspan": 2
+            },
+            "medium": {
+              "col": 24,
+              "row": 0,
+              "colspan": 2,
+              "rowspan": 2
+            },
+            "xlarge": {
+              "col": 28,
               "row": 0,
               "colspan": 2,
               "rowspan": 2
@@ -1053,6 +1655,18 @@
               "row": 0,
               "colspan": 2,
               "rowspan": 2
+            },
+            "medium": {
+              "col": 26,
+              "row": 0,
+              "colspan": 2,
+              "rowspan": 2
+            },
+            "xlarge": {
+              "col": 30,
+              "row": 0,
+              "colspan": 2,
+              "rowspan": 2
             }
           }
         },
@@ -1070,14 +1684,23 @@
               "row": 0,
               "colspan": 2,
               "rowspan": 2
+            },
+            "medium": {
+              "col": 28,
+              "row": 0,
+              "colspan": 2,
+              "rowspan": 2
+            },
+            "xlarge": {
+              "col": 32,
+              "row": 0,
+              "colspan": 2,
+              "rowspan": 2
             }
           }
         },
         {
           "id": "print_status",
-          "config": {
-            "layout_style": "detailed"
-          },
           "placements": {
             "tiny": {
               "col": 0,
@@ -1089,6 +1712,18 @@
               "col": 0,
               "row": 4,
               "colspan": 23,
+              "rowspan": 6
+            },
+            "medium": {
+              "col": 0,
+              "row": 4,
+              "colspan": 15,
+              "rowspan": 4
+            },
+            "xlarge": {
+              "col": 0,
+              "row": 4,
+              "colspan": 17,
               "rowspan": 6
             }
           }
@@ -1107,6 +1742,18 @@
               "row": 4,
               "colspan": 23,
               "rowspan": 6
+            },
+            "medium": {
+              "col": 15,
+              "row": 4,
+              "colspan": 15,
+              "rowspan": 4
+            },
+            "xlarge": {
+              "col": 17,
+              "row": 4,
+              "colspan": 17,
+              "rowspan": 6
             }
           }
         },
@@ -1121,6 +1768,18 @@
             },
             "small": {
               "col": 44,
+              "row": 2,
+              "colspan": 2,
+              "rowspan": 2
+            },
+            "medium": {
+              "col": 28,
+              "row": 2,
+              "colspan": 2,
+              "rowspan": 2
+            },
+            "xlarge": {
+              "col": 32,
               "row": 2,
               "colspan": 2,
               "rowspan": 2
@@ -1156,6 +1815,18 @@
               "row": 2,
               "colspan": 2,
               "rowspan": 2
+            },
+            "medium": {
+              "col": 26,
+              "row": 2,
+              "colspan": 2,
+              "rowspan": 2
+            },
+            "xlarge": {
+              "col": 30,
+              "row": 2,
+              "colspan": 2,
+              "rowspan": 2
             }
           },
           "alternatives": [
@@ -1185,6 +1856,18 @@
             },
             "small": {
               "col": 38,
+              "row": 2,
+              "colspan": 4,
+              "rowspan": 2
+            },
+            "medium": {
+              "col": 22,
+              "row": 2,
+              "colspan": 4,
+              "rowspan": 2
+            },
+            "xlarge": {
+              "col": 26,
               "row": 2,
               "colspan": 4,
               "rowspan": 2
@@ -1232,12 +1915,10 @@
         }
       ],
       "disabled": {
-        "tiny": [
-          "tips"
-        ],
-        "small": [
-          "tips"
-        ]
+        "tiny": [],
+        "small": [],
+        "medium": [],
+        "xlarge": []
       },
       "gaps": {
         "tiny": [
@@ -1255,11 +1936,27 @@
             30,
             4
           ]
+        ],
+        "medium": [
+          [
+            6,
+            0,
+            16,
+            4
+          ]
+        ],
+        "xlarge": [
+          [
+            8,
+            0,
+            18,
+            4
+          ]
         ]
       }
     },
     "portrait": {
-      "_comment": "PORTRAIT. Full-width bands: the printer image beside a block of readouts (notifications top-right), tips, print status, then the graph and a bottom row. The tall grids (320x1480, 440x1920, 1080x2400) end in a declared empty block below the bed mesh; on 320x1480 the readout pair sits at its top edge, so an unfilled readout cell joins that block.",
+      "_comment": "PORTRAIT. Full-width bands: the printer image beside a block of readouts (notifications top-right), print status (which carries the tips while idle), then the graph and a bottom row. The tall grids (320x1480, 440x1920, 1080x2400) end in a declared empty block below the bed mesh; on 320x1480 the readout pair sits at its top edge, so an unfilled readout cell joins that block.",
       "anchors": [
         {
           "id": "printer_image",
@@ -1317,6 +2014,12 @@
               "row": 0,
               "colspan": 6,
               "rowspan": 6
+            },
+            "large@10x20": {
+              "col": 0,
+              "row": 0,
+              "colspan": 4,
+              "rowspan": 4
             }
           }
         },
@@ -1373,6 +2076,12 @@
             },
             "small@10x44": {
               "col": 6,
+              "row": 0,
+              "colspan": 2,
+              "rowspan": 2
+            },
+            "large@10x20": {
+              "col": 4,
               "row": 0,
               "colspan": 2,
               "rowspan": 2
@@ -1432,6 +2141,12 @@
             },
             "small@10x44": {
               "col": 6,
+              "row": 2,
+              "colspan": 2,
+              "rowspan": 2
+            },
+            "large@10x20": {
+              "col": 4,
               "row": 2,
               "colspan": 2,
               "rowspan": 2
@@ -1494,6 +2209,12 @@
               "row": 2,
               "colspan": 2,
               "rowspan": 2
+            },
+            "large@10x20": {
+              "col": 6,
+              "row": 0,
+              "colspan": 2,
+              "rowspan": 2
             }
           }
         },
@@ -1553,73 +2274,23 @@
               "row": 0,
               "colspan": 2,
               "rowspan": 2
-            }
-          }
-        },
-        {
-          "id": "tips",
-          "placements": {
-            "micro": {
-              "col": 0,
-              "row": 4,
-              "colspan": 8,
-              "rowspan": 2
             },
-            "small": {
-              "col": 0,
-              "row": 4,
-              "colspan": 10,
-              "rowspan": 2
-            },
-            "medium": {
-              "col": 0,
-              "row": 4,
-              "colspan": 8,
-              "rowspan": 2
-            },
-            "large": {
-              "col": 0,
-              "row": 4,
-              "colspan": 10,
-              "rowspan": 2
-            },
-            "xlarge": {
-              "col": 0,
-              "row": 4,
-              "colspan": 10,
-              "rowspan": 2
-            },
-            "xxlarge": {
-              "col": 0,
-              "row": 12,
-              "colspan": 14,
-              "rowspan": 2
-            },
-            "tiny@8x34": {
-              "col": 0,
-              "row": 4,
-              "colspan": 8,
-              "rowspan": 4
-            },
-            "small@10x44": {
-              "col": 0,
-              "row": 6,
-              "colspan": 10,
+            "large@10x20": {
+              "col": 8,
+              "row": 0,
+              "colspan": 2,
               "rowspan": 2
             }
           }
         },
         {
           "id": "print_status",
-          "config": {
-            "layout_style": "detailed"
-          },
           "placements": {
             "micro": {
               "col": 0,
-              "row": 6,
+              "row": 4,
               "colspan": 8,
-              "rowspan": 4
+              "rowspan": 6
             },
             "tiny": {
               "col": 0,
@@ -1629,45 +2300,51 @@
             },
             "small": {
               "col": 0,
-              "row": 6,
+              "row": 4,
               "colspan": 10,
-              "rowspan": 4
+              "rowspan": 6
             },
             "medium": {
               "col": 0,
-              "row": 6,
+              "row": 4,
               "colspan": 8,
-              "rowspan": 4
+              "rowspan": 6
             },
             "large": {
               "col": 0,
-              "row": 6,
+              "row": 4,
               "colspan": 10,
-              "rowspan": 6
+              "rowspan": 8
             },
             "xlarge": {
               "col": 0,
-              "row": 6,
+              "row": 4,
               "colspan": 10,
-              "rowspan": 6
+              "rowspan": 8
             },
             "xxlarge": {
               "col": 0,
               "row": 6,
               "colspan": 14,
-              "rowspan": 6
+              "rowspan": 8
             },
             "tiny@8x34": {
               "col": 0,
-              "row": 8,
+              "row": 4,
               "colspan": 8,
-              "rowspan": 6
+              "rowspan": 10
             },
             "small@10x44": {
               "col": 0,
-              "row": 8,
+              "row": 6,
               "colspan": 10,
-              "rowspan": 6
+              "rowspan": 8
+            },
+            "large@10x20": {
+              "col": 0,
+              "row": 4,
+              "colspan": 10,
+              "rowspan": 8
             }
           }
         },
@@ -1727,6 +2404,12 @@
               "row": 14,
               "colspan": 14,
               "rowspan": 8
+            },
+            "large@10x20": {
+              "col": 0,
+              "row": 12,
+              "colspan": 10,
+              "rowspan": 4
             }
           }
         },
@@ -1784,6 +2467,12 @@
             "tiny@8x34": {
               "col": 0,
               "row": 28,
+              "colspan": 4,
+              "rowspan": 2
+            },
+            "large@10x20": {
+              "col": 6,
+              "row": 2,
               "colspan": 4,
               "rowspan": 2
             }
@@ -1906,6 +2595,12 @@
               "row": 22,
               "colspan": 8,
               "rowspan": 6
+            },
+            "large@10x20": {
+              "col": 0,
+              "row": 16,
+              "colspan": 8,
+              "rowspan": 4
             }
           },
           "alternatives": [
@@ -1959,9 +2654,7 @@
       ],
       "disabled": {
         "micro": [],
-        "tiny": [
-          "tips"
-        ],
+        "tiny": [],
         "tiny@8x34": []
       },
       "gaps": {
@@ -2025,6 +2718,14 @@
             28,
             10,
             16
+          ]
+        ],
+        "large@10x20": [
+          [
+            8,
+            16,
+            2,
+            4
           ]
         ]
       }

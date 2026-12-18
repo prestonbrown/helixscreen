@@ -88,6 +88,9 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from source_strip import blank_cxx  # noqa: E402
+
 ROOT = Path(__file__).resolve().parent.parent
 
 CXX_EXT = {".h", ".hh", ".hpp", ".hxx", ".cpp", ".cc", ".cxx", ".inc", ".inl", ".ipp", ".mm"}
@@ -98,6 +101,7 @@ DECL_DIRS = ("src/", "include/", "tests/", "tools/", "firmware/helixscreen-esp32
 # count as third-party names.
 THIRD_PARTY = (
     "firmware/helixscreen-esp32/components/esp_websocket_client/",
+    "firmware/helixscreen-esp32/components/esp_littlefs/",
     "firmware/helixscreen-esp32/components/helixnet/shim/",
     "firmware/helixscreen-esp32/components/helixcore/fonts/",
     "firmware/helixscreen-esp32/components/helixcore/simd/esp_lvgl_port_lv_blend.h",
@@ -120,9 +124,7 @@ NEVER_REWRITE = (
 
 SOURCE_EXT_LIB = CXX_EXT | C_EXT
 
-# ---------------------------------------------------------------------------
 # Naming
-# ---------------------------------------------------------------------------
 
 UPPER_SNAKE_RE = re.compile(r"^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*$")
 
@@ -137,9 +139,7 @@ def to_k_camel(name):
     return "k" + "".join(w[0] + w[1:].lower() for w in name.split("_"))
 
 
-# ---------------------------------------------------------------------------
 # Lexing
-# ---------------------------------------------------------------------------
 
 LEX_RE = re.compile(
     r"""
@@ -182,19 +182,10 @@ def code_only(text):
 
     Offsets and newlines are preserved, so a match position is a source position.
     """
-    out = list(text)
-    for kind, s, e in lex(text):
-        if kind in ("comment", "string"):
-            for i in range(s, e):
-                if out[i] != "\n":
-                    out[i] = " "
-    blanked = "".join(out)
-    return PP_LINE_RE.sub(lambda m: re.sub(r"[^\n]", " ", m.group(0)), blanked)
+    return blank_cxx(text, preprocessor=True)
 
 
-# ---------------------------------------------------------------------------
 # Declarations
-# ---------------------------------------------------------------------------
 
 # A statement start, a head that names no call or initializer, then the
 # declared name with its initializer, array bound, brace init or semicolon.
@@ -245,9 +236,7 @@ def line_of(text, offset):
     return text.count("\n", 0, offset) + 1
 
 
-# ---------------------------------------------------------------------------
 # File discovery
-# ---------------------------------------------------------------------------
 
 
 def git_files(root):
@@ -309,9 +298,7 @@ def classify(rel):
     return None
 
 
-# ---------------------------------------------------------------------------
 # Exclusion sets
-# ---------------------------------------------------------------------------
 
 BUILD_DEFINE_RE = re.compile(r"(?<![\w-])-D\s*([A-Za-z_]\w*)")
 FORCED_INCLUDE_RE = re.compile(r"(?<![\w-])-include\s+(?:\$\([A-Z_]+\)/)?([\w./-]+\.h\w*)")
@@ -508,9 +495,7 @@ class IncludeGraph:
                     & self._closure(files_b, self.includers))
 
 
-# ---------------------------------------------------------------------------
 # Plan
-# ---------------------------------------------------------------------------
 
 
 def build_plan(tree):
@@ -605,9 +590,7 @@ def read_mapping(path):
     return mapping
 
 
-# ---------------------------------------------------------------------------
 # Rewriting
-# ---------------------------------------------------------------------------
 
 
 def rewrite_cxx(text, mapping):

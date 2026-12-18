@@ -94,6 +94,9 @@ class MaterialSettingsManager {
         std::string name;
         int nozzle = 0;
         int bed = 0;
+        /// The product's own chamber temperature (whole C); -1 = the product names
+        /// none, so the slot's material decides.
+        int chamber = -1;
         bool is_branded() const {
             return !filament_id.empty();
         }

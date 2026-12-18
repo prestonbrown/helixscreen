@@ -121,7 +121,7 @@ theme_manager_register_responsive_fonts(display);    // #font_body, ...
 //    ui_xml/components/<name>.xml. No list, no ordering between components.
 ```
 
-Only `styles.xml` registers eagerly (its theme-token consts resolve at registration); `color_picker` and `ams_edit_overlay` get responsive consts filled into their scopes from C++ (`src/xml_registration.cpp#register_color_picker_component_constants`). A name with no XML file makes `lv_xml_create()` return NULL and log an error.
+Only `styles.xml` registers eagerly (its theme-token consts resolve at registration). A name with no XML file makes `lv_xml_create()` return NULL and log an error.
 
 ---
 
@@ -181,13 +181,45 @@ Components are reusable UI pieces defined with the `<component>` tag.
 | `color` | Hex colors | `default="0xff4444"` |
 | `subject` | Subject references | For data binding |
 
-#### Slot Injection into a Component Instance
+#### Slots: filling a component from outside
 
-A component can expose a named widget as a slot for the instantiating screen to
-fill. Nest a `<component_name-slot_name>` tag inside the instantiation; the
-engine splits the tag at the first `-`, requires the prefix to be a registered
-component, and re-parents the tag's children into the widget named `slot_name`
-inside that instance:
+A component declares slots in its `<api>` (`<slot name="body" default="true"/>`,
+`<slot name="footer" target="footer_row"/>`), each naming an object in its view.
+An instance's widget children land in the default slot; `<component-slot>` fills
+a named one; `bind_*`, `event_cb` and `style` children still act on the instance
+root. A host's default content shows until the slot is filled. C++ that fills a
+slot at runtime asks `lv_xml_component_get_slot(instance, "body")` (`nullptr` for
+the default) instead of looking a container up by name. A slot declared
+`hide_empty="true"` keeps its host hidden until something fills it, so an
+optional footer or header strip costs an unfilled instance no space. Semantics:
+[`BINDINGS.md` § *Slots*](../../lib/helix-xml/docs/BINDINGS.md#slots--where-an-instances-children-go).
+
+`dialog_frame` (`ui_xml/components/dialog_frame.xml`) is the reference for a
+component with several slots: a default `body`, plus `footer` and `header_extra`
+that hide while empty. A dialog's widget children land in the body, its button row
+goes in `<dialog_frame-footer>`, and attributes on `<dialog_frame-body>` restyle the
+body host itself ([MODAL_SYSTEM.md](MODAL_SYSTEM.md#dialog_frame)):
+
+```xml
+<view name="my_modal" extends="dialog_frame" title="Rename" icon="pencil">
+    <dialog_frame-body style_flex_cross_place="center">
+        <text_input name="new_name" width="100%"/>
+    </dialog_frame-body>
+    <dialog_frame-footer>
+        <modal_button_row primary_text="Rename" primary_callback="on_rename"/>
+    </dialog_frame-footer>
+</view>
+```
+
+A view that extends a component with slots fills them through the base component's
+name: `extends="dialog_frame"` writes `<dialog_frame-footer>`, and a view extending
+`overlay_panel` writes `<overlay_panel-actions>`.
+
+A widget written in C++ takes XML children the same way when its create_cb calls
+`lv_xml_set_child_host(obj, cb, user_data)`: `cb` returns the object each child
+goes on. `<ui_carousel>` does this, so a fixed set of pages is written as its
+children, each placed in a tile of its own (`ui_xml/components/panel_widget_temp_carousel.xml`).
+A page per data item still goes through `ui_carousel_add_item`.
 
 ```xml
 <header_bar title="Motion">
@@ -198,23 +230,26 @@ inside that instance:
 ```
 
 `header_bar` does this with its `header_content` strip (between the title
-region and the action buttons). A slot widget should be `width="content"` and
+region and the actions slot). A slot widget should be `width="content"` and
 not clickable, so an unfilled slot costs its container no layout and steals no
 taps. The slot centres its flex track, so a child shorter than the header sits
 on the title's centre line.
 
-After the title and the slot, `header_bar` lays out its actions left to right:
-`action_icon`, an icon-only round button (`#button_height_sm` square, drawn by
-`styles.header_icon_button`, hidden unless `hide_action_icon="false"`, with
-`action_icon_hidden_cond` for a breakpoint gate); `action_button_2`, the
-labelled secondary; and `action_button`, the primary (Save, Done).
-Every one is capped at `#header_button_height` so it fits inside the bar. A
-screen whose only header action is a glyph (Motion's cog, Print Status's
-folder, Printer Manager's portrait button) uses `action_icon`; a screen with
-several glyph actions (the spool editor's Spoolman and Scan QR) puts its own
-`ui_button`s in `header_content` with `<style name="styles.header_icon_button"/>`,
-so every round header button has one definition. `action_button_height` sizes
-the text buttons only.
+A screen's own header buttons go in the `actions` slot at the bar's right end:
+`<header_bar-actions>`, or `<overlay_panel-actions>` in a view extending
+`overlay_panel`. The slot is hidden while empty and spaces its buttons with the
+bar's own gap. Every button in it is a [`header_action`](#header_action);
+The `header-actions` rule of `scripts/check_xml_rules.py` refuses anything
+else, and a `bind_*` on the slot tag itself acts on the slot (Motion hides
+its whole slot below the small tier).
+
+```xml
+<header_bar-actions>
+    <header_action name="btn_add_spool" icon="plus" text="Add" role="primary"
+                   callback="on_spoolman_add_spool_clicked"/>
+    <header_action name="btn_refresh" icon="refresh" callback="on_spoolman_refresh_clicked"/>
+</header_bar-actions>
+```
 
 ### 2. Subjects (Reactive Data)
 
@@ -255,10 +290,16 @@ lv_subject_set_string(&status_subject, "New status");
 ```
 
 **CRITICAL:** Register subjects BEFORE creating XML components that bind to them.
+A name that is not registered when the XML is parsed is dropped for good, with one
+`No subject was found with name "x".` warning (`No event was found` for a callback).
+Strict bindings (`lv_xml_set_strict(true)`) report each miss as
+`Unresolved subject 'x': <lv_label bind_text="x"> in 'my_panel' is not bound` and
+count it (`lv_xml_get_unresolved_count()`, or `LVGLUITestFixture::take_unresolved_xml_bindings()`
+in a test); see `lib/helix-xml/docs/BINDINGS.md` § "Strict bindings".
 
 Every subject is a `helix::Subject`, which owns an `lv_subject_create()` node with a stable address; `&subject` is the
 `lv_subject_t*` the LVGL calls take. LVGL 9.6 deprecates `lv_subject_init_*()` / `lv_subject_deinit()` and a by-value
-`lv_subject_t`; `scripts/check_lvgl_subject_api.py` fails any use. Ownership rules: [`THREADING.md` § *Subject
+`lv_subject_t`; the `lvgl-subject-api` rule of `scripts/check_source_rules.py` fails any use. Ownership rules: [`THREADING.md` § *Subject
 ownership*](THREADING.md#subject-ownership-helixsubject). Every other renamed LVGL name fails to compile
 (`LV_DISABLE_API_MAPPING`), and `scripts/lvgl96_rename.py` ports old code.
 
@@ -698,7 +739,7 @@ subject-referencing cond rebuilds repeatedly rather than once:
 
 `<else/>` is an inline divider *inside* the single matched `<if>…</if>` block, not a separate sibling tag: everything before it is the true-body, everything after it (up to `</if>`) is the false-body. Both spellings behave identically - self-closing `<else/>` and empty-element `<else></else>` - the split point is the `<else>` open tag; the marker's own open/close events aren't part of either body. `<else>` is optional: `<if cond="X">…</if>` with no `<else>` creates nothing when `cond` is false, and the component still loads. A second `<else/>` inside one `<if>` is a mistake - it warns and the first split wins. A stray `<else/>` with no enclosing `<if>` also warns and is ignored; the component still loads.
 
-`cond` uses the same expression grammar as [Expression Conditionals](#expression-conditionals). A cond with **no subject operands is static**: it's evaluated once at load time and the losing branch is never created - no observer. A cond that **references one or more subjects is reactive**: it fires immediately for the initial build, then re-evaluates and rebuilds (tears down the current branch, builds the other) on every change to *any* referenced subject - `cond="a and b gt c"` rebuilds whether `a`, `b`, or `c` changes.
+`cond` uses the same expression grammar as [Expression Conditionals](#expression-conditionals). A component's props splice in as `$prop` or `${prop}` (`<if cond="$editing eq 1">`); a cond over props alone is static, so each instance builds the branch its own props ask for. A cond with **no subject operands is static**: it's evaluated once at load time and the losing branch is never created - no observer. A cond that **references one or more subjects is reactive**: it fires immediately for the initial build, then re-evaluates on every change to *any* referenced subject - `cond="a and b gt c"` re-evaluates whether `a`, `b`, or `c` changes - and rebuilds (tears down the current branch, builds the other) only when the result picks the other branch. A change that keeps the branch leaves its widgets as they are, so a pointer to one stays valid.
 
 > ⚠️ **A reactively-rebuilt `<if>` must be the last child of its parent, or the only child of a dedicated container** - the same ordering constraint as [`<repeat>`](#repeating-fragments-with-repeat). On rebuild, LVGL appends the freshly-built body to the *end* of the parent's child list, so static siblings that come after the `<if>` in the document stay put while the rebuilt body lands after them, silently reordering the layout on every flip. A static `<if>` never rebuilds, so this only matters for a subject-referencing `cond`.
 
@@ -924,6 +965,31 @@ its siblings. HelixScreen closes that gap in one place:
   (the subject or the string you set), not the label.
 
 Regression cover: `tests/unit/test_label_one_line.cpp`.
+
+#### Where a label wraps, and `wrap_at_spaces`
+
+`LV_TXT_BREAK_CHARS` in `lv_conf.h` (and the K-Touch's copy) is `" -"`: every
+wrapping label breaks only at spaces and hyphens. A number (`3.00 mm`), a version
+(`v1.2.3`), a time (`12:30`) or an identifier (`[save_variables]`,
+`flowguard_max_relief`) stays whole, which matters most for firmware text the
+screen shows as it comes.
+
+A label that must not split at a hyphen either, such as a package name or a path
+with one, sets `wrap_at_spaces="true"`:
+
+```xml
+<text_body width="100%" long_mode="wrap" wrap_at_spaces="true"
+           text="This needs klipper-toolchanger installed."/>
+```
+
+- Lines break only at spaces and new lines. A word wider than the whole label
+  still breaks mid-word, as it would without the attribute.
+- It works on `lv_label` and every `text_*` widget. In C++:
+  `lv_label_set_wrap_at_spaces(label, true)` (`lvgl_label_wrap_at_spaces.patch`).
+- The label measures its height with the same rule it draws with, so a card
+  sized to the text fits the lines shown.
+
+Regression cover: `tests/unit/test_label_wrap_at_spaces.cpp`.
 
 Regression cover: `tests/unit/test_setting_row_description_wrap.cpp` asserts the
 wrapped label is taller than one line and never wider than the row.
@@ -1196,11 +1262,69 @@ button outgrows a small panel. Both need the button to carry an icon and a label
 |------|--------|
 | `stacked_if_bp_lte="N"` | While `ui_breakpoint <= N`, restacks the button icon-over-label - the create-time `icon_position="top"` recipe - and sets its height to 100% of its parent, so a stacked button fills the growable row it lives in. Above `N` the button returns to the row layout and fixed `button_height` it declared at create time. |
 | `stacked_subject="S"` + `stacked_if_eq="N"` | Stacks the button as above while int subject `S` equals `N`, and returns it to the row layout otherwise, following `S` live. The subject spelling of `stacked_if_bp_lte`, for a condition the breakpoint alone does not express: point it at a `<subject_expr>`. An empty `S` installs no binding. From ui_xml/components/ams_sidebar.xml, whose `ams_actions_stacked` stacks the action buttons in landscape and in narrow portrait cells and lays them icon-beside-label in a portrait 2x2 cell. |
+| `icon_fit="auto"` | Shows the icon beside the label only while the button's width holds both, and the label alone otherwise; the op-state check and spinner follow. Measured, so it holds at any size, unlike a breakpoint. Give the button `width="0"` and `flex_grow` so its share does not depend on the icon; its minimum is the label's width. While a `label_hidden_*` binding collapses the label the icon always shows. |
+| `icon_fit="icon"` | The reverse call: the icon always shows (op-state check and spinner stay in its slot), and the label shows beside it only while the button's width holds both. Its minimum is the icon slot plus padding, so the button gives up width first. Same `width="0"` + `flex_grow` advice. A `label_hidden_*` binding still hides the label. |
 | `label_hidden_if_bp_eq="N"` | Hides the button's label while `ui_breakpoint == N`, collapsing it to icon-only; every other rung shows the label. The `ui_breakpoint` spelling of the pair below. |
 | `label_hidden_subject="S"` + `label_hidden_if_eq="N"` | Hides the label while int subject `S` equals `N`. An empty `S` installs no binding. From ui_xml/components/panel_widget_control_buttons.xml, where the widget folds the breakpoint rule into its own measured subject. |
-| `label_hidden_cond="EXPR"` | Hides the label while the expression is nonzero, e.g. `ui_is_portrait eq 1 and ui_breakpoint lt 4`. Names resolve in the button's own scope, so globals like `ui_breakpoint` work from inside a nested component. The header bar's secondary button forwards it as `action_button_2_label_hidden_cond`. Use one label-hiding form per button: each binding writes the same label flag, so with two the most recent change wins. |
+| `label_hidden_cond="EXPR"` | Hides the label while the expression is nonzero, e.g. `ui_is_portrait eq 1 and ui_breakpoint lt 4`. Names resolve in the button's own scope, so globals like `ui_breakpoint` work from inside a nested component. Use one label-hiding form per button: each binding writes the same label flag, so with two the most recent change wins. |
 
 Give each label one writer: a widget that measures whether its label fits should fold the breakpoint rule into its own subject rather than set both attributes. The same holds for stacking: set `stacked_if_bp_lte` or `stacked_subject`, never both, or the two observers fight over the layout.
+
+#### header_action
+
+One button in a screen's header (`ui_xml/header_action.xml`), and the only element
+a header's actions slot takes. It owns the look; a caller gives it content, a role
+and a callback, never a width, height, radius or color (the gate refuses them).
+
+| Prop | Values |
+|------|--------|
+| `name` | the button's name, for C++ lookups and tests |
+| `text_tag` | the translation key when it differs from the English `text` (otherwise implied from `text`) |
+| `icon`, `text` | at least one. Icon only: a circle, as wide as `#header_button_height` is tall. Text, with or without an icon: a pill |
+| `role` | `primary` (the screen's one main action: Save, Start, Probe, Apply), `neutral` (default: Refresh, settings, folder, Clear All), `danger` (a destructive action that does not confirm) |
+| `collapse` | `auto` (default): icon and text where the header has room, the icon alone on micro and tiny and in portrait below the large breakpoint. A text-only action keeps its text. `never` keeps the text everywhere |
+| `callback` | the clicked callback; an `event_cb` child instead also works, exactly one of the two: the gate fails an action with neither and warns on both |
+| `hidden` | the initial hidden flag, for a button its own binding reveals |
+
+Bindings written as its children act on the button: `bind_flag_if*` hides it,
+`bind_state_if*` disables it.
+
+```xml
+<header_action name="btn_theme_save" text="Save" role="primary" callback="on_theme_save_clicked">
+    <bind_state_if_eq subject="theme_editor_dirty" state="disabled" ref_value="0"/>
+</header_action>
+```
+
+The circle comes from `ui_button`'s icon-only state (`LV_STATE_USER_4`, set while a
+button shows its icon and no label), which the component's `selector="user_4"`
+style shapes. On micro, tiny and small screens the touch target reaches past the
+button to the header's height (`#header_action_hit`); the actions slot pads its
+ends by that reach and spaces actions `#header_action_gap` apart, at least twice
+the reach, so every reach registers and neighbors never share a tap. A header
+holds three actions at most and one primary; the gate warns past either.
+
+The glyph comes from the `header` icon size (`icon_font_header_*`): 16px on micro and
+tiny, 24px from small through large, 32px above, a size under `#header_button_height` so
+it never reaches the circle's edge. The per-breakpoint values of `#header_button_height`,
+`#header_action_hit` and `#header_action_gap` are tabled in `UI_CONTRIBUTOR_GUIDE.md`
+§ "header_action (header buttons)".
+
+**The gate.** The `header-actions` rule of `scripts/check_xml_rules.py`
+(`qc_xml_rules`) scans `ui_xml/`, skipping translations and the component itself:
+
+| Finding | Level |
+|---------|-------|
+| An element in `<header_bar-actions>` / `<overlay_panel-actions>` other than `<header_action>` or a `bind_*` acting on the slot | error |
+| A `header_action` child other than `bind_*` and `event_cb` | error |
+| An attribute outside `name`, `icon`, `text`, `text_tag`, `role`, `collapse`, `callback`, `hidden` | error |
+| A `role` other than `primary` / `neutral` / `danger`, a `collapse` other than `auto` / `never` | error |
+| Neither `icon` nor `text` | error |
+| Neither `callback=` nor an `event_cb` child (a button that does nothing) | error |
+| Both `callback=` and an `event_cb` child (one tap, two calls) | warning |
+| More than three actions, or more than one `primary`, in one slot | warning |
+
+A `header_action` outside a slot (the AMS panels' own header rows) gets the same
+attribute and child checks; only the per-slot counts need a slot.
 
 #### responsive_grid
 
@@ -1330,6 +1454,21 @@ The widget is registered via `ui_markdown_init()` in `xml_registration.cpp`. Thi
 
 `moves_machine="true"` on any widget that commands the toolhead or starts a print makes the XML engine bind its disabled state to `machine_motion_blocked` (`lib/helix-xml/src/xml/parsers/lv_xml_obj_parser.c`). That subject is `job_holds_machine` (a print owns the machine) or the spools-on-the-bed latch ([BED_DRYING.md](BED_DRYING.md)). The attribute composes with the widget's own `bind_state_*` children, and `tests/unit/test_job_holds_machine.cpp` keeps a census of every control that should carry it. Disabling is a courtesy; the send-layer gates are the guarantee.
 
+**Derived guards.** A control whose toolhead risk depends on what a tap would do *now* cannot carry `moves_machine`, which always applies. It binds a C++-published guard subject instead, `<bind_state_if_eq subject="<name>" state="disabled" ref_value="1"/>`, where the subject reads 1 only while `machine_motion_blocked` does and the tap would command the machine. The census counts such a binding as a guard only when it is listed, verbatim, in `kDerivedGuards`; each entry names the `TEST_CASE` that proves its subject and the exact controls (file and widget name) allowed to carry it. The census fails an entry whose proof is missing and the binding on any control the entry does not name, so a jog or home button cannot borrow it. The one entry today is `z_offset_save_motion_blocked` on the Save Z-Offset buttons ([MATERIAL_Z_OFFSET.md](MATERIAL_Z_OFFSET.md#which-material-a-save-writes)). The C++ action must still refuse the blocked case itself.
+
+#### key_nav_start
+
+`key_nav_start="true"` marks where keypad, keyboard and TV-remote focus lands when it enters the layer (dialog, overlay, panel) holding the widget. On a container it marks the first control inside it in reading order. Put it on a dialog's natural first stop, so its header close button is never the first thing OK presses: `pin_entry_modal.xml` marks the digit 1.
+
+Order of entry (`src/ui/ui_key_nav.cpp#focus_in_scope`):
+
+- the control the layer last had focused, returning to it;
+- else the marked control;
+- else, for a first arrow, the control nearest the edge it moves away from (Right enters at the left edge, Up at the bottom);
+- else the first control in reading order.
+
+The mark is an event callback the engine never fires, so unmarked widgets carry nothing (`lv_xml_set_key_nav_start()` sets it from C++).
+
 #### home_action_tile
 
 One centred icon over one label, filling its cell (`ui_xml/components/home_action_tile.xml`). The home action tiles and every cell of the Controls panel's Calibration & Tools card (through `calib_tile.xml`, which sizes the cell), plus Motors Off on its Position card, are built from it, so a row of them aligns by construction. Extend its props rather than hand-building a look-alike cell.
@@ -1349,13 +1488,18 @@ One centred icon over one label, filling its cell (`ui_xml/components/home_actio
 
 #### option_tile
 
-One pre-print option as a toggle pill: an icon and a label of up to two lines (`max_lines="2"`, word-wrapped, then ellipsized), with no check box (`ui_xml/components/option_tile.xml`). The whole pill is the tap target. Off, it wears `styles.chip_idle` (an outline, label muted); on, `styles.chip_active` (the primary-tinted fill and outline the LED chips use), and a check replaces the icon in the same slot so the label never moves. Its view sets `state_trickle`, so the pill's checked state reaches the children and each child styles itself with a `-checked` state style. You do not instantiate it from XML: `PrePrintOptionsRenderer` creates one pill per option and binds the option's subject to the pill's checked state (`src/ui/print/ui_pre_print_options_renderer.cpp`). The pill height comes from the `option_tile_height_*` token ladder in `ui_xml/globals.xml`.
+One pre-print option as a toggle pill: an icon and a label of up to two lines (`max_lines="2"`, word-wrapped, then ellipsized), with no check box (`ui_xml/components/option_tile.xml`). The whole pill is the tap target. Off, it wears `styles.chip_idle` (an outline, label muted); on, `styles.chip_active` (the primary-tinted fill and outline the LED chips use), and a check replaces the icon in the same slot so the label never moves. Its view sets `state_trickle`, so the pill's checked state reaches the children and each child styles itself with a `-checked` state style. The pill is checked while the int subject `checked_subject` reads 1, and a tap calls `callback`, which flips it. You do not instantiate it from XML: `PrePrintOptionsRenderer` creates one pill per option, publishes `pre_print_option_on_<i>` for each and passes it as the pill's `checked_subject` (`src/ui/print/ui_pre_print_options_renderer.cpp`). The pill height comes from the `option_tile_height_*` token ladder in `ui_xml/globals.xml`.
 
 | Prop | Default | Purpose |
 |------|---------|---------|
 | `label`, `label_tag` | `Option`, empty | The label and its translation tag |
 | `icon` | `tune` | The glyph |
-| `callback` | empty | `value_changed` callback; the renderer wires the toggle |
+| `checked_subject` | empty | Int subject; the pill is checked while it reads 1 |
+| `callback` | empty | `clicked` callback; the renderer flips the subject |
+
+#### choice_chip and picker_option_row: selection bound to a subject
+
+A chip or list row a C++ owner creates per option (`lv_xml_create` with props) is lit by a subject, never by `lv_obj_set_state`. Both take `selected_subject` and `selected_value` and are lit while the int subject equals the value. A single-choice list passes one subject for the whole list and each row's own index (`helix::ui::choice_subject()` / `set_choice()` in `include/ui_choice_subject.h`, or `create_picker_option_row()` in `include/ui_picker_option_row.h`); a multi-select row passes its own subject from an `IndexedSubjectPool`, which reads 1 while chosen, and leaves `selected_value` at 1. `choice_chip` (`ui_xml/components/choice_chip.xml`) defaults to the LEDs overlay's filled pill (`styles.chip_idle` / `styles.chip_active`, sized by the `led_chip_*` tokens); the power device picker passes `idle_style="outline_idle"`, `selected_style="outline_selected"` and compact geometry. `picker_option_row` paints `styles.picker_row_selected`, the filament slot picker's highlight. `multiselect_row` and `option_tile` bind their checked state the same way, through `checked_subject`.
 
 #### setting_group
 
@@ -1589,7 +1733,7 @@ syntax:
 
 **Every duration is scaled by the animations preference, and can become `0`.**
 HelixScreen drives `lv_xml_set_transition_scale()` from the animations-enabled
-setting (`src/system/display_settings_manager.cpp#init_subjects`); with animations
+setting (`src/settings/display_settings_manager.cpp#init_subjects`); with animations
 off, every duration authored in XML runs as `0` - instant - no matter what the XML
 says. `HelixTestFixture` forces that preference off suite-wide
 (`tests/helix_test_fixture.cpp#reset_all`), so a test asserting on a transition's
@@ -1703,6 +1847,60 @@ lv_xml_register_event_cb(nullptr, "on_slider_changed", [](lv_event_t* e) {
     spdlog::info("Slider: {}", value);
 });
 ```
+
+### Rows that report their index
+
+A row in a data list is a component created per item with
+`lv_xml_create(list, "my_row", attrs)`, and its callback learns which row was
+tapped from the event's user data, declared in the component:
+
+```xml
+<!-- ui_xml/hardware_issue_row.xml -->
+<api>
+    <prop name="index" type="int" default="0"/>
+</api>
+<view extends="lv_obj">
+    <ui_button name="btn_ignore" text="Ignore">
+        <event_cb trigger="clicked" callback="on_hardware_issue_ignore" user_data="$index"/>
+    </ui_button>
+</view>
+```
+
+C++ passes the index as a prop, keeps the row's data in a vector it indexes, and
+reads the index back with `helix::ui::event_user_int(e)`
+(`include/ui_callback_helpers.h#event_user_int`), which returns `std::nullopt`
+for a binding with no number:
+
+```cpp
+const std::string index = std::to_string(issue_names_.size());
+const char* attrs[] = {"severity", sev, "message", msg, "index", index.c_str(), nullptr};
+lv_obj_t* row = static_cast<lv_obj_t*>(lv_xml_create(list, "hardware_issue_row", attrs));
+helix::ui::set_row_label_text(row, "hardware_name", issue.hardware_name.c_str());
+issue_names_.push_back(issue.hardware_name);
+
+// The callback, registered once for every row:
+const auto index = helix::ui::event_user_int(e);
+if (!index || *index < 0 || static_cast<size_t>(*index) >= self.issue_names_.size()) {
+    return;
+}
+```
+
+- **Bounds-check the index.** The vector is rebuilt with the rows, and a stale
+  event must find nothing rather than the wrong row.
+- **Copy what you act on** before acting when the action rebuilds the list: the
+  vector goes with the rows.
+- **Printer and user text is set after creation**, with
+  `helix::ui::set_row_label_text()` (`include/ui_row_text.h`), never passed as a
+  prop: the engine resolves a prop value that starts with `#` as a constant and
+  drops it when no such constant exists, so a name like `#2 nozzle` would come
+  up blank.
+- No heap payload, no `lv_obj_add_event_cb()` and no delete callback to free it:
+  the user data is the `$index` string the engine already owns.
+
+`src/ui/settings/ui_settings_hardware_health.cpp#on_row_button` is the worked
+example. The AMS unit tiles, the widget catalog, the pre-print option tiles, the
+barcode scanner, fan and nozzle rows and the power device picker follow the same
+pattern.
 
 ### Common Triggers
 
@@ -1905,7 +2103,7 @@ rather than calling `lv_obj_find_by_name()` directly:
   missing name is a breached contract: it logs once per (owner, name) and returns nullptr in a
   release build, and aborts under `--test` and in unit tests (`set_strict_ui_checks()`), so a
   rename in XML fails the run where the C++ disagrees instead of shipping a dead control.
-  `scripts/check_required_names.py` (in the commit hook) checks each literal name against
+  `scripts/check_required_names.py` (`qc_decl_ui`, a full-sweep gate) checks each literal name against
   every layout variant of the component the calling file creates.
 - `find_optional(root, name)` is for a widget that may legitimately be absent: inside an
   `<if>`, omitted by one layout variant, or in plugin-supplied XML. It never reports.

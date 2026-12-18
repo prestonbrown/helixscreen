@@ -4,6 +4,7 @@
 #pragma once
 
 #include "helix_shared_callback.h"
+#include "mock_persona.h"
 #include "moonraker_client_mock.h"
 
 #include <algorithm>
@@ -13,6 +14,7 @@
 #include <functional>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <vector>
 
@@ -27,9 +29,7 @@
 
 namespace mock_internal {
 
-// ============================================================================
 // Mock Printer Configuration Constants
-// ============================================================================
 
 // Probe margins - typical probes can't reach bed edges
 constexpr double kMockProbeMargin = 15.0;
@@ -93,6 +93,19 @@ toolhead_axis_maximum(const helix::mock::PersonaDescriptor& persona) {
     return gcode.substr(start, end == std::string::npos ? std::string::npos : end - start);
 }
 
+/// @p message as Klipper's respond_info() sends it: every line behind "// ", the whole
+/// message one console response.
+[[nodiscard]] inline std::string respond_info_text(std::string_view message) {
+    std::string out = "// ";
+    for (const char c : message) {
+        out += c;
+        if (c == '\n') {
+            out += "// ";
+        }
+    }
+    return out;
+}
+
 /// Duty a real heater would be running at, 0.0-1.0, as Klipper reports it: flat
 /// out while far below target, tapering in, and a trickle once holding. The
 /// mock publishes this on every heater so a power readout has something to show.
@@ -112,8 +125,24 @@ toolhead_axis_maximum(const helix::mock::PersonaDescriptor& persona) {
 // NAMESPACE_OK: mock_internal constant, alongside its sibling mock constants
 constexpr double kMockPartFanMaxRpm = 6800.0;
 
-/// The part fan's status block, as every frame the mock serves carries it.
-[[nodiscard]] inline nlohmann::json part_fan_status(double speed) {
+/// Toolchanger mock: tool @p t's part fan, as its [tool] `fan:` names it (a
+/// fan_generic name), and its hotend [heater_fan] name.
+[[nodiscard]] inline std::string toolchanger_part_fan(int t) {
+    return "T" + std::to_string(t) + "_part_fan"; // DISPLAY_NUMBERING_OK: Klipper object name
+}
+[[nodiscard]] inline std::string toolchanger_hotend_fan(int t) {
+    return "T" + std::to_string(t) + "_hotend_fan"; // DISPLAY_NUMBERING_OK: Klipper object name
+}
+
+/// Toolchanger mock: tool @p t's hotend fan `fan_speed`, a step lower per tool so
+/// the hotend fan chips of different tools read apart.
+[[nodiscard]] inline double toolchanger_hotend_fan_speed(int t) {
+    return 1.0 - 0.1 * t;
+}
+
+/// A tachometer-equipped fan's status block (the part fan and the heater fans),
+/// as every frame the mock serves carries it.
+[[nodiscard]] inline nlohmann::json tach_fan_status(double speed) {
     return {{"speed", speed}, {"rpm", speed > 0.0 ? std::round(kMockPartFanMaxRpm * speed) : 0.0}};
 }
 

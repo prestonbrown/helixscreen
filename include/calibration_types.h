@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include "core/text_io.h"
+
 #include <algorithm>
 #include <cctype>
 #include <cmath>
@@ -12,11 +14,10 @@
 #include <functional>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
-// ============================================================================
 // Bed Screw Thread Geometry
-// ============================================================================
 
 /// Z travel per full turn (mm) for every thread Klipper's `screw_thread` accepts.
 /// Mirrors the `threads_factor` table in Klipper's screws_tilt_adjust.py.
@@ -96,9 +97,7 @@ constexpr float kScrewSevereAdjustmentMm = 0.25f;
  * Used by the screws tilt panel, input shaper panel, and calibration wizards.
  */
 
-// ============================================================================
 // Bed Leveling Types
-// ============================================================================
 
 /**
  * @brief Render a turn magnitude the way a person would say it
@@ -171,17 +170,21 @@ struct ScrewTiltResult {
         if (is_reference) {
             return 0;
         }
-        char direction[8] = {};
-        int turns = 0;
-        int minutes = 0;
-        if (std::sscanf(adjustment.c_str(), "%7s %d:%d", direction, &turns, &minutes) != 3) {
+        std::string_view rest = adjustment;
+        const auto direction = helix::text_io::scan_word(rest, 7);
+        const auto turns = helix::text_io::scan_number<int>(rest);
+        if (!direction || !turns || !helix::text_io::consume_literal(rest, ":")) {
             return std::nullopt;
         }
-        int magnitude = turns * 60 + minutes;
-        if (std::strcmp(direction, "CW") == 0) {
+        const auto minutes = helix::text_io::scan_number<int>(rest);
+        if (!minutes) {
+            return std::nullopt;
+        }
+        int magnitude = *turns * 60 + *minutes;
+        if (*direction == "CW") {
             return magnitude;
         }
-        if (std::strcmp(direction, "CCW") == 0) {
+        if (*direction == "CCW") {
             return -magnitude;
         }
         return std::nullopt;
@@ -481,9 +484,7 @@ enum class BedLevelingMethod {
     Z_TILT         ///< Z_TILT_ADJUST - Multi-motor Z adjustment
 };
 
-// ============================================================================
 // Input Shaping Types
-// ============================================================================
 
 // Forward declaration for all_shapers vector
 struct ShaperOption;
@@ -597,9 +598,7 @@ struct InputShaperConfig {
     bool is_configured = false;   ///< True if input shaper is actively configured
 };
 
-// ============================================================================
 // Machine Limits Types
-// ============================================================================
 
 /**
  * @brief Printer motion limits (velocity, acceleration)
@@ -637,9 +636,7 @@ struct MachineLimits {
     }
 };
 
-// ============================================================================
 // Calibration Callback Types
-// ============================================================================
 
 namespace helix {
 /// Bed screw results callback

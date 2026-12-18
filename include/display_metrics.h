@@ -6,16 +6,17 @@
  * @brief Physical display metrics and the UI scale factor derived from them.
  *
  * Every size constant in the UI is authored in pixels against a 160 DPI
- * reference, and the breakpoint ladder is selected from raw pixel dimensions.
+ * reference, and the breakpoint ladder is selected from pixel dimensions.
  * That makes resolution a proxy for physical screen size, and the proxy breaks
  * on high-DPI panels: proportions stay correct while everything shrinks
  * physically in lockstep. A 1080x2400 phone at ~405 DPI draws a 192px grid cell
  * that measures 12mm, against the ~30mm the ladder intends.
  *
  * The fix is a multiplicative UI scale factor applied on top of the existing
- * ladder. Breakpoint selection stays on raw pixels, so no existing device can
- * change tier — regression is structurally impossible rather than merely
- * unlikely.
+ * ladder. The tier is chosen from the display size divided by the scale
+ * (layout_px), and every px token and font of that tier is multiplied by it, so
+ * a scaled UI fills its panel exactly as the unscaled tier fills a smaller one.
+ * At scale 1.0 (every printer panel in the fleet) both steps are identities.
  *
  * @note This scale is deliberately NOT fed to lv_display_set_dpi(). LVGL
  *       derives padding from its DPI via LV_DPX_CALC, so raising it would
@@ -68,6 +69,7 @@ struct ScaleDecision {
     double auto_scale;    ///< From the DPI alone
     double ui_scale;      ///< After the stored setting
     int32_t lvgl_dpi;     ///< kReferenceDpi scaled by ui_scale, for lv_display_set_dpi
+    double layout_factor; ///< The factor the decision was made with (1 off Android)
 };
 
 /// Human-readable source name, for the one startup log line that records how
@@ -109,18 +111,15 @@ class DisplayMetrics {
     /// AD5M 221) sits at or below this, so none of them move.
     static constexpr double kScaleDeadbandDpi = 225.0;
 
-    /// Growth per DPI above the deadband. Calibrated so 405 DPI yields 1.5781,
-    /// which turns the XXLarge 192px grid cell into 303px and the 40px body
-    /// font into ~63px — the intended physical size for a phone-class panel.
-    static constexpr double kScaleSlopePerDpi = 0.0032118;
-
     /// Ceiling, so an absurd measurement that still passes the plausibility
     /// band cannot produce a UI that cannot lay out.
     static constexpr double kMaxScale = 2.0;
 
-    /// The scale curve: flat across the verified-good band, then a gentle
-    /// linear ramp. Never returns less than 1.0, so a low-DPI panel can only
-    /// keep today's sizing, never shrink below it.
+    /// The scale curve: 1.0 through the deadband, then dpi / kScaleDeadbandDpi,
+    /// so a denser panel draws an authored length at the physical size a
+    /// 225 DPI printer panel draws it (a 405 DPI phone gets 1.8). Continuous at
+    /// the deadband's edge, capped at kMaxScale, and never below 1.0, so a
+    /// low-DPI panel can only keep today's sizing.
     static double ui_scale_for_dpi(double dpi);
 
     /// DPI of the pixels the UI draws in, when the platform presents a logical
@@ -169,18 +168,34 @@ class DisplayMetrics {
     /// scale, and then the stored @p scale_setting has its say. A surface that
     /// changes size at runtime (a foldable folding) reruns this with its new
     /// native and logical sizes.
+    ///
+    /// @p layout_factor is how many logical pixels one layout pixel spans: Android
+    /// draws at native resolution and reaches its layout scale
+    /// (helix_render_scale_for_density()) through the UI scale. A measured DPI is
+    /// judged per layout pixel and the auto scale multiplied back by the factor. A
+    /// user DPI override names the drawn surface's DPI and takes no factor. The
+    /// stored setting is relative to the factor (scale_for_setting()).
     static ScaleDecision decide_scale(int user_override_dpi,
                                       std::optional<double> platform_native_dpi, int native_w,
                                       int native_h, int logical_w, int logical_h,
-                                      board::Board board, int scale_setting);
+                                      board::Board board, int scale_setting,
+                                      double layout_factor = 1.0);
 
     /// Scale an authored pixel constant. The single choke point every future
-    /// physical-units caller goes through, so widening the refactor past
-    /// Android does not mean rewriting call sites again.
+    /// physical-units caller goes through, so a new platform needs no
+    /// call-site changes.
     static int32_t scaled_px(int32_t authored_px, double scale);
 
+    /// The layout size of @p device_px display pixels at @p scale: the inverse of
+    /// scaled_px(). Breakpoint tiers are chosen from it, so a 1920x1200 panel at
+    /// 1.5 lays out as the 1280x800 tier, and that tier's tokens times 1.5 fill
+    /// the panel exactly as they fill 1280x800. Choosing the tier from the device
+    /// pixels instead would multiply a ladder already authored to fill the panel.
+    /// A scale at or below 1.0 (or not finite) returns @p device_px unchanged.
+    static int32_t layout_px(int32_t device_px, double scale);
+
     /// Remap a font asset name to the face nearest the scaled size, e.g.
-    /// "noto_sans_32" at 1.578 becomes "noto_sans_48". Snaps to the NEAREST
+    /// "noto_sans_32" at 1.5 becomes "noto_sans_48". Snaps to the NEAREST
     /// available size rather than rounding down: a scaled 40 wants 63, and 64
     /// is off by 1 where the next rung down is off by 15.
     ///
@@ -190,23 +205,36 @@ class DisplayMetrics {
     /// their scale is pinned to 1.0 by the deadband.
     static std::string scaled_font_name(const std::string& font_name, double scale);
 
+    /// Whether @p value names a text or icon face ("noto_sans_bold_24",
+    /// "mdi_icons_64", "montserrat_14"), whatever the token holding it is
+    /// called. A font token is recognised by what it holds, so a component's
+    /// own "cal_font_title" scales like the global "font_body".
+    static bool is_font_face_name(const std::string& value);
+
     /// Stored UI-scale setting meaning "follow the panel's DPI".
     static constexpr int kScaleSettingAutomatic = 0;
 
-    /// Smallest stored setting that is not Automatic. The scale only ever
-    /// grows, so there is nothing below the authored size to offer.
-    static constexpr int kMinScaleSettingPercent = 100;
+    /// Smallest stored setting that is not Automatic. The setting is relative to
+    /// the layout factor, so below 100 only shrinks where the factor exceeds 1
+    /// (an Android phone or TV); the effective scale never drops below 1.
+    static constexpr int kMinScaleSettingPercent = 50;
     static constexpr int kMaxScaleSettingPercent = static_cast<int>(kMaxScale * 100);
 
     /// The scale a stored UI-scale setting selects.
     ///
     /// @p user_scale_percent is the persisted setting: kScaleSettingAutomatic
-    /// to follow @p auto_scale, or an explicit percentage. Anything outside
+    /// to follow @p auto_scale, or a percentage of @p layout_factor (100% is the
+    /// device's normal size), clamped to [1, kMaxScale]. Anything outside
     /// [kMinScaleSettingPercent, kMaxScaleSettingPercent] falls back to
     /// @p auto_scale rather than clamping — a setting that far out is a
     /// corrupt or hand-edited value, and honouring a clamped version of it
     /// would silently pin the UI to a size nobody chose.
-    static double scale_for_setting(int user_scale_percent, double auto_scale);
+    static double scale_for_setting(int user_scale_percent, double auto_scale,
+                                    double layout_factor = 1.0);
+
+    /// The effective UI scale @p percent of @p layout_factor asks for, before any
+    /// clamp: what the settings row judges its steps by.
+    static double setting_scale(int percent, double layout_factor);
 
     /// The DPI-derived scale, before the stored setting had its say. The
     /// settings UI shows it as the "Automatic (150%)" hint, so it has to
@@ -214,6 +242,11 @@ class DisplayMetrics {
     /// set_active_scale(); defaults to 1.0.
     static void set_auto_scale(double scale);
     static double auto_scale();
+
+    /// The layout factor of the running display (ScaleDecision::layout_factor),
+    /// set alongside set_auto_scale(); defaults to 1.0.
+    static void set_layout_factor(double factor);
+    static double layout_factor();
 
     /// The process-wide scale, resolved during display init and again when
     /// the drawing surface changes size (decide_scale). It defaults to 1.0 so

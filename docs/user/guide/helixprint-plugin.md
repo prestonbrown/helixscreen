@@ -49,6 +49,12 @@ The plugin needs the standard Moonraker. Replacements that do not run Python add
 Moonruster on the Centauri Carbon, cannot load it, and HelixScreen running on that printer does
 not offer it there.
 
+**When your printer's firmware manages HelixScreen** (for example the Extended Firmware on the
+Snapmaker U1, where you pick HelixScreen in the firmware's own settings), the plugin has to come
+from the firmware. HelixScreen does not offer the install there, and tapping the Advanced row
+explains that instead of starting an install. Features that need the plugin turn on by
+themselves once the firmware provides it.
+
 K-Touch owners: see also [Install the HelixPrint plugin on your printer](install-esp32.md#install-the-helixprint-plugin-on-your-printer).
 
 ---
@@ -61,7 +67,7 @@ K-Touch owners: see also [Install the HelixPrint plugin on your printer](install
 | [Does the file fit this printer?](#does-the-file-fit-this-printer) | **Settings > Safety & Alerts > Hold slicer prints that do not fit** (off) | The screen still checks its own prints; slicer prints are not held |
 | [Start options for prints from other apps](#start-options-for-prints-from-other-apps) | **Settings > Printing > Apply start options to prints from other apps** (off) | Only while HelixScreen is connected |
 | [Faster starts for edited prints](#faster-starts-for-edited-prints) | none | The screen copies the file there and back |
-| [Switch spools at each tool change](#switch-spools-at-each-tool-change) | **Settings > Devices > Spoolman > Switch spools at each tool change** (off) | Only while HelixScreen is connected, fewer printers, no per-print record |
+| [Spool switching at each tool change](#spool-switching-at-each-tool-change) | none (on whenever Spoolman is connected) | Only while HelixScreen is connected, fewer printers, no per-print record |
 | [Printer Events](#printer-events) | none | Each screen keeps its own record |
 | [Print photos](#print-photos) | **Settings > Devices > Print photos** (on) | Only while HelixScreen is connected |
 | [Storage](#storage) | **Settings > System > Storage > Automatic cleanup** (off) | Slower report, only timelapse videos can be cleaned, no automatic cleanup |
@@ -102,13 +108,12 @@ print is running.
 
 Before a print starts, HelixScreen compares the file with your printer's own limits: how far
 each axis can travel (or a delta's radius), the highest temperature the nozzle and bed may be
-set to, which tools exist, and the nozzle size and type and printer model your slicer profile
-names. Where the printer reports the nozzle each toolhead has fitted (the Snapmaker U1 does),
-the file is compared with that nozzle.
+set to, which tools exist, and the nozzle size and printer model your slicer profile
+names.
 
 - A file that would move past the travel, heat past a limit, or use a tool the printer does
   not have is stopped with **File Does Not Fit This Printer**, naming each problem. Re-slice it with a profile made for this printer.
-- A file sliced for a different nozzle size or nozzle type (High Flow or standard) gets
+- A file sliced for a different nozzle size, or for High Flow on a standard nozzle (or the reverse), gets
   the softer **Sliced for a Different Setup** warning, with **Start Anyway**. So does a file using a tool that exists only as a tool-change
   macro, since HelixScreen cannot be sure the printer lacks it.
 - A file sliced for a different printer model only shows a note in the file's details. It
@@ -137,7 +142,7 @@ start it from the screen once you have re-sliced it, or ignore it.
   print started separately after the upload (OrcaSlicer's own printer connection when it sends
   its own start command, Mainsail, Fluidd, the job queue) is not held: the plugin never sees a
   request to print it.
-- A different nozzle size, nozzle type or printer model never holds a print.
+- A different nozzle size, flow type or printer model never holds a print.
 - The slicer waits at most 45 seconds. If the plugin has not read the file by then, or cannot
   read the printer's configuration, a G-code file starts as it would without the switch, and
   the printer's Moonraker log says why. A 3MF whose conversion and check take longer is
@@ -199,16 +204,17 @@ Select the file again and start it. Either way, a copy that would leave the prin
 than 100 MB free is not made, and a message asks you to free some space (see
 [Storage](#storage)).
 
-### Switch spools at each tool change
+### Spool switching at each tool change
 
 Spoolman takes filament off one spool at a time: whichever spool is active. On a printer with
 several tools or lanes, the active spool has to change at every tool change, or one spool is
 charged for filament that came from another. Some printers already do this (AFC, Happy Hare
 with its Spoolman support on, a Snapmaker U1 running the extended firmware's SpoolLink, and
-printers whose tool-change macros set the spool); there this setting changes nothing.
+printers whose tool-change macros set the spool); HelixScreen leaves those alone.
 
-**Setting:** **Settings > Devices > Spoolman**, in the Weight Sync group: **Switch spools at
-each tool change**. It is off by default and only shows when Spoolman is connected.
+**Setting:** none. Spool switching is automatic on every printer whose Moonraker has Spoolman
+set up. It never takes filament off a spool itself (Moonraker's Spoolman support does that), so
+nothing is counted twice.
 
 - **With the plugin**, the printer follows the tool or lane that is printing and makes its
   linked spool the active one, for every print, whichever app started it, even when no screen
@@ -222,11 +228,21 @@ each tool change**. It is off by default and only shows when Spoolman is connect
   extruder keep working as before: the active spool follows the lane that is loaded while
   HelixScreen is connected. No per-print spool record is kept.
 
-**Attached or remote:** on the screen attached to the printer, the switch works as described.
-On a remote screen (a tablet or the K-Touch) without the plugin, the row says **Only while this
-app is connected. Install the HelixPrint plugin to cover every print.** When a screen is
-attached to the printer, it is the one that switches spools, and a remote screen stands by, so
-the two never fight.
+**Attached or remote:** when a screen is attached to the printer, it is the one that switches
+spools, and a remote screen stands by, so the two never fight.
+
+**Turning it off.** If your printer switches spools in a way HelixScreen does not recognize,
+and the wrong spool becomes active at a tool change, turn spool switching off by writing
+`false` to Moonraker's database. From any computer on your network:
+
+```bash
+curl -X POST http://<printer-ip>:7125/server/database/item \
+  -H "Content-Type: application/json" \
+  -d '{"namespace": "helix-screen", "key": "plugin_features.filament_accounting", "value": false}'
+```
+
+Write `true` the same way to turn it back on. The change applies from the next print, with
+or without the plugin; no restart is needed.
 
 **Linking a spool by hand**, with or without the plugin: linking a spool to the lane that is
 loaded right now makes it the active spool, unless the printer does that itself (AFC, or a U1
@@ -237,7 +253,7 @@ loaded. Unlinking a spool takes it back off as the active spool, if it still is.
 Not yet supported: Creality CFS and Anycubic ACE lane changes. The plugin does not yet know
 which lane is feeding on those.
 
-See also [Settings > Devices > Spoolman](settings/devices.md#switch-spools-at-each-tool-change).
+See also [Settings > Printing > Spoolman](settings/printing.md#spool-switching-at-each-tool-change).
 
 ### Printer Events
 
@@ -412,6 +428,19 @@ work for the printer's own computer (on an AD5X, that matters most while printin
 screen, such as a tablet or the K-Touch, it also means less traffic over Wi-Fi, and changes show
 up without waiting for the next check.
 
+### Status for companion displays
+
+A small display on the same printer, such as helix-knomi, can show what HelixScreen shows:
+which part of PRINT_START the printer is in, and the progress and time left of the print. With
+the plugin installed, HelixScreen passes that to the plugin, and the plugin hands it to every
+display that is connected to Moonraker.
+
+**Setting:** none. It works on its own whenever the plugin is installed, and the overview lists
+it as **Status for companion displays**.
+
+**Without the plugin**, HelixScreen sends nothing and such a display shows what Klipper itself
+reports.
+
 ### Power-loss recovery
 
 On printers HelixScreen supports for it (today, the QIDI Q2), the plugin saves the print's
@@ -458,7 +487,7 @@ A setting that depends on the plugin can show one of these under its switch:
 |------|---------------|
 | **Requires the HelixPrint plugin** | The feature only works with the plugin, and your printer does not have it. The switch is greyed out; tap **Install** to add the plugin. Shown for power-loss recovery, holding slicer prints that do not fit, and automatic storage cleanup |
 | **Requires a newer HelixPrint plugin** | The plugin is installed but too old for this feature. Update the plugin: on an attached screen HelixScreen keeps it matched to the app; on a remote screen, run the install command again |
-| **Only while this app is connected. Install the HelixPrint plugin to cover every print.** | On a remote screen without the plugin. The switch works, but HelixScreen can only act on prints while this app is running and connected. Tap **Install** to cover every print. Shown for start options for prints from other apps, spool switching and print photos |
+| **Only while this app is connected. Install the HelixPrint plugin to cover every print.** | On a remote screen without the plugin. The switch works, but HelixScreen can only act on prints while this app is running and connected. Tap **Install** to cover every print. Shown for start options for prints from other apps and print photos |
 | **Only while this app is connected. Update the HelixPrint plugin to cover every print.** | On a remote screen whose plugin is too old for this feature, or cannot run it on your printer. The switch works the same way; run the install command again to update the plugin |
 
 A screen attached to the printer shows none of the last two notes: it does those jobs itself,

@@ -41,6 +41,32 @@ assert() {
     fi
 }
 
+# Print the named shell functions from helix-launcher.sh, ready to source.
+#
+# Name EVERY helper the functions under test call. A helper left out makes the
+# shell return 127 ("command not found"), which a caller reads as an ordinary
+# false, so the test then checks the wrong branch and can still pass.
+extract_launcher_functions() {
+    local name
+    for name in "$@"; do
+        sed -n "/^${name}()/,/^}/p" "$PROJECT_ROOT/scripts/helix-launcher.sh"
+    done
+}
+
+# Write $1/_backend_harness.sh: the launcher's backend selection plus everything
+# it calls, ending in a call that passes the harness's first argument (the
+# helix-screen binary) on. Prints the harness path.
+create_backend_harness() {
+    local bindir="$1"
+    local harness="$bindir/_backend_harness.sh"
+    {
+        extract_launcher_functions log probe_egl probe_egl_with_deadline has_dri_card \
+            app_display_backend
+        echo 'app_display_backend "$1"'
+    } > "$harness"
+    echo "$harness"
+}
+
 # Create temp dir with mock binaries for testing
 setup_mock_bindir() {
     local tmpdir
@@ -50,18 +76,6 @@ setup_mock_bindir() {
 
 cleanup_mock_bindir() {
     rm -rf "$1"
-}
-
-# Extract the named functions from the launcher, so a harness exercises the
-# real code. Name everything the function under test calls: a helper left out
-# does not fail the harness, the shell reports "not found", returns 127, and the
-# caller reads that as an ordinary false — which looks exactly like a decision.
-extract_launcher_functions() {
-    local launcher="${PROJECT_ROOT}/scripts/helix-launcher.sh"
-    local fn
-    for fn in "$@"; do
-        sed -n "/^${fn}()/,/^}/p" "$launcher"
-    done
 }
 
 # Build a mock helix-screen whose --probe-egl prints a verdict and exits with
@@ -90,18 +104,6 @@ make_dri_dir() {
         : > "$bindir/dri/card0"
     fi
     echo "$bindir/dri"
-}
-
-# Create a harness that prints the backend the launcher hands the app
-create_backend_harness() {
-    local bindir="$1"
-    local harness="$bindir/_backend_harness.sh"
-    echo '#!/bin/sh' > "$harness"
-    extract_launcher_functions log probe_egl has_dri_card app_display_backend >> "$harness"
-    # shellcheck disable=SC2016 # the harness expands its own arguments
-    echo 'app_display_backend "$1"' >> "$harness"
-    chmod +x "$harness"
-    echo "$harness"
 }
 
 # Run the harness against a mock whose probe exits RC, on a system with or

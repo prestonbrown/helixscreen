@@ -4,6 +4,7 @@
 #include "ui_endless_spool_arrows.h"
 
 #include "ui_widget_memory.h"
+#include "ui_widget_ref.h"
 
 #include "helix-xml/src/xml/lv_xml.h"
 #include "helix-xml/src/xml/lv_xml_parser.h"
@@ -23,9 +24,7 @@
 #include <memory>
 #include <vector>
 
-// ============================================================================
 // Constants
-// ============================================================================
 
 // Default dimensions
 static constexpr int32_t kDefaultWidth = 300;
@@ -49,15 +48,21 @@ static constexpr int32_t kHeightStep = 8; // Separation between overlapping line
 // Maximum backup connections supported
 static constexpr int kMaxSlots = helix::kAmsMaxSlots;
 
-// ============================================================================
 // Widget State
-// ============================================================================
 
 struct EndlessSpoolArrowsData {
     int slot_count = kDefaultSlotCount;
     int32_t slot_width = kDefaultSlotWidth;
     int32_t slot_overlap = 0; // Overlap between slots in pixels (for 5+ slots)
     int32_t slot_offset = 0;  // Left offset of the slot row, as the slot grid lays it out
+    // Lanes anchored to the row below (helix::ui::endless_spool_arrows_set_lane_anchors): each
+    // lane's column and the row its tick ends on, from the frame's top left, read where the
+    // frame stands when drawn. None: the slot row's. A column of kSlotColumn keeps the slot
+    // row's.
+    int anchor_count = 0;
+    int32_t anchor_x[helix::kAmsMaxSlots] = {};
+    int32_t anchor_y[helix::kAmsMaxSlots] = {};
+    helix::ui::WidgetRef anchor_frame;
 
     // The relation to draw; the draw callback lays it out against slot_count
     helix::printer::EndlessSpoolConfig config;
@@ -82,7 +87,6 @@ static void load_theme_colors(EndlessSpoolArrowsData* data) {
     // Use text_muted for subtle arrow color
     data->arrow_color = theme_manager_get_color("text_muted");
 
-    // Get responsive sizing from theme
     int32_t space_xxs = theme_manager_get_spacing("space_xxs");
     data->line_width = LV_MAX(2, space_xxs);
     data->lane_step = LV_MAX(data->line_width + 2, theme_manager_get_spacing("space_md"));
@@ -90,9 +94,7 @@ static void load_theme_colors(EndlessSpoolArrowsData* data) {
     spdlog::trace("[EndlessSpoolArrows] Theme colors loaded");
 }
 
-// ============================================================================
 // Helper Functions
-// ============================================================================
 
 // Calculate X position for a slot's center
 // Uses ABSOLUTE positioning with dynamic slot width from AmsPanel:
@@ -110,6 +112,37 @@ static int32_t get_slot_center_x(int slot_index, int slot_count, int32_t slot_wi
     int32_t slot_spacing = slot_width - overlap;
 
     return x_off + slot_width / 2 + slot_index * slot_spacing;
+}
+
+/// An anchor column that keeps the slot row's.
+static constexpr int32_t kSlotColumn = INT32_MIN;
+
+/// The widget's foot, where it meets the slots below, less a small margin.
+static int32_t foot_y(const lv_area_t& coords) {
+    return coords.y1 + lv_area_get_height(&coords) - 2;
+}
+
+/// Where lane @p slot's vertical meets what it marks: its column, and the row its tick runs down
+/// to (its anchor, or the widget's foot).
+static lv_point_t lane_foot(lv_obj_t* obj, const EndlessSpoolArrowsData& data, int slot) {
+    lv_area_t coords;
+    lv_obj_get_coords(obj, &coords);
+    const int32_t foot = foot_y(coords);
+    lv_obj_t* frame = data.anchor_frame.get();
+    const bool anchored = frame && slot >= 0 && slot < data.anchor_count;
+    lv_area_t f{};
+    if (anchored)
+        lv_obj_get_coords(frame, &f);
+    const int32_t x = anchored && data.anchor_x[slot] != kSlotColumn
+                          ? f.x1 + data.anchor_x[slot]
+                          : get_slot_center_x(slot, data.slot_count, data.slot_width,
+                                              data.slot_overlap, coords.x1 + data.slot_offset);
+    return {x, anchored ? std::max(foot, f.y1 + data.anchor_y[slot]) : foot};
+}
+
+lv_point_t helix::ui::endless_spool_lane_foot(lv_obj_t* obj, int slot) {
+    const EndlessSpoolArrowsData* data = get_data(obj);
+    return data ? lane_foot(obj, *data, slot) : lv_point_t{0, 0};
 }
 
 using helix::ui::EndlessSpoolColumn;
@@ -316,9 +349,7 @@ std::vector<EndlessSpoolMark> endless_spool_marks(const helix::printer::EndlessS
 
 } // namespace helix::ui
 
-// ============================================================================
 // Drawing Functions
-// ============================================================================
 
 // Draw a single line segment
 static void draw_line(lv_layer_t* layer, int32_t x1, int32_t y1, int32_t x2, int32_t y2,
@@ -408,8 +439,8 @@ static void draw_arrow_down(lv_layer_t* layer, int32_t tip_x, int32_t tip_y, lv_
 // - Route line at top of widget (y_route)
 // - Vertical lines down to bottom edge (y_bottom) which is just above slots
 // - Arrowheads point down toward slots
-static void draw_routed_arrow(lv_layer_t* layer, int32_t src_x, int32_t dst_x, int32_t y_bottom,
-                              int32_t y_route, int32_t head_size,
+static void draw_routed_arrow(lv_layer_t* layer, int32_t src_x, int32_t dst_x, int32_t src_bottom,
+                              int32_t y_bottom, int32_t y_route, int32_t head_size,
                               const std::vector<int32_t>& gap_xs, lv_color_t color,
                               int32_t line_width) {
     // Path: horizontal at route height -> vertical down from source -> vertical down to target with
@@ -420,7 +451,7 @@ static void draw_routed_arrow(lv_layer_t* layer, int32_t src_x, int32_t dst_x, i
              line_width);
 
     // Vertical line from route down to source slot position (no arrow - this is the "from" side)
-    draw_line(layer, src_x, y_route, src_x, y_bottom, color, line_width);
+    draw_line(layer, src_x, y_route, src_x, src_bottom, color, line_width);
 
     // Vertical line from route height down toward target
     // Leave room for arrowhead at target
@@ -433,20 +464,18 @@ static void draw_routed_arrow(lv_layer_t* layer, int32_t src_x, int32_t dst_x, i
 
 // Draw a bracket: one bar over the members, a tick down to each, ending in a dot.
 // No arrowhead - an unordered group has no direction.
-static void draw_bracket(lv_layer_t* layer, const std::vector<int32_t>& member_xs, int32_t y_bottom,
-                         int32_t y_route, const std::vector<int32_t>& gap_xs, lv_color_t color,
-                         int32_t line_width) {
+static void draw_bracket(lv_layer_t* layer, const std::vector<int32_t>& member_xs,
+                         const std::vector<int32_t>& member_bottoms, int32_t y_route,
+                         const std::vector<int32_t>& gap_xs, lv_color_t color, int32_t line_width) {
     draw_bar(layer, member_xs, y_route, gap_xs, color, line_width);
-    const int32_t dot_y = y_bottom - kDotRadius;
-    for (int32_t x : member_xs) {
-        draw_line(layer, x, y_route, x, dot_y, color, line_width);
-        draw_dot(layer, x, dot_y, color, kDotRadius);
+    for (size_t i = 0; i < member_xs.size(); ++i) {
+        const int32_t dot_y = member_bottoms[i] - kDotRadius;
+        draw_line(layer, member_xs[i], y_route, member_xs[i], dot_y, color, line_width);
+        draw_dot(layer, member_xs[i], dot_y, color, kDotRadius);
     }
 }
 
-// ============================================================================
 // Main Draw Callback
-// ============================================================================
 
 static void endless_spool_arrows_draw_cb(lv_event_t* e) {
     lv_obj_t* obj = lv_event_get_target_obj(e);
@@ -456,17 +485,14 @@ static void endless_spool_arrows_draw_cb(lv_event_t* e) {
         return;
     }
 
-    // Get widget dimensions
     lv_area_t obj_coords;
     lv_obj_get_coords(obj, &obj_coords);
-    int32_t height = lv_area_get_height(&obj_coords);
-    int32_t x_off = obj_coords.x1 + data->slot_offset;
     int32_t y_off = obj_coords.y1;
 
     // Widget is positioned ABOVE slots, so:
     // - y_bottom = bottom of widget (where it meets the slots below)
     // - y_route = bar height, level 0 near the top of the widget
-    int32_t y_bottom = y_off + height - 2; // Bottom edge with small margin
+    int32_t y_bottom = foot_y(obj_coords);
 
     // Lowest bar that still leaves room for the arrowhead below it. Deeper
     // levels would walk y_route past y_bottom and draw the "vertical" segments
@@ -489,9 +515,11 @@ static void endless_spool_arrows_draw_cb(lv_event_t* e) {
     }
 
     const auto column_x = [&](const EndlessSpoolColumn& column) {
-        return get_slot_center_x(column.slot, data->slot_count, data->slot_width,
-                                 data->slot_overlap, x_off) +
-               column.offset_px;
+        return lane_foot(obj, *data, column.slot).x + column.offset_px;
+    };
+    // An anchored lane's tick runs down to its anchor; any other ends at the widget's foot.
+    const auto column_bottom = [&](const EndlessSpoolColumn& column) {
+        return lane_foot(obj, *data, column.slot).y;
     };
 
     for (const auto& mark : marks) {
@@ -504,15 +532,18 @@ static void endless_spool_arrows_draw_cb(lv_event_t* e) {
         }
 
         if (mark.kind == EndlessSpoolMarkKind::Arrow) {
-            draw_routed_arrow(layer, column_x(mark.columns[0]), column_x(mark.columns[1]), y_bottom,
+            draw_routed_arrow(layer, column_x(mark.columns[0]), column_x(mark.columns[1]),
+                              column_bottom(mark.columns[0]), column_bottom(mark.columns[1]),
                               y_route, mark.head_px, gap_xs, data->arrow_color, data->line_width);
         } else {
-            std::vector<int32_t> member_xs;
+            std::vector<int32_t> member_xs, member_bottoms;
             member_xs.reserve(mark.columns.size());
+            member_bottoms.reserve(mark.columns.size());
             for (const auto& column : mark.columns) {
                 member_xs.push_back(column_x(column));
+                member_bottoms.push_back(column_bottom(column));
             }
-            draw_bracket(layer, member_xs, y_bottom, y_route, gap_xs, data->arrow_color,
+            draw_bracket(layer, member_xs, member_bottoms, y_route, gap_xs, data->arrow_color,
                          data->line_width);
         }
     }
@@ -520,9 +551,21 @@ static void endless_spool_arrows_draw_cb(lv_event_t* e) {
     spdlog::trace("[EndlessSpoolArrows] Drew {} marks", marks.size());
 }
 
-// ============================================================================
 // Event Handlers
-// ============================================================================
+
+// Anchored ticks reach below the widget, down to the drawing they connect.
+static void endless_spool_arrows_ext_draw_cb(lv_event_t* e) {
+    lv_obj_t* obj = lv_event_get_target_obj(e);
+    EndlessSpoolArrowsData* data = get_data(obj);
+    if (!data || data->anchor_count <= 0)
+        return;
+    lv_area_t coords;
+    lv_obj_get_coords(obj, &coords);
+    int32_t reach = 0;
+    for (int i = 0; i < data->anchor_count; ++i)
+        reach = std::max(reach, lane_foot(obj, *data, i).y - coords.y2);
+    lv_event_set_ext_draw_size(e, reach + kDotRadius);
+}
 
 static void endless_spool_arrows_delete_cb(lv_event_t* e) {
     lv_obj_t* obj = lv_event_get_target_obj(e);
@@ -532,9 +575,7 @@ static void endless_spool_arrows_delete_cb(lv_event_t* e) {
     }
 }
 
-// ============================================================================
 // XML Widget Interface
-// ============================================================================
 
 static void* endless_spool_arrows_xml_create(lv_xml_parser_state_t* state, const char** attrs) {
     LV_UNUSED(attrs);
@@ -560,9 +601,10 @@ static void* endless_spool_arrows_xml_create(lv_xml_parser_state_t* state, const
     lv_obj_set_scrollable(obj, false);
     lv_obj_set_clickable(obj, false);
 
-    // Register event handlers
     lv_obj_add_event_cb(obj, endless_spool_arrows_draw_cb, LV_EVENT_DRAW_POST, nullptr);
     lv_obj_add_event_cb(obj, endless_spool_arrows_delete_cb, LV_EVENT_DELETE, nullptr);
+    lv_obj_add_event_cb(obj, endless_spool_arrows_ext_draw_cb, LV_EVENT_REFR_EXT_DRAW_SIZE,
+                        nullptr);
 
     spdlog::debug("[EndlessSpoolArrows] Created widget via XML");
     return obj;
@@ -602,9 +644,7 @@ static void endless_spool_arrows_xml_apply(lv_xml_parser_state_t* state, const c
     }
 }
 
-// ============================================================================
 // Public API
-// ============================================================================
 
 void ui_endless_spool_arrows_register(void) {
     lv_xml_register_widget("endless_spool_arrows", endless_spool_arrows_xml_create,
@@ -639,9 +679,10 @@ lv_obj_t* ui_endless_spool_arrows_create(lv_obj_t* parent) {
     lv_obj_set_scrollable(obj, false);
     lv_obj_set_clickable(obj, false);
 
-    // Register event handlers
     lv_obj_add_event_cb(obj, endless_spool_arrows_draw_cb, LV_EVENT_DRAW_POST, nullptr);
     lv_obj_add_event_cb(obj, endless_spool_arrows_delete_cb, LV_EVENT_DELETE, nullptr);
+    lv_obj_add_event_cb(obj, endless_spool_arrows_ext_draw_cb, LV_EVENT_REFR_EXT_DRAW_SIZE,
+                        nullptr);
 
     spdlog::debug("[EndlessSpoolArrows] Created widget programmatically");
     return obj;
@@ -681,6 +722,30 @@ void ui_endless_spool_arrows_set_slot_offset(lv_obj_t* obj, int32_t offset) {
     }
 }
 
+void helix::ui::endless_spool_arrows_set_lane_anchors(lv_obj_t* obj, lv_obj_t* frame,
+                                                      const int32_t* x, const int32_t* drop,
+                                                      int count) {
+    auto* data = get_data(obj);
+    if (!data)
+        return;
+    count = frame && drop ? std::clamp(count, 0, helix::kAmsMaxSlots) : 0;
+    const auto column = [&](int i) { return x ? x[i] : kSlotColumn; };
+    bool same =
+        data->anchor_count == count && data->anchor_frame.get() == (count ? frame : nullptr);
+    for (int i = 0; same && i < count; ++i)
+        same = data->anchor_x[i] == column(i) && data->anchor_y[i] == drop[i];
+    if (same)
+        return;
+    data->anchor_frame.reset(count > 0 ? frame : nullptr);
+    data->anchor_count = count;
+    for (int i = 0; i < count; ++i) {
+        data->anchor_x[i] = column(i);
+        data->anchor_y[i] = drop[i];
+    }
+    lv_obj_refresh_ext_draw_size(obj);
+    lv_obj_invalidate(obj);
+}
+
 void ui_endless_spool_arrows_set_groups(lv_obj_t* obj,
                                         const helix::printer::EndlessSpoolConfig& config) {
     auto* data = get_data(obj);
@@ -690,7 +755,15 @@ void ui_endless_spool_arrows_set_groups(lv_obj_t* obj,
     data->config = config;
     spdlog::debug("[EndlessSpoolArrows] Config updated with {} group(s)", config.groups.size());
     // A relation with nothing to draw over these slots gives its row back.
-    lv_obj_set_hidden(obj, helix::ui::endless_spool_marks(config, data->slot_count).empty());
+    const bool hidden = helix::ui::endless_spool_marks(config, data->slot_count).empty();
+    const bool shown_now = !hidden && lv_obj_is_hidden(obj);
+    lv_obj_set_hidden(obj, hidden);
+    if (shown_now && data->anchor_count > 0) {
+        // Anchored ticks reach as far below the widget as the row now stands from it.
+        if (lv_obj_t* parent = lv_obj_get_parent(obj))
+            lv_obj_update_layout(parent);
+        lv_obj_refresh_ext_draw_size(obj);
+    }
     lv_obj_invalidate(obj);
 }
 

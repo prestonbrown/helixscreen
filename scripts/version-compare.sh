@@ -13,7 +13,7 @@
 # where one side carries a prerelease.
 #
 # The ordering cases live in tests/fixtures/version_precedence.txt, shared with
-# the in-app comparator (src/util/version.cpp) and the Android versionCode
+# the in-app comparator (src/core/version.cpp) and the Android versionCode
 # packing (scripts/android-version-code.sh). The rule has to exist in three
 # languages; one corpus is how the three are kept from drifting apart.
 #

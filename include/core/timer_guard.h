@@ -27,10 +27,11 @@ inline void lv_timer_cancel_safe(lv_timer_t* timer) {
 }
 
 /**
- * @brief RAII wrapper for LVGL timers - automatically deletes timer on destruction
+ * @brief RAII wrapper for LVGL timers - cancels the timer safely on destruction
  *
- * Handles the edge case where LVGL may be deinitialized before the timer owner,
- * preventing crashes during shutdown.
+ * The cancel is lv_timer_cancel_safe(): the timer is neutered here and deleted by
+ * lv_timer_handler on its next pass. Handles the edge case where LVGL may be
+ * deinitialized before the timer owner, preventing crashes during shutdown.
  */
 class LvglTimerGuard {
   public:
@@ -87,11 +88,7 @@ class LvglTimerGuard {
  *
  * For long offline phases that report no percentage (input-shaper analysis,
  * PID settling): the bar is swapped for a spinner and this timer keeps a
- * "Phase... Ns" label moving so the screen never looks frozen. Extracted from
- * InputShaperPanel's analysis elapsed timer, which was a structural twin of
- * PIDCalibrationPanel's eta timer; the PID panel is the intended follow-up
- * consumer and is deliberately not migrated in the branch that introduced
- * this class.
+ * "Phase... Ns" label moving so the screen never looks frozen.
  *
  * Threading/lifecycle contract:
  * - begin()/cancel() must run on the main thread (they touch LVGL + subjects)

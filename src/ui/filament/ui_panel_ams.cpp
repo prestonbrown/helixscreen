@@ -5,7 +5,11 @@
 
 #include "ui_ams_detail.h"
 #include "ui_ams_device_operations_overlay.h"
+#include "ui_ams_dryer_entry.h"
 #include "ui_ams_environment_overlay.h"
+#if HELIX_HAS_PATH_SENSORS
+#include "ui_ams_path_sensors_overlay.h"
+#endif
 #include "ui_ams_sidebar.h"
 #include "ui_ams_slot.h"
 #include "ui_ams_slot_layout.h"
@@ -22,7 +26,10 @@
 #include "ui_overlay_qr_scanner.h"
 #include "ui_panel_ams_overview.h"
 #include "ui_panel_common.h"
+#include "ui_side_band.h"
 #include "ui_spool_canvas.h"
+#include "ui_unclaimed_toolhead_modal.h"
+#include "ui_unit_art.h"
 #include "ui_utils.h"
 #include "ui_widget_ref.h"
 
@@ -36,13 +43,16 @@
 #include "core/data_root_resolver.h"
 #include "core/observer_factory.h"
 #include "core/static_panel_registry.h"
+#include "core/update_queue.h"
 #include "display_numbering.h"
 #include "filament_accounting_controller.h"
 #include "i_moonraker_api.h"
 #include "lvgl.h"
 #include "overlay_base.h"
 #include "printer_detector.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
+#include "settings_manager.h"
 #include "spoolman_manager.h"
 #include "system/crash_handler.h"
 #include "theme_manager.h"
@@ -118,6 +128,7 @@ void ensure_ams_widgets_registered() {
     // Register AMS overlay callbacks BEFORE XML parsing
     helix::ui::get_ams_device_operations_overlay().register_callbacks();
     helix::ui::get_ams_environment_overlay().register_callbacks();
+    helix::ui::ams_dryer_entry_register_callbacks();
 
     // Context menu callbacks registered by helix::ui::AmsContextMenu class
     // Slot editor and color picker callbacks registered by helix::ui::AmsEditOverlay class
@@ -137,13 +148,12 @@ void ensure_ams_widgets_registered() {
         helix::asset_component_uri("ui_xml/ams_context_menu.xml").c_str());
     lv_xml_register_component_from_file(
         helix::asset_component_uri("ui_xml/ams_selector_menu.xml").c_str());
-    // NOTE: spoolman_spool_item.xml and ams_edit_overlay.xml are registered
+    // NOTE: ams_edit_overlay.xml is registered
     // globally in xml_registration.cpp (needed by FilamentPanel without AMS lazy init)
     lv_xml_register_component_from_file(
         helix::asset_component_uri("ui_xml/ams_loading_error_modal.xml").c_str());
     lv_xml_register_component_from_file(
         helix::asset_component_uri("ui_xml/ams_environment_overlay.xml").c_str());
-    // NOTE: color_picker.xml is registered at startup in xml_registration.cpp
 
     s_ams_widgets_registered = true;
     spdlog::debug("[AMS Panel] Widget and XML registration complete");
@@ -153,18 +163,14 @@ void ensure_ams_widgets_registered() {
 // Context menu callbacks handled by helix::ui::AmsContextMenu class
 // Slot editor callbacks handled by helix::ui::AmsEditOverlay class
 
-// ============================================================================
 // Construction
-// ============================================================================
 
 AmsPanel::AmsPanel(PrinterState& printer_state, IMoonrakerAPI* api)
     : PanelBase(printer_state, api) {
     spdlog::debug("[AmsPanel] Constructed");
 }
 
-// ============================================================================
 // PanelBase Interface
-// ============================================================================
 
 void AmsPanel::init_subjects() {
     if (subjects_initialized_) {
@@ -191,7 +197,19 @@ void AmsPanel::init_subjects() {
             if (!self->open_ || !self->subjects_initialized_ || !self->panel_)
                 return;
             spdlog::trace("[AmsPanel] Gates version changed - refreshing slots");
+            const auto info = AmsState::instance().system_info();
+            if (info)
+                self->hand_off_if_multi_unit(*info);
             self->refresh_slots();
+            if (info && !self->slot_creation_pending_ && self->current_slot_count_ > 0 &&
+                self->drawings_changed(*info)) {
+                self->slot_creation_pending_ = true;
+                self->object_lifetime_.defer("AmsPanel::drawing_relayout", [self]() {
+                    self->slot_creation_pending_ = false;
+                    if (self->open_ && self->current_slot_count_ > 0)
+                        self->create_slots(self->current_slot_count_);
+                });
+            }
         },
         AmsState::instance().get_subjects_lifetime());
 
@@ -329,8 +347,22 @@ void AmsPanel::init_subjects() {
     path_topology_observer_ =
         observe<int>(AmsState::instance().get_path_topology_subject(), this, path_handler,
                      AmsState::instance().get_subjects_lifetime());
+    // A lane the unit moves on its own streams on the path, with no operation running.
+    path_lane_motion_observer_ =
+        observe<int>(AmsState::instance().get_path_lane_motion_subject(), this, path_handler,
+                     AmsState::instance().get_subjects_lifetime());
+    // A bowden move advances its tip within one path segment.
+    path_bowden_progress_observer_ =
+        observe<int>(AmsState::instance().get_path_bowden_progress_subject(), this, path_handler,
+                     AmsState::instance().get_subjects_lifetime());
+#if HELIX_HAS_PATH_SENSORS
+    // The path's sensors clamp the drawn tip and mark their bands.
+    path_sensors_observer_ =
+        observe<int>(AmsState::instance().get_path_sensors_version_subject(), this, path_handler,
+                     AmsState::instance().get_subjects_lifetime());
+#endif
 
-    // The path canvas's buffer box follows the buffer reading while the panel is open.
+    // The path canvas's buffer control follows the buffer reading while the panel is open.
     auto& ams_state = AmsState::instance();
     buffer_present_observer_ = observe<int>(ams_state.get_buffer_present_subject(), this,
                                             path_handler, ams_state.get_subjects_lifetime());
@@ -343,28 +375,13 @@ void AmsPanel::init_subjects() {
     buffer_gauge_observer_ = observe<int>(ams_state.get_buffer_gauge_subject(), this, path_handler,
                                           ams_state.get_subjects_lifetime());
 
-    // Backend count observer for multi-backend selector
-    backend_count_observer_ = observe<int>(
-        AmsState::instance().get_backend_count_subject(), this,
-        [](AmsPanel* self, int /*count*/) {
-            if (!self->backend_rebuild_pending_) {
-                self->backend_rebuild_pending_ = true;
-                self->object_lifetime_.defer("AmsPanel::rebuild_backend_selector", [self]() {
-                    self->backend_rebuild_pending_ = false;
-                    self->rebuild_backend_selector();
-                });
-            }
-        },
-        AmsState::instance().get_subjects_lifetime());
-
     // Observe external spool color changes to reactively update bypass in path canvas.
     // NOTE: set_external_spool_info() calls lv_subject_set_int() directly (not via
-    // ui_queue_update) which is safe because all current callers are on the LVGL thread.
-    // If callers from background threads are added, those must use ui_queue_update().
+    // queue_update) which is safe because all current callers are on the LVGL thread.
+    // If callers from background threads are added, those must use queue_update().
     external_spool_observer_ = observe<int>(
         AmsState::instance().get_external_spool_color_subject(), this,
         [](AmsPanel* self, int /*color_int*/) {
-            // Update path canvas bypass indicator
             if (self->path_canvas_) {
                 // Use full spool info check (not just color != 0) to handle black spools correctly
                 auto ext_spool = AmsState::instance().get_external_spool_info();
@@ -389,19 +406,58 @@ void AmsPanel::init_subjects() {
     // after the panel is built.
     supports_bypass_observer_ = observe<int>(
         AmsState::instance().get_supports_bypass_subject(), this,
-        [](AmsPanel* self, int /*supported*/) { self->update_bypass_spool_from_state(); },
+        [](AmsPanel* self, int /*supported*/) { self->sync_bypass_path(); },
         AmsState::instance().get_subjects_lifetime());
 
     // The ring marks the node the printer is actually feeding from. Engaging
     // bypass touches no slot, so nothing else on this panel refreshes for it.
     bypass_active_observer_ = observe<int>(
         AmsState::instance().get_bypass_active_subject(), this,
-        [](AmsPanel* self, int /*active*/) { self->update_bypass_spool_from_state(); },
+        [](AmsPanel* self, int /*active*/) { self->sync_bypass_path(); },
+        AmsState::instance().get_subjects_lifetime());
+
+    // Under bypass the slot stays -2 while the toolhead sensor fills or empties.
+    filament_loaded_observer_ = observe<int>(
+        AmsState::instance().get_filament_loaded_subject(), this,
+        [](AmsPanel* self, int /*loaded*/) {
+            if (!self->open_ || !self->subjects_initialized_ || !self->panel_)
+                return;
+            self->update_current_slot_highlight(
+                lv_subject_get_int(AmsState::instance().get_current_slot_subject()));
+        },
+        AmsState::instance().get_subjects_lifetime());
+
+    // On a virtual bypass the setting alone decides whether the node is on the path, and the
+    // Device Operations toggle changes nothing the backend publishes.
+    always_show_bypass_observer_ = observe<int>(
+        SettingsManager::instance().subject_ams_always_show_bypass_spool(), this,
+        [](AmsPanel* self, int /*shown*/) { self->sync_bypass_path(); },
+        SettingsManager::instance().get_subjects_lifetime());
+
+    // ams_panel.xml hides the line for kinds Hidden and On (hide_when_healthy); the path stands
+    // over it, so it showing or hiding lays the unit and its path out again.
+    endless_status_observer_ = observe<int>(
+        AmsState::instance().get_endless_state_subject(), this,
+        [](AmsPanel* self, int kind) {
+            const int shown =
+                kind != static_cast<int>(helix::printer::EndlessSpoolStatusKind::Hidden) &&
+                kind != static_cast<int>(helix::printer::EndlessSpoolStatusKind::On);
+            const bool changed =
+                self->endless_status_shown_ >= 0 && shown != self->endless_status_shown_;
+            self->endless_status_shown_ = shown;
+            if (!changed || !self->open_ || !self->panel_ || self->slot_creation_pending_)
+                return;
+            self->slot_creation_pending_ = true;
+            self->object_lifetime_.defer("AmsPanel::endless_status_relayout", [self]() {
+                self->slot_creation_pending_ = false;
+                if (self->open_ && self->current_slot_count_ > 0)
+                    self->create_slots(self->current_slot_count_);
+            });
+        },
         AmsState::instance().get_subjects_lifetime());
 
     // UI module subjects are now encapsulated in their respective classes:
     // - helix::ui::AmsEditOverlay
-    // - helix::ui::AmsColorPicker
 
     subjects_initialized_ = true;
     spdlog::debug("[{}] Subjects initialized via AmsState + observers registered", get_name());
@@ -447,6 +503,8 @@ void AmsPanel::apply_action(int action_int, int prev_action) {
     if (path_canvas_) {
         bool heating = (action == AmsAction::HEATING);
         ui_filament_path_canvas_set_heat_active(path_canvas_, heating);
+        // An operation can end with no segment change to repaint the path.
+        ui_filament_path_canvas_set_action(path_canvas_, action_int);
     }
 
     // Error modal (panel-specific)
@@ -479,6 +537,11 @@ void AmsPanel::on_activate() {
     spdlog::debug("[{}] Activated - syncing from backend", get_name());
     const bool opening = !open_;
     open_ = true;
+    if (opening) {
+        const auto info = AmsState::instance().system_info();
+        opened_single_unit_ = info && !info->is_multi_unit();
+        overview_handoff_queued_ = false;
+    }
     if (!sidebar_) {
         sidebar_ = helix::ui::AmsOperationSidebar::attach(printer_state_, panel_);
     }
@@ -487,7 +550,9 @@ void AmsPanel::on_activate() {
     AmsState::instance().sync_from_backend();
 
     int slot_count = lv_subject_get_int(AmsState::instance().get_slot_count_subject());
-    if (slot_count != current_slot_count_) {
+    const auto activated_info = AmsState::instance().system_info();
+    if (slot_count != current_slot_count_ ||
+        (activated_info && current_slot_count_ > 0 && drawings_changed(*activated_info))) {
         create_slots(slot_count);
     }
 
@@ -553,6 +618,11 @@ void AmsPanel::sync_spoolman_active_spool() {
     }
 }
 
+bool AmsPanel::rebuild_safe() const {
+    return !helix::nav::is_open(panel_) && !(context_menu_ && context_menu_->is_visible()) &&
+           !(selector_menu_ && selector_menu_->is_visible());
+}
+
 void AmsPanel::on_deactivating(DeactivateReason) {
     if (holds_poll_ref_) {
         SpoolmanManager::instance().stop_spoolman_polling();
@@ -567,20 +637,38 @@ void AmsPanel::on_deactivating(DeactivateReason) {
     spdlog::debug("[{}] Deactivated", get_name());
 }
 
+helix::MemoryInfo (*AmsPanel::memory_info_source_)() = helix::get_system_memory_info;
+
+bool AmsPanel::keeps_closed_trees() {
+    return memory_info_source_().keeps_closed_ui_trees();
+}
+
 void AmsPanel::run_close() {
     if (auto* p = get_existing_ams_panel()) {
         p->on_closed();
     }
+    helix::ui::release_closed_ams_trees();
+}
+
+void AmsPanel::hand_off_if_multi_unit(const helix::AmsSystemInfo& info) {
+    if (!opened_single_unit_ || overview_handoff_queued_ || !info.is_multi_unit())
+        return;
+    overview_handoff_queued_ = true;
+    spdlog::info("[{}] Backend now reports {} units - handing over to the overview", get_name(),
+                 info.unit_count());
+    helix::ui::hand_ams_panel_to_overview(panel_);
 }
 
 void AmsPanel::on_closed() {
     // A close callback can run after a reopen has already pushed the panel again.
     // Its own callback was consumed by that run, so arm the next close again.
-    if (panel_ && (helix::nav::is_in_stack(panel_) || helix::nav::is_push_pending(panel_))) {
+    if (helix::nav::is_open(panel_)) {
         helix::nav::on_close(panel_, &AmsPanel::run_close);
         return;
     }
     open_ = false;
+    // The tree left the navigation stack: a side band waiting for it may take it.
+    helix::ui::SideBand::notify_released(helix::ui::SideBandContent::Ams);
     // What only an open panel runs: the sidebar's operation handlers and stall
     // watchdog, the error and context menus, and the path canvas buffer.
     sidebar_.reset();
@@ -593,11 +681,8 @@ void AmsPanel::on_closed() {
 }
 
 bool AmsPanel::rebuild() {
-    if (!panel_ || helix::nav::is_showing(panel_)) {
-        return false;
-    }
-    destroy_ams_panel_ui();
-    return true;
+    // A queued open the teardown's drain runs shows the tree again: it stays.
+    return panel_ && helix::ui::drop_hidden_ams_panel_ui();
 }
 
 void AmsPanel::on_path_canvas_size_changed(lv_event_t* e) {
@@ -605,9 +690,25 @@ void AmsPanel::on_path_canvas_size_changed(lv_event_t* e) {
         self->update_bypass_spool_position();
 }
 
+void AmsPanel::on_lane_row_scrolled(lv_event_t* e) {
+    auto* self = static_cast<AmsPanel*>(lv_event_get_user_data(e));
+    if (!self || !self->panel_ || !self->lane_row_)
+        return;
+    if (self->path_canvas_)
+        ui_filament_path_canvas_refresh(self->path_canvas_);
+    self->update_bypass_spool_position();
+    // A row that scrolls starts at the left (no centering offset), so the arrows shift by the
+    // scroll alone; reading the layout again here would re-enter LVGL's layout every step.
+    lv_obj_t* row = self->lane_row_;
+    if (self->endless_arrows_ && lv_obj_get_scroll_left(row) + lv_obj_get_scroll_right(row) > 0)
+        ui_endless_spool_arrows_set_slot_offset(self->endless_arrows_, -lv_obj_get_scroll_x(row));
+}
+
 void AmsPanel::detach_path_canvas_hooks() {
     // The canvas can outlive this panel; its callback must not.
     helix::ui::remove_event_cb_if_alive(path_canvas_, on_path_canvas_size_changed, this);
+    // The row may already be deleted with the panel's tree: the handle reads null then.
+    helix::ui::remove_event_cb_if_alive(lane_row_, on_lane_row_scrolled, this);
 }
 
 AmsPanel::~AmsPanel() {
@@ -631,6 +732,7 @@ void AmsPanel::clear_panel_reference() {
     panel_ = nullptr;
     parent_screen_ = nullptr;
     slot_grid_ = nullptr;
+    lane_row_ = nullptr;
     detail_widgets_ = AmsDetailWidgets{};
     path_canvas_ = nullptr;
     bypass_widgets_ = {};
@@ -649,6 +751,11 @@ void AmsPanel::clear_panel_reference() {
     slot_count_observer_.reset();
     path_segment_observer_.reset();
     path_topology_observer_.reset();
+    path_lane_motion_observer_.reset();
+    path_bowden_progress_observer_.reset();
+#if HELIX_HAS_PATH_SENSORS
+    path_sensors_observer_.reset();
+#endif
     buffer_present_observer_.reset();
     buffer_slider_observer_.reset();
     buffer_bias_observer_.reset();
@@ -656,7 +763,6 @@ void AmsPanel::clear_panel_reference() {
     buffer_gauge_observer_.reset();
     slot_path_observers_.clear();
     print_state_observer_.reset();
-    backend_count_observer_.reset();
     external_spool_observer_.reset();
 
     // Re-arm the edge sentinels: a rebuilt panel has observed nothing yet.
@@ -666,107 +772,7 @@ void AmsPanel::clear_panel_reference() {
     spdlog::debug("[AMS Panel] Cleared all widget references");
 }
 
-// ============================================================================
 // Setup Helpers
-// ============================================================================
-
-void AmsPanel::rebuild_backend_selector() {
-    if (!panel_) {
-        return;
-    }
-
-    lv_obj_t* row = helix::ui::find_required(panel_, "backend_selector_row", get_name());
-    if (!row) {
-        return;
-    }
-
-    auto& ams = AmsState::instance();
-    int count = ams.backend_count();
-
-    // The row hides itself below two backends (backend_count in ams_panel.xml).
-    if (count <= 1) {
-        return;
-    }
-
-    // Clear existing children. rebuild_backend_selector runs from
-    // backend_count_observer_ via object_lifetime_.defer (UpdateQueue batch). [L081]
-    helix::ui::safe_clean_children(row);
-
-    for (int i = 0; i < count; ++i) {
-        auto* backend = ams.get_backend(i);
-        if (!backend) {
-            continue;
-        }
-
-        std::string label = ams_type_to_string(backend->get_type());
-
-        // Create a button-like segment for each backend
-        lv_obj_t* btn = lv_obj_create(row);
-        lv_obj_set_size(btn, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-        int32_t btn_pad_hor = theme_manager_get_spacing("space_md");
-        lv_obj_set_style_pad_all(btn, theme_manager_get_spacing("space_sm"), 0);
-        lv_obj_set_style_pad_left(btn, btn_pad_hor, 0);
-        lv_obj_set_style_pad_right(btn, btn_pad_hor, 0);
-        lv_obj_set_style_radius(btn, 8, 0);
-        lv_obj_set_style_bg_opa(btn, LV_OPA_COVER, 0);
-
-        if (i == active_backend_idx_) {
-            lv_obj_set_style_bg_color(btn, theme_manager_get_color("primary"), 0);
-        } else {
-            lv_obj_set_style_bg_color(btn, theme_manager_get_color("elevated_bg"), 0);
-        }
-
-        lv_obj_t* lbl = lv_label_create(btn);
-        lv_label_set_text(lbl, label.c_str());
-        lv_obj_set_style_text_color(lbl, lv_color_white(), 0);
-        lv_obj_set_style_text_font(lbl, theme_manager_get_font("font_small"), 0);
-
-        // Store index in user_data for click handler (dynamic buttons are a documented exception)
-        lv_obj_set_user_data(btn, reinterpret_cast<void*>(static_cast<intptr_t>(i)));
-        lv_obj_add_event_cb(
-            btn,
-            [](lv_event_t* e) {
-                auto* btn_obj = static_cast<lv_obj_t*>(lv_event_get_target(e));
-                int idx =
-                    static_cast<int>(reinterpret_cast<intptr_t>(lv_obj_get_user_data(btn_obj)));
-                auto* self = static_cast<AmsPanel*>(lv_event_get_user_data(e));
-                if (self) {
-                    self->on_backend_segment_selected(idx);
-                }
-            },
-            LV_EVENT_CLICKED, this);
-    }
-
-    spdlog::debug("[AmsPanel] Backend selector rebuilt with {} segments (active={})", count,
-                  active_backend_idx_);
-}
-
-void AmsPanel::on_backend_segment_selected(int index) {
-    if (index == active_backend_idx_) {
-        return;
-    }
-
-    active_backend_idx_ = index;
-    AmsState::instance().set_active_backend(index);
-
-    // Rebuild selector to update visual highlight
-    rebuild_backend_selector();
-
-    // Sync the selected backend and recreate slots
-    AmsState::instance().sync_backend(index);
-
-    auto* backend = AmsState::instance().get_backend(index);
-    if (backend) {
-        auto info = backend->get_system_info();
-        create_slots(info.total_slots);
-
-        // Update path visualization for this backend
-        update_path_canvas_from_backend();
-    }
-
-    spdlog::info("[AmsPanel] Switched to backend {} ({})", index,
-                 backend ? ams_type_to_string(backend->get_type()) : "null");
-}
 
 void AmsPanel::setup_slots() {
     lv_obj_t* unit_detail = helix::ui::find_required(panel_, "unit_detail", get_name());
@@ -776,9 +782,17 @@ void AmsPanel::setup_slots() {
 
     detail_widgets_ = ams_detail_find_widgets(unit_detail);
     slot_grid_ = detail_widgets_.slot_grid; // Keep for path canvas sync
+    lane_row_ = slot_grid_ ? lv_obj_get_parent(slot_grid_) : nullptr;
+    // DECLARATIVE_OK: LV_EVENT_SCROLL has no declarative equivalent; the path follows the lanes
+    if (lane_row_)
+        lv_obj_add_event_cb(lane_row_, on_lane_row_scrolled, LV_EVENT_SCROLL, this);
 
     spdlog::debug("[{}] setup_slots: widgets resolved, slot creation deferred to on_activate()",
                   get_name());
+}
+
+bool AmsPanel::drawings_changed(const AmsSystemInfo& info) const {
+    return helix::ui::unit_art_effective_picks(info) != laid_out_drawings_;
 }
 
 void AmsPanel::create_slots(int count) {
@@ -790,7 +804,8 @@ void AmsPanel::create_slots(int count) {
     // Show the environment chip for this unit; update_tray places it on the lid.
     ams_detail_pre_show_env_indicator(detail_widgets_, kAllUnits);
 
-    // Create new slots
+    if (const auto info = AmsState::instance().system_info())
+        laid_out_drawings_ = helix::ui::unit_art_effective_picks(*info);
     auto result = ams_detail_create_slots(detail_widgets_, slot_widgets_, kMaxVisibleSlots,
                                           kAllUnits, on_slot_clicked, this);
 
@@ -802,7 +817,6 @@ void AmsPanel::create_slots(int count) {
     // Move badges to overlay layer (in front of tray)
     ams_detail_update_badges(detail_widgets_, slot_widgets_, result.slot_count, result.layout);
 
-    // Update path canvas sizing
     if (path_canvas_) {
         ui_filament_path_canvas_set_slot_overlap(path_canvas_, result.layout.overlap);
         ui_filament_path_canvas_set_slot_width(path_canvas_, result.layout.slot_width);
@@ -811,12 +825,15 @@ void AmsPanel::create_slots(int count) {
     spdlog::info("[{}] Created {} slot widgets via shared helpers", get_name(), result.slot_count);
 
     // Wire per-slot LIVE path observers so pushing/pulling filament redraws the
-    // path in real time (Task 1). Re-built here because the slot count is known.
+    // path in real time. Built here because the slot count is known.
     setup_slot_path_observers(result.slot_count);
 
-    // Update tray
-    ams_detail_update_tray(detail_widgets_, slot_widgets_, result.slot_count, kAllUnits);
-    helix::ui::ams_detail_sync_lane_entry(path_canvas_, slot_grid_);
+    helix::ui::ams_detail_lay_out_unit(detail_widgets_, slot_widgets_, result.slot_count, kAllUnits,
+                                       path_canvas_, relayout_passes_,
+                                       [this, count] { create_slots(count); });
+    // The path may have moved under its unit without changing size: the bypass spool stands
+    // on its merge line wherever that now is.
+    update_bypass_spool_position();
 }
 
 void AmsPanel::setup_slot_path_observers(int slot_count) {
@@ -862,8 +879,6 @@ void AmsPanel::setup_slot_path_observers(int slot_count) {
                   slot_path_observers_.size(), slot_offset);
 }
 
-// on_slot_count_changed migrated to lambda in init_subjects()
-
 void AmsPanel::setup_path_canvas() {
     path_canvas_ = helix::ui::find_required(panel_, "path_canvas", get_name());
     if (!path_canvas_) {
@@ -882,15 +897,35 @@ void AmsPanel::setup_path_canvas() {
     // Set bypass spool click callback (opens edit modal for external spool)
     ui_filament_path_canvas_set_bypass_callback(path_canvas_, on_bypass_spool_clicked, this);
     ui_filament_path_canvas_set_buffer_callback(path_canvas_, on_buffer_clicked, this);
+#if HELIX_HAS_PATH_SENSORS
+    // The "!" beside a sensor that contradicts the path opens the readout.
+    helix::ui::filament_path_canvas_set_sensor_mark_callback(path_canvas_, on_sensor_mark_clicked,
+                                                             this);
+#endif
 
     // Configure from backend using shared helper
-    ams_detail_setup_path_canvas(path_canvas_, slot_grid_, kAllUnits);
+    relayout_if_capped(ams_detail_setup_path_canvas(path_canvas_, slot_grid_, kAllUnits));
 
     spdlog::debug("[{}] Path canvas setup complete", get_name());
 }
 
 void AmsPanel::update_path_canvas_from_backend() {
-    ams_detail_setup_path_canvas(path_canvas_, slot_grid_, kAllUnits);
+    relayout_if_capped(ams_detail_setup_path_canvas(path_canvas_, slot_grid_, kAllUnits));
+}
+
+void AmsPanel::relayout_if_capped(bool capped) {
+    // The path is set up from observers of the slots themselves, so the slots are made again
+    // only after the callback returns.
+    if (!capped || relayout_pending_)
+        return;
+    relayout_pending_ = true;
+    object_lifetime_.defer("AmsPanel::relayout_if_capped", [this]() {
+        relayout_pending_ = false;
+        if (!panel_)
+            return;
+        create_slots(current_slot_count_);
+        update_path_canvas_from_backend();
+    });
 }
 
 void AmsPanel::setup_bypass_spool() {
@@ -937,20 +972,19 @@ void AmsPanel::setup_bypass_spool() {
     update_bypass_spool_position();
 }
 
+void AmsPanel::sync_bypass_path() {
+    if (!path_canvas_)
+        return;
+    // The path lays the bypass out (or stops keeping its room) first, so the spool is placed
+    // on the merge line the path now draws.
+    update_path_canvas_from_backend();
+    update_bypass_spool_from_state();
+}
+
 void AmsPanel::update_bypass_spool_position() {
     if (!bypass_widgets_.valid() || !path_canvas_)
         return;
-
-    int32_t abs_cx = 0;
-    int32_t abs_cy = 0;
-    if (!ui_filament_path_canvas_get_bypass_merge_pos(path_canvas_, &abs_cx, &abs_cy)) {
-        return;
-    }
-    lv_obj_t* parent = lv_obj_get_parent(bypass_widgets_.box);
-    lv_area_t parent_abs;
-    lv_obj_get_content_coords(parent, &parent_abs);
-    helix::ui::bypass_spool_set_position(bypass_widgets_, abs_cx - parent_abs.x1,
-                                         abs_cy - parent_abs.y1);
+    helix::ui::ams_detail_place_bypass_spool(path_canvas_, bypass_widgets_);
 }
 
 void AmsPanel::update_bypass_spool_from_state() {
@@ -961,12 +995,8 @@ void AmsPanel::update_bypass_spool_from_state() {
     const bool node_visible =
         helix::ui::bypass_node_visible_for(AmsState::instance().get_backend());
     helix::ui::bypass_spool_sync_from_state(bypass_widgets_, node_visible);
-    if (!node_visible) {
-        return;
-    }
-
-    // Reposition because the material label visibility may have changed,
-    // which affects the layout above the spool box.
+    // Placed again whether shown or not: the material label's visibility moves what stands
+    // above the card, and a hidden spool gives the canvas back its default spot.
     update_bypass_spool_position();
 }
 
@@ -1015,7 +1045,6 @@ void AmsPanel::update_endless_arrows_from_backend() {
     spdlog::trace("[{}] Endless spool relation has {} group(s) over {} slots", get_name(),
                   config.groups.size(), slot_count);
 
-    // Get slot width and overlap from current layout
     int32_t slot_width = kDefaultSlotWidth;
     int32_t overlap = 0;
     int32_t offset = 0;
@@ -1027,11 +1056,11 @@ void AmsPanel::update_endless_arrows_from_backend() {
             auto layout = helix::ui::ams_detail_slot_layout(available_width, slot_count);
             slot_width = layout.slot_width > 0 ? layout.slot_width : kDefaultSlotWidth;
             overlap = layout.overlap;
-            offset = layout.centering_offset;
+            // A row that scrolls starts at the left, where its scroll leaves it.
+            offset = layout.centering_offset - lv_obj_get_scroll_x(slot_area);
         }
     }
 
-    // Update canvas
     ui_endless_spool_arrows_set_slot_count(endless_arrows_, slot_count);
     ui_endless_spool_arrows_set_slot_width(endless_arrows_, slot_width);
     ui_endless_spool_arrows_set_slot_overlap(endless_arrows_, overlap);
@@ -1044,9 +1073,7 @@ void AmsPanel::update_endless_arrows_from_backend() {
 
 // Step progress, start_operation, preheat methods moved to AmsOperationSidebar
 
-// ============================================================================
 // Public API
-// ============================================================================
 
 void AmsPanel::refresh_slots() {
     if (!panel_ || !subjects_initialized_) {
@@ -1063,7 +1090,7 @@ void AmsPanel::refresh_slots() {
     int current_slot = lv_subject_get_int(AmsState::instance().get_current_slot_subject());
     update_current_slot_highlight(current_slot);
 
-    // P2 (#1045): a per-slot status change (e.g. idle-lane unload) must also
+    // A per-slot status change (e.g. idle-lane unload, #1045) must also
     // re-read the backend's per-slot filament segments so a now-empty lane's
     // stale lane→hub tube is cleared. update_path_canvas_from_backend() reads
     // get_slot_filament_segment() live and repaints the canvas. It internally
@@ -1071,12 +1098,11 @@ void AmsPanel::refresh_slots() {
     // early when canvas/backend is null) and never writes slot subjects, so it
     // can't recurse back into a slots_version bump.
     if (backend && info)
-        ams_detail_setup_path_canvas(path_canvas_, slot_grid_, kAllUnits, backend, *info);
+        relayout_if_capped(
+            ams_detail_setup_path_canvas(path_canvas_, slot_grid_, kAllUnits, backend, *info));
 }
 
-// ============================================================================
 // UI Update Handlers
-// ============================================================================
 
 void AmsPanel::update_slot_colors() {
     int slot_count = lv_subject_get_int(AmsState::instance().get_slot_count_subject());
@@ -1087,19 +1113,16 @@ void AmsPanel::update_slot_colors() {
         }
 
         if (i >= slot_count) {
-            // Hide slots beyond configured count
             lv_obj_set_hidden(slot_widgets_[i], true);
             continue;
         }
 
         lv_obj_set_hidden(slot_widgets_[i], false);
 
-        // Material and fill are no longer pushed here: the ams_slot widget
-        // observes its own per-slot subjects (AmsState::get_slot_material_subject
-        // / get_slot_fill_subject), written by sync_from_backend. Observing in
-        // the widget means every panel that hosts an ams_slot stays reactive —
-        // the AmsOverviewPanel "100% full" fill bug (structural) and the #1065
-        // "material stuck, color updates" bug are both fixed at the widget, so no
+        // Material and fill are not pushed here: the ams_slot widget observes its
+        // own per-slot subjects (AmsState::get_slot_material_subject /
+        // get_slot_fill_subject), written by sync_from_backend. Observing in the
+        // widget keeps every panel that hosts an ams_slot reactive (#1065), so no
         // container re-reads them imperatively. Only non-subject state (tool
         // badge, error indicator) is refreshed from the backend here.
         ui_ams_slot_refresh(slot_widgets_[i]);
@@ -1113,16 +1136,15 @@ void AmsPanel::update_current_slot_highlight(int slot_index) {
 
     // Update bypass-related state for path canvas visualization
     AmsBackend* backend = AmsState::instance().get_backend();
-    bool bypass_active = (slot_index == -2 && backend && backend->is_bypass_active());
+    const bool bypass_active = slot_index == -2 && backend && backend->is_bypass_active() &&
+                               helix::ui::bypass_filament_at_toolhead(backend->get_system_info());
 
     if (path_canvas_) {
         ui_filament_path_canvas_set_bypass_active(path_canvas_, bypass_active);
     }
 }
 
-// ============================================================================
 // Event Callbacks
-// ============================================================================
 
 void AmsPanel::on_bypass_spool_clicked(void* user_data) {
     auto* self = static_cast<AmsPanel*>(user_data);
@@ -1143,6 +1165,15 @@ void AmsPanel::on_buffer_clicked(void* user_data) {
         self->handle_buffer_click();
     }
 }
+
+#if HELIX_HAS_PATH_SENSORS
+void AmsPanel::on_sensor_mark_clicked(void* user_data) {
+    auto* self = static_cast<AmsPanel*>(user_data);
+    if (self && self->parent_screen_) {
+        helix::ui::get_ams_path_sensors_overlay().show(self->parent_screen_);
+    }
+}
+#endif
 
 void AmsPanel::handle_buffer_click() {
     if (!AmsState::instance().get_backend())
@@ -1189,6 +1220,15 @@ void AmsPanel::on_path_slot_clicked(int slot_index, void* user_data) {
 void AmsPanel::on_path_toolhead_clicked(int slot_index, void* user_data) {
     auto* self = static_cast<AmsPanel*>(user_data);
     if (!self) {
+        return;
+    }
+
+    // A head showing filament no lane owns asks what it is, the prompt AmsState
+    // raises on its own for that state.
+    if (slot_index < 0) {
+        if (AmsState::instance().unclaimed_toolhead_now()) {
+            helix::ui::UnclaimedToolheadModal::offer();
+        }
         return;
     }
 
@@ -1247,16 +1287,9 @@ void AmsPanel::on_slot_clicked(lv_event_t* e) {
     LVGL_SAFE_EVENT_CB_END();
 }
 
-// ============================================================================
-// Observer Callbacks
-// ============================================================================
+// Observer Callbacks live as lambdas in init_subjects().
 
-// on_slots_version_changed, on_action_changed, on_current_slot_changed, on_path_state_changed
-// all migrated to lambdas in init_subjects()
-
-// ============================================================================
 // Action Handlers
-// ============================================================================
 
 void AmsPanel::handle_slot_tap(int slot_index) {
     spdlog::info("[{}] Slot {} tapped", get_name(), slot_index);
@@ -1269,15 +1302,12 @@ void AmsPanel::handle_slot_tap(int slot_index) {
         return;
     }
 
-    // Show context menu near the tapped slot
     if (slot_index >= 0 && slot_index < kMaxVisibleSlots && slot_widgets_[slot_index]) {
         show_context_menu(slot_index, slot_widgets_[slot_index]);
     }
 }
 
-// ============================================================================
 // Context Menu Management (delegates to helix::ui::open_slot_context_menu)
-// ============================================================================
 
 void AmsPanel::show_context_menu(int slot_index, lv_obj_t* near_widget,
                                  std::optional<lv_point_t> tap) {
@@ -1322,7 +1352,6 @@ void AmsPanel::show_loading_error_modal() {
         error_modal_ = std::make_unique<helix::ui::AmsLoadingErrorModal>();
     }
 
-    // Get error details from backend
     AmsSystemInfo info = backend->get_system_info();
     // A fixed phrase is stored as its catalog key; firmware text passes through.
     std::string error_message = lv_tr(info.operation_detail.c_str());
@@ -1456,9 +1485,7 @@ void AmsPanel::dismiss_error_modal_silently(const char* reason) {
     error_modal_->dismiss_silently();
 }
 
-// ============================================================================
 // Global Instance
-// ============================================================================
 
 static helix::ui::WidgetRef s_ams_panel_obj;
 // Theme generation the cached tree was built under; its widgets keep the
@@ -1474,27 +1501,59 @@ static int s_ams_panel_theme_gen = 0;
 //   2. clear_panel_reference() as the before-delete hook — it destroys the
 //      sidebar/context-menu/modal sub-objects that own widgets in this
 //      subtree, so it must run while the tree is still attached.
-void destroy_ams_panel_ui() {
-    helix::ui::teardown_overlay_ui(s_ams_panel_obj, "AmsPanel",
-                                   helix::ui::TeardownDelete::DetachSubtree, nullptr,
-                                   helix::ui::TeardownHooks::before([]() {
-                                       if (auto* panel = helix::lazy_global_if_exists<AmsPanel>()) {
-                                           panel->clear_panel_reference();
-                                       }
-                                   }));
+namespace {
+bool teardown_ams_panel_ui(std::function<bool()> keep_after_drain);
+} // namespace
+
+void helix::ui::destroy_ams_panel_ui() {
+    teardown_ams_panel_ui(nullptr);
+}
+
+namespace {
+
+// With @p keep_after_drain, a tree it keeps stays as it was, released to no one.
+bool teardown_ams_panel_ui(std::function<bool()> keep_after_drain) {
+    auto hooks = helix::ui::TeardownHooks::before([]() {
+        if (auto* panel = helix::lazy_global_if_exists<AmsPanel>()) {
+            panel->clear_panel_reference();
+        }
+    });
+    const bool conditional = static_cast<bool>(keep_after_drain);
+    hooks.keep_after_drain = std::move(keep_after_drain);
+    const bool deleted = helix::ui::teardown_overlay_ui(s_ams_panel_obj, "AmsPanel",
+                                                        helix::ui::TeardownDelete::DetachSubtree,
+                                                        nullptr, std::move(hooks));
+    if (conditional && !deleted) {
+        return false;
+    }
+
+    helix::ui::SideBand::notify_released(helix::ui::SideBandContent::Ams);
 
     // Note: Widget registrations remain (LVGL doesn't support unregistration)
     // Note: the AmsPanel instance stays for state preservation
+    return deleted;
+}
+
+} // namespace
+
+bool helix::ui::drop_hidden_ams_panel_ui(const std::function<bool()>& also_keep) {
+    auto keep = [also_keep]() {
+        return helix::nav::is_showing(s_ams_panel_obj) || (also_keep && also_keep());
+    };
+    if (!s_ams_panel_obj || keep()) {
+        return false;
+    }
+    return teardown_ams_panel_ui(keep);
 }
 
 AmsPanel& get_global_ams_panel() {
     AmsPanel& panel = helix::lazy_global_with_teardown<AmsPanel>(
-        "AmsPanel", destroy_ams_panel_ui, get_printer_state(), get_moonraker_api());
+        "AmsPanel", helix::ui::destroy_ams_panel_ui, get_printer_state(), get_moonraker_api());
 
     const int theme_gen = lv_subject_get_int(theme_manager_get_changed_subject());
     if (s_ams_panel_obj && s_ams_panel_theme_gen != theme_gen &&
         !helix::nav::is_showing(s_ams_panel_obj)) {
-        destroy_ams_panel_ui();
+        helix::ui::destroy_ams_panel_ui();
     }
 
     // Lazy create the panel UI if not yet created
@@ -1506,7 +1565,6 @@ AmsPanel& get_global_ams_panel() {
         // Initialize AmsState subjects BEFORE XML creation so bindings work
         AmsState::instance().init_subjects(true);
 
-        // Create the panel on the active screen
         lv_obj_t* screen = lv_screen_active();
         s_ams_panel_obj = helix::ui::create_xml_hidden(screen, "ams_panel");
 
@@ -1520,8 +1578,9 @@ AmsPanel& get_global_ams_panel() {
             panel.setup(s_ams_panel_obj, screen);
             lv_obj_set_hidden(s_ams_panel_obj, true); // Hidden by default
 
-            // Kept alive between opens: building it is most of an open's cost on
-            // slow hardware. Closing runs AmsPanel::on_closed(); memory pressure, a
+            // Kept alive between opens where keeps_closed_trees() holds: building
+            // it is most of an open's cost on slow hardware. Closing runs
+            // AmsPanel::on_closed(); a close on a smaller board, memory pressure, a
             // theme change, a hot reload, a printer switch and the unit-count flip
             // drop the tree. open_ams_detail_panel() registers the overlay and its
             // close callback on every open.

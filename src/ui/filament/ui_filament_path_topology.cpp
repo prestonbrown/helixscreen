@@ -28,6 +28,7 @@
 #include "ui_filament_path_plan.h"
 
 #include "baked_art.h"
+#include "helix/ui/text_metrics.h"
 #include "helix_psram_attr.h"
 
 #include <spdlog/spdlog.h>
@@ -42,9 +43,7 @@
 
 namespace helix::ui::fpath {
 
-// ============================================================================
 // Shared per-draw derivations
-// ============================================================================
 
 BaseGeometry compute_base_geometry(lv_obj_t* obj, const FilamentPathData* data) {
     BaseGeometry g;
@@ -55,10 +54,22 @@ BaseGeometry compute_base_geometry(lv_obj_t* obj, const FilamentPathData* data) 
     g.width = lv_area_get_width(&obj_coords);
     g.height = lv_area_get_height(&obj_coords);
     g.slot_count = data->slot_count;
+    // A row of lanes wider than its container scrolls sideways in it: the path is laid out as
+    // wide as the row, past the canvas by what the row has out of view on each side, and the
+    // canvas shows the part under the lanes in view.
+    const RowOverflow over = data->slot_grid ? lane_row_overflow(data->slot_grid) : RowOverflow{};
+    g.x_off -= over.before;
+    g.width += over.before + over.after;
 
     int count = LV_MIN(g.slot_count, FilamentPathData::kMaxSlots);
     for (int i = 0; i < count; i++) {
         g.slot_x[i] = g.x_off + get_slot_x(data, i, g.x_off);
+    }
+    if (over.before + over.after > 0) {
+        for (int i = 1; i < count; i++) {
+            const int32_t gap = LV_ABS(g.slot_x[i] - g.slot_x[i - 1]);
+            g.scroll_pitch = g.scroll_pitch > 0 ? LV_MIN(g.scroll_pitch, gap) : gap;
+        }
     }
     if (data->slot_grid && data->lane_entry_offset != INT32_MIN) {
         lv_area_t grid;
@@ -68,11 +79,8 @@ BaseGeometry compute_base_geometry(lv_obj_t* obj, const FilamentPathData* data) 
 
     // Center X: prefer midpoint of slot bounds so hub/selector/nozzle stay
     // aligned with the spool grid even when the grid is narrower than the
-    // canvas (e.g. environment indicator present). A fixed hub stands on the
-    // widget's own center line instead, which no unit's box or chip can move.
-    if (data->fixed_hub_lanes > 0) {
-        g.center_x = g.x_off + g.width / 2;
-    } else if (g.slot_count >= 2) {
+    // canvas (e.g. environment indicator present).
+    if (g.slot_count >= 2) {
         g.center_x = (g.slot_x[0] + g.slot_x[g.slot_count - 1]) / 2;
     } else if (g.slot_count == 1) {
         g.center_x = g.slot_x[0];
@@ -108,6 +116,13 @@ SlotRenderStates compute_slot_render_states(const FilamentPathData* data) {
         }
 
         s.has_error = data->slot_has_error[i];
+#if HELIX_HAS_PATH_SENSORS
+        if (i == data->sensor_marks.slot) {
+            s.sensors_disabled = data->sensor_marks.disabled;
+            s.sensor_conflict = data->sensor_marks.conflict;
+            s.sensor_homing = data->sensor_marks.homing;
+        }
+#endif
         s.at_sensor = s.has_filament && (s.segment >= PathSegment::TOOLHEAD);
         s.at_nozzle = s.has_filament && (s.segment >= PathSegment::NOZZLE);
     }
@@ -123,6 +138,39 @@ bool is_segment_active(PathSegment segment, PathSegment filament_segment) {
 PathPlan& plan_scratch() {
     static HELIX_PSRAM_BSS PathPlan plan;
     return plan;
+}
+
+// The lane the unit moves on its own: its route as far as it stays painted, kept for the
+// animation pass. Every topology plans one route per lane, in lane order.
+void cache_lane_motion(FilamentPathData& data, const PathPlan& plan,
+                       const SlotRenderStates& states) {
+    const int ms = data.anim.lane_motion_slot;
+    const bool moving = ms >= 0 && ms < plan.route_count && ms < data.slot_count &&
+                        ms < FilamentPathData::kMaxSlots;
+    data.path_cache.motion_path = {};
+    if (moving) {
+        const Route& r = plan.routes[ms];
+        for (int i = 0; i < r.path.count && r.style[i].painted; ++i)
+            data.path_cache.motion_path.segs[data.path_cache.motion_path.count++] = r.path.segs[i];
+    }
+    data.path_cache.motion_color = moving ? states[ms].color : lv_color_t{};
+    for (int i = 0; i < pg::FilamentPath::kMaxSegs; ++i)
+        data.path_cache.motion_shown[i] = moving && i < data.path_cache.motion_path.count;
+}
+
+// Streams the lane the unit moves along its cached run, unless @p operation_streams_it.
+void draw_lane_motion(lv_obj_t* obj, lv_layer_t* layer, const FilamentPathData& data,
+                      bool operation_streams_it) {
+    if (data.anim.lane_motion_slot < 0 || data.path_cache.motion_path.count == 0 ||
+        operation_streams_it)
+        return;
+    lv_area_t coords;
+    lv_obj_get_coords(obj, &coords);
+    pg::FilamentPath run = data.path_cache.motion_path;
+    pg::translate_path(run, static_cast<float>(coords.x1 - data.path_cache.origin.x),
+                       static_cast<float>(coords.y1 - data.path_cache.origin.y));
+    draw_flow(layer, data, run, data.path_cache.motion_color, data.anim.lane_motion_back,
+              data.path_cache.motion_shown, nullptr, 0);
 }
 
 // Hub box tint priority: error at hub > loaded-filament tint > plain theme
@@ -165,9 +213,7 @@ void warn_if_dropped(const PathPlan& plan) {
     }
 }
 
-// ============================================================================
 // PARALLEL topology (tool changers)
-// ============================================================================
 // Tool changers have independent toolheads: each slot is a complete tool with
 // its own extruder, entry → sensor → own toolhead + badge.
 
@@ -179,7 +225,7 @@ enum class ToolPass : uint8_t { Glyph, Badge };
 void draw_parallel_tool(const RenderCtx& ctx, const SlotRenderStates& states, int i,
                         const ParallelRows& rows, ToolPass pass) {
     const FilamentPathData* data = ctx.data;
-    int32_t slot_x = ctx.geo.slot_x[i];
+    int32_t slot_x = parallel_head_x(*data, ctx.geo, rows, i);
     const SlotRenderState& s = states[i];
     const int32_t toolhead_y = rows.toolhead_y;
     const int32_t tool_scale = rows.tool_scale;
@@ -205,32 +251,45 @@ void draw_parallel_tool(const RenderCtx& ctx, const SlotRenderStates& states, in
     // draw_animation_parallel (DRAW_POST) so per-frame ticks don't bust the
     // overlay canvas cache.
     draw_toolhead(ctx.layer, slot_x + path_toolhead_inlet(toolhead_y, tool_scale).dx, toolhead_y,
-                  noz_color, tool_scale, toolhead_opa);
+                  noz_color, tool_scale, toolhead_opa, data->head_extruder[i]);
 }
 
-// A fed lane's upstream caption, on the row its prep sensor band would take:
-// a lane with an upstream has no prep sensor of its own, so the row is free.
+// A fed lane's upstream caption, centered on the row its prep sensor band would take (a lane
+// with an upstream has no prep sensor of its own, so the row is free), on a backing of the
+// canvas's own color so its tube does not strike through the text.
 void draw_upstream_captions(const RenderCtx& ctx, const ParallelRows& rows) {
     const FilamentPathData* data = ctx.data;
     const lv_font_t* font = data->theme.label_font;
     if (!font)
         return;
     const int32_t font_h = lv_font_get_line_height(font);
+    constexpr int32_t kBackingPad = 2;
     for (int i = 0; i < LV_MIN(data->slot_count, FilamentPathData::kMaxSlots); i++) {
         const char* caption = data->slot_upstream_caption[i];
         if (!caption[0])
             continue;
+        const int32_t half_col = (ctx.geo.slot_count > 1)
+                                     ? (ctx.geo.slot_x[1] - ctx.geo.slot_x[0]) / 2
+                                     : ctx.geo.width / 2;
+        const int32_t top = rows.prep_y - font_h / 2;
+        const int32_t half_text =
+            std::min(half_col, (helix::ui::text_width(caption, font) + 1) / 2 + kBackingPad);
+        lv_draw_rect_dsc_t backing;
+        lv_draw_rect_dsc_init(&backing);
+        backing.bg_color = data->theme.color_bg;
+        backing.bg_opa = LV_OPA_COVER;
+        backing.radius = kBackingPad;
+        const lv_area_t back = {ctx.geo.slot_x[i] - half_text, top, ctx.geo.slot_x[i] + half_text,
+                                top + font_h - 1};
+        lv_draw_rect(ctx.layer, &backing, &back);
         lv_draw_label_dsc_t dsc;
         lv_draw_label_dsc_init(&dsc);
         dsc.color = data->theme.color_muted;
         dsc.font = font;
         dsc.align = LV_TEXT_ALIGN_CENTER;
         dsc.text = caption;
-        const int32_t half_col = (ctx.geo.slot_count > 1)
-                                     ? (ctx.geo.slot_x[1] - ctx.geo.slot_x[0]) / 2
-                                     : ctx.geo.width / 2;
-        const lv_area_t area = {ctx.geo.slot_x[i] - half_col, rows.prep_y - font_h,
-                                ctx.geo.slot_x[i] + half_col, rows.prep_y};
+        const lv_area_t area = {ctx.geo.slot_x[i] - half_col, top, ctx.geo.slot_x[i] + half_col,
+                                top + font_h};
         lv_draw_label(ctx.layer, &dsc, &area);
     }
 }
@@ -250,12 +309,13 @@ void render_parallel(lv_obj_t* obj, lv_layer_t* layer, FilamentPathData* data) {
     paint_tubes(layer, plan, tube_palette(*data));
     for (int i = 0; i < tools; i++)
         draw_parallel_tool(ctx, states, i, rows, ToolPass::Badge);
+    paint_sensor_marks(layer, plan, *data);
     draw_upstream_captions(ctx, rows);
+    data->path_cache.origin = {ctx.geo.x_off, ctx.geo.y_off};
+    cache_lane_motion(*data, plan, states);
 }
 
-// ============================================================================
 // MIXED topology (HTLF: direct + hub lanes)
-// ============================================================================
 // Some lanes go directly to their own nozzle (like PARALLEL), while others
 // converge through a hub box to a shared nozzle. Visual layout:
 //   [spool0] [spool1] [spool2] [spool3]
@@ -298,7 +358,7 @@ void draw_mixed_shared_toolhead(const RenderCtx& ctx, const MixedFrame& f, ToolP
     if (pass == ToolPass::Badge) {
         char tool_label[16];
         format_tool_badge_label(data, hub_badge_lane, hub_tool, tool_label, sizeof(tool_label));
-        draw_tool_badge(ctx, f.hub_cx + path_toolhead_inlet(f.toolhead_y, f.tool_scale).dx,
+        draw_tool_badge(ctx, f.shared_head_x + path_toolhead_inlet(f.toolhead_y, f.tool_scale).dx,
                         f.toolhead_y, f.tool_scale, tool_label);
         return;
     }
@@ -307,7 +367,7 @@ void draw_mixed_shared_toolhead(const RenderCtx& ctx, const MixedFrame& f, ToolP
     std::optional<lv_color_t> noz_color;
     if (any_hub_at_nozzle)
         noz_color = hub_nozzle_color;
-    draw_toolhead(ctx.layer, f.hub_cx + path_toolhead_inlet(f.toolhead_y, f.tool_scale).dx,
+    draw_toolhead(ctx.layer, f.shared_head_x + path_toolhead_inlet(f.toolhead_y, f.tool_scale).dx,
                   f.toolhead_y, noz_color, f.tool_scale, LV_OPA_COVER);
 }
 
@@ -315,7 +375,7 @@ void draw_mixed_shared_toolhead(const RenderCtx& ctx, const MixedFrame& f, ToolP
 void draw_mixed_direct_toolhead(const RenderCtx& ctx, const MixedFrame& f, int i, ToolPass pass) {
     const FilamentPathData* data = ctx.data;
     const SlotRenderState& s = f.states[i];
-    int32_t slot_x = ctx.geo.slot_x[i];
+    int32_t slot_x = f.head_x[i];
 
     if (pass == ToolPass::Badge) {
         char tool_label[16];
@@ -331,12 +391,45 @@ void draw_mixed_direct_toolhead(const RenderCtx& ctx, const MixedFrame& f, int i
         noz_color = s.color;
     lv_opa_t toolhead_opa = s.is_mounted ? LV_OPA_COVER : LV_OPA_40;
     draw_toolhead(ctx.layer, slot_x + path_toolhead_inlet(f.toolhead_y, f.tool_scale).dx,
-                  f.toolhead_y, noz_color, f.tool_scale, toolhead_opa);
+                  f.toolhead_y, noz_color, f.tool_scale, toolhead_opa, data->head_extruder[i]);
 }
+
+namespace {
+
+// One baked layer of a rail's head-on art, scaled to @p w x @p h. nullptr when it cannot load.
+lv_draw_buf_t* rail_layer(const FilamentPathData& data, const char* layer, int32_t w, int32_t h) {
+    const std::string path = std::string("assets/images/units/") + data.rail_unit + "/face/" +
+                             std::to_string(data.rail_art->lanes) + "/" + layer + ".png";
+    return helix::ui::baked_art_cached(
+        path + "#" + std::to_string(w) + "x" + std::to_string(h), [&] {
+            return helix::ui::baked_art_buffer(helix::ui::baked_art_decode(path, "RailArt"), w, h);
+        });
+}
+
+// Art laid out at @p r whose layers do not load gives the layout back to the plain drawing:
+// marks the art failed and says so, so the caller lays out again. Art with a carriage also needs
+// that layer.
+bool drop_unloadable_art(FilamentPathData& data, const RailArtRect& r) {
+    if (r.w <= 0 || (rail_layer(data, "body", r.w, r.h) &&
+                     (!data.rail_carriage || rail_layer(data, "carriage", r.w, r.h))))
+        return false;
+    data.rail_art_failed = true;
+    return true;
+}
+
+// A pass-through unit's art, drawn over the lanes that run behind its face.
+void draw_through_art(const RenderCtx& ctx, const RailArtRect& r) {
+    if (lv_draw_buf_t* body = rail_layer(*ctx.data, "body", r.w, r.h))
+        helix::ui::baked_art_draw(ctx.layer, body, r.x, r.y);
+}
+
+} // namespace
 
 void render_mixed(lv_obj_t* obj, lv_layer_t* layer, FilamentPathData* data) {
     RenderCtx ctx{layer, data, compute_base_geometry(obj, data)};
-    const MixedFrame f = compute_mixed_frame(*data, ctx.geo);
+    MixedFrame f = compute_mixed_frame(*data, ctx.geo);
+    if (drop_unloadable_art(*data, f.through))
+        f = compute_mixed_frame(*data, ctx.geo);
     PathPlan& plan = plan_scratch();
     plan_mixed(f, *data, ctx.geo, plan);
     warn_if_dropped(plan);
@@ -352,6 +445,9 @@ void render_mixed(lv_obj_t* obj, lv_layer_t* layer, FilamentPathData* data) {
     };
     draw_tools(ToolPass::Glyph);
     paint_tubes(layer, plan, pal);
+    // Over the lanes, which run behind its face between inlet and outlet.
+    if (f.through.w > 0)
+        draw_through_art(ctx, f.through);
 
     if (f.hub_count > 0) {
         draw_hub_box(ctx, f.hub_cx, f.hub_cy, f.hub_w, f.hub_h, data->theme.color_hub_bg,
@@ -359,11 +455,12 @@ void render_mixed(lv_obj_t* obj, lv_layer_t* layer, FilamentPathData* data) {
     }
     paint_box_bands(layer, plan, pal);
     draw_tools(ToolPass::Badge);
+    paint_sensor_marks(layer, plan, *data);
+    data->path_cache.origin = {ctx.geo.x_off, ctx.geo.y_off};
+    cache_lane_motion(*data, plan, f.states);
 }
 
-// ============================================================================
 // LINEAR / HUB topology
-// ============================================================================
 
 // Debug override: HELIX_FLOW_SEGMENT=PREP|LANE|HUB|OUTPUT|TOOLHEAD|NOZZLE
 //                 HELIX_FLOW_DIR=LOAD|UNLOAD
@@ -429,20 +526,6 @@ void fill_rect(lv_layer_t* layer, int32_t x1, int32_t y1, int32_t x2, int32_t y2
     lv_draw_fill(layer, &dsc, &area);
 }
 
-namespace {
-
-// One baked layer of a rail's head-on art, scaled to @p w x @p h. nullptr when it cannot load.
-lv_draw_buf_t* rail_layer(const FilamentPathData& data, const char* layer, int32_t w, int32_t h) {
-    const std::string path = std::string("assets/images/units/") + data.rail_unit + "/face/" +
-                             std::to_string(data.rail_art->lanes) + "/" + layer + ".png";
-    return helix::ui::baked_art_cached(
-        path + "#" + std::to_string(w) + "x" + std::to_string(h), [&] {
-            return helix::ui::baked_art_buffer(helix::ui::baked_art_decode(path, "RailArt"), w, h);
-        });
-}
-
-} // namespace
-
 // The selector rail as seen from the front. The carriage is the per-frame overlay's, so a
 // slide never repaints this layer. False when the art cannot load.
 bool draw_selector_rail(const RenderCtx& ctx, const LinearHubFrame& f) {
@@ -452,6 +535,24 @@ bool draw_selector_rail(const RenderCtx& ctx, const LinearHubFrame& f) {
         return false;
     helix::ui::baked_art_draw(ctx.layer, body, f.rail.x, f.rail.y);
     data->rail_drawn = true;
+    if (f.buffer_in_hub) {
+        // The buffer's meter rides on the selector, in a hub-colored plate over the art's
+        // lower right corner.
+        const int32_t h = LV_MAX(10, LV_MIN(f.hub_h, f.rail.h / 2));
+        const int32_t w = hub_buffer_glyph_width(h);
+        const int32_t inset = LV_MAX(2, h / 6);
+        lv_area_t plate = {f.rail.x + f.rail.w - inset - w, f.rail.y + f.rail.h - inset - h,
+                           f.rail.x + f.rail.w - inset, f.rail.y + f.rail.h - inset};
+        lv_draw_fill_dsc_t fill;
+        lv_draw_fill_dsc_init(&fill);
+        fill.color = data->theme.color_hub_bg;
+        fill.opa = LV_OPA_COVER;
+        fill.radius = data->theme.border_radius;
+        lv_draw_fill(ctx.layer, &fill, &plate);
+        draw_hub_buffer_glyph(ctx, plate);
+        data->hits.buffer = plate;
+        data->hits.buffer_valid = true;
+    }
     data->rail_left = f.rail.x - ctx.geo.x_off;
     data->rail_top = f.rail.y - ctx.geo.y_off;
     data->rail_w = f.rail.w;
@@ -464,7 +565,7 @@ bool draw_selector_rail(const RenderCtx& ctx, const LinearHubFrame& f) {
 }
 
 void draw_rail_carriage(lv_obj_t* obj, lv_layer_t* layer, FilamentPathData* data) {
-    if (!data->rail_art || !data->rail_drawn)
+    if (!data->rail_art || !data->rail_drawn || !data->rail_carriage)
         return;
     lv_draw_buf_t* carriage = rail_layer(*data, "carriage", data->rail_w, data->rail_h);
     if (!carriage)
@@ -521,21 +622,6 @@ int32_t draw_fixed_selector(const RenderCtx& ctx, int32_t cy, int32_t w, int32_t
 void draw_hub_section(const RenderCtx& ctx, const LinearHubFrame& f) {
     FilamentPathData* data = ctx.data;
     data->rail_drawn = false;
-    if (data->built_in_hub) {
-        // A small junction where the lanes meet the trunk; it is not a control.
-        const BoxColors tint = resolve_hub_tint(*data, f, hub_has_filament(data, f));
-        const int32_t size = LV_MAX(10, f.hub_h / 2);
-        if (!data->lanes_merge_inside) {
-            draw_hub_box(ctx, f.center_x, f.hub_y - f.hub_h / 2, size * 2, size, tint.bg,
-                         tint.border, "", LV_OPA_COVER, /*interactive=*/false);
-        }
-        if (data->hub_callback) {
-            const int32_t y = f.hub_y - f.hub_h / 2;
-            data->hits.hub = {f.center_x - size * 2, y - size, f.center_x + size * 2, y + size};
-            data->hits.hub_valid = true;
-        }
-        return;
-    }
     if (f.rail.w > 0 && draw_selector_rail(ctx, f))
         return;
     const BaseGeometry& g = ctx.geo;
@@ -545,30 +631,12 @@ void draw_hub_section(const RenderCtx& ctx, const LinearHubFrame& f) {
     const lv_color_t hub_bg_tinted = hub_tint.bg;
     const lv_color_t hub_border_final = hub_tint.border;
 
-    const char* hub_label = (data->topology == 0) ? "SELECTOR" : "HUB";
-
-    // For LINEAR topology, hub box spans the full slot area width.
-    // slot_x values are slot centers, so we add half a slot width on each
-    // side to cover the full visual extent of the outermost slots.
-    // For HUB topology, use the widened entry-spread width from the frame so
-    // the merge tubes land cleanly on the box.
-    int32_t hub_w = hub_box_width(*data, g, f);
-
     lv_opa_t hub_opa = (data->topology == 0) ? LV_OPA_60 : LV_OPA_COVER;
 
-    if (data->fixed_selector && data->topology == 0) {
-        hub_w = draw_fixed_selector(ctx, f.hub_y, hub_w, f.hub_h, hub_tint);
-        if (data->hub_callback) {
-            data->hits.hub = {f.center_x - hub_w / 2, f.hub_y - f.hub_h / 2, f.center_x + hub_w / 2,
-                              f.hub_y + f.hub_h / 2};
-            data->hits.hub_valid = true;
-        }
-        return;
-    }
-
     // On-toolhead mode draws the passthrough selector first, in its classic
-    // spot under the lanes, full slot width like LINEAR's selector.
-    if (data->hub_on_toolhead) {
+    // spot under the lanes, full slot width like LINEAR's selector; a unit whose drawing shows
+    // its own selector has none drawn again (its tap target is the hub on the head below).
+    if (data->hub_on_toolhead && !data->art_sensors) {
         int32_t sel_w = data->theme.hub_width;
         if (data->slot_count > 1) {
             int32_t first_slot_x = g.slot_x[0];
@@ -590,35 +658,99 @@ void draw_hub_section(const RenderCtx& ctx, const LinearHubFrame& f) {
         data->hits.hub_valid = true;
     }
 
-    hub_w = draw_hub_box(ctx, f.center_x, f.hub_y, hub_w, f.hub_h, hub_bg_tinted, hub_border_final,
-                         hub_label, hub_opa,
-                         /*interactive=*/data->hub_callback != nullptr && !data->fixed_selector);
+    // One lane on the page gathers nothing: no hub box, only the buffer's meter where the hub
+    // carries one, a small box on the tube (a tap on it opens the buffer's detail).
+    if (hub_is_bare(*data)) {
+        const int32_t mw = hub_buffer_glyph_width(f.hub_h);
+        const lv_area_t meter = {f.center_x - mw / 2, f.hub_y - f.hub_h / 2, f.center_x + mw / 2,
+                                 f.hub_y + f.hub_h / 2};
+        if (f.buffer_in_hub) {
+            draw_hub_buffer_glyph(ctx, meter);
+            data->hits.buffer = meter;
+            data->hits.buffer_valid = true;
+        }
+        data->hits.hub_anchor =
+            f.buffer_in_hub ? meter : lv_area_t{f.center_x, f.hub_y, f.center_x, f.hub_y};
+        data->hits.hub_anchor_valid = true;
+        return;
+    }
+
+    // Under a view scale the gear stands outside the box's right edge, so the box keeps to the
+    // lanes it gathers; a buffer riding in the hub shows its state in a slot at the box's right
+    // end, and a tap there opens the buffer's detail. A selector bar whose bypass spool stands
+    // at its level ends short of it, its gear inside its right end where outside it would reach
+    // the spool.
+    const lv_area_t box = hub_box_area(*data, g, f);
+    HubBoxExtras extras = hub_section_extras(*data, g, f);
+    draw_hub_box(ctx, (box.x1 + box.x2) / 2, f.hub_y, box.x2 - box.x1, f.hub_h, hub_bg_tinted,
+                 hub_border_final, hub_section_label(*data), hub_opa,
+                 /*interactive=*/hub_section_interactive(*data), &extras);
+    if (f.buffer_in_hub && lv_area_get_width(&extras.slot) > 0) {
+        // On the box's face, sheared with it; a tap anywhere over it opens the buffer.
+        const lv_area_t& slot = extras.slot;
+        lv_area_t hit = slot;
+        if (extras.face && extras.face->reach() > 0) {
+            const pg::HubFace& face = *extras.face;
+            const ThemeCache& t = data->theme;
+            uint64_t key = shear_key(kShearKeySeed, (uint64_t)data->buffer_fault_state);
+            float pos = buffer_tension_position(*data);
+            uint32_t pos_bits = 0;
+            std::memcpy(&pos_bits, &pos, sizeof(pos_bits));
+            key = shear_key(key, pos_bits);
+            for (const lv_color_t c : {t.color_bg, t.color_hub_border, t.color_text, t.color_error,
+                                       t.color_accent, t.color_warning, t.color_success})
+                key = shear_key(key, lv_color_to_u32(c));
+            data->hub_meter_shear.draw(ctx.layer, key, slot, (int32_t)face.cx, face.slope,
+                                       [&](lv_layer_t* l, const lv_area_t& a) {
+                                           RenderCtx at = ctx;
+                                           at.layer = l;
+                                           draw_hub_buffer_glyph(at, a);
+                                       });
+            const int32_t a = face.drop((float)slot.x1);
+            const int32_t b = face.drop((float)slot.x2);
+            hit.y1 += LV_MIN(a, b);
+            hit.y2 += LV_MAX(a, b);
+        } else {
+            draw_hub_buffer_glyph(ctx, slot);
+        }
+        data->hits.buffer = hit;
+        data->hits.buffer_valid = true;
+    }
 
     // Single source of truth for the selector/hub hit-test: record the exact
     // box we just drew (absolute display coords), gear included. On-toolhead
-    // mode recorded the SELECTOR box above; the head hub is not a control.
-    if (!data->hub_on_toolhead) {
-        data->hits.hub = {f.center_x - hub_w / 2, f.hub_y - f.hub_h / 2, f.center_x + hub_w / 2,
-                          f.hub_y + f.hub_h / 2};
+    // mode recorded the SELECTOR box above; the head hub is a control only where no selector
+    // is drawn (a unit drawing its own).
+    if (!data->hub_on_toolhead || data->art_sensors) {
+        data->hits.hub = {extras.box.x1, extras.box.y1, LV_MAX(extras.box.x2, extras.gear_right),
+                          extras.box.y2};
         data->hits.hub_valid = true;
+        data->hits.hub_anchor = data->hits.hub;
+        data->hits.hub_anchor_valid = true;
     }
 }
 
-// Buffer (TurtleNeck / eSpooler) "BUF" box over the trunk, plus its recorded
-// hit rect. Mirrors draw_buffer_coil()'s internal clamping so the click
-// handler never re-derives the geometry.
-void record_buffer_hit(FilamentPathData* data, const LinearHubFrame& f, int32_t cx, int32_t cy) {
-    const int32_t buf_hit_w = LV_MAX(36, data->theme.hub_width * 4 / 5);
-    const int32_t buf_hit_h = LV_MAX(16, f.hub_h);
-    data->hits.buffer = {cx - buf_hit_w / 2, cy - buf_hit_h / 2, cx + buf_hit_w / 2,
-                         cy + buf_hit_h / 2};
+// A tap on the hub's outlet band opens the buffer detail when the band stands in for a buffer
+// the trunk has no room for.
+void record_outlet_buffer_hit(FilamentPathData* data, const LinearHubFrame& f) {
+    const int32_t w = LV_MAX(36, data->theme.hub_width * 4 / 5);
+    const int32_t h = LV_MAX(16, f.hub_h);
+    data->hits.buffer = {f.output_x - w / 2, f.output_y - h / 2, f.output_x + w / 2,
+                         f.output_y + h / 2};
     data->hits.buffer_valid = true;
 }
 
-void draw_buffer_section(const RenderCtx& ctx, const LinearHubFrame& f, const PathPlan& plan) {
-    draw_buffer_coil(ctx, f.center_x, f.buffer_y, f.hub_h, plan.buffer_has_filament,
-                     plan.buffer_fill);
-    record_buffer_hit(ctx.data, f, f.center_x, f.buffer_y);
+// The buffer's tension control where the planner placed it, on the trunk's final drop, sized
+// from the hub chip so the two read as one family.
+void draw_buffer_section(const RenderCtx& ctx, const LinearHubFrame& f) {
+    lv_area_t hit{};
+    const int32_t cap_h = f.cap_h > 0 ? f.cap_h : buffer_capsule_height(f.hub_h);
+    // Under a view scale the capsule stays narrower than the hub over it.
+    const int32_t max_w =
+        ctx.data->view_hub_h > 0 ? hub_box_width(*ctx.data, ctx.geo, f) * 4 / 5 : 0;
+    draw_buffer_tension(ctx, f.center_x, f.buffer_y, cap_h, &hit, max_w);
+    ctx.data->hits.buffer = hit;
+    ctx.data->hits.buffer_valid = true;
 }
 
 // Bypass spool hit region (absolute coords). The spool is a sibling widget,
@@ -627,7 +759,7 @@ void draw_buffer_section(const RenderCtx& ctx, const LinearHubFrame& f, const Pa
 // margin 0 via hub_box_hit.
 void record_bypass_hit(const RenderCtx& ctx, const LinearHubFrame& f) {
     const BaseGeometry& g = ctx.geo;
-    int32_t bypass_x = g.x_off + (int32_t)(g.width * kBypassXRatio);
+    int32_t bypass_x = bypass_feed_x(*ctx.data, g.x_off, g.width);
     ctx.data->hits.bypass = {bypass_x - f.sensor_r * 3, f.bypass_merge_y - f.sensor_r * 4,
                              bypass_x + f.sensor_r * 3, f.bypass_merge_y + f.sensor_r * 4};
     ctx.data->hits.bypass_valid = true;
@@ -643,7 +775,7 @@ void draw_nozzle_glyph(const RenderCtx& ctx, const LinearHubFrame& f) {
         noz_color =
             (f.has_error && f.error_seg == PathSegment::NOZZLE) ? f.error_color : f.active_color;
     }
-    draw_toolhead(ctx.layer, f.head_x, f.nozzle_y, noz_color, data->theme.extruder_scale);
+    draw_toolhead(ctx.layer, f.head_x, f.nozzle_y, noz_color, f.tool_scale);
 }
 
 // LINEAR/HUB renderer: frame → plan → tubes → boxes and glyphs. Hit-rect
@@ -651,16 +783,14 @@ void draw_nozzle_glyph(const RenderCtx& ctx, const LinearHubFrame& f) {
 // active route's filled prefix becomes the animation pass's path.
 void render_linear_hub(lv_obj_t* obj, lv_layer_t* layer, FilamentPathData* data) {
     data->hits.hub_valid = false;
+    data->hits.hub_anchor_valid = false;
     data->hits.buffer_valid = false;
     data->hits.bypass_valid = false;
 
     apply_debug_flow_override(obj, data);
     RenderCtx ctx{layer, data, compute_base_geometry(obj, data)};
     // Rail art whose images do not load gives way to the bar before anything is laid out for it.
-    if (const RailArtRect r = rail_art_rect(*data, ctx.geo); r.w > 0) {
-        if (!rail_layer(*data, "body", r.w, r.h) || !rail_layer(*data, "carriage", r.w, r.h))
-            data->rail_art_failed = true;
-    }
+    drop_unloadable_art(*data, rail_art_rect(*data, ctx.geo));
 
     // LINEAR: the output exit snaps to the active slot unless it is sliding there.
     const int active = data->active_slot;
@@ -670,9 +800,9 @@ void render_linear_hub(lv_obj_t* obj, lv_layer_t* layer, FilamentPathData* data)
         data->anim.output_x_target = data->anim.output_x_current;
     }
 
-    const LinearHubFrame f = compute_linear_hub_frame(
-        *data, ctx.geo,
-        toolhead_top_y(linear_hub_nozzle_y(*data, ctx.geo), data->theme.extruder_scale));
+    LinearHubFrame f = compute_linear_hub_frame(*data, ctx.geo);
+    if (drop_unloadable_art(*data, f.through))
+        f = compute_linear_hub_frame(*data, ctx.geo);
     PathPlan& plan = plan_scratch();
     plan_linear_hub(f, *data, ctx.geo, plan);
     warn_if_dropped(plan);
@@ -685,15 +815,17 @@ void render_linear_hub(lv_obj_t* obj, lv_layer_t* layer, FilamentPathData* data)
 
     const TubePalette pal = tube_palette(*data);
     paint_tubes(layer, plan, pal);
-    draw_offpage_stubs(ctx, f);
-
+    if (f.through.w > 0)
+        draw_through_art(ctx, f.through);
     draw_hub_section(ctx, f);
+    draw_offpage_chips(ctx, f);
     if (feeds && f.has_buffer)
-        draw_buffer_section(ctx, f, plan);
-    else if (feeds && f.rail.w > 0 && data->buffer_present) // the rail's outlet band
-        record_buffer_hit(data, f, f.output_x, f.output_y);
+        draw_buffer_section(ctx, f);
+    else if (feeds && f.sync_on_output) // the outlet band stands in for the buffer
+        record_outlet_buffer_hit(data, f);
     // Bands on the hub/selector edges clamp the tube where it enters the box.
     paint_box_bands(layer, plan, pal);
+    paint_sensor_marks(layer, plan, *data);
     if (feeds && data->show_bypass)
         record_bypass_hit(ctx, f);
 
@@ -701,17 +833,66 @@ void render_linear_hub(lv_obj_t* obj, lv_layer_t* layer, FilamentPathData* data)
                                                      : pg::FilamentPath{};
     data->path_cache.center_x = f.center_x;
     data->path_cache.nozzle_y = f.nozzle_y;
+    data->path_cache.tool_scale = f.tool_scale;
     data->path_cache.sensor_r = f.sensor_r;
     data->path_cache.origin = {ctx.geo.x_off, ctx.geo.y_off};
     for (int i = 0; i < pg::FilamentPath::kMaxSegs; ++i)
         data->path_cache.seg_shown[i] =
             plan.active_route >= 0 && plan.routes[plan.active_route].style[i].painted;
+    // Lanes plan in order, one route each: the working lane's is its own, without the trunk.
+    const int ws = data->working_slot;
+    const bool work = ws >= 0 && ws < plan.route_count && ws != plan.active_route &&
+                      ws < data->slot_count && ws < FilamentPathData::kMaxSlots;
+    data->path_cache.work_path = work ? filled_prefix(plan.routes[ws]) : pg::FilamentPath{};
+    data->path_cache.work_color = work ? f.states[ws].color : lv_color_t{};
+    for (int i = 0; i < pg::FilamentPath::kMaxSegs; ++i)
+        data->path_cache.work_shown[i] = work && plan.routes[ws].style[i].painted;
+    cache_lane_motion(*data, plan, f.states);
+    // The run the operation's tip moves along, on the route that flows. A sensor reading moves
+    // its start, and the tip begins the next run from there.
+    const int tip_route = work ? ws : plan.active_route;
+    const TipRun run =
+        tip_route >= 0 ? tip_run(plan.routes[tip_route], plan, (float)f.toolhead_y) : TipRun{};
+    data->path_cache.tip_valid = run.valid;
+    data->path_cache.tip_path = run.path;
+    data->path_cache.tip_fill_end = run.fill_end;
+    data->path_cache.tip_prev = run.prev;
+    data->path_cache.tip_next = run.next;
+    data->path_cache.tip_next_is_head = run.next_is_head;
+    data->path_cache.tip_color =
+        work ? f.states[ws].color : (plan.active_route >= 0 ? f.active_color : lv_color_t{});
+    if (std::fabs(run.fill_end - data->anim.run_fill_end) > 0.5f) {
+        data->anim.run_fill_end = run.fill_end;
+        data->anim.run_start_tick = lv_tick_get();
+    }
     data->path_cache.valid = true;
 }
 
-// ============================================================================
 // DRAW_POST animation overlays
-// ============================================================================
+
+// The tip of the filament an operation moves, between the sensor it last passed and the next:
+// on a load the filament runs on from the static fill to the tip; on an unload it has left the
+// stretch from the tip back to the sensor still reading. Nothing while no operation runs, or
+// with animations off (nothing would move it).
+bool draw_operation_tip(lv_layer_t* layer, const FilamentPathData& data, int32_t dx, int32_t dy) {
+    const auto t = operation_tip(data, lv_tick_elaps(data.anim.run_start_tick));
+    if (!t)
+        return false;
+    const PathCache& pc = data.path_cache;
+    pg::FilamentPath path = pc.tip_path;
+    pg::translate_path(path, (float)dx, (float)dy);
+    // The filament runs on from the furthest sensor reading to its tip.
+    pg::FilamentPath before, rest, moved, after;
+    pg::split_path(path, t->lo, before, rest);
+    pg::split_path(rest, t->tip - t->lo, moved, after);
+    const TubePass bore{pc.tip_color, LV_MAX(1, data.theme.tube_gauge - 2), LV_OPA_COVER};
+    if (moved.count > 0)
+        stroke_path(layer, moved, &bore, 1);
+    const pg::PathPoint at = pg::path_point_at(path, t->tip);
+    draw_filament_tip(layer, (int32_t)lroundf(at.x), (int32_t)lroundf(at.y), pc.tip_color,
+                      pc.sensor_r);
+    return true;
+}
 
 // Animation overlay for LINEAR/HUB — flow chevrons, heat glow, segment
 // transition filament tip. Reads the active path cached by the state-tied
@@ -732,19 +913,10 @@ void draw_animation_linear_hub(lv_obj_t* obj, lv_layer_t* layer, FilamentPathDat
     pg::FilamentPath path = data->path_cache.path;
     pg::translate_path(path, static_cast<float>(dx), static_cast<float>(dy));
 
-    // Flow chevrons along the active filament path.
-    if (flow_visible(*data) && data->active_slot >= 0) {
-        // The route drops into the toolhead from above; the glyph covers the
-        // run inside it, so the stream ends at the glyph's top.
-        pg::FilamentPath flow_path = path;
-        if (data->feeds_toolhead && flow_path.count > 0) {
-            pg::PathSeg& last = flow_path.segs[flow_path.count - 1];
-            const float top =
-                static_cast<float>(toolhead_top_y(nozzle_y, data->theme.extruder_scale));
-            if (last.type == pg::PathSeg::LINE && std::fabs(last.p1.x - last.p0.x) < 0.5f &&
-                last.p1.y > top)
-                last.p1.y = std::max(last.p0.y, top);
-        }
+    // Flow chevrons along the active filament path, unless the operation works another lane.
+    if (stream_flows(*data) && data->active_slot >= 0 && data->working_slot < 0) {
+        // The route ends at the head's filament inlet, painted over the head like the tube.
+        const pg::FilamentPath flow_path = path;
         // The hub and buffer boxes are drawn over the tube with their labels.
         pg::PathBox avoid[2];
         int n_avoid = 0;
@@ -757,20 +929,34 @@ void draw_animation_linear_hub(lv_obj_t* obj, lv_layer_t* layer, FilamentPathDat
                     static_cast<float>(rect.x1 + hx), static_cast<float>(rect.y1 + hy),
                     static_cast<float>(rect.x2 + hx), static_cast<float>(rect.y2 + hy)};
         }
-        draw_flow(layer, *data, flow_path, active_color, data->path_cache.seg_shown, avoid,
-                  n_avoid);
+        draw_flow(layer, *data, flow_path, active_color, flow_reversed(*data),
+                  data->path_cache.seg_shown, avoid, n_avoid);
     }
+    // A lane worked off the active route streams along its own filled run.
+    if (stream_flows(*data) && data->path_cache.work_path.count > 0) {
+        pg::FilamentPath work = data->path_cache.work_path;
+        pg::translate_path(work, static_cast<float>(dx), static_cast<float>(dy));
+        draw_flow(layer, *data, work, data->path_cache.work_color, flow_reversed(*data),
+                  data->path_cache.work_shown, nullptr, 0);
+    }
+    // A lane the unit moves on its own streams along its run to the hub, unless the
+    // operation already streams it as the lane it works.
+    draw_lane_motion(obj, layer, *data,
+                     data->anim.lane_motion_slot == data->working_slot && stream_flows(*data));
 
     // Heat glow halo around the nozzle tip.
     if (data->anim.heat_active && data->feeds_toolhead) {
-        int32_t tip_y = toolhead_tip_y(nozzle_y, data->theme.extruder_scale);
+        int32_t tip_y = toolhead_tip_y(nozzle_y, data->path_cache.tool_scale);
         const int32_t head_x =
-            center_x + path_toolhead_inlet(nozzle_y, data->theme.extruder_scale).dx;
+            center_x + path_toolhead_inlet(nozzle_y, data->path_cache.tool_scale).dx;
         draw_heat_glow(layer, head_x, tip_y, sensor_r, data->anim.heat_pulse_opa);
     }
 
+    // The operation's tip, moving along its run between sensors.
+    const bool tip_drawn = draw_operation_tip(layer, *data, dx, dy);
+
     // Segment transition tip — interpolated along the path.
-    if (data->anim.segment_active && data->active_slot >= 0 && path.count > 0) {
+    if (!tip_drawn && data->anim.segment_active && data->active_slot >= 0 && path.count > 0) {
         PathSegment prev_seg = static_cast<PathSegment>(data->anim.prev_segment);
         PathSegment fil_seg = static_cast<PathSegment>(data->filament_segment);
         float progress_factor = data->anim.progress / 100.0f;
@@ -795,9 +981,14 @@ void draw_animation_linear_hub(lv_obj_t* obj, lv_layer_t* layer, FilamentPathDat
 
 // Animation overlay for PARALLEL — flow chevrons on the mounted slot's entry
 // run. Painted via DRAW_POST on top of the overlay canvas.
-void draw_animation_parallel(lv_layer_t* layer, const BaseGeometry& g,
+void draw_animation_parallel(lv_obj_t* obj, lv_layer_t* layer, const BaseGeometry& g,
                              const SlotRenderStates& states, const FilamentPathData* data) {
-    if (!flow_visible(*data))
+    // The operation streams the mounted lane; a lane the unit moves streams on its own.
+    const int moving = data->anim.lane_motion_slot;
+    draw_lane_motion(obj, layer, *data,
+                     stream_flows(*data) && moving >= 0 && moving < FilamentPathData::kMaxSlots &&
+                         states[moving].is_mounted);
+    if (!stream_flows(*data))
         return;
     const ParallelRows rows = parallel_rows(*data, g);
     int32_t entry_y = rows.entry_y;
@@ -806,25 +997,27 @@ void draw_animation_parallel(lv_layer_t* layer, const BaseGeometry& g,
     int count = LV_MIN(data->slot_count, FilamentPathData::kMaxSlots);
     for (int i = 0; i < count; i++) {
         const SlotRenderState& s = states[i];
-        if (!s.is_mounted || !s.has_filament)
+        if (!s.is_mounted || !s.has_filament || !is_segment_active(kParallelRunUntil, s.segment))
             continue;
         pg::FilamentPath run;
         run.add_line(static_cast<float>(g.slot_x[i]), static_cast<float>(entry_y),
                      static_cast<float>(g.slot_x[i]), static_cast<float>(sensor_y - sensor_r));
-        draw_flow(layer, *data, run, s.color);
+        draw_flow(layer, *data, run, s.color, flow_reversed(*data));
     }
 }
 
 } // namespace
 
-// ============================================================================
 // Entry points (called by the layers module and the widget's DRAW_POST event)
-// ============================================================================
 
 void render_overlay_content(lv_obj_t* obj, lv_layer_t* layer, FilamentPathData* data) {
     lv_area_t coords;
     lv_obj_get_coords(obj, &coords);
     data->hits.origin = {coords.x1, coords.y1};
+#if HELIX_HAS_PATH_SENSORS
+    data->hits.sensor_mark_valid = false;
+#endif
+    data->hits.pulse_mark_count = 0;
     if (data->topology == static_cast<int>(PathTopology::MIXED)) {
         render_mixed(obj, layer, data);
     } else if (data->topology == static_cast<int>(PathTopology::PARALLEL)) {
@@ -839,13 +1032,26 @@ void render_animation_overlay(lv_obj_t* obj, lv_layer_t* layer, FilamentPathData
     if (topo == static_cast<int>(PathTopology::PARALLEL)) {
         BaseGeometry g = compute_base_geometry(obj, data);
         SlotRenderStates states = compute_slot_render_states(data);
-        draw_animation_parallel(layer, g, states, data);
+        draw_animation_parallel(obj, layer, g, states, data);
     } else if (topo == static_cast<int>(PathTopology::LINEAR) ||
                topo == static_cast<int>(PathTopology::HUB)) {
         draw_rail_carriage(obj, layer, data);
         draw_animation_linear_hub(obj, layer, data);
+    } else {
+        // MIXED animates only a lane the unit moves on its own.
+        draw_lane_motion(obj, layer, *data, false);
     }
-    // MIXED has no per-frame animation — nothing to paint here.
+    if (data->anim.error_pulse_active && data->hits.pulse_mark_count > 0) {
+        lv_area_t coords;
+        lv_obj_get_coords(obj, &coords);
+        for (int i = 0; i < data->hits.pulse_mark_count; i++) {
+            const HitRects::PulseMark& mark = data->hits.pulse_marks[i];
+            draw_glow_rings(layer, mark.at.x + coords.x1 - data->hits.origin.x,
+                            mark.at.y + coords.y1 - data->hits.origin.y, data->theme.sensor_radius,
+                            mark.error ? data->theme.color_error : data->theme.color_accent,
+                            data->anim.error_pulse_opa);
+        }
+    }
 }
 
 } // namespace helix::ui::fpath

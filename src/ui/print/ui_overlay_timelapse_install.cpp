@@ -12,6 +12,7 @@
 #include "ui_toast_manager.h"
 
 #include "app_globals.h"
+#include "core/http_executor.h"
 #include "core/static_panel_registry.h"
 #include "core/update_queue.h"
 #include "exception_policy.h"
@@ -22,7 +23,11 @@
 #include "i_moonraker_client.h"
 #include "lvgl.h"
 #include "moonraker_config_manager.h"
+#include "moonraker_discovery_sequence.h"
 #include "moonraker_types.h"
+#include "printer_discovery.h"
+#include "printer_network_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "ui/ui_widget_helpers.h"
 
@@ -40,9 +45,7 @@ bool job_holds_now() {
 }
 } // namespace
 
-// ============================================================================
 // GLOBAL INSTANCE
-// ============================================================================
 
 TimelapseInstallOverlay& get_global_timelapse_install() {
     auto* instance = helix::lazy_global_if_exists<TimelapseInstallOverlay>();
@@ -58,9 +61,7 @@ void init_global_timelapse_install(IMoonrakerAPI* api) {
     spdlog::trace("[Timelapse Install] Initialized");
 }
 
-// ============================================================================
 // CONSTRUCTOR & LIFECYCLE
-// ============================================================================
 
 TimelapseInstallOverlay::TimelapseInstallOverlay(IMoonrakerAPI* api) : api_(api) {}
 
@@ -115,7 +116,7 @@ lv_obj_t* TimelapseInstallOverlay::create(lv_obj_t* parent) {
                              {lv_tr("Configure Moonraker"), StepState::Pending},
                              {lv_tr("Restart Moonraker"), StepState::Pending},
                              {lv_tr("Verify"), StepState::Pending}};
-        step_progress_ = ui_step_progress_create(step_container, steps, STEP_COUNT, false, nullptr);
+        step_progress_ = ui_step_progress_create(step_container, steps, STEP_COUNT, false);
     }
 
     hide_action_button();
@@ -151,9 +152,7 @@ void TimelapseInstallOverlay::cleanup() {
     OverlayBase::cleanup();
 }
 
-// ============================================================================
 // WIZARD FLOW
-// ============================================================================
 
 void TimelapseInstallOverlay::start_wizard() {
     wizard_active_ = true;
@@ -221,9 +220,7 @@ void TimelapseInstallOverlay::reveal_card() {
     }
 }
 
-// ============================================================================
 // STEP 1: CHECK WEBCAM
-// ============================================================================
 
 void TimelapseInstallOverlay::step_check_webcam() {
     const unsigned gen = run_generation_;
@@ -268,9 +265,7 @@ void TimelapseInstallOverlay::step_check_webcam() {
             }));
 }
 
-// ============================================================================
 // STEP 2: CHECK PLUGIN
-// ============================================================================
 
 void TimelapseInstallOverlay::step_check_plugin() {
     const unsigned gen = run_generation_;
@@ -303,16 +298,22 @@ void TimelapseInstallOverlay::step_check_plugin() {
                         }));
 }
 
-// ============================================================================
 // STEP 3: INSTALL PLUGIN
-// ============================================================================
+
+std::string TimelapseInstallOverlay::install_script_path() const {
+    HelixPluginInstaller installer;
+    if (!plugin_script_root_.empty()) {
+        installer.set_script_search_root(plugin_script_root_);
+    }
+    return installer.get_install_script_path();
+}
 
 void TimelapseInstallOverlay::step_install_plugin() {
     TimelapseSetupFacts facts;
     facts.plugin_present = false;
     facts.moonraker_local =
         get_printer_state().moonraker_locality() == helix::MoonrakerLocality::Local;
-    const bool has_script = !HelixPluginInstaller().get_install_script_path().empty();
+    const bool has_script = !install_script_path().empty();
     const bool has_home = !timelapse_install_home().empty();
     facts.can_install_locally = has_script && has_home;
     facts.job_holds = job_holds_now();
@@ -402,7 +403,7 @@ void TimelapseInstallOverlay::step_install_locally() {
         step_show_install_instructions();
         return;
     }
-    const std::string script = HelixPluginInstaller().get_install_script_path();
+    const std::string script = install_script_path();
     ProcessRunner runner =
         runner_override_ ? runner_override_ : timelapse_install_runner(install_cancel_);
     set_status(lv_tr("Installing the timelapse plugin..."));
@@ -503,9 +504,7 @@ void TimelapseInstallOverlay::on_local_install_done(const LocalPluginResult& res
     step_configure_moonraker();
 }
 
-// ============================================================================
 // RECHECK AFTER SSH INSTALL
-// ============================================================================
 
 void TimelapseInstallOverlay::recheck_after_install() {
     const unsigned gen = run_generation_;
@@ -541,9 +540,7 @@ void TimelapseInstallOverlay::recheck_after_install() {
             }));
 }
 
-// ============================================================================
 // STEP 4: CONFIGURE MOONRAKER
-// ============================================================================
 
 void TimelapseInstallOverlay::step_configure_moonraker() {
     set_step(Step::CONFIGURE_MOONRAKER);
@@ -573,7 +570,6 @@ void TimelapseInstallOverlay::download_and_modify_config() {
                 if (!is_current(gen, Step::CONFIGURE_MOONRAKER))
                     return;
 
-                // If [timelapse] already exists in moonraker.conf, config is done
                 if (has_timelapse_section(moonraker_content) ||
                     helix::MoonrakerConfigManager::has_section(moonraker_content, "timelapse")) {
                     spdlog::info("[{}] moonraker.conf already has [timelapse] section", get_name());
@@ -621,7 +617,7 @@ void TimelapseInstallOverlay::download_helix_config(const std::string& moonraker
                     step_restart_moonraker();
                     return;
                 }
-                write_timelapse_config(helix_content, moonraker_content);
+                resolve_snapshot_pin(helix_content, moonraker_content);
             }),
         lifetime_.bg_cb("TimelapseInstallOverlay::helix_conf_err", [this, gen, moonraker_content,
                                                                     moonraker_found](
@@ -630,7 +626,7 @@ void TimelapseInstallOverlay::download_helix_config(const std::string& moonraker
                 return;
             if (err.type == MoonrakerErrorType::FILE_NOT_FOUND) {
                 spdlog::info("[{}] helixscreen.conf not found, creating new", get_name());
-                write_timelapse_config("", moonraker_content);
+                resolve_snapshot_pin("", moonraker_content);
                 return;
             }
             spdlog::error("[{}] Failed to download helixscreen.conf: {}", get_name(), err.message);
@@ -643,21 +639,54 @@ void TimelapseInstallOverlay::download_helix_config(const std::string& moonraker
         }));
 }
 
-void TimelapseInstallOverlay::write_timelapse_config(const std::string& helix_content,
-                                                     const std::string& moonraker_content) {
+void TimelapseInstallOverlay::resolve_snapshot_pin(const std::string& helix_content,
+                                                   const std::string& moonraker_content) {
     const unsigned gen = run_generation_;
-    // Add [timelapse] and [update_manager timelapse] sections to helixscreen.conf
-    std::string new_helix = helix::MoonrakerConfigManager::add_section(
-        helix_content, "timelapse", {}, "Timelapse - added by HelixScreen");
-    new_helix = helix::MoonrakerConfigManager::add_section(
-        new_helix, "update_manager timelapse",
-        {{"type", "git_repo"},
-         {"primary_branch", "main"},
-         {"path", "~/moonraker-timelapse"},
-         {"origin", "https://github.com/mainsail-crew/moonraker-timelapse.git"},
-         {"managed_services", "klipper moonraker"}});
+    // The probes ask this host what the plugin will fetch on Moonraker's: only
+    // the same host answers that.
+    if (!api_ || get_printer_state().moonraker_locality() != helix::MoonrakerLocality::Local) {
+        write_timelapse_config(helix_content, moonraker_content, "");
+        return;
+    }
+    api_->timelapse().get_webcam_list(
+        [this, gen, helix_content, moonraker_content,
+         token = lifetime_.token()](const std::vector<WebcamInfo>& webcams) {
+            // The plugin records from the first webcam unless told otherwise.
+            std::string snapshot = webcams.empty() ? "" : webcams.front().snapshot_url;
+            helix::http::HttpExecutor::fast().submit([this, gen, helix_content, moonraker_content,
+                                                      token, snapshot]() {
+                std::string pin =
+                    helix::timelapse_snapshot_pin(snapshot, [](const std::string& url) {
+                        return helix::probe_image_reachable(url);
+                    });
+                token.defer("TimelapseInstallOverlay::snapshot_pin",
+                            [this, gen, helix_content, moonraker_content, pin]() {
+                                if (!is_current(gen, Step::CONFIGURE_MOONRAKER))
+                                    return;
+                                if (!pin.empty()) {
+                                    spdlog::info("[{}] Pinning the timelapse snapshot URL to {}",
+                                                 get_name(), pin);
+                                }
+                                write_timelapse_config(helix_content, moonraker_content, pin);
+                            });
+            });
+        },
+        lifetime_.bg_cb("TimelapseInstallOverlay::snapshot_pin_err",
+                        [this, gen, helix_content, moonraker_content](const MoonrakerError& err) {
+                            if (!is_current(gen, Step::CONFIGURE_MOONRAKER))
+                                return;
+                            spdlog::warn("[{}] Webcam list unavailable, no snapshot pin: {}",
+                                         get_name(), err.message);
+                            write_timelapse_config(helix_content, moonraker_content, "");
+                        }));
+}
 
-    // Upload helixscreen.conf
+void TimelapseInstallOverlay::write_timelapse_config(const std::string& helix_content,
+                                                     const std::string& moonraker_content,
+                                                     const std::string& snapshot_pin) {
+    const unsigned gen = run_generation_;
+    std::string new_helix = helix::add_timelapse_sections(helix_content, snapshot_pin);
+
     api_->transfers().upload_file(
         "config", "helixscreen.conf", new_helix,
         lifetime_.bg_cb(
@@ -667,7 +696,6 @@ void TimelapseInstallOverlay::write_timelapse_config(const std::string& helix_co
                     return;
                 spdlog::info("[{}] helixscreen.conf updated with timelapse config", get_name());
 
-                // Ensure [include helixscreen.conf] is in moonraker.conf
                 if (helix::MoonrakerConfigManager::has_include_line(moonraker_content)) {
                     spdlog::info("[{}] moonraker.conf already has include line", get_name());
                     set_status(lv_tr("Configuration added successfully."));
@@ -724,7 +752,6 @@ bool TimelapseInstallOverlay::has_timelapse_section(const std::string& content) 
         if (start == std::string::npos)
             continue;
         std::string trimmed = line.substr(start);
-        // Trim trailing whitespace and carriage returns (Windows line endings)
         size_t end = trimmed.find_last_not_of(" \t\r");
         if (end != std::string::npos)
             trimmed = trimmed.substr(0, end + 1);
@@ -738,7 +765,6 @@ bool TimelapseInstallOverlay::has_timelapse_section(const std::string& content) 
 
 std::string TimelapseInstallOverlay::append_timelapse_config(const std::string& content) {
     std::string result = content;
-    // Ensure trailing newline
     if (!result.empty() && result.back() != '\n') {
         result += '\n';
     }
@@ -755,9 +781,7 @@ std::string TimelapseInstallOverlay::append_timelapse_config(const std::string& 
     return result;
 }
 
-// ============================================================================
 // STEP 5: RESTART MOONRAKER
-// ============================================================================
 
 void TimelapseInstallOverlay::step_restart_moonraker() {
     const unsigned gen = run_generation_;
@@ -807,9 +831,7 @@ void TimelapseInstallOverlay::step_restart_moonraker() {
             }));
 }
 
-// ============================================================================
 // STEP 6: VERIFY
-// ============================================================================
 
 void TimelapseInstallOverlay::step_verify() {
     const unsigned gen = run_generation_;
@@ -837,7 +859,6 @@ void TimelapseInstallOverlay::step_verify() {
                 if (step_progress_) {
                     ui_step_progress_set_completed(step_progress_, static_cast<int>(Step::VERIFY));
                 }
-                // Update capability state so UI reflects timelapse availability
                 get_printer_state().set_timelapse_available(true);
                 show_action_button(lv_tr("Done"), []() { helix::nav::go_back(); });
                 ToastManager::instance().show(ToastSeverity::SUCCESS,
@@ -860,9 +881,7 @@ void TimelapseInstallOverlay::step_verify() {
         }));
 }
 
-// ============================================================================
 // PUBLIC OPENER (called from advanced panel)
-// ============================================================================
 
 void open_timelapse_install() {
     get_global_timelapse_install().show(lv_screen_active());

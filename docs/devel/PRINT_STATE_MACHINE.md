@@ -181,7 +181,7 @@ rejects that cast.
 | Ask | When | True for |
 |---|---|---|
 | `job_holds_machine(PrintState)` (`include/print_lifecycle_state.h`) | "would acting now fight the printer for the toolhead?" | `Preparing`, `Printing`, `Paused` |
-| `printer_has_job(PrintJobState)` (`include/printer_state.h`) | "does the PRINTER report holding a job?" | `PRINTING`, `PAUSED` |
+| `printer_has_job(PrintJobState)` (`include/print_job_state.h`) | "does the PRINTER report holding a job?" | `PRINTING`, `PAUSED` |
 
 `printer_has_job()` is the narrower, wire-level question, and several callers need
 exactly that: the Stop/Pause button routing, the preparing-claim reconciliation, the

@@ -2,6 +2,7 @@
 #include "../test_fixtures.h"
 #include "../test_helpers/config_test_access.h"
 #include "../test_helpers/log_capture.h"
+#include "../test_helpers/unique_temp_dir.h"
 #include "core/update_queue.h"
 #include "k2_stock_detection_source.h"
 #include "printer_state.h"
@@ -251,7 +252,8 @@ TEST_CASE_METHOD(XMLTestFixture, "K2StockSource reports the printer's ai_control
                  "[detection][k2]") {
     // start() reads the ai_control file once, so each section writes the value
     // it exercises and builds the source against that file.
-    static constexpr const char* kAiJson = "/tmp/helix_k2_aicontrol_test.json";
+    helix::test::ScopedTempDir dir("helix_k2_aicontrol_test");
+    const std::string kAiJson = dir.file("ai_control.json");
     auto make_harness = [&](std::optional<int> ai_switch, std::optional<int> pause_print) {
         json ai{{"pastaTime", 25}, {"pastaTruth", 77}};
         if (ai_switch.has_value())
@@ -287,13 +289,12 @@ TEST_CASE_METHOD(XMLTestFixture, "K2StockSource reports the printer's ai_control
         CHECK(pref->enabled);
         CHECK(pref->pause);
     }
-
-    std::remove(kAiJson);
 }
 
 TEST_CASE_METHOD(XMLTestFixture, "K2StockSource reports, never pauses the print itself",
                  "[detection][k2]") {
-    static constexpr const char* kAiJson = "/tmp/helix_k2_aicontrol_test.json";
+    helix::test::ScopedTempDir dir("helix_k2_aicontrol_test");
+    const std::string kAiJson = dir.file("ai_control.json");
     {
         std::ofstream f(kAiJson);
         f << json{{"ai_control", {{"pastaTime", 25}, {"pastaTruth", 77}, {"pausePrint", 1}}}}
@@ -312,7 +313,6 @@ TEST_CASE_METHOD(XMLTestFixture, "K2StockSource reports, never pauses the print 
     // HelixScreen does the pausing for this source, so the pause-on-detect
     // setting governs it (drives the settings row's visibility subject).
     CHECK_FALSE(h.src.self_pauses());
-    std::remove(kAiJson);
 }
 
 TEST_CASE("K2StockSource refresh_capability re-probes without a restart", "[detection][k2]") {

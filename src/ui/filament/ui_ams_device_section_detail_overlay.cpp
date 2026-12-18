@@ -14,7 +14,6 @@
 #include "ui_error_reporting.h"
 #include "ui_event_safety.h"
 #include "ui_guided_device_flow.h"
-#include "ui_modal.h"
 #include "ui_slider_scale.h"
 #include "ui_text.h"
 #include "ui_utils.h"
@@ -26,8 +25,11 @@
 #include "core/observer_factory.h"
 #include "core/static_panel_registry.h"
 #include "display_numbering.h"
+#include "helix-xml/src/xml/lv_xml.h"
 #include "lvgl.h"
+#include "notice.h"
 #include "print_lifecycle_state.h"
+#include "tool_state.h"
 #include "ui/ui_widget_helpers.h"
 
 #include <spdlog/fmt/fmt.h>
@@ -40,19 +42,13 @@
 
 namespace helix::ui {
 
-// ============================================================================
 // SINGLETON ACCESSOR
-// ============================================================================
 
-// ============================================================================
 // DESTRUCTOR
-// ============================================================================
 
 AmsDeviceSectionDetailOverlay::~AmsDeviceSectionDetailOverlay() = default;
 
-// ============================================================================
 // INITIALIZATION
-// ============================================================================
 
 void AmsDeviceSectionDetailOverlay::init_subjects() {
     init_subjects_guarded([this]() {
@@ -75,9 +71,7 @@ void AmsDeviceSectionDetailOverlay::register_callbacks() {
     });
 }
 
-// ============================================================================
 // UI CREATION
-// ============================================================================
 
 lv_obj_t* AmsDeviceSectionDetailOverlay::create(lv_obj_t* parent) {
     if (!OverlayBase::create(parent)) {
@@ -85,8 +79,10 @@ lv_obj_t* AmsDeviceSectionDetailOverlay::create(lv_obj_t* parent) {
     }
 
     // The dynamic actions container
-    actions_container_ =
-        helix::ui::find_required(overlay_root_, "section_actions_container", get_name());
+    actions_container_ = lv_xml_component_get_slot(overlay_root_, "section_actions");
+    if (!actions_container_) {
+        spdlog::error("[{}] no section_actions slot", get_name());
+    }
     return overlay_root_;
 }
 
@@ -233,15 +229,19 @@ void AmsDeviceSectionDetailOverlay::refresh() {
     spdlog::debug("[{}] Created {} controls for section '{}'", get_name(), count, section_id_);
 }
 
-// ============================================================================
 // DYNAMIC CONTROL CREATION
-// ============================================================================
 
 std::string device_action_label(const helix::printer::DeviceAction& action) {
     std::string label = lv_tr(action.label.c_str());
+    // Punctuation only, so the format stays untranslated: a translated format whose
+    // placeholders differ would throw, and the firmware builds without exceptions.
+    if (!action.extruder.empty()) {
+        const HeadIdentity head = ToolState::instance().head_identity_for_extruder(action.extruder);
+        if (head.index >= 0) {
+            return fmt::format("{} - {}", label, active_head_label(head, ToolLabelForm::Full));
+        }
+    }
     if (action.tool_index >= 0) {
-        // Punctuation only, so the format stays untranslated: a translated format whose
-        // placeholders differ would throw, and the firmware builds without exceptions.
         label = fmt::format("{} - {}", label,
                             active_tool_label(tool_label(action.tool_index), action.tool_index,
                                               ToolLabelForm::Full));
@@ -258,6 +258,17 @@ std::string device_action_disabled_cond(const helix::printer::DeviceAction& acti
 }
 
 namespace {
+
+/// A control's confirmation toast, with the backend's note (its success suggestion, such
+/// as when the change takes effect) as the toast's second line.
+void confirm_done(const AmsError& result, const std::string& message) {
+    if (result.suggestion.empty()) {
+        NOTIFY_INFO("{}", message);
+        return;
+    }
+    spdlog::info("[USER] {} ({})", message, result.suggestion);
+    helix::publish_detail_notification(helix::NoticeSeverity::INFO, message, result.suggestion);
+}
 
 /// The slider positions one unit of @p action's value spans.
 SliderScale slider_scale(const helix::printer::DeviceAction& action) {
@@ -456,9 +467,7 @@ void AmsDeviceSectionDetailOverlay::create_button(lv_obj_t* row,
     }
 }
 
-// ============================================================================
 // EVENT DISPATCH
-// ============================================================================
 
 const helix::printer::DeviceAction*
 AmsDeviceSectionDetailOverlay::action_for_event(lv_event_t* e) const {
@@ -522,6 +531,7 @@ void AmsDeviceSectionDetailOverlay::show_slider_value(lv_obj_t* row,
     if (lv_obj_t* field = helix::ui::find_required(row, "value_field", get_name())) {
         // required-names: setting_value_field
         if (lv_obj_t* value = helix::ui::find_required(field, "value", get_name())) {
+            // DECLARATIVE_OK: a slider row generated per device action, its value tracks the drag
             lv_label_set_text(value, text.c_str());
         }
     }
@@ -546,8 +556,9 @@ void AmsDeviceSectionDetailOverlay::apply_slider_value(const helix::printer::Dev
     // The value travels as float, the type the section's sliders have always sent.
     AmsError result = execute(action, std::any(static_cast<float>(sent)));
     if (result.success()) {
-        NOTIFY_INFO(lv_tr("{} set to {}"), device_action_label(action),
-                    slider_value_text(sent, scale, action.unit));
+        confirm_done(result,
+                     fmt::format(fmt::runtime(lv_tr("{} set to {}")), device_action_label(action),
+                                 slider_value_text(sent, scale, action.unit)));
     } else if (slider) {
         // The backend kept its old value; so does the row.
         const double kept =
@@ -558,9 +569,7 @@ void AmsDeviceSectionDetailOverlay::apply_slider_value(const helix::printer::Dev
     }
 }
 
-// ============================================================================
 // STATIC CALLBACKS
-// ============================================================================
 
 void AmsDeviceSectionDetailOverlay::on_action_clicked(lv_event_t* e) {
     LVGL_SAFE_EVENT_CB_BEGIN("[AmsDeviceSectionDetailOverlay] on_action_clicked");
@@ -612,9 +621,11 @@ void AmsDeviceSectionDetailOverlay::on_toggle_changed(lv_event_t* e) {
         const bool new_value = lv_obj_has_state(sw, LV_STATE_CHECKED);
         spdlog::debug("[AmsDeviceSectionDetailOverlay] Toggle changed: {} = {}", action->id,
                       new_value);
-        if (overlay.execute(*action, std::any(new_value)).success()) {
-            NOTIFY_INFO(new_value ? lv_tr("{} enabled") : lv_tr("{} disabled"),
-                        device_action_label(*action));
+        if (const AmsError result = overlay.execute(*action, std::any(new_value));
+            result.success()) {
+            confirm_done(result, fmt::format(fmt::runtime(new_value ? lv_tr("{} enabled")
+                                                                    : lv_tr("{} disabled")),
+                                             device_action_label(*action)));
         } else if (new_value) {
             lv_obj_remove_state(sw, LV_STATE_CHECKED);
         } else {
@@ -714,92 +725,30 @@ void AmsDeviceSectionDetailOverlay::on_dropdown_changed(lv_event_t* e) {
         lv_dropdown_set_text(dropdown, nullptr);
         const uint32_t selected = lv_dropdown_get_selected(dropdown);
         if (selected < action->options.size()) {
-            const std::string choice = action->options[selected];
-            spdlog::debug("[AmsDeviceSectionDetailOverlay] Dropdown changed: {} = '{}'", action->id,
+            // The cached action list may be rebuilt during the call.
+            const helix::printer::DeviceAction picked = *action;
+            const std::string choice = picked.options[selected];
+            spdlog::debug("[AmsDeviceSectionDetailOverlay] Dropdown changed: {} = '{}'", picked.id,
                           choice);
-            const auto* shown = std::any_cast<std::string>(&action->current_value);
-            const auto* confirm = action->option_confirm_for(choice);
-            if (confirm && !(shown && *shown == choice)) {
-                overlay.confirm_dropdown_choice(*action, choice, *confirm);
-            } else {
-                const helix::printer::DeviceAction picked = *action;
-                overlay.apply_dropdown_choice(picked, choice);
+            // A backend whose printer answers later reports once it has, even if
+            // this overlay has closed by then.
+            const std::string label = device_action_label(picked);
+            const AmsError sent =
+                overlay.execute(picked, std::any(choice), [label, choice](const AmsError& result) {
+                    if (result.success()) {
+                        NOTIFY_INFO(lv_tr("{} set to {}"), label, choice);
+                    } else {
+                        helix::ui::notify_ams_error(result);
+                    }
+                });
+            if (!sent.success()) {
+                // The backend kept its value; so does the row.
+                overlay.refresh();
             }
         }
     }
 
     LVGL_SAFE_EVENT_CB_END();
-}
-
-void AmsDeviceSectionDetailOverlay::apply_dropdown_choice(
-    const helix::printer::DeviceAction& action, const std::string& choice) {
-    // The row may have been rebuilt since the pick (a confirmation was open),
-    // so it is set to the choice it is about to send.
-    if (lv_obj_t* row = row_for(action.id)) {
-        // required-names: setting_dropdown_row
-        if (lv_obj_t* dropdown = helix::ui::find_required(row, "dropdown", get_name())) {
-            const auto it = std::find(action.options.begin(), action.options.end(), choice);
-            if (it != action.options.end()) {
-                lv_dropdown_set_text(dropdown, nullptr);
-                lv_dropdown_set_selected(dropdown,
-                                         static_cast<uint32_t>(it - action.options.begin()));
-            }
-        }
-    }
-    // A backend the printer answers later reports here once it has, even if the
-    // overlay has closed by then, and redraws an open section itself on a refusal.
-    const AmsError sent = execute(action, std::any(choice),
-                                  [label = device_action_label(action), choice](const AmsError& r) {
-                                      if (r.success()) {
-                                          NOTIFY_INFO(lv_tr("{} set to {}"), label, choice);
-                                      } else {
-                                          notify_ams_error(r);
-                                      }
-                                  });
-    if (!sent.success()) {
-        // The backend kept its value; so does the row.
-        refresh();
-    }
-}
-
-void AmsDeviceSectionDetailOverlay::confirm_dropdown_choice(
-    const helix::printer::DeviceAction& action, const std::string& choice,
-    const helix::printer::DeviceAction::OptionConfirm& confirm) {
-    const std::string id = action.id;
-    const std::string title = device_action_label(action);
-    // Cancelled or dismissed, the row goes back to the value the backend reports.
-    ConfirmOptions opts;
-    opts.on_cancel = [] { get_ams_device_section_detail_overlay().refresh(); };
-    opts.on_dismiss = [] { get_ams_device_section_detail_overlay().refresh(); };
-    opts.owner_token = lifetime_.token();
-    modal_confirm(
-        title.c_str(), lv_tr(confirm.message.c_str()), ModalSeverity::Warning,
-        lv_tr(confirm.confirm_label.c_str()),
-        [id, choice] { get_ams_device_section_detail_overlay().on_choice_confirmed(id, choice); },
-        opts);
-}
-
-void AmsDeviceSectionDetailOverlay::on_choice_confirmed(const std::string& action_id,
-                                                        const std::string& choice) {
-    for (const auto& action : cached_actions_) {
-        if (action.id != action_id) {
-            continue;
-        }
-        // A refresh while the confirmation was open can have made it unavailable.
-        if (!action.enabled || std::find(action.options.begin(), action.options.end(), choice) ==
-                                   action.options.end()) {
-            spdlog::info("[AmsDeviceSectionDetailOverlay] Confirmed '{}' for '{}' dropped: {}",
-                         choice, action_id, action.disable_reason);
-            refresh();
-            return;
-        }
-        const helix::printer::DeviceAction picked = action;
-        apply_dropdown_choice(picked, choice);
-        return;
-    }
-    spdlog::warn("[AmsDeviceSectionDetailOverlay] Confirmed choice for vanished action '{}'",
-                 action_id);
-    refresh();
 }
 
 } // namespace helix::ui

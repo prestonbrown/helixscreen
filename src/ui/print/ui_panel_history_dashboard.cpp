@@ -17,6 +17,7 @@
 #include "i_moonraker_api.h"
 #include "i_moonraker_client.h"
 #include "lvgl.h"
+#include "printer_network_state.h"
 #include "printer_state.h"
 #include "sort_small.h"
 #include "theme_manager.h"
@@ -32,30 +33,21 @@
 using namespace helix;
 using helix::ui::find_required;
 
-// ============================================================================
 // Constants
-// ============================================================================
 
 namespace {
 
-/// Filament-by-type bar row: share of the row width taken by each element.
-///
-/// These must sum to less than 100 so the row cannot overflow its card at any
-/// width — the three inter-element gaps and the right-aligning spacer live in
-/// the remainder. They replaced fixed pixel widths (50px type, 60px amount) that
-/// needed 207px on the 170px card this chart gets at 480x272, which clipped the
-/// amount label (prestonbrown/helixscreen#1204).
-constexpr int kFilamentRowTypePct = 22;
+/// The top materials the chart has room for.
+constexpr size_t kFilamentRowCount = 4;
+/// The bar's largest share of a Filament by Type row. history_filament_row.xml
+/// gives the material 22% and the amount 36%: the three sum under 100%, so the
+/// gaps and the right-aligning spacer fit at any card width (a 170px card at
+/// 480x272 included), and the amount never spills past the edge.
 constexpr int kFilamentRowBarMaxPct = 30;
-constexpr int kFilamentRowAmountPct = 36;
-static_assert(kFilamentRowTypePct + kFilamentRowBarMaxPct + kFilamentRowAmountPct < 100,
-              "filament bar row shares must leave room for gaps and the spacer");
 
 } // namespace
 
-// ============================================================================
 // CONSTRUCTOR
-// ============================================================================
 
 HistoryDashboardPanel::HistoryDashboardPanel() : history_manager_(get_print_history_manager()) {}
 
@@ -69,14 +61,17 @@ HistoryDashboardPanel::~HistoryDashboardPanel() {
     }
 }
 
-// ============================================================================
 // Subject Initialization
-// ============================================================================
 
 void HistoryDashboardPanel::init_subjects() {
     // Initialize subject for empty state visibility binding
     // 0 = no history (show empty state), 1 = has history (show stats grid)
     UI_MANAGED_SUBJECT_INT(history_has_jobs_subject_, 0, "history_has_jobs", subjects_);
+    // The four Filament by Type rows are static XML bound to these
+    for (auto* pool : {&fil_type_pool_, &fil_amount_pool_, &fil_color_pool_, &fil_bar_w_pool_,
+                       &fil_shown_pool_}) {
+        pool->ensure_size(kFilamentRowCount);
+    }
 
     // Boolean subjects for filter button state binding (L040: two bind_styles pattern)
     // Default to ALL_TIME (only "all" button is active)
@@ -87,7 +82,6 @@ void HistoryDashboardPanel::init_subjects() {
     UI_MANAGED_SUBJECT_INT(history_filter_year_active_, 0, "history_filter_year_active", subjects_);
     UI_MANAGED_SUBJECT_INT(history_filter_all_active_, 1, "history_filter_all_active", subjects_);
 
-    // Initialize string subjects for stat labels
     UI_MANAGED_SUBJECT_STRING(stat_total_prints_subject_, stat_total_prints_buf_, "0",
                               "stat_total_prints", subjects_);
 
@@ -121,9 +115,7 @@ void HistoryDashboardPanel::deinit_subjects() {
     spdlog::debug("[{}] Subjects deinitialized", get_name());
 }
 
-// ============================================================================
 // Callback Registration
-// ============================================================================
 
 void HistoryDashboardPanel::register_callbacks() {
     register_xml_callbacks({
@@ -157,9 +149,7 @@ void HistoryDashboardPanel::register_callbacks() {
     });
 }
 
-// ============================================================================
 // Create
-// ============================================================================
 
 lv_obj_t* HistoryDashboardPanel::create(lv_obj_t* parent) {
     if (!OverlayBase::create(parent)) {
@@ -190,18 +180,14 @@ lv_obj_t* HistoryDashboardPanel::create(lv_obj_t* parent) {
     return overlay_root_;
 }
 
-// ============================================================================
 // Lifecycle Hooks
-// ============================================================================
 
 void HistoryDashboardPanel::on_ui_destroyed() {
     trend_series_ = nullptr;
-    filament_bar_rows_.clear();
     connection_observer_.reset();
 }
 
 void HistoryDashboardPanel::on_activate() {
-    // Call base class first
     OverlayBase::on_activate();
 
     is_active_ = true;
@@ -233,13 +219,9 @@ void HistoryDashboardPanel::on_deactivating(DeactivateReason) {
         history_manager_->remove_observer(&history_observer_);
         history_observer_ = nullptr;
     }
-
-    // Call base class last
 }
 
-// ============================================================================
 // PUBLIC API
-// ============================================================================
 
 void HistoryDashboardPanel::set_time_filter(HistoryTimeFilter filter) {
     if (current_filter_ == filter) {
@@ -258,9 +240,7 @@ void HistoryDashboardPanel::set_time_filter(HistoryTimeFilter filter) {
     refresh_data();
 }
 
-// ============================================================================
 // DATA FETCHING
-// ============================================================================
 
 void HistoryDashboardPanel::refresh_data() {
     if (!history_manager_) {
@@ -276,7 +256,6 @@ void HistoryDashboardPanel::refresh_data() {
         return;
     }
 
-    // Calculate time range based on filter
     double since = 0.0;
     double now = static_cast<double>(std::time(nullptr));
 
@@ -310,7 +289,6 @@ void HistoryDashboardPanel::refresh_data() {
         history_manager_->ensure_covers_since(since);
     }
 
-    // Get time-filtered jobs from manager (DRY: uses shared cache)
     cached_jobs_ = history_manager_->get_jobs_since(since);
     update_coverage_note(!covered);
     spdlog::info("[{}] Got {} jobs from manager (filter={})", get_name(), cached_jobs_.size(),
@@ -329,7 +307,6 @@ void HistoryDashboardPanel::refresh_data() {
 void HistoryDashboardPanel::fetch_totals_for_all_time() {
     IMoonrakerAPI* api = get_moonraker_api();
     if (!api) {
-        // Fallback to cached jobs if no API
         update_statistics(cached_jobs_);
         return;
     }
@@ -361,7 +338,6 @@ void HistoryDashboardPanel::update_all_time_statistics(const PrintHistoryTotals&
         return;
     }
 
-    // Total prints, time, filament from server-computed totals (accurate)
     char buf[32];
     snprintf(buf, sizeof(buf), "%llu", static_cast<unsigned long long>(totals.total_jobs));
     lv_subject_set_string(&stat_total_prints_subject_, buf);
@@ -405,7 +381,6 @@ void HistoryDashboardPanel::update_statistics(const std::vector<PrintHistoryJob>
     lv_subject_set_int(&history_has_jobs_subject_, jobs.empty() ? 0 : 1);
 
     if (jobs.empty()) {
-        // Clear stats via subjects (bindings will update UI automatically)
         lv_subject_set_string(&stat_total_prints_subject_, "0");
         lv_subject_set_string(&stat_print_time_subject_, "0h");
         lv_subject_set_string(&stat_filament_subject_, "0m");
@@ -427,14 +402,12 @@ void HistoryDashboardPanel::update_statistics(const std::vector<PrintHistoryJob>
         }
     }
 
-    // Calculate success rate
     double success_rate = 0.0;
     if (total_prints > 0) {
         success_rate =
             (static_cast<double>(completed_count) / static_cast<double>(total_prints)) * 100.0;
     }
 
-    // Update stat subjects (bindings will update UI automatically)
     char buf[32];
     snprintf(buf, sizeof(buf), "%llu", static_cast<unsigned long long>(total_prints));
     lv_subject_set_string(&stat_total_prints_subject_, buf);
@@ -456,9 +429,7 @@ void HistoryDashboardPanel::update_statistics(const std::vector<PrintHistoryJob>
                   format_filament(total_filament), success_rate);
 }
 
-// ============================================================================
 // FORMATTING HELPERS
-// ============================================================================
 
 std::string HistoryDashboardPanel::format_duration(double seconds) {
     return helix::format::duration(static_cast<int>(seconds));
@@ -471,22 +442,18 @@ std::string HistoryDashboardPanel::format_filament(double mm) {
 
     double meters = mm / 1000.0;
     if (meters < 1000) {
-        // Show 1 decimal for meters
         char buf[32];
         snprintf(buf, sizeof(buf), "%.1fm", meters);
         return buf;
     }
 
-    // Kilometers for really large values
     double km = meters / 1000.0;
     char buf[32];
     snprintf(buf, sizeof(buf), "%.1fkm", km);
     return buf;
 }
 
-// ============================================================================
 // CHART HELPERS
-// ============================================================================
 
 void HistoryDashboardPanel::create_trend_chart() {
     if (!trend_chart_container_) {
@@ -494,7 +461,6 @@ void HistoryDashboardPanel::create_trend_chart() {
         return;
     }
 
-    // Create line chart for prints trend
     trend_chart_ = lv_chart_create(trend_chart_container_);
     if (!trend_chart_) {
         spdlog::error("[{}] Failed to create trend chart", get_name());
@@ -525,14 +491,12 @@ void HistoryDashboardPanel::create_trend_chart() {
     lv_obj_set_style_width(trend_chart_, 0, LV_PART_INDICATOR);
     lv_obj_set_style_height(trend_chart_, 0, LV_PART_INDICATOR);
 
-    // Add data series with gold color
     trend_series_ = lv_chart_add_series(trend_chart_, line_color, LV_CHART_AXIS_PRIMARY_Y);
     if (!trend_series_) {
         spdlog::error("[{}] Failed to create trend series", get_name());
         return;
     }
 
-    // Initialize with zero data
     for (int i = 0; i < get_trend_period_count(); i++) {
         lv_chart_set_next_value(trend_chart_, trend_series_, 0);
     }
@@ -546,12 +510,11 @@ void HistoryDashboardPanel::create_filament_chart() {
         return;
     }
 
-    // Container is a flex column - rows will be added dynamically in update_filament_chart()
+    // The rows are static XML; update_filament_chart() publishes their subjects.
     spdlog::debug("[{}] Filament chart container ready for labeled bars", get_name());
 }
 
 int HistoryDashboardPanel::get_trend_period_count() const {
-    // Number of data points for trend based on time filter
     switch (current_filter_) {
     case HistoryTimeFilter::DAY:
         return 24; // Hourly for day view
@@ -568,7 +531,6 @@ int HistoryDashboardPanel::get_trend_period_count() const {
 }
 
 double HistoryDashboardPanel::get_trend_period_seconds() const {
-    // Seconds per time bucket based on current filter
     switch (current_filter_) {
     case HistoryTimeFilter::DAY:
         return 60 * 60; // 1 hour
@@ -631,7 +593,6 @@ void HistoryDashboardPanel::update_trend_chart(const std::vector<PrintHistoryJob
     double period_seconds = get_trend_period_seconds();
     double now = static_cast<double>(std::time(nullptr));
 
-    // Update period label text via subject (binding will update UI automatically)
     const char* period_text = lv_tr("Last 7 days");
     switch (current_filter_) {
     case HistoryTimeFilter::DAY:
@@ -655,21 +616,18 @@ void HistoryDashboardPanel::update_trend_chart(const std::vector<PrintHistoryJob
     const std::vector<int> counts = count_trend_buckets(
         jobs, now, period_count, period_seconds, current_filter_ == HistoryTimeFilter::ALL_TIME);
 
-    // Find max for Y-axis scaling
     int max_count = 1;
     for (int count : counts) {
         if (count > max_count)
             max_count = count;
     }
 
-    // Update chart point count if it changed
     if (lv_chart_get_point_count(trend_chart_) != static_cast<uint32_t>(period_count)) {
         lv_chart_set_point_count(trend_chart_, static_cast<uint32_t>(period_count));
     }
 
     lv_chart_set_axis_range(trend_chart_, LV_CHART_AXIS_PRIMARY_Y, 0, max_count);
 
-    // Update series data - use lv_chart_set_series_value_by_id for precise control
     for (int i = 0; i < period_count; i++) {
         lv_chart_set_series_value_by_id(trend_chart_, trend_series_, static_cast<uint32_t>(i),
                                         counts[static_cast<size_t>(i)]);
@@ -686,13 +644,11 @@ void HistoryDashboardPanel::update_filament_chart(const std::vector<PrintHistory
         return;
     }
 
-    // Clear existing bar rows
-    for (auto& row : filament_bar_rows_) {
-        helix::ui::safe_delete(row);
+    // Rows past the materials this history has stay hidden
+    for (size_t i = 0; i < kFilamentRowCount; ++i) {
+        fil_shown_pool_.set_int(i, 0);
     }
-    filament_bar_rows_.clear();
 
-    // Aggregate filament by type
     std::map<std::string, double> filament_by_type;
 
     for (const auto& job : jobs) {
@@ -726,11 +682,10 @@ void HistoryDashboardPanel::update_filament_chart(const std::vector<PrintHistory
     helix::sort_small(sorted_types.begin(), sorted_types.end(),
                       [](const auto& a, const auto& b) { return a.second > b.second; });
 
-    if (sorted_types.size() > 4) {
-        sorted_types.resize(4);
+    if (sorted_types.size() > kFilamentRowCount) {
+        sorted_types.resize(kFilamentRowCount);
     }
 
-    // Find max for proportional bar widths
     double max_filament = 1.0;
     for (const auto& [type, amount] : sorted_types) {
         if (amount > max_filament)
@@ -741,7 +696,6 @@ void HistoryDashboardPanel::update_filament_chart(const std::vector<PrintHistory
     // This creates visually harmonious colors that fit the theme
     lv_color_t primary = theme_manager_get_color("primary");
 
-    // Convert primary to HSV to generate palette
     lv_color_hsv_t primary_hsv = lv_color_to_hsv(primary);
 
     // Generate colors by rotating hue - creates triadic/complementary harmony
@@ -755,8 +709,9 @@ void HistoryDashboardPanel::update_filament_chart(const std::vector<PrintHistory
             hash = hash * 31 + static_cast<uint32_t>(uc);
         }
 
-        // Rotate hue by hash-based offset (evenly distributed around color wheel)
-        // Use golden ratio angle (137.5 deg) for good distribution
+        // Rotate hue by a hash-based offset around the color wheel. 137 is the
+        // golden angle in degrees rounded down (137.5) and shares no factor with
+        // 360, so hash * 137 spreads distinct hashes over all 360 hues.
         uint16_t hue_offset = static_cast<uint16_t>((hash * 137) % 360);
         uint16_t new_hue = (primary_hsv.h + hue_offset) % 360;
 
@@ -768,93 +723,22 @@ void HistoryDashboardPanel::update_filament_chart(const std::vector<PrintHistory
         return lv_color_hsv_to_rgb(new_hue, sat, val);
     };
 
-    // Get theme color for text labels
-    lv_color_t text = theme_manager_get_color("text");
-
-    // Create labeled bar rows
-    for (const auto& [type, amount] : sorted_types) {
-        // Calculate bar width as percentage of max (leaving room for label and amount)
+    for (size_t row = 0; row < sorted_types.size(); ++row) {
+        const auto& [type, amount] = sorted_types[row];
+        // Bar width as a share of the heaviest material, never invisible
         int bar_pct = static_cast<int>((amount / max_filament) * 100);
         if (bar_pct < 5)
-            bar_pct = 5; // Minimum visible width
-
-        lv_obj_t* row = lv_obj_create(filament_chart_container_);
-        lv_obj_set_size(row, LV_PCT(100), LV_SIZE_CONTENT);
-        lv_obj_set_style_bg_opa(row, LV_OPA_0, 0);
-        lv_obj_set_style_border_width(row, 0, 0);
-        lv_obj_set_style_pad_all(row, 0, 0);
-        lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
-        lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_START);
-        lv_obj_set_style_pad_gap(row, theme_manager_get_spacing("space_xxs"), 0);
-        lv_obj_set_scrollable(row, false);
-        filament_bar_rows_.emplace_back(row);
-
-        // Use readable font size (small but legible)
-        const lv_font_t* font_small = lv_xml_get_font(nullptr, "montserrat_14");
-        if (!font_small) {
-            font_small = lv_xml_get_font(nullptr, "montserrat_12");
-        }
-
-        // Type label.
-        //
-        // Proportional, not a fixed pixel width: fixed widths of 50px (type) +
-        // up to 50% (bar) + 60px (amount) + 12px of gaps need 207px on the
-        // 170px-wide card this chart gets at 480x272, pushing the amount label
-        // past the card edge where it renders clipped ("10" showing as "1(").
-        // Percentages that sum under 100 cannot overflow at any card width; the
-        // three shares below total 88%, leaving the gaps and the spacer room.
-        lv_obj_t* type_label = lv_label_create(row);
-        lv_label_set_text(type_label, type.c_str());
-        lv_obj_set_width(type_label, LV_PCT(kFilamentRowTypePct));
-        lv_obj_set_style_text_color(type_label, text, 0);
-        if (font_small) {
-            lv_obj_set_style_text_font(type_label, font_small, 0);
-        }
-
-        // Get line height from font to match text size
-        int32_t line_height = font_small ? lv_font_get_line_height(font_small) : 16;
-
-        // Colored bar - width proportional to value (max kFilamentRowBarMaxPct
-        // of the row). Using percentage width ensures bars are proportional across
-        // all rows.
+            bar_pct = 5;
         int bar_width_pct = (bar_pct * kFilamentRowBarMaxPct) / 100;
         if (bar_width_pct < 3)
-            bar_width_pct = 3; // Minimum visibility
+            bar_width_pct = 3;
 
-        lv_obj_t* bar = lv_obj_create(row);
-        lv_obj_set_size(bar, LV_PCT(bar_width_pct), line_height);
-        lv_color_t bar_color = get_filament_color(type);
-        lv_obj_set_style_bg_color(bar, bar_color, 0);
-        lv_obj_set_style_bg_opa(bar, LV_OPA_COVER, 0);
-        lv_obj_set_style_radius(bar, 2, 0);
-        lv_obj_set_style_border_width(bar, 0, 0);
-        lv_obj_set_style_pad_all(bar, 0, 0);
-        lv_obj_set_scrollable(bar, false);
-
-        // Spacer to push amount to right edge (fills remaining space)
-        lv_obj_t* spacer = lv_obj_create(row);
-        lv_obj_set_height(spacer, 1);
-        lv_obj_set_flex_grow(spacer, 1);
-        lv_obj_set_style_bg_opa(spacer, LV_OPA_0, 0);
-        lv_obj_set_style_border_width(spacer, 0, 0);
-        lv_obj_set_style_pad_all(spacer, 0, 0);
-        lv_obj_set_scrollable(spacer, false);
-
-        // Amount label (fixed width, right-aligned text at row's right edge)
-        lv_obj_t* amount_label = lv_label_create(row);
-        std::string amount_str = format_filament(amount);
-        lv_label_set_text(amount_label, amount_str.c_str());
-        lv_obj_set_width(amount_label, LV_PCT(kFilamentRowAmountPct));
-        lv_obj_set_style_text_color(amount_label, text, 0);
-        lv_obj_set_style_text_align(amount_label, LV_TEXT_ALIGN_RIGHT, 0);
-        if (font_small) {
-            lv_obj_set_style_text_font(amount_label, font_small, 0);
-        }
-
-        spdlog::debug("[{}] Filament bar: {} = {} ({}%)", get_name(), type, amount_str, bar_pct);
+        fil_type_pool_.set_string(row, type);
+        fil_amount_pool_.set_string(row, format_filament(amount));
+        fil_color_pool_.set_color(row, lv_color_to_u32(get_filament_color(type)) & 0xFFFFFF);
+        fil_bar_w_pool_.set_int(row, lv_pct(bar_width_pct));
+        fil_shown_pool_.set_int(row, 1);
     }
-
-    spdlog::debug("[{}] Filament chart updated: {} types", get_name(), sorted_types.size());
 }
 
 void HistoryDashboardPanel::update_coverage_note(bool partial) {

@@ -10,6 +10,7 @@
  */
 
 #include "lvgl.h"
+#include "printer_capabilities_state.h"
 
 #include "hv/json.hpp"
 
@@ -93,7 +94,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
 
 TEST_CASE_METHOD(LVGLTestFixture, "CameraWidget reads its source from the per-widget config",
                  "[camera][webcam]") {
-    CameraWidget w;
+    CameraWidget w("camera");
     CHECK(CameraWidgetTestAccess::configured_source(w).empty());
 
     w.set_config({{"rotation", 90}, {"source", "Bed"}});

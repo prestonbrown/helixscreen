@@ -168,9 +168,11 @@ class RunnerFixture : public LVGLTestFixture {
         r.geometry[MotorId::StepperY] = {40.0f, 1.0f, 200};
         r.accel_chip[MotorId::StepperX] = "adxl345";
         r.accel_chip[MotorId::StepperY] = "adxl345";
+        // FIXED_TMP_OK: read-only input: nothing listens at this socket
         r.klippy_socket = "/tmp/klippy_uds";
         r.toggle.enable_gcode = "DAMP_ON";
         r.toggle.disable_gcode = "DAMP_OFF";
+        r.toggle.restore_gcode = "DAMP_RESTORE";
         return r;
     }
 
@@ -235,7 +237,8 @@ TEST_CASE_METHOD(RunnerFixture, "a sweep measures every speed on both motors, th
     CHECK(sources_alive == 0);
 }
 
-TEST_CASE_METHOD(RunnerFixture, "a comparison sweeps with compensation off, then on, then off",
+TEST_CASE_METHOD(RunnerFixture,
+                 "a comparison sweeps with compensation off, then on, then restores it",
                  "[ripple][runner]") {
     REQUIRE(runner->start(request(MotorRippleRunner::Mode::CompensationCompare), callbacks()));
     drain();
@@ -244,7 +247,7 @@ TEST_CASE_METHOD(RunnerFixture, "a comparison sweeps with compensation off, then
     const size_t on = index_of("DAMP_ON");
     CHECK(off < index_of("G4 P250"));
     CHECK(on > index_of("G4 P250"));
-    CHECK(index_of("DAMP_OFF", on) < api->scripts.size());
+    CHECK(api->scripts.back().find("DAMP_RESTORE") != std::string::npos);
     CHECK(last_script_restores());
     CHECK(api->speed_scripts == 148);
     CHECK(result->compensated_sweeps.size() == 2);
@@ -288,11 +291,11 @@ TEST_CASE_METHOD(RunnerFixture, "cancel mid-speed stops the sweep and restores t
     runner->cancel();
     drain();
     CHECK(last_script_restores());
-    // The limits come back before compensation is switched off, so a refused
+    // The limits come back before compensation is restored, so a refused
     // macro cannot leave the test limits behind.
     const std::string& cleanup = api->scripts.back();
-    REQUIRE(cleanup.find("DAMP_OFF") != std::string::npos);
-    CHECK(cleanup.find("SET_VELOCITY_LIMIT") < cleanup.find("DAMP_OFF"));
+    REQUIRE(cleanup.find("DAMP_RESTORE") != std::string::npos);
+    CHECK(cleanup.find("SET_VELOCITY_LIMIT") < cleanup.find("DAMP_RESTORE"));
     api->held(); // the in-flight speed finishing late sends nothing more
     drain();
     CHECK(api->speed_scripts == 1);

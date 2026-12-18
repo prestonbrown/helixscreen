@@ -27,9 +27,7 @@
 
 namespace helix::calibration {
 
-// ============================================================================
 // Belt Identification
-// ============================================================================
 
 /// Belt path identifiers for CoreXY
 enum class BeltPath {
@@ -79,9 +77,7 @@ enum class KinematicsType {
     CARTESIAN,
 };
 
-// ============================================================================
 // Hardware Detection
-// ============================================================================
 
 /// Hardware capabilities detected from printer
 struct BeltTensionHardware {
@@ -90,9 +86,7 @@ struct BeltTensionHardware {
     std::string kinematics_name; ///< Raw string from Klipper
 };
 
-// ============================================================================
 // Path Comparison
-// ============================================================================
 
 /// One path's response: (frequency Hz, psd_xyz) pairs, ascending frequency.
 using BeltCurve = std::vector<std::pair<float, float>>;
@@ -106,6 +100,20 @@ struct BeltResponse {
 };
 
 enum class BeltVerdict { MATCHED, CLOSE, ADJUST };
+
+/// A verdict's stored name ("matched", "close", "adjust"): what the calibration
+/// history keeps, so a saved entry means the same after the enum changes.
+[[nodiscard]] constexpr const char* belt_verdict_key(BeltVerdict v) {
+    switch (v) {
+    case BeltVerdict::MATCHED:
+        return "matched";
+    case BeltVerdict::CLOSE:
+        return "close";
+    case BeltVerdict::ADJUST:
+        break;
+    }
+    return "adjust";
+}
 
 /// Provisional: they sort every real capture in tests/fixtures/belt_sweeps/
 /// plausibly, but no known-good reference exists yet for a printer that reads
@@ -174,17 +182,13 @@ struct BeltComparison {
 [[nodiscard]] BeltComparison compare_belt_paths(const BeltCurve& a, const BeltCurve& b,
                                                 float band_min_hz, float band_max_hz);
 
-// ============================================================================
 // Analysis Functions
-// ============================================================================
 
 /// Calculate Pearson correlation between two PSD curves (returns 0-100)
 float calculate_similarity(const std::vector<std::pair<float, float>>& curve_a,
                            const std::vector<std::pair<float, float>>& curve_b);
 
-// ============================================================================
 // Accelerometer Data Processing
-// ============================================================================
 
 /// Single accelerometer sample from Klipper CSV
 struct AccelSample {
@@ -204,7 +208,7 @@ std::vector<AccelSample> parse_accel_csv(const std::string& csv_data);
 /// @param max_freq_hz Highest frequency to compute, clamped to Nyquist. The
 ///        default preserves the original 250 Hz behaviour. Harmonic analysis
 ///        needs roughly n_harmonics * f0 of bandwidth or the upper harmonics
-///        fall outside the array; see pitch_estimator.h.
+///        fall outside the array.
 std::vector<std::pair<float, float>> compute_psd(const std::vector<AccelSample>& samples,
                                                  float sample_rate = 3200.0f,
                                                  float max_freq_hz = 250.0f);
@@ -220,9 +224,7 @@ struct PeakResult {
 PeakResult find_peak_frequency(const std::vector<std::pair<float, float>>& psd,
                                float min_freq = 20.0f, float max_freq = 200.0f);
 
-// ============================================================================
 // Callback Types
-// ============================================================================
 
 using BeltHardwareDetectCallback = std::function<void(const BeltTensionHardware&)>;
 using BeltProgressCallback = std::function<void(int percent)>;

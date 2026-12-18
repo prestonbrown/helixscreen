@@ -114,7 +114,8 @@ void TouchCalibrationController::on_press() {
             lv_display_t* disp = lv_display_get_default();
             const int max_x = disp ? lv_display_get_horizontal_resolution(disp) - 1 : 0;
             const int max_y = disp ? lv_display_get_vertical_resolution(disp) - 1 : 0;
-            landed = transform_point(pre_session, landed, max_x, max_y);
+            landed = transform_point(calibration_at_scale(pre_session, display_render_scale()),
+                                     landed, max_x, max_y);
         }
         view_->on_capture_feedback(landed);
     }

@@ -4,8 +4,11 @@
 // status, materials and variables plus the gcode that changes them, so the real
 // backend runs under --test. The bare "ifs" value is AmsBackendMock's simulation.
 
+#include "core/text_io.h"
+#include "mock/moonraker_client_mock_impl.h"
 #include "moonraker_client_mock.h"
 #include "moonraker_client_mock_internal.h"
+#include "version.h"
 
 #include <spdlog/spdlog.h>
 
@@ -19,7 +22,7 @@
 using namespace helix;
 using mock_internal::effective_mock_ams_env;
 
-bool MoonrakerClientMock::is_mock_ifs_module() const {
+bool MoonrakerClientMock::Impl::is_mock_ifs_module() const {
     // "ifs-module", not "ifs": the bare value (and "ad5x") selects the
     // AmsBackendMock simulation in try_create_mock(); this mode runs the real
     // backend, so the two must not collide.
@@ -27,7 +30,7 @@ bool MoonrakerClientMock::is_mock_ifs_module() const {
     return ams_type == "ifs-module" || ams_type == "ifs_module" || ams_type == "ad5x-module";
 }
 
-nlohmann::json MoonrakerClientMock::ifs_module_status_json() const {
+nlohmann::json MoonrakerClientMock::Impl::ifs_module_status_json() const {
     const int loaded = ifs_module_loaded_.load();
     const uint8_t presence = ifs_module_presence_.load();
     json loaded_channels = json::array();
@@ -52,7 +55,7 @@ nlohmann::json MoonrakerClientMock::ifs_module_status_json() const {
                 {"params", json::object()}};
 }
 
-nlohmann::json MoonrakerClientMock::ifs_module_materials_json() const {
+nlohmann::json MoonrakerClientMock::Impl::ifs_module_materials_json() const {
     static const std::map<std::string, double> handling_temps{
         {"PLA", 220.0}, {"PLA-CF", 220.0}, {"SILK", 230.0},   {"TPU", 230.0},
         {"ABS", 250.0}, {"PETG", 250.0},   {"PETG-CF", 250.0}};
@@ -62,15 +65,25 @@ nlohmann::json MoonrakerClientMock::ifs_module_materials_json() const {
         temps[name] = t;
     }
 
+    const bool keeps_identity = ifs_module_keeps_identity();
     json slots = json::object();
     {
         std::lock_guard<std::mutex> lock(ifs_module_materials_mutex_);
         for (const auto& [slot, tm] : ifs_module_materials_) {
             auto temp_it = handling_temps.find(tm.first);
-            slots[std::to_string(slot)] = json{
+            json entry{
                 {"type", tm.first.empty() ? json(nullptr) : json(tm.first)},
                 {"color", tm.second.empty() ? json(nullptr) : json("#" + tm.second)},
                 {"temp", temp_it != handling_temps.end() ? json(temp_it->second) : json(nullptr)}};
+            if (keeps_identity) {
+                const auto id = ifs_module_identity_.find(slot);
+                for (const char* key : {"spool_id", "vendor", "name", "filament_id", "bed_temp"}) {
+                    entry[key] = id != ifs_module_identity_.end() && id->second.contains(key)
+                                     ? id->second[key]
+                                     : json(nullptr);
+                }
+            }
+            slots[std::to_string(slot)] = std::move(entry);
         }
     }
 
@@ -88,12 +101,96 @@ nlohmann::json MoonrakerClientMock::ifs_module_materials_json() const {
                 {"temperatures", std::move(temps)}};
 }
 
-nlohmann::json MoonrakerClientMock::ifs_module_vars_json() const {
+nlohmann::json MoonrakerClientMock::Impl::ifs_module_vars_json() const {
     return json{{"variables", json{{"ifs_loaded", ifs_module_loaded_.load()},
                                    {"ifs_at_hub", ifs_module_at_hub_.load()}}}};
 }
 
-bool MoonrakerClientMock::apply_ifs_module_gcode(const std::string& cmd, const std::string& gcode) {
+std::string MoonrakerClientMock::Impl::ifs_module_plugin_api() const {
+    const char* api = std::getenv("HELIX_MOCK_IFS_PLUGIN_API");
+    return api != nullptr ? std::string(api) : std::string();
+}
+
+bool MoonrakerClientMock::Impl::ifs_module_keeps_identity() const {
+    const std::string api = ifs_module_plugin_api();
+    return !api.empty() && helix::version::check_version_constraint(">=1.12", api);
+}
+
+namespace {
+
+/// One KEY=value parameter of an extended command, a double-quoted value
+/// unquoted as Klipper's shlex pass does. nullopt when the key is absent.
+std::optional<std::string> extended_param(const std::string& gcode, const std::string& key) {
+    const std::string pattern = " " + key + "=";
+    const size_t p = gcode.find(pattern);
+    if (p == std::string::npos) {
+        return std::nullopt;
+    }
+    size_t i = p + pattern.size();
+    if (i < gcode.size() && gcode[i] == '"') {
+        const size_t close = gcode.find('"', i + 1);
+        return gcode.substr(i + 1, close == std::string::npos ? std::string::npos : close - i - 1);
+    }
+    const size_t end = gcode.find_first_of(" \t", i);
+    return gcode.substr(i, end == std::string::npos ? std::string::npos : end - i);
+}
+
+int int_or_zero(const std::optional<std::string>& v) {
+    if (!v || v->empty()) {
+        return 0;
+    }
+    return helix::text_io::parse_leading<int>(*v).value_or(0);
+}
+
+} // namespace
+
+void MoonrakerClientMock::Impl::write_ifs_module_lane_record(int slot, const std::string& gcode) {
+    if (!ifs_module_keeps_identity()) {
+        return;
+    }
+    // The identity the edit command took: an empty value clears a field, and
+    // a parameter left out keeps it.
+    std::pair<std::string, std::string> tm;
+    json identity;
+    {
+        std::lock_guard<std::mutex> lock(ifs_module_materials_mutex_);
+        tm = ifs_module_materials_[slot];
+        identity = ifs_module_identity_[slot];
+        const auto number = [&gcode, &identity](const char* param, const char* key) {
+            if (const auto v = extended_param(gcode, param)) {
+                const int n = int_or_zero(v);
+                identity[key] = n > 0 ? json(n) : json(nullptr);
+            }
+        };
+        const auto text = [&gcode, &identity](const char* param, const char* key) {
+            if (const auto v = extended_param(gcode, param)) {
+                identity[key] = v->empty() ? json(nullptr) : json(*v);
+            }
+        };
+        number("SPOOL_ID", "spool_id");
+        text("VENDOR", "vendor");
+        text("NAME", "name");
+        text("FILAMENT_ID", "filament_id");
+        number("BED_TEMP", "bed_temp");
+        ifs_module_identity_[slot] = identity;
+    }
+    const auto field = [&identity](const char* key) {
+        return identity.contains(key) ? identity[key] : json(nullptr);
+    };
+    // kiln_lanes' record for the slot, which spells vendor as vendor_name.
+    mock_db_set("lane_data", "lane" + std::to_string(slot),
+                json{{"lane", std::to_string(slot - 1)},
+                     {"material", tm.first},
+                     {"color", tm.second.empty() ? std::string() : "#" + tm.second},
+                     {"spool_id", field("spool_id")},
+                     {"vendor_name", field("vendor")},
+                     {"name", field("name")},
+                     {"filament_id", field("filament_id")},
+                     {"bed_temp", field("bed_temp")}});
+}
+
+bool MoonrakerClientMock::Impl::apply_ifs_module_gcode(const std::string& cmd,
+                                                       const std::string& gcode) {
     auto slot_param = [&]() -> int {
         const size_t s = gcode.find("SLOT=");
         if (s == std::string::npos) {
@@ -131,6 +228,9 @@ bool MoonrakerClientMock::apply_ifs_module_gcode(const std::string& cmd, const s
             }
             spdlog::info("[MoonrakerClientMock] IFS module: slot {} -> {} #{}", slot, tm.first,
                          tm.second);
+        }
+        if (slot >= 1 && slot <= 4) {
+            write_ifs_module_lane_record(slot, gcode);
         }
         return true;
     }

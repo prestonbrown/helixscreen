@@ -3,7 +3,8 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- Macro Buttons Settings Overlay Panel -->
 <!-- Configures quick-action buttons and standard macro slot assignments -->
-<!-- Quick buttons map to macro slots; standard macros map to printer macros -->
+<!-- Quick buttons map to macro slots; standard macros map to printer macros. The lists
+     are data: publish_macro_choices() fills the macro_* subjects the rows bind. -->
 <component>
   <consts>
     <!-- Responsive dropdown width for macro name dropdowns -->
@@ -14,9 +15,9 @@
   </consts>
   <view name="macro_buttons_overlay" extends="overlay_panel" title="Macro Buttons" bg_color="#screen_bg">
     <!-- Content Area - scrollable column of settings -->
-    <lv_obj name="overlay_content"
-            width="100%" flex_grow="1" style_pad_top="0" style_pad_left="0" style_pad_right="0"
-            style_pad_bottom="#space_lg" scrollable="true" flex_flow="column">
+    <overlay_panel-overlay_content style_pad_top="0"
+                                   style_pad_left="0" style_pad_right="0" style_pad_bottom="#space_lg" scrollable="true"
+                                   flex_flow="column">
       <!-- ================================================================== -->
       <!-- QUICK BUTTONS SECTION -->
       <!-- ================================================================== -->
@@ -25,18 +26,22 @@
         <!-- Quick Button 1 - assign a macro slot -->
         <setting_dropdown_row name="row_quick_button_1"
                               label="Quick Button 1" icon="play_circle" description="Select macro for first button"
+                              bind_options="macro_quick_options" bind_selected="macro_quick_1_selected"
                               callback="on_quick_button_1_changed"/>
         <!-- Quick Button 2 - assign a macro slot -->
         <setting_dropdown_row name="row_quick_button_2"
                               label="Quick Button 2" icon="play_circle" description="Select macro for second button"
+                              bind_options="macro_quick_options" bind_selected="macro_quick_2_selected"
                               callback="on_quick_button_2_changed"/>
         <!-- Quick Button 3 - assign a macro slot -->
         <setting_dropdown_row name="row_quick_button_3"
                               label="Quick Button 3" icon="play_circle" description="Select macro for third button"
+                              bind_options="macro_quick_options" bind_selected="macro_quick_3_selected"
                               callback="on_quick_button_3_changed"/>
         <!-- Quick Button 4 - assign a macro slot -->
         <setting_dropdown_row name="row_quick_button_4"
                               label="Quick Button 4" icon="play_circle" description="Select macro for fourth button"
+                              bind_options="macro_quick_options" bind_selected="macro_quick_4_selected"
                               callback="on_quick_button_4_changed"/>
       </setting_group>
       <!-- ================================================================== -->
@@ -47,50 +52,61 @@
         <!-- Load Filament -->
         <setting_dropdown_row name="row_load_filament"
                               label="Load Filament" icon="arrow_down" description="Macro to load filament into extruder"
-                              dropdown_width="#macro_dropdown_width" callback="on_load_filament_changed"/>
+                              dropdown_width="#macro_dropdown_width" bind_options="macro_slot_load_filament_options"
+                              bind_selected="macro_slot_load_filament_selected" callback="on_load_filament_changed"/>
         <!-- Unload Filament -->
         <setting_dropdown_row name="row_unload_filament"
                               label="Unload Filament" icon="tray_arrow_up"
                               description="Macro to unload filament from extruder"
-                              dropdown_width="#macro_dropdown_width" callback="on_unload_filament_changed"/>
+                              dropdown_width="#macro_dropdown_width" bind_options="macro_slot_unload_filament_options"
+                              bind_selected="macro_slot_unload_filament_selected" callback="on_unload_filament_changed"/>
         <!-- Purge -->
         <setting_dropdown_row name="row_purge"
                               label="Purge" icon="water" description="Macro to purge/prime the nozzle"
-                              dropdown_width="#macro_dropdown_width" callback="on_purge_changed"/>
+                              dropdown_width="#macro_dropdown_width" bind_options="macro_slot_purge_options"
+                              bind_selected="macro_slot_purge_selected" callback="on_purge_changed"/>
         <!-- Pause -->
         <setting_dropdown_row name="row_pause"
                               label="Pause" icon="pause" description="Macro to pause an active print"
-                              dropdown_width="#macro_dropdown_width" callback="on_pause_changed"/>
+                              dropdown_width="#macro_dropdown_width" bind_options="macro_slot_pause_options"
+                              bind_selected="macro_slot_pause_selected" callback="on_pause_changed"/>
         <!-- Resume -->
         <setting_dropdown_row name="row_resume"
                               label="Resume" icon="play" description="Macro to resume a paused print"
-                              dropdown_width="#macro_dropdown_width" callback="on_resume_changed"/>
+                              dropdown_width="#macro_dropdown_width" bind_options="macro_slot_resume_options"
+                              bind_selected="macro_slot_resume_selected" callback="on_resume_changed"/>
         <!-- Cancel -->
         <setting_dropdown_row name="row_cancel"
                               label="Cancel" icon="cancel" description="Macro to cancel an active print"
-                              dropdown_width="#macro_dropdown_width" callback="on_cancel_changed"/>
+                              dropdown_width="#macro_dropdown_width" bind_options="macro_slot_cancel_options"
+                              bind_selected="macro_slot_cancel_selected" callback="on_cancel_changed"/>
         <!-- Bed Mesh -->
         <setting_dropdown_row name="row_bed_mesh"
                               label="Bed Mesh" icon="grid_large" description="Macro for bed mesh calibration"
-                              dropdown_width="#macro_dropdown_width" callback="on_bed_mesh_changed"/>
+                              dropdown_width="#macro_dropdown_width" bind_options="macro_slot_bed_mesh_options"
+                              bind_selected="macro_slot_bed_mesh_selected" callback="on_bed_mesh_changed"/>
         <!-- Bed Level -->
         <setting_dropdown_row name="row_bed_level"
                               label="Bed Level" icon="axis_z_arrow"
                               description="Macro for physical bed leveling (QGL/Z-Tilt)"
-                              dropdown_width="#macro_dropdown_width" callback="on_bed_level_changed"/>
+                              dropdown_width="#macro_dropdown_width" bind_options="macro_slot_bed_level_options"
+                              bind_selected="macro_slot_bed_level_selected" callback="on_bed_level_changed"/>
         <!-- Clean Nozzle -->
         <setting_dropdown_row name="row_clean_nozzle"
                               label="Clean Nozzle" icon="refresh" description="Macro to clean/wipe the nozzle"
-                              dropdown_width="#macro_dropdown_width" callback="on_clean_nozzle_changed"/>
+                              dropdown_width="#macro_dropdown_width" bind_options="macro_slot_clean_nozzle_options"
+                              bind_selected="macro_slot_clean_nozzle_selected" callback="on_clean_nozzle_changed"/>
         <!-- Heat Soak -->
         <setting_dropdown_row name="row_heat_soak"
                               label="Heat Soak" icon="radiator" description="Macro for chamber/bed heat soak"
-                              dropdown_width="#macro_dropdown_width" callback="on_heat_soak_changed"/>
+                              dropdown_width="#macro_dropdown_width" bind_options="macro_slot_heat_soak_options"
+                              bind_selected="macro_slot_heat_soak_selected" callback="on_heat_soak_changed"/>
         <!-- Park Toolhead -->
         <setting_dropdown_row name="row_park_toolhead"
                               label="Park" icon="cursor_move"
                               description="Macro to park the toolhead at a safe position"
-                              dropdown_width="#macro_dropdown_width" callback="on_park_toolhead_changed"/>
+                              dropdown_width="#macro_dropdown_width" bind_options="macro_slot_park_toolhead_options"
+                              bind_selected="macro_slot_park_toolhead_selected" callback="on_park_toolhead_changed"/>
       </setting_group>
       <!-- ================================================================== -->
       <!-- INFO NOTE -->
@@ -102,6 +118,6 @@
         <icon src="info" size="xs" variant="secondary"/>
         <text_small text="Empty slots disable the associated functionality"/>
       </lv_obj>
-    </lv_obj>
+    </overlay_panel-overlay_content>
   </view>
 </component>

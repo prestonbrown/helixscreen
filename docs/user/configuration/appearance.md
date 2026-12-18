@@ -15,7 +15,7 @@ See [Settings: Appearance](../guide/settings/appearance.md) for the walkthrough.
 | `dark_mode` (top level) | `true` | `true` or `false` | Dark or light version of the theme. **Settings > Appearance > Dark Mode**. Grayed out when the theme only comes in dark. The `--dark` and `--light` command-line flags override it for one run. |
 | `display.theme` | `"helixscreen"` | a theme name | The colour theme. **Settings > Appearance > Theme Colors** writes it and applies it straight away. A hand edit takes effect at the next start. |
 
-Built-in theme names: `ayu`, `catppuccin`, `chatgpt`, `cupertino`, `dracula`, `everforest`, `gruvbox`, `hazard`, `helixscreen`, `kanagawa`, `material-design`, `midnight`, `nord`, `onedark`, `rose-pine`, `solarized`, `tokyonight` and `yami`. Themes you make or edit in the theme editor are stored in the `config/themes/` folder of your install and can be named here too.
+Built-in theme names: `ayu`, `bamboo`, `catppuccin`, `chatgpt`, `cupertino`, `dracula`, `everforest`, `gruvbox`, `hazard`, `helixscreen`, `kanagawa`, `material-design`, `midnight`, `nord`, `onedark`, `petrol`, `rose-pine`, `solarized`, `tokyonight` and `yami`. Themes you make or edit in the theme editor are stored in the `config/themes/` folder of your install and can be named here too.
 
 The `HELIX_THEME` variable overrides the theme for one run or from `helixscreen.env`. The old `theme.preset` number that earlier versions wrote is no longer read.
 
@@ -27,7 +27,7 @@ The `HELIX_THEME` variable overrides the theme for one run or from `helixscreen.
 |-----|---------|--------------|
 | `display.animations_enabled` | on where the hardware handles it well, off on slower hardware and on screens HelixScreen has to rotate in software | Screen transitions, confetti and other motion. **Settings > Appearance > Animations**. Turn it off if the screen feels slow. |
 | `display.glass_effects` | `false` | Draws buttons and panels with glass depth and lighting. **Settings > Appearance > Glass Effects**. The row only appears on screens that passed HelixScreen's speed check, and the effect shows only there. Elsewhere the value is kept but the screen stays flat. |
-| `appearance.show_widget_labels` | `false` | Text labels under the Home screen widget icons. **Settings > Appearance > Widget Labels**. |
+| `appearance.show_widget_labels` | `true` | Text labels under the Home screen widget icons. **Settings > Appearance > Widget Labels**. |
 | `display.page_scroll_buttons` | `false` (`true` on ESP32 screens such as the BTT K-Touch) | Up and down scroll buttons on long lists. See [Input](input.md). |
 
 ---
@@ -40,12 +40,11 @@ These rows are under **PRINTER VISUALS** in **Settings > Appearance**. The print
 
 1. Toolhead Style.
 2. G-code Preview.
-3. Z Movement.
-4. Bed Mesh Render.
+3. Bed Mesh Render.
 
 | Key | Default | Values | What it does |
 |-----|---------|--------|--------------|
-| `printers.<id>.appearance.toolhead_style` | `0` | `0` Auto, `1` Default, `2` A4T, `3` AntHead, `4` JabberWocky, `5` Stealthburner, `6` Creality K1, `7` Creality K2, `8` Dragonburner, `9` Mini Stealthburner, `10` Bambu Lab, `11` Ender 3, `12` XOL, `13` Snapmaker U1, `14` FlashForge AD5, `15` FlashForge Creator 5, `16` Elegoo Centauri, `17` Artillery M1, `18` Qidi, `19` Sovol SV08 | The toolhead picture on the Home screen and Print Status. **Toolhead Style**. Auto works the picture out from the toolhead your printer's database entry gives it, then from your filament system, and uses Default when it cannot tell. A value outside 0 to 19 is clamped to the nearer end. Override it only when the wrong picture shows. |
+| `printers.<id>.appearance.toolhead_style` | `0` | `0` Auto, `1` Default, `2` A4T, `3` AntHead, `4` JabberWocky, `5` Stealthburner, `6` Creality K1, `7` Creality K2, `8` Dragonburner, `9` Mini Stealthburner, `10` Bambu Lab, `11` Ender 3, `12` XOL, `13` Snapmaker U1, `14` FlashForge AD5, `15` FlashForge Creator 5, `16` Elegoo Centauri, `17` Artillery M1, `18` Qidi, `19` Sovol SV08, `20` MedusaHC, `21` Sovol Zero, `22` Anycubic Kobra S1, `23` EVA, `24` Qidi X-3 | The toolhead picture on the Home screen and Print Status. **Toolhead Style**. Auto works the picture out from the toolhead your printer's database entry gives it, then from your filament system, and uses Default when it cannot tell. A value outside 0 to 24 is clamped to the nearer end. Override it only when the wrong picture shows. |
 | `printers.<id>.z_movement_style` | `0` | `0` Auto, `1` Bed moves, `2` Nozzle moves | Whether the Z arrows on the Motion screen follow the bed or the nozzle and the Z value. **Settings > Printing > Motion > Z Buttons Move**. Auto picks from your printer type. |
 | `printers.<id>.appearance.tool_number_style` | `0` | `0` Auto, `1` "1, 2, 3", `2` "T0, T1, T2" | How tool numbers are written on a printer with more than one nozzle. **Tool Numbers**. Auto shows "T0, T1" on a tool changer whose Klipper tools are all named `T<n>` and "1, 2" everywhere else. |
 | `display.gcode_render_mode` | `0` | `0` Auto, `1` 3D View, `2` 2D Layers, `3` Thumbnail Only | How Print Status draws the file that is printing. **G-code Preview**. |

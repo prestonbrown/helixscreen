@@ -62,9 +62,7 @@ bool contains_freq(const std::vector<BeltPeak>& peaks, float hz) {
 
 } // namespace
 
-// ============================================================================
 // Real capture pair, band 5-135
-// ============================================================================
 
 static bool has_pair(const BeltComparison& cmp, float fa, float fb) {
     for (const auto& p : cmp.peaks.pairs) {
@@ -162,6 +160,29 @@ TEST_CASE("real U1 captures read close", "[belt][compare]") {
     CHECK(contains_freq(cmp.peaks.unpaired_b, 95.2f));
 }
 
+TEST_CASE("real Voron 2.4 captures, the later sweeps: similarity", "[belt][compare][1737]") {
+    // Later full sweeps of the machine above. None reads Good, so the fixtures
+    // hold no evenly tensioned Voron yet (prestonbrown/helixscreen#1737). Only
+    // the scores are pinned: 72.9 sits 0.2 under the Fair line, and the cutoffs
+    // are what the issue calibrates.
+    struct Capture {
+        const char* fixture;
+        float similarity;
+    };
+    const Capture captures[] = {
+        {"voron24_settled", 35.0f},
+        {"voron24_settled_repeat", 24.6f},
+        {"voron24_turn1", 72.9f},
+        {"voron24_turn2", 56.8f},
+    };
+    for (const auto& capture : captures) {
+        INFO(capture.fixture);
+        const auto cmp = compare_fixture(capture.fixture, 5.0f, 135.0f);
+        REQUIRE(cmp.valid);
+        CHECK(cmp.similarity_percent == Catch::Approx(capture.similarity).margin(1.0f));
+    }
+}
+
 TEST_CASE("the band clips everything above the sweep ceiling", "[belt][compare]") {
     const auto a = load_fixture("voron24_kalico_axis_1_-1.csv");
     const auto b = load_fixture("voron24_kalico_axis_1_1.csv");
@@ -186,9 +207,7 @@ TEST_CASE("the band clips everything above the sweep ceiling", "[belt][compare]"
     }
 }
 
-// ============================================================================
 // pair_belt_peaks()
-// ============================================================================
 
 TEST_CASE("identical peak lists pair one to one", "[belt][compare][pair]") {
     const std::vector<BeltPeak> peaks{peak(10.0f, 5.0f), peak(20.0f, 3.0f), peak(30.0f, 4.0f)};
@@ -260,9 +279,7 @@ TEST_CASE("threshold is median + 1.5 * IQR when under the cap", "[belt][compare]
     CHECK(r.unpaired_a[0].freq_hz == Catch::Approx(11.0f));
 }
 
-// ============================================================================
 // detect_belt_peaks()
-// ============================================================================
 
 TEST_CASE("peaks are local maxima above a fraction of the band maximum", "[belt][compare]") {
     // 40 Hz is a local maximum (0.4 > 0.3, 0.4 >= 0.1) but sits below
@@ -289,9 +306,7 @@ TEST_CASE("fewer than three in-band bins yields no peaks", "[belt][compare]") {
     CHECK(detect_belt_peaks({}, 5.0f, 135.0f).empty());
 }
 
-// ============================================================================
 // band_similarity()
-// ============================================================================
 
 TEST_CASE("identical curves are 100 percent similar", "[belt][compare][similarity]") {
     const auto c = curve_with_peak(104.0f);
@@ -349,9 +364,7 @@ TEST_CASE("zero variance scores zero", "[belt][compare][similarity]") {
     CHECK(band_similarity(flat, flat, 10.0f, 30.0f) == Catch::Approx(0.0f).margin(1e-6f));
 }
 
-// ============================================================================
 // verdict_for_similarity()
-// ============================================================================
 
 TEST_CASE("verdict tier boundaries on similarity", "[belt][compare][verdict]") {
     CHECK(verdict_for_similarity(90.0f) == BeltVerdict::MATCHED);
@@ -362,9 +375,7 @@ TEST_CASE("verdict tier boundaries on similarity", "[belt][compare][verdict]") {
     CHECK(verdict_for_similarity(0.0f) == BeltVerdict::ADJUST);
 }
 
-// ============================================================================
 // compare_belt_paths()
-// ============================================================================
 
 TEST_CASE("well matched synthetic paths are MATCHED", "[belt][compare]") {
     const auto c = curve_with_peak(104.0f);

@@ -15,6 +15,7 @@
 #include "ui_settings_appearance.h"
 #include "ui_theme_editor_overlay.h"
 
+#include "../../src/ui/theme/theme_manager_internal.h"
 #include "../lvgl_ui_test_fixture.h"
 #include "core/update_queue.h"
 #include "helix-xml/src/xml/lv_xml.h"
@@ -43,8 +44,8 @@ TEST_CASE_METHOD(LVGLUITestFixture,
 
 namespace {
 
-int theme_apply_generation() {
-    return lv_subject_get_int(theme_manager_get_changed_subject());
+int theme_apply_count() {
+    return helix::theme::detail::runtime().apply_count;
 }
 
 int theme_index(const std::string& filename) {
@@ -135,9 +136,9 @@ TEST_CASE_METHOD(ThemeExplorerFixture, "ThemeExplorer: a tree deleted with its s
 TEST_CASE_METHOD(ThemeExplorerFixture, "ThemeExplorer: one pick applies the theme once",
                  "[theme][ui]") {
     SECTION("a theme with both modes") {
-        int before = theme_apply_generation();
+        int before = theme_apply_count();
         pick("nord");
-        REQUIRE(theme_apply_generation() - before == 1);
+        REQUIRE(theme_apply_count() - before == 1);
         REQUIRE(theme_manager_get_active_theme().filename == "nord");
     }
 
@@ -146,9 +147,9 @@ TEST_CASE_METHOD(ThemeExplorerFixture, "ThemeExplorer: one pick applies the them
         overlay().handle_preview_dark_mode_toggled(false);
         REQUIRE_FALSE(theme_manager_is_dark_mode());
 
-        int before = theme_apply_generation();
+        int before = theme_apply_count();
         pick("dracula");
-        REQUIRE(theme_apply_generation() - before == 1);
+        REQUIRE(theme_apply_count() - before == 1);
         REQUIRE(theme_manager_get_active_theme().filename == "dracula");
         REQUIRE(theme_manager_is_dark_mode());
     }
@@ -158,19 +159,22 @@ TEST_CASE_METHOD(ThemeExplorerFixture, "ThemeExplorer: one pick applies the them
         lv_obj_t* root = explorer();
         REQUIRE(root != nullptr);
 
-        int before = theme_apply_generation();
+        REQUIRE(helix::theme_preview_active());
+
+        int before = theme_apply_count();
         overlay().handle_apply_theme_clicked();
         settle();
         // Pointer comparison only: the explorer is deleted once it closes.
         REQUIRE_FALSE(NavigationManager::instance().is_panel_in_stack(root));
-        REQUIRE(theme_apply_generation() - before == 0);
+        REQUIRE_FALSE(helix::theme_preview_active());
+        REQUIRE(theme_apply_count() - before == 0);
         REQUIRE(theme_manager_get_active_theme().filename == "nord");
     }
 
     SECTION("closing without a change applies nothing") {
-        int before = theme_apply_generation();
+        int before = theme_apply_count();
         close_explorer();
-        REQUIRE(theme_apply_generation() - before == 0);
+        REQUIRE(theme_apply_count() - before == 0);
     }
 }
 
@@ -186,10 +190,10 @@ TEST_CASE_METHOD(ThemeExplorerFixture,
     overlay().handle_preview_dark_mode_toggled(!original_dark);
     REQUIRE(theme_manager_is_dark_mode() != original_dark);
 
-    int before = theme_apply_generation();
+    int before = theme_apply_count();
     close_explorer();
 
-    CHECK(theme_apply_generation() - before == 1);
+    CHECK(theme_apply_count() - before == 1);
     CHECK(theme_manager_get_active_theme().filename == original);
     CHECK(theme_manager_is_dark_mode() == original_dark);
 }
@@ -218,4 +222,47 @@ TEST_CASE_METHOD(ThemeExplorerFixture,
     CHECK(lv_obj_is_hidden(row));
 
     lv_subject_set_int(available, saved);
+}
+
+TEST_CASE_METHOD(ThemeExplorerFixture,
+                 "ThemeExplorer: closing undoes an unsaved preview of the open theme's look",
+                 "[theme][ui][theme_restore]") {
+    const helix::ThemeData original = theme_manager_get_active_theme();
+    helix::ThemeData edited = original;
+
+    // The editor previews unsaved changes under the theme's own name and palette.
+    SECTION("button style") {
+        edited.properties.button_style =
+            original.properties.button_style == helix::ButtonStyle::Outline
+                ? helix::ButtonStyle::Solid
+                : helix::ButtonStyle::Outline;
+    }
+    SECTION("progress style") {
+        edited.properties.progress_style =
+            original.properties.progress_style == helix::ProgressStyle::Flat
+                ? helix::ProgressStyle::Glow
+                : helix::ProgressStyle::Flat;
+    }
+    SECTION("card style") {
+        edited.properties.card_style = original.properties.card_style == helix::CardStyle::Separate
+                                           ? helix::CardStyle::Fused
+                                           : helix::CardStyle::Separate;
+    }
+    SECTION("widget spacing") {
+        edited.properties.widget_spacing = original.properties.widget_spacing == 2 ? 1 : 2;
+    }
+    SECTION("button corner radius") {
+        edited.properties.button_radius_size = original.properties.border_radius_size + 7;
+    }
+    theme_manager_preview(edited);
+    REQUIRE(theme_manager_get_active_theme().name == original.name);
+
+    close_explorer();
+
+    const helix::ThemeProperties& shown = theme_manager_get_active_theme().properties;
+    CHECK(shown.button_style == original.properties.button_style);
+    CHECK(shown.progress_style == original.properties.progress_style);
+    CHECK(shown.card_style == original.properties.card_style);
+    CHECK(shown.widget_spacing == original.properties.widget_spacing);
+    CHECK(shown.button_radius_size == original.properties.button_radius_size);
 }

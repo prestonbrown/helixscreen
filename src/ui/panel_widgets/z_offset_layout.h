@@ -36,6 +36,9 @@ struct ZOffsetVerdict {
     bool show_save_row = false;   ///< Wide and up; the button still needs a save to offer
     bool show_steppers = false;   ///< Full
     bool show_tool_label = false; ///< Full on a tool changer
+    /// Full: the tape's range note. Wide leaves the tape's short box to the
+    /// ruler, its labels and the nozzle.
+    bool show_tape_range = false;
 };
 
 [[nodiscard]] constexpr ZOffsetVerdict decide_z_offset_layout(const ZOffsetInput& in) {
@@ -46,6 +49,7 @@ struct ZOffsetVerdict {
     v.show_save_row = static_cast<int>(v.rung) >= static_cast<int>(SizeRung::Wide);
     v.show_steppers = v.rung == SizeRung::Full;
     v.show_tool_label = v.rung == SizeRung::Full && in.tool_changer;
+    v.show_tape_range = v.rung == SizeRung::Full;
     return v;
 }
 

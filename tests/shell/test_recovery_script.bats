@@ -1,9 +1,10 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# Tests for scripts/lib/installer/recovery.sh —
-# per-platform helix-recover.sh generation, installation, and
-# legacy [shell_command helix_recover] migration sweep.
+# Tests for scripts/lib/installer/recovery.sh and the table it installs from,
+# assets/config/platform/klipper-recovery.sh: per-platform helix-recover.sh
+# generation, installation, and the legacy [shell_command helix_recover]
+# migration sweep.
 
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 
@@ -18,12 +19,12 @@ setup() {
 
     export INSTALL_DIR="$BATS_TEST_TMPDIR/opt/helixscreen"
     export SUDO=""
+    export HELIX_RECOVERY_LIB="$WORKTREE_ROOT/assets/config/platform/klipper-recovery.sh"
+    . "$HELIX_RECOVERY_LIB"
     mkdir -p "$INSTALL_DIR/bin"
 }
 
-# =============================================================================
 # helix_recover_script_for_platform: per-platform body content
-# =============================================================================
 
 @test "k2 snippet bounces klipper_mcu then klipper" {
     run helix_recover_script_for_platform k2
@@ -65,6 +66,14 @@ setup() {
     echo "$output" | grep -qE "exit 1"
 }
 
+@test "the FlashForge platform hook keys route to the ad5m snippet" {
+    local key
+    for key in ad5m-forgex ad5m-kmod ad5m-zmod ad5x-forgex; do
+        run helix_recover_script_for_platform "$key"
+        echo "$output" | grep -q "restart_klipper.sh" || fail "$key: no ad5m snippet"
+    done
+}
+
 @test "ad5x routes to ad5m snippet (same firmware family)" {
     local ad5m ad5x
     ad5m=$(helix_recover_script_for_platform ad5m)
@@ -92,9 +101,7 @@ setup() {
     done
 }
 
-# =============================================================================
 # install_recovery_script: file write semantics
-# =============================================================================
 
 @test "install_recovery_script writes executable file at INSTALL_DIR/bin/helix-recover.sh" {
     install_recovery_script "$INSTALL_DIR" snapmaker-u1
@@ -141,9 +148,7 @@ setup() {
     [ "$status" -ne 0 ]
 }
 
-# =============================================================================
 # remove_recovery_script
-# =============================================================================
 
 @test "remove_recovery_script deletes installed script" {
     install_recovery_script "$INSTALL_DIR" cc1
@@ -158,9 +163,7 @@ setup() {
     [ "$status" -eq 0 ]
 }
 
-# =============================================================================
 # remove_legacy_moonraker_block: migration sweep
-# =============================================================================
 
 @test "remove_legacy_moonraker_block strips dead [shell_command helix_recover] block" {
     local conf="$BATS_TEST_TMPDIR/moonraker.conf"

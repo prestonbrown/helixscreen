@@ -8,6 +8,7 @@
 #include "lua_runtime.h"
 #include "plugin_backend.h"
 #include "plugin_consts.h"
+#include "plugin_host_api.h"
 #include "plugin_manifest.h"
 #include "plugin_menu.h"
 #include "plugin_overlay_host.h"
@@ -45,6 +46,21 @@ enum class PluginStatus {
 
 const char* plugin_status_name(PluginStatus s);
 
+/// What turning a plugin on takes, decided by its status. Settings > Plugins and Web
+/// Setup both act on it.
+struct EnablePlan {
+    enum class Kind {
+        Consent,   ///< ask the user (consent_message(manifest, grown)), then enable()
+        Direct,    ///< enable() at once: a re-enable the granted set already covers
+        AlreadyOn, ///< loaded
+        Refused    ///< the manifest itself is the problem, or the plugin is unknown
+    };
+    Kind kind = Kind::Refused;
+    /// On an update that grew the permission set, only the growth; empty for a first
+    /// enable, which asks for the whole set.
+    std::vector<Permission> grown;
+};
+
 struct PluginInfo {
     std::string dir_name;
     std::optional<Manifest> manifest; ///< unset when the manifest failed to parse
@@ -54,7 +70,7 @@ struct PluginInfo {
 
 /// Owns every plugin: discovery, enable state, memory budget, load, unload and faults.
 /// Main thread only.
-class PluginHost {
+class PluginHost : public PluginHostApi {
   public:
     struct Deps {
         PluginBackend backend;
@@ -70,7 +86,7 @@ class PluginHost {
     };
 
     explicit PluginHost(Deps deps);
-    ~PluginHost();
+    ~PluginHost() override;
     PluginHost(const PluginHost&) = delete;
     PluginHost& operator=(const PluginHost&) = delete;
 
@@ -82,7 +98,7 @@ class PluginHost {
     /// on disk is unloaded (when loaded), re-read and reconsidered; each id
     /// whose manifest is gone is unloaded and dropped. Ids not named keep
     /// their runtime and generation.
-    void rescan(const std::vector<std::string>& ids);
+    void rescan(const std::vector<std::string>& ids) override;
 
     /// The host the app runs, or nullptr.
     static PluginHost* live();
@@ -91,6 +107,8 @@ class PluginHost {
         return plugins_;
     }
 
+    /// What enabling `id` takes now.
+    EnablePlan enable_plan(const std::string& id) const;
     /// Grants the manifest's current permissions and loads the plugin.
     bool enable(const std::string& id);
     void disable(const std::string& id);
@@ -117,21 +135,25 @@ class PluginHost {
     /// names one, else the generated screen. False when the plugin is not loaded, or
     /// has neither settings nor an overlay.
     bool open_settings(const std::string& id);
+    /// True when `id` is loaded and open_settings has something to show for it.
+    bool has_settings(const std::string& id) const;
     /// set_plugin_setting for the loaded plugin `id`: the same rule the Lua side
     /// writes through. False when it is not loaded or the value does not fit.
     bool set_setting(const std::string& id, const std::string& key, const json& value);
+    /// The loaded plugin's stored settings object, or null when it is not loaded.
+    const json* loaded_settings(const std::string& id) const;
     /// The generated settings screen currently showing `id`, or null.
     PluginSettingsOverlay* settings_screen(const std::string& id);
     /// True when an open settings screen owns the row binding at `ud`.
     bool owns_row_binding(const void* ud);
 
     /// plugin_menu::any_declared over the loaded, unfaulted plugins.
-    bool menu_declared(MenuKind kind, std::string_view plugin_id = {}) const;
+    bool menu_declared(MenuKind kind, std::string_view plugin_id = {}) const override;
     /// plugin_menu::resolve: runs each item's check, applies plugin_menu::row_cap.
     std::vector<plugin_menu::Entry> resolve_menu(MenuKind kind, const json& context,
-                                                 std::string_view only_plugin = {});
+                                                 std::string_view only_plugin = {}) override;
     /// plugin_menu::activate: runs the item's handler when `e.gen` is still loaded.
-    void activate_menu(const plugin_menu::Entry& e, const json& context);
+    void activate_menu(const plugin_menu::Entry& e, const json& context) override;
 
     /// The body of the global `plugin_event` XML callback.
     void dispatch_event(std::string_view user_data);

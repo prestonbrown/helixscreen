@@ -101,16 +101,16 @@ on first use if the unified image is already present.
 ### Release package
 
 The unified binary ships as the `mips` release asset: `make release-mips` builds
-`releases/helixscreen-mips-v<ver>.tar.gz` (+ `.zip`, with k1/ad5x transition aliases), and
+`releases/helixscreen-mips.zip` (with k1/ad5x transition aliases), and
 the release workflow's mips matrix entry publishes it. Same layout as every other platform
-tarball (`bin/`, `ui_xml/`, `assets/`, `config/`, `certs/`, `install.sh`); needs the
+zip (`bin/`, `ui_xml/`, `assets/`, `config/`, `certs/`, `install.sh`); needs the
 prerendered images first (`make venv-setup && make gen-all-images`, as `release.yml` does).
 No preset is baked in: first boot runs the hardware wizard, whose detection applies
 `assets/config/presets/creator5_pro.json` on a Pro and
 `assets/config/presets/creator5.json` on a heater-free Creator 5.
 
 The binary locates its data root relative to itself (`<root>/bin/helix-screen` ->
-`<root>/ui_xml`), so unpack the tarball as a whole (e.g. to `/usr/data/helixscreen/`)
+`<root>/ui_xml`), so unpack the zip as a whole (e.g. into `/usr/data/helixscreen/`)
 and run `bin/helix-screen` from there; a bare binary fails with "Could not find
 HelixScreen data root". `HELIX_DATA_DIR` overrides the lookup.
 
@@ -121,7 +121,7 @@ HelixScreen data root". `HELIX_DATA_DIR` overrides the lookup.
 | `PLATFORM_TARGET` | `mips` (`creator5` is an alias) |
 | Toolchain image | `helixscreen/toolchain-mips`: GCC 13.2 + musl 1.2.4, `mipsel-k1-linux-musl-`, nan2008/fp64 defaults |
 | Architecture | `-march=mips32r2 -mtune=mips32r2 -mnan=2008 -mfp64`, little-endian, hard float |
-| Linking | Fully static (musl), `-Os`, `-flto=auto`, gc-sections |
+| Linking | Fully static (musl), `-O2`, `-flto=auto`, gc-sections |
 | Display backend | fbdev (`/dev/fb0`), 480x800 portrait framebuffer; the preset's `display.rotate = 90` presents it landscape |
 | Input | evdev (auto-detect; `HELIX_TOUCH_DEVICE=/dev/input/event2` to pin) |
 | SSL | Enabled (static OpenSSL in the toolchain image) |
@@ -154,6 +154,15 @@ excludes on `gcode_button extruder_grab1` and `zmod_afclite`. The directional pa
 Preset macro buttons for macros a firmware does not ship (e.g. `TOOLCHANGE_PARK` on Z-Mod)
 render greyed out, not dead: `QuickActionButtons::update_button` keeps the button visible
 and sets its `macro_N_available` subject to 0 when the macro is absent.
+
+## Reforge tool changer support
+
+Reforge's `[ff_toolchange]` publishes `toolchanger` and `tool T0..T3`, so the C5 runs on
+the tool-changer backend, but its `SELECT_TOOL`/`UNSELECT_TOOL` take a tool number only
+(`T=<n>` or `TOOL=T<n>`). A provider row keyed on `ff_toolchange` makes HelixScreen mount
+with `SELECT_TOOL T=<n>` and park with a bare `UNSELECT_TOOL` (prestonbrown/helixscreen#2027);
+Reforge rejects klipper-toolchanger's quoted `TOOL="tool T0"` with "TOOL must be T0..T3".
+Details in [FILAMENT_BACKEND_TOOLCHANGER.md](../FILAMENT_BACKEND_TOOLCHANGER.md#reforge-on-the-creator-5-pro).
 
 ## Z-Mod tool changer support
 
@@ -279,9 +288,11 @@ capability rather than by naming the machine.
 
 | Macro | What it does on the printer | HelixScreen entry | Provider row |
 |-------|-----------------------------|-------------------|--------------|
-| `CALIBRATE_EXTRUDERS` | Opens an action:prompt ("Please remove the build plate first!"); OK runs `_T_CALIBRATE_EXTRUDERS`, measuring all four heads | Tool Offsets (Advanced row, Controls tile) sends it without opening the panel | the procedure table in `src/printer/tool_offset_calibration.cpp`; see [`FILAMENT_BACKEND_TOOLCHANGER.md`](../FILAMENT_BACKEND_TOOLCHANGER.md#which-procedure-the-entry-runs) |
+| `CALIBRATE_EXTRUDERS` | Opens an action:prompt ("Please remove the build plate first!"); OK runs `_T_CALIBRATE_EXTRUDERS` with the same `T0`..`T3=0\|1` flags, measuring the heads flagged 1 (all by default) | Tool Offsets (Advanced row, Controls tile) asks which heads, then sends it with their flags, without opening the panel | the procedure table in `src/printer/tool_offset_calibration.cpp`; see [`FILAMENT_BACKEND_TOOLCHANGER.md`](../FILAMENT_BACKEND_TOOLCHANGER.md#which-procedure-the-entry-runs) |
 | `CALIBRATE_VFA T=<n>` | Mounts head n, zeroes the gcode offset, moves to X130 Y130, runs `STEPPER_RESONANCE_FACTORY_CALIBRATE`, parks the head, then `SAVE_CONFIG` | Advanced ▸ Vertical Artifact Compensation, with a tool picker | the procedure table in `src/printer/stepper_resonance_calibration.cpp` |
 | `AIR_CIRCULATION_INTERNAL` / `_EXTERNAL` / `_STOP` | Recirculate (heat 0.9, loop 0.3), exhaust (chamber 0.5, cool 0.7), all four chamber fans off | **Chamber air** row on the fan overlay | `kProviders` in `src/printer/chamber_air_modes.cpp`; see [`CHAMBER_HEATER.md`](../CHAMBER_HEATER.md#chamber-air-modes) |
+
+An older Z-Mod whose `CALIBRATE_EXTRUDERS` does not forward `{rawparams}` to `_T_CALIBRATE_EXTRUDERS` measures every head whatever the picker chose; the run's `[CALIB] T<n>` lines show which heads it measured, and no head reads `Skipped`.
 
 **Stepper resonance calibration** (`include/stepper_resonance_calibration.h`,
 `helix::stepper_resonance_cal`) does not depend on Z-Mod. `Procedure resolve(hw)` returns
@@ -385,7 +396,9 @@ Not yet run on hardware. Before trusting it, with filament loaded and the chute 
 `AFC_lane lane1..4` under `HELIX_MOCK_ZMOD_AFC=1`) and the `fd_ex`/`fm_ex` sensor pairs, answers
 `_T_IN` / `_T_OUT` / `CHANGE_ZCOLOR` — narrating the swap markers the step bar parses —
 answers the calibration and chamber air macros above, and implies `--real-ams` so the mock
-AMS gate does not stand a mock backend in front of it. The `creator5` persona models the Reforge side only. Details in
+AMS gate does not stand a mock backend in front of it. The `creator5` persona models the Reforge side only, and only its objects: it stands the
+generic mock tool-changer backend in front of the UI, so the Reforge mount commands are
+covered by unit tests, not by the persona. Details in
 [`MOCK_ENVIRONMENT_VARIABLES.md`](../MOCK_ENVIRONMENT_VARIABLES.md).
 
 ## On-device bring-up
@@ -478,7 +491,7 @@ downloads the include chain only when the object has no print start macro. A fil
 builds link musl statically, and musl does not read `TZDIR`, so pointing `TZDIR` at the
 bundled zone files and setting `TZ=Europe/Berlin` falls back to UTC. When the system has no
 zoneinfo, HelixScreen sets `TZ` to the absolute path of the bundled zone file, which musl opens
-directly (`src/system/timezone_env.cpp#apply`). The reporter confirmed the fix on Reforge with
+directly (`src/core/timezone_env.cpp#apply`). The reporter confirmed the fix on Reforge with
 v1.1.0-beta.17, including a switch to `Asia/Tokyo` that moved the log clock by nine hours
 ([#2003](https://github.com/prestonbrown/helixscreen/issues/2003)). The setting is read from
 `display.timezone` in `settings.json`; a top-level `timezone` key is ignored.

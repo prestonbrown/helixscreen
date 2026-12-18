@@ -21,10 +21,16 @@
 #include "core/update_queue.h"
 #include "moonraker_api.h"
 #include "moonraker_client_mock.h"
+#include "moonraker_client_mock_spoolman.h"
 #include "pa_tuning.h"
 #include "printer_discovery.h"
+#include "printer_network_state.h"
 #include "printer_state.h"
+#include "printer_temperature_state.h"
+#include "subject_initializer.h"
 #include "temperature_controller.h"
+
+#include <spdlog/fmt/fmt.h>
 
 #include <array>
 #include <memory>
@@ -258,6 +264,9 @@ TEST_CASE_METHOD(PAHeaterFixture, "PA calibration: SIGTERM sees the heater held 
     }
     SECTION("released by a disconnect") {
         panel().before_disconnect();
+    }
+    SECTION("released by the app's teardown") {
+        SubjectInitializer().before_disconnect();
     }
     CHECK_FALSE(panel().heater_held_for_test());
     CHECK_FALSE(helix::CleanupHold::any_held_signal_safe());
@@ -629,4 +638,17 @@ TEST_CASE_METHOD(PAGaugeResultFixture, "PA calibration: a slot's result names it
     REQUIRE(rec.is_object());
     CHECK(rec["last"]["material"] == "PETG-CF");
     CHECK(rec["last"]["nozzle_temp"] == 250);
+}
+
+TEST_CASE_METHOD(PACalPanelFixture, "PA calibration: every head of an 8-tool changer has a chip",
+                 "[pa_cal][vrtx]") {
+    // The tool row is a <repeat> over pa_cal_tool_count; a head without its subjects
+    // gets a chip that can never show a selection.
+    for (int head = 0; head < 8; ++head) {
+        INFO("head " << head);
+        CHECK(lv_xml_get_subject(nullptr, fmt::format("pa_cal_tool_selected_{}", head).c_str()) !=
+              nullptr);
+        CHECK(lv_xml_get_subject(nullptr, fmt::format("pa_cal_tool_sub_{}", head).c_str()) !=
+              nullptr);
+    }
 }

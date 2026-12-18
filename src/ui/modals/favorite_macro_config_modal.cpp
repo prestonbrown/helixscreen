@@ -35,6 +35,8 @@
 namespace helix {
 
 namespace {
+
+constexpr const char* kMacroChoiceSubject = "favorite_macro_cfg_choice";
 helix::Subject s_tab_subject{};
 helix::Subject s_require_confirm_subject{};
 /// 1 while the configured macro takes parameters (declared or free-form), so
@@ -110,6 +112,7 @@ void FavoriteMacroConfigModal::on_show() {
     populate_macro_list();
     populate_icon_grid();
     tile_color::publish_palette(icon_color_);
+    tile_color::publish_icon(effective_icon().c_str());
     spdlog::debug("[FavoriteMacroConfig] Opened: widget={}, macro={}", widget_id_, macro_name_);
 }
 
@@ -206,62 +209,55 @@ void FavoriteMacroConfigModal::populate_macro_list() {
 
     const std::vector<std::string> sorted = helix::pickable_macro_names(api->hardware().macros());
 
-    for (const auto& macro : sorted) {
-        bool is_selected = (macro == macro_name_);
+    listed_macros_ = sorted;
+    for (std::size_t i = 0; i < sorted.size(); ++i) {
+        const std::string& macro = sorted[i];
         std::string display = helix::get_display_name(macro, helix::DeviceType::MACRO);
-
-        lv_obj_t* row =
-            helix::ui::create_picker_option_row(macro_list_, display.c_str(), is_selected,
-                                                [this, tok = lifetime_.token(), macro]() {
-                                                    if (!tok.expired()) {
-                                                        select_macro(macro);
-                                                    }
-                                                },
-                                                {"pad_all", "#space_xs", "pad_gap", "#space_xxs"});
-        if (!row) {
-            continue;
-        }
-
-        // refresh_highlights() reads the row's macro name back.
-        auto* macro_name_copy = new std::string(macro);
-        lv_obj_set_user_data(row, macro_name_copy);
-        lv_obj_add_event_cb(
-            row, [](lv_event_t* e) { delete static_cast<std::string*>(lv_event_get_user_data(e)); },
-            LV_EVENT_DELETE, macro_name_copy);
+        helix::ui::create_picker_option_row(macro_list_, display.c_str(), kMacroChoiceSubject,
+                                            static_cast<int>(i),
+                                            [this, tok = lifetime_.token(), macro]() {
+                                                if (!tok.expired()) {
+                                                    select_macro(macro);
+                                                }
+                                            },
+                                            {"pad_all", "#space_xs", "pad_gap", "#space_xxs"});
     }
+    publish_macro_choice();
 
     spdlog::debug("[FavoriteMacroConfigModal] Populated macro list ({} macros)", sorted.size());
+}
+
+std::string FavoriteMacroConfigModal::effective_icon() const {
+    return icon_name_.empty() ? "play" : icon_name_;
 }
 
 void FavoriteMacroConfigModal::populate_icon_grid() {
     if (!icon_grid_)
         return;
 
-    std::string effective = icon_name_.empty() ? "play" : icon_name_;
-
-    helix::ui::populate_icon_grid(icon_grid_, kCuratedIcons, kCuratedIconCount, effective,
+    helix::ui::populate_icon_grid(icon_grid_, kCuratedIcons, kCuratedIconCount, effective_icon(),
                                   [this](const char* name) { select_icon(name); });
 
     spdlog::debug("[FavoriteMacroConfigModal] Populated icon grid ({} icons)", kCuratedIconCount);
 }
 
+void FavoriteMacroConfigModal::publish_macro_choice() {
+    const auto it = std::find(listed_macros_.begin(), listed_macros_.end(), macro_name_);
+    helix::ui::set_choice(kMacroChoiceSubject,
+                          it == listed_macros_.end()
+                              ? -1
+                              : static_cast<int>(std::distance(listed_macros_.begin(), it)));
+}
+
 void FavoriteMacroConfigModal::refresh_highlights() {
-    if (macro_list_) {
-        uint32_t count = lv_obj_get_child_count(macro_list_);
-        for (uint32_t i = 0; i < count; ++i) {
-            lv_obj_t* row = lv_obj_get_child(macro_list_, i);
-            auto* name_ptr = static_cast<std::string*>(lv_obj_get_user_data(row));
-            bool selected = (name_ptr && *name_ptr == macro_name_);
-            lv_obj_set_style_bg_opa(row, selected ? 30 : 0, 0);
-        }
-    }
+    publish_macro_choice();
 
     if (icon_grid_) {
-        std::string effective = icon_name_.empty() ? "play" : icon_name_;
-        helix::ui::refresh_icon_grid(icon_grid_, effective);
+        helix::ui::refresh_icon_grid(icon_grid_, effective_icon());
     }
 
     tile_color::publish_selection(icon_color_);
+    tile_color::publish_icon(effective_icon().c_str());
 }
 
 void FavoriteMacroConfigModal::select_macro(const std::string& name) {

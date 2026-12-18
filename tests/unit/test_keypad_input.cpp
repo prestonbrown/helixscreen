@@ -194,7 +194,6 @@ TEST_CASE("KeypadInput digit limit transitions", "[keypad]") {
     }
 }
 
-// ============================================================================
 // Configurable digit caps
 //
 // The 3-digit default is temperature-shaped (nozzle tops out at 350C). Machine
@@ -202,7 +201,6 @@ TEST_CASE("KeypadInput digit limit transitions", "[keypad]") {
 // (retract length 6.0mm), so the cap is derived from the configured maximum
 // rather than hard-coded. The defaults above must keep behaving exactly as
 // they did -- every existing case in this file exercises them.
-// ============================================================================
 
 TEST_CASE("keypad_int_digits_for derives the cap from the range maximum", "[keypad]") {
     using helix::ui::keypad_int_digits_for;
@@ -478,4 +476,17 @@ TEST_CASE("KeypadInput Number mode ignores the Ipv4 rules", "[keypad][ipv4]") {
     REQUIRE(type_keys(kp, "9999"));     // no 255 cap, no three-digit octet
     CHECK_FALSE(type_keys(kp, ".5.5")); // one dot only
     CHECK(std::string(kp.text()) == "9999.5");
+}
+
+TEST_CASE("KeypadInput types a whole value key by key", "[keypad]") {
+    KeypadInput kp;
+    REQUIRE(type_keys(kp, "7"));
+    CHECK(kp.type("12.5"));
+    CHECK(std::string(kp.text()) == "12.5");
+    kp.max_int_digits = 2;
+    CHECK_FALSE(kp.type("500")); // a refused key leaves the draft empty
+    CHECK(std::string(kp.text()).empty());
+    kp.allow_sign = true;
+    CHECK(kp.type("-3"));
+    CHECK(kp.value() == -3.0f);
 }

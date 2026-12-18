@@ -4,6 +4,7 @@
 #include "belt_stream_client.h"
 
 #include "helix_thread.h"
+#include "json_utils.h"
 #include "system/helix_paths.h"
 
 #include <spdlog/spdlog.h>
@@ -91,7 +92,9 @@ int counter_delta(int raw, int& previous) {
 /// socket() + connect() to a UDS path. Returns -1 on failure, errno preserved.
 int connect_uds(const std::string& path) {
     sockaddr_un addr{};
-    if (!fill_sockaddr(BeltStreamClient::expand_home(path, helix::paths::home()), addr)) {
+    // Moonraker's klippy_uds_address may be written "~/printer_data/...", which
+    // Moonraker expands itself but connect() does not.
+    if (!fill_sockaddr(helix::paths::expand_home(path, helix::paths::home()), addr)) {
         errno = ENAMETOOLONG;
         return -1;
     }
@@ -134,13 +137,6 @@ std::string BeltStreamClient::endpoint_for_chip(const std::string& accel_chip) {
 
 std::string BeltStreamClient::sensor_key_for_chip(const std::string& accel_chip) {
     return last_token(accel_chip);
-}
-
-std::string BeltStreamClient::expand_home(const std::string& path, const std::string& home) {
-    if (home.empty() || path.rfind("~/", 0) != 0) {
-        return path;
-    }
-    return home + path.substr(1);
 }
 
 bool BeltStreamClient::socket_reachable(const std::string& socket_path) {
@@ -323,22 +319,20 @@ void BeltStreamClient::handle_frame(std::string_view frame) {
         return;
     }
 
-    if (doc.contains("error")) {
-        const auto& err = doc["error"];
+    if (const json* error = json_util::find_member(doc, "error")) {
+        const auto& err = *error;
         report_error("klippy rejected the subscribe: " +
-                     (err.is_object() && err.contains("message") && err["message"].is_string()
-                          ? err["message"].get<std::string>()
-                          : err.dump()));
+                     json_util::read_field<std::string>(err, "message").value_or(err.dump()));
         running_.store(false);
         return;
     }
 
-    if (doc.contains("id") && doc.contains("result")) {
-        const auto& result = doc["result"];
-        if (result.is_object() && result.contains("header") && result["header"].is_array()) {
+    const json* result = json_util::find_member(doc, "result");
+    if (doc.contains("id") && result) {
+        if (const json* header = json_util::find_array(*result, "header")) {
             int index = 0;
             bool mapped = false;
-            for (const auto& column : result["header"]) {
+            for (const auto& column : *header) {
                 if (column.is_string()) {
                     const std::string name = column.get<std::string>();
                     if (name == "time") {
@@ -367,13 +361,12 @@ void BeltStreamClient::handle_frame(std::string_view frame) {
         return;
     }
 
-    if (!doc.contains("method") || !doc["method"].is_string() ||
-        doc["method"].get<std::string>() != kBatchMethod) {
+    if (json_util::read_field<std::string>(doc, "method") != kBatchMethod) {
         return; // Not ours.
     }
 
-    const auto params_it = doc.find("params");
-    if (params_it == doc.end() || !params_it->is_object()) {
+    auto* params_it = helix::json_util::find_object(doc, "params");
+    if (params_it == nullptr) {
         return;
     }
     const json& params = *params_it;
@@ -386,15 +379,15 @@ void BeltStreamClient::handle_frame(std::string_view frame) {
     }
 
     AccelBatch batch;
-    if (params.contains("errors") && params["errors"].is_number()) {
-        batch.errors = counter_delta(params["errors"].get<int>(), prev_errors_);
+    if (auto errors = json_util::read_field<int>(params, "errors")) {
+        batch.errors = counter_delta(*errors, prev_errors_);
     }
-    if (params.contains("overflows") && params["overflows"].is_number()) {
-        batch.overflows = counter_delta(params["overflows"].get<int>(), prev_overflows_);
+    if (auto overflows = json_util::read_field<int>(params, "overflows")) {
+        batch.overflows = counter_delta(*overflows, prev_overflows_);
     }
 
-    const auto data_it = params.find("data");
-    if (data_it != params.end() && data_it->is_array()) {
+    auto* data_it = helix::json_util::find_array(params, "data");
+    if (data_it != nullptr) {
         batch.samples.reserve(data_it->size());
         for (const auto& row : *data_it) {
             if (!row.is_array() || static_cast<int>(row.size()) <= col_max_) {
@@ -488,12 +481,12 @@ void BeltStreamClient::stop() {
         });
 
         // Waited in slices rather than as one blocking wait_for. This runs on
-        // the LVGL thread, and EventLoop::postEvent() drops the lambda on the
-        // floor once EventLoop::stop() has nulled its hloop_t (EventLoop.h:59-70,
-        // :170-186) - which is what libhv does when the attach() pre-functor
-        // returns non-zero (EventLoopThread.h:87-92). The promise is then never
-        // satisfied, and a single wait_for would freeze the UI for the whole
-        // budget on a loop that had already exited.
+        // the LVGL thread, and EventLoop::stop() is what libhv calls when the
+        // attach() pre-functor returns non-zero: the loop then exits without
+        // running what was posted to it, so the promise is never satisfied, and
+        // EventLoop::run() clears the loop on its way out. A single wait_for
+        // would freeze the UI for the whole budget on a loop that had already
+        // exited.
         bool closed = false;
         const auto deadline = std::chrono::steady_clock::now() + kTeardownTimeout;
         while (std::chrono::steady_clock::now() < deadline) {
@@ -511,10 +504,9 @@ void BeltStreamClient::stop() {
                          "leaving the descriptor to libhv");
             if (io_open_.load()) {
                 // Do NOT ::close() here. The hio_t is registered on a loop
-                // created with HLOOP_FLAG_AUTO_FREE, so hloop_run()'s return
-                // path frees it and closes the descriptor for us:
-                // hloop.c:489 (AUTO_FREE) -> :435 hloop_free -> :368 hio_free
-                // -> hevent.c:188-191 -> nio.c:626-630 closesocket(io->fd).
+                // that EventLoop::run() frees once hloop_run() returns, and
+                // that free closes the descriptor for us: hloop_free ->
+                // hio_free -> closesocket(io->fd).
                 // Clearing fd_ is what stops a later stop() - from
                 // ~LoopJoiner, the destructor, or a retry - taking the
                 // !loop_thread_ branch and closing a number that has since
@@ -534,7 +526,7 @@ void BeltStreamClient::stop() {
     }
 
     loop_thread_->stop();
-    if (loop && loop->isInLoopThread()) {
+    if (loop_thread_->is_loop_thread()) {
         // stop() was called from on_batch/on_error. Joining the loop thread
         // from itself would throw; the socket is already closed and the loop is
         // stopping, so leave the join to the destructor (or the next start()).

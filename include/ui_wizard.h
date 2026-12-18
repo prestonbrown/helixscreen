@@ -24,9 +24,8 @@ class Config;
  *   1. Register XML components (globals.xml, wizard_container.xml, all wizard_*.xml)
  *   2. ui_wizard_init_subjects()
  *   3. ui_wizard_register_event_callbacks()
- *   4. ui_wizard_container_register_responsive_constants()  <- BEFORE creating XML
- *   5. ui_wizard_create(parent)
- *   6. ui_wizard_navigate_to_step(1)
+ *   4. ui_wizard_create(parent)
+ *   5. ui_wizard_navigate_to_step(1)
  */
 
 /**
@@ -34,9 +33,10 @@ class Config;
  *
  * Creates and registers reactive subjects for wizard state:
  * - current_step, total_steps (int)
- * - wizard_title, wizard_subtitle, wizard_step_current, wizard_step_total (string)
- * - wizard_total_visible, wizard_is_final_step, wizard_back_visible,
- *   wizard_show_skip, connection_test_passed (int flags)
+ * - wizard_title, wizard_subtitle, wizard_step_text, wizard_back_text,
+ *   wizard_next_text, wizard_skip_text (string)
+ * - wizard_is_final_step, wizard_back_visible, wizard_show_skip,
+ *   connection_test_passed (int flags)
  *
  * MUST be called BEFORE creating XML components.
  */
@@ -49,20 +49,6 @@ void ui_wizard_init_subjects();
  * Called by StaticPanelRegistry during Application::shutdown().
  */
 void ui_wizard_deinit_subjects();
-
-/**
- * Register responsive constants to wizard_container scope and propagate to children
- *
- * Registers wizard_button_width to the wizard_container scope, then propagates it
- * to every wizard step component. Uses parent-defined constants pattern to avoid
- * polluting globals scope.
- *
- * wizard_button_width by the display's larger axis: 90 (≤272), 110 (≤460),
- * 140 (≤550), 160 above.
- *
- * MUST be called AFTER all wizard_*.xml components are registered and BEFORE ui_wizard_create().
- */
-void ui_wizard_container_register_responsive_constants();
 
 /**
  * Register event callbacks
@@ -84,7 +70,6 @@ void ui_wizard_register_event_callbacks();
  * Prerequisites:
  * - ui_wizard_init_subjects() called
  * - ui_wizard_register_event_callbacks() called
- * - ui_wizard_container_register_responsive_constants() called
  *
  * @param parent Parent object (typically screen root)
  * @return The wizard root object, or NULL on failure
@@ -120,21 +105,21 @@ void ui_wizard_set_title(const char* title);
 void ui_wizard_refresh_header_translations();
 
 /**
- * Record the hardware the current selections imply into hardware/expected
+ * Record the hardware the current selections imply into the hardware inventory
  *
- * Reads the heater/fan/LED role keys, the runout sensor chosen in the filament
- * step, and the live AMS backend's Klipper object, and adds each to this
- * printer's hardware/expected list. Also enables the home panel's AMS widget
- * when an AMS is present.
+ * Records the heater/fan/LED role keys, the runout sensor chosen in the filament
+ * step and the live AMS backend's entry in this printer's hardware inventory,
+ * and accepts everything else discovery reported, so none of it reads as new.
+ * Also enables the home panel's AMS widget when an AMS is present.
  *
  * Called by ui_wizard_complete() and again when a deferred hardware setup is
- * re-run as a targeted session (#1160) — ui_wizard_complete_targeted()
- * deliberately does no expected-hardware population of its own.
+ * re-run as a targeted session (#1160); ui_wizard_complete_targeted() records
+ * no hardware of its own.
  *
- * @param config Config to read selections from and write the snapshot to
- * @return Number of hardware names recorded (0 = nothing was selected)
+ * @param config Config to read selections from and write the inventory to
+ * @return Number of hardware names seen (0 = nothing selected or discovered)
  */
-size_t ui_wizard_record_expected_hardware(helix::Config* config);
+size_t ui_wizard_record_hardware(helix::Config* config);
 
 /**
  * Hardware steps to re-run for a deferred setup (#1160)
@@ -160,6 +145,22 @@ std::vector<helix::wizard::StepId> ui_wizard_deferred_hardware_steps();
  * NOTE: Config should already be saved by wizard screens before calling this.
  */
 void ui_wizard_complete();
+
+namespace helix::wizard {
+
+/**
+ * ui_wizard_complete(), then @p then once the main UI is on Home. The first-run
+ * tour is held (FirstRunTour::hold_auto_start()) until what @p then opens calls
+ * FirstRunTour::release_auto_start(). The setup wizard's Calibration page opens
+ * the guided run this way, so setup is complete before the run starts.
+ */
+void complete_then(std::function<void()> then);
+
+/// On the last page, the footer's Finish reads "Skip for now" while @p skips:
+/// for a last page whose own action finishing would skip.
+void set_finish_skips(bool skips);
+
+} // namespace helix::wizard
 
 /**
  * Create a targeted (subset) wizard session
@@ -194,7 +195,7 @@ const std::vector<helix::wizard::StepId>& ui_wizard_active_step_subset();
  * Complete a targeted (subset) wizard session
  *
  * Finishes targeted mode WITHOUT writing the wizard_completed flag and without
- * the expected-hardware population done by ui_wizard_complete(). Tears down the
+ * the hardware inventory recording done by ui_wizard_complete(). Tears down the
  * wizard container (shared with ui_wizard_complete()), clears the active subset,
  * and fires the on_complete callback registered by ui_wizard_create_targeted().
  */

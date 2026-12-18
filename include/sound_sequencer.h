@@ -7,12 +7,14 @@
 #include "sound_theme.h"
 
 #include <atomic>
+#include <chrono>
 #include <condition_variable>
 #include <cstddef>
 #include <functional>
 #include <memory>
 #include <mutex>
 #include <queue>
+#include <random>
 #include <thread>
 
 /// Core playback engine for synthesized sounds.
@@ -30,6 +32,10 @@ class SoundSequencer {
 
     /// Check if currently playing
     bool is_playing() const;
+
+    /// Nothing queued and nothing playing. Unlike is_playing(), a sound that
+    /// play() has queued but the sequencer thread has not picked up yet counts.
+    bool is_idle() const;
 
     /// Start the sequencer thread
     void start();
@@ -110,12 +116,15 @@ class SoundSequencer {
     bool device_active_ = false;
 
     // Queue protected by mutex + condvar for efficient wakeup
-    std::mutex queue_mutex_;
+    mutable std::mutex queue_mutex_;
     std::condition_variable queue_cv_;
     std::queue<PlayRequest> request_queue_;
 
     // Current playback state (only accessed from sequencer thread)
     SoundDefinition current_sound_;
+    /// Draws each play's humanize variation. Sequencer thread only.
+    std::minstd_rand humanize_rng_{static_cast<std::minstd_rand::result_type>(
+        std::chrono::steady_clock::now().time_since_epoch().count())};
     SoundPriority current_priority_ = SoundPriority::UI;
     StepState step_state_;
 

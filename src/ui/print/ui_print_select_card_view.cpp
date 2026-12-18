@@ -5,7 +5,6 @@
 
 #include "ui_gradient_canvas.h"
 #include "ui_panel_print_select.h" // For PrintFileData, CardDimensions
-#include "ui_subject_registry.h"
 #include "ui_utils.h"
 #include "ui_virtual_list.h"
 
@@ -14,6 +13,7 @@
 #include "helix_fs.h"
 #include "lv_draw_buf_guard.h"
 #include "sound_manager.h"
+#include "system/subject_registry.h"
 #include "theme_manager.h"
 #include "thumbnail_processor.h"
 
@@ -26,9 +26,7 @@ using helix::gcode::strip_gcode_extension;
 
 namespace helix::ui {
 
-// ============================================================================
 // Static Methods
-// ============================================================================
 
 std::string PrintSelectCardView::get_default_thumbnail() {
     // Empty sentinel — views key the cube_outline icon on empty path.
@@ -49,9 +47,7 @@ bool PrintSelectCardView::has_real_thumbnail(const std::string& path) {
     return helix::fs::exists(std::string(fs_path));
 }
 
-// ============================================================================
 // Construction / Destruction
-// ============================================================================
 
 PrintSelectCardView::PrintSelectCardView() {
     spdlog::trace("[PrintSelectCardView] Constructed");
@@ -62,9 +58,7 @@ PrintSelectCardView::~PrintSelectCardView() {
     spdlog::trace("[PrintSelectCardView] Destroyed");
 }
 
-// ============================================================================
 // Setup / Cleanup
-// ============================================================================
 
 bool PrintSelectCardView::setup(lv_obj_t* container, FileClickCallback on_file_click,
                                 MetadataFetchCallback on_metadata_fetch) {
@@ -148,9 +142,7 @@ void PrintSelectCardView::cleanup() {
     spdlog::debug("[PrintSelectCardView] cleanup()");
 }
 
-// ============================================================================
 // Gradient Cache
-// ============================================================================
 
 // The color the cards sit on, when it is one solid color: the nearest ancestor
 // that paints an opaque, ungraded, image-free background.
@@ -177,7 +169,6 @@ void PrintSelectCardView::ensure_gradient_cache(int32_t card_width, int32_t card
     const bool solid = container_ && solid_color_behind(container_, &behind);
     const uint32_t behind_key = solid ? lv_color_to_u32(behind) : 0;
 
-    // Already cached at this size, theme mode and background?
     if (cached_gradient_ && cached_gradient_w_ == card_width && cached_gradient_h_ == card_height &&
         cached_gradient_dark_ == dark && cached_gradient_behind_ == behind_key) {
         return;
@@ -210,6 +201,22 @@ void PrintSelectCardView::ensure_gradient_cache(int32_t card_width, int32_t card
     helix::safe_draw_buf_destroy(old_gradient, "ps_grad");
 }
 
+void PrintSelectCardView::release_gradient() {
+    if (!cached_gradient_)
+        return;
+    // Every card lets go of the buffer before it is freed.
+    for (lv_obj_t* card : card_pool_) {
+        if (lv_obj_t* gradient_bg = lv_obj_find_by_name(card, "gradient_bg"))
+            lv_image_set_src(gradient_bg, nullptr);
+    }
+    helix::safe_draw_buf_destroy(cached_gradient_, "ps_grad");
+}
+
+void PrintSelectCardView::restore_gradient() {
+    if (!cached_gradient_ && cached_gradient_w_ > 0 && cached_gradient_h_ > 0)
+        ensure_gradient_cache(cached_gradient_w_, cached_gradient_h_);
+}
+
 void PrintSelectCardView::apply_gradient_to_card(lv_obj_t* card) {
     if (!cached_gradient_ || !card)
         return;
@@ -220,9 +227,7 @@ void PrintSelectCardView::apply_gradient_to_card(lv_obj_t* card) {
     }
 }
 
-// ============================================================================
 // Pool Initialization
-// ============================================================================
 
 void PrintSelectCardView::init_pool(const CardDimensions& dims) {
     if (!container_ || pool_initialized_) {
@@ -230,11 +235,9 @@ void PrintSelectCardView::init_pool(const CardDimensions& dims) {
     }
     pool_initialized_ = true;
 
-    // Update layout to get accurate dimensions
     lv_obj_update_layout(container_);
     cards_per_row_ = dims.num_columns;
 
-    // Render shared gradient at exact card dimensions (applies to all pool cards)
     ensure_gradient_cache(dims.card_width, dims.card_height);
 
     // Observe theme changes to re-render gradient for dark/light switch
@@ -288,7 +291,6 @@ void PrintSelectCardView::grow_pool(size_t count, const CardDimensions& dims) {
             lv_obj_add_event_cb(card, on_card_clicked, LV_EVENT_CLICKED, this);
             lv_obj_add_event_cb(card, on_card_long_pressed, LV_EVENT_LONG_PRESSED, this);
 
-            // Create per-card data with subjects for declarative text binding
             auto data = std::make_unique<CardWidgetData>();
 
             data->filename_subject.init_string(data->filename_buf, nullptr,
@@ -420,9 +422,7 @@ void PrintSelectCardView::on_prebuild_tick(lv_timer_t* timer) {
     }
 }
 
-// ============================================================================
 // Card Configuration
-// ============================================================================
 
 #if defined(HELIX_PLATFORM_ESP32)
 void PrintSelectCardView::release_esp_thumbnails() {
@@ -483,7 +483,7 @@ void PrintSelectCardView::apply_thumbnail(lv_obj_t* card, CardWidgetData& data,
     } else {
         bool has_real_thumb = has_real_thumbnail(file.thumbnail_path);
 #if defined(HELIX_PLATFORM_ESP32)
-        // No disk thumbnail cache on this platform (Task 10 R6) — a fetched
+        // No disk thumbnail cache on this platform: a fetched
         // thumbnail lives in file.esp_thumbnail (PSRAM) instead of a file at
         // file.thumbnail_path, so has_real_thumbnail()'s on-disk exists
         // check alone would always report false here.
@@ -590,9 +590,7 @@ void PrintSelectCardView::configure_card(lv_obj_t* card, size_t pool_index, size
     lv_obj_set_hidden(card, false);
 }
 
-// ============================================================================
 // Population / Visibility
-// ============================================================================
 
 void PrintSelectCardView::populate(const std::vector<PrintFileData>& file_list,
                                    const CardDimensions& dims, bool preserve_scroll) {
@@ -603,7 +601,6 @@ void PrintSelectCardView::populate(const std::vector<PrintFileData>& file_list,
     spdlog::debug("[PrintSelectCardView] Populating with {} files (preserve_scroll={})",
                   file_list.size(), preserve_scroll);
 
-    // Save scroll position before any changes if preserving
     int32_t saved_scroll = preserve_scroll ? lv_obj_get_scroll_y(container_) : 0;
 
     // Shared pool state on first call; cards are created by update_visible()
@@ -613,7 +610,6 @@ void PrintSelectCardView::populate(const std::vector<PrintFileData>& file_list,
 
     cards_per_row_ = dims.num_columns;
 
-    // Reset visible range tracking
     visible_start_row_ = -1;
     visible_end_row_ = -1;
 
@@ -664,7 +660,6 @@ void PrintSelectCardView::update_visible(const std::vector<PrintFileData>& file_
         return;
     }
 
-    // Get scroll position and container dimensions
     int32_t scroll_y = lv_obj_get_scroll_y(container_);
     int32_t viewport_height = lv_obj_get_height(container_);
 
@@ -674,10 +669,8 @@ void PrintSelectCardView::update_visible(const std::vector<PrintFileData>& file_
     const int first_visible_row = win.first;
     const int last_visible_row = win.last;
 
-    // Force re-render if total item count changed (e.g. directory change)
     bool data_changed = (static_cast<int>(file_list.size()) != total_items_);
 
-    // Skip update if visible range hasn't changed
     if (!data_changed && first_visible_row == visible_start_row_ &&
         last_visible_row == visible_end_row_) {
         return;
@@ -685,7 +678,6 @@ void PrintSelectCardView::update_visible(const std::vector<PrintFileData>& file_
 
     total_items_ = static_cast<int>(file_list.size());
 
-    // Calculate file index range
     int first_visible_idx = first_visible_row * cards_per_row_;
     int last_visible_idx =
         std::min(static_cast<int>(file_list.size()), last_visible_row * cards_per_row_);
@@ -718,7 +710,6 @@ void PrintSelectCardView::update_visible(const std::vector<PrintFileData>& file_
     visible_start_row_ = first_visible_row;
     visible_end_row_ = last_visible_row;
 
-    // Trigger metadata fetch for newly visible range
     if (on_metadata_fetch_) {
         on_metadata_fetch_(static_cast<size_t>(first_visible_idx),
                            static_cast<size_t>(last_visible_idx));
@@ -731,7 +722,6 @@ void PrintSelectCardView::refresh_content(const std::vector<PrintFileData>& file
         return;
     }
 
-    // Re-configure each visible pool card with latest data
     for (size_t i = 0; i < card_pool_.size(); i++) {
         ssize_t file_idx = card_pool_indices_[i];
         if (file_idx >= 0 && static_cast<size_t>(file_idx) < file_list.size()) {
@@ -741,9 +731,7 @@ void PrintSelectCardView::refresh_content(const std::vector<PrintFileData>& file
     }
 }
 
-// ============================================================================
 // Static Callbacks
-// ============================================================================
 
 void PrintSelectCardView::on_card_clicked(lv_event_t* e) {
     auto* self = static_cast<PrintSelectCardView*>(lv_event_get_user_data(e));
@@ -782,7 +770,6 @@ void PrintSelectCardView::on_card_long_pressed(lv_event_t* e) {
     }
     int32_t folder_type = lv_subject_get_int(&data->folder_type_subject);
     if (folder_type != 0) {
-        // Directory or parent-dir card — ignore long-press.
         spdlog::trace("[PrintSelectCardView] long-press ignored for non-file card (folder_type={})",
                       folder_type);
         return;

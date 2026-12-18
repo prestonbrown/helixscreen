@@ -68,6 +68,9 @@ class AmsBackendOpenAms : public AmsSubscriptionBackend, public helix::IDryer {
         BackendTraits t;
         // `units[].slots[].loaded` is reported per slot.
         t.has_per_slot_loaded_authority = true;
+        // A clear before the first frame sticks: the stored override and the
+        // lane are cleared even for a lane not cached yet.
+        t.clears_override_without_slot = true;
         return t;
     }();
     [[nodiscard]] BackendTraits traits() const override {
@@ -89,12 +92,21 @@ class AmsBackendOpenAms : public AmsSubscriptionBackend, public helix::IDryer {
 
     AmsError recover() override;
     AmsError reset() override;
+    /// reset() and recover() send the manager's clear script, which needs its
+    /// UI API and a clear command it advertises.
+    [[nodiscard]] bool reset_available() const override;
+    [[nodiscard]] bool recover_available() const override {
+        return reset_available();
+    }
 
     /// Only a load the manager is running on its own (a runout reload) can be
     /// cancelled. A load started here holds Klipper's G-code queue until it
     /// finishes, so the cancel command could not run until there is nothing
     /// left to cancel; that case is refused as busy.
-    AmsError cancel() override;
+  protected:
+    AmsError do_cancel() override;
+
+  public:
     /// Also forgets the load or unload this backend dispatched, which would
     /// otherwise outrank the manager's report on the next frame, and retires
     /// its generation so the command's late answer reports no outcome.
@@ -163,11 +175,6 @@ class AmsBackendOpenAms : public AmsSubscriptionBackend, public helix::IDryer {
         return "[AMS OpenAMS]";
     }
     SlotInfo* cached_slot_locked(int slot_index) override;
-    /// The stored override and the lane are cleared even for a lane not cached
-    /// yet, so a clear before the first frame sticks.
-    [[nodiscard]] bool clears_override_without_slot() const override {
-        return true;
-    }
     void prepare_lane_repaint_locked(int slot_index, SlotInfo& slot) override;
 
     /// With [openams_spoolman] loaded, lane_data is its protected namespace

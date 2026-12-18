@@ -2,7 +2,7 @@
 
 How to run HelixScreen on the built-in 4.3" touchscreen of a Flashforge Adventurer 5M or 5M Pro (AD5M): pick a firmware mod, install HelixScreen, then update or remove it later. HelixScreen replaces the screen your mod uses: Feather, GuppyScreen or the stock screen on Forge-X, KlipperScreen on Klipper Mod, the stock screen on ZMOD.
 
-> **Easy installer:** the [HelixScreen easy installer](https://helixscreen.org/installer/) can update HelixScreen on a Forge-X Adventurer 5M from a desktop app. Installing the firmware mod and a first install are done with this guide.
+> **Easy installer:** the HelixScreen easy installer, coming with HelixScreen 1.2, will update HelixScreen on a Forge-X Adventurer 5M from a desktop app. Installing the firmware mod and a first install are done with this guide.
 
 ---
 
@@ -57,6 +57,8 @@ wget -O - http://dl.helixscreen.org/install.sh | sh
 
 The AD5M's `wget` can't download over HTTPS (it answers `not an http or ftp url`), so this address uses plain HTTP. The installer then fetches the right release over plain HTTP as well, on its own.
 
+> **This one-liner trusts your network.** Nothing on the printer can check an installer that arrives over plain HTTP, so anyone able to tamper with the connection could hand the printer a different script. Option B fetches the installer over HTTPS on your computer instead; prefer it on a network you don't control. Once HelixScreen is installed, its updates check the release's signature before installing anything, plain HTTP included.
+
 ### Option B: Two-step install
 
 1. On your computer, open the [latest release page](https://github.com/prestonbrown/helixscreen/releases/latest) and download `helixscreen-ad5m.zip` and `install.sh` from its Assets.
@@ -108,12 +110,13 @@ After the reboot, HelixScreen appears on the touchscreen. The AD5M release alrea
 2. **Network:** pick a Wi-Fi network, or continue if the printer is already connected by Wi-Fi or Ethernet.
 3. **Connection:** HelixScreen connects to the printer's own Moonraker by itself and skips this step. If it can't reach it yet, the step appears: the address `127.0.0.1` and port `7125` are right, so tap **Test Connection**, then continue.
 4. **Preferences:** a few choices, such as sounds, that you can change later in Settings.
-5. **Help Improve HelixScreen:** choose whether to send anonymous usage statistics. You can change this later in **Settings > System**.
+5. **Updates & Data:** pick an update channel, and choose whether to send anonymous usage statistics with **Share Usage Data**. You can change these later in **Settings > Updates** and **Settings > System**.
 
 Then the Home screen appears. Worth doing first:
 
 - **Check the version** in **Settings > Help & About > About**, and pick your update channel in **Settings > Updates**.
 - **Run a bed mesh** from **Controls > Bed Mesh** (see [Calibration](calibration.md#bed-mesh)).
+- **Know where your Z offset is saved.** On Forge-X and ZMOD the firmware stores the Z offset itself: adjust it with baby steps or calibration and it is kept, with no **Save Z-Offset** button to tap. On Klipper Mod, **Advanced > Calibration > Z-Offset Calibration** runs the probe calibration and saves the result into the probe's Z offset, and **Save Z-Offset** on **Controls** does the same for baby steps; a later bed mesh keeps it. See [Z Offset](z-offset.md).
 - **Expect a quiet start.** HelixScreen plays no startup music on the AD5M: on its single processor core, music has interrupted prints.
 
 ---
@@ -139,11 +142,12 @@ Two logs; collect both when reporting a problem:
 | Log | Where |
 |-----|-------|
 | The app's log | `/data/.helixscreen/logs/helix.log` (Forge-X and Klipper Mod) |
-| Startup and crash output | `logs/launcher.log` inside the HelixScreen folder: `/opt/config/mod_data/helixscreen/logs/launcher.log` on Forge-X |
+| Startup and crash output | `launcher.log`, kept outside the HelixScreen folder so an update does not delete it. The command below lists the places it can be; a debug bundle finds it wherever it is |
 
 ```bash
 tail -100 /data/.helixscreen/logs/helix.log
-tail -100 /opt/config/mod_data/helixscreen/logs/launcher.log    # Forge-X
+ls -l /var/log/helixscreen/launcher.log /data/.helixscreen/logs/launcher.log \
+      /opt/config/mod_data/helixscreen-state/logs/launcher.log 2>/dev/null   # then tail the one listed
 ```
 
 HelixScreen keeps its logs and caches in `/data/.helixscreen`. The dot keeps that folder out of the printer's file list. An update from an older version moves the old `/data/helixscreen` folder there on its own.
@@ -155,6 +159,7 @@ HelixScreen keeps its logs and caches in `/data/.helixscreen`. The dot keeps tha
 **Check your version** on the touchscreen in **Settings > Help & About > About**.
 
 - **On the touchscreen:** **Settings > Updates**. See [Updates](settings/updates.md).
+- **From Mainsail or Fluidd (Forge-X, Stable channel only):** HelixScreen is listed in the web interface's update manager beside Forge-X, Fluidd and Mainsail. On the Beta or Dev channel it is not listed, and you update from the touchscreen. Press **Update** next to `helixscreen`, and HelixScreen restarts on the new version when Moonraker finishes. The installer adds this entry to `mod_data/user.moonraker.conf`, the file Forge-X keeps for your own Moonraker settings, and never to Forge-X's own `moonraker.conf`. Your settings are kept, because they live in the `helixscreen` folder of your printer configuration, outside the folder the update replaces.
 - **Over SSH**, with the installer HelixScreen keeps in its own folder (Forge-X shown; on Klipper Mod use `/root/printer_software/helixscreen` or `/opt/helixscreen`):
 
   ```bash
@@ -167,7 +172,7 @@ HelixScreen keeps its logs and caches in `/data/.helixscreen`. The dot keeps tha
 
 Your settings are kept. See [Upgrading](../UPGRADING.md) for installing a specific version or reinstalling with fresh settings.
 
-> **Forge-X:** the installer refuses `--auto-update`, which would let Moonraker replace the whole HelixScreen folder and lose your settings. Update with the commands above.
+> **Forge-X:** an update from Mainsail or Fluidd replaces the whole HelixScreen folder, so files kept only inside it, such as its logs, start over. If HelixScreen is missing from the update manager, re-run the installer with `--update` and it adds the entry. Klipper Mod installs do not get the entry; update them on the touchscreen or over SSH.
 
 ---
 

@@ -15,7 +15,8 @@ namespace helix::test {
 /// documented override for get_helix_cache_dir()), removed and the variable
 /// restored on destruction. The shared tools-used cache drops its in-memory
 /// copy at both ends, so it reads only this directory and leaves nothing for
-/// the next test.
+/// the next test. The thumbnail cache is not redirected: HelixTestFixture's
+/// reset_all() brings it up on the sandbox directory at the first case start.
 struct ScopedCacheDir {
     ScopedEnv restore{"HELIX_CACHE_DIR"};
     std::filesystem::path dir = unique_temp_dir("helix_cache_test");

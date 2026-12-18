@@ -53,8 +53,9 @@ each list lives.
 | `src/ui/controls/ui_led_control_overlay.cpp` | Tab rebuild, page publishing, control handlers |
 | `include/ui_settings_led.h` | `LedSettingsOverlay` - settings configuration overlay |
 | `src/ui/settings/ui_settings_led.cpp` | Startup section, Automatic LED Control's "Applies to" row and per-state editors, macro device editor |
-| `include/ui_led_chip_factory.h` | Chip factory shared by Settings' macro-device editor |
+| `ui_xml/components/choice_chip.xml` | Chip for "Applies to" and Power Devices' main power button: lit while its `led_applies_to_sel_<i>` / `power_chip_selected_<i>` subject reads 1, tap resolved by index |
 | `src/ui/panel_widgets/led_widget.cpp` | `LedWidget` - home panel light button: per-instance config, device picker, tile bulb |
+| `src/ui/panel_widgets/light_target_picker.cpp` | `LightTargetPicker` - the "This button controls" picker shared by the light button and the printer-image light chip |
 | `src/ui/panel_widgets/led_controls_widget.cpp` | `LedControlsWidget` - home panel tile that always opens the LEDs overlay |
 | `src/ui/widgets/power_device_widget.cpp` | `PowerDeviceWidget` - home panel power toggle (included here as it interacts with LED-adjacent power state) |
 
@@ -191,19 +192,22 @@ the busy-queue toast (see `include/gcode_classify.h`).
 `resolve_chamber_light()` (`include/led/led_devices.h`) is the one function that knows the
 Klipper object-name spellings a chamber light comes under. It matches a switchable
 device's id (after its type prefix) against `chamber_light`, `chamber_LED` (Zmod),
-`case_light` and `caselight`, case-insensitively and in that order, and falls back to
-`LedController::first_available_strip()` when nothing matches.
+`case_light` and `caselight`, case-insensitively and in that order. With no such name it
+takes a Klipper device whose name has a `light` word (`led Frame_Light`,
+`output_pin enclosure_lights`), so a named light wins over a toolhead's status strip
+(#2244); then the first of the user's Automatic LED Control strips that is present; and
+only then `LedController::first_available_strip()`.
 
-`LedController::chamber_light()` calls it with `all_selectable_strips()` and the
-controller's own `first_available_strip()` as the fallback. Three things use the result,
-and nothing else names these spellings:
+`LedController::chamber_light()` calls it with `all_selectable_strips()`, the
+controller's own `first_available_strip()` as the fallback and `LedAutoState::strips()`
+as the preference. Three things use the result, and nothing else names these spellings:
 
 - A home light button whose `led` config is empty resolves to the chamber light
   (`resolve_light_targets()`, same file).
 - The LEDs overlay's fallback focus, when no device was requested and none was last
   focused (`pick_overlay_focus()`).
-- The printer-image widget's light chip, which shows only while the chamber light is on
-  and opens the LEDs overlay on it.
+- The printer-image widget's light chip while its `led` config is empty (see
+  [The printer-image light chip](#the-printer-image-light-chip)).
 
 ## Device Naming
 
@@ -265,7 +269,7 @@ On any change, `compute_state_key()` determines the current state, and if it dif
 1. `LedAutoState` observes PrinterState subjects, so it **must deinit before those subjects are destroyed** (`deinit_all()`). Otherwise the observers outlive their subjects and the subjects' `reset()` frees observers that `ObserverGuard` still references → use-after-free.
 2. `LedAutoState` drives `LedController` in `apply_action()`, so it **must deinit before `LedController`** to avoid a deferred auto-state callback touching a torn-down controller.
 
-**Per-printer reload on switch.** `load_config()` reads from the active-printer path `<Config::df()>leds/auto_state/...` (i.e. `/printers/<active>/leds/auto_state/enabled`, `.../strips` and `.../mappings`), with a one-time migration from the legacy global `/led/auto_state/` path. Because `switch_printer()` runs teardown → `init_printer_state` → `connect_moonraker` → discovery, the discovery-path `init()` call automatically reloads the new printer's auto-state config on every printer switch - no extra wiring needed.
+**Per-printer reload on switch.** `load_config()` reads from the active-printer path `<Config::df()>leds/auto_state/...` (i.e. `/printers/<active>/leds/auto_state/enabled`, `.../strips` and `.../mappings`), with a one-time migration from the legacy global `/led/auto_state/` path. Because `switch_printer()` runs teardown → `PrinterSession::rebuild()` → `connect_moonraker` → discovery, the discovery-path `init()` call automatically reloads the new printer's auto-state config on every printer switch - no extra wiring needed.
 
 **Main-thread-only.** `init()` (and thus `subscribe_observers()` via `observe<int>`) runs on the main thread: `init_subsystems_from_hardware()` is invoked inside a `queue_update()` drain. Do not call `init()` / `deinit()` from a background thread.
 
@@ -441,7 +445,7 @@ light button's target is set from that button's own edit-mode gear, not from Set
 ## Threading Model
 
 - **Discovery**: Runs on main thread during printer connection
-- **WLED discovery**: Async via Moonraker HTTP - results marshaled to main thread via `ui_queue_update()`
+- **WLED discovery**: Async via Moonraker HTTP - results marshaled to main thread via `helix::ui::queue_update()`
 - **LED commands**: Sent via `MoonrakerAPI` (through WebSocket, runs on libhv thread)
 - **Status updates**: `NativeBackend::update_from_status()`, `OutputPinBackend::update_from_status()`, and `WledBackend::update_strip_state()` called from Moonraker subscription handler (background thread), change callbacks dispatched to main thread
 - **UI updates**: All subject updates and widget manipulation on main thread only
@@ -472,11 +476,11 @@ As a last-resort safety net, `LedController` also force-clears the counter (`for
 configurable-widget pattern `FanWidget` set: `set_config()` reads the widget's own `led`
 key from its `panel_widgets.home` entry, `on_edit_configure()` opens a device picker from
 the edit-mode gear, and `save_widget_config()` persists the choice. Several `LedWidget`
-instances can sit on the home screen at once, each independently configured - the widget
-registry's `multi_instance` flag, the same mechanism `fan` and `favorite_macro` use for
-their extra copies.
+instances can sit on the home screen at once, each independently configured, as copies
+of any home widget can.
 
-- **The picker** ("This button controls") lists every switchable device
+- **The picker** ("This button controls", `LightTargetPicker`,
+  `src/ui/panel_widgets/light_target_picker.h`) lists every switchable device
   (`LedController::switchable_ids()` - a PRESET-only macro device, which cannot be
   toggled, is never listed) plus **All lights** (`kLightButtonAll`,
   `include/led/led_devices.h`). Leaving a button unconfigured (`led` empty) resolves to
@@ -498,6 +502,19 @@ their extra copies.
   after that adoption pass runs even when no light button exists yet to adopt it (a
   button added later must default to the chamber light, not revive a stale migration
   value).
+
+### The printer-image light chip
+
+`PrinterImageWidget`'s light chip takes the same `led` key as a light button, under the
+printer image's own `panel_widgets.home` entry, chosen from the same `LightTargetPicker`
+through the edit-mode gear. `PrinterImageWidget::light_targets()` resolves it with
+`LedController::light_targets()`, so an unset key is the chamber light. The chip shows
+while `printer_has_led` is 1 and the key resolves to at least one device, reads lit
+while any of them is on (`lights_lit()`, `include/light_button_config.h`, the rule
+`home_light_buttons_lit()` uses), toggles them through `toggle_lights()`, and its hold
+opens the LEDs overlay on `light_overlay_device()` (`led_widget.h`), the device a light
+button's arrow zone opens on. Its key is not part of `home_light_button_targets()`, so
+it does not change what LED on at Start turns on.
 
 ### LedControlsWidget
 

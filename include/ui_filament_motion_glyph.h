@@ -5,6 +5,9 @@
 
 #include "filament_motion.h"
 #include "lvgl/lvgl.h"
+#include "toolhead_style.h"
+
+#include <cstdint>
 
 /**
  * @file ui_filament_motion_glyph.h
@@ -24,9 +27,25 @@
  *   paints no background of its own).
  *
  * The toolhead is the user's configured style, scaled to fit the lower part of
- * the box; the column fills the rest above it.
+ * the box; the column fills the rest above it and is painted over the head down
+ * to the head's filament inlet.
  */
 namespace helix::ui {
+
+/// Where the glyph draws its head and the column feeding it, in display coordinates.
+struct MotionGlyphLayout {
+    int32_t head_x;     ///< the head's nozzle column, as draw_nozzle_for_style() takes it
+    int32_t nozzle_y;   ///< the head's nozzle row
+    int32_t scale;      ///< the head's draw scale
+    int32_t column_x;   ///< the filament column, on the head's inlet
+    int32_t column_top; ///< where the column starts, inside the box's top edge
+    int32_t inlet_y;    ///< where the column ends: the head's filament inlet
+    int32_t gauge;      ///< the tube's width
+};
+
+/// The layout for a @p style head in content box @p box: the head as large as the
+/// lower part of the box allows, centered, with the column ending on its inlet.
+MotionGlyphLayout filament_motion_glyph_layout(ToolheadStyle style, const lv_area_t& box);
 
 void register_filament_motion_glyph_widget();
 

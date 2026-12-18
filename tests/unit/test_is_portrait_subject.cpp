@@ -228,9 +228,7 @@ TEST_CASE_METHOD(XMLTestFixture,
     CHECK(subject_value("ui_is_portrait") == 0);
 }
 
-// ============================================================================
 // ui_is_ultrawide: the same lifecycle, for the >2.5:1 class
-// ============================================================================
 
 TEST_CASE_METHOD(XMLTestFixture, "ui_is_ultrawide marks only the ultrawide class",
                  "[theme][layout][is-ultrawide-subject]") {

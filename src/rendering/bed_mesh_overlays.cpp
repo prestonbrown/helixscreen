@@ -5,14 +5,13 @@
 
 #include "bed_mesh_overlays.h"
 
-#include "ui_fonts.h"
-
 #include "bed_grid.h"
 #include "bed_mesh_buffer.h"
 #include "bed_mesh_coordinate_transform.h"
 #include "bed_mesh_internal.h"
 #include "bed_mesh_projection.h"
-#include "theme_manager.h"
+#include "core/noto_sans_fonts.h"
+#include "render_theme.h"
 
 #include <spdlog/spdlog.h>
 
@@ -20,9 +19,7 @@
 #include <cmath>
 #include <cstring>
 
-// ============================================================================
 // Constants
-// ============================================================================
 
 namespace {
 
@@ -38,7 +35,6 @@ constexpr double kZLabelAboveCeiling = 32.0; // Z label offset above ceiling
 
 constexpr double kGridSpacingMm = helix::kBedGridSpacingMm;
 
-// Number of segments for Z-axis grid divisions
 constexpr int kZAxisSegmentCount = 5;
 
 // Axis label offset from edge (world units)
@@ -119,9 +115,7 @@ static void draw_axis_line_to_buffer(helix::mesh::PixelBuffer& buf, uint8_t r, u
 
 } // anonymous namespace
 
-// ============================================================================
 // Public API Implementation
-// ============================================================================
 
 namespace helix {
 namespace mesh {
@@ -209,7 +203,7 @@ void render_heatmap_overlay(lv_layer_t* layer, const bed_mesh_renderer_t* render
     lv_draw_rect_dsc_t border_dsc;
     lv_draw_rect_dsc_init(&border_dsc);
     border_dsc.bg_opa = LV_OPA_TRANSP;
-    border_dsc.border_color = theme_manager_get_color("elevated_bg");
+    border_dsc.border_color = helix::render_theme::color("elevated_bg");
     border_dsc.border_width = 1;
     border_dsc.border_opa = LV_OPA_60;
     border_dsc.radius = 2;
@@ -256,10 +250,10 @@ void render_heatmap_overlay(lv_layer_t* layer, const bed_mesh_renderer_t* render
 
     lv_draw_rect_dsc_t tooltip_bg;
     lv_draw_rect_dsc_init(&tooltip_bg);
-    tooltip_bg.bg_color = theme_manager_get_color("card_bg");
+    tooltip_bg.bg_color = helix::render_theme::color("card_bg");
     tooltip_bg.bg_opa = LV_OPA_90;
     tooltip_bg.radius = 6;
-    tooltip_bg.border_color = theme_manager_get_color("elevated_bg");
+    tooltip_bg.border_color = helix::render_theme::color("elevated_bg");
     tooltip_bg.border_width = 1;
     tooltip_bg.border_opa = LV_OPA_60;
 
@@ -268,8 +262,8 @@ void render_heatmap_overlay(lv_layer_t* layer, const bed_mesh_renderer_t* render
 
     lv_draw_label_dsc_t label_dsc;
     lv_draw_label_dsc_init(&label_dsc);
-    label_dsc.color = theme_manager_get_color("text");
-    label_dsc.font = &noto_sans_14;
+    label_dsc.color = helix::render_theme::color("text");
+    label_dsc.font = helix::render_theme::font("noto_sans_14", &noto_sans_14);
     label_dsc.text = z_text;
     label_dsc.text_local = 1; // z_text is a stack buffer; the draw is deferred
     label_dsc.align = LV_TEXT_ALIGN_CENTER;
@@ -304,8 +298,9 @@ void render_axis_labels(lv_layer_t* layer, const bed_mesh_renderer_t* renderer, 
 
     lv_draw_label_dsc_t label_dsc;
     lv_draw_label_dsc_init(&label_dsc);
-    label_dsc.color = theme_manager_get_color("text");
-    label_dsc.font = small_canvas ? &noto_sans_10 : &noto_sans_14;
+    label_dsc.color = helix::render_theme::color("text");
+    label_dsc.font = small_canvas ? helix::render_theme::font("noto_sans_10", &noto_sans_10)
+                                  : helix::render_theme::font("noto_sans_14", &noto_sans_14);
     label_dsc.opa = LV_OPA_90;
     label_dsc.align = LV_TEXT_ALIGN_CENTER;
 
@@ -427,9 +422,10 @@ void render_numeric_axis_ticks(lv_layer_t* layer, const bed_mesh_renderer_t* ren
     // Configure label drawing style (smaller font than axis letters)
     lv_draw_label_dsc_t label_dsc;
     lv_draw_label_dsc_init(&label_dsc);
-    label_dsc.color = theme_manager_get_color("text");
-    label_dsc.font = &noto_sans_10; // Smaller font for numeric labels
-    label_dsc.opa = LV_OPA_80;      // Slightly more transparent than axis letters
+    label_dsc.color = helix::render_theme::color("text");
+    label_dsc.font =
+        helix::render_theme::font("noto_sans_10", &noto_sans_10); // Smaller font for numeric labels
+    label_dsc.opa = LV_OPA_80; // Slightly more transparent than axis letters
     label_dsc.align = LV_TEXT_ALIGN_CENTER;
     label_dsc.text_local = 1; // Tell LVGL to copy text (we use stack buffers)
 
@@ -484,7 +480,7 @@ void render_numeric_axis_ticks(lv_layer_t* layer, const bed_mesh_renderer_t* ren
     // Draw Z-axis tick labels on the LEFT WALL at front-left corner
     // Use x_min_world and y_max_world (grid-aligned positions)
 
-    // Generate 3 evenly-spaced Z labels along the wall (reduced from 5 to avoid crowding)
+    // Generate 3 evenly-spaced Z labels along the wall to avoid crowding
     constexpr int kNumZLabels = 3;
     for (int i = 0; i < kNumZLabels; i++) {
         double t = static_cast<double>(i) / (kNumZLabels - 1);
@@ -503,9 +499,7 @@ void render_numeric_axis_ticks(lv_layer_t* layer, const bed_mesh_renderer_t* ren
     }
 }
 
-// ============================================================================
 // Pixel-buffer drawing (no LVGL calls - runs on the render thread)
-// ============================================================================
 
 void render_grid_lines(PixelBuffer& buf, const bed_mesh_renderer_t* renderer, int canvas_width,
                        int canvas_height, uint8_t line_r, uint8_t line_g, uint8_t line_b) {
@@ -515,7 +509,6 @@ void render_grid_lines(PixelBuffer& buf, const bed_mesh_renderer_t* renderer, in
 
     constexpr uint8_t grid_alpha = kGridLineOpacity;
 
-    // Use cached projected screen coordinates (SOA arrays)
     const auto& screen_x = renderer->projected_screen_x;
     const auto& screen_y = renderer->projected_screen_y;
 
@@ -623,7 +616,7 @@ void render_reference_grids(PixelBuffer& buf, const bed_mesh_renderer_t* rendere
                                  canvas_width, canvas_height, &renderer->view_state);
     };
 
-    // ========== 1. BOTTOM GRID (XY plane at Z=z_floor) ==========
+    // 1. BOTTOM GRID (XY plane at Z=z_floor)
     // Outline: the floor rectangle, or the circle inscribed in the bed.
     for (const auto& seg :
          helix::bed_outline_segments(frame.edge_x_min, frame.edge_x_max, frame.edge_y_min,
@@ -636,7 +629,7 @@ void render_reference_grids(PixelBuffer& buf, const bed_mesh_renderer_t* rendere
         floor_line(seg.x1, seg.y1, seg.x2, seg.y2);
     }
 
-    // ========== 2. BACK WALL GRID (XZ plane at Y=y_min) ==========
+    // 2. BACK WALL GRID (XZ plane at Y=y_min)
     for (double x_mm = x_grid_start; x_mm <= x_grid_end + 0.001; x_mm += kGridSpacingMm) {
         double x_world = helix::mesh::printer_x_to_world_x(x_mm, bed_center_x, coord_scale);
         draw_axis_line_to_buffer(buf, line_r, line_g, line_b, ref_alpha, x_world, y_min, z_floor,
@@ -652,7 +645,7 @@ void render_reference_grids(PixelBuffer& buf, const bed_mesh_renderer_t* rendere
                                  y_min, z, canvas_width, canvas_height, &renderer->view_state);
     }
 
-    // ========== 3. LEFT WALL GRID (YZ plane at X=x_min) ==========
+    // 3. LEFT WALL GRID (YZ plane at X=x_min)
     for (double y_mm = y_grid_start; y_mm <= y_grid_end + 0.001; y_mm += kGridSpacingMm) {
         double y_world = helix::mesh::printer_y_to_world_y(y_mm, bed_center_y, coord_scale);
         draw_axis_line_to_buffer(buf, line_r, line_g, line_b, ref_alpha, x_min, y_world, z_floor,

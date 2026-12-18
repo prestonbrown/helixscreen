@@ -8,6 +8,7 @@
 #include "ui_icon_codepoints.h"
 
 #include "lua_runtime.h"
+#include "standalone_dryer.h"
 
 #include <algorithm>
 #include <iterator>
@@ -270,6 +271,14 @@ void parse_widgets(const json& arr, Manifest& m, std::vector<std::string>& error
         require_string(w, "component", d.component, local);
         optional_string(w, "icon", d.icon, local);
         optional_string(w, "description", d.description, local);
+        if (w.contains("hidden_when_native")) {
+            optional_string(w, "hidden_when_native", d.hidden_when_native, local);
+            if (w["hidden_when_native"].is_string() &&
+                !helix::standalone_dryer::is_valid_native_object(d.hidden_when_native))
+                local.push_back("'hidden_when_native' must be 1 to " +
+                                std::to_string(helix::standalone_dryer::kMaxNativeObjectBytes) +
+                                " printable ASCII bytes");
+        }
         if (!d.id.empty() && !is_owned_name(m.id, d.id))
             local.push_back("'id' must be named " + m.id + "__<name>");
         if (!d.component.empty() && !is_owned_name(m.id, d.component))
@@ -349,8 +358,9 @@ void parse_menu_items(const json& arr, Manifest& m, std::vector<std::string>& er
             d.menu = *kind;
             if (d.menu == MenuKind::Tile && m.widgets.empty())
                 local.push_back("'tile' items need a widget");
-            if (++per_menu[static_cast<size_t>(d.menu)] == kMaxMenuItemsPerMenu + 1)
-                local.push_back("at most " + std::to_string(kMaxMenuItemsPerMenu) + " items for " +
+            const int limit = max_menu_items_per_plugin(d.menu);
+            if (++per_menu[static_cast<size_t>(d.menu)] == limit + 1)
+                local.push_back("at most " + std::to_string(limit) + " items for " +
                                 menu_kind_name(d.menu));
         }
         if (!d.id.empty() && !seen.insert(d.id).second)

@@ -59,9 +59,7 @@ bool is_safe_endpoint(const std::string& endpoint) {
 
 } // namespace
 
-// ============================================================================
 // MoonrakerRestAPI Implementation
-// ============================================================================
 
 MoonrakerRestAPI::MoonrakerRestAPI(helix::IMoonrakerClient& client,
                                    const std::string& http_base_url)
@@ -69,9 +67,7 @@ MoonrakerRestAPI::MoonrakerRestAPI(helix::IMoonrakerClient& client,
 
 MoonrakerRestAPI::~MoonrakerRestAPI() = default;
 
-// ============================================================================
 // Generic REST Endpoint Operations
-// ============================================================================
 
 void MoonrakerRestAPI::call_rest_get(const std::string& endpoint, RestCallback on_complete) {
     // Validate endpoint for injection attacks
@@ -155,11 +151,12 @@ void MoonrakerRestAPI::call_rest_get(const std::string& endpoint, RestCallback o
             if (!resp->body.empty()) {
                 try {
                     auto error_json = json::parse(resp->body);
-                    if (error_json.contains("error") && error_json["error"].is_string()) {
-                        result.error = error_json["error"].get<std::string>();
-                    } else if (error_json.contains("message") &&
-                               error_json["message"].is_string()) {
-                        result.error = error_json["message"].get<std::string>();
+                    if (auto error =
+                            helix::json_util::read_field<std::string>(error_json, "error")) {
+                        result.error = std::move(*error);
+                    } else if (auto message = helix::json_util::read_field<std::string>(
+                                   error_json, "message")) {
+                        result.error = std::move(*message);
                     }
                 } catch (const std::exception& e) {
                     spdlog::trace("[MoonrakerRestAPI] Error response parsing failed: {}", e.what());
@@ -269,11 +266,12 @@ void MoonrakerRestAPI::call_rest_post(const std::string& endpoint, const json& p
             if (!resp->body.empty()) {
                 try {
                     auto error_json = json::parse(resp->body);
-                    if (error_json.contains("error") && error_json["error"].is_string()) {
-                        result.error = error_json["error"].get<std::string>();
-                    } else if (error_json.contains("message") &&
-                               error_json["message"].is_string()) {
-                        result.error = error_json["message"].get<std::string>();
+                    if (auto error =
+                            helix::json_util::read_field<std::string>(error_json, "error")) {
+                        result.error = std::move(*error);
+                    } else if (auto message = helix::json_util::read_field<std::string>(
+                                   error_json, "message")) {
+                        result.error = std::move(*message);
                     }
                 } catch (const std::exception& e) {
                     spdlog::trace("[MoonrakerRestAPI] Error response parsing failed: {}", e.what());
@@ -293,9 +291,7 @@ void MoonrakerRestAPI::call_rest_post(const std::string& endpoint, const json& p
     });
 }
 
-// ============================================================================
 // WLED Control Operations
-// ============================================================================
 
 void MoonrakerRestAPI::wled_get_strips(RestCallback on_success, ErrorCallback on_error) {
     spdlog::debug("[MoonrakerRestAPI] Fetching WLED strips");

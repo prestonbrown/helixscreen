@@ -3,8 +3,8 @@
 
 #pragma once
 
-#include "core/notification_api.h"
 #include "display_numbering.h"
+#include "notice.h"
 
 // config.cpp and config_storage_file.cpp parse this header in the splash
 // build, whose include path reaches lib/lvgl but not lib/ — the lvgl/lvgl.h
@@ -291,6 +291,28 @@ class AmsErrorHelper {
                         detail.empty() ? "No Moonraker connection" : detail,
                         lv_tr("Printer not connected"),
                         lv_tr("Check that the printer is powered on and connected to the network"));
+    }
+
+    /**
+     * @brief Create an error for a filament unit the printer reports is not answering
+     * @param detail Technical detail for the log
+     * @return AmsError configured for UI display
+     */
+    static AmsError unit_offline(const std::string& detail) {
+        return AmsError(AmsResult::NOT_CONNECTED, detail, lv_tr("Filament system not responding"),
+                        lv_tr("Check its cable and power. Lane actions return once it answers."));
+    }
+
+    /**
+     * @brief Create an error for a filament system switched off at the printer
+     * @param detail Technical detail for the log
+     * @return AmsError configured for UI display
+     *
+     * The firmware refuses every lane action until it is enabled again.
+     */
+    static AmsError system_disabled(const std::string& detail) {
+        return AmsError(AmsResult::WRONG_STATE, detail, lv_tr("Filament system disabled"),
+                        lv_tr("Enable it to use its lanes."));
     }
 
     /**
@@ -581,6 +603,49 @@ class AmsErrorHelper {
     }
 
     /**
+     * @brief A material name IMoonrakerAPI::is_safe_material_param() refuses
+     * @param material The refused name, for the log
+     * @param rest_saved The edit's other writes went out without it, so the
+     *        error is a partial success that says so. A backend whose command
+     *        cannot go without a material sends nothing and passes false, and
+     *        the message then says the whole edit was not saved, since the
+     *        edit screen shows only user_msg.
+     * @param one_word The firmware takes the material as one word (INDX's
+     *        TYPE=), so a space is refused too and the advice says so.
+     * @return AmsError configured for UI display
+     */
+    static AmsError material_not_sendable(const std::string& material, bool rest_saved,
+                                          bool one_word = false) {
+        if (one_word) {
+            const std::string technical =
+                "Material '" + material + "' cannot be sent as a one-word G-code parameter";
+            AmsError err(AmsResult::COMMAND_FAILED, technical,
+                         rest_saved ? lv_tr("Couldn't save the material name")
+                                    : lv_tr("Nothing was saved. Rename the material as one word "
+                                            "using letters, digits, and + - _ . ( ) /"),
+                         rest_saved ? lv_tr("Everything else was saved. Rename the material as "
+                                            "one word using letters, digits, and + - _ . ( ) /")
+                                    : "");
+            err.partially_applied = rest_saved;
+            return err;
+        }
+        const std::string technical =
+            "Material '" + material +
+            "' contains characters that cannot be sent as a G-code parameter";
+        if (!rest_saved) {
+            return AmsError(AmsResult::COMMAND_FAILED, technical,
+                            lv_tr("Nothing was saved. Rename the material using letters, "
+                                  "digits, spaces, and + - _ . ( ) /"),
+                            "");
+        }
+        AmsError err(AmsResult::COMMAND_FAILED, technical, lv_tr("Couldn't save the material name"),
+                     lv_tr("Everything else was saved. Rename the material using "
+                           "letters, digits, spaces, and + - _ . ( ) /"));
+        err.partially_applied = true;
+        return err;
+    }
+
+    /**
      * @brief Create a result that tells the resume dispatcher to surface a
      * restart-from-beginning modal instead of firing RESUME.
      *
@@ -609,9 +674,7 @@ class AmsErrorHelper {
 
 } // namespace helix
 
-// ============================================================================
 // AMS errors — the one place an AmsError becomes user-visible
-// ============================================================================
 
 namespace helix::ui {
 
@@ -656,7 +719,7 @@ inline void notify_ams_error(const AmsError& err, const char* context = nullptr)
     }
     const std::string body = ams_error_body(err, context);
     spdlog::error("[USER] {} [{}] {}", body, ams_result_to_string(err.result), err.technical_msg);
-    ui_notification_error_with_detail(body.c_str(), err.suggestion.c_str());
+    publish_detail_notification(NoticeSeverity::ERROR, body, err.suggestion);
 }
 
 /**
@@ -672,7 +735,7 @@ inline void notify_ams_warning(const AmsError& err, const char* context = nullpt
     }
     const std::string body = ams_error_body(err, context);
     spdlog::warn("[USER] {} [{}] {}", body, ams_result_to_string(err.result), err.technical_msg);
-    ui_notification_warning_with_detail(body.c_str(), err.suggestion.c_str());
+    publish_detail_notification(NoticeSeverity::WARNING, body, err.suggestion);
 }
 
 } // namespace helix::ui

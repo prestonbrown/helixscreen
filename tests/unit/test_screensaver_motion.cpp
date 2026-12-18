@@ -5,6 +5,7 @@
 
 #if HELIX_ENABLE_SCREENSAVER
 #include "../lvgl_test_fixture.h"
+#include "../test_helpers/sample_checks.h"
 #include "../test_helpers/screensaver_test_access.h"
 #endif
 
@@ -19,9 +20,7 @@
 
 using namespace helix::ui::screensaver;
 
-// ============================================================================
 // MotionClock
-// ============================================================================
 
 TEST_CASE("MotionClock reports the time between calls", "[screensaver_motion]") {
     MotionClock clock;
@@ -56,9 +55,7 @@ TEST_CASE("MotionClock reset restarts the measurement", "[screensaver_motion]") 
     CHECK(clock.advance(90025) == 25);
 }
 
-// ============================================================================
 // flight_pos_at
-// ============================================================================
 
 TEST_CASE("flight_pos_at holds the start position until the delay ends", "[screensaver_motion]") {
     const FlightPos pos = flight_pos_at(4999, 700, -80, 10000, 5000, 1600);
@@ -109,9 +106,7 @@ TEST_CASE("flight_pos_at is exact at the end of a long 24 s flight", "[screensav
     CHECK(pos.y == 1599);
 }
 
-// ============================================================================
 // flap_frame_at
-// ============================================================================
 
 namespace {
 std::vector<int> flap_sequence(int32_t delay_ms, uint32_t step_ms, uint8_t initial, int count) {
@@ -146,9 +141,7 @@ TEST_CASE("flap_frame_at shows the initial frame until the delay ends", "[screen
     CHECK(flap_sequence(4000, 50, 2, 3) == std::vector<int>{2, 3, 2});
 }
 
-// ============================================================================
 // StepAccumulator
-// ============================================================================
 
 TEST_CASE("StepAccumulator carries a partial step", "[screensaver_motion]") {
     StepAccumulator acc;
@@ -183,42 +176,42 @@ TEST_CASE("StepAccumulator reset drops the partial step", "[screensaver_motion]"
     CHECK(acc.steps_due(10, 100, 3) == 1);
 }
 
-// ============================================================================
 // Owned random numbers
-// ============================================================================
 
 TEST_CASE("unit_random stays within [0, 1] and spans it", "[screensaver_motion]") {
+    helix::test::SampleChecks samples;
     std::minstd_rand rng(42);
     float lo = 1.0f;
     float hi = 0.0f;
     for (int i = 0; i < 10000; i++) {
         const float v = unit_random(rng);
-        REQUIRE(v >= 0.0f);
-        REQUIRE(v <= 1.0f);
+        SAMPLE_REQUIRE(samples, v >= 0.0f, i);
+        SAMPLE_REQUIRE(samples, v <= 1.0f, i);
         lo = std::min(lo, v);
         hi = std::max(hi, v);
     }
+    samples.done(2 * 10000);
     CHECK(lo < 0.01f);
     CHECK(hi > 0.99f);
 }
 
 TEST_CASE("random_below stays within [0, n) and reaches every value", "[screensaver_motion]") {
+    helix::test::SampleChecks samples;
     std::minstd_rand rng(7);
     std::vector<int> seen(6, 0);
     for (int i = 0; i < 6000; i++) {
         const int v = random_below(rng, 6);
-        REQUIRE(v >= 0);
-        REQUIRE(v < 6);
+        SAMPLE_REQUIRE(samples, v >= 0, i);
+        SAMPLE_REQUIRE(samples, v < 6, i);
         seen[static_cast<size_t>(v)]++;
     }
+    samples.done(2 * 6000);
     for (int count : seen) {
         CHECK(count > 0);
     }
 }
 
-// ============================================================================
 // Shared rng and wrap helpers, each proven equal to the spellings the savers write by hand
-// ============================================================================
 
 namespace {
 
@@ -248,17 +241,19 @@ void pipes_dissolve_shuffle(std::minstd_rand& rng, std::vector<uint32_t>& order)
 } // namespace
 
 TEST_CASE("random_int draws the same integers as lo + random_below(span)", "[screensaver_motion]") {
+    helix::test::SampleChecks samples;
     for (const auto& [lo, hi] :
          {std::pair{0, 0}, std::pair{-5, 5}, std::pair{8000, 15000}, std::pair{3, 4}}) {
+        INFO("lo " << lo << ", hi " << hi);
         std::minstd_rand a(99);
         std::minstd_rand b(99);
         bool saw_lo = false;
         bool saw_hi = false;
         for (int i = 0; i < 5000; i++) {
             const int got = random_int(a, lo, hi);
-            REQUIRE(got == fireflies_random_ms(b, lo, hi));
-            REQUIRE(got >= lo);
-            REQUIRE(got <= hi);
+            SAMPLE_REQUIRE(samples, got == fireflies_random_ms(b, lo, hi), i);
+            SAMPLE_REQUIRE(samples, got >= lo, i);
+            SAMPLE_REQUIRE(samples, got <= hi, i);
             saw_lo = saw_lo || got == lo;
             saw_hi = saw_hi || got == hi;
         }
@@ -267,6 +262,7 @@ TEST_CASE("random_int draws the same integers as lo + random_below(span)", "[scr
             CHECK(saw_hi);
         }
     }
+    samples.done(3 * 5000 * 4);
 }
 
 TEST_CASE("random_between is fireflies' uniform and random_normal(mean, sd) its spelled-out "
@@ -274,15 +270,19 @@ TEST_CASE("random_between is fireflies' uniform and random_normal(mean, sd) its 
           "[screensaver_motion]") {
     std::minstd_rand a(7);
     std::minstd_rand b(7);
+    helix::test::SampleChecks samples;
     for (int i = 0; i < 2000; i++) {
-        REQUIRE(screensaver_same_bits(random_between(a, -3.5f, 12.25f),
-                                      fireflies_uniform(b, -3.5f, 12.25f)));
+        SAMPLE_REQUIRE(samples,
+                       screensaver_same_bits(random_between(a, -3.5f, 12.25f),
+                                             fireflies_uniform(b, -3.5f, 12.25f)),
+                       i);
     }
     for (int i = 0; i < 2000; i++) {
         const float got = random_normal(a, -0.1f, 0.3f);
         const float expect = -0.1f + 0.3f * random_normal(b);
-        REQUIRE(screensaver_same_bits(got, expect));
+        SAMPLE_REQUIRE(samples, screensaver_same_bits(got, expect), i);
     }
+    samples.done(4000);
 }
 
 TEST_CASE("shuffle_in_place gives the pipes dissolve's permutation for every seed",
@@ -316,15 +316,18 @@ TEST_CASE("shuffle_in_place gives the pipes dissolve's permutation for every see
 }
 
 TEST_CASE("wrap_index folds any integer into [0, n)", "[screensaver_motion]") {
+    helix::test::SampleChecks samples;
     for (const int32_t n : {1, 7, 60, 86400}) {
+        INFO("n " << n);
         for (int64_t x = -3 * static_cast<int64_t>(n) - 5; x <= 3 * static_cast<int64_t>(n) + 5;
              x += (n > 100 ? 37 : 1)) {
             const auto expect = static_cast<int32_t>(((x % n) + n) % n);
-            REQUIRE(wrap_index(x, n) == expect);
-            REQUIRE(wrap_index(x, n) >= 0);
-            REQUIRE(wrap_index(x, n) < n);
+            SAMPLE_REQUIRE(samples, wrap_index(x, n) == expect, x);
+            SAMPLE_REQUIRE(samples, wrap_index(x, n) >= 0, x);
+            SAMPLE_REQUIRE(samples, wrap_index(x, n) < n, x);
         }
     }
+    samples.done((17 + 53 + 371 + 14012) * 3);
     CHECK(wrap_index(-1, 86400) == 86399);
     CHECK(wrap_index(86400, 86400) == 0);
 }
@@ -346,9 +349,7 @@ TEST_CASE("wrap_period is fireflies' wrap360 and never returns the period",
 
 #if HELIX_ENABLE_SCREENSAVER
 
-// ============================================================================
 // Starfield and pipes run on frame time
-// ============================================================================
 
 namespace {
 
@@ -597,10 +598,14 @@ TEST_CASE_METHOD(
 
     // Run the screen out and through its dissolve; the next screen draws at half resolution.
     const uint32_t first = PipesAccess::sim(ss).screens_started();
+    helix::test::SampleChecks samples;
+    size_t frames = 0;
     for (int i = 0; i < 20000 && PipesAccess::sim(ss).screens_started() == first; i++) {
-        REQUIRE(PipesAccess::sim(ss).renderer().scale() == 1);
+        frames++;
+        SAMPLE_REQUIRE(samples, PipesAccess::sim(ss).renderer().scale() == 1, i);
         advance_saver(ss, 300);
     }
+    samples.done(frames);
     REQUIRE(PipesAccess::sim(ss).screens_started() == first + 1);
     CHECK(PipesAccess::sim(ss).renderer().scale() == 2);
 }

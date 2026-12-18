@@ -16,6 +16,14 @@
 #include "../test_helpers/panel_widget_size_harness.h"
 #include "favorite_macro_widget.h"
 #include "theme_manager.h"
+#if HELIX_HAS_IMAGE_ICONS
+#include "ui_user_icons.h"
+
+#include "../test_helpers/icon_test_images.h"
+#include "../test_helpers/unique_temp_dir.h"
+
+#include <filesystem>
+#endif
 
 #include <string>
 
@@ -72,3 +80,40 @@ TEST_CASE_METHOD(LVGLUITestFixture, "favorite_macro badge/icon/name follow pixel
     const int large = check_faces();
     CHECK(large > small);
 }
+
+#if HELIX_HAS_IMAGE_ICONS
+TEST_CASE_METHOD(LVGLUITestFixture, "favorite_macro: a color icon leaves the badge on the theme",
+                 "[favorite_macro][tile_color][user_icons]") {
+    helix::test::ScopedTempDir dir("macro_color_icon_paint");
+    const std::string icons = dir.file("icons");
+    std::filesystem::create_directories(icons);
+    REQUIRE(helix::test::write_color_png(icons + "/logo.png", 32, 32));
+    REQUIRE(helix::test::write_square_png(icons + "/ink.png", 32, 32, true));
+    helix::ui::user_icons::init(icons, dir.file("cache"));
+    struct Unhook {
+        ~Unhook() {
+            helix::ui::user_icons::shutdown();
+        }
+    } unhook;
+
+    PanelWidgetHarness<FavoriteMacroWidget> color(
+        test_screen(),
+        HarnessConfig{{{"macro", "CLEAN_NOZZLE"}, {"icon", "custom:logo"}, {"color", 0x1E88E5}},
+                      true},
+        "favorite_macro:1");
+    PanelWidgetHarness<FavoriteMacroWidget> mono(
+        test_screen(),
+        HarnessConfig{{{"macro", "PRINT_START"}, {"icon", "custom:ink"}, {"color", 0x1E88E5}},
+                      true},
+        "favorite_macro:2");
+    color.create_tile(test_screen());
+    mono.create_tile(test_screen());
+    auto badge_rgb = [](PanelWidgetHarnessBase& t) {
+        return lv_color_to_u32(
+                   lv_obj_get_style_bg_color(t.child("fav_macro_badge"), LV_PART_MAIN)) &
+               0xFFFFFF;
+    };
+    CHECK(badge_rgb(color) == (lv_color_to_u32(theme_manager_get_color("secondary")) & 0xFFFFFF));
+    CHECK(badge_rgb(mono) == 0x1E88E5);
+}
+#endif

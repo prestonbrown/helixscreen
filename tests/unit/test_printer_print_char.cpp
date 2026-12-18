@@ -50,6 +50,9 @@
 #include "../ui_test_utils.h"
 #include "app_globals.h"
 #include "print_lifecycle_state.h"
+#include "print_start_phase.h"
+#include "printer_motion_state.h"
+#include "printer_print_state.h"
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
@@ -58,9 +61,7 @@ using namespace helix;
 using namespace helix::ui;
 using json = nlohmann::json;
 
-// ============================================================================
 // Initial State Tests - Document non-obvious default initialization
-// ============================================================================
 
 TEST_CASE_METHOD(FreshPrinterState, "Print characterization: non-obvious initial values after init",
                  "[characterization][print][init]") {
@@ -74,9 +75,7 @@ TEST_CASE_METHOD(FreshPrinterState, "Print characterization: non-obvious initial
           static_cast<int>(PrintStartPhase::IDLE));
 }
 
-// ============================================================================
 // Core State JSON Update Tests
-// ============================================================================
 
 TEST_CASE("Print characterization: core state from JSON", "[characterization][print][update]") {
     struct Row {
@@ -116,9 +115,7 @@ TEST_CASE("Print characterization: core state from JSON", "[characterization][pr
     }
 }
 
-// ============================================================================
 // Terminal State Persistence Tests (print_outcome)
-// ============================================================================
 
 TEST_CASE_METHOD(FreshPrinterState, "Print characterization: terminal state persistence",
                  "[characterization][print][outcome]") {
@@ -224,9 +221,7 @@ TEST_CASE_METHOD(FreshPrinterState, "Print characterization: terminal state pers
     }
 }
 
-// ============================================================================
 // File Info Tests
-// ============================================================================
 
 TEST_CASE_METHOD(FreshPrinterState, "Print characterization: file info from JSON",
                  "[characterization][print][file]") {
@@ -268,9 +263,7 @@ TEST_CASE_METHOD(FreshPrinterState, "Print characterization: file info API metho
     }
 }
 
-// ============================================================================
 // Progress Tests
-// ============================================================================
 
 TEST_CASE("Print characterization: progress from JSON", "[characterization][print][progress]") {
     // virtual_sdcard.progress is a 0.0-1.0 fraction; the subject holds whole percent.
@@ -370,11 +363,9 @@ TEST_CASE_METHOD(FreshPrinterState, "Print characterization: terminal state prog
     }
 }
 
-// ============================================================================
 // virtual_sdcard.is_active tracking — distinct from PrintJobState because
 // a print can be `paused` with is_active=false (Snapmaker U1 dirty-bed
 // exception deactivates SD; RESUME is a no-op in that state).
-// ============================================================================
 
 TEST_CASE_METHOD(FreshPrinterState,
                  "PrinterPrintState: sdcard_active reflects virtual_sdcard.is_active",
@@ -415,9 +406,7 @@ TEST_CASE_METHOD(FreshPrinterState,
     }
 }
 
-// ============================================================================
 // Layer Tracking Tests
-// ============================================================================
 
 TEST_CASE_METHOD(FreshPrinterState, "Print characterization: layer tracking from JSON",
                  "[characterization][print][layer]") {
@@ -465,9 +454,7 @@ TEST_CASE_METHOD(FreshPrinterState, "Print characterization: layer tracking from
     }
 }
 
-// ============================================================================
 // Time Tracking Tests
-// ============================================================================
 
 TEST_CASE_METHOD(FreshPrinterState, "Print characterization: time tracking from JSON",
                  "[characterization][print][time]") {
@@ -575,9 +562,7 @@ TEST_CASE_METHOD(FreshPrinterState, "Print characterization: time tracking from 
     }
 }
 
-// ============================================================================
 // Print Start Phase Tests
-// ============================================================================
 
 TEST_CASE_METHOD(FreshPrinterState, "Print characterization: print start phases",
                  "[characterization][print][phase]") {
@@ -761,9 +746,7 @@ TEST_CASE_METHOD(FreshPrinterState, "Print characterization: print start phase s
     }
 }
 
-// ============================================================================
 // Issue #546: New print after complete/cancelled must clear outcome
-// ============================================================================
 
 TEST_CASE_METHOD(FreshPrinterState,
                  "Print characterization: new print clears outcome when print_active is 0",
@@ -847,9 +830,7 @@ TEST_CASE_METHOD(FreshPrinterState,
     }
 }
 
-// ============================================================================
 // print_show_progress Derived Subject Tests
-// ============================================================================
 
 TEST_CASE_METHOD(FreshPrinterState, "Print characterization: print_show_progress derived subject",
                  "[characterization][print][derived]") {
@@ -905,9 +886,7 @@ TEST_CASE_METHOD(FreshPrinterState, "Print characterization: print_show_progress
     }
 }
 
-// ============================================================================
 // Workflow Tests (print_in_progress and can_start_new_print)
-// ============================================================================
 
 TEST_CASE_METHOD(FreshPrinterState, "Print characterization: workflow state",
                  "[characterization][print][workflow]") {
@@ -989,9 +968,7 @@ TEST_CASE_METHOD(FreshPrinterState, "Print characterization: workflow state",
     }
 }
 
-// ============================================================================
 // reset_for_new_print Tests
-// ============================================================================
 
 TEST_CASE_METHOD(FreshPrinterState,
                  "Print characterization: reset_for_new_print clears progress subjects",
@@ -1022,9 +999,7 @@ TEST_CASE_METHOD(FreshPrinterState,
     REQUIRE(std::string(filename) == "test.gcode");
 }
 
-// ============================================================================
 // Observer Notification Tests
-// ============================================================================
 
 TEST_CASE("Print: string observer sees updated enum (issue #125 regression)",
           "[print][observer][regression]") {
@@ -1081,9 +1056,7 @@ TEST_CASE("Print: string observer sees updated enum (issue #125 regression)",
     lv_observer_delete(observer);
 }
 
-// ============================================================================
 // Reset Cycle Tests
-// ============================================================================
 
 TEST_CASE_METHOD(FreshPrinterState,
                  "Print characterization: subjects survive reset_for_testing cycle",
@@ -1139,9 +1112,7 @@ TEST_CASE_METHOD(FreshPrinterState,
     REQUIRE(outcome_before == outcome_after);
 }
 
-// ============================================================================
 // Independence Tests
-// ============================================================================
 
 TEST_CASE_METHOD(FreshPrinterState,
                  "Print characterization: print update does not affect non-print subjects",
@@ -1189,12 +1160,10 @@ TEST_CASE_METHOD(FreshPrinterState,
             "test.gcode");
 }
 
-// ============================================================================
 // parse_print_job_state Function Tests
-// ============================================================================
 
 TEST_CASE("Print characterization: parse_print_job_state function",
-          "[characterization][print][parse]") {
+          "[characterization][print][parse][string]") {
     const std::pair<const char*, PrintJobState> rows[] = {
         {"standby", PrintJobState::STANDBY},     {"printing", PrintJobState::PRINTING},
         {"paused", PrintJobState::PAUSED},       {"complete", PrintJobState::COMPLETE},
@@ -1208,23 +1177,7 @@ TEST_CASE("Print characterization: parse_print_job_state function",
     CHECK(parse_print_job_state(nullptr) == PrintJobState::STANDBY);
 }
 
-// ============================================================================
-// print_job_state_to_string Function Tests
-// ============================================================================
-
-TEST_CASE("Print characterization: print_job_state_to_string function",
-          "[characterization][print][string]") {
-    REQUIRE(std::string(print_job_state_to_string(PrintJobState::STANDBY)) == "Standby");
-    REQUIRE(std::string(print_job_state_to_string(PrintJobState::PRINTING)) == "Printing");
-    REQUIRE(std::string(print_job_state_to_string(PrintJobState::PAUSED)) == "Paused");
-    REQUIRE(std::string(print_job_state_to_string(PrintJobState::COMPLETE)) == "Complete");
-    REQUIRE(std::string(print_job_state_to_string(PrintJobState::CANCELLED)) == "Canceled");
-    REQUIRE(std::string(print_job_state_to_string(PrintJobState::ERROR)) == "Error");
-}
-
-// ============================================================================
 // Slicer Estimated Print Time Fallback Tests
-// ============================================================================
 
 TEST_CASE_METHOD(HelixTestFixture,
                  "Print characterization: slicer estimated_print_time used as fallback",
@@ -1344,9 +1297,7 @@ TEST_CASE_METHOD(HelixTestFixture,
     }
 }
 
-// ============================================================================
 // Pre-print Time Remaining Bug Fix Tests
-// ============================================================================
 
 TEST_CASE_METHOD(
     FreshPrinterState,
@@ -1459,9 +1410,7 @@ TEST_CASE_METHOD(
     }
 }
 
-// ============================================================================
 // Edge Cases
-// ============================================================================
 
 TEST_CASE_METHOD(FreshPrinterState, "Print characterization: edge cases",
                  "[characterization][print][edge]") {
@@ -1504,9 +1453,7 @@ TEST_CASE_METHOD(FreshPrinterState, "Print characterization: edge cases",
     }
 }
 
-// ============================================================================
 // Authoritative lifecycle subject
-// ============================================================================
 
 TEST_CASE("print_lifecycle subject publishes the derived UI state",
           "[characterization][print][lifecycle]") {
@@ -1559,9 +1506,7 @@ TEST_CASE("print_lifecycle subject publishes the derived UI state",
     }
 }
 
-// ============================================================================
 // Preparing-job ownership
-// ============================================================================
 
 TEST_CASE("A live preparing job keeps phase updates flowing while the printer is inactive",
           "[characterization][print][phase][preparing]") {
@@ -1602,10 +1547,17 @@ TEST_CASE("A live preparing job keeps phase updates flowing while the printer is
     }
 
     SECTION("retiring the job stops accepting phases again") {
+        state.print_state().set_print_start_state(PrintStartPhase::HOMING, "Homing...", 10);
+        state.print_state().set_print_start_time_left("~2 min left");
+        helix::ui::UpdateQueue::instance().drain();
+        state.print_state().clear_print_start_time_left();
         state.print_state().retire_preparing(helix::PreparingExit::Cancelled);
         helix::ui::UpdateQueue::instance().drain();
         REQUIRE_FALSE(state.print_state().has_preparing_job());
         REQUIRE(phase() == PrintStartPhase::IDLE);
+        auto text = [](lv_subject_t* s) { return std::string(lv_subject_get_string(s)); };
+        CHECK(text(state.print_state().get_print_start_message_subject()).empty());
+        CHECK(text(state.print_state().get_print_start_time_left_subject()).empty());
 
         state.print_state().set_print_start_state(PrintStartPhase::HOMING, "Homing...", 10);
         helix::ui::UpdateQueue::instance().drain();
@@ -1790,7 +1742,6 @@ TEST_CASE("print_lifecycle publishes the previous state alongside the current on
     }
 }
 
-// ============================================================================
 // The preparing window has one owner
 //
 // `print_in_progress` documents itself as "true from when start_print() is
@@ -1799,7 +1750,6 @@ TEST_CASE("print_lifecycle publishes the previous state alongside the current on
 // eighteen separate exit paths, so a missed path left it stuck true and
 // can_start_new_print() refused every subsequent print for the rest of the
 // session. It is now published from the preparing job itself.
-// ============================================================================
 
 namespace {
 

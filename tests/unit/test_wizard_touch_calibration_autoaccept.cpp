@@ -26,6 +26,7 @@
  * on an 800x480 target.
  */
 
+#include "ui_wizard.h"
 #include "ui_wizard_touch_calibration.h"
 
 #include "../test_helpers/touch_calibration_panel_test_access.h"
@@ -56,6 +57,8 @@ constexpr Point kPoint3{660, 60};
 class WizardAutoAcceptFixture {
   public:
     WizardAutoAcceptFixture() {
+        // The step writes its instructions to the wizard's subtitle subject; idempotent.
+        ui_wizard_init_subjects();
         panel_ = WizardTouchCalibrationTestAccess::panel(step_);
         REQUIRE(panel_ != nullptr);
         panel_->set_screen_size(800, 480);
@@ -99,11 +102,9 @@ class WizardAutoAcceptFixture {
 
 } // namespace
 
-// ---------------------------------------------------------------------------
 // The repro: all three points commit on RELEASE (debounce default). Before the
 // fix the panel stuck in VERIFY ("Computing calibration..." forever). With the
 // verify-entry auto-accept wired, it advances to COMPLETE.
-// ---------------------------------------------------------------------------
 TEST_CASE_METHOD(WizardAutoAcceptFixture,
                  "Wizard auto-accept: 3 points via release reach COMPLETE (#1029)",
                  "[wizard][touch-calibration][autoaccept]") {
@@ -114,11 +115,9 @@ TEST_CASE_METHOD(WizardAutoAcceptFixture,
     REQUIRE(state() == TouchCalibrationPanel::State::COMPLETE);
 }
 
-// ---------------------------------------------------------------------------
 // The decisive POINT_3->VERIFY commit arrives via the 600ms stall timer (the
 // panel never delivered a clean RELEASED). The press-handler-only check could
 // never have caught this path; the verify-entry hook does.
-// ---------------------------------------------------------------------------
 TEST_CASE_METHOD(WizardAutoAcceptFixture,
                  "Wizard auto-accept: final commit via stall timer reaches COMPLETE (#1029)",
                  "[wizard][touch-calibration][autoaccept]") {
@@ -133,11 +132,9 @@ TEST_CASE_METHOD(WizardAutoAcceptFixture,
     REQUIRE(state() == TouchCalibrationPanel::State::COMPLETE);
 }
 
-// ---------------------------------------------------------------------------
 // Sanity guard: the panel must NOT auto-complete before all three points are in.
 // (Pins that the auto-accept fires on the real POINT_3->VERIFY transition, not
 // some earlier edge.)
-// ---------------------------------------------------------------------------
 TEST_CASE_METHOD(WizardAutoAcceptFixture,
                  "Wizard auto-accept: stays mid-capture until POINT_3 commits (#1029)",
                  "[wizard][touch-calibration][autoaccept]") {

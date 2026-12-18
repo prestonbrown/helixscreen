@@ -23,6 +23,12 @@ Record (schema 1); a field the file does not answer is null, never a guess:
          "sources": {"mm": "footer", "grams": "footer", "color": "metadata",
                      "material": "footer"}}  # footer | metadata | scan, per field
       ],
+      "commanded_tools": [0, 1],     # the T<n> numbers the file sends, ascending
+      "manual_change_tools": [1],    # the tools OrcaSlicer's `; MANUAL_TOOL_CHANGE T<n>`
+                                     # markers name, ascending
+      "tool_select_macros": false,   # a tool selected by SELECT_TOOL, KTC_T<n>,
+                                     # ACTIVATE_EXTRUDER or MMU_CHANGE_TOOL
+                                     # (the three are absent from an older record)
       "bounds": {
         "print":  {"min": [x, y, z], "max": [x, y, z]} | null,  # extruding moves
         "travel": {"min": [x, y, z], "max": [x, y, z]} | null,  # every move
@@ -31,7 +37,8 @@ Record (schema 1); a field the file does not answer is null, never a guess:
       "header": {
         "printer_model": "Voron 2.4 350" | null,
         "nozzle_diameters": [0.4, 0.4],      # [] when the file declares none
-        "nozzle_volume_types": ["Standard", "High Flow"],  # as written, by extruder; [] when none
+        "nozzle_volume_types": ["Standard", "High Flow"],  # as written, by extruder;
+                                                           # [] when the file declares none
         "bed": {"min": [0, 0], "max": [350, 350], "max_height": 340 | null} | null,
         "filament_types": ["PLA", "PETG"]    # [] when the file declares none
       },
@@ -46,6 +53,11 @@ Record (schema 1); a field the file does not answer is null, never a guess:
       "thumbnail": {"relative_path": "sub/.thumbs/part-300x300.png", "width": 300,
                     "height": 300, "generated": true} | null
     }
+
+`tools` are the filaments the file consumes; `commanded_tools` are the tools
+it switches to. They differ for a manual filament change, which prints several
+filaments on one tool and swaps them through M600 without sending a T. The fit
+check trusts `commanded_tools` only as helix_fitcheck.tools_judged says.
 
 Positions are the toolhead frame (what the machine moves to, gcode offsets
 applied). `mm` is filament length; `grams` comes only from a source that
@@ -69,6 +81,7 @@ a print starting on a one-core host kills the worker and queues its file again.
 
 from __future__ import annotations
 
+import array
 import asyncio
 import base64
 import json
@@ -112,6 +125,11 @@ MAX_EMBEDDED_THUMB_B64 = 1024 * 1024
 # Footprint raster for a generated thumbnail: cells per side and cell size.
 FOOTPRINT_CELLS = 1024
 FOOTPRINT_CELL_MM = 0.5
+# Heights are kept in tenths of a millimeter.
+FOOTPRINT_Z_UNITS_PER_MM = 10
+# The isometric view draws at most this many columns along a side, so its cost
+# is bounded whatever the part's size.
+ISO_MAX_COLUMNS = 150
 
 
 # Lines a progress bar places markers from; helix_gcode_reader stores them
@@ -119,6 +137,13 @@ FOOTPRINT_CELL_MM = 0.5
 PROGRESS_COMMANDS = frozenset((b"M600", b"M601", b"PAUSE", b"M0", b"M73",
                                b"SET_PRINT_STATS_INFO"))
 PAUSE_COMMANDS = frozenset((b"M600", b"M601", b"PAUSE", b"M0"))
+
+# Macros that select a tool without a T line: a file using one sends tool
+# changes its T numbers do not show. KTC_T<n> is matched by prefix.
+TOOL_SELECT_MACROS = frozenset((b"SELECT_TOOL", b"ACTIVATE_EXTRUDER", b"MMU_CHANGE_TOOL"))
+# OrcaSlicer's comment at a manual filament change, ";" + " MANUAL_TOOL_CHANGE "
+# + "T<n>" (GCodeWriter::toolchange_prefix()), compared upper-cased.
+MANUAL_CHANGE_MARKER = b"MANUAL_TOOL_CHANGE"
 
 # `;TYPE:` sections that are not the part (start gcode purge, wipe tower):
 # a generated thumbnail leaves them out, as the screen's preview does.
@@ -146,7 +171,8 @@ def record_current(record: Any, size: int, mtime: float) -> bool:
 CONFIG_KEYS = frozenset((
     "filament used [mm]", "filament used [g]", "filament_colour", "filament_color",
     "extruder_colour", "extruder_color", "filament_type", "nozzle_diameter",
-    "nozzle_volume_type", "printer_model", "bed_shape", "printable_area",
+    "nozzle_volume_type",
+    "printer_model", "bed_shape", "printable_area",
     "max_print_height", "printable_height",
 ))
 
@@ -281,11 +307,10 @@ def header_from_config(config: Dict[str, str]) -> Dict[str, Any]:
         bed = {"min": shape[0], "max": shape[1],
                "max_height": height[0] if height and height[0] else None}
     types = [t for t in _split_list(config.get("filament_type"), ";") if t]
-    # Orca: `; nozzle_volume_type = Standard,High Flow`, by extruder.
-    volume_types = _split_list(config.get("nozzle_volume_type")) \
-        if config.get("nozzle_volume_type") else []
+    flow = config.get("nozzle_volume_type")
     return {"printer_model": model, "nozzle_diameters": nozzles,
-            "nozzle_volume_types": volume_types, "bed": bed, "filament_types": types}
+            "nozzle_volume_types": _split_list(flow) if flow else [],
+            "bed": bed, "filament_types": types}
 
 
 # ============================================================================
@@ -350,6 +375,16 @@ def merge_tools(used: Iterable[int], footer: Dict[str, List[Any]],
         entry["sources"] = sources
         out.append(entry)
     return out
+
+
+def _manual_change_tool(rest: bytes) -> Optional[int]:
+    """The tool after a manual change marker's tag: ` T1`, ` t1 ; change extruder`."""
+    if not rest[:1].isspace():
+        return None
+    word = rest.split(b";", 1)[0].split()
+    if not word or word[0][:1] not in (b"T", b"t") or not word[0][1:].isdigit():
+        return None
+    return int(word[0][1:])
 
 
 def tools_used(footer: Dict[str, List[Any]], scan_mm: Dict[int, float],
@@ -495,8 +530,9 @@ def _center_of(polygon: Sequence[Sequence[float]]) -> Optional[List[float]]:
 # ============================================================================
 
 
-def encode_png(width: int, height: int, rgb_rows: Sequence[bytes]) -> bytes:
-    """An 8-bit RGB PNG from `height` rows of width * 3 bytes."""
+def encode_png(width: int, height: int, rgb_rows: Sequence[bytes], alpha: bool = False) -> bytes:
+    """An 8-bit PNG from `height` rows of width * 3 bytes (RGB), or width * 4
+    bytes (RGBA) when `alpha`."""
 
     def chunk(kind: bytes, data: bytes) -> bytes:
         return (struct.pack(">I", len(data)) + kind + data
@@ -504,7 +540,8 @@ def encode_png(width: int, height: int, rgb_rows: Sequence[bytes]) -> bytes:
 
     raw = b"".join(b"\x00" + bytes(row) for row in rgb_rows)
     return (b"\x89PNG\r\n\x1a\n"
-            + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
+            + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 6 if alpha else 2,
+                                         0, 0, 0))
             + chunk(b"IDAT", zlib.compress(raw, 9))
             + chunk(b"IEND", b""))
 
@@ -541,25 +578,65 @@ def clip_segment(x0: float, y0: float, x1: float, y1: float, xmin: float, ymin: 
     return x0 + t0 * dx, y0 + t0 * dy, x0 + t1 * dx, y0 + t1 * dy
 
 
+# The isometric camera: from the front-right, 35 degrees above the bed, the
+# view the screen's own generated thumbnails use (src/rendering/part_thumbnail.cpp).
+_ISO_COS_AZ = math.cos(math.radians(45.0))
+_ISO_SIN_AZ = math.sin(math.radians(45.0))
+_ISO_SIN_EL = math.sin(math.radians(35.0))
+_ISO_COS_EL = math.cos(math.radians(35.0))
+# Face brightness: the top lit, the front (-Y) and right (+X) sides shaded.
+ISO_SHADE_TOP = 1.0
+ISO_SHADE_FRONT = 0.72
+ISO_SHADE_RIGHT = 0.52
+
+
+def _iso_project(x: float, y: float, z: float) -> Tuple[float, float]:
+    """Screen position of a point, before scaling: x right, y down."""
+    sx = x * _ISO_COS_AZ + y * _ISO_SIN_AZ
+    sy = _ISO_SIN_EL * (x * _ISO_SIN_AZ - y * _ISO_COS_AZ) - _ISO_COS_EL * z
+    return sx, sy
+
+
+def fill_quad(buf: bytearray, size: int, pts: Sequence[Tuple[float, float]],
+              pixel: bytes) -> None:
+    """Fill a convex quad (pixel coordinates) in an RGBA `size` x `size` buffer.
+    A pixel is filled when its center is inside."""
+    ys = [p[1] for p in pts]
+    top = max(0, int(math.ceil(min(ys) - 0.5)))
+    bottom = min(size - 1, int(math.floor(max(ys) - 0.5)))
+    edges = [(pts[i], pts[(i + 1) % 4]) for i in range(4)]
+    for row in range(top, bottom + 1):
+        yc = row + 0.5
+        xs = []
+        for (x0, y0), (x1, y1) in edges:
+            if (y0 <= yc < y1) or (y1 <= yc < y0):
+                xs.append(x0 + (yc - y0) * (x1 - x0) / (y1 - y0))
+        if len(xs) < 2:
+            continue
+        left = max(0, int(math.ceil(min(xs) - 0.5)))
+        right = min(size, int(math.ceil(max(xs) - 0.5)))
+        if right > left:
+            off = row * size * 4
+            buf[off + left * 4:off + right * 4] = pixel * (right - left)
+
+
 class Footprint:
-    """Top-down height map of the extruding moves, for a thumbnail when the
-    file has none. The grid is centred on the first extruding point."""
+    """Height map of the extruding moves, for a thumbnail when the file has
+    none. The grid is centered on the first extruding point; render() draws it
+    as shaded columns in an isometric view."""
 
     def __init__(self) -> None:
         self._origin = None  # type: Optional[Tuple[float, float]]
-        self._height = None  # type: Optional[bytearray]
+        self._height = None  # type: Optional[array.array]
         self._tool = None  # type: Optional[bytearray]
-        self._max_z = 0.0
-        self._z = []  # type: List[float]
 
     def segment(self, x0: float, y0: float, x1: float, y1: float, z: float, tool: int) -> None:
         if self._origin is None:
             half = FOOTPRINT_CELLS * FOOTPRINT_CELL_MM / 2.0
             self._origin = (x1 - half, y1 - half)
-            self._height = bytearray(FOOTPRINT_CELLS * FOOTPRINT_CELLS)
+            self._height = array.array("H", bytes(2 * FOOTPRINT_CELLS * FOOTPRINT_CELLS))
             self._tool = bytearray(FOOTPRINT_CELLS * FOOTPRINT_CELLS)
-        self._max_z = max(self._max_z, z)
-        level = max(1, min(255, int(z) + 1))
+        level = max(1, min(0xFFFF, int(round(z * FOOTPRINT_Z_UNITS_PER_MM))))
         ox, oy = self._origin
         n = FOOTPRINT_CELLS
         span = n * FOOTPRINT_CELL_MM
@@ -578,7 +655,10 @@ class Footprint:
                     self._height[k] = level
                     self._tool[k] = min(255, tool + 1)
 
-    def render(self, colors: Dict[int, Optional[str]], size: int = THUMB_SIZE) -> Optional[bytes]:
+    def _columns(self) -> Optional[Tuple[List[List[int]], List[List[int]], float]]:
+        """The height map pooled into at most ISO_MAX_COLUMNS per side over the
+        part's extent: heights (z units) and tools by [row][col], row 0 at the
+        lowest Y, and the pooled cell's size in mm."""
         if self._height is None:
             return None
         n = FOOTPRINT_CELLS
@@ -597,31 +677,88 @@ class Footprint:
             max_x = max(max_x, last)
         if max_x < 0:
             return None
-        span = max(max_x - min_x, max_y - min_y) + 1
-        margin = max(2, span // 12)
-        span += 2 * margin
-        cx0 = (min_x + max_x) // 2 - span // 2
-        cy0 = (min_y + max_y) // 2 - span // 2
-        top = max(1, int(self._max_z) + 1)
-        rgb = {t: _hex_rgb(colors.get(t)) for t in range(256)}
-        background = (0x20, 0x20, 0x20)
-        rows = []
-        for py in range(size):
-            # Image rows go top-down; bed Y grows upward.
-            gy = cy0 + (size - 1 - py) * span // size
-            row = bytearray(size * 3)
-            for px in range(size):
-                gx = cx0 + px * span // size
-                if 0 <= gx < n and 0 <= gy < n and h[gy * n + gx]:
-                    k = gy * n + gx
-                    r, g, b = rgb[self._tool[k] - 1]
-                    shade = 0.35 + 0.65 * min(1.0, h[k] / top)
-                    row[px * 3:px * 3 + 3] = bytes((int(r * shade), int(g * shade),
-                                                    int(b * shade)))
-                else:
-                    row[px * 3:px * 3 + 3] = bytes(background)
-            rows.append(bytes(row))
-        return encode_png(size, size, rows)
+        k = max(1, -(-(max(max_x - min_x, max_y - min_y) + 1) // ISO_MAX_COLUMNS))
+        cols = (max_x - min_x) // k + 1
+        rows = (max_y - min_y) // k + 1
+        heights = [[0] * cols for _ in range(rows)]
+        tools = [[0] * cols for _ in range(rows)]
+        tool_map = self._tool
+        for r in range(min_y, max_y + 1):
+            base = r * n
+            out_h = heights[(r - min_y) // k]
+            out_t = tools[(r - min_y) // k]
+            for c in range(cols):
+                x0 = base + min_x + c * k
+                x1 = min(x0 + k, base + max_x + 1)
+                block = h[x0:x1]
+                top = max(block) if block else 0
+                if top > out_h[c]:
+                    out_h[c] = top
+                    out_t[c] = tool_map[x0 + block.index(top)]
+        return heights, tools, k * FOOTPRINT_CELL_MM
+
+    def render(self, colors: Dict[int, Optional[str]], size: int = THUMB_SIZE) -> Optional[bytes]:
+        pooled = self._columns()
+        if pooled is None:
+            return None
+        heights, tools, cell = pooled
+        rows, cols = len(heights), len(heights[0])
+        unit = 1.0 / FOOTPRINT_Z_UNITS_PER_MM
+
+        # Fit the columns' projected extent into the square with a margin.
+        corners = []
+        for gx in (0.0, cols * cell):
+            for gy in (0.0, rows * cell):
+                corners.append(_iso_project(gx, gy, 0.0))
+                corners.append(_iso_project(gx, gy, max(max(r) for r in heights) * unit))
+        min_sx = min(c[0] for c in corners)
+        max_sx = max(c[0] for c in corners)
+        min_sy = min(c[1] for c in corners)
+        max_sy = max(c[1] for c in corners)
+        extent = max(max_sx - min_sx, max_sy - min_sy, 1e-6)
+        scale = size * 0.88 / extent
+        shift_x = size / 2.0 - scale * (min_sx + max_sx) / 2.0
+        shift_y = size / 2.0 - scale * (min_sy + max_sy) / 2.0
+
+        def px(x: float, y: float, z: float) -> Tuple[float, float]:
+            sx, sy = _iso_project(x, y, z)
+            return sx * scale + shift_x, sy * scale + shift_y
+
+        def shaded(rgb: Tuple[int, int, int], f: float) -> bytes:
+            return bytes((min(255, int(rgb[0] * f)), min(255, int(rgb[1] * f)),
+                          min(255, int(rgb[2] * f)), 255))
+
+        palette = {}  # type: Dict[int, Tuple[bytes, bytes, bytes]]
+        buf = bytearray(size * size * 4)
+        # Far to near: the camera sits at +X, -Y, so a column with a smaller
+        # col - row is further away and is drawn first.
+        order = sorted(((c - r, r, c) for r in range(rows) for c in range(cols)
+                        if heights[r][c]))
+        for _, r, c in order:
+            top = heights[r][c] * unit
+            tool = tools[r][c]
+            faces = palette.get(tool)
+            if faces is None:
+                rgb = _hex_rgb(colors.get(tool - 1))
+                faces = (shaded(rgb, ISO_SHADE_TOP), shaded(rgb, ISO_SHADE_FRONT),
+                         shaded(rgb, ISO_SHADE_RIGHT))
+                palette[tool] = faces
+            x0, x1 = c * cell, (c + 1) * cell
+            y0, y1 = r * cell, (r + 1) * cell
+            # Only the part of a side that rises above its neighbour shows.
+            front = heights[r - 1][c] * unit if r > 0 else 0.0
+            if top > front:
+                fill_quad(buf, size, (px(x0, y0, front), px(x1, y0, front),
+                                      px(x1, y0, top), px(x0, y0, top)), faces[1])
+            right = heights[r][c + 1] * unit if c + 1 < cols else 0.0
+            if top > right:
+                fill_quad(buf, size, (px(x1, y0, right), px(x1, y1, right),
+                                      px(x1, y1, top), px(x1, y0, top)), faces[2])
+            fill_quad(buf, size, (px(x0, y0, top), px(x1, y0, top),
+                                  px(x1, y1, top), px(x0, y1, top)), faces[0])
+        stride = size * 4
+        return encode_png(size, size, [bytes(buf[i:i + stride]) for i in range(0, len(buf), stride)],
+                          alpha=True)
 
 
 _BASE64 = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/="
@@ -688,6 +825,8 @@ class AnalysisCollector(ScanObserver):
         self._known_z = False
         self.tool_mm = {}  # type: Dict[int, float]
         self.tools_seen = set()  # type: Set[int]
+        self.tool_select_macros = False
+        self.manual_change_tools = set()  # type: Set[int]
         self.max_hotend = None  # type: Optional[float]
         self.max_bed = None  # type: Optional[float]
         self.config = {}  # type: Dict[str, str]
@@ -793,6 +932,9 @@ class AnalysisCollector(ScanObserver):
             if self.initial_tool is None:
                 self.initial_tool = int(cmd[1:])
             return
+        if cmd in TOOL_SELECT_MACROS or (cmd[:5] == b"KTC_T" and cmd[5:].isdigit()):
+            self.tool_select_macros = True
+            return
         if cmd in (b"M104", b"M109", b"M140", b"M190", b"SET_HEATER_TEMPERATURE"):
             for name, target in state.heater_targets.items():
                 if name == "heater_bed":
@@ -837,6 +979,11 @@ class AnalysisCollector(ScanObserver):
             # unterminated, and this line is read as any other comment.
             self._thumb = None
         text = line[1:].lstrip()
+        if text.upper().startswith(MANUAL_CHANGE_MARKER):
+            tool = _manual_change_tool(text[len(MANUAL_CHANGE_MARKER):])
+            if tool is not None:
+                self.manual_change_tools.add(tool)
+                return
         if text.startswith(b"TYPE:"):
             self.feature = text[5:].strip().decode("utf-8", "replace") or None
             return
@@ -960,6 +1107,9 @@ def analyze_file(
         "analyzed_at": time.time() if now is None else now,
         "slicer": collector.slicer,
         "tools": tools,
+        "commanded_tools": sorted(collector.tools_seen),
+        "manual_change_tools": sorted(collector.manual_change_tools),
+        "tool_select_macros": collector.tool_select_macros,
         "bounds": {
             "print": _box_out(collector.print_box),
             "travel": _box_out(collector.travel_box),

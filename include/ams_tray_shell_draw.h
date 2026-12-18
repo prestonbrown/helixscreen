@@ -9,6 +9,7 @@
 
 #include "ams_tray_projection.h"
 #include "lvgl/lvgl.h"
+#include "unit_colors.h"
 
 namespace helix::ui::tray {
 
@@ -20,6 +21,9 @@ struct Lid {
     PointF left[kCapPoints], right[kCapPoints];
     PointF hull[2 * kCapPoints];
     int hull_n = 0;
+    /// The cap samples where a shell's flat top starts (the front glass's top edge) and ends;
+    /// -1 without a shell.
+    int top_first = -1, top_last = -1;
 };
 
 /// What a unit's shell needs from the laid-out tray.
@@ -29,7 +33,13 @@ struct ShellView {
     float spool_size;
     const float* lane_x;
     int lane_count;
+    /// The user's colors for the unit; the regions it leaves unset keep the shell's own.
+    UnitColors colors = {};
 };
+
+/// What a color @p baked of @p view's shell, printed in @p region (FrontPart::region), shows in
+/// the user's colors.
+uint32_t shell_color(const ShellView& view, uint32_t baked, int8_t region);
 
 lv_point_precise_t to_screen(lv_point_t origin, PointF p);
 
@@ -45,6 +55,9 @@ void fill_box(lv_layer_t* layer, lv_point_t o, float x0, float y0, float x1, flo
 
 /// The solid side of the unit at @p x, floor to the cheek's top edge.
 void fill_cheek(const ShellView& view, lv_layer_t* layer, lv_point_t o, float x, uint32_t rgb);
+
+/// The unit's solid side at @p x in its body color, in the user's colors.
+void fill_body_side(const ShellView& view, lv_layer_t* layer, lv_point_t o, float x);
 
 /// The glass at a lid's end, reaching down to the body's contour.
 void fill_shell_cap(const ShellView& view, lv_layer_t* layer, lv_point_t o, const PointF* cap,

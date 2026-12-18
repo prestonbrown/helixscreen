@@ -34,6 +34,7 @@ MacrosPanel (overlay)
 ├── on_macro_card_clicked (static callback)
 │   └── fetch_params_and_execute()
 │       ├── Dangerous? → modal_confirm() → fetch_params_and_run()
+│       ├── A print holds the machine? → modal_confirm() → fetch_params_and_run(held)
 │       └── Safe? → fetch_params_and_run()
 │           ├── KNOWN_NO_PARAMS → execute_macro()
 │           ├── KNOWN_PARAMS → MacroParamModal → execute_with_params()
@@ -100,6 +101,23 @@ per-instance "Require Confirmation?" opt-out (below) is checked *after* this
 branch has already returned, so opting out cannot arm a one-tap `EMERGENCY_STOP`
 (#925).
 
+## A print on the bed
+
+While a print holds the machine (printing or paused, `job_holds_machine()`), every
+surface that runs a user macro asks "Run Macro During Print?" once
+(`ui::confirm_macro_during_print`) before it runs or opens its parameter modal: the
+Macros panel, the Favorite Macro and Toolhead widgets (`run_home_macro`, whose
+"Require Confirmation?" opt-out cannot disarm it), and the macro-slot buttons
+(`run_macro_button`: the Controls quick buttons and the Filament panel's Clean). Any macro may move the toolhead, and which ones do
+cannot be told from the name: a nozzle-clean macro run on a paused print crossed the
+bed at Z 5 through a 41 mm part (bundle 4DVFM577). It is one tap of friction, never a
+refusal. A macro that controls the job itself skips it
+(`StandardMacros::is_print_control_macro`: CANCEL_PRINT, PAUSE, RESUME, and whatever the
+Cancel, Pause and Resume slots run on this printer). A dangerous macro keeps its own dialog instead, and an accepted dialog is
+never followed by the Safety setting's "Run X?". The Controls quick buttons are also
+greyed out during a print (`moves_machine`); the dialog backs them up for the
+remote-control server.
+
 ---
 
 ## Macro Button: per-widget confirmation
@@ -137,7 +155,7 @@ run; only the form disappears.
 under `panel_widgets/<panel>/pages[]/widgets[]`, and omitted when `true` to keep
 the JSON minimal. Before config v23 the same switch was stored inverted as
 `skip_param_prompt`, which suppressed only the param modal. `migrate_v22_to_v23()`
-(`src/system/config.cpp`) rewrites it in place;
+(`src/settings/config.cpp`) rewrites it in place;
 `favorite_macro_config_from_json()` also reads the legacy key, for configs the
 migration cannot reach (preset assets, hand-edited files).
 

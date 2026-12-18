@@ -127,8 +127,9 @@ TEST_CASE("SharedCallback and Callback: an empty one converts to an empty one",
     REQUIRE_FALSE(SharedCallback<void()>{helix::Callback<void()>{}});
 #if defined(_LIBCPP_VERSION)
     // An empty one would become a non-empty std::function, so neither converts to one
-    // implicitly. Only libc++ honours the refusal: libstdc++ prefers std::function's
-    // own converting constructor.
+    // implicitly. The trait sees the refusal only under libc++: libstdc++ selects
+    // std::function's converting constructor and refuses it in that constructor's
+    // body, which tests/shell/test_shared_callback_std_function.bats compiles.
     static_assert(!std::is_convertible_v<SharedCallback<void()>, std::function<void()>>);
     static_assert(!std::is_convertible_v<helix::Callback<void()>, std::function<void()>>);
 #endif

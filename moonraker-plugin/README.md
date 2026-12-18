@@ -81,18 +81,13 @@ plugin yet or only the config changed, and `POST /machine/services/restart` for 
 Moonraker reports as its own when it runs another plugin version, which only a new process
 reads.
 
-### Update Manager (Auto-Updates)
+### Updates
 
-To enable automatic updates via Moonraker's update manager, add to `moonraker.conf`:
-
-```ini
-[update_manager helix_print]
-type: git_repo
-origin: https://github.com/prestonbrown/helixscreen.git
-path: ~/helix_print
-primary_branch: main
-managed_services: moonraker
-```
+The plugin has no `[update_manager helix_print]` entry. Moonraker's updater follows a git
+branch or a release zip, and neither is the plugin of the app's release, so the app keeps
+the plugin matched to itself: after the app updates, run the command it shows again.
+`install.sh` removes an `[update_manager helix_print]` entry left from an older setup when the
+Moonraker link points at the tree it installs.
 
 ## Configuration
 
@@ -120,8 +115,8 @@ cleanup_delay: 86400
 convert_3mf: True
 
 # Start the converted print when the slicer's upload asked to print it
-# (OctoPrint-style `print=true`, as OrcaSlicer's Print button sends). Default: False.
-start_3mf_on_upload: False
+# (OctoPrint-style `print=true`, as OrcaSlicer's Print button sends). Default: True.
+start_3mf_on_upload: True
 
 # Rename the phase-tracking calls an earlier HelixScreen put in PRINT_START to the
 # hidden signal macro names (_HELIX_READY, _HELIX_PHASE_*). Default: True.
@@ -153,9 +148,9 @@ Response:
     "symlink_dir": ".helix_print",
     "cleanup_delay": 86400,
     "active_prints": 0,
-    "version": "1.5.0",
+    "version": "1.5.4",
     "convert_3mf": true,
-    "start_3mf_on_upload": false,
+    "start_3mf_on_upload": true,
     "api": 2,
     "features": {
       "convert_3mf": {"version": 1, "available": true, "enabled": true, "reason": null},
@@ -241,8 +236,9 @@ Moonraker's `[spoolman]` component is the only thing that takes filament off a s
 charges one active spool for every millimetre the extruder position rises. On a printer with
 several tools or lanes that is right only when the active spool is switched at every tool or
 lane change. This feature switches it, for printers whose filament system does not, and
-records per job which spools were charged. It never deducts anything itself. Acts on a spool,
-so it is off until the user opts in (`plugin_features.filament_accounting`).
+records per job which spools were charged. It never deducts anything itself, and it stays out
+of the way wherever something else switches the spool, so it is on wherever Moonraker loads
+`[spoolman]`; `plugin_features.filament_accounting: false` turns it off.
 
 The screen keeps the map in Moonraker's database, namespace `helix-screen`, key
 `filament_spools`:
@@ -418,7 +414,7 @@ The checker compares a file analysis record (`bounds`, `header`, tools) with Kli
 |--------|------------|----------|------|
 | `out_of_bounds` | block | `axis` (`x`, `y`, `z`, `radius`), `side` (`min`, `max`), `value`, `limit` | A move outside `stepper_[xyz]` `position_min`/`position_max` (a `dual_carriage` widens its axis), or on a delta a box edge farther from the centre than `print_radius` (else `delta_radius`), or above the lowest tower `position_endstop` / below `minimum_z_position`. Travel moves are checked, else printing moves; exactly at a limit passes |
 | `temp_over_max` | block | `heater` (`extruder`, `heater_bed`), `value`, `limit` | A target above the hottest `extruder*` `max_temp`, or above `heater_bed` `max_temp` |
-| `too_many_tools` | block, or warn | `tool`, `limit` | A tool number at or past the count of extruders and `T<n>` macros; warn when the macros raised the count past the extruders (`tool_count_confirmed` false). The plugin's hold never uses this one: a filament system's T commands are not in the config |
+| `too_many_tools` | block, or warn | `tool`, `limit` | A tool number at or past the count of extruders and `T<n>` macros. Block only when the file uses more tools than the extruders give (`tool_count_confirmed` true); otherwise warn. A one-tool file on a one-tool printer gives none, whatever its tool number. The plugin's hold never uses this one: a filament system's T commands are not in the config |
 | `nozzle_mismatch` | warn | `tool`, `file`, `printer` | The slicer's nozzle for an extruder differs from that extruder's `nozzle_diameter` by more than 0.005 mm |
 | `printer_model_mismatch` | note | `file`, `printer` | Neither model name contains the other, ignoring case and punctuation. The file's model is the slicer's `printer_model` (Cura: its machine name), never a preset name; the printer's comes from the screen, so the plugin never reports this one |
 
@@ -684,8 +680,8 @@ never a guess:
   extrusion as its polygon (`label`), else `none`.
 - `layers.index`: the layer index sidecar below, gcodes-relative.
 - `thumbnail`: set when the analyzer published one because Moonraker's metadata
-  had none: the largest PNG embedded in the file, else a top-down render of the
-  print. It is written where Moonraker keeps thumbnails
+  had none: the largest PNG embedded in the file, else a shaded isometric view
+  of the print, in each tool's color on a transparent background. It is written where Moonraker keeps thumbnails
   (`<dir>/.thumbs/<name>-300x300.png`) and added to the file's metadata, so
   every client shows it.
 
@@ -754,8 +750,8 @@ history had open, or null.
 | `mcu_disconnect` | a shutdown or failed start reports a lost MCU | the message and its class |
 | `klippy_disconnect` / `klippy_ready` | Klippy leaves or reaches ready | |
 | `firmware_restart` | a client sends `FIRMWARE_RESTART` | |
-| `pause` | a print pauses | `detail`: `runout`, `error`, `command` or `unknown` |
-| `runout` | a filament sensor loses filament during a job | `detail`: the sensor's name |
+| `pause` | a print pauses | `detail`: `runout`, `error`, `command` or `unknown`; when the firmware reports a cause (`print_stats.exception`, e.g. Snapmaker U1) the entry also carries it raw in `exception`, which the screen words. Absent on other firmware and on older entries |
+| `runout` | a runout sensor loses filament during a job: one defined in the printer's config with `pause_on_runout` on (Klipper's default) or a `runout_gcode` of its own. A filament system's own switches (Happy Hare's gates and tension switch, AFC lanes) are not journaled | `detail`: the sensor's name |
 | `gcode_error` | Klipper prints a `!!` line | the line and its class |
 | `job_end` | history finishes a job | `detail`: history's status |
 
@@ -1017,6 +1013,25 @@ JSON-RPC: `server.helix.signal_migration`. The last result, kept in Moonraker's 
 
 Paths in `planned`, `edited`, `skipped` and `failed` are relative to the config directory.
 
+### Companion Status
+
+Feature `companion_status` (`helix_companion.py`): HelixScreen posts the print status it shows
+(the PRINT_START phase, progress, ETA, layers) and the plugin rebroadcasts it, since Moonraker
+sends no notification for a database write. For companion displays such as helix-knomi.
+
+```
+POST /server/helix/companion_status
+{"status": {"version": 1, "phase": "HEATING_BED", "phase_progress": 40,
+            "phase_message": "Heating bed", "preprint_remaining_s": 90, "progress": 12,
+            "eta_s": 3600, "layer": null, "layers": null}}
+```
+
+JSON-RPC: `server.helix.companion_status`. A status that is not an object with `version` 1, or
+over 2048 bytes, is refused with 400. A valid one is kept in memory and broadcast as
+`notify_helix_companion_status` with params `[status]` when it differs from the last one
+broadcast. A request with no `status` answers `{"status": <the last copy, null when none or older than 60 s>}`. Keys and
+values: `docs/devel/HELIXPRINT_PLUGIN.md` § Companion Status.
+
 ## Visible symlink directory
 
 A print started through `print_modified` runs `SDCARD_PRINT_FILE` on the link
@@ -1064,7 +1079,7 @@ beside it, so Moonraker's metadata, thumbnails and every client work.
   (`<temp_dir>/3mf-*.partial`) are removed at startup.
 - **Unreadable archives:** an encrypted plate, a compression method Python's
   zipfile lacks, or a damaged zip gives a `failed` entry naming the error.
-- **Auto-start** (`start_3mf_on_upload: True`): an upload carrying `print=true`
+- **Auto-start** (`start_3mf_on_upload`, on by default): an upload carrying `print=true`
   starts the converted print through Moonraker's own start/queue rules: when the
   printer is busy and `[file_manager] queue_gcode_uploads` is on, it is queued, and
   the upload response says `print_queued`. The upload's own conversion goes ahead

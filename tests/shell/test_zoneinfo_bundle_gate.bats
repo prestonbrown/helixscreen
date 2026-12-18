@@ -3,19 +3,18 @@
 #
 # Keeps the timezone picker and the bundled TZif database in sync.
 #
-# kTimezoneEntries in src/system/display_settings_manager.cpp is the list the
+# kTimezoneEntries in src/settings/display_settings_manager.cpp is the list the
 # user picks from. assets/zoneinfo/ is the TZif subset shipped for devices with
 # no system tzdata (Elegoo Centauri Carbon / OpenCentauri COSMOS). When a zone
 # is offered but not bundled, glibc silently resolves it to UTC — the picker
 # accepts the choice, persists it, and the clock is simply wrong by the user's
 # real offset. There is no error to notice.
 #
-# scripts/regen_zoneinfo.sh used to carry its own hand-copied ZONES array, so
-# the two lists could drift with nothing to catch it. It now derives the list
-# from the C++ table; these tests pin that it still does, and that the bundle
+# scripts/regen_zoneinfo.sh derives its zone list from the C++ table; a
+# hand-copied array could drift with nothing to catch it. These tests pin that, and that the bundle
 # on disk matches what the picker offers.
 
-SRC="src/system/display_settings_manager.cpp"
+SRC="src/settings/display_settings_manager.cpp"
 REGEN="scripts/regen_zoneinfo.sh"
 BUNDLE="assets/zoneinfo"
 

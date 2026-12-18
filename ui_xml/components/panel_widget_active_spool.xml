@@ -10,6 +10,8 @@
     <prop name="tile_label_subject" type="string" default=""/>
     <prop name="tile_dir_subject" type="string" default=""/>
     <prop name="tile_target_subject" type="string" default=""/>
+    <!-- This copy's subject prefix: <inst>_wide is 1 while its box shows the wide row. -->
+    <prop name="inst" type="string" default=""/>
   </api>
   <view name="panel_widget_active_spool"
         extends="lv_obj" height="100%" flex_grow="1" style_pad_all="0" scrollable="false">
@@ -29,7 +31,7 @@
               style_flex_track_place="center" style_pad_column="#space_md" style_pad_left="#space_md"
               style_pad_right="#space_md" style_pad_top="0" style_pad_bottom="0" style_bg_opa="0" scrollable="false"
               clickable="false" event_bubble="true" hidden="true">
-        <bind_flag_if_eq subject="active_spool_wide" flag="hidden" ref_value="0"/>
+        <bind_flag_if_eq subject="${inst}_wide" flag="hidden" ref_value="0"/>
         <spool_canvas name="spool_wide" size="64" clickable="false" event_bubble="true"/>
         <lv_obj name="spoolman_text_stack"
                 width="0" height="content" flex_flow="column" flex_grow="1" style_pad_row="0" style_bg_opa="0"
@@ -74,7 +76,7 @@
 
       <!-- Compact layout: the spool, its edge set from the tile's rung -->
       <spool_canvas name="spool_compact" size="64" clickable="false" event_bubble="true">
-        <bind_flag_if_eq subject="active_spool_wide" flag="hidden" ref_value="1"/>
+        <bind_flag_if_eq subject="${inst}_wide" flag="hidden" ref_value="1"/>
       </spool_canvas>
 
       <!-- One caption line: what is loaded is named by the spool's color, so
@@ -84,7 +86,7 @@
                  event_bubble="true" hidden="true">
         <bind_tile_rung ladder="label" subject="$tile_icon_subject"/>
         <bind_flag_if_eq subject="active_spool_loaded" flag="hidden" ref_value="1"/>
-        <bind_flag_if_eq subject="active_spool_wide" flag="hidden" ref_value="1"/>
+        <bind_flag_if_eq subject="${inst}_wide" flag="hidden" ref_value="1"/>
         <bind_flag_if_eq subject="$tile_label_subject" flag="hidden" ref_value="0"/>
       </text_tiny>
       <text_tiny name="spoolman_label"
@@ -93,7 +95,7 @@
         <bind_tile_rung ladder="label" subject="$tile_icon_subject"/>
         <bind_flag_if_eq subject="show_widget_labels" flag="hidden" ref_value="0"/>
         <bind_flag_if_eq subject="active_spool_loaded" flag="hidden" ref_value="0"/>
-        <bind_flag_if_eq subject="active_spool_wide" flag="hidden" ref_value="1"/>
+        <bind_flag_if_eq subject="${inst}_wide" flag="hidden" ref_value="1"/>
         <bind_flag_if_eq subject="$tile_label_subject" flag="hidden" ref_value="0"/>
       </text_tiny>
     </ui_button>

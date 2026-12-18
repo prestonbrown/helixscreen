@@ -27,6 +27,7 @@
 
 #include "gcode_tool_remapper.h"
 
+#include "core/file_io.h"
 #include "core/text_io.h"
 #include "gcode_parser.h"
 
@@ -64,7 +65,7 @@ bool starts_with(const std::string& s, const char* prefix) {
     return true;
 }
 
-// --- Family 2: standalone toolchange line, as helix::gcode::tool_index_for_line reads it ---
+// Family 2: standalone toolchange line, as helix::gcode::tool_index_for_line reads it
 // Returns true and fills `out` if `line` is a toolchange whose index is
 // remapped. Everything around the tool number is preserved byte for byte.
 bool try_bare_toolchange(const std::string& line, const std::map<int, int>& remap,
@@ -82,7 +83,7 @@ bool try_bare_toolchange(const std::string& line, const std::map<int, int>& rema
     return true;
 }
 
-// --- Family 1: prestart "SM_PRINT_<CMD> EXTRUDER=<digits><rest>" ---
+// Family 1: prestart "SM_PRINT_<CMD> EXTRUDER=<digits><rest>"
 bool try_prestart(const std::string& line, const std::map<int, int>& remap, std::string& out) {
     static const char* PREFIXES[] = {
         "SM_PRINT_AUTO_FEED EXTRUDER=",
@@ -110,7 +111,7 @@ bool try_prestart(const std::string& line, const std::map<int, int>& remap, std:
     return false;
 }
 
-// --- Family 3: M104 / M109 line carrying the FIRST "T<digits>" token ---
+// Family 3: M104 / M109 line carrying the FIRST "T<digits>" token
 // A tool token is a standalone parameter: preceded by whitespace (or line start
 // of the param after the command) and the "T" immediately followed by digits.
 // We rewrite only the first such token; gcode never carries two on one line.
@@ -146,7 +147,7 @@ bool try_temp(const std::string& line, const std::map<int, int>& remap, std::str
     return false;
 }
 
-// --- Family 4: "<KEY>=<digits>" tool parameters, whole key case-insensitive ---
+// Family 4: "<KEY>=<digits>" tool parameters, whole key case-insensitive
 constexpr std::string_view kToolParamKeys[] = {"INITIAL_TOOL", "TOOL"};
 
 // Visits each whitespace-delimited KEY=VALUE token before any ';' comment.

@@ -1,0 +1,9 @@
+# The channel HelixScreen follows for a stored /update/channel.
+# UpdateChecker::effective_channel (C++) and helix_effective_channel
+# (scripts/lib/installer/release.sh) both answer from this table.
+# stored	effective
+0	stable
+1	beta
+2	dev
+3	stable
+-1	stable

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "../lvgl_test_fixture.h"
+#include "../test_helpers/sample_checks.h"
 #include "../test_helpers/widget_in_tree.h"
 #include "config.h"
 #include "display_settings_manager.h"
@@ -12,9 +13,7 @@
 
 using namespace helix;
 
-// ============================================================================
 // Screensaver Settings Tests
-// ============================================================================
 
 #if HELIX_ENABLE_SCREENSAVER
 
@@ -172,9 +171,7 @@ TEST_CASE_METHOD(
     config->set<nlohmann::json>("/display/screensaver_type", stored_before);
 }
 
-// ============================================================================
 // FlyingToasterScreensaver Lifecycle Tests
-// ============================================================================
 
 #include "ui_screensaver.h"
 
@@ -236,9 +233,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "FlyingToasterScreensaver creates overlay on l
     REQUIRE(children_final <= children_after);
 }
 
-// ============================================================================
 // FlyingToasterScreensaver motion follows elapsed time
-// ============================================================================
 
 #include "../test_helpers/screensaver_test_access.h"
 #include "screensaver_motion.h"
@@ -483,9 +478,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK(view_sprites(ss) == first_run);
 }
 
-// ============================================================================
 // ScreensaverManager Tests
-// ============================================================================
 
 #include "screensaver.h"
 
@@ -618,9 +611,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "ScreensaverManager start/stop lifecycle", "[s
     }
 }
 
-// ============================================================================
 // Active screen hidden while a saver runs
-// ============================================================================
 
 #include "screen_hide_hold.h"
 
@@ -812,9 +803,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "the panel under a running screensaver is not 
     CHECK(draws > draws_under_saver);
 }
 
-// ============================================================================
 // Starfield and pipes redraw only what their canvas changes
-// ============================================================================
 
 #include <algorithm>
 #include <cstring>
@@ -1049,9 +1038,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
     }
 }
 
-// ============================================================================
 // Refresh period while a saver runs
-// ============================================================================
 
 #include "../test_helpers/refresh_period_hold_test_access.h"
 #include "../test_helpers/scoped_env.h"
@@ -1176,9 +1163,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "a screensaver that fails to start gives the r
     CHECK(default_refr_timer_period() == kGlobalPeriodMs);
 }
 
-// ============================================================================
 // BouncingPrinterScreensaver Tests
-// ============================================================================
 
 #include "../test_helpers/screensaver_bounce_test_access.h"
 #include "screensaver_bounce.h"
@@ -1279,11 +1264,15 @@ TEST_CASE("Bouncing printer: fold keeps travel inside the wall", "[screensaver][
     using helix::ui::screensaver::fold;
 
     SECTION("every point of a long run stays in range") {
+        helix::test::SampleChecks samples;
+        size_t points = 0;
         for (float u = -5000.0f; u <= 5000.0f; u += 7.3f) {
             const float x = fold(u, 400.0f);
-            REQUIRE(x >= 0.0f);
-            REQUIRE(x <= 400.0f);
+            points++;
+            SAMPLE_REQUIRE(samples, x >= 0.0f, u);
+            SAMPLE_REQUIRE(samples, x <= 400.0f, u);
         }
+        samples.done(2 * points);
     }
 
     SECTION("reflects at the wall and returns to the origin") {

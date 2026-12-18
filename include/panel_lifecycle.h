@@ -48,9 +48,11 @@ enum class DeactivateReason {
     /// The application is tearing down. Nothing will reactivate this view, and
     /// an operation started here has no UI left to report into.
     Shutdown,
-    /// XML hot-reload is re-creating this view's widget tree. Every widget
-    /// pointer the view holds is about to dangle; the view object itself
-    /// survives and create()/setup() runs again immediately. Dev-only path.
+    /// The view's widget tree is being re-created: an XML hot-reload, or a
+    /// layout change such as a rotation. Every widget pointer the view holds is
+    /// about to dangle; the view object itself survives and create()/setup()
+    /// runs again immediately. An open view is rebuilt this way only when it
+    /// says rebuild_safe().
     Rebuild,
     /// The screen went idle - the screensaver is up, the display slept, or the
     /// app moved to the background. The view stays on the stack and gets
@@ -125,6 +127,24 @@ class IPanelLifecycle {
     }
 
     /**
+     * @brief Whether a layout rebuild may tear this view down while it is open
+     *
+     * A layout rebuild deactivates an open view with DeactivateReason::Rebuild,
+     * re-creates its tree and activates it again. Many views treat any
+     * deactivation as the user leaving: they cancel a calibration, send an
+     * abort, end a shell session or drop edits. NavigationManager holds a layout
+     * rebuild while any open view (the active main panel or an overlay on the
+     * stack) does not return true here.
+     *
+     * Return true only after checking that on_deactivate(Rebuild) sends no
+     * printer command, cancels nothing and loses no state the new tree cannot
+     * rebuild. It may depend on the view's state (false while a menu is open).
+     */
+    [[nodiscard]] virtual bool rebuild_safe() const {
+        return false;
+    }
+
+    /**
      * @brief Whether this view is a destination rather than a transient layer
      *
      * Destinations render full width (screen - nav) and occlude the backdrop;
@@ -144,6 +164,31 @@ class IPanelLifecycle {
      */
     virtual bool is_destination() const {
         return false;
+    }
+
+    /**
+     * @brief Whether this view keeps the full width on an ultrawide screen
+     *
+     * Panels and overlays are capped at content_max_width (2.4 x screen height,
+     * include/content_width_cap.h) and kept against the nav bar, which only
+     * binds on ultrawide screens. Override to true for views whose content is
+     * built to fill the width: a widget grid, a file card grid that reflows
+     * into more columns, a canvas or 3D view. NavigationManager reads this for
+     * main panels and pushed overlays alike.
+     */
+    virtual bool uses_full_content_width() const {
+        return false;
+    }
+
+    /**
+     * @brief A fixed id telemetry reports for this view in place of its root name
+     *
+     * nullptr (the default) reports the root's XML name. Views whose root is
+     * named by someone else's text (a plugin's component) return a fixed id,
+     * so that text never leaves the device.
+     */
+    virtual const char* telemetry_id() const {
+        return nullptr;
     }
 
     /**
@@ -174,6 +219,14 @@ class IPanelLifecycle {
      */
     virtual const char* get_name() const = 0;
 };
+
+namespace helix {
+/// Whether @p view's content is capped on an ultrawide screen. A view with no
+/// lifecycle has declared nothing, so it is capped.
+inline bool content_capped(const IPanelLifecycle* view) {
+    return !view || !view->uses_full_content_width();
+}
+} // namespace helix
 
 /**
  * @class ViewLifecycleBase

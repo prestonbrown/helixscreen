@@ -7,11 +7,11 @@
  *
  * Run with: ./build/bin/helix-tests "[filament][op_slot]"
  *
- * Regression guard for prestonbrown/helixscreen#1065: on a single-extruder
- * multi-lane AMS (AD5X native ZMOD IFS) the backend never populates
- * tool_to_slot_map, so the old fallback collapsed the slot to the tool index
- * (0) and read slot 0's load-state — wrongly greying Unload while a *different*
- * lane was loaded to the toolhead. The loaded lane must come from current_slot.
+ * prestonbrown/helixscreen#1065: on a single-extruder multi-lane AMS (AD5X
+ * native ZMOD IFS) the backend never populates tool_to_slot_map, so a fallback
+ * that collapses the slot to the tool index (0) reads slot 0's load-state and
+ * wrongly greys Unload while a *different* lane is loaded to the toolhead. The
+ * loaded lane must come from current_slot.
  */
 
 #include "../test_helpers/print_state_test_drivers.h"
@@ -215,9 +215,7 @@ TEST_CASE("Panel op-target contract: Load follows the dropdown, Unload gated on 
     CHECK(panel_load_target(make_sys(/*tool_map=*/{}, /*current_slot=*/-1), /*T0=*/0, 1) == -1);
 }
 
-// ---------------------------------------------------------------------------
 // Print-state gating
-// ---------------------------------------------------------------------------
 //
 // Load/Unload both run through AmsSubscriptionBackend::check_preconditions(true)
 // -> refuse_if_printing(). The panel gated on load state alone, so during a
@@ -353,7 +351,7 @@ TEST_CASE("compute_machine_op_gating: Reset greys per backend, Check slots alway
     // answer about its own reset G-code.
     auto sidebar = [](PrintState lifecycle, bool self_homes, bool reset_moves_filament) {
         return compute_machine_op_gating(print_blocks_filament_op(lifecycle, self_homes),
-                                         reset_moves_filament);
+                                         reset_moves_filament, /*unit_offline=*/false);
     };
 
     SECTION("an idle machine gates nothing, whatever the backend claims") {
@@ -617,8 +615,9 @@ TEST_CASE("build_external_spool_gating_state: the bypass spool's fixed answers",
                     .slot_has_filament.has_value());
     CHECK_FALSE(bypass(false, false, false, false, false).load_disabled);
 
-    // Loaded: nothing to load into, something to unload.
-    CHECK(bypass(true, false, false, false, false).load_disabled);
+    // Loaded: Load stays live, since the toolhead sensor seeing the strand does
+    // not put it at the nozzle; and there is something to unload.
+    CHECK_FALSE(bypass(true, false, false, false, false).load_disabled);
     CHECK_FALSE(bypass(true, false, false, false, false).unload_disabled);
     CHECK(bypass(false, false, false, false, false).unload_disabled);
 
@@ -629,4 +628,45 @@ TEST_CASE("build_external_spool_gating_state: the bypass spool's fixed answers",
     // A busy AMS blocks everything, including the purge.
     CHECK(bypass(true, /*busy=*/true, false, false, false).load_disabled);
     CHECK(bypass(true, /*busy=*/true, false, false, false).purge_disabled);
+}
+
+TEST_CASE("Load with no picker: the bypass spool, or a selected gate with nothing loaded",
+          "[filament][op_slot][direct_load]") {
+    using helix::SlotStatus;
+    using helix::ui::resolve_direct_load_slot;
+    auto sys_with = [](int current_slot, bool loaded, SlotStatus selected_status) {
+        AmsSystemInfo sys;
+        helix::AmsUnit unit;
+        unit.slot_count = 4;
+        for (int i = 0; i < 4; ++i) {
+            helix::SlotInfo slot;
+            slot.slot_index = i;
+            slot.global_index = i;
+            slot.status = i == current_slot ? selected_status : SlotStatus::AVAILABLE;
+            unit.slots.push_back(slot);
+        }
+        sys.units.push_back(unit);
+        sys.total_slots = 4;
+        sys.current_slot = current_slot;
+        sys.filament_loaded = loaded;
+        return sys;
+    };
+    const auto avail = SlotStatus::AVAILABLE;
+
+    CHECK(resolve_direct_load_slot(sys_with(-2, false, avail), true, true, false) ==
+          helix::ui::kExternalSpoolSlot);
+    CHECK(resolve_direct_load_slot(sys_with(2, false, avail), false, true, false) == 2);
+    // No selector the user moves: the picker names the assigned lane.
+    CHECK_FALSE(resolve_direct_load_slot(sys_with(2, false, avail), false, false, false));
+    // Something loaded, no gate selected, an empty gate, several heads: the picker.
+    CHECK_FALSE(resolve_direct_load_slot(sys_with(2, true, avail), false, true, false));
+    CHECK_FALSE(resolve_direct_load_slot(sys_with(-1, false, avail), false, true, false));
+    CHECK_FALSE(
+        resolve_direct_load_slot(sys_with(2, false, SlotStatus::EMPTY), false, true, false));
+    // A gate nobody has checked: the picker, not a one-tap heat and load.
+    CHECK_FALSE(
+        resolve_direct_load_slot(sys_with(2, false, SlotStatus::UNKNOWN), false, true, false));
+    CHECK(resolve_direct_load_slot(sys_with(2, false, SlotStatus::FROM_BUFFER), false, true,
+                                   false) == 2);
+    CHECK_FALSE(resolve_direct_load_slot(sys_with(2, false, avail), false, true, true));
 }

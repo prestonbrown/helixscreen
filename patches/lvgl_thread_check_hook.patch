@@ -154,10 +154,10 @@ index 0aed30932..85e654bc0 100644
          case LV_SUBJECT_TYPE_INVALID :
 diff --git a/src/misc/lv_helix_thread_check.h b/src/misc/lv_helix_thread_check.h
 new file mode 100644
-index 000000000..af8e5d822
+index 000000000..692732eb0
 --- /dev/null
 +++ b/src/misc/lv_helix_thread_check.h
-@@ -0,0 +1,41 @@
+@@ -0,0 +1,49 @@
 +/**
 + * @file lv_helix_thread_check.h
 + *
@@ -180,6 +180,10 @@ index 000000000..af8e5d822
 +    #define LV_HELIX_THREAD_CHECK 0
 +#endif
 +
++#ifdef __cplusplus
++extern "C" {
++#endif
++
 +#if LV_HELIX_THREAD_CHECK
 +
 +/** @param entry the LVGL function that was entered (its __func__)
@@ -196,6 +200,10 @@ index 000000000..af8e5d822
 +
 +#define LV_HELIX_ASSERT_LVGL_THREAD() do {} while(0)
 +
++#endif
++
++#ifdef __cplusplus
++} /*extern "C"*/
 +#endif
 +
 +#endif /*LV_HELIX_THREAD_CHECK_H*/

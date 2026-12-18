@@ -57,8 +57,8 @@ const char* pattern_for_sink(SinkKind kind);
  *
  * Immune to clock steps and timezone changes, which the wall-clock timestamp is
  * not. Anchored on first call; init_early() forces that to happen at the top of
- * main() so the offset really is since-start. Returns 0.0 where CLOCK_MONOTONIC
- * is unavailable.
+ * Application::run() so the offset really is since-start. Returns 0.0 where
+ * CLOCK_MONOTONIC is unavailable.
  */
 double monotonic_seconds();
 
@@ -451,6 +451,12 @@ int libhv_level_for(spdlog::level::level_enum level);
  *
  * Without it libhv writes its own file in the working directory. libhv calls
  * the handler from its own threads, so it touches nothing but spdlog.
+ *
+ * Its first hlog call also creates libhv's default logger, which libhv creates
+ * lazily on first use with no lock, so it runs before any libhv thread starts:
+ * init_early() calls it, and init_early() is the first statement of
+ * Application::run(). The test binary creates the logger in a static
+ * initializer in tests/helix_test_fixture.cpp (#2177).
  */
 void route_libhv_to_spdlog();
 #endif
@@ -492,9 +498,9 @@ spdlog::level::level_enum resolve_log_level(int cli_verbosity, const std::string
  * syslog-target devices (AD5X/AD5M) falls back to stale leftover files and only
  * carries WARN-filtered /var/log/messages lines.
  *
- * Returns at most `num_lines` of the most-recent formatted log lines, oldest
- * first. Empty before init() has installed the sink (e.g. the watchdog build,
- * which does not call init() with a ring sink) or if nothing has been logged.
+ * Returns at most `num_lines` printed lines (a repeated-line summary counts as
+ * one), most recent, oldest first. Empty before init() has installed the sink (e.g. the watchdog
+ * build, which does not call init() with a ring sink) or if nothing has been logged.
  *
  * @param num_lines Max lines to return (0 = all retained)
  * @return Newline-joined recent log lines, or empty string

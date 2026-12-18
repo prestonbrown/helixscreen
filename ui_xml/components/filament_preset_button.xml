@@ -1,0 +1,68 @@
+<?xml version="1.0"?>
+<!-- Copyright (C) 2025-2026 356C LLC -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- One material preset: its name over a muted temperature line, from preset
+     slot $slot. A tap heats. The Filament panel's Material card lays these out
+     with the nozzle and bed temperatures and adds a hold that reassigns the
+     slot (filament_material_group.xml); a heater page's preset strip shows
+     that heater's temperature alone (heater_preset_strip.xml). -->
+<component>
+  <api>
+    <prop name="slot" type="string" default="0"/>
+    <prop name="callback" type="string" default=""/>
+    <!-- The subjects of this button's layout, ${scope}_${slot}_*: the
+         temperature line (_${temp_line}), the narrower line it gives way to
+         when it does not fit the button (_${short_line}), and where the mark
+         sits (_mark_beside_name, published by $fit_callback). The name and
+         the macro come from the slot's preset_material_${slot}_* subjects. -->
+    <prop name="scope" type="string" default="preset_material"/>
+    <prop name="temp_line" type="string" default="temps"/>
+    <prop name="short_line" type="string" default="nozzle_temp"/>
+    <prop name="fit_callback" type="string" default="filament_preset_fit_temps"/>
+    <!-- 1 for a preset that heats the nozzle: it dims while the filament
+         system refuses nozzle heat, and carries its material's macro mark. -->
+    <prop name="heats_nozzle" type="string" default="1"/>
+  </api>
+  <view extends="ui_button"
+        width="0" height="content" flex_grow="1" style_min_height="#touch_target_min" layout="column"
+        state_trickle="true" style_pad_ver="#space_xxs" style_pad_hor="#space_xxs" style_pad_gap="0">
+    <bind_style_if name="styles.heat_blocked" cond="ams_nozzle_heat_blocked eq 1 and ${heats_nozzle} eq 1"/>
+    <event_cb trigger="clicked" callback="$callback"/>
+    <event_cb trigger="size_changed" callback="$fit_callback"/>
+    <!-- The mark: this preset's material names a macro. It sits before the name
+         while the name fits beside it, and before the temperature line in a
+         button too narrow for both (${scope}_${slot}_mark_beside_name, measured by
+         $fit_callback). Both rows take no press: a tap or a hold on the name
+         reaches the button. -->
+    <lv_obj name="preset_name_row"
+            width="100%" height="content" flex_flow="row" style_pad_all="0" scrollable="false" clickable="false"
+            style_flex_main_place="center" style_flex_cross_place="center" style_pad_column="#space_xxs">
+      <icon name="preset_macro_mark" src="script_text" size="xs" clickable="false" hidden="true">
+        <bind_flag_if cond="preset_material_${slot}_has_macro eq 0 or ${scope}_${slot}_mark_beside_name eq 0 or ${heats_nozzle} eq 0"
+                      flag="hidden"/>
+      </icon>
+      <text_body name="preset_material_name"
+                 bind_text="preset_material_${slot}_name" long_mode="dots" style_max_width="100%">
+        <event_cb trigger="size_changed" callback="$fit_callback"/>
+      </text_body>
+    </lv_obj>
+    <!-- The full temperature line when it fits the button's width, the short
+         one when it does not ($fit_callback), never an ellipsis. -->
+    <lv_obj name="preset_temps_row"
+            width="100%" height="content" flex_flow="row" style_pad_all="0" scrollable="false" clickable="false"
+            style_flex_main_place="center" style_flex_cross_place="center" style_pad_column="#space_xxs">
+      <icon name="preset_macro_mark_temps" src="script_text" size="xs" clickable="false" hidden="true">
+        <bind_flag_if cond="preset_material_${slot}_has_macro eq 0 or ${scope}_${slot}_mark_beside_name eq 1 or ${heats_nozzle} eq 0"
+                      flag="hidden"/>
+      </icon>
+      <text_small name="preset_temps"
+                  bind_text="${scope}_${slot}_${temp_line}" style_text_align="center" style_text_color="#text_muted"
+                  long_mode="clip" style_max_width="100%">
+        <event_cb trigger="size_changed" callback="$fit_callback"/>
+      </text_small>
+      <text_small name="preset_nozzle_temp"
+                  bind_text="${scope}_${slot}_${short_line}" style_text_align="center" style_text_color="#text_muted"
+                  long_mode="clip" style_max_width="100%" hidden="true"/>
+    </lv_obj>
+  </view>
+</component>

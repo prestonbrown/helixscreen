@@ -100,12 +100,14 @@ jobs:
         PREFIXES: >-
           ["ccache-ubuntu-22.04-",
            "ccache-macos-15-",
+           "ccache-ios-sim-macos-15-",
            "ccache-x86-fbdev-",
            "ccache-nightly-macos-",
            "ccache-nightly-",
            "ccache-asan-",
            "ccache-tsan-",
-           "ccache-android-debug-ubuntu-22.04-"]
+           "ccache-android-debug-ubuntu-22.04-",
+           "ccache-esp32-"]
         # Generations to keep per (ref, family). One is all restore-keys can
         # ever reach; the rest are unreachable ballast.
         KEEP: 1

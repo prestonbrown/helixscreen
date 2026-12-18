@@ -3,6 +3,7 @@
 #include "signal_macro_names.h"
 
 #include "core/text_io.h"
+#include "json_utils.h"
 
 #include <algorithm>
 #include <cctype>
@@ -41,8 +42,8 @@ std::string macro_key(const std::string& name) {
 /// A forwarder that does not announce itself cannot be heard, so silence from it
 /// says nothing about whether anything calls the name.
 bool announces(const nlohmann::json& section, const std::string& visible) {
-    auto gcode = section.find("gcode");
-    return gcode != section.end() && gcode->is_string() &&
+    const auto* gcode = helix::json_util::find_member(section, "gcode");
+    return gcode != nullptr && gcode->is_string() &&
            gcode->get_ref<const std::string&>().find(std::string(kAliasAnnouncePrefix) + visible) !=
                std::string::npos;
 }
@@ -55,11 +56,11 @@ Definer classify(const nlohmann::json& section, size_t index) {
     if (!section.is_object()) {
         return Definer::User;
     }
-    auto desc = section.find("description");
-    if (desc == section.end() || !desc->is_string()) {
+    const auto desc = helix::json_util::read_field<std::string>(section, "description");
+    if (!desc) {
         return Definer::User;
     }
-    const std::string& text = desc->get_ref<const std::string&>();
+    const std::string& text = *desc;
     if (text == std::string(kAliasDescriptionPrefix) + hidden_name(kVisibleNames[index])) {
         return Definer::Alias;
     }

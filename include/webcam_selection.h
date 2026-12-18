@@ -17,6 +17,7 @@
 #include "json_fwd.h"
 #include "moonraker_types.h"
 
+#include <functional>
 #include <optional>
 #include <string>
 #include <vector>
@@ -54,6 +55,20 @@ namespace webcam {
 /// WebcamInfo defaults; `unavailable_reason` is always empty here (discovery
 /// fills it after its health checks).
 [[nodiscard]] WebcamInfo parse_webcam_entry(const nlohmann::json& entry);
+
+/**
+ * @brief Resolve a relative webcam URL against a printer's HTTP base, in place.
+ *
+ * Moonraker webcam URLs are often relative paths ("/webcam/?action=stream").
+ * @p base is "http://HOST" or "http://HOST:PORT". Port handling:
+ *   - Moonraker's own API port (7125): the webcam is served by the reverse proxy,
+ *     conventionally nginx on :80, so the port is dropped.
+ *   - Any other port (a reverse-proxy port such as a K2's :4408): the frontend that
+ *     serves the webcam is on that port, so it is kept.
+ *   - No port: the base as-is.
+ * Absolute URLs, and any URL when @p base is empty, are left unchanged.
+ */
+void resolve_webcam_url_against(const std::string& base, std::string& url);
 
 /// MJPEG-family service identifiers ("mjpegstreamer", "mjpegstreamer-adaptive",
 /// "ustreamer", ...). These are the only families CameraStream decodes as a live
@@ -106,6 +121,35 @@ namespace webcam {
 /// for an empty source and for a fallback to the auto-pick.
 [[nodiscard]] bool source_is_honored(const std::vector<WebcamInfo>& cams,
                                      const std::string& source);
+
+/// The snapshot an MJPEG camera serves by the mjpg-streamer convention, which
+/// ustreamer and crowsnest follow too: `action=snapshot` where the stream URL has
+/// `action=stream`, else `/?action=snapshot` on the stream's host and port. Empty
+/// for a non-MJPEG service or a stream URL that is not absolute http(s).
+[[nodiscard]] std::string conventional_snapshot_url(const WebcamInfo& cam);
+
+/// Answers whether an absolute URL is live (a 200 within the probe's budget).
+using UrlProbe = std::function<bool(const std::string&)>;
+
+/// Checks the auto-pick's absolute addresses and returns the auto-pick after.
+///
+/// A snapshot_url that answers, or a relative one, leaves the camera alone. When it
+/// does not, an MJPEG camera whose stream answers stays available: its snapshot
+/// becomes conventional_snapshot_url() if that answers, else none (stream only).
+/// A camera with neither is marked unavailable ("unreachable at <snapshot>") and
+/// the auto-pick moves on. @p stream_answers must read only the status line, since
+/// a live MJPEG body never ends. @p image_answers checks the conventional snapshot,
+/// which nobody registered, so it must be a picture and not any page that answers.
+/// The replacement lives only in this discovery's list; nothing writes it back.
+[[nodiscard]] std::optional<size_t> check_auto_pick_reachable(std::vector<WebcamInfo>& cams,
+                                                              const UrlProbe& snapshot_answers,
+                                                              const UrlProbe& stream_answers,
+                                                              const UrlProbe& image_answers);
+
+/// Whether discovery probes this machine's loopback camera ports: only when the
+/// board allows it (@p board_allows) and @p moonraker_host is this machine. On a
+/// screen that reaches a printer over the network, 127.0.0.1 is the screen.
+[[nodiscard]] bool should_probe_local_cameras(bool board_allows, const std::string& moonraker_host);
 
 } // namespace webcam
 } // namespace helix

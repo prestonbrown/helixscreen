@@ -11,6 +11,8 @@
  */
 
 #include "../lvgl_test_fixture.h"
+#include "../test_helpers/fresh_process.h"
+#include "../test_helpers/strict_anomalies.h"
 #include "core/observer_guard.h"
 #include "core/subject.h"
 #include "core/update_queue.h"
@@ -36,6 +38,8 @@
 
 #include "../catch_amalgamated.hpp"
 
+extern char** environ; // the libc environment, handed to the child process
+
 using helix::Subject;
 
 namespace {
@@ -57,68 +61,6 @@ uint32_t live_subject_nodes() {
 /// it, so the serial hidden-set run (make test-hidden) never takes LVGL down under its
 /// neighbours.
 constexpr const char* kChildEnv = "HELIX_SUBJECT_CHILD_CASE";
-
-struct ChildRun {
-    int rc = -1;        ///< 0 when every assertion passed, 128 + signal, -1 on a hang
-    std::string output; ///< the child's stdout and stderr
-};
-
-/// Runs the hidden case `name` in a fresh helix-tests process. A fresh process is the only
-/// place LVGL can be down: this one never calls lv_deinit(), and a forked child cannot
-/// either, because lv_deinit() joins draw threads the child lacks.
-ChildRun run_case_in_fresh_process(const char* name) {
-    ChildRun run;
-    // Built before fork: the child only redirects and execs.
-    std::vector<std::string> env_strings;
-    for (char** e = environ; *e != nullptr; ++e) {
-        env_strings.emplace_back(*e);
-    }
-    env_strings.emplace_back(std::string(kChildEnv) + "=1");
-    std::vector<char*> envp;
-    for (auto& e : env_strings) {
-        envp.push_back(e.data());
-    }
-    envp.push_back(nullptr);
-    char exe[] = "/proc/self/exe";
-    char argv0[] = "helix-tests";
-    std::string filter(name);
-    char* argv[] = {argv0, filter.data(), nullptr};
-    char out_path[] = "/tmp/helix-subject-child-XXXXXX";
-    const int out_fd = mkstemp(out_path);
-    if (out_fd < 0) {
-        run.output = "mkstemp failed";
-        return run;
-    }
-
-    const pid_t pid = fork();
-    if (pid == 0) {
-        dup2(out_fd, STDOUT_FILENO);
-        dup2(out_fd, STDERR_FILENO);
-        execve(exe, argv, envp.data());
-        _exit(127);
-    }
-    if (pid > 0) {
-        int status = 0;
-        bool done = false;
-        for (int waited_ms = 0; waited_ms < 30000 && !done; waited_ms += 10) {
-            if (waitpid(pid, &status, WNOHANG) == pid) {
-                done = true;
-                run.rc = WIFEXITED(status) ? WEXITSTATUS(status) : 128 + WTERMSIG(status);
-            } else {
-                std::this_thread::sleep_for(std::chrono::milliseconds(10));
-            }
-        }
-        if (!done) {
-            kill(pid, SIGKILL);
-            waitpid(pid, &status, 0);
-        }
-    }
-    std::ifstream in(out_path);
-    run.output.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
-    close(out_fd);
-    unlink(out_path);
-    return run;
-}
 
 } // namespace
 
@@ -148,6 +90,8 @@ TEST_CASE_METHOD(LVGLTestFixture, "Subject keeps its address across reset and re
 TEST_CASE_METHOD(LVGLTestFixture,
                  "Subject::reset removes every observer and refuses new ones until re-init",
                  "[subject][raii]") {
+    // This case binds to a deinitialized subject on purpose.
+    helix::test::AllowAnomaly refusal("observer_refused_deinit_subject");
     Subject s;
     s.init_int(5);
     REQUIRE(lv_subject_add_observer(&s, count_cb, nullptr) != nullptr);
@@ -327,6 +271,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
     REQUIRE(observer_count(&s) == 1);
     const uint32_t reported = Subject::anomalies_reported();
 
+    helix::test::AllowAnomaly allow("subject_reinit_while_live");
     s.init_int(9);
     CHECK(Subject::anomalies_reported() == reported + 1);
     CHECK(observer_count(&s) == 0);
@@ -335,6 +280,30 @@ TEST_CASE_METHOD(LVGLTestFixture,
     // The orphan was not freed, so the guard's delete is its only free.
     guard.reset();
     CHECK(observer_count(&s) == 0);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "subject_has_observer stops finding an observer the reset freed",
+                 "[subject][raii]") {
+    Subject s;
+    s.init_int(0);
+    lv_observer_t* obs = lv_subject_add_observer(&s, [](lv_observer_t*, lv_subject_t*) {}, nullptr);
+    REQUIRE(helix::subject_has_observer(&s, obs));
+    s.reset();
+    CHECK_FALSE(helix::subject_has_observer(&s, obs));
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "Subject publish_int keeps its observers when already live",
+                 "[subject][raii][2116]") {
+    Subject s;
+    s.publish_int(1);
+    REQUIRE(s.is_live());
+    ObserverGuard guard(&s, count_cb, nullptr);
+    const uint32_t reported = Subject::anomalies_reported();
+
+    s.publish_int(9);
+    CHECK(Subject::anomalies_reported() == reported);
+    CHECK(observer_count(&s) == 1);
+    CHECK(lv_subject_get_int(&s) == 9);
 }
 
 TEST_CASE_METHOD(LVGLTestFixture,
@@ -374,6 +343,8 @@ TEST_CASE_METHOD(LVGLTestFixture, "subject_reset reports an unowned subject and 
 TEST_CASE_METHOD(LVGLTestFixture,
                  "Subject constructed after lv_init has a stable handle that init_* keeps",
                  "[subject][raii]") {
+    // This case binds to a deinitialized subject on purpose.
+    helix::test::AllowAnomaly refusal("observer_refused_deinit_subject");
     Subject s;
     lv_subject_t* const early = &s;
     REQUIRE(early != nullptr);
@@ -389,26 +360,30 @@ TEST_CASE_METHOD(LVGLTestFixture,
 
 // The three cases below run their bodies in a fresh process: see run_case_in_fresh_process.
 TEST_CASE("Subject constructed before lv_init yields null until init_*", "[subject][raii]") {
-    const ChildRun child = run_case_in_fresh_process("subject child: constructed before lv_init");
+    const helix::test::ChildRun child = helix::test::run_case_in_fresh_process(
+        "subject child: constructed before lv_init", kChildEnv);
     INFO(child.output);
     CHECK(child.rc == 0);
 }
 
 TEST_CASE("Subject init before lv_init allocates nothing", "[subject][raii]") {
-    const ChildRun child = run_case_in_fresh_process("subject child: init before lv_init");
+    const helix::test::ChildRun child =
+        helix::test::run_case_in_fresh_process("subject child: init before lv_init", kChildEnv);
     INFO(child.output);
     CHECK(child.rc == 0);
 }
 
 TEST_CASE("Subject destructor after lv_deinit leaves the freed node alone", "[subject][raii]") {
-    const ChildRun child = run_case_in_fresh_process("subject child: destructor after lv_deinit");
+    const helix::test::ChildRun child = helix::test::run_case_in_fresh_process(
+        "subject child: destructor after lv_deinit", kChildEnv);
     INFO(child.output);
     CHECK(child.rc == 0);
 }
 
 TEST_CASE("LVGL teardown leaves XML-owned and helix::Subject nodes alone once freed",
           "[subject][raii]") {
-    const ChildRun child = run_case_in_fresh_process("subject child: teardown with XML subjects");
+    const helix::test::ChildRun child = helix::test::run_case_in_fresh_process(
+        "subject child: teardown with XML subjects", kChildEnv);
     INFO(child.output);
     CHECK(child.rc == 0);
 }

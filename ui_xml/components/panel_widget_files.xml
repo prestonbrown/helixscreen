@@ -1,0 +1,21 @@
+<?xml version="1.0"?>
+<!-- Copyright (C) 2025-2026 356C LLC -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<component>
+  <api>
+    <!-- Per-instance subject names, supplied by the widget at creation. They
+         must exist before this component is parsed: a binding whose subject is
+         missing at parse time is dropped permanently and silently. -->
+    <prop name="tile_icon_subject" type="string" default=""/>
+    <prop name="tile_label_subject" type="string" default=""/>
+    <prop name="tile_dir_subject" type="string" default=""/>
+    <prop name="tile_target_subject" type="string" default=""/>
+  </api>
+  <view name="panel_widget_files" extends="lv_obj" height="100%" flex_grow="1" style_pad_all="0" scrollable="false">
+    <home_action_tile width="100%"
+                      height="100%" icon="folder" icon_variant="secondary" label="Files"
+                      callback="files_tile_clicked_cb" button_name="files_button_home" icon_name="files_icon"
+                      tile_icon_subject="$tile_icon_subject" tile_label_subject="$tile_label_subject"
+                      tile_dir_subject="$tile_dir_subject"/>
+  </view>
+</component>

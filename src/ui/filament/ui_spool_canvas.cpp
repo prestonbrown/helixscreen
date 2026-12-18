@@ -18,6 +18,7 @@
 #include "spool_vents.h"
 #include "theme_manager.h"
 #include "ui/ams_drawing_utils.h"
+#include "unit_art_geometry.h"
 #include "widget_data_registry.h"
 
 #include <spdlog/spdlog.h>
@@ -26,6 +27,7 @@
 #include <array>
 #include <cmath>
 #include <cstring>
+#include <iterator>
 #include <list>
 #include <memory>
 #include <unordered_map>
@@ -58,6 +60,10 @@ static constexpr uint8_t kVentFilamentShadeBottom = 110;
 static constexpr uint8_t kVentInsideShadeTop = 20;
 static constexpr uint8_t kVentInsideShadeBottom = 50;
 static constexpr float kFlangeThickness = 3.0f / 240.0f; // 3 px on a 240 px spool
+// A one-pixel rim, this much darker than the flange, outlines each flange so a
+// neighbouring spool's flange standing over it stays separate: a dark gray
+// edge, soft enough not to read as a black line on either theme.
+static constexpr uint8_t kFlangeRimDrop = 45;
 static constexpr float kVentLipFraction = kFlangeThickness * kLightDrop;
 static constexpr lv_opa_t kVentLipShade = 115; // 45% toward black
 // Face-on, the flange is smoked plastic over the wound filament.
@@ -81,9 +87,7 @@ static constexpr int32_t kOutlinePx = 2;
 // - spool_body_shade: Back flange color (darker shade)
 // - spool_hub_top, spool_hub_bottom: Center hub gradient
 
-// ----------------------------------------------------------------------------
 // sqrt LUT (idea #4)
-// ----------------------------------------------------------------------------
 // draw_gradient_ellipse / draw_gradient_rect / draw_ellipse_left_edge all call
 // sqrtf() on values in [0,1] in their per-scanline inner loops. A 1024-entry
 // table fits comfortably in L1 and collapses those to a single load + branch.
@@ -109,15 +113,17 @@ static inline float fast_sqrt_01(float x) {
     return get_sqrt_lut()[idx];
 }
 
-// ----------------------------------------------------------------------------
 // Render cache (idea #2)
-// ----------------------------------------------------------------------------
 // Bucketed LRU of rendered ARGB pixel buffers keyed on (color, fill_bucket,
 // size). Rendering a 64x64 spool costs ~10 gradient-fill scanline loops; a
 // cache hit collapses that to a single memcpy (~16KB). Fill level is bucketed
 // into 10% steps — visually indistinguishable at this scale, and it keeps the
-// working set small while scrolling a list of many spools.
-static constexpr size_t kCacheMaxEntries = 128;
+// working set small while scrolling a list of many spools. The cache is bounded
+// by bytes (spool_render_cache_budget): a canvas keeps its own pixels, so an
+// unchanged spool never needs it, and the entries it holds are only states a
+// canvas may return to.
+static constexpr size_t kCacheBudgetBytes = 2u * 1024u * 1024u;
+static constexpr size_t kCacheBudgetReducedBytes = 256u * 1024u;
 static constexpr int kFillBuckets = 10;
 // At or below this the spool is drawn empty: no filament, its bare core.
 // Bucket 0 holds only empty spools, since they render differently from the
@@ -145,6 +151,21 @@ using SpoolCacheIndex =
 
 static SpoolCacheList s_cache_list;
 static SpoolCacheIndex s_cache_index;
+static size_t s_cache_bytes = 0;
+
+size_t helix::ui::spool_render_cache_budget(bool reduced_effects) {
+    return reduced_effects ? kCacheBudgetReducedBytes : kCacheBudgetBytes;
+}
+
+size_t helix::ui::spool_render_cache_bytes() {
+    return s_cache_bytes;
+}
+
+void helix::ui::spool_render_cache_clear() {
+    s_cache_index.clear();
+    s_cache_list.clear();
+    s_cache_bytes = 0;
+}
 
 static uint8_t compute_fill_bucket(float fill) {
     float clamped = fill < 0.0f ? 0.0f : (fill > 1.0f ? 1.0f : fill);
@@ -167,17 +188,21 @@ static const SpoolCacheEntry* cache_get(const SpoolCacheKey& key) {
     return &(*it->second);
 }
 
+static void cache_erase(SpoolCacheList::iterator it) {
+    s_cache_bytes -= it->pixels.size();
+    s_cache_index.erase(it->key);
+    s_cache_list.erase(it);
+}
+
 static void cache_put(const SpoolCacheKey& key, std::vector<uint8_t>&& pixels) {
-    auto idx_it = s_cache_index.find(key);
-    if (idx_it != s_cache_index.end()) {
-        idx_it->second->pixels = std::move(pixels);
-        s_cache_list.splice(s_cache_list.begin(), s_cache_list, idx_it->second);
+    if (auto idx_it = s_cache_index.find(key); idx_it != s_cache_index.end())
+        cache_erase(idx_it->second);
+    const size_t budget = helix::ui::spool_render_cache_budget(helix::ui::reduced_effects());
+    if (pixels.size() > budget)
         return;
-    }
-    if (s_cache_list.size() >= kCacheMaxEntries) {
-        s_cache_index.erase(s_cache_list.back().key);
-        s_cache_list.pop_back();
-    }
+    while (!s_cache_list.empty() && s_cache_bytes + pixels.size() > budget)
+        cache_erase(std::prev(s_cache_list.end()));
+    s_cache_bytes += pixels.size();
     s_cache_list.push_front({key, std::move(pixels)});
     s_cache_index[key] = s_cache_list.begin();
 }
@@ -753,6 +778,17 @@ static void render_front_pixels(SpoolCanvasData* data) {
             }
         }
         helix::ui::swatch_paint_finish_pixels(buf, disc, LV_RADIUS_CIRCLE, data->finish);
+        if (data->translucent) {
+            const helix::ui::SwatchCoverage wound_disc = [=](float x, float y) {
+                return std::clamp(filament_r -
+                                      dist(static_cast<int32_t>(x), static_cast<int32_t>(y)) + 0.5f,
+                                  0.0f, 1.0f);
+            };
+            helix::ui::swatch_paint_check_pixels(
+                buf, disc, wound_disc,
+                helix::ui::swatch_check_cell_px(static_cast<int32_t>(filament_r)),
+                helix::ui::swatch_check_tones());
+        }
     }
 
     // Pass 2: the flange over it. Solid flange is smoked where filament lies
@@ -820,7 +856,8 @@ static void render_spool_pixels(SpoolCanvasData* data) {
     // Max filament is smaller than flange so flanges always show as "taller"
     float fill = LV_CLAMP(0.0f, data->fill_level, 1.0f);
     int32_t max_filament_ry = (int32_t)(flange_ry * 0.85f); // Flanges 15% taller than full filament
-    int32_t filament_ry = hub_ry + (int32_t)((max_filament_ry - hub_ry) * fill);
+    int32_t filament_ry =
+        (int32_t)helix::ui::tray::wound_radius((float)hub_ry, (float)max_filament_ry, fill);
     int32_t filament_rx = (int32_t)(filament_ry * helix::ui::tray::kDepthSkew);
 
     // Colors (from theme tokens)
@@ -831,24 +868,24 @@ static void render_spool_pixels(SpoolCanvasData* data) {
     const lv_color_t filament_color = drawn.color;
     const std::vector<lv_color_t>& band_colors = drawn.bands;
 
-    // Clear canvas
     lv_canvas_fill_bg(data->canvas, lv_color_black(), LV_OPA_TRANSP);
 
     SpoolLayer layer{data->draw_buf};
 
-    // ========================================
     // STEP 1: Draw BACK FLANGE (left side) with gradient + edge highlight
-    // ========================================
     {
         lv_color_t bf_light = ams_draw::lighten_color(back_color, kFlangeLift);
         lv_color_t bf_dark = ams_draw::darken_color(back_color, kFlangeDrop);
-        // Main flange ellipse with gradient
-        draw_gradient_ellipse(&layer, left_x, cy, flange_rx, flange_ry, bf_light, bf_dark);
+        // Rim, then the flange ellipse with gradient inside it
+        const lv_color_t rim = ams_draw::darken_color(back_color, kFlangeRimDrop);
+        draw_gradient_ellipse(&layer, left_x, cy, flange_rx, flange_ry, rim, rim);
+        draw_gradient_ellipse(&layer, left_x, cy, flange_rx - 1, flange_ry - 1, bf_light, bf_dark);
         // Edge highlight on left side (gives 3D thickness illusion)
         // Dramatic gradient: very bright at top, dark at bottom
         lv_color_t edge_light = ams_draw::lighten_color(back_color, 100);
         lv_color_t edge_dark = ams_draw::darken_color(back_color, 40);
-        draw_ellipse_left_edge(&layer, left_x, cy, flange_rx, flange_ry, edge_light, edge_dark, 2);
+        draw_ellipse_left_edge(&layer, left_x, cy, flange_rx - 1, flange_ry - 1, edge_light,
+                               edge_dark, 2);
     }
     // The back flange is vented as the front is, its slots open to the dark behind the spool;
     // the filament drawn next covers them as it covers the flange.
@@ -862,11 +899,9 @@ static void render_spool_pixels(SpoolCanvasData* data) {
                 {left_x - flange_rx, cy - flange_ry, left_x + flange_rx, cy + flange_ry},
                 [&](float) { return behind; });
 
-    // ========================================
     // STEP 2: Draw complete FILAMENT cylinder
     // Back ellipse + rectangle body + front ellipse
     // Gradient: lighter at top (lit), darker at bottom (shadow)
-    // ========================================
     if (fill > kEmptyFill) {
         lv_color_t fil_light = shading.top(filament_color);
         lv_color_t fil_dark = shading.bottom(filament_color);
@@ -910,6 +945,12 @@ static void render_spool_pixels(SpoolCanvasData* data) {
             return std::clamp((1.0f - d) * cap_rx + 0.5f, 0.0f, 1.0f);
         };
         helix::ui::swatch_paint_finish_pixels(data->draw_buf, visible, wound, data->finish);
+        if (data->translucent) {
+            helix::ui::swatch_paint_check_pixels(
+                data->draw_buf, visible, wound,
+                helix::ui::swatch_check_cell_px(fil_bottom - fil_top + 1),
+                helix::ui::swatch_check_tones());
+        }
 
         // 2c: Front face ellipse (will be covered by front flange anyway)
         lv_color_t front_light = ams_draw::lighten_color(filament_color, 70);
@@ -926,19 +967,20 @@ static void render_spool_pixels(SpoolCanvasData* data) {
                            core_dark);
     }
 
-    // ========================================
     // STEP 3: Draw FRONT FLANGE (right side) with gradient + edge highlight
-    // ========================================
     {
         lv_color_t ff_light = ams_draw::lighten_color(front_color, kFlangeLift);
         lv_color_t ff_dark = ams_draw::darken_color(front_color, kFlangeDrop);
-        // Main flange ellipse with gradient
-        draw_gradient_ellipse(&layer, right_x, cy, flange_rx, flange_ry, ff_light, ff_dark);
+        // Rim, then the flange ellipse with gradient inside it
+        const lv_color_t rim = ams_draw::darken_color(front_color, kFlangeRimDrop);
+        draw_gradient_ellipse(&layer, right_x, cy, flange_rx, flange_ry, rim, rim);
+        draw_gradient_ellipse(&layer, right_x, cy, flange_rx - 1, flange_ry - 1, ff_light, ff_dark);
         // Edge highlight on left side (gives 3D thickness illusion)
         // Dramatic gradient: very bright at top, dark at bottom
         lv_color_t edge_light = ams_draw::lighten_color(front_color, 100);
         lv_color_t edge_dark = ams_draw::darken_color(front_color, 40);
-        draw_ellipse_left_edge(&layer, right_x, cy, flange_rx, flange_ry, edge_light, edge_dark, 2);
+        draw_ellipse_left_edge(&layer, right_x, cy, flange_rx - 1, flange_ry - 1, edge_light,
+                               edge_dark, 2);
 
         // Vents: the filament shows through where it is wound that far out,
         // the dark far flange where it is not.
@@ -955,10 +997,8 @@ static void render_spool_pixels(SpoolCanvasData* data) {
                     [&](float face_radius) { return face_radius <= wound_r ? wound : behind; });
     }
 
-    // ========================================
     // STEP 4: Draw CENTER HOLE ellipse (hub)
     // Stronger gradient: dark at top (deep shadow), lighter at bottom (illuminated)
-    // ========================================
     lv_color_t hub_top =
         theme_manager_get_color("spool_hub_top"); // Nearly black at top (deep in shadow)
     lv_color_t hub_bottom =
@@ -975,7 +1015,7 @@ static void render_spool_pixels(SpoolCanvasData* data) {
 
 // Folds the multi-colour list and finish into the render cache key.
 static uint32_t filament_hash(const SpoolCanvasData& d) {
-    uint32_t h = static_cast<uint32_t>(d.finish) * 0x01000193u;
+    uint32_t h = (static_cast<uint32_t>(d.finish) ^ (d.translucent ? 0x80u : 0u)) * 0x01000193u;
     for (lv_color_t c : d.colors)
         h = (h ^ color_to_rgb24(c)) * 0x01000193u;
     return h;
@@ -1181,12 +1221,13 @@ void ui_spool_canvas_set_color(lv_obj_t* canvas, lv_color_t color) {
     // + lookup on the common scroll-recycle-same-color path).
     if (data->has_rendered && data->color.red == color.red && data->color.green == color.green &&
         data->color.blue == color.blue && data->colors.empty() &&
-        data->finish == helix::ui::SwatchFinish::Plain) {
+        data->finish == helix::ui::SwatchFinish::Plain && !data->translucent) {
         return;
     }
     data->color = color;
     data->colors.clear();
     data->finish = helix::ui::SwatchFinish::Plain;
+    data->translucent = false;
     redraw_spool(data);
 }
 
@@ -1225,7 +1266,7 @@ void ui_spool_canvas_redraw(lv_obj_t* canvas) {
 namespace helix::ui {
 
 void spool_canvas_set_filament(lv_obj_t* canvas, uint32_t rgb, const std::string& multi_color_hexes,
-                               SwatchFinish finish) {
+                               SwatchFinish finish, bool translucent) {
     auto* data = spool_canvas_data(canvas);
     if (!data)
         return;
@@ -1235,6 +1276,7 @@ void spool_canvas_set_filament(lv_obj_t* canvas, uint32_t rgb, const std::string
     data->color = lv_color_hex(rgb);
     data->colors = std::move(colors);
     data->finish = finish;
+    data->translucent = translucent;
     redraw_spool(data);
 }
 
@@ -1253,7 +1295,7 @@ SpoolView spool_canvas_get_view(lv_obj_t* canvas) {
 
 void spool_canvas_set_filament(lv_obj_t* canvas, const SlotInfo& slot) {
     spool_canvas_set_filament(canvas, slot.color_rgb, slot.multi_color_hexes,
-                              swatch_finish_of(slot));
+                              swatch_finish_of(slot), slot.translucent);
 }
 
 } // namespace helix::ui
@@ -1271,6 +1313,7 @@ lv_color_t ui_spool_canvas_get_color(lv_obj_t* canvas) {
 void ui_spool_canvas_invalidate_cache(void) {
     s_cache_list.clear();
     s_cache_index.clear();
+    s_cache_bytes = 0;
     clear_glow_cache();
     s_registry.for_each([](lv_obj_t* /*canvas*/, SpoolCanvasData* data) {
         if (data) {
@@ -1280,9 +1323,7 @@ void ui_spool_canvas_invalidate_cache(void) {
     spdlog::debug("[SpoolCanvas] Render cache invalidated");
 }
 
-// ----------------------------------------------------------------------------
 // Glow layer
-// ----------------------------------------------------------------------------
 // A glow is one image per (shape, accent, simple), shared by every layer that
 // shows it: the cache and the layers hold references, so a buffer lives
 // exactly as long as something needs it. Glows keep their own small LRU so
@@ -1369,6 +1410,43 @@ static std::vector<uint8_t> silhouette_mask(SpoolCanvasData* spool, int32_t size
             mask[(y + m) * dim + x + m] = row[x].alpha;
     }
     return mask;
+}
+
+int32_t helix::ui::spool_canvas_silhouette_edge(lv_obj_t* canvas, SilhouetteSide side, int32_t from,
+                                                int32_t to) {
+    SpoolCanvasData* spool = spool_canvas_data(canvas);
+    if (!spool || !spool->draw_buf || !spool->has_rendered)
+        return -1;
+    const lv_image_header_t& h = spool->draw_buf->header;
+    const int32_t w = std::min<int32_t>(h.w, spool->size);
+    const int32_t ht = std::min<int32_t>(h.h, spool->size);
+    const auto alpha = [&](int32_t x, int32_t y) {
+        return reinterpret_cast<const lv_color32_t*>(spool->draw_buf->data + y * h.stride)[x].alpha;
+    };
+    constexpr uint8_t kHalf = 128;
+    int32_t best = -1;
+    if (side == SilhouetteSide::Left) {
+        for (int32_t y = std::max<int32_t>(0, from); y <= std::min(to, ht - 1); ++y)
+            for (int32_t x = 0; x < w && (best < 0 || x < best); ++x)
+                if (alpha(x, y) >= kHalf) {
+                    best = x;
+                    break;
+                }
+        return best;
+    }
+    const bool top = side == SilhouetteSide::Top;
+    for (int32_t x = std::max<int32_t>(0, from); x <= std::min(to, w - 1); ++x) {
+        for (int32_t k = 0; k < ht; ++k) {
+            const int32_t y = top ? k : ht - 1 - k;
+            if (best >= 0 && (top ? y >= best : y <= best))
+                break;
+            if (alpha(x, y) >= kHalf) {
+                best = y;
+                break;
+            }
+        }
+    }
+    return best;
 }
 
 // Show the glow for the layer's bound shape. A 3D spool that has not rendered
@@ -1469,6 +1547,18 @@ void spool_glow_clear(lv_obj_t* glow) {
     it->second.lit = false;
     it->second.spool = nullptr;
     set_glow_image(glow, it->second, nullptr, 0);
+}
+
+void spool_glow_show(lv_obj_t* glow, lv_obj_t* spool_canvas, int32_t size, bool on,
+                     lv_color_t color) {
+    if (!glow)
+        return;
+    if (on)
+        spool_glow_paint(glow, spool_canvas, size, color);
+    else
+        spool_glow_clear(glow);
+    lv_obj_set_hidden(glow, !on); // DECLARATIVE_OK: a glow layer created in C++
+    refresh_overhang_chain(glow);
 }
 
 } // namespace helix::ui

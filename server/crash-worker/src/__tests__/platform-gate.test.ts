@@ -3,7 +3,7 @@
 // build out of the issue tracker (see issue #1410).
 //
 // A HelixScreen build reports whatever UpdateChecker::get_platform_key() compiles
-// in, plus platform keys retired by the MIPS unification that deployed binaries
+// in, plus platform keys retired by the MIPS and armv7 unifications that deployed binaries
 // keep sending until the fleet turns over. A report naming anything else came
 // from a modified binary, whose addresses resolve against no symbol file we
 // publish — so the issue it files is unactionable no matter how complete it looks.
@@ -19,8 +19,9 @@ import { isKnownPlatform } from "../index";
 const RELEASE_PLATFORMS = [
   "ad5m",
   "android",
-  "cc1",
+  "armv7",
   "esp32",
+  "ios",
   "k2",
   "mips",
   "pi",
@@ -32,8 +33,9 @@ const RELEASE_PLATFORMS = [
 
 /** Keys no current build returns but deployed binaries still report. */
 const RETIRED_PLATFORMS = [
-  "k1", // k1-series and k1-dynamic pre-unification builds; now "mips"
+  "k1", // pre-unification K1 series builds; now "mips"
   "ad5x", // pre-unification AD5X builds; now "mips"
+  "cc1", // pre-unification Centauri Carbon builds; now "armv7"
 ];
 
 describe("isKnownPlatform", () => {
@@ -45,7 +47,7 @@ describe("isKnownPlatform", () => {
 
   it("accepts retired keys while pre-unification binaries remain deployed", () => {
     // Refusing these would silently drop every crash report from the
-    // pre-unification k1/ad5x fleet.
+    // pre-unification k1/ad5x/cc1 fleet.
     for (const p of RETIRED_PLATFORMS) {
       expect(isKnownPlatform(p), `${p} should still be accepted`).toBe(true);
     }
@@ -63,7 +65,7 @@ describe("isKnownPlatform", () => {
     expect(isKnownPlatform("linux")).toBe(false);
     expect(isKnownPlatform("raspberry-pi")).toBe(false);
     // A build target name is not a platform key.
-    expect(isKnownPlatform("k1-dynamic")).toBe(false);
+    expect(isKnownPlatform("mips-docker")).toBe(false);
     expect(isKnownPlatform("k1c")).toBe(false);
   });
 

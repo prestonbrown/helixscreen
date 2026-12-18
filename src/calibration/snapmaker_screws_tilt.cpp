@@ -3,7 +3,9 @@
 
 #include "snapmaker_screws_tilt.h"
 
+#include "core/text_io.h"
 #include "i_moonraker_client.h"
+#include "json_utils.h"
 #include "moonraker_advanced_api.h"
 #include "snapmaker_exceptions.h"
 #include "spdlog/spdlog.h"
@@ -66,14 +68,22 @@ AutoScrewsTiltResults parse_auto_screws_tilt(const nlohmann::json& status,
 
         // Coordinates and display names come from the configfile section.
         if (config_section.is_object()) {
-            const auto coords = config_section.find("screw" + std::to_string(i));
-            if (coords != config_section.end() && coords->is_string()) {
-                std::sscanf(coords->get_ref<const std::string&>().c_str(), "%f,%f", &screw.x_pos,
-                            &screw.y_pos);
+            if (const auto coords = helix::json_util::read_field<std::string>(
+                    config_section, ("screw" + std::to_string(i)).c_str())) {
+                // "x,y": a readable x is kept even when y is missing or malformed.
+                std::string_view rest = *coords;
+                if (const auto x = helix::text_io::scan_number<float>(rest)) {
+                    screw.x_pos = *x;
+                    if (helix::text_io::consume_literal(rest, ",")) {
+                        if (const auto y = helix::text_io::scan_number<float>(rest)) {
+                            screw.y_pos = *y;
+                        }
+                    }
+                }
             }
-            const auto name = config_section.find("screw" + std::to_string(i) + "_name");
-            if (name != config_section.end() && name->is_string()) {
-                screw.screw_name = name->get_ref<const std::string&>();
+            if (const auto name = helix::json_util::read_field<std::string>(
+                    config_section, "screw" + std::to_string(i) + "_name")) {
+                screw.screw_name = *name;
             }
         }
 
@@ -114,15 +124,15 @@ std::optional<int> main_state_from_status(const nlohmann::json& status) {
     if (!status.is_object()) {
         return std::nullopt;
     }
-    const auto manager = status.find("machine_state_manager");
-    if (manager == status.end() || !manager->is_object()) {
+    auto* manager = helix::json_util::find_object(status, "machine_state_manager");
+    if (manager == nullptr) {
         return std::nullopt;
     }
-    const auto state = manager->find("main_state");
-    if (state == manager->end() || !state->is_number()) {
+    const auto state = helix::json_util::read_field<int>(*manager, "main_state");
+    if (!state) {
         return std::nullopt;
     }
-    return state->get<int>();
+    return *state;
 }
 
 namespace {
@@ -133,12 +143,12 @@ const nlohmann::json* query_status(const nlohmann::json& response) {
     if (!response.is_object()) {
         return nullptr;
     }
-    const auto result = response.find("result");
-    if (result == response.end() || !result->is_object()) {
+    auto* result = helix::json_util::find_object(response, "result");
+    if (result == nullptr) {
         return nullptr;
     }
-    const auto status = result->find("status");
-    if (status == result->end() || !status->is_object()) {
+    auto* status = helix::json_util::find_object(*result, "status");
+    if (status == nullptr) {
         return nullptr;
     }
     return &*status;
@@ -155,8 +165,8 @@ AutoScrewsTiltResults results_from_query(const nlohmann::json& response) {
     const nlohmann::json* status = query_status(response);
     const nlohmann::json* module_status = nullptr;
     if (status) {
-        const auto module = status->find(kModuleName);
-        if (module != status->end() && module->is_object()) {
+        auto* module = helix::json_util::find_object(*status, kModuleName);
+        if (module != nullptr) {
             module_status = &*module;
         }
     }
@@ -167,12 +177,12 @@ AutoScrewsTiltResults results_from_query(const nlohmann::json& response) {
     }
 
     nlohmann::json config_section = nlohmann::json::object();
-    const auto configfile = status->find("configfile");
-    if (configfile != status->end() && configfile->is_object()) {
-        const auto settings = configfile->find("settings");
-        if (settings != configfile->end() && settings->is_object()) {
-            const auto section = settings->find(kModuleName);
-            if (section != settings->end() && section->is_object()) {
+    auto* configfile = helix::json_util::find_object(*status, "configfile");
+    if (configfile != nullptr) {
+        auto* settings = helix::json_util::find_object(*configfile, "settings");
+        if (settings != nullptr) {
+            auto* section = helix::json_util::find_object(*settings, kModuleName);
+            if (section != nullptr) {
                 config_section = *section;
             }
         }
@@ -181,8 +191,8 @@ AutoScrewsTiltResults results_from_query(const nlohmann::json& response) {
 }
 
 void request_exit(IMoonrakerClient& client) {
-    json params = {
-        {"objects", json::object({{"machine_state_manager", json::array({"main_state"})}})}};
+    json params = {{"objects", json::object({{"machine_state_manager",
+                                              helix::json_util::string_array({"main_state"})}})}};
     client.send_jsonrpc("printer.objects.query", params, [&client](const json& response) {
         const json* status = query_status(response);
         const std::optional<int> state = status ? main_state_from_status(*status) : std::nullopt;
@@ -209,8 +219,10 @@ void reconcile_on_connect(IMoonrakerClient& client, const nlohmann::json& initia
     }
     // probe_step is not part of the discovery subscription, so read it (and a
     // fresh main_state) now, once, at connect time.
-    json params = {{"objects", json::object({{"machine_state_manager", json::array({"main_state"})},
-                                             {kModuleName, json::array({"probe_step"})}})}};
+    json params = {
+        {"objects",
+         json::object({{"machine_state_manager", helix::json_util::string_array({"main_state"})},
+                       {kModuleName, helix::json_util::string_array({"probe_step"})}})}};
     client.send_jsonrpc("printer.objects.query", params, [&client](const json& response) {
         const json* status = query_status(response);
         if (!status) {
@@ -219,11 +231,11 @@ void reconcile_on_connect(IMoonrakerClient& client, const nlohmann::json& initia
         const std::optional<int> state = main_state_from_status(*status);
 
         std::string probe_step;
-        const auto module = status->find(kModuleName);
-        if (module != status->end() && module->is_object()) {
-            const auto step = module->find("probe_step");
-            if (step != module->end() && step->is_string()) {
-                probe_step = step->get_ref<const std::string&>();
+        auto* module = helix::json_util::find_object(*status, kModuleName);
+        if (module != nullptr) {
+            if (const auto step =
+                    helix::json_util::read_field<std::string>(*module, "probe_step")) {
+                probe_step = *step;
             }
         }
 
@@ -344,7 +356,8 @@ class AutoScrewsTiltCollector : public std::enable_shared_from_this<AutoScrewsTi
     void collect_results() {
         auto self = shared_from_this();
         json params = {{"objects", json::object({{kModuleName, nullptr},
-                                                 {"configfile", json::array({"settings"})}})}};
+                                                 {"configfile",
+                                                  helix::json_util::string_array({"settings"})}})}};
         client_.send_jsonrpc(
             "printer.objects.query", params,
             [self](const json& response) {

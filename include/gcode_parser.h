@@ -12,6 +12,8 @@
 
 #pragma once
 
+#include "core/text_io.h"
+
 #include <spdlog/spdlog.h>
 
 #include <array>
@@ -220,6 +222,12 @@ constexpr bool is_auxiliary_geometry(FeatureType t) {
     return t == FeatureType::Custom || t == FeatureType::WipeTower;
 }
 
+/// Outer walls, overhangs included: the perimeter that forms the part's skin. One
+/// rule for the 2D and GLES rim lights and the 2D crease shading.
+constexpr bool is_outer_wall(FeatureType t) {
+    return t == FeatureType::OuterWall || t == FeatureType::OverhangWall;
+}
+
 /**
  * @brief Is this feature type visible on the outside of the print?
  *
@@ -229,8 +237,7 @@ constexpr bool is_auxiliary_geometry(FeatureType t) {
  * names features keeps every extrusion rather than losing the whole mesh.
  */
 constexpr bool is_exterior_feature(FeatureType t) {
-    return t == FeatureType::OuterWall || t == FeatureType::OverhangWall ||
-           t == FeatureType::TopSurface || t == FeatureType::BottomSurface ||
+    return is_outer_wall(t) || t == FeatureType::TopSurface || t == FeatureType::BottomSurface ||
            t == FeatureType::Bridge || t == FeatureType::Skirt || t == FeatureType::Brim ||
            t == FeatureType::Support;
 }
@@ -319,6 +326,18 @@ struct GCodeObject {
     bool is_excluded{false};        ///< User exclusion state (local UI state)
 };
 
+/// Largest gap allowed between a linearized G2/G3 arc and its chords, in mm,
+/// per consumer of the parse. Every chord is a 40-byte segment held for the
+/// file's life, and arc-fitted slicer output is mostly chords.
+///
+/// The 2D preview draws at a few px/mm, where 0.05 mm stays under a pixel; an
+/// 11 MB arc-fitted file parses to 22% fewer segments than at 0.02.
+inline constexpr float kArcChordTolerance2DMm = 0.05f;
+/// The 3D builder merges near-collinear chords, and merges coarse ones less:
+/// at 0.05 mm an arc-heavy file's N8 mesh grows by up to a quarter, so 3D
+/// keeps the finer chords.
+inline constexpr float kArcChordTolerance3DMm = 0.02f;
+
 /**
  * @brief Parsed G-code file with layer-indexed toolpath data
  *
@@ -358,6 +377,8 @@ struct ParsedGCodeFile {
     float filament_diameter_mm{1.75f};          ///< Filament diameter (default: 1.75mm)
     float layer_height_mm{0.2f};                ///< Layer height (default: 0.2mm)
     float first_layer_height_mm{0.0f};          ///< First layer height (0 = use layer_height)
+    /// The chord tolerance G2/G3 arcs were split at (kArcChordTolerance*Mm).
+    float arc_chord_tolerance_mm{kArcChordTolerance3DMm};
 
     // Multi-color support
     std::vector<std::string> tool_color_palette; ///< Hex colors per tool (e.g., ["#ED1C24", ...])
@@ -445,11 +466,6 @@ struct ParsedGCodeFile {
     }
 };
 
-/// Value of KEY=value in one G-code command line. A quoted value ('a b' or
-/// "a b") comes back without its quotes, the way Klipper's parameter parser
-/// reads it. nullopt when the key is absent or has no value.
-std::optional<std::string> gcode_param_value(std::string_view line, std::string_view key);
-
 /// One EXCLUDE_OBJECT_DEFINE line as Klipper reads it (comment ignored);
 /// nullopt for any other line or a DEFINE without NAME.
 std::optional<GCodeObject> parse_exclude_object_define(std::string_view line);
@@ -476,9 +492,77 @@ std::vector<GCodeObject> collect_exclude_object_defines(std::string_view content
  * The parser maintains state across parse_line() calls and accumulates
  * data. Call finalize() once when complete to get the final result.
  */
+/// Z change that counts as a new layer in a file without layer markers.
+constexpr float kLayerZEpsilon = 0.001f;
+
+/**
+ * @brief Does a move carrying Z at `move_z` begin a new layer?
+ *
+ * The streaming layer index's rule. GCodeParser shares the marker half, so the
+ * two split a marked file at the same lines; without markers the parser starts
+ * a layer on any Z change instead. With ;LAYER_CHANGE markers, the first Z-carrying move
+ * after a marker starts the layer whatever its Z change: a spiral-vase wall
+ * climbs a layer height over a whole revolution, a fraction of a micron a
+ * move, and a slicer's layer-change move may repeat the current Z. Without
+ * markers, a climb past kLayerZEpsilon above the current layer's Z does; a
+ * lower Z is a hop returning.
+ *
+ * @param layer_z  Z of the layer in progress (-infinity before the first)
+ */
+constexpr bool z_move_starts_layer(bool use_markers, bool marker_pending, float move_z,
+                                   float layer_z) {
+    return use_markers ? marker_pending : move_z > layer_z + kLayerZEpsilon;
+}
+
+/**
+ * @brief The Z a slicer names for a layer on the comment after ;LAYER_CHANGE.
+ *
+ * ";Z:0.4" (OrcaSlicer, PrusaSlicer), leading whitespace allowed either side of
+ * the ';'. nullopt for any other line. Shared by GCodeParser and the streaming
+ * layer index.
+ */
+inline std::optional<float> layer_z_comment(std::string_view line) {
+    size_t i = 0;
+    while (i < line.size() && (line[i] == ' ' || line[i] == '\t')) {
+        ++i;
+    }
+    if (i >= line.size() || line[i] != ';') {
+        return std::nullopt;
+    }
+    ++i;
+    while (i < line.size() && (line[i] == ' ' || line[i] == '\t')) {
+        ++i;
+    }
+    if (line.size() - i < 3 || line[i] != 'Z' || line[i + 1] != ':') {
+        return std::nullopt;
+    }
+    const auto z = helix::text_io::parse_leading<float>(line.substr(i + 2));
+    if (!z || *z < 0.0f) {
+        return std::nullopt;
+    }
+    return z;
+}
+
+/**
+ * @brief The Z a marked layer sits at, from the slicer's ;Z: and the move that
+ *        starts the layer.
+ *
+ * The named Z when it is above the move: a spiral vase's first move after a
+ * marker sits a whole layer below the Z the slicer names, and climbs to it.
+ * Otherwise the move's own Z: a lift on layer change or a z_offset puts the
+ * move at or above the named Z, and the layer's segments are drawn there.
+ * Shared by GCodeParser and the streaming layer index, so the two place a
+ * layer at the same height.
+ */
+inline float marked_layer_z(std::optional<float> named_z, float move_z) {
+    return (named_z && *named_z > move_z) ? *named_z : move_z;
+}
+
 class GCodeParser {
   public:
-    GCodeParser();
+    /// @param arc_chord_tolerance_mm How closely G2/G3 chords follow the arc:
+    ///        kArcChordTolerance2DMm for a parse only the 2D preview draws.
+    explicit GCodeParser(float arc_chord_tolerance_mm = kArcChordTolerance3DMm);
     ~GCodeParser() = default;
 
     /**
@@ -728,6 +812,10 @@ class GCodeParser {
      */
     void parse_type_marker(const std::string& comment);
 
+    /// Parse a `;WIDTH:<mm>` comment (OrcaSlicer, PrusaSlicer): the bead
+    /// width the slicer laid the following moves at, until the next one.
+    void parse_width_marker(const std::string& comment);
+
     /**
      * @brief Extract parameter value from G-code line
      * @param line G-code line
@@ -790,6 +878,7 @@ class GCodeParser {
     static std::string_view trim_line(std::string_view line);
 
     // Parser state
+    float arc_chord_tolerance_mm_; ///< See kArcChordTolerance2DMm / kArcChordTolerance3DMm
     glm::vec3 current_position_{0.0f, 0.0f, 0.0f}; ///< Current XYZ position
     float current_e_{0.0f};                        ///< Current E (extruder) position
     std::string current_object_;       ///< Current object name (from EXCLUDE_OBJECT_START)
@@ -813,7 +902,8 @@ class GCodeParser {
     std::set<int> tools_used_;                    ///< Tool indices seen via T-commands
     bool in_wipe_tower_{false};                   ///< True when inside wipe tower section
     FeatureType current_feature_type_{FeatureType::Unknown}; ///< Active ;TYPE: section
-    size_t drawable_segments_{0}; ///< Running count of non-auxiliary segments added
+    float declared_width_mm_{0.0f}; ///< Active ;WIDTH: value, 0 = none declared
+    size_t drawable_segments_{0};   ///< Running count of non-auxiliary segments added
 
     // Accumulated data
     std::vector<Layer> layers_;                  ///< All parsed layers
@@ -835,18 +925,17 @@ class GCodeParser {
     float metadata_first_layer_height_{0.0f}; ///< First layer height (0 = use layer_height)
 
     // Progress tracking
-    size_t lines_parsed_{0};           ///< Line counter
-    bool use_layer_markers_{false};    ///< True if ;LAYER_CHANGE markers found
-    bool pending_layer_marker_{false}; ///< Layer change marker seen, layer not yet started
+    size_t lines_parsed_{0};               ///< Line counter
+    bool use_layer_markers_{false};        ///< True if ;LAYER_CHANGE markers found
+    bool pending_layer_marker_{false};     ///< Layer change marker seen, layer not yet started
+    std::optional<float> pending_layer_z_; ///< ;Z: the slicer gave the pending layer
 
     // Warning counters (logged as summary in finalize() instead of per-segment)
     size_t out_of_range_width_count_{
         0}; ///< Count of segments with calculated width outside 0.1-2.0mm
 };
 
-// ============================================================================
 // Thumbnail Extraction (Standalone Functions)
-// ============================================================================
 
 /**
  * @brief Thumbnail extracted from G-code file header
@@ -997,17 +1086,18 @@ std::set<int> scan_tools_used_from_content(const std::string& content,
  *
  * The single T-parse shared by every scan in the tree: the full parser, the
  * streaming layer index, the tools-used scans and the tool remapper. Strip a
- * trailing `;` comment, trim surrounding whitespace, then require `T` followed
- * by one or more digits, optionally followed by whitespace-separated Klipper
- * macro parameters (`KEY=VALUE`, KEY of letters, digits and `_`, VALUE
- * non-empty). `  T2 ; change` and `T0 PURGE_LENGTH=121.4 NEW_EXTRUDER_TEMP=222`
- * are tool changes; `T0 X1`, `T0X1`, `TURN_OFF_HEATERS` and a `Tn` inside a
- * comment are not. Scans disagreeing
+ * trailing `;` comment, trim surrounding whitespace, skip an optional `N<digits>`
+ * line number, then require `T` or `t`, one or more digits, and the end,
+ * whitespace or a letter: what Klipper's parser (klippy/gcode.py) runs as Tn.
+ * `  T2 ; change`, `t1`, `T1 X1`, `T0X1`, `N10 T1` and
+ * `T0 PURGE_LENGTH=121.4 NEW_EXTRUDER_TEMP=222` are tool changes; `T0.5`,
+ * `TURN_OFF_HEATERS` and a `Tn` inside a comment are not. The plugin's
+ * helix_gcode_reader agrees (tests/fixtures/fit_check/cases.json `scans`). Scans disagreeing
  * about what a tool change is put the streamed and full-load previews on
  * different tool sets, and leave a remapped file on the original tool.
  *
  * Callers on a hot per-line path should pre-filter (first non-blank character
- * is `T`) before calling: this scans for `;` across the whole line.
+ * is `T`, `t`, `N` or `n`) before calling: this scans for `;` across the whole line.
  *
  * @param raw One raw G-code line, with or without a trailing `\r`.
  * @param digits When non-null and @p raw is a tool change, receives the
@@ -1017,21 +1107,17 @@ std::set<int> scan_tools_used_from_content(const std::string& content,
  */
 int tool_index_for_line(const std::string& raw, std::pair<size_t, size_t>* digits = nullptr);
 
-/// Largest gap allowed between a linearized G2/G3 arc and its chords, in mm.
-/// Below a pixel at any zoom the viewers reach, so the chords draw as the arc.
-inline constexpr float kArcChordToleranceMm = 0.02f;
-
 /// Most chords one arc is split into, whatever its size.
 inline constexpr int kMaxArcSegments = 128;
 
 /**
  * @brief How many chords an arc of @p radius_mm sweeping @p sweep_rad needs.
  *
- * The fewest whose deviation from the arc stays within kArcChordToleranceMm,
+ * The fewest whose deviation from the arc stays within @p tolerance_mm,
  * clamped to [1, kMaxArcSegments]. A sliced fillet a fraction of a millimetre
- * across needs two or three; an arc no larger than the tolerance needs one.
+ * across needs two or three; an arc no wider than the tolerance needs one.
  */
-int arc_segment_count(float radius_mm, float sweep_rad);
+int arc_segment_count(float radius_mm, float sweep_rad, float tolerance_mm);
 
 /**
  * @brief Streaming, memory-safe variant of scan_tools_used_from_content() that

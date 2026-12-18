@@ -43,7 +43,7 @@ How HelixScreen finds and maps chamber heaters and sensors, including the add-on
 
 ### Hardware tracking
 
-`hardware` holds what the wizard and Hardware Health remember: `optional` (optional hardware found), `expected` (hardware expected for this printer type) and `last_snapshot` (the last hardware state, used to notice changes). HelixScreen manages these. Do not edit them; use **Settings > Devices > Hardware Health**.
+`hardware` holds the hardware inventory, `inventory`: each piece of hardware HelixScreen has seen on this printer and its state (`new`, `seen`, `acknowledged`, `ignored` or `not_a_tool`). HelixScreen manages it. Do not edit it; use **Settings > Devices > Hardware Health**.
 
 ---
 
@@ -80,6 +80,15 @@ The ring labels on the jog pad show whatever distances you set.
 |-----|---------|--------|--------------|
 | `z_offset.step_index` | `2` | `0` 0.05 mm, `1` 0.025 mm, `2` 0.01 mm, `3` 0.005 mm | The step size of the Z-offset nudge buttons on the Print Tune overlay, remembered between prints. Choosing a size on the overlay writes it. |
 | `z_offset.save_mode` | `0` | `0` Auto, `1` Show, `2` Hide | Whether HelixScreen offers to save Z-offset changes to the printer config. Hide removes every Save Z-Offset button (header, Controls, Home widget) and the save step of Z-offset calibration. Baby-stepping still works for the session. Auto hides them on printers where each tool keeps its own Z offset (tool changers) and shows them elsewhere. **Settings > Printing > Motion > Save Z-Offset Buttons**. |
+| `material_z_offset.enabled` | `false` | `true`, `false` | Keep a separate Z offset for each material, applied by the print-start macro, and make Save write only the print's material. The values themselves live on the printer, not here. **Settings > Printing > Z Offset by Material**; see [Z Offset by Material](../guide/z-offset-by-material.md). |
+
+---
+
+## Toolhead
+
+| Key | Default | Values | What it does |
+|-----|---------|--------|--------------|
+| `nozzle.max_flow_<N>` | absent | `0.5` to `100` (mm³/s) | The most hotend `<N>` melts of any material, counting from 0. Pressure advance tuning never asks a material for more than this. A missing key or `0` means no cap. **Settings > Printing > Toolhead > Max flow**. |
 
 ---
 
@@ -133,6 +142,7 @@ The `standard_macros` section is **per screen**. It chooses what the four quick-
 | `quick_button_1` | `"clean_nozzle"` | What button 1 does. |
 | `quick_button_2` | `"bed_level"` | What button 2 does. |
 | `quick_button_3`, `quick_button_4` | `""` | Buttons 3 and 4, empty by default. |
+| `nozzle_offset_cal` | `""` | The macro the **Nozzle Offset** button on the Controls panel runs. The screen offers this setting only on printers with more than one tool. Empty hides the button. There is no detection. **Settings > Printing > Nozzle offset calibration**. |
 | `load_filament`, `unload_filament`, `purge`, `pause`, `resume`, `cancel`, `bed_mesh`, `bed_level`, `screws_tilt`, `clean_nozzle`, `heat_soak`, `park_toolhead` | `""` | The macro run for each standard action. Empty means detect it from your Klipper config. A macro name pins that action to your macro. |
 
 A quick button takes any of the standard action names above, `"builtin:light"` (turns the button into a light switch, hidden while no light can be controlled), or `""` (hides the button). A key that is **absent** is different from `""`: while a light is controllable and no button is set to `"builtin:light"`, the first button whose key is absent and that would otherwise be empty becomes the light switch. A button set to `""` is never filled that way.

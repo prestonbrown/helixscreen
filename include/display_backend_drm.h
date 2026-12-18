@@ -11,10 +11,16 @@
 #ifdef HELIX_DISPLAY_DRM
 
 #include "display_backend.h"
+#include "input_wake_source_list.h"
 #include "pointer_frame_hook.h"
 #include "touch_calibration_wrapper.h"
+#include "vt_switch_controller.h"
+#include "vt_terminal.h"
 
+#include <chrono>
+#include <memory>
 #include <string>
+#include <vector>
 
 /**
  * @brief Linux DRM/KMS display backend for modern embedded systems
@@ -29,12 +35,12 @@
  * - Modern display pipeline
  *
  * Features:
- * - Direct DRM/KMS access via /dev/dri/card0
+ * - Direct DRM/KMS access to a /dev/dri/card* device
  * - Touch input via libinput (preferred) or evdev
  * - Automatic display mode detection
  *
  * Requirements:
- * - /dev/dri/card0 must exist and be accessible
+ * - A /dev/dri/card* device must exist and be accessible
  * - User must be in 'video' and 'input' groups
  * - libdrm and libinput libraries
  *
@@ -57,7 +63,8 @@ class DisplayBackendDRM : public DisplayBackend {
      * @brief Construct DRM backend with default settings
      *
      * Defaults:
-     * - DRM device: /dev/dri/card0
+     * - DRM device: HELIX_DRM_DEVICE, else /display/drm_device, else the first
+     *   /dev/dri/card* with dumb buffers and a connected display
      * - Connector: auto-detect first connected
      */
     DisplayBackendDRM();
@@ -84,12 +91,20 @@ class DisplayBackendDRM : public DisplayBackend {
     bool has_hardware_keyboard() const override {
         return keyboard_ != nullptr;
     }
+    /// The evdev devices this backend opened, with their fds. A device libinput
+    /// opened keeps its read timer: its fd is libinput's own.
+    std::vector<helix::InputWakeSource> input_wake_sources() const override {
+        return input_wake_sources_.sources();
+    }
+    void add_input_wake_source(lv_indev_t* indev, int fd) override {
+        input_wake_sources_.add(indev, fd);
+    }
 
     // Display rotation via DRM plane property
     void set_display_rotation(lv_display_t* disp, lv_display_rotation_t rot, int phys_w,
                               int phys_h) override;
 
-    /// Check whether DRM can rotate efficiently using EGL or the KMS plane
+    /// True when EGL or a KMS plane can rotate @p rot without a CPU pass
     bool supports_hardware_rotation(lv_display_rotation_t rot) const override;
 
     /**
@@ -147,6 +162,13 @@ class DisplayBackendDRM : public DisplayBackend {
     /// The EGL driver uploads the whole buffer on the next frame; dumb buffers need nothing
     void request_full_upload() override;
 
+    // VT switching (#955): dumb-buffer path only
+    void enable_vt_switching(void (*wake)() noexcept) override;
+    helix::VtTransition service_vt_switch() override;
+    bool owns_screen() const override {
+        return !vt_switch_ || vt_switch_->owns_display();
+    }
+
     // Touch calibration
     bool set_calibration(const helix::TouchCalibration& cal) override;
     helix::TouchCalibration get_calibration() const override {
@@ -181,6 +203,7 @@ class DisplayBackendDRM : public DisplayBackend {
     lv_indev_t* mouse_ = nullptr;
     lv_indev_t* keyboard_ = nullptr;
     int tty_fd_ = -1;        ///< TTY fd for KD_GRAPHICS console suppression
+    int startup_vt_ = 0;     ///< The VT on screen at create_display(); 0 when none
     bool using_egl_ = false; ///< Track if GPU-accelerated path is active
     helix::TouchCalibration calibration_;
     helix::CalibrationContext calibration_context_;
@@ -189,7 +212,7 @@ class DisplayBackendDRM : public DisplayBackend {
     /// calibration updates never re-probe the indev's user_data (which can be
     /// stale/corrupted — bundle LG9X482B) to decide whether to install.
     bool calibration_wrapper_installed_ = false;
-    /// pointer_ was created by lv_evdev_create, so the lv_evdev_* setters may be
+    /// pointer_ was opened by LVGL's evdev driver, so the lv_evdev_* setters may be
     /// called on it. Auto-discovery falls back to libinput when evdev cannot open
     /// the device, and lv_evdev_set_calibration() on a libinput indev would
     /// reinterpret that driver's private data as an lv_evdev_t and write through
@@ -214,6 +237,9 @@ class DisplayBackendDRM : public DisplayBackend {
     std::string pointer_path_;
     std::string mouse_path_;
 
+    /// Every evdev device this backend opened, for input_wake_sources().
+    helix::InputWakeSourceList input_wake_sources_;
+
     /// Opens the touch pointer and the mouse on whichever path finds them. Only
     /// create_input_pointer() calls it, so every device it opens gets the hook.
     void open_pointer_devices();
@@ -225,15 +251,54 @@ class DisplayBackendDRM : public DisplayBackend {
     void open_mouse_device();
     /// Installs the calibration wrapper and the pointer frame hook on whichever
     /// devices lack them, and returns pointer_. Every path that opens a device
-    /// ends here.
-    lv_indev_t* hook_pointer_devices();
+    /// ends here; a reopen keeps the calibration the dropped device had live.
+    lv_indev_t* hook_pointer_devices(bool reopening);
     /// Auto-fire the first-run wizard (resistive controllers, broken ABS ranges)
     bool needs_calibration_ = false;
     /// Offer the manual Settings entry point (any real touch panel)
     bool supports_calibration_ = false;
+    /// The mode's size: the unit a digitizer's declared range is compared against.
     int screen_width_ = 0;
     int screen_height_ = 0;
+    /// The display LVGL lays out on, unrotated: the mode divided by the render scale.
+    /// lv_evdev scales touch into it, so the calibration wrapper works in it.
+    int panel_width_ = 0;
+    int panel_height_ = 0;
     bool size_was_explicit_ = false;
+    /// Shrinks the display to the mode divided by requested_render_scale().
+    void apply_render_scale();
+
+    /// Stops drawing and input for a VT switch, after the last frame has landed.
+    void suspend_for_vt_switch();
+    /// Sets the mode again, repaints everything and restarts input after a VT switch.
+    void resume_after_vt_switch();
+    bool drop_drm_master();
+    bool set_drm_master();
+
+    /// A device and its driver's own read callback, noted before any wrapper goes
+    /// on. Reading through it consumes the driver's queued events without waking
+    /// the display or reaching a widget.
+    struct DriverRead {
+        lv_indev_t* indev = nullptr;
+        lv_indev_read_cb_t read = nullptr;
+    };
+    DriverRead pointer_read_;
+    DriverRead mouse_read_;
+    DriverRead keyboard_read_;
+    static void note_driver_read(DriverRead& slot, lv_indev_t* indev);
+    /// Discards what a device queued while another VT had the screen.
+    static void drain_driver_read(const DriverRead& slot, const lv_indev_t* current);
+    lv_indev_t* open_keyboard_device();
+
+    /// Input devices suspend_for_vt_switch() turned off, to turn back on.
+    std::vector<lv_indev_t*> vt_disabled_indevs_;
+    /// Logs the first frame sent to the panel after an acquire, timed from the resume.
+    static void on_flush_finish_after_vt(lv_event_t* e);
+    std::chrono::steady_clock::time_point vt_resumed_at_{};
+    bool vt_first_frame_pending_ = false;
+    std::unique_ptr<helix::VtTerminal> vt_terminal_;
+    std::unique_ptr<helix::VtSwitchOps> vt_ops_;
+    std::unique_ptr<helix::VtSwitchController> vt_switch_;
 };
 } // namespace HELIX_DRM_PRESENT_NS
 

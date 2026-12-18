@@ -13,13 +13,12 @@
  *
  * Two things make that possible without a printer:
  *
- *  - MoonrakerClientTestAccess::force_connection_state(CONNECTED). The health
- *    monitor safe_multi_edit() runs after FIRMWARE_RESTART polls is_connected()
- *    every 500ms; a mock that never reports a disconnect makes Phase 1 run to
- *    the restart timeout and then take the "fast restart" success path.
- *  - A 1ms restart timeout, injected through InputShaperPanelTestAccess, so
- *    each phase ends after its first poll. The panel's own 30s default would
- *    make every case a 30s wait.
+ *  - A mock at 1000x simulation speed. The health monitor safe_multi_edit()
+ *    runs after FIRMWARE_RESTART polls printer.info until Klippy is READY on
+ *    the restarted config, and the mock's 3s restart then takes 3ms.
+ *  - A 1ms poll interval and a 2s restart timeout, injected through
+ *    InputShaperPanelTestAccess: room for the restart on a loaded box, where
+ *    the panel's own 30s default would only lengthen a failing case.
  *
  * The health monitor runs on HttpExecutor::fast() and captures the panel's
  * config_editor_ and this fixture's MoonrakerAPIMock by reference, so no case
@@ -151,11 +150,8 @@ class ToastRecorder {
 class SaveConfigFixture : public LVGLTestFixture {
   public:
     SaveConfigFixture() : api_(client_, state_), panel_(get_global_input_shaper_panel()) {
-        // The health monitor treats "still connected" as a fast restart, which
-        // is the success path. Without this the mock reads DISCONNECTED, Phase 2
-        // waits for a reconnect that never comes, and every case would exercise
-        // the revert branch instead.
         MoonrakerClientTestAccess::force_connection_state(client_, ConnectionState::CONNECTED);
+        client_.set_simulation_speedup(1000.0);
 
         seed_config({{kRootPath, kRootCfg}, {kOptionsPath, kOptionsCfg}});
 
@@ -208,11 +204,8 @@ class SaveConfigFixture : public LVGLTestFixture {
     InputShaperPanel& panel_;
 
   private:
-    /// Phase 1 of the health monitor checks the connection, sleeps one poll
-    /// interval, and only then sees the timeout, so 1ms is one poll there. The
-    /// revert case also polls once in Phase 2, whose timeout counts from the
-    /// same start. The join budget clears that with room for a loaded CI box.
-    static constexpr uint32_t kRestartTimeoutMs = 1;
+    /// The join budget clears the restart timeout with room for a loaded CI box.
+    static constexpr uint32_t kRestartTimeoutMs = 2000;
     static constexpr std::chrono::milliseconds kRestartPollInterval{1};
     static constexpr uint32_t kJoinTimeoutMs = 20000;
 
@@ -224,9 +217,7 @@ class SaveConfigFixture : public LVGLTestFixture {
 
 } // namespace
 
-// ============================================================================
 // The chip the user picked is what gets written
-// ============================================================================
 
 TEST_CASE_METHOD(SaveConfigFixture,
                  "save_configuration writes the selected shaper, not the "
@@ -253,9 +244,7 @@ TEST_CASE_METHOD(SaveConfigFixture,
     CHECK_FALSE(has_substr(written, "44.9"));
 }
 
-// ============================================================================
 // No chip selected falls back to the recommendation
-// ============================================================================
 
 TEST_CASE_METHOD(SaveConfigFixture,
                  "save_configuration falls back to the recommendation when no chip is selected",
@@ -278,9 +267,7 @@ TEST_CASE_METHOD(SaveConfigFixture,
     CHECK_FALSE(has_substr(written, "shaper_freq_y: 35.0"));
 }
 
-// ============================================================================
 // Nothing valid writes nothing at all
-// ============================================================================
 
 TEST_CASE_METHOD(SaveConfigFixture, "save_configuration with no valid result uploads nothing",
                  "[input_shaper][save_config]") {
@@ -312,9 +299,7 @@ TEST_CASE_METHOD(SaveConfigFixture, "save_configuration with no valid result upl
     CHECK(uploaded(kRootPath) == std::string(kRootCfg));
 }
 
-// ============================================================================
 // A printer that has never been calibrated has no [input_shaper] to edit
-// ============================================================================
 
 TEST_CASE_METHOD(SaveConfigFixture, "save_configuration creates [input_shaper] when it is absent",
                  "[input_shaper][save_config]") {
@@ -345,9 +330,7 @@ TEST_CASE_METHOD(SaveConfigFixture, "save_configuration creates [input_shaper] w
     CHECK(has_substr(options, "step_pin: PA2"));
 }
 
-// ============================================================================
 // Saving is a config rewrite, never SAVE_CONFIG
-// ============================================================================
 
 TEST_CASE_METHOD(SaveConfigFixture, "save_configuration never issues SAVE_CONFIG",
                  "[input_shaper][save_config]") {
@@ -372,7 +355,6 @@ TEST_CASE_METHOD(SaveConfigFixture, "save_configuration never issues SAVE_CONFIG
     CHECK(has_substr(uploaded(kOptionsPath), "shaper_type_x: mzv"));
 }
 
-// ============================================================================
 // The panel is already gone when the verdict lands
 //
 // handle_save_clicked() calls save_configuration() and then immediately
@@ -380,13 +362,12 @@ TEST_CASE_METHOD(SaveConfigFixture, "save_configuration never issues SAVE_CONFIG
 // callback fires against an expired panel token. Routing the toast through that
 // token dropped the whole callback - including the one message that tells the
 // user Klipper failed to restart and their config was rolled back.
-// ============================================================================
 
 TEST_CASE_METHOD(SaveConfigFixture, "the auto-revert warning survives the panel closing",
                  "[input_shaper][save_config]") {
-    // Never reconnecting after FIRMWARE_RESTART is what drives safe_multi_edit()
+    // Klippy refusing the restarted config is what drives safe_multi_edit()
     // into its revert branch, which is the only path that produces this warning.
-    MoonrakerClientTestAccess::force_connection_state(client_, ConnectionState::DISCONNECTED);
+    client_.set_restart_outcome(MoonrakerClientMock::KlippyState::ERROR);
 
     ::InputShaperPanelTestAccess::seed_axis(panel_, 'X', make_x_result(), make_curves(), kMzvChip);
     ::InputShaperPanelTestAccess::seed_axis(panel_, 'Y', make_y_result(), make_curves(), kMzvChip);
@@ -407,7 +388,7 @@ TEST_CASE_METHOD(SaveConfigFixture, "the auto-revert warning survives the panel 
 }
 
 TEST_CASE_METHOD(SaveConfigFixture, "the success toast survives the panel closing",
-                 "[input_shaper][save_config]") {
+                 "[input_shaper][save_config][pa_mutation]") {
     ::InputShaperPanelTestAccess::seed_axis(panel_, 'X', make_x_result(), make_curves(), kMzvChip);
     ::InputShaperPanelTestAccess::seed_axis(panel_, 'Y', make_y_result(), make_curves(), kMzvChip);
 
@@ -419,6 +400,10 @@ TEST_CASE_METHOD(SaveConfigFixture, "the success toast survives the panel closin
     REQUIRE(settle());
 
     CHECK(toasts.saw("Input shaper settings applied!"));
+    // The restart is announced in the save's own words, not as a bare firmware
+    // restart.
+    CHECK(toasts.messages().size() >= 2);
+    CHECK_FALSE(toasts.saw("Firmware restarting"));
 
     // The write itself still happened - the toast is not standing in for it.
     CHECK(has_substr(uploaded(kOptionsPath), "shaper_type_x: mzv"));

@@ -48,7 +48,7 @@
 #include "../test_helpers/print_history_seed.h"
 #include "../test_helpers/scoped_animations_enabled.h"
 #include "../test_helpers/scoped_widget_labels.h"
-#include "../test_helpers/tips_manager_test_access.h"
+#include "../test_helpers/unique_temp_dir.h"
 #include "ams_backend_mock.h"
 #include "ams_state.h"
 #include "bed_mesh_state.h"
@@ -58,16 +58,20 @@
 #include "panel_widget_manager.h"
 #include "panel_widget_registry.h"
 #include "printer_state.h"
+#include "printer_temperature_state.h"
 #include "runtime_config.h"
 #include "src/ui/panel_widgets/content_chrome.h"
 #include "src/ui/panel_widgets/print_status_widget.h"
 #include "theme_manager.h"
+#include "tips_manager.h"
 #include "tool_state.h"
 #include "xml_registration.h"
 
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
+#include <cstdio>
+#include <fstream>
 #include <functional>
 #include <optional>
 #include <set>
@@ -76,23 +80,65 @@
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
+#include "hv/json.hpp"
 
 using namespace helix;
 
 namespace {
 
-// ---------------------------------------------------------------------------
 // Detector proof
-// ---------------------------------------------------------------------------
 
 bool has_kind(const OverflowReport& r, OverflowKind k) {
     return std::any_of(r.findings.begin(), r.findings.end(),
                        [k](const OverflowFinding& f) { return f.kind == k; });
 }
 
-// ---------------------------------------------------------------------------
 // Sweep
-// ---------------------------------------------------------------------------
+
+/// Reduce the tips database to its one longest title, and return that title.
+///
+/// The longest title rather than a fixed seed's pick: a tile that holds the
+/// worst case holds every other tip too, which is the property the sweep is
+/// for. The reduction is a one-tip database file the manager loads with
+/// init(), the way it loads any other, so nothing in it is out of its reach.
+std::string pin_tips_to_the_longest_title() {
+    TipsManager& tips = *TipsManager::get_instance();
+    PrintingTip longest;
+    for (const std::string& category : tips.get_all_categories()) {
+        for (const PrintingTip& tip : tips.get_tips_by_category(category)) {
+            if (tip.title.size() > longest.title.size()) {
+                longest = tip;
+            }
+        }
+    }
+    if (longest.title.empty()) {
+        return {};
+    }
+
+    nlohmann::json tip;
+    tip["id"] = longest.id;
+    tip["title"] = longest.title;
+    tip["content"] = longest.content;
+    tip["tags"] = longest.tags;
+    tip["difficulty"] = longest.difficulty;
+    tip["priority"] = longest.priority;
+    tip["related_settings"] = longest.related_settings;
+    nlohmann::json database;
+    database["version"] = tips.get_version();
+    database["categories"][longest.category]["tips"] = nlohmann::json::array({tip});
+
+    const std::string path = helix::test::unique_temp_file("helix_tips_longest", "json");
+    {
+        std::ofstream file(path);
+        file << database.dump();
+    }
+    const bool loaded = tips.init(path);
+    std::remove(path.c_str());
+    REQUIRE(loaded);
+    REQUIRE(tips.get_total_tips() == 1);
+    REQUIRE(tips.get_all_titles() == std::vector<std::string>{longest.title});
+    return longest.title;
+}
 
 /// One shipping geometry: the panel resolution and the home grid container's
 /// MEASURED content box at that resolution, which is what get_dimensions()
@@ -264,12 +310,6 @@ struct ContentFitsFixture : public LVGLUITestFixture {
         process_lvgl(30);
     }
     ~ContentFitsFixture() override {
-        // Before ToolState, and before the base fixture's reset_all() gets to
-        // it: PrintStatusWidget's formatter is a process-lifetime static whose
-        // observers sit on ToolState and PrinterState subjects. Tearing those
-        // subjects down first frees the observer nodes, and the formatter's
-        // guards then call lv_observer_delete() on freed memory.
-        PrintStatusWidget::destroy_formatter_for_test();
         ToolState::instance().deinit_subjects();
         helix::ui::UpdateQueue::instance().drain_until_empty();
         // The sweep drives the display through eight resolutions; put the token
@@ -299,17 +339,15 @@ void seed_printer_topology(PrinterState& state) {
 
 /// The filament buffer tile binds to AmsState subjects, so it only has content
 /// to lay out while a pressure reading with a set point is published. Scoped to
-/// that tile so the AmsState subjects exist only while a widget that binds them
-/// is measured.
+/// that tile so the reading exists only while it is measured; the AmsState
+/// subjects stay up for the widgets after it, as they do in the app.
 struct BufferReadingSeed {
     BufferReadingSeed() {
-        AmsState::instance().init_subjects(true);
         AmsStateTestAccess::sync_buffer(AmsState::instance(), test::fps_units({0.71f}), 0);
     }
     ~BufferReadingSeed() {
         AmsStateTestAccess::sync_buffer(AmsState::instance(), AmsSystemInfo{}, 0);
         AmsStateTestAccess::clear_buffer_traces(AmsState::instance());
-        AmsState::instance().deinit_subjects();
     }
 };
 
@@ -319,7 +357,6 @@ struct BufferReadingSeed {
 struct ClogReadingSeed {
     ClogReadingSeed() {
         auto& ams = AmsState::instance();
-        ams.init_subjects(true);
         auto mock = std::make_unique<AmsBackendMock>();
         backend_ = mock.get();
         backend_->set_operation_delay(0);
@@ -328,7 +365,6 @@ struct ClogReadingSeed {
     }
     ~ClogReadingSeed() {
         AmsState::instance().set_backend(nullptr);
-        AmsState::instance().deinit_subjects();
     }
     // The widget re-syncs from the backend when it attaches, so the reading has
     // to live there rather than on the subjects.
@@ -449,9 +485,7 @@ Rendered render_at(lv_obj_t* screen, const PanelWidgetDef& def, const CellMetric
 
 } // namespace
 
-// ===========================================================================
 // The detector must go red before anything it reports can be believed
-// ===========================================================================
 
 TEST_CASE_METHOD(LVGLUITestFixture, "overflow detector: a child past the content box is geometry",
                  "[content_fits][detector]") {
@@ -630,9 +664,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     lv_obj_delete(parent);
 }
 
-// ===========================================================================
 // The sweep
-// ===========================================================================
 
 TEST_CASE_METHOD(ContentFitsFixture,
                  "every home widget renders its content at its authored minimum",
@@ -659,8 +691,7 @@ TEST_CASE_METHOD(ContentFitsFixture,
     // measures a different string every run and reports whichever geometries
     // that one happened to overflow. Pinned to the longest title in the
     // database: a tile that holds the worst case holds the rest.
-    const std::string pinned_tip =
-        TipsManagerTestAccess::pin_longest_title(*TipsManager::get_instance());
+    const std::string pinned_tip = pin_tips_to_the_longest_title();
     REQUIRE_FALSE(pinned_tip.empty());
     INFO("tips pinned to the longest title: \"" << pinned_tip << "\"");
 

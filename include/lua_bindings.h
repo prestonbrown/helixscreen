@@ -59,6 +59,8 @@ void install_sound_bindings(PluginContext& ctx);
 /// helix.ui.table. Runs after install_ui_bindings; BoundRuntime users may pass it in
 /// `installers`.
 void install_table_bindings(PluginContext& ctx);
+/// helix.dryer. BoundRuntime users may pass it in `installers`.
+void install_dryer_bindings(PluginContext& ctx);
 
 /// The shortest gap between two helix.sound cues of one plugin at UI priority, and at
 /// event priority, which holds the speaker against every UI sound. A cue inside its gap

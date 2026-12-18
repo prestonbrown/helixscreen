@@ -14,7 +14,7 @@ the matrix; [`BUILD_SYSTEM.md`](../BUILD_SYSTEM.md) is the reference manual.
 flowchart TB
     subgraph hosts["Where the build runs"]
         DEV["Dev workstation<br/>PLATFORM_TARGET=native (SDL)"]
-        DOCKER["Per-target Docker images<br/>pi-docker, ad5m-docker, k2-docker, ..."]
+        DOCKER["Per-target Docker images<br/>pi-docker, armv7-docker, k2-docker, ..."]
         REMOTE["Build host<br/>remote-pi / remote-test / pi-test"]
         THOST["Test host (Docker)<br/>scripts/test-host-run.sh"]
     end
@@ -73,7 +73,7 @@ actually trips on.
 ### One Makefile, three build verbs
 
 `make -j` and `make test` build disjoint artifacts. `make -j` (the default `all`
-target, [`mk/rules.mk#"all: apply-patches generate-fonts $(TRANS_XML) splash watchdog $(TARGET) strip"`](../../../mk/rules.mk)) builds **only** `helix-screen`: patches, generated fonts, translations,
+target, [`mk/rules.mk#"all: apply-patches generate-fonts $(TRANS_XML) translation-packs splash watchdog $(TARGET) strip"`](../../../mk/rules.mk)) builds **only** `helix-screen`: patches, generated fonts, translations and their compact packs,
 splash, watchdog, the binary, stripping, and the optional Bluetooth plugin. `make test`
 ([`mk/tests.mk#test`](../../../mk/tests.mk)) builds **only** `helix-tests`; `make unit-sweep` builds it and
 runs it as Catch2 shards, three per slot of `helix-claim jobs`, with the `~[.] ~[slow]` filter, and `make full-test-run`
@@ -98,7 +98,7 @@ dependency-free first phase alone, then re-invokes itself: as it is when a jobse
 (an explicit `-jN`, or the jobpool shim), otherwise with the `-j` from `scripts/helix-claim jobs`, which is also
 what a bare unlimited `-j` is rewritten to. So parallelism never crushes the machine. And a `build/.build-target` marker auto-cleans when the architecture or the compiler changes
 ([`mk/rules.mk#TOOLCHAIN_MARKER`](../../../mk/rules.mk)), so you cannot mix ARM and x86 objects in the one shared native `build/` dir -
-cross builds are already isolated (`build/pi/`, `build/ad5m/`, ... via `BUILD_SUBDIR`,
+cross builds are already isolated (`build/pi/`, `build/armv7/`, ... via `BUILD_SUBDIR`,
 [`mk/cross.mk`](../../../mk/cross.mk)). `make help` prints the target menu; `make help-all` adds the test, cross, and
 remote groups.
 
@@ -118,7 +118,6 @@ font tiers, and `-DHELIX_HAS_*` / `-DHELIX_PLATFORM_*` gates that code checks at
 | `ad5m`, `ad5m-br` | FlashForge AD5M (armv7) | fbdev | Fully static; release tarballs installed onto Forge-X, Klipper Mod or ZMOD; `-br` is the buildroot variant built inside AD5M Klipper Mod ([`printers/FLASHFORGE_AD5M_SUPPORT.md`](../printers/FLASHFORGE_AD5M_SUPPORT.md)) |
 | `cc1` | Elegoo Centauri Carbon (armv7) | fbdev | Static, tested; also the fallback binary for old-glibc armv7 boxes generally |
 | `mips` (also spelled `k1`, `ad5x`; `make creator5` builds it) | Creality K1 series, FlashForge AD5X, FlashForge Creator 5 Pro (Ingenic MIPS32) | fbdev | One static musl binary for all three boards, built at the shared `mips32r2` + `-mnan=2008 -mfp64` ABI; the board is told apart at runtime |
-| `k1-dynamic` | Creality K1 series (MIPS32) | fbdev | Mixed static/dynamic against the device's glibc and GCC 7 libstdc++ |
 | `k2` | Creality K2 series (armv7, Tina Linux) | fbdev | Static musl on a glibc rootfs; tested on K2 Plus |
 | `snapmaker-u1` | Snapmaker U1 (aarch64, Debian) | DRM | Tested; DRM keepalive holds the CRTC across stock-UI takeover |
 | `yocto` | Any Yocto/BSP build (ships in OpenCentauri COSMOS) | fbdev | Bitbake supplies toolchain + all vendored libs |
@@ -137,7 +136,7 @@ The per-target gates are where devices differ in features, not just flags: font 
 compiled font payload from `micro tiny` (cc1, yocto, both 112MB RAM) to `all` (pi, x86); the label-printer,
 CFS, and IFS gates are off on AD5M ([`mk/cross.mk`](../../../mk/cross.mk)). Sound is gated in the top-level `Makefile`
 (`Makefile#"HELIX_HAS_SOUND:   Pi"`): full, with the tracker player, on Pi, x86, x86-desktop, native and the unified MIPS build;
-tone-only on AD5M; compiled out on K2, CC1, k1-dynamic, the Snapmaker U1 and Yocto. The camera gate,
+tone-only on AD5M; compiled out on K2, CC1, the Snapmaker U1 and Yocto. The camera gate,
 `HELIX_HAS_CAMERA`, is derived from the platform defines in `lv_conf.h` rather than set in `mk/cross.mk`.
 
 ### Board identity
@@ -152,7 +151,7 @@ firmware-owned updates, legacy release asset). Capability modules that own large
 key their own tables on `board::Board` the same way: touch fits
 (`src/platform/input/touch_calibration.cpp#factory_touch_fit`), panel geometry
 (`src/application/display_metrics.cpp`) and cache rungs
-(`src/system/helix_cache_dir.cpp#board_cache_candidates`). Generic code asks the board; it never
+(`src/settings/helix_cache_dir.cpp#board_cache_candidates`). Generic code asks the board; it never
 tests a `HELIX_PLATFORM_*` macro or probes the filesystem for a vendor. A new board is one enum
 value and one row. `scripts/check_vendor_branches.py` is the ratchet that enforces it.
 
@@ -315,7 +314,7 @@ variants), with `pi-test` doing the full build + deploy + run cycle and `remote-
 `remote-native` / `remote-test` ([`mk/remote.mk`](../../../mk/remote.mk)) building on a fast remote host, which
 clones from GitHub and receives only a patch of your local delta, and fetching the binaries back;
 Docker wrappers
-(`pi-docker`, `ad5m-docker`, ...) remove the local-toolchain requirement. Beyond the Makefile three
+(`pi-docker`, `armv7-docker`, ...) remove the local-toolchain requirement. Beyond the Makefile three
 packaging pipelines exist: a Yocto recipe in OpenCentauri COSMOS ([`printers/ELEGOO_CENTAURI_CARBON_YOCTO.md`](../printers/ELEGOO_CENTAURI_CARBON_YOCTO.md)), an Android build
 whose CI job attaches signed APKs and an AAB to every release ([`ANDROID_PLAY_STORE.md`](../ANDROID_PLAY_STORE.md)), and the
 end-user installer - modular POSIX shell with KIAUH and Moonraker-updater integration
@@ -337,7 +336,7 @@ end-user installer - modular POSIX shell with KIAUH and Moonraker-updater integr
 
 ## Going deeper
 
-- [`../BUILD_SYSTEM.md`](../BUILD_SYSTEM.md) - the reference manual: full target specifications, Docker image architecture, deploy and logging-on-target recipes, worktree and ccache detail, GCC 7.5 compatibility notes.
+- [`../BUILD_SYSTEM.md`](../BUILD_SYSTEM.md) - the reference manual: full target specifications, Docker image architecture, deploy and logging-on-target recipes, worktree and ccache detail.
 - [`patches/README.md`](../../../patches/README.md) - every patch's purpose and files, upstream PR status (a patch is droppable only when its PR is *merged*), and the pristine-file method for regenerating a patch whose file is shared.
 - [`../printers/CREALITY_K1_SUPPORT.md`](../printers/CREALITY_K1_SUPPORT.md) (and the K2, AD5X, QIDI, Snapmaker U1 siblings) - per-device hardware notes, firmware requirements, tested models.
 - [`../printers/FLASHFORGE_AD5M_SUPPORT.md`](../printers/FLASHFORGE_AD5M_SUPPORT.md) - the AD5M targets, including the native package built inside the AD5M Klipper Mod firmware.
@@ -354,7 +353,7 @@ Read in this order; about 25 minutes total.
 2. `mk/rules.mk#"Phase 1: Check for unlimited -j"` - the two-phase `all` target: toolchain check, then re-invocation under a bounded `-j`; then `mk/rules.mk#"$(TARGET) $(FBDEV_TARGET)"` for what a build actually gates on (`apply-patches` first).
 3. [`mk/rules.mk#TOOLCHAIN_MARKER`](../../../mk/rules.mk) - the `.build-target` target-and-compiler marker and auto-clean.
 4. [`mk/tests.mk#test`](../../../mk/tests.mk) - the `test` (build-only) vs `unit-sweep` (parallel shards) split, and the `~[.] ~[slow]` filter convention.
-5. [`mk/cross.mk`](../../../mk/cross.mk) - the commented platform menu; then `mk/cross.mk#"$(PLATFORM_TARGET),pi)"` (pi: DRM+GLES, all font tiers) against `mk/cross.mk#"else ifeq ($(PLATFORM_TARGET),ad5m)"` (ad5m: `-Os -flto -static`, label-printer gate off, trimmed fonts) to see how far the knobs turn.
+5. [`mk/cross.mk`](../../../mk/cross.mk) - the commented platform menu; then `mk/cross.mk#"$(PLATFORM_TARGET),pi)"` (pi: DRM+GLES, all font tiers) against `mk/cross.mk#"else ifneq ($(filter armv7 ad5m cc1"` (ad5m: `-Os -flto -static`, label-printer gate off, trimmed fonts) to see how far the knobs turn.
 6. [`mk/cross.mk`](../../../mk/cross.mk) - the `native` block: SDL backend, and why dev conveniences live here rather than in cross builds.
 7. `Makefile#"ENABLE_REMOTE_CONTROL ?= no"` - `ENABLE_REMOTE_CONTROL`'s developer-on / packaging-off wiring, keyed on `HELIX_PACKAGING`; `Makefile#"ENABLE_DEV_PANELS ?= yes"` shows the simpler native-only shape for dev panels.
 8. [`mk/display-lib.mk`](../../../mk/display-lib.mk) - compile-time backend inclusion per OS (Darwin gets SDL only; Linux always gets fbdev+DRM).

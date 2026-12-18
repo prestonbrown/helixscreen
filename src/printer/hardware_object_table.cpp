@@ -7,9 +7,11 @@
 #include "filament_sensor_types.h"
 #include "humidity_sensor_types.h"
 #include "klipper_extruder_naming.h"
+#include "pa_model.h"
 #include "probe_sensor_types.h"
 #include "width_sensor_types.h"
 
+#include <array>
 #include <cctype>
 
 #include "hv/json.hpp"
@@ -24,6 +26,7 @@ using helix::sensors::WidthSensorType;
 
 enum class Match : uint8_t {
     Exact,        ///< the whole name equals the pattern
+    ExactNoCase,  ///< Exact, ignoring case; the pattern is lowercase
     Prefix,       ///< the name starts with the pattern; the rest is the instance
     BareOrPrefix, ///< Exact, or Prefix with the pattern followed by a space
 };
@@ -58,6 +61,12 @@ constexpr Row kRows[] = {
     {Match::Prefix, "stepper_", ObjectKind::Stepper, 0, Scope::Both},
     {Match::Exact, "heater_bed", ObjectKind::Heater, 0, Scope::Both},
     {Match::Prefix, "heater_generic ", ObjectKind::GenericHeater, 0, Scope::Both},
+    // Firmware that reads a switch or a load cell through a temperature_sensor object
+    // publishes the raw value as "temperature". These precede the generic row below.
+    {Match::ExactNoCase, "temperature_sensor cutvalue", ObjectKind::ValueSensor, 0, Scope::Both},
+    {Match::ExactNoCase, "temperature_sensor weightvalue", ObjectKind::ValueSensor, 0, Scope::Both},
+    {Match::ExactNoCase, "temperature_sensor filamentvalue", ObjectKind::ValueSensor, 0,
+     Scope::Both},
     {Match::Prefix, "temperature_sensor ", ObjectKind::TemperatureSensor, 0, Scope::Both},
     {Match::Prefix, "temperature_fan ", ObjectKind::TemperatureFan, 0, Scope::Both},
     // Of Klipper's TMC drivers only the TMC2240 reports a die temperature; every
@@ -76,6 +85,9 @@ constexpr Row kRows[] = {
     // OpenCreator's Kalico variant of heater_fan; its heater drives it the same way.
     {Match::Prefix, "heater_fan_throttled ", ObjectKind::HeaterFan, 0, Scope::Both},
     {Match::Prefix, "controller_fan ", ObjectKind::ControllerFan, 0, Scope::Both},
+    // The AD5X firmware ignores SET_FAN_SPEED for its mainboard cooling fan and runs it
+    // itself, so it is electronics cooling like a controller_fan, not a user fan.
+    {Match::ExactNoCase, "fan_generic pcb_fan", ObjectKind::ControllerFan, 0, Scope::Both},
     {Match::Prefix, "fan_generic ", ObjectKind::GenericFan, 0, Scope::Both},
 
     {Match::Prefix, "led_effect ", ObjectKind::LedEffect, 0, Scope::Both},
@@ -113,6 +125,11 @@ constexpr Row kRows[] = {
     // probe object. Its z_offset lives here; the probe object publishes none.
     {Match::Prefix, "inductance_coil ", ObjectKind::Probe, chip_of(ProbeSensorType::EDDY_CURRENT),
      Scope::SectionOnly},
+    // Creality's strain-gauge probe on Jacobean's K2 firmware: its offsets live
+    // here, behind the generic probe object. Another probe outranks it
+    // (is_fallback_probe_section).
+    {Match::Exact, "prtouch", ObjectKind::Probe, chip_of(ProbeSensorType::PRTOUCH_V3),
+     Scope::SectionOnly},
 
     {Match::Prefix, "gcode_button ", ObjectKind::Input, 0, Scope::Both},
     {Match::Exact, "power_loss_check", ObjectKind::PowerLossMonitor, 0, Scope::Both},
@@ -140,6 +157,9 @@ bool row_matches(const Row& row, std::string_view name, std::string_view& instan
     case Match::Exact:
         instance = {};
         return name == row.pattern;
+    case Match::ExactNoCase:
+        instance = {};
+        return text_io::equals_ignore_case(name, row.pattern);
     case Match::Prefix:
         if (!starts_with(name, row.pattern))
             return false;
@@ -276,6 +296,10 @@ ObjectClass classify_object(std::string_view klipper_object) {
     return classify(klipper_object, false);
 }
 
+bool is_fallback_probe_section(std::string_view section) {
+    return section == "prtouch";
+}
+
 ObjectClass classify_section(std::string_view section, const nlohmann::json& body) {
     if (section == "beacon" && beacon_has_accelerometer(body)) {
         ObjectClass out;
@@ -294,6 +318,26 @@ ObjectClass classify_section(std::string_view section, const nlohmann::json& bod
         return out;
     }
     return classify(section, true);
+}
+
+namespace {
+constexpr std::string_view kExtruderOwn[] = {"temperature", "target", "power", "nozzle_diameter",
+                                             "nozzle_volume_type"};
+constexpr auto kExtruder = [] {
+    constexpr size_t own = sizeof(kExtruderOwn) / sizeof(kExtruderOwn[0]);
+    std::array<std::string_view, own + helix::pa::kStatusFields.size()> all{};
+    for (size_t i = 0; i < own; ++i) {
+        all[i] = kExtruderOwn[i];
+    }
+    for (size_t i = 0; i < helix::pa::kStatusFields.size(); ++i) {
+        all[own + i] = helix::pa::kStatusFields[i];
+    }
+    return all;
+}();
+} // namespace
+
+FieldList extruder_status_fields() {
+    return FieldList{kExtruder.data(), kExtruder.size()};
 }
 
 FieldList status_fields(ObjectKind kind) {
@@ -343,6 +387,7 @@ FieldList status_fields(ObjectKind kind) {
     case ObjectKind::Stepper:
     case ObjectKind::Speaker:
     case ObjectKind::Accelerometer:
+    case ObjectKind::ValueSensor:
         return {};
     }
     return {};

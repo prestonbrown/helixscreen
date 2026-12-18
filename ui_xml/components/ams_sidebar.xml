@@ -8,7 +8,8 @@
     Used by both ams_panel.xml and ams_overview_panel.xml.
     Callbacks (registered by AmsOperationSidebar::register_callbacks_static()):
     - ams_sidebar_bypass_toggled: Bypass toggle switch
-    - ams_sidebar_load_clicked: Load button (opens the head picker)
+    - ams_sidebar_load_clicked: Load buttons (btn_load opens the head picker; btn_load_bypass,
+      shown while bypass is engaged or a gate is selected, loads that with no picker)
     - ams_sidebar_mount_clicked / ams_sidebar_park_clicked: Mount and Park
     - ams_sidebar_unload_clicked: Unload buttons (btn_unload, btn_batch_unload)
     - ams_sidebar_reset_clicked: Reset button
@@ -38,27 +39,59 @@
   <styles>
     <style name="gap_landscape" pad_row="#space_sm"/>
     <style name="gap_portrait" pad_row="#space_xxs"/>
-    <style name="status_landscape" pad_all="#space_sm"/>
-    <style name="status_portrait" pad_left="#space_sm" pad_right="#space_sm" pad_top="0" pad_bottom="0"/>
+    <style name="status_landscape"
+           width="100%" height="content" pad_all="#space_sm" pad_row="#space_sm" pad_column="#space_sm" layout="flex"
+           flex_flow="row_wrap"/>
+    <!-- In portrait the status line rides at the end of the loaded strip's row, at its own
+         width, at most 60% of the row; the lane's lines truncate first. It keeps the Cancel
+         button's height whether or not one shows, so an operation starting never moves the
+         unit. -->
+    <style name="status_portrait"
+           width="content" height="content" max_width="60%" pad_all="0" pad_row="#space_sm" pad_column="#space_sm"
+           min_height="#touch_target_min" layout="flex" flex_flow="row"/>
+    <!-- Beside a two-line strip (narrow portrait) it is a column the strip's height: the
+         Bypass toggle over the status text, ending the strip's two lines; during an operation
+         Cancel stands beside the status text instead. Wrapping in reverse puts the toggle,
+         the last child, first. -->
+    <style name="status_stacked"
+           height="#touch_target_min" max_width="50%" flex_flow="column_wrap_reverse" flex_main_place="center"
+           flex_cross_place="end" flex_track_place="end" pad_row="0" pad_column="#space_xs"/>
+    <style name="status_text_short" max_width="100%" text_font="#font_small"/>
     <!-- The Bypass row is a button's height, except on a 480x320 column, which
          holds three rows of action buttons under it only when it is compact. -->
     <style name="bypass_row" height="#button_height"/>
-    <style name="bypass_row_compact" height="#button_height_sm"/>
-    <!-- While Cancel shares the status line, the text keeps at least half of it
-         and the line wraps where both do not fit (a 480x272 column, a long
-         locale): Cancel drops to a line of its own rather than the text
-         breaking mid-word. A growing item counts only its min width toward the
-         wrap, so the floor is what makes it wrap. The flow is bound both ways:
-         an inline flex_flow would override the bound one. -->
-    <style name="status_row" layout="flex" flex_flow="row"/>
-    <style name="status_wrap" layout="flex" flex_flow="row_wrap"/>
-    <style name="status_text_floor" min_width="50%"/>
+    <!-- At least a small button high, and never less than the switch with the
+         margins it keeps for its knob. -->
+    <style name="bypass_row_compact" height="content" min_height="#button_height_sm"/>
+    <!-- The status line wraps, so whatever rides beside the text drops to a
+         line of its own rather than the text breaking mid-word. On a landscape
+         column the text is its own width (capped at the line), so the inline
+         Bypass toggle stays beside a word only where both fit. While Cancel
+         shares the line, and in portrait, where the line is wide, the text
+         grows into what the item beside it leaves and keeps at least half of
+         the line: a growing item counts only its min width toward the wrap, so
+         the floor is what makes the line wrap there. -->
+    <style name="status_text_floor" flex_grow="1" min_width="50%"/>
+    <!-- A landscape status line wraps its text at the line's width; in portrait the line is its
+         text's own width, so the text sets it. -->
+    <style name="status_text_landscape" max_width="100%"/>
+    <!-- In landscape the sidebar fills its column; in portrait it stands under the diagram at
+         its own height, in a panel that scrolls to it. Bound both ways: an inline height
+         would override the bound one. -->
+    <style name="height_landscape" height="100%"/>
+    <style name="height_portrait" height="content"/>
+    <!-- A content-high sidebar has no free height to share out, so a growing stepper
+         would get none: in portrait the stepper stands at its own height. -->
+    <style name="stepper_landscape" flex_grow="1"/>
+    <style name="stepper_portrait" flex_grow="0"/>
   </styles>
   <view name="ams_sidebar"
-        extends="lv_obj" width="100%" height="100%" style_pad_all="0" scrollable="true" scroll_dir="ver"
-        flex_flow="column" style_flex_main_place="start" style_flex_cross_place="center" style_pad_column="#space_sm">
+        extends="lv_obj" width="100%" style_pad_all="0" scrollable="true" scroll_dir="ver" flex_flow="column"
+        style_flex_main_place="start" style_flex_cross_place="center" style_pad_column="#space_sm">
     <bind_style_if_eq name="gap_landscape" subject="ui_is_portrait" ref_value="0"/>
     <bind_style_if_eq name="gap_portrait" subject="ui_is_portrait" ref_value="1"/>
+    <bind_style_if_eq name="height_landscape" subject="ui_is_portrait" ref_value="0"/>
+    <bind_style_if_eq name="height_portrait" subject="ui_is_portrait" ref_value="1"/>
     <!-- Which head is on the carriage, where several dock -->
     <text_body name="mounted_line"
                width="100%" bind_text="ams_sidebar_mounted_text" style_text_align="center" long_mode="dots">
@@ -73,16 +106,39 @@
       <event_cb trigger="clicked" callback="ams_sidebar_loaded_card_clicked"/>
     </ams_loaded_card>
     <!-- Status Section -->
-    <lv_obj name="status_section"
-            width="100%" height="content" style_flex_main_place="center" style_flex_cross_place="center"
-            style_pad_gap="#space_sm" scrollable="false">
+    <lv_obj name="status_section" style_flex_main_place="center" style_flex_cross_place="center" scrollable="false">
       <bind_style_if_eq name="status_landscape" subject="ui_is_portrait" ref_value="0"/>
       <bind_style_if_eq name="status_portrait" subject="ui_is_portrait" ref_value="1"/>
-      <bind_style_if_eq name="status_row" subject="ams_sidebar_cancel_shown" ref_value="0"/>
-      <bind_style_if_eq name="status_wrap" subject="ams_sidebar_cancel_shown" ref_value="1"/>
+      <bind_style_if name="status_stacked" cond="ui_is_portrait eq 1 and ui_breakpoint lt 3"/>
       <!-- Status label - bound to ams_action_detail subject -->
-      <text_body name="status_label" bind_text="ams_action_detail" style_text_align="center" flex_grow="1">
-        <bind_style_if_eq name="status_text_floor" subject="ams_sidebar_cancel_shown" ref_value="1"/>
+      <!-- While idle with a spool assigned to the next load, that assignment
+           stands in place of the idle status, with its own cancel. -->
+      <lv_obj name="next_load_row"
+              width="100%" height="content" style_pad_all="0" flex_flow="row" style_flex_cross_place="center"
+              style_pad_gap="#space_xs" scrollable="false" hidden="true">
+        <bind_flag_if cond="ams_next_load_spool eq 0 or ams_action ne 0" flag="hidden"/>
+        <icon src="download" size="sm" variant="accent"/>
+        <!-- The material only where the sidebar has room for it. -->
+        <text_body name="next_load_label"
+                   flex_grow="1" bind_text="ams_next_load_text" long_mode="wrap" style_text_align="center">
+          <bind_flag_if cond="ui_breakpoint lt 2" flag="hidden"/>
+        </text_body>
+        <text_body name="next_load_label_short"
+                   flex_grow="1" bind_text="ams_next_load_text_short" long_mode="wrap" style_text_align="center">
+          <bind_flag_if cond="ui_breakpoint ge 2" flag="hidden"/>
+        </text_body>
+        <lv_obj name="btn_next_load_cancel"
+                width="content" height="content" style_pad_all="2" style_bg_opa="0" style_border_width="0"
+                ext_click_area="#space_md" clickable="true" event_bubble="false" scrollable="false">
+          <icon src="close" size="sm" variant="muted" clickable="false" event_bubble="true"/>
+          <event_cb trigger="clicked" callback="ams_sidebar_next_load_cancel_clicked"/>
+        </lv_obj>
+      </lv_obj>
+      <text_body name="status_label" bind_text="ams_action_detail" style_text_align="center">
+        <bind_flag_if cond="ams_next_load_spool ne 0 and ams_action eq 0" flag="hidden"/>
+        <bind_style_if_eq name="status_text_landscape" subject="ui_is_portrait" ref_value="0"/>
+        <bind_style_if name="status_text_short" cond="ui_is_portrait eq 1 and ui_breakpoint lt 3"/>
+        <bind_style_if name="status_text_floor" cond="ams_sidebar_cancel_shown eq 1 and ui_is_portrait eq 0"/>
       </text_body>
       <!-- Cancel rides at the end of the status line while an operation the
            backend can stop is running (AmsOperationSidebar::refresh_button_gating),
@@ -104,19 +160,23 @@
         <bind_flag_if cond="(ui_is_portrait eq 0 and ui_breakpoint ge 1) or ams_supports_bypass eq 0 or ams_action ne 0"
                       flag="hidden"/>
         <icon src="source_branch" size="sm"/>
-        <text_body text="Bypass"/>
+        <!-- In portrait the toggle shares the loaded strip's row: its icon names it there. -->
+        <text_body text="Bypass">
+          <bind_flag_if_eq subject="ui_is_portrait" flag="hidden" ref_value="1"/>
+        </text_body>
         <ui_switch name="bypass_switch_inline" size="small" moves_machine="true">
           <bind_state_if_eq subject="ams_bypass_active" state="checked" ref_value="1"/>
           <event_cb trigger="value_changed" callback="ams_sidebar_bypass_toggled"/>
         </ui_switch>
       </lv_obj>
     </lv_obj>
-    <!-- Step Progress Stepper (shown during load operations). It fills the
+    <!-- Step Progress Stepper (shown during load operations). In landscape it fills the
          column's free height and scrolls inside it, so a run of many steps never
          scrolls the column and the status line above it off screen. -->
     <lv_obj name="progress_stepper_container"
-            width="100%" height="content" flex_grow="1" style_pad_all="0" scrollable="true" scroll_dir="ver"
-            scrollbar_mode="auto">
+            width="100%" height="content" style_pad_all="0" scrollable="true" scroll_dir="ver" scrollbar_mode="auto">
+      <bind_style_if_eq name="stepper_landscape" subject="ui_is_portrait" ref_value="0"/>
+      <bind_style_if_eq name="stepper_portrait" subject="ui_is_portrait" ref_value="1"/>
       <bind_flag_if_eq subject="ams_sidebar_stepper_shown" flag="hidden" ref_value="0"/>
       <!-- Step progress widget created dynamically by AmsOperationSidebar -->
     </lv_obj>
@@ -156,9 +216,11 @@
         </ui_switch>
       </lv_obj>
       <!-- Load opens the head picker on every printer: each row names the
-           slot the load feeds (the head's Assigned Tool slot). Visibility,
+           slot the load feeds (the head's Assigned Tool slot). While bypass is
+           engaged, or a selector sits on a gate with nothing loaded, it loads
+           that with no picker, so btn_load_bypass stands in its place, labelled
+           without the ellipsis. Visibility,
            disabled state and the reason line under the grid come from
-           decide_filament_actions(), published by
            AmsOperationSidebar::refresh_button_gating(). -->
       <ui_button name="btn_load"
                  variant="secondary" icon="arrow_down" text="Load..." stacked_subject="ams_actions_stacked"
@@ -167,9 +229,22 @@
         <bind_style_if name="styles.action_cell_text" cond="ams_actions_text_only eq 1"/>
         <bind_style_if name="styles.action_cell_stacked" cond="ams_actions_stacked eq 1"/>
         <bind_style_if name="styles.action_cell_quarter" cond="ui_is_portrait eq 1 and ui_breakpoint lt 3"/>
-        <bind_flag_if_eq subject="ams_sidebar_load_hidden" flag="hidden" ref_value="1"/>
+        <bind_flag_if cond="ams_sidebar_load_hidden eq 1 or ams_sidebar_load_direct eq 1" flag="hidden"/>
         <bind_state_if_eq subject="ams_sidebar_load_disabled" state="disabled" ref_value="1"/>
         <event_cb trigger="clicked" callback="ams_sidebar_load_clicked"/>
+      </ui_button>
+      <ui_button name="btn_load_bypass"
+                 variant="secondary" icon="arrow_down" bind_text="ams_sidebar_load_direct_text"
+                 stacked_subject="ams_actions_stacked" stacked_if_eq="1" long_mode="dots"
+                 icon_hidden_subject="ams_actions_text_only" icon_hidden_if_eq="1">
+        <style name="styles.action_cell"/>
+        <bind_style_if name="styles.action_cell_text" cond="ams_actions_text_only eq 1"/>
+        <bind_style_if name="styles.action_cell_stacked" cond="ams_actions_stacked eq 1"/>
+        <bind_style_if name="styles.action_cell_quarter" cond="ui_is_portrait eq 1 and ui_breakpoint lt 3"/>
+        <bind_flag_if cond="ams_sidebar_load_hidden eq 1 or ams_sidebar_load_direct eq 0" flag="hidden"/>
+        <bind_state_if_eq subject="ams_sidebar_load_disabled" state="disabled" ref_value="1"/>
+        <event_cb trigger="clicked" callback="ams_sidebar_load_clicked"/>
+        <event_cb trigger="size_changed" callback="ams_sidebar_action_resized"/>
       </ui_button>
       <!-- Unload: with one head, btn_unload empties it in one tap. With several,
            btn_batch_unload opens the head picker, labelled with an ellipsis
@@ -203,7 +278,7 @@
            which confirms a paused job's move, so it carries no toolhead guard;
            Park does: a print resumed with its tool docked prints nothing. -->
       <ui_button name="btn_mount"
-                 variant="secondary" icon="swap_horizontal" text="Mount..." stacked_subject="ams_actions_stacked"
+                 variant="secondary" icon="swap_horizontal" text="Pick up..." stacked_subject="ams_actions_stacked"
                  stacked_if_eq="1" long_mode="dots" icon_hidden_subject="ams_actions_text_only" icon_hidden_if_eq="1">
         <style name="styles.action_cell"/>
         <bind_style_if name="styles.action_cell_text" cond="ams_actions_text_only eq 1"/>
@@ -214,8 +289,9 @@
         <event_cb trigger="clicked" callback="ams_sidebar_mount_clicked"/>
       </ui_button>
       <ui_button name="btn_park"
-                 variant="secondary" icon="eject" text="Park" stacked_subject="ams_actions_stacked" stacked_if_eq="1"
-                 long_mode="dots" icon_hidden_subject="ams_actions_text_only" icon_hidden_if_eq="1" moves_machine="true">
+                 variant="secondary" icon="garage_variant" text="Park" stacked_subject="ams_actions_stacked"
+                 stacked_if_eq="1" long_mode="dots" icon_hidden_subject="ams_actions_text_only" icon_hidden_if_eq="1"
+                 moves_machine="true">
         <style name="styles.action_cell"/>
         <bind_style_if name="styles.action_cell_text" cond="ams_actions_text_only eq 1"/>
         <bind_style_if name="styles.action_cell_stacked" cond="ams_actions_stacked eq 1"/>
@@ -241,13 +317,27 @@
         <bind_state_if_eq subject="ams_sidebar_reset_disabled" state="disabled" ref_value="1"/>
         <event_cb trigger="clicked" callback="ams_sidebar_reset_clicked"/>
       </ui_button>
+      <!-- Enable: a unit switched off at the printer (Happy Hare's MMU ENABLE=0) refuses
+           every lane action until it is switched back on. -->
+      <ui_button name="btn_enable"
+                 variant="primary" icon="power" text="Enable" stacked_subject="ams_actions_stacked" stacked_if_eq="1"
+                 long_mode="dots" icon_hidden_subject="ams_actions_text_only" icon_hidden_if_eq="1">
+        <style name="styles.action_cell"/>
+        <bind_style_if name="styles.action_cell_text" cond="ams_actions_text_only eq 1"/>
+        <bind_style_if name="styles.action_cell_stacked" cond="ams_actions_stacked eq 1"/>
+        <bind_style_if name="styles.action_cell_quarter" cond="ui_is_portrait eq 1 and ui_breakpoint lt 3"/>
+        <bind_flag_if_eq subject="ams_sidebar_enable_shown" flag="hidden" ref_value="0"/>
+        <bind_state_if_eq subject="ams_sidebar_enable_disabled" state="disabled" ref_value="1"/>
+        <event_cb trigger="clicked" callback="ams_sidebar_enable_clicked"/>
+      </ui_button>
       <!-- Check Slots (Happy Hare): probe all slot sensors (MMU_CHECK_GATE). Shown only when supported. -->
       <!-- Probing a slot is a physical move - the firmware parks the toolhead
            and unloads/reloads each lane to test its sensor - so a job owning the
            machine disables it via ams_sidebar_check_gates_disabled. -->
       <ui_button name="btn_check_gates"
-                 variant="secondary" icon="refresh" text="Check Slots" stacked_subject="ams_actions_stacked"
-                 stacked_if_eq="1" long_mode="dots" icon_hidden_subject="ams_actions_text_only" icon_hidden_if_eq="1">
+                 variant="secondary" icon="refresh" bind_text="ams_sidebar_check_gates_text"
+                 stacked_subject="ams_actions_stacked" stacked_if_eq="1" long_mode="dots"
+                 icon_hidden_subject="ams_actions_text_only" icon_hidden_if_eq="1">
         <style name="styles.action_cell"/>
         <bind_style_if name="styles.action_cell_text" cond="ams_actions_text_only eq 1"/>
         <bind_style_if name="styles.action_cell_stacked" cond="ams_actions_stacked eq 1"/>
@@ -255,12 +345,15 @@
         <bind_state_if_eq subject="ams_sidebar_check_gates_disabled" state="disabled" ref_value="1"/>
         <bind_flag_if_eq subject="ams_sidebar_check_gates_shown" flag="hidden" ref_value="0"/>
         <event_cb trigger="clicked" callback="ams_sidebar_check_gates_clicked"/>
+        <event_cb trigger="size_changed" callback="ams_sidebar_action_resized"/>
       </ui_button>
     </lv_obj>
-    <!-- Why a filament action is unavailable (a manual unload, no assigned slot) -->
+    <!-- Why a filament action is unavailable (a manual unload, no assigned slot). Its line is
+         kept with no reason to show, so the buttons above never move as one comes and goes. -->
     <text_small name="action_reason"
                 width="100%" bind_text="ams_sidebar_action_reason" style_text_align="center" long_mode="wrap">
-      <bind_flag_if cond="ams_sidebar_action_reason_shown eq 0 or ams_action ne 0" flag="hidden"/>
+      <bind_flag_if_not_eq subject="ams_action" flag="hidden" ref_value="0"/>
+      <bind_style_if_eq name="styles.invisible" subject="ams_sidebar_action_reason_shown" ref_value="0"/>
     </text_small>
   </view>
 </component>

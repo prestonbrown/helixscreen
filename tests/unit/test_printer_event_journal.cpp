@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "pause_descriptor.h"
+#include "printer_discovery.h"
 #include "printer_event_journal.h"
 #include "system/debug_bundle_collector.h"
 
@@ -56,6 +58,18 @@ TEST_CASE("journal classifier matches the plugin's on the shared fixture",
         CHECK(classify_journal_error(line) == c["class"].get<std::string>());
         CHECK(is_mcu_disconnect(line) == c["mcu_disconnect"].get<bool>());
     }
+}
+
+TEST_CASE("journal classifier reads a firmware's own errors on that firmware",
+          "[plugin_event_journal][error-wording]") {
+    PrinterDiscovery zmod;
+    zmod.parse_objects(json::array({"zmod_ifs", "zmod_color"}));
+    CHECK(classify_journal_error("!! Filament jam detected (IFS).", &zmod) == "filament");
+    CHECK(classify_journal_error("!! No filament 2 in IFS", &zmod) == "filament");
+    CHECK(classify_journal_error("!! Failed to extract filament from extruder", &zmod) ==
+          "filament");
+    // The same words on a printer without ZMOD are nobody's.
+    CHECK(classify_journal_error("!! No filament 2 in IFS") == "other");
 }
 
 TEST_CASE("journal source decision over every plugin state", "[plugin_event_journal]") {
@@ -329,6 +343,37 @@ TEST_CASE("backfill from klippy.log places shutdowns on the wall clock", "[plugi
     CHECK(backfill_from_klippy_log(log, 1761041500.0).size() == 1);
 }
 
+TEST_CASE("backfill from the gcode store reads a firmware's own errors on that firmware",
+          "[plugin_event_journal][error-wording]") {
+    PrinterDiscovery zmod;
+    zmod.parse_objects(json::array({"zmod_ifs"}));
+    const std::vector<GcodeStoreEntry> store = {
+        {"!! No filament 2 in IFS", kT0 + 5, "response"},
+    };
+    const auto on_zmod = backfill_from_gcode_store(store, kT0, &zmod);
+    REQUIRE(on_zmod.size() == 1);
+    CHECK(on_zmod[0].cls == "filament");
+    const auto elsewhere = backfill_from_gcode_store(store, kT0);
+    REQUIRE(elsewhere.size() == 1);
+    CHECK(elsewhere[0].cls == "other");
+}
+
+TEST_CASE("backfill from klippy.log reads a firmware's own shutdowns on that firmware",
+          "[plugin_event_journal][error-wording]") {
+    PrinterDiscovery zmod;
+    zmod.parse_objects(json::array({"zmod_ifs"}));
+    const std::string log = "Start printer at Tue Oct 21 10:00:00 2026 (1761040800.0 1000.0)\n"
+                            "Stats 1100.0: gcodein=0 mcu: mcu_awake=0.001\n"
+                            "Transition to shutdown state: IFS driver failure\n";
+    const auto on_zmod = backfill_from_klippy_log(log, 0, &zmod);
+    REQUIRE(on_zmod.size() == 1);
+    CHECK(on_zmod[0].kind == journal_kind::kShutdown);
+    CHECK(on_zmod[0].cls == "filament");
+    const auto elsewhere = backfill_from_klippy_log(log, 0);
+    REQUIRE(elsewhere.size() == 1);
+    CHECK(elsewhere[0].cls == "other");
+}
+
 TEST_CASE("view and bundle read the plugin's journal and the screen's alike",
           "[plugin_event_journal]") {
     const json plugin_result = {{"entries",
@@ -371,6 +416,94 @@ TEST_CASE("view and bundle read the plugin's journal and the screen's alike",
     CHECK(build_event_journal_section(JournalSource::None, {})["source"] == "none");
 }
 
+TEST_CASE("journal entries serialize to the plugin's whole shape", "[plugin_event_journal][json]") {
+    JournalEntry rich = entry(journal_kind::kGcodeError, 1000.5, "Move out of range");
+    rich.id = 42;
+    rich.cls = "motion";
+    rich.detail = "d";
+    rich.job_id = "7";
+    rich.filename = "f.gcode";
+    rich.exception_json = R"({"type":"filament_runout"})";
+    rich.recovered = true;
+    rich.count = 3;
+    rich.last_time = 1002.5;
+    CHECK(journal_entry_to_json(rich) == json{{"id", 42},
+                                              {"time", 1000.5},
+                                              {"kind", journal_kind::kGcodeError},
+                                              {"text", "Move out of range"},
+                                              {"class", "motion"},
+                                              {"detail", "d"},
+                                              {"job", {{"job_id", "7"}, {"filename", "f.gcode"}}},
+                                              {"recovered", true},
+                                              {"exception", {{"type", "filament_runout"}}},
+                                              {"count", 3},
+                                              {"last_time", 1002.5}});
+
+    const JournalEntry plain = entry(journal_kind::kShutdown, 5.0, "x");
+    CHECK(journal_entry_to_json(plain) == json{{"id", 0},
+                                               {"time", 5.0},
+                                               {"kind", journal_kind::kShutdown},
+                                               {"text", "x"},
+                                               {"class", ""},
+                                               {"detail", ""},
+                                               {"job", nullptr},
+                                               {"recovered", false}});
+
+    CHECK(build_event_journal_section(JournalSource::Screen, {plain}) ==
+          json{{"source", "screen"}, {"entries", json::array({journal_entry_to_json(plain)})}});
+    CHECK(build_event_journal_section(JournalSource::None, {}) ==
+          json{{"source", "none"}, {"entries", json::array()}});
+
+    LocalEventJournal journal;
+    CHECK(journal.to_json() == json{{"entries", json::array()}});
+    journal.append(plain, 6.0);
+    CHECK(journal.to_json() == json{{"entries", json::array({journal_entry_to_json(plain)})}});
+}
+
+TEST_CASE("a pause carrying a firmware descriptor reads in the print status's wording",
+          "[plugin_event_journal]") {
+    const json descriptor = {{"id", 523}, {"index", 1}, {"code", 0}, {"level", 2}};
+    const std::string wording = pause_descriptor::reason_of(descriptor);
+    REQUIRE_FALSE(wording.empty());
+
+    const json wire = {{"id", 4},
+                       {"time", kT0},
+                       {"kind", "pause"},
+                       {"detail", "command"},
+                       {"exception", descriptor}};
+    const auto e = journal_entry_from_json(wire);
+    REQUIRE(e.has_value());
+    const JournalRow row = describe_journal_entry(*e);
+    CHECK(row.message == wording);
+    CHECK(row.message_tag == nullptr);
+    CHECK(journal_entry_to_json(*e)["exception"] == descriptor);
+
+    // A descriptor with no wording of its own shows its message, else the plugin's cause.
+    const auto messaged =
+        journal_entry_from_json({{"time", kT0},
+                                 {"kind", "pause"},
+                                 {"detail", "command"},
+                                 {"exception", {{"id", 1}, {"message", "Bed lost"}}}});
+    REQUIRE(messaged.has_value());
+    CHECK(describe_journal_entry(*messaged).message == "Bed lost");
+
+    const auto unworded = journal_entry_from_json(
+        {{"time", kT0}, {"kind", "pause"}, {"detail", "command"}, {"exception", {{"id", 1}}}});
+    REQUIRE(unworded.has_value());
+    CHECK(std::string(describe_journal_entry(*unworded).message_tag) == "Paused by a command");
+}
+
+TEST_CASE("a pause entry without a descriptor reads as before", "[plugin_event_journal]") {
+    const auto old = journal_entry_from_json(
+        {{"time", kT0}, {"kind", "pause"}, {"detail", "unknown"}, {"exception", json::object()}});
+    REQUIRE(old.has_value());
+    CHECK(old->exception_json.empty());
+    const JournalRow row = describe_journal_entry(*old);
+    CHECK(row.message.empty());
+    CHECK(row.message_tag == nullptr);
+    CHECK_FALSE(journal_entry_to_json(*old).contains("exception"));
+}
+
 TEST_CASE("each journal kind describes itself", "[plugin_event_journal]") {
     auto describe = [](const char* kind, std::string detail = {}) {
         JournalEntry e = entry(kind, kT0, "text");
@@ -396,6 +529,31 @@ TEST_CASE("each journal kind describes itself", "[plugin_event_journal]") {
     const auto ordered = journal_view_order(
         {entry(journal_kind::kReady, kT0), entry(journal_kind::kDisconnect, kT0 + 5)});
     CHECK(ordered.front().kind == journal_kind::kDisconnect);
+}
+
+TEST_CASE("a firmware's envelope reads as its message in the events list",
+          "[plugin_event_journal][2206]") {
+    // A printer's Klipper wraps what it reports in a JSON object. The row shows
+    // the message; the entry keeps what the printer said, for the bundle and the logs.
+    const std::string envelope =
+        "{\"code\":\"key207\",\"msg\":\"Shutdown due to webhooks request\",\"values\":[]}";
+    const std::string message = "Shutdown due to webhooks request";
+    const std::string footer = "\nOnce the underlying issue is corrected, use the\n"
+                               "FIRMWARE_RESTART command to restart the firmware.";
+    for (const auto& kind :
+         {journal_kind::kShutdown, journal_kind::kGcodeError, journal_kind::kMcuDisconnect}) {
+        JournalEntry e = entry(kind, kT0, envelope);
+        CHECK(describe_journal_entry(e).message == message);
+        CHECK(e.text == envelope);
+
+        // Klipper's restart advice after the object stays, as it does for any printer.
+        e.text = envelope + footer;
+        CHECK(describe_journal_entry(e).message == message + footer);
+
+        // A line with no envelope in it is shown as it is.
+        e.text = "MCU 'extruder' shutdown: Timer too close";
+        CHECK(describe_journal_entry(e).message == e.text);
+    }
 }
 
 TEST_CASE("pause cause from the screen's recent entries", "[plugin_event_journal]") {

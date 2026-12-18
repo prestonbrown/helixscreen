@@ -1,6 +1,7 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "../../include/runtime_config.h"
 #include "../../include/wifi_backend.h"
 #include "../../include/wifi_backend_mock.h"
 #if !defined(__APPLE__) && !defined(__ANDROID__)
@@ -9,6 +10,7 @@
 
 #include <spdlog/spdlog.h>
 
+#include <algorithm>
 #include <chrono>
 #include <thread>
 
@@ -37,19 +39,21 @@
  * - Event callback validation: Events should not fire when backend stopped
  */
 
-// ============================================================================
 // Global LVGL Initialization (called once)
-// ============================================================================
 
 // No LVGL initialization needed - WiFi backend uses std::thread, not LVGL timers
 
-// ============================================================================
 // Test Fixtures
-// ============================================================================
 
 class WiFiBackendTestFixture {
   public:
     WiFiBackendTestFixture() {
+        // The mock's 2 s scan and 2-3 s connect delays run at a tenth of their length: long
+        // enough that a stop() right after trigger_scan() still cancels one in flight.
+        auto* config = get_runtime_config();
+        original_speedup_ = config->sim_speedup;
+        config->sim_speedup = 10.0;
+
         // Create mock backend directly for testing
         backend = std::make_unique<WifiBackendMock>();
 
@@ -60,10 +64,10 @@ class WiFiBackendTestFixture {
     }
 
     ~WiFiBackendTestFixture() {
-        // Cleanup backend
         if (backend) {
             backend->stop();
         }
+        get_runtime_config()->sim_speedup = original_speedup_;
     }
 
     /**
@@ -120,6 +124,7 @@ class WiFiBackendTestFixture {
     std::unique_ptr<WifiBackend> backend;
 
     // Test state (protected by mutex for thread safety)
+    double original_speedup_ = 1.0;
     std::mutex event_mutex_;
     std::condition_variable event_cv_;
     int event_count = 0;
@@ -127,9 +132,7 @@ class WiFiBackendTestFixture {
     std::string last_event_data;
 };
 
-// ============================================================================
 // Backend Lifecycle Tests
-// ============================================================================
 
 TEST_CASE_METHOD(WiFiBackendTestFixture, "Backend lifecycle",
                  "[network][backend][lifecycle][slow]") {
@@ -191,9 +194,7 @@ TEST_CASE_METHOD(WiFiBackendTestFixture, "Backend lifecycle",
     }
 }
 
-// ============================================================================
 // Event System Tests
-// ============================================================================
 
 TEST_CASE_METHOD(WiFiBackendTestFixture, "Backend event system",
                  "[network][backend][events][slow]") {
@@ -267,9 +268,7 @@ TEST_CASE_METHOD(WiFiBackendTestFixture, "Backend event system",
     }
 }
 
-// ============================================================================
 // Mock Backend Scan Tests
-// ============================================================================
 
 TEST_CASE_METHOD(WiFiBackendTestFixture, "Mock backend scan behavior",
                  "[network][backend][mock][scan][slow]") {
@@ -303,7 +302,6 @@ TEST_CASE_METHOD(WiFiBackendTestFixture, "Mock backend scan behavior",
         // Wait for scan to complete with proper synchronization
         REQUIRE(wait_for_event_count(1, 5000));
 
-        // Get scan results
         std::vector<WiFiNetwork> networks;
         WiFiError result = backend->get_scan_results(networks);
         REQUIRE(result.success());
@@ -411,9 +409,16 @@ TEST_CASE_METHOD(WiFiBackendTestFixture, "Mock backend scan behavior",
     }
 }
 
-// ============================================================================
 // Mock Backend Connection Tests
-// ============================================================================
+
+// An open network strong enough that the mock never times its connection out, so a connect to it
+// ends in CONNECTED. (The strongest scan result can be a secured one the test has no password for.)
+static const WiFiNetwork* find_connectable_open_network(const std::vector<WiFiNetwork>& networks) {
+    auto it = std::find_if(networks.begin(), networks.end(), [](const WiFiNetwork& n) {
+        return !n.is_secured && n.signal_strength >= 20;
+    });
+    return it == networks.end() ? nullptr : &*it;
+}
 
 TEST_CASE_METHOD(WiFiBackendTestFixture, "Mock backend connection behavior",
                  "[network][backend][mock][connect][slow]") {
@@ -441,7 +446,6 @@ TEST_CASE_METHOD(WiFiBackendTestFixture, "Mock backend connection behavior",
             notify_event();
         });
 
-        // Get a secured network
         backend->trigger_scan();
         REQUIRE(wait_for_event_count(1, 5000));
 
@@ -466,7 +470,6 @@ TEST_CASE_METHOD(WiFiBackendTestFixture, "Mock backend connection behavior",
             notify_event();
         });
 
-        // Get available networks
         backend->trigger_scan();
         REQUIRE(wait_for_event_count(1, 5000));
 
@@ -481,15 +484,13 @@ TEST_CASE_METHOD(WiFiBackendTestFixture, "Mock backend connection behavior",
             notify_event();
         });
 
-        // Connect to first network (mock backend simulates 2-3s delay)
-        WiFiError result = backend->connect_network(networks[0].ssid, "test_password");
+        // The mock simulates a 2-3 s connect delay
+        const WiFiNetwork* open = find_connectable_open_network(networks);
+        REQUIRE(open != nullptr);
+        WiFiError result = backend->connect_network(open->ssid, "");
         REQUIRE(result.success()); // Connection initiated
 
-        // Wait for CONNECTED event with proper synchronization
-        bool connected = wait_for_event_count(1, 5000);
-
-        // Note: Mock has 5% chance of auth failure, might not always succeed
-        INFO("Got CONNECTED event: " << (connected ? "yes" : "no"));
+        REQUIRE(wait_for_event_count(1, 5000));
     }
 
     SECTION("disconnect_network() is safe when not connected") {
@@ -511,7 +512,6 @@ TEST_CASE_METHOD(WiFiBackendTestFixture, "Mock backend connection behavior",
             notify_event();
         });
 
-        // Get networks and connect
         backend->trigger_scan();
         REQUIRE(wait_for_event_count(1, 5000));
 
@@ -524,23 +524,98 @@ TEST_CASE_METHOD(WiFiBackendTestFixture, "Mock backend connection behavior",
             notify_event();
         });
 
-        backend->connect_network(networks[0].ssid, "test_password");
+        const WiFiNetwork* open = find_connectable_open_network(networks);
+        REQUIRE(open != nullptr);
+        REQUIRE(backend->connect_network(open->ssid, "").success());
 
-        // Wait for connection with proper synchronization
-        bool connected = wait_for_event_count(1, 5000);
+        REQUIRE(wait_for_event_count(1, 5000));
 
-        if (connected) {
-            status = backend->get_status();
-            REQUIRE(status.connected);
-            REQUIRE_FALSE(status.ssid.empty());
-            REQUIRE_FALSE(status.ip_address.empty());
-        }
+        status = backend->get_status();
+        REQUIRE(status.connected);
+        REQUIRE_FALSE(status.ssid.empty());
+        REQUIRE_FALSE(status.ip_address.empty());
     }
 }
 
-// ============================================================================
+// The control lane disconnects, or forgets the connected network, while the
+// radio toggle clears the connection on its caller's thread. Both go through
+// the backend's status lock, so ThreadSanitizer reports this case when either
+// side stops taking it.
+TEST_CASE("The mock backend reads its connection under the status lock",
+          "[network][backend][mock][race][1293]") {
+    WifiBackendMock mock;
+    REQUIRE(mock.start().success());
+    mock.set_connected_state(true, "HomeNetwork-5G");
+
+    void (*op)(WifiBackendMock&) = nullptr;
+    SECTION("a disconnect") {
+        op = [](WifiBackendMock& backend) { backend.disconnect_network(); };
+    }
+    SECTION("forgetting the connected network") {
+        // A forget reads the connection only for a network it has saved.
+        REQUIRE(mock.connect_network("HomeNetwork-5G", "12345678", false).success());
+        op = [](WifiBackendMock& backend) { backend.forget_network("HomeNetwork-5G"); };
+    }
+
+    // The lane reads after the radio toggle has written. The pause orders the
+    // two in time only: it is no happens-before edge for ThreadSanitizer to lean on.
+    std::thread control_lane([op, &mock] {
+        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+        op(mock);
+    });
+    mock.set_radio_enabled(false);
+    control_lane.join();
+
+    CHECK_FALSE(mock.get_status().connected);
+    CHECK_FALSE(mock.is_radio_enabled());
+}
+
+// The mock stands in for a backend that keeps keys: a network it joined is
+// reported saved and can be joined again without the password.
+TEST_CASE("The mock backend remembers the networks it joined",
+          "[network][backend][mock][wifi_saved]") {
+    WifiBackendMock mock;
+    REQUIRE(mock.start().success());
+
+    auto saved_flag = [&mock](const std::string& ssid) {
+        std::vector<WiFiNetwork> networks;
+        REQUIRE(mock.get_scan_results(networks).success());
+        const auto it = std::find_if(networks.begin(), networks.end(),
+                                     [&ssid](const WiFiNetwork& n) { return n.ssid == ssid; });
+        REQUIRE(it != networks.end());
+        return it->saved;
+    };
+
+    CHECK_FALSE(saved_flag("HomeNetwork-5G"));
+    CHECK(mock.connect_saved_network("HomeNetwork-5G").result == WiFiResult::NOT_SAVED);
+
+    REQUIRE(mock.connect_network("HomeNetwork-5G", "12345678", false).success());
+    CHECK(saved_flag("HomeNetwork-5G"));
+    // A secured join with no password is refused outright, so success here
+    // means the stored password was used.
+    CHECK(mock.connect_saved_network("HomeNetwork-5G").success());
+}
+
+// A connect completing onto network Y while a forget of the connected network X
+// is between its decision and its clear must leave Y connected.
+TEST_CASE("Forgetting a network never drops a connection to a different one",
+          "[network][backend][mock][race]") {
+    WifiBackendMock mock;
+    REQUIRE(mock.start().success());
+    REQUIRE(mock.connect_network("HomeNetwork-5G", "12345678", false).success());
+    mock.set_connected_state(true, "HomeNetwork-5G", "192.168.1.5", 80);
+
+    mock.set_before_connection_clear_for_test(
+        [&mock] { mock.set_connected_state(true, "OtherNetwork", "192.168.1.6", 70); });
+    mock.forget_network("HomeNetwork-5G");
+    mock.set_before_connection_clear_for_test(nullptr);
+
+    const auto status = mock.get_status();
+    CHECK(status.connected);
+    CHECK(status.ssid == "OtherNetwork");
+}
+
 // Timer Cleanup Tests
-// ============================================================================
 
 TEST_CASE_METHOD(WiFiBackendTestFixture, "Backend timer cleanup",
                  "[network][backend][cleanup][slow]") {
@@ -563,7 +638,6 @@ TEST_CASE_METHOD(WiFiBackendTestFixture, "Backend timer cleanup",
             notify_event();
         });
 
-        // Get networks
         backend->trigger_scan();
         REQUIRE(wait_for_event_count(1, 5000));
 
@@ -603,21 +677,18 @@ TEST_CASE_METHOD(WiFiBackendTestFixture, "Backend timer cleanup",
         // Stop immediately (before scan completes)
         backend->stop();
 
-        // Wait to ensure scan thread is fully cleaned up
-        std::this_thread::sleep_for(std::chrono::milliseconds(3000));
+        // Three times the fixture's shortened 200 ms scan, so a scan that survived stop() would
+        // have fired by now.
+        std::this_thread::sleep_for(std::chrono::milliseconds(600));
 
         // Event should NOT fire (thread was canceled)
         REQUIRE(event_count == 0);
     }
 }
 
-// ============================================================================
 // Edge Cases
-// ============================================================================
 
-// ============================================================================
 // Non-Blocking Construction Tests (proposed API)
-// ============================================================================
 //
 // WifiBackend::create() currently calls the concrete backend's start()
 // inline on the calling thread. For WifiBackendNetworkManager that means
@@ -714,23 +785,21 @@ TEST_CASE_METHOD(WiFiBackendTestFixture, "Backend edge cases",
 }
 
 #if !defined(__APPLE__) && !defined(__ANDROID__)
-// ============================================================================
-// Regression: wpa_supplicant backend must NOT report "running" after a FAILED
-// init (helixscreen#1036).
+// wpa_supplicant backend must NOT report "running" after a FAILED init
+// (helixscreen#1036).
 //
 // On a fresh boot the control socket can be present (so discovery + preflight
 // pass) while wpa_supplicant isn't actually answering yet, so the control
-// connection / ATTACH fails. The old code keyed is_running() off init_complete_,
-// which signal_init_complete() sets on *every* init path — success OR failure —
-// so a dead backend reported as "running". The wizard then believed WiFi was up,
-// every scan returned "Backend not started", and nothing ever retried. is_running()
-// now keys off init_succeeded_ (set only on a fully-connected init), so a failed
-// init reports honestly and the retry paths re-attempt.
+// connection / ATTACH fails. is_running() keys off init_succeeded_ (set only on
+// a fully-connected init), not init_complete_, which signal_init_complete() sets
+// on *every* init path — success OR failure. Otherwise a dead backend reports
+// "running", the wizard believes WiFi is up, every scan returns "Backend not
+// started", and nothing ever retries. A failed init must report honestly so the
+// retry paths re-attempt.
 //
 // We fake the failure with a bound-but-unanswered AF_UNIX DGRAM socket pointed at
 // by HELIX_WPA_SOCKET_DIR: directory iteration + is_socket() + permission checks
 // pass, but it speaks no wpa protocol, so init_wpa() fails at connect/ATTACH.
-// ============================================================================
 TEST_CASE("WpaBackend honest is_running after failed init (#1036)",
           "[network][backend][wpa][slow]") {
     char dir_template[] = "/tmp/helix_wpa_test_XXXXXX";
@@ -768,14 +837,12 @@ TEST_CASE("WpaBackend honest is_running after failed init (#1036)",
     ::rmdir(dir);
 }
 
-// ============================================================================
 // read_ctrl_interface_from_conf — config-file ctrl_interface parsing (#1036)
 //
 // Vendor firmwares often launch `wpa_supplicant -c <conf>` with a non-standard
 // ctrl_interface set inside the config file rather than via -O/-C on the
 // command line. The /proc cmdline scan parses that file so we can auto-detect
 // the socket directory without a manual HELIX_WPA_SOCKET_DIR override.
-// ============================================================================
 TEST_CASE("WpaBackend never offers static IPv4, so the row hides", "[network][wifi][ipv4]") {
     WifiBackendWpaSupplicant backend;
     CHECK_FALSE(backend.supports_ipv4_config());

@@ -12,13 +12,20 @@
  * Written TDD-style - tests WILL FAIL if TelemetryManager is removed.
  */
 
+#include "ui_ams_device_operations_overlay.h"
+#include "ui_modal.h"
+#include "ui_nav_manager.h"
+#include "ui_spaghetti_detection_modal.h"
+
 #include "../fake_moonraker_client.h"
 #include "../lvgl_test_fixture.h"
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/armed_timers.h"
 #include "../test_helpers/config_test_access.h"
+#include "../test_helpers/navigation_manager_test_access.h"
 #include "../test_helpers/printer_state_test_access.h"
 #include "../test_helpers/scoped_board.h"
+#include "../test_helpers/scoped_mock_ams.h"
 #include "../test_helpers/scoped_moonraker_api.h"
 #include "../test_helpers/scoped_moonraker_client.h"
 #include "../test_helpers/telemetry_manager_test_access.h"
@@ -29,20 +36,29 @@
 #include "config.h"
 #include "core/update_queue.h"
 #include "display_settings_manager.h"
+#include "filament_database.h"
 #include "moonraker_api.h"
 #include "moonraker_client_mock.h"
 #include "platform_table.h"
+#include "printer_capabilities_state.h"
 #include "printer_discovery.h"
+#include "printer_event_journal.h"
+#include "printer_network_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
+#include "printer_temperature_state.h"
 #include "runtime_config.h"
 #include "screensaver_registry.h"
 #include "screensaver_usage.h"
 #include "system/debug_bundle_collector.h"
 #include "system/sha256_util.h"
 #include "system/telemetry_manager.h"
+#include "system/usage_actions.h"
+#include "system/usage_history.h"
 #include "theme_loader.h"
 #include "theme_manager.h"
 #include "version.h"
+#include "wizard_step.h"
 
 #include <algorithm>
 #include <cctype>
@@ -64,9 +80,7 @@ namespace fs = std::filesystem;
 
 // TelemetryManager is a global singleton (not namespaced)
 
-// ============================================================================
 // UUID v4 Generation [telemetry][uuid]
-// ============================================================================
 
 TEST_CASE("UUID v4: random 8-4-4-4-12 hex with version 4 and an RFC 4122 variant",
           "[telemetry][uuid]") {
@@ -85,9 +99,7 @@ TEST_CASE("UUID v4: random 8-4-4-4-12 hex with version 4 and an RFC 4122 variant
     REQUIRE(uuids.size() == kNumUuids);
 }
 
-// ============================================================================
 // Double-hash Anonymization [telemetry][hash]
-// ============================================================================
 
 TEST_CASE("sha256_hex matches the FIPS 180-4 test vectors", "[telemetry][hash]") {
     REQUIRE(helix::sha256_hex("") ==
@@ -113,9 +125,7 @@ TEST_CASE("hash_device_id: a stable, salted 64-hex SHA-256 of the UUID", "[telem
     CHECK(std::regex_match(TelemetryManager::hash_device_id("", ""), hex64));
 }
 
-// ============================================================================
 // Event Queue [telemetry][queue]
-// ============================================================================
 
 TEST_CASE_METHOD(TelemetryTestFixture, "Queue: enqueue, snapshot and clear", "[telemetry][queue]") {
     auto& tm = TelemetryManager::instance();
@@ -226,9 +236,7 @@ TEST_CASE_METHOD(TelemetryTestFixture, "Queue: respects max capacity and drops o
     REQUIRE(last_event["event"] == "print_outcome");
 }
 
-// ============================================================================
 // Session Event Schema [telemetry][session]
-// ============================================================================
 
 TEST_CASE_METHOD(TelemetryTestFixture, "Session event: envelope, app and host fields, no PII",
                  "[telemetry][session]") {
@@ -309,9 +317,7 @@ TEST_CASE_METHOD(TelemetryTestFixture, "Session event: app.board is the resolved
     CHECK(event["app"]["platform"] == helix::platform::current_key());
 }
 
-// ============================================================================
 // Print Outcome Event Schema [telemetry][print_outcome]
-// ============================================================================
 
 TEST_CASE_METHOD(TelemetryTestFixture, "Print outcome event: carries the job's figures, no file",
                  "[telemetry][print_outcome]") {
@@ -362,9 +368,488 @@ TEST_CASE_METHOD(TelemetryTestFixture, "Print outcome event: carries the job's f
     }
 }
 
-// ============================================================================
+namespace {
+
+json last_print_outcome(TelemetryManager& tm) {
+    json found;
+    for (const auto& e : tm.get_queue_snapshot()) {
+        if (e.value("event", "") == "print_outcome") {
+            found = e;
+        }
+    }
+    return found;
+}
+
+} // namespace
+
+TEST_CASE_METHOD(TelemetryTestFixture,
+                 "Print outcome observer reports the highest targets of the job, not the "
+                 "cooled-down ones at its end",
+                 "[telemetry][print_outcome]") {
+    lv_init_safe();
+    auto& tm = TelemetryManager::instance();
+    tm.set_enabled(true);
+    auto& state = get_printer_state();
+    PrinterStateTestAccess::reset(state);
+    state.init_subjects(false);
+
+    auto* job = state.print_state().get_print_state_enum_subject();
+    auto* nozzle = state.temperature_state().get_active_extruder_target_subject();
+    auto* bed = state.temperature_state().get_bed_target_subject();
+    auto set_job = [&](PrintJobState s) { lv_subject_set_int(job, static_cast<int>(s)); };
+
+    {
+        auto guards = tm.init_print_outcome_observer();
+
+        // Targets left over from before the job do not count toward it.
+        lv_subject_set_int(nozzle, 2800);
+        lv_subject_set_int(bed, 1100);
+        lv_subject_set_int(nozzle, 0);
+        lv_subject_set_int(bed, 0);
+
+        set_job(PrintJobState::PRINTING);
+        lv_subject_set_int(bed, 600);
+        lv_subject_set_int(nozzle, 1500); // probing temperature
+        lv_subject_set_int(nozzle, 2150);
+        lv_subject_set_int(nozzle, 2050);
+        // End gcode turns the heaters off before the printer reports the end.
+        lv_subject_set_int(nozzle, 0);
+        lv_subject_set_int(bed, 0);
+        set_job(PrintJobState::COMPLETE);
+
+        auto first = last_print_outcome(tm);
+        REQUIRE(first.is_object());
+        CHECK(first["nozzle_temp"] == 215);
+        CHECK(first["bed_temp"] == 60);
+
+        // The next job starts from nothing: its cooler targets are its own.
+        set_job(PrintJobState::STANDBY);
+        set_job(PrintJobState::PRINTING);
+        lv_subject_set_int(nozzle, 2000);
+        lv_subject_set_int(bed, 500);
+        set_job(PrintJobState::CANCELLED);
+
+        auto second = last_print_outcome(tm);
+        CHECK(second["nozzle_temp"] == 200);
+        CHECK(second["bed_temp"] == 50);
+    }
+    PrinterStateTestAccess::reset(state);
+}
+
+TEST_CASE_METHOD(TelemetryTestFixture,
+                 "Print outcome observer asks for metadata only when the job names a file",
+                 "[telemetry][print_outcome]") {
+    lv_init_safe();
+    auto& tm = TelemetryManager::instance();
+    tm.set_enabled(true);
+    auto& state = get_printer_state();
+    PrinterStateTestAccess::reset(state);
+    state.init_subjects(false);
+
+    helix::test::FakeMoonrakerClient client;
+    MoonrakerAPI api(client, state);
+    ScopedMoonrakerApi installed(&api);
+
+    auto* job = state.print_state().get_print_state_enum_subject();
+    auto start_job = [&](const char* name) {
+        lv_subject_set_int(job, static_cast<int>(PrintJobState::STANDBY));
+        lv_subject_set_string(state.print_state().get_print_filename_subject(), name);
+        lv_subject_set_int(job, static_cast<int>(PrintJobState::PRINTING));
+    };
+    {
+        auto guards = tm.init_print_outcome_observer();
+        lv_subject_set_int(job, static_cast<int>(PrintJobState::STANDBY));
+
+        // Kalico's PRINT_PA_TOWER: a job with no file behind it.
+        start_job("PA tower");
+        CHECK(client.rpc_count("server.files.metadata") == 0);
+
+        start_job("PA tower v2.gcode");
+        CHECK(client.rpc_count("server.files.metadata") == 1);
+    }
+    PrinterStateTestAccess::reset(state);
+}
+
+TEST_CASE_METHOD(TelemetryTestFixture,
+                 "Print outcome observer says how far the job got, who canceled it and why "
+                 "it failed",
+                 "[telemetry][print_outcome]") {
+    lv_init_safe();
+    auto& tm = TelemetryManager::instance();
+    tm.set_enabled(true);
+    auto& state = get_printer_state();
+    PrinterStateTestAccess::reset(state);
+    state.init_subjects(false);
+
+    auto* job = state.print_state().get_print_state_enum_subject();
+    auto* progress = state.print_state().get_print_progress_subject();
+    auto* message = state.print_state().get_print_message_subject();
+    lv_subject_set_int(state.network_state().get_klippy_state_subject(),
+                       static_cast<int>(KlippyState::READY));
+    auto set_job = [&](PrintJobState s) { lv_subject_set_int(job, static_cast<int>(s)); };
+    helix::test::FakeMoonrakerClient client;
+    MoonrakerAPI api(client, state);
+    ScopedMoonrakerApi installed(&api);
+    auto cancel_from_screen = [&]() {
+        api.job().cancel_print([] {}, [](const MoonrakerError&) {});
+    };
+
+    {
+        auto guards = tm.init_print_outcome_observer();
+
+        // A cancel from elsewhere, after the cancel macro reset the file position.
+        set_job(PrintJobState::PRINTING);
+        lv_subject_set_int(progress, 37);
+        lv_subject_set_int(progress, 0);
+        set_job(PrintJobState::CANCELLED);
+        auto external = last_print_outcome(tm);
+        CHECK(external["progress_pct"] == 37);
+        CHECK(external["cancel_origin"] == "external");
+        CHECK(external["failure_class"] == "none");
+
+        // A cancel the screen sent.
+        set_job(PrintJobState::STANDBY);
+        set_job(PrintJobState::PRINTING);
+        lv_subject_set_int(progress, 12);
+        cancel_from_screen();
+        set_job(PrintJobState::CANCELLED);
+        auto in_app = last_print_outcome(tm);
+        CHECK(in_app["progress_pct"] == 12);
+        CHECK(in_app["cancel_origin"] == "in_app");
+
+        // A cancel the screen sent as a CANCEL_PRINT macro.
+        set_job(PrintJobState::STANDBY);
+        set_job(PrintJobState::PRINTING);
+        tm.notify_print_cancel_requested();
+        set_job(PrintJobState::CANCELLED);
+        CHECK(last_print_outcome(tm)["cancel_origin"] == "in_app");
+
+        // A cancel asked for before a job started is not that job's.
+        set_job(PrintJobState::STANDBY);
+        cancel_from_screen();
+        set_job(PrintJobState::PRINTING);
+        set_job(PrintJobState::CANCELLED);
+        CHECK(last_print_outcome(tm)["cancel_origin"] == "external");
+
+        // A failure says why, as a class and never in Klipper's words.
+        set_job(PrintJobState::STANDBY);
+        set_job(PrintJobState::PRINTING);
+        lv_subject_set_int(progress, 80);
+        lv_subject_set_string(message, "Heater extruder not heating at expected rate");
+        set_job(PrintJobState::ERROR);
+        auto failed = last_print_outcome(tm);
+        CHECK(failed["failure_class"] == "thermal_runaway");
+        CHECK_FALSE(failed.contains("cancel_origin"));
+        CHECK(failed.dump().find("Heater") == std::string::npos);
+
+        // A finished job reports neither.
+        lv_subject_set_string(message, "");
+        set_job(PrintJobState::STANDBY);
+        set_job(PrintJobState::PRINTING);
+        lv_subject_set_int(progress, 100);
+        set_job(PrintJobState::COMPLETE);
+        auto done = last_print_outcome(tm);
+        CHECK(done["progress_pct"] == 100);
+        CHECK_FALSE(done.contains("cancel_origin"));
+        CHECK_FALSE(done.contains("failure_class"));
+    }
+    PrinterStateTestAccess::reset(state);
+}
+
+TEST_CASE_METHOD(TelemetryTestFixture,
+                 "Print outcome falls back to the loaded lane's material when the file names "
+                 "none",
+                 "[telemetry][print_outcome]") {
+    lv_init_safe();
+    auto& tm = TelemetryManager::instance();
+    tm.set_enabled(true);
+    auto& state = get_printer_state();
+    PrinterStateTestAccess::reset(state);
+    state.init_subjects(false);
+    auto* job = state.print_state().get_print_state_enum_subject();
+    auto set_job = [&](PrintJobState s) { lv_subject_set_int(job, static_cast<int>(s)); };
+
+    {
+        helix::test::ScopedMockAms ams({{0xFF0000, "PETG"}});
+        auto guards = tm.init_print_outcome_observer();
+        set_job(PrintJobState::PRINTING);
+        set_job(PrintJobState::COMPLETE);
+        CHECK(last_print_outcome(tm)["filament_type"] == "PETG");
+
+        // The lane printed from outranks what is loaded when the job ends: end
+        // gcode may have unloaded it and loaded another.
+        set_job(PrintJobState::STANDBY);
+        set_job(PrintJobState::PRINTING);
+        ams.load(0, 0x00FF00, "ABS", helix::SlotStatus::LOADED);
+        set_job(PrintJobState::COMPLETE);
+        CHECK(last_print_outcome(tm)["filament_type"] == "PETG");
+    }
+    PrinterStateTestAccess::reset(state);
+}
+
+TEST_CASE_METHOD(TelemetryTestFixture,
+                 "Print outcome observer registered mid-job keeps nothing from the job before it",
+                 "[telemetry][print_outcome]") {
+    lv_init_safe();
+    auto& tm = TelemetryManager::instance();
+    tm.set_enabled(true);
+    auto& state = get_printer_state();
+    PrinterStateTestAccess::reset(state);
+    state.init_subjects(false);
+    auto* job = state.print_state().get_print_state_enum_subject();
+    auto* progress = state.print_state().get_print_progress_subject();
+    auto set_job = [&](PrintJobState s) { lv_subject_set_int(job, static_cast<int>(s)); };
+
+    {
+        helix::test::ScopedMockAms ams({{0xFF0000, "PETG"}});
+        {
+            auto guards = tm.init_print_outcome_observer();
+            set_job(PrintJobState::PRINTING);
+            lv_subject_set_int(progress, 90);
+        }
+        // Another job is running when the observer comes back (a reconnect or
+        // printer switch), so it sees no start of a job to reset on.
+        lv_subject_set_int(progress, 10);
+        ams.load(0, 0x00FF00, "ABS", helix::SlotStatus::LOADED);
+        {
+            auto guards = tm.init_print_outcome_observer();
+            lv_subject_set_int(progress, 20);
+            set_job(PrintJobState::CANCELLED);
+            auto outcome = last_print_outcome(tm);
+            REQUIRE(outcome.is_object());
+            CHECK(outcome["progress_pct"] == 20);
+            CHECK(outcome["filament_type"] == "ABS");
+        }
+    }
+    PrinterStateTestAccess::reset(state);
+}
+
+TEST_CASE_METHOD(TelemetryTestFixture,
+                 "Print outcome never sends a material type only the user defined",
+                 "[telemetry][print_outcome]") {
+    lv_init_safe();
+    auto& tm = TelemetryManager::instance();
+    tm.set_enabled(true);
+    auto& state = get_printer_state();
+    PrinterStateTestAccess::reset(state);
+    state.init_subjects(false);
+    auto* job = state.print_state().get_print_state_enum_subject();
+    auto set_job = [&](PrintJobState s) { lv_subject_set_int(job, static_cast<int>(s)); };
+
+    write_file("user_types.json", R"({"types": [{"name": "Bobs Garage Blend", "nozzle_min": 210,
+                                                 "nozzle_max": 230, "bed": 60}]})");
+    filament::load_materials_from("assets/filaments.json",
+                                  (temp_dir() / "user_types.json").string());
+    REQUIRE(filament::find_material("Bobs Garage Blend"));
+    {
+        helix::test::ScopedMockAms ams({{0xFF0000, "Bobs Garage Blend"}});
+        auto guards = tm.init_print_outcome_observer();
+        set_job(PrintJobState::PRINTING);
+        set_job(PrintJobState::COMPLETE);
+        auto outcome = last_print_outcome(tm);
+        REQUIRE(outcome.is_object());
+        CHECK(outcome["filament_type"] == "");
+    }
+    filament::reload_materials();
+    PrinterStateTestAccess::reset(state);
+}
+
+// filament_op [telemetry][filament_op]
+
+namespace {
+
+std::vector<json> events_named(TelemetryManager& tm, const std::string& name) {
+    std::vector<json> out;
+    for (const auto& e : tm.get_queue_snapshot()) {
+        if (e.value("event", "") == name) {
+            out.push_back(e);
+        }
+    }
+    return out;
+}
+
+} // namespace
+
+TEST_CASE_METHOD(TelemetryTestFixture, "filament_op event carries fixed tokens only",
+                 "[telemetry][filament_op]") {
+    using namespace helix::telemetry;
+    auto& tm = TelemetryManager::instance();
+    tm.set_enabled(true);
+    tm.record_filament_op("afc", FilamentOp::ToolChange, FilamentOpOutcome::Failed,
+                          FilamentOpError::Hub, 75, true);
+    auto events = events_named(tm, "filament_op");
+    REQUIRE(events.size() == 1);
+    const auto& e = events[0];
+    CHECK(e["backend"] == "afc");
+    CHECK(e["op"] == "tool_change");
+    CHECK(e["outcome"] == "failed");
+    CHECK(e["error_class"] == "hub");
+    CHECK(e["duration_bucket"] == "1-2min");
+    CHECK(e["during_print"] == true);
+    CHECK(e["count"] == 1);
+}
+
+TEST_CASE_METHOD(TelemetryTestFixture,
+                 "filament_op pools repeats into counted tallies so nothing floods or is lost",
+                 "[telemetry][filament_op]") {
+    using namespace helix::telemetry;
+    using namespace std::chrono_literals;
+    auto& tm = TelemetryManager::instance();
+    tm.set_enabled(true);
+    auto fail = [&](FilamentOpError error) {
+        tm.record_filament_op("ace", FilamentOp::Load, FilamentOpOutcome::Failed, error, 20, false);
+    };
+    auto total = [&]() {
+        int64_t n = 0;
+        for (const auto& e : events_named(tm, "filament_op")) {
+            n += e["count"].get<int64_t>();
+        }
+        return n;
+    };
+
+    // A failure is queued at once; the same failure repeating is pooled.
+    for (int i = 0; i < 20; ++i) {
+        fail(FilamentOpError::Jam);
+    }
+    CHECK(events_named(tm, "filament_op").size() == 1);
+    // A different failure is its own.
+    fail(FilamentOpError::Hub);
+    CHECK(events_named(tm, "filament_op").size() == 2);
+    // After the interval the next one is queued and carries the repeats pooled since.
+    TelemetryManagerTestAccess::advance_clock(tm, 5min);
+    fail(FilamentOpError::Jam);
+    auto events = events_named(tm, "filament_op");
+    REQUIRE(events.size() == 3);
+    CHECK(events[2]["count"] == 20);
+    CHECK(total() == 22);
+
+    // A long multicolor print: every success counted, in one pooled row.
+    tm.clear_queue();
+    for (int i = 0; i < 600; ++i) {
+        tm.record_filament_op("ace", FilamentOp::ToolChange, FilamentOpOutcome::Succeeded,
+                              FilamentOpError::NoError, 20, true);
+    }
+    CHECK(events_named(tm, "filament_op").empty());
+    tm.flush_filament_ops();
+    events = events_named(tm, "filament_op");
+    REQUIRE(events.size() == 1);
+    CHECK(events[0]["count"] == 600);
+    CHECK(events[0]["outcome"] == "success");
+}
+
+TEST_CASE_METHOD(TelemetryTestFixture,
+                 "filament_op observer records the filament system's operations",
+                 "[telemetry][filament_op]") {
+    lv_init_safe();
+    auto& tm = TelemetryManager::instance();
+    tm.set_enabled(true);
+    auto& state = get_printer_state();
+    PrinterStateTestAccess::reset(state);
+    state.init_subjects(false);
+    {
+        helix::test::ScopedMockAms ams(2);
+        auto guards = tm.init_filament_op_observer();
+        auto& ams_state = helix::AmsState::instance();
+        ams_state.set_action(helix::AmsAction::UNLOADING);
+        ams_state.set_action(helix::AmsAction::LOADING);
+        ams_state.set_action(helix::AmsAction::IDLE);
+        CHECK(events_named(tm, "filament_op").empty()); // successes are pooled
+        tm.flush_filament_ops();
+        auto events = events_named(tm, "filament_op");
+        REQUIRE(events.size() == 1);
+        CHECK(events[0]["op"] == "tool_change");
+        CHECK(events[0]["outcome"] == "success");
+        CHECK(events[0]["error_class"] == "none");
+        CHECK(events[0]["during_print"] == false);
+
+        ams_state.set_action(helix::AmsAction::LOADING);
+        tm.notify_filament_op_cancel_requested();
+        ams_state.set_action(helix::AmsAction::IDLE);
+        events = events_named(tm, "filament_op");
+        REQUIRE(events.size() == 2);
+        CHECK(events[1]["outcome"] == "aborted");
+
+        // A failure is classed by the fault's cause, not the operation's line.
+        ams_state.set_action(helix::AmsAction::LOADING);
+        state.print_state().set_last_gcode_error("Filament jam detected in lane 1",
+                                                 helix::wall_now_s());
+        ams_state.set_action(helix::AmsAction::ERROR);
+        events = events_named(tm, "filament_op");
+        REQUIRE(events.size() == 3);
+        CHECK(events[2]["outcome"] == "failed");
+        CHECK(events[2]["error_class"] == "jam");
+
+        // The filament panel's Abort ends the running operation as aborted.
+        ams_state.set_action(helix::AmsAction::IDLE);
+        ams_state.set_action(helix::AmsAction::LOADING);
+        helix::ui::abort_ams_operation();
+        ams_state.set_action(helix::AmsAction::IDLE);
+        tm.flush_filament_ops(); // a repeat of the abort above is pooled
+        events = events_named(tm, "filament_op");
+        REQUIRE(events.size() == 4);
+        CHECK(events[3]["outcome"] == "aborted");
+    }
+    PrinterStateTestAccess::reset(state);
+}
+
+TEST_CASE_METHOD(TelemetryTestFixture,
+                 "filament_op pool is sent by the snapshot and at shutdown, and dropped with "
+                 "the queue or when telemetry is turned off",
+                 "[telemetry][filament_op]") {
+    using namespace helix::telemetry;
+    auto& tm = TelemetryManager::instance();
+    tm.set_enabled(true);
+    auto succeed = [&]() {
+        tm.record_filament_op("ace", FilamentOp::Load, FilamentOpOutcome::Succeeded,
+                              FilamentOpError::NoError, 20, false);
+    };
+    auto pooled_sent = [&]() {
+        tm.flush_filament_ops();
+        return events_named(tm, "filament_op").size();
+    };
+
+    SECTION("the periodic snapshot queues the pool") {
+        succeed();
+        tm.fire_periodic_snapshot();
+        auto events = events_named(tm, "filament_op");
+        REQUIRE(events.size() == 1);
+        CHECK(events[0]["count"] == 1);
+    }
+    SECTION("shutdown queues the pool before saving the queue") {
+        succeed();
+        tm.shutdown();
+        tm.init(temp_dir().string());
+        CHECK(events_named(tm, "filament_op").size() == 1);
+    }
+    SECTION("turning telemetry off drops what was pooled while it was on") {
+        succeed();
+        tm.set_enabled(false);
+        tm.set_enabled(true);
+        CHECK(pooled_sent() == 0);
+    }
+    SECTION("clearing the queue drops the pool too") {
+        succeed();
+        tm.clear_queue();
+        CHECK(pooled_sent() == 0);
+    }
+    SECTION("a new session forgets the last one's failures") {
+        auto fail = [&]() {
+            tm.record_filament_op("ercf", FilamentOp::Unload, FilamentOpOutcome::Failed,
+                                  FilamentOpError::Jam, 20, false);
+        };
+        fail();
+        REQUIRE(events_named(tm, "filament_op").size() == 1);
+        tm.shutdown();
+        tm.init(temp_dir().string());
+        tm.set_enabled(true);
+        tm.clear_queue();
+        // Inside the repeat interval, but the first failure of this session.
+        fail();
+        CHECK(events_named(tm, "filament_op").size() == 1);
+    }
+}
+
 // Enable/Disable Toggle [telemetry][toggle]
-// ============================================================================
 
 TEST_CASE_METHOD(TelemetryTestFixture, "Toggle: recording follows the enabled flag",
                  "[telemetry][toggle]") {
@@ -391,9 +876,7 @@ TEST_CASE_METHOD(TelemetryTestFixture, "Toggle: recording follows the enabled fl
     REQUIRE(tm.queue_size() == 3);
 }
 
-// ============================================================================
 // Queue File Round-Trip (Persistence) [telemetry][persistence]
-// ============================================================================
 
 TEST_CASE_METHOD(TelemetryTestFixture, "Persistence: the queue file round-trips the queue",
                  "[telemetry][persistence]") {
@@ -480,9 +963,7 @@ TEST_CASE_METHOD(TelemetryTestFixture,
     REQUIRE(tm.queue_size() == 0);
 }
 
-// ============================================================================
 // Queue size, drain capacity and retry spacing [telemetry][send][1476]
-// ============================================================================
 
 TEST_CASE("Drain: a send window keeps up with the unattended producers",
           "[telemetry][queue][send][1476]") {
@@ -661,9 +1142,7 @@ TEST_CASE_METHOD(TelemetryTestFixture,
     REQUIRE(TelemetryManagerTestAccess::last_send_time(tm) == half_a_window);
 }
 
-// ============================================================================
 // Device ID consistency across events [telemetry][hash]
-// ============================================================================
 
 TEST_CASE_METHOD(TelemetryTestFixture,
                  "Device ID: consistent across session and print outcome events",
@@ -688,9 +1167,7 @@ TEST_CASE_METHOD(TelemetryTestFixture,
     REQUIRE(std::regex_match(id1, hex_regex));
 }
 
-// ============================================================================
 // Transmission [telemetry][transmission]
-// ============================================================================
 
 TEST_CASE_METHOD(TelemetryTestFixture,
                  "Transmission: try_send leaves the queue alone with nothing to do",
@@ -769,9 +1246,7 @@ TEST_CASE_METHOD(TelemetryTestFixture, "Transmission: remove_sent_events drops f
     CHECK(tm.queue_size() == 0);
 }
 
-// ============================================================================
 // Auto-send Scheduler [telemetry][scheduler]
-// ============================================================================
 
 /**
  * @brief TelemetryTestFixture plus a live LVGL, for the auto-send timers
@@ -856,9 +1331,7 @@ TEST_CASE_METHOD(TelemetrySchedulerFixture, "Scheduler: shutdown stops auto-send
     tm.init(temp_dir().string());
 }
 
-// ============================================================================
 // Update Failed Event [telemetry][update]
-// ============================================================================
 
 TEST_CASE_METHOD(TelemetryTestFixture,
                  "Update failed event: envelope and the fields each failure carries",
@@ -948,9 +1421,7 @@ TEST_CASE_METHOD(TelemetryTestFixture, "Update failed event: carries the failure
         CHECK_FALSE(snapshot[2].contains(field));
 }
 
-// ============================================================================
 // Update Success Event [telemetry][update]
-// ============================================================================
 
 namespace {
 
@@ -1023,9 +1494,7 @@ TEST_CASE_METHOD(TelemetryTestFixture, "Write update success flag: creates valid
     REQUIRE(flag.contains("timestamp"));
 }
 
-// ============================================================================
 // Post-Update Crash Suppression [telemetry][update][crash]
-// ============================================================================
 
 // A crash.txt beside update_success.json is the expected restart that ends an
 // update, not a real crash: no event, both files left for their owners
@@ -1088,7 +1557,37 @@ TEST_CASE_METHOD(TelemetryTestFixture, "Crash event: app_board is the resolved b
     CHECK(event["app_platform"] == helix::platform::current_key());
 }
 
-// ============================================================================
+TEST_CASE_METHOD(
+    TelemetryTestFixture,
+    "Crash event: crash_frame is the first in-binary frame's offset from the load base",
+    "[telemetry][crash][crash_frame]") {
+    auto& tm = TelemetryManager::instance();
+    tm.set_enabled(true);
+    const std::string head = "signal:11\nname:SIGSEGV\nversion:0.14.0\nload_base:0x55500000\n";
+    auto frame_of = [&](const std::string& rest) {
+        tm.clear_queue();
+        write_file("crash.txt", head + rest);
+        tm.check_previous_crash();
+        REQUIRE(tm.queue_size() == 1);
+        const auto event = tm.get_queue_snapshot()[0];
+        REQUIRE(event.contains("crash_frame"));
+        return event["crash_frame"].get<std::string>();
+    };
+
+    // A libc frame first: the first frame inside the binary's text range is the one sent.
+    CHECK(frame_of("text_start:0x55501000\ntext_end:0x55600000\n"
+                   "bt:0x7f0000001234\nbt:0x55512ab0\nbt:0x55513000\n") == "0x12ab0");
+    // Without a text range, the binary's executable mapping bounds it; a library's does not.
+    CHECK(frame_of(
+              "bt:0x7f0000001234\nbt:0x55500400\n"
+              "map:7f0000000000-7f0000100000 r-xp 00000000 00:00 0 /usr/lib/libc.so.6\n"
+              "map:55500000-55600000 r-xp 00000000 00:00 0 /opt/helixscreen/bin/helix-screen\n") ==
+          "0x400");
+    // No frame inside the binary, or no way to tell where it is: empty.
+    CHECK(frame_of("text_start:0x55501000\ntext_end:0x55600000\nbt:0x7f0000001234\n") == "");
+    CHECK(frame_of("bt:0x55512ab0\n") == "");
+}
+
 // Bundle-Consent Crash Reporting [telemetry][crash][consent]
 //
 // When a user explicitly consents to send a crash *bundle* (the crash report
@@ -1096,7 +1595,6 @@ TEST_CASE_METHOD(TelemetryTestFixture, "Crash event: app_board is the resolved b
 // crash event — even if the telemetry opt-in is OFF. This keeps fleet-wide
 // crash rates visible. enqueue_crash_event_unconditional() implements the
 // opt-in bypass; the modal calls it after a successful bundle upload.
-// ============================================================================
 
 TEST_CASE_METHOD(TelemetryTestFixture,
                  "Bundle consent: a consented bundle reports its crash exactly once",
@@ -1142,9 +1640,7 @@ TEST_CASE_METHOD(TelemetryTestFixture,
     }
 }
 
-// ============================================================================
 // Memory Snapshot Event [telemetry][memory]
-// ============================================================================
 
 TEST_CASE_METHOD(TelemetryTestFixture, "record_memory_snapshot creates valid event",
                  "[telemetry][memory]") {
@@ -1173,9 +1669,7 @@ TEST_CASE_METHOD(TelemetryTestFixture, "record_memory_snapshot creates valid eve
     CHECK(event["uptime_sec"].get<int>() >= 0);
 }
 
-// ============================================================================
 // Hardware Profile Event [telemetry][hardware]
-// ============================================================================
 
 TEST_CASE("classify_moonraker_locality distinguishes local, remote and unknown",
           "[telemetry][hardware]") {
@@ -1327,9 +1821,7 @@ TEST_CASE_METHOD(TelemetryTestFixture,
     REQUIRE(saw_hw_profile);
 }
 
-// ============================================================================
 // Settings Snapshot Event [telemetry][settings]
-// ============================================================================
 
 TEST_CASE_METHOD(TelemetryTestFixture, "record_settings_snapshot creates valid event",
                  "[telemetry][settings]") {
@@ -1471,9 +1963,7 @@ TEST_CASE_METHOD(TelemetryTestFixture, "settings_snapshot spoolman_configured fo
     CHECK(event["spoolman_configured"] == false);
 }
 
-// ============================================================================
 // Overlay ids [telemetry][overlay_id]
-// ============================================================================
 
 TEST_CASE("overlay_telemetry_id: object name, then lifecycle name, then 'unnamed'",
           "[telemetry][overlay_id]") {
@@ -1487,6 +1977,7 @@ TEST_CASE("overlay_telemetry_id: object name, then lifecycle name, then 'unnamed
         {"fan_control_overlay", nullptr, "fan_control_overlay"},
         {nullptr, "Fan Control", "Fan Control"},
         {"", "Fan Control", "Fan Control"},
+        {"numeric_keypad_panel_#", nullptr, "numeric_keypad_panel"},
         {"", nullptr, "unnamed"},
         {nullptr, nullptr, "unnamed"},
         {nullptr, "", "unnamed"},
@@ -1497,9 +1988,7 @@ TEST_CASE("overlay_telemetry_id: object name, then lifecycle name, then 'unnamed
         CHECK(helix::overlay_telemetry_id(r.object_name, r.lifecycle_name) == r.expected);
     }
 }
-// ============================================================================
 // Panel Usage Event [telemetry][panel_usage]
-// ============================================================================
 
 TEST_CASE_METHOD(TelemetryTestFixture, "record_panel_usage creates valid event",
                  "[telemetry][panel_usage]") {
@@ -1539,9 +2028,7 @@ TEST_CASE_METHOD(TelemetryTestFixture, "record_panel_usage creates valid event",
     CHECK(overlay_visits["wifi_settings"] == 1);
 }
 
-// ============================================================================
 // Connection Stability Event [telemetry][connection]
-// ============================================================================
 
 TEST_CASE_METHOD(TelemetryTestFixture, "record_connection_stability creates valid event",
                  "[telemetry][connection]") {
@@ -1571,9 +2058,7 @@ TEST_CASE_METHOD(TelemetryTestFixture, "record_connection_stability creates vali
     CHECK(event["klippy_shutdown_count"] == 0);
 }
 
-// ============================================================================
 // Print Start Context Event [telemetry][print_start]
-// ============================================================================
 
 TEST_CASE_METHOD(TelemetryTestFixture, "record_print_start_context creates valid event",
                  "[telemetry][print_start]") {
@@ -1610,9 +2095,7 @@ TEST_CASE_METHOD(TelemetryTestFixture, "print_start_context file size bucketing"
     CHECK(event["estimated_duration_bucket"] == "<30min");
 }
 
-// ============================================================================
 // Error Encountered Event [telemetry][error]
-// ============================================================================
 
 TEST_CASE_METHOD(TelemetryTestFixture, "record_error records one event per category",
                  "[telemetry][error]") {
@@ -1639,9 +2122,7 @@ TEST_CASE_METHOD(TelemetryTestFixture, "record_error records one event per categ
     tm.record_error(std::string(32, 'x'), "code", "ctx");
     CHECK(tm.queue_size() == 4);
 }
-// ============================================================================
 // New Events Disabled Behavior [telemetry][disabled]
-// ============================================================================
 
 TEST_CASE_METHOD(TelemetryTestFixture, "new events are no-op when disabled",
                  "[telemetry][disabled]") {
@@ -1679,9 +2160,7 @@ TEST_CASE_METHOD(TelemetryTestFixture, "record_error rejects categories outside 
     CHECK(tm.queue_size() == 1);
 }
 
-// ============================================================================
 // PII Absence Tests for New Event Types [telemetry][pii]
-// ============================================================================
 
 TEST_CASE_METHOD(TelemetryTestFixture, "New events do not leak PII", "[telemetry]") {
     auto& tm = TelemetryManager::instance();
@@ -1752,9 +2231,7 @@ TEST_CASE_METHOD(TelemetryTestFixture, "New events do not leak PII", "[telemetry
     }
 }
 
-// ============================================================================
 // Frame Time Sampling [telemetry][frame]
-// ============================================================================
 
 TEST_CASE_METHOD(TelemetryTestFixture, "Frame time: the snapshot counts frames and drops over 33ms",
                  "[telemetry][frame]") {
@@ -1855,9 +2332,7 @@ TEST_CASE_METHOD(TelemetryTestFixture, "Frame time: idle frames under 500us are 
     }
 }
 
-// ============================================================================
 // Periodic Snapshots [telemetry][snapshot]
-// ============================================================================
 
 TEST_CASE_METHOD(TelemetryTestFixture, "Snapshot: panel_usage carries snapshot_seq and is_shutdown",
                  "[telemetry][snapshot]") {
@@ -1889,9 +2364,7 @@ TEST_CASE_METHOD(TelemetryTestFixture, "Snapshot: panel_usage carries snapshot_s
     }
 }
 
-// ============================================================================
 // Delta snapshots [telemetry][snapshot][delta]
-// ============================================================================
 
 namespace {
 
@@ -1940,7 +2413,7 @@ TEST_CASE_METHOD(TelemetryTestFixture, "Snapshot deltas: three windows sum to th
     TelemetryManagerTestAccess::advance_clock(tm, 1h);
     tm.notify_panel_changed("controls"); // t=1h
     tm.notify_overlay_opened("temp_graph");
-    tm.notify_widget_interaction("led_control:2");
+    tm.notify_widget_interaction("led:2");
     TelemetryManagerTestAccess::advance_clock(tm, 1h);
     tm.fire_periodic_snapshot(); // t=2h, seq 0
 
@@ -1978,7 +2451,7 @@ TEST_CASE_METHOD(TelemetryTestFixture, "Snapshot deltas: three windows sum to th
     CHECK(sum_map_entry(panels, "panel_visits", "controls") == 1);
     CHECK(sum_map_entry(panels, "overlay_visits", "temp_graph") == 2);
     CHECK(sum_field(panels, "overlay_open_count") == 2);
-    CHECK(sum_map_entry(panels, "widget_interactions", "led_control") == 1);
+    CHECK(sum_map_entry(panels, "widget_interactions", "led") == 1);
 
     CHECK(sum_field(conns, "connect_count") == 2);
     CHECK(sum_field(conns, "disconnect_count") == 1);
@@ -2037,6 +2510,54 @@ TEST_CASE_METHOD(TelemetryTestFixture,
     CHECK(conns[1]["total_disconnected_sec"] == 1200);
     CHECK(sum_field(conns, "disconnect_count") == 1);
     CHECK(sum_field(conns, "total_disconnected_sec") == 1800);
+}
+
+TEST_CASE_METHOD(TelemetryTestFixture,
+                 "Snapshot deltas: a recovered window keeps the platform, board and version of "
+                 "the boot that produced it",
+                 "[telemetry][snapshot][delta]") {
+    auto& tm = TelemetryManager::instance();
+    TelemetryManagerTestAccess::disable_network(tm);
+    tm.set_enabled(true);
+    TelemetryManagerTestAccess::simulate_unclean_exit(tm);
+
+    const auto accumulator = [](const char* boot, bool with_identity) {
+        json state = {{"boot_id", boot},
+                      {"snapshot_seq", 3},
+                      {"app_version", "1.1.0"},
+                      {"persisted_at", "2026-11-01T00:00:00Z"},
+                      {"panel_usage", {{"session_duration_sec", 60}}}};
+        if (with_identity) {
+            state["app_platform"] = "ad5m";
+            state["app_board"] = "ad5m";
+        }
+        return state.dump();
+    };
+    const auto recovered_panel = [&](TelemetryManager& m, const char* boot) {
+        for (const auto& e : queued_events(m, "panel_usage")) {
+            if (e["boot_id"] == boot)
+                return e;
+        }
+        return json::object();
+    };
+
+    write_file(kAccumulatorFile, accumulator("oldboot0", true));
+    tm.init(temp_dir().string());
+    json event = recovered_panel(tm, "oldboot0");
+    REQUIRE(event.contains("event"));
+    CHECK(event["app_version"] == "1.1.0");
+    CHECK(event["app_platform"] == "ad5m");
+    CHECK(event["app_board"] == "ad5m");
+    CHECK(event["boot_id"] != TelemetryManagerTestAccess::boot_id(tm));
+
+    // A file from a build that recorded no platform is not stamped as the current binary.
+    TelemetryManagerTestAccess::simulate_unclean_exit(tm);
+    write_file(kAccumulatorFile, accumulator("oldboot1", false));
+    tm.init(temp_dir().string());
+    event = recovered_panel(tm, "oldboot1");
+    REQUIRE(event.contains("event"));
+    CHECK(event["app_platform"] == "unknown");
+    CHECK(event["app_board"] == "unknown");
 }
 
 TEST_CASE_METHOD(TelemetryTestFixture,
@@ -2613,14 +3134,14 @@ TEST_CASE_METHOD(TelemetryTestFixture,
     tm.notify_connection_state_changed(0);
     TelemetryManagerTestAccess::advance_clock(tm, 10min); // a 600s outage
     tm.notify_connection_state_changed(2);
-    tm.notify_widget_interaction("led_control");
+    tm.notify_widget_interaction("led");
     tm.fire_periodic_snapshot(); // seq 0
     fill_queue_with_sessions(tm, TelemetryManager::kMaxQueueSize);
 
     tm.notify_connection_state_changed(0);
     TelemetryManagerTestAccess::advance_clock(tm, 5min); // a 300s outage
     tm.notify_connection_state_changed(2);
-    tm.notify_widget_interaction("fan_control");
+    tm.notify_widget_interaction("fan");
     tm.fire_periodic_snapshot(); // seq 1, merges
 
     auto conns = queued_events(tm, "connection_stability");
@@ -2631,7 +3152,7 @@ TEST_CASE_METHOD(TelemetryTestFixture,
 
     auto panels = queued_events(tm, "panel_usage");
     REQUIRE(panels.size() == 1);
-    CHECK(panels[0]["widget_interactions"] == json{{"fan_control", 1}, {"led_control", 1}});
+    CHECK(panels[0]["widget_interactions"] == json{{"fan", 1}, {"led", 1}});
 }
 
 TEST_CASE_METHOD(TelemetryTestFixture, "Queue: a finished send releases its batch for eviction",
@@ -2705,17 +3226,17 @@ TEST_CASE_METHOD(TelemetryTestFixture,
     auto& tm = TelemetryManager::instance();
     tm.set_enabled(true);
     tm.notify_panel_changed("home");
-    tm.notify_widget_interaction("led_control");
+    tm.notify_widget_interaction("led");
 
     TelemetryManagerTestAccess::simulate_unclean_exit(tm);
     tm.init(temp_dir().string());
     tm.notify_panel_changed("controls");
-    tm.notify_widget_interaction("fan_control");
+    tm.notify_widget_interaction("fan");
     tm.record_panel_usage();
 
     auto panels = queued_events(tm, "panel_usage");
     REQUIRE(panels.size() == 1);
-    CHECK(panels[0]["widget_interactions"] == json{{"fan_control", 1}});
+    CHECK(panels[0]["widget_interactions"] == json{{"fan", 1}});
 }
 
 TEST_CASE_METHOD(TelemetryTestFixture,
@@ -2768,9 +3289,7 @@ TEST_CASE_METHOD(TelemetryTestFixture,
     CHECK(event["app_version"] == "unknown");
 }
 
-// ============================================================================
 // Settings Changes [telemetry][settings]
-// ============================================================================
 
 TEST_CASE_METHOD(TelemetryTestFixture, "Settings changes: pending changes flush as one event",
                  "[telemetry][settings]") {
@@ -2793,9 +3312,7 @@ TEST_CASE_METHOD(TelemetryTestFixture, "Settings changes: pending changes flush 
     CHECK(event["changes"][0]["new_value"] == "light");
 }
 
-// ============================================================================
 // Per-Panel Breakdown [telemetry][frame]
-// ============================================================================
 
 TEST_CASE_METHOD(TelemetryTestFixture,
                  "Frame time: snapshot includes per-panel breakdown in panels object",
@@ -2871,9 +3388,7 @@ TEST_CASE_METHOD(TelemetryTestFixture,
     REQUIRE(event["panels"].empty());
 }
 
-// ============================================================================
 // AsyncLifetime Skip Snapshot [telemetry][lifetime]
-// ============================================================================
 
 TEST_CASE_METHOD(TelemetryTestFixture, "AsyncLifetime snapshot: empty window is not enqueued",
                  "[telemetry][lifetime]") {
@@ -2951,9 +3466,7 @@ TEST_CASE_METHOD(TelemetryTestFixture,
     REQUIRE(event["tags"][0]["tag"] == "AfterOptIn::cb");
 }
 
-// ============================================================================
 // Event envelope [telemetry][envelope]
-// ============================================================================
 
 namespace {
 
@@ -3036,9 +3549,7 @@ TEST_CASE("Telemetry hardware profile names the filament system by its slug",
     CHECK(TelemetryManagerTestAccess::hw_ams_section(tm, none)["type"] == "unknown");
 }
 
-// ============================================================================
 // Device identity location [telemetry][identity] (#2085)
-// ============================================================================
 
 namespace {
 
@@ -3195,4 +3706,614 @@ TEST_CASE_METHOD(TelemetryTestFixture, "Identity: no identity dir keeps the file
 
     CHECK(fs::exists(d.config / "telemetry_device.json"));
     CHECK_FALSE(fs::exists(d.state));
+}
+
+// calibration_outcome [telemetry][calibration_outcome]
+
+TEST_CASE_METHOD(TelemetryTestFixture,
+                 "calibration_outcome carries the step's type and fixed tokens, never free text",
+                 "[telemetry][calibration_outcome]") {
+    using namespace helix::telemetry;
+    auto& tm = TelemetryManager::instance();
+    tm.set_enabled(true);
+    tm.record_calibration_outcome("input_shaper", CalibrationOutcome::Failed,
+                                  FailureClass::Accelerometer, 400);
+    tm.record_calibration_outcome("Bed mesh: 0.2 mm", CalibrationOutcome::Completed,
+                                  FailureClass::NotFailed, 10);
+    auto events = events_named(tm, "calibration_outcome");
+    REQUIRE(events.size() == 1);
+    CHECK(events[0]["type"] == "input_shaper");
+    CHECK(events[0]["outcome"] == "failed");
+    CHECK(events[0]["failure_class"] == "accelerometer");
+    CHECK(events[0]["duration_bucket"] == "5-15min");
+}
+
+// hardware_profile macros section [telemetry][hw_macros]
+
+TEST_CASE("hardware_profile macro flags report what discovery matched", "[telemetry][hw_macros]") {
+    auto section_for = [](std::vector<std::string> objects) {
+        helix::PrinterDiscovery hw;
+        hw.parse_objects(nlohmann::json(objects));
+        return TelemetryManagerTestAccess::hw_macros_section(hw);
+    };
+
+    SECTION("a macro discovery recognizes is reported") {
+        auto m = section_for({"gcode_macro BED_SOAK", "gcode_macro INTRO_LINE"});
+        CHECK(m["has_heat_soak"] == true);
+        CHECK(m["has_purge_line"] == true);
+        CHECK(m["has_nozzle_clean"] == false);
+    }
+
+    SECTION("an in-place purge counts as a purge") {
+        auto m = section_for({"gcode_macro PURGE_FILAMENT"});
+        CHECK(m["has_purge_line"] == true);
+    }
+
+    SECTION("a macro discovery does not recognize is not reported") {
+        auto m = section_for({"gcode_macro MY_CUSTOM_MACRO", "gcode_macro PRINT_START"});
+        CHECK(m["has_heat_soak"] == false);
+        CHECK(m["has_purge_line"] == false);
+        CHECK(m["has_print_start"] == true);
+    }
+}
+
+// Screen time, modal opens and feature actions [telemetry][panel_usage]
+
+TEST_CASE_METHOD(TelemetryTestFixture,
+                 "Screen time: each second goes to the top overlay, the bare panel or idle",
+                 "[telemetry][panel_usage][screen_time]") {
+    auto& tm = TelemetryManager::instance();
+    tm.set_enabled(true);
+
+    tm.notify_panel_changed("home");
+    TelemetryManagerTestAccess::advance_clock(tm, 10min);
+    tm.notify_top_overlay_changed("camera_fullscreen");
+    TelemetryManagerTestAccess::advance_clock(tm, 20min);
+    tm.notify_screen_idle(true);
+    TelemetryManagerTestAccess::advance_clock(tm, 1h);
+    tm.notify_screen_idle(false);
+    TelemetryManagerTestAccess::advance_clock(tm, 5min);
+    tm.notify_top_overlay_changed("");
+    tm.notify_panel_changed("controls");
+    TelemetryManagerTestAccess::advance_clock(tm, 7min);
+    tm.record_panel_usage();
+
+    auto panels = queued_events(tm, "panel_usage");
+    REQUIRE(panels.size() == 1);
+    const json& e = panels[0];
+    CHECK(e["panel_active_sec"] == json{{"home", 600}, {"controls", 420}});
+    CHECK(e["overlay_time_sec"] == json{{"camera_fullscreen", 1500}});
+    CHECK(e["screen_idle_sec"] == 3600);
+    // The wall-clock panel series is unchanged: home kept running under the overlay.
+    CHECK(e["panel_time_sec"]["home"] == 600 + 1200 + 3600 + 300);
+    CHECK(e["session_duration_sec"] == 600 + 420 + 1500 + 3600);
+}
+
+TEST_CASE_METHOD(TelemetryTestFixture,
+                 "Screen time: an open overlay splits across windows without losing a second",
+                 "[telemetry][panel_usage][screen_time]") {
+    auto& tm = TelemetryManager::instance();
+    tm.set_enabled(true);
+
+    tm.notify_panel_changed("home");
+    tm.notify_top_overlay_changed("first_layer_coach");
+    TelemetryManagerTestAccess::advance_clock(tm, 1500ms);
+    tm.record_panel_usage();
+    TelemetryManagerTestAccess::advance_clock(tm, 2500ms);
+    tm.record_panel_usage();
+
+    auto panels = queued_events(tm, "panel_usage");
+    REQUIRE(panels.size() == 2);
+    CHECK(panels[0]["overlay_time_sec"] == json{{"first_layer_coach", 1}});
+    CHECK(panels[1]["overlay_time_sec"] == json{{"first_layer_coach", 3}});
+    CHECK(panels[1]["panel_active_sec"].empty());
+}
+
+TEST_CASE_METHOD(TelemetryTestFixture,
+                 "Modal opens and feature actions are counted per window, then cleared",
+                 "[telemetry][panel_usage][feature_actions]") {
+    auto& tm = TelemetryManager::instance();
+    tm.set_enabled(true);
+    using helix::usage::Action;
+
+    tm.notify_panel_changed("home");
+    tm.notify_modal_opened("job_queue_modal");
+    tm.notify_modal_opened("job_queue_modal");
+    helix::usage::count(Action::CoachRunStarted);
+    helix::usage::count(Action::MacroRunHome);
+    helix::usage::count(Action::MacroRunHome);
+    tm.record_panel_usage();
+
+    // A use counted after the report stays for the next one.
+    helix::usage::count(Action::MacroRunHome);
+    tm.record_panel_usage();
+
+    auto panels = queued_events(tm, "panel_usage");
+    REQUIRE(panels.size() == 2);
+    CHECK(panels[0]["modal_opens"] == json{{"job_queue_modal", 2}});
+    CHECK(panels[0]["feature_actions"] == json{{"coach_run_started", 1}, {"macro_run_home", 2}});
+    CHECK(panels[1]["modal_opens"].empty());
+    CHECK(panels[1]["feature_actions"] == json{{"macro_run_home", 1}});
+}
+
+TEST_CASE_METHOD(TelemetryTestFixture,
+                 "Screen, dialog and widget ids that are not built-in identifiers are not sent",
+                 "[telemetry][panel_usage][feature_actions]") {
+    auto& tm = TelemetryManager::instance();
+    tm.set_enabled(true);
+
+    tm.notify_panel_changed("home");
+    tm.notify_overlay_opened("My Plugin/Screen");
+    tm.notify_top_overlay_changed("Spool Of Ann");
+    tm.notify_modal_opened("someones_dialog\nname");
+    tm.notify_widget_interaction("my_weather_plugin_tile");
+    tm.notify_widget_interaction("temperature");
+    tm.record_panel_usage();
+
+    auto panels = queued_events(tm, "panel_usage");
+    REQUIRE(panels.size() == 1);
+    CHECK(panels[0]["overlay_visits"] == json{{"other", 1}});
+    CHECK(panels[0]["modal_opens"] == json{{"other", 1}});
+    CHECK(panels[0]["widget_interactions"] == json{{"other", 1}, {"temperature", 1}});
+}
+
+TEST_CASE_METHOD(TelemetryTestFixture,
+                 "Snapshot deltas: a recovered window drops feature actions not on the list",
+                 "[telemetry][snapshot][delta][feature_actions]") {
+    auto& tm = TelemetryManager::instance();
+    TelemetryManagerTestAccess::disable_network(tm);
+    tm.set_enabled(true);
+    TelemetryManagerTestAccess::simulate_unclean_exit(tm);
+
+    json state = {{"boot_id", "oldboot1"},
+                  {"snapshot_seq", 2},
+                  {"app_version", "1.2.0"},
+                  {"persisted_at", "2026-12-01T00:00:00Z"},
+                  {"panel_usage",
+                   {{"session_duration_sec", 60},
+                    {"feature_actions", {{"coach_run_started", 2}, {"my_file.gcode", 1}}},
+                    {"overlay_time_sec", {{"camera_fullscreen", 30}, {"Kitchen Cam", 5}}}}}};
+    write_file(kAccumulatorFile, state.dump());
+    tm.init(temp_dir().string());
+
+    json recovered;
+    for (const auto& e : queued_events(tm, "panel_usage")) {
+        if (e["boot_id"] == "oldboot1") {
+            recovered = e;
+        }
+    }
+    REQUIRE(recovered.contains("feature_actions"));
+    CHECK(recovered["feature_actions"] == json{{"coach_run_started", 2}});
+    CHECK(recovered["overlay_time_sec"] == json{{"camera_fullscreen", 30}});
+}
+
+namespace {
+/// A real dialog needs LVGL and the XML components.
+class TelemetryModalFixture : public LVGLUITestFixture {
+  protected:
+    TelemetryTestFixture telemetry_;
+};
+
+/// A view whose root is named by someone else's text and that fixes its id.
+struct FixedIdLifecycle : IPanelLifecycle {
+    void on_activate() override {}
+    void on_deactivate(DeactivateReason) override {}
+    const char* get_name() const override {
+        return "fixed-id-view";
+    }
+    const char* telemetry_id() const override {
+        return "plugin_overlay";
+    }
+};
+} // namespace
+
+TEST_CASE_METHOD(TelemetryModalFixture, "Opening a real modal counts it under its component name",
+                 "[telemetry][panel_usage][feature_actions]") {
+    auto& tm = TelemetryManager::instance();
+    tm.set_enabled(true);
+    tm.notify_panel_changed("home");
+
+    REQUIRE(Modal::show_owned(std::make_unique<SpaghettiDetectionModal>(), test_screen()));
+    lv_obj_t* dialog = ModalStack::instance().top_dialog();
+    REQUIRE(dialog != nullptr);
+    Modal::hide(dialog);
+    process_lvgl(50);
+
+    tm.record_panel_usage();
+    auto panels = queued_events(tm, "panel_usage");
+    REQUIRE(panels.size() == 1);
+    CHECK(panels[0]["modal_opens"] == json{{"spaghetti_detection_modal", 1}});
+}
+
+TEST_CASE_METHOD(TelemetryModalFixture,
+                 "An overlay whose view fixes a telemetry id never reports its root name",
+                 "[telemetry][panel_usage]") {
+    lv_obj_t* root = lv_obj_create(test_screen());
+    lv_obj_set_name(root, "acme_weather_panel");
+    FixedIdLifecycle fixed;
+    CHECK(NavigationManager::overlay_usage_id(root, &fixed) == "plugin_overlay");
+    CHECK(NavigationManager::overlay_usage_id(root, nullptr) == "acme_weather_panel");
+    lv_obj_delete(root);
+}
+
+// Usage history: first use and last run dates [telemetry][usage_history]
+
+TEST_CASE("Usage history dates: a day string round-trips; a date that is not one is refused",
+          "[telemetry][usage_history]") {
+    using helix::telemetry::day_string;
+    using helix::telemetry::parse_day;
+    CHECK(day_string(0) == "1970-01-01");
+    CHECK(day_string(TelemetryTestFixture::kFixtureDay) == "2026-12-08");
+    CHECK(parse_day("2026-12-08") == TelemetryTestFixture::kFixtureDay);
+    CHECK(parse_day("2024-02-29") == helix::telemetry::utc_day(1709164800));
+    CHECK_FALSE(parse_day("2023-02-29"));
+    CHECK_FALSE(parse_day("2026-13-01"));
+    CHECK_FALSE(parse_day("2026-12-8"));
+    CHECK_FALSE(parse_day("today"));
+    CHECK(helix::telemetry::utc_day(86399) == 0);
+    CHECK(helix::telemetry::utc_day(86400) == 1);
+}
+
+TEST_CASE_METHOD(TelemetryTestFixture,
+                 "Feature discovery: a first use reports whole days since the history began, once",
+                 "[telemetry][panel_usage][usage_history]") {
+    auto& tm = TelemetryManager::instance();
+    tm.set_enabled(true);
+    using helix::usage::Action;
+
+    tm.record_panel_usage();
+    TelemetryManagerTestAccess::set_today(tm, kFixtureDay + 3);
+    helix::usage::count(Action::CoachRunStarted);
+    tm.record_panel_usage();
+    helix::usage::count(Action::CoachRunStarted);
+    helix::usage::count(Action::MacroRunHome);
+    TelemetryManagerTestAccess::set_today(tm, kFixtureDay + 5);
+    tm.record_panel_usage();
+
+    auto panels = queued_events(tm, "panel_usage");
+    REQUIRE(panels.size() == 3);
+    CHECK(panels[0]["feature_first_use_days"].empty());
+    CHECK(panels[1]["feature_first_use_days"] == json{{"coach_run_started", 3}});
+    CHECK(panels[2]["feature_first_use_days"] == json{{"macro_run_home", 5}});
+}
+
+TEST_CASE_METHOD(TelemetryTestFixture,
+                 "Usage history: kept across a restart; turning telemetry off or Clear All "
+                 "Events deletes it",
+                 "[telemetry][usage_history]") {
+    auto& tm = TelemetryManager::instance();
+    const auto file = temp_dir() / helix::telemetry::kUsageHistoryFile;
+    tm.set_enabled(true);
+    helix::usage::count(helix::usage::Action::CoachRunStarted);
+    tm.record_panel_usage();
+    REQUIRE(std::filesystem::exists(file));
+
+    // A restart remembers the first use: it is not reported again.
+    tm.shutdown();
+    tm.init(temp_dir().string());
+    tm.set_enabled(true);
+    tm.clear_queue();
+    helix::usage::count(helix::usage::Action::CoachRunStarted);
+    tm.record_panel_usage();
+    auto panels = queued_events(tm, "panel_usage");
+    REQUIRE(panels.size() == 1);
+    CHECK(panels[0]["feature_first_use_days"].empty());
+
+    SECTION("turning telemetry off") {
+        tm.set_enabled(false);
+        CHECK_FALSE(std::filesystem::exists(file));
+    }
+    SECTION("an off setting asserted again keeps a file it never wrote") {
+        tm.set_enabled(false);
+        write_file(helix::telemetry::kUsageHistoryFile, R"({"wizard":{"furthest_step":"wifi"}})");
+        tm.set_enabled(false);
+        CHECK(std::filesystem::exists(file));
+    }
+    SECTION("Clear All Events") {
+        tm.clear_all_data();
+        CHECK_FALSE(std::filesystem::exists(file));
+        CHECK(tm.get_queue_snapshot().empty());
+    }
+}
+
+TEST_CASE_METHOD(TelemetryTestFixture,
+                 "Print outcome: a cancel says whether it stopped on the first layer, when the "
+                 "layer is known",
+                 "[telemetry][print_outcome][usage_history]") {
+    lv_init_safe();
+    auto& tm = TelemetryManager::instance();
+    tm.set_enabled(true);
+    auto& state = get_printer_state();
+    PrinterStateTestAccess::reset(state);
+    state.init_subjects(false);
+
+    auto* job = state.print_state().get_print_state_enum_subject();
+    auto* layer = state.print_state().get_print_layer_current_subject();
+    auto set_job = [&](PrintJobState s) { lv_subject_set_int(job, static_cast<int>(s)); };
+    auto run_job = [&](std::initializer_list<int> layers, PrintJobState end) {
+        set_job(PrintJobState::STANDBY);
+        lv_subject_set_int(layer, 0);
+        set_job(PrintJobState::PRINTING);
+        for (int l : layers) {
+            lv_subject_set_int(layer, l);
+        }
+        set_job(end);
+        return last_print_outcome(tm);
+    };
+    {
+        auto guards = tm.init_print_outcome_observer();
+        set_job(PrintJobState::STANDBY);
+
+        CHECK(run_job({1}, PrintJobState::CANCELLED)["cancelled_first_layer"] == true);
+        // A cancel macro that resets the layer still read as the layer reached.
+        CHECK(run_job({1, 2, 3, 0}, PrintJobState::CANCELLED)["cancelled_first_layer"] == false);
+        CHECK_FALSE(run_job({}, PrintJobState::CANCELLED).contains("cancelled_first_layer"));
+        CHECK_FALSE(run_job({1}, PrintJobState::COMPLETE).contains("cancelled_first_layer"));
+    }
+    PrinterStateTestAccess::reset(state);
+}
+
+TEST_CASE_METHOD(TelemetryTestFixture,
+                 "Print outcome: days since the last coach, PA tower and calibration run, "
+                 "capped at 31",
+                 "[telemetry][print_outcome][usage_history]") {
+    auto& tm = TelemetryManager::instance();
+    tm.set_enabled(true);
+    using helix::usage::Action;
+    auto outcome = [&]() {
+        tm.record_print_outcome("success", 60, 0, 0.0f, "PLA", 200, 60, {});
+        return last_print_outcome(tm);
+    };
+
+    auto never = outcome();
+    CHECK(never["days_since_coach"] == 31);
+    CHECK(never["days_since_pa_tower"] == 31);
+    CHECK(never["days_since_calibration"] == 31);
+
+    // Counted but not yet reported: it ran today.
+    helix::usage::count(Action::CoachRunStarted);
+    CHECK(outcome()["days_since_coach"] == 0);
+
+    helix::usage::count(Action::CalibrationRunStarted);
+    tm.record_panel_usage();
+    TelemetryManagerTestAccess::set_today(tm, kFixtureDay + 4);
+    auto later = outcome();
+    CHECK(later["days_since_coach"] == 4);
+    CHECK(later["days_since_calibration"] == 4);
+    CHECK(later["days_since_pa_tower"] == 31);
+
+    TelemetryManagerTestAccess::set_today(tm, kFixtureDay + 40);
+    CHECK(outcome()["days_since_coach"] == 31);
+}
+
+// Setup wizard funnel [telemetry][wizard_run]
+
+namespace {
+
+/// Sets /wizard_completed for one test and puts the old value back.
+struct ScopedWizardCompleted {
+    explicit ScopedWizardCompleted(bool v)
+        : saved(helix::Config::get_instance()->get<bool>("/wizard_completed", false)) {
+        helix::Config::get_instance()->set<bool>("/wizard_completed", v);
+    }
+    ~ScopedWizardCompleted() {
+        helix::Config::get_instance()->set<bool>("/wizard_completed", saved);
+    }
+    bool saved;
+};
+
+} // namespace
+
+TEST_CASE("Wizard steps are named in telemetry in snake_case", "[telemetry][wizard_run]") {
+    using helix::wizard::StepId;
+    CHECK(helix::wizard::telemetry_key(StepId::TouchCalibration) == "touch_calibration");
+    CHECK(helix::wizard::telemetry_key(StepId::AmsIdentify) == "ams_identify");
+    CHECK(helix::wizard::telemetry_key(StepId::Wifi) == "wifi");
+}
+
+TEST_CASE_METHOD(TelemetryTestFixture,
+                 "Wizard funnel: a run that opts in reports how far it got and how long it took",
+                 "[telemetry][wizard_run]") {
+    auto& tm = TelemetryManager::instance();
+    // Both clocks move together here; a wall clock that jumps is its own case.
+    int64_t last = 0;
+    auto at = [&](int64_t sec) {
+        TelemetryManagerTestAccess::advance_clock(tm, std::chrono::seconds(sec - last));
+        TelemetryManagerTestAccess::set_wall_time(tm, sec);
+        last = sec;
+    };
+
+    at(1000);
+    tm.notify_wizard_step("touch_calibration", 0);
+    at(1030);
+    tm.notify_wizard_step("wifi", 4);
+    at(1060);
+    tm.notify_wizard_step("connection", 5);
+    // Back is no step further.
+    at(1070);
+    tm.notify_wizard_step("wifi", 4);
+    tm.set_enabled(true);
+    at(1300);
+    tm.notify_wizard_finished();
+
+    auto runs = queued_events(tm, "wizard_run");
+    REQUIRE(runs.size() == 1);
+    CHECK(runs[0]["furthest_step"] == "connection");
+    CHECK(runs[0]["abandoned_step"] == "");
+    CHECK(runs[0]["completed"] == true);
+    CHECK(runs[0]["duration_sec"] == 300);
+    CHECK(runs[0]["attempt"] == 1);
+}
+
+TEST_CASE_METHOD(TelemetryTestFixture,
+                 "Wizard funnel: a run abandoned before consent reports once a later run opts in",
+                 "[telemetry][wizard_run]") {
+    ScopedWizardCompleted not_done(false);
+    auto& tm = TelemetryManager::instance();
+    // Both clocks move together here; a wall clock that jumps is its own case.
+    int64_t last = 0;
+    auto at = [&](int64_t sec) {
+        TelemetryManagerTestAccess::advance_clock(tm, std::chrono::seconds(sec - last));
+        TelemetryManagerTestAccess::set_wall_time(tm, sec);
+        last = sec;
+    };
+
+    at(100);
+    tm.notify_wizard_step("language", 1);
+    at(160);
+    tm.notify_wizard_step("wifi", 4);
+    // The app restarts mid-wizard.
+    tm.shutdown();
+    tm.init(temp_dir().string());
+    CHECK(queued_events(tm, "wizard_run").empty());
+
+    at(500);
+    tm.notify_wizard_step("language", 1);
+    tm.set_enabled(true);
+    at(600);
+    tm.notify_wizard_step("telemetry", 14);
+    at(700);
+    tm.notify_wizard_finished();
+
+    auto runs = queued_events(tm, "wizard_run");
+    REQUIRE(runs.size() == 2);
+    CHECK(runs[0]["completed"] == false);
+    CHECK(runs[0]["furthest_step"] == "wifi");
+    CHECK(runs[0]["abandoned_step"] == "wifi");
+    CHECK(runs[0]["duration_sec"] == 60);
+    CHECK(runs[0]["attempt"] == 1);
+    CHECK(runs[1]["completed"] == true);
+    CHECK(runs[1]["furthest_step"] == "telemetry");
+    CHECK(runs[1]["duration_sec"] == 200);
+    CHECK(runs[1]["attempt"] == 2);
+}
+
+TEST_CASE_METHOD(TelemetryTestFixture,
+                 "Wizard funnel: a run that ends without opting in leaves nothing behind",
+                 "[telemetry][wizard_run]") {
+    auto& tm = TelemetryManager::instance();
+    const auto file = temp_dir() / helix::telemetry::kUsageHistoryFile;
+    tm.notify_wizard_step("language", 1);
+    REQUIRE(std::filesystem::exists(file));
+    tm.notify_wizard_finished();
+    CHECK_FALSE(std::filesystem::exists(file));
+    tm.set_enabled(true);
+    CHECK(queued_events(tm, "wizard_run").empty());
+}
+
+// Bounces: a pop-up the user closed within 3 s [telemetry][panel_usage][bounce]
+
+TEST_CASE_METHOD(TelemetryTestFixture,
+                 "Bounces: only a close the user made within 3 s of the open counts",
+                 "[telemetry][panel_usage][bounce]") {
+    using namespace std::chrono_literals;
+    auto& tm = TelemetryManager::instance();
+    tm.set_enabled(true);
+    tm.notify_panel_changed("home");
+
+    tm.notify_overlay_opened("camera_fullscreen");
+    TelemetryManagerTestAccess::advance_clock(tm, 2900ms);
+    tm.notify_overlay_closed("camera_fullscreen", true);
+    tm.notify_overlay_opened("camera_fullscreen");
+    TelemetryManagerTestAccess::advance_clock(tm, 3000ms);
+    tm.notify_overlay_closed("camera_fullscreen", true);
+    // The app closing it is no bounce, however soon.
+    tm.notify_overlay_opened("camera_fullscreen");
+    tm.notify_overlay_closed("camera_fullscreen", false);
+
+    tm.notify_modal_opened("job_queue_modal");
+    tm.notify_modal_closed("job_queue_modal", true);
+    tm.notify_modal_opened("job_queue_modal");
+    tm.notify_modal_closed("job_queue_modal", false);
+    // A close with no open on record is ignored.
+    tm.notify_modal_closed("never_opened_modal", true);
+
+    tm.record_panel_usage();
+    tm.notify_overlay_opened("camera_fullscreen");
+    tm.notify_overlay_closed("camera_fullscreen", true);
+    tm.record_panel_usage();
+
+    auto panels = queued_events(tm, "panel_usage");
+    REQUIRE(panels.size() == 2);
+    CHECK(panels[0]["overlay_bounces"] == json{{"camera_fullscreen", 1}});
+    CHECK(panels[0]["modal_bounces"] == json{{"job_queue_modal", 1}});
+    CHECK(panels[1]["overlay_bounces"] == json{{"camera_fullscreen", 1}});
+    CHECK(panels[1]["modal_bounces"].empty());
+}
+
+TEST_CASE_METHOD(TelemetryModalFixture,
+                 "Bounces: a backdrop tap on a modal is the user's close; hiding it in code is not",
+                 "[telemetry][panel_usage][bounce]") {
+    auto& tm = TelemetryManager::instance();
+    tm.set_enabled(true);
+    tm.notify_panel_changed("home");
+    auto& stack = ModalStack::instance();
+
+    REQUIRE(Modal::show_owned(std::make_unique<SpaghettiDetectionModal>(), test_screen()));
+    lv_obj_t* dialog = stack.top_dialog();
+    REQUIRE(dialog != nullptr);
+    lv_obj_send_event(stack.backdrop_for(dialog), LV_EVENT_CLICKED, nullptr);
+    process_lvgl(50);
+    REQUIRE(stack.top_dialog() == nullptr);
+
+    REQUIRE(Modal::show_owned(std::make_unique<SpaghettiDetectionModal>(), test_screen()));
+    Modal::hide(stack.top_dialog());
+    process_lvgl(50);
+
+    tm.record_panel_usage();
+    auto panels = queued_events(tm, "panel_usage");
+    REQUIRE(panels.size() == 1);
+    CHECK(panels[0]["modal_opens"] == json{{"spaghetti_detection_modal", 2}});
+    CHECK(panels[0]["modal_bounces"] == json{{"spaghetti_detection_modal", 1}});
+}
+
+TEST_CASE_METHOD(TelemetryModalFixture,
+                 "Bounces: the header back button marks the next pop as the user's",
+                 "[telemetry][panel_usage][bounce]") {
+    auto& tm = TelemetryManager::instance();
+    tm.set_enabled(true);
+    tm.notify_panel_changed("home");
+    auto& nav = NavigationManager::instance();
+    auto& settings = DisplaySettingsManager::instance();
+    const bool animations_were_enabled = settings.get_animations_enabled();
+    settings.set_animations_enabled(false);
+
+    lv_obj_t* home = lv_obj_create(test_screen());
+    lv_obj_t* panels_by_id[kUiPanelCount] = {nullptr};
+    panels_by_id[static_cast<int>(PanelId::Home)] = home;
+    nav.set_panels(panels_by_id);
+    NavigationManagerTestAccess::set_panel_stack(nav, {home});
+    lv_obj_t* root = lv_obj_create(test_screen());
+    lv_obj_set_name(root, "acme_overlay");
+    nav.register_overlay_instance(root, nullptr);
+    lv_obj_t* header = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "header_bar", nullptr));
+    REQUIRE(header != nullptr);
+    lv_obj_t* back = lv_obj_find_by_name(header, "back_button");
+    REQUIRE(back != nullptr);
+
+    auto open_and_close = [&](bool by_back_button) {
+        nav.push_overlay(root);
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+        REQUIRE(nav.is_panel_on_top(root));
+        if (by_back_button) {
+            // The header's own back callback asks for the pop in this click.
+            lv_obj_send_event(back, LV_EVENT_CLICKED, nullptr);
+        } else {
+            nav.go_back();
+        }
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+        process_lvgl(50);
+    };
+    open_and_close(true);
+    open_and_close(false);
+    lv_obj_delete(header);
+    nav.unregister_overlay_instance(root);
+    settings.set_animations_enabled(animations_were_enabled);
+
+    tm.record_panel_usage();
+    auto panels = queued_events(tm, "panel_usage");
+    REQUIRE(panels.size() == 1);
+    CHECK(panels[0]["overlay_visits"] == json{{"acme_overlay", 2}});
+    CHECK(panels[0]["overlay_bounces"] == json{{"acme_overlay", 1}});
+    CHECK_FALSE(NavigationManagerTestAccess::user_back_marked(nav));
 }

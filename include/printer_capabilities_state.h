@@ -5,7 +5,6 @@
 #include "capability_overrides.h"
 #include "core/subject.h"
 #include "moonraker_types.h"
-#include "printer_discovery.h"
 #include "subject_managed_panel.h"
 
 #include <array>
@@ -16,6 +15,8 @@
 #include <vector>
 
 namespace helix {
+
+class PrinterDiscovery;
 
 /// Every integer capability subject. XML names and defaults live in the table
 /// in printer_capabilities_state.cpp, in this order.
@@ -32,6 +33,7 @@ enum class Capability : uint8_t {
     HasSpeaker,             ///< M300 beeper or a local sound backend
     HasTimelapse,           ///< moonraker-timelapse
     HasJobQueue,            ///< Moonraker job_queue component
+    HasUpdateManager,       ///< Moonraker update_manager component
     HasPurgeLine,           ///< purge/priming capability
     HasFirmwareRetraction,  ///< firmware retraction (G10/G11)
     HasIndividualXyzHoming, ///< 0 on deltas: every axis homes together
@@ -71,6 +73,8 @@ enum class Capability : uint8_t {
     HasLedObject,                ///< Klipper reports a light object, whatever the override
     EnclosureTopFitted,          ///< 1 = firmware reports a removable enclosure top fitted;
                                  ///< 0 = removed, not reported yet, or no such report
+    MotorCompensationOn,         ///< 1 = the firmware's saved motor compensation switch is on
+    MotorCompensationCalibrated, ///< 1 = a completed calibration backs motor compensation
     HardwareGeneration,          ///< bumped whenever discovery or kinematics changes
     Count
 };
@@ -107,9 +111,12 @@ class PrinterCapabilitiesState {
      */
     void deinit_subjects();
 
-    // ========================================================================
+    /// Forget the printer this state described: the plain members that
+    /// deinit_subjects() leaves alone, and with the subjects up, the answer
+    /// each of them gave. PrinterState::clear_printer_data() runs it.
+    void clear_data();
+
     // Hardware update methods
-    // ========================================================================
 
     /**
      * @brief Update capabilities from hardware discovery with overrides applied
@@ -210,6 +217,13 @@ class PrinterCapabilitiesState {
     void set_job_queue_available(bool available);
 
     /**
+     * @brief Set update_manager availability (Moonraker's server.info components list)
+     *
+     * Thread-safe: defers to the main thread.
+     */
+    void set_update_manager_available(bool available);
+
+    /**
      * @brief Set has individual XYZ homing (from kinematics detection)
      *
      * @param has_individual_xyz_homing True if XYZ axes can be homed individually,
@@ -241,6 +255,19 @@ class PrinterCapabilitiesState {
     /// The last enclosure-top report; false before any.
     [[nodiscard]] bool enclosure_top_fitted() const {
         return capability_value(Capability::EnclosureTopFitted) != 0;
+    }
+
+    /// The firmware's motor compensation report, from a status frame
+    /// (include/stepper_resonance_calibration.h). A field the frame leaves out
+    /// keeps its last value; set_hardware() clears both. Main thread only.
+    void set_motor_compensation(std::optional<bool> saved_on, std::optional<bool> calibrated);
+
+    /// The last motor compensation report; false before any.
+    [[nodiscard]] bool motor_compensation_on() const {
+        return capability_value(Capability::MotorCompensationOn) != 0;
+    }
+    [[nodiscard]] bool motor_compensation_calibrated() const {
+        return capability_value(Capability::MotorCompensationCalibrated) != 0;
     }
 
     /** @brief Override chamber sensor capability after manual assignment resolution */
@@ -309,9 +336,7 @@ class PrinterCapabilitiesState {
      */
     void set_sensor_count(int count);
 
-    // ========================================================================
     // Subject accessors
-    // ========================================================================
 
     /// Announce that discovered hardware changed (a new discovery, new kinematics).
     void bump_hardware_generation();
@@ -373,9 +398,7 @@ class PrinterCapabilitiesState {
         return webcam_target_fps_;
     }
 
-    // ========================================================================
     // Convenience methods
-    // ========================================================================
 
     /**
      * @brief Check if printer has a probe
@@ -386,8 +409,6 @@ class PrinterCapabilitiesState {
     }
 
   private:
-    friend class PrinterCapabilitiesStateTestAccess;
-
     /// Update combined printer_has_chamber_ from sensor and heater flags
     void update_has_chamber();
 

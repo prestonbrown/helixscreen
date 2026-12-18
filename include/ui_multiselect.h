@@ -8,7 +8,8 @@
  * @brief Reusable multi-select list widget with checkboxes
  *
  * Provides a vertical list of clickable rows, each with a label and
- * right-aligned checkbox. Items are set imperatively. The widget itself
+ * right-aligned checkbox bound to the row's own int subject
+ * (multiselect_checked_<i>). Items are set imperatively. The widget itself
  * doesn't scroll — consumers wrap it in a scrollable container.
  *
  * Usage:
@@ -20,6 +21,9 @@
  *   multiselect.set_on_change([](const std::string& key, bool selected) { ... });
  */
 
+#include "ui_widget_ref.h"
+
+#include "helix/xml/indexed_subject_pool.h"
 #include "lvgl/lvgl.h"
 
 #include <functional>
@@ -67,6 +71,10 @@ class UiMultiselect {
     /**
      * @brief Attach to an LVGL container object
      * @param container The lv_obj that will hold the rows
+     *
+     * The container may be deleted first (its modal's tree torn down before the
+     * modal instance is freed): the widget then reads as detached and never
+     * touches it again.
      */
     void attach(lv_obj_t* container);
 
@@ -91,7 +99,6 @@ class UiMultiselect {
     /// Get keys of all selected items
     std::vector<std::string> get_selected_keys() const;
 
-    /// Get count of selected items
     size_t get_selected_count() const;
 
     void select_all();
@@ -133,9 +140,9 @@ class UiMultiselect {
         select_all_label_ = std::move(label);
     }
 
-    /// Whether the widget is attached to a container
+    /// Whether the widget is attached to a container that is still alive
     bool is_attached() const {
-        return container_ != nullptr;
+        return container_.get() != nullptr;
     }
 
     /// Number of items
@@ -150,23 +157,30 @@ class UiMultiselect {
         bool selected = false;
         bool enabled = true;
         lv_obj_t* row = nullptr;
-        lv_obj_t* checkbox = nullptr;
+        size_t slot = 0;                // This row's multiselect_checked_<slot>
         UiMultiselect* owner = nullptr; // Back-pointer for static callback
     };
 
-    lv_obj_t* container_ = nullptr;
+    WeakWidget container_; ///< Reads nullptr once LVGL deletes the container
     std::vector<std::unique_ptr<RowData>> rows_;
     MultiSelectCallback on_change_;
     size_t max_selected_ = 0;
     std::string select_all_label_;
 
     std::unique_ptr<RowData> all_row_;
+    /// multiselect_checked_<slot>: 1 while that row is selected. Held by pointer so the
+    /// widget stays movable.
+    std::unique_ptr<helix::xml::IndexedSubjectPool> checked_pool_ =
+        std::make_unique<helix::xml::IndexedSubjectPool>("multiselect_checked",
+                                                         helix::xml::IndexedSubjectPool::Type::Int);
+    size_t next_slot_ = 0;
 
-    lv_obj_t* create_row(const MultiSelectItem& item);
-    std::unique_ptr<RowData> build_row(const MultiSelectItem& item);
+    /// A row for @p item, with a hairline under it when @p divider.
+    std::unique_ptr<RowData> build_row(const MultiSelectItem& item, bool divider);
     void sync_all_row();
     void clear_rows();
-    void update_checkbox_visual(RowData* data);
+    /// Publishes @p data's selection to its checkbox's subject.
+    void publish_selected(RowData* data);
 
     static void on_row_clicked(lv_event_t* e);
 };

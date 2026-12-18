@@ -7,6 +7,8 @@
 #include "helix-xml/src/xml/parsers/lv_xml_obj_parser.h"
 #include "nozzle_renderer_dispatch.h"
 #include "settings_manager.h"
+#include "tool_state.h"
+#include "toolhead_art.h"
 
 #include <spdlog/spdlog.h>
 
@@ -21,6 +23,22 @@ helix::ToolheadStyle configured_style() {
 }
 
 } // namespace
+
+std::string toolhead_extruder_key(const std::string& extruder) {
+    std::string key = extruder;
+    if (key.empty()) {
+        if (const ToolInfo* active = ToolState::instance().active_tool())
+            key = active->extruder_name.value_or("");
+    }
+    return key.empty() ? "extruder" : key;
+}
+
+UnitColors toolhead_colors_for(ToolheadStyle style, const std::string& extruder) {
+    const ToolheadArt* art = toolhead_art_for(style);
+    if (!art || art->color_regions == 0)
+        return {};
+    return helix::SettingsManager::instance().get_toolhead_colors(toolhead_extruder_key(extruder));
+}
 
 int32_t toolhead_drawn_scale(ToolheadStyle style, int32_t scale) {
     return style == ToolheadStyle::A4T ? scale * 6 / 5 : scale;
@@ -54,9 +72,10 @@ ToolheadFit fit_toolhead(ToolheadStyle style, const lv_area_t& box, int32_t max_
 }
 
 void draw_toolhead(lv_layer_t* layer, int32_t cx, int32_t cy, std::optional<lv_color_t> filament,
-                   int32_t scale, lv_opa_t opa) {
+                   int32_t scale, lv_opa_t opa, const std::string& extruder) {
     draw_nozzle_for_style(layer, cx, cy, filament,
-                          helix::ui::toolhead_drawn_scale(configured_style(), scale), opa);
+                          helix::ui::toolhead_drawn_scale(configured_style(), scale), opa,
+                          extruder);
 }
 
 GlyphBounds toolhead_glyph_bounds(int32_t cx, int32_t cy, int32_t scale) {
@@ -70,9 +89,7 @@ void draw_toolhead_fitted(lv_layer_t* layer, const lv_area_t& box,
     draw_toolhead(layer, fit.cx, fit.nozzle_y, filament, fit.scale, opa);
 }
 
-// ---------------------------------------------------------------------------
 // <toolhead_view>: the file is the widget (declarative-ui structural exception)
-// ---------------------------------------------------------------------------
 
 namespace {
 

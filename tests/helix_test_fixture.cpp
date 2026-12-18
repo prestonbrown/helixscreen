@@ -4,6 +4,10 @@
 #include "helix_test_fixture.h"
 
 #include "ui_ams_edit_overlay.h"
+#include "ui_ams_lane_pull_out_modal.h"
+#include "ui_ams_pause_countdown.h"
+#include "ui_ams_sidebar.h"
+#include "ui_ams_statistics_watch.h"
 #include "ui_animations_pref.h"
 #include "ui_insert_notice.h"
 #include "ui_modal.h"
@@ -13,15 +17,18 @@
 #include "ui_test_utils.h"
 #include "ui_toast_manager.h"
 
+#include "active_theme.h"
 #include "ams_state.h"
 #include "app_constants.h"
 #include "app_globals.h"
 #include "async_lifetime_guard.h"
 #include "audio_settings_manager.h"
+#include "bed_mesh_state.h"
 #include "board_identity.h"
 #include "config.h"
 #include "core/http_executor.h"
 #include "core/observer_guard.h"
+#include "core/static_subject_registry.h"
 #include "core/temp_unit_subject.h"
 #include "core/temperature_units.h"
 #include "core/update_queue.h"
@@ -31,35 +38,53 @@
 #include "filament_database.h"
 #include "filament_slot_override_store.h"
 #include "helix-xml/src/xml/lv_xml.h"
+#include "hv/hlog.h"
 #include "lane_source_store.h"
+#include "led/led_controller.h"
 #include "logging_init.h"
 #include "lvgl_log_handler.h"
+#include "macro_executor.h"
 #include "macro_param_cache.h"
 #include "panel_widget_manager.h"
 #include "pending_startup_warnings.h"
 #include "post_op_cooldown_manager.h"
+#include "printer_discovery.h"
+#include "printer_image_manager.h"
+#include "printer_print_state.h"
 #include "region_defaults.h"
 #include "rpc_error_correlation.h"
 #include "runtime_config.h"
 #include "safety_settings_manager.h"
+#include "screensaver_build_depth.h"
 #include "screensaver_canvas.h"
 #include "screensaver_registry.h"
+#include "sensor_manager.h"
 #include "settings_manager.h"
 #include "sound_manager.h"
 #include "standard_macros.h"
 #include "standing_print_options.h"
 #include "system/crash_error_log_sink.h"
 #include "system_settings_manager.h"
-#include "temperature_sensor_manager.h"
+#include "target_tool.h"
 #include "test_helpers/ams_state_test_access.h"
 #include "test_helpers/config_test_access.h"
 #include "test_helpers/emergency_stop_test_access.h"
 #include "test_helpers/filament_sensor_manager_test_access.h"
 #include "test_helpers/layout_manager_test_access.h"
+#include "test_helpers/navigation_manager_test_access.h"
+#include "test_helpers/pending_object_deletes.h"
 #include "test_helpers/print_control_buttons_test_access.h"
 #include "test_helpers/printer_state_test_access.h"
+#include "test_helpers/test_sandbox.h"
 #include "test_helpers/tips_manager_test_access.h"
+#include "theme_loader.h"
+#include "theme_manager.h"
+#include "thermal_rate_model.h"
+#include "thumbnail_cache.h"
+#include "tool_heads_model.h"
+#include "tool_state.h"
 #include "ui/ui_widget_helpers.h"
+#include "xml_registration.h"
 
 #include <spdlog/spdlog.h>
 
@@ -69,6 +94,7 @@
 #include <memory>
 #include <string>
 #include <thread>
+#include <tuple>
 #include <unistd.h>
 #include <utility>
 
@@ -110,6 +136,21 @@ struct ForceDummyVideoDriver {
 };
 const ForceDummyVideoDriver g_force_dummy_video_driver;
 
+// Create libhv's default logger before main(), while this is the only thread.
+// libhv creates it lazily, with no lock, on its first log call
+// (hv_default_logger() in lib/libhv/base/hlog.c), and every hloop_new() logs.
+// A fixture that starts a libhv server (whose loop thread builds an event loop)
+// and then an event loop of its own on the main thread, as the first libhv user
+// in the process, sends both threads into that first call at once: both may
+// create a logger, and both run logger_create()'s timezone setup (tzset(),
+// gmtime()'s shared buffer, the static gmtoff) together (ThreadSanitizer, #2177). The app creates
+// it in logging::init_early().
+struct CreateLibhvLogger {
+    CreateLibhvLogger() : logger(hv_default_logger()) {}
+    logger_t* logger;
+};
+const CreateLibhvLogger g_create_libhv_logger;
+
 namespace fs = std::filesystem;
 
 // Per-process sandbox for everything the test binary persists.
@@ -141,20 +182,12 @@ struct ConfigSandbox {
     ConfigSandbox() {
         std::error_code ec;
         // Prefer tmpfs. Config::save() fsyncs the temp file AND the parent
-        // directory (#943 durability fix), so with the sandbox on a disk-backed
-        // /tmp every save() in the suite costs two real disk syncs — measured at
-        // ~10s added to a 82s `make test-run`, because save() used to be a
-        // silent no-op whenever the singleton had no path. On tmpfs the fsyncs
-        // are free and the suite runs at its previous speed.
-        fs::path base = "/dev/shm";
-        if (!fs::is_directory(base, ec)) {
-            base = fs::temp_directory_path(ec);
-            if (ec || base.empty()) {
-                base = "/tmp";
-            }
-        }
-        // pid keeps the parallel Catch2 shards from sharing a sandbox.
-        base /= "helix-test-config-" + std::to_string(::getpid());
+        // directory, so on a disk-backed /tmp every save() in the suite costs two
+        // real disk syncs (about 10s of an 82s run). On tmpfs they are free.
+        // pid keeps the parallel Catch2 shards from sharing a sandbox; a run that
+        // dies leaves it for the next run's startup sweep (test_main.cpp).
+        fs::path base = fs::path(helix::test::config_sandbox_base()) /
+                        (helix::test::kConfigSandboxPrefix + std::to_string(::getpid()));
         fs::remove_all(base, ec);
         fs::create_directories(base / "state", ec);
         fs::create_directories(base / "backup", ec);
@@ -175,6 +208,8 @@ struct ConfigSandbox {
     void apply() const {
         app_constants::update::detail::state_dir_ref() = dir + "/state";
         app_constants::update::detail::backup_fallback_dir_ref() = dir + "/backup";
+        app_constants::update::detail::legacy_self_restart_sentinel_ref() =
+            dir + "/helixscreen_self_restart";
     }
 
     ~ConfigSandbox() {
@@ -184,10 +219,11 @@ struct ConfigSandbox {
 };
 const ConfigSandbox g_config_sandbox;
 
-/// The default logger as the process first saw it. Cases that call
-/// logging::init(), swap in a capture logger, or raise the level for their own
-/// output leave the next case logging into a different logger at a different
-/// threshold, so a case that reads back an info line finds nothing.
+/// The default logger as the process first saw it. A case that raises the
+/// level for its own output leaves the next case logging at a different
+/// threshold, so a case that reads back an info line finds nothing. The
+/// pointer goes back too when a case left another logger installed, which no
+/// case may do while a worker thread can log (test_helpers/log_capture.h).
 void restore_default_logger() {
     struct Baseline {
         std::shared_ptr<spdlog::logger> logger = spdlog::default_logger();
@@ -210,6 +246,10 @@ void restore_default_logger() {
 } // namespace
 
 namespace helix::test {
+
+logger_s* libhv_logger_created_before_main() {
+    return g_create_libhv_logger.logger;
+}
 
 const std::string& config_sandbox_dir() {
     return g_config_sandbox.dir;
@@ -243,11 +283,148 @@ void reset_config_singleton() {
     helix::ConfigTestAccess::data(*cfg) = nlohmann::json::object();
     helix::ConfigTestAccess::active_printer_id(*cfg).clear();
     helix::ConfigTestAccess::read_only_mode(*cfg) = false;
+    cfg->set_writes_shared_backups(true);
 
     // Drop any file a previous test's save() left behind, so a test that
     // re-init()s the singleton at this path sees a fresh install.
     std::error_code ec;
     std::filesystem::remove(helix::ConfigTestAccess::path(*cfg), ec);
+}
+
+} // namespace helix::test
+
+namespace {
+
+// The theme as the first theme init established it. Where none has run in the
+// process, recorded stays false and restore_theme() puts no theme back, only
+// the flags a fresh process starts with.
+struct ThemeBaseline {
+    helix::ThemeData theme;
+    bool palette_dark = true; // ThemeManager's own default before any init
+    bool dark = false;        // the theme manager's C API default
+    bool glass = false;
+    // The palette manager's two palettes, which a case can replace outright
+    // (ThemeManager::set_palettes) without touching the theme or the mode.
+    ThemePalette light_palette;
+    ThemePalette dark_palette;
+    bool recorded = false;
+};
+
+ThemeBaseline& theme_baseline() {
+    static ThemeBaseline baseline;
+    return baseline;
+}
+
+// Where ScopedNoThemeBaseline keeps the noted baseline for the length of its life.
+ThemeBaseline& held_theme_baseline() {
+    static ThemeBaseline held;
+    return held;
+}
+
+bool same_theme(const helix::ThemeData& a, const helix::ThemeData& b) {
+    for (size_t i = 0; i < 16; ++i) {
+        if (a.dark.at(i) != b.dark.at(i) || a.light.at(i) != b.light.at(i)) {
+            return false;
+        }
+    }
+    const auto& pa = a.properties;
+    const auto& pb = b.properties;
+    return a.name == b.name && a.filename == b.filename &&
+           std::tie(pa.border_radius_size, pa.border_width, pa.border_opacity, pa.shadow_intensity,
+                    pa.shadow_opa, pa.shadow_offset_y, pa.handle_style, pa.handle_color,
+                    pa.widget_spacing, pa.card_style, pa.button_style, pa.progress_style,
+                    pa.button_radius_size) ==
+               std::tie(pb.border_radius_size, pb.border_width, pb.border_opacity,
+                        pb.shadow_intensity, pb.shadow_opa, pb.shadow_offset_y, pb.handle_style,
+                        pb.handle_color, pb.widget_spacing, pb.card_style, pb.button_style,
+                        pb.progress_style, pb.button_radius_size);
+}
+
+// Every field a theme sets. glass and dark are the manager's own flags,
+// restored through set_glass() and set_dark_mode().
+bool same_palette(const ThemePalette& a, const ThemePalette& b) {
+    const lv_color_t ThemePalette::*const colors[] = {
+        &ThemePalette::screen_bg,   &ThemePalette::overlay_bg,  &ThemePalette::card_bg,
+        &ThemePalette::elevated_bg, &ThemePalette::border,      &ThemePalette::text,
+        &ThemePalette::text_muted,  &ThemePalette::text_subtle, &ThemePalette::primary,
+        &ThemePalette::secondary,   &ThemePalette::tertiary,    &ThemePalette::info,
+        &ThemePalette::success,     &ThemePalette::warning,     &ThemePalette::danger,
+        &ThemePalette::focus};
+    for (const auto color : colors) {
+        if (!lv_color_eq(a.*color, b.*color)) {
+            return false;
+        }
+    }
+    return std::tie(a.border_radius, a.button_radius, a.border_width, a.border_opacity,
+                    a.shadow_width, a.shadow_opa, a.shadow_offset_y, a.button_style,
+                    a.progress_style) == std::tie(b.border_radius, b.button_radius, b.border_width,
+                                                  b.border_opacity, b.shadow_width, b.shadow_opa,
+                                                  b.shadow_offset_y, b.button_style,
+                                                  b.progress_style);
+}
+
+} // namespace
+
+namespace helix::test {
+
+void note_theme_baseline() {
+    ThemeBaseline& baseline = theme_baseline();
+    if (baseline.recorded) {
+        return;
+    }
+    baseline.theme = helix::active_theme();
+    baseline.palette_dark = ThemeManager::instance().is_dark_mode();
+    baseline.dark = theme_manager_is_dark_mode();
+    baseline.glass = ThemeManager::instance().is_glass();
+    baseline.light_palette = ThemeManager::instance().light_palette();
+    baseline.dark_palette = ThemeManager::instance().dark_palette();
+    baseline.recorded = true;
+}
+
+void restore_theme() {
+    const ThemeBaseline& baseline = theme_baseline();
+    // The flags first: ending a preview re-applies the palette it interrupted.
+    if (helix::theme_preview_active()) {
+        helix::theme_end_preview();
+    }
+    auto& palettes = ThemeManager::instance();
+    if (palettes.is_previewing()) {
+        palettes.cancel_preview();
+    }
+
+    // Where no theme init ran in this process there is no theme to put back:
+    // the one held here by default is what no process started with, and a
+    // theme a case applied since is the one to leave standing. The flags below
+    // still go back to a fresh process's.
+    if (baseline.recorded) {
+        if (!same_theme(helix::active_theme(), baseline.theme) ||
+            theme_manager_is_dark_mode() != baseline.dark) {
+            // The one door that moves both records of the mode, the C API's and
+            // the palette manager's, and registers the theme's colors again.
+            theme_manager_apply_theme(baseline.theme, baseline.dark);
+        }
+        if (!same_palette(palettes.light_palette(), baseline.light_palette) ||
+            !same_palette(palettes.dark_palette(), baseline.dark_palette)) {
+            palettes.set_palettes(baseline.light_palette, baseline.dark_palette);
+        }
+    }
+    if (palettes.is_dark_mode() != baseline.palette_dark) {
+        palettes.set_dark_mode(baseline.palette_dark);
+    }
+    palettes.set_glass(baseline.glass);
+}
+
+ScopedNoThemeBaseline::ScopedNoThemeBaseline() {
+    held_theme_baseline() = theme_baseline();
+    // What the baseline is where no theme init has run: nothing noted, and the
+    // flags a fresh process starts with.
+    theme_baseline() = ThemeBaseline{};
+}
+
+ScopedNoThemeBaseline::~ScopedNoThemeBaseline() {
+    // A theme init inside the stretch notes what stands there as its baseline.
+    theme_baseline() = held_theme_baseline();
+    restore_theme();
 }
 
 } // namespace helix::test
@@ -273,6 +450,9 @@ HelixTestFixture::~HelixTestFixture() {
     // Before reset_all(): its teardown resets long-lived guards, which must see the epoch
     // they were created under.
     ObserverGuard::restore_invalidation_epoch(observer_epoch_at_entry_);
+    // For a case that had no LVGL fixture; LVGLTestFixture's destructor has
+    // already done it for one that had.
+    helix::test::restore_theme();
     reset_all();
 }
 
@@ -325,8 +505,30 @@ void HelixTestFixture::reset_printer_state() {
             ps.update_from_status(nlohmann::json{{"print_stats", {{"state", "standby"}}}});
             helix::ui::UpdateQueue::instance().drain();
             print.reset_for_new_print();
+            // A case that wrote the lifecycle subject itself moved no job
+            // state, so the standby frame finds nothing to change and the
+            // lifecycle keeps the value the case wrote.
+            if (print.get_print_lifecycle() != PrintState::Idle) {
+                lv_subject_set_int(print.get_print_lifecycle_subject(),
+                                   static_cast<int>(PrintState::Idle));
+            }
         }
     }
+}
+
+void HelixTestFixture::restart_printer_state_observers() {
+    // AmsState's re-entry rebinds the PrinterState observers it holds and keeps its
+    // subjects and their XML names; a first init publishes the names.
+    auto& ams = helix::AmsState::instance();
+    ams.init_subjects(!helix::AmsStateTestAccess::initialized(ams));
+
+    // PrintControlButtons is a process singleton observing the global PrinterState,
+    // and its init_subjects() is a no-op once up, so the observers a PrinterState
+    // re-init dropped would never come back. Torn down and brought up fresh: the app
+    // initializes it before Print Status exists, and the panel binds its subjects
+    // unconditionally.
+    helix::ui::PrintControlButtonsTestAccess::reset();
+    helix::ui::PrintControlButtons::instance().init_subjects();
 }
 
 void HelixTestFixture::keep_logger_for_exit() {
@@ -334,7 +536,7 @@ void HelixTestFixture::keep_logger_for_exit() {
     (void)kept;
 }
 
-void HelixTestFixture::reset_all() {
+void HelixTestFixture::reset_all(bool case_start) {
     // A board override a test set must not leak into the next case in the shard.
     helix::board::set_current_override(std::nullopt);
 
@@ -367,6 +569,10 @@ void HelixTestFixture::reset_all() {
     // Nulled, its `if (printer_state_ && ...)` guard makes that callback a no-op.
     EmergencyStopOverlay& estop = EmergencyStopOverlay::instance();
     EmergencyStopOverlayTestAccess::reset_dependencies(estop);
+    // The target tool and the per-head model hold the PrinterState a surface
+    // attached them to, and the target's pick: neither may reach the next case.
+    helix::ui::ToolHeadsModel::instance().deinit_subjects();
+    helix::ui::TargetTool::instance().deinit_subjects();
 
     // The same singleton also carries two wall-clock deadlines — the suppression
     // window and the user-restart window — and the reason a window is holding
@@ -384,6 +590,28 @@ void HelixTestFixture::reset_all() {
     // Drain any callbacks queued by a prior test before we touch state they read.
     helix::ui::UpdateQueue::instance().drain();
 
+    // A preheat macro a case sent and never saw answered is still in flight;
+    // a later case that sends it must not be refused for that.
+    helix::MaterialPreheatTestAccess::forget_macros_in_flight();
+
+    // The app initializes these subjects at startup and keeps them live for the whole
+    // session (SubjectInitializer, in this order), so code under test binds them
+    // without asking. A case that runs with one of them down has each such binding
+    // refused by LVGL, and the observer it wanted never fires (#2125).
+    // init_subjects() is a no-op for an owner already up. The owners that observe
+    // PrinterState restart further down, once the settings they read are up.
+    get_printer_state().init_subjects(true);
+    // A case that brings ToolState back up without its XML names
+    // (init_subjects(false)) leaves tool_count, names_mounted_nozzle and the
+    // rest unbound, so every later case that resolves them by name finds
+    // nothing. It comes back up as the app has it.
+    auto& tools = helix::ToolState::instance();
+    if (tools.subjects_initialized() &&
+        lv_xml_get_subject(nullptr, "tool_count") != tools.get_tool_count_subject()) {
+        tools.deinit_subjects();
+    }
+    tools.init_subjects(true);
+
     reset_printer_state();
 
     // SystemSettingsManager language back to "en" (matches config default).
@@ -397,6 +625,17 @@ void HelixTestFixture::reset_all() {
     // derived fixture did, which is what the scattered clear_path() calls in
     // individual tests were working around.
     helix::test::reset_config_singleton();
+    // The thumbnail cache is process-wide and takes its directory once, at first
+    // use. The first case start brings it up on the sandbox directory helix-tests
+    // pins, so a case that points HELIX_CACHE_DIR at a directory of its own and
+    // reaches the cache first cannot leave it writing into a path gone after it.
+    // Its renders are keyed by file name and judged fresh to the second, so one
+    // left by an earlier case would stand in for this case's file of the same name.
+    get_thumbnail_cache().clear_cache();
+    // The heating rates are process-wide and price every pre-print phase and
+    // its fallback timeout, so a rate one test set would stretch or shorten
+    // the next test's deadlines.
+    ThermalRateManager::instance().reset();
     // A backend's start reads this cache to pick its firmware's command dialect.
     helix::MacroParamCache::instance().clear();
     // StandardMacros holds each slot's user-configured macro, and reset() keeps
@@ -407,6 +646,42 @@ void HelixTestFixture::reset_all() {
     StandardMacros::instance().load_from_config();
     helix::SystemSettingsManager::instance().init_subjects();
     helix::SystemSettingsManager::instance().set_language("en");
+
+    // The rest of the owners the app brings up before any panel exists
+    // (SubjectInitializer, PrinterSession::init_core_subjects()), here because they
+    // read the config reset above. LedController's API arrives with discovery.
+    //
+    // App globals (wizard_active, home_edit_mode, the platform gates) are the first
+    // of them at startup, and the ones an LVGLUITestFixture's teardown leaves
+    // deinitialized: without this, every case after a UI case in the process that
+    // binds one has the observer refused by LVGL. show_beta_features is seeded from
+    // the config, so they wait for the reset above.
+    helix::reset_app_globals_subject_values_for_test();
+    helix::SettingsManager::instance().init_subjects();
+    helix::PrinterImageManager::instance().init_subjects();
+    StandardMacros::instance().init_subjects();
+    helix::BedMeshState::instance().init_subjects();
+    for (auto* manager : helix::sensors::sensor_managers()) {
+        manager->init_subjects();
+    }
+    if (!helix::led::LedController::instance().is_initialized()) {
+        helix::led::LedController::instance().init(nullptr, nullptr);
+    }
+    // AmsState's hundreds of lane subjects would otherwise carry one case's values
+    // into the next. Once per case: a full cycle costs more than the re-entry below.
+    if (case_start) {
+        helix::AmsState::instance().deinit_subjects();
+    }
+    // The pause countdown the AMS and print screens bind, and the toast's memory of
+    // what it has seen, which starts each case empty.
+    helix::ui::ams_pause_countdown_init_subjects();
+#if HELIX_HAS_AMS_STATISTICS
+    helix::ui::ams_statistics_watch_start();
+#endif
+    restart_printer_state_observers();
+    // XML binds an empty subject attribute to this; a fixture that tore the XML
+    // subjects down would leave every such binding refused.
+    helix::register_xml_noop_subject();
     // Every formatter reads the display unit; a test that shows °F must not
     // leave the rest of the binary reading it.
     helix::units::set_display_temp_unit(helix::units::TempUnit::Celsius);
@@ -455,6 +730,10 @@ void HelixTestFixture::reset_all() {
     // real toast widgets, a notification row one test raised would read back in
     // the next, and a hook capturing a finished test's locals would still run.
     ToastManager::instance().deinit_subjects();
+    // The deinit hands the toast stack to a deferred delete, and no LVGL tick
+    // runs before the next case: left parked, its hidden toasts' close buttons
+    // are the first a lookup on the top layer finds.
+    helix::test::run_pending_object_deletes();
     helix::ui::clear_test_hooks();
     helix::PendingStartupWarnings::instance().clear();
     NotificationHistory::instance().clear();
@@ -463,6 +742,10 @@ void HelixTestFixture::reset_all() {
     // lane one test populated would read back in the next as a reading nobody
     // took.
     helix::ams::reset_lane_sources();
+
+    // The Remove filament watch and its toasts' offers are process-wide, and hold
+    // a case's Load It Back; one a failing case left running would act in the next.
+    helix::ui::AmsLanePullOutModal::reset_offers_for_test();
 
     // The screen-start ledger is process-wide, so a start one test noted would
     // be claimed as this screen's by the next. A claim at the end of time
@@ -474,21 +757,6 @@ void HelixTestFixture::reset_all() {
     // reason described below, and no longer needs to be: its PrinterState
     // observers now carry that state's SubjectLifetime, so their guards learn the
     // subjects were deinited rather than walking freed observer nodes.
-
-    // Tear down the PrintControlButtons singleton, which still does need it.
-    // The controller persists across tests (it's a process
-    // singleton) and observes the GLOBAL print_state_enum subject. A later test
-    // calling PrinterStateTestAccess::reset(ps) — or process exit — deinits that
-    // subject; lv_subject_deinit frees the observer node, leaving the
-    // controller's ObserverGuard with a dangling lv_observer_t*. The next
-    // destructor that walks it (the singleton's own static teardown at exit, or
-    // the next fixture's reset()) calls lv_observer_delete() on freed memory →
-    // SIGSEGV / heap corruption. This surfaced as nightly [slow] crashes:
-    // a segfault in ~PrintControlButtons at process exit, plus mid-run
-    // "malloc(): unaligned tcache chunk detected" aborts. Removing the observer
-    // here — while print_state_enum is still alive — closes the window. No-op
-    // when the controller was never initialized.
-    helix::ui::PrintControlButtonsTestAccess::reset();
 
     // AmsState is a process singleton whose `ams_slot_count` gate subject is
     // registered in the global XML scope and driven >0 when an AMS test runs
@@ -528,6 +796,12 @@ void HelixTestFixture::reset_all() {
     // A displaced tool map one test leaves pending would be the next test's
     // print-start snapshot and seed routing.
     helix::AmsState::instance().clear_pending_tool_map_restore();
+
+    // ToolState is a singleton: the tools one case installs would be every later
+    // case's (a toolhead chip on Print Status, a multi-tool dropdown).
+    if (helix::ToolState::instance().subjects_initialized()) {
+        helix::ToolState::instance().init_tools(helix::PrinterDiscovery{});
+    }
 
     // DisplaySettingsManager's animations_enabled is a process-global subject
     // that defaults to the platform value (true on desktop). A fixture-less
@@ -619,6 +893,15 @@ void HelixTestFixture::reset_all() {
     // would silence AmsErrorBridge's fallback toast in an unrelated later one.
     helix::fault_surface_correlation::clear_for_test();
 
+    // The app arms the language refresh once per session. Left armed by one case,
+    // a lane-numbering default a later case's backend sets re-syncs AmsState from
+    // that backend mid-test, overwriting an action the case set by hand.
+    StaticSubjectRegistry::instance().deinit_one("LanguageRefresh");
+
+    // A sidebar load left waiting on a busy filament system by one case must not
+    // dispatch into the next case's backend.
+    helix::ui::drop_busy_load_wait();
+
     // rpc_error_correlation records expire on wall clock too: a caller-handled
     // message left by one test suppresses the same message's router toast in
     // the next.
@@ -690,7 +973,7 @@ void HelixTestFixture::reset_all() {
     // earlier tests would show up in a forked child's crash file.
     helix::CrashErrorLogSink::instance().clear_for_test();
 
-    // PanelWidgetManager's panel_configs_ cache is a process-wide map keyed by
+    // The panel widget config cache (cached_panel_widget_config) is a process-wide map keyed by
     // panel_id. Once a test calls get_widget_config("home") — directly or
     // indirectly (HomePanel::on_home_grid_long_press hits it at line 934 of
     // ui_panel_home.cpp) — the cached PanelWidgetConfig carries the active
@@ -705,21 +988,26 @@ void HelixTestFixture::reset_all() {
     // Config::df() regardless of which printer a prior test left active.
     helix::PanelWidgetManager::instance().clear_all_panel_configs();
 
-    // TemperatureSensorManager is a process singleton whose sensor list has no
-    // lifetime hook: only another discover() or deinit_subjects() clears it, and
-    // no fixture calls either. A widget built against an empty config
-    // auto-selects get_sensors_sorted().front(), so one sensor left behind makes
-    // a thermistor tile render a live reading and display name where a clean
-    // process renders its placeholders — wider content in the same tile, which
-    // is enough to clip the tightest layout the content-fits sweep measures.
+    // The sensor managers are process singletons whose sensor lists have no
+    // lifetime hook: a case that runs the discovery sequence fills every one of
+    // them with its printer's sensors, and only a printer switch forgets them.
+    // Left behind, they speak for the next case's printer. One temperature
+    // sensor makes a thermistor tile auto-select it and render a live reading
+    // and display name where a clean process renders its placeholders, wider
+    // content that clips the tightest layout the content-fits sweep measures.
+    // A scanning probe prices every bed mesh at the one minute a scan takes.
     //
-    // discover({}) and not TemperatureSensorManagerTestAccess::reset(): reset()
-    // also calls deinit_subjects(), which frees observer nodes on the temp
-    // subjects. Running that for EVERY fixture walks into the same
-    // observer-lifetime trap that keeps PrinterStateTestAccess::reset() out of
-    // this function. discover({}) clears the sensor list and touches no subject.
-    helix::sensors::TemperatureSensorManager::instance().discover({});
-    // discover() publishes through the UpdateQueue; nothing may stay queued past the fixture.
+    // forget_printer() and not a TestAccess reset(): reset() also calls
+    // deinit_subjects(), which frees observer nodes on the managers' subjects.
+    // Running that for EVERY fixture walks into the same observer-lifetime trap
+    // that keeps PrinterStateTestAccess::reset() out of this function.
+    // forget_printer() clears the sensor lists and never deinitializes the
+    // managers' own subjects. SensorState's list comes from Moonraker's
+    // server.sensors, not discovery, so its forget_printer() keeps it.
+    for (auto* manager : helix::sensors::sensor_managers()) {
+        manager->forget_printer();
+    }
+    // forget_printer() publishes through the UpdateQueue; nothing may stay queued past the fixture.
     helix::ui::UpdateQueue::instance().drain();
 
     // FilamentSensorManager's sensor list has the same lack of a lifetime hook,
@@ -733,10 +1021,22 @@ void HelixTestFixture::reset_all() {
     // re-arms it. Cases that schedule cooldowns init() the manager themselves.
     PostOpCooldownManager::instance().shutdown();
 
-    // NOTE: NavigationManager has no public reset API (clear_overlay_stack is
-    // private; shutdown() is a one-way teardown for app exit). Add a reset
-    // here if/when test flakiness from leftover panel/overlay state surfaces.
+    // A case that closed its last overlay on a stack with no main panel under
+    // it leaves the main panel "covered": go_back_now() clears that only when
+    // one panel remains, and the next case reads a panel switch as one from
+    // under an overlay. The latch for the activation that close meant to
+    // restore is left with it. NavigationManager has no public reset API
+    // (shutdown() is a one-way teardown for app exit), so both go back through
+    // its test access; an overlay still open keeps both until it closes.
+    {
+        auto& nav = NavigationManager::instance();
+        if (!nav.has_open_overlays()) {
+            NavigationManagerTestAccess::set_main_panel_covered(nav, false);
+            NavigationManagerTestAccess::set_restore_pending(nav, false);
+        }
+    }
     //
-    // NOTE: theme_manager has no "reset to default" entry point either. If
-    // tests start mutating the active theme, add a reset alongside that work.
+    // The theme is not reset here: restore_theme() puts it back to the
+    // baseline, from the LVGL fixture's destructor while its queue and screen
+    // still exist, and from this one for a case that had neither.
 }

@@ -29,6 +29,7 @@
 #include "app_globals.h"
 #include "config.h"
 #include "core/update_queue.h"
+#include "discovery_wiring.h"
 #include "host_identity.h"
 #include "i_moonraker_client.h"
 #include "moonraker_error.h"
@@ -65,6 +66,8 @@ class ReconnectCountingClient : public helix::IMoonrakerClient {
         return empty_;
     }
     void set_auto_reconnect(bool) override {}
+    void set_connection_callbacks(helix::SharedCallback<void()>,
+                                  helix::SharedCallback<void()>) override {}
     int send_jsonrpc(const std::string&) override {
         return 0;
     }
@@ -96,9 +99,9 @@ class ReconnectCountingClient : public helix::IMoonrakerClient {
     }
     void parse_objects(const json&) override {}
     void clear_discovery_cache() override {}
+    void set_non_tool_extruders(std::vector<std::string>) override {}
     void set_on_hardware_discovered(std::function<void(const helix::PrinterDiscovery&)>) override {}
-    void set_on_discovery_complete(
-        std::function<void(const helix::PrinterDiscovery&, const json&)>) override {}
+    void set_on_discovery_complete(helix::DiscoveryCompleteCallback) override {}
     void set_bed_mesh_callback(helix::SharedCallback<void(const json&)>) override {}
     helix::SubscriptionId
     register_notify_update(helix::SharedCallback<void(const json&)>) override {
@@ -444,9 +447,7 @@ TEST_CASE_METHOD(ConnFailedFixture,
     helix::ConfigTestAccess::active_printer_id(*cfg) = saved_active;
 }
 
-// ============================================================================
 // Re-discovering a printer whose address changed (#1217)
-// ============================================================================
 
 TEST_CASE("find_moved_printer picks the one printer carrying the saved identity",
           "[connection][mdns][rediscover]") {

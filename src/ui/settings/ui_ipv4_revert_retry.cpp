@@ -11,6 +11,8 @@
 #include "core/timer_guard.h"
 #include "core/update_queue.h"
 #include "ipv4_config_system.h"
+#include "printer_network_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 
 #include <lvgl/lvgl.h>

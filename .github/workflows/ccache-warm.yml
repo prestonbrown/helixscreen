@@ -72,6 +72,10 @@ jobs:
     # Upstream only - forks neither release nor share this repo's cache budget.
     if: always() && github.repository == 'prestonbrown/helixscreen'
     runs-on: ubuntu-22.04
+    # actions: write is for dropping the superseded generation after the save.
+    permissions:
+      actions: write
+      contents: read
     # This job is the one that MUST tolerate a fully cold build, because a cold
     # build is the only kind it ever does: its whole purpose is to produce the
     # cache that makes later builds warm. 120 was copied from the release job,
@@ -136,8 +140,11 @@ jobs:
     # suffix guarantees a fresh save every run — a fixed key would hit on the
     # primary key and actions/cache would then skip the save, freezing the cache.
     # restore-keys still restores the most recent prior warm cache to build on.
-    - name: Cache ccache
-      uses: actions/cache@v5
+    # Restore and save are split so this leg can drop the generation it
+    # replaced as soon as its own save is listed, instead of the whole repo
+    # carrying two generations of every release family until the last leg ends.
+    - name: Restore ccache
+      uses: actions/cache/restore@v5
       with:
         path: /tmp/.ccache-${{ matrix.platform }}
         key: ccache-release-${{ matrix.platform }}-${{ github.run_id }}
@@ -190,6 +197,20 @@ jobs:
           helixscreen/toolchain-${{ matrix.platform }} \
           ccache -s
 
+    # Saved only after a passing compile, so a failed one leaves the restored
+    # generation as the family's newest.
+    - name: Save ccache
+      uses: actions/cache/save@v5
+      with:
+        path: /tmp/.ccache-${{ matrix.platform }}
+        key: ccache-release-${{ matrix.platform }}-${{ github.run_id }}
+
+    - name: Drop the generation this save replaced
+      uses: ./.github/actions/drop-superseded-cache
+      with:
+        key: ccache-release-${{ matrix.platform }}-${{ github.run_id }}
+        family: ccache-release-${{ matrix.platform }}-
+
     # gpu-libs-hidden-smoke below runs the binary this leg built, so the check
     # the release waits on runs every night on main as well.
     - name: Upload x86 helix-screen for the GPU-libraries-hidden smoke
@@ -209,6 +230,11 @@ jobs:
     needs: [prune]
     if: always() && github.repository == 'prestonbrown/helixscreen'
     runs-on: ubuntu-22.04
+    # actions: write is for dropping the superseded generation after the save,
+    # which the composite action does when save-cache is set.
+    permissions:
+      actions: write
+      contents: read
     # Sized for a cold ABI, the only kind this job is guaranteed to tolerate:
     # ~30 min, so 60 is twofold margin.
     timeout-minutes: 60
@@ -287,22 +313,19 @@ jobs:
           helixscreen/toolchain-x86 \
           scripts/ci/gpu_libs_hidden_smoke.sh run build/x86/bin/helix-screen
 
-  # Drop the generation this run just superseded.
-  #
-  # actions/cache writes its cache in a post-step at job end, so no step inside
-  # the matrix above can run after its own save -- the cleanup has to be a job
-  # that needs it. Without this, the previous generation is left for GitHub's
-  # LRU to reclaim, and LRU picks the wrong victim: the warm's restore-keys
-  # lookup touches the old release caches at job start, refreshing their access
-  # time, while the Ubuntu CI ccache has sat untouched since the last push to
-  # main. So the repo goes over its 10 GB budget carrying ~4.7 GB of duplicate
-  # release caches and evicts CI's ccache to pay for them. Measured 2026-08-26:
-  # the ccache-ubuntu-22.04 entry present at 05:55 was gone by 10:14, and the
-  # next two pushes compiled at 0.00% hits -- the second timed out.
+  # The backstop for the per-leg drop above. Each leg deletes the generation it
+  # replaced once its own save is listed, so the repo carries one extra
+  # generation for seconds rather than six for the length of the run. Left to
+  # GitHub's LRU, duplicates go over the 10 GB budget and LRU picks the wrong
+  # victim: the warm's restore-keys lookup touches the old release caches at
+  # job start, refreshing their access time, while CI's ccaches have sat
+  # untouched since the last push to main, so CI's are the ones evicted. This
+  # job catches a generation a leg failed to delete.
   #
   # `needs` alone gates this on every matrix leg succeeding. A partial warm
-  # leaves all three generations in place, which is the conservative outcome:
-  # duplicates cost budget, a missing release ccache costs a release.
+  # leaves the families of the failed legs as they were, which is the
+  # conservative outcome: duplicates cost budget, a missing release ccache
+  # costs a release.
   prune-superseded:
     name: Drop the superseded release ccache
     needs: [warm, warm-android]

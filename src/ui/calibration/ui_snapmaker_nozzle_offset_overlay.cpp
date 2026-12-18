@@ -24,6 +24,7 @@
 #include "moonraker_error.h"
 #include "notice.h"
 #include "print_lifecycle_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 
 #include <spdlog/fmt/fmt.h>
@@ -53,7 +54,7 @@ static char s_results_buf[384];
 namespace {
 
 std::string head_label(int tool) {
-    return active_tool_label(tool_label(tool), tool, ToolLabelForm::Full);
+    return active_head_label_for_tool(tool, ToolLabelForm::Full);
 }
 
 /// What the Working screen says the printer is doing now.
@@ -104,9 +105,17 @@ SnapmakerNozzleOffsetOverlay::Screen nozzle_offset_screen(Phase phase,
     return Screen::Intro;
 }
 
+helix::calibration::StageNeeds
+nozzle_offset_stage_needs(SnapmakerNozzleOffsetOverlay::Screen screen) {
+    using Screen = SnapmakerNozzleOffsetOverlay::Screen;
+    const bool hands = screen == Screen::CleanNozzle || screen == Screen::RemovePlate;
+    return {/*machine_busy=*/hands || screen == Screen::Working, /*hands_on=*/hands};
+}
+
 SnapmakerNozzleOffsetOverlay::SnapmakerNozzleOffsetOverlay() : runner_(make_hooks()) {}
 
 SnapmakerNozzleOffsetOverlay::~SnapmakerNozzleOffsetOverlay() {
+    holds_.release();
     if (subjects_initialized_) {
         subjects_.deinit_all();
     }
@@ -125,9 +134,7 @@ nozzle_offset::Runner::Hooks SnapmakerNozzleOffsetOverlay::make_hooks() {
             }};
 }
 
-// ============================================================================
 // SUBJECTS / CALLBACKS
-// ============================================================================
 
 void SnapmakerNozzleOffsetOverlay::init_subjects() {
     init_subjects_guarded([this]() {
@@ -158,9 +165,7 @@ void SnapmakerNozzleOffsetOverlay::register_callbacks() {
     });
 }
 
-// ============================================================================
 // LIFECYCLE
-// ============================================================================
 
 void SnapmakerNozzleOffsetOverlay::open(lv_obj_t* parent) {
     runner_.reset();
@@ -219,9 +224,7 @@ void SnapmakerNozzleOffsetOverlay::prompt_end_held_calibration() {
         options);
 }
 
-// ============================================================================
 // TRANSPORT
-// ============================================================================
 
 void SnapmakerNozzleOffsetOverlay::send(const std::string& gcode, uint32_t timeout_ms,
                                         nozzle_offset::Runner::Completion done) {
@@ -277,9 +280,7 @@ void SnapmakerNozzleOffsetOverlay::read_offsets() {
         0, true);
 }
 
-// ============================================================================
 // RENDER
-// ============================================================================
 
 void SnapmakerNozzleOffsetOverlay::refresh() {
     if (!subjects_initialized_) {
@@ -288,6 +289,7 @@ void SnapmakerNozzleOffsetOverlay::refresh() {
     const Phase phase = runner_.phase();
     const nozzle_offset::Step* step = runner_.current_step();
     const auto screen = nozzle_offset_screen(phase, runner_.prompt());
+    holds_.apply(nozzle_offset_stage_needs(screen));
 
     if (screen == Screen::Working) {
         lv_subject_set_string(&s_title, step_title(phase, step).c_str());

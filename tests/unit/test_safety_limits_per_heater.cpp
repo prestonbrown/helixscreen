@@ -197,7 +197,6 @@ TEST_CASE("An upper-cased section header is stored where the lookup will find it
     REQUIRE(is_safe_temperature(65.0, limits, "heater_generic CHAMBER"));
 }
 
-// ---------------------------------------------------------------------------
 // The other half of #1355: the keypad's own ceiling.
 //
 // FilamentPanel handed its three keypads compiled-in members - nozzle 500
@@ -206,7 +205,6 @@ TEST_CASE("An upper-cased section header is stored where the lookup will find it
 // and the nozzle offered 400 on a 290C machine. ControlsPanel had already been
 // asking TemperatureController the same question for its three keypads, so this
 // is the panel joining it rather than a second answer.
-// ---------------------------------------------------------------------------
 
 namespace {
 
@@ -277,14 +275,16 @@ struct KeypadCeilingFixture {
         }
     }
 
+    /// The ceiling every heater keypad is handed (the temperature graph's,
+    /// the thermistor tile's), asked of the printer's controller.
     float ceiling(helix::HeaterType type, int fallback) {
-        return helix::ui::FilamentPanelTestAccess::keypad_max_for(*panel, type, fallback);
+        return helix::keypad_ceiling(controller.get(), type, static_cast<float>(fallback));
     }
 };
 
 } // namespace
 
-TEST_CASE("A configured heater max beats the panel's compiled-in fallback",
+TEST_CASE("A configured heater max beats a surface's compiled-in fallback",
           "[safety_limits][1355]") {
     KeypadCeilingFixture f;
     using helix::HeaterType;
@@ -293,7 +293,7 @@ TEST_CASE("A configured heater max beats the panel's compiled-in fallback",
     TemperatureControllerTestAccess::set_max(*f.controller, HeaterType::Bed, 120);
     TemperatureControllerTestAccess::set_max(*f.controller, HeaterType::Chamber, 60);
 
-    // 150 is a member value the panel must not hand the keypad unconditionally.
+    // 150 stands for a surface's compiled-in fallback.
     REQUIRE(f.ceiling(HeaterType::Bed, 150) == 120.0f);
     REQUIRE(f.ceiling(HeaterType::Chamber, 150) == 60.0f);
 }
@@ -304,13 +304,12 @@ TEST_CASE("An unknown heater max leaves the keypad on the heater default",
     using helix::HeaterType;
 
     // Nothing fetched, so keypad_range() reports the heater's own default (350
-    // for the nozzle) rather than the panel's 500 member or a zero.
+    // for the nozzle) rather than the 500 fallback or a zero.
     const float nozzle = f.ceiling(HeaterType::Nozzle, 500);
     REQUIRE(nozzle > 0.0f);
     REQUIRE(nozzle == 350.0f);
 }
 
-// ---------------------------------------------------------------------------
 // The parse itself.
 //
 // Everything above pins the TYPE. None of it would notice
@@ -322,7 +321,6 @@ TEST_CASE("An unknown heater max leaves the keypad on the heater default",
 // Both sections the mock reports sit BELOW the 400C default (heater_bed is a
 // hardcoded 120), which is the property that makes them a pin: widen-only
 // discards a number lower than what it already holds.
-// ---------------------------------------------------------------------------
 
 namespace {
 
@@ -406,9 +404,7 @@ TEST_CASE("A parsed hotend ceiling bounds what set_temperature will send",
     REQUIRE(is_safe_temperature(100.0, limits, "heater_bed"));
 }
 
-// ============================================================================
 // Queued op-button updates before init_subjects (prestonbrown/helixscreen#1393)
-// ============================================================================
 
 TEST_CASE_METHOD(KeypadCeilingFixture,
                  "A queued op-button update before init_subjects touches nothing",

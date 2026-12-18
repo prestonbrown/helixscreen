@@ -187,6 +187,17 @@ class MockWebSocketServer {
         return connection_count_.load();
     }
 
+    /// Whether a live session's client end is @p peer ("ip:port", as a
+    /// client channel's localaddr() names it).
+    bool has_session_from(const std::string& peer) const {
+        std::lock_guard<std::mutex> lock(channels_mutex_);
+        for (const auto& open : channels_) {
+            if (open.peer == peer)
+                return true;
+        }
+        return false;
+    }
+
     /// @p name from the most recent connection's upgrade request, "" if it had none.
     std::string last_upgrade_header(const std::string& name) const {
         std::lock_guard<std::mutex> lock(channels_mutex_);
@@ -226,7 +237,14 @@ class MockWebSocketServer {
     Handler fallback_handler_;
     mutable std::mutex handlers_mutex_;
 
-    std::vector<WebSocketChannelPtr> channels_;
+    /// A client and the server loop that owns its connection. libhv's channel
+    /// state belongs to that loop's thread: reading it anywhere else races.
+    struct OpenChannel {
+        WebSocketChannelPtr channel;
+        std::shared_ptr<hv::EventLoop> loop;
+        std::string peer;
+    };
+    std::vector<OpenChannel> channels_;
     mutable std::mutex channels_mutex_;
     http_headers last_upgrade_headers_; ///< Guarded by channels_mutex_.
 

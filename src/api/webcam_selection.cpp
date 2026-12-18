@@ -4,7 +4,11 @@
 #include "webcam_selection.h"
 
 #include "core/text_io.h"
+#include "host_identity.h"
 #include "json_utils.h"
+#include "utils/network_validation.h"
+
+#include <spdlog/spdlog.h>
 
 #include <algorithm>
 #include <cctype>
@@ -16,6 +20,10 @@ namespace {
 bool ends_with(const std::string& s, const std::string& suffix) {
     return s.size() >= suffix.size() &&
            s.compare(s.size() - suffix.size(), suffix.size(), suffix) == 0;
+}
+
+bool is_absolute_http(const std::string& url) {
+    return url.rfind("http://", 0) == 0 || url.rfind("https://", 0) == 0;
 }
 
 // The path component of a URL (everything before '?' or '#').
@@ -67,10 +75,35 @@ WebcamInfo parse_webcam_entry(const nlohmann::json& entry) {
     cam.flip_horizontal = json_util::safe_bool(entry, "flip_horizontal", false);
     cam.flip_vertical = json_util::safe_bool(entry, "flip_vertical", false);
     cam.target_fps = json_util::safe_int(entry, "target_fps", 15);
-    const auto extra = entry.find("extra_data");
-    cam.screen_server = extra != entry.end() && extra->is_object() &&
-                        json_util::safe_bool(*extra, kRemoteScreenWebcamMarker, false);
+    const auto* extra = json_util::find_object(entry, "extra_data");
+    cam.screen_server =
+        extra != nullptr && json_util::safe_bool(*extra, kRemoteScreenWebcamMarker, false);
     return cam;
+}
+
+void resolve_webcam_url_against(const std::string& base, std::string& url) {
+    if (url.empty() || url[0] != '/' || base.empty()) {
+        return;
+    }
+    const auto scheme_end = base.find("://");
+    if (scheme_end == std::string::npos) {
+        url = base + url;
+        return;
+    }
+    const auto port_pos = base.find(':', scheme_end + 3);
+    if (port_pos == std::string::npos) {
+        url = base + url;
+        return;
+    }
+    int base_port = 0;
+    for (size_t i = port_pos + 1; i < base.size(); ++i) {
+        const char c = base[i];
+        if (c < '0' || c > '9') {
+            break;
+        }
+        base_port = base_port * 10 + (c - '0');
+    }
+    url = (base_port == kDefaultMoonrakerPort ? base.substr(0, port_pos) : base) + url;
 }
 
 bool is_mjpeg_service(const std::string& service) {
@@ -175,6 +208,68 @@ std::optional<WebcamInfo> select_webcam(const std::vector<WebcamInfo>& cams,
 
 bool source_is_honored(const std::vector<WebcamInfo>& cams, const std::string& source) {
     return find_named_usable(cams, source) != nullptr;
+}
+
+std::string conventional_snapshot_url(const WebcamInfo& cam) {
+    if (!is_mjpeg_service(cam.service) || !is_absolute_http(cam.stream_url)) {
+        return {};
+    }
+    const std::string& stream = cam.stream_url;
+    if (const auto at = stream.find("action=stream"); at != std::string::npos) {
+        return stream.substr(0, at) + "action=snapshot" + stream.substr(at + 13);
+    }
+    const auto authority = stream.find("://") + 3;
+    const auto path = stream.find_first_of("/?#", authority);
+    return stream.substr(0, path) + "/?action=snapshot";
+}
+
+std::optional<size_t> check_auto_pick_reachable(std::vector<WebcamInfo>& cams,
+                                                const UrlProbe& snapshot_answers,
+                                                const UrlProbe& stream_answers,
+                                                const UrlProbe& image_answers) {
+    const auto chosen = auto_pick_index(cams);
+    if (!chosen) {
+        return chosen;
+    }
+    WebcamInfo& cam = cams[*chosen];
+    const std::string snapshot = cam.snapshot_url;
+    if (!is_absolute_http(snapshot) || snapshot_answers(snapshot)) {
+        return chosen;
+    }
+    const char* name = cam.name.empty() ? "<unnamed>" : cam.name.c_str();
+    if (is_mjpeg_service(cam.service) && is_absolute_http(cam.stream_url) &&
+        stream_answers(cam.stream_url)) {
+        const std::string alternative = conventional_snapshot_url(cam);
+        if (!alternative.empty() && alternative != snapshot && image_answers(alternative)) {
+            spdlog::info("[Discovery] Webcam '{}': snapshot {} does not answer, {} does; using it",
+                         name, snapshot, alternative);
+            cam.snapshot_url = alternative;
+        } else {
+            spdlog::warn("[Discovery] Webcam '{}': snapshot {} does not answer but stream {} "
+                         "does; stream only",
+                         name, snapshot, cam.stream_url);
+            cam.snapshot_url.clear();
+        }
+        return chosen;
+    }
+    spdlog::warn("[Discovery] Configured webcam '{}' unreachable at {}", name, snapshot);
+    cam.unavailable_reason = "unreachable at " + snapshot;
+    return auto_pick_index(cams);
+}
+
+bool should_probe_local_cameras(bool board_allows, const std::string& moonraker_host) {
+    if (!board_allows) {
+        return false;
+    }
+    if (is_moonraker_on_same_host(moonraker_host)) {
+        return true;
+    }
+    // This machine's mDNS name, by string compare so nothing waits on a lookup.
+    // Kept to this decision: after an avahi rename (<name>-2.local) the plain
+    // name is another machine, and the cost here is only a few refused
+    // loopback connects, where the shared locality verdict drives installs.
+    const std::string own = text_io::to_lower(local_hostname());
+    return !own.empty() && text_io::to_lower(moonraker_host) == own + ".local";
 }
 
 } // namespace webcam

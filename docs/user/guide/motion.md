@@ -17,6 +17,19 @@ Open the Motion screen by tapping **Motion** on the Controls panel. It has three
 
 The Z column stays on the right on the Move and Bed tabs. On the Jog tab it is part of the Jog Pad layout, and the other [Jog layouts](#jog-layouts) bring their own Z keys.
 
+### On an ultrawide screen
+
+On a very wide screen (wider than about 2.5:1, such as 1920x480 or 1920x440), the Motion screen sits beside the Controls panel instead of opening over it:
+
+![The Controls panel on a 1920x440 ultrawide screen, with the Motion screen beside its cards](../../images/user/controls-ultrawide.png)
+
+1. Tap **Controls** in the navigation bar. The Controls cards fill the left part of the screen and the Motion screen, with its tabs, fills the space to their right.
+2. Jog, move or tap the bed map as usual. Both halves work at the same time, so you can watch a temperature or switch a fan on the left while you move the toolhead on the right.
+
+Because Motion is already on screen, the Controls panel's **Position** card has no **Motion** button there, and a wide **Motors Off** button takes the whole row in its place. The Motion screen has no back arrow beside Controls, since there is nothing to go back to.
+
+Opening Motion from anywhere else, such as the Motion or Toolhead widget on the Home screen, still opens it on its own screen with its back arrow. When you return to Controls, Motion is beside it again.
+
 ---
 
 ## Position Display
@@ -54,21 +67,22 @@ Under the jog pad (beside the Fine / Coarse / Turbo buttons in landscape) is a r
 
 | Button | What it does |
 |--------|--------------|
-| **All** | Homes X, Y and Z. |
+| **All** | Homes X, Y and Z. Shown when the bar is wide enough for five buttons. |
 | **X** | Homes X only. |
 | **Y** | Homes Y only. |
+| **XY** | Homes X and Y together. |
 | **Z** | Homes Z only. |
 
 Each button turns **green** once its axis is homed and stays gray until then. **All** turns green when X, Y and Z are all homed. The buttons are disabled while a homing, leveling or other action started from the Controls panel is running. A home started from this bar or from the jog pad's center does not lock them, so wait for the "homed" message before tapping again, or a second home is sent. When homing finishes, a message tells you ("All axes homed", or "X axis homed" for a single axis), and a failure shows "Homing failed" with the reason.
 
-On a **delta** printer the axes can only be homed together, so the bar shows **All** alone. The Controls panel has a similar bar that adds an **XY** button (see [Homing](#homing)).
+On an 800x480 screen the bar has room for four buttons, so **All** is left out; the house in the middle of the jog pad homes every axis. On a **delta** printer the axes can only be homed together, so the bar shows **All** alone. The Controls panel has a similar bar (see [Homing](#homing)).
 
 The home bar belongs to the Jog Pad layout. The other [Jog layouts](#jog-layouts) have their own home keys.
 
 ![The home bar under the jog pad](../../images/user/motion-home-bar.png)
 
-1. Home all axes.
-2. Home X (Y sits between X and Z).
+1. Home X (Y sits next to it).
+2. Home X and Y together.
 3. Home Z.
 
 ### Z-Axis Controls
@@ -247,7 +261,9 @@ The Motion screen has its own home buttons: the [Home Bar](#home-bar) and the jo
 
 ## Calibration Buttons on the Controls Panel
 
-The Controls panel's **Calibration & Tools** card holds the calibration actions your printer supports. The grid rearranges itself to fit the card. On a landscape screen five or six buttons sit three across in two rows, a taller card stacks them two across, and every button keeps its label on one line. When the card is too small for labels at all, as on a 480x800 portrait screen, the buttons show their icons alone. In portrait the panel's top cards rearrange too: **Position** sits beside **Temperature**, with **Cooling** across the full width below them.
+The Controls panel's **Calibration & Tools** card holds the calibration actions your printer supports. The grid rearranges itself to fit the card. On a landscape screen five or six buttons sit three across in two rows, a taller card stacks them two across, and every button keeps its label on one line. When the card is too small for labels at all, the buttons show their icons alone. In portrait the panel's top cards rearrange too: **Position** sits beside **Temperature**, with **Cooling** across the full width below them.
+
+![The Controls panel on a 480x800 portrait screen: Position beside Temperature, Cooling across the width, Calibration & Tools beside Quick Actions](../../images/user/controls-portrait.png)
 
 - **Bed Mesh** and **Z Calibration**
 - **QGL** (Quad Gantry Level, shown only when `quad_gantry_level` is configured)
@@ -255,6 +271,7 @@ The Controls panel's **Calibration & Tools** card holds the calibration actions 
 - **Tool Offsets** (tool changers with the offset calibration macro)
 - **Pressure Adv.** (printers that can measure pressure advance; see [Pressure Advance](calibration.md#pressure-advance))
 - **Bed Screws** (shown only when `screws_tilt_adjust` is configured)
+- **Service Mode** (see [Service Mode](#service-mode))
 
 QGL and Z-Tilt are disabled during an active print and while another operation is running. **Motors Off** sits beside **Motion** on the Position card, and the light switch is one of the Quick Actions choices (see [Quick Buttons](settings/printing.md#quick-buttons)).
 
@@ -262,11 +279,23 @@ QGL and Z-Tilt are disabled during an active print and while another operation i
 
 ## Motors Off
 
-The **Motors Off** button appears both on the Move tab and beside **Motion** on the Controls panel's **Position** card. It releases all stepper motors, letting you move the gantry and bed by hand. On the Controls panel the button shows a lit motor icon when the steppers are energized and a dimmed one when they are already off. When the motors are already off, the button is grayed out and does nothing.
+The **Motors Off** button appears both on the Move tab and beside **Motion** on the Controls panel's **Position** card. On an ultrawide screen, where Motion sits beside Controls, it spans the Position card's row on its own (see [On an ultrawide screen](#on-an-ultrawide-screen)). It releases all stepper motors, letting you move the gantry and bed by hand. On the Controls panel the button shows a lit motor icon when the steppers are energized and a dimmed one when they are already off. When the motors are already off, the button is grayed out and does nothing.
 
 Tapping it asks for confirmation ("Release all stepper motors. Position will be lost.") before disabling the steppers. The button is disabled while a print is running or paused. If a print starts while the confirmation is open, confirming only tells you "Motors stay on while a print is active" and leaves the motors alone.
 
 > **Safety note:** Releasing the motors drops all holding torque. On a bed-slinger the bed can drop or the gantry can sag under its own weight, and the printer no longer knows its position, so you must re-home before printing or jogging. To stop a running print, use the E-Stop or cancel the print, not Motors Off.
+
+---
+
+## Service Mode
+
+**Service Mode** on the **Calibration & Tools** card sets the printer up for work by hand: cleaning, swapping a nozzle, clearing a jam.
+
+- The chamber light turns on and stays on, even on firmware that switches it off when idle.
+- Every heater turns off and the stepper motors are released.
+- The toolhead stays powered. Switch the printer off before unplugging anything.
+
+Tapping it asks for confirmation first. While service mode is on the button's icon is lit; tap it again to leave, which lets the light follow its usual timers again. Service mode is refused while a print is running or paused, because releasing the motors would lose the position a paused print needs to resume. A print started from elsewhere ends it.
 
 ---
 

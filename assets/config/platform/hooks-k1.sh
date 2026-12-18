@@ -40,7 +40,7 @@ platform_stop_competing_uis() {
 
 # Where each launch and stop records whether SSH is up. Moonraker's logs
 # folder, so a user with no shell can download it from Mainsail or Fluidd and
-# the debug bundle fetches it (src/system/platform_table.cpp); the state dir
+# the debug bundle fetches it (src/platform/platform_table.cpp); the state dir
 # when a K1 has no printer_data. Both are on /usr/data, which survives
 # reboots and updates, unlike /tmp and /var/log.
 if [ -d /usr/data/printer_data/logs ]; then
@@ -134,6 +134,14 @@ INITEOF
 
 platform_enable_backlight() {
     :
+}
+
+# Moonraker's init script, for bin/helix-moonraker-service.sh. The Moonraker the
+# community firmwares (Guilouz helper script, Simple AF) install runs from
+# S56moonraker_service, between S55klipper_service and S57klipper_mcu. Not
+# checked on a device: a printer without it gets no restart button.
+platform_moonraker_init_script() {
+    echo /etc/init.d/S56moonraker_service
 }
 
 platform_wait_for_services() {

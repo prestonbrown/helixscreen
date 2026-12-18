@@ -20,6 +20,7 @@
 
 #include "ui_modal.h"
 
+#include "board_identity.h"
 #include "config.h"
 #include "core/data_root_resolver.h"
 #include "i_moonraker_api.h"
@@ -32,6 +33,7 @@
 #include "core/static_subject_registry.h"
 #include "core/subject.h"
 #include "env_knobs.h"
+#include "helix_features.h"
 #include "panel_widget_manager.h"
 #include "platform_capabilities.h"
 #include "platform_info.h"
@@ -39,6 +41,7 @@
 #include "system/child_process.h"
 #include "system/helix_paths.h"
 #include "temperature_controller.h"
+#include "u1_stock_screen.h"
 
 #include <spdlog/spdlog.h>
 
@@ -56,7 +59,6 @@
 
 // Platform-specific includes for process restart and the sudo capability probe
 #if defined(__unix__) || defined(__APPLE__)
-#include <fcntl.h>    // open (redirect the probe child to /dev/null)
 #include <sys/wait.h> // waitpid, WNOHANG
 #include <unistd.h>   // fork, execv, usleep
 using namespace helix;
@@ -84,9 +86,13 @@ static helix::Subject g_show_beta_features_subject;
 static helix::Subject g_home_edit_mode_subject;
 static helix::Subject g_home_edit_page_deletable_subject;
 static helix::Subject g_platform_extras_subject;
-static helix::Subject g_host_power_supported_subject;
+static helix::Subject g_screen_power_supported_subject;
 static helix::Subject g_camera_supported_subject;
 static helix::Subject g_console_supported_subject;
+static helix::Subject g_host_terminal_supported_subject;
+static helix::Subject g_timelapse_viewer_supported_subject;
+static helix::Subject g_update_channels_supported_subject;
+static helix::Subject g_u1_restore_stock_offered_subject;
 static helix::Subject g_platform_tier_subject;
 static helix::Subject g_wizard_active_subject;
 
@@ -109,6 +115,7 @@ static std::function<void()> g_wizard_cancel_cb;
 // Stored command-line arguments for restart capability
 static std::vector<char*> g_stored_argv;
 static std::string g_executable_path;
+static std::string g_invoked_path;
 
 IMoonrakerClient* get_moonraker_client() {
     return g_moonraker_client;
@@ -254,15 +261,12 @@ void app_globals_init_subjects() {
 #endif
     g_subjects.publish("platform_extras_available", &g_platform_extras_subject);
 
-    // Host power availability. Screen reboot/shutdown has no meaning on Android
-    // (an app cannot call logind/systemctl/busybox), and the host-power RPCs
-    // are gated off there too — see helix::platform_host_power_supported(),
-    // the single home of the rule. Seeded at init (platform identity does not
-    // change mid-run). XML gates via:
-    //   <bind_flag_if_eq subject="platform_host_power_supported" flag="hidden" ref_value="0"/>
-    // and the shutdown home widget's hardware gate reads it by name.
-    g_host_power_supported_subject.init_int(helix::platform_host_power_supported() ? 1 : 0);
-    g_subjects.publish("platform_host_power_supported", &g_host_power_supported_subject);
+    // Whether this screen can power its own host; see
+    // helix::platform_screen_power_supported(), the single home of the rule.
+    // Seeded at init (platform identity does not change mid-run). The Safety
+    // overlay hides its shutdown/reboot target row on 0.
+    g_screen_power_supported_subject.init_int(helix::platform_screen_power_supported() ? 1 : 0);
+    g_subjects.publish("platform_screen_power_supported", &g_screen_power_supported_subject);
 
     // Whether this build can show a camera at all. HELIX_HAS_CAMERA (lv_conf.h)
     // compiles the camera view out of the low-RAM printer-embedded builds, where
@@ -277,6 +281,31 @@ void app_globals_init_subjects() {
     //   <bind_flag_if_eq subject="platform_console_supported" flag="hidden" ref_value="0"/>
     g_console_supported_subject.init_int(HELIX_HAS_CONSOLE ? 1 : 0);
     g_subjects.publish("platform_console_supported", &g_console_supported_subject);
+
+    // Whether this build can list and play timelapse videos (HELIX_HAS_TIMELAPSE_VIEWER; off
+    // on the K-Touch and in the iOS app). The Advanced panel's Timelapse Videos row binds
+    // hidden on 0, whatever the printer reports.
+    g_timelapse_viewer_supported_subject.init_int(HELIX_HAS_TIMELAPSE_VIEWER ? 1 : 0);
+    g_subjects.publish("platform_timelapse_viewer_supported",
+                       &g_timelapse_viewer_supported_subject);
+
+    // Whether this build may follow Beta and Dev (helix::platform_update_channels_supported()).
+    // The update channel picker hides on 0.
+    g_update_channels_supported_subject.init_int(helix::platform_update_channels_supported() ? 1
+                                                                                             : 0);
+    g_subjects.publish("platform_update_channels_supported", &g_update_channels_supported_subject);
+
+    // Whether the Host Terminal can run here (helix::platform_host_terminal_supported()).
+    // Its Advanced rows bind hidden on 0, whatever the opt-in setting says.
+    g_host_terminal_supported_subject.init_int(helix::platform_host_terminal_supported() ? 1 : 0);
+    g_subjects.publish("platform_host_terminal_supported", &g_host_terminal_supported_subject);
+
+    // Whether Settings > System offers Restore Stock Screen
+    // (helix::u1::restore_stock_screen_offered(): a stock-firmware Snapmaker U1).
+    g_u1_restore_stock_offered_subject.init_int(
+        helix::u1::restore_stock_screen_offered(std::getenv(helix::u1::kRestoreTriggerEnv)) ? 1
+                                                                                            : 0);
+    g_subjects.publish("u1_restore_stock_offered", &g_u1_restore_stock_offered_subject);
 
     // Hardware tier (helix::PlatformTier as an int: 0 EMBEDDED, 1 BASIC,
     // 2 STANDARD), the same classification that turns animations off. XML
@@ -304,6 +333,26 @@ void app_globals_init_subjects() {
     spdlog::trace("[App Globals] Global subjects initialized");
 }
 
+void helix::reset_app_globals_subject_values_for_test() {
+    if (!g_subjects_initialized) {
+        app_globals_init_subjects();
+        return;
+    }
+    // Startup values of the subjects a session mutates; the platform gates are
+    // constants of the build and never move.
+    // The wizard callbacks capture their owners; one left set would call into a
+    // dead object from a later case's cancel or completion.
+    g_wizard_completion_cb = nullptr;
+    g_wizard_cancel_cb = nullptr;
+    g_wizard_active = false;
+    lv_subject_set_int(&g_wizard_active_subject, 0);
+    lv_subject_set_int(&g_home_edit_mode_subject, 0);
+    lv_subject_set_int(&g_home_edit_page_deletable_subject, 0);
+    lv_subject_set_int(&g_show_beta_features_subject,
+                       Config::get_instance()->is_beta_features_enabled() ? 1 : 0);
+    lv_subject_set_pointer(&g_notification_subject, nullptr);
+}
+
 void app_globals_deinit_subjects() {
     if (!g_subjects_initialized) {
         return;
@@ -320,6 +369,12 @@ void app_store_argv(int argc, char** argv) {
     if (argc > 0 && argv && argv[0]) {
         // Store executable path, resolved to absolute for safe restart via execv()
         g_executable_path = argv[0];
+
+        // Runs before Application changes directory, so a relative argv[0] still
+        // resolves against the directory it was typed in.
+        char cwd[PATH_MAX];
+        g_invoked_path =
+            helix::invoked_exe_path(argv[0], getcwd(cwd, sizeof(cwd)) ? cwd : std::string());
 
         // Resolve to absolute path to prevent symlink/CWD attacks on restart
 #ifdef __linux__
@@ -415,6 +470,10 @@ const char* app_get_executable_path() {
     return g_executable_path.empty() ? nullptr : g_executable_path.c_str();
 }
 
+const std::string& helix::app_invoked_path() {
+    return g_invoked_path;
+}
+
 bool app_restart_after_quit_requested() {
     return g_restart_after_quit.load(std::memory_order_acquire);
 }
@@ -458,18 +517,29 @@ std::function<void()> get_wizard_cancel_callback() {
     return g_wizard_cancel_cb;
 }
 
-// ============================================================================
 // CACHE DIRECTORY HELPER
-// ============================================================================
 //
-// The resolution cascade itself lives in src/system/helix_cache_dir.cpp;
+// The resolution cascade itself lives in src/settings/helix_cache_dir.cpp;
 // its declarations are in app_globals.h.
 
 std::string app_get_install_root() {
     static const std::string cached = []() {
-        return helix::resolve_data_root_from_exe(g_executable_path);
+        std::string root = helix::board::resolve_install_root(g_executable_path);
+        if (root.empty() && !g_invoked_path.empty()) {
+            root = helix::board::resolve_install_root(g_invoked_path);
+        }
+        return root;
     }();
     return cached;
+}
+
+std::string helix::writable_install_root(const std::string& install_root) {
+    return platform_defaults_to_external_updates() ? std::string() : install_root;
+}
+
+// NAMESPACE_OK: app_get_* path accessor, alongside its siblings
+std::string app_get_writable_install_root() {
+    return helix::writable_install_root(app_get_install_root());
 }
 
 std::string app_get_cache_dir() {
@@ -554,30 +624,21 @@ static bool probe_passwordless_sudo() {
     constexpr auto kPollInterval = std::chrono::milliseconds(20);
     constexpr auto kTermGrace = std::chrono::milliseconds(100);
 
-    pid_t pid = fork();
-    if (pid < 0) {
-        spdlog::warn("[Updates] fork() for sudo probe failed: {}", strerror(errno));
-        return false;
+    // Built before the fork, on the main thread: the child of this threaded
+    // process may not allocate or call setenv(). systemd services can start
+    // with PATH unset, which would misreport a sudo-capable box as not.
+    auto env = ChildEnvironment::snapshot();
+    env.ensure_path();
+    const std::string sudo = env.find_program("sudo");
+    if (sudo.empty()) {
+        return false; // no sudo binary
     }
-
-    if (pid == 0) {
-        // Child — discard sudo's output; only the exit status matters.
-        int devnull = open("/dev/null", O_WRONLY);
-        if (devnull >= 0) {
-            dup2(devnull, STDOUT_FILENO);
-            dup2(devnull, STDERR_FILENO);
-            close(devnull);
-        }
-        // systemd services can start with PATH unset, which would break the
-        // execvp lookup and misreport a sudo-capable box as not.
-        const char* cur_path = std::getenv("PATH");
-        if (!cur_path || cur_path[0] == '\0') {
-            setenv("PATH", "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin", 1);
-        }
-        char* const argv[] = {const_cast<char*>("sudo"), const_cast<char*>("-n"),
-                              const_cast<char*>("true"), nullptr};
-        execvp("sudo", argv);
-        _exit(127); // no sudo binary
+    const char* argv[] = {"sudo", "-n", "true", nullptr};
+    // Only the exit status matters: sudo's output goes to /dev/null.
+    const pid_t pid = spawn_child(sudo.c_str(), argv, env.envp(), ChildIo{});
+    if (pid < 0) {
+        spdlog::warn("[Updates] spawning the sudo probe failed: {}", strerror(errno));
+        return false;
     }
 
     const ChildWaitResult wait = terminate_and_reap(

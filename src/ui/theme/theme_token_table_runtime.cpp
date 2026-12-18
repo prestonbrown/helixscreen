@@ -4,6 +4,7 @@
 
 #include <cstdlib>
 #include <cstring>
+#include <iterator>
 
 namespace helix::theme_tokens {
 
@@ -34,9 +35,24 @@ bool enabled() {
     return on;
 }
 
+namespace {
+
+// The TokenType named by an element ("px"), or -1 for a name the table has no type for.
+int type_index(const char* element_type) {
+    for (size_t t = 0; t < std::size(kTokenTypeNames); ++t) {
+        if (std::strcmp(kTokenTypeNames[t], element_type) == 0) {
+            return static_cast<int>(t);
+        }
+    }
+    return -1;
+}
+
+} // namespace
+
 bool covers(const char* element_type) {
+    const int type = type_index(element_type);
     for (size_t i = 0; i < k_token_table_count; ++i) {
-        if (std::strcmp(k_token_table[i].type, element_type) == 0) {
+        if (k_token_table[i].type == type) {
             return true;
         }
     }
@@ -54,10 +70,11 @@ bool answers_from_table(bool table_enabled, const char* element_type, const char
 
 std::unordered_map<std::string, std::string> for_element(const char* element_type) {
     std::unordered_map<std::string, std::string> out;
+    const int type = type_index(element_type);
     for (size_t i = 0; i < k_token_table_count; ++i) {
         const TokenEntry& e = k_token_table[i];
-        if (std::strcmp(e.type, element_type) == 0) {
-            out[e.name] = e.value;
+        if (e.type == type) {
+            out[k_token_names + e.name] = k_token_values + e.value;
         }
     }
     return out;
@@ -67,18 +84,20 @@ std::unordered_map<std::string, std::string> for_suffix(const char* element_type
                                                         const char* suffix) {
     std::unordered_map<std::string, std::string> out;
     const size_t slen = std::strlen(suffix);
+    const int type = type_index(element_type);
     for (size_t i = 0; i < k_token_table_count; ++i) {
         const TokenEntry& e = k_token_table[i];
-        if (std::strcmp(e.type, element_type) != 0) {
+        if (e.type != type) {
             continue;
         }
-        const size_t nlen = std::strlen(e.name);
+        const char* name = k_token_names + e.name;
+        const size_t nlen = std::strlen(name);
         // Same predicate as the runtime scanner (ends_with_suffix): name must
         // be at least as long as the suffix and end with it; key is the
         // stripped base (empty when the name IS the suffix, matching the
         // scanner).
-        if (nlen >= slen && std::strcmp(e.name + nlen - slen, suffix) == 0) {
-            out[std::string(e.name, nlen - slen)] = e.value;
+        if (nlen >= slen && std::strcmp(name + nlen - slen, suffix) == 0) {
+            out[std::string(name, nlen - slen)] = k_token_values + e.value;
         }
     }
     return out;

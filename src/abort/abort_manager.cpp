@@ -13,12 +13,15 @@
 #include "core/update_queue.h"
 #include "i_moonraker_api.h"
 #include "moonraker_request_tracker.h"
+#include "printer_network_state.h"
+#include "printer_print_state.h"
 #include "printer_recovery_service.h"
 #include "printer_state.h"
 #include "safety_settings_manager.h"
 
 #include <spdlog/spdlog.h>
 
+#include <chrono>
 #include <cstring>
 
 namespace helix {
@@ -87,9 +90,7 @@ void AbortManager::deinit_subjects() {
     spdlog::trace("[AbortManager] Subjects deinitialized");
 }
 
-// ============================================================================
 // Public API
-// ============================================================================
 
 void AbortManager::start_abort(Entry entry) {
     if (is_aborting()) {
@@ -101,6 +102,7 @@ void AbortManager::start_abort(Entry entry) {
 
     spdlog::info("[AbortManager] Starting abort sequence");
     escalation_level_ = 0;
+    heater_interrupt_sent_ms_ = 0;
     {
         std::lock_guard<std::mutex> lock(message_mutex_);
         last_result_message_.clear();
@@ -148,6 +150,22 @@ void AbortManager::start_abort(Entry entry) {
 bool AbortManager::is_aborting() const {
     State current = abort_state_.load();
     return current != State::IDLE && current != State::COMPLETE;
+}
+
+namespace {
+int64_t steady_now_ms() {
+    return std::chrono::duration_cast<std::chrono::milliseconds>(
+               std::chrono::steady_clock::now().time_since_epoch())
+        .count();
+}
+} // namespace
+
+bool AbortManager::interrupted_a_command() const {
+    const int64_t sent = heater_interrupt_sent_ms_.load();
+    if (sent == 0) {
+        return false;
+    }
+    return is_aborting() || steady_now_ms() - sent < kInterruptEchoWindowMs;
 }
 
 bool AbortManager::is_idle() const {
@@ -221,9 +239,7 @@ lv_subject_t* AbortManager::get_progress_message_subject() {
     return &progress_message_subject_;
 }
 
-// ============================================================================
 // State Machine Transitions
-// ============================================================================
 
 void AbortManager::try_heater_interrupt() {
     // If no API, just stay in TRY_HEATER_INTERRUPT state
@@ -240,6 +256,7 @@ void AbortManager::try_heater_interrupt() {
     lv_timer_set_repeat_count(t, 1);
     heater_interrupt_timer_.reset(t);
 
+    heater_interrupt_sent_ms_ = steady_now_ms();
     // Send HEATER_INTERRUPT G-code.
     // ERROR_OWNERSHIP_OK: the error advances the abort state machine; "Unknown
     // command" from a printer without it is expected and must stay quiet.
@@ -276,6 +293,10 @@ void AbortManager::start_probe() {
         // Error - treat as timeout/blocked
         lifetime_.bg_cb("AbortManager::probe_err",
                         [this](const MoonrakerError& /* err */) { on_probe_timeout(); }));
+}
+
+bool AbortManager::in_print_start() const {
+    return printer_state_ && printer_state_->print_state().is_in_print_start();
 }
 
 void AbortManager::send_cancel_print() {
@@ -322,23 +343,26 @@ void AbortManager::send_cancel_print() {
     cancel_timer_.reset(ct);
 
     // Use Moonraker RPC (printer.print.cancel) instead of raw CANCEL_PRINT gcode.
-    // The RPC calls Klipper's pause_resume/cancel endpoint which bypasses the gcode
-    // queue — works even if the queue blocks between our M115 probe and now.
+    // Klipper's pause_resume/cancel endpoint runs CANCEL_PRINT under the G-code lock,
+    // so the reply waits for a macro that is still running, e.g. the print start.
     api_->job().cancel_print(
         lifetime_.bg_cb("AbortManager::cancel_ok", [this]() { on_cancel_success(); }),
-        lifetime_.bg_cb("AbortManager::cancel_err", [this](const MoonrakerError& err) {
-            spdlog::warn("[AbortManager] printer.print.cancel error: {}", err.message);
-            if (abort_state_ != State::SENT_CANCEL) {
-                return;
-            }
-            bool esc = SafetySettingsManager::instance().get_cancel_escalation_enabled();
-            if (esc) {
-                on_cancel_timeout();
-            } else {
-                spdlog::warn("[AbortManager] printer.print.cancel failed, escalation disabled");
-                complete_abort("Cancel command failed. Use E-Stop if print continues.");
-            }
-        }));
+        lifetime_.bg_cb(
+            "AbortManager::cancel_err",
+            [this](const MoonrakerError& err) {
+                spdlog::warn("[AbortManager] printer.print.cancel error: {}", err.message);
+                if (abort_state_ != State::SENT_CANCEL) {
+                    return;
+                }
+                bool esc = SafetySettingsManager::instance().get_cancel_escalation_enabled();
+                if (esc) {
+                    on_cancel_timeout();
+                } else {
+                    spdlog::warn("[AbortManager] printer.print.cancel failed, escalation disabled");
+                    complete_abort("Cancel command failed. Use E-Stop if print continues.");
+                }
+            }),
+        in_print_start() ? kCancelInPrintStartTimeoutMs : kCancelTimeoutMs);
 }
 
 void AbortManager::escalate_to_estop() {
@@ -481,9 +505,7 @@ void AbortManager::complete_abort(const char* message) {
     }
 }
 
-// ============================================================================
 // Internal Callbacks
-// ============================================================================
 
 void AbortManager::on_heater_interrupt_success() {
     if (abort_state_ != State::TRY_HEATER_INTERRUPT) {
@@ -590,7 +612,10 @@ void AbortManager::on_cancel_timeout() {
         escalate_to_estop();
     } else {
         spdlog::info("[AbortManager] Cancel taking a while, escalation disabled — showing nudge");
-        set_progress_message("Canceling is taking a while.\nUse E-Stop to stop immediately.");
+        set_progress_message(in_print_start() ? "Cancels when the print start macro ends.\n"
+                                                "Use E-Stop to stop immediately."
+                                              : "Canceling is taking a while.\n"
+                                                "Use E-Stop to stop immediately.");
     }
 }
 
@@ -688,9 +713,7 @@ void AbortManager::on_print_state_during_cancel(PrintJobState state) {
     }
 }
 
-// ============================================================================
 // Helper Methods
-// ============================================================================
 
 void AbortManager::set_state(State new_state) {
     State old_state = abort_state_.exchange(new_state);
@@ -787,9 +810,7 @@ void AbortManager::update_visibility() {
     spdlog::debug("[AbortManager] Visibility updated: {}", visible ? "visible" : "hidden");
 }
 
-// ============================================================================
 // Static Timer Callbacks
-// ============================================================================
 
 void AbortManager::heater_interrupt_timer_cb(lv_timer_t* timer) {
     auto* self = static_cast<AbortManager*>(lv_timer_get_user_data(timer));

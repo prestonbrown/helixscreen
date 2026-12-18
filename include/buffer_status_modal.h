@@ -56,6 +56,7 @@ class BufferStatusModal : public Modal {
     friend class BufferStatusModalProbe;
 
     static void init_subjects();
+    static void on_flow_info_clicked(lv_event_t* e);
     /// Write the modal's subjects for one unit's buffer, and return the
     /// reading the slider draws.
     helix::BufferReading populate(const helix::AmsSystemInfo& info, int effective_unit);
@@ -95,6 +96,13 @@ class BufferStatusModal : public Modal {
     static char gear_sync_buf_[32];
     static helix::Subject flow_value_subject_;
     static char flow_buf_[32];
+    /// The sync-feedback flow row's (i): offered, and whether its explanation
+    /// stands in place of the trace.
+    static helix::Subject flow_help_available_subject_;
+    static helix::Subject flow_help_open_subject_;
+    static helix::Subject show_feedback_subject_;
+    static helix::Subject feedback_value_subject_;
+    static char feedback_buf_[32];
     static helix::Subject state_subject_;
     static char state_buf_[128];
     static helix::Subject fault_distance_subject_;

@@ -3,6 +3,7 @@
 
 #include "grid_layout.h"
 
+#include "active_theme.h"
 #include "display_metrics.h"
 #include "theme_manager.h"
 
@@ -36,9 +37,7 @@ static int clamp_bp(UiBreakpoint bp) {
     return v;
 }
 
-// ---------------------------------------------------------------------------
 // Static helpers
-// ---------------------------------------------------------------------------
 
 GridDimensions GridLayout::get_dimensions(UiBreakpoint bp, int content_w, int content_h) {
     // A cell is TRACKS_PER_CELL tracks, and only a whole cell can be occupied,
@@ -95,9 +94,7 @@ std::vector<int32_t> GridLayout::make_row_dsc(int nrows) {
     return dsc;
 }
 
-// ---------------------------------------------------------------------------
 // Instance methods
-// ---------------------------------------------------------------------------
 
 GridLayout::GridLayout(UiBreakpoint bp, GridDimensions dims) : breakpoint_(bp), dims_(dims) {}
 
@@ -356,7 +353,17 @@ void GridLayout::clear() {
 }
 
 int GridLayout::gutter_px() {
-    return theme_manager_get_spacing("home_grid_gap");
+    return spaced_gutter(theme_manager_get_spacing("home_grid_gap"),
+                         theme_manager_get_spacing("space_xs"),
+                         active_theme().properties.widget_spacing);
+}
+
+GridLayout::Look GridLayout::current_look() {
+    return {gutter_px(), active_theme().properties.card_style};
+}
+
+int GridLayout::spaced_gutter(int base_gap, int step_px, int spacing) {
+    return base_gap + std::clamp(spacing, 0, kMaxWidgetSpacing) * step_px;
 }
 
 int grid_count_tracks(const int32_t* dsc) {

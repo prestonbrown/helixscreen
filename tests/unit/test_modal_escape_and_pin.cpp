@@ -8,6 +8,8 @@
 #include "ui_spaghetti_detection_modal.h"
 
 #include "../lvgl_ui_test_fixture.h"
+#include "../test_helpers/label_fits.h"
+#include "remote_screen_settings_manager.h"
 
 #include <memory>
 #include <string>
@@ -149,6 +151,15 @@ TEST_CASE_METHOD(LVGLUITestFixture, "two PIN pads show their own dots and error 
     }
 }
 
+TEST_CASE_METHOD(LVGLUITestFixture, "the PIN pad shows the heading it was opened with",
+                 "[modal][pin_entry]") {
+    ui::PinEntryModal::show_pin_entry("Confirm New PIN",
+                                      [](const std::string&) { return std::string(); });
+    CHECK(label_text(lv_screen_active(), "pin_heading") == "Confirm New PIN");
+    ui::PinEntryModal::dismiss();
+    process_lvgl(50);
+}
+
 TEST_CASE_METHOD(LVGLUITestFixture, "the PIN pad's dots and error line follow its keys",
                  "[modal][pin_entry]") {
     std::string entered;
@@ -170,8 +181,50 @@ TEST_CASE_METHOD(LVGLUITestFixture, "the PIN pad's dots and error line follow it
     CHECK(entered == "1904");
     // A rejected PIN clears the dots and says why.
     CHECK(filled_dots(screen, "pin_dot_") == 0);
-    CHECK(label_text(screen, "pin_error_label") == "Wrong PIN");
+    CHECK(label_text(screen, "pin_error_label") == "Wrong PIN"); // the callback's own return
+    helix::test::require_label_fits(lv_obj_find_by_name(screen, "pin_error_label"),
+                                    "pin error line");
 
+    ui::PinEntryModal::dismiss();
+    process_lvgl(50);
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture, "the PIN pad tells its callback a browser typed the PIN",
+                 "[modal][pin_entry][lock]") {
+    bool remote = false;
+    helix::RemoteScreenSettingsManager::instance().set_remote_input_check(
+        [&remote] { return remote; });
+    std::vector<helix::PinSource> sources;
+    ui::PinEntryModal::show_pin_entry("Enter PIN",
+                                      [&sources](const std::string&, helix::PinSource source) {
+                                          sources.push_back(source);
+                                          return std::string("Wrong PIN");
+                                      });
+    lv_obj_t* screen = lv_screen_active();
+    auto press = [screen](const char* name) {
+        lv_obj_send_event(lv_obj_find_by_name(screen, name), LV_EVENT_CLICKED, nullptr);
+    };
+    const auto type = [&press] {
+        for (const char* key : {"pin_digit_1", "pin_digit_2", "pin_digit_3", "pin_digit_4"}) {
+            press(key);
+        }
+    };
+    type();
+    press("pin_confirm");
+    remote = true;
+    press("pin_digit_1"); // one key from a browser makes the whole PIN remote
+    remote = false;
+    for (const char* key : {"pin_digit_2", "pin_digit_3", "pin_digit_4"}) {
+        press(key);
+    }
+    press("pin_confirm");
+    type();
+    press("pin_confirm"); // a rejected PIN's source does not carry into the next one
+    CHECK(sources == std::vector<helix::PinSource>{helix::PinSource::Local,
+                                                   helix::PinSource::Remote,
+                                                   helix::PinSource::Local});
+
+    helix::RemoteScreenSettingsManager::instance().set_remote_input_check(nullptr);
     ui::PinEntryModal::dismiss();
     process_lvgl(50);
 }

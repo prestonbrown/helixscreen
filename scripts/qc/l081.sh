@@ -6,9 +6,7 @@
 # assignment through qc_trigger_re.
 # shellcheck disable=SC2034,SC2154
 
-# ====================================================================
 # L081 Mechanism C anti-pattern (cluster:pstat-async-delete)
-# ====================================================================
 qc_l081() {
   local EXIT_CODE=0
 # Background: bg-thread `tok.expired()` followed by `this->`/`api_->` member
@@ -17,7 +15,8 @@ qc_l081() {
 # warnings; this gate catches new instances at commit time.
 #
 # Scope: known bg-thread directories only (src/core, src/printer, src/calibration,
-# src/led, src/print, src/system, src/sensors, src/api, src/network, src/platform, src/mock,
+# src/led, src/print, src/diagnostics, src/settings, src/sound, src/update, src/klipper,
+# src/label_printer, src/camera, src/content, src/layout, src/sensors, src/api, src/network, src/platform, src/mock,
 # src/bluetooth). src/ui/ is excluded — observer cbs there fire on main thread
 # and would false-positive without AST-level lambda-context analysis.
 SECTION_START=$(date +%s)

@@ -15,6 +15,7 @@
 #include "layer_pause.h"
 #include "printer_capabilities_state.h"
 #include "printer_discovery.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 
 #include <memory>

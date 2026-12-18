@@ -26,20 +26,18 @@ class ChamberHeaterBackend;
 namespace helix {
 class IMoonrakerAPI;
 
-// HeaterPresets lives in heater_type.h (included above) so heater_config_t
-// and this controller share one definition instead of two parallel copies.
-
 /**
  * @brief Compute a heater's preset temperatures from the user's preset materials.
  *
  * Slot i corresponds to helix::presets::name(i).
- *  - Nozzle / Bed: derived from the filament database entry for that slot's
- *    material (user MaterialSettingsManager overrides already folded in).
+ *  - Nozzle / Bed: helix::presets::slot_temps(i), the slot's branded product
+ *    when one is attached, otherwise its material's filament database entry
+ *    (user MaterialSettingsManager overrides already folded in).
  *  - Chamber: a documented, slot-indexed enclosure ladder that is deliberately
  *    NOT material-derived — see kChamberPresetLadderC in the .cpp for why.
  *
- * Free function so callers without a controller instance (TemperatureService
- * construction) share one derivation instead of duplicating the lookups.
+ * Computed on every call and cached nowhere: a reassigned slot or a material
+ * whose temperatures the user changed shows at the next read.
  */
 HeaterPresets compute_heater_presets(HeaterType type);
 
@@ -126,13 +124,6 @@ class TemperatureController {
     /// No-op if api_ is null or the value is already populated.
     void ensure_limits(HeaterType type);
 
-    /// The heater's preset target values (°C).
-    const HeaterPresets& presets(HeaterType type) const;
-
-    /// Recompute every heater's preset temperatures from the user's currently
-    /// configured preset materials. Call after a preset slot is reassigned.
-    void refresh_presets();
-
     /// Whether a preset value should be shown given the configured max (hidden if above it).
     bool preset_visible(HeaterType type, int value_c) const;
 
@@ -142,10 +133,6 @@ class TemperatureController {
     /// Send a temperature target by explicit klipper object name (e.g. "heater_generic
     /// chamber_heater" or "extruder").  Returns immediately if api_ is null or name is empty.
     void set_target(const std::string& klipper_name, double celsius, SendOptions opts = {});
-
-    /// Send nozzle/bed/chamber targets in a single call.  Chamber is skipped when its resolved
-    /// name is empty or chamber == 0.
-    void apply_material(double nozzle, double bed, double chamber, SendOptions opts = {});
 
     /// Backend-provided chamber action surface (issue #1290). Wired by
     /// PrinterState when the resolved chamber heater is the discovery pick;
@@ -217,7 +204,9 @@ class TemperatureController {
   private:
     friend struct TemperatureControllerTestAccess;
     void set_configured_max(HeaterType type, int deg);
-    void send_gcode_target(const std::string& klipper_name, double celsius, SendOptions opts);
+    /// @p line, when given, is sent in place of SET_HEATER_TEMPERATURE.
+    void send_gcode_target(const std::string& klipper_name, double celsius, SendOptions opts,
+                           const std::string& line = {});
     /// @p gcode_fallback resends through gcode when the printer reports the
     /// route does not exist.
     /// @p on_reply, when given, hears every outcome on the main thread.
@@ -230,7 +219,6 @@ class TemperatureController {
         float keypad_min = 0.0f;
         float keypad_max_default = 0.0f; // 350 nozzle / 150 bed / 80 chamber
         int configured_max = 0;          // °C from configfile, 0 = unknown
-        HeaterPresets presets{};
     };
     std::array<HeaterModel, kHeaterTypeCount> model_{};
     AsyncLifetimeGuard lifetime_;

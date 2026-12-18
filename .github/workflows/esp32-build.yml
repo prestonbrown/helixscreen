@@ -1,10 +1,22 @@
 name: esp32-build
 # ESP32 is not a supported target on the 1.0 release line.
+#
+# A change that touches only documentation runs nothing here: the firmware build
+# reads no file under docs/ and no Markdown, and quality.yml runs the doc gates.
+# A skipped push leaves no run for its SHA at all, which every reader of main's
+# CI takes as "no verdict" and judges by the latest run that exists (ci-watch,
+# helix-claim's red-main check, latest-green-sha.sh, which requires only Build
+# and Code Quality). build.yml keeps no such filter, because its shell suite
+# reads real documents (docs/devel/INSTALLER.md, CHANGELOG.md).
 on:
   pull_request:
     branches-ignore: ["release/1.0"]
+    paths-ignore: ["docs/**", "**/*.md"]
+  # train/** runs the build before land-main, so a train's image size is known
+  # before it reaches main (trains land by ff push, with no PR).
   push:
-    branches: [main, "release/**", "!release/1.0"]
+    branches: [main, "train/**", "release/**", "!release/1.0"]
+    paths-ignore: ["docs/**", "**/*.md"]
   # release.yml calls this to ship the firmware. A non-empty release_tag adds a
   # packaging step and uploads the zip as release-esp32-ktouch, which the
   # release and upload-r2 jobs pick up with every other release-* artifact.
@@ -13,12 +25,36 @@ on:
       release_tag:
         type: string
         default: ""
+  # A bench build, by hand: the app and the recovery app trust a throwaway minisign key and read a
+  # LAN mirror, so a K-Touch bench test can install a release no real channel serves. Refused on
+  # main, release/ and tags; the CMake bench guard refuses it on any release build besides. The
+  # inputs show in the public run log: put only the test PUBLIC key and the mirror URL here.
+  workflow_dispatch:
+    inputs:
+      bench_pubkey:
+        description: "Test minisign public key (the RW... line), trusted on every channel"
+        type: string
+        required: true
+      bench_mirror:
+        description: "Bench mirror, plain HTTP (http://host:port)"
+        type: string
+        required: true
+      bench_version:
+        description: "The version the image reports, as the bench mirror serves it (1.2.0-alpha.13)"
+        type: string
+        required: true
+      bench_abort_before_confirm:
+        description: "The app aborts before confirming a newly installed image"
+        type: boolean
+        default: false
 
 # A ~25 min job. Superseded pushes to the same PR/branch are cancelled rather
-# than queued behind each other; main is keyed per-SHA so pushes there still
-# each get a build.
+# than queued behind each other. main keys on the ref too and never cancels: the
+# in-flight run finishes and queued runs collapse to the newest.
 concurrency:
-  group: esp32-build-${{ github.workflow }}-${{ github.event.pull_request.number || (startsWith(github.ref, 'refs/heads/release/') && github.sha || github.ref) }}
+  # A bench dispatch keys on its own run: two bench builds of one branch, or a push to it, never
+  # cancel each other.
+  group: esp32-build-${{ github.workflow }}-${{ inputs.bench_pubkey != '' && github.run_id || github.event.pull_request.number || (startsWith(github.ref, 'refs/heads/release/') && github.sha || github.ref) }}
   # main does not cancel: at ~28 minutes a run is superseded before it finishes
   # on a busy day, so cancelling leaves main with no firmware result at all
   # rather than a slightly stale one. Queued runs still collapse to the newest.
@@ -37,15 +73,76 @@ env:
 jobs:
   build:
     runs-on: ubuntu-latest
+    # actions: read lets the size gate find main's last green run and its size artifact.
+    permissions:
+      contents: read
+      actions: read
     # The build itself runs ~25 min; the ceiling is for a hung idf.py/docker
     # pull, which would otherwise hold a runner for the 6h default.
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           submodules: recursive
       - name: Apply submodule patches
         run: make apply-patches
+      # A bench dispatch only: a release calls this workflow from its own dispatch, so the event
+      # name cannot tell them apart, and an input the caller does not have reads as empty. The
+      # settings go into git-ignored sdkconfig.local files on this runner and nowhere else.
+      # bench_version is the version the image reports, as a release's image reports its tag: the
+      # update check and recovery compare it with what the mirror serves.
+      - name: Bench settings
+        if: inputs.bench_pubkey != '' || inputs.bench_version != ''
+        env:
+          BENCH_PUBKEY: ${{ inputs.bench_pubkey }}
+          BENCH_MIRROR: ${{ inputs.bench_mirror }}
+          BENCH_ABORT: ${{ inputs.bench_abort_before_confirm }}
+          BENCH_VERSION: ${{ inputs.bench_version }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          REF: ${{ github.ref }}
+        run: |
+          if [ -n "$RELEASE_TAG" ] || [ "$REF" = refs/heads/main ] ||
+             [[ "$REF" == refs/heads/release/* ]] || [[ "$REF" == refs/tags/* ]]; then
+            echo "::error::a bench build never runs for a release, main, release/ or a tag ($REF)"; exit 1
+          fi
+          [[ "$BENCH_PUBKEY" =~ ^RW[A-Za-z0-9+/]{50,60}={0,2}$ ]] || { echo "::error::bench_pubkey is not a minisign public key line"; exit 1; }
+          [[ "$BENCH_MIRROR" =~ ^http://[A-Za-z0-9.-]+(:[0-9]{1,5})?$ ]] || { echo "::error::bench_mirror must be http://host[:port]"; exit 1; }
+          [[ "$BENCH_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || { echo "::error::bench_version must be MAJOR.MINOR.PATCH[-prerelease]"; exit 1; }
+          for d in firmware/helixscreen-esp32 firmware/helixscreen-recovery; do
+            printf 'CONFIG_HELIX_OTA_TEST_PUBKEY="%s"\nCONFIG_HELIX_OTA_MIRROR_URL="%s"\n' \
+              "$BENCH_PUBKEY" "$BENCH_MIRROR" > "$d/sdkconfig.local"
+          done
+          if [ "$BENCH_ABORT" = true ]; then
+            echo "CONFIG_HELIX_BENCH_ABORT_BEFORE_CONFIRM=y" >> firmware/helixscreen-esp32/sdkconfig.local
+          fi
+          cat firmware/helixscreen-esp32/sdkconfig.local
+      # The IDF image compiles through ccache already, but into the container's
+      # own home, which is gone when the build step ends. The build step points
+      # CCACHE_DIR into the workspace instead, so the cache outlives the
+      # container and actions/cache carries it to the next run. Only main saves
+      # (the shared 10 GB budget, see build.yml's compile-ubuntu); every other
+      # ref restores main's newest generation, and a release line still hits
+      # the ESP-IDF components, which do not change between lines.
+      - name: Restore ccache
+        uses: actions/cache/restore@v5
+        with:
+          path: .ccache-esp32
+          key: ccache-esp32-${{ github.sha }}
+          restore-keys: |
+            ccache-esp32-
+      # Read from the cache directory because CCACHE_DIR is set explicitly.
+      # max_size bounds what is saved as well as the build: the repo's other
+      # caches leave about 0.5 GB of the shared 10 GB budget, so this family
+      # gets no more. A build whose working set is larger shows cleanups in the
+      # ccache -s that ends the build step, and loses hits to them, before it
+      # could push the budget over and evict main's other caches.
+      - name: Configure ccache
+        run: |
+          echo "CCACHE_RUN_START=$(date +%s)" >> "$GITHUB_ENV"
+          mkdir -p .ccache-esp32
+          printf 'max_size = 512M\ncompression = true\n' > .ccache-esp32/ccache.conf
+      - name: Recovery app font is current
+        run: python3 scripts/esp32_recovery_font.py --check
       - name: Build firmware
         # Pinned to a commit, not the rolling @v1 major tag: @v1 moves, and this
         # action's whole job is choosing and running a toolchain container, so a
@@ -80,8 +177,25 @@ jobs:
           # the missing-image guard, AFTER populating managed_components/), stage
           # + pack the frogfs image, then build for real. Runs inside the action's
           # container (cwd = path).
+          # The recovery app (firmware/helixscreen-recovery) builds before all of it.
+          # HELIX_RELEASE_TAG makes a release's build a release build (the top-level
+          # CMakeLists.txt), the only kind that fetches its assets over the air.
           command: |
             set -e
+            export HELIX_RELEASE_TAG='${{ inputs.release_tag }}'
+            export HELIX_BENCH_VERSION='${{ inputs.bench_version }}'
+            export CCACHE_DIR=/app/${{ github.repository }}/.ccache-esp32
+            ccache -z
+            # The recovery app first: the flash set of the app includes its image.
+            (cd ../helixscreen-recovery && idf.py build)
+            # The panel refill runs with the cache off, so it may call nothing at all
+            # (recovery_display.c): a call there is a crash the first time flash is written.
+            objdump=$(command -v xtensa-esp32s3-elf-objdump || command -v xtensa-esp-elf-objdump)
+            "$objdump" -d --disassemble=on_bounce_empty ../helixscreen-recovery/build/helixscreen_recovery.elf > /tmp/bounce.s
+            grep -q "<on_bounce_empty>:" /tmp/bounce.s
+            if grep -E "[[:space:]]call(x)?(0|4|8|12)[[:space:]]" /tmp/bounce.s; then
+              echo "on_bounce_empty makes a call; it runs with the cache off"; exit 1
+            fi
             idf.py reconfigure || true
             test -f managed_components/jkent__frogfs/tools/mkfrogfs.py
             python3 -m venv /tmp/esp32imgs-venv
@@ -92,6 +206,26 @@ jobs:
             /tmp/esp32pack-venv/bin/pip install --quiet pyyaml
             /tmp/esp32pack-venv/bin/python ../../scripts/esp32_pack_assets.py
             idf.py build
+            ccache -s
+      # A hit refreshes an entry's mtime, so everything older than this job is
+      # an entry no compile of this commit used. Only a passing build trims, and
+      # the save runs either way (build.yml's compile-ubuntu says why). The
+      # container wrote the cache as root, so the trim runs in the same image. A
+      # failed trim leaves the cache larger, never wrong, so it does not fail
+      # the firmware build.
+      - name: Trim ccache
+        if: success()
+        continue-on-error: true
+        run: |
+          docker run --rm -v "$PWD/.ccache-esp32:/ccache" -e CCACHE_DIR=/ccache \
+            "espressif/idf:$ESP_IDF_VERSION" \
+            bash -c "ccache --evict-older-than $(( $(date +%s) - CCACHE_RUN_START + 60 ))s && ccache -s"
+      - name: Save ccache
+        if: always() && github.ref == 'refs/heads/main'
+        uses: actions/cache/save@v5
+        with:
+          path: .ccache-esp32
+          key: ccache-esp32-${{ github.sha }}
       # The packer round-trip (tests/python/test_esp32_pack_assets.py) drives the
       # real mkfrogfs.py out of managed_components/jkent__frogfs, which only
       # exists because the reconfigure above vendored it. No other CI job has
@@ -110,14 +244,121 @@ jobs:
           /tmp/frogfs-test-venv/bin/pip install --quiet pytest pyyaml
           /tmp/frogfs-test-venv/bin/python -m pytest tests/python/test_esp32_pack_assets.py -v --tb=short
 
+      # The baseline for the size delta: the image size of main's latest successful run, and
+      # the messages of the commits since, where a `Size: <reason>` trailer is looked for. A
+      # missing run, artifact or API answer leaves the files empty, which the gate reads as
+      # "no baseline".
+      - name: Last green main size
+        if: inputs.release_tag == ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          mkdir -p /tmp/size-base
+          : > /tmp/size-base/messages.txt
+          run_json=$(gh run list --workflow esp32-build.yml --branch main --status success \
+                       --limit 1 --json databaseId,headSha 2>/dev/null || true)
+          run_id=$(echo "$run_json" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d[0]["databaseId"] if d else "")' 2>/dev/null || true)
+          base_sha=$(echo "$run_json" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d[0]["headSha"] if d else "")' 2>/dev/null || true)
+          if [ -n "$run_id" ]; then
+            gh run download "$run_id" --name esp32-size --dir /tmp/size-base || true
+          fi
+          head_sha="${{ github.event.pull_request.head.sha || github.sha }}"
+          if [ -n "$base_sha" ]; then
+            gh api "repos/$GH_REPO/compare/$base_sha...$head_sha" \
+              --jq '.commits[].commit.message' > /tmp/size-base/messages.txt || true
+          fi
+          if [ ! -s /tmp/size-base/messages.txt ]; then
+            gh api "repos/$GH_REPO/commits/$head_sha" --jq '.commit.message' \
+              > /tmp/size-base/messages.txt || true
+          fi
+
       - name: Size budget gate
         # The map argument also fails the job if the link pulled libstdc++'s
-        # std::locale machinery back in, naming the object that did.
+        # std::locale machinery back in, naming the object that did. The delta against
+        # main's last green image warns at +4 KB and fails at +16 KB without a Size: trailer.
         run: |
           python3 scripts/check_esp32_size.py \
             firmware/helixscreen-esp32/build/helixscreen_esp32.bin \
             firmware/helixscreen-esp32/size_budget.json \
-            firmware/helixscreen-esp32/build/helixscreen_esp32.map
+            firmware/helixscreen-esp32/build/helixscreen_esp32.map \
+            --baseline /tmp/size-base/esp32-size.json \
+            --message /tmp/size-base/messages.txt \
+            --write-size /tmp/esp32-size.json
+
+      # ESP-IDF puts the app at the factory partition by default; flash_images.cmake moves it to
+      # ota_0 and puts the recovery app there instead. Each image once, each at its partition.
+      - name: The flash set writes the recovery app and the app at their partitions
+        run: |
+          f=firmware/helixscreen-esp32/build/flash_args
+          cat "$f"
+          grep -qx '0x20000 recovery/helixscreen_recovery.bin' "$f"
+          grep -qx '0x1a0000 helixscreen_esp32.bin' "$f"
+          if tail -n +2 "$f" | awk 'NF { print $1 }' | sort | uniq -d | grep .; then
+            echo "::error::flash_args writes two images at one offset"; exit 1
+          fi
+
+      # A branch's flash set, so a bench test flashes exactly what this run built
+      # (`esptool write_flash @flash_args` from inside it), with the ELFs to decode a
+      # backtrace against. A release build ships its zip instead.
+      - name: Collect the flash set
+        if: inputs.release_tag == ''
+        run: |
+          b=firmware/helixscreen-esp32/build
+          out=/tmp/esp32-flash-set
+          mkdir -p "$out"
+          cp "$b/flash_args" "$out/"
+          tail -n +2 "$b/flash_args" | awk "NF { print \$2 }" | while read -r f; do
+            mkdir -p "$out/$(dirname "$f")"
+            cp "$b/$f" "$out/$f"
+          done
+          cp "$b/helixscreen_esp32.elf" firmware/helixscreen-recovery/build/helixscreen_recovery.elf "$out/"
+          ls -lR "$out"
+
+      - name: Upload the flash set
+        if: inputs.release_tag == ''
+        uses: actions/upload-artifact@v7
+        with:
+          # A bench build trusts a test key: its name says so, and it is gone in a day.
+          name: ${{ inputs.bench_pubkey != '' && 'esp32-flash-set-BENCH' || 'esp32-flash-set' }}
+          path: /tmp/esp32-flash-set
+          if-no-files-found: error
+          retention-days: ${{ inputs.bench_pubkey != '' && 1 || 3 }}
+
+      # The recovery app fills the factory partition the app's flash set writes it to.
+      - name: Recovery app size budget gate
+        run: |
+          python3 scripts/check_esp32_size.py \
+            firmware/helixscreen-recovery/build/helixscreen_recovery.bin \
+            firmware/helixscreen-recovery/size_budget.json \
+            firmware/helixscreen-recovery/build/helixscreen_recovery.map
+
+      # A few bytes of JSON that the next run's gate reads as its baseline.
+      - name: Upload image size
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push' && inputs.release_tag == ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: esp32-size
+          path: /tmp/esp32-size.json
+          retention-days: 90
+
+      # The map is what a flash trim reads to find what the image spends its bytes on;
+      # nothing else keeps it once the runner is gone. A release build skips it: the
+      # release job downloads every artifact of its run, and the map is ~140 MB.
+      - name: Upload linker map
+        if: inputs.release_tag == '' && (success() || failure())
+        uses: actions/upload-artifact@v7
+        with:
+          name: esp32-linker-map
+          path: firmware/helixscreen-esp32/build/helixscreen_esp32.map
+          if-no-files-found: ignore
+          # main's maps are what a growth census reads days later.
+          retention-days: ${{ github.ref == 'refs/heads/main' && 14 || 3 }}
+
+      # The app checks the storage partition against the asset image it was built beside; a
+      # build where the two disagree would reject its own assets on every board.
+      - name: The app carries its asset image's hash
+        run: scripts/esp32_check_asset_hash.sh firmware/helixscreen-esp32/build
 
       - name: Package release firmware
         if: inputs.release_tag != ''
@@ -135,6 +376,10 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: release-esp32-ktouch
-          path: releases/helixscreen-esp32-ktouch-*.zip
+          # The zip (the recovery app inside it), and the app and storage images an
+          # over-the-air update fetches.
+          path: |
+            releases/helixscreen-esp32-ktouch-*.zip
+            releases/helixscreen-esp32-ktouch-*.bin
           if-no-files-found: error
           retention-days: 7

@@ -25,13 +25,14 @@
  */
 
 #include "../lvgl_test_fixture.h"
+#include "../test_helpers/log_capture.h"
 #include "../test_helpers/scoped_runtime_config.h"
+#include "../test_helpers/wifi_fallback_recorder.h"
 #include "../test_helpers/wifi_manager_test_access.h"
 #include "../ui_test_utils.h"
 #include "core/update_queue.h"
 #include "runtime_config.h"
 #include "wifi_backend_mock.h"
-#include "wifi_backend_wpa_supplicant.h"
 #include "wifi_manager.h"
 
 #include <memory>
@@ -91,6 +92,9 @@ class StalledScanBackend : public WifiBackendMock {
 TEST_CASE("wpa_supplicant fallback swap replaces the backend and unlatches a scan",
           "[wifi][1405]") {
     ScanUnlatchFixture fx;
+    // The manager was given its first backend, so the factory is asked for the
+    // fallback alone; the recorder counts those asks and what they handed.
+    helix::test::FallbackRecorder recorder;
     auto wm = std::make_shared<WiFiManager>(std::make_unique<StalledScanBackend>(/*fallback=*/true),
                                             /*silent=*/true);
     wm->init_self_reference(wm);
@@ -110,11 +114,10 @@ TEST_CASE("wpa_supplicant fallback swap replaces the backend and unlatches a sca
                                             "service present but not running");
     lv_timer_handler_safe(); // drain queue -> swap runs (stop old, wpa, start)
 
-    // wpa_supplicant is now driving, not merely some other object. Identity
-    // is read off the type, never the address: the replacement is allocated
-    // after the old backend is freed and routinely lands on the same bytes.
-    REQUIRE(dynamic_cast<WifiBackendWpaSupplicant*>(WiFiManagerTestAccess::backend(*wm)) !=
-            nullptr);
+    // wpa_supplicant is now driving: the manager asked the factory for the
+    // fallback once and started what it was handed.
+    REQUIRE(recorder.asks() == 1);
+    REQUIRE(recorder.starts() == 1);
 
     // The swapped-out backend can never deliver the SCAN_COMPLETE it owed, so
     // the manager must have resolved the latch — otherwise periodic scanning
@@ -126,6 +129,7 @@ TEST_CASE("wpa_supplicant fallback swap replaces the backend and unlatches a sca
 
 TEST_CASE("INIT_FAILED without a backend swap leaves the outstanding scan alone", "[wifi][1405]") {
     ScanUnlatchFixture fx;
+    helix::test::FallbackRecorder recorder;
     // A backend that declines the fallback: INIT_FAILED is terminal (a log line
     // in silent mode), not a swap. The backend object stays alive and still
     // owes the completion.
@@ -141,14 +145,64 @@ TEST_CASE("INIT_FAILED without a backend swap leaves the outstanding scan alone"
     lv_timer_handler_safe();
 
     // Nothing was swapped: replacing a backend whose hardware is still spoken
-    // for would put wpa_supplicant on a radio someone else owns.
-    REQUIRE(dynamic_cast<StalledScanBackend*>(WiFiManagerTestAccess::backend(*wm)) != nullptr);
+    // for would put wpa_supplicant on a radio someone else owns. The manager
+    // never asked for a fallback.
+    REQUIRE(recorder.asks() == 0);
 
     // No backend was stopped, so the manager must NOT resolve the latch on
     // INIT_FAILED alone — the obligation still belongs to a live backend.
     REQUIRE_FALSE(WiFiManagerTestAccess::scan_should_trigger(*wm));
 
     wm->stop_scan();
+}
+
+TEST_CASE("INIT_FAILED logs and toasts the backend's error without the network name",
+          "[wifi][redact][privacy]") {
+    ScanUnlatchFixture fx;
+    helix::test::FallbackRecorder recorder;
+    // Backend error text quotes the network it was joining, in wpa_supplicant's
+    // ssid="..." and nmcli's SSID '...' shapes.
+    const std::string error =
+        "CTRL-EVENT-SSID-TEMP-DISABLED ssid=\"Home Net\"; No network with SSID 'Home Net' found";
+
+    SECTION("the toast of a backend that keeps the radio") {
+        auto wm = std::make_shared<WiFiManager>(
+            std::make_unique<StalledScanBackend>(/*fallback=*/false), /*silent=*/true);
+        wm->init_self_reference(wm);
+        helix::LogCapture log;
+        WiFiManagerTestAccess::fire_init_failed(*wm, /*silent=*/false, error);
+        lv_timer_handler_safe();
+        CHECK(log.count_containing("[USER] WiFi initialization failed") == 1);
+        CHECK(log.count_containing("Home Net") == 0);
+    }
+    SECTION("the warning before a swap to wpa_supplicant") {
+        auto wm = std::make_shared<WiFiManager>(
+            std::make_unique<StalledScanBackend>(/*fallback=*/true), /*silent=*/true);
+        wm->init_self_reference(wm);
+        helix::LogCapture log;
+        WiFiManagerTestAccess::fire_init_failed(*wm, /*silent=*/true, error);
+        lv_timer_handler_safe();
+        CHECK(log.count_containing("falling back to wpa_supplicant") == 1);
+        CHECK(log.count_containing("Home Net") == 0);
+    }
+}
+
+TEST_CASE("A failed connect's toast and log carry no network name", "[wifi][redact][privacy]") {
+    ScanUnlatchFixture fx;
+    auto wm = std::make_shared<WiFiManager>(
+        std::make_unique<StalledScanBackend>(/*fallback=*/false), /*silent=*/true);
+    wm->init_self_reference(wm);
+    helix::LogCapture log;
+
+    // The backend's error names the network it was joining in its own words.
+    for (const WiFiError& result : {WiFiErrorHelper::network_not_found("Home Net"),
+                                    WiFiErrorHelper::authentication_failed("Home Net")}) {
+        CAPTURE(result.technical_msg);
+        WiFiManagerTestAccess::finish_connect(*wm, "Home Net", result);
+        lv_timer_handler_safe();
+    }
+    CHECK(log.count_containing("[USER] Failed to connect to WiFi network") == 2);
+    CHECK(log.count_containing("Home Net") == 0);
 }
 
 #endif // !__APPLE__ && !__ANDROID__ && !ESP_PLATFORM

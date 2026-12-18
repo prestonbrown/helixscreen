@@ -22,7 +22,7 @@
 
 using namespace helix;
 
-namespace helix::theme_detail {
+namespace helix::theme::detail {
 
 /**
  * Auto-register theme-aware color constants from all XML files
@@ -32,13 +32,11 @@ namespace helix::theme_detail {
  * based on current theme mode.
  */
 void register_color_pairs(lv_xml_component_scope_t* scope, bool dark_mode) {
-    // Find all color tokens with _light and _dark suffixes from all XML files
     auto light_tokens =
-        theme_manager_parse_all_xml_for_suffix(theme_detail::ui_xml_dir(), "color", "_light");
+        theme_manager_parse_all_xml_for_suffix(theme::detail::ui_xml_dir(), "color", "_light");
     auto dark_tokens =
-        theme_manager_parse_all_xml_for_suffix(theme_detail::ui_xml_dir(), "color", "_dark");
+        theme_manager_parse_all_xml_for_suffix(theme::detail::ui_xml_dir(), "color", "_dark");
 
-    // For each _light color, check if _dark exists and register base name
     int registered = 0;
     for (const auto& [base_name, light_val] : light_tokens) {
         auto dark_it = dark_tokens.find(base_name);
@@ -67,7 +65,7 @@ void register_static_constants(lv_xml_component_scope_t* scope) {
     int color_count = 0, px_count = 0, string_count = 0;
 
     auto color_tokens =
-        theme_manager_parse_all_xml_for_element(theme_detail::ui_xml_dir(), "color");
+        theme_manager_parse_all_xml_for_element(theme::detail::ui_xml_dir(), "color");
 
     for (const auto& [name, value] : color_tokens) {
         if (!has_dynamic_suffix(name)) {
@@ -78,19 +76,19 @@ void register_static_constants(lv_xml_component_scope_t* scope) {
 
     const double px_scale = helix::DisplayMetrics::active_scale();
     for (const auto& [name, value] :
-         theme_manager_parse_all_xml_for_element(theme_detail::ui_xml_dir(), "px")) {
+         theme_manager_parse_all_xml_for_element(theme::detail::ui_xml_dir(), "px")) {
         if (!has_dynamic_suffix(name)) {
             // Static tokens scale too. They are fixed-size boxes (icon badges,
             // chips, swatches, column widths) whose contents are scaled fonts,
             // so leaving them authored-size is what makes the glyph overflow.
-            const std::string scaled = theme_detail::scale_px_token(name, value, px_scale);
+            const std::string scaled = theme::detail::scale_px_token(name, value, px_scale);
             lv_xml_register_const(scope, name.c_str(), scaled.c_str());
             px_count++;
         }
     }
 
     for (const auto& [name, value] :
-         theme_manager_parse_all_xml_for_element(theme_detail::ui_xml_dir(), "string")) {
+         theme_manager_parse_all_xml_for_element(theme::detail::ui_xml_dir(), "string")) {
         if (!has_dynamic_suffix(name)) {
             lv_xml_register_const(scope, name.c_str(), value.c_str());
             string_count++;
@@ -119,7 +117,6 @@ void register_static_constants(lv_xml_component_scope_t* scope) {
  */
 void register_semantic_colors(lv_xml_component_scope_t* scope, const helix::ThemeData& theme,
                               bool dark_mode) {
-    // Check which palettes are available
     bool has_dark = theme.supports_dark();
     bool has_light = theme.supports_light();
 
@@ -157,7 +154,6 @@ void register_semantic_colors(lv_xml_component_scope_t* scope, const helix::Them
             lv_xml_set_const(scope, name, current_val.c_str());
         }
 
-        // Register _dark variant if dark palette is available
         if (has_dark) {
             const std::string& dark_val = theme.dark.at(index);
             if (!dark_val.empty()) {
@@ -165,7 +161,6 @@ void register_semantic_colors(lv_xml_component_scope_t* scope, const helix::Them
             }
         }
 
-        // Register _light variant if light palette is available
         if (has_light) {
             const std::string& light_val = theme.light.at(index);
             if (!light_val.empty()) {
@@ -174,7 +169,6 @@ void register_semantic_colors(lv_xml_component_scope_t* scope, const helix::Them
         }
     };
 
-    // Register all 16 semantic colors from ModePalette
     auto& names = helix::ModePalette::color_names();
     for (size_t i = 0; i < 16; ++i) {
         register_color(names[i], i);
@@ -254,14 +248,11 @@ void register_theme_properties(lv_xml_component_scope_t* scope, const helix::The
                                bool dark_mode) {
     char buf[32];
 
-    // Register border_radius and button_radius from size table + current breakpoint
-    int32_t resp_res = responsive_dimension(runtime().display);
-    const char* suffix = theme_manager_get_breakpoint_suffix(resp_res);
-    int radius_px = helix::BorderRadiusSizes::pixels(theme.properties.border_radius_size, suffix);
+    const int radius_px =
+        helix::theme_border_radius_px(runtime().display, theme.properties.border_radius_size);
     snprintf(buf, sizeof(buf), "%d", radius_px);
     lv_xml_register_const(scope, "border_radius", buf);
 
-    // Register border_width
     snprintf(buf, sizeof(buf), "%d", theme.properties.border_width);
     lv_xml_register_const(scope, "border_width", buf);
 
@@ -269,7 +260,6 @@ void register_theme_properties(lv_xml_component_scope_t* scope, const helix::The
     snprintf(buf, sizeof(buf), "%d", theme.properties.border_opacity);
     lv_xml_register_const(scope, "border_opacity", buf);
 
-    // Register shadow properties
     snprintf(buf, sizeof(buf), "%d", theme.properties.shadow_intensity);
     lv_xml_register_const(scope, "shadow_intensity", buf);
 
@@ -337,4 +327,4 @@ void register_object_colors(lv_xml_component_scope_t* scope) {
     spdlog::debug("[Theme] Registered {} object color palette tokens", std::size(OBJECT_COLORS));
 }
 
-} // namespace helix::theme_detail
+} // namespace helix::theme::detail

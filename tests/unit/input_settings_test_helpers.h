@@ -7,7 +7,7 @@
  *
  * Every value the manager exposes is loaded from Config once, inside
  * init_subjects(). That function early-returns when the manager is already
- * initialized (src/system/input_settings_manager.cpp:27), and
+ * initialized (src/settings/input_settings_manager.cpp:27), and
  * SettingsManager::init_subjects() cascades into it — so in a shared test binary
  * a bare init_subjects() is frequently a no-op that leaves some co-tenant test's
  * values in force. Anything asserting a default, a persisted round-trip, or a

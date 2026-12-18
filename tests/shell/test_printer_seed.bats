@@ -266,7 +266,7 @@ print(d)' "$1" "$2"
     # Each accessor config_backup_search_paths lists, resolved to the file name
     # app_constants.h gives it.
     local fn app_names=""
-    for fn in $(sed -n '/config_backup_search_paths() {/,/^}/p' "$WORKTREE_ROOT/src/system/config.cpp" |
+    for fn in $(sed -n '/config_backup_search_paths() {/,/^}/p' "$WORKTREE_ROOT/src/settings/config.cpp" |
                 grep -oE '[a-z_]+_backup_[a-z]+\(\)' | tr -d '()'); do
         app_names="$app_names $(grep -A1 "std::string ${fn}()" "$WORKTREE_ROOT/include/app_constants.h" |
                                  grep -oE '"/[^"]+"' | tr -d '"/')"

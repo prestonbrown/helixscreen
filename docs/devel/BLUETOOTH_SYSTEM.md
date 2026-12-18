@@ -37,7 +37,7 @@ The main binary never links libsystemd or libbluetooth for Bluetooth. Everything
 | File | Purpose |
 |------|---------|
 | `include/bluetooth_plugin.h` | The C ABI: `HELIX_BT_API_VERSION`, `helix_bt_device`, every function-pointer typedef and `HELIX_BT_SYM_*` symbol name |
-| `include/bluetooth_loader.h` / `src/system/bluetooth_loader.cpp` | `BluetoothLoader` singleton: hardware check, `dlopen`, version check, symbol resolution, `get_or_create_context()` |
+| `include/bluetooth_loader.h` / `src/label_printer/bluetooth_loader.cpp` | `BluetoothLoader` singleton: hardware check, `dlopen`, version check, symbol resolution, `get_or_create_context()` |
 | `src/bluetooth/bt_context.h` | Private `helix_bt_context` struct (bus, bus thread, agent slot, discovery lock, RFCOMM fd set, BLE connection table), the BLE handle tag, and the adapter/device path helpers. Never seen by the app |
 | `src/bluetooth/bt_bus_thread.h` / `.cpp` | `BusThread`: the single thread that owns the `sd_bus*` |
 | `src/bluetooth/bt_plugin.cpp` | `helix_bt_get_info`, `helix_bt_init`, `helix_bt_deinit`, `helix_bt_last_error`, `device_dbus_path` |
@@ -50,8 +50,8 @@ The main binary never links libsystemd or libbluetooth for Bluetooth. Everything
 | `src/bluetooth/bt_lzo.cpp` | `helix_bt_lzo_compress`: miniLZO wrapper for the MakeID protocol |
 | `include/bt_discovery_utils.h` | Printer brand table (`kKnownBrands`), printer UUID prefixes, `name_suggests_ble()` |
 | `include/bt_scanner_discovery_utils.h` | HID scanner classification (`0x1124` classic HID, `0x1812` HID-over-GATT, brand names) and `classify_device()`, the printer/scanner traits discovery reports |
-| `include/bt_discovery_run.h` / `src/system/bt_discovery_run.cpp` | `SharedContext` (a plugin context co-owned by an overlay and its workers) and `DiscoveryRun` (one scan on a worker, reported on the UI thread) |
-| `include/bt_print_utils.h` / `src/system/bt_print_utils.cpp` | `rfcomm_send()`, `rfcomm_send_receive()`, `resolve_label_printer_channel()` |
+| `include/bt_discovery_run.h` / `src/label_printer/bt_discovery_run.cpp` | `SharedContext` (a plugin context co-owned by an overlay and its workers) and `DiscoveryRun` (one scan on a worker, reported on the UI thread) |
+| `include/bt_print_utils.h` / `src/label_printer/bt_print_utils.cpp` | `rfcomm_send()`, `rfcomm_send_receive()`, `resolve_label_printer_channel()` |
 | `src/ui/settings/ui_settings_label_printer.cpp` | Label printer settings: scan, pair, forget a BT printer |
 | `src/ui/settings/ui_settings_barcode_scanner.cpp` | Barcode scanner settings: list known scanners, scan, pair (HID bonding), forget |
 | `mk/bluetooth.mk` | Builds `libhelix-bluetooth.so` when the dependencies exist |
@@ -76,16 +76,16 @@ Otherwise the build prints `Bluetooth plugin: skipped (missing libbluetooth-dev 
 
 A separate gate, `HELIX_HAS_LABEL_PRINTER` (default `1`, forced to `0` on AD5M-class targets in `mk/cross.mk`), compiles out `bt_print_utils.cpp` and the label printer backends. It does not affect the plugin build.
 
-**Plugin location at runtime.** The loader looks for `libhelix-bluetooth.so` in the same directory as the running executable (`/proc/self/exe`). Every build puts it there. The loader first requires an `hci*` entry under `/sys/class/bluetooth/`, then asks `bluetooth_enabled()` (`src/system/bluetooth_loader.cpp#bluetooth_enabled`): `HELIX_BLUETOOTH=0` never loads it, `1` always does, and otherwise production loads it while a `--test` run does not, so a mock run never opens the developer's system bus or registers a BlueZ agent there. `helix-tests` pins `0` ([ENVIRONMENT_VARIABLES.md](ENVIRONMENT_VARIABLES.md)).
+**Plugin location at runtime.** The loader looks for `libhelix-bluetooth.so` in the same directory as the running executable (`/proc/self/exe`). Every build puts it there. The loader first requires an `hci*` entry under `/sys/class/bluetooth/`, then asks `bluetooth_enabled()` (`src/label_printer/bluetooth_loader.cpp#bluetooth_enabled`): `HELIX_BLUETOOTH=0` never loads it, `1` always does, and otherwise production loads it while a `--test` run does not, so a mock run never opens the developer's system bus or registers a BlueZ agent there. `helix-tests` pins `0` ([ENVIRONMENT_VARIABLES.md](ENVIRONMENT_VARIABLES.md)).
 
 ---
 
 ## Plugin Loading and the C ABI
 
-The ABI is plain C so the plugin can be built and shipped separately from the app without C++ name-mangling or STL layout agreements. `BluetoothLoader::try_load()` (`src/system/bluetooth_loader.cpp#try_load`) resolves `helix_bt_get_info` first and refuses a plugin whose `api_version` differs from the one the app was compiled against:
+The ABI is plain C so the plugin can be built and shipped separately from the app without C++ name-mangling or STL layout agreements. `BluetoothLoader::try_load()` (`src/label_printer/bluetooth_loader.cpp#try_load`) resolves `helix_bt_get_info` first and refuses a plugin whose `api_version` differs from the one the app was compiled against:
 
 ```cpp
-// src/system/bluetooth_loader.cpp
+// src/label_printer/bluetooth_loader.cpp
 auto* info = get_info();
 if (!info || info->api_version != HELIX_BT_API_VERSION) {
     spdlog::warn("[BluetoothLoader] API version mismatch: expected {}, got {}",
@@ -136,12 +136,12 @@ helix_bt_register_agent(ctx);
 | `rfcomm_send()` / `rfcomm_send_receive()` / `resolve_label_printer_channel()` | Shared (`get_or_create_context()`) |
 | MakeID backend, Brother PT backend | Shared |
 | Phomemo backend, BLE path | Private: `init()` and `deinit()` around each print |
-| Niimbot backend | Private, persistent static `s_ctx`, rebuilt when the connection dies (`src/system/niimbot_bt_printer.cpp#ensure_connected`) |
+| Niimbot backend | Private, persistent static `s_ctx`, rebuilt when the connection dies (`src/label_printer/niimbot_bt_printer.cpp#ensure_connected`) |
 | `LabelPrinterSettingsOverlay`, `BarcodeScannerSettingsOverlay` | Private `SharedContext` each (`include/bt_discovery_run.h#SharedContext`): the first worker that needs it calls `init()`, and `deinit()` runs once the overlay and every worker holding it have let go |
 
-Each `init()` registers its own `Agent1` and asks to be the default agent, so the most recent context wins default-agent status. The MakeID backend uses the shared one because a second context on an RFCOMM link the UI already established fails with `ECONNABORTED` (`src/system/makeid_bt_printer.cpp#"loader.get_or_create_context()"`). New code should use `get_or_create_context()` unless it has a measured reason to own a bus connection.
+Each `init()` registers its own `Agent1` and asks to be the default agent, so the most recent context wins default-agent status. The MakeID backend uses the shared one because a second context on an RFCOMM link the UI already established fails with `ECONNABORTED` (`src/label_printer/makeid_bt_printer.cpp#"loader.get_or_create_context()"`). New code should use `get_or_create_context()` unless it has a measured reason to own a bus connection.
 
-`get_or_create_context()` (`src/system/bluetooth_loader.cpp#get_or_create_context`) is thread-safe: print workers and the Forget workers call it concurrently, and one mutex makes the first callers share a single `init()`. A failed `init()` leaves no context, so the next caller retries.
+`get_or_create_context()` (`src/label_printer/bluetooth_loader.cpp#get_or_create_context`) is thread-safe: print workers and the Forget workers call it concurrently, and one mutex makes the first callers share a single `init()`. A failed `init()` leaves no context, so the next caller retries.
 
 ---
 
@@ -284,10 +284,10 @@ The two settings overlays check different things once `pair()` returns:
 
 `helix_bt_connect_rfcomm()` opens an `AF_BLUETOOTH`/`BTPROTO_RFCOMM` socket with a 10 s send timeout, connects to the given channel, records the fd in `ctx->rfcomm_fds`, and returns it. The caller writes to it like any socket and releases it with `disconnect(ctx, fd)`.
 
-App code does not call this directly; it goes through `rfcomm_send()` (`src/system/bt_print_utils.cpp#rfcomm_send`), which owns the whole lifecycle: resolve the channel, connect, write until done, sleep 5 s so the kernel buffer drains over the air, disconnect. One static mutex serializes every RFCOMM print in the process. The channel comes from `resolve_label_printer_channel()` (`src/system/bt_print_utils.cpp#resolve_label_printer_channel`): the cached value in `LabelPrinterSettingsManager` if it is 1 to 30, else an SDP lookup of SPP (`0x1101`) whose answer is cached, else the caller's fallback, which is never cached. A connect failure on a cached channel invalidates the cache and retries once:
+App code does not call this directly; it goes through `rfcomm_send()` (`src/label_printer/bt_print_utils.cpp#rfcomm_send`), which owns the whole lifecycle: resolve the channel, connect, write until done, sleep 5 s so the kernel buffer drains over the air, disconnect. One static mutex serializes every RFCOMM print in the process. The channel comes from `resolve_label_printer_channel()` (`src/label_printer/bt_print_utils.cpp#resolve_label_printer_channel`): the cached value in `LabelPrinterSettingsManager` if it is 1 to 30, else an SDP lookup of SPP (`0x1101`) whose answer is cached, else the caller's fallback, which is never cached. A connect failure on a cached channel invalidates the cache and retries once:
 
 ```cpp
-// src/system/bt_print_utils.cpp (rfcomm_send)
+// src/label_printer/bt_print_utils.cpp (rfcomm_send)
 bool channel_was_cached = (cached_before == channel && cached_before > 0);
 if (channel_was_cached && attempt == 0) {
     spdlog::warn("[{}] Cached channel {} failed ({}); invalidating and retrying",

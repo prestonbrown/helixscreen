@@ -59,10 +59,12 @@ std::string current_src(lv_obj_t* img) {
 
 TEST_CASE_METHOD(LVGLTestFixture, "Printer widget prefers the exact-size copy",
                  "[printer_image][fastpath]") {
+    // attach() publishes the widget's printer-info and callout subjects.
+    helix::test::init_panel_widget_subjects();
     Subtree s = make_subtree();
     REQUIRE(lv_obj_get_width(s.img) == kW);
 
-    helix::PrinterImageWidget widget;
+    helix::PrinterImageWidget widget("printer_image");
     widget.attach(s.root, lv_screen_active());
     widget.refresh_printer_image();
 

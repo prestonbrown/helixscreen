@@ -53,7 +53,12 @@ echo "systemctl $*" >> /var/log/e2e-systemctl.log
 unit=""
 for a in "$@"; do case "$a" in -*) ;; *) unit="$a" ;; esac; done
 case "$1" in
-    start|restart) touch "/run/e2e-active-$unit" ;;
+    start|restart)
+        if [ -e "/run/e2e-fail-start-$unit" ]; then
+            echo "Job for $unit.service failed because the control process exited with error code." >&2
+            exit 1
+        fi
+        touch "/run/e2e-active-$unit" ;;
     stop) rm -f "/run/e2e-active-$unit" ;;
     is-active) [ -e "/run/e2e-active-$unit" ] || exit 3 ;;
     is-enabled) [ -e "/run/e2e-enabled-$unit" ] || exit 1 ;;
@@ -130,6 +135,9 @@ _make_release() {
     # config (mk/cross.mk release-x86): tracked files only, so a dev tree's
     # ignored settings.json never reaches the fake payload.
     (cd "$WORKTREE_ROOT" && git ls-files -z config | xargs -0 cp --parents -t "$pkg")
+    # The release ships assets/config whole (RELEASE_ASSETS); the installer reads
+    # the platform hooks and the Klipper recovery table from its platform/ dir.
+    (cd "$WORKTREE_ROOT" && git ls-files -z assets/config/platform | xargs -0 cp --parents -t "$pkg")
     rm -f "$pkg/config/settings.json" "$pkg/config/helixconfig.json"
     echo "$version" > "$pkg/ui_xml/e2e-release.txt"
     # The release bakes this in (mk/cross.mk write-release-info).
@@ -272,10 +280,26 @@ snap_resolve() {
     # Moonraker's updater points at the same root.
     grep -qx "\[update_manager helixscreen\]" "$s/root/printer_data/config/moonraker.conf"
     grep -qx "path: $INST" "$s/root/printer_data/config/moonraker.conf"
+    # Moonraker never restarted on that edit here, so the copy taken before it stays.
+    [ -f "$s/root/printer_data/config/moonraker.conf.bak.helixscreen" ] \
+        || fail "deleted the moonraker.conf copy before Moonraker restarted on the edit"
 
     # Config lives in printer_data, and the payload's config links to it.
     [ -f "$s$USER_CFG/helixscreen.env" ] || fail "no helixscreen.env in printer_data"
     [ "$(readlink "$s$INST/config/helixscreen.env")" = "$USER_CFG/helixscreen.env" ]
+}
+
+@test "install.sh e2e: an install run under umask 077 still leaves every tree it made readable and searchable by everyone" {
+    run_scenario install-umask077
+    local s
+    s=$(snap 1-install-umask077)
+
+    [ -x "$s$INST/bin/helix-screen" ] || fail "no payload binary at $INST"
+    local bad
+    bad=$(find "$s$INST" "$s$USER_CFG" "$s/root/printer_data/logs" -type d ! -perm -755 \
+        -exec stat -c '%a %n' {} + 2>/dev/null | head -5)
+    [ -z "$bad" ] || fail "directories short of 0755: $bad"
+    [ -z "$(find "$s$INST/bin" -type f ! -perm -755 | head -1)" ] || fail "a binary is not 0755"
 }
 
 @test "install.sh e2e: an update replaces the payload and carries config and env across" {
@@ -297,6 +321,13 @@ snap_resolve() {
     contains "systemctl start helixscreen" "$calls"
     grep -qx "ExecStart=$INST/bin/helix-launcher.sh" "$s$UNIT"
     grep -qx "path: $INST" "$s/root/printer_data/config/moonraker.conf"
+
+    # A verified update keeps no copy of the tree it replaced.
+    [ -z "$(find "$s$(dirname "$INST")" -maxdepth 1 -name "$(basename "$INST").old*" | head -1)" ] \
+        || fail "the previous install was kept after a verified update"
+    # Moonraker restarted on neither run's edit, so the install's copy stays.
+    [ -f "$s/root/printer_data/config/moonraker.conf.bak.helixscreen" ] \
+        || fail "deleted the moonraker.conf copy with no restart on the edit"
 }
 
 @test "install.sh e2e: a self-update keeps the running service and the local unit" {
@@ -383,7 +414,7 @@ snap_resolve() {
         || fail "--clean kept the old settings.json"
 }
 
-@test "install.sh e2e: --version of a prerelease with no saved channel moves app and Moonraker to beta" {
+@test "install.sh e2e: --version of a prerelease with no saved channel moves the app to beta and switches its Moonraker entry off" {
     # The stub CDN is a curl stub bound over the host's own curl.
     [ -x /usr/bin/curl ] || [ -x /usr/sbin/curl ] || [ -x /bin/curl ] || [ -x /sbin/curl ] \
         || skip "no curl on this host for the stub CDN to bind over"
@@ -396,14 +427,19 @@ snap_resolve() {
 
     [ "$(cat "$s$INST/ui_xml/e2e-release.txt")" = "v1.1.0-beta.1" ]
     contains "SHA256 verified" "$output"
-    grep -qx "channel: beta" "$s/root/printer_data/config/moonraker.conf" \
-        || fail "update_manager still on $(grep '^channel:' "$s/root/printer_data/config/moonraker.conf")"
+    # Moonraker lists HelixScreen on the stable channel only (#2147): on beta the
+    # entry is kept switched off, naming stable.
+    local mconf="$s/root/printer_data/config/moonraker.conf"
+    ! grep -q '^\[update_manager helixscreen\]' "$mconf" \
+        || fail "update_manager still listed: $(grep -A4 '^\[update_manager helixscreen\]' "$mconf")"
+    grep -qx '#~ \[update_manager helixscreen\]' "$mconf" || fail "no switched-off entry: $(cat "$mconf")"
+    grep -qx '#~ channel: stable' "$mconf" || fail "the switched-off entry does not name stable"
     [ "$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["update"]["channel"])' "$settings")" = "1" ] \
         || fail "settings.json has no beta channel: $(cat "$settings")"
     grep -q '"e2e_user_value": "kept"' "$settings" || fail "user settings lost"
 }
 
-@test "install.sh e2e: a --local prerelease archive with no saved channel moves app and Moonraker to beta" {
+@test "install.sh e2e: a --local prerelease archive with no saved channel moves the app to beta and switches its Moonraker entry off" {
     # seed-user writes a settings.json with no update channel, so the beta
     # archive decides it, as a prerelease --version does.
     run_scenario install seed-user update-beta-local
@@ -412,8 +448,13 @@ snap_resolve() {
     settings=$(snap_resolve "$s" "$INST/config/settings.json")
 
     [ "$(cat "$s$INST/ui_xml/e2e-release.txt")" = "v1.1.0-beta.1" ]
-    grep -qx "channel: beta" "$s/root/printer_data/config/moonraker.conf" \
-        || fail "update_manager still on $(grep '^channel:' "$s/root/printer_data/config/moonraker.conf")"
+    # Moonraker lists HelixScreen on the stable channel only (#2147): on beta the
+    # entry is kept switched off, naming stable.
+    local mconf="$s/root/printer_data/config/moonraker.conf"
+    ! grep -q '^\[update_manager helixscreen\]' "$mconf" \
+        || fail "update_manager still listed: $(grep -A4 '^\[update_manager helixscreen\]' "$mconf")"
+    grep -qx '#~ \[update_manager helixscreen\]' "$mconf" || fail "no switched-off entry: $(cat "$mconf")"
+    grep -qx '#~ channel: stable' "$mconf" || fail "the switched-off entry does not name stable"
     [ "$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["update"]["channel"])' "$settings")" = "1" ] \
         || fail "settings.json has no beta channel: $(cat "$settings")"
     grep -q '"e2e_user_value": "kept"' "$settings" || fail "user settings lost"
@@ -507,6 +548,15 @@ $output"
     grep -q "FAIL Starting HelixScreen" "$(snap 1-install-fail-enable)/root/printer_data/logs/helixscreen-install.log" \
         || fail "the kept log has no FAIL marker"
     matches_golden fail-enable 1
+}
+
+@test "install.sh e2e: an update whose service never starts keeps the moonraker.conf copy" {
+    run_scenario_status install update-fail-start
+    contains "=== STEP 2: update-fail-start exit=1" "$output"
+    local s
+    s=$(snap 2-update-fail-start)
+    [ -f "$s/root/printer_data/config/moonraker.conf.bak.helixscreen" ] \
+        || fail "deleted the moonraker.conf copy of an install that never started"
 }
 
 # The tree and the changing systemctl calls step <n>-<name> left, compared

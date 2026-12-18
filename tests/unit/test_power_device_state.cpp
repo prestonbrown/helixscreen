@@ -4,12 +4,15 @@
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/print_state_test_drivers.h"
 #include "app_globals.h"
+#include "core/subject.h"
 #include "core/update_queue.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
 #include "moonraker_types.h"
 #include "notice.h"
 #include "power_device_state.h"
+#include "print_start_phase.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 
 #include "../catch_amalgamated.hpp"
@@ -77,7 +80,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "PowerDeviceState deinit clears all subjects",
     REQUIRE(state.get_status_subject("psu", lt) == nullptr);
 }
 
-// ============================================================================
 // locked_while_printing during a pre-print block
 //
 // A device flagged locked_while_printing is typically the printer PSU or a bound
@@ -92,7 +94,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "PowerDeviceState deinit clears all subjects",
 // and the Preparing cases below drop to 1 (unlocked). Re-point the observer back
 // to print_state_enum and they fail too — the wire never moves during the block,
 // so reevaluate_lock_states() would never run.
-// ============================================================================
 
 namespace {
 
@@ -214,14 +215,12 @@ TEST_CASE_METHOD(LVGLTestFixture, "PowerDeviceState teardown detaches its print-
     }
 }
 
-// ============================================================================
 // Rediscovery after a Klipper restart
 //
 // notify_klippy_ready re-runs discovery, which calls set_devices() with the
 // same list. Tiles subscribe to a device's subject once, at attach, and the
 // home panel does not rebuild when its widget list is unchanged, so a device
 // still present must keep the subject those tiles watch.
-// ============================================================================
 
 namespace {
 
@@ -333,6 +332,45 @@ TEST_CASE_METHOD(RediscoveryFixture,
     notify("chamber_light", "off"); // an update for the dropped device is ignored
     notify("printer_psu", "on");
     CHECK(lv_subject_get_int(psu) == 1);
+}
+
+TEST_CASE_METHOD(
+    RediscoveryFixture,
+    "PowerDeviceState: a vanished device's subject lets go of its observers when dropped",
+    "[power_device_state][rediscovery][2044]") {
+    auto& state = PowerDeviceState::instance();
+    state.set_devices({{"chamber_light", "gpio", "on", false}});
+    SubjectLifetime light_lt;
+    lv_subject_t* light = state.get_status_subject("chamber_light", light_lt);
+    REQUIRE(light != nullptr);
+    SeenValues seen;
+    lv_observer_t* observer = lv_subject_add_observer(light, SeenValues::cb, &seen);
+    REQUIRE(seen.values == std::vector<int>{1});
+
+    state.set_devices({});
+
+    CHECK_FALSE(*light_lt);
+    // Before the update queue runs: an ObserverGuard reads a dead lifetime token
+    // as "my observer is already freed".
+    CHECK_FALSE(helix::subject_has_observer(light, observer));
+}
+
+TEST_CASE_METHOD(RediscoveryFixture,
+                 "PowerDeviceState: teardown lets go of each subject's observers at once",
+                 "[power_device_state][lifetime][2044]") {
+    auto& state = PowerDeviceState::instance();
+    state.set_devices({{"psu", "gpio", "on", false}});
+    SubjectLifetime psu_lt;
+    lv_subject_t* psu = state.get_status_subject("psu", psu_lt);
+    REQUIRE(psu != nullptr);
+    SeenValues seen;
+    lv_observer_t* observer = lv_subject_add_observer(psu, SeenValues::cb, &seen);
+
+    state.deinit_subjects();
+
+    CHECK(state.device_names().empty());
+    CHECK_FALSE(*psu_lt);
+    CHECK_FALSE(helix::subject_has_observer(psu, observer));
 }
 
 TEST_CASE_METHOD(RediscoveryFixture,

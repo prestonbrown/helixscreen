@@ -28,6 +28,7 @@
 #include "core/update_queue.h"
 #include "display_settings_manager.h"
 #include "print_job_ref.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "scope_exit.h"
 

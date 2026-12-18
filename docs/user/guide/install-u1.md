@@ -49,6 +49,7 @@ The installer recognizes the U1 on its own. It shows a plan of what it will inst
 - installs HelixScreen to `/userdata/helixscreen`
 - sets it to start at boot instead of the stock screen
 - switches off the stock screen program (`/usr/bin/gui`). That program sits in a read-only part of the firmware, so it is only disabled, never deleted, and the uninstaller switches it back on
+- on stock firmware, first checks that SSH will keep working without the stock screen: **Root access** must be on and SSH running. If not, it stops before changing anything, the stock screen stays, and it tells you to turn on **Root access** (**Settings > Maintenance** on the stock screen) and run it again
 - on stock firmware, keeps SSH working. There the stock screen is what starts SSH at boot while **Root access** is on, so HelixScreen does that job instead each time it starts. The **Root access** switch itself lives on the stock screen: to change it, uninstall HelixScreen, flip the switch, then install again
 
 The installer's log is saved as `helixscreen-install.log` in the printer's logs folder, so Mainsail and Fluidd list it with the other logs.
@@ -89,7 +90,9 @@ On PAXX firmware the system log is `syslog` in the printer's logs folder, so Mai
 
 ## Updating
 
-The easiest way is on the screen: **Settings > Updates**, then check for an update and install it. HelixScreen also appears in the update list of Mainsail and Fluidd.
+The easiest way is on the screen: **Settings > Updates**, then check for an update and install it. Stock-firmware installs have this from HelixScreen 1.1 on. Versions 0.99.116 through 1.1.0-rc.2 hide in-app updates on every U1 and read **Managed by your firmware** there, so on those versions update once over SSH as below.
+
+Mainsail and Fluidd do not list HelixScreen for updates on stock firmware, because the stock firmware's Moonraker has no update manager. If HelixScreen came with PAXX firmware as a firmware component, the firmware updates it instead, and the screen keeps reading **Managed by your firmware**.
 
 From SSH, run the installer with `--update`. It keeps your settings:
 
@@ -97,7 +100,7 @@ From SSH, run the installer with `--update`. It keeps your settings:
 curl -sSL https://releases.helixscreen.org/install.sh | sh -s -- --update
 ```
 
-To install one particular version, add `--version vX.Y.Z`. To reinstall with fresh settings, use `--clean --yes` instead of `--update`. [Updating HelixScreen](../INSTALL.md#updating-helixscreen) has the details that apply to every printer.
+To install one particular version, add `--version vX.Y.Z`. To reinstall with fresh settings, use `--clean --yes` instead of `--update`. [Updating HelixScreen](../UPGRADING.md) has the details that apply to every printer.
 
 ### Upgrading the printer's firmware with HelixScreen installed
 
@@ -124,7 +127,7 @@ curl -sSL https://releases.helixscreen.org/install.sh | sh -s -- --uninstall
 reboot
 ```
 
-It switches the stock screen program back on, puts back the firmware's own startup scripts, removes HelixScreen, and turns off the setting that kept the changes across restarts. After the restart the printer runs exactly as it did before HelixScreen.
+It switches the stock screen program back on, puts back the firmware's own startup scripts, removes HelixScreen, and turns off the setting that kept the changes across restarts if HelixScreen's installer turned it on. Another mod, such as multiACE, may have turned that setting on first; then it stays on, so that mod keeps its files. After the restart the printer runs the way it did before HelixScreen.
 
 If you cannot run the uninstaller, undo it by hand:
 
@@ -153,18 +156,27 @@ If the uninstaller cannot run, this command returns the printer to a clean stock
 rm -f /oem/.debug && rm -rf /oem/overlay/* && rm -rf /userdata/helixscreen && sync && reboot
 ```
 
+## Going back to the stock screen without SSH
+
+On stock firmware the stock screen is also where firmware updates start, so there are two ways back to it that need no SSH. Both switch the stock screen program back on, put back the firmware's startup scripts, and restart the printer into the stock screen. HelixScreen's files and settings stay on the printer, and the installer brings it back.
+
+- **On the HelixScreen screen:** **Settings > System > Restore Stock Screen**, then confirm. The printer restarts into the stock screen. The row appears only on stock firmware, and it refuses while a print is running.
+- **From Mainsail or Fluidd:** in the configuration files (where `printer.cfg` is), create an empty file named `helixscreen-restore-stock`, then restart the printer. It comes up with the stock screen. What it did is written to `helixscreen-restore-stock.log` in the printer's logs folder.
+
+If HelixScreen's own files are missing or damaged, the printer also switches the stock screen back on by itself at the next restart.
+
 ## SSH refused after installing on stock firmware
 
 Versions of HelixScreen before 1.0.4 switched off the stock screen on stock firmware without taking over its job of starting SSH. After the next restart, `ssh` answers "Connection refused". Mainsail and Fluidd keep working, but they give you no shell.
 
-1. **Update HelixScreen from the screen:** **Settings > Updates**, check for an update and install it. The updated HelixScreen starts SSH whenever **Root access** was on. If `ssh` still refuses afterwards, restart the printer once.
-2. **If you cannot update from the screen,** reinstall the stock firmware the way Snapmaker's documentation describes. That clears HelixScreen's system changes, so the stock screen comes back. Turn **Root access** back on in the stock screen (**Settings > Maintenance**) and install HelixScreen again.
+1. **Update HelixScreen from the screen, if it offers one:** **Settings > Updates**, check for an update and install it. The updated HelixScreen starts SSH whenever **Root access** was on. If `ssh` still refuses afterwards, restart the printer once. Versions 0.99.116 through 1.1.0-rc.2 hide in-app updates on every U1, so on those the Updates page reads **Managed by your firmware** and offers nothing. Skip to step 2.
+2. **If you cannot update from the screen,** reinstall the stock firmware the way Snapmaker's documentation describes. That clears HelixScreen's system changes, so the stock screen comes back. Turn **Root access** back on in the stock screen (**Settings > Maintenance**) and install HelixScreen again. The installer gives you a current version, which keeps SSH working and updates itself from the screen.
 
 ## Good to know
 
 - **Any firmware update brings the stock screen back.** Run the installer with `--update` afterwards, as in [Upgrading the printer's firmware](#upgrading-the-printers-firmware-with-helixscreen-installed).
 - **Seeing the screen in Mainsail or Fluidd.** On PAXX firmware, the built-in "gui" webcam shows the live HelixScreen screen, and you can tap it to control the printer. Turn on **Remote Screen** in the firmware settings web page at `http://<printer-ip>/firmware-config/`. Editing the config file by hand is not enough. Setup and troubleshooting: [Supported Printers: Snapmaker U1](supported-printers.md#snapmaker-u1-snapswap).
-- **Two Moonraker warnings you may see.** Mainsail and Fluidd can show "Unable to find DBus PolKit Interface" and "Unable to initialize System Update Provider for distribution: buildroot". Both come from Moonraker looking for an operating-system package manager, which the U1's firmware does not have. PAXX firmware already turns that check off (`enable_system_updates: False` in the `[update_manager]` section of `moonraker.conf`), so they do not appear there. On stock firmware the installer turns the check off, which normally clears them. If they still appear, they are harmless: they do not affect HelixScreen or printing.
+- **Two Moonraker warnings you may see.** Mainsail and Fluidd can show "Unable to find DBus PolKit Interface" and "Unable to initialize System Update Provider for distribution: buildroot". Both come from Moonraker looking for an operating-system package manager, which the U1's firmware does not have. PAXX firmware already turns that check off (`enable_system_updates: False` in the `[update_manager]` section of `moonraker.conf`), so they do not appear there. Stock firmware's Moonraker has no `[update_manager]` section at all, and the installer adds one containing only `enable_system_updates: False`, so the warnings should not appear there either. The installer does not add a `[update_manager helixscreen]` section on the U1, because its Moonraker is too old to update HelixScreen safely; update from the screen instead (**Settings > Updates**). If the warnings still appear, they are harmless: they do not affect HelixScreen or printing.
 - **Flow calibration** (Snapmaker's "dynamic flow calibration") is a pre-print option on the screen. To run it for prints started from the slicer, see [Snapmaker U1: flow calibration](printing.md#snapmaker-u1-flow-calibration).
 
 ## See also

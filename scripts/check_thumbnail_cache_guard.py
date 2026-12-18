@@ -19,7 +19,7 @@
 # no longer valid. Without it an in-flight download that has been superseded
 # still lands: the async result overwrites a NEWER thumbnail, and the widget
 # shows the previous file's image. That is the bug class the request-shaped API
-# was introduced to close, and the legacy overloads reintroduce it silently --
+# exists to close, and the legacy overloads reintroduce it silently --
 # they compile, they run, and the damage only shows up as an occasional wrong
 # picture on a user's printer.
 #

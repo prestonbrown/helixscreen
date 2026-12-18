@@ -3,6 +3,7 @@
 #include "z_offset_calibration_approach.h"
 
 #include "motion_presets.h"
+#include "tool_state.h"
 
 #include <spdlog/fmt/fmt.h>
 
@@ -13,11 +14,20 @@
 namespace helix::zoffset_cal {
 
 ToolGate reference_tool_gate(ZOffsetCalibrationStrategy strategy, std::optional<int> reference_tool,
-                             int active_tool) {
-    if (strategy == ZOffsetCalibrationStrategy::FIRMWARE_MANAGED || !reference_tool) {
+                             int active_tool, bool reference_required) {
+    if (strategy == ZOffsetCalibrationStrategy::FIRMWARE_MANAGED || !reference_tool ||
+        active_tool == *reference_tool) {
         return ToolGate::Proceed;
     }
-    return active_tool == *reference_tool ? ToolGate::Proceed : ToolGate::ConfirmFirst;
+    return reference_required ? ToolGate::Refuse : ToolGate::ConfirmFirst;
+}
+
+ToolGate mounted_reference_gate(ZOffsetCalibrationStrategy strategy,
+                                std::optional<int> reference_tool, const ToolState& tools,
+                                bool reference_required) {
+    return reference_tool_gate(strategy, reference_tool,
+                               tools.offset_tool_for(tools.active_tool_index()),
+                               reference_required);
 }
 
 bool is_scanning_probe(sensors::ProbeSensorType probe_type) {
@@ -41,6 +51,7 @@ ZOffsetCalibrationStrategy run_strategy(ZOffsetCalibrationStrategy strategy,
 
 CalibrationCommand calibration_command(ZOffsetCalibrationStrategy strategy,
                                        sensors::ProbeSensorType probe_type, std::string_view chip) {
+    using Type = sensors::ProbeSensorType;
     switch (strategy) {
     case ZOffsetCalibrationStrategy::FIRMWARE_MANAGED:
         return {"", ReadingPoint::Nozzle};
@@ -49,14 +60,12 @@ CalibrationCommand calibration_command(ZOffsetCalibrationStrategy strategy,
     case ZOffsetCalibrationStrategy::PROBE_CALIBRATE:
         break;
     }
-    // Scan-probe calibrations start with a paper test at the nozzle, then
-    // move the sensor over that point themselves.
     switch (probe_type) {
-    case sensors::ProbeSensorType::CARTOGRAPHER:
+    case Type::CARTOGRAPHER:
         return {"CARTOGRAPHER_SCAN_CALIBRATE", ReadingPoint::Nozzle};
-    case sensors::ProbeSensorType::BEACON:
+    case Type::BEACON:
         return {"BEACON_CALIBRATE", ReadingPoint::Nozzle};
-    case sensors::ProbeSensorType::EDDY_CURRENT:
+    case Type::EDDY_CURRENT:
         return {fmt::format("PROBE_EDDY_CURRENT_CALIBRATE CHIP={}", chip), ReadingPoint::Nozzle};
     default:
         return {"PROBE_CALIBRATE", ReadingPoint::Probe};

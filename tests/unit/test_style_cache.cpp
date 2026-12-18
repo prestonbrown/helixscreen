@@ -122,12 +122,19 @@ TEST_CASE_METHOD(LVGLTestFixture,
 
 namespace {
 
+/// Sets the applied theme's knob shadow depth.
+void set_shadow_intensity(int intensity) {
+    helix::ThemeData theme = helix::active_theme();
+    theme.properties.shadow_intensity = intensity;
+    helix::set_active_theme(theme);
+}
+
 /// Puts the knob shadow depth back and reapplies it, so later cases see the fixture's theme.
 struct RestoreShadowIntensity {
-    int saved = helix::theme_detail::runtime().active_theme.properties.shadow_intensity;
+    int saved = helix::active_theme().properties.shadow_intensity;
     ~RestoreShadowIntensity() {
-        helix::theme_detail::runtime().active_theme.properties.shadow_intensity = saved;
-        helix::theme_detail::theme_update_colors(helix::theme_detail::runtime().dark);
+        set_shadow_intensity(saved);
+        helix::theme::detail::theme_update_colors(helix::theme::detail::runtime().dark);
     }
 };
 
@@ -139,7 +146,7 @@ struct RestoreShadowIntensity {
 TEST_CASE_METHOD(LVGLUITestFixture,
                  "style cache: a theme color update refreshes a slider knob on the top layer",
                  "[style_cache][theme-manager]") {
-    using helix::theme_detail::runtime;
+    using helix::theme::detail::runtime;
     RestoreShadowIntensity restore;
 
     lv_obj_t* slider = lv_slider_create(lv_layer_top());
@@ -148,8 +155,8 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     const int32_t before = lv_obj_get_ext_draw_size(slider);
 
     // The knob shadow counts toward the slider's extra draw area.
-    runtime().active_theme.properties.shadow_intensity = restore.saved + 40;
-    helix::theme_detail::theme_update_colors(runtime().dark);
+    set_shadow_intensity(restore.saved + 40);
+    helix::theme::detail::theme_update_colors(runtime().dark);
     const int32_t seen = lv_obj_get_ext_draw_size(slider);
 
     lv_obj_refresh_ext_draw_size(slider);

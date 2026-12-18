@@ -47,29 +47,35 @@ bool register_from(const char* path) {
 
 } // namespace
 
-// ui_overlay_timelapse_videos.cpp:422-423 attaches CLICKED/LONG_PRESSED to the card root.
-TEST_CASE_METHOD(XMLTestFixture, "timelapse_video_card: metadata band routes clicks to root",
+// TimelapseVideosOverlay::populate_video_grid() attaches CLICKED/LONG_PRESSED to the card root.
+TEST_CASE_METHOD(XMLTestFixture,
+                 "timelapse_video_card: image area and metadata band route clicks to root",
                  "[xml][hittest][sweep]") {
     REQUIRE(register_component("timelapse_video_card"));
     const char* attrs[] = {"filename", "some_timelapse_video.mp4", "file_info", "12 MB · today",
                            nullptr};
     lv_obj_t* card = create_component("timelapse_video_card", attrs);
     REQUIRE(card != nullptr);
+    // The library's grid gives every card its column's width.
+    lv_obj_set_width(card, 200);
     lv_obj_update_layout(card);
 
-    lv_obj_t* clip = lv_obj_find_by_name(card, "metadata_clip");
+    lv_obj_t* image_area = lv_obj_find_by_name(card, "image_area");
     lv_obj_t* overlay = lv_obj_find_by_name(card, "metadata_overlay");
     lv_obj_t* filename = lv_obj_find_by_name(card, "filename_label");
-    REQUIRE(clip != nullptr);
+    lv_obj_t* file_info = lv_obj_find_by_name(card, "file_info_label");
+    REQUIRE(image_area != nullptr);
     REQUIRE(overlay != nullptr);
     REQUIRE(filename != nullptr);
+    REQUIRE(file_info != nullptr);
 
     check_reaches_root(test_screen(), card, overlay, "metadata_overlay");
     check_reaches_root(test_screen(), card, filename, "filename_label");
-    check_reaches_root(test_screen(), card, clip, "metadata_clip");
+    check_reaches_root(test_screen(), card, file_info, "file_info_label");
+    check_reaches_root(test_screen(), card, image_area, "image_area");
 }
 
-// nozzle_temps_widget.cpp:465 attaches CLICKED to the row root.
+// nozzle_temp_row.xml takes the row tap on its root.
 TEST_CASE_METHOD(XMLTestFixture, "nozzle_temp_row: value area routes clicks to row root",
                  "[xml][hittest][sweep]") {
     REQUIRE(register_from("A:ui_xml/components/nozzle_temp_row.xml"));
@@ -95,7 +101,7 @@ TEST_CASE_METHOD(XMLTestFixture, "nozzle_temp_row: value area routes clicks to r
                        "tool_label_long");
 }
 
-// nozzle_temps_widget.cpp:500 attaches CLICKED to the bed row root.
+// nozzle_temp_bed_row.xml takes the bed row tap on its root.
 TEST_CASE_METHOD(XMLTestFixture, "nozzle_temp_bed_row: value area routes clicks to row root",
                  "[xml][hittest][sweep]") {
     REQUIRE(register_from("A:ui_xml/components/nozzle_temp_bed_row.xml"));

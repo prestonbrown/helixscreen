@@ -111,6 +111,13 @@ std::string FaultPathHold::apply(const std::string& message) {
     return shown;
 }
 
+void FaultPathHold::set(PathSegment segment) {
+    hold();
+    ensure_subject();
+    published_ = static_cast<int>(segment);
+    lv_subject_set_int(&g_fault_segment, published_);
+}
+
 void FaultPathHold::release() {
     if (held_) {
         fault_path_restore(published_, before_);

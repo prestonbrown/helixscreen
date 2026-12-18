@@ -3,11 +3,17 @@
 
 #include "filament_op_router.h"
 
+#include "active_material_provider.h"
 #include "ams_backend.h"
 #include "ams_print_routing.h"
+#include "app_globals.h"
 #include "filament_op_slot_resolver.h"
 #include "macro_executor.h"
 #include "macro_param_defaults.h"
+#include "max_flow.h"
+#include "printer_discovery.h"
+#include "printer_state.h"
+#include "tool_state.h"
 
 #include <spdlog/fmt/fmt.h>
 #include <spdlog/spdlog.h>
@@ -142,16 +148,31 @@ std::string filament_unload_fallback_gcode() {
 }
 
 std::string filament_purge_fallback_gcode(const AmsBackend* backend) {
+    // The limit of what is loaded now, on the head that is active: that is the
+    // nozzle a bare G1 E moves. Unknown material: no limit, today's speed.
+    float limit_mm3_s = 0.0f;
+    if (const auto loaded = helix::get_active_material()) {
+        limit_mm3_s = helix::max_flow::limit_for(loaded->material_name, loaded->catalog_id,
+                                                 ToolState::instance().active_tool_index())
+                          .mm3_s;
+    }
+    return filament_purge_fallback_gcode(
+        backend, limit_mm3_s, get_printer_state().get_discovery().filament_diameter_mm());
+}
+
+std::string filament_purge_fallback_gcode(const AmsBackend* backend, float max_flow_mm3_s,
+                                          float filament_diameter_mm) {
     constexpr int kPurgeFallbackMm = 50;
-    constexpr int kPurgeFallbackSpeedMmMin = 10 * 60; // 10 mm/s → 600 mm/min
+    constexpr int kWantedSpeedMmMin = 10 * 60; // 10 mm/s → 600 mm/min
+    const int purge_speed_mm_min = helix::max_flow::hold_feed_rate_mm_min(
+        kWantedSpeedMmMin, max_flow_mm3_s, filament_diameter_mm);
     if (const IPrintRouting* routing = backend ? backend->as<IPrintRouting>() : nullptr) {
-        std::string wrapped =
-            routing->manual_purge_gcode(kPurgeFallbackMm, kPurgeFallbackSpeedMmMin);
+        std::string wrapped = routing->manual_purge_gcode(kPurgeFallbackMm, purge_speed_mm_min);
         if (!wrapped.empty()) {
             return wrapped;
         }
     }
-    return extrude_gcode(kPurgeFallbackMm, kPurgeFallbackSpeedMmMin);
+    return extrude_gcode(kPurgeFallbackMm, purge_speed_mm_min);
 }
 
 std::string extrude_gcode(int mm, int speed_mm_min) {

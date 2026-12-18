@@ -33,6 +33,7 @@
 #include "job_queue_state.h"
 #include "moonraker_api.h"
 #include "moonraker_client_mock.h"
+#include "printer_network_state.h"
 #include "printer_state.h"
 
 #include <memory>

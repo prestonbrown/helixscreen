@@ -30,7 +30,7 @@ Discarded input sections
 """
 
 
-def run(tmp_path, size, budget, map_text=None, **ceilings):
+def run(tmp_path, size, budget, map_text=None, extra=(), **ceilings):
     binp = tmp_path / "app.bin"
     binp.write_bytes(b"\0" * size)
     budgetp = tmp_path / "budget.json"
@@ -40,6 +40,7 @@ def run(tmp_path, size, budget, map_text=None, **ceilings):
         mapp = tmp_path / "app.map"
         mapp.write_text(map_text)
         args.append(str(mapp))
+    args += [str(a) for a in extra]
     return subprocess.run(args, capture_output=True, text=True)
 
 
@@ -92,6 +93,42 @@ def test_linked_exception_support_fails_and_names_the_object(tmp_path):
 def test_no_exception_support_and_an_empty_eh_frame_pass(tmp_path):
     assert run(tmp_path, 100, 200, MAP_WITHOUT_LOCALE).returncode == 0
     assert run(tmp_path, 100, 200, MAP_EMPTY_EH_FRAME).returncode == 0
+
+
+# The websocket client's wss branch pulling IDF's TLS transport, and the link
+# with the plain-TCP transport answering the same TCP references instead.
+MAP_WITH_TLS_TRANSPORT = """\
+Archive member included to satisfy reference by file (symbol)
+
+esp-idf/tcp_transport/libtcp_transport.a(transport_ssl.c.obj)
+                              esp-idf/esp_websocket_client/libesp_websocket_client.a(esp_websocket_client.c.obj) (esp_transport_ssl_enable_global_ca_store)
+esp-idf/tcp_transport/libtcp_transport.a(transport_internal.c.obj)
+                              esp-idf/tcp_transport/libtcp_transport.a(transport_ssl.c.obj) (esp_transport_utils_ms_to_timeval)
+
+Discarded input sections
+"""
+
+MAP_WITH_PLAIN_TCP_TRANSPORT = """\
+Archive member included to satisfy reference by file (symbol)
+
+esp-idf/plain_tcp_transport/libplain_tcp_transport.a(plain_tcp_transport.c.obj)
+                              esp-idf/esp_websocket_client/libesp_websocket_client.a(esp_websocket_client.c.obj) (esp_transport_tcp_init)
+esp-idf/tcp_transport/libtcp_transport.a(transport_internal.c.obj)
+                              esp-idf/plain_tcp_transport/libplain_tcp_transport.a(plain_tcp_transport.c.obj) (esp_transport_utils_ms_to_timeval)
+
+Discarded input sections
+"""
+
+
+def test_linked_tls_transport_fails_and_names_the_referencer(tmp_path):
+    r = run(tmp_path, 100, 200, MAP_WITH_TLS_TRANSPORT)
+    assert r.returncode == 1
+    assert ("transport_ssl.c.obj <- esp_websocket_client.c.obj "
+            "(esp_transport_ssl_enable_global_ca_store)") in r.stderr
+
+
+def test_plain_tcp_transport_passes(tmp_path):
+    assert run(tmp_path, 100, 200, MAP_WITH_PLAIN_TCP_TRANSPORT).returncode == 0
 
 
 # Internal-DRAM output sections as the ESP-IDF link map lays them out: the
@@ -161,3 +198,67 @@ def test_internal_dram_data_has_its_own_ceiling(tmp_path):
 
 def test_a_budget_without_dram_ceilings_checks_only_the_image(tmp_path):
     assert run(tmp_path, 100, 200, dram_map(0x50000)).returncode == 0
+
+
+def baseline_run(tmp_path, size, baseline, message=None):
+    extra = []
+    if baseline is not None:
+        (tmp_path / "base.json").write_text(json.dumps({"image_bytes": baseline}))
+        extra += ["--baseline", tmp_path / "base.json"]
+    else:
+        extra += ["--baseline", tmp_path / "absent.json"]
+    if message is not None:
+        (tmp_path / "msg.txt").write_text(message)
+        extra += ["--message", tmp_path / "msg.txt"]
+    return run(tmp_path, size, 10_000_000, extra=extra)
+
+
+def test_a_missing_baseline_passes_and_says_so(tmp_path):
+    r = baseline_run(tmp_path, 5_000_000, None)
+    assert r.returncode == 0
+    assert "no baseline" in r.stdout
+
+
+def test_growth_under_the_warn_threshold_is_quiet(tmp_path):
+    r = baseline_run(tmp_path, 5_001_000, 5_000_000)
+    assert r.returncode == 0
+    assert "+1000" in r.stdout and "WARNING" not in r.stdout
+
+
+def test_growth_at_the_warn_threshold_warns_but_passes(tmp_path):
+    r = baseline_run(tmp_path, 5_000_000 + 4096, 5_000_000)
+    assert r.returncode == 0
+    assert "WARNING" in r.stdout
+
+
+def test_growth_at_the_fail_threshold_fails(tmp_path):
+    r = baseline_run(tmp_path, 5_000_000 + 16384, 5_000_000, "fix: a thing\n")
+    assert r.returncode == 1
+    assert "Size:" in r.stderr
+
+
+def test_growth_just_under_the_fail_threshold_passes(tmp_path):
+    assert baseline_run(tmp_path, 5_000_000 + 16383, 5_000_000).returncode == 0
+
+
+def test_a_size_trailer_allows_large_growth(tmp_path):
+    r = baseline_run(tmp_path, 5_000_000 + 40000, 5_000_000,
+                     "feat: big\n\nbody\n\nSize: new backend, 40 KB\n")
+    assert r.returncode == 0
+    assert "Size: trailer" in r.stdout
+
+
+def test_an_empty_size_trailer_does_not_count(tmp_path):
+    assert baseline_run(tmp_path, 5_000_000 + 40000, 5_000_000, "x\n\nSize:\n").returncode == 1
+
+
+def test_shrinking_passes(tmp_path):
+    r = baseline_run(tmp_path, 4_990_000, 5_000_000)
+    assert r.returncode == 0 and "-10000" in r.stdout
+
+
+def test_write_size_records_the_image_bytes(tmp_path):
+    out = tmp_path / "size.json"
+    r = run(tmp_path, 1234, 10_000_000, extra=["--write-size", out])
+    assert r.returncode == 0
+    assert json.loads(out.read_text()) == {"image_bytes": 1234}

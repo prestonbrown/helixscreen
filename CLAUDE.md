@@ -2,7 +2,7 @@
 
 ## Quick Start
 
-**HelixScreen**: LVGL 9.5 touchscreen UI for Klipper 3D printers. XML engine in `lib/helix-xml/`, our own MIT fork of the engine LVGL removed in 9.5 and its own repo ([prestonbrown/helix-xml](https://github.com/prestonbrown/helix-xml)), so a fresh clone needs `git submodule update --init --recursive`. Pattern: XML → Subjects → C++.
+**HelixScreen**: LVGL 9.6.1 touchscreen UI for Klipper 3D printers. XML engine in `lib/helix-xml/`, our own MIT fork of the engine LVGL removed in 9.5 and its own repo ([prestonbrown/helix-xml](https://github.com/prestonbrown/helix-xml)), so a fresh clone needs `git submodule update --init --recursive`. Pattern: XML → Subjects → C++.
 
 **macOS is a development platform only, never a deployment target.** The app ships to embedded Linux (MIPS, ARM, aarch64) and Raspberry Pi. Fix a Mac portability break only when it blocks your own build or test run; never add CI jobs or abstractions to defend macOS as a runtime.
 
@@ -11,7 +11,7 @@
 **Building, testing, landing, worktrees, build hosts or peer sessions: load the `helix-ops` skill** (`.claude/skills/helix-ops/SKILL.md`). Always on, wherever you are:
 
 - **Before compiling, check for a build already running**: `pgrep -x -d' ' 'make|clang++|cc1plus'` (never `pgrep -f`), `free -h` (Mem `available`), `jobpool status`; ask whoever is building (`ListAgents` + `SendMessage`). Plain `make`, never `-jN`.
-- **Two `make`s in one tree delete each other's test binary.** Shards then report `No such file or directory`; serialize, or use a worktree.
+- **A second `make` in one tree waits for the first's build**, naming the holder, and runs use a binary snapshot; goals the lock does not cover still race (`compile-prereqs` from the commit hook, the stamps, patching and `build/bin` files sanitizer and coverage builds share with the native one): `docs/devel/BUILD_SYSTEM.md` § "The build lock".
 - **Never `pkill helix-screen`** (nor `-x`, nor `-f`): it kills every session's instance. Resolve your PID from your own socket.
 - **The main working tree is live.** Commit with `git commit -- <paths>` (new file: `git add -N` first), never `git add` then commit; never let git autostash.
 
@@ -55,11 +55,13 @@ scripts/setup-worktree.sh feature/my-branch  # MAJOR work: .worktrees/, never En
 |---|---|---|
 | **While building** - each task, each agent, each review fix | One change: `make t F='[tags the change touches]'` once after it. An independent job in its own worktree tests there as usual. Several worktrees for one feature or batch: each syntax-checks (`scripts/syntax_check.py`) and commits, with no builds or tag runs; merge them, then run the tags once on the merged tree. A new or changed test: break the line it pins once, see it go red, restore, on the merged tree when building is deferred | `mutate-diff`, `unit-sweep`, `full-test-run`, `land-gate`, screenshots, ASAN, re-reviews |
 | **Finish** - once per batch (every branch landing together) | 1. One review of the batch; a second round only for a crash, lifetime, data-loss or wrong-hardware-command finding. 2. One screenshot per changed screen. 3. ONE `make land-gate` on the combined result, on the fastest free machine (thelio, then zeus; never a Mac) | a gate per branch; a second full gate for a docs-only or test-only fix; waiting on mutation |
-| **Series finished** - when the work has stopped changing, not at each landing | `make mutate-diff MUTATE_ARGS="--base <origin/main before the series>"` once over the whole series, in the background, capped at 45 minutes. A survivor is a follow-up fix (a test that pins it) | after each landing while more of the same work is coming; blocking a merge on it |
+| **Series finished** - when the work has stopped changing, not at each landing | `make mutate-diff MUTATE_ARGS="--base <origin/main before the series>"` once over the whole series, in the background, sized to the change and its measured build (hard ceiling 2 hours). A survivor is a follow-up fix (a test that pins it) | after each landing while more of the same work is coming; blocking a merge on it |
 | **Gate red** | Flaky or environment stage: `make land-gate STAGES=<stage>` on the same clean HEAD. A real finding: fix it, rerun only that stage's command (`build/land-gate/<stage>.log` names it), then one more `land-gate` only if the fix touched `src/` or `include/` | rerunning the whole gate to "be sure" |
 | **Release** | Whole-branch mutation, ASAN on the test host, device checks | |
 
 **Several changes or agents at once: one test plan, owned by one session** (helix-ops skill § "Several agents or sessions on one batch").
+
+**Main lands on a train:** cleared branches wait for the next batch (every 2-3 hours, one review and one gate for the batch), except a fix for a crash, a red main or a release blocker. **Whoever lands closes what the landing completes**, with a "Landed on main in <sha>." comment. An issue in a 1.1.x milestone closes only once both main and `release/1.1` have it; until then it gets "Landed on main in <sha>; the 1.1 port is pending." A review follow-up is fixed in the same branch or dropped, never filed as a new issue. An issue whose code landed but whose device check is still owed closes too, with a note to reopen if the hardware disagrees. **Network-facing work** (anything a browser, app or LAN host can call) gets a threat check before it is built: who may call it and how that is authenticated, origin and DNS-rebinding, size and depth limits, validation before anything is stored, and an exact revert. **A test case stays under 100 ms (the timing ledger's median on a quiet zeus) or is tagged `[slow]`**, and a flaky red is a bug with an owner (`tests/CLAUDE.md` § "Test isolation").
 
 ---
 
@@ -100,11 +102,13 @@ Doc index: `docs/devel/CLAUDE.md` (loads in `docs/devel/`). Start with `docs/dev
 | **No exceptions (firmware)** | `try`/`catch`/`throw`, `j.value("k", d)`, `j.at("k")`, one-arg `json::parse`, `std::stoi`, value-form `any_cast` | `json_util::safe_*`/`as_*`, `json::parse(s, nullptr, false)`, `text_io::parse_leading`, `any_cast<T>(&a)`; `exception_policy.h`. ESP32 builds `-fno-exceptions`: a throw is an abort |
 | **Constant names** | `constexpr int MAX_RETRY_COUNT = 3;` | `constexpr int kMaxRetryCount = 3;` (UPPER_SNAKE is for macros). Escape hatch `// CONST_NAME_OK: <reason>` |
 | **No std::regex** | `std::regex`, `#include <regex>` | `helix::Regex` (`include/helix_regex.h`): libstdc++'s matcher overflows musl's thread stacks. Escape hatch `// STD_REGEX_OK: <reason>` |
-| **Bug commits** | Filing an issue just so the commit can cite one | Cite one that exists: `fix(scope): thing (prestonbrown/helixscreen#123)`; otherwise `fix(scope): thing` |
+| **Bug commits** | Filing an issue just so the commit can cite one | Cite one that exists: `fix(scope): thing (prestonbrown/helixscreen#123)`. The commit that completes it says `fixes prestonbrown/helixscreen#123`, so the push to main closes it (never on a 1.1.x-milestone issue: see § Verification Cadence). No issue: `fix(scope): thing` |
 | **Unproven tests** | "Tests pass" as evidence | A hand break while writing the test, then `make mutate-diff` when the series is done. `tests/CLAUDE.md` § "Proving a test can fail" |
 | **Commit body length** | 3-paragraph Tests / Verification / Mutation essay | Subject + ~4-line paragraph |
 | **Comment archaeology** | `// unlike the three widgets 3d0875bff fixed` | Present-tense constraint (global CLAUDE.md); `scripts/check_comment_archaeology.py`, escape hatch `ARCHAEOLOGY_OK: <reason>` |
 | **Submodule mods** | Edit `lib/lvgl/...` / `lib/libhv/...` directly | `patches/*.patch`; `lib/helix-xml/` is ours and edited directly |
+
+**A design-ratchet warning means stop and look for the better design, never "an exception this time"**: it blocks nothing, so the judgment is yours. Only when no better design exists, say why in the commit body as `Ratchet: <rule>: <reason>`; `scripts/ratchet_report.py` lists every growth weekly with that reason.
 
 ---
 
@@ -114,13 +118,13 @@ Doc index: `docs/devel/CLAUDE.md` (loads in `docs/devel/`). Start with `docs/dev
 |---------|-----------|----------|
 | Subject init order | Register components → init subjects → create XML | `src/application/subject_initializer.cpp` |
 | Widget lookup | `lv_obj_find_by_name()` not `lv_obj_get_child()` | any panel |
-| Overlays | `NavigationManager::instance().push_overlay(root)` / `.go_back()`; pair every push with `register_overlay_instance(root, this)` or `on_deactivate()` never fires | `src/ui/settings/ui_settings_safety.cpp` |
+| Overlays | Subclass `OverlayBase` and call `show()`: it creates, registers and pushes. Only a raw `NavigationManager::instance().push_overlay(root)` needs `helix::nav::register_overlay(root, this)` (or `NavigationManager::register_overlay_instance`) first, or `on_deactivate()` never fires; `.go_back()` pops | `src/ui/settings/ui_settings_safety.cpp` |
 | Modals (simple) | `helix::ui::ComponentModal::show_owned("component_name")` / `Modal::hide(dialog)`; the bare `Modal::show("name")` factory is lint-refused | `src/ui/settings/ui_settings_fans.cpp` |
 | Modals (subclass) | Extend `Modal`, implement `get_name()` + `component_name()`, override `on_ok()`/`on_cancel()` | `include/ui_info_qr_modal.h` + `src/ui/components/ui_info_qr_modal.cpp` |
 | Confirmation dialog | `helix::ui::modal_confirm(title, msg, severity, btn_text, on_confirm, ConfirmOptions)`. **Pass `on_dismiss` whenever the caller holds a guard/flag/pending entry the buttons were meant to clear**: backdrop tap, ESC and hot-reload dismiss without a button. `owner_token` gates all three callbacks | `src/ui/printers/ui_change_host_modal.cpp#show_connection_failed_modal` |
 | Modal buttons (XML) | `<modal_button_row primary_text="Save" primary_callback="on_save"/>` | `ui_xml/bed_mesh_rename_modal.xml` |
 | Home-panel widget | Subclass `PanelWidget`; `attach()` + `on_size_changed()`. Instances are **recycled**, so any imperative apply runs from `attach()` too | `src/ui/panel_widgets/motion_widget.cpp` |
-| Background → UI | Never touch LVGL off the main thread; `ui_queue_update()` or `tok.defer()` | `src/printer/printer_state.cpp` `set_*_internal()` |
+| Background → UI | Never touch LVGL off the main thread; `helix::ui::queue_update()` or `tok.defer()` | `src/printer/printer_state.cpp` `set_*_internal()` |
 
 ---
 
@@ -172,6 +176,7 @@ On top of the `brainstorming` skill:
 - **Explain the signal first.** UI for a hardware reading opens with what each signal measures, which hardware and backends publish it, and which printers have none.
 - **Measure before suggesting.** `ctl geom` every surface an option will occupy at 800x480 and the smallest breakpoint, and draw options inside those numbers.
 - **Every header a plan defines** gets a `scripts/syntax_check.py` pass first.
+- **Reuse a widget before inventing one.** Before writing a component, search `ui_xml/components/` and `src/ui/components/` for one that already shows the concept (by structure and purpose, not name). Use it; if it is too limited, propose extending it (a prop, a variant, a binding) and discuss that, never fork a near-twin. A new widget only for a concept that is novel or fundamentally different, after that check. `.claude/rules/declarative-ui.md` § "Reuse before you build".
 
 Execution follows § Verification Cadence: no per-task review, one review at the finish, "verify" means the tags, and a new test goes red first.
 

@@ -9,20 +9,30 @@
 #include "app_globals.h"
 #include "board_identity.h"
 #include "config.h"
+#include "core/file_io.h"
 #include "core/update_queue.h"
+#include "helix_version.h"
 #include "platform_table.h"
+#include "printer_plugin_status_state.h"
 #include "printer_state.h"
+#include "printer_versions_state.h"
 #include "system/debug_bundle_collector.h"
+#include "system/kernel_log.h"
+#include "system/log_collector.h"
 #include "system/update_checker.h"
+#include "test_helpers/scoped_env.h"
 #include "test_helpers/scoped_update_urls.h"
 #include "test_helpers/unique_temp_dir.h"
+#include "timezone_env.h"
 
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
 #include <chrono>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <iomanip>
 #include <map>
 #include <sstream>
 #include <string>
@@ -34,9 +44,7 @@
 using json = nlohmann::json;
 namespace fs = std::filesystem;
 
-// ============================================================================
 // Fixture: isolated temp directory for settings/crash file tests
-// ============================================================================
 
 class DebugBundleTestFixture {
   public:
@@ -60,9 +68,7 @@ class DebugBundleTestFixture {
     fs::path temp_dir_;
 };
 
-// ============================================================================
 // collect() tests [debug-bundle]
-// ============================================================================
 
 TEST_CASE("DebugBundleCollector: a local log fallback names its file and its age",
           "[debug-bundle]") {
@@ -95,13 +101,12 @@ TEST_CASE("DebugBundleCollector: collect() returns valid JSON with expected keys
     // version and timestamp should be non-empty strings
     REQUIRE(bundle["version"].is_string());
     REQUIRE_FALSE(bundle["version"].get<std::string>().empty());
+    REQUIRE(bundle["git_hash"] == std::string(helix_git_hash()));
     REQUIRE(bundle["timestamp"].is_string());
     REQUIRE_FALSE(bundle["timestamp"].get<std::string>().empty());
 }
 
-// ============================================================================
 // collect_system_info() tests [debug-bundle]
-// ============================================================================
 
 TEST_CASE("DebugBundleCollector: collect_system_info() projects its Diagnostics",
           "[debug-bundle]") {
@@ -115,13 +120,65 @@ TEST_CASE("DebugBundleCollector: collect_system_info() projects its Diagnostics"
     diag.machine.mem_total_kb = 3ULL * 1024 * 1024;
     diag.machine.uptime_seconds = 3610.9;
 
-    json sys = helix::DebugBundleCollector::collect_system_info(diag, {});
+    // The census adds the kernel's fragmentation tables; a host that let the
+    // screen read neither leaves the two keys out.
+    helix::diag::HostCensus census;
+    json sys = helix::DebugBundleCollector::collect_system_info(diag, census);
 
     CHECK(sys.at("platform") == json("k1c-sim"));
     CHECK(sys.at("host_arch") == json("arm-sim"));
     CHECK(sys.at("total_ram_mb") == json(3072));
     CHECK(sys.at("cpu_cores") == json(7));
     CHECK(sys.at("uptime_seconds") == json(3610));
+    CHECK_FALSE(sys.contains("buddyinfo"));
+    CHECK_FALSE(sys.contains("pagetypeinfo"));
+
+    census.buddyinfo = "Node 0, zone   Normal 235778 372375 125423  42473\n";
+    census.pagetypeinfo = "Page block order: 9\nPages per block:  512\n";
+    sys = helix::DebugBundleCollector::collect_system_info(diag, census);
+    // Both checks come before the lookups: a missing key must fail the case,
+    // not throw out of an assertion and take the run down with it.
+    REQUIRE(sys.contains("buddyinfo"));
+    REQUIRE(sys.contains("pagetypeinfo"));
+    CHECK(sys["buddyinfo"] == json(census.buddyinfo));
+    CHECK(sys["pagetypeinfo"] == json(census.pagetypeinfo));
+
+    // When /proc/pagetypeinfo was skipped during a print, the bundle records
+    // the skip rather than omitting the key or reading the file.
+    census.pagetypeinfo.clear();
+    census.pagetypeinfo_skipped = helix::diag::kPagetypeinfoSkippedPrinting;
+    sys = helix::DebugBundleCollector::collect_system_info(diag, census);
+    REQUIRE(sys.contains("pagetypeinfo"));
+    CHECK(sys["pagetypeinfo"] == json("skipped: printing"));
+}
+
+TEST_CASE("DebugBundleCollector: the system section names network drivers and the free-memory "
+          "floor",
+          "[debug-bundle][oom_kill]") {
+    helix::diagnostics::Diagnostics diag;
+    helix::diag::HostCensus census;
+    json sys = helix::DebugBundleCollector::collect_system_info(diag, census);
+    CHECK_FALSE(sys.contains("min_free_kbytes"));
+    CHECK_FALSE(sys.contains("net_interfaces"));
+
+    census.min_free_kbytes = 3952;
+    census.net_interfaces = {{"eth1", "cdc_ncm", "USB 10/100 LAN"}, {"lo", "", ""}};
+    sys = helix::DebugBundleCollector::collect_system_info(diag, census);
+    REQUIRE(sys.contains("min_free_kbytes"));
+    REQUIRE(sys.contains("net_interfaces"));
+    CHECK(sys["min_free_kbytes"] == json(3952));
+    REQUIRE(sys["net_interfaces"].size() == 2);
+    CHECK(sys["net_interfaces"][0] ==
+          json({{"name", "eth1"}, {"driver", "cdc_ncm"}, {"usb_product", "USB 10/100 LAN"}}));
+    CHECK(sys["net_interfaces"][1] == json({{"name", "lo"}}));
+
+    // A MAC-based interface name does not carry the MAC out.
+    census.net_interfaces = {{"enx00e04c680abc", "r8152", ""}, {"wlx7cdd90a1b2c3", "rtl8xxxu", ""}};
+    sys = helix::DebugBundleCollector::collect_system_info(diag, census);
+    REQUIRE(sys["net_interfaces"].size() == 2);
+    CHECK(sys["net_interfaces"][0].value("name", "") == "enx[MAC]");
+    CHECK(sys["net_interfaces"][1].value("name", "") == "wlx[MAC]");
+    CHECK(helix::DebugBundleCollector::redact_mac_interface_name("enxtoo_short") == "enxtoo_short");
 }
 
 TEST_CASE("DebugBundleCollector: system section agrees with diagnostics section",
@@ -137,6 +194,15 @@ TEST_CASE("DebugBundleCollector: system section agrees with diagnostics section"
     if (std::filesystem::exists("/etc/os-release")) {
         CHECK(sys.contains("os_pretty_name"));
     }
+    // Every user may read the buddy table; a host without it (a macOS dev
+    // box) must leave the key out rather than ship an empty one.
+    std::ifstream buddy("/proc/buddyinfo");
+    const bool have_buddy = buddy.good();
+    CHECK(sys.contains("buddyinfo") == have_buddy);
+    if (have_buddy) {
+        REQUIRE(sys.contains("buddyinfo"));
+        CHECK(sys["buddyinfo"].get<std::string>().rfind("Node", 0) == 0);
+    }
     const json& mach = bundle["diagnostics"]["machine"];
 
     // Both sections come from one diagnostics::collect() call, so any
@@ -149,9 +215,7 @@ TEST_CASE("DebugBundleCollector: system section agrees with diagnostics section"
           json(static_cast<int>(mach.at("uptime_seconds").get<double>())));
 }
 
-// ============================================================================
 // collect_sanitized_settings() tests [debug-bundle]
-// ============================================================================
 
 TEST_CASE("DebugBundleCollector: sanitize strips sensitive keys", "[debug-bundle]") {
     // Test the sanitization logic directly via collect() with a known JSON structure
@@ -178,9 +242,7 @@ TEST_CASE("DebugBundleCollector: sanitize strips sensitive keys", "[debug-bundle
     REQUIRE(settings.is_object());
 }
 
-// ============================================================================
 // gzip_compress() tests [debug-bundle]
-// ============================================================================
 
 TEST_CASE("DebugBundleCollector: gzip_compress() round-trips correctly", "[debug-bundle]") {
     std::string original = "Hello, this is a test string for gzip compression. "
@@ -220,9 +282,7 @@ TEST_CASE("DebugBundleCollector: gzip_compress() handles empty input", "[debug-b
     REQUIRE_FALSE(compressed.empty());
 }
 
-// ============================================================================
 // BundleOptions defaults [debug-bundle]
-// ============================================================================
 
 TEST_CASE("DebugBundleCollector: BundleOptions defaults are reasonable", "[debug-bundle]") {
     helix::BundleOptions opts;
@@ -230,9 +290,7 @@ TEST_CASE("DebugBundleCollector: BundleOptions defaults are reasonable", "[debug
     REQUIRE(opts.include_moonraker_logs == false);
 }
 
-// ============================================================================
 // BundleResult defaults [debug-bundle]
-// ============================================================================
 
 TEST_CASE("DebugBundleCollector: BundleResult defaults are reasonable", "[debug-bundle]") {
     helix::BundleResult result;
@@ -241,9 +299,7 @@ TEST_CASE("DebugBundleCollector: BundleResult defaults are reasonable", "[debug-
     REQUIRE(result.error_message.empty());
 }
 
-// ============================================================================
 // collect_printer_info() basic test [debug-bundle]
-// ============================================================================
 
 TEST_CASE("DebugBundleCollector: collect_printer_info() returns valid JSON", "[debug-bundle]") {
     // Printer may not be connected, but should not crash
@@ -309,9 +365,7 @@ TEST_CASE("DebugBundleCollector: collect_printer_info() renders a snapshot witho
     }
 }
 
-// ============================================================================
 // walk_include_tree() — the traversal that shipped a UAF in v0.99.112
-// ============================================================================
 
 namespace {
 /// Fetcher backed by a table; anything not in the table is a 404.
@@ -406,9 +460,7 @@ TEST_CASE("DebugBundleCollector: walk_include_tree reports HTTP errors but skips
     CHECK(files["broken.cfg"]["error"] == "HTTP 500");
 }
 
-// ============================================================================
 // Klipper/Moonraker stubs [debug-bundle]
-// ============================================================================
 
 TEST_CASE("DebugBundleCollector: klipper log tail returns empty when not connected",
           "[debug-bundle]") {
@@ -422,9 +474,7 @@ TEST_CASE("DebugBundleCollector: moonraker log tail returns empty when not conne
     REQUIRE(log.empty());
 }
 
-// ============================================================================
 // sanitize_value() tests [debug-bundle][sanitize]
-// ============================================================================
 
 TEST_CASE("DebugBundleCollector: sanitize_value redacts secrets and identifiers",
           "[debug-bundle][sanitize][privacy][1352]") {
@@ -470,6 +520,40 @@ TEST_CASE("DebugBundleCollector: sanitize_value redacts secrets and identifiers"
         {"203.0.113.5", {"203.0.113.5"}, {}},
         {"2001:db8:85a3::8a2e:370:7334", {"2001:db8:85a3::8a2e:370:7334", "8a2e:370:7334"}, {}},
         {"[WS] handshake with 198.51.100.7:7125 timed out", {"198.51.100.7"}, {":7125 timed out"}},
+        // A sensitive key's value goes, quoted or bare, whatever the separator
+        {"PASSWORD=Hunter2", {"Hunter2"}, {"PASSWORD=[REDACTED]"}},
+        {"mqtt_password: 'two words'", {"two words"}, {"mqtt_password: [REDACTED]"}},
+        {"psk=\"my home wifi\" key_mgmt=WPA-PSK", {"my home wifi"}, {"psk=[REDACTED] key_mgmt"}},
+        {"wpa_passphrase=Sunny1", {"Sunny1"}, {"wpa_passphrase=[REDACTED]"}},
+        {"passwd = 1234", {"1234"}, {"passwd = [REDACTED]"}},
+        {"client_secret: s3cr3t", {"s3cr3t"}, {"client_secret: [REDACTED]"}},
+        {"{\"api_key\": \"f00dcafe\", \"x\": 1}",
+         {"f00dcafe"},
+         {"\"api_key\": [REDACTED], \"x\": 1"}},
+        {"GET /api/files?apikey=F00D&path=a", {"F00D"}, {"apikey=[REDACTED]&path=a"}},
+        {"auth: Basic dXNlcjpwYXNz", {"dXNlcjpwYXNz"}, {"auth: Basic [REDACTED]"}},
+        // An unquoted value runs to the end of the line, or to the next key
+        {"password: correct horse battery staple", {"horse", "staple"}, {"password: [REDACTED]"}},
+        {"password = two words, user = bob", {"two words"}, {"password = [REDACTED], user = bob"}},
+        // An Authorization value keeps only its scheme name, whatever the scheme
+        {"Authorization: Token 9944b09199c62bcf",
+         {"9944b09199c62bcf"},
+         {"Authorization: Token [REDACTED]"}},
+        {"Authorization: Digest username=\"bob\", response=\"6629fae4\"",
+         {"bob", "6629fae4"},
+         {"Authorization: Digest [REDACTED]"}},
+        // A webhook id in the path is the secret, on any host
+        {"POST https://ha.local:8123/api/webhook/print_done_a8f3c2 -> 200",
+         {"print_done_a8f3c2"},
+         {"https://ha.local:8123/api/webhook/[REDACTED] -> 200"}},
+        {"https://hooks.example.net/webhooks/T0123/B456/xyz?fmt=json",
+         {"T0123", "xyz"},
+         {"/webhooks/[REDACTED]?fmt=json"}},
+        // An escaped quote does not end a quoted value
+        {"{\"password\": \"ab\\\"cd\", \"x\": 1}",
+         {"ab", "cd"},
+         {"\"password\": [REDACTED], \"x\": 1"}},
+        {"{'password': 'ab\\'cd', 'x': 1}", {"cd"}, {"'password': [REDACTED], 'x': 1"}},
     };
     for (const Inline& r : inline_rows) {
         const auto result = helix::DebugBundleCollector::sanitize_value(r.input);
@@ -483,10 +567,26 @@ TEST_CASE("DebugBundleCollector: sanitize_value redacts secrets and identifiers"
     }
 }
 
+TEST_CASE("DebugBundleCollector: sanitize_value fails closed on a pattern that gives up",
+          "[debug-bundle][sanitize][privacy]") {
+    // A boundary-dense word run makes the email pattern backtrack past the
+    // matcher's step limit before it reaches the address: the line is withheld.
+    std::string dense;
+    while (dense.size() < 3900)
+        dense += "a-b.c_";
+    CHECK(helix::DebugBundleCollector::sanitize_value(dense + " owner@example.com") ==
+          "[REDACTED]");
+
+    const std::string out =
+        helix::DebugBundleCollector::sanitize_value(dense + " password=hunter2");
+    CHECK(out.find("hunter2") == std::string::npos);
+}
+
 TEST_CASE("DebugBundleCollector: sanitize_value passes diagnostic text through",
           "[debug-bundle][sanitize][privacy][1352]") {
     const char* keep[] = {
         "hello world",
+        // FIXED_TMP_OK: read-only input: a string the sanitizer must keep as it is
         "/tmp/printer_data",
         // The input shaper logs its live config as <name>@<freq><unit>
         "Input shaper config: X=mzv@40.2Hz, Y=ei@52.0Hz",
@@ -514,6 +614,16 @@ TEST_CASE("DebugBundleCollector: sanitize_value passes diagnostic text through",
         // An SSID is arbitrary user text no regex can tell from log content, so
         // the call sites redact it; the sanitizer must leave it alone
         "Status: connected=true ssid='Pretzel Logic Cafe' signal=66%",
+        // Settings that only name a credential carry no secret
+        "enable_api_key = True",
+        "force_logins: false",
+        "[authorization]",
+        "secrets_path = /home/pi/printer_data/moonraker.secrets",
+        "max_token_count = 5",
+        "Token expired, re-authenticating",
+        // Local socket and file URLs name a path, never a credential
+        "Klippy UDS: unix:///home/pi/printer_data/comms/klippy.sock",
+        "Loading file:///home/pi/printer_data/config/printer.cfg",
     };
     for (const char* v : keep) {
         INFO(v);
@@ -521,9 +631,7 @@ TEST_CASE("DebugBundleCollector: sanitize_value passes diagnostic text through",
     }
 }
 
-// ============================================================================
 // IP addresses and hardware serials (#1352)
-// ============================================================================
 
 TEST_CASE("DebugBundleCollector: sanitize_json redacts hardware serial numbers",
           "[debug-bundle][privacy][1352]") {
@@ -608,9 +716,7 @@ TEST_CASE("DebugBundleCollector: is_sensitive_key matches serial_number but not 
     REQUIRE(out["mcu host"]["serial"].get<std::string>() != "[REDACTED]");
 }
 
-// ============================================================================
 // collect_moonraker_info() tests [debug-bundle][moonraker]
-// ============================================================================
 
 TEST_CASE("DebugBundleCollector: collect_moonraker_info returns object with expected keys",
           "[debug-bundle][moonraker]") {
@@ -668,9 +774,7 @@ TEST_CASE("DebugBundleCollector: collect includes moonraker section", "[debug-bu
     REQUIRE(bundle["moonraker"].is_object());
 }
 
-// ============================================================================
 // collect_filament_system_info(json::array()) tests [debug-bundle][filament]
-// ============================================================================
 
 TEST_CASE("DebugBundleCollector: collect_filament_system_info returns object with expected keys",
           "[debug-bundle][filament]") {
@@ -939,9 +1043,7 @@ TEST_CASE("DebugBundleCollector: extract_gcode_macro_names handles empty and non
     CHECK(macros[0].get<std::string>() == "KEPT");
 }
 
-// ============================================================================
 // printer.cfg + [include] tree [debug-bundle][printer-config]
-// ============================================================================
 
 TEST_CASE("DebugBundleCollector: parse_include_patterns finds Klipper includes",
           "[debug-bundle][printer-config]") {
@@ -1064,9 +1166,7 @@ TEST_CASE("DebugBundleCollector: config bodies sanitize per line, not whole-file
     CHECK(clean.find("[REDACTED_EMAIL]") != std::string::npos);
 }
 
-// ============================================================================
 // Realistic Moonraker config sanitization [debug-bundle][sanitize]
-// ============================================================================
 
 TEST_CASE("DebugBundleCollector: sanitize_json handles realistic moonraker config",
           "[debug-bundle][sanitize]") {
@@ -1146,9 +1246,7 @@ TEST_CASE("DebugBundleCollector: sanitize_json handles realistic moonraker confi
             "mainsail-crew/mainsail");
 }
 
-// ============================================================================
 // collect_crash_report_txt() tests [debug-bundle][crash]
-// ============================================================================
 
 TEST_CASE_METHOD(DebugBundleTestFixture,
                  "DebugBundleCollector: collect_crash_report_txt reads the report if present",
@@ -1161,46 +1259,7 @@ TEST_CASE_METHOD(DebugBundleTestFixture,
         std::string::npos);
 }
 
-// ============================================================================
-// collect_crash_history() tests [debug-bundle][crash]
-// ============================================================================
-
-TEST_CASE_METHOD(
-    DebugBundleTestFixture,
-    "DebugBundleCollector: collect_crash_history reads the history, else an empty array",
-    "[debug-bundle][crash]") {
-    SECTION("a history file") {
-        json history =
-            json::array({{{"timestamp", "2026-02-22T04:00:00Z"},
-                          {"signal", 11},
-                          {"signal_name", "SIGSEGV"},
-                          {"app_version", "0.10.12"},
-                          {"uptime_sec", 3600},
-                          {"github_issue", 142},
-                          {"github_url", "https://github.com/prestonbrown/helixscreen/issues/142"},
-                          {"sent_via", "crash_reporter"}}});
-        write_file("crash_history.json", history.dump(2));
-        auto result = helix::DebugBundleCollector::collect_crash_history(temp_dir_.string());
-        REQUIRE(result.size() == 1);
-        CHECK(result[0]["signal"] == 11);
-        CHECK(result[0]["github_issue"] == 142);
-    }
-    SECTION("no file") {
-        auto result = helix::DebugBundleCollector::collect_crash_history(temp_dir_.string());
-        CHECK(result.is_array());
-        CHECK(result.empty());
-    }
-    SECTION("a corrupt file") {
-        write_file("crash_history.json", "not valid json {{{{");
-        auto result = helix::DebugBundleCollector::collect_crash_history(temp_dir_.string());
-        CHECK(result.is_array());
-        CHECK(result.empty());
-    }
-}
-
-// ============================================================================
 // collect_device_id() tests [debug-bundle]
-// ============================================================================
 
 TEST_CASE_METHOD(DebugBundleTestFixture,
                  "DebugBundleCollector: collect_device_id hashes the telemetry device id",
@@ -1216,9 +1275,7 @@ TEST_CASE_METHOD(DebugBundleTestFixture,
     CHECK(result.find("550e8400") == std::string::npos); // never the raw UUID
 }
 
-// ============================================================================
 // collect_log_tail() path fixes [debug-bundle][log]
-// ============================================================================
 
 TEST_CASE_METHOD(DebugBundleTestFixture,
                  "DebugBundleCollector: collect_log_tail finds helix.log in XDG path",
@@ -1256,14 +1313,12 @@ TEST_CASE_METHOD(DebugBundleTestFixture,
     CHECK(result.find("fallback line 1") != std::string::npos);
 }
 
-// ============================================================================
 // log_tail / crash section sanitization [debug-bundle][privacy]
 //
 // These sections used to be inserted into the bundle verbatim while every
 // other text section went through the sanitizer — and log_tail is the section
 // densest in identifying data, because the ring captures at debug regardless
 // of the user's configured verbosity (#1191).
-// ============================================================================
 
 TEST_CASE("DebugBundleCollector: sanitize_text_block redacts per line", "[debug-bundle][privacy]") {
     // The 4 KB ReDoS guard in sanitize_value() would swallow a whole log as one
@@ -1315,7 +1370,42 @@ TEST_CASE_METHOD(DebugBundleTestFixture,
     REQUIRE(result.find("[REDACTED_MAC]") != std::string::npos);
 }
 
-// ============================================================================
+TEST_CASE("DebugBundleCollector: the watchdog's OOM report leaves crash_txt for its own field",
+          "[debug-bundle][oom_kill]") {
+    std::string crash_txt = "signal:9\n"
+                            "name:SIGKILL\n"
+                            "timestamp:1797030013\n"
+                            "kill_cause:oom_kill_on_system\n"
+                            "kill_oom_report:[ 1530.1] kthreadd invoked oom-killer: order=0\n"
+                            "kill_oom_report:[ 1530.2] Out of memory: Killed process 1708\n";
+    const auto report = helix::DebugBundleCollector::take_kill_oom_report(crash_txt);
+    REQUIRE(report.size() == 2);
+    CHECK(report[0] == "[ 1530.1] kthreadd invoked oom-killer: order=0");
+    CHECK(report[1] == "[ 1530.2] Out of memory: Killed process 1708");
+    CHECK(crash_txt == "signal:9\nname:SIGKILL\ntimestamp:1797030013\n"
+                       "kill_cause:oom_kill_on_system\n");
+    CHECK(helix::DebugBundleCollector::crash_record_epoch(crash_txt) == 1797030013);
+
+    std::string plain = "signal:11\nname:SIGSEGV\n";
+    CHECK(helix::DebugBundleCollector::take_kill_oom_report(plain).empty());
+    CHECK(plain == "signal:11\nname:SIGSEGV\n");
+    CHECK(helix::DebugBundleCollector::crash_record_epoch(plain) == -1);
+}
+
+TEST_CASE_METHOD(DebugBundleTestFixture,
+                 "DebugBundleCollector: the crash record is chosen by rotation, not its clock",
+                 "[debug-bundle][oom_kill]") {
+    // A board without an RTC stamps a crash before NTP with its boot-time clock, so the
+    // newest record can carry the oldest stamp.
+    write_file("crash_1.txt", "signal:9\nname:SIGKILL\ntimestamp:1797030013\n");
+    write_file("crash_2.txt", "signal:6\nname:SIGABRT\ntimestamp:1797039999\n");
+    CHECK(helix::DebugBundleCollector::find_crash_txt(temp_dir_.string()).find("SIGKILL") !=
+          std::string::npos);
+    write_file("crash.txt", "signal:11\nname:SIGSEGV\ntimestamp:1600000000\n");
+    CHECK(helix::DebugBundleCollector::find_crash_txt(temp_dir_.string()).find("SIGSEGV") !=
+          std::string::npos);
+}
+
 // Update diagnostics [debug-bundle][update]
 //
 // Bundle 3Q2GB74K ("cannot update HelixScreen", pi32) was undiagnosable because
@@ -1323,7 +1413,6 @@ TEST_CASE_METHOD(DebugBundleTestFixture,
 // About overlay binds both "Check for Updates" and "Install Update" to
 // show_update_settings = !update_install_suppressed(); when that is true the
 // rows are absent and the user has no in-app path to an update at all.
-// ============================================================================
 
 namespace {
 
@@ -1545,7 +1634,6 @@ TEST_CASE("app_globals: compute_update_install_suppressed truth table", "[debug-
     REQUIRE(compute_update_install_suppressed(true, false) == true);  // both
 }
 
-// ----------------------------------------------------------------------------
 // The diagnostics snapshot must survive "no check has ever run"
 //
 // UpdateChecker keeps two Config-derived caches. cached_channel_ /
@@ -1556,7 +1644,6 @@ TEST_CASE("app_globals: compute_update_install_suppressed truth table", "[debug-
 // check_for_updates() would leave every bundle from a device that never checked
 // reporting an empty channel — which is precisely the device filing a "cannot
 // update" report.
-// ----------------------------------------------------------------------------
 
 TEST_CASE_METHOD(LVGLTestFixture,
                  "DebugBundleCollector: update section is populated by init() alone",
@@ -1591,12 +1678,6 @@ TEST_CASE_METHOD(HelixTestFixture, "UpdateChecker: config snapshot tracks a chan
     auto* config = helix::Config::get_instance();
     auto& checker = UpdateChecker::instance();
 
-    // Beta and Dev are only effective while /beta_features is unlocked —
-    // get_channel() clamps to stable otherwise, so without this the snapshot
-    // would read "stable" no matter what the channel key says.
-    const bool prev_beta = config->get<bool>("/beta_features", false);
-    config->set<bool>("/beta_features", true);
-
     config->set<int>("/update/channel", 1); // Beta
     checker.refresh_config_snapshot();
     REQUIRE(checker.config_snapshot().channel == "beta");
@@ -1610,7 +1691,6 @@ TEST_CASE_METHOD(HelixTestFixture, "UpdateChecker: config snapshot tracks a chan
     // The snapshot lives on the process-wide singleton, which the fixture does
     // not reset. Put it back so a later test in this shard sees a clean value.
     config->set<int>("/update/channel", 0);
-    config->set<bool>("/beta_features", prev_beta);
     checker.refresh_config_snapshot();
 }
 
@@ -1628,9 +1708,7 @@ TEST_CASE("DebugBundleCollector: build_update_info reports an unsnapshotted upda
     REQUIRE(upd["r2_base_url"].get<std::string>() == "unknown");
 }
 
-// ============================================================================
 // condense_klipper_log — repeating-shape collapse
-// ============================================================================
 
 namespace {
 
@@ -1789,9 +1867,7 @@ TEST_CASE("DebugBundleCollector: condense_klipper_log handles degenerate input",
     REQUIRE(count_lines_with(all, "Stats ") == 5);
 }
 
-// ============================================================================
 // resolve_log_tail_lines — ship the whole ring, not the floor
-// ============================================================================
 
 TEST_CASE("DebugBundleCollector: log_tail ships the whole ring, not the 2000-line floor",
           "[debug-bundle][klippy]") {
@@ -1818,9 +1894,7 @@ TEST_CASE("DebugBundleCollector: log_tail ships the whole ring, not the 2000-lin
     }
 }
 
-// ============================================================================
 // pick_rotated_sibling — reach the log the crash actually landed in
-// ============================================================================
 
 namespace {
 
@@ -1930,9 +2004,7 @@ TEST_CASE("DebugBundleCollector: pick_rotated_sibling finds the crash's real log
     }
 }
 
-// ============================================================================
 // condense_klipper_log — threshold tuning for moonraker.log
-// ============================================================================
 
 TEST_CASE("DebugBundleCollector: condense threshold preserves EVERY proc_stats shutdown block",
           "[debug-bundle][klippy]") {
@@ -1980,9 +2052,7 @@ TEST_CASE("DebugBundleCollector: condense threshold preserves EVERY proc_stats s
     }
 }
 
-// ============================================================================
 // condense_klipper_log — Klipper config-dump elision
-// ============================================================================
 
 namespace {
 
@@ -2193,6 +2263,12 @@ TEST_CASE("DebugBundleCollector: the bundle names the board as platform_model", 
     CHECK(helix::DebugBundleCollector::platform_model_for(nullptr, Board::Generic).empty());
     CHECK(helix::DebugBundleCollector::platform_model_for(
               helix::platform::find("ad5m"), Board::Ad5m) == "FlashForge Adventurer 5M");
+    const auto* armv7 = helix::platform::find("armv7");
+    REQUIRE(armv7 != nullptr);
+    CHECK(helix::DebugBundleCollector::platform_model_for(armv7, Board::Cc1) ==
+          "Elegoo Centauri Carbon");
+    CHECK(helix::DebugBundleCollector::platform_model_for(armv7, Board::Ad5m) ==
+          "FlashForge Adventurer 5M");
 }
 
 TEST_CASE("DebugBundleCollector: a printer's Moonraker API key never reaches a bundle",
@@ -2205,4 +2281,866 @@ TEST_CASE("DebugBundleCollector: a printer's Moonraker API key never reaches a b
     json out = helix::DebugBundleCollector::sanitize_json(cfg);
     CHECK(out["printers"]["default"]["moonraker_api_key"].get<std::string>() == "[REDACTED]");
     CHECK(out.dump().find("0123456789abcdef0123456789abcdef") == std::string::npos);
+}
+
+// kernel_log [debug-bundle]
+
+TEST_CASE("DebugBundleCollector: kernel_log keeps kill and crash lines only", "[debug-bundle]") {
+    using helix::DebugBundleCollector;
+    const std::string text =
+        "[    1.000000] Booting Linux on physical CPU 0x0\n"
+        "[  100.000000] usb 1-1: new high-speed USB device number 2\n"
+        "[ 5000.100000] python3 invoked oom-killer: gfp_mask=0x100cca, order=0\n"
+        "[ 5000.200000] Out of memory: Killed process 812 (python3) total-vm:200000kB\n"
+        "[ 5000.300000] oom_reaper: reaped process 812 (python3), now anon-rss:0kB\n"
+        "[ 6000.000000] helix-screen[901]: segfault at 0 ip 00400000 sp 7fff0000 error 4\n"
+        "[ 6001.000000] eth0: link up, 100Mbps\n";
+
+    const json section = DebugBundleCollector::filter_kernel_log(text, "dmesg");
+    CHECK(section["source"] == "dmesg");
+    REQUIRE(section["lines"].size() == 4);
+    CHECK(section["matched"] == 4);
+    CHECK(section["truncated"] == false);
+    for (const auto& l : section["lines"]) {
+        const std::string s = l.get<std::string>();
+        CHECK(s.find("Booting") == std::string::npos);
+        CHECK(s.find("usb 1-1") == std::string::npos);
+        CHECK(s.find("link up") == std::string::npos);
+    }
+    CHECK(section["lines"][1].get<std::string>().find("Killed process 812") != std::string::npos);
+    CHECK(section["lines"][3].get<std::string>().find("segfault") != std::string::npos);
+}
+
+TEST_CASE("DebugBundleCollector: kernel_log recognizes each kill and fault spelling",
+          "[debug-bundle]") {
+    using helix::DebugBundleCollector;
+    CHECK(
+        DebugBundleCollector::is_kernel_kill_line("Memory cgroup out of memory: Killed process 5"));
+    CHECK(DebugBundleCollector::is_kernel_kill_line(
+        "oom-kill:constraint=CONSTRAINT_NONE,task=python3,pid=812"));
+    CHECK(DebugBundleCollector::is_kernel_kill_line("traps: a[1] general protection fault ip:1"));
+    CHECK(DebugBundleCollector::is_kernel_kill_line(
+        "do_page_fault(): sending SIGSEGV to python3 for invalid read access"));
+    CHECK(DebugBundleCollector::is_kernel_kill_line("python3[3]: unhandled level 2 translation "
+                                                    "fault (11) at 0x0"));
+    CHECK(DebugBundleCollector::is_kernel_kill_line("Unhandled fault: page domain fault (0x01b)"));
+    CHECK_FALSE(DebugBundleCollector::is_kernel_kill_line("mmc0: new high speed SDHC card"));
+    CHECK_FALSE(DebugBundleCollector::is_kernel_kill_line(""));
+}
+
+TEST_CASE("DebugBundleCollector: kernel_log keeps only the newest lines up to its cap",
+          "[debug-bundle]") {
+    using helix::DebugBundleCollector;
+    std::string text;
+    for (int i = 0; i < 50; ++i)
+        text += "Out of memory: Killed process " + std::to_string(1000 + i) + " (x)\n";
+    std::string padding;
+    for (int i = 0; i < 400; ++i)
+        padding += "word ";
+    text += "segfault " + padding + "\n";
+
+    const json capped = DebugBundleCollector::filter_kernel_log(text, "dmesg", 5);
+    REQUIRE(capped["lines"].size() == 5);
+    CHECK(capped["matched"] == 51);
+    CHECK(capped["truncated"] == true);
+    CHECK(capped["lines"][0].get<std::string>().find("1046") != std::string::npos);
+    CHECK(capped["lines"][4].get<std::string>().size() ==
+          DebugBundleCollector::kKernelLogMaxLineBytes);
+
+    const json dflt = DebugBundleCollector::filter_kernel_log(text, "dmesg");
+    CHECK(dflt["lines"].size() == DebugBundleCollector::kKernelLogMaxLines);
+}
+
+TEST_CASE("DebugBundleCollector: kernel_log lines pass through the bundle scrubber",
+          "[debug-bundle]") {
+    using helix::DebugBundleCollector;
+    const std::string text = "Killed process 4 (python3) by admin@example.com via 8.8.8.8 on "
+                             "aa:bb:cc:dd:ee:ff\n";
+    const json section = DebugBundleCollector::filter_kernel_log(text, "/dev/kmsg");
+    REQUIRE(section["lines"].size() == 1);
+    const std::string line = section["lines"][0].get<std::string>();
+    CHECK(line.find("admin@example.com") == std::string::npos);
+    CHECK(line.find("8.8.8.8") == std::string::npos);
+    CHECK(line.find("aa:bb:cc:dd:ee:ff") == std::string::npos);
+    CHECK(line.find("Killed process 4") != std::string::npos);
+}
+
+namespace {
+
+/// One line as dmesg prints it, with the kernel's since-boot stamp.
+std::string kline(int sec, int usec, const std::string& msg) {
+    std::string s = std::to_string(sec);
+    while (s.size() < 5)
+        s.insert(s.begin(), ' ');
+    std::string u = std::to_string(usec);
+    while (u.size() < 6)
+        u.insert(u.begin(), '0');
+    return "[" + s + "." + u + "] " + msg;
+}
+
+/// A row of an OOM report's task table: a process of @p name holding @p rss_pages.
+std::string task_row(int pid, const std::string& name, int rss_pages) {
+    std::ostringstream row;
+    row << '[' << std::setw(6) << pid << "] " << std::setw(5) << 1000 << ' ' << std::setw(5) << pid
+        << ' ' << std::setw(8) << 123456 << ' ' << std::setw(6) << rss_pages << ' ' << std::setw(10)
+        << 123456 << ' ' << std::setw(8) << 0 << ' ' << std::setw(13) << 0 << ' ' << name;
+    return row.str();
+}
+
+/// The kernel's OOM report for one kill on a 1 GB single-node box, as an arm64
+/// Linux 6.x prints it, ending with the line that names the victim.
+std::string oom_report(int at_s, const std::string& invoker, const std::string& driver_frame,
+                       const std::vector<std::string>& task_rows, int victim_pid,
+                       const std::string& victim_name) {
+    std::string text;
+    int usec = 100;
+    const auto add = [&](const std::string& msg) { text += kline(at_s, usec += 7, msg) + "\n"; };
+    add(invoker + " invoked oom-killer: gfp_mask=0x100cca(GFP_KERNEL|__GFP_COMP|"
+                  "__GFP_NOMEMALLOC), order=3, oom_score_adj=0");
+    add("CPU: 3 PID: 65 Comm: " + invoker + " Tainted: G           OE     6.1.63 #1");
+    add("Hardware name: Snapmaker U1 (DT)");
+    add("Workqueue: events_unbound drv_ioctl_event_helper");
+    add("Call trace:");
+    add(" dump_backtrace+0x0/0x1d0");
+    add(" show_stack+0x18/0x70");
+    add(" dump_stack+0xb4/0x100");
+    add(" dump_header+0x48/0x25c");
+    add(" out_of_memory+0x140/0x4c4");
+    add(" __alloc_pages_slowpath+0x6dc/0xbb0");
+    add(" kmalloc_order+0x54/0xb4");
+    add(" " + driver_frame);
+    add("Mem-Info:");
+    add("active_anon:81234 inactive_anon:4567 isolated_anon:0");
+    add(" active_file:12345 inactive_file:23456 isolated_file:0");
+    add(" unevictable:0 dirty:123 writeback:0");
+    add(" slab_reclaimable:23456 slab_unreclaimable:12345");
+    add(" mapped:12345 shmem:456 pagetables:1234");
+    add(" bounce:0 free:30123 free_pcp:123 free_cma:0");
+    add("Node 0 active_anon:81234kB inactive_anon:4567kB active_file:12345kB "
+        "inactive_file:23456kB unevictable:0kB isolated(anon):0kB isolated(file):0kB "
+        "mapped:12345kB dirty:123kB writeback:0kB shmem:456kB writeback(tmp):0kB "
+        "kernel_stack:2345kB pagetables:4936kB all_unreclaimable? no");
+    add("Node 0 Normal free:118736kB min:13568kB low:16960kB high:20352kB "
+        "reserved_high_atomic:0KB active_anon:81234kB inactive_anon:4567kB "
+        "active_file:12345kB inactive_file:23456kB unevictable:0kB "
+        "slab_reclaimable:23456kB slab_unreclaimable:12345kB");
+    add("Free pages in per-order free lists: (number of chunks)");
+    add("Node 0, zone   Normal: 12034 6789 2345 12 0 0 0 0 0 0 0");
+    add("120340 total pagecache pages");
+    add("0 pages in swap cache");
+    add("Free swap  = 0kB");
+    add("Total swap = 0kB");
+    add("0 pages RAM protected");
+    add("Tasks state (memory values in pages):");
+    add("[  pid  ]   uid  tgid total_vm      rss pgtables_bytes swapents oom_score_adj name");
+    for (const auto& row : task_rows)
+        add(row);
+    add("oom-kill:constraint=CONSTRAINT_NONE,nodemask=(null),cpuset=/,mems_allowed=0,global_oom,"
+        "task_memcg=/user.slice/user-1000.slice/session-3.scope,task=" +
+        victim_name + ",pid=" + std::to_string(victim_pid) + ",uid=1000");
+    add("Out of memory: Killed process " + std::to_string(victim_pid) + " (" + victim_name +
+        ") total-vm:812345kB, anon-rss:300123kB, file-rss:12345kB, shmem-rss:0kB, PGD:2345kB, "
+        "oom_score_adj: 200");
+    return text;
+}
+
+std::string join(const std::vector<std::string>& lines) {
+    std::string all;
+    for (const auto& l : lines)
+        all += l + '\n';
+    return all;
+}
+
+/// The number @p line opens with after @p from, 0 when it opens with no digit there.
+size_t leading_number(const std::string& line, size_t from) {
+    size_t value = 0;
+    for (size_t i = from; i < line.size() && line[i] >= '0' && line[i] <= '9'; ++i)
+        value = value * 10 + static_cast<size_t>(line[i] - '0');
+    return value;
+}
+
+} // namespace
+
+TEST_CASE("DebugBundleCollector: kernel_log keeps each whole OOM report beside its kill lines",
+          "[debug-bundle][2248]") {
+    using helix::DebugBundleCollector;
+    // A U1 with 961 MB (bundle 8SWZLVA6): a kworker's order-3 allocation opened
+    // each kill, and the screen died first at its oom_score_adj.
+    const std::string first =
+        oom_report(164525, "kworker/u17:5", "drm_atomic_commit+0x2a8/0x310 [rockchip_drm]",
+                   {task_row(1, "systemd", 6789), task_row(4086, "helix-screen", 75031),
+                    task_row(1453, "python3", 34250)},
+                   4086, "helix-screen");
+    const std::string second =
+        oom_report(164563, "kworker/u17:5", "drm_atomic_commit+0x2a8/0x310 [rockchip_drm]",
+                   {task_row(1453, "python3", 34250)}, 1453, "python3");
+    const std::string text =
+        kline(100, 0, "usb 1-1: new high-speed USB device number 2") + "\n" + first +
+        kline(164525, 999000,
+              "oom_reaper: reaped process 4086 (helix-screen), now anon-rss:0kB, file-rss:0kB, "
+              "shmem-rss:0kB") +
+        "\n" + kline(164563, 500000, "eth0: link up, 100Mbps") + "\n" + second +
+        kline(999999, 0, "random: crng init done") + "\n";
+
+    const json section = DebugBundleCollector::filter_kernel_log(text, "dmesg");
+
+    // The kill lines alone: `lines` holds the same lines whether or not the
+    // reports beside them are kept.
+    REQUIRE(section.contains("oom_reports"));
+    REQUIRE(section["lines"].size() == 7);
+    CHECK(section["matched"] == 7);
+    CHECK(section.value("reports_matched", 0) == 2);
+    CHECK(section.value("reports_truncated", true) == false);
+
+    // Both reports, every line of each, oldest first.
+    const json& reports = section["oom_reports"];
+    REQUIRE(reports.size() == 2);
+    CHECK(reports[0].size() == static_cast<size_t>(std::count(first.begin(), first.end(), '\n')));
+    CHECK(reports[1].size() == static_cast<size_t>(std::count(second.begin(), second.end(), '\n')));
+
+    const std::string all = join(reports[0].get<std::vector<std::string>>());
+    const size_t trace = all.find("Call trace:");
+    const size_t mem = all.find("Mem-Info:");
+    const size_t tasks = all.find("Tasks state (memory values in pages):");
+    const size_t kill = all.find("Out of memory: Killed process 4086 (helix-screen)");
+    REQUIRE(trace != std::string::npos);
+    REQUIRE(mem != std::string::npos);
+    REQUIRE(tasks != std::string::npos);
+    REQUIRE(kill != std::string::npos);
+    CHECK(trace < mem);
+    CHECK(mem < tasks);
+    CHECK(tasks < kill);
+
+    // What the kill lines never said: which allocation, from which driver, and
+    // who held the memory.
+    const std::string first_line = reports[0][0].get<std::string>();
+    CHECK(first_line.find("kworker/u17:5 invoked oom-killer") != std::string::npos);
+    CHECK(first_line.find("order=3") != std::string::npos);
+    CHECK(all.find(" drm_atomic_commit+0x2a8/0x310 [rockchip_drm]") != std::string::npos);
+    CHECK(all.find("Node 0, zone   Normal: 12034 6789 2345 12 0 0 0 0 0 0 0") != std::string::npos);
+    CHECK(all.find(task_row(4086, "helix-screen", 75031)) != std::string::npos);
+    CHECK(all.find(task_row(1453, "python3", 34250)) != std::string::npos);
+    CHECK(all.find("oom-kill:constraint=CONSTRAINT_NONE") != std::string::npos);
+    CHECK(all.find("Killed process 4086 (helix-screen) total-vm:812345kB, anon-rss:300123kB") !=
+          std::string::npos);
+
+    // Nothing from around the reports.
+    CHECK(all.find("usb 1-1") == std::string::npos);
+    CHECK(all.find("link up") == std::string::npos);
+    CHECK(all.find("oom_reaper") == std::string::npos);
+    CHECK(reports[1].back().get<std::string>().find(
+              "Out of memory: Killed process 1453 (python3)") != std::string::npos);
+}
+
+TEST_CASE("DebugBundleCollector: kernel_log keeps a memory cgroup kill's report too",
+          "[debug-bundle][2248]") {
+    using helix::DebugBundleCollector;
+    const std::string text =
+        kline(5000, 100000,
+              "python3 invoked oom-killer: gfp_mask=0x100cca(GFP_KERNEL|__GFP_COMP|"
+              "__GFP_ACCOUNT|__GFP_NOMEMALLOC), order=0, oom_score_adj=0") +
+        "\n" +
+        kline(5000, 100010,
+              "CPU: 2 PID: 812 Comm: python3 Tainted: G           OE     "
+              "6.1.63 #1") +
+        "\n" + kline(5000, 100020, "Call trace:") + "\n" +
+        kline(5000, 100027, " dump_backtrace+0x0/0x1d0") + "\n" +
+        kline(5000, 100034, " out_of_memory+0x140/0x4c4") + "\n" +
+        kline(5000, 100100, "memory: usage 307200kB, limit 307200kB, failcnt 12") + "\n" +
+        kline(5000, 100107, "memory+swap: usage 307200kB, limit 921600kB, failcnt 0") + "\n" +
+        kline(5000, 100114, "kmem: usage 12345kB, limit 921600kB, failcnt 0") + "\n" +
+        kline(5000, 100121, "Tasks state (memory values in pages):") + "\n" +
+        kline(5000, 100128,
+              "[  pid  ]   uid  tgid total_vm      rss pgtables_bytes swapents oom_score_adj "
+              "name") +
+        "\n" + kline(5000, 100135, task_row(812, "python3", 76800)) + "\n" +
+        kline(5000, 100200,
+              "Memory cgroup out of memory: Killed process 812 (python3) total-vm:307200kB, "
+              "anon-rss:307200kB, file-rss:0kB, shmem-rss:0kB") +
+        "\n" + kline(6000, 0, "eth0: link up, 100Mbps") + "\n";
+
+    const json section = DebugBundleCollector::filter_kernel_log(text, "dmesg");
+    REQUIRE(section["oom_reports"].size() == 1);
+    const std::string all = join(section["oom_reports"][0].get<std::vector<std::string>>());
+    CHECK(section["oom_reports"][0].size() == 12);
+    CHECK(all.rfind(kline(5000, 100000, "python3 invoked oom-killer"), 0) == 0);
+    CHECK(all.find("memory: usage 307200kB, limit 307200kB, failcnt 12") != std::string::npos);
+    CHECK(all.find(task_row(812, "python3", 76800)) != std::string::npos);
+    CHECK(all.find("Memory cgroup out of memory: Killed process 812 (python3)") !=
+          std::string::npos);
+    CHECK(all.find("link up") == std::string::npos);
+}
+
+TEST_CASE("DebugBundleCollector: kernel_log leaves out the middle of an oversized OOM report and "
+          "says so",
+          "[debug-bundle][2248]") {
+    using helix::DebugBundleCollector;
+    constexpr size_t cap = DebugBundleCollector::kKernelOomReportMaxLines;
+    std::vector<std::string> rows;
+    for (int i = 0; i < static_cast<int>(cap) + 200; ++i)
+        rows.push_back(task_row(2000 + i, "t" + std::to_string(i), 100 + i));
+    const std::string text = oom_report(7000, "kworker/u17:5", "drv_alloc+0x60/0x1a0 [some_drm]",
+                                        rows, 4086, "helix-screen");
+    REQUIRE(static_cast<size_t>(std::count(text.begin(), text.end(), '\n')) > cap);
+
+    const json section = DebugBundleCollector::filter_kernel_log(text, "dmesg");
+    REQUIRE(section["oom_reports"].size() == 1);
+    const auto report = section["oom_reports"][0].get<std::vector<std::string>>();
+
+    // The report keeps its head, one note where the rows stop, and its kill
+    // lines: the note and the two kill lines are all that may pass the cap.
+    CHECK(report.size() <= cap + 3);
+    CHECK(report.front().find("invoked oom-killer") != std::string::npos);
+    const auto is_note = [](const std::string& l) { return l.rfind("[helix] ", 0) == 0; };
+    const auto is_row = [](const std::string& l) {
+        return l.find("]  1000 ") != std::string::npos;
+    };
+    const auto note = std::find_if(report.begin(), report.end(), is_note);
+    REQUIRE(note != report.end());
+    CHECK(std::find_if(std::next(note), report.end(), is_note) == report.end());
+    const size_t kept_rows = static_cast<size_t>(std::count_if(report.begin(), note, is_row));
+    CHECK(std::count_if(std::next(note), report.end(), is_row) == 0);
+    CHECK(kept_rows < rows.size());
+    CHECK(kept_rows + leading_number(*note, std::string("[helix] ").size()) == rows.size());
+    CHECK(report.back().find("Out of memory: Killed process 4086") != std::string::npos);
+    CHECK(report[report.size() - 2].find("oom-kill:constraint=") != std::string::npos);
+}
+
+TEST_CASE("DebugBundleCollector: kernel_log keeps the newest OOM reports up to its cap",
+          "[debug-bundle][2248]") {
+    using helix::DebugBundleCollector;
+    const size_t cap = DebugBundleCollector::kKernelOomReportMaxReports;
+    std::string text;
+    for (size_t i = 0; i < cap + 2; ++i) {
+        text += oom_report(1000 + static_cast<int>(i), "kworker/u17:5",
+                           "drv_alloc+0x60/0x1a0 "
+                           "[some_drm]",
+                           {}, 4000 + static_cast<int>(i), "helix-screen");
+    }
+    // The log ends inside one more report: kept as far as it ran.
+    text +=
+        kline(9000, 0,
+              "kworker/u17:5 invoked oom-killer: gfp_mask=0x100cca(GFP_KERNEL), "
+              "order=3, oom_score_adj=0") +
+        "\n" +
+        kline(9000, 7, "CPU: 3 PID: 65 Comm: kworker/u17:5 Tainted: G           OE     6.1.63 #1") +
+        "\n" + kline(9000, 14, "Hardware name: Snapmaker U1 (DT)") + "\n";
+
+    const json section = DebugBundleCollector::filter_kernel_log(text, "dmesg");
+    const json& reports = section["oom_reports"];
+    REQUIRE(reports.size() == cap);
+    CHECK(section.value("reports_matched", 0) == cap + 3);
+    CHECK(section.value("reports_truncated", false) == true);
+    // cap + 3 reports were seen (the last cut off by the end of the log), so
+    // the oldest one kept is the fourth.
+    CHECK(reports[0][0].get<std::string>().rfind("[ 1003.", 0) == 0);
+    CHECK(reports[cap - 1].size() == 3);
+    CHECK(reports[cap - 1][2].get<std::string>().find("Hardware name: Snapmaker U1 (DT)") !=
+          std::string::npos);
+}
+
+TEST_CASE("DebugBundleCollector: kernel_log keeps the OOM report that killed helix-screen past the "
+          "cap",
+          "[debug-bundle][oom_kill]") {
+    using helix::DebugBundleCollector;
+    const size_t cap = DebugBundleCollector::kKernelOomReportMaxReports;
+    // Our kill first, then more of the burst than the cap holds.
+    std::string text =
+        oom_report(1000, "kworker/0:1", "rx_submit+0x44/0x30c", {}, 4000, "helix-screen");
+    for (size_t i = 1; i <= cap + 1; ++i) {
+        text += oom_report(1000 + static_cast<int>(i), "kworker/0:1", "rx_submit+0x44/0x30c", {},
+                           5000 + static_cast<int>(i), "python3");
+    }
+
+    const json section = DebugBundleCollector::filter_kernel_log(text, "dmesg");
+    const json& reports = section["oom_reports"];
+    REQUIRE(reports.size() == cap);
+    CHECK(reports[0][0].get<std::string>().rfind("[ 1000.", 0) == 0);
+    CHECK(reports[0].back().get<std::string>().find("(helix-screen)") != std::string::npos);
+    // The rest are the newest of the others.
+    CHECK(reports[cap - 1][0].get<std::string>().rfind("[ " + std::to_string(1000 + cap + 1) + ".",
+                                                       0) == 0);
+    CHECK(reports[1][0].get<std::string>().rfind("[ " + std::to_string(1000 + 3) + ".", 0) == 0);
+}
+
+TEST_CASE("DebugBundleCollector: kernel_log scrubs OOM report lines", "[debug-bundle][2248]") {
+    using helix::DebugBundleCollector;
+    const std::string text =
+        kline(10, 0, "python3 invoked oom-killer: gfp_mask=0xd0, order=0, oom_score_adj=0") + "\n" +
+        kline(10, 1, "Hardware name: box-aa:bb:cc:dd:ee:ff for admin@example.com") + "\n" +
+        kline(10, 2, "Out of memory: Killed process 812 (python3) total-vm:200000kB") + "\n";
+
+    const json section = DebugBundleCollector::filter_kernel_log(text, "/dev/kmsg");
+    REQUIRE(section["oom_reports"].size() == 1);
+    const std::string all = join(section["oom_reports"][0].get<std::vector<std::string>>());
+    CHECK(all.find("aa:bb:cc:dd:ee:ff") == std::string::npos);
+    CHECK(all.find("admin@example.com") == std::string::npos);
+    CHECK(all.find("Hardware name: box-") != std::string::npos);
+}
+
+TEST_CASE("DebugBundleCollector: kernel_log reads whole OOM reports from dmesg",
+          "[debug-bundle][2248]") {
+    using helix::DebugBundleCollector;
+    // A dmesg of our own on PATH, so the collector's own pipe, not just the
+    // filter, is what reads the two reports.
+    const helix::test::ScopedTempDir scratch("helix_oom_dmesg");
+    const std::string first =
+        oom_report(164525, "kworker/u17:5", "drm_atomic_commit+0x2a8/0x310 [rockchip_drm]",
+                   {task_row(4086, "helix-screen", 75031), task_row(1453, "python3", 34250)}, 4086,
+                   "helix-screen");
+    const std::string second =
+        oom_report(164563, "kworker/u17:5", "drm_atomic_commit+0x2a8/0x310 [rockchip_drm]",
+                   {task_row(1453, "python3", 34250)}, 1453, "python3");
+    const std::string ring = kline(100, 0, "usb 1-1: new high-speed USB device number 2") + "\n" +
+                             first + second + kline(999999, 0, "random: crng init done") + "\n";
+    REQUIRE(helix::text_io::write_file(scratch.file("kernel.log"), ring));
+    REQUIRE(helix::text_io::write_file(scratch.file("dmesg"),
+                                       "#!/bin/sh\ncat \"" + scratch.file("kernel.log") + "\"\n"));
+    fs::permissions(scratch.file("dmesg"), fs::perms::owner_exec, fs::perm_options::add);
+    const char* old_path = std::getenv("PATH");
+    const std::string shadowed_path = scratch.path() + ":" + (old_path ? old_path : "");
+    helix::ScopedEnv path_env("PATH", shadowed_path.c_str());
+
+    const json section = DebugBundleCollector::collect_kernel_log();
+
+    REQUIRE(section["source"] == "dmesg");
+    REQUIRE(section["oom_reports"].size() == 2);
+    const auto report = section["oom_reports"][0].get<std::vector<std::string>>();
+    const std::string all = join(report);
+    CHECK(report.size() == static_cast<size_t>(std::count(first.begin(), first.end(), '\n')));
+    CHECK(all.find(" drm_atomic_commit+0x2a8/0x310 [rockchip_drm]") != std::string::npos);
+    CHECK(all.find("Mem-Info:") != std::string::npos);
+    CHECK(all.find("usb 1-1") == std::string::npos);
+    CHECK(section["oom_reports"][1].back().get<std::string>().find(
+              "Out of memory: Killed process 1453 (python3)") != std::string::npos);
+}
+
+TEST_CASE("DebugBundleCollector: kernel_log closes an unclosed OOM report before unrelated or "
+          "segfault lines",
+          "[debug-bundle][2248]") {
+    using helix::DebugBundleCollector;
+    constexpr size_t cap = DebugBundleCollector::kKernelOomReportMaxLines;
+
+    // Timestamped log: a report with no closing line closes before a line more
+    // than kKernelOomReportMaxGapS past its opening stamp, so unrelated kernel
+    // traffic and later segfaults stay out of the report.
+    const std::string stamped =
+        kline(100, 0, "kworker/u17:5 invoked oom-killer: gfp_mask=0x100cca, order=3") + "\n" +
+        kline(100, 100000, "CPU: 0 PID: 65 Comm: kworker/u17:5 Not tainted 6.1.63") + "\n" +
+        kline(100, 200000, "Mem-Info:") + "\n" + kline(101, 0, "Node 0, zone Normal: 10*4kB (U)") +
+        "\n" + kline(120, 0, "usb 1-1: SerialNumber: SECRET-USB-999") + "\n" +
+        kline(120, 500, "audit: apparmor=\"DENIED\" name=\"/home/alice/private\"") + "\n" +
+        kline(120, 1000, "systemd-logind: New session 4 of user alice") + "\n" +
+        kline(120, 2000, "foo[101]: segfault at 0 ip 0000 sp 0000 error 4 in foo") + "\n" +
+        kline(120, 3000, "foo[102]: segfault at 0 ip 0000 sp 0000 error 4 in foo") + "\n" +
+        kline(120, 4000, "foo[103]: segfault at 0 ip 0000 sp 0000 error 4 in foo") + "\n";
+
+    const json stamped_sec = DebugBundleCollector::filter_kernel_log(stamped, "dmesg");
+    REQUIRE(stamped_sec["oom_reports"].size() == 1);
+    const auto stamped_rep = stamped_sec["oom_reports"][0].get<std::vector<std::string>>();
+    const std::string stamped_all = join(stamped_rep);
+    CHECK(stamped_rep.size() == 4);
+    CHECK(stamped_all.find("SECRET-USB-999") == std::string::npos);
+    CHECK(stamped_all.find("/home/alice") == std::string::npos);
+    CHECK(stamped_all.find("user alice") == std::string::npos);
+    CHECK(stamped_all.find("segfault") == std::string::npos);
+    // The segfaults still land in kernel_log.lines (1 start + 3 segfaults).
+    CHECK(stamped_sec["lines"].size() == 4);
+
+    // Stampless log: no timestamp gap to close on, so the report stops at the
+    // body cap; segfault lines are not closing lines and cannot pass the cap.
+    std::string unstamped = "kworker/u17:5 invoked oom-killer: gfp_mask=0x100cca, order=3\n";
+    for (size_t i = 0; i < cap + 50; ++i)
+        unstamped += "unrelated kernel noise line " + std::to_string(i) + "\n";
+    for (int i = 0; i < 20; ++i)
+        unstamped += "respawner[" + std::to_string(200 + i) + "]: segfault at 0 ip 0000 error 4\n";
+
+    const json unstamped_sec = DebugBundleCollector::filter_kernel_log(unstamped, "dmesg");
+    REQUIRE(unstamped_sec["oom_reports"].size() == 1);
+    const auto unstamped_rep = unstamped_sec["oom_reports"][0].get<std::vector<std::string>>();
+    CHECK(unstamped_rep.size() <= cap + 1);
+    CHECK(unstamped_rep.back().rfind("[helix] ", 0) == 0);
+    CHECK(join(unstamped_rep).find("segfault") == std::string::npos);
+    CHECK(unstamped_sec["lines"].size() == 21);
+
+    // A new OOM start closes the open report; unrelated late lines stay out of
+    // both reports. Also cover a second start within the gap window (closing by
+    // start line rather than timestamp gap).
+    const std::string two_reports =
+        kline(200, 0, "kworker/u17:5 invoked oom-killer: gfp_mask=0x100cca, order=3") + "\n" +
+        kline(200, 50000, "Mem-Info:") + "\n" +
+        kline(225, 0, "usb 1-2: SerialNumber: SHOULD-NOT-APPEAR") + "\n" +
+        oom_report(230, "python3", "alloc_pages+0x10/0x40", {}, 901, "python3");
+    const json two_sec = DebugBundleCollector::filter_kernel_log(two_reports, "dmesg");
+    REQUIRE(two_sec["oom_reports"].size() == 2);
+    CHECK(two_sec["oom_reports"][0].size() == 2);
+    CHECK(
+        join(two_sec["oom_reports"][0].get<std::vector<std::string>>()).find("SHOULD-NOT-APPEAR") ==
+        std::string::npos);
+    CHECK(two_sec["oom_reports"][1].back().get<std::string>().find("Killed process 901") !=
+          std::string::npos);
+
+    const std::string back_to_back =
+        kline(250, 0, "kworker/u17:5 invoked oom-killer: order=3") + "\n" +
+        kline(250, 1000, "Mem-Info:") + "\n" +
+        oom_report(251, "python3", "alloc_pages+0x10/0x40", {}, 902, "python3");
+    const json b2b_sec = DebugBundleCollector::filter_kernel_log(back_to_back, "dmesg");
+    REQUIRE(b2b_sec["oom_reports"].size() == 2);
+    CHECK(b2b_sec["oom_reports"][0].size() == 2);
+    CHECK(b2b_sec["oom_reports"][1].back().get<std::string>().find("Killed process 902") !=
+          std::string::npos);
+}
+
+TEST_CASE("DebugBundleCollector: kernel_log closes OOM reports on no-kill outcomes",
+          "[debug-bundle][2248]") {
+    using helix::DebugBundleCollector;
+
+    // Each no-kill outcome closes the report immediately (same timestamp as the
+    // start, well inside kKernelOomReportMaxGapS, so only the predicate can
+    // close it before the following unrelated line).
+    for (const char* closer : {
+             "Out of memory and no killable processes",
+             "Out of memory: Task 99 (foo) is already exiting. Skip killing the task",
+             "Out of memory: process 99 (foo) is already exiting",
+         }) {
+        const std::string log = kline(50, 0, "python3 invoked oom-killer: gfp_mask=0xd0, order=0") +
+                                "\n" + kline(50, 1000, closer) + "\n" +
+                                kline(50, 2000, "usb 1-1: unrelated line right after no-kill") +
+                                "\n";
+        const json sec = DebugBundleCollector::filter_kernel_log(log, "dmesg");
+        REQUIRE(sec["oom_reports"].size() == 1);
+        const auto rep = sec["oom_reports"][0].get<std::vector<std::string>>();
+        CHECK(rep.size() == 2);
+        CHECK(rep.back().find(closer) != std::string::npos);
+        CHECK(join(rep).find("unrelated line right after") == std::string::npos);
+    }
+}
+
+TEST_CASE("DebugBundleCollector: kernel_log keeps three closing lines past the cap",
+          "[debug-bundle][2248]") {
+    using helix::DebugBundleCollector;
+    constexpr size_t cap = DebugBundleCollector::kKernelOomReportMaxLines;
+    constexpr size_t reserve = DebugBundleCollector::kKernelOomReportTailReserve;
+
+    // Oversized report with three closing lines (oom-kill:, 4.x "Kill process
+    // ... or sacrifice child", "Killed process"): all three fit in the reserve.
+    std::string three_tail = kline(300, 0, "kworker invoked oom-killer: order=3") + "\n";
+    for (size_t i = 0; i < cap + 50; ++i)
+        three_tail +=
+            kline(300, static_cast<int>(i + 1), task_row(2000 + static_cast<int>(i), "p", 10)) +
+            "\n";
+    three_tail +=
+        kline(301, 0, "oom-kill:constraint=CONSTRAINT_NONE,task=helix-screen,pid=4086") + "\n";
+    three_tail +=
+        kline(301, 1,
+              "Out of memory: Kill process 4086 (helix-screen) score 800 or sacrifice child") +
+        "\n";
+    three_tail +=
+        kline(301, 2, "Out of memory: Killed process 4086 (helix-screen) total-vm:500000kB") + "\n";
+    const json three_sec = DebugBundleCollector::filter_kernel_log(three_tail, "dmesg");
+    REQUIRE(three_sec["oom_reports"].size() == 1);
+    const auto three_rep = three_sec["oom_reports"][0].get<std::vector<std::string>>();
+    CHECK(three_rep.size() == cap + 1 + reserve);
+    CHECK(three_rep[three_rep.size() - 3].find("oom-kill:") != std::string::npos);
+    CHECK(three_rep[three_rep.size() - 2].find("or sacrifice child") != std::string::npos);
+    CHECK(three_rep.back().find("Killed process 4086") != std::string::npos);
+}
+
+TEST_CASE("DebugBundleCollector: kernel_log caps closing lines at the tail reserve",
+          "[debug-bundle][2248]") {
+    using helix::DebugBundleCollector;
+    constexpr size_t cap = DebugBundleCollector::kKernelOomReportMaxLines;
+    constexpr size_t reserve = DebugBundleCollector::kKernelOomReportTailReserve;
+
+    // Past the body cap, repeated oom-kill: lines with no end cannot exceed
+    // kKernelOomReportTailReserve.
+    std::string flood = kline(400, 0, "kworker invoked oom-killer: order=3") + "\n";
+    for (size_t i = 0; i < cap + 20; ++i)
+        flood += kline(400, static_cast<int>(i + 1), "filler " + std::to_string(i)) + "\n";
+    for (int i = 0; i < 10; ++i)
+        flood +=
+            kline(401, i, "oom-kill:constraint=CONSTRAINT_NONE,pid=" + std::to_string(i)) + "\n";
+    const json flood_sec = DebugBundleCollector::filter_kernel_log(flood, "dmesg");
+    REQUIRE(flood_sec["oom_reports"].size() == 1);
+    const auto flood_rep = flood_sec["oom_reports"][0].get<std::vector<std::string>>();
+    const size_t tail_count = static_cast<size_t>(
+        std::count_if(flood_rep.begin(), flood_rep.end(), [](const std::string& l) {
+            return l.find("oom-kill:") != std::string::npos;
+        }));
+    CHECK(tail_count == reserve);
+    CHECK(flood_rep.size() <= cap + 2 + reserve);
+}
+
+// collect() forks systemctl/dmesg and walks /proc, so it can exceed 100 ms under load.
+TEST_CASE("DebugBundleCollector: collect() skips /proc/pagetypeinfo while print_active is set",
+          "[debug-bundle][2248][slow]") {
+    helix::BundleOptions opts;
+    opts.printer.print_active = true;
+    const json bundle = helix::DebugBundleCollector::collect(opts);
+    REQUIRE(bundle.contains("system"));
+    REQUIRE(bundle["system"].contains("pagetypeinfo"));
+    CHECK(bundle["system"]["pagetypeinfo"] == json("skipped: printing"));
+}
+
+TEST_CASE("DebugBundleCollector: a /dev/kmsg record reads as a dmesg line", "[debug-bundle]") {
+    using helix::DebugBundleCollector;
+    CHECK(helix::kernel_log::kmsg_record_to_line(
+              "3,812,5000200000,-;Out of memory: Killed process 812 (python3)\n") ==
+          "[ 5000.200000] Out of memory: Killed process 812 (python3)");
+    CHECK(helix::kernel_log::kmsg_record_to_line(" SUBSYSTEM=usb").empty());
+    CHECK(helix::kernel_log::kmsg_record_to_line("garbage without separator").empty());
+}
+
+TEST_CASE("DebugBundleCollector: collect() always carries a kernel_log section", "[debug-bundle]") {
+    const json bundle = helix::DebugBundleCollector::collect();
+    REQUIRE(bundle.contains("kernel_log"));
+    CHECK(bundle["kernel_log"].contains("source"));
+    CHECK(bundle["kernel_log"].contains("uptime_s"));
+    if (bundle["kernel_log"]["source"] == "none")
+        CHECK(bundle["kernel_log"].contains("note"));
+}
+
+// klipper_log freshness [debug-bundle]
+
+TEST_CASE("DebugBundleCollector: the running klippy.py's -l names its live log", "[debug-bundle]") {
+    using helix::DebugBundleCollector;
+    using helix::diag::ProcMatch;
+    const std::vector<ProcMatch> procs = {
+        {10, "/usr/bin/python3 /opt/moonraker/moonraker/moonraker.py -d /data/pd -l "
+             "/data/pd/logs/moonraker.log"},
+        {11, "/usr/bin/python3 /opt/klipper/klippy/klippy.py /cfg/printer.cfg -l "
+             "/live/pd/logs/klippy.log -a /tmp/klippy_uds"},
+    };
+    CHECK(DebugBundleCollector::live_klippy_log_path(procs) == "/live/pd/logs/klippy.log");
+
+    CHECK(DebugBundleCollector::live_klippy_log_path(
+              {{12, "python3 /k/klippy/klippy.py /cfg/printer.cfg --logfile=/eq/klippy.log"}}) ==
+          "/eq/klippy.log");
+    CHECK(DebugBundleCollector::live_klippy_log_path(
+              {{13, "python3 /k/klippy/klippy.py /cfg/printer.cfg -l logs/klippy.log"}})
+              .empty());
+    CHECK(DebugBundleCollector::live_klippy_log_path({{14, "python3 /k/klippy/klippy.py /c.cfg"}})
+              .empty());
+    CHECK(DebugBundleCollector::live_klippy_log_path({procs[0]}).empty());
+}
+
+TEST_CASE("DebugBundleCollector: the live Klippy log wins only when it is newer",
+          "[debug-bundle]") {
+    using helix::DebugBundleCollector;
+    const std::time_t served = 1'700'000'000;
+    const int slack = DebugBundleCollector::kLogStaleSlackS;
+    CHECK(DebugBundleCollector::prefer_live_klippy_log(served, 0));
+    CHECK(DebugBundleCollector::prefer_live_klippy_log(served + slack + 1, served));
+    CHECK_FALSE(DebugBundleCollector::prefer_live_klippy_log(served + slack, served));
+    CHECK_FALSE(DebugBundleCollector::prefer_live_klippy_log(served, served));
+    CHECK_FALSE(DebugBundleCollector::prefer_live_klippy_log(served - 86400, served));
+}
+
+TEST_CASE("DebugBundleCollector: a klippy.log tail's newest wall-clock stamp is found",
+          "[debug-bundle]") {
+    using helix::DebugBundleCollector;
+    const std::string log = "Start printer at Mon Aug 17 17:46:01 2026 (1.0 2.0)\n"
+                            "Stats 10.0: gcodein=0\n"
+                            "=============== Log rollover at Tue Aug  4 01:02:03 2026 "
+                            "===============\n"
+                            "18:12:04.073:Stats 1828.9: gcodein=0\n";
+    CHECK(DebugBundleCollector::last_klippy_log_stamp(log) == "2026-08-04 01:02:03");
+    CHECK(DebugBundleCollector::last_klippy_log_stamp("2026-09-01T10:11:12 boot\nStats 1.0\n") ==
+          "2026-09-01 10:11:12");
+    CHECK(DebugBundleCollector::last_klippy_log_stamp("Stats 1.0: x\n18:00:00.000:Stats 2\n")
+              .empty());
+}
+
+TEST_CASE("DebugBundleCollector: Klippy's latest connection comes from moonraker.log or the "
+          "journal",
+          "[debug-bundle]") {
+    using helix::DebugBundleCollector;
+    const std::string mr_log =
+        "2026-11-14 14:00:00,100 [klippy_connection.py:_do_connect()] - Klippy Connection "
+        "Established\n"
+        "2026-11-14 14:06:52,759 [klippy_connection.py:_on_connection_closed()] - Klippy "
+        "Connection Removed\n"
+        "2026-11-14 14:07:00,193 [klippy_connection.py:_do_connect()] - Klippy Connection "
+        "Established\n"
+        "2026-11-14 14:08:00,000 [server.py:x()] - unrelated\n";
+    constexpr std::time_t kConnectedUtc = 1794665220; // 2026-11-14 14:07:00 UTC
+    std::string from;
+    CHECK(DebugBundleCollector::last_klippy_connection(mr_log, {}, "UTC0", &from) == kConnectedUtc);
+    CHECK(from == "moonraker.log");
+
+    // A remote printer's stamps are in a zone we do not know.
+    CHECK(DebugBundleCollector::last_klippy_connection(mr_log, {}, nullptr, &from) == 0);
+    CHECK(from.empty());
+
+    helix::JournalEntry ready;
+    ready.kind = helix::journal_kind::kReady;
+    ready.time = static_cast<double>(kConnectedUtc + 3600);
+    helix::JournalEntry shutdown;
+    shutdown.kind = helix::journal_kind::kShutdown;
+    shutdown.time = static_cast<double>(kConnectedUtc + 7200);
+    CHECK(DebugBundleCollector::last_klippy_connection(mr_log, {ready, shutdown}, "UTC0", &from) ==
+          kConnectedUtc + 3600);
+    CHECK(from == "event_journal");
+}
+
+namespace {
+std::string tzif_fixture_path(const char* name) {
+    std::string dir = __FILE__;
+    const auto pos = dir.rfind("/tests/unit/");
+    dir = pos != std::string::npos ? dir.substr(0, pos) + "/tests/fixtures/tzif/"
+                                   : "tests/fixtures/tzif/";
+    return dir + name;
+}
+} // namespace
+
+TEST_CASE("DebugBundleCollector: moonraker.log is read in the host's zone while the screen "
+          "shows the user's",
+          "[debug-bundle][log-zone]") {
+    // 4DVFM577: a UTC host (Moonraker, Klippy and the launcher all log UTC)
+    // whose screen shows New York time. Read in the screen's zone, Klippy's
+    // connection lands five hours late, after the bundle, and calls the
+    // running klippy.log stale.
+    using helix::DebugBundleCollector;
+    struct Restore {
+        ~Restore() {
+            ::tzset();
+            helix::timezone_env::reset_probe_state();
+        }
+    } restore;
+    helix::ScopedEnv tz("TZ", nullptr);
+    helix::timezone_env::reset_probe_state();
+    helix::timezone_env::apply("America/New_York"); // the zone the user picked
+
+    const std::string mr_log =
+        "2026-12-12 21:46:15,100 [klippy_connection.py:_do_connect()] - Klippy Connection "
+        "Established\n";
+    constexpr std::time_t kConnectedUtc = 1797111975; // 2026-12-12 21:46:15 UTC
+    constexpr std::time_t kBundleAt = kConnectedUtc + 263;
+    const std::string utc_host = tzif_fixture_path("utc.tzif");
+    const std::string ny_host = tzif_fixture_path("new_york.tzif");
+    std::string from;
+
+    const std::time_t connected = DebugBundleCollector::klippy_connected_for_bundle(
+        mr_log, {}, /*moonraker_same_host=*/true, kBundleAt, &from, utc_host.c_str());
+    CHECK(connected == kConnectedUtc);
+    CHECK(from == "moonraker.log");
+    const DebugBundleCollector::LogOrigin live{"moonraker", "", kConnectedUtc + 268};
+    CHECK(DebugBundleCollector::assess_klipper_log(live, "2026-12-12 21:46:15", connected,
+                                                   from)["stale"] == false);
+
+    // A host that really is in New York stamps the same wall time five hours on.
+    CHECK(DebugBundleCollector::klippy_connected_for_bundle(
+              mr_log, {}, true, kConnectedUtc + 6 * 3600, &from, ny_host.c_str()) ==
+          kConnectedUtc + 5 * 3600);
+
+    // A connection after the bundle's own time cannot have happened: it is
+    // discarded, never shown as a stale log.
+    CHECK(DebugBundleCollector::klippy_connected_for_bundle(mr_log, {}, true, kBundleAt, &from,
+                                                            ny_host.c_str()) == 0);
+    CHECK(from.empty());
+
+    // A remote Moonraker's zone is unknown.
+    CHECK(DebugBundleCollector::klippy_connected_for_bundle(mr_log, {}, false, kBundleAt, &from,
+                                                            utc_host.c_str()) == 0);
+}
+
+TEST_CASE("DebugBundleCollector: a klippy.log written before Klippy's connection is stale",
+          "[debug-bundle]") {
+    using helix::DebugBundleCollector;
+    const std::time_t connected = 1'763'000'000;
+    const DebugBundleCollector::LogOrigin old_copy{"moonraker", "", connected - 90 * 86400};
+    const json stale = DebugBundleCollector::assess_klipper_log(old_copy, "2026-08-17 17:46:01",
+                                                                connected, "moonraker.log");
+    CHECK(stale["stale"] == true);
+    CHECK(stale["source"] == "moonraker");
+    CHECK(stale["last_stamp"] == "2026-08-17 17:46:01");
+    CHECK(stale["klippy_connected_from"] == "moonraker.log");
+    const std::string banner = DebugBundleCollector::stale_klipper_log_banner(stale);
+    CHECK(banner.find("STALE") != std::string::npos);
+    CHECK(banner.find(stale["klippy_connected_at"].get<std::string>()) != std::string::npos);
+
+    const DebugBundleCollector::LogOrigin live{"local", "/live/logs/klippy.log", connected + 5};
+    const json fresh = DebugBundleCollector::assess_klipper_log(live, "", connected, "x");
+    CHECK(fresh["stale"] == false);
+    CHECK(fresh["path"] == "/live/logs/klippy.log");
+    CHECK(fresh["last_stamp"].is_null());
+    CHECK(DebugBundleCollector::stale_klipper_log_banner(fresh).empty());
+
+    const json within_slack = DebugBundleCollector::assess_klipper_log(
+        {"moonraker", "", connected - DebugBundleCollector::kLogStaleSlackS}, "", connected, "x");
+    CHECK(within_slack["stale"] == false);
+
+    const json unknown =
+        DebugBundleCollector::assess_klipper_log({"moonraker", "", 0}, "", connected, "x");
+    CHECK(unknown["stale"].is_null());
+    CHECK(DebugBundleCollector::stale_klipper_log_banner(unknown).empty());
+    const json no_connection = DebugBundleCollector::assess_klipper_log(old_copy, "", 0, "");
+    CHECK(no_connection["stale"].is_null());
+    CHECK(no_connection["klippy_connected_at"].is_null());
+}
+
+TEST_CASE("DebugBundleCollector: klipper_log_meta scrubs the log path", "[debug-bundle]") {
+    using helix::DebugBundleCollector;
+    const json meta = DebugBundleCollector::assess_klipper_log(
+        {"local", "/home/someone@example.com/logs/klippy.log", 100}, "", 0, "");
+    CHECK(meta["path"].get<std::string>().find("someone@example.com") == std::string::npos);
+}
+
+// launcher_log [debug-bundle]
+
+TEST_CASE("DebugBundleCollector: launcher_log tails the freshest launcher log, capped and "
+          "scrubbed",
+          "[debug-bundle]") {
+    using helix::DebugBundleCollector;
+    DebugBundleTestFixture fx;
+    std::string live;
+    for (int i = 0; i < 400; ++i)
+        live += "[2026-11-14 14:0" + std::to_string(i % 10) + ":00] [helix-launcher] run " +
+                std::to_string(i) + "\n";
+    live += "[2026-11-14 14:09:59] [helix-launcher] helix-screen exited with code 139 for "
+            "admin@example.com on 8.8.4.4\n";
+    fx.write_file("launcher.log", live);
+    fx.write_file("old_launcher.log", "[2026-08-01 00:00:00] [helix-launcher] ancient\n");
+    const std::string fresh = (fx.temp_dir_ / "launcher.log").string();
+    const std::string stale = (fx.temp_dir_ / "old_launcher.log").string();
+    const auto old_time = fs::file_time_type::clock::now() - std::chrono::hours(24 * 90);
+    fs::last_write_time(stale, old_time);
+
+    const std::string out = DebugBundleCollector::collect_launcher_log(
+        {stale, fresh, (fx.temp_dir_ / "missing.log").string()});
+    REQUIRE_FALSE(out.empty());
+    CHECK(out.rfind("[read from local disk: " + fresh, 0) == 0);
+    CHECK(out.find("ancient") == std::string::npos);
+    CHECK(out.find("exited with code 139") != std::string::npos);
+    CHECK(out.find("admin@example.com") == std::string::npos);
+    CHECK(out.find("8.8.4.4") == std::string::npos);
+    // Header line plus the capped tail.
+    CHECK(std::count(out.begin(), out.end(), '\n') == DebugBundleCollector::kLauncherLogMaxLines);
+    CHECK(out.find("run 100\n") == std::string::npos);
+    CHECK(out.find("run 399\n") != std::string::npos);
+
+    std::string wide;
+    for (int i = 0; i < 200; ++i)
+        wide += std::string(1000, 'w') + " line " + std::to_string(i) + "\n";
+    fx.write_file("wide.log", wide);
+    const std::string wide_out =
+        DebugBundleCollector::collect_launcher_log({(fx.temp_dir_ / "wide.log").string()});
+    CHECK(wide_out.size() <= DebugBundleCollector::kLauncherLogMaxBytes + 512);
+
+    CHECK(
+        DebugBundleCollector::collect_launcher_log({(fx.temp_dir_ / "none.log").string()}).empty());
+}
+
+TEST_CASE("DebugBundleCollector: launcher log paths put the running install first",
+          "[debug-bundle]") {
+    const auto paths = helix::logs::launcher_log_paths("/custom/helixscreen");
+    REQUIRE(paths.size() >= 3);
+    CHECK(paths[0] == "/var/log/helixscreen/launcher.log");
+    CHECK(paths[1] == "/custom/helixscreen/logs/launcher.log");
+    CHECK(paths[2] == "/custom/.helixscreen/logs/launcher.log");
+    CHECK(std::find(paths.begin(), paths.end(), "/userdata/helixscreen/logs/launcher.log") !=
+          paths.end());
+    CHECK(std::count(paths.begin(), paths.end(), "/opt/helixscreen/logs/launcher.log") == 1);
+    const auto defaults = helix::logs::launcher_log_paths("");
+    CHECK(std::find(defaults.begin(), defaults.end(), "/logs/launcher.log") == defaults.end());
 }

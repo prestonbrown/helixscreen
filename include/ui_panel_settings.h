@@ -11,6 +11,7 @@
 #include "subject_managed_panel.h" // For SubjectManager
 #include "wifi_ui_utils.h"
 
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -18,6 +19,9 @@
 class ChangeHostModal;
 class EthernetManager; // NAMESPACE_OK: matches its own definition (ethernet_manager.h), global by
                        // design
+namespace helix {
+class WiFiManager;
+} // namespace helix
 
 /**
  * @file ui_panel_settings.h
@@ -53,7 +57,7 @@ class SettingsPanel : public PanelBase {
     ~SettingsPanel() override;
 
     //
-    // === PanelBase Implementation ===
+    // PanelBase Implementation
     //
 
     /**
@@ -90,6 +94,10 @@ class SettingsPanel : public PanelBase {
      * one-liner into that row's settings_status_* subject.
      */
     void on_activate() override;
+    /// A list of rows: deactivating it sends and cancels nothing.
+    [[nodiscard]] bool rebuild_safe() const override {
+        return true;
+    }
     void refresh_status_lines();
 
     const char* get_name() const override {
@@ -104,11 +112,22 @@ class SettingsPanel : public PanelBase {
         return parent_screen_;
     }
 
-    friend class SettingsPanelTestAccess;
+    /// Builds the EthernetManager the root's link probe reads. The default
+    /// builds an EthernetManager, which picks the platform's backend.
+    using EthernetManagerFactory = std::function<std::unique_ptr<EthernetManager>()>;
+
+    /// Where the root's EthernetManager comes from. A manager the root already
+    /// holds is dropped, so its next refresh builds one through @p factory.
+    /// Returns the factory that was in effect, for a caller that restores it.
+    EthernetManagerFactory set_ethernet_manager_factory(EthernetManagerFactory factory);
+
+    /// The WiFiManager the root's link probe reads. Null, the default, means
+    /// the global one (get_wifi_manager()).
+    void set_wifi_manager(std::shared_ptr<helix::WiFiManager> wifi_manager);
 
   private:
     //
-    // === Widget References ===
+    // Widget References
     //
 
     // Restart prompt dialog
@@ -119,7 +138,7 @@ class SettingsPanel : public PanelBase {
     // its subjects under fixed XML names, so a second owner here would fight it.
 
     //
-    // === Reactive Subjects ===
+    // Reactive Subjects
     //
 
     /// RAII manager for automatic subject cleanup
@@ -136,8 +155,12 @@ class SettingsPanel : public PanelBase {
     // neutral "updates aren't available" notice, mutually exclusive with the
     // firmware-managed notice above.
     helix::Subject updates_unavailable_subject_{};
+    // 1 where Install overnight is offered: helix::update::auto_rollback_supported()
+    // on an install that can update itself. Picks which Automatic Updates row shows.
+    helix::Subject auto_update_overnight_subject_{};
     // 1 once a plugin host exists: unhides the Plugins row (settings_panel.xml)
     helix::Subject plugins_available_subject_{};
+    helix::Subject firmware_update_subject_{};
 
     // Live status line shown under each stateful root row (settings_panel.xml),
     // refreshed by refresh_status_lines().
@@ -148,6 +171,7 @@ class SettingsPanel : public PanelBase {
     helix::Subject settings_status_connection_subject_{};
     helix::Subject settings_status_language_time_subject_{};
     helix::Subject settings_status_updates_subject_{};
+    helix::Subject settings_status_firmware_update_subject_{};
     char settings_status_display_buf_[64];
     char settings_status_appearance_buf_[64];
     char settings_status_sound_buf_[64];
@@ -155,6 +179,7 @@ class SettingsPanel : public PanelBase {
     char settings_status_connection_buf_[64];
     char settings_status_language_time_buf_[64];
     char settings_status_updates_buf_[64];
+    char settings_status_firmware_update_buf_[160] = {};
 
     // Ethernet's status probe blocks (sysfs scans, or a netd Unix-socket
     // round-trip on daemon-managed firmwares), so refresh_status_lines() never
@@ -163,6 +188,9 @@ class SettingsPanel : public PanelBase {
     // that outlives this panel's subjects (e.g. across a deinit_subjects() /
     // init_subjects() cycle) is safely dropped instead of writing stale data.
     std::unique_ptr<EthernetManager> ethernet_manager_;
+    EthernetManagerFactory ethernet_manager_factory_;
+    // Null means the global manager.
+    std::shared_ptr<helix::WiFiManager> wifi_manager_;
     helix::AsyncLifetimeGuard lifetime_;
     // Last resolved link states, so the provisional (pre-probe) status on a
     // later refresh reads "Ethernet" or the Wi-Fi network instead of guessing

@@ -3,17 +3,14 @@
 
 #include "print_file_data.h"
 
-#include "ui_format_utils.h"
-
+#include "display_format.h"
 #include "moonraker_types.h"
 #include "usb_backend.h"
 
-using helix::ui::format_filament_weight;
-using helix::ui::format_file_size;
+using helix::display_format::format_filament_weight;
+using helix::display_format::format_file_size;
 
-// ============================================================================
 // FACTORY METHODS
-// ============================================================================
 
 PrintFileData PrintFileData::from_moonraker_file(const FileInfo& file,
                                                  const std::string& default_thumbnail) {
@@ -33,7 +30,6 @@ PrintFileData PrintFileData::from_moonraker_file(const FileInfo& file,
     data.filament_str = format_filament_weight(data.filament_grams);
 
     // Metadata fields not available until fetch - use consistent placeholder
-    data.layer_count_str = "";
     data.print_height_str = "";
     data.original_thumbnail_url = "";
 
@@ -62,7 +58,6 @@ PrintFileData PrintFileData::from_usb_file(const UsbGcodeFile& file,
     // USB files show "--" for metadata we can't get from Moonraker
     data.print_time_str = "--";
     data.filament_str = "--";
-    data.layer_count_str = "--";
     data.print_height_str = "--";
     data.original_thumbnail_url = "";
 
@@ -94,7 +89,7 @@ namespace helix {
 void format_unfetched_print_times(std::vector<PrintFileData>& files) {
     for (auto& file : files) {
         if (!file.is_dir && !file.metadata_fetched && file.print_time_str.empty()) {
-            file.print_time_str = helix::ui::format_print_time(file.print_time_minutes);
+            file.print_time_str = helix::display_format::format_print_time(file.print_time_minutes);
         }
     }
 }

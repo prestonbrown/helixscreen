@@ -37,17 +37,22 @@ itself from its own `cartographer` object. The base K2
 entry is the preset's `preset_default`, so a K2 preset install that identifies no K2 machine
 persists "Creality K2". Its image is a copy of the K2 Plus photo until one of the base model exists.
 
-Jacobean's K2 Plus firmware ([Jacob10383/k2-plus-custom-firmware](https://github.com/Jacob10383/k2-plus-custom-firmware))
-replaces Creality's firmware with a Linux image running Jacob10383's Kalico fork and its own CFS,
-motor, probe and power-loss modules. Its shipped configs (`config/k2` in
-[Jacob10383/kalico](https://github.com/Jacob10383/kalico)) carry a `_START_PRINT_VARS` of their
-own and no `product_param`, so without an entry of its own it ties the two k2-improvements entries.
-`Creality K2 Plus (Jacobean firmware)` is a variant of the K2 Plus keyed on its
-`extended_zone_transform` object, which every other K2 entry excludes. It has no preset (its fans,
+Jacobean's K2 firmware ([Jacob10383/k2-plus-custom-firmware](https://github.com/Jacob10383/k2-plus-custom-firmware))
+replaces Creality's firmware on a K2 Plus or K2 Pro with a Linux image running Jacob10383's Kalico
+fork and its own CFS, motor, probe and power-loss modules. Its shipped configs (`config/k2` and
+`config/k2-pro` in [Jacob10383/kalico](https://github.com/Jacob10383/kalico)) carry a
+`_START_PRINT_VARS` of their own and no `product_param`, so without an entry of its own it ties the
+two k2-improvements entries. `Creality K2 Plus (Jacobean firmware)` and
+`Creality K2 Pro (Jacobean firmware)` are variants of the K2 Plus and K2 Pro keyed on its
+`extended_zone_transform` object, which every other K2 entry excludes. With no declared bed to
+read, their separator windows measure stepper travel instead: about 357mm on the K2 Plus config,
+about 307mm on the K2 Pro's (#2148). Each has no preset (its fans,
 sensors and CFS macros differ from the `k2` preset's), no `probe_type` (Cartographer or its own
 `prtouch`, never `prtouch_v3`), and its own `k2_jacobean` print-start profile written from its
-START_PRINT's STATUS_MSG text. Its detection fixtures are the live configs of two real units
-(`creality_k2_plus_jacobean*.json`, #2087).
+START_PRINT's STATUS_MSG text. Its `on_error_gcode` turns the heaters off itself when a print
+errors, so the entry's `firmware_owns_error_heaters` stops the app's own `TURN_OFF_HEATERS`
+(`src/print/print_completion_alert.cpp#should_turn_heaters_off`). Its detection fixtures are the
+live configs of two real units (`creality_k2_plus_jacobean*.json`, #2087).
 
 ## Hardware (Confirmed on K2 Plus — 2026-03-23)
 
@@ -63,7 +68,7 @@ START_PRINT's STATUS_MSG text. Its detection fixtures are the live configs of tw
 | Storage | 27.5 GB on `/mnt/UDISK` |
 | OS | OpenWrt 21.02-SNAPSHOT (Tina Linux), Linux 5.4.61 armv7l |
 | Device libc | glibc 2.29 (`ld-linux-armhf.so.3`), libstdc++ 6.0.25. We ship a fully static musl binary, so it does not matter |
-| Init System | procd (OpenWrt-style, NOT systemd) |
+| Init System | procd (OpenWrt-style, NOT systemd) on stock firmware; Jacobean's image runs systemd |
 | MCU | GD32F303RET6 on `/dev/ttyS2` @ 230400 baud |
 | Nozzle MCU | GD32F303CBT6 on `/dev/ttyS3` @ 230400 baud |
 | Moonraker | Port 7125 (direct), port 4408 (nginx proxy) |
@@ -183,16 +188,26 @@ Deploy directory: `/mnt/UDISK/helixscreen` (override with `K2_DEPLOY_DIR`). SSH 
 
 **Note**: The K2 uses BusyBox (OpenWrt), so deployment uses tar/ssh transfer instead of rsync.
 
+### Stock firmware and Jacobean's systemd image
+
+The same `deploy-k2`, `deploy-k2-fg` and `deploy-k2-bin` targets work on both K2 firmwares. Stock Creality firmware is OpenWrt with procd and SysV init scripts; Jacobean's K2 image boots with systemd and runs HelixScreen from its own `helixscreen.service`. The targets tell them apart on the device with `K2_SYSTEMD_TEST` (`mk/cross.mk#K2_SYSTEMD_TEST`): systemd is running (`/run/systemd/system` exists) and `systemctl cat helixscreen` finds a unit.
+
+- **Stopping the app** goes through the shared `deploy-stop-app` step (`scripts/deploy-stop-app-remote.sh`), the one every other deploy target uses. A systemd unit is stopped through `systemctl` and confirmed inactive before anything is killed. The unit has `Restart=always`, so killing its process would only make systemd respawn it from a half-copied install. If the unit cannot be stopped, the deploy stops there with instructions, before any file is synced. Unit-less instances (a launcher started by hand, the procd-started app on stock firmware) are then killed by name.
+- **Init scripts** (`S99helixscreen`, the procd shim and the web-server carve-out) install only where systemd does not run HelixScreen. On Jacobean's image the deploy says "systemd starts HelixScreen here: leaving its unit as it is" and leaves the unit alone.
+- **Starting the app** (`k2-start`) runs `systemctl start helixscreen` where there is a unit, and the installed launcher (`<deploy dir>/bin/helix-launcher.sh`) in the background otherwise. `deploy-k2-fg` always runs the launcher in the foreground with `--debug` after stopping the app.
+- **The installer** recognizes the image by its `/etc/.k2_custom` marker (`scripts/lib/installer/common.sh#image_ships_helixscreen_units`) and installs the payload only. The image keeps its own `helixscreen.service` and update watcher. Its root is an overlay, so a unit written to `/etc/systemd/system` would shadow the image's copy until the next reflash. No platform hooks are deployed, and an earlier install's `<install dir>/platform/hooks.sh` and recorded hook key are removed. `hooks-k2.sh` is written for stock firmware: it waits for Moonraker and restarts wpa_supplicant against the stock config path. The stock camera switch to ustreamer and the K2 recovery helper are skipped too: the image runs its own cameras, and Klipper under systemd, which Moonraker's service restart covers (#2257).
+- **Hooks on deploy** come from the same rule: `deploy-k2` asks the device through `scripts/device-profile.sh` (`K2_HOOK_KEY`), so the image gets none and stock firmware gets `hooks-k2.sh`.
+
 ### What Happens on Deploy
 
-1. Stops any running HelixScreen processes
+1. Stops any running HelixScreen through `deploy-stop-app`: the systemd unit on Jacobean's image, the processes by name on stock firmware
 2. Deploys platform hooks (`assets/config/platform/hooks-k2.sh` → /mnt/UDISK/helixscreen/platform/hooks.sh)
 3. Transfers binaries, assets, XML layouts, and config
-4. Installs the init script at `/etc/init.d/S99helixscreen` plus a procd shim at `/etc/init.d/helixscreen` (`config/helixscreen-k2-procd-shim.sh`), which owns the `/etc/rc.d/S99helixscreen` / `K01helixscreen` boot links
-5. Installs the web-server carve-out at `/etc/init.d/helix-k2-webserver` (`config/k2-webserver.init`, a USE_PROCD starter). Once its instance is registered, procd's respawn keeps `web-server` alive; the hook's restore registers it at every HelixScreen start — the stock app's `stop` runs killall -9 over the stock set and takes any `web-server` down (ours included), while `disable` only removes the app's rc.d links. The carve-out's own rc.d boot entry is belt-and-braces. It serves the LAN web interface: ports 80/443 redirect to Fluidd on :4408, 9999 is the local status websocket (prestonbrown/helixscreen#1617)
+4. On stock firmware only, installs the init script at `/etc/init.d/S99helixscreen` plus a procd shim at `/etc/init.d/helixscreen` (`config/helixscreen-k2-procd-shim.sh`), which owns the `/etc/rc.d/S99helixscreen` / `K01helixscreen` boot links
+5. On stock firmware only, installs the web-server carve-out at `/etc/init.d/helix-k2-webserver` (`config/k2-webserver.init`, a USE_PROCD starter). Once its instance is registered, procd's respawn keeps `web-server` alive; the hook's restore registers it at every HelixScreen start, because the stock app's `stop` runs killall -9 over the stock set and takes any `web-server` down (ours included), while `disable` only removes the app's rc.d links. The carve-out's own rc.d boot entry is belt-and-braces. It serves the LAN web interface: ports 80/443 redirect to Fluidd on :4408, 9999 is the local status websocket (prestonbrown/helixscreen#1617)
 6. Platform hooks stop the stock Creality UI (`display-server`, `Monitor`, etc.) via procd
 7. Platform hooks start `wpa_supplicant` to replace the stock `wifi-server`
-8. Starts HelixScreen on the framebuffer
+8. Starts HelixScreen on the framebuffer: through `systemctl start helixscreen` on Jacobean's image, through the launcher on stock firmware
 
 ### Reverting to Stock UI
 
@@ -258,6 +273,49 @@ frame is on the K1 page
 ([CREALITY_K1_SUPPORT.md § "The local CFS daemon on port 9999"](CREALITY_K1_SUPPORT.md#the-local-cfs-daemon-on-port-9999-reported-not-verified-by-us),
 [#2048](https://github.com/prestonbrown/helixscreen/issues/2048)). Whether the K2's `web-server`
 on 9999 accepts the same frame is unchecked.
+
+## Rear service zone on Jacobean's firmware
+
+The nozzle brush and waste bin sit behind the bed, past Y 352 on the K2 Plus. Jacobean's
+`extended_zone_transform` lets a move past `standard_y_max` (352) only with X inside
+`safe_x_min`..`safe_x_max`, and it widens `toolhead.axis_maximum` Y to `extended_y_max` (380)
+for any move that enters or leaves the zone. The 380 stays until the next move made entirely
+inside the print area, so after a brush trip `axis_maximum` overstates where whole-bed motion
+may go. Its status publishes `standard_y_max`, and `helix::motion_envelope`
+(`include/motion_envelope.h`) subscribes it and caps Y in
+`PrinterMotionState::get_axis_bounds()` and `get_gcode_axis_bounds()`. Belt settle laps, PA and
+Z-offset placement, motion panel limits and the motor ripple sweep plan against the capped
+envelope. The CFS chute calibration, whose chute and cutter sit in the zone, reads
+`get_kinematic_axis_bounds()` instead. A head parked in the zone still jogs back toward the
+bed by the tapped step (`include/jog_coalescer.h#range_reaching`).
+
+## Firmware calibration routines
+
+Advanced > Calibration shows a tile for each calibration the firmware runs itself, and every
+one runs on the routine screen (`docs/devel/CALIBRATION.md` § "Firmware Routines").
+`src/printer/calibration_routines.cpp` owns which firmwares offer which routine and what each
+sends.
+
+| Firmware | Routine | Needs | Sends |
+|----------|---------|-------|-------|
+| Kalico port (`printer.info` app `Kalico`) | Motor calibration | `motor_control` | `MOTOR_CALIBRATE AXIS=X` (Y; Z and Z1 with `stepper_z1`), the hands-on prompt, the same again |
+| | Extruder motor calibration | `motor_control` | `MOTOR_CALIBRATE AXIS=E STAGE=encoder`, a power cycle, `STAGE=offset` |
+| | Belt tension | a `belt_mdl` object and the `BELT_TENSION` macro | `BELT_TENSION`, or `AXES=X` / `AXES=Y` for one belt |
+| | Cutter position | `motor_control` and `box` | `CALIBRATE_CUT_POS` |
+| | Probe scan calibration | `prtouch` and `cartographer` (mixed probe mode) | `G28`, `PRTOUCH_SCAN_CALIBRATE` |
+| Stock K2 | none yet: its commands are unconfirmed on hardware | | |
+
+The sequences follow the port's [calibration guide](https://jacob10383.github.io/k2-plus-custom-firmware/calibration/).
+
+The Kalico commands come from the port's own source
+([`Jacob10383/k2-plus-custom-firmware`](https://github.com/Jacob10383/k2-plus-custom-firmware)):
+[belt_mdl.py](https://github.com/Jacob10383/k2-plus-custom-firmware/blob/main/extras/belt_mdl.py) registers `BELT_TENSION_SET AXIS=X|Y`, which runs `G28 X Y`, settles
+the belt around the bed centre, adjusts it and releases the motors; the port's
+`macros.cfg` (in its rootfs image, not the repo) `BELT_TENSION` calls it at 140 for each axis in `AXES` (default `XY`).
+[motor_control.py](https://github.com/Jacob10383/k2-plus-custom-firmware/blob/main/extras/motor_control.py)'s `CALIBRATE_CUT_POS` runs `HOME_IF_NEEDED AXIS=XY`, refuses with
+filament loaded, and stores `cut_pos_x` under `[box]`. Neither needs HelixScreen to home
+first. The CFS device section's own cutter and belt buttons are separate
+(`FILAMENT_BACKEND_CFS.md` § "Calibration section").
 
 ## Z-offset calibration
 

@@ -159,9 +159,7 @@ constexpr size_t kGenerousLimit = 64 * 1024 * 1024;
 
 } // namespace
 
-// ============================================================================
 // Cost — the actual subject of defect 2
-// ============================================================================
 
 TEST_CASE("Cold start walks the cache directory exactly once", "[assets][cache][thumbnail][1207]") {
     ScopedCacheDir scoped("cold_start");
@@ -237,9 +235,7 @@ TEST_CASE("Steady-state eviction checks do not re-walk the cache directory",
     REQUIRE(cache.get_cache_size() == true_dir_size(dir));
 }
 
-// ============================================================================
 // Drift — files appearing behind the cache's back
-// ============================================================================
 
 TEST_CASE("A .bin written by ThumbnailProcessor is accounted for without a rescan",
           "[assets][cache][thumbnail][1207]") {
@@ -311,9 +307,7 @@ TEST_CASE("Eviction honours the limit when pre-scaled .bin files dominate the ca
     REQUIRE(true_dir_size(dir) <= limit);
 }
 
-// ============================================================================
 // Drift — files vanishing behind the cache's back
-// ============================================================================
 
 TEST_CASE("An external delete never makes the cache under-report",
           "[assets][cache][thumbnail][1207]") {
@@ -406,9 +400,7 @@ TEST_CASE("A writer with no hook at all still converges within the reconcile bou
     REQUIRE(cache.get_cache_size() == kFileBytes * kSeedCount + 64 * 1024);
 }
 
-// ============================================================================
 // Recency — a hit counts as use
-// ============================================================================
 
 namespace {
 

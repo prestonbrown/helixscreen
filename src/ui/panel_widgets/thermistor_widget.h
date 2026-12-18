@@ -37,9 +37,6 @@ class ThermistorWidget : public TiledPanelWidget {
     void attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) override;
     void detach() override;
     std::string get_component_name() const override;
-    const char* id() const override {
-        return instance_id_.c_str();
-    }
     bool has_edit_configure() const override {
         return true;
     }
@@ -51,7 +48,6 @@ class ThermistorWidget : public TiledPanelWidget {
     /// Select a sensor by klipper_name, update display, save config
     void select_sensor(const std::string& klipper_name);
 
-    /// Select icon for this widget instance
     void select_icon(const std::string& name);
 
     /// Replace the unit text after this tile's readings, or restore the default
@@ -168,12 +164,6 @@ class ThermistorWidget : public TiledPanelWidget {
         ThermistorWidget& owner_;
     };
 
-    std::string instance_id_;
-
-    /// Built with the widget so its subjects exist before the manager parses
-
-    /// this tile's component.
-
     std::string icon_name_;                    // Custom icon, empty = "thermometer" default
     std::optional<std::string> unit_override_; ///< nullopt = the default unit
 
@@ -221,13 +211,13 @@ class ThermistorWidget : public TiledPanelWidget {
     ObserverGuard version_observer_;
     ObserverGuard temp_unit_observer_;
 
-    // MUST stay declared LAST: reverse-declaration destruction makes this the
-    // first member torn down, invalidating every captured token before any
-    // observer (temp_observer_, carousel_observers_, version_observer_)
+    // MUST stay declared after every observer: reverse-declaration destruction
+    // tears it down before any of them, invalidating every captured token
+    // before an observer (temp_observer_, carousel_observers_, version_observer_)
     // destructs. Without this, queued observer callbacks captured via
     // tok.defer() see token.expired() == false after the observers are
-    // already gone and dereference a half-destroyed widget. See temp_stack_widget.h
-    // (commit 45abc8c2a, bundle AX3CKAKB).
+    // already gone and dereference a half-destroyed widget. See
+    // temp_stack_widget.h.
     helix::AsyncLifetimeGuard lifetime_;
 
     bool binding_in_progress_ = false; // reentrancy guard for bind_carousel_sensors

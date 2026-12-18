@@ -173,25 +173,20 @@ TEST_CASE("AmsBackendMock hardware bypass sensor", "[ams][mock][bypass][sensor]"
 
 TEST_CASE("AmsBackendMock refuses bypass with filament loaded where the hardware does",
           "[ams][mock][bypass]") {
-    // Happy Hare and AFC do not chain an unload in front of bypass, so they
-    // refuse it themselves while the toolhead holds filament.
-    for (const bool afc : {false, true}) {
-        helix::AmsBackendMock backend(4);
-        backend.set_operation_delay(0);
-        if (afc) {
-            backend.set_afc_mode(true);
-        }
-        REQUIRE(backend.start());
-        REQUIRE(backend.get_system_info().filament_loaded);
-        REQUIRE_FALSE(backend.allows_implicit_chaining());
+    // Happy Hare does not chain an unload in front of bypass, so it refuses it
+    // itself while the toolhead holds filament.
+    helix::AmsBackendMock backend(4);
+    backend.set_operation_delay(0);
+    REQUIRE(backend.start());
+    REQUIRE(backend.get_system_info().filament_loaded);
+    REQUIRE_FALSE(backend.allows_implicit_chaining());
 
-        const auto refused = backend.enable_bypass();
-        CHECK(refused.result == helix::AmsResult::WRONG_STATE);
-        CHECK_FALSE(backend.is_bypass_active());
+    const auto refused = backend.enable_bypass();
+    CHECK(refused.result == helix::AmsResult::WRONG_STATE);
+    CHECK_FALSE(backend.is_bypass_active());
 
-        REQUIRE(helix::test::unload_for_bypass(backend));
-        CHECK(backend.enable_bypass().success());
-        CHECK(backend.is_bypass_active());
-        backend.stop();
-    }
+    REQUIRE(helix::test::unload_for_bypass(backend));
+    CHECK(backend.enable_bypass().success());
+    CHECK(backend.is_bypass_active());
+    backend.stop();
 }

@@ -10,16 +10,17 @@
 
 #include "printer_temperature_state.h"
 
-#include "ui_temperature_utils.h"
-
 #include "chamber_heater_backend.h"
 #include "core/subject.h"
 #include "core/temp_unit_subject.h"
 #include "core/temperature_units.h"
 #include "display_numbering.h"
+#include "dryer_text.h"
+#include "json_utils.h"
 #include "klipper_extruder_naming.h"
 #include "lvgl.h"
 #include "state/subject_macros.h"
+#include "temperature_rules.h"
 #include "unit_conversions_json.h"
 
 #include <spdlog/fmt/fmt.h>
@@ -120,6 +121,18 @@ void PrinterTemperatureState::init_subjects(bool register_xml) {
         helix::xml::register_subject_in_current_scope("extruder_pressure_advance",
                                                       &active_extruder_pa_);
     }
+
+    active_extruder_pa_nonlinear_.init_int(0);
+    subjects_.register_subject(&active_extruder_pa_nonlinear_,
+                               register_xml ? "extruder_pa_nonlinear" : nullptr);
+    if (register_xml) {
+        helix::xml::register_subject_in_current_scope("extruder_pa_nonlinear",
+                                                      &active_extruder_pa_nonlinear_);
+    }
+
+    // C++ only: the nonlinear tuner's live readout follows it.
+    pa_model_revision_.init_int(0);
+    subjects_.register_subject(&pa_model_revision_, nullptr);
 
     // Heater duty cycle, whole percent, -1 = the heater reports none.
     INIT_SUBJECT_INT(bed_power, -1, subjects_, register_xml);
@@ -302,6 +315,14 @@ void PrinterTemperatureState::deinit_subjects() {
 
 namespace {
 
+/// Every field the firmware reports for the model, compared.
+bool same_pa_model(const helix::pa::PaModel& a, const helix::pa::PaModel& b) {
+    return a.kind == b.kind && a.k == b.k && a.linear_advance == b.linear_advance &&
+           a.nonlinear_offset == b.nonlinear_offset &&
+           a.linearization_velocity == b.linearization_velocity && a.time_offset == b.time_offset &&
+           a.smooth_time == b.smooth_time;
+}
+
 /// K as the active pressure-advance subject stores it: x 10000.
 int pa_to_subject(float k) {
     return static_cast<int>(std::lround(k * 10000.0f));
@@ -463,7 +484,6 @@ lv_subject_t* PrinterTemperatureState::get_extruder_power_subject(const std::str
 }
 
 void PrinterTemperatureState::set_active_extruder(const std::string& name) {
-    // Verify the extruder exists in our map
     auto it = extruders_.find(name);
     if (it == extruders_.end()) {
         spdlog::warn("[PrinterTemperatureState] Unknown extruder '{}', keeping '{}'", name,
@@ -500,17 +520,35 @@ void PrinterTemperatureState::set_active_extruder(const std::string& name) {
         int new_power = lv_subject_get_int(info.power_subject->get());
         lv_subject_set_int(&active_extruder_power_, new_power);
     }
-    lv_subject_set_int(&active_extruder_pa_,
-                       info.pressure_advance < 0.0f ? -1 : pa_to_subject(info.pressure_advance));
+    publish_active_pa(info.pa_model);
+}
+
+void PrinterTemperatureState::publish_active_pa(const helix::pa::PaModel& m) {
+    // Every temperature frame passes through here: setting an unchanged value
+    // would still notify every PA observer several times a second.
+    const auto v = m.primary_value();
+    const int pa = v ? pa_to_subject(*v) : -1;
+    if (lv_subject_get_int(&active_extruder_pa_) != pa) {
+        lv_subject_set_int(&active_extruder_pa_, pa);
+    }
+    const int nonlinear = m.nonlinear() ? 1 : 0;
+    if (lv_subject_get_int(&active_extruder_pa_nonlinear_) != nonlinear) {
+        lv_subject_set_int(&active_extruder_pa_nonlinear_, nonlinear);
+    }
 }
 
 std::optional<float>
 PrinterTemperatureState::extruder_pressure_advance(const std::string& name) const {
     auto it = extruders_.find(name);
-    if (it == extruders_.end() || it->second.pressure_advance < 0.0f) {
+    if (it == extruders_.end()) {
         return std::nullopt;
     }
-    return it->second.pressure_advance;
+    return it->second.pa_model.primary_value();
+}
+
+helix::pa::PaModel PrinterTemperatureState::extruder_pa_model(const std::string& name) const {
+    auto it = extruders_.find(name);
+    return it == extruders_.end() ? helix::pa::PaModel{} : it->second.pa_model;
 }
 
 const std::string& PrinterTemperatureState::active_extruder_name() const {
@@ -526,10 +564,11 @@ void PrinterTemperatureState::update_from_status(const nlohmann::json& status) {
             return;
         }
         const auto& obj = status[object];
-        if (!obj.contains("power") || !obj["power"].is_number()) {
+        const auto power = json_util::read_field<double>(obj, "power");
+        if (!power) {
             return;
         }
-        int pct = static_cast<int>(std::lround(obj["power"].get<double>() * 100.0));
+        int pct = static_cast<int>(std::lround(*power * 100.0));
         pct = std::clamp(pct, 0, 100);
         lv_subject_set_int(subject, pct);
     };
@@ -550,9 +589,9 @@ void PrinterTemperatureState::update_from_status(const nlohmann::json& status) {
         }
         const auto& data = status[name];
 
-        if (data.contains("temperature") && data["temperature"].is_number()) {
-            int temp_deci = helix::units::json_to_decidegrees(data, "temperature");
-            info.temperature = data["temperature"].get<float>();
+        if (const auto temperature = json_util::read_field<double>(data, "temperature")) {
+            int temp_deci = helix::units::to_decidegrees(*temperature);
+            info.temperature = static_cast<float>(*temperature);
             int old_temp = lv_subject_get_int(info.temp_subject->get());
             lv_subject_set_int(info.temp_subject->get(), temp_deci);
             if (old_temp == temp_deci) {
@@ -560,9 +599,9 @@ void PrinterTemperatureState::update_from_status(const nlohmann::json& status) {
             }
         }
 
-        if (data.contains("target") && data["target"].is_number()) {
-            int target_deci = helix::units::json_to_decidegrees(data, "target");
-            info.target = data["target"].get<float>();
+        if (const auto target = json_util::read_field<double>(data, "target")) {
+            int target_deci = helix::units::to_decidegrees(*target);
+            info.target = static_cast<float>(*target);
             // Latch the last non-zero target so it survives cooldown-to-0. The
             // swap-preheat guard consults this to keep the nozzle hot enough to
             // purge the previous material even after it has cooled.
@@ -572,18 +611,19 @@ void PrinterTemperatureState::update_from_status(const nlohmann::json& status) {
             lv_subject_set_int(info.target_subject->get(), target_deci);
         }
 
-        if (data.contains("pressure_advance") && data["pressure_advance"].is_number()) {
-            info.pressure_advance = data["pressure_advance"].get<float>();
+        auto pa_model = helix::pa::read_pa_model(data, info.pa_model);
+        if (!same_pa_model(pa_model, info.pa_model)) {
+            info.pa_model = pa_model;
+            lv_subject_set_int(&pa_model_revision_, lv_subject_get_int(&pa_model_revision_) + 1);
         }
 
-        if (data.contains("nozzle_diameter") && data["nozzle_diameter"].is_number()) {
-            const double d = data["nozzle_diameter"].get<double>();
-            if (std::isfinite(d) && d > 0.0) {
-                info.nozzle_diameter = d;
+        if (const auto d = json_util::read_field<double>(data, "nozzle_diameter")) {
+            if (std::isfinite(*d) && *d > 0.0) {
+                info.nozzle_diameter = *d;
             }
         }
-        if (data.contains("nozzle_volume_type") && data["nozzle_volume_type"].is_string()) {
-            info.nozzle_volume_type = data["nozzle_volume_type"].get<std::string>();
+        if (auto volume_type = json_util::read_field<std::string>(data, "nozzle_volume_type")) {
+            info.nozzle_volume_type = std::move(*volume_type);
         }
 
         publish_power(name, info.power_subject->get());
@@ -593,8 +633,8 @@ void PrinterTemperatureState::update_from_status(const nlohmann::json& status) {
     if (status.contains(active_extruder_name_)) {
         const auto& active = status[active_extruder_name_];
 
-        if (active.contains("temperature") && active["temperature"].is_number()) {
-            int temp_deci = helix::units::json_to_decidegrees(active, "temperature");
+        if (const auto temperature = json_util::read_field<double>(active, "temperature")) {
+            int temp_deci = helix::units::to_decidegrees(*temperature);
             int old_temp = lv_subject_get_int(&active_extruder_temp_);
             lv_subject_set_int(&active_extruder_temp_, temp_deci);
             if (old_temp == temp_deci) {
@@ -602,23 +642,25 @@ void PrinterTemperatureState::update_from_status(const nlohmann::json& status) {
             }
         }
 
-        if (active.contains("target") && active["target"].is_number()) {
-            int target_deci = helix::units::json_to_decidegrees(active, "target");
+        if (const auto target = json_util::read_field<double>(active, "target")) {
+            int target_deci = helix::units::to_decidegrees(*target);
             lv_subject_set_int(&active_extruder_target_, target_deci);
         }
 
-        if (active.contains("pressure_advance") && active["pressure_advance"].is_number()) {
-            lv_subject_set_int(&active_extruder_pa_,
-                               pa_to_subject(active["pressure_advance"].get<float>()));
+        // Status can arrive before init_extruders() lists the active extruder;
+        // its readout still follows the frames.
+        if (const auto it = extruders_.find(active_extruder_name_); it != extruders_.end()) {
+            publish_active_pa(it->second.pa_model);
+        } else {
+            unlisted_active_pa_ = helix::pa::read_pa_model(active, unlisted_active_pa_);
+            publish_active_pa(unlisted_active_pa_);
         }
     }
 
     // Update bed temperature (stored as decidegrees for 0.1C resolution)
-    if (status.contains("heater_bed")) {
-        const auto& bed = status["heater_bed"];
-
-        if (bed.contains("temperature") && bed["temperature"].is_number()) {
-            int temp_deci = helix::units::json_to_decidegrees(bed, "temperature");
+    if (const auto* bed = json_util::find_member(status, "heater_bed")) {
+        if (const auto temperature = json_util::read_field<double>(*bed, "temperature")) {
+            int temp_deci = helix::units::to_decidegrees(*temperature);
             int old_temp = lv_subject_get_int(&bed_temp_);
             lv_subject_set_int(&bed_temp_, temp_deci);
             if (old_temp == temp_deci) {
@@ -628,8 +670,8 @@ void PrinterTemperatureState::update_from_status(const nlohmann::json& status) {
                           temp_deci % 10);
         }
 
-        if (bed.contains("target") && bed["target"].is_number()) {
-            int target_deci = helix::units::json_to_decidegrees(bed, "target");
+        if (const auto target = json_util::read_field<double>(*bed, "target")) {
+            int target_deci = helix::units::to_decidegrees(*target);
             if (lv_subject_get_int(&bed_target_) != target_deci) {
                 lv_subject_set_int(&bed_target_, target_deci);
                 spdlog::trace("[PrinterTemperatureState] Bed target: {}.{}C", target_deci / 10,
@@ -650,8 +692,8 @@ void PrinterTemperatureState::update_from_status(const nlohmann::json& status) {
     if (!chamber_source.empty() && status.contains(chamber_source)) {
         const auto& chamber = status[chamber_source];
 
-        if (chamber.contains("temperature") && chamber["temperature"].is_number()) {
-            int temp_deci = helix::units::json_to_decidegrees(chamber, "temperature");
+        if (const auto temperature = json_util::read_field<double>(chamber, "temperature")) {
+            int temp_deci = helix::units::to_decidegrees(*temperature);
             if (lv_subject_get_int(&chamber_temp_) != temp_deci) {
                 lv_subject_set_int(&chamber_temp_, temp_deci);
                 spdlog::trace("[PrinterTemperatureState] Chamber temp ({}): {}.{}C", chamber_source,
@@ -670,9 +712,11 @@ void PrinterTemperatureState::update_from_status(const nlohmann::json& status) {
         // that target flows through the cooling-fan branch below instead and
         // is neutralized by the resting-target comparison in
         // chamber_effective_setpoint().
-        if (chamber_heater_name_.rfind("temperature_fan ", 0) != 0 && chamber.contains("target") &&
-            chamber["target"].is_number()) {
-            int target_deci = helix::units::json_to_decidegrees(chamber, "target");
+        const auto target = chamber_heater_name_.rfind("temperature_fan ", 0) != 0
+                                ? json_util::read_field<double>(chamber, "target")
+                                : std::nullopt;
+        if (target) {
+            int target_deci = helix::units::to_decidegrees(*target);
             if (lv_subject_get_int(&chamber_target_) != target_deci) {
                 lv_subject_set_int(&chamber_target_, target_deci);
                 spdlog::trace("[PrinterTemperatureState] Chamber target: {}.{}C", target_deci / 10,
@@ -688,8 +732,8 @@ void PrinterTemperatureState::update_from_status(const nlohmann::json& status) {
     // a printer can have both a chamber heater AND a separate cooling fan.
     if (!chamber_cooling_fan_name_.empty() && status.contains(chamber_cooling_fan_name_)) {
         const auto& fan = status[chamber_cooling_fan_name_];
-        if (fan.contains("target") && fan["target"].is_number()) {
-            int target_deci = helix::units::json_to_decidegrees(fan, "target");
+        if (const auto target = json_util::read_field<double>(fan, "target")) {
+            int target_deci = helix::units::to_decidegrees(*target);
             if (lv_subject_get_int(&chamber_fan_target_) != target_deci) {
                 lv_subject_set_int(&chamber_fan_target_, target_deci);
                 spdlog::trace("[PrinterTemperatureState] Chamber cooling-fan target: {}.{}C",
@@ -786,11 +830,10 @@ void PrinterTemperatureState::update_from_status(const nlohmann::json& status) {
     }
     if (!chamber_filter_fan_pin_.empty() && status.contains(chamber_filter_fan_pin_)) {
         const auto& pin = status[chamber_filter_fan_pin_];
-        if (pin.contains("value") && pin["value"].is_number()) {
+        if (const auto value = json_util::read_field<double>(pin, "value")) {
             // The pin is our REQUEST, not the fan: the device also runs this
             // fan on its own (heater warmup, thermal purge).
-            lv_subject_set_int(&chamber_filter_fan_requested_,
-                               pin["value"].get<double>() > 0.5 ? 1 : 0);
+            lv_subject_set_int(&chamber_filter_fan_requested_, *value > 0.5 ? 1 : 0);
         }
     }
     // Filter-fan running state: the speed the backend reports wins when there
@@ -814,13 +857,19 @@ void PrinterTemperatureState::update_from_status(const nlohmann::json& status) {
     release_chamber_rejection_if_target_followed();
 
     // Effective chamber setpoint + control mode: delegate to the single source of
-    // truth in ui_temperature_utils so the display and data layers can never
+    // truth in temperature_rules.h so the display and data layers can never
     // diverge. Recomputed on EVERY status update so external sets (Mainsail/
     // startup, partial subscription updates touching only one source subject) are
     // always reflected. See chamber_effective_setpoint() for the full rule set.
-    auto sp = helix::ui::temperature::chamber_effective_setpoint(
+    auto sp = helix::temperature_rules::chamber_effective_setpoint(
         lv_subject_get_int(&chamber_target_), lv_subject_get_int(&chamber_fan_target_),
         chamber_fan_resting_deci_);
+    // A drying cycle the appliance runs on its own leaves the heater target at 0, so
+    // the chamber's heading would read no target while the chamber climbs to the
+    // cycle's. The cycle's target is the chamber's setpoint while it runs.
+    if (sp.deci <= 0 && chamber_dryer_running_ && chamber_dryer_target_c_ > 0) {
+        sp = {chamber_dryer_target_c_ * 10, helix::ChamberMode::Heating};
+    }
     lv_subject_set_int(&chamber_effective_target_, sp.deci);
     lv_subject_set_int(&chamber_mode_, sp.mode);
 }
@@ -908,9 +957,9 @@ void PrinterTemperatureState::clear_chamber_rejection() {
 // The actual chamber temperature sits beside the cycle's target: an appliance
 // alone often plateaus below target, and the readout shows that as a number
 // rather than a stall. Nothing waits on the target; the appliance's own
-// countdown ends the cycle. The countdown uses the AMS dryer's "H:MM left",
-// minutes rounded up so the last minute reads 0:01, and is omitted until the
-// device reports one.
+// countdown ends the cycle. The line is drying_cycle_text(), the one every dryer
+// surface shows, with minutes rounded up so the last minute still reads as one,
+// and the countdown omitted until the device reports one.
 void PrinterTemperatureState::publish_chamber_heater_element_temp() {
     if (!chamber_heater_element_temp_c_.has_value()) {
         return;
@@ -921,9 +970,9 @@ void PrinterTemperatureState::publish_chamber_heater_element_temp() {
     }
     // Canonical decimal-drop rule (one decimal <100°C, whole degrees at/above):
     // format_temperature_f wraps format_temp_number plus the unit.
-    helix::ui::temperature::format_temperature_f(*chamber_heater_element_temp_c_,
-                                                 chamber_heater_element_temp_text_buf_,
-                                                 sizeof(chamber_heater_element_temp_text_buf_));
+    helix::temperature_rules::format_temperature_f(*chamber_heater_element_temp_c_,
+                                                   chamber_heater_element_temp_text_buf_,
+                                                   sizeof(chamber_heater_element_temp_text_buf_));
     lv_subject_set_string(&chamber_heater_element_temp_text_,
                           chamber_heater_element_temp_text_buf_);
 }
@@ -934,18 +983,9 @@ void PrinterTemperatureState::publish_chamber_dryer() {
         lv_subject_set_string(&chamber_dryer_text_, "");
         return;
     }
-    const int current_c = static_cast<int>(std::lround(lv_subject_get_int(&chamber_temp_) / 10.0));
-    // The compact "41/55°C" is deliberate: the chamber card's dryer row is one
-    // line beside a Stop button, and its longest readout ("59/60°C  12:00 left")
-    // ellipsizes at 480x320 with the spaced pair format_temperature_pair() draws.
-    std::string text = chamber_dryer_target_c_ > 0
-                           ? fmt::format("{}/{}", units::to_display_temp_whole(current_c),
-                                         units::format_display_temp(chamber_dryer_target_c_))
-                           : units::format_display_temp(current_c);
+    const float current_c = static_cast<float>(lv_subject_get_int(&chamber_temp_)) / 10.0f;
     const int minutes = (chamber_dryer_remaining_s_ + 59) / 60;
-    if (minutes > 0) {
-        text += fmt::format("  {}:{:02d} {}", minutes / 60, minutes % 60, lv_tr("left"));
-    }
+    const std::string text = drying_cycle_text(current_c, chamber_dryer_target_c_, minutes);
     lv_subject_set_string(&chamber_dryer_text_, text.c_str());
 }
 

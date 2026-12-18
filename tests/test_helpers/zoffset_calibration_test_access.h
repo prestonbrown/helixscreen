@@ -50,6 +50,11 @@ class ZOffsetCalibrationTestAccess {
         panel.send_accept();
     }
 
+    /// The abort button's send path.
+    static void send_abort(ZOffsetCalibrationPanel& panel) {
+        panel.send_abort();
+    }
+
     /// The API the panel sends through; null until something opens it.
     static helix::IMoonrakerAPI* api(ZOffsetCalibrationPanel& panel) {
         return panel.api_;
@@ -71,5 +76,29 @@ class ZOffsetCalibrationTestAccess {
     /// bare panel does not have.
     static void force_state(ZOffsetCalibrationPanel& panel, ZOffsetCalibrationPanel::State state) {
         panel.state_ = state;
+    }
+
+    /// Whether a state's timeout (warming, probing, saving) is armed.
+    static bool timeout_armed(const ZOffsetCalibrationPanel& panel) {
+        return panel.operation_guard_.pending_timer() != nullptr;
+    }
+
+    /// The result page's three choices.
+    static void result_save(ZOffsetCalibrationPanel& panel) {
+        panel.handle_result_save();
+    }
+    static void result_keep(ZOffsetCalibrationPanel& panel) {
+        panel.handle_result_keep();
+    }
+    static void result_discard(ZOffsetCalibrationPanel& panel) {
+        panel.handle_result_discard();
+    }
+
+    /// What the Z adjuster's step chips and Raise / Lower pair call.
+    static void pick_step(ZOffsetCalibrationPanel& panel, int index) {
+        panel.handle_step_pick(index);
+    }
+    static void nudge(ZOffsetCalibrationPanel& panel, int direction) {
+        panel.handle_nudge(direction);
     }
 };

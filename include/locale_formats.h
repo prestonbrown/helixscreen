@@ -9,7 +9,7 @@
 
 struct tm;
 
-namespace helix::ui {
+namespace helix::locale {
 
 /// Call when language setting changes. Attempts setlocale(LC_TIME) for the
 /// new language and probes strftime. Caches whether system locale is active
@@ -49,6 +49,14 @@ std::string format_localized_month_day(const struct tm* tm_info);
 /// Examples: "Mar 09" (en), "09. Mär." (de), "3/9" (ja)
 std::string format_localized_short_date(const struct tm* tm_info);
 
+/// The 12-hour clock's AM/PM marker for the active language: the system locale's, else the
+/// fallback table's (English when the language has none).
+std::string format_localized_meridiem(bool pm);
+
+/// `time` ("5:00") with the AM/PM marker on the side the active language puts it:
+/// "5:00 PM" (en), "오후 5:00" (ko).
+std::string format_localized_12h_time(const std::string& time, bool pm);
+
 /// Localized weekday abbreviation ("Mon", "lun.", "月") from tm_wday.
 std::string format_localized_weekday_abbr(const struct tm* tm_info);
 
@@ -63,4 +71,4 @@ std::string format_localized_weekday(const struct tm* tm_info);
 /// Get the default time format for a language (true = 24h, false = 12h)
 bool locale_default_24h(const std::string& lang_code);
 
-} // namespace helix::ui
+} // namespace helix::locale

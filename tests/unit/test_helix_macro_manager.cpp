@@ -45,9 +45,7 @@ int standalone_mentions(const std::string& text, const std::string& name) {
 
 } // namespace
 
-// ============================================================================
 // Test Fixtures
-// ============================================================================
 
 // DEFERRED: All tests using this fixture crash with SIGSEGV during destruction
 // The crash is in unordered_set<string> destructor with corrupted pointer 0x4079000000000000 (=
@@ -63,7 +61,8 @@ class MacroManagerTestFixture {
             {"gcode_macro HELIX_READY", "gcode_macro HELIX_ENDED", "gcode_macro HELIX_RESET",
              "gcode_macro HELIX_START_PRINT", "gcode_macro HELIX_CLEAN_NOZZLE",
              "gcode_macro HELIX_BED_MESH_IF_NEEDED", "gcode_macro HELIX_UNLOAD_FILAMENT",
-             "gcode_macro _HELIX_STATE", "gcode_macro _HELIX_PLAN", "bed_mesh"});
+             "gcode_macro _HELIX_STATE", "gcode_macro _HELIX_PLAN",
+             "gcode_macro HELIX_MATERIAL_OFFSET", "gcode_macro _HELIX_MATERIAL_PA", "bed_mesh"});
         hardware_.parse_objects(objects);
     }
 
@@ -88,9 +87,7 @@ class MacroManagerTestFixture {
     MacroManager manager_;
 };
 
-// ============================================================================
 // Status Detection Tests
-// ============================================================================
 
 TEST_CASE_METHOD(MacroManagerTestFixture,
                  "MacroManager - is_installed returns false when no macros", "[config][status]") {
@@ -167,9 +164,7 @@ TEST_CASE("MacroManager - version_less compares components numerically", "[confi
     CHECK_FALSE(M::version_less("2.1.0", "2.1"));
 }
 
-// ============================================================================
 // Macro Content Tests
-// ============================================================================
 
 TEST_CASE("MacroManager - get_macro_content returns valid Klipper config", "[config][content]") {
     std::string content = MacroManager::get_macro_content();
@@ -232,11 +227,12 @@ TEST_CASE("MacroManager - get_macro_names returns expected macros", "[config][co
     auto names = MacroManager::get_macro_names();
 
     // Only the helpers people run themselves stay in a client's macro list.
-    REQUIRE(names.size() == 4);
+    REQUIRE(names.size() == 5);
     REQUIRE(std::find(names.begin(), names.end(), "HELIX_START_PRINT") != names.end());
     REQUIRE(std::find(names.begin(), names.end(), "HELIX_CLEAN_NOZZLE") != names.end());
     REQUIRE(std::find(names.begin(), names.end(), "HELIX_BED_MESH_IF_NEEDED") != names.end());
     REQUIRE(std::find(names.begin(), names.end(), "HELIX_UNLOAD_FILAMENT") != names.end());
+    REQUIRE(std::find(names.begin(), names.end(), "HELIX_MATERIAL_OFFSET") != names.end());
 }
 
 TEST_CASE("MacroManager - a printer without HELIX_READY gets the hidden signal names",
@@ -317,7 +313,8 @@ TEST_CASE("MacroManager - the forwarders leave the pack version alone", "[config
     forwarded.parse_objects(
         json::array({"gcode_macro HELIX_READY", "gcode_macro _HELIX_READY",
                      "gcode_macro _HELIX_STATE", "gcode_macro _HELIX_PLAN",
-                     "gcode_macro HELIX_START_PRINT", "gcode_macro HELIX_UNLOAD_FILAMENT"}));
+                     "gcode_macro HELIX_START_PRINT", "gcode_macro HELIX_UNLOAD_FILAMENT",
+                     "gcode_macro HELIX_MATERIAL_OFFSET", "gcode_macro _HELIX_MATERIAL_PA"}));
 
     CHECK(MacroManager::evaluate_status(forwarded) == MacroInstallStatus::INSTALLED);
 }
@@ -330,14 +327,15 @@ TEST_CASE("MacroManager - the hidden pack still reads as the current version",
     hidden.parse_objects(json::array(
         {"gcode_macro _HELIX_STATE", "gcode_macro _HELIX_READY", "gcode_macro HELIX_START_PRINT",
          "gcode_macro HELIX_CLEAN_NOZZLE", "gcode_macro HELIX_BED_MESH_IF_NEEDED",
-         "gcode_macro HELIX_UNLOAD_FILAMENT", "gcode_macro _HELIX_PLAN"}));
+         "gcode_macro HELIX_UNLOAD_FILAMENT", "gcode_macro _HELIX_PLAN",
+         "gcode_macro HELIX_MATERIAL_OFFSET", "gcode_macro _HELIX_MATERIAL_PA"}));
 
     CHECK(MacroManager::evaluate_status(hidden) == MacroInstallStatus::INSTALLED);
 }
 
 TEST_CASE("MacroManager - the pack carries the plan signals, hidden only", "[config][content]") {
     const std::string pack = MacroManager::get_macro_content();
-    CHECK(pack.rfind("# helix_macros v2.2.0", 0) == 0);
+    CHECK(pack.rfind("# helix_macros v2.4.0", 0) == 0);
     for (const char* section :
          {"_HELIX_PLAN", "_HELIX_PHASE_SOAKING", "_HELIX_PHASE_HEATING_CHAMBER"}) {
         INFO(section);
@@ -356,12 +354,14 @@ TEST_CASE("MacroManager - the pack carries the plan signals, hidden only", "[con
     CHECK(shipped.find("[gcode_macro HELIX_PLAN]") == std::string::npos);
 }
 
-TEST_CASE("MacroManager - the plan macro marks the 2.2.0 pack", "[config][content]") {
+TEST_CASE("MacroManager - the material macros mark the 2.3.0 and 2.4.0 packs",
+          "[config][content]") {
     auto discovered = [](std::vector<const char*> extra) {
-        json objects = json::array(
-            {"gcode_macro _HELIX_STATE", "gcode_macro _HELIX_READY",
-             "gcode_macro HELIX_START_PRINT", "gcode_macro HELIX_CLEAN_NOZZLE",
-             "gcode_macro HELIX_BED_MESH_IF_NEEDED", "gcode_macro HELIX_UNLOAD_FILAMENT"});
+        json objects =
+            json::array({"gcode_macro _HELIX_STATE", "gcode_macro _HELIX_READY",
+                         "gcode_macro HELIX_START_PRINT", "gcode_macro HELIX_CLEAN_NOZZLE",
+                         "gcode_macro HELIX_BED_MESH_IF_NEEDED",
+                         "gcode_macro HELIX_UNLOAD_FILAMENT", "gcode_macro _HELIX_PLAN"});
         for (const char* name : extra) {
             objects.push_back(name);
         }
@@ -370,8 +370,34 @@ TEST_CASE("MacroManager - the plan macro marks the 2.2.0 pack", "[config][conten
         return hardware;
     };
     CHECK(MacroManager::evaluate_status(discovered({})) == MacroInstallStatus::OUTDATED);
-    CHECK(MacroManager::evaluate_status(discovered({"gcode_macro _HELIX_PLAN"})) ==
+    CHECK(MacroManager::evaluate_status(discovered({"gcode_macro HELIX_MATERIAL_OFFSET"})) ==
+          MacroInstallStatus::OUTDATED);
+    CHECK(MacroManager::evaluate_status(discovered(
+              {"gcode_macro HELIX_MATERIAL_OFFSET", "gcode_macro _HELIX_MATERIAL_PA"})) ==
           MacroInstallStatus::INSTALLED);
+}
+
+TEST_CASE("MacroManager - a [save_variables] section for the material offsets",
+          "[config][content][material_zoffset]") {
+    using M = MacroManager;
+    CHECK(M::save_variables_block("/home/pi/printer_data/config/printer.cfg") ==
+          "[save_variables]\nfilename: /home/pi/printer_data/config/helix_variables.cfg\n");
+    CHECK(M::save_variables_block("printer.cfg").empty());
+    CHECK(M::save_variables_block("").empty());
+
+    const std::string block = M::save_variables_block("/usr/data/printer_data/config/printer.cfg");
+    const std::string pack = "[gcode_macro A]\ngcode:\n  M117";
+    const std::string staged = M::with_save_variables(pack, block);
+    REQUIRE(staged.rfind(pack + "\n", 0) == 0);
+    CHECK(staged.find(block) != std::string::npos);
+    CHECK(M::with_save_variables(pack, "") == pack);
+
+    // An update keeps the section the installed file carries, whatever its path.
+    CHECK(M::find_save_variables(staged) == block);
+    CHECK(M::find_save_variables("[save_variables]\nfilename = ~/vars.cfg\n[gcode_macro X]\n") ==
+          "[save_variables]\nfilename: ~/vars.cfg\n");
+    CHECK(M::find_save_variables(pack).empty());
+    CHECK(M::find_save_variables("[gcode_macro X]\nfilename: nope\n").empty());
 }
 
 TEST_CASE("MacroManager - get_macro_names ignores a commented-out section header",
@@ -396,9 +422,7 @@ TEST_CASE("MacroManager - get_macro_names ignores a commented-out section header
     CHECK(std::find(names.begin(), names.end(), "HELIX_PHASE_QGL") == names.end());
 }
 
-// ============================================================================
 // HELIX_CLEAN_NOZZLE Macro Tests
-// ============================================================================
 
 TEST_CASE("MacroManager - HELIX_CLEAN_NOZZLE has configurable brush position",
           "[config][content]") {
@@ -411,9 +435,7 @@ TEST_CASE("MacroManager - HELIX_CLEAN_NOZZLE has configurable brush position",
     REQUIRE(content.find("variable_wipe_count") != std::string::npos);
 }
 
-// ============================================================================
 // HELIX_BED_MESH_IF_NEEDED Macro Tests
-// ============================================================================
 
 TEST_CASE("MacroManager - HELIX_BED_MESH_IF_NEEDED has age-based logic", "[config][content]") {
     std::string content = MacroManager::get_macro_content();
@@ -428,9 +450,7 @@ TEST_CASE("MacroManager - HELIX_BED_MESH_IF_NEEDED has age-based logic", "[confi
     REQUIRE(content.find("bed_mesh.profile_name") != std::string::npos);
 }
 
-// ============================================================================
 // Version Tests
-// ============================================================================
 
 TEST_CASE("MacroManager - get_version returns valid semver", "[config][version]") {
     std::string version = MacroManager::get_version();
@@ -452,9 +472,7 @@ TEST_CASE("MacroManager - filename constant is valid", "[config][constants]") {
     REQUIRE(filename.find(".cfg") != std::string::npos);
 }
 
-// ============================================================================
 // Integration-Style Tests (using mock)
-// ============================================================================
 
 // Step 1 of both install_files() and update_files() is upload_macro_file(),
 // which goes through MoonrakerAPI::transfers() over HTTP - not over the
@@ -521,9 +539,7 @@ TEST_CASE_METHOD(MacroManagerTestFixture,
     }
 }
 
-// ============================================================================
 // Staging Flow via the Mock File API
-// ============================================================================
 //
 // The mock transfer API keeps an in-memory config root (set_config_files):
 // downloads read it, uploads write it. install_files() chains upload ->
@@ -817,9 +833,7 @@ TEST_CASE_METHOD(MacroStageFixture,
     }
 }
 
-// ============================================================================
 // helix_skips.cfg staging
-// ============================================================================
 
 namespace {
 
@@ -960,9 +974,7 @@ TEST_CASE_METHOD(MacroStageFixture, "a commented-out include is neither counted 
     }
 }
 
-// ============================================================================
 // moonraker-timelapse's macros through helix_macros.cfg
-// ============================================================================
 
 namespace {
 constexpr const char* kTimelapseRepo = "/home/biqu/moonraker-timelapse";

@@ -13,9 +13,7 @@
 
 using namespace helix::audio;
 
-// ---------------------------------------------------------------------------
 // Mock backend that records voice state for verification
-// ---------------------------------------------------------------------------
 
 class TrackerMockBackend : public SoundBackend {
   public:
@@ -74,9 +72,7 @@ class TrackerMockBackend : public SoundBackend {
     int voice_slots_ = 4;
 };
 
-// ---------------------------------------------------------------------------
 // Helper: build minimal TrackerModule programmatically
-// ---------------------------------------------------------------------------
 
 /// Create a module with the given patterns.
 /// Each pattern is a vector of TrackerNote (rows*4 entries).
@@ -114,9 +110,7 @@ static std::unique_ptr<TrackerPlayer> make_player(std::shared_ptr<SoundBackend> 
     return p;
 }
 
-// ---------------------------------------------------------------------------
 // Tests
-// ---------------------------------------------------------------------------
 
 TEST_CASE("TrackerPlayer basic playback starts and stops", "[tracker][player]") {
     auto backend = std::make_shared<TrackerMockBackend>();

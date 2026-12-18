@@ -5,10 +5,13 @@
 #include "async_lifetime_guard.h"
 #include "i_moonraker_api.h"
 #include "moonraker_error.h"
+#include "printer_discovery.h"
+#include "printer_motion_state.h"
 #include "printer_state.h"
 
 #include <spdlog/spdlog.h>
 
+#include <algorithm>
 #include <cstring>
 #include <string>
 
@@ -45,11 +48,34 @@ bool axis_is_homed(const PrinterState& ps, Axis axis) {
     return std::string(axes).find(c) != std::string::npos;
 }
 
+bool declares_z_home_position(const PrinterDiscovery& hw) {
+    const auto& objects = hw.printer_objects();
+    return std::any_of(objects.begin(), objects.end(), [](const std::string& name) {
+        return name == "safe_z_home" || name == "homing_override";
+    });
+}
+
+const char* homing_gcode(HomingPolicy policy, bool all_homed, bool z_home_declared) {
+    switch (policy) {
+    case HomingPolicy::IfNeeded:
+        return all_homed ? nullptr : "G28";
+    case HomingPolicy::Always:
+        return "G28";
+    case HomingPolicy::RehomeZ:
+        // A bare G28 Z homes where the toolhead stands. Only a declared Z home
+        // position (safe_z_home, homing_override) moves it over the bed first.
+        return all_homed && z_home_declared ? "G28 Z" : "G28";
+    }
+    return "G28";
+}
+
 void ensure_homed_then(IMoonrakerAPI* api, AsyncLifetimeGuard& guard,
                        helix::SharedCallback<void()> then,
                        helix::SharedCallback<void(const MoonrakerError&)> on_error,
                        HomingPolicy policy) {
-    if (policy == HomingPolicy::IfNeeded && toolhead_is_homed(get_printer_state())) {
+    const char* gcode = homing_gcode(policy, toolhead_is_homed(get_printer_state()),
+                                     declares_z_home_position(get_printer_state().get_discovery()));
+    if (gcode == nullptr) {
         spdlog::debug("[ensure_homed_then] Already homed, proceeding");
         if (then) {
             then();
@@ -69,8 +95,8 @@ void ensure_homed_then(IMoonrakerAPI* api, AsyncLifetimeGuard& guard,
         return;
     }
 
-    spdlog::info("[ensure_homed_then] {}, sending G28",
-                 policy == HomingPolicy::Always ? "Homing required" : "Not fully homed");
+    spdlog::info("[ensure_homed_then] {}, sending {}",
+                 policy == HomingPolicy::IfNeeded ? "Not fully homed" : "Homing required", gcode);
 
     // Capture the caller's error-reporting intent BEFORE on_error is moved into
     // the wrapper below. The wrapper is non-null for every call — including the
@@ -85,7 +111,7 @@ void ensure_homed_then(IMoonrakerAPI* api, AsyncLifetimeGuard& guard,
     // motion guard refuses the continuation's move as an external operation.
     get_printer_state().app_motion_activity().note_episode_send();
     api->execute_gcode(
-        "G28",
+        gcode,
         guard.bg_cb("ensure_homed_then::g28_done",
                     [then = std::move(then)]() {
                         spdlog::info("[ensure_homed_then] G28 complete, proceeding");

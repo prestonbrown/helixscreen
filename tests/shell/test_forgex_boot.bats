@@ -271,7 +271,7 @@ assert_consults_flag() {
 
 @test "both unpatch functions still recognise the helixscreen_active marker" {
     # An unpatch that stops matching the marker leaves the patch applied
-    # forever. Recognition now lives in the shared strip helper (armed on the
+    # forever. Recognition lives in the shared strip helper (armed on the
     # marker comment, confirmed by the flag's if-line) and in
     # forgex_case_is_guarded, so each unpatch must route through the helper -
     # a hand-rolled remover in a function body is how the cross-family

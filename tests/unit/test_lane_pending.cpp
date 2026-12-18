@@ -6,6 +6,7 @@
 
 #include "helix_test_fixture.h"
 #include "lane_apply.h"
+#include "lane_binding.h"
 #include "lane_resolver.h"
 #include "lane_source_store.h"
 #include "lane_translation.h"
@@ -208,6 +209,43 @@ TEST_CASE_METHOD(LaneFixture, "ingest refuses a pending edit and file_pending a 
     CHECK_FALSE(helix::ams::lane_sources(lane).firmware.has_value());
 }
 
+TEST_CASE_METHOD(LaneFixture, "a meter reading answers an edit only when its producer says so",
+                 "[lane][pending][afc-edit-echo]") {
+    Observation weighed(ObservationSource::Pending);
+    weighed.remaining_weight_g = 1000.0F;
+    weighed.material = "PLA";
+    edit(weighed);
+    std::optional<helix::ams::PendingOutcome> heard;
+    helix::ams::await_pending(
+        lane, 0,
+        [&heard](helix::ams::PendingOutcome outcome, const std::string&) { heard = outcome; });
+
+    Observation meter(ObservationSource::Metered);
+    meter.remaining_weight_g = 1000.0F;
+    helix::ams::ingest(lane, meter);
+    REQUIRE(pending().has_value());
+    CHECK(pending()->remaining_weight_g.has_value());
+
+    Observation consumed(ObservationSource::Metered);
+    consumed.remaining_weight_g = 990.0F;
+    helix::ams::echo_pending(lane, consumed);
+    REQUIRE(pending().has_value());
+    CHECK(pending()->remaining_weight_g.has_value());
+
+    helix::ams::echo_pending(lane, meter);
+    REQUIRE(pending().has_value());
+    CHECK_FALSE(pending()->remaining_weight_g.has_value());
+    CHECK(pending()->material == "PLA");
+    CHECK_FALSE(heard.has_value());
+
+    Observation firmware(ObservationSource::Firmware);
+    firmware.material = "PLA";
+    helix::ams::echo_pending(lane, firmware);
+    CHECK_FALSE(pending().has_value());
+    CHECK(heard == helix::ams::PendingOutcome::Echoed);
+    CHECK_FALSE(helix::ams::lane_sources(lane).firmware.has_value());
+}
+
 TEST_CASE_METHOD(LaneFixture, "a clear drops the record, the edit, Spoolman and the meter",
                  "[lane][pending]") {
     for (ObservationSource source :
@@ -383,4 +421,31 @@ TEST_CASE_METHOD(LaneFixture, "trimming a lane's edits keeps a waiter waiting",
     REQUIRE(pending().has_value());
     CHECK(pending()->color_rgb == 0x00FF00u);
     CHECK_FALSE(pending()->material.has_value());
+}
+
+TEST_CASE_METHOD(LaneFixture,
+                 "a binding change drops the previous spool's pending edit and Spoolman details",
+                 "[lane][pending][2044]") {
+    Observation firmware(ObservationSource::Firmware);
+    firmware.material = "PLA";
+    helix::ams::ingest(lane, firmware);
+    Observation record(ObservationSource::Record);
+    record.material = "PLA";
+    helix::ams::ingest(lane, record);
+    Observation spoolman(ObservationSource::Spoolman);
+    spoolman.brand = "Polymaker";
+    helix::ams::ingest(lane, spoolman);
+    edit(pending_material("PETG"));
+    REQUIRE(pending().has_value());
+    REQUIRE(helix::ams::lane_sources(lane).spoolman.has_value());
+
+    helix::ams::drop_previous_spool_declarations(lane);
+
+    // The previous spool's edit and its Spoolman details are gone; what
+    // Moonraker holds stays.
+    const helix::ams::LaneSources sources = helix::ams::lane_sources(lane);
+    CHECK_FALSE(sources.pending.has_value());
+    CHECK_FALSE(sources.spoolman.has_value());
+    CHECK(sources.firmware.has_value());
+    CHECK(sources.record.has_value());
 }

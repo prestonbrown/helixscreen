@@ -96,6 +96,35 @@ std::optional<bool> persistence_already_enabled(const PrinterDiscovery& hw,
 /// is correct, excluding the live per-print transient.
 std::string stale_probe_delta_clear_gcode(const PrinterDiscovery& hw);
 
+/// Gcode that stores the live offset in the firmware's own place, or an empty
+/// string where the firmware's SET_GCODE_OFFSET handling already stores every
+/// adjustment. Firmware that stores the offset only at the end of a print
+/// (QIDI's PRINT_END) would otherwise drop an idle adjustment at the next print
+/// start, which re-applies the stored value. It stores whatever the live offset
+/// is when it runs, so one send after a run of adjustments settles stores them
+/// all. Send it ONLY while no print is running and when the stored value the
+/// adjustments started from is known: the command stores the
+/// whole live offset, so an adjustment from an unknown base would overwrite the
+/// stored offset with the bare delta.
+std::string idle_store_gcode(const PrinterDiscovery& hw);
+
+/// Gcode a manual Z calibration sends before its approach, or an empty string.
+/// Where the firmware applies its stored offset absolutely at print start and
+/// leaves a print's offset standing afterwards (QIDI), the live offset during
+/// the paper test would sit under the calibrated value, and the accept, an
+/// absolute `SET_GCODE_OFFSET Z=`, drops it: the stored result would be off by
+/// the leftover. Zeroing the live offset first is what QIDI's own Z
+/// calibration (M4029) does. Empty where the firmware stores every
+/// SET_GCODE_OFFSET, since a zero there would overwrite the stored offset
+/// before the user has calibrated anything.
+std::string calibration_reset_gcode(const PrinterDiscovery& hw);
+
+/// The offset, in microns, at and above which idle_store_gcode() stores
+/// nothing, or nullopt where it stores any offset. QIDI's save_zoffset skips an
+/// offset of 0.5 mm or more without a word, so an adjustment that lands there is
+/// not stored and the stored value the next print applies stays what it was.
+std::optional<int> idle_store_limit_microns(const PrinterDiscovery& hw);
+
 /// Whether this printer keeps its authoritative z-offset outside gcode_move.
 bool firmware_persists_z_offset(const PrinterDiscovery& hw);
 

@@ -47,12 +47,6 @@ void StaticPanelRegistry::record_orphaned_widget(lv_obj_t* widget) {
     orphaned_widgets_.push_back(widget);
 }
 
-void StaticPanelRegistry::clear() {
-    destroyers_.clear();
-    orphaned_widgets_.clear();
-    spdlog::trace("[StaticPanelRegistry] Cleared all entries (no callbacks run)");
-}
-
 std::vector<lv_obj_t*> StaticPanelRegistry::destroy_all() {
     if (destroyers_.empty()) {
         spdlog::debug("[StaticPanelRegistry] No panels registered, nothing to destroy");

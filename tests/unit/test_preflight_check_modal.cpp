@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "ui_preflight_check_modal.h"
+#include "ui_swatch.h"
 
+#include "../test_helpers/afc_wire.h"
 #include "../test_helpers/backend_user_edit.h"
 #include "ams_backend_mock.h"
 #include "ams_remap.h"
@@ -20,18 +22,16 @@
 
 #include "../catch_amalgamated.hpp"
 
-// Regression guard for two stacked bugs that shipped the enriched pre-flight
-// check modal with its per-tool rows completely invisible (born broken in
-// dcd73ef24, fixed in 40f0f0583):
+// Guards two things that each make the enriched pre-flight check modal's per-tool
+// rows invisible:
 //
-//   Bug 1: build_rows() created "preflight_tool_row" (the <view name>), but
-//          lv_xml resolves components by FILENAME — the component is registered
-//          as "preflight_check_tool_row". Every row create failed silently, so
-//          the list had zero children.
-//   Bug 2: preflight_tool_list used flex_grow="1" inside a height="content"
-//          dialog. A flex-grow child has no free space to claim in a
-//          content-sized parent, so the list collapsed to zero height — the
-//          rows were invisible even once they created.
+//   - build_rows() must create the component by its registered name,
+//     "preflight_check_tool_row". lv_xml resolves components by FILENAME, not by
+//     the <view name> ("preflight_tool_row"), and a wrong name fails every row
+//     create silently, leaving the list with zero children.
+//   - preflight_tool_list must not use flex_grow="1" inside the height="content"
+//     dialog. A flex-grow child has no free space to claim in a content-sized
+//     parent, so the list collapses to zero height.
 //
 // The modal is a one-shot owned by its ModalStack entry (Modal::show_owned,
 // #1382): tests keep a raw view across show_owned() and stop touching the
@@ -78,7 +78,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "PreflightCheckModal renders one visible row
     lv_obj_t* list = lv_obj_find_by_name(test_screen(), "preflight_tool_list");
     REQUIRE(list != nullptr);
 
-    // Bug 1: every tool check must produce a row. Zero rows means the row
+    // Every tool check must produce a row. Zero rows means the row
     // component failed to resolve — the create-name/filename mismatch regressed.
     REQUIRE(lv_obj_get_child_count(list) == pf.checks.size());
     // Each row names its tool; a tool with nothing seated shows EMPTY, no swatch.
@@ -91,7 +91,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "PreflightCheckModal renders one visible row
     CHECK_FALSE(lv_obj_is_hidden(lv_obj_find_by_name(empty_row, "empty_label")));
     CHECK(lv_obj_is_hidden(lv_obj_find_by_name(empty_row, "seated_swatch")));
 
-    // Bug 2: the list must actually occupy vertical space. A flex_grow child in a
+    // The list must actually occupy vertical space. A flex_grow child in a
     // content-sized parent collapses to zero height, hiding the rows even once
     // they create. Assert the list is at least as tall as its rows stack up to.
     int32_t list_h = lv_obj_get_height(list);
@@ -164,17 +164,14 @@ TEST_CASE_METHOD(LVGLUITestFixture,
                  "PreflightCheckModal explanation names a multi-unit lane within its own unit",
                  "[preflight][modal][ui]") {
     // Turtle 1 (global 0-3) + Night Owl 1 (global 4-5): global slot 5 is
-    // Night Owl 1's second lane, local index 1 - "Night Owl 1 · Lane 2" on every
-    // other surface (unit card, mapping chip, remap modal). The explanation must
-    // agree, not spell it "Lane 6" from the global index, nor show AFC's raw
-    // instance name "Night_Owl_1".
+    // Night Owl 1's second lane, local index 1 - "Night Owl 1 · Lane 1" (AFC counts
+    // lanes from 0) on every other surface (unit card, mapping chip, remap modal).
+    // The explanation must agree, not spell it "Lane 5" from the global index, nor
+    // show AFC's raw instance name "Night_Owl_1".
     auto& ams = helix::AmsState::instance();
     ams.init_subjects(false);
-    auto owned_backend = std::make_unique<helix::AmsBackendMock>();
-    auto* backend = owned_backend.get();
-    backend->set_operation_delay(0);
-    ams.set_backend(std::move(owned_backend));
-    backend->set_multi_unit_mode(true);
+    const helix::test::RegisteredAfc<> afc(helix::test::afc_rig("multi"));
+    ams.sync_from_backend();
 
     helix::PreflightResult pf;
     pf.checks = {
@@ -192,8 +189,8 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     std::string text = lv_label_get_text(explain);
     CHECK(text.find("Night Owl 1") != std::string::npos);
     CHECK(text.find("Night_Owl") == std::string::npos);
-    CHECK(text.find("Lane 2") != std::string::npos);
-    CHECK(text.find("Lane 6") == std::string::npos);
+    CHECK(text.find("Lane 1") != std::string::npos);
+    CHECK(text.find("Lane 5") == std::string::npos);
     // A loaded lane's row shows its swatch instead of EMPTY.
     lv_obj_t* loaded =
         lv_obj_get_child(lv_obj_find_by_name(test_screen(), "preflight_tool_list"), 1);
@@ -356,4 +353,50 @@ TEST_CASE_METHOD(LVGLUITestFixture,
         modal->hide();
         pump();
     }
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "PreflightCheckModal paints a translucent seated lane translucent",
+                 "[preflight][modal][ui][translucent]") {
+    auto& ams = helix::AmsState::instance();
+    ams.init_subjects(false);
+    auto owned_backend = std::make_unique<helix::AmsBackendMock>(4);
+    auto* backend = owned_backend.get();
+    backend->set_operation_delay(0);
+    ams.set_backend(std::move(owned_backend));
+    backend->start();
+    helix::SlotInfo clear = backend->get_slot_info(0);
+    clear.color_rgb = 0xE8E8FF;
+    clear.multi_color_hexes.clear();
+    clear.material = "PETG";
+    clear.translucent = true;
+    REQUIRE(helix::test::apply_edit(*backend, 0, clear).success());
+
+    helix::PreflightResult pf;
+    pf.checks = {make_check(0, 0xE8E8FF, "PETG", /*slot=*/0, true, helix::ToolCheck::Severity::Ok),
+                 make_check(1, 0x2E8B57, "PLA", /*slot=*/1, true, helix::ToolCheck::Severity::Ok)};
+    auto owned = std::make_unique<helix::ui::PreflightCheckModal>();
+    auto* modal = owned.get();
+    modal->set_checks(pf);
+    REQUIRE(Modal::show_owned(std::move(owned), test_screen()));
+    process_lvgl(50);
+
+    lv_obj_t* list = lv_obj_find_by_name(test_screen(), "preflight_tool_list");
+    REQUIRE(list != nullptr);
+    const auto translucent = [](lv_obj_t* row) {
+        lv_obj_t* swatch = lv_obj_find_by_name(row, "seated_swatch");
+        REQUIRE(swatch != nullptr);
+        lv_obj_t* disc = lv_obj_find_by_name(swatch, "color_swatch_disc");
+        return helix::ui::swatch_paint_translucent(swatch) ||
+               (disc != nullptr && helix::ui::swatch_paint_translucent(disc));
+    };
+    CHECK(translucent(lv_obj_get_child(list, 0)));
+    CHECK_FALSE(translucent(lv_obj_get_child(list, 1)));
+
+    modal->hide();
+    process_lvgl(50);
+    helix::ui::UpdateQueue::instance().drain();
+    backend->stop();
+    ams.clear_backends();
+    ams.deinit_subjects();
 }

@@ -3,7 +3,6 @@
 
 #pragma once
 
-#include "ui_coalesced_timer.h"
 #include "ui_nav.h"
 #include "ui_nav_backdrop.h"
 #include "ui_nav_panel_registry.h"
@@ -11,14 +10,19 @@
 #include "ui_navbar_button.h"
 #include "ui_widget_ref.h"
 
+#include "core/coalesced_timer.h"
 #include "core/observer_guard.h"
 #include "core/subject.h"
 #include "lvgl/lvgl.h"
+#include "memory_utils.h"
 #include "panel_lifecycle.h"
 #include "subject_managed_panel.h"
 
 #include <array>
+#include <chrono>
+#include <cstdint>
 #include <functional>
+#include <optional>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
@@ -27,6 +31,10 @@
 // Forward declarations for lifecycle dispatch
 class PanelBase;
 class OverlayBase;
+
+namespace helix {
+enum class LayoutChange : uint8_t; // layout_manager.h
+} // namespace helix
 
 /**
  * @brief Singleton manager for navigation and panel management
@@ -50,6 +58,14 @@ class NavigationManager {
     friend class NavigationManagerTestAccess;
 
   public:
+    /// Release what closed overlays leave behind once closes settle,
+    /// kHeapTrimSettleMs after the last close: the XML component definitions no
+    /// live widget uses (unregister_idle_xml_components(), where
+    /// kReleaseClosedUi), then the freed heap, returned to the OS on a worker at
+    /// most once per kHeapTrimMinIntervalMs where the libc has malloc_trim().
+    /// Also for a screen that frees a large working set without closing.
+    void request_heap_trim();
+
     /**
      * @brief Get singleton instance
      * @return Reference to the NavigationManager singleton
@@ -112,8 +128,12 @@ class NavigationManager {
      */
     void wire_events(lv_obj_t* navbar);
 
+    /// Registers on_nav_clicked, the navbar buttons' XML callback. Each button's
+    /// user_data is its PanelId; the switch is queued like any panel request.
+    static void register_navbar_callback();
+
     /// The panel button under @p point, or nullptr. How a tap on the
-    /// backdrop's snapshot of the navbar reaches the live navbar under an overlay.
+    /// backdrop over the navbar reaches the live navbar under an overlay.
     [[nodiscard]] static lv_obj_t* navbar_target_at(lv_obj_t* navbar, const lv_point_t& point);
 
     /// The keyboard's top edge in screen coordinates while it is open, or -1
@@ -121,6 +141,24 @@ class NavigationManager {
     /// to clear it and back to its slot after; under a portrait bottom navbar the
     /// keyboard covers it.
     void set_navbar_estop_keyboard_top(int32_t top);
+
+    /// The navigation bar wire_events() was given, or nullptr before then.
+    [[nodiscard]] lv_obj_t* navbar() const {
+        return navbar_widget_;
+    }
+
+    /// The overlay on top of the nav stack, or nullptr while a main panel is on top.
+    [[nodiscard]] lv_obj_t* top_overlay() const;
+
+    /// True when @p obj is an overlay backdrop this manager tracks.
+    [[nodiscard]] bool is_overlay_backdrop(const lv_obj_t* obj) const {
+        return backdrop_.holds(obj);
+    }
+
+    /// The app layout set_app_layout() was given (navbar and panel slots), or nullptr.
+    [[nodiscard]] lv_obj_t* app_layout() const {
+        return app_layout_widget_.get();
+    }
 
     /// The E-stop kept over the navbar's nav_estop_slot, or nullptr.
     [[nodiscard]] lv_obj_t* navbar_estop() const {
@@ -291,11 +329,17 @@ class NavigationManager {
      * Marks every built main panel stale; set_active() rebuilds a stale panel
      * before it shows it. The visible panel and the closed overlays are rebuilt
      * once nothing is in use: no overlay open or closing, no modal, no keyboard,
-     * not suspended. Until then a timer retries, so an open dialog, a running
-     * measurement or a half-typed field is never torn down. Call after the
-     * tokens are refreshed and the components re-registered.
+     * not suspended, and every open view rebuild_safe(). Until then a timer
+     * retries, so an open dialog, a running measurement or a half-typed field is
+     * never torn down. After a Rotation an open overlay no longer waits when
+     * every open view says it is rebuild_safe(): the open stack is rebuilt in
+     * place, in order, each view keeping its scroll,
+     * field text and key focus by widget name (helix::ui::ViewStateCarry). Call
+     * after the tokens are refreshed and the components re-registered.
+     *
+     * @param change What the resize moved (classify_layout_change())
      */
-    void rebuild_for_layout_change();
+    void rebuild_for_layout_change(helix::LayoutChange change);
 
     /**
      * @brief Activate the initial panel after all panels are registered
@@ -306,6 +350,12 @@ class NavigationManager {
      * aren't registered yet at that point).
      */
     void activate_initial_panel();
+
+    /// The id panel_usage reports @p overlay under: the lifecycle's telemetry_id()
+    /// when it fixes one, else overlay_telemetry_id() of its root name.
+    static std::string overlay_usage_id(lv_obj_t* overlay, const IPanelLifecycle* lc);
+    /// The lifecycle paired with @p overlay, persistent or not; nullptr when none.
+    const IPanelLifecycle* lifecycle_of(lv_obj_t* overlay) const;
 
     /**
      * @brief Register C++ overlay instance for lifecycle callbacks
@@ -455,7 +505,9 @@ class NavigationManager {
      * Android navigation bar insetting the LVGL surface — #941). Each overlay's
      * resolved class is remembered, so this re-derives the pixel width from the
      * freshly-registered constants rather than guessing it back from the
-     * current width. Call after theme_manager_refresh_layout_constants(). #1178
+     * current width. The ultrawide content cap of every overlay and main panel
+     * is re-derived with it. Call after theme_manager_refresh_layout_constants().
+     * #1178
      */
     void reapply_overlay_widths();
 
@@ -500,6 +552,11 @@ class NavigationManager {
      * @return true if navigation occurred, false if history empty
      */
     bool go_back();
+
+    /// The user pressed a back control (the header's back button) on the top
+    /// overlay. A go_back() or close_overlay() of that overlay asked for in the
+    /// same click is recorded as a close the user made; any other is the app's own.
+    void mark_user_back();
 
     /**
      * @brief Pop a specific overlay, decided in queue order
@@ -677,6 +734,8 @@ class NavigationManager {
     // Tear down what an overlay leaving the stack owns: its nested-overlay
     // backdrop is deleted and its close callback runs, both on the next tick.
     void retire_overlay(lv_obj_t* overlay);
+    /// Arm the settle timer; a trim not yet due re-arms it without a new release.
+    void schedule_heap_trim();
 
     // Run @p callback on the next tick, unless @p overlay's owner unregistered
     // in the meantime.
@@ -686,13 +745,15 @@ class NavigationManager {
     // Clear overlay stack (used during connection loss)
     void clear_overlay_stack();
 
-    // Internal panel switch implementation (called via ui_queue_update)
+    // Internal panel switch implementation (called via queue_update)
     void switch_to_panel_impl(int panel_id);
 
     // The body behind go_back()'s queued operation: pop panel_stack_.back()
     // with the full deactivate/animate/restore sequence. Runs on the UI thread
     // inside a queue callback (go_back, close_overlay).
-    void go_back_now();
+    /// @p user_target: the overlay a user's back press asked to pop, if any. The
+    /// pop is the user's only when that overlay is the one on top.
+    void go_back_now(lv_obj_t* user_target = nullptr);
 
     // Cancel every queued push of @p panel and retire it as if it had closed.
     void cancel_pending_push(lv_obj_t* panel);
@@ -711,6 +772,8 @@ class NavigationManager {
 
     // Rebuild every overlay, and the active panel and the top modal if asked.
     void rebuild_views(bool rebuild_panel, bool rebuild_top_modal);
+    /// The root @p inst is registered under, else nullptr.
+    lv_obj_t* root_of(const IPanelLifecycle* inst) const;
     // Nothing on screen is in use, so a layout rebuild loses nothing.
     bool layout_rebuild_is_safe() const;
     // Run a pending layout rebuild now if it is safe, else retry shortly.
@@ -743,35 +806,24 @@ class NavigationManager {
     // (app_layout_widget_, the panel slots) are WidgetRefs
     // and clear themselves.
     void scrub_deleted_widget(lv_obj_t* widget);
+
+    /// Publish the top overlay's telemetry id (telemetry_context::set_top_overlay),
+    /// "" when only the base panel shows. Called after every panel_stack_ change
+    /// that can move its top.
+    void publish_top_overlay() const;
     // Attach the LV_EVENT_DELETE scrub callback to a widget exactly once.
     void ensure_delete_hook(lv_obj_t* widget);
     static void overlay_delete_event_cb(lv_event_t* e);
-    // Create the darkened backdrop over `screen` and adopt it as
-    // the primary backdrop, wiring its click handlers. `arriving` (the overlay
-    // being pushed) and the navbar E-stop are hidden for the snapshot: both sit
-    // above the backdrop, and a dimmed copy baked into the image would trail
-    // the live overlay wherever it does not cover it. The backdrop is a child
-    // of `screen`, so any path that deletes the screen frees it without going
-    // through go_back(); the backdrop clears itself when that happens.
-    void adopt_overlay_backdrop(lv_obj_t* screen, lv_obj_t* arriving);
-    /**
-     * @brief Re-take the overlay backdrop snapshot from the live widget tree
-     *
-     * The backdrop is a frozen bitmap of the screen as it looked when the first
-     * overlay opened, so anything outside the overlay — the navigation bar —
-     * stops tracking the widgets beneath it. A setting whose UI lives in an
-     * overlay but whose effect lands in the navbar (show_printer_switcher) would
-     * otherwise appear to do nothing until the stack popped.
-     *
-     * Hides every screen child except the app layout and un-hides the base
-     * panel, so the new snapshot captures the same content the original did
-     * rather than the overlays and the outgoing backdrop stacked on top of it.
-     * The replacement is inserted directly above the outgoing one, which is then
-     * deleted deferred — z-order is preserved without touching the overlays.
-     *
-     * No-op when no backdrop is live. Safe to call from a subject observer.
-     */
-    void refresh_overlay_backdrop();
+    // Create the dim layer over `screen` and adopt it as the primary backdrop,
+    // wiring its click handlers. The backdrop is a child of `screen`, so any path
+    // that deletes the screen frees it without going through go_back(); the
+    // backdrop clears itself when that happens.
+    void adopt_overlay_backdrop(lv_obj_t* screen);
+
+    /// Have every open modal re-take the picture behind it once this navigation
+    /// has settled: on a 32-bit build its backdrop is a picture of the screen it
+    /// opened over. A dim layer has nothing to re-take.
+    void refresh_modal_backdrops_after_settle();
 
     helix::ui::NavbarButton navbar_estop_{"nav_estop_slot", "navbar_estop", "nav_btn_estop", true};
     helix::ui::NavbarButton navbar_drying_{"nav_drying_slot", "navbar_drying", "nav_btn_drying",
@@ -796,9 +848,22 @@ class NavigationManager {
      * @param is_first_overlay True when nothing but the root panel is on the
      *                         stack, so the class comes from the nav root.
      * @return resolved class (true = destination), also stored in
-     *         overlay_is_destination_.
+     *         overlay_geometry_.
      */
     bool apply_overlay_width(lv_obj_t* overlay, bool is_first_overlay);
+
+    // What an overlay's geometry is derived from. is_destination is the
+    // resolved width class (#1178). base_pad_right is the right padding the
+    // widget was built with, read on its first push: the ultrawide content cap
+    // adds its overflow on top, and a resize re-derives that sum from it.
+    struct OverlayGeometry {
+        bool is_destination = false;
+        int32_t base_pad_right = 0;
+    };
+
+    /// Write @p geometry onto @p overlay: its class width, then the ultrawide
+    /// content cap unless its lifecycle opts out (uses_full_content_width()).
+    void write_overlay_geometry(lv_obj_t* overlay, const OverlayGeometry& geometry);
     static void nav_button_clicked_cb(lv_event_t* event);
 
     // Active panel tracking
@@ -806,7 +871,11 @@ class NavigationManager {
     helix::PanelId active_panel_ = helix::PanelId::Home;
     bool suspended_ = false; // True when screensaver has suspended lifecycle
     bool layout_rebuild_pending_ = false;
+    bool layout_rebuild_rotation_ = false; ///< the pending rebuild follows a rotation
     helix::ui::CoalescedTimer layout_rebuild_retry_{250};
+    helix::ui::CoalescedTimer heap_trim_timer_{helix::kHeapTrimSettleMs};
+    std::optional<uint32_t> last_heap_trim_ms_;
+    bool idle_xml_release_pending_ = false; ///< a close since the last component release
     DeactivateReason suspend_reason_ = DeactivateReason::Suspended;
     IPanelLifecycle* suspended_view_ = nullptr; // what resume_active() wakes
 
@@ -842,13 +911,13 @@ class NavigationManager {
     std::unordered_map<lv_obj_t*, helix::OverlayCloseCallback> overlay_close_callbacks_;
 
     // The dismiss backdrop behind the overlay stack, and its bookkeeping
-    helix::ui::OverlayBackdrop backdrop_{[this] { refresh_overlay_backdrop(); }};
+    helix::ui::OverlayBackdrop backdrop_;
 
-    // Resolved width class per overlay (overlay → is_destination). Written by
-    // apply_overlay_width() on every push, read by the next push to inherit and
-    // by Application's resize handler to re-apply the right width without
-    // guessing from the current pixel width. #1178
-    std::unordered_map<lv_obj_t*, bool> overlay_is_destination_;
+    // Per overlay, written by apply_overlay_width() on every push, read by the
+    // next push to inherit and by Application's resize handler to re-apply the
+    // width and cap without guessing from the current pixels. Erased with the
+    // widget by scrub_deleted_widget().
+    std::unordered_map<lv_obj_t*, OverlayGeometry> overlay_geometry_;
 
     // Overlays exempt from push-time width management (deliberate custom
     // widths, e.g. the 70% widget catalog). #1178
@@ -875,7 +944,11 @@ class NavigationManager {
     ObserverGuard connection_state_observer_;
     ObserverGuard klippy_state_observer_;
     ObserverGuard printer_switcher_observer_;
+    ObserverGuard estop_slot_observer_;
+    ObserverGuard drying_slot_observer_;
     ObserverGuard theme_observer_;
+    /// The palette the open modals' backdrops were last asked to show.
+    std::string modal_palette_key_;
 
     // Track previous states for detecting transitions
     int previous_connection_state_ = -1;
@@ -889,6 +962,12 @@ class NavigationManager {
     // overlay close. See activate_restored_target().
     bool restore_activation_pending_ = false;
 
+    /// The overlay a back press in the current click was on; cleared by the
+    /// next pop request and at the next queue drain.
+    helix::ui::WeakWidget user_back_target_;
+    /// The pending back-press target, cleared.
+    lv_obj_t* take_user_back();
+
     // True while the active main panel sits deactivated underneath an overlay.
     // Set when the first overlay covers it, cleared by whoever activates a main
     // panel next. switch_to_panel_impl() needs it because a navbar tap onto the
@@ -901,6 +980,9 @@ class NavigationManager {
     // Animation constants
     static constexpr uint32_t kOverlayAnimDurationMs = 200;
     static constexpr int32_t kOverlaySlideOffset = 400;
+    /// The overlay slide (kOverlayAnimDurationMs) and the navbar's 180ms
+    /// crossfade both end inside this, with a frame to spare.
+    static constexpr uint32_t kModalBackdropSettleMs = 250;
 
     // Subject management via RAII
     SubjectManager subjects_;

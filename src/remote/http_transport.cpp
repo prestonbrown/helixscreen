@@ -3,6 +3,7 @@
 
 #include "http_transport.h"
 
+#include "core/secret_compare.h"
 #include "core/text_io.h"
 #include "remote_control_server.h"
 
@@ -30,19 +31,6 @@ namespace {
 /// Parse a numeric IPv4 address. False when @p host is not one.
 bool parse_ipv4(const std::string& host, struct in_addr& out) {
     return inet_pton(AF_INET, host.c_str(), &out) == 1;
-}
-
-/// Compare without an early exit, so a wrong token leaks no position.
-bool constant_time_equal(const std::string& a, const std::string& b) {
-    if (a.size() != b.size()) {
-        return false;
-    }
-    unsigned char diff = 0;
-    for (size_t i = 0; i < a.size(); i++) {
-        diff = static_cast<unsigned char>(
-            diff | (static_cast<unsigned char>(a[i]) ^ static_cast<unsigned char>(b[i])));
-    }
-    return diff == 0;
 }
 
 } // namespace
@@ -79,7 +67,7 @@ bool http_token_matches(const std::string& expected, const std::string& authoriz
             return false;
         }
     }
-    return constant_time_equal(expected, authorization.substr(kSchemeLen));
+    return secret_equal(expected, std::string_view(authorization).substr(kSchemeLen));
 }
 
 HttpTransport::HttpTransport(std::string bind_host, int port, std::string token)

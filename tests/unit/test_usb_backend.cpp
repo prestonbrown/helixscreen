@@ -247,9 +247,7 @@ TEST_CASE("UsbBackendMock operations when not running", "[usb_backend][mock]") {
     }
 }
 
-// =============================================================================
 // UsbManager Tests
-// =============================================================================
 
 TEST_CASE("UsbManager lifecycle", "[usb_manager]") {
     UsbManager manager(true); // force mock
@@ -355,9 +353,7 @@ TEST_CASE("UsbManager queries when not running", "[usb_manager]") {
     }
 }
 
-// =============================================================================
 // UsbBackend Factory Tests
-// =============================================================================
 
 TEST_CASE("UsbBackend factory", "[usb_backend][factory]") {
     SECTION("force_mock creates mock backend") {

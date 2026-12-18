@@ -10,10 +10,12 @@
 # The stock screen's two shapes, kept identical to the installer's
 # competing_uis module. tests/shell/test_platform_hooks.bats fails if the two
 # ever disagree.
-QIDI_STOCK_UI_BINS="/home/mks/QD_Q2/bin/client /home/qidi/QD_Q2/bin/client"
-# The same directory also contains tuning.sh, which must remain enabled.
-QIDI_STOCK_UI_EXEC_PATTERN='QD_Q2/bin/(client|start\.sh)([^[:alnum:]_.-]|$)|qidiclient|qidi-client|makerbase-client'
+QIDI_STOCK_UI_BINS="/home/mks/QD_Q2/bin/client /home/qidi/QD_Q2/bin/client /home/qidi/QIDI_Client/bin/qidiclient"
+QIDI_STOCK_UI_EXEC_PATTERN='(QD_Q2|QIDI_Client)/bin/(client|start\.sh)([^[:alnum:]_.-]|$)|qidiclient|qidi-client|makerbase-client'
 
+# The screen's bin directory also holds tuning.sh, run by the vendor unit
+# makerbase-tuning.service, so the pattern above names entry points only.
+#
 # Vendor units that live beside the stock screen and must keep running. A
 # broader stock-screen match on older HelixScreen installs disabled them, so
 # one found disabled is enabled again, once per install: the marker keeps a

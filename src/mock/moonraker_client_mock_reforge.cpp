@@ -9,6 +9,7 @@
 // (`toolchanger`, `tool T<n>`) come from the shared toolchanger mock.
 
 #include "core/text_io.h"
+#include "mock/moonraker_client_mock_impl.h"
 #include "moonraker_client_mock.h"
 #include "moonraker_client_mock_internal.h"
 
@@ -74,11 +75,11 @@ int head_of(const std::string& name) {
 
 } // namespace
 
-bool MoonrakerClientMock::is_mock_reforge_afc() const {
+bool MoonrakerClientMock::Impl::is_mock_reforge_afc() const {
     return printer_type_ == PrinterType::FLASHFORGE_CREATOR5_AFC;
 }
 
-nlohmann::json MoonrakerClientMock::reforge_afc_status_json() const {
+nlohmann::json MoonrakerClientMock::Impl::reforge_afc_status_json() const {
     std::array<int, kHeads> map{};
     int mounted = -1;
     {
@@ -172,7 +173,7 @@ nlohmann::json MoonrakerClientMock::reforge_afc_status_json() const {
     return out;
 }
 
-nlohmann::json MoonrakerClientMock::reforge_afc_config_sections() const {
+nlohmann::json MoonrakerClientMock::Impl::reforge_afc_config_sections() const {
     nlohmann::json sections = nlohmann::json::object();
     if (!is_mock_reforge_afc()) {
         return sections;
@@ -194,7 +195,7 @@ nlohmann::json MoonrakerClientMock::reforge_afc_config_sections() const {
     return sections;
 }
 
-void MoonrakerClientMock::reforge_mount(int head) {
+void MoonrakerClientMock::Impl::reforge_mount(int head) {
     {
         std::lock_guard<std::mutex> lock(reforge_afc_mutex_);
         reforge_mounted_ = head;
@@ -206,7 +207,8 @@ void MoonrakerClientMock::reforge_mount(int head) {
     dispatch_status_update(reforge_afc_status_json());
 }
 
-MoonrakerClientMock::GcodeResult MoonrakerClientMock::gcode_reforge_afc(const std::string& gcode) {
+MoonrakerClientMock::Impl::GcodeResult
+MoonrakerClientMock::Impl::gcode_reforge_afc(const std::string& gcode) {
     const size_t token_end = gcode.find_first_of(" \t\r\n");
     const std::string cmd = gcode.substr(0, token_end);
 

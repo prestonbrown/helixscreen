@@ -206,14 +206,13 @@ TEST_CASE("Object badges with names only (no geometry)", "[exclude_badges]") {
     state.deinit_subjects();
 }
 
-// ============================================================================
 // Thumbnail map: badge numbers and colours key on the defined index
-// ============================================================================
 
 TEST_CASE_METHOD(XMLTestFixture,
                  "Map view badge keeps defined numbering when an object has no bbox",
                  "[exclude_badges][exclude_map]") {
     REQUIRE(register_component("components/exclude_object_map"));
+    REQUIRE(register_component("components/exclude_object_rect"));
     state().excluded_objects_state().set_defined_objects_with_geometry({
         klipper_object("First", {35, 35}, {20, 20}, {50, 50}),
         bare_object("NoBox"),
@@ -243,9 +242,7 @@ TEST_CASE_METHOD(XMLTestFixture,
     process_lvgl(30);
 }
 
-// ============================================================================
 // 2D render: a badge projected through the live transform lands on its object
-// ============================================================================
 
 namespace {
 
@@ -292,9 +289,7 @@ ParsedGCodeFile make_two_squares() {
 
 } // namespace
 
-// ============================================================================
 // The viewer: the real draw pass, the pick path, and the 3D image transform
-// ============================================================================
 
 namespace {
 
